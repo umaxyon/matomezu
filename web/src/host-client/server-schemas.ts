@@ -8,6 +8,9 @@ import type { PageUsers } from "../core/page-users"
 import type { LiveWake } from "../core/settings"
 import { WARNINGS, type WarningCode } from "../core/warnings"
 import type {
+  BackupConfigured,
+  BackupList,
+  BackupRestoring,
   BrowserCode,
   BrowserListed,
   EnabledPlugin,
@@ -375,6 +378,24 @@ export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown()
 export const BookAnnotationsSchema = z.object({ bookAnnotations: z.record(z.string(), z.unknown()) })
 // 版を上げる頼みの答え（ok が偽なら、上げられないか、もう上げている）と、最後に版を上げたときの出力
 export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
+// バックアップの一覧と設定（常駐の backup.go の BackupList）、設定を変えた答え、リストアを頼んだ答え
+export const BackupListSchema = z.object({
+  daily: z.enum(["on", "off"]),
+  keep: z.number().int(),
+  dir: z.string(),
+  defaultDir: z.string(),
+  entries: z.array(
+    z.object({ name: z.string(), kind: z.string(), at: z.string(), size: z.number(), newer: z.boolean() }),
+  ),
+}) satisfies z.ZodType<BackupList>
+export const BACKUP_CONFIGURED = z.union([
+  z.object({ ok: z.literal(true), backups: BackupListSchema }),
+  z.object({ ok: z.literal(false), reason: z.literal("not-writable") }),
+]) satisfies z.ZodType<BackupConfigured>
+export const BACKUP_RESTORING = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["unknown", "newer"]) }),
+]) satisfies z.ZodType<BackupRestoring>
 export const UPDATE_LOG_ANSWER = z.object({ log: z.string() })
 
 // 承認待ちの AI 間メッセージ（常駐だけが持つ。知らせ pending-messages の中身は、その並び）。

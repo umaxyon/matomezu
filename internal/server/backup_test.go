@@ -14,6 +14,7 @@ import (
 
 // 画面から戻す物は、今の置き場の一覧の中の名前だけで選び、ファイルは常駐が置き場から組む（パスの形の名前は断る）
 func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
+	t.Parallel()
 	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
 	dir := t.TempDir()
 	var restored []string
@@ -56,6 +57,7 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 
 // 置き場に書けなければ、設定を変えずに断る。既定の置き場は空（既定）として書く
 func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
 	set := BackupSettings{Daily: BackupDailyOn, Keep: 7}
 	h.SetBackups(Backups{
@@ -89,6 +91,7 @@ func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
 
 // リストアして立て直した常駐は、参加中の AI に、その時点より後の作業はデータに無いと知らせる
 func TestTellRestoredTellsTheJoinedAIs(t *testing.T) {
+	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
 	header := joinedAI(t, s)
 	id := header[aiwire.ParticipantHeader]

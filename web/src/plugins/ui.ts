@@ -176,6 +176,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:settings-plugins",
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
+      "@matomezu/base:settings-backup",
     ],
     "@matomezu/base:system-folder-view": [
       "@matomezu/base:scrap-tray-view",

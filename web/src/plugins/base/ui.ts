@@ -17,6 +17,7 @@ export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
+import { BACKUP_CATEGORY } from "./backup/ui"
 import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -556,6 +557,7 @@ export const BASE_UI = definePluginUi(BASE, {
     STALE_BUILD,
     OFFLINE_MARK,
     UPDATE_CATEGORY,
+    BACKUP_CATEGORY,
     TOOL_PICKER_WIDGET,
     SEARCH_DIALOG,
     BOOK_VIEW,
@@ -720,6 +722,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stale-build": typeof STALE_BUILD
     "@matomezu/base:offline-mark": typeof OFFLINE_MARK
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY
+    "@matomezu/base:settings-backup": typeof BACKUP_CATEGORY
     "@matomezu/base:tool-picker": typeof TOOL_PICKER_WIDGET
     "@matomezu/base:search-dialog": typeof SEARCH_DIALOG
     "@matomezu/base:book-view": typeof BOOK_VIEW

@@ -10,7 +10,16 @@ import type { PageUsers } from "../core/page-users"
 import type { Book } from "../core/schema/book"
 import type { Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "./host-state"
+import type {
+  BackupConfigured,
+  BackupList,
+  BackupRestoring,
+  BackupSettings,
+  BrowserCode,
+  BrowserListed,
+  HostRequest,
+  Uninstalled,
+} from "./host-state"
 import type { Plugin } from "./plugin"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuState } from "./state"
 
@@ -86,6 +95,13 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・版を上げる・上げたときの出力を聞くのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; run(): Promise<boolean>; log(): Promise<string> }
+  // バックアップの一覧と設定を聞く・今すぐ取る・設定を変える・リストアするのをホストに頼む口。無ければ、頼むと投げる（E439）
+  backupHost?: {
+    list(): Promise<BackupList>
+    take(): Promise<BackupList>
+    configure(settings: BackupSettings): Promise<BackupConfigured>
+    restore(name: string): Promise<BackupRestoring>
+  }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }
   // ほかのマシンのブラウザについてホストに頼む口（画面コードを出す・画面 cookie を持つブラウザの一覧・取り消す）。無ければ、頼むと投げる（E421）

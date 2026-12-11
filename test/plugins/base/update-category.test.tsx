@@ -64,8 +64,8 @@ function renderUpdates({
   return { panel: () => screen.getByRole("tabpanel", { name: "更新" }), checks: () => checks, runs: () => runs, tell }
 }
 
-test("「更新」は既定の UI マッピングの設定カテゴリの最後に並ぶ", () => {
-  expect(DEFAULT_LAYOUT.slots["@matomezu/base:settings-categories"]?.at(-1)).toBe(UPDATE_CATEGORY.id)
+test("「更新」は既定の UI マッピングの設定カテゴリの、最後から 2 つ目に並ぶ（最後は「バックアップ」）", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:settings-categories"]?.at(-2)).toBe(UPDATE_CATEGORY.id)
 })
 
 test("画面から上げられなければ、新しい版と、端末で打つコマンドだけを出す。確かめ直して最新なら、「最新です」にしてコマンドを消す", async () => {

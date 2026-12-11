@@ -97,7 +97,7 @@ export interface StaleBuild {
   dropped: number
 }
 // 窓を開いたときと何が違うか: 版（version）・データの形（form）・データをリストアした（restored）・配る画面（screen）
-export type StaleReason = "version" | "form" | "restored" | "screen"
+type StaleReason = "version" | "form" | "restored" | "screen"
 
 // 参加者 1 人の様子: AI のフックが知らせたモデルと、MCP が添えた git のブランチと、起こす知らせを渡せる matomezu watch がつながっているか（reaches。
 // つながっていなければ持たない）と、AI のフックが知らせた会話の今のコンテキストの量（知らされていない物は持たない）と、

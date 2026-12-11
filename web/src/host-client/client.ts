@@ -7,7 +7,16 @@ import type { PageUsers } from "../core/page-users"
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "../store/host-state"
+import type {
+  BackupConfigured,
+  BackupList,
+  BackupRestoring,
+  BackupSettings,
+  BrowserCode,
+  BrowserListed,
+  HostRequest,
+  Uninstalled,
+} from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows } from "../store/state"
 
@@ -83,6 +92,12 @@ export interface ServerRequests {
   runUpdate(): Promise<boolean>
   // 最後に版を上げたときの出力。常駐が断るか（200 でない）つながらなければ E430 を投げる
   updateLog(): Promise<string>
+  // バックアップの一覧と設定（GET /api/backup）・今すぐ取る（答えは取ったあとの一覧）・設定を変える・一覧の中の名前のバックアップからリストアする。
+  // 常駐が断るか（200 でない）つながらなければ E440 を投げる
+  backups(): Promise<BackupList>
+  takeBackup(): Promise<BackupList>
+  configureBackups(settings: BackupSettings): Promise<BackupConfigured>
+  restoreBackup(name: string): Promise<BackupRestoring>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる
