@@ -640,6 +640,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_RIGHT_SIDE_PANEL",
     "NO_SCENE",
     "NO_SCREEN",
+    "NO_SCROLLER",
     "NO_SPAN",
     "NO_SUGGESTIONS",
     "NO_SWATCHES",

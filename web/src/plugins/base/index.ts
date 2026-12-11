@@ -792,11 +792,9 @@ export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
-  waitNudgesAnsweredFrom,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomWaitNudgeFrom,
 } from "./stall"
 export type { Font, Weight } from "./text"
 export {
@@ -886,6 +884,7 @@ export {
 
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
+export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
 export { SCREEN_TOGGLE } from "./window"
 

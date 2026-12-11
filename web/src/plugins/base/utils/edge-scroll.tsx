@@ -8,16 +8,20 @@ export const EDGES_SHOWN = "shown"
 export const EDGES_WHOLE = "whole"
 export type EdgesOf = typeof EDGES_SHOWN | typeof EDGES_WHOLE
 
-// scrollerAt: ポインタ（画面の座標）の下の、スクロールする要素（無ければ null）
-export function edgeScroller(scrollerAt: (x: number, y: number) => HTMLElement | null, edges: EdgesOf) {
+// ポインタの下にスクロールする要素が無いときの、scrollerAt の返す値（スクロールしない）
+export const NO_SCROLLER = "none"
+
+// scrollerAt: ポインタ（画面の座標）の下の、スクロールする要素（無ければ NO_SCROLLER）
+export function edgeScroller(scrollerAt: (x: number, y: number) => HTMLElement | typeof NO_SCROLLER, edges: EdgesOf) {
   let frame = 0
   let last: { x: number; y: number; again: () => void } | null = null
   let prev = 0 // 前にスクロールした時刻（0 は止まっていた）
   let carry = 0 // 1px に満たない分（スクロールの位置は整数に丸められるため、次のコマへ持ち越す）
   const tick = (now: number) => {
     frame = 0
-    const el = last && scrollerAt(last.x, last.y)
-    if (!last || !el) return
+    if (!last) return
+    const el = scrollerAt(last.x, last.y)
+    if (el === NO_SCROLLER) return
     const r = el.getBoundingClientRect()
     const v =
       edges === EDGES_SHOWN
