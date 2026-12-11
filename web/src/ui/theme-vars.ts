@@ -1,5 +1,6 @@
 // テーマの値（base の book-look/tokens.ts の resolveTokens が決める、明暗ごとの色 Shades）を CSS 変数にする。変数の名前は tokenVarName（core/def/theme.ts）。
-// 明暗で違う色は light-dark() にし、ブックの中身の明暗は利用者の OS の明暗に合わせる（color-scheme: light dark。スキンの明暗には従わない）
+// 明暗で違う色は light-dark() にする。どちらの色で描くかは、ページを描く所が置く color-scheme（ページの明暗。base の book-look/tokens.ts の pageSchemeOf）で決まり、
+// アイテムに当てたテーマもそれを受け継ぐ（スキンの明暗には従わない）
 import { type CSSProperties, createElement, type ReactNode, useMemo } from "react"
 import type { CoreCatalog } from "../core/core-catalog"
 import { ownTokenVarName, ownTokenVarsOf, tokenVarName } from "../core/def/theme"
@@ -19,7 +20,7 @@ export function themeVars(tokens: Readonly<Record<string, Shades>>, short?: Read
         ]
       : [[tokenVarName(id), value]]
   })
-  return { colorScheme: "light dark", ...Object.fromEntries(vars) } as CSSProperties
+  return Object.fromEntries(vars) as CSSProperties
 }
 
 // 定義 def（アイテム・ページのタイプなど。本当の id）のプラグインのテーマキー（宣言した物と名指した物。core/token-scope.ts）を、--<名前> で読めるようにする値。
