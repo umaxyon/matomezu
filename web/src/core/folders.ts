@@ -36,8 +36,6 @@ export type AnyEntryRef = EntryRef | BookRef | FolderRef
 export const HOME_ID = "library-home"
 // ゴミ箱の id（決まった値。ゴミ箱は、この id のフォルダただ 1 つ）
 export const TRASH_ID = "library-trash"
-// AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の同じ値はホストのエンジンから受けてテストで見張る）
-export const MY_WORKDESK = "my-workdesk"
 // ゴミ箱の並びのエントリ 1 つ: 入れた物の id と、入れた時刻 trashed と、元いたフォルダから上への id の列 from（近い順。戻す先を決めるのに使う）
 export type TrashRef = AnyEntryRef & { trashed: string; from: readonly string[] }
 

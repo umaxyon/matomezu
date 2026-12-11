@@ -7,7 +7,7 @@ import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import type { PermissionDef, PlaceFolder } from "../../../core/def/permission"
 import { freeTitle, NO_NAME } from "../../../core/entry-titles"
 import { problem } from "../../../core/errors"
-import { type Folders, MY_WORKDESK } from "../../../core/folders"
+import type { Folders } from "../../../core/folders"
 import { systemFolderOf } from "../../../core/folders-tree"
 import { splitId } from "../../../core/names"
 import { kit } from "../kit"
@@ -29,8 +29,8 @@ export const DOCUMENTS = kit.defineSystemFolder({
   aiDescription: "The documents folder: a folder that is always at the top of the library home.",
 })
 
-// AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（core の物。プラグインには base の入口から渡す）
-export { MY_WORKDESK }
+// AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の myWorkdeskFolder と同じ。internal/server/workdesk_test.go が見張る）
+export const MY_WORKDESK = "my-workdesk"
 
 // ワークルーム: 中には何も置かない
 export const WORKROOMS = kit.defineSystemFolder({
