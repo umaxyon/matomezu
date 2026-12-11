@@ -11,7 +11,7 @@ import { CORE_CATALOG, newStore } from "../../support"
 
 const BOX = "@matomezu/art:shape-pc"
 const LINE = "@matomezu/line:connector-line"
-const NOT_ON_DRAWING = "@matomezu/shape:shape-trapezoid"
+const NOT_ON_DRAWING = "@matomezu/shape:shape-star"
 const NOT_A_DRAWING_THEME = "@matomezu/markdown:github-like"
 
 type Store = ReturnType<typeof newStore>
@@ -39,7 +39,7 @@ test("item-place: 形でないアイテムは、形でないと断る", () => {
 test("item-place: 一番小さい幅・高さより小さい w・h は、その大きさを添えて断る", () => {
   const store = newStore()
   expect(placeRefusal(store, { item: BOX, w: 10 })).toBe(`w 10 is under the smallest width of ${BOX}, 64`)
-  expect(placeRefusal(store, { item: BOX, h: 10 })).toBe(`h 10 is under the smallest height of ${BOX}, 54`)
+  expect(placeRefusal(store, { item: BOX, h: 10 })).toBe(`h 10 is under the smallest height of ${BOX}, 24`)
 })
 
 test("item-place: 無い親は無いと、子を持てない親は持てないと断る", () => {

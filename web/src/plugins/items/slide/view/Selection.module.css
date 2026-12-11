@@ -17,8 +17,16 @@
   pointer-events: auto;
   touch-action: none;
 }
-.grip[data-edge="true"] {
+.grip[data-edge="true"],
+.grip[data-figure] {
   background: var(--skin-accent);
+}
+/* ピクトを持つ形の、ピクトの四角の線（四隅にピクトの大きさのつまみ） */
+.figureFrame {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(1px / var(--paper-zoom)) solid var(--skin-accent);
+  pointer-events: none;
 }
 .grip[data-grip="top-left"],
 .grip[data-grip="bottom-right"] {

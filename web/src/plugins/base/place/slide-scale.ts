@@ -2,9 +2,10 @@
 // データの w・h は拡大した外の大きさで、中身は外の大きさを拡大率で割った大きさに描いてから拡大する。slide の形を描く・測る所は、ここで読む
 
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { Size } from "../../../core/geom"
+import type { Point, Rect, Size } from "../../../core/geom"
 import type { PlacedShape } from "../../../core/placed"
-import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "./placed"
+import { NO_FIGURE, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, shapeFigureOf, stretchOf } from "./placed"
+import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy, settledShape } from "./size"
 
 const round = (n: number, by = 100): number => Math.round(n * by) / by
 
@@ -15,15 +16,20 @@ export interface SlideScale {
   outer: Size // 紙の上の大きさ（drawn に拡大率をかけた大きさ。データの w・h と同じく 0.01 px で丸める）
 }
 
-// slide の形 shape の拡大率と大きさ（大きさの無い形は NO_SIZE）
-export function slideScaleOf(catalog: CoreCatalog, shape: PlacedShape): SlideScale | typeof NO_SIZE {
+// slide の形 shape の、データの w・h を拡大率で割った形（中身を描く大きさの形）
+function innerOf(shape: PlacedShape): PlacedShape {
   const scale = shape.scale ?? 1
-  const inner = {
+  return {
     ...shape,
     ...(shape.w === undefined ? {} : { w: shape.w / scale }),
     ...(shape.h === undefined ? {} : { h: shape.h / scale }),
   } as PlacedShape
-  const drawn = placedSize(catalog, inner)
+}
+
+// slide の形 shape の拡大率と大きさ（大きさの無い形は NO_SIZE）
+export function slideScaleOf(catalog: CoreCatalog, shape: PlacedShape): SlideScale | typeof NO_SIZE {
+  const scale = shape.scale ?? 1
+  const drawn = placedSize(catalog, innerOf(shape))
   if (drawn === NO_SIZE) return NO_SIZE
   if (scale === 1) return { scale, drawn, outer: drawn }
   return { scale, drawn, outer: { w: round(drawn.w * scale), h: round(drawn.h * scale) } }
@@ -66,3 +72,54 @@ export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean
   // 外の大きさを丸めた分は許す
   return now.outer.w + 0.01 < min.w || now.outer.h + 0.01 < min.h
 }
+
+// slide の、ピクトを持つ形 shape の、拡大率をかけたピクトの四角（枠の左上から）。ピクトを持たない形は NO_FIGURE
+export function slideFigureOf(catalog: CoreCatalog, shape: PlacedShape): Rect | typeof NO_FIGURE {
+  const figure = shapeFigureOf(catalog, innerOf(shape))
+  if (figure === NO_FIGURE) return NO_FIGURE
+  const scale = shape.scale ?? 1
+  const r = figure.rect
+  return { x: r.x * scale, y: r.y * scale, w: r.w * scale, h: r.h * scale }
+}
+
+// slide の形の、項目を変えたあとの整え（base の settledShape）。拡大率を持つ形は、中身を描く大きさの形で整え、
+// 動いた量と大きさに拡大率をかけて戻す（字の置き場を切り替えても、描いた所と大きさを保つ）
+export function slideSettled(catalog: CoreCatalog, shape: PlacedShape, before: PlacedShape): PlacedShape {
+  const scale = shape.scale ?? 1
+  const inner = innerOf(shape)
+  const next = settledShape(catalog, inner, innerOf(before))
+  if (next === inner) return shape
+  if (scale === 1) return next
+  return {
+    ...next,
+    x: round(shape.x + (next.x - shape.x) * scale),
+    y: round(shape.y + (next.y - shape.y) * scale),
+    ...(next.w === undefined ? {} : { w: round(next.w * scale) }),
+    ...(next.h === undefined ? {} : { h: round(next.h * scale) }),
+  } as PlacedShape
+}
+
+// slide の、ピクトを持つ形 shape のピクトの大きさを figure（拡大率をかける前）にした形。つかんだ角 grabbed の反対の辺を保つ（base の figureResized）
+export function slideFigureResized(
+  catalog: CoreCatalog,
+  shape: PlacedShape,
+  figure: Size,
+  grabbed: Edges = {},
+): PlacedShape | typeof CANNOT_RESIZE {
+  const scale = shape.scale ?? 1
+  const next = figureResized(catalog, innerOf(shape), figure, grabbed, scale)
+  if (next === CANNOT_RESIZE) return CANNOT_RESIZE
+  return {
+    ...next,
+    ...(shape.w === undefined ? {} : { w: shape.w }),
+    ...(shape.h === undefined ? {} : { h: shape.h }),
+  } as PlacedShape
+}
+
+// slide の、ピクトを持つ形 shape の、ピクトの角 corner を by（拡大率をかける前の量）だけ動かしたときのピクトの大きさ（base の figureStretchedBy）
+export const slideFigureStretchedBy = (
+  catalog: CoreCatalog,
+  shape: PlacedShape,
+  corner: Edges,
+  by: Point,
+): Size | typeof CANNOT_RESIZE => figureStretchedBy(catalog, innerOf(shape), corner, by)

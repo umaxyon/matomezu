@@ -1,4 +1,4 @@
-// 形のダイアログ: 追加と編集で同じ並び（キャプション・色、回せる形は 90 度回転の切り替え、星形は字の大きさ。キャプションの名前の右に、左・中央・右の寄せ）。形は聞かない（置く形は道具箱で決まっている）。
+// 形のダイアログ: 追加と編集で同じ並び（キャプション・色、回せる形は 90 度回転の切り替え、星形は字の大きさ。編集では、字の置き場を変えられる形に字を外に出す切り替え。キャプションの名前の右に、左・中央・右の寄せ）。形は聞かない（置く形は道具箱で決まっている）。
 // 色は色を選ぶポップアップで、ページのテーマの代表色か、好きな色を選ぶ。
 // 編集では、選んだ寄せ・色を決める前から形に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // 置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
@@ -33,11 +33,23 @@ import {
   useSwatches,
 } from "../../base/ui"
 import { kit } from "./kit"
-import { CAPTION_SIZE, type ROUNDED, SHAPE_FILL, SHAPES, SIZED_CAPTION, startTurned, TURNABLE } from "./shapes"
+import {
+  CAPTION_SIZE,
+  PLACEABLE,
+  type ROUNDED,
+  SHAPE_FILL,
+  SHAPES,
+  SIZED_CAPTION,
+  startTurned,
+  TURNABLE,
+} from "./shapes"
 
-// 形の項目（回せる形は向き turned も、星形は字の大きさ captionSize も持ち、寄せ captionAlign は持たない）
-type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign"> &
-  Partial<Pick<ItemProps<typeof ROUNDED.item.id>, "captionAlign">> & { turned?: boolean; captionSize?: number }
+// 形の項目（回せる形は向き turned も、星形は字の大きさ captionSize も持ち、寄せ captionAlign は持たない。字の置き場 captionPlace は、変えられる形だけが持つ）
+type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign" | "captionPlace"> &
+  Partial<Pick<ItemProps<typeof ROUNDED.item.id>, "captionAlign" | "captionPlace">> & {
+    turned?: boolean
+    captionSize?: number
+  }
 
 // 選んだそばから形に見せる項目（寄せ・色）
 type Look = Pick<ShapeProps, "captionAlign" | "color">
@@ -83,7 +95,11 @@ export function EditShapeDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const props: ShapeProps | undefined = placed === NO_ITEM ? undefined : placed.props
   const turnedStart =
     props && placed !== NO_ITEM && TURNABLE.includes(placed.item) ? { ...props, turned: props.turned ?? false } : props
-  const start = turnedStart
+  // 字の置き場を変えられる形は、字を外に出す切り替えを出す（書いていないデータは中）
+  const start =
+    turnedStart && placed !== NO_ITEM && PLACEABLE.includes(placed.item)
+      ? { ...turnedStart, captionPlace: turnedStart.captionPlace ?? "inside" }
+      : turnedStart
   const preview = useDialogPreview<Look>(args.item)
   if (outermost === NO_OUTERMOST || !start) return null
   const update = (props: ShapeProps) => {
@@ -134,6 +150,7 @@ function ShapeDialog({
   const { caption, captionAlign } = head
   const [color, setColor] = useState(start.color)
   const [turned, setTurned] = useState(start.turned)
+  const [place, setPlace] = useState(start.captionPlace)
   // 字の大きさ: 打っている間は文字で持ち、数として読めて範囲の中なら size に取る。外へ出たら取った数に戻す。
   // 書くのは、もとから書いてあるか、既定の大きさから変えたときだけ
   const [size, setSize] = useState(start.captionSize ?? TEXT_LOOK.caption.size)
@@ -168,6 +185,7 @@ function ShapeDialog({
             ...(sized ? {} : { captionAlign }),
             ...(color ? { color } : {}),
             ...(turned === undefined ? {} : { turned }),
+            ...(place === undefined ? {} : { captionPlace: place }),
             ...(writesSize ? { captionSize: size } : {}),
           })
           setRefused(no)
@@ -179,6 +197,16 @@ function ShapeDialog({
           <div className={rowClass}>
             <span>{t("Rotate 90°")}</span>
             <Switch label={t("Rotate 90°")} checked={turned} onChange={setTurned} />
+          </div>
+        )}
+        {place !== undefined && (
+          <div className={rowClass}>
+            <span>{t("Caption outside")}</span>
+            <Switch
+              label={t("Caption outside")}
+              checked={place === "outside"}
+              onChange={on => setPlace(on ? "outside" : "inside")}
+            />
           </div>
         )}
         {sized && (

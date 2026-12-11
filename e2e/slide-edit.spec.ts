@@ -1,8 +1,9 @@
 // 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・揃える・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
+import { aiWrite, fullIds } from "./helpers/ai"
 import { items, onPaper, paper } from "./helpers/paper"
-import { openFirstBook } from "./helpers/url"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const ellipse = (id: string, x: number) => ({
   id,
@@ -248,4 +249,43 @@ test("複数を選んだバーは全体の右の端にそろえて立ち、「�
     "aria-pressed",
     "true",
   )
+})
+
+test("ピクトの足元にキャプションを出すシェイプを選ぶと、ピクトの四隅と枠の左右だけにつまみが出て、ピクトの右下の角を引くとピクトが大きくなる", async ({
+  page,
+}) => {
+  const book = "b1"
+  const run = async (action: string, args: object, on: object) => {
+    const r = await aiWrite(page, { action, args, on })
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    return (await fullIds(page, r)).result as Record<string, string>
+  }
+  const pg = (
+    await run(
+      "@matomezu/base:page-add",
+      { type: "@matomezu/slide-page:slide", title: "ピクトの角", into: { newBinder: "ピクトの角" } },
+      { book },
+    )
+  ).page as string
+  const it = (
+    await run(
+      "@matomezu/slide:slide-place",
+      { item: "@matomezu/art:shape-person", at: { x: 200, y: 150 }, props: { caption: "利用者" } },
+      { page: pg },
+    )
+  ).item as string
+  await page.goto(bookScreenUrl(book, pg))
+  const item = page.locator(`[data-item="${it}"]`)
+  await expect(item).toBeVisible()
+  await item.click()
+  await expect(page.locator("[data-grip][data-figure]")).toHaveCount(4)
+  const frame = page.locator("[data-grip]:not([data-figure])")
+  expect(await frame.evaluateAll(gs => gs.map(g => g.getAttribute("data-grip")))).toEqual(["right", "left"])
+  const before = (await item.boundingBox())!
+  const br = (await page.locator('[data-grip="bottom-right"][data-figure]').boundingBox())!
+  await page.mouse.move(br.x + br.width / 2, br.y + br.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(br.x + 40, br.y + 40, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThan(before.height + 20)
 })
