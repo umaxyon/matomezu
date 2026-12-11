@@ -60,7 +60,7 @@ test("系列の描き方は、見た目の既定と違えば持ち、同じな�
   expect(chooseChart(axes({ view: "line", values: [1, 2] }), 2, "line").looks[2]).toEqual({})
 })
 
-test("ダイアログで見た目を変えても、選んだ描き方は残り、持たない系列は新しい見た目に従う", () => {
+test("ダイアログで見た目を変えても、選んだ描き方は残り、持たない系列は変えた先の見た目に従う", () => {
   const chosen = chooseChart(axes({ values: [1, 2] }), 2, "line")
   const asLine = withView(chosen, draft(["text", "number", "number"]), "line")
   expect(axesProps(asLine).series).toEqual([{ column: 1 }, { column: 2, chart: "line" }])
