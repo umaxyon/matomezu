@@ -731,6 +731,7 @@ test("matomezu/ui が出す名前", () => {
     "Stand",
     "StandBar",
     "StandBarButton",
+    "StandBarChoice",
     "StandBarDivider",
     "Switch",
     "SwitchPanel",

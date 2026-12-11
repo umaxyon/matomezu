@@ -41,7 +41,7 @@ test("星を押すとその星までの値になり、同じ星をもう一度�
   await expect(stars).toHaveAccessibleName("星 5 個中 1.5")
 })
 
-test("選んで Enter で字をその場で書き、Enter で書くと星の下に出る", async ({ page }) => {
+test("選んで Enter で字をその場で書き、Enter で書くと星の下に出る。Escape は捨て、外を押すと書く", async ({ page }) => {
   const item = await placeRating(page)
   const stars = item.getByRole("img", { name: /^星 5 個中/ })
   const was = (await item.boundingBox())!.height
@@ -53,6 +53,22 @@ test("選んで Enter で字をその場で書き、Enter で書くと星の下�
   await expect(input).toBeHidden()
   await expect(item).toContainText("使いやすさ")
   await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThan(was)
+  // Escape は書いた字を捨てる
+  await page.keyboard.press("Enter")
+  await expect(input).toBeVisible()
+  await page.keyboard.type("あいう")
+  await page.keyboard.press("Escape")
+  await expect(input).toBeHidden()
+  await expect(item).toContainText("使いやすさ")
+  await expect(item).not.toContainText("あいう")
+  // ほかの所を押して焦点が外れると、書いた字が残る
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("End")
+  await page.keyboard.type("！")
+  const p = (await paper(page).boundingBox())!
+  await page.mouse.click(p.x + 600, p.y + 400)
+  await expect(input).toBeHidden()
+  await expect(item).toContainText("使いやすさ！")
   // 字は星の下
   const s = (await stars.boundingBox())!
   const text = (await item.getByText("使いやすさ").boundingBox())!
