@@ -7,10 +7,12 @@ import { HelpButton } from "../utils/HelpButton"
 import styles from "./Dialog.module.css"
 
 export const controlClass = styles.control
+export const compactControlClass = `${styles.control} ${styles.compact}` // 中身の幅だけの入力Form
 export const rowClass = styles.row
 export const inlineClass = styles.inline // 横に並べる行（入らなければ次の行へ）
 export const pairClass = styles.pair // 名前と入力の組
 export const dividerClass = styles.divider // 横に並べた物の間の縦の線
+export const ruleClass = styles.rule // 行の並びを分ける横の線
 
 // 区分: 見出しと右へ伸びる線、その下に入力Form（Dialog.module.css の冒頭の決まり）。help があれば見出しの右に「？」を置く
 export function Section({
@@ -30,6 +32,40 @@ export function Section({
       </legend>
       {children}
     </fieldset>
+  )
+}
+
+// 名前の列のある行（基本設定・タイプの設定のダイアログ）: 左の決まった幅の列に名前と、help があれば「？」、右に入力（children）を横に並べる。
+// fill なら、children を枠の無い入れ物に包んで行の残りの幅に伸ばす（本文の入力Form など）
+export function Line({
+  label,
+  help,
+  fill = false,
+  children,
+}: {
+  label: string
+  help?: string | typeof NO_HELP
+  fill?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.line}>
+      <span className={styles.lineLabel}>
+        {label}
+        {help !== undefined && help !== NO_HELP && <HelpButton text={help} label={label} />}
+      </span>
+      <div className={styles.lineBody}>{fill ? <div className={styles.fill}>{children}</div> : children}</div>
+    </div>
+  )
+}
+
+// 行（Line）の中の 2 つめからの入力に添える小さな名前
+export function LinePart({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className={styles.linePart}>
+      {label}
+      {children}
+    </span>
   )
 }
 

@@ -33,6 +33,10 @@ export const SLIDE_PAGE_MESSAGES = defineMessages({
   Slide: { en: "Slide", ja: "スライド" },
   "Print slides": { en: "Print slides", ja: "スライドの印刷" },
   "Print if filled": { en: "If filled", ja: "中身があれば" },
-  "Always print": { en: "Always", ja: "必ず" },
+  "Always print": { en: "Always", ja: "いつも" },
   "Never print": { en: "Never", ja: "出さない" },
+  "Print slides help": {
+    en: "Whether the slide goes on the printed sheets. If filled: only when something is on the slide",
+    ja: "スライドを印刷に出すか。「中身があれば」は、何か載っているスライドだけ出す",
+  },
 })

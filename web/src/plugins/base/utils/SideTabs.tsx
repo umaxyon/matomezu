@@ -1,5 +1,5 @@
 // タブの並びと、選んだタブの中身を出す形。中身だけがスクロールする。place が left（既定）なら、左にタブを縦に並べ、右に見出しと中身を出す（設定画面・プロジェクト設定など）。
-// top なら、上にタブを横に並べ、下に中身だけを出す（設定のダイアログ）。どのタブを選んでいるかは使う側が持つ（selected が tabs に無ければ先頭）。要素の id は置いた所ごとに振る。
+// top なら、上にタブを横に並べ、下に中身だけを出す（基本設定のダイアログ）。どのタブを選んでいるかは使う側が持つ（selected が tabs に無ければ先頭）。要素の id は置いた所ごとに振る。
 // タブごとに画面区画を名乗らせるなら、children を ScreenRegion で包む（stand/ScreenRegion.tsx）
 import { type ReactNode, useId } from "react"
 import styles from "./SideTabs.module.css"

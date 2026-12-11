@@ -376,8 +376,9 @@ test("ページのメニューは、共通の行の head、区切り線、その
     "p:thing": ["t1"],
     "p:button": ["b1"],
   })
-  // 既定の UI マッピングには共通の行が 1 つだけあり、ページのメニューを名乗るのは紙・スライド・ツリー・構成図・画像・HTML・マークダウン
+  // 既定の UI マッピングには共通の行が 1 つだけあり、ページのメニューを名乗るのは紙・スライド・ツリー・構成図・画像・HTML・マークダウン・データセット
   expect([...assembleUi(BUILTIN_UI).pageMenus].sort()).toEqual([
+    "@matomezu/data:dataset-context",
     "@matomezu/dir:dir-context",
     "@matomezu/html:page-context",
     "@matomezu/image:image-context",

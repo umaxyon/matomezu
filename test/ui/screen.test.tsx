@@ -130,18 +130,26 @@ test("書庫の右クリックのメニューで、ロックしたブックの�
   expect(rows("データの形")).toEqual([false, false])
 })
 
-test("＋でページを作るダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
+test("ステージに紙を置かないマークダウンも、刷るので、ページ作成ダイアログに紙の行を出す（紙の効かないデータセットは dataset-view.test.tsx）", () => {
+  renderScreen()
+  fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "マークダウン" }))
+  const dialog = screen.getByRole("dialog", { name: "新しいマークダウン" })
+  expect(within(dialog).getByLabelText("紙のサイズ")).toBeTruthy()
+})
+
+test("＋でページ作成ダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
   renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const dialog = screen.getByRole("dialog", { name: /^新しい/ })
-  const name = within(dialog).getByLabelText("ページの名前") as HTMLInputElement
+  const name = within(dialog).getByLabelText("名前", { exact: true }) as HTMLInputElement
   expect(name.value).toBe("ページ 2")
   expect((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).value).toBe("@matomezu/base:a4")
   expect(
     Array.from((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).options).map(o => o.textContent),
   ).toEqual(["A5", "A4", "A3", "レター", "タブロイド", "スライド用(16:9)"])
-  expect((within(dialog).getByLabelText("向き") as HTMLSelectElement).value).toBe("landscape")
+  expect((within(dialog).getByRole("radio", { name: "横" }) as HTMLInputElement).checked).toBe(true)
   fireEvent.change(name, { target: { value: "  " } })
   expect((within(dialog).getByRole("button", { name: "作成" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.change(name, { target: { value: "裏表紙" } })
@@ -251,7 +259,7 @@ test("新しいブックのダイアログでブックを作ると、そのス�
   expect((screen.getByRole("menuitem", { name: "データセット" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const page = screen.getByRole("dialog", { name: /^新しい/ })
-  expect((within(page).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("ページ 1")
+  expect((within(page).getByLabelText("名前", { exact: true }) as HTMLInputElement).value).toBe("ページ 1")
   fireEvent.click(within(page).getByRole("button", { name: "作成" }))
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["ページ 1"])
   expect(screen.getByRole("img", { name: "紙" })).toBeTruthy()
@@ -347,7 +355,7 @@ test("StrictMode で描いても、開いたダイアログは閉じない", asy
   expect(screen.getByRole("dialog", { name: /^新しい/ })).toBeTruthy()
 })
 
-test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下に設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
+test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下に基本設定・タイプの設定）が出て、基本設定を押すと閉じて基本設定のダイアログが開く", () => {
   renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   const notCanceled = fireEvent.contextMenu(paper, { clientX: 40, clientY: 50 })
@@ -365,14 +373,15 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "初めの位置に戻すHome",
     "画面を分割",
     "貼り付けCtrl+V", // キーは貼り付けのキーのコマンドから借りる（keyLabelFrom）
-    "設定…",
+    "基本設定…",
+    "図面設定…",
   ])
   // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下に区切り線
   expect(within(menu).getAllByRole("separator")).toHaveLength(4)
-  fireEvent.click(within(menu).getByRole("menuitem", { name: "設定…" }))
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
-  // 設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  // 基本設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
   expect(within(dialog).getByRole("tab", { name: "ページ" }).getAttribute("aria-selected")).toBe("true")
   expect(within(dialog).getByRole("tab", { name: "ブック" })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
@@ -396,17 +405,17 @@ test("ページのメニューの共通の行も、利用者がパーツポジ�
     .map(b => b.textContent)
   expect(rows).toContain("初めの位置に戻すHome")
   expect(rows).not.toContain("ページ全体を収める")
-  expect(rows).not.toContain("設定…")
+  expect(rows).not.toContain("基本設定…")
 })
 
-test("設定のダイアログのページの名前は、Enter か焦点が外れたときに書く。空なら書かず、打った文字を残して理由を出す", () => {
+test("基本設定のダイアログのページの名前は、Enter か焦点が外れたときに書く。空なら書かず、打った文字を残して理由を出す", () => {
   const store = renderScreen()
   const title = () => pagesOf(store.state.getState().books.b1!)[0]!.title
   const before = title()
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
-  const name = within(dialog).getByLabelText("ページの名前") as HTMLInputElement
+  fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
+  const name = within(dialog).getByLabelText("名前") as HTMLInputElement
   fireEvent.change(name, { target: { value: " " } })
   fireEvent.blur(name)
   expect(title()).toBe(before)
@@ -419,23 +428,23 @@ test("設定のダイアログのページの名前は、Enter か焦点が外�
   expect(within(dialog).queryByText("名前を入れてください")).toBeNull()
 })
 
-test("設定のダイアログを Esc で閉じても、打ちかけの名前を書く", () => {
+test("基本設定のダイアログを Esc で閉じても、打ちかけの名前を書く", () => {
   const store = renderScreen()
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
-  const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
+  fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
+  const name = within(screen.getByRole("dialog", { name: "基本設定" })).getByLabelText("名前")
   fireEvent.change(name, { target: { value: "閉じて書く" } })
   fireEvent.keyDown(name, { key: "Escape" })
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(pagesOf(store.state.getState().books.b1!)[0]!.title).toBe("閉じて書く")
 })
 
-test("設定のダイアログを Esc で閉じたとき、打ちかけの名前が書けなければ、理由をトーストで知らせる", () => {
+test("基本設定のダイアログを Esc で閉じたとき、打ちかけの名前が書けなければ、理由をトーストで知らせる", () => {
   const store = renderScreen()
   const before = pagesOf(store.state.getState().books.b1!)[0]!.title
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
-  const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
+  fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
+  const name = within(screen.getByRole("dialog", { name: "基本設定" })).getByLabelText("名前")
   fireEvent.change(name, { target: { value: " " } })
   fireEvent.keyDown(name, { key: "Escape" })
   expect(screen.queryByRole("dialog")).toBeNull()
@@ -443,28 +452,28 @@ test("設定のダイアログを Esc で閉じたとき、打ちかけの名前
   expect(screen.getByRole("alert").textContent).toContain("名前を入れてください")
 })
 
-test("設定のダイアログは、タブが 1 つならタブの並びを出さない（ページを渡さなければブックのタブだけ）", () => {
+test("基本設定のダイアログは、タブが 1 つならタブの並びを出さない（ページを渡さなければブックのタブだけ）", () => {
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
   expect(within(dialog).queryByRole("tab")).toBeNull()
-  expect(within(dialog).getByLabelText("ブックの名前")).toBeTruthy()
+  expect(within(dialog).getByLabelText("名前")).toBeTruthy()
 })
 
-test("設定のダイアログのページのタブの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
+test("基本設定のダイアログのページのタブの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
   const store = renderScreen()
   const pages = () => pagesOf(store.state.getState().books.b1!).length
   const before = pages()
   const open = () => {
     fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-    fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
     fireEvent.click(screen.getByRole("button", { name: "ページを削除" }))
     return screen.getByRole("alertdialog", { name: "ページと中身が消えます" })
   }
   fireEvent.click(within(open()).getByRole("button", { name: "キャンセル" }))
   expect(screen.queryByRole("alertdialog")).toBeNull()
   expect(pages()).toBe(before)
-  fireEvent.click(within(screen.getByRole("dialog", { name: "設定" })).getByRole("button", { name: "閉じる" }))
+  fireEvent.click(within(screen.getByRole("dialog", { name: "基本設定" })).getByRole("button", { name: "閉じる" }))
   fireEvent.click(within(open()).getByRole("button", { name: "削除" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(pages()).toBe(before - 1)
@@ -475,18 +484,18 @@ test.each([
   testPage("@matomezu/workroom-note:workroom-note", "operations", { which: "operations" }),
   testPage("@matomezu/release-notes:release-notes", "release"),
   testPage("@matomezu/project-glossary:project-glossary", "glossary"),
-])("ブックに残るページ $id の右クリックと設定に削除を出さない", page => {
+])("ブックに残るページ $id の右クリックと基本設定のダイアログに削除を出さない", page => {
   renderScreen({ books: [testBook("b1", "ブック", [drawingPage("drawing", { title: "図" }), page])] })
   fireEvent.contextMenu(screen.getByRole("tab", { name: page.title }))
   const menu = screen.getByRole("menu")
   expect(within(menu).queryByRole("menuitem", { name: "削除…" })).toBeNull()
-  fireEvent.click(within(menu).getByRole("menuitem", { name: "ページの設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
-  expect(within(dialog).getByLabelText("ページの名前")).toHaveProperty("value", page.title)
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
+  expect(within(dialog).getByLabelText("名前", { exact: true })).toHaveProperty("value", page.title)
   expect(within(dialog).queryByRole("button", { name: "ページを削除" })).toBeNull()
 })
 
-test("認可ステップがページの削除を止めていれば、設定のダイアログのページのタブの「ページを削除」は押せない", () => {
+test("認可ステップがページの削除を止めていれば、基本設定のダイアログのページのタブの「ページを削除」は押せない", () => {
   const kit = pluginKit("@ex/keep", defineMessages({ keep: { en: "Keep pages", ja: "ページを残す" } }))
   const keep = definePluginUi(
     kit.plugin({
@@ -503,7 +512,7 @@ test("認可ステップがページの削除を止めていれば、設定の�
   )
   renderScreen({ added: [keep] })
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
   expect((screen.getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
 

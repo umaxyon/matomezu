@@ -1,10 +1,10 @@
 // 紙のサイズと向きを選ぶ 2 つの入力Form（ページの設定・新しいページ・バインダの設定のダイアログで使う）。
-// 選べる紙 papers と向き orientations の中から選ぶ。選べる物が 1 つだけか、locked なら押せない。refusedPaper・refusedOrientation が理由を返す物は、押せなくして名前に理由を添える
+// line なら名前の列のある行 1 つに、紙のセレクトFormと向きのボタンを並べる（基本設定のダイアログ）。選べる紙 papers と向き orientations の中から選ぶ。選べる物が 1 つだけか、locked なら押せない。refusedPaper・refusedOrientation が理由を返す物は、押せなくして名前に理由を添える
 import type { Orientation } from "../../../core/def/paper"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
-import { controlClass, Field } from "../dialog-host/FormParts"
+import { Choices, ChoiceText, compactControlClass, controlClass, Field, Line } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
 
@@ -20,6 +20,7 @@ interface Props {
   paper: string
   orientation: Orientation
   locked?: boolean
+  line?: boolean
   refusedPaper?: (paper: string) => string | typeof NO_REFUSAL
   refusedOrientation?: (orientation: Orientation) => string | typeof NO_REFUSAL
   onPaper: (paper: string) => void
@@ -32,6 +33,7 @@ export function PaperFields({
   paper,
   orientation,
   locked = false,
+  line = false,
   refusedPaper = () => NO_REFUSAL,
   refusedOrientation = () => NO_REFUSAL,
   onPaper,
@@ -40,6 +42,37 @@ export function PaperFields({
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const refusedLabel = useRefusedLabel()
+  const paperOptions = papers.map(p => {
+    const def = catalog.papers.get(p)
+    const why = p === paper ? NO_REFUSAL : refusedPaper(p)
+    return (
+      <option key={p} value={p} disabled={why !== NO_REFUSAL}>
+        {refusedLabel(def ? t(def.title) : t("Unknown paper"), why)}
+      </option>
+    )
+  })
+  if (line) {
+    const choices = orientations.map(o => {
+      const why = o === orientation ? NO_REFUSAL : refusedOrientation(o)
+      const label = refusedLabel(t(ORIENTATION_TITLES[o]), why)
+      const disabled = locked || orientations.length < 2 || why !== NO_REFUSAL
+      return { value: o, label, icon: <ChoiceText>{t(ORIENTATION_TITLES[o])}</ChoiceText>, disabled }
+    })
+    return (
+      <Line label={t("Paper")}>
+        <select
+          aria-label={t("Paper size")}
+          className={compactControlClass}
+          value={paper}
+          disabled={locked || papers.length < 2}
+          onChange={e => onPaper(e.target.value)}
+        >
+          {paperOptions}
+        </select>
+        <Choices<Orientation> label={t("Orientation")} value={orientation} options={choices} onChange={onOrientation} />
+      </Line>
+    )
+  }
   return (
     <>
       <Field label={t("Paper size")}>
@@ -51,15 +84,7 @@ export function PaperFields({
             disabled={locked || papers.length < 2}
             onChange={e => onPaper(e.target.value)}
           >
-            {papers.map(p => {
-              const def = catalog.papers.get(p)
-              const why = p === paper ? NO_REFUSAL : refusedPaper(p)
-              return (
-                <option key={p} value={p} disabled={why !== NO_REFUSAL}>
-                  {refusedLabel(def ? t(def.title) : t("Unknown paper"), why)}
-                </option>
-              )
-            })}
+            {paperOptions}
           </select>
         )}
       </Field>

@@ -169,13 +169,17 @@ export {
   ColorPicker,
   CommitTextField,
   Confirm,
+  compactControlClass,
   controlClass,
   Dialog,
   dividerClass,
   Field,
+  Fields,
   Form,
   InheritChoices,
   inlineClass,
+  Line,
+  LinePart,
   ModalForm,
   MultiChoices,
   NO_CHOICE,
@@ -270,6 +274,8 @@ export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { OutlineShape } from "./outline/ui"
 export {
   NO_LINEUP,
+  PagePaneHost,
+  type PagePaneHostProps,
   type PaperValue,
   pageTypeIconOf,
   useNewPage,
@@ -323,7 +329,7 @@ export {
   useFilePasteAt,
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
-export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
+export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
 export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
@@ -363,7 +369,7 @@ export { CopyButton, useCopied, useCopyText, useDownloadText, useMatomezuCommand
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（設定のダイアログが使う）
+// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
 export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
@@ -488,7 +494,14 @@ export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
 import { ART_DIALOG_VIEWS } from "./art/ui"
 import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
-import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
+import {
+  DRAWN_VIEW_CHECK,
+  SCRAP_CARRY,
+  SCRAP_DIALOG_VIEWS,
+  SCRAP_ICONS,
+  SCRAP_TRAY_BUTTON,
+  SCRAP_TRAY_FOLDER_VIEW,
+} from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -600,7 +613,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, DRAWN_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,

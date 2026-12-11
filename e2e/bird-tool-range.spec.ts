@@ -35,8 +35,8 @@ test("ダイアログの物の無い所を鳥ツールで囲むと、ダイア�
   await openFirstBook(page)
   const at = await onPaper(page, 600, 400)
   await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   const head = (await dialog.getByRole("heading").boundingBox())!
   await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
@@ -65,8 +65,8 @@ test("タブのあるダイアログで囲んで付けた伝言の吹き出し�
   await openFirstBook(page)
   const at = await onPaper(page, 600, 400)
   await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   const tabs = dialog.getByRole("tab")
   await expect(tabs).toHaveCount(2)
   const first = (await tabs.nth(0).textContent())!
@@ -184,8 +184,8 @@ test("高さを決めないダイアログが窓より高く、ダイアログ�
   await openFirstBook(page)
   const at = await onPaper(page, 600, 400)
   await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 260 })
   const scroller = await dialog.evaluateHandle(d => {

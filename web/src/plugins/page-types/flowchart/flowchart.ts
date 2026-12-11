@@ -157,4 +157,10 @@ export const FLOWCHART = kit.definePageType({
     kit.name("flow-direction"),
     BACKGROUND_PRINT.id,
   ],
+  typeSettingLines: [
+    {
+      label: kit.message("Flow row"),
+      settings: [kit.name("flow-direction"), { id: "@matomezu/line:line-route", label: kit.message("Lines part") }],
+    },
+  ],
 })

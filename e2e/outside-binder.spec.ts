@@ -32,7 +32,7 @@ test("書庫の画面でブックの外のバインダを 2 回押すと、1 枚
   await expect(list.getByRole("button", { name: "表紙" })).toHaveAttribute("aria-current", "page")
   await list.getByRole("button", { name: "本題" }).click({ button: "right" })
   await expect(page.getByRole("menuitem", { name: "ここに追加" })).toBeVisible()
-  await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "基本設定" })).toBeVisible()
   await expect(page.getByRole("menuitem", { name: "スクラップを切り抜く" })).toBeVisible()
   await expect(page.getByRole("menuitem", { name: "複製" })).toBeVisible()
   await expect(page.getByRole("menuitem", { name: "削除…" })).toBeVisible()
@@ -90,7 +90,7 @@ test("ブックの外のバインダのページ一覧から切り抜くと、�
   await expect(thumbs(page)).toHaveText([/発表スライド › 本題/])
 })
 
-test("ブックの外のバインダの歯車は「スライドの設定」を開き、名前と向きを変えられる。削除は出ない", async ({ page }) => {
+test("ブックの外のバインダの歯車は「バインダの設定」を開き、名前と向きを変えられる。削除は出ない", async ({ page }) => {
   await page.goto(stagesUrl([{ book: null, page: "n1a" }]))
   const thumb = page.locator("[data-page-list] [data-page] button").first()
   const ratio = () =>
@@ -105,12 +105,12 @@ test("ブックの外のバインダの歯車は「スライドの設定」を�
     r => r.url().endsWith("/api/view") && JSON.stringify(r.postDataJSON()?.editLocks) === '{"n1":["n1"]}',
   )
   await page.getByRole("button", { name: "設定", exact: true }).click()
-  const dialog = page.getByRole("dialog", { name: "スライドの設定" })
+  const dialog = page.getByRole("dialog", { name: "バインダの設定" })
   await locked
   await expect(dialog.getByLabel("名前")).toHaveValue("発表スライド")
-  await expect(dialog.getByRole("button", { name: "削除" })).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "バインダを削除" })).toHaveCount(0)
   await dialog.getByLabel("名前").fill("発表会")
-  await dialog.getByLabel("向き").selectOption("portrait")
+  await dialog.getByText("縦", { exact: true }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator(`button[aria-haspopup="menu"]`, { hasText: "発表会" })).toBeVisible()
