@@ -1,8 +1,19 @@
-// 横断検索の結果の行の、当たった所の切り出し（base/wide-search/highlight.ts）
+// 横断検索の結果の行の、当たった所の範囲（base/wide-search/highlight.ts）
 import { expect, test } from "bun:test"
-import { highlightParts } from "../../../web/src/plugins/base/wide-search/highlight"
+import { hitRanges } from "../../../web/src/plugins/base/wide-search/highlight"
 
-const hits = (text: string, input: string) => highlightParts(text, input).map(p => (p.hit ? `[${p.text}]` : p.text))
+// 当たりの範囲を [ ] で囲んだ切れ端の並びにして見る
+const hits = (text: string, input: string) => {
+  const out: string[] = []
+  let at = 0
+  for (const [start, end] of hitRanges(text, input)) {
+    if (start > at) out.push(text.slice(at, start))
+    out.push(`[${text.slice(start, end)}]`)
+    at = end
+  }
+  if (at < text.length) out.push(text.slice(at))
+  return out
+}
 
 test("入力した言葉に当たった所を、大文字小文字を分けずに切り出す", () => {
   expect(hits("Login page", "login")).toEqual(["[Login]", " page"])
