@@ -1,8 +1,9 @@
 // 節のキャプションと色の書き方: 根はページのフィールド root として base の page-update で、子はアクション node-update で書く
 // （根と子は型が別で、根はページのフィールド）。その場の編集の確定と、色のスタンドが使う
+import type { ActionId } from "../../../plugin-api"
 import { NODE_UPDATE } from "./actions"
 
-export const PAGE_UPDATE = "@matomezu/base:page-update"
+export const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 
 // 節に書く物（与えた物だけ替える）
 export interface NodePatch {

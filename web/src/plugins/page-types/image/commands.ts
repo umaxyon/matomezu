@@ -1,6 +1,7 @@
 // 書庫の右クリックのメニューから呼ぶ、画像のプラグインのコマンド（スクリーンから呼ぶコマンド）。受け取る物は、書庫のメニューと同じ形（右クリックした物 entry か、何も無い所のメニューのフォルダ folder）。
 // 画像を取り込む: 画像のフォルダかその下のフォルダで、取り込むダイアログ（ファイルを選ぶ窓）を開く。画像のフォルダの外では出さない
 // スクラップを作る: 右クリックした画像のページの、画像全体を倍率 1 で見るスクラップをスクラップトレイに入れる（base の scrap-cut）。画像のタイプでないページには出さない
+import type { ActionId } from "../../../plugin-api"
 import { NO_PAGE, type ScreenCommandContext } from "../../../plugin-api"
 import { refusalMessage, wholeScrapOf } from "../../base"
 import { IMAGE, IMPORT_IMAGES_DIALOG, inImages } from "./image"
@@ -8,9 +9,9 @@ import { kit } from "./kit"
 
 type Named = ({ entry: string } | { folder: string }) & object
 
-const PAGE_CREATE = "@matomezu/base:page-create"
-const PAGE_CREATE_OVER = "@matomezu/base:page-create-over"
-const SCRAP_CUT = "@matomezu/base:scrap-cut"
+const PAGE_CREATE = "@matomezu/base:page-create" satisfies ActionId
+const PAGE_CREATE_OVER = "@matomezu/base:page-create-over" satisfies ActionId
+const SCRAP_CUT = "@matomezu/base:scrap-cut" satisfies ActionId
 
 // 取り込む先のフォルダ（受け取った物が、画像のフォルダかその下のフォルダでなければ空）
 const intoOf = (ctx: ScreenCommandContext, named: Named | undefined): string => {

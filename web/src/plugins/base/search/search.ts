@@ -1,3 +1,4 @@
+import type { ActionId } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
 import type { Page } from "../../../core/schema/book"
@@ -31,7 +32,7 @@ export interface PieceEdits {
 
 // 置き換えでページに行う、ページが対象のアクションとその引数（base の text-replace が、アクションデリゲートで行う）
 export interface SearchChange {
-  action: string
+  action: ActionId
   args: unknown
 }
 

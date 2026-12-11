@@ -3,6 +3,7 @@
 // ページは中身を持たず、行はレコード（line.ts）で、ページに結ぶ。ページを足す一覧には出さず、作るのは base（ワークルーム自身のブックを書くとき欠けていれば足す。workroomPages）。
 // ページを消すことは base の認可ステップ page-stays が止める（stays）。1 冊のブックに同じ区分のページは 1 枚だけ（認可ステップ note-writers）
 import { z } from "zod"
+import type { BackyardId } from "../../../plugin-api"
 import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"
 import { NOTE_AI_DRAWN } from "./ai-drawn"
 import { NOTE_AI_JOINED } from "./ai-joined"
@@ -21,8 +22,8 @@ export const NOTE_KIND = z.enum(NOTE_KINDS)
 export const isAdminKind = (kind: NoteKind): kind is AdminKind => (ADMIN_KINDS as readonly string[]).includes(kind)
 
 // 管理者ノートを置くバックヤード（base の管理者のブック）と、プロジェクトの管理者ノートを置くバックヤード（taskboard のプロジェクト情報）。id で名指す
-const ADMIN_BOOK_BACKYARD = "@matomezu/base:admin-book"
-const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info"
+const ADMIN_BOOK_BACKYARD = "@matomezu/base:admin-book" satisfies BackyardId
+const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info" satisfies BackyardId
 
 export const NOTE_PRESENTATION = kit.definePresentation({ id: "workroom-note", paper: false })
 

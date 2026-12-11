@@ -5,7 +5,7 @@
 // （ページのビューは、ずらさず置かない道具の間は選ぶので、選択の道具と同じに動く）
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NO_BOOK } from "../../../../plugin-api"
-import { useBackyardEntry, useRecordReader } from "../../../../plugin-api/ui"
+import { useBackyardEntry, useCoreCatalog, useRecordReader } from "../../../../plugin-api/ui"
 import {
   Bubble,
   type BubbleAt,
@@ -65,7 +65,8 @@ function ProjectOfPlace() {
   const book = place !== NO_TOOL_PLACE && place.in === "stage" && place.book !== NO_BOOK ? { id: place.book } : NO_BOOK
   const entry = useBackyardEntry(book)
   const read = useRecordReader(TERM_TOOL_READS)
-  const project = place !== NO_TOOL_PLACE ? projectAt(() => entry, read, place) : undefined
+  const catalog = useCoreCatalog()
+  const project = place !== NO_TOOL_PLACE ? projectAt(catalog, () => entry, read, place) : undefined
   return project === undefined ? null : <TermSpots project={project} />
 }
 
