@@ -17,6 +17,7 @@ import { kit } from "../kit"
 import { fitSurface, resetSurface, SURFACE_SEEN, scrollSurfaceOf } from "../scroll-surface"
 import { nextZoomStep, wheelScale } from "./wheel"
 
+export { isZoomWheel, nextZoomStep, wheelScale } from "./wheel"
 export { ZOOM_MAX, ZOOM_MIN }
 
 const FIT_PAD = 24 // 全体を収めるときに、紙の周りに残す表示領域の余白（px）
