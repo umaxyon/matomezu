@@ -13,8 +13,6 @@ package main
 // 同じプロセス id の参加者に新しいセッション id を結び直す
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -312,70 +310,6 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 	return reply
 }
 
-// sendModel は、フックが知らせるモデルを常駐に送る。モデルもセッション id も無いか、常駐が立っていなければ何もしない（答えは読まない）
-func sendModel(hook hookInput, api hookAPI) {
-	model := hook.model()
-	if api == nil || model == "" || hook.SessionID == "" {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)})
-	_, _ = api(body)
-}
-
-// contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の物差しを読む物（その AI の事情。読めなければ ok が偽）
-type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
-
-// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックなら、
-// その印（event）と、ツールを使い終えた・許可を求めたフックならツールの鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
-// 許可を求めたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
-// 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
-func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
-	if api == nil || hook.SessionID == "" {
-		return
-	}
-	body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
-	event := hookEvent(hook.HookEventName)
-	if event != "" {
-		body["event"] = event
-	}
-	if key := toolKey(hook); key != "" && (event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked) {
-		body["tool"] = key
-	}
-	if hook.AgentID != "" && event != aiwire.EventToolUsed && event != aiwire.EventPermissionAsked {
-		return
-	}
-	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない
-	if hook.AgentID == "" && event != aiwire.EventPermissionAsked {
-		var value any = aiwire.ContextUnknown
-		if use, ok := read(hook); ok {
-			value = use
-		}
-		body["contextUse"] = value
-	}
-	if hook.AgentID == "" && event == aiwire.EventTurnEnded {
-		if branch, ok := gitBranchOnly(hook.Cwd); ok {
-			body["branch"] = branch
-		}
-	}
-	b, _ := json.Marshal(body)
-	_, _ = api(b)
-}
-
-// toolKey は、許可を求めたツールと、それを使い終えたツールを突き合わせる鍵（サブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。
-// 許可を求めたフックの入力にはツールの呼び出しの id が無いので、入力で見分ける（入力は、キーを並べ直して同じ物を同じ鍵にする）
-func toolKey(hook hookInput) string {
-	if hook.ToolName == "" {
-		return ""
-	}
-	input := []byte(hook.ToolInput)
-	var v any
-	if json.Unmarshal(input, &v) == nil {
-		input, _ = json.Marshal(v)
-	}
-	sum := sha256.Sum256([]byte(hook.AgentID + "\x00" + hook.ToolName + "\x00" + string(input)))
-	return hex.EncodeToString(sum[:12])
-}
-
 // hookEvent は、フックのイベント名 name の、POST /api/ai/context-use の event（どれでもなければ空）。
 // 名前は Claude Code と Codex で同じ
 func hookEvent(name string) string {
@@ -388,71 +322,4 @@ func hookEvent(name string) string {
 		return aiwire.EventPermissionAsked
 	}
 	return ""
-}
-
-// workTitle は、ターンの終わりのフック: 常駐に作業名を訊き、ADE のワークスペースの表示名に書く（何も出さない。常駐が立っていない・名前が無ければ何もしない）
-func workTitle(hook hookInput, api hookAPI) {
-	if api == nil || hook.SessionID == "" || hook.Rename == nil {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
-	out, err := api(body)
-	var reply struct {
-		WorkTitle string `json:"workTitle"`
-	}
-	if err != nil || json.Unmarshal(out, &reply) != nil || reply.WorkTitle == "" {
-		return
-	}
-	hook.Rename(hook.Cwd, reply.WorkTitle)
-}
-
-// reloadDue は、セッション session の会話の AI ごとの部品が今自分で読み直すかを常駐に訊き、読み直すなら reload を 1 行出す（ほか・届かなければ何も出さない）
-func reloadDue(out io.Writer, session string, api hookAPI) {
-	if api == nil || session == "" {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session})
-	got, err := api(body)
-	var reply struct {
-		Reload bool `json:"reload"`
-	}
-	if err != nil || json.Unmarshal(got, &reply) != nil || !reply.Reload {
-		return
-	}
-	fmt.Fprintln(out, "reload")
-}
-
-// refreshDue は、セッション session の AI が受けたリフレッシュリクエストの、空にしたあとに打つ文を常駐に訊いて 1 行出す（無い・届かなければ何も出さない）
-func refreshDue(out io.Writer, session string, api hookAPI) {
-	if api == nil || session == "" {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": session})
-	got, err := api(body)
-	var reply struct {
-		Text string `json:"text"`
-	}
-	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
-		return
-	}
-	fmt.Fprintln(out, reply.Text)
-}
-
-// blockForHandoff は、セッションの AI がターンを終える前にする事（前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ）を常駐に訊き、
-// あれば止めて続けさせる答えを keep で出す（AI のプログラムごとの答えの形）。
-// 止めて続けさせたターンの終わり（stop_hook_active）は止めない（1 ターンに 1 度。利用者がそのワーカーブックを直している間は書けず、止め続けると抜けられない）。
-// サブエージェント・常駐に届かない・する事が無いなら何も出さない
-func blockForHandoff(out io.Writer, hook hookInput, api hookAPI, keep func(out io.Writer, reason string)) {
-	if api == nil || hook.SessionID == "" || hook.AgentID != "" || hook.StopHookActive {
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
-	got, err := api(body)
-	var reply struct {
-		Text string `json:"text"`
-	}
-	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
-		return
-	}
-	keep(out, reply.Text)
 }
