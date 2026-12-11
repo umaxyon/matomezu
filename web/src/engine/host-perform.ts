@@ -106,6 +106,8 @@ type Output =
       created: readonly string[]
       books: readonly string[]
       library?: LibraryRows // 書庫の履歴に入るアクションが変えたページとフォルダごとの、前と後（無ければ none）
+      actionRows?: LibraryRows // フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後
+      followOnly?: readonly string[] // そのうち、アクションが自分では変えなかった物の id
       trashing: readonly string[]
       settings?: unknown
       annotations?: Annotations

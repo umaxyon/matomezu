@@ -219,6 +219,9 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   // 読み込み直すまで、新しいアクションは断り、アクションでない書き込みの頼みも送らない
   expect(place(s.store)).toMatchObject({ ok: false, kind: "stale-build" })
   expect(await s.host.disableScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
+  // 参加の頼みへの答えと画像を置く頼みも、ブックのデータを変えるので送らない（届かなかったのと同じに断る）
+  await expect(s.host.answerMessage("m1", "approve")).rejects.toMatchObject({ code: "E415" })
+  await expect(s.host.putAsset(new Blob([new Uint8Array([1])]))).rejects.toMatchObject({ code: "E417" })
 })
 
 test("つなぎ直した常駐が版もデータの形も同じで、配る画面の印だけ違えば、古い版の知らせを出し、アクションは捨てずに送り直す", async () => {
