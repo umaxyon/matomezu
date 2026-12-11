@@ -5,9 +5,9 @@ import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { noteText, tellStand } from "./helpers/note"
-import { wordEnds } from "./helpers/text-drag"
 import { picker, switchTool, toolNow } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
+import { wordEnds } from "./helpers/word-ends"
 
 const TEXT = "# 予定\n\n明日の会議を午後に移す話をしたい。\n"
 
