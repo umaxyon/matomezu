@@ -381,7 +381,7 @@ test("ストーリーの地図の下の帯の［全体を見せる］で、全�
   }
 })
 
-test("ストーリーの地図: Ctrl+ホイールで倍率が変わり、空いた所のドラッグで面がずれ、空いた所を押すだけなら選びが外れる", async ({
+test("ストーリーの地図: Ctrl（Mac は Cmd）+ホイールでポインタの下を動かさずに倍率が変わり、空いた所のドラッグで面がずれ、空いた所を押すだけなら選びが外れる", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
@@ -394,15 +394,21 @@ test("ストーリーの地図: Ctrl+ホイールで倍率が変わり、空い�
   const pct = map.locator('[aria-live="polite"]')
   await expect(pct).toHaveText("100%")
 
-  // 空いた所（窓の右下の近く。カードは左上の目）の上で、Ctrl を押しながらホイールを上へ回すと 1 刻み大きく
+  // カードの真ん中で、Cmd（Meta）を押しながらホイールを上へ回すと、回した量に合わせて大きくなり、ポインタの下のカードの点は動かない
   await stillBox(viewport)
   const v = (await viewport.boundingBox())!
   const empty = { x: v.x + v.width - 40, y: v.y + v.height - 40 }
-  await page.mouse.move(empty.x, empty.y)
-  await page.keyboard.down("Control")
+  const c0 = (await cardA.boundingBox())!
+  const at = { x: c0.x + c0.width / 2, y: c0.y + c0.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.down("Meta")
   await page.mouse.wheel(0, -100)
-  await page.keyboard.up("Control")
-  await expect(pct).toHaveText("110%")
+  await page.keyboard.up("Meta")
+  await expect(pct).toHaveText("116%")
+  await stillBox(cardA)
+  const c1 = (await cardA.boundingBox())!
+  expect(Math.abs(c1.x + c1.width / 2 - at.x)).toBeLessThan(2)
+  expect(Math.abs(c1.y + c1.height / 2 - at.y)).toBeLessThan(2)
 
   // 空いた所を押して引くと、引いた分だけ面がずれる（窓のスクロールが逆に進む）
   const scroll = () => viewport.evaluate(el => ({ left: el.scrollLeft, top: el.scrollTop }))
