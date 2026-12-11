@@ -31,7 +31,7 @@ const klass = (
   y,
   w,
   h: 46,
-  props: { name, ...(rows.stereotype === undefined ? {} : { stereotype: rows.stereotype }) },
+  props: { name, stereotype: rows.stereotype ?? "" },
   attrs: rows.attrs ?? [],
   ops: rows.ops ?? [],
 })
