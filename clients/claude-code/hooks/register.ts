@@ -4,18 +4,20 @@
 // asUser で送り主を名乗る包みの文を付けない。利用者の言葉でないことは、そのターンの UserPromptSubmit のフックが添える（matomezu claude-code hook prompt）。
 // フックは常駐が貸した文と照らすので、submit からフックが着くまでに常駐が起動し直したときと、常駐に届かないときは、包みも添え書きも無い入力になる
 // どの会話を起こすか・知らせの文は matomezu が決める。ここは行を読み戻して渡し、入ったかを返すだけ
-// ターンの終わりには matomezu claude-code refresh-due で、このターンの AI がリフレッシュリクエストを受けさせたかを訊き、受けさせていれば
-// 会話を空にし（/clear。ターンが待っている hook の中からは打てないので、turn.complete から打つ）、常駐が渡した文を知らせと同じく asUser で打つ。
+// ターンの終わりには matomezu claude-code refresh-due で、このターンの AI がリフレッシュリクエストを受けさせたかを訊き、受けさせていれば、そのやり方で:
+// 会話のクリアなら、会話を空にし（/clear。ターンが待っている hook の中からは打てないので、turn.complete から打つ）、常駐が渡した文を知らせと同じく asUser で打つ。
+// 会話のコンパクトなら、$.session.compact で会話を要約して続ける（文は打たない。参加を伝える文は、そのあとの SessionStart のフックが渡し直す）。
 // 利用者が中断したターンの終わりには訊かない（中断した会話には文が入らず、空になったまま止まる。次のターンの終わりに訊く）。
 // その文は常駐が貸した文として覚えるので、そのターンも利用者の話には数えない。打つ文は matomezu が決める。
 // その前に matomezu claude-code reload-due で、この会話が読み込んだプラグインを今読み直すかを訊き、読み直すなら /reload-plugins を打つ（フック・この mod・MCP が新しい版になる。
-// 話しかけのフックの --reloadable が、この mod が読み直すと名乗る）。読み直すかは matomezu が決める
+// 話しかけのフックの --reloadable が、この mod が読み直すと名乗る）。読み直すかは matomezu が決める。
+// リフレッシュリクエストのどのやり方ができるかは、話しかけのフックの --refresh が名乗る
 import type { Hook, Register } from "claude-code"
 import { type Ports, readWake, Wakes } from "./wakes"
 
 const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
 const WATCH_ACK = ["matomezu", "claude-code", "watch-ack"]
-const REFRESH_DUE = ["matomezu", "claude-code", "refresh-due", "--session"]
+const REFRESH_DUE = ["matomezu", "claude-code", "refresh-due", "--json", "--session"]
 const RELOAD_DUE = ["matomezu", "claude-code", "reload-due", "--session"]
 
 export const register: Register = on => {
@@ -87,17 +89,28 @@ async function reloadIfDue($: Parameters<Hook<"turn.complete">>[0]) {
   }
 }
 
-// refreshIfDue は、このターンで AI がリフレッシュリクエストを受けさせていれば、会話を空にし、常駐が渡した文（matomezu: で始まる）を打つ。
-// 常駐に届かない・頼みが無いときは何もしない
+// refreshIfDue は、このターンで AI がリフレッシュリクエストを受けさせていれば、そのやり方で、会話を空にして常駐が渡した文（matomezu: で始まる）を打つか、
+// 会話のコンパクトをする。常駐に届かない・頼みが無いときは何もしない
 async function refreshIfDue($: Parameters<Hook<"turn.complete">>[0]) {
   try {
     const session = await $.session.id()
     const ran = await $.process.run([...REFRESH_DUE, session], { env: await $.process.hookEnv() })
-    const text = ran.exitCode === 0 ? ran.stdout.trim() : ""
-    if (text === "") return
-    await $.command.run({ command: "clear" })
-    await $.prompt.submit({ text, asUser: true })
+    const due = readRefreshDue(ran.exitCode === 0 ? ran.stdout.trim() : "")
+    if (due.mode === "compact") {
+      await $.session.compact()
+    } else if (due.mode === "clear" && due.text !== "") {
+      await $.command.run({ command: "clear" })
+      await $.prompt.submit({ text: due.text, asUser: true })
+    }
   } catch {
-    // 常駐に届かない・空にできない
+    // 常駐に届かない・空にできない・要約できない
   }
+}
+
+// readRefreshDue は、refresh-due が出した 1 行を読む（--json の {mode, text}。--json を知らない古い matomezu は、会話のクリアの文だけを出す。空なら頼み無し）
+function readRefreshDue(line: string): { mode: string; text: string } {
+  if (line === "") return { mode: "", text: "" }
+  if (!line.startsWith("{")) return { mode: "clear", text: line }
+  const got = JSON.parse(line) as { mode?: unknown; text?: unknown }
+  return { mode: typeof got.mode === "string" ? got.mode : "", text: typeof got.text === "string" ? got.text : "" }
 }

@@ -44,20 +44,23 @@ type request struct {
 	// ClearRefused は、Clear が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
 	ClearRefused string `json:"clearRefused,omitempty"`
 	After        int    `json:"after,omitempty"` // Clear を打つのは、このプロセス id のプロセスが終わってから（0 なら待たない）
-	Hello        bool   `json:"hello,omitempty"`
+	// Compact は、Clear が会話のコンパクトのコマンド（Text は無く、会話は同じセッションのまま。打ったあと、EventCompacted を CompactMs まで待つ）
+	Compact   bool `json:"compact,omitempty"`
+	CompactMs int  `json:"compactMs,omitempty"`
+	Hello     bool `json:"hello,omitempty"`
 }
 
 // reply は、matomezu run の答え
 type reply struct {
 	Result   Result `json:"result,omitempty"`
 	Can      []Can  `json:"can,omitempty"`      // Hello への答え
-	Clearing bool   `json:"clearing,omitempty"` // Hello への答え: 会話を空にしてから打つ頼みを待っている
+	Clearing bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
 }
 
 // HelloReply は、Hello の答え
 type HelloReply struct {
 	Can      []Can // できる事
-	Clearing bool  // 会話を空にしてから打つ頼み（TypeAfterClear）を受けて、まだ打ち終えていない（下書きが消えるのを待っているなど）
+	Clearing bool  // 会話のクリアかコンパクトの頼み（TypeAfterClear・TypeCompact）を受けて、まだ済んでいない（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
 }
 
 // Can は、matomezu run ができる事（Hello で訊く。matomezu run は長く動くので、中のフックや MCP より古い版のことがある）
@@ -66,6 +69,8 @@ type Can string
 const (
 	CanClear Can = "clear" // 会話を空にしてから文を打てる
 	CanWatch Can = "watch" // 中の AI のプログラムの起こす知らせの watch を、matomezu run が持つ
+	// CanCompact は、会話のコンパクトのコマンドを打ち、済むまで待てる（TypeCompact）
+	CanCompact Can = "compact"
 )
 
 // Result は、文を打つ頼みの結果
@@ -104,6 +109,27 @@ type Clear struct {
 	Command string        // 会話を空にするコマンド
 	Refused string        // Command が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
 	Wait    time.Duration // Command を打ってから、新しい会話への文を打つまでに置く間（この間に断りが出なければ、空にしたと見る）
+}
+
+// Compact は、会話のコンパクトのやり方
+type Compact struct {
+	Command string        // 会話のコンパクトのコマンド
+	Refused string        // Command が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
+	Wait    time.Duration // Command を打ってから、断りが出ないかを見る間
+	Most    time.Duration // 断られなかったあと、会話のコンパクトが済んだ知らせ（EventCompacted）を待つ上限。待つ間は、ほかの文を打たない
+}
+
+// TypeCompact は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話のコンパクトのコマンド compact.Command を打つよう頼む。
+// 打つ時・断られたときは TypeAfterClear と同じ（プロセス id after のプロセスが終わってから打ち、断られたら打ち直す）。matomezu run は受けたらすぐ答え、裏で打つ（済んだかは答えない）
+func TypeCompact(ctx context.Context, socket, session string, compact Compact, after int) error {
+	got, err := roundTrip(ctx, socket, request{Session: session, Clear: compact.Command, ClearMs: int(compact.Wait / time.Millisecond), ClearRefused: compact.Refused, Compact: true, CompactMs: int(compact.Most / time.Millisecond), After: after})
+	if err != nil {
+		return err
+	}
+	if got.Result != Accepted {
+		return errors.New("not accepted: " + string(got.Result))
+	}
+	return nil
 }
 
 // TypeAfterClear は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話を空にするコマンド clear.Command を打ち、

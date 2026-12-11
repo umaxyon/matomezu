@@ -54,8 +54,8 @@ type promptClient struct {
 	woken func(prompt string) bool
 	// thread は、AI のプログラムのプロセス id とセッション id からチャットスレッドの id を読む物（読めない AI のプログラムは nil）
 	thread func(host, session string) string
-	// refreshable は、フックを呼んだプラグインが、リフレッシュリクエストを受けて会話を空にすると名乗ったか（プラグインがフックの引数で渡す）
-	refreshable bool
+	// refresh は、AI のプログラムの部品ができると名乗った、リフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。できなければ空）
+	refresh []string
 	// update は、会話が読み込んだプラグインが今入っている物より古いかの知らせ（その AI の事情で比べる。比べない AI は空）
 	update updateReport
 	// mismatch は、部品が、それを動かすこの matomezu より新しい事（partCall.newerPart。新しくない・分からないなら nil）
@@ -79,7 +79,7 @@ func hookPrompt(c promptClient) {
 	hook.Woken = hook.Woken || (c.woken != nil && c.woken(hook.Prompt))
 	hook.Rename = renameAdeWorkspace
 	hook.Thread = c.thread
-	hook.Refreshable = c.refreshable
+	hook.RefreshModes = c.refresh
 	hook.Update = c.update
 	hook.PartMismatch = c.mismatch
 	hook.JoinedMax = c.joinedMax

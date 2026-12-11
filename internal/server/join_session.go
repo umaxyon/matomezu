@@ -5,6 +5,7 @@ package server
 import (
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -105,7 +106,7 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 		n.Model = model
 	}
 	h.participantNotes[id] = n
-	if h.liveLocked(id) != before {
+	if !reflect.DeepEqual(h.liveLocked(id), before) {
 		h.announceLive(id)
 	}
 }

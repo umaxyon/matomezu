@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
@@ -162,7 +163,7 @@ type runPlace struct {
 	socket string       // matomezu run のソケット
 	host   string       // matomezu run より下にたどれた AI のプログラムのプロセス id（たどれなければ空）
 	can    []ptyrun.Can // matomezu run ができる事
-	// clearing は、matomezu run が会話を空にしてから打つ頼みを待っているか（下書きが消えるのを待っているなど）
+	// clearing は、matomezu run が会話のクリアかコンパクトの頼みを待っているか（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
 	clearing bool
 }
 
@@ -194,6 +195,30 @@ func (r runPlace) notify(event, session string) {
 // clears は、matomezu run が会話を空にしてから文を打てるか（AI のプログラムがたどれないときは、その会話の物と言えないので空にしない）
 func (r runPlace) clears() bool {
 	return r.host != "" && slices.Contains(r.can, ptyrun.CanClear)
+}
+
+// compacts は、matomezu run の中で、会話のコンパクトのコマンドを打ち、済むまで待てるか
+func (r runPlace) compacts() bool {
+	return r.host != "" && slices.Contains(r.can, ptyrun.CanCompact)
+}
+
+// refreshModes は、matomezu run の中で、リフレッシュリクエストのどのやり方を AI のプログラムにさせられるか（clears・compacts）
+func (r runPlace) refreshModes() []string {
+	var modes []string
+	if r.clears() {
+		modes = append(modes, aiwire.RefreshClear)
+	}
+	if r.compacts() {
+		modes = append(modes, aiwire.RefreshCompact)
+	}
+	return modes
+}
+
+// typeCompact は、matomezu run に、セッション session の会話を compact のやり方でコンパクトするよう頼む（頼めなければ黙って続ける。打つのは、このフックのプロセスが終わってから）
+func (r runPlace) typeCompact(session string, compact ptyrun.Compact) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_ = ptyrun.TypeCompact(ctx, r.socket, session, compact, os.Getpid())
 }
 
 // typeAfterClear は、matomezu run に、セッション session の会話を clear のやり方で空にしてから text を打つよう頼む（頼めなければ黙って続ける）。

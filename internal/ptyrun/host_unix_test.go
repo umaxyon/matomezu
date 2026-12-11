@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -146,7 +147,7 @@ func TestTypeAfterClear(t *testing.T) {
 		t.Errorf("noted %q", noted)
 	}
 	mu.Unlock()
-	if got, err := Hello(ctx, socket); err != nil || len(got.Can) != 2 || got.Can[0] != CanClear || got.Can[1] != CanWatch || got.Clearing {
+	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Clearing {
 		t.Errorf("hello: %+v %v", got, err)
 	}
 	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 50 * time.Millisecond}, "go on", 0); err != nil {
@@ -402,4 +403,68 @@ func TestTypeAfterClearRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 会話のコンパクトの頼みは、すぐ受けて、コマンドだけを打つ（文は打たない）。済んだ知らせ（EventCompacted）が来るまでは、頼みを待っていると答え、ほかの文を打たない。
+// 済んだら、同じ会話への文を打つ。知らせが来なくても、上限を過ぎれば待つのをやめる
+func TestTypeCompact(t *testing.T) {
+	h, out, socket := serveHostWith(t, 300*time.Millisecond, Options{})
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := TypeCompact(ctx, socket, "s1", Compact{Command: "/compact", Wait: 50 * time.Millisecond, Most: time.Minute}, 0); err != nil {
+		t.Fatal(err)
+	}
+	want := "\x1b[200~/compact\x1b[201~\r"
+	deadline := time.Now().Add(2 * time.Second)
+	for out.String() != want && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if out.String() != want {
+		t.Fatalf("typed %q, want %q", out.String(), want)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got, err := Hello(ctx, socket); err != nil || !got.Clearing {
+		t.Errorf("while compacting: %+v %v, want clearing", got, err)
+	}
+	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
+		t.Errorf("while compacting: %s %v, want held", got, err)
+	}
+	if err := Notify(ctx, socket, EventCompacted, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _ := Hello(ctx, socket); !got.Clearing {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.mu.Lock()
+	session := h.gate.Session
+	h.mu.Unlock()
+	if session != "s1" {
+		t.Errorf("after: session %q, want s1 (compacting keeps the conversation)", session)
+	}
+	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got == Held {
+		t.Errorf("after compacted: %s %v, want typed", got, err)
+	}
+
+	// 済んだ知らせが来なければ、上限で待つのをやめる
+	_, _, socket2 := serveHostWith(t, 300*time.Millisecond, Options{})
+	if err := Notify(ctx, socket2, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := TypeCompact(ctx, socket2, "s1", Compact{Command: "/compact", Wait: 50 * time.Millisecond, Most: 200 * time.Millisecond}, 0); err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _ := Hello(ctx, socket2); !got.Clearing {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("still waiting for the compaction after its most")
 }

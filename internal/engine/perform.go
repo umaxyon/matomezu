@@ -154,9 +154,11 @@ type Output struct {
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
 }
 
-// RefreshRequest は、行った AI の会話をこのターンの終わりに空にする頼み（Text は、空にしたあとの新しい会話に打つ英語の文）
+// RefreshRequest は、行った AI の会話のクリアか会話のコンパクトを、このターンの終わりに頼む物（Mode は aiwire.RefreshClear か aiwire.RefreshCompact。
+// Text は、クリアのときだけ、空にしたあとの新しい会話に打つ英語の文）
 type RefreshRequest struct {
-	Text string `json:"text"`
+	Mode string `json:"mode"`
+	Text string `json:"text,omitempty"`
 }
 
 // HostMessage は、フォローステップが送る常駐メッセージ 1 通（Workroom は送り先のワークルームの id。送り手は常駐）

@@ -387,6 +387,7 @@ var shortenedPatterns = map[string]bool{
 	"POST /api/ai/talked":                     false,
 	"POST /api/ai/work-title":                 false,
 	"POST /api/ai/refresh-due":                false,
+	"POST /api/ai/compacted":                  false,
 	"POST /api/ai/reload-due":                 false,
 	"POST /api/ai/handoff-due":                false,
 	"POST /api/ai/model":                      false,

@@ -376,11 +376,11 @@ func TestRefreshRequestIsForgottenOnRestart(t *testing.T) {
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("refresh-request = %s", got)
 	}
-	if n := hub.participantNotes[a]; n.RefreshDue == "" {
+	if n := hub.participantNotes[a]; n.RefreshDue.Mode == "" {
 		t.Fatalf("before the restart = %+v", n)
 	}
 	s, hub = joinWorld(t, store)
-	if n := hub.participantNotes[a]; n.RefreshDue != "" {
+	if n := hub.participantNotes[a]; n.RefreshDue.Mode != "" {
 		t.Fatalf("due after the restart = %+v", n)
 	}
 	if due, _ := call(t, "POST", s.URL+"/api/ai/refresh-due", `{"sessionId":"SA"}`, nil); !strings.Contains(due, `"text":""`) {
@@ -398,5 +398,89 @@ func TestRefreshRequestIsForgottenOnRestart(t *testing.T) {
 	_, hub = joinWorld(t, store)
 	if n := hub.participantNotes[a]; n.RefreshLent != (refreshLent{}) {
 		t.Fatalf("lent after the restart = %+v", n)
+	}
+}
+
+// 会話のコンパクトのリフレッシュリクエスト: 名乗った部品の参加者からだけ受け、引継ぎ対象チケットは外さない。部品には打つ文なしで渡し、
+// 部品がコンパクトされたと知らせれば済んだと見て参加を伝える文を返す。知らせが来ないまま次のターンが終われば、コンパクトできなかった事を 1 度だけ伝える。
+// 同じ会話に何かが打たれても、会話のクリアと違い、できなかったとは見ない
+func TestCompactRefreshRequest(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	for _, name := range []string{"x", "y"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add %s = %d %s", name, code, got)
+		}
+	}
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+id+`"}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("ticket-start = %s", got)
+		}
+	}
+	due := func(path, body string) (mode, text string) {
+		t.Helper()
+		var got struct{ Mode, Text string }
+		out, _ := call(t, "POST", s.URL+path, body, nil)
+		if json.Unmarshal([]byte(out), &got) != nil {
+			t.Fatalf("%s = %s", path, out)
+		}
+		return got.Mode, got.Text
+	}
+	compact := `{"action":"@matomezu/base:refresh-request","args":{"mode":"compact"}}`
+	// 会話のクリアだけを名乗った古い部品の参加者からは受けない
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", compact, as); !strings.Contains(got, "can have its conversation compacted") {
+		t.Fatalf("compact before the announcement = %s", got)
+	}
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshModes":["clear","compact"]}`, nil)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", compact, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("compact = %s", got)
+	}
+	handoff := func() bool {
+		for _, r := range recordsOf(t, s.URL, "@matomezu/base:workroom") {
+			if _, has := r["handoffTarget"]; has {
+				return true
+			}
+		}
+		return false
+	}
+	if !handoff() {
+		t.Fatal("compacting cleared the handoff target")
+	}
+	if mode, text := due("/api/ai/refresh-due", `{"sessionId":"SA"}`); mode != "compact" || text != "" {
+		t.Fatalf("refresh-due = %q %q", mode, text)
+	}
+	// 同じ会話に話しかけても、できなかったとは見ない。知らせが来ないまま次のターンが終われば 1 度だけ伝える
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"hello"}`, nil)
+	if _, got := due("/api/ai/handoff-due", `{"sessionId":"SA"}`); !strings.Contains(got, "could not be compacted") {
+		t.Fatalf("handoff-due without the compacted notice = %q", got)
+	}
+	if _, got := due("/api/ai/handoff-due", `{"sessionId":"SA"}`); strings.Contains(got, "could not be compacted") {
+		t.Fatalf("handoff-due told twice = %q", got)
+	}
+	// 部品が知らせれば済んだと見て、参加を伝える文を返す
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", compact, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("compact 2 = %s", got)
+	}
+	due("/api/ai/refresh-due", `{"sessionId":"SA"}`)
+	if _, text := due("/api/ai/compacted", `{"sessionId":"SA"}`); !strings.HasPrefix(text, compactedText) || !strings.Contains(text, "Workroom name: ひよこ") {
+		t.Fatalf("compacted = %q", text)
+	}
+	if _, got := due("/api/ai/handoff-due", `{"sessionId":"SA"}`); strings.Contains(got, "could not be compacted") {
+		t.Fatalf("handoff-due after the compaction = %q", got)
+	}
+	// AI のプログラムが自分でした会話のコンパクトにも返す。結んだ参加者が無ければ空
+	if _, text := due("/api/ai/compacted", `{"sessionId":"SA"}`); !strings.HasPrefix(text, compactedText) {
+		t.Fatalf("compacted by the AI program = %q", text)
+	}
+	if _, text := due("/api/ai/compacted", `{"sessionId":"SX"}`); text != "" {
+		t.Fatalf("compacted of another session = %q", text)
 	}
 }

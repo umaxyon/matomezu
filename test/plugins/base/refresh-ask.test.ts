@@ -49,6 +49,17 @@ test("利用者が行うと、ワークルームの名前と参加者を送り�
   ])
 })
 
+test("やり方 compact なら、会話のコンパクトを頼む文（mode compact）。やり方を書かなければ会話のクリア", () => {
+  const { act } = world()
+  const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const text = (args: object) =>
+    (act(USER, REFRESH_ASK.id, { participant: "p1", ...args }, { record: room }).payloads as { text: string }[])[0]
+      ?.text
+  expect(text({ mode: "compact" })).toContain("with mode compact")
+  expect(text({})).not.toContain("compact")
+  expect(text({ mode: "clear" })).toBe(text({}))
+})
+
 test("AI は行えない（利用者だけ）。ワークルームが無ければ行えない", () => {
   const { act } = world()
   const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string

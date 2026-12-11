@@ -279,7 +279,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	}
 	// リフレッシュリクエストの覚えは常駐だけが持つ記録で、起動し直すと消える（置き場には次に参加者のメモを書くときに消える）
 	for id, n := range notes {
-		n.RefreshDue, n.RefreshLent = "", refreshLent{}
+		n.RefreshDue, n.RefreshLent = refreshDue{}, refreshLent{}
 		notes[id] = n
 	}
 	departed, err := store.Departures(user)
