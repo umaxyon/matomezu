@@ -105,7 +105,7 @@ func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 	return b
 }
 
-// 鳥レンジ表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉）
+// 鳥レンジ表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉。test/plugins/base/shown.test.ts が見張る）
 const (
 	shownBook    = "book"
 	shownPage    = "page"

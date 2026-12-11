@@ -17,7 +17,9 @@ export const workerBookReadsOf = (catalog: CoreCatalog): readonly string[] => [
 // 種類 subject の作業のレコードが、ワーカーブックを持てるか（ワークルームの作業を答える種類が workroomWorkSubjects に書き、workClosed を持つ）
 const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
   !!catalog.subjects.get(subject)?.workClosed &&
-  [...catalog.subjects.values()].some(s => s.workroomWork && s.workroomWorkSubjects?.includes(subject))
+  [...catalog.subjects.values()].some(
+    s => s.workroomWork && (s.workroomWorkSubjects as readonly string[] | undefined)?.includes(subject),
+  )
 
 // ブック book がワーカーブック（tickets-history に直に在る）なら、その作業のレコードの workKey（ワーカーブックでなければ undefined）
 export function workerBookWorkOf(folders: Folders, book: string): WorkKey | undefined {

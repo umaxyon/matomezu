@@ -1,5 +1,6 @@
 // 箱のコマンドとキー: バーから縦の位置を変える・歯車で編集のダイアログを開く・ブロックの寄せと装飾を変える、
 // 選んだブロックを消す（ブロックの並びに焦点があるときの Delete・Backspace）
+import type { ActionId } from "../../../plugin-api"
 import { type CommandContext, findShape, NO_ITEM, WRITTEN } from "../../../plugin-api"
 import { type Block, type Decoration, hasOpenedPage, parseRich, refusalMessage, stringifyRich } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
@@ -8,7 +9,7 @@ import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import type { VAlign } from "./size"
 
-const ITEM_UPDATE = "@matomezu/paper:item-update"
+const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
 
 // 本文 text の字の全部に装飾 d を付けた本文。全部にもう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える（装飾のボックスで範囲に付けるのと同じ）
 export function decoratedAll(text: string, d: Decoration): string {

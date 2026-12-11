@@ -1,0 +1,75 @@
+package main
+
+// フックが常駐に送る物: モデルと、セッションのコンテキストの量（許可を求めたツールと使い終えたツールを突き合わせる鍵を添えて）。話しかけのフックの決まりは hook.go
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
+)
+
+// sendModel は、フックが知らせるモデルを常駐に送る。モデルもセッション id も無いか、常駐が立っていなければ何もしない（答えは読まない）
+func sendModel(hook hookInput, api hookAPI) {
+	model := hook.model()
+	if api == nil || model == "" || hook.SessionID == "" {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)})
+	_, _ = api(body)
+}
+
+// contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の物差しを読む物（その AI の事情。読めなければ ok が偽）
+type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
+
+// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックなら、
+// その印（event）と、ツールを使い終えた・許可を求めたフックならツールの鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
+// 許可を求めたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
+// 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
+func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
+	if api == nil || hook.SessionID == "" {
+		return
+	}
+	body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
+	event := hookEvent(hook.HookEventName)
+	if event != "" {
+		body["event"] = event
+	}
+	if key := toolKey(hook); key != "" && (event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked) {
+		body["tool"] = key
+	}
+	if hook.AgentID != "" && event != aiwire.EventToolUsed && event != aiwire.EventPermissionAsked {
+		return
+	}
+	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない
+	if hook.AgentID == "" && event != aiwire.EventPermissionAsked {
+		var value any = aiwire.ContextUnknown
+		if use, ok := read(hook); ok {
+			value = use
+		}
+		body["contextUse"] = value
+	}
+	if hook.AgentID == "" && event == aiwire.EventTurnEnded {
+		if branch, ok := gitBranchOnly(hook.Cwd); ok {
+			body["branch"] = branch
+		}
+	}
+	b, _ := json.Marshal(body)
+	_, _ = api(b)
+}
+
+// toolKey は、許可を求めたツールと、それを使い終えたツールを突き合わせる鍵（サブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。
+// 許可を求めたフックの入力にはツールの呼び出しの id が無いので、入力で見分ける（入力は、キーを並べ直して同じ物を同じ鍵にする）
+func toolKey(hook hookInput) string {
+	if hook.ToolName == "" {
+		return ""
+	}
+	input := []byte(hook.ToolInput)
+	var v any
+	if json.Unmarshal(input, &v) == nil {
+		input, _ = json.Marshal(v)
+	}
+	sum := sha256.Sum256([]byte(hook.AgentID + "\x00" + hook.ToolName + "\x00" + string(input)))
+	return hex.EncodeToString(sum[:12])
+}

@@ -492,7 +492,8 @@ function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<A
   const reads = catalog.actions.get(id)?.readsSettings
   if (!reads) return {}
   return {
-    setting: (setting: string) => (reads.includes(setting) ? userSetting(catalog, settings, setting) : undefined),
+    setting: (setting: string) =>
+      (reads as readonly string[]).includes(setting) ? userSetting(catalog, settings, setting) : undefined,
   }
 }
 

@@ -79,9 +79,9 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":"nohost"},"id":"w3","text":"t",%s}]`, undelivered)},
 		// ほかのホストのワークルーム宛ての文が、そのホストの受ける上限を超えれば、書く前に断る（届かなかった結果の先を書いていれば、その先を行う）
 		{name: "the text is too long for the other host, without undelivered",
-			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":%q}]`, bID, strings.Repeat("あ", messageTextMax+1))},
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":%q}]`, bID, strings.Repeat("あ", aiwire.MessageTextMax+1))},
 		{name: "the text is too long for the other host, with undelivered",
-			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"w4","text":%q,%s}]`, bID, strings.Repeat("あ", messageTextMax+1), undelivered), ok: true,
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"w4","text":%q,%s}]`, bID, strings.Repeat("あ", aiwire.MessageTextMax+1), undelivered), ok: true,
 			log: "undelivered:w4:refused"},
 	}
 	for _, c := range cases {

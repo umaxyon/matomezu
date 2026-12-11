@@ -12,8 +12,6 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-
-	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
 type pluginCmd struct {
@@ -209,8 +207,8 @@ func (p aiPlugin) installBundled(executable string) error {
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
-	if fromDesktop(executable) {
-		fmt.Println(claudeprogram.RestartDesktopMessage)
+	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
+		fmt.Println(c.desktop.restart)
 	}
 	return nil
 }

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -379,7 +380,7 @@ var shortenedPatterns = map[string]bool{
 	"GET /api/ai/folder":                      true,
 	"GET /api/ai/awaiting":                    false,
 	"GET /api/ai/watch":                       false,
-	"POST /api/ai/watch/ack":                  false,
+	"POST /" + aiwire.WatchAckPath:            false,
 	"GET /api/ai/records":                     true,
 	"GET /api/ai/search":                      true,
 	"POST /api/ai/talked":                     false,

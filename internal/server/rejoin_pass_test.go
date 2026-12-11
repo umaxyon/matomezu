@@ -4,6 +4,7 @@ package server
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -124,5 +125,19 @@ func TestJoinWithARejoinPassWakesTheJoinedProcess(t *testing.T) {
 	}
 	if got := wakes(hub, line); len(got) != 1 || !strings.Contains(got[0], "joined as") || !strings.Contains(got[0], "ひよこ") {
 		t.Fatalf("wakes = %q", got)
+	}
+}
+
+// 開発用の再参加の承認が受け入れのアクションに渡す引数の名前は、core の ACCEPT_ARG_NAMES の物だけ
+func TestAcceptArgsAreCoreNames(t *testing.T) {
+	t.Parallel()
+	names, err := testEngine(t).JoinArgNamesForTest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name := range acceptArgs("w", "o") {
+		if !slices.Contains(names.Accept, name) {
+			t.Fatalf("the host passes %q, not in core's accept args %v", name, names.Accept)
+		}
 	}
 }
