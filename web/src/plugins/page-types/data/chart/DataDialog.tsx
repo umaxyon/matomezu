@@ -1,7 +1,9 @@
 // チャートの編集のダイアログ: 上に指すデータセット（名前と［開く］［別のデータセットを選ぶ…］。指していなければ［在る…を選ぶ］［新しいデータセットを作る］）、
 // その下にキャプション・本文と文字の置き場所（TextFields）、見た目と軸（AxesFields）。軸の列と選んだ行は、開いたときのデータセットの表から選ぶ。
 // 表はダイアログでは書き換えない（データセットのページで書く）。確定は item-update 1 回で、軸は表の列と行の id で書く
+
 import { useId, useState } from "react"
+import type { CommandId } from "../../../../plugin-api"
 import { NO_ITEM, NO_PAGE, type UnfinishedOn } from "../../../../plugin-api"
 import {
   type DialogProps,
@@ -23,7 +25,7 @@ import { DATA, type DataProps, type DataTextDraft } from "./data"
 import { CHART_DATASET_NEW, CHART_DATASET_OPEN, CHART_DATASET_SET } from "./dataset-commands"
 import { TextFields } from "./TextFields"
 
-const LIBRARY_PAGE_CHOOSE = "@matomezu/base:library-page-choose"
+const LIBRARY_PAGE_CHOOSE = "@matomezu/base:library-page-choose" satisfies CommandId
 
 import { NO_TABLE, tableOfPage } from "./table-in"
 

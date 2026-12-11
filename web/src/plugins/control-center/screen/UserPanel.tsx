@@ -1,6 +1,8 @@
 // 左の列の最上段: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
+
 import type { ReactNode } from "react"
+import type { WidgetId } from "../../../plugin-api"
 import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
 import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
 import { SCREEN_TOGGLE } from "../../base"
@@ -26,7 +28,7 @@ import { PROJECTS_AREA } from "../slots"
 import styles from "./UserPanel.module.css"
 
 // 設定画面の「更新」の設定カテゴリの id
-const UPDATE_CATEGORY = "@matomezu/base:settings-update"
+const UPDATE_CATEGORY = "@matomezu/base:settings-update" satisfies WidgetId
 
 type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean; command?: CommandId }
 

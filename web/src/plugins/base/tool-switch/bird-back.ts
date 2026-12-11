@@ -1,5 +1,6 @@
 // 鳥から戻る: 鳥の道具にする前の道具を、道具の組ごとに覚え（呼ばれた所のスクリーンごと。ステージなら、それを並べているブックスクリーン）、
 // コマンド bird-back でその道具に戻す（覚えた道具が組に無いか使えなければ、鳥の次の使える道具）。道具を替えるコマンド（tool-set・tool-next）が setToolKeeping で覚える
+
 import type { ToolId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { hasTool, NO_TOOL, NO_TOOL_SET, nextTool } from "../../../core/tools"

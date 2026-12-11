@@ -1,6 +1,7 @@
 // 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映し、
 // 作業中なら、その下にワークルーム自身のブック（在れば）も、管理者のワークルームなら、その下に管理者のブック（在れば）も映す。
 // データには書かない（書庫の画面が、ワークルームと参加者のレコードと書庫の表から出す）
+
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PageTypeDef } from "../../../core/def/page-type"

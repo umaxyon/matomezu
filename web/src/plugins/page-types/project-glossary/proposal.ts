@@ -2,17 +2,19 @@
 // 決まった結果（outcome）は全部の語が決まるまで持つ。全部決まったらレコードを消し、出したワークルームの AI に結果を 1 回で知らせる（proposal-actions.ts）。
 // 用語集の在るプロジェクト情報のブックが完全に消えたら、core が同じ書き込みで消す（boundEntry）。
 // プロジェクトの用語集が見えている（On の）間、そのプロジェクトのチケットで作業中の AI に、用語集の在る事と提案の仕方を作業の行で伝える
+
 import { z } from "zod"
+import type { SubjectId } from "../../../plugin-api"
 import { type ActionContext, type ItemPage, idInText, type RecordReader } from "../../../plugin-api"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { type Hit, hitsOf, type Known } from "./match"
 
 // プロジェクトのチケット（taskboard の種類。id で名指す）
-export const TICKET_SUBJECT = "@matomezu/taskboard:ticket"
+export const TICKET_SUBJECT = "@matomezu/taskboard:ticket" satisfies SubjectId
 
 // ワークルーム（base の種類。id で名指す）のレコードのうち、ここで読む所
-export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 const RoomSchema = z.object({
   id: z.string(),
   name: z.string(),

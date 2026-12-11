@@ -10,7 +10,7 @@
 // アイコンは、見た目を結ぶとき（ui/plugin.ts の toolIcons）にこの id で結ぶ
 
 import type { NO_BOOK, NO_PAGE } from "../book"
-import type { ActionId, ToolExtras, ToolSetExtras } from "../catalog"
+import type { ActionId, ToolExtras, ToolId, ToolSetExtras, ToolSetId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { Library } from "../folders"
 import type { MessageKey } from "../i18n/i18n"
@@ -19,7 +19,7 @@ import type { NO_RECORD } from "../records"
 
 // 道具が入る組: どの組にも（EVERY_TOOL_SET）か、組の id の並び
 export const EVERY_TOOL_SET = "every"
-type ToolJoins = typeof EVERY_TOOL_SET | readonly string[]
+type ToolJoins = typeof EVERY_TOOL_SET | readonly ToolSetId[]
 
 // 道具を使えるかを問う所: ステージなら開いているブック（ブックの外のページか、何も開いていなければ NO_BOOK）とページ（無ければ NO_PAGE）、
 // ステージを並べないスクリーンならスクリーンの定義 screen と開いたときに渡された値 props、定義の toolsOn が答えるレコード
@@ -61,7 +61,7 @@ export interface ToolDef<Tt extends string = MessageKey> extends ToolExtras {
 // 道具の組。並びは回す順で、先頭が初めの道具（ほかのプラグインの道具も、本当の id で並べられる）。joins で入る道具は、組の並びの後ろに足す
 export interface ToolSetDef extends ToolSetExtras {
   id: string
-  tools: readonly string[]
+  tools: readonly ToolId[]
   // 組のうち、アイテムを置く道具（tools のどれか: E094。置こうとすると、この道具に替える）。ステージを並べないスクリーンが名指す組には書けない（置く紙が無い: E091）
-  places?: string
+  places?: ToolId
 }

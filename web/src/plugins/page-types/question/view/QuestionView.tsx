@@ -7,7 +7,9 @@
 // 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
+
 import { type MouseEvent, useRef, useState } from "react"
+import type { ActionId, CommandId } from "../../../../plugin-api"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
   useActions,
@@ -68,10 +70,10 @@ import styles from "./QuestionView.module.css"
 import { Snippets } from "./Snippets"
 
 // ページを開くコマンドと、アンサーシートに答えを書く・決着させるアクション（base）
-const PAGE_OPEN = "@matomezu/base:page-open"
-const ANSWER = "@matomezu/base:answer-sheet-answer"
-const SETTLE = "@matomezu/base:answer-sheet-settle"
-const CONSULT_STOP = "@matomezu/base:answer-sheet-consult-stop"
+const PAGE_OPEN = "@matomezu/base:page-open" satisfies CommandId
+const ANSWER = "@matomezu/base:answer-sheet-answer" satisfies ActionId
+const SETTLE = "@matomezu/base:answer-sheet-settle" satisfies ActionId
+const CONSULT_STOP = "@matomezu/base:answer-sheet-consult-stop" satisfies ActionId
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
 interface BinderEntry {

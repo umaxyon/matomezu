@@ -5,6 +5,7 @@
 // 入っていないときの Ctrl+V は、タブ区切りの字を選んだセルから右下へ貼る。入っている間はそのセルに貼り、タブと改行は空白にする。
 // 決められない字のセル（数の列の数でない字・空を許さない列の空）は赤。入っている間と、画面だけの足した行がある間は、ページに編集ロックを掛ける。
 // 色はページのテーマのテーマキー（罫・見出しの地・偶数の行の地）。書けない者には入力Form を出さない
+
 import {
   type ClipboardEvent,
   type CSSProperties,
@@ -17,6 +18,7 @@ import {
   useRef,
   useState,
 } from "react"
+import type { ActionId } from "../../../../../plugin-api"
 import { type ItemPage, NO_STATE } from "../../../../../plugin-api"
 import {
   useAllowed,
@@ -55,7 +57,7 @@ import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
 
 const NO_LOCK: readonly string[] = []
-const PAGE_UPDATE = "@matomezu/base:page-update"
+const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 
 export function DatasetView() {
   const page = useShownPage()
