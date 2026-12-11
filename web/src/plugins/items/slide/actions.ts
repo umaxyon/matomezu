@@ -3,6 +3,7 @@
 // 位置と大きさは、書いたとおりに残る。アクションは形だけの並び（ページの slide）を持つタイプについて来る
 import { z } from "zod"
 import {
+  binderBackgroundOf,
   type CoreCatalog,
   type Declined,
   findBinder,
@@ -10,6 +11,7 @@ import {
   idInText,
   idRef,
   NO_BINDER,
+  NO_PAGE,
   type PlacedShape,
   pageType,
   putPage,
@@ -288,8 +290,8 @@ export const BINDER_BACKGROUND_SET = kit.defineAction({
   run: (book, args, ctx) => {
     const binder = findBinder(book, args.binder)
     if (binder === NO_BINDER) return refused(`binder: there is no binder ${idInText(args.binder)} here`)
-    const was = binder.background as ItemPage | undefined
-    if (!was) return refused(`binder: binder ${idInText(args.binder)} has no binder background`)
+    const was = binderBackgroundOf(binder)
+    if (was === NO_PAGE) return refused(`binder: binder ${idInText(args.binder)} has no binder background`)
     const now = new Set(shapes(was).map(s => s.id))
     const given = new Set<string>()
     for (const { id } of args.shapes) {

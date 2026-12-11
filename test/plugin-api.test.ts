@@ -229,6 +229,7 @@ test("matomezu が出す名前", () => {
     "backyardEntryIn",
     "backyardPageMetasIn",
     "binderBackgroundLaidOf",
+    "binderBackgroundOf",
     "binderOf",
     "bindersOf",
     "blockColumn",

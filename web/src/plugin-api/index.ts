@@ -7,6 +7,7 @@ export type { Anchor, Anchors, Annotation, PageAnnotations } from "../core/annot
 export { anchorsOf, isIdAnchor, NO_ANCHORS, SHOWN_KINDS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export {
+  binderBackgroundOf,
   bindersOf,
   findBinder,
   findPage,
