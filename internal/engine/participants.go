@@ -23,7 +23,6 @@ func (e *Engine) JoinActions() (ids *JoinActions, err error) {
 // CoreNames は、常駐が core と同じ値を持つ名前（常駐のテストが見張る）
 type CoreNames struct {
 	MyWorkdesk string   `json:"myWorkdesk"` // AI の read_folder が自分の作業机を指す名前
-	ShownKinds []string `json:"shownKinds"` // 鳥レンジ表示対象の種類のうち、レコードでない物の言葉
 	JoinArgs   []string `json:"joinArgs"`   // 参加者を作るアクションと頼み直しを書くアクションに渡す引数の名前
 	AcceptArgs []string `json:"acceptArgs"` // 開発用の再参加の承認で、受け入れのアクションに渡す引数の名前
 }
