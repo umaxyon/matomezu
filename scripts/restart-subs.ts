@@ -327,6 +327,7 @@ async function relaunchAndRejoin(
     await send(handle, launchCommand(args, opts.env, opts.relay))
     await until("claude の起動", 120_000, () => claudePids(cwd).length === 1)
     const [launched] = claudePids(cwd)
+    if (launched === undefined) throw new Error("起動した claude が見つからない")
     const cmdline = procFile(launched, "cmdline") ?? ""
     if (!launchedWith(cmdline, args)) {
       throw new Error(

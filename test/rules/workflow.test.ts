@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "no
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
+import { importsIn } from "../../scripts/import-graph"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -18,20 +19,11 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
         !slashed(path).includes("/type-checks/"),
     )
     .map(path => ({ rel: relative(TEST, path), text: readFileSync(path, "utf8") }))
-  // 値で読む先（import type と、型だけを並べた import { type A, type B } は数えない）
-  const typeOnly = (kw: string | undefined, names: string) =>
-    kw !== undefined ||
-    (names.startsWith("{") &&
-      names
-        .replace(/[{}]/g, "")
-        .split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "")
-        .every(n => /^type\s/.test(n)))
+  // 値で読む先（型だけの読み込みは数えない。scripts/import-graph.ts の typeOnly）
   const targetsOf = (rel: string, text: string) =>
-    [...text.matchAll(/^import\s+(type\s+)?([^"']*?)\s*from\s*["'](\.{1,2}\/[^"']+)["']/gm)]
-      .filter(m => !typeOnly(m[1], m[2]!.trim()))
-      .map(m => posix.normalize(posix.join(posix.dirname(rel), m[3]!)))
+    importsIn(text)
+      .filter(i => i.kind === "import" && /^\.{1,2}\//.test(i.to) && !i.typeOnly)
+      .map(i => posix.normalize(posix.join(posix.dirname(rel), i.to)))
   const CRATE_DIRS = [...CRATES, "plugins"]
   const ROOT_TESTS = ["plugin-api.test.ts"]
   const bad = tests.flatMap(({ rel, text }) => {
@@ -78,8 +70,8 @@ test("いくつもの置き場の単体のテストが読む手伝いのファ�
   const placesOf = new Map<string, Set<string>>() // 手伝いのファイル → 読むテストの置き場（test から見たフォルダ。直下は ""）
   for (const rel of files.filter(r => /\.test\.tsx?$/.test(r))) {
     const text = readFileSync(join(TEST, rel), "utf8")
-    for (const m of text.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
-      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), m[1]!)))
+    for (const i of importsIn(text).filter(i => /^\.{1,2}\//.test(i.to))) {
+      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), i.to)))
       if (!helper) continue
       const place = posix.dirname(rel) === "." ? "" : posix.dirname(rel)
       placesOf.set(helper, (placesOf.get(helper) ?? new Set()).add(place))
