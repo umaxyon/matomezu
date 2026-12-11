@@ -26,12 +26,22 @@
 // 端末は、そのワークルームに参加している claude のプロセスから探す（workroomOf・terminalOf）
 import { execFile, execFileSync, spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
-import { homedir } from "node:os"
+import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { commonDir, mainLock } from "./git-main"
 import { queuedRequests } from "./merge-queue"
+import { cwdOf, envOf, procFile, procPids, splitCmdline, statOf } from "./proc"
+import {
+  carriedWorkroomSince,
+  joinedSince,
+  lastAssistantText,
+  lastModel,
+  latestTranscript,
+  toldJoinedSince,
+  transcriptOf,
+  workroomOf,
+} from "./sessions"
 
 export const READY_MARK = "再起動の準備OK"
 export const NG_MARK = "再起動の準備NG"
@@ -48,138 +58,6 @@ export function parseTarget(arg: string): Target {
   // subN だけは subN_work の略として読む（main_manager などはそのまま）
   const workroom = /^sub\d+$/.test(name) ? `${name}_work` : name
   return model ? { workroom, model } : { workroom }
-}
-
-// Claude Code が会話の記録を置くフォルダ（作業フォルダの英数字以外を - にした名前）
-export function projectDir(cwd: string, home = homedir()): string {
-  return join(home, ".claude", "projects", cwd.replace(/[^A-Za-z0-9]/g, "-"))
-}
-
-type Entry = { type?: string; timestamp?: string; message?: { model?: string; content?: unknown } }
-
-function entries(jsonl: string): Entry[] {
-  return jsonl.split("\n").flatMap(line => {
-    if (!line.trim()) return []
-    try {
-      return [JSON.parse(line) as Entry]
-    } catch {
-      return []
-    }
-  })
-}
-
-export function lastModel(jsonl: string): string | undefined {
-  const models = entries(jsonl).flatMap(e =>
-    e.type === "assistant" && e.message?.model && e.message.model !== "<synthetic>" ? [e.message.model] : [],
-  )
-  return models.at(-1)
-}
-
-// since より後の、最後の assistant の文章
-export function lastAssistantText(jsonl: string, since: number): string | undefined {
-  const texts = entries(jsonl).flatMap(e => {
-    if (e.type !== "assistant" || !e.timestamp || Date.parse(e.timestamp) <= since) return []
-    const content = e.message?.content
-    if (!Array.isArray(content)) return []
-    const text = content
-      .flatMap(c =>
-        c && typeof c === "object" && (c as { type?: string }).type === "text" ? [(c as { text: string }).text] : [],
-      )
-      .join("\n")
-    return text.trim() ? [text] : []
-  })
-  return texts.at(-1)
-}
-
-type Block = { type?: string; name?: string; id?: string; tool_use_id?: string; content?: unknown }
-
-function blocks(e: Entry): Block[] {
-  const content = e.message?.content
-  return Array.isArray(content) ? content.filter((c): c is Block => !!c && typeof c === "object") : []
-}
-
-function resultText(content: unknown): string {
-  if (typeof content === "string") return content
-  if (!Array.isArray(content)) return ""
-  return content.map(c => (c && typeof c === "object" ? ((c as { text?: string }).text ?? "") : "")).join("")
-}
-
-// since より後に呼んだ matomezu の join が、参加者 id を返したか（申し込み中でなく、受け入れられた）
-export function joinedSince(jsonl: string, since: number): boolean {
-  const all = entries(jsonl)
-  const calls = new Set(
-    all.flatMap(e =>
-      e.type === "assistant" && e.timestamp && Date.parse(e.timestamp) > since
-        ? blocks(e).flatMap(b => (b.type === "tool_use" && b.id && /matomezu__join$/.test(b.name ?? "") ? [b.id] : []))
-        : [],
-    ),
-  )
-  return all.some(e =>
-    blocks(e).some(
-      b => b.type === "tool_result" && calls.has(b.tool_use_id ?? "") && /"participant"/.test(resultText(b.content)),
-    ),
-  )
-}
-
-// 会話の記録から、参加しているワークルームの名前を読む。利用者が話しかけたときのフックが足した知らせ（英語か日本語）の最後の物、
-// 無ければ参加者 id を返した最後の join に渡した workroom。ツールの入力や答えに出てくる同じ文（ファイルの中身など）は読まない
-const JOINED = /(?:oined matomezu\. Workroom name|matomezu に参加しました。ワークルーム名): (\S+)/
-
-type Attachment = { type?: string; attachment?: { type?: string; content?: unknown } }
-
-// 前の会話（/clear で置き換えた会話）から参加者を移したときに、サーバーがフックの知らせの頭に付ける文（internal/server の carriedText）
-export const CARRIED = "This conversation continues an earlier one it replaced"
-
-// 会話の記録で、フックが足した「参加しました」の知らせのワークルーム名（since より後の物だけ。since が無ければ全部）。
-// carried なら、前の会話から移した知らせ（CARRIED の付いた物）だけ
-function toldWorkrooms(jsonl: string, since?: number, carried = false): string[] {
-  return jsonl.split("\n").flatMap(line => {
-    if (!line.includes("hook_additional_context")) return []
-    try {
-      const e = JSON.parse(line) as Attachment & { timestamp?: string }
-      const a = e.attachment
-      if (a?.type !== "hook_additional_context" || !Array.isArray(a.content)) return []
-      if (since !== undefined && !(e.timestamp && Date.parse(e.timestamp) > since)) return []
-      return a.content.flatMap(c =>
-        typeof c === "string" && (!carried || c.includes(CARRIED))
-          ? [JOINED.exec(c)?.[1]].filter(w => w !== undefined)
-          : [],
-      )
-    } catch {
-      return []
-    }
-  })
-}
-
-// since より後に、ターンの始まりのフックが参加を伝えたか（セッションと参加者を結んだ）
-export function toldJoinedSince(jsonl: string, since: number): boolean {
-  return toldWorkrooms(jsonl, since).length > 0
-}
-
-// since より後に、ターンの始まりのフックが「前の会話から移した」と伝えた参加のワークルーム名（最後の物。新しく join した知らせは読まない）
-export function carriedWorkroomSince(jsonl: string, since: number): string | undefined {
-  return toldWorkrooms(jsonl, since, true).at(-1)
-}
-
-export function workroomOf(jsonl: string): string | undefined {
-  const told = toldWorkrooms(jsonl)
-  if (told.length > 0) return told.at(-1)
-  const all = entries(jsonl)
-  const asked = new Map<string, string>()
-  for (const e of all)
-    for (const b of blocks(e)) {
-      const workroom = (b as { input?: { workroom?: unknown } }).input?.workroom
-      if (b.type === "tool_use" && b.id && /matomezu__join$/.test(b.name ?? "") && typeof workroom === "string")
-        asked.set(b.id, workroom)
-    }
-  const joined = all.flatMap(e =>
-    blocks(e).flatMap(b =>
-      b.type === "tool_result" && asked.has(b.tool_use_id ?? "") && /"participant"/.test(resultText(b.content))
-        ? [asked.get(b.tool_use_id ?? "") as string]
-        : [],
-    ),
-  )
-  return joined.at(-1)
 }
 
 export type Readiness = "ready" | "not-ready" | "no-answer"
@@ -241,15 +119,9 @@ export function launchedEnv(environ: string, env: [string, string][]): boolean {
   return env.every(([k, v]) => got.has(`${k}=${v}`))
 }
 
-// /proc/<pid>/cmdline の中身を、引数の並びにする
-function argvOf(cmdline: string): string[] {
-  const argv = cmdline.split("\0")
-  return argv.at(-1) === "" ? argv.slice(0, -1) : argv
-}
-
 // 起動した claude の cmdline が、プログラムの名前のあとに引数 args だけを受けたか
 export function launchedWith(cmdline: string, args: string[]): boolean {
-  const got = argvOf(cmdline).slice(1)
+  const got = splitCmdline(cmdline).slice(1)
   return got.length === args.length && got.every((a, i) => a === args[i])
 }
 
@@ -288,50 +160,21 @@ type Sub = { pid: number; handle: string; cwd: string }
 
 // claude のプロセスの環境変数から、それが動いている Orca の端末（Orca が端末ごとに渡す ORCA_TERMINAL_HANDLE）
 function terminalOf(pid: number): string | undefined {
-  try {
-    const env = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0")
-    return env.find(e => e.startsWith("ORCA_TERMINAL_HANDLE="))?.slice("ORCA_TERMINAL_HANDLE=".length) || undefined
-  } catch {
-    return undefined
-  }
-}
-
-// claude のプロセスの会話の記録。Claude Code が ~/.claude/sessions/<pid>.json に書く sessionId から決める
-// （公式の口ではないので、ここだけで読む。無ければ作業フォルダの最新の記録）
-export function transcriptOf(pid: number, cwd: string): string | undefined {
-  try {
-    const { sessionId } = JSON.parse(readFileSync(join(homedir(), ".claude", "sessions", `${pid}.json`), "utf8")) as {
-      sessionId?: string
-    }
-    const file = sessionId ? join(projectDir(cwd), `${sessionId}.jsonl`) : undefined
-    if (file && existsSync(file)) return file
-  } catch {}
-  return latestTranscript(cwd)
+  return envOf(pid, "ORCA_TERMINAL_HANDLE") || undefined
 }
 
 function allClaudePids(): number[] {
-  return readdirSync("/proc").flatMap(d => {
-    if (!/^\d+$/.test(d)) return []
-    try {
-      return readFileSync(`/proc/${d}/comm`, "utf8").trim() === "claude" ? [Number(d)] : []
-    } catch {
-      return []
-    }
-  })
+  return procPids().filter(pid => statOf(pid)?.comm === "claude")
 }
 
 // ワークルーム workroom に参加している、Orca の端末で動く claude
 function findSub(workroom: string): Sub {
   const found = allClaudePids().flatMap(pid => {
     const handle = terminalOf(pid)
-    if (!handle) return []
-    try {
-      const cwd = readlinkSync(`/proc/${pid}/cwd`)
-      const transcript = transcriptOf(pid, cwd)
-      return transcript && workroomOf(readFileSync(transcript, "utf8")) === workroom ? [{ pid, handle, cwd }] : []
-    } catch {
-      return []
-    }
+    const cwd = cwdOf(pid)
+    if (!handle || cwd === undefined) return []
+    const transcript = transcriptOf(pid, cwd)
+    return transcript && workroomOf(readFileSync(transcript, "utf8")) === workroom ? [{ pid, handle, cwd }] : []
   })
   const [only, ...rest] = found
   if (!only || rest.length > 0) throw new Error(`${workroom} に参加している Orca の端末の claude が ${found.length} 個`)
@@ -339,23 +182,7 @@ function findSub(workroom: string): Sub {
 }
 
 function claudePids(cwd: string): number[] {
-  return allClaudePids().filter(pid => {
-    try {
-      return readlinkSync(`/proc/${pid}/cwd`) === cwd
-    } catch {
-      return false
-    }
-  })
-}
-
-function latestTranscript(cwd: string): string | undefined {
-  const dir = projectDir(cwd)
-  try {
-    const files = readdirSync(dir).filter(f => f.endsWith(".jsonl"))
-    return files.map(f => join(dir, f)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
-  } catch {
-    return undefined
-  }
+  return allClaudePids().filter(pid => cwdOf(pid) === cwd)
 }
 
 function queued(cwd: string): boolean {
@@ -500,13 +327,13 @@ async function relaunchAndRejoin(
     await send(handle, launchCommand(args, opts.env, opts.relay))
     await until("claude の起動", 120_000, () => claudePids(cwd).length === 1)
     const [launched] = claudePids(cwd)
-    const cmdline = readFileSync(`/proc/${launched}/cmdline`, "utf8")
+    const cmdline = procFile(launched, "cmdline") ?? ""
     if (!launchedWith(cmdline, args)) {
       throw new Error(
-        `起動した claude の引数が違う: ${JSON.stringify(argvOf(cmdline))}。端末を見る\n${await terminalTail(handle)}`,
+        `起動した claude の引数が違う: ${JSON.stringify(splitCmdline(cmdline))}。端末を見る\n${await terminalTail(handle)}`,
       )
     }
-    const environ = readFileSync(`/proc/${launched}/environ`, "utf8")
+    const environ = procFile(launched, "environ") ?? ""
     if (!launchedEnv(environ, opts.env))
       throw new Error(`起動した claude に環境変数が渡っていない: ${launchCommand([], opts.env)}`)
     if (!opts.relay && launchedThroughRelay(environ))

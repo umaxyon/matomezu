@@ -1,0 +1,64 @@
+// Linux（WSL）の /proc からプロセスを読む部品。読めない（終えた・権限が無い・/proc の無い macOS）ときは undefined か空を返す。
+// 負荷の測り（queue-load.ts）は、測る物が違うので自分で読む
+import { readdirSync, readFileSync, readlinkSync } from "node:fs"
+
+// /proc/<pid>/<file> の中身
+export function procFile(pid: number, file: string): string | undefined {
+  try {
+    return readFileSync(`/proc/${pid}/${file}`, "utf8")
+  } catch {
+    return undefined
+  }
+}
+
+// 今あるプロセスの pid
+export function procPids(): number[] {
+  try {
+    return readdirSync("/proc").flatMap(d => (/^\d+$/.test(d) ? [Number(d)] : []))
+  } catch {
+    return []
+  }
+}
+
+// /proc/<pid>/stat のプログラムの名前 comm と親の pid（comm は括弧の中で、空白を含みうる）
+export function statOf(pid: number): { comm: string; ppid: number } | undefined {
+  const stat = procFile(pid, "stat")
+  if (stat === undefined) return undefined
+  const close = stat.lastIndexOf(")")
+  return { comm: stat.slice(stat.indexOf("(") + 1, close), ppid: Number(stat.slice(close + 2).split(" ")[1]) }
+}
+
+// /proc/<pid>/cmdline の中身を、引数の並びにする
+export function splitCmdline(cmdline: string): string[] {
+  const argv = cmdline.split("\0")
+  return argv.at(-1) === "" ? argv.slice(0, -1) : argv
+}
+
+// プロセスの引数の並び
+export function argvOf(pid: number): string[] | undefined {
+  const cmdline = procFile(pid, "cmdline")
+  return cmdline === undefined ? undefined : splitCmdline(cmdline)
+}
+
+// プロセスの作業フォルダ
+export function cwdOf(pid: number): string | undefined {
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`)
+  } catch {
+    return undefined
+  }
+}
+
+// /proc/<pid>/environ の中身 environ から、環境変数 name の値（無ければ undefined）
+export function envIn(environ: string, name: string): string | undefined {
+  return environ
+    .split("\0")
+    .find(e => e.startsWith(`${name}=`))
+    ?.slice(name.length + 1)
+}
+
+// プロセスの環境変数 name の値
+export function envOf(pid: number, name: string): string | undefined {
+  const environ = procFile(pid, "environ")
+  return environ === undefined ? undefined : envIn(environ, name)
+}

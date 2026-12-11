@@ -20,6 +20,7 @@ import {
 import { dirname, join } from "node:path"
 import { git, short } from "./git-main"
 import { capped, capResult, inSlice } from "./mem-cap"
+import { procFile } from "./proc"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 import {
   bunComplete,
@@ -48,13 +49,7 @@ export const requestsDir = (common: string) => join(queueDir(common), "requests"
 
 // プロセス pid のコマンドの行（無ければ空）。Linux（WSL）は /proc から、/proc の無い macOS は ps で読む
 function commandOf(pid: number): string {
-  if (existsSync("/proc")) {
-    try {
-      return readFileSync(`/proc/${pid}/cmdline`, "utf8")
-    } catch {
-      return ""
-    }
-  }
+  if (existsSync("/proc")) return procFile(pid, "cmdline") ?? ""
   const r = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" })
   return r.status === 0 ? r.stdout : ""
 }
