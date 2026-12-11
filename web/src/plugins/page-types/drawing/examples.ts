@@ -1,4 +1,4 @@
-// 図面の作例: 仕組みの構成（人・機械・データの絵を、置き場所ごとに入れ子の箱へ入れ、線でつなぐ）
+// 図面の作例: 仕組みの構成（人・機械・データの絵を、置き場所ごとに入れ子の箱へ入れ、線でつなぐ）と、できる事と使う人（ユースケース図）
 import type { ExampleDef } from "../../base"
 import { kit } from "./kit"
 
@@ -52,6 +52,70 @@ export const SYSTEM_EXAMPLE: ExampleDef = {
       line("l1", "user", "pc", t(kit.message("Uses"))),
       line("l2", "pc", "server", t(kit.message("Asks"))),
       line("l3", "server", "db", t(kit.message("Reads and writes")), true),
+    ],
+  }),
+}
+
+// できる事 1 つ: 入れ子の箱の中に、字を中に書いた楕円（円の形を横長に）を縦に並べる
+const doing = (id: string, row: number, caption: string) => ({
+  id,
+  item: "@matomezu/shape:shape-circle",
+  x: 110,
+  y: 70 + row * 90,
+  w: 240,
+  h: 50,
+  props: { caption },
+})
+// 使う人と、できる事を結ぶ矢印の無い線
+const uses = (id: string, from: string, to: string) => ({
+  id,
+  item: "@matomezu/line:connector-line",
+  from,
+  to,
+  props: { route: "straight" },
+})
+
+// できる事と使う人: 入れ子の箱（仕組み）の中に、できる事を楕円で並べ、箱の外の人の絵から、その人がする事へ矢印の無い線を引く
+export const USECASE_EXAMPLE: ExampleDef = {
+  id: kit.name("usecase"),
+  title: kit.message("What can be done and by whom"),
+  whenToUse: kit.message("To show what a system lets people do, and who does each"),
+  aiDescription:
+    "A use case diagram: a nest box named for the system holds what can be done as ellipses (circle shapes, wide) with the caption inside; the people outside the box are person pictures, joined by straight lines without arrows to what each does.",
+  content: t => ({
+    paper: "@matomezu/base:a4",
+    orientation: "landscape",
+    items: [
+      {
+        id: "shop",
+        item: "@matomezu/box:shape-nest-box",
+        x: 330,
+        y: 120,
+        w: 460,
+        h: 520,
+        props: {},
+        blocks: [{ id: "shop-name", text: `**${t(kit.message("Online shop"))}**`, align: "center" }],
+        shapes: [
+          doing("find", 0, t(kit.message("Find items"))),
+          doing("order", 1, t(kit.message("Order"))),
+          doing("pay", 2, t(kit.message("Pay"))),
+          doing("check", 3, t(kit.message("Check orders"))),
+          doing("ship", 4, t(kit.message("Ship"))),
+        ],
+      },
+      {
+        id: "customer",
+        item: "@matomezu/art:shape-person",
+        x: 140,
+        y: 330,
+        props: { caption: t(kit.message("Customer")) },
+      },
+      { id: "clerk", item: "@matomezu/art:shape-person", x: 920, y: 330, props: { caption: t(kit.message("Clerk")) } },
+      uses("u1", "customer", "find"),
+      uses("u2", "customer", "order"),
+      uses("u3", "customer", "pay"),
+      uses("u4", "clerk", "check"),
+      uses("u5", "clerk", "ship"),
     ],
   }),
 }
