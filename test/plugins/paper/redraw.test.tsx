@@ -1,4 +1,4 @@
-// 紙のビューは形ごとに描き直す: 線 1 本が変わる・形 1 つを動かす・ポインタを乗せる形や選ぶ物が変わるときに、ほかの形のビューを描き直さない（M-0110）
+// 紙のビューは形ごとに描き直す: 線 1 本が変わる・形 1 つを動かす・ポインタを乗せる形や選ぶ物が変わるときに、ほかの形のビューを描き直さない
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"

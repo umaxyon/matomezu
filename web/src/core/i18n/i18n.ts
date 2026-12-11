@@ -7,9 +7,8 @@ export type Messages = ReadonlyMap<string, Translations>
 // 文言に埋める値。{ message } は、その鍵の文言を同じ言語で出して埋める（断った認可ステップの名前など）
 export type Params = Readonly<Record<string, string | number | { message: MessageKey }>>
 
-// 訳の無い言語と、表に無い鍵（core/catalog.ts に書き足したのに、そのプラグインを渡していないインスタンスなど）は、英語の鍵をそのまま出す
+// 指定した言語の訳、en の訳、鍵の順で文を選び、引数を埋める
 export function translate(messages: Messages, lang: Lang, key: MessageKey, params: Params = {}): string {
-  // 訳の無い言語では英語の文（プラグインの文言は必ず en を持つ。土台の鍵は英語の文そのもの）
   const t = messages.get(key)
   const text: string = t?.[lang] ?? t?.en ?? key
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {

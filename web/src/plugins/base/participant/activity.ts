@@ -10,21 +10,7 @@ import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { NO_RECORD } from "../../../core/records"
-
-// アクションの ctx が持つ、宣言した種類のレコードを読む口（ctx.record・ctx.find）。無ければ、どの種類も none と空
-export const readerIn = (ctx: { record?: RecordReader["record"]; find?: RecordReader["find"] }): RecordReader => ({
-  record: ctx.record ?? (() => NO_RECORD),
-  find: ctx.find ?? (() => []),
-})
-
-// 読み口 reader を、種類 subjects だけに絞った読み口（ほかの種類は none と空）
-export function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
-  const allowed = new Set(subjects)
-  return {
-    record: (subject, id) => (allowed.has(subject) ? reader.record(subject, id) : NO_RECORD),
-    find: (subject, where) => (allowed.has(subject) ? reader.find(subject, where) : []),
-  }
-}
+import { narrowed } from "../utils/record-readers"
 
 // 作業が替わったあと、AI が待たずに始めるか（start）、利用者の指示を待つか（wait）
 export const AFTER_SWITCH = ["start", "wait"] as const
@@ -71,7 +57,7 @@ export interface WorkRecordName {
   name: string
 }
 
-// 作業のレコードの名前を一続きにした題名（例「M-0177 名前」）
+// 作業のレコードの名前を一続きにした題名（例「P-0177 名前」）
 export const workRecordTitleOf = (name: WorkRecordName): string => `${name.label} ${name.name}`
 
 // 作業のレコード key を AI に呼ぶ名前（短く呼ぶ名前と名前。引けなければ id）

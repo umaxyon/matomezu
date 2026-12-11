@@ -32,6 +32,7 @@ export const BOOK_SCREEN_DEF = kit.defineScreen({
   stages: true,
 })
 
+export { BELOW_CALLER } from "./lower-row"
 export { ONE_SCREEN } from "./one-screen"
 
 // カレントスクリーン（呼ばれた文脈の、カレントにした順の最後）

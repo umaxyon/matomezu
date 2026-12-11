@@ -1,4 +1,4 @@
-// 文字: 文字の項目と寸法（fields.ts）・幅と折り返し（text.ts）と、文字の装飾（rich.ts。太字と文字の色）・base の文字の色（colors.ts）・ブックと利用者の文字の色の上書き（text-colors.ts）
+// 文字の項目と寸法、幅と折り返し、装飾と色を扱う base の入口
 
 export { TEXT_ASSIST_OPEN, textAssistCommand } from "./assist-command"
 export { TEXT_ASSIST_STATE } from "./assist-state"

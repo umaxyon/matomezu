@@ -75,7 +75,7 @@ type Inside = {
 }
 
 // woff2 の brotli を node:zlib で解き、fontkit の解いた後の形にする（fontkit の _decompress と同じ手順）。
-// fontkit は JS の brotli で解くので、全部の woff2 で 5 倍ほど遅い（M-0334）。fontkit の中が変わって当てはまらなければ、何もせず fontkit に解かせる
+// fontkit の内部形式が合わないときは fontkit 自身に展開を任せる
 function decompress(font: Inside) {
   const dir = font.directory
   if (font._decompressed || font._dataPos === undefined || !dir) return
@@ -91,8 +91,7 @@ function decompress(font: Inside) {
   font._decompressed = true
 }
 
-// 字の幅は hmtx の advance をそのまま読む。glyphForCodePoint(cp).advanceWidth は、縦の幅を出すために
-// 字の形（woff2 で変換された glyf）まで解くので、幅だけなら倍の時間がかかる（M-0334）
+// 字幅は hmtx の advance で決まり、字の形を展開する必要はない
 function advance(font: Inside, cp: number): number {
   const metrics = font.hmtx.metrics
   const id = font._cmapProcessor.lookup(cp)

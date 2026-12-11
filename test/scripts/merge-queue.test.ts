@@ -19,9 +19,7 @@ import {
 } from "../../scripts/merge-queue"
 import type { StepResult } from "../../scripts/step-failures"
 
-// このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
-// 機械全体が詰まると立ち上がりが 20 倍ほど遅れ、5 秒の既定で落ちた（M-0334）。
-// 中身はこれ以上軽くできないので、このファイルだけ既定を延ばす（setDefaultTimeout はこのファイルの中だけに効く）
+// 一時リポジトリで git を繰り返し起動するテストに、このファイルの制限時間を合わせる
 setDefaultTimeout(20_000)
 
 const dirs: string[] = []
@@ -169,7 +167,7 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       // README.md はディレクトリ構成図の作例の中の名前
       "web/src/plugins/page-types/dir/examples.ts README.md",
       // glossary.md は用語集をエクスポートするファイルの名前
-      "web/src/plugins/page-types/project-glossary/messages.ts glossary.md",
+      "web/src/plugins/project-glossary/messages.ts glossary.md",
       // 作り直す物を決める差分の、例のパス
       "test/scripts/main-rebuild.test.ts concept.md",
       // 会話の記録の文字の形

@@ -1,8 +1,9 @@
 // ホストに送る物の列: まだ確かめられていない自分のアクションバルク（1 つずつ順に送り、届かなければ送り直す）と、
 // 送れるまで溜めておく AI 編集チケットの出来事とログの行。
 
-import type { AIEditTicketOutcome, DoneBulk, HostAnswer, MatomezuInstance } from "../store/state"
-import type { Net } from "./server"
+import type { MatomezuInstance } from "../store/instance"
+import type { AIEditTicketOutcome, DoneBulk, HostAnswer } from "../store/state"
+import type { Net } from "./net"
 
 export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
 const LEAVE_GRACE_MS = 1000 // 窓を離れるときに送るのは、知らせのつながりが切れてからこれより経っていないときだけ

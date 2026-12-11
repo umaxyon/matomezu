@@ -16,14 +16,8 @@ import {
   rowChangesOf,
 } from "../core/history"
 import { sameData } from "../core/same"
-import {
-  type DoneAction,
-  type ForeignLibraryRows,
-  type HostAnswer,
-  librarySidesOf,
-  type MatomezuState,
-  type StoreOptions,
-} from "./state"
+import type { StoreOptions } from "./options"
+import { type DoneAction, type ForeignLibraryRows, type HostAnswer, librarySidesOf, type MatomezuState } from "./state"
 
 // 開いている画面の履歴の段と、そのアクションバルク（同じ区切りなので 1 つで持つ）。step は閉じて画面の履歴に入れた段、refused はホストがアクションバルクを断ったこと。
 // continued は続けた画面の履歴の段（continueStep）で、prior は続ける前の画面の履歴の段（断られたらこの段に戻す。続ける前に通っていた変更は元に戻せるまま残す）。

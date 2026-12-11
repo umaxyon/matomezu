@@ -376,6 +376,7 @@ var shortenedPatterns = map[string]bool{
 	"GET /api/ai/pages/{page}":                true,
 	"GET /api/ai/pages/{page}/image":          false,
 	"GET /api/ai/binders/{binder}/background": true,
+	"GET /api/ai/pages/{page}/background":     true,
 	"GET /api/ai/assets/{asset}/image":        false,
 	"GET /api/ai/folder":                      true,
 	"GET /api/ai/awaiting":                    false,

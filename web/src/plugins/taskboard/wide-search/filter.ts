@@ -101,7 +101,7 @@ export function searchTerms(input: string): string[] {
   return [...new Set(input.split(/\s+/).filter(w => w !== ""))]
 }
 
-// 語のどれかが番号の見せ方（M-0050・0050 など）として指すチケットの id。番号はぴったり同じ物だけで、頭があればそのプロジェクトのプレフィクスとも合う物（大文字小文字は見ない）。
+// 語のどれかが番号の見せ方（P-0050・0050 など）として指すチケットの id。番号はぴったり同じ物だけで、頭があればそのプロジェクトのプレフィクスとも合う物（大文字小文字は見ない）。
 // 番号は本文の字としては探さない（23 で「手順23」に当てない）
 export function numberedTicketIds(
   terms: readonly string[],
