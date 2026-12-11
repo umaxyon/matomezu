@@ -16,6 +16,7 @@ import { binderBackgroundDeclined, libraryWithBinderBackgrounds, withBinderBackg
 import {
   allPagesOf,
   findActionPage,
+  findPage,
   foundPage,
   keepsPageTypes,
   keepsTypesIn,
@@ -491,6 +492,9 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
     if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない（専用のアクションで直す）
+    if ((action.target === "annotations" || isAI(ctx.actor)) && findPage(at.book, at.page) === NO_PAGE)
+      return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
     return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>
