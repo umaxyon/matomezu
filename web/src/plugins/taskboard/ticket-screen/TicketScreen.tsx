@@ -16,7 +16,7 @@ import {
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { ANSWER_RECEIPT, ANSWER_SHEET, askedPages, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
+import { askedPages, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -25,6 +25,7 @@ import {
   useSheetQuestions,
   useShowBook,
   useWorkerBook,
+  useWorkerBookAsks,
   WorkerBookPages,
 } from "../../base/ui"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
@@ -56,7 +57,6 @@ import { useWorkroomNames } from "./useWorkroomNames"
 import { historyRows, laneNamesOf, whenOf } from "./view"
 
 // ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
-const NO_WORK_BOOK_ID = ""
 
 export function TicketScreen() {
   const t = useMessages(kit)
@@ -111,16 +111,14 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const markBodyEdited = useBodyUpdateLine(id)
   const working = useWorkingOn(ticket)
   // このチケットのワーカーブック（ページが在るときだけ「作業ブック」を押せる）
-  const found = useWorkerBook(useMemo(() => ({ subject: TICKET.id, id }), [id]))
+  const workKey = useMemo(() => ({ subject: TICKET.id, id }), [id])
+  const found = useWorkerBook(workKey)
   const workPages = found === NO_WORKER_BOOK ? [] : found.pages
-  // ワーカーブックのクエスチョンのアンサーシート
-  const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
-  const workBook = useBookById(workBookId)
-  const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
-  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "book", eq: workBookId }] })
+  // ワーカーブックのクエスチョンのアンサーシートとアンサー控え
+  const { sheets, receipts } = useWorkerBookAsks(workKey)
   // シートが在れば、描いている間はワーカーブックの中身を持つ（右の枠にシートの問いを描くのに使う。アンサー控えの問いは控えの写しから描く）
-  const asked = sheets.length > 0
-  useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
+  const heldBook = sheets.length > 0 && found !== NO_WORKER_BOOK ? found.book : NO_WORKER_BOOK
+  useEffect(() => (heldBook === NO_WORKER_BOOK ? undefined : holdContents([heldBook])), [heldBook, holdContents])
   const shower = useShowBook()
 
   const edit = (patch: {
@@ -144,7 +142,6 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     [sheets, receipts, questions, id],
   )
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
-  const shownPages = shown ? askedPages(shown.sheet, workBook) : NO_ASKED_PAGES
   // ナレッジのボタン: 右を本文か作業ブックにし、重ねて開いていたクエスチョンは引っ込める（右が替わるときは最大化も解く）
   const toSide = (side: TicketScreenState["side"]) => {
     const patch = knowledgePatch(view, side)
@@ -286,10 +283,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             {found !== NO_WORKER_BOOK ? <WorkerBookPages found={found} keepHere /> : null}
           </Side>
           <Side open={shown !== undefined} title={t("Question")} className={styles.question}>
-            {shown && shownPages !== NO_ASKED_PAGES ? (
-              <AnswerSheetSide
+            {shown ? (
+              <ShownQuestion
                 bubble={shown}
-                pages={shownPages}
                 by={birdOf(shown.sheet.workroom)}
                 onClose={() => set({ sheet: undefined })}
               />
@@ -299,4 +295,10 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
       </section>
     </OpenChoiceHost>
   )
+}
+
+// 右に出したクエスチョン: 問いのページは、シートならワーカーブックから、控えなら控えの写しから（読めなければ描かない）
+function ShownQuestion({ bubble, by, onClose }: Omit<Parameters<typeof AnswerSheetSide>[0], "pages">) {
+  const pages = askedPages(bubble.sheet, useBookById(bubble.sheet.book))
+  return pages === NO_ASKED_PAGES ? null : <AnswerSheetSide bubble={bubble} pages={pages} by={by} onClose={onClose} />
 }

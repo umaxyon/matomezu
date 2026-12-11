@@ -17,17 +17,22 @@ import { questionMailOf } from "./question-mail"
 import { ANSWER_RECEIPT } from "./receipt"
 
 export function QuestionMailActions({ mail }: MailActionsProps) {
-  const t = useMessages(kit)
   const sheet = questionMailOf(mail.props)?.sheet
   const book = useMatomezuState(s =>
     sheet === undefined ? undefined : ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[sheet]).data?.book,
   )
-  const work = useBookWork(book ?? "")
+  if (sheet === undefined || book === undefined) return null
+  return <QuestionMailButton sheet={sheet} book={book} />
+}
+
+// アンサー控え sheet（ワーカーブック book の問い）の郵便のボタン: 問うた作業の開き方が在ればそれで開き、無ければ控えを見る
+function QuestionMailButton({ sheet, book }: { sheet: string; book: string }) {
+  const t = useMessages(kit)
+  const work = useBookWork(book)
   const placed: readonly string[] = useLayout().slots[QUESTION_OPENERS] ?? []
   const opener = openerOf(placed, useUiCatalog().widgets, work.subject, "questionOpener")
   const { openDialog } = useActions()
-  const way = questionMailWay(sheet !== undefined && book !== undefined, work.subject !== "" && opener !== undefined)
-  if (way === "none" || sheet === undefined) return null
+  const way = questionMailWay(true, work.subject !== "" && opener !== undefined)
   if (way === "receipt" || !opener)
     return (
       <ActionButton onClick={() => openDialog(RECEIPT_DIALOG.id, { receipt: sheet })}>

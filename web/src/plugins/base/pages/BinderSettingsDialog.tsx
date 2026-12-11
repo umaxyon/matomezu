@@ -13,7 +13,7 @@ import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
-import { useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { PROBE_ARG, useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
@@ -39,9 +39,7 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   const on = lineup !== NO_LINEUP ? { book: lineup.id } : undefined
   const updatable = useAllowedOn(BINDER_UPDATE.id, { binder: args.binder }, on).ok
   // ブックの外のバインダの名前は、書庫の entry-rename で変える
-  const renamable =
-    useAllowedOn(ENTRY_RENAME.id, { entry: args.binder, title: binder !== NO_BINDER ? binder.title : "" }).ok ||
-    book !== NO_BOOK
+  const renamable = useAllowedOn(ENTRY_RENAME.id, { entry: args.binder, title: PROBE_ARG }).ok || book !== NO_BOOK
   const removable = useAllowedOn(BINDER_REMOVE.id, { binder: args.binder }, on).ok
   const [confirming, setConfirming] = useState(false)
   const irreversible = useIrreversibleNote(args.binder)

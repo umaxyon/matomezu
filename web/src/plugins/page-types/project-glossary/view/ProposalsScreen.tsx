@@ -3,7 +3,15 @@
 // そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）。
 // そのプロジェクトの未開封の用語提案郵便が在れば、見せている間に回答中にする（届いた郵便も）
 import { useEffect, useState } from "react"
-import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../../plugin-api/ui"
+import {
+  PROBE_ARG,
+  useActions,
+  useAllowedOn,
+  useMessages,
+  useRecords,
+  useScreen,
+  useScreens,
+} from "../../../../plugin-api/ui"
 import { MAIL } from "../../../base"
 import { ActionButton, EmojiText, IconButton, ToolSwitch, useShowBook } from "../../../base/ui"
 import { ADOPT_ALL_DIALOG } from "../dialogs"
@@ -83,7 +91,7 @@ export function ProposalsScreen() {
   const item = selected?.item.id ?? "-"
   const allowed = {
     adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
-    decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
+    decline: useAllowedOn(TERM_DECLINE.id, { item, reason: PROBE_ARG }, { record: proposal }).ok,
   }
   const { key, paused } = picked
   // biome-ignore lint/correctness/useExhaustiveDependencies(key): 続けて入れ替わったら、測り直す

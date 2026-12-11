@@ -7,7 +7,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -108,7 +108,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
   const [asking, setAsking] = useState(false)
   const why = letter.undelivered ? undeliveredText(letter.undelivered) : undefined
   const removable = useAllowedOn(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id }).ok
-  const fixable = useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }, { record: letter.id }).ok
+  const fixable = useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: PROBE_ARG, body: PROBE_ARG }, { record: letter.id }).ok
   const remove = () => {
     setAsking(false)
     const done = perform(OUTBOX_LETTER_REMOVE.id, {}, { record: letter.id })

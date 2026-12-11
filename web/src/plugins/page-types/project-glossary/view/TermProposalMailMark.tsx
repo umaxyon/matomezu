@@ -5,13 +5,17 @@ import { useMessages, useRecord } from "../../../../plugin-api/ui"
 import { MailMarkLabel, type MailMarkProps, MailStateMark } from "../../../base/ui"
 import { kit } from "../kit"
 import { TERM_PROPOSAL } from "../proposal"
-import { termProposalMailOf, termProposalMailState } from "../proposal-mail"
+import { type TermProposalMailProps, termProposalMailOf, termProposalMailState } from "../proposal-mail"
 
 export function TermProposalMailMark({ mail }: MailMarkProps) {
-  const t = useMessages(kit)
   const p = termProposalMailOf(mail.props)
-  const proposal = useRecord(TERM_PROPOSAL.id, p?.proposal ?? "-")
-  if (!p) return null
+  return p ? <ProposalStateMark mail={p} /> : null
+}
+
+// 用語提案郵便 mail の様子の印（提案が消えていれば、その旨）
+function ProposalStateMark({ mail: p }: { mail: TermProposalMailProps }) {
+  const t = useMessages(kit)
+  const proposal = useRecord(TERM_PROPOSAL.id, p.proposal)
   const state = termProposalMailState(p, proposal !== NO_RECORD)
   return state === "gone" ? (
     <MailMarkLabel text={t("Term proposal gone")} />
