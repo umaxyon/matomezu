@@ -145,8 +145,12 @@
 .requestChoices {
   display: grid;
   grid-template-columns: auto 1fr;
-  align-items: center;
+  align-items: start;
   gap: 4px 8px;
+}
+/* 見出しは、箱の 1 行目の高さの真ん中にそろえる（いくつも選ぶ一覧を開いても動かない） */
+.requestChoice > span {
+  line-height: 22px;
 }
 .requestChoice {
   display: contents;

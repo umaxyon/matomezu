@@ -55,6 +55,5 @@ export function noteRequestRefusal(catalog: CoreCatalog, request: NoteRequest): 
     : `the arguments do not fit ${request.action}: ${parsed.error.issues[0]?.message ?? ""}`
 }
 
-// AI に知らせる行の頭に置く、依頼アクションの印
-export const noteRequestBrief = (request: NoteRequest): string =>
-  `[asks ${request.action} ${JSON.stringify(request.args)}] `
+// AI に知らせる行の頭に置く、依頼アクションの印（知らせる行は短く切られるので、引数とプラグインの部分は入れない。AI は伝言の request で読む）
+export const noteRequestBrief = (request: NoteRequest): string => `[asks ${request.action.split(":").at(-1)}] `

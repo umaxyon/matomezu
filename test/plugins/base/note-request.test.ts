@@ -55,9 +55,7 @@ test("依頼アクションを添えてスタンドを開き、選んだ引数�
   })
   expect(stand() ?? NO_STATE).toBe(NO_STATE)
   // AI への知らせの行の頭に、依頼アクションを置く
-  expect(NOTE.aiBrief?.(notes()[0]?.props as never, {} as never)).toBe(
-    `[asks ${TICKET_ADD} ${JSON.stringify({ project, lane })}] ログインの画面を直す`,
-  )
+  expect(NOTE.aiBrief?.(notes()[0]?.props as never)).toBe("[asks ticket-add] ログインの画面を直す")
 })
 
 test("note-add は、AI が行えないアクション・知らないアクション・形に合わない引数を添えた伝言を断る。添えなければ今までどおり", () => {
