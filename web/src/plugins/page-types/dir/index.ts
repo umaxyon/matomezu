@@ -41,6 +41,7 @@ import {
 } from "./node-icon-enum"
 import { NOTES } from "./notes"
 import { DIR_TOOLS, PENCIL_TOOL } from "./tools"
+import { DIR_SETTINGS } from "./type-settings"
 
 export const DIR_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -52,6 +53,7 @@ export const DIR_PLUGIN = defineBuiltin(
     dialogs: [NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG],
     actions: [NODE_ADD, PATHS_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE, FOLDER_CLOSE, FOLDER_SORT],
     commands: [
+      DIR_SETTINGS,
       FOLDER_TOGGLE,
       NODE_SELECT_MOVE,
       NODE_LEFT,
@@ -109,6 +111,7 @@ declare module "../../../core/catalog" {
     "@matomezu/dir:folder-sort": typeof FOLDER_SORT
   }
   interface CommandTable {
+    "@matomezu/dir:dir-settings": typeof DIR_SETTINGS
     "@matomezu/dir:folder-toggle": typeof FOLDER_TOGGLE
     "@matomezu/dir:node-select-move": typeof NODE_SELECT_MOVE
     "@matomezu/dir:node-close-or-parent": typeof NODE_LEFT

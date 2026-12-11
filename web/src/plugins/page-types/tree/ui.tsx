@@ -44,6 +44,7 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
   },
   toolIcons: TREE_TOOL_ICONS,
   commandIcons: {
+    [kit.name("tree-settings")]: MENU_ICONS.settings,
     [kit.name("node-edit")]: MENU_ICONS.edit,
     [kit.name("node-color-edit")]: MENU_ROW_ICONS.color,
     [kit.name("node-size-edit")]: MENU_ROW_ICONS.size,

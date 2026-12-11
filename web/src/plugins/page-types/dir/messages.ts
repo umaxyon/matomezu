@@ -67,4 +67,5 @@ export const DIR_MESSAGES = defineMessages({
   Paper: { en: "Paper", ja: "紙" },
   "Right-click: directory": { en: "Right-click: directory", ja: "ディレクトリ構成図の右クリック" },
   "Right-click: directory row": { en: "Right-click: directory row", ja: "ディレクトリ構成図の行の右クリック" },
+  "Directory settings…": { en: "Directory settings…", ja: "ディレクトリ構成図設定…" },
 })

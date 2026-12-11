@@ -8,7 +8,7 @@ import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { binderOf, editingBackground } from "../../../core/stage"
-import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
+import { type CommandActions, type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import type { DialogTaking, NewPageDialogArgs } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { PAGE_CREATE } from "../library/page-create"
@@ -98,6 +98,21 @@ export const TYPE_SETTINGS_DIALOG = kit.defineDialogWith<TypeSettingsArgs>()({
   edits: a => [a.page],
   content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
 })
+
+// ページのタイプのプラグインが定義する「〇〇設定…」のコマンド（紙の右クリックのメニュー）の、id と題のほかの中身: 開いているページがタイプ type なら、
+// そのページをタイプの設定のダイアログで開く。ほかのタイプのページでは出ない。ロック中も開ける（ダイアログが項目を押せなくする）
+export function typeSettingsCommand(type: string) {
+  const ofType = <C extends Pick<CommandContext, "page">>(ctx: C) => hasOpenedPage(ctx) && ctx.page.type === type
+  return {
+    performs: [PAGE_UPDATE.id],
+    permissionScope: "opened-page",
+    denied: "runs",
+    run: (ctx: CommandContext, a: CommandActions) => {
+      if (hasOpenedPage(ctx) && ctx.page.type === type) a.openDialog(TYPE_SETTINGS_DIALOG.id, { page: ctx.page.id })
+    },
+    when: ofType,
+  } as const
+}
 
 // タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる

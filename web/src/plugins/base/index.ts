@@ -586,6 +586,8 @@ export {
   pageAddedTo,
   pageFieldsWay,
   pageTypeShapes,
+  TYPE_SETTINGS_DIALOG,
+  typeSettingsCommand,
   wholeTextFields,
   withFieldsOutlined,
 } from "./pages"

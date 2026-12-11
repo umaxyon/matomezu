@@ -134,4 +134,5 @@ export const TREE_MESSAGES = defineMessages({
   Paper: { en: "Paper", ja: "紙" },
   "Right-click: tree": { en: "Right-click: tree", ja: "ツリーの右クリック" },
   "Right-click: tree node": { en: "Right-click: tree node", ja: "ツリーのノードの右クリック" },
+  "Tree settings…": { en: "Tree settings…", ja: "ツリー設定…" },
 })
