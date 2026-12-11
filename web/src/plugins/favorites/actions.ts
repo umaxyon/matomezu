@@ -1,6 +1,6 @@
 // お気に入りに入れる・外す（利用者だけ。AI はお気に入りを read_records で読むだけ）
 import { z } from "zod"
-import { type ActionContext, idInText, idRef, type Library } from "../../plugin-api"
+import { type ActionContext, idInText, idRef, type Library, REMOVED } from "../../plugin-api"
 import { entryStandingOf, NOT_IN_LIBRARY } from "../base"
 import { FAVORITE, type Favorite, favoritesIn } from "./favorite"
 import { kit } from "./kit"
@@ -57,6 +57,6 @@ export const FAVORITE_REMOVE = kit.defineAction({
   run: (library, args, ctx) => {
     const favorite = favoritesOf(ctx).find(f => f.entry === args.entry)
     if (!favorite) return { declined: `${idInText(args.entry)} is not a favorite` }
-    return { next: library, others: [{ subject: FAVORITE.id, id: favorite.id, record: "removed" }], result: {} }
+    return { next: library, others: [{ subject: FAVORITE.id, id: favorite.id, record: REMOVED }], result: {} }
   },
 })

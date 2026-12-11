@@ -9,10 +9,9 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
-import { readerOf, sourceOf } from "../../../core/record-source"
-import { NO_RECORD } from "../../../core/records"
+import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { MY_WORKDESK } from "../library/system-folders"
-import { parsedRecord } from "../utils/record-in"
 import {
   type AfterSwitch,
   aiFormerWorkIn,
@@ -162,9 +161,9 @@ const AFTER_SWITCH_TEXT: Record<AfterSwitch, string> = {
 export const FOLLOW_HANDOFF_GONE: FollowStepDef = {
   watches: { having: "workClosed" },
   writes: [WORKROOM.id],
-  reads: change => (change.after === "removed" ? [{ subject: WORKROOM.id, where: [] }] : []),
+  reads: change => (change.after === REMOVED ? [{ subject: WORKROOM.id, where: [] }] : []),
   follow: (change, ctx) => {
-    if (change.after !== "removed") return {}
+    if (change.after !== REMOVED) return {}
     const gone: WorkKey = { subject: change.subject, id: change.id }
     const read = readerOf(ctx.catalog, sourceOf(ctx.records), [WORKROOM.id])
     const records = read.find(WORKROOM.id, []).flatMap(found => {

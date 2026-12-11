@@ -2,9 +2,9 @@
 // レーンの並びには未分類の行もちょうど 1 つ入る（並べ替えた位置が残り、shown が「未分類を表示する」）。
 // チケットはレーン・タグを id で指す（消したときにチケットは書き換えず、読む側が「無いレーンは未分類、無いタグは外す」とする）。
 // 閉じたプロジェクトには、チケットを足せず、プロジェクトも開け直すほかは直せない（認可ステップ closed-project）
+
 import { z } from "zod"
-import { NO_RECORD, PALETTE } from "../../../plugin-api"
-import { parsedRecord } from "../../base"
+import { NO_RECORD, PALETTE, parsedRecord } from "../../../plugin-api"
 import { kit } from "../kit"
 
 export const PROJECT_NAME_MAX = 30

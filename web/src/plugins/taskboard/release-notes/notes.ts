@@ -1,8 +1,8 @@
 // リリースノートの行: プロジェクト情報のブック（workKey がプロジェクト）のリリースノートのページに並べる行を、そのプロジェクトのチケットから答える
 // （バックヤードの拡張ポイント notes。リリースノートのプラグインが書き足した物）。載るのは、リリースノートの文を書いた（releaseNote written）チケット。
 // 時点はチケットの閉じた時点（completedAt）、まとまりはチケットのストーリー（同じプロジェクトの物だけ。順はストーリーの番号）
-import { NO_RECORD, type RecordReader, type WorkKey } from "../../../plugin-api"
-import { parsedRecord, recordIn } from "../../base"
+import { NO_RECORD, parsedRecord, type RecordReader, type WorkKey } from "../../../plugin-api"
+import { recordIn } from "../../base"
 import { PROJECT } from "../project"
 import { STORY } from "../story"
 import { releaseNoteLineIdOf, TICKET } from "../ticket"

@@ -37,11 +37,13 @@ const readsPrefix = (prefix: string) =>
     { subject: PROJECT.id, where: [{ key: "storyPrefix", eq: prefixKey(prefix) }], keysOnly: true },
   ] as const
 // チケットプレフィクス prefix とストーリープレフィクス story が、自分どうしかほかのプロジェクトと重なるときの断り（重ならなければ undefined）。
-// 重なりの決まりは prefixOverlaps。ほかのプロジェクトは、読んだ索引キーの中の、id が except でない物（except は直すプロジェクト自身）
+// 重なりの決まりは prefixOverlaps。ほかのプロジェクトは、読んだ索引キーの中の、id が except でない物（except は直すプロジェクト自身。キーの無い行は比べない）
 function prefixesTaken(ctx: Records, prefix: string, story: string, except?: string): string | undefined {
-  const others = Object.entries(ctx.keys?.[PROJECT.id] ?? {})
-    .filter(([id]) => id !== except)
-    .map(([, k]) => ({ prefix: String(k.prefix ?? ""), storyPrefix: String(k.storyPrefix ?? "") }))
+  const others = Object.entries(ctx.keys?.[PROJECT.id] ?? {}).flatMap(([id, k]) =>
+    id !== except && typeof k.prefix === "string" && typeof k.storyPrefix === "string"
+      ? [{ prefix: k.prefix, storyPrefix: k.storyPrefix }]
+      : [],
+  )
   const overlaps = prefixOverlaps(prefix, story, others)
   if (overlaps.storyIsTicket) return `the story prefix ${story} is the same as the ticket prefix: give another letter`
   if (overlaps.ticketTaken)

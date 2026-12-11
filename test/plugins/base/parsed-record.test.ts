@@ -1,8 +1,9 @@
 // 対象の定義でレコードを読む（parsedRecord・recordIn）: 定義の record に合う物だけを、そのままの値で返し、無いか合わなければ NO_RECORD
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import { parsedRecord } from "../../../web/src/core/record-source"
 import { NO_RECORD } from "../../../web/src/core/records"
-import { parsedRecord, recordIn } from "../../../web/src/plugins/base/utils/record-in"
+import { recordIn } from "../../../web/src/plugins/base/utils/record-in"
 
 const CARD = { id: "@ex/rec:card", record: z.object({ name: z.string() }) }
 

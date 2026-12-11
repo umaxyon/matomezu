@@ -7,6 +7,7 @@ import {
   isUser,
   NO_RECORD,
   NO_WORKROOM,
+  REMOVED,
   type WorkroomPayload,
   workroomOfActor,
 } from "../../../plugin-api"
@@ -560,7 +561,7 @@ export const TICKET_REMOVE = kit.defineAction({
   args: zod.strictObject({}),
   run: now => {
     if (now === NO_RECORD) return { declined: "name the ticket to remove with on.record" }
-    return { next: "removed", result: {} }
+    return { next: REMOVED, result: {} }
   },
 })
 

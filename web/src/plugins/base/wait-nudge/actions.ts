@@ -50,7 +50,7 @@ export const WAIT_NUDGE_ANSWERED = kit.defineAction({
   runsWhenAIWaitsLong: "settle",
   args: z.strictObject({}),
   run: (now, _, ctx) => {
-    if (now === "none") return { declined: "name the mail with on.record" }
+    if (now === NO_RECORD) return { declined: "name the mail with on.record" }
     const p = now.mail === WAIT_NUDGE_MAIL.id ? waitNudgeMailOf(now.props) : undefined
     if (!p) return { declined: `the mail ${idInText(now.id)} is not a wait nudge` }
     if (p.answeredAt) return { declined: `the wait nudge ${idInText(now.id)} was answered already` }

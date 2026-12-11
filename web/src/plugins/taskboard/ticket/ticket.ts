@@ -3,9 +3,9 @@
 // レーン（lane。レーンの id か未分類）・タグ（tags。タグの id の並び。空ならタグなし）は id を書いたまま残し、読む側が「無い物は未分類・付いていない」とする。
 // タグは付けた順のまま持ち、見せるときはプロジェクトのタグの順に並べる（tagsOf）。
 // ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、ストーリーを消すと同じ書き込みで外れる（消えた先の片付け。boundRecords）
+
 import { z } from "zod"
-import { NO_RECORD } from "../../../plugin-api"
-import { parsedRecord } from "../../base"
+import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { BY, WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, UNSORTED } from "../project"

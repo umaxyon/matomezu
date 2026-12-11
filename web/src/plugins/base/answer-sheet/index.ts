@@ -13,7 +13,7 @@ import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
-import { NO_RECORD } from "../../../core/records"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
@@ -119,7 +119,7 @@ function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string):
 
 // 利用者が答えている途中のシート（閉じた物は変えない）
 const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
-  now !== "none" && now.state === "answering" ? now : undefined
+  now !== NO_RECORD && now.state === "answering" ? now : undefined
 
 // 問うたワークルームの今の名前（無ければ undefined）
 const workroomName = (ctx: ActionContext, id: string): string | undefined => {
@@ -151,7 +151,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this opens a new answer sheet: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this opens a new answer sheet: leave on out" }
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
@@ -241,7 +241,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
     if (!sheet)
       return {
         declined:
-          now === "none"
+          now === NO_RECORD
             ? "name the answer sheet with on.record"
             : `the sheet ${idInText(now.id)} is ${now.state}, not answering`,
       }
@@ -360,7 +360,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
     return {
       next: withoutBinder(library, book, sheet.binder),
       others: [
-        { subject: ANSWER_SHEET.id, id: sheet.id, record: "removed" as const },
+        { subject: ANSWER_SHEET.id, id: sheet.id, record: REMOVED },
         { subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt },
         ...questionMailsOf(ctx, sheet).map(({ to: _, ...mail }) => ({ subject: MAIL.id, id: mail.id, record: mail })),
       ],
@@ -389,7 +389,7 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the answer sheet to withdraw with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is already ${now.state}` }
@@ -428,7 +428,7 @@ export const ANSWER_SHEET_CONSULT_ANSWER = kit.defineAction({
   target: ANSWER_SHEET.id,
   args: z.strictObject({ answers: z.array(ConsultAnswerSchema).min(1) }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the answer sheet with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet with on.record" }
     if (!(isAI(ctx.actor) && workroomOfActor(ctx.actor) === now.workroom))
       return { declined: "only the AI that asked can answer" }
     const sheet = answering(now)
@@ -454,7 +454,7 @@ export const ANSWER_SHEET_CONSULT_STOP = kit.defineAction({
   userOnly: true,
   args: z.strictObject({}),
   run: (now, _args, _ctx) => {
-    if (now === "none") return { declined: "name the answer sheet with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet with on.record" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
     if (consultStage(sheet) === NO_CONSULT) return { declined: "the user is not asking the AI about the question" }

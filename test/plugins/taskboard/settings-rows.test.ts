@@ -176,11 +176,10 @@ test("行を完了のレーンにすると、その行のチケットサイズ�
   expect(sizedAsDone(rows, "unsorted")).toEqual(rows)
 })
 
-test("プレフィクスの重なり: チケットプレフィクスはほかのどちらとも、ストーリープレフィクスは自分とほかのチケットプレフィクスとだけ（大文字小文字と前後の空白を分けない）", () => {
-  const others = [{ prefix: "T-", storyPrefix: "S" }]
-  expect(prefixOverlaps("t-", "U", others)).toEqual({ storyIsTicket: false, ticketTaken: true, storyTaken: false })
-  expect(prefixOverlaps(" s ", "U", others).ticketTaken).toBe(true)
-  expect(prefixOverlaps("A-", "s", others)).toEqual({ storyIsTicket: false, ticketTaken: false, storyTaken: false })
-  expect(prefixOverlaps("A-", "t-", others).storyTaken).toBe(true)
-  expect(prefixOverlaps("A-", "a-", []).storyIsTicket).toBe(true)
+test("プレフィクスの重なりは、前後の空白と大文字小文字を分けない（ほかの場合はアクションの道で story.test が確かめる）", () => {
+  expect(prefixOverlaps(" s ", " T- ", [{ prefix: "t-", storyPrefix: "S" }])).toEqual({
+    storyIsTicket: false,
+    ticketTaken: true,
+    storyTaken: true,
+  })
 })

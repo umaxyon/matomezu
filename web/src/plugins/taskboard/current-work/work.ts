@@ -2,10 +2,11 @@
 // カレントチケットは、カレントワークが指すチケットのうち、そのワークルームを担当に持ち、作業中のレーンにある物（currentTicketOf の 1 つの判定）。
 // レコードが古くなっても（レーンの作業中の印を外した・ワークルームを消したなど）、読む側がこの判定で外すので、見せる物は食い違わない。
 // チケットとプロジェクトが変わったら、フォローステップ（follow.ts）が、それを指すカレントワークを同じトランザクションで直す
+
 import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
-import { idInText, NO_RECORD } from "../../../plugin-api"
-import { AFTER_SWITCH, type AfterSwitch, parsedRecord, recordIn } from "../../base"
+import { idInText, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
+import { AFTER_SWITCH, type AfterSwitch, recordIn } from "../../base"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -168,7 +169,7 @@ export const CURRENT_WORK = kit.defineSubject({
     "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one). waitTickets (the waiting marks, set with waitingAssignees of ticket-add or ticket-update) are the tickets the workroom's AI is to wait with: when one of them becomes its current ticket, in whatever way, afterSwitch is wait (its AI waits for the user's instructions, also after its conversation is cleared) and the mark goes; otherwise afterSwitch is start (its AI starts it without waiting). afterSwitch is there while ticket is not none. A mark also goes when the workroom leaves the ticket's assignees or the ticket is removed.",
   record: CURRENT_WORK_RECORD,
   // ワークルームが消えたら、同じ書き込みでそのカレントワークを消す（消えた先の片付け）
-  boundRecords: [{ subject: WORKROOM_SUBJECT, reads: gone => ({ id: gone }), without: () => "removed" }],
+  boundRecords: [{ subject: WORKROOM_SUBJECT, reads: gone => ({ id: gone }), without: () => REMOVED }],
   // 今の作業のチケットと、待機指定のチケット
   refers: w =>
     [...(w.ticket === NO_TICKET ? [] : [w.ticket]), ...(w.waitTickets ?? [])].map(id => ({ subject: TICKET.id, id })),
@@ -261,20 +262,20 @@ export const currentWorksOf = (ctx: Pick<ActionContext, "records">): CurrentWork
 // 同じワークルームを 2 度書かないよう、ワークルームごとに 1 件へ畳んで返す
 export function currentWorkChanges(
   before: Ticket | typeof NO_RECORD,
-  after: Ticket | "removed",
+  after: Ticket | typeof REMOVED,
   project: Project | typeof NO_RECORD,
   works: readonly CurrentWork[],
   open?: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | typeof NO_RECORD },
 ): ReturnType<typeof currentWorkSet>[] {
-  const id = before === NO_RECORD ? (after === "removed" ? undefined : after.id) : before.id
+  const id = before === NO_RECORD ? (after === REMOVED ? undefined : after.id) : before.id
   if (id === undefined) return []
-  const can = (t: Ticket | typeof NO_RECORD | "removed", w: string) =>
-    t !== NO_RECORD && t !== "removed" && isCurrentFor(t, w, project)
+  const can = (t: Ticket | typeof NO_RECORD | typeof REMOVED, w: string) =>
+    t !== NO_RECORD && t !== REMOVED && isCurrentFor(t, w, project)
   const byRoom = new Map(works.map(w => [w.id, w]))
   const next = new Map<string, WorkRecord>()
   const of = (room: string) => next.get(room) ?? byRoom.get(room)
   const left =
-    before === NO_RECORD ? [] : before.assignees.filter(w => after === "removed" || !after.assignees.includes(w))
+    before === NO_RECORD ? [] : before.assignees.filter(w => after === REMOVED || !after.assignees.includes(w))
   for (const room of left) {
     const waits = of(room)?.waitTickets
     if (waits?.includes(id))
@@ -292,7 +293,7 @@ export function currentWorkChanges(
       w.id,
       switchedWork(w.id, open ? nextWorkOf(w.id, open.tickets, open.projectOf, [id]) : NO_TICKET, of(w.id)),
     )
-  if (after !== "removed")
+  if (after !== REMOVED)
     for (const room of after.assignees)
       if (can(after, room) && !can(before, room) && (byRoom.get(room)?.ticket ?? NO_TICKET) === NO_TICKET)
         next.set(room, switchedWork(room, id, of(room)))

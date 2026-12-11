@@ -6,9 +6,9 @@
 // ストーリーの地図の上の位置（pos。格子の目）と、ストーリーの矢印の先（links。同じプロジェクトのストーリーの id）を持つ。矢印は見せるだけで、何も止めない。
 // 消したストーリーを指す矢印は、story-remove が同じ書き込みでほかのストーリーの links から外す。
 // 矢印はカードの上を通らない（story-map の arrowShape）: カードに塞がれる矢印は story-link が断り、story-add・story-update（位置）が同じ書き込みで外す
+
 import { z } from "zod"
-import { NO_RECORD } from "../../../plugin-api"
-import { parsedRecord } from "../../base"
+import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"

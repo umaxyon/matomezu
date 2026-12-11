@@ -11,6 +11,7 @@ import {
   isUser,
   NO_WORKROOM,
   pagesOf,
+  REMOVED,
   type RecordReader,
   workroomOfActor,
 } from "../../../plugin-api"
@@ -227,6 +228,6 @@ export const NOTE_LINE_REMOVE = kit.defineAction({
       const room = roomOf(ctx, line.workroom)
       if (typeof room !== "string") return room
     }
-    return { next: library, others: [{ subject: NOTE_LINE.id, id: line.id, record: "removed" }], result: {} }
+    return { next: library, others: [{ subject: NOTE_LINE.id, id: line.id, record: REMOVED }], result: {} }
   },
 })

@@ -3,7 +3,7 @@
 // 担当に入ったワークルームと外れたワークルームへ、入ったときは前からの担当へも、どちらも管理者へも。1 つのワークルームへは 1 通にまとめる。
 // 入って今の作業になるワークルームのことは、本人にも管理者にも送らない（作業が替わった知らせを base が両方へ送る）。完了のレーンに入って担当を外したとき（完了は管理者へ別に知らせる）と、
 // チケットを消したときは知らせない
-import { type FollowStepDef, NO_RECORD, NO_WORKROOM } from "../../../plugin-api"
+import { type FollowStepDef, NO_RECORD, NO_WORKROOM, REMOVED } from "../../../plugin-api"
 import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS, recordIn } from "../../base"
 import { workroomsOf } from "../by"
 import { inWorkingLane, PROJECT } from "../project"
@@ -14,12 +14,12 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
   watches: TICKET.id,
   writes: [],
   reads: change =>
-    change.after === "removed" || !assigneesChanged(change.before, change.after)
+    change.after === REMOVED || !assigneesChanged(change.before, change.after)
       ? []
       : [{ subject: PROJECT.id, id: change.after.project }, READS_ADMIN, READS_WORKROOM_KEYS, READS_CURRENT_WORK],
   follow: (change, ctx) => {
     const { before, after } = change
-    if (after === "removed" || !assigneesChanged(before, after)) return {}
+    if (after === REMOVED || !assigneesChanged(before, after)) return {}
     if (after.completedAt !== undefined && (before === NO_RECORD || before.completedAt === undefined)) return {}
     const was = before === NO_RECORD ? [] : before.assignees
     const added = after.assignees.filter(w => !was.includes(w))

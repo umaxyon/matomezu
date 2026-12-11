@@ -4,6 +4,7 @@ import type { ActionContext, Declined, RecordRead } from "../../../core/def/acti
 import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
+import { parsedRecord } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import { kit } from "../kit"
@@ -11,7 +12,6 @@ import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { workroomInRecords } from "../participant/workroom"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import { parsedRecord } from "../utils/record-in"
 import {
   checkMail,
   isRecordPlace,

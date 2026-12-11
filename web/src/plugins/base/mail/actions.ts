@@ -1,6 +1,8 @@
 // 郵便のアクションと base の郵便の種類（手紙）: 送る mail-send（AI も送れる）、見た・行き先を見た・消すは利用者だけ（on の record で郵便を指す）
+
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX, PlaceArgSchema, SENT_BODY_MAX } from "./mail"
@@ -56,7 +58,7 @@ export const MAIL_SEND = kit.defineAction({
     to: PlaceArgSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this sends a new mail: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this sends a new mail: leave on out" }
     const added = mailAdded(ctx, {
       mail: MAIL_LETTER.id,
       from: args.from,
@@ -86,7 +88,7 @@ export const MAIL_SEEN = kit.defineAction({
   bulk: "alone", // 見た事は、同じ処理のほかのアクションが断られても変わらない
   args: NO_ARGS,
   run: (now, _, ctx) =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the mail with on.record" }
       : now.seenAt
         ? { declined: `the mail ${idInText(now.id)} was seen already` }
@@ -103,7 +105,7 @@ export const MAIL_VISITED = kit.defineAction({
   bulk: "alone", // 見た事は、同じ処理のほかのアクションが断られても変わらない
   args: NO_ARGS,
   run: (now, _, ctx) =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the mail with on.record" }
       : !now.to
         ? { declined: `the mail ${idInText(now.id)} points at no place` }
@@ -121,7 +123,7 @@ export const MAIL_REMOVE = kit.defineAction({
   args: NO_ARGS,
   // 消す郵便の種類が答えた AI 編集チケットの変え方も返す（removed.ts）
   run: (now, _, ctx) =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the mail to remove with on.record" }
-      : { next: "removed" as const, result: {}, aiEditTickets: ticketsOnRemoved(ctx.catalog, [now], "user") },
+      : { next: REMOVED, result: {}, aiEditTickets: ticketsOnRemoved(ctx.catalog, [now], "user") },
 })

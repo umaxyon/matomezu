@@ -4,9 +4,19 @@
 // 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）で、Off は利用者だけ。
 // Off は用語か使わない言葉が残っていれば断る（隠れた用語集はいつも空。画面は glossary-clear と同じアクションバルクで行う）。
 // 切り替わったら、そのプロジェクトのチケットで作業中の AI に知らせ、Off では残る用語提案を同じ書き込みで消し、出した AI に知らせる
+
 import { z } from "zod"
-import { type ActionContext, type Declined, type ItemPage, idInText, isUser, NO_RECORD } from "../../../plugin-api"
-import { parsedRecord, WORKROOM } from "../../base"
+import {
+  type ActionContext,
+  type Declined,
+  type ItemPage,
+  idInText,
+  isUser,
+  NO_RECORD,
+  parsedRecord,
+  REMOVED,
+} from "../../../plugin-api"
+import { WORKROOM } from "../../base"
 import {
   bannedOf,
   glossaryIn,
@@ -159,7 +169,7 @@ export const GLOSSARY_SWITCH = kit.defineAction({
     const payloads = (hidden === true) === (args.state === "off") ? [] : switchNotices(ctx, args, page, dropped)
     return {
       next: { folders: library.folders, pages },
-      others: dropped.map(p => ({ subject: TERM_PROPOSAL.id, id: p.id, record: "removed" as const })),
+      others: dropped.map(p => ({ subject: TERM_PROPOSAL.id, id: p.id, record: REMOVED })),
       ...(payloads.length > 0 ? { payloads } : {}),
       result: {},
     }
