@@ -8,13 +8,14 @@
 import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStagePick, useUsedPage } from "../../../../plugin-api/ui"
-import { FULL_WIDTH, stagePageId } from "../../../base"
+import { FULL_WIDTH, stagePageId, textColorVarName } from "../../../base"
 import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../../base/ui"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { drawnAxes } from "./axes"
+import { type Badges, badgeColorOf } from "./badges"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
 import { DATA, DATA_TOKENS } from "./data"
@@ -60,7 +61,7 @@ export function DataItemView({ props: placed, size, id }: ItemViewProps<DataProp
   if (!table) body = <div className={styles.noData}>{t("No Data")}</div>
   else if (props.view !== "table")
     body = <ChartView table={table} props={props} size={areas.content} id={id} motion={motion} />
-  else body = <TableView table={table} />
+  else body = <TableView table={table} badges={props.badges} />
   return (
     <div
       className={styles.frame}
@@ -95,8 +96,8 @@ function useMotion(next: MotionState | null): { trigger: MotionTrigger | null; r
   return last
 }
 
-function TableView({ table }: { table: Table }) {
-  const widths = columnWidths(table)
+function TableView({ table, badges }: { table: Table; badges: Badges | undefined }) {
+  const widths = columnWidths(table, badges)
   // セルの大きさ: 2 列目からは左に、2 行目からは上に罫線を引く
   const cell = (row: number, col: number) => ({
     width: widths[col],
@@ -117,11 +118,21 @@ function TableView({ table }: { table: Table }) {
         <tbody>
           {table.rows.map((r, row) => (
             <tr key={r.id}>
-              {r.cells.map((value, i) => (
-                <td key={table.columns[i]?.id} data-type={table.columns[i]?.type} style={cell(row + 1, i)}>
-                  <EmojiText text={cellText(value)} />
-                </td>
-              ))}
+              {r.cells.map((value, i) => {
+                const column = table.columns[i]
+                const badge = column ? badgeColorOf(badges, column.id, value) : undefined
+                return (
+                  <td key={column?.id} data-type={column?.type} style={cell(row + 1, i)}>
+                    {badge === undefined ? (
+                      <EmojiText text={cellText(value)} />
+                    ) : (
+                      <span className={styles.badge} style={{ color: `var(${textColorVarName(badge)}, inherit)` }}>
+                        <EmojiText text={cellText(value)} />
+                      </span>
+                    )}
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>

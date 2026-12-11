@@ -115,6 +115,12 @@ export const DataPropsSchema = z.strictObject({
     .array(z.string().min(1))
     .optional()
     .describe("Ids of the rows whose category label shows when skip is picked"),
+  badges: z
+    .record(z.string().min(1), z.record(z.string(), z.string().min(1)))
+    .optional()
+    .describe(
+      "Badges of the table: column id → (cell text → text color). A cell of that column whose text is one of the keys is drawn as a badge in that text color (a name as in rich text: success, info, warn, error, or a plugin's color id); other cells stay plain. Only the table view draws them",
+    ),
   labelSize: z
     .number()
     .positive()

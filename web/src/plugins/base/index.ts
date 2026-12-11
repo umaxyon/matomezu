@@ -846,6 +846,7 @@ export {
   textAssistCommand,
   textColorId,
   textColorRef,
+  textColorVarName,
   textNew,
   textPatch,
   textProps,

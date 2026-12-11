@@ -2,8 +2,9 @@
 // 文字の幅は base の text で計算するので、画面でも常駐でも同じ大きさになる。画面（DataItemView）はこの値のとおりに描く
 
 import { TEXT_LOOK, textWidth } from "../../../base"
-import type { Table } from "../dataset/table"
+import type { Cell, Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
+import { type Badges, badgeColorOf } from "./badges"
 
 // 表の見た目の寸法（px）。DataItemView.module.css と同じ値にする
 export const TABLE_LOOK = {
@@ -14,6 +15,7 @@ export const TABLE_LOOK = {
   line: TEXT_LOOK.line,
   head: TEXT_LOOK.caption, // 見出しの字
   cell: TEXT_LOOK.body, // セルの字
+  badgePadX: 8, // バッジの字の左右の余白
 } as const
 
 const L = TABLE_LOOK
@@ -22,12 +24,11 @@ const L = TABLE_LOOK
 export const ROW_HEIGHT = L.line + 2 * L.padY
 
 // 列の幅（2 列目からは左の罫線を含む）
-export function columnWidths(table: Table): number[] {
+export function columnWidths(table: Table, badges?: Badges): number[] {
   return table.columns.map((c, i) => {
-    const widest = Math.max(
-      textWidth(c.name, L.head),
-      ...table.rows.map(r => textWidth(cellText(r.cells[i] ?? ""), L.cell)),
-    )
+    const cellWidth = (cell: Cell) =>
+      textWidth(cellText(cell), L.cell) + (badgeColorOf(badges, c.id, cell) ? 2 * L.badgePadX : 0)
+    const widest = Math.max(textWidth(c.name, L.head), ...table.rows.map(r => cellWidth(r.cells[i] ?? "")))
     return Math.ceil(widest) + 2 * L.padX + (i > 0 ? L.rule : 0)
   })
 }
