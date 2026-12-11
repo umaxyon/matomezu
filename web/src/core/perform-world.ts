@@ -9,7 +9,7 @@ import {
   prune,
   type RecordAnnotations,
 } from "./annotation"
-import { pagesOf } from "./book"
+import { allPagesOf } from "./book"
 import { annotatableGone, type BookAnnotationsOf } from "./book-annotation"
 import type { CoreCatalog } from "./core-catalog"
 import {
@@ -678,9 +678,9 @@ function changedBook(
     if (clashes.length > 0) return titleTaken(after, clashes, naming)
   }
   const { annotations } = world
-  const now = new Map(pagesOf(next).map(p => [p.id, p]))
+  const now = new Map(allPagesOf(next).map(p => [p.id, p]))
   const changed: Record<string, readonly Annotation[]> = {}
-  for (const was of pagesOf(book)) {
+  for (const was of allPagesOf(book)) {
     const list = annotations[was.id]
     if (!list || list.length === 0) continue
     const page = now.get(was.id)

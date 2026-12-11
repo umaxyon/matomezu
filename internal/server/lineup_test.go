@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -24,7 +25,7 @@ func TestWalksTheLineupWithBinders(t *testing.T) {
 	if strings.Join(ids, ",") != "p1,s1,s2" {
 		t.Fatalf("pages = %v", ids)
 	}
-	outlined := string(outlineBook(json.RawMessage(book), func(string) int64 { return 3 }, func(string, string) (Referred, bool) { return Referred{}, false }, runeSize))
+	outlined := string(outlineBook(json.RawMessage(book), func(string) int64 { return 3 }, func(string, string) (Referred, bool) { return Referred{}, false }, runeSize, nil))
 	for _, want := range []string{
 		`{"kind":"page","id":"p1","title":"図","type":"@matomezu/drawing:drawing","size":`,
 		`{"kind":"binder","id":"f1","title":"スライド","pageType":"@matomezu/slide-page:slide","lineup":[{"kind":"page","id":"s1","title":"1","type":"@matomezu/slide-page:slide","size":`,
@@ -42,3 +43,36 @@ func TestWalksTheLineupWithBinders(t *testing.T) {
 
 // runeSize は、ページの文字数（outlineBook の size。ビューが描く物の無いページ）
 func runeSize(page json.RawMessage) int { return len([]rune(string(page))) }
+
+// 並びを替えるとき、バインダのバインダ背景は background で替え、並びのページは page で替える
+func TestMapsTheBinderBackgroundApart(t *testing.T) {
+	t.Parallel()
+	lineup := []json.RawMessage{json.RawMessage(`{"kind":"binder","id":"f1","title":"","pageType":"slide","lineup":[{"kind":"page","id":"p1"}],"background":{"kind":"page","id":"bg","slide":[{"id":"s1"}]}}`)}
+	out, err := mapLineup(lineup, func(p json.RawMessage) (json.RawMessage, error) { return json.RawMessage(`"page"`), nil },
+		func(p json.RawMessage) (json.RawMessage, error) { return json.RawMessage(`"background"`), nil }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"lineup":["page"],"background":"background"`; !strings.Contains(string(out[0]), want) {
+		t.Fatalf("binder = %s; want %s", out[0], want)
+	}
+}
+
+// AI の read_book のバインダ背景は、id と形の数と形が持つ名前だけ（形の位置は見せない）
+func TestTheAIReadsTheBinderBackgroundAsItsTexts(t *testing.T) {
+	t.Parallel()
+	_, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	const book = `{"id":"b1","title":"T","lineup":[{"kind":"binder","id":"f1","title":"スライド","pageType":"@matomezu/slide-page:slide","lineup":[` +
+		`{"kind":"page","id":"s1","type":"@matomezu/slide-page:slide","title":"1","paper":"@matomezu/base:ratio-16x9","orientation":"landscape"}],` +
+		`"background":{"kind":"page","id":"bg","type":"@matomezu/slide-page:slide","title":"","paper":"@matomezu/base:ratio-16x9","orientation":"landscape",` +
+		`"slide":[{"id":"t1","x":10,"y":10,"item":"@matomezu/slide:slide-text","props":{"text":"社名"}}]}}]}`
+	if code, body := send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+book+`,"base":0}`, nil); code != 200 {
+		t.Fatalf("put = %d %s", code, body)
+	}
+	for _, q := range []string{"", "?outline=1"} {
+		_, shown := send(t, "GET", s.URL+"/api/ai/books/b1"+q, "", ai)
+		if !strings.Contains(shown, `"background":{"id":"bg","shapes":1,"texts":["社名"]}`) || strings.Contains(shown, `"x":10`) {
+			t.Fatalf("ai book%s = %s", q, shown)
+		}
+	}
+}

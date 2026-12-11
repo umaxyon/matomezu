@@ -9,8 +9,6 @@ import { kit } from "./kit"
 export const EX12_STACK = kit.defineScreenArrangement({
   id: "stack",
   title: "stack",
-  aiDescription:
-    "Shows every opened screen, stacked from the top, each with its own height (scrolls when they do not fit).",
   shown: screens => screens.map(s => s.id),
 })
 
@@ -32,7 +30,6 @@ export const EX12_ADDED = kit.definePluginStateOf<number>()({ id: "added", scope
 export const EX12_PANEL = kit.defineScreen({
   id: "panel",
   title: "panel",
-  aiDescription: "A panel that shows its label.",
   props: z.strictObject({ label: z.string().min(1) }),
 })
 

@@ -17,5 +17,9 @@ export const STAGE_MESSAGES = defineMessages({
   "Editing background": { en: "Editing background", ja: "背景を編集中" },
   "End background editing": { en: "Done", ja: "終了" },
   "Hide content": { en: "Hide content", ja: "コンテンツを隠す" },
+  "Lay binder background": { en: "Binder background", ja: "バインダ背景" },
+  Lay: { en: "Lay", ja: "敷く" },
+  "Do not lay": { en: "Do not lay", ja: "敷かない" },
+  "Editing binder background": { en: "Editing binder background", ja: "バインダ背景を編集中" },
   "Unknown paper": { en: "Unknown paper", ja: "不明な紙" },
 })
