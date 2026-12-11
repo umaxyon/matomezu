@@ -7,7 +7,7 @@ import { BORN_HIDDEN } from "../../web/src/core/def/page-type"
 import type { PermissionDef } from "../../web/src/core/def/permission"
 import { backyardIdOf, HOME_ID, type Library } from "../../web/src/core/folders"
 import { isAbsent } from "../../web/src/core/folders-tree"
-import { performIn, type World } from "../../web/src/core/perform-world"
+import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import { applied, base, ctxOf, library, worldOf } from "../hidden-pages"
 import { DRAWING, drawingPage, SLIDE, testBook } from "../lineup"
 import { libraryWith } from "../support"
@@ -169,17 +169,28 @@ test("backyardPage で名乗ったページは、core が素の書庫で解き�
   expect(applied(after, shown).pages.q1).not.toHaveProperty("hidden")
 })
 
-test("backyardPage で名乗ったページが当たらなければ no-page、2 枚以上当たれば断る", () => {
+test("backyardPage で名乗ったページが当たらなければ no-page、2 枚以上当たれば断る。行う前の問いも同じ答え", () => {
   const world = worldOf(yardLibrary())
+  const ctx = ctxOf(true, [hideNamed, hideByType])
+  const asked = (id: string, args: object) => permittedIn(world, id, args, undefined, ctx)
   expect(hideIn(world, { project: "pr1", title: "無い", hidden: true })).toMatchObject({ ok: false, reason: "no-page" })
+  expect(asked(hideNamed.id, { project: "pr1", title: "無い", hidden: true })).toMatchObject({
+    ok: false,
+    reason: "no-page",
+  })
   expect(hideIn(world, { project: "pr9", title: "語", hidden: true })).toMatchObject({ ok: false, reason: "no-page" })
-  const byType = (project: string) =>
-    performIn(world, hideByType.id, { project, hidden: true }, undefined, ctxOf(true, [hideNamed, hideByType]))
+  const byType = (project: string) => performIn(world, hideByType.id, { project, hidden: true }, undefined, ctx)
   expect(byType("pr2")).toMatchObject({
     ok: false,
     reason: "refused",
     detail: expect.stringContaining("more than one page"),
   })
+  expect(asked(hideByType.id, { project: "pr2", hidden: true })).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("more than one page"),
+  })
+  expect(asked(hideNamed.id, { project: "pr1", title: "語", hidden: true })).toEqual({ ok: true })
 })
 
 test("backyardPage で名乗ったアクションの行う前の問いは、解いたページに出す（ブックの中のページなので、そのブックのそのエントリに）", () => {
