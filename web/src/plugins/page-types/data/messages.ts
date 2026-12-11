@@ -34,7 +34,6 @@ export const DATA_MESSAGES = defineMessages({
   "Pie chart": { en: "Pie chart", ja: "円グラフ" },
   "Scatter chart": { en: "Scatter chart", ja: "散布図" },
   "Number cards": { en: "Number cards", ja: "数字のカード" },
-  "(from the previous row)": { en: " (from the previous row)", ja: "（前の行より）" },
   "Row {n}": { en: "Row {n}", ja: "{n} 行目" },
   Items: { en: "Items", ja: "項目" },
   "Row shown": { en: "Row shown", ja: "出す行" },
