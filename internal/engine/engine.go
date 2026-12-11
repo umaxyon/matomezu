@@ -542,6 +542,8 @@ func (e *Engine) Enabled() []string {
 
 // DisabledFor は、設定 settings（JSON）のとき、追加プラグイン of（nil なら今足している物）のうち利用者が無効にした物の id
 func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []string, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	args := []goja.Value{e.vm.ToValue(string(settings))}
 	if of != nil {
 		b, err := json.Marshal(of)
@@ -550,8 +552,6 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 		}
 		args = append(args, e.vm.ToValue(string(b)))
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	res, err := e.disabledFor(goja.Undefined(), args...)
 	if err != nil {
 		return nil, err

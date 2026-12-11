@@ -256,8 +256,7 @@ func Handler(o Options) http.Handler {
 			Host string `json:"host"`
 			ID   string `json:"id"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !readJSON(w, r, &body) {
 			return
 		}
 		o.Hub.DropHeldMessage(body.Host, body.ID)
@@ -267,8 +266,7 @@ func Handler(o Options) http.Handler {
 		var body struct {
 			Allow bool `json:"allow"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !readJSON(w, r, &body) {
 			return
 		}
 		if err := o.Hub.SetFirewall(body.Allow); err != nil {

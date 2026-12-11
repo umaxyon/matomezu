@@ -289,3 +289,15 @@ func TestPickPort(t *testing.T) {
 		})
 	}
 }
+
+// 画面からの頼みの本文には上限が在る（ペアのホストの口も、ほかの口と同じく readJSON で読む）
+func TestHostsRequestsRefuseTooLargeBodies(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	large := `{"host":"` + strings.Repeat("a", maxBody) + `"}`
+	for _, path := range []string{"/api/hosts/held/drop", "/api/hosts/firewall"} {
+		if code, _ := send(t, "POST", s.URL+path, large, nil); code != http.StatusBadRequest {
+			t.Errorf("POST %s with a body over the limit = %d; want 400", path, code)
+		}
+	}
+}
