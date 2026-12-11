@@ -1,5 +1,5 @@
 // テーマの値（base の book-look/tokens.ts の resolveTokens が決める、明暗ごとの色 Shades）を CSS 変数にする。変数の名前は tokenVarName（core/def/theme.ts）。
-// 明暗で違う色は light-dark() にする。どちらの色で描くかは、ページを描く所が置く color-scheme（ページの明暗。core/theme.ts の pageSchemeOf）で決まり、
+// 明暗で違う色は light-dark() にする。どちらの色で描くかは、ページを描く所が置く color-scheme（ページの明暗。base の book-look/tokens.ts の pageSchemeOf）で決まり、
 // アイテムに当てたテーマもそれを受け継ぐ（スキンの明暗には従わない）
 import { type CSSProperties, createElement, type ReactNode, useMemo } from "react"
 import type { CoreCatalog } from "../core/core-catalog"
