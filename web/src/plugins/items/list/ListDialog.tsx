@@ -1,6 +1,6 @@
-// リストのダイアログ: 追加と編集で同じ並び。キャプション（名前の右に左・中央・右の寄せ）、テーマ・色・行の色分けを横に並べた行、
+// リストのダイアログ: 追加と編集で同じ並び。キャプション（名前の右に左・中央・右の寄せ）、テーマ・色・行の色分けを横に並べた行、追加ボタン（行を足す「＋」を出すか）のスイッチ、
 // チェックリストのスイッチと、入れたときだけ下に開く「チェック済みを」（グレーアウト・並べ替え）、行があるときの「行の高さ」。テーマと色は箱のダイアログと同じ。
-// 編集では、選んだ寄せ・テーマ・色・チェックリスト・行の色分け・チェック済みの見せ方・行の高さを決める前からリストに重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
+// 編集では、選んだ寄せ・テーマ・色・チェックリスト・行の色分け・追加ボタン・チェック済みの見せ方・行の高さを決める前からリストに重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // チェックの入った行があるリストのチェックリストを切ろうとしたら、切る前に上に重ねたモーダルで確かめる（「チェックの状態が消えます」と、消す・戻すのボタン。base の Confirm）。確定すると行のチェックは消える（項目の書き換えで）。
 // 編集には「行の高さ」（どれも高さの書き換え。決まりではない）: 「中身が見える高さにそろえる」は行ごとにその行の本文が全部見える高さに（行ごとに違う）、
 // 「行にそろえる」は選んだ行数（「最大行」なら本文の一番長い行が全部見える行数）に、本文の量によらず全部の行を同じ高さにする。
@@ -59,13 +59,17 @@ const PICKS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const
 type ListProps = ItemProps<typeof LIST.id>
 
 // 選んだそばからリストに見せる項目
-type Look = Pick<ListProps, "captionAlign" | "theme" | "color" | "checklist" | "zebra" | "checkedGray" | "checkedOrder">
+type Look = Pick<
+  ListProps,
+  "captionAlign" | "theme" | "color" | "checklist" | "zebra" | "addButton" | "checkedGray" | "checkedOrder"
+>
 
 const EMPTY: ListProps = {
   caption: "",
   captionAlign: "center",
   checklist: false,
   zebra: false,
+  addButton: true,
   checkedGray: false,
   checkedOrder: "none",
 }
@@ -175,6 +179,7 @@ function ListDialog({
   const [color, setColor] = useState(start.color)
   const [checklist, setChecklist] = useState(start.checklist)
   const [zebra, setZebra] = useState(start.zebra)
+  const [addButton, setAddButton] = useState(start.addButton)
   const [checkedGray, setCheckedGray] = useState(start.checkedGray)
   const [checkedOrder, setCheckedOrder] = useState(start.checkedOrder)
   const [confirming, setConfirming] = useState(false)
@@ -188,6 +193,7 @@ function ListDialog({
     color !== start.color ||
     checklist !== start.checklist ||
     zebra !== start.zebra ||
+    addButton !== start.addButton ||
     checkedGray !== start.checkedGray ||
     checkedOrder !== start.checkedOrder ||
     rowLines !== undefined
@@ -200,13 +206,14 @@ function ListDialog({
             color,
             checklist,
             zebra,
+            addButton,
             checkedGray,
             checkedOrder,
           }
         : null,
       rowLines,
     )
-  }, [changed, captionAlign, theme, color, checklist, zebra, checkedGray, checkedOrder, rowLines, onPreview])
+  }, [changed, captionAlign, theme, color, checklist, zebra, addButton, checkedGray, checkedOrder, rowLines, onPreview])
   const toggleChecklist = (on: boolean) => {
     // チェックの入った行があるリストで切るなら、切る前に確かめる（確かめている間は入ったまま）
     if (!on && start.checklist && checked) setConfirming(true)
@@ -237,6 +244,7 @@ function ListDialog({
               captionAlign,
               checklist,
               zebra,
+              addButton,
               checkedGray,
               checkedOrder,
               ...(theme === startTheme ? (start.theme ? { theme: start.theme } : {}) : theme ? { theme } : {}),
@@ -264,6 +272,12 @@ function ListDialog({
           <span className={pairClass}>
             <span>{t("Alternating row colors")}</span>
             <Switch label={t("Alternating row colors")} checked={zebra} onChange={setZebra} />
+          </span>
+        </div>
+        <div className={inlineClass}>
+          <span className={pairClass}>
+            <span>{t("Add button")}</span>
+            <Switch label={t("Add button")} checked={addButton} onChange={setAddButton} />
           </span>
         </div>
         <SwitchPanel label={t("Checklist")} title={t("Checked rows")} checked={checklist} onChange={toggleChecklist}>
