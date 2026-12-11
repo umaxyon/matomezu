@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { git } from "../../scripts/git-main"
+import { git, mainWorktree } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -28,7 +28,6 @@ import {
   knownFailures,
   MANAGER,
   mainOf,
-  mainWorktree,
   OWNERLESS_HOURS,
   once,
   overdue,

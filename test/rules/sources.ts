@@ -1,6 +1,7 @@
 // 規約を見張るテスト（test/rules）が共に使う物: web/src のファイルと読み込みの先、クレートごとに読んでよいもの、パスの区切りを / にそろえる手伝い
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, relative as nodeRelative, resolve, sep } from "node:path"
+import { importsIn } from "../../scripts/import-graph"
 
 export const ROOT = resolve(import.meta.dir, "../..")
 export const SRC = join(ROOT, "web/src")
@@ -37,12 +38,9 @@ export const inOwnCrate = (rel: string, target: string) =>
 
 // import の行き先。相対なら web/src から見たパス（拡張子なし）、そうでなければパッケージ名
 export function importsOf(file: { path: string; text: string }): string[] {
-  const specs = [
-    ...file.text.matchAll(
-      /(?:import|export)\s[^"';]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g,
-    ),
-  ].map(m => (m[1] ?? m[2] ?? m[3])!)
-  return specs.map(s => (s.startsWith(".") ? relative(SRC, resolve(dirname(file.path), s)) : s))
+  return importsIn(file.text).map(({ to }) =>
+    to.startsWith(".") ? relative(SRC, resolve(dirname(file.path), to)) : to,
+  )
 }
 export const topOf = (t: string) => t.split("/")[0]!
 
@@ -117,12 +115,9 @@ export const specOwner = (spec: string) => SPEC.exec(spec)![1]!
 export const named = (names: readonly string[], s: string) => names.some(n => s === n || s.startsWith(`${n}/`))
 // 読み込みの名前と、型だけ（import type・export type）か
 export const readsOf = (text: string) =>
-  [...text.matchAll(/(?:import|export)\s+(type\s+)?[^"';]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']/g)].map(
-    m => ({
-      spec: (m[2] ?? m[3])!,
-      typeOnly: m[1] !== undefined,
-    }),
-  )
+  importsIn(text)
+    .filter(i => i.kind !== "dynamic")
+    .map(i => ({ spec: i.to, typeOnly: i.typeOnly }))
 
 // declare module の塊を取り除いた文（行番号は変えない）
 export function withoutDeclareModule(text: string): string {
