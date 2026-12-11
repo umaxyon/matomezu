@@ -1,6 +1,6 @@
 package server
 
-// ほかのホストへ運ぶ matomezu ペイロード: アクションが hostId を書いて返した 1 通は、送ったバルクを書き終えたあとに、ホストごとの行列に入れて順に運ぶ
+// ほかのホストへ運ぶ matomezu ペイロード: アクションが hostId を書いて返した 1 通は、送ったバルクを書き終えたあとに、ホストごとのキューに入れて順に運ぶ
 // （送ったバルクの答えは、運び終わるのを待たない）。運べなかったら、送り手のホストで、その 1 通の届かなかった結果の先（undelivered）を行う。
 // 書いていなければ常駐のログに残すだけ。matomezu は送り直さない（答えが無いときに同じ封筒をもう 1 回送るのは carryEnvelope）。
 // 届かなかった結果の理由は、決めた物（undeliveredReasons）だけにする
@@ -23,7 +23,7 @@ import (
 // hostQueueMax は、1 つのホストへ運ぶのを待つ 1 通の数の上限（超えた 1 通は運ばずに unreachable にする）
 const hostQueueMax = 100
 
-// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、未配達のメッセージ（ホスト接続待ち）
+// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通のキュー（運ぶ者はホストごとに 1 つ）と、未配達のメッセージ（ホスト接続待ち）
 type hostQueues struct {
 	mu      sync.Mutex
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
@@ -53,7 +53,7 @@ const (
 
 	// AI 間メッセージ（send_message）だけの理由
 	reasonUnknownRecipient = "unknown-recipient" // その名前のワークルームに AI がいない
-	reasonUnknownHost      = "unknown-host"      // その名前のペアのホストが無い
+	reasonUnknownHost      = "unknown-host"      // その名前のペアリングしたホストが無い
 	reasonProtocolMismatch = "protocol-mismatch" // 相手のホストが別の常駐間通信プロトコルを持つ
 	reasonHostClosed       = "host-closed"       // このホストがほかのホストとつながない
 )
@@ -193,7 +193,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	return delivery{envelope: env, from: from, toHost: m.To.HostID, host: label, failed: failed, plugin: m.Plugin, reply: m.ReplyReceiver}, nil
 }
 
-// receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストを行う者にして行い、最初のレシーバーの答えを返す
+// receiveFromHost は、ほかのホストから届いたレシーバー宛ての封筒 env を、そのペアリングしたホストをアクターにして行い、最初のレシーバーの答えを返す
 // （その run が返したレシーバー宛ては、答えたあとに行う）。利用者がそのホストの receiverPayloads を受けるにしていなければ、留守受けレシーバー宛てのほかは
 // not-accepted で断る。同じ id の封筒は 1 回だけ行う（receiveOnce。h.mu を持たずに呼ぶ）
 func (h *Hub) receiveFromHost(e *hostEntrance, env Envelope) MessageSent {
@@ -232,7 +232,7 @@ func (h *Hub) unattendedReceiver(env Envelope) bool {
 	return slices.Contains(ids, env.Receiver.Receiver)
 }
 
-// carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとの行列に入れる（行列が一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
+// carryLaterHeld は、ほかのホストへ運ぶ 1 通 ds を、ホストごとのキューに入れる（キューが一杯なら、その 1 通は運ばずに届かなかった結果の先を行う）。
 // 返事を受けるレシーバーを書いた物は、運ぶ前に、そのホストから返事を待つ物として覚える（運べなければ忘れる。h.mu を持って呼ぶ）
 func (h *Hub) carryLaterHeld(ds []delivery) {
 	if len(ds) == 0 {
@@ -265,7 +265,7 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 	}
 }
 
-// carryQueue は、ホスト hostID の行列を、空になるまで前から 1 通ずつ運ぶ
+// carryQueue は、ホスト hostID のキューを、空になるまで前から 1 通ずつ運ぶ
 func (h *Hub) carryQueue(hostID string) {
 	q := &h.hostQueues
 	for {

@@ -402,7 +402,7 @@ var shortenedPatterns = map[string]bool{
 	"GET /api/ai/workrooms":                   true,
 }
 
-// streamedPatterns は、答えをためずに流す AI の口（起こす知らせは行列に入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
+// streamedPatterns は、答えをためずに流す AI の口（起こす知らせはキューに入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
 var streamedPatterns = map[string]bool{
 	"GET /api/ai/watch":                true,
 	"GET /api/ai/pages/{page}/image":   true,

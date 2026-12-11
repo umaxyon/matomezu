@@ -107,7 +107,7 @@ const unmarkedPayloads = (done: object) => ({
 })
 
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
-// store は利用者だけが行うので、AI としても行うここだけは、世界を自分で持って結果を当てていく
+// store は利用者だけが行うので、AI としても行うここだけは、状態を自分で持って結果を当てていく
 function completing() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
   let n = 0

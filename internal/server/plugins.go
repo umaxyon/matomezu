@@ -287,7 +287,7 @@ func (h *Hub) dropAnnotationsOf(id string) error {
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
 	}
-	if err := h.sweepHeldNotes(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+	if err := h.sweepHeldAnnotations(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		return h.engine.AnnotationsWithout(id, body)
 	}); err != nil {
 		return err

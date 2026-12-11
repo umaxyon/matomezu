@@ -378,13 +378,13 @@ func (s hubSource) Annotations() map[string]json.RawMessage {
 
 // RecordAnnotations は、レコード 1 件のアノテーション（h.mu を持って呼ばれる）
 func (s hubSource) RecordAnnotations(subject, id string) json.RawMessage {
-	return s.h.recordNotes[storage.RecordKey{Subject: subject, Record: id}]
+	return s.h.recordAnnotations[storage.RecordKey{Subject: subject, Record: id}]
 }
 
 // AllRecordAnnotations は、アノテーションの有るレコードの全部（h.mu を持って呼ばれる）
 func (s hubSource) AllRecordAnnotations() []engine.RecordAnnotations {
-	out := make([]engine.RecordAnnotations, 0, len(s.h.recordNotes))
-	for k, body := range s.h.recordNotes {
+	out := make([]engine.RecordAnnotations, 0, len(s.h.recordAnnotations))
+	for k, body := range s.h.recordAnnotations {
 		out = append(out, engine.RecordAnnotations{Subject: k.Subject, ID: k.Record, Annotations: body})
 	}
 	return out
@@ -392,12 +392,12 @@ func (s hubSource) AllRecordAnnotations() []engine.RecordAnnotations {
 
 // BookAnnotations は、ブックかブックの外のバインダ 1 つのアノテーション（h.mu を持って呼ばれる）
 func (s hubSource) BookAnnotations(id string) json.RawMessage {
-	return s.h.bookNotes[id]
+	return s.h.bookAnnotations[id]
 }
 
 // AllBookAnnotations は、アノテーションの有るブック・ブックの外のバインダの全部（h.mu を持って呼ばれる）
 func (s hubSource) AllBookAnnotations() map[string]json.RawMessage {
-	return maps.Clone(s.h.bookNotes)
+	return maps.Clone(s.h.bookAnnotations)
 }
 
 // sourceCond は engine.js が渡す条件 1 つ（{key, eq}・{key, lt}・{key, gt}・{key, is}）

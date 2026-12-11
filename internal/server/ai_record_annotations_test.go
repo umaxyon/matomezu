@@ -55,14 +55,14 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		t.Fatalf("awaiting = %s", got)
 	}
 	var notes []struct{ ID string }
-	_ = json.Unmarshal(hub.recordNotes[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &notes)
+	_ = json.Unmarshal(hub.recordAnnotations[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &notes)
 	if len(notes) != 1 {
 		t.Fatalf("notes = %+v", notes)
 	}
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"` + notes[0].ID + `"},"on":{"record":"t1","subject":"@matomezu/taskboard:ticket"}}`
 	// 窓で利用者が直している間は、AI は変えられない（being-edited）
 	editing := hub.Join("")
-	lock := Locks{RecordNotes: map[string]map[string][]string{"@matomezu/taskboard:ticket": {"t1": {notes[0].ID}}}}
+	lock := Locks{RecordAnnotations: map[string]map[string][]string{"@matomezu/taskboard:ticket": {"t1": {notes[0].ID}}}}
 	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 1)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
 		t.Fatalf("note-read while editing = %s", got)
@@ -83,7 +83,7 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
 		var now []struct{ ID string }
-		_ = json.Unmarshal(hub.recordNotes[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &now)
+		_ = json.Unmarshal(hub.recordAnnotations[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &now)
 		return len(now)
 	}
 	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 3)
@@ -115,7 +115,7 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		{[]awaitedRef{{page: "p"}, {record: rec}}, "view shows those on pages under awaiting, and read_records with the kind and id shows those on records (s t1)"},
 		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view shows those on pages under awaiting, and read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations (b1)"},
 	} {
-		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、行列に入れるときに外す
+		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、キューに入れるときに外す
 			t.Errorf("awaitedWhere = %q, want %q", got, c.want)
 		}
 	}

@@ -241,7 +241,7 @@ describe("スライドがバインダを離れる（movedWithBinders）", () => 
 })
 
 describe("ゴミ箱", () => {
-  // d をゴミ箱に入れた世界（d は a の中に在った物として、元いた所を a から上へ持つ）
+  // d をゴミ箱に入れた状態（d は a の中に在った物として、元いた所を a から上へ持つ）
   const trash: TrashFolder = {
     folderRole: "trash",
     id: TRASH_ID,

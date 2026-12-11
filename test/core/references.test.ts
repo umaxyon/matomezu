@@ -52,7 +52,7 @@ const start = () =>
     ),
   )
 
-// world で、宛先 on に action を行った後の世界（断られたら、その断り）
+// world で、宛先 on に action を行った後の状態（断られたら、その断り）
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done
@@ -269,7 +269,7 @@ test("書庫が対象のアクションが新しく置いた参照エントリ�
   expect(normalizedLibrary(CORE_CATALOG, action, odd, odd)).not.toBeNull()
 })
 
-test("新しく置いた参照エントリの指す先の行が世界に無ければ、needs-rows でその id を名指す（常駐が行を足して行い直す）", () => {
+test("新しく置いた参照エントリの指す先の行が状態に無ければ、needs-rows でその id を名指す（常駐が行を足して行い直す）", () => {
   expect(performIn(start(), base("reference-add"), { of: { kind: "page", id: "zz" } }, { book: "B" }, ctxOf())).toEqual(
     {
       ok: false,

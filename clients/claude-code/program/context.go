@@ -1,6 +1,6 @@
 package program
 
-// AI のコンテキストの大きさ: Claude Code の会話の記録（transcript の jsonl）から、今のコンテキストの量と、AI の側の物差し（自動で縮める所、無ければモデルの上限）を読む。
+// AI のコンテキストの大きさ: Claude Code の会話の記録（transcript の jsonl）から、今のコンテキストの量と、AI の側の上限（自動で縮める所、無ければモデルの上限）を読む。
 // 会話の記録の形・設定の項目の読み方は Claude Code が公式に約束した物ではないので、頼る所はこのファイルの名前の付いた関数に閉じ、根拠を書く
 
 import (
@@ -16,7 +16,7 @@ import (
 )
 
 // ReadContextUse は、会話の記録 transcript と、プロジェクトのフォルダ project（設定を重ねる所）、設定のフォルダ configDir、環境変数を引く getenv から、
-// 今のコンテキストの量と物差しを読む。どちらかが分からなければ agentio.NoContextUse（圧縮の境目のあと・表に無いモデルなど）
+// 今のコンテキストの量と上限を読む。どちらかが分からなければ agentio.NoContextUse（圧縮の境目のあと・表に無いモデルなど）
 func ReadContextUse(transcript, project, configDir string, getenv func(string) string) agentio.ContextUse {
 	last, ok := lastTurnUsage(transcript)
 	if !ok {

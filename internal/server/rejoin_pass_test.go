@@ -39,7 +39,7 @@ func TestJoinWithARejoinPassIsAcceptedWithoutTheScreen(t *testing.T) {
 	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Workroom != before[0].Workroom {
 		t.Fatalf("participants = %+v", rows)
 	}
-	// 窓の受け入れと同じく、起こす知らせ（参加しました）も行列に入る
+	// 窓の受け入れと同じく、起こす知らせ（参加しました）もキューに入る
 	hub.mu.Lock()
 	q := hub.wakeQueue[second.Participant]
 	hub.mu.Unlock()

@@ -139,7 +139,7 @@ export function followChanges(
         return refused(`makes ${o.subject} ${o.id}, a numbered kind, which only an action makes`)
       if (!recordSettles(ctx.catalog, o.subject, was, o.record))
         return refused(`gives ${o.subject} ${o.id} that does not fit the kind`)
-      // 認可ステップの守らせることは、アクションの前の値から見る（応じる前の変わりを、アクションが変えていても）。指す先は、応じる前の世界で引く
+      // 認可ステップの守らせることは、アクションの前の値から見る（応じる前の変わりを、アクションが変えていても）。指す先は、応じる前の状態で引く
       const kept = brokenRecord(
         { ...ctx, [SOURCE]: now } as ActionContext,
         action,

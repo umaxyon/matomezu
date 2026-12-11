@@ -43,7 +43,7 @@ const created = (done: PerformedIn): string => {
   return (done.result as { page: string }).page
 }
 
-// 書庫ホームに、画像のフォルダ（中にフォルダ sub と画像のページ img）・フォルダ f（中にマークダウンのページ md）・ブック b が在る世界
+// 書庫ホームに、画像のフォルダ（中にフォルダ sub と画像のページ img）・フォルダ f（中にマークダウンのページ md）・ブック b が在る状態
 function prepared() {
   const store = newStore({ now: () => NOW })
   settleIn(store)

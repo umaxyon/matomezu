@@ -514,7 +514,7 @@ func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
 		}
 	}
 	note := ""
-	for id, shown := range h.visitorNotes {
+	for id, shown := range h.visitorAnnotationKinds {
 		if shown {
 			note = id
 			break
@@ -530,7 +530,7 @@ func TestAVisitorGetsTheRecordNotesItSees(t *testing.T) {
 		}
 		return json.RawMessage("[" + strings.Join(rows, ",") + "]")
 	}
-	got, _ := h.visitorRecordNotes([]engine.RecordAnnotations{
+	got, _ := h.visitorRecordAnnotations([]engine.RecordAnnotations{
 		{Subject: shownKind, ID: "r1", Annotations: list(note, "x:hidden")},
 		{Subject: hiddenKind, ID: "r2", Annotations: list(note)},
 		{Subject: shownKind, ID: "r3", Annotations: list("x:hidden")},

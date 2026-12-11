@@ -244,7 +244,7 @@ const bookAnnotationsOver =
   book =>
     Object.hasOwn(changed, book) ? (changed[book] ?? []) : of(book)
 
-// アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の世界）
+// アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の状態）
 export type BulkCheck<R> = (i: number, before: World, after: World, done: Done) => R | undefined
 
 // world の上で steps を順に行う。前のアクションが変えた物は、あとのアクションから変えた後の値で見える（レコードの読み口にも重ねる）。
