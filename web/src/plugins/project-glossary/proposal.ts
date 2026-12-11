@@ -49,7 +49,7 @@ const OutcomeSchema = z.discriminatedUnion("state", [
 ])
 type Outcome = z.output<typeof OutcomeSchema>
 
-// 語への相談 1 つ: 利用者が鳥の道具で付けた伝言かマークの id（note）と、送った時の文と画像の写し（伝言は読むと消えるため。マークの文は空）。
+// 語への相談 1 つ: 利用者が鳥ツールで付けた伝言かマークの id（note）と、送った時の文と画像の写し（伝言は読むと消えるため。マークの文は空）。
 // asking は答えを待っている、stopped は利用者が頼むのをやめた、answered は AI が答えた（続けて送った分は、最後の 1 つに answer を持つ）。
 // continueIn は、AI が答えに、続きをそこで話すと添えたこと
 const ConsultSchema = z.strictObject({

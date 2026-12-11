@@ -4,13 +4,13 @@ import { findShape, type ItemPage, NO_ITEM, PAGE_ITSELF, type PlacedShape } from
 import { frameOf, NO_FRAME, placeChild } from "../../../web/src/plugins/base/place/frame"
 import { CANNOT_PLACE } from "../../../web/src/plugins/base/place/items"
 import { GAP } from "../../../web/src/plugins/base/place/push"
+import { NEST_BOX } from "../../boxes"
 import { drawingPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
-const NEST = "@matomezu/box:shape-nest-box"
 // 文字の無い内包ボックス（子の領域は左上から NEST_PADDING）
 const nest = (id: string, x: number, y: number, w: number, h: number, shapes: PlacedShape[] = []): PlacedShape =>
-  ({ id, item: NEST, x, y, w, h, props: { caption: "", body: "" }, shapes }) as unknown as PlacedShape
+  ({ id, item: NEST_BOX, x, y, w, h, props: { caption: "", body: "" }, shapes }) as unknown as PlacedShape
 const pageWith = (items: PlacedShape[]) => drawingPage("p1", { items }) as unknown as ItemPage
 // 形 id の紙の上の位置
 const where = (page: ItemPage | typeof CANNOT_PLACE, id: string) => {

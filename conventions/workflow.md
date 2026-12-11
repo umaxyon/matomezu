@@ -47,7 +47,7 @@
 ## ビルドと常駐
 
 - ホストのエンジン（`web/src/engine`）か、それが読む物（「構造とクレート」の「クレート」の表の `engine` の行）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
-- 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、HEAD が動けば（テスターが main を進めた・コミット・切り替え）作り直す。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
+- 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、その worktree の HEAD が動けば作り直す。main の worktree では回さない（5300 はテスターが作り直す）。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
 - Go の実行ファイルは `scripts/go-build.ts` で組み、`go build` を直に流さない（Mac の署名の識別子を付け直すため。「構造とクレート」の「常駐の入口とホストどうしのやり取り」）。テストが見張る
 - 配る実行ファイルは、ビルドタグ `embed` で組む。開発のときだけ使う Go の物は、ビルドタグ `!embed` のファイルに置く。本番のコードから呼ぶ所が要るときは、同じフォルダのビルドタグ `embed` のファイルに、同じ名前の中身の無い物を置く。`embed` のファイルの物が `!embed` のファイルにもあることは、テストが見張る
 - フォントの版を変えたら `bun scripts/fonts.ts widths` で字の幅の表を作り直す（テストが見張る）
@@ -61,7 +61,7 @@
 
 - main に入る道は 1 本で、どのコミットも integration（main から生やした、取り込み用のブランチ。テスターが全部のテストを通した地点まで main を進める）を通る。規約や md だけの直しも同じ。main のブランチにはコミットしない（フック `.githooks/pre-commit` が断る）。main_manager も、自分の worktree のブランチから merge-request.ts で入れる
 - 作業は平行作業の worktree のブランチに積み、`bun scripts/merge-request.ts --ticket <チケット> [--done]` をバックグラウンドで流して integration へ入れる（1 回流して入れる物を取り込みの頼みと呼ぶ）。チケットは 1 つの取り込みの頼みに 1 つで、無ければ `none`。そのチケットの最後の取り込みの頼みには `--done` を付ける（テスターがチケットをテスト中のレーンへ移し、main に入ったら完了にするので、クローズリクエストは出さない）
-- merge-request.ts は、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ待たずに入れる（テストの読まない md だけの差分は確かめを省く）。入ったら次の作業へ進む。確かめで落ちたか衝突したら、`--sync` で integration を取り込み、直して流し直す。merge-request.ts が数えなかった落ち（テスターが受け持つ）は直さなくてよい。ほかの落ちは、自分の変更に関わらない揺れでも、原因を調べて直す。integration へ入れるのは merge-request.ts と、テスターのスクリプト（revert と用語集の書き出し）だけで、手で fast-forward・マージ・push をしない。main を進める・push・常駐の作り直しはテスターのスクリプトが行う
+- merge-request.ts は、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ待たずに入れる（テストの読まない md だけの差分は確かめを省く）。入ったら次の作業へ進む。確かめで落ちたか衝突したら、`--sync` で integration を取り込み、直して流し直す。merge-request.ts が数えなかった落ち（テスターが受け持つ）は直さなくてよい。ほかの落ちは、自分の変更に関わらない揺れでも、原因を調べて直す。integration へ入れるのは merge-request.ts と、テスターのスクリプト（revert と用語集の書き出し）だけで、手で fast-forward・マージ・push をしない。main を進める・push・開発の常駐（5300）の作り直しはテスターのスクリプトが行う
 - テスターが、自分の取り込みの頼みで全部のテストが落ちたと知らせてきたら、直し方を答える。直すのはテスターで、難しければ直し役（テスターから受けて直すワークルーム）が直す。それでも無理なら担当が直す。そのとき取り込みの頼みは integration に入ったままで、期限も続くので、`--sync` で取り込み、直して同じチケットで頼む。落ちてから 2 時間か、上にほかのチケットの取り込みの頼みが 6 件積まれるまでに直らなければ、テスターが integration でそのチケットの取り込みの頼みを revert する。revert されたら、`--sync` で取り込む（戻された変更は、`--sync` が自分のブランチに戻し直す）。直してから頼み直す
 - ほかのホストの AI と組んで作業するとき、integration へ入れるのは integration を持つホストだけで、そのホストの中は上の項目のとおりにする。どのホストが integration を持つか・ブランチの渡し方・push を誰がするかは、各ホストの管理者が send_message で決め、`.claude/cross-host-merge.md` に書く。integration を持たないホストの AI は、integration へ入れる merge-request.ts を流さず（`git fetch origin integration:integration` のあとの `--sync` は流す）、worktree のブランチにコミットしてそこに書かれたとおりに渡す（渡す前は、次の項目の流す前の確かめと同じ順に確かめる）。どのホストの AI も、merge-request.ts を流す前にこの md を読み、自分のホストが integration を持つかを確かめる。md に自分のホストが無いときは流さず、自分のホストの管理者に聞く
 - merge-request.ts を流す前は、次の順に確かめる。1 変更を全部コミットする 2 `bun scripts/merge-request.ts --sync` で integration の最新を取り込む 3 テストを流す（「テスト」の作業中の決まり。差分がテストの読まない md だけなら省く） 4 conventions-review に見せる。3・4 のあとに直したら、直した分を流し直し、見せ直す

@@ -1,25 +1,25 @@
 // 編集のダイアログで選んでいる軸（下書き）: 列と行は、開いたときのデータセットの表の位置で持つ
 import type { Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
-import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "./data"
+import { type ChartProps, type ChartViewKind, MAX_SERIES, type Series } from "./chart"
 
 // 下書きの軸: 列と行は表の位置で持つ（選ぶ所が位置で並ぶため）。確定のときに、表の列と行の id に直す（axesByIds）
 export interface AxesDraft {
-  view: DataViewKind
+  view: ChartViewKind
   x: number | null
   values: number[] // 値の列（系列の順）
   charts: (Series["chart"] | undefined)[] // 系列ごとの描き方（values と同じ順。ダイアログでは変えず、そのまま保つ）
   label: number | null // 散布図の点のラベル
-  bar: DataProps["bar"]
-  sort: DataProps["sort"]
+  bar: ChartProps["bar"]
+  sort: ChartProps["sort"]
   sortBy: number | null
-  crowd: DataProps["crowd"]
-  skip: DataProps["skip"]
+  crowd: ChartProps["crowd"]
+  skip: ChartProps["skip"]
   picked: number[] // 項目の文字を出す行（skip が picked のとき。下書きの行の位置）
 }
 
 // 項目の軸の下書き（表に無い列を名指す軸と、表に無い行は外す）
-export function toAxesDraft(props: DataProps, table: Table | undefined): AxesDraft {
+export function toAxesDraft(props: ChartProps, table: Table | undefined): AxesDraft {
   const rows = new Set(props.picked ?? [])
   const index = (id: string | undefined) => {
     const i = table?.columns.findIndex(c => c.id === id) ?? -1
@@ -114,7 +114,7 @@ export function toggleValue(a: AxesDraft, col: number): AxesDraft {
 
 // 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す
 // （x は 1 列目、散布図なら値でない最初の数の列。値は x でない最初の数の列。x も値も無いときは、axes.ts の drawnAxes と同じ既定）
-export function withView(a: AxesDraft, d: Draft, view: DataViewKind): AxesDraft {
+export function withView(a: AxesDraft, d: Draft, view: ChartViewKind): AxesDraft {
   const next = { ...a, view }
   if (view === "table") return next
   const numbers = d.columns.flatMap((c, i) => (c.type === "number" ? [i] : []))

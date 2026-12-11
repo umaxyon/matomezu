@@ -3,11 +3,11 @@
 import { expect, test } from "bun:test"
 import { HOME_ID, TRASH_ID } from "../../web/src/core/folders"
 import { pageUsersOf } from "../../web/src/core/page-users"
+import { NEST_BOX } from "../boxes"
 import { DRAWING, SLIDE } from "../lineup"
 import { newStore } from "../support"
 
 const SCRAP = "@matomezu/scrap:shape-scrap-box"
-const NEST = "@matomezu/box:shape-nest-box"
 
 const scrapTo = (id: string, page: string) => ({
   id,
@@ -24,7 +24,7 @@ function library() {
     page("t1", DRAWING, { items: [scrapTo("self", "t1")] }), // 消すページ（ゴミ箱の中）。自分を指しても数えない
     page("t2", DRAWING, {}), // 消すページ。だれも指さない
     page("p1", DRAWING, {
-      items: [scrapTo("a", "t1"), { id: "n", item: NEST, x: 0, y: 0, props: {}, shapes: [scrapTo("b", "t1")] }],
+      items: [scrapTo("a", "t1"), { id: "n", item: NEST_BOX, x: 0, y: 0, props: {}, shapes: [scrapTo("b", "t1")] }],
     }), // 同じページを 2 つ指しても 1 つ。入れ子の中も
     page("s1", SLIDE, { slide: [scrapTo("c", "t1")] }), // スライドの並びの物
     page("tp", DRAWING, { items: [scrapTo("d", "t1")] }), // ゴミ箱の中のページの物は数えない

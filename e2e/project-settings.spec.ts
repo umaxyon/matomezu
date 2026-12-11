@@ -1,7 +1,8 @@
 // プロジェクト設定: ボードの歯車で開き、レーンの名前を直し、完了と作業中のスイッチ（同じレーンには片方だけ）を切り替え、未分類を表示すると、保存でボードに出る。「件数を表示する」を切ると、レーンのタイトル帯に数が出ない。名前が重なる間は保存できない。全般の「優先度を出す」「チケットボリュームを出す」を切ると、チケットカードに優先度・チケットボリュームが出ない
-import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
+import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const PROJECT = "@matomezu/taskboard:project"
@@ -9,8 +10,7 @@ const PROJECT = "@matomezu/taskboard:project"
 test("ボードの歯車でプロジェクト設定を開き、レーンを直して保存するとボードに出る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
@@ -97,8 +97,7 @@ test("プロジェクト設定でチケットサイズを変えると、ボー�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0] as unknown as {
     id: string
     lanes: { kind: string; id?: string; name?: string }[]
@@ -132,8 +131,7 @@ test("プロジェクト設定の全般で、プレフィクスの入力とチ�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -148,8 +146,7 @@ test("プロジェクト設定のタグ・レーンは、中身が少ないと�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -180,8 +177,7 @@ test("プロジェクト設定で追加した行の名前は、1 文字ずつ打
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
   await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
@@ -205,8 +201,7 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0] as unknown as {
     id: string
     doneLane?: string
@@ -214,14 +209,11 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
   }
   // 優先度とチケットボリュームの印は small のカードには出ないので、完了でない、large か medium か継承のレーンに置く
   const lane = first.lanes.find(l => l.kind === "lane" && l.id !== first.doneLane && l.cardSize !== "small")!
-  const added = await page.request.post("/api/ai/perform", {
-    headers: await joinedAiAuth(),
-    data: {
-      action: "@matomezu/taskboard:ticket-add",
-      args: { project: first.id, name: "優先度の確かめ", lane: lane.id, volume: "m" },
-    },
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "優先度の確かめ", lane: lane.id, volume: "m" },
   })
-  expect(added.ok()).toBe(true)
+  expect(added.ok).toBe(true)
   const board = page.locator(`[data-board="${first.id}"]`)
   const card = board.locator("[data-card]", { hasText: "優先度の確かめ" })
   await expect(card.getByTitle(/^優先度/)).toBeVisible()

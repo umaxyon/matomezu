@@ -8,12 +8,12 @@ import { KEPT, keptRows, withKeptRows } from "../../web/src/engine/kept-rows"
 import { checkBookLines } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
+import { NEST_BOX } from "../boxes"
 import { drawingPage, testBook } from "../lineup"
 import { worldRows } from "../support"
 
 const ASSEMBLED = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 const NOW = "2026-11-20T00:00:00.000Z"
-const BOX = "@matomezu/box:shape-nest-box"
 
 test("同じ鍵の行は前に受けた物に替え、鍵の無い行は替えない", () => {
   const kept = keptRows()
@@ -38,7 +38,7 @@ test("同じ id の行が別の鍵で来たら、新しい物を使い、前の�
 
 // ブック 2 冊（b1 は箱 a を置いた図面 p1、b2 は図面 p2）の行に、本文で決まる鍵を付けた頼み
 function inputOf(actions: (typeof BULKS)[string]) {
-  const box = { id: "a", item: BOX, x: 100, y: 100, props: {} }
+  const box = { id: "a", item: NEST_BOX, x: 100, y: 100, props: {} }
   const rows = worldRows([
     testBook("b1", "一", [drawingPage("p1", { items: [box] })]),
     testBook("b2", "二", [drawingPage("p2")]),

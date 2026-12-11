@@ -2,9 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { patchesToward } from "../../../web/src/plugins/base/history/restore"
-import { newStore, worldRows } from "../../support"
-
-const settled = () => Promise.resolve()
+import { newStore, settled, worldRows } from "../../support"
 
 function setup() {
   const store = newStore({ now: () => "2026-11-19T01:00:00.000Z" })

@@ -1,6 +1,7 @@
 // 窓: コントロールセンターかブックスクリーンをカレントスクリーンにする。開いた直後はコントロールセンター。ブックスクリーンからはメニューで行き、書庫で開いているブックを開くと戻る。戻ってもブックスクリーンの中は残る。
 // カレントスクリーンを替えるのはブラウザの履歴に 1 つ積み、戻る・進むで戻る
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { onPaper, paper, settled } from "./helpers/paper"
 import { lowerLibrary, splitWith } from "./helpers/split"
@@ -75,11 +76,8 @@ async function startOnCenter(page: Page): Promise<string> {
   expect("entry" in view || "awaiting" in view).toBe(false)
   return view.hidden.entry.id as string
 }
-const send = async (page: Page, args: object) =>
-  page.request.post("/api/ai/perform", {
-    headers: await joinedAiAuth(),
-    data: { action: "@matomezu/base:mail-send", args: { from: "D92", ...args } },
-  })
+const send = (page: Page, args: object) =>
+  aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "D92", ...args } })
 const visitedAt = async (page: Page) =>
   (
     (
@@ -178,11 +176,11 @@ test("ブックスクリーンが無い窓でしおりを押すと、コント�
   await page.goto("/")
   await page.bringToFront()
   const book = ((await storedBooks(page.request)) as { id: string }[])[0]?.id ?? ""
-  const sent = await page.request.post("/api/ai/perform", {
-    headers: await joinedAiAuth(),
-    data: { action: "@matomezu/base:mail-send", args: { from: "a", title: "開く手紙", to: { book } } },
+  const sent = await aiPerform(page, {
+    action: "@matomezu/base:mail-send",
+    args: { from: "a", title: "開く手紙", to: { book } },
   })
-  expect(sent.ok()).toBe(true)
+  expect(sent.ok).toBe(true)
   await page.getByRole("button", { name: "開く手紙", exact: true }).click()
   const letter = page.getByRole("region", { name: "郵便箱" }).locator("article")
   await expect(letter.getByRole("heading", { name: "開く手紙" })).toBeVisible()

@@ -8,7 +8,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered, showStoryMap } from "./helpers/taskboard"
+import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
@@ -48,8 +48,7 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
 async function ready(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${project.id}"]`)
   await showStoryMap(board)
@@ -380,6 +379,48 @@ test("ストーリーの地図の下の帯の［全体を見せる］で、全�
     expect(c.x + c.width).toBeLessThanOrEqual(v.x + v.width + 1)
     expect(c.y + c.height).toBeLessThanOrEqual(v.y + v.height + 1)
   }
+})
+
+test("ストーリーの地図: Ctrl+ホイールで倍率が変わり、空いた所のドラッグで面がずれ、空いた所を押すだけなら選びが外れる", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "面A")
+  const a = (await storyNamed(page, "面A"))!
+  const cardA = board.locator(`[data-story-card="${a.id}"]`)
+  await expect(cardA).toBeVisible()
+  const map = board.locator(`[data-story-map="${project.id}"]`)
+  const viewport = map.getByRole("application", { name: "ストーリーの地図" })
+  const pct = map.locator('[aria-live="polite"]')
+  await expect(pct).toHaveText("100%")
+
+  // 空いた所（窓の右下の近く。カードは左上の目）の上で、Ctrl を押しながらホイールを上へ回すと 1 刻み大きく
+  await stillBox(viewport)
+  const v = (await viewport.boundingBox())!
+  const empty = { x: v.x + v.width - 40, y: v.y + v.height - 40 }
+  await page.mouse.move(empty.x, empty.y)
+  await page.keyboard.down("Control")
+  await page.mouse.wheel(0, -100)
+  await page.keyboard.up("Control")
+  await expect(pct).toHaveText("110%")
+
+  // 空いた所を押して引くと、引いた分だけ面がずれる（窓のスクロールが逆に進む）
+  const scroll = () => viewport.evaluate(el => ({ left: el.scrollLeft, top: el.scrollTop }))
+  const before = await scroll()
+  await page.mouse.move(empty.x, empty.y)
+  await page.mouse.down()
+  await page.mouse.move(empty.x - 30, empty.y - 20, { steps: 4 })
+  await page.mouse.move(empty.x - 60, empty.y - 40, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(scroll).toEqual({ left: before.left + 60, top: before.top + 40 })
+
+  // カードを選び、空いた所を押すだけ（動かさずに離す）なら選びが外れる。選ぶと右の枠が開いて窓が狭まるので、空いた所は測り直す
+  await cardA.click()
+  await expect(cardA).toHaveAttribute("data-selected", "true")
+  await stillBox(viewport)
+  const narrowed = (await viewport.boundingBox())!
+  await page.mouse.click(narrowed.x + narrowed.width - 40, narrowed.y + narrowed.height - 40)
+  await expect(cardA).toHaveAttribute("data-selected", "false")
 })
 
 test("ストーリーカードを空いた目へドラッグすると 1 回だけ動き、矢印を引いて Delete で外す", async ({ page }) => {

@@ -1,7 +1,7 @@
 // ツアー: AI が問いに付けたツアーを、問いの下のボタンから見る。スポットごとに、指す物の所だけ幕を抜いて枠で囲み、そばに吹き出しを出す。
 // ブックの中の場所を指すスポットは、そのページを開いて見せる。× と Escape は「ツアーを終えますか？」と聞き、開始前の場所に戻れる
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, fullIds } from "./helpers/ai"
+import { aiPerform, aiView, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -13,9 +13,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
   await openFirstBook(page)
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   await addBox(page, 500, 400, "見どころ")
   const box = (await items(page).filter({ hasText: "見どころ" }).getAttribute("data-item"))!
   const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
@@ -127,9 +125,7 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
   await openFirstBook(page)
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   await addBox(page, 500, 400, "見どころ")
   const box = (await items(page).filter({ hasText: "見どころ" }).getAttribute("data-item"))!
   const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
@@ -172,9 +168,7 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ai = await joinedAiAuth()
   await openFirstBook(page)
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   await addBox(page, 500, 400, "見どころ")
   const box = (await items(page).filter({ hasText: "見どころ" }).getAttribute("data-item"))!
   const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {

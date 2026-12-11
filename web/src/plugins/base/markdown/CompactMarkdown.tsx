@@ -2,8 +2,8 @@
 // ページの上で描く所は、base が持つ MARKDOWN_DOCUMENT_TOKENS をそのページのタイプが名指し（borrowedTokens）、テーマの値で描く。ページの外で描く所は onSkin で、スキンの値の CSS 変数を当てる（on-skin.tsx）
 import { type CSSProperties, useCallback, useMemo, useRef } from "react"
 import { useUserSetting } from "../../../ui/view-hooks"
+import { useAnchorTextRef } from "../stand/anchor-context"
 import { NO_SPAN } from "../stand/anchor-text"
-import { useAnchorTextRef } from "../stand/anchors"
 import { MarkdownDocumentView } from "./MarkdownDocumentView"
 import { markdownDocumentOnSkin } from "./on-skin"
 import type { MarkdownDocument } from "./parse"
@@ -17,7 +17,7 @@ const SMALL_HEADINGS = {
   "--markdown-h3-size": "1.05em",
 } as CSSProperties
 
-// 描いた字を、開いているページのフィールド field の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）。
+// 描いた字を、開いているページのフィールド field の字のアンカーにする（鳥ツールで字を選び、スタンドはその字のそばに立つ）。
 // source はフィールドの字で、描く原文 text は source を直した物。toSource は text の位置 → source の位置、toText はその逆
 export interface CompactAnchor {
   field: string

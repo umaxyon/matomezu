@@ -2,7 +2,6 @@
 // ブックかバインダの中へ入った物から、書庫が対象のアクションのあとに値を消すこと（core/perform-library.ts の normalizedLibrary）
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { USER } from "../../web/src/core/actor"
 import { outsideHolds } from "../../web/src/core/book"
 import { readLibrary, unreadableUnitsOf } from "../../web/src/core/book-read"
 import { defineAction } from "../../web/src/core/def/action"
@@ -15,7 +14,7 @@ import type { AnyPage, BinderEntry } from "../../web/src/core/schema/book"
 import { libraryRevertArgs } from "../../web/src/plugins/base/library/revert"
 import { PRINT_PREVIEW_FLOW } from "../../web/src/plugins/base/print-preview"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, newStore, sequence, worldRows } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith, newStore, worldRows } from "../support"
 
 const FLOW = PRINT_PREVIEW_FLOW.id
 const ROUTE = "@matomezu/line:line-route" // 図面のページのタイプが選んだ、ページの項目
@@ -131,16 +130,7 @@ test("ページとバインダの設定の項目の値の形", () => {
   expect(outsideBinderIn(kept, "n1")?.settings as object).toEqual({ [FLOW]: "row", [GONE]: "wide" })
 })
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: NOW,
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = () => actionCtx({ controlCenter: CENTER, now: NOW })
 
 // 書庫ホームの直下に、ブック b1（ページ p1）・値を持つブックの外のページ x1（ページの項目の値と、機能台帳に無い項目の値も持つ）・
 // 値を持つブックの外のバインダ n1（中に s1・s2）・値を持つ 1 枚だけのブックの外のバインダ m1（中に t1）・フォルダ a・c を置いた状態

@@ -416,10 +416,10 @@ import {
   MAXIMIZERS,
   ONE_SCREEN,
   SCREEN_CANCEL,
+  SCREEN_CANCEL_KEYS,
   SCREEN_FLASH,
   SCREEN_TOGGLE,
   SPLIT_BACK,
-  SPLIT_KEYS,
   SPLIT_ROWS,
 } from "./window"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
@@ -1303,7 +1303,7 @@ export const BASE = defineBuiltin(
       ...MAILBOX_KEYS,
       ...RIGHT_SIDE_PANEL_KEYS,
       ...LEFT_SIDE_PANEL_KEYS,
-      ...SPLIT_KEYS,
+      ...SCREEN_CANCEL_KEYS,
       ...PRINT_KEYS,
       ...SEARCH_KEYS,
       ...WIDE_SEARCH_KEYS,

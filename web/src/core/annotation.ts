@@ -40,7 +40,7 @@ const RATIO_SLACK = 1e-9
 // 割合（0〜1）
 const RatioSchema = z.number().min(0).max(1)
 
-// 鳥レンジ: 画面区画の中を鳥の道具で囲んだ所。regions は画面区画の名前の並び（外から内）、x・y・w・h は一番内の画面区画の中の割合（左上と大きさ）、
+// 鳥レンジ: 画面区画の中を鳥ツールで囲んだ所。regions は画面区画の名前の並び（外から内）、x・y・w・h は一番内の画面区画の中の割合（左上と大きさ）、
 // content は囲んだときにその画面が見せていた鳥レンジ表示対象（何も見せていない画面は NO_CONTENT）。結び付けられるのは、対象の定義が annotations.ranges で受けたレコードだけ（ページには付かない）
 export const BirdRangeSchema = z
   .strictObject({

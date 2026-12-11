@@ -31,9 +31,7 @@ import {
 import { sourceEdit } from "../../../../web/src/plugins/page-types/markdown/source-edit"
 import { isActive, isShown } from "../../../../web/src/store/commands"
 import type { DoneBulk } from "../../../../web/src/store/state"
-import { newStore, worldRows } from "../../../support"
-
-const settled = () => Promise.resolve()
+import { newStore, settled, worldRows } from "../../../support"
 
 const markdownStore = (options: Parameters<typeof newStore>[0] = {}) => {
   const store = newStore(options)

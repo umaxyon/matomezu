@@ -8,7 +8,7 @@ import { ticketOf } from "../ticket/actions"
 import { HISTORY } from "./history"
 import { TOPIC } from "./rows"
 
-// 本文の更新の行を足す（利用者だけ。チケットスクリーンが本文を直し終えたときに書く。AI はチケット履歴を書かず読まない）。書いた者は行った者（引数では受けない）。
+// 本文の更新の行を足す（利用者だけ。チケットスクリーンが本文を直し終えたときに書く。AI はチケット履歴を書かず読まない）。書いた者はアクター（引数では受けない）。
 // ほかの題の行は、チケットのアクションが操作の中で書く
 export const TICKET_BODY_UPDATED = kit.defineAction({
   id: "ticket-body-updated",

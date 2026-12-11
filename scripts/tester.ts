@@ -31,7 +31,17 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
+import {
+  commonDir,
+  fastForward,
+  git,
+  mainWorktree,
+  type Pushed,
+  pushMain,
+  short,
+  withLock,
+  withMainLock,
+} from "./git-main"
 import { exportGlossary } from "./glossary-export"
 import {
   type Addressee,
@@ -830,16 +840,6 @@ const optionsOf = (main: string, a: Args): TesterOptions => ({
   push: a.push,
   pollMs: a.pollMs,
 })
-
-// repo の worktree のうち、main を checkout している物（git worktree list --porcelain から）
-export function mainWorktree(repo: string): string | undefined {
-  for (const block of git(repo, "worktree", "list", "--porcelain").split("\n\n")) {
-    const lines = block.split("\n")
-    if (lines.includes("branch refs/heads/main"))
-      return lines.find(l => l.startsWith("worktree "))?.slice("worktree ".length)
-  }
-  return undefined
-}
 
 // テスターが進める main の worktree。given（--main）が無ければ repo の worktree から探す。決められなければ理由
 export function mainOf(repo: string, given?: string): { main: string } | { why: string } {

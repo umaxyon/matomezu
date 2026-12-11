@@ -205,7 +205,7 @@ test("ロックしたブックの外のページでは、行うアクション�
   expect(usable()).toBe(false)
 })
 
-test("ビジターの窓では、行うアクションにビジターの行えるアクション（visitorLocal）の無い道具は使えない（鳥の道具も）", () => {
+test("ビジターの窓では、行うアクションにビジターの行えるアクション（visitorLocal）の無い道具は使えない（鳥ツールも）", () => {
   const store = withOutside()
   const stage = store.actions.showOutsidePageStage("o1")
   const state = store.state.getState()

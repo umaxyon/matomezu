@@ -2,7 +2,7 @@
 // ページの紙の幅で、紙の色の面に文書を描き、下へいくらでも伸びる（紙の高さより短ければ紙の高さ）。ステージが紙より狭いときだけ、紙の幅のまま縮めて収める。
 // 文書は枠（iframe）の中に描く（HtmlFrame.tsx・frame.tsx。スクリプトは動かず、外から物を読み込まない）。枠の高さは中の文書に合わせる。
 // 枠は高さを決めた入れ物の上に重ね、測る間に入れ物の高さを動かさない（スクロールの位置がずれない）。
-// 枠の中の字は、原文 html の字のアンカー（鳥の道具で字を選び、スタンドはその字のそばに立つ）。検索の当たり（見える字の位置）を光らせ、今の当たりが見えるようにスクロールする。
+// 枠の中の字は、原文 html の字のアンカー（鳥ツールで字を選び、スタンドはその字のそばに立つ）。検索の当たり（見える字の位置）を光らせ、今の当たりが見えるようにスクロールする。
 // リンクを押したら、親が扱う（base の linkTarget: http・https・mailto は新しいタブ、#… は文書の中のその所へスクロール、ほかは開かない）。
 // 枠の中のキーと右クリック・Ctrl+ホイールは、ステージへ渡す（キーバインドと、右クリックのメニュー page-context・拡大縮小が効く）。
 // スクロールする所（base の useScrollSurface）を知らせ、文書をその倍率で描く（狭いときに縮めて収めた見え方を倍率 1 とする。倍率を上げて広くなれば横にもスクロールする）。
@@ -62,7 +62,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
     if (drawn && height > 0) setMarks(blockMinimapMarks(drawn.doc.documentElement, drawn.doc.documentElement, 1))
   }, [drawn, height])
   useDrawnMinimap(HTML_DRAWN, page.id, marks)
-  // 押したリンクを扱い、鳥の道具などに枠を知らせ、キーと右クリックをステージへ渡す
+  // 押したリンクを扱い、鳥ツールなどに枠を知らせ、キーと右クリックをステージへ渡す
   const doc = drawn?.doc
   useEffect(() => {
     const f = frame.current
@@ -82,7 +82,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
       removeFrame()
     }
   }, [doc, openInNewTab])
-  // 描いた字を、原文 html の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
+  // 描いた字を、原文 html の字のアンカーにする（鳥ツールで字を選び、スタンドはその字のそばに立つ）
   const textAnchor = useMemo(
     () => ({
       text: drawn?.source ?? source,

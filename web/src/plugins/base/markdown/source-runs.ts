@@ -1,4 +1,4 @@
-// 見える字と原文の対応（MarkdownRun の並び）を作り、引く。作るのは parse.ts、引くのはスパンの名前（visible-text.ts）と描いた文書の上の位置（マークダウンのページの検索・鳥の道具）
+// 見える字と原文の対応（MarkdownRun の並び）を作り、引く。作るのは parse.ts、引くのはスパンの名前（visible-text.ts）と描いた文書の上の位置（マークダウンのページの検索・鳥ツール）
 import { NO_CHARACTER_REFERENCE, readCharacterReference } from "./character-reference"
 import type { MarkdownRange, MarkdownRun } from "./parse"
 
