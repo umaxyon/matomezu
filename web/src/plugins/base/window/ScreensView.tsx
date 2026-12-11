@@ -9,33 +9,26 @@
 // 並びに入れたブックスクリーンは上の行に描き、押せばカレントスクリーンにする。その間、並びに入っていないステージを並べないスクリーンは見せない。
 // ステージを並べないスクリーンが出ている間の下の行は、スロット screen-footer に置いたウィジェットを並べる（置いた物が無ければ、下の行を描かない）
 
-import { type CSSProperties, type TransitionEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { bookScreenCurrent, type OpenedScreen, recentBookScreen } from "../../../core/window"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
-import { ScreenView } from "../../../ui/ScreenView"
 import { Slot } from "../../../ui/Slot"
 import { useLayout, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
 import footerRow from "../utils/FooterRow.module.css"
 import { reducedMotion } from "../utils/reduced-motion"
+import { BookScreenView } from "./BookScreenView"
+import { PlainScreenView } from "./PlainScreenView"
 import { recentPlainScreen } from "./recent-plain"
 import styles from "./ScreensView.module.css"
-import { ScreenSlidingContext } from "./screen-sliding"
 import { SLIDE_MS } from "./slide"
 import { SCREEN_FOOTER } from "./slots"
-import { SCREEN_FLASH, SPLIT_ROWS } from "./split"
-import { useToolScreenAround } from "./ToolScreenLayers"
+import { fitsOf, SCREEN_FLASH, SPLIT_ROWS, type SplitRow, withFits } from "./split"
 import { splitIn, useTallEnough, wideIn } from "./useScreenSplit"
 
 const NO_ROWS: readonly string[] = []
-
-// 上下に分けた並びの中の位置（上から何番目・何枚のうち）
-interface Row {
-  index: number
-  of: number
-}
 
 export function ScreensView() {
   // カレントスクリーンがブックスクリーンか（CSS が data-current で、どちらを見せるかを決める）
@@ -60,7 +53,7 @@ export function ScreensView() {
   const splitBook = split.find(id => stageScreens.includes(id))
   const mixed = splitBook !== undefined
   const book = splitBook ?? recentBook
-  const rowOf = (id: string): Row | null =>
+  const rowOf = (id: string): SplitRow | null =>
     splitting && split.includes(id) ? { index: split.indexOf(id), of: split.length } : null
   // 分け始めか（前に描いたときは分けていなかった。新しく入る物は、上の物が縮むのを待ってから滑り込む）
   const wasSplitting = useRef(splitting)
@@ -94,7 +87,7 @@ export function ScreensView() {
   // （見えていなかった物は写さない。窓の上限で、見えていない物が閉じる）
   const last = useRef<{
     screens: readonly OpenedScreen[]
-    rows: ReadonlyMap<string, Row | null>
+    rows: ReadonlyMap<string, SplitRow | null>
     shown: ReadonlySet<string>
   }>({
     screens: [],
@@ -102,7 +95,7 @@ export function ScreensView() {
     shown: new Set(),
   })
   const opened = useMatomezuState(useShallow(s => s.window.screens.filter(x => !x.stages)))
-  const [leaving, setLeaving] = useState<readonly { screen: OpenedScreen; row: Row | null }[]>([])
+  const [leaving, setLeaving] = useState<readonly { screen: OpenedScreen; row: SplitRow | null }[]>([])
   const gone = last.current.screens.filter(
     s =>
       !s.stages &&
@@ -121,8 +114,8 @@ export function ScreensView() {
   // コントロールセンターの側を並べていたときの見せ方のまま残し（後ろのコントロールセンターを見せない）、ブックスクリーンも並びの行の位置と高さのまま残す。
   // 閉じた物がみな出ていき終えたら（leaving が空になったら）、ブックスクリーンが伸びる（出ていく物の動きの終わりを合図にし、重くてコマが遅れても順が崩れない）
   const lastMixed = useRef<string | undefined>(splitBook)
-  const lastBookRows = useRef<ReadonlyMap<string, Row | null>>(new Map())
-  const [unmixing, setUnmixing] = useState<{ book: string; row: Row | null } | undefined>(undefined)
+  const lastBookRows = useRef<ReadonlyMap<string, SplitRow | null>>(new Map())
+  const [unmixing, setUnmixing] = useState<{ book: string; row: SplitRow | null } | undefined>(undefined)
   const wasMixed = lastMixed.current
   if (
     wasMixed !== undefined &&
@@ -281,242 +274,9 @@ function useMarkFits(split: boolean, low: boolean) {
   useEffect(() => {
     if (!split) return
     const win = read().window
-    const value = win.arrangementValue as { fits?: string } | undefined
     const fits = low ? "current" : "split"
-    if ((value?.fits ?? "split") === fits) return
+    if (fitsOf(win.arrangementValue) === fits) return
     actions.replaceHistory()
-    actions.setScreenArrangement(SPLIT_ROWS.id, { ...(win.arrangementValue as object), fits })
+    actions.setScreenArrangement(SPLIT_ROWS.id, withFits(win.arrangementValue, fits))
   }, [split, low, actions, read])
-}
-
-// 滑る物の位置 entered を、描いた次のコマで goal に合わせる（CSS の transition が動く）。waits（上の物が縮むのを待っている）は、入ってから縮む分と滑る分の間で解く
-function useSlideFrames(
-  entered: boolean,
-  goal: boolean,
-  setEntered: (now: boolean) => void,
-  waits: boolean,
-  setWaits: (now: boolean) => void,
-) {
-  useEffect(() => {
-    if (entered === goal) return
-    const frame = requestAnimationFrame(() => setEntered(goal))
-    return () => cancelAnimationFrame(frame)
-  }, [entered, goal, setEntered])
-  useEffect(() => {
-    if (!waits || !entered) return
-    const timer = setTimeout(() => setWaits(false), reducedMotion() ? 0 : SLIDE_MS * 2)
-    return () => clearTimeout(timer)
-  }, [waits, entered, setWaits])
-}
-
-// ブックスクリーン 1 枚。上下に分けた並びに新しく入る物（並びに入っていなかった物か新しく開いた物 fresh が、カレントスクリーンとして入る。currentInRow で入った瞬間を見分ける）は、
-// 並びのほかの物が縮み終えてから、右から滑り込む。並びの中で位置が替わるだけのときと、並びの外の物は滑らない。閉じると、右へ滑り出る
-function BookScreenView({
-  screen,
-  current,
-  shown,
-  row,
-  footer,
-  currentInRow,
-  fresh,
-  over,
-  slidesOver,
-  closing,
-  inert,
-  onPress,
-}: {
-  screen: string
-  current: string
-  shown: boolean
-  row: Row | null
-  footer: boolean
-  currentInRow: boolean
-  fresh: boolean
-  over: boolean
-  slidesOver: boolean
-  closing: boolean
-  inert: boolean
-  onPress: () => void
-}) {
-  const inRow = row !== null
-  // 新しく開いた物は、並びの外から入ったと見る
-  const wasInRow = useRef(fresh ? false : inRow)
-  // 並びに入った瞬間に、右の外から始める（並びのほかの物が縮み終えてから滑り込む）
-  const [entered, setEntered] = useState(true)
-  const [waits, setWaits] = useState(false)
-  if (inRow && !wasInRow.current && currentInRow && entered && !over) {
-    setEntered(false)
-    setWaits(true)
-  }
-  // 窓いっぱいに見せ始めた物は、ほかのスクリーンの上を右から滑り込む（slidesOver。並びの中から広げた物は、その場から伸びる）
-  const wasOver = useRef(false)
-  if (slidesOver && !wasOver.current && entered) setEntered(false)
-  // ほかのブックスクリーンを閉じて（closing）並びの位置が替わった物は、閉じた物が右へ出ていき終えてから、ほかの物の上を新しい位置へ動く
-  const lastIndex = useRef(row?.index)
-  const [moves, setMoves] = useState(false)
-  if (closing && row !== null && lastIndex.current !== undefined && row.index !== lastIndex.current && !moves)
-    setMoves(true)
-  lastIndex.current = row?.index
-  useEffect(() => {
-    if (!moves) return
-    const timer = setTimeout(() => setMoves(false), reducedMotion() ? 0 : SLIDE_MS * 2)
-    return () => clearTimeout(timer)
-  }, [moves])
-  const box = useRef<HTMLDivElement>(null)
-  const read = useReadState()
-  useSlideOutWhenClosed(box, screen, read)
-  useEffect(() => {
-    wasInRow.current = inRow
-    wasOver.current = slidesOver
-  })
-  useSlideFrames(entered, true, setEntered, waits, setWaits)
-  // 箱の位置か大きさを動かしている間（箱そのものの transition だけを数える。中の物の transition は数えない）
-  const running = useRef(0)
-  const [sliding, setSliding] = useState(false)
-  const slide = (e: TransitionEvent<HTMLDivElement>, by: 1 | -1) => {
-    if (e.target !== e.currentTarget || !SLIDING.has(e.propertyName)) return
-    running.current = Math.max(0, running.current + by)
-    setSliding(running.current > 0)
-  }
-  return (
-    <div
-      className={styles.bookScreen}
-      data-current={current}
-      data-shown={shown}
-      data-row={inRow}
-      data-below={row !== null && row.index > 0}
-      data-in={entered}
-      data-late={waits}
-      data-over={over}
-      data-moves={moves}
-      data-footer={footer}
-      ref={box}
-      style={row ? ({ "--row-index": row.index, "--row-of": row.of } as CSSProperties) : undefined}
-      inert={inert}
-      onPointerDownCapture={onPress}
-      onTransitionRun={e => slide(e, 1)}
-      onTransitionEnd={e => slide(e, -1)}
-      onTransitionCancel={e => slide(e, -1)}
-    >
-      <ScreenSlidingContext value={sliding}>
-        <ScreenView screen={screen} />
-      </ScreenSlidingContext>
-    </div>
-  )
-}
-
-// ブックスクリーンの箱の transition のうち、中のステージの大きさを変える物
-const SLIDING = new Set(["top", "height"])
-
-// 閉じたブックスクリーン screen を、閉じたときの見た目のまま右へ滑り出させる（中のステージはもう読めないので、描いた物の写しを動かし、動き終えたら消す）。
-// 写しはコントロールセンターの側より上に置く。描き直しで外れただけ（スクリーンがまだ開いている）なら写さない
-function useSlideOutWhenClosed(
-  box: { current: HTMLDivElement | null },
-  screen: string,
-  read: ReturnType<typeof useReadState>,
-) {
-  useLayoutEffect(() => {
-    const node = box.current
-    const parent = node?.parentElement
-    return () => {
-      if (!node || !parent || reducedMotion()) return
-      if (read().window.screens.some(s => s.id === screen)) return
-      const copy = node.cloneNode(true) as HTMLDivElement
-      copy.removeAttribute("data-current")
-      copy.setAttribute("data-leaving", "")
-      copy.setAttribute("aria-hidden", "true")
-      copy.inert = true
-      parent.appendChild(copy)
-      setTimeout(() => copy.remove(), SLIDE_MS)
-    }
-  }, [box, screen, read])
-}
-
-// ステージを並べないスクリーン 1 枚。slides なら、描いた次のコマで右から滑り込ませる（late なら、上の物が縮むのを待ってから）。
-// closed を渡すと、閉じたスクリーンを、位置を戻した形で描いた次のコマに右へ滑り出させる（最初から右に描くと、動かずに消える）。滑り出し終えたら onLeft を呼ぶ。
-// row があれば、上下に分けた並びの位置と高さで描く（無ければ、窓いっぱい）。重なりは layer。見えていない物は、操作も読み上げも受けない。
-// flash が増えると、枠を一瞬光らせて消す
-function PlainScreenView({
-  screen,
-  top,
-  shown,
-  row,
-  layer,
-  flash,
-  slides,
-  late,
-  closed,
-  onLeft,
-  onPress,
-}: {
-  screen: string
-  top: boolean
-  shown: boolean
-  row: Row | null
-  layer: number // 重なりの順（大きい物が上。分けた並びの物は、ほかの物より上）
-  flash: number // 枠を光らせた回数（0 なら光らせない。増えるたびに光り直す）
-  slides: boolean
-  late: boolean
-  closed?: OpenedScreen
-  onLeft?: () => void
-  onPress?: () => void
-}) {
-  // 並びから外れて見えなくなった物（閉じずに開いたまま）は、閉じる物と同じく右へ滑り出て、また見せるときに右から滑り込む
-  // （滑り出る間は、外れた行の位置のまま。out は外れた行）
-  const [out, setOut] = useState<Row | null>(null)
-  // 前に描き終えたときの行（描いている途中では書き換えない。描き直しが 2 回あっても同じに読む）
-  const lastRow = useRef(row)
-  if (lastRow.current !== null && row === null && !shown && out === null) setOut(lastRow.current)
-  if (out !== null && shown) setOut(null)
-  useEffect(() => {
-    lastRow.current = row
-  })
-  const at = row ?? out
-  const goal = !closed && out === null
-  const around = useToolScreenAround(screen, closed)
-  const [entered, setEntered] = useState(closed ? true : !slides)
-  // 縮むのを待つのは、滑り込む 1 回だけ（入ったあとの位置の変わりは待たない）
-  const [waits, setWaits] = useState(late && slides)
-  useSlideFrames(entered, goal, setEntered, waits, setWaits)
-  // 閉じた物の滑り出しの終わり。動きを減らす設定ではすぐ。終わりの知らせが来ない（描かれずに動かないなど）ときも、滑り出してから滑る時間の何倍かで終える
-  const leftOnce = useRef(false)
-  const leave = () => {
-    if (leftOnce.current) return
-    leftOnce.current = true
-    onLeft?.()
-  }
-  const leaveRef = useRef(leave)
-  leaveRef.current = leave
-  useEffect(() => {
-    if (!closed || (entered && !reducedMotion())) return
-    const timer = setTimeout(() => leaveRef.current(), reducedMotion() ? 0 : SLIDE_MS * 4)
-    return () => clearTimeout(timer)
-  }, [closed, entered])
-  const slidOut = (e: TransitionEvent<HTMLDivElement>) => {
-    if (closed && !entered && e.target === e.currentTarget && e.propertyName === "transform") leave()
-  }
-  const place = {
-    zIndex: layer,
-    ...(at ? { "--row-top": `${(at.index * 100) / at.of}%`, "--row-height": `${100 / at.of}%` } : {}),
-  } as CSSProperties
-  return (
-    <div
-      className={styles.plain}
-      data-in={entered}
-      data-top={top}
-      data-row={at !== null}
-      data-below={at !== null && at.index > 0}
-      data-late={waits}
-      data-out={out !== null}
-      data-closed={closed !== undefined}
-      style={place}
-      inert={!shown}
-      onPointerDownCapture={onPress}
-      onTransitionEnd={slidOut}
-      onTransitionCancel={slidOut}
-    >
-      <ScreenView screen={screen} {...(closed ? { closed } : {})} {...(around ? { around } : {})} />
-      {flash > 0 ? <span key={flash} className={styles.flash} aria-hidden="true" /> : null}
-    </div>
-  )
 }
