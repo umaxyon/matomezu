@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
-import { capUsable } from "../../scripts/mem-cap"
+import { MEM_CAP_MARK } from "../../scripts/mem-cap"
 import {
   e2eStep,
   GENERATED,
@@ -68,9 +68,11 @@ test("落ちたら、流し直す前に、はじめの回の跡を残す", async
   expect(passed).toEqual([])
 })
 
-test.skipIf(!capUsable())("メモリの上限を超えたステップは、流し直さずに流しきれなかったと返す", async () => {
+// 本物の上限は mem-cap.test.ts が確かめる。ここは mem-cap.ts の記録の行を真似て返す
+test("メモリの上限を超えたステップは、流し直さずに流しきれなかったと返す", async () => {
   const d = tmp()
-  const r = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "head -c 3G /dev/zero | tail -n 1"], memGB: 1 }, d, d)
+  const mark = `echo "${MEM_CAP_MARK} peak=1024MB oom_kill=1 oom=1 max=1GB" >&2; exit 137`
+  const r = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", mark] }, d, d)
   expect(r.ok).toBe(false)
   expect(r.rerun).toBe("none")
   expect(r.failures).toEqual([])
@@ -91,8 +93,12 @@ test("シグナルで止められたステップは流しきれなかったと�
 test("止められたかは、シグナル・128 を超える終わりのコード・メモリの上限で決める", () => {
   expect(stoppedOf({ code: null, signal: "SIGTERM" }, "")).toBe("シグナル SIGTERM で止められた")
   expect(stoppedOf({ code: 137, signal: null }, "")).toBe("シグナル 9 で止められた")
-  expect(stoppedOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=1 max=4GB")).toBe(
+  expect(stoppedOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=1 oom=1 max=4GB")).toBe(
     "メモリの上限（4GB）を超えたので止められた",
+  )
+  // 段の上限に達していないのに止められたのは、上の枠が埋まったとき
+  expect(stoppedOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=2 oom=0 max=4GB")).toBe(
+    "上の枠のメモリが埋まったので止められた（段の上限 4GB には達していない）",
   )
   expect(stoppedOf({ code: 1, signal: null }, "")).toBeUndefined()
 })

@@ -190,10 +190,10 @@ export type Step = {
 export const stepCmd = (s: Step, cmd: string[]): string[] =>
   s.memGB === undefined ? inSlice(cmd, "tests") : capped(cmd, s.memGB)
 
-// go と e2e は同時に流れるので、足してもテストの枠（scripts/mem-cap.ts の SLICES.tests）に収まるようにする
-// go は ./... を流した山の 1.5 倍ほど
-export const GO_MEM_GB = 12
-export const E2E_MEM_GB = 10
+// go と e2e は同時に流れ、同じテストの枠（scripts/mem-cap.ts の SLICES.tests）に merge-request.ts の確かめも入る。
+// 2 つを足して、枠に確かめの分が残るようにする。どちらも、流した記録（mem-cap.ts の peak）の峰の 1.5 倍ほど
+export const GO_MEM_GB = 8
+export const E2E_MEM_GB = 8
 
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
 // e2e の止まった所（scripts/e2e-stopped-at.ts が、落ちたテストの「ファイル:行」から止まった所の 1 行を引く形で書く）
@@ -262,10 +262,14 @@ export const e2eStep: Step = {
 }
 
 // 落ちた段が止められた（流しきれなかった）理由。止められていなければ undefined。
-// シグナルで止められた（終わりのコードが 128 を超える物も。mem-cap.ts の capped と typecheck.ts は、止められた子のシグナルをコードで返す）と、メモリの上限
+// シグナルで止められた（終わりのコードが 128 を超える物も。mem-cap.ts の capped と typecheck.ts は、止められた子のシグナルをコードで返す）と、メモリの上限。
+// メモリは、段の上限に達したのか、上の枠（テストの枠など）が埋まったのかを分ける
 export function stoppedOf(ran: Ran, out: string): string | undefined {
   const cap = capResult(out)
-  if (cap && cap.oomKill > 0) return `メモリの上限（${cap.maxGB}GB）を超えたので止められた`
+  if (cap && cap.oomKill > 0)
+    return cap.oom > 0
+      ? `メモリの上限（${cap.maxGB}GB）を超えたので止められた`
+      : `上の枠のメモリが埋まったので止められた（段の上限 ${cap.maxGB}GB には達していない）`
   if (ran.signal) return `シグナル ${ran.signal} で止められた`
   if (ran.code !== null && ran.code > 128) return `シグナル ${ran.code - 128} で止められた`
   return undefined
