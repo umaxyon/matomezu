@@ -1,13 +1,13 @@
 package server
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/backup"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -18,14 +18,16 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	var restored []string
 	h.SetBackups(Backups{
 		Dir: func() string { return dir },
-		Take: func(now time.Time) (backup.Entry, error) {
+		Take: func(now time.Time) (storage.BackupEntry, error) {
 			name := storage.BackupName(storage.BackupManual, now, storage.DataVersion())
-			return backup.Entry{Name: name}, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600)
+			return storage.BackupEntry{Name: name}, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600)
 		},
 		Restore: func(path string) error {
 			restored = append(restored, path)
 			return nil
 		},
+		Settings:  func() (BackupSettings, error) { return BackupSettings{Daily: BackupDailyOn, Keep: 7}, nil },
+		Configure: func(BackupSettings) error { return nil },
 	})
 	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"entries":[]`) {
 		t.Fatalf("list = %s", got)
@@ -34,7 +36,7 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	if !strings.Contains(got, `"kind":"manual"`) || !strings.Contains(got, `"newer":false`) {
 		t.Fatalf("take = %s", got)
 	}
-	list, err := backup.List(dir)
+	list, err := storage.ListBackups(dir)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("backups = %v, %v", list, err)
 	}
@@ -48,5 +50,38 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	}
 	if want := filepath.Join(dir, list[0].Name); len(restored) != 1 || restored[0] != want {
 		t.Fatalf("restored = %v, want %s", restored, want)
+	}
+}
+
+// 置き場に書けなければ、設定を変えずに断る。既定の置き場は空（既定）として書く
+func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
+	s, h := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	set := BackupSettings{Daily: BackupDailyOn, Keep: 7}
+	h.SetBackups(Backups{
+		Dir:        func() string { return "/default" },
+		DefaultDir: "/default",
+		Settings:   func() (BackupSettings, error) { return set, nil },
+		Configure: func(next BackupSettings) error {
+			if next.Dir == "/nowhere" {
+				return fmt.Errorf("%w: denied", storage.ErrBackupsDirNotWritable)
+			}
+			set = next
+			return nil
+		},
+	})
+	if _, got := send(t, "POST", s.URL+"/api/backup/settings", `{"daily":"off","keep":3,"dir":"/nowhere"}`, nil); got != `{"ok":false,"reason":"not-writable"}` {
+		t.Fatalf("not writable = %s", got)
+	}
+	if set.Daily != BackupDailyOn || set.Keep != 7 {
+		t.Fatalf("changed on a refusal: %+v", set)
+	}
+	if code, _ := send(t, "POST", s.URL+"/api/backup/settings", `{"daily":"maybe","keep":3,"dir":""}`, nil); code != 400 {
+		t.Fatalf("bad daily = %d", code)
+	}
+	if _, got := send(t, "POST", s.URL+"/api/backup/settings", `{"daily":"off","keep":3,"dir":"/default"}`, nil); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("settings = %s", got)
+	}
+	if set != (BackupSettings{Daily: BackupDailyOff, Keep: 3}) {
+		t.Fatalf("settings = %+v", set)
 	}
 }

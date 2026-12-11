@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/backup"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -37,7 +36,7 @@ func (c *restoreCmd) Run() error {
 	} else if u != nil {
 		return fmt.Errorf("this vault uses the server of %s: restore its data there", counterpartName(*u))
 	}
-	all, err := backup.List(h.BackupsDir())
+	all, err := storage.ListBackups(h.BackupsDir())
 	if err != nil {
 		return err
 	}
@@ -63,7 +62,7 @@ func (c *restoreCmd) Run() error {
 			return err
 		}
 	}
-	if err := backup.Restore(h.DataPath(), h.BackupsDir(), src, time.Now()); err != nil {
+	if err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, time.Now()); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
@@ -80,7 +79,7 @@ func (c *restoreCmd) Run() error {
 }
 
 // restoreSource は、引数 which が指す戻す物のファイル: 数字なら一覧 all のその番号のバックアップ、ほかはファイルのパス
-func restoreSource(which, dir string, all []backup.Entry) (string, error) {
+func restoreSource(which, dir string, all []storage.BackupEntry) (string, error) {
 	if n, err := strconv.Atoi(which); err == nil {
 		if n < 1 || n > len(all) {
 			return "", fmt.Errorf("there is no backup %d: run matomezu restore to list them", n)
@@ -97,7 +96,7 @@ func restoreSource(which, dir string, all []backup.Entry) (string, error) {
 	return abs, nil
 }
 
-func listBackups(h *home.Home, all []backup.Entry) error {
+func listBackups(h *home.Home, all []storage.BackupEntry) error {
 	if len(all) == 0 {
 		fmt.Fprintln(os.Stderr, "no backups in", h.BackupsDir())
 		return nil

@@ -18,7 +18,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/backup"
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -98,7 +97,7 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
-	dirty, err := backup.ChangedSince(h.DataPath(), h.BackupsDir())
+	dirty, err := storage.ChangedSinceBackup(h.DataPath(), h.BackupsDir())
 	if err != nil {
 		return err
 	}
@@ -107,16 +106,19 @@ func (c *serveCmd) Run() error {
 		return err
 	}
 	defer store.Close()
-	if err := backup.Prune(h.BackupsDir(), backup.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
+	if err := storage.PruneBackups(h.BackupsDir(), storage.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
 		fmt.Fprintln(os.Stderr, "backup:", err)
 	}
-	daily, err := backup.NewDaily(store, h.BackupsDir(), dirty)
+	daily, err := storage.NewDailyBackups(store, func() storage.BackupPolicy { return backupPolicy(h) }, dirty)
 	if err != nil {
 		return err
 	}
-	// 書き込みのあった日に 1 回、データのバックアップを取る
+	// 書き込みのあった日に 1 回、データのバックアップを取る（利用者が毎日の分を止めていなければ）
 	go func() {
 		for now := time.Now(); ; now = <-time.After(backupCheckEvery) {
+			if s, _ := h.ReadBackupSettings(); s.Daily == home.BackupDailyOff {
+				continue
+			}
 			if err := daily.Tick(now); err != nil {
 				fmt.Fprintln(os.Stderr, "backup:", err)
 			}
@@ -165,8 +167,11 @@ func (c *serveCmd) Run() error {
 	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
 	hub.SetCommand(typedName("matomezu"))
 	hub.SetBackups(server.Backups{
-		Dir:  h.BackupsDir,
-		Take: daily.TakeNow,
+		Dir:        h.BackupsDir,
+		DefaultDir: h.DefaultBackupsDir(),
+		Take:       daily.TakeNow,
+		Settings:   func() (server.BackupSettings, error) { return backupSettings(h) },
+		Configure:  func(s server.BackupSettings) error { return configureBackups(h, s) },
 		Restore: func(path string) error {
 			go func() {
 				if err := runRestore(h, path); err != nil {
@@ -534,3 +539,38 @@ func shootPage(ctx context.Context, url string, width, height int) ([]byte, erro
 
 // backupCheckEvery は、毎日の分のバックアップを取るかを見る間（日が変わって最初に見たときに取る）
 const backupCheckEvery = time.Hour
+
+// backupPolicy は、保管庫 h のバックアップの置き場と設定（設定のファイルが読めなければ既定で取り、訳を出す）
+func backupPolicy(h *home.Home) storage.BackupPolicy {
+	s, err := h.ReadBackupSettings()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
+	return storage.BackupPolicy{Dir: h.BackupsDir(), Keep: s.Keep}
+}
+
+// backupSettings は、保管庫 h のバックアップの設定を、画面とやり取りする形で
+func backupSettings(h *home.Home) (server.BackupSettings, error) {
+	s, err := h.ReadBackupSettings()
+	daily := server.BackupDailyOn
+	if s.Daily == home.BackupDailyOff {
+		daily = server.BackupDailyOff
+	}
+	return server.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir}, err
+}
+
+// configureBackups は、画面から受けた設定 s を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
+func configureBackups(h *home.Home, s server.BackupSettings) error {
+	dir := s.Dir
+	if dir == "" {
+		dir = h.DefaultBackupsDir()
+	}
+	if err := storage.CheckBackupsDir(dir); err != nil {
+		return err
+	}
+	daily := home.BackupDailyOn
+	if s.Daily == server.BackupDailyOff {
+		daily = home.BackupDailyOff
+	}
+	return h.WriteBackupSettings(home.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir})
+}
