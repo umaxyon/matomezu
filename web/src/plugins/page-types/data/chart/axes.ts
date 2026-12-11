@@ -1,4 +1,4 @@
-// 描く軸: 表に無い列・型の合わない列を名指した軸と、表に無い選んだ行を外し、グラフの見た目で軸が無ければ既定の列を選ぶ（描くときに毎回。データには残さない）。
+// 描く軸: 表に無い列・型の合わない列を名指した軸と、表に無い選んだ行・カードに出す行を外し、グラフの見た目で軸が無ければ既定の列を選ぶ（描くときに毎回。データには残さない）。
 // 既定は、x が 1 列目、系列が x でない最初の数の列（散布図は、x が最初の数の列、系列が次の数の列）。
 // 画面の描く所・ダイアログの初めの軸・AI に見せる描いた軸が、これ 1 つを使う
 
@@ -29,7 +29,8 @@ export function drawnAxes(props: DataProps, table: Table): DataProps {
   // 選んだ行は、表にある行だけ（無くなれば消す）
   const rows = new Set(table.rows.map(r => r.id))
   const picked = props.picked?.filter(id => rows.has(id))
-  const { x: _x, label: _label, sortBy: _sortBy, picked: _picked, ...rest } = props
+  const cardRow = props.cardRow !== undefined && rows.has(props.cardRow) ? props.cardRow : undefined
+  const { x: _x, label: _label, sortBy: _sortBy, picked: _picked, cardRow: _cardRow, ...rest } = props
   return {
     ...rest,
     series,
@@ -37,11 +38,12 @@ export function drawnAxes(props: DataProps, table: Table): DataProps {
     ...(label !== undefined ? { label } : {}),
     ...(sortBy !== undefined ? { sortBy } : {}),
     ...(picked && picked.length > 0 ? { picked } : {}),
+    ...(cardRow !== undefined ? { cardRow } : {}),
   }
 }
 
 // 描く軸の項目（drawnAxes が外す・選ぶ項目）
-const AXIS_PROPS = ["x", "series", "label", "sortBy", "picked"] as const
+const AXIS_PROPS = ["x", "series", "label", "sortBy", "picked", "cardRow"] as const
 
 // 表 table で描く軸のうち、データの項目 props と違う物（外した軸は null。違わなければ undefined）。AI に見せる描いた項目
 export function drawnAxesDiff(props: DataProps, table: Table): Record<string, unknown> | undefined {

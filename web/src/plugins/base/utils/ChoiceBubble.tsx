@@ -1,8 +1,8 @@
 // 窓の中の点 at（押したマウスの位置や、押したリンクの左下）に、選ぶ物を縦に並べた小さな吹き出しを出す（本文の中のリンクのように、押す物を包めない所から出す）。
 // 要素の左下を点にするのは belowOf（下に入らないときに上へ返す高さ above も付ける）。
 // 点の下に入らないときは、above（無ければ点）の上に出す。右にはみ出すときは左へ寄せる
-// 見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）。窓の上に重ねて出し、選ぶか、外を押すか、Esc で閉じる（onClose）。開くと最初の物に焦点を移し、閉じると焦点を開く前の所へ戻す
-import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react"
+// 見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）。窓の上に重ねて出し（開いたときに焦点がモーダルのダイアログの中にあれば、ダイアログの中に出す。ダイアログはいちばん上の層にあり、窓に出すと隠れるため）、選ぶか、外を押すか、Esc で閉じる（onClose）。開くと最初の物に焦点を移し、閉じると焦点を開く前の所へ戻す
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
@@ -67,6 +67,7 @@ export function Bubble({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, at)
+  const [host] = useState(() => document.activeElement?.closest("dialog[open]") ?? document.body)
   useEffect(() => {
     const before = document.activeElement
     const here = box.current
@@ -90,6 +91,7 @@ export function Bubble({
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
       e.stopPropagation()
+      e.preventDefault()
       onClose()
     },
   }
@@ -104,6 +106,6 @@ export function Bubble({
         {children}
       </div>
     ),
-    document.body,
+    host,
   )
 }
