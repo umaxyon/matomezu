@@ -227,6 +227,7 @@ test("用語提案郵便の［開く］で用語提案のスクリーンを開�
   const info = await openProjectInfo(page)
   await info.getByRole("button", { name: project.name }).dblclick()
   await pickFromMenu(page, "郵便箱")
+  await mailboxPane(page).getByRole("tab", { name: /^質問/ }).click()
   await mailboxPane(page).getByRole("listitem").first().getByRole("button").click()
   await mailboxPane(page).getByRole("button", { name: "開く", exact: true }).click()
 

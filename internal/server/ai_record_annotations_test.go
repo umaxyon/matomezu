@@ -63,11 +63,11 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 	// 窓で利用者が直している間は、AI は変えられない（being-edited）
 	editing := hub.Join("")
 	lock := Locks{RecordNotes: map[string]map[string][]string{"@matomezu/taskboard:ticket": {"t1": {notes[0].ID}}}}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 1)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 1)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
 		t.Fatalf("note-read while editing = %s", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 2)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 2)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-read = %s", got)
 	}
@@ -86,14 +86,14 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		_ = json.Unmarshal(hub.recordNotes[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &now)
 		return len(now)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 3)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 3)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := held(); got != 1 {
 		t.Fatalf("while editing, notes = %d", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 4)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 4)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}

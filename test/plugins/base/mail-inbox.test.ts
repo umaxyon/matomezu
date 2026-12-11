@@ -7,6 +7,7 @@ import type { MailDef } from "../../../web/src/core/def/mail"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { warningText } from "../../../web/src/core/warnings"
 import { INBOX_QUESTION } from "../../../web/src/plugins/base/answer-sheet"
+import { awaitingMailsFrom, inboxRowsOf } from "../../../web/src/plugins/base/mail/awaits"
 import {
   checkAllState,
   checkAllToggled,
@@ -81,6 +82,25 @@ const section = (id: string, of: string = INBOX_SECTION.id) =>
   ({ id, enum: of, title: INBOX_QUESTION.title, aiDescription: "s", data: {} }) as EnumValueDef
 const kindNaming = (id: string, inboxSection: string) =>
   ({ id, title: "Mail", aiDescription: "k", props: {}, inboxSection }) as unknown as MailDef
+
+test("まだ答えていない郵便（unansweredByUser）は、答えを待つ郵便と並べて上に来るが、送った AI を待たせない（awaitingMailsFrom に入らない）", () => {
+  const kind = (id: string, def: Partial<MailDef>) =>
+    ({ ...kindNaming(id, INBOX_QUESTION.id), ...def }) as unknown as MailDef
+  const catalog = withParts(
+    [],
+    [kind("@x/z:waits", { awaitsUser: () => true }), kind("@x/z:unanswered", { unansweredByUser: m => m.id !== "u2" })],
+  )
+  const from = (m: Mail): Mail => ({ ...m, sender: { workroom: "w" } }) as Mail
+  const mailbox = [
+    from(mail("w1", "ai", false, "@x/z:waits")),
+    from(mail("u1", "ai", false, "@x/z:unanswered")),
+    from(mail("u2", "ai", false, "@x/z:unanswered")),
+    from(mail("q1", "ai", false, "@matomezu/base:question-mail")),
+  ]
+  const read = { record: () => "none", find: () => [] }
+  expect(inboxRowsOf(catalog, read, mailbox, INBOX_QUESTION.id).map(m => m.id)).toEqual(["u1", "w1", "q1", "u2"])
+  expect(awaitingMailsFrom(catalog, read, mailbox, "w").map(m => m.id)).toEqual(["w1"])
+})
 
 test("ほかのプラグインが足した区分は、組み込みの区分の後ろに並び、それを名乗った種類の郵便だけが入る", () => {
   const catalog = withParts([section("@x/z:alerts")], [kindNaming("@x/z:alert", "@x/z:alerts")])

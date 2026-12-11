@@ -10,6 +10,7 @@ import {
   LIBRARY_COLUMNS,
   LIBRARY_FOLDER,
   LIBRARY_FOUND_PICKED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
@@ -472,17 +473,19 @@ test("検索している間に、フォルダを開く・ツリーの矢印で�
   expect(query()).toBeUndefined()
 })
 
-test("読めない物のフォルダを開く: 書庫を開き、検索していればやめ、選んでいる行も外して、中身の一覧に読めない物のフォルダを出す", () => {
+test("読めない物のフォルダを開く: 書庫を開き、検索・出したままの一覧をやめ、選んでいる行も外して、中身の一覧に読めない物のフォルダを出す", () => {
   // コントロールセンターから呼ぶので、コントロールセンターの中の書庫の画面に出す
   const { store, run, set, center } = setup()
   const library = center
   set(LIBRARY_QUERY.id, library, "企画")
+  set(LIBRARY_LIST_KEPT.id, library, "f1")
   set(LIBRARY_PICKED.id, library, "b1")
   run("library-unreadable-open")
   const values = store.state.getState().pluginValues
   expect(pluginValueOf(values, library, LIBRARY_FOLDER)).toBe(UNREADABLE_ID)
   expect(pluginValueOf(values, library, LIBRARY_PICKED)).toBeUndefined()
   expect(pluginValueOf(values, library, LIBRARY_QUERY)).toBeUndefined()
+  expect(pluginValueOf(values, library, LIBRARY_LIST_KEPT)).toBeUndefined()
 })
 
 // 開いたあとに検索と選んでいる行を戻すのは、読めない物のフォルダを開くと同じ関数（上のテスト）

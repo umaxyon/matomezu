@@ -82,37 +82,42 @@ export function RowIcon({
   className,
   open = false,
 }: {
-  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook" | "childRows"> & {
+  row: Pick<
+    LibraryRow,
+    "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook" | "childRows" | "points"
+  > & {
     locked?: boolean
   }
   className: string | undefined
   open?: boolean
 }) {
   const ui = useUiCatalog()
+  // 実のエントリを指す映す行は、指す物の種類の絵で描く
+  const kind = row.points ?? row.kind
   const typed = ui.pageTypeIcons.get(row.type)
   const binderIcon = ui.binderTypeIcons.get(row.type)
   const folderIcon = row.systemFolder === undefined ? undefined : ui.systemFolderIcons.get(row.systemFolder)
   const bird = row.desk && asBird(row.desk.bird)
   const picture = bird ? (
     <BirdFaceView bird={bird} palette={row.desk?.palette} size={className === styles.bigIcon ? 40 : 16} />
-  ) : row.kind === "book" || row.childRows ? (
+  ) : kind === "book" || row.childRows ? (
     open ? (
       <BookOpenIcon />
     ) : (
       <BookIcon />
     )
-  ) : row.kind === "folder" ? (
+  ) : kind === "folder" ? (
     (folderIcon ?? (open ? <FolderOpenIcon /> : <FolderIcon />))
-  ) : row.kind === "binder" ? (
+  ) : kind === "binder" ? (
     binderIcon
-  ) : row.kind === "page" || row.kind === "shownRow" ? (
+  ) : kind === "page" || kind === "shownRow" ? (
     typed
-  ) : row.kind === "reference" ? (
+  ) : kind === "reference" ? (
     <ReferenceIcon icon={(row.referenceBinder ? binderIcon : undefined) ?? pageTypeIconOf(ui, row.type)} />
   ) : undefined
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
-      {picture ?? (row.kind === "reference" ? null : row.kind === "shownRow" ? PAGE : iconOf(row.kind))}
+      {picture ?? (kind === "reference" ? null : kind === "shownRow" ? PAGE : iconOf(kind))}
       {row.adminBook && (
         <span className={styles.rowCrown}>
           <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />

@@ -83,7 +83,7 @@ export const MAILBOX_BUTTON = defineWidget({
 
 export { useMailboxScreen, useOutboxLetterWritable } from "./hooks"
 export { MailboxView } from "./MailboxView"
-export { MailMarkLabel, type MailMarkTone } from "./MailMark"
+export { MailMarkLabel, type MailMarkTone, MailStateMark } from "./MailMark"
 export { MailNotice } from "./MailNotice"
 export { MAILBOX_SCREEN_VIEW } from "./screen-ui"
 export { MAIL_ACTIONS, MAIL_MARK, type MailActionsProps, type MailMarkProps } from "./slots"

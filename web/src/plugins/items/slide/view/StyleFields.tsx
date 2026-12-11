@@ -1,5 +1,5 @@
 // バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ、
-// ブロック矢印=文字色・塗り・枠の色・枠の太さ・矢じり、模様=模様の種類・色・密度・起点の隅。
+// ブロック矢印=文字色・塗り・枠の色・枠の太さ・矢じり、模様=模様の種類・色・起点の隅（間隔は図の上のつまみで変える）。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-set（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { type ReactNode, useRef, useState } from "react"
 import { type CoreCatalog, NO_OUTERMOST } from "../../../../plugin-api"
@@ -10,6 +10,8 @@ import {
   NO_COLOR,
   NO_SWATCHES,
   OutlineShape,
+  StandBarButton,
+  StandBarDivider,
   useOutermostOf,
   usePageTheme,
   useSwatches,
@@ -27,7 +29,7 @@ import {
   WIDTH_ICON,
 } from "../icons"
 import { kit } from "../kit"
-import { CORNERS, type Corner, DENSITIES, PATTERN_DOTS, patternDataOf, patternFieldApplies } from "../pattern"
+import { CORNERS, type Corner, PATTERN_DOTS, patternDataOf, patternFieldApplies } from "../pattern"
 import {
   BLOCK_ARROW,
   CALLOUT,
@@ -73,7 +75,6 @@ export type StyleField =
   | "tail-fixed"
   | "arrow-heads"
   | "pattern"
-  | "density"
   | "corner"
 
 // 楕円と長方形
@@ -85,8 +86,8 @@ const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outli
 
 // 矢印（色は吹き出しの本体と同じ）
 const BLOCK_ARROW_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "arrow-heads"]
-// 模様（密度と起点の隅は、その模様に効くときだけ出す。fieldShown）
-const PATTERN_FIELDS: readonly StyleField[] = ["pattern", "color", "density", "corner"]
+// 模様（起点の隅は、その模様に効くときだけ出す。fieldShown）
+const PATTERN_FIELDS: readonly StyleField[] = ["pattern", "color", "corner"]
 const FIELDS: Readonly<Record<string, readonly StyleField[]>> = {
   [TEXT_FRAME.id]: TEXT_FIELDS,
   [CALLOUT.id]: CALLOUT_FIELDS,
@@ -139,10 +140,8 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
     <span key={field} className={styles.field} title={t("Outline form")}>
       {TEXT_BOX_FORMS.map(form => (
-        <button
+        <StandBarButton
           key={form}
-          type="button"
-          className={styles.button}
           aria-label={t(FORM_TITLES[form])}
           title={t(FORM_TITLES[form])}
           aria-pressed={shown && now === form}
@@ -150,7 +149,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
           onClick={() => change(form)}
         >
           <FormIcon form={form} />
-        </button>
+        </StandBarButton>
       ))}
     </span>
   )
@@ -172,7 +171,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   if (fields.length === 0) return null
   return (
     <>
-      <span className={styles.divider} aria-hidden="true" />
+      <StandBarDivider />
       {fields.map(field => {
         switch (field) {
           case "text-color":
@@ -258,10 +257,8 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
             )
           case "dashed":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Dashed")}
                 title={t("Dashed")}
                 aria-pressed={str("dash") === "dashed"}
@@ -269,14 +266,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ dash: str("dash") === "dashed" ? null : "dashed" })}
               >
                 {DASHED_ICON}
-              </button>
+              </StandBarButton>
             )
           case "arrow":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Arrow")}
                 title={t("Arrow")}
                 aria-pressed={str("endHead") === "arrow"}
@@ -284,16 +279,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ endHead: str("endHead") === "arrow" ? null : "arrow" })}
               >
                 {ARROW_ICON}
-              </button>
+              </StandBarButton>
             )
           case "arrow-heads":
             return (
               <span key={field} className={styles.field} title={t("Arrowheads")}>
                 {ARROW_HEADS.map(heads => (
-                  <button
+                  <StandBarButton
                     key={heads}
-                    type="button"
-                    className={styles.button}
                     aria-label={t(HEADS_TITLES[heads])}
                     title={t(HEADS_TITLES[heads])}
                     aria-pressed={(str("heads") ?? "tip") === heads}
@@ -301,16 +294,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                     onClick={() => change({ heads: heads === "tip" ? null : heads })}
                   >
                     {HEADS_MARKS[heads]}
-                  </button>
+                  </StandBarButton>
                 ))}
               </span>
             )
           case "tail-fixed":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Fix the callout's tail")}
                 title={t("Fix the callout's tail")}
                 aria-pressed={subject.props.tailFixed === true}
@@ -318,7 +309,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ tailFixed: subject.props.tailFixed === true ? null : true })}
               >
                 {TAIL_PIN_ICON}
-              </button>
+              </StandBarButton>
             )
           case "pattern":
             return (
@@ -329,25 +320,6 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                   disabled={!set.enabled}
                   onPick={id => change({ pattern: id === PATTERN_DOTS.id ? null : id })}
                 />
-              </span>
-            )
-          case "density":
-            return (
-              <span key={field} className={styles.field} title={t("Density")}>
-                {DENSITIES.map(d => (
-                  <button
-                    key={d}
-                    type="button"
-                    className={styles.button}
-                    aria-label={t(DENSITY_TITLES[d])}
-                    title={t(DENSITY_TITLES[d])}
-                    aria-pressed={(str("density") ?? "normal") === d}
-                    disabled={!set.enabled}
-                    onClick={() => change({ density: d === "normal" ? null : d })}
-                  >
-                    {t(DENSITY_TITLES[d])}
-                  </button>
-                ))}
               </span>
             )
           case "corner":
@@ -379,16 +351,15 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
 
 type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
 
-// 選んだ物 subject に、入力Form field を出すか: 模様の密度と起点の隅は、その模様に効くときだけ（知らない模様には出さない）
+// 選んだ物 subject に、入力Form field を出すか: 模様の起点の隅は、その模様に効くときだけ（知らない模様には出さない）
 const fieldShown = (catalog: CoreCatalog, subject: StyleSubject, field: StyleField): boolean => {
-  if (subject.item !== PATTERN_SHAPE.id || (field !== "density" && field !== "corner")) return true
+  if (subject.item !== PATTERN_SHAPE.id || field !== "corner") return true
   const pattern = subject.props.pattern
   const data = patternDataOf(catalog, typeof pattern === "string" ? pattern : undefined)
   return data !== undefined && patternFieldApplies(data, field)
 }
 
-// 密度と起点の隅の名前
-const DENSITY_TITLES = { sparse: "Sparse", normal: "Normal", dense: "Dense" } as const
+// 起点の隅の名前
 const CORNER_TITLES = {
   "top-left": "Top left",
   "top-right": "Top right",

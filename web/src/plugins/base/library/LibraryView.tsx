@@ -73,13 +73,16 @@ import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
 import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
+import { LIBRARY_ROW_HANDLERS, type LibraryRowHandlers } from "./ShownRowsList"
 import { LIBRARY_SCREEN } from "./screen"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
+import type { Arrival } from "./shown-list-rows"
 import {
   FOLLOW_OFF,
   LIBRARY_FOLDER,
   LIBRARY_FOLLOW_OFF,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_TREE_WIDTH,
@@ -91,6 +94,7 @@ import {
   openedFolderOf,
   openedShownOf,
   pathTo,
+  shownFolderOf,
   tabStopOf,
   topIdsOf,
   treeCurrentOf,
@@ -168,7 +172,13 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
-  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, opened, libraryShown.desks)))
+  // 映す行の一覧を出したままにしているシステムフォルダ（LIBRARY_LIST_KEPT）と、中身の一覧に出すフォルダ
+  const listedState = usePluginState(kit, LIBRARY_LIST_KEPT)
+  const setListed = useSetPluginState(kit, LIBRARY_LIST_KEPT)
+  const resetListed = useResetPluginState(kit, LIBRARY_LIST_KEPT)
+  const listed = listedState === NO_STATE ? undefined : listedState
+  const shownFolder = useMatomezuState(s => shownFolderOf(s.folders, value, listed, libraryShown))
+  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, shownFolder, libraryShown.desks)))
   // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダ
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥の道具で囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
@@ -178,16 +188,16 @@ export function LibraryView({ className }: { className?: string } = {}) {
     { name: kit.name("library-view"), content: openedShown },
   )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
-  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[opened]))
+  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
-  const path = useMatomezuState(useShallow(s => pathTo(s.folders, opened, libraryShown)))
+  const path = useMatomezuState(useShallow(s => pathTo(s.folders, shownFolder, libraryShown)))
   const catalog = useCatalog().core
   // 道具の行（作るボタンと元に戻す・やり直す）を出すか: ゴミ箱・読めない物のフォルダと、物を置かせないシステムフォルダでは、行を丸ごと隠す
-  const showsTools = opened !== TRASH_ID && opened !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
+  const showsTools = shownFolder !== TRASH_ID && shownFolder !== UNREADABLE_ID && !holdsNothing(catalog, openedMark)
   const titles = useMatomezuState(
     useShallow(s => path.map(id => folderTitleOf(s, id, namingOf(catalog, s.settings), libraryShown))),
   )
-  const rows = useRowsIn(opened)
+  const rows = useRowsIn(shownFolder)
   const unreadableShown = useUserSetting(SHOW_UNREADABLE_FOLDER.id) === true
   // 読めない物のフォルダの直下の物の数（在る間は、設定がオフでも、ツリーの下に出して開けるようにする）
   const unreadableCount = useMatomezuState(s => s.unreadableFolder.length)
@@ -213,10 +223,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
 
   // 新しいブック・フォルダを作る先（開いているのがブック・バインダなら、それを入れているフォルダ。ゴミ箱なら無い）
   // 作業机とその下では、ワークルームのフォルダが作る先（作れないので、ボタンは押せない）
-  const pageInto = useMatomezuState(s => holderForNewPage(s.folders, createdIn(s.folders, opened)))
-  const bookNew = useCommand(LIBRARY_BOOK_NEW.id, { folder: opened })
-  const folderNew = useCommand(LIBRARY_FOLDER_NEW.id, { folder: opened })
-  const pageNew = useCommand(LIBRARY_PAGE_NEW.id, { folder: opened })
+  const pageInto = useMatomezuState(s => holderForNewPage(s.folders, createdIn(s.folders, shownFolder)))
+  const bookNew = useCommand(LIBRARY_BOOK_NEW.id, { folder: shownFolder })
+  const folderNew = useCommand(LIBRARY_FOLDER_NEW.id, { folder: shownFolder })
+  const pageNew = useCommand(LIBRARY_PAGE_NEW.id, { folder: shownFolder })
   const addPageMenu = useToggledMenu(LIBRARY_ADD_PAGE_MENU)
   const addPage = useRef<HTMLSpanElement>(null)
   const unfolded = usePluginState(kit, LIBRARY_UNFOLDED)
@@ -251,6 +261,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // フォルダの中へ入る（ツリーのフォルダの行・パンくず）: 検索していればやめ、中身の一覧にその中身を出す
   const enter = (folder: string) => {
     if (query !== undefined) resetQuery()
+    if (listed !== undefined) resetListed()
     arrive({ id: folder, holder: folder, holds: true }, unfoldable(folder, true))
   }
   // 読めない物のフォルダを開く（ツリーの下の ⚠ の行）: 選んでいる行も外す
@@ -336,6 +347,21 @@ export function LibraryView({ className }: { className?: string } = {}) {
     open: row => openEntry({ entry: row.id }),
     tabbable: treeStop,
   }
+  // 中身の代わりに出すビューの映す行の一覧（ShownRowsList）の行の扱い: 書庫の検索の結果と同じ。行を押してフォルダの木で移っても、一覧は出したまま
+  const revealListed = (to: Arrival) => {
+    if (listed !== shownFolder) setListed(shownFolder)
+    arrive(to, unfoldable(to.id, to.holds))
+    setReveals(n => n + 1)
+  }
+  const rowHandlers: LibraryRowHandlers = {
+    current,
+    reveal: revealListed,
+    open: handlers.open,
+    menu: (e, row) => {
+      revealListed({ id: row.id, holder: row.holder, holds: holdsRows(row) })
+      handlers.menu(e, row)
+    },
+  }
   // キーで選ぶ行が変わったら、焦点もその行へ移す（ツリー・検索の結果の中に焦点があればツリーの今いる行へ、中身の一覧の中に在れば選んでいる行へ。
   // 行の外（余白）に焦点が在っても、その側の行へ移す）。行のボタンは、入っている所の範囲を自分で名乗る
   useEffect(() => {
@@ -367,7 +393,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     )
     row?.scrollIntoView({ block: "nearest" })
   }, [current, reveals])
-  const here = nameOf({ id: opened, title: titles[titles.length - 1] ?? NO_TITLE })
+  const here = nameOf({ id: shownFolder, title: titles[titles.length - 1] ?? NO_TITLE })
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
   return (
     <div
@@ -398,7 +424,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
               onSubmit={e => {
                 e.preventDefault()
                 if (searchWord(typed) === NO_SEARCH) resetQuery()
-                else setQuery(typed.trim())
+                else {
+                  setQuery(typed.trim())
+                  if (listed !== undefined) resetListed()
+                }
               }}
             >
               <TextField
@@ -472,7 +501,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                     <button
                       type="button"
                       className={styles.crumb}
-                      aria-current={id === opened ? "true" : undefined}
+                      aria-current={id === shownFolder ? "true" : undefined}
                       onClick={() => enter(id)}
                     >
                       {nameOf({ id, title: titles[i] ?? NO_TITLE })}
@@ -485,7 +514,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
                   {bookNew.shown && (
-                    <ActionButton raised disabled={!bookNew.enabled} onClick={() => bookNew.run({ folder: opened })}>
+                    <ActionButton
+                      raised
+                      disabled={!bookNew.enabled}
+                      onClick={() => bookNew.run({ folder: shownFolder })}
+                    >
                       <span className={styles.create}>
                         <RowIcon row={{ kind: "book", type: NO_TYPE }} className={styles.icon} />
                         {t("Create book")}
@@ -496,7 +529,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                     <ActionButton
                       raised
                       disabled={!folderNew.enabled}
-                      onClick={() => folderNew.run({ folder: opened })}
+                      onClick={() => folderNew.run({ folder: shownFolder })}
                     >
                       <span className={styles.create}>
                         <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
@@ -526,16 +559,20 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 </div>
               )}
               {FolderView !== NO_KIND_VIEW ? (
-                <FolderView />
-              ) : opened === TRASH_ID ? (
+                <LIBRARY_ROW_HANDLERS.Provider value={rowHandlers}>
+                  <FolderView />
+                </LIBRARY_ROW_HANDLERS.Provider>
+              ) : shownFolder === TRASH_ID ? (
                 <TrashView picked={picked} onPick={setPicked} />
-              ) : opened === UNREADABLE_ID ? (
+              ) : shownFolder === UNREADABLE_ID ? (
                 <UnreadableView picked={picked} onPick={setPicked} />
               ) : rows.length === 0 ? (
                 <p
                   className={styles.blank}
-                  {...fileDrop.on(opened)}
-                  onContextMenu={e => openFolderMenu(e, { folder: opened, pressed: { x: e.clientX, y: e.clientY } })}
+                  {...fileDrop.on(shownFolder)}
+                  onContextMenu={e =>
+                    openFolderMenu(e, { folder: shownFolder, pressed: { x: e.clientX, y: e.clientY } })
+                  }
                 >
                   {t("Nothing inside")}
                 </p>
@@ -543,8 +580,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 <ul
                   className={styles.contents}
                   aria-label={t("Contents of {name}", { name: here })}
-                  {...fileDrop.on(opened)}
-                  onContextMenu={e => openFolderMenu(e, { folder: opened, pressed: { x: e.clientX, y: e.clientY } })}
+                  {...fileDrop.on(shownFolder)}
+                  onContextMenu={e =>
+                    openFolderMenu(e, { folder: shownFolder, pressed: { x: e.clientX, y: e.clientY } })
+                  }
                   // ドラッグのあとの click は、useLibraryDrag が止める
                   {...pick.list}
                   ref={contentsRef}
@@ -554,7 +593,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                       key={row.id}
                       row={row}
                       pressProps={pick.row(row.id)}
-                      holder={opened}
+                      holder={shownFolder}
                       drag={drag}
                       files={fileDrop.on}
                       onOpen={() => handlers.open(row)}
@@ -638,7 +677,7 @@ function ContentEntry({
             onContextMenu={shownRow ? undefined : onMenu}
           >
             <RowIcon row={row} className={styles.bigIcon} />
-            <span className={row.readable ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
+            <span className={row.readable && !row.away ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
               {nameOf(row)}
             </span>
             {!row.readable && <span className={styles.note}>{t("Cannot be read")}</span>}
@@ -723,7 +762,7 @@ function TreeNode({
                 <RowIcon row={row} className={styles.icon} open={open} />
               )}
               <OneLineText
-                className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                className={row.readable && !row.away ? styles.label : `${styles.label} ${styles.unreadable}`}
                 text={name}
               />
               {noted !== undefined && <BookNoteDot book={noted} />}

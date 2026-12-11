@@ -18,7 +18,14 @@ const tile = (name: string) => {
   if (!(panel instanceof HTMLElement)) throw new Error("no user panel")
   return within(panel).getByRole("button", { name, hidden: true })
 }
-const keyOf = (name: string) => tile(name).parentElement?.querySelector("kbd")?.textContent
+// 乗せて出した吹き出し（body の最後に描く）に添えたキー
+const keyOf = (name: string) => {
+  const target = tile(name)
+  fireEvent.pointerEnter(target)
+  const key = document.body.lastElementChild?.querySelector("kbd")?.textContent
+  fireEvent.pointerLeave(target)
+  return key
+}
 
 test("郵便箱・書庫・プロジェクトのボタンの吹き出しに M・B・P が出る（横断検索には足さない）", () => {
   renderCenter()
