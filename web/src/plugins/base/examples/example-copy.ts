@@ -35,7 +35,7 @@ export const EXAMPLE_COPY = kit.defineAction({
     const example = examplesOf(ctx.catalog).find(e => e.def.id === args.example)
     if (!example) return { declined: `example: there is no example ${idInText(args.example)}` }
     const { id: _id, ...content } = examplePage(ctx.catalog, example, ctx.lang)
-    const renewed = renewedIds(examplePage(ctx.catalog, example, ctx.lang), content, ctx.newId)
+    const renewed = renewedIds(ctx.catalog, examplePage(ctx.catalog, example, ctx.lang), content, ctx.newId)
     // 日付フォルダの id は、ページ（とバインダ）の id の後に、いつも引く（日付フォルダがもう在っても、振る id の順が変わらない）
     const id = ctx.newId()
     const grouped = ctx.catalog.pageTypes.get(example.type)?.grouping === "binder"

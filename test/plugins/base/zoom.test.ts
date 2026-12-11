@@ -1,4 +1,4 @@
-// base の拡大縮小のコマンド（zoom-in・zoom-out・zoom-reset・zoom-fit）と、倍率の範囲
+// base の拡大縮小のコマンド（zoom-in・zoom-out・zoom-reset・zoom-fit）と、倍率の範囲・手の計算（zoom/wheel.ts）
 
 import { expect, test } from "bun:test"
 import { MARGIN } from "../../../web/src/core/viewport"
@@ -6,6 +6,7 @@ import { screenOf } from "../../../web/src/core/window"
 import { roomOf } from "../../../web/src/plugins/base/place/grow"
 import { startOf } from "../../../web/src/plugins/base/print-preview/entry-sheets"
 import { stepZoom, wheelZoom, ZOOM_MAX, ZOOM_MIN } from "../../../web/src/plugins/base/zoom"
+import { isZoomWheel, nextZoomStep } from "../../../web/src/plugins/base/zoom/wheel"
 import type { CommandId } from "../../../web/src/store/commands"
 import { isEnabled } from "../../../web/src/store/commands"
 import { drawingPage, TREE, testPage } from "../../lineup"
@@ -65,6 +66,13 @@ test("ページ全体を収めると、紙が表示領域に入る倍率にし�
   actions.resizeStage("s1", { w: 120, h: 90 })
   actions.command("s1", "@matomezu/base:zoom-fit")
   expect(stage().zoom).toBe(ZOOM_MIN)
+})
+
+test("倍率を自前で持つビューに出す手の計算: Ctrl でも Cmd（Meta）でも倍率を変えるホイールで、ボタンの刻みは範囲を持たない", () => {
+  expect(isZoomWheel({ ctrlKey: false, metaKey: true })).toBe(true)
+  expect(isZoomWheel({ ctrlKey: true, metaKey: false })).toBe(true)
+  expect(isZoomWheel({ ctrlKey: false, metaKey: false })).toBe(false)
+  expect(nextZoomStep(ZOOM_MAX, 1)).toBeCloseTo(ZOOM_MAX + 0.1)
 })
 
 test("Ctrl+ホイールのコマンドは、回した量を今の倍率に重ねる（続けて回すと重なる）。範囲の外へは出ない", () => {

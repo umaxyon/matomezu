@@ -7,6 +7,7 @@ import { alignedEndsOf, type DrawnLine, routeInputOf } from "./drawn"
 import { leftNormalAt, nearestAt, pointAt } from "./geom"
 import type { Head } from "./heads"
 import type { LineRoute } from "./line"
+import { partKey } from "./part-ends"
 import { areaOn, endOnProps, type PlacedLine } from "./placed"
 import { fixedAts, perimeterAt } from "./route-ends"
 import { simplifyVia } from "./route-shape"
@@ -33,9 +34,10 @@ export function viaDragged(
   const props = { ...line.props }
   // 固定する位置は、描いた範囲（ピクトか形の全体）のふちの割合なので、描いた所も書く
   if (!props.via) {
-    if (props.exitAt === undefined)
+    // 接点パートにつないだ端は、接点パートで決まる（位置を書かない）
+    if (props.exitAt === undefined && props.exitPart === undefined)
       Object.assign(props, { exitAt: perimeterAt(a, drawn.points[0] as Point) }, endOnProps(drawn.on.exit, undefined))
-    if (props.enterAt === undefined)
+    if (props.enterAt === undefined && props.enterPart === undefined)
       Object.assign(
         props,
         { enterAt: perimeterAt(b, drawn.points[drawn.points.length - 1] as Point) },
@@ -87,7 +89,9 @@ export function endDragged(
   // 動かした端は、描いた範囲（ピクトか形の全体）のまま、そのふちの割合で固定する
   const fixed =
     end === "exit" ? { exitAt: value, ...endOnProps(on, undefined) } : { enterAt: value, ...endOnProps(undefined, on) }
-  return { props: { ...line.props, ...fixed }, snap }
+  // ふちに沿って動かした端は、接点パートから外れる
+  const { [partKey(end)]: _part, ...rest } = line.props
+  return { props: { ...rest, ...fixed }, snap }
 }
 
 // 形 own につながるほかの線の端のうち、道 path の上にあって、点 p から SNAP_DISTANCE 以内の一番近いもの

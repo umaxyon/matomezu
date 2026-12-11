@@ -177,13 +177,14 @@ test("チケットカードの右クリックで、見ていない物（プロ�
   await expect(inside).toHaveCount(0)
 })
 
-test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
+test("題の帯: チケット追加と歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
   await addStory(page, project.id, "決済")
   const story = (await storyNamed(page, "決済"))!
   const head = board.locator("h3").first()
+  const add = board.getByRole("button", { name: "チケット追加" })
   const gear = board.getByRole("button", { name: "プロジェクト設定" })
   const badge = board.locator("[data-board-switch]")
   const current = badge.locator("[data-board-name]")
@@ -195,14 +196,17 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await expect(head).toHaveText(project.name)
   await expect(current).toHaveText("ストーリーマップ")
   await expect(toMap).toHaveCount(0)
-  const [h, g, b, band] = await Promise.all([
+  const [h, a, g, b, band] = await Promise.all([
     head.boundingBox(),
+    add.boundingBox(),
     gear.boundingBox(),
     badge.boundingBox(),
     head.locator("xpath=../..").boundingBox(),
   ])
-  expect(g!.x).toBeGreaterThan(h!.x + h!.width)
-  expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
+  expect(a!.x).toBeGreaterThan(h!.x + h!.width)
+  expect(a!.x - (h!.x + h!.width)).toBeLessThan(20)
+  expect(g!.x).toBeGreaterThan(a!.x + a!.width)
+  expect(g!.x - (a!.x + a!.width)).toBeLessThan(20)
   expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
   await expect(board.getByRole("button", { name: "ストーリーの地図に戻る" })).toHaveCount(0)
 
@@ -381,7 +385,7 @@ test("ストーリーの地図の下の帯の［全体を見せる］で、全�
   }
 })
 
-test("ストーリーの地図: Ctrl+ホイールで倍率が変わり、空いた所のドラッグで面がずれ、空いた所を押すだけなら選びが外れる", async ({
+test("ストーリーの地図: Ctrl（Mac は Cmd）+ホイールでポインタの下を動かさずに倍率が変わり、空いた所のドラッグで面がずれ、空いた所を押すだけなら選びが外れる", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
@@ -394,15 +398,21 @@ test("ストーリーの地図: Ctrl+ホイールで倍率が変わり、空い�
   const pct = map.locator('[aria-live="polite"]')
   await expect(pct).toHaveText("100%")
 
-  // 空いた所（窓の右下の近く。カードは左上の目）の上で、Ctrl を押しながらホイールを上へ回すと 1 刻み大きく
+  // カードの真ん中で、Cmd（Meta）を押しながらホイールを上へ回すと、回した量に合わせて大きくなり、ポインタの下のカードの点は動かない
   await stillBox(viewport)
   const v = (await viewport.boundingBox())!
   const empty = { x: v.x + v.width - 40, y: v.y + v.height - 40 }
-  await page.mouse.move(empty.x, empty.y)
-  await page.keyboard.down("Control")
+  const c0 = (await cardA.boundingBox())!
+  const at = { x: c0.x + c0.width / 2, y: c0.y + c0.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.down("Meta")
   await page.mouse.wheel(0, -100)
-  await page.keyboard.up("Control")
-  await expect(pct).toHaveText("110%")
+  await page.keyboard.up("Meta")
+  await expect(pct).toHaveText("116%")
+  await stillBox(cardA)
+  const c1 = (await cardA.boundingBox())!
+  expect(Math.abs(c1.x + c1.width / 2 - at.x)).toBeLessThan(2)
+  expect(Math.abs(c1.y + c1.height / 2 - at.y)).toBeLessThan(2)
 
   // 空いた所を押して引くと、引いた分だけ面がずれる（窓のスクロールが逆に進む）
   const scroll = () => viewport.evaluate(el => ({ left: el.scrollLeft, top: el.scrollTop }))

@@ -3,7 +3,7 @@ import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAP
 import { SYSTEM_EXAMPLE, USECASE_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
-// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・シェイプ・星の段階評価（形とシェイプと星の段階評価はシェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・クラスの箱とテーブルの箱・シェイプ・星の段階評価（形・クラスとテーブルの箱・シェイプ・星の段階評価はシェイプパネルに並ぶ）、線
 const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
@@ -17,6 +17,8 @@ const ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
+  "@matomezu/class-er:shape-class",
+  "@matomezu/class-er:shape-table",
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
   "@matomezu/rating:shape-rating",
   "@matomezu/scrap:shape-scrap-box",
@@ -56,7 +58,7 @@ export const DRAWING = kit.definePageType({
   version: 1,
   title: "Drawing",
   examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE],
-  duplicatesPages: true, // 中の id を指す項目は、線の両端（写しが付け替える）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
+  duplicatesPages: true, // 中の id を指す項目は、線の両端と接点パート（写しが付け替える。つなぐものの idProps）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
   grouping: "none",
   grow: { choices: ["right-down", "right", "down", "all"] }, // 可変ページの増やす向き（base の拡張ポイント）
   paper: {

@@ -25,7 +25,9 @@ const (
 	EventTool    Event = "tool"    // ツールを使った（許可の問いが済んだ）
 	EventAsk     Event = "ask"     // 利用者に許可を求めた
 	EventIdle    Event = "idle"    // ターンが終わった・割り込まれた
-	EventOther   Event = "other"   // ターンの様子を変えない（コンテキストの圧縮など）
+	EventOther   Event = "other"   // ターンの様子を変えない（ツールの前など）
+	// EventCompacted は、会話のコンパクトが済んだ（ターンの様子は変えない。Gate.Compactions を数える）
+	EventCompacted Event = "compacted"
 )
 
 // Quiet は、利用者が最後にキーを押してから、貼り付けるまでに置く間
@@ -41,6 +43,8 @@ type Gate struct {
 	LastKey time.Time // 利用者が最後にキーを押した時
 	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
 	Turns   int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	// Compactions は、会話のコンパクトが済んだ知らせ（EventCompacted）の数（打った会話のコンパクトのコマンドが済んだかを、増えたかで見る）
+	Compactions int
 }
 
 // Verdict は、打ってよいかの答え
@@ -57,8 +61,11 @@ func (g *Gate) Note(event Event, session string) {
 	if session != "" {
 		g.Session, g.Fresh = session, false
 	}
-	if event == EventTurn {
+	switch event {
+	case EventTurn:
 		g.Turns++
+	case EventCompacted:
+		g.Compactions++
 	}
 	switch event {
 	case EventTurn, EventTool:

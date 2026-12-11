@@ -228,12 +228,17 @@ export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
   refreshRequest?: T extends SubjectId | "library" ? RefreshRequest : never
 }
 
-// リフレッシュリクエスト: 行った AI の会話を、このターンの終わりに空にする頼み。text は、空にしたあとの新しい会話に打つ英語の文。
+// リフレッシュリクエスト: 行った AI の会話のクリアか会話のコンパクトを、このターンの終わりに頼む物。
+// 会話のクリアの text は、空にしたあとの新しい会話に打つ英語の文。会話のコンパクトは文を持たない（コンパクトのあとは、常駐が参加を伝える文を渡し直す）。
 // 返せるのは、アクターがワークルームに入っている AI のときだけで、1 つのアクションバルクに 1 つまで。
-// 常駐は、アクションバルクが通ったときだけ行った参加者に覚え、AI のプログラムの部品が訊いたときに渡す（空にできると名乗っていない参加者なら、バルクごと断る）
-export interface RefreshRequest {
-  text: string
-}
+// 常駐は、アクションバルクが通ったときだけ行った参加者に覚え、AI のプログラムの部品が訊いたときに渡す（そのやり方を名乗っていない参加者なら、バルクごと断る）
+export type RefreshRequest = { mode: typeof REFRESH_CLEAR; text: string } | { mode: typeof REFRESH_COMPACT }
+
+// リフレッシュリクエストのやり方（会話のクリア・会話のコンパクト）。常駐の aiwire.RefreshClear・RefreshCompact と同じ値
+export const REFRESH_CLEAR = "clear"
+export const REFRESH_COMPACT = "compact"
+export const REFRESH_MODES = [REFRESH_CLEAR, REFRESH_COMPACT] as const
+export type RefreshMode = (typeof REFRESH_MODES)[number]
 
 // run が断るときに、断った理由を添える値。declined は AI への説明に載る英語の文（ぶつかった相手や、代わりに入る所など。画面には出さない）。
 // kind は断りの種類（プラグインの id の名前空間を付けた名前。土台の種類 title-taken など（TITLE_TAKEN）は名前空間を付けない）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）

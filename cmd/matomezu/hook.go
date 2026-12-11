@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -85,6 +86,7 @@ type hookInput struct {
 	TranscriptPath string          `json:"transcript_path"`
 	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
 	Model          string          `json:"model"`            // SessionStart のモデル
+	Source         string          `json:"source"`           // SessionStart の、会話が始まった訳（compact は会話のコンパクトのあと。sourceCompact）
 	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
 	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
@@ -99,8 +101,8 @@ type hookInput struct {
 	Rename func(dir, name string) `json:"-"`
 	// Thread は、プロセス id host の AI のプログラムがセッション session で動いているときの、チャットスレッドの id（その AI の事情で読む。nil か空なら送らない）
 	Thread func(host, session string) string `json:"-"`
-	// Refreshable は、AI のプログラムが会話を空にできる（プラグインの部品がリフレッシュリクエストを受けて空にする。話しかけに添えて名乗る）
-	Refreshable bool `json:"-"`
+	// RefreshModes は、AI のプログラムの部品ができるリフレッシュリクエストのやり方（話しかけに添えて名乗る。会話のクリアができれば、古い常駐のため refreshable も添える）
+	RefreshModes []string `json:"-"`
 	// Update は、会話が読み込んだ AI ごとの部品が、今入っている物より古いかの知らせ（話しかけに添える。分からない・古くないなら Fix が空）
 	Update updateReport `json:"-"`
 	// PartMismatch は、AI ごとの部品が、それを動かすこの matomezu より新しい事（話しかけに添える。常駐が受けなければ、フックが自分で AI に伝える。新しくなければ nil）
@@ -237,8 +239,9 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 	if thread != "" {
 		first["chatThread"] = thread
 	}
-	if hook.Refreshable {
-		first["refreshable"] = true
+	if len(hook.RefreshModes) > 0 {
+		first["refreshModes"] = hook.RefreshModes
+		first["refreshable"] = slices.Contains(hook.RefreshModes, aiwire.RefreshClear)
 	}
 	if hook.JoinedMax > 0 {
 		first["joinedMax"] = hook.JoinedMax

@@ -1,4 +1,4 @@
-// データのグラフの計算: 目盛り・軸の合わせ方・項目の並べ方と飛ばし方・棒と折れ線・円・散布図の寸法・ダイアログの軸の下書き・動き
+// データのグラフの計算: 目盛り・軸の合わせ方・項目の並べ方と飛ばし方・棒と折れ線・円・散布図・レーダーの寸法・ダイアログの軸の下書き・動き
 import { expect, test } from "bun:test"
 import { AREA_LOOK, areasOf, CONTENT_MIN } from "../../../../web/src/plugins/page-types/data/chart/areas"
 import { drawnAxes } from "../../../../web/src/plugins/page-types/data/chart/axes"
@@ -22,9 +22,16 @@ import {
 import { type ChartProps, ChartPropsSchema } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/plugins/page-types/data/chart/motion"
 import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/page-types/data/chart/pie"
+import { radarLayout } from "../../../../web/src/plugins/page-types/data/chart/radar"
 import { formatNumber, niceTicks } from "../../../../web/src/plugins/page-types/data/chart/scale"
 import { scatterLayout } from "../../../../web/src/plugins/page-types/data/chart/scatter"
-import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/page-types/data/chart/tips"
+import {
+  cartesianTip,
+  pieTip,
+  radarTip,
+  scatterTip,
+  seriesNames,
+} from "../../../../web/src/plugins/page-types/data/chart/tips"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const props = (p: Record<string, unknown>): ChartProps => ChartPropsSchema.parse(p)
@@ -293,7 +300,13 @@ test("動き方はテーマキーの言葉から選び、知らない言葉な�
     "data-motion-line": "sweep", // 折れ線には無い動き
     "data-motion-dot": "pop",
   }
-  expect(chartMotions(name => tokens[name] ?? "")).toEqual({ bar: "fade", line: "none", dot: "pop", pie: "none" })
+  expect(chartMotions(name => tokens[name] ?? "")).toEqual({
+    bar: "fade",
+    line: "none",
+    dot: "pop",
+    pie: "none",
+    radar: "none",
+  })
   expect(cssPx(" 6px", 4)).toBe(6)
   expect(cssPx("", 4)).toBe(4)
   expect(cssPx("6em", 4)).toBe(4) // px の長さでなければ既定（台帳アセンブルで W015）
@@ -317,4 +330,52 @@ test("棒の形は、値の先の角だけを丸め（根元は四角）、正�
   expect(barPath(bar, false, 60, 100).startsWith("M10,60V35")).toBe(true)
   expect(barPath({ ...bar, w: 0 }, false, 60, 8)).toBe("")
   expect(barPath({ ...bar, h: 0 }, true, 10, 8)).toBe("")
+})
+
+test("レーダーは行 1 つが軸 1 本で、12 時から右回りに並ぶ。真ん中は一番下の目盛りで、行が 3〜6 でなければ描かない", () => {
+  const radar = props({ view: "radar", x: "m", series: [{ column: "s" }, { column: "g" }] })
+  const size = { w: 300, h: 300 }
+  const rd = radarLayout(TABLE, radar, size)!
+  if (!rd.ok) throw new Error("描けるはず")
+  const { center, r } = rd
+  // 1 本目の軸は 12 時、2 本目は右下
+  expect(rd.spokes[0]!.end.x).toBeCloseTo(center.x)
+  expect(rd.spokes[0]!.end.y).toBeCloseTo(center.y - r)
+  expect(rd.spokes[1]!.end.x).toBeGreaterThan(center.x)
+  expect(rd.spokes[1]!.end.y).toBeGreaterThan(center.y)
+  expect(rd.spokes.map(s => s.anchor)).toEqual(["middle", "start", "end"])
+  // 目盛りは 0 から。0 は真ん中なので多角形の網は 1 つ少ない
+  expect(rd.ticks[0]).toMatchObject({ text: "0", x: center.x, y: center.y })
+  expect(rd.rings.length).toBe(rd.ticks.length - 1)
+  expect(rd.areas.map(a => a.series)).toEqual([0, 1])
+  expect(rd.legend.length).toBe(2)
+  expect(radarTip(rd, "r2", seriesNames(TABLE, radar))).toEqual({
+    title: "2月",
+    lines: [
+      { color: 0, name: "売上", value: "30" },
+      { color: 1, name: "目標", value: "20" },
+    ],
+  })
+  // 負の数があれば、真ん中はそれより下の目盛り
+  const neg = { ...TABLE, rows: TABLE.rows.map((row, i) => (i === 0 ? { ...row, cells: ["1月", -12, 15] } : row)) }
+  const low = radarLayout(neg, radar, size)!
+  if (!low.ok) throw new Error("描けるはず")
+  expect(Number(low.ticks[0]!.text)).toBeLessThanOrEqual(-12)
+  // -12 の頂点は真ん中より外、0 の目盛りより内
+  const zero = low.ticks.find(tk => tk.text === "0")!
+  const v = low.areas[0]!.points[0]!
+  expect(v.y).toBeLessThan(low.center.y)
+  expect(v.y).toBeGreaterThan(zero.y)
+  // 行の数の境目: 2・7 は描かず、3・6 は描く
+  const rowsOf = (n: number): Table => ({
+    ...TABLE,
+    rows: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, cells: [`${i}`, i + 1, i] })),
+  })
+  expect(radarLayout(rowsOf(2), radar, size)).toEqual({ ok: false, problem: "rows" })
+  expect(radarLayout(rowsOf(3), radar, size)?.ok).toBe(true)
+  const six = radarLayout(rowsOf(6), radar, size)!
+  expect(six.ok && six.spokes.length).toBe(6)
+  expect(radarLayout(rowsOf(7), radar, size)).toEqual({ ok: false, problem: "rows" })
+  // 軸が無ければ null
+  expect(radarLayout(TABLE, props({ view: "radar" }), size)).toBeNull()
 })

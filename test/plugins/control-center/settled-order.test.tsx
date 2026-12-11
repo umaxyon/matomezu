@@ -32,7 +32,7 @@ const row = (id: string, state: WorkroomRow["state"], requestedAt?: string): Wor
   requestedAt: requestedAt ?? NOT_REQUESTED,
   activity: "unknown",
   contextUse: NO_CONTEXT_USE,
-  refreshable: false,
+  refreshModes: [],
   pendingUpdate: "none",
   stalled: false,
   waitingWakes: 0,

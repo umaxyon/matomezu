@@ -12,6 +12,7 @@ import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { storyLabel } from "./label"
 import { cellKey, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
 
 export const STORY_NAME_MAX = 30
@@ -50,8 +51,7 @@ const STORY_RECORD = z.strictObject({
   updatedAt: z.string(),
 })
 
-// ストーリーの番号の見せ方: ストーリープレフィクスに、番号を 2 桁に 0 で埋めてつなぐ。例 S01
-export const storyLabel = (prefix: string, number: number): string => `${prefix}${String(number).padStart(2, "0")}`
+export { storyLabel }
 
 // ストーリー s の番号の見せ方（record でプロジェクトが読めなければプレフィクス無し。チケットの aiBrief も使う）
 export function storyLabelIn(

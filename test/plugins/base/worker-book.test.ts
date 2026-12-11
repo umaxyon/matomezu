@@ -309,14 +309,14 @@ describe("会話をリフレッシュする（refresh-request）", () => {
     ...extra,
   })
   // r2 の AI が行う。r2 の引継ぎ対象チケットは r1 の作業（gone なら r1 のレコードが無い）
-  const ask = (r2: object, opts: { gone?: boolean; actor?: Actor } = {}) =>
+  const ask = (r2: object, opts: { gone?: boolean; actor?: Actor; args?: object } = {}) =>
     performIn(
       {
         ...yardWorld(),
         records: { [WORKROOM.id]: { ...(opts.gone ? {} : { r1: room("r1") }), r2: room("r2", r2) } } as never,
       },
       "@matomezu/base:refresh-request",
-      {},
+      opts.args ?? {},
       undefined,
       yardCtx(opts.actor ?? { kind: "ai", workroom: { id: "r2" } }),
     )
@@ -343,18 +343,27 @@ describe("会話をリフレッシュする（refresh-request）", () => {
       expect((done.changes?.folders as Record<string, unknown> | undefined)?.b1).toBeUndefined()
       expect(done.result).toEqual({})
       expect((done.records ?? []).map(r => r.record)).toEqual(c.records)
-      const text = done.refreshRequest?.text ?? ""
+      const refresh = done.refreshRequest
+      const text = refresh?.mode === "clear" ? refresh.text : ""
       expect(text).toContain("(workroom r2の部屋)")
       expect(text).toContain('read_folder with folder "my-workdesk"')
       expect([text.includes("and start your current work:"), text.includes("given again")]).toEqual([c.start, c.wait])
     }
   })
 
+  test("やり方 compact なら、文を持たない会話のコンパクトのリフレッシュリクエストを返し、引継ぎ対象チケットは外さない", () => {
+    const done = ask({ handoffTarget: roomKey("r1") }, { args: { mode: "compact" } })
+    if (!done.ok) throw new Error("refused")
+    expect(done.refreshRequest).toEqual({ mode: "compact" })
+    expect(done.records ?? []).toEqual([])
+  })
+
   test("引継ぎ対象チケットのレコードが消えたなら、無いのと同じ文で、引継ぎ対象チケットは外す。利用者には行えない", () => {
     const done = ask({ handoffTarget: roomKey("r1") }, { gone: true })
     if (!done.ok) throw new Error("refused")
     expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
-    expect(done.refreshRequest?.text).not.toContain("given again")
+    expect(done.refreshRequest).toMatchObject({ mode: "clear" })
+    expect(JSON.stringify(done.refreshRequest)).not.toContain("given again")
     expect(ask({ handoffTarget: roomKey("r1") }, { actor: USER }).ok).toBe(false)
   })
 
