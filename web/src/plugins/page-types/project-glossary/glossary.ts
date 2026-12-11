@@ -32,7 +32,7 @@ const BannedSchema = z.strictObject({
 export type Term = z.output<typeof TermSchema>
 export type Banned = z.output<typeof BannedSchema>
 
-export const GLOSSARY_PRESENTATION = kit.definePresentation({ id: "project-glossary", paper: false })
+export const GLOSSARY_PRESENTATION = kit.definePresentation({ id: "project-glossary", paper: false, drawn: false })
 
 // base のページのフィールドの受け方: 作るときも直すときも何も受けない（行は用語集のアクションだけが書く）
 const NOTHING = pageFieldsWay({ args: z.strictObject({}), write: () => ({ fields: {} }) })

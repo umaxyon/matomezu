@@ -1,6 +1,6 @@
 // 紙・向き・可変ページかの入力Form（ページ作成ダイアログ usePaperControls と、基本設定のダイアログ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
 // バインダに入るタイプ（スライド）は、そろえる相手のいる所（ページの設定と、今あるバインダに足すページ）では紙と向きを出さない（バインダの設定でまとめて変える）。
-// 紙の効かないタイプ（ステージに紙を置かず、印刷区画のビューもスクラップのビューも持たない。データセットなど）では紙と向きを出さない。
+// 紙の効かないタイプ（プレゼンテーションが drawn: false。データセットなど）では紙と向きを出さない。
 // 可変ページかは、タイプが増やす向きの決め方を持つときだけ出す（利用者が向きを選ぶタイプなら、可変ページにすると増やす向きも選べる）。ページの設定では、変えたらすぐ、変えた項目だけをアクション page-update に渡す
 import { type ReactNode, useState } from "react"
 import { pageType } from "../../../core/core-catalog"
@@ -9,13 +9,12 @@ import type { BookMeta, Page } from "../../../core/schema/book"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
-import { useCatalog, useUiCatalog } from "../../../ui/store-context"
+import { useCatalog } from "../../../ui/store-context"
 import { useBook, usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { Choices, ChoiceText, Line, Note, Switch } from "../dialog-host/FormParts"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
-import { drawsPage } from "../scrap/ScrapView"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
@@ -25,6 +24,7 @@ import {
   type PaperPlace,
   paperChoices,
   paperChoicesFor,
+  paperWorks,
   typePaperChoices,
 } from "./pages"
 import { NO_LINEUP } from "./useNewPage"
@@ -49,14 +49,6 @@ export type PaperPatch = { paper?: Page["paper"]; orientation?: Page["orientatio
 
 // 紙の入力Form を出さないときの値（描くと何も出ない）
 const NO_CONTROLS: ReactNode = null
-
-// タイプ type のページに紙が効くか: ステージに紙を置くか、ページを絵に描ける（印刷・スクラップ）
-function usePaperMatters(type: string): boolean {
-  const catalog = useCatalog().core
-  const views = useUiCatalog().presentationViews
-  const presentation = pageType(catalog, type).presentation
-  return catalog.presentations.get(presentation)?.paper !== false || drawsPage(views.get(presentation))
-}
 
 // 選んでいる紙の入力Form（controls）と、選んだ紙（patch。ページを作るので全部）。options は選べる紙と向き
 function usePaperForm(
@@ -107,8 +99,7 @@ function PaperGrowFields({
   const chosen = value.grows === true ? undefined : value.grows // 選んでいる増やす向き
   const growing = value.grows !== undefined
   const switchWhy = refused({ grows: growing ? undefined : (choices[0] ?? true) })
-  const matters = usePaperMatters(type)
-  const paperFields = !shared && matters && (
+  const paperFields = !shared && paperWorks(catalog, type) && (
     <PaperFields
       papers={options.papers}
       orientations={options.orientations}

@@ -38,7 +38,7 @@ export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box" satisfies ItemId
 export const QUESTION_CONTEXT = kit.name("question-context")
 
 // クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
-export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
+export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false, drawn: false })
 
 // 1 つの答えに添えられる画像の数（1 つの問いへの答えに、何か所かを示すスクリーンショットを添えるのに足りる数）
 export const ANSWER_IMAGES_MAX = 3
