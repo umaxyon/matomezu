@@ -436,7 +436,8 @@ const (
 	BackupDaily         = "daily"          // 書き込みのあった日に 1 回
 	BackupManual        = "manual"         // 利用者が今すぐ取った
 	BackupBeforeForm    = "before-form"    // 表の形を移し替える前
-	BackupBeforeRestore = "before-restore" // バックアップから戻す前
+	BackupBeforeRestore = "before-restore" // バックアップからリストアする前
+	BackupBeforeDelete  = "before-delete"  // 利用者がプロジェクトなどを消す前（自動では消さない）
 )
 
 // BackupName は、きっかけ kind で時刻 at に取った、形 form のデータのバックアップのファイル名
