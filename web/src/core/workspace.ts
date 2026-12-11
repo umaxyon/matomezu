@@ -17,31 +17,31 @@ import type { Records } from "./records"
 import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
-  closeBook,
   type Editing,
+  NO_PAGE,
+  NO_PLACING,
+  NOTHING_OPENED,
+  newStage,
+  openedEntry,
+  type Placing,
+  type Stage,
+  type StageEditing,
+  type StageMode,
+  shownPageId,
+} from "./stage"
+import { setEditing, stopPlacing, togglePlacing as togglePlacingOn } from "./stage-mode"
+import {
+  closeBook,
   followInto,
   followOutsideBinder,
   followOutsidePage,
   followReference,
   followBook as followStage,
-  NO_PAGE,
-  NO_PLACING,
-  NOTHING_OPENED,
-  newStage,
   openBinder,
   openBook,
-  openedEntry,
   openPage,
   openReference,
-  type Placing,
-  type Stage,
-  type StageEditing,
-  type StageMode,
-  setEditing,
-  shownPageId,
-  stopPlacing,
-  togglePlacing as togglePlacingOn,
-} from "./stage"
+} from "./stage-open"
 import {
   hasTool,
   NO_TOOL,

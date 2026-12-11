@@ -1,21 +1,9 @@
 // ステージの印刷プレビュー（core/stage の開く・閉じる・ずらす・広さ）
 import { describe, expect, test } from "bun:test"
-import {
-  closePrintPreview,
-  extentOf,
-  NOTHING_OPENED,
-  newStage,
-  openBook,
-  openPage,
-  openPrintPreview,
-  panBy,
-  resize,
-  select,
-  setPreviewArea,
-  shownPageId,
-  stageBlocks,
-  zoomTo,
-} from "../../web/src/core/stage"
+import { extentOf, NOTHING_OPENED, newStage, shownPageId, stageBlocks } from "../../web/src/core/stage"
+import { closePrintPreview, openPrintPreview, select, setPreviewArea } from "../../web/src/core/stage-mode"
+import { openBook, openPage } from "../../web/src/core/stage-open"
+import { panBy, resize, zoomTo } from "../../web/src/core/stage-view"
 import { MARGIN } from "../../web/src/core/viewport"
 import { fitSideView, ZOOM_MAX } from "../../web/src/plugins/base/zoom"
 import { drawingPage, testBook } from "../lineup"

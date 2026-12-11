@@ -8,13 +8,11 @@ import {
   NO_EDITING_DRAFT,
   NO_PAGE,
   NOTHING_OPENED,
-  openOutsidePage,
-  panBy,
-  previewEditing,
-  select,
-  setEditing,
   shownPageId,
 } from "../../web/src/core/stage"
+import { previewEditing, select, setEditing } from "../../web/src/core/stage-mode"
+import { openOutsidePage } from "../../web/src/core/stage-open"
+import { panBy } from "../../web/src/core/stage-view"
 import {
   close,
   currentStage,

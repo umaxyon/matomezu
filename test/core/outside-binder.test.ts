@@ -3,16 +3,9 @@ import { expect, test } from "bun:test"
 import { type AnyEntryRef, type Folder, HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { outsideBinderIn } from "../../web/src/core/folders-tree"
 import { type LibraryAndBooks, openablePage } from "../../web/src/core/library"
-import {
-  askedOutermostOf,
-  newStage,
-  openedEntry,
-  openedPageById,
-  openOutsideBinder,
-  openPrintPreview,
-  select,
-  shownPageId,
-} from "../../web/src/core/stage"
+import { askedOutermostOf, newStage, openedEntry, openedPageById, shownPageId } from "../../web/src/core/stage"
+import { openPrintPreview, select } from "../../web/src/core/stage-mode"
+import { openOutsideBinder } from "../../web/src/core/stage-open"
 import { followLibrary, NO_STAGES_LEFT, newWorkspace, type Workspace } from "../../web/src/core/workspace"
 import { drawingPage, testBinder, testBook } from "../lineup"
 import { CORE_CATALOG } from "../support"
