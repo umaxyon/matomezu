@@ -11,8 +11,8 @@ import { niceTicks, tickText } from "./scale"
 
 const L = CHART_LOOK
 // 軸の数の範囲
-export const MIN_SPOKES = 3
-export const MAX_SPOKES = 6
+const MIN_SPOKES = 3
+const MAX_SPOKES = 6
 // 軸の名前の幅の上限（描く所の幅に対する割合）
 const LABEL_MAX = 0.25
 
@@ -20,7 +20,7 @@ interface Point {
   x: number
   y: number
 }
-export interface RadarVertex extends Point {
+interface RadarVertex extends Point {
   row: string
   value: number
 }
