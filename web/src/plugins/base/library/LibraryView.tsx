@@ -34,15 +34,12 @@ import { Tip } from "../utils/Tip"
 import { ChooseBand } from "./ChooseBand"
 import {
   LIBRARY_ADD_PAGE_MENU,
-  LIBRARY_BOOK_NEW,
   LIBRARY_ENTRY_CONTEXT,
-  LIBRARY_ENTRY_OPEN,
   LIBRARY_FOLDER_CONTEXT,
-  LIBRARY_FOLDER_NEW,
-  LIBRARY_PAGE_NEW,
   LIBRARY_REFERENCE_CONTEXT,
 } from "./commands"
 import { holderForNewPage } from "./entries"
+import { LIBRARY_BOOK_NEW, LIBRARY_FOLDER_NEW, LIBRARY_PAGE_NEW } from "./entry-commands"
 import { FoundView } from "./FoundView"
 import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
 import { SYSTEM_FOLDER_VIEW } from "./folder-view"
@@ -69,6 +66,7 @@ import {
 import styles from "./LibraryView.module.css"
 import { holdsRows, type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
 import { MoveClashConfirm } from "./MoveClashConfirm"
+import { LIBRARY_ENTRY_OPEN } from "./open-commands"
 import { folderTitleOf } from "./open-target"
 import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
