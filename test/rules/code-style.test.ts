@@ -148,11 +148,10 @@ test("@typeCheckOnly（knip が見ない印）は、satisfies で型を確かめ
 })
 
 // データから来る文字を 1 行で … で切るのは base の OneLineText（中は EmojiText）。呼ぶ側の CSS に … で切る決まりを書かない。
-// 書いてよいのは、中に字のほかの物（光らせた当たり・アイコン・いくつもの要素）を並べ、その並びの容器ごと切る所だけ
+// 書いてよいのは、中に字のほかの物（アイコン・いくつもの要素）を並べ、その並びの容器ごと切る所だけ
 test("… で切る CSS は OneLineText と、並びの容器ごと切る所だけに書く", () => {
   const containers: Record<string, string> = {
     "plugins/base/text/OneLineText.module.css": "1 行で切る部品そのもの",
-    "plugins/base/wide-search/WideSearch.module.css": "検索の当たり（光らせた当たりの要素を並べた行）",
     "plugins/base/page-tabs/PageTabs.module.css": "タブ（アイコンと題を並べた箱）",
     "plugins/base/library/PagePlace.module.css": "パンくずの頭（いくつもの名前と区切りを並べた行）",
     "plugins/taskboard/board/LaneView.module.css": "カードの行（番号・題・印を並べた行）",
