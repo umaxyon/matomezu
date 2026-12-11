@@ -8,7 +8,7 @@ import { type MarkdownDocument, parseMarkdown } from "./parse"
 
 type ParsedBy = "worker" | "here"
 
-// 画面のビルドが出す Worker のファイル（scripts/web-build.ts）
+// 画面のビルドが出す Worker のファイル（scripts/web-build.ts。ブラウザが画面の文書の場所から引く）
 const WORKER_FILE = "markdown-parse-worker.js"
 
 // 窓に 1 つの Worker（作れなければ "none"）と、返りを待っている頼み（id → 受ける関数）。読み込めないと分かったら、それからはその場で読む
@@ -23,7 +23,7 @@ function worker(): Worker | "none" {
   shared = { made: "none", by }
   if (by === undefined || typeof document === "undefined") return shared.made
   try {
-    const made = new by(new URL(WORKER_FILE, document.baseURI), { type: "module" })
+    const made = new by(WORKER_FILE, { type: "module" })
     made.addEventListener("message", (e: MessageEvent<ParseReply>) => {
       const take = waiting.get(e.data.id)
       waiting.delete(e.data.id)

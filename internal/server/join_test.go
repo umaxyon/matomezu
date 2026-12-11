@@ -650,7 +650,7 @@ func TestJoinedTextComesFromTheMessageTable(t *testing.T) {
 	}
 }
 
-// spaceHasBoot は、この機械の印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない。印の形は process.Space）
+// spaceHasBoot は、このマシンの印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない。印の形は process.Space）
 func spaceHasBoot() bool {
 	parts := strings.Split(process.Space(), "|")
 	return len(parts) == 3 && parts[0] == "linux" && parts[2] != ""

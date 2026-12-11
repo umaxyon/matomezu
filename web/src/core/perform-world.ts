@@ -1,4 +1,4 @@
-// 世界（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
+// 状態（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
 import type { Annotation, Annotations, BookAnnotations, PageAnnotations, RecordAnnotations } from "./annotation"
 import type { BookAnnotationsOf } from "./book-annotation"
@@ -87,9 +87,9 @@ export type PerformedIn =
       aiEditTickets?: readonly (AIEditTicketChange | LibraryAIEditTicketChange)[]
       payloads?: readonly SentPayload[] // レコードか書庫が対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
-      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、アクターに関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
-      // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、アクターに関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
       // フォローステップがバックヤードの中を変えたときの、アクションが自分で変えたページとフォルダ（応じた分を当てる前。画面の履歴の段と書庫の履歴の段には、これだけを入れる）
       actionChanges?: TableChanges
@@ -98,7 +98,7 @@ export type PerformedIn =
       hostMessages?: readonly OwnedHostMessage[] // フォローステップが返した、送る常駐メッセージの並び（常駐がバルクの書き込みと一緒に送る）
     }
   | Refused
-  // 要る行が世界に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
+  // 要る行が状態に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
   // ブックが新しく置いた参照エントリの指す先か、中身を持っていないページの id
   | { ok: false; reason: "needs-rows"; books: readonly string[] }
   | NoBook
@@ -126,7 +126,7 @@ function targetPageIn(
     : { book: NOT_IN_BOOK, page, held: row, folders: permissionFoldersOf(world.folders, page) }
 }
 
-// アクション id（対象 target）が読む物のうち、世界 world が中身を持っていないページの id（持っていれば空）。
+// アクション id（対象 target）が読む物のうち、状態 world が中身を持っていないページの id（持っていれば空）。
 // 書庫が対象なら書庫の全部、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
 // レコードが対象なら引数から答えた読むだけのブック
 function unheldFor(
@@ -308,7 +308,7 @@ function performed(
   on: ActionOn | undefined,
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
-  // 名前を引く決まりは、どの対象のアクションにも、世界の利用者の設定から入れる
+  // 名前を引く決まりは、どの対象のアクションにも、状態の利用者の設定から入れる
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
@@ -384,7 +384,7 @@ function performed(
 }
 
 // アクション id が番号を受け取る口: 種類 subject の区切り scope の次の番号（numberIn）と、writes に書いた番号を振る種類が在れば ctx に足す numberOf、
-// 進めた番号（used。種類の id → 区切り → 次の番号）。番号は世界 world の番号の表から進める
+// 進めた番号（used。種類の id → 区切り → 次の番号）。番号は状態 world の番号の表から進める
 function numbering(world: World, ctx: ActionContext, id: string) {
   const written: readonly string[] = (ctx.catalog.actions.get(id)?.writes ?? []).filter(
     s => ctx.catalog.subjects.get(s)?.numbered,
@@ -481,13 +481,13 @@ function booksRead(world: World, action: ActionDef, args: unknown): Books {
   )
 }
 
-// 認可ステップが読む、世界 world のレコードの読み口と書庫のフォルダ（アクションの文脈に、core の中だけで引く鍵で持たせる）
+// 認可ステップが読む、状態 world のレコードの読み口と書庫のフォルダ（アクションの文脈に、core の中だけで引く鍵で持たせる）
 const inputsOf = (world: World): WithSource & WithFolders => ({
   [SOURCE]: world.source ?? sourceOf(world.records),
   [FOLDERS]: world.folders,
 })
 
-// アクション id が readsSettings に書いた利用者の設定の項目を、世界の利用者の設定 settings から読む口（書いていなければ無し）
+// アクション id が readsSettings に書いた利用者の設定の項目を、状態の利用者の設定 settings から読む口（書いていなければ無し）
 function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<ActionContext, "setting"> {
   const reads = catalog.actions.get(id)?.readsSettings
   if (!reads) return {}

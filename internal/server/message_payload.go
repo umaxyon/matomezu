@@ -20,10 +20,10 @@ func (h *Hub) occupants(records []participantRecord) map[string]string {
 	return occupant
 }
 
-// payloadDeliveries は、アクションバルクが返した matomezu ペイロード payloads を、行った者（AI なら参加者 participant）から送る封筒と、あとで行うレシーバー宛ての 1 通にする（h.mu を持って呼ぶ）。
+// payloadDeliveries は、アクションバルクが返した matomezu ペイロード payloads を、アクター（AI なら参加者 participant）から送る封筒と、あとで行うレシーバー宛ての 1 通にする（h.mu を持って呼ぶ）。
 // 行ったのが、画面の利用者（sc.byWindow）でも、参加の確定した AI でもなければ、バルクを断る答えを返す（常駐が利用者として行うアクションは送れない）。
 // ワークルーム宛てで、参加の確定したほかの参加者がいない（レシーバーの run が返した物は、行った AI 自身でもよい。Participant を書いたなら、その参加者でない）とき、AI ラリーの上限を超えるとき、
-// レシーバー宛てで段数の上限か、1 つの頼みから広がるレシーバーの数の上限（receivesMax）を超えるとき、NoRecipient が skip・report のその 1 通は送らず（report なら、行った者への知らせの行を返す）、ほかはバルクを断る答えを返す（AI ラリーなら送り先には止めた事を知らせる。rally.go）。
+// レシーバー宛てで段数の上限か、1 つの頼みから広がるレシーバーの数の上限（receivesMax）を超えるとき、NoRecipient が skip・report のその 1 通は送らず（report なら、アクターへの知らせの行を返す）、ほかはバルクを断る答えを返す（AI ラリーなら送り先には止めた事を知らせる。rally.go）。
 // 利用者が送り手の物は、利用者の頼みの印を付け、AI ラリーに数えない。レシーバーの run が、行った AI 自身に返した物も、AI ラリーに数えない
 func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, participant string, sc sendChain, now time.Time) ([]delivery, []pendingReceive, []string, *Performed) {
 	if len(payloads) == 0 {
@@ -73,7 +73,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	self := h.selfHostID()
 	envelopes := make([]delivery, 0, len(payloads))
 	var receives []pendingReceive
-	var unsentLines []string  // noRecipient が report で送らなかった 1 通ごとの、行った者への知らせ
+	var unsentLines []string  // noRecipient が report で送らなかった 1 通ごとの、アクターへの知らせ
 	ahead := map[string]int{} // 送り先の参加者ごとの、このバルクで先に送る数
 	for _, m := range payloads {
 		// ホストエイリアスは、どの断りより先に引く（引けないのは書き方の誤りなので、届かなかった結果の先を書いていてもバルクを断る）
@@ -194,7 +194,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 // nothingChanged は、matomezu ペイロードを送れずにバルクを断るときの、説明の言い添え
 const nothingChanged = "; nothing was changed"
 
-// unsentText は、noRecipient が report の 1 通 m を送らなかった（理由 why）ことを、行った者に知らせる文
+// unsentText は、noRecipient が report の 1 通 m を送らなかった（理由 why）ことを、アクターに知らせる文
 func unsentText(m engine.Payload, why Performed) string {
 	to := "the workroom " + m.To.Workroom
 	if m.To.Receiver != "" {

@@ -796,12 +796,12 @@ export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
-  waitNudgesAnsweredFrom,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomWaitNudgeFrom,
 } from "./stall"
+// スタンドがアンカーとの間に空けるすき間（スタンドに並べて浮かべる物が、同じすき間を空ける）
+export { STAND_GAP } from "./stand"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -887,11 +887,11 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
-
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
+export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
-export { SCREEN_TOGGLE } from "./window"
+export { BELOW_CALLER, SCREEN_TOGGLE } from "./window"
 
 export const BASE = defineBuiltin(
   kit.plugin({

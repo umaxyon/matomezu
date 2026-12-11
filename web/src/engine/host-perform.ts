@@ -1,4 +1,4 @@
-// 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で世界（ブックと設定）に行い、変わったものを返す。
+// 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で状態（ブックと設定）に行い、変わったものを返す。
 // 台帳アセンブルの結果は、呼ぶたびに引数で受ける。振る id と時点は、受けた物が無ければここで決める
 
 import { actorOfWire, isAI, type WireActor } from "../core/actor"
@@ -94,7 +94,7 @@ export interface Input {
 }
 
 // 返すもの。aiEditTickets はレコードが対象のアクションが返した AI 編集チケットの変え方の並び、pages と folders は変わった・足した・無くなったページとフォルダ（無くなった物は removed）、
-// created はそのうち新しく足した物の id（常駐が、世界のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
+// created はそのうち新しく足した物の id（常駐が、状態のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
 // records は変わったレコードの並び（1 つのトランザクションで書く）、counters は進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）。
 // AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか
 // watchedRecordNotes のレコードのアノテーションか watchedBookNotes のブックのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
@@ -369,7 +369,7 @@ const isVersionRefusal = (r: { reason: string }): r is VersionRefusal =>
   r.reason === "page-changed" || r.reason === "version-needed"
 
 // アクション one が自分で変えた、バルクの前の表 was に在るページのうち、AI が添えた版 versions で断る物の断り（無ければ undefined）。
-// before と after はそのアクションの前と後の世界
+// before と after はそのアクションの前と後の状態
 function versionRefusal(
   catalog: CoreCatalog,
   was: Library,
@@ -395,20 +395,13 @@ function versionRefusal(
       }
     }
     if (row === REMOVED) continue
-    // バインダ背景の形を変えるときは、文字が変わらなくても版が要る（AI が変えるのは丸ごと入れ替える binder-background-set だけなので、利用者が直している形を黙って消さない）
-    if (binderBackground) {
-      if (!slideChanged(old, next)) continue
-      return {
-        ok: false,
-        reason: "version-needed",
-        detail: `this changes the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`,
-      }
-    }
     if (textChanged(catalog, old, next))
       return {
         ok: false,
         reason: "version-needed",
-        detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
+        detail: binderBackground
+          ? `this changes the text of the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`
+          : `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
       }
     // ページの背景の形の文字を変えるときも版が要る（利用者が書いた字を黙って上書きしない）
     if (backgroundTextChanged(catalog, old, next))
@@ -447,7 +440,7 @@ function textChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemP
   return a.length !== b.length || a.some((t, i) => t !== b[i])
 }
 
-// アクション 1 つが、利用者が直している物 watched（ブックの中の物・ブックの外のバインダ・ページの中の物とそのページのアノテーション。ページはブックの中でも外でも）を変えたか消した所（before と after はそのアクションの前と後の世界、changedAnnotations はそのアクションが変えたアノテーション）
+// アクション 1 つが、利用者が直している物 watched（ブックの中の物・ブックの外のバインダ・ページの中の物とそのページのアノテーション。ページはブックの中でも外でも）を変えたか消した所（before と after はそのアクションの前と後の状態、changedAnnotations はそのアクションが変えたアノテーション）
 function touchedIn(
   before: World,
   after: World,

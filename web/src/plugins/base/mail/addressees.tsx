@@ -2,7 +2,7 @@
 // つながっていないだけのホストには送れる（届かなければ、レターが下書きに戻る）。鍵が合わない・版が違うホストには送れない
 import { useMemo } from "react"
 import type { MessageKey } from "../../../core/catalog"
-import { NO_HOST_PEERS, type PeerState, useHostPeers } from "../host/ui"
+import { NO_HOST_PEERS, type PeerState, useHostPeers } from "../host/hooks"
 import { kit } from "../kit"
 import { NO_AVATAR } from "../settings"
 import type { Mail } from "./mail"

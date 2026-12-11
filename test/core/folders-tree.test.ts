@@ -88,7 +88,7 @@ describe("書庫ホームとフォルダ", () => {
 })
 
 describe("木の決まり", () => {
-  test("書庫ホームから全部のフォルダへたどれる世界は守っている。ブックだけを直下に置いた書庫ホームも", () => {
+  test("書庫ホームから全部のフォルダへたどれる状態は守っている。ブックだけを直下に置いた書庫ホームも", () => {
     expect(treeHolds(tables())).toBe(true)
     expect(treeHolds(worldTablesOf([b1, b2], [homeOver([b1, b2])]))).toBe(true)
     expect(treeHolds(worldTablesOf([], [homeOver([])]))).toBe(true)
@@ -164,7 +164,7 @@ describe("木の決まり", () => {
   })
 
   test("ゴミ箱: 行から形を確かめて取り出し、ブックにはしない。ゴミ箱に着く物も木に入り、ゴミ箱がフォルダに入る・形が合わないと破れる。置き直してもゴミ箱の並びは残る", () => {
-    // b2 をゴミ箱に入れた世界
+    // b2 をゴミ箱に入れた状態
     const trash: TrashFolder = {
       folderRole: "trash",
       id: TRASH_ID,
@@ -197,7 +197,7 @@ describe("木の決まり", () => {
   })
 
   test("バックヤード: ブックの中を置き直しても、バックヤードの並びのブックは残る", () => {
-    // b2 をバックヤードに入れた世界
+    // b2 をバックヤードに入れた状態
     const backyard: Folder = {
       folderRole: "backyard",
       id: "library-backyard-x",
@@ -348,7 +348,7 @@ describe("ブックを足す・消すときの置き場所", () => {
     expect(treeHolds(withChanges(world, done.changes))).toBe(true)
   })
 
-  test("書庫ホームの無い世界では、ブックを作れない", () => {
+  test("書庫ホームの無い状態では、ブックを作れない", () => {
     const world = worldOf(worldTablesOf([b1, b2], []))
     const done = performIn(world, "@matomezu/base:book-create", { into: HOME_ID, title: "新" }, undefined, ctx as never)
     expect(done).toMatchObject({ ok: false, reason: "refused" })

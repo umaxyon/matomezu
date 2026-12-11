@@ -157,7 +157,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 				fmt.Fprintln(os.Stderr, "could not save the last call of participant", id, ":", err)
 			}
 		}
-		// 行列の AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物は行列に無い）
+		// キューの AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
 		notices := h.takeCallLines(id)
 		if !n.Told {
 			n.Told = true

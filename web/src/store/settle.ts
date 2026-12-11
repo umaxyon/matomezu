@@ -9,7 +9,7 @@ import type { MatomezuInstance } from "./instance"
 // 足すシステムフォルダの行の id の頭（settled1, settled2, …）
 const SETTLED_ID = "settled"
 
-// インスタンス instance の書庫を整え、整えた世界を受け取らせる（変える物が無ければ・読めない物のフォルダの行が形に合わなければ何もしない）。
+// インスタンス instance の書庫を整え、整えた状態を受け取らせる（変える物が無ければ・読めない物のフォルダの行が形に合わなければ何もしない）。
 // 整えた結果を返す。足す行の id は settled1, settled2, … の順
 export function settleIn(instance: Pick<MatomezuInstance, "state" | "catalog" | "receive">) {
   const { pages, folders, settings, annotations } = instance.state.getState()

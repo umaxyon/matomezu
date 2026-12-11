@@ -9,6 +9,7 @@ import {
   type BlockLines,
   BlockSchema,
   CANNOT_PLACE,
+  mergedProps,
   nextItemId,
   replaceAnywhere,
   settleChildren,
@@ -127,7 +128,7 @@ export const BLOCK_UPDATE = kit.defineAction({
       return {
         declined: !box ? `there is no box ${args.box} on the page` : `box ${args.box} has no block ${args.block}`,
       }
-    const merged = Object.fromEntries(Object.entries({ ...now, ...args.props }).filter(([, v]) => v !== null))
+    const merged = mergedProps(now, args.props)
     const block = BlockSchema.safeParse(linesSettled(merged as Block))
     if (!block.success) return { declined: "the props would not fit a block of a box" }
     const next = withBlocks(

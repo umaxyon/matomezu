@@ -1,7 +1,7 @@
 // リストの行のアクション: 行を足す・変える・消す・チェックする・高さ（本文を見せる行数）を書き換える・動かす（並べ替えと、同じページの別のリストへ）。行の中身の形は RowPropsSchema（書かなかった項目は既定）
 
 import { z } from "zod"
-import { innerOfPiece, NO_TRUNCATED_FIX, nextItemId, ownerOfPiece, textNew, textPatch } from "../../base"
+import { innerOfPiece, mergedProps, NO_TRUNCATED_FIX, nextItemId, ownerOfPiece, textNew, textPatch } from "../../base"
 import { kit } from "./kit"
 import { ROW_ITEM, type RowProps, RowPropsSchema } from "./list"
 import { findList, rowsOf, withList, withRowLines } from "./rows"
@@ -69,7 +69,7 @@ export const ROW_UPDATE = kit.defineAction({
       return {
         declined: !list ? `there is no list ${args.list} on the page` : `list ${args.list} has no row ${args.row}`,
       }
-    const merged = Object.fromEntries(Object.entries({ ...now.props, ...args.props }).filter(([, v]) => v !== null))
+    const merged = mergedProps(now.props, args.props)
     const props = RowPropsSchema.safeParse(merged)
     if (!props.success) return { declined: "the props would not fit a row of a list" }
     const children = rowsOf(list).map(r => (r.id === args.row ? { ...r, props: props.data } : r))

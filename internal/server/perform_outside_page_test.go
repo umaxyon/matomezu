@@ -457,23 +457,20 @@ func TestTheAIReachesABinderBackgroundOutsideBooksOnlyByItsOwnWays(t *testing.T)
 	if code, body := send(t, "GET", s.URL+"/api/ai/pages/"+read.Page.ID, "", writer); code != 404 || !strings.Contains(body, "read_background") {
 		t.Fatalf("read_page of the binder background = %d %s", code, body)
 	}
-	place := `{"action":"@matomezu/slide:slide-place","args":{"item":"@matomezu/slide:slide-ellipse","at":{"x":0,"y":0},"w":40,"h":40},"on":{"page":"` + read.Page.ID + `"}}`
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", place, writer); strings.HasPrefix(got, `{"ok":true`) || !strings.Contains(got, "read_background") {
-		t.Fatalf("slide-place on the binder background = %s; want refused, telling read_background", got)
-	}
-	set := func(versions string) string {
-		request := `{"action":"@matomezu/slide:binder-background-set","args":{"binder":"n1","shapes":[{"item":"@matomezu/slide:slide-ellipse","x":0,"y":0,"w":40,"h":40,"props":{}}]},"on":{"book":"n1"}` + versions + `}`
+	// AI はバインダ背景のページを slide のアクションで直す（形を置くだけなら版は要らない）。ほかのページが対象のアクションは断り、read_background を教える
+	place := func(versions string) string {
+		request := `{"action":"@matomezu/slide:slide-place","args":{"item":"@matomezu/slide:slide-ellipse","at":{"x":0,"y":0},"w":40,"h":40},"on":{"page":"` + read.Page.ID + `"}` + versions + `}`
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", request, writer)
 		return got
 	}
-	if got := set(""); !strings.Contains(got, `"reason":"version-needed"`) {
-		t.Fatalf("set without a version = %s; want version-needed", got)
+	if got := place(""); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("slide-place on the binder background = %s", got)
 	}
-	current := fmt.Sprintf(`,"versions":{%q:%d}`, read.Page.ID, read.Version)
-	if got := set(current); !strings.HasPrefix(got, `{"ok":true`) {
-		t.Fatalf("set with the version read = %s", got)
+	if got := place(fmt.Sprintf(`,"versions":{%q:%d}`, read.Page.ID, read.Version)); !strings.Contains(got, `"reason":"page-changed"`) || !strings.Contains(got, "read_background") {
+		t.Fatalf("slide-place with an old version = %s; want page-changed, telling read_background", got)
 	}
-	if got := set(current); !strings.Contains(got, `"reason":"page-changed"`) {
-		t.Fatalf("set with an old version = %s; want page-changed", got)
+	rename := `{"action":"@matomezu/base:page-update","args":{"title":"背景"},"on":{"page":"` + read.Page.ID + `"}}`
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", rename, writer); strings.HasPrefix(got, `{"ok":true`) || !strings.Contains(got, "read_background") {
+		t.Fatalf("page-update on the binder background = %s; want refused, telling read_background", got)
 	}
 }

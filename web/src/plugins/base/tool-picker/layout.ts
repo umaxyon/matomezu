@@ -6,6 +6,7 @@
 // どちらにも入らなければ出さない。
 // 道具を並べない所（道具 0 個でミニマップも無い）は、右プレスボタンだけをポインタの下（入らなければ上）に横 1 列で置く
 import type { Point, Rect, Size } from "../../../core/geom"
+import { clamp } from "../utils/clamp"
 
 export const ICON = 40 // アイコンの大きさ
 const GAP = 6 // アイコンの間
@@ -20,8 +21,6 @@ export interface PickerLayout {
   map: Rect | null // ミニマップの枠（入らなければ null）
   center: Point | null // 輪の真ん中（輪にしない、ボタンだけの置き方なら null）
 }
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 
 // ミニマップを並べないとき（紙の無いステージ）の、pickerLayout の card
 export const NO_MAP = "none"

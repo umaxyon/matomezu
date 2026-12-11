@@ -242,7 +242,7 @@ const allowedOf = (answer: string): Allowed =>
         hidden: answer === HIDDEN,
       }
 
-// 行う者 actor がビジターで、アクション action がその窓の中だけで行えるアクション（visitorLocal）でないか
+// アクター actor がビジターで、アクション action がその窓の中だけで行えるアクション（visitorLocal）でないか
 const visitorRefused = (catalog: CoreCatalog, action: string, actor: Actor): boolean =>
   isVisitor(actor) && catalog.actions.get(action)?.visitorLocal !== true
 

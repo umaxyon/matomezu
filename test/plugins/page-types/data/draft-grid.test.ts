@@ -7,13 +7,14 @@ import {
   columnsApplied,
   type Draft,
   draftArgs,
-  insertRow,
   parseNumber,
   parseTsv,
   pasteCells,
   pasteInCell,
 } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/dataset/table"
+
+import { insertRowForTest } from "./draft-helpers"
 
 const draft = (): Draft => ({
   columns: [
@@ -49,13 +50,13 @@ test("空のセルは、空を 0 にする数の列では決められて 0 に�
 })
 
 test("行を挿すと、空を 0 にする列は 0、しない列は空で始まる", () => {
-  expect(insertRow(draft(), 1).rows.map(r => r.cells)).toEqual([
+  expect(insertRowForTest(draft(), 1).rows.map(r => r.cells)).toEqual([
     ["a", "1", "2"],
     ["", "0", ""],
     ["b", "3", "4"],
   ])
   const full: Draft = { ...draft(), rows: Array.from({ length: MAX_ROWS }, () => ({ cells: ["", "0", "0"] })) }
-  expect(insertRow(full, 0).rows.length).toBe(MAX_ROWS)
+  expect(insertRowForTest(full, 0).rows.length).toBe(MAX_ROWS)
 })
 
 test("列の設定を当てはめると、並べ替えた列にセルと id が付いていく", () => {

@@ -55,8 +55,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   saved?: LibraryRows // 残しておいたページとフォルダの行（ホストが読んだもの）。books の行と合わせて、今の機能台帳で読んだ書庫を持つ
   settings?: unknown // 残しておいた設定（ホストが読んだもの）。言語の項目が選んだ言語パックは、lang より優先して使う
   initial?: MatomezuState // 最初の状態をそのまま渡す（books と lang より優先する）
-  newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
-  actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
+  newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どこでも重ならない uuid
+  actor?: Actor // この窓でアクションを行うアクター（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
   // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる。
   // answered は、断られたら呼び手が答えを受けて知らせるか（常駐の答えを待つ performConfirmed と、画面で先に行わずに送った物）
@@ -113,6 +113,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   setWindowTitle?: (title: string) => void // 窓のタイトルを替える。無ければ何もしない
   reloadWindow?: () => void // 窓を読み込み直す。無ければ何もしない
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
+  openInNewTab?: (url: string) => void // url をブラウザの新しいタブで開く。無ければ何もしない
+  fontsCss?: string // 字の @font-face のファイルの URL（画面の文書の場所から引いた物）。無ければ空
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
   drawRequest?: DrawRequest // 裏窓が描く物（裏窓だけが渡す）
   log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す

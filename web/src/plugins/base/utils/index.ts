@@ -3,6 +3,7 @@
 
 export { allowedItems } from "./allowed-items"
 export { AnchorsArg, lastAnchor } from "./anchors"
+export { clamp } from "./clamp"
 export { ColorSchema, colorPaint, isPaletteName } from "./color"
 export { DRAG_START, within } from "./drag"
 export { edgePanner, edgeScroll, NO_VIEW_AREA } from "./edge-pan"
@@ -24,6 +25,7 @@ export {
   siblingsOf,
 } from "./lineup"
 export { type LinkTarget, linkTarget } from "./link-target"
+export { mergedProps } from "./merged-props"
 export { MOTION_MS } from "./motion-ms"
 export { moved } from "./moved"
 export { hasEditedPage, hasOpenedPage, stagePageId } from "./opened-page"

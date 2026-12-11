@@ -54,7 +54,7 @@ func (t AIEditTicket) toldTo(workroom string) bool {
 }
 
 // changedTickets は、対象の種類 subject のアクションが返した変え方 c のとおりに AI 編集チケットの並び list を作り直す（作る・閉じる・失敗にする・消えたと記す。
-// 閉じる・失敗にする・消えたと記すのは、まだ待っている物だけ）。作る物は、行った者のワークルーム workroom（AIEditTicket.Workroom）を持つ。
+// 閉じる・失敗にする・消えたと記すのは、まだ待っている物だけ）。作る物は、アクターのワークルーム workroom（AIEditTicket.Workroom）を持つ。
 // 変えなければ false
 func changedTickets(list []AIEditTicket, subject string, c engine.AIEditTicketChange, at, workroom string) ([]AIEditTicket, bool) {
 	list = slices.Clone(list)

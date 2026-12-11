@@ -28,7 +28,7 @@ const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> |
   return next
 }
 
-// 管理者のブックとプロジェクト情報のバックヤードの在る世界で、行って書いた物を重ねていく。ワークルーム a・b と、プロジェクトを 1 つ作っておく
+// 管理者のブックとプロジェクト情報のバックヤードの在る状態で、行って書いた物を重ねていく。ワークルーム a・b と、プロジェクトを 1 つ作っておく
 function world() {
   const library = libraryWith([])
   const yards = Object.fromEntries(

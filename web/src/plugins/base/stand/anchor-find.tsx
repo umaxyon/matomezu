@@ -1,5 +1,5 @@
 // アンカーを付けた物の探索: 立てる先（アンカーの物か紙 PAPER）を描いた所と、押した所・囲んだ四角・字の Range から、アンカーの付いた物と画面区画を探す。
-// 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.ts の screenRect で、いちばん外の窓の位置にして測る）
+// 字を iframe の中に描くビューは、iframe の要素を字のアンカーにし、Range は iframe の文書の物を返す（位置は utils/iframes.tsx の screenRect で、いちばん外の窓の位置にして測る）
 
 import type { RefObject } from "react"
 import { type Anchor, type BirdRange, isIdAnchor, isRangeAnchor, isSpanAnchor } from "../../../core/annotation"
