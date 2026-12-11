@@ -1,4 +1,4 @@
-// ほかのマシンのブラウザから使う所: 設定の行（画面のアドレス・コードを出す・使っているブラウザ）、コードのダイアログ、使っているブラウザの一覧、
+// ほかのマシンから使う所: 設定の行（画面のアドレス・コードを出す・使っているブラウザ）、コードのダイアログ、使っているブラウザの一覧、
 // ファイアウォールの行を、ほかのホストとつなぐが切でも出すこと
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
@@ -78,7 +78,7 @@ test("入にして入口が開くと、画面のアドレス（番地ごとに�
   ])
   setStatus({})
   expect(within(panel()).queryByText("画面のアドレス")).toBeNull()
-  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンから使う" }))
   expect(value(LAN_SCREEN.id)).toBe(true)
   await act(async () => setStatus({ screen: { open: true, port: 43120, addrs: ["192.168.11.20"] } }))
   expect(within(panel()).getByText("https://192.168.11.20:43120")).toBeTruthy()
@@ -95,7 +95,7 @@ test("ほかのホストとつなぐが切でも、入なら Windows のファ�
   const { panel, setStatus, asked } = openNetwork()
   setStatus({ firewall: "allowed" })
   expect(within(panel()).queryByText("ファイアウォール設定")).toBeNull()
-  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンから使う" }))
   setStatus({ firewall: "allowed", screen: { open: false, firewall: "absent" } })
   expect(within(panel()).getByText("ファイアウォール設定")).toBeTruthy()
   expect((within(panel()).getByRole("radio", { name: "matomezu を許可しない" }) as HTMLInputElement).checked).toBe(true)
@@ -107,7 +107,7 @@ test("ほかのホストとつなぐが切でも、入なら Windows のファ�
 
 test("コードのダイアログは、開くアドレス・手順・コードと残りを出す。コードは開くたびに出す", async () => {
   const { panel, setStatus, codes } = openNetwork()
-  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンから使う" }))
   await act(async () => setStatus({ screen: { open: true, port: 43120, addrs: ["192.168.11.20"] } }))
   await act(async () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "コードを出す" }))
@@ -126,7 +126,7 @@ test("使っているブラウザの一覧は、名前・開いた所（この�
     { id: "b", browser: "Safari", os: "Mac", from: "192.168.11.30", used: new Date().toISOString(), current: false },
     { id: "c", used: new Date().toISOString(), current: false },
   ])
-  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンから使う" }))
   await act(async () => setStatus({ screen: { open: true, port: 43120, addrs: ["192.168.11.20"] } }))
   await act(async () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "一覧" }))
@@ -147,7 +147,7 @@ test("使っているブラウザの一覧は、名前・開いた所（この�
 
 test("画面のポートが使われていれば［別のポートにする］を出し、確かめのダイアログで画面の入口の取り直しを頼む。Windows で使われているときも同じ", async () => {
   const { panel, setStatus, asked } = openNetwork()
-  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンのブラウザから使う" }))
+  fireEvent.click(within(panel()).getByRole("switch", { name: "ほかのマシンから使う" }))
   for (const screenStatus of [
     { open: false, port: 43120, failed: "port-in-use" as const },
     { open: true, port: 43120, addrs: [], wslProxy: "port-in-use" as const },

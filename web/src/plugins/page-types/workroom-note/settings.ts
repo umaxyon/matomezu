@@ -15,28 +15,32 @@ const DEFAULT_LIMITS: Readonly<Record<NoteKind, number>> = {
 
 export const WORKROOM_NOTE_LIMIT = kit.defineSetting({
   id: "workroom-note-limit",
-  title: "Workroom note limit (characters)",
+  title: "Workroom note",
+  help: kit.message("The most characters an AI can write in its workroom note"),
   schema: LIMIT,
   default: DEFAULT_LIMITS.workroom,
 })
 
 export const OPERATIONS_NOTE_LIMIT = kit.defineSetting({
   id: "operations-note-limit",
-  title: "Operations note limit (characters)",
+  title: "Operations note",
+  help: kit.message("The most characters an AI can write in its operations note"),
   schema: LIMIT,
   default: DEFAULT_LIMITS.operations,
 })
 
 export const ADMIN_NOTE_LIMIT = kit.defineSetting({
   id: "admin-note-limit",
-  title: "Administrator's note limit (characters)",
+  title: "Administrator's note",
+  help: kit.message("The most characters the administrator's AI can write in the administrator's note"),
   schema: LIMIT,
   default: DEFAULT_LIMITS.admin,
 })
 
 export const PROJECT_ADMIN_NOTE_LIMIT = kit.defineSetting({
   id: "project-admin-note-limit",
-  title: "Project administrator's note limit (characters)",
+  title: "Project administrator's note",
+  help: kit.message("The most characters a project administrator's AI can write in its note"),
   schema: LIMIT,
   default: DEFAULT_LIMITS["project-admin"],
 })

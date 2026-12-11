@@ -13,7 +13,7 @@ import { usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { PAGE_UPDATE } from "../pages/page-update"
-import { helpOf } from "../settings/SettingRow"
+import { helpOf } from "../settings/SettingLine"
 import { BOOK_UPDATE, outermostSettingDefs, ownSettings, settingDefs } from "."
 
 // 項目を持つ所: ページ（変えるページ。無ければ NO_PAGE）か、ステージエントリのブック（無ければ NO_BOOK）

@@ -18,7 +18,7 @@ import {
   NO_PORT,
   NOT_TOLD,
   ON_THIS_MACHINE,
-  SettingRow,
+  SettingLine,
   Switch,
   TextAround,
   useBrowsersInUse,
@@ -38,9 +38,9 @@ export const screenUrl = (addr: string, port: number): string =>
 // 画面コードの見せ方（3 桁ずつ空ける。例 482 913）
 export const shownCode = (code: string): string => code.replace(/^(\d{3})(\d{3})$/, "$1 $2")
 
-// 「ほかのマシンのブラウザから使う」の項目のビュー: 入口が設定に合わせ終えるまで、切り替えの横に回る印を出す
+// 「ほかのマシンから使う」の項目のビュー: 入口が設定に合わせ終えるまで、切り替えの横に回る印を出す
 // （ファイアウォールで許可する前・許可が効かないときは、合わせ終えないので出さない）
-export function LanEntranceSetting({ label, value, onChange }: UserSettingControlProps<boolean>) {
+export function LanEntranceSetting({ label, help, value, onChange }: UserSettingControlProps<boolean>) {
   const t = useMessages(kit)
   const status = useHostStatus()
   const on = value === true
@@ -50,12 +50,12 @@ export function LanEntranceSetting({ label, value, onChange }: UserSettingContro
     status.lan.failed === "none" &&
     !(on && blockedByFirewall(status))
   return (
-    <SettingRow label={label}>
+    <SettingLine label={label} help={help}>
       <span className={styles.toggle}>
         <Switch label={label} checked={on} onChange={onChange} />
         {waiting ? <span className={styles.spinner} role="status" aria-label={t("Waiting for the server")} /> : null}
       </span>
-    </SettingRow>
+    </SettingLine>
   )
 }
 
@@ -83,19 +83,19 @@ export function LanEntranceRows({ status }: { status: HostEntrance }) {
   const port = lan.port
   return (
     <div className={styles.rows}>
-      <SettingRow label={t("Screen address")}>
+      <SettingLine label={t("Screen address")}>
         <span className={styles.addrs}>
           {lan.addrs.map(a => (
             <CopyLine key={a} text={screenUrl(a, port)} />
           ))}
         </span>
-      </SettingRow>
-      <SettingRow label={t("Open on another machine")}>
+      </SettingLine>
+      <SettingLine label={t("Open on another machine")}>
         <ActionButton onClick={() => openDialog(BROWSER_CODE_DIALOG.id)}>{t("Show a code")}</ActionButton>
-      </SettingRow>
-      <SettingRow label={t("Browsers in use")}>
+      </SettingLine>
+      <SettingLine label={t("Browsers in use")}>
         <BrowserCount onList={() => openDialog(BROWSERS_IN_USE_DIALOG.id)} />
-      </SettingRow>
+      </SettingLine>
     </div>
   )
 }

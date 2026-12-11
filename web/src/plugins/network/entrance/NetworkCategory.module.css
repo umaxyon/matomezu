@@ -1,8 +1,10 @@
 /* 入口が開いているときの行（待ち受けアドレス・鍵の印） */
+/* 行の組: 箱を作らず、設定画面の名前の列のある並びに行を直に置く（名前の列をほかの行とそろえる） */
 .rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: contents;
+}
+.rows > * {
+  grid-column: 1 / -1;
 }
 .addrs {
   display: flex;
@@ -110,5 +112,8 @@
 }
 /* ほかのマシンのブラウザから使う所（ホストどうしの所と間を空ける） */
 .screen {
-  margin-top: 18px;
+  display: contents;
+}
+.screen > * {
+  grid-column: 1 / -1;
 }

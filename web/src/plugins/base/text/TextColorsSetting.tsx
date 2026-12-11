@@ -7,7 +7,7 @@ import { useCatalog } from "../../../ui/store-context"
 import { ColorPicker, NO_COLOR } from "../dialog-host/ColorPicker"
 import { inlineClass, pairClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { SettingRow } from "../settings/SettingRow"
+import { SettingLine } from "../settings/SettingLine"
 import { settingOr } from "../utils/setting-or"
 import { type TextColorValues, withTextColor } from "./text-colors"
 
@@ -17,7 +17,7 @@ export function TextColorsSetting({ label, help, value, onChange, onReset }: Use
   const own = settingOr(value, undefined)
   const id = useId()
   return (
-    <SettingRow label={label} help={help}>
+    <SettingLine label={label} help={help}>
       <div className={inlineClass}>
         {[...catalog.textColors.values()].map(c => (
           <span key={c.id} className={pairClass}>
@@ -37,6 +37,6 @@ export function TextColorsSetting({ label, help, value, onChange, onReset }: Use
           </span>
         ))}
       </div>
-    </SettingRow>
+    </SettingLine>
   )
 }

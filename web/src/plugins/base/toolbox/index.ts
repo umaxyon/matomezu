@@ -12,7 +12,7 @@ const cancel = (ctx: CommandContext, a: CommandActions) =>
 export const STAGE_CANCEL = kit.defineCommand({
   id: "stage-cancel",
   shownToVisitors: true,
-  title: "Cancel placing, end background editing, back from bird tool",
+  title: "End placing, background editing or bird tool",
   run: (ctx, a) => (cancels(ctx) ? cancel(ctx, a) : backFromBird(ctx, a)),
   when: ctx => cancels(ctx) || onBird(ctx),
 })

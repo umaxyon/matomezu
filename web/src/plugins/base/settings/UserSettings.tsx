@@ -4,7 +4,7 @@
 // 項目のビューがあればそれを、無ければ値の形から作った入力Form（真偽はスイッチ、選択肢はセレクトForm、数と文字はテキストForm）を出し、どちらも作れない項目は出さない。
 // 変えるとコマンド settings-set を呼ぶ。コマンドが押せないときと、アクション settings-set がその項目で使えないとき（コントロールセンターが変えさせない項目）は、灰色で押せない
 
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, useState } from "react"
+import { type ChangeEvent, Fragment, type KeyboardEvent, type ReactNode, useState } from "react"
 import type { SettingDef } from "../../../core/def/setting"
 import { NOT_SET } from "../../../core/def/setting"
 import type { MessageKey } from "../../../core/i18n/i18n"
@@ -21,7 +21,7 @@ import { TextField } from "../text/TextField"
 import { settingOr } from "../utils/setting-or"
 import { SETTINGS_SET } from "./actions"
 import { SETTINGS_SET_COMMAND } from "./commands"
-import { helpOf, SettingRow } from "./SettingRow"
+import { helpOf, SettingLine } from "./SettingLine"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 import styles from "./UserSettings.module.css"
 import { type AutoInput, autoInputOf } from "./user-settings"
@@ -64,9 +64,9 @@ export function UserSettings({ settings }: { settings?: readonly string[] | unde
             onReset={onReset}
           />
         ) : (
-          <SettingRow label={label} help={help}>
+          <SettingLine label={label} help={help}>
             {input && <AutoControl input={input} def={def} label={label} value={value} onChange={onChange} />}
-          </SettingRow>
+          </SettingLine>
         )}
       </SettingItem>,
     ])
@@ -76,15 +76,17 @@ export function UserSettings({ settings }: { settings?: readonly string[] | unde
     const title = plugins.find(p => p.id === owner)?.title
     return title ? tr(title) : owner
   }
+  // 行は並べる側の名前の列のある並び（linesClass）に直に入れるので、プラグインごとの組を入れ物で包まない
   return [...groups].map(([owner, rows]) => (
-    <div key={owner}>
+    <Fragment key={owner}>
       {owner !== kit.id && <h4 className={styles.heading}>{headingOf(owner)}</h4>}
       {rows}
-    </div>
+    </Fragment>
   ))
 }
 
-// 項目ごとの囲み: その項目を変えられるか（コントロールセンターが変えさせない項目でないか）を問い、変えられなければまとめて押せなくする
+// 項目ごとの囲み: その項目を変えられるか（コントロールセンターが変えさせない項目でないか）を問い、変えられなければまとめて押せなくする。
+// 囲みは display: contents で、行は並べる側の名前の列のある並びに直に並ぶ
 function SettingItem({ id, enabled, children }: { id: string; enabled: boolean; children: ReactNode }) {
   const allowed = useAllowed(SETTINGS_SET.id, { settings: [id] })
   return (
@@ -171,13 +173,14 @@ function EnumSelect({
 // 文字の項目のビュー: 行に、空のときに placeholder（値が無いときに効く物）を薄く出すテキストForm（空にすると値を消す）
 export function TextSettingControl({
   label,
+  help,
   value,
   onChange,
   onReset,
   placeholder,
 }: UserSettingControlProps<string> & { placeholder?: string }) {
   return (
-    <SettingRow label={label}>
+    <SettingLine label={label} help={help}>
       <TextInput
         type="text"
         label={label}
@@ -185,7 +188,29 @@ export function TextSettingControl({
         placeholder={placeholder}
         onCommit={text => (text.trim() === "" ? onReset() : onChange(text.trim()))}
       />
-    </SettingRow>
+    </SettingLine>
+  )
+}
+
+// 数の項目のビュー: 行に、数字の幅のテキストForm と、その後ろに単位 unit（字・ミリ秒など）。空にすると値を消す（既定に戻る）
+export function NumberSettingControl({
+  label,
+  help,
+  value,
+  onChange,
+  onReset,
+  unit,
+}: UserSettingControlProps<number> & { unit: string }) {
+  return (
+    <SettingLine label={label} help={help}>
+      <TextInput
+        type="number"
+        label={label}
+        value={settingOr(value, undefined)}
+        onCommit={text => (text.trim() === "" ? onReset() : onChange(Number(text)))}
+      />
+      <span>{unit}</span>
+    </SettingLine>
   )
 }
 

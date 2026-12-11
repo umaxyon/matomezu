@@ -12,7 +12,7 @@ export const LINE_NUMBERS = kit.defineSetting({
 
 export const CURRENT_LINE = kit.defineSetting({
   id: "current-line",
-  title: "Underline the current line",
+  title: "Underline the cursor line",
   schema: z.boolean(),
   default: false,
 })
@@ -21,7 +21,7 @@ export const SHOW_WHITESPACE = kit.defineSetting({
   id: "show-whitespace",
   title: "Show spaces and tabs",
   schema: z.boolean(),
-  default: false,
+  default: true,
 })
 
 export const SOURCE_LOOK_SETTINGS = [LINE_NUMBERS, CURRENT_LINE, SHOW_WHITESPACE] as const

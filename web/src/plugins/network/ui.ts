@@ -24,7 +24,6 @@ import {
   ConnectHostsSetting,
   HostNameSetting,
   LanEntranceSetting,
-  ListedWorkroomsSetting,
   NetworkCategory,
   PortRepickDialog,
 } from "./entrance/ui"
@@ -39,12 +38,12 @@ import { kit } from "./kit"
 import { CleanUpHostsDialog, OtherHosts, PairedHostDetail } from "./other-hosts/ui"
 import { PairingDialog, PairingRequestBookmarks, PairingRequestDialog, PairingRequestWatch } from "./pair-requests/ui"
 import { PAIRED_HOST } from "./pairing"
-import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
+import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN } from "./settings"
 
 const NETWORK_CATEGORY = defineSettingsCategory({
   id: kit.name("settings"),
   title: kit.message("Network"),
-  settings: [HOST_NAME.id, CONNECT_HOSTS.id, LISTED_WORKROOMS_SETTING.id, LAN_SCREEN.id],
+  settings: [HOST_NAME.id, CONNECT_HOSTS.id, LAN_SCREEN.id],
   view: NetworkCategory,
 })
 
@@ -73,7 +72,6 @@ export const NETWORK_UI = definePluginUi(NETWORK_PLUGIN, {
     [HOST_NAME.id]: { control: HostNameSetting },
     [CONNECT_HOSTS.id]: { control: ConnectHostsSetting },
     [LAN_SCREEN.id]: { control: LanEntranceSetting },
-    [LISTED_WORKROOMS_SETTING.id]: { control: ListedWorkroomsSetting },
   },
   widgets: [NETWORK_CATEGORY, OTHER_HOSTS, PAIRED_HOST_DETAIL, PAIRING_REQUEST_BOOKMARKS, PAIRING_REQUEST_WATCH],
   dialogViews: {
