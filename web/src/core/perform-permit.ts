@@ -2,7 +2,7 @@
 
 import { allPagesOf, lineupWithoutHiddenOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
-import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
+import { type ActionContext, type ActionDef, takesBook } from "./def/action"
 import type { ReferredRecord } from "./def/permission"
 import {
   type AnyLibraryScope,
@@ -35,7 +35,7 @@ import {
 import type { BinderOutsideBook, BookAnnotationsAt, PageAt, RecordAnnotationsAt } from "./perform"
 import { isRecordTarget, takesWholeLibrary } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
-import type { NotAllowed, Refused } from "./perform-refusals"
+import type { NotAllowed } from "./perform-refusals"
 import { sourceIn, type WithSource } from "./record-source"
 import { annotationHolderAsked, referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
@@ -302,13 +302,4 @@ function answerOf(answer: Inspected<boolean>): Permitted {
   if (from?.source === "controlCenter" && from.id !== null && from.field === "fixedUserSettings")
     return { ok: false, reason: "not-allowed", setting: from.setting, because: "fixed" }
   return { ok: false, reason: "not-allowed" }
-}
-
-// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（perform の行う前の確かめと同じ答え。run は回さない）
-export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
-  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
-  if (!action) return { ok: false, reason: "unknown" }
-  const parsed = action.args.safeParse(args)
-  const answer = permits(ctx, action, subject as Subjects[keyof Subjects], parsed)
-  return answer.ok ? { ok: true } : answer
 }

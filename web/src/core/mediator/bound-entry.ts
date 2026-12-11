@@ -1,5 +1,5 @@
 // 書庫のエントリに結び付くレコード（対象の定義の boundEntry）: 完全に消えたエントリに結び付くレコードを、消す変わりにする。
-// アクションの書き込み（core/perform-world.ts）と、読めない物のフォルダから完全に消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
+// アクションの書き込み（core/perform-world-gone.ts）と、読めない物のフォルダから完全に消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
 import type { CoreCatalog } from "../core-catalog"
 import { find, type RecordSource } from "../record-source"
 import { REMOVED, type RecordChange } from "../records"
