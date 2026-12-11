@@ -66,5 +66,6 @@ export const PRINT_PREVIEW_PANEL = defineWidget({
 export const SHEET_CONTENT = defineWidget({ id: kit.name("sheet-content"), slots: [SHEET_LAYERS], view: SheetContent })
 
 export { drawnScaleOf } from "./drawn-scale"
-export { NOT_MEASURED, type PrintMeasured, type PrintMeasureProps, type PrintSheetProps } from "./PrintPreviewView"
+export { NOT_MEASURED, type PrintMeasured } from "./measures-state"
 export { usePrintHold } from "./print-hold"
+export type { PrintMeasureProps, PrintSheetProps } from "./sheet-props"

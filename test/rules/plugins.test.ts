@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, posix, resolve } from "node:path"
+import { importsIn } from "../../scripts/import-graph"
 import { WEB_ENTRIES } from "../../scripts/web-build"
 import {
   ADDED,
@@ -127,8 +128,9 @@ test("プラグインの index・ui・messages は、機能のフォルダの同
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && dirname(f.rel) === pluginRoot(f.rel) && basename(f.rel) in ENTRY_READS)
     .flatMap(f =>
-      [...f.text.matchAll(/(?:from\s*|import\s+)["'](\.\/[^"']+)["']/g)]
-        .map(m => m[1]!.slice(2))
+      importsIn(f.text)
+        .filter(i => i.kind !== "dynamic" && i.to.startsWith("./"))
+        .map(i => i.to.slice(2))
         .filter(spec => {
           const [folder, ...rest] = spec.split("/")
           const root = pluginRoot(f.rel)
@@ -226,7 +228,7 @@ const FRAMES = [
   "left-side-panel/hooks.tsx",
   "library/open-from.ts",
   "library/screen.ts",
-  "mail/MailboxView.tsx",
+  "mail/MailReader.tsx",
   "mail/MailWatch.tsx",
   "mail/bird-visit.tsx",
   "mail/hooks.tsx",
@@ -235,6 +237,8 @@ const FRAMES = [
   "pages/useAddPage.tsx",
   "print-preview/PrintPreviewView.tsx",
   "print-preview/SheetFrame.tsx",
+  "print-preview/usePreviewFit.tsx",
+  "print-preview/usePrintMeasuring.tsx",
   "references/ReferenceLayer.tsx",
   "right-side-panel/RightSidePanel.tsx",
   "right-side-panel/hooks.tsx",
@@ -245,6 +249,9 @@ const FRAMES = [
   "search/SearchDialog.tsx",
   "stage/StageView.tsx",
   "stage/index.ts",
+  "tool-picker/LongPress.tsx",
+  "tool-picker/OpenedPicker.tsx",
+  "tool-picker/PickerButton.tsx",
   "tool-picker/ToolPickerView.tsx",
   "utils/arrival-marquee.tsx",
   "utils/open-dialog-in-recent-stage.tsx",

@@ -16,19 +16,15 @@ import { useT } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import type { ScreenAbout } from "../screen-record"
 import {
-  AnchorFrame,
-  anchorAroundBox,
-  anchorOf,
-  anchorsInBox,
   inAnchorText,
-  isAnchored,
-  type ScreenBox,
-  screenRangeIn,
   useAnchorBookOf,
   useAnchorRecordOf,
   useHeldRegions,
   useSpanOfRange,
-} from "../stand/anchors"
+} from "../stand/anchor-context"
+import { anchorAroundBox, anchorOf, anchorsInBox, isAnchored, screenRangeIn } from "../stand/anchor-find"
+import { AnchorFrame } from "../stand/anchors"
+import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
 import { onToolView, pressesControl, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
 import { GhostArea } from "../utils/GhostArea"

@@ -5,7 +5,7 @@ import { useEffect } from "react"
 import { useOpenContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { kit } from "../kit"
-import { anchorOf } from "../stand/anchors"
+import { anchorOf } from "../stand/anchor-find"
 
 export const ANCHOR_CONTEXT = kit.name("anchor-context")
 
