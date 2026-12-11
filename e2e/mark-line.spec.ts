@@ -30,7 +30,7 @@ async function connect(page: Page, to: { x: number; y: number }, port: "r" | "b"
 // 線 line に、テストの用意の口で参加させた AI（ワークルーム e2e）へのマークを付ける
 async function markLine(page: Page, line: ReturnType<typeof page.locator>) {
   await joinedAiAuth()
-  // 鳥の道具で、線の最初の区間の真ん中を押す
+  // 鳥ツールで、線の最初の区間の真ん中を押す
   const pts = (await line.locator("polyline").first().getAttribute("points"))!
     .split(" ")
     .map(p => p.split(",").map(Number))

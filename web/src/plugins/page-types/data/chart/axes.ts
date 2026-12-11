@@ -3,11 +3,11 @@
 // 画面の描く所・ダイアログの初めの軸・AI に見せる描いた軸が、これ 1 つを使う
 
 import type { Column, Table } from "../dataset/table"
-import type { DataProps, Series } from "./data"
+import type { ChartProps, Series } from "./chart"
 
 const isNumber = (c: Column | undefined): boolean => c?.type === "number"
 
-export function drawnAxes(props: DataProps, table: Table): DataProps {
+export function drawnAxes(props: ChartProps, table: Table): ChartProps {
   const byId = new Map(table.columns.map(c => [c.id, c]))
   const scatter = props.view === "scatter"
   let x = props.x !== undefined && byId.has(props.x) ? props.x : undefined
@@ -43,8 +43,8 @@ export function drawnAxes(props: DataProps, table: Table): DataProps {
 // 描く軸の項目（drawnAxes が外す・選ぶ項目）
 const AXIS_PROPS = ["x", "series", "label", "sortBy", "picked"] as const
 
-// 表 table で描く軸のうち、データの項目 props と違う物（外した軸は null。違わなければ undefined）。AI に見せる描いた項目
-export function drawnAxesDiff(props: DataProps, table: Table): Record<string, unknown> | undefined {
+// 表 table で描く軸のうち、チャートの props と違う物（外した軸は null。違わなければ undefined）。AI に見せる描いた項目
+export function drawnAxesDiff(props: ChartProps, table: Table): Record<string, unknown> | undefined {
   const drawn = drawnAxes(props, table)
   const diff = Object.fromEntries(
     AXIS_PROPS.flatMap(key =>

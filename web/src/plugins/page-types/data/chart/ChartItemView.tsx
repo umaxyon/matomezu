@@ -2,9 +2,9 @@
 // 指すデータセットの表（useUsedPage で読む）が無い間は、点線の枠で、描く所の真ん中に「No Data」と出す。表があれば、軸を描く軸（axes.ts の drawnAxes）にして、見た目が表なら見出しの行（列の名前）の下に行を並べた表
 // （数の列は右寄せ、文字の列は左寄せ。列の幅と行の高さは size.ts の値で、セルの中では折り返さない。入りきらない行と列は描く所の中でスクロールする）、
 // グラフの見た目なら、グラフ（ChartView）を描く。
-// データを選んでいる間（紙をずらす道具の間は除く）は、本文の列の端につまみを出し、離したら本文の幅（bodyWidth）をアクション item-update で書く。
+// チャートを選んでいる間（紙をずらす道具の間は除く）は、本文の列の端につまみを出し、離したら本文の幅（bodyWidth）をアクション item-update で書く。
 // 表やグラフの動き（motion.ts）のきっかけは、ここで前の様子と比べて決める（表からグラフに変えたのも、見た目を変えたきっかけにする）。
-// データにテーマ（theme）を当てていれば、そのテーマのデータのテーマキーで描く。ページのタイプが使えないテーマならページのテーマのまま
+// チャートにテーマ（theme）を当てていれば、そのテーマのチャートのテーマキーで描く。ページのタイプが使えないテーマならページのテーマのまま
 import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStagePick, useUsedPage } from "../../../../plugin-api/ui"
@@ -15,22 +15,22 @@ import { cellText } from "../dataset/table"
 import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { drawnAxes } from "./axes"
+import styles from "./ChartItemView.module.css"
 import { ChartView } from "./ChartView"
-import styles from "./DataItemView.module.css"
-import { DATA, DATA_TOKENS } from "./data"
+import { CHART, CHART_TOKENS } from "./chart"
 import { type MotionState, type MotionTrigger, motionOf, motionState } from "./motion"
 import { columnWidths, ROW_HEIGHT, TABLE_LOOK } from "./size"
 import { NO_TABLE, tableOfPage } from "./table-in"
 
-type DataProps = ItemProps<typeof DATA.id>
+type ChartProps = ItemProps<typeof CHART.id>
 
-export function DataItemView({ props: placed, size, id }: ItemViewProps<DataProps>) {
+export function ChartItemView({ props: placed, size, id }: ItemViewProps<ChartProps>) {
   const t = useMessages(kit)
-  const used = useUsedPage({ id, x: 0, y: 0, item: DATA.id, props: placed }, placed.dataset ?? "")
+  const used = useUsedPage({ id, x: 0, y: 0, item: CHART.id, props: placed }, placed.dataset ?? "")
   const found = used === NO_PAGE ? NO_TABLE : tableOfPage(used)
   const table = found === NO_TABLE ? undefined : found
   const props = table ? drawnAxes(placed, table) : placed
-  const vars = useThemeVars(props.theme ?? NO_THEME, DATA_TOKENS)
+  const vars = useThemeVars(props.theme ?? NO_THEME, CHART_TOKENS)
   const page = useStagePick(at => stagePageId(at))
   const perform = usePerform()
   const grips = useBodyGrips(id, "@matomezu/paper:item-update")

@@ -20,7 +20,7 @@ import { kit } from "../kit"
 import { AxesFields } from "./AxesFields"
 import { drawnAxes } from "./axes"
 import { type AxesDraft, axesByIds, axesOk, axesProps, toAxesDraft } from "./axes-draft"
-import { DATA, type DataProps, type DataTextDraft } from "./data"
+import { CHART, type ChartProps, type ChartTextDraft } from "./chart"
 import { CHART_DATASET_NEW, CHART_DATASET_OPEN, CHART_DATASET_SET } from "./dataset-commands"
 import { TextFields } from "./TextFields"
 
@@ -28,8 +28,8 @@ const LIBRARY_PAGE_CHOOSE = "@matomezu/base:library-page-choose" satisfies Comma
 
 import { NO_TABLE, tableOfPage } from "./table-in"
 
-export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
-  const placed = useItem(args.page, args.item, DATA.id)
+export function EditChartDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
+  const placed = useItem(args.page, args.item, CHART.id)
   if (placed === NO_ITEM) return null
   return <Loaded args={args} props={placed.props} onClose={onClose} />
 }
@@ -40,10 +40,10 @@ function Loaded({
   onClose,
 }: {
   args: { page: string; item: string }
-  props: DataProps
+  props: ChartProps
   onClose: () => void
 }) {
-  const used = useUsedPage({ id: args.item, x: 0, y: 0, item: DATA.id, props }, props.dataset ?? "")
+  const used = useUsedPage({ id: args.item, x: 0, y: 0, item: CHART.id, props }, props.dataset ?? "")
   const found = used === NO_PAGE ? NO_TABLE : tableOfPage(used)
   const table = found === NO_TABLE ? undefined : found
   // 開いたときの表で、軸の下書きを作る（開いている間に表が変わっても、選んでいる軸を置き直さない）
@@ -51,7 +51,7 @@ function Loaded({
     const draft = toDraft(table)
     return { table, draft, axes: toAxesDraft(table ? drawnAxes(props, table) : props, table) }
   })
-  const [text, setText] = useState<DataTextDraft>(() => textDraftOf(props))
+  const [text, setText] = useState<ChartTextDraft>(() => textDraftOf(props))
   const [axes, setAxes] = useState<AxesDraft>(start.axes)
   const perform = usePerform()
   const save = () => {
@@ -64,7 +64,7 @@ function Loaded({
     return done.ok
   }
   return (
-    <DataDialog
+    <ChartDialog
       dataset={used === NO_PAGE ? undefined : used.title}
       on={args}
       draft={start.draft}
@@ -81,7 +81,7 @@ function Loaded({
 }
 
 // 文字の領域の項目の下書き
-const textDraftOf = (p: DataTextDraft): DataTextDraft => ({
+const textDraftOf = (p: ChartTextDraft): ChartTextDraft => ({
   caption: p.caption,
   rule: p.rule,
   body: p.body,
@@ -90,7 +90,7 @@ const textDraftOf = (p: DataTextDraft): DataTextDraft => ({
   textAt: p.textAt,
 })
 
-function DataDialog({
+function ChartDialog({
   dataset,
   on,
   draft,
@@ -106,9 +106,9 @@ function DataDialog({
   dataset: string | undefined // 指すデータセットの名前（指していないか、読めなければ undefined）
   on: { page: string; item: string }
   draft: Draft
-  text: DataTextDraft
+  text: ChartTextDraft
   axes: AxesDraft
-  onText: (t: DataTextDraft) => void
+  onText: (t: ChartTextDraft) => void
   onAxes: (a: AxesDraft) => void
   startBody: string
   body: { on: UnfinishedOn; form: string } // 本文を書きかけ置き場に預ける所（窓を読み直したあと、同じダイアログを開くと戻る）
@@ -134,7 +134,7 @@ function DataDialog({
   }
   return (
     <Dialog
-      title={t("Edit data")}
+      title={t("Edit chart")}
       width={560}
       onClose={onClose}
       actions={

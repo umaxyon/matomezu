@@ -28,7 +28,7 @@ declare module "../../../core/catalog" {
   interface DialogExtras<A = undefined> {
     // 物を直すダイアログが、開くときの値 args から返す、直している物の id（ブックの中の物）。開いている間、ダイアログの置き場がその物に編集ロックを掛ける
     edits?(args: A): readonly string[]
-    // ダイアログが見せている・直している物（鳥の道具で囲んだ所の鳥レンジ表示対象。kind はレコードなら対象の定義の id）。書かなければ NO_CONTENT
+    // ダイアログが見せている・直している物（鳥ツールで囲んだ所の鳥レンジ表示対象。kind はレコードなら対象の定義の id）。書かなければ NO_CONTENT
     // ctx は読むだけの文脈（書庫の表と、開いたステージが開いている物。utils/shown.ts の libraryShownOf・newPageShownOf で引く）
     content?(args: A, ctx: ShownContext): Shown | typeof NO_CONTENT
   }

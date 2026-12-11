@@ -40,7 +40,7 @@ const ID_ARGS = z.strictObject({ mark: z.string().min(1) })
 
 const isMark = (a: Annotation) => a.annotation === MARK.id
 
-// 行う者 actor がマーク a を既読にし・外してよいか（AI なら送り先のワークルームの AI だけ）
+// アクター actor がマーク a を既読にし・外してよいか（AI なら送り先のワークルームの AI だけ）
 const mayAnswer = (a: Annotation, actor: Parameters<typeof isAI>[0]) =>
   !isAI(actor) || (a.props as MarkProps).workroom === workroomOfActor(actor)
 

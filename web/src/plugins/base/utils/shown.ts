@@ -1,4 +1,4 @@
-// 鳥レンジ表示対象（鳥の道具で囲んだときに画面が見せていた物）を、書庫の物の id やページを作る先から引く。ダイアログとスクリーンの content が使う
+// 鳥レンジ表示対象（鳥ツールで囲んだときに画面が見せていた物）を、書庫の物の id やページを作る先から引く。ダイアログとスクリーンの content が使う
 import { NO_CONTENT, SHOWN_KINDS, type Shown, ShownSchema } from "../../../core/annotation"
 import { placeOf } from "../../../core/entries"
 import { fail } from "../../../core/errors"

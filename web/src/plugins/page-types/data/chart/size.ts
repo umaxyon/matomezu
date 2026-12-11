@@ -1,11 +1,11 @@
-// データの表の寸法: 列の幅は、見出し（太字）とセルのうち一番長い文字の幅に、左右の余白と罫線を足した幅。行の高さは 1 行ぶんで決まった高さ（セルの中では折り返さない）。
-// 文字の幅は base の text で計算するので、画面でも常駐でも同じ大きさになる。画面（DataItemView）はこの値のとおりに描く
+// チャートの表の寸法: 列の幅は、見出し（太字）とセルのうち一番長い文字の幅に、左右の余白と罫線を足した幅。行の高さは 1 行ぶんで決まった高さ（セルの中では折り返さない）。
+// 文字の幅は base の text で計算するので、画面でも常駐でも同じ大きさになる。画面（ChartItemView）はこの値のとおりに描く
 
 import { TEXT_LOOK, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 
-// 表の見た目の寸法（px）。DataItemView.module.css と同じ値にする
+// 表の見た目の寸法（px）。ChartItemView.module.css と同じ値にする
 export const TABLE_LOOK = {
   border: 1, // 外枠
   rule: 1, // 罫線

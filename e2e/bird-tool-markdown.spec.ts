@@ -1,5 +1,5 @@
-// マークダウンのページの鳥の道具: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き（AI にはその字も見せる）、吹き出しはその字のそばに出る。
-// 右の長押しで右プレスメニューを出せる（プレビューのミニマップも出す）。鳥の道具の間も、ペインの切り替えのボタンは押せる。
+// マークダウンのページの鳥ツール: プレビューで字を選ぶと、選んだ字のそばに AI に伝えるスタンドが出る。伝言を付けると、原文の字の所（スパン）に付き（AI にはその字も見せる）、吹き出しはその字のそばに出る。
+// 右の長押しで右プレスメニューを出せる（プレビューのミニマップも出す）。鳥ツールの間も、ペインの切り替えのボタンは押せる。
 // 字に書いている間は、AI はそのページを変えられない（編集ロック）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
@@ -108,7 +108,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await expect(bubble).toHaveCount(0)
 })
 
-test("右ボタンの長押しで右プレスメニューとプレビューのミニマップが出る。鳥を押すと鳥の道具になる", async ({ page }) => {
+test("右ボタンの長押しで右プレスメニューとプレビューのミニマップが出る。鳥を押すと鳥ツールになる", async ({ page }) => {
   await joinedAiAuth()
   await openFirstBook(page)
   const preview = page.getByRole("region", { name: "プレビュー" })
@@ -126,7 +126,7 @@ test("右ボタンの長押しで右プレスメニューとプレビューの�
   }).toPass()
 })
 
-test("鳥の道具の間も、ペインの切り替えのボタンは押せる", async ({ page }) => {
+test("鳥ツールの間も、ペインの切り替えのボタンは押せる", async ({ page }) => {
   await joinedAiAuth()
   await openFirstBook(page)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")

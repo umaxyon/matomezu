@@ -13,7 +13,7 @@ import { ReadNotice } from "./ReadNotice"
 // 伝言が AI に読まれたら知らせる（根に置き、何も描かない）
 export const NOTE_READ_NOTICE = defineWidget({ id: kit.name("note-read-notice"), slots: ["root"], view: ReadNotice })
 
-// 鳥の道具の間、ブックの中身の上で押すのを受ける（スタンドのレイヤーの下に並べる）
+// 鳥ツールの間、ブックの中身の上で押すのを受ける（スタンドのレイヤーの下に並べる）
 export const BIRD_TOOL_LAYER = defineWidget({
   id: kit.name("bird-tool-layer"),
   slots: [BOOK_LAYERS, SCREEN_LAYERS, DIALOG_LAYERS],

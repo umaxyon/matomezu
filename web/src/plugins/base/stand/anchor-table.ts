@@ -198,7 +198,7 @@ export const REGION_ATTR = "data-screen-region"
 // 四角で囲んでも拾わないアンカーの要素の印
 export const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
-// アンカーの付け方: inBox が NOT_IN_BOX なら、鳥の道具で四角で囲んでも拾わない（押して 1 つずつ付ける）。
+// アンカーの付け方: inBox が NOT_IN_BOX なら、鳥ツールで四角で囲んでも拾わない（押して 1 つずつ付ける）。
 // rank が FALLBACK なら代わりのアンカー: 押せば付くが、伝言などをそばに出すのは、同じ id のほかのアンカーが無いときだけ（書庫のツリーの行など）
 export const NOT_IN_BOX = "not-in-box"
 export const FALLBACK = "fallback"
