@@ -12,7 +12,7 @@ import {
   spacingHandleOf,
   spacingMovedTo,
 } from "../../../../web/src/plugins/items/slide/pattern"
-import { GRADIENT_FROM, GRADIENT_TO } from "../../../../web/src/plugins/items/slide/slide"
+import { GRADIENT_FROM, GRADIENT_TO } from "../../../../web/src/plugins/items/slide/props"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { renderScreen } from "../../../screen"
 import { CORE_CATALOG } from "../../../support"

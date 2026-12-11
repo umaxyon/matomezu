@@ -1,6 +1,7 @@
 // 楕円の枠の色: 未設定は文字色の枠、"none"（NO_OUTLINE）は枠なし
 import { expect, test } from "bun:test"
-import { FigureProps, TEXT_FRAME, TextFrameProps } from "../../../../web/src/plugins/items/slide/slide"
+import { FigureProps, TextFrameProps } from "../../../../web/src/plugins/items/slide/props"
+import { TEXT_FRAME } from "../../../../web/src/plugins/items/slide/slide"
 import { EMPTY_TEXT_WIDTH, NO_OUTLINE } from "../../../../web/src/plugins/items/slide/text-fit"
 
 test("枠の色は、名前付きの値 none（枠なし）も受け、未設定・代表色・#rrggbb も受ける。ほかの言葉は断る", () => {
