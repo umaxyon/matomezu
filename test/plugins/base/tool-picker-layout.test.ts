@@ -1,5 +1,5 @@
 // 右ボタンの長押しの右プレスメニューの置き方（base/tool-picker/layout.ts）: 道具と右プレスボタンをポインタを真ん中にした輪に置き、
-// ミニマップは輪の上（入らなければ下）に置く。離れたかは、アイコンとミニマップを合わせた枠から測る。開閉（core/stage.ts）
+// ミニマップは輪の上（入らなければ下）に置く。離れたかは、アイコンとミニマップを合わせた枠から測る。開閉（store/picker.ts）
 
 import { describe, expect, test } from "bun:test"
 import type { Point, Rect } from "../../../web/src/core/geom"

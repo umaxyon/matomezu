@@ -4,7 +4,7 @@ import { type Address, addressOf, moved, placeAt, type StagePlace } from "../../
 import { pageMetaRowOf } from "../../web/src/core/folders"
 import { NO_OUTERMOST } from "../../web/src/core/folders-tree"
 import { NO_AREA, NO_ORIGIN, openedEntry } from "../../web/src/core/stage"
-import { setArea, setStart } from "../../web/src/core/stage-view"
+import { setArea, setStart } from "../../web/src/core/stage-pan-zoom"
 import { ZOOM_MAX, ZOOM_MIN } from "../../web/src/core/viewport"
 import { recentBookScreen, screenOf } from "../../web/src/core/window"
 import { SENT_TO_HOST } from "../../web/src/store/actions"

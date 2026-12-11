@@ -29,7 +29,7 @@ import {
   shownPageId,
 } from "./stage"
 import { openBinder, openBook, openOutsideBinder, openOutsidePage, openPage, openReference } from "./stage-open"
-import { panBy, stopStart } from "./stage-view"
+import { panBy, stopStart } from "./stage-pan-zoom"
 import { zoomInRange } from "./viewport"
 import {
   mapScreens,

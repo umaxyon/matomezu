@@ -1,4 +1,4 @@
-// ブックの外のバインダをステージで開く（core/stage.ts の openOutsideBinder・followOutsideBinder・followInto、core/workspace.ts の followLibrary）
+// ブックの外のバインダをステージで開く（core/stage-open.ts の openOutsideBinder・followOutsideBinder・followInto、core/workspace.ts の followLibrary）
 import { expect, test } from "bun:test"
 import { type AnyEntryRef, type Folder, HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { outsideBinderIn } from "../../web/src/core/folders-tree"

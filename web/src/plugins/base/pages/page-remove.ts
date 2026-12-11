@@ -11,7 +11,7 @@ export const leavesOutsideBinder = (binder: { lineup: readonly unknown[] }): boo
 
 const ARGS = z.strictObject({ page: z.string().min(1) })
 
-// ページ page を消す（無いページなら断る）。開いていたステージは隣のページを開く（core/stage.ts の followBook）
+// ページ page を消す（無いページなら断る）。開いていたステージは隣のページを開く（core/stage-open.ts の followBook）
 export const PAGE_REMOVE = kit.defineAction({
   id: "page-remove",
   attach: { books: true },

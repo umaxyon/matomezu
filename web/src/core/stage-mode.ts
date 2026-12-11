@@ -23,7 +23,7 @@ import {
   previewing,
   type Stage,
 } from "./stage"
-import { settle, stopStart } from "./stage-view"
+import { settle, stopStart } from "./stage-pan-zoom"
 
 // 開くものが変わったときに、置こうとしているアイテムと選択を捨てる（その場の編集も終える。右プレスメニューは store が閉じる: store/picker.ts）
 export function leave(stage: Stage): Stage {

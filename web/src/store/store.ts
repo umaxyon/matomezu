@@ -44,7 +44,7 @@ import {
   stopPlacing,
 } from "../core/stage-mode"
 import { openBook, openOutsideBinder, openOutsidePage } from "../core/stage-open"
-import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-view"
+import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-pan-zoom"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
