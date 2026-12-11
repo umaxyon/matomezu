@@ -8,18 +8,19 @@ import type { PageChange, PermissionCheck, PermissionInput, PermissionQuery } fr
 import type { BinderEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { ENTRY_REMOVE } from "../library/entry-remove"
+import { MARK_REMOVE } from "../mark"
 import { PAGE_REMOVE } from "../pages/page-remove"
-import { ANSWER_SHEET } from "./sheet"
+import { ANSWER_SHEET, consultStage, NO_CONSULT } from "./sheet"
 
 // バインダ binder のページの id の並び
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
-// 直しを頼まれている間に、問うた AI が直してよいページの変わり p か（ページのタイプのフィールド fields だけ。名前・紙・設定とアイテム（図）は変えない）
+// 相談されている間に、問うた AI が直してよいページの変わり p か（ページのタイプのフィールド fields だけ。名前・紙・設定とアイテム（図）は変えない）
 const onlyFieldsChanged = (p: PageChange, fields: readonly string[]): boolean =>
   p.change === "changed" && p.items.length === 0 && p.fields.every(f => fields.includes(f))
 
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
-// AI なら、そのページ（並びと中身）も変えていないか。ただし利用者が直しを頼んでいる（fixRequest。読む前も読んだ後も）シートなら、問うたワークルームの AI は、並びを変えずにページの中身を直せる。
+// AI なら、そのページ（並びと中身）も変えていないか。ただし利用者が相談している（読む前・読んだ後・コンソールで話している間。consultStage）シートなら、問うたワークルームの AI は、並びを変えずにページの中身を直せる。
 // 答えているのは、行った後もそのシートが答えている物（同じ書き込みでシートを閉じたクエスチョンは、無くしてよい）
 function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
@@ -36,7 +37,8 @@ function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
     if (!isAI(c.actor)) return true
     if (pageIds(before) !== pageIds(found)) return false
     const sheet = ANSWER_SHEET.record.safeParse(open[0]).data
-    const asked = sheet?.fixRequest !== undefined && sheet.workroom === workroomOfActor(c.actor)
+    const asked =
+      sheet !== undefined && consultStage(sheet) !== NO_CONSULT && sheet.workroom === workroomOfActor(c.actor)
     const fields = Object.keys((sheet && input.catalog.pageTypes.get(sheet.pageType)?.fields) ?? {})
     return before.lineup.every(p => {
       const change = changed.get(p.id)
@@ -49,7 +51,7 @@ export const ANSWERING_BINDER = kit.definePermission({
   id: "answering-binder",
   title: "A question being answered stays as it is",
   aiDescription:
-    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages, except that while the user asks you to fix it (a note or a mark to you on its pages), you can change the contents of its pages (not their names or figures, and no page added, removed or moved), also after you marked them read, and then say so with answer-sheet-fixed. Otherwise withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
+    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages, except that while the user asks you about it (a note or a mark to you on its pages, until you answer it with answer-sheet-consult-answer, or while you go on talking in the console), you can change the contents of its pages (not their names or figures, and no page added, removed or moved). Otherwise withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
   // フォローステップが応じた変わり（チケットやワークルームが消えてワーカーブックを消す）も、答えているクエスチョンを無くすならきっかけのアクションごと止める
@@ -143,4 +145,35 @@ export const QUESTION_BY_AI = kit.definePermission({
     "pages whose page type takes answers (question pages) keep the names an AI gave them: the user cannot change their names or remove one of them by itself (only the whole question), only move them",
   denies: deniesUserQuestion,
   keeps: keepsUserQuestion,
+})
+
+// 行う前: 問うたワークルームの AI が、答えを待つ相談（読んでいない・読んだ）があるクエスチョンのページの、マークを消すか。
+// アノテーションのアクションはページで問うので、どのマークかでなく、そのページに答えを待つ相談があるかで止める（答えた後は消せる）
+function deniesUnansweredMark(q: PermissionQuery, input: PermissionInput): boolean {
+  if (q.kind !== "page" || q.action.id !== MARK_REMOVE.id || !isAI(q.actor)) return false
+  const binder = q.folders[0]
+  if (binder?.folderRole !== "binder") return false
+  const page = q.page.id
+  const workroom = workroomOfActor(q.actor)
+  return input.read
+    .find(ANSWER_SHEET.id, [
+      { key: "binder", eq: binder.id },
+      { key: "state", eq: "answering" },
+    ])
+    .some(r => {
+      const sheet = ANSWER_SHEET.record.safeParse(r).data
+      return (
+        sheet?.workroom === workroom &&
+        (sheet.consults ?? []).some(c => c.page === page && (c.state === "asking" || c.state === "seen"))
+      )
+    })
+}
+
+export const CONSULT_MARK = kit.definePermission({
+  id: "consult-mark",
+  title: "Answer a question's marks before removing them",
+  aiDescription:
+    "the user asked you about the question on this page with a note or a mark you have not answered: answer it with answer-sheet-consult-answer first, then you can remove the mark",
+  readsSubjects: () => [ANSWER_SHEET.id],
+  denies: deniesUnansweredMark,
 })
