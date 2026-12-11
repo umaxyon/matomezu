@@ -18,6 +18,7 @@ declare module "../../../core/catalog" {
   }
 }
 
+export { keepPoint, type SurfaceLayout } from "./geometry"
 export { SCROLL_SURFACE_STATES, SURFACE_ASK, SURFACE_SEEN } from "./states"
 
 // 開いている物 opened を、スクロールする所で描いているか（ページを開き、紙を置かず、そのプレゼンテーションに scrollSurface の印があり、

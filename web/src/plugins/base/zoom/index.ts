@@ -1,4 +1,4 @@
-// 拡大縮小: ステージの倍率は ZOOM_MIN～ZOOM_MAX の無段階（1% 単位）。拡大・縮小のコマンドは BUTTON_STEP の倍数へ 1 つずつ動き、
+// 拡大縮小: ステージの倍率は ZOOM_MIN～ZOOM_MAX の無段階（1% 単位）。拡大・縮小のコマンドはボタンの刻みの倍数へ 1 つずつ動き（刻みと回した量からかける数は wheel.ts）、
 // ホイールの拡大縮小のコマンドは、回した量に合わせて倍率をかける（wheelZoom。ステージの Ctrl+ホイールは stage/StageView.tsx が、
 // 拡大縮小の帯の上のホイールは ZoomBar が、回した量と位置をそのまま渡す）。
 // 拡大・縮小は、表示領域の中の点 at の下の紙の点を動かさない（null なら表示領域の真ん中。Ctrl+ホイールはポインタの下を渡す）。
@@ -15,25 +15,21 @@ import type { BoundPlaceActions } from "../../../store/actions"
 import { type CommandContext, calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { fitSurface, resetSurface, SURFACE_SEEN, scrollSurfaceOf } from "../scroll-surface"
+import { nextZoomStep, wheelScale } from "./wheel"
 
+export { isZoomWheel, nextZoomStep, wheelScale } from "./wheel"
 export { ZOOM_MAX, ZOOM_MIN }
 
-const BUTTON_STEP = 0.1 // 拡大・縮小のボタンで動く倍率
-const WHEEL_RATE = 0.0015 // Ctrl+ホイールで、回した量 1 あたりにかける倍率の指数
 const FIT_PAD = 24 // 全体を収めるときに、紙の周りに残す表示領域の余白（px）
 
 // 倍率を範囲に収め、1% 単位にする
 const clampZoom = (zoom: number): number => Math.round(zoomInRange(zoom) * 100) / 100
 
-// 倍率 zoom から、dir（1 で大きく、-1 で小さく）の向きの次の BUTTON_STEP の倍数（範囲の端ではそのまま）
-export function stepZoom(zoom: number, dir: 1 | -1): number {
-  const steps = Math.round(zoom * 1000) / (BUTTON_STEP * 1000)
-  const next = dir > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1
-  return clampZoom(next * BUTTON_STEP)
-}
+// 倍率 zoom から、dir（1 で大きく、-1 で小さく）の向きの次のボタンの刻み（範囲の端ではそのまま）
+export const stepZoom = (zoom: number, dir: 1 | -1): number => clampZoom(nextZoomStep(zoom, dir))
 
 // Ctrl+ホイールで回した量 delta（下へ回すと正）をかけた倍率
-export const wheelZoom = (zoom: number, delta: number): number => clampZoom(zoom * Math.exp(-delta * WHEEL_RATE))
+export const wheelZoom = (zoom: number, delta: number): number => clampZoom(zoom * wheelScale(delta))
 
 // 大きさ size（倍率 1 の px）の物が、表示領域 view に周りへ pad の余白を残して入る倍率（ZOOM_MIN～max。1% 単位）
 const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): number =>
