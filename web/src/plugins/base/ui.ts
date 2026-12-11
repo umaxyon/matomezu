@@ -184,7 +184,9 @@ export {
   MultiChoices,
   NO_CHOICE,
   NO_COLOR,
+  NOT_A_NUMBER,
   Notice,
+  NumberInput,
   Problem,
   pairClass,
   type RowChoice,
@@ -203,14 +205,17 @@ export {
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
   ALIGN_ICONS,
+  ColorRow,
   NO_SWATCHES,
   NO_THEME,
   type Swatches,
+  ThemeSelect,
   useAligns,
   useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,
+  useStartTheme,
   useSwatches,
   useThemeVars,
 } from "./item-parts/ui"

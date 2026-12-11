@@ -37,7 +37,5 @@ export const LIST_MESSAGES = defineMessages({
   OK: { en: "OK", ja: "確定" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   Theme: { en: "Theme", ja: "テーマ" },
-  Color: { en: "Color", ja: "色" },
-  "Page's theme": { en: "Page's theme", ja: "ページのテーマ" },
   "Right-click: list row": { en: "Right-click: list row", ja: "リストの行の右クリック" },
 })

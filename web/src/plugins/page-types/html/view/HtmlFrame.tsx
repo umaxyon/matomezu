@@ -1,4 +1,4 @@
-// HTML のページの文書を描く枠（iframe）: ステージのビューと、印刷の測るだけのビュー・印刷区画のビューが使う。読み込んだら、読んだ木 tree を組み（frame.ts の drawInto）、
+// HTML のページの文書を描く枠（iframe）: ステージのビューと、印刷の測るだけのビュー・印刷区画のビューが使う。読み込んだら、読んだ木 tree を組み（frame.tsx の drawInto）、
 // 枠の高さを中の文書に合わせる（minHeight より短くしない）: 測るときは枠を minHeight にしてから中の高さを読む（100vh などの、枠の高さに合わせて伸びる物で、
 // 伸び続けないように）。中の大きさが変わったら（画像を読み終えたなど）と、字を読み終えたら測り直す。組んだら onDrawn、高さを決めたら onHeight で知らせる
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
