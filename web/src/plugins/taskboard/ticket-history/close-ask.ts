@@ -1,12 +1,12 @@
 // 閉じる頼みの行: AI がカレントチケットを閉じてよいかを尋ねた（base のクローズリクエストができた）ら、そのチケットの履歴に 1 行書く。
 // 書いた者は尋ねたワークルームの AI（フォローステップは行った者を受けないので、クローズリクエストのワークルームから写す）。
 // 郵便を消すとクローズリクエストは消えるが、行は残る
-import type { FollowStepDef, RecordOf } from "../../../plugin-api"
+import type { FollowStepDef, RecordOf, SubjectId } from "../../../plugin-api"
 import { byRoom, WORKROOM_SUBJECT } from "../by"
 import { TICKET } from "../ticket/ticket"
 import { closeAskRow, HISTORY_SUBJECT } from "./rows"
 
-const CLOSE_REQUEST_SUBJECT = "@matomezu/base:close-request"
+const CLOSE_REQUEST_SUBJECT = "@matomezu/base:close-request" satisfies SubjectId
 
 // 応じる変わり: チケットの作業についてクローズリクエストができた（直す・消すには応じない）
 const askedTicket = (before: unknown, after: unknown): RecordOf<typeof CLOSE_REQUEST_SUBJECT> | undefined => {

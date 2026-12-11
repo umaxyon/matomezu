@@ -167,7 +167,7 @@ test("アクションの結果でページのタイプが替わっていたら�
 
 test('台帳アセンブル: "book" スコープのアクションがタイプで決まる付く先を持つと E063、設定の項目の holder の書き違いは E064・E065', () => {
   const whole = BUILTIN_PARTS.actions.find(a => a.id === "@matomezu/base:book-update")!
-  const typed = { ...whole, attach: { items: ["@matomezu/box:shape-nest-box"] } }
+  const typed = { ...whole, attach: { items: ["@matomezu/box:shape-nest-box"] as const } }
   expect(
     checkCoreCatalog({ ...BUILTIN_PARTS, actions: BUILTIN_PARTS.actions.map(a => (a === whole ? typed : a)) }).map(
       p => p.code,

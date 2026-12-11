@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react"
+import type { ActionId } from "../../../../../plugin-api"
 import { type ItemPage, NO_STATE } from "../../../../../plugin-api"
 import {
   useAllowed,
@@ -55,7 +56,7 @@ import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
 
 const NO_LOCK: readonly string[] = []
-const PAGE_UPDATE = "@matomezu/base:page-update"
+const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 
 export function DatasetView() {
   const page = useShownPage()

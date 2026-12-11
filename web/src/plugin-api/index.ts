@@ -20,6 +20,8 @@ export {
 } from "../core/book"
 export type {
   ActionId,
+  AnnotationId,
+  BackyardId,
   CommandId,
   DialogId,
   ItemId,
@@ -27,11 +29,15 @@ export type {
   MessageKey,
   PageTypeId,
   PaperId,
+  PluginStateId,
   PresentationId,
+  ScreenId,
   SettingId,
   SkinId,
   SlotId,
+  SubjectId,
   ThemeId,
+  UserSettingId,
   WidgetId,
 } from "../core/catalog"
 export {
@@ -154,7 +160,6 @@ export { defineMessages } from "../core/i18n/messages"
 export { idInText } from "../core/id-in-text"
 export { idRef } from "../core/id-ref"
 export type { Owned } from "../core/names"
-export { pageShownToAi } from "../core/page-for-ai"
 export type { ItemPage, PlacedConnector, PlacedOf, PlacedShape, ShapeOnPage, ShapeParent } from "../core/placed"
 export {
   connectorSchema,

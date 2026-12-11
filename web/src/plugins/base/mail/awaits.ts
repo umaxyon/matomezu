@@ -19,7 +19,7 @@ declare module "../../../core/catalog" {
     // 郵便 mail に、利用者がまだ答えていないか（送った AI は待たせない）。無ければ答えている。read は awaitsUser と同じ読み口
     unansweredByUser?(mail: Mail, read: RecordReader): boolean
     // awaitsUser・awaitsUserWithoutMail・unansweredByUser が読む種類
-    awaitsUserReads?: readonly string[]
+    awaitsUserReads?: readonly SubjectId[]
   }
 }
 
