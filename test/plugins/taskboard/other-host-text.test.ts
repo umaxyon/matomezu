@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { OTHER_HOST_TEXT_MAX } from "../../../web/src/plugins/taskboard/ticket/actions"
+import { OTHER_HOST_TEXT_MAX } from "../../../web/src/plugins/taskboard/ticket/notify"
 
 const ROOT = join(import.meta.dir, "../../..")
 
