@@ -17,7 +17,7 @@ export function StoryMapFooter({
   project: string
   add: { shown: boolean; enabled: boolean; run: () => void } // ［＋ ストーリー］（ビジターの窓では出さない）
   zoom: number
-  onZoom: (steps: number) => void
+  onZoom: (dir: 1 | -1) => void
   onFit: (() => void) | undefined // 全体を見せる（ストーリーが無ければ押せない）
 }) {
   const t = useMessages(kit)

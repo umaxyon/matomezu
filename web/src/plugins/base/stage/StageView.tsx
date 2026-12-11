@@ -31,6 +31,7 @@ import { onStageIframes } from "../utils/iframes"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ScreenSlidingContext } from "../window/screen-sliding"
 import { ZOOM_WHEEL } from "../zoom"
+import { isZoomWheel } from "../zoom/wheel"
 import styles from "./StageView.module.css"
 import { BOOK_LAYERS } from "./slots"
 import { useHeldResize } from "./useHeldResize"
@@ -84,7 +85,7 @@ function StageBody({ id }: { id: string }) {
     if (!el) return
     const onWheel = (e: globalThis.WheelEvent) => {
       const w = wheel.current
-      if (e.ctrlKey || e.metaKey) {
+      if (isZoomWheel(e)) {
         // Ctrl+ホイールの拡大縮小
         if (!w.zoom.shown) return
         e.preventDefault()
@@ -126,7 +127,7 @@ function StageBody({ id }: { id: string }) {
     setDragging(false)
   }
   const onWheel = (e: WheelEvent<HTMLElement>) => {
-    if (e.ctrlKey || e.metaKey || keeps || latch.current?.taker !== "stage") return
+    if (isZoomWheel(e) || keeps || latch.current?.taker !== "stage") return
     const dx = e.shiftKey ? e.deltaY : e.deltaX
     const dy = e.shiftKey ? e.deltaX : e.deltaY
     panStageBy(id, -dx, -dy)
