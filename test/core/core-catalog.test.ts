@@ -486,3 +486,15 @@ test("道具の組の places は、その組の道具のどれか（E094）", ()
     "E094 toolSet @ex/s:stray: places @matomezu/base:select is not one of its tools",
   ])
 })
+
+test("行う前にバックアップを取るアクション（backupBefore）は、利用者だけが行える物だけ（そうでなければ E165）", () => {
+  const remove = BUILTIN_PARTS.actions.find(a => a.backupBefore)
+  if (!remove) throw new Error("backupBefore のアクションが無い")
+  expect(checkCoreCatalog(BUILTIN_PARTS).map(p => p.code)).not.toContain("E165")
+  const { userOnly: _, ...opened } = remove
+  const codes = checkCoreCatalog({
+    ...BUILTIN_PARTS,
+    actions: BUILTIN_PARTS.actions.map(a => (a === remove ? opened : a)),
+  })
+  expect(codes.map(p => p.code)).toContain("E165")
+})
