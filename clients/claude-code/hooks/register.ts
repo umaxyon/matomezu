@@ -98,7 +98,7 @@ async function refreshIfDue($: Parameters<Hook<"turn.complete">>[0]) {
     const due = readRefreshDue(ran.exitCode === 0 ? ran.stdout.trim() : "")
     if (due.mode === "compact") {
       // 出どころ: Claude Code 2.1.345 の mod の API の型（$.session.compact: /compact と同じで、ターンの間でだけ動く）。
-      // この mod は typecheck から外れているので、無い版で動くかは docs/manual-checks.md の確かめに任せる
+      // この mod は typecheck から外れているので、無い版で動くかは手で確かめる項目の表に任せる
       await $.session.compact()
     } else if (due.mode === "clear" && due.text !== "") {
       await $.command.run({ command: "clear" })

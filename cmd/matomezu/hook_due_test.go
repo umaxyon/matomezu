@@ -86,9 +86,9 @@ func TestHookCompacted(t *testing.T) {
 // 話しかけのフックが名乗るやり方: --refresh の並び、無く --refreshable なら会話のクリアだけ。
 // Claude Code の手の会話のコンパクトが切られていれば（環境変数か設定の env の DISABLE_COMPACT）、会話のコンパクトを外す
 func TestClaudeRefreshModes(t *testing.T) {
-	project := t.TempDir()
-	t.Setenv("CLAUDE_PROJECT_DIR", project)
-	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	config := t.TempDir()
+	t.Setenv("CLAUDE_PROJECT_DIR", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
 	t.Setenv("DISABLE_COMPACT", "")
 	both := []string{aiwire.RefreshClear, aiwire.RefreshCompact}
 	check := func(name string, c claudePromptCmd, want []string) {
@@ -103,10 +103,7 @@ func TestClaudeRefreshModes(t *testing.T) {
 	t.Setenv("DISABLE_COMPACT", "1")
 	check("compact disabled by the environment", claudePromptCmd{Refreshable: true, Refresh: both}, []string{aiwire.RefreshClear})
 	t.Setenv("DISABLE_COMPACT", "")
-	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(project, ".claude", "settings.json"), []byte(`{"env":{"DISABLE_COMPACT":"true"}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(config, "settings.json"), []byte(`{"env":{"DISABLE_COMPACT":"true"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	check("compact disabled by the settings", claudePromptCmd{Refreshable: true, Refresh: both}, []string{aiwire.RefreshClear})
