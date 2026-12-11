@@ -150,6 +150,10 @@ export interface FolderEntry {
   name: string
 }
 
+// フォルダ folder の直下の行
+export const useRowsIn = (folder: string): readonly LibraryRow[] =>
+  useLibraryRows(folder, (s, naming, shown) => rowsIn(s, folder, naming, shown))
+
 // フォルダが無いときの値（useFolderEntries）
 export const NO_FOLDER = "none"
 

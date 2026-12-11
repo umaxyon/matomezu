@@ -2,7 +2,7 @@
 // 1 回押すと選び（ツリーのフォルダ・ブック・バインダは、中身の一覧にその中身を出す）、2 回押すと開く（フォルダは中へ入り、ブックとその中のページ・バインダは窓に出す）。
 // ブックスクリーンに開く行（ページの在るブック・ワーカーブックと、ブックの中のページ）は、1 回押すと選んで「開く／分割で開く」を出し、2 回押すと全画面で開く（「画面を分割」で出した書庫のスクリーンでは出さない）。
 // ゴミ箱は、ツリーでは中を出さず、中身の一覧に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
-import { type CSSProperties, type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react"
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { namingOf } from "../../../core/entry-titles"
@@ -22,16 +22,13 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { NOTE } from "../note"
-import { useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
-import { AS_FALLBACK } from "../stand/anchor-table"
-import { OneLineText } from "../text/OneLineText"
+import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
 import { TextField } from "../text/TextField"
-import { useBookAnnotationsOf } from "../utils/annotation-hooks"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
 import { ChooseBand } from "./ChooseBand"
+import { ContentEntry } from "./ContentEntry"
 import {
   LIBRARY_ADD_PAGE_MENU,
   LIBRARY_ENTRY_CONTEXT,
@@ -41,36 +38,20 @@ import {
 import { holderForNewPage } from "./entries"
 import { LIBRARY_BOOK_NEW, LIBRARY_FOLDER_NEW, LIBRARY_PAGE_NEW } from "./entry-commands"
 import { FoundView } from "./FoundView"
-import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
+import { useLibraryFileDrop } from "./file-drop"
 import { SYSTEM_FOLDER_VIEW } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
-import {
-  NO_BOOK_SCREEN,
-  useChoosing,
-  useKeepFocusIn,
-  useLibraryRows,
-  useLibraryShown,
-  useNameOf,
-  useNotedBookOf,
-  useOpenedToReveal,
-} from "./hooks"
-import { CHEVRON, RevealIcon, RowIcon, TRASH } from "./icons"
-import {
-  LIBRARY_CONTENTS_AROUND_SCOPE,
-  LIBRARY_CONTENTS_SCOPE,
-  LIBRARY_FOUND_SCOPE,
-  LIBRARY_SCOPE,
-  LIBRARY_TREE_AROUND_SCOPE,
-  LIBRARY_TREE_SCOPE,
-} from "./keys"
+import { useChoosing, useKeepFocusIn, useLibraryShown, useNameOf, useRowsIn } from "./hooks"
+import { RevealIcon, RowIcon } from "./icons"
+import { LIBRARY_SCOPE, LIBRARY_TREE_AROUND_SCOPE } from "./keys"
+import { type Handlers, TreeNode } from "./LibraryTreeRow"
 import styles from "./LibraryView.module.css"
-import { holdsRows, type LibraryRow, NO_TITLE, NO_TYPE, rowsIn } from "./library-rows"
+import { holdsRows, NO_TITLE, NO_TYPE } from "./library-rows"
 import { MoveClashConfirm } from "./MoveClashConfirm"
 import { LIBRARY_ENTRY_OPEN } from "./open-commands"
 import { folderTitleOf } from "./open-target"
-import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
-import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
+import { followedAt } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { LIBRARY_ROW_HANDLERS, type LibraryRowHandlers } from "./ShownRowsList"
 import { LIBRARY_SCREEN } from "./screen"
@@ -94,47 +75,19 @@ import {
   openedShownOf,
   pathTo,
   shownFolderOf,
+  TOPS,
+  TOPS_WITH_UNREADABLE,
   tabStopOf,
-  topIdsOf,
   treeCurrentOf,
   treeRowsOf,
   unfoldable,
 } from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
 import { UnreadableView } from "./UnreadableView"
-import { type LibraryDrag, useLibraryDrag } from "./useLibraryDrag"
+import { useFollowOpened } from "./useFollowOpened"
+import { useLibraryDrag } from "./useLibraryDrag"
+import { useRowFocus } from "./useRowFocus"
 import { createdIn } from "./workdesk-rows"
-
-// 一番上に並ぶフォルダの行（書庫ホームとゴミ箱と、設定がオンなら読めない物のフォルダ。名前は画面が付ける）
-const topRowsOf = (unreadableShown: boolean): readonly LibraryRow[] =>
-  topIdsOf(unreadableShown).map(id => ({
-    kind: "folder",
-    id,
-    title: NO_TITLE,
-    type: NO_TYPE,
-    readable: true,
-    locked: false,
-  }))
-const TOPS = topRowsOf(false)
-const TOPS_WITH_UNREADABLE = topRowsOf(true)
-
-// フォルダ folder の直下の行
-const useRowsIn = (folder: string): readonly LibraryRow[] =>
-  useLibraryRows(folder, (s, naming, shown) => rowsIn(s, folder, naming, shown))
-
-interface Handlers {
-  opened: string
-  picked: string | undefined
-  shown: ReadonlySet<string> // 中を出しているフォルダ
-  toggle(id: string): void
-  enter(folder: string): void // フォルダの中身を中身の一覧に出す
-  pick(row: LibraryRow, holder: string): void
-  open(row: LibraryRow): void
-  menu(e: MouseEvent, row: LibraryRow): void // 行の右クリックのメニューを開く
-  drag: LibraryDrag | null
-  files: LibraryFileDrop["on"] // 外から落としたファイルを受ける（落とすと入るフォルダの id で）
-  tabbable: string // ツリーで Tab で止まる行（今いる行。ツリーに出ていなければ書庫ホーム）
-}
 
 // ツリーで追うかを入り切りするボタン（検索の入力の横）: 絵は線で描いた左右向きの矢印 2 本（⇄）。入っている間は薄い地の色を敷く（IconButton の aria-pressed の見た目）。
 // 乗せるとすぐ出る吹き出し（Tip）で題を出す
@@ -271,46 +224,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) }, unfoldable(row.id, holdsRows(row)))
     setReveals(n => n + 1)
   }
-  // 追う間は、ブックスクリーンの今のステージで開いている物が変わるたびに（追い始めたとき・書庫を出したときも）、その行までツリーを開き足し、その行が見える所までツリーを送る
-  // （ほかのフォルダは開いたまま。開くフォルダ・選ぶ行・焦点は変えない）。合わせるのは、上下に並んだブックスクリーンがあればその物、無ければいちばん最近カレントにしたブックスクリーンの物。
-  // ブックスクリーンが 1 枚も無い・何も開いていない・行が書庫に無い物（ゴミ箱の中など）を開いている間は、何もしない
-  const openedToReveal = useOpenedToReveal()
-  const openedKey = openedToReveal === NO_BOOK_SCREEN ? undefined : openedKeyOf(openedToReveal)
-  const followed = useRef<string | undefined>(undefined)
-  // ツリーを送る先の、開いている物の行（追ったとき。描き直したあとで送る）
-  const [followedRow, setFollowedRow] = useState<{ id: string } | undefined>(undefined)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いている物が変わったとき・追い始めたときだけ追う（ほかの値が変わっても追い直さない）
-  useEffect(() => {
-    if (!follows) {
-      followed.current = undefined
-      return
-    }
-    if (openedKey === undefined || openedKey === followed.current || openedToReveal === NO_BOOK_SCREEN) return
-    followed.current = openedKey
-    const now = readUnfolded()
-    const next = revealedOf(read().folders, openedToReveal, libraryShown, now)
-    if (next === undefined) return
-    if (next.unfolded !== now) setUnfolded([...next.unfolded])
-    setFollowedRow({ id: next.row })
-  }, [follows, openedKey])
-  useEffect(() => {
-    if (followedRow === undefined) return
-    root.current
-      ?.querySelector<HTMLElement>(
-        `[data-library-row="${CSS.escape(followedRow.id)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
-      )
-      ?.scrollIntoView({ block: "nearest" })
-  }, [followedRow])
-  // 追う間は、中身の一覧で選んだ行（押した・矢印で動かした）が中を出せる行なら、その行までの道とその行の中をツリーに出す（ほかのフォルダは開いたまま）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 選んだ行が変わったとき・追い始めたときだけ開き足す（行の中身が変わっても開き直さない）
-  useEffect(() => {
-    if (!follows || picked === undefined) return
-    const row = rows.find(r => r.id === picked)
-    if (row === undefined || !unfoldable(row.id, holdsRows(row))) return
-    const now = readUnfolded()
-    const next = followedAt(read().folders, { id: row.id, holder: opened, holds: false }, now, libraryShown, true)
-    if (next.unfolded !== now) setUnfolded([...next.unfolded])
-  }, [follows, picked, opened])
+  useFollowOpened({ root, follows, picked, rows, opened, libraryShown })
   const openEntryMenu = useContextMenu(LIBRARY_ENTRY_CONTEXT)
   const openFolderMenu = useContextMenu(LIBRARY_FOLDER_CONTEXT)
   const openReferenceMenu = useContextMenu(LIBRARY_REFERENCE_CONTEXT)
@@ -361,37 +275,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
       handlers.menu(e, row)
     },
   }
-  // キーで選ぶ行が変わったら、焦点もその行へ移す（ツリー・検索の結果の中に焦点があればツリーの今いる行へ、中身の一覧の中に在れば選んでいる行へ。
-  // 行の外（余白）に焦点が在っても、その側の行へ移す）。行のボタンは、入っている所の範囲を自分で名乗る
-  useEffect(() => {
-    const at = document.activeElement
-    const named = at instanceof HTMLElement ? at.closest<HTMLElement>("[data-key-scope]")?.dataset.keyScope : undefined
-    const scope =
-      named === LIBRARY_TREE_AROUND_SCOPE
-        ? LIBRARY_TREE_SCOPE
-        : named === LIBRARY_CONTENTS_AROUND_SCOPE
-          ? LIBRARY_CONTENTS_SCOPE
-          : named
-    const id =
-      scope === LIBRARY_TREE_SCOPE || scope === LIBRARY_FOUND_SCOPE
-        ? current
-        : scope === LIBRARY_CONTENTS_SCOPE
-          ? picked
-          : undefined
-    if (id === undefined) return
-    const to = [
-      ...(root.current?.querySelectorAll<HTMLElement>(`[data-library-row][data-key-scope="${scope}"]`) ?? []),
-    ].find(r => r.dataset.libraryRow === id)
-    if (to && to !== at) to.focus()
-  }, [current, picked])
-  // ツリーで今いる行が変わったら（パンくずで移ったなど）と、検索の結果を押すたびに、その行が見える所までツリーを送る（見えていれば動かさない）
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reveals は検索の結果を押し直したときにも送るための合図
-  useEffect(() => {
-    const row = root.current?.querySelector<HTMLElement>(
-      `[data-library-row="${CSS.escape(current)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
-    )
-    row?.scrollIntoView({ block: "nearest" })
-  }, [current, reveals])
+  useRowFocus({ root, current, picked, reveals })
   const here = nameOf({ id: shownFolder, title: titles[titles.length - 1] ?? NO_TITLE })
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
   return (
@@ -612,194 +496,5 @@ export function LibraryView({ className }: { className?: string } = {}) {
         {clearing && <SettingsClearConfirm clearing={clearing} onDone={cleared} />}
       </div>
     </div>
-  )
-}
-
-// ドラッグ中の行の印: 掴んだ行（data-dragging）と、落とす所の行（data-drop に、中へ・前・後ろ）
-const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
-  "data-dragging": drag?.id === row ? true : undefined,
-  "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
-})
-
-// ツリーの本の行の角の印: その本に伝言が在れば出す
-function BookNoteDot({ book }: { book: string }) {
-  const t = useMessages(kit)
-  const notes = useBookAnnotationsOf(book, NOTE.id)
-  if (notes.length === 0) return null
-  return <span className={styles.noteDot} role="img" aria-label={t("Has notes")} />
-}
-
-// 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
-function ContentEntry({
-  row,
-  pressProps,
-  holder,
-  drag,
-  files,
-  onOpen,
-  onMenu,
-}: {
-  row: LibraryRow
-  pressProps: { onClick: () => void } & Record<string, unknown>
-  holder: string
-  drag: LibraryDrag | null
-  files: LibraryFileDrop["on"]
-  onOpen: () => void
-  onMenu: (e: MouseEvent) => void
-}) {
-  const t = useMessages(kit)
-  const nameOf = useNameOf()
-  const { onClick, ...marks } = pressProps
-  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥の道具で押すと、伝言はその本に付く）
-  const anchor = useAnchorRef()
-  const noted = useNotedBookOf()(row.id)
-  // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const shownRow = row.kind === "shownRow"
-  return (
-    <RowPressOf row={row} click={onClick} open={onOpen}>
-      {press => (
-        <li>
-          {press.bubble}
-          <button
-            ref={noted === undefined ? undefined : anchor(noted, { book: noted })}
-            type="button"
-            className={styles.entry}
-            {...marks}
-            data-holder={holder}
-            data-reference={row.kind === "reference" ? "" : undefined}
-            data-unchoosable={press.faded || undefined}
-            data-shown-row={shownRow || undefined}
-            {...(shownRow ? {} : dragMarks(drag, LIBRARY_CONTENTS_SCOPE, row.id))}
-            {...(shownRow ? {} : row.kind === "folder" ? files(row.id) : files(holder, false))}
-            onClick={press.onClick}
-            onDoubleClick={press.onDoubleClick}
-            onContextMenu={shownRow ? undefined : onMenu}
-          >
-            <RowIcon row={row} className={styles.bigIcon} />
-            <span className={row.readable && !row.away ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
-              {nameOf(row)}
-            </span>
-            {!row.readable && <span className={styles.note}>{t("Cannot be read")}</span>}
-          </button>
-        </li>
-      )}
-    </RowPressOf>
-  )
-}
-
-// ツリーの 1 行と、中を出していればその下の行
-function TreeNode({
-  row,
-  holder,
-  depth,
-  handlers,
-}: {
-  row: LibraryRow
-  holder: string
-  depth: number
-  handlers: Handlers
-}) {
-  const t = useMessages(kit)
-  const nameOf = useNameOf()
-  const name = nameOf(row)
-  const holds = holdsRows(row)
-  // ゴミ箱の中は、ツリーに出さない
-  const unfolds = unfoldable(row.id, holds) || row.childRows === true
-  const open = unfolds && handlers.shown.has(row.id)
-  // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const shownRow = row.kind === "shownRow"
-  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
-  const anchor = useAnchorRef()
-  const noted = useNotedBookOf()(row.id)
-  return (
-    <RowPressOf
-      row={row}
-      click={() => (holds ? handlers.enter(row.id) : handlers.pick(row, holder))}
-      open={() => handlers.open(row)}
-    >
-      {press => (
-        <li>
-          {press.bubble}
-          <div className={styles.node} style={{ paddingLeft: depth * 14 }}>
-            {unfolds ? (
-              <button
-                type="button"
-                className={styles.toggle}
-                data-open={open}
-                aria-expanded={open}
-                aria-label={t(open ? "Hide what is inside {name}" : "Show what is inside {name}", { name })}
-                onClick={() => handlers.toggle(row.id)}
-              >
-                <span className={styles.mark}>{CHEVRON}</span>
-              </button>
-            ) : (
-              <span className={styles.toggle} />
-            )}
-            <button
-              ref={noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)}
-              type="button"
-              className={styles.name}
-              data-library-row={row.id}
-              data-key-scope={LIBRARY_TREE_SCOPE}
-              tabIndex={row.id === handlers.tabbable ? 0 : -1}
-              data-holder={holder}
-              data-unchoosable={press.faded || undefined}
-              data-shown-row={shownRow || undefined}
-              {...(shownRow ? {} : dragMarks(handlers.drag, LIBRARY_TREE_SCOPE, row.id))}
-              {...(shownRow ? {} : row.kind === "folder" ? handlers.files(row.id) : handlers.files(holder, false))}
-              aria-current={holds && row.id === handlers.opened ? "true" : undefined}
-              aria-pressed={!holds && row.id === handlers.picked}
-              onClick={press.onClick}
-              onDoubleClick={press.onDoubleClick}
-              onContextMenu={e => {
-                if (!shownRow && row.id !== TRASH_ID && row.id !== UNREADABLE_ID) handlers.menu(e, row)
-              }}
-            >
-              {row.id === TRASH_ID ? (
-                <span className={styles.icon}>{TRASH}</span>
-              ) : (
-                <RowIcon row={row} className={styles.icon} open={open} />
-              )}
-              <OneLineText
-                className={row.readable && !row.away ? styles.label : `${styles.label} ${styles.unreadable}`}
-                text={name}
-              />
-              {noted !== undefined && <BookNoteDot book={noted} />}
-            </button>
-          </div>
-          {open && (
-            <TreeRows
-              folder={row.id}
-              holder={row.childRows === true ? holder : row.id}
-              depth={depth + 1}
-              handlers={handlers}
-            />
-          )}
-        </li>
-      )}
-    </RowPressOf>
-  )
-}
-
-// folder の中の行（holder は行を持つフォルダ。子の行を持つ映す行の下では、その行を持つフォルダ）
-function TreeRows({
-  folder,
-  holder,
-  depth,
-  handlers,
-}: {
-  folder: string
-  holder: string
-  depth: number
-  handlers: Handlers
-}) {
-  const rows = useRowsIn(folder)
-  if (rows.length === 0) return null
-  return (
-    <ul className={styles.rows}>
-      {rows.map(row => (
-        <TreeNode key={row.id} row={row} holder={holder} depth={depth} handlers={handlers} />
-      ))}
-    </ul>
   )
 }
