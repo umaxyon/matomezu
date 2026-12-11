@@ -105,7 +105,7 @@ func TestRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	if err := Restore(data, dst, e, t0.Add(time.Hour)); err != nil {
+	if err := Restore(data, dst, filepath.Join(dst, e.Name), t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := markOf(t, data); got != `{"id":"m","v":"old"}` {
@@ -121,7 +121,7 @@ func TestRestore(t *testing.T) {
 	binary.BigEndian.PutUint32(b[60:64], uint32(storage.DataVersion()+1))
 	os.WriteFile(newer, b, 0o600)
 	es, _ = List(dst)
-	if err := Restore(data, dst, es[0], t0.Add(3*time.Hour)); !errors.Is(err, ErrNewerForm) {
+	if err := Restore(data, dst, filepath.Join(dst, es[0].Name), t0.Add(3*time.Hour)); !errors.Is(err, ErrNewerForm) {
 		t.Fatalf("restored a newer form: %v", err)
 	}
 }
