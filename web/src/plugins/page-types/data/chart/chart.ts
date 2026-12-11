@@ -28,6 +28,14 @@ export const CHART_VIEW_TITLES = {
 
 // 棒と折れ線を重ねるときの、系列ごとの描き方
 const SERIES_CHARTS = ["bar", "line"] as const
+export type SeriesChart = (typeof SERIES_CHARTS)[number]
+
+// 描き方を持たない系列の描き方（見た目に従う）
+export const defaultChart = (view: ChartViewKind): SeriesChart => (view === "line" ? "line" : "bar")
+
+// 系列ごとに棒か折れ線かを変えて描く見た目か（縦向きの棒と折れ線。横向きの棒には折れ線を重ねず、どの系列も棒）
+export const mixesCharts = (view: ChartViewKind, bar: ChartProps["bar"]): boolean =>
+  view === "line" || (view === "bar" && bar === "vertical")
 // 系列: 値の列 1 つ。棒・折れ線の系列はどれも同じ縦軸 1 本に描く
 // 数字のカードの、前の行との差: 出さない（none）・上がると良い値（up-good）・下がると良い値（down-good）
 export const CARD_DELTAS = ["none", "up-good", "down-good"] as const
