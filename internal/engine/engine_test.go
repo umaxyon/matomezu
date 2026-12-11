@@ -900,40 +900,15 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 	}
 }
 
-// read_background でページを指したとき（PartBackground）は、背景の形を図形の情報も含めて、read_page と同じ形で答える（目次・物 1 つ・描いた位置も）。背景を持たないタイプのページは null
+// 読ませる部分（PagePart）がエンジンに渡る: PartBackground は背景の形だけのページを、図形の情報も含めて答える（中身は test/engine/ai-page.test.ts）。背景を持たないタイプのページは null
 func TestAIPageBackgroundAnswersTheBackgroundShapes(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
 	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
-		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}},` +
-		`{"id":"s2","item":"@matomezu/slide:slide-ellipse","x":5,"y":6,"w":100,"h":60,"props":{"fill":"#f6c177","stroke":"#286983","width":3}}]}`
+		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
 	out, err := e.AIPage(json.RawMessage(page), PageWhere{}, PartBackground)
-	var got struct {
-		ID    string `json:"id"`
-		Items json.RawMessage
-		Slide []struct {
-			ID string  `json:"id"`
-			X  float64 `json:"x"`
-		} `json:"slide"`
-	}
-	if err != nil || json.Unmarshal(out, &got) != nil || got.ID != "p1" || got.Items != nil || len(got.Slide) != 2 || got.Slide[1].X != 5 {
+	if err != nil || !strings.Contains(string(out), `"slide":[{"id":"s1"`) || !strings.Contains(string(out), `"x":1`) {
 		t.Fatalf("AIPage of the background = %s, %v", out, err)
-	}
-	look, err := e.AIPageLook(json.RawMessage(page), nil, nil, PageWhere{}, PartBackground)
-	if err != nil || !strings.Contains(string(look), `"placed":[{"id":"s1","x":1,"y":2`) {
-		t.Fatalf("AIPageLook of the background = %s, %v", look, err)
-	}
-	outlined, err := e.AIPageOutline(json.RawMessage(page), PageWhere{}, PartBackground)
-	if err != nil || !strings.Contains(string(outlined), `"slide":[{"id":"s1","item":"@matomezu/slide:slide-text","size":`) || strings.Contains(string(outlined), "社外秘") {
-		t.Fatalf("AIPageOutline of the background = %s, %v", outlined, err)
-	}
-	item, ids, found, err := e.AIItem(json.RawMessage(page), "s2", PageWhere{}, PartBackground)
-	if err != nil || !found || len(ids) != 1 || !strings.Contains(string(item), "#f6c177") {
-		t.Fatalf("AIItem of the background = %s, %v, %v, %v", item, ids, found, err)
-	}
-	// read_page の物 1 つは、背景の形を探さない
-	if _, _, found, err := e.AIItem(json.RawMessage(page), "s2", PageWhere{}, PartPage); err != nil || found {
-		t.Fatalf("AIItem of the page found a background shape: %v, %v", found, err)
 	}
 	markdown := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
 	none, err := e.AIPage(json.RawMessage(markdown), PageWhere{}, PartBackground)

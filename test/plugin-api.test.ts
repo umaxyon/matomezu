@@ -1427,7 +1427,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "binderBackgroundShownToAi",
     "pageBackgroundShownToAi",
     "NO_PAGE_BACKGROUND",
-    "backgroundTextsOf",
+    "pageBackgroundTextsOf",
     "aiColorsWithin",
     "aiTruncatedOfPage",
     "aiOverlapsOfPage",

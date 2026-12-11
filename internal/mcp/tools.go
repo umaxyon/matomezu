@@ -468,7 +468,8 @@ const maxAnswer = 60000
 // narrowPage は、read_page の答えが上限を超えたときの絞り方の説明
 func narrowPage(args map[string]any) string { return narrowWith("read_page", args) }
 
-// readBackground は、MCP 公開ツール read_background: page ならそのページの背景を、binder ならそのバインダのバインダ背景を読む（どちらか 1 つ）
+// readBackground は、MCP 公開ツール read_background: page ならそのページの背景を、binder ならそのバインダのバインダ背景を読む（どちらか 1 つ）。
+// 「どちらか 1 つ」は一番上の階層の anyOf になり、つなぐ側（AI のクライアントの API）が inputSchema に受けないので、ここで確かめる
 func readBackground(c *conn, args map[string]any) (string, bool) {
 	page, _ := args["page"].(string)
 	binder, _ := args["binder"].(string)
