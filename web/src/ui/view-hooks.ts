@@ -251,7 +251,7 @@ export const PROBE_ARG = "-"
 
 // アクション action を引数 args で、行うときと同じ形（ブックかアノテーションが対象なら on のブック、ページが対象なら on のページ）で行えるか（認可ステップも見る。答えは useAllowed と同じ形）。
 // どのブックに問うかは、アクションの許可スコープ（permissionScope）と引数、ブックかページが対象なら on で決まるので、ステージが開いていないブックにも問える。
-// 引数がまだ決まらない所（ドラッグを始める前など）では、useAllowed で問う
+// 引数がまだ決まらない所: 行えるかがその引数の値に依らなければ、その引数を PROBE_ARG にして問う。依るなら（ドラッグを始める前の置き先など）、useAllowed で問う
 export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: ActionOn): Allowed {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()

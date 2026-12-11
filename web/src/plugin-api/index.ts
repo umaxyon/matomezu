@@ -179,7 +179,7 @@ export {
 } from "../core/placed"
 export type { RecordOn } from "../core/record-annotation"
 export { parsedRecord, type RecordReader } from "../core/record-source"
-// レコードが無いときの値（useRecord・アクションの文脈の record）
+// レコードが無いときの値（useRecord・アクションの文脈の record）と、アクションがレコードを消すときに返す値
 export { NO_RECORD, REMOVED } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"
 export { LISTED_WORKROOMS, type WakeReach } from "../core/settings"
