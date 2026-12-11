@@ -96,7 +96,7 @@
   color: #fff;
   font-weight: 700;
 }
-/* 星の列のセル: 星（と、出すなら値の数）を左から並べ、行の高さの真ん中に置く。星の間と値の数の前の間は size.ts の starGap と同じ */
+/* 星の列のセル: 星（と、出すなら値の数）を左から並べ、行の高さの真ん中に置く。星の列と値の数の間は、size.ts が測る幅と同じ starGap（base）の値 */
 .stars {
   display: inline-flex;
   gap: 3px;
