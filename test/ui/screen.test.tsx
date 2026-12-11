@@ -470,6 +470,22 @@ test("設定のダイアログのページのタブの「ページを削除」�
   expect(pages()).toBe(before - 1)
 })
 
+test.each([
+  testPage("@matomezu/workroom-note:workroom-note", "workroom", { which: "workroom" }),
+  testPage("@matomezu/workroom-note:workroom-note", "operations", { which: "operations" }),
+  testPage("@matomezu/release-notes:release-notes", "release"),
+  testPage("@matomezu/project-glossary:project-glossary", "glossary"),
+])("ブックに残るページ $id の右クリックと設定に削除を出さない", page => {
+  renderScreen({ books: [testBook("b1", "ブック", [drawingPage("drawing", { title: "図" }), page])] })
+  fireEvent.contextMenu(screen.getByRole("tab", { name: page.title, exact: true }))
+  const menu = screen.getByRole("menu")
+  expect(within(menu).queryByRole("menuitem", { name: "削除…" })).toBeNull()
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "ページの設定…" }))
+  const dialog = screen.getByRole("dialog", { name: "設定" })
+  expect(within(dialog).getByLabelText("ページの名前")).toHaveProperty("value", page.title)
+  expect(within(dialog).queryByRole("button", { name: "ページを削除" })).toBeNull()
+})
+
 test("認可ステップがページの削除を止めていれば、設定のダイアログのページのタブの「ページを削除」は押せない", () => {
   const kit = pluginKit("@ex/keep", defineMessages({ keep: { en: "Keep pages", ja: "ページを残す" } }))
   const keep = definePluginUi(
