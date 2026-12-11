@@ -94,5 +94,7 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "adopt all proposed terms": { en: "Adopt all the terms of a proposal", ja: "提案された用語を全部採用する" },
   "decline proposed term": { en: "Decline a proposed term", ja: "提案された用語を断る" },
   "withdraw proposed terms": { en: "Take back proposed terms", ja: "用語の提案を取り下げる" },
+  "mark term proposals opened": { en: "Mark term proposals opened", ja: "用語提案を開いたと記す" },
+  "Term proposal gone": { en: "Proposal gone", ja: "提案が消えた" },
   Open: { en: "Open", ja: "開く" },
 })

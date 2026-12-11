@@ -3,7 +3,7 @@
 import { NO_CONTENT, SHOWN_KINDS, type Shown } from "../../../core/annotation"
 import { inBackyard } from "../../../core/entries"
 import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
-import { inTrash } from "../../../core/folders-tree"
+import { inTrash, systemFolderOf } from "../../../core/folders-tree"
 import { entriesIn } from "../utils/entries-in"
 import { libraryShownOf } from "../utils/shown"
 import { childrenOf, deskHolds } from "./library-rows"
@@ -21,7 +21,7 @@ import {
   workroomsFolderOf,
 } from "./workdesk-rows"
 
-// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無ければ書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
+// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無いか出さないシステムフォルダ（shown.hiddenFromVisitors）なら書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
 // 読めない物のフォルダは、書庫の表に無くても開ける（ツリーに出していなくても、ツリーの下の「⚠ 読めない物」から開く）
 // 作業机とその下の行は、その行が今在れば、それ。無くなっていれば、残っている一番近い上の行（作業机も無ければ、ワークルームのフォルダ）。
 // 映していないバックヤードの中の物（ワークルームのフォルダの直下に映していた管理者のブックが、管理者を置いて作業机の下に移ったなど）は、それを映す作業机の下の行
@@ -30,13 +30,25 @@ export const openedFolderOf = (folders: Folders, folder: string, shown: LibraryS
     ? openedDeskRow(folders, folder, shown.desks)
     : folder === UNREADABLE_ID
       ? UNREADABLE_ID
-      : !folders[folder]
+      : !folders[folder] || shown.hiddenFromVisitors.has(systemFolderOf(folders[folder]) ?? "")
         ? HOME_ID
         : inTrash(folders, folder)
           ? TRASH_ID
           : inBackyard(folders, folder) && !inShownBackyard(folders, folder, shown)
             ? (deskRowOfReal(shown.desks, folders, folder) ?? folder)
             : folder
+
+// 中身の一覧に出すフォルダ: 映す行の一覧を出したままにしているシステムフォルダ listed（LIBRARY_LIST_KEPT。開けなくなっていれば出さない）か、開いているフォルダ
+export function shownFolderOf(
+  folders: Folders,
+  folder: string,
+  listed: string | undefined,
+  shown: LibraryShown,
+): string {
+  return listed !== undefined && openedFolderOf(folders, listed, shown) === listed
+    ? listed
+    : openedFolderOf(folders, folder, shown)
+}
 
 // 開いているフォルダ opened の鳥レンジ表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
 export function openedShownOf(folders: Folders, opened: string, desks: LibraryShown["desks"]): Shown {

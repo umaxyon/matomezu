@@ -29,6 +29,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -385,9 +386,16 @@ func (h *Hub) noteWakesLocked() {
 		h.announceLive(id)
 		changed = true
 	}
+	// 通り道が切れて held の印が外れたときなど、様子が変わらなくても数は変わる
+	h.noteWaitingWakesLocked(slices.Collect(maps.Keys(h.participantNotes))...)
 	for id := range h.wakeShown {
 		if _, ok := h.participantNotes[id]; !ok {
 			delete(h.wakeShown, id)
+		}
+	}
+	for id := range h.waitingShown {
+		if _, ok := h.participantNotes[id]; !ok {
+			delete(h.waitingShown, id)
 		}
 	}
 	for id := range h.wakeLostAt {
@@ -531,8 +539,15 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 
 // joinedParticipants は、受け入れ済みの参加者の id の集まり
 func (h *Hub) joinedParticipants() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.joinedParticipantsHeld()
+}
+
+// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ）
+func (h *Hub) joinedParticipantsHeld() map[string]bool {
 	out := map[string]bool{}
-	records, err := h.records()
+	records, err := h.participantsHeld()
 	if err != nil {
 		return out
 	}

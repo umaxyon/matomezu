@@ -299,13 +299,13 @@ func TestAICannotTrashAPageOutsideBooksOnAScreen(t *testing.T) {
 		return got
 	}
 	const refused = `{"ok":false,"reason":"open-on-screen"}`
-	for i, c := range []struct{ view, entry string }{
-		{on("h1"), "h1"},
-		{`{"current":"plain-screen","hidden":` + on("h1") + `}`, "h1"},
-		{on("g1"), "d2"},
-		{`{"entry":{"kind":"binder","id":"n1"},"page":"n1a","selection":[],"stage":"s1","stages":[{"id":"s1","entry":{"kind":"binder","id":"n1"},"page":"n1a"}],"canSplit":true}`, "n1"},
+	for i, c := range []struct{ view, opened, entry string }{
+		{on("h1"), "h1", "h1"},
+		{`{"current":"plain-screen","hidden":` + on("h1") + `}`, "h1", "h1"},
+		{on("g1"), "g1", "d2"},
+		{`{"entry":{"kind":"binder","id":"n1"},"page":"n1a","selection":[],"stage":"s1","stages":[{"id":"s1","entry":{"kind":"binder","id":"n1"},"page":"n1a"}],"canSplit":true}`, "n1", "n1"},
 	} {
-		send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+c.view+`,"focused":true,"seq":`+string(rune('1'+i))+`}`, nil)
+		send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+c.view+`,"opened":["`+c.opened+`"],"focused":true,"seq":`+string(rune('1'+i))+`}`, nil)
 		if got := trash(c.entry); got != refused {
 			t.Fatalf("ai trash of %s under the view %s = %s; want %s", c.entry, c.view, got, refused)
 		}

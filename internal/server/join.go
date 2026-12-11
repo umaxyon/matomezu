@@ -85,7 +85,7 @@ func (n participantNote) live() participantLive {
 	return l
 }
 
-// participantLive は、窓に知らせる参加者 1 人の様子（Wake は、起こす知らせを渡せる通り道がつながっていれば engine.WakeReaches。ほかは省く。
+// participantLive は、窓に知らせる参加者 1 人の様子（Wake は、起こす知らせの通り道の様子 wakeStateLocked。engine.WakeNone は省く。
 // ContextUse は、結ばれたセッションの今のコンテキストの量。分からなければ noContextUse で、省く。
 // Refreshable は、結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ省く）。
 // PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
@@ -96,23 +96,34 @@ type participantLive struct {
 	ContextUse    contextUse `json:"contextUse,omitzero"`
 	Refreshable   bool       `json:"refreshable,omitempty"`
 	PendingUpdate string     `json:"pendingUpdate,omitempty"`
-	Stalled       bool       `json:"stalled,omitempty"` // 停滞している（stall.go）
+	Stalled       bool       `json:"stalled,omitempty"`      // 停滞している（stall.go）
+	WaitingWakes  int        `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
 }
 
 // liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
 func (h *Hub) liveLocked(id string) participantLive {
 	n := h.participantNotes[id]
 	l := n.live()
-	if w := h.wakeStateLocked(id, time.Now()); w != engine.WakeNone {
+	now := time.Now()
+	if w := h.wakeStateLocked(id, now); w != engine.WakeNone {
 		l.Wake = w
 	}
 	l.Stalled = h.stalledLocked(id)
+	l.WaitingWakes = h.waitingWakesLocked(id, now, h.joinedParticipantsHeld())
 	return l
 }
 
 // announceLive は、参加者 id の様子の全部を窓に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) announceLive(id string) {
 	l := h.liveLocked(id)
+	if l.WaitingWakes == 0 {
+		delete(h.waitingShown, id)
+	} else {
+		if h.waitingShown == nil {
+			h.waitingShown = map[string]int{}
+		}
+		h.waitingShown[id] = l.WaitingWakes
+	}
 	h.broadcast("participant-live", struct {
 		Participant string `json:"participant"`
 		participantLive

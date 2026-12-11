@@ -39,7 +39,7 @@ import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { scalesText } from "./slide"
+import { BEHIND, scalesText } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -101,12 +101,29 @@ function change(
   )
 }
 
+// 並び lineup の先頭に続く、最背面に入る形（印 BEHIND）の数
+function behindCount(catalog: CoreCatalog, lineup: readonly Shape[]): number {
+  const i = lineup.findIndex(s => {
+    const def = catalog.items.get(s.item)
+    return def?.kind !== "shape" || !def[BEHIND]
+  })
+  return i === -1 ? lineup.length : i
+}
+
+// ページ page の slide に形 shape を足したページ。最背面に入る形（印 BEHIND）は、並びの先頭に続く同じ印の形のすぐ後ろ（その中で一番前）に、ほかは末尾に
+function withShapeAdded(catalog: CoreCatalog, page: ItemPage, shape: Shape): ItemPage {
+  const now = shapes(page)
+  const def = catalog.items.get(shape.item)
+  const at = def?.kind === "shape" && def[BEHIND] ? behindCount(catalog, now) : now.length
+  return withSlide(page, [...now.slice(0, at), shape, ...now.slice(at)])
+}
+
 // 置く。at は左上（紙の上の px。無ければ 0, 0）。w・h が無ければアイテムの置くときの大きさ。項目は、そのアイテムの項目の形で確かめる（置けるアイテムは、ページのタイプの slide.allowed）
 export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones; an item placed behind the others (such as a pattern) goes behind all of them but the ones like it at the back. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -121,55 +138,114 @@ export const SLIDE_PLACE = kit.defineAction({
   argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
   permissionScope: "page",
   run: (page, args, ctx) => {
-    const def = ctx.catalog.items.get(args.item)
-    if (def?.kind !== "shape" || !placeableOn(ctx.catalog, page, args.item))
-      return refused(
-        def?.kind !== "shape"
-          ? `${args.item} is not an item drawn on a slide`
-          : `page type ${page.type} does not allow ${args.item} on its slide`,
+    const shape = slidePlaced(ctx.catalog, page, args, ctx.newId, true)
+    return "declined" in shape ? shape : { next: withShapeAdded(ctx.catalog, page, shape), result: { item: shape.id } }
+  },
+})
+
+type PlaceArgs = z.infer<typeof SLIDE_PLACE.args>
+
+// ページ page の slide に、引数 args で置く形（新しい id は newId から）。start なら、置くときの項目を並びを見て整える（定義の startProps）
+function slidePlaced(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  args: PlaceArgs,
+  newId: () => string,
+  start: boolean,
+): Shape | Declined {
+  const def = catalog.items.get(args.item)
+  if (def?.kind !== "shape" || !placeableOn(catalog, page, args.item))
+    return refused(
+      def?.kind !== "shape"
+        ? `${args.item} is not an item drawn on a slide`
+        : `page type ${page.type} does not allow ${args.item} on its slide`,
+    )
+  // 大きさが項目で決まる形（大きさを項目に写す形）は、w・h を受けず、書かない
+  const writes = writesSize(catalog, args.item)
+  if (writes && (args.w !== undefined || args.h !== undefined))
+    return refused(`${args.item} takes its size from its props: give no w or h`)
+  // 中身ごと拡大して描く形は、拡大率を持つ（無ければタイプの置いたときの拡大率）。w・h は拡大した外の大きさで、無ければアイテムの大きさに拡大率をかける
+  const initial = initialScaleOf(catalog, page.type, args.item)
+  if (args.scale !== undefined && initial === undefined)
+    return refused(`${args.item} is not enlarged on this page's slide: give no scale`)
+  const scale = args.scale ?? initial
+  const parsed = def.props.safeParse(args.props ?? {})
+  if (!parsed.success) return refused(`the props do not fit ${args.item} (see actions for the item)`)
+  const size = slidePlaceSize(catalog, args.item, scale ?? 1)
+  // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
+  const widthOnly = scale !== undefined && stretchOf(catalog, args.item) === "width"
+  const placed: Shape = {
+    id: nextItemId(page, newId),
+    x: args.at?.x ?? 0,
+    y: args.at?.y ?? 0,
+    item: args.item,
+    ...(args.w === undefined || writes ? {} : { w: args.w }),
+    ...(args.h === undefined || writes ? {} : { h: args.h }),
+    ...(scale === undefined ? {} : { scale }),
+    // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
+    // 置くときの項目は、スライドの並びを見て整える（番号の丸の次の番号など。base の startPropsOf）。写しを貼るときは整えない
+    props: start
+      ? startPropsOf(catalog, args.item, parsed.data as Record<string, unknown>, shapes(page))
+      : (parsed.data as Record<string, unknown>),
+  }
+  // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
+  const own = scale !== undefined ? size : placedSize(catalog, placed as unknown as PlacedShape)
+  const whole = own === NO_SIZE ? def.size : own
+  const { scale: _scale, w: _w, h: _h, props, ...head } = placed
+  // フィールドの並びは id・x・y・item・w・h・scale・props
+  const shape: Shape = writes
+    ? placed
+    : {
+        ...head,
+        w: args.w ?? whole.w,
+        ...(widthOnly ? {} : { h: args.h ?? whole.h }),
+        ...(scale === undefined ? {} : { scale }),
+        props,
+      }
+  if (!fits(catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
+  return shape
+}
+
+// 写しを貼る。形ごとに slide-place と同じに置くが、項目は写したまま（置くときの項目を整えない）。全部置けるときだけ置く
+export const SLIDE_PASTE = kit.defineAction({
+  id: "slide-paste",
+  attach: ON_SLIDE,
+  aiDescription:
+    "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props; the id is not kept: every pasted item gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given (an item placed behind the others, such as a pattern, goes behind as slide-place puts it). If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
+  title: "Paste on slide",
+  target: "page",
+  args: z.strictObject({
+    shapes: z
+      .array(
+        z.strictObject({
+          id: z.string().optional(),
+          x: z.number(),
+          y: z.number(),
+          item: z.string().min(1),
+          w: z.number().positive().optional(),
+          h: z.number().positive().optional(),
+          scale: z.number().positive().optional(),
+          props: z.record(z.string().min(1), z.unknown()).optional(),
+        }),
       )
-    // 大きさが項目で決まる形（大きさを項目に写す形）は、w・h を受けず、書かない
-    const writes = writesSize(ctx.catalog, args.item)
-    if (writes && (args.w !== undefined || args.h !== undefined))
-      return refused(`${args.item} takes its size from its props: give no w or h`)
-    // 中身ごと拡大して描く形は、拡大率を持つ（無ければタイプの置いたときの拡大率）。w・h は拡大した外の大きさで、無ければアイテムの大きさに拡大率をかける
-    const initial = initialScaleOf(ctx.catalog, page.type, args.item)
-    if (args.scale !== undefined && initial === undefined)
-      return refused(`${args.item} is not enlarged on this page's slide: give no scale`)
-    const scale = args.scale ?? initial
-    const parsed = def.props.safeParse(args.props ?? {})
-    if (!parsed.success) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-    const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
-    // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
-    const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
-    const placed: Shape = {
-      id: nextItemId(page, ctx.newId),
-      x: args.at?.x ?? 0,
-      y: args.at?.y ?? 0,
-      item: args.item,
-      ...(args.w === undefined || writes ? {} : { w: args.w }),
-      ...(args.h === undefined || writes ? {} : { h: args.h }),
-      ...(scale === undefined ? {} : { scale }),
-      // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
-      // 置くときの項目は、スライドの並びを見て整える（番号の丸の次の番号など。base の startPropsOf）
-      props: startPropsOf(ctx.catalog, args.item, parsed.data as Record<string, unknown>, shapes(page)),
+      .min(1),
+  }),
+  // 写しの中の id の入る所は、形のアイテムの項目の形で辿る
+  argsShapeFor: (_, catalog) => z.looseObject({ shapes: z.array(shapePropsArgsShape(catalog)) }),
+  permissionScope: "page",
+  run: (page, args, ctx) => {
+    let next = page
+    const items: string[] = []
+    for (const { id: _id, x, y, w, h, scale, ...rest } of args.shapes) {
+      // 大きさが項目で決まる形は w・h を、拡大して描かない形は拡大率を落とす（写したページのタイプと違うときも貼れるよう）
+      const size = writesSize(ctx.catalog, rest.item) ? {} : { w, h }
+      const scaled = initialScaleOf(ctx.catalog, next.type, rest.item) === undefined ? {} : { scale }
+      const shape = slidePlaced(ctx.catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, ctx.newId, false)
+      if ("declined" in shape) return shape
+      next = withShapeAdded(ctx.catalog, next, shape)
+      items.push(shape.id)
     }
-    // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
-    const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
-    const whole = own === NO_SIZE ? def.size : own
-    const { scale: _scale, w: _w, h: _h, props, ...head } = placed
-    // フィールドの並びは id・x・y・item・w・h・scale・props
-    const shape: Shape = writes
-      ? placed
-      : {
-          ...head,
-          w: args.w ?? whole.w,
-          ...(widthOnly ? {} : { h: args.h ?? whole.h }),
-          ...(scale === undefined ? {} : { scale }),
-          props,
-        }
-    if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-    return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
+    return { next, result: { items } }
   },
 })
 

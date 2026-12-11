@@ -466,3 +466,45 @@ test("編集のダイアログの「別のデータセットを選ぶ…」で�
   await expect(band).toBeHidden()
   await expect(categories).toHaveText(["Q1", "Q2"])
 })
+
+for (const skin of ["light", "dark"]) {
+  test.describe(`データセットのスキン ${skin}`, () => {
+    test.use({ settings: { "@matomezu/base:skin": `@matomezu/base:${skin}` } })
+
+    test("表とダイアログが全体設定の色を使い、短い表の罫線は最終行で止まる", async ({ page }) => {
+      const dataset = await addDataset(page, "在庫表", [{ name: "在庫数", type: "number" }], [[24]])
+      await openDataset(page, dataset)
+      await expect(page.locator("html")).toHaveAttribute("data-skin", `@matomezu/base:${skin}`)
+      const table = page.getByRole("table")
+      await expect(table).toBeVisible()
+      // ブラウザの計算後の色を、選んだスキンの役の色と同じ形式で比べる。
+      const color = (role: string) =>
+        page.evaluate(role => {
+          const probe = document.createElement("span")
+          probe.style.color = `var(--skin-${role})`
+          document.body.append(probe)
+          const value = getComputedStyle(probe).color
+          probe.remove()
+          return value
+        }, role)
+      await expect(table.getByRole("columnheader").last()).toHaveCSS("background-color", await color("surface-muted"))
+      await expect(table.getByRole("rowheader")).toHaveCSS("background-color", await color("surface-muted"))
+      await expect(table.getByRole("cell")).toHaveCSS("background-color", await color("surface-raised"))
+      expect(
+        await table.evaluate(el =>
+          Math.abs(el.parentElement!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom),
+        ),
+      ).toBeLessThan(2)
+      await page.getByRole("button", { name: "列の設定…" }).click()
+      const columns = page.getByRole("dialog", { name: "列の設定" })
+      await expect(columns.getByLabel("列の名前")).toHaveCSS("background-color", await color("surface-muted"))
+      await expect(columns.getByRole("combobox")).toHaveCSS("background-color", await color("surface-muted"))
+      await expect(columns.getByRole("checkbox")).toHaveCSS("accent-color", await color("accent"))
+      await columns.getByRole("button", { name: "キャンセル" }).click()
+      await page.getByRole("button", { name: "インポート…" }).click()
+      const importing = page.getByRole("dialog", { name: "表のインポート" })
+      await expect(importing.getByRole("textbox")).toHaveCSS("background-color", await color("surface-muted"))
+      await expect(importing.getByRole("checkbox")).toHaveCSS("accent-color", await color("accent"))
+    })
+  })
+}

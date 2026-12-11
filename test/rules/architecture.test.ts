@@ -327,6 +327,8 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   "store/commands/def:pickerOpenableOf": "コマンドに渡した文脈の中の、その所で右プレスメニューを開けるかの決め方",
   "store/commands/def:contextDefsOf":
     "コマンドに渡した文脈の中の、窓の機能台帳（base の書庫でページを選ぶコマンドが accepts で読む）",
+  "store/commands/def:inVisitorWindow":
+    "コマンドに渡した文脈の中の、行う人がビジターか（base の書庫が、ビジターの窓に出さないシステムフォルダを決めるのに読む）",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }

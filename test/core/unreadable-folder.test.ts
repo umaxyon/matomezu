@@ -720,8 +720,9 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       { id: "scraps", systemFolder: SCRAP_TRAY },
       { id: "rooms", systemFolder: WORKROOMS },
       { id: "datasets", systemFolder: "@matomezu/data:datasets" },
-      { id: "images", systemFolder: IMAGES.id },
-      { id: "info", systemFolder: "@matomezu/taskboard:project-info" },
+      { id: "images", systemFolder: "@matomezu/favorites:favorites" },
+      { id: "info", systemFolder: IMAGES.id },
+      { id: "more", systemFolder: "@matomezu/taskboard:project-info" },
     ])
     expect(done.numbered).toEqual([{ kind: "folder", id: "u", title: "Documents 2" }])
     const after = applied(rows, done)
@@ -733,6 +734,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       "datasets",
       "images",
       "info",
+      "more",
       "b1",
       "u",
     ])

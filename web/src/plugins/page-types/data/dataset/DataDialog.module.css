@@ -137,6 +137,9 @@
   align-items: center;
   white-space: nowrap;
 }
+.zero input {
+  accent-color: var(--skin-accent);
+}
 .zero[data-hidden="true"] {
   visibility: hidden;
 }
@@ -187,7 +190,7 @@
   min-width: 0;
 }
 /* 表のインポート: 貼り付けの的・1 行目を列の名前にするか・ファイルを選ぶ・プレビュー（列の頭に型と空を 0 にするか） */
-.pasteTarget {
+input.pasteTarget {
   height: 56px;
   border-style: dashed;
   text-align: center;
@@ -204,6 +207,7 @@
   height: 300px;
 }
 .preview td {
+  background: var(--skin-surface-raised);
   cursor: default;
 }
 .preview thead th select {

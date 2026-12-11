@@ -20,16 +20,16 @@ export const shownSection = (catalog: Pick<CoreCatalog, "enums" | "enumValues">,
   inboxSectionsOf(catalog).includes(section) ? section : INBOX_AI.id
 
 // 郵便箱 mailbox（届いた順）のうち、区分 section に入る郵便を新しい順に。答えを待つ郵便を上に並べる区分（awaitsUserFirst）では、
-// 答えを待つ郵便（awaits）を上、ほかを下に分け、それぞれの中を新しい順に
+// 利用者がまだ答えていない郵便（unanswered。答えを待つ郵便と、送った AI を待たせずにまだ答えていない郵便）を上、ほかを下に分け、それぞれの中を新しい順に
 export function inboxOf(
   catalog: SectionCatalog,
   mailbox: readonly Mail[],
   section: string,
-  awaits: (m: Mail) => boolean,
+  unanswered: (m: Mail) => boolean,
 ): readonly Mail[] {
   const rows = mailbox.filter(m => inboxSectionOf(catalog, m) === section).reverse()
   if (!awaitsUserFirstIn(catalog, section)) return rows
-  const waiting = new Set(rows.filter(awaits))
+  const waiting = new Set(rows.filter(unanswered))
   return [...waiting, ...rows.filter(m => !waiting.has(m))]
 }
 
