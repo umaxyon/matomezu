@@ -1,7 +1,8 @@
 // 星の段階評価のビュー: 星の列（と、出すなら値の数）をピクトの所に、字をそのすぐ下に、テキスト最大幅で折り返した行で置く（rating.ts の ratingLayout）。
-// 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
-// 1 つだけ選んでいる間は、ピクトの右の辺の真ん中に星の数のつまみを出し（値の数を出していれば、その右。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
-// 字をダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。Enter は自分の要素が名乗るキーの範囲で受け、1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、字の行の代わりに入力Formを描く）。
+// 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。ダブルクリックの 2 回の押しで値が変わらないよう、少し待ってから書く。
+// Ctrl（Mac は ⌘）を押しながらは、選ぶだけで値を変えない。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
+// 1 つだけ選んでいる間は、項目の枠の右の辺の少し外に星の数のつまみを出し（星の列の高さの真ん中。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
+// 形のどこかをダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。Enter は自分の要素が名乗るキーの範囲で受け、1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、字の行の代わりに入力Formを描く）。
 // 書けない（認可ステップが止めた・ロック）ときと、選択の道具でないとき・置こうとしている間は、星を押しても値を変えない（書けなければ、つまみも出さない）
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
 import { type ItemProps, NO_PLACING, NO_STAGE } from "../../../plugin-api"
@@ -63,8 +64,11 @@ interface Press {
   y: number
 }
 
-// 星の数のつまみの半径（画面の px。倍率で大きさを変えない）
+// 星の数のつまみの半径と、項目の枠の右の辺からつまみの中心までの間（画面の px。倍率で大きさを変えない）。枠のつまみと重ならないよう枠の外に出す
 const GRIP_R = 5
+const GRIP_OUT = 14
+// 星を 1 回押してから値を書くまで待つ間（ms）。この間に 2 回目が来ればダブルクリックで、値は変えずに字を書き始める
+const DOUBLE_PRESS_WAIT = 400
 
 export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const t = useMessages(kit)
@@ -86,13 +90,18 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
     keyScope: RATING_WRITE_KEY_SCOPE.id,
     commit: RATING_WRITE_COMMIT.id,
   })
-  // 星の数のつまみを引いている間のポインタと星の数（引いていなければ null）
-  const [drag, setDrag] = useState<{ pointer: number; max: number } | null>(null)
+  // 星の数のつまみを引いている間のポインタ・押した所と星の列の右の端の差・星の数（引いていなければ null）
+  const [drag, setDrag] = useState<{ pointer: number; offset: number; max: number } | null>(null)
   const dragMax = drag === null ? null : drag.max
   const shown: RatingProps = dragMax === null ? props : { ...props, ...withMax(props, dragMax) }
   const { figure, text, lines, align } = ratingLayout(shown, size.w)
   const pict = useRef<SVGSVGElement>(null)
   const press = useRef<Press | null>(null)
+  // 押して離した星の値（書くのはクリックが 1 回と決まってから）と、書くまでの待ち
+  const chosen = useRef<number | null>(null)
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const stopWait = () => clearTimeout(wait.current)
+  useEffect(() => () => clearTimeout(wait.current), [])
 
   // ピクトの左の端からの x（ピクトの座標。倍率に依らない）
   const xIn = (clientX: number) => {
@@ -102,17 +111,26 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const starPress = {
     onPointerDown: (e: PointerEvent) => {
       press.current =
-        e.button === 0 && !stage.pans && stage.presses && writable
+        e.button === 0 && !e.ctrlKey && !e.metaKey && !stage.pans && stage.presses && writable
           ? { pointer: e.pointerId, x: e.clientX, y: e.clientY }
           : null
     },
     onPointerUp: (e: PointerEvent) => {
       const p = press.current
       press.current = null
+      chosen.current = null
       if (!p || p.pointer !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= DRAG_START) return
       const x = xIn(e.clientX)
       if (x > starsWidth(props)) return // 値の数の所
-      set.run({ item: id, props: { value: pressedValue(props, x) } })
+      chosen.current = pressedValue(props, x)
+    },
+    // クリックの 1 回目は待ってから書き、2 回目（ダブルクリック）が来たら書かない
+    onClick: (e: { detail: number }) => {
+      stopWait()
+      const value = chosen.current
+      chosen.current = null
+      if (value === null || e.detail > 1) return
+      wait.current = setTimeout(() => set.run({ item: id, props: { value } }), DOUBLE_PRESS_WAIT)
     },
   }
   // 星の数のつまみ: 引く間は星の数をビューに持ち、離したら 1 回で書く（星の数が変わらなければ書かない）
@@ -121,12 +139,12 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       if (e.button !== 0) return
       e.stopPropagation()
       e.currentTarget.setPointerCapture(e.pointerId)
-      setDrag({ pointer: e.pointerId, max: props.max })
+      setDrag({ pointer: e.pointerId, offset: xIn(e.clientX) - starsWidth(props), max: props.max })
     },
     onPointerMove: (e: PointerEvent<SVGCircleElement>) => {
       if (drag?.pointer !== e.pointerId) return
-      // ピクトの右の辺から星の列の右の端までの間（値の数）を引いて、星の列の右の端の所にする
-      setDrag({ ...drag, max: draggedMax(props, xIn(e.clientX) - (figure.w - starsWidth(shown))) })
+      // 押した所と星の列の右の端の差を引いて、星の列の右の端の所にする
+      setDrag({ ...drag, max: draggedMax(props, xIn(e.clientX) - drag.offset) })
     },
     onPointerUp: (e: PointerEvent<SVGCircleElement>) => {
       e.stopPropagation()
@@ -160,6 +178,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
   const gripR = GRIP_R / zoom
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: ダブルクリックで字を書くのは、選んで Enter でもできる
     <div
       ref={root}
       className={styles.rating}
@@ -167,6 +186,12 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       data-color={props.color}
       data-key-scope={RATING_KEY_SCOPE.id}
       tabIndex={-1}
+      onDoubleClick={() => {
+        stopWait()
+        if (stage.pans || !start.shown) return
+        select([id])
+        start.run()
+      }}
     >
       <svg
         ref={pict}
@@ -194,7 +219,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
         {stage.only && writable && !writing && (
           <circle
             className={styles.grip}
-            cx={figure.w}
+            cx={size.w - figure.x + GRIP_OUT / zoom}
             cy={shown.starSize / 2}
             r={gripR}
             strokeWidth={1.5 / zoom}
@@ -216,17 +241,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
         />
       ) : (
         lines.length > 0 && (
-          // biome-ignore lint/a11y/noStaticElementInteractions: 字のダブルクリックは、選んで Enter でもできる
-          <div
-            className={styles.caption}
-            style={{ left: text.x, top: text.y, width: text.w }}
-            onDoubleClick={e => {
-              e.stopPropagation()
-              if (stage.pans || !start.shown) return
-              select([id])
-              start.run()
-            }}
-          >
+          <div className={styles.caption} style={{ left: text.x, top: text.y, width: text.w }}>
             <FigureCaption lines={lines} align={align} />
           </div>
         )
