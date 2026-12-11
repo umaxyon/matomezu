@@ -231,3 +231,19 @@ test("ブックの外のバインダのバインダ背景も入れ替えられ�
   const after = withChanges(w, done.ok ? (done.changes ?? { pages: {}, folders: {} }) : { pages: {}, folders: {} })
   expect((after.pages["n1-bg"] as { slide?: unknown[] }).slide).toHaveLength(1)
 })
+
+test("ブックの外のバインダでも、バインダ背景のページにアノテーションを付けられず、AI はページが対象のアクションで直せない", () => {
+  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
+  const noted = performIn(
+    w,
+    base("note-add"),
+    { workroom: "r1", anchors: ["n1-bg"], text: "見て" },
+    { page: "n1-bg" },
+    ctx(),
+  )
+  expect(noted.ok).toBe(false)
+  const place = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
+  expect(performIn(w, PLACE, place, { page: "n1-bg" }, { ...ctx(), actor: AI }).ok).toBe(false)
+  expect(performIn(w, PLACE, place, { page: "n1-bg" }, ctx()).ok).toBe(true)
+  expect(performIn(w, PLACE, place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
+})

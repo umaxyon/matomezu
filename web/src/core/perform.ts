@@ -181,11 +181,15 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     return alone(subject, ran => bookAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    if (at.book === NOT_IN_BOOK) return alone(at, ran => outsidePageDone(action, at, ran, ctx))
-    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
     // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない
-    if ((action.target === "annotations" || isAI(ctx.actor)) && findPage(at.book, at.page) === NO_PAGE)
-      return noPage(at.page)
+    const declines = action.target === "annotations" || isAI(ctx.actor)
+    if (at.book === NOT_IN_BOOK) {
+      if (declines && at.folders.some(f => f.folderRole === "binder" && f.background?.id === at.page))
+        return noPage(at.page)
+      return alone(at, ran => outsidePageDone(action, at, ran, ctx))
+    }
+    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (declines && findPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
     const at = subject as BinderOutsideBook
