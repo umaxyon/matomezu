@@ -5,7 +5,7 @@ import { textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 import { CHART_LOOK, type Tick } from "./cartesian"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 import { niceTicks, tickText } from "./scale"
 
 const L = CHART_LOOK
@@ -28,7 +28,7 @@ export interface ScatterLayout {
 }
 
 // 大きさ size の枠に描く散布図（軸が足りなければ null）
-export function scatterLayout(table: Table, props: DataProps, size: Size): ScatterLayout | null {
+export function scatterLayout(table: Table, props: ChartProps, size: Size): ScatterLayout | null {
   const xCol = table.columns.findIndex(c => c.id === props.x)
   const yCol = table.columns.findIndex(c => c.id === props.series[0]?.column)
   const lCol = table.columns.findIndex(c => c.id === props.label)
