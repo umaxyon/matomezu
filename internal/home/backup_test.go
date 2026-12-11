@@ -1,6 +1,9 @@
 package home
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // 設定のファイルが無ければ既定（毎日取る・7 つ残す・既定の置き場）。書いた物を読み、置き場はそれを使う
 func TestBackupSettings(t *testing.T) {
@@ -16,11 +19,19 @@ func TestBackupSettings(t *testing.T) {
 	if s, err := h.ReadBackupSettings(); err != nil || s != want || h.BackupsDir() != "/elsewhere" {
 		t.Fatalf("read = %+v, %v, %s", s, err, h.BackupsDir())
 	}
-	m1, _ := h.RestoredMark()
-	if err := h.MarkRestored(); err != nil {
+	r1, _ := h.ReadRestored()
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	if err := h.MarkRestored(at); err != nil {
 		t.Fatal(err)
 	}
-	if m2, _ := h.RestoredMark(); m2 == "" || m2 == m1 {
-		t.Fatalf("mark %q -> %q", m1, m2)
+	r2, _ := h.ReadRestored()
+	if r2.Mark == "" || r2.Mark == r1.Mark || !r2.At.Equal(at) || r2.Told {
+		t.Fatalf("restored %+v -> %+v", r1, r2)
+	}
+	if err := h.RestoredTold(); err != nil {
+		t.Fatal(err)
+	}
+	if r3, _ := h.ReadRestored(); r3.Mark != r2.Mark || !r3.Told {
+		t.Fatalf("told: %+v", r3)
 	}
 }

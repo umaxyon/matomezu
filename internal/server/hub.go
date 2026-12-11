@@ -227,6 +227,7 @@ type Build struct {
 	Version     string `json:"version"`
 	DataVersion int    `json:"dataVersion"`
 	Web         string `json:"web,omitempty"`
+	Restored    string `json:"restored,omitempty"` // データを最後に入れ替えた印（入れ替えたことが無ければ空。窓は、開いたときと違えば、データの形が違うときと同じく扱う）
 }
 
 // WebPrint は、配る画面の印: index.html の sha256 の頭 12 桁（画面をビルドし直せば、中で読む js・css の名前が変わるので変わる）。index.html が無ければ空

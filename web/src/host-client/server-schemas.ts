@@ -84,9 +84,10 @@ export const NoticeSchema = z.object({
 // 読めない物のフォルダへ移る物の並び moved の、無い type の鍵を外した物
 export const movedOf = <M extends { type?: string | undefined }>(moved: readonly M[]) =>
   moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type }))
-// 読み直す前の窓が運んだ、まだ確かめられていなかったアクションバルク（送った順。中身は常駐が確かめる）と、それを書いた窓が開いたときの常駐のデータの形
+// 読み直す前の窓が運んだ、まだ確かめられていなかったアクションバルク（送った順。中身は常駐が確かめる）と、それを書いた窓が開いたときの常駐のデータの形と、データを入れ替えた印
 export const UnconfirmedSchema = z.object({
   dataVersion: z.number().int(),
+  restored: z.string().optional(),
   bulks: z.array(z.object({ key: z.string().min(1), done: z.array(z.looseObject({ action: z.string() })).min(1) })),
 })
 export const PluginsSchema = z.object({
@@ -302,11 +303,12 @@ export const DataSchema = z.object({
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
 })
-// build は常駐の版とデータの形の番号（移し替えの数）。build の無い hello もある
+// build は常駐の版とデータの形の番号（移し替えの数）と、データを入れ替えた印（入れ替えたことが無ければ無い）。build の無い hello もある
 const BuildSchema = z.object({
   version: z.string(),
   dataVersion: z.number().int(),
   web: z.string().optional(),
+  restored: z.string().optional(),
 }) satisfies z.ZodType<Build>
 // role は画面 cookie の役（無ければ利用者。cookie を使わない口から開いた窓）
 export const HelloSchema = z.object({

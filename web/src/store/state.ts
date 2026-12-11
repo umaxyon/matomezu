@@ -86,13 +86,18 @@ export interface Build {
   version: string
   dataVersion: number
   web?: string
+  restored?: string // データを入れ替えた印（入れ替えたことが無ければ無い）
 }
-// 窓を開いたときの常駐（from）と、つなぎ直したときの常駐（to）。dropped は、データの形が違うので送らずに捨てた、まだ確かめられていなかったアクションバルクの数
+// 窓を開いたときの常駐（from）と、つなぎ直したときの常駐（to）と、何が違うか（reason）。dropped は、データの形が違うか、データがリストアされたので送らずに捨てた、
+// まだ確かめられていなかったアクションバルクの数
 export interface StaleBuild {
   from: Build
   to: Build
+  reason: StaleReason
   dropped: number
 }
+// 窓を開いたときと何が違うか: 版（version）・データの形（form）・データをリストアした（restored）・配る画面（screen）
+export type StaleReason = "version" | "form" | "restored" | "screen"
 
 // 参加者 1 人の様子: AI のフックが知らせたモデルと、MCP が添えた git のブランチと、起こす知らせを渡せる matomezu watch がつながっているか（reaches。
 // つながっていなければ持たない）と、AI のフックが知らせた会話の今のコンテキストの量（知らされていない物は持たない）と、

@@ -48,6 +48,19 @@ func CheckBackupsDir(dir string) error {
 // Path は、置き場 dir にあるこのバックアップのファイル
 func (e BackupEntry) Path(dir string) string { return filepath.Join(dir, e.Name) }
 
+// BackupTakenAt は、データのファイル path の時点: バックアップの名前の形なら取った時刻、ほかはファイルを書いた時刻
+func BackupTakenAt(path string) time.Time {
+	if m := backupNamePattern.FindStringSubmatch(filepath.Base(path)); m != nil {
+		if at, err := time.Parse("20060102-150405", m[2]); err == nil {
+			return at
+		}
+	}
+	if info, err := os.Stat(path); err == nil {
+		return info.ModTime()
+	}
+	return time.Time{}
+}
+
 // ListBackups は、フォルダ dir のバックアップを新しい順に返す（フォルダが無ければ空。名前の形の違うファイルは数えない）
 func ListBackups(dir string) ([]BackupEntry, error) {
 	files, err := os.ReadDir(dir)

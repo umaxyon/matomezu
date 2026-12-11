@@ -62,11 +62,14 @@ func (c *restoreCmd) Run() error {
 			return err
 		}
 	}
+	if err := h.MarkRestored(storage.BackupTakenAt(src)); err != nil {
+		return err
+	}
 	if err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, time.Now()); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
-	fmt.Fprintln(os.Stderr, "Tell the AIs working with matomezu what changed: their conversations and memories are not restored.")
+	fmt.Fprintln(os.Stderr, "The AIs working with matomezu are told when the server starts: their conversations and memories are not restored.")
 	if s == nil {
 		return nil
 	}

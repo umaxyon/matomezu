@@ -178,3 +178,22 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		writeJSON(w, map[string]any{"ok": true})
 	}))
 }
+
+// TellRestored は、データを時点 at のデータにリストアして立て直した常駐が、参加中の AI に、そのあとの作業はデータに無いと知らせる
+func (h *Hub) TellRestored(at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	line := hostLine(restoredText(at))
+	for id := range h.joinedParticipantsHeld() {
+		h.enqueueWake(wakeItem{participant: id, kind: wakeHost, line: line})
+	}
+}
+
+func restoredText(at time.Time) string {
+	when := "an earlier backup"
+	if !at.IsZero() {
+		when = "the backup taken at " + at.UTC().Format(time.RFC3339)
+	}
+	return "The user restored matomezu's data to " + when + ": what was done in matomezu after that (pages, records, notes, messages) is not in the data any more, though your conversation and memory still have it. " +
+		"Read again what you work on before you change anything, and tell the user what you had done after that time that is lost."
+}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -83,5 +84,19 @@ func TestBackupSettingsRefuseAFolderThatCannotBeWritten(t *testing.T) {
 	}
 	if set != (BackupSettings{Daily: BackupDailyOff, Keep: 3}) {
 		t.Fatalf("settings = %+v", set)
+	}
+}
+
+// リストアして立て直した常駐は、参加中の AI に、その時点より後の作業はデータに無いと知らせる
+func TestTellRestoredTellsTheJoinedAIs(t *testing.T) {
+	s, h := joinWorld(t, joinStore(t))
+	header := joinedAI(t, s)
+	id := header[aiwire.ParticipantHeader]
+	h.TellRestored(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	q := h.wakeQueue[id]
+	if len(q) == 0 || !strings.Contains(q[len(q)-1].line, "restored matomezu's data to the backup taken at 2026-12-01T09:00:00Z") {
+		t.Fatalf("queue = %+v", q)
 	}
 }

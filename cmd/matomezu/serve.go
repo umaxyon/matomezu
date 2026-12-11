@@ -164,7 +164,18 @@ func (c *serveCmd) Run() error {
 		hub.NoteDropped(d.dir, d.err)
 	}
 	hub.SetPluginsDir(h.PluginsDir())
-	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
+	restored, err := h.ReadRestored()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "restore:", err)
+	}
+	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS), Restored: restored.Mark})
+	// リストアして立て直したら、参加中の AI に 1 度だけ知らせる
+	if restored.Mark != "" && !restored.Told {
+		hub.TellRestored(restored.At)
+		if err := h.RestoredTold(); err != nil {
+			fmt.Fprintln(os.Stderr, "restore:", err)
+		}
+	}
 	hub.SetCommand(typedName("matomezu"))
 	hub.SetBackups(server.Backups{
 		Dir:        h.BackupsDir,
