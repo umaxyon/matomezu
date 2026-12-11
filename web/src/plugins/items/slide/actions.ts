@@ -3,19 +3,11 @@
 // 位置と大きさは、書いたとおりに残る。アクションは形だけの並び（ページの slide）を持つタイプについて来る
 import { z } from "zod"
 import {
-  binderBackgroundOf,
   type CoreCatalog,
   type Declined,
-  findBinder,
   type ItemPage,
-  idInText,
-  idRef,
-  NO_BINDER,
-  NO_PAGE,
   type PlacedShape,
   pageType,
-  putPage,
-  type ScopedLineup,
   type ShapeData,
   shapeSchema,
   slideOf,
@@ -216,7 +208,7 @@ function slidePlaced(
   return shape
 }
 
-// 写しの形の並び（read_page が返す形。id は、binder-background-set だけが保つ）
+// 写しの形の並び（read_page が返す形。id は保たない）
 const PastedShapes = z.array(
   z.strictObject({
     id: z.string().min(1).optional(),
@@ -231,29 +223,24 @@ const PastedShapes = z.array(
 )
 type PastedShape = z.infer<typeof PastedShapes>[number]
 
-// ページ page の slide に、写しの形 list を並びの順に足したページと、足した形の id。keep に在る形の id を書いた形はその id のまま（ほかは新しい id。keep の id とも重ねない）。
+// ページ page の slide に、写しの形 list を並びの順に足したページと、足した形の id（どれも新しい id）。
 // どれか置けなければ断る。項目は写したまま（置くときの項目を整えない）
 function pasted(
   catalog: CoreCatalog,
   page: ItemPage,
   list: readonly PastedShape[],
   newId: () => string,
-  keep: readonly Shape[] = [],
 ): { next: ItemPage; items: string[] } | Declined {
-  const kept = new Set(keep.map(s => s.id))
   let next = page
   const items: string[] = []
-  for (const { id, x, y, w, h, scale, ...rest } of list) {
+  for (const { id: _id, x, y, w, h, scale, ...rest } of list) {
     // 大きさが項目で決まる形は w・h を、拡大して描かない形は拡大率を落とす（写したページのタイプと違うときも貼れるよう）
     const size = writesSize(catalog, rest.item) ? {} : { w, h }
     const scaled = initialScaleOf(catalog, next.type, rest.item) === undefined ? {} : { scale }
-    // 新しい id は、足した形と保つ形のどれとも重ねない
-    const taken = withSlide(next, [...shapes(next), ...keep])
-    const shape = slidePlaced(catalog, taken, { ...rest, ...size, ...scaled, at: { x, y } }, newId, false)
+    const shape = slidePlaced(catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, newId, false)
     if ("declined" in shape) return shape
-    const placed = id !== undefined && kept.has(id) ? { ...shape, id } : shape
-    next = withShapeAdded(catalog, next, placed)
-    items.push(placed.id)
+    next = withShapeAdded(catalog, next, shape)
+    items.push(shape.id)
   }
   return { next, items }
 }
@@ -273,45 +260,6 @@ export const SLIDE_PASTE = kit.defineAction({
   run: (page, args, ctx) => {
     const done = pasted(ctx.catalog, page, args.shapes, ctx.newId)
     return "declined" in done ? done : { next: done.next, result: { items: done.items } }
-  },
-})
-
-// バインダ背景の形を丸ごと入れ替える（AI がバインダ背景を作る口。読む口は MCP 公開ツールの read_binder_background）。
-// 形は read_binder_background が返す形で、id を書いた形はその id を保つ（今の形に無い id・重なる id は断る）。並びに無い形は消え、空なら全部消える
-export const BINDER_BACKGROUND_SET = kit.defineAction({
-  id: "binder-background-set",
-  attach: { books: true },
-  aiDescription:
-    "Replace all the items on a binder's binder background (the background laid under the pages of that binder, which read_binder_background reads) with shapes, in the order given (later ones are drawn over earlier ones; an item placed behind the others, such as a pattern, goes behind as slide-place puts it). binder is the binder's id (read_book shows it; for a binder that is not in a book, the binder itself, as on.book). shapes is the items' data as read_binder_background returns them (id, x, y, item, w, h, scale, props): read it, change what you want, and give it all back. An item with an id keeps that id (it must be an item on the binder background now, given once); an item without one is placed new, with its props as given. Items left out are removed; an empty shapes removes them all. Give the binder background's version (read_binder_background answers it) in perform's versions: without it, or when it changed after you read it, nothing is changed. If any item cannot be placed, nothing is changed. Returns the items' ids (items), in the same order. Refused for a binder not in the book, or one without a binder background (only binders of page types that have one).",
-  title: "Set binder background",
-  target: "book",
-  args: z.strictObject({ binder: idRef(z.string().min(1)), shapes: PastedShapes }),
-  // 形の中の id の入る所は、形のアイテムの項目の形で辿る
-  argsShapeFor: (_, catalog) =>
-    z.looseObject({ binder: idRef(z.string()), shapes: z.array(shapePropsArgsShape(catalog)) }),
-  // バインダ背景のページを丸ごと変える（利用者が背景編集モードで直すときと同じページで問う）
-  permissionScope: (args: { binder: string }, book: ScopedLineup) => {
-    const binder = findBinder(book, args.binder)
-    const background = binder === NO_BINDER ? NO_PAGE : binderBackgroundOf(binder)
-    return background === NO_PAGE ? {} : { page: background.id }
-  },
-  run: (book, args, ctx) => {
-    const binder = findBinder(book, args.binder)
-    if (binder === NO_BINDER) return refused(`binder: there is no binder ${idInText(args.binder)} here`)
-    const was = binderBackgroundOf(binder)
-    if (was === NO_PAGE) return refused(`binder: binder ${idInText(args.binder)} has no binder background`)
-    const now = new Set(shapes(was).map(s => s.id))
-    const given = new Set<string>()
-    for (const { id } of args.shapes) {
-      if (id === undefined) continue
-      if (!now.has(id))
-        return refused(`shapes: there is no item ${id} on the binder background (leave its id out to place it new)`)
-      if (given.has(id)) return refused(`shapes: the item ${id} is given more than once`)
-      given.add(id)
-    }
-    const done = pasted(ctx.catalog, withSlide(was, []), args.shapes, ctx.newId, shapes(was))
-    if ("declined" in done) return done
-    return { next: putPage(book, done.next), result: { items: done.items } }
   },
 })
 

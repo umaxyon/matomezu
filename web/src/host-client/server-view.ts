@@ -19,7 +19,8 @@ import {
 import { currentStage, MAX_STAGES } from "../core/workspace"
 import type { OpenTo } from "../store/actions"
 import { NO_STAGE } from "../store/dialogs"
-import type { MatomezuInstance, MatomezuState } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
+import type { MatomezuState } from "../store/state"
 import type { ShowSchema } from "./server-schemas"
 
 // ステージ stage が開いている物: entry はステージエントリ（ブックか、ブックの外のページ・バインダ。何も開いていなければ無い）、page はページの id（ブックの外のページなら、そのページ。
