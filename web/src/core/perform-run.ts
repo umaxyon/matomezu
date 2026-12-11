@@ -1,5 +1,5 @@
 // アクションの run を回す所（perform の中と、アクションデリゲートの中で）と、そこで要る、宛先の形の見分けと引数の通し方。
-// 使えるか・整え・認可ステップ・結果の形の確かめは、perform がする
+// 使えるか・整え・認可ステップと、ページ・ブック・書庫・レコード・アノテーションの形と決まりの確かめは perform がする（ここで見るのは、run が宛先の id を替えないことと、隠しページとバインダ背景の決まり）
 
 import { z } from "zod"
 import type { BookAnnotations, PageAnnotations, RecordAnnotations } from "./annotation"
