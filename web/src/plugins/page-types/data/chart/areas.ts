@@ -1,4 +1,4 @@
-// データの枠の中の領域: 枠線の内側に、文字の領域（キャプションと本文。base のキャプションと本文）と、表やグラフを描く所を上下に並べる。
+// チャートの枠の中の領域: 枠線の内側に、文字の領域（キャプションと本文。base のキャプションと本文）と、表やグラフを描く所を上下に並べる。
 // 文字の領域は textAt が top なら上、bottom なら下で、none のときとキャプションも本文も無いときは出さない。
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
 import type { Size } from "../../../../plugin-api"
@@ -13,9 +13,9 @@ import {
   TEXT_LOOK,
   type Truncated,
 } from "../../../base"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 
-// 枠の寸法（px）。DataItemView.module.css と同じ値にする
+// 枠の寸法（px）。ChartItemView.module.css と同じ値にする
 export const AREA_LOOK = { border: 1, padX: TEXT_LOOK.padX, padY: TEXT_LOOK.padY } as const
 const F = AREA_LOOK
 // 表やグラフを描く所の一番低い高さ（文字の領域で、これより低くしない）
@@ -30,7 +30,7 @@ const innerOf = (w: number) => w - 2 * (F.border + F.padX)
 export const captionWidthOf = (caption: string): number => captionTextWidth(caption) + 2 * (F.border + F.padX)
 
 // 文字の領域を出すか
-const textShown = (p: Pick<DataProps, "textAt" | "caption" | "body">): boolean =>
+const textShown = (p: Pick<ChartProps, "textAt" | "caption" | "body">): boolean =>
   p.textAt !== "none" && !captionBodyEmpty(p)
 
 export interface DataAreas {
@@ -39,8 +39,8 @@ export interface DataAreas {
   contentTop: boolean // 描く所が文字の領域より上か
 }
 
-// 大きさ size のデータの枠の中の領域
-export function areasOf(props: DataProps, size: Size): DataAreas {
+// 大きさ size のチャートの枠の中の領域
+export function areasOf(props: ChartProps, size: Size): DataAreas {
   const w = size.w - 2 * F.border
   const h = size.h - 2 * F.border
   if (!textShown(props)) return { text: null, content: { w, h }, contentTop: true }
@@ -55,12 +55,12 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
 }
 
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
-const textAreaHeight = (props: DataProps, w: number): number =>
+const textAreaHeight = (props: ChartProps, w: number): number =>
   textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
 
-// 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
+// 大きさ size のチャートの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ
-export function dataTruncated(props: DataProps, size: Size): Truncated {
+export function dataTruncated(props: ChartProps, size: Size): Truncated {
   if (!textShown(props)) return NOT_TRUNCATED
   const inner = innerOf(size.w)
   const truncated = captionBodyTruncated(

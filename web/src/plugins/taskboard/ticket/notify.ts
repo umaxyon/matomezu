@@ -23,7 +23,7 @@ interface NotifyTargets {
 }
 
 // 本文に足すときに知らせるワークルーム refs（このホストは id か名前、ほかのホストはワークルームの名前とホストエイリアスの組）を決める。
-// 行う者がワークルームの AI で、本文に足すとき（bodyAppend）だけ受ける。自分のワークルームと、同じ先を 2 度は断る（ほかのホストのワークルームは、そのホストが確かめる）
+// アクターがワークルームの AI で、本文に足すとき（bodyAppend）だけ受ける。自分のワークルームと、同じ先を 2 度は断る（ほかのホストのワークルームは、そのホストが確かめる）
 export function pickNotify(
   ctx: Records & Pick<ActionContext, "actor">,
   refs: readonly (string | OtherHostRoom)[],

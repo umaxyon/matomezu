@@ -45,7 +45,7 @@ const NOTES_GUIDE =
   "Each line shows how many days ago it was written or changed. Each note has a limit of characters (the user's settings): a write that makes a note longer than its limit is refused, with the oldest lines' ids; remove or move lines first. " +
   "Besides, the administrator's rules are kept for whoever is the administrator: the administrator's note (kind admin: the rules for all projects) and each project's administrator's note (kind project-admin: the rules of that project only), given by page. Only the administrator's AI and the user write them; when you are the administrator, matomezu gives you their pages when you join. Write there only what the next administrator needs, not what belongs to your workroom (its environment stays in your operations note)."
 
-// 行う者 actor が書くワークルーム（利用者は引数 given で名指す。AI は自分のワークルームだけ）
+// アクター actor が書くワークルーム（利用者は引数 given で名指す。AI は自分のワークルームだけ）
 function roomOf(ctx: ActionContext, given: string | undefined): string | Declined {
   if (isUser(ctx.actor))
     return given ?? { declined: "name the workroom whose workroom note or operations note to write (workroom)" }

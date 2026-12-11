@@ -81,7 +81,7 @@ export function documentOf(page: string, text: string): MarkdownDocument {
 
 // 文書を描いた article el の中で、ブロックを測る（いちばん外のブロックは data-markdown-block の印の順に文書のブロックに当たり、脚注は最後に 1 つ）。
 // 位置は article の中身の上端（上の余白 top の下）から。行の途中で切ってよい所は、表は行の下端、ほかは字の行の下端（Range の行の四角）
-// 描いた所が縮めて見せる所（サンプルの縮図など）でも、紙の上の長さで測る（見えている四角を縮めの倍率で割る）
+// 描いた所が縮めて見せる所（サンプルのサムネイルなど）でも、紙の上の長さで測る（見えている四角を縮めの倍率で割る）
 function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number, end: number): MeasuredBlock[] {
   const scale = drawnScaleOf(el)
   const base = el.getBoundingClientRect().top / scale + top

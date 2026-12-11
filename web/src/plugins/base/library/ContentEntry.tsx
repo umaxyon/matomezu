@@ -35,7 +35,7 @@ export function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
-  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥の道具で押すと、伝言はその本に付く）
+  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥ツールで押すと、伝言はその本に付く）
   const anchor = useAnchorRef()
   const noted = useNotedBookOf()(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）

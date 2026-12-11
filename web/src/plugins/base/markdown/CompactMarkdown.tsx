@@ -17,7 +17,7 @@ const SMALL_HEADINGS = {
   "--markdown-h3-size": "1.05em",
 } as CSSProperties
 
-// 描いた字を、開いているページのフィールド field の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）。
+// 描いた字を、開いているページのフィールド field の字のアンカーにする（鳥ツールで字を選び、スタンドはその字のそばに立つ）。
 // source はフィールドの字で、描く原文 text は source を直した物。toSource は text の位置 → source の位置、toText はその逆
 export interface CompactAnchor {
   field: string

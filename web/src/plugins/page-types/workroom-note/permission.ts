@@ -9,7 +9,7 @@ import { noteKindOf } from "./note"
 
 type Actor = Parameters<typeof isUser>[0]
 
-// 行 record（作る前・消した後なら行でない値）を、行う者 actor が書けるか
+// 行 record（作る前・消した後なら行でない値）を、アクター actor が書けるか
 function writes(actor: Actor, record: unknown, input: PermissionInput): boolean {
   const line = noteLineOf(record)
   if (!line || isUser(actor)) return true

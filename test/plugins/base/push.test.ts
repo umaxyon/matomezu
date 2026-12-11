@@ -4,7 +4,7 @@ import { shapesOf } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { GAP, planPlace, pushFrom, pushShrinking, type Rect } from "../../../web/src/plugins/base/place/push"
 import { captionWidthOf } from "../../../web/src/plugins/page-types/data/chart/areas"
-import { DATA_MIN } from "../../../web/src/plugins/page-types/data/chart/data"
+import { CHART_MIN } from "../../../web/src/plugins/page-types/data/chart/chart"
 import { type newStore, sizedStore } from "../../support"
 
 const PAPER = { w: 1123, h: 794 } // A4 横
@@ -55,7 +55,7 @@ const place = (store: ReturnType<typeof newStore>, x: number, y: number, w: numb
 const placeData = (store: ReturnType<typeof newStore>, x: number, y: number, w: number) =>
   store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: "@matomezu/data:shape-data", at: { x, y }, w, h: DATA_MIN.h },
+    { item: "@matomezu/data:shape-data", at: { x, y }, w, h: CHART_MIN.h },
     { page: "p1" },
   )
 
@@ -74,7 +74,7 @@ test("@matomezu/paper:item-resize で広げると隣の箱を押し、紙の端�
 
 test("キャプションで広がるときも隣を押す。押した形が収まらなければ、広げずにキャプションだけ変える", () => {
   const store = ready()
-  const D = DATA_MIN.w
+  const D = CHART_MIN.w
   placeData(store, 100, 100, D)
   placeData(store, 100 + D + 20, 100, D)
   const update = (item: string, caption: string) =>

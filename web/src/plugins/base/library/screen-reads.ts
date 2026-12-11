@@ -25,7 +25,7 @@ import { type BookOpened, bookOpenedFrom, NOT_OPENED, type OpenTarget, openTarge
 import { bookOfReference } from "./reference-entries"
 import { choosingIn } from "./screen"
 import { entryOfRow, rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
-import { type LibraryShown, libraryShownOf } from "./shown-rows"
+import { type LibraryShown, libraryShownFrom } from "./shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_FOUND_PICKED, LIBRARY_LIST_KEPT, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 import { systemFolderIdOf } from "./system-folders"
 import { openedFolderOf, shownFolderOf, type TreeRow, treeCurrentOf } from "./tree"
@@ -37,7 +37,7 @@ export type Named = ({ entry: string } | { folder: string } | { at: "tree" } | {
 
 // フォルダの下に映す物: 作業机と映す行（コマンドは readsSubjects に libraryShownReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
 export const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
-  libraryShownOf(
+  libraryShownFrom(
     ctx.catalog,
     workdesksOf(ctx.catalog, ctx.read, ctx.folders),
     shownRowsOf(ctx.catalog, ctx.read),

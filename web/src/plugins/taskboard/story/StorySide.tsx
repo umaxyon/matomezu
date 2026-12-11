@@ -5,7 +5,7 @@
 // 期限は、「期限」の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
-// ストーリーなら、枠にアンカーを付ける（鳥の道具の伝言はストーリーに付く。カードとは別の id: storySideIdOf）
+// ストーリーなら、枠にアンカーを付ける（鳥ツールの伝言はストーリーに付く。カードとは別の id: storySideIdOf）
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
 import { ActionButton, IconButton, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
@@ -114,7 +114,7 @@ export function StorySide({
     draft.body,
     body => setDraft(d => ({ ...d, body })),
   )
-  // 詳細にアンカーを付ける（鳥の道具で押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）
+  // 詳細にアンカーを付ける（鳥ツールで押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）
   const anchor = useAnchorRef()
   const remove = () => {
     if (story) done(actions.perform(STORY_REMOVE.id, {}, on))

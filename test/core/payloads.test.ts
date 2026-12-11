@@ -107,7 +107,7 @@ const run = (actor: Actor) =>
     actor,
   })
 
-test("利用者とワークルームに入っている AI なら、送る matomezu ペイロードを、返したアクションのプラグインを添えて結果に載せる（送り手は常駐が行った者から決める）", () => {
+test("利用者とワークルームに入っている AI なら、送る matomezu ペイロードを、返したアクションのプラグインを添えて結果に載せる（送り手は常駐がアクターから決める）", () => {
   expect(run(USER)).toMatchObject({ ok: true, payloads: [{ ...payload, plugin: "@ex/pay" }] })
   expect(run(AI)).toMatchObject({ ok: true, payloads: [{ ...payload, plugin: "@ex/pay" }] })
 })
