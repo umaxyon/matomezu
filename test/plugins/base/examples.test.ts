@@ -78,7 +78,12 @@ test("ページを写せないタイプの作例（E148）と、アクション�
 const example = (id: string) => examplesOf(CORE_CATALOG).find(e => e.def.id === id)!
 type Chart = {
   item: string
-  props: { dataset: string; x?: string; series: { column: string }[]; badges?: Record<string, Record<string, string>> }
+  props: {
+    dataset: string
+    x?: string
+    series: { column: string }[]
+    cellVisuals?: Record<string, { visual: string; colors?: Record<string, string> }>
+  }
 }
 type Table = { columns: { id: string }[]; rows: { cells: (string | number)[] }[] }
 
@@ -109,7 +114,8 @@ test("図面の作例のグラフは、どの言語でも、指す表の作例�
         const columns = table.columns.map(c => c.id)
         const named = [...(chart.props.x ? [chart.props.x] : []), ...chart.props.series.map(s => s.column)]
         expect(named.filter(c => !columns.includes(c))).toEqual([])
-        for (const [column, colors] of Object.entries(chart.props.badges ?? {})) {
+        for (const [column, visual] of Object.entries(chart.props.cellVisuals ?? {})) {
+          const colors = visual.visual === "badge" ? (visual.colors ?? {}) : {}
           const at = columns.indexOf(column)
           const cells = new Set(table.rows.map(r => r.cells[at]))
           expect(Object.keys(colors).filter(text => !cells.has(text))).toEqual([])

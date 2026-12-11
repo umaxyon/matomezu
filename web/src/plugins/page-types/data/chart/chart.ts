@@ -72,7 +72,7 @@ const SORTS = ["none", "desc", "asc"] as const
 export const TEXT_ATS = ["top", "bottom", "none"] as const
 
 // 表の星の右に値の数を出すか
-export const STAR_VALUE_SHOWNS = ["hidden", "shown"] as const
+const STAR_VALUE_SHOWNS = ["hidden", "shown"] as const
 // 表の星の塗った星の色のテーマキー
 export const DATA_STAR_FILL = { id: kit.name("data-star-fill"), value: "#f5b301" } as const
 
