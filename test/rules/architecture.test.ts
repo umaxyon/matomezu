@@ -564,7 +564,7 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「ホストとブラウザとのやり取り」）
+// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
 test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({

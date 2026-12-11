@@ -39,6 +39,13 @@ export const noPage = (wanted: string): NoPage => ({
   detail: `there is no page with the id ${idInText(wanted)} (on.page is the id of a page; read_book and read_folder list pages)`,
 })
 
+// バインダ背景のページ wanted に、アノテーションのアクションか AI のページが対象のアクションを向けた断り（reason は noPage と同じ）
+export const binderBackgroundPage = (wanted: string): NoPage => ({
+  ok: false,
+  reason: "no-page",
+  detail: `the page ${idInText(wanted)} is a binder background, which takes no annotations and is not changed by the actions on a page: read it with read_binder_background, and change it with the action that sets a binder background (see actions)`,
+})
+
 export const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })
 
 // 名前が重なる断り（説明 detail）。書庫 library のフォルダ clashes（titleClashes）で重なった相手がシステムフォルダなら、その印を添える（名前は naming で引く）

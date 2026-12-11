@@ -1,7 +1,8 @@
 // 用語提案の相談の見た目: 語のカードの、利用者の相談と AI の答えの並び（base の相談の並びに、提案した AI の顔を渡す）と、相談中の帯（頼むのをやめるボタン）
 import { useActions, useAllowedOn, useMessages } from "../../../../plugin-api/ui"
+import { consultCopyOf, NOT_CONSULT_ANNOTATION } from "../../../base"
 import { ActionButton, ConsultThread, type ThreadConsult, useRecordAnnotationsOf } from "../../../base/ui"
-import { NoteCopy, TERM_CONSULT_STOP } from "../consult"
+import { TERM_CONSULT_STOP } from "../consult"
 import { kit } from "../kit"
 import { type ProposalItem, TERM_PROPOSAL, type TermProposal } from "../proposal"
 import { SourceFace } from "./ProposalMarks"
@@ -14,10 +15,11 @@ export function Consults({ proposal, item }: { proposal: TermProposal; item: Pro
   if (!item.consults) return null
   const consults = item.consults.map((c): ThreadConsult => {
     const note = notes.find(n => n.id === c.note)
-    const { text, images } = note ? NoteCopy.parse(note.props) : c
+    const copy = note ? consultCopyOf(note) : NOT_CONSULT_ANNOTATION
+    const { text, images } = copy === NOT_CONSULT_ANNOTATION ? { text: c.text, images: c.images ?? [] } : copy
     const replies =
       c.answer === undefined ? [] : [{ text: c.answer, ...(c.continueIn ? { continueIn: c.continueIn } : {}) }]
-    return { text, ...(images ? { images } : {}), replies }
+    return { text, ...(images.length > 0 ? { images: [...images] } : {}), replies }
   })
   return (
     <ConsultThread

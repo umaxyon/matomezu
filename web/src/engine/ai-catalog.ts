@@ -7,9 +7,16 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { slideIsBackground } from "../core/def/page-type"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
-import { pageShownToAi } from "../core/page-for-ai"
 import { settingSchema } from "../core/settings"
-import { examplePage, examplesOf, growKindOf, pageTypeShapes, textColorRef, themesFor } from "../plugins/base"
+import {
+  examplePage,
+  examplesOf,
+  growKindOf,
+  pageShownToAi,
+  pageTypeShapes,
+  textColorRef,
+  themesFor,
+} from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema } from "./ai-schema"
 

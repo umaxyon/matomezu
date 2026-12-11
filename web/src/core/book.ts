@@ -166,7 +166,15 @@ export function findActionPage(
   const found = findPage(book, id)
   if (found !== NO_PAGE) return found
   const binder = bindersOf(book).find(b => b.background?.id === id)
-  return binder?.background ? { page: binder.background as ItemPage, binder } : NO_PAGE
+  const page = binder ? binderBackgroundOf(binder) : NO_PAGE
+  return binder && page !== NO_PAGE ? { page, binder } : NO_PAGE
+}
+
+// バインダ binder のバインダ背景のページ（持たなければ NO_PAGE。中身の無いバインダ〈ブックメタの並びの物〉なら、ページメタ）
+export function binderBackgroundOf(binder: BinderEntry): ItemPage | typeof NO_PAGE
+export function binderBackgroundOf(binder: BinderMeta): Page | typeof NO_PAGE
+export function binderBackgroundOf(binder: BinderEntry | BinderMeta): object | typeof NO_PAGE {
+  return binder.background ?? NO_PAGE
 }
 
 // findPage が見つけたページ（NO_PAGE なら undefined）。core とホストのエンジンの中の、無いを undefined で受ける関数に渡すときに使う（プラグイン API には出さない。プラグインは NO_PAGE と比べる）
@@ -183,8 +191,8 @@ export function pagesIn(book: Pick<BookMeta, "id" | "lineup">, binder: string): 
 
 // id のバインダ（無ければ NO_BINDER）
 export function findBinder(book: StageLineup, id: string): BinderEntry | typeof NO_BINDER
-export function findBinder(book: BookMeta, id: string): BinderMeta | typeof NO_BINDER
-export function findBinder(book: StageLineup | BookMeta, id: string): object | typeof NO_BINDER {
+export function findBinder(book: Pick<BookMeta, "lineup">, id: string): BinderMeta | typeof NO_BINDER
+export function findBinder(book: StageLineup | Pick<BookMeta, "lineup">, id: string): object | typeof NO_BINDER {
   return (book.lineup as BookMeta["lineup"]).find(e => e.kind === "binder" && e.id === id) ?? NO_BINDER
 }
 

@@ -3,7 +3,6 @@
 
 import { readablePage, restoreBooks } from "../core/book-read"
 import { rowsLibraryOf } from "../core/folders-tree"
-import { binderBackgroundShownToAi, pageShownToAi } from "../core/page-for-ai"
 import { findShape, type ItemPage, NO_ITEM, pageItemsOf, walkShapes } from "../core/placed"
 import { restoreSettings, userSetting } from "../core/settings"
 import {
@@ -16,12 +15,14 @@ import {
   aiPlacedOf,
   aiPlacedOfPage,
   aiTruncatedOfPage,
+  binderBackgroundShownToAi,
   fieldItemOf,
   NO_AI_COLORS,
   NO_AI_DRAWN,
   NO_AI_OVERLAPS,
   NO_AI_PLACED,
   NO_AI_TRUNCATED,
+  pageShownToAi,
   withFieldsOutlined,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
