@@ -262,6 +262,7 @@ test("matomezu が出す名前", () => {
     "captionTextWidth",
     "captionTruncated",
     "childOrigin",
+    "clamp",
     "clampLines",
     "clampRich",
     "colorPaint",
