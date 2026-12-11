@@ -117,6 +117,7 @@ type Hub struct {
 	update                 UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
+	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
 	build                  *Build                       // 常駐の版とデータの形と配る画面の印（hello で窓に知らせる。SetBuild）
 	command                atomic.Pointer[string]       // 利用者が端末で打つ matomezu の名前（command.go）

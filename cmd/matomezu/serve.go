@@ -164,6 +164,18 @@ func (c *serveCmd) Run() error {
 	hub.SetPluginsDir(h.PluginsDir())
 	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
 	hub.SetCommand(typedName("matomezu"))
+	hub.SetBackups(server.Backups{
+		Dir:  h.BackupsDir,
+		Take: daily.TakeNow,
+		Restore: func(path string) error {
+			go func() {
+				if err := runRestore(h, path); err != nil {
+					fmt.Fprintln(os.Stderr, "restore:", err)
+				}
+			}()
+			return nil
+		},
+	})
 	// 新しい版を、立ったときと 1 日ごとに確かめる（利用者の設定が許せば。開発の版は確かめない）
 	if version == devVersion {
 		hub.SetUpdateCheck(version, nil)
