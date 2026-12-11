@@ -32,9 +32,10 @@ import {
   type Query,
   withoutPermissions,
 } from "./inspect"
-import type { BinderOutsideBook, BookAnnotationsAt, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
+import type { BinderOutsideBook, BookAnnotationsAt, PageAt, RecordAnnotationsAt } from "./perform"
 import { isRecordTarget, takesWholeLibrary } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
+import type { NotAllowed, Refused } from "./perform-refusals"
 import { sourceIn, type WithSource } from "./record-source"
 import { annotationHolderAsked, referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
@@ -257,7 +258,7 @@ function binderAnswer(
 const placeOf = (action: ActionDef, args: { success: true; data: unknown } | { success: false }): Where | undefined =>
   args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : undefined
 
-// アクションデリゲート（core/perform.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
+// アクションデリゲート（core/perform-run.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
 // 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
 export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: unknown, args: unknown): boolean {
   // ページそのもの（held）は、ブックの外のページと同じく、そのページのタイプで問う
