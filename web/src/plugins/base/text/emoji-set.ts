@@ -5,6 +5,7 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
+import { splitId } from "../../../core/names"
 import { kit } from "../kit"
 import { enumRef } from "../utils/enum-ref"
 
@@ -44,7 +45,8 @@ export interface EmojiPlace {
   dir: string
 }
 
-const pluginOf = (valueId: string) => valueId.slice(0, valueId.indexOf(":"))
+// 値 id の持ち主のプラグイン（絵の置き場の頭）
+const pluginOf = (valueId: string): string => splitId(valueId).owner ?? ""
 
 // 絵文字セットの値 id（利用者の設定の値）の絵の置き場。機能台帳に無いか形に合わない値なら Noto
 export function emojiPlaceOf(catalog: Pick<CoreCatalog, "enumValues" | "enums">, id: unknown): EmojiPlace {

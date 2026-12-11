@@ -4,7 +4,7 @@
 
 import type { CommandContext } from "../../../plugin-api"
 import { NOT_EDITING } from "../../../plugin-api"
-import { hasOpenedPage, PAGE_BOOK_SETTINGS_DIALOG, refusalMessage, settingValue, whenPerformed } from "../../base"
+import { hasOpenedPage, refusalMessage, settingValue, whenPerformed } from "../../base"
 import { NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import {
   ADDED_EDIT,
@@ -21,7 +21,7 @@ import { GROW } from "./grow"
 import { kit } from "./kit"
 import { type NewNode, treeRootOf } from "./node"
 import { EDIT_TOOL } from "./tools"
-import { NODE_SIZE_DIALOG, TREE_KEY_SCOPE } from "./tree"
+import { NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG, TREE_KEY_SCOPE } from "./tree"
 import { PAGE_UPDATE } from "./write"
 
 // 開いているページと、その根と伸びる向き（ツリーのページでなければ null）
@@ -59,7 +59,7 @@ export const NODE_SELECT_ROOT = kit.defineCommand({
   when: editingTree,
 })
 
-// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は設定のダイアログのページのタブで
+// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は根の編集のダイアログで
 export const NODE_EDIT = kit.defineCommand({
   id: "node-edit",
   performs: [NODE_UPDATE.id, PAGE_UPDATE],
@@ -69,7 +69,7 @@ export const NODE_EDIT = kit.defineCommand({
     const tree = treeAt(ctx)
     if (!tree) return
     const node = selectedIn(tree.root, ctx.stage.selection)
-    if (node === tree.root.id) return a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: tree.page.id })
+    if (node === tree.root.id) return a.openDialog(ROOT_EDIT_DIALOG.id, { page: tree.page.id })
     a.select([node])
     a.setEditing(CAPTION_EDIT)
   },

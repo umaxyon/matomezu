@@ -1,7 +1,7 @@
 // スクラップ: 紙の右クリックの「スクラップを切り抜く」で、範囲（はじめはページ全体）を決めてスクラップトレイに入れると、書庫がスクラップトレイ（書庫のシステムフォルダ）で開き、サムネイルが並ぶ。
 // サムネイルを押すと、書庫が引っ込み、ページ全体を収める倍率になってスクラップルックのダイアログが開く。絵を掴んで紙の上で離すと、その値のスクラップボックスが置かれ、中に元のページの箱が見える。
 // 置いても、スクラップトレイには残る。置けないブックの上では、スクラップルックは見るだけ（元のページを開く・消す）。
-// 置いたスクラップボックスをダブルクリックすると設定のダイアログが開き、枠線を切り替えられる。大きさは、四隅のつまみで比を保って変える
+// 置いたスクラップボックスをダブルクリックするとタイプの設定のダイアログが開き、枠線を切り替えられる。大きさは、四隅のつまみで比を保って変える
 import { drawingPage, MARKDOWN, SLIDE, TREE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { addBox, items, onPaper, paper } from "./helpers/paper"
@@ -65,7 +65,7 @@ test("切り抜くと書庫がスクラップトレイで開き、サムネイ�
   const grown = (await placed.boundingBox())!
   expect(Math.abs(grown.width / grown.height - small.width / small.height)).toBeLessThan(0.02)
 
-  // ダブルクリックで設定のダイアログ
+  // ダブルクリックでタイプの設定のダイアログ
   await placed.dblclick()
   const edit = page.getByRole("dialog", { name: "スクラップの設定" })
   // 枠線は初めは引いてあり、スイッチを切ると消える（自分のページを写しているので、中に写った自分の枠線もある）

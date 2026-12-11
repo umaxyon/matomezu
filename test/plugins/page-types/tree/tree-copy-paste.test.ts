@@ -7,7 +7,7 @@ import { screenOf } from "../../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
 import { clipOfData, clipText } from "../../../../web/src/plugins/page-types/tree/clip"
 import type { NewNode, TreeRoot } from "../../../../web/src/plugins/page-types/tree/node"
-import type { StoreOptions } from "../../../../web/src/store/state"
+import type { StoreOptions } from "../../../../web/src/store/options"
 import { TREE, testBook, testPage } from "../../../lineup"
 import { newStore } from "../../../support"
 

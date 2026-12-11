@@ -19,8 +19,12 @@ import { BOOK_UPDATE, outermostSettingDefs, ownSettings, settingDefs } from "."
 // 項目を持つ所: ページ（変えるページ。無ければ NO_PAGE）か、ステージエントリのブック（無ければ NO_BOOK）
 export type SettingsAt = { of: "page"; page: Page | typeof NO_PAGE } | { of: "outermost"; book: Book | typeof NO_BOOK }
 
-// only を渡せば、その id の項目だけを並べる
-export function useSettingControls(at: SettingsAt, only?: readonly string[]) {
+// only を渡せば、その id の項目だけを並べる。labels を渡せば、その id の項目の名前を替える（訳した文）
+export function useSettingControls(
+  at: SettingsAt,
+  only?: readonly string[],
+  labels: ReadonlyMap<string, string> = new Map(),
+) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const ui = useUiCatalog()
@@ -54,7 +58,7 @@ export function useSettingControls(at: SettingsAt, only?: readonly string[]) {
       <Control
         key={def.id}
         of={at.of}
-        label={t(def.title)}
+        label={labels.get(def.id) ?? t(def.title)}
         help={helpOf(def, t)}
         value={own === undefined ? NOT_SET : own}
         inherited={def.default ?? NOT_SET}

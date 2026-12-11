@@ -15,7 +15,8 @@ import { type RecordSource, readerOf } from "../../../core/record-source"
 import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
-import { readerIn, workRecordNameReadsOf, workTitleOf } from "./activity"
+import { readerIn } from "../utils/record-readers"
+import { workRecordNameReadsOf, workTitleOf } from "./activity"
 import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業のレコードになれる種類（workClosed を持つ種類。引継ぎ対象チケットのレコードが在るかを読む）

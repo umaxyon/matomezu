@@ -10,8 +10,8 @@ import { countDrags, dragSelect } from "./helpers/text-drag"
 import { picker, switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
-const HTML = `<!doctype html><html><head><style>@import url("/api/m0140-import.css");
-@font-face{font-family:Peek;src:url("/api/m0140-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
+const HTML = `<!doctype html><html><head><style>@import url("/api/html-external-import.css");
+@font-face{font-family:Peek;src:url("/api/html-external-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
 <script>document.title="ran"</script></head><body>
 <h1 id="top">報告 &amp; 予定</h1>
 <p>明日の会議を<b>午後</b>に移す話をしたい。</p>
@@ -83,7 +83,7 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
     outside.push(route.request().url())
     return route.abort()
   })
-  await context.route("**/api/m0140-*", route => {
+  await context.route("**/api/html-external-*", route => {
     outside.push(route.request().url())
     return route.abort()
   })
@@ -173,7 +173,7 @@ test("鳥の道具で字を選んで出たスタンドは、書きかけが無�
 test("右クリックで HTML のページのメニューが出る。枠の中を押すと閉じる", async ({ page }) => {
   await openFirstBook(page)
   await frameOf(page).getByText("午後").click({ button: "right" })
-  await expect(page.getByRole("menuitem", { name: "設定…" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "基本設定…" })).toBeVisible()
   // 枠の中の押しは外の文書へ届かないので、枠の文書でも受けて閉じる
   await frameOf(page).getByRole("heading", { name: "報告 & 予定" }).click()
   await expect(page.getByRole("menu")).toHaveCount(0)
@@ -198,7 +198,7 @@ test("枠の中で右ボタンを長押しすると、右プレスメニュー�
   await expect(picker(page)).toHaveCount(0)
   // 長押しのあとでも、枠の中の短い右クリックはメニューを出す
   await page.mouse.click(from.x, from.y, { button: "right" })
-  await expect(page.getByRole("menuitem", { name: "設定…" })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: "基本設定…" })).toBeVisible()
 })
 
 test("枠の中で動かしたあとに Space を押すと、右プレスメニューは今のポインタの所に出る（枠に入る前の位置でない）", async ({

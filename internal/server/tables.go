@@ -546,7 +546,7 @@ func (h *Hub) ScreenRows(client string) ([]storage.Page, []storage.Folder, []map
 	return pages, folders, h.unreadableBooks()
 }
 
-// tables は Tables の中身（h.mu を持って呼ぶ）
+// tables はページとフォルダの全行を、それぞれ id 順に返す（h.mu を持って呼ぶ）
 func (h *Hub) tables() ([]storage.Page, []storage.Folder) {
 	pages := make([]storage.Page, 0, len(h.pages))
 	for _, id := range slices.Sorted(maps.Keys(h.pages)) {

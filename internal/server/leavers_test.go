@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,32 @@ func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	}
 	if got := noticeOf(t, s.URL, sender); strings.Contains(got, "dropped") {
 		t.Fatalf("the sender was told %q", got)
+	}
+}
+
+// 返事を待つ 1 通を「続ける」で入った参加者へ移すと、返事を待つ覚えも移り、入った参加者が返せる
+func TestContinuingMovesTheReplyWait(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	room := newRoom(t, s.URL, "ひよこ")
+	old := joinedWith(t, s.URL, "L1", "S1", room, "")
+	if _, err := hub.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := hub.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {
+		t.Fatalf("enable ex16 = %+v, %v", out, err)
+	}
+	ask := `[{"to":{"workroom":"ひよこ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
+	if out, err := hub.Perform(fromWindow(ask, "")); err != nil || !out.OK {
+		t.Fatalf("send = %+v, %v", out, err)
+	}
+	next := joinedWith(t, s.URL, "L2", "S2", room, old)
+	envelope := regexp.MustCompile(`replyTo "([^"]+)"`).FindStringSubmatch(noticeOf(t, s.URL, next))
+	if envelope == nil {
+		t.Fatal("the new participant did not get the message waiting for a reply")
+	}
+	if sent, _ := hub.SendMessage(MessageRequest{ReplyTo: envelope[1], Args: json.RawMessage(`{"n":1}`), Participant: next}, time.Now()); !sent.OK {
+		t.Fatalf("the reply from the new participant = %+v", sent)
 	}
 }
 
@@ -133,6 +160,44 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	}
 	if got := noticeOf(t, as.URL, s1); got != "" {
 		t.Fatalf("s1 was told %q", got)
+	}
+}
+
+// ほかのホストへ運べた 1 通の控えは seenEnvelopesMax 件まで持ち、古い物から忘れる。忘れた 1 通を捨てたと知らされても、送り手に知らせない
+func TestADroppedMessageWhoseRecordIsForgottenIsNotTold(t *testing.T) {
+	t.Parallel()
+	as, bs, a, b := pairedWorlds(t)
+	lb := aliasIn(t, a)
+	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
+	noticeOf(t, as.URL, s1)
+	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	if sent := sendTo(t, as.URL, s1, lb, "s2", "向こうへ"); !sent.OK {
+		t.Fatalf("sent = %+v", sent)
+	}
+	a.mu.Lock()
+	first := ""
+	for k := range a.sentAway.byKey {
+		first = k
+	}
+	last := ""
+	for range seenEnvelopesMax {
+		last = newEnvelopeID()
+		a.keepSentAwayHeld(delivery{from: s1, toHost: b.selfHostID(), envelope: Envelope{ID: last, To: WorkroomAddress{Workroom: "s2"}, Text: "最後", Sender: "ai"}})
+	}
+	_, kept := a.sentAway.get(first)
+	n := len(a.sentAway.byKey)
+	a.mu.Unlock()
+	if first == "" || kept || n != seenEnvelopesMax {
+		t.Fatalf("first %q kept %v, %d records", first, kept, n)
+	}
+	a.receiveDropped(b.selfHostID(), droppedNotice{ID: strings.TrimPrefix(first, b.selfHostID()+":"), Why: dropLeft})
+	if got := noticeOf(t, as.URL, s1); got != "" {
+		t.Fatalf("s1 was told %q", got)
+	}
+	// 控えに残る 1 通なら知らせる
+	a.receiveDropped(b.selfHostID(), droppedNotice{ID: last, Why: dropLeft})
+	if got := noticeOf(t, as.URL, s1); !strings.Contains(got, "was dropped") || !strings.Contains(got, "最後") {
+		t.Fatalf("s1 was told %q about the kept one", got)
 	}
 }
 

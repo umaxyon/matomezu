@@ -10,7 +10,7 @@ import type { ItemPage } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { createBookIn } from "../../../web/src/plugins/base"
-import { normalizedPage } from "../../../web/src/plugins/base/pages/pages"
+import { normalizedPage, paperWorks } from "../../../web/src/plugins/base/pages/pages"
 import { withGrows } from "../../../web/src/plugins/base/place/grow"
 import { DRAWING } from "../../../web/src/plugins/page-types/drawing/drawing"
 import { createMatomezu } from "../../../web/src/store/create"
@@ -265,4 +265,68 @@ test("フローチャートの可変ページは、流れの始まりの側を�
   ).toBe(true)
   expect(pageOf()?.shift).toEqual({ x: 0, y: 1 })
   expect(pageOf()?.items?.[0]).toMatchObject({ x: 100, y: 1223 })
+})
+
+// 紙の効かないタイプの見本（データセットのプレゼンテーション（drawn: false）を借りる）: バインダに入らない物と、バインダに入る物
+const UNDRAWN = {
+  version: 1,
+  title: "@matomezu/drawing:Drawing",
+  paper: { allowed: ["@matomezu/base:a4", "@matomezu/base:a3"], default: "@matomezu/base:a4", orientation: "portrait" },
+  items: { allowed: [] },
+  actions: {},
+  theme: "@matomezu/base:standard",
+  themeTypes: ["@matomezu/base:diagram"],
+  presentation: "@matomezu/data:dataset",
+  tokens: [],
+} as const
+const TABLE = definePageType({ ...UNDRAWN, id: "notes:table", grouping: "none" })
+const DECK = definePageType({ ...UNDRAWN, id: "notes:deck", grouping: "binder" })
+
+test("紙の効くタイプは、ステージに紙を置くか、刷るか絵に描くタイプ。データセット・問い・プロジェクト用語集・ワークルームノート・リリースノートには効かない", () => {
+  const unused = CORE_CATALOG.parts.pageTypes.filter(t => !paperWorks(CORE_CATALOG, t.id)).map(t => t.id)
+  expect(unused.sort()).toEqual(
+    [
+      "@matomezu/data:dataset",
+      "@matomezu/question:question",
+      "@matomezu/project-glossary:project-glossary",
+      "@matomezu/workroom-note:workroom-note",
+      "@matomezu/release-notes:release-notes",
+    ].sort(),
+  )
+  expect(paperWorks(CORE_CATALOG, "@matomezu/markdown:markdown")).toBe(true)
+  expect(paperWorks(CORE_CATALOG, "@matomezu/html:html")).toBe(true)
+})
+
+test("紙の効かないタイプのページは紙と向きを省けば作れ（渡せば断る）、作った後も紙と向きを変えられない（バインダの紙と向きも）。名前は変えられる", () => {
+  const instance = createMatomezu({
+    plugins: BUILTIN,
+    added: [definePlugin({ id: "notes", pageTypes: [TABLE, DECK] })],
+    partial: true,
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    newId: sequence(),
+  })
+  const perform = instance.actions.perform as (id: string, args: unknown, on: unknown) => { ok: boolean }
+  expect(createBookIn(instance, "s1", { into: HOME_ID, title: "表" })).toBe(true)
+  const book = Object.keys(instance.state.getState().books)[0] as string
+  const lineup = () => instance.state.getState().books[book]!.lineup
+  expect(
+    perform("@matomezu/base:page-add", { type: "notes:table", title: "t", paper: "@matomezu/base:a4" }, { book }).ok,
+  ).toBe(false)
+  expect(
+    perform("@matomezu/base:page-add", { type: "notes:table", title: "t", orientation: "portrait" }, { book }).ok,
+  ).toBe(false)
+  expect(perform("@matomezu/base:page-add", { type: "notes:table", title: "t" }, { book }).ok).toBe(true)
+  const page = lineup()[0]?.id as string
+  const update = (args: object) => perform("@matomezu/base:page-update", args, { page }).ok
+  expect(update({ paper: "@matomezu/base:a3" })).toBe(false)
+  expect(update({ orientation: "landscape" })).toBe(false)
+  expect(update({ title: "表 2" })).toBe(true)
+  expect(
+    perform("@matomezu/base:page-add", { type: "notes:deck", title: "d", into: { newBinder: "束" } }, { book }).ok,
+  ).toBe(true)
+  const binder = lineup()[1]?.id as string
+  const updateBinder = (args: object) => perform("@matomezu/base:binder-update", { binder, ...args }, { book }).ok
+  expect(updateBinder({ paper: "@matomezu/base:a3" })).toBe(false)
+  expect(updateBinder({ orientation: "landscape" })).toBe(false)
+  expect(updateBinder({ title: "束 2" })).toBe(true)
 })

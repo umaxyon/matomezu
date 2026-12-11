@@ -72,6 +72,73 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	}
 }
 
+// 停滞・続行催促・マージ催促を知らせた覚えは常駐だけが持ち、常駐を起動し直すと消える（同じ置き場で作り直した常駐は、また知らせる）
+func TestStallAndNudgesAreForgottenOnRestart(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	stall := `matomezu (from plugin @matomezu/base): "You have had no movement for`
+	goOn := `matomezu (from plugin @matomezu/base): "You are ending your turn while holding your current work`
+	merge := `matomezu (from plugin @matomezu/base): "You ended your turn while holding your current work`
+	told := func(at time.Time) string {
+		t.Helper()
+		if err := hub.CheckStalls(at); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	ended := func() string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, aiwire.TurnBranch{Branch: "feat/x", Only: 1, Head: "h1"}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	nudged := func(when string) {
+		t.Helper()
+		if got, err := hub.TurnEndDue("SA"); err != nil || !strings.HasPrefix(got, goOn) {
+			t.Fatalf("go-on nudge %s: %q %v", when, got, err)
+		}
+		if got := ended(); strings.Count(got, merge) != 1 {
+			t.Fatalf("merge nudge %s: %s", when, got)
+		}
+	}
+	t0 := time.Now()
+	if got := told(t0.Add(13 * time.Minute)); strings.Count(got, stall) != 1 {
+		t.Fatalf("stall before the restart: %s", got)
+	}
+	if got := told(t0.Add(14 * time.Minute)); strings.Contains(got, stall) {
+		t.Fatalf("stall told twice before the restart: %s", got)
+	}
+	nudged("before the restart")
+	if got, _ := hub.TurnEndDue("SA"); got != "" {
+		t.Fatalf("go-on nudge twice before the restart: %q", got)
+	}
+	if got := ended(); strings.Contains(got, merge) {
+		t.Fatalf("merge nudge twice before the restart: %s", got)
+	}
+	_, hub = joinWorld(t, store)
+	if got := told(t0.Add(15 * time.Minute)); strings.Count(got, stall) != 1 {
+		t.Fatalf("stall after the restart: %s", got)
+	}
+	nudged("after the restart")
+}
+
 // 停滞を知らせたあと、ターンが始まっただけ（ツールを使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
 // 承認待ちの AI 間メッセージがある間と、待つと答えた作業で利用者がまだ話していない間は停滞しない
 func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {

@@ -187,6 +187,56 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	}
 }
 
+// ターンの終わりのフックへの答えが会話を空にする頼みのときは、今の作業を続けるよう促さない（促すのは、頼みを返さないターンで）
+func TestTurnEndWithARefreshAskDoesNotNudgeToGoOn(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	for _, name := range []string{"x", "y"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add %s = %d %s", name, code, got)
+		}
+	}
+	ids := map[string]string{}
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		ids[r["name"].(string)] = id
+	}
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	for _, name := range []string{"x", "y"} {
+		if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+ids[name]+`"}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("ticket-start %s = %s", name, got)
+		}
+	}
+	due := func() string {
+		t.Helper()
+		got, err := hub.TurnEndDue("SA")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	nudge := "You are ending your turn while holding your current work"
+	if got := due(); !strings.Contains(got, "@matomezu/base:refresh-request") || strings.Contains(got, nudge) {
+		t.Fatalf("turn end with a handoff target = %q", got)
+	}
+	// 頼みを部品が受け取ったが会話が空にならなかったターンでは頼みを返さず、続けるよう促す
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	if out, _ := call(t, "POST", s.URL+"/api/ai/refresh-due", `{"sessionId":"SA"}`, nil); strings.Contains(out, `"text":""`) {
+		t.Fatalf("refresh-due = %s", out)
+	}
+	if got := due(); !strings.Contains(got, "could not be cleared") || !strings.Contains(got, nudge) {
+		t.Fatalf("turn end after the conversation was not cleared = %q", got)
+	}
+}
+
 // 前の作業が引継ぎ対象チケットになったら、会話を空にできると名乗った参加者にだけ、作業が替わった常駐メッセージのすぐ後ろで会話を空にする頼みを 1 度渡す
 // （自分で替えたら結果の notice、利用者が替えたら行列）。行列の頼みは、渡す前に空にする頼みを受けていれば捨てる（空にしたあとの会話に届いて二度空にしない）
 func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {

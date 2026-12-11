@@ -1,7 +1,9 @@
 // 画面がブラウザの窓に頼む物のうち、インスタンスに渡す口: クリップボードに文字を書く・文字をファイルにしてダウンロードする・窓のタイトルを読む・替える・
+// 新しいタブで開く・字の @font-face のファイルの URL・ブラウザの言語・
 // 利用者が端末で打つ matomezu の名前（常駐が index.html の meta に書く。Windows で npm の .cmd なら matomezu.cmd。画面 cookie が無くても読める）。
 // クリップボードの無い窓（安全でない所から開いたなど）には、書く口を渡さない（インスタンスは E404 で断る）
 import type { ClipboardUse } from "../core/clipboard"
+import { FONTS_CSS } from "./fonts"
 
 // COMMAND_META は、名前の meta の name（internal/server/command.go と同じ）
 const COMMAND_META = "matomezu-command"
@@ -14,6 +16,9 @@ export interface WindowIo {
   clipboardEventWaitMs?: number
   setWindowTitle: (title: string) => void
   windowTitle: () => string
+  openInNewTab: (url: string) => void
+  fontsCss: string
+  lang: readonly string[]
   command?: string
 }
 
@@ -32,6 +37,10 @@ export function browserWindowIo(): WindowIo {
       document.title = title
     },
     windowTitle: () => document.title,
+    // 開いたタブから、この窓を辿らせない
+    openInNewTab: url => void window.open(url, "_blank", "noopener,noreferrer"),
+    fontsCss: new URL(FONTS_CSS, document.baseURI).href,
+    lang: navigator.languages,
   }
 }
 

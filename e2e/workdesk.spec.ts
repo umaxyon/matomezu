@@ -42,9 +42,9 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   // ワーカーブックの設定には、ロックの鍵が無い
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await dialog.getByRole("tab", { name: "ブック" }).click()
-  await expect(dialog.getByLabel("ブックの名前")).toHaveValue("e2e")
+  await expect(dialog.getByLabel("名前", { exact: true })).toHaveValue("e2e")
   await expect(dialog.getByRole("button", { name: "ブックをロックする" })).toHaveCount(0)
 })

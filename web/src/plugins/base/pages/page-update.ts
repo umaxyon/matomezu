@@ -11,11 +11,11 @@ import { kit } from "../kit"
 import { growsValue, withGrows } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
 import { PAGE_SETTINGS_TEXT } from "./page-add"
-import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
+import { growsDeclined, paperDeclined, paperUnusedDeclined, problemDeclined } from "./page-declined"
 import { fieldsIdShape, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { titleDeclined } from "./page-title"
-import { canChoose, typePaperChoices } from "./pages"
+import { canChoose, paperWorks, typePaperChoices } from "./pages"
 
 const ARGS = z.strictObject({
   title: z.string().trim().min(1).optional(),
@@ -56,7 +56,7 @@ export const PAGE_UPDATE = kit.defineAction({
   id: "page-update",
   attach: { pages: true },
   aiDescription:
-    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how; refused (title-taken) when another entry in the same place has that title), paper and orientation (among the page type's, which a refusal lists; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id): their shapes are in the page type, so read it with actions ids [the page type's id] first. Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
+    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how; refused (title-taken) when another entry in the same place has that title), paper and orientation (among the page type's, which a refusal lists; refused if the page's shapes would not fit, and for a page type that does not use paper), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id): their shapes are in the page type, so read it with actions ids [the page type's id] first. Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
   title: "Update page",
   target: "page",
   args: ARGS,
@@ -84,6 +84,8 @@ export const PAGE_UPDATE = kit.defineAction({
 // ページ page の紙・向き・可変ページかを args のとおりにしたもの（どれも渡さなければ page のまま）。選べない紙・向き・増やす向き、可変ページを作れないタイプなら、どれかを添えた断り
 function withPaper(catalog: CoreCatalog, page: ItemPage, args: z.infer<typeof ARGS>): ItemPage | Declined {
   if (args.paper === undefined && args.orientation === undefined && args.grows === undefined) return page
+  if ((args.paper !== undefined || args.orientation !== undefined) && !paperWorks(catalog, page.type))
+    return paperUnusedDeclined(page.type)
   const choice = { paper: args.paper ?? page.paper, orientation: args.orientation ?? page.orientation }
   const choices = typePaperChoices(catalog, page.type)
   if (!canChoose(choices, choice)) return paperDeclined(choice, choices)

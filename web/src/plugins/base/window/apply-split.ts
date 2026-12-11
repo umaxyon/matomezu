@@ -1,4 +1,4 @@
-// 上下に分けた並びの変わりを行う（useScreenSplit の applySplit と、base のコマンドが通る、ただ 1 つの道）と、ブックを分けて窓に出す（showBookSplit）・同じブックの隣のステージ（otherStageOf）
+// ブックスクリーンの上下の分割と、分割する前後のステージを扱う
 import { screenOfStage, type WindowState } from "../../../core/window"
 import type { Actions } from "../../../store/actions"
 import { NO_STAGE } from "../../../store/dialogs"
@@ -10,7 +10,7 @@ export function otherStageOf(win: Pick<WindowState, "screens">, stage: string): 
   return screenOfStage(win, stage)?.stages.stages.find(st => st.id !== stage)?.id
 }
 
-// 並びの変わり plan を行う（useScreenSplit と base のコマンドが通る、ただ 1 つの道）: 閉じると決めた物を閉じ、カレントスクリーンにする物をカレントにしてから、並べ方を替える
+// 並びの変わり plan を行う: 閉じると決めた物を閉じ、カレントスクリーンにする物をカレントにしてから、並べ方を替える
 // （並べ方を替えたときに土台が窓の上限で閉じる物を、カレントにする物を見えている物として決めるため）
 export function applySplitFrom(
   actions: Pick<Actions, "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">,

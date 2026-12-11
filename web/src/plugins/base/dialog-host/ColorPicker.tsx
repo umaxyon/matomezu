@@ -19,6 +19,7 @@ import {
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
+import { clamp } from "../utils/clamp"
 import { FLOATING_WINDOW } from "../utils/floating"
 import { onPressAnywhere } from "../utils/iframes"
 import styles from "./ColorPicker.module.css"
@@ -178,8 +179,11 @@ function Popup({
     if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId)
     else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const r = e.currentTarget.getBoundingClientRect()
-    const clamp = (n: number) => Math.min(1, Math.max(0, n))
-    pick({ h: hsv.h, s: clamp((e.clientX - r.left) / r.width), v: 1 - clamp((e.clientY - r.top) / r.height) })
+    pick({
+      h: hsv.h,
+      s: clamp((e.clientX - r.left) / r.width, 0, 1),
+      v: 1 - clamp((e.clientY - r.top) / r.height, 0, 1),
+    })
   }
 
   // Esc は閉じ、値のテキストFormの Enter は値を決める。どちらもダイアログのキー（閉じる・決める）には渡さない（ボタンの Enter は押す動きのまま）
