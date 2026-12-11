@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { BUILTIN } from "../../../web/src/plugins"
-import { pageSettingDefsIn } from "../../../web/src/plugins/base/book-settings"
+import { NO_LINE_LABEL, pageSettingDefsIn, typeSettingLinesOf } from "../../../web/src/plugins/base/book-settings"
 import { createMatomezu } from "../../../web/src/store/create"
 import { pluginKit } from "../../../web/src/store/kit"
 import { definePlugin } from "../../../web/src/store/plugin"
@@ -48,4 +48,59 @@ test("print はページが持つ項目だけが書け、printPreview と一緒�
   })
   const broken = definePlugin(ex.plugin({ settings: [OUTERMOST] }))
   expect(() => createMatomezu({ plugins: BUILTIN, added: [broken], partial: true })).toThrow(/E216/)
+})
+
+test("タイプの設定のダイアログの行: typeSettingLines にまとめた項目は 1 行に並び、その中で settings に最初に出る項目の所に置く。書かない項目は 1 つで 1 行", () => {
+  const lines = (type: string) =>
+    typeSettingLinesOf(catalog, type).map(l => ({ label: l.label, items: l.items.map(i => [i.def.id, i.label]) }))
+  expect(lines("@matomezu/tree:tree")).toEqual([
+    { label: NO_LINE_LABEL, items: [["@matomezu/tree:grow", NO_LINE_LABEL]] },
+    {
+      label: "@matomezu/tree:Node row",
+      items: [
+        ["@matomezu/tree:node-shape", NO_LINE_LABEL],
+        ["@matomezu/tree:node-size", "@matomezu/tree:Size part"],
+      ],
+    },
+    { label: "@matomezu/tree:Lines row", items: [["@matomezu/tree:line-shape", NO_LINE_LABEL]] },
+  ])
+  expect(lines("@matomezu/flowchart:flowchart")).toEqual([
+    {
+      label: "@matomezu/flowchart:Flow row",
+      items: [
+        ["@matomezu/flowchart:flow-direction", NO_LINE_LABEL],
+        ["@matomezu/line:line-route", "@matomezu/flowchart:Lines part"],
+      ],
+    },
+  ])
+})
+
+test("typeSettingLines に、タイプの設定のダイアログに並ばない項目や、2 つの行に出る項目を書けば、台帳アセンブルで E217", () => {
+  const ex = pluginKit("ex-type-lines", { Board: { en: "Board" }, Row: { en: "Row" } })
+  const board = (lines: object[]) =>
+    ex.definePageType({
+      id: "board",
+      version: 1,
+      title: "Board",
+      grouping: "none",
+      paper: { allowed: ["@matomezu/base:a4"], default: "@matomezu/base:a4", orientation: "landscape" },
+      items: { allowed: [] },
+      actions: {},
+      theme: "@matomezu/base:standard",
+      themeTypes: ["@matomezu/base:diagram"],
+      presentation: "@matomezu/paper:paper",
+      tokens: [],
+      settings: ["@matomezu/base:page-theme", "@matomezu/line:line-route"],
+      typeSettingLines: lines as never,
+    })
+  const assemble = (lines: object[]) => () =>
+    createMatomezu({ plugins: BUILTIN, added: [definePlugin(ex.plugin({ pageTypes: [board(lines)] }))], partial: true })
+  expect(assemble([{ label: ex.message("Row"), settings: ["@matomezu/base:page-theme"] }])).toThrow(/E217/)
+  expect(
+    assemble([
+      { label: ex.message("Row"), settings: ["@matomezu/line:line-route"] },
+      { label: ex.message("Row"), settings: ["@matomezu/line:line-route"] },
+    ]),
+  ).toThrow(/E217/)
+  expect(assemble([{ label: ex.message("Row"), settings: ["@matomezu/line:line-route"] }])).not.toThrow()
 })

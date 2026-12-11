@@ -158,6 +158,7 @@ export const ERRORS = {
   E214: "widget {widget}: the window has no startup error to show",
   E215: "widget {widget}: the window has no page to draw",
   E216: "setting {id}: print is only for a setting a page holds (holder page), and not with printPreview",
+  E217: "page type {type}: typeSettingLines has {id}, which is not a setting of its type settings dialog, is in two lines, or is an empty line",
 
   E301: 'plugin {plugin}: {kind} {id} must be "{plugin}:<name>" (a name of a-z, 0-9 and -, starting with a-z)',
   E302: "plugin {plugin}: key {key} binds {command}, which is not its own command",

@@ -18,4 +18,5 @@ export const DRAWING_MESSAGES = defineMessages({
   "Reads and writes": { en: "Reads and writes", ja: "読み書きする" },
   Drawing: { en: "Drawing", ja: "図面" },
   "Drawing settings…": { en: "Drawing settings…", ja: "図面設定…" },
+  "Lines row": { en: "Lines", ja: "線" },
 })

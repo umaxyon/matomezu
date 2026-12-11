@@ -6,7 +6,7 @@
 // ページを削除するボタンは、ページがブックに入っているときだけ出す（ブックの外のページを捨てるのは、書庫の画面）。認可ステップが page-remove を止めていれば押せない。
 // 上に重ねたモーダルで確かめてから page-remove を行う（中身ごと消え、戻せないため）。消せたらダイアログを閉じる
 
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
@@ -21,7 +21,7 @@ import { useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
-import { SettingLinePlace } from "../settings/SettingLine"
+import { SettingLineGroup, SettingLinePlace } from "../settings/SettingLine"
 import { helpOf } from "../settings/SettingRow"
 import { showsPageDelete } from "./opened-lineup"
 import { PagePaperFields } from "./PaperControls"
@@ -71,20 +71,6 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
     if (perform(PAGE_REMOVE.id, { page: page.id }).ok) onClose()
     else setConfirming(false)
   }
-  // 項目のコンポーネントを 1 行にまとめる（1 つなら項目の名前の行、2 つからは見出し heading の行に、2 つめから小さな名前を添えて）
-  const lineOf = (heading: string, controls: ReactNode[]) =>
-    controls.length < 2 ? (
-      <SettingLinePlace mode="line">{controls}</SettingLinePlace>
-    ) : (
-      <Line label={heading}>
-        {controls.map((c, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 並びは項目の定義の順で変わらない
-          <SettingLinePlace key={i} mode={i === 0 ? "bare" : "part"}>
-            {c}
-          </SettingLinePlace>
-        ))}
-      </Line>
-    )
   const printHelp = prints[0] ? helpOf(prints[0], t) : undefined
   return (
     <>
@@ -111,7 +97,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         disabled={blocked}
       >
         <PagePaperFields page={page} line />
-        {lineOf(t("Look"), lookControls)}
+        <SettingLineGroup label={t("Look")} controls={lookControls} />
         {printControls.length > 0 && (
           <Line label={t("Print rows")} help={printHelp}>
             <SettingLinePlace mode={printControls.length < 2 ? "bare" : "part"}>{printControls}</SettingLinePlace>

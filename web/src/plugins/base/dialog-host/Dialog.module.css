@@ -249,7 +249,6 @@ textarea.control {
   align-items: center;
   gap: 4px;
   color: var(--skin-text-muted);
-  white-space: nowrap;
 }
 .lineBody {
   display: flex;
@@ -659,4 +658,18 @@ textarea.control {
   color: var(--skin-text);
   box-shadow: var(--skin-shadow-3);
   font-size: 13px;
+}
+/* 名前の列のある行を並べるフォーム: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる */
+.form:has(> .line, > .fields > .line) {
+  display: grid;
+  grid-template-columns: fit-content(calc(12em + 26px)) minmax(0, 1fr);
+  column-gap: 8px;
+}
+.form:has(> .line, > .fields > .line) > *,
+.form:has(> .line, > .fields > .line) > .fields > * {
+  grid-column: 1 / -1;
+}
+.form > .line,
+.form > .fields > .line {
+  grid-template-columns: subgrid;
 }

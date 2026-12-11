@@ -45,4 +45,6 @@ export const FLOWCHART_MESSAGES = defineMessages({
   Run: { en: "Run", ja: "実行" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Flowchart settings…": { en: "Flowchart settings…", ja: "フローチャート設定…" },
+  "Flow row": { en: "Flow", ja: "流れ" },
+  "Lines part": { en: "Lines", ja: "線" },
 })
