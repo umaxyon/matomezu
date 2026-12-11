@@ -2,7 +2,7 @@
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
-import { PluginViewBoundary, useCommand, useMessages, usePluginState, useT, useUiCatalog } from "../../../plugin-api/ui"
+import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
 import { SCREEN_TOGGLE } from "../../base"
 import {
   AvatarView,
@@ -20,7 +20,6 @@ import {
   useWideSearchPanel,
   YouOrVisitor,
 } from "../../base/ui"
-import { CONTENT_AREA } from "../control-center"
 import { SearchIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECTS_AREA } from "../slots"
@@ -108,7 +107,7 @@ export function UserPanel({
             }
           />
         </div>
-        <ToolSwitchFrame />
+        <ToolSwitchFrame shown={shown} />
       </div>
       <div className={styles.tiles}>
         {tiles.map(tile =>
@@ -145,9 +144,10 @@ function TileButton({ tile }: { tile: Tile }) {
   )
 }
 
-// あなたの枠の横の道具の切り替え（プロジェクトの画面を出している間だけ。ほかの画面では、道具は右プレスメニューから選ぶ。あなたの枠と同じ高さと枠で囲む）
-function ToolSwitchFrame() {
-  if (usePluginState(kit, CONTENT_AREA) !== PROJECTS_AREA) return null
+// あなたの枠の横の道具の切り替え（プロジェクトの画面を出している間だけ。ほかの画面では、道具は右プレスメニューから選ぶ。あなたの枠と同じ高さと枠で囲む）。
+// shown は今出している画面（場所の値が置かれていない画面を指してプロジェクトに落ちた間も、プロジェクト）
+function ToolSwitchFrame({ shown }: { shown: string | undefined }) {
+  if (shown !== PROJECTS_AREA) return null
   return (
     <div className={styles.tools}>
       <ToolSwitch fill />
