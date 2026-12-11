@@ -32,8 +32,8 @@ const STAR_ICON = (
   </svg>
 )
 const STEP_LOOK: Record<Step, { label: MessageKey; icon: ReactNode }> = {
-  whole: { label: kit.message("Step 1"), icon: <span className={styles.glyph}>1</span> },
-  half: { label: kit.message("Step 0.5"), icon: <span className={styles.glyph}>½</span> },
+  whole: { label: kit.message("Per star"), icon: <span className={styles.glyph}>1</span> },
+  half: { label: kit.message("Up to half"), icon: <span className={styles.glyph}>½</span> },
 }
 const NUMBER_LOOK: Record<ValueShown, { label: MessageKey; icon: ReactNode }> = {
   hidden: { label: kit.message("Number hidden"), icon: <span className={`${styles.glyph} ${styles.off}`}>#</span> },
