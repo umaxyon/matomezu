@@ -73,3 +73,19 @@ test("図面のパネルのシェイプを置くと、ピクトの足元にキ�
   await expect.poll(async () => (await span()).h).toBeGreaterThan(was.h + 10)
   expect((await span()).w).toBeGreaterThan(was.w + 10)
 })
+
+test("「形」のボタンの左にそろえて開くと窓の右からはみ出すときは、はみ出す分だけ左へずらして、パネルを窓に収めて開く", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 760, height: 700 })
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "形")
+  const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
+  await expect(panel).toBeVisible()
+  const button = (await page.locator(`button[aria-label="形"]`).boundingBox())!
+  const box = (await panel.boundingBox())!
+  expect(button.x + box.width).toBeGreaterThan(760) // ボタンの左にそろえれば、はみ出す
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(760)
+  await expect(panel.getByRole("button").last()).toBeInViewport({ ratio: 1 })
+})
