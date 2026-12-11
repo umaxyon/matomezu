@@ -36,3 +36,18 @@ test("ダイアログには閉じたプロジェクトだけをチケットの�
   expect([left(PROJECT.id), left(TICKET.id)]).toEqual([1, 0])
   expect(within(dialog).getByText("閉じたプロジェクトはありません")).toBeTruthy()
 })
+
+test("常駐がバックアップを取れずに断ったら、消さなかったとダイアログに出す", async () => {
+  const store = renderScreen()
+  const done = store.actions.perform("@matomezu/taskboard:project-add", { name: "閉じた", prefix: "C-" })
+  const project = done.ok ? (done.result as { project: string }).project : ""
+  store.actions.perform("@matomezu/taskboard:project-close", {}, { record: project })
+  Object.assign(store.actions, { performConfirmed: async () => ({ ok: false, reason: "backup-failed" }) })
+  act(() => store.actions.openDialog("s1", CLOSED_PROJECTS_DIALOG.id))
+  const dialog = screen.getByRole("dialog", { name: "閉じたプロジェクト" })
+  fireEvent.click(within(dialog).getByRole("button", { name: "削除" }))
+  fireEvent.click(screen.getByRole("button", { name: "削除する" }))
+  await act(async () => {})
+  expect(within(dialog).getByText("バックアップを取れなかったので、削除しませんでした")).toBeTruthy()
+  expect(Object.keys(store.state.getState().records[PROJECT.id] ?? {})).toEqual([project])
+})
