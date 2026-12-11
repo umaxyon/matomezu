@@ -94,8 +94,6 @@ function joinedPageOf(catalog: CoreCatalog, inputs: JoinedInputs, page: PageJson
   return { def, ...def.textOf(page, read, setting, inputs.now) }
 }
 
-const titleOf = (e: { title?: unknown }) => (typeof e.title === "string" ? e.title : "")
-
 // 参加の文の 1 区切り: 全部の文 full と、字数が足りないときに代わりに渡す短い文 short（無ければ落とせない）
 interface Unit {
   full: string
@@ -200,15 +198,15 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
   ]
   const hinted = new Set<AiJoinedPage>()
   const others: string[] = []
-  for (const entry of own.book.lineup as readonly PageJson[]) {
+  for (const entry of own.book.lineup) {
     if (entry.kind === "binder") {
-      others.push(`binder "${titleOf(entry)}" (${idInText(String(entry.id))})`)
+      others.push(`binder "${entry.title}" (${idInText(entry.id)})`)
       continue
     }
     if (entry.kind !== "page") continue
     const joined = joinedPageOf(catalog, inputs, entry)
     if (!joined) {
-      others.push(`"${titleOf(entry)}" (${idInText(String(entry.id))})`)
+      others.push(`"${entry.title}" (${idInText(entry.id)})`)
       continue
     }
     if (joined.def.hint && !hinted.has(joined.def)) {
@@ -216,7 +214,7 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
       units.push({ full: joined.def.hint })
     }
     const bySize = (why: string) =>
-      `${titleOf(entry)} (page ${idInText(String(entry.id))}) has ${joined.characters} characters${why}: read it with read_page.`
+      `${entry.title} (page ${idInText(entry.id)}) has ${joined.characters} characters${why}: read it with read_page.`
     units.push(
       joined.characters > joined.limit
         ? { full: bySize(`, over its limit of ${joined.limit}`) }
@@ -241,17 +239,17 @@ function adminUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
     for (const ref of folder?.lineup ?? []) {
       const book = inputs.bookOf(ref.id)
       if (!book) continue
-      for (const entry of book.lineup as readonly PageJson[]) {
+      for (const entry of book.lineup) {
         if (entry.kind !== "page") continue
         const joined = joinedPageOf(catalog, inputs, entry)
         if (!joined) continue
-        const id = idInText(String(entry.id))
+        const id = idInText(entry.id)
         if (yard.aiJoinedAdmin === "listed") {
-          listed.push(`${book.title} / ${titleOf(entry)} ${id} (${joined.characters} characters)`)
+          listed.push(`${book.title} / ${entry.title} ${id} (${joined.characters} characters)`)
           continue
         }
         const bySize = (why: string) =>
-          `${titleOf(entry)} (page ${id}) has ${joined.characters} characters${why}: read it with read_page.`
+          `${entry.title} (page ${id}) has ${joined.characters} characters${why}: read it with read_page.`
         whole.push(
           joined.characters > joined.limit
             ? { full: bySize(`, over its limit of ${joined.limit}`) }
@@ -298,10 +296,10 @@ function workText(catalog: CoreCatalog, read: RecordReader, room: Workroom): str
 function notesText(catalog: CoreCatalog, inputs: JoinedInputs, room: Workroom): string {
   const own = ownBookOf(inputs, room.id)
   if (!own) return ""
-  const pages = (own.book.lineup as readonly PageJson[]).flatMap(entry => {
+  const pages = own.book.lineup.flatMap(entry => {
     if (entry.kind !== "page") return []
     const joined = joinedPageOf(catalog, inputs, entry)
-    return joined ? [`${titleOf(entry)} ${idInText(String(entry.id))} (${joined.characters} characters)`] : []
+    return joined ? [`${entry.title} ${idInText(entry.id)} (${joined.characters} characters)`] : []
   })
   return pages.length > 0 ? `; ${pages.join(", ")}` : ""
 }

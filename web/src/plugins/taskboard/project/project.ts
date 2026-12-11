@@ -28,6 +28,26 @@ export const sameName = (a: string, b: string, caseless = false) =>
 // チケットプレフィクスを比べる形（大文字と小文字を分けない）
 export const prefixKey = (prefix: string) => prefix.trim().toLowerCase()
 
+// チケットプレフィクス prefix とストーリープレフィクス story の、自分どうしかほかのプロジェクト others との重なり。
+// チケットプレフィクスは、ほかのプロジェクトのチケットプレフィクスともストーリープレフィクスとも重ならない。ストーリープレフィクスは、チケットプレフィクスとだけ重ならない
+// （ストーリーの番号は文中で探さないので、ストーリープレフィクスどうしは重なってよい）
+export interface PrefixOverlaps {
+  storyIsTicket: boolean // ストーリープレフィクスが、自分のチケットプレフィクスと同じ
+  ticketTaken: boolean // チケットプレフィクスが、ほかのプロジェクトのどちらかのプレフィクスと同じ
+  storyTaken: boolean // ストーリープレフィクスが、ほかのプロジェクトのチケットプレフィクスと同じ
+}
+export const prefixOverlaps = (
+  prefix: string,
+  story: string,
+  others: readonly { prefix: string; storyPrefix: string }[],
+): PrefixOverlaps => ({
+  storyIsTicket: prefixKey(prefix) === prefixKey(story),
+  ticketTaken: others.some(
+    o => prefixKey(o.prefix) === prefixKey(prefix) || prefixKey(o.storyPrefix) === prefixKey(prefix),
+  ),
+  storyTaken: others.some(o => prefixKey(o.prefix) === prefixKey(story)),
+})
+
 // 名前の並び names のうち、ほかと重なっている物の位置（空の名前は数えない）
 export function repeatedAt(names: readonly string[]): ReadonlySet<number> {
   const at = new Set<number>()

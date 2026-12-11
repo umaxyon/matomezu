@@ -24,6 +24,7 @@ import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { NOTE } from "../note"
 import { AS_FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
+import { EmojiText } from "../text/EmojiText"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { useBookAnnotationsOf } from "../utils/annotation-hooks"
@@ -504,7 +505,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                       aria-current={id === shownFolder ? "true" : undefined}
                       onClick={() => enter(id)}
                     >
-                      {nameOf({ id, title: titles[i] ?? NO_TITLE })}
+                      <EmojiText text={nameOf({ id, title: titles[i] ?? NO_TITLE })} />
                     </button>
                   </span>
                 ))}
