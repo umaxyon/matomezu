@@ -29,7 +29,7 @@ func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string, at Pag
 type PagePart string
 
 const (
-	PartPage       PagePart = ""           // ページそのもの（read_page。バインダ背景のページも）
+	PartPage       PagePart = "page"       // ページそのもの（read_page。バインダ背景のページも）
 	PartBackground PagePart = "background" // ページの背景の形だけ（read_background でページを指したとき）。背景を持たないタイプのページは無い物として答える
 )
 

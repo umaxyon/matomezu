@@ -23,6 +23,7 @@ import {
   NO_AI_PLACED,
   NO_AI_TRUNCATED,
   NO_PAGE_BACKGROUND,
+  type PageBackground,
   pageBackgroundShownToAi,
   pageShownToAi,
   slideAiPlaced,
@@ -33,12 +34,12 @@ import type { Assembled } from "../store/plugin"
 import { hostPageLook, hostSourceOrEmpty } from "./records"
 
 // AI に読ませるページの部分: ページそのもの（read_page。バインダ背景のページも）か、ページの背景（read_background でページを指したとき。背景の形だけ）
-export type PagePart = "" | "background"
+export type PagePart = "page" | "background"
 
 // ページ page（JSON）の背景（base の pageBackgroundShownToAi）。背景を持たないタイプのページと、読めないページは undefined
-function backgroundOf(of: Assembled, page: string): ItemPage | undefined {
+function backgroundOf(of: Assembled, page: string): (ItemPage & PageBackground) | undefined {
   const shown = pageBackgroundShownToAi(of.catalog.core, JSON.parse(page))
-  return shown === NO_PAGE_BACKGROUND ? undefined : (shown as ItemPage)
+  return shown === NO_PAGE_BACKGROUND ? undefined : (shown as ItemPage & PageBackground)
 }
 
 // engine.ts の matomezuAiPlaced の中身
@@ -56,13 +57,7 @@ export function placedForAi(of: Assembled, book: string): string {
 // 重なった物は、指した物と、指した物にかぶる物のどちらかが指した物なら残す
 // 読めないページか、プレゼンテーションが答えないときは、その物を添えない（どれも答えなければ空のオブジェクト）。
 // part が背景なら、背景の形の描いた位置と大きさ（slide の座標のまま）と、文字が全部は出ない物だけ（スライドのページと同じ）
-export function pageLookForAi(
-  of: Assembled,
-  page: string,
-  settings: string,
-  within: string,
-  part: PagePart = "",
-): string {
+export function pageLookForAi(of: Assembled, page: string, settings: string, within: string, part: PagePart): string {
   const catalog = of.catalog.core
   const ids = within === "" ? undefined : new Set(JSON.parse(within) as string[])
   const keep = (id: string) => ids === undefined || ids.has(id)
@@ -108,7 +103,7 @@ function drawnAt(of: Assembled, body: { id?: unknown; type?: unknown }, at: Page
 
 // engine.ts の matomezuAiPage の中身: 背景を名前だけにし、ビューが描く物があれば drawn に置いたページ。
 // part が背景なら、背景の形だけのページ（背景を持たないタイプのページと、読めないページは null）
-export function pageForAi(of: Assembled, page: string, at: PageWhere, part: PagePart = ""): string {
+export function pageForAi(of: Assembled, page: string, at: PageWhere, part: PagePart): string {
   if (part === "background") return JSON.stringify(backgroundOf(of, page) ?? null)
   const shown = withoutSlide(of, page)
   const body = JSON.parse(shown) as { type?: unknown }
@@ -129,10 +124,10 @@ const withoutSlide = (of: Assembled, page: string): string => {
 
 // engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items と slide（形だけの並び）を、物ごとの id・item・size（JSON にしたときの文字数）にし、ビューが描く物があれば drawn にその目次を置き、タイプが名乗ったフィールド（aiFieldsOutline）をその目次にした物。ほかの項目はそのまま。
 // part が背景なら、背景の形だけのページの slide を目次にした物（背景を持たないタイプのページと、読めないページは null）
-export function pageOutlineForAi(of: Assembled, page: string, at: PageWhere, part: PagePart = ""): string {
+export function pageOutlineForAi(of: Assembled, page: string, at: PageWhere, part: PagePart): string {
   if (part === "background") {
     const background = backgroundOf(of, page)
-    return JSON.stringify(background ? { ...background, slide: outlineOf(background.slide ?? []) } : null)
+    return JSON.stringify(background ? { ...background, slide: outlineOf(background.slide) } : null)
   }
   const shown = withoutSlide(of, page)
   const body = JSON.parse(shown) as ItemPage
@@ -154,9 +149,9 @@ const outlineOf = (list: readonly { id: string; item: string }[]) =>
 
 // engine.ts の matomezuAiItem の中身: ページの中の物か、slide（形だけの並び）の形か、ビューが描く物の 1 つ（drawn の items）か、目次で見せるフィールドの中の 1 つ（aiFieldsOutline）。
 // part が背景なら、背景の形だけから探す（背景を持たないタイプのページと、読めないページは null）
-export function itemForAi(of: Assembled, page: string, id: string, at: PageWhere, part: PagePart = ""): string {
+export function itemForAi(of: Assembled, page: string, id: string, at: PageWhere, part: PagePart): string {
   if (part === "background") {
-    const shape = backgroundOf(of, page)?.slide?.find(s => s.id === id)
+    const shape = backgroundOf(of, page)?.slide.find(s => s.id === id)
     return JSON.stringify(shape ? { item: shape, ids: [id] } : null)
   }
   const body = JSON.parse(page) as ItemPage

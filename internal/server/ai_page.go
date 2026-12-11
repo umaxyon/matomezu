@@ -84,34 +84,39 @@ func bookIDOf(entry stageEntry) string {
 // placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、overlaps は重なった物、colors は描いた色。どれもプレゼンテーションが答えなければ無い。目次（outline）では 4 つとも無い）
 func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
-	entry, page := o.Hub.AIPageOf(want)
+	entry, page, list, ok := o.aiPageOf(w, want)
+	if !ok {
+		return
+	}
+	o.answerAIPage(w, r, aiPageRead{want: want, entry: entry, page: page, folder: o.Hub.FolderOfPage(want), annotations: list, part: engine.PartPage})
+}
+
+// aiPageOf は、AI が読むページ want と、それを開くステージエントリと、そのステージエントリのアノテーション。
+// 無い・見せないページ（バインダ背景のページは read_background を教える）なら、断りを書いて ok が偽
+func (o Options) aiPageOf(w http.ResponseWriter, want string) (entry stageEntry, page json.RawMessage, list []json.RawMessage, ok bool) {
+	entry, page = o.Hub.AIPageOf(want)
 	if page == nil && o.Hub.AISeesBinderBackground(want) {
 		http.Error(w, "this page is a binder background: read it with read_background with the id of its binder", http.StatusNotFound)
-		return
+		return entry, nil, nil, false
 	}
 	if page == nil {
 		http.Error(w, "no such page", http.StatusNotFound)
-		return
+		return entry, nil, nil, false
 	}
 	list, err := o.annotationsOf(entry.ID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		return entry, nil, nil, false
 	}
-	o.answerAIPage(w, r, aiPageRead{want: want, entry: entry, page: page, folder: o.Hub.FolderOfPage(want), annotations: list})
+	return entry, page, list, true
 }
 
 // aiPageBackground は、ページ {page} の背景（背景を持つタイプのページの、背景の形だけ）を、aiPage と同じ形で（MCP 公開ツール read_background で page を渡したとき）。
 // annotations は背景の形に付いた物だけ。背景を持たないタイプのページは断り、read_page を教える
 func (o Options) aiPageBackground(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
-	entry, page := o.Hub.AIPageOf(want)
-	if page == nil && o.Hub.AISeesBinderBackground(want) {
-		http.Error(w, "this page is a binder background: read it with read_background with the id of its binder", http.StatusNotFound)
-		return
-	}
-	if page == nil {
-		http.Error(w, "no such page", http.StatusNotFound)
+	entry, page, list, ok := o.aiPageOf(w, want)
+	if !ok {
 		return
 	}
 	shown, err := o.Hub.AIPage(page, bookIDOf(entry), engine.PartBackground)
@@ -132,11 +137,6 @@ func (o Options) aiPageBackground(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this page has no background (its page type has none): read it with read_page", http.StatusNotFound)
 		return
 	}
-	list, err := o.annotationsOf(entry.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
 	shapes := make([]string, 0, len(background.Slide))
 	for _, s := range background.Slide {
 		shapes = append(shapes, s.ID)
@@ -144,7 +144,7 @@ func (o Options) aiPageBackground(w http.ResponseWriter, r *http.Request) {
 	onShapes := pick(list, func(a aiAnnotation) bool {
 		return slices.ContainsFunc(anchorIDs(a), func(id string) bool { return slices.Contains(shapes, id) })
 	})
-	o.answerAIPage(w, r, aiPageRead{want: want, entry: entry, page: page, folder: o.Hub.FolderOfPage(want), annotations: onShapes, part: engine.PartBackground})
+	o.answerAIPage(w, r, aiPageRead{want: want, entry: entry, page: page, shown: shown, folder: o.Hub.FolderOfPage(want), annotations: onShapes, part: engine.PartBackground})
 }
 
 // aiBinderBackground は、バインダ {binder} のバインダ背景のページを、aiPage と同じ形で（MCP 公開ツール read_background で binder を渡したとき）。
@@ -156,15 +156,17 @@ func (o Options) aiBinderBackground(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such binder background", http.StatusNotFound)
 		return
 	}
-	o.answerAIPage(w, r, aiPageRead{want: id, entry: entry, page: page, folder: binder, annotations: nil, noFixes: true})
+	o.answerAIPage(w, r, aiPageRead{want: id, entry: entry, page: page, folder: binder, annotations: nil, noFixes: true, part: engine.PartPage})
 }
 
 // aiPageRead は、AI に 1 ページを答えるための物: ページの id（want）・本文・それを開くステージエントリ・入っているフォルダ・そのステージエントリのアノテーション。
-// noFixes なら、truncated の fixes を答えない。part は答えるページの部分（ページそのものか、背景の形だけか）
+// noFixes なら、truncated の fixes を答えない。part は答えるページの部分（ページそのものか、背景の形だけか）。
+// shown は、もう引いた AI に見せるページの部分（nil なら answerAIPage が引く）
 type aiPageRead struct {
 	want        string
 	entry       stageEntry
 	page        json.RawMessage
+	shown       json.RawMessage
 	folder      string
 	annotations []json.RawMessage
 	noFixes     bool
@@ -212,10 +214,13 @@ func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRe
 		look(ids, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem})
 		return
 	}
-	shown, err := o.Hub.AIPage(page, bookIDOf(entry), p.part)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	shown := p.shown
+	if shown == nil {
+		var err error
+		if shown, err = o.Hub.AIPage(page, bookIDOf(entry), p.part); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 	look(nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})
 }

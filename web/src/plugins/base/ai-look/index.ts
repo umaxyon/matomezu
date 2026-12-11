@@ -15,10 +15,11 @@ export {
 export { aiDrawnPropsOfPage } from "./drawn-props"
 export { type AiOverlap, aiOverlapsOfPage, itemAiOverlaps, NO_AI_OVERLAPS } from "./overlaps"
 export {
-  backgroundTextsOf,
   binderBackgroundShownToAi,
   NO_PAGE_BACKGROUND,
+  type PageBackground,
   pageBackgroundShownToAi,
+  pageBackgroundTextsOf,
   pageShownToAi,
 } from "./page-shown"
 export {

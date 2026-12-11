@@ -10,6 +10,7 @@ import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../c
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
 import type { OwnedHostMessage } from "../core/def/follow-step"
+import { slideIsBackground } from "../core/def/page-type"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
 import { type Library, NO_CHANGES, pageIn, type TableChanges } from "../core/folders"
@@ -31,11 +32,9 @@ import {
   type AiTruncated,
   aiOverlapsOfPage,
   aiTruncatedOfPage,
-  backgroundTextsOf,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
-  NO_PAGE_BACKGROUND,
-  pageBackgroundShownToAi,
+  pageBackgroundTextsOf,
   pageTextOf,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
@@ -423,15 +422,15 @@ function versionRefusal(
 }
 
 // ページの背景（背景を持つタイプの slide）が was から now に変わったか（背景を持たないタイプのページは変わらないとみなす）
-const backgroundChanged = (catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean =>
-  (pageBackgroundShownToAi(catalog, was) !== NO_PAGE_BACKGROUND ||
-    pageBackgroundShownToAi(catalog, now) !== NO_PAGE_BACKGROUND) &&
-  slideChanged(was, now)
+function backgroundChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
+  const type = catalog.pageTypes.get((now ?? was)?.type ?? "")
+  return type !== undefined && slideIsBackground(type) && slideChanged(was, now)
+}
 
-// ページの背景の形が持つ名前（base の backgroundTextsOf）が was から now に変わったか
+// ページの背景の形が持つ名前（base の pageBackgroundTextsOf）が was から now に変わったか
 function backgroundTextChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
-  const a = backgroundTextsOf(catalog, was)
-  const b = backgroundTextsOf(catalog, now)
+  const a = pageBackgroundTextsOf(catalog, was)
+  const b = pageBackgroundTextsOf(catalog, now)
   return a.length !== b.length || a.some((t, i) => t !== b[i])
 }
 
