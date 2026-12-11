@@ -18,6 +18,7 @@ import { withChanges } from "./folders-changes"
 import { shownBetween } from "./hidden-library"
 import {
   awaitingEnded,
+  backyardRemovals,
   bornHiddenIn,
   entryChangesOf,
   followChanges,
@@ -145,7 +146,9 @@ export function withFollowed(
     ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
-  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations ?? NO_BOOK_NOTES)
+  // フォローステップがバックヤードの中に行う事に、消えたレコードのバックヤードのブックを core が消す事を足す
+  const does = [...followed.backyard, ...backyardRemovals(ctx.catalog, source, world, followed.records)]
+  const yard = followedInBackyard(world, world.annotations, does, world.bookAnnotations ?? NO_BOOK_NOTES)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
   const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)

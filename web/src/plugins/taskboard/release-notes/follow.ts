@@ -1,6 +1,6 @@
-// プロジェクト情報のブックを作る・片付ける・名前を直すのと、完了の知らせのフォローステップ。
+// プロジェクト情報のブックを作る・名前を直すのと、完了の知らせのフォローステップ。
 // プロジェクトが書かれたら、タイプがプロジェクト情報のブックに名乗ったページ（backyardPages）を入れてブックを作り（在れば変えない。名乗ったタイプが無ければ作らない）、
-// 消えたらそのブックを完全に消し、名前が変わったらブックの名前を直す（ブックの名前はプロジェクトの名前の写し）。
+// 名前が変わったらブックの名前を直す（ブックの名前はプロジェクトの名前の写し。消えたら、そのブックは core が完全に消す）。
 // チケットのリリースノートが未記入になったら（ticket-complete で完了した）、管理者のワークルームに常駐メッセージで知らせる
 import type { BackyardFollow, FollowStepDef } from "../../../plugin-api"
 import { NO_RECORD, NO_WORKROOM, pagesOf, REMOVED } from "../../../plugin-api"
@@ -16,7 +16,8 @@ export const FOLLOW_PROJECT_INFO: FollowStepDef<typeof PROJECT.id> = {
   backyards: [PROJECT_INFO.id],
   follow: (change, ctx) => {
     const key = { subject: PROJECT.id, id: change.id }
-    if (change.after === REMOVED) return { backyard: [{ backyard: PROJECT_INFO.id, key, does: "purge" }] }
+    // プロジェクトが消えたら、そのブックは core が完全に消す
+    if (change.after === REMOVED) return {}
     const backyard: BackyardFollow[] = []
     const book = withBackyardPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, PROJECT_INFO.id, ctx)
     if (!("declined" in book) && pagesOf(book).length > 0)
