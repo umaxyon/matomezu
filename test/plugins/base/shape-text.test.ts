@@ -3,10 +3,10 @@
 import { expect, test } from "bun:test"
 import type { ShapeData } from "../../../web/src/core/def/item"
 import { shapesText } from "../../../web/src/plugins/base"
+import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG } from "../../support"
 
 const ART = "@matomezu/art:shape-pc"
-const NEST = "@matomezu/box:shape-nest-box"
 
 const art = (id: string, x: number, y: number, caption: string): ShapeData => ({
   id,
@@ -27,7 +27,7 @@ test("上から下、縦の範囲が重なって横に並んだ物は左から�
 test("子の形は親の文字のあとに、親の中の位置の順で続ける", () => {
   const nest: ShapeData = {
     id: "n",
-    item: NEST,
+    item: NEST_BOX,
     x: 0,
     y: 0,
     w: 400,

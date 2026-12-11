@@ -9,11 +9,10 @@ import { reconnectTargets } from "../../../../web/src/plugins/items/line/connect
 import { drawLines } from "../../../../web/src/plugins/items/line/drawn"
 import { captionDragged, endDragged, viaDragged, viaSettled } from "../../../../web/src/plugins/items/line/edit"
 import { linesOf } from "../../../../web/src/plugins/items/line/placed"
-import { CORE_CATALOG, newStore } from "../../../support"
+import { CORE_CATALOG, sizedStore } from "../../../support"
 
 function ready(boxes: [number, number][]) {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   for (const [x, y] of boxes)
     store.actions.perform(
       "@matomezu/paper:item-place",

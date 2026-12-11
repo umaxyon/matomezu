@@ -12,22 +12,18 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { isEnabled } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
-import { blocksOf, boxLabel, placeBox, renameArgs } from "../boxes"
+import { blocksOf, boxLabel, NEST_BOX, placeBox, renameArgs } from "../boxes"
 import { SAMPLE_BOOKS, samplePage } from "../sample-books"
-import { newStore, sequence, showFirstBook, sizedStore, worldRows } from "../support"
+import { newStore, sequence, settled, showFirstBook, sizedStore, worldRows } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
 type Drawing = Book
 const bookOf = (store: ReturnType<typeof newStore>, id = "b1") => store.state.getState().books[id] as Drawing
 const itemsOf = (store: ReturnType<typeof newStore>, i = 0) => (pagesOf(bookOf(store))[i]?.items ?? []).map(x => x.id)
 const historyOf = (store: ReturnType<typeof newStore>, id = "b1") => store.state.getState().history[id]
-// 同じ処理が終わる（開いている画面の履歴の段が画面の履歴に入る）のを待つ
-const settled = () => Promise.resolve()
-
 const ready = () => sizedStore()
 // 箱を置く（label があれば、それを名前にする）
 const place = (store: ReturnType<typeof newStore>, x: number, label = "") =>
-  placeBox(store, { item: BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
+  placeBox(store, { item: NEST_BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
 
 test("箱を置いた画面の履歴の段を元に戻すと箱が消え、やり直すと同じ id の箱が同じ所に戻る", async () => {
   const store = ready()
@@ -234,7 +230,7 @@ test("continueStep で足すのは、そのブックに最後に入れた画面�
   // ほかのブックの段が挟まっても、b1 に最後に入れた画面の履歴の段に足す
   place(store, 360, "D")
   await settled()
-  store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: "b2-p1" })
+  store.actions.perform("@matomezu/paper:item-place", { item: NEST_BOX, at: { x: 40, y: 40 } }, { page: "b2-p1" })
   await settled()
   store.actions.continueStep("b1")
   place(store, 520, "E")
@@ -249,7 +245,7 @@ test("いくつものブックを変えた画面の履歴の段にも、どち�
   const placeIn = (book: string, x: number) =>
     store.actions.perform(
       "@matomezu/paper:item-place",
-      { item: BOX, at: { x, y: 40 } },
+      { item: NEST_BOX, at: { x, y: 40 } },
       { page: book === "b1" ? pagesOf(bookOf(store))[0]!.id : samplePage(book) },
     )
   placeIn("b1", 40)
@@ -265,7 +261,11 @@ test("いくつものブックを変えた画面の履歴の段にも、どち�
 test("いくつものブックを変えた画面の履歴の段は、どれかのブックが断られたら、どのブックも置き直さず、断ったブックの名前をトーストに出し、画面の履歴の段は残る", async () => {
   const store = ready()
   const placeIn = (book: string) =>
-    store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: samplePage(book) })
+    store.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: NEST_BOX, at: { x: 40, y: 40 } },
+      { page: samplePage(book) },
+    )
   placeIn("b1")
   placeIn("b2")
   await settled()
@@ -313,7 +313,11 @@ test("いくつものブックを変えた画面の履歴の段は、どれか�
   store.actions.resizeStage("s1", { w: 1400, h: 1000 })
   const boxes = (book: string) => (pagesOf(store.state.getState().books[book] as Drawing)[0]?.items ?? []).length
   const placeIn = (book: string) =>
-    store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: samplePage(book) })
+    store.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: NEST_BOX, at: { x: 40, y: 40 } },
+      { page: samplePage(book) },
+    )
   placeIn("b1")
   placeIn("b2")
   await settled()
@@ -334,9 +338,9 @@ test("上下左右へ増やす可変ページで、左の空きへ置いて中�
   await settled()
   const shift = () => pagesOf(bookOf(store))[0]!.shift
   const was = shift()
-  expect(store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 20, y: 900 } }, { page }).ok).toBe(
-    true,
-  )
+  expect(
+    store.actions.perform("@matomezu/paper:item-place", { item: NEST_BOX, at: { x: 20, y: 900 } }, { page }).ok,
+  ).toBe(true)
   await settled()
   expect(shift()?.x).toBe((was?.x ?? 0) + 1)
   expect(store.actions.command("s1", "@matomezu/base:undo")).toBe(true)

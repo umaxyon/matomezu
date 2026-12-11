@@ -6,15 +6,14 @@ import { BUILTIN } from "../../web/src/plugins"
 import { QUESTION } from "../../web/src/plugins/page-types/question/question"
 import { assemble } from "../../web/src/store/plugin"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { newStore, worldRows } from "../support"
+import { sizedStore, worldRows } from "../support"
 
 const Q = QUESTION.id
 const question = (title: string) => testPage(Q, "p1", { title, orientation: "portrait", question: "x" } as never)
 const book = (title = "before") => testBook("b1", "B", [testBinder("q1", "Q", Q, question(title))])
 
 function ready(b: Book) {
-  const store = newStore({ books: [b] })
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore({ books: [b] })
   store.receive({ ...worldRows([b]), settings: {} }, [])
   const now = () => store.state.getState().books.b1 as Book
   const undo = () => store.state.getState().history.b1?.undo.length ?? 0

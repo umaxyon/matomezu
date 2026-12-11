@@ -9,12 +9,12 @@ import type { AnyPage } from "../../web/src/core/schema/book"
 import { perform } from "../../web/src/engine/host-perform"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
+import { NEST_BOX } from "../boxes"
 import { drawingPage, FLOWCHART, testBook, testPage } from "../lineup"
 import { unmarked, worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const NOW = "2026-11-20T00:00:00.000Z"
-const BOX = "@matomezu/box:shape-nest-box"
 const UPDATE = "@matomezu/base:page-update"
 const AI = { kind: "ai", workroom: "room" }
 
@@ -45,7 +45,7 @@ function performOn(actions: readonly Step[], more: Record<string, unknown> = {},
 function x1(): AnyPage {
   return drawingPage("x1", {
     title: "外",
-    items: [{ id: "a", item: BOX, x: 100, y: 100, props: {} }],
+    items: [{ id: "a", item: NEST_BOX, x: 100, y: 100, props: {} }],
   })
 }
 
@@ -94,8 +94,8 @@ test("AI の操作で文字が全部は出なくなった物を、直すアク�
   const page = drawingPage("x1", {
     title: "外",
     items: [
-      { id: "a", item: BOX, x: 100, y: 100, w: 200, h: 200, props: {}, blocks: [{ id: "t", text: long }] },
-      { id: "b", item: BOX, x: 400, y: 100, w: 64, h: 30, props: {}, blocks: [{ id: "u", text: long }] },
+      { id: "a", item: NEST_BOX, x: 100, y: 100, w: 200, h: 200, props: {}, blocks: [{ id: "t", text: long }] },
+      { id: "b", item: NEST_BOX, x: 400, y: 100, w: 64, h: 30, props: {}, blocks: [{ id: "u", text: long }] },
     ],
   })
   const shrink = [{ action: "@matomezu/paper:item-resize", args: { item: "a", w: 80, h: 30 }, on: { page: "x1" } }]
@@ -141,7 +141,7 @@ test("隠しページで生まれたページは、ずらした知らせにも�
   const page = drawingPage("p1", {
     grows: "all",
     shift: { x: 1, y: 1 },
-    items: [{ id: "a", item: BOX, x: 1523, y: 894, w: 64, h: 30, props: {}, blocks: [{ id: "t", text }] }],
+    items: [{ id: "a", item: NEST_BOX, x: 1523, y: 894, w: 64, h: 30, props: {}, blocks: [{ id: "t", text }] }],
   })
   const hiding = BUILTIN.map(p =>
     "pageTypes" in p && Array.isArray(p.pageTypes)

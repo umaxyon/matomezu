@@ -6,9 +6,8 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { pagesOf } from "../../web/src/core/book"
 import type { DoneBulk } from "../../web/src/store/state"
+import { NEST_BOX } from "../boxes"
 import { sizedStore } from "../support"
-
-const BOX = "@matomezu/box:shape-nest-box"
 
 test("クリックの描き直しで useEffect が行うアクションは、クリックのアクションと同じバルクに入る", async () => {
   // act で包むと効果を act が流すので、包まずにブラウザのクリックと同じ道で確かめる
@@ -32,7 +31,7 @@ test("クリックの描き直しで useEffect が行うアクションは、ク
       <button
         type="button"
         onClick={() =>
-          store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: "p1" })
+          store.actions.perform("@matomezu/paper:item-place", { item: NEST_BOX, at: { x: 40, y: 40 } }, { page: "p1" })
         }
       >
         place
