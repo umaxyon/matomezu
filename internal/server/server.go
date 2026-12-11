@@ -48,9 +48,9 @@
 //	POST /api/page-users  {"ids"} ページ ids のそれぞれを使っている見える所のページ {"users": {id: [ページの id]}, "sure"}（書かない。core/page-users.ts）  … 画面から
 //	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
 //	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts_port.go の RepickHostPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts_firewall.go の SetFirewall）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージ（ホスト接続待ち）を捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/pair/end  頼んでいるペアリングをやめる。{"ok": true}  … 画面から
