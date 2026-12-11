@@ -90,3 +90,12 @@ test("ピクトの四隅のつまみ（figureH）は星の大きさを変え、�
   expect(hidden).toEqual({ w: 5 * 30 + 4 * starGap(30), h: 30 })
   expect(shown.w).toBeGreaterThan(hidden.w)
 })
+
+test("色を書くとその色で塗り、null で消すとテーマの色に戻る", () => {
+  const store = ready()
+  place(store, {})
+  expect(update(store, { color: "#ff0000" }).ok).toBe(true)
+  expect(at(store, "n1").props).toMatchObject({ color: "#ff0000" })
+  expect(update(store, { color: null }).ok).toBe(true)
+  expect(at(store, "n1").props).not.toHaveProperty("color")
+})

@@ -2,9 +2,9 @@
 // 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
 // 1 つだけ選んでいる間は、ピクトの右の辺の真ん中に星の数のつまみを出し（値の数を出していれば、その右。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
 // 字をダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。書いている間は、字の行の代わりに入力Formを描く）。
-// 書けない（認可ステップが止めた・ロック）ときは、星を押しても値を変えず、つまみも出さない
-import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
-import { type ItemProps, NO_STAGE } from "../../../plugin-api"
+// 書けない（認可ステップが止めた・ロック）ときと、選択の道具でないとき・置こうとしている間は、星を押しても値を変えない（書けなければ、つまみも出さない）
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
+import { type ItemProps, NO_PLACING, NO_STAGE } from "../../../plugin-api"
 import {
   type ItemViewProps,
   useActions,
@@ -14,7 +14,15 @@ import {
   useStagePick,
 } from "../../../plugin-api/ui"
 import { ART_LOOK, DRAG_START, NO_DRAFT } from "../../base"
-import { FigureCaption, NO_WRITING, RichInput, useInPlaceInput } from "../../base/ui"
+import {
+  FigureCaption,
+  inTextAssist,
+  NO_WRITING,
+  onPressAnywhere,
+  RichInput,
+  type RichInputHandle,
+  useInPlaceInput,
+} from "../../base/ui"
 import {
   CAPTION_WRITE,
   RATING_DRAFT,
@@ -42,6 +50,8 @@ import {
 
 type Props = ItemProps<typeof RATING.id>
 
+const SELECT_TOOL = "@matomezu/base:select"
+
 // 星の形（20×20 の中。上の頂点から時計回り）
 const STAR = "10,0.5 12.65,6.86 19.51,7.41 14.28,11.89 15.88,18.59 10,15 4.12,18.59 5.72,11.89 0.49,7.41 7.35,6.86"
 
@@ -61,6 +71,8 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
     only: at !== NO_STAGE && at.selection.length === 1 && at.selection[0] === id,
     editing: at === NO_STAGE ? "none" : at.editing,
     pans: at !== NO_STAGE && at.pans,
+    // 星を押して値を変えられる間（選択の道具で、置こうとしていない）
+    presses: at !== NO_STAGE && at.tool === SELECT_TOOL && at.placing === NO_PLACING,
   }))
   const { select } = useActions()
   const set = useCommand(RATING_SET.id)
@@ -73,8 +85,9 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
     keyScope: RATING_WRITE_KEY_SCOPE.id,
     commit: RATING_WRITE_COMMIT.id,
   })
-  // 星の数のつまみを引いている間の星の数（引いていなければ null）
-  const [dragMax, setDragMax] = useState<number | null>(null)
+  // 星の数のつまみを引いている間のポインタと星の数（引いていなければ null）
+  const [drag, setDrag] = useState<{ pointer: number; max: number } | null>(null)
+  const dragMax = drag === null ? null : drag.max
   const shown: RatingProps = dragMax === null ? props : { ...props, ...withMax(props, dragMax) }
   const { figure, text, lines, align } = ratingLayout(shown, size.w)
   const pict = useRef<SVGSVGElement>(null)
@@ -88,7 +101,9 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const starPress = {
     onPointerDown: (e: PointerEvent) => {
       press.current =
-        e.button === 0 && !stage.pans && writable ? { pointer: e.pointerId, x: e.clientX, y: e.clientY } : null
+        e.button === 0 && !stage.pans && stage.presses && writable
+          ? { pointer: e.pointerId, x: e.clientX, y: e.clientY }
+          : null
     },
     onPointerUp: (e: PointerEvent) => {
       const p = press.current
@@ -105,20 +120,34 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       if (e.button !== 0) return
       e.stopPropagation()
       e.currentTarget.setPointerCapture(e.pointerId)
-      setDragMax(props.max)
+      setDrag({ pointer: e.pointerId, max: props.max })
     },
     onPointerMove: (e: PointerEvent<SVGCircleElement>) => {
+      if (drag?.pointer !== e.pointerId) return
       // ピクトの右の辺から星の列の右の端までの間（値の数）を引いて、星の列の右の端の所にする
-      if (dragMax !== null) setDragMax(draggedMax(props, xIn(e.clientX) - (figure.w - starsWidth(shown))))
+      setDrag({ ...drag, max: draggedMax(props, xIn(e.clientX) - (figure.w - starsWidth(shown))) })
     },
     onPointerUp: (e: PointerEvent<SVGCircleElement>) => {
       e.stopPropagation()
-      const next = dragMax
-      setDragMax(null)
-      if (next !== null && next !== props.max) set.run({ item: id, props: withMax(props, next) })
+      if (drag?.pointer !== e.pointerId) return
+      setDrag(null)
+      if (drag.max !== props.max) set.run({ item: id, props: withMax(props, drag.max) })
     },
-    onPointerCancel: () => setDragMax(null),
+    onPointerCancel: () => setDrag(null),
+    onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
   }
+  // 入力Formと入力Form の補助の外を押したら、選びが替わるより先に書き終える
+  const editor = useRef<RichInputHandle>(null)
+  const settle = useRef(input.settle)
+  settle.current = input.settle
+  useEffect(() => {
+    if (!writing) return
+    return onPressAnywhere((e: globalThis.PointerEvent) => {
+      const at = e.target instanceof Element ? e.target : null
+      if (at && (editor.current?.element?.contains(at) || inTextAssist(at))) return
+      settle.current()
+    })
+  }, [writing])
   const draft = input.text === NO_DRAFT ? props.caption : input.text
   const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
   const gripR = GRIP_R / zoom
@@ -163,6 +192,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       {writing ? (
         <RichInput
           marks="rich"
+          ref={editor}
           {...input.input}
           className={styles.editor}
           label={t("Caption")}

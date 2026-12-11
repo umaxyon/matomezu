@@ -1,8 +1,4 @@
-/* 星の段階評価のバーの、刻みと値の数のボタン（今の値の字と ▾）と、その下に開く選べる物。板は StandBar */
-.opener {
-  display: inline-flex;
-  gap: 2px;
-}
+/* 星の段階評価のバーの、刻みと値の数の絵（字）。板とボタンと選べる物は base の StandBar・StandBarChoice */
 .glyph {
   font-size: 12px;
   font-weight: 700;
@@ -12,42 +8,4 @@
 .off {
   text-decoration: line-through;
   opacity: 0.7;
-}
-.caret {
-  font-size: 9px;
-  opacity: 0.7;
-}
-.choice {
-  position: relative;
-}
-.menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 3px;
-  border: 1px solid var(--skin-border);
-  border-radius: 6px;
-  background: var(--skin-btn);
-  z-index: 1;
-}
-.menuItem {
-  padding: 3px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  white-space: nowrap;
-  text-align: left;
-  cursor: pointer;
-}
-.menuItem:hover {
-  background: var(--skin-btn-hover);
-}
-.menuItem[aria-checked="true"] {
-  background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
-  border-color: var(--skin-accent);
 }

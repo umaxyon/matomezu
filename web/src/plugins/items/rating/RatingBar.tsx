@@ -1,6 +1,6 @@
 // 星の段階評価のバー（1 つだけ選んでいる間、形の上に立つ）: 色・刻み・値の数。どれも絵で、名前はポインタを置くと出る。
 // 色は押すと色の見本が開き、刻みと値の数は、今の値の絵を押すと選べる物が下に開く（選ぶか外を押すと閉じる）。書けないときは押せない形で出す
-import { type ReactNode, useRef } from "react"
+import type { ReactNode } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import {
@@ -8,13 +8,13 @@ import {
   NO_COLOR,
   NO_SWATCHES,
   StandBar,
-  StandBarButton,
+  StandBarChoice,
+  type StandBarChoiceLook,
   StandBarDivider,
-  useOpenUntilPressOutside,
   usePageTheme,
   useSwatches,
 } from "../../base/ui"
-import { RATING_SET } from "./commands"
+import { RATING_SET, type RatingChange } from "./commands"
 import { kit } from "./kit"
 import styles from "./RatingBar.module.css"
 import { RATING_FILL, type RatingProps, STEPS, type Step, VALUE_SHOWNS, withStep } from "./rating"
@@ -40,6 +40,15 @@ const NUMBER_LOOK: Record<ValueShown, { label: MessageKey; icon: ReactNode }> = 
   shown: { label: kit.message("Number shown"), icon: <span className={styles.glyph}>#</span> },
 }
 
+// 名前を訳した見え方（StandBarChoice に渡す）
+const lookIn = <V extends string>(
+  t: (key: MessageKey) => string,
+  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
+): Record<V, StandBarChoiceLook> =>
+  Object.fromEntries(
+    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
+  ) as Record<V, StandBarChoiceLook>
+
 // バーを押しても焦点を移さず、紙へも渡さない
 const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
   e.preventDefault()
@@ -51,7 +60,7 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
   const set = useCommand(RATING_SET.id)
   const swatches = useSwatches(usePageTheme(), RATING_FILL)
   if (!set.shown) return null
-  const change = (next: Readonly<Record<string, unknown>>) => set.run({ item, props: next })
+  const change = (next: RatingChange) => set.run({ item, props: next })
   return (
     <StandBar anchor={item} label={t("Star rating")} onPointerDown={keep} onMouseDown={keep}>
       {swatches !== NO_SWATCHES && (
@@ -66,78 +75,22 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
         />
       )}
       <StandBarDivider />
-      <Choice
+      <StandBarChoice
         label={t("Step")}
         value={props.step}
         options={STEPS}
-        look={STEP_LOOK}
+        look={lookIn(t, STEP_LOOK)}
         disabled={!set.enabled}
         onChoose={step => change(withStep(props, step))}
       />
-      <Choice
+      <StandBarChoice
         label={t("Number")}
         value={props.valueShown}
         options={VALUE_SHOWNS}
-        look={NUMBER_LOOK}
+        look={lookIn(t, NUMBER_LOOK)}
         disabled={!set.enabled}
         onChoose={valueShown => change({ valueShown })}
       />
     </StandBar>
-  )
-}
-
-// 今の値 value の絵を出し、押すと選べる物 options を下に開く
-function Choice<V extends string>({
-  label,
-  value,
-  options,
-  look,
-  disabled,
-  onChoose,
-}: {
-  label: string
-  value: V
-  options: readonly V[]
-  look: Record<V, { label: MessageKey; icon: ReactNode }>
-  disabled: boolean
-  onChoose(v: V): void
-}) {
-  const t = useMessages(kit)
-  const ref = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useOpenUntilPressOutside(ref)
-  return (
-    <div ref={ref} className={styles.choice}>
-      <StandBarButton
-        className={styles.opener}
-        title={label}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(!open)}
-      >
-        {look[value].icon}
-        <span className={styles.caret}>▾</span>
-      </StandBarButton>
-      {open && (
-        <div className={styles.menu} role="menu" aria-label={label}>
-          {options.map(v => (
-            <button
-              key={v}
-              type="button"
-              role="menuitemradio"
-              aria-checked={v === value}
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false)
-                if (v !== value) onChoose(v)
-              }}
-            >
-              {t(look[v].label)}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }

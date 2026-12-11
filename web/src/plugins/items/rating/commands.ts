@@ -6,7 +6,10 @@ import type { ActionId, CommandContext, ItemPage } from "../../../plugin-api"
 import { findShape, NO_ITEM } from "../../../plugin-api"
 import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
 import { kit } from "./kit"
-import { RATING } from "./rating"
+import { RATING, type RatingProps } from "./rating"
+
+// 星の段階評価の項目の変え方（書く項目だけ。色の null は消してテーマの色に戻す）
+export type RatingChange = Partial<Omit<RatingProps, "color">> & { color?: string | null }
 
 const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
 
@@ -43,7 +46,7 @@ export const RATING_SET = kit.defineCommand({
   performs: [ITEM_UPDATE],
   permissionScope: "opened-page",
   title: "Star rating",
-  run: (ctx, a, { item, props }: { item: string; props: Readonly<Record<string, unknown>> }) => {
+  run: (ctx, a, { item, props }: { item: string; props: RatingChange }) => {
     if (!hasOpenedPage(ctx)) return
     const done = a.perform(ITEM_UPDATE, { item, props: { ...props } }, { page: ctx.page.id })
     if (!done.ok) a.showToast(refused(ctx.catalog, done))
