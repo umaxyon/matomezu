@@ -1,7 +1,7 @@
 // 星の段階評価のビュー: 星の列（と、出すなら値の数）をピクトの所に、字をそのすぐ下に、テキスト最大幅で折り返した行で置く（rating.ts の ratingLayout）。
 // 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
 // 1 つだけ選んでいる間は、ピクトの右の辺の真ん中に星の数のつまみを出し（値の数を出していれば、その右。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
-// 字をダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。書いている間は、字の行の代わりに入力Formを描く）。
+// 字をダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。Enter は自分の要素が名乗るキーの範囲で受け、1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、字の行の代わりに入力Formを描く）。
 // 書けない（認可ステップが止めた・ロック）ときと、選択の道具でないとき・置こうとしている間は、星を押しても値を変えない（書けなければ、つまみも出さない）
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
 import { type ItemProps, NO_PLACING, NO_STAGE } from "../../../plugin-api"
@@ -26,6 +26,7 @@ import {
 import {
   CAPTION_WRITE,
   RATING_DRAFT,
+  RATING_KEY_SCOPE,
   RATING_SET,
   RATING_WRITE_COMMIT,
   RATING_WRITE_KEY_SCOPE,
@@ -136,6 +137,13 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
     onPointerCancel: () => setDrag(null),
     onDoubleClick: (e: { stopPropagation(): void }) => e.stopPropagation(),
   }
+  // 1 つだけ選ばれたとき、どこにも焦点が無ければ自分に焦点を入れる（Enter で字を書き始められるように）。書き終えたときも戻す
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!stage.only || writing) return
+    const now = document.activeElement
+    if (!now || now === document.body) root.current?.focus({ preventScroll: true })
+  }, [stage.only, writing])
   // 入力Formと入力Form の補助の外を押したら、選びが替わるより先に書き終える
   const editor = useRef<RichInputHandle>(null)
   const settle = useRef(input.settle)
@@ -152,7 +160,14 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
   const gripR = GRIP_R / zoom
   return (
-    <div className={styles.rating} style={ratingVars(props.color) as CSSProperties} data-color={props.color}>
+    <div
+      ref={root}
+      className={styles.rating}
+      style={ratingVars(props.color) as CSSProperties}
+      data-color={props.color}
+      data-key-scope={RATING_KEY_SCOPE.id}
+      tabIndex={-1}
+    >
       <svg
         ref={pict}
         className={styles.pict}
