@@ -341,7 +341,8 @@ describe("単位ごとに、欠けた機能台帳で移り、もう 1 回行っ�
       const again = settle(c.less, moved, LATER) as Settled
       expect(again.writes).toEqual({ pages: {}, folders: {}, removedPages: [], removedFolders: [] })
       const back = settled(CORE_CATALOG, moved, LATER)
-      expect(byId(back)).toEqual(byId(rows))
+      // 元の行は、元の機能台帳で整えた物と比べる（バインダ背景を持つタイプのバインダには、整えるときにバインダ背景のページが足される）
+      expect(byId(back)).toEqual(byId(settled(CORE_CATALOG, rows, LATER)))
       expect(unreadableOf(back).lineup).toEqual([])
     })
 })
@@ -720,8 +721,9 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       { id: "scraps", systemFolder: SCRAP_TRAY },
       { id: "rooms", systemFolder: WORKROOMS },
       { id: "datasets", systemFolder: "@matomezu/data:datasets" },
-      { id: "images", systemFolder: IMAGES.id },
-      { id: "info", systemFolder: "@matomezu/taskboard:project-info" },
+      { id: "images", systemFolder: "@matomezu/favorites:favorites" },
+      { id: "info", systemFolder: IMAGES.id },
+      { id: "more", systemFolder: "@matomezu/taskboard:project-info" },
     ])
     expect(done.numbered).toEqual([{ kind: "folder", id: "u", title: "Documents 2" }])
     const after = applied(rows, done)
@@ -733,6 +735,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       "datasets",
       "images",
       "info",
+      "more",
       "b1",
       "u",
     ])

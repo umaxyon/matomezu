@@ -21,7 +21,7 @@ import {
   shownScreens,
   stageIn,
 } from "../../web/src/core/window"
-import { showIn, viewOf } from "../../web/src/host-client/server-view"
+import { openedEntriesOf, showIn, viewOf } from "../../web/src/host-client/server-view"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { isActive } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
@@ -320,7 +320,6 @@ function withAllShown(atStart = false) {
   const ALL = kit.defineScreenArrangement({
     id: "all",
     title: "All",
-    aiDescription: "Shows every opened screen.",
     shown: screens => screens.map(s => s.id),
     ...(atStart ? { atStart: true as const } : {}),
   })
@@ -380,7 +379,6 @@ test("ステージを並べるスクリーンの定義を 2 つが名乗ると�
   const OTHER = kit.defineScreen({
     id: "other",
     title: "Other",
-    aiDescription: "Another screen that lines stages up.",
     props: z.strictObject({}),
     stages: true,
   })
@@ -531,4 +529,64 @@ test("2 枚のブックスクリーンから、ブックスクリーンの無い
   store.actions.showBook("b1")
   store.locate(none)
   expect(bookScreens(store).map(s => s.books)).toEqual([["b1"]])
+})
+
+test("AI に知らせる見ているもの: 上下に並べて見えているほかのブックスクリーンを alsoShown に同じ形で並べ、見えているスクリーンの何番目か（shownAt。描く順）を付ける。並べていなければ付けない", () => {
+  const store = newStore({ bookScreen: "none" })
+  const win = () => store.state.getState().window
+  const view = () => viewOf(store.catalog.core, store.state.getState()) as Record<string, unknown>
+  store.actions.showBook("b1")
+  const a = currentScreen(win()).id
+  expect("alsoShown" in view() || "shownAt" in view()).toBe(false)
+  store.actions.showBook("b2")
+  const b = currentScreen(win()).id
+  store.actions.setScreenArrangement(SPLIT, { screens: [a, b] })
+  const mailbox = store.actions.openScreenId(MAILBOX, {}) as string
+  // 上から b1・郵便箱・b2。最近カレントにしたブックスクリーンは b2 なので、上の階層は b2、b1 は alsoShown。郵便箱も番号を取る
+  store.actions.setScreenArrangement(SPLIT, { screens: [a, mailbox, b] })
+  store.actions.makeScreenCurrent(b)
+  expect(view()).toMatchObject({
+    current: "book-screen",
+    entry: { kind: "book", id: "b2" },
+    shownAt: 3,
+    alsoShown: [
+      { shownAt: 1, entry: { kind: "book", id: "b1" }, page: "p1", stages: [{ entry: { id: "b1" } }], canSplit: true },
+    ],
+  })
+  expect("hidden" in view()).toBe(false)
+  // 並べ方を 1 枚ずつに戻すと、付けない
+  store.actions.setScreenArrangement(ONE)
+  expect("alsoShown" in view() || "shownAt" in view()).toBe(false)
+})
+
+test("AI に知らせる見ているもの: 並びの外のブックを開いてから並びの郵便箱へ戻ると、見えている並びのブックを答え、見えていないブックを hidden にしない。開いている物には両方を入れる", () => {
+  const store = newStore({ bookScreen: "none" })
+  const win = () => store.state.getState().window
+  store.actions.showBook("b1")
+  const a = currentScreen(win()).id
+  const mailbox = store.actions.openScreenId(MAILBOX, {}) as string
+  store.actions.setScreenArrangement(SPLIT, { screens: [a, mailbox] })
+  store.actions.showBook("b2")
+  store.actions.makeScreenCurrent(mailbox)
+  expect(shownScreens(store.catalog.core, win())).toEqual([a, mailbox])
+  const view = viewOf(store.catalog.core, store.state.getState())
+  expect(view).toMatchObject({ current: "plain-screen", entry: { kind: "book", id: "b1" } })
+  expect("hidden" in view || "alsoShown" in view).toBe(false)
+  // 見えていない b2 も、窓に開いている物として常駐に知らせる（AI はゴミ箱に入れられない）
+  expect(openedEntriesOf(store.state.getState())).toEqual(["b1", "b2"])
+})
+
+test("AI に知らせる見ているもの: records は、スクリーンアレンジメントが答える見えているスクリーンの順（描く順）に並べ、開いた順でない", () => {
+  const instance = withAllShown()
+  const { actions, state } = instance
+  const core = instance.catalog.core
+  const win = () => state.getState().window
+  actions.openScreen("@matomezu/taskboard:ticket-screen", { ticket: "t1" })
+  const t1 = currentScreen(win()).id
+  actions.openScreen("@matomezu/taskboard:ticket-screen", { ticket: "t2" })
+  const t2 = currentScreen(win()).id
+  // 上から t2・t1 の順に並べる
+  actions.setScreenArrangement(SPLIT, { screens: [t2, t1] })
+  expect(shownScreens(core, win())).toEqual([t2, t1])
+  expect(shownRecords(core, win()).map(r => r.id)).toEqual(["t2", "t1"])
 })

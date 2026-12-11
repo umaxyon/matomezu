@@ -36,7 +36,7 @@ import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
-import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
+import { binderBackgroundForAi, itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
 import {
   aiAnnotationsOf,
   aiBookAnnotationsOf,
@@ -374,6 +374,10 @@ const UI_EXPORTS = uiExports()
   book,
   backyards,
 ) => pageForAi(assembled, page, { book, backyards })
+
+// AI に見せるバインダ背景のページ（read_book のバインダの background）: id と、形の数（shapes）と、形が持つ名前（texts）だけ。読めないページは null
+;(globalThis as { matomezuAiBinderBackground?: (page: string) => string }).matomezuAiBinderBackground = page =>
+  binderBackgroundForAi(assembled, page)
 
 // AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま。
 // ビューが描く物があれば、drawn をその目次（aiDrawn の outline）にする

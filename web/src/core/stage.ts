@@ -21,9 +21,10 @@ import {
 import type { ItemId } from "./catalog"
 import type { CoreCatalog, PageTypeId } from "./core-catalog"
 import { isInOutermost } from "./def/action"
-import { type EditList, slideIsBackground } from "./def/page-type"
-import { type Library, pageIn } from "./folders"
+import { type EditList, hasBinderBackground, slideIsBackground } from "./def/page-type"
+import { type Folders, type Library, pageIn } from "./folders"
 import {
+  binderBackgroundIdOf,
   type Outermost,
   openableBookMetaIn,
   outsideAsked,
@@ -497,12 +498,14 @@ export function binderOf(book: BookMeta, opened: Opened | typeof NOTHING_OPENED)
 // 無くなっていれば（隠しページになったときも。見せる並び lineupWithoutHiddenOf で見る）隣（下の neighbourOf）。空のバインダを開いていて、バインダにページが入ったら、その最初のページ。
 // 開くものが変わったときだけ、ずらす量を紙の左上に戻し（初めの位置が届いたらそこへ合わせる）、選択を捨てる。同じページで紙も同じまま中身をずらした（ページの shift が変わった）なら、
 // 中身が画面の同じ所に見えるよう、ずらした分だけパンを合わせ、プレゼンテーションが知らせた広さもその分だけ先に変える（知らせ直す前に範囲に収め直して打ち消さないように）。
-// 選択からは、開いているページに無くなった物（AI やほかの画面が消した物、Undo で無くなった物）を外す。
+// 選択からは、開いているページ（バインダ背景を直している間は、そのバインダ背景のページ）に無くなった物（AI やほかの画面が消した物、Undo で無くなった物）を外す。
 // そのブックを開いていなければ、同じ値を返す
 export function followBook(catalog: CoreCatalog, stage: Stage, book: Book, before?: Book): Stage {
   const next = followOpened(catalog, stage, lineupWithoutHiddenOf(book), before && lineupWithoutHiddenOf(before))
   if (next.opened === NOTHING_OPENED || next.opened.outermost.id !== book.id) return next
-  return selectionKept(next, foundPage(findPage(book, shownPageId(next.opened))))
+  const found = findPage(book, shownPageId(next.opened))
+  if (next.edits !== "binder-background") return selectionKept(next, foundPage(found))
+  return selectionKept(next, found === NO_PAGE || found.binder === NO_BINDER ? undefined : found.binder.background)
 }
 
 // 開いているブックの外のページ page が変わったときに合わせる（followBook の、開いていたページが残っているときと同じ）。そのページを開いていなければ、同じ値を返す
@@ -679,16 +682,25 @@ export function closeBook(stage: Stage): Stage {
     : stage
 }
 
-// 背景編集モードの間か（ステージが、ページの slide を背景として直している間）
-export const editingBackground = (stage: Pick<Stage, "edits">): boolean => stage.edits === "slide"
+// 背景編集モードの間か（ステージが、ページの slide を背景として直しているか、バインダ背景を直している間）
+export const editingBackground = (stage: Pick<Stage, "edits">): boolean => stage.edits !== "items"
 
-// 背景編集モードに入る（背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
+// ステージが今直しているページの id: バインダ背景を直している間は、開いているページのバインダのバインダ背景のページ、ほかは開いているページ
+// （ページを開いていない・バインダ背景が無ければ NO_PAGE）。直す物を名指す所（コマンドの宛先と許可スコープ・描く所）は、これで決める
+export function editedPageId(stage: Pick<Stage, "opened" | "edits">, folders: Folders): string {
+  const page = shownPageId(stage.opened)
+  if (stage.edits !== "binder-background" || page === NO_PAGE) return page
+  return binderBackgroundIdOf(folders, page) ?? NO_PAGE
+}
+
+// 背景編集モードに入る（背景を持つタイプか、バインダ背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
 export function startBackground(catalog: CoreCatalog, stage: Stage): Stage {
   const o = openedPage(stage.opened)
   if (o === NO_PAGE || previewing(stage) || editingBackground(stage)) return stage
   const type = catalog.pageTypes.get(o.type)
-  if (!type || !slideIsBackground(type)) return stage
-  return leave({ ...stage, edits: "slide" })
+  if (type && slideIsBackground(type)) return leave({ ...stage, edits: "slide" })
+  if (hasBinderBackground(type)) return leave({ ...stage, edits: "binder-background" })
+  return stage
 }
 
 // 背景編集モードを終える（置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる）

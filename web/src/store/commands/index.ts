@@ -20,7 +20,7 @@ import { splitId } from "../../core/names"
 import { openedAnswer } from "../../core/perform-permit"
 import { permittedIn } from "../../core/perform-world"
 import { readerOf, SOURCE, sourceOf, type WithSource } from "../../core/record-source"
-import { openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
+import { editedPageId, openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
 import { NO_TOOL, NO_TOOL_SET, screenActionsUsable } from "../../core/tools"
 import {
   currentScreen,
@@ -200,6 +200,7 @@ export function commandContext(
   const workspace = workspaceOf(state.window, stageId)
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
   const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command, reads)
+  const edited = editedPageId(stage, called.folders)
   return withUnreadableItems(
     withScreenFrame(
       withWorkspace(
@@ -209,6 +210,7 @@ export function commandContext(
           book,
           outsideBinder: (entry?.kind === "binder" && shownOutsideBinder(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
+          editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
           history: (entry && state.history[entry.id]) || NO_HISTORY,
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
           windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind),

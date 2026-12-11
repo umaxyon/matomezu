@@ -3,7 +3,7 @@
 // ステップ（steps）は見る順に並べ、最初に値のあったステップで決まる（決まった後のステップも並べる）。ステップの出どころは文ではなくデータで返す
 
 import { type Actor, canAct, isUser, isVisitor } from "./actor"
-import { findBinder, findPage, foundPage, NO_BINDER, NO_PAGE, pagesOf } from "./book"
+import { allPagesOf, findBinder, findPage, foundPage, NO_BINDER, NO_PAGE } from "./book"
 import { bookAnnotationAllowed } from "./book-annotation"
 import type { ActionId, SubjectId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
@@ -266,7 +266,7 @@ function typesAt(
         .map(id => foundPage(findPage(book, id))?.type ?? typeOfBinder(book, id))
         .map(type => (type !== undefined && catalog.pageTypes.has(type) ? type : undefined)),
     )
-  const pages = pagesOf(book)
+  const pages = allPagesOf(book)
   if (where?.page !== undefined) return every(pages.filter(p => p.id === where.page).map(p => p.type))
   if (where?.ids !== undefined)
     return every(

@@ -9,6 +9,7 @@ import {
   type AnyEntryRef,
   type BackyardEntry,
   backyardIdOf,
+  containedRefsOf,
   type Folder,
   type Folders,
   HOME_ID,
@@ -115,7 +116,8 @@ export function rowsWithin(folders: Folders, entry: string): { pages: string[]; 
     if (passed.has(id)) return
     passed.add(id)
     out.folders.push(id)
-    for (const r of folders[id]?.lineup ?? []) {
+    const folder = folders[id]
+    for (const r of folder ? containedRefsOf(folder) : []) {
       if (r.kind === "page") out.pages.push(r.id)
       else walk(r.id)
     }

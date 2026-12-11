@@ -88,6 +88,7 @@ import {
   LIBRARY_FOUND_PICKED,
   LIBRARY_KEY_SCOPE,
   LIBRARY_KEYS,
+  LIBRARY_LIST_KEPT,
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
   LIBRARY_OPEN,
@@ -376,6 +377,8 @@ import {
   BACKGROUND_HIDE_CONTENT,
   BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
+  BINDER_BACKGROUND_LAID,
+  BINDER_BACKGROUND_LAY_SET,
   type CONTENT_HIDDEN,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
@@ -494,10 +497,13 @@ export {
   backyardBookIn,
   backyardEntryIn,
   backyardPageMetasIn,
+  type EntryStanding,
+  entryStandingOf,
   freePageTitleIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
   NO_SYSTEM_FOLDER,
+  NOT_IN_LIBRARY,
   NOT_TITLED,
   type ShownChildRow,
   type ShownRow,
@@ -772,6 +778,7 @@ export {
   pageTextOf,
 } from "./search"
 export { NO_AVATAR } from "./settings"
+export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
@@ -973,6 +980,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
       BACKGROUND_PRINT,
+      BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
       USER_NAME,
@@ -1097,6 +1105,7 @@ export const BASE = defineBuiltin(
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
       BACKGROUND_PRINT_SET,
+      BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
       TOOL_PICKER,
@@ -1226,6 +1235,7 @@ export const BASE = defineBuiltin(
       LIBRARY_COLUMNS,
       LIBRARY_UNFOLDED,
       LIBRARY_QUERY,
+      LIBRARY_LIST_KEPT,
       LIBRARY_TREE_WIDTH,
       LIBRARY_FOLLOW_OFF,
       UNREADABLE_NOTICE_CLOSED,
@@ -1289,6 +1299,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
     "@matomezu/base:background-print": typeof BACKGROUND_PRINT
+    "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME
@@ -1568,6 +1579,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
     "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
+    "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
     "@matomezu/base:tool-picker": typeof TOOL_PICKER
@@ -1644,6 +1656,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-columns": typeof LIBRARY_COLUMNS
     "@matomezu/base:library-unfolded": typeof LIBRARY_UNFOLDED
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
+    "@matomezu/base:library-list-kept": typeof LIBRARY_LIST_KEPT
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
     "@matomezu/base:library-follow-off": typeof LIBRARY_FOLLOW_OFF
     "@matomezu/base:revealing": typeof REVEALING_STATE

@@ -203,3 +203,50 @@ test("複製は、拡大率を持つ形を同じ拡大率と大きさで貼る�
   const copied = (slide(store) as unknown as (typeof rounded)[]).find(s => s.id !== "r")
   expect(copied).toMatchObject({ w: 345.6, h: 144, scale: 3.6 })
 })
+
+test("字の無い番号の丸は、貼っても複製しても空のまま（置くときと違い、次の番号を入れない）", () => {
+  const circle = (id: string, caption: string, x: number) => ({
+    id,
+    item: "@matomezu/shape:shape-number-circle",
+    x,
+    y: 20,
+    w: 76.8,
+    h: 76.8,
+    scale: 2.4,
+    props: { caption, captionAlign: "center" },
+  })
+  for (const id of ["slide-paste-at", "slide-duplicate"]) {
+    const book = testBook("b1", "スライド", [
+      testBinder(
+        "b1-slides",
+        "スライド",
+        SLIDE,
+        withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), [
+          circle("n3", "3", 10) as never,
+          circle("e", "", 200) as never,
+        ]),
+      ),
+    ])
+    const store = newStore({ books: [book] })
+    store.actions.select("s1", ["e"])
+    command(store, "slide-copy")
+    expect(command(store, id)).toBe(true)
+    expect(
+      slide(store)
+        .slice(2)
+        .map(s => s.props),
+    ).toEqual([{ caption: "", captionAlign: "center" }])
+  }
+})
+
+test("写しの中に合わない形が 1 つでもあれば、前の形も置かずにトーストで知らせる", () => {
+  const store = ready()
+  store.actions.select("s1", ["a"])
+  command(store, "slide-copy")
+  const clip = windowClip(store) as SlideClip
+  const bad = { ...shape("x", TEXT, 0, 0), props: { text: 1 } }
+  setWindowClip(store, "@matomezu/slide:clip", { shapes: [...clip.shapes, bad] })
+  command(store, "slide-paste-at")
+  expect(slide(store)).toHaveLength(2)
+  expect(store.state.getState().toasts).toHaveLength(1)
+})

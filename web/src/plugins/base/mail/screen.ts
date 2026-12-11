@@ -29,8 +29,6 @@ import { MAIL } from "./subject"
 export const MAILBOX_SCREEN = kit.defineScreen({
   id: "mailbox-screen",
   title: "Mailbox",
-  aiDescription:
-    "The user's mailbox alone: the inbox (the mail that came, newest first, in a tab for each inbox section: questions, mail from AIs and from people, and the sections other plugins add) and the outbox (the letters the user wrote to people) on the left and the picked mail or letter on the right, with buttons that open the place it points at. Below a book screen, the place opens in that book screen's current stage, and the mailbox stays open. Over the whole window, it opens in a book screen of its own.",
   props: z.strictObject({}),
   maxOpen: 1,
   // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）

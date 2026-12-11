@@ -19,6 +19,8 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:entry-remove",
     "@matomezu/base:library-reference-add",
     "@matomezu/base:library-reference-remove",
+    "@matomezu/favorites:favorite-add",
+    "@matomezu/favorites:favorite-remove",
     "@matomezu/base:print-preview-update",
     "@matomezu/base:page-create",
     "@matomezu/base:page-create-over",
@@ -65,8 +67,6 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "screen",
   title: "Control center",
-  aiDescription:
-    "The control center: the user's one entry that is not a book (the user panel, the workrooms and participants, and a content area that shows the projects, the library or the mailbox).",
   props: z.strictObject({}),
   atStart: true,
   wideSearchToggle: true,

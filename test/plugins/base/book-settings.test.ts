@@ -114,6 +114,7 @@ test("AI に見せるページの settings の形は、ページのタイプの�
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/slide-page:slide-print",
+      "@matomezu/base:binder-background-laid",
     ],
     "@matomezu/tree:tree": [
       "@matomezu/base:page-theme",

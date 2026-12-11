@@ -5,6 +5,7 @@ import {
   SLIDE_ALIGN,
   SLIDE_DISTRIBUTE,
   SLIDE_MOVE,
+  SLIDE_PASTE,
   SLIDE_PLACE,
   SLIDE_REMOVE,
   SLIDE_REORDER,
@@ -75,6 +76,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
     enumValues: [...PATTERN_VALUES],
     actions: [
       SLIDE_PLACE,
+      SLIDE_PASTE,
       SLIDE_MOVE,
       SLIDE_RESIZE,
       SLIDE_UPDATE,
@@ -142,6 +144,7 @@ declare module "../../../core/catalog" {
   }
   interface ActionTable {
     "@matomezu/slide:slide-place": typeof SLIDE_PLACE
+    "@matomezu/slide:slide-paste": typeof SLIDE_PASTE
     "@matomezu/slide:slide-move": typeof SLIDE_MOVE
     "@matomezu/slide:slide-resize": typeof SLIDE_RESIZE
     "@matomezu/slide:slide-update": typeof SLIDE_UPDATE

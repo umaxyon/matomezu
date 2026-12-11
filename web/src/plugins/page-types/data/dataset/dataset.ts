@@ -107,7 +107,7 @@ export const DATASET = kit.definePageType({
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: DATASET_PRESENTATION.id,
   tools: "@matomezu/base:select-bird",
-  // 格子の見た目: 罫・見出しの行の地・偶数の行の地。既定はページのテーマの土台の色なので、テーマ（明暗も）に付いて変わる
+  // 既存のテーマが参照できるよう、以前の格子のテーマキーを残す。編集画面の色は全体設定のスキンに従う
   tokens: [
     { id: "dataset-line", fallback: "line" },
     { id: "dataset-head-fill", fallback: "surface" },

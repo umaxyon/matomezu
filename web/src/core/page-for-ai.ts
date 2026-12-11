@@ -11,10 +11,26 @@ export function pageShownToAi(catalog: CoreCatalog, page: unknown): unknown {
   if (!type || !Array.isArray(body.slide) || body.slide.length === 0 || !slideIsBackground(type)) return page
   if (!readablePage(catalog, body, true)) return page
   const { slide, ...rest } = body
-  const texts = slide.flatMap(s => {
+  return { ...rest, background: { texts: slideTexts(catalog, slide) } }
+}
+
+// 形の並び slide の、形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順。名前の無い形は飛ばす）
+function slideTexts(catalog: CoreCatalog, slide: readonly { id: string; item: string }[]): string[] {
+  return slide.flatMap(s => {
     const def = catalog.items.get(s.item)
     const text = def?.kind === "shape" ? def.labelOf?.(s as never, s.id) : undefined
     return text ? [text] : []
   })
-  return { ...rest, background: { texts } }
+}
+
+// AI に見せるバインダ背景のページ page（read_book のバインダの background）: id と、形の数と、形が持つ名前だけ（形の図形の情報は見せない）。読めないページは null
+export function binderBackgroundShownToAi(
+  catalog: CoreCatalog,
+  page: unknown,
+): { id: string; shapes: number; texts: string[] } | null {
+  if (typeof page !== "object" || page === null) return null
+  const read = readablePage(catalog, page, true) as { id: string; slide?: { id: string; item: string }[] } | undefined
+  if (!read) return null
+  const slide = Array.isArray(read.slide) ? read.slide : []
+  return { id: read.id, shapes: slide.length, texts: slideTexts(catalog, slide) }
 }

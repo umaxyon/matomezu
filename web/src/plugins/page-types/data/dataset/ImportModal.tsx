@@ -3,7 +3,7 @@
 // 数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（あれば取り込めない）
 import { type ClipboardEvent, useRef, useState } from "react"
 import { useMessages } from "../../../../plugin-api/ui"
-import { ModalForm, OneLineText, Problem, TextField } from "../../../base/ui"
+import { ActionButton, controlClass, ModalForm, OneLineText, Problem, TextField } from "../../../base/ui"
 import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
@@ -91,7 +91,7 @@ export function ImportModal({
       width={720}
     >
       <TextField
-        className={styles.pasteTarget}
+        className={`${controlClass} ${styles.pasteTarget}`}
         aria-label={t("Paste a table here (Ctrl+V)")}
         placeholder={t("Paste a table here (Ctrl+V)")}
         value=""
@@ -110,9 +110,7 @@ export function ImportModal({
           />
           {t("First row is column names")}
         </label>
-        <button type="button" className={styles.add} onClick={() => file.current?.click()}>
-          {t("Choose a file…")}
-        </button>
+        <ActionButton onClick={() => file.current?.click()}>{t("Choose a file…")}</ActionButton>
         <input
           ref={file}
           type="file"

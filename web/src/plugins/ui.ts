@@ -3,6 +3,7 @@ import { defineLayout, type LayoutDef } from "../plugin-api/ui"
 import { BASE_UI } from "./base/ui"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
+import { FAVORITES_UI } from "./favorites/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
 import { LINE_UI } from "./items/line/ui"
@@ -56,6 +57,7 @@ export const BUILTIN_UI = [
   NETWORK_UI,
   EMOJI_UI,
   TOUR_UI,
+  FAVORITES_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
@@ -156,6 +158,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
       "@matomezu/base:background-print-control",
+      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
       "@matomezu/base:mailbox-button",
     ],
@@ -170,7 +173,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
     ],
-    "@matomezu/base:system-folder-view": ["@matomezu/base:scrap-tray-view", "@matomezu/base:examples-view"],
+    "@matomezu/base:system-folder-view": [
+      "@matomezu/base:scrap-tray-view",
+      "@matomezu/base:examples-view",
+      "@matomezu/favorites:favorites-view",
+    ],
     "@matomezu/base:mail-actions": [
       "@matomezu/base:proposal-actions",
       "@matomezu/base:close-request-actions",
@@ -274,7 +281,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/paper:paper-delete",
     ],
-    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切って複製・参照を置く、区切って削除、区切ってプラグインが足した行（画像）
+    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切って複製・参照を置く、区切ってお気に入り、区切って削除、区切ってプラグインが足した行（画像）
     "@matomezu/base:library-entry-context": [
       "@matomezu/base:library-entry-open",
       "@matomezu/base:library-entry-open-split",
@@ -290,6 +297,9 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/base:library-entry-duplicate",
       "@matomezu/base:library-reference-place",
+      "-",
+      "@matomezu/favorites:favorite-add-of",
+      "@matomezu/favorites:favorite-remove-of",
       "-",
       "@matomezu/base:library-entry-trash",
       "@matomezu/base:library-entry-remove",
@@ -318,11 +328,17 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:background-edit",
       "@matomezu/base:page-settings-of",
       "-",
+      "@matomezu/favorites:favorite-add-of",
+      "@matomezu/favorites:favorite-remove-of",
+      "-",
       "@matomezu/base:page-delete",
     ],
     "@matomezu/base:binder-context": [
       "@matomezu/base:binder-settings",
       "@matomezu/base:binder-duplicate",
+      "-",
+      "@matomezu/favorites:favorite-add-of",
+      "@matomezu/favorites:favorite-remove-of",
       "-",
       "@matomezu/base:binder-delete",
     ],
@@ -333,6 +349,9 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:scrap-cut",
       "@matomezu/base:background-edit",
       "@matomezu/base:page-settings-of",
+      "-",
+      "@matomezu/favorites:favorite-add-of",
+      "@matomezu/favorites:favorite-remove-of",
       "-",
       "@matomezu/base:page-delete",
     ],
