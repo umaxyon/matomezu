@@ -13,6 +13,7 @@ import {
   NO_RECORD,
   type RecordReader,
 } from "../../../plugin-api"
+import { WORKROOM } from "../../base"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { type Hit, hitsOf, type Known } from "./match"
@@ -29,14 +30,9 @@ declare module "../../../core/catalog" {
 // プロジェクトのチケット（taskboard の種類。id で名指す）
 export const TICKET_SUBJECT = "@matomezu/taskboard:ticket" satisfies SubjectId
 
-// ワークルーム（base の種類。id で名指す）のレコードのうち、ここで読む所
-export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
-const RoomSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  work: z.object({ subject: z.string(), id: z.string() }).optional(), // 今の作業
-})
-export const roomIn = (record: unknown) => RoomSchema.safeParse(record).data
+// ワークルーム（base の種類）と、そのレコード（形が合わなければ undefined）
+export const WORKROOM_SUBJECT = WORKROOM.id
+export const roomIn = (record: unknown) => WORKROOM.record.safeParse(record).data
 
 const TERM_VALUE = z.strictObject({
   term: z.string().trim().min(1),
