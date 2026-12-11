@@ -1,7 +1,7 @@
 // 書庫の画面で行をドラッグしている間の、ツリーや中身の一覧のスクロール: ポインタの下のスクロールする範囲の、見えている所の上か下の端の帯へ寄せている間、
 // その向きへスクロールし続ける（utils の edgeScroller）。
 // 範囲の上や下へはみ出しても（ツリーの上の検索の入力など）、左右がその範囲の中なら、前に下に居た範囲を一番速くスクロールする
-import { EDGES_SHOWN, edgeScroller } from "../utils/edge-scroll"
+import { EDGES_SHOWN, edgeScroller, NO_SCROLLER } from "../utils/edge-scroll"
 
 // root の中の、el から上へたどって最初の、縦にスクロールできる要素
 function scrollerOf(root: HTMLElement, el: Element | null): HTMLElement | null {
@@ -24,7 +24,7 @@ export function libraryEdgeScroller(root: HTMLElement) {
     }
     return area
   }
-  const scroller = edgeScroller(areaAt, EDGES_SHOWN)
+  const scroller = edgeScroller((x, y) => areaAt(x, y) ?? NO_SCROLLER, EDGES_SHOWN)
   return {
     follow: scroller.follow,
     stop() {
