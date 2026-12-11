@@ -1,6 +1,7 @@
 // 模様（slide-pattern）: 組み込みの値は描き方の形に合い、描ける。描き方ごとに効く項目（密度・起点の隅）。知らない模様は枠だけを描く
 import { afterEach, expect, test } from "bun:test"
 import { cleanup } from "@testing-library/react"
+import { handlePointsOf, KEEP_FRAME, movedHandleProps } from "../../../../web/src/plugins/items/slide/item-rules"
 import {
   type Corner,
   PATTERN,
@@ -11,13 +12,7 @@ import {
   spacingHandleOf,
   spacingMovedTo,
 } from "../../../../web/src/plugins/items/slide/pattern"
-import {
-  GRADIENT_FROM,
-  GRADIENT_TO,
-  handlePointsOf,
-  KEEP_FRAME,
-  movedHandleProps,
-} from "../../../../web/src/plugins/items/slide/slide"
+import { GRADIENT_FROM, GRADIENT_TO } from "../../../../web/src/plugins/items/slide/slide"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { renderScreen } from "../../../screen"
 import { CORE_CATALOG } from "../../../support"
