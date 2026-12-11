@@ -81,7 +81,7 @@ test("枠の外の右のつまみを右へ引くと星が増え、左へ引く�
   const stars = item.getByRole("img", { name: /^星 \d+ 個中/ })
   await pressStar(page, stars, 4)
   await expect(stars).toHaveAccessibleName("星 5 個中 4")
-  const grip = item.locator('[data-grip="max"]')
+  const grip = page.locator('[data-grip="max"]') // 項目の右に立つスタンドの中
   const drag = async (dx: number) => {
     const g = (await grip.boundingBox())!
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
