@@ -1,4 +1,4 @@
-/* 線を引く〇: 押せる所は 20px、見える〇は 10px。中心を辺の真ん中（つなぎ口で縮めた範囲の辺。--port-inset・--port-inset-y）から 10px 外に置く（connect.ts の PORT_OUT）（どれも画面の上の大きさ。紙の倍率で打ち消す） */
+/* 線を引く〇: 押せる所は 20px、見える〇は 10px。中心を辺の真ん中（つながる範囲の辺。形の四角の四辺からの空き --port-l・--port-t・--port-r・--port-b）から 10px 外に置く（connect.ts の PORT_OUT）（どれも画面の上の大きさ。紙の倍率で打ち消す） */
 .port {
   --s: calc(1 / var(--paper-zoom, 1));
   position: absolute;
@@ -9,21 +9,25 @@
   touch-action: none;
   transform: translate(-50%, -50%) scale(var(--s));
 }
+.port {
+  --mid-x: calc((100% + var(--port-l, 0px) - var(--port-r, 0px)) / 2);
+  --mid-y: calc((100% + var(--port-t, 0px) - var(--port-b, 0px)) / 2);
+}
 .port[data-port="t"] {
-  left: 50%;
-  top: calc(var(--port-inset-y, 0px) - 10px * var(--s));
+  left: var(--mid-x);
+  top: calc(var(--port-t, 0px) - 10px * var(--s));
 }
 .port[data-port="r"] {
-  left: calc(100% - var(--port-inset, 0px) + 10px * var(--s));
-  top: 50%;
+  left: calc(100% - var(--port-r, 0px) + 10px * var(--s));
+  top: var(--mid-y);
 }
 .port[data-port="b"] {
-  left: 50%;
-  top: calc(100% - var(--port-inset-y, 0px) + 10px * var(--s));
+  left: var(--mid-x);
+  top: calc(100% - var(--port-b, 0px) + 10px * var(--s));
 }
 .port[data-port="l"] {
-  left: calc(var(--port-inset, 0px) - 10px * var(--s));
-  top: 50%;
+  left: calc(var(--port-l, 0px) - 10px * var(--s));
+  top: var(--mid-y);
 }
 .port::after {
   content: "";

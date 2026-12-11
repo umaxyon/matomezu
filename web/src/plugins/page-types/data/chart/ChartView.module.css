@@ -33,13 +33,28 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-/* 点と扇: 地の色の 2px の輪と隙間 */
+/* レーダーの目盛りの多角形 */
+.ring {
+  fill: none;
+  stroke: var(--data-grid);
+  stroke-width: 1;
+}
+/* レーダーの多角形: 系列の色の線と薄い塗り */
+.area {
+  pointer-events: none;
+  fill-opacity: 0.2;
+  stroke-width: var(--data-line-width);
+  stroke-linejoin: round;
+}
+/* 点・扇・レーダーの頂点: 地の色の 2px の輪と隙間 */
 .dot,
+.vertex,
 .slice {
   stroke: var(--data-fill);
   stroke-width: 2;
 }
-.dot {
+.dot,
+.vertex {
   r: var(--data-dot-size);
 }
 /* 理由（軸が足りないなど）: 真ん中に */
@@ -122,7 +137,8 @@
   .svg[data-motion] .line,
   .svg[data-motion] .dot,
   .svg[data-motion] [data-slices],
-  .svg[data-motion] [data-sweep] {
+  .svg[data-motion] [data-sweep],
+  .svg[data-motion] [data-area] {
     animation-duration: var(--motion-time);
     animation-timing-function: var(--data-motion-ease);
     animation-fill-mode: backwards;
@@ -165,6 +181,15 @@
     animation-name: pop;
   }
   .svg[data-pie-motion="fade"] [data-slices] {
+    animation-name: fade;
+  }
+  /* レーダー: 真ん中から広がる・浮かび上がる */
+  .svg[data-radar-motion="grow"] [data-area] {
+    transform-box: view-box;
+    transform-origin: var(--center);
+    animation-name: pop;
+  }
+  .svg[data-radar-motion="fade"] [data-area] {
     animation-name: fade;
   }
 }

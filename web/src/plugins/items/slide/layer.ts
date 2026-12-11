@@ -1,7 +1,22 @@
 // slide のレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
-import { NO_SIZE, placedSize, slideMinOf, slidePlaceSize, slideResized, stretchOf, writesSize } from "../../base"
+import {
+  CANNOT_RESIZE,
+  figureResizable,
+  NO_FIGURE,
+  NO_SIZE,
+  placedSize,
+  slideFigureOf,
+  slideFigureResized,
+  slideFigureStretchedBy,
+  slideMinOf,
+  slidePlaceSize,
+  slideResized,
+  slideScaleOf,
+  stretchOf,
+  writesSize,
+} from "../../base"
 import { withFrameFollowed } from "./frame-follow"
 import {
   handlePointsOf,
@@ -46,6 +61,7 @@ export interface Live {
   rotation?: number
   withContent?: boolean // 角を引いて、中身も拡大している
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
+  figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
 
 // アイテム item の一番小さい大きさ（幅と高さの大きい方。定義に無ければ MIN_SIZE）
@@ -138,6 +154,15 @@ export function shownShapes(
   return shapes.map(s => {
     if (shift?.ids.has(s.id)) return withFrameFollowed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
     if (!live || live.item !== s.id) return s
+    // ピクトの大きさを変えている形は、描く大きさを書き直す（描く形は外の大きさを w・h に持つ。rect.ts の sizedShapes）
+    if (live.figure) {
+      const sized = slideScaleOf(catalog, live.figure)
+      return withFrameFollowed(
+        catalog,
+        s,
+        sized === NO_SIZE ? live.figure : { ...live.figure, w: sized.outer.w, h: sized.outer.h },
+      )
+    }
     const props = shapeProps(s)
     const scaledSize =
       live.withContent && scalesText(catalog, s.item) && s.w
@@ -186,6 +211,8 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
         stretch: stretchOf(catalog, current.item),
         scaled: current.scale !== undefined,
+        // ピクトの大きさを変えられる形だけ、ピクトの角のつまみを出す
+        figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
       }
     : null
 }
@@ -227,6 +254,32 @@ export type Drag =
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
+  // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
+  | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
+
+// ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。
+// 動かした量は、形の角度を戻して拡大率で割る（ピクトの大きさは拡大率をかける前の大きさ）
+export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: "figure" }>, at: Point): PlacedShape {
+  const { shape, grip } = drag
+  const scale = shape.scale ?? 1
+  const turn = (-rotationOf(shape) * Math.PI) / 180
+  const dx = at.x - drag.start.x
+  const dy = at.y - drag.start.y
+  const by = {
+    x: (dx * Math.cos(turn) - dy * Math.sin(turn)) / scale,
+    y: (dx * Math.sin(turn) + dy * Math.cos(turn)) / scale,
+  }
+  const corner = { x: grip.left ? "left" : "right", y: grip.top ? "top" : "bottom" } as const
+  const size = slideFigureStretchedBy(catalog, shape, corner, by)
+  if (size === CANNOT_RESIZE) return shape
+  const next = slideFigureResized(
+    catalog,
+    shape,
+    { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
+    corner,
+  )
+  return next === CANNOT_RESIZE ? shape : next
+}
 
 // 押した所: 紙の上の点 at と、置こうとしている形を置き始める点 placeAt（大きさが項目で決まる形は、ポインタから左上へ離した所）、
 // 押したつまみ grip（大きさのつまみの Grip）・線の点の番号 point・回すつまみ rotate・アイテム item・複数を選んだ全体の縁 groupEdge（どれも押していなければ null か false）と、
@@ -236,6 +289,7 @@ export interface Press {
   at: Point
   placeAt: Point
   grip: Grip | null
+  figure: boolean // 押したつまみが、ピクトを持つ形のピクトの角
   point: number | null
   rotate: boolean
   item: string | null
@@ -268,6 +322,8 @@ export function dragOnPress(
     if (!can.put) return { drag: null }
     return { drag: { kind: "draw", pointer, item: scene.placing, start: press.placeAt } }
   }
+  if (press.grip && press.figure && selected && can.reshape)
+    return { drag: { kind: "figure", pointer, start: at, shape: selected, grip: press.grip } }
   if (press.grip && selected && can.reshape)
     return {
       drag: {

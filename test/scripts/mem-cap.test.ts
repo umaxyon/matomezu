@@ -54,9 +54,10 @@ test("テストの枠だけに、コアの 2/3 の CPU の上限を置く（1 �
 })
 
 test("記録の行から、使ったメモリの最大と上限で止められた数を読む", () => {
-  expect(capResult(`x\n${MEM_CAP_MARK} peak=1024MB oom_kill=1 max=4GB\n`)).toEqual({
+  expect(capResult(`x\n${MEM_CAP_MARK} peak=1024MB oom_kill=1 oom=1 max=4GB\n`)).toEqual({
     peakMB: 1024,
     oomKill: 1,
+    oom: 1,
     maxGB: 4,
   })
   expect(capResult("no mark")).toBeUndefined()
@@ -67,6 +68,7 @@ test.skipIf(!capUsable())("上限を超えたコマンドだけが止められ�
   const r = spawnSync(bin, args, { encoding: "utf8" })
   expect(r.status).not.toBe(0)
   expect(capResult(r.stderr)?.oomKill).toBeGreaterThan(0)
+  expect(capResult(r.stderr)?.oom).toBeGreaterThan(0)
   const [okBin = "", ...okArgs] = capped(["sh", "-c", "exit 3"], 1)
   const ok = spawnSync(okBin, okArgs, { encoding: "utf8" })
   expect(ok.status).toBe(3)

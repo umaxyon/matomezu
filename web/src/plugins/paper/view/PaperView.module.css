@@ -140,6 +140,30 @@
 .grip[data-grip="bottom-left"] {
   cursor: nesw-resize;
 }
+/* ピクトを持つ形: ピクトの四隅（ピクトの大きさ）を塗った四角で、枠の左右（テキスト最大幅）を白い取っ手で見せ、ピクトの周りに細い線を引く */
+.grip[data-figure] {
+  width: calc(8px / var(--paper-zoom, 1));
+  height: calc(8px / var(--paper-zoom, 1));
+  margin: calc(2px / var(--paper-zoom, 1)) 0 0 calc(2px / var(--paper-zoom, 1));
+  background: var(--skin-accent);
+}
+.grip[data-shown][data-grip="left"],
+.grip[data-shown][data-grip="right"] {
+  top: calc(50% - 7px / var(--paper-zoom, 1));
+  bottom: auto;
+  width: calc(10px / var(--paper-zoom, 1));
+  height: calc(14px / var(--paper-zoom, 1));
+  box-sizing: border-box;
+  border: calc(1.5px / var(--paper-zoom, 1)) solid var(--skin-accent);
+  border-radius: calc(2px / var(--paper-zoom, 1));
+  background: var(--skin-surface-raised);
+}
+.figureFrame {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(1px / var(--paper-zoom, 1)) solid var(--skin-accent);
+  pointer-events: none;
+}
 /* ビューの無いアイテムは枠だけ */
 .unknownItem {
   width: 100%;

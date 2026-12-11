@@ -7,7 +7,7 @@ import type { Side } from "./route-shape"
 
 interface PortsProps {
   sides: readonly Side[] // 〇を出す辺
-  inset: { x: number; y: number } // つながる範囲を左右（上下）から縮めた幅（左右の〇と上下の〇を、その分だけ内側に出す）
+  inset: { l: number; t: number; r: number; b: number } // つながる範囲の、形の四角の四辺からの空き（〇をつながる範囲の辺の真ん中に出す）
   active: boolean // 線を引いている間（出している〇は押した〇）
   onStart(e: PointerEvent<HTMLDivElement>, side: Side): void
   onPointerMove(e: PointerEvent<HTMLDivElement>): void
@@ -20,7 +20,14 @@ export function Ports({ sides, inset, active, onStart, ...handlers }: PortsProps
     <div
       key={side}
       className={styles.port}
-      style={{ "--port-inset": `${inset.x}px`, "--port-inset-y": `${inset.y}px` } as CSSProperties}
+      style={
+        {
+          "--port-l": `${inset.l}px`,
+          "--port-t": `${inset.t}px`,
+          "--port-r": `${inset.r}px`,
+          "--port-b": `${inset.b}px`,
+        } as CSSProperties
+      }
       data-port={side}
       data-on={active}
       onPointerDown={e => onStart(e, side)}

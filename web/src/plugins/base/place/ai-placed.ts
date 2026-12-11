@@ -4,18 +4,19 @@
 
 import { pagesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
-import { type ItemPage, slideOf } from "../../../core/placed"
+import { type ItemPage, slideOf, walkShapes } from "../../../core/placed"
 import type { Book } from "../../../core/schema/book"
-import { allRectsOf, NO_SIZE } from "./placed"
-import { slideScaleOf } from "./slide-scale"
+import { figureAt, NO_FIGURE, NO_SIZE, placedSize, shapeFigureOf } from "./placed"
+import { slideFigureOf, slideScaleOf } from "./slide-scale"
 
-// 形 1 つの、紙の上の左上と描いた大きさ
+// 形 1 つの、紙の上の左上と描いた大きさ。ピクトを持つ形は、ピクトの四角（紙の上）も
 export interface AiPlaced {
   id: string
   x: number
   y: number
   w: number
   h: number
+  figure?: { x: number; y: number; w: number; h: number }
 }
 
 // AI に見せるために読む、定義オブジェクトのメソッド（定義オブジェクトの拡張ポイントに書き足す）
@@ -27,14 +28,24 @@ declare module "../../../core/catalog" {
 }
 
 // 置いたアイテムの、描いた位置と大きさ（どの深さの形も。大きさの分からない形は入れない）
-export const itemAiPlaced = (catalog: CoreCatalog, page: ItemPage): AiPlaced[] =>
-  [...allRectsOf(catalog, page)].map(([id, r]) => ({ id, x: r.x, y: r.y, w: r.w, h: r.h }))
+export function itemAiPlaced(catalog: CoreCatalog, page: ItemPage): AiPlaced[] {
+  return walkShapes(page).flatMap(({ shape, at }) => {
+    const size = placedSize(catalog, shape)
+    if (size === NO_SIZE) return []
+    const figure = shapeFigureOf(catalog, shape)
+    const f = figure !== NO_FIGURE ? { figure: figureAt(figure.rect, at) } : {}
+    return [{ id: shape.id, ...at, ...size, ...f }]
+  })
+}
 
 // ページの slide の形の、描いた位置と大きさ（重ねの順に。大きさは slideScaleOf の外の大きさ。大きさの分からない形は入れない）
 export const slideAiPlaced = (catalog: CoreCatalog, page: ItemPage): AiPlaced[] =>
   slideOf(page).flatMap(s => {
     const sized = slideScaleOf(catalog, s)
-    return sized === NO_SIZE ? [] : [{ id: s.id, x: s.x, y: s.y, ...sized.outer }]
+    if (sized === NO_SIZE) return []
+    const figure = slideFigureOf(catalog, s)
+    const f = figure !== NO_FIGURE ? { figure: figureAt(figure, s) } : {}
+    return [{ id: s.id, x: s.x, y: s.y, ...sized.outer, ...f }]
   })
 
 // 描いた位置と大きさを答えない（ページのタイプのプレゼンテーションが aiPlaced を持たない）

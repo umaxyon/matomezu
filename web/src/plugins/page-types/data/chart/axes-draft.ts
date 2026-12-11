@@ -1,14 +1,18 @@
 // 編集のダイアログで選んでいる軸（下書き）: 列と行は、開いたときのデータセットの表の位置で持つ
 import type { Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
+import type { Badges } from "./badges"
 import { type ChartProps, type ChartViewKind, MAX_SERIES, type Series } from "./chart"
+
+// 系列の、列のほかの項目（描き方・数字のカードの単位と差）
+type SeriesLook = Omit<Series, "column">
 
 // 下書きの軸: 列と行は表の位置で持つ（選ぶ所が位置で並ぶため）。確定のときに、表の列と行の id に直す（axesByIds）
 export interface AxesDraft {
   view: ChartViewKind
   x: number | null
   values: number[] // 値の列（系列の順）
-  charts: (Series["chart"] | undefined)[] // 系列ごとの描き方（values と同じ順。ダイアログでは変えず、そのまま保つ）
+  looks: Record<number, SeriesLook> // 値の列ごとの、列のほかの項目（列の位置ごと。値から外しても、開いている間は残す）
   label: number | null // 散布図の点のラベル
   bar: ChartProps["bar"]
   sort: ChartProps["sort"]
@@ -16,6 +20,8 @@ export interface AxesDraft {
   crowd: ChartProps["crowd"]
   skip: ChartProps["skip"]
   picked: number[] // 項目の文字を出す行（skip が picked のとき。下書きの行の位置）
+  cardRow: number | null // 数字のカードに出す行（null なら最後の行）
+  badges: Record<number, Badges[string]> // 表のバッジ（列の位置ごと。セルの文字 → 文字の色）
 }
 
 // 項目の軸の下書き（表に無い列を名指す軸と、表に無い行は外す）
@@ -26,11 +32,12 @@ export function toAxesDraft(props: ChartProps, table: Table | undefined): AxesDr
     return i >= 0 ? i : null
   }
   const kept = props.series.filter(s => index(s.column) !== null)
+  const cardRow = table?.rows.findIndex(r => r.id === props.cardRow) ?? -1
   return {
     view: props.view,
     x: index(props.x),
     values: kept.map(s => index(s.column) as number),
-    charts: kept.map(s => s.chart),
+    looks: Object.fromEntries(kept.map(({ column, ...look }) => [index(column) as number, look])),
     label: index(props.label),
     bar: props.bar,
     sort: props.sort,
@@ -38,6 +45,13 @@ export function toAxesDraft(props: ChartProps, table: Table | undefined): AxesDr
     crowd: props.crowd,
     skip: props.skip,
     picked: (table?.rows ?? []).flatMap((r, i) => (rows.has(r.id) ? [i] : [])),
+    cardRow: cardRow >= 0 ? cardRow : null,
+    badges: Object.fromEntries(
+      Object.entries(props.badges ?? {}).flatMap(([id, colors]) => {
+        const i = index(id)
+        return i === null ? [] : [[i, colors]]
+      }),
+    ),
   }
 }
 
@@ -47,10 +61,12 @@ export const togglePicked = (a: AxesDraft, row: number): AxesDraft => ({
   picked: a.picked.includes(row) ? a.picked.filter(i => i !== row) : [...a.picked, row].sort((x, y) => x - y),
 })
 
-// 軸が見た目に足りているか（表なら軸は要らない。散布図の X と値は数の列）
+// 軸が見た目に足りているか（表なら軸は要らない。数字のカードは値だけ。散布図の X と値は数の列）
 export function axesOk(a: AxesDraft, d: Draft): boolean {
   if (a.view === "table") return true
   const isNumber = (i: number | null) => i !== null && d.columns[i]?.type === "number"
+  // 数字のカードは、項目の列が無くてよい
+  if (a.view === "card") return a.values.length > 0 && a.values.every(isNumber)
   if (a.x === null || a.values.length === 0 || !a.values.every(isNumber)) return false
   return a.view !== "scatter" || isNumber(a.x)
 }
@@ -60,9 +76,14 @@ export function axesOk(a: AxesDraft, d: Draft): boolean {
 export function axesProps(a: AxesDraft) {
   const one = a.view === "pie" || a.view === "scatter"
   const values = one ? a.values.slice(0, 1) : a.values
-  const series = values.map((column, j) => {
-    const chart = a.charts[j]
-    return { column, ...(chart ? { chart } : {}) }
+  const series = values.map(column => {
+    const { chart, unit, delta } = a.looks[column] ?? {}
+    return {
+      column,
+      ...(chart ? { chart } : {}),
+      ...(unit ? { unit } : {}),
+      ...(delta && delta !== "none" ? { delta } : {}),
+    }
   })
   return {
     view: a.view,
@@ -75,6 +96,8 @@ export function axesProps(a: AxesDraft) {
     crowd: a.crowd,
     skip: a.skip,
     picked: a.skip === "picked" ? a.picked : null,
+    cardRow: a.cardRow,
+    badges: Object.keys(a.badges).length > 0 ? a.badges : null,
   }
 }
 
@@ -95,7 +118,18 @@ export function axesByIds(p: ReturnType<typeof axesProps>, table: Table | undefi
     crowd: p.crowd,
     skip: p.skip,
     picked: p.picked === null ? null : p.picked.flatMap(i => table?.rows[i]?.id ?? []),
+    cardRow: p.cardRow === null ? null : (table?.rows[p.cardRow]?.id ?? null),
+    badges: badgesByIds(p.badges, table),
   }
+}
+
+// 列の位置ごとのバッジを、表 table の列の id ごとにする（無い列は外す。1 つも無ければ null で消す）
+function badgesByIds(badges: AxesDraft["badges"] | null, table: Table | undefined): Badges | null {
+  const byIds = Object.entries(badges ?? {}).flatMap(([i, colors]) => {
+    const id = table?.columns[Number(i)]?.id
+    return id === undefined ? [] : [[id, colors] as const]
+  })
+  return byIds.length > 0 ? Object.fromEntries(byIds) : null
 }
 
 // 値の列 col を足す・外す（足せば系列の最後に。系列は MAX_SERIES まで）
@@ -105,11 +139,10 @@ export function toggleValue(a: AxesDraft, col: number): AxesDraft {
     return {
       ...a,
       values: a.values.filter((_, j) => j !== at),
-      charts: a.charts.filter((_, j) => j !== at),
       sortBy: a.sortBy === col ? null : a.sortBy,
     }
   if (a.values.length >= MAX_SERIES) return a
-  return { ...a, values: [...a.values, col], charts: [...a.charts, undefined] }
+  return { ...a, values: [...a.values, col] }
 }
 
 // 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す
@@ -124,5 +157,5 @@ export function withView(a: AxesDraft, d: Draft, view: ChartViewKind): AxesDraft
   if (x === null) x = d.columns.length > 0 ? 0 : null
   if (a.values.length > 0) return { ...next, x }
   const value = numbers.find(i => i !== x)
-  return { ...next, x, values: value === undefined ? [] : [value], charts: value === undefined ? [] : [undefined] }
+  return { ...next, x, values: value === undefined ? [] : [value] }
 }

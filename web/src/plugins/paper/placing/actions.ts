@@ -3,10 +3,12 @@
 import { z } from "zod"
 import {
   type CoreCatalog,
+  type Declined,
   type Editing,
   findShape,
   NO_ITEM,
   PAGE_ITSELF,
+  type PlacedShape,
   type Point,
   replaceShape,
   type ShapeData,
@@ -17,8 +19,12 @@ import {
   allowedItems,
   allRectsOf,
   CANNOT_PLACE,
+  CANNOT_RESIZE,
   declined,
+  figureResizable,
+  figureResized,
   itemPropsArgsShape,
+  NO_FIGURE,
   NO_SHAPE_DEF,
   NO_SIZE,
   NO_TRUNCATED_FIX,
@@ -29,7 +35,9 @@ import {
   placeItem,
   removeItems,
   replaceAnywhere,
+  settledShape,
   shapeDefOf,
+  shapeFigureOf,
   shapePropsArgsShape,
   shapeThemeFits,
   sizedTo,
@@ -44,15 +52,12 @@ import { DIRS } from "./drag"
 import { MOVABLE_TOGETHER, movableOrDeclined, moveItems } from "./items"
 import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
 import { nests, subtreeOf } from "./reparent"
-import { settledShape } from "./settle"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
-// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければ、データに持つ大きさを sizeOf に写す（settle.ts）
 // - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
 //   その場で書く形は、ダブルクリックで編集のダイアログを開かない（書き始めは形のビューが決める。ダイアログは右クリックの「設定」から）
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
-    "@matomezu/paper:settle"?(item: D, before?: D): D
     "@matomezu/paper:in-place"?: { added: Exclude<Editing, "none"> }
   }
 }
@@ -332,8 +337,7 @@ export const ITEM_UPDATE = kit.defineAction({
           ? `the props would not fit ${now.item} (see actions for the item)`
           : `the theme in props is not one page type ${page.type} can use`,
       }
-    const def = shapeDefOf(ctx.catalog, parsed.item)
-    const item = def !== NO_SHAPE_DEF ? settledShape(def, parsed, now) : parsed
+    const item = settledShape(ctx.catalog, parsed, now)
     const wide = widenForCaption(ctx.catalog, page, now, item)
     // 広げて置けなければ、広げずに置く
     const widened = replaceAnywhere(ctx.catalog, page, wide, false)
@@ -352,7 +356,7 @@ export const ITEM_RESIZE = kit.defineAction({
   id: "item-resize",
   attach: ON_PAPER,
   aiDescription:
-    "Change the size of an item that can be resized: only w and h given change; x and y move its top-left too. An item whose height comes from its contents (such as a picture with its caption under it) changes only its width: its height follows the width, and h and y are ignored. An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. A child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption or first line, no lower than one line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
+    "Change the size of an item that can be resized: only w and h given change; x and y move its top-left too. An item whose height comes from its contents changes only its width: its height follows the width, and h and y are ignored. For a picture with its caption under it, w is the widest its caption may be (it wraps only past it): the item narrows to its caption and picture; figureW and figureH change the size of its picture (width and height apart), which stays in the middle: the item keeps its middle and its top (x and y move it). An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. A child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption or first line, no lower than one line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
   title: "Resize item",
   target: "page",
   args: z.strictObject({
@@ -361,6 +365,8 @@ export const ITEM_RESIZE = kit.defineAction({
     h: z.number().optional(),
     x: z.number().optional(),
     y: z.number().optional(),
+    figureW: z.number().optional(),
+    figureH: z.number().optional(),
   }),
   permissionScope: { item: "item" },
   // 文字の切れた形を、全部を出すのに要る大きさにする（base の、AI に見せる切れ）。高さが幅で決まる形は、幅だけを変える
@@ -381,7 +387,14 @@ export const ITEM_RESIZE = kit.defineAction({
     if (size === NO_SIZE) return { declined: `${args.item} has no size to change` }
     const stretch = stretchOf(ctx.catalog, now.item)
     const widthOnly = stretch === "width"
-    const moved = { ...now, x: args.x ?? now.x, y: widthOnly ? now.y : (args.y ?? now.y) }
+    // ピクトを持つ形は、先にピクトの大きさを変える（枠の真ん中と上を保つ）
+    const figured = figureArgs(ctx.catalog, now, args)
+    if (isDeclined(figured)) return figured
+    const moved = {
+      ...figured,
+      x: args.x ?? figured.x,
+      y: widthOnly && figured === now ? now.y : (args.y ?? figured.y),
+    }
     const wanted = { w: args.w ?? size.w, h: widthOnly || stretch === "ratio" ? size.h : (args.h ?? size.h) }
     const resized = placedOrDeclined(ctx.catalog, sizedTo(ctx.catalog, moved, wanted))
     const def = shapeDefOf(ctx.catalog, now.item)
@@ -403,6 +416,21 @@ export const ITEM_RESIZE = kit.defineAction({
       : { declined: "it does not fit on the paper at that size, even shrinking the items it pushes" }
   },
 })
+
+// 大きさを変えるアクションの、ピクトの大きさ（figureW・figureH）を変えた形（渡していなければ now のまま）。ピクトの大きさを変えられない形なら断る
+function figureArgs(
+  catalog: CoreCatalog,
+  now: PlacedShape,
+  args: { item: string; figureW?: number | undefined; figureH?: number | undefined },
+): PlacedShape | Declined {
+  if (args.figureW === undefined && args.figureH === undefined) return now
+  const figure = shapeFigureOf(catalog, now)
+  if (figure === NO_FIGURE || !figureResizable(catalog, now))
+    return declined(`${now.item} has no picture whose size can change: give w and h`)
+  const fig = figure.rect
+  const next = figureResized(catalog, now, { w: args.figureW ?? fig.w, h: args.figureH ?? fig.h })
+  return next === CANNOT_RESIZE ? declined(`${now.item} has no picture whose size can change: give w and h`) : next
+}
 
 // アイテムを消す（どの深さの子の形も。形は子孫ごと消える）。無いアイテムを含むなら断る
 export const ITEM_REMOVE = kit.defineAction({

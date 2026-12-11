@@ -1,0 +1,68 @@
+/* 注意書き: 左の帯（4px）と、帯の色を薄めた塗り。寸法は notice-size.ts の NOTICE_LOOK と同じ値にする */
+.notice {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-left: 4px solid var(--notice-band);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--notice-band) 10%, var(--theme-paper));
+  color: var(--notice-text);
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "kern" 0,
+    "liga" 0,
+    "palt" 0;
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
+}
+/* 帯と余白の内側（題と本文はこの左上から置く） */
+.inner {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  bottom: 8px;
+  left: 10px;
+}
+/* 題の行: 絵と、太字の題（文字の色） */
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+  color: var(--notice-band);
+  font-weight: 700;
+}
+.caption {
+  min-width: 0;
+}
+/* 題の無い注意書きの、本文の頭の絵 */
+.headMark {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  display: flex;
+}
+/* 文字の色の絵: 帯の色の丸に、白い線の印 */
+.mark {
+  flex: none;
+}
+.mark circle {
+  fill: var(--notice-band);
+}
+.mark path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.body {
+  position: absolute;
+  right: 0;
+  white-space: pre;
+}

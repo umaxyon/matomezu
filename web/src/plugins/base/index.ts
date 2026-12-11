@@ -481,7 +481,19 @@ export {
   type SheetReply,
   sheetTakesAnswers,
 } from "./answer-sheet"
-export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
+export {
+  ART_LOOK,
+  type ArtProps,
+  defineArt,
+  type FigureLayout,
+  FigureSizeSchema,
+  figureLayout,
+  figureSized,
+  minWrap,
+  type Picture,
+  type PictureElement,
+  type PicturePart,
+} from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
@@ -692,6 +704,9 @@ export {
   endOwners,
   evenGap,
   extentOf,
+  figureResizable,
+  figureResized,
+  figureStretchedBy,
   followConnectors,
   frameAround,
   frameOf,
@@ -712,6 +727,7 @@ export {
   NEST_PADDING,
   NO_AI_PLACED,
   NO_EXTENT,
+  NO_FIGURE,
   NO_FRAME,
   NO_GROW,
   NO_SHAPE_DEF,
@@ -740,19 +756,25 @@ export {
   STRETCH_BOTH,
   segmentThroughRect,
   settleChildren,
+  settledShape,
   shapeDefOf,
   shapeDialogsOf,
+  shapeFigureOf,
   shapePropsArgsShape,
   shapeThemeFits,
   sheetAt,
   shownRects,
   sizedTo,
   slideAiPlaced,
+  slideFigureOf,
+  slideFigureResized,
+  slideFigureStretchedBy,
   slideMinOf,
   slideOffsetOf,
   slidePlaceSize,
   slideResized,
   slideScaleOf,
+  slideSettled,
   slideTooSmall,
   startPropsOf,
   stretchOf,
@@ -785,6 +807,7 @@ export {
   scrapSize,
   wholeScrapOf,
 } from "./scrap"
+export { keepPoint, type SurfaceLayout } from "./scroll-surface"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export {
   type ItemSearchDef,
@@ -874,6 +897,7 @@ export {
   textAssistCommand,
   textColorId,
   textColorRef,
+  textColorVarName,
   textNew,
   textPatch,
   textProps,
@@ -896,6 +920,7 @@ export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
 export { BELOW_CALLER, SCREEN_TOGGLE } from "./window"
+export { isZoomWheel, nextZoomStep, wheelScale } from "./zoom"
 
 export const BASE = defineBuiltin(
   kit.plugin({

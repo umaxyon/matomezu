@@ -15,6 +15,14 @@ export function useTextColors(): ReadonlyMap<string, string> | null {
   return useMemo(() => (page === NO_PAGE ? null : textColorsOf(catalog, page, viewer)), [catalog, page, viewer])
 }
 
+// 文字の色 id の、描いているページで効いている色（ページを描いていなければ文字の色の定義の色。知らない id なら字の色）。
+// ダイアログの見本など、ページの CSS の変数が届かない所で塗るとき
+export function useTextColorHex(): (id: string) => string {
+  const catalog = useCatalog().core
+  const colors = useTextColors()
+  return id => colors?.get(id) ?? catalog.textColors.get(id)?.color ?? "currentColor"
+}
+
 // 描いているページのマーカーの色（ページのテーマで決める）。ページを描いていなければ null
 export function useMarkerColor(): string | null {
   const catalog = useCatalog().core

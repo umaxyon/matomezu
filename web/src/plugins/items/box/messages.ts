@@ -1,4 +1,4 @@
-// 箱の文言
+// 箱と注意書きの文言
 import { defineMessages } from "../../../plugin-api"
 
 export const BOX_MESSAGES = defineMessages({
@@ -31,4 +31,10 @@ export const BOX_MESSAGES = defineMessages({
   "Previous block": { en: "Previous block", ja: "前のブロック" },
   "Box writing in place": { en: "Box writing in place", ja: "箱のその場の編集" },
   "Delete blocks": { en: "Delete blocks", ja: "選んだブロックを削除" },
+  Notice: { en: "Notice", ja: "注意書き" },
+  "Edit notice": { en: "Edit notice", ja: "注意書きの編集" },
+  Kind: { en: "Kind", ja: "種類" },
+  "No color": { en: "No color", ja: "色なし" },
+  Title: { en: "Title", ja: "題" },
+  Body: { en: "Body", ja: "本文" },
 })
