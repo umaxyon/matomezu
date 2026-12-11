@@ -22,7 +22,7 @@ import {
 } from "./answer-sheet"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
-import { BOOK_UPDATE, PRINT_SETTING_CHECK } from "./book-settings"
+import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
@@ -1059,6 +1059,7 @@ export const BASE = defineBuiltin(
       CLOSE_WORK_CHECK,
       PRINT_PREVIEW_SETTING_CHECK,
       PRINT_SETTING_CHECK,
+      TYPE_SETTING_LINES_CHECK,
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_MARKER_COLOR_CHECK,

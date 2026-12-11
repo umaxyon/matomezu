@@ -13,6 +13,30 @@ export function SettingLinePlace({ mode, children }: { mode: SettingLineMode; ch
   return <Mode.Provider value={mode}>{children}</Mode.Provider>
 }
 
+// 項目のコンポーネント controls を 1 行に並べる（基本設定・タイプの設定のダイアログ）: 1 つなら項目の名前の行、2 つからは label の行に、
+// 1 つめは入力だけ、2 つめからは小さな名前を添えて。help は行の名前の後ろの「？」（2 つからのとき。1 つなら項目が自分の help を出す）
+export function SettingLineGroup({
+  label,
+  help,
+  controls,
+}: {
+  label: string
+  help?: string | typeof NO_HELP
+  controls: readonly ReactNode[]
+}) {
+  if (controls.length < 2) return <SettingLinePlace mode="line">{controls}</SettingLinePlace>
+  return (
+    <Line label={label} help={help}>
+      {controls.map((c, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 並びは項目の定義の順で変わらない
+        <SettingLinePlace key={i} mode={i === 0 ? "bare" : "part"}>
+          {c}
+        </SettingLinePlace>
+      ))}
+    </Line>
+  )
+}
+
 export function SettingLine({
   label,
   help,

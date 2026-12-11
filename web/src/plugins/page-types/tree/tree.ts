@@ -172,4 +172,11 @@ export const TREE = kit.definePageType({
     kit.name("line-shape"),
     BACKGROUND_PRINT.id,
   ],
+  typeSettingLines: [
+    {
+      label: kit.message("Node row"),
+      settings: [kit.name("node-shape"), { id: kit.name("node-size"), label: kit.message("Size part") }],
+    },
+    { label: kit.message("Lines row"), settings: [kit.name("line-shape")] },
+  ],
 })

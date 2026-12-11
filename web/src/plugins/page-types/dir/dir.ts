@@ -151,4 +151,5 @@ export const DIR = kit.definePageType({
   ],
   tools: DIR_TOOLS.id,
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, kit.name("notes"), BACKGROUND_PRINT.id], // notes は説明の見せ方（notes.ts）
+  typeSettingLines: [{ label: kit.message("Descriptions row"), settings: [kit.name("notes")] }],
 })

@@ -44,7 +44,67 @@ declare module "../../../core/catalog" {
   interface SettingExtras {
     print?: true // 印刷の項目（ページが持つ項目だけが書く）。どのプラグインの項目でも、基本設定のダイアログの「印刷」の行に並べる
   }
+  interface PageTypeExtras {
+    // タイプの設定のダイアログで、名前を替える行と、1 行に並べる項目（書かない項目は、項目の名前で 1 行に 1 つ）
+    typeSettingLines?: readonly TypeSettingLine[]
+  }
 }
+
+// タイプの設定のダイアログの 1 行: label は行の名前（タイプのプラグインのメッセージ）、settings は並べる項目の id（書いた順）。
+// 2 つ目からの項目は小さな名前を添える（label を書けばそれ、書かなければ項目の名前）
+export interface TypeSettingLine {
+  label: string
+  settings: readonly (string | { id: string; label: string })[]
+}
+
+// 並べる行: label は行の名前のメッセージ（NO_LINE_LABEL なら 1 つめの項目の名前）、items は項目とその小さな名前のメッセージ（NO_LINE_LABEL なら項目の名前）
+export const NO_LINE_LABEL = "none"
+export interface SettingLineOf {
+  label: string
+  items: { def: PageSettingDef; label: string }[]
+}
+
+// タイプ type のタイプの設定のダイアログに並べる行（タイプの settings の順。まとめた行は、その中で settings に最初に出る項目の所に置く）
+export function typeSettingLinesOf(catalog: CoreCatalog, type: string): SettingLineOf[] {
+  const defs = pageSettingDefsIn(catalog, type, "type")
+  const declared = pageType(catalog, type).typeSettingLines ?? []
+  const lineOfId = new Map<string, TypeSettingLine>()
+  for (const line of declared) for (const s of line.settings) lineOfId.set(typeof s === "string" ? s : s.id, line)
+  const placed = new Set<TypeSettingLine>()
+  const lines: SettingLineOf[] = []
+  for (const def of defs) {
+    const line = lineOfId.get(def.id)
+    if (!line) {
+      lines.push({ label: NO_LINE_LABEL, items: [{ def, label: NO_LINE_LABEL }] })
+      continue
+    }
+    if (placed.has(line)) continue
+    placed.add(line)
+    const items = line.settings.flatMap(s => {
+      const id = typeof s === "string" ? s : s.id
+      const found = defs.find(d => d.id === id)
+      return found ? [{ def: found, label: typeof s === "string" ? NO_LINE_LABEL : s.label }] : []
+    })
+    lines.push({ label: line.label, items })
+  }
+  return lines
+}
+
+// typeSettingLines の項目は、そのタイプが選んだタイプの設定のダイアログの項目で、2 つの行に出ず、行は空でない（台帳アセンブルのときの確かめ）
+export const TYPE_SETTING_LINES_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.pageTypes.values()].flatMap(type => {
+    const own = new Set(pageSettingDefsIn(catalog, type.id, "type").map(d => d.id))
+    const seen = new Set<string>()
+    return (type.typeSettingLines ?? []).flatMap(line => {
+      if (line.settings.length === 0) return [problem("E217", { type: type.id, id: line.label })]
+      return line.settings.flatMap(s => {
+        const id = typeof s === "string" ? s : s.id
+        const bad = !own.has(id) || seen.has(id)
+        seen.add(id)
+        return bad ? [problem("E217", { type: type.id, id })] : []
+      })
+    })
+  })
 
 // print はページが持つ設定の項目だけが書き、printPreview と一緒には書かない（台帳アセンブルのときの確かめ）
 export const PRINT_SETTING_CHECK: CatalogCheckDef = catalog =>

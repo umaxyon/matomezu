@@ -78,9 +78,9 @@ export const PAGE_MESSAGES = defineMessages({
     en: "When the contents reach the edge of the paper, the page adds paper (shown and printed as more sheets)",
     ja: "中身が紙の端に届くと、紙を足して広げる（印刷では紙が増える）",
   },
-  "Right and down": { en: "Right and down", ja: "右と下" },
-  "Right only": { en: "Right only", ja: "右だけ" },
-  "Down only": { en: "Down only", ja: "下だけ" },
-  "All ways": { en: "All ways", ja: "上下左右" },
+  "Right and down": { en: "Right+down", ja: "右と下" },
+  "Right only": { en: "Right", ja: "右だけ" },
+  "Down only": { en: "Down", ja: "下だけ" },
+  "All ways": { en: "All", ja: "上下左右" },
   "The shapes do not fit on the paper": { en: "The shapes do not fit on the paper", ja: "形が紙に入りません" },
 })
