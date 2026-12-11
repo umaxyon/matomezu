@@ -241,7 +241,7 @@ test("restores は、ビルトインプラグインだけが書ける（追加�
 test("隠しページにする・戻すのは、ロック中の物も、答えの形を書いたタイプのページも、ブックの中でも外でも止めない", () => {
   const ctx = ctxOf()
   const drawing = ctx.catalog.pageTypes.get("@matomezu/drawing:drawing")!
-  const answers = { schema: z.string(), problem: () => null, aiAnswer: () => "" }
+  const answers = { schema: z.string(), aiAnswer: () => "" }
   const catalog = {
     ...ctx.catalog,
     pageTypes: new Map(ctx.catalog.pageTypes).set(drawing.id, { ...drawing, answer: answers }),
@@ -500,7 +500,7 @@ test("ブックの外のバインダの見える物 1 枚をフォルダへ出�
 test("AI でない者も、バインダの中のクエスチョンのページを隠しページにして戻せる（ブックの中でも外でも。question-by-ai は止めない）", () => {
   const ctx = ctxOf()
   const slideType = ctx.catalog.pageTypes.get(SLIDE)!
-  const answers = { schema: z.string(), problem: () => null, aiAnswer: () => "" }
+  const answers = { schema: z.string(), aiAnswer: () => "" }
   const catalog = {
     ...ctx.catalog,
     pageTypes: new Map(ctx.catalog.pageTypes).set(SLIDE, { ...slideType, answer: answers }),

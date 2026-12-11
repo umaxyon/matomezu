@@ -146,6 +146,7 @@ test("matomezu が出す名前", () => {
     "NO_PAPER",
     "NO_PART",
     "NO_PLACING",
+    "NO_PROBLEM",
     "NO_PROPS",
     "NO_RECORD",
     "NO_REFUSAL_KIND",
