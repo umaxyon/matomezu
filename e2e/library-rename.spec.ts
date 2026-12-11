@@ -193,8 +193,10 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
   await expect(row("乙 2")).toBeVisible()
   await expect.poll(() => titlesIn(a)).toEqual(["甲 改", "乙", "乙 2"])
 
-  // 行 from を掴んで、行 to の高さの at の所へ落とす
+  // 行 from を掴んで、行 to の高さの at の所へ落とす。
+  // 行 to はツリーの真ん中へ寄せておく（縁の帯で止まると、ツリーが送られ続けて落とす所が変わる）
   const dragTo = async (from: Locator, to: Locator, at: number) => {
+    await to.evaluate(e => e.scrollIntoView({ block: "center" }))
     await from.hover()
     const p = (await from.boundingBox())!
     const q = (await to.boundingBox())!
@@ -202,9 +204,6 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
     await page.mouse.down()
     await page.mouse.move(p.x + p.width / 2 + 10, p.y + p.height / 2 + 10, { steps: 2 })
     await page.mouse.move(q.x + q.width / 2, q.y + q.height * at, { steps: 4 })
-    // 掴んだ行がツリーの縁の近くなら、ツリーが送られて行 to が動くので、止まった所で測り直す
-    const r = (await to.boundingBox())!
-    await page.mouse.move(r.x + r.width / 2, r.y + r.height * at, { steps: 2 })
   }
   // ブックの中の行の間: 乙 2 を 甲 改 の前へ
   await dragTo(row("乙 2"), row("甲 改"), 0.1)
