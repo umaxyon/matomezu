@@ -4,6 +4,7 @@
 // 模様の項目 pattern は値の id。機能台帳に無い値（足したプラグインを外した）の模様は、データは残し、枠だけを描く
 import { z } from "zod"
 import { type CoreCatalog, enumValuesOf } from "../../../plugin-api"
+import { clamp } from "../../base"
 import { kit } from "./kit"
 
 // タイルの中の線 1 本か塗り 1 つ: SVG の path の d（タイルの左上が 0, 0）。at があれば、その位置に scale 倍で置く（同じ形を何度も置くとき）
@@ -95,10 +96,9 @@ export function spacingHandleOf(
   if (step === undefined || size.w <= 0 || size.h <= 0) return undefined
   const k = Math.max(1, Math.ceil(SPACING_REACH / (Math.hypot(step.x, step.y) * spacing)))
   const c = cornerAt(corner)
-  const clamp = (n: number) => Math.min(Math.max(n, 0), 1)
   return {
-    x: clamp(c.x + (c.dx * step.x * spacing * k) / size.w),
-    y: clamp(c.y + (c.dy * step.y * spacing * k) / size.h),
+    x: clamp(c.x + (c.dx * step.x * spacing * k) / size.w, 0, 1),
+    y: clamp(c.y + (c.dy * step.y * spacing * k) / size.h, 0, 1),
   }
 }
 

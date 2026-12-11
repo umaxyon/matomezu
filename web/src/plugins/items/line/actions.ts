@@ -2,11 +2,11 @@
 
 import { z } from "zod"
 import { type CoreCatalog, connectorSchema, type ItemPage, pageItemsOf } from "../../../plugin-api"
-import { CANNOT_PLACE, keepApart, nextItemId, portAreasOf } from "../../base"
+import { CANNOT_PLACE, keepApart, mergedProps, nextItemId, portAreasOf } from "../../base"
 import { connectable } from "./connect"
 import { kit } from "./kit"
 import { elbowAt, LINE, LinePatchSchema } from "./line"
-import { canConnect, linesOf, type PlacedLine, patchedProps, tidyLines } from "./placed"
+import { canConnect, linesOf, type PlacedLine, tidyLines } from "./placed"
 
 // 置いた線のデータの形
 const PlacedLineSchema = connectorSchema(LINE) as unknown as z.ZodType<PlacedLine>
@@ -98,7 +98,7 @@ export const LINE_UPDATE = kit.defineAction({
   run: (page, args, ctx) => {
     const now = linesOf(page).find(l => l.id === args.line)
     if (!now) return { declined: `there is no line ${args.line} on the page` }
-    const line = PlacedLineSchema.safeParse({ ...now, props: patchedProps(now.props, args.props) })
+    const line = PlacedLineSchema.safeParse({ ...now, props: mergedProps(now.props, args.props) })
     if (!line.success) return { declined: "the props would not fit a line" }
     if (args.props.via != null && !viaDrawn(ctx.catalog, page, line.data))
       return {

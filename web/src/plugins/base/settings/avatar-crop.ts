@@ -1,5 +1,6 @@
 // アバターの切り抜き: 正方形の枠（一辺 view px）に、画像を縦横比を保って収めて描き、その上の丸（中心 cx・cy と半径 r。どれも枠の上の px）で切り抜く所を決める。
 // 丸はいつも画像の中に収まる。中をドラッグすると動き、縁をドラッグすると大きさが変わる。切り抜いた所は、画像の px の正方形（cropSource）で答える
+import { clamp } from "../utils/clamp"
 
 export interface CropImage {
   width: number // 画像の幅（px）
@@ -38,7 +39,6 @@ function fitted(crop: Crop): Crop {
   const rect = imageRect(crop.view, crop.image)
   const most = Math.min(rect.w, rect.h) / 2
   const r = Math.min(most, Math.max(Math.min(MIN_RADIUS, most), crop.r))
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
   return {
     ...crop,
     r,

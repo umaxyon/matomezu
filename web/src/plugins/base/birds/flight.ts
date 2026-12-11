@@ -2,6 +2,7 @@
 // 出たときだけ、画面の外か別の物の上から飛んでくる（fly）か、物の裏から顔を出してキョロキョロしてから上の辺へ飛び乗る（peek）。そのあとは上の辺を往復して歩き、
 // 端ごとに立ち止まってその鳥の仕草をする
 import type { Point } from "../../../core/geom"
+import { clamp } from "../utils/clamp"
 import type { Bird } from "."
 import { orbitPose } from "./line"
 
@@ -46,16 +47,15 @@ const PEEK = 4 // 顔を出してから着地するまでの秒
 // 顔を出して立ち寄る（BirdWalk の peekVisit）長さ: 顔を出してから、上の辺に着地するまで。着地したらすぐ飛び去る
 export const PEEK_VISIT_LENGTH = PEEK
 
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const ease = (x: number) => {
-  const c = clamp(x)
+  const c = clamp(x, 0, 1)
   return c * c * (3 - 2 * c)
 }
 const NO_SHIFT: Point = { x: 0, y: 0 }
 
 // 仕草の 4 コマを、それぞれ 2 回ずつの間で見せる
 const gestureFrame = (t: number, duration: number) =>
-  GESTURE + Math.floor(Math.min(7, Math.floor(clamp(t / duration) * 8)) / 2)
+  GESTURE + Math.floor(Math.min(7, Math.floor(clamp(t / duration, 0, 1) * 8)) / 2)
 
 // 降りたあと。range は往復する幅、size は鳥の大きさ（px）。最初は右端から左へ歩く
 function walking(t: number, g: Gait, size: number, range: number): Pose {
@@ -64,14 +64,14 @@ function walking(t: number, g: Gait, size: number, range: number): Pose {
   const right = phase >= leg
   const local = phase % leg
   const moving = local < g.walk
-  let fraction = clamp(local / g.walk)
+  let fraction = clamp(local / g.walk, 0, 1)
   let lift = 0
   let rotation = 0
   if (moving && g.gait === "hop") {
     const steps = Math.round(g.walk / (g.step * 4))
     const progress = (local / g.walk) * steps
     const whole = Math.floor(progress)
-    const part = clamp((progress - whole - 0.1) / 0.7)
+    const part = clamp((progress - whole - 0.1) / 0.7, 0, 1)
     fraction = (whole + ease(part)) / steps
     lift = -Math.sin(Math.PI * part) * size * 0.075
   }
@@ -115,7 +115,7 @@ export function birdPose(t: number, arrival: Arrival, g: Gait, size: number, ran
     }
     if (t < 2.8) return { ...still, frame: 4, lift: size * (0.35 + 0.1 * ease((t - 2.6) / 0.2)), behind: true }
     if (t < 3.6) {
-      const q = clamp((t - 2.8) / 0.8)
+      const q = clamp((t - 2.8) / 0.8, 0, 1)
       return {
         ...still,
         frame: q < 0.68 ? 7 : 2,

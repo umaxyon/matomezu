@@ -15,19 +15,16 @@ import {
 import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
-  ColorPicker,
-  controlClass,
+  ColorRow,
   Dialog,
   Field,
   Form,
-  NO_COLOR,
-  NO_SWATCHES,
   Problem,
-  rowClass,
+  ThemeSelect,
   useDialogPreview,
   useOutermostOf,
   usePageTheme,
-  usePageThemes,
+  useStartTheme,
   useSwatches,
 } from "../../base/ui"
 import { BOX, BOX_FILL, NEST_BOX } from "./box"
@@ -47,9 +44,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const box = useItem(args.page, args.item, BOX.id)
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
-  const themes = usePageThemes() // ページのタイプが使えるテーマ
-  // 始めのテーマ（使えないテーマが残っていれば「ページのテーマ」から始める。データのテーマは変えない限り残す）
-  const startTheme = themes.some(th => th.id === start?.theme) ? (start?.theme ?? "") : ""
+  const startTheme = useStartTheme(start?.theme)
   const [theme, setTheme] = useState(startTheme)
   const [color, setColor] = useState(start?.color)
   const [refused, setRefused] = useState<MessageKey | null>(null) // 断られたわけの文言
@@ -81,30 +76,8 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
       }
     >
       <Form id={form} ready onSubmit={update}>
-        <Field label={t("Theme")}>
-          {id => (
-            <select id={id} className={controlClass} value={theme} onChange={e => setTheme(e.target.value)}>
-              <option value="">{t("Page's theme")}</option>
-              {themes.map(th => (
-                <option key={th.id} value={th.id}>
-                  {t(th.title)}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        {swatches !== NO_SWATCHES && (
-          <div className={rowClass}>
-            <span>{t("Color")}</span>
-            <ColorPicker
-              label={t("Color")}
-              value={color ?? NO_COLOR}
-              palette={swatches.palette}
-              none={swatches.none}
-              onChange={c => setColor(c === NO_COLOR ? undefined : c)}
-            />
-          </div>
-        )}
+        <Field label={t("Theme")}>{id => <ThemeSelect id={id} value={theme} onChange={setTheme} />}</Field>
+        <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>
