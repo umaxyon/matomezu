@@ -1,6 +1,7 @@
 // ワークルームごとの行（参加者リストの 1 行）: ワークルーム・いる参加者・様子・管理者か・作業の様子。画面（コントロールセンターなど）は、判定を自分で持たずにこの行を読む。
 // 管理者のワークルームは先頭に出し、ほかは受け取った順（作った順）。管理者の印が指すワークルームが無ければ、管理者は無い。
 // 様子は 3 つ: 空室（いる参加者が無い）・準備中（受け入れたあと、AI のフックが参加を伝えるまで）・参加済み（準備中でない）。生きているかは行の様子でなく、最後に呼ばれた時刻（calledAt）と、起こす知らせを渡せる matomezu watch がつながっているか（wake）で見る
+import { REFRESH_MODES, type RefreshMode } from "../../../core/def/action"
 import type { WakeReach } from "../../../core/settings"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import type { Participant, Workroom } from "."
@@ -38,7 +39,7 @@ export interface WorkroomRow {
   requestedAt: string | typeof NOT_REQUESTED // このワークルームの名前で入りたいと頼んでいる要求中の参加者の、頼んだ時刻（いちばん新しいもの。無ければ NOT_REQUESTED）
   activity: WorkroomActivity | "unknown" // 作業の様子（activity.ts。見せるためだけ。答える種類が無ければ unknown）
   contextUse: ContextUse | typeof NO_CONTEXT_USE // 参加者の会話の今のコンテキストの量（AI のフックが知らせた物。空室か、分からなければ NO_CONTEXT_USE）
-  refreshable: boolean // 参加者の AI のプログラムが、会話を空にできると名乗ったか（空室なら偽）
+  refreshModes: readonly RefreshMode[] // 参加者の AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（知っている物だけ。空室なら空）
   pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品の更新が入らないか（restart。ほかと空室は none）
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
@@ -97,7 +98,7 @@ export function workroomRows(input: {
       requestedAt: requestedAt ? requestedAt : NOT_REQUESTED,
       activity: input.activities[room.id] ?? "unknown",
       contextUse: live?.contextUse ?? NO_CONTEXT_USE,
-      refreshable: live?.refreshable === true,
+      refreshModes: REFRESH_MODES.filter(m => live?.refreshModes?.includes(m)),
       pendingUpdate: live?.pendingUpdate ?? "none",
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,

@@ -222,17 +222,29 @@ type modelSettings struct {
 	AutoCompactWindow *int64 `json:"autoCompactWindow"`
 }
 
-// compactSwitches は、自動の縮めを切る環境変数（DISABLE_COMPACT は手の縮めも切る）。
+// compactSwitches は、自動の会話のコンパクトを切る環境変数（manualCompactSwitch は手の会話のコンパクトも切る）。
 // 出どころは Claude Code 2.1.332 の実行ファイルの説明（autoCompactEnabled setting + DISABLE_AUTO_COMPACT / DISABLE_COMPACT env; DISABLE_COMPACT also disables manual /compact）
-var compactSwitches = []string{"DISABLE_AUTO_COMPACT", "DISABLE_COMPACT"}
+var compactSwitches = []string{"DISABLE_AUTO_COMPACT", manualCompactSwitch}
 
-// AutoCompactWindow は、モデル model で Claude Code が会話を自動で縮める所（トークン。設定 autoCompactWindow）。
-// 設定は、設定のフォルダ configDir の settings.json、プロジェクト project の .claude/settings.json と .claude/settings.local.json の順に重ね、後ろが勝つ。
-// modelSettings のそのモデルの名前の項目に autoCompactWindow があれば、上の段より勝つ。
-// 自動の縮めが切られている（設定 autoCompactEnabled が false、または環境変数 DISABLE_AUTO_COMPACT・DISABLE_COMPACT。設定の env も見る）か、書かれていなければ無い。
-// 出どころ: 重ねる順は Claude Code の設定の説明（利用者・プロジェクト・ローカルの順に後ろが勝つ）。autoCompactWindow・autoCompactEnabled・modelSettings（モデルの名前ごとの設定）の名前は、
-// Claude Code 2.1.332 の実行ファイルの設定の型にある。modelSettings のモデルの項目が上の段に勝つのは、同じ実行ファイルの modelSettings の説明（maxEffortLevel を例に replaces it per model）から
-func AutoCompactWindow(model, project, configDir string, getenv func(string) string) (int64, bool) {
+// manualCompactSwitch は、手の会話のコンパクト（/compact）も切る環境変数
+const manualCompactSwitch = "DISABLE_COMPACT"
+
+// CompactDisabled は、Claude Code の手の会話のコンパクト（/compact）が切られているか（環境変数 DISABLE_COMPACT。設定の env も AutoCompactWindow と同じ順で見る）
+func CompactDisabled(project, configDir string, getenv func(string) string) bool {
+	if switchedOn(getenv(manualCompactSwitch)) {
+		return true
+	}
+	env := map[string]string{}
+	for _, s := range readSettings(project, configDir) {
+		for k, v := range s.Env {
+			env[k] = v
+		}
+	}
+	return switchedOn(env[manualCompactSwitch])
+}
+
+// readSettings は、設定のフォルダ configDir の settings.json、プロジェクト project の .claude/settings.json と .claude/settings.local.json を、後ろが勝つ順に読む（無い・読めない物は飛ばす）
+func readSettings(project, configDir string) []claudeSettings {
 	var files []string
 	if configDir != "" {
 		files = append(files, filepath.Join(configDir, "settings.json"))
@@ -240,9 +252,7 @@ func AutoCompactWindow(model, project, configDir string, getenv func(string) str
 	if project != "" {
 		files = append(files, filepath.Join(project, ".claude", "settings.json"), filepath.Join(project, ".claude", "settings.local.json"))
 	}
-	var window, modelWindow *int64
-	enabled := true
-	env := map[string]string{}
+	var out []claudeSettings
 	for _, path := range files {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -252,6 +262,22 @@ func AutoCompactWindow(model, project, configDir string, getenv func(string) str
 		if json.Unmarshal(data, &s) != nil {
 			continue
 		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// AutoCompactWindow は、モデル model で Claude Code が自動で会話のコンパクトをする所（トークン。設定 autoCompactWindow）。
+// 設定は、設定のフォルダ configDir の settings.json、プロジェクト project の .claude/settings.json と .claude/settings.local.json の順に重ね、後ろが勝つ。
+// modelSettings のそのモデルの名前の項目に autoCompactWindow があれば、上の段より勝つ。
+// 自動の会話のコンパクトが切られている（設定 autoCompactEnabled が false、または環境変数 DISABLE_AUTO_COMPACT・DISABLE_COMPACT。設定の env も見る）か、書かれていなければ無い。
+// 出どころ: 重ねる順は Claude Code の設定の説明（利用者・プロジェクト・ローカルの順に後ろが勝つ）。autoCompactWindow・autoCompactEnabled・modelSettings（モデルの名前ごとの設定）の名前は、
+// Claude Code 2.1.332 の実行ファイルの設定の型にある。modelSettings のモデルの項目が上の段に勝つのは、同じ実行ファイルの modelSettings の説明（maxEffortLevel を例に replaces it per model）から
+func AutoCompactWindow(model, project, configDir string, getenv func(string) string) (int64, bool) {
+	var window, modelWindow *int64
+	enabled := true
+	env := map[string]string{}
+	for _, s := range readSettings(project, configDir) {
 		if s.AutoCompactWindow != nil {
 			window = s.AutoCompactWindow
 		}

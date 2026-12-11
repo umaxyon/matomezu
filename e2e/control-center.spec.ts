@@ -1,5 +1,5 @@
 // コントロールセンターの画面: 左の列（利用者パネル・ワークルーム/参加者の一覧）と右の領域（プロジェクト・書庫）。
-// コンテンツエリアに出す画面を替えると履歴に積まれ、戻れる。郵便箱はコンテンツエリアの画面の 1 つで、歯車は設定画面を開く。ワークルームは選ぶと枠に出て、王冠で管理者にし、退室で空室にするか消し、丸い矢印でコンテキストをクリアする指示を AI に送る
+// コンテンツエリアに出す画面を替えると履歴に積まれ、戻れる。郵便箱はコンテンツエリアの画面の 1 つで、歯車は設定画面を開く。ワークルームは選ぶと枠に出て、王冠で管理者にし、退室で空室にするか消し、丸い矢印でコンテキストを減らす指示を AI に送る
 import { aiAuth, expect, type Page, test } from "./fixtures"
 import { aiPerform, joinInNewWorkroom, joinParticipant } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
@@ -214,25 +214,33 @@ test("退室の確かめに、ワークルーム自身のワーカーブック�
   await expect(page.getByRole("dialog", { name: "退室" })).toContainText("消えるノートの行: 0　消えるページ: 1")
 })
 
-test("枠の右下の、退室の左の丸い矢印はどの参加者にも出て、押すと確かめのダイアログが開く。会話を空にできると名乗った参加者には送れ、AI に指示が届く。名乗っていない参加者では送るを押せない", async ({
+test("枠の右下の、退室の左の丸い矢印はどの参加者にも出て、押すと確かめのダイアログが開く。会話のクリアとコンパクトを名乗った参加者には、減らし方を選んで送れ、AI に指示が届く。名乗っていない参加者では選びが出ず、送るを押せない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   const a = await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
   await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
-  await page.request.post("/api/ai/talked", { headers: aiAuth(), data: { sessionId: "s-sub_a", refreshable: true } })
-  const question = "コンテキストをクリアする指示を送りますか？"
+  await page.request.post("/api/ai/talked", {
+    headers: aiAuth(),
+    data: { sessionId: "s-sub_a", refreshModes: ["clear", "compact"] },
+  })
+  const question = "コンテキストを減らす指示を送りますか？"
   // 名乗っていない参加者: ダイアログは開くが、送るは押せない
   await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
   const dialog = page.getByRole("dialog", { name: question })
   await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()
+  await expect(dialog.getByRole("radio")).toHaveCount(0)
   await dialog.getByRole("button", { name: "やめる" }).click()
   await expect(dialog).toHaveCount(0)
-  // 名乗った参加者: (?) に説明があり、説明を開いたまま送るを押せる。送るとダイアログが閉じ、AI の呼び出しの返事に matomezu ペイロードで指示が届く
+  // 名乗った参加者: 減らし方の選びが出て、初めはクリア。(?) に説明があり、説明を開いたまま送るを押せる。
+  // 要約して続けるを選んで送るとダイアログが閉じ、AI の呼び出しの返事に matomezu ペイロードで、会話のコンパクトの指示が届く
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
+  await expect(dialog.getByRole("radio", { name: "クリア (/clear)" })).toBeChecked()
+  await dialog.getByText("要約して続ける (/compact)").click()
+  await expect(dialog.getByRole("radio", { name: "要約して続ける (/compact)" })).toBeChecked()
   await dialog.getByRole("button", { name: question }).click()
   await expect(dialog.getByRole("note")).toContainText("Claude Code と Codex（matomezu run）で使えます")
   const note = await dialog.getByRole("note").boundingBox()
@@ -252,6 +260,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
     })
     .toContain("@matomezu/base:refresh-request")
   expect(told).toContain("(as your user's request)")
+  expect(told).toContain("with mode compact")
 })
 
 test("起動し直さないと更新が入らない参加者は、枠の王冠の左に上向きの矢印が出て、乗せると訳が出る。クリアのダイアログには送れない訳が出る。ほかの参加者には出ない", async ({
@@ -274,8 +283,8 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
   await arrow.hover()
   await expect(bubble).toBeVisible()
   await expect(page.getByText("matomezu更新", { exact: true })).toBeVisible()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
-  const dialog = page.getByRole("dialog", { name: "コンテキストをクリアする指示を送りますか？" })
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
+  const dialog = page.getByRole("dialog", { name: "コンテキストを減らす指示を送りますか？" })
   await expect(dialog).toContainText("更新がセッションに未反映のため送れません。要再起動。")
   await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()
 })

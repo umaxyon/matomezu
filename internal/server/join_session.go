@@ -105,7 +105,7 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 		n.Model = model
 	}
 	h.participantNotes[id] = n
-	if h.liveLocked(id) != before {
+	if !h.liveLocked(id).equal(before) {
 		h.announceLive(id)
 	}
 }
