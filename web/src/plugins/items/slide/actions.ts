@@ -24,6 +24,7 @@ import {
 import { slideScaledOf } from "../../../plugin-api/builtin"
 import {
   itemPropsArgsShape,
+  mergedProps,
   NO_SIZE,
   NO_TRUNCATED_FIX,
   nextItemId,
@@ -407,14 +408,7 @@ export const SLIDE_UPDATE = kit.defineAction({
   argsShapeFor: (_, catalog) => shapePropsArgsShape(catalog),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
-    const next = change(ctx.catalog, page, args.item, s => {
-      const props = { ...s.props }
-      for (const [k, v] of Object.entries(args.props)) {
-        if (v === null) delete props[k]
-        else props[k] = v
-      }
-      return { ...s, props }
-    })
+    const next = change(ctx.catalog, page, args.item, s => ({ ...s, props: mergedProps(s.props, args.props) }))
     return "declined" in next ? next : { next, result: {} }
   },
 })

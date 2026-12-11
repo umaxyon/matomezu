@@ -347,6 +347,7 @@ test("matomezu が出す名前", () => {
     "mailAdded",
     "mailNumbered",
     "mayHaveEmoji",
+    "mergedProps",
     "minSize",
     "moveEntry",
     "moved",

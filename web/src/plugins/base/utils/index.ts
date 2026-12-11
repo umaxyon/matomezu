@@ -25,6 +25,7 @@ export {
   siblingsOf,
 } from "./lineup"
 export { type LinkTarget, linkTarget } from "./link-target"
+export { mergedProps } from "./merged-props"
 export { MOTION_MS } from "./motion-ms"
 export { moved } from "./moved"
 export { hasEditedPage, hasOpenedPage, stagePageId } from "./opened-page"
