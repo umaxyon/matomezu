@@ -247,7 +247,7 @@ function Rendered({
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
-  // 描いた文書の字を、原文の text の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ。drawn は描いた文書を読んだ原文）
+  // 描いた文書の字を、原文の text の字のアンカーにする（鳥ツールで字を選び、スタンドはその字のそばに立つ。drawn は描いた文書を読んだ原文）
   const textAnchor = useMemo(
     () => ({
       text: drawn,

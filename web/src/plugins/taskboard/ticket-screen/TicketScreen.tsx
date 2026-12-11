@@ -100,7 +100,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   }, [askedSheet, id, update, clearToOpen])
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
-  // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥の道具で押すと、伝言はチケットに付く）
+  // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
   const anchor = useAnchorRef()
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true

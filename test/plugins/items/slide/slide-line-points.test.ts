@@ -12,8 +12,9 @@ import {
   movedLineProps,
   NOT_LINE,
 } from "../../../../web/src/plugins/items/slide/item-rules"
+import { CALLOUT_TAIL } from "../../../../web/src/plugins/items/slide/props"
 import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
-import { CALLOUT, CALLOUT_TAIL, FREE_LINE, STRAIGHT_LINE } from "../../../../web/src/plugins/items/slide/slide"
+import { CALLOUT, FREE_LINE, STRAIGHT_LINE } from "../../../../web/src/plugins/items/slide/slide"
 import { CORE_CATALOG } from "../../../support"
 
 // 種類 item の、定義に書いた線の点の変換

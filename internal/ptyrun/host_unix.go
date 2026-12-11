@@ -34,7 +34,9 @@ type runner struct {
 	gate Gate
 	ptmx io.Writer
 	wait time.Duration // 打てるようになるのを待つ上限（TypeWait）
-	opts Options
+	// startWait は、打ってから話しかけのフックを待つ上限（StartWait）
+	startWait time.Duration
+	opts      Options
 	// clearing は、会話を空にしてから打つ頼みを受けた数（mu を持って読み書きする）。待っている頼みは、次の頼みが来たら降りる
 	clearing int
 	// cleared は、打ち終えたか降りた、最後の頼みの番号（clearing と同じなら、待っている頼みは無い。mu を持って読み書きする）
@@ -71,7 +73,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 		return 1, err
 	}
 	defer ptmx.Close()
-	h := &runner{ptmx: ptmx, wait: TypeWait, opts: opts}
+	h := &runner{ptmx: ptmx, wait: TypeWait, startWait: StartWait, opts: opts}
 	h.gate.Clears = opts.Clears
 
 	old, err := term.MakeRaw(int(in.Fd()))
@@ -261,14 +263,40 @@ func (h *runner) handle(conn net.Conn) {
 }
 
 // typeText は、打てるようになるまで h.wait まで待ち、CLIプロンプトに text を貼り付けて送る。
-// 会話を空にしてから打つ頼みが残っている間は待つ（空にした新しい会話が、その頼みの文で始まるように）
+// 会話を空にしてから打つ頼みが残っている間は待つ（空にした新しい会話が、その頼みの文で始まるように）。
+// 送ったあと h.startWait のうちに話しかけのフックが来なければ、Unstarted と答える（送った Enter が文でなく、フックの来ない画面の選択を押した見込み）
 func (h *runner) typeText(session, text string) Result {
-	return h.typeWhen(h.wait, func(now time.Time) Verdict {
+	turns := 0
+	got := h.typeWhen(h.wait, func(now time.Time) Verdict {
 		if h.cleared != h.clearing {
 			return VerdictWait
 		}
 		return h.gate.Check(session, now)
-	}, func() error { return h.send(text) })
+	}, func() error {
+		turns = h.gate.Turns
+		return h.send(text)
+	})
+	if got != Delivered || h.started(turns) {
+		return got
+	}
+	return Unstarted
+}
+
+// started は、話しかけのフックの数が turns より増えるのを、h.startWait まで待つ
+func (h *runner) started(turns int) bool {
+	end := time.Now().Add(h.startWait)
+	for {
+		h.mu.Lock()
+		now := h.gate.Turns
+		h.mu.Unlock()
+		if now > turns {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // can は、Hello への答え

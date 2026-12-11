@@ -2,15 +2,15 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
-import { DATA, DATA_EDIT_DIALOG } from "./chart"
-import { DataItemView, EditDataDialog } from "./chart/ui"
+import { CHART, CHART_EDIT_DIALOG } from "./chart"
+import { ChartItemView, EditChartDialog } from "./chart/ui"
 import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
 import { DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
 
 // ツールボックスのアイコン（見出しの行と罫線の表）
-const DATA_ICON = (
+const CHART_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <rect x="4" y="5" width="16" height="14" rx="1.5" />
     <path d="M4 9.5h16M4 14h16M10 5v14" />
@@ -46,8 +46,8 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   presentationViews: {
     [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_CONTEXT, DATASET_ROW_CONTEXT] },
   },
-  items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
-  dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
+  items: { [CHART.id]: { view: ChartItemView, icon: CHART_ICON } },
+  dialogViews: { [CHART_EDIT_DIALOG.id]: EditChartDialog },
   commandIcons: {
     [kit.name("sheet-row-add-above")]: MENU_ROW_ICONS.addAbove,
     [kit.name("sheet-row-add-below")]: MENU_ROW_ICONS.addBelow,

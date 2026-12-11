@@ -213,7 +213,8 @@ var codexRun = &ptyProgram{
 type deliverCodexCmd struct{}
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
-// （打てないあいだは失敗と答え、常駐が間を置いて渡し直す）。でなければ共有の常駐（app-server）に渡す
+// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
+// でなければ共有の常駐（app-server）に渡す
 func (deliverCodexCmd) Run() error {
 	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
 		if socket := runSocket(); socket != "" {

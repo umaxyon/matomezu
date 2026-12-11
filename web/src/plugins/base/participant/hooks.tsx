@@ -261,7 +261,7 @@ export function useWorkroomWorkerBook(room: string): FoundWorkerBook | typeof NO
   return useWorkerBook(useMemo(() => ({ subject: key[0], id: key[1] }), [key[0], key[1]]))
 }
 
-// 参加者の会話の今のコンテキストの量 use を、利用者の設定の物差し（context-scale）で見せる形（棒を出さないなら NO_CONTEXT_USE）
+// 参加者の会話の今のコンテキストの量 use を、利用者の設定の上限（context-scale）で見せる形（棒を出さないなら NO_CONTEXT_USE）
 export function useContextGauge(use: ContextUse | typeof NO_CONTEXT_USE): ContextGauge | typeof NO_CONTEXT_USE {
   const scale = contextScaleOf(useUserSetting(CONTEXT_SCALE.id))
   return useMemo(() => contextGauge(use, scale), [use, scale])

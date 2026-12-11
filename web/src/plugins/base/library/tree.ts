@@ -6,7 +6,7 @@ import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/fo
 import { inTrash, systemFolderOf } from "../../../core/folders-tree"
 import { entriesIn } from "../utils/entries-in"
 import { libraryShownOf } from "../utils/shown"
-import { childrenOf, deskHolds } from "./library-rows"
+import { childrenOf, deskHolds, type LibraryRow, NO_TITLE, NO_TYPE } from "./library-rows"
 import { parentRowOf } from "./shown-row-defs"
 import { inShownBackyard, type LibraryShown, shownOver } from "./shown-rows"
 import {
@@ -50,7 +50,7 @@ export function shownFolderOf(
     : openedFolderOf(folders, folder, shown)
 }
 
-// 開いているフォルダ opened の鳥レンジ表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
+// 開いているフォルダ opened の鳥レンジ表示対象（鳥ツールで囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
 export function openedShownOf(folders: Folders, opened: string, desks: LibraryShown["desks"]): Shown {
   const id = realOf(desks, folders, opened)
   const shown = libraryShownOf(folders, id)
@@ -106,18 +106,22 @@ export function shownFoldersOf(
 export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
 
 // 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 中身の一覧に中身を出すフォルダ folder
-// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
+// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道と、
+// unfolds ならその行そのものを、今の now に足した物。足す物が無ければ now のまま）
 export function arrivedAt(
   folders: Folders,
   row: { id: string; holder: string; holds: boolean },
   now: readonly string[],
   shown: LibraryShown,
+  unfolds: boolean,
 ): { folder: string; picked: string | undefined; unfolded: readonly string[] } {
   const folder = row.holds ? row.id : row.holder
   const over = row.holds ? pathTo(folders, folder, shown).slice(0, -1) : pathTo(folders, folder, shown)
   // 映す行の子の行なら、それを持つ行の中も出す
   const parent = row.holds ? undefined : parentRowOf(shown.rows, row.id)
-  const more = [...over, ...(parent === undefined ? [] : [parent])].filter(id => !now.includes(id))
+  const more = [...new Set([...over, ...(parent === undefined ? [] : [parent]), ...(unfolds ? [row.id] : [])])].filter(
+    id => !now.includes(id),
+  )
   return {
     folder,
     picked: row.holds ? undefined : row.id,
@@ -138,8 +142,20 @@ export const NOT_UNFOLDABLE = "not-unfoldable"
 // ツリーの一番上に並ぶ行の id: 書庫ホームとゴミ箱と、読めない物のフォルダを出す設定 unreadableShown がオンなら読めない物のフォルダ
 const TOP_IDS: readonly string[] = [HOME_ID, TRASH_ID]
 const TOP_IDS_WITH_UNREADABLE: readonly string[] = [...TOP_IDS, UNREADABLE_ID]
-export const topIdsOf = (unreadableShown: boolean): readonly string[] =>
-  unreadableShown ? TOP_IDS_WITH_UNREADABLE : TOP_IDS
+const topIdsOf = (unreadableShown: boolean): readonly string[] => (unreadableShown ? TOP_IDS_WITH_UNREADABLE : TOP_IDS)
+
+// 一番上に並ぶフォルダの行（書庫ホームとゴミ箱と、設定がオンなら読めない物のフォルダ。名前は画面が付ける）
+const topRowsOf = (unreadableShown: boolean): readonly LibraryRow[] =>
+  topIdsOf(unreadableShown).map(id => ({
+    kind: "folder",
+    id,
+    title: NO_TITLE,
+    type: NO_TYPE,
+    readable: true,
+    locked: false,
+  }))
+export const TOPS = topRowsOf(false)
+export const TOPS_WITH_UNREADABLE = topRowsOf(true)
 
 // ツリーに出ている行（上から順）: 一番上の行（topIdsOf）と、中を出しているフォルダ unfolded の下の行
 // （ワークルームのフォルダの下は、作業机とその下の行。バックヤードを映すシステムフォルダの下は、そのバックヤードの中のブック。shown が映す物）

@@ -213,7 +213,7 @@ test("書庫が対象のアクションも、ほかの種類の郵便は断る�
   expect(send({ send: mailOf(NEWS.id) }, [], IN_R1, BLIND_SEND.id, JOINED)).toMatchObject(REFUSED)
 })
 
-test("足す郵便の送り手が行った者と合わない・今ある郵便より前に届く・あとから送り手か順番を変えるなら断る", () => {
+test("足す郵便の送り手がアクターと合わない・今ある郵便より前に届く・あとから送り手か順番を変えるなら断る", () => {
   const add = (over: Partial<Mail>, actor: Actor) =>
     send({ others: [change("n1", stored("n1", NEWS.id, 2, over))] }, [stored("m1", LETTER, 1)], actor, SEND.id, JOINED)
   expect(add({ sender: mark }, IN_R1).ok).toBe(true)

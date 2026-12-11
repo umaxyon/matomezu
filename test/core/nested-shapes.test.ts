@@ -14,10 +14,10 @@ import {
 } from "../../web/src/core/placed"
 import { shownRects } from "../../web/src/plugins/base/place/items"
 import { NEST_PADDING, placedSize } from "../../web/src/plugins/base/place/placed"
+import { NEST_BOX } from "../boxes"
 import { drawingPage, testBook } from "../lineup"
 import { CORE_CATALOG, shapeOf } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
 const LIST = "@matomezu/list:shape-list"
 const LINE = "@matomezu/line:connector-line"
 
@@ -29,7 +29,7 @@ const box = (id: string, x: number, y: number, shapes?: unknown[]) => ({
   id,
   x,
   y,
-  item: BOX,
+  item: NEST_BOX,
   props: {},
   ...(shapes ? { shapes } : {}),
 })

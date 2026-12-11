@@ -31,15 +31,11 @@ import {
 import { ActionButton, EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
 import { kit } from "../../kit"
 import { ColumnsModal } from "../ColumnsModal"
-import { DATASET, tableOf } from "../dataset"
-import { cellOk, type DraftColumn, parseTsv, pasteInCell, toDraft } from "../draft"
-import { ImportModal } from "../ImportModal"
 import {
   columnsReplaced,
   DATASET_CONTEXT,
   DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_CONTEXT,
-  DATASET_SHEET,
   DATASET_SHEET_EDIT,
   DATASET_SHEET_KEY_SCOPE,
   DATASET_SHEET_PASTE,
@@ -47,12 +43,11 @@ import {
   DATASET_SHEET_SELECT,
   DATASET_SHEET_SETTLE,
   DATASET_SHEET_TYPE,
-  NO_ADDED,
-  type SheetState,
-  type ShownRow,
-  shownRows,
-  startSheet,
-} from "../sheet"
+} from "../commands"
+import { DATASET, tableOf } from "../dataset"
+import { cellOk, type DraftColumn, parseTsv, pasteInCell, toDraft } from "../draft"
+import { ImportModal } from "../ImportModal"
+import { DATASET_SHEET, NO_ADDED, type SheetState, type ShownRow, shownRows, startSheet } from "../sheet"
 import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
 

@@ -3,17 +3,17 @@
 import { describe, expect, test } from "bun:test"
 import { unreadableCodeOf } from "../../web/src/core/book-read"
 import { unreadableOwners } from "../../web/src/core/unreadable-owners"
+import { NEST_BOX } from "../boxes"
 import { drawingPage, SLIDE, testPage } from "../lineup"
 import { CORE_CATALOG } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
 const CAT = "@matomezu/art:shape-cat"
 const LINE = "@matomezu/line:connector-line"
 const ROUTE = "@matomezu/line:line-route"
 const FLOW = "@matomezu/base:print-preview-flow"
 const box = (id: string, rest: object = {}) => ({
   id,
-  item: BOX,
+  item: NEST_BOX,
   x: 0,
   y: 0,
   props: {},

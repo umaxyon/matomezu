@@ -1,5 +1,5 @@
 // 閉じる頼みの行: AI がカレントチケットを閉じてよいかを尋ねた（base のクローズリクエストができた）ら、そのチケットの履歴に 1 行書く。
-// 書いた者は尋ねたワークルームの AI（フォローステップは行った者を受けないので、クローズリクエストのワークルームから写す）。
+// 書いた者は尋ねたワークルームの AI（フォローステップはアクターを受けないので、クローズリクエストのワークルームから写す）。
 // 郵便を消すとクローズリクエストは消えるが、行は残る
 import { type FollowStepDef, NO_RECORD, REMOVED, type RecordOf, type SubjectId } from "../../../plugin-api"
 import { workroomIn } from "../../base"

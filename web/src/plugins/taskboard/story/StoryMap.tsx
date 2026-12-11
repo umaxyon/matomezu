@@ -6,46 +6,22 @@
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
-import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { PROBE_ARG, Slot, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
-import {
-  BarButton,
-  type DragEdge,
-  IconButton,
-  NO_DRAG_EDGE,
-  NOT_DRAGGING,
-  type PointerDrag,
-  Problem,
-  SplitHandle,
-  usePointerDrag,
-} from "../../base/ui"
-import { STORY_MAP_FOOTER } from "../board/slots"
-import { FitIcon, MinusIcon, PlusIcon } from "../icons"
+import { type KeyboardEvent, useRef, useState } from "react"
+import { PROBE_ARG, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
+import { NOT_DRAGGING, type PointerDrag, Problem, SplitHandle, usePointerDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
-import {
-  CARD_H,
-  CARD_W,
-  cardRect,
-  cellAt,
-  edgeToward,
-  FACE_H,
-  FACE_W,
-  fitView,
-  SIDE_W,
-  sideWidthAt,
-  ZOOM_MAX,
-  ZOOM_MIN,
-  zoomed,
-} from "./map-geometry"
+import { CARD_H, CARD_W, cardRect, cellAt, edgeToward, FACE_H, FACE_W, SIDE_W, sideWidthAt } from "./map-geometry"
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
+import { StoryMapFooter } from "./StoryMapFooter"
 import { type SideShown, StorySide } from "./StorySide"
 import { arrowLinesOf, arrowsAt, laneCountsOf, storyChoiceLabel, storyStateOf } from "./shown"
 import { type Story, storyLabel } from "./story"
 import { arrowShape, firstFreeCell, movableTo, storyIn } from "./story-map"
+import { useStoryMapViewport } from "./useStoryMapViewport"
 import { useStoryRefusal } from "./useStoryRefusal"
 
 const NO_SELECTION = "none"
@@ -73,12 +49,13 @@ export function StoryMap({
   const [selected, setSelected] = useState<Selection>(NOTHING)
   const [picked, setPicked] = useState<readonly Arrow[]>(NO_ARROWS) // 選んだ矢印（押した所を通る物を全部）
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
-  const [zoom, setZoom] = useState(1)
-  const viewport = useRef<HTMLDivElement>(null)
-  const main = useRef<HTMLDivElement>(null)
   const [sideWidth, setSideWidth] = useState(SIDE_W)
-  const scrollTo = useRef<{ left: number; top: number } | null>(null) // 全体を見せるとき、新しい倍率で描いてから移るスクロールの位置
-  const face = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLDivElement>(null)
+  // 空いた所を押すだけなら、選びを外す
+  const { zoom, zoomBy, viewport, face, toFace, edge, fit, panHandlers } = useStoryMapViewport(() => {
+    setSelected(NOTHING)
+    setPicked(NO_ARROWS)
+  })
   const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE_ARG })
   const canAdd = adding.ok
   const ids = stories.map(s => s.id)
@@ -90,18 +67,6 @@ export function StoryMap({
   const freeCell = firstFreeCell(stories.map(s => s.pos)) // 未登録のストーリーカードを置く目（無ければ足せない）
   const unregisteredCard = selected.kind === "unregistered-card" && freeCell ? freeCell : undefined
 
-  // 窓の座標を、倍率 1 の面の上の点に
-  const toFace = (x: number, y: number) => {
-    const r = face.current?.getBoundingClientRect()
-    return r ? { x: (x - r.left) / zoom, y: (y - r.top) / zoom } : { x: 0, y: 0 }
-  }
-  const edge: DragEdge = {
-    area: () => {
-      const r = viewport.current?.getBoundingClientRect()
-      return r ? { x: r.left, y: r.top, w: r.width, h: r.height } : NO_DRAG_EDGE.area()
-    },
-    pan: (dx: number, dy: number) => viewport.current?.scrollBy(dx, dy),
-  }
   // 掴んだカードの真ん中のある目（ドラッグの様子 d から）
   const dropCell = (d: PointerDrag<string>) => {
     const p = toFace(d.x - d.grab.x + (CARD_W * zoom) / 2, d.y - d.grab.y + (CARD_H * zoom) / 2)
@@ -126,76 +91,6 @@ export function StoryMap({
       return say(kit.message("A card is in the way of the arrow"))
     check(actions.perform(STORY_LINK.id, { target: target.id }, { record: d.key }))
   }, edge)
-
-  // 全体を見せる: 倍率を変え、その倍率で描いた後にスクロールする
-  const fit = () => {
-    const el = viewport.current
-    const to = el
-      ? fitView(
-          stories.map(s => s.pos),
-          { w: el.clientWidth, h: el.clientHeight },
-        )
-      : undefined
-    if (!el || !to) return
-    if (to.zoom === zoom) return el.scrollTo(to.left, to.top)
-    scrollTo.current = { left: to.left, top: to.top }
-    setZoom(to.zoom)
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 倍率が変わって描いた直後に、全体を見せる位置へ移る
-  useLayoutEffect(() => {
-    const to = scrollTo.current
-    scrollTo.current = null
-    if (to) viewport.current?.scrollTo(to.left, to.top)
-  }, [zoom])
-
-  // Ctrl+ホイールで拡大縮小（ページの拡大を止めるので、受け身でない聞き手で受ける）
-  useEffect(() => {
-    const el = viewport.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
-      e.preventDefault()
-      setZoom(z => zoomed(z, e.deltaY < 0 ? 1 : -1))
-    }
-    el.addEventListener("wheel", onWheel, { passive: false })
-    return () => el.removeEventListener("wheel", onWheel)
-  }, [])
-
-  // 空いた所のドラッグで面をずらす（動かさずに離せば、選びを外す）
-  const pan = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null)
-  const panHandlers = {
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || e.target !== e.currentTarget || !viewport.current) return
-      pan.current = {
-        x: e.clientX,
-        y: e.clientY,
-        left: viewport.current.scrollLeft,
-        top: viewport.current.scrollTop,
-        moved: false,
-      }
-      e.currentTarget.setPointerCapture(e.pointerId)
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const p = pan.current
-      if (!p || !viewport.current) return
-      const dx = e.clientX - p.x
-      const dy = e.clientY - p.y
-      if (!p.moved && Math.hypot(dx, dy) < 4) return
-      p.moved = true
-      viewport.current.scrollLeft = p.left - dx
-      viewport.current.scrollTop = p.top - dy
-    },
-    onPointerUp: () => {
-      if (pan.current && !pan.current.moved) {
-        setSelected(NOTHING)
-        setPicked(NO_ARROWS)
-      }
-      pan.current = null
-    },
-    onPointerCancel: () => {
-      pan.current = null
-    },
-  }
 
   const add = () => {
     setSelected(UNREGISTERED_CARD)
@@ -226,7 +121,6 @@ export function StoryMap({
   const movingTo = moving ? dropCell(moving) : undefined
   const linkFrom = linking ? stories.find(s => s.id === linking.key) : undefined
   const linkTo = linking ? toFace(linking.x, linking.y) : undefined
-  const pct = Math.round(zoom * 100)
   const side: SideShown | undefined = story
     ? { kind: "story", story, tickets: tickets.filter(x => x.story === story.id) }
     : unregisteredCard
@@ -376,29 +270,13 @@ export function StoryMap({
           <Problem>{refused}</Problem>
         </div>
       ) : null}
-      <div className={styles.footer}>
-        {/* ビジターの窓では出さない */}
-        {canAdd || !adding.hidden ? (
-          <BarButton disabled={!canAdd || !freeCell} onClick={add}>
-            <PlusIcon />
-            {t("Story")}
-          </BarButton>
-        ) : null}
-        <Slot name={STORY_MAP_FOOTER} props={{ project: project.id }} />
-        <span className={styles.spacer} />
-        <IconButton small label={t("Zoom out")} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(z => zoomed(z, -1))}>
-          <MinusIcon />
-        </IconButton>
-        <span className={styles.zoom} aria-live="polite">
-          {pct}%
-        </span>
-        <IconButton small label={t("Zoom in")} disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(z => zoomed(z, 1))}>
-          <PlusIcon />
-        </IconButton>
-        <IconButton small label={t("Show the whole map")} disabled={stories.length === 0} onClick={fit}>
-          <FitIcon />
-        </IconButton>
-      </div>
+      <StoryMapFooter
+        project={project.id}
+        add={{ shown: canAdd || !adding.hidden, enabled: canAdd && Boolean(freeCell), run: add }}
+        zoom={zoom}
+        onZoom={zoomBy}
+        onFit={stories.length === 0 ? undefined : () => fit(stories.map(s => s.pos))}
+      />
     </div>
   )
 }

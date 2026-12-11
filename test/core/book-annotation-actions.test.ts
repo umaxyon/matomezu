@@ -8,9 +8,8 @@ import { bulkActionOf, performBulk } from "../../web/src/core/bulk"
 import type { Library } from "../../web/src/core/folders"
 import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage } from "../../web/src/core/schema/book"
-import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { DRAWING, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, joinedWorkroom, libraryWith, newStore, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, joinedWorkroom, libraryWith, newStore, sequence } from "../support"
 
 const NOTE_ADD = "@matomezu/base:note-add"
 const NOTE_READ = "@matomezu/base:note-read"
@@ -25,15 +24,7 @@ const EMPTY = (store.actions.perform as unknown as (id: string, args: unknown) =
 ).result.workroom
 
 const ctxOf = (actor: unknown = USER) =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-12-09T00:00:00.000Z",
-    today: "2026-12-09",
-    actor,
-  }) as unknown as Parameters<typeof performIn>[4]
+  ({ ...actionCtx({ now: "2026-12-09T00:00:00.000Z" }), actor }) as unknown as Parameters<typeof performIn>[4]
 
 const slide = (id: string, title: string) => testPage(SLIDE, id, { title }) as AnyPage
 

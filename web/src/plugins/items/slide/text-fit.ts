@@ -2,7 +2,7 @@
 // 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
-import type { TextBox } from "./slide"
+import type { TextBox } from "./props"
 
 // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
 export const DEFAULT_FONT_SIZE = 24

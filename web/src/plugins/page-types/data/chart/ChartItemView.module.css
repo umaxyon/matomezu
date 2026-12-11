@@ -1,4 +1,4 @@
-/* データの枠（寸法は areas.ts の AREA_LOOK と同じ値にする）: 文字の領域と、表やグラフを描く所を上下に並べる。
+/* チャートの枠（寸法は areas.ts の AREA_LOOK と同じ値にする）: 文字の領域と、表やグラフを描く所を上下に並べる。
    字は箱と同じく同梱の Noto Sans JP で、字詰めなどを止める */
 .frame {
   display: flex;
@@ -59,7 +59,7 @@
   height: 100%;
   overflow: auto;
 }
-/* 表: 列の幅と行の高さは DataItemView が size.ts の値で決める（罫線を含む大きさ）。枠のほうが広ければ、列を広げて枠を埋める */
+/* 表: 列の幅と行の高さは ChartItemView が size.ts の値で決める（罫線を含む大きさ）。枠のほうが広ければ、列を広げて枠を埋める */
 .table {
   border-collapse: separate;
   border-spacing: 0;
