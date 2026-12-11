@@ -22,6 +22,7 @@ import { WORKROOM } from "../participant"
 import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { recordIn } from "../utils/record-in"
 import { readerIn } from "../utils/record-readers"
 import { withBook } from "../utils/with-book"
 import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
@@ -119,7 +120,7 @@ function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string):
 }
 
 // 利用者が答えている途中のシート（閉じた物は変えない）
-const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
+const answering = (now: AnswerSheet | typeof NO_RECORD): AnswerSheet | undefined =>
   now !== NO_RECORD && now.state === "answering" ? now : undefined
 
 // 問うたワークルームの今の名前（無ければ undefined）
@@ -304,12 +305,12 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
   // book はクエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   args: z.strictObject({ sheet: z.string().min(1), book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
   run: (library, args, ctx) => {
-    const read = (ctx.record?.(ANSWER_SHEET.id, args.sheet) ?? "none") as AnswerSheet | "none"
+    const read = recordIn({ record: ctx.record ?? (() => NO_RECORD) }, ANSWER_SHEET, args.sheet)
     const sheet = answering(read)
     if (!sheet)
       return {
         declined:
-          read === "none"
+          read === NO_RECORD
             ? `no such answer sheet: ${idInText(args.sheet)}`
             : `the sheet ${idInText(args.sheet)} is ${read.state}, not answering`,
       }

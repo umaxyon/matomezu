@@ -176,7 +176,7 @@ export function setTool<S extends WithTools>(catalog: CoreCatalog, screen: S, id
   const tools = toolsOf(screen)
   const same = toolIn(catalog, tools, set) === tool
   const stages = ws.stages.map(s =>
-    toolSetOf(catalog, s) !== set ? s : same ? stopPlacing(s) : setEditing(stopPlacing(s), "none"),
+    toolSetOf(catalog, s) !== set ? s : same ? stopPlacing(s) : setEditing(stopPlacing(s), NOT_EDITING),
   )
   if (same && stages.every((s, i) => s === ws.stages[i])) return screen
   return { ...screen, stages: { ...ws, stages }, tools: { ...tools, [set]: tool } }
@@ -264,7 +264,7 @@ function editEndedOnToolChange(
   if (next.editing === NOT_EDITING) return next
   const was = toolOf(catalog, tools, stage, before, USER)
   const is = toolOf(catalog, tools, next, now, USER)
-  return was === is ? next : setEditing(next, "none")
+  return was === is ? next : setEditing(next, NOT_EDITING)
 }
 
 // ブックが変わったとき、そのブックを開いている全部のステージを合わせる（followIn。tools はスクリーンの今の道具、before は変わる前のブック、records は今のレコード）
