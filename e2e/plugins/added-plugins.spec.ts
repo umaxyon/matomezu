@@ -456,7 +456,7 @@ test("ex8 の単語帳が名乗った作例は、書庫のサンプルにタイ�
   await page.locator("[data-example]").filter({ hasText: "果物" }).click()
   const look = page.locator("[data-example-look]")
   await expect(look.locator("[data-ex8-card]")).toHaveText(["りんご", "みかん", "ぶどう"])
-  await look.getByRole("button", { name: "ドキュメントに写す" }).click()
+  await look.getByRole("button", { name: "書庫に写す" }).click()
   await expect(page.locator("[data-ex8-deck] [data-ex8-card]")).toHaveText(["りんご", "みかん", "ぶどう"])
 })
 

@@ -33,7 +33,7 @@ export const STATUS_REPORT_EXAMPLE: ExampleDef = {
   title: kit.message("Status report"),
   whenToUse: kit.message("To report how work is going, for the user to read"),
   aiDescription:
-    "A report for the user only to read (not to talk over): the main figures in cards (one with a progress bar), then a table of each area with its state as a colored tag. Draw no charts in HTML: a chart goes on a drawing page (its data shape).",
+    "A report for the user only to read (not to talk over): the main figures in cards (one with a progress bar), then a table of each area with its state as a colored tag. Draw no charts in HTML: a chart goes on a drawing page (its data shape). To talk the numbers over with the user, draw them on a drawing page instead, as the drawing example @matomezu/drawing:talk-with-numbers does.",
   content: t => {
     const m = textOf(t)
     const card = (label: string, num: string, foot: string) =>
