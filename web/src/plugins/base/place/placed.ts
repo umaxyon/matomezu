@@ -35,6 +35,13 @@ export interface Figure {
   rect: Rect // 形の左上から
 }
 
+// 絵の四角 rect（形の左上から）を、形の左上 at からの紙の上の四角にしたもの
+export const figureAt = (rect: Rect, at: { x: number; y: number }): Rect => ({
+  ...rect,
+  x: at.x + rect.x,
+  y: at.y + rect.y,
+})
+
 // 形のつながる範囲（紙の座標）: つなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
 export interface PortArea extends Rect {
   midpoints?: boolean
@@ -198,10 +205,7 @@ export function portAreasOf(
       ...(ancestors.length > 0 ? { ancestors } : {}),
       ...(figure !== NO_FIGURE
         ? {
-            figure: portArea(
-              { ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y },
-              item ? portsOf(catalog, item) : undefined,
-            ),
+            figure: portArea(figureAt(figure.rect, r), item ? portsOf(catalog, item) : undefined),
           }
         : {}),
     })

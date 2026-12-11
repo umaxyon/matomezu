@@ -6,7 +6,7 @@ import { CANNOT_PLACE, keepApart, nextItemId, portAreasOf } from "../../base"
 import { connectable } from "./connect"
 import { kit } from "./kit"
 import { elbowAt, LINE, LinePatchSchema } from "./line"
-import { canConnect, linesOf, type PlacedLine, patchedProps, tidyLines } from "./placed"
+import { canConnect, endsOnWithoutFigure, linesOf, type PlacedLine, patchedProps, tidyLines } from "./placed"
 
 // 置いた線のデータの形
 const PlacedLineSchema = connectorSchema(LINE) as unknown as z.ZodType<PlacedLine>
@@ -31,14 +31,15 @@ function withLine(
   return keepApart(catalog, { ...page, items: next }, stay, stay === line.from ? line.to : line.from)
 }
 
-// 線の端のつながる所（exitOn・enterOn）を書いた端のうち、絵を持たない形の端（無ければ null）
-function lostOn(catalog: CoreCatalog, page: ItemPage, line: PlacedLine): string | null {
-  const areas = portAreasOf(catalog, page)
-  if (line.props.exitOn !== undefined && !areas.get(line.from)?.figure) return line.from
-  if (line.props.enterOn !== undefined && !areas.get(line.to)?.figure) return line.to
+// 線の端のつながる所（exitOn・enterOn）を書けない線を断る理由（書けるなら null）: 絵を持たない形の端に書いた・自分に戻る線の両端で違う
+function endOnRefused(catalog: CoreCatalog, page: ItemPage, line: PlacedLine): string | null {
+  const without = endsOnWithoutFigure(line, portAreasOf(catalog, page))
+  if (without.exit || without.enter)
+    return `exitOn and enterOn are for an item with a picture, and ${without.exit ? line.from : line.to} has none`
+  if (line.from === line.to && line.props.exitOn !== line.props.enterOn)
+    return "a line looping back to its item ends both ends on the same: give exitOn and enterOn alike"
   return null
 }
-const lostOnDeclined = (id: string) => `exitOn and enterOn are for an item with a picture, and ${id} has none`
 
 // 形 from から to へ線を引く（同じ形なら自分に戻る線）。両端は同じページのつなげる形（箱・リスト。リストの行にはつながない）。
 // 線を置けるタイプのページ（usesLines）だけ。同じ向きには 1 本だけ（逆向きは別に引ける）、自分に戻る線は何本でも。props は線の項目（書かなかった項目は既定）。
@@ -73,8 +74,8 @@ export const LINE_CONNECT = kit.defineAction({
       to: args.to,
       props: args.props ?? {},
     })
-    const lost = line.success ? lostOn(ctx.catalog, page, line.data) : null
-    if (lost) return { declined: lostOnDeclined(lost) }
+    const refusedOn = line.success ? endOnRefused(ctx.catalog, page, line.data) : null
+    if (refusedOn) return { declined: refusedOn }
     if (!line.success || !viaDrawn(ctx.catalog, page, line.data))
       return {
         declined: !line.success
@@ -111,8 +112,8 @@ export const LINE_UPDATE = kit.defineAction({
     if (!now) return { declined: `there is no line ${args.line} on the page` }
     const line = PlacedLineSchema.safeParse({ ...now, props: patchedProps(now.props, args.props) })
     if (!line.success) return { declined: "the props would not fit a line" }
-    const lost = lostOn(ctx.catalog, page, line.data)
-    if (lost) return { declined: lostOnDeclined(lost) }
+    const refusedOn = endOnRefused(ctx.catalog, page, line.data)
+    if (refusedOn) return { declined: refusedOn }
     if (args.props.via != null && !viaDrawn(ctx.catalog, page, line.data))
       return {
         declined:
@@ -181,8 +182,8 @@ export const LINE_RECONNECT = kit.defineAction({
     }
     const line = PlacedLineSchema.safeParse({ ...moved, props: { ...props, ...args.props } })
     if (!line.success) return { declined: "the props do not fit a line" }
-    const lost = lostOn(ctx.catalog, page, line.data)
-    if (lost) return { declined: lostOnDeclined(lost) }
+    const refusedOn = endOnRefused(ctx.catalog, page, line.data)
+    if (refusedOn) return { declined: refusedOn }
     const next = withLine(ctx.catalog, page, line.data, args.item)
     return next !== CANNOT_PLACE
       ? { next, result: {} }

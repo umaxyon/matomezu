@@ -6,7 +6,7 @@ import { pagesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { type ItemPage, slideOf, walkShapes } from "../../../core/placed"
 import type { Book } from "../../../core/schema/book"
-import { NO_FIGURE, NO_SIZE, placedSize, shapeFigureOf } from "./placed"
+import { figureAt, NO_FIGURE, NO_SIZE, placedSize, shapeFigureOf } from "./placed"
 import { slideFigureOf, slideScaleOf } from "./slide-scale"
 
 // 形 1 つの、紙の上の左上と描いた大きさ。絵と字を分けて持つ形は、絵の四角（紙の上）も
@@ -33,8 +33,7 @@ export function itemAiPlaced(catalog: CoreCatalog, page: ItemPage): AiPlaced[] {
     const size = placedSize(catalog, shape)
     if (size === NO_SIZE) return []
     const figure = shapeFigureOf(catalog, shape)
-    const f =
-      figure !== NO_FIGURE ? { figure: { ...figure.rect, x: at.x + figure.rect.x, y: at.y + figure.rect.y } } : {}
+    const f = figure !== NO_FIGURE ? { figure: figureAt(figure.rect, at) } : {}
     return [{ id: shape.id, ...at, ...size, ...f }]
   })
 }
@@ -45,7 +44,7 @@ export const slideAiPlaced = (catalog: CoreCatalog, page: ItemPage): AiPlaced[] 
     const sized = slideScaleOf(catalog, s)
     if (sized === NO_SIZE) return []
     const figure = slideFigureOf(catalog, s)
-    const f = figure !== NO_FIGURE ? { figure: { ...figure, x: s.x + figure.x, y: s.y + figure.y } } : {}
+    const f = figure !== NO_FIGURE ? { figure: figureAt(figure, s) } : {}
     return [{ id: s.id, x: s.x, y: s.y, ...sized.outer, ...f }]
   })
 

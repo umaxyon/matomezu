@@ -33,6 +33,21 @@ export function lineEndAreaOf(
 
 // 形 id に、紙の点 drop で落とした線の端がつながる所: 絵を持つ形で、絵の下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
 // 絵を持たない形は無し（書かない）
+// 形 id が絵を持つか（線の端を絵か全体につなげる形）
+export const holdsFigure = (areas: ReadonlyMap<string, PortArea>, id: string): boolean =>
+  areas.get(id)?.figure !== undefined
+
+// 線 l の端のうち、つながる所（exitOn・enterOn）を書いたのに、絵を持たない形の端
+export function endsOnWithoutFigure(
+  l: LineLike,
+  areas: ReadonlyMap<string, PortArea>,
+): { exit: boolean; enter: boolean } {
+  return {
+    exit: l.props.exitOn !== undefined && !holdsFigure(areas, l.from),
+    enter: l.props.enterOn !== undefined && !holdsFigure(areas, l.to),
+  }
+}
+
 export function dropOn(areas: ReadonlyMap<string, PortArea>, id: string, drop: Point): EndOn | undefined {
   const a = areas.get(id)
   if (!a?.figure) return undefined
@@ -121,9 +136,7 @@ export function tidyLines<L extends LineLike>(
 
 // 絵を持たなくなった形（字を中に戻した形）の端の、つながる所を外す。全体につないでいた端は、ふちの割合が別の所を指すので固定も外す
 function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, PortArea>): L {
-  const lost = (id: string, on: EndOn | undefined) => on !== undefined && !rects.get(id)?.figure
-  const exitLost = lost(l.from, l.props.exitOn)
-  const enterLost = lost(l.to, l.props.enterOn)
+  const { exit: exitLost, enter: enterLost } = endsOnWithoutFigure(l, rects)
   if (!exitLost && !enterLost) return l
   const props = { ...l.props }
   if (exitLost) {
@@ -134,7 +147,7 @@ function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, Port
     if (props.enterOn === "whole") delete props.enterAt
     delete props.enterOn
   }
-  if (exitLost || enterLost) delete props.via
+  delete props.via
   return { ...l, props }
 }
 
