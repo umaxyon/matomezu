@@ -119,7 +119,7 @@ function Content({
   if (!paperSize) return null
   return (
     <PaperFrame stage={stage} role="img" aria-label={t("Paper")}>
-      <Tree stage={stage} paper={paperSize} view={view} area={area} />
+      <TreeBody stage={stage} paper={paperSize} view={view} area={area} />
     </PaperFrame>
   )
 }
@@ -137,7 +137,7 @@ const plusName = (plus: Plus) =>
 
 // 開いたページの木（根の無いページは何も描かない）
 // area はステージの表示領域の要素（押した所を紙の座標に直すのに使う）。受け取るものが変わらなければ描き直さない（紙をずらしただけでは描き直さない）
-const Tree = memo(function Tree({
+const TreeBody = memo(function TreeBody({
   stage,
   paper,
   view,

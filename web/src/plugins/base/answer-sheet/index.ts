@@ -69,12 +69,12 @@ export {
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
-    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる。
+    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば NO_PROBLEM）。答えるときとサブミットするときに確かめる。
     // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない。
     // assetsOf は、答えが指すアセット（添えた画像。アンサーシートと控えが数え、AI に送る答えには base が images として添えるので、aiAnswer には載せない）。形に合わない答えには投げる
     answer?: {
       schema: z.ZodType
-      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null // 答えていないページには answer に NO_ANSWER を渡す
+      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | typeof NO_PROBLEM // 答えていないページには answer に NO_ANSWER を渡す
       aiAnswer?(page: ItemPage, answer: unknown): unknown
       assetsOf?(answer: unknown): readonly string[]
     }
@@ -93,16 +93,19 @@ export const isQuestionType = (catalog: Pick<CoreCatalog, "pageTypes">, pageType
 // 答えていないページの答え（タイプの answer.problem に渡す）
 export const NO_ANSWER: unique symbol = Symbol("no answer")
 
+// 答えがページの今の問いに合う（タイプの answer.problem が返す）
+export const NO_PROBLEM: unique symbol = Symbol("no problem")
+
 // ページのタイプが答えの形を書いていれば、その形
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 
-// 答え answer が、ページ page の今の問いに合わない理由（合えば null。答えの形を書いていないタイプのページなら、その旨）
-function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
+// 答え answer が、ページ page の今の問いに合わない理由（合えば NO_PROBLEM。答えの形を書いていないタイプのページなら、その旨）
+function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | typeof NO_PROBLEM {
   const def = answerOf(catalog, page)
   if (!def) return `page ${idInText(page.id)} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)
     return `the answer to page ${idInText(page.id)} is not in the shape its page type takes`
-  return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? null
+  return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? NO_PROBLEM
 }
 
 // ブック book の中の、クエスチョン binder のページ（そのバインダが無いか、答えの形を書いたタイプのバインダでなければ理由）
@@ -247,7 +250,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
       return { next: { ...sheet, answers }, result: {} }
     }
     const problem = answerProblem(ctx.catalog, page, args.answer)
-    if (problem) return { declined: problem }
+    if (problem !== NO_PROBLEM) return { declined: problem }
     return { next: { ...sheet, answers: { ...sheet.answers, [args.page]: args.answer } }, result: {} }
   },
 })
@@ -333,7 +336,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
     if (typeof pages === "string") return { declined: pages }
     for (const page of pages) {
       const problem = answerProblem(ctx.catalog, page, sheet.answers[page.id])
-      if (problem) return { declined: problem }
+      if (problem !== NO_PROBLEM) return { declined: problem }
     }
     const binder = findBinder(book, sheet.binder)
     // シートとクエスチョンは消え、同じ書き込みで、同じ id のアンサー控えに答えとクエスチョンのページの写しを残す

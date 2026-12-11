@@ -26,6 +26,7 @@ import {
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
+  NO_PROBLEM,
   QUESTION_BY_AI,
   type SheetConsult,
 } from "../../../web/src/plugins/base/answer-sheet"
@@ -50,7 +51,7 @@ const CATALOG: CoreCatalog = {
     answer: {
       schema: z.string(),
       problem: (_c, page, answer) =>
-        answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
+        answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : NO_PROBLEM,
       aiAnswer: (page, answer) => `${page.id}:${answer}`,
       // 「img:」で始まる答えは、その後ろのアセットを指す
       assetsOf: answer => (typeof answer === "string" && answer.startsWith("img:") ? [answer.slice(4)] : []),

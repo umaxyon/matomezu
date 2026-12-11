@@ -61,10 +61,10 @@ const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 export function DatasetView() {
   const page = useShownPage()
   if (typeof page !== "object" || page.type !== DATASET.id) return null
-  return <Dataset page={page} />
+  return <DatasetBody page={page} />
 }
 
-function Dataset({ page }: { page: ItemPage }) {
+function DatasetBody({ page }: { page: ItemPage }) {
   const t = useMessages(kit)
   const stored = usePluginState(kit, DATASET_SHEET)
   const set = useSetPluginState(kit, DATASET_SHEET)
@@ -101,7 +101,7 @@ function Dataset({ page }: { page: ItemPage }) {
       {table.columns.length === 0 ? (
         <p className={styles.empty}>{t("No columns yet")}</p>
       ) : (
-        <Sheet sheet={sheet} columns={table.columns} rows={shownRows(table, sheet.added)} writable={writable} />
+        <SheetView sheet={sheet} columns={table.columns} rows={shownRows(table, sheet.added)} writable={writable} />
       )}
       {writable && table.columns.length > 0 && table.rows.length === 0 && sheet.added === NO_ADDED && (
         <div className={styles.firstRow}>
@@ -129,7 +129,7 @@ function Dataset({ page }: { page: ItemPage }) {
   )
 }
 
-function Sheet({
+function SheetView({
   sheet,
   columns,
   rows,

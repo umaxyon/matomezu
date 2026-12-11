@@ -466,6 +466,7 @@ export {
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
   NO_CONSULT,
+  NO_PROBLEM,
   NOT_CONSULT_ANNOTATION,
   type SheetConsult,
   type SheetOrReceipt,

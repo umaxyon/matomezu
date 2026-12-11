@@ -9,6 +9,7 @@ import {
   DOCUMENT_THEME_TYPE,
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
+  NO_PROBLEM,
   PAPER_IDS,
   parseMarkdown,
   type Scrap,
@@ -132,17 +133,17 @@ export const calloutsOf = (page: ItemPage): QuestionCallouts => {
   return parsed.success ? parsed.data : []
 }
 
-// 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
-function answerProblem(page: ItemPage, answer: unknown): string | null {
-  if (answer === NO_ANSWER) return null
+// 答え answer が、ページ page の今の選択肢に合わない理由（合えば NO_PROBLEM。答えが無くても送れる）
+function answerProblem(page: ItemPage, answer: unknown): string | typeof NO_PROBLEM {
+  if (answer === NO_ANSWER) return NO_PROBLEM
   const { chosen } = answer as Answer
-  if (!chosen) return null
+  if (!chosen) return NO_PROBLEM
   const choices = choicesOf(page)
   if (!choices) return `page ${idInText(page.id)} has no choices to pick`
   if (choices.pick === "one" && chosen.length > 1) return `page ${idInText(page.id)} takes one choice`
   if (new Set(chosen).size !== chosen.length) return `a choice of page ${idInText(page.id)} is picked twice`
   const gone = chosen.find(id => !choices.options.some(o => o.id === id))
-  return gone === undefined ? null : `choice ${gone} is not on page ${idInText(page.id)} any more`
+  return gone === undefined ? NO_PROBLEM : `choice ${gone} is not on page ${idInText(page.id)} any more`
 }
 
 // AI に送る答え: 選んだ選択肢に、その文を添える（添えた画像は base が images として添えるので、ここには載せない）
