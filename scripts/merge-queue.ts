@@ -191,7 +191,7 @@ export const stepCmd = (s: Step, cmd: string[]): string[] =>
   s.memGB === undefined ? inSlice(cmd, "tests") : capped(cmd, s.memGB)
 
 // go と e2e は同時に流れ、同じテストの枠（scripts/mem-cap.ts の SLICES.tests）に merge-request.ts の確かめも入る。
-// 2 つを足して、枠に確かめの分が残るようにする。どちらも、流した記録の峰（go 約 5.3GB・e2e 約 5.6GB）の 1.5 倍ほど
+// 2 つを足して、枠に確かめの分が残るようにする。どちらも、流した記録（mem-cap.ts の peak）の峰の 1.5 倍ほど
 export const GO_MEM_GB = 8
 export const E2E_MEM_GB = 8
 

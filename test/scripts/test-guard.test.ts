@@ -14,6 +14,10 @@ test("全部のテストを流すコマンドは断る", () => {
     "bun x playwright test --workers=4",
     "FOO=1 timeout 600 bun test",
     "echo a; bun test 2>&1 | tail",
+    "bun test --timeout 5000",
+    "go test -count 1 ./...",
+    "bunx playwright test --workers 4",
+    "cat <<'EOF' > a.txt\nx\nEOF\nbun test",
   ])
     expect(judge(c), c).toBeDefined()
 })
@@ -30,6 +34,11 @@ test("流す物を名指しした・絞ったテストは通す", () => {
     "bun run e2e:perf",
     "bun run e2e:webkit",
     "bun run typecheck",
+    "bunx playwright test -c playwright.perf.config.ts",
+    "bun test --timeout 5000 test/scripts/x.test.ts",
+    // ヒアドキュメントと引用の中は見ない
+    "python3 - <<'EOF'\nprint(1)\nbun test\nEOF",
+    'git commit -m "a\nbun test\nb"',
     "grep -n 'bun test' notes.txt",
   ])
     expect(judge(c), c).toBeUndefined()
