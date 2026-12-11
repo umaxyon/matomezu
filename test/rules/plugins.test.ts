@@ -226,7 +226,7 @@ const FRAMES = [
   "left-side-panel/hooks.tsx",
   "library/open-from.ts",
   "library/screen.ts",
-  "mail/MailboxView.tsx",
+  "mail/MailReader.tsx",
   "mail/MailWatch.tsx",
   "mail/bird-visit.tsx",
   "mail/hooks.tsx",
