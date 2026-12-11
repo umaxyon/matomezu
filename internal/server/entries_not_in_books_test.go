@@ -182,7 +182,7 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 	s, hub := newServerOn(t, Options{}, store)
 	hub.mu.Lock()
 	home := hub.folders[storage.HomeID].entries
-	moved, docs, samples, scraps, rooms, datasets, images, info := hub.inUnreadable("bx"), home[0], home[1], home[2], home[3], home[4], home[5], home[6]
+	moved, docs, samples, scraps, rooms, datasets, favorites, images, info := hub.inUnreadable("bx"), home[0], home[1], home[2], home[3], home[4], home[5], home[6], home[7]
 	hub.mu.Unlock()
 	if !moved {
 		t.Fatal("the unreadable book bx is not in the unreadable folder")
@@ -193,6 +193,7 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 		`{"kind":"folder","id":"` + scraps + `","title":"Scrap tray","systemFolder":"@matomezu/base:scrap-tray"},` +
 		`{"kind":"folder","id":"` + rooms + `","title":"Workrooms","systemFolder":"@matomezu/base:workrooms"},` +
 		`{"kind":"folder","id":"` + datasets + `","title":"Datasets","systemFolder":"@matomezu/data:datasets"},` +
+		`{"kind":"folder","id":"` + favorites + `","title":"Favorites","systemFolder":"@matomezu/favorites:favorites"},` +
 		`{"kind":"folder","id":"` + images + `","title":"Images","systemFolder":"@matomezu/image:images"},` +
 		`{"kind":"folder","id":"` + info + `","title":"Project info","systemFolder":"@matomezu/taskboard:project-info"},` +
 		`{"kind":"folder","id":"d1","title":"D1"},{"kind":"page","id":"h1","title":"H1","type":"@matomezu/drawing:drawing"}]}`

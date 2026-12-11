@@ -1,6 +1,7 @@
 // 書庫の画面のビューが共に使うフック: 書庫の表から出した行を同じ値のまま保つ・行の名前・焦点を中に保つ
 
 import { type RefObject, useCallback, useEffect, useRef } from "react"
+import { isVisitor } from "../../../core/actor"
 import { annotatableIn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { EntryKind } from "../../../core/entries"
@@ -15,7 +16,7 @@ import type { MatomezuState } from "../../../store/state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
-import { useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
+import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { inTextAssist } from "../text/text-target"
 import { stageAboveLower } from "../window/lower-row"
@@ -105,6 +106,7 @@ export function useChooseOf(
 export function useLibraryShown(): LibraryShown {
   const catalog = useCatalog().core
   const naming = useReadNaming()
+  const visitor = isVisitor(useActor())
   const kept = useRef<LibraryShown>(NOTHING_SHOWN)
   return useMatomezuState(s => {
     const desks = workdesksIn(catalog, s)
@@ -114,6 +116,7 @@ export function useLibraryShown(): LibraryShown {
       catalog,
       sameData(kept.current.desks, desks) ? kept.current.desks : desks,
       sameData([...kept.current.rows], [...records]) ? kept.current.rows : records,
+      visitor,
     )
     return kept.current
   })

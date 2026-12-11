@@ -24,7 +24,7 @@ function open() {
 
 const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(name) })
 
-test("バインダのタブの右クリックで、設定…・複製・削除… が出る", () => {
+test("バインダのタブの右クリックで、設定…・複製・お気に入りに入れる・削除… が出る", () => {
   open()
   fireEvent.contextMenu(tab("提案"))
   const menu = screen.getByRole("menu")
@@ -32,7 +32,7 @@ test("バインダのタブの右クリックで、設定…・複製・削除�
     within(menu)
       .getAllByRole("menuitem")
       .map(m => m.textContent),
-  ).toEqual(["右プレスメニューSpace", "設定…", "複製", "削除…"])
+  ).toEqual(["右プレスメニューSpace", "設定…", "複製", "お気に入りに入れる", "削除…"])
 })
 
 test("バインダの設定で紙を変えると、中のページ全部の紙が変わり、元に戻す 1 回で戻る", async () => {

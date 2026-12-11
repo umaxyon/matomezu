@@ -2,6 +2,7 @@
 import { BASE } from "./base"
 import { CONTROL_CENTER, CONTROL_CENTER_PLUGIN } from "./control-center"
 import { EMOJI_PLUGIN } from "./emoji"
+import { FAVORITES_PLUGIN } from "./favorites"
 import { ART_PLUGIN } from "./items/art"
 import { BOX_PLUGIN } from "./items/box"
 import { LINE_PLUGIN } from "./items/line"
@@ -55,6 +56,7 @@ export const BUILTIN = [
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,
   TOUR_PLUGIN,
+  FAVORITES_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
