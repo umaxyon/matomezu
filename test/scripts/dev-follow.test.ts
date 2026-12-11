@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test"
+import { spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { followFor, INSTALL_FILES, printsOf, sameBytes, WEB_SCRIPT_FILES } from "../../scripts/dev-follow"
+import { followFor, printsOf, sameBytes } from "../../scripts/dev-follow"
+import { rebuildsFor } from "../../scripts/main-rebuild"
+import { INSTALL_FILES, WEB_ASSET_DIRS, WEB_SCRIPT_FILES } from "../../scripts/rebuild-files"
 
 const repo = () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-follow-"))
@@ -44,4 +47,37 @@ test("sameBytes compares the contents", () => {
   writeFileSync(b, "y")
   expect(sameBytes(a, b)).toBe(false)
   expect(sameBytes(a, join(dir, "none"))).toBe(false)
+})
+
+const git = (dir: string, ...args: string[]) =>
+  expect(spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir }).status).toBe(0)
+
+// 外から持ってきたフォルダ（絵文字の画像）は、コミットが変われば画面を作り直す
+test("printsOf follows the committed asset folders", () => {
+  const dir = repo()
+  const [assets = ""] = WEB_ASSET_DIRS
+  const file = join(dir, assets, "a.svg")
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, "a")
+  git(dir, "init", "-q")
+  git(dir, "add", ".")
+  git(dir, "commit", "-q", "-m", "a")
+  const before = printsOf(dir)
+  writeFileSync(file, "b")
+  git(dir, "commit", "-q", "-am", "b")
+  expect(followFor(before, printsOf(dir))).toEqual({ install: false, rewatch: true })
+})
+
+// main の常駐の作り直し（rebuildsFor）と開発の常駐の追従（printsOf）は、同じ表のどれが変わっても作り直す
+test("rebuildsFor and printsOf rebuild on the same files", () => {
+  const none = new Set<string>()
+  for (const f of INSTALL_FILES) expect(rebuildsFor([f], none)).toMatchObject({ install: true, web: true })
+  for (const f of [...WEB_SCRIPT_FILES, ...WEB_ASSET_DIRS.map(d => `${d}x`)])
+    expect(rebuildsFor([f], none)).toMatchObject({ install: false, web: true })
+  const dir = repo()
+  for (const f of [...INSTALL_FILES, ...WEB_SCRIPT_FILES]) {
+    const before = printsOf(dir)
+    writeFileSync(join(dir, f), `${f} changed`)
+    expect(followFor(before, printsOf(dir)).rewatch).toBe(true)
+  }
 })

@@ -6,7 +6,7 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { NO_SHOWN_ROWS } from "../../../web/src/plugins/base/library/shown-row-defs"
-import { libraryShownOf, libraryShownWithoutDesks } from "../../../web/src/plugins/base/library/shown-rows"
+import { libraryShownFrom, libraryShownWithoutDesks } from "../../../web/src/plugins/base/library/shown-rows"
 import { openedFolderOf } from "../../../web/src/plugins/base/library/tree"
 import { worldOf } from "../../../web/src/store/world"
 import { NAMING, newStore, settleIn } from "../../support"
@@ -19,7 +19,7 @@ function seen(visitor: boolean) {
   settleIn(store)
   const s = store.state.getState()
   const catalog = store.catalog.core
-  const shown = libraryShownOf(catalog, [], NO_SHOWN_ROWS, visitor)
+  const shown = libraryShownFrom(catalog, [], NO_SHOWN_ROWS, visitor)
   const markOf = (id: string) => {
     const f = s.folders[id]
     return f && "systemFolder" in f ? f.systemFolder : undefined

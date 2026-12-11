@@ -2,7 +2,8 @@
 // 行を押すと onPick、2 回押すと onOpen。Enter で開くのはツリーで今いる行（キーの範囲 LIBRARY_FOUND_SCOPE）。
 // 伝言を付けられるブックの行は、そのブックの代わりのアンカー。end は行の右に置く物（行のボタンの外に置く）
 import type { MouseEvent, ReactNode } from "react"
-import { AS_FALLBACK, useAnchorRef } from "../stand/anchors"
+import { useAnchorRef } from "../stand/anchor-context"
+import { AS_FALLBACK } from "../stand/anchor-table"
 import { OneLineText } from "../text/OneLineText"
 import { useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"

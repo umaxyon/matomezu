@@ -15,6 +15,16 @@ export function gitOk(dir: string, ...args: string[]): boolean {
 
 export const short = (sha: string) => sha.slice(0, 8)
 
+// dir のリポジトリの worktree のうち、main を checkout している物（git worktree list --porcelain から）
+export function mainWorktree(dir: string): string | undefined {
+  for (const block of git(dir, "worktree", "list", "--porcelain").split("\n\n")) {
+    const lines = block.split("\n")
+    if (lines.includes("branch refs/heads/main"))
+      return lines.find(l => l.startsWith("worktree "))?.slice("worktree ".length)
+  }
+  return undefined
+}
+
 // main を進める所（ff・push・作り直し）を 1 本ずつにするロック。テストのロック（queueLock）とは別。
 // restart-subs.ts も取り、作り直しの間にサブを出直させない
 export const mainLock = (common: string) => join(common, "merge-queue-main.lock")

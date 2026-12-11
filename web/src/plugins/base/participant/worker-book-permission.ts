@@ -8,7 +8,7 @@ import { TICKETS_HISTORY } from "../library/backyards"
 import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
 import { WORKROOM } from "./workroom"
 
-// 利用者でない行う者 actor が、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）と、
+// 利用者でないアクター actor が、バックヤードのブック entry を書けるか: tickets-history のブックなら、自分のワークルームのワーカーブック（workKey が同じ）と、
 // 作業中でも自分のワークルーム自身のワーカーブックだけ。
 // ほかのバックヤードのブックと、利用者は止めない
 function writable(input: PermissionInput, actor: Actor, entry: BackyardEntry | undefined): boolean {

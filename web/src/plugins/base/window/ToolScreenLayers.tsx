@@ -1,4 +1,4 @@
-// 道具を使うスクリーン（定義に tools を書いた物）の中身を、アンカーの表と物の角に出す物の表で包み、スクリーンのレイヤー（鳥の道具・スタンドなど）を重ねる
+// 道具を使うスクリーン（定義に tools を書いた物）の中身を、アンカーの表と物の角に出す物の表で包み、スクリーンのレイヤー（鳥ツール・スタンドなど）を重ねる
 // （ステージのビューが開いたブックのレイヤーを包むのと同じ）。道具を使わないスクリーンは包まない
 import { type ComponentType, type ReactNode, useMemo } from "react"
 import { NO_CONTENT } from "../../../core/annotation"
@@ -7,7 +7,7 @@ import type { OpenedScreen } from "../../../core/window"
 import { Slot } from "../../../ui/Slot"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
-import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchors"
+import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchor-context"
 import { screenContentOf } from "./screen-content"
 import { SCREEN_LAYERS } from "./slots"
 import styles from "./ToolScreenLayers.module.css"

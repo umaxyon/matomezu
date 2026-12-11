@@ -6,7 +6,7 @@ import { Slot } from "../../../ui/Slot"
 import { useZoomHere } from "../../../ui/scope"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
-import type { PrintSheetProps } from "./PrintPreviewView"
+import type { PrintSheetProps } from "./sheet-props"
 import { SHEET_LAYERS } from "./slots"
 
 // 倍率は、描いている場所（ui/scope.tsx）の倍率を渡す

@@ -6,42 +6,22 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { type ReactNode, useState } from "react"
-import { useShallow } from "zustand/react/shallow"
+import { useState } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
-import { screenOfStage } from "../../../core/window"
-import { NO_STAGE } from "../../../store/dialogs"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
-import { useScreenIdHere } from "../../../ui/screen-context"
-import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
-import { Confirm } from "../dialog-host/Confirm"
-import { ActionButton } from "../dialog-host/FormParts"
-import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
-import { TRASH } from "../library/icons"
-import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
-import { AvatarView } from "../settings/AvatarView"
-import { useAnchorRef, useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchors"
-import { OneLineText } from "../text/OneLineText"
-import { clampChars } from "../text/text"
+import { useScreenRootRegionRef } from "../stand/anchor-context"
 import { IconButton } from "../utils/IconButton"
-import { refusalMessage } from "../utils/refusal"
-import { shownTime } from "../utils/shown-time"
-import { Tip } from "../utils/Tip"
-import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
-import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
-import { usePersonSender } from "./addressees"
-import { type MailSenderBird, mailSenderBird } from "./bookmark-display"
+import { MAIL_REMOVE, MAIL_SEEN } from "./actions"
+import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
-import { useInboxRows, useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
+import { useInboxRows, useMailbox, useOutboxLetterWritable } from "./hooks"
+import { CheckAll, RemoveChecked, Row, RowsList } from "./InboxList"
 import {
-  checkAllState,
-  checkAllToggled,
   FIRST_SHOWN,
   INBOX_ROWS,
   type InboxShown,
@@ -54,25 +34,14 @@ import {
 } from "./inbox"
 import { INBOX_SECTION } from "./inbox-section"
 import own from "./Mail.module.css"
-import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
-import { MatomezuMark } from "./MatomezuMark"
-import { isRecordPlace, type Mail } from "./mail"
+import { MailReader } from "./MailReader"
+import type { Mail } from "./mail"
 import { OutboxLetterReader, OutboxLetterRows } from "./OutboxLetterView"
-import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
-import { GONE, mailPlace, placeNow } from "./place"
-import { RecordPlaceButton } from "./RecordPlaceButton"
-import { SaveImages } from "./SaveImages"
 import { MAILBOX_SCOPE, MAILBOX_SCREEN } from "./screen"
-import { shownOf } from "./shown"
-import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
-import { MAIL } from "./subject"
 import { WriteMailIcon } from "./WriteMailIcon"
 
-const TITLE_CHARS = 60 // 行に出す題の字数
-const ROW_BIRD = 14 // 行の送り手の鳥の大きさ
-const READER_BIRD = 18 // 右の郵便の送り手の鳥の大きさ
 const NEWER = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <path d="M10 3 5 8l5 5" />
@@ -83,14 +52,6 @@ const OLDER = (
     <path d="m6 3 5 5-5 5" />
   </svg>
 )
-const CHOICE_TITLES = {
-  here: "Open",
-  split: "Open in split",
-  left: "Open on the left",
-  right: "Open on the right",
-} as const satisfies Record<OpenChoice, string>
-// 上下に並んでいるブックスクリーンが無いときの行き先のボタン（ブックを窓に出す 1 つ）
-const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 
 export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
@@ -248,233 +209,8 @@ export function MailboxView({ className }: { className?: string }) {
         )}
       </section>
       <section className={styles.reader}>
-        {outbox ? <OutboxLetterReader /> : picked && <Reader mail={picked} bird={birdOf(picked)} />}
+        {outbox ? <OutboxLetterReader /> : picked && <MailReader mail={picked} bird={birdOf(picked)} />}
       </section>
     </section>
-  )
-}
-
-function Row(p: {
-  mail: Mail
-  bird: MailSenderBird | null // 送り手の鳥と配色（mailSenderBird）
-  now: Date
-  picked: boolean
-  removable: boolean // 消せなければ（認可ステップが止めたなど）、チェックできない
-  checked: boolean
-  onPick: () => void
-  onCheck: () => void
-}) {
-  const t = useMessages(kit)
-  const catalog = useCoreCatalog()
-  const m = p.mail
-  const shown = shownOf(catalog, m, t)
-  const title = clampChars(shown?.title ?? t("Mail"), TITLE_CHARS)
-  // 種類が置いた行の印のウィジェット（無ければ印は無い）
-  const markView = useKindView(MAIL_MARK, m.mail)
-  const Mark = markView === NO_KIND_VIEW ? undefined : markView
-  const person = usePersonSender(m)
-  const anchor = useAnchorRef() // 行にアンカーを付ける（鳥の道具で押すと、伝言はその手紙に付く）
-  return (
-    <li
-      ref={anchor(m.id, { subject: MAIL.id, id: m.id })}
-      className={styles.row}
-      data-picked={p.picked}
-      data-read={!!m.seenAt}
-    >
-      <input
-        type="checkbox"
-        className={styles.check}
-        checked={p.checked}
-        disabled={!p.removable}
-        aria-label={t("Check {title}", { title })}
-        onChange={p.onCheck}
-      />
-      <button type="button" className={styles.open} aria-current={p.picked} onClick={p.onPick}>
-        <span className={styles.line}>
-          <span className={own.unread} data-unread={!m.seenAt} />
-          {p.bird && <BirdFaceView bird={p.bird.bird} palette={p.bird.palette} size={ROW_BIRD} />}
-          {person && <AvatarView asset={person.avatar} size={ROW_BIRD} />}
-          {m.senderKind === "matomezu" && <MatomezuMark size={ROW_BIRD} />}
-          <OneLineText className={styles.from} text={person?.label ?? m.from} />
-          <time className={styles.time}>{shownTime(m.sentAt, p.now)}</time>
-        </span>
-        <span className={styles.line}>
-          <OneLineText className={styles.title} text={title} />
-          {Mark && <Mark mail={m} />}
-        </span>
-      </button>
-    </li>
-  )
-}
-
-// 全選択（消すボタンの左）: 今の範囲の消せる郵便 ids を全部チェックしていればチェック、一部なら「−」。押すと、全部チェックしていれば全部外し、ほかは全部チェックする（ほかの範囲の郵便は触らない）。消せる郵便が無ければ押せない
-function CheckAll(p: {
-  ids: readonly string[]
-  checked: ReadonlySet<string>
-  onChange: (next: ReadonlySet<string>) => void
-}) {
-  const t = useMessages(kit)
-  const state = checkAllState(p.ids, p.checked)
-  return (
-    <Tip text={t("Check all mail on this page")}>
-      <input
-        type="checkbox"
-        className={styles.checkAll}
-        checked={state === "all"}
-        ref={el => {
-          if (el) el.indeterminate = state === "some"
-        }}
-        disabled={p.ids.length === 0}
-        aria-label={t("Check all mail on this page")}
-        onChange={() => p.onChange(checkAllToggled(p.ids, p.checked))}
-      />
-    </Tip>
-  )
-}
-
-// 消すボタン（ゴミ箱の絵）: チェックした郵便があるときだけ押せ、確かめてからまとめて消す（同じ同期の処理で続けて行うので、1 つのアクションバルク。どれかが断られれば、どれも消えない）
-function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; onRemoved: () => void }) {
-  const t = useMessages(kit)
-  const catalog = useCoreCatalog()
-  const { perform, showToast } = useActions()
-  const [asking, setAsking] = useState(false)
-  const remove = () => {
-    setAsking(false)
-    const refused = mails.map(m => perform(MAIL_REMOVE.id, {}, { record: m.id })).find(done => !done.ok)
-    if (refused && !refused.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, refused, kit.message("Could not remove the mail")) })
-      return
-    }
-    onRemoved()
-  }
-  return (
-    <>
-      <Tip text={t("Remove the checked mail")}>
-        <IconButton
-          label={t("Remove the checked mail")}
-          title={undefined}
-          disabled={mails.length === 0}
-          onClick={() => setAsking(true)}
-        >
-          {TRASH}
-        </IconButton>
-      </Tip>
-      {asking && (
-        <Confirm
-          message={t("Remove {count} mail?", { count: mails.length })}
-          ok={t("Remove")}
-          cancel={t("Cancel")}
-          onOk={remove}
-          onCancel={() => setAsking(false)}
-        />
-      )}
-    </>
-  )
-}
-
-// 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
-// 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）
-function Reader({ mail, bird }: { mail: Mail; bird: MailSenderBird | null }) {
-  const t = useMessages(kit)
-  const catalog = useCoreCatalog()
-  const shown = shownOf(catalog, mail, t)
-  const place = useMatomezuState(useShallow(s => mailPlace(mail, s)))
-  const to = place === GONE ? undefined : (place ?? undefined)
-  const open = useOpenPlace(mail)
-  const kindView = useKindView(MAIL_ACTIONS, mail.mail)
-  const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
-  const { openDialog } = useActions()
-  const writable = useOutboxLetterWritable()
-  const person = usePersonSender(mail)
-  const images = shown?.images ?? []
-  return (
-    <article className={styles.letter}>
-      <p className={styles.sender}>
-        {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
-        {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
-        {mail.senderKind === "matomezu" && <MatomezuMark size={READER_BIRD} />}
-        <OneLineText className={styles.senderName} text={person?.label ?? mail.from} />
-        <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
-        {person && (
-          <span className={own.reply}>
-            <ActionButton
-              disabled={!writable || !!person.unsendable}
-              onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
-            >
-              {t("Reply")}
-            </ActionButton>
-          </span>
-        )}
-      </p>
-      <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
-      {shown?.body && <MailBody text={shown.body} of={mail.id} />}
-      {images.length > 0 && (
-        <div className={own.images}>
-          <ImageThumbs images={images} />
-          <SaveImages images={images} title={shown?.title ?? t("Mail")} />
-        </div>
-      )}
-      <div className={styles.actions}>
-        {place === GONE && <p className={own.gone}>{t("The place is not there")}</p>}
-        <div className={own.buttons}>
-          {to &&
-            (isRecordPlace(to) ? (
-              <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
-            ) : (
-              open.choices.opens.map(c => (
-                <ActionButton key={c} primary={!Actions && c === open.choices.primary} onClick={() => open.run(c)}>
-                  {t(CHOICE_TITLES[c])}
-                </ActionButton>
-              ))
-            ))}
-          {Actions && <Actions mail={mail} />}
-        </div>
-      </div>
-    </article>
-  )
-}
-
-// 郵便 mail の行き先を開くボタンの並びと、押したボタンで開く関数。起点は、描いているスクリーンと上下に並んでいるブックスクリーンのカレントのステージ（上の行がブックスクリーンでなければ「開く」1 つ）
-function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenChoice) => void } {
-  const here = useScreenIdHere()
-  const start = useMatomezuState(s =>
-    here === undefined
-      ? NO_STAGE
-      : stageAboveLower(
-          s.window.screens.map(sc => ({ id: sc.id, currentStage: sc.stages?.current ?? NO_STAGE })),
-          s.window.arrangementValue,
-          here,
-        ),
-  )
-  const stages = useMatomezuState(s => (start === NO_STAGE ? undefined : screenOfStage(s.window, start)?.stages))
-  const read = useReadState()
-  const actions = useStoreActions()
-  const showPlace = useShowMailPlaceAt()
-  const choices = (stages && openChoices(stages, start)) ?? WINDOW_CHOICES
-  const run = (choice: OpenChoice) => {
-    const to = placeNow(mail, read())
-    if (!to || isRecordPlace(to)) return
-    if (start !== NO_STAGE && choice === "split") actions.split(start)
-    const ws = start === NO_STAGE ? undefined : screenOfStage(read().window, start)?.stages
-    // 「開く」は、行き先のブックを窓に出す（下の行に並べていれば、上の行の物をそのブックのブックスクリーンに替えて、替えた物は開いたまま見えなくなる）。ほかは起点のステージの並びに開く
-    const target =
-      choice === "here" || !ws
-        ? here === undefined
-          ? actions.showBookStage(to.book)
-          : showBookInUpperRow(actions, () => read().window, here, to.book)
-        : openStageOf(ws, start, choice)
-    if (!target || target === NO_STAGE) return
-    showPlace(target, mail)
-    if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })
-  }
-  return { choices, run }
-}
-
-// 手紙の行の並び（行のアンカーの物を、並びのスクロールで見せる）
-function RowsList({ children }: { children: ReactNode }) {
-  return (
-    <ul ref={useAnchorsScroll(kit.name("mailbox-rows"))} className={styles.rows}>
-      {children}
-    </ul>
   )
 }

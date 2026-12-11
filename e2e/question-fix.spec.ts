@@ -1,4 +1,4 @@
-// クエスチョンの相談: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
+// クエスチョンの相談: 答えている途中で、鳥ツールで問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
 // 問うた AI が相談を読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して答えると答えが問いの上に並ぶ。続きはコンソールでと添えれば帯が残り、［答えに戻る］か［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, pageVersion } from "./helpers/ai"
@@ -100,7 +100,7 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   await expect(page.getByRole("button", { name: /左/ })).toBeEnabled()
 })
 
-test("問いの文の字を鳥の道具で選ぶと伝言を付けられ、原文のその字の所に付いて、相談したことになる", async ({ page }) => {
+test("問いの文の字を鳥ツールで選ぶと伝言を付けられ、原文のその字の所に付いて、相談したことになる", async ({ page }) => {
   await openFirstBook(page)
   const asked = await aiPerform(page, {
     action: "@matomezu/question:question-ask",
