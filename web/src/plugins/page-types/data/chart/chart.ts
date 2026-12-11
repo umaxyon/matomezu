@@ -6,7 +6,7 @@
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../../plugin-api"
 import { idRef, SHOWN_KINDS } from "../../../../plugin-api"
-import { textProps } from "../../../base"
+import { ColorSchema, STAR_COUNT, STAR_STEPS, textProps } from "../../../base"
 import { kit } from "../kit"
 import { captionWidthOf, dataTruncated } from "./areas"
 import { drawnAxesDiff } from "./axes"
@@ -70,6 +70,49 @@ const SORTS = ["none", "desc", "asc"] as const
 
 // 文字の領域（キャプションと本文）の置き場所: グラフや表の上（top）・下（bottom）・出さない（none）
 export const TEXT_ATS = ["top", "bottom", "none"] as const
+
+// 表の星の右に値の数を出すか
+export const STAR_VALUE_SHOWNS = ["hidden", "shown"] as const
+// 表の星の塗った星の色のテーマキー
+export const DATA_STAR_FILL = { id: kit.name("data-star-fill"), value: "#f5b301" } as const
+
+// 表の列のセルのビジュアル: バッジ（badge）か星（stars。数の列だけ）。書いていない列は文字のまま
+const CellVisualSchema = z.discriminatedUnion("visual", [
+  z.strictObject({
+    visual: z.literal("badge"),
+    colors: z
+      .record(z.string(), z.string().min(1))
+      .default({})
+      .describe(
+        "Cell text → text color. Every cell is drawn as a badge: filled with the text color of its text (a name as in rich text: success, info, warn, error, or a plugin's color id), or plain gray when its text is not a key",
+      ),
+  }),
+  z.strictObject({
+    visual: z.literal("stars"),
+    max: z
+      .number()
+      .int()
+      .min(STAR_COUNT.min)
+      .max(STAR_COUNT.max)
+      .default(STAR_COUNT.default)
+      .describe(`How many stars are drawn (${STAR_COUNT.min} to ${STAR_COUNT.max})`),
+    step: z
+      .enum(STAR_STEPS)
+      .default("whole")
+      .describe(
+        "The step the value is drawn in: whole stars (whole) or half stars (half). A value between steps is rounded to the nearest; below 0 draws none, above max draws all",
+      ),
+    valueShown: z
+      .enum(STAR_VALUE_SHOWNS)
+      .default("hidden")
+      .describe("Whether the value is also written as a number right of the stars (shown) or not (hidden)"),
+    color: ColorSchema.optional().describe(
+      "The color of the filled stars (a theme color name or #rrggbb). Without it, the theme's star color",
+    ),
+  }),
+])
+export type CellVisual = z.output<typeof CellVisualSchema>
+export type StarsVisual = Extract<CellVisual, { visual: "stars" }>
 
 export const ChartPropsSchema = z.strictObject({
   dataset: idRef(z.string().min(1))
@@ -146,11 +189,11 @@ export const ChartPropsSchema = z.strictObject({
     .min(1)
     .optional()
     .describe("Id of the row whose values the number cards show (without it, or when it is gone, the last row)"),
-  badges: z
-    .record(z.string().min(1), z.record(z.string(), z.string().min(1)))
+  cellVisuals: z
+    .record(z.string().min(1), CellVisualSchema)
     .optional()
     .describe(
-      "Badges of the table: column id → (cell text → text color). Every cell of such a column is drawn as a badge: filled with the text color of its text (a name as in rich text: success, info, warn, error, or a plugin's color id), or plain gray when its text is not a key. Only the table view draws them",
+      "How the table shows the cells of a column: column id → its look. Columns not written show their text. Only the table view draws them",
     ),
   labelSize: z
     .number()
@@ -217,6 +260,8 @@ export const CHART_TOKENS = [
   }, // 角の丸み
   { id: kit.name("data-empty"), value: "#a0a0ab" }, // 表の無い間の点線の枠と「No Data」の文字
   { id: kit.name("data-badge"), value: "#6b7280" }, // 色なしのバッジの塗り（文字の色を決めていない値）
+  DATA_STAR_FILL, // 表の星の、塗った星
+  { id: kit.name("data-star-empty"), value: "#b9b9c4" }, // 表の星の、空の星の線
   { id: kit.name("data-card-title"), fallback: "hint" }, // 数字のカードの題と、変わらない差の文字
   // グラフの系列の色（決まった順に使う。色覚の違いでも隣どうしが見分けられる並び）
   ...SERIES_COLORS.map((value, i) => ({ id: kit.name(`data-series-${i + 1}`), value })),

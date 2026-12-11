@@ -1,8 +1,16 @@
 // 編集のダイアログで選んでいる軸（下書き）: 列と行は、開いたときのデータセットの表の位置で持つ
 import type { Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
-import type { Badges } from "./badges"
-import { type ChartProps, type ChartViewKind, defaultChart, MAX_SERIES, type Series, type SeriesChart } from "./chart"
+import type { CellVisuals } from "./cell-visuals"
+import {
+  type CellVisual,
+  type ChartProps,
+  type ChartViewKind,
+  defaultChart,
+  MAX_SERIES,
+  type Series,
+  type SeriesChart,
+} from "./chart"
 
 // 系列の、列のほかの項目（描き方・数字のカードの単位と差）
 type SeriesLook = Omit<Series, "column">
@@ -21,7 +29,7 @@ export interface AxesDraft {
   skip: ChartProps["skip"]
   picked: number[] // 項目の文字を出す行（skip が picked のとき。下書きの行の位置）
   cardRow: number | null // 数字のカードに出す行（null なら最後の行）
-  badges: Record<number, Badges[string]> // 表のバッジ（列の位置ごと。セルの文字 → 文字の色）
+  cellVisuals: Record<number, CellVisual> // 表のセルのビジュアル（列の位置ごと）
 }
 
 // 項目の軸の下書き（表に無い列を名指す軸と、表に無い行は外す）
@@ -46,10 +54,10 @@ export function toAxesDraft(props: ChartProps, table: Table | undefined): AxesDr
     skip: props.skip,
     picked: (table?.rows ?? []).flatMap((r, i) => (rows.has(r.id) ? [i] : [])),
     cardRow: cardRow >= 0 ? cardRow : null,
-    badges: Object.fromEntries(
-      Object.entries(props.badges ?? {}).flatMap(([id, colors]) => {
+    cellVisuals: Object.fromEntries(
+      Object.entries(props.cellVisuals ?? {}).flatMap(([id, visual]) => {
         const i = index(id)
-        return i === null ? [] : [[i, colors]]
+        return i === null ? [] : [[i, visual]]
       }),
     ),
   }
@@ -97,7 +105,7 @@ export function axesProps(a: AxesDraft) {
     skip: a.skip,
     picked: a.skip === "picked" ? a.picked : null,
     cardRow: a.cardRow,
-    badges: Object.keys(a.badges).length > 0 ? a.badges : null,
+    cellVisuals: Object.keys(a.cellVisuals).length > 0 ? a.cellVisuals : null,
   }
 }
 
@@ -119,15 +127,15 @@ export function axesByIds(p: ReturnType<typeof axesProps>, table: Table | undefi
     skip: p.skip,
     picked: p.picked === null ? null : p.picked.flatMap(i => table?.rows[i]?.id ?? []),
     cardRow: p.cardRow === null ? null : (table?.rows[p.cardRow]?.id ?? null),
-    badges: badgesByIds(p.badges, table),
+    cellVisuals: cellVisualsByIds(p.cellVisuals, table),
   }
 }
 
-// 列の位置ごとのバッジを、表 table の列の id ごとにする（無い列は外す。1 つも無ければ null で消す）
-function badgesByIds(badges: AxesDraft["badges"] | null, table: Table | undefined): Badges | null {
-  const byIds = Object.entries(badges ?? {}).flatMap(([i, colors]) => {
+// 列の位置ごとのセルのビジュアルを、表 table の列の id ごとにする（無い列は外す。1 つも無ければ null で消す）
+function cellVisualsByIds(visuals: AxesDraft["cellVisuals"] | null, table: Table | undefined): CellVisuals | null {
+  const byIds = Object.entries(visuals ?? {}).flatMap(([i, visual]) => {
     const id = table?.columns[Number(i)]?.id
-    return id === undefined ? [] : [[id, colors] as const]
+    return id === undefined ? [] : [[id, visual] as const]
   })
   return byIds.length > 0 ? Object.fromEntries(byIds) : null
 }
