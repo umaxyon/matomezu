@@ -105,11 +105,16 @@ export function usePageById(id: string): ItemPage | typeof NO_PAGE {
 }
 
 // 置いた形 shape が描くのに使うほかのページ id（定義の drawsFrom が答えた物だけ。ほかの id・書庫に無い・届いていなければ NO_PAGE）。
-// 描いている間は、そのページを入れているステージエントリの中身を持つ
+// 描いている間は、そのページを入れているステージエントリの中身を持つ。書庫に無い渡されたページ（GivenPageScope）の中では、渡された読み口から引く
 export function useUsedPage(shape: ShapeData, id: string): Page | typeof NO_PAGE {
   const catalog = useCatalog().core
-  const page = useMatomezuState(s => usedPagesOf(catalog, shape, p => openablePage(s, p)?.page ?? NO_PAGE).page(id))
-  const used = usedPageIds(catalog, shape).has(id)
+  const scope = useScope()
+  // 書庫に無い渡されたページ（作例など）は、渡された読み口から引き、ストアを引かない
+  const given = scope.page?.from === "given" ? scope.page.look : null
+  const page = useMatomezuState(s =>
+    usedPagesOf(catalog, shape, given ?? (p => openablePage(s, p)?.page ?? NO_PAGE)).page(id),
+  )
+  const used = given === null && usedPageIds(catalog, shape).has(id)
   const entry = useMatomezuState(s => (used ? (openablePageMeta(s, id)?.outermost.id ?? null) : null))
   const { holdContents } = useActions()
   useEffect(() => (entry ? holdContents([entry]) : undefined), [entry, holdContents])

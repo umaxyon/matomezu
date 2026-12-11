@@ -7,6 +7,7 @@ import { pagesOf } from "../../web/src/core/book"
 import { NO_STATE } from "../../web/src/core/def/plugin-state"
 import type { Book, PageOf } from "../../web/src/core/schema/book"
 import { NO_PAGE, NO_PAPER, NO_STAGE } from "../../web/src/core/stage"
+import { NO_PAGE_LOOK } from "../../web/src/core/used-pages"
 import { screenOf } from "../../web/src/core/window"
 import type { StageView } from "../../web/src/core/workspace"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
@@ -154,7 +155,7 @@ test("書庫に無い渡されたページ（作例など）は、ストアを�
   const drawn = render(
     wrap(
       <StageScope stage="s1">
-        <GivenPageScope page={given} zoom={1}>
+        <GivenPageScope page={given} zoom={1} look={NO_PAGE_LOOK}>
           <Sheet book={{ ...y, lineup: [given] } as Book} />
         </GivenPageScope>
       </StageScope>,

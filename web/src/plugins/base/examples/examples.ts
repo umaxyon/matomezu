@@ -7,9 +7,10 @@ import type { ActionId, MessageKey, PageTypeId } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { problem } from "../../../core/errors"
 import { type Lang, translate } from "../../../core/i18n/i18n"
+import { idRefPaths } from "../../../core/id-ref"
 import { inspect } from "../../../core/inspect"
 import { splitId } from "../../../core/names"
-import type { ItemPage } from "../../../core/placed"
+import { type ItemPage, pagesDrawnOn } from "../../../core/placed"
 import { PAGE_ADD } from "../pages/page-add"
 import { duplicateProblem } from "../pages/page-duplicate"
 import { pageProblem } from "../pages/page-problems"
@@ -67,16 +68,71 @@ export function examplePage(catalog: CoreCatalog, example: Example, lang: Lang):
   } as unknown as ItemPage
 }
 
+// 作例のページ page の形が描くのに使う、ほかの作例の id（drawsFrom の先のうち、機能台帳の作例の物。並びは初めに出た順）
+export function examplesDrawnOn(catalog: CoreCatalog, page: ItemPage): string[] {
+  const named = new Set(examplesOf(catalog).map(e => e.def.id))
+  return [...new Set(pagesDrawnOn(catalog, page))].filter(id => named.has(id))
+}
+
+// 作例 example と、その形が描くのに使う作例を、たどって全部（example が先頭。同じ作例は 1 度だけ）
+export function examplesWith(catalog: CoreCatalog, example: Example): Example[] {
+  const all = examplesOf(catalog)
+  const found = [example]
+  // 並びをたどりながら末尾に足す（for...of は足した物もたどる）
+  for (const e of found) {
+    for (const id of examplesDrawnOn(catalog, examplePage(catalog, e, "en"))) {
+      const next = all.find(e => e.def.id === id)
+      if (next && !found.includes(next)) found.push(next)
+    }
+  }
+  return found
+}
+
+// 値 value（ページの中身）の、置いた物の項目 props のうち id の入る所（idRef）の値を、表 renamed で置き換えた写し（表に無い値はそのまま）
+export function renamedRefs<T>(catalog: CoreCatalog, value: T, renamed: ReadonlyMap<string, string>): T {
+  if (Array.isArray(value)) return value.map(v => renamedRefs(catalog, v, renamed)) as T
+  if (typeof value !== "object" || value === null) return value
+  const { item } = value as { item?: unknown }
+  const def = typeof item === "string" ? catalog.items.get(item) : undefined
+  return Object.fromEntries(
+    Object.entries(value).map(([k, v]) => [
+      k,
+      k === "props" && def ? renamedAt(def.props, v, renamed) : renamedRefs(catalog, v, renamed),
+    ]),
+  ) as T
+}
+
+// 項目 props の、形 schema で id の入る所の値を、表 renamed で置き換えた写し
+function renamedAt(schema: Parameters<typeof idRefPaths>[0], props: unknown, renamed: ReadonlyMap<string, string>) {
+  const paths = idRefPaths(schema, props).filter(path => renamed.has(valueAt(props, path) as string))
+  if (paths.length === 0) return props
+  const next = structuredClone(props) as Record<string | number, unknown>
+  for (const path of paths) {
+    const last = path.at(-1)
+    const holder = valueAt(next, path.slice(0, -1)) as Record<string | number, unknown>
+    if (last !== undefined) holder[last] = renamed.get(holder[last] as string)
+  }
+  return next
+}
+
+const valueAt = (value: unknown, path: readonly (string | number)[]): unknown =>
+  path.reduce<unknown>(
+    (o, k) => (typeof o === "object" && o !== null ? (o as Record<string, unknown>)[k] : undefined),
+    value,
+  )
+
 // 機能台帳の言語（土台の英語と、言語パックの言語）
 const langsOf = (catalog: CoreCatalog): Lang[] => [
   ...new Set<Lang>(["en", ...[...catalog.languagePacks.values()].map(p => p.lang)]),
 ]
 
 // 作例の決まり: id が同じでない（E001）・名乗ったタイプのプラグインの id で始まる（E147）・タイプが page-add を使わせる（E151）・タイプがページを写せる（E148）・
-// どの言語でも、そのタイプのページとして読め（形・holds）、ページの問題が無い（E149）。アクションが名指す作例が在る（E150）
+// どの言語でも、そのタイプのページとして読め（形・holds）、ページの問題が無い（E149）。アクションが名指す作例が在る（E150）。
+// 形が描くのに使うページ（drawsFrom）は、ほかの作例を指す（E439。写すと、指す先の作例も写す）
 export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
   const examples = examplesOf(catalog)
   const seen = new Set<string>()
+  const named = new Set(examples.map(e => e.def.id))
   const problems = examples.flatMap(example => {
     const { type, def } = example
     if (seen.has(def.id)) return [problem("E001", { kind: "example", id: def.id })]
@@ -91,9 +147,10 @@ export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
     })
     if (lang !== undefined) return [problem("E149", { id: def.id, type, lang })]
     const undup = langsOf(catalog).some(l => duplicateProblem(catalog, examplePage(catalog, example, l)) !== null)
-    return undup ? [problem("E148", { id: def.id, type })] : []
+    if (undup) return [problem("E148", { id: def.id, type })]
+    const drawn = pagesDrawnOn(catalog, examplePage(catalog, example, "en")).find(id => !named.has(id))
+    return drawn === undefined ? [] : [problem("E439", { id: def.id, page: drawn })]
   })
-  const named = new Set(examples.map(e => e.def.id))
   const actions = [...catalog.actions.values()].flatMap(a =>
     (a.examples ?? []).filter(id => !named.has(id)).map(id => problem("E150", { id: a.id as ActionId, example: id })),
   )
