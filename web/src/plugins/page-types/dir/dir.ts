@@ -24,7 +24,7 @@ import { dirPrintSheets } from "./print"
 import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
 
-// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -34,37 +34,10 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
-  "@matomezu/art:shape-person",
-  "@matomezu/art:shape-db",
-  "@matomezu/art:shape-server",
-  "@matomezu/art:shape-pc",
-  "@matomezu/art:shape-factory",
-  "@matomezu/art:shape-document",
-  "@matomezu/art:shape-trash",
-  "@matomezu/art:shape-robot",
-  "@matomezu/art:shape-cat",
-  "@matomezu/art:shape-heart",
-  "@matomezu/art:shape-bulb",
-  "@matomezu/art:shape-dog",
-  "@matomezu/art:shape-forest",
-  "@matomezu/art:shape-house",
-  "@matomezu/art:shape-family",
-  "@matomezu/art:shape-key",
-  "@matomezu/art:shape-lock",
-  "@matomezu/art:shape-magnifier",
-  "@matomezu/art:shape-check",
-  "@matomezu/art:shape-clock",
-  "@matomezu/art:shape-gear",
-  "@matomezu/art:shape-star",
-  "@matomezu/art:shape-caution",
-  "@matomezu/art:shape-mail",
-  "@matomezu/art:shape-calendar",
-  "@matomezu/art:shape-flag",
-  "@matomezu/art:shape-dynamite",
-  "@matomezu/art:shape-trumpet",
-  "@matomezu/art:shape-footprints",
+  "@matomezu/shape:shape-number-circle",
+  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-callout",
@@ -75,6 +48,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-block-arrow",
   "@matomezu/slide:slide-pattern",
   "@matomezu/scrap:shape-scrap-box",
+  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
   ...SCALED_ITEMS,
 ] as const
 

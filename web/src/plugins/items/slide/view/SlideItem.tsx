@@ -2,7 +2,7 @@
 // 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中なら、文字の装飾を見たまま書く入力Form（base の RichInput）と、その上の装飾のボックス（RichBar）にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { PlacedShape, Rect } from "../../../../plugin-api"
-import { useMessages } from "../../../../plugin-api/ui"
+import { useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import {
   RichBar,
   RichInput,
@@ -13,10 +13,6 @@ import {
   useEndWhenBlocked,
 } from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
-import { kit } from "../kit"
-import { fittedRect, rotationOf } from "../rect"
-import { TextBoxShape } from "../SlideItemViews"
-import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import {
   NOT_TEXT_ITEM,
   type OneLineTextRule,
@@ -24,7 +20,11 @@ import {
   propsOnFrameChange,
   type TextItemRule,
   textItemRuleOf,
-} from "../slide"
+} from "../item-rules"
+import { kit } from "../kit"
+import { fittedRect, rotationOf } from "../rect"
+import { TextBoxShape } from "../SlideItemViews"
+import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import face from "../TextFace.module.css"
 import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT, textBoxInset, textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -41,8 +41,9 @@ export interface SlideItemEdit {
 export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: number; edit?: SlideItemEdit }) {
   const anchor = useAnchorRef()
   const { View, tokens } = useSlideItemView(shape.item)
-  const rule = textItemRuleOf(shape.item)
-  const lineRule = oneLineTextRuleOf(shape.item)
+  const catalog = useCoreCatalog()
+  const rule = textItemRuleOf(catalog, shape.item)
+  const lineRule = oneLineTextRuleOf(catalog, shape.item)
   const [grown, setGrown] = useState<Rect | null>(null) // 書き換えている間、文字に合わせた枠
   const editing = edit?.editing === true
   // 書き換えが終わったら、文字に合わせた枠を捨てる（決めたときのほか、やめたときと、書けなくなって捨てたときも）
@@ -87,7 +88,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
   )
 }
 
-// 字を書くアイテム（文字枠・吹き出し）。項目は字の所だけを読み、字の置き方などは textItemRuleOf の表から引く
+// 字を書くアイテム（文字枠・吹き出し）。項目は字の所だけを読み、字の置き方などは定義の text（textItemRuleOf）から引く
 type TextShape = PlacedShape & { props: { text: string; align?: "left" | "center" | "right" } }
 
 // 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
@@ -105,6 +106,7 @@ function TextEditor({
   onGrow: (rect: Rect) => void
   onCommit: (text: string) => void
 }) {
+  const catalog = useCoreCatalog()
   const props = shape.props
   const look = rule.look(props)
   const [text, setText] = useState(props.text)
@@ -151,7 +153,10 @@ function TextEditor({
   // 尾の先（尾を固定していれば、字で枠が変わっても紙の上の点を残す。アクションと同じ直し）
   const from = { rect: base.current, rotation }
   const tail = rule.tail?.(
-    propsOnFrameChange(shape.item, props, props, from, { rect: fittedRect(base.current, rotation, fit), rotation }),
+    propsOnFrameChange(catalog, shape.item, props, props, from, {
+      rect: fittedRect(base.current, rotation, fit),
+      rotation,
+    }),
   )
   return (
     <>

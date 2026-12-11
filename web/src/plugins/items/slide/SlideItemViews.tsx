@@ -17,9 +17,8 @@ import {
   type FigurePaint,
   type FigureProps,
   type FreeLineProps,
-  linePointsOf,
   SLIDE_INK,
-  STRAIGHT_LINE,
+  STRAIGHT_LINE_POINTS,
   type StraightLineProps,
   type TextBox,
   type TextFrameProps,
@@ -213,7 +212,7 @@ export function FreeLineView({ props, size }: ItemViewProps<z.output<typeof Free
 }
 
 export function StraightLineView({ props, size }: ItemViewProps<z.output<typeof StraightLineProps>>) {
-  const points = linePointsOf(STRAIGHT_LINE.id, props)
+  const points = STRAIGHT_LINE_POINTS.of(props)
   return (
     <Strokes
       size={size}
