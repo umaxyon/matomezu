@@ -17,13 +17,12 @@ import {
   type FigurePaint,
   type FigureProps,
   type FreeLineProps,
-  SLIDE_INK,
-  STRAIGHT_LINE_POINTS,
   type StraightLineProps,
   type TextBox,
   type TextFrameProps,
   textBoxOutline,
-} from "./slide"
+} from "./props"
+import { SLIDE_INK, STRAIGHT_LINE_POINTS } from "./slide"
 import face from "./TextFace.module.css"
 import {
   DEFAULT_FONT_SIZE,
