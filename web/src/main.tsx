@@ -43,7 +43,6 @@ const store = createMatomezu({
   controlCenter: BUILTIN_CONTROL_CENTER,
   saved: loaded.saved,
   settings: loaded.settings,
-  lang: navigator.languages,
   actor: client.role() === "visitor" ? VISITOR : USER,
   observe: (done, answered) => client.observe(done, answered),
   aiEditTicket: change => client.reportAIEditTicket(change),
@@ -114,7 +113,6 @@ async function stopWith(
 ): Promise<never> {
   const stopped = createMatomezu({
     plugins: BUILTIN_UI,
-    lang: navigator.languages,
     ...browserWindowIo(),
     reloadWindow: reloadStoppedWindow,
     ...extra,
@@ -178,7 +176,6 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
       controlCenter: BUILTIN_CONTROL_CENTER,
       saved: loaded.saved,
       settings: loaded.settings,
-      lang: navigator.languages,
       // 利用者の画面と同じ絵にするため、アクターは利用者（observe を渡さないので、行っても常駐には渡らない）
       actor: USER,
       ...filesHostsOf(client),
