@@ -1,4 +1,4 @@
-// 用語集のテストの世界: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
+// 用語集のテストの状態: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
 import { expect } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
@@ -25,7 +25,7 @@ const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> |
   return next
 }
 
-// プロジェクト情報のバックヤードの在る世界で、行って書いた物を重ねていく。ワークルーム a（管理者）・b と、プロジェクトを 1 つ作っておく
+// プロジェクト情報のバックヤードの在る状態で、行って書いた物を重ねていく。ワークルーム a（管理者）・b と、プロジェクトを 1 つ作っておく
 export function world() {
   const library = libraryWith([])
   const yards = Object.fromEntries(
@@ -124,7 +124,7 @@ export function world() {
       { action: G("glossary-switch"), args: { project, state: "off" } },
     ])
   const records = <T>(subject: string) => Object.values(w.records[subject] ?? {}) as T[]
-  // 今の世界（行って書いた物を重ねたあと）
+  // 今の状態（行って書いた物を重ねたあと）
   const now = () => w
   return { act, a, b, project, glossaries, page, book, turn, off, bulk, records, now }
 }

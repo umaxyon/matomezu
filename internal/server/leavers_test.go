@@ -72,7 +72,7 @@ func TestContinuingMovesTheReplyWait(t *testing.T) {
 	}
 }
 
-// 移さない外れ方（利用者が外した・前のワークルームを消して新しく始めた・行列の上限で押し出した）では捨て、送り手の AI に、どの 1 通かと訳を知らせる
+// 移さない外れ方（利用者が外した・前のワークルームを消して新しく始めた・キューの上限で押し出した）では捨て、送り手の AI に、どの 1 通かと訳を知らせる
 func TestDroppingAWaitingMessageTellsItsSender(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -237,7 +237,7 @@ func lendMessage(t *testing.T, hub *Hub, l *wakeLine, text string) aiwire.WakeOu
 	}
 }
 
-// 外れたときに通り道に貸していた 1 通は、結果を待つ。渡せずに戻ったら捨てて送り手に知らせる。行列の上限で押し出した 1 通が貸している最中なら、渡せたかもしれないので知らせない
+// 外れたときに通り道に貸していた 1 通は、結果を待つ。渡せずに戻ったら捨てて送り手に知らせる。キューの上限で押し出した 1 通が貸している最中なら、渡せたかもしれないので知らせない
 func TestALentMessageIsSettledWhenItComesBack(t *testing.T) {
 	t.Parallel()
 	t.Run("it comes back after the recipient left", func(t *testing.T) {

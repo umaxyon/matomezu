@@ -1,6 +1,6 @@
 package server
 
-// 起こす知らせの行列: 参加者ごとに知らせを入れ、役目の終わった物を捨て、通り道に 1 つずつ貸して結果（ack）を受ける。通り道に流さない物は、呼び出しの返事で渡す。知らせの決まりは watch.go
+// 起こす知らせのキュー: 参加者ごとに知らせを入れ、役目の終わった物を捨て、通り道に 1 つずつ貸して結果（ack）を受ける。通り道に流さない物は、呼び出しの返事で渡す。知らせの決まりは watch.go
 
 import (
 	"slices"
@@ -23,7 +23,7 @@ func (h *Hub) signalWakes(participant string) {
 	}
 }
 
-// enqueueWake は、参加者 it.participant の行列に知らせ it を入れ、届く通り道に合図する（h.mu を持って呼ぶ）
+// enqueueWake は、参加者 it.participant のキューに知らせ it を入れ、届く通り道に合図する（h.mu を持って呼ぶ）
 func (h *Hub) enqueueWake(it wakeItem) {
 	h.wakeSeq++
 	it.seq = h.wakeSeq
@@ -69,7 +69,7 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 }
 
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
-// 参加者ごとに行列の先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
+// 参加者ごとにキューの先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
 // 貸している物か、流し直しか会話が動くのを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
 // 1 回の知らせに入りきらない AI 間メッセージは、「届いた」だけの知らせにして貸す
 func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
@@ -148,7 +148,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 	return aiwire.WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text, With: with}, true
 }
 
-// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる。頭が役目を終えて行列から外れていても当てる）。
+// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる。頭が役目を終えてキューから外れていても当てる）。
 // 貸した通り道からの結果だけを受け、ほかは何もしない。会話が動くのを待つ知らせ（heldBy）には、待つと答えた通り道の failed だけを受ける
 func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	seq, err := strconv.ParseInt(id, 10, 64)
@@ -180,7 +180,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			switch result {
 			case aiwire.WakeDelivered:
 				if !it.lentPointer {
-					continue // 渡せたので行列から外す
+					continue // 渡せたのでキューから外す
 				}
 				it.pointed = true
 			case aiwire.WakeAbsent:
@@ -228,7 +228,7 @@ func wakeText(it wakeItem, lim WakeLimits) string {
 	return it.line
 }
 
-// takeCallLines は、参加者 id の行列から、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
+// takeCallLines は、参加者 id のキューから、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
 // 承認待ちの承認とキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残す（結果を待つ）。もう要らない会話を空にする頼みは捨てる。
 // 参加の知らせは、呼び出しの返事の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
 func (h *Hub) takeCallLines(id string) []string {

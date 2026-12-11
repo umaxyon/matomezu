@@ -293,7 +293,7 @@ func TestAIAnswerShortensIDsInComposedText(t *testing.T) {
 	}
 }
 
-// 起こす知らせは、行列に入れるときに、文に埋めた印の id を AI に見せる形にする（1 回の知らせに入るかと貸した文の突き合わせは縮めた文で）
+// 起こす知らせは、キューに入れるときに、文に埋めた印の id を AI に見せる形にする（1 回の知らせに入るかと貸した文の突き合わせは縮めた文で）
 func TestWakeShortensIDsInComposedText(t *testing.T) {
 	t.Parallel()
 	_, h := joinWorld(t, joinStore(t))

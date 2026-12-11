@@ -108,7 +108,7 @@ test("読んでいる間に届いた新しい版の知らせは、読んだ古�
   expect(rawBooksOf(saved.pages, saved.folders)).toEqual([b1With("new")])
 })
 
-// 読み込みを始め、名乗った所で止めたホストクライアント（answer で読んだ世界を返す。listeners で知らせを送る）
+// 読み込みを始め、名乗った所で止めたホストクライアント（answer で読んだ状態を返す。listeners で知らせを送る）
 async function reading() {
   let answer = (_: Response) => {}
   const listeners = new Map<string, (data: string) => void>()
@@ -135,9 +135,9 @@ async function reading() {
   return { host, listeners, loading, answer: (r: Response) => answer(r) }
 }
 
-test("読んでいる間に届いたレコード・番号・設定・アノテーションの知らせは、読んだ世界の上に当て直し、消さない", async () => {
+test("読んでいる間に届いたレコード・番号・設定・アノテーションの知らせは、読んだ状態の上に当て直し、消さない", async () => {
   const { host, listeners, loading, answer } = await reading()
-  // 読んだ世界より後に足されたレコード（読んだ世界には無い）
+  // 読んだ状態より後に足されたレコード（読んだ状態には無い）
   listeners.get("changed")?.(
     JSON.stringify(
       quiet({

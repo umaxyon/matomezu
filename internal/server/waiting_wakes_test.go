@@ -76,7 +76,7 @@ func TestWaitingWakesCount(t *testing.T) {
 	count(0, "preparing")
 }
 
-// 行列が変わらずに知らせが役目を終えたら（ここでは参加を伝えた知らせ）、参加者の見回りで数を知らせ直す
+// キューが変わらずに知らせが役目を終えたら（ここでは参加を伝えた知らせ）、参加者の見回りで数を知らせ直す
 func TestWaitingWakesRecountOnSweep(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

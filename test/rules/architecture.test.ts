@@ -596,13 +596,13 @@ test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は�
   expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
 })
 
-// 行えるかの問いと行う所は、窓の行う者（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、行う者を決める所と、利用者だけが行う所に限る
-test("行う者を利用者と決め打つ USER を読むのは、行う者を決める所と利用者だけが行う所だけ", () => {
+// 行えるかの問いと行う所は、窓のアクター（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、アクターを決める所と、利用者だけが行う所に限る
+test("アクターを利用者と決め打つ USER を読むのは、アクターを決める所と利用者だけが行う所だけ", () => {
   const allowed = [
     "core/actor.ts", // 定義
     "core/workspace.ts", // その場の編集を終えるか（その場の編集は利用者の窓だけが始める）
-    "main.tsx", // 窓の行う者を、画面 cookie の役から決める
-    "store/store.ts", // インスタンスを作るときに、行う者を渡されなければ利用者にする
+    "main.tsx", // 窓のアクターを、画面 cookie の役から決める
+    "store/store.ts", // インスタンスを作るときに、アクターを渡されなければ利用者にする
     "plugins/base/mail/proposal.ts", // 変更提案郵便を受ける利用者のアクションの中で、提案を当てる
   ]
   const readers = sources

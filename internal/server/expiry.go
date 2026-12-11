@@ -70,9 +70,9 @@ func (h *Hub) Expire(now time.Time) error {
 		return err
 	}
 	// レコードとブックのアノテーション（窓で直している物は消さない）
-	watchedNotes := h.watchedRecordNotes()
-	watchedBooks := h.watchedBookNotes()
-	return h.sweepHeldNotes(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+	watchedNotes := h.watchedRecordAnnotations()
+	watchedBooks := h.watchedBookAnnotations()
+	return h.sweepHeldAnnotations(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		if on.Book != "" {
 			return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedBooks[on.Book])
 		}
@@ -97,7 +97,7 @@ func (h *Hub) Talked(now time.Time, workroom string) error {
 	}
 	// 読めない物のフォルダの中のページには行わない（エンジンが断るだけ）
 	pages := slices.DeleteFunc(slices.Sorted(maps.Keys(h.annotations)), h.inUnreadable)
-	books := slices.DeleteFunc(slices.Sorted(maps.Keys(h.bookNotes)), h.inUnreadable)
+	books := slices.DeleteFunc(slices.Sorted(maps.Keys(h.bookAnnotations)), h.inUnreadable)
 	h.mu.Unlock()
 	for _, key := range h.annotatedRecords() {
 		for _, id := range ids {

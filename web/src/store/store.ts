@@ -282,7 +282,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const { books, pages, folders, window, annotations, staleBuild } = getState()
     if (staleBuild && staleBuild.from.dataVersion !== staleBuild.to.dataVersion)
       return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
-    // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の世界に、送った物の変更がまだ無いため）
+    // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の状態に、送った物の変更がまだ無いため）
     if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
     const ids: string[] = []
     const c = ctx()
@@ -645,8 +645,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     runBulk: steps => {
       runWaiting()
-      // 先に今の世界で並び全体を確かめる（断られたら何も行わない）。画面が中身を持っていない行を読むなら、確かめられないので断る。
-      // 同じアクションバルクで先に送った物があれば、画面の世界にその変更がまだ無く確かめられないので、これも断る
+      // 先に今の状態で並び全体を確かめる（断られたら何も行わない）。画面が中身を持っていない行を読むなら、確かめられないので断る。
+      // 同じアクションバルクで先に送った物があれば、画面の状態にその変更がまだ無く確かめられないので、これも断る
       if (openStep()?.sentFrom !== undefined) return { ok: false, reason: "no-book", at: 0 }
       const c = ctx()
       const tried = performBulk(
@@ -793,9 +793,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       const found = loadRows()
       const now = getState()
-      // 確かめた世界の表（中身の同じページ・フォルダは、今の値に寄せる。組んだブックも同じ値のままになる）
+      // 確かめた状態の表（中身の同じページ・フォルダは、今の値に寄せる。組んだブックも同じ値のままになる）
       let tables = settledOn(found.library, now)
-      // よその変更を、まだ見ていない変更に足す（確かめた世界の表から比べる）
+      // よその変更を、まだ見ていない変更に足す（確かめた状態の表から比べる）
       addForeign(change, tables)
       let settings = restoreSettings(world.settings)
       let annotations = restoreAllAnnotations(world.annotations)
@@ -809,8 +809,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
       const refusedLocal = new Set<DoneBulk>()
       for (const bulk of [...localBulks, ...replay]) {
-        // 読み直した世界の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
-        // ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の世界に戻ってくる）。
+        // 読み直した状態の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
+        // ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の状態に戻ってくる）。
         // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
         const again = (steps: readonly DoneAction[]) => {
           try {

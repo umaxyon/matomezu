@@ -290,7 +290,7 @@ var migrations = []string{
 	`SELECT 1;`,
 	// 起票の行を持たないチケットに、チケット履歴の起票の行を足す（Go の移し替え。migrate_create_rows.go）
 	`SELECT 1;`,
-	// 利用者ごとの、常駐だけが持つ記録のうち、常駐を起動し直しても残す物（記録の名前ごとに 1 行。起こす知らせの行列など）
+	// 利用者ごとの、常駐だけが持つ記録のうち、常駐を起動し直しても残す物（記録の名前ごとに 1 行。起こす知らせのキューなど）
 	`CREATE TABLE resident_records (
 		user TEXT NOT NULL,
 		name TEXT NOT NULL,
@@ -354,7 +354,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	51: addMailSenderWorkroom,
 	52: dropVisitorParticipants,
 	53: addCurrentWorkAfterSwitch,
-	54: dropRecipientlessNotes,
+	54: dropRecipientlessAnnotations,
 	55: addStoryPrefix,
 	56: addStoryMapPlaces,
 	57: dropStoryPrompt,
