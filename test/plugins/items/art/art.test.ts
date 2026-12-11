@@ -1,4 +1,4 @@
-// シェイプ（@matomezu/art）: 図面に置け、絵は上の真ん中に、キャプションはすぐ下に字の入る最大の幅（置いた w）で折り返す。枠は字と絵に合わせて狭まる
+// シェイプ（@matomezu/art）: 図面に置け、ピクトは上の真ん中に、キャプションはすぐ下にテキスト最大幅（置いた w）で折り返す。枠は字とピクトに合わせて狭まる
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
@@ -52,9 +52,9 @@ test("図面のツールボックスは箱とリストとデータと注意書�
 
 const sizeAt = (store: Store, id: string) => placedSize(CORE_CATALOG, at(store, id)) as { w: number; h: number }
 const layout = (picture: { size: { w: number; h: number } }, caption: string, wrap: number = ART_LOOK.maxW) =>
-  figureLayout({ figure: picture.size, wrap, caption })
+  figureLayout({ figure: picture.size, wrap, caption, align: "center" })
 
-test("シェイプの大きさは絵と、字の入る最大の幅（既定 160px）で折り返したキャプションから決まり、枠は字と絵に合わせて狭まる", () => {
+test("シェイプの大きさは絵と、テキスト最大幅（既定 160px）で折り返したキャプションから決まり、枠は字とピクトに合わせて狭まる", () => {
   const store = ready()
   const person = PICTURES.person
   expect(place(store, PERSON.item.id, { caption: "" }).ok).toBe(true)
@@ -66,7 +66,7 @@ test("シェイプの大きさは絵と、字の入る最大の幅（既定 160p
   expect(db.h).toBeGreaterThan(2 * ART_LOOK.padY + PICTURES.db.size.h + ART_LOOK.gap + ART_LOOK.line)
 })
 
-test("幅を変えると字の入る最大の幅になり（h と y は使わない）、広げても枠は字より広がらない。キャプションを変えると大きさが合う", () => {
+test("幅を変えるとテキスト最大幅になり（h と y は使わない）、広げても枠は字より広がらない。キャプションを変えると大きさが合う", () => {
   const store = ready()
   const caption = "利用者のブラウザ"
   place(store, PERSON.item.id, { caption })
@@ -83,16 +83,18 @@ test("幅を変えると字の入る最大の幅になり（h と y は使わな
   expect(sizeAt(store, "n1").h).toBe(2 * ART_LOOK.padY + PICTURES.person.size.h)
 })
 
-test("絵の大きさ（figure）を変えると、絵は縦と横を別に伸び、枠は絵より狭くならない", () => {
+test("ピクトの大きさ（figure）を変えると、ピクトは縦と横を別に伸び、枠は絵より狭くならない", () => {
   const store = ready()
   place(store, PERSON.item.id, { caption: "客" })
   expect(update(store, "n1", { figure: { w: 120, h: 30 } }).ok).toBe(true)
   const size = sizeAt(store, "n1")
   expect(size.w).toBe(120 + 2 * ART_LOOK.padX)
-  expect(size).toEqual(figureLayout({ figure: { w: 120, h: 30 }, wrap: ART_LOOK.maxW, caption: "客" }).size)
+  expect(size).toEqual(
+    figureLayout({ figure: { w: 120, h: 30 }, wrap: ART_LOOK.maxW, caption: "客", align: "center" }).size,
+  )
 })
 
-test("大きさを変えるアクションの figureW・figureH は絵の大きさを変え、枠の真ん中と上を保つ。絵の無い形には断る", () => {
+test("大きさを変えるアクションの figureW・figureH はピクトの大きさを変え、枠の真ん中と上を保つ。ピクトの無い形には断る", () => {
   const store = ready()
   place(store, PERSON.item.id, { caption: "お客様" })
   const before = at(store, "n1")
@@ -109,7 +111,7 @@ test("大きさを変えるアクションの figureW・figureH は絵の大き�
   expect(refused.ok).toBe(false)
 })
 
-test("絵の角をつかんで動かすと、絵の大きさが変わる（幅は両側へ。上の角なら絵の下の辺を保つ）", () => {
+test("ピクトの角をつかんで動かすと、ピクトの大きさが変わる（幅は両側へ。上の角ならピクトの下の辺を保つ）", () => {
   const store = ready()
   place(store, PERSON.item.id, { caption: "客" })
   const before = at(store, "n1") as PlacedShape

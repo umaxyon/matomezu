@@ -312,7 +312,7 @@ export const PAPER_RESIZE = kit.defineCommand({
     const found = findShape(page, args.item)
     if (found === NO_ITEM) return
     const placed = found.shape
-    // 絵の角は、絵の大きさを変える（枠の真ん中と、上か絵の下の辺を保つ）
+    // ピクトの角は、ピクトの大きさを変える（枠の真ん中と、上かピクトの下の辺を保つ）
     if (args.edges.figure) {
       const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by))
       const fig = shapeFigureOf(ctx.catalog, next)

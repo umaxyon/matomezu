@@ -54,7 +54,7 @@ export function assignVertices(targets: readonly Point[], avoid: readonly Side[]
 // 入ってくる線の頂点（入ってくる線の相手に向いた頂点）は、空いていれば避ける
 export function splitVertices(lines: readonly PlacedLine[], rects: ReadonlyMap<string, PortArea>): Map<string, Side> {
   const out = new Map<string, Side>()
-  // 絵を持つ形は絵（頂点に分けるのは、つながる所を書いていない自動の端）
+  // ピクトを持つ形はピクト（頂点に分けるのは、つながる所を書いていない自動の端）
   const center = (id: string) => centerOf(areaOn(rects, id, undefined) as PortArea)
   for (const id of rects.keys()) {
     const r = areaOn(rects, id, undefined) as PortArea

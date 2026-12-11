@@ -1,9 +1,10 @@
 // 置いた形の大きさ: 置く前の大きさと一番小さい大きさ、辺をつかんで変えた大きさ、キャプションが見える所まで広げる大きさ、編集で縮めてよい下限
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
-import type { Point, Size } from "../../../core/geom"
+import type { Point, Rect, Size } from "../../../core/geom"
 import { type ItemPage, type PlacedShape, shapesOf } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
+import type { Align } from "../text/text-fields"
 import { roomOf } from "./grow"
 import {
   childrenSize,
@@ -48,7 +49,7 @@ const captionHeight = (catalog: CoreCatalog, item: PlacedShape): number | null =
 export interface Edges {
   x?: "left" | "right"
   y?: "top" | "bottom"
-  figure?: true // 絵と字を分けて持つ形の、絵の角（絵の大きさを変える。figureStretchedBy）
+  figure?: true // ピクトを持つ形の、ピクトの角（ピクトの大きさを変える。figureStretchedBy）
 }
 
 // 大きさを変えられない（resizedBy）
@@ -185,13 +186,29 @@ export function floorsOf(catalog: CoreCatalog, page: ItemPage): Floors {
   return floors
 }
 
-// 絵と字を分けて持つ形（定義の figureOf と resizedFigure）の絵の大きさを figure にした形。枠の真ん中を保ち（絵はいつも真ん中）、
-// 上を保つ（top なら絵の下の辺を保つ）。scale は中身ごと拡大して描く形の拡大率（位置のずれにかける。スライド）。絵の大きさを変えられない形は CANNOT_RESIZE
+// 項目を変えたあとの形 shape の整え（before は変える前の形）: 定義の settle を書いた形はそれに通す。書いていない形は、データに持つ w・h を
+// sizeOf の大きさに写す（大きさが項目から決まる形が、変えた項目に合う大きさになる。キャプションで行が増えたシェイプの高さなど）。形でないアイテムはそのまま
+export function settledShape(catalog: CoreCatalog, shape: PlacedShape, before: PlacedShape): PlacedShape {
+  const def = shapeDefOf(catalog, shape.item)
+  if (def === NO_SHAPE_DEF) return shape
+  if (def.settle) return def.settle(shape as ShapeData, before as ShapeData) as PlacedShape
+  if (!def.sizeOf || (shape.w === undefined && shape.h === undefined)) return shape
+  const size = def.sizeOf(shape as ShapeData)
+  return {
+    ...shape,
+    ...(shape.w !== undefined && { w: size.w }),
+    ...(shape.h !== undefined && { h: size.h }),
+  }
+}
+
+// ピクトを持つ形（定義の figureOf と resizedFigure）のピクトの大きさを figure にした形。つかんだ角 grabbed の反対の辺を保つ:
+// 上下は、上の角ならピクトの下の辺、ほかは上。左右は、寄せが真ん中ならピクトの真ん中、左寄せ・右寄せなら、つかんだ角の反対の辺（角が無ければ寄せた側の辺）。
+// scale は中身ごと拡大して描く形の拡大率（位置のずれにかける。スライド）。ピクトの大きさを変えられない形は CANNOT_RESIZE
 export function figureResized(
   catalog: CoreCatalog,
   item: PlacedShape,
   figure: Size,
-  top = false,
+  grabbed: Edges = {},
   scale = 1,
 ): PlacedShape | typeof CANNOT_RESIZE {
   const def = shapeDefOf(catalog, item.item)
@@ -202,15 +219,25 @@ export function figureResized(
   const now = shapeFigureOf(catalog, next)
   const after = placedSize(catalog, next)
   if (after === NO_SIZE || now === NO_FIGURE) return CANNOT_RESIZE
+  // 保つ点の、ピクトの左の辺からの割合（0 は左の辺、1 は右の辺）
+  const keep = keptSideOf(was.align, grabbed)
+  const keptX = (r: Rect) => r.x + r.w * keep
   return {
     ...next,
-    x: item.x + ((size.w - after.w) / 2) * scale,
-    y: top ? item.y + (was.rect.y + was.rect.h - (now.rect.y + now.rect.h)) * scale : item.y,
+    x: item.x + (keptX(was.rect) - keptX(now.rect)) * scale,
+    y: grabbed.y === "top" ? item.y + (was.rect.y + was.rect.h - (now.rect.y + now.rect.h)) * scale : item.y,
   }
 }
 
-// 絵と字を分けて持つ形の、絵の角 corner をつかんで紙の上で by だけ動かしたときの絵の大きさ（絵は真ん中にあるので、幅は両側へ 2 倍変わる）。
-// 絵の大きさを変えられない形・角でなければ CANNOT_RESIZE
+// ピクトの大きさを変えるとき左右で保つ点の、ピクトの左の辺からの割合（figureResized）
+function keptSideOf(align: Align, grabbed: Edges): number {
+  if (align === "center") return 0.5
+  const side = grabbed.x === "left" ? "right" : grabbed.x === "right" ? "left" : align
+  return side === "left" ? 0 : 1
+}
+
+// ピクトを持つ形の、ピクトの角 corner をつかんで紙の上で by だけ動かしたときのピクトの大きさ（寄せが真ん中ならピクトは真ん中を保つので、幅は両側へ 2 倍変わる）。
+// ピクトの大きさを変えられない形・角でなければ CANNOT_RESIZE
 export function figureStretchedBy(
   catalog: CoreCatalog,
   item: PlacedShape,
@@ -221,7 +248,7 @@ export function figureStretchedBy(
   if (!figureResizable(catalog, item) || figure === NO_FIGURE || !corner.x || !corner.y) return CANNOT_RESIZE
   const fig = figure.rect
   return {
-    w: fig.w + 2 * (corner.x === "right" ? by.x : -by.x),
+    w: fig.w + (figure.align === "center" ? 2 : 1) * (corner.x === "right" ? by.x : -by.x),
     h: fig.h + (corner.y === "bottom" ? by.y : -by.y),
   }
 }

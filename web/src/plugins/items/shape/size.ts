@@ -67,15 +67,19 @@ export function overflowCaptionLook(size: number | undefined): { font: number; l
   return { font, line: (font * TEXT_LOOK.line) / TEXT_LOOK.caption.size }
 }
 
-// 字を外に出した形（字の置き場が outside）の並べ方: 形を絵の大きさ figure（無ければ形の決まった大きさ）で上の真ん中に描き、すぐ下にキャプションを、
-// 字の入る最大の幅 wrap（データの w。無ければ base の ART_LOOK の maxW）で折り返して置く（base の figureLayout）
+// 字を外に出した形（字の置き場が outside）の並べ方: 形をピクトの大きさ figure（無ければ形の決まった大きさ）で上に描き、すぐ下にキャプションを、
+// テキスト最大幅 wrap（データの w。無ければ base の ART_LOOK の maxW）で折り返して置く。寄せ captionAlign でピクトと字を一緒に寄せる（base の figureLayout）
 export function outsideLayout(
   kind: ShapeKind,
-  s: { w?: number | undefined; props: { caption: string; figure?: Size | undefined } },
+  s: {
+    w?: number | undefined
+    props: { caption: string; figure?: Size | undefined; captionAlign?: FigureLayout["align"] | undefined }
+  },
 ): FigureLayout {
   return figureLayout({
     figure: s.props.figure ?? SHAPE_RULES[kind].size,
     wrap: s.w ?? ART_LOOK.maxW,
     caption: s.props.caption,
+    align: s.props.captionAlign ?? "center",
   })
 }

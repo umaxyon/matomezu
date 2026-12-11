@@ -20,8 +20,8 @@ export const NOTICE_LOOK = {
   band: 4, // 左の色の帯の幅
   padX: 10, // 帯の右と、右の余白
   padY: 8, // 上下の余白
-  mark: 16, // 文字の色の絵の大きさ（丸の直径）
-  markGap: 6, // 絵と字の間
+  mark: 16, // 文字の色のピクトの大きさ（丸の直径）
+  markGap: 6, // ピクトと字の間
   gap: 2, // 題と本文の間
   line: TEXT_LOOK.line,
   caption: TEXT_LOOK.caption,
@@ -42,7 +42,7 @@ export interface NoticeContent {
 
 // 帯と左右の余白の内側の幅
 const innerOf = (w: number): number => Math.max(w - L.band - 2 * L.padX, 1)
-// 絵とその右の間の幅（絵が無ければ 0）
+// 絵とその右の間の幅（ピクトが無ければ 0）
 const markSpace = (c: NoticeContent): number => (c.marked ? L.mark + L.markGap : 0)
 
 export interface NoticeLayout {
@@ -53,7 +53,7 @@ export interface NoticeLayout {
   bodyY: number // 本文の上（中の上から）
 }
 
-// 幅 w の並び: 題があれば絵は題の頭、本文は題の下に中いっぱい。題が無ければ絵は本文の頭で、本文は絵の右の列
+// 幅 w の並び: 題があればピクトは題の頭、本文は題の下に中いっぱい。題が無ければピクトは本文の頭で、本文はピクトの右の列
 export function noticeLayout(c: NoticeContent, w: number): NoticeLayout {
   const inner = innerOf(w)
   const mark = markSpace(c)

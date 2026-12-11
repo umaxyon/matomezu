@@ -37,7 +37,7 @@ test("「形」のボタンでパネルを開き、乗せたまま形を押す�
   await expect(page.locator('[data-shape-kind="diamond"]')).toHaveCount(1)
 })
 
-test("図面のパネルのシェイプを置くと、絵の足元にキャプションを出し、つかめるのは枠の左右の辺と絵の四隅", async ({
+test("図面のパネルのシェイプを置くと、ピクトの足元にキャプションを出し、つかめるのは枠の左右の辺とピクトの四隅", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -55,10 +55,10 @@ test("図面のパネルのシェイプを置くと、絵の足元にキャプ�
   const grips = item.locator("[data-grip]:not([data-figure])")
   await expect(grips).toHaveCount(2)
   expect(await grips.evaluateAll(gs => gs.map(g => g.getAttribute("data-grip")))).toEqual(["left", "right"])
-  // 絵の四隅は絵の大きさを変えるつまみ
+  // ピクトの四隅はピクトの大きさを変えるつまみ
   const corners = item.locator("[data-grip][data-figure]")
   await expect(corners).toHaveCount(4)
-  // 右下の絵の角を引くと、絵が広がる（絵は真ん中なので、幅は両側へ）
+  // 右下のピクトの角を引くと、ピクトが広がる（ピクトは真ん中なので、幅は両側へ）
   const span = async () => {
     const a = (await corners.filter({ has: page.locator("xpath=self::*[@data-grip='top-left']") }).boundingBox())!
     const b = (await item.locator('[data-grip="bottom-right"][data-figure]').boundingBox())!

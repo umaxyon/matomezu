@@ -19,6 +19,7 @@ import {
 } from "../../../core/placed"
 import type { SettingReader } from "../book-settings"
 import { type Outline, outlinePortInset } from "../outline/outline"
+import type { Align } from "../text/text-fields"
 import type { Gap } from "./push"
 
 // つなぎ口: つなぐもの（線）が、形のどこにつながるか。書かなければ、形の四角のふち全体
@@ -29,13 +30,14 @@ export interface Ports {
   outline?(size: Size): Outline
 }
 
-// 絵と字を分けて持つ形の絵（形の定義の figureOf）
-// 絵のつなぎ口は、形のつなぎ口（ports・portsOf）
+// ピクトを持つ形のピクト（形の定義の figureOf）
+// ピクトのつなぎ口は、形のつなぎ口（ports・portsOf）
 export interface Figure {
   rect: Rect // 形の左上から
+  align: Align // ピクトと字の寄せ（ピクトの大きさを変えるとき、寄せた側の端を保つ。真ん中なら真ん中）
 }
 
-// 絵の四角 rect（形の左上から）を、形の左上 at からの紙の上の四角にしたもの
+// ピクトの四角 rect（形の左上から）を、形の左上 at からの紙の上の四角にしたもの
 export const figureAt = (rect: Rect, at: { x: number; y: number }): Rect => ({
   ...rect,
   x: at.x + rect.x,
@@ -46,11 +48,11 @@ export const figureAt = (rect: Rect, at: { x: number; y: number }): Rect => ({
 export interface PortArea extends Rect {
   midpoints?: boolean
   ancestors?: readonly string[] // この形を中に持つ形の id（親から順に。つなぐものは、端の形の先祖を避けない）
-  // 絵と字を分けて持つ形（定義の figureOf）の、絵のつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
+  // ピクトを持つ形（定義の figureOf）の、絵のつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
   figure?: FigureArea
 }
 
-// 絵のつながる範囲: 絵のつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
+// ピクトのつながる範囲: ピクトのつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
 interface FigureArea extends Rect {
   midpoints?: boolean
 }
@@ -64,11 +66,14 @@ declare module "../../../core/catalog" {
     // 求めた大きさ size を、項目に写した形（sizeOf の逆。大きさが項目から決まる形が、大きさを変えられるようにするとき書く。
     // 取れる中で一番近い大きさになる項目を返す）。書いた形は、押されても縮まない
     resizedTo?(item: D, size: Size): D
-    // 絵と字を分けて持つ形（シェイプ・字を外に出した形）の、絵の四角（形の左上から）と絵のつなぎ口（無ければ絵の四角のふち全体）。
-    // 書いた形は、線の端を絵か枠（形の四角）につなぐ
+    // ピクトを持つ形（シェイプ・字を外に出した形）の、ピクトの四角（形の左上から）とピクトのつなぎ口（無ければピクトの四角のふち全体）。
+    // 書いた形は、線の端をピクトか枠（形の四角）につなぐ
     figureOf?(item: D): Figure | typeof NO_FIGURE
-    // 絵の大きさを size にした形（figureOf を書いた形が、絵の大きさを変えられるようにするとき書く。取れる中で一番近い大きさにする）
+    // ピクトの大きさを size にした形（figureOf を書いた形が、ピクトの大きさを変えられるようにするとき書く。取れる中で一番近い大きさにする）
     resizedFigure?(item: D, size: Size): D
+    // 項目を変えたあとに形を整えるメソッド（紙とスライドの、項目を変えるアクションが通す。settledShape）。before は変える前の形。
+    // 無ければ、データに持つ w・h を sizeOf の大きさに写す
+    settle?(item: D, before?: D): D
     // 子の形を持つ形の、子の領域の左上（形の左上から。キャプションや本文の下など）。無ければ左と上から NEST_PADDING
     childOrigin?(item: D): Point
     // 子の形を持つ形の、子の領域の下に空ける高さ（キャプションや本文を底に置くときなど）。無ければ NEST_PADDING
@@ -115,7 +120,7 @@ export function shapeDefOf(catalog: CoreCatalog, item: string): ShapeItemDef | t
 // 大きさが無い（形でないアイテム・大きさを変えられないアイテム）
 export const NO_SIZE = "none"
 
-// 絵と字を分けて持たない（figureOf。形の定義が書いていても、置いた形ごとに持たないことがある）
+// ピクトと字を分けて持たない（figureOf。形の定義が書いていても、置いた形ごとに持たないことがある）
 export const NO_FIGURE = "none"
 
 // 子の形を持つ形の、右と下の端から子までの間（下は、形が childBottom で変えられる）
@@ -199,7 +204,7 @@ export function portAreasOf(
     const item = items.get(id)
     const figure = item ? shapeFigureOf(catalog, item) : NO_FIGURE
     const ancestors = ancestorsOf(id)
-    // 絵を持つ形は、つなぎ口（輪郭）を絵に当て、枠はふち全体
+    // ピクトを持つ形は、つなぎ口（輪郭）を絵に当て、枠はふち全体
     areas.set(id, {
       ...portArea(r, item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
@@ -225,13 +230,13 @@ function portArea(r: Rect, ports: Ports | undefined): FigureArea {
   }
 }
 
-// 置いた形 item の絵（形の定義の figureOf。絵と字を分けて持たない形は NO_FIGURE）
+// 置いた形 item のピクト（形の定義の figureOf。ピクトと字を分けて持たない形は NO_FIGURE）
 export function shapeFigureOf(catalog: CoreCatalog, item: PlacedShape): Figure | typeof NO_FIGURE {
   const def = shapeDefOf(catalog, item.item)
   return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : NO_FIGURE
 }
 
-// 置いた形 item の絵の大きさを変えられるか（絵を持ち、定義が resizedFigure を書いている）
+// 置いた形 item のピクトの大きさを変えられるか（絵を持ち、定義が resizedFigure を書いている）
 export function figureResizable(catalog: CoreCatalog, item: PlacedShape): boolean {
   const def = shapeDefOf(catalog, item.item)
   return def !== NO_SHAPE_DEF && def.resizedFigure !== undefined && shapeFigureOf(catalog, item) !== NO_FIGURE

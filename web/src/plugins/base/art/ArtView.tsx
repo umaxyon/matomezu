@@ -1,6 +1,6 @@
-// シェイプのアイテムのビュー: 作ったプラグインが渡した絵（Picture。picture.ts）を上の真ん中に絵の大きさ（縦と横を別に伸ばす）で描き、
-// すぐ下にキャプションを、字の入る最大の幅で折り返した行（size.ts の figureLayout）で真ん中に置く。
-// 絵は部品の役割で塗り分ける（ArtView.module.css）。色（color）があれば、絵の色のテーマキーをその色で上書きする（色の無いスティックマンは文字の色）
+// シェイプのアイテムのビュー: 作ったプラグインが渡した絵（Picture。picture.ts）を上の真ん中にピクトの大きさ（縦と横を別に伸ばす）で描き、
+// すぐ下にキャプションを、テキスト最大幅で折り返した行（size.ts の figureLayout）で真ん中に置く。
+// ピクトは部品の役割で塗り分ける（ArtView.module.css）。色（color）があれば、絵の色のテーマキーをその色で上書きする（色の無いスティックマンは文字の色）
 import type { CSSProperties } from "react"
 import type { Size } from "../../../core/geom"
 import type { ItemViewProps } from "../../../ui/plugin"
@@ -12,7 +12,7 @@ import type { Picture } from "./picture"
 import type { FigureLayout } from "./size"
 
 // 絵の SVG（ビューとアイコンが共に使う）
-// size は描く大きさ（無ければ絵の決まった大きさ。縦横の比を保たずに伸ばす）
+// size は描く大きさ（無ければピクトの決まった大きさ。縦横の比を保たずに伸ばす）
 function PictureSvg({ picture, className, size }: { picture: Picture; className?: string; size?: Size }) {
   const { w, h } = picture.size
   return (
@@ -34,23 +34,23 @@ function PictureSvg({ picture, className, size }: { picture: Picture; className?
 }
 
 export function artView(picture: Picture) {
-  // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返しても字の入る最大の幅で折り返した行と同じになる
+  // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返してもテキスト最大幅で折り返した行と同じになる
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
-    const { figure, lines } = artLayout(picture, props, size.w)
+    const { figure, lines, align } = artLayout(picture, props, size.w)
     return (
       <div className={styles.art} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
         <PictureSvg picture={picture} className={styles.picture} size={figure} />
-        <FigureCaption lines={lines} />
+        <FigureCaption lines={lines} align={align} />
       </div>
     )
   }
 }
 
-// 絵のすぐ下のキャプション: figureLayout の折り返した行を真ん中に並べる（行が無ければ描かない）。ほかのプラグインの、字を外に出す形も使う
-export function FigureCaption({ lines }: { lines: FigureLayout["lines"] }) {
+// ピクトのすぐ下のキャプション: figureLayout の折り返した行を、寄せ align で並べる（行が無ければ描かない）。ほかのプラグインの、字を外に出す形も使う
+export function FigureCaption({ lines, align }: Pick<FigureLayout, "lines" | "align">) {
   if (lines.length === 0) return null
   return (
-    <div className={styles.caption}>
+    <div className={styles.caption} style={{ textAlign: align }}>
       {lines.map((line, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 行はキャプションの順の並びで、並べ替えない
         <div key={i}>

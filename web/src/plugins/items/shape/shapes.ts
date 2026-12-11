@@ -67,13 +67,13 @@ const NumberCirclePropsSchema = ShapePropsSchema.extend({
 })
 
 // 字を外に出せる形の項目: ほかの形の項目に、字の置き場 captionPlace（inside は形の中に 1 行、outside は形のすぐ下に折り返して置く）と、
-// 外のときの形の大きさ figure を足す（外のときは、データの w が字の入る最大の幅で、枠は字と形に合わせて狭まる）
+// 外のときの形の大きさ figure を足す（外のときは、データの w がテキスト最大幅で、枠は字と形に合わせて狭まる。寄せは形と字を一緒に寄せる）
 const PlaceablePropsSchema = ShapePropsSchema.extend({
   captionPlace: z
     .enum(["inside", "outside"])
     .default("inside")
     .describe(
-      "Where the caption goes: inside the shape on one line, or outside right under the shape, wrapped. Outside, the shape is drawn at the size figure, and w is the widest the caption may be (resize's figureW and figureH change figure).",
+      "Where the caption goes: inside the shape on one line, or outside right under the shape, wrapped. Outside, the shape is drawn at the size figure, and w is the widest the caption may be (resize's figureW and figureH change figure). Outside, captionAlign moves the shape and the caption together: left lines up their left edges, right their right edges.",
     ),
   figure: FigureSizeSchema.optional(),
 })
@@ -131,8 +131,8 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
   const outside = (s: Placed) => s.props.captionPlace === "outside"
   const sizeOf = (s: Placed) =>
     outside(s) ? outsideLayout(kind, s).size : { w: s.w ?? placedWidth(kind, s.props.caption), h: s.h ?? rule.size.h }
-  // 項目を変えたあとの形: 字の置き場を変えたら、形の大きさと置き場を保つ（中から外は、前の形の大きさを絵の大きさに、前の幅を字の入る最大の幅にし、
-  // 外から中は、前の絵の大きさを形の大きさにする）。中では絵の大きさを持たない。ほかは、データに持つ w・h を sizeOf の大きさに写す（紙の決まりの整え）
+  // 項目を変えたあとの形: 字の置き場を変えたら、形の大きさと置き場を保つ（中から外は、前の形の大きさをピクトの大きさに、前の幅をテキスト最大幅にし、
+  // 外から中は、前のピクトの大きさを形の大きさにする）。中ではピクトの大きさを持たない。ほかは、データに持つ w・h を sizeOf の大きさに写す（紙の決まりの整え）
   const placeSettled = <S extends Placed>(s: S, before: Placed | undefined): S => {
     const was = before ? outside(before) : outside(s)
     if (!outside(s)) {
@@ -171,14 +171,18 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     captionHeight: s => (outside(s) ? sizeOf(s).h : null),
     truncatedOf: (s, size) => (outside(s) ? NOT_TRUNCATED : shapeTruncated(kind, size, false, s.props.caption)),
     // 外のときは、形が絵（線は形の輪郭につなぎ、つまみで形の大きさを変える）
-    figureOf: s => (outside(s) ? { rect: outsideLayout(kind, s).figure } : NO_FIGURE),
+    figureOf: s => {
+      if (!outside(s)) return NO_FIGURE
+      const { figure, align } = outsideLayout(kind, s)
+      return { rect: figure, align }
+    },
     resizedFigure: (s, size) => (outside(s) ? { ...s, props: { ...s.props, figure: figureSized(size) } } : s),
     partRectsOf: s => {
       if (!outside(s)) return []
       const { text, lines } = outsideLayout(kind, s)
       return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
-    "@matomezu/paper:settle": (s, before) => placeSettled(s, before),
+    settle: (s, before) => placeSettled(s, before),
     minimap: (s, r) => {
       if (!outside(s)) return shapeMinimap(kind, r)
       const f = outsideLayout(kind, s).figure
@@ -238,7 +242,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
     captionWidth: s => (s.props.turned ? SHAPE_MIN.h : placedWidth(kind, s.props.caption)),
     captionHeight: s => (s.props.turned ? placedWidth(kind, s.props.caption) : null),
     truncatedOf: (s, size) => shapeTruncated(kind, size, s.props.turned, s.props.caption),
-    "@matomezu/paper:settle": (s, before) => (before ? reshaped(s, before) : s),
+    settle: (s, before) => (before ? reshaped(s, before) : s),
     adapt: (s, option, setting) => {
       const want = (option as ShapeOptions | undefined)?.turned?.(setting) ?? false
       return s.props.turned === want ? s : reshaped({ ...s, props: { ...s.props, turned: want } }, s)

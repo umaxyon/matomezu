@@ -36,7 +36,7 @@ export interface SelectedItem {
   rotates: boolean // 回せるか（回すつまみと、角度・水平に戻すを出すか）
   stretch: Stretch | typeof STRETCH_BOTH // 大きさを変えられる向き（比を保つ形は角のつまみだけ）
   scaled: boolean // 拡大率を持つ（角のつまみで中身ごと拡大し、辺のつまみで枠を変える）
-  figure: Rect | typeof NO_FIGURE // 絵と字を分けて持つ形の、拡大率をかけた絵の四角（枠の左上から。絵の角のつまみと、左右の辺のつまみだけを出す）
+  figure: Rect | typeof NO_FIGURE // ピクトを持つ形の、拡大率をかけたピクトの四角（枠の左上から。ピクトの角のつまみと、左右の辺のつまみだけを出す）
 }
 
 const CORNERS = GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
@@ -47,7 +47,7 @@ const TOP_BOTTOM = GRIPS.filter(g => g.at[0] === 50)
 const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
   stretch === "width" ? (scaled ? [...CORNERS, ...SIDES] : SIDES) : stretch === "ratio" ? CORNERS : GRIPS
 
-// 絵の四角 figure の線と、四隅のつまみ（絵の大きさを変える）
+// ピクトの四角 figure の線と、四隅のつまみ（ピクトの大きさを変える）
 function FigureGrips({ figure }: { figure: Rect }) {
   return (
     <div className={styles.figureFrame} style={{ left: figure.x, top: figure.y, width: figure.w, height: figure.h }}>
@@ -93,7 +93,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
               key={g.id}
               className={styles.grip}
               data-grip={g.id}
-              // 絵と字を分けて持つ形の左右の辺（字の入る最大の幅）は白く、絵の角を塗る（紙と同じ）
+              // ピクトを持つ形の左右の辺（テキスト最大幅）は白く、ピクトの角を塗る（紙と同じ）
               data-edge={item.figure === NO_FIGURE && (g.at[0] === 50 || g.at[1] === 50)}
               style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
             />

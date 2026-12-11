@@ -83,10 +83,10 @@ export function dragLook(
   return s.above || (wanted === "faded" && s.holds) ? undefined : wanted
 }
 
-// 絵の角 corner をつかんで紙の上で by だけ動かした形（絵の大きさを変える。変えられなければ item のまま）
+// ピクトの角 corner をつかんで紙の上で by だけ動かした形（ピクトの大きさを変える。変えられなければ item のまま）
 export function figureStretched(catalog: CoreCatalog, item: PlacedShape, corner: Edges, by: Point): PlacedShape {
   const size = figureStretchedBy(catalog, item, corner, by)
   if (size === CANNOT_RESIZE) return item
-  const next = figureResized(catalog, item, size, corner.y === "top")
+  const next = figureResized(catalog, item, size, corner)
   return next === CANNOT_RESIZE ? item : next
 }

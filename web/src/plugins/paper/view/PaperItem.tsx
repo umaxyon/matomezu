@@ -123,7 +123,7 @@ const GRIPS: readonly { at: string; edges: Edges }[] = [
   { at: "bottom-right", edges: { x: "right", y: "bottom" } },
 ]
 
-// 絵と字を分けて持つ形（base の figureOf と resizedFigure）の、絵の四隅のつかめる所（形の左上からの位置）。ほかの形は無い
+// ピクトを持つ形（base の figureOf と resizedFigure）の、ピクトの四隅のつかめる所（形の左上からの位置）。ほかの形は無い
 function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edges: Edges; style: CSSProperties }[] {
   const figure = shapeFigureOf(catalog, item)
   if (figure === NO_FIGURE || !figureResizable(catalog, item)) return []
@@ -140,7 +140,7 @@ function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edg
   }))
 }
 
-// 絵と字を分けて持つ形の、絵の周りの線の位置（形の左上から）
+// ピクトを持つ形の、ピクトの周りの線の位置（形の左上から）
 function figureFrameStyle(catalog: CoreCatalog, item: PlacedShape): CSSProperties {
   const figure = shapeFigureOf(catalog, item)
   if (figure === NO_FIGURE) return {}
@@ -192,7 +192,7 @@ const ItemBody = memo(
     const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
     // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
     const stretch = stretchOf(catalog, item.item)
-    // 絵と字を分けて持つ形は、絵の四隅で絵の大きさを、枠の左右で字の入る最大の幅を変える
+    // ピクトを持つ形は、ピクトの四隅でピクトの大きさを、枠の左右でテキスト最大幅を変える
     const figure = figureGrips(catalog, item)
     const grips =
       stretch === "width" || figure.length > 0

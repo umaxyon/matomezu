@@ -102,7 +102,7 @@ export const LIST = kit.defineShape({
     ],
     props: ["caption"],
   },
-  "@matomezu/paper:settle": settleChecks,
+  settle: settleChecks,
   dialogs: { add: LIST_ADD_DIALOG.id, edit: LIST_EDIT_DIALOG.id },
   props: z
     .strictObject({

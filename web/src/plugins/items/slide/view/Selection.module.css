@@ -21,7 +21,7 @@
 .grip[data-figure] {
   background: var(--skin-accent);
 }
-/* 絵と字を分けて持つ形の、絵の四角の線（四隅に絵の大きさのつまみ） */
+/* ピクトを持つ形の、ピクトの四角の線（四隅にピクトの大きさのつまみ） */
 .figureFrame {
   position: absolute;
   box-sizing: border-box;

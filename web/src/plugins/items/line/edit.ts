@@ -31,7 +31,7 @@ export function viaDragged(
   const b = areaOn(rects, line.to, drawn.on.enter)
   if (!drawn.shape || !seg || !a || !b) return null
   const props = { ...line.props }
-  // 固定する位置は、描いた範囲（絵か形の全体）のふちの割合なので、描いた所も書く
+  // 固定する位置は、描いた範囲（ピクトか形の全体）のふちの割合なので、描いた所も書く
   if (!props.via) {
     if (props.exitAt === undefined)
       Object.assign(props, { exitAt: perimeterAt(a, drawn.points[0] as Point) }, endOnProps(drawn.on.exit, undefined))
@@ -84,7 +84,7 @@ export function endDragged(
     line.from === line.to
       ? Math.round(nearestAt(perimeter(r), q) * 1000) / 1000
       : Math.round(nearestAt(path, q) * 10000) / 10000
-  // 動かした端は、描いた範囲（絵か形の全体）のまま、そのふちの割合で固定する
+  // 動かした端は、描いた範囲（ピクトか形の全体）のまま、そのふちの割合で固定する
   const fixed =
     end === "exit" ? { exitAt: value, ...endOnProps(on, undefined) } : { enterAt: value, ...endOnProps(undefined, on) }
   return { props: { ...line.props, ...fixed }, snap }

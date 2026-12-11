@@ -3,7 +3,7 @@
 // 回せる形は、向き（turned）が横向きなら、輪郭を反時計回りに 90 度回し、キャプションも回して縦に置く。
 // 形はページのテーマの形のテーマキーで描く（番号の丸は自分の組で置き換える。paint.ts の shapeVars）。色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
 // 星形はキャプションを切らずに、形の外へはみ出して描く（outline.ts の overflows）。
-// 字を外に出した形（captionPlace が outside）は、形を絵の大きさで上の真ん中に描き、すぐ下にキャプションを折り返して置く（size.ts の outsideLayout）。
+// 字を外に出した形（captionPlace が outside）は、形をピクトの大きさで上の真ん中に描き、すぐ下にキャプションを折り返して置く（size.ts の outsideLayout）。
 // 外の字は紙の上なので、色を当てても字の色はテーマの形の字のまま
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
@@ -16,7 +16,7 @@ import styles from "./ShapeView.module.css"
 import type { ROUNDED } from "./shapes"
 import { outsideLayout, overflowCaptionLook, shapeLayout } from "./size"
 
-// 形の項目（星形は寄せを持たない。字の置き場と絵の大きさは、変えられる形だけが持つ）
+// 形の項目（星形は寄せを持たない。字の置き場とピクトの大きさは、変えられる形だけが持つ）
 type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign" | "captionPlace"> &
   Partial<Pick<ItemProps<typeof ROUNDED.item.id>, "captionAlign" | "captionPlace">>
 
@@ -35,10 +35,10 @@ export function shapeView(kind: ShapeKind) {
     const turned = "turned" in props && props.turned === true
     const paint = shapeVars(kind, props.color)
     if (props.captionPlace === "outside") {
-      // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返しても字の入る最大の幅で折り返した行と同じになる
-      const { figure, lines } = outsideLayout(kind, { w: size.w, props })
+      // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返してもテキスト最大幅で折り返した行と同じになる
+      const { figure, lines, align } = outsideLayout(kind, { w: size.w, props })
       return (
-        <div className={styles.outside} data-shape-kind={kind}>
+        <div className={styles.outside} data-shape-kind={kind} data-align={align}>
           <div className={styles.frame} style={{ flex: "none", width: figure.w, height: figure.h }}>
             <div className={styles.shape} style={paint as CSSProperties} data-color={props.color}>
               <svg className={styles.outline} width={figure.w} height={figure.h} aria-hidden="true">
@@ -46,7 +46,7 @@ export function shapeView(kind: ShapeKind) {
               </svg>
             </div>
           </div>
-          <FigureCaption lines={lines} />
+          <FigureCaption lines={lines} align={align} />
         </div>
       )
     }

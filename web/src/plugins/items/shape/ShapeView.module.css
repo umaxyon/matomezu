@@ -28,6 +28,13 @@
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }
+/* 寄せで、ピクトと字を一緒に寄せる（左は左の端、右は右の端をそろえる） */
+.outside[data-align="left"] {
+  align-items: flex-start;
+}
+.outside[data-align="right"] {
+  align-items: flex-end;
+}
 /* 形。寸法は size.ts の SHAPE_LOOK と同じ値にする。字は箱と同じ（同梱の Noto Sans JP、字詰めなどを止める） */
 .shape {
   position: relative;

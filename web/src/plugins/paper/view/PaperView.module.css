@@ -140,7 +140,7 @@
 .grip[data-grip="bottom-left"] {
   cursor: nesw-resize;
 }
-/* 絵と字を分けて持つ形: 絵の四隅（絵の大きさ）を塗った四角で、枠の左右（字の入る最大の幅）を白い取っ手で見せ、絵の周りに細い線を引く */
+/* ピクトを持つ形: ピクトの四隅（ピクトの大きさ）を塗った四角で、枠の左右（テキスト最大幅）を白い取っ手で見せ、ピクトの周りに細い線を引く */
 .grip[data-figure] {
   width: calc(8px / var(--paper-zoom, 1));
   height: calc(8px / var(--paper-zoom, 1));
