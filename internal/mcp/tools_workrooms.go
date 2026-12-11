@@ -1,6 +1,6 @@
 package mcp
 
-// ワークルームとメッセージのツール: join・send_message・list_workrooms（ツールの並びは tools.go）
+// ワークルームとメッセージの MCP 公開ツール: join・send_message・list_workrooms（MCP 公開ツールの並びは tools.go）
 
 import (
 	"encoding/json"

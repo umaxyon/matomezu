@@ -88,7 +88,7 @@
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
-//	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と物差し（{"used", "aiScale"}、読めなければ "unknown"）と、
+//	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
 //	GET  /api/ai/catalog?ids=a&ids=b  MCP 公開ツールの actions が返す物。ids が無ければ {"version", "index", "warnings"}（一覧の版と目次。warnings は今あるときだけ）、あれば ids の物の全文 {"version", 表の名前: [全文]..., "unknown"}
@@ -440,8 +440,8 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	}
 	records, counters := o.Hub.Records()
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
-	data["recordAnnotations"] = o.Hub.RecordNotes()
-	data["bookAnnotations"] = o.Hub.BookNotes()
+	data["recordAnnotations"] = o.Hub.RecordAnnotations()
+	data["bookAnnotations"] = o.Hub.BookAnnotations()
 	if u := o.Hub.UpdateStatus(); u.State != "" {
 		data["update"] = u
 	}
@@ -573,7 +573,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordNotes: req.RecordNoteLocks, BookNotes: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

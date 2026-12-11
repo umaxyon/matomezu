@@ -30,7 +30,7 @@ const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): Permissi
   }
 }
 
-// ページの変化（PagePermissionCheck の、アクションと行う者を除いた物）
+// ページの変化（PagePermissionCheck の、アクションとアクターを除いた物）
 export type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">
 
 // 認可ステップ: 表の並びで、止めるなら false（許すことはしないので、ほかは null）
@@ -77,7 +77,7 @@ export function broken(
   return null
 }
 
-// ページの変化 page（PagePermissionCheck の、アクションと行う者を除いた物）が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
+// ページの変化 page（PagePermissionCheck の、アクションとアクターを除いた物）が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
 export function brokenPage(ctx: ActionContext, action: ActionDef, page: PageCheck): string | null {
   for (const p of ctx.catalog.permissions.values())
     if (p.keeps && !p.keeps({ kind: "page", action, ...page, actor: ctx.actor }, inputFor(ctx.catalog, ctx, p)))
@@ -123,7 +123,7 @@ export function brokenRecord(
   return null
 }
 
-// 置き場所の確かめ c（PlacePermissionCheck の、アクションと行う者を除いた物）が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
+// 置き場所の確かめ c（PlacePermissionCheck の、アクションとアクターを除いた物）が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
 export function brokenPlace(
   ctx: ActionContext,
   action: ActionDef,
@@ -135,7 +135,7 @@ export function brokenPlace(
   return null
 }
 
-// keepsRecipient の確かめ c（RecipientCheck の、アクションと行う者を除いた物）が、keepsRecipient を書いた認可ステップの許しを守っているか。守っていなければ、守らせたステップの id
+// keepsRecipient の確かめ c（RecipientCheck の、アクションとアクターを除いた物）が、keepsRecipient を書いた認可ステップの許しを守っているか。守っていなければ、守らせたステップの id
 export function brokenRecipient(
   ctx: Pick<ActionContext, "catalog" | "actor">,
   action: ActionDef,

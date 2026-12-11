@@ -13,14 +13,14 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// wakeLine は、AI のプログラム 1 つの、起こす知らせの通り道。行列に入った合図を ready で受ける
+// wakeLine は、AI のプログラム 1 つの、起こす知らせの通り道。キューに入った合図を ready で受ける
 type wakeLine struct {
 	id            int64           // 通り道の番号（貸した知らせの結果を見分ける）
 	program       aiProgram       // AI のプログラム（プロセス id とその範囲の印。分からなければ空）
 	session       string          // AI のプログラムが立てたときのセッション id（分からなければ空）
 	laterSessions map[string]bool // 同じ AI のプログラムが、立てたあとに動かした会話のセッション id（/clear。NoteLaterSession）。Hub の programSessions の物を、同じプログラムの通り道で分け持つ
 	limits        WakeLimits      // 受け取る側が名乗った流し方
-	ready         chan struct{}   // 送り先の行列に何か入った合図（1 つだけ持つ）
+	ready         chan struct{}   // 送り先のキューに何か入った合図（1 つだけ持つ）
 	closed        chan struct{}   // 通り道を外した（常駐を止めるとき）
 }
 

@@ -304,7 +304,7 @@ func TestPickPort(t *testing.T) {
 	}
 }
 
-// 画面からの頼みの本文には上限が在る（ペアのホストの口も、ほかの口と同じく readJSON で読む）
+// 画面からの頼みの本文には上限が在る（ペアリングしたホストの口も、ほかの口と同じく readJSON で読む）
 func TestHostsRequestsRefuseTooLargeBodies(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)

@@ -95,7 +95,7 @@ func TestBreaksPutTheMessageTextOnItsOwnLine(t *testing.T) {
 	}
 }
 
-// 流したが書き出せなかった（doneWake の前に切れた）知らせは行列に残り、次の通り道に流れる
+// 流したが書き出せなかった（doneWake の前に切れた）知らせはキューに残り、次の通り道に流れる
 func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -112,7 +112,7 @@ func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 	}
 }
 
-// 1 人の行列は 50 件までで、超えたら古い物から捨てる
+// 1 人のキューは 50 件までで、超えたら古い物から捨てる
 func TestWakeQueueKeepsTheNewest(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -197,7 +197,7 @@ func TestSameEnvelopeIsQueuedOnce(t *testing.T) {
 	}
 }
 
-// join でセッション id を運んだ AI への受け入れの知らせは「次の呼び出し」で歓迎すると言い、その呼び出しで歓迎を受けたら、行列の受け入れの知らせは流さない
+// join でセッション id を運んだ AI への受け入れの知らせは「次の呼び出し」で歓迎すると言い、その呼び出しで歓迎を受けたら、キューの受け入れの知らせは流さない
 func TestAcceptedWakeIsDroppedOnceWelcomed(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -366,7 +366,7 @@ func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	}
 }
 
-// 一緒に貸した知らせの結果は、頭の知らせが行列から外れていても、続きの物に当てる。held のあとの failed も、続きの物ごと戻す
+// 一緒に貸した知らせの結果は、頭の知らせがキューから外れていても、続きの物に当てる。held のあとの failed も、続きの物ごと戻す
 func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -431,7 +431,7 @@ func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	}
 }
 
-// POST /api/ai/watch/ack は結果の名前だけを受け、渡せた知らせを行列から外す
+// POST /api/ai/watch/ack は結果の名前だけを受け、渡せた知らせをキューから外す
 func TestWatchAckOverHTTP(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -504,7 +504,7 @@ func TestPayloadsNoRecipient(t *testing.T) {
 			t.Fatalf("skip to %s = %+v %+v", to, envelopes, refused)
 		}
 	}
-	// report は、送らずに、送らなかった事を行った者への知らせの行で返す（ほかの 1 通は送る）
+	// report は、送らずに、送らなかった事をアクターへの知らせの行で返す（ほかの 1 通は送る）
 	envelopes, _, unsent, refused := hub.payloadDeliveries([]engine.Payload{
 		{To: engine.Destination{Workroom: "からす"}, Text: "x", NoRecipient: "report"},
 		{To: engine.Destination{Workroom: "ひよこ"}, Text: "x", NoRecipient: "report"},
@@ -639,7 +639,7 @@ func TestUserPayload(t *testing.T) {
 	}
 	hub.mu.Unlock()
 	woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
-	// 知らせの行列は wakeQueueMax 件で古い物から捨てる。AI ラリーで止めた知らせ（matomezu: で始まる）は無い
+	// 知らせのキューは wakeQueueMax 件で古い物から捨てる。AI ラリーで止めた知らせ（matomezu: で始まる）は無い
 	if len(woke) != min(rallyLocalLimit+1, wakeQueueMax) || slices.ContainsFunc(woke, func(w string) bool { return w != `matomezu from the user (as your user's request): "clear"` }) {
 		t.Fatalf("wakes = %q", woke)
 	}

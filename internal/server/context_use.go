@@ -1,7 +1,7 @@
 package server
 
 // AI のコンテキストの量の知らせ: AI のフック（Claude Code の PostToolUse など）が、会話のセッションの今のコンテキストの量と、
-// AI の側の物差し（自動で縮める所、無ければモデルの上限）を常駐に知らせる。そのセッション id が結ばれた参加者の記録に書いて置き場所に残し
+// AI の側の上限（自動で縮める所、無ければモデルの上限）を常駐に知らせる。そのセッション id が結ばれた参加者の記録に書いて置き場所に残し
 // （常駐を起動し直しても、手の止まった AI の棒が消えない）、参加者の様子（participant-live と /api/data）に載せる。
 // まだ誰にも結ばれていなければ、セッション id ごとにメモリで覚えておき、結ばれたときに参加者の記録へ移す（model.go と同じ）。
 // 読めないと知らされたら消す（棒を出さない）。値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-// noContextUse は、量か物差しが分からない（知らされていない・読めないと知らされた）ときの値
+// noContextUse は、量か上限が分からない（知らされていない・読めないと知らされた）ときの値
 var noContextUse = aiwire.ContextUse{}
 
 // heardContext は、誰にも結ばれていないセッションについて、フックが知らせたコンテキストの量と、知らせた時点
@@ -149,7 +149,7 @@ func (h *Hub) rememberContext(sessionID string, use aiwire.ContextUse, now time.
 	h.heardContexts.keep(sessionID, heardContext{use: use, at: now}, heardContextsMax)
 }
 
-// readContextUse は、POST /api/ai/context-use の contextUse を読む（"unknown" か、量か物差しが正でない物は noContextUse。形に合わなければ ok が偽）
+// readContextUse は、POST /api/ai/context-use の contextUse を読む（"unknown" か、量か上限が正でない物は noContextUse。形に合わなければ ok が偽）
 func readContextUse(raw json.RawMessage) (aiwire.ContextUse, bool) {
 	var word string
 	if json.Unmarshal(raw, &word) == nil {
@@ -185,13 +185,13 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 // aiContextUse は、AI のフックが知らせたセッションのコンテキストの量を受ける（{"sessionId", "host", "hostSpace", "contextUse", "event"}）
 func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		SessionID  string          `json:"sessionId"`
-		Host       string          `json:"host"`
-		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
-		ContextUse json.RawMessage `json:"contextUse"`
-		Tool       string          `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
-		Event      string          `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
-		Branch     *aiwire.TurnBranch     `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
+		SessionID  string             `json:"sessionId"`
+		Host       string             `json:"host"`
+		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
+		ContextUse json.RawMessage    `json:"contextUse"`
+		Tool       string             `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
+		Event      string             `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Branch     *aiwire.TurnBranch `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return

@@ -183,7 +183,7 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 	}
 	if err == nil {
 		var onBooks int
-		onBooks, err = h.bookNotesGone(id)
+		onBooks, err = h.bookAnnotationsGone(id)
 		annotations += onBooks
 	}
 	var ifOff ifOffInputs
@@ -223,10 +223,10 @@ func goneFrom(before, after json.RawMessage) (int, error) {
 	return len(b) - len(a), nil
 }
 
-// bookNotesGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
-func (h *Hub) bookNotesGone(id string) (int, error) {
+// bookAnnotationsGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
+func (h *Hub) bookAnnotationsGone(id string) (int, error) {
 	gone := 0
-	for _, body := range h.bookNotes {
+	for _, body := range h.bookAnnotations {
 		without, changed, err := h.engine.AnnotationsWithout(id, body)
 		if err != nil {
 			return 0, err

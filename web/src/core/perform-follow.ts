@@ -54,7 +54,7 @@ function changedPlaces(
   return [...onPages, ...onRecords, ...onBooks]
 }
 
-// 行った者 by が行った結果 done のうち、送り先を持つアノテーション（ページ・レコード・ブックの物）を足した・送り直した・送り先を変えた物（世界 world は行う前）。
+// アクター by が行った結果 done のうち、送り先を持つアノテーション（ページ・レコード・ブックの物）を足した・送り直した・送り先を変えた物（世界 world は行う前）。
 // keepsRecipient にかける物と、送ったアノテーションを見るフォローステップに渡す物は、これで同じ物にする
 export function sentIn(catalog: CoreCatalog, world: World, done: AnnotationsDone, by: Actor): FollowedSentAnnotation[] {
   return changedPlaces(world, done).flatMap(({ on, was, now }) =>
@@ -67,7 +67,7 @@ export function sentIn(catalog: CoreCatalog, world: World, done: AnnotationsDone
   )
 }
 
-// 行った者 by が行った結果 done のうち、送り先の AI の応えを待っていたアノテーション（ページ・レコード・ブックの物）を、読んだ・消した・送り先を変えた物（世界 world は行う前）。
+// アクター by が行った結果 done のうち、送り先の AI の応えを待っていたアノテーション（ページ・レコード・ブックの物）を、読んだ・消した・送り先を変えた物（世界 world は行う前）。
 // 待たなくなったアノテーションを見るフォローステップに渡す物
 function endedIn(catalog: CoreCatalog, world: World, done: AnnotationsDone, by: Actor): FollowedAwaitingEnded[] {
   return changedPlaces(world, done).flatMap(({ on, was, now }) =>

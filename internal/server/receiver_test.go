@@ -68,7 +68,7 @@ func tallies(hub *Hub) []string {
 }
 
 // 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印と返事の封筒の id を付けて届く。
-// AI は send_message の replyTo で 1 回だけ返せ、返事はその AI を行う者に返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
+// AI は send_message の replyTo で 1 回だけ返せ、返事はその AI をアクターにして返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
 func TestReceiverChain(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)

@@ -22,7 +22,7 @@ import (
 	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
-// toolName は、toolOutput の名前（Codex の会話の記録に、この名前の道具の結果として残る）
+// toolName は、toolOutput の名前（Codex の会話の記録に、この名前のツールの結果として残る）
 const toolName = "matomezu_notice"
 
 const (
