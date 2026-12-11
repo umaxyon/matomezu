@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/backup"
@@ -11,7 +13,7 @@ import (
 )
 
 type restoreCmd struct {
-	Number int `arg:"" optional:"" help:"The number of the backup to restore, as the list shows it. Without it, list the backups."`
+	Which string `arg:"" optional:"" help:"The number of the backup to restore, as the list shows it, or a data file (such as a downloaded backup) to replace the data with. Without it, list the backups."`
 }
 
 // restoreKinds は、一覧に出すきっかけの言い方
@@ -22,8 +24,8 @@ var restoreKinds = map[string]string{
 	storage.BackupBeforeRestore: "before restoring",
 }
 
-// Run は、番号が無ければバックアップを新しい順に番号付きで並べる。番号があれば、常駐が動いていれば止め、
-// 今のデータを「戻す前」のバックアップに取ってからその番号のバックアップに差し替え、動いていたなら立て直す
+// Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
+// 常駐が動いていれば止め、今のデータを「戻す前」のバックアップに取ってから差し替え、動いていたなら立て直す
 func (c *restoreCmd) Run() error {
 	useDevHere()
 	h, err := openHome()
@@ -39,15 +41,17 @@ func (c *restoreCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if c.Number == 0 {
+	if c.Which == "" {
 		return listBackups(h, all)
 	}
-	if c.Number < 1 || c.Number > len(all) {
-		return fmt.Errorf("there is no backup %d: run matomezu restore to list them", c.Number)
+	src, err := restoreSource(c.Which, h.BackupsDir(), all)
+	if err != nil {
+		return err
 	}
-	e := all[c.Number-1]
-	if e.Form > storage.DataVersion() {
-		return fmt.Errorf("backup %d was taken by a newer matomezu: update matomezu to restore it", c.Number)
+	if form, err := storage.FormOf(src); err != nil {
+		return err
+	} else if form > storage.DataVersion() {
+		return fmt.Errorf("%s was made by a newer matomezu: update matomezu to restore it", c.Which)
 	}
 	s, err := running(h)
 	if err != nil {
@@ -59,10 +63,10 @@ func (c *restoreCmd) Run() error {
 			return err
 		}
 	}
-	if err := backup.Restore(h.DataPath(), h.BackupsDir(), e, time.Now()); err != nil {
+	if err := backup.Restore(h.DataPath(), h.BackupsDir(), src, time.Now()); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", e.At.Local().Format("2006-01-02 15:04"))
+	fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
 	fmt.Fprintln(os.Stderr, "Tell the AIs working with matomezu what changed: their conversations and memories are not restored.")
 	if s == nil {
 		return nil
@@ -73,6 +77,24 @@ func (c *restoreCmd) Run() error {
 	}
 	fmt.Println(started.URL)
 	return nil
+}
+
+// restoreSource は、引数 which が指す戻す物のファイル: 数字なら一覧 all のその番号のバックアップ、ほかはファイルのパス
+func restoreSource(which, dir string, all []backup.Entry) (string, error) {
+	if n, err := strconv.Atoi(which); err == nil {
+		if n < 1 || n > len(all) {
+			return "", fmt.Errorf("there is no backup %d: run matomezu restore to list them", n)
+		}
+		return filepath.Join(dir, all[n-1].Name), nil
+	}
+	abs, err := filepath.Abs(which)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return "", err
+	}
+	return abs, nil
 }
 
 func listBackups(h *home.Home, all []backup.Entry) error {

@@ -105,10 +105,9 @@ const KeepBeforeChange = 3
 // ErrNewerForm は、今の matomezu より新しい版が書いたデータのバックアップを戻そうとした
 var ErrNewerForm = errors.New("the backup was taken by a newer matomezu")
 
-// Restore は、止まっている常駐のデータ dataPath を、dir のバックアップ e に差し替える。
-// 差し替える前に、今のデータを「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）
-func Restore(dataPath, dir string, e Entry, now time.Time) error {
-	src := filepath.Join(dir, e.Name)
+// Restore は、止まっている常駐のデータ dataPath を、データのファイル src（dir のバックアップか、書き出したファイル）に差し替える。
+// 差し替える前に、今のデータを dir に「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）
+func Restore(dataPath, dir, src string, now time.Time) error {
 	form, err := storage.FormOf(src)
 	if err != nil {
 		return err
