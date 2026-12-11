@@ -531,7 +531,9 @@ function NoteEditor({
         <RecipientLine workroom={props.workroom} size={FACE} />
         {viewOnly ? (
           <>
-            <p className={styles.viewOnly}>{props.text}</p>
+            <p className={styles.viewOnly}>
+              <EmojiText text={props.text} />
+            </p>
             {props.images && <ImageThumbs images={props.images} />}
           </>
         ) : (

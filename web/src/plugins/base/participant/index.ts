@@ -16,6 +16,7 @@ export { ADMIN_SET } from "./admin-actions"
 export { ADMIN_BOOK, ADMIN_BOOK_PERMISSION, FOLLOW_ADMIN_BOOK, NO_ADMIN_BOOK, NOTIFY_ADMIN_CHANGE } from "./admin-book"
 export {
   ADMIN_MARK,
+  ADMIN_MARK_ID,
   adminWorkroom,
   adminWorkroomIn,
   isAdminActor,
@@ -51,7 +52,7 @@ export {
   withWorkroomBook,
 } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
-export { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
+export { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
 export { WORKROOM_ADD, WORKROOM_REMOVE, WORKROOM_UPDATE } from "./workroom-actions"
 export { isWorkroomPage, type WorkroomPage, withBackyardPages } from "./workroom-pages"
 

@@ -6,6 +6,7 @@ import type { SubjectExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { Condition, Order } from "../record-keys"
+import type { REMOVED } from "../records"
 import type { Warning } from "../warnings"
 
 // 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
@@ -154,5 +155,5 @@ export const shownToAI = (def: Pick<SubjectDef, "aiBrief">): boolean => def.aiBr
 export interface BoundRecord<T, K extends string = string> {
   subject: string
   reads(gone: string): { id: string } | { where: readonly Condition<K>[] }
-  without(record: T, gone: string): T | "removed"
+  without(record: T, gone: string): T | typeof REMOVED
 }

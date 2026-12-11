@@ -2,7 +2,7 @@
 // 行から作ったプロジェクトを直すアクションの引数（実際に行ってレコードを見る）、消したレーンのチケットが見えなくなるか
 
 import { expect, test } from "bun:test"
-import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { PROJECT, prefixOverlaps } from "../../../web/src/plugins/taskboard/project"
 import {
   doneChoices,
   doneElsewhereOf,
@@ -174,4 +174,12 @@ test("行を完了のレーンにすると、その行のチケットサイズ�
   const sized = sizedAsDone(rows, "b")
   expect(sized.map(r => (r.kind === "lane" ? r.cardSize : r.kind))).toEqual(["inherit", "small", "unsorted"])
   expect(sizedAsDone(rows, "unsorted")).toEqual(rows)
+})
+
+test("プレフィクスの重なりは、前後の空白と大文字小文字を分けない（ほかの場合はアクションの道で story.test が確かめる）", () => {
+  expect(prefixOverlaps(" s ", " T- ", [{ prefix: "t-", storyPrefix: "S" }])).toEqual({
+    storyIsTicket: false,
+    ticketTaken: true,
+    storyTaken: true,
+  })
 })

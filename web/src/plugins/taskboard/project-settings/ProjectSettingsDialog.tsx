@@ -30,7 +30,14 @@ import {
   TextField,
 } from "../../base/ui"
 import { kit } from "../kit"
-import { NO_DONE_LANE, PREFIX_PATTERN, PROJECT, PROJECT_NAME_MAX, STORY_PREFIX_PATTERN, sameName } from "../project"
+import {
+  NO_DONE_LANE,
+  PREFIX_PATTERN,
+  PROJECT,
+  PROJECT_NAME_MAX,
+  prefixOverlaps,
+  STORY_PREFIX_PATTERN,
+} from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
 import { PROJECT_SETTINGS_GENERAL } from "."
@@ -95,11 +102,10 @@ function Settings({
 
   const nameMissing = name.trim() === ""
   const prefixMissing = prefix.trim() === ""
-  const prefixTaken =
-    !prefixMissing && others.some(p => sameName(p.prefix, prefix, true) || sameName(p.storyPrefix, prefix, true))
   const storyPrefixMissing = storyPrefix.trim() === ""
-  const storyPrefixTaken =
-    !storyPrefixMissing && [prefix, ...others.map(p => p.prefix)].some(p => sameName(p, storyPrefix, true))
+  const overlaps = prefixOverlaps(prefix, storyPrefix, others)
+  const prefixTaken = !prefixMissing && overlaps.ticketTaken
+  const storyPrefixTaken = !storyPrefixMissing && (overlaps.storyIsTicket || overlaps.storyTaken)
   const repeatedLanes = repeatedKeys(lanes.rows)
   const doneBlocked = doneLaneBlocked(project, lanes.rows, doneKey, tickets)
   const repeatedTags = repeatedKeys(tags.rows)

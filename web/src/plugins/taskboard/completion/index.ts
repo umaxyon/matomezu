@@ -4,6 +4,7 @@
 // 完了したチケットはリリースノートの未記入（releaseNote pending）になる（管理者のワークルームに知らせが届く。release-notes/follow.ts）。
 // 管理者のワークルームの AI には、担当のワークルームの今の作業が替わった知らせ（base の作業が替わったときのフォローステップ）が届く
 import { z as zod } from "zod"
+import { NO_RECORD } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { inDoneLane } from "../project"
@@ -21,9 +22,9 @@ export const TICKET_COMPLETE = kit.defineAction({
   reads: (_args, actor) => readsBy(actor),
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the ticket to complete with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to complete with on.record" }
     const project = projectOf(ctx, now.project)
-    if (!project) return { declined: "the project of the ticket is not there" }
+    if (project === NO_RECORD) return { declined: "the project of the ticket is not there" }
     if (project.doneLane === undefined)
       return { declined: "the project has no done lane: the user chooses it in the project settings" }
     if (inDoneLane(project, now.lane)) return { declined: "the ticket is completed already" }

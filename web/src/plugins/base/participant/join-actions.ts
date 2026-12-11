@@ -1,14 +1,17 @@
 // 参加者が入るまでのアクション: 要求・頼み直し・受け入れ・断り・キャンセル・外す
 // （要求する participant-request は AI も行え、ほかは利用者だけ。断りとキャンセルは AI への知らせが違う）
+
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { AcceptArgName, JoinArgName } from "../../../core/participant"
+import { parsedRecord } from "../../../core/record-source"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Participant, Workroom } from "."
 import { lacksAdmin } from "./admin-actions"
-import { ADMIN_MARK, READS_ADMIN } from "./admin-mark"
+import { ADMIN_MARK, ADMIN_MARK_ID, READS_ADMIN } from "./admin-mark"
 import { ADE_WORKSPACE, AI_UI } from "./ai-ui"
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 import { READS_WORKROOM_KEYS, WORKROOM } from "./workroom"
@@ -44,7 +47,7 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
   runsWhenAIJoins: "make-participant",
   args: REQUEST_ARGS,
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this makes a new participant: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this makes a new participant: leave on out" }
     const all = indexKeyRowsIn(ctx, PARTICIPANT.id)
     if (all.some(p => p.keys.link === args.link)) return { declined: "a participant has the link already" }
     if (all.filter(p => p.keys.state === "requested").length >= PARTICIPANTS_LIMIT)
@@ -78,10 +81,10 @@ export const PARTICIPANT_REJOIN = kit.defineAction({
   userOnly: true,
   args: REQUEST_ARGS.partial({ link: true }), // 参加の id で頼み直したときは link が無いことがある
   run: (now, args) => {
-    if (now === "none" || now.state === "requested")
+    if (now === NO_RECORD || now.state === "requested")
       return {
         declined:
-          now === "none"
+          now === NO_RECORD
             ? "name the joined participant with on.record"
             : `the participant ${idInText(now.id)} is requested, not joined: only a joined participant rejoins`,
       }
@@ -126,10 +129,10 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     }),
   ]),
   run: (now, args, ctx) => {
-    if (now === "none" || now.state !== "requested")
+    if (now === NO_RECORD || now.state !== "requested")
       return {
         declined:
-          now === "none"
+          now === NO_RECORD
             ? "name the requested participant to accept with on.record"
             : `the participant ${idInText(now.id)} has joined already: only a requested participant is accepted`,
       }
@@ -138,7 +141,7 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     // 管理者がいなければ、入れたワークルームに管理者の印を付ける
     const admin = (workroom: string, gone: string | undefined) =>
       lacksAdmin(ctx, gone)
-        ? [{ subject: ADMIN_MARK.id, id: "admin", record: { id: "admin", workroom, by: "auto" as const } }]
+        ? [{ subject: ADMIN_MARK.id, id: ADMIN_MARK_ID, record: { id: ADMIN_MARK_ID, workroom, by: "auto" as const } }]
         : []
     if (!("newWorkroom" in args)) {
       const entered = ctx.records?.[WORKROOM.id]?.[args.workroom]
@@ -146,16 +149,16 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
       const out = leaving(ctx, args.workroom, args.occupant)
       if (out === null) return { declined: "a participant is in the workroom already" }
       // 入った参加者は前の作業を知らないので、引継ぎ対象チケットを外す（前の作業の事を書けるのは、その作業をしていた会話だけ）
-      const room = WORKROOM.record.safeParse(entered)
+      const room = parsedRecord(WORKROOM, entered)
       const forgot =
-        room.success && room.data.handoffTarget
+        room !== NO_RECORD && room.handoffTarget
           ? (({ handoffTarget: _, afterSwitch: _then, ...kept }) => [
               { subject: WORKROOM.id, id: args.workroom, record: kept },
-            ])(room.data)
+            ])(room)
           : []
       return {
         next: joined(args.workroom),
-        others: [...out.map(id => ({ id, record: "removed" as const })), ...forgot, ...admin(args.workroom, undefined)],
+        others: [...out.map(id => ({ id, record: REMOVED })), ...forgot, ...admin(args.workroom, undefined)],
         result: { workroom: args.workroom },
       }
     }
@@ -180,10 +183,8 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
       next: joined(room.id),
       others: [
         { subject: WORKROOM.id, id: room.id, record: room },
-        ...(discarding === undefined
-          ? []
-          : [{ subject: WORKROOM.id, id: discarding.workroom, record: "removed" as const }]),
-        ...gone.map(id => ({ id, record: "removed" as const })),
+        ...(discarding === undefined ? [] : [{ subject: WORKROOM.id, id: discarding.workroom, record: REMOVED }]),
+        ...gone.map(id => ({ id, record: REMOVED })),
         ...admin(room.id, discarding?.workroom),
       ],
       result: { workroom: room.id },
@@ -193,13 +194,13 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
 
 // 断り・キャンセルの中身: 要求中の参加者だけを消す（痕跡は残さない）。どちらで終えたかは、常駐がアクションの役で見分ける
 const dropRequested = (now: Participant | "none") =>
-  now === "none"
+  now === NO_RECORD
     ? { declined: "name the requested participant with on.record" }
     : now.state !== "requested"
       ? {
           declined: `the participant ${idInText(now.id)} has joined already: remove it with participant-remove`,
         }
-      : { next: "removed" as const, result: {} }
+      : { next: REMOVED, result: {} }
 
 export const PARTICIPANT_DECLINE = kit.defineAction({
   id: "participant-decline",
@@ -234,5 +235,5 @@ export const PARTICIPANT_REMOVE = kit.defineAction({
   runsWhenAIEnds: true,
   args: z.strictObject({}),
   run: now =>
-    now === "none" ? { declined: "name the participant to remove with on.record" } : { next: "removed", result: {} },
+    now === NO_RECORD ? { declined: "name the participant to remove with on.record" } : { next: REMOVED, result: {} },
 })

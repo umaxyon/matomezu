@@ -32,6 +32,7 @@ import {
   NO_REFERENCE,
   NO_SELECTION,
   NO_SHIFT,
+  NOT_EDITING,
   NOTHING_OPENED,
   type Opened,
   type OpenedPage,
@@ -255,7 +256,7 @@ function selectionKept(next: Stage, shown: Page | undefined): Stage {
   const ids = shown ? anchorIds(shown) : new Set<string>()
   const kept = next.selection.filter(id => ids.has(id))
   if (kept.length === next.selection.length) return next
-  return kept.length === 0 ? { ...next, selection: NO_SELECTION, editing: "none" } : { ...next, selection: kept }
+  return kept.length === 0 ? { ...next, selection: NO_SELECTION, editing: NOT_EDITING } : { ...next, selection: kept }
 }
 
 function followOpened(catalog: CoreCatalog, stage: Stage, book: Book, before?: Book): Stage {

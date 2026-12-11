@@ -17,6 +17,7 @@ import {
   NO_PLACING,
   NO_PROPS,
   NO_SELECTION,
+  NOT_EDITING,
   NOTHING_OPENED,
   openedPage,
   type Placing,
@@ -27,8 +28,8 @@ import { settle, stopStart } from "./stage-viewport"
 
 // 開くものが変わったときに、置こうとしているアイテムと選択を捨てる（その場の編集も終える。右プレスメニューは store が閉じる: store/picker.ts）
 export function leave(stage: Stage): Stage {
-  if (stage.placing === NO_PLACING && stage.selection.length === 0 && stage.editing === "none") return stage
-  return { ...stage, placing: NO_PLACING, selection: NO_SELECTION, editing: "none" }
+  if (stage.placing === NO_PLACING && stage.selection.length === 0 && stage.editing === NOT_EDITING) return stage
+  return { ...stage, placing: NO_PLACING, selection: NO_SELECTION, editing: NOT_EDITING }
 }
 
 // 背景編集モードに入る（背景を持つタイプか、バインダ背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
@@ -91,20 +92,20 @@ export function stopPlacing(stage: Stage): Stage {
 export function select(stage: Stage, ids: readonly string[]): Stage {
   if (previewing(stage)) return stage
   const same = ids.length === stage.selection.length && ids.every((id, i) => stage.selection[i] === id)
-  return same ? stage : { ...stage, selection: ids.length === 0 ? NO_SELECTION : [...ids], editing: "none" }
+  return same ? stage : { ...stage, selection: ids.length === 0 ? NO_SELECTION : [...ids], editing: NOT_EDITING }
 }
 
 // 選んでいる物を、その場で編集し始める・終える（何も選んでいなければ始めない）
 // 名前が替われば、下書きは消える
 export function setEditing(stage: Stage, editing: Editing): Stage {
   if (previewing(stage)) return stage
-  const next = stage.selection.length > 0 ? editing : "none"
+  const next = stage.selection.length > 0 ? editing : NOT_EDITING
   if (next === editingOf(stage)) return stage
-  return { ...stage, editing: next === "none" ? "none" : { name: next, draft: NO_EDITING_DRAFT } }
+  return { ...stage, editing: next === NOT_EDITING ? NOT_EDITING : { name: next, draft: NO_EDITING_DRAFT } }
 }
 
 // その場の編集の下書きを draft にする（NO_EDITING_DRAFT なら消す）。その場の編集をしていなければ置かない
 export function previewEditing(stage: Stage, draft: ShownDraft | typeof NO_EDITING_DRAFT): Stage {
-  if (stage.editing === "none" || stage.editing.draft === draft) return stage
+  if (stage.editing === NOT_EDITING || stage.editing.draft === draft) return stage
   return { ...stage, editing: { ...stage.editing, draft } }
 }

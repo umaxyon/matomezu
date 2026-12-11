@@ -1,6 +1,8 @@
 // 送り先の在る事: 伝言とマークは、ワークルームが在る間だけ付けられる（無ければ鳥ツールも使えない）。
 // 送り先を持つアノテーション（ほかのプラグインの種類の物も）を足す・送り直す・送り先を変えるときは、送り先が無いワークルームか空室なら止める（keepsRecipient）。
 // 空室のワークルームしか無くても鳥ツールは使え（スタンドの個別指示のタブで、空室をチケットの担当にするなど）、スタンドは空室へ送るボタンを押せなくする
+
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { PARTICIPANT, WORKROOM } from "../participant"
 import { workroomIn } from "../participant/workroom"
@@ -19,7 +21,7 @@ export const RECIPIENT_PRESENT = kit.definePermission({
     TELLS.has(q.action.id) &&
     input.read.find(WORKROOM.id, []).length === 0,
   keepsRecipient: (c, input) =>
-    workroomIn(input.readAfter, c.workroom) !== undefined &&
+    workroomIn(input.readAfter, c.workroom) !== NO_RECORD &&
     input.readAfter.find(PARTICIPANT.id, [
       { key: "workroom", eq: c.workroom },
       { key: "state", eq: "joined" },

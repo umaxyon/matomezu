@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
+import { fullProject } from "../../taskboard-fixtures"
 
 test("a ticket's title is its number and name, and its body is the body", () => {
   const ticket = TICKET.record.parse({
@@ -53,9 +54,19 @@ test("a ticket's brief for the AI starts with its number as the board shows it: 
     updatedAt: "2026-01-01T00:00:00.000Z",
   })
   const withProject = (project: unknown) => ({ catalog: CORE_CATALOG, record: () => project })
-  const lanes = [{ kind: "lane", id: "todo", name: "やる" }]
-  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "M-", lanes, tags: [] }))).toBe("M-0012 n [やる]")
-  expect(TICKET.aiBrief?.(ticket, withProject({ prefix: "", lanes, tags: [] }))).toBe("0012 n [やる]")
+  const lanes = [{ kind: "lane", id: "todo", name: "やる", prompt: "", cardSize: "inherit" }]
+  expect(
+    TICKET.aiBrief?.(
+      ticket,
+      withProject(fullProject({ prefix: "M-", lanes: [...lanes, { kind: "unsorted", shown: true }] })),
+    ),
+  ).toBe("M-0012 n [やる]")
+  expect(
+    TICKET.aiBrief?.(
+      ticket,
+      withProject(fullProject({ prefix: "T", lanes: [...lanes, { kind: "unsorted", shown: true }] })),
+    ),
+  ).toBe("T0012 n [やる]")
   expect(TICKET.aiBrief?.(ticket, withProject("none"))).toBe("0012 n [todo]")
 })
 
@@ -77,24 +88,37 @@ test("a ticket's brief for the AI shows its lane's and tags' names: unsorted for
   })
   const withLanes = (lanes: unknown) => ({
     catalog: CORE_CATALOG,
-    record: () => ({
-      prefix: "M-",
-      lanes,
-      tags: [
-        { id: "g1", name: "設計" },
-        { id: "g2", name: "急ぎ" },
-      ],
-    }),
+    record: () =>
+      fullProject({
+        prefix: "M-",
+        lanes,
+        tags: [
+          { id: "g1", name: "設計", color: "primary", enabled: true, prompt: "" },
+          { id: "g2", name: "急ぎ", color: "primary", enabled: true, prompt: "" },
+        ],
+      }),
   })
-  expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "lane", id: "l1", name: "作業中" }]))).toBe(
-    "M-0012 n [作業中, 設計, 急ぎ]",
-  )
+  expect(
+    TICKET.aiBrief?.(
+      ticket,
+      withLanes([
+        { kind: "lane", id: "l1", name: "作業中", prompt: "", cardSize: "inherit" },
+        { kind: "unsorted", shown: true },
+      ]),
+    ),
+  ).toBe("M-0012 n [作業中, 設計, 急ぎ]")
   expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "unsorted", shown: true }]))).toBe(
     "M-0012 n [unsorted, 設計, 急ぎ]",
   )
-  expect(TICKET.aiBrief?.(ticket, withLanes([{ kind: "lane", id: "l1", name: "unsorted" }]))).toBe(
-    "M-0012 n [l1, 設計, 急ぎ]",
-  )
+  expect(
+    TICKET.aiBrief?.(
+      ticket,
+      withLanes([
+        { kind: "lane", id: "l1", name: "unsorted", prompt: "", cardSize: "inherit" },
+        { kind: "unsorted", shown: true },
+      ]),
+    ),
+  ).toBe("M-0012 n [l1, 設計, 急ぎ]")
 })
 
 test("チケットの作業のレコードの名前: 短く呼ぶ名前はプレフィクスを付けた番号（プロジェクトが読めなければプレフィクス無し）、名前はチケットの名前", () => {
@@ -114,6 +138,9 @@ test("チケットの作業のレコードの名前: 短く呼ぶ名前はプレ
     updatedAt: "2026-01-01T00:00:00.000Z",
   })
   const read = (project: unknown) => ({ record: () => project, find: () => [] })
-  expect(TICKET.workRecordName?.(ticket, read({ prefix: "M-" }))).toEqual({ label: "M-0012", name: "ログイン画面" })
+  expect(TICKET.workRecordName?.(ticket, read(fullProject({ prefix: "M-" })))).toEqual({
+    label: "M-0012",
+    name: "ログイン画面",
+  })
   expect(TICKET.workRecordName?.(ticket, read("none"))).toEqual({ label: "0012", name: "ログイン画面" })
 })

@@ -2,19 +2,19 @@
 
 import { expect, test } from "bun:test"
 import { ticketQuickActions } from "../../../web/src/plugins/taskboard/ticket/quick-actions"
+import { fullProject, fullTicket } from "../../taskboard-fixtures"
 
-const project = {
-  id: "p",
+const project = fullProject({
   doneLane: "done",
   lanes: [
-    { kind: "lane", id: "todo", name: "To do" },
-    { kind: "lane", id: "doing", name: "Doing", working: true },
-    { kind: "lane", id: "done", name: "Done" },
+    { kind: "lane", id: "todo", name: "To do", prompt: "", cardSize: "inherit" },
+    { kind: "lane", id: "doing", name: "Doing", prompt: "", cardSize: "inherit", working: true },
+    { kind: "lane", id: "done", name: "Done", prompt: "", cardSize: "inherit" },
     { kind: "unsorted", shown: true },
   ],
-}
+})
 const read = { record: (subject: string) => (subject.endsWith("project") ? project : "none") }
-const ticket = (lane: string, assignees: string[]) => ({ id: "t", project: "p", lane, assignees })
+const ticket = (lane: string, assignees: string[]) => fullTicket({ lane, assignees })
 const keyOf = (k: string) => k.split(":").pop()
 const UPDATE = "@matomezu/taskboard:ticket-update"
 

@@ -7,15 +7,14 @@
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 // ストーリーなら、枠にアンカーを付ける（鳥ツールの伝言はストーリーに付く。カードとは別の id: storySideIdOf）
 import { useEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
+import { useActions, useAllowedOn, useAllowedOnRecords, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
 import { ActionButton, IconButton, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
-import { STORY_ADD, STORY_CLOSE, STORY_PROMPT, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
-import { STORY_PROMPT_DIALOG } from "./dialog"
-import { StoryBody } from "./StoryBody"
+import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
+import { StoryBody, StoryPromptButton } from "./StoryBody"
 import styles from "./StoryMap.module.css"
 import { StoryNameField } from "./StoryNameField"
 import { StoryProgress } from "./StoryProgress"
@@ -33,7 +32,10 @@ const STATE_TEXT: Record<StoryState, "Not started" | "In progress" | "Finished">
   closed: "Finished",
 }
 const valuesOf = (s: Story): Values => ({ name: s.name, due: s.due ?? "", body: s.body })
-const NO_STORY = "-" // 未登録のストーリーカードのとき、ストーリーに行うアクションを問う宛先（どのストーリーでもない）
+
+// 未登録のストーリーカードの本文を預ける名前（置いた目ごと）
+const unregisteredFormOf = (shown: SideShown) =>
+  `new-story-body:${JSON.stringify(shown.kind === "unregistered-card" ? shown.pos : null)}`
 
 // 枠に出す物: ストーリー（そのチケットと）か、未登録のストーリーカード（置いた目）
 export type SideShown =
@@ -63,15 +65,10 @@ export function StorySide({
   const [editing, setEditing] = useState<FieldKey | "none">("none")
   const [draft, setDraft] = useState<Values>(values)
   const { refused, check: done } = useStoryRefusal()
-  const on = { record: story?.id ?? NO_STORY }
-  const canUpdate = useAllowedOn(STORY_UPDATE.id, {}, on).ok
-  const canAdd = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name }).ok
-  const switching = useAllowedOn(story?.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on)
-  const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
-  const canSwitch = switching.ok
-  const canRemove = removing.ok
-  const canEdit = story ? canUpdate : canAdd
-  const canPrompt = useAllowedOn(STORY_PROMPT.id, { prompt: "" }, on).ok
+  // 直せるかは登録したストーリーにだけ問う（未登録のストーリーカードは足せるかで決まる）
+  const updatable = useAllowedOnRecords(STORY_UPDATE.id, {}, story ? [story.id] : [])
+  const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: values.name })
+  const canEdit = story ? updatable.has(story.id) : adding.ok
 
   // 入力していない入力Formは、レコードの今の値にそろえる
   useEffect(() => {
@@ -93,7 +90,7 @@ export function StorySide({
     }
     if (shown.kind === "story") {
       const args = k === "due" ? { due: v === "" ? "none" : v } : { [k]: v }
-      done(actions.perform(STORY_UPDATE.id, args, on))
+      done(actions.perform(STORY_UPDATE.id, args, { record: shown.story.id }))
       return
     }
     const added = actions.perform(STORY_ADD.id, { project: project.id, name: values.name, pos: shown.pos, [k]: v })
@@ -108,7 +105,7 @@ export function StorySide({
       ? { on: { record: { kind: STORY.id, id: story.id } }, form: "body" }
       : {
           on: { record: { kind: PROJECT.id, id: project.id } },
-          form: `new-story-body:${JSON.stringify(shown.kind === "unregistered-card" ? shown.pos : null)}`,
+          form: unregisteredFormOf(shown),
         },
     values.body,
     draft.body,
@@ -116,10 +113,6 @@ export function StorySide({
   )
   // 詳細にアンカーを付ける（鳥ツールで押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）
   const anchor = useAnchorRef()
-  const remove = () => {
-    if (story) done(actions.perform(STORY_REMOVE.id, {}, on))
-    else onDiscard()
-  }
 
   return (
     <aside
@@ -139,16 +132,7 @@ export function StorySide({
               leave("due", due)
             }}
           />
-          {story ? (
-            <StoryStateHead
-              project={project}
-              story={story}
-              tickets={tickets}
-              canSwitch={canSwitch}
-              switchHidden={!canSwitch && switching.hidden === true}
-              check={done}
-            />
-          ) : null}
+          {story ? <StoryStateHead project={project} story={story} tickets={tickets} check={done} /> : null}
         </span>
       </div>
       <StoryNameField
@@ -162,35 +146,23 @@ export function StorySide({
         onChange={name => setDraft(d => ({ ...d, name }))}
       />
       <StoryBody
-        of={story?.id ?? NO_STORY}
+        of={story ? story.id : unregisteredFormOf(shown)}
         value={draft.body}
         canEdit={canEdit}
         onFocus={() => setEditing("body")}
         onBlur={() => leave("body")}
         onChange={body => setDraft(d => ({ ...d, body }))}
-        prompt={
-          story && canPrompt
-            ? {
-                written: story.prompt.trim() !== "",
-                onOpen: () => actions.openDialog(STORY_PROMPT_DIALOG.id, { story: story.id }),
-              }
-            : undefined
-        }
+        prompt={story ? <StoryPromptButton story={story} /> : undefined}
       />
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
         {/* ビジターの窓では、終わらせる・再開・消すボタンを出さない */}
-        {canRemove || !removing.hidden ? (
-          <IconButton
-            className={styles.removeButton}
-            label={t("Remove the story")}
-            disabled={story ? !canRemove : false}
-            onClick={remove}
-          >
-            <TrashIcon size={20} />
-          </IconButton>
+        {story ? (
+          <RemoveStoryButton story={story} check={done} />
+        ) : adding.ok || !adding.hidden ? (
+          <RemoveButton disabled={false} onClick={onDiscard} />
         ) : null}
       </div>
     </aside>
@@ -233,25 +205,49 @@ function DueField({ value, disabled, onPick }: { value: string; disabled: boolea
   )
 }
 
-// 枠の上の帯の右: 様子のラベルと、［終了させる］か［再開］
+// 消すボタン（ごみ箱のアイコン）
+function RemoveButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  const t = useMessages(kit)
+  return (
+    <IconButton className={styles.removeButton} label={t("Remove the story")} disabled={disabled} onClick={onClick}>
+      <TrashIcon size={20} />
+    </IconButton>
+  )
+}
+
+// 登録したストーリー story を消すボタン（ビジターの窓では出さない）
+function RemoveStoryButton({
+  story,
+  check: done,
+}: {
+  story: Story
+  check: ReturnType<typeof useStoryRefusal>["check"]
+}) {
+  const actions = useActions()
+  const on = { record: story.id }
+  const removing = useAllowedOn(STORY_REMOVE.id, {}, on)
+  if (!removing.ok && removing.hidden) return null
+  return <RemoveButton disabled={!removing.ok} onClick={() => done(actions.perform(STORY_REMOVE.id, {}, on))} />
+}
+
+// 枠の上の帯の右: 様子のラベルと、［終了させる］か［再開］（ビジターの窓では出さない）
 function StoryStateHead({
   project,
   story,
   tickets,
-  canSwitch,
-  switchHidden,
   check: done,
 }: {
   project: Project
   story: Story
   tickets: readonly Ticket[]
-  canSwitch: boolean
-  switchHidden: boolean // 押せるかの答えが「出さない」（ビジターの窓）
   check: ReturnType<typeof useStoryRefusal>["check"] // 断られたら枠の中に出す
 }) {
   const t = useMessages(kit)
   const actions = useActions()
   const on = { record: story.id }
+  const switching = useAllowedOn(story.closed ? STORY_REOPEN.id : STORY_CLOSE.id, {}, on)
+  const canSwitch = switching.ok
+  const switchHidden = !canSwitch && switching.hidden
   const state = storyStateOf(story, tickets, project)
   return (
     <span className={styles.sideState}>

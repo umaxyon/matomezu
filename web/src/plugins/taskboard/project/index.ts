@@ -19,6 +19,7 @@ export {
   PROJECT_NAME_MAX,
   type Project,
   prefixKey,
+  prefixOverlaps,
   repeatedAt,
   STORY_PREFIX_PATTERN,
   sameName,

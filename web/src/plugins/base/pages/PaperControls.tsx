@@ -16,6 +16,7 @@ import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
+import { NO_LINEUP } from "./opened-lineup"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
 import {
@@ -27,7 +28,6 @@ import {
   paperWorks,
   typePaperChoices,
 } from "./pages"
-import { NO_LINEUP } from "./useNewPage"
 
 // 増やす向きの名前
 const GROW_TITLES = {

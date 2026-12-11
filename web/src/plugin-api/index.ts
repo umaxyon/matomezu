@@ -178,9 +178,9 @@ export {
   walkShapes,
 } from "../core/placed"
 export type { RecordOn } from "../core/record-annotation"
-export type { RecordReader } from "../core/record-source"
-// レコードが無いときの値（useRecord・アクションの文脈の record）
-export { NO_RECORD } from "../core/records"
+export { parsedRecord, type RecordReader } from "../core/record-source"
+// レコードが無いときの値（useRecord・アクションの文脈の record）と、アクションがレコードを消すときに返す値
+export { NO_RECORD, REMOVED } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"
 export { LISTED_WORKROOMS, type WakeReach } from "../core/settings"
 export type { ShownDraft } from "../core/shown-draft"
@@ -197,6 +197,7 @@ export {
   NO_PROPS,
   NO_SHIFT,
   NO_STAGE,
+  NOT_EDITING,
   NOTHING_OPENED,
   openedPage,
   paperOf,

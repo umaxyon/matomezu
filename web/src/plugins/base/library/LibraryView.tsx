@@ -23,6 +23,7 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
+import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
@@ -388,7 +389,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                       aria-current={id === shownFolder ? "true" : undefined}
                       onClick={() => enter(id)}
                     >
-                      {nameOf({ id, title: titles[i] ?? NO_TITLE })}
+                      <EmojiText text={nameOf({ id, title: titles[i] ?? NO_TITLE })} />
                     </button>
                   </span>
                 ))}

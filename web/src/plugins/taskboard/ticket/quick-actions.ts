@@ -1,10 +1,13 @@
 // チケットのワンタッチ操作（base の quickActions に答える）: 管理者経由は、振る・担当を外す・レーンを移す・閉じる（完了のレーンに無い物だけ）を頼む伝言。
 // 個別指示は、選んだワークルームを担当にする・担当から外す（ticket-update の assigneeAdd・assigneeRemove）と、レーンを移す（lane）。
 // 作業中のレーンで最後の担当を外すときは、移すレーン（作業中でも完了でもないレーンと未分類）か、このままかを選ぶ
+
+import { NO_RECORD } from "../../../plugin-api"
 import type { QuickActions, QuickPerform } from "../../base"
+import { recordIn } from "../../base"
 import { kit } from "../kit"
 import { inDoneLane, inWorkingLane, PROJECT, type Project, takesAssignees, UNSORTED } from "../project"
-import type { Ticket } from "./ticket"
+import type { TicketRecord } from "./ticket"
 
 const UPDATE = kit.name("ticket-update")
 
@@ -14,13 +17,17 @@ const laneOptions = (project: Project, keep: (lane: string) => boolean) => [
   ...(keep(UNSORTED) ? [{ label: { message: kit.message("Unsorted") }, args: { lane: UNSORTED } }] : []),
 ]
 
+// 読めないチケットの、ボタンの無い物
+const NO_BUTTONS: QuickActions = { admin: [], record: [], workroom: () => [], role: () => undefined }
+
 export function ticketQuickActions(
-  record: unknown,
+  ticket: TicketRecord | typeof NO_RECORD,
   read: { record(subject: string, id: string): unknown },
 ): QuickActions {
-  const t = record as Ticket
-  const got = read.record(PROJECT.id, t.project) as Project | "none"
-  const project = got === "none" ? undefined : got
+  if (ticket === NO_RECORD) return NO_BUTTONS
+  const t = ticket
+  const got = recordIn(read, PROJECT, t.project)
+  const project = got === NO_RECORD ? undefined : got
   const done = project !== undefined && !takesAssignees(project, t.lane)
   const closed = project !== undefined && inDoneLane(project, t.lane)
   const admin = [

@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react"
 import { NO_RECORD } from "../../../plugin-api"
 import {
   type DialogProps,
+  PROBE_ARG,
   useActions,
   useAllowedOn,
   useCoreCatalog,
@@ -23,7 +24,7 @@ import { STORY, type Story, storyLabel } from "./story"
 
 export function StoryPromptDialog({ args, onClose }: DialogProps<{ story: string }>) {
   const story = useRecord(STORY.id, args.story)
-  const allowed = useAllowedOn(STORY_PROMPT.id, { prompt: "" }, { record: args.story }).ok
+  const allowed = useAllowedOn(STORY_PROMPT.id, { prompt: PROBE_ARG }, { record: args.story }).ok
   const gone = story === NO_RECORD || !allowed
   useEffect(() => {
     if (gone) onClose()

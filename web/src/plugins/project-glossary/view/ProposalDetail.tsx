@@ -3,7 +3,15 @@
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../plugin-api"
-import { useActions, useCommand, useCoreCatalog, useMessages, useUnfinishedText } from "../../../plugin-api/ui"
+import {
+  PROBE_ARG,
+  useActions,
+  useAllowedOn,
+  useCommand,
+  useCoreCatalog,
+  useMessages,
+  useUnfinishedText,
+} from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
 import {
   ActionButton,
@@ -55,7 +63,6 @@ export function ProposalDetail({
   page,
   others,
   shown,
-  allowed,
   mode,
   onMode,
   writing,
@@ -69,7 +76,6 @@ export function ProposalDetail({
   onMode: (mode: DetailMode) => void
   writing: boolean // 同じ提案に、修正か断る理由を書いている途中の語が在るか（在る間は相談を始められない）
   draft: string // 書きかけの鍵に入れる、語の id と AI が答えた数
-  allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
@@ -77,6 +83,11 @@ export function ProposalDetail({
   const { perform, performConfirmed } = useActions()
   const [refused, setRefused] = useState<MessageKey | null>(null)
   const [sending, setSending] = useState(false)
+  // この語の採用・断るを行えるか
+  const allowed = {
+    adopt: useAllowedOn(TERM_ADOPT.id, { proposal: proposal.id, item: item.id }).ok,
+    decline: useAllowedOn(TERM_DECLINE.id, { item: item.id, reason: PROBE_ARG }, { record: proposal.id }).ok,
+  }
   useRecordEditLock(TERM_PROPOSAL.id, shown && mode !== "read" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
   const rowId = "row" in item ? item.row : undefined
