@@ -277,10 +277,11 @@ test("サブミットした直後の ✓ の［閉じる］は、ステージを
   expect(store.state.getState().window.screens.map(s => s.def)).toEqual(["@matomezu/control-center:screen"])
 })
 
-test("問うた AI に直しを頼んでいる間は、帯を出して選択肢を押せず、サブミットもできない。［次へ］と［答えずに閉じる］はでき、［頼むのをやめる］で答えられる形に戻る", () => {
-  const fixRequest = { stage: "asked", awaiting: ["n1"] } as const
-  const { sheet } = setup({ s1: { ...answering.s1, fixRequest } }, BOOK, undefined, undefined, {}, ROOMS)
-  expect(screen.getByText("🐦 AI に直しを頼んでいます。直し終わるまで答えられません")).toBeTruthy()
+test("問うた AI に相談している間は、帯を出して選択肢を押せず、サブミットもできない。［次へ］と［答えずに閉じる］はでき、［頼むのをやめる］で答えられる形に戻る", () => {
+  const consults = [{ page: "p1", note: "n1", text: "どういう意味？", state: "asking" }] as const
+  const { sheet } = setup({ s1: { ...answering.s1, consults } }, BOOK, undefined, undefined, {}, ROOMS)
+  expect(screen.getByText("🐦 AI に相談しています。AI が答えるまで答えられません")).toBeTruthy()
+  expect(screen.getByText("どういう意味？")).toBeTruthy()
   expect((screen.getByRole("button", { name: /右/ }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
@@ -288,17 +289,49 @@ test("問うた AI に直しを頼んでいる間は、帯を出して選択肢�
   expect((screen.getByRole("button", { name: "サブミット" }) as HTMLButtonElement).disabled).toBe(true)
   expect((screen.getByRole("button", { name: "答えずに閉じる" }) as HTMLButtonElement).disabled).toBe(false)
   fireEvent.click(screen.getByRole("button", { name: "頼むのをやめる" }))
-  expect(sheet()).not.toHaveProperty("fixRequest")
-  expect(screen.queryByText("🐦 AI に直しを頼んでいます。直し終わるまで答えられません")).toBeNull()
+  expect((sheet() as { consults?: { state: string }[] }).consults?.map(c => c.state)).toEqual(["stopped"])
+  expect(screen.queryByText("🐦 AI に相談しています。AI が答えるまで答えられません")).toBeNull()
   expect((screen.getByRole("button", { name: "サブミット" }) as HTMLButtonElement).disabled).toBe(false)
   expect(sheet().state).toBe("answering")
 })
 
-test("問うた AI が頼みを読むと、帯の文が「読みました」に変わり、まだ答えられない", () => {
-  setup({ s1: { ...answering.s1, fixRequest: { stage: "seen" } } }, BOOK, undefined, undefined, {}, ROOMS)
-  expect(screen.getByText("🐦 AI が読みました。直し終わるまで答えられません")).toBeTruthy()
+test("問うた AI が相談を読むと、帯の文が「読みました」に変わり、まだ答えられない", () => {
+  const consults = [{ page: "p1", note: "n1", text: "x", state: "seen" }] as const
+  setup({ s1: { ...answering.s1, consults } }, BOOK, undefined, undefined, {}, ROOMS)
+  expect(screen.getByText("🐦 AI が読みました。AI が答えるまで答えられません")).toBeTruthy()
   expect((screen.getByRole("button", { name: /右/ }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByRole("button", { name: "頼むのをやめる" })).toBeTruthy()
+})
+
+test("AI が答えると相談の下に答えを並べ、コンソールでと添えた答えには一言を添えて帯を残す。［答えに戻る］で答えられる形に戻る（文の無い相談には示したと出す）", () => {
+  const consults = [
+    { page: "p1", note: "n0", text: "", state: "answered", replies: [{ text: "直しました" }] },
+    {
+      page: "p1",
+      note: "n1",
+      text: "どちらがよい？",
+      state: "talking",
+      replies: [{ text: "迷います", continueIn: "aiUi" }],
+    },
+    { page: "p2", note: "n2", text: "ほかのページ", state: "answered", replies: [{ text: "x" }] },
+  ] as const
+  const { sheet } = setup({ s1: { ...answering.s1, consults } }, BOOK, undefined, undefined, {}, ROOMS)
+  expect(screen.getByText("（この問いを示しました）")).toBeTruthy()
+  expect(screen.getByText("直しました")).toBeTruthy()
+  expect(screen.getByText("迷います")).toBeTruthy()
+  expect(screen.getByText("💬 続きはコンソールで話しましょう")).toBeTruthy()
+  expect(screen.queryByText("ほかのページ")).toBeNull()
+  expect(screen.getByText("🐦 AI とコンソールで話しています。終わるまで答えられません")).toBeTruthy()
+  expect((screen.getByRole("button", { name: /右/ }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "答えに戻る" }))
+  expect((sheet() as { consults?: { state: string }[] }).consults?.map(c => c.state)).toEqual([
+    "answered",
+    "answered",
+    "answered",
+  ])
+  expect(screen.queryByText("🐦 AI とコンソールで話しています。終わるまで答えられません")).toBeNull()
+  expect(screen.getByText("迷います")).toBeTruthy()
+  expect((screen.getByRole("button", { name: /右/ }) as HTMLButtonElement).disabled).toBe(false)
 })
 
 test("選んでいた選択肢が無くなっていれば（問うた AI が直した）、選び直すよう出し、押すと無くなった物を外して書く（書いた文は残る）", () => {

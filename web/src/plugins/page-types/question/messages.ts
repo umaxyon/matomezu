@@ -16,15 +16,21 @@ export const QUESTION_MESSAGES = defineMessages({
     ja: "ほかの答え・補足・クリップボードの画像",
   },
   "Close without answering": { en: "Close without answering", ja: "答えずに閉じる" },
-  "🐦 You asked the AI to fix this. You can answer when it is fixed": {
-    en: "🐦 You asked the AI to fix this. You can answer when it is fixed",
-    ja: "🐦 AI に直しを頼んでいます。直し終わるまで答えられません",
+  "🐦 You asked the AI. You can answer when it answers": {
+    en: "🐦 You asked the AI. You can answer when it answers",
+    ja: "🐦 AI に相談しています。AI が答えるまで答えられません",
   },
-  "🐦 The AI read it. You can answer when it is fixed": {
-    en: "🐦 The AI read it. You can answer when it is fixed",
-    ja: "🐦 AI が読みました。直し終わるまで答えられません",
+  "🐦 The AI read it. You can answer when it answers": {
+    en: "🐦 The AI read it. You can answer when it answers",
+    ja: "🐦 AI が読みました。AI が答えるまで答えられません",
+  },
+  "🐦 You are talking with the AI in the console. You can answer when you are done": {
+    en: "🐦 You are talking with the AI in the console. You can answer when you are done",
+    ja: "🐦 AI とコンソールで話しています。終わるまで答えられません",
   },
   "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
+  "Back to answering": { en: "Back to answering", ja: "答えに戻る" },
+  "(Pointed at this question)": { en: "(Pointed at this question)", ja: "（この問いを示しました）" },
   "⚠ A choice you picked is gone. Pick again": {
     en: "⚠ A choice you picked is gone. Pick again",
     ja: "⚠ 選んでいた選択肢が無くなりました。選び直してください",
