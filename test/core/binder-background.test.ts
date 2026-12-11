@@ -3,9 +3,12 @@ import { expect, test } from "bun:test"
 import { AI, USER } from "../../web/src/core/actor"
 import { binderBackgroundDeclined } from "../../web/src/core/binder-background"
 import { binderHolds, findActionPage, findPage, NO_PAGE } from "../../web/src/core/book"
+import { type AnyPermissionScope, scopeOf } from "../../web/src/core/def/permission-scope"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { bookOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
+import { outsideBinderMetaIn } from "../../web/src/core/folders-tree"
+import { binderAsksOf } from "../../web/src/core/perform-library"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage, BinderEntry, Book } from "../../web/src/core/schema/book"
 import { editedPageId } from "../../web/src/core/stage"
@@ -246,4 +249,17 @@ test("ブックの外のバインダでも、バインダ背景のページに�
   expect(performIn(w, PLACE, place, { page: "n1-bg" }, { ...ctx(), actor: AI }).ok).toBe(false)
   expect(performIn(w, PLACE, place, { page: "n1-bg" }, ctx()).ok).toBe(true)
   expect(performIn(w, PLACE, place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
+})
+
+test("バインダ背景の入れ替えは、バインダ背景のページで問う（ブックの外のバインダも、そのページそのもので問う）", () => {
+  const def = CORE_CATALOG.actions.get(SET)
+  const scope = def?.permissionScope as AnyPermissionScope
+  const book = bookOf(world(), "b1") as Book
+  expect(scopeOf(scope, { binder: "f1", shapes: [] }, book)).toEqual({ page: "f1-bg" })
+  expect(scopeOf(scope, { binder: "no", shapes: [] }, book)).toEqual({})
+  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
+  const binder = outsideBinderMetaIn(w, "n1")
+  if (!binder) throw new Error("n1")
+  const where = scopeOf(scope, { binder: "n1", shapes: [] }, { lineup: [binder] })
+  expect(binderAsksOf(CORE_CATALOG, binder, [], where).map(a => a.page.id)).toEqual(["n1-bg"])
 })

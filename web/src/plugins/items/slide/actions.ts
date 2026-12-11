@@ -15,6 +15,7 @@ import {
   type PlacedShape,
   pageType,
   putPage,
+  type ScopedLineup,
   type ShapeData,
   shapeSchema,
   slideOf,
@@ -286,7 +287,12 @@ export const BINDER_BACKGROUND_SET = kit.defineAction({
   // 形の中の id の入る所は、形のアイテムの項目の形で辿る
   argsShapeFor: (_, catalog) =>
     z.looseObject({ binder: idRef(z.string()), shapes: z.array(shapePropsArgsShape(catalog)) }),
-  permissionScope: { entry: "binder" },
+  // バインダ背景のページを丸ごと変える（利用者が背景編集モードで直すときと同じページで問う）
+  permissionScope: (args: { binder: string }, book: ScopedLineup) => {
+    const binder = findBinder(book, args.binder)
+    const background = binder === NO_BINDER ? NO_PAGE : binderBackgroundOf(binder)
+    return background === NO_PAGE ? {} : { page: background.id }
+  },
   run: (book, args, ctx) => {
     const binder = findBinder(book, args.binder)
     if (binder === NO_BINDER) return refused(`binder: there is no binder ${idInText(args.binder)} here`)

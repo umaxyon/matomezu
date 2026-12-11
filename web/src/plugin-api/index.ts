@@ -98,6 +98,7 @@ export type {
 } from "../core/def/payload"
 export { isReceiverPayload, PAYLOAD_ASSETS_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
 export type { PermissionDef, PermissionInput } from "../core/def/permission"
+export type { ScopedLineup } from "../core/def/permission-scope"
 export {
   NO_STATE,
   type PluginStateDef,

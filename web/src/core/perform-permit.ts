@@ -12,6 +12,7 @@ import {
   libraryScopeOf,
   pageScopeOf,
   pagesScopeOf,
+  type ScopedLineup,
   scopeOf,
   settingsScopeOf,
   type Where,
@@ -168,7 +169,11 @@ export function permits(
       const pages = each.filter(a => a.answer.value === true).map(a => a.page.page.id)
       return pages.length > 0 ? { ok: true, pages } : answerOf(first.answer)
     }
-    const decided = binderAnswer(action, binderAsksOf(ctx.catalog, binder, folders, placeOf(action, args)), ask)
+    const decided = binderAnswer(
+      action,
+      binderAsksOf(ctx.catalog, binder, folders, placeOf(action, args, { lineup: [binder] })),
+      ask,
+    )
     const answer = answerOf(decided.answer)
     const page = decided.page?.page.id
     return !answer.ok && answer.reason === "denied" && page !== undefined && Object.hasOwn(library.pages, page)
@@ -214,7 +219,7 @@ export function permits(
     const first = answers[0]
     return pages.length > 0 || !first ? { ok: true, pages } : answerOf(first.answer)
   }
-  const answer = asking(book, placeOf(action, args))
+  const answer = asking(book, placeOf(action, args, book ?? { lineup: [] }))
   // 引数が形に合わなければ所が出せないので、所のステップ（ページのタイプと付く先）では止めない（行う側が bad-args で断る。認可ステップなどが止めるなら、そちらが先）
   return !args.success && answer.value === false && decidedByPlace(answer) ? { ok: true } : answerOf(answer)
 }
@@ -254,9 +259,13 @@ function binderAnswer(
   return answers.find(a => a.answer.value !== true) ?? (answers[0] as { page: AskedPage; answer: Inspected<boolean> })
 }
 
-// ブックが対象のアクション action が、引数で名指す所（引数が形に合わなければ、分からない）
-const placeOf = (action: ActionDef, args: { success: true; data: unknown } | { success: false }): Where | undefined =>
-  args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : undefined
+// ブックが対象のアクション action が、宛先の並び book で引数が名指す所（引数が形に合わなければ、分からない）
+const placeOf = (
+  action: ActionDef,
+  args: { success: true; data: unknown } | { success: false },
+  book: ScopedLineup,
+): Where | undefined =>
+  args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data, book) : undefined
 
 // アクションデリゲート（core/perform-run.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
 // 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
@@ -273,7 +282,7 @@ export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: u
   const book = (action.target === "book" ? subject : at?.book) as BookMeta | undefined
   const where = at
     ? pageScopeOf(action.permissionScope as AnyPagePermissionScope | undefined, at.page, args)
-    : placeOf(action, { success: true, data: args })
+    : placeOf(action, { success: true, data: args }, book ?? { lineup: [] })
   const answer = inspect(
     ctx.catalog,
     { kind: "action", action: action.id, ...(book ? { book } : {}), ...(where ? { where } : {}), actor: ctx.actor },
