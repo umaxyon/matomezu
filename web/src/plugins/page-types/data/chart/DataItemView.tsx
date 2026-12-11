@@ -15,7 +15,7 @@ import { cellText } from "../dataset/table"
 import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { drawnAxes } from "./axes"
-import { type Badges, badgeColorOf } from "./badges"
+import { type Badges, badgeOf, PLAIN_BADGE } from "./badges"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
 import { DATA, DATA_TOKENS } from "./data"
@@ -120,13 +120,16 @@ function TableView({ table, badges }: { table: Table; badges: Badges | undefined
             <tr key={r.id}>
               {r.cells.map((value, i) => {
                 const column = table.columns[i]
-                const badge = column ? badgeColorOf(badges, column.id, value) : undefined
+                const badge = column ? badgeOf(badges, column.id, value) : undefined
                 return (
                   <td key={column?.id} data-type={column?.type} style={cell(row + 1, i)}>
                     {badge === undefined ? (
                       <EmojiText text={cellText(value)} />
                     ) : (
-                      <span className={styles.badge} style={{ color: `var(${textColorVarName(badge)}, inherit)` }}>
+                      <span
+                        className={styles.badge}
+                        style={badge === PLAIN_BADGE ? undefined : { background: `var(${textColorVarName(badge)})` }}
+                      >
                         <EmojiText text={cellText(value)} />
                       </span>
                     )}

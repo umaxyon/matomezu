@@ -88,9 +88,11 @@
 .table [data-type="number"] {
   text-align: right;
 }
-/* バッジ: 字の色の薄い塗りの丸い札（字の色は DataItemView が置く）。左右の余白は size.ts の TABLE_LOOK.badgePadX */
+/* バッジ: 文字の色で塗った丸い札に白い太字（塗りは DataItemView が置く。置かなければ色なしの灰色）。左右の余白は size.ts の TABLE_LOOK.badgePadX */
 .badge {
   padding: 0 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: var(--data-badge);
+  color: #fff;
+  font-weight: 700;
 }

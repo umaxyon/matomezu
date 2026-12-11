@@ -4,7 +4,7 @@
 import { TEXT_LOOK, textWidth } from "../../../base"
 import type { Cell, Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
-import { type Badges, badgeColorOf } from "./badges"
+import { type Badges, badgeOf } from "./badges"
 
 // 表の見た目の寸法（px）。DataItemView.module.css と同じ値にする
 export const TABLE_LOOK = {
@@ -15,6 +15,7 @@ export const TABLE_LOOK = {
   line: TEXT_LOOK.line,
   head: TEXT_LOOK.caption, // 見出しの字
   cell: TEXT_LOOK.body, // セルの字
+  badge: TEXT_LOOK.caption, // バッジの字（太字）
   badgePadX: 8, // バッジの字の左右の余白
 } as const
 
@@ -26,8 +27,11 @@ export const ROW_HEIGHT = L.line + 2 * L.padY
 // 列の幅（2 列目からは左の罫線を含む）
 export function columnWidths(table: Table, badges?: Badges): number[] {
   return table.columns.map((c, i) => {
+    // バッジは太字で、左右に余白を持つ
     const cellWidth = (cell: Cell) =>
-      textWidth(cellText(cell), L.cell) + (badgeColorOf(badges, c.id, cell) ? 2 * L.badgePadX : 0)
+      badgeOf(badges, c.id, cell) === undefined
+        ? textWidth(cellText(cell), L.cell)
+        : textWidth(cellText(cell), L.badge) + 2 * L.badgePadX
     const widest = Math.max(textWidth(c.name, L.head), ...table.rows.map(r => cellWidth(r.cells[i] ?? "")))
     return Math.ceil(widest) + 2 * L.padX + (i > 0 ? L.rule : 0)
   })
