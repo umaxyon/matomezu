@@ -7,7 +7,7 @@ import { openedAt } from "../../../store/dialogs"
 import { toolAt } from "../../../store/tools-at"
 import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
 import { NO_TOOL_PLACE, useToolPlaceAt } from "../../../ui/tool-place"
-import { useAnchorsPlace } from "../stand/anchors"
+import { useAnchorsPlace } from "../stand/anchor-context"
 import { onStageIframes } from "../utils/iframes"
 
 export { NO_TOOL_PLACE }

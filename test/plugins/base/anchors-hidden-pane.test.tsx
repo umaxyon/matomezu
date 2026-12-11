@@ -4,12 +4,8 @@ import { expect, test } from "bun:test"
 import { render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { NO_STAGE } from "../../../web/src/core/stage"
-import {
-  AnchorsProvider,
-  anchorOf,
-  useAnchoredRecords,
-  useAnchorRef,
-} from "../../../web/src/plugins/base/stand/anchors"
+import { AnchorsProvider, useAnchoredRecords, useAnchorRef } from "../../../web/src/plugins/base/stand/anchor-context"
+import { anchorOf } from "../../../web/src/plugins/base/stand/anchor-find"
 import { ControlCenterMaximizeScope } from "../../../web/src/plugins/base/window/maximize"
 
 const TICKET = { subject: "@matomezu/taskboard:ticket", id: "t1" }
