@@ -1,9 +1,9 @@
 // スライドのバーに並ぶ見た目の入力Formは、アイテムの種類で決まる（各定義の style-fields。item-rules.ts の styleFieldsOf）
 import { expect, test } from "bun:test"
 import { styleFieldsOf } from "../../../../web/src/plugins/items/slide/item-rules"
+import { changedBox } from "../../../../web/src/plugins/items/slide/props"
 import {
   CALLOUT,
-  changedBox,
   ELLIPSE,
   FREE_LINE,
   RECTANGLE,
