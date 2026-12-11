@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { z } from "zod"
+import type { PresentationId } from "../../web/src/core/catalog"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
@@ -32,7 +33,7 @@ const NOTE = definePageType({
   actions: {},
   theme: "@matomezu/base:standard",
   themeTypes: ["@matomezu/base:diagram"],
-  presentation: NOTE_LOOK.id,
+  presentation: NOTE_LOOK.id as PresentationId,
   tokens: [],
 })
 const notes = definePlugin({

@@ -189,10 +189,10 @@ test("管理者の印は 1 件（id は admin）。ワークルームか none �
 })
 
 test("AI が参加を頼むときに行うアクションと、要求をキャンセルとして終えるアクションは、定義が役を名乗る", () => {
-  expect(joinActions(CORE_CATALOG)).toEqual({ participant: REQUEST, rejoin: REJOIN, cancel: CANCEL })
+  expect(joinActions(CORE_CATALOG)).toEqual({ participant: REQUEST, rejoin: REJOIN, accept: ACCEPT, cancel: CANCEL })
 })
 
-test("要求をキャンセルとして終える役（cancelsJoinRequest）は、1 つのアクションだけが名乗る（2 つ目は E067）。名乗る物が無ければ、参加を頼むときのアクション（作る・頼み直しを書く）だけを返す", () => {
+test("要求をキャンセルとして終える役（cancelsJoinRequest）は、1 つのアクションだけが名乗る（2 つ目は E067）。名乗る物が無ければ、参加を頼むときのアクション（作る・頼み直しを書く・受け入れる）だけを返す", () => {
   const canceller = BUILTIN_PARTS.actions.find(a => a.cancelsJoinRequest)
   if (!canceller) throw new Error("cancelsJoinRequest が無い")
   const codes = checkCoreCatalog({
@@ -201,7 +201,7 @@ test("要求をキャンセルとして終える役（cancelsJoinRequest）は�
   }).map(p => p.code)
   expect(codes).toContain("E067")
   const withoutCancel = { ...CORE_CATALOG, actions: new Map([...CORE_CATALOG.actions].filter(([id]) => id !== CANCEL)) }
-  expect(joinActions(withoutCancel)).toEqual({ participant: REQUEST, rejoin: REJOIN })
+  expect(joinActions(withoutCancel)).toEqual({ participant: REQUEST, rejoin: REJOIN, accept: ACCEPT })
 })
 
 test.each([DECLINE, CANCEL])(
@@ -240,7 +240,7 @@ test("セッションが終わったときのアクション（participant-remov
 
 test("AI が参加を頼むときの役（runsWhenAIJoins）は、役ごとに 1 つのアクションだけが名乗る（2 つ目は E044。役が違えば並べてよい）", () => {
   expect(checkCoreCatalog(BUILTIN_PARTS).map(p => p.code)).not.toContain("E044")
-  for (const role of ["make-participant", "rejoin-participant"]) {
+  for (const role of ["make-participant", "rejoin-participant", "accept-participant"]) {
     const named = BUILTIN_PARTS.actions.find(a => a.runsWhenAIJoins === role)
     if (!named) throw new Error(`${role} が無い`)
     const codes = checkCoreCatalog({

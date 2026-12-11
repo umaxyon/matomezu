@@ -62,6 +62,8 @@ export const TICKET = kit.defineSubject({
   record: TICKET_RECORD,
   // 伝言などは、チケットそれ自身と、リリースノートの行（文を書いた間だけ在る）に付く
   annotations: { anchors: t => [t.id, ...(t.releaseNote?.state === "written" ? [releaseNoteLineIdOf(t.id)] : [])] },
+  // 属するプロジェクト（プロジェクトの用語集を引く）
+  "@matomezu/project-glossary:project-of": record => TICKET_RECORD.safeParse(record).data?.project,
   // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
   refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
   // プロジェクトのチケットを、レーンと担当の有無で探す（完了のレーンの確かめなど。担当の人数 assigned は、いない 0）。

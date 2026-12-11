@@ -11,7 +11,7 @@ import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
-import { endActions, joinActions } from "../core/participant"
+import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
   aiSettings,
@@ -405,6 +405,10 @@ const UI_EXPORTS = uiExports()
 // AI が参加を頼むときに行うアクション（runsWhenAIJoins）と、要求をキャンセルとして終えるアクション（cancelsJoinRequest。無くてもよい）の id（参加者を作るアクションが無ければ null。常駐が MCP の join と、窓のアクションの知らせで使う）
 ;(globalThis as { matomezuJoinActions?: () => string }).matomezuJoinActions = () =>
   JSON.stringify(joinActions(assembled.catalog.core))
+
+// 常駐が参加のアクションに渡す引数の名前（core の JOIN_ARG_NAMES・ACCEPT_ARG_NAMES。常駐のテストだけが読み、Go が渡す名前と比べる）
+;(globalThis as { matomezuJoinArgNames?: () => string }).matomezuJoinArgNames = () =>
+  JSON.stringify({ join: JOIN_ARG_NAMES, accept: ACCEPT_ARG_NAMES })
 
 // 参加者のセッションが終わったときに行うアクション（runsWhenAIEnds）の id（無ければ null。常駐が、セッションの終わった参加者を退室させるのに行う）
 ;(globalThis as { matomezuEndActions?: () => string }).matomezuEndActions = () =>

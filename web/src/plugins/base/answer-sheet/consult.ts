@@ -17,6 +17,25 @@ const ASKS: readonly string[] = [NOTE.id, MARK.id]
 
 // 伝言の中身のうち、相談に写す所（マークには無い）
 const NoteCopy = z.object({ text: z.string().default(""), images: z.array(z.string()).min(1).optional() })
+// 相談の写し: 文と画像（画像が無ければ空）
+export interface ConsultCopy {
+  text: string
+  images: readonly string[]
+}
+
+// consultCopyOf の、相談にならないアノテーション（伝言でもマークでもない）の答え
+export const NOT_CONSULT_ANNOTATION = "not-consult-annotation"
+
+// 利用者が送ったアノテーション annotation を相談にするときの写し（伝言は読むと消えるため）: 伝言なら文と画像、マークなら空の文と空の画像。
+// 相談になるのは伝言とマークだけで、ほかの種類は NOT_CONSULT_ANNOTATION
+export function consultCopyOf(annotation: {
+  annotation: string
+  props: unknown
+}): ConsultCopy | typeof NOT_CONSULT_ANNOTATION {
+  if (!ASKS.includes(annotation.annotation)) return NOT_CONSULT_ANNOTATION
+  const { text, images } = NoteCopy.parse(annotation.props)
+  return { text, images: images ?? [] }
+}
 
 // 付いているページ on を入れているバインダのシートを読む物
 const sheetsOn = (on: AnnotatedOn): readonly RecordRead[] =>
@@ -41,13 +60,20 @@ export const FOLLOW_CONSULT_ASK: SentFollowStepDef = {
   writes: [ANSWER_SHEET.id],
   reads: change => sheetsOn(change.on),
   follow: (change, ctx) => {
-    if (!isUser(change.by) || !ASKS.includes(change.annotation.annotation) || !("page" in change.on)) return {}
+    const copy = consultCopyOf(change.annotation)
+    if (!isUser(change.by) || copy === NOT_CONSULT_ANNOTATION || !("page" in change.on)) return {}
     const page = change.on.page
     const sheets = Object.values(ctx.records[ANSWER_SHEET.id] ?? {}) as AnswerSheet[]
     const asked = sheets.filter(s => sheetAwaits(s) && s.workroom === change.workroom)
     const note = change.annotation.id
-    const { text, images } = NoteCopy.parse(change.annotation.props)
-    const consult: SheetConsult = { page, note, text, ...(images ? { images } : {}), state: "asking" }
+    const { text, images } = copy
+    const consult: SheetConsult = {
+      page,
+      note,
+      text,
+      ...(images.length > 0 ? { images: [...images] } : {}),
+      state: "asking",
+    }
     return {
       records: asked.map(s => {
         const consults = s.consults ?? []

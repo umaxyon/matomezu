@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"strings"
 	"testing"
 	"time"
@@ -157,7 +158,7 @@ func TestTheAnswerSaysWhetherTheRecipientIsAlive(t *testing.T) {
 }
 
 // lendMessage は、通り道 l に、本文 text を含む知らせが貸されるまで流し（ほかの知らせは渡せたと返す）、その知らせを返す
-func lendMessage(t *testing.T, hub *Hub, l *wakeLine, text string) WakeOut {
+func lendMessage(t *testing.T, hub *Hub, l *wakeLine, text string) aiwire.WakeOut {
 	t.Helper()
 	for {
 		it, ok := hub.nextWake(l, time.Now())
@@ -167,7 +168,7 @@ func lendMessage(t *testing.T, hub *Hub, l *wakeLine, text string) WakeOut {
 		if strings.Contains(it.Text, text) {
 			return it
 		}
-		hub.AckWake(l.id, it.ID, WakeDelivered, time.Now())
+		hub.AckWake(l.id, it.ID, aiwire.WakeDelivered, time.Now())
 	}
 }
 
@@ -188,7 +189,7 @@ func TestALentMessageIsSettledWhenItComesBack(t *testing.T) {
 		if got := noticeOf(t, s.URL, sender); strings.Contains(got, "dropped") {
 			t.Fatalf("told while lent: %q", got)
 		}
-		hub.AckWake(line.id, it.ID, WakeFailed, time.Now())
+		hub.AckWake(line.id, it.ID, aiwire.WakeFailed, time.Now())
 		if got := noticeOf(t, s.URL, sender); !strings.Contains(got, "was dropped") || !strings.Contains(got, "貸した 1 通") {
 			t.Fatalf("the sender was told %q", got)
 		}

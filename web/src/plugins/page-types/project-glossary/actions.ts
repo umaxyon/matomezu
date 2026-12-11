@@ -177,7 +177,7 @@ function switchNotices(
   return (ctx.find?.(WORKROOM_SUBJECT, []) ?? []).flatMap(r => {
     const room = roomIn(r)
     if (!room) return []
-    const working = projectOfWork(read, room.work) === project
+    const working = projectOfWork(ctx.catalog, read, room.work) === project
     const lost = dropped.filter(p => p.workroom === room.id)
     if (!working && lost.length === 0) return []
     const text = [

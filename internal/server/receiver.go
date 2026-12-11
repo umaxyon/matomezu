@@ -173,15 +173,9 @@ func (h *Hub) dropGoneRepliesHeld() {
 	if h.replies.len() == 0 {
 		return
 	}
-	records, err := h.participantsHeld()
+	joined, err := h.readJoinedParticipantsHeld()
 	if err != nil {
 		return
-	}
-	joined := map[string]bool{}
-	for _, r := range records {
-		if r.accepted() {
-			joined[r.ID] = true
-		}
 	}
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.recipient != "" && !joined[w.recipient] })
 }
@@ -240,10 +234,10 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 
 // receivesMaxDetail は、1 つの頼みから広がるレシーバーの数の上限を超える 1 通を断るときの、AI への説明
 func receivesMaxDetail(receiver string) string {
-	return "the payload to the receiver " + receiver + " would make more than " + strconv.Itoa(receivesMax) + " receivers run from one request; nothing was changed"
+	return "the payload to the receiver " + receiver + " would make more than " + strconv.Itoa(receivesMax) + " receivers run from one request"
 }
 
 // hopLimitDetail は、段数の上限を超えるレシーバー宛ての 1 通を断るときの、AI への説明
 func hopLimitDetail(receiver string) string {
-	return "the payload to the receiver " + receiver + " would be passed on from receiver to receiver more than " + strconv.Itoa(hopLimit) + " times without a person or an AI; nothing was changed"
+	return "the payload to the receiver " + receiver + " would be passed on from receiver to receiver more than " + strconv.Itoa(hopLimit) + " times without a person or an AI"
 }

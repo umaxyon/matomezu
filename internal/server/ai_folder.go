@@ -30,7 +30,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// myWorkdeskFolder は、read_folder が呼んだ AI 自身の作業机を指すのに受ける名前（base の MY_WORKDESK と同じ。フォルダの id でない）
+// myWorkdeskFolder は、read_folder が呼んだ AI 自身の作業机を指すのに受ける名前（base の MY_WORKDESK と同じ。workdesk_test.go が見張る。フォルダの id でない）
 const myWorkdeskFolder = "my-workdesk"
 
 // kindWorkdesk は、AI に見せる作業机の kind（データに無い物なので、フォルダと分ける）

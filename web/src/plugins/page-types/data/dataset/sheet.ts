@@ -4,7 +4,7 @@
 // 足した行（行番号の右クリック、最後の行での Enter・Tab）は、どのセルも決められる字になるまで画面だけに置き、なったら addRows で書く（1 つだけ）。
 // 書いているセルは、焦点が外れても決める。最後の行での Enter・Tab で足した行は、何も書かずに離れると消える。入っていないときの Escape は何も書いていない足した行を捨て、書いた足した行は行の消しで捨てる。
 // 貼り付けは、タブ区切りの字を選んだセルから右下へ（はみ出す行は足す）、書き換わる行と足す行を 1 回の page-update で書く（読めない字があれば貼らない）
-import type { CommandContext } from "../../../../plugin-api"
+import type { ActionId, CommandContext } from "../../../../plugin-api"
 import { NO_PAGE, NO_STATE } from "../../../../plugin-api"
 import { refusalMessage } from "../../../base"
 import { kit } from "../kit"
@@ -25,7 +25,7 @@ import {
 import type { RowEdits } from "./input"
 import { type Cell, cellText, type DatasetTable, MAX_ROWS } from "./table"
 
-const PAGE_UPDATE = "@matomezu/base:page-update"
+const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 
 // 入り方: 入っていない・打って入った（矢印で決めて動く）・今の字のまま入った（F2・ダブルクリック。矢印は字の中を動く）
 type Entered = "none" | "typed" | "edit"
