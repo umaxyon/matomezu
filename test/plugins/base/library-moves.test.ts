@@ -164,7 +164,7 @@ describe("スライドがバインダを離れる（movedWithBinders）", () => 
     expect(carriedEntry(CORE_CATALOG, l, "n1a", "d")).toBe(NEW_BINDER)
   })
 
-  // 振った id が書庫の行と重ならないことは、run の文脈の newId を core が飛ばして守る（core/perform.ts の runAction）
+  // 振った id が書庫の行と重ならないことは、run の文脈の newId を core が飛ばして守る（core/perform-run.ts の runAction）
   test("入る先に同じ名前が在れば番号を付ける。作るバインダの id は newId が振った値。同じ id の並びなら同じ結果", () => {
     const l = sample()
     const named: PlainFolder = { folderRole: "folder", id: "x", title: "N1 - N1A", lineup: [] }

@@ -25,8 +25,8 @@ type scaffoldValues struct {
 
 // Scaffold は、空のフォルダ dir（無ければ作る）に、id のプラグインの開発者プロジェクトの雛形を書き、書いたファイル（dir からのパス）を返す
 func Scaffold(dir, id string) ([]string, error) {
-	if !plausibleID(id) {
-		return nil, fmt.Errorf("%q cannot be a plugin id: use the name of an npm package (no colon or space, at most 214 characters)", id)
+	if err := CheckID(id); err != nil {
+		return nil, err
 	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
 		return nil, fmt.Errorf("%s is not empty: give a new folder", dir)

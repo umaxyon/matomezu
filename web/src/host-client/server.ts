@@ -846,13 +846,13 @@ export function serverClient(net: Net = browserNet): HostClient {
       show()
     })
   }
-  // データを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
-  const sendWrite = (path: string, body: unknown) =>
+  // ブックのデータを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
+  // （ペアのホストの頼み・更新はブックのデータの形に依らないので、送る。更新は形の違いを直す道でもある）
+  const sendWrite = (path: string, body: unknown) => sendWriteBody(path, "application/json", JSON.stringify(body))
+  const sendWriteBody = (path: string, type: string, body: BodyInit) =>
     formStale
       ? Promise.resolve(null)
-      : net
-          .fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-          .catch(() => null)
+      : net.fetch(path, { method: "POST", headers: { "Content-Type": type }, body }).catch(() => null)
   // 知らせのつながりを閉じ、見張りを止める
   const closeEvents = () => {
     watch.stop()
@@ -995,13 +995,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       return OkSchema.parse(await res.json()).ok
     },
     answerMessage: async (id, answer) => {
-      const res = await net
-        .fetch(`api/message/${answer}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id }),
-        })
-        .catch(() => null)
+      const res = await sendWrite(`api/message/${answer}`, { id })
       if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })
       MESSAGE_ANSWER.parse(await res.json())
     },
@@ -1066,9 +1060,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     visible: () => net.visible(),
     role: () => role,
     putAsset: async bytes => {
-      const res = await net
-        .fetch("api/assets", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: bytes })
-        .catch(() => null)
+      const res = await sendWriteBody("api/assets", "application/octet-stream", bytes)
       if (!res?.ok) fail("E417", { status: res ? `${res.status}` : "no answer" })
       return ASSET_PUT.parse(await res.json())
     },
