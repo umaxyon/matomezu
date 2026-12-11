@@ -134,7 +134,7 @@ function ChartDialog({
   }
   return (
     <Dialog
-      title={t("Edit data")}
+      title={t("Edit chart")}
       width={560}
       onClose={onClose}
       actions={
