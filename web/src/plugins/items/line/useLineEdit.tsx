@@ -10,6 +10,11 @@ import { LINE_RECONNECT_DROP } from "./commands"
 import { reconnectTargets } from "./connect"
 import type { DrawnLine } from "./drawn"
 import { captionDragged, endDragged, viaDragged, viaSettled } from "./edit"
+import { dropPart, partKey } from "./part-ends"
+
+// 端のつまみを行の上で動かすとき、形の左右の縁から外へずれても行のままとみなす幅（紙の上）
+const PART_GRIP_MARGIN = 12
+
 import type { Rect } from "./geom"
 import type { PlacedLine } from "./placed"
 
@@ -121,7 +126,15 @@ export function useLineEdit(catalog: CoreCatalog, localOf: (e: PointerEvent<Elem
         const to = shape && w.targets.has(shape) ? shape : null
         setTarget(to)
         if (to) return setSnap(null)
-        const done = endDragged(line, w.end === "from" ? "exit" : "enter", scene.lines, scene.drawn, scene.rects, p)
+        const end = w.end === "from" ? "exit" : "enter"
+        // 接点パートを持つ形では、ポインタの下の中身につなぐ（同じ形の別の行へも動かせる）
+        const part = dropPart(scene.rects, own, p, PART_GRIP_MARGIN)
+        if (part !== undefined) {
+          const { [end === "exit" ? "exitAt" : "enterAt"]: _at, ...rest } = line.props
+          setDraft({ id: line.id, props: { ...rest, [partKey(end)]: part } })
+          return setSnap(null)
+        }
+        const done = endDragged(line, end, scene.lines, scene.drawn, scene.rects, p)
         if (!done) return
         setDraft({ id: line.id, props: done.props })
         setSnap(done.snap)
@@ -144,7 +157,9 @@ export function useLineEdit(catalog: CoreCatalog, localOf: (e: PointerEvent<Elem
           ? (["via", "exitAt", "enterAt"] as const)
           : w.kind === "caption"
             ? (["captionAt", "captionOffset"] as const)
-            : ([w.end === "from" ? "exitAt" : "enterAt"] as const)
+            : w.end === "from"
+              ? (["exitAt", "exitPart"] as const)
+              : (["enterAt", "enterPart"] as const)
       const patch = Object.fromEntries(keys.map(k => [k, props[k] ?? null]))
       perform(LINE_UPDATE.id, { line: line.id, props: patch }, { page: scene.page.id })
     },

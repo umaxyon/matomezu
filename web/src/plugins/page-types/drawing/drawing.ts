@@ -55,7 +55,7 @@ export const DRAWING = kit.definePageType({
   version: 1,
   title: "Drawing",
   examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE],
-  duplicatesPages: true, // 中の id を指す項目は、線の両端（写しが付け替える）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
+  duplicatesPages: true, // 中の id を指す項目は、線の両端と接点パート（写しが付け替える。つなぐものの idProps）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
   grouping: "none",
   grow: { choices: ["right-down", "right", "down", "all"] }, // 可変ページの増やす向き（base の拡張ポイント）
   paper: {

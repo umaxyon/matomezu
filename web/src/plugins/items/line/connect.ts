@@ -8,6 +8,7 @@ import type { PortArea } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
+import { dropPart } from "./part-ends"
 import { areaOn, canConnect, dropOn, type EndOn, endOnProps, holdsFigure, linesOf, type PlacedLine } from "./placed"
 import { perimeterAt, vertexAt } from "./route-ends"
 import type { Side } from "./route-shape"
@@ -88,12 +89,15 @@ export function drawnLineProps(
   side: Side,
   to: string,
   drop: Point,
-): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; endHead: Head } | null {
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; enterPart?: string; endHead: Head } | null {
+  // 接点パートを持つ形では、離した所の中身につなぐ
+  const part = dropPart(rects, to, drop)
   const exitOn = holdsFigure(rects, from) ? "figure" : undefined
   const enterOn = dropOn(rects, to, drop)
   const a = areaOn(rects, from, exitOn)
   const b = areaOn(rects, to, enterOn)
   if (!a || !b) return null
+  if (part !== undefined) return { exitAt: perimeterAt(a, vertexAt(a, side)), enterPart: part, endHead: "arrow" }
   if (from !== to)
     return {
       exitAt: perimeterAt(a, vertexAt(a, side)),
