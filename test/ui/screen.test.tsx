@@ -477,7 +477,7 @@ test.each([
   testPage("@matomezu/project-glossary:project-glossary", "glossary"),
 ])("ブックに残るページ $id の右クリックと設定に削除を出さない", page => {
   renderScreen({ books: [testBook("b1", "ブック", [drawingPage("drawing", { title: "図" }), page])] })
-  fireEvent.contextMenu(screen.getByRole("tab", { name: page.title, exact: true }))
+  fireEvent.contextMenu(screen.getByRole("tab", { name: page.title }))
   const menu = screen.getByRole("menu")
   expect(within(menu).queryByRole("menuitem", { name: "削除…" })).toBeNull()
   fireEvent.click(within(menu).getByRole("menuitem", { name: "ページの設定…" }))
