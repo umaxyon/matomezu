@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -25,6 +26,9 @@ type Entry struct {
 }
 
 var namePattern = regexp.MustCompile(`^([a-z-]+)-(\d{8}-\d{6})-v(\d+)\.db$`)
+
+// Path は、置き場 dir にあるこのバックアップのファイル
+func (e Entry) Path(dir string) string { return filepath.Join(dir, e.Name) }
 
 // List は、フォルダ dir のバックアップを新しい順に返す（フォルダが無ければ空。名前の形の違うファイルは数えない）
 func List(dir string) ([]Entry, error) {
@@ -164,8 +168,10 @@ func copyFile(src, dst string) error {
 // KeepDaily は、毎日の分（今すぐ取った物も数える）を残す数の既定
 const KeepDaily = 7
 
-// Daily は、前に取ってから書き込みがあれば、日が変わって最初に見たときに 1 回取る物（離れていて書き込みの無い日は取らない）
+// Daily は、前に取ってから書き込みがあれば、日が変わって最初に見たときに 1 回取る物（離れていて書き込みの無い日は取らない）。
+// 利用者が今すぐ取る物も、毎日の分と合わせて数えるので、ここで取る
 type Daily struct {
+	mu    sync.Mutex
 	Store storage.Storage
 	Dir   string
 	Keep  int
@@ -184,6 +190,8 @@ func NewDaily(store storage.Storage, dir string, dirty bool) (*Daily, error) {
 
 // Tick は、書き込みがあり、今日（now の土地の日付）の毎日の分も今すぐ取った物も無ければ、取って古い物を消す
 func (d *Daily) Tick(now time.Time) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	n, err := d.Store.Changes()
 	if err != nil {
 		return err
@@ -206,6 +214,20 @@ func (d *Daily) Tick(now time.Time) error {
 	}
 	d.dirty = false
 	return Prune(d.Dir, d.Keep, storage.BackupDaily, storage.BackupManual)
+}
+
+// TakeNow は、利用者が頼んだ今すぐの分を取り、毎日の分と合わせて古い物を消す
+func (d *Daily) TakeNow(now time.Time) (Entry, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	e, err := Take(d.Store, d.Dir, storage.BackupManual, now)
+	if err != nil {
+		return Entry{}, err
+	}
+	if n, err := d.Store.Changes(); err == nil {
+		d.seen, d.dirty = n, false
+	}
+	return e, Prune(d.Dir, d.Keep, storage.BackupDaily, storage.BackupManual)
 }
 
 // ChangedSince は、データのファイル dataPath（WAL も）が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか。
