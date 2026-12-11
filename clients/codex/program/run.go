@@ -72,6 +72,8 @@ const (
 	RunEventAsk     = "ask"
 	RunEventIdle    = "idle"
 	RunEventOther   = "other"
+	// RunEventCompacted は、会話のコンパクトが済んだ（PostCompact）
+	RunEventCompacted = "compacted"
 )
 
 // RunEvent は、Codex のフックの名前（hook_event_name）を、matomezu run に知らせる出来事に読み替える。
@@ -88,6 +90,8 @@ func RunEvent(hookEventName string) string {
 		return RunEventAsk
 	case "Stop", "Interrupt":
 		return RunEventIdle
+	case PostCompactName:
+		return RunEventCompacted
 	}
 	return RunEventOther
 }
@@ -112,6 +116,20 @@ const ClearRefused = "is disabled while a task is in progress"
 // ClearWait は、ClearCommand を打ってから、新しい会話への文を打つまでに置く間（/clear にはフックが来ないので、待つ物が無い。
 // 長い会話を片付ける間を見込む。この間に ClearRefused が書かれなければ、空にしたと見る）
 const ClearWait = 2 * time.Second
+
+// PostCompactName は、会話のコンパクトのあとのフックの名前（hook_event_name）
+const PostCompactName = "PostCompact"
+
+// CompactCommand は、Codex の会話のコンパクトをするコマンド（matomezu run が CLIプロンプトに打つ。会話は同じセッションのまま続く。
+// 済むと PostCompact のフックが来て、次に打った文で SessionStart（source compact）のフックが来る）
+const CompactCommand = "/compact"
+
+// CompactRefused は、ターンの中で CompactCommand を打つと Codex が書く断りの文（「■ '/compact' is disabled while a task is in progress.」の一部。ClearRefused と同じ）
+const CompactRefused = ClearRefused
+
+// CompactMost は、CompactCommand を打ってから、PostCompact のフックを待つ上限（その間は、matomezu run がほかの文を打たない。
+// 長い会話の要約はモデルを呼ぶので時間がかかる。来なければ、済んだかを常駐が次のターンの終わりに確かめる）
+const CompactMost = 5 * time.Minute
 
 // ClearableTurnEnd は、ターンの終わりのフックの名前が、会話を空にしてよいターンの終わりか（Esc で割り込んだ直後の Interrupt では、空にしない・続けさせない）
 func ClearableTurnEnd(hookEventName string) bool {

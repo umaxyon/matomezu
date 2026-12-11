@@ -66,19 +66,19 @@ type participantNote struct {
 	WakeSession     string            `json:"wakeSession,omitempty"`     // 送り先エッジのセッション id（join の頼みに MCP が添えた、AI のプログラムが MCP を立てたときの物。プロセスが替わるとフックが移す。followHost。watch.go）
 	SessionPid      string            `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったらセッションが終わった。名乗った呼び出しが書き、送り先エッジを移すときに消す）
 	SessionPidSpace string            `json:"sessionPidSpace,omitempty"` // そのプロセス id が通じる範囲の印（常駐の印と同じときだけ、居るかを確かめる）
-	Refreshable     bool              `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
-	RefreshDue      string            `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
-	RefreshLent     refreshLent       `json:"lentRefresh,omitzero"`      // 部品に渡した RefreshDue と、渡したときの会話（空にしたあとの別の会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
+	RefreshModes    []string          `json:"refreshModes,omitempty"`    // 結んだ会話の AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（aiwire.RefreshClear・RefreshCompact。話しかけのフックが添える。refresh.go）
+	RefreshDue      refreshDue        `json:"dueRefresh,omitzero"`       // 受けたリフレッシュリクエスト（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
+	RefreshLent     refreshLent       `json:"lentRefresh,omitzero"`      // 部品に渡したリフレッシュリクエストと、渡したときの会話（済んだら消す。済まないままターンが終われば、できなかったと AI に 1 度伝えて消す。refresh.go）
 	ClientUpdate    *clientUpdate     `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
 	Ended           bool              `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch_lines.go の wakeStateLocked）
 
-	// HandoffAsked は、会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
+	// HandoffAsked は、会話のクリアの頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
 	HandoffAsked *engine.WorkKey `json:"handoffAsked,omitempty"`
 }
 
-// live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）
+// live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、名乗ったリフレッシュリクエストのやり方と、起動し直さないと部品の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
-	l := participantLive{Model: n.Model, Branch: n.Branch, ContextUse: n.ContextUse, Refreshable: n.Refreshable}
+	l := participantLive{Model: n.Model, Branch: n.Branch, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
 	if n.ClientUpdate.pendingRestart() {
 		l.PendingUpdate = updateByRestart
 	}
@@ -87,14 +87,14 @@ func (n participantNote) live() participantLive {
 
 // participantLive は、窓に知らせる参加者 1 人の様子（Wake は、起こす知らせの通り道の様子 wakeStateLocked。engine.WakeNone は省く。
 // ContextUse は、結ばれたセッションの今のコンテキストの量。分からなければ noContextUse で、省く。
-// Refreshable は、結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ省く）。
+// RefreshModes は、結んだ会話の AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（名乗っていなければ省く）。
 // PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
 type participantLive struct {
 	Model         string            `json:"model,omitempty"`
 	Branch        string            `json:"branch,omitempty"`
 	Wake          string            `json:"wake,omitempty"`
 	ContextUse    aiwire.ContextUse `json:"contextUse,omitzero"`
-	Refreshable   bool              `json:"refreshable,omitempty"`
+	RefreshModes  []string          `json:"refreshModes,omitempty"`
 	PendingUpdate string            `json:"pendingUpdate,omitempty"`
 	Stalled       bool              `json:"stalled,omitempty"`      // 停滞している（stall.go）
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）

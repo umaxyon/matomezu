@@ -190,7 +190,7 @@ function ClearButton({ workroom, participant }: { workroom: string; participant:
   const t = useMessages(kit)
   const { openDialog } = useActions()
   return (
-    <Tip text={t("Send the instruction to clear the context")} side="above">
+    <Tip text={t("Send the instruction to reduce the context")} side="above">
       <IconButton
         className={styles.leaveButton}
         label={t("Clear")}
