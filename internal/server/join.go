@@ -220,6 +220,34 @@ func (h *Hub) participantsHeld() ([]participantRecord, error) {
 	return records, nil
 }
 
+// joinedParticipants は、受け入れ済みの参加者の id の集まり
+func (h *Hub) joinedParticipants() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.joinedParticipantsHeld()
+}
+
+// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ。読めなければ空）
+func (h *Hub) joinedParticipantsHeld() map[string]bool {
+	out, _ := h.readJoinedParticipantsHeld()
+	return out
+}
+
+// readJoinedParticipantsHeld は、受け入れ済みの参加者の id の集まり。読めなければ err（空の集まりを「誰もいない」と取り違えない所が使う。h.mu を持って呼ぶ）
+func (h *Hub) readJoinedParticipantsHeld() (map[string]bool, error) {
+	out := map[string]bool{}
+	records, err := h.participantsHeld()
+	if err != nil {
+		return out, err
+	}
+	for _, r := range records {
+		if r.accepted() {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // workrooms はワークルームのレコードを返す
 func (h *Hub) workrooms() ([]workroomRecord, error) {
 	h.mu.Lock()

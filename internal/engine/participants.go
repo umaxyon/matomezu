@@ -20,17 +20,16 @@ func (e *Engine) JoinActions() (ids *JoinActions, err error) {
 	return ids, err
 }
 
-// CoreNames は、常駐が core と同じ値を持つ名前（常駐のテストが見張る）
-type CoreNames struct {
-	MyWorkdesk string   `json:"myWorkdesk"` // AI の read_folder が自分の作業机を指す名前
-	JoinArgs   []string `json:"joinArgs"`   // 参加者を作るアクションと頼み直しを書くアクションに渡す引数の名前
-	AcceptArgs []string `json:"acceptArgs"` // 開発用の再参加の承認で、受け入れのアクションに渡す引数の名前
+// JoinArgNames は、常駐が参加のアクションに渡す引数の名前（core の物）
+type JoinArgNames struct {
+	Join   []string `json:"join"`   // 参加者を作るアクションと頼み直しを書くアクションに渡す引数の名前
+	Accept []string `json:"accept"` // 開発用の再参加の承認で、受け入れのアクションに渡す引数の名前
 }
 
-// CoreNamesForTest は、常駐が core と同じ値を持つ名前（常駐のテストが、Go の定数と比べる）
-func (e *Engine) CoreNamesForTest() (names CoreNames, err error) {
+// JoinArgNamesForTest は、常駐が参加のアクションに渡す引数の名前（常駐のテストが、Go が渡す名前と比べる）
+func (e *Engine) JoinArgNamesForTest() (names JoinArgNames, err error) {
 	defer e.lock(&err)()
-	err = json.Unmarshal([]byte(e.coreNames()), &names)
+	err = json.Unmarshal([]byte(e.joinArgNames()), &names)
 	return names, err
 }
 
