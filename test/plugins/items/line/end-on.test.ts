@@ -1,4 +1,4 @@
-// 絵と字を分けて持つ形の線の端: 絵か形の全体か（exitOn・enterOn）。落とした所で決める・自動の端は下から出入りすると全体・絵を持たない形には書けない・中に戻すと消える
+// ピクトを持つ形の線の端: ピクトか形の全体か（exitOn・enterOn）。落とした所で決める・自動の端は下から出入りすると全体・ピクトを持たない形には書けない・中に戻すと消える
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import type { Book } from "../../../../web/src/core/schema/book"
@@ -27,7 +27,7 @@ const lineOf = (store: Store, id: string) => linesOf(page(store)).find(l => l.id
 const drawnOf = (store: Store, id: string) =>
   drawLines(linesOf(page(store)), portAreasOf(CORE_CATALOG, page(store)), true).find(d => d.id === id)!
 
-test("落とした所: 上・横・絵のすぐ下は絵、形の下の辺の近くは全体、絵を持たない形は無し", () => {
+test("落とした所: 上・横・ピクトのすぐ下はピクト、形の下の辺の近くは全体、ピクトを持たない形は無し", () => {
   const store = ready()
   place(store, outside, 100, 100)
   place(store, { caption: "中" }, 600, 100)
@@ -41,7 +41,7 @@ test("落とした所: 上・横・絵のすぐ下は絵、形の下の辺の近
   expect(dropOn(areas, "n2", { x: 650, y: 400 })).toBeUndefined()
 })
 
-test("自動の端: 横へは絵、下の形へ出る端と下から入る端は全体", () => {
+test("自動の端: 横へはピクト、下の形へ出る端と下から入る端は全体", () => {
   const store = ready()
   place(store, outside, 100, 100)
   place(store, outside, 500, 100)
@@ -62,7 +62,7 @@ test("自動の端: 横へは絵、下の形へ出る端と下から入る端は
   expect(drawnOf(store, "n5").on.exit).toBe("figure")
 })
 
-test("絵を持たない形の端には書けず、形を中に戻すと消え、つなぎ替えた端の分も消える", () => {
+test("ピクトを持たない形の端には書けず、形を中に戻すと消え、つなぎ替えた端の分も消える", () => {
   const store = ready()
   place(store, outside, 100, 100)
   place(store, { caption: "中" }, 500, 100)

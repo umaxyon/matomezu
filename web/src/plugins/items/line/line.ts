@@ -1,6 +1,6 @@
 // 線: 同じページの 2 つの形（つなげる形。リストの行にはつながない）を結ぶ。from から to へ引き、同じ形なら自分に戻る線。
 // 通り方は直線か折れ線（route。無ければページの既定）、端の形（startHead・endHead）、破線（dash）、キャプション（caption）を持つ。
-// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。絵と字を分けて持つ形の端は、絵か形の全体につながる（exitOn・enterOn。ふちはその四角のふち）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
+// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。ピクトを持つ形の端は、ピクトか形の全体につながる（exitOn・enterOn。ふちはその四角のふち）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
 import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
@@ -28,7 +28,7 @@ const lineFields = () => ({
   endHead: z.enum(HEADS), // 終点の端の形
   exitAt: Frac, // 始点の固定の位置（無ければ自由）
   enterAt: Frac, // 終点の固定の位置
-  // 始点・終点がつながる所（絵を持つ形だけ。無ければ自動: 下から出入りするなら全体、ほかは絵）
+  // 始点・終点がつながる所（ピクトを持つ形だけ。無ければ自動: 下から出入りするなら全体、ほかはピクト）
   exitOn: z
     .enum(END_ONS)
     .describe(

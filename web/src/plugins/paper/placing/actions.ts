@@ -35,6 +35,7 @@ import {
   placeItem,
   removeItems,
   replaceAnywhere,
+  settledShape,
   shapeDefOf,
   shapeFigureOf,
   shapePropsArgsShape,
@@ -51,15 +52,12 @@ import { DIRS } from "./drag"
 import { MOVABLE_TOGETHER, movableOrDeclined, moveItems } from "./items"
 import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
 import { nests, subtreeOf } from "./reparent"
-import { settledShape } from "./settle"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
-// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければ、データに持つ大きさを sizeOf に写す（settle.ts）
 // - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
 //   その場で書く形は、ダブルクリックで編集のダイアログを開かない（書き始めは形のビューが決める。ダイアログは右クリックの「設定」から）
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
-    "@matomezu/paper:settle"?(item: D, before?: D): D
     "@matomezu/paper:in-place"?: { added: Exclude<Editing, "none"> }
   }
 }
@@ -339,8 +337,7 @@ export const ITEM_UPDATE = kit.defineAction({
           ? `the props would not fit ${now.item} (see actions for the item)`
           : `the theme in props is not one page type ${page.type} can use`,
       }
-    const def = shapeDefOf(ctx.catalog, parsed.item)
-    const item = def !== NO_SHAPE_DEF ? settledShape(def, parsed, now) : parsed
+    const item = settledShape(ctx.catalog, parsed, now)
     const wide = widenForCaption(ctx.catalog, page, now, item)
     // 広げて置けなければ、広げずに置く
     const widened = replaceAnywhere(ctx.catalog, page, wide, false)
@@ -390,7 +387,7 @@ export const ITEM_RESIZE = kit.defineAction({
     if (size === NO_SIZE) return { declined: `${args.item} has no size to change` }
     const stretch = stretchOf(ctx.catalog, now.item)
     const widthOnly = stretch === "width"
-    // 絵と字を分けて持つ形は、先に絵の大きさを変える（枠の真ん中と上を保つ）
+    // ピクトを持つ形は、先にピクトの大きさを変える（枠の真ん中と上を保つ）
     const figured = figureArgs(ctx.catalog, now, args)
     if (isDeclined(figured)) return figured
     const moved = {
@@ -420,7 +417,7 @@ export const ITEM_RESIZE = kit.defineAction({
   },
 })
 
-// 大きさを変えるアクションの、絵の大きさ（figureW・figureH）を変えた形（渡していなければ now のまま）。絵の大きさを変えられない形なら断る
+// 大きさを変えるアクションの、ピクトの大きさ（figureW・figureH）を変えた形（渡していなければ now のまま）。ピクトの大きさを変えられない形なら断る
 function figureArgs(
   catalog: CoreCatalog,
   now: PlacedShape,

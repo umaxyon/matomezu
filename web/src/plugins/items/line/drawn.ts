@@ -24,10 +24,10 @@ export interface DrawnLine {
   segments: Segment[] // ドラッグで動かせる途中の区間
   ends: { exit: Point[]; enter: Point[] } // 両端をつまんで動かせる道（形のふち。自分に戻る線は、もう一方の端の辺とその両隣）
   memory: EndMemory | null // 自由な端を描いた辺と位置（折れ線だけ。次に描くときに渡すと、その辺に留まる）
-  on: EndOns // 両端を描いた所（絵を持つ形の端だけ。自動の端も、描いた方）
+  on: EndOns // 両端を描いた所（ピクトを持つ形の端だけ。自動の端も、描いた方）
 }
 
-// 線の両端がつながる所（絵を持たない形の端は無し）
+// 線の両端がつながる所（ピクトを持たない形の端は無し）
 interface EndOns {
   exit: EndOn | undefined
   enter: EndOn | undefined
@@ -82,8 +82,8 @@ export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>
   return resolvedEnds(l, rects, elbow)?.input ?? null
 }
 
-// 線 l の道筋の入力と、両端のつながる所（絵を持たない形の端は無し）: 書いたつながる所か、書いていなければ絵。
-// 自動の端（つながる所も固定の位置も書いていない、絵を持つ形の端）は、絵につないで routeOf で引いた道筋がその形の下の辺から出入りするなら、全体につなぐ。
+// 線 l の道筋の入力と、両端のつながる所（ピクトを持たない形の端は無し）: 書いたつながる所か、書いていなければピクト。
+// 自動の端（つながる所も固定の位置も書いていない、ピクトを持つ形の端）は、ピクトにつないで routeOf で引いた道筋がその形の下の辺から出入りするなら、全体につなぐ。
 // routeOf は描くときと同じ引き方を渡す（前に描いた辺に留まるなど）。引いた道筋をそのまま使えるなら route に返す（全体につなぎ直したら null）
 function resolvedEnds(
   l: PlacedLine,
@@ -114,7 +114,7 @@ function resolvedEnds(
   }
 }
 
-// 形 id の端に書いたつながる所 on（書いていなければ絵）。絵を持たない形は無し
+// 形 id の端に書いたつながる所 on（書いていなければピクト）。ピクトを持たない形は無し
 const writtenOn = (rects: ReadonlyMap<string, PortArea>, id: string, on: EndOn | undefined): EndOn | undefined =>
   holdsFigure(rects, id) ? (on ?? "figure") : undefined
 
@@ -157,7 +157,7 @@ export function alignedEndsOf(
     elbow,
   ).find(d => d.id === l.id)
   if (!drawn) return null
-  // 描いた所（絵か全体）で道筋の入力を作り、置いた端の位置はそのふちの割合なので、描いた所も書く
+  // 描いた所（ピクトか全体）で道筋の入力を作り、置いた端の位置はそのふちの割合なので、描いた所も書く
   const on = endOnProps(drawn.on.exit, drawn.on.enter)
   const ends = resolvedEnds({ ...l, props: { ...l.props, ...on } }, rects, elbow)
   if (!ends) return null
@@ -206,7 +206,7 @@ export function drawLines(
       const best = fewestRoute(base)
       return r.bends - best.bends >= LOOSEN_BENDS ? best : r
     }
-    // 自動の端を絵か全体か決めるのも、描くのと同じ引き方で
+    // 自動の端をピクトか全体か決めるのも、描くのと同じ引き方で
     const found = resolvedEnds(l, rects, elbow, input => drawRoute(withVertex(input)))
     if (!found) {
       cache?.lines.delete(l.id)

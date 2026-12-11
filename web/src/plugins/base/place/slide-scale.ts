@@ -5,7 +5,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { PlacedShape } from "../../../core/placed"
 import { NO_FIGURE, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, shapeFigureOf, stretchOf } from "./placed"
-import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy } from "./size"
+import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy, settledShape } from "./size"
 
 const round = (n: number, by = 100): number => Math.round(n * by) / by
 
@@ -73,7 +73,7 @@ export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean
   return now.outer.w + 0.01 < min.w || now.outer.h + 0.01 < min.h
 }
 
-// slide の、絵と字を分けて持つ形 shape の、拡大率をかけた絵の四角（枠の左上から）。絵を持たない形は NO_FIGURE
+// slide の、ピクトを持つ形 shape の、拡大率をかけたピクトの四角（枠の左上から）。ピクトを持たない形は NO_FIGURE
 export function slideFigureOf(catalog: CoreCatalog, shape: PlacedShape): Rect | typeof NO_FIGURE {
   const figure = shapeFigureOf(catalog, innerOf(shape))
   if (figure === NO_FIGURE) return NO_FIGURE
@@ -82,15 +82,32 @@ export function slideFigureOf(catalog: CoreCatalog, shape: PlacedShape): Rect | 
   return { x: r.x * scale, y: r.y * scale, w: r.w * scale, h: r.h * scale }
 }
 
-// slide の、絵と字を分けて持つ形 shape の絵の大きさを figure（拡大率をかける前）にした形。枠の真ん中と上を保つ（top なら絵の下の辺。base の figureResized）
+// slide の形の、項目を変えたあとの整え（base の settledShape）。拡大率を持つ形は、中身を描く大きさの形で整え、
+// 動いた量と大きさに拡大率をかけて戻す（字の置き場を切り替えても、描いた所と大きさを保つ）
+export function slideSettled(catalog: CoreCatalog, shape: PlacedShape, before: PlacedShape): PlacedShape {
+  const scale = shape.scale ?? 1
+  const inner = innerOf(shape)
+  const next = settledShape(catalog, inner, innerOf(before))
+  if (next === inner) return shape
+  if (scale === 1) return next
+  return {
+    ...next,
+    x: round(shape.x + (next.x - shape.x) * scale),
+    y: round(shape.y + (next.y - shape.y) * scale),
+    ...(next.w === undefined ? {} : { w: round(next.w * scale) }),
+    ...(next.h === undefined ? {} : { h: round(next.h * scale) }),
+  } as PlacedShape
+}
+
+// slide の、ピクトを持つ形 shape のピクトの大きさを figure（拡大率をかける前）にした形。つかんだ角 grabbed の反対の辺を保つ（base の figureResized）
 export function slideFigureResized(
   catalog: CoreCatalog,
   shape: PlacedShape,
   figure: Size,
-  top = false,
+  grabbed: Edges = {},
 ): PlacedShape | typeof CANNOT_RESIZE {
   const scale = shape.scale ?? 1
-  const next = figureResized(catalog, innerOf(shape), figure, top, scale)
+  const next = figureResized(catalog, innerOf(shape), figure, grabbed, scale)
   if (next === CANNOT_RESIZE) return CANNOT_RESIZE
   return {
     ...next,
@@ -99,7 +116,7 @@ export function slideFigureResized(
   } as PlacedShape
 }
 
-// slide の、絵と字を分けて持つ形 shape の、絵の角 corner を by（拡大率をかける前の量）だけ動かしたときの絵の大きさ（base の figureStretchedBy）
+// slide の、ピクトを持つ形 shape の、ピクトの角 corner を by（拡大率をかける前の量）だけ動かしたときのピクトの大きさ（base の figureStretchedBy）
 export const slideFigureStretchedBy = (
   catalog: CoreCatalog,
   shape: PlacedShape,

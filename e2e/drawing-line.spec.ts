@@ -431,7 +431,7 @@ test("手直しした線は、形を全部選んでドラッグしている間�
   await page.mouse.up()
 })
 
-test("〇から引いた線を、絵の足元にキャプションを出すシェイプの枠の下の辺の近くで離すと、線は字の下の枠につながる。絵の上で離すと絵につながる", async ({
+test("〇から引いた線を、ピクトの足元にキャプションを出すシェイプの枠の下の辺の近くで離すと、線は字の下の枠につながる。ピクトの上で離すとピクトにつながる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -471,7 +471,7 @@ test("〇から引いた線を、絵の足元にキャプションを出すシ�
   // 枠の下の辺の近く: 線は形の全体（字の下の枠）につながる
   await drawTo(b => b.y + b.height - 3)
   await expect.poll(enterOn).toBe("whole")
-  // 取り消して、絵の上で離す: 線は字より上（絵）で止まる
+  // 取り消して、ピクトの上で離す: 線は字より上（ピクト）で止まる
   await page.keyboard.press("Control+z")
   await expect(line).toHaveCount(0)
   const figure = (await person.locator('[data-part="figure"]').first().boundingBox())!

@@ -251,7 +251,7 @@ test("複数を選んだバーは全体の右の端にそろえて立ち、「�
   )
 })
 
-test("絵の足元にキャプションを出すシェイプを選ぶと、絵の四隅と枠の左右だけにつまみが出て、絵の右下の角を引くと絵が大きくなる", async ({
+test("ピクトの足元にキャプションを出すシェイプを選ぶと、ピクトの四隅と枠の左右だけにつまみが出て、ピクトの右下の角を引くとピクトが大きくなる", async ({
   page,
 }) => {
   const book = "b1"
@@ -263,7 +263,7 @@ test("絵の足元にキャプションを出すシェイプを選ぶと、絵�
   const pg = (
     await run(
       "@matomezu/base:page-add",
-      { type: "@matomezu/slide-page:slide", title: "絵の角", into: { newBinder: "絵の角" } },
+      { type: "@matomezu/slide-page:slide", title: "ピクトの角", into: { newBinder: "ピクトの角" } },
       { book },
     )
   ).page as string

@@ -54,7 +54,7 @@ export const LINE_RECONNECT_DROP = kit.defineCommand({
     const drop = ctx.toPaper(args.at)
     if (!line || drop === NO_PAPER) return
     const rects = portAreasOf(ctx.catalog, page)
-    // 絵を持つ形は、落とした所で絵か形の全体を決める（自分に戻る線は両端とも同じ方）
+    // ピクトを持つ形は、落とした所でピクトか形の全体を決める（自分に戻る線は両端とも同じ方）
     const on = dropOn(rects, args.item, drop)
     const to = areaOn(rects, args.item, on)
     const other = args.end === "from" ? line.to : line.from

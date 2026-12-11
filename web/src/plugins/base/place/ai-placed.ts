@@ -9,7 +9,7 @@ import type { Book } from "../../../core/schema/book"
 import { figureAt, NO_FIGURE, NO_SIZE, placedSize, shapeFigureOf } from "./placed"
 import { slideFigureOf, slideScaleOf } from "./slide-scale"
 
-// 形 1 つの、紙の上の左上と描いた大きさ。絵と字を分けて持つ形は、絵の四角（紙の上）も
+// 形 1 つの、紙の上の左上と描いた大きさ。ピクトを持つ形は、ピクトの四角（紙の上）も
 export interface AiPlaced {
   id: string
   x: number

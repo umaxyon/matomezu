@@ -31,7 +31,7 @@ function withLine(
   return keepApart(catalog, { ...page, items: next }, stay, stay === line.from ? line.to : line.from)
 }
 
-// 線の端のつながる所（exitOn・enterOn）を書けない線を断る理由（書けるなら null）: 絵を持たない形の端に書いた・自分に戻る線の両端で違う
+// 線の端のつながる所（exitOn・enterOn）を書けない線を断る理由（書けるなら null）: ピクトを持たない形の端に書いた・自分に戻る線の両端で違う
 function endOnRefused(catalog: CoreCatalog, page: ItemPage, line: PlacedLine): string | null {
   const without = endsOnWithoutFigure(line, portAreasOf(catalog, page))
   if (without.exit || without.enter)

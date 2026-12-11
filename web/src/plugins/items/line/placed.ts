@@ -7,11 +7,11 @@ import { route } from "./route"
 
 export type PlacedLine = PlacedOf<typeof LINE.id>
 
-// 線の端がつながる所（絵を持つ形だけ。base の figureOf）: figure は絵、whole は形の全体（絵と字を合わせた四角）
+// 線の端がつながる所（ピクトを持つ形だけ。base の figureOf）: figure はピクト、whole は形の全体（ピクトと字を合わせた四角）
 export const END_ONS = ["figure", "whole"] as const
 export type EndOn = (typeof END_ONS)[number]
 
-// 形 id の、線の端がつながる範囲: on が whole なら形のつながる範囲、ほか（figure・無し）は絵のつながる範囲（絵を持たない形は形のつながる範囲）
+// 形 id の、線の端がつながる範囲: on が whole なら形のつながる範囲、ほか（figure・無し）は絵のつながる範囲（ピクトを持たない形は形のつながる範囲）
 export function areaOn(areas: ReadonlyMap<string, PortArea>, id: string, on: EndOn | undefined): PortArea | undefined {
   const a = areas.get(id)
   if (!a) return undefined
@@ -22,7 +22,7 @@ export function areaOn(areas: ReadonlyMap<string, PortArea>, id: string, on: End
   return { ...a.figure, ...(a.ancestors ? { ancestors: a.ancestors } : {}) }
 }
 
-// 線 l の端 end（始点 from・終点 to）が書いたつながる所の範囲（書いていなければ絵。自動で全体にするのは drawn.ts の resolvedEnds）
+// 線 l の端 end（始点 from・終点 to）が書いたつながる所の範囲（書いていなければピクト。自動で全体にするのは drawn.ts の resolvedEnds）
 export function lineEndAreaOf(
   areas: ReadonlyMap<string, PortArea>,
   l: LineLike,
@@ -31,13 +31,13 @@ export function lineEndAreaOf(
   return end === "from" ? areaOn(areas, l.from, l.props.exitOn) : areaOn(areas, l.to, l.props.enterOn)
 }
 
-// 形 id に、紙の点 drop で落とした線の端がつながる所: 絵を持つ形で、絵の下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
-// 絵を持たない形は無し（書かない）
-// 形 id が絵を持つか（線の端を絵か全体につなげる形）
+// 形 id に、紙の点 drop で落とした線の端がつながる所: ピクトを持つ形で、ピクトの下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
+// ピクトを持たない形は無し（書かない）
+// 形 id がピクトを持つか（線の端をピクトか全体につなげる形）
 export const holdsFigure = (areas: ReadonlyMap<string, PortArea>, id: string): boolean =>
   areas.get(id)?.figure !== undefined
 
-// 線 l の端のうち、つながる所（exitOn・enterOn）を書いたのに、絵を持たない形の端
+// 線 l の端のうち、つながる所（exitOn・enterOn）を書いたのに、ピクトを持たない形の端
 export function endsOnWithoutFigure(
   l: LineLike,
   areas: ReadonlyMap<string, PortArea>,

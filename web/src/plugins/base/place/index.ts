@@ -84,6 +84,7 @@ export {
   itemSize,
   minSize,
   resizedBy,
+  settledShape,
   sizedTo,
   widenForCaption,
   writesSize,
@@ -97,5 +98,6 @@ export {
   slidePlaceSize,
   slideResized,
   slideScaleOf,
+  slideSettled,
   slideTooSmall,
 } from "./slide-scale"

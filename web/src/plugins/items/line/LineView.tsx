@@ -60,7 +60,7 @@ function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
   if (sides.length === 0) return NO_PORTS
   const area = areaOn(linking.areas, id, undefined)
   const shape = linking.scene.rects.get(id)
-  // 〇は、つながる範囲（絵と字を分けて持つ形は絵）の辺の真ん中に出す。形の四角の四辺からの空き
+  // 〇は、つながる範囲（ピクトを持つ形はピクト）の辺の真ん中に出す。形の四角の四辺からの空き
   const inset =
     area && shape
       ? {

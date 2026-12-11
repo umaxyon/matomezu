@@ -34,6 +34,7 @@ import {
   slidePlaceSize,
   slideResized,
   slideScaleOf,
+  slideSettled,
   slideTooSmall,
   startPropsOf,
   stretchOf,
@@ -274,7 +275,7 @@ export const SLIDE_MOVE = kit.defineAction({
 })
 
 // 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）。
-// figureW・figureH は、絵と字を分けて持つ形の絵の描いた大きさ（拡大率をかけた大きさ。枠の真ん中と上を保ち、at を書けばその左上）。w・h も書けば、絵を変えてから枠を変える
+// figureW・figureH は、ピクトを持つ形の絵の描いた大きさ（拡大率をかけた大きさ。枠の真ん中と上を保ち、at を書けばその左上）。w・h も書けば、絵を変えてから枠を変える
 export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,
@@ -345,7 +346,7 @@ export const SLIDE_RESIZE = kit.defineAction({
   },
 })
 
-// 大きさを変えるアクションの、絵の大きさ（figureW・figureH。描いた大きさなので拡大率で割る）を変えた形。変えられなければ null
+// 大きさを変えるアクションの、ピクトの大きさ（figureW・figureH。描いた大きさなので拡大率で割る）を変えた形。変えられなければ null
 function figureArgs(
   catalog: CoreCatalog,
   s: PlacedShape,
@@ -381,7 +382,8 @@ export const SLIDE_UPDATE = kit.defineAction({
         if (v === null) delete props[k]
         else props[k] = v
       }
-      return { ...s, props }
+      // 項目を変えたあとの整え（字の置き場を切り替えても、描いた所と大きさを保つなど。base の slideSettled）
+      return slideSettled(ctx.catalog, { ...s, props } as PlacedShape, s as PlacedShape) as Shape
     })
     return "declined" in next ? next : { next, result: {} }
   },

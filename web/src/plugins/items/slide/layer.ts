@@ -66,7 +66,7 @@ export interface Live {
   rotation?: number
   withContent?: boolean // 角を引いて、中身も拡大している
   points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
-  figure?: PlacedShape // 絵の角のつまみで、絵の大きさを変えている途中の形（figureDragged）
+  figure?: PlacedShape // ピクトの角のつまみで、ピクトの大きさを変えている途中の形（figureDragged）
 }
 
 // アイテム item の一番小さい大きさ（幅と高さの大きい方。定義に無ければ MIN_SIZE）
@@ -158,7 +158,7 @@ export function shownShapes(
   return shapes.map(s => {
     if (shift?.ids.has(s.id)) return withFrameFollowed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
     if (!live || live.item !== s.id) return s
-    // 絵の大きさを変えている形は、描く大きさを書き直す（描く形は外の大きさを w・h に持つ。rect.ts の sizedShapes）
+    // ピクトの大きさを変えている形は、描く大きさを書き直す（描く形は外の大きさを w・h に持つ。rect.ts の sizedShapes）
     if (live.figure) {
       const sized = slideScaleOf(catalog, live.figure)
       return withFrameFollowed(
@@ -215,7 +215,7 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
         stretch: stretchOf(catalog, current.item),
         scaled: current.scale !== undefined,
-        // 絵の大きさを変えられる形だけ、絵の角のつまみを出す
+        // ピクトの大きさを変えられる形だけ、ピクトの角のつまみを出す
         figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
       }
     : null
@@ -258,11 +258,11 @@ export type Drag =
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
-  // 絵と字を分けて持つ形の、絵の角のつまみ（絵の大きさを変える。figureDragged）
+  // ピクトを持つ形の、ピクトの角のつまみ（ピクトの大きさを変える。figureDragged）
   | { kind: "figure"; pointer: number; start: Point; shape: PlacedShape; grip: Grip }
 
-// 絵の角のつまみを start から at へ動かしたときの形（絵は真ん中にあるので幅は両側へ変わり、上の角なら絵の下の辺を保つ）。
-// 動かした量は、形の角度を戻して拡大率で割る（絵の大きさは拡大率をかける前の大きさ）
+// ピクトの角のつまみを start から at へ動かしたときの形（ピクトは真ん中にあるので幅は両側へ変わり、上の角ならピクトの下の辺を保つ）。
+// 動かした量は、形の角度を戻して拡大率で割る（ピクトの大きさは拡大率をかける前の大きさ）
 export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: "figure" }>, at: Point): PlacedShape {
   const { shape, grip } = drag
   const scale = shape.scale ?? 1
@@ -280,7 +280,7 @@ export function figureDragged(catalog: CoreCatalog, drag: Extract<Drag, { kind: 
     catalog,
     shape,
     { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
-    corner.y === "top",
+    corner,
   )
   return next === CANNOT_RESIZE ? shape : next
 }
@@ -293,7 +293,7 @@ export interface Press {
   at: Point
   placeAt: Point
   grip: Grip | null
-  figure: boolean // 押したつまみが、絵と字を分けて持つ形の絵の角
+  figure: boolean // 押したつまみが、ピクトを持つ形のピクトの角
   point: number | null
   rotate: boolean
   item: string | null
