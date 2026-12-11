@@ -1,5 +1,5 @@
 // 書庫の画面のツリーで追う（⇄ のボタンが入っている間）: ブックスクリーンの今のステージで開いている物が変わるたびに、その行までツリーを開き足して見える所まで送る。
-// 中身の一覧で選んだ行が中を出せる行なら、その行までの道とその行の中もツリーに出す。開くフォルダ・選ぶ行・焦点は変えない。DOM を読んでツリーを送るので .tsx
+// 中身の一覧で選んだ行が中を出せる行なら、その行までの道とその行の中もツリーに出す。開くフォルダ・選ぶ行・焦点は変えない
 
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
