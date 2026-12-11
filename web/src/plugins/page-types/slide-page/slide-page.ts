@@ -13,7 +13,7 @@ import {
   slideAiPlaced,
   slideAiTruncated,
 } from "../../base"
-import { STEPS_EXAMPLE, THREE_POINTS_EXAMPLE } from "./examples"
+import { COVER_EXAMPLE, STEPS_EXAMPLE, THREE_POINTS_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 import { slidePrintSheets } from "./print"
 import { SLIDE_PRINT } from "./print-setting"
@@ -62,7 +62,7 @@ export const SLIDE_PAGE = kit.definePageType({
   version: 1,
   title: "Slide",
   grouping: "binder", // スライドはいつもスライドのバインダに入る
-  examples: [THREE_POINTS_EXAMPLE, STEPS_EXAMPLE],
+  examples: [COVER_EXAMPLE, THREE_POINTS_EXAMPLE, STEPS_EXAMPLE],
   duplicatesPages: true, // 描画シェイプは id を指す項目を持たないので、ページを複製できる
   // 1 つのスライド（バインダ）の中は、紙と向きをそろえる
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:ratio-16x9", orientation: "landscape" },

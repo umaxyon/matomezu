@@ -160,14 +160,19 @@ function Drawn({
 }) {
   const catalog = useCatalog().core
   const { size } = scrapSpaceOf(catalog, page)
-  // 形が描くのに使うほかの作例（チャートのデータセットなど）は、その言語で組んだ作例のページとして読む
-  const look = useMemo<PageLook>(
-    () => id => {
+  // 形が描くのに使うほかの作例（チャートのデータセットなど）は、その言語で組んだ作例のページとして読む。
+  // 組んだページは id ごとに取っておき、読むたびに同じ物を返す（ストアの読みと同じに、変わらなければ同じ物でないと描き直しが止まらない）
+  const look = useMemo<PageLook>(() => {
+    const built = new Map<string, Page | typeof NO_PAGE>()
+    return id => {
+      const kept = built.get(id)
+      if (kept !== undefined) return kept
       const example = examplesOf(catalog).find(e => e.def.id === id)
-      return example ? (examplePage(catalog, example, lang) as unknown as Page) : NO_PAGE
-    },
-    [catalog, lang],
-  )
+      const page = example ? (examplePage(catalog, example, lang) as unknown as Page) : NO_PAGE
+      built.set(id, page)
+      return page
+    }
+  }, [catalog, lang])
   const fit = from === "top" ? width / size.w : Math.min(width / size.w, height / size.h)
   return (
     <span

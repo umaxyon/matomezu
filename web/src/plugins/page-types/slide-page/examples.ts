@@ -1,4 +1,4 @@
-// スライドの作例: 要点を 3 つ並べる 1 枚と、手順を流れで見せる 1 枚
+// スライドの作例: 要点を 3 つ並べる 1 枚と、手順を流れで見せる 1 枚と、表紙
 import type { ExampleDef } from "../../base"
 import { kit } from "./kit"
 import { PLACED_SCALE } from "./scale"
@@ -113,6 +113,57 @@ export const STEPS_EXAMPLE: ExampleDef = {
         ...phase(1, "Share", "Show the results to everyone"),
         arrow("arrow1", at(1) + 315),
         ...phase(2, "Switch", "Move the whole team over"),
+      ],
+    }
+  },
+}
+
+// 表紙: 紙いっぱいに青海波の模様を右下へ寄せて敷き、白い長方形の上に、大きな題と、薄い色の小さな会と日付を真ん中に書く
+export const COVER_EXAMPLE: ExampleDef = {
+  id: kit.name("cover"),
+  title: kit.message("Cover"),
+  whenToUse: kit.message("To open a set of slides with its title"),
+  aiDescription:
+    "A cover slide: a pale pattern over the whole paper (seigaiha, thicker toward the bottom right), a white rectangle in the middle, and on it the title, large and bold, with the meeting and date under it, small and muted.",
+  content: t => {
+    const m = (key: string) => t(kit.message(key as never))
+    return {
+      paper: "@matomezu/base:ratio-16x9",
+      orientation: "landscape",
+      slide: [
+        {
+          id: "pattern",
+          item: "@matomezu/slide:slide-pattern",
+          x: 0,
+          y: 0,
+          w: 1280,
+          h: 720,
+          props: { pattern: "@matomezu/slide:pattern-seigaiha", color: "#dbe7f5", corner: "bottom-right" },
+        },
+        {
+          id: "plate",
+          item: "@matomezu/slide:slide-rectangle",
+          x: 140,
+          y: 200,
+          w: 1000,
+          h: 320,
+          props: { fill: "#ffffff", stroke: "none" },
+        },
+        text("title", 180, 250, 920, 110, `**${m("Change how we take inquiries")}**`, 56, "center"),
+        {
+          id: "meeting",
+          item: "@matomezu/slide:slide-text",
+          x: 180,
+          y: 380,
+          w: 920,
+          h: 100,
+          props: {
+            text: `${m("Support team meeting")}\n${m("December 18, 2026")}`,
+            fontSize: 28,
+            align: "center",
+            color: "muted",
+          },
+        },
       ],
     }
   },

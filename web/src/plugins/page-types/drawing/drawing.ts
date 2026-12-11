@@ -1,6 +1,6 @@
 // 図面のページのタイプ: ページを持ち、ページごとに紙を置き、紙の上にアイテム（形と、形どうしを結ぶ線）を置く。見た目（テーマと紙の色）は base の設定の項目で変えられる
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
-import { SYSTEM_EXAMPLE, USECASE_EXAMPLE } from "./examples"
+import { COMPARE_OPTIONS_EXAMPLE, SYSTEM_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE, USECASE_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
 // ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・シェイプ（形とシェイプはシェイプパネルに並ぶ）、線
@@ -54,7 +54,7 @@ export const DRAWING = kit.definePageType({
   id: "drawing",
   version: 1,
   title: "Drawing",
-  examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE],
+  examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE, COMPARE_OPTIONS_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE],
   duplicatesPages: true, // 中の id を指す項目は、線の両端（写しが付け替える）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
   grouping: "none",
   grow: { choices: ["right-down", "right", "down", "all"] }, // 可変ページの増やす向き（base の拡張ポイント）

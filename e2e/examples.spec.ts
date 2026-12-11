@@ -1,6 +1,7 @@
 // サンプル: 書庫ホームのドキュメントの下のサンプル（システムフォルダ）に入ると、作例がページのタイプを見出しにしてサムネイルで並ぶ。
 // 書庫のツリーでは、サンプルの下にタイプの行、その下に作例の行が出る。作例の行を押すと右に大きく見るだけに出て、
-// 「ドキュメントに写す」で、今日の日付フォルダに普通のページとして写り、ブックスクリーンで開く
+// 「ドキュメントに写す」で、今日の日付フォルダに普通のページとして写り、ブックスクリーンで開く。
+// ほかの作例（表）を描くグラフの作例は、その表の作例を読んで描く
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { libraryTree } from "./helpers/scrap"
@@ -108,4 +109,18 @@ test("HTML の作例はステージと同じく文書を 1 つの枠に続けて
   const last = (await look.locator("[data-example-drawn] article").getByText("残った作業").boundingBox())!
   expect(last.y + last.height).toBeLessThanOrEqual(clip.y + clip.height)
   expect(errors).toEqual([])
+})
+
+test("表の作例を描くグラフの作例は、サンプルでその表を読んで描く（No Data にならない）", async ({ page }) => {
+  await page.goto("/")
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  await page.locator("[data-example]").filter({ hasText: "数字を見て相談する" }).click()
+  const look = page.locator("[data-example-look]")
+  await expect(look.locator("[data-example-drawn]")).toBeVisible()
+  await expect(look.locator("[data-example-drawn]")).toContainText("158")
+  await expect(look.locator("[data-example-drawn]")).toContainText("ログインできない")
+  await expect(look.locator("[data-example-drawn]").getByText("No Data")).toHaveCount(0)
+  await page.screenshot({ path: "test-results/examples-chart.png" })
 })
