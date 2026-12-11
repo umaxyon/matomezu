@@ -3,9 +3,6 @@
 // 枠の文書に要素を組む。字のノードごとに読んだ木の字のノードを覚え、字の所（原文の位置）と描いた字を行き来する（鳥の道具の字・スタンド・検索の当たり）
 import type { HtmlDocument, HtmlNode, HtmlText } from "../../../base"
 
-// 字のファイルの @font-face（host-client/fonts.ts と同じ所。画面の文書の場所から引く）
-export const fontsHref = (): string => new URL("fonts/noto-sans-jp.css", document.baseURI).href
-
 // 枠に最初に読ませる文書（srcdoc）。CSP で、外の物も同じオリジンの物も読まない（AI の CSS の @import・@font-face・url() も止まる）。
 // 読むのは、字のファイル fonts の @font-face と、その横の字のファイルだけ。画像は data: だけ
 export function frameSrcdoc(fonts: string): string {

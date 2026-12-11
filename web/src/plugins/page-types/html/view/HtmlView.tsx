@@ -21,6 +21,7 @@ import {
   useAnchorTextRef,
   useDrawnMinimap,
   useHighlightRanges,
+  useOpenInNewTab,
   useScrollSurface,
   useSearchHits,
 } from "../../../base/ui"
@@ -42,6 +43,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
   const paper = paperSize(catalog, page)
   const scroll = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement | null>(null)
+  const openInNewTab = useOpenInNewTab()
   // 組んだ文書と、組んだときの原文
   const [drawn, setDrawn] = useState<(Drawn & { source: string }) | null>(null)
   const [height, setHeight] = useState(paper.h)
@@ -70,7 +72,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
       if (!a) return
       e.preventDefault()
       const target = linkTarget(a.getAttribute("href") ?? a.getAttribute("xlink:href") ?? "")
-      if (target.kind === "open") window.open(target.url, "_blank", "noopener,noreferrer")
+      if (target.kind === "open") openInNewTab(target.url)
       else if (target.kind === "fragment") jumpTo(f, target.fragment, scroll.current)
     }
     doc.addEventListener("click", onClick)
@@ -79,7 +81,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
       doc.removeEventListener("click", onClick)
       removeFrame()
     }
-  }, [doc])
+  }, [doc, openInNewTab])
   // 描いた字を、原文 html の字のアンカーにする（鳥の道具で字を選び、スタンドはその字のそばに立つ）
   const textAnchor = useMemo(
     () => ({
