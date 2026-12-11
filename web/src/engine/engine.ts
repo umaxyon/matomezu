@@ -8,7 +8,7 @@
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { causedText, matomezuError, problem } from "../core/errors"
-import { MY_WORKDESK, type PageRow, pageMetaRowOf } from "../core/folders"
+import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
@@ -406,13 +406,9 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuJoinActions?: () => string }).matomezuJoinActions = () =>
   JSON.stringify(joinActions(assembled.catalog.core))
 
-// 常駐が core と同じ値を持つ名前（常駐のテストだけが読み、Go の定数と比べる）: 作業机を指す名前・参加のアクションに渡す引数の名前
-;(globalThis as { matomezuCoreNames?: () => string }).matomezuCoreNames = () =>
-  JSON.stringify({
-    myWorkdesk: MY_WORKDESK,
-    joinArgs: JOIN_ARG_NAMES,
-    acceptArgs: ACCEPT_ARG_NAMES,
-  })
+// 常駐が参加のアクションに渡す引数の名前（core の JOIN_ARG_NAMES・ACCEPT_ARG_NAMES。常駐のテストだけが読み、Go が渡す名前と比べる）
+;(globalThis as { matomezuJoinArgNames?: () => string }).matomezuJoinArgNames = () =>
+  JSON.stringify({ join: JOIN_ARG_NAMES, accept: ACCEPT_ARG_NAMES })
 
 // 参加者のセッションが終わったときに行うアクション（runsWhenAIEnds）の id（無ければ null。常駐が、セッションの終わった参加者を退室させるのに行う）
 ;(globalThis as { matomezuEndActions?: () => string }).matomezuEndActions = () =>

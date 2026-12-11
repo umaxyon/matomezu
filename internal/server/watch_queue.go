@@ -68,34 +68,6 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 	}
 }
 
-// joinedParticipants は、受け入れ済みの参加者の id の集まり
-func (h *Hub) joinedParticipants() map[string]bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.joinedParticipantsHeld()
-}
-
-// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ。読めなければ空）
-func (h *Hub) joinedParticipantsHeld() map[string]bool {
-	out, _ := h.readJoinedParticipantsHeld()
-	return out
-}
-
-// readJoinedParticipantsHeld は、受け入れ済みの参加者の id の集まり。読めなければ err（空の集まりを「誰もいない」と取り違えない所が使う。h.mu を持って呼ぶ）
-func (h *Hub) readJoinedParticipantsHeld() (map[string]bool, error) {
-	out := map[string]bool{}
-	records, err := h.participantsHeld()
-	if err != nil {
-		return out, err
-	}
-	for _, r := range records {
-		if r.accepted() {
-			out[r.ID] = true
-		}
-	}
-	return out, nil
-}
-
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
 // 参加者ごとに行列の先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
 // 貸している物か、流し直しか会話が動くのを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
