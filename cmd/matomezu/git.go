@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -24,34 +25,27 @@ func gitOut(dir string, args ...string) (string, bool) {
 	return strings.TrimSpace(string(out)), true
 }
 
-// branchOnly は、ターンの終わりのフックが常駐へ添える、フォルダ dir の git のブランチ（POST /api/ai/context-use の branch）
-type branchOnly struct {
-	Branch string `json:"branch"` // ブランチの名前
-	Head   string `json:"head"`   // ブランチの先頭のコミット
-	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
-}
-
 // gitBranchOnly は、フォルダ dir の今のブランチと、ほかのローカルのブランチにもリモートの参照にも無いそのブランチのコミットの数。
 // git が無い・リポジトリでない・ブランチに居ない（detached）・待ちきれないなら false（0 個とは分ける。分からなければ催促さない）
-func gitBranchOnly(dir string) (branchOnly, bool) {
+func gitBranchOnly(dir string) (aiwire.TurnBranch, bool) {
 	if dir == "" {
-		return branchOnly{}, false
+		return aiwire.TurnBranch{}, false
 	}
 	branch, ok := gitOut(dir, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if !ok || branch == "" {
-		return branchOnly{}, false
+		return aiwire.TurnBranch{}, false
 	}
 	head, ok := gitOut(dir, "rev-parse", "--verify", "--quiet", "HEAD")
 	if !ok || head == "" {
-		return branchOnly{}, false
+		return aiwire.TurnBranch{}, false
 	}
 	count, ok := gitOut(dir, "rev-list", "--count", "HEAD", "--not", "--exclude="+branch, "--branches", "--remotes")
 	if !ok {
-		return branchOnly{}, false
+		return aiwire.TurnBranch{}, false
 	}
 	n, err := strconv.Atoi(count)
 	if err != nil {
-		return branchOnly{}, false
+		return aiwire.TurnBranch{}, false
 	}
-	return branchOnly{Branch: branch, Head: head, Only: n}, true
+	return aiwire.TurnBranch{Branch: branch, Head: head, Only: n}, true
 }

@@ -9,6 +9,7 @@ import (
 type JoinActions struct {
 	Participant string `json:"participant"`
 	Rejoin      string `json:"rejoin,omitempty"` // 受け入れ済みの参加者が参加を頼み直したときに、その参加者のレコードに行う（無ければ空）
+	Accept      string `json:"accept,omitempty"` // 開発用の再参加の承認で、作った参加者をワークルームに受け入れる（無ければ空）
 	Cancel      string `json:"cancel,omitempty"`
 }
 
@@ -17,6 +18,20 @@ func (e *Engine) JoinActions() (ids *JoinActions, err error) {
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.join()), &ids)
 	return ids, err
+}
+
+// CoreNames は、常駐が core と同じ値を持つ名前（常駐のテストが見張る）
+type CoreNames struct {
+	MyWorkdesk string   `json:"myWorkdesk"` // AI の read_folder が自分の作業机を指す名前
+	JoinArgs   []string `json:"joinArgs"`   // 参加者を作るアクションと頼み直しを書くアクションに渡す引数の名前
+	AcceptArgs []string `json:"acceptArgs"` // 開発用の再参加の承認で、受け入れのアクションに渡す引数の名前
+}
+
+// CoreNamesForTest は、常駐が core と同じ値を持つ名前（常駐のテストが、Go の定数と比べる）
+func (e *Engine) CoreNamesForTest() (names CoreNames, err error) {
+	defer e.lock(&err)()
+	err = json.Unmarshal([]byte(e.coreNames()), &names)
+	return names, err
 }
 
 // EndActions は、参加者のセッションが終わったときに常駐が行うアクションの id（参加者を外す Leave）

@@ -65,7 +65,7 @@ type heldMessage struct {
 // 届かず、あとで通り得るなら、未配達のメッセージとして持つ。そのホストに持っている物があれば、運ばずに後ろに並べる（h.mu を持たずに呼ぶ）
 func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSent {
 	if !h.HostStatus().Open {
-		return MessageSent{Reason: "host-closed", Detail: h.notOpen()}
+		return MessageSent{Reason: reasonHostClosed, Detail: h.notOpen()}
 	}
 	if sent, added := h.addHeldMessage(d, now, true); added {
 		return sent
@@ -207,7 +207,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	case drop != nil:
 		h.dropHeldMessage(m.d, drop.reason, drop.detail)
 	case expired != "":
-		h.dropHeldMessage(m.d, "unreachable", expired)
+		h.dropHeldMessage(m.d, reasonUnreachable, expired)
 	default:
 		h.dropHeldMessage(m.d, sent.Reason, sent.Detail)
 	}
@@ -275,7 +275,7 @@ func (h *Hub) dropHeldMessagesIf(drop func(hostID string) bool, detail string) {
 			hq.timer = nil
 		}
 		if hq.sending && len(hq.items) > 0 {
-			hq.drop = &heldDrop{reason: "unreachable", detail: detail}
+			hq.drop = &heldDrop{reason: reasonUnreachable, detail: detail}
 			dropped = append(dropped, hq.items[1:]...)
 			hq.items = hq.items[:1]
 		} else {
@@ -291,7 +291,7 @@ func (h *Hub) dropHeldMessagesIf(drop func(hostID string) bool, detail string) {
 	}
 	h.tellPeers()
 	for _, m := range dropped {
-		h.dropHeldMessage(m.d, "unreachable", detail)
+		h.dropHeldMessage(m.d, reasonUnreachable, detail)
 	}
 }
 

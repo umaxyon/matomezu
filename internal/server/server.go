@@ -48,9 +48,9 @@
 //	POST /api/page-users  {"ids"} ページ ids のそれぞれを使っている見える所のページ {"users": {id: [ページの id]}, "sure"}（書かない。core/page-users.ts）  … 画面から
 //	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
 //	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts_port.go の RepickHostPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts_firewall.go の SetFirewall）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージ（ホスト接続待ち）を捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/pair/end  頼んでいるペアリングをやめる。{"ok": true}  … 画面から
@@ -133,6 +133,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
@@ -320,7 +321,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/ai/folder", o.ai(o.aiFolder))
 	mux.Handle("GET /api/ai/awaiting", o.ai(o.aiAwaiting))
 	mux.Handle("GET /api/ai/watch", o.ai(o.aiWatch))
-	mux.Handle("POST /api/ai/watch/ack", o.ai(o.aiWatchAck))
+	mux.Handle("POST /"+aiwire.WatchAckPath, o.ai(o.aiWatchAck))
 	mux.Handle("GET /api/ai/records", o.ai(o.aiRecords))
 	mux.Handle("GET /api/ai/search", o.ai(o.search(false)))
 	mux.Handle("POST /api/ai/talked", o.ai(o.aiTalked))
@@ -710,20 +711,11 @@ func (o Options) events(w http.ResponseWriter, r *http.Request) {
 
 // stream は、知らせの通り道 ch を SSE で書き出す（間が空けば keep を送る）。ch が閉じるか、頼んだ側が切れたら終える
 func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event) {
-	flusher, ok := w.(http.Flusher)
+	out, ok := openSSE(w)
 	if !ok {
-		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush() // つながったことを、最初の知らせを待たずに返す
-	every := o.Keep
-	if every == 0 {
-		every = keepAlive
-	}
-	tick := time.NewTicker(every)
+	tick := o.keepTicker()
 	defer tick.Stop()
 	for {
 		select {
@@ -731,14 +723,60 @@ func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event)
 			if !ok {
 				return
 			}
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.name, ev.data)
+			if out.send(ev.name, ev.data) != nil {
+				return
+			}
 		case <-tick.C:
-			fmt.Fprint(w, "event: keep\ndata: {}\n\n")
+			if out.keep() != nil {
+				return
+			}
 		case <-r.Context().Done():
 			return
 		}
-		flusher.Flush()
 	}
+}
+
+// sse は、SSE で書き出す返事（openSSE で開く）
+type sse struct {
+	w       http.ResponseWriter
+	flusher http.Flusher
+}
+
+// openSSE は、返事を SSE にして、つながったことを最初の知らせを待たずに返す。書き出せない返事なら断って ok が false
+func openSSE(w http.ResponseWriter) (out sse, ok bool) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
+		return sse{}, false
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+	return sse{w, flusher}, true
+}
+
+// send は、知らせ name を本文 data で書き出す（書けなければ、頼んだ側が切れた）
+func (s sse) send(name string, data []byte) error {
+	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, data); err != nil {
+		return err
+	}
+	s.flusher.Flush()
+	return nil
+}
+
+// keep は、間が空いたときの知らせを書き出す
+func (s sse) keep() error {
+	return s.send("keep", []byte("{}"))
+}
+
+// keepTicker は、keep を送る間隔の時計（Options.Keep。0 なら keepAlive）
+func (o Options) keepTicker() *time.Ticker {
+	every := o.Keep
+	if every == 0 {
+		every = keepAlive
+	}
+	return time.NewTicker(every)
 }
 
 func (o Options) perform(w http.ResponseWriter, r *http.Request) {
