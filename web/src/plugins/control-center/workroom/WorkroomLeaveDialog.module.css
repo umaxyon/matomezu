@@ -13,7 +13,7 @@
 .warn p {
   margin: 0;
 }
-/* 送れない訳と（？）を 1 行に並べる（会話を空にする指示の確かめ） */
+/* 送れない訳と（？）を 1 行に並べる（コンテキストを減らす指示の確かめ） */
 .warn .warnLine {
   display: flex;
   align-items: center;
@@ -30,4 +30,8 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+/* コンテキストを減らすやり方の選び（コンテキストを減らす指示の確かめ） */
+.modes {
+  margin: -6px 0 18px;
 }

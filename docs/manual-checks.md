@@ -23,7 +23,9 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | 部品なし |
 | 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | 部品なし |
 | ターンの終わりに続けさせる（1 ターンに 1 度） | できる。Stop の答えで block（stop_hook_active で 2 度目を出さない） | できる。Stop の答えで block（stop_hook_active） | できない | 部品なし |
-| リフレッシュリクエストで会話を空にして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refreshable）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。会話を空にすると名乗らない。matomezu run にも対応しない | 部品なし |
+| リフレッシュリクエストで会話のクリアをして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refresh=clear,compact。古い常駐のため --refreshable も）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。やり方を名乗らない。matomezu run にも対応しない | 部品なし |
+| リフレッシュリクエストで会話のコンパクトをする | 作った。未確認（M-0614）。mod が turn.complete で $.session.compact。DISABLE_COMPACT なら compact を名乗らない | 作った。未確認（M-0614。matomezu run の中だけ）。run が /compact を打ち、PostCompact まで（上限 5 分）ほかの文を打たない | できない | 部品なし |
+| 会話のコンパクトのあと、参加を伝える文を渡し直す（頼んだ物も自動の物も） | 作った。未確認（M-0614）。SessionStart（source compact）のフック hook model が /api/ai/compacted を呼び、additionalContext で渡す。要約のすぐあとに来る | 作った。未確認（M-0614）。SessionStart（source compact）は要約のあと最初に打った文で来る。PostCompact の hook context-use が済んだと知らせる | できない | 部品なし |
 | 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 部品なし |
 
 - Antigravity: リポジトリに部品が無い。対応するときは clients/ に部品を足し、この列を埋める
@@ -35,7 +37,8 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - 起きた後: 知らせを受けた AI が、読んだ物に沿って作業を続けるか。モデルを替えたら確かめ直す
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
-- リフレッシュ: 会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
+- リフレッシュ: 会話のクリアは、会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
+- 会話のコンパクト: コンテキストを減らす指示で「要約して続ける」を送り、AI がリフレッシュリクエストを行ったターンの終わりに要約が始まり、済んだあと参加を伝える文が会話に届くか（自動のコンパクトのあとも届くか）。要約できなかったときは、次のターンの終わりに知らせが 1 度来るか
 - 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
 
 ## ファイアウォールと LAN

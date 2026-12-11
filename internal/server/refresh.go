@@ -4,31 +4,45 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // refreshRefused は、リフレッシュリクエスト req を、参加者 participant の頼みとして受けられないときの断り（受けられる・頼みが無いなら nil）。
-// 受けるのは、結んだ会話の AI のプログラムが、会話を空にできると名乗った参加者だけ（h.mu を持って呼ぶ）
+// 受けるのは、結んだ会話の AI のプログラムが、そのやり方ができると名乗った参加者だけ（h.mu を持って呼ぶ）
 func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Performed {
-	if req == nil || h.participantNotes[participant].Refreshable {
+	if req == nil || slices.Contains(h.participantNotes[participant].RefreshModes, req.Mode) {
 		return nil
+	}
+	if req.Mode == aiwire.RefreshCompact {
+		return &Performed{OK: false, Reason: reasonRefused, Detail: "your AI program has not told matomezu that it can have its conversation compacted, so nothing was written. Your conversation is not compacted: tell the user, and go on with the rest of what you were asked without waiting for it to be compacted."}
 	}
 	return &Performed{OK: false, Reason: reasonRefused, Detail: "your AI program has not told matomezu that it can have its conversation cleared, so nothing was written. Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."}
 }
 
+// refreshDue は、受けたリフレッシュリクエストのやり方 Mode と、会話のクリアのあとの新しい会話に打つ文 Text（コンパクトでは空。Mode が空なら頼みが無い）
+type refreshDue struct {
+	Mode string `json:"mode"`
+	Text string `json:"text,omitempty"`
+}
+
 // keepRefresh は、受けたリフレッシュリクエスト req を参加者 participant に覚える（前の頼みは置き換える。h.mu を持って呼ぶ）。
-// バルクはもう書いたので、覚えを置き場所に書けなくても断らず、覚えを前に戻して stderr に出す（書き込みは済んでいる。会話は空にならない）
+// バルクはもう書いたので、覚えを置き場所に書けなくても断らず、覚えを前に戻して stderr に出す（書き込みは済んでいる。会話はクリアもコンパクトもされない）
 func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	if req == nil || participant == "" {
 		return
 	}
 	was := h.participantNotes[participant]
 	n := was
-	n.RefreshDue = noticeHead + req.Text // AI のプログラムが空にしたあとの新しい会話に打つ（利用者の話には数えない）
+	n.RefreshDue = refreshDue{Mode: req.Mode}
+	if req.Mode == aiwire.RefreshClear {
+		n.RefreshDue.Text = noticeHead + req.Text // AI のプログラムがクリアしたあとの新しい会話に打つ（利用者の話には数えない）
+		n.HandoffAsked = nil
+	}
 	n.RefreshLent = refreshLent{}
-	n.HandoffAsked = nil
 	h.participantNotes[participant] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[participant] = was
@@ -36,8 +50,12 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	}
 }
 
-// NoteRefreshable は、会話のセッション session に結んだ参加者に、その AI のプログラムが会話を空にできると名乗ったことを覚える
-func (h *Hub) NoteRefreshable(session string) error {
+// NoteRefreshModes は、会話のセッション session に結んだ参加者に、その AI のプログラムが名乗った、できるリフレッシュリクエストのやり方 modes を覚える
+// （名乗らなかった（空の）ときは前の名乗りのまま）
+func (h *Hub) NoteRefreshModes(session string, modes []string) error {
+	if len(modes) == 0 {
+		return nil
+	}
 	id := h.joinedOfSession(session)
 	if id == "" {
 		return nil
@@ -45,10 +63,10 @@ func (h *Hub) NoteRefreshable(session string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n, ok := h.participantNotes[id]
-	if !ok || n.Refreshable {
+	if !ok || slices.Equal(n.RefreshModes, modes) {
 		return nil
 	}
-	n.Refreshable = true
+	n.RefreshModes = slices.Clone(modes)
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		return err
@@ -57,31 +75,38 @@ func (h *Hub) NoteRefreshable(session string) error {
 	return nil
 }
 
-// TakeRefresh は、会話のセッション session に結んだ参加者が受けたリフレッシュリクエストの文（無ければ空）。渡したら RefreshLent へ移し
-// （空にしたあとの会話が始まるまで残す。RefreshStarted）、空にしたあとの新しい会話がその文で始まるターンを、知らせで始まったと見る（rememberLent）
-func (h *Hub) TakeRefresh(session string) (string, error) {
+// TakeRefresh は、会話のセッション session に結んだ参加者が受けたリフレッシュリクエスト（無ければ Mode が空）。渡したら RefreshLent へ移す。
+// 会話のクリアなら、クリアしたあとの会話が始まるまで残し（RefreshStarted）、クリアしたあとの新しい会話がその文で始まるターンを、知らせで始まったと見る（rememberLent）。
+// 会話のコンパクトなら、部品が済んだと知らせるまで残す（RefreshCompacted）
+func (h *Hub) TakeRefresh(session string) (refreshDue, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
-		return "", nil
+		return refreshDue{}, nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
-	if n.RefreshDue == "" {
-		return "", nil
+	due := n.RefreshDue
+	if due.Mode == "" {
+		return refreshDue{}, nil
 	}
-	text := h.shortMarkedHeld(n.RefreshDue) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
-	n.RefreshDue = ""
-	n.RefreshLent = refreshLent{Text: text, Session: session}
+	if due.Mode == aiwire.RefreshClear {
+		due.Text = h.shortMarkedHeld(due.Text) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
+	}
+	n.RefreshDue = refreshDue{}
+	n.RefreshLent = refreshLent{Mode: due.Mode, Text: due.Text, Session: session}
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
-		return "", err
+		return refreshDue{}, err
 	}
-	h.rememberLent(text)
-	return text, nil
+	if due.Mode == aiwire.RefreshClear {
+		h.rememberLent(due.Text)
+	}
+	return due, nil
 }
 
-// aiRefreshDue は、AI のプログラムの部品がターンの終わりに訊く、そのセッションが受けたリフレッシュリクエストの文（{"text"}。無ければ空）
+// aiRefreshDue は、AI のプログラムの部品がターンの終わりに訊く、そのセッションが受けたリフレッシュリクエスト（{"mode", "text"}。無ければどちらも空。
+// text は会話のクリアのときだけ。mode を読まない古い部品は、text が空なら何もしない）
 func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID string `json:"sessionId"`
@@ -89,24 +114,29 @@ func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	text, err := o.Hub.TakeRefresh(req.SessionID)
+	due, err := o.Hub.TakeRefresh(req.SessionID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, struct {
+		Mode string `json:"mode"`
 		Text string `json:"text"`
-	}{text})
+	}{due.Mode, due.Text})
 }
 
-// refreshLent は、部品に渡したリフレッシュリクエストの文 Text と、渡したときの会話のセッション id Session
+// refreshLent は、部品に渡したリフレッシュリクエストのやり方 Mode と、会話のクリアのあとに打つ文 Text と、渡したときの会話のセッション id Session
 type refreshLent struct {
+	Mode    string `json:"mode,omitempty"`
 	Text    string `json:"text"`
 	Session string `json:"session"`
 }
 
-// RefreshStarted は、セッション session のターンの入力 prompt が、部品に渡したリフレッシュリクエストの文（RefreshLent）で、会話が渡したときと別なら、
-// その参加者の会話は空になったと見て消す（空にしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
+// lent は、部品に渡して、まだ済んでいないリフレッシュリクエストがあるか
+func (l refreshLent) lent() bool { return l.Mode != "" }
+
+// RefreshStarted は、セッション session のターンの入力 prompt が、部品に渡した会話のクリアの文（RefreshLent）で、会話が渡したときと別なら、
+// その参加者の会話は空になったと見て消す（クリアしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
 // ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに TurnEndDue が伝える
 func (h *Hub) RefreshStarted(session, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
@@ -116,7 +146,7 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for id, n := range h.participantNotes {
-		if n.RefreshLent.Text == "" || n.RefreshLent.Text != prompt {
+		if n.RefreshLent.Mode != aiwire.RefreshClear || n.RefreshLent.Text != prompt {
 			continue
 		}
 		if n.RefreshLent.Session == session {
@@ -129,14 +159,35 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 	return nil
 }
 
-// refreshFailedText は、部品に渡したのに空にしたあとの会話が始まらなかったとき、ターンの終わりに AI に 1 度だけ渡す文
+// RefreshCompacted は、会話のセッション session の会話がコンパクトされたと部品が知らせたとき、その参加者に部品へ渡した会話のコンパクトの頼みがあれば、済んだと見て消す
+// （頼んだ物も、AI のプログラムが自分でした物も、部品は同じに知らせる）
+func (h *Hub) RefreshCompacted(session string) error {
+	id := h.joinedOfSession(session)
+	if id == "" {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := h.participantNotes[id]
+	if n.RefreshLent.Mode != aiwire.RefreshCompact {
+		return nil
+	}
+	n.RefreshLent = refreshLent{}
+	h.participantNotes[id] = n
+	return h.putParticipantNotes()
+}
+
+// refreshFailedText は、部品に渡したのにクリアしたあとの会話が始まらなかったとき、ターンの終わりに AI に 1 度だけ渡す文
 const refreshFailedText = "Your conversation could not be cleared after you asked for it. Tell the user, in the user's language: the conversation could not be cleared; if the amount of context matters, run /clear."
 
+// compactFailedText は、部品に渡したのに会話のコンパクトが済んだと知らせが来ないまま次のターンが終わったとき、AI に 1 度だけ渡す文
+const compactFailedText = "Your conversation could not be compacted after you asked for it. Tell the user, in the user's language: the conversation could not be compacted; if the amount of context matters, run /compact."
+
 // TurnEndDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
-// 会話を空にできると名乗った参加者には: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
-// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み
+// リフレッシュリクエストのやり方を名乗った参加者には: 部品に渡したのに済まなかった頼みがあれば、それを伝える文（やり方ごと。1 度だけ。渡したら消す）。
+// 頼みをまだ部品が受け取っていなければ空（このターンの終わりに部品が受け取る）。会話のクリアを名乗った参加者には、ワークルームの引継ぎ対象チケットの事とノートを書いて会話のクリアを頼む文
 // （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）があれば、それ。
-// どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（goOnNudgeLocked。空にならなかった知らせにも、改行して続ける）
+// どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（goOnNudgeLocked。済まなかった知らせにも、改行して続ける）
 func (h *Hub) TurnEndDue(session string) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
@@ -146,18 +197,21 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
 	failed := ""
-	if n.Refreshable {
-		if n.RefreshDue != "" {
+	if len(n.RefreshModes) > 0 {
+		if n.RefreshDue.Mode != "" {
 			return "", nil
 		}
-		if n.RefreshLent.Text != "" {
+		if n.RefreshLent.lent() {
+			failed = refreshFailedText
+			if n.RefreshLent.Mode == aiwire.RefreshCompact {
+				failed = compactFailedText
+			}
 			n.RefreshLent = refreshLent{}
 			h.participantNotes[id] = n
 			if err := h.putParticipantNotes(); err != nil {
 				return "", err
 			}
-			failed = refreshFailedText
-		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" {
+		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(n.RefreshModes, aiwire.RefreshClear) {
 			due, _, err := h.engine.HandoffDue(room, hubSource{h})
 			if err != nil || due.Text != "" {
 				return due.Text, err
@@ -171,11 +225,11 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 	return strings.TrimSpace(failed + "\n" + start), nil
 }
 
-// handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話を空にする頼みを今渡すなら、その頼み（h.mu を持って呼ぶ）。
-// 会話を空にできると名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない）間の、ワークルームの引継ぎ対象チケットへの頼み
+// handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話のクリアを頼む文を今渡すなら、その頼み（h.mu を持って呼ぶ）。
+// 会話のクリアを名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない・済んでいない）間の、ワークルームの引継ぎ対象チケットへの頼み
 func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	n := h.participantNotes[id]
-	if !n.Refreshable || n.RefreshDue != "" || n.RefreshLent.Text != "" {
+	if !slices.Contains(n.RefreshModes, aiwire.RefreshClear) || n.RefreshDue.Mode != "" || n.RefreshLent.lent() {
 		return engine.Handoff{}, false
 	}
 	room := h.actorOfParticipantHeld(id).Workroom

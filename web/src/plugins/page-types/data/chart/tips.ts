@@ -1,9 +1,10 @@
-// グラフの吹き出しの中身: ポインタを乗せた棒・点・扇の、見出しと、色の印・名前・値の行
+// グラフの吹き出しの中身: ポインタを乗せた棒・点・扇・レーダーの頂点の、見出しと、色の印・名前・値の行
 
 import type { Table } from "../dataset/table"
 import type { CartesianLayout } from "./cartesian"
 import type { ChartProps } from "./chart"
 import { type Slice, shareText } from "./pie"
+import type { RadarLayout } from "./radar"
 import { formatNumber } from "./scale"
 import type { Dot, ScatterLayout } from "./scatter"
 
@@ -48,3 +49,15 @@ export const scatterTip = (sc: ScatterLayout, d: Dot): TipContent => ({
     { name: sc.yName, value: formatNumber(d.yValue) },
   ],
 })
+
+// レーダー: 軸 row の名前と、その軸の全部の系列の値
+export function radarTip(rd: Extract<RadarLayout, { ok: true }>, row: string, names: readonly string[]): TipContent {
+  return {
+    title: rd.spokes.find(s => s.row === row)?.label ?? "",
+    lines: rd.areas.flatMap(a =>
+      a.points
+        .filter(p => p.row === row)
+        .map(p => ({ color: a.series, name: names[a.series] ?? "", value: formatNumber(p.value) })),
+    ),
+  }
+}

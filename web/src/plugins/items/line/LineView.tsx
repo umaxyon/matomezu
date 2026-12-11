@@ -30,6 +30,7 @@ import type { Rect } from "./geom"
 import { elbowAt, LINE } from "./line"
 import { LINE_CONTEXT } from "./menu"
 import { LinkPreview, Ports } from "./PortsView"
+import { sideVertex } from "./part-ends"
 import { areaOn, linesOf } from "./placed"
 import type { EndMemory, Side } from "./route-shape"
 import { memoryOf, stickyMemory } from "./sticky"
@@ -70,7 +71,9 @@ function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
           b: shape.y + shape.h - (area.y + area.h),
         }
       : NO_INSET
-  return { sides, inset, active: linking.link.link !== null }
+  // 決まった点を持つ形（クラスの箱など）は、左右の〇をその点の高さに出す（形の上の縁から）
+  const side = area?.points && shape ? sideVertex(area, "l").y - shape.y : undefined
+  return { sides, inset, active: linking.link.link !== null, ...(side === undefined ? {} : { sideY: side }) }
 }
 
 export function LineView({ scene, children }: { scene: ShapeScene; children: ReactNode }) {
@@ -235,6 +238,7 @@ export function PortOverlay({ id }: { id: string }) {
     <Ports
       sides={look.sides}
       inset={look.inset}
+      sideY={look.sideY}
       active={look.active}
       onStart={(e, side) => {
         const { scene, areas, link } = now()

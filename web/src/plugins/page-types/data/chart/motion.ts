@@ -1,7 +1,7 @@
 // グラフの動き: いつ動かすか（きっかけ）と、どう動かすか（印ごとの動き方）。どちらもテーマキーで変えられる。
 // きっかけは、チャートを初めて描いたとき（draw）・表を入れ替えたとき（data）・見た目や軸を変えたとき（look）の 3 つ。
 // きっかけごとの長さはテーマキー data-motion-draw・data-motion-data・data-motion-look で、0ms ならそのきっかけでは動かさない（CSS が使う）。
-// 動き方は、棒（data-motion-bar）・折れ線（data-motion-line）・点（data-motion-dot）・円（data-motion-pie）ごとに、決まった言葉から選ぶ。
+// 動き方は、棒（data-motion-bar）・折れ線（data-motion-line）・点（data-motion-dot）・円（data-motion-pie）・レーダー（data-motion-radar）ごとに、決まった言葉から選ぶ。
 // 知らない言葉なら動かさない（台帳アセンブルのときに W015 を残す。check.ts）。大きさを変えた・選んだ・文字の領域をつまんだときは動かさない
 
 import type { Table } from "../dataset/table"
@@ -13,6 +13,7 @@ const MOTIONS = {
   line: ["draw", "fade", "none"], // draw: 左から線を引く
   dot: ["pop", "fade", "none"], // pop: 真ん中から膨らむ
   pie: ["sweep", "pop", "fade", "none"], // sweep: 12 時から右回りに広がる
+  radar: ["grow", "fade", "none"], // grow: 真ん中から広がる
 } as const
 export type MotionMark = keyof typeof MOTIONS
 export type ChartMotions = { [K in MotionMark]: (typeof MOTIONS)[K][number] }
@@ -32,7 +33,7 @@ export function chartMotions(read: (token: string) => string): ChartMotions {
     const word = read(`data-motion-${mark}`).trim()
     return (MOTIONS[mark] as readonly string[]).includes(word) ? (word as ChartMotions[K]) : "none"
   }
-  return { bar: pick("bar"), line: pick("line"), dot: pick("dot"), pie: pick("pie") }
+  return { bar: pick("bar"), line: pick("line"), dot: pick("dot"), pie: pick("pie"), radar: pick("radar") }
 }
 
 // CSS の長さ（px）の値の数（前後の空白は除く。「4px」の形でなければ null）

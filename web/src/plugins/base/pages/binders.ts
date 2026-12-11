@@ -133,7 +133,7 @@ export function duplicatedBinder<B extends StageLineup>(
   const { id: _binder, kind: _kind, lineup: _lineup, background, ...rest } = source
   const made = addBinder(
     book,
-    { ...rest, ...copiedBackground(background, newId), title: title ?? freeTitle(source.title, titles) },
+    { ...rest, ...copiedBackground(catalog, background, newId), title: title ?? freeTitle(source.title, titles) },
     newId,
     lineupOf(book).findIndex(e => e.id === source.id) + 1,
   )
@@ -142,10 +142,14 @@ export function duplicatedBinder<B extends StageLineup>(
 }
 
 // バインダ背景のページ background の写し（ページの id と中の物の id を新しく振る。写しのバインダが持つ。無ければ持たせない）
-export const copiedBackground = (background: AnyPage | undefined, newId: () => string): { background?: AnyPage } => {
+export const copiedBackground = (
+  catalog: CoreCatalog,
+  background: AnyPage | undefined,
+  newId: () => string,
+): { background?: AnyPage } => {
   if (!background) return {}
   const { id: _id, ...content } = background
-  return { background: { ...renewedIds(background as ItemPage, content, newId), id: newId() } as AnyPage }
+  return { background: { ...renewedIds(catalog, background as ItemPage, content, newId), id: newId() } as AnyPage }
 }
 
 // ブック book のバインダ binder（写しの入れ先）に、ページ pages を順に写したブックと、写しの id（ロックは写さない）。
@@ -165,7 +169,7 @@ export function withPagesCopied<B extends StageLineup>(
     if (problem)
       return { declined: `binder: page ${idInText(page.id)} in it is a ${page.type} page, which cannot be duplicated` }
     const { id: _id, locked: _locked, ...content } = page
-    const added = addPage(next, renewedIds(page, content, newId), { binder }, newId)
+    const added = addPage(next, renewedIds(catalog, page, content, newId), { binder }, newId)
     if (added === NO_BINDER) return { declined: `binder ${idInText(binder)} did not take the copied pages` }
     copies.push(added.page)
     next = added.book

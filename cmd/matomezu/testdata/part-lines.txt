@@ -20,3 +20,5 @@ codex hook prompt
 codex hook model
 codex hook context-use
 codex hook stop
+claude-code hook prompt --refreshable --refresh=clear,compact --reloadable
+claude-code refresh-due --json --session <id>

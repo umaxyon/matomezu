@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -21,7 +22,7 @@ type claudeCodeCmd struct {
 	Hook       claudeHookCmd       `cmd:"" hook:"" help:"Claude Code's hooks."`
 	Watch      claudeWatchCmd      `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
 	WatchAck   claudeWatchAckCmd   `cmd:"" name:"watch-ack" help:"For the plugin's mod that reads watch --via mod --ack=mod: tell matomezu whether a notice entered the conversation (exits with an error when matomezu could not be told)."`
-	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: print the text to submit after clearing the conversation when the session's AI asked to have its conversation refreshed (refresh-request), or nothing."`
+	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: when the session's AI asked to have its conversation refreshed (refresh-request), print the text to submit after clearing the conversation (with --json, one JSON line {mode, text}: mode clear or compact, text only for clear), or nothing."`
 	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
 }
 
@@ -38,12 +39,14 @@ func (c claudeReloadDueCmd) Run() error {
 
 type claudeRefreshDueCmd struct {
 	Session string `required:"" help:"The session id."`
+	// JSON は、やり方を読む部品（mod）が、やり方と文を JSON の 1 行で受ける（無ければ、会話のクリアの文だけを出す。古い mod のため）
+	JSON bool `name:"json" help:"Print one JSON line {mode, text} (mode clear or compact) instead of the text only for clear."`
 }
 
-// Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば空にしたあとに打つ文を 1 行出す（無い・常駐が立っていなければ何も出さない）
+// Run は、ターンの終わりに、セッションの AI が受けたリフレッシュリクエストを常駐に訊き、あれば 1 行出す（writeRefreshDue。無い・常駐が立っていなければ何も出さない）
 func (c claudeRefreshDueCmd) Run() error {
 	claudeDev()
-	refreshDue(os.Stdout, c.Session, runningAPI("api/ai/refresh-due"))
+	writeRefreshDue(os.Stdout, refreshDue(c.Session, runningAPI("api/ai/refresh-due")), c.JSON)
 	return nil
 }
 
@@ -132,8 +135,10 @@ func claudeContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 }
 
 type claudePromptCmd struct {
-	// Refreshable は、フックを呼ぶプラグインが、リフレッシュリクエストを受けて会話を空にする部品（mod）を持つ（プラグインの hooks.json が渡す。同じ版のプラグインが名乗りと空にする事を揃えて持つ）
-	Refreshable bool `help:"The plugin calling this hook clears the conversation on a refresh request (its mod), so tell matomezu the session can be refreshed."`
+	// Refreshable は、フックを呼ぶプラグインが、リフレッシュリクエストを受けて会話のクリアをする部品（mod）を持つ（プラグインの hooks.json が渡す。同じ版のプラグインが名乗りとする事を揃えて持つ）。
+	// Refresh は、その部品ができるリフレッシュリクエストのやり方（clear・compact）。Refresh を知らない古い matomezu のため、新しいプラグインも Refreshable を書き続ける
+	Refreshable bool     `help:"The plugin calling this hook clears the conversation on a refresh request (its mod), so tell matomezu the session can be refreshed."`
+	Refresh     []string `help:"The ways of a refresh request the plugin calling this hook can take (clear, compact), written as --refresh=clear,compact." sep:","`
 	// Reloadable は、フックを呼ぶプラグインの mod が、ターンの終わりに matomezu claude-code reload-due を訊いて、自分で /reload-plugins を打つ（名乗りと読み直す事を同じ版のプラグインが揃えて持つ）
 	Reloadable bool `help:"The plugin calling this hook reloads itself (its mod runs /reload-plugins when matomezu claude-code reload-due says so)."`
 	// ReloadStamp・RestartStamp は、プラグインを入れる側が、入れた写しの hooks.json に書いた印（会話が読み込んだ物。claudeprogram.CompareStamps）
@@ -145,16 +150,29 @@ type claudePromptCmd struct {
 func (c claudePromptCmd) Run(call partCall) error {
 	claudeDev()
 	hookPrompt(promptClient{
-		mismatch:    call.newerPart(),
-		host:        hookHost(claudeprogram.HooksSendHost),
-		titled:      claudeprogram.HookSetsTitle,
-		woken:       claudeprogram.Woken,
-		thread:      claudeprogram.ChatThread,
-		refreshable: c.Refreshable,
-		update:      c.update(),
-		joinedMax:   claudeprogram.JoinedMax,
+		mismatch:  call.newerPart(),
+		host:      hookHost(claudeprogram.HooksSendHost),
+		titled:    claudeprogram.HookSetsTitle,
+		woken:     claudeprogram.Woken,
+		thread:    claudeprogram.ChatThread,
+		refresh:   c.refreshModes(),
+		update:    c.update(),
+		joinedMax: claudeprogram.JoinedMax,
 	})
 	return nil
+}
+
+// refreshModes は、フックを呼ぶプラグインが名乗った、できるリフレッシュリクエストのやり方（Refresh。無く Refreshable なら会話のクリアだけ）。
+// 会話のコンパクトは、Claude Code の手のコンパクトが切られていれば外す（claudeprogram.CompactDisabled）
+func (c claudePromptCmd) refreshModes() []string {
+	modes := c.Refresh
+	if len(modes) == 0 && c.Refreshable {
+		modes = []string{aiwire.RefreshClear}
+	}
+	if slices.Contains(modes, aiwire.RefreshCompact) && claudeprogram.CompactDisabled(claudeProjectDir(), claudeprogram.ConfigDir(), os.Getenv) {
+		modes = slices.DeleteFunc(slices.Clone(modes), func(m string) bool { return m == aiwire.RefreshCompact })
+	}
+	return modes
 }
 
 // update は、会話が読み込んだプラグイン（この行の印）を、今入っているプラグインと比べた知らせ（分からない・古くないなら Fix が空）
@@ -173,13 +191,14 @@ func (c claudePromptCmd) update() updateReport {
 
 type claudeModelCmd struct{}
 
-// Run は、セッションのモデルとコンテキストの量を知らせる
+// Run は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まりなら、参加を伝える文を会話に渡し直す（hookCompacted）
 func (claudeModelCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookModel(hook)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	hookCompacted(os.Stdout, hook, claudeprogram.JoinedMax, runningAPI("api/ai/compacted"))
 	return nil
 }
 
