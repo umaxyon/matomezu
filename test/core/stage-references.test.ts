@@ -13,7 +13,7 @@ import {
   openedReference,
 } from "../../web/src/core/stage"
 import { followBook, followReference, openBook, openPage, openReference } from "../../web/src/core/stage-open"
-import { setReferenceArea } from "../../web/src/core/stage-pan-zoom"
+import { setReferenceArea } from "../../web/src/core/stage-viewport"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith } from "../support"
 
