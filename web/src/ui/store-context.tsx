@@ -132,7 +132,7 @@ export function useControlCenter(): string | typeof NO_CONTROL_CENTER {
   return useMatomezuContext().store.controlCenter
 }
 
-// この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。行えるかの問いに渡す）
+// この窓でアクションを行うアクター（利用者か、ビジターの窓ならビジター。行えるかの問いに渡す）
 export function useActor(): Actor {
   return useMatomezuContext().store.actor
 }

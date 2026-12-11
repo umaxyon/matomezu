@@ -150,7 +150,7 @@ export function permits(
     return { ok: true }
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
-    // ブックの外のバインダは、アクションが変える所を、中のページそのものに直して問う（どれかで止められれば止める。何にも問わない所なら、行う者だけで決まる）
+    // ブックの外のバインダは、アクションが変える所を、中のページそのものに直して問う（どれかで止められれば止める。何にも問わない所なら、アクターだけで決まる）
     const { library, binder: id } = subject as BinderOutsideBook
     const whole = outsideBinderMetaIn(library, id)
     if (!whole) return { ok: false, reason: "not-allowed" }
@@ -226,7 +226,7 @@ export function permits(
 
 // ステージで開いている物 on の所 where で、アクション action を使えるかの問いの答え（画面のコマンドと見た目が、出すか・押せるかを決める。extra は問いに足す物〈変える利用者の設定の項目など〉）。
 // ブックの外のバインダを開いていて、ブックが対象のアクションなら、perform の行う前の問い（permits）と同じ相手（バインダの中のページそのもの）に問い、どれかが使えないなら、その答え。
-// 所がどのページも決めなければ、行う者（ctx.actor）だけで決める。ブックにだけ行えるアクションは使えない。ほかは core/inspect.ts の actionQuery の問い
+// 所がどのページも決めなければ、アクター（ctx.actor）だけで決める。ブックにだけ行えるアクションは使えない。ほかは core/inspect.ts の actionQuery の問い
 export function openedAnswer(
   catalog: CoreCatalog,
   action: string,
@@ -244,7 +244,7 @@ export function openedAnswer(
 }
 
 // ブックが対象のアクション action を、ブックの外のバインダの中のページ asks（binderAsksOf の問う相手）に ask で問うた答え: どれかが使えないなら、その答えとそのページ。どれも使えれば、最初のページの答え。
-// 何にも問わない所（引数が形に合わない・名指した物がバインダに無い・所がページを決めない）は、行う者だけで決め（ページ無しの ask）、止められなければ使える（ほかは、行う側の bad-args か run が断る）
+// 何にも問わない所（引数が形に合わない・名指した物がバインダに無い・所がページを決めない）は、アクターだけで決め（ページ無しの ask）、止められなければ使える（ほかは、行う側の bad-args か run が断る）
 function binderAnswer(
   action: ActionDef,
   asks: readonly AskedPage[],
@@ -268,7 +268,7 @@ const placeOf = (
   args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data, book) : undefined
 
 // アクションデリゲート（core/perform-run.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
-// 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
+// 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・アクターで決まる）
 export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: unknown, args: unknown): boolean {
   // ページそのもの（held）は、ブックの外のページと同じく、そのページのタイプで問う
   if (typeof subject === "object" && subject !== null && "held" in subject) {

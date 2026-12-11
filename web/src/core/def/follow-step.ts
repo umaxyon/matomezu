@@ -4,7 +4,7 @@
 // 待たなくなったアノテーションを見るフォローステップ（AwaitingEndedFollowStepDef）は、送り先の AI の応えを待つアノテーションを読んだ・消した・送り先を変えた事を 1 件ずつ受ける。
 // perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
-// 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
+// 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションのアクターの認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る。
 // ステップは自分が返した変わりには応じない（自分が書く種類を自分で見てよい）
 import type { Actor } from "../actor"
@@ -24,7 +24,7 @@ export interface FollowedChange<W extends SubjectId = SubjectId> {
   after: RecordOf<W> | typeof REMOVED
 }
 
-// 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。行った者は渡さない（行った者で結果を変えない）
+// 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。アクターは渡さない（アクターで結果を変えない）
 export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newId" | "naming"> &
   Required<Pick<ActionContext, "records" | "keys">> & {
     catalog: CoreCatalog
@@ -107,7 +107,7 @@ export interface SentAnnotationsWatch {
 // レコードなら種類と id。ブックのアノテーションなら、そのブックか、ブックの外のバインダの id
 export type AnnotatedOn = { page: string; folder?: string } | { subject: string; record: string } | { book: string }
 
-// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
+// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションのアクター）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
 // （AnnotatedOn）
 export interface FollowedSentAnnotation {
   by: Actor
@@ -131,7 +131,7 @@ export interface AwaitingEndedWatch {
   awaitingEnded: true
 }
 
-// 応じる、待たなくなったアノテーション 1 つ: 行った者 by と、待っていた送り先のワークルーム workroom と、前のアノテーション before（待っていた物）と、
+// 応じる、待たなくなったアノテーション 1 つ: アクター by と、待っていた送り先のワークルーム workroom と、前のアノテーション before（待っていた物）と、
 // 後のアノテーション after（残って待たなくなった物か、送り先を変えた物。消えたなら removed）と、付いている所 on（FollowedSentAnnotation と同じ）
 export interface FollowedAwaitingEnded {
   by: Actor
@@ -169,10 +169,10 @@ export type BackyardFollow =
   | { backyard: string; key: WorkKey; does: "retitle"; title: string }
   | { backyard: string; key: WorkKey; does: "make"; book: Book }
 
-// 常駐メッセージ 1 通: 送り先のワークルームの id と文（AI に見せる英語）。送り手は常駐で、行った者に関わらず送る。
+// 常駐メッセージ 1 通: 送り先のワークルームの id と文（AI に見せる英語）。送り手は常駐で、アクターに関わらず送る。
 // 常駐は、アクションバルクが通ったときだけ送り、送り先に参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのときは送らない
 // briefing を書けば、常駐が書き込みのあとに、送り先のワークルームの AI の参加の文のうち、ワークルームの役で変わる部分（role）か今の作業の行（work）をその時点で組んで本文に続ける。
-// request を "actor" にすれば、行った者の頼みを伝える 1 通で、常駐は、行ったのが窓の利用者か利用者の選んだ管理者のワークルームの AI のときだけ、利用者の頼みの印を付ける
+// request を "actor" にすれば、アクターの頼みを伝える 1 通で、常駐は、行ったのが窓の利用者か利用者の選んだ管理者のワークルームの AI のときだけ、利用者の頼みの印を付ける
 export interface HostMessage {
   workroom: string
   text: string

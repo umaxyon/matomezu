@@ -19,7 +19,7 @@ type aiAnnotation struct {
 	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
-// annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は世界の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
+// annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は状態の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
 // アノテーションの有る物（ゴミ箱の中・読めない物は入れない。隠しページのアノテーションは残っていても入れない）の、エンジンに渡す組と、その id
 func (h *Hub) annotated(ids []string) ([]engine.Annotated, []string) {
 	h.mu.Lock()
@@ -181,9 +181,9 @@ func (o Options) annotationsOf(entry string) ([]json.RawMessage, error) {
 	return []json.RawMessage{}, nil
 }
 
-// bookNotesOf は、ブックかブックの外のバインダ 1 つのそのもののアノテーションの、AI に見せる並び（無ければ空の並び）
-func (o Options) bookNotesOf(id string) ([]json.RawMessage, error) {
-	all, err := o.Hub.AIBookNotes([]string{id})
+// bookAnnotationsOf は、ブックかブックの外のバインダ 1 つのそのもののアノテーションの、AI に見せる並び（無ければ空の並び）
+func (o Options) bookAnnotationsOf(id string) ([]json.RawMessage, error) {
+	all, err := o.Hub.AIBookAnnotations([]string{id})
 	if err != nil {
 		return nil, err
 	}
@@ -193,13 +193,13 @@ func (o Options) bookNotesOf(id string) ([]json.RawMessage, error) {
 	return []json.RawMessage{}, nil
 }
 
-// entryNotesOf は、ステージエントリ 1 つの AI に見せるアノテーションの全部: 中のページの物（annotationsOf）に、ブックかブックの外のバインダそのものの物（bookNotesOf）を続けた並び
-func (o Options) entryNotesOf(entry string) ([]json.RawMessage, error) {
+// entryAnnotationsOf は、ステージエントリ 1 つの AI に見せるアノテーションの全部: 中のページの物（annotationsOf）に、ブックかブックの外のバインダそのものの物（bookAnnotationsOf）を続けた並び
+func (o Options) entryAnnotationsOf(entry string) ([]json.RawMessage, error) {
 	list, err := o.annotationsOf(entry)
 	if err != nil {
 		return nil, err
 	}
-	notes, err := o.bookNotesOf(entry)
+	notes, err := o.bookAnnotationsOf(entry)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	bookNotes, err := o.Hub.AIBookNotes(nil)
+	bookAnnotations, err := o.Hub.AIBookAnnotations(nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -242,7 +242,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 			out = append(out, aiwire.AwaitingItem{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
 		}
 		// ブックかブックの外のバインダそのものの物
-		n := bookNotes[entry.ID]
+		n := bookAnnotations[entry.ID]
 		for _, a := range pick(n.Annotations, awaitAs) {
 			var id struct {
 				ID string `json:"id"`
@@ -269,7 +269,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		add(e, titles[i])
 	}
 	// アノテーションの付いたレコード（AI に見せる種類の物。題は一覧の題）
-	notes, err := o.Hub.recordNotesForAI(o.Hub.annotatedRecords())
+	notes, err := o.Hub.recordAnnotationsForAI(o.Hub.annotatedRecords())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -333,21 +333,21 @@ func (h *Hub) joinedOfSession(session string) string {
 	return h.sessionParticipantHeld(records, session)
 }
 
-// AIBookNotes は、ブック・ブックの外のバインダ（ids。nil なら全部）ごとに、そのもののアノテーションの AI に見せる並びと 1 行（engine.AIBookAnnotations）を返す。
+// AIBookAnnotations は、ブック・ブックの外のバインダ（ids。nil なら全部）ごとに、そのもののアノテーションの AI に見せる並びと 1 行（engine.AIBookAnnotations）を返す。
 // アノテーションの無い物と、ゴミ箱の中・読めない物・隠しページだけのバインダは入れない
-func (h *Hub) AIBookNotes(ids []string) (map[string]engine.AIHeldNotes, error) {
+func (h *Hub) AIBookAnnotations(ids []string) (map[string]engine.AIHeldAnnotations, error) {
 	h.mu.Lock()
 	items := []engine.BookAnnotated{}
 	if ids == nil {
-		ids = slices.Sorted(maps.Keys(h.bookNotes))
+		ids = slices.Sorted(maps.Keys(h.bookAnnotations))
 	}
 	for _, id := range ids {
-		if body, ok := h.bookNotes[id]; ok && !h.outOfSight(id) {
+		if body, ok := h.bookAnnotations[id]; ok && !h.outOfSight(id) {
 			items = append(items, engine.BookAnnotated{ID: id, Annotations: body})
 		}
 	}
 	h.mu.Unlock()
-	out := map[string]engine.AIHeldNotes{}
+	out := map[string]engine.AIHeldAnnotations{}
 	if len(items) == 0 {
 		return out, nil
 	}

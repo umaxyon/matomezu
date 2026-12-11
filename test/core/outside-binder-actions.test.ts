@@ -38,7 +38,7 @@ const worldOf = (library: Library, annotations: World["annotations"] = {}): Worl
   counters: {},
 })
 
-// バインダ n1（中は pages）を、ブック b1 の中に置いた世界と、書庫ホームの直下（ブックの外）に置いた世界
+// バインダ n1（中は pages）を、ブック b1 の中に置いた状態と、書庫ホームの直下（ブックの外）に置いた状態
 function both(pages: AnyPage[] = [slide("s1", "1"), slide("s2", "2"), slide("s3", "3")]) {
   const binder = testBinder("n1", "束", SLIDE, ...pages)
   return {

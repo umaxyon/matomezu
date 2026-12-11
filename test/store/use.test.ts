@@ -73,7 +73,7 @@ test("取り込んだ追加プラグインを use で足すと組み直し、作
   expect(perform("notes:rename", { page: "p1", title: "新" }, { book: "n1" })).toEqual({ ok: true, result: {} })
 })
 
-test("ビジターの窓の store は、use で組み直してもビジターのまま（行う者は窓で決まり、組み直しで利用者に戻らない）", () => {
+test("ビジターの窓の store は、use で組み直してもビジターのまま（アクターは窓で決まり、組み直しで利用者に戻らない）", () => {
   const instance = shown(
     createMatomezu({
       plugins: BUILTIN,

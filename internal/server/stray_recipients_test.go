@@ -25,7 +25,7 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	// レコードの伝言も同じ
 	onRecord := `[` + note("c3", "r1") + `,` + note("c4", "gone") + `]`
 	ticket := storage.RecordBody{Subject: "@matomezu/taskboard:ticket", Record: "t1", Body: json.RawMessage(onRecord)}
-	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}, RecordNotes: []storage.RecordBody{ticket}}); err != nil {
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}, RecordAnnotations: []storage.RecordBody{ticket}}); err != nil {
 		t.Fatal(err)
 	}
 	eng := testEngine(t)
@@ -50,7 +50,7 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	if got := fmt.Sprint(notes); !strings.Contains(got, `"id":"c3"`) || strings.Contains(got, `"id":"c4"`) {
 		t.Fatalf("stored on the record = %s", got)
 	}
-	if got := string(h.recordNotes[storage.RecordKey{Subject: ticket.Subject, Record: "t1"}]); strings.Contains(got, `"id":"c4"`) {
+	if got := string(h.recordAnnotations[storage.RecordKey{Subject: ticket.Subject, Record: "t1"}]); strings.Contains(got, `"id":"c4"`) {
 		t.Fatalf("held on the record = %s", got)
 	}
 }

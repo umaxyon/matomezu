@@ -287,7 +287,7 @@ test("隠した物は、元の並びで前に在った物のうち残る一番�
   expect(hiddenPutBack(unchanged, unchanged, hidden, new Set())).toBe(unchanged)
 })
 
-// 世界 world に、ブックが対象のアクション id を宛先 on（ブックか、ブックの外のバインダ）で行った後の書庫（行えなければ、その断り）
+// 状態 world に、ブックが対象のアクション id を宛先 on（ブックか、ブックの外のバインダ）で行った後の書庫（行えなければ、その断り）
 function bookAfter(world: World, on: string, id: string, args: unknown) {
   const done = performIn(world, id, args, { book: on }, ctxOf())
   return done.ok ? applied(world, done) : done

@@ -193,12 +193,12 @@ func (s *sqliteStorage) Apply(b Batch) error {
 				return err
 			}
 		}
-		for _, a := range b.RecordNotes {
+		for _, a := range b.RecordAnnotations {
 			if err := txPutRecordList(tx, a); err != nil {
 				return err
 			}
 		}
-		for _, a := range b.BookNotes {
+		for _, a := range b.BookAnnotations {
 			if err := txPutList(tx, "book_annotations", "book", a.Page, a.Body); err != nil {
 				return err
 			}

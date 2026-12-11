@@ -190,7 +190,7 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 }
 
 // 送り直している最中の先頭を捨てる頼みは、戻ったときに片付ける: 届いていれば知らせず、届かなければ（また届かなくても）頼みの理由で 1 度だけ知らせる。
-// 行列が外されていれば、続けて送らない。送り手がもう参加者でなければ知らせない
+// キューが外されていれば、続けて送らない。送り手がもう参加者でなければ知らせない
 func TestAHeldMessageDroppedWhileResendingIsSettledOnce(t *testing.T) {
 	t.Parallel()
 	as, _, a, b := pairedWorlds(t)

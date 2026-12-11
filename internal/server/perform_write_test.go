@@ -610,10 +610,10 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 	}
 	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"text":"hi"}}]`)
 	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
-	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
+	if err := store.Apply(storage.Batch{RecordAnnotations: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
 		t.Fatal(err)
 	}
-	hub.recordNotes[key] = note
+	hub.recordAnnotations[key] = note
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/taskboard:ticket-remove", `{}`, &engine.On{Record: "t1"}),
 	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
@@ -622,7 +622,7 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 	if all, _ := store.RecordAnnotations(); len(all) != 0 {
 		t.Fatalf("stored = %v", all)
 	}
-	if _, ok := hub.recordNotes[key]; ok {
+	if _, ok := hub.recordAnnotations[key]; ok {
 		t.Fatal("the hub still holds the annotations of the removed ticket")
 	}
 }
@@ -642,10 +642,10 @@ func TestReadRecordsShowsTheAnnotationsOfARecord(t *testing.T) {
 	}
 	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"text":"hi"}}]`)
 	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
-	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
+	if err := store.Apply(storage.Batch{RecordAnnotations: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
 		t.Fatal(err)
 	}
-	hub.recordNotes[key] = note
+	hub.recordAnnotations[key] = note
 	out, refusal, ok, err := hub.AIRecords(RecordsQuery{Kind: key.Subject, ID: "t1"})
 	if err != nil || !ok || refusal != "" {
 		t.Fatalf("read = %s, %q, %v, %v", out, refusal, ok, err)
@@ -682,22 +682,22 @@ func TestTalkAndExpiryReachTheNotesOfARecord(t *testing.T) {
 	}
 	note := json.RawMessage(`[{"id":"n1","annotation":"@matomezu/base:note","anchors":["t1"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","removeOnRead":false,"readAt":"2026-11-05T00:01:00.000Z"}}]`)
 	key := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
-	if err := store.Apply(storage.Batch{RecordNotes: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
+	if err := store.Apply(storage.Batch{RecordAnnotations: []storage.RecordBody{{Subject: key.Subject, Record: key.Record, Body: note}}}); err != nil {
 		t.Fatal(err)
 	}
-	hub.recordNotes[key] = note
+	hub.recordAnnotations[key] = note
 	talked := time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC)
 	if err := hub.Talked(talked, "r1"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(hub.recordNotes[key]), `"talkedAt":"2026-11-05T01:00:00.000Z"`) {
-		t.Fatalf("after talking = %s", hub.recordNotes[key])
+	if !strings.Contains(string(hub.recordAnnotations[key]), `"talkedAt":"2026-11-05T01:00:00.000Z"`) {
+		t.Fatalf("after talking = %s", hub.recordAnnotations[key])
 	}
 	if err := hub.Expire(talked.Add(30 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := hub.recordNotes[key]; ok {
-		t.Fatalf("after expiry = %s", hub.recordNotes[key])
+	if _, ok := hub.recordAnnotations[key]; ok {
+		t.Fatalf("after expiry = %s", hub.recordAnnotations[key])
 	}
 	if all, _ := store.RecordAnnotations(); len(all) != 0 {
 		t.Fatalf("stored = %v", all)

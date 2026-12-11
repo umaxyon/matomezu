@@ -118,13 +118,13 @@ func (h *Hub) putBookForTest(id string, body json.RawMessage, base int64) (versi
 	defer h.mu.Unlock()
 	version, conflict, err = h.replaceBookForTest(id, body, base)
 	if err == nil && !conflict {
-		// 置いた世界の読めない物を移す（窓には、移した行を知らせる）
+		// 置いた状態の読めない物を移す（窓には、移した行を知らせる）
 		h.settleLibrary(false)
 	}
 	return version, conflict, err
 }
 
-// resetForTest は、置き場所と世界を空にしてから books を置く（置き場所のブック・開いた時刻・アノテーション・レコード（郵便も）も消し、利用者の設定は settings に enabledPlugins の有効の並びを重ねた物にする。つないでいる窓と追加プラグインはそのまま。窓には知らせないので、テストは開き直す）
+// resetForTest は、置き場所と状態を空にしてから books を置く（置き場所のブック・開いた時刻・アノテーション・レコード（郵便も）も消し、利用者の設定は settings に enabledPlugins の有効の並びを重ねた物にする。つないでいる窓と追加プラグインはそのまま。窓には知らせないので、テストは開き直す）
 func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, settingsFor map[string]json.RawMessage, enabledPlugins []string) error {
 	ids := make([]string, len(books))
 	for i, body := range books {
@@ -367,7 +367,7 @@ func (h *Hub) replaceBookForTest(id string, body json.RawMessage, base int64) (v
 	return h.putWholeBookForTest(id, body, base, false)
 }
 
-// replaceBookQuietlyForTest は replaceBookForTest と同じに置き換えるが、窓に知らせず、触れた時刻も残さない（世界を空にして置き直す、テストの用意の入口が使う。h.mu を持って呼ぶ）
+// replaceBookQuietlyForTest は replaceBookForTest と同じに置き換えるが、窓に知らせず、触れた時刻も残さない（状態を空にして置き直す、テストの用意の入口が使う。h.mu を持って呼ぶ）
 func (h *Hub) replaceBookQuietlyForTest(id string, body json.RawMessage, base int64) (version int64, conflict bool, err error) {
 	return h.putWholeBookForTest(id, body, base, true)
 }

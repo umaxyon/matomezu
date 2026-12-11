@@ -23,7 +23,7 @@ type awaitedRef struct {
 	body   json.RawMessage
 }
 
-// wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI の行列に入れる（h.mu を持って呼ぶ）
+// wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI のキューに入れる（h.mu を持って呼ぶ）
 func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 	if len(awaited) == 0 {
 		return
@@ -98,9 +98,9 @@ func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 	for _, ref := range refs {
 		held := h.annotations[ref.page]
 		if ref.record != nil {
-			held = h.recordNotes[*ref.record]
+			held = h.recordAnnotations[*ref.record]
 		} else if ref.book != "" {
-			held = h.bookNotes[ref.book]
+			held = h.bookAnnotations[ref.book]
 		}
 		var list []json.RawMessage
 		if json.Unmarshal(held, &list) != nil {
