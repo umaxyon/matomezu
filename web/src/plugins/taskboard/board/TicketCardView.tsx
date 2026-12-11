@@ -41,7 +41,7 @@ export const TicketCardView = memo(function TicketCardView({
   size: CardSize
   shows: CardShows
   ticket: Ticket
-  label: string // 番号の見せ方（ストーリーがあれば S01#M-0001）
+  label: string // 番号の見せ方（ストーリーがあれば S01#P-0001）
   tags: readonly TagRecord[]
   assignees: readonly WorkroomRecord[]
 }) {

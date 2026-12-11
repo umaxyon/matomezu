@@ -71,7 +71,7 @@ export interface WorkRecordName {
   name: string
 }
 
-// 作業のレコードの名前を一続きにした題名（例「M-0177 名前」）
+// 作業のレコードの名前を一続きにした題名（例「P-0177 名前」）
 export const workRecordTitleOf = (name: WorkRecordName): string => `${name.label} ${name.name}`
 
 // 作業のレコード key を AI に呼ぶ名前（短く呼ぶ名前と名前。引けなければ id）
