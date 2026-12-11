@@ -29,7 +29,7 @@ export function AxesFields({
   const numbers = columns.filter(c => c.type === "number")
   const one = view === "pie" || view === "scatter"
   const choose = t("Choose")
-  const xTitle = view === "pie" ? t("Labels") : view === "scatter" ? t("X") : t("Category axis")
+  const xTitle = view === "pie" || view === "radar" ? t("Labels") : view === "scatter" ? t("X") : t("Category axis")
   const xChoices = view === "scatter" ? numbers : columns
   return (
     <div className={styles.axes}>
