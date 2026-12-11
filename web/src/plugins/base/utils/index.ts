@@ -3,6 +3,7 @@
 
 export { allowedItems } from "./allowed-items"
 export { AnchorsArg, lastAnchor } from "./anchors"
+export { clamp } from "./clamp"
 export { ColorSchema, colorPaint, isPaletteName } from "./color"
 export { DRAG_START, within } from "./drag"
 export { edgePanner, edgeScroll, NO_VIEW_AREA } from "./edge-pan"
