@@ -34,7 +34,13 @@ import {
   sheetTakesAnswers,
 } from "./sheet"
 
-export { FOLLOW_CONSULT_ASK, FOLLOW_CONSULT_SEEN } from "./consult"
+export {
+  type ConsultCopy,
+  consultCopyOf,
+  FOLLOW_CONSULT_ASK,
+  FOLLOW_CONSULT_SEEN,
+  NOT_CONSULT_ANNOTATION,
+} from "./consult"
 export { ANSWERING_BINDER, CONSULT_MARK, QUESTION_BY_AI } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
