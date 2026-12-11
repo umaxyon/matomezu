@@ -13,7 +13,6 @@ import {
 import { BODY_MAX } from "../../base"
 import {
   CommitTextField,
-  fillClass,
   Line,
   Problem,
   RichBody,
@@ -60,19 +59,17 @@ export function TreeRootFields({ page, disabled, refused }: PageSettingsPaneProp
   return (
     <>
       <CommitTextField label={t("Caption row")} value={root.caption} line onCommit={caption => write({ caption })} />
-      <Line label={t("Body row")}>
-        <div className={fillClass}>
-          <RichBody
-            id={bodyId}
-            label={t("Body row")}
-            rows={4}
-            maxLength={BODY_MAX}
-            value={body ?? saved}
-            onChange={setBody}
-            onBlur={() => commitBody(false)}
-            disabled={disabled}
-          />
-        </div>
+      <Line label={t("Body row")} fill>
+        <RichBody
+          id={bodyId}
+          label={t("Body row")}
+          rows={4}
+          maxLength={BODY_MAX}
+          value={body ?? saved}
+          onChange={setBody}
+          onBlur={() => commitBody(false)}
+          disabled={disabled}
+        />
       </Line>
       {bodyRefused !== NO_REFUSAL && <Problem>{bodyRefused}</Problem>}
       <Line label={t("Draw on paper row")}>
