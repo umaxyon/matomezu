@@ -1,5 +1,5 @@
 // 作例を写す（base の examples/example-copy.ts）: 作例を利用者の言語で組んだページを、中の id を振り直して、日付フォルダの末尾にブックの外のページとして置く。
-// 名前は作例の名前（重なれば番号を付ける）。無い作例は断る
+// 名前は作例の名前（重なれば番号を付ける）。無い作例は断る。描くのに使う作例（グラフの表）も、そのタイプのシステムフォルダの「サンプル」へ写し、写しを指す
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { HOME_ID, type Library } from "../../../web/src/core/folders"
@@ -7,6 +7,7 @@ import { perform } from "../../../web/src/core/perform"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { examplePage, examplesOf } from "../../../web/src/plugins/base/examples"
 import { DOCUMENTS } from "../../../web/src/plugins/base/library/system-folders"
+import { DATASETS } from "../../../web/src/plugins/page-types/data/dataset/dataset"
 import { CORE_CATALOG, libraryWith, NAMING, sequence } from "../../support"
 
 const COPY = "@matomezu/base:example-copy"
@@ -16,7 +17,12 @@ const act = perform as unknown as (
   action: string,
   args: object,
   c: object,
-) => { ok: boolean; next?: Library; result?: { page: string; folder: string }; reason?: string }
+) => {
+  ok: boolean
+  next?: Library
+  result?: { page: string; folder: string; drawsFrom?: { example: string; page: string; folder: string }[] }
+  reason?: string
+}
 const ctx = () => ({
   catalog: CORE_CATALOG,
   controlCenter: BUILTIN_CONTROL_CENTER,
@@ -81,4 +87,42 @@ test("バインダにまとまるタイプの作例は、そのページだけ�
   const binder = done.next!.folders[entry!.id] as unknown as { pageType: string; lineup: { id: string }[] }
   expect(binder.pageType).toBe("@matomezu/slide-page:slide")
   expect(binder.lineup.map(p => p.id)).toEqual([page])
+})
+
+// ドキュメントの書庫に、データセットのフォルダ（id は sets）を足した書庫
+function withDatasets(): Library {
+  const base = withDocuments()
+  const home = base.folders[HOME_ID]!
+  return {
+    ...base,
+    folders: {
+      ...base.folders,
+      sets: { folderRole: "folder", id: "sets", systemFolder: DATASETS.id, lineup: [] },
+      [HOME_ID]: { ...home, lineup: [...home.lineup, { kind: "folder", id: "sets" }] },
+    },
+  } as Library
+}
+
+type Chart = { item: string; props: { dataset: string; x?: string; series: { column: string }[] } }
+type Table = { columns: { id: string }[] }
+
+test("グラフのある作例を写すと、表の作例もデータセットのフォルダの「サンプル」へ写り、写したグラフは写した表とその列を指す。2 度目は同じ「サンプル」に置く", () => {
+  const first = act(withDatasets(), COPY, { example: "@matomezu/drawing:compare-options" }, ctx())
+  expect(first).toMatchObject({ ok: true })
+  const [set] = first.result!.drawsFrom!
+  expect(set?.example).toBe("@matomezu/data:option-scores")
+  const samples = first.next!.folders[set!.folder] as unknown as { title?: string; lineup: { id: string }[] }
+  expect(samples.title).toBe("サンプル")
+  expect((first.next!.folders.sets as unknown as { lineup: { id: string }[] }).lineup[0]?.id).toBe(set!.folder)
+  expect(samples.lineup.map(r => r.id)).toEqual([set!.page])
+  const made = first.next!.pages[first.result!.page] as unknown as { items: Chart[] }
+  const chart = made.items.find(i => i.item === "@matomezu/data:shape-data")!
+  expect(chart.props.dataset).toBe(set!.page)
+  const table = (first.next!.pages[set!.page] as unknown as { table: Table }).table
+  const columns = new Set(table.columns.map(c => c.id))
+  expect([chart.props.x!, ...chart.props.series.map(s => s.column)].every(c => columns.has(c))).toBe(true)
+  const second = act(first.next!, COPY, { example: "@matomezu/drawing:compare-options" }, ctx())
+  const again = second.result!.drawsFrom![0]!
+  expect(again.folder).toBe(set!.folder)
+  expect((second.next!.pages[again.page] as unknown as { title: string }).title).toBe("案の評価 2")
 })

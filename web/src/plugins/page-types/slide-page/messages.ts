@@ -39,4 +39,13 @@ export const SLIDE_PAGE_MESSAGES = defineMessages({
     en: "Whether the slide goes on the printed sheets. If filled: only when something is on the slide",
     ja: "スライドを印刷に出すか。「中身があれば」は、何か載っているスライドだけ出す",
   },
+  // 作例（表紙）
+  Cover: { en: "Cover", ja: "表紙" },
+  "To open a set of slides with its title": {
+    en: "To open a set of slides with its title",
+    ja: "スライドの始めに、題を見せるとき",
+  },
+  "Change how we take inquiries": { en: "Change how we take inquiries", ja: "問い合わせの受け方を変える" },
+  "Support team meeting": { en: "Support team meeting", ja: "サポートチームの例会" },
+  "December 18, 2026": { en: "December 18, 2026", ja: "2026 年 12 月 18 日" },
 })
