@@ -1,0 +1,29 @@
+// ワークルームを書くアクションが受ける引数の部品（名前・鳥・配色・新しいワークルーム・外す参加者）と、外す参加者の確かめ
+import { z } from "zod"
+import type { ActionContext } from "../../../core/def/action"
+import { idRef } from "../../../core/id-ref"
+import { BIRD_IDS } from "../birds"
+import { BIRD_PALETTE_IDS } from "../birds/colors"
+import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { PARTICIPANT } from "./participant-subject"
+import { WORKROOM_NAME_MAX } from "./workroom"
+
+export const BIRD_ARGS = { bird: z.enum(BIRD_IDS), palette: z.enum(BIRD_PALETTE_IDS).optional() }
+export const NAME = z.string().trim().min(1).max(WORKROOM_NAME_MAX)
+
+export const NEW_WORKROOM = z.strictObject({ name: NAME, ...BIRD_ARGS })
+// 外す参加者の id（いる参加者を外して入れる・消すとき。渡した参加者がそのワークルームにいるときだけ外す）
+export const OCCUPANT = idRef(z.string().min(1)).optional()
+
+// ワークルーム room に入っている参加者のうち、外す参加者 occupant だけなら、外す id の並びを返す（誰もいなければ空。別の参加者がいれば null）
+export const leaving = (
+  ctx: Pick<ActionContext, "keys">,
+  room: string,
+  occupant: string | undefined,
+): string[] | null => {
+  const inRoom = indexKeyRowsIn(ctx, PARTICIPANT.id)
+    .filter(p => p.keys.workroom === room)
+    .map(p => p.id)
+  if (inRoom.length === 0) return []
+  return occupant !== undefined && inRoom.length === 1 && inRoom[0] === occupant ? [occupant] : null
+}
