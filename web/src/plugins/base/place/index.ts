@@ -56,7 +56,7 @@ export {
   unpinPage,
 } from "./items"
 export { endOwners, passes, segmentThroughRect } from "./passes"
-export type { Figure, PortArea, Ports, Stretch } from "./placed"
+export type { Figure, FigureArea, PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
   NEST_PADDING,

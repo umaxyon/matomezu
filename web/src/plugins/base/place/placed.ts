@@ -39,6 +39,13 @@ export interface Figure {
 export interface PortArea extends Rect {
   midpoints?: boolean
   ancestors?: readonly string[] // この形を中に持つ形の id（親から順に。つなぐものは、端の形の先祖を避けない）
+  // 絵と字を分けて持つ形（定義の figureOf）の、絵のつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
+  figure?: FigureArea
+}
+
+// 絵のつながる範囲: 絵のつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
+export interface FigureArea extends Rect {
+  midpoints?: boolean
 }
 
 declare module "../../../core/catalog" {
@@ -178,19 +185,35 @@ export function portAreasOf(
   const areas = new Map<string, PortArea>()
   for (const [id, r] of rects) {
     const item = items.get(id)
-    const ports = item ? portsOf(catalog, item) : undefined
-    const inset = ports?.outline ? outlinePortInset(ports.outline({ w: r.w, h: r.h })) : undefined
+    const figure = item ? figureOfItem(catalog, item) : undefined
     const ancestors = ancestorsOf(id)
     areas.set(id, {
-      x: r.x + (inset?.left ?? 0),
-      y: r.y + (inset?.top ?? 0),
-      w: Math.max(1, r.w - (inset ? inset.left + inset.right : 0)),
-      h: Math.max(1, r.h - (inset ? inset.top + inset.bottom : 0)),
-      midpoints: ports?.midpoints ?? false,
+      ...portArea(r, item ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
+      ...(figure
+        ? { figure: portArea({ ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y }, figure.ports) }
+        : {}),
     })
   }
   return areas
+}
+
+// 四角 r（紙の座標）を、つなぎ口 ports で縮めたつながる範囲
+function portArea(r: Rect, ports: Ports | undefined): FigureArea {
+  const inset = ports?.outline ? outlinePortInset(ports.outline({ w: r.w, h: r.h })) : undefined
+  return {
+    x: r.x + (inset?.left ?? 0),
+    y: r.y + (inset?.top ?? 0),
+    w: Math.max(1, r.w - (inset ? inset.left + inset.right : 0)),
+    h: Math.max(1, r.h - (inset ? inset.top + inset.bottom : 0)),
+    midpoints: ports?.midpoints ?? false,
+  }
+}
+
+// 置いた形 item の絵（形の定義の figureOf。絵と字を分けて持たない形は undefined）
+function figureOfItem(catalog: CoreCatalog, item: PlacedShape): Figure | undefined {
+  const def = shapeDefOf(catalog, item.item)
+  return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : undefined
 }
 
 // ページの、2 つの形の組の間隔の下限: base に、つなぐものの定義の間隔（gaps）を順に重ねる

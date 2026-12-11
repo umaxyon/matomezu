@@ -5,7 +5,7 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea } from "../../base"
 import { captionBox, captionLabel } from "./caption"
 import { type Head, headDraw } from "./heads"
-import { BEND_MARGIN, type PlacedLine } from "./placed"
+import { BEND_MARGIN, endAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route } from "./route"
 import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
@@ -72,8 +72,8 @@ function painted(points: Point[], start: Head | undefined, end: Head | undefined
 // 2 つの形を結ぶ線の道筋を決める入力（ほかの形は、道筋に関わりうるものだけ）。rects は形のつながる範囲（辺の真ん中だけにつなぐ形は、端を頂点に限る）。
 // 両端の形の四角が無い線と、自分に戻る線は null
 export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>, elbow: boolean): RouteInput | null {
-  const a = rects.get(l.from)
-  const b = rects.get(l.to)
+  const a = endAreaOf(rects, l.from)
+  const b = endAreaOf(rects, l.to)
   if (!a || !b || l.from === l.to) return null
   const own = endOwners([l.from, l.to], rects)
   const input = {
@@ -170,7 +170,7 @@ export function drawLines(
   }
   const loops = new Map<string, number>()
   for (const l of lines) {
-    const r = rects.get(l.from)
+    const r = endAreaOf(rects, l.from)
     if (!r || l.from !== l.to) continue
     const index = loops.get(l.from) ?? 0
     loops.set(l.from, index + 1)

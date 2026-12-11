@@ -6,7 +6,7 @@ import { LINE_CONNECT, LINE_RECONNECT, LINE_UPDATE } from "./actions"
 import { drawnLineProps, loopEndsNear, nearestEnd } from "./connect"
 import { kit } from "./kit"
 import { elbowAt, LINE_EDIT_DIALOG } from "./line"
-import { linesOf } from "./placed"
+import { endAreaOf, linesOf } from "./placed"
 import type { Side } from "./route-shape"
 
 // 形 from の side の辺の〇から引き、形 to の上の at（表示領域の左上からの画面の座標）で離したときに線を引く（connect.ts の drawnLineProps の端と矢印）。
@@ -54,7 +54,7 @@ export const LINE_RECONNECT_DROP = kit.defineCommand({
     const drop = ctx.toPaper(args.at)
     if (!line || drop === NO_PAPER) return
     const rects = portAreasOf(ctx.catalog, page)
-    const to = rects.get(args.item)
+    const to = endAreaOf(rects, args.item)
     const other = args.end === "from" ? line.to : line.from
     if (!to) return
     const props =

@@ -7,6 +7,13 @@ import { route } from "./route"
 
 export type PlacedLine = PlacedOf<typeof LINE.id>
 
+// 線の端が形 id のどこにつながるか: 形のつながる範囲。絵と字を分けて持つ形（base の figureOf）は絵のつながる範囲
+export function endAreaOf(areas: ReadonlyMap<string, PortArea>, id: string): PortArea | undefined {
+  const a = areas.get(id)
+  if (!a?.figure) return a
+  return { ...a.figure, ...(a.ancestors ? { ancestors: a.ancestors } : {}) }
+}
+
 // ページの線
 export const linesOf = (page: ItemPage): PlacedLine[] =>
   connectorsOf(page).filter((i): i is PlacedLine => i.item === kit.name("connector-line"))
@@ -50,8 +57,8 @@ export function tidyLines<L extends LineLike>(
   elbow: boolean,
 ): L[] {
   return lines.flatMap(l => {
-    const a = rects.get(l.from)
-    const b = rects.get(l.to)
+    const a = endAreaOf(rects, l.from)
+    const b = endAreaOf(rects, l.to)
     if (!a || !b) return []
     if (!l.props.via) return [l]
     const { exitAt, enterAt, via } = l.props
