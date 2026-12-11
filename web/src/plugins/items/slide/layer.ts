@@ -3,6 +3,8 @@
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
 import {
   CANNOT_RESIZE,
+  figureResizable,
+  NO_FIGURE,
   NO_SIZE,
   placedSize,
   slideFigureOf,
@@ -213,7 +215,8 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
         stretch: stretchOf(catalog, current.item),
         scaled: current.scale !== undefined,
-        figure: slideFigureOf(catalog, current),
+        // 絵の大きさを変えられる形だけ、絵の角のつまみを出す
+        figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
       }
     : null
 }

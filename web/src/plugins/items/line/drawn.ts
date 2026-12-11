@@ -5,7 +5,7 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea } from "../../base"
 import { captionBox, captionLabel } from "./caption"
 import { type Head, headDraw } from "./heads"
-import { areaOn, BEND_MARGIN, type EndOn, endOnProps, lineEndAreaOf, type PlacedLine } from "./placed"
+import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
@@ -51,7 +51,7 @@ export interface DrawOptions {
 // 線ごとの道筋の覚え（描く側が持つ）。rects は前に描いた形のつながる範囲（JSON）。それが同じなら、線の項目が同じ線は道筋の入力も作り直さない
 export interface LineCache {
   rects: string
-  lines: Map<string, { line: string; key: string; input: RouteInput; route: Route }>
+  lines: Map<string, { line: string; key: string; input: RouteInput; route: Route; on: EndOns }>
 }
 export const newLineCache = (): LineCache => ({ rects: "", lines: new Map() })
 
@@ -82,35 +82,41 @@ export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>
   return resolvedEnds(l, rects, elbow)?.input ?? null
 }
 
-// 線 l の道筋の入力と、両端のつながる所（exitOn・enterOn。絵を持たない形の端は無し）: 書いたつながる所か、書いていなければ絵。
-// 自動の端（つながる所も固定の位置も書いていない、絵を持つ形の端）は、絵につないで引いた道筋がその形の下の辺から出入りするなら、全体につなぐ
+// 線 l の道筋の入力と、両端のつながる所（絵を持たない形の端は無し）: 書いたつながる所か、書いていなければ絵。
+// 自動の端（つながる所も固定の位置も書いていない、絵を持つ形の端）は、絵につないで routeOf で引いた道筋がその形の下の辺から出入りするなら、全体につなぐ。
+// routeOf は描くときと同じ引き方を渡す（前に描いた辺に留まるなど）。引いた道筋をそのまま使えるなら route に返す（全体につなぎ直したら null）
 function resolvedEnds(
   l: PlacedLine,
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
-): { input: RouteInput; exitOn: EndOn | undefined; enterOn: EndOn | undefined } | null {
+  routeOf: (input: RouteInput) => Route = fewestRoute,
+): { input: RouteInput; route: Route | null; on: EndOns } | null {
   const a = lineEndAreaOf(rects, l, "from")
   const b = lineEndAreaOf(rects, l, "to")
   if (!a || !b || l.from === l.to) return null
-  const onOf = (id: string, on: EndOn | undefined) => (rects.get(id)?.figure ? (on ?? "figure") : undefined)
-  const exitOn = onOf(l.from, l.props.exitOn)
-  const enterOn = onOf(l.to, l.props.enterOn)
+  const exit = writtenOn(rects, l.from, l.props.exitOn)
+  const enter = writtenOn(rects, l.to, l.props.enterOn)
   const input = inputOf(l, rects, elbow, a, b)
-  const autoExit = exitOn !== undefined && l.props.exitOn === undefined && l.props.exitAt === undefined
-  const autoEnter = enterOn !== undefined && l.props.enterOn === undefined && l.props.enterAt === undefined
-  if (!autoExit && !autoEnter) return { input, exitOn, enterOn }
-  const pts = fewestRoute(input).points
+  const autoExit = exit !== undefined && l.props.exitOn === undefined && l.props.exitAt === undefined
+  const autoEnter = enter !== undefined && l.props.enterOn === undefined && l.props.enterAt === undefined
+  if (!autoExit && !autoEnter) return { input, route: null, on: { exit, enter } }
+  const route = routeOf(input)
+  const pts = route.points
   const fromBelow = autoExit && sideAt(a, pts[0] as Point) === "b"
   const toBelow = autoEnter && sideAt(b, pts[pts.length - 1] as Point) === "b"
-  if (!fromBelow && !toBelow) return { input, exitOn, enterOn }
+  if (!fromBelow && !toBelow) return { input, route, on: { exit, enter } }
   const wa = fromBelow ? (areaOn(rects, l.from, "whole") as PortArea) : a
   const wb = toBelow ? (areaOn(rects, l.to, "whole") as PortArea) : b
   return {
     input: inputOf(l, rects, elbow, wa, wb),
-    exitOn: fromBelow ? "whole" : exitOn,
-    enterOn: toBelow ? "whole" : enterOn,
+    route: null,
+    on: { exit: fromBelow ? "whole" : exit, enter: toBelow ? "whole" : enter },
   }
 }
+
+// 形 id の端に書いたつながる所 on（書いていなければ絵）。絵を持たない形は無し
+const writtenOn = (rects: ReadonlyMap<string, PortArea>, id: string, on: EndOn | undefined): EndOn | undefined =>
+  holdsFigure(rects, id) ? (on ?? "figure") : undefined
 
 // 線 l を、範囲 a から b へ引く道筋の入力
 function inputOf(
@@ -145,17 +151,17 @@ export function alignedEndsOf(
   elbow: boolean,
   lines: readonly PlacedLine[] = [l],
 ): { exitAt: number; enterAt: number; exitOn?: EndOn; enterOn?: EndOn } | null {
-  const ends = resolvedEnds(l, rects, elbow)
-  const pts = drawLines(
+  const drawn = drawLines(
     lines.map(x => (x.id === l.id ? l : x)),
     rects,
     elbow,
-  ).find(d => d.id === l.id)?.points
-  if (!ends || !pts) return null
-  // 置いた端の位置は、描いた範囲のふちの割合なので、描いた所も書く
-  return isAligned(ends.input, pts)
-    ? null
-    : { ...alignedEnds(ends.input, pts), ...endOnProps(ends.exitOn, ends.enterOn) }
+  ).find(d => d.id === l.id)
+  if (!drawn) return null
+  // 描いた所（絵か全体）で道筋の入力を作り、置いた端の位置はそのふちの割合なので、描いた所も書く
+  const on = endOnProps(drawn.on.exit, drawn.on.enter)
+  const ends = resolvedEnds({ ...l, props: { ...l.props, ...on } }, rects, elbow)
+  if (!ends) return null
+  return isAligned(ends.input, drawn.points) ? null : { ...alignedEnds(ends.input, drawn.points), ...on }
 }
 
 // ページの線を描く形にする。rects は形のつながる範囲（紙の座標。portAreasOf）、elbow はページの既定が折れ線か。両端の形の四角が無い線は描かない
@@ -173,6 +179,7 @@ export function drawLines(
   // 辺の真ん中だけにつなぐ形から出る線の頂点（spread.ts）
   const split = splitVertices(lines, rects)
   const routed: Routed[] = []
+  const ons = new Map<string, EndOns>() // 線ごとの、両端を描いた所（resolvedEnds）
   const cache = options.cache
   const rectsKey = cache ? JSON.stringify([...rects]) : ""
   const sameRects = cache?.rects === rectsKey
@@ -186,41 +193,49 @@ export function drawLines(
     // 形の範囲も線の項目も前と同じなら、道筋の入力も同じ
     if (sameRects && hit?.line === line) {
       routed.push({ line: l, input: hit.input, route: hit.route })
+      ons.set(l.id, hit.on)
       continue
     }
-    const found = routeInputOf(l, rects, elbow)
+    // 辺の真ん中だけにつなぐ形から出る線は、始点を分けた頂点に置く
+    const withVertex = (input: RouteInput): RouteInput =>
+      v && input.exitAt == null ? { ...input, exitAt: perimeterAt(input.a, vertexAt(input.a, v)) } : input
+    // 留まる辺が無ければ、折れ目の一番少ない形
+    const drawRoute = (base: RouteInput): Route => {
+      const r = memory ? route({ ...base, memory }) : fewestRoute(base)
+      if (!memory || !loose) return r
+      const best = fewestRoute(base)
+      return r.bends - best.bends >= LOOSEN_BENDS ? best : r
+    }
+    // 自動の端を絵か全体か決めるのも、描くのと同じ引き方で
+    const found = resolvedEnds(l, rects, elbow, input => drawRoute(withVertex(input)))
     if (!found) {
       cache?.lines.delete(l.id)
       continue
     }
-    const base = v && found.exitAt == null ? { ...found, exitAt: perimeterAt(found.a, vertexAt(found.a, v)) } : found
+    const base = withVertex(found.input)
+    ons.set(l.id, found.on)
     const key = JSON.stringify([base, memory, loose])
     if (hit?.key === key) {
-      cache?.lines.set(l.id, { ...hit, line, input: base })
+      cache?.lines.set(l.id, { ...hit, line, input: base, on: found.on })
       routed.push({ line: l, input: base, route: hit.route })
       continue
     }
-    // 留まる辺が無ければ、折れ目の一番少ない形
-    let r = memory ? route({ ...base, memory }) : fewestRoute(base)
-    if (memory && loose) {
-      const best = fewestRoute(base)
-      if (r.bends - best.bends >= LOOSEN_BENDS) r = best
-    }
-    cache?.lines.set(l.id, { line, key, input: base, route: r })
+    const r = found.route ?? drawRoute(base)
+    cache?.lines.set(l.id, { line, key, input: base, route: r, on: found.on })
     routed.push({ line: l, input: base, route: r })
   }
   // 同じ形の同じ所に入る線を散らす（spread.ts）
   separateEnds(routed)
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
   keepApart(routed)
-  for (const { line, input, route: r } of routed) {
+  for (const { line, route: r } of routed) {
     geos.set(line.id, {
       points: r.points,
       shape: r.shape,
       segments: r.segments,
       ends: r.ends,
       memory: r.memory,
-      on: { exit: onOfArea(rects, line.from, input.a), enter: onOfArea(rects, line.to, input.b) },
+      on: ons.get(line.id) ?? { exit: undefined, enter: undefined },
     })
   }
   const loops = new Map<string, number>()
@@ -238,7 +253,8 @@ export function drawLines(
         return g ? [g.points] : []
       })
     const loop = selfLoop(r, others([l.from]), index, drawn, at)
-    const on = onOfArea(rects, l.from, r)
+    // 自分に戻る線は、両端とも始点に書いた方（line-connect・line-update が両端の違う線を断る）
+    const on = writtenOn(rects, l.from, l.props.exitOn)
     geos.set(l.id, {
       points: loop.points,
       shape: null,
@@ -269,13 +285,6 @@ export function drawLines(
       },
     ]
   })
-}
-
-// 形 id の範囲 area が、絵か形の全体か（絵を持たない形は無し）
-function onOfArea(rects: ReadonlyMap<string, PortArea>, id: string, area: PortArea): EndOn | undefined {
-  const whole = rects.get(id)
-  if (!whole?.figure) return undefined
-  return area.y === whole.y && area.h === whole.h ? "whole" : "figure"
 }
 
 // ページの線を描いたときの外枠（線の点の並びとキャプションの札。紙の座標）。描く線が無ければ null。

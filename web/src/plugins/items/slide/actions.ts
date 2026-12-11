@@ -16,6 +16,7 @@ import {
 import { slideScaledOf } from "../../../plugin-api/builtin"
 import {
   CANNOT_RESIZE,
+  figureResizable,
   itemPropsArgsShape,
   NO_FIGURE,
   NO_SIZE,
@@ -302,7 +303,11 @@ export const SLIDE_RESIZE = kit.defineAction({
     const figured = args.figureW !== undefined || args.figureH !== undefined
     if (args.w === undefined && args.h === undefined && !figured) return refused("give w or h")
     const target = shapes(page).find(s => s.id === args.item) as PlacedShape | undefined
-    if (figured && target && slideFigureOf(ctx.catalog, target) === NO_FIGURE)
+    if (
+      figured &&
+      target &&
+      (slideFigureOf(ctx.catalog, target) === NO_FIGURE || !figureResizable(ctx.catalog, target))
+    )
       return refused(`${target.item} has no picture whose size can change: give w and h`)
     const next = change(ctx.catalog, page, args.item, was => {
       const s = figured ? figureArgs(ctx.catalog, was as PlacedShape, args) : was

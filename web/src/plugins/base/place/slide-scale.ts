@@ -4,16 +4,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { PlacedShape } from "../../../core/placed"
-import {
-  figureResizable,
-  NO_FIGURE,
-  NO_SHAPE_DEF,
-  NO_SIZE,
-  placedSize,
-  shapeDefOf,
-  shapeFigureOf,
-  stretchOf,
-} from "./placed"
+import { NO_FIGURE, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, shapeFigureOf, stretchOf } from "./placed"
 import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy } from "./size"
 
 const round = (n: number, by = 100): number => Math.round(n * by) / by
@@ -82,11 +73,10 @@ export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean
   return now.outer.w + 0.01 < min.w || now.outer.h + 0.01 < min.h
 }
 
-// slide の、絵と字を分けて持つ形 shape の、拡大率をかけた絵の四角（枠の左上から）。絵の大きさを変えられない形は NO_FIGURE
+// slide の、絵と字を分けて持つ形 shape の、拡大率をかけた絵の四角（枠の左上から）。絵を持たない形は NO_FIGURE
 export function slideFigureOf(catalog: CoreCatalog, shape: PlacedShape): Rect | typeof NO_FIGURE {
-  const inner = innerOf(shape)
-  const figure = shapeFigureOf(catalog, inner)
-  if (figure === NO_FIGURE || !figureResizable(catalog, inner)) return NO_FIGURE
+  const figure = shapeFigureOf(catalog, innerOf(shape))
+  if (figure === NO_FIGURE) return NO_FIGURE
   const scale = shape.scale ?? 1
   const r = figure.rect
   return { x: r.x * scale, y: r.y * scale, w: r.w * scale, h: r.h * scale }

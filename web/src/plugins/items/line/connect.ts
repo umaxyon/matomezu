@@ -8,7 +8,7 @@ import type { PortArea } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
-import { areaOn, canConnect, dropOn, type EndOn, endOnProps, linesOf, type PlacedLine } from "./placed"
+import { areaOn, canConnect, dropOn, type EndOn, endOnProps, holdsFigure, linesOf, type PlacedLine } from "./placed"
 import { perimeterAt, vertexAt } from "./route-ends"
 import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
@@ -89,7 +89,7 @@ export function drawnLineProps(
   to: string,
   drop: Point,
 ): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; endHead: Head } | null {
-  const exitOn = rects.get(from)?.figure ? "figure" : undefined
+  const exitOn = holdsFigure(rects, from) ? "figure" : undefined
   const enterOn = dropOn(rects, to, drop)
   const a = areaOn(rects, from, exitOn)
   const b = areaOn(rects, to, enterOn)
