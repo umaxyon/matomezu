@@ -1,12 +1,11 @@
 // データセット: 表（列と行）を持つページのタイプとそのプレゼンテーション、データセットのフォルダ（システムフォルダ）と、表を表計算のように打つ格子のコマンド・キー
-export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
+
 export {
   DATASET_CONTEXT,
   type DATASET_ROW_ADD_ABOVE,
   type DATASET_ROW_ADD_BELOW,
   DATASET_ROW_CONTEXT,
   type DATASET_ROW_REMOVE,
-  DATASET_SHEET,
   type DATASET_SHEET_CANCEL,
   type DATASET_SHEET_CLEAR,
   DATASET_SHEET_COMMANDS,
@@ -26,4 +25,6 @@ export {
   type DATASET_SHEET_SETTLE,
   type DATASET_SHEET_TYPE,
   type DATASET_SHEET_UP,
-} from "./sheet"
+} from "./commands"
+export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
+export { DATASET_SHEET } from "./sheet"
