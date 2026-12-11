@@ -17,20 +17,7 @@ type Locks struct {
 
 // watched は、どこかの窓で利用者が直している物（ページかブックの id → その中の物の id。無ければ nil。h.mu を持って呼ぶ）
 func (h *Hub) watched() map[string][]string {
-	var all map[string][]string
-	for _, c := range h.clients {
-		for within, ids := range c.editLocks {
-			if all == nil {
-				all = map[string][]string{}
-			}
-			for _, id := range ids {
-				if !slices.Contains(all[within], id) {
-					all[within] = append(all[within], id)
-				}
-			}
-		}
-	}
-	return all
+	return h.watchedOf(func(c *client) map[string][]string { return c.editLocks })
 }
 
 // watchedRecords は、どこかの窓で利用者が直しているレコード（対象の種類の id → レコードの id。無ければ nil。h.mu を持って呼ぶ）

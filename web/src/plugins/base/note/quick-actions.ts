@@ -1,6 +1,8 @@
 // ワンタッチ操作: レコードの種類が、そのレコードの伝言のスタンド（鳥の道具で開く）に出すボタンを名乗る、拡張ポイントに書き足したメソッド（base は並べて押すだけで、ボタンの中身を知らない）。
 // 管理者経由のスタンドのタブのボタンは、押すと文言を文にした伝言を管理者に付ける。個別指示のタブのボタンは、押すとそのアクションを利用者として行う
 // （送り先によらない物と、選んだワークルームへの物）。押せるかは base が認可で問い、押せない物は理由を添えて薄く出す
+
+import type { ActionId } from "../../../core/catalog"
 import type { MessageKey } from "../../../core/i18n/messages"
 import type { RecordReader } from "../../../core/record-source"
 
@@ -11,7 +13,7 @@ declare module "../../../core/catalog" {
     // レコード record の伝言のスタンドのワンタッチ操作。read はレコードの読み口で、読めるのは quickActionsReads に書いた種類だけ
     quickActions?(record: unknown, read: RecordReader): QuickActions
     // quickActions が読む種類
-    quickActionsReads?: readonly string[]
+    quickActionsReads?: readonly SubjectId[]
   }
 }
 
@@ -34,7 +36,7 @@ interface QuickNote {
 // refused（その種類が知る理由。認可で断られる物は base が問う）があれば、押せずにその理由を出す
 export type QuickPerform = {
   label: MessageKey
-  action: string
+  action: ActionId
   refused?: MessageKey
 } & ({ args: unknown } | { choose: QuickChoose })
 

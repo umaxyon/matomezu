@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 作業中のまま 12 分動かない AI は停滞し、窓に様子を知らせ、その AI に 1 度だけ知らせる。ツールを使って動いたら停滞が解け、また止まればまた知らせる
@@ -160,7 +159,7 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	use := contextUse{Used: 5, AIScale: 10}
+	use := aiwire.ContextUse{Used: 5, AIScale: 10}
 	t0 := time.Now()
 	if err := hub.HeardContextUse("SA", aiProgram{}, use, t0); err != nil {
 		t.Fatal(err)
@@ -231,7 +230,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	lines()
 	ended := func(head string, only int) string {
 		t.Helper()
-		if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: only}, Head: head}); err != nil {
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, aiwire.TurnBranch{Branch: "feat/x", Only: only, Head: head}); err != nil {
 			t.Fatal(err)
 		}
 		return lines()
@@ -329,7 +328,7 @@ func TestGoOnNudgeIsGivenOncePerWork(t *testing.T) {
 	add("次")
 	branch := func() string {
 		t.Helper()
-		if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: 1}, Head: "h1"}); err != nil {
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, aiwire.TurnBranch{Branch: "feat/x", Only: 1, Head: "h1"}); err != nil {
 			t.Fatal(err)
 		}
 		return lines()

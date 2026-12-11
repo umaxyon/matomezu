@@ -22,7 +22,7 @@ declare module "../../../core/catalog" {
     // read はレコードの読み口で、読めるのは workClosedReads に書いた種類だけ（ほかは none と空）
     workClosed?(record: unknown, read: RecordReader): boolean
     // workClosed が読む種類
-    workClosedReads?: readonly string[]
+    workClosedReads?: readonly SubjectId[]
     // このレコードの before（作ったなら none）から after（消したなら removed）への変わりで、短く呼ぶ名前（workRecordName の label）が
     // 変わり得る作業のレコード（reads の形。変わり得なければ空）。作業のレコードの種類自身と workRecordNameReads の種類のうち、変わると短く呼ぶ名前が変わる種類が書く。
     // 返した作業のレコードのワーカーブックの名前を、今の短く呼ぶ名前に直す（名前を引くのに読む物は、変わったこのレコード自身と、作業のレコードの種類の workRecordNameReads の種類を base が読む）

@@ -354,7 +354,7 @@ function userSettingSteps(
     })),
     fixed: known.map(id => ({
       from: { source: "controlCenter", id: center.id, field: "fixedUserSettings", setting: id },
-      value: center.fixedUserSettings?.includes(id) ? false : null,
+      value: (center.fixedUserSettings as readonly string[] | undefined)?.includes(id) ? false : null,
     })),
   }
 }

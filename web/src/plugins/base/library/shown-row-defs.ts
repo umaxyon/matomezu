@@ -5,6 +5,7 @@
 // ただし書庫のエントリを指す行（entry）は、その物の行として描き、開くとその物を開き、右クリックでその物のメニューを出す。
 // AI の read_folder には出さない（レコードは read_records で読む）
 
+import type { CommandId, SubjectId } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { Naming } from "../../../core/entry-titles"
 import { problem } from "../../../core/errors"
@@ -38,10 +39,10 @@ interface ShownRowsFrom {
 // 映す行の名乗り: reads は読むレコードの種類（読まなければ書かない）、rowsOf は並べる行（並べる順。titled が NOT_TITLED なら名前は NO_ROW_TITLE でよい）、
 // open は行を開くスクリーンから呼ぶコマンド、remove は行を消すスクリーンから呼ぶコマンド（どちらも無ければ、その操作は無い）。どちらのコマンドも引数 { record: 行の id } を受ける
 export interface ShownRowsDef {
-  reads?: string
+  reads?: SubjectId
   rowsOf(from: ShownRowsFrom): readonly ShownRow[]
-  open?: string
-  remove?: string
+  open?: CommandId
+  remove?: CommandId
 }
 
 // 映す行 1 つ: 名前で描く行か、書庫のエントリを指す行

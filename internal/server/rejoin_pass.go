@@ -14,9 +14,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// acceptAction は、要求中の参加者をワークルームに受け入れるアクション（開発用だけなので、役を通さずに名指す）
-const acceptAction = "@matomezu/base:participant-accept"
-
 // rejoinPasses は、ワークルームの名前 → 前もって承認した入り直しの link（join の link）。1 回使えば消える。常駐のメモリにだけ持つ
 type rejoinPasses struct {
 	mu    sync.Mutex
@@ -59,18 +56,24 @@ func (p *rejoinPasses) takePass(room, link string) bool {
 	return true
 }
 
-// joinByPass は、前もって承認した入り直しの link で、今あるワークルーム roomID の続きを頼んだ join を、参加者を作るのと受け入れるのを 1 つのバルクで、利用者として行う。
-// occupant はワークルームにいる生きていない参加者（いれば受け入れで外す）。承認が無い・合わない・ワークルームが無いときは ok が false（参加の要求として、利用者が画面で受け入れる）。
-// h.joinMu を持って呼ぶ
-func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occupant string) (Joined, bool, error) {
-	if roomID == "" || !h.rejoin.takePass(req.Workroom, req.Link) {
-		return Joined{}, false, nil
-	}
-	asked := req.askedArgs()
+// acceptArgs は、受け入れのアクションに渡す引数: 入るワークルーム roomID と、外す参加者 occupant（空なら渡さない）。名前は core の ACCEPT_ARG_NAMES の物だけ（テストが見張る）
+func acceptArgs(roomID, occupant string) map[string]any {
 	into := map[string]any{"workroom": roomID}
 	if occupant != "" {
 		into["occupant"] = occupant
 	}
+	return into
+}
+
+// joinByPass は、前もって承認した入り直しの link で、今あるワークルーム roomID の続きを頼んだ join を、参加者を作るのと受け入れるのを 1 つのバルクで、利用者として行う。
+// occupant はワークルームにいる生きていない参加者（いれば受け入れで外す）。受け入れのアクション（役 accept-participant）・承認が無い・合わない・ワークルームが無いときは ok が false（参加の要求として、利用者が画面で受け入れる）。
+// h.joinMu を持って呼ぶ
+func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occupant string) (Joined, bool, error) {
+	if roomID == "" || ids.Accept == "" || !h.rejoin.takePass(req.Workroom, req.Link) {
+		return Joined{}, false, nil
+	}
+	asked := req.askedArgs()
+	into := acceptArgs(roomID, occupant)
 	askedJSON, err := json.Marshal(asked)
 	if err != nil {
 		return Joined{}, true, err
@@ -86,7 +89,7 @@ func (h *Hub) joinByPass(req JoinRequest, ids *engine.JoinActions, roomID, occup
 	h.noteJoinHost(id, req)
 	done, err := h.Perform(Perform{Actions: []engine.BulkAction{
 		{Action: ids.Participant, Args: askedJSON, IDs: []string{id}},
-		{Action: acceptAction, Args: intoJSON, On: &engine.On{Record: id}},
+		{Action: ids.Accept, Args: intoJSON, On: &engine.On{Record: id}},
 	}})
 	if err != nil || !done.OK {
 		return refused(done), true, err

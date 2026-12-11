@@ -153,7 +153,7 @@ function assigneeRefs(
   return args.assignees
 }
 
-// ほかのホストへ運ぶワークルーム宛ての文の字数の上限（常駐の上限 internal/server/peer_message.go の messageTextMax の写し。超えると常駐が書き込みを断る）
+// ほかのホストへ運ぶワークルーム宛ての文の字数の上限（常駐の上限 internal/aiwire の MessageTextMax の写し。超えると常駐が書き込みを断る）
 export const OTHER_HOST_TEXT_MAX = 4000
 
 // 本文に足すときに知らせる、ほかのホストのワークルーム（名前とホストエイリアス）

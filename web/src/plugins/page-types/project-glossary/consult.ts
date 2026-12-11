@@ -12,6 +12,7 @@ import {
   type SentFollowStepDef,
   workroomOfActor,
 } from "../../../plugin-api"
+import { consultCopyOf, NOT_CONSULT_ANNOTATION } from "../../base"
 import { glossaryIn } from "./glossary"
 import { kit } from "./kit"
 import {
@@ -31,17 +32,11 @@ import {
 } from "./proposal"
 import { HITS_MAX, ITEM, itemOf, PROPOSED, type Proposed, touched, waitingItemIn } from "./proposal-actions"
 
-// 伝言の中身のうち、写す所（マークには無い）
-export const NoteCopy = z.object({ text: z.string().default(""), images: z.array(z.string()).min(1).optional() })
-
 // 語 item に相談 consult を足した語（答えを待っている同じ伝言なら置き換える）
 function asked(item: ProposalItem, consult: Consult): ProposalItem {
   const before = (item.consults ?? []).filter(c => c.state !== "asking" || c.note !== consult.note)
   return { ...item, consults: [...before, consult] }
 }
-
-// 相談になるアノテーションの種類（伝言とマーク）
-const ASKS: readonly string[] = ["@matomezu/base:note", "@matomezu/base:mark"]
 
 export const FOLLOW_CONSULT: SentFollowStepDef = {
   watches: { sentAnnotations: true },
@@ -51,12 +46,18 @@ export const FOLLOW_CONSULT: SentFollowStepDef = {
       ? [{ subject: TERM_PROPOSAL.id, id: change.on.record }]
       : [],
   follow: (change, ctx) => {
-    if (!ASKS.includes(change.annotation.annotation)) return {}
+    const copy = consultCopyOf(change.annotation)
+    if (copy === NOT_CONSULT_ANNOTATION) return {}
     if (!isUser(change.by) || !("record" in change.on) || change.on.subject !== TERM_PROPOSAL.id) return {}
     const proposal = proposalIn(ctx.record(TERM_PROPOSAL.id, change.on.record))
     if (!proposal || proposal.workroom !== change.workroom) return {}
-    const { text, images } = NoteCopy.parse(change.annotation.props)
-    const consult: Consult = { note: change.annotation.id, text, ...(images ? { images } : {}), state: "asking" }
+    const { text, images } = copy
+    const consult: Consult = {
+      note: change.annotation.id,
+      text,
+      ...(images.length > 0 ? { images: [...images] } : {}),
+      state: "asking",
+    }
     const anchors: readonly unknown[] = change.annotation.anchors
     const items = proposal.items.map(i =>
       waiting(i) && anchors.includes(itemAnchor(proposal.id, i.id)) ? asked(i, consult) : i,
