@@ -87,5 +87,7 @@ export {
   BACKGROUND_HIDE_CONTENT,
   BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
+  BINDER_BACKGROUND_LAY_SET,
 } from "./background"
+export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./binder-background"
 export { type CONTENT_HIDDEN, type PRINT_AREAS_HIDDEN, STAGE_STATES, WIDE_STAGE } from "./states"

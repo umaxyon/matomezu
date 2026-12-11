@@ -123,7 +123,7 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	}
 }
 
-// 利用者の設定が対象のアクション（書庫から名前だけを読む）だけのバルクには、全部のブックをページメタだけの行で渡し、アノテーションは渡さない。
+// 利用者の設定が対象のアクション（書庫から名前だけを読む）だけのバルクには、全部のブックをページメタだけの行で渡し（バインダ背景のページも）、アノテーションは渡さない。
 // ほかのアクションと混ざったバルクには、本物の行の全部を渡す
 func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 	t.Parallel()
@@ -151,7 +151,7 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 	names := inputs(settings)
 	// 最初のプロジェクトのプロジェクト情報のブックとそのページは除いて見る
 	yard := yardEntriesHeld(hub)
-	if len(names.Pages) != 0 || len(names.Annotations) != 0 || !slices.Equal(withoutYardBooks(yard, ids(names.MetaPages)), []string{"p1", "s1"}) || !slices.Equal(withoutYardBooks(yard, ids(names.MetaFolders)), []string{"b1", "b2", "f1"}) {
+	if len(names.Pages) != 0 || len(names.Annotations) != 0 || !slices.Equal(withoutYardBooks(yard, ids(names.MetaPages)), []string{"p1", "s1", hub.folders["f1"].background}) || !slices.Equal(withoutYardBooks(yard, ids(names.MetaFolders)), []string{"b1", "b2", "f1"}) {
 		t.Fatalf("a settings bulk = pages %v, meta pages %v, meta folders %v, annotations %v", ids(names.Pages), ids(names.MetaPages), ids(names.MetaFolders), names.Annotations)
 	}
 	for _, p := range names.MetaPages {
@@ -163,7 +163,7 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 		t.Fatalf("the folders of a settings bulk = %v", got)
 	}
 	mixed := inputs(settings, step("@matomezu/base:page-update", `{"title":"x"}`, &engine.On{Page: "p1"}))
-	if len(mixed.MetaPages) != 0 || !slices.Equal(withoutYardBooks(yard, ids(mixed.Pages)), []string{"p1", "s1"}) || strings.Contains(string(mixed.Pages[0]), `"unheld"`) {
+	if len(mixed.MetaPages) != 0 || !slices.Equal(withoutYardBooks(yard, ids(mixed.Pages)), []string{"p1", "s1", hub.folders["f1"].background}) || strings.Contains(string(mixed.Pages[0]), `"unheld"`) {
 		t.Fatalf("a mixed bulk = meta %v, pages %v", ids(mixed.MetaPages), ids(mixed.Pages))
 	}
 }

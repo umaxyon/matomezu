@@ -76,7 +76,6 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "{word}: {problem}": { en: "{word}: {problem}", ja: "{word}: {problem}" },
   Change: { en: "Rewrite and adopt", ja: "書き換えて採用" },
   Consult: { en: "Ask the AI", ja: "相談する" },
-  Consultation: { en: "Questions to the AI", ja: "相談" },
   "Pointed at this term": { en: "(Pointed at this term)", ja: "（この語を示しました）" },
   "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
   "🐦 You are asking the AI. You can decide when it answers": {

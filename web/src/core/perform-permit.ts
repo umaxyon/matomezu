@@ -1,8 +1,8 @@
 // アクションを行う前に、使えるかと認可ステップが止めるかを問う（perform の行う前の確かめと同じ答え。run は回さない）
 
-import { lineupWithoutHiddenOf, pagesOf } from "./book"
+import { allPagesOf, lineupWithoutHiddenOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
-import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
+import { type ActionContext, type ActionDef, takesBook } from "./def/action"
 import type { ReferredRecord } from "./def/permission"
 import {
   type AnyLibraryScope,
@@ -32,9 +32,10 @@ import {
   type Query,
   withoutPermissions,
 } from "./inspect"
-import type { BinderOutsideBook, BookAnnotationsAt, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
+import type { BinderOutsideBook, BookAnnotationsAt, PageAt, RecordAnnotationsAt } from "./perform"
 import { isRecordTarget, takesWholeLibrary } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
+import type { NotAllowed } from "./perform-refusals"
 import { sourceIn, type WithSource } from "./record-source"
 import { annotationHolderAsked, referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
@@ -206,7 +207,7 @@ export function permits(
   // ページ 1 枚ごとに問う形: 名指したページのうち、止められなかったページを残す。1 枚も残らなければ、最初のページの答えで断る。
   // 名指したページがブックに 1 枚も無ければ、ページでは問わない（無いページは run が断る）
   const named = args.success ? pagesScopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : null
-  const each = named && book ? pagesOf(book).filter(p => named === "all" || named.includes(p.id)) : []
+  const each = named && book ? allPagesOf(book).filter(p => named === "all" || named.includes(p.id)) : []
   if (each.length > 0) {
     const answers = each.map(p => ({ page: p.id, answer: asking(book, { page: p.id }) }))
     const pages = answers.filter(a => a.answer.value === true).map(a => a.page)
@@ -257,7 +258,7 @@ function binderAnswer(
 const placeOf = (action: ActionDef, args: { success: true; data: unknown } | { success: false }): Where | undefined =>
   args.success ? scopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : undefined
 
-// アクションデリゲート（core/perform.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
+// アクションデリゲート（core/perform-run.ts の delegateOf）が、手元の値 subject（ブック・ブックとその中のページの id）で、アクション action を
 // 引数の形を通した値 args で使えるか。perform の行う前の問いと同じ決まりで、認可ステップを除く（ページのタイプと付く先・コントロールセンター・行う者で決まる）
 export function delegateAllows(ctx: PermitContext, action: ActionDef, subject: unknown, args: unknown): boolean {
   // ページそのもの（held）は、ブックの外のページと同じく、そのページのタイプで問う
@@ -301,13 +302,4 @@ function answerOf(answer: Inspected<boolean>): Permitted {
   if (from?.source === "controlCenter" && from.id !== null && from.field === "fixedUserSettings")
     return { ok: false, reason: "not-allowed", setting: from.setting, because: "fixed" }
   return { ok: false, reason: "not-allowed" }
-}
-
-// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（perform の行う前の確かめと同じ答え。run は回さない）
-export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
-  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
-  if (!action) return { ok: false, reason: "unknown" }
-  const parsed = action.args.safeParse(args)
-  const answer = permits(ctx, action, subject as Subjects[keyof Subjects], parsed)
-  return answer.ok ? { ok: true } : answer
 }

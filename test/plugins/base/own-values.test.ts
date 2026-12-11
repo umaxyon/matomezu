@@ -24,7 +24,7 @@ test("同じ id の物が 2 ページにあっても、変わったページの�
 })
 
 test("ページの名前はそのページの所に、バインダの名前とブックの名前はブックの所に入る。ページの中身を変えても、バインダとブックの値は変わらない", () => {
-  expect([...ownValuesIn(book).get("b1")!.keys()]).toEqual(["b1", "f1"])
+  expect([...ownValuesIn(book).get("b1")!.keys()]).toEqual(["b1", "f1", "f1-bg"])
   expect(ownChangedIn(book, putPage(book, drawingPage("p1", { title: "改", items: [box("x", "一")] })))).toEqual([
     { within: "p1", id: "p1" },
   ])

@@ -1,7 +1,14 @@
 // 置き場所から読んだままの行から、読めない物のフォルダとその中の物を外し（outsideUnreadable）、残りからブックの本文を組む（rawBooksOf）。
 // 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/library-settle.ts
 
-import { BROKEN, isBookRole, isUnreadableRole, type UnreadableRef, UnreadableRefSchema } from "./folders"
+import {
+  BROKEN,
+  isBookRole,
+  isUnreadableRole,
+  rawContainedOf,
+  type UnreadableRef,
+  UnreadableRefSchema,
+} from "./folders"
 import { type Kept, sameParts } from "./folders-books"
 
 // 行の並び rows の、id → 行（id を文字列で持つ物だけ）
@@ -45,7 +52,7 @@ export function outsideUnreadable(pageRows: readonly unknown[], folderRows: read
       if (inside.has(id)) return
       inside.add(id)
       const row = folder.get(id)
-      for (const e of Array.isArray(row?.lineup) ? (row.lineup as unknown[]) : []) {
+      for (const e of rawContainedOf(row)) {
         const r = (e as { id?: unknown } | null)?.id
         if (typeof r === "string") walk(r)
       }
@@ -117,11 +124,20 @@ export function rawBooksOf(allPages: readonly unknown[], allFolders: readonly un
       const inner = r?.kind === "binder" ? folder.get(r.id) : undefined
       return inner ? made(inner, "binder") : e
     })
+    // バインダ背景のページ（バインダの、並びの外の 1 枚）も中身に替える。覚えの比べには、並びの後ろに足して入れる
+    const back = refOf(f.background)
+    const background = back?.kind === "page" ? (page.get(back.id) ?? f.background) : f.background
+    const all = background === undefined ? parts : [...parts, background]
     const kept = rawKept.get(f)
-    if (kept && sameParts(kept.parts, parts)) return kept.made
+    if (kept && sameParts(kept.parts, all)) return kept.made
     const { folderRole: _, ...fields } = f
-    const out = { ...(as === "binder" ? { kind: "binder" } : {}), ...fields, ...(lineup ? { lineup: parts } : {}) }
-    rawKept.set(f, { parts, made: out })
+    const out = {
+      ...(as === "binder" ? { kind: "binder" } : {}),
+      ...fields,
+      ...(lineup ? { lineup: parts } : {}),
+      ...(background === undefined ? {} : { background }),
+    }
+    rawKept.set(f, { parts: all, made: out })
     return out
   }
   return folders.flatMap(f => {

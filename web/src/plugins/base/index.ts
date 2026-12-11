@@ -6,13 +6,15 @@ import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
-  ANSWER_SHEET_FIXED,
+  ANSWER_SHEET_CONSULT_ANSWER,
+  ANSWER_SHEET_CONSULT_STOP,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
-  FOLLOW_FIX_REQUEST,
-  FOLLOW_FIX_SEEN,
+  CONSULT_MARK,
+  FOLLOW_CONSULT_ASK,
+  FOLLOW_CONSULT_SEEN,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -376,6 +378,8 @@ import {
   BACKGROUND_HIDE_CONTENT,
   BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
+  BINDER_BACKGROUND_LAID,
+  BINDER_BACKGROUND_LAY_SET,
   type CONTENT_HIDDEN,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
@@ -451,12 +455,17 @@ export {
   type AskedState,
   askedPages,
   askedStateOf,
+  type ConsultStage,
+  consultStage,
   isAnswerReceipt,
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
+  NO_CONSULT,
+  type SheetConsult,
   type SheetOrReceipt,
+  type SheetReply,
   sheetTakesAnswers,
 } from "./answer-sheet"
 export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
@@ -772,6 +781,7 @@ export {
   pageTextOf,
 } from "./search"
 export { NO_AVATAR } from "./settings"
+export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
@@ -941,7 +951,8 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
-      ANSWER_SHEET_FIXED,
+      ANSWER_SHEET_CONSULT_ANSWER,
+      ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
@@ -972,6 +983,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
       BACKGROUND_PRINT,
+      BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
       USER_NAME,
@@ -1012,6 +1024,7 @@ export const BASE = defineBuiltin(
       HOLDS_PAGE_TYPE,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
+      CONSULT_MARK,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
@@ -1031,8 +1044,8 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
-      FOLLOW_FIX_REQUEST,
-      FOLLOW_FIX_SEEN,
+      FOLLOW_CONSULT_ASK,
+      FOLLOW_CONSULT_SEEN,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [
@@ -1097,6 +1110,7 @@ export const BASE = defineBuiltin(
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
       BACKGROUND_PRINT_SET,
+      BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
       TOOL_PICKER,
@@ -1291,6 +1305,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
     "@matomezu/base:background-print": typeof BACKGROUND_PRINT
+    "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME
@@ -1395,7 +1410,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
-    "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
+    "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
+    "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
@@ -1430,6 +1446,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:consult-mark": typeof CONSULT_MARK
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
@@ -1568,6 +1585,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
     "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
+    "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
     "@matomezu/base:tool-picker": typeof TOOL_PICKER

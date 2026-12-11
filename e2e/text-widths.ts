@@ -5,7 +5,7 @@ export const BODY =
   "matomezu は図を描く道具です。「箱」の本文は、幅に合わせて折り返し、高さに収まらない分は切ります。Noto Sans JP で描きます。"
 
 // 表の字の大きさと太さ
-export const BODY_FONT = { size: 13, weight: 400 }
+export const BODY_FONT = { size: 13, weight: 400 } as const
 
 // 表のファイル: BODY の切り出し（末尾に … を付けた物も）ごとの、BODY_FONT での幅（px）
 export const TEXT_WIDTHS_FILE = "e2e/.text-widths.json"

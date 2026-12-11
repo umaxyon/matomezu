@@ -8,7 +8,7 @@ import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
 import { addBinder, addPage, addReference } from "../utils/lineup"
-import { withPagesCopied } from "./binders"
+import { copiedBackground, withPagesCopied } from "./binders"
 import { duplicateProblem, UNRENEWABLE_DECLINED } from "./page-duplicate"
 
 // 中の参照エントリの指す先がもう指せない（ゴミ箱・読めない物のフォルダに居るなど）ブックの複製の断りの種類
@@ -30,8 +30,8 @@ export function duplicatedBook(
       continue
     }
     if (entry.kind === "binder") {
-      const { id: _binder, kind: _kind, lineup: pages, ...rest } = entry
-      const made = addBinder(next, rest, newId)
+      const { id: _binder, kind: _kind, lineup: pages, background, ...rest } = entry
+      const made = addBinder(next, { ...rest, ...copiedBackground(background, newId) }, newId)
       const filled = withPagesCopied(catalog, made.book, made.binder, pages, newId)
       if ("declined" in filled) return filled
       next = filled.book

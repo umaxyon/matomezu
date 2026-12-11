@@ -9,7 +9,7 @@
 // ステップは自分が返した変わりには応じない（自分が書く種類を自分で見てよい）
 import type { Actor } from "../actor"
 import type { Annotation } from "../annotation"
-import type { SubjectExtras, SubjectId } from "../catalog"
+import type { FollowStepExtras, SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
 import type { AnyPage, Book } from "../schema/book"
@@ -36,7 +36,7 @@ export interface WatchesHaving {
   having: keyof SubjectExtras & string
 }
 
-export interface FollowStepDef<W extends SubjectId = SubjectId> {
+export interface FollowStepDef<W extends SubjectId = SubjectId> extends FollowStepExtras {
   watches: W | WatchesHaving // 見る種類
   // 書く種類（自分のプラグインの種類だけ。番号を振る種類は、作れないが、直す・消すはできる）
   writes: readonly SubjectId[]
@@ -89,7 +89,7 @@ export type FollowedEntryChange =
 
 // ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションを送った事は SentFollowStepDef が見る）
-export interface EntryFollowStepDef {
+export interface EntryFollowStepDef extends FollowStepExtras {
   watches: EntryWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
@@ -117,7 +117,7 @@ export interface FollowedSentAnnotation {
 
 // 送ったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // 応じるのは、アクション（アノテーションが対象の物も）が送った物だけ（読んだ・消えたアノテーションと、フォローステップが応じて変えたアノテーションには応じない）
-export interface SentFollowStepDef {
+export interface SentFollowStepDef extends FollowStepExtras {
   watches: SentAnnotationsWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
@@ -126,7 +126,7 @@ export interface SentFollowStepDef {
 }
 
 // 送り先の AI の応えを待つアノテーションが、待たなくなった事を見る形（読んだ・消えた・送り先を変えた。keepsRecipient にかける物の裏返し）
-interface AwaitingEndedWatch {
+export interface AwaitingEndedWatch {
   awaitingEnded: true
 }
 
@@ -142,7 +142,7 @@ export interface FollowedAwaitingEnded {
 
 // 待たなくなったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // 応じるのは、アクションが待たなくした物だけ（ページの物が消えた・ページが無くなったので消えた物も。フォローステップが応じて変えたアノテーションには応じない）
-export interface AwaitingEndedFollowStepDef {
+export interface AwaitingEndedFollowStepDef extends FollowStepExtras {
   watches: AwaitingEndedWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]

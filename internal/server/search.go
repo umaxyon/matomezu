@@ -110,9 +110,11 @@ func (h *Hub) Search(q SearchQuery) (answer SearchAnswer, refusal string, err er
 	}
 	h.mu.Lock()
 	searchable := map[string]bool{}
+	unlistedKeys := map[string]string{} // 種類 → 載せない物を見分ける索引キー（h.kinds はプラグインが変わると作り直すので、鍵の中で控える）
 	for subject, k := range h.kinds {
 		if k.Search && (k.AI || q.Screen) && (k.Visitor || !q.Visitor) {
 			searchable[subject] = true
+			unlistedKeys[subject] = k.AIUnlistedKey
 		}
 	}
 	h.mu.Unlock()
@@ -142,7 +144,7 @@ func (h *Hub) Search(q SearchQuery) (answer SearchAnswer, refusal string, err er
 		// 一覧と同じ考えで、載せない物（aiListed の索引キーに値がある物。書かない種類は常に載る）を分ける
 		unlisted := map[[2]string]bool{}
 		for _, f := range filters {
-			key := h.kinds[f.Kind].AIUnlistedKey
+			key := unlistedKeys[f.Kind]
 			if key == "" {
 				continue
 			}

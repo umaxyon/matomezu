@@ -22,6 +22,7 @@
     "test",
     "e2e",
     "clients",
+    "scripts",
     "playwright.config.ts",
     "playwright.perf.config.ts",
     "playwright.webkit.config.ts"

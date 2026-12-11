@@ -51,8 +51,9 @@ export function ControlCenterScreen() {
   const first = useRef(current?.id)
   const switched = useRef(false)
   if (current?.id !== first.current) switched.current = true
+  // 場所の値と比べる（置かれていない画面を指してプロジェクトに落ちている間に［プロジェクト］を押せば、値もプロジェクトに直す）
   const show = (to: string) => {
-    if (to === current?.id) return
+    if (to === shownId) return
     setContentArea(to)
   }
   const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon, command: a.command }))
