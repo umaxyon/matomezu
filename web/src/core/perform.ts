@@ -11,6 +11,7 @@ import {
   type PageAnnotations,
   type RecordAnnotations,
 } from "./annotation"
+import { isBinderBackgroundAmong } from "./binder-background"
 import { findActionPage, findPage, keepsPageTypes, NO_PAGE, titlesHold } from "./book"
 import { bookAnnotationsSettle } from "./book-annotation"
 import { pageSettles } from "./book-read"
@@ -42,6 +43,7 @@ import { NOT_IN_BOOK, type PermitContext, type Permitted, permits } from "./perf
 import {
   actionFault,
   badArgs,
+  binderBackgroundPage,
   brokenResult,
   type NoPage,
   noPage,
@@ -181,11 +183,14 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     return alone(subject, ran => bookAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    if (at.book === NOT_IN_BOOK) return alone(at, ran => outsidePageDone(action, at, ran, ctx))
-    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
     // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない
-    if ((action.target === "annotations" || isAI(ctx.actor)) && findPage(at.book, at.page) === NO_PAGE)
-      return noPage(at.page)
+    const declines = action.target === "annotations" || isAI(ctx.actor)
+    if (at.book === NOT_IN_BOOK) {
+      if (declines && isBinderBackgroundAmong(at.folders, at.page)) return binderBackgroundPage(at.page)
+      return alone(at, ran => outsidePageDone(action, at, ran, ctx))
+    }
+    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (declines && findPage(at.book, at.page) === NO_PAGE) return binderBackgroundPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
     const at = subject as BinderOutsideBook

@@ -7,6 +7,7 @@ export type { Anchor, Anchors, Annotation, PageAnnotations } from "../core/annot
 export { anchorsOf, isIdAnchor, NO_ANCHORS, SHOWN_KINDS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export {
+  binderBackgroundOf,
   bindersOf,
   findBinder,
   findPage,
@@ -103,6 +104,7 @@ export type {
 } from "../core/def/payload"
 export { isReceiverPayload, PAYLOAD_ASSETS_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
 export type { PermissionDef, PermissionInput } from "../core/def/permission"
+export type { ScopedLineup } from "../core/def/permission-scope"
 export {
   NO_STATE,
   type PluginStateDef,

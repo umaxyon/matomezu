@@ -2,6 +2,7 @@
 // 置き場はページの slide で、ページのタイプが選ぶ（タイプの slide.allowed）。描いて操作を受けるレイヤー（book-layers）と、そのコマンドとキーも持つ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import {
+  BINDER_BACKGROUND_SET,
   SLIDE_ALIGN,
   SLIDE_DISTRIBUTE,
   SLIDE_MOVE,
@@ -77,6 +78,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
     actions: [
       SLIDE_PLACE,
       SLIDE_PASTE,
+      BINDER_BACKGROUND_SET,
       SLIDE_MOVE,
       SLIDE_RESIZE,
       SLIDE_UPDATE,
@@ -145,6 +147,7 @@ declare module "../../../core/catalog" {
   interface ActionTable {
     "@matomezu/slide:slide-place": typeof SLIDE_PLACE
     "@matomezu/slide:slide-paste": typeof SLIDE_PASTE
+    "@matomezu/slide:binder-background-set": typeof BINDER_BACKGROUND_SET
     "@matomezu/slide:slide-move": typeof SLIDE_MOVE
     "@matomezu/slide:slide-resize": typeof SLIDE_RESIZE
     "@matomezu/slide:slide-update": typeof SLIDE_UPDATE

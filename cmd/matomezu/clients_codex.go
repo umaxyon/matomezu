@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
@@ -102,7 +103,7 @@ func (codexStopCmd) Run() error {
 		notify: func(event string) { run.notify(event, hook.SessionID) },
 		keep: func() []byte {
 			var keep bytes.Buffer
-			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), codexprogram.KeepTurnGoing)
+			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 			return keep.Bytes()
 		},
 		refresh: func() string {
@@ -169,10 +170,10 @@ func (codexContextUseCmd) Run() error {
 // codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と物差しを読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 	u := codexprogram.ReadContextUse(hook.TranscriptPath)
-	if u == codexprogram.NoContextUse {
+	if u == agentio.NoContextUse {
 		return aiwire.ContextUse{}, false
 	}
-	return aiwire.ContextUse{Used: u.Used, AIScale: u.AIScale}, true
+	return aiwire.ContextUse(u), true
 }
 
 type codexPromptCmd struct{}
@@ -220,6 +221,6 @@ func (deliverCodexCmd) Run() error {
 			return got == ptyrun.Delivered, got == ptyrun.Absent, err
 		}
 		got, err := codexdeliver.Deliver(ctx, codexdeliver.SocketPath(os.Getenv("CODEX_HOME")), session, text, version)
-		return got == codexdeliver.Delivered, got == codexdeliver.Absent, err
+		return got == agentio.Delivered, got == agentio.Absent, err
 	})
 }
