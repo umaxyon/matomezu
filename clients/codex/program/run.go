@@ -128,7 +128,7 @@ const CompactCommand = "/compact"
 const CompactRefused = ClearRefused
 
 // CompactMost は、CompactCommand を打ってから、PostCompact のフックを待つ上限（その間は、matomezu run がほかの文を打たない。
-// 長い会話の要約はモデルを呼ぶので時間がかかる。来なければ、済んだかを常駐が次のターンの終わりに確かめる）
+// 長い会話の要約はモデルを呼ぶので時間がかかる。来なくても、利用者が打ってターンが始まれば待つのをやめる。済んだかは常駐が次のターンの終わりに確かめる）
 const CompactMost = 5 * time.Minute
 
 // ClearableTurnEnd は、ターンの終わりのフックの名前が、会話を空にしてよいターンの終わりか（Esc で割り込んだ直後の Interrupt では、空にしない・続けさせない）

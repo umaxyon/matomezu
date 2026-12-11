@@ -100,6 +100,18 @@ type participantLive struct {
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
 }
 
+// equal は、様子 l と o が同じか（RefreshModes は並びで比べる。項目を足したら、ここにも足す）
+func (l participantLive) equal(o participantLive) bool {
+	return l.Model == o.Model && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
+		slices.Equal(l.RefreshModes, o.RefreshModes) && l.PendingUpdate == o.PendingUpdate && l.Stalled == o.Stalled &&
+		l.WaitingWakes == o.WaitingWakes
+}
+
+// isZero は、知らせる様子が何も無いか
+func (l participantLive) isZero() bool {
+	return l.equal(participantLive{})
+}
+
 // liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
 func (h *Hub) liveLocked(id string) participantLive {
 	n := h.participantNotes[id]

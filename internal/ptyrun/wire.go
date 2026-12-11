@@ -52,15 +52,15 @@ type request struct {
 
 // reply は、matomezu run の答え
 type reply struct {
-	Result   Result `json:"result,omitempty"`
-	Can      []Can  `json:"can,omitempty"`      // Hello への答え
-	Clearing bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
+	Result  Result `json:"result,omitempty"`
+	Can     []Can  `json:"can,omitempty"`      // Hello への答え
+	Pending bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
 }
 
 // HelloReply は、Hello の答え
 type HelloReply struct {
-	Can      []Can // できる事
-	Clearing bool  // 会話のクリアかコンパクトの頼み（TypeAfterClear・TypeCompact）を受けて、まだ済んでいない（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
+	Can     []Can // できる事
+	Pending bool  // 会話のクリアかコンパクトの頼み（TypeAfterClear・TypeCompact）を受けて、まだ済んでいない（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
 }
 
 // Can は、matomezu run ができる事（Hello で訊く。matomezu run は長く動くので、中のフックや MCP より古い版のことがある）
@@ -101,28 +101,31 @@ func Notify(ctx context.Context, socket string, event Event, session, host strin
 // Hello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか
 func Hello(ctx context.Context, socket string) (HelloReply, error) {
 	got, err := roundTrip(ctx, socket, request{Hello: true})
-	return HelloReply{Can: got.Can, Clearing: got.Clearing}, err
+	return HelloReply{Can: got.Can, Pending: got.Pending}, err
 }
 
-// Clear は、会話を空にするやり方
+// Command は、会話のクリアかコンパクトのコマンドの打ち方
+type Command struct {
+	Line    string        // 打つコマンド
+	Refused string        // Line が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
+	Wait    time.Duration // Line を打ってから、断りが出ないかを見る間
+}
+
+// Clear は、会話のクリアのやり方（Command の Wait のうちに断りが出なければ、空にしたと見て、新しい会話への文を打つ）
 type Clear struct {
-	Command string        // 会話を空にするコマンド
-	Refused string        // Command が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
-	Wait    time.Duration // Command を打ってから、新しい会話への文を打つまでに置く間（この間に断りが出なければ、空にしたと見る）
+	Command
 }
 
 // Compact は、会話のコンパクトのやり方
 type Compact struct {
-	Command string        // 会話のコンパクトのコマンド
-	Refused string        // Command が断られたときに AI のプログラムが書く文（空なら断られたかを確かめない）
-	Wait    time.Duration // Command を打ってから、断りが出ないかを見る間
-	Most    time.Duration // 断られなかったあと、会話のコンパクトが済んだ知らせ（EventCompacted）を待つ上限。待つ間は、ほかの文を打たない
+	Command
+	Most time.Duration // 断られなかったあと、会話のコンパクトが済んだ知らせ（EventCompacted）を待つ上限。待つ間は、ほかの文を打たない
 }
 
-// TypeCompact は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話のコンパクトのコマンド compact.Command を打つよう頼む。
+// TypeCompact は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話のコンパクトのコマンド compact.Line を打つよう頼む。
 // 打つ時・断られたときは TypeAfterClear と同じ（プロセス id after のプロセスが終わってから打ち、断られたら打ち直す）。matomezu run は受けたらすぐ答え、裏で打つ（済んだかは答えない）
 func TypeCompact(ctx context.Context, socket, session string, compact Compact, after int) error {
-	got, err := roundTrip(ctx, socket, request{Session: session, Clear: compact.Command, ClearMs: int(compact.Wait / time.Millisecond), ClearRefused: compact.Refused, Compact: true, CompactMs: int(compact.Most / time.Millisecond), After: after})
+	got, err := roundTrip(ctx, socket, request{Session: session, Clear: compact.Line, ClearMs: int(compact.Wait / time.Millisecond), ClearRefused: compact.Refused, Compact: true, CompactMs: int(compact.Most / time.Millisecond), After: after})
 	if err != nil {
 		return err
 	}
@@ -132,12 +135,12 @@ func TypeCompact(ctx context.Context, socket, session string, compact Compact, a
 	return nil
 }
 
-// TypeAfterClear は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話を空にするコマンド clear.Command を打ち、
+// TypeAfterClear は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話を空にするコマンド clear.Line を打ち、
 // 間 clear.Wait を置いてから、新しい会話に文 text を打つよう頼む。matomezu run は受けたらすぐ答え、裏で打つ（打てたかは答えない）。
-// clear.Command は、プロセス id after のプロセスが終わってから打つ（ターンの終わりのフックは、AI のプログラムがターンを終える前に走り、ターンの中では会話を空にできない。0 なら待たない）。
+// clear.Line は、プロセス id after のプロセスが終わってから打つ（ターンの終わりのフックは、AI のプログラムがターンを終える前に走り、ターンの中では会話を空にできない。0 なら待たない）。
 // 間のうちに clear.Refused が書かれたら、まだターンの中だったと見て打ち直し、何度も断られたら text は打たない
 func TypeAfterClear(ctx context.Context, socket, session string, clear Clear, text string, after int) error {
-	got, err := roundTrip(ctx, socket, request{Text: text, Session: session, Clear: clear.Command, ClearMs: int(clear.Wait / time.Millisecond), ClearRefused: clear.Refused, After: after})
+	got, err := roundTrip(ctx, socket, request{Text: text, Session: session, Clear: clear.Line, ClearMs: int(clear.Wait / time.Millisecond), ClearRefused: clear.Refused, After: after})
 	if err != nil {
 		return err
 	}

@@ -163,8 +163,8 @@ type runPlace struct {
 	socket string       // matomezu run のソケット
 	host   string       // matomezu run より下にたどれた AI のプログラムのプロセス id（たどれなければ空）
 	can    []ptyrun.Can // matomezu run ができる事
-	// clearing は、matomezu run が会話のクリアかコンパクトの頼みを待っているか（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
-	clearing bool
+	// pending は、matomezu run が会話のクリアかコンパクトの頼みを待っているか（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
+	pending bool
 }
 
 // findRun は、このプロセスが matomezu run の中なら、その matomezu run（できる事は訊かない。訊くのは asked）
@@ -177,7 +177,7 @@ func findRun() runPlace {
 func (r runPlace) asked() runPlace {
 	if r.socket != "" {
 		got := runHello(r.socket)
-		r.can, r.clearing = got.Can, got.Clearing
+		r.can, r.pending = got.Can, got.Pending
 	}
 	return r
 }

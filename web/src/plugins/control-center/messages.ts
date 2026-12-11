@@ -77,7 +77,7 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "No AI can continue": { en: "No AI can continue this room.", ja: "次の AI は引き継げなくなります。" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Leave the room": { en: "Leave the room", ja: "部屋を出る" },
-  Clear: { en: "Clear", ja: "クリア" },
+  "Reduce the context": { en: "Reduce the context", ja: "コンテキストを減らす" },
   "Send the instruction to reduce the context": {
     en: "Send the instruction\nto reduce the context",
     ja: "コンテキストを減らす\n指示を送る",

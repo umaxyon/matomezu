@@ -22,8 +22,8 @@ import (
 // submitDelay は、貼り付けてから Enter を送るまでの間（AI のプログラムが貼り付けを読み終えるのを待つ）
 const submitDelay = 100 * time.Millisecond
 
-// clearTries は、会話のクリアかコンパクトのコマンドが断られたとき（まだターンの中だったとき）、打ち直す回数の上限（間は頼みの Wait）
-const clearTries = 10
+// refusedTries は、会話のクリアかコンパクトのコマンドが断られたとき（まだターンの中だったとき）、打ち直す回数の上限（間は頼みの Wait）
+const refusedTries = 10
 
 // outputDrain は、AI のプログラムが終わってから、画面に残りの出力を書き終えるのを待つ上限
 const outputDrain = 2 * time.Second
@@ -37,11 +37,11 @@ type runner struct {
 	// startWait は、打ってから話しかけのフックを待つ上限（StartWait）
 	startWait time.Duration
 	opts      Options
-	// clearing は、会話のクリアかコンパクトの頼みを受けた数（mu を持って読み書きする）。待っている頼みは、次の頼みが来たら降りる
-	clearing int
-	// cleared は、打ち終えたか降りた、最後の頼みの番号（clearing と同じなら、待っている頼みは無い。mu を持って読み書きする）
-	cleared int
-	// refusal は、会話を空にするコマンドを打ったあとの出力に、その断りが出たかを見る
+	// asked は、会話のクリアかコンパクトの頼みを受けた数（mu を持って読み書きする）。待っている頼みは、次の頼みが来たら降りる
+	asked int
+	// settled は、済んだか降りた、最後の頼みの番号（asked と同じなら、待っている頼みは無い。mu を持って読み書きする）
+	settled int
+	// refusal は、会話のクリアかコンパクトのコマンドを打ったあとの出力に、その断りが出たかを見る
 	refusal textWatch
 }
 
@@ -238,21 +238,21 @@ func (h *runner) handle(conn net.Conn) {
 	case req.Hello:
 		got.Can = h.can()
 		h.mu.Lock()
-		got.Clearing = h.cleared != h.clearing
+		got.Pending = h.settled != h.asked
 		h.mu.Unlock()
 	case req.Compact && req.Clear != "":
 		h.mu.Lock()
-		h.clearing++
-		mine := h.clearing
+		h.asked++
+		mine := h.asked
 		h.mu.Unlock()
-		go h.typeCompact(mine, req.After, req.Session, Compact{Command: req.Clear, Refused: req.ClearRefused, Wait: time.Duration(req.ClearMs) * time.Millisecond, Most: time.Duration(req.CompactMs) * time.Millisecond})
+		go h.typeCompact(mine, req.After, req.Session, Compact{Command: Command{Line: req.Clear, Refused: req.ClearRefused, Wait: time.Duration(req.ClearMs) * time.Millisecond}, Most: time.Duration(req.CompactMs) * time.Millisecond})
 		got.Result = Accepted
 	case req.Text != "" && req.Clear != "":
 		h.mu.Lock()
-		h.clearing++
-		mine := h.clearing
+		h.asked++
+		mine := h.asked
 		h.mu.Unlock()
-		go h.typeAfterClear(mine, req.After, req.Session, Clear{Command: req.Clear, Refused: req.ClearRefused, Wait: time.Duration(req.ClearMs) * time.Millisecond}, req.Text)
+		go h.typeAfterClear(mine, req.After, req.Session, Clear{Command{Line: req.Clear, Refused: req.ClearRefused, Wait: time.Duration(req.ClearMs) * time.Millisecond}}, req.Text)
 		got.Result = Accepted
 	case req.Text != "":
 		got.Result = h.typeText(req.Session, req.Text)
@@ -275,7 +275,7 @@ func (h *runner) handle(conn net.Conn) {
 func (h *runner) typeText(session, text string) Result {
 	turns := 0
 	got := h.typeWhen(h.wait, func(now time.Time) Verdict {
-		if h.cleared != h.clearing {
+		if h.settled != h.asked {
 			return VerdictWait
 		}
 		return h.gate.Check(session, now)
@@ -315,12 +315,12 @@ func (h *runner) can() []Can {
 	return can
 }
 
-// typeAfterClear は、セッション session の会話に clear.Command を打って会話を空にし（typeRefusable）、新しい会話が打ってよくなるのを待って text を打つ。
-// 下書きがある間は、送られるか消えるまで待ち続ける（上限は無い）。clearTries 回断られたら text は打たない。
+// typeAfterClear は、セッション session の会話に clear.Line を打って会話を空にし（typeRefusable）、新しい会話が打ってよくなるのを待って text を打つ。
+// 下書きがある間は、送られるか消えるまで待ち続ける（上限は無い）。refusedTries 回断られたら text は打たない。
 // その会話が無くなったら、または次の頼み（mine より後の番号）が来たら降りる（頼んだ側は、会話が替わって text で始まったかを常駐で確かめる）
 func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, text string) {
 	defer h.settle(mine)
-	if !h.typeRefusable(mine, after, session, clear) {
+	if !h.typeRefusable(mine, after, session, clear.Command) {
 		return
 	}
 	h.mu.Lock()
@@ -330,21 +330,21 @@ func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, te
 	h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict { return h.gate.Check("", now) }), func() error { return h.send(text) })
 }
 
-// typeCompact は、セッション session の会話に compact.Command を打ち（typeRefusable。断られたときは typeAfterClear と同じ）、
+// typeCompact は、セッション session の会話に compact.Line を打ち（typeRefusable。断られたときは typeAfterClear と同じ）、
 // 会話のコンパクトが済んだ知らせ（EventCompacted）を compact.Most まで待つ。待つ間は、頼みを待っていると見て、ほかの文を打たない（typeText）。
-// 次の頼みが来たら降りる（済んだかは、頼んだ側が常駐で確かめる）
+// 利用者が打ってターンが始まった（EventTurn。要約が失敗して済んだ知らせが来ないときなど）か、次の頼みが来たら降りる（済んだかは、頼んだ側が常駐で確かめる）
 func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 	defer h.settle(mine)
 	h.mu.Lock()
-	before := h.gate.Compactions
+	before, turns := h.gate.Compactions, h.gate.Turns
 	h.mu.Unlock()
-	if !h.typeRefusable(mine, after, session, Clear{Command: compact.Command, Refused: compact.Refused, Wait: compact.Wait}) {
+	if !h.typeRefusable(mine, after, session, compact.Command) {
 		return
 	}
 	end := time.Now().Add(compact.Most)
 	for time.Now().Before(end) {
 		h.mu.Lock()
-		done := h.gate.Compactions > before || h.clearing != mine
+		done := h.gate.Compactions > before || h.gate.Turns > turns || h.asked != mine
 		h.mu.Unlock()
 		if done {
 			return
@@ -356,24 +356,24 @@ func (h *runner) typeCompact(mine, after int, session string, compact Compact) {
 // settle は、頼み mine を済んだ（打ち終えたか降りた）と覚える
 func (h *runner) settle(mine int) {
 	h.mu.Lock()
-	h.cleared = max(h.cleared, mine)
+	h.settled = max(h.settled, mine)
 	h.mu.Unlock()
 }
 
 // unlessReplaced は、次の頼み（mine より後の番号）が来ていれば VerdictAbsent（降りる）、でなければ verdict の答え（h.mu を持って呼ぶ）
 func (h *runner) unlessReplaced(mine int, verdict func(now time.Time) Verdict) func(now time.Time) Verdict {
 	return func(now time.Time) Verdict {
-		if h.clearing != mine {
+		if h.asked != mine {
 			return VerdictAbsent
 		}
 		return verdict(now)
 	}
 }
 
-// typeRefusable は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、cmd.Command を打ち、間 cmd.Wait を置く。
+// typeRefusable は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、cmd.Line を打ち、間 cmd.Wait を置く。
 // 間のうちに出力に cmd.Refused が出たら、まだターンの中だったと見て打ち直す。打てて断られなければ true。
-// clearTries 回断られた・その会話が無くなった・次の頼み（mine より後の番号）が来たなら false
-func (h *runner) typeRefusable(mine, after int, session string, cmd Clear) bool {
+// refusedTries 回断られた・その会話が無くなった・次の頼み（mine より後の番号）が来たなら false
+func (h *runner) typeRefusable(mine, after int, session string, cmd Command) bool {
 	for try := 1; ; try++ {
 		typed := h.typeWhen(0, h.unlessReplaced(mine, func(now time.Time) Verdict {
 			if after > 0 && running(after) {
@@ -384,7 +384,7 @@ func (h *runner) typeRefusable(mine, after int, session string, cmd Clear) bool 
 			if cmd.Refused != "" {
 				h.refusal.Watch(cmd.Refused)
 			}
-			return h.paste(cmd.Command)
+			return h.paste(cmd.Line)
 		})
 		if typed != Delivered {
 			h.refusal.Stop()
@@ -394,7 +394,7 @@ func (h *runner) typeRefusable(mine, after int, session string, cmd Clear) bool 
 		if !h.refusal.Stop() {
 			return true
 		}
-		if try == clearTries {
+		if try == refusedTries {
 			return false
 		}
 	}
