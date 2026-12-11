@@ -73,9 +73,13 @@ export function libraryWithBinderBackgrounds(catalog: CoreCatalog, library: Libr
   return pages ? { pages, folders: folders ?? library.folders } : library
 }
 
+// フォルダの並び folders のどれかのバインダの、バインダ背景のページが id か
+export const isBinderBackgroundAmong = (folders: readonly Folder[], id: string): boolean =>
+  folders.some(f => f.folderRole === "binder" && f.background?.id === id)
+
 // 書庫 library で、ページ id がバインダ背景のページか
 export const isBinderBackgroundIn = (library: Library, id: string): boolean =>
-  Object.values(library.folders).some(f => f.folderRole === "binder" && f.background?.id === id)
+  isBinderBackgroundAmong(Object.values(library.folders), id)
 
 // 物の表の、バインダ背景の決まりを見るための形: バインダの id → そのバインダ背景のページの id、並びに入っているか参照エントリが指す物の id、隠しページの id
 interface Held {

@@ -76,6 +76,13 @@ func (h *Hub) isBinderBackground(page string) bool {
 	return ok && f.role == storage.RoleBinder && f.background == page
 }
 
+// AISeesBinderBackground は、ページ page が AI に見せるバインダ背景のページか（read_page が断るときに、読む口を教える）
+func (h *Hub) AISeesBinderBackground(page string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.isBinderBackground(page) && h.aiSeesPage(page)
+}
+
 // AIPageOf は、AI に見せるページ want と、それを開くステージエントリ（ブックの中ならブック、外ならページかバインダ）。
 // 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、隠しページと、バインダ背景のページ（AIBinderBackgroundOf で読む）と、無いページは nil
 func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
