@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -25,7 +26,7 @@ function openBookTab(worker: boolean): HTMLElement {
         {
           folderRole: "backyard",
           id: YARD,
-          backyard: "@matomezu/base:tickets-history",
+          backyard: TICKETS_HISTORY.id,
           lineup: [{ kind: "book", id: "b1", workKey: roomKey("r1") }],
         },
       ]
