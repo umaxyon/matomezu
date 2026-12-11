@@ -14,18 +14,16 @@ import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/de
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
 import { homeOver } from "../core/folders"
-import { holdsContents, recordsOf } from "../core/folders-books"
+import { recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
-import { heldEntriesIn } from "../core/held"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
-import { openablePage, openablePageMeta } from "../core/library"
+import { openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform-refusals"
 import { performIn } from "../core/perform-world"
-import type { ItemPage } from "../core/placed"
 import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
@@ -114,6 +112,7 @@ import {
   type UpdatePluginStateAt,
 } from "./commands/def"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { createHeldContents } from "./held-contents"
 import { createHistorySteps } from "./history-steps"
 import { hostCallsOf } from "./host-calls"
 import type { MatomezuInstance } from "./instance"
@@ -270,64 +269,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
   })
   const { getState, setState } = store
-  // 中身を持ったら行う事（ステージの id ごと。entry は頼んだときにそのステージが開いていた物）。窓か表が替わるたびに確かめる
-  const heldWaits = new Map<string, { entry: string; run: () => void }>()
-  const runHeldWaits = () => {
-    for (const [stage, wait] of [...heldWaits]) {
-      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
-      if (entry !== wait.entry) heldWaits.delete(stage)
-      else if (holdsContents(getState(), entry)) {
-        heldWaits.delete(stage)
-        wait.run()
-      }
-    }
-  }
-  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行う前に askedContents から外す）
-  let askedWaits: { entries: readonly string[]; run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void }[] =
-    []
-  const heldPageOf = (page: string) => openablePage(getState(), page)?.page ?? NO_PAGE
-  const runAskedWaits = () => {
-    const ready = askedWaits.filter(w => w.entries.every(id => holdsContents(getState(), id)))
-    if (ready.length === 0) return
-    askedWaits = askedWaits.filter(w => !ready.includes(w))
-    releaseAsked(ready.flatMap(w => w.entries))
-    // 1 つが投げても、残りは行う（投げた物は、表を変えた呼び手を止めないように、あとで投げ直す）
-    for (const w of ready) {
-      try {
-        w.run(heldPageOf)
-      } catch (e) {
-        queueMicrotask(() => {
-          throw e
-        })
-      }
-    }
-  }
-  // 頼んだ数だけ並べた askedContents から、entries を 1 つずつ外す
-  const releaseAsked = (entries: readonly string[]) => {
-    const left = [...getState().askedContents]
-    for (const id of entries) {
-      const at = left.indexOf(id)
-      if (at >= 0) left.splice(at, 1)
-    }
-    setState({ askedContents: left })
-  }
-  state.subscribe((now, was) => {
-    const tables = now.pages !== was.pages || now.folders !== was.folders
-    if (heldWaits.size > 0 && (now.window !== was.window || tables)) runHeldWaits()
-    if (askedWaits.length > 0 && tables) runAskedWaits()
+  // 中身を持つ物を待つ所と、窓が中身を持つステージエントリ（held-contents.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const { heldEntries, actions: heldActions } = createHeldContents({
+    catalog: () => catalog,
+    getState,
+    setState,
+    subscribe: state.subscribe,
   })
-  // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
-  let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
-  const heldEntries = (): readonly string[] => {
-    const now = getState()
-    const key = [catalog, now.window, now.pages, now.folders, now.books, now.askedContents]
-    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i])) {
-      const opened = heldEntriesIn(catalog, now, now.window)
-      const asked = [...new Set(now.askedContents)].filter(id => !opened.includes(id))
-      heldWas = { key, entries: asked.length === 0 ? opened : [...opened, ...asked] }
-    }
-    return heldWas.entries
-  }
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
@@ -985,29 +933,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (to.reference !== undefined) actions.openReference(at, to.reference)
       return at
     },
-    whenContentsHeld: (stage, run) => {
-      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
-      if (entry === undefined) return
-      if (holdsContents(getState(), entry)) {
-        heldWaits.delete(stage)
-        run()
-        return
-      }
-      heldWaits.set(stage, { entry, run })
-    },
-    withContentsOf: (entries, run) => {
-      if (entries.every(id => holdsContents(getState(), id))) return run(heldPageOf)
-      askedWaits.push({ entries, run })
-      setState({ askedContents: [...getState().askedContents, ...entries] })
-    },
-    holdContents: entries => {
-      setState({ askedContents: [...getState().askedContents, ...entries] })
-      let held = true
-      return () => {
-        if (held) releaseAsked(entries)
-        held = false
-      }
-    },
+    ...heldActions,
     showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
     setScreenProps: (at, props) => {
       const screen = screenAt(getState().window, at)
