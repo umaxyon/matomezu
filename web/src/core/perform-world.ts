@@ -280,7 +280,7 @@ function performOnBook(world: World, on: { book: string }, id: string, args: unk
   }))
 }
 
-// アノテーションが対象のアクション id を、宛先 at（ページ・レコード・ブック）の今の並び annotations に行う。並びが変わったら、変わった並びを placed で結果に置き、
+// アノテーションが対象のアクション id を、宛先 at（ページ・レコード・ブックかブックの外のバインダ）の今の並び annotations に行う。並びが変わったら、変わった並びを placed で結果に置き、
 // 送ったアノテーションと待たなくなったアノテーションにフォローステップを応じさせる（変わらなければ、結果だけ）
 function annotationsPerformed(
   world: World,

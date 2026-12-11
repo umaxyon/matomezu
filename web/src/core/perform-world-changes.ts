@@ -1,4 +1,4 @@
-// 世界から選んだ宛先に行ったアクションの結果を、変わった物だけの形にする（書庫・ブック・ブックの外のページ）。木の決まりと名前の重なりを確かめ、無くなった物をアノテーションから外す
+// 書庫・ブック・ブックの外のページを変えたアクションの結果を、世界に対して変わった物だけの形にする。木の決まりと名前の重なりを確かめ、無くなった物をアノテーションから外す
 
 import { type Annotation, prune } from "./annotation"
 import { allPagesOf } from "./book"
@@ -19,8 +19,8 @@ import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import type { Book } from "./schema/book"
 
 // 書庫の変わりに、隠しページで生まれるタイプの新しいページを隠しページにして入れる関数（メディエーターの bornHiddenIn。世界 world に id が無かったページ）。
-// アクション action の変わりと、フォローステップの変わりにかける。画面の履歴の置き直し（restores）は、段に記した hidden のまま入れるので、かけない
-export type BornHidden = (changes: TableChanges) => TableChanges
+// アクション action の変わりにかける。画面の履歴の置き直し（restores）は、段に記した hidden のまま入れるので、かけない
+type BornHidden = (changes: TableChanges) => TableChanges
 export const bornOf =
   (catalog: CoreCatalog, world: World, action: ActionDef | undefined): BornHidden =>
   changes =>
