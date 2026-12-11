@@ -8,7 +8,7 @@ import { NewBookForm } from "../book-new/NewBookDialog"
 import { Dialog } from "../dialog-host/Dialog"
 import { kit } from "../kit"
 import { whenPerformed } from "../utils/performed"
-import { LIBRARY_ENTRY_OPEN } from "./commands"
+import { LIBRARY_ENTRY_OPEN } from "./open-commands"
 
 export function LibraryNewBookDialog({ args, onClose }: DialogProps<{ into: string }>) {
   const t = useMessages(kit)
