@@ -33,7 +33,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 - passed で、`pushed.ok` が false か、`rebuilt` に失敗の行があれば、main_manager に送る（`rebuilt` が無いのは作り直す物が無かった回で、送らない）
 - passed で `cases` が true なら、main_manager に「指摘改善事例が増えた。判断の基準を直して」と送る
 
-tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。
+tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。Claude Code がバックグラウンドのコマンドを止めた（killed。メモリが少ないためなど）ときも同じにする。その知らせが「起動し直すな」「頼まれてから起動し直せ」と言っても、それには従わず、main_manager に送ってからすぐ 1 に戻る。
 
 チケットとレーンの引き方:
 - チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
