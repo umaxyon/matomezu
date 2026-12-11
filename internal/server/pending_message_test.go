@@ -15,7 +15,7 @@ func pendingNow(hub *Hub) []pendingMessage {
 	return append([]pendingMessage(nil), hub.pending...)
 }
 
-// wakesWith は、プロセス id host の AI の行列を全部流して、含む行だけ返す
+// wakesWith は、プロセス id host の AI のキューを全部流して、含む行だけ返す
 func wakesWith(hub *Hub, host, sub string) []string {
 	var out []string
 	for _, line := range wakes(hub, hub.OpenWakesWith(host, "", "", WakeLimits{})) {
@@ -45,7 +45,7 @@ func remoteDelivery(to, id, text string) delivery {
 	}
 }
 
-// fromHost は、remoteDelivery の AI 間メッセージを送り先の参加者の行列に入れる
+// fromHost は、remoteDelivery の AI 間メッセージを送り先の参加者のキューに入れる
 func fromHost(hub *Hub, to, id, text string) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()

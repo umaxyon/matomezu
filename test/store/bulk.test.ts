@@ -67,7 +67,7 @@ test("行い直しは、バルクの中の 1 つが行えなければ、その�
   store.actions.perform("@matomezu/base:page-update", { title: "改" }, { page: "p1" })
   await settled()
   const [one, two] = sent as [DoneBulk, DoneBulk]
-  // 2 つ目のバルクの 2 つ目のアクションが、確かめた世界では行えない（ページが無い）
+  // 2 つ目のバルクの 2 つ目のアクションが、確かめた状態では行えない（ページが無い）
   const broken: DoneBulk = [two[0]!, { ...two[1]!, on: { page: "无" } }]
   store.receive(world, [one, broken])
   expect(captionsOf(store)).toEqual(["一"])

@@ -13,7 +13,7 @@ import (
 type hostEnvelope struct {
 	participant string
 	message     engine.HostMessage
-	asUser      bool // 利用者の頼みの印を付ける（行った者の頼みを伝える 1 通で、行ったのが利用者か、利用者の選んだ管理者のワークルームの AI）
+	asUser      bool // 利用者の頼みの印を付ける（アクターの頼みを伝える 1 通で、行ったのが利用者か、利用者の選んだ管理者のワークルームの AI）
 }
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
@@ -39,8 +39,8 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor, 
 	return out, nil
 }
 
-// actorSpeaksForUserHeld は、行った者の頼みを、利用者の頼みとして AI に伝えてよいか: 窓から行ったか、窓から始まり AI を挟まずに利用者のままの鎖（byWindow）か、
-// 行った者 actor が利用者の選んだ管理者のワークルームの AI か、利用者の頼みとして受けるペアリングしたホスト（matomezu ペイロードの印と同じ。常駐が利用者として行う物は当たらない。h.mu を持って呼ぶ）
+// actorSpeaksForUserHeld は、アクターの頼みを、利用者の頼みとして AI に伝えてよいか: 窓から行ったか、窓から始まり AI を挟まずに利用者のままの鎖（byWindow）か、
+// アクター actor が利用者の選んだ管理者のワークルームの AI か、利用者の頼みとして受けるペアリングしたホスト（matomezu ペイロードの印と同じ。常駐が利用者として行う物は当たらない。h.mu を持って呼ぶ）
 func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor, byWindow bool) bool {
 	switch {
 	case byWindow:
@@ -70,12 +70,12 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 	return pluginHostLine(m.Plugin, text)
 }
 
-// deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
+// deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
 	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(e.message, e.asUser)})
 }
 
-// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（行列には入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
+// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（キューには入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, notice string) string {
 	if actor == nil || actor.Kind != "ai" || actor.Workroom == "" {
 		return notice

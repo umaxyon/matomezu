@@ -58,7 +58,7 @@ func TestTheAIAnswersANoteOnABook(t *testing.T) {
 	}
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"n1"},"on":{"book":"b1"}}`
 	editing := hub.Join("")
-	lock := Locks{BookNotes: map[string][]string{"b1": {"n1"}}}
+	lock := Locks{BookAnnotations: map[string][]string{"b1": {"n1"}}}
 	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 1)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
 		t.Fatalf("note-read while editing = %s", got)
@@ -74,7 +74,7 @@ func TestTheAIAnswersANoteOnABook(t *testing.T) {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
 		var now []struct{ ID string }
-		_ = json.Unmarshal(hub.bookNotes["b1"], &now)
+		_ = json.Unmarshal(hub.bookAnnotations["b1"], &now)
 		return len(now)
 	}
 	// 読まれたあとに話しかけると期限が数え始まり、過ぎると消える。窓で直している間は消さない
@@ -142,7 +142,7 @@ func TestTheAIAnswersANoteOnABookByIDHead(t *testing.T) {
 		t.Fatalf("note-read = %s", got)
 	}
 	hub.mu.Lock()
-	held := string(hub.bookNotes[id])
+	held := string(hub.bookAnnotations[id])
 	hub.mu.Unlock()
 	if !strings.Contains(held, `"readAt"`) {
 		t.Fatalf("held = %s", held)
@@ -168,8 +168,8 @@ func TestANoteOnABinderNotInABook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(again.bookNotes["n1"]), `"id":"n9"`) {
-		t.Fatalf("after reopening, notes = %s", again.bookNotes["n1"])
+	if !strings.Contains(string(again.bookAnnotations["n1"]), `"id":"n9"`) {
+		t.Fatalf("after reopening, notes = %s", again.bookAnnotations["n1"])
 	}
 	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", header); !strings.Contains(got, `"bookAnnotations":[{"id":"n9"`) {
 		t.Fatalf("read_folder n1 = %s", got)
@@ -181,7 +181,7 @@ func TestANoteOnABinderNotInABook(t *testing.T) {
 		t.Fatalf("entry-move = %+v, %v", done, err)
 	}
 	hub.mu.Lock()
-	_, held := hub.bookNotes["n1"]
+	_, held := hub.bookAnnotations["n1"]
 	hub.mu.Unlock()
 	if held {
 		t.Fatal("the binder put into a book keeps its notes")

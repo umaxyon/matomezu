@@ -55,8 +55,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   saved?: LibraryRows // 残しておいたページとフォルダの行（ホストが読んだもの）。books の行と合わせて、今の機能台帳で読んだ書庫を持つ
   settings?: unknown // 残しておいた設定（ホストが読んだもの）。言語の項目が選んだ言語パックは、lang より優先して使う
   initial?: MatomezuState // 最初の状態をそのまま渡す（books と lang より優先する）
-  newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
-  actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
+  newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どこでも重ならない uuid
+  actor?: Actor // この窓でアクションを行うアクター（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
   // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる。
   // answered は、断られたら呼び手が答えを受けて知らせるか（常駐の答えを待つ performConfirmed と、画面で先に行わずに送った物）

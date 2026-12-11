@@ -167,7 +167,7 @@ func (codexContextUseCmd) Run() error {
 	return nil
 }
 
-// codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と物差しを読む（codexprogram の context.go）
+// codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と上限を読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 	u := codexprogram.ReadContextUse(hook.TranscriptPath)
 	if u == agentio.NoContextUse {
