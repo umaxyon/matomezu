@@ -12,7 +12,7 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useActor, useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
-import { useAnchorRef } from "../stand/anchors"
+import { useAnchorRef } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import { bookAnchorOf, FoundRowList } from "./FoundRowList"
 import { outsideRow, useLibraryRows, useNameOf, useNotedBookOf } from "./hooks"
