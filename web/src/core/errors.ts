@@ -243,6 +243,8 @@ export const ERRORS = {
   E436: "system folder {id}: holdsPageType {type} is not a page type of the same plugin",
   E437: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
   E438: "pageType {id}: binderBackground needs grouping binder and a slide that is not a background",
+  E439: "this window has no server to ask about backups",
+  E440: "the server could not {request} the backups: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

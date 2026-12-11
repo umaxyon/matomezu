@@ -1,0 +1,216 @@
+// 設定カテゴリ「バックアップ」: 一番上に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
+// その下に、取る時の説明・残す数・［今すぐ取る］と、今の置き場のバックアップの一覧（取った時刻・きっかけ・大きさ・［リストア］）。
+// ［リストア］は確かめのダイアログを経て、常駐に一覧の中の名前で頼む（常駐は止まって立ち直り、窓はリストアされたと出す）。
+// 一番下に、画面が開けないときに端末で打つ matomezu restore。利用者の窓でなければ（常駐が答えなければ）何も出さない
+import { useState } from "react"
+import type { BackupEntry, BackupList } from "../../../store/host-state"
+import { useMessages } from "../../../ui/i18n"
+import { Confirm } from "../dialog-host/Confirm"
+import { ActionButton, Note, Problem, Switch } from "../dialog-host/FormParts"
+import { NumberInput } from "../dialog-host/NumberInput"
+import { kit } from "../kit"
+import { SettingRow } from "../settings/SettingRow"
+import { TextField } from "../text/TextField"
+import { useCopied, useMatomezuCommand } from "../window-io/hooks"
+import styles from "./BackupCategory.module.css"
+import { BACKUPS_LOADING, BACKUPS_UNAVAILABLE, useBackups } from "./hooks"
+
+// 取った時刻の見せ方（この窓の時刻で 2026-12-11 09:00）
+const shownAt = (at: string): string => {
+  const d = new Date(at)
+  if (Number.isNaN(d.getTime())) return at
+  const two = (n: number) => n.toString().padStart(2, "0")
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+// 大きさの見せ方（KB か MB）
+const shownSize = (size: number): string => {
+  const mb = size / 1024 / 1024
+  if (mb < 1) return `${Math.max(1, Math.round(size / 1024))} KB`
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
+}
+
+type Pending = "idle" | "working" | "failed"
+
+export function BackupCategory() {
+  const backups = useBackups()
+  if (backups.list === BACKUPS_LOADING || backups.list === BACKUPS_UNAVAILABLE) return null
+  const { list, ...asks } = backups
+  return <Backups list={list} {...asks} />
+}
+
+function Backups({
+  list,
+  take,
+  configure,
+  restore,
+  reload,
+}: { list: BackupList } & Omit<ReturnType<typeof useBackups>, "list">) {
+  const t = useMessages(kit)
+  const { label: copyLabel, copy } = useCopied()
+  const command = `${useMatomezuCommand()} restore`
+  const [dir, setDir] = useState(list.dir)
+  const [settings, setSettings] = useState<"idle" | "not-writable" | "failed">("idle")
+  const [taking, setTaking] = useState<Pending>("idle")
+  const [restoring, setRestoring] = useState<BackupEntry | null>(null)
+  const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
+  // 置き場は、既定の置き場なら空で頼む（既定の置き場が変わっても付いていく）
+  const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
+    const want = { daily: list.daily, keep: list.keep, dir: list.dir === list.defaultDir ? "" : list.dir, ...next }
+    configure(want).then(
+      answer => {
+        setSettings(answer.ok ? "idle" : "not-writable")
+        if (answer.ok) setDir(answer.backups.dir)
+      },
+      () => setSettings("failed"),
+    )
+  }
+  const onDir = () => {
+    const typed = dir.trim()
+    if (typed === list.dir) return
+    if (typed === "") return setDir(list.dir)
+    change({ dir: typed })
+  }
+  const onTake = () => {
+    setTaking("working")
+    take().then(
+      () => setTaking("idle"),
+      () => setTaking("failed"),
+    )
+  }
+  const onRestore = (entry: BackupEntry) => {
+    setRestoring(null)
+    restore(entry.name).then(
+      answer => {
+        setRestored(answer.ok ? "started" : answer.reason)
+        if (!answer.ok) reload()
+      },
+      () => setRestored("failed"),
+    )
+  }
+  const kindOf = (kind: string): string =>
+    ({
+      daily: t("Daily"),
+      manual: t("Taken now"),
+      "before-form": t("Before the data format changed"),
+      "before-restore": t("Before a restore"),
+      "before-delete": t("Before a deletion"),
+    })[kind] ?? kind
+  return (
+    <div>
+      <SettingRow label={t("Take backups")}>
+        <Switch
+          label={t("Take backups")}
+          checked={list.daily === "on"}
+          onChange={on => change({ daily: on ? "on" : "off" })}
+        />
+      </SettingRow>
+      <SettingRow label={t("Folder")}>
+        <div className={styles.folder}>
+          <span className={styles.line}>
+            <TextField
+              assists={false}
+              aria-label={t("Folder")}
+              className={styles.path}
+              value={dir}
+              onChange={e => setDir(e.target.value)}
+              onBlur={onDir}
+              onKeyDown={e => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) onDir()
+              }}
+            />
+            <ActionButton disabled={list.dir === list.defaultDir} onClick={() => change({ dir: "" })}>
+              {t("Use the default folder")}
+            </ActionButton>
+          </span>
+          <Note>{t("Write the path of a folder. Backups in the old folder stay there")}</Note>
+          {settings === "not-writable" && <Problem>{t("matomezu cannot write in this folder")}</Problem>}
+          {settings === "failed" && <Problem>{t("Could not change the settings")}</Problem>}
+        </div>
+      </SettingRow>
+      <p className={styles.about}>
+        {t("The data is backed up once a day (on days with changes) and before the data format changes")}
+      </p>
+      <SettingRow label={t("Backups to keep")}>
+        <span className={styles.line}>
+          <NumberInput
+            label={t("Backups to keep")}
+            value={list.keep}
+            min={1}
+            step={1}
+            enterLeaves
+            accepts={n => Number.isInteger(n) && n >= 1}
+            onLeave={n => {
+              if (typeof n === "number" && n !== list.keep) change({ keep: n })
+            }}
+          />
+          <span className={styles.grow} />
+          <ActionButton primary disabled={taking === "working"} onClick={onTake}>
+            {taking === "working" ? t("Backing up…") : t("Back up now")}
+          </ActionButton>
+        </span>
+      </SettingRow>
+      {taking === "failed" && <Problem>{t("Could not back up")}</Problem>}
+      {restored === "started" && <p role="status">{t("Restoring… matomezu restarts")}</p>}
+      {restored === "failed" && <Problem>{t("Could not restore the data")}</Problem>}
+      {restored === "unknown" && <Problem>{t("This backup is no longer there")}</Problem>}
+      {restored === "newer" && <Problem>{t("This backup is from a newer version of matomezu")}</Problem>}
+      {list.entries.length === 0 ? (
+        <p className={styles.about}>{t("No backups yet")}</p>
+      ) : (
+        <table className={styles.list}>
+          <thead>
+            <tr>
+              <th>{t("Taken at")}</th>
+              <th>{t("Reason")}</th>
+              <th>{t("Size")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.entries.map(e => (
+              <tr key={e.name}>
+                <td>{shownAt(e.at)}</td>
+                <td>{kindOf(e.kind)}</td>
+                <td>{shownSize(e.size)}</td>
+                <td className={styles.act}>
+                  {e.newer ? (
+                    <span>{t("From a newer version")}</span>
+                  ) : (
+                    <ActionButton disabled={restored === "started"} onClick={() => setRestoring(e)}>
+                      {t("Restore the data")}
+                    </ActionButton>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Note>{t("Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”")}</Note>
+      <div className={styles.command}>
+        <span>{t("When the screen does not open, type this in a terminal to restore")}</span>
+        <code>{command}</code>
+        <ActionButton onClick={() => copy(command)}>{copyLabel}</ActionButton>
+      </div>
+      {restoring && (
+        <Confirm
+          message={t("Restore the data as it was at {at}?", { at: shownAt(restoring.at) })}
+          detail={[
+            t("Changes made after that are lost (the data as it is now is backed up first)"),
+            t("matomezu restarts, and the open screens are to be reloaded"),
+            t(
+              "When paired with other hosts, this host may get out of step with them (pairings and messages go back to that time too)",
+            ),
+            t("The conversations and memories of the AIs that joined do not go back. The AIs are told of the restore"),
+          ]}
+          ok={t("Restore the data")}
+          cancel={t("Do not restore")}
+          width={520}
+          onOk={() => onRestore(restoring)}
+          onCancel={() => setRestoring(null)}
+        />
+      )}
+    </div>
+  )
+}

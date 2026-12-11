@@ -3,6 +3,34 @@
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
+// バックアップの一覧と設定（常駐の backup.go の BackupList）: daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
+// defaultDir は既定の置き場。entries は今の置き場のバックアップ（新しい順）: name は常駐がリストアする物を見分ける名前、kind は取ったきっかけ、
+// at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）
+export interface BackupList {
+  daily: "on" | "off"
+  keep: number
+  dir: string
+  defaultDir: string
+  entries: readonly BackupEntry[]
+}
+export interface BackupEntry {
+  name: string
+  kind: string
+  at: string
+  size: number
+  newer: boolean
+}
+// バックアップの設定（置き場 dir は空なら既定の置き場）
+export interface BackupSettings {
+  daily: "on" | "off"
+  keep: number
+  dir: string
+}
+// 設定を変えた答え: 変えた（今の一覧）か、置き場に書けなかった
+export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }
+// リストアを頼んだ答え: 始めた（常駐は止まって立ち直る）か、一覧に無い・この版より新しい版のデータの形
+export type BackupRestoring = { ok: true } | { ok: false; reason: "unknown" | "newer" }
+
 export interface UpdateStatus {
   state: "unchecked" | "current" | "newer" | "dev"
   version: string
