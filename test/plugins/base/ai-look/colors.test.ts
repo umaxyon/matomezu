@@ -4,12 +4,16 @@ import { expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Glob } from "bun"
+import { buildCoreCatalog } from "../../../../web/src/core/core-catalog"
 import { placeableOf } from "../../../../web/src/core/def/page-type"
+import { defineTheme } from "../../../../web/src/core/def/theme"
 import { NO_PAGE_LOOK } from "../../../../web/src/core/used-pages"
 import type { Warning } from "../../../../web/src/core/warnings"
 import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
 import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
-import { CORE_CATALOG } from "../../../support"
+import { PAGE_PAPER_COLOR } from "../../../../web/src/plugins/base/book-look"
+import { STANDARD } from "../../../../web/src/plugins/base/looks/standard"
+import { BUILTIN_PARTS, CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
 const NEEDS: Record<string, object> = {
@@ -42,6 +46,25 @@ test("ページのタイプとテーマのどの組でも、置けるアイテ�
     }
   }
   expect(checked).toBeGreaterThan(0)
+})
+
+test("描いた色はページの明暗の値: 紙の色が明暗で同じページではその側の値 1 つ（紙の色の設定で変えた紙も）、明暗で違うページでは明暗ごと", () => {
+  const box = "@matomezu/box:shape-nest-box"
+  const fillOf = (paper: unknown, settings: Record<string, unknown> = {}) => {
+    const theme = defineTheme({
+      ...STANDARD,
+      base: { ...STANDARD.base, paper: paper as never },
+      tokens: { "@matomezu/box:box-fill": { light: "#fafafa", dark: "#202020" } },
+    })
+    const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [theme] })
+    const page = { id: "p", type: "@matomezu/drawing:drawing", settings, items: [placed(box)] }
+    const colors = aiColorsOfPage(catalog, page as never, () => undefined, NO_PAGE_LOOK)
+    if (colors === NO_AI_COLORS) throw new Error("no colors")
+    return colors.defaults[box]?.fill
+  }
+  expect(fillOf("#ffffff")).toBe("#fafafa")
+  expect(fillOf("#ffffff", { [PAGE_PAPER_COLOR.id]: "#181818" })).toBe("#202020")
+  expect(fillOf({ light: "#ffffff", dark: "#26262b" })).toEqual({ light: "#fafafa", dark: "#202020" })
 })
 
 // プラグイン owner（@matomezu/<名前>）のソースのフォルダ

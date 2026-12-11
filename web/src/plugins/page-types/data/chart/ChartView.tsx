@@ -77,6 +77,10 @@ export function ChartView({
   const ref = useRef<HTMLDivElement>(null)
   const look = useChartLook(ref)
   const [tip, setTip] = useState<Tip | null>(null)
+  // 凡例でポインタを乗せている系列（円は切れの色の番号）。ほかの系列を薄くする
+  const [focus, setFocus] = useState<number | null>(null)
+  const dim: Dim = key => (focus !== null && focus !== key) || undefined
+  const legend = { dim, focus: setFocus }
   // 項目の文字の領域のつまみをドラッグしている間の大きさ
   const [dragged, setDragged] = useState<number | undefined>(undefined)
   const props = dragged === undefined ? placed : { ...placed, labelSize: dragged }
@@ -94,18 +98,29 @@ export function ChartView({
     const pie = pieLayout(table, props, size, t("Other"))
     if (pie && !pie.ok)
       return <Notice>{t(pie.problem === "negative" ? "Pie cannot show negative values" : "All values are 0")}</Notice>
-    body = pie ? <PieChart pie={pie} sweep={look.motions.pie === "sweep"} hover={hover} leave={leave} /> : null
+    body = pie ? (
+      <PieChart pie={pie} sweep={look.motions.pie === "sweep"} hover={hover} leave={leave} legend={legend} />
+    ) : null
   } else if (props.view === "radar") {
     const rd = radarLayout(table, props, size)
     if (rd && !rd.ok) return <Notice>{t("A radar chart needs a table of 3 to 6 rows")}</Notice>
-    body = rd ? <RadarChart rd={rd} names={seriesNames(table, props)} hover={hover} leave={leave} /> : null
+    body = rd ? (
+      <RadarChart rd={rd} names={seriesNames(table, props)} hover={hover} leave={leave} legend={legend} />
+    ) : null
   } else if (props.view === "scatter") {
     const sc = scatterLayout(table, props, size)
     body = sc ? <ScatterChart sc={sc} hover={hover} leave={leave} /> : null
   } else {
     const c = cartesianLayout(table, props, size)
     body = c ? (
-      <CartesianChart c={c} names={seriesNames(table, props)} radius={look.radius} hover={hover} leave={leave} />
+      <CartesianChart
+        c={c}
+        names={seriesNames(table, props)}
+        radius={look.radius}
+        hover={hover}
+        leave={leave}
+        legend={legend}
+      />
     ) : null
     if (c) grip = <LabelGrip c={c} size={size} id={id} onDrag={setDragged} />
   }
@@ -160,16 +175,30 @@ function Notice({ children }: { children: ReactNode }) {
 }
 
 type Hover = (e: PointerEvent, tip: TipContent) => void
+// 凡例で目立たせている系列のほかか（系列の番号、円は切れの色の番号 key）。ほかなら data-dim に置く true
+type Dim = (key: number) => true | undefined
+// 凡例で系列を目立たせる口: 薄くするかと、目立たせる系列を変える（null で戻す）
+interface LegendFocus {
+  dim: Dim
+  focus: (key: number | null) => void
+}
 
 function Legend({
   items,
+  legend,
 }: {
   items: readonly { series?: number; color?: number; name?: string; text?: string; x: number; y: number }[]
+  legend: LegendFocus
 }) {
   return (
     <g data-legend>
       {items.map(item => (
-        <g key={`${item.x},${item.y}`}>
+        <g
+          key={`${item.x},${item.y}`}
+          data-dim={legend.dim(item.series ?? item.color ?? 0)}
+          onPointerEnter={() => legend.focus(item.series ?? item.color ?? 0)}
+          onPointerLeave={() => legend.focus(null)}
+        >
           <rect
             x={item.x}
             y={item.y + (L.legend - L.swatch) / 2}
@@ -197,12 +226,14 @@ function CartesianChart({
   radius,
   hover,
   leave,
+  legend,
 }: {
   c: CartesianLayout
   names: readonly string[]
   radius: number
   hover: Hover
   leave: () => void
+  legend: LegendFocus
 }) {
   const { plot, horizontal } = c
   const tipOf = (row: string) => cartesianTip(c, row, names)
@@ -287,6 +318,7 @@ function CartesianChart({
             d={barPath(b, horizontal, c.zero, radius)}
             fill={color(b.series)}
             data-bar
+            data-dim={legend.dim(b.series)}
             onPointerMove={e => hover(e, tipOf(b.row))}
             onPointerLeave={leave}
           />
@@ -299,7 +331,7 @@ function CartesianChart({
       )}
       <g data-lines>
         {c.lines.map(l => (
-          <g key={l.series}>
+          <g key={l.series} data-dim={legend.dim(l.series)}>
             <polyline
               className={styles.line}
               points={l.points.map(p => `${p.x},${p.y}`).join(" ")}
@@ -321,7 +353,7 @@ function CartesianChart({
           </g>
         ))}
       </g>
-      <Legend items={c.legend} />
+      <Legend items={c.legend} legend={legend} />
     </>
   )
 }
@@ -331,11 +363,13 @@ function PieChart({
   sweep,
   hover,
   leave,
+  legend,
 }: {
   pie: Extract<PieLayout, { ok: true }>
   sweep: boolean // 12 時から右回りに広げて見せるか（扇の全体を、太い円の線の覆いで隠しておき、線を伸ばす）
   hover: Hover
   leave: () => void
+  legend: LegendFocus
 }) {
   const mask = useId()
   const { center, r } = pie
@@ -364,12 +398,13 @@ function PieChart({
             d={s.path}
             fill={color(s.color)}
             data-slice
+            data-dim={legend.dim(s.color)}
             onPointerMove={e => hover(e, pieTip(s))}
             onPointerLeave={leave}
           />
         ))}
       </g>
-      <Legend items={pie.legend} />
+      <Legend items={pie.legend} legend={legend} />
     </>
   )
 }
@@ -379,11 +414,13 @@ function RadarChart({
   names,
   hover,
   leave,
+  legend,
 }: {
   rd: Extract<RadarLayout, { ok: true }>
   names: readonly string[]
   hover: Hover
   leave: () => void
+  legend: LegendFocus
 }) {
   const { center } = rd
   return (
@@ -418,25 +455,28 @@ function RadarChart({
       </g>
       {/* 多角形は真ん中から広がる（動きの基準の所） */}
       <g data-radar style={{ "--center": `${center.x}px ${center.y}px` } as CSSProperties}>
+        {/* 薄くするのは動く多角形（data-area）の外の g（動きの opacity とぶつけない） */}
         {rd.areas.map(a => (
-          <g key={a.series} data-area>
-            <polygon className={styles.area} points={a.shape} stroke={color(a.series)} fill={color(a.series)} />
-            {a.points.map(p => (
-              <circle
-                key={p.row}
-                className={styles.vertex}
-                data-vertex
-                cx={p.x}
-                cy={p.y}
-                fill={color(a.series)}
-                onPointerMove={e => hover(e, radarTip(rd, p.row, names))}
-                onPointerLeave={leave}
-              />
-            ))}
+          <g key={a.series} data-dim={legend.dim(a.series)}>
+            <g data-area>
+              <polygon className={styles.area} points={a.shape} stroke={color(a.series)} fill={color(a.series)} />
+              {a.points.map(p => (
+                <circle
+                  key={p.row}
+                  className={styles.vertex}
+                  data-vertex
+                  cx={p.x}
+                  cy={p.y}
+                  fill={color(a.series)}
+                  onPointerMove={e => hover(e, radarTip(rd, p.row, names))}
+                  onPointerLeave={leave}
+                />
+              ))}
+            </g>
           </g>
         ))}
       </g>
-      <Legend items={rd.legend} />
+      <Legend items={rd.legend} legend={legend} />
     </>
   )
 }

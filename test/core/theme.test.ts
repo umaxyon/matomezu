@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { defineTheme, ownTokenVarsOf, tokenVarName } from "../../web/src/core/def/theme"
+import { type PageScheme, pageSchemeOf, type Shades, shadesIn } from "../../web/src/core/theme"
 import { resolveTokens, shades } from "../../web/src/plugins/base/book-look/tokens"
 import { STANDARD } from "../../web/src/plugins/base/looks/standard"
 import { LIST_FILL } from "../../web/src/plugins/items/list/list"
@@ -15,7 +16,7 @@ test("テーマキーの値は、色 1 つか片方だけなら明暗どちら�
   expect(shades({ light: "#fff", dark: "#222" })).toEqual({ light: "#fff", dark: "#222" })
 })
 
-test("明暗で違う色は light-dark() の CSS 変数になり、ブックの中身は OS の明暗に合わせる", () => {
+test("明暗で違う色は light-dark() の CSS 変数になる（どちらで描くかはページを描く所が置く color-scheme で決まり、themeVars は置かない）", () => {
   const night = defineTheme({ ...STANDARD, base: { ...STANDARD.base, paper: { light: "#ffffff", dark: "#26262b" } } })
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [night] })
   const vars = themeVars(
@@ -24,7 +25,23 @@ test("明暗で違う色は light-dark() の CSS 変数になり、ブックの�
   expect(vars["--theme-paper"]).toBe("light-dark(#ffffff, #26262b)")
   expect(vars[tokenVarName("@matomezu/box:box-fill")]).toBe("light-dark(#ffffff, #26262b)")
   expect(vars["--theme-text"]).toBe(STANDARD.base.text)
-  expect(vars.colorScheme).toBe("light dark")
+  expect(vars.colorScheme).toBeUndefined()
+})
+
+test("ページの明暗は紙の色で決まる: 明暗で違えば OS に従い、同じなら紙の色の明るさの側。決まった側では、テーマの値は明暗どちらもその側の値", () => {
+  const cases: [Shades | undefined, PageScheme][] = [
+    [{ light: "#ffffff", dark: "#ffffff" }, "light"],
+    [{ light: "#f4efe4", dark: "#f4efe4" }, "light"],
+    [{ light: "#202020", dark: "#202020" }, "dark"],
+    [{ light: "#ffffff", dark: "#0d1117" }, "light dark"],
+    [{ light: "white", dark: "white" }, "light dark"],
+    [undefined, "light dark"],
+  ]
+  for (const [paper, scheme] of cases) expect(pageSchemeOf(paper), JSON.stringify(paper)).toBe(scheme)
+  const tokens = { grid: { light: "#e6e6e1", dark: "#3a3a37" } }
+  expect(shadesIn(tokens, "light")).toEqual({ grid: { light: "#e6e6e1", dark: "#e6e6e1" } })
+  expect(shadesIn(tokens, "dark")).toEqual({ grid: { light: "#3a3a37", dark: "#3a3a37" } })
+  expect(shadesIn(tokens, "light dark")).toBe(tokens)
 })
 
 test("テーマキーの CSS 変数の名前: 土台のテーマキーは --theme-<名前>、プラグインのテーマキーは中だけの名前（id ごとに別）で、見た目では --<名前>", () => {

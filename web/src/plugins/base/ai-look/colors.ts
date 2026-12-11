@@ -12,7 +12,7 @@ import { ownTokenVarName, type TokenDef, tokenVarName } from "../../../core/def/
 import { splitId } from "../../../core/names"
 import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
-import type { Shades } from "../../../core/theme"
+import { pageSchemeOf, type Shades, shadesIn } from "../../../core/theme"
 import { scopeTokenIds } from "../../../core/token-scope"
 import { type PageLook, type UsedPages, usedPagesOf } from "../../../core/used-pages"
 import { type Warning, warning } from "../../../core/warnings"
@@ -139,6 +139,12 @@ const paperOf = (tokens: Tokens): AiColor =>
     dark: varsOf(tokens, {}, NO_SHORT, "dark"),
   })
 
+// ページ page を描くテーマの値（ページの明暗の決まったページでは、明暗のどちらもその側の値。ビューと同じ）
+const drawnTokens = (catalog: CoreCatalog, page: ItemPage): Tokens => {
+  const tokens = pageTokens(catalog, page)
+  return shadesIn(tokens, pageSchemeOf(tokens.paper))
+}
+
 const samePaint = (a: AiPaint, b: AiPaint) => JSON.stringify(a) === JSON.stringify(b)
 
 // ページで使った文字の色（本文に書く名前 → #rrggbb。利用者の上書きを重ねる）: ページの探す文字（プレゼンテーションの search）のうち、装飾を読む物の文字の色だけ
@@ -177,7 +183,8 @@ export function itemAiColors(
   setting: (id: string) => unknown,
   look: PageLook,
 ): AiColors {
-  const base = pageTokens(catalog, page)
+  const base = drawnTokens(catalog, page)
+  const scheme = pageSchemeOf(base.paper)
   const defaults: Record<string, AiPaint> = {}
   const overrides: Record<string, AiPaint> = {}
   const add = (
@@ -198,7 +205,7 @@ export function itemAiColors(
     const theme = def.themeProp ? (shape.props as Record<string, unknown>)[def.themeProp] : undefined
     const own =
       typeof theme === "string" ? itemThemeTokens(catalog, page.type, theme, ownTokens(catalog, def)) : NO_ITEM_THEME
-    const tokens = own === NO_ITEM_THEME ? base : { ...base, ...own }
+    const tokens = own === NO_ITEM_THEME ? base : { ...base, ...shadesIn(own, scheme) }
     if (def.aiPaint)
       add(
         shape.id,
@@ -236,7 +243,7 @@ export function presentationAiColors(
   kinds: Readonly<Record<string, PaintRoles>>,
   painted: readonly PresentationPaint[],
 ): AiColors {
-  const base = pageTokens(catalog, page)
+  const base = drawnTokens(catalog, page)
   const short = new Set(scopeTokenIds(catalog, owner))
   const defaults = Object.fromEntries(
     Object.entries(kinds).map(([kind, roles]) => [kind, paintOf({ roles }, short, base, {})]),
