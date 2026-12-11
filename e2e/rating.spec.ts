@@ -1,0 +1,80 @@
+// 星の段階評価（@matomezu/rating）: 図面の「形」のパネルから、ダイアログ無しで置く。星を押すとその星までの値になり（選んでいなくても）、同じ星でもう一度押すと 0。
+// 選んでいる間は形の上にバー（色・刻み・値の数）が立ち、字は選んで Enter か字のダブルクリックでその場で書く
+import { expect, type Page, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { items, paper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
+
+async function placeRating(page: Page) {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "形")
+  const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
+  await panel.getByRole("button", { name: "星の段階評価" }).click()
+  const p = (await paper(page).boundingBox())!
+  await page.mouse.click(p.x + 200, p.y + 150)
+  const item = items(page).filter({ has: page.getByRole("img", { name: /^星 5 個中/ }) })
+  await expect(item).toHaveCount(1)
+  return item
+}
+
+// 左から n 番目（1 から）の星の真ん中を押す
+async function pressStar(page: Page, stars: ReturnType<Page["getByRole"]>, n: number) {
+  const b = (await stars.boundingBox())!
+  const pitch = b.width / 5
+  await page.mouse.click(b.x + pitch * (n - 1) + pitch * 0.4, b.y + b.height / 2)
+}
+
+test("星を押すとその星までの値になり、同じ星をもう一度押すと 0。0.5 刻みにすると星の左半分で半分", async ({ page }) => {
+  const item = await placeRating(page)
+  await page.keyboard.press("Escape")
+  await page.mouse.click(10, 10) // 選びを外す
+  const stars = item.getByRole("img", { name: /^星 5 個中/ })
+  await pressStar(page, stars, 3)
+  await expect(stars).toHaveAccessibleName("星 5 個中 3")
+  await pressStar(page, stars, 3)
+  await expect(stars).toHaveAccessibleName("星 5 個中 0")
+  const bar = page.getByRole("toolbar", { name: "星の段階評価" })
+  await bar.getByRole("button", { name: "刻み" }).click()
+  await page.getByRole("menuitemradio", { name: "半分ずつ（0.5）" }).click()
+  const b = (await stars.boundingBox())!
+  await page.mouse.click(b.x + (b.width / 5) * 1 + 2, b.y + b.height / 2) // 2 つ目の星の左の端
+  await expect(stars).toHaveAccessibleName("星 5 個中 1.5")
+})
+
+test("選んで Enter で字をその場で書き、Enter で書くと星の下に出る", async ({ page }) => {
+  const item = await placeRating(page)
+  const stars = item.getByRole("img", { name: /^星 5 個中/ })
+  const was = (await item.boundingBox())!.height
+  await page.keyboard.press("Enter")
+  const input = page.getByRole("textbox", { name: "字" })
+  await expect(input).toBeVisible()
+  await page.keyboard.type("使いやすさ")
+  await page.keyboard.press("Enter")
+  await expect(input).toBeHidden()
+  await expect(item).toContainText("使いやすさ")
+  await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThan(was)
+  // 字は星の下
+  const s = (await stars.boundingBox())!
+  const text = (await item.getByText("使いやすさ").boundingBox())!
+  expect(text.y).toBeGreaterThanOrEqual(s.y + s.height - 1)
+})
+
+test("ピクトの右の辺のつまみを右へ引くと星が増え、左へ引くと減る（値は星の数に丸める）", async ({ page }) => {
+  const item = await placeRating(page)
+  const stars = item.getByRole("img", { name: /^星 \d+ 個中/ })
+  await pressStar(page, stars, 4)
+  await expect(stars).toHaveAccessibleName("星 5 個中 4")
+  const grip = item.locator('[data-grip="max"]')
+  const drag = async (dx: number) => {
+    const g = (await grip.boundingBox())!
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(g.x + g.width / 2 + dx, g.y + g.height / 2, { steps: 5 })
+    await page.mouse.up()
+  }
+  const pitch = (await stars.boundingBox())!.width / 5
+  await drag(pitch * 2)
+  await expect(stars).toHaveAccessibleName("星 7 個中 4")
+  await drag(-pitch * 4)
+  await expect(stars).toHaveAccessibleName("星 3 個中 3")
+})
