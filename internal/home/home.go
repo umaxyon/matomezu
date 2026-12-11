@@ -223,6 +223,11 @@ func (h *Home) DataPath() string {
 	return filepath.Join(h.Dir, "data.db")
 }
 
+// BackupsDir は、データベースのバックアップを置くフォルダ
+func (h *Home) BackupsDir() string {
+	return filepath.Join(h.Dir, "backups")
+}
+
 // PluginsDir は、入れた追加プラグインを置くフォルダ（install-plugin が写す先）
 func (h *Home) PluginsDir() string {
 	return filepath.Join(h.Dir, "plugins")

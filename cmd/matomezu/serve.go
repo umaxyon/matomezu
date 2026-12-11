@@ -96,7 +96,7 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	store, err := storage.OpenSQLite(h.DataPath())
+	store, err := storage.OpenSQLiteWith(h.DataPath(), storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true})
 	if err != nil {
 		return err
 	}
