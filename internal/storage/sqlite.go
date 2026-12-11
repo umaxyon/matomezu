@@ -16,7 +16,18 @@ type sqliteStorage struct {
 }
 
 // OpenSQLite は path の SQLite を開き（無ければ作り）、表の形を最新にする
-func OpenSQLite(path string) (Storage, error) {
+func OpenSQLite(path string) (Storage, error) { return OpenSQLiteWith(path, OpenOptions{}) }
+
+// OpenOptions は、常駐が開くときだけ行う事
+type OpenOptions struct {
+	// BackupsDir は、表の形を移し替える前に、今のデータベースの写しを置くフォルダ（空なら写さない）
+	BackupsDir string
+	// Tidy は、開いたあとに、探す文字の索引をまとめ直し、空いた所を詰め、WAL を本体に書き戻すか
+	Tidy bool
+}
+
+// OpenSQLiteWith は OpenSQLite に、常駐が開くときだけ行う事 o を足した物
+func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 	// 道筋はそのまま渡す（file: の URI にすると、Windows の \ の道筋の読み方が変わる）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -30,9 +41,15 @@ func OpenSQLite(path string) (Storage, error) {
 			return nil, err
 		}
 	}
-	if err := migrate(db); err != nil {
+	if err := migrate(db, o.BackupsDir); err != nil {
 		db.Close()
 		return nil, err
+	}
+	if o.Tidy {
+		if err := tidy(db); err != nil {
+			db.Close()
+			return nil, err
+		}
 	}
 	s := &sqliteStorage{db: db}
 	if err := s.loadKinds(); err != nil {
@@ -40,6 +57,16 @@ func OpenSQLite(path string) (Storage, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// tidy は、探す文字の索引の細切れをまとめ直し（書き足すたびに細切れが溜まり、データベースの半分ほどを占める）、空いた所を詰め、WAL を本体に書き戻す
+func tidy(db *sql.DB) error {
+	for _, q := range []string{`INSERT INTO search_fts(search_fts) VALUES('optimize')`, `VACUUM`, `PRAGMA wal_checkpoint(TRUNCATE)`} {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("tidy the data (%s): %w", q, err)
+		}
+	}
+	return nil
 }
 
 // Stamp は時刻を、桁の決まった RFC 3339 の UTC にする（ミリ秒まで。文字のまま比べても新しい順になり、画面の toISOString と同じ形）
