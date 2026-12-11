@@ -26,7 +26,7 @@ declare module "../../../core/catalog" {
   interface SubjectExtras {
     // 作業のレコードの種類（workroomWorkSubjects に書かれた種類）が名乗る、その作業を閉じるアクションの id。
     // 対象はその種類（on.record に作業のレコード）で、引数は {}。クローズリクエストの［閉じて OK］が行う。無ければ、その種類の作業にはクローズリクエストを出せない
-    closeWorkAction?: string
+    closeWorkAction?: ActionId
   }
 }
 

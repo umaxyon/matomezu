@@ -40,8 +40,9 @@ func finder(onPath map[string]bool, appData, localAppData string) programFinder 
 			}
 			return "", errors.New("not found")
 		},
-		desktopRoots: claudeprogram.DesktopRoots("windows", "", appData, localAppData),
-		exe:          "claude.exe",
+		desktop: map[string]func() (string, error){"claude": func() (string, error) {
+			return newestClaudeDesktopCLI(claudeprogram.DesktopRoots("windows", "", appData, localAppData), "claude.exe")
+		}},
 	}
 }
 
@@ -93,9 +94,10 @@ func TestFindProgramTakesTheDesktopCLIOnMac(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := programFinder{
-		lookPath:     func(string) (string, error) { return "", errors.New("not found") },
-		desktopRoots: claudeprogram.DesktopRoots("darwin", home, "", ""),
-		exe:          exe,
+		lookPath: func(string) (string, error) { return "", errors.New("not found") },
+		desktop: map[string]func() (string, error){"claude": func() (string, error) {
+			return newestClaudeDesktopCLI(claudeprogram.DesktopRoots("darwin", home, "", ""), exe)
+		}},
 	}
 	if got, err := f.find("claude"); err != nil || got != p {
 		t.Fatalf("find = %q, %v, want %q", got, err, p)
