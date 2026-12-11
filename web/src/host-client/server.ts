@@ -34,6 +34,7 @@ import type { MatomezuInstance } from "../store/instance"
 import type { Build, ForeignChange, ParticipantLive } from "../store/state"
 import { type Carried, carriedOf, type Unconfirmed } from "./carried"
 import type { HostClient, Loaded } from "./client"
+import { createHolding, type HoldAnswer } from "./hold"
 import { createLinkWatch } from "./link-watch"
 import { browserNet, type Events, type Net } from "./net"
 import { createSendQueue, RETRY_MS } from "./send-queue"
@@ -45,7 +46,6 @@ import {
   ChangedSchema,
   DataSchema,
   HelloSchema,
-  HOLD_ANSWER,
   HostPeersSchema,
   HostStatusSchema,
   ParticipantCallSchema,
@@ -68,9 +68,6 @@ import {
   showIn,
   viewOf,
 } from "./server-view"
-
-// 中身を持つ物の名乗り（POST /api/hold）の答えがこれより長く来なければ、常駐のログに書く
-const HOLD_SLOW_MS = 5_000
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -230,6 +227,23 @@ export function serverClient(net: Net = browserNet): HostClient {
     } finally {
       reading.delete(during)
     }
+  }
+  // 名乗りの答え answer を確かめた世界に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
+  const applyHeld = (answer: HoldAnswer, current: boolean) => {
+    heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
+    for (const p of answer.pages) {
+      if (replaces(confirmed.pages.get(p.id), p.page, p.version))
+        confirmed.pages.set(p.id, { row: p.page, version: p.version })
+      changed(p.id)
+    }
+    // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
+    // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
+    for (const [id, have] of confirmed.pages) {
+      if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
+      if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
+      else heldPages.add(id)
+    }
+    show()
   }
   // 読んだ世界を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す
   const take = (data: z.infer<typeof DataSchema>, { ids: during, replays }: During) => {
@@ -779,71 +793,18 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(failed)
       }
       tell(net.focused())
-      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り。
-      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る。stopRetry はその待ちを止める）
-      let heldAs: { client: string; entries: string } | null = null
-      let holding = false
-      let stopRetry = () => {}
-      const tellHeld = () => {
-        if (holding || !client) return
-        const entries = next.heldEntries()
-        const now = JSON.stringify(entries)
-        if (heldAs?.client === client && heldAs.entries === now) return
-        holding = true
-        heldWhileAsking = new Set()
-        const as = client
-        // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
-        const stopWaiting = net.later(
-          () => logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
-          HOLD_SLOW_MS,
-        )
-        const settled = () => {
-          stopWaiting()
-          holding = false
-          heldWhileAsking = null
-          tellHeld()
-        }
-        // 名乗れなかった訳を常駐のログに書いて、少し待って名乗り直す（待つ間につなぎ直したら、新しいつながりで名乗る）
-        const refused = (why: string) => {
-          stopWaiting()
-          heldWhileAsking = null
-          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
-          stopRetry = net.later(() => {
-            holding = false
-            if (watch.online()) tellHeld()
-          }, RETRY_MS)
-        }
-        void net
-          .fetch("api/hold", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ client: as, entries }),
-          })
-          .then(async res => {
-            if (!res.ok) return refused(`status ${res.status}`)
-            const answer = HOLD_ANSWER.parse(await res.json())
-            // 答えの前につなぎ直した: 新しいつながりで名乗り直す
-            if (as !== client) return settled()
-            heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
-            for (const p of answer.pages) {
-              if (replaces(confirmed.pages.get(p.id), p.page, p.version))
-                confirmed.pages.set(p.id, { row: p.page, version: p.version })
-              changed(p.id)
-            }
-            // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
-            // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
-            const current = JSON.stringify(next.heldEntries()) === now
-            for (const [id, have] of confirmed.pages) {
-              if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
-              if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
-              else heldPages.add(id)
-            }
-            heldAs = { client: as, entries: now }
-            show()
-            settled()
-          })
-          .catch(e => refused(e instanceof Error ? e.message : String(e)))
-      }
+      // 中身を持つステージエントリを名乗る（hold.ts。つなぐたびに作る。答えは applyHeld で確かめた世界に当てる）
+      const holding = createHolding(net, {
+        client: () => client,
+        entries: () => next.heldEntries(),
+        online: () => watch.online(),
+        logLine,
+        asking: on => {
+          heldWhileAsking = on ? new Set() : null
+        },
+        applied: applyHeld,
+      })
+      const tellHeld = holding.tell
       tellHeld()
       retell = () => {
         told = ""
@@ -862,7 +823,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const stopVisible = net.onVisible(() => next.checkSeen())
       return () => {
         stopView()
-        stopRetry()
+        holding.stop()
         stopFocus()
         stopVisible()
         instance = null
