@@ -50,7 +50,7 @@ export interface Tick {
   pos: number // 値の軸の上の位置（縦の棒なら y、横の棒なら x）
   text: string
 }
-interface LegendItem {
+export interface LegendItem {
   series: number
   name: string
   x: number
@@ -183,7 +183,13 @@ export function labelSizeAfter(now: number, horizontal: boolean, size: Size, del
 }
 
 // 凡例の項目を、幅 w の中に左から並べる（入らなければ次の行へ）。返すのは項目と、使った高さ
-function legendOf(drawn: readonly Drawn[], w: number, top: number, left: number): { items: LegendItem[]; h: number } {
+// 系列が 1 つなら出さない
+export function legendOf(
+  drawn: readonly Pick<Drawn, "index" | "name">[],
+  w: number,
+  top: number,
+  left: number,
+): { items: LegendItem[]; h: number } {
   if (drawn.length < 2) return { items: [], h: 0 }
   const items: LegendItem[] = []
   let x = left

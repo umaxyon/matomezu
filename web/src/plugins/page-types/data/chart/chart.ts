@@ -1,5 +1,5 @@
 // チャート: データセット（dataset/dataset.ts のページ）を 1 つ指し（dataset）、その表を表かグラフで見せる形。指していない間・指す先が無い間は、点線の枠に「No Data」と出す。
-// 見た目（view）は表・棒・折れ線・円・散布図から選び、既定は表。表はデータセットのページが持ち、チャートは持たない（描くときに drawsFrom の先を読む）。
+// 見た目（view）は表・棒・折れ線・円・散布図・レーダーから選び、既定は表。表はデータセットのページが持ち、チャートは持たない（描くときに drawsFrom の先を読む）。
 // グラフの軸は、表の列を id で名指す（x・series・label）。表に無い列や型の合わない列を名指した軸は、描くときに外し、軸が無ければ既定の列を選ぶ（axes.ts の drawnAxes。データには残さない）。
 // リストの行と同じキャプションと本文（文字の領域。base の CaptionBodyProps）を、表やグラフの上か下に置ける（出さないこともできる。areas.ts）。
 // 置くときはダイアログを開かずに、データセットを指さないまま置く。指す先と見せ方は編集のダイアログ（data-edit）で選ぶ
@@ -12,8 +12,8 @@ import { captionWidthOf, dataTruncated } from "./areas"
 import { drawnAxesDiff } from "./axes"
 import { NO_TABLE, tableIn } from "./table-in"
 
-// 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
-export const CHART_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const
+// 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）・レーダー（radar）
+export const CHART_VIEWS = ["table", "bar", "line", "pie", "scatter", "radar"] as const
 export type ChartViewKind = (typeof CHART_VIEWS)[number]
 // 見た目の名前（文言の鍵。ダイアログの選択肢と、グラフの読み上げ）
 export const CHART_VIEW_TITLES = {
@@ -22,6 +22,7 @@ export const CHART_VIEW_TITLES = {
   line: "Line chart",
   pie: "Pie chart",
   scatter: "Scatter chart",
+  radar: "Radar chart",
 } as const satisfies Record<ChartViewKind, string>
 
 // 棒と折れ線を重ねるときの、系列ごとの描き方
@@ -70,21 +71,21 @@ export const ChartPropsSchema = z.strictObject({
     .enum(CHART_VIEWS)
     .default("table")
     .describe(
-      "How the table is shown: table, bar, line, pie or scatter. Choosing a chart picks default axes when none are chosen: x the first column and series the first other number column (scatter: the first two number columns)",
+      "How the table is shown: table, bar, line, pie, scatter or radar (a table of 3 to 6 rows). Choosing a chart picks default axes when none are chosen: x the first column and series the first other number column (scatter: the first two number columns)",
     ),
   x: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "Id of the column along the category axis (bar, line), of the slice labels (pie) or of the X values (scatter, a number column)",
+      "Id of the column along the category axis (bar, line), of the slice labels (pie), of the X values (scatter, a number column) or of the spoke labels (radar: one spoke a row, clockwise from 12 o'clock in the table's order)",
     ),
   series: z
     .array(SeriesSchema)
     .max(MAX_SERIES)
     .default([])
     .describe(
-      "The value columns (number columns, each once), drawn on one value axis. pie uses the first as the slice sizes and scatter the first as the Y values. chart (bar or line) draws one series differently from the view, to combine bars and lines in a vertical bar or line chart; use it only for values of the same unit",
+      "The value columns (number columns, each once), drawn on one value axis. pie uses the first as the slice sizes and scatter the first as the Y values; radar draws each as one polygon. chart (bar or line) draws one series differently from the view, to combine bars and lines in a vertical bar or line chart; use it only for values of the same unit",
     ),
   label: z.string().min(1).optional().describe("Id of the column naming each point of a scatter chart"),
   bar: z.enum(BAR_DIRECTIONS).default("vertical").describe("Bars grow up (vertical) or to the right (horizontal)"),
@@ -226,6 +227,7 @@ export const CHART_TOKENS = [
   { id: kit.name("data-motion-line"), value: "draw", shades: "one" }, // draw・fade・none
   { id: kit.name("data-motion-dot"), value: "pop", shades: "one" }, // pop・fade・none
   { id: kit.name("data-motion-pie"), value: "sweep", shades: "one" }, // sweep・pop・fade・none
+  { id: kit.name("data-motion-radar"), value: "grow", shades: "one" }, // grow・fade・none
 ] as const
 
 export const CHART = kit.defineShape({
