@@ -67,18 +67,6 @@ export function openedRowOf(
   }
 }
 
-// 行 row へ移ったときの書庫の画面の値（tree.ts の arrivedAt を、ツリーで中を出しているフォルダ now から）に、opens なら行そのものの中も出す（追う間の、中を出せる行）
-export function followedAt(
-  folders: Folders,
-  row: { id: string; holder: string; holds: boolean },
-  now: readonly string[],
-  shown: LibraryShown,
-  opens: boolean,
-): ReturnType<typeof arrivedAt> {
-  const next = arrivedAt(folders, row, now, shown)
-  return opens && !next.unfolded.includes(row.id) ? { ...next, unfolded: [...next.unfolded, row.id] } : next
-}
-
 // 開いている物 opened を追ったときのツリー: 送る行 row と、ツリーで中を出すフォルダ unfolded（now に、その行までの道と、中を出せる行ならその行を足した物。
 // 足す物が無ければ now のまま）。開くフォルダと選ぶ行は変えない（ブラウザの履歴を積まないため）。行が無ければ undefined
 export function revealedOf(
@@ -90,7 +78,7 @@ export function revealedOf(
   const row = openedRowOf(folders, opened, shown)
   if (row === undefined) return undefined
   // 行を持つ行までの道（行が中を出せる行なら、その行も）を開く
-  const next = followedAt(folders, { ...row, holds: false }, now, shown, unfoldable(row.id, row.holds))
+  const next = arrivedAt(folders, { ...row, holds: false }, now, shown, unfoldable(row.id, row.holds))
   return { row: row.id, unfolded: next.unfolded }
 }
 
