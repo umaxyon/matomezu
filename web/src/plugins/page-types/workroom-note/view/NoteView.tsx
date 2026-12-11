@@ -3,6 +3,7 @@
 import { NO_BOOK } from "../../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
+  PROBE_ARG,
   useActions,
   useAllowedOn,
   useBackyardEntry,
@@ -13,7 +14,7 @@ import {
 import { READS_WORKROOM_KEYS } from "../../../base"
 import { EmojiText } from "../../../base/ui"
 import { NOTE_LINE_ADD, NOTE_LINE_REMOVE, NOTE_LINE_UPDATE } from "../actions"
-import { NOTE_LINE_DIALOG } from "../dialogs"
+import { type LineDialogArgs, NOTE_LINE_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { daysAgo, type NoteLine, noteCharsOf } from "../line"
 import { isAdminKind, type NoteKind, noteKindOf } from "../note"
@@ -38,9 +39,6 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
   const room =
     entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === READS_WORKROOM_KEYS.subject ? entry.workKey.id : undefined
   const to = isAdminKind(kind) ? { page } : room === undefined ? undefined : { workroom: room }
-  // 足せるか（文はまだ決まらないので「-」で問う）
-  const addable =
-    useAllowedOn(NOTE_LINE_ADD.id, { kind, text: "-", ...(to ?? { workroom: "-" }) }).ok && to !== undefined
   const { openDialog } = useActions()
   const now = new Date()
   const count = noteCharsOf(lines)
@@ -70,17 +68,21 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
             />
           ))}
         </ul>
-        {addable && to && bookId ? (
-          <button
-            type="button"
-            className={styles.add}
-            onClick={() => openDialog(NOTE_LINE_DIALOG.id, { to, book: bookId, kind })}
-          >
-            ＋ {t("Add a line")}
-          </button>
-        ) : null}
+        {to && bookId ? <AddLineButton to={to} book={bookId} kind={kind} /> : null}
       </div>
     </div>
+  )
+}
+
+// 行を足すボタン（書く先 to に足せるときだけ。文はまだ決まらないので PROBE_ARG で問う）
+function AddLineButton({ to, book, kind }: { to: LineDialogArgs["to"]; book: string; kind: NoteKind }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  if (!useAllowedOn(NOTE_LINE_ADD.id, { kind, text: PROBE_ARG, ...to }).ok) return null
+  return (
+    <button type="button" className={styles.add} onClick={() => openDialog(NOTE_LINE_DIALOG.id, { to, book, kind })}>
+      ＋ {t("Add a line")}
+    </button>
   )
 }
 
@@ -89,7 +91,7 @@ function Line({ line, now, onEdit }: { line: NoteLine; now: Date; onEdit: (() =>
   const { perform } = useActions()
   const days = daysAgo(line.at, now)
   // 直せるか（文はまだ決まらないので「-」で問う）・消せるか
-  const editable = useAllowedOn(NOTE_LINE_UPDATE.id, { line: line.id, text: "-" }).ok && onEdit !== undefined
+  const editable = useAllowedOn(NOTE_LINE_UPDATE.id, { line: line.id, text: PROBE_ARG }).ok && onEdit !== undefined
   const removable = useAllowedOn(NOTE_LINE_REMOVE.id, { line: line.id }).ok
   return (
     <li className={styles.line}>

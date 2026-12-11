@@ -7,6 +7,7 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { UNDELIVERED_ARGS } from "../../../core/def/payload"
 import { idInText } from "../../../core/id-in-text"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
@@ -82,7 +83,7 @@ export const MAIL_RECEIVE = kit.defineAction({
   reads: () => READS_MAILBOX_KEYS(),
   args: ReceivedLetterArgs,
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this takes a new mail into the mailbox: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this takes a new mail into the mailbox: leave on out" }
     const added = mailAdded(ctx, {
       mail: MAIL_LETTER.id,
       from: "",
@@ -108,7 +109,7 @@ export const OUTBOX_LETTER_UNDELIVERED = kit.defineAction({
   receives: "undelivered",
   args: UNDELIVERED_ARGS,
   run: (now, args, ctx) =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the letter that was not delivered with on.record" }
       : now.state !== "sent"
         ? { declined: `the letter ${idInText(now.id)} is a draft, not sent` }
@@ -133,11 +134,11 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
     images: LetterImagesSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none" && now.state !== "draft")
+    if (now !== NO_RECORD && now.state !== "draft")
       return {
         declined: `the letter ${idInText(now.id)} was sent already: name a draft with on.record, or leave on out`,
       }
-    const id = now === "none" ? ctx.newId() : now.id
+    const id = now === NO_RECORD ? ctx.newId() : now.id
     const images = args.images?.length ? args.images : undefined
     const next: OutboxLetter = {
       id,
@@ -150,7 +151,7 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
     }
     return {
       next,
-      others: sentOverLimit(ctx, id).map(gone => ({ id: gone, record: "removed" as const })),
+      others: sentOverLimit(ctx, id).map(gone => ({ id: gone, record: REMOVED })),
       result: { letter: id },
       payloads: [
         {
@@ -188,11 +189,11 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
     images: LetterImagesSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none" && now.state !== "draft")
+    if (now !== NO_RECORD && now.state !== "draft")
       return {
         declined: `the letter ${idInText(now.id)} was sent already: name a draft with on.record, or leave on out`,
       }
-    const id = now === "none" ? ctx.newId() : now.id
+    const id = now === NO_RECORD ? ctx.newId() : now.id
     const next: OutboxLetter = {
       id,
       ...(args.addressee ? { addressee: args.addressee } : {}),
@@ -215,7 +216,5 @@ export const OUTBOX_LETTER_REMOVE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({}),
   run: now =>
-    now === "none"
-      ? { declined: "name the letter to remove with on.record" }
-      : { next: "removed" as const, result: {} },
+    now === NO_RECORD ? { declined: "name the letter to remove with on.record" } : { next: REMOVED, result: {} },
 })

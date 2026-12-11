@@ -25,7 +25,6 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
   const t = useMessages(kit)
   const { current, assigned } = useCurrentTickets(workroom)
   const names = useNames()
-  const latest = useLatest(current?.ticket.id)
   return (
     <>
       <div className={styles.column} data-column="task">
@@ -42,16 +41,7 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
                 />
               </p>
               <VisitButton workroom={workroom} ticket={current.ticket.id} project={current.project.id} />
-              {latest ? (
-                <p className={styles.note}>
-                  <HistoryLine
-                    lead={`${t("Latest")}:`}
-                    row={latest}
-                    workroomNames={names.workroomNames}
-                    laneNames={names.laneNames}
-                  />
-                </p>
-              ) : null}
+              <LatestLine ticket={current.ticket.id} names={names} />
             </>
           ) : (
             <p className={styles.note}>{t("None")}</p>
@@ -90,10 +80,21 @@ function useNames() {
   return { ...rooms, laneNames }
 }
 
-// チケット ticket の、いちばん新しい履歴の行
-function useLatest(ticket: string | undefined) {
-  const lines = useRecords(HISTORY.id, { where: [{ key: "ticket", eq: ticket ?? "" }] })
-  return ticket === undefined ? undefined : newestFirst(lines)[0]
+// チケット ticket の、いちばん新しい履歴の行（無ければ描かない）
+function LatestLine({ ticket, names }: { ticket: string; names: ReturnType<typeof useNames> }) {
+  const t = useMessages(kit)
+  const latest = newestFirst(useRecords(HISTORY.id, { where: [{ key: "ticket", eq: ticket }] }))[0]
+  if (!latest) return null
+  return (
+    <p className={styles.note}>
+      <HistoryLine
+        lead={`${t("Latest")}:`}
+        row={latest}
+        workroomNames={names.workroomNames}
+        laneNames={names.laneNames}
+      />
+    </p>
+  )
 }
 
 // そのワークルームの履歴: 番号を押すと［ボードで見る］と同じく、ボードでそのチケットカードにこのワークルームの鳥が立ち寄る。

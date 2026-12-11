@@ -1,5 +1,6 @@
 // ロック: ブックとページに掛ける「変えない」印（locked は土台のフィールド）。ロック中は利用者も AI も中身を変えられず、ゴミ箱へも入れられない（止めるのは認可ステップ LOCK）。
 // 掛けるのは利用者も AI もでき、外すのは利用者だけ（userOnly）
+
 import { z } from "zod"
 import { isUser } from "../../../core/actor"
 import { allPagesOf, findPage, NO_PAGE } from "../../../core/book"
@@ -9,6 +10,7 @@ import type { Where } from "../../../core/def/permission-scope"
 import { problem } from "../../../core/errors"
 import type { Library } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
+import { REMOVED } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -192,7 +194,7 @@ function recordKeeps(c: Extract<PermissionCheck, { kind: "record" }>): boolean {
   if (!c.def.lockable || c.before === "none") return true
   const before = c.before as { locked?: true }
   if (!before.locked) return true
-  if (c.after === "removed") return false
+  if (c.after === REMOVED) return false
   const after = c.after as { locked?: true }
   const { locked: _, ...was } = before
   const { locked: __, ...now } = after

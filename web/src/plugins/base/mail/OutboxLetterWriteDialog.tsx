@@ -7,7 +7,7 @@ import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices } from "../dialog-host/FormParts"
 import { useAskHosts } from "../host/hooks"
@@ -50,10 +50,10 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
   }, [ask])
 
   const picked = to === NO_CHOICE ? undefined : addressees.find(a => a.hostId === to)
-  // 送れるか（受け手と題を決める前も問えるように、空の所は「-」で埋めて問う）
+  // 送れるか（受け手と題を決める前も問えるように、空の所は PROBE_ARG で埋めて問う）
   const sendable = useAllowedOn(
     OUTBOX_LETTER_SEND.id,
-    { addressee: picked?.hostId ?? "-", title: title.trim() || "-", body },
+    { addressee: picked?.hostId ?? PROBE_ARG, title: title.trim() || PROBE_ARG, body },
     draft ? { record: draft.id } : undefined,
   ).ok
   const written = title.trim() !== "" || body.trim() !== "" || images.length > 0

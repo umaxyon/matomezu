@@ -1,6 +1,6 @@
 // チケット履歴のアクション
 import { type z, z as zod } from "zod"
-import { idRef } from "../../../plugin-api"
+import { idRef, NO_RECORD } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { TICKET } from "../ticket"
@@ -20,8 +20,8 @@ export const TICKET_BODY_UPDATED = kit.defineAction({
   reads: (args, actor) => [{ subject: TICKET.id, id: args.ticket }, ...readsBy(actor)],
   args: zod.strictObject({ ticket: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new line to the history: leave on out" }
-    if (!ticketOf(ctx, args.ticket)) return { declined: "the ticket is not there" }
+    if (now !== NO_RECORD) return { declined: "this adds a new line to the history: leave on out" }
+    if (ticketOf(ctx, args.ticket) === NO_RECORD) return { declined: "the ticket is not there" }
     const by = byOf(ctx.actor, ctx)
     if (!by) return { declined: "the workroom of the AI is not there" }
     const line: z.output<typeof HISTORY.record> = {

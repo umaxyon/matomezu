@@ -6,6 +6,7 @@ import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "../mail/awaits"
 import { mailsInOrder } from "../mail/mail"
@@ -131,7 +132,8 @@ export function waitStateIn(catalog: CoreCatalog, read: RecordReader, workroom: 
   // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
   if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return { kind: "held", work: work.key }
   // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
-  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
+  const room = workroomIn(read, workroom)
+  const allowed = msOf(room === NO_RECORD ? undefined : room.waitAllowedAt)
   const turn = msOf(facts.turnStartedAt)
   if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return { kind: "held", work: work.key }
   const waits = userWaitsIn(catalog, read, workroom, facts)

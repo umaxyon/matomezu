@@ -17,11 +17,11 @@ export interface AiDrawn {
 export type AiDrawnPage = Readonly<Record<string, unknown>> & { id: string; type: string }
 
 // ページのタイプの定義に書く物: AI 向けの説明（英語。drawn の形と、目次と item の引き方。actions のページのタイプの全文に出す）と、
-// バックヤードのエントリ entry のページ page で読むレコードの種類と、読み口 read で答える描く物
+// バックヤードのエントリ entry のページ page で読むレコードの種類と、読み口 read で時点 now に答える描く物
 export interface AiDrawnDef {
   aiDescription: string
   readsOf(catalog: CoreCatalog, entry: BackyardEntry, page: AiDrawnPage): readonly string[]
-  drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader, page: AiDrawnPage): AiDrawn
+  drawnOf(catalog: CoreCatalog, entry: BackyardEntry, read: RecordReader, page: AiDrawnPage, now: Date): AiDrawn
 }
 
 declare module "../../../core/catalog" {
@@ -37,18 +37,19 @@ const AI_DRAWN_FIELD = "drawn"
 // 描く物を答えない（タイプが aiDrawn を持たない・ページのブックがバックヤードに直に無い）
 export const NO_AI_DRAWN = "none"
 
-// ブック book（バックヤードに直に在る物。folders は書庫のフォルダの表）のページ page の、ビューが描く物（答えなければ NO_AI_DRAWN）。レコードは source から読む
+// ブック book（バックヤードに直に在る物。folders は書庫のフォルダの表）のページ page の、時点 now にビューが描く物（答えなければ NO_AI_DRAWN）。レコードは source から読む
 export function aiDrawnOfPage(
   catalog: CoreCatalog,
   source: RecordSource,
   folders: Folders,
   book: string,
   page: AiDrawnPage,
+  now: Date,
 ): AiDrawn | typeof NO_AI_DRAWN {
   const def = catalog.pageTypes.get(page.type)?.aiDrawn
   const entry = def ? backyardEntryOf(folders, book) : undefined
   if (!def || !entry) return NO_AI_DRAWN
-  return def.drawnOf(catalog, entry, readerOf(catalog, source, def.readsOf(catalog, entry, page)), page)
+  return def.drawnOf(catalog, entry, readerOf(catalog, source, def.readsOf(catalog, entry, page)), page, now)
 }
 
 // aiDrawn を書いたタイプは、drawn という名前のフィールドを持たない（ページの JSON の drawn と重なるため）

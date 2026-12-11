@@ -2,7 +2,7 @@
 // 引き継ぐか新しく始めるかはそこで選ぶ）。閉じる（Esc・×）だけなら要求は残り、しおりもそのまま。要求中でなくなったら「返事済み」と見せる
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -23,7 +23,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
   const requested = useParticipants().find(p => p.id === id && p.state === "requested")
   const canDecline = useAllowedOn(PARTICIPANT_DECLINE.id, {}, { record: id }).ok
   // 受け入れるダイアログを開く前に、受け入れが行えるかを聞く（ワークルームは試しの値）
-  const canAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: "-" }, { record: id }).ok
+  const canAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: id }).ok
   const decline = () => {
     const done = perform(PARTICIPANT_DECLINE.id, {}, { record: id })
     if (done.ok) onClose()

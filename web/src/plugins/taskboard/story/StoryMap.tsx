@@ -7,7 +7,7 @@
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
 import { type KeyboardEvent, useRef, useState } from "react"
-import { useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
+import { PROBE_ARG, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
 import { NOT_DRAGGING, type PointerDrag, Problem, SplitHandle, usePointerDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
@@ -29,7 +29,6 @@ const NO_SELECTION = "none"
 type Selection = { kind: "none" } | { kind: "story"; id: string } | { kind: "unregistered-card" }
 const NOTHING: Selection = { kind: "none" }
 const UNREGISTERED_CARD: Selection = { kind: "unregistered-card" }
-const PROBE = "-" // 行えるかを問うときの名前・矢印の先（中身は、行えるかに関わらない）
 type Arrow = { from: string; to: string }
 const NO_ARROWS: readonly Arrow[] = []
 const HIT = 6 // 矢印を押したとみなす、線からの距離
@@ -57,12 +56,12 @@ export function StoryMap({
     setSelected(NOTHING)
     setPicked(NO_ARROWS)
   })
-  const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE })
+  const adding = useAllowedOn(STORY_ADD.id, { project: project.id, name: PROBE_ARG })
   const canAdd = adding.ok
   const ids = stories.map(s => s.id)
   const movable = useAllowedOnRecords(STORY_UPDATE.id, {}, ids)
-  const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE }, ids)
-  const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE }, ids)
+  const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE_ARG }, ids)
+  const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE_ARG }, ids)
   const { refused, check, say } = useStoryRefusal()
   const story = selected.kind === "story" ? stories.find(s => s.id === selected.id) : undefined
   const freeCell = firstFreeCell(stories.map(s => s.pos)) // 未登録のストーリーカードを置く目（無ければ足せない）

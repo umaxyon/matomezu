@@ -104,7 +104,7 @@ function drawnAt(of: Assembled, body: { id?: unknown; type?: unknown }, at: Page
   if (at.book === "" || typeof body.type !== "string" || typeof body.id !== "string") return NO_AI_DRAWN
   const { folders } = rowsLibraryOf(JSON.parse(at.backyards) as unknown[], {})
   const page = { ...(body as Record<string, unknown>), id: body.id, type: body.type }
-  return aiDrawnOfPage(of.catalog.core, hostSourceOrEmpty(), folders, at.book, page)
+  return aiDrawnOfPage(of.catalog.core, hostSourceOrEmpty(), folders, at.book, page, new Date())
 }
 
 // engine.ts の matomezuAiPage の中身: 背景を名前だけにし、ビューが描く物があれば drawn に置いたページ。
