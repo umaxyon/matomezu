@@ -57,6 +57,13 @@
 .vertex {
   r: var(--data-dot-size);
 }
+/* 凡例でポインタを乗せた系列のほか: 印は薄く、凡例の項目は少し薄く */
+.svg [data-dim] {
+  opacity: 0.15;
+}
+.svg [data-legend] [data-dim] {
+  opacity: 0.4;
+}
 /* 理由（軸が足りないなど）: 真ん中に */
 .notice {
   display: flex;
