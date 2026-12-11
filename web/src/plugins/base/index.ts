@@ -424,8 +424,6 @@ import {
 } from "./window"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
-// リフレッシュリクエストのやり方（会話のクリア・会話のコンパクト）。参加者の行の refreshModes を読む画面が使う
-export { REFRESH_CLEAR, REFRESH_COMPACT, type RefreshMode } from "../../core/def/action"
 export {
   type AiColors,
   type AiFix,

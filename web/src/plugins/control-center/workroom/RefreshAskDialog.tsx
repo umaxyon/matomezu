@@ -5,9 +5,10 @@
 // 送るは、参加者の AI のプログラムがどのやり方も名乗っていなければ押せない。そのうち、起動し直せば押せるようになる（会話に matomezu の更新が入っていない）ときは、
 // 送るの上に訳と（？）の直し方を出す。参加者がワークルームから居なくなれば、すぐ閉じる
 import { useEffect, useState } from "react"
+import { REFRESH_CLEAR, REFRESH_COMPACT, type RefreshMode } from "../../../plugin-api"
 import type { DialogProps } from "../../../plugin-api/ui"
 import { useActions, useMessages } from "../../../plugin-api/ui"
-import { NO_OCCUPANT, REFRESH_CLEAR, REFRESH_COMPACT, type RefreshMode } from "../../base"
+import { NO_OCCUPANT } from "../../base"
 import { ActionButton, Dialog, HelpButton, RowChoices, useAskRefresh, useWorkroomRows } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./WorkroomLeaveDialog.module.css"
