@@ -1,11 +1,12 @@
 // ツールボックスのビュー（ウィジェット toolbox）: ステージのブックのツールボックス（toolbox.ts）を横に並べる。出すツールが無いか、この窓が置けない（ビジターの窓）なら何も描かない。
 // 押すとそのアイテムを置こうとし（もう一度押すと取り消す）、置こうとしているものは押されている見た目にする。
 // シェイプパネルに並べるアイテムがあれば、最後に「形」のボタンを 1 つ出す。押すと、その上に形のアイコンの格子（パネル）を開き、
+// パネルが切られて見えなくなる所（窓の端など）にはみ出すなら、はみ出す分だけ左右にずらして開く。
 // 形を押すとその形を置こうとして、パネルを閉じる（フッタメニューの中ならフッタメニューも下げる）。パネルの外を押すか Escape でも閉じる。
 // シェイプパネルのどれかを置こうとしている間は、「形」のボタンを押されている見た目にする。
 // 置くコマンドを認可ステップが止める間（ロック中など）は、ボタンを押せなくする（置こうとしているボタンは、取り消せるように押せるまま。「形」のボタンも同じ）
 
-import { useEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ItemId } from "../../../core/core-catalog"
 import { NO_PAGE_TYPE, NO_PLACING, NO_STAGE, NOTHING_OPENED, shownType } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -14,6 +15,8 @@ import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { seenBoxIn } from "../stand/seen-box"
+import { fitInside } from "../utils/fit"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import styles from "./ToolboxView.module.css"
 import { panelOf, placesHere, toolboxOf } from "./toolbox"
@@ -118,6 +121,12 @@ function ShapePanel({
     window.addEventListener("keydown", onEscape, true)
     return () => window.removeEventListener("keydown", onEscape, true)
   }, [open, setOpen])
+  const panel = useRef<HTMLFieldSetElement>(null)
+  const [shift, setShift] = useState(0)
+  useLayoutEffect(() => {
+    if (open) setShift(shiftInto(panel.current))
+    else setShift(0)
+  }, [open])
   const placingHere = placing !== null && items.includes(placing as ItemId)
   return (
     <div ref={ref} className={styles.panelHost}>
@@ -135,7 +144,7 @@ function ShapePanel({
         <ShapesIcon />
       </button>
       {open && (
-        <fieldset className={styles.panel} aria-label={t("Shapes")}>
+        <fieldset ref={panel} className={styles.panel} style={{ left: shift }} aria-label={t("Shapes")}>
           {items.map(id => (
             <ToolButton
               key={id}
@@ -154,6 +163,18 @@ function ShapePanel({
       )}
     </div>
   )
+}
+
+// ボタンの左にそろえて開いたパネル el を、見えている所（切る箱と画面の重なり）に収めるために左右へずらす幅（入り切らなければ左をそろえる）
+function shiftInto(el: HTMLElement | null): number {
+  if (!el) return 0
+  const r = el.getBoundingClientRect()
+  const seen = seenBoxIn(el, document.documentElement, {
+    within: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
+  })
+  if (!seen) return 0
+  const at = fitInside({ x: r.left - seen.left, y: 0 }, { w: r.width, h: 0 }, { w: seen.right - seen.left, h: 0 })
+  return at.x + seen.left - r.left
 }
 
 // 「形」のアイコン: 四角と円を重ねた印
