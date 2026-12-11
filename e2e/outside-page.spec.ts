@@ -189,7 +189,7 @@ test.describe("ツリーのブックの外のページ", () => {
     await page.goto(stagesUrl([{ book: null, page: "t1" }]))
     await page.locator('[data-root="true"]').dblclick()
     const dialog = page.getByRole("dialog", { name: "根の編集" })
-    await dialog.getByLabel("根のキャプション").fill("新しい根")
+    await dialog.getByLabel("キャプション").fill("新しい根")
     await dialog.getByRole("button", { name: "閉じる" }).click()
     await expect(page.locator('[data-root="true"]')).toHaveText("新しい根")
   })
