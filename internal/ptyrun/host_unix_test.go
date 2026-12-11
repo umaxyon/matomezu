@@ -147,10 +147,10 @@ func TestTypeAfterClear(t *testing.T) {
 		t.Errorf("noted %q", noted)
 	}
 	mu.Unlock()
-	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Clearing {
+	if got, err := Hello(ctx, socket); err != nil || !slices.Equal(got.Can, []Can{CanClear, CanCompact, CanWatch}) || got.Pending {
 		t.Errorf("hello: %+v %v", got, err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 50 * time.Millisecond}, "go on", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 50 * time.Millisecond}}, "go on", 0); err != nil {
 		t.Fatal(err)
 	}
 	want := "\x1b[200~/clear\x1b[201~\r\x1b[200~go on\x1b[201~\r"
@@ -223,17 +223,17 @@ func TestTypeAfterClearWaitsForDraft(t *testing.T) {
 	h.mu.Lock()
 	h.gate.Keys([]byte("ab"), time.Now().Add(-time.Minute))
 	h.mu.Unlock()
-	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "first", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 10 * time.Millisecond}}, "first", 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "second", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 10 * time.Millisecond}}, "second", 0); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond) // 待ちの上限（100ms）を過ぎても
 	if out.String() != "" {
 		t.Fatalf("typed %q over a draft", out.String())
 	}
-	if got, err := Hello(ctx, socket); err != nil || !got.Clearing {
+	if got, err := Hello(ctx, socket); err != nil || !got.Pending {
 		t.Errorf("hello while waiting: %+v %v, want clearing", got, err)
 	}
 	h.mu.Lock()
@@ -248,7 +248,7 @@ func TestTypeAfterClearWaitsForDraft(t *testing.T) {
 	if out.String() != want {
 		t.Fatalf("typed %q, want %q", out.String(), want)
 	}
-	if got, err := Hello(ctx, socket); err != nil || got.Clearing {
+	if got, err := Hello(ctx, socket); err != nil || got.Pending {
 		t.Errorf("hello after typing: %+v %v, want not clearing", got, err)
 	}
 }
@@ -260,7 +260,7 @@ func TestTypeAfterClearComesFirst(t *testing.T) {
 	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 500 * time.Millisecond}, "handoff", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 500 * time.Millisecond}}, "handoff", 0); err != nil {
 		t.Fatal(err)
 	}
 	clear := "\x1b[200~/clear\x1b[201~\r"
@@ -293,7 +293,7 @@ func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = asker.Process.Kill() }()
-	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "handoff", asker.Process.Pid); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Wait: 10 * time.Millisecond}}, "handoff", asker.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -372,7 +372,7 @@ func TestTypeAfterClearRefused(t *testing.T) {
 		want   string
 	}{
 		{"refused once", 1, clear + clear + "\x1b[200~go on\x1b[201~\r"},
-		{"refused always", clearTries, strings.Repeat(clear, clearTries)},
+		{"refused always", refusedTries, strings.Repeat(clear, refusedTries)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r, w := io.Pipe()
@@ -385,12 +385,12 @@ func TestTypeAfterClearRefused(t *testing.T) {
 			if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 				t.Fatal(err)
 			}
-			if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Refused: "is disabled while a task is in progress", Wait: 100 * time.Millisecond}, "go on", 0); err != nil {
+			if err := TypeAfterClear(ctx, socket, "s1", Clear{Command{Line: "/clear", Refused: "is disabled while a task is in progress", Wait: 100 * time.Millisecond}}, "go on", 0); err != nil {
 				t.Fatal(err)
 			}
 			deadline := time.Now().Add(5 * time.Second)
 			for time.Now().Before(deadline) {
-				if got, err := Hello(ctx, socket); err == nil && !got.Clearing {
+				if got, err := Hello(ctx, socket); err == nil && !got.Pending {
 					break
 				}
 				time.Sleep(20 * time.Millisecond)
@@ -398,7 +398,7 @@ func TestTypeAfterClearRefused(t *testing.T) {
 			if got := cli.typed.String(); got != c.want {
 				t.Errorf("typed %q, want %q", got, c.want)
 			}
-			if got, err := Hello(ctx, socket); err != nil || got.Clearing {
+			if got, err := Hello(ctx, socket); err != nil || got.Pending {
 				t.Errorf("hello after: %+v %v, want not clearing", got, err)
 			}
 		})
@@ -406,14 +406,14 @@ func TestTypeAfterClearRefused(t *testing.T) {
 }
 
 // 会話のコンパクトの頼みは、すぐ受けて、コマンドだけを打つ（文は打たない）。済んだ知らせ（EventCompacted）が来るまでは、頼みを待っていると答え、ほかの文を打たない。
-// 済んだら、同じ会話への文を打つ。知らせが来なくても、上限を過ぎれば待つのをやめる
+// 済んだら、同じ会話への文を打つ。知らせが来なくても、ターンが始まるか上限を過ぎれば待つのをやめる
 func TestTypeCompact(t *testing.T) {
 	h, out, socket := serveHostWith(t, 300*time.Millisecond, Options{})
 	ctx := context.Background()
 	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeCompact(ctx, socket, "s1", Compact{Command: "/compact", Wait: 50 * time.Millisecond, Most: time.Minute}, 0); err != nil {
+	if err := TypeCompact(ctx, socket, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: time.Minute}, 0); err != nil {
 		t.Fatal(err)
 	}
 	want := "\x1b[200~/compact\x1b[201~\r"
@@ -425,7 +425,7 @@ func TestTypeCompact(t *testing.T) {
 		t.Fatalf("typed %q, want %q", out.String(), want)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if got, err := Hello(ctx, socket); err != nil || !got.Clearing {
+	if got, err := Hello(ctx, socket); err != nil || !got.Pending {
 		t.Errorf("while compacting: %+v %v, want clearing", got, err)
 	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
@@ -436,7 +436,7 @@ func TestTypeCompact(t *testing.T) {
 	}
 	deadline = time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		if got, _ := Hello(ctx, socket); !got.Clearing {
+		if got, _ := Hello(ctx, socket); !got.Pending {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -451,17 +451,40 @@ func TestTypeCompact(t *testing.T) {
 		t.Errorf("after compacted: %s %v, want typed", got, err)
 	}
 
+	// 済んだ知らせが来なくても、ターンが始まれば待つのをやめる
+	_, _, socket3 := serveHostWith(t, 300*time.Millisecond, Options{})
+	if err := Notify(ctx, socket3, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := TypeCompact(ctx, socket3, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: time.Minute}, 0); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if err := Notify(ctx, socket3, EventTurn, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _ := Hello(ctx, socket3); !got.Pending {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got, _ := Hello(ctx, socket3); got.Pending {
+		t.Error("still waiting for the compaction after a turn started")
+	}
+
 	// 済んだ知らせが来なければ、上限で待つのをやめる
 	_, _, socket2 := serveHostWith(t, 300*time.Millisecond, Options{})
 	if err := Notify(ctx, socket2, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeCompact(ctx, socket2, "s1", Compact{Command: "/compact", Wait: 50 * time.Millisecond, Most: 200 * time.Millisecond}, 0); err != nil {
+	if err := TypeCompact(ctx, socket2, "s1", Compact{Command: Command{Line: "/compact", Wait: 50 * time.Millisecond}, Most: 200 * time.Millisecond}, 0); err != nil {
 		t.Fatal(err)
 	}
 	deadline = time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if got, _ := Hello(ctx, socket2); !got.Clearing {
+		if got, _ := Hello(ctx, socket2); !got.Pending {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

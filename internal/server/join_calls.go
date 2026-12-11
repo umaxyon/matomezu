@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -42,7 +41,7 @@ func (h *Hub) ParticipantLive() map[string]participantLive {
 	defer h.mu.Unlock()
 	out := map[string]participantLive{}
 	for id := range h.participantNotes {
-		if l := h.liveLocked(id); !reflect.ValueOf(l).IsZero() {
+		if l := h.liveLocked(id); !l.isZero() {
 			out[id] = l
 		}
 	}

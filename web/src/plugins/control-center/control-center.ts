@@ -137,7 +137,7 @@ export const WORKROOM_PALETTE_DIALOG = kit.defineDialogWith<{ workroom: string }
   content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })
 
-// ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
+// ノートを直してコンテキストを減らす（会話のクリアか会話のコンパクト）よう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",
   title: "Send the instruction to reduce the context?",

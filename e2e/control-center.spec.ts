@@ -228,7 +228,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   const question = "コンテキストを減らす指示を送りますか？"
   // 名乗っていない参加者: ダイアログは開くが、送るは押せない
   await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
   const dialog = page.getByRole("dialog", { name: question })
   await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()
   await expect(dialog.getByRole("radio")).toHaveCount(0)
@@ -237,7 +237,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   // 名乗った参加者: 減らし方の選びが出て、初めはクリア。(?) に説明があり、説明を開いたまま送るを押せる。
   // 要約して続けるを選んで送るとダイアログが閉じ、AI の呼び出しの返事に matomezu ペイロードで、会話のコンパクトの指示が届く
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
   await expect(dialog.getByRole("radio", { name: "クリア (/clear)" })).toBeChecked()
   await dialog.getByText("要約して続ける (/compact)").click()
   await expect(dialog.getByRole("radio", { name: "要約して続ける (/compact)" })).toBeChecked()
@@ -283,7 +283,7 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
   await arrow.hover()
   await expect(bubble).toBeVisible()
   await expect(page.getByText("matomezu更新", { exact: true })).toBeVisible()
-  await roomPanel(page).getByRole("button", { name: "クリア" }).click()
+  await roomPanel(page).getByRole("button", { name: "コンテキストを減らす" }).click()
   const dialog = page.getByRole("dialog", { name: "コンテキストを減らす指示を送りますか？" })
   await expect(dialog).toContainText("更新がセッションに未反映のため送れません。要再起動。")
   await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()

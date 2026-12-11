@@ -76,7 +76,7 @@ export const REFRESH_REQUEST = kit.defineAction({
 
 // ワークルーム room の AI が、離れた作業の事とノートを書いて会話を空にする頼み（refresh-request を行えと AI に渡す英語の文 text）と、その作業のレコード target、
 // 文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）。
-// 引継ぎ対象チケットが無い・そのレコードが無い（書く先が無い）なら undefined。常駐が、会話を空にできる AI のプログラムにだけ渡す
+// 引継ぎ対象チケットが無い・そのレコードが無い（書く先が無い）なら undefined。常駐が、会話のクリアを名乗った AI のプログラムにだけ渡す
 // （作業が替わった常駐メッセージのあとに 1 度と、頼むまでターンの終わりのフックに。target で同じ作業かを見る）
 export function handoffDueIn(
   catalog: CoreCatalog,

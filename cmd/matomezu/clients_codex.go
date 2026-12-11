@@ -92,7 +92,7 @@ func (codexStopCmd) Run() error {
 	run := findRun().asked()
 	event := hook.HookEventName
 	// matomezu run が会話のクリアかコンパクトの頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
-	keepable := !run.clearing && codexprogram.ClearableTurnEnd(event)
+	keepable := !run.pending && codexprogram.ClearableTurnEnd(event)
 	refreshable := len(run.refreshModes()) > 0 && keepable
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
@@ -107,10 +107,10 @@ func (codexStopCmd) Run() error {
 		},
 		refresh: func() refreshAsked { return refreshDue(hook.SessionID, runningAPI("api/ai/refresh-due")) },
 		clearThen: func(text string) {
-			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}, text)
+			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: ptyrun.Command{Line: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}}, text)
 		},
 		compact: func() {
-			run.typeCompact(hook.SessionID, ptyrun.Compact{Command: codexprogram.CompactCommand, Refused: codexprogram.CompactRefused, Wait: codexprogram.ClearWait, Most: codexprogram.CompactMost})
+			run.typeCompact(hook.SessionID, ptyrun.Compact{Command: ptyrun.Command{Line: codexprogram.CompactCommand, Refused: codexprogram.CompactRefused, Wait: codexprogram.ClearWait}, Most: codexprogram.CompactMost})
 		},
 	}))
 	return nil

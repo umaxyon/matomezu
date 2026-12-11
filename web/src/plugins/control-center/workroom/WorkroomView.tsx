@@ -147,7 +147,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
         <span className={styles.leave}>
           {participant !== NO_OCCUPANT ? (
             <>
-              <ClearButton workroom={row.room.id} participant={participant.id} />
+              <RefreshAskButton workroom={row.room.id} participant={participant.id} />
               <LeaveButton workroom={row.room.id} participant={participant.id} />
             </>
           ) : (
@@ -184,16 +184,16 @@ function LeaveIconButton({ workroom, enabled }: { workroom: string; enabled: boo
   )
 }
 
-// ワークルーム workroom の参加者 participant に、ノートを直して会話を空にするよう頼むボタン（確かめのダイアログを開く。送れるかはダイアログの送るが決める）。
+// ワークルーム workroom の参加者 participant に、ノートを直してコンテキストを減らすよう頼むボタン（確かめのダイアログを開く。送れるかはダイアログの送るが決める）。
 // 題は吹き出しの幅に入らないので、文言の改行で 2 行に分ける
-function ClearButton({ workroom, participant }: { workroom: string; participant: string }) {
+function RefreshAskButton({ workroom, participant }: { workroom: string; participant: string }) {
   const t = useMessages(kit)
   const { openDialog } = useActions()
   return (
     <Tip text={t("Send the instruction to reduce the context")} side="above">
       <IconButton
         className={styles.leaveButton}
-        label={t("Clear")}
+        label={t("Reduce the context")}
         title={undefined}
         onClick={() => openDialog(REFRESH_ASK_DIALOG.id, { workroom, participant })}
       >
