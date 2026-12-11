@@ -93,7 +93,7 @@
   border-color: var(--skin-accent);
 }
 
-/* 表のバッジ: 直す列と、値のチップ（表のバッジと同じ、塗った丸い札に白い太字。色なしは灰色） */
+/* 表のバッジ: 列と「バッジにする」のチェックと、値のチップ（表のバッジと同じ、塗った丸い札に白い太字。色なしは灰色） */
 .badges {
   display: flex;
   flex-direction: column;
@@ -127,13 +127,15 @@
   border-radius: 50%;
   background: #6b7280;
 }
-.stop {
-  margin-left: auto;
-  padding: 1px 6px;
-  border: 1px solid var(--skin-border);
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+.badgeColumn {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.badgeOn {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding-bottom: 6px;
+  white-space: nowrap;
 }
