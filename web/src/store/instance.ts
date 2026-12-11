@@ -190,6 +190,10 @@ export interface HostCalls {
   setWindowTitle(title: string): void
   // 今の窓のタイトル（替えたあとで戻すため）。口が無ければ空
   windowTitle(): string
+  // url をブラウザの新しいタブで開く。base のフック useOpenInNewTab を通して使う（プラグインに渡す actions には入れない）。口が無ければ何もしない
+  openInNewTab(url: string): void
+  // 字の @font-face のファイルの URL。base のフック useFontsCss を通して使う。口が無ければ空
+  fontsCss: string
   // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
   log(text: string, ...more: unknown[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる

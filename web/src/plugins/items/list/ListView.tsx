@@ -31,7 +31,7 @@ import {
 import { DRAG_START, resolveTokens, toPaperDelta } from "../../base"
 import { GhostArea, modPressed, NO_THEME, OneLineText, useAnchorRef, useRevealable, useThemeVars } from "../../base/ui"
 import { LIST_ADD_ROW, LIST_CHECK, LIST_EDIT_ROW, LIST_MOVE_ROW, LIST_STRETCH_ROW } from "./commands"
-import { edgeScroller } from "./edge-scroll"
+import { listEdgeScroller } from "./edge-scroll"
 import { kit } from "./kit"
 import styles from "./ListView.module.css"
 import { LIST, LIST_ROWS_SCOPE, type ListRow, ROW_CONTEXT } from "./list"
@@ -110,7 +110,7 @@ export function ListView({
   }, [catalog])
   const carry = useRef<Carry | null>(null)
   const [carried, setCarried] = useState<{ x: number; y: number; drop: Drop | null } | null>(null)
-  const edge = useRef(edgeScroller()).current
+  const edge = useRef(listEdgeScroller()).current
   useEffect(() => () => edge.stop(), [edge])
   const endCarry = (drop: boolean) => {
     const c = carry.current

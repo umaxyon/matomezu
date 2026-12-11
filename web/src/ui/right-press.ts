@@ -1,7 +1,7 @@
 // 右ボタンの押し続け: ブラウザが右クリックを知らせるのは、Windows では離したとき、Mac・Linux では押したとき。
 // 右ボタンを押している間に開こうとしたメニューは待たせ、離したときに開く（どの OS でも離したときに出る）。
 // 長押しでほかのもの（右プレスメニューなど）を出したら、待たせていたメニューと、離したあとに届く右クリックを捨てる。
-// 押し続けは窓に 1 つなので、読み込んだときに window で受ける（ステージの中の iframe の中の押し続けは、base/utils/iframes.ts が iframe の要素で起きたことにして渡す）
+// 押し続けは窓に 1 つなので、読み込んだときに window で受ける（ステージの中の iframe の中の押し続けは、base/utils/iframes.tsx が iframe の要素で起きたことにして渡す）
 
 const press = { held: false, pending: null as (() => void) | null, suppressed: false }
 if (typeof window !== "undefined") {

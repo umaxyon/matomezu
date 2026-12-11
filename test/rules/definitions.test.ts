@@ -237,7 +237,7 @@ const tokenOwnerDir = (id: string) => {
   const dir =
     name === "base"
       ? BASE_TOKEN_DIRS.get(id)
-      : ["items", "page-types"].map(kind => `plugins/${kind}/${name}`).find(d => existsSync(join(SRC, d)))
+      : ["items/", "page-types/", ""].map(kind => `plugins/${kind}${name}`).find(d => existsSync(join(SRC, d)))
   if (!dir) throw new Error(`テーマキーの持ち主のフォルダが無い: ${id}（base のテーマキーなら BASE_TOKEN_DIRS に足す）`)
   return `${dir}/`
 }

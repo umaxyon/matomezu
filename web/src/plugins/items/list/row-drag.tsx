@@ -1,4 +1,6 @@
 // 行のドラッグで画面の要素から読む物: つかんだ行の写しの見た目（大きさ・倍率・つかんだ所・行の所の CSS 変数）と、ポインタの下のリストで行を落とす所と光る線の位置
+
+import { clamp } from "../../base"
 import { dropPlace } from "./rows"
 
 // ポインタに付く行の写し: 行の大きさ（紙の上の px）と画面での倍率、つかんだ所（行の左上から、画面の px）、行の所の CSS 変数
@@ -69,7 +71,6 @@ export function dropAt(x: number, pointerY: number, row: string, checked: boolea
     bar: { x: box.left + 8, y: clamp(gap, view.top + BAR_HALF, view.bottom - BAR_HALF), w: box.width - 16 },
   }
 }
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const GAP_MID = 3 // 行の間の隙間（6px）の真ん中
 const INSET_MID = 4 // 行の無いリストの、台紙の内側の余白の真ん中
 export const BAR_HALF = 2 // 光る線の太さ（4px）の半分
