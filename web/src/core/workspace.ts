@@ -20,6 +20,7 @@ import {
   type Editing,
   NO_PAGE,
   NO_PLACING,
+  NOT_EDITING,
   NOTHING_OPENED,
   newStage,
   openedEntry,
@@ -238,7 +239,7 @@ function followIn(
   before?: Book,
 ): Stage {
   const next = followStage(catalog, stage, book, before)
-  if (next.editing === "none" || !before || openedEntry(next.opened)?.id !== book.id) return next
+  if (next.editing === NOT_EDITING || !before || openedEntry(next.opened)?.id !== book.id) return next
   return editEndedOnToolChange(catalog, tools, stage, next, onlyBook(before, records), onlyBook(book, records))
 }
 
@@ -260,7 +261,7 @@ function editEndedOnToolChange(
   before: ToolWorld,
   now: ToolWorld,
 ): Stage {
-  if (next.editing === "none") return next
+  if (next.editing === NOT_EDITING) return next
   const was = toolOf(catalog, tools, stage, before, USER)
   const is = toolOf(catalog, tools, next, now, USER)
   return was === is ? next : setEditing(next, "none")

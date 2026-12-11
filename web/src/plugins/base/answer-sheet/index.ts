@@ -13,6 +13,7 @@ import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
+import { NO_RECORD } from "../../../core/records"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
@@ -121,7 +122,10 @@ const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
   now !== "none" && now.state === "answering" ? now : undefined
 
 // 問うたワークルームの今の名前（無ければ undefined）
-const workroomName = (ctx: ActionContext, id: string): string | undefined => workroomIn(readerIn(ctx), id)?.name
+const workroomName = (ctx: ActionContext, id: string): string | undefined => {
+  const room = workroomIn(readerIn(ctx), id)
+  return room === NO_RECORD ? undefined : room.name
+}
 
 const BOOK = idRef(z.string().min(1))
 
@@ -184,7 +188,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
     if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
     const read = readerIn(ctx)
-    const work = workroomIn(read, room)?.work
+    const asker = workroomIn(read, room)
+    const work = asker === NO_RECORD ? undefined : asker.work
     const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
     const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,

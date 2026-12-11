@@ -3,10 +3,10 @@
 // 担当に入ったワークルームと外れたワークルームへ、入ったときは前からの担当へも、どちらも管理者へも。1 つのワークルームへは 1 通にまとめる。
 // 入って今の作業になるワークルームのことは、本人にも管理者にも送らない（作業が替わった知らせを base が両方へ送る）。完了のレーンに入って担当を外したとき（完了は管理者へ別に知らせる）と、
 // チケットを消したときは知らせない
-import { type FollowStepDef, NO_WORKROOM } from "../../../plugin-api"
-import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { type FollowStepDef, NO_RECORD, NO_WORKROOM } from "../../../plugin-api"
+import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS, recordIn } from "../../base"
 import { workroomsOf } from "../by"
-import { inWorkingLane, PROJECT, type Project } from "../project"
+import { inWorkingLane, PROJECT } from "../project"
 import { TICKET, type Ticket } from "../ticket/ticket"
 import { currentWorksOf, NO_TICKET, READS_CURRENT_WORK, ticketText } from "./work"
 
@@ -20,13 +20,12 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
   follow: (change, ctx) => {
     const { before, after } = change
     if (after === "removed" || !assigneesChanged(before, after)) return {}
-    if (after.completedAt !== undefined && (before === "none" || before.completedAt === undefined)) return {}
-    const was = before === "none" ? [] : before.assignees
+    if (after.completedAt !== undefined && (before === NO_RECORD || before.completedAt === undefined)) return {}
+    const was = before === NO_RECORD ? [] : before.assignees
     const added = after.assignees.filter(w => !was.includes(w))
     const removed = was.filter(w => !after.assignees.includes(w))
     const kept = after.assignees.filter(w => was.includes(w))
-    const read = ctx.record(PROJECT.id, after.project) as Project | "none"
-    const project = read === "none" ? undefined : read
+    const project = recordIn(ctx, PROJECT, after.project)
     const ticket = ticketText(after, project)
     const rooms = workroomsOf(ctx)
     const nameOf = (w: string) => rooms.find(r => r.id === w)?.name ?? w
@@ -34,7 +33,7 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
     // 担当に入って、今の作業がこのチケットになる（なった）ワークルーム: 作業中のレーンにあり、今の作業が無いかこのチケット
     const becomesCurrent = (w: string) => {
       const work = works.find(c => c.id === w)?.ticket ?? NO_TICKET
-      return project !== undefined && inWorkingLane(project, after.lane) && (work === NO_TICKET || work === after.id)
+      return project !== NO_RECORD && inWorkingLane(project, after.lane) && (work === NO_TICKET || work === after.id)
     }
     const admin = adminWorkroom(ctx)
     const lines = new Map<string, string[]>()
@@ -65,8 +64,8 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
 const verb = (names: readonly string[]) => (names.length === 1 ? "was" : "were")
 
 // 担当の並びの中身が変わったか（作ったときは、担当がいれば変わった）
-function assigneesChanged(before: Ticket | "none", after: Ticket): boolean {
-  if (before === "none") return after.assignees.length > 0
+function assigneesChanged(before: Ticket | typeof NO_RECORD, after: Ticket): boolean {
+  if (before === NO_RECORD) return after.assignees.length > 0
   return (
     before.assignees.some(w => !after.assignees.includes(w)) || after.assignees.some(w => !before.assignees.includes(w))
   )

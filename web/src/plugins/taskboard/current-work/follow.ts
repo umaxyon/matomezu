@@ -1,6 +1,7 @@
 // カレントワークのフォローステップ: チケットとプロジェクトが変わったら、それを指すカレントワークを同じトランザクションで直す
 // （どのアクションがチケットやプロジェクトを変えても、同じ決まりで直す）
-import type { FollowStepDef } from "../../../plugin-api"
+import { type FollowStepDef, NO_RECORD } from "../../../plugin-api"
+import { parsedRecord } from "../../base"
 import { PROJECT, type Project } from "../project"
 import { TICKET, type Ticket } from "../ticket/ticket"
 import {
@@ -25,16 +26,16 @@ export const FOLLOW_TICKETS: FollowStepDef<typeof TICKET.id> = {
     if (lockOnly(change.before, change.after)) return []
     const ticket = change.after === "removed" ? change.before : change.after
     if (mayLeave(change.before, change.after)) return [READS_CURRENT_WORK, READS_ASSIGNED_TICKETS, READS_PROJECTS]
-    return [READS_CURRENT_WORK, ...(ticket === "none" ? [] : [{ subject: PROJECT.id, id: ticket.project }])]
+    return [READS_CURRENT_WORK, ...(ticket === NO_RECORD ? [] : [{ subject: PROJECT.id, id: ticket.project }])]
   },
   follow: (change, ctx) => {
     if (lockOnly(change.before, change.after)) return {}
     const ticket = change.after === "removed" ? change.before : change.after
-    const project = ticket === "none" ? undefined : (ctx.records[PROJECT.id]?.[ticket.project] as Project | undefined)
+    const project = ticket === NO_RECORD ? NO_RECORD : parsedRecord(PROJECT, ctx.records[PROJECT.id]?.[ticket.project])
     return {
       records: currentWorkChanges(
-        change.before as Ticket | "none",
-        change.after as Ticket | "removed",
+        change.before,
+        change.after,
         project,
         currentWorksOf(ctx),
         mayLeave(change.before, change.after) ? openTicketsIn(ctx.records) : undefined,
@@ -59,26 +60,29 @@ export const FOLLOW_PROJECT_LANES: FollowStepDef<typeof PROJECT.id> = {
       : [],
   follow: (change, ctx) => {
     const { before, after } = change
-    if (before === "none" || after === "removed" || !lanesChanged(before, after)) return {}
-    const tickets = (Object.values(ctx.records[TICKET.id] ?? {}) as Ticket[]).filter(t => t.project === change.id)
+    if (before === NO_RECORD || after === "removed" || !lanesChanged(before, after)) return {}
+    const tickets = Object.values(ctx.records[TICKET.id] ?? {}).flatMap(r => {
+      const t = parsedRecord(TICKET, r)
+      return t !== NO_RECORD && t.project === change.id ? [t] : []
+    })
     return { records: currentWorkOnLanes(before, after, tickets, currentWorksOf(ctx), openTicketsIn(ctx.records)) }
   },
 }
 
-const lanesChanged = (before: Project | "none", after: Project | "removed"): boolean =>
-  before !== "none" && after !== "removed" && JSON.stringify(before.lanes) !== JSON.stringify(after.lanes)
+const lanesChanged = (before: Project | typeof NO_RECORD, after: Project | "removed"): boolean =>
+  before !== NO_RECORD && after !== "removed" && JSON.stringify(before.lanes) !== JSON.stringify(after.lanes)
 
 // チケットの変わりが、ロックの掛け外しだけか
-function lockOnly(before: Ticket | "none", after: Ticket | "removed"): boolean {
-  if (before === "none" || after === "removed") return false
+function lockOnly(before: Ticket | typeof NO_RECORD, after: Ticket | "removed"): boolean {
+  if (before === NO_RECORD || after === "removed") return false
   const { locked: _b, ...was } = before
   const { locked: _a, ...now } = after
   return JSON.stringify(was) === JSON.stringify(now)
 }
 
 // チケットの変わりで、それを指すカレントワークのカレントチケットでなくなり得るか（消した・レーンが変わった・担当から外れた）
-function mayLeave(before: Ticket | "none", after: Ticket | "removed"): boolean {
-  if (before === "none") return false
+function mayLeave(before: Ticket | typeof NO_RECORD, after: Ticket | "removed"): boolean {
+  if (before === NO_RECORD) return false
   if (after === "removed") return true
   return before.lane !== after.lane || before.assignees.some(w => !after.assignees.includes(w))
 }

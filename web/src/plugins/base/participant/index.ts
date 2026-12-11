@@ -14,14 +14,16 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { AcceptArgName, JoinArgName } from "../../../core/participant"
+import { NO_RECORD } from "../../../core/records"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import { ADMIN_MARK, ADMIN_SUCCESSOR, READS_ADMIN } from "./admin-mark"
-import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
+import { parsedRecord } from "../utils/record-in"
+import { ADMIN_MARK, ADMIN_MARK_ID, ADMIN_SUCCESSOR, READS_ADMIN } from "./admin-mark"
+import { WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
 
-export { WORKROOM, WORKROOM_NAME_MAX }
+export { WORKROOM, WORKROOM_NAME_MAX, workroomIn }
 
 // 受け入れていない要求の、いちばん多い数。超えたら、要求を断る
 const PARTICIPANTS_LIMIT = 100
@@ -93,6 +95,7 @@ export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom, workroomWorkFro
 export { ADMIN_BOOK, ADMIN_BOOK_PERMISSION, FOLLOW_ADMIN_BOOK, NO_ADMIN_BOOK, NOTIFY_ADMIN_CHANGE } from "./admin-book"
 export {
   ADMIN_MARK,
+  ADMIN_MARK_ID,
   adminWorkroom,
   adminWorkroomIn,
   isAdminActor,
@@ -282,7 +285,7 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     // 管理者がいなければ、入れたワークルームに管理者の印を付ける
     const admin = (workroom: string, gone: string | undefined) =>
       lacksAdmin(ctx, gone)
-        ? [{ subject: ADMIN_MARK.id, id: "admin", record: { id: "admin", workroom, by: "auto" as const } }]
+        ? [{ subject: ADMIN_MARK.id, id: ADMIN_MARK_ID, record: { id: ADMIN_MARK_ID, workroom, by: "auto" as const } }]
         : []
     if (!("newWorkroom" in args)) {
       const entered = ctx.records?.[WORKROOM.id]?.[args.workroom]
@@ -290,12 +293,12 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
       const out = leaving(ctx, args.workroom, args.occupant)
       if (out === null) return { declined: "a participant is in the workroom already" }
       // 入った参加者は前の作業を知らないので、引継ぎ対象チケットを外す（前の作業の事を書けるのは、その作業をしていた会話だけ）
-      const room = WORKROOM.record.safeParse(entered)
+      const room = parsedRecord(WORKROOM, entered)
       const forgot =
-        room.success && room.data.handoffTarget
+        room !== NO_RECORD && room.handoffTarget
           ? (({ handoffTarget: _, afterSwitch: _then, ...kept }) => [
               { subject: WORKROOM.id, id: args.workroom, record: kept },
-            ])(room.data)
+            ])(room)
           : []
       return {
         next: joined(args.workroom),
@@ -465,7 +468,7 @@ export const ADMIN_SET = kit.defineAction({
   run: (_now, args, ctx) => {
     if (args.workroom !== "none" && ctx.records?.[WORKROOM.id]?.[args.workroom] === undefined)
       return { declined: "the workroom is not there" }
-    return { next: { id: "admin", workroom: args.workroom, by: "user" }, result: {} }
+    return { next: { id: ADMIN_MARK_ID, workroom: args.workroom, by: "user" }, result: {} }
   },
 })
 export { PARTICIPANT_ALIVE } from "./alive"

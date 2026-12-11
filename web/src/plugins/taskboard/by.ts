@@ -13,6 +13,7 @@ import {
   type RecordRead,
   workroomOfActor,
 } from "../../plugin-api"
+import { parsedRecord, WORKROOM } from "../base"
 
 export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 
@@ -33,14 +34,11 @@ export type By = z.output<typeof BY>
 // アクションが読んだ物（reads が答えたレコードと索引キー、宛先のレコードが指す先を読む record）
 export type Records = Pick<ActionContext, "records" | "keys" | "record">
 
-// アクションが読んだ、種類 subject の id のレコード（reads が id で答えた物か、宛先のレコードが指す先。無ければ undefined）
-export function recordIn(ctx: Records, subject: string, id: string): unknown | undefined {
-  const read = ctx.records?.[subject]?.[id] ?? ctx.record?.(subject, id)
-  return read === NO_RECORD ? undefined : read
-}
+// アクションが読んだ、種類 kind の id のレコード（reads が id で答えた物か、宛先のレコードが指す先。無いか、定義の record に合わなければ NO_RECORD）
+export const readRecord = <R extends z.ZodType>(ctx: Records, kind: { id: string; record: R }, id: string) =>
+  parsedRecord(kind, ctx.records?.[kind.id]?.[id] ?? ctx.record?.(kind.id, id))
 
-const workroomOf = (ctx: Records, id: string) =>
-  recordIn(ctx, WORKROOM_SUBJECT, id) as RecordOf<typeof WORKROOM_SUBJECT> | undefined
+const workroomOf = (ctx: Records, id: string) => readRecord(ctx, WORKROOM, id)
 
 // 書いた者を写す（byOf）アクションが読む物: 行う者が入っているワークルーム
 export const readsBy = (actor: Actor): RecordRead[] => {
@@ -62,7 +60,7 @@ export function byOf(actor: Actor, ctx: Records): By | null {
   const id = workroomOfActor(actor)
   if (id === NO_WORKROOM) return null
   const room = workroomOf(ctx, id)
-  return room ? byRoom(room) : null
+  return room === NO_RECORD ? null : byRoom(room)
 }
 
 // ワークルーム room の AI を書いた者として写した物（そのときの名前・鳥・配色）

@@ -9,7 +9,7 @@ import {
   isFiltering,
   isInitialChoice,
   NO_FILTER,
-  NO_STORY,
+  NO_STORY_FILTER,
   NO_TAGS,
   numberedTicketIds,
   searchTerms,
@@ -130,8 +130,8 @@ test("ストーリーの選びは、そのストーリーのチケットに当�
     filterTickets(tickets, { ...NO_FILTER, stories: chosen }, stories, projects).map(t => t.id)
   expect(isFiltering({ ...NO_FILTER, stories: ["s1"] })).toBe(true)
   expect(of(["s1"])).toEqual(["a"])
-  expect(of([NO_STORY])).toEqual(["b", "c", "d"])
-  expect(of([NO_STORY, "s1"])).toEqual(["a", "b", "c", "d"])
+  expect(of([NO_STORY_FILTER])).toEqual(["b", "c", "d"])
+  expect(of([NO_STORY_FILTER, "s1"])).toEqual(["a", "b", "c", "d"])
   expect(isInitialChoice({ ...NO_FILTER, stories: ["s1"] }, [])).toBe(false)
 })
 

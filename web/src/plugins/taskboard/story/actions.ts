@@ -2,7 +2,8 @@
 // 閉じたプロジェクトにストーリーを足せないのは、認可ステップ closed-project が守る。
 // ストーリーの地図の位置（格子の目）は同じプロジェクトのストーリーと重ねず、足すときに位置が無ければ空いた目に置く（位置の計算は AI に任せない）
 import { z as zod } from "zod"
-import { idInText, idRef } from "../../../plugin-api"
+import { idInText, idRef, NO_RECORD } from "../../../plugin-api"
+import { parsedRecord } from "../../base"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -30,7 +31,10 @@ const taken = (cells: readonly Cell[], c: Cell) => cells.some(t => cellKey(t) ==
 
 // 読んだストーリー（ctx.records）のうち、プロジェクト project の物
 const storiesOf = (records: Readonly<Record<string, unknown>> | undefined, project: string): Story[] =>
-  Object.values(records ?? {}).filter((s): s is Story => (s as Story).project === project)
+  Object.values(records ?? {}).flatMap(r => {
+    const s = parsedRecord(STORY, r)
+    return s !== NO_RECORD && s.project === project ? [s] : []
+  })
 
 // カードの置き場が変わったあとの stories で、カードに塞がれた矢印を外す。返すのは宛先のストーリー self（外したあと）と、直すほかのストーリー
 function unblocked(
@@ -72,9 +76,9 @@ export const STORY_ADD = kit.defineAction({
     pos: POS.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new story: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new story: leave on out" }
     const project = projectOf(ctx, args.project)
-    if (!project) return { declined: "the project is not there" }
+    if (project === NO_RECORD) return { declined: "the project is not there" }
     if (!ctx.number) return { declined: "no story number is given to this action" }
     const number = ctx.number(project.id)
     if (number > STORY_NUMBER_MAX)
@@ -125,7 +129,7 @@ export const STORY_UPDATE = kit.defineAction({
     pos: POS.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the story to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story to change with on.record" }
     const others =
       args.pos === undefined ? [] : storiesOf(ctx.records?.[STORY.id], now.project).filter(s => s.id !== now.id)
     if (
@@ -162,7 +166,7 @@ export const STORY_PROMPT = kit.defineAction({
   userOnly: true,
   args: zod.strictObject({ prompt: zod.string() }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the story with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story with on.record" }
     if (args.prompt === now.prompt) return { next: now, result: {} }
     return { next: { ...now, prompt: args.prompt, updatedAt: ctx.now }, result: {} }
   },
@@ -176,7 +180,7 @@ export const STORY_CLOSE = kit.defineAction({
   target: STORY.id,
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the story to close with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story to close with on.record" }
     if (now.closed) return { declined: "the story is closed already" }
     return { next: { ...now, closed: true, updatedAt: ctx.now }, result: {} }
   },
@@ -189,7 +193,7 @@ export const STORY_REOPEN = kit.defineAction({
   target: STORY.id,
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the story to reopen with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story to reopen with on.record" }
     if (!now.closed) return { declined: "the story is not closed" }
     return { next: { ...now, closed: false, updatedAt: ctx.now }, result: {} }
   },
@@ -205,10 +209,9 @@ export const STORY_REMOVE = kit.defineAction({
   reads: () => [{ subject: STORY.id, where: [] }],
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the story to remove with on.record" }
-    const pointing = Object.values(ctx.records?.[STORY.id] ?? {}).filter(
-      (s): s is Story =>
-        (s as Story).project === now.project && (s as Story).id !== now.id && (s as Story).links.includes(now.id),
+    if (now === NO_RECORD) return { declined: "name the story to remove with on.record" }
+    const pointing = storiesOf(ctx.records?.[STORY.id], now.project).filter(
+      s => s.id !== now.id && s.links.includes(now.id),
     )
     return {
       next: "removed",
@@ -223,8 +226,8 @@ export const STORY_REMOVE = kit.defineAction({
 
 // 矢印の先のストーリー（引数 target）が、宛先のストーリー now と同じプロジェクトにあるか
 function targetOf(now: Story, target: string, ctx: { record?(subject: string, id: string): unknown }) {
-  const s = ctx.record?.(STORY.id, target)
-  return typeof s === "object" && s !== null && (s as Story).project === now.project ? (s as Story) : undefined
+  const s = parsedRecord(STORY, ctx.record?.(STORY.id, target))
+  return s !== NO_RECORD && s.project === now.project ? s : undefined
 }
 
 export const STORY_LINK = kit.defineAction({
@@ -240,7 +243,7 @@ export const STORY_LINK = kit.defineAction({
   ],
   args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the story the arrow starts from with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story the arrow starts from with on.record" }
     if (args.target === now.id) return { declined: "an arrow cannot point to its own story" }
     const target = targetOf(now, args.target, ctx)
     if (!target) return { declined: "target is not a story of the same project" }
@@ -259,7 +262,7 @@ export const STORY_UNLINK = kit.defineAction({
   target: STORY.id,
   args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the story the arrow starts from with on.record" }
+    if (now === NO_RECORD) return { declined: "name the story the arrow starts from with on.record" }
     if (!now.links.includes(args.target))
       return { declined: `the story has no arrow to story ${idInText(args.target)}` }
     return { next: { ...now, links: now.links.filter(l => l !== args.target), updatedAt: ctx.now }, result: {} }

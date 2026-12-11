@@ -197,6 +197,7 @@ export {
   NO_PROPS,
   NO_SHIFT,
   NO_STAGE,
+  NOT_EDITING,
   NOTHING_OPENED,
   openedPage,
   paperOf,

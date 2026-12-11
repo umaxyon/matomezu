@@ -5,7 +5,9 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import { backyardBookOf, backyardEntryOf, rowsWithin } from "../../../core/entries"
 import { type Folders, sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { TICKETS_HISTORY } from "../library/backyards"
+import { parsedRecord } from "../utils/record-in"
 import { workRecordNameOf, workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf } from "./activity"
 import { WORKROOM } from "./workroom"
 
@@ -39,8 +41,8 @@ export function workroomOfWorkerBook(
   if (key === undefined) return undefined
   if (key.subject === WORKROOM.id) return key.id
   const rooms = read.find(WORKROOM.id, []).flatMap(r => {
-    const id = WORKROOM.record.safeParse(r).data?.id
-    return id === undefined ? [] : [id]
+    const room = parsedRecord(WORKROOM, r)
+    return room === NO_RECORD ? [] : [room.id]
   })
   return rooms.find(room => sameWorkKey(workerBookOf(catalog, read, room).workKey, key))
 }

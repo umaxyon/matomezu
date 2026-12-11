@@ -649,6 +649,7 @@ export {
   withWorkroomBook,
   workerBookReadsOf,
   workroomActivitiesFrom,
+  workroomIn,
   workroomWorkFrom,
   workTitleIn,
 } from "./participant"

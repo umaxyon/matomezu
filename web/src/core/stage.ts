@@ -136,22 +136,27 @@ export interface Placing {
 // 置こうとしている物の props の、項目の値を渡さない（アイテムの既定の項目で置く）ときの値
 export const NO_PROPS = "none"
 
-// その場の編集の名前: 編集していなければ "none"、しているなら何の編集かをプラグインが kit.name で付けた名前（<プラグインの id>:<名前>）
-export type Editing = "none" | `${string}:${string}`
+// その場の編集をしていないときの値（Editing・StageEditing）
+export const NOT_EDITING = "none"
+
+// その場の編集の名前: 編集していなければ NOT_EDITING、しているなら何の編集かをプラグインが kit.name で付けた名前（<プラグインの id>:<名前>）
+export type Editing = typeof NOT_EDITING | `${string}:${string}`
 
 // ステージが持つ、その場の編集: 名前と、その場の編集の下書き（書いている字などを、データを変えずに重ねて描く物。置いていなければ NO_EDITING_DRAFT）。
-// 下書きはその場の編集の中に持つので、編集を終える（"none" にする）と一緒に消える。プラグインに見せるのは名前だけ（editingOf）
-export type StageEditing = "none" | { name: Exclude<Editing, "none">; draft: ShownDraft | typeof NO_EDITING_DRAFT }
+// 下書きはその場の編集の中に持つので、編集を終える（NOT_EDITING にする）と一緒に消える。プラグインに見せるのは名前だけ（editingOf）
+export type StageEditing =
+  | typeof NOT_EDITING
+  | { name: Exclude<Editing, typeof NOT_EDITING>; draft: ShownDraft | typeof NO_EDITING_DRAFT }
 
 export const NO_EDITING_DRAFT = "none"
 
-// ステージのその場の編集の名前（編集していなければ "none"）
+// ステージのその場の編集の名前（編集していなければ NOT_EDITING）
 export const editingOf = (stage: Pick<Stage, "editing">): Editing =>
-  stage.editing === "none" ? "none" : stage.editing.name
+  stage.editing === NOT_EDITING ? NOT_EDITING : stage.editing.name
 
 // ステージのその場の編集の下書き（無ければ NO_EDITING_DRAFT）
 export const editingDraftOf = (stage: Pick<Stage, "editing">): ShownDraft | typeof NO_EDITING_DRAFT =>
-  stage.editing === "none" ? NO_EDITING_DRAFT : stage.editing.draft
+  stage.editing === NOT_EDITING ? NO_EDITING_DRAFT : stage.editing.draft
 
 export interface Stage {
   id: string
@@ -199,7 +204,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
     edits: "items",
     placing: NO_PLACING,
     selection: NO_SELECTION,
-    editing: "none",
+    editing: NOT_EDITING,
     start: null,
     starting: false,
   }

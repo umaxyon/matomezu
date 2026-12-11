@@ -18,12 +18,10 @@ import { kit } from "../kit"
 import { useReadNaming } from "../library/hooks"
 import { useCreatePage } from "../library/useCreatePage"
 import type { NewPageDialogArgs } from "./commands"
+import { NO_LINEUP } from "./opened-lineup"
 import type { PAGE_ADD } from "./page-add"
 import { nextPageTitle, type PaperPlace } from "./pages"
 import { useAddPage } from "./useAddPage"
-
-// ページを作る先が無いときの値
-export const NO_LINEUP = "none"
 
 export interface NewPage {
   lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP // 紙の規定と選択肢を出す並び（ブックか、ブックの外のバインダ 1 つの並び。書庫ホームとフォルダは空の並び）。作る先が無ければ NO_LINEUP

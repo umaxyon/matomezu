@@ -9,6 +9,9 @@ import { WORKROOM } from "./workroom"
 
 export { ADMIN_SUCCESSOR }
 
+// 管理者の印のレコードの id（全体に 1 件）
+export const ADMIN_MARK_ID = "admin"
+
 export const ADMIN_MARK = kit.defineSubject({
   id: "admin-mark",
   shownToVisitors: true,
@@ -26,7 +29,7 @@ export const ADMIN_MARK = kit.defineSubject({
   boundRecords: [
     {
       subject: WORKROOM.id,
-      reads: () => ({ id: "admin" }),
+      reads: () => ({ id: ADMIN_MARK_ID }),
       without: (mark, gone) => {
         if (mark.workroom !== gone) return mark
         const { by: _by, ...rest } = mark

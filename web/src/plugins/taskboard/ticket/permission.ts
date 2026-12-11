@@ -1,6 +1,7 @@
 // 閉じたプロジェクトを守る認可ステップ: チケット・ストーリーを足させず、プロジェクトは開け直すほかは直させない。守るのは、行った後の実際のレコード（アクションの引数ではなく）。
 // 閉じたプロジェクトのチケット・ストーリーを直す・消すことは止めない（止めるのは新しく足すときだけ）
 
+import { NO_RECORD } from "../../../plugin-api"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_REOPEN } from "../project/actions"
@@ -31,7 +32,7 @@ export const CLOSED_PROJECT = kit.definePermission({
     if (c.subject === PROJECT.id) return !(closed(c.before) && closed(c.after))
     return (
       !IN_PROJECT.includes(c.subject) ||
-      c.before !== "none" ||
+      c.before !== NO_RECORD ||
       !c.refs.some(r => r.subject === PROJECT.id && closed(r.record))
     )
   },

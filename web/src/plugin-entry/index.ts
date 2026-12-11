@@ -418,6 +418,7 @@ export {
   withWorkroomBook,
   wordLinksOf,
   workerBookReadsOf,
+  workroomIn,
   workroomNameIn,
   wrap,
   wrapRich,

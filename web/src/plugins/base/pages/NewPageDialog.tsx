@@ -10,8 +10,9 @@ import { controlClass, Field, Form } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import type { NewPageDialogArgs } from "./commands"
+import { NO_LINEUP } from "./opened-lineup"
 import { usePaperControls } from "./PaperControls"
-import { type NewPage, NO_LINEUP, useNewPage } from "./useNewPage"
+import { type NewPage, useNewPage } from "./useNewPage"
 
 export function NewPageDialog({ args, onClose }: DialogProps<NewPageDialogArgs>) {
   const t = useMessages(kit)
