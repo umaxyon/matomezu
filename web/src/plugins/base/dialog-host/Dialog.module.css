@@ -270,6 +270,11 @@ textarea.control {
 .lineBody > .control.compact {
   flex: none;
 }
+/* 行の中の、書けない値の文字（名前など） */
+.lineBody > .lineText {
+  flex: 1 1 0;
+  min-width: 0;
+}
 /* 行の中の 2 つめからの入力: 小さな名前と入力の組 */
 .linePart {
   display: inline-flex;
