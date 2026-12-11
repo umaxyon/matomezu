@@ -3,7 +3,7 @@
 // 描き終えたら、フォントを読み終え、描いた物が画面に出てから、描いた矩形を常駐に知らせる（常駐が hold に答え、ブラウザが撮る）
 import { z } from "zod"
 import { fail } from "../core/errors"
-import type { DrawRequest, DrawResult } from "../store/state"
+import type { DrawRequest, DrawResult } from "../store/options"
 
 const SpecSchema = z.object({
   page: z.string(),

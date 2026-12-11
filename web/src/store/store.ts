@@ -1,12 +1,10 @@
-// 画面の状態の store（1 つ）。状態を変えるのは、ここの名前付きの操作と、ここから作るまだ見ていない変更（unseen.ts）だけ。
+// 画面の状態の store（1 つ）。状態を変えるのは、ここの名前付きの操作と、ここがインスタンスごとに作る部品（unseen・history-steps・held-contents・screen-actions）だけ。
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
 import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"
-import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { bulkActionOf, entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId, MessageKey } from "../core/catalog"
@@ -14,79 +12,22 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { homeOver, isHeld } from "../core/folders"
-import { holdsContents, recordsOf } from "../core/folders-books"
+import { homeOver } from "../core/folders"
+import { recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
-import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf } from "../core/folders-unreadable"
 import { deepFreeze } from "../core/freeze"
-import { heldEntriesIn } from "../core/held"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
-import { openablePage, openablePageMeta } from "../core/library"
 import type { Refused } from "../core/perform-refusals"
 import { performIn } from "../core/perform-world"
-import type { ItemPage } from "../core/placed"
 import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
-import { NO_PAGE, NOTHING_OPENED, openedBookMeta, openedEntry, shownPageId } from "../core/stage"
-import {
-  closePrintPreview,
-  endBackground,
-  openPrintPreview,
-  previewEditing,
-  select,
-  setEditing,
-  setPreviewArea,
-  startBackground,
-  stopPlacing,
-} from "../core/stage-mode"
-import { openBook, openOutsideBinder, openOutsidePage } from "../core/stage-open"
-import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-viewport"
+import { NO_PAGE, NOTHING_OPENED, shownPageId } from "../core/stage"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
-import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
-import {
-  closeScreen,
-  currentStageOf,
-  followLibraryIn,
-  issueStage,
-  latestScreenOf,
-  makeCurrent,
-  mapBookScreenOfStage,
-  mapScreen,
-  mapScreenOfStage,
-  markedTransient,
-  NO_SCREEN_DEF,
-  type OpenedScreen,
-  openScreen,
-  screenOfStage,
-  setArrangement,
-  shownBook,
-  shownOutsideBinder,
-  shownOutsidePage,
-  stageIn,
-  stagesDefOf,
-  type WindowState,
-  withinLimits,
-  withScreenProps,
-} from "../core/window"
-import {
-  close,
-  evenDivider,
-  focus,
-  MAX_STAGES,
-  mapStage,
-  moveDivider,
-  showBinder,
-  showPage,
-  showReference,
-  split,
-  togglePlacing,
-  unsplit,
-  type Workspace,
-} from "../core/workspace"
+import { followLibraryIn, latestScreenOf, NO_SCREEN_DEF, screenOfStage, stageIn } from "../core/window"
 import {
   type Actions,
   type BulkStep,
@@ -98,7 +39,6 @@ import {
   NO_ON,
   NO_REFUSAL_KIND,
   type Performed,
-  SCREEN_REFUSED,
   SENT_TO_HOST,
   windowActionsOf,
 } from "./actions"
@@ -116,12 +56,16 @@ import {
   type UpdatePluginStateAt,
 } from "./commands/def"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
+import { createHeldContents } from "./held-contents"
 import { createHistorySteps } from "./history-steps"
+import { hostCallsOf } from "./host-calls"
+import type { MatomezuInstance } from "./instance"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
-import { type OpenedPicker, pickerOpenedAt, pickerStays } from "./picker"
+import type { StoreOptions } from "./options"
+import { type OpenedPicker, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
-  keptOutside,
+  locatedPluginValues,
   ownedPluginState,
   type PluginPlace,
   type PluginValues,
@@ -130,9 +74,9 @@ import {
   pluginPlaceById,
   pluginValueOf,
   pushingIds,
-  readPlaced,
   withPluginValueIn,
 } from "./plugin-state"
+import { screenActionsOf } from "./screen-actions"
 import {
   booksAndTrashMaker,
   type DoneAction,
@@ -141,18 +85,11 @@ import {
   initialState,
   type LibraryLoaded,
   type LibraryRows,
-  type MatomezuInstance,
   type MatomezuState,
   type ReadonlyStore,
-  type StoreOptions,
 } from "./state"
-import { setToolAt } from "./tools-at"
 import { createUnseenChanges } from "./unseen"
 import { worldOf } from "./world"
-
-// 場所 at（スクリーンの id か、ステージの id）のスクリーン
-const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
-  win.screens.find(s => s.id === at) ?? screenOfStage(win, at)
 
 // ホストの断り a を、呼び手に返す形にする
 const hostRefused = (a: { reason: string; kind?: string; message?: string; permission?: string }): HostRefused => ({
@@ -271,64 +208,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       checkSeen()
   })
   const { getState, setState } = store
-  // 中身を持ったら行う事（ステージの id ごと。entry は頼んだときにそのステージが開いていた物）。窓か表が替わるたびに確かめる
-  const heldWaits = new Map<string, { entry: string; run: () => void }>()
-  const runHeldWaits = () => {
-    for (const [stage, wait] of [...heldWaits]) {
-      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
-      if (entry !== wait.entry) heldWaits.delete(stage)
-      else if (holdsContents(getState(), entry)) {
-        heldWaits.delete(stage)
-        wait.run()
-      }
-    }
-  }
-  // 一時に中身を頼んで、全部持ったら行う事（entries は頼んだステージエントリ。行う前に askedContents から外す）
-  let askedWaits: { entries: readonly string[]; run: (pageOf: (page: string) => ItemPage | typeof NO_PAGE) => void }[] =
-    []
-  const heldPageOf = (page: string) => openablePage(getState(), page)?.page ?? NO_PAGE
-  const runAskedWaits = () => {
-    const ready = askedWaits.filter(w => w.entries.every(id => holdsContents(getState(), id)))
-    if (ready.length === 0) return
-    askedWaits = askedWaits.filter(w => !ready.includes(w))
-    releaseAsked(ready.flatMap(w => w.entries))
-    // 1 つが投げても、残りは行う（投げた物は、表を変えた呼び手を止めないように、あとで投げ直す）
-    for (const w of ready) {
-      try {
-        w.run(heldPageOf)
-      } catch (e) {
-        queueMicrotask(() => {
-          throw e
-        })
-      }
-    }
-  }
-  // 頼んだ数だけ並べた askedContents から、entries を 1 つずつ外す
-  const releaseAsked = (entries: readonly string[]) => {
-    const left = [...getState().askedContents]
-    for (const id of entries) {
-      const at = left.indexOf(id)
-      if (at >= 0) left.splice(at, 1)
-    }
-    setState({ askedContents: left })
-  }
-  state.subscribe((now, was) => {
-    const tables = now.pages !== was.pages || now.folders !== was.folders
-    if (heldWaits.size > 0 && (now.window !== was.window || tables)) runHeldWaits()
-    if (askedWaits.length > 0 && tables) runAskedWaits()
+  // 中身を持つ物を待つ所と、窓が中身を持つステージエントリ（held-contents.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const { heldEntries, actions: heldActions } = createHeldContents({
+    catalog: () => catalog,
+    getState,
+    setState,
+    subscribe: state.subscribe,
   })
-  // 窓が中身を持つステージエントリ（core/held.ts）。窓と表と機能台帳が替わったときだけ決め直す
-  let heldWas: { key: readonly unknown[]; entries: readonly string[] } | undefined
-  const heldEntries = (): readonly string[] => {
-    const now = getState()
-    const key = [catalog, now.window, now.pages, now.folders, now.books, now.askedContents]
-    if (!heldWas || key.some((k, i) => k !== heldWas?.key[i])) {
-      const opened = heldEntriesIn(catalog, now, now.window)
-      const asked = [...new Set(now.askedContents)].filter(id => !opened.includes(id))
-      heldWas = { key, entries: asked.length === 0 ? opened : [...opened, ...asked] }
-    }
-    return heldWas.entries
-  }
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
@@ -340,16 +226,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (keyCache?.settings !== settings)
       keyCache = { settings, table: keyTable([...defs.catalog.store.keys.values()], keyChangesOf(catalog, settings)) }
     return keyCache.table
-  }
-  // いちばん最近カレントにしたブックスクリーンのステージの並びに操作をかける
-  const withWorkspace = (change: (ws: Workspace) => Workspace) => withWindow(win => mapScreen(win, change))
-  // ステージ stage を並べているブックスクリーンのステージの並びに操作をかける（どのブックスクリーンのステージでも届く）
-  const withStageScreen = (stage: string, change: (ws: Workspace) => Workspace) =>
-    withWindow(win => mapScreenOfStage(win, stage, change))
-  const withWindow = (change: (win: WindowState) => WindowState) => {
-    const { window: win } = getState()
-    const next = change(win)
-    if (next !== win) commit({ window: next })
   }
   // 画面の履歴の段とアクションバルク（history-steps.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const {
@@ -746,6 +622,17 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     })
   // runBulk のアクション 1 つの、アクションと引数と宛先（宛先の要らない物は持たない）
   const stepOf = (s: BulkStep) => ({ action: s.action, args: s.args, ...(s.on === NO_ON ? {} : { on: s.on }) })
+  // スクリーン・ステージ・見え方・道具を変える操作（screen-actions.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
+  const screenActions = screenActionsOf({
+    defs: () => defs,
+    getState,
+    setState,
+    commit,
+    inWindow,
+    placeOpenedFrom,
+    screenHere,
+    visitorWindow,
+  })
   const actions: Actions = {
     perform: (id, ...[args, on]) => actions.performById(id, args, on) as Performed<typeof id>,
     performById: (id, args, on) => {
@@ -883,286 +770,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!done.ok && done.reason === "needs-rows") return { ok: false, reason: "needs-rows" }
       return (done.ok ? { ok: true, result: done.result } : done) as Finished<typeof id>
     },
-    openScreenId: (def, props) => {
-      const fits = catalog.screens.get(def)?.props.safeParse(props)
-      if (!fits?.success || !screenHere(def)) return SCREEN_REFUSED
-      const before = getState().window
-      const { win, id } = openScreen(before, catalog, def, fits.data)
-      commit({ window: withinLimits(win, catalog, before) })
-      return id
-    },
-    openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
-    openTransientStage: () => {
-      const def = stagesDefOf(catalog)
-      if (def !== NO_SCREEN_DEF && !screenHere(def)) return NO_STAGE
-      const opened = openScreen(getState().window, catalog, def, {})
-      const win = markedTransient(opened.win, catalog, opened.id, true)
-      commit({ window: win })
-      return currentStageOf(win.screens.find(s => s.id === opened.id) ?? {})
-    },
-    keepTransientScreen: at => {
-      const screen = screenAt(getState().window, at)
-      if (screen?.transient) withWindow(win => markedTransient(win, catalog, screen.id, false))
-    },
-    closeTransientScreen: at => {
-      const screen = screenAt(getState().window, at)
-      if (!screen?.transient) return
-      withWindow(win => closeScreen(win, catalog, screen.id))
-      actions.keepTransientScreen(screen.id)
-    },
-    showScreen: def => {
-      const id = latestScreenOf(getState().window, def)
-      if (id === null) return false
-      actions.makeScreenCurrent(id)
-      return true
-    },
+    ...heldActions,
+    ...screenActions,
     receivePastedFiles,
     receivePastedClip,
-    showBookStage: (bookId, page) => {
-      const book = openableBookMetaIn(getState(), bookId)
-      if (!book) return NO_STAGE
-      const { win, stage } = shownBook(getState().window, catalog, book)
-      if (win !== getState().window) commit({ window: win })
-      if (page !== undefined && findReference(book, page)) actions.openReference(stage, page)
-      else if (page !== undefined) actions.openPage(stage, page)
-      return stage
-    },
-    showOutsidePageStage: id => {
-      const { pages, folders, window } = getState()
-      const page = outsidePageMetaIn({ pages, folders }, id)
-      if (!page) return NO_STAGE
-      const { win, stage } = shownOutsidePage(window, catalog, page)
-      if (win !== window) commit({ window: win })
-      return stage
-    },
-    openOutsidePage: (stage, id) => {
-      const { pages, folders } = getState()
-      const page = outsidePageMetaIn({ pages, folders }, id)
-      if (!page || !inWindow(stage)) return NO_STAGE
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, stage, ws => mapStage(focus(ws, stage), stage, s => openOutsidePage(catalog, s, page))),
-          screenOfStage(win, stage)?.id ?? "",
-        ),
-      )
-      return stage
-    },
-    showOutsideBinderStage: (id, page) => {
-      const { pages, folders, window } = getState()
-      const binder = outsideBinderMetaIn({ pages, folders }, id)
-      if (!binder) return NO_STAGE
-      const { win, stage } = shownOutsideBinder(window, catalog, binder, page)
-      if (win !== window) commit({ window: win })
-      return stage
-    },
-    openOutsideBinder: (stage, id, page) => {
-      const { pages, folders } = getState()
-      const binder = outsideBinderMetaIn({ pages, folders }, id)
-      if (!binder || !inWindow(stage)) return NO_STAGE
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, stage, ws =>
-            mapStage(focus(ws, stage), stage, s => openOutsideBinder(catalog, s, binder, page)),
-          ),
-          screenOfStage(win, stage)?.id ?? "",
-        ),
-      )
-      return stage
-    },
-    openToStage: (to, stage) => {
-      if (to.to === "binder")
-        return stage === NO_STAGE
-          ? actions.showOutsideBinderStage(to.binder, to.page)
-          : actions.openOutsideBinder(stage, to.binder, to.page)
-      if (to.to === "page")
-        return stage === NO_STAGE ? actions.showOutsidePageStage(to.page) : actions.openOutsidePage(stage, to.page)
-      const at = stage === NO_STAGE ? actions.showBookStage(to.book, to.page) : stage
-      if (at === NO_STAGE) return NO_STAGE
-      if (stage !== NO_STAGE) {
-        actions.openBook(at, to.book)
-        if (to.page !== undefined) actions.openPage(at, to.page)
-      }
-      if (to.binder !== undefined) actions.openBinder(at, to.binder)
-      if (to.reference !== undefined) actions.openReference(at, to.reference)
-      return at
-    },
-    whenContentsHeld: (stage, run) => {
-      const entry = openedEntry(stageIn(getState().window, stage)?.opened)?.id
-      if (entry === undefined) return
-      if (holdsContents(getState(), entry)) {
-        heldWaits.delete(stage)
-        run()
-        return
-      }
-      heldWaits.set(stage, { entry, run })
-    },
-    withContentsOf: (entries, run) => {
-      if (entries.every(id => holdsContents(getState(), id))) return run(heldPageOf)
-      askedWaits.push({ entries, run })
-      setState({ askedContents: [...getState().askedContents, ...entries] })
-    },
-    holdContents: entries => {
-      setState({ askedContents: [...getState().askedContents, ...entries] })
-      let held = true
-      return () => {
-        if (held) releaseAsked(entries)
-        held = false
-      }
-    },
-    showBook: (bookId, page) => actions.showBookStage(bookId, page) !== NO_STAGE,
-    setScreenProps: (at, props) => {
-      const screen = screenAt(getState().window, at)
-      const fits = screen && catalog.screens.get(screen.def)?.props.safeParse(props)
-      if (!screen || !fits?.success) return false
-      withWindow(win => withScreenProps(win, screen.id, fits.data))
-      return true
-    },
-    makeScreenCurrent: id => withWindow(win => makeCurrent(win, id)),
-    setScreenArrangement: (def, value) =>
-      withWindow(win => withinLimits(setArrangement(win, catalog, def, value), catalog)),
-    replaceHistory: () => setState({ historyReplaces: getState().historyReplaces + 1 }),
-    closeScreen: at => {
-      const screen = screenAt(getState().window, at)
-      if (screen) withWindow(win => closeScreen(win, catalog, screen.id))
-    },
-    showStage: id =>
-      withWindow(win =>
-        makeCurrent(
-          mapScreenOfStage(win, id, ws => focus(ws, id)),
-          screenOfStage(win, id)?.id ?? "",
-        ),
-      ),
-    // 無いステージ（閉じたステージなど）への分割は、カレントへの分割にしない
-    splitStage: stage => {
-      let added = NO_STAGE
-      withWindow(win => {
-        const ws = screenOfStage(win, stage)?.stages
-        if (!ws) return win
-        const focused = focus(ws, stage)
-        if (focused.stages.length >= MAX_STAGES) return mapScreenOfStage(win, stage, () => focused)
-        const { win: issued, id } = issueStage(win)
-        added = id
-        return mapScreenOfStage(issued, stage, () => split(focused, id))
-      })
-      return added
-    },
-    split: stage => {
-      actions.splitStage(stage)
-    },
-    unsplit: stage => withStageScreen(stage, ws => unsplit(focus(ws, stage))),
-    moveDivider: (x, width) => withWorkspace(ws => moveDivider(ws, x, width)),
-    evenDivider: () => withWorkspace(evenDivider),
-    closeStage: id => withStageScreen(id, ws => close(ws, id)),
-    focusStage: id => withStageScreen(id, ws => focus(ws, id)),
-    openBook: (stage, bookId) => {
-      const book = openableBookMetaIn(getState(), bookId)
-      // ブックを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => mapStage(focus(ws, stage), stage, s => openBook(catalog, s, book))),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
-    },
-    openPage: (stage, page) => {
-      const { window, pages, folders } = getState()
-      const opened = stageIn(window, stage)?.opened
-      const at = openedEntry(opened)
-      // ブックの外のバインダを開いたステージでは、そのバインダの中のページへ替える
-      if (at?.kind === "binder") {
-        const binder = outsideBinderMetaIn({ pages, folders }, at.id)
-        if (binder?.lineup.some(p => p.id === page)) actions.openOutsideBinder(stage, binder.id, page)
-        return
-      }
-      // ブックの外のページ 1 枚を開いたステージでは、そのページを名指せば印刷プレビューを閉じる
-      if (at?.kind === "page") {
-        if (at.id === page) actions.closePrintPreview(stage)
-        return
-      }
-      const book = openedBookMeta({ pages, folders }, opened)
-      // ページを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => showPage(catalog, focus(ws, stage), stage, book, page)),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
-    },
-    openReference: (stage, reference, chosen) => {
-      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
-      // 参照エントリを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => showReference(focus(ws, stage), stage, book, reference, chosen)),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
-    },
-    openBinder: (stage, binder) => {
-      const book = openedBookMeta(getState(), stageIn(getState().window, stage)?.opened)
-      // バインダを開くと、そのブックスクリーンをカレントスクリーンにする
-      if (book && inWindow(stage))
-        withWindow(win =>
-          makeCurrent(
-            mapScreenOfStage(win, stage, ws => showBinder(catalog, focus(ws, stage), stage, book, binder)),
-            screenOfStage(win, stage)?.id ?? "",
-          ),
-        )
-    },
-    openPageById: (stage, page) => {
-      const at = openablePageMeta(getState(), page)
-      if (!at) return
-      const { kind, id } = at.outermost
-      if (openedEntry(stageIn(getState().window, stage)?.opened)?.id === id) actions.openPage(stage, page)
-      else
-        actions.openToStage(
-          kind === "book"
-            ? { to: "book", book: id, page }
-            : kind === "binder"
-              ? { to: "binder", binder: id, page }
-              : { to: "page", page },
-          stage,
-        )
-    },
-    resizeStage: (id, view) => withStageScreen(id, ws => mapStage(ws, id, s => resize(s, view))),
-    setStageArea: (id, area, origin) => withStageScreen(id, ws => mapStage(ws, id, s => setArea(s, area, origin))),
-    setStageStart: (id, start) => withStageScreen(id, ws => mapStage(ws, id, s => setStart(s, start))),
-    panStageBy: (id, dx, dy) => withStageScreen(id, ws => mapStage(ws, id, s => panBy(s, dx, dy))),
-    zoomStage: (id, zoom, at) => withStageScreen(id, ws => mapStage(ws, id, s => zoomTo(s, zoom, at))),
-    resetStageView: id => withStageScreen(id, ws => mapStage(ws, id, resetView)),
-    openPrintPreview: id => withStageScreen(id, ws => mapStage(ws, id, openPrintPreview)),
-    closePrintPreview: id => withStageScreen(id, ws => mapStage(ws, id, closePrintPreview)),
-    startBackground: id => withStageScreen(id, ws => mapStage(ws, id, s => startBackground(catalog, s))),
-    endBackground: id => withStageScreen(id, ws => mapStage(ws, id, endBackground)),
-    requestPrint: () => setState({ printRequests: getState().printRequests + 1 }),
-    requestBack: () => {
-      if (getState().canGoBack) setState({ backRequests: getState().backRequests + 1 })
-    },
-    setPreviewArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setPreviewArea(s, area))),
-    setReferenceArea: (id, area) => withStageScreen(id, ws => mapStage(ws, id, s => setReferenceArea(s, area))),
-    setTool: (at, tool) => withWindow(win => setToolAt(catalog, { ...getState(), window: win }, at, tool)),
-    // ビジターの窓では置こうとしない（置けないので）
-    togglePlacing: (id, item, props) => {
-      if (visitorWindow) return
-      withWindow(win => mapBookScreenOfStage(win, id, s => togglePlacing(catalog, s, id, item, props)))
-    },
-    stopPlacing: id => withStageScreen(id, ws => mapStage(ws, id, s => stopPlacing(s))),
-    select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
-    setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
-    previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
-    // 右プレスメニューを開けたら、右クリックのメニューを閉じる（同時に開かない）
-    openPicker: (id, at) => {
-      const place = placeOpenedFrom(id)
-      const picker =
-        place && pickerOpenedAt(defs.catalog.core, getState(), place, at, pickerButtonShown(defs, getState()))
-      if (picker) commit({ picker, ...(getState().contextMenu ? { contextMenu: null } : {}) })
-    },
-    closePicker: () => {
-      if (getState().picker) setState({ picker: null })
-    },
     continueStep,
     moveHistory,
     dropHistory,
@@ -1229,20 +840,18 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
-      if (sameData(settings, now.settings)) settings = now.settings
-      if (sameData(annotations, now.annotations)) annotations = now.annotations
-      if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
-      if (sameData(bookAnnotations, now.bookAnnotations)) bookAnnotations = now.bookAnnotations
-      if (sameData(records, now.records)) records = now.records
-      if (sameData(counters, now.counters)) counters = now.counters
-      const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
-      const partial = sameData(found.partial, now.partial) ? now.partial : found.partial
-      const unreadableFolder = sameData(found.unreadableFolder, now.unreadableFolder)
-        ? now.unreadableFolder
-        : found.unreadableFolder
-      // ホストが知らせた値は、無いか変わっていなければ今の値のまま
+      // 行い直した値と、ホストが知らせた値は、無いか変わっていなければ今の値のまま
       const kept = <T>(next: T | undefined, current: T): T =>
         next === undefined || sameData(next, current) ? current : next
+      settings = kept(settings, now.settings)
+      annotations = kept(annotations, now.annotations)
+      recordAnnotations = kept(recordAnnotations, now.recordAnnotations)
+      bookAnnotations = kept(bookAnnotations, now.bookAnnotations)
+      records = kept(records, now.records)
+      counters = kept(counters, now.counters)
+      const unreadable = kept(found.warnings, now.unreadable)
+      const partial = kept(found.partial, now.partial)
+      const unreadableFolder = kept(found.unreadableFolder, now.unreadableFolder)
       const touched = kept(world.touched, now.touched)
       const participantCalls = kept(world.participantCalls, now.participantCalls)
       const participantReady = kept(world.participantReady, now.participantReady)
@@ -1274,55 +883,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     checkSeen,
     heldEntries,
     clipboardEvent,
-    search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
-    copyText: async text => {
-      if (!options.copyText) fail("E404")
-      await options.copyText(text)
-    },
-    downloadText: (name, text) => {
-      if (!options.downloadText) fail("E431")
-      options.downloadText(name, text)
-    },
-    putAsset: async bytes => {
-      if (!options.assetsHost) fail("E416")
-      return await options.assetsHost.put(bytes)
-    },
-    assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
-    pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
-    readPluginFile: (plugin, path) =>
-      options.pluginFilesHost?.read?.(plugin, path) ?? Promise.reject(matomezuError(problem("E423", { plugin, path }))),
-    assetType: async id => await options.assetsHost?.type?.(id).catch(() => undefined),
-    assetPages: async asset => {
-      // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
-      const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)
-      return found ?? pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
-    },
-    command: options.command ?? "matomezu",
-    purgeUnreadable: async id => {
-      if (!options.unreadableHost) fail("E406")
-      return await options.unreadableHost.purge(id)
-    },
-    movedIfOff: async ids => {
-      if (!options.unreadableHost) fail("E406")
-      return await options.unreadableHost.movedIfOff(ids)
-    },
-    uninstallPlugin: async id => {
-      if (!options.uninstallHost) fail("E426")
-      return await options.uninstallHost.uninstall(id)
-    },
-    ifUninstalled: async id => {
-      if (!options.uninstallHost) fail("E426")
-      return await options.uninstallHost.ifUninstalled(id)
-    },
-    pageUsers: async ids => {
-      if (!options.pageUsers) fail("E418")
-      return await options.pageUsers(ids)
-    },
-    setWindowTitle: title => options.setWindowTitle?.(title),
-    windowTitle: () => options.windowTitle?.() ?? "",
+    ...hostCallsOf(options, { catalog: () => catalog, pages: () => getState().pages }),
     ...(options.startupError ? { startupError: options.startupError } : {}),
     ...(options.drawRequest ? { drawRequest: options.drawRequest } : {}),
-    log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
     locate: named => {
@@ -1339,45 +902,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         return
       }
       const win = placeAt(catalog, { pages: now.pages, folders: now.folders }, now.window, address)
-      const placed = defs.catalog.store.pluginStates
-      // 場所の値で、画面の場所に入れる宣言の値を丸ごと置き換える（形に合わない値・宣言の無い id・入れない宣言の id は落とし、入れない宣言の値は残す。空になったステージの組は持たない）
-      const stages: Record<string, Readonly<Record<string, unknown>>> = {}
-      for (const screen of win.screens) {
-        const places = address.screens.find(x => x.id === screen.id)?.stages?.places
-        screen.stages?.stages.forEach((st, i) => {
-          const next = {
-            ...keptOutside(placed, "stage", now.pluginValues.stages[st.id]),
-            ...readPlaced(
-              placed,
-              "stage",
-              places ? places[i]?.states : placedOf(placed, "stage", now.pluginValues.stages[st.id]),
-            ),
-          }
-          if (Object.keys(next).length > 0) stages[st.id] = next
-        })
-      }
-      // スクリーンごとの宣言の値も同じ（場所に無いスクリーンの値は、今のまま）
-      const screens: Record<string, Readonly<Record<string, unknown>>> = {}
-      for (const screen of win.screens) {
-        const place = address.screens.find(x => x.id === screen.id)
-        const next = {
-          ...keptOutside(placed, "screen", now.pluginValues.screens[screen.id]),
-          ...readPlaced(
-            placed,
-            "screen",
-            place ? place.states : placedOf(placed, "screen", now.pluginValues.screens[screen.id]),
-          ),
-        }
-        if (Object.keys(next).length > 0) screens[screen.id] = next
-      }
-      const pluginValues: PluginValues = {
-        window: {
-          ...keptOutside(placed, "window", now.pluginValues.window),
-          ...readPlaced(placed, "window", address.window),
-        },
-        stages,
-        screens,
-      }
+      const pluginValues = locatedPluginValues(defs.catalog.store.pluginStates, win, address, now.pluginValues)
       commit({
         ...(win === now.window ? {} : { window: win }),
         ...(sameData(pluginValues, now.pluginValues) ? {} : { pluginValues }),
@@ -1419,41 +944,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
     },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
-    answerMessage: async (id, answer) => {
-      if (!options.messageHost) fail("E414")
-      await options.messageHost.answer(id, answer)
-    },
-    askHosts: async request => {
-      if (!options.hostsHost) fail("E412")
-      await options.hostsHost.ask(request)
-    },
-    browserCode: async () => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.code()
-    },
-    browsersInUse: async () => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.list()
-    },
-    revokeBrowser: async id => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.revoke(id)
-    },
-    redeemCode: async code => (options.redeemCode ? await options.redeemCode(code) : false),
-    canRedeemCode: () => options.redeemCode !== undefined,
-    checkUpdate: async () => {
-      if (!options.updateHost) fail("E409")
-      await options.updateHost.check()
-    },
-    runUpdate: async () => {
-      if (!options.updateHost) fail("E409")
-      return await options.updateHost.run()
-    },
-    updateLog: async () => {
-      if (!options.updateHost) fail("E409")
-      return await options.updateHost.log()
-    },
-    reloadWindow: () => options.reloadWindow?.(),
     unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
     holdUnfinished: u => {
       unfinished.set(unfinishedKey(u), u)

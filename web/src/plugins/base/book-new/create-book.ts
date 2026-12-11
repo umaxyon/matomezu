@@ -2,7 +2,7 @@
 
 import type { ArgsOf } from "../../../core/perform"
 import type { Performed } from "../../../store/actions"
-import type { MatomezuInstance } from "../../../store/state"
+import type { MatomezuInstance } from "../../../store/instance"
 import { whenPerformed } from "../utils/performed"
 import { BOOK_CREATE } from "./book-create"
 
