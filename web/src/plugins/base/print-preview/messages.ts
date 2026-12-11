@@ -30,8 +30,12 @@ export const PRINT_PREVIEW_MESSAGES = defineMessages({
   "Print the page name": { en: "Print the page name", ja: "ページ名を入れる" },
   "Print background": { en: "Print background", ja: "背景の印刷" },
   "Background if filled": { en: "If filled", ja: "中身があれば" },
-  "Background always": { en: "Always", ja: "必ず" },
+  "Background always": { en: "Always", ja: "いつも" },
   "Background never": { en: "Never", ja: "出さない" },
+  "Print background help": {
+    en: "Whether the background goes on the printed sheets. If filled: only on sheets that have contents",
+    ja: "背景を印刷に出すか。「中身があれば」は、中身の載った紙にだけ出す",
+  },
   "It is locked. Change it anyway?": {
     en: "It is locked. Change it anyway?",
     ja: "ロック中ですが書き換えてもいいですか？",

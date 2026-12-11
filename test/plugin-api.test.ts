@@ -41,6 +41,7 @@ import type { ShapeScene } from "../web/src/ui/connector"
 import type {
   DialogProps,
   ItemViewProps,
+  NewPagePaneProps,
   PageSettingsPaneProps,
   PresentationViewProps,
   SettingControlProps,
@@ -201,6 +202,7 @@ test("matomezu が出す名前", () => {
     "TOOL_USABLE",
     "TOUR_SPOTS_AI_DESCRIPTION",
     "TRASH_ID",
+    "TYPE_SETTINGS_DIALOG",
     "TourEndArgsSchema",
     "TourSpotsSchema",
     "UNDELIVERED_ARGS",
@@ -471,6 +473,7 @@ test("matomezu が出す名前", () => {
     "tooClose",
     "tourSpotsRefused",
     "translate",
+    "typeSettingsCommand",
     "unpinPage",
     "visiblePartOf",
     "visibleTextIn",
@@ -557,6 +560,7 @@ test("matomezu/ui が出す名前", () => {
     "EmojiText",
     "FLOATING_WINDOW",
     "Field",
+    "Fields",
     "FolderIcon",
     "FolderOpenIcon",
     "Form",
@@ -576,7 +580,9 @@ test("matomezu/ui が出す名前", () => {
     "LIBRARY_CONTEXT_MENUS",
     "LeftSidePanelOpenButton",
     "LibraryView",
+    "Line",
     "LineIcon",
+    "LinePart",
     "LockToggle",
     "MAC_FIREWALL_NOT_BLOCKING",
     "MAIL_ACTIONS",
@@ -649,6 +655,7 @@ test("matomezu/ui が出す名前", () => {
     "OwnBookContentsView",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
+    "PagePaneHost",
     "Panel",
     "PaperFrame",
     "PendingBalloon",
@@ -678,6 +685,8 @@ test("matomezu/ui が出す名前", () => {
     "ScreenView",
     "Section",
     "SelectButton",
+    "SettingLine",
+    "SettingLinePlace",
     "SettingRow",
     "ShapeMarksProvider",
     "ShapeSceneProvider",
@@ -716,6 +725,7 @@ test("matomezu/ui が出す名前", () => {
     "artView",
     "belowOf",
     "blockMinimapMarks",
+    "compactControlClass",
     "controlClass",
     "defineBookmarks",
     "defineCornerStatus",
@@ -1205,6 +1215,7 @@ const returnsNoneFree: readonly true[] = [
   true satisfies DeepFree<ItemViewProps<unknown, unknown>>,
   true satisfies DeepFree<PresentationViewProps>,
   true satisfies DeepFree<PageSettingsPaneProps>,
+  true satisfies DeepFree<NewPagePaneProps>,
   true satisfies DeepFree<ShapeScene>,
   true satisfies DeepFree<PrintSheetProps>,
   true satisfies DeepFree<PrintMeasureProps>,
@@ -1219,7 +1230,7 @@ const COMPONENT_PROPS_FILES = [
   "web/src/plugins/base/print-preview/PrintPreviewView.tsx",
 ]
 test("プラグイン API の関数とフックが返す値と、プラグインのコンポーネントに渡る値は、null・undefined・任意のフィールドにしない", async () => {
-  expect(returnsNoneFree.length).toBe(13)
+  expect(returnsNoneFree.length).toBe(14)
   expect(argsNoneFree.length).toBe(2)
   const given = new Set<string>()
   for (const file of COMPONENT_PROPS_FILES)
@@ -1227,6 +1238,7 @@ test("プラグイン API の関数とフックが返す値と、プラグイン
   expect([...given].sort()).toEqual([
     "DialogProps",
     "ItemViewProps",
+    "NewPagePaneProps",
     "PageSettingsPaneProps",
     "PresentationViewProps",
     "PrintMeasureProps",

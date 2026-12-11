@@ -12,4 +12,6 @@ export const SLIDE_PRINT = kit.defineSetting({
   title: "Print slides",
   schema: z.enum(SLIDE_PRINTS),
   default: "auto",
+  print: true,
+  help: kit.message("Print slides help"),
 })

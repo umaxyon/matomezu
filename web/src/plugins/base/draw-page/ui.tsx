@@ -12,7 +12,7 @@ import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-co
 import { kit } from "../kit"
 import { PrintHolds } from "../print-preview/print-hold"
 import { SHEET_LAYERS } from "../print-preview/slots"
-import { ScrapSheet } from "../scrap/ScrapView"
+import { drawsPage, ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
 import { useDrawRequest } from "./hooks"
 
@@ -31,7 +31,7 @@ function DrawPageView() {
   const { outermost, page } = found
   const presentation = page ? pageType(catalog, page.type).presentation : undefined
   const view = presentation ? views.get(presentation) : undefined
-  const drawable = !!view && (!!view.scrapView || !!view.printSheet)
+  const drawable = drawsPage(view)
   const space = page && drawable ? scrapSpaceOf(catalog, page) : undefined
   // 描いた広さ（ScrapSheet が知らせる。測ってから描くプレゼンテーションは、測る前は分からない）
   const [size, setSize] = useState<Size | null>(null)

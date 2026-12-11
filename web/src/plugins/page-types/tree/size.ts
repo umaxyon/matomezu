@@ -15,6 +15,7 @@ export const NODE_SIZE = kit.defineSetting({
   title: "Node size",
   schema: z.enum(NODE_SIZES),
   default: DEFAULT_NODE_SIZE,
+  help: kit.message("Node size help"),
 })
 
 // 大きさの選び方と、幅の字の数（伸びるは null）

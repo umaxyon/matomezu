@@ -436,6 +436,9 @@ export const DATASET_SHEET_REPLACE = kit.defineCommand({
   when: ctx => sheetOf(ctx) !== null,
 })
 
+// データセットのページの右クリックのメニュー（行番号の外。ページのメニューの共通の行だけを出す）
+export const DATASET_CONTEXT = kit.name("dataset-context")
+
 // 行番号の右クリックのメニュー（引数は右クリックした行の位置）
 export const DATASET_ROW_CONTEXT = kit.name("sheet-row-context")
 const rowCommand = <const Id extends string>(

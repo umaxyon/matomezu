@@ -5,7 +5,7 @@ import { DOCUMENT_THEME_TYPE, PAPER_IDS } from "../../base"
 import { RELEASE_NOTES_AI_DRAWN } from "./ai-drawn"
 import { kit } from "./kit"
 
-export const RELEASE_NOTES_PRESENTATION = kit.definePresentation({ id: "release-notes", paper: false })
+export const RELEASE_NOTES_PRESENTATION = kit.definePresentation({ id: "release-notes", paper: false, drawn: false })
 
 export const RELEASE_NOTES = kit.definePageType({
   id: "release-notes",

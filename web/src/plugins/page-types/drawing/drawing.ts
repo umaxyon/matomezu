@@ -72,4 +72,5 @@ export const DRAWING = kit.definePageType({
   // ページの設定の項目: テーマ・紙の色・線の既定の通り方・背景の印刷（ページが値を持たなければ項目の既定）
   printCrossing: "ask", // 形は利用者が手で置くので、印刷区画をまたいだ形は印刷プレビューの前に直してもらう
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, "@matomezu/line:line-route", BACKGROUND_PRINT.id],
+  typeSettingLines: [{ label: kit.message("Lines row"), settings: ["@matomezu/line:line-route"] }],
 })

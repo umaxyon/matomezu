@@ -1,6 +1,6 @@
-// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページを作るダイアログ（作るものはダイアログで決める）。設定のダイアログと、それをページのタブで開くコマンド。
+// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページ作成ダイアログ（作るものはダイアログで決める）。基本設定のダイアログと、それをページのタブで開くコマンド。
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
-// ページを作るダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
+// ページ作成ダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
 import { SHOWN_KINDS } from "../../../core/annotation"
 import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
@@ -8,7 +8,7 @@ import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { binderOf, editingBackground } from "../../../core/stage"
-import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
+import { type CommandActions, type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import type { DialogTaking, NewPageDialogArgs } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { PAGE_CREATE } from "../library/page-create"
@@ -72,29 +72,57 @@ export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   edits: a => [a.binder],
 })
 
-// 設定のダイアログが受ける値: 選んで開くタブ（page はページ page の設定、book はステージのブックの設定）と、ページのタブで設定を変えるページ（開いたステージが開いている物の中のページ。
+// 基本設定のダイアログが受ける値: 選んで開くタブ（page はページ page の設定、book はステージのブックの設定）と、ページのタブで設定を変えるページ（開いたステージが開いている物の中のページ。
 // 無ければページのタブを出さない）
 export interface PageBookSettingsArgs {
   tab: "page" | "book"
   page?: string
 }
 
-// 設定のダイアログ: ページの設定とブックの設定を、上のタブで切り替える
+// 基本設定のダイアログ: ページの設定とブックの設定のうち、どのタイプにも共通の物を、上のタブで切り替える（id はデータに残るので変えない）
 export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsArgs>()({
   id: "settings-dialog",
-  title: "Settings",
+  title: "Basic settings",
   edits: a => (a.page === undefined ? [] : [a.page]),
   content: (a, ctx) => (a.page !== undefined ? { kind: SHOWN_KINDS.page, id: a.page } : ctx.stage),
 })
 
-// タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。
+// タイプの設定のダイアログが受ける値: 設定を変えるページ（開いたステージが開いている物の中のページ）
+export interface TypeSettingsArgs {
+  page: string
+}
+
+// タイプの設定のダイアログ: ページのタイプとアイテムのプラグインが定義したページの設定の項目と、タイプが足すコンポーネント（pageSettingsPanes）
+export const TYPE_SETTINGS_DIALOG = kit.defineDialogWith<TypeSettingsArgs>()({
+  id: "type-settings-dialog",
+  title: "Type settings",
+  edits: a => [a.page],
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+})
+
+// ページのタイプのプラグインが定義する「〇〇設定…」のコマンド（紙の右クリックのメニュー）の、id と題のほかの中身: 開いているページがタイプ type なら、
+// そのページをタイプの設定のダイアログで開く。ほかのタイプのページでは出ない。ロック中も開ける（ダイアログが項目を押せなくする）
+export function typeSettingsCommand(type: string) {
+  const ofType = <C extends Pick<CommandContext, "page">>(ctx: C) => hasOpenedPage(ctx) && ctx.page.type === type
+  return {
+    performs: [PAGE_UPDATE.id],
+    permissionScope: "opened-page",
+    denied: "runs",
+    run: (ctx: CommandContext, a: CommandActions) => {
+      if (hasOpenedPage(ctx) && ctx.page.type === type) a.openDialog(TYPE_SETTINGS_DIALOG.id, { page: ctx.page.id })
+    },
+    when: ofType,
+  } as const
+}
+
+// タイプ type のページ作成ダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる
 function newPageDialog(catalog: CoreCatalog, type: string): DialogTaking<NewPageDialogArgs>
 function newPageDialog(catalog: CoreCatalog, type: string): string {
   return pageType(catalog, type).dialogs?.add ?? NEW_PAGE_DIALOG.id
 }
 
-// タイプ type のページを作るダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
+// タイプ type のページ作成ダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
 export const PAGE_NEW = kit.defineCommand({
   id: "page-new",
   performs: [PAGE_ADD.id],
@@ -182,38 +210,38 @@ export const REFERENCE_DELETE = kit.defineCommand({
   when: ctx => ctx.book !== NO_BOOK,
 })
 
-// 開いているページ（ブックの外のページでも）の設定を、設定のダイアログのページのタブで開く（ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
+// 開いているページ（ブックの外のページでも）の設定を、基本設定のダイアログのページのタブで開く（ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
 export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
-  title: "Page settings…",
+  title: "Basic settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
 
-// 紙の右クリックのメニューの「設定…」: 開いているページ（ブックの外のページでも）を、設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
+// 紙の右クリックのメニューの「基本設定…」: 開いているページ（ブックの外のページでも）を、基本設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
 // ブックやページのロック中も開ける（ロックを外す鍵はダイアログにあり、ロック中の項目はダイアログが押せなくする）
 export const PAGE_BOOK_SETTINGS = kit.defineCommand({
   id: "page-book-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
   denied: "runs",
-  title: "Settings…",
+  title: "Basic settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
 
-// ページ page（ページ一覧で右クリックしたページなど）の設定を、設定のダイアログのページのタブで開く
+// ページ page（ページ一覧で右クリックしたページなど）の設定を、基本設定のダイアログのページのタブで開く
 export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: { page: "page" },
-  title: "Page settings…",
+  title: "Basic settings…",
   run: (ctx, a, { page }: { page: string }) => {
     const lineup = lineupIn(ctx)
     const found = lineup !== NO_LINEUP ? findPage(lineup, page) : NO_PAGE

@@ -33,7 +33,7 @@ test.each([
   ["バインダに足す", { type: "t", binder: "b1" }, { kind: "binder", id: "b1" }],
   ["書庫のフォルダに作る", { type: "t", folder: HOME_ID }, { kind: "folder", id: HOME_ID }],
   ["ステージのブックに作る", { type: "t" }, STAGE],
-] as const)("ページを作るダイアログの鳥レンジ表示対象: %s", (_name, args, shown) => {
+] as const)("ページ作成ダイアログの鳥レンジ表示対象: %s", (_name, args, shown) => {
   expect(newPageShownOf(args, ctx)).toEqual(shown)
 })
 

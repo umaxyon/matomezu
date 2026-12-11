@@ -25,7 +25,7 @@ export const isAdminKind = (kind: NoteKind): kind is AdminKind => (ADMIN_KINDS a
 const ADMIN_BOOK_BACKYARD = "@matomezu/base:admin-book" satisfies BackyardId
 const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info" satisfies BackyardId
 
-export const NOTE_PRESENTATION = kit.definePresentation({ id: "workroom-note", paper: false })
+export const NOTE_PRESENTATION = kit.definePresentation({ id: "workroom-note", paper: false, drawn: false })
 
 export const WORKROOM_NOTE = kit.definePageType({
   id: "workroom-note",
