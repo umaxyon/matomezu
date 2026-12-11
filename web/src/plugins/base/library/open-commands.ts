@@ -25,7 +25,6 @@ import {
   plainShownRowAt,
   shownIn,
   splitOpening,
-  stopListing,
 } from "./screen-reads"
 import { libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_CHOOSING, LIBRARY_PICKED } from "./state"
@@ -112,8 +111,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
     // 開くコマンドを名乗らない行は、検索をやめて選ぶ（中身の代わりに出すビューが、選んだ行を読む）
     if (row) {
       if (row.def.open !== undefined) return runShownRowCommand(ctx, a, row.def.open, row.id)
-      goTo(ctx, a, { id: row.id, holder: row.folder, holds: false })
-      stopListing(ctx, a)
+      goTo(ctx, a, { id: row.id, holder: row.folder, holds: false }, true)
       return
     }
     const away = awayRowAt(ctx, named)

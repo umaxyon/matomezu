@@ -8,10 +8,10 @@ import { kit } from "../kit"
 import { NO_BOOK_SCREEN, useOpenedToReveal } from "./hooks"
 import { LIBRARY_TREE_SCOPE } from "./keys"
 import { holdsRows, type LibraryRow } from "./library-rows"
-import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
+import { openedKeyOf, revealedOf } from "./reveal-opened"
 import type { LibraryShown } from "./shown-rows"
 import { LIBRARY_UNFOLDED } from "./state"
-import { unfoldable } from "./tree"
+import { arrivedAt, unfoldable } from "./tree"
 
 // root: 画面の根の要素（ツリーを送る行を探す）。follows: 追うか。picked・rows・opened: 中身の一覧で選んでいる行と、中身の一覧の行と、開いているフォルダ。libraryShown: フォルダの下に映す物
 export function useFollowOpened({
@@ -69,7 +69,7 @@ export function useFollowOpened({
     const row = rows.find(r => r.id === picked)
     if (row === undefined || !unfoldable(row.id, holdsRows(row))) return
     const now = readUnfolded()
-    const next = followedAt(read().folders, { id: row.id, holder: opened, holds: false }, now, libraryShown, true)
+    const next = arrivedAt(read().folders, { id: row.id, holder: opened, holds: false }, now, libraryShown, true)
     if (next.unfolded !== now) setUnfolded([...next.unfolded])
   }, [follows, picked, opened])
 }
