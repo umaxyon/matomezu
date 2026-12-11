@@ -5,10 +5,14 @@ import (
 	"testing"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// ターンの終わりは、続けさせるなら入力待ちを知らせず、続けさせないなら入力待ちを知らせてから、会話を空にできるならリフレッシュリクエストの文を頼む。
-// 会話を空にできなくても、続けさせるかは訊く。割り込まれた（続けさせてよくない）ときは、続けさせるかもリフレッシュリクエストも訊かない
+// compactDue は、TestEndCodexTurn の refresh に書く、会話のコンパクトを受けた印
+const compactDue = "(compact)"
+
+// ターンの終わりは、続けさせるなら入力待ちを知らせず、続けさせないなら入力待ちを知らせてから、リフレッシュリクエストのやり方があれば、受けたリフレッシュリクエストを頼む
+// （会話のクリアなら文を添えて、会話のコンパクトなら文なしで）。やり方が無くても、続けさせるかは訊く。割り込まれた（続けさせてよくない）ときは、続けさせるかもリフレッシュリクエストも訊かない
 func TestEndCodexTurn(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -25,6 +29,7 @@ func TestEndCodexTurn(t *testing.T) {
 		{"interrupted", "Interrupt", false, false, "keep", "text", []string{"notify idle"}, ""},
 		{"keeps the turn going", "Stop", true, true, "keep", "text", []string{"keep"}, "keep"},
 		{"refresh", "Stop", true, true, "", "text", []string{"keep", "notify idle", "refresh", "clear then text"}, ""},
+		{"compact", "Stop", true, true, "", compactDue, []string{"keep", "notify idle", "refresh", "compact"}, ""},
 		{"nothing due", "Stop", true, true, "", "", []string{"keep", "notify idle", "refresh"}, ""},
 	}
 	for _, c := range cases {
@@ -36,9 +41,19 @@ func TestEndCodexTurn(t *testing.T) {
 				}
 				got = append(got, "notify "+event)
 			},
-			keep:      func() []byte { got = append(got, "keep"); return []byte(c.keep) },
-			refresh:   func() string { got = append(got, "refresh"); return c.refresh },
+			keep: func() []byte { got = append(got, "keep"); return []byte(c.keep) },
+			refresh: func() refreshAsked {
+				got = append(got, "refresh")
+				switch c.refresh {
+				case "":
+					return refreshAsked{}
+				case compactDue:
+					return refreshAsked{Mode: aiwire.RefreshCompact}
+				}
+				return refreshAsked{Mode: aiwire.RefreshClear, Text: c.refresh}
+			},
 			clearThen: func(text string) { got = append(got, "clear then "+text) },
+			compact:   func() { got = append(got, "compact") },
 		})
 		if !slices.Equal(got, c.want) || string(out) != c.out {
 			t.Errorf("%s: %v %q, want %v %q", c.name, got, out, c.want, c.out)

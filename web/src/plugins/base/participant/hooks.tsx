@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
+import type { RefreshMode } from "../../../core/def/action"
 import type { WorkKey } from "../../../core/folders"
 import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
@@ -187,12 +188,13 @@ export function useWorkroomActions(): WorkroomActions {
   }, [perform, showToast, catalog, marked])
 }
 
-// ワークルーム room に入っている参加者 participant の AI に、切りのよい所でノートを直して会話を空にするよう頼む（リフレッシュを頼むアクション）。
+// ワークルーム room に入っている参加者 participant の AI に、切りのよい所でノートを直して、やり方 mode のリフレッシュリクエストを出すよう頼む（リフレッシュを頼むアクション）。
 // 常駐の答えを待ち、頼めたかを返す（画面の手元で断られても、常駐が届けられずに断っても false）
-export function useAskRefresh(): (room: string, participant: string) => Promise<boolean> {
+export function useAskRefresh(): (room: string, participant: string, mode: RefreshMode) => Promise<boolean> {
   const { performConfirmed } = useActions()
   return useCallback(
-    async (room, participant) => (await performConfirmed(REFRESH_ASK.id, { participant }, { record: room })).ok,
+    async (room, participant, mode) =>
+      (await performConfirmed(REFRESH_ASK.id, { participant, mode }, { record: room })).ok,
     [performConfirmed],
   )
 }

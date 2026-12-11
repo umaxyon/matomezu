@@ -1,10 +1,11 @@
-// データのダイアログの下書きの軸（page-types/data/draft.ts）のうち、data-chart.test が確かめていない所: 系列の上限、確定できる軸か
+// データのダイアログの下書きの軸（page-types/data/draft.ts）のうち、data-chart.test が確かめていない所: 系列の上限、系列の描き方、確定できる軸か
 
 import { expect, test } from "bun:test"
 import {
   type AxesDraft,
   axesOk,
   axesProps,
+  chooseChart,
   togglePicked,
   toggleValue,
   withView,
@@ -49,6 +50,20 @@ test("値の列は入れ替えられ、系列は 8 本まで。外すと並べ�
     values: Array.from({ length: MAX_SERIES }, (_, i) => i + 1),
   })
   expect(toggleValue(full, 20)).toBe(full)
+})
+
+test("系列の描き方は、見た目の既定と違えば持ち、同じなら持たずに見た目に従う。ほかの項目は残る", () => {
+  const line = chooseChart(axes({ values: [1, 2], looks: { 1: { unit: "%" } } }), 1, "line")
+  expect(line.looks[1]).toEqual({ unit: "%", chart: "line" })
+  expect(axesProps(line).series).toEqual([{ column: 1, chart: "line", unit: "%" }, { column: 2 }])
+  expect(chooseChart(line, 1, "bar").looks[1]).toEqual({ unit: "%" })
+  expect(chooseChart(axes({ view: "line", values: [1, 2] }), 2, "line").looks[2]).toEqual({})
+})
+
+test("ダイアログで見た目を変えても、選んだ描き方は残り、持たない系列は変えた先の見た目に従う", () => {
+  const chosen = chooseChart(axes({ values: [1, 2] }), 2, "line")
+  const asLine = withView(chosen, draft(["text", "number", "number"]), "line")
+  expect(axesProps(asLine).series).toEqual([{ column: 1 }, { column: 2, chart: "line" }])
 })
 
 test("軸が足りているのは、表か、X と値があって値が数の列のとき。散布図は X も数の列", () => {

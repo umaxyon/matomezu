@@ -53,7 +53,7 @@ export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
 export { pageType } from "../core/core-catalog"
 export type { ActionContext, ActionDef, Declined, RecordOf, RecordRead } from "../core/def/action"
-export { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../core/def/action"
+export { ANY_PAGE_TYPE, NO_CONTROL_CENTER, REFRESH_CLEAR, REFRESH_COMPACT, type RefreshMode } from "../core/def/action"
 export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {

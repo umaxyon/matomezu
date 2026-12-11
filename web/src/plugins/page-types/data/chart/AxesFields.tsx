@@ -8,10 +8,11 @@ import { controlClass, Field } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
-import { type AxesDraft, togglePicked, toggleValue, withView } from "./axes-draft"
+import { type AxesDraft, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
 import { BadgeFields } from "./BadgeFields"
 import { CardFields } from "./CardFields"
-import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind } from "./chart"
+import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind, defaultChart, mixesCharts } from "./chart"
+import { SeriesChartToggle } from "./SeriesChartToggle"
 
 // 列の位置の select の値（選んでいなければ空）
 const indexValue = (i: number | null) => (i === null ? "" : String(i))
@@ -31,6 +32,8 @@ export function AxesFields({
   const columns = draft.columns.map((c, i) => ({ ...c, i }))
   const numbers = columns.filter(c => c.type === "number")
   const one = view === "pie" || view === "scatter"
+  // 値の列ごとに棒か折れ線かを選べる見た目（縦の並びにし、2 列以上のとき列の右に切替を出す）
+  const mixes = mixesCharts(view, axes.bar)
   const choose = t("Choose")
   const xTitle = view === "pie" || view === "radar" ? t("Labels") : view === "scatter" ? t("X") : t("Category axis")
   const xChoices = view === "scatter" ? numbers : columns
@@ -95,17 +98,26 @@ export function AxesFields({
               )}
             </Field>
           ) : (
-            <fieldset className={styles.values}>
+            <fieldset className={mixes ? styles.seriesRows : styles.values}>
               <legend>{t("Values")}</legend>
               {numbers.map(c => (
-                <label key={c.i}>
-                  <input
-                    type="checkbox"
-                    checked={axes.values.includes(c.i)}
-                    onChange={() => onChange(toggleValue(axes, c.i))}
-                  />
-                  {c.name}
-                </label>
+                <div key={c.i}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={axes.values.includes(c.i)}
+                      onChange={() => onChange(toggleValue(axes, c.i))}
+                    />
+                    {c.name}
+                  </label>
+                  {mixes && axes.values.length > 1 && axes.values.includes(c.i) && (
+                    <SeriesChartToggle
+                      name={c.name}
+                      chart={axes.looks[c.i]?.chart ?? defaultChart(view)}
+                      onChange={chart => onChange(chooseChart(axes, c.i, chart))}
+                    />
+                  )}
+                </div>
               ))}
             </fieldset>
           )}

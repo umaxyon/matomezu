@@ -189,6 +189,8 @@ test("matomezu が出す名前", () => {
     "READS_ADMIN",
     "READS_MAIL_SENDER_ROOMS",
     "READS_WORKROOM_KEYS",
+    "REFRESH_CLEAR",
+    "REFRESH_COMPACT",
     "REMOVED",
     "RESET_SETTING",
     "SCRAP_AREA_AI",
