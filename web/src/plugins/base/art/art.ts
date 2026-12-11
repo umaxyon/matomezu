@@ -7,6 +7,7 @@
 import { z } from "zod"
 import { SHOWN_KINDS } from "../../../core/annotation"
 import type { ItemDef, ShapeAddArgs, ShapeEditArgs } from "../../../core/def/item"
+import type { Size } from "../../../core/geom"
 import type { MessageMap } from "../../../core/i18n/messages"
 import type { PluginKit } from "../../../store/kit"
 import { kit } from "../kit"
@@ -54,6 +55,12 @@ export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
 // 置いたシェイプの絵の大きさ
 export const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
 
+// 絵の大きさ size を、絵の一番小さい大きさより小さくせず、px に丸めた物
+const figureSized = (size: Size): Size => ({
+  w: Math.max(ART_LOOK.minFigure, Math.round(size.w)),
+  h: Math.max(ART_LOOK.minFigure, Math.round(size.h)),
+})
+
 // 置いたシェイプの絵と字の配置（wrap は置いた w。無ければ既定の幅）
 export const artLayout = (picture: Picture, props: Partial<Pick<ArtProps, "figure" | "caption">>, wrap?: number) =>
   figureLayout({ figure: figureOf(picture, props), wrap: wrap ?? ART_LOOK.maxW, caption: props.caption ?? "" })
@@ -90,6 +97,7 @@ export function defineArt<
     captionHeight: s => artLayout(picture, s.props, s.w).size.h,
     stretch: "width",
     figureOf: s => ({ rect: artLayout(picture, s.props, s.w).figure }),
+    resizedFigure: (s, size) => ({ ...s, props: { ...s.props, figure: figureSized(size) } }),
     // AI に見せる重なりが見る、キャプションの字の在る所
     partRectsOf: s => {
       const rect = artLayout(picture, s.props, s.w).text

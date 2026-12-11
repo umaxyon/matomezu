@@ -4,6 +4,7 @@
 // 受け口と重ねる物は、紙のビューが同じ物のまま渡す（ItemHandlers）
 import {
   type ComponentType,
+  type CSSProperties,
   createContext,
   type MouseEvent,
   memo,
@@ -112,6 +113,31 @@ const GRIPS: readonly { at: string; edges: Edges }[] = [
   { at: "bottom-right", edges: { x: "right", y: "bottom" } },
 ]
 
+// 絵と字を分けて持つ形（base の figureOf と resizedFigure）の、絵の四隅のつかめる所（形の左上からの位置）。ほかの形は無い
+function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edges: Edges; style: CSSProperties }[] {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure) return []
+  const r = def.figureOf(item).rect
+  return GRIPS.filter(g => g.edges.x && g.edges.y).map(g => ({
+    at: g.at,
+    edges: { ...g.edges, figure: true },
+    style: {
+      left: `calc(${g.edges.x === "left" ? r.x : r.x + r.w}px - 6px)`,
+      top: `calc(${g.edges.y === "top" ? r.y : r.y + r.h}px - 6px)`,
+      right: "auto",
+      bottom: "auto",
+    },
+  }))
+}
+
+// 絵と字を分けて持つ形の、絵の周りの線の位置（形の左上から）
+function figureFrameStyle(catalog: CoreCatalog, item: PlacedShape): CSSProperties {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.figureOf) return {}
+  const r = def.figureOf(item).rect
+  return { left: r.x, top: r.y, width: r.w, height: r.h }
+}
+
 // 置いたアイテム 1 つ。つなぐもののビューの求めと、祖先の見た目から、自分の形の見た目だけを決めて渡す（求めが変わっても、自分の形の分が同じなら本体は描き直さない）
 export const Item = memo(function Item({ state, zoom, dragged, resizing }: ItemProps) {
   const marks = useShapeMarks()
@@ -162,6 +188,8 @@ const ItemBody = memo(
         : stretch === "ratio"
           ? GRIPS.filter(g => g.edges.x && g.edges.y)
           : GRIPS
+    // 絵と字を分けて持つ形は、絵の四隅で絵の大きさを変える
+    const figure = figureGrips(catalog, item)
     const own =
       <E extends PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>>(f: (e: E) => void) =>
       (e: E) => {
@@ -208,12 +236,30 @@ const ItemBody = memo(
             <Overlay id={id} />
           </TokenScope>
         ))}
+        {state.stretchable && figure.length > 0 && (
+          <div className={styles.figureFrame} style={figureFrameStyle(catalog, item)} aria-hidden="true" />
+        )}
+        {state.stretchable &&
+          figure.map(g => (
+            <div
+              key={`figure-${g.at}`}
+              className={styles.grip}
+              data-grip={g.at}
+              data-figure
+              style={g.style}
+              onPointerDown={e => handlers?.stretchDown(e, id, g.edges)}
+              onPointerMove={e => handlers?.stretchMove(e)}
+              onPointerUp={e => handlers?.stretchUp(e)}
+              onPointerCancel={e => handlers?.stretchCancel(e)}
+            />
+          ))}
         {state.stretchable &&
           grips.map(g => (
             <div
               key={g.at}
               className={styles.grip}
               data-grip={g.at}
+              data-shown={figure.length > 0 || undefined}
               onPointerDown={e => handlers?.stretchDown(e, id, g.edges)}
               onPointerMove={e => handlers?.stretchMove(e)}
               onPointerUp={e => handlers?.stretchUp(e)}

@@ -39,6 +39,7 @@ const captionHeight = (catalog: CoreCatalog, item: PlacedShape): number | null =
 export interface Edges {
   x?: "left" | "right"
   y?: "top" | "bottom"
+  figure?: true // 絵と字を分けて持つ形の、絵の角（絵の大きさを変える。figureStretchedBy）
 }
 
 // 大きさを変えられない（resizedBy）
@@ -173,4 +174,44 @@ export function floorsOf(catalog: CoreCatalog, page: ItemPage): Floors {
     })
   }
   return floors
+}
+
+// 絵と字を分けて持つ形（定義の figureOf と resizedFigure）の絵の大きさを figure にした形。枠の真ん中を保ち（絵はいつも真ん中）、
+// 上を保つ（top なら絵の下の辺を保つ）。絵の大きさを変えられない形は CANNOT_RESIZE
+export function figureResized(
+  catalog: CoreCatalog,
+  item: PlacedShape,
+  figure: Size,
+  top = false,
+): PlacedShape | typeof CANNOT_RESIZE {
+  const def = shapeDefOf(catalog, item.item)
+  const size = placedSize(catalog, item)
+  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure || size === NO_SIZE) return CANNOT_RESIZE
+  const was = def.figureOf(item).rect
+  const next = def.resizedFigure(item as ShapeData, figure) as PlacedShape
+  const now = def.figureOf(next).rect
+  const after = placedSize(catalog, next)
+  if (after === NO_SIZE) return CANNOT_RESIZE
+  return {
+    ...next,
+    x: item.x + size.w / 2 - after.w / 2,
+    y: top ? item.y + was.y + was.h - (now.y + now.h) : item.y,
+  }
+}
+
+// 絵と字を分けて持つ形の、絵の角 corner をつかんで紙の上で by だけ動かしたときの絵の大きさ（絵は真ん中にあるので、幅は両側へ 2 倍変わる）。
+// 絵の大きさを変えられない形・角でなければ CANNOT_RESIZE
+export function figureStretchedBy(
+  catalog: CoreCatalog,
+  item: PlacedShape,
+  corner: Edges,
+  by: Point,
+): Size | typeof CANNOT_RESIZE {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure || !corner.x || !corner.y) return CANNOT_RESIZE
+  const fig = def.figureOf(item).rect
+  return {
+    w: fig.w + 2 * (corner.x === "right" ? by.x : -by.x),
+    h: fig.h + (corner.y === "bottom" ? by.y : -by.y),
+  }
 }
