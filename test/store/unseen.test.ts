@@ -18,7 +18,7 @@ type Store = ReturnType<typeof newStore>
 const bookOf = (store: Store) => store.state.getState().books.b1 as Drawing
 const historyOf = (store: Store) => store.state.getState().history.b1
 
-// 常駐に確かめられた世界（この窓の変更が確かめられたあと）。最初の知らせで、よその変更の前の値になる
+// 常駐に確かめられた状態（この窓の変更が確かめられたあと）。最初の知らせで、よその変更の前の値になる
 function ready(clock?: () => string, aiEditTicket?: (c: AIEditTicketOutcome) => void) {
   const store = sizedStore({ ...(clock ? { now: clock } : {}), ...(aiEditTicket ? { aiEditTicket } : {}) })
   store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
@@ -27,7 +27,7 @@ function ready(clock?: () => string, aiEditTicket?: (c: AIEditTicketOutcome) => 
 const place = (store: Store, label: string, x = 40) =>
   placeBox(store, { item: NEST_BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
 const confirm = (store: Store) => store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
-// よその変更: 確かめた世界のブックを change で変えたものが届く
+// よその変更: 確かめた状態のブックを change で変えたものが届く
 const foreign = (
   store: Store,
   book: Book,

@@ -5,7 +5,7 @@ import { useCoreCatalog } from "../../../../plugin-api/ui"
 import { growOf, pageContext } from "../../../base"
 import { type PrintSheetProps, RichText } from "../../../base/ui"
 import { printLaid } from "../print"
-import { RowFace } from "./DirView"
+import { RowFace } from "./DirRow"
 import styles from "./DirView.module.css"
 
 export function DirSheet({ page, paper }: PrintSheetProps) {

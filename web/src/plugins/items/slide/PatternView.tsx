@@ -14,9 +14,9 @@ import {
   GRADIENT_TO,
   gradientEndsOf,
   type PatternProps,
-  SLIDE_PATTERN_INK,
   spacingOf,
-} from "./slide"
+} from "./props"
+import { SLIDE_PATTERN_INK } from "./slide"
 
 type Size = { w: number; h: number }
 

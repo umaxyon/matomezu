@@ -113,7 +113,7 @@ const catalog = {
 const libraryCtx = (controlCenter = CENTER) =>
   ({ ...(ctxOf() as object), catalog, controlCenter }) as unknown as Parameters<typeof performIn>[4]
 
-// 書庫ホームの直下に、ブック b1・フォルダ a・ロックしたブックの外のページ x1・ブックの外のバインダ lb（中に y1・y2）を置いた世界
+// 書庫ホームの直下に、ブック b1・フォルダ a・ロックしたブックの外のページ x1・ブックの外のバインダ lb（中に y1・y2）を置いた状態
 function outsideWorld(): World {
   const lb: BinderFolder = {
     folderRole: "binder",
@@ -233,7 +233,7 @@ test("ロックしたブックの外のページの複製の問いを、ロッ�
 const PLACE = "@matomezu/paper:item-place"
 const UPDATE = "@matomezu/base:page-update"
 
-// 書庫ホームの直下に、ブック b1 と、ブックの外のページ x1・ロックした x2 を置いた世界
+// 書庫ホームの直下に、ブック b1 と、ブックの外のページ x1・ロックした x2 を置いた状態
 function pagesWorld(): World {
   return {
     ...libraryWith(

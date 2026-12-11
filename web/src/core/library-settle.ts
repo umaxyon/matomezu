@@ -109,24 +109,24 @@ export function settleLibrary(
 ): Settled | typeof BROKEN {
   const found = unreadableFolderOf(folderRows)
   if (found === BROKEN) return BROKEN
-  let world = worldOf(pageRows, folderRows, found)
+  let settling = settlingOf(pageRows, folderRows, found)
   const returned: string[] = []
   const purged: string[] = []
-  let units = unitsIn(catalog, world)
+  let units = unitsIn(catalog, settling)
   for (let progressed = true; progressed; ) {
     progressed = false
-    for (const ref of world.unreadable.lineup) {
-      const back = returnedRows(catalog, world, ref, units, hasRecord)
+    for (const ref of settling.unreadable.lineup) {
+      const back = returnedRows(catalog, settling, ref, units, hasRecord)
       if (!back) continue
-      world = back === TAKEN ? withPurged(world, ref) : withReturned(world, back)
-      units = unitsIn(catalog, world)
+      settling = back === TAKEN ? withPurged(settling, ref) : withReturned(settling, back)
+      units = unitsIn(catalog, settling)
       ;(back === TAKEN ? purged : returned).push(ref.entry.id)
       progressed = true
     }
   }
   const moved = units
-  if (moved.length > 0) world = withMoved(world, moved, now)
-  const library = libraryOf(world)
+  if (moved.length > 0) settling = withMoved(settling, moved, now)
+  const library = libraryOf(settling)
   // バインダ背景のページを持たないバインダには、空のバインダ背景のページを足す（書庫の中のバインダだけ。読めない物のフォルダの中は、そのままにする）
   const filled = withSystemFolders(
     withBackyards(libraryWithBinderBackgrounds(catalog, library, newId), catalog),
@@ -137,34 +137,34 @@ export function settleLibrary(
   const { next: titled, freed } = withFreeTitles(filled.next, naming)
   const dead = deadReferences(titled)
   const next = Object.keys(dead).length === 0 ? titled : { ...titled, folders: { ...titled.folders, ...dead } }
-  world = withLibrary(world, library, next)
-  return { writes: writesOf(world), moved, returned, purged, added: filled.added, numbered: freed }
+  settling = withLibrary(settling, library, next)
+  return { writes: writesOf(settling), moved, returned, purged, added: filled.added, numbered: freed }
 }
 
-// 世界 world の書庫（rowsLibraryOf で読む。中の物が書庫に入る一番上のフォルダ（書庫ホーム・ゴミ箱）の下に在るフォルダの行だけで、読めない物のフォルダの中の物・どこにも入っていない物は入れない）
-function libraryOf(world: World): Library {
-  const holder = holdersIn(world)
-  const tops = libraryTopIdsIn(world.folders)
-  const rows = [...world.folders].flatMap(([id, row]) => {
-    const top = tops.includes(id) ? id : topOf(world, holder, id)
+// 途中 settling の書庫（rowsLibraryOf で読む。中の物が書庫に入る一番上のフォルダ（書庫ホーム・ゴミ箱）の下に在るフォルダの行だけで、読めない物のフォルダの中の物・どこにも入っていない物は入れない）
+function libraryOf(settling: Settling): Library {
+  const holder = holdersIn(settling)
+  const tops = libraryTopIdsIn(settling.folders)
+  const rows = [...settling.folders].flatMap(([id, row]) => {
+    const top = tops.includes(id) ? id : topOf(settling, holder, id)
     return top !== undefined && tops.includes(top) ? [row] : []
   })
-  return rowsLibraryOf(rows, Object.fromEntries(world.pages))
+  return rowsLibraryOf(rows, Object.fromEntries(settling.pages))
 }
 
-// 世界 world に、その書庫 was（libraryOf）から変えた書庫 next を当てた世界（変えた行だけを、変えた行に入れる）
-function withLibrary(world: World, was: Library, next: Library): World {
+// 途中 settling に、その書庫 was（libraryOf）から変えた書庫 next を当てた途中（変えた行だけを、変えた行に入れる）
+function withLibrary(settling: Settling, was: Library, next: Library): Settling {
   const changed = (before: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>>) =>
     Object.keys(now).filter(id => before[id] !== now[id])
   const pages = changed(was.pages, next.pages)
   const folders = changed(was.folders, next.folders)
-  if (pages.length === 0 && folders.length === 0) return world
+  if (pages.length === 0 && folders.length === 0) return settling
   return {
-    ...world,
-    pages: new Map([...world.pages, ...pages.map(id => [id, next.pages[id]] as const)]),
-    folders: new Map([...world.folders, ...folders.map(id => [id, next.folders[id]] as const)]),
-    touchedPages: new Set([...world.touchedPages, ...pages]),
-    touchedFolders: new Set([...world.touchedFolders, ...folders]),
+    ...settling,
+    pages: new Map([...settling.pages, ...pages.map(id => [id, next.pages[id]] as const)]),
+    folders: new Map([...settling.folders, ...folders.map(id => [id, next.folders[id]] as const)]),
+    touchedPages: new Set([...settling.touchedPages, ...pages]),
+    touchedFolders: new Set([...settling.touchedFolders, ...folders]),
   }
 }
 
@@ -208,8 +208,8 @@ export function purgedRows(
 
 const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v)
 
-// 行を変えていく途中の世界: ページとフォルダの行（id → 行）と、読めない物のフォルダと、変えた行の id
-interface World {
+// 行を変えていく途中: ページとフォルダの行（id → 行）と、読めない物のフォルダと、変えた行の id
+interface Settling {
   pages: ReadonlyMap<string, unknown>
   folders: ReadonlyMap<string, unknown>
   unreadable: UnreadableFolder
@@ -219,8 +219,12 @@ interface World {
   removedFolders: ReadonlySet<string>
 }
 
-// 置き場所から読んだままの行と読めない物のフォルダの、まだ何も変えていない世界
-function worldOf(pageRows: readonly unknown[], folderRows: readonly unknown[], unreadable: UnreadableFolder): World {
+// 置き場所から読んだままの行と読めない物のフォルダの、まだ何も変えていない途中
+function settlingOf(
+  pageRows: readonly unknown[],
+  folderRows: readonly unknown[],
+  unreadable: UnreadableFolder,
+): Settling {
   const byId = (rows: readonly unknown[]) =>
     new Map(rows.flatMap(r => (isRow(r) && typeof r.id === "string" ? [[r.id, r] as const] : [])))
   return {
@@ -234,30 +238,30 @@ function worldOf(pageRows: readonly unknown[], folderRows: readonly unknown[], u
   }
 }
 
-// 世界 world の、今の機能台帳で読めない物
-const unitsIn = (catalog: CoreCatalog, world: World): UnreadableUnit[] =>
+// 途中 settling の、今の機能台帳で読めない物
+const unitsIn = (catalog: CoreCatalog, settling: Settling): UnreadableUnit[] =>
   unreadableUnitsOf(
     catalog,
-    [...world.pages.values()],
-    [...new Map([...world.folders, [UNREADABLE_ID, world.unreadable]]).values()],
+    [...settling.pages.values()],
+    [...new Map([...settling.folders, [UNREADABLE_ID, settling.unreadable]]).values()],
   )
 
-// 世界 world に、1 つ戻したときに変わる行 back を当てた世界
-function withReturned(world: World, back: Returned): World {
+// 途中 settling に、1 つ戻したときに変わる行 back を当てた途中
+function withReturned(settling: Settling, back: Returned): Settling {
   return {
-    ...world,
-    pages: new Map([...world.pages, ...Object.entries(back.pages)]),
-    folders: new Map([...world.folders, ...Object.entries(back.folders)]),
+    ...settling,
+    pages: new Map([...settling.pages, ...Object.entries(back.pages)]),
+    folders: new Map([...settling.folders, ...Object.entries(back.folders)]),
     unreadable: back.unreadable,
-    touchedPages: new Set([...world.touchedPages, ...Object.keys(back.pages)]),
-    touchedFolders: new Set([...world.touchedFolders, ...Object.keys(back.folders), UNREADABLE_ID]),
+    touchedPages: new Set([...settling.touchedPages, ...Object.keys(back.pages)]),
+    touchedFolders: new Set([...settling.touchedFolders, ...Object.keys(back.folders), UNREADABLE_ID]),
   }
 }
 
-// 世界 world の読めない物 units を、在った所の並びから外して、読めない物のフォルダの末尾に足した世界（直前の物は、外す前の並びで決める）
-function withMoved(world: World, units: readonly UnreadableUnit[], now: string): World {
+// 途中 settling の読めない物 units を、在った所の並びから外して、読めない物のフォルダの末尾に足した途中（直前の物は、外す前の並びで決める）
+function withMoved(settling: Settling, units: readonly UnreadableUnit[], now: string): Settling {
   const lineupOf = (id: string) => {
-    const row = world.folders.get(id)
+    const row = settling.folders.get(id)
     return isRow(row) && Array.isArray(row.lineup) ? (row.lineup as readonly unknown[]) : []
   }
   const refs = units.map((u): UnreadableRef => {
@@ -266,7 +270,7 @@ function withMoved(world: World, units: readonly UnreadableUnit[], now: string):
     const prev = at > 0 ? (before[at - 1] as { id?: unknown }).id : undefined
     return {
       entry: u.element,
-      from: [u.holder, ...aboveIn(world, u.holder)],
+      from: [u.holder, ...aboveIn(settling, u.holder)],
       after: typeof prev === "string" ? prev : FIRST,
       code: u.code,
       ...(u.type === undefined ? {} : { type: u.type }),
@@ -275,51 +279,51 @@ function withMoved(world: World, units: readonly UnreadableUnit[], now: string):
   })
   const gone = new Set(units.map(u => u.element.id))
   const holders = [...new Set(units.map(u => u.holder))]
-  const folders = new Map(world.folders)
+  const folders = new Map(settling.folders)
   for (const holder of holders)
     folders.set(holder, {
-      ...(world.folders.get(holder) as Row),
+      ...(settling.folders.get(holder) as Row),
       lineup: lineupOf(holder).filter(e => !gone.has((e as { id?: unknown }).id as string)),
     })
   return {
-    ...world,
+    ...settling,
     folders,
-    unreadable: { ...world.unreadable, lineup: [...world.unreadable.lineup, ...refs] },
-    touchedFolders: new Set([...world.touchedFolders, ...holders, UNREADABLE_ID]),
+    unreadable: { ...settling.unreadable, lineup: [...settling.unreadable.lineup, ...refs] },
+    touchedFolders: new Set([...settling.touchedFolders, ...holders, UNREADABLE_ID]),
   }
 }
 
-// 世界 world で、フォルダ id を入れているフォルダから上への id の列（近い順。書庫ホーム・ゴミ箱・読めない物のフォルダで止まる。輪になっていたら、そこで止める）
-function aboveIn(world: World, id: string): string[] {
-  const holder = holdersIn(world)
+// 途中 settling で、フォルダ id を入れているフォルダから上への id の列（近い順。書庫ホーム・ゴミ箱・読めない物のフォルダで止まる。輪になっていたら、そこで止める）
+function aboveIn(settling: Settling, id: string): string[] {
+  const holder = holdersIn(settling)
   const out: string[] = []
   for (let at = holder.get(id); at !== undefined && !out.includes(at); at = holder.get(at)) out.push(at)
   return out
 }
 
-// 世界 world の、エントリの id → それを並びに持つフォルダの id（読めない物のフォルダの中の物は、読めない物のフォルダ）
-function holdersIn(world: World): Map<string, string> {
+// 途中 settling の、エントリの id → それを並びに持つフォルダの id（読めない物のフォルダの中の物は、読めない物のフォルダ）
+function holdersIn(settling: Settling): Map<string, string> {
   const out = new Map<string, string>()
-  for (const [id, row] of world.folders) {
+  for (const [id, row] of settling.folders) {
     if (!isRow(row) || !Array.isArray(row.lineup)) continue
     for (const e of rawContainedOf(row)) {
       const r = (e as { id?: unknown } | null)?.id
       if (typeof r === "string" && !out.has(r)) out.set(r, id)
     }
   }
-  for (const r of world.unreadable.lineup) if (!out.has(r.entry.id)) out.set(r.entry.id, UNREADABLE_ID)
+  for (const r of settling.unreadable.lineup) if (!out.has(r.entry.id)) out.set(r.entry.id, UNREADABLE_ID)
   return out
 }
 
-// 世界 world で変えた行の、書く行の変わり
-function writesOf(world: World): RowWrites {
+// 途中 settling で変えた行の、書く行の変わり
+function writesOf(settling: Settling): RowWrites {
   const pick = (ids: ReadonlySet<string>, rows: ReadonlyMap<string, unknown>) =>
-    Object.fromEntries([...ids].sort().map(id => [id, id === UNREADABLE_ID ? world.unreadable : rows.get(id)]))
+    Object.fromEntries([...ids].sort().map(id => [id, id === UNREADABLE_ID ? settling.unreadable : rows.get(id)]))
   return {
-    pages: pick(world.touchedPages, world.pages),
-    folders: pick(world.touchedFolders, world.folders),
-    removedPages: [...world.removedPages].sort(),
-    removedFolders: [...world.removedFolders].sort(),
+    pages: pick(settling.touchedPages, settling.pages),
+    folders: pick(settling.touchedFolders, settling.folders),
+    removedPages: [...settling.removedPages].sort(),
+    removedFolders: [...settling.removedFolders].sort(),
   }
 }
 
@@ -337,7 +341,7 @@ interface Returned {
 // （種類が機能台帳に在り、hasRecord が無いと答えたとき）、戻せるときに戻さず TAKEN（完全に消す）
 function returnedRows(
   catalog: CoreCatalog,
-  world: World,
+  settling: Settling,
   ref: UnreadableRef,
   before: readonly UnreadableUnit[],
   hasRecord?: SettleWith["hasRecord"],
@@ -345,15 +349,15 @@ function returnedRows(
   const { kind, id } = ref.entry
   const key = "workKey" in ref.entry ? ref.entry.workKey : undefined
   const ownerGone = key !== undefined && catalog.subjects.has(key.subject) && hasRecord?.(key.subject, key.id) === false
-  const holder = holdersIn(world)
-  const unreadable = { ...world.unreadable, lineup: world.unreadable.lineup.filter(r => r !== ref) }
+  const holder = holdersIn(settling)
+  const unreadable = { ...settling.unreadable, lineup: settling.unreadable.lineup.filter(r => r !== ref) }
   const known = new Set(before.map(u => u.element.id))
   const places = key ? ref.from.slice(0, 1) : [...new Set([...ref.from, HOME_ID])]
   for (const to of places) {
     if (to === UNREADABLE_ID) continue
-    const row = world.folders.get(to)
+    const row = settling.folders.get(to)
     if (!isRow(row) || !Array.isArray(row.lineup)) continue
-    const top = topOf(world, holder, to)
+    const top = topOf(settling, holder, to)
     if (top === UNREADABLE_ID) return undefined
     if (top === undefined || !canHold(row as unknown as Folder, kind)) continue
     if (key && row.folderRole !== "backyard") continue
@@ -363,17 +367,17 @@ function returnedRows(
     const taken = (e: unknown) =>
       key !== undefined && isRow(e) && isRow(e.workKey) && sameWorkKey(e.workKey as unknown as WorkKey, key)
     const lineup = kept.filter(e => !taken(e))
-    const at = to === ref.from[0] ? afterIndex(lineup, ref, world.unreadable) : lineup.length
+    const at = to === ref.from[0] ? afterIndex(lineup, ref, settling.unreadable) : lineup.length
     // 書庫ホームの先頭のシステムフォルダより前には入れない
-    const pinned = to === HOME_ID ? pinnedCount(Object.fromEntries(world.folders) as Record<string, Folder>) : 0
+    const pinned = to === HOME_ID ? pinnedCount(Object.fromEntries(settling.folders) as Record<string, Folder>) : 0
     const index = Math.max(at, pinned)
     const folders: Record<string, unknown> = {
       [to]: { ...row, lineup: [...lineup.slice(0, index), element, ...lineup.slice(index)] },
     }
     const pages: Record<string, unknown> = {}
     // 戻した物も、戻す先とその上の入れ物も読めない物にならず、ほかに読めない物が増えない所にだけ戻す
-    const after = unitsIn(catalog, withReturned(world, { pages, folders, unreadable }))
-    const around = new Set([id, to, ...aboveIn(world, to)])
+    const after = unitsIn(catalog, withReturned(settling, { pages, folders, unreadable }))
+    const around = new Set([id, to, ...aboveIn(settling, to)])
     if (after.every(u => known.has(u.element.id) && !around.has(u.element.id)))
       return lineup.length < kept.length || ownerGone ? TAKEN : { pages, folders, unreadable }
   }
@@ -383,31 +387,38 @@ function returnedRows(
 // 戻す先に同じ workKey の物が在るか、workKey が指すレコードが無く、戻さずに完全に消す
 const TAKEN = "taken"
 
-// 世界 world から、読めない物のフォルダの物 ref とその中の物の行を完全に消した世界（purgedRows と同じ決まり）
-function withPurged(world: World, ref: UnreadableRef): World {
-  const writes = purgedRows([...world.pages.values()], [...world.folders.values(), world.unreadable], ref.entry.id)
-  if (!writes) return world
-  const pages = new Map(world.pages)
-  const folders = new Map(world.folders)
+// 途中 settling から、読めない物のフォルダの物 ref とその中の物の行を完全に消した途中（purgedRows と同じ決まり）
+function withPurged(settling: Settling, ref: UnreadableRef): Settling {
+  const writes = purgedRows(
+    [...settling.pages.values()],
+    [...settling.folders.values(), settling.unreadable],
+    ref.entry.id,
+  )
+  if (!writes) return settling
+  const pages = new Map(settling.pages)
+  const folders = new Map(settling.folders)
   for (const id of writes.removedPages) pages.delete(id)
   for (const id of writes.removedFolders) folders.delete(id)
   return {
-    ...world,
+    ...settling,
     pages,
     folders,
-    unreadable: { ...world.unreadable, lineup: world.unreadable.lineup.filter(r => r !== ref) },
-    touchedFolders: new Set([...world.touchedFolders, UNREADABLE_ID]),
-    removedPages: new Set([...world.removedPages, ...writes.removedPages]),
-    removedFolders: new Set([...world.removedFolders, ...writes.removedFolders]),
+    unreadable: { ...settling.unreadable, lineup: settling.unreadable.lineup.filter(r => r !== ref) },
+    touchedFolders: new Set([...settling.touchedFolders, UNREADABLE_ID]),
+    removedPages: new Set([...settling.removedPages, ...writes.removedPages]),
+    removedFolders: new Set([...settling.removedFolders, ...writes.removedFolders]),
   }
 }
 
-// 世界 world のフォルダ id から上へたどって着く、一番上のフォルダの id（書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤード。どこにも着かなければ undefined）
-function topOf(world: World, holder: ReadonlyMap<string, string>, id: string): string | undefined {
+// 途中 settling のフォルダ id から上へたどって着く、一番上のフォルダの id（書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤード。どこにも着かなければ undefined）
+function topOf(settling: Settling, holder: ReadonlyMap<string, string>, id: string): string | undefined {
   const passed = new Set<string>()
   let at: string | undefined = id
   while (at !== undefined && !passed.has(at)) {
-    if (TOP_IDS.includes(at) || isTopRole((world.folders.get(at) as { folderRole?: unknown } | undefined)?.folderRole))
+    if (
+      TOP_IDS.includes(at) ||
+      isTopRole((settling.folders.get(at) as { folderRole?: unknown } | undefined)?.folderRole)
+    )
       return at
     passed.add(at)
     at = holder.get(at)

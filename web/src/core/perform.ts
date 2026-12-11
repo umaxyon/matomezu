@@ -151,7 +151,7 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
   return performById(subject, id, args, ctx) as Performed<Id, S>
 }
 
-// perform と同じく行う。どのアクションかを型で言えないとき（乗せた変更・世界から引いた対象など）に、id を文字で渡す（無いアクションなら unknown で断る）
+// perform と同じく行う。どのアクションかを型で言えないとき（乗せた変更・状態から引いた対象など）に、id を文字で渡す（無いアクションなら unknown で断る）
 export function performById(subject: unknown, id: string, args: unknown, ctx: ActionContext): Performed<ActionId> {
   const action: ActionDef | undefined = ctx.catalog.actions.get(id)
   if (!action) return { ok: false, reason: "unknown" }

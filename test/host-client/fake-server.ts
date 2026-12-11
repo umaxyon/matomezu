@@ -1,4 +1,4 @@
-// 常駐の代わり（fakeServer）と、それとつないだ store を試す手伝い: 常駐が返す世界と知らせの形、つなぐ・アクションを置く・送るのを済ませる
+// 常駐の代わり（fakeServer）と、それとつないだ store を試す手伝い: 常駐が返す状態と知らせの形、つなぐ・アクションを置く・送るのを済ませる
 import { pagesOf } from "../../web/src/core/book"
 import { recordsOf } from "../../web/src/core/folders-books"
 import type { Book } from "../../web/src/core/schema/book"
@@ -42,7 +42,7 @@ export const removedOf = (book: Book) => ({
 })
 
 // 常駐の代わり: 送られたアクションを覚え、知らせ（emit）を手で送る。perform はアクションを送られたときの答え（null は送れない）、
-// read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す世界。待ち（later）は tick で進める。
+// read は読まれたときの答えの status、log はログを送られたときの答えの status、data は読まれたときに返す状態。待ち（later）は tick で進める。
 // 知らせのつながりは、つなぐたびに新しく作り（opened は作った数、closed は閉じた数）、emit と fail は最後に作ったつながりに送る
 // answer.view は見ているものを知らされたときの答えの status（null は送れない）。answer.hold は名乗られたときの答え（status と、返すページ。null は送れない）。answer.assetPages は、アセットを指すページを頼まれたときの答え
 export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), settings: null }) {

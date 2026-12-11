@@ -1,5 +1,5 @@
 // 印刷プレビューの設定の項目を持つ物（ステージエントリ: ブック・ブックの外のバインダ・ブックの外のページ 1 枚）と、それを変える print-preview-update（書庫が対象）。
-// 世界は、テストの用意として書庫の表に直に置く
+// 状態は、テストの用意として書庫の表に直に置く
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { defineAction } from "../../../web/src/core/def/action"
@@ -30,7 +30,7 @@ interface Parts {
 }
 
 // 書庫ホームの直下に、ブック b1（ページ p1 と、バインダ bn〈中に q1〉）・ブックの外のページ x1・ブックの外のバインダ n1（中に s1・s2）・フォルダ a を置き、
-// ゴミ箱に、ブック bt とブックの外のページ xt を入れた世界
+// ゴミ箱に、ブック bt とブックの外のページ xt を入れた状態
 function worldOf({ book = {}, page = {}, binderPages = [slide("s1", "1"), slide("s2", "2")] }: Parts = {}): World {
   const library = libraryWith(
     [

@@ -225,7 +225,7 @@ func (h *Hub) tellUndeliveredLater(p pendingMessage) {
 	}
 }
 
-// settlePendingHeld は、承認・キャンセルで外した承認待ち gone の知らせを行列に入れ、AI ラリーの数を 0 に戻す（h.mu を持って呼ぶ）。
+// settlePendingHeld は、承認・キャンセルで外した承認待ち gone の知らせをキューに入れ、AI ラリーの数を 0 に戻す（h.mu を持って呼ぶ）。
 // approved なら送り先の参加者に承認の知らせ、そうでなければ送り先の参加者にキャンセルの知らせを入れ、送り手のホストへキャンセルを封筒で運ぶ
 func (h *Hub) settlePendingHeld(gone []pendingMessage, approved bool) {
 	for _, p := range gone {

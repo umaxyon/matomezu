@@ -12,7 +12,7 @@ import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG, newStore, pageOf, shapeOf, sizedStore } from "../../support"
 
 const BOX = "@matomezu/art:shape-pc"
-const DATA = "@matomezu/data:shape-data"
+const CHART = "@matomezu/data:shape-data"
 
 type Store = ReturnType<typeof newStore>
 const book = (store: Store) => store.state.getState().books.b1 as Book
@@ -104,7 +104,7 @@ test("入れ物を選んで貼ると、その入れ物の中に入る", () => {
 
 test("データの形（表はデータセットのページに持ち、指すだけ）は写せて、貼れる", () => {
   const store = newStore()
-  const data = place(store, DATA, { at: { x: 0, y: 0 } })
+  const data = place(store, CHART, { at: { x: 0, y: 0 } })
   expect(clipOf(CORE_CATALOG, page(store), [data])).not.toBe("uncopyable")
   const raw = shapeOf(page(store), data).shape
   expect(paste(store, { shapes: [{ ...raw, x: 0, y: 300 }], connectors: [] } as never).ok).toBe(true)
@@ -219,7 +219,7 @@ test("複製は、選んだ形を同じ親の中の少し右下に貼る。写�
 
 test("データを含む選びもコピーする（トーストは出さない）", () => {
   const store = ready()
-  const data = place(store as never, DATA, { at: { x: 0, y: 0 } })
+  const data = place(store as never, CHART, { at: { x: 0, y: 0 } })
   store.actions.select("s1", [data])
   expect(command(store, "paper-copy")).toBe(true)
   expect(frameClip(store)).toBeDefined()

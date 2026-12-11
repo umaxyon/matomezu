@@ -238,7 +238,7 @@ func TestTurnEndWithARefreshAskDoesNotNudgeToGoOn(t *testing.T) {
 }
 
 // 前の作業が引継ぎ対象チケットになったら、会話を空にできると名乗った参加者にだけ、作業が替わった常駐メッセージのすぐ後ろで会話を空にする頼みを 1 度渡す
-// （自分で替えたら結果の notice、利用者が替えたら行列）。行列の頼みは、渡す前に空にする頼みを受けていれば捨てる（空にしたあとの会話に届いて二度空にしない）
+// （自分で替えたら結果の notice、利用者が替えたらキュー）。キューの頼みは、渡す前に空にする頼みを受けていれば捨てる（空にしたあとの会話に届いて二度空にしない）
 func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -284,7 +284,7 @@ func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	if got := start(b, "b2"); strings.Contains(got, asked) {
 		t.Fatalf("asked an AI that cannot have its conversation cleared = %s", got)
 	}
-	// 利用者が替えると行列に積む。同じ前の作業には 1 度だけ
+	// 利用者が替えるとキューに積む。同じ前の作業には 1 度だけ
 	userStarts("ひよこ", "a3")
 	lines := func() []string {
 		hub.mu.Lock()
@@ -295,7 +295,7 @@ func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	if strings.Count(got, `matomezu (from plugin @matomezu/base): "You left`) != 1 || !strings.Contains(got, "You left T-0002 a2") {
 		t.Fatalf("the queue after the user changed the work = %s", got)
 	}
-	// 空にする頼みを受けたあとは、行列に残った頼みを捨てる
+	// 空にする頼みを受けたあとは、キューに残った頼みを捨てる
 	userStarts("ひよこ", "a4")
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("refresh-request = %s", got)

@@ -1,4 +1,4 @@
-// アクションが外へ送る物（matomezu ペイロード・AI 編集チケット・リフレッシュリクエスト）の確かめ: 送れる対象のアクションか、行う者が送れるか、送り先の形が合うか
+// アクションが外へ送る物（matomezu ペイロード・AI 編集チケット・リフレッシュリクエスト）の確かめ: 送れる対象のアクションか、アクターが送れるか、送り先の形が合うか
 
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { ASSET_ID_PATTERN } from "./assets"
@@ -25,8 +25,8 @@ export interface Sends {
   refreshRequest?: RefreshRequest
 }
 
-// アクション action の run の結果 ran が送る物。行う者か送り先の形が合わなければ、その断り。
-// 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
+// アクション action の run の結果 ran が送る物。アクターか送り先の形が合わなければ、その断り。
+// 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、アクターが利用者か、ワークルームに入っている AI のときだけ（送り手はアクター）
 export function sendsOf(action: ActionDef, ran: Done<ActionTarget, unknown>, ctx: ActionContext): Sends | RefusedWith {
   const id = action.id
   const sends = action.target === "library" || isRecordTarget(ctx.catalog, action.target)
@@ -43,7 +43,7 @@ export function sendsOf(action: ActionDef, ran: Done<ActionTarget, unknown>, ctx
   if (payloads.length > 0 && action.unattended) return refusedWith(`${id} takes payloads unattended, so it sends none`)
   const unreceived = payloads.map(p => payloadRefusal(ctx.catalog, p)).find(d => d !== null)
   if (unreceived) return refusedWith(unreceived)
-  // リフレッシュリクエストは、書庫かレコードが対象のアクションで、行う者がワークルームに入っている AI のときだけ
+  // リフレッシュリクエストは、書庫かレコードが対象のアクションで、アクターがワークルームに入っている AI のときだけ
   const refresh = sends ? ran.refreshRequest : undefined
   if (refresh && (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM))
     return refusedWith("only an AI in a workroom asks to have its conversation refreshed")

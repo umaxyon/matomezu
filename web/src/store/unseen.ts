@@ -74,7 +74,7 @@ export function createUnseenChanges(deps: {
     places: readonly string[]
   }
   let unseen: Unseen[] = []
-  // 確かめた世界の、最後に知っているブック（よその変更の前の値）
+  // 確かめた状態の、最後に知っているブック（よその変更の前の値）
   let known: Books = {}
   // ステージ st で物が見えているかの答え（プレゼンテーションの seen と、ステージの表示領域の紙の上の四角から。プレゼンテーションが答えなければ undefined。
   // 印刷プレビューの間と、表示領域を測るまでは、どの物も見えていない）
@@ -139,7 +139,7 @@ export function createUnseenChanges(deps: {
   // （foldersNear が出す。どれかを、見えているスクリーンの書庫アピアランスが見せたら見えた）、places は常駐に見えた・消えたと知らせる範囲（変えたページと、ブック・バインダ）
   type UnseenInLibrary = { step: HistoryStep; act: string; near: readonly string[]; places: readonly string[] }
   let unseenInLibrary: UnseenInLibrary[] = []
-  // 確かめた世界の、最後に知っている表（よその変更の前の値）
+  // 確かめた状態の、最後に知っている表（よその変更の前の値）
   let knownTables: Library = { pages: {}, folders: {} }
   // 最後に知っている表に、よその変更のうち書庫の履歴に入るアクションの分 rows だけを行った表と、その分が変えたページとフォルダの id
   // （知らせの前と後の違いを、最後に知っている行に当てる。同じ物をほかのアクションも変えていても、その分は入らない）
@@ -316,7 +316,7 @@ export function createUnseenChanges(deps: {
   // 表 tables で、ステージエントリ id が、まだ見ていない変更を溜める物として在るか: 開けるブック（ゴミ箱の外の、読めるブック）か、ブックでないステージエントリの行
   const heldIn = (tables: Library, books: Books, id: string): boolean =>
     tables.folders[id]?.folderRole === "book" ? books[id] !== undefined : id in tables.pages || id in tables.folders
-  // よその変更 change（by が host なら、画面の履歴に入れない）を、確かめた世界の表 tables と最後に知っている表から比べて、まだ見ていない変更に足し、
+  // よその変更 change（by が host なら、画面の履歴に入れない）を、確かめた状態の表 tables と最後に知っている表から比べて、まだ見ていない変更に足し、
   // tables を最後に知っている表にする
   const addForeign = (change: ForeignChange | undefined, tables: Library) => {
     const catalog = deps.catalog()

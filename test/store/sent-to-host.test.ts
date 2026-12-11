@@ -28,7 +28,7 @@ const place = (store: Store, x: number, _name: string) =>
   store.actions.perform(PLACE, { item: NEST_BOX, at: { x, y: 40 } }, { page: "p1" })
 const rename = (store: Store) => store.actions.perform(UPDATE, { title: "改" }, { page: "q1" })
 
-// b1 は中身を持ち、b2 の q1 はページメタだけの世界
+// b1 は中身を持ち、b2 の q1 はページメタだけの状態
 function worldWithMeta(store: Store) {
   const rows = worldRows([store.state.getState().books.b1, testBook("b2", "B", [drawingPage("q1", { title: "設計" })])])
   return {

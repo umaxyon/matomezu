@@ -1,4 +1,4 @@
-// システムフォルダの下に映すバックヤード（library/shown-rows.ts と library-rows.ts・tree.ts・open-target.ts・search.ts・drop.ts・commands.ts）:
+// システムフォルダの下に映すバックヤード（library/shown-rows.ts と library-rows.ts・tree.ts・open-target.ts・search.ts・drop.ts・screen-reads.ts・open-commands.ts）:
 // プロジェクト情報のシステムフォルダの直下に、バックヤード project-info のブックを実の id のまま出し、画面の上ではそのシステムフォルダの下に在るとして道を出す。
 // 映したブックとその中の物は開くだけで、名前を変える・写す・ゴミ箱・掴む・中に作るは出さない
 

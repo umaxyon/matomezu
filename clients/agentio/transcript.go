@@ -6,13 +6,13 @@ import (
 	"os"
 )
 
-// ContextUse は、会話 1 つの今のコンテキストの量（Used。トークン）と、AI の側の物差し（AIScale。トークン）
+// ContextUse は、会話 1 つの今のコンテキストの量（Used。トークン）と、AI の側の上限（AIScale。トークン）
 type ContextUse struct {
 	Used    int64
 	AIScale int64
 }
 
-// NoContextUse は、コンテキストの量か物差しが読めないときの値
+// NoContextUse は、コンテキストの量か上限が読めないときの値
 var NoContextUse = ContextUse{}
 
 const (

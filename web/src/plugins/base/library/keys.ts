@@ -3,18 +3,15 @@
 // F2・Delete をツリーと重ならない範囲に置くのは、ツリーで止められたキーが外の範囲へ落ちて、中身の一覧で選んでいる別の行に効かないように）。
 
 import { kit } from "../kit"
+import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
+import { LIBRARY_ENTRY_RENAME, LIBRARY_ENTRY_TRASH } from "./entry-commands"
+import { LIBRARY_ENTRY_OPEN, LIBRARY_ENTRY_OPEN_SPLIT } from "./open-commands"
 import {
-  LIBRARY_ENTRY_OPEN,
-  LIBRARY_ENTRY_OPEN_SPLIT,
-  LIBRARY_ENTRY_RENAME,
-  LIBRARY_ENTRY_TRASH,
   LIBRARY_PICK_MOVE,
-  LIBRARY_REDO,
   LIBRARY_TREE_FOLD_OR_PARENT,
   LIBRARY_TREE_MOVE,
   LIBRARY_TREE_UNFOLD_OR_NEXT,
-  LIBRARY_UNDO,
-} from "./commands"
+} from "./tree-arrows"
 
 // 書庫の画面の中に焦点がある間のキーの範囲（LibraryView の根の要素が名乗る）
 export const LIBRARY_SCOPE = kit.name("library")

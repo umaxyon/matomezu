@@ -1,7 +1,7 @@
 // アンカーの表: 代わりのアンカー（rank が FALLBACK。書庫のツリーの行）は、同じ id のほかのアンカーが無いときだけ、その物の要素になる。
 // 同じ鍵で描いた要素がいくつ在っても、外した物だけを外す（2 つの作業机が同じワーカーブックを映すときなど）
 import { expect, test } from "bun:test"
-import { FALLBACK, newAnchors } from "../../../web/src/plugins/base/stand/anchors"
+import { FALLBACK, newAnchors } from "../../../web/src/plugins/base/stand/anchor-table"
 
 const el = () => document.createElement("button")
 const BOOK = { book: "b1" }

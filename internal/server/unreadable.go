@@ -2,7 +2,7 @@ package server
 
 // 読めない物のフォルダ: 書庫の一番上のフォルダの 1 つ（フォルダの行 library-unreadable。storage/library.go）。今の機能台帳で読めない物は、在った所からここへ移り、
 // 読めるようになると在った所へ戻る（core/library-settle.ts が決め、常駐が書く。アクションでなく、窓の履歴に入らない。認可ステップと編集ロックは掛けない）。
-// 行うのは、常駐が起動したとき・機能台帳が変わったとき・テストの用意で世界を置き直したとき（ふつうの書き込みのあとは行わない）。
+// 行うのは、常駐が起動したとき・機能台帳が変わったとき・テストの用意で状態を置き直したとき（ふつうの書き込みのあとは行わない）。
 // 中の物は書庫に入らない: 窓とエンジンの書庫（core の readLibrary）に入らず、AI の MCP 公開ツールと CLI にも出さない（名指されたら、無い物として断る）。
 // アクションは、中の物の行と読めない物のフォルダの行を変えられない（perform の書き込みの守り）。中の物に利用者ができるのは、完全に消す事だけ
 
@@ -183,7 +183,7 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 	}
 	if err == nil {
 		var onBooks int
-		onBooks, err = h.bookNotesGone(id)
+		onBooks, err = h.bookAnnotationsGone(id)
 		annotations += onBooks
 	}
 	var ifOff ifOffInputs
@@ -223,10 +223,10 @@ func goneFrom(before, after json.RawMessage) (int, error) {
 	return len(b) - len(a), nil
 }
 
-// bookNotesGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
-func (h *Hub) bookNotesGone(id string) (int, error) {
+// bookAnnotationsGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
+func (h *Hub) bookAnnotationsGone(id string) (int, error) {
 	gone := 0
-	for _, body := range h.bookNotes {
+	for _, body := range h.bookAnnotations {
 		without, changed, err := h.engine.AnnotationsWithout(id, body)
 		if err != nil {
 			return 0, err

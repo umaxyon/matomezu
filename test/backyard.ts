@@ -1,4 +1,4 @@
-// バックヤードのテストの用意: tickets-history に、ワークルーム r1 自身のワーカーブック b1（ページ p1）を置いた世界と、行う文脈
+// バックヤードのテストの用意: tickets-history に、ワークルーム r1 自身のワーカーブック b1（ページ p1）を置いた状態と、行う文脈
 import type { Actor } from "../web/src/core/actor"
 import type { ActionContext } from "../web/src/core/def/action"
 import { backyardIdOf, HOME_ID } from "../web/src/core/folders"

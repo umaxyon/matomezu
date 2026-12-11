@@ -1,4 +1,4 @@
-// 中身を持っていないページ（ページメタだけの行）の在る世界: 在ることと名前は読め、中身を読むアクションは needs-rows で答える
+// 中身を持っていないページ（ページメタだけの行）の在る状態: 在ることと名前は読め、中身を読むアクションは needs-rows で答える
 import { expect, test } from "bun:test"
 import { type Folder, isHeld, type Library, pageIn, pageMetaRowOf } from "../../web/src/core/folders"
 import { bookMetaOf, bookOf, libraryOf, unheldIn } from "../../web/src/core/folders-books"
@@ -145,7 +145,7 @@ test("ブックメタは、中身を持っていないページが在っても�
   expect(bookMetaOf(world, "A")).toBe(bookMetaOf(world, "A")!)
 })
 
-// ブック B をロックし、図 b1 もロックした世界（unheld の行は中身を持っていない行にする）
+// ブック B をロックし、図 b1 もロックした状態（unheld の行は中身を持っていない行にする）
 function locked(...unheld: string[]): World {
   const world = start()
   const pages: Record<string, World["pages"][string]> = {

@@ -14,7 +14,7 @@ import { libraryWith } from "../support"
 
 const born = ctxOf(BORN_HIDDEN)
 
-// 行った答えの変わりの中の、新しく足したページ（世界 world に無かった物）の行
+// 行った答えの変わりの中の、新しく足したページ（状態 world に無かった物）の行
 const madeIn = (world: World, done: ReturnType<typeof performIn>) =>
   done.ok ? Object.entries(done.changes?.pages ?? {}).filter(([id]) => !(id in world.pages)) : []
 

@@ -310,7 +310,7 @@ describe("テーマの値", () => {
   })
 })
 
-describe("機能台帳ごとに別の世界", () => {
+describe("機能台帳ごとに別の状態", () => {
   const NOTES = definePageType({
     id: "notes",
     version: 1,

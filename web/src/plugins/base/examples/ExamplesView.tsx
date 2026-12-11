@@ -1,7 +1,7 @@
-// サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、縮図・名前・いつ使うかで並べる。
-// 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶか縮図を押せば、その作例を大きく、見るだけに出し、
+// サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、サムネイル・名前・いつ使うかで並べる。
+// 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶかサムネイルを押せば、その作例を大きく、見るだけに出し、
 // 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
-// 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope）。縮図の絵は、一覧の見える所の NEAR_PX の内に入ってから描く
+// 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope）。サムネイルの絵は、一覧の見える所の NEAR_PX の内に入ってから描く
 import { memo, type RefObject, useEffect, useRef, useState } from "react"
 import type { MessageKey } from "../../../core/catalog"
 import type { Lang } from "../../../core/i18n/i18n"
@@ -11,8 +11,8 @@ import { useMessages } from "../../../ui/i18n"
 import { GivenPageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { LIBRARY_ENTRY_OPEN } from "../library/commands"
 import { useSystemFolderPicked } from "../library/folder-view"
+import { LIBRARY_ENTRY_OPEN } from "../library/open-commands"
 import { ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
 import { HelpButton } from "../utils/HelpButton"
@@ -22,7 +22,7 @@ import styles from "./ExamplesView.module.css"
 import { type Example, examplePage, examplesOf } from "./examples"
 import { typeOfRow } from "./examples-folder"
 
-// 縮図の大きさ（px）
+// サムネイルの大きさ（px）
 const THUMB_W = 240
 const THUMB_H = 170
 const NEAR_PX = 2 * THUMB_H

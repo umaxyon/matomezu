@@ -2,7 +2,7 @@
 
 import type { Table } from "../dataset/table"
 import type { CartesianLayout } from "./cartesian"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 import { type Slice, shareText } from "./pie"
 import { formatNumber } from "./scale"
 import type { Dot, ScatterLayout } from "./scatter"
@@ -13,7 +13,7 @@ export interface TipContent {
 }
 
 // 系列の名前（系列の番号の順。値の列の名前）
-export function seriesNames(table: Table, props: DataProps): string[] {
+export function seriesNames(table: Table, props: ChartProps): string[] {
   const names = new Map(table.columns.map(c => [c.id, c.name]))
   return props.series.map(s => names.get(s.column) ?? "")
 }

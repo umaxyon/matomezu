@@ -20,7 +20,7 @@ const ctxOf = () => actionCtx({ now: NOW })
 const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, undefined, ctxOf())
 
-// 書庫ホームにシステムフォルダ（ドキュメント・スクラップトレイ・ワークルーム。id は sf で始まる）と、空のフォルダ f を足した世界
+// 書庫ホームにシステムフォルダ（ドキュメント・スクラップトレイ・ワークルーム。id は sf で始まる）と、空のフォルダ f を足した状態
 function prepared(): World {
   const { state } = newStore({ now: () => NOW })
   const start = worldOf(state.getState())
@@ -40,7 +40,7 @@ function prepared(): World {
   }
 }
 
-// 世界 world の、印 mark のシステムフォルダの id
+// 状態 world の、印 mark のシステムフォルダの id
 const markedIn = (world: World, mark: string): string => {
   const found = Object.values(world.folders).find(f => f.folderRole === "folder" && f.systemFolder === mark)
   if (!found) throw new Error(`no ${mark}`)

@@ -133,7 +133,7 @@ test("ページとバインダの設定の項目の値の形", () => {
 const ctxOf = () => actionCtx({ controlCenter: CENTER, now: NOW })
 
 // 書庫ホームの直下に、ブック b1（ページ p1）・値を持つブックの外のページ x1（ページの項目の値と、機能台帳に無い項目の値も持つ）・
-// 値を持つブックの外のバインダ n1（中に s1・s2）・値を持つ 1 枚だけのブックの外のバインダ m1（中に t1）・フォルダ a・c を置いた世界
+// 値を持つブックの外のバインダ n1（中に s1・s2）・値を持つ 1 枚だけのブックの外のバインダ m1（中に t1）・フォルダ a・c を置いた状態
 function worldOf(x1: object = {}): World {
   const library = libraryWith(
     [testBook("b1", "ブック", [drawingPage("p1")])],
