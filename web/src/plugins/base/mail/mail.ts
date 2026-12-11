@@ -9,7 +9,7 @@ import { idRef } from "../../../core/id-ref"
 import { splitId } from "../../../core/names"
 import { type Warning, warning } from "../../../core/warnings"
 
-// 郵便の送り手の種類: 行った者の種類（core/actor.ts）の AI と利用者と、matomezu（base が常駐の行う役で足す待ち催促。wait-nudge）
+// 郵便の送り手の種類: アクターの種類（core/actor.ts）の AI と利用者と、matomezu（base が常駐の行う役で足す待ち催促。wait-nudge）
 const SENDER_KINDS = ["ai", "user", "matomezu"] as const satisfies readonly (Actor["kind"] | "matomezu")[]
 
 // 行き先の 2 つの形: ブック・ページ・ページの中の物（見せる物）か、レコード（対象の定義の種類 kind と id）
@@ -38,7 +38,7 @@ export const MailSchema = z.object({
       workroom: z.string().min(1), // 送ったときに入っていたワークルームの id（参加者リストの行に、答えを待つ郵便を出す先。送り手の鳥と配色は、このワークルームの今の物を引く）
     })
     .optional(), // 送信時に参加済みだった送り手と、そのワークルーム
-  senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）、matomezu か
+  senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションのアクターの種類）、matomezu か
   // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の受け手）
   fromHost: z.string().min(1).optional(),
 })

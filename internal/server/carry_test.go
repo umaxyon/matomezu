@@ -218,7 +218,7 @@ func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 	}
 }
 
-// ターンの始まりは、そのセッションに結ばれた参加者が呼ばれたとして数える（道具を呼ばないターンでも生きている印に戻る）。記録から拾った候補を送るだけの呼び出しは数えない
+// ターンの始まりは、そのセッションに結ばれた参加者が呼ばれたとして数える（ツールを呼ばないターンでも生きている印に戻る）。記録から拾った候補を送るだけの呼び出しは数えない
 func TestTurnStartCountsAsACall(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

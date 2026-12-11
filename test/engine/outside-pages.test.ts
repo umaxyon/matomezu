@@ -25,7 +25,7 @@ interface Step {
   ids?: string[]
 }
 
-// ブック b1 と、書庫ホームの直下のブックの外のページ outside を置いた世界で、アクションバルク actions を行った結果
+// ブック b1 と、書庫ホームの直下のブックの外のページ outside を置いた状態で、アクションバルク actions を行った結果
 function performOn(actions: readonly Step[], more: Record<string, unknown> = {}, outside: readonly AnyPage[] = [x1()]) {
   const rows = worldRows([testBook("b1", "ブック", [drawingPage("p1")])], outside)
   return JSON.parse(

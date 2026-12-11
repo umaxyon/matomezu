@@ -19,7 +19,7 @@ interface Step {
   ids?: string[]
 }
 
-// ブック b1（箱 a を 1 つ置いた図面 p1）の世界で、AI がアクションバルク actions を行った結果
+// ブック b1（箱 a を 1 つ置いた図面 p1）の状態で、AI がアクションバルク actions を行った結果
 function performOn(actions: readonly Step[], more: Record<string, unknown> = {}) {
   const rows = worldRows(
     [
@@ -83,7 +83,7 @@ test("利用者のアクションは照らさない", () => {
   })
 })
 
-// ブック b1 に、スライドのバインダ f1（中は s1、バインダ背景は f1-bg に丸 e と文字枠 t）を置いた世界で、AI がアクションバルク actions を行った結果
+// ブック b1 に、スライドのバインダ f1（中は s1、バインダ背景は f1-bg に丸 e と文字枠 t）を置いた状態で、AI がアクションバルク actions を行った結果
 function performOnBinder(actions: readonly Step[], more: Record<string, unknown> = {}) {
   const binder = testBinder("f1", "束", SLIDE, testPage(SLIDE, "s1", { title: "s1" }))
   const ellipse = { id: "e", x: 0, y: 0, item: "@matomezu/slide:slide-ellipse", w: 40, h: 40, props: {} }
@@ -130,7 +130,7 @@ test("バインダの紙を変えるだけなら、バインダ背景の版は�
   expect(performOnBinder([paper])).toMatchObject({ ok: true })
 })
 
-// 図面 p1 の背景に文字枠 t を置いた世界で、AI がアクションバルク actions を行った結果
+// 図面 p1 の背景に文字枠 t を置いた状態で、AI がアクションバルク actions を行った結果
 function performOnBackground(actions: readonly Step[], more: Record<string, unknown> = {}) {
   const text = { id: "t", x: 0, y: 0, item: "@matomezu/slide:slide-text", w: 200, h: 40, props: { text: "社名" } }
   const rows = worldRows([testBook("b1", "ブック", [drawingPage("p1", { items: [], slide: [text] } as never)])], [])

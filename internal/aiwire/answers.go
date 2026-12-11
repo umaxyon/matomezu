@@ -58,7 +58,7 @@ type SessionTalk struct {
 	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
 }
 
-// ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と AI の側の物差し（AIScale）。どちらもトークン（POST /api/ai/context-use の contextUse）
+// ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と AI の側の上限（AIScale）。どちらもトークン（POST /api/ai/context-use の contextUse）
 type ContextUse struct {
 	Used    int64 `json:"used"`
 	AIScale int64 `json:"aiScale"`

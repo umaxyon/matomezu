@@ -213,7 +213,7 @@ func (h *Hub) dropUnusedAssets() {
 		return
 	}
 	all := func(string) bool { return true }
-	used, err := h.assetsInUse(h.pointingBodies(all, all, all, allNotes), h.settings)
+	used, err := h.assetsInUse(h.pointingBodies(all, all, all, allAnnotations), h.settings)
 	if err != nil || !used.Sure {
 		return
 	}
@@ -242,8 +242,8 @@ type pointing struct {
 	notes   []json.RawMessage
 }
 
-// allNotes は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
-func allNotes(list json.RawMessage) (json.RawMessage, bool) { return list, true }
+// allAnnotations は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
+func allAnnotations(list json.RawMessage) (json.RawMessage, bool) { return list, true }
 
 // pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
 // （notesOf が ok を false で返した並びは入れない）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
@@ -271,7 +271,7 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 			out.notes = append(out.notes, shown)
 		}
 	}
-	for key, list := range h.recordNotes {
+	for key, list := range h.recordAnnotations {
 		if !kindIn(key.Subject) {
 			continue
 		}
@@ -279,7 +279,7 @@ func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(su
 			out.notes = append(out.notes, shown)
 		}
 	}
-	for id, list := range h.bookNotes {
+	for id, list := range h.bookAnnotations {
 		if !bookIn(id) {
 			continue
 		}

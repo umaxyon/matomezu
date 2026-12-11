@@ -1,6 +1,6 @@
 package mcp
 
-// アクションを行うツールと画面に出すツール: perform・show（ツールの並びは tools.go）
+// アクションを行う MCP 公開ツールと画面に出す MCP 公開ツール: perform・show（MCP 公開ツールの並びは tools.go）
 
 import (
 	"encoding/json"

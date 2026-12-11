@@ -44,7 +44,7 @@ const CTX = { catalog: CORE_CATALOG, controlCenter: BUILTIN_CONTROL_CENTER, lang
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: unknown }
 
-// tickets-history にワークルーム r1 のワーカーブック b1 が在る世界に、利用者がワークルームを足し（ワーカーブックはまだ無い）、行う口を添えた物
+// tickets-history にワークルーム r1 のワーカーブック b1 が在る状態に、利用者がワークルームを足し（ワーカーブックはまだ無い）、行う口を添えた物
 function world() {
   let w: World = yardWorld()
   const ids = sequence("n")

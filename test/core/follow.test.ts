@@ -392,7 +392,7 @@ test("見る種類をメソッドで指すと、そのメソッドを持つ種�
   expect(seen).toEqual([CARD])
 })
 
-// バックヤード YARD_DEF に、c1 のブック b1（ページ p1。伝言 1 つ）を置いた世界
+// バックヤード YARD_DEF に、c1 のブック b1（ページ p1。伝言 1 つ）を置いた状態
 const yardWorld = (): World => {
   const yardId = `library-backyard-${YARD_DEF}`
   const library = libraryWith([testBook("b1", "B1", [drawingPage("p1")])])

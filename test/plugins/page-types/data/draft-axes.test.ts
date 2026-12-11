@@ -8,7 +8,7 @@ import {
   toggleValue,
   withView,
 } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
-import { MAX_SERIES } from "../../../../web/src/plugins/page-types/data/chart/data"
+import { MAX_SERIES } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import { type Draft, parseNumber } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({

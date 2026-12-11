@@ -1,7 +1,7 @@
 // AI に見せる、重なった物（read_page に添える overlaps）: 形どうしの重なり・線が形を横切る所・線どうしが同じ所を走る所・文字の在る所（線のキャプションの札など）がほかの物にかぶる所。
 // ページのタイプのプレゼンテーションの aiOverlaps が決める（無ければ添えない）。置いたアイテムで描くプレゼンテーション（紙など）は itemAiOverlaps を使う。
 // 形は描いた四角、形の中の文字の在る所は形の定義の partRectsOf、つなぐものの通り道と文字の在る所は定義の drawnPathsOf で見る（どれも base が拡張ポイントに書き足した物）。
-// 横切りは、つなぐものの道筋の計算が形を避けるのと同じ物差し（place/passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
+// 横切りは、つなぐものの道筋の計算が形を避けるのと同じ判定（place/passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
 
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"

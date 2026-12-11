@@ -13,13 +13,13 @@ import (
 // レコードのアノテーションを AI に見せる: read_records の全文に添える並びと、利用者が話しかけたときの待っている物の行。
 // 見せるのは AI に見せる種類（aiBrief を書いた種類）のレコードの物だけ
 
-// recordNotesForAI は、レコード keys（アノテーションの無い物・AI に見せない種類・無いレコードは飛ばす）の、AI に見せる並びと 1 行
-func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]engine.AIHeldNotes, error) {
+// recordAnnotationsForAI は、レコード keys（アノテーションの無い物・AI に見せない種類・無いレコードは飛ばす）の、AI に見せる並びと 1 行
+func (h *Hub) recordAnnotationsForAI(keys []storage.RecordKey) (map[storage.RecordKey]engine.AIHeldAnnotations, error) {
 	h.mu.Lock()
 	items := []engine.RecordAnnotated{}
 	kept := []storage.RecordKey{}
 	for _, k := range keys {
-		body, ok := h.recordNotes[k]
+		body, ok := h.recordAnnotations[k]
 		if !ok || !h.kinds[k.Subject].AI {
 			continue
 		}
@@ -35,7 +35,7 @@ func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]
 		kept = append(kept, k)
 	}
 	h.mu.Unlock()
-	out := map[storage.RecordKey]engine.AIHeldNotes{}
+	out := map[storage.RecordKey]engine.AIHeldAnnotations{}
 	if len(items) == 0 {
 		return out, nil
 	}
@@ -145,8 +145,8 @@ func (h *Hub) libraryTitle(kind, id string) string {
 func (h *Hub) annotatedRecords() []storage.RecordKey {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	keys := make([]storage.RecordKey, 0, len(h.recordNotes))
-	for k := range h.recordNotes {
+	keys := make([]storage.RecordKey, 0, len(h.recordAnnotations))
+	for k := range h.recordAnnotations {
 		keys = append(keys, k)
 	}
 	slices.SortFunc(keys, func(a, b storage.RecordKey) int {

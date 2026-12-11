@@ -285,14 +285,14 @@ func TestAnnotationsPerPage(t *testing.T) {
 func TestAnnotationsPerRecord(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "data.db"))
 	for _, subject := range []string{"a:ticket", "a:work"} {
-		if err := s.Apply(Batch{RecordNotes: []RecordBody{{Subject: subject, Record: "r1", Body: json.RawMessage(`[{"id":"c"}]`)}}}); err != nil {
+		if err := s.Apply(Batch{RecordAnnotations: []RecordBody{{Subject: subject, Record: "r1", Body: json.RawMessage(`[{"id":"c"}]`)}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if all, _ := s.RecordAnnotations(); len(all) != 2 || string(all[RecordKey{"a:ticket", "r1"}]) != `[{"id":"c"}]` {
 		t.Fatalf("record annotations = %v", all)
 	}
-	if err := s.Apply(Batch{RecordNotes: []RecordBody{{Subject: "a:ticket", Record: "r1", Body: json.RawMessage(`[]`)}}}); err != nil {
+	if err := s.Apply(Batch{RecordAnnotations: []RecordBody{{Subject: "a:ticket", Record: "r1", Body: json.RawMessage(`[]`)}}}); err != nil {
 		t.Fatal(err)
 	}
 	if all, _ := s.RecordAnnotations(); len(all) != 1 || string(all[RecordKey{"a:work", "r1"}]) != `[{"id":"c"}]` {

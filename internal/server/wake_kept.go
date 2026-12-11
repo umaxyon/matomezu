@@ -1,7 +1,7 @@
 package server
 
-// 起こす知らせの行列を置き場所に残す: 常駐を起動し直しても、まだ渡せたと受けていない知らせを持ち続ける（常駐だけが持つ記録。アクションを通さない）。
-// 行列を変えるたびに、残す形が前に書いた物と違えば書く（putWakesLocked）。どの通り道に貸しているか（lentTo・lentPointer）と、流し直す時点（notBefore）は残さない:
+// 起こす知らせのキューを置き場所に残す: 常駐を起動し直しても、まだ渡せたと受けていない知らせを持ち続ける（常駐だけが持つ記録。アクションを通さない）。
+// キューを変えるたびに、残す形が前に書いた物と違えば書く（putWakesLocked）。どの通り道に貸しているか（lentTo・lentPointer）と、流し直す時点（notBefore）は残さない:
 // 通り道は起動し直すと開き直し、番号も振り直すので、読み込んだ知らせは貸していない物として流す（渡せたのに結果が届かなかった物は、もう一度渡る）。
 // 知らせの番号は残し、起動したら残した物の続きから振る。
 // 通り道を開いたあとに同じプログラムが動かした会話（programSessions）も残す。通り道が最初のセッション id で開き直しても、その後の会話の参加者に届けるため。
@@ -16,7 +16,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// 置き場所の常駐だけが持つ記録のうち、起こす知らせの行列と、AI のプログラムの後の会話の名前
+// 置き場所の常駐だけが持つ記録のうち、起こす知らせのキューと、AI のプログラムの後の会話の名前
 const (
 	wakeQueueRecord       = "wake-queue"
 	programSessionsRecord = "program-sessions"
@@ -82,7 +82,7 @@ func (k keptWake) item() wakeItem {
 	return it
 }
 
-// loadWakes は、置き場所に残した起こす知らせの行列を読み込み、知らせの番号を残した物の続きにする（h を作るときに呼ぶ）
+// loadWakes は、置き場所に残した起こす知らせのキューを読み込み、知らせの番号を残した物の続きにする（h を作るときに呼ぶ）
 func (h *Hub) loadWakes() error {
 	var kept []keptWake
 	body, err := loadResident(h.store, wakeQueueRecord, &kept)
@@ -101,7 +101,7 @@ func (h *Hub) loadWakes() error {
 	return nil
 }
 
-// putWakesLocked は、参加者 id の行列を q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）
+// putWakesLocked は、参加者 id のキューを q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）
 func (h *Hub) putWakesLocked(id string, q []wakeItem) {
 	if len(q) == 0 {
 		delete(h.wakeQueue, id)
@@ -167,7 +167,7 @@ func (h *Hub) saveProgramSessionsLocked() {
 	putResident(h.store, programSessionsRecord, kept, &h.programsKept)
 }
 
-// markKeptEnvelopesSeen は、読み込んだ行列と承認待ちが運んだ封筒の id を、入れた封筒として覚え直す（封筒の id の覚えは残さないので、
+// markKeptEnvelopesSeen は、読み込んだキューと承認待ちが運んだ封筒の id を、入れた封筒として覚え直す（封筒の id の覚えは残さないので、
 // ほかのホストが未配達を送り直したときに、残した物と二重に入らないようにする。h を作るとき、読み込んだあとに呼ぶ）
 func (h *Hub) markKeptEnvelopesSeen() {
 	for _, q := range h.wakeQueue {

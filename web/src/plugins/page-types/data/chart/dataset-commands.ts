@@ -14,7 +14,7 @@ import {
 } from "../../../base"
 import { DATASET, DATASETS } from "../dataset"
 import { kit } from "../kit"
-import { DATA, type DataProps } from "./data"
+import { CHART, type ChartProps } from "./chart"
 
 const PAGE_CREATE = "@matomezu/base:page-create" satisfies ActionId
 const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
@@ -23,10 +23,10 @@ const ENTRY_TRASH = "@matomezu/base:entry-trash" satisfies ActionId
 type On = { page: string; item: string }
 
 // 開いているページ page のチャート item の項目（開いていないか、チャートでなければ null）
-function chartOf(ctx: CommandContext, { page, item }: On): DataProps | null {
+function chartOf(ctx: CommandContext, { page, item }: On): ChartProps | null {
   if (!hasOpenedPage(ctx) || ctx.page.id !== page) return null
   const placed = findShape(ctx.page, item)
-  return placed === NO_ITEM || placed.shape.item !== DATA.id ? null : (placed.shape.props as DataProps)
+  return placed === NO_ITEM || placed.shape.item !== CHART.id ? null : (placed.shape.props as ChartProps)
 }
 
 export const CHART_DATASET_OPEN = kit.defineCommand({

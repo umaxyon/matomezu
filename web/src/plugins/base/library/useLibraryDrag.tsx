@@ -9,7 +9,6 @@ import { useCatalog, useReadState } from "../../../ui/store-context"
 import { useActions, useAllowed, useAllowedOn } from "../../../ui/view-hooks"
 import { DRAG_START } from "../utils"
 import { entriesIn } from "../utils/entries-in"
-import { LIBRARY_ENTRY_MOVE } from "./commands"
 import {
   clearsOutermostSettings,
   type Drop,
@@ -20,6 +19,7 @@ import {
   moveClashOf,
 } from "./drop"
 import { libraryEdgeScroller } from "./edge-scroll"
+import { LIBRARY_ENTRY_MOVE } from "./entry-commands"
 import { ENTRY_MOVE } from "./entry-move"
 import { ENTRY_TRASH } from "./entry-trash"
 import { useReadNaming } from "./hooks"

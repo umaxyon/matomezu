@@ -31,7 +31,7 @@ const start = () =>
     ),
   )
 
-// world で、宛先 on に action を行った後の世界（断られたら、その断り）
+// world で、宛先 on に action を行った後の状態（断られたら、その断り）
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done

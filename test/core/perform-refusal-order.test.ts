@@ -68,7 +68,7 @@ const bookNotesWorld = (): World => ({
   allBookAnnotations: () => ({}),
 })
 
-// レコード（チケット）の世界
+// レコード（チケット）の状態
 const store = newStore()
 const perform = store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
 const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string

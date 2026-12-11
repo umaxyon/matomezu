@@ -72,14 +72,20 @@ const (
 type Result string
 
 const (
-	Delivered Result = "delivered" // 打って送った
-	Held      Result = "held"      // 待っても打てなかった（入力を待っていない・下書きがある）
-	Absent    Result = "absent"    // その会話はここに無い
-	Accepted  Result = "accepted"  // 会話を空にしてから打つ頼みを受けた（打つのは裏で）
+	Delivered Result = "delivered" // 打って送り、ターンが始まった
+	// Unstarted は、打って送ったが、StartWait のうちに話しかけのフックが来なかった（AI のプログラムが、フックの来ない選ぶ画面などに文を捨てた見込み）。
+	// 打ち直さない（Enter を重ねると、その画面の選択を押してしまう）。ターンが動いていると見たままにし、次のターンの終わりまで次の頼みを打たない
+	Unstarted Result = "unstarted"
+	Held      Result = "held"     // 待っても打てなかった（入力を待っていない・下書きがある）
+	Absent    Result = "absent"   // その会話はここに無い
+	Accepted  Result = "accepted" // 会話を空にしてから打つ頼みを受けた（打つのは裏で）
 )
 
-// TypeWait は、matomezu run が文を打てるようになるのを待つ上限（渡すコマンドの持ち時間より短く。会話を空にしてから打つ頼みは上限なしで待つ）
+// TypeWait は、matomezu run が文を打てるようになるのを待つ上限（StartWait と足して、渡すコマンドの持ち時間より短く。会話を空にしてから打つ頼みは上限なしで待つ）
 const TypeWait = 20 * time.Second
+
+// StartWait は、文を打ってから、ターンが始まったと話しかけのフックが知らせるのを待つ上限
+const StartWait = 5 * time.Second
 
 // Notify は、ソケット socket の matomezu run に、フックの出来事 event（セッション id session、AI のプログラムのプロセス id host）を知らせる
 func Notify(ctx context.Context, socket string, event Event, session, host string) error {
@@ -122,7 +128,7 @@ func Type(ctx context.Context, socket, session, text string) (Result, error) {
 		return "", err
 	}
 	switch got.Result {
-	case Delivered, Held, Absent:
+	case Delivered, Unstarted, Held, Absent:
 		return got.Result, nil
 	}
 	return "", errors.New("unknown answer: " + string(got.Result))

@@ -1,11 +1,11 @@
-// サンプル: 書庫ホームのドキュメントの下のサンプル（システムフォルダ）に入ると、作例がページのタイプを見出しにして縮図で並ぶ。
+// サンプル: 書庫ホームのドキュメントの下のサンプル（システムフォルダ）に入ると、作例がページのタイプを見出しにしてサムネイルで並ぶ。
 // 書庫のツリーでは、サンプルの下にタイプの行、その下に作例の行が出る。作例の行を押すと右に大きく見るだけに出て、
 // 「ドキュメントに写す」で、今日の日付フォルダに普通のページとして写り、ブックスクリーンで開く
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { libraryTree } from "./helpers/scrap"
 
-test("サンプルに入ると作例がタイプごとに縮図で並び、ツリーの作例の行を押すと大きく出て、写すとブックスクリーンで開く", async ({
+test("サンプルに入ると作例がタイプごとにサムネイルで並び、ツリーの作例の行を押すと大きく出て、写すとブックスクリーンで開く", async ({
   page,
 }) => {
   await page.goto("/")
@@ -33,7 +33,7 @@ test("サンプルに入ると作例がタイプごとに縮図で並び、ツ�
   await expect(page.getByRole("button", { name: /^置き場所: ドキュメント › \d{4}-\d{2}-\d{2}$/ })).toBeVisible()
 })
 
-test("縮図は見える所の近くだけ描き、押すと大きく出す。ツリーでタイプの行を押すとそのタイプだけに絞り、書庫の検索で見つけた作例も大きく出す", async ({
+test("サムネイルは見える所の近くだけ描き、押すと大きく出す。ツリーでタイプの行を押すとそのタイプだけに絞り、書庫の検索で見つけた作例も大きく出す", async ({
   page,
 }) => {
   await page.goto("/")
@@ -42,11 +42,11 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   await expect(thumbs.first().locator("[data-example-drawn]")).toBeVisible()
-  // 見える所から遠い縮図は、まだ描かない
+  // 見える所から遠いサムネイルは、まだ描かない
   expect(await page.locator("[data-example-drawn]").count()).toBeLessThan(await thumbs.count())
   await page.screenshot({ path: "test-results/examples-list.png" })
 
-  // 縮図を押すと大きく出る（ページは右の広さに収まり、下にいつ使うかが見える）
+  // サムネイルを押すと大きく出る（ページは右の広さに収まり、下にいつ使うかが見える）
   await thumbs.filter({ hasText: "繰り返し" }).click()
   const look = page.locator("[data-example-look]")
   await expect(look).toContainText("繰り返し")
@@ -64,7 +64,7 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(page.getByRole("heading", { level: 3 }).filter({ hasNot: page.getByText("書庫") })).toHaveText([
     "マークダウン",
   ])
-  // 紙を置かないタイプ（マークダウン）の縮図は、幅に合わせて上の部分を切り出す（縮図の枠の幅いっぱい・高さいっぱい）
+  // 紙を置かないタイプ（マークダウン）のサムネイルは、幅に合わせて上の部分を切り出す（サムネイルの枠の幅いっぱい・高さいっぱい）
   const drawn = (await thumbs.first().locator("[data-example-drawn]").boundingBox())!
   expect([Math.round(drawn.width), Math.round(drawn.height)]).toEqual([240, 170])
   await page.screenshot({ path: "test-results/examples-markdown.png" })

@@ -111,7 +111,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	}
 }
 
-// 行列に残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
+// キューに残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)

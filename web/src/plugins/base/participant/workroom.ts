@@ -134,3 +134,6 @@ export function joinChoice(input: {
     submit: sameQuiet ? { confirm: sameQuiet, discardable: true } : START_NEW,
   }
 }
+
+// 全部のワークルームの索引キー（名前が重ならないかを見る）
+export const READS_WORKROOM_KEYS = { subject: WORKROOM.id, where: [], keysOnly: true as const }

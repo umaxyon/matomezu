@@ -21,7 +21,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 	withAwaiting := func(screen map[string]json.RawMessage) error {
 		var entry stageEntry
 		_ = json.Unmarshal(screen["entry"], &entry)
-		list, err := o.entryNotesOf(entry.ID)
+		list, err := o.entryAnnotationsOf(entry.ID)
 		if err != nil {
 			return err
 		}

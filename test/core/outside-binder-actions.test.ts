@@ -29,7 +29,7 @@ const worldOf = (library: Library, annotations: World["annotations"] = {}): Worl
   counters: {},
 })
 
-// バインダ n1（中は pages）を、ブック b1 の中に置いた世界と、書庫ホームの直下（ブックの外）に置いた世界
+// バインダ n1（中は pages）を、ブック b1 の中に置いた状態と、書庫ホームの直下（ブックの外）に置いた状態
 function both(pages: AnyPage[] = [slide("s1", "1"), slide("s2", "2"), slide("s3", "3")]) {
   const binder = testBinder("n1", "束", SLIDE, ...pages)
   return {
@@ -251,7 +251,7 @@ test("画面の問い（openedAnswer。所で問う）は、行う前の問い�
     [base("page-remove"), { page: "s2" }, { page: "s2" }],
     [base("page-move"), { page: "s3", index: 0 }, { entries: ["s3"] }],
     [base("binder-update"), { binder: "n1", orientation: "portrait" }, { entries: ["n1"] }],
-    // 何にも問わない所は、行う者だけで決まる
+    // 何にも問わない所は、アクターだけで決まる
     [base("page-remove"), { page: "nothing" }, { page: "nothing" }],
     // ブックにだけ行えるアクションは、使えない
     [base("book-update"), { title: "名前" }, {}],

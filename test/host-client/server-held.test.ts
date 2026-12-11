@@ -270,7 +270,7 @@ test("名乗れずに待つ間につながりが切れたら、待ったあと�
   expect(heldOf(s.store, "q1")).toBe(true)
 })
 
-test("読み直した世界でも、中身を持たないページはページメタだけにし、常駐が中身ごと知らせたページは中身を持つ", async () => {
+test("読み直した状態でも、中身を持たないページはページメタだけにし、常駐が中身ごと知らせたページは中身を持つ", async () => {
   const s = await holdingWindow()
   s.answer.hold = () => null
   s.fail()

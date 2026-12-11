@@ -2,7 +2,7 @@ package peer
 
 // WSLプロキシ: NAT の WSL の常駐が、ほかのホストとつなぐあいだ Windows で立てる matomezu（matomezu wsl-proxy）。
 // WSL に頼まれて Windows のファイアウォールの規則を読み書きし（UAC は Windows に出る）、ポートが Windows で空いているか確かめ、頼まれたら Windows の LAN の口で待つ。
-// 来た接続は TLS を解かずに WSL の常駐の WSLプロキシ専用の受け口へ流す。流す前に頭の 1 行（合い言葉と元の相手の番地）を送る。
+// 来た接続は TLS を解かずに WSL の常駐の WSLプロキシ専用の受け口へ流す。流す前に頭の 1 行（秘密の文字列と元の相手の番地）を送る。
 // 待つあいだは、Windows の LAN で WSL の代わりに mDNS で名乗り、見つけたホストを WSL へ返す。
 // WSL とのやり取りは WSLプロキシの標準入力と標準出力の JSON の行で、最初の行どうしで版を確かめ合う。標準入力が閉じたら終わる
 
@@ -51,7 +51,7 @@ type WSLProxyStart struct {
 type wslListenAsk struct {
 	ID      int      `json:"id"`               // 答えと突き合わせる番号
 	Port    int      `json:"port"`             // Windows の LAN で待つポート（WSL の入口と同じ）
-	Secret  string   `json:"secret"`           // 頭の行に載せる使い捨ての合い言葉
+	Secret  string   `json:"secret"`           // 頭の行に載せる使い捨ての秘密の文字列
 	Targets []string `json:"targets"`          // WSL の受け口の番地（同時に試し、つながった物へ流す）
 	Advert  *Advert  `json:"advert,omitempty"` // WSL の代わりに mDNS で名乗る中身（ホストどうしの入口の分だけ）
 }
@@ -167,14 +167,14 @@ func wslHeader(secret, from string) string {
 	return wslHeaderPrefix + " " + secret + " " + from + "\n"
 }
 
-// newWSLProxySecret は、頭の行に載せる使い捨ての合い言葉
+// newWSLProxySecret は、頭の行に載せる使い捨ての秘密の文字列
 func newWSLProxySecret() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }
 
-// readWSLHeader は、頭の行を読み、合い言葉が合えば元の相手の番地を返す。r は頭の行のあとの中身も読む
+// readWSLHeader は、頭の行を読み、秘密の文字列が合えば元の相手の番地を返す。r は頭の行のあとの中身も読む
 func readWSLHeader(r *bufio.Reader, secret string) (netip.AddrPort, error) {
 	var line []byte
 	for {

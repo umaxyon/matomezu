@@ -42,7 +42,7 @@ export function recordIn(ctx: Records, subject: string, id: string): unknown | u
 const workroomOf = (ctx: Records, id: string) =>
   recordIn(ctx, WORKROOM_SUBJECT, id) as RecordOf<typeof WORKROOM_SUBJECT> | undefined
 
-// 書いた者を写す（byOf）アクションが読む物: 行う者が入っているワークルーム
+// 書いた者を写す（byOf）アクションが読む物: アクターが入っているワークルーム
 export const readsBy = (actor: Actor): RecordRead[] => {
   const id = workroomOfActor(actor)
   return id === NO_WORKROOM ? [] : [{ subject: WORKROOM_SUBJECT, id }]
@@ -55,7 +55,7 @@ export const workroomsOf = (ctx: Records): { id: string; name: string }[] =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
     .map(w => ({ id: w.id, name: w.name }))
 
-// 行った者を写す。入っているワークルームを確かめられない AI と、ペアリングしたホストは null（参加が確定していない AI は、参加を頼む役のほかのアクションを断られるので来ない）
+// アクターを写す。入っているワークルームを確かめられない AI と、ペアリングしたホストは null（参加が確定していない AI は、参加を頼む役のほかのアクションを断られるので来ない）
 export function byOf(actor: Actor, ctx: Records): By | null {
   if (isUser(actor)) return { kind: "user" }
   if (!isAI(actor)) return null
