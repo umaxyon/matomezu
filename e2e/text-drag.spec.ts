@@ -7,8 +7,9 @@ import { expect, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
 import { addBox, items } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
-import { countDrags, dragSelect, wordEnds } from "./helpers/text-drag"
+import { countDrags, dragSelect } from "./helpers/text-drag"
 import { openFirstBook } from "./helpers/url"
+import { wordEnds } from "./helpers/word-ends"
 
 const TEXT = "# 予定\n\n明日の会議を午後に移す話をしたい。\n\n[外へ](https://example.com/)\n"
 
