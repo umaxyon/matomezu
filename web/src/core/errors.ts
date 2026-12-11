@@ -200,6 +200,8 @@ export const ERRORS = {
   E338: "subject {subject}: boundRecords returned a record of the wrong shape",
   E339: "command {id}: choosesPage is written on a command called from a screen (only a command called from a stage is given a chosen page)",
   E340: "{kind} {id}: content returned {content}, which is not a shown thing (item needs page, the others take no page)",
+  E341: "plugin {plugin}: newPagePanes has {id}, which is not its own page type",
+  E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

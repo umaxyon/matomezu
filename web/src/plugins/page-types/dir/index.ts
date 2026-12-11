@@ -20,7 +20,7 @@ import {
   NODE_SELECT_ROOT,
   NODE_SETTINGS,
 } from "./commands"
-import { DIR, DIR_KEY_SCOPE, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
+import { DIR, DIR_KEY_SCOPE, DIR_PRESENTATION, NODE_SETTINGS_DIALOG } from "./dir"
 import {
   DIR_DRAFT,
   DIR_EDIT_CANCEL,
@@ -50,7 +50,7 @@ export const DIR_PLUGIN = defineBuiltin(
     enumValues: [ICON_FOLDER, ICON_BOOK, ICON_FILE, ICON_DIRECTORY, ICON_CLASS_DIAGRAM, ICON_HTML],
     presentations: [DIR_PRESENTATION],
     settings: [NOTES],
-    dialogs: [NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG],
+    dialogs: [NODE_SETTINGS_DIALOG],
     actions: [NODE_ADD, PATHS_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE, FOLDER_CLOSE, FOLDER_SORT],
     commands: [
       DIR_SETTINGS,
@@ -145,7 +145,6 @@ declare module "../../../core/catalog" {
     "@matomezu/dir:dir": typeof DIR_TOOLS
   }
   interface DialogTable {
-    "@matomezu/dir:page-new": typeof NEW_DIR_PAGE_DIALOG
     "@matomezu/dir:node-settings": typeof NODE_SETTINGS_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}

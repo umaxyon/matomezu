@@ -13,7 +13,6 @@ export const PAGE_MESSAGES = defineMessages({
   "Print rows": { en: "Print", ja: "印刷" },
   "New page": { en: "New page", ja: "新しいページ" },
   "New {type}": { en: "New {type}", ja: "新しい{type}" },
-  "Page name": { en: "Page name", ja: "ページの名前" },
   Name: { en: "Name", ja: "名前" },
   "Paper size": { en: "Paper size", ja: "紙のサイズ" },
   Create: { en: "Create", ja: "作成" },

@@ -40,6 +40,7 @@ import type { ShapeScene } from "../web/src/ui/connector"
 import type {
   DialogProps,
   ItemViewProps,
+  NewPagePaneProps,
   PageSettingsPaneProps,
   PresentationViewProps,
   SettingControlProps,
@@ -1199,6 +1200,7 @@ const returnsNoneFree: readonly true[] = [
   true satisfies DeepFree<ItemViewProps<unknown, unknown>>,
   true satisfies DeepFree<PresentationViewProps>,
   true satisfies DeepFree<PageSettingsPaneProps>,
+  true satisfies DeepFree<NewPagePaneProps>,
   true satisfies DeepFree<ShapeScene>,
   true satisfies DeepFree<PrintSheetProps>,
   true satisfies DeepFree<PrintMeasureProps>,
@@ -1221,6 +1223,7 @@ test("プラグイン API の関数とフックが返す値と、プラグイン
   expect([...given].sort()).toEqual([
     "DialogProps",
     "ItemViewProps",
+    "NewPagePaneProps",
     "PageSettingsPaneProps",
     "PresentationViewProps",
     "PrintMeasureProps",
