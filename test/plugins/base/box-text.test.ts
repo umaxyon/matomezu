@@ -1,4 +1,4 @@
-// 鳥の道具で四角で囲んだ字: 伝言の本文の書き始めにする引用と、値を拾う入力Form（password などは拾わない）
+// 鳥ツールで四角で囲んだ字: 伝言の本文の書き始めにする引用と、値を拾う入力Form（password などは拾わない）
 import { expect, test } from "bun:test"
 import { inputValueOf, quoteOf } from "../../../web/src/plugins/base/note/box-text"
 

@@ -50,7 +50,7 @@ export function Row(p: {
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const person = usePersonSender(m)
-  const anchor = useAnchorRef() // 行にアンカーを付ける（鳥の道具で押すと、伝言はその手紙に付く）
+  const anchor = useAnchorRef() // 行にアンカーを付ける（鳥ツールで押すと、伝言はその手紙に付く）
   return (
     <li
       ref={anchor(m.id, { subject: MAIL.id, id: m.id })}

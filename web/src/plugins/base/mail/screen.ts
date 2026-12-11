@@ -32,7 +32,7 @@ export const MAILBOX_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   maxOpen: 1,
   splitRow: BELOW_CALLER, // 開くと、呼んだスクリーンの下の行に出す
-  // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
+  // 選ぶ道具と鳥ツール（道具の切り替えは置かない。鳥ツールは右プレスメニューから選ぶ）
   tools: kit.name("select-bird"),
 })
 
