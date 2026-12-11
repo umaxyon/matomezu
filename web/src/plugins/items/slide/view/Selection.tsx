@@ -8,9 +8,9 @@ import type { STRETCH_BOTH, Stretch } from "../../../base"
 import { StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
+import { handlePointsOf, selectionRuleOf } from "../item-rules"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
-import { handlePointsOf, selectionRuleOf } from "../slide"
 import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
@@ -49,7 +49,8 @@ const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
 export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) {
   const { rect, rotation } = item
   const t = useMessages(kit)
-  const rule = selectionRuleOf(item.kind)
+  const catalog = useCoreCatalog()
+  const rule = selectionRuleOf(catalog, item.kind)
   return (
     <>
       <div
@@ -83,7 +84,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
         )}
       </div>
       <PointHandles item={item} />
-      {(item.rotates || showsGroupBar([item.kind])) && (
+      {(item.rotates || showsGroupBar(catalog, [item.kind])) && (
         <Bar item={item} gripRoom={item.rotates && rule.turnGrip ? turnGripRoom(item.rect, item.rotation, zoom) : 0} />
       )}
     </>
@@ -101,9 +102,10 @@ const TURN_GRIP_VARS = {
 function Bar({ item, gripRoom }: { item: SelectedItem; gripRoom: number }) {
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
+  const rule = selectionRuleOf(useCoreCatalog(), item.kind)
   return (
     <StandBar anchor={item.id} align="end" room={gripRoom} label={t("Change on slide")} data-bar>
-      {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
+      {!item.rotates ? null : rule.angle === "level" ? (
         <StandBarButton
           aria-label={t("Level")}
           title={t("Level")}
@@ -158,8 +160,12 @@ function AngleField({ item }: { item: SelectedItem }) {
 // 複数を選んでいるときに出す物: 選んだ物の全体を囲む点線の枠（縁を押してドラッグすれば、選んだ物を一緒に動かす）と、
 // そばに立つバー（全部に一度に効く見た目の入力Formと「揃える」。大きさ・回す・角度は出さない）
 export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: readonly StyleSubject[] }) {
+  const catalog = useCoreCatalog()
   const t = useMessages(kit)
-  const hasTools = showsGroupBar(subjects.map(s => s.item))
+  const hasTools = showsGroupBar(
+    catalog,
+    subjects.map(s => s.item),
+  )
   const aligns = useCommand(SLIDE_ALIGN_SELECTED.id).shown
   return (
     <>
