@@ -103,4 +103,17 @@ export const DRAWING_MESSAGES = defineMessages({
   "What do we do with the 2 late ones?": { en: "What do we do with the 2 late ones?", ja: "遅れの 2 件をどうしますか" },
   "Move Sato's to Tanaka": { en: "Move Sato's to Tanaka", ja: "佐藤さんの分を田中さんに移す" },
   "Ask them to wait just this week": { en: "Ask them to wait just this week", ja: "今週だけ先方に待ってもらう" },
+  "How classes relate": { en: "How classes relate", ja: "クラスの関係" },
+  "To show the classes of a program, what each holds and does, and how they relate": {
+    en: "To show the classes of a program, what each holds and does, and how they relate",
+    ja: "プログラムのクラスと、それぞれが持つ物・する事、クラスどうしの関係を見せるとき",
+  },
+  "1  places  *": { en: "1  places  *", ja: "1  注文する  *" },
+  "1  has  1..*": { en: "1  has  1..*", ja: "1  持つ  1..*" },
+  "pays with": { en: "pays with", ja: "支払う" },
+  "How tables link by keys": { en: "How tables link by keys", ja: "テーブルとキーのつながり" },
+  "To show the tables of a database, their columns and keys, and which tables point at which": {
+    en: "To show the tables of a database, their columns and keys, and which tables point at which",
+    ja: "データベースのテーブルと、その列とキー、どのテーブルがどれを指すかを見せるとき",
+  },
 })
