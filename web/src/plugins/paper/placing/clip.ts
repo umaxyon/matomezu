@@ -205,7 +205,7 @@ export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string
     const outside = [c.from, c.to].find(end => !inside.has(end))
     if (outside !== undefined) return declined(`line ${c.id} joins ${outside}, which is not among the pasted shapes`)
   }
-  const copy = renewedIds(page, { shapes: parsed, connectors }, newId)
+  const copy = renewedIds(catalog, page, { shapes: parsed, connectors }, newId)
   const box = boxOf(catalog, copy.shapes)
   const parent: ShapeParent = args.parent ?? PAGE_ITSELF // アクションの引数の null と無しは、ページそのもの
   if (!box) {

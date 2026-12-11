@@ -45,7 +45,7 @@ export const EXAMPLE_COPY = kit.defineAction({
     const copies = examplesWith(ctx.catalog, example).map(e => {
       const page = examplePage(ctx.catalog, e, ctx.lang)
       const { id: _id, ...content } = page
-      const renewed = e === example ? renewedIds(page, content, ctx.newId) : content
+      const renewed = e === example ? renewedIds(ctx.catalog, page, content, ctx.newId) : content
       const id = ctx.newId()
       const binder = ctx.catalog.pageTypes.get(e.type)?.grouping === "binder" ? ctx.newId() : undefined
       return { example: e, renewed, id, binder, folder: ctx.newId() }

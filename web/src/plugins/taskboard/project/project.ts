@@ -6,6 +6,7 @@
 import { z } from "zod"
 import { NO_RECORD, PALETTE, parsedRecord } from "../../../plugin-api"
 import { kit } from "../kit"
+import { NOTE_REQUESTS_READS, projectNoteRequests } from "./note-requests"
 
 export const PROJECT_NAME_MAX = 30
 export const LANE_NAME_MAX = 10
@@ -171,8 +172,14 @@ export const PROJECT = kit.defineSubject({
     storyPrefix: { type: "text", of: p => prefixKey(p.storyPrefix) },
     closed: { type: "number", of: p => (p.closed ? 1 : undefined) }, // 閉じていれば 1（開いていれば値なし）
   },
-  // 伝言などは、プロジェクトのレーンに付く（消したレーンの物は外れる）
-  annotations: { anchors: p => p.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])) },
+  // 伝言などは、プロジェクトのレーンと、プロジェクトそれ自身（タスクボードの頭の行のチケット追加のボタン）に付く（消したレーンの物は外れる）
+  annotations: { anchors: p => [p.id, ...p.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : []))] },
+  // プロジェクトへの伝言には、チケットを足す依頼アクションを添えられる（project/note-requests.ts）
+  noteRequests: (record, read) => {
+    const project = parsedRecord({ record: PROJECT_RECORD }, record)
+    return project === NO_RECORD ? [] : projectNoteRequests(project, read)
+  },
+  noteRequestsReads: NOTE_REQUESTS_READS,
   aiBrief: p => `${p.prefix} ${p.name}`,
   // 一覧はチケットプレフィクスの順に 100 件ずつ（閉じた物も溜まる。続きは before で取る）
   aiList: { order: { key: "prefix", dir: "asc" }, limit: 100 },

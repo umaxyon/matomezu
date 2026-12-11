@@ -28,6 +28,15 @@ export interface Ports {
   // 大きさ size の形の輪郭。あれば、つながる範囲を輪郭に合わせて縮める（base の outlinePortInset。
   // 平行四辺形の左右や星の下のように、四角の辺の真ん中が輪郭の外になる形）
   outline?(size: Size): Outline
+  // 大きさ size の形の、線の端がつながる点（形の左上から）。あれば、行（接点パート）でない端はこの点のどれかにだけつなぐ
+  points?(size: Size): readonly Point[]
+}
+
+// 接点パート: 線の端が指せる、形の中身の 1 つ（クラスの箱の行など）。形の上からの帯で、線はその左右のうち相手のいる側につながる
+export interface PortPart {
+  id: string // 中身の id（線の exitPart・enterPart が指す）
+  y: number // 帯の上（形の上から）
+  h: number // 帯の高さ
 }
 
 // ピクトを持つ形のピクト（形の定義の figureOf）
@@ -50,6 +59,8 @@ export interface PortArea extends Rect {
   ancestors?: readonly string[] // この形を中に持つ形の id（親から順に。つなぐものは、端の形の先祖を避けない）
   // ピクトを持つ形（定義の figureOf）の、ピクトのつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
   figure?: FigureArea
+  points?: Point[] // 線の端がつながる決まった点（紙の座標。つなぎ口の points）
+  parts?: PortPart[] // 接点パート（y は紙の座標。形の定義の partsOf）
 }
 
 // ピクトのつながる範囲: ピクトのつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -61,6 +72,8 @@ declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     ports?: Ports // つなぎ口（無ければ、四角のふち全体）
     portsOf?(item: D): Ports // 置いた形のデータで変わるつなぎ口（あれば ports より先に使う）
+    // 大きさ size に置いた形の、接点パート（線の端が指せる中身。上から順）。書いた形は、線の端を中身の左右につなげる
+    partsOf?(item: D, size: Size): readonly PortPart[]
     // 置いたアイテムの大きさ（w・h が無ければ、項目から決まる幅と高さ）。無ければ置いたときの w・h、それも無ければ size
     sizeOf?(item: D): Size
     // 求めた大きさ size を、項目に写した形（sizeOf の逆。大きさが項目から決まる形が、大きさを変えられるようにするとき書く。
@@ -204,10 +217,14 @@ export function portAreasOf(
     const item = items.get(id)
     const figure = item ? shapeFigureOf(catalog, item) : NO_FIGURE
     const ancestors = ancestorsOf(id)
+    const ports = item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined
+    const parts = item ? partsAt(catalog, item, r) : []
     // ピクトを持つ形は、つなぎ口（輪郭）をピクトに当て、枠はふち全体
     areas.set(id, {
-      ...portArea(r, item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined),
+      ...portArea(r, ports),
       ...(ancestors.length > 0 ? { ancestors } : {}),
+      ...(ports?.points ? { points: ports.points({ w: r.w, h: r.h }).map(p => ({ x: r.x + p.x, y: r.y + p.y })) } : {}),
+      ...(parts.length > 0 ? { parts } : {}),
       ...(figure !== NO_FIGURE
         ? {
             figure: portArea(figureAt(figure.rect, r), item ? portsOf(catalog, item) : undefined),
@@ -216,6 +233,13 @@ export function portAreasOf(
     })
   }
   return areas
+}
+
+// 四角 r（紙の座標）に置いた形 item の接点パート（y は紙の座標。形の定義の partsOf。書いていない形は無し）
+function partsAt(catalog: CoreCatalog, item: PlacedShape, r: Rect): PortPart[] {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.partsOf) return []
+  return def.partsOf(item as ShapeData, { w: r.w, h: r.h }).map(p => ({ ...p, y: r.y + p.y }))
 }
 
 // 四角 r（紙の座標）を、つなぎ口 ports で縮めたつながる範囲

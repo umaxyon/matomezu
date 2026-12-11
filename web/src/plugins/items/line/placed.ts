@@ -3,6 +3,7 @@ import { type ConnectorData, connectorsOf, type ItemPage, type PlacedOf, type Po
 import type { PortArea } from "../../base"
 import { kit } from "./kit"
 import type { LINE } from "./line"
+import { endAtOf } from "./part-ends"
 import { route } from "./route"
 
 export type PlacedLine = PlacedOf<typeof LINE.id>
@@ -74,6 +75,8 @@ export type LineLike = ConnectorData<{
   enterAt?: number
   exitOn?: EndOn
   enterOn?: EndOn
+  exitPart?: string
+  enterPart?: string
 }>
 export const BEND_MARGIN = 12 // 折れ線の途中の区間を、両端の形の辺から最低これだけ離す
 export const LINK_GAP = 32 // 線でつながった 2 つの形の間隔の下限（線と端の形が見えるように）
@@ -94,9 +97,21 @@ export function lineGaps(lines: readonly LineLike[], base: number): (a: string, 
   return (a, b) => gaps.get(pairKey(a, b)) ?? base
 }
 
-// 形 from から to へ、もう 1 本引けるか: 同じ向きには 1 本だけ（逆向きの線は別に引ける）。自分に戻る線は何本でも
-export function canConnect(lines: readonly LineLike[], from: string, to: string): boolean {
-  return from === to || !lines.some(l => l.from === from && l.to === to)
+// 線の端の組の鍵: 形と接点パート（行を指さない端は形の全体）の、始点と終点
+const endsKey = (from: string, to: string, exitPart?: string, enterPart?: string) =>
+  `${from}\n${exitPart ?? ""}\n${to}\n${enterPart ?? ""}`
+
+// 形 from から to へ、もう 1 本引けるか: 同じ端の組（形と接点パート）には 1 本だけ（逆向きの線は別に引ける。行が違えば同じ向きにも引ける）。
+// parts は引く線の接点パート。自分に戻る線は何本でも
+export function canConnect(
+  lines: readonly LineLike[],
+  from: string,
+  to: string,
+  parts: { exitPart?: string; enterPart?: string } = {},
+): boolean {
+  if (from === to) return true
+  const k = endsKey(from, to, parts.exitPart, parts.enterPart)
+  return !lines.some(l => endsKey(l.from, l.to, l.props.exitPart, l.props.enterPart) === k)
 }
 
 // 形が動いた・大きさが変わったあとの線: 手で直した途中の区間（via）が引けなくなったら消す（端の形が無くなった線は、土台が先に消す）。
@@ -110,7 +125,7 @@ export function tidyLines<L extends LineLike>(
     const a = lineEndAreaOf(rects, l, "from")
     const b = lineEndAreaOf(rects, l, "to")
     if (!a || !b) return []
-    const kept = withoutLostOn(l, rects)
+    const kept = withoutLostPart(withoutLostOn(l, rects), rects)
     if (kept !== l) return [kept]
     if (!l.props.via) return [l]
     const { exitAt, enterAt, via } = l.props
@@ -123,8 +138,8 @@ export function tidyLines<L extends LineLike>(
         via,
         obstacles: [],
         margin: BEND_MARGIN,
-        exitAt,
-        enterAt,
+        exitAt: endAtOf(a, kept.props.exitPart, exitAt ?? null, b),
+        enterAt: endAtOf(b, kept.props.enterPart, enterAt ?? null, a),
         aVertex: a.midpoints ?? false,
         bVertex: b.midpoints ?? false,
       }).fix.clearVia
@@ -151,6 +166,26 @@ function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, Port
   return { ...l, props }
 }
 
+// 形 id に無い接点パートを指す端（中身を消した・中身を持たない形につなぎ替えた）
+export function lostParts(l: LineLike, areas: ReadonlyMap<string, PortArea>): { exit: boolean; enter: boolean } {
+  const has = (id: string, part: string) => areas.get(id)?.parts?.some(p => p.id === part) ?? false
+  return {
+    exit: l.props.exitPart !== undefined && !has(l.from, l.props.exitPart),
+    enter: l.props.enterPart !== undefined && !has(l.to, l.props.enterPart),
+  }
+}
+
+// 指す中身が無くなった端の、接点パートを外す（その端は形そのものにつながる）。手で直した途中の区間も外す
+function withoutLostPart<L extends LineLike>(l: L, rects: ReadonlyMap<string, PortArea>): L {
+  const lost = lostParts(l, rects)
+  if (!lost.exit && !lost.enter) return l
+  const props = { ...l.props }
+  if (lost.exit) delete props.exitPart
+  if (lost.enter) delete props.enterPart
+  delete props.via
+  return { ...l, props }
+}
+
 // 形を並べ直したあとの線: 端の固定（exitAt・enterAt）と手で直した途中の区間（via）を外し、並べ直した位置での一番よい形で描かせる。
 // 外すものの無い線はそのまま返す
 export function unpinLines<L extends LineLike>(lines: readonly L[]): L[] {
@@ -166,13 +201,13 @@ export function unpinLines<L extends LineLike>(lines: readonly L[]): L[] {
   })
 }
 
-// 線の関係の決まり: 両端が同じページの、つなげる形（connectable）にあり、同じ向きの線が 2 本無い
+// 線の関係の決まり: 両端が同じページの、つなげる形（connectable）にあり、同じ端の組（形と接点パート）の線が 2 本無い
 export function linesHold(lines: readonly LineLike[], connectable: (id: string) => boolean): boolean {
   const pairs = new Set<string>()
   for (const l of lines) {
     if (!connectable(l.from) || !connectable(l.to)) return false
     if (l.from === l.to) continue
-    const k = `${l.from}\n${l.to}`
+    const k = endsKey(l.from, l.to, l.props.exitPart, l.props.enterPart)
     if (pairs.has(k)) return false
     pairs.add(k)
   }
