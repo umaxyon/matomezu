@@ -3,11 +3,19 @@ import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAP
 import { SYSTEM_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
-// ツールボックスに出す順: 内包ボックス・リスト・データ・シェイプ（シェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 内包ボックス・リスト・データ・字の入る形・シェイプ（形とシェイプはシェイプパネルに並ぶ）、線
 const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
   "@matomezu/data:shape-data",
+  "@matomezu/shape:shape-rounded",
+  "@matomezu/shape:shape-diamond",
+  "@matomezu/shape:shape-parallelogram",
+  "@matomezu/shape:shape-parallelogram-reversed",
+  "@matomezu/shape:shape-trapezoid",
+  "@matomezu/shape:shape-trapezoid-reversed",
+  "@matomezu/shape:shape-hexagon",
+  "@matomezu/shape:shape-circle",
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
   "@matomezu/scrap:shape-scrap-box",
   "@matomezu/line:connector-line",
