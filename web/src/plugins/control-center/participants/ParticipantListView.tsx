@@ -1,7 +1,7 @@
 // 左の列のワークルーム/参加者の一覧。管理者の行は高く、頭に王冠。管理者の行（空室も）の名前の右に、管理者のブックを開くボタン（絵はワークルームのノートのページのタイプの物。クリックで「開く／分割で開く」、ダブルクリックで全画面）。空室の行は空の丸と（空室）、準備中は鳥を薄くして（準備中）。
 // 名前の横に、承認待ちの吹き出しと、そのワークルームから届いた答えを待つ郵便の封筒を並べる。名前の下は、参加済みと空室ではスロット workroom-row-line に置かれたウィジェットが出す（今のタスクなど。空室かも渡す）。行を選ぶボタンは行の全体に敷き、
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
-// 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
+// 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の上限の 9 割以上で赤。量が分からなければ出さない）。
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useMemo, useRef, useState } from "react"
 import type { PageTypeId } from "../../../plugin-api"
@@ -51,7 +51,7 @@ export function ParticipantListView() {
   const rows = held ? orderHeld(ordered, held) : ordered
   const hold = () => setHeld(h => h ?? ordered.map(r => r.room.id))
   const { register } = useRowSlide(rows.map(r => r.room.id))
-  // 行には、動かす印と、ワークルームのアンカー（鳥の道具で押すと、伝言はそのワークルームに付く）を付ける。行ごとに同じ関数を返す
+  // 行には、動かす印と、ワークルームのアンカー（鳥ツールで押すと、伝言はそのワークルームに付く）を付ける。行ごとに同じ関数を返す
   const anchor = useAnchorRef()
   const slideRef = useRef(register)
   slideRef.current = register
@@ -185,7 +185,7 @@ function AdminBookButton({ book }: { book: string }) {
   )
 }
 
-// 会話の今のコンテキストの量の、行幅の細い棒と数（量が分からなければ何も出さない）。物差しは利用者の設定で選んだ物
+// 会話の今のコンテキストの量の、行幅の細い棒と数（量が分からなければ何も出さない）。上限は利用者の設定で選んだ物
 function ContextGaugeView({ use }: { use: WorkroomRow["contextUse"] }) {
   const t = useMessages(kit)
   const gauge = useContextGauge(use)

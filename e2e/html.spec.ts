@@ -1,5 +1,5 @@
 // HTML のページ: AI の HTML を紙の幅の枠に描き、中身に合わせて下へ伸びる。スクリプトは動かず、外から物を読み込まない。
-// リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥の道具で字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
+// リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥ツールで字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
 // 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで右プレスメニューが出る。
 // 紙は置かないが、スクロールする所（base/scroll-surface）で、ミニマップと拡大縮小が使える
 import { testBook, testPage } from "../test/lineup"
@@ -120,7 +120,7 @@ test("#… のリンクは文書の中へスクロールし、外のリンクは
   expect((await opened).url()).toBe("https://example.com/")
 })
 
-test("鳥の道具で字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", { tag: "@chromium" }, async ({
+test("鳥ツールで字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", { tag: "@chromium" }, async ({
   page,
 }) => {
   const ai = await joinedAiAuth()
@@ -155,10 +155,10 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
     .toBe(1)
 })
 
-test("鳥の道具で字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", { tag: "@chromium" }, async ({
+test("鳥ツールで字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", { tag: "@chromium" }, async ({
   page,
 }) => {
-  await joinedAiAuth() // 鳥の道具は、参加した AI がいるときに選べる
+  await joinedAiAuth() // 鳥ツールは、参加した AI がいるときに選べる
   await openFirstBook(page)
   await expect(frameOf(page).getByText("午後")).toBeVisible()
   await switchTool(page, "@matomezu/base:bird")

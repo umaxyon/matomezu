@@ -7,7 +7,7 @@ import { NO_STAGE } from "../core/stage"
 
 declare const ARGS: unique symbol
 
-// A は開くときに渡す値の型（値を持たない印。渡さないダイアログは undefined）。title はダイアログの種類の名前（開くときの値に依らない。鳥の道具の画面レコードの題名など）
+// A は開くときに渡す値の型（値を持たない印。渡さないダイアログは undefined）。title はダイアログの種類の名前（開くときの値に依らない。鳥ツールの画面レコードの題名など）
 export interface DialogDef<A = undefined, Tt extends string = MessageKey> extends DialogExtras<A> {
   id: string
   title: Tt

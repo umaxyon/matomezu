@@ -260,7 +260,7 @@ test("画面の問い（openedAnswer。所で問う）は、行う前の問い�
     [base("page-remove"), { page: "s2" }, { page: "s2" }],
     [base("page-move"), { page: "s3", index: 0 }, { entries: ["s3"] }],
     [base("binder-update"), { binder: "n1", orientation: "portrait" }, { entries: ["n1"] }],
-    // 何にも問わない所は、行う者だけで決まる
+    // 何にも問わない所は、アクターだけで決まる
     [base("page-remove"), { page: "nothing" }, { page: "nothing" }],
     // ブックにだけ行えるアクションは、使えない
     [base("book-update"), { title: "名前" }, {}],
