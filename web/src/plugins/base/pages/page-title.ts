@@ -12,7 +12,7 @@ declare module "../../../core/catalog" {
   }
 }
 
-// タイプ type のページに、行った者 actor が付ける名前 title の断り（受けるなら undefined）
+// タイプ type のページに、アクター actor が付ける名前 title の断り（受けるなら undefined）
 export function titleDeclined(
   catalog: CoreCatalog,
   actor: Actor,

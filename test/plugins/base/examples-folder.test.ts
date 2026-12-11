@@ -12,7 +12,7 @@ import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
-import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
+import { libraryShownFrom } from "../../../web/src/plugins/base/library/shown-rows"
 import {
   LIBRARY_FOLDER,
   LIBRARY_LIST_KEPT,
@@ -43,7 +43,7 @@ function setup() {
   const folder = Object.values(state.getState().folders).find(
     f => "systemFolder" in f && f.systemFolder === EXAMPLES_FOLDER.id,
   )!.id
-  const shown = () => libraryShownOf(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, state.getState(), NAMING))
+  const shown = () => libraryShownFrom(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, state.getState(), NAMING))
   return { store, folder, shown }
 }
 

@@ -1,7 +1,7 @@
 // フローチャートのアクションとコマンドとダイアログ: ページの形を流れに沿って並べ直す（自動で整列。確かめてから行う）。
 // 開始の形・分岐の形は、タイプが選んだアイテムの中から決めたもの（flowchart.ts の START_ITEMS・BRANCH_ITEMS）。並べ方は align.ts の alignFlow で、流れの向きが右へなら縦と横を入れ替えて使う。
-// 線でつながった形のまとまり（チャート）ごとに並べ、線を含めた広さで左右に並べて、紙の幅を超えたら折り返す。
-// 並べ直したら線の端の固定と手直しを外す（つなぐものの定義の unpin）。紙に収まらなければ間隔を詰めて試し、それでも収まらなければ断る（可変ページは、下へ段を重ね、広いチャートは右へはみ出して印刷区画を増やすので断らない）
+// 線でつながった形のまとまりごとに並べ、線を含めた広さで左右に並べて、紙の幅を超えたら折り返す。
+// 並べ直したら線の端の固定と手直しを外す（つなぐものの定義の unpin）。紙に収まらなければ間隔を詰めて試し、それでも収まらなければ断る（可変ページは、下へ段を重ね、広いまとまりは右へはみ出して印刷区画を増やすので断らない）
 import { z } from "zod"
 import {
   type CoreCatalog,
@@ -43,8 +43,8 @@ export const ALIGN_MARGIN = 16
 // 流れの向き dir の四角を、下へのときの四角にする（右へなら縦と横を入れ替える。同じ関数で戻せる）
 const turn = (r: Rect, dir: FlowDirection): Rect => (dir === "down" ? r : { x: r.y, y: r.x, w: r.h, h: r.w })
 
-// 線でつながった形のまとまり（チャート）に分ける。並びは、入る線の無い開始の形を持つものが先、次に入る線の無い形を持つもの、
-// 同じならページで先に置いた形を持つものが先。チャートの中の形はページの順
+// 線でつながった形のまとまりに分ける。並びは、入る線の無い開始の形を持つものが先、次に入る線の無い形を持つもの、
+// 同じならページで先に置いた形を持つものが先。まとまりの中の形はページの順
 function chartsOf(page: ItemPage, ids: readonly string[]): string[][] {
   const links = connectorsOf(page).filter(c => ids.includes(c.from) && ids.includes(c.to))
   const root = new Map(ids.map(id => [id, id]))
@@ -63,10 +63,10 @@ function chartsOf(page: ItemPage, ids: readonly string[]): string[][] {
 }
 
 // ページの形を流れに沿って並べ直した形の四角（形ごと）。紙に収まらなければ null。
-// 線でつながった形のまとまり（チャート）ごとに並べ、線を含めた外枠（base の extentOf）で測って、流れと交わる向き（下へなら横）に間隔を空けて並べる。
-// 紙からはみ出すなら折り返して次の段へ。段の中のチャートは流れの始まりの側（下へなら上）をそろえ、段全体を紙の真ん中に置く。
+// 線でつながった形のまとまりごとに並べ、線を含めた外枠（base の extentOf）で測って、流れと交わる向き（下へなら横）に間隔を空けて並べる。
+// 紙からはみ出すなら折り返して次の段へ。段の中のまとまりは流れの始まりの側（下へなら上）をそろえ、段全体を紙の真ん中に置く。
 // setting はそのページで効いている設定の値（線の通り方を測るのに使う）。grows（可変ページ）なら、折り返しと真ん中は紙 1 枚（印刷区画 1 つ）で決め、
-// 段は下へいくらでも重ね、紙の幅より広いチャートは紙の端から置く（印刷区画が増える）
+// 段は下へいくらでも重ね、紙の幅より広いまとまりは紙の端から置く（印刷区画が増える）
 function alignedRects(
   catalog: CoreCatalog,
   page: ItemPage,
@@ -90,7 +90,7 @@ function alignedRects(
   const room = turn({ x: 0, y: 0, ...paper }, dir)
   const width = room.w - ALIGN_MARGIN * 2
   for (const gap of GAPS) {
-    // チャートごとの並べた形（流れが下へのときの四角）と、線を含めた外枠
+    // まとまりごとの並べた形（流れが下へのときの四角）と、線を含めた外枠
     const laid = charts.map(ids => {
       const members = new Set(ids)
       const connectors = connectorsOf(page).filter(c => members.has(c.from) && members.has(c.to))
@@ -105,7 +105,7 @@ function alignedRects(
           return [id, { ...(at.get(id) ?? { x: 0, y: 0 }), w: i.w, h: i.h }]
         }),
       )
-      // そのチャートの形と線だけを並べた位置に置いたページで測る
+      // そのまとまりの形と線だけを並べた位置に置いたページで測る
       const real = new Map([...placed].map(([id, r]) => [id, turn(r, dir)]))
       const alone = unpinPage(catalog, {
         ...page,

@@ -6,7 +6,7 @@ import { userPerform } from "./ai"
 import { storedBooks } from "./stored"
 
 // チャートの編集のダイアログ
-export const dataDialog = (page: Page): Locator => page.getByRole("dialog", { name: "データの編集" })
+export const dataDialog = (page: Page): Locator => page.getByRole("dialog", { name: "チャートの編集" })
 
 // データセットのページを開いた窓（格子と、上の帯の列の設定・インポートは、窓に 1 つ）
 export const datasetSheet = (page: Page): Locator => page.locator("body")

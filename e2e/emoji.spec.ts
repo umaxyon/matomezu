@@ -29,7 +29,7 @@ test("リストの行のキャプションと本文の絵文字は Noto の絵�
 
 test("グラフの項目の名前の絵文字は、透明に残した字の所に 1em の絵を重ねる", async ({ page }) => {
   await openFirstBook(page)
-  await pickFooterMenuTool(page, "データ")
+  await pickFooterMenuTool(page, "チャート")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
   const data = items(page).filter({ has: page.locator("[data-empty]") })

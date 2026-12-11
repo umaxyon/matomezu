@@ -71,7 +71,7 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   atStart: true,
   wideSearchToggle: true,
-  // 選ぶ道具と鳥の道具（チケットカード・郵便箱の行などに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）。
+  // 選ぶ道具と鳥ツール（チケットカード・郵便箱の行などに鳥ツールで伝言を付ける。伝言はその物のレコードに付く）。
   // どの画面を出していても道具を使い、使えるかはコントロールセンターで問う。道具の切り替えを出すのはプロジェクトの画面の間だけで、
   // ほかの画面では右プレスメニューから選ぶ（UserPanel.tsx）
   tools: "@matomezu/base:select-bird",

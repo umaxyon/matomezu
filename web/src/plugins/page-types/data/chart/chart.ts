@@ -13,16 +13,16 @@ import { drawnAxesDiff } from "./axes"
 import { NO_TABLE, tableIn } from "./table-in"
 
 // 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
-export const DATA_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const
-export type DataViewKind = (typeof DATA_VIEWS)[number]
+export const CHART_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const
+export type ChartViewKind = (typeof CHART_VIEWS)[number]
 // 見た目の名前（文言の鍵。ダイアログの選択肢と、グラフの読み上げ）
-export const DATA_VIEW_TITLES = {
+export const CHART_VIEW_TITLES = {
   table: "Table",
   bar: "Bar chart",
   line: "Line chart",
   pie: "Pie chart",
   scatter: "Scatter chart",
-} as const satisfies Record<DataViewKind, string>
+} as const satisfies Record<ChartViewKind, string>
 
 // 棒と折れ線を重ねるときの、系列ごとの描き方
 const SERIES_CHARTS = ["bar", "line"] as const
@@ -45,7 +45,7 @@ const SORTS = ["none", "desc", "asc"] as const
 // 文字の領域（キャプションと本文）の置き場所: グラフや表の上（top）・下（bottom）・出さない（none）
 export const TEXT_ATS = ["top", "bottom", "none"] as const
 
-export const DataPropsSchema = z.strictObject({
+export const ChartPropsSchema = z.strictObject({
   dataset: idRef(z.string().min(1))
     .optional()
     .describe(
@@ -65,9 +65,9 @@ export const DataPropsSchema = z.strictObject({
     .describe(
       "Width in pixels of the column the body wraps in, as in a box: never narrower than the caption; without it, the body fills the item's inside",
     ),
-  theme: z.string().min(1).optional(), // データに当てるテーマの id（無ければページのテーマ）
+  theme: z.string().min(1).optional(), // チャートに当てるテーマの id（無ければページのテーマ）
   view: z
-    .enum(DATA_VIEWS)
+    .enum(CHART_VIEWS)
     .default("table")
     .describe(
       "How the table is shown: table, bar, line, pie or scatter. Choosing a chart picks default axes when none are chosen: x the first column and series the first other number column (scatter: the first two number columns)",
@@ -123,21 +123,21 @@ export const DataPropsSchema = z.strictObject({
       "Size in pixels of the category label area: its height under a vertical chart, its width beside horizontal bars. Without it, the area fits one line (tilted labels: up to 40% of the height) or, beside horizontal bars, the widest label up to 35% of the width",
     ),
 })
-export type DataProps = z.infer<typeof DataPropsSchema>
+export type ChartProps = z.infer<typeof ChartPropsSchema>
 // 編集のダイアログで書き換える、文字の領域の項目
-export type DataTextDraft = Pick<DataProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
+export type ChartTextDraft = Pick<ChartProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
 
-// 編集のダイアログ。開いたステージのブックの、ページ page のデータ item の表を書き換える
-export const DATA_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+// 編集のダイアログ。開いたステージのブックの、ページ page のチャート item の表を書き換える
+export const CHART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "data-edit",
-  title: "Edit data",
+  title: "Edit chart",
   content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 
 // 置いたときの大きさと、一番小さい大きさ
-export const DATA_SIZE = { w: 160, h: 96 } as const
-export const DATA_MIN = { w: 120, h: 80 } as const
+export const CHART_SIZE = { w: 160, h: 96 } as const
+export const CHART_MIN = { w: 120, h: 80 } as const
 
 // 系列の色の既定（明るい地と暗い地で別の値）
 const SERIES_COLORS = [
@@ -151,8 +151,8 @@ const SERIES_COLORS = [
   { light: "#e34948", dark: "#e66767" },
 ] as const
 
-// データのテーマキー（プラグインが持ち、アイテムは自分のテーマキーを持たない）
-export const DATA_TOKENS = [
+// チャートのテーマキー（プラグインが持ち、アイテムは自分のテーマキーを持たない）
+export const CHART_TOKENS = [
   {
     id: kit.name("data-fill"),
     fallback: "fill",
@@ -228,18 +228,18 @@ export const DATA_TOKENS = [
   { id: kit.name("data-motion-pie"), value: "sweep", shades: "one" }, // sweep・pop・fade・none
 ] as const
 
-export const DATA = kit.defineShape({
+export const CHART = kit.defineShape({
   id: "shape-data",
   kind: "shape",
   version: 2,
-  title: "Data",
+  title: "Chart",
   capabilities: ["connectable", "resizable"],
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   captionWidth: data => captionWidthOf(data.props.caption),
   // 文字が全部は出ない所と、全部を出すのに要る大きさ（areas.ts）
   truncatedOf: (data, size) => dataTruncated(data.props, size),
-  // AI に見せる描いた色（DataItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
+  // AI に見せる描いた色（ChartItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
   aiPaint: {
     roles: { fill: "var(--data-fill)", text: "var(--data-text)", line: "var(--data-line)" },
     vars: (data, used) =>
@@ -253,10 +253,10 @@ export const DATA = kit.defineShape({
     return table === NO_TABLE ? undefined : drawnAxesDiff(data.props, table)
   },
   toolbox: true,
-  props: DataPropsSchema,
-  size: DATA_SIZE,
-  min: DATA_MIN,
-  dialogs: { edit: DATA_EDIT_DIALOG.id },
+  props: ChartPropsSchema,
+  size: CHART_SIZE,
+  min: CHART_MIN,
+  dialogs: { edit: CHART_EDIT_DIALOG.id },
   drawsFrom: data => (data.props.dataset === undefined ? [] : [data.props.dataset]),
   // 探すのは、キャプションと本文（置いた並びの項目を替えるアクションで替える）。表の列の名前とセルは、データセットのページで当たる
   search: {

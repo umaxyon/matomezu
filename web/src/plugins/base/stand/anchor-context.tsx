@@ -97,7 +97,7 @@ function useDrawnAnchors(): Anchors | undefined {
 
 // 行の並びのような、アンカーを付けた物をスクロールで見せる要素に付ける ref。その要素を Revealable として名乗り、
 // 頼まれた id のアンカーの物を、その要素のスクロールで見える所へ動かす（中の物のスタンドは、見える所の外では隠れ、四角で囲んでも拾わない）。
-// region を渡すと、その要素は region の名前の画面区画も名乗る（鳥の道具で囲んだ所が中身と一緒にスクロールする。名前は kit.name で頭を付け、版をまたいで変えない）
+// region を渡すと、その要素は region の名前の画面区画も名乗る（鳥ツールで囲んだ所が中身と一緒にスクロールする。名前は kit.name で頭を付け、版をまたいで変えない）
 export function useAnchorsScroll(region?: string): (el: Element | null) => (() => void) | undefined {
   const box = useRef<Element | null>(null)
   const anchors = useDrawnAnchors()

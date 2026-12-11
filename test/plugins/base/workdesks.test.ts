@@ -12,7 +12,7 @@ import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { NO_SHOWN_ROWS } from "../../../web/src/plugins/base/library/shown-row-defs"
 import {
-  libraryShownOf,
+  libraryShownFrom,
   libraryShownWithoutDesks,
   NOTHING_SHOWN,
 } from "../../../web/src/plugins/base/library/shown-rows"
@@ -122,25 +122,25 @@ test("管理者のブックは、映す作業机が無ければ（管理者を�
   const library = adminLibrary()
   const naming = namingOf(CORE_CATALOG, {})
   const under = (admin?: string) =>
-    rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records(admin)), NO_SHOWN_ROWS)).map(r => r.id)
+    rowsIn(library, "wr", naming, libraryShownFrom(CORE_CATALOG, desks(records(admin)), NO_SHOWN_ROWS)).map(r => r.id)
   expect(under()).toEqual([deskRowId("r2"), deskRowId("r3"), deskRowId("r1"), "ab"])
   expect(under("r4")).toContain("ab")
   // 管理者の作業机が在れば、その下に映し、直下には出さない
   expect(under("r1")).not.toContain("ab")
-  expect(pathTo(library.folders, "ab", libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS))).toEqual([
+  expect(pathTo(library.folders, "ab", libraryShownFrom(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS))).toEqual([
     HOME_ID,
     "wr",
     "ab",
   ])
   // 直下の管理者のブックの行だけが、管理者のブックの行の印を持つ
-  const rows = rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS))
+  const rows = rowsIn(library, "wr", naming, libraryShownFrom(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS))
   expect(rows.map(r => r.adminBook === true)).toEqual([false, false, false, true])
 })
 
 test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（作業机の下の行を開いたまま置かなくなると、その作業机の行へ移る）", () => {
   const library = adminLibrary()
-  const none = libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS)
-  const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")), NO_SHOWN_ROWS)
+  const none = libraryShownFrom(CORE_CATALOG, desks(records()), NO_SHOWN_ROWS)
+  const r1 = libraryShownFrom(CORE_CATALOG, desks(records("r1")), NO_SHOWN_ROWS)
   expect(openedFolderOf(library.folders, "ab", r1)).toEqual(deskBookRowId("r1", "admin"))
   expect(openedFolderOf(library.folders, "ab", none)).toEqual("ab")
   const atDesk = openedFolderOf(library.folders, deskBookRowId("r1", "admin"), none)

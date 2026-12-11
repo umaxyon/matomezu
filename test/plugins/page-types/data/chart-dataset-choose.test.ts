@@ -5,7 +5,7 @@ import { expect, test } from "bun:test"
 import { NO_PAGE } from "../../../../web/src/core/book"
 import { recentBookScreen } from "../../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../../web/src/plugins/base/library"
-import { DATA } from "../../../../web/src/plugins/page-types/data/chart/data"
+import { CHART } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import { DATASET, DATASETS } from "../../../../web/src/plugins/page-types/data/dataset"
 import { settleIn, sizedStore } from "../../../support"
 
@@ -23,7 +23,7 @@ function setup({ settled = true } = {}) {
   const folders = () => state.getState().folders
   const datasets = Object.values(folders()).find(f => f.folderRole === "folder" && f.systemFolder === DATASETS.id)
     ?.id as string
-  const placed = perform("@matomezu/paper:item-place", { item: DATA.id, at: { x: 100, y: 100 } }, { page: "p1" })
+  const placed = perform("@matomezu/paper:item-place", { item: CHART.id, at: { x: 100, y: 100 } }, { page: "p1" })
   const chart = (placed.result as { item: string }).item
   const made = (title: string) => {
     const done = perform("@matomezu/base:page-create", { type: DATASET.id, folder: datasets, title })

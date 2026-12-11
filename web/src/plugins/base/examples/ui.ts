@@ -8,6 +8,6 @@ import { EXAMPLES_FOLDER } from "./examples-folder"
 export const EXAMPLES_FOLDER_VIEW = defineSystemFolderView({
   id: kit.name("examples-view"),
   folder: EXAMPLES_FOLDER.id,
-  opens: [SHEET_LAYERS], // 縮図と大きく出す作例（ScrapSheet）が、ページの中身のレイヤーを描く
+  opens: [SHEET_LAYERS], // サムネイルと大きく出す作例（ScrapSheet）が、ページの中身のレイヤーを描く
   view: ExamplesView,
 })
