@@ -1,31 +1,15 @@
 // 書庫の画面のコマンド（矢印キー）: ツリーで上・下の行へ移る・中を出す・しまう・持つフォルダの行へ移る、中身の一覧で前・次の行か上・下の段の行を選ぶ。
-// 行へ移る goTo は、ツリーの行を押したときと同じ決めで、開く・選ぶのコマンドも使う
 // キーとキーの範囲は library/keys.ts
 
-import { NO_STATE } from "../../../core/def/plugin-state"
-import { type CommandActions, type ScreenCommandContext, unreadableItemsIn } from "../../../store/commands/def"
+import { type ScreenCommandContext, unreadableItemsIn } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { contentIdsOf } from "./library-rows"
-import { contentsIn, openedIn, pickedIn, shownIn, stopListing } from "./screen-reads"
+import { contentsIn, openedIn, pickedIn, shownIn } from "./screen-reads"
 import { unreadableShownIn } from "./show-unreadable"
 import { libraryShownReadsOf } from "./shown-rows"
-import { LIBRARY_COLUMNS, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_UNFOLDED } from "./state"
-import { arrivedAt, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
-
-// ツリーの行 row へ移る（開くフォルダ・選ぶ行・中を出すフォルダは、ビューが行を押したときと同じに決める）。フォルダの中へ入るなら、検索をやめる（中身の一覧にその中身を出す）
-export function goTo(
-  ctx: ScreenCommandContext,
-  a: CommandActions,
-  row: Pick<TreeRow, "id" | "holder" | "holds"> | undefined,
-): void {
-  if (!row) return
-  const now = ctx.pluginState(LIBRARY_UNFOLDED)
-  const next = arrivedAt(ctx.folders, row, now, shownIn(ctx))
-  if (next.folder !== openedIn(ctx)) a.updatePluginState(LIBRARY_FOLDER, () => next.folder)
-  a.updatePluginState(LIBRARY_PICKED, () => (next.picked === undefined ? NO_STATE : next.picked))
-  if (next.unfolded !== now) a.updatePluginState(LIBRARY_UNFOLDED, () => next.unfolded)
-  if (row.holds) stopListing(ctx, a)
-}
+import { LIBRARY_COLUMNS, LIBRARY_PICKED, LIBRARY_UNFOLDED } from "./state"
+import { treeCurrentOf, treeRowsOf } from "./tree"
+import { goTo } from "./tree-goto"
 
 // 呼ばれた場所の書庫の画面のツリー: 出ている行 rows と、今いる行の位置 i（出ていなければ -1）と、中を出しているフォルダ unfolded
 function treeAt(ctx: ScreenCommandContext) {

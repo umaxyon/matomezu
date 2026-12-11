@@ -1,5 +1,5 @@
 // 書庫の画面のコマンドが、呼ばれた場所の書庫の画面（ctx）から読む値: 開いているフォルダ・選んでいる行・コマンドが扱う行（受け取った物か、選んでいる物か、ツリーで今いる行）と、
-// 行ごとの扱い（名前を変える・ゴミ箱に入れる・消す・開く・選ぶ）の決め方。コマンドのファイル（open-commands・entry-commands・tree-arrows）が読む
+// 行ごとの扱い（名前を変える・ゴミ箱に入れる・消す・開く・選ぶ）の決め方。コマンドのファイル（open-commands・entry-commands・tree-arrows・tree-goto）が読む
 
 import { NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
