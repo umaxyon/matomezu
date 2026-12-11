@@ -105,7 +105,7 @@ export interface ParticipantLive {
   readonly branch?: string
   readonly wake?: LiveWake
   readonly contextUse?: ContextUse
-  readonly refreshable?: true
+  readonly refreshModes?: readonly string[] // 名乗ったリフレッシュリクエストのやり方（知らない値もそのまま持つ。読む側が知っている物だけ使う）
   readonly pendingUpdate?: "restart"
   readonly stalled?: true
   readonly waitingWakes?: number

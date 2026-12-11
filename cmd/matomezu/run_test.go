@@ -38,7 +38,7 @@ func TestCodexRunEvents(t *testing.T) {
 		"PermissionRequest": ptyrun.EventAsk,
 		"Stop":              ptyrun.EventIdle,
 		"Interrupt":         ptyrun.EventIdle,
-		"PostCompact":       ptyrun.EventOther,
+		"PostCompact":       ptyrun.EventCompacted,
 	}
 	for name, want := range cases {
 		if got := ptyrun.Event(codexprogram.RunEvent(name)); got != want {

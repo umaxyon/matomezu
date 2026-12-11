@@ -2,7 +2,7 @@
 import type { Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
 import type { Badges } from "./badges"
-import { type ChartProps, type ChartViewKind, MAX_SERIES, type Series } from "./chart"
+import { type ChartProps, type ChartViewKind, defaultChart, MAX_SERIES, type Series, type SeriesChart } from "./chart"
 
 // 系列の、列のほかの項目（描き方・数字のカードの単位と差）
 type SeriesLook = Omit<Series, "column">
@@ -143,6 +143,13 @@ export function toggleValue(a: AxesDraft, col: number): AxesDraft {
     }
   if (a.values.length >= MAX_SERIES) return a
   return { ...a, values: [...a.values, col] }
+}
+
+// 値の列 col の描き方を chart にする。見た目の既定と同じなら描き方を持たず、見た目に従わせる（見た目を変えると付いて変わる）
+export function chooseChart(a: AxesDraft, col: number, chart: SeriesChart): AxesDraft {
+  const { chart: _, ...rest } = a.looks[col] ?? {}
+  const look = chart === defaultChart(a.view) ? rest : { ...rest, chart }
+  return { ...a, looks: { ...a.looks, [col]: look } }
 }
 
 // 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す

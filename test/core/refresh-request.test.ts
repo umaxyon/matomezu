@@ -17,7 +17,7 @@ const ASK = defineAction({
   target: "library",
   permissionScope: "unknown",
   args: z.strictObject({}),
-  run: library => ({ next: library, result: {}, refreshRequest: { text: "read it" } }),
+  run: library => ({ next: library, result: {}, refreshRequest: { mode: "clear", text: "read it" } }),
 })
 const center = CORE_CATALOG.controlCenters.get(BUILTIN_CONTROL_CENTER)!
 const catalog = buildCoreCatalog({
@@ -41,7 +41,7 @@ const bulk = (actor: typeof AI, steps: BulkAction[]) =>
   })
 
 test("ワークルームに入っている AI なら、リフレッシュリクエストをバルクの結果に載せる", () => {
-  expect(bulk(AI, [step])).toMatchObject({ ok: true, refreshRequest: { text: "read it" } })
+  expect(bulk(AI, [step])).toMatchObject({ ok: true, refreshRequest: { mode: "clear", text: "read it" } })
 })
 
 test("利用者が行えば断る（ワークルームに入っていない AI は、アクションそのものを行えない）", () => {

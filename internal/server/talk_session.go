@@ -318,8 +318,10 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Prompt     string   `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
-		// Refreshable は、AI のプログラムが会話を空にできると名乗った（その部品がリフレッシュリクエストを受けて空にする。refresh.go）
-		Refreshable bool `json:"refreshable"`
+		// RefreshModes は、AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（その部品が受けて、会話のクリアか会話のコンパクトをする。refresh.go）。
+		// Refreshable は、それを名乗らない古い部品が、会話のクリアができると名乗った印
+		RefreshModes []string `json:"refreshModes"`
+		Refreshable  bool     `json:"refreshable"`
 		// PendingUpdate は、会話が読み込んだ AI ごとの部品が古いときの直し方（reload か restart。古くなければ無い）、Installed は今入っている部品の印（client_update.go）
 		PendingUpdate string `json:"pendingUpdate"`
 		Installed     string `json:"installed"`
@@ -361,8 +363,12 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if req.Refreshable && len(req.Candidates) == 0 {
-		if err := o.Hub.NoteRefreshable(req.SessionID); err != nil {
+	if len(req.Candidates) == 0 {
+		modes := req.RefreshModes
+		if len(modes) == 0 && req.Refreshable {
+			modes = []string{aiwire.RefreshClear}
+		}
+		if err := o.Hub.NoteRefreshModes(req.SessionID, modes); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
