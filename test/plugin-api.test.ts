@@ -192,6 +192,7 @@ test("matomezu が出す名前", () => {
     "SHOWN_KINDS",
     "SOFT_BREAK",
     "SPOTS_FIT",
+    "STAND_GAP",
     "STRETCH_BOTH",
     "ScrapSchema",
     "TEXT_LOOK",

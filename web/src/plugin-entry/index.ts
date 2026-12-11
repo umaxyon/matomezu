@@ -347,6 +347,7 @@ export {
   type SheetReply,
   SOFT_BREAK,
   SPOTS_FIT,
+  STAND_GAP,
   STRETCH_BOTH,
   scrapAreaRange,
   scrapScaleFits,
