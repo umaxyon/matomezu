@@ -82,7 +82,7 @@ type Engine struct {
 	talk          func() string
 	metaRow       func(string) string
 	join          func() string
-	coreNames     func() string
+	joinArgNames  func() string
 	end           func() string
 	hosts         func() string
 	unattended    func() string
@@ -306,7 +306,7 @@ func New() (*Engine, error) {
 		{"matomezuTalkActions", &e.talk},
 		{"matomezuPageMetaRow", &e.metaRow},
 		{"matomezuJoinActions", &e.join},
-		{"matomezuCoreNames", &e.coreNames},
+		{"matomezuJoinArgNames", &e.joinArgNames},
 		{"matomezuEndActions", &e.end},
 		{"matomezuHostActions", &e.hosts},
 		{"matomezuUnattendedReceivers", &e.unattended},

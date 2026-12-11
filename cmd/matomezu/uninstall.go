@@ -80,7 +80,7 @@ func (u uninstaller) uninstall(force bool) error {
 func leftPlugins() []string {
 	var left []string
 	for _, c := range aiClients {
-		executable, err := findProgram(c.remove[0][0])
+		executable, err := findProgram(c.command())
 		if err != nil {
 			continue
 		}
