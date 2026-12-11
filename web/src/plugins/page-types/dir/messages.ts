@@ -53,6 +53,8 @@ export const DIR_MESSAGES = defineMessages({
   "Show descriptions": { en: "Show descriptions", ja: "説明を表示" },
   "Dots before descriptions": { en: "Dots before descriptions", ja: "説明の前に「・・・」" },
   "Divider before descriptions": { en: "Divider before descriptions", ja: "説明の左に区切り線" },
+  "Dots row": { en: "Dots", ja: "・・・" },
+  "Divider row": { en: "Divider", ja: "区切り線" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に入りません" },
   Folder: { en: "Folder", ja: "フォルダ" },
   File: { en: "File", ja: "ファイル" },
