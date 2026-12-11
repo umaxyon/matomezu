@@ -30,7 +30,7 @@ import type { Rect } from "./geom"
 import { elbowAt, LINE } from "./line"
 import { LINE_CONTEXT } from "./menu"
 import { LinkPreview, Ports } from "./PortsView"
-import { endAreaOf, linesOf } from "./placed"
+import { areaOn, linesOf } from "./placed"
 import type { EndMemory, Side } from "./route-shape"
 import { memoryOf, stickyMemory } from "./sticky"
 import { useLineEdit } from "./useLineEdit"
@@ -58,7 +58,7 @@ function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
   if (linking === NOT_DRAWN) return NO_PORTS
   const sides = linking.portsOf(id)
   if (sides.length === 0) return NO_PORTS
-  const area = endAreaOf(linking.areas, id)
+  const area = areaOn(linking.areas, id, undefined)
   const shape = linking.scene.rects.get(id)
   // 〇は、つながる範囲（絵と字を分けて持つ形は絵）の辺の真ん中に出す。形の四角の四辺からの空き
   const inset =
@@ -153,7 +153,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
     keep: l ? new Set([l.from, ...l.targets]) : (lineDrag.dimming ?? KEEP_ALL),
     target: linkDrag.tip?.target ?? lineDrag.target ?? NO_TARGET,
   }
-  const from = l && endAreaOf(rects, l.from)
+  const from = l && areaOn(rects, l.from, undefined)
   const zoom = scene.zoom
 
   // 描き終えたら、〇に最後の Linking を知らせる（自分の形の分が変わった〇だけが描き直す）
@@ -238,7 +238,7 @@ export function PortOverlay({ id }: { id: string }) {
       active={look.active}
       onStart={(e, side) => {
         const { scene, areas, link } = now()
-        const area = endAreaOf(areas, id)
+        const area = areaOn(areas, id, undefined)
         if (area) link.start(e, scene.page, area, id, side)
       }}
       onPointerMove={e => now().link.move(e)}

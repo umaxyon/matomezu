@@ -17,6 +17,7 @@ const press = (over: Partial<Press> = {}): Press => ({
   at: { x: 50, y: 30 },
   placeAt: { x: 40, y: 25 },
   grip: null,
+  figure: false,
   point: null,
   rotate: false,
   item: null,

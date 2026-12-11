@@ -53,7 +53,7 @@ export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
 })
 
 // 置いたシェイプの絵の大きさ
-export const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
+const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
 
 // 絵の大きさ size を、絵の一番小さい大きさより小さくせず、px に丸めた物
 export const figureSized = (size: Size): Size => ({
@@ -100,8 +100,8 @@ export function defineArt<
     resizedFigure: (s, size) => ({ ...s, props: { ...s.props, figure: figureSized(size) } }),
     // AI に見せる重なりが見る、キャプションの字の在る所
     partRectsOf: s => {
-      const rect = artLayout(picture, s.props, s.w).text
-      return rect ? [{ part: "caption", rect }] : []
+      const { text, lines } = artLayout(picture, s.props, s.w)
+      return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
     // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）

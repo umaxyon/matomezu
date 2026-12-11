@@ -3,7 +3,14 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
-import { ART_LOOK, NO_FIGURE, placedSize, portAreasOf, shapeFigureOf } from "../../../../web/src/plugins/base"
+import {
+  ART_LOOK,
+  itemAiPlaced,
+  NO_FIGURE,
+  placedSize,
+  portAreasOf,
+  shapeFigureOf,
+} from "../../../../web/src/plugins/base"
 import { DIAMOND, ROUNDED, TRAPEZOID } from "../../../../web/src/plugins/items/shape/shapes"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
@@ -59,6 +66,10 @@ test("外の形は絵の大きさを変えられ、線は絵（形）につな�
   const area = areas.get("n1")!
   expect(area.figure).toBeDefined()
   expect(area.figure!.h).toBeLessThan(area.h)
+  // AI に見せる placed にも絵の四角（紙の上）。中の形には無い
+  const placed = itemAiPlaced(CORE_CATALOG, page(store))
+  expect(placed.find(p => p.id === "n1")?.figure).toEqual(figureAt(store, "n1"))
+  expect(placed.find(p => p.id === "n2")).not.toHaveProperty("figure")
 })
 
 test("台形は字の置き場を持たない", () => {

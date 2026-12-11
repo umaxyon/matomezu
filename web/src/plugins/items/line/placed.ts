@@ -1,5 +1,5 @@
 // 線のデータと、ページの上での線の決まり: 線でつながった形の組の間隔、引ける相手、形が変わったあとの整え、関係の決まり
-import { type ConnectorData, connectorsOf, type ItemPage, type PlacedOf } from "../../../plugin-api"
+import { type ConnectorData, connectorsOf, type ItemPage, type PlacedOf, type Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { kit } from "./kit"
 import type { LINE } from "./line"
@@ -7,12 +7,45 @@ import { route } from "./route"
 
 export type PlacedLine = PlacedOf<typeof LINE.id>
 
-// 線の端が形 id のどこにつながるか: 形のつながる範囲。絵と字を分けて持つ形（base の figureOf）は絵のつながる範囲
-export function endAreaOf(areas: ReadonlyMap<string, PortArea>, id: string): PortArea | undefined {
+// 線の端がつながる所（絵を持つ形だけ。base の figureOf）: figure は絵、whole は形の全体（絵と字を合わせた四角）
+export const END_ONS = ["figure", "whole"] as const
+export type EndOn = (typeof END_ONS)[number]
+
+// 形 id の、線の端がつながる範囲: on が whole なら形のつながる範囲、ほか（figure・無し）は絵のつながる範囲（絵を持たない形は形のつながる範囲）
+export function areaOn(areas: ReadonlyMap<string, PortArea>, id: string, on: EndOn | undefined): PortArea | undefined {
   const a = areas.get(id)
-  if (!a?.figure) return a
+  if (!a) return undefined
+  if (!a.figure || on === "whole") {
+    const { figure: _, ...whole } = a
+    return whole
+  }
   return { ...a.figure, ...(a.ancestors ? { ancestors: a.ancestors } : {}) }
 }
+
+// 線 l の端 end（始点 from・終点 to）が書いたつながる所の範囲（書いていなければ絵。自動で全体にするのは drawn.ts の resolvedEnds）
+export function lineEndAreaOf(
+  areas: ReadonlyMap<string, PortArea>,
+  l: LineLike,
+  end: "from" | "to",
+): PortArea | undefined {
+  return end === "from" ? areaOn(areas, l.from, l.props.exitOn) : areaOn(areas, l.to, l.props.enterOn)
+}
+
+// 形 id に、紙の点 drop で落とした線の端がつながる所: 絵を持つ形で、絵の下の辺より形の全体の下の辺に近い所なら whole、ほかは figure。
+// 絵を持たない形は無し（書かない）
+export function dropOn(areas: ReadonlyMap<string, PortArea>, id: string, drop: Point): EndOn | undefined {
+  const a = areas.get(id)
+  if (!a?.figure) return undefined
+  const figureBottom = a.figure.y + a.figure.h
+  const wholeBottom = a.y + a.h
+  return drop.y > figureBottom && wholeBottom - drop.y < drop.y - figureBottom ? "whole" : "figure"
+}
+
+// つながる所を書いた端の項目（無ければ書かない）
+export const endOnProps = (exitOn: EndOn | undefined, enterOn: EndOn | undefined) => ({
+  ...(exitOn ? { exitOn } : {}),
+  ...(enterOn ? { enterOn } : {}),
+})
 
 // ページの線
 export const linesOf = (page: ItemPage): PlacedLine[] =>
@@ -24,6 +57,8 @@ export type LineLike = ConnectorData<{
   route?: "straight" | "elbow"
   exitAt?: number
   enterAt?: number
+  exitOn?: EndOn
+  enterOn?: EndOn
 }>
 export const BEND_MARGIN = 12 // 折れ線の途中の区間を、両端の形の辺から最低これだけ離す
 export const LINK_GAP = 32 // 線でつながった 2 つの形の間隔の下限（線と端の形が見えるように）
@@ -57,9 +92,11 @@ export function tidyLines<L extends LineLike>(
   elbow: boolean,
 ): L[] {
   return lines.flatMap(l => {
-    const a = endAreaOf(rects, l.from)
-    const b = endAreaOf(rects, l.to)
+    const a = lineEndAreaOf(rects, l, "from")
+    const b = lineEndAreaOf(rects, l, "to")
     if (!a || !b) return []
+    const kept = withoutLostOn(l, rects)
+    if (kept !== l) return [kept]
     if (!l.props.via) return [l]
     const { exitAt, enterAt, via } = l.props
     const drawn =
@@ -82,12 +119,37 @@ export function tidyLines<L extends LineLike>(
   })
 }
 
+// 絵を持たなくなった形（字を中に戻した形）の端の、つながる所を外す。全体につないでいた端は、ふちの割合が別の所を指すので固定も外す
+function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, PortArea>): L {
+  const lost = (id: string, on: EndOn | undefined) => on !== undefined && !rects.get(id)?.figure
+  const exitLost = lost(l.from, l.props.exitOn)
+  const enterLost = lost(l.to, l.props.enterOn)
+  if (!exitLost && !enterLost) return l
+  const props = { ...l.props }
+  if (exitLost) {
+    if (props.exitOn === "whole") delete props.exitAt
+    delete props.exitOn
+  }
+  if (enterLost) {
+    if (props.enterOn === "whole") delete props.enterAt
+    delete props.enterOn
+  }
+  if (exitLost || enterLost) delete props.via
+  return { ...l, props }
+}
+
 // 形を並べ直したあとの線: 端の固定（exitAt・enterAt）と手で直した途中の区間（via）を外し、並べ直した位置での一番よい形で描かせる。
 // 外すものの無い線はそのまま返す
 export function unpinLines<L extends LineLike>(lines: readonly L[]): L[] {
   return lines.map(l => {
-    const { exitAt, enterAt, via, ...props } = l.props
-    return exitAt === undefined && enterAt === undefined && via === undefined ? l : { ...l, props }
+    const { exitAt, enterAt, exitOn, enterOn, via, ...props } = l.props
+    return exitAt === undefined &&
+      enterAt === undefined &&
+      exitOn === undefined &&
+      enterOn === undefined &&
+      via === undefined
+      ? l
+      : { ...l, props }
   })
 }
 

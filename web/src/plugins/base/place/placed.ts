@@ -30,9 +30,9 @@ export interface Ports {
 }
 
 // 絵と字を分けて持つ形の絵（形の定義の figureOf）
+// 絵のつなぎ口は、形のつなぎ口（ports・portsOf）
 export interface Figure {
   rect: Rect // 形の左上から
-  ports?: Ports
 }
 
 // 形のつながる範囲（紙の座標）: つなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -44,7 +44,7 @@ export interface PortArea extends Rect {
 }
 
 // 絵のつながる範囲: 絵のつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
-export interface FigureArea extends Rect {
+interface FigureArea extends Rect {
   midpoints?: boolean
 }
 
@@ -197,7 +197,12 @@ export function portAreasOf(
       ...portArea(r, item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
       ...(figure !== NO_FIGURE
-        ? { figure: portArea({ ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y }, figure.ports) }
+        ? {
+            figure: portArea(
+              { ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y },
+              item ? portsOf(catalog, item) : undefined,
+            ),
+          }
         : {}),
     })
   }

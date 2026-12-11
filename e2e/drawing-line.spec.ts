@@ -1,4 +1,5 @@
-import { expect, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addBox, drawLine, items, onPaper, zoomOf } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
@@ -428,4 +429,52 @@ test("手直しした線は、形を全部選んでドラッグしている間�
     expect(p[1]).toBeCloseTo(before[i]![1], 0)
   }
   await page.mouse.up()
+})
+
+test("〇から引いた線を、絵の足元にキャプションを出すシェイプの枠の下の辺の近くで離すと、線は字の下の枠につながる。絵の上で離すと絵につながる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 150, 150, "始")
+  await pickFooterMenuTool(page, "形")
+  const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
+  await panel.getByRole("button", { name: "スティックマン" }).click()
+  const p = await onPaper(page, 550, 150)
+  await page.mouse.click(p.x, p.y)
+  const add = page.getByRole("dialog", { name: "絵の追加" })
+  await add.getByLabel("キャプション").fill("利用者")
+  await add.getByRole("button", { name: "追加" }).click()
+  const empty = await onPaper(page, 600, 500)
+  const start = items(page).filter({ hasText: "始" })
+  const person = items(page).filter({ hasText: "利用者" })
+  const line = page.locator("[data-item]:not([data-shape])")
+  const drawTo = async (y: (b: { y: number; height: number }) => number) => {
+    await page.mouse.click(empty.x, empty.y)
+    const s = (await start.boundingBox())!
+    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2)
+    const right = start.locator('[data-port="r"]')
+    await expect(right).toBeVisible()
+    const r = (await right.boundingBox())!
+    const e = (await person.boundingBox())!
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(e.x + e.width / 2, y(e), { steps: 8 })
+    await page.mouse.up()
+    await expect(line).toHaveCount(1)
+    return e
+  }
+  // 線の終点のつながる所（AI の入口で読んだブックの線の enterOn）
+  const enterOn = async () => {
+    const book = await (await page.request.get("/api/ai/books/b1", { headers: await joinedAiAuth() })).json()
+    return JSON.stringify(book).match(/"enterOn":"(\w+)"/)?.[1]
+  }
+  // 枠の下の辺の近く: 線は形の全体（字の下の枠）につながる
+  await drawTo(b => b.y + b.height - 3)
+  await expect.poll(enterOn).toBe("whole")
+  // 取り消して、絵の上で離す: 線は字より上（絵）で止まる
+  await page.keyboard.press("Control+z")
+  await expect(line).toHaveCount(0)
+  const figure = (await person.locator('[data-part="figure"]').first().boundingBox())!
+  await drawTo(() => figure.y + 5)
+  await expect.poll(enterOn).toBe("figure")
 })

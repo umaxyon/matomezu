@@ -171,11 +171,12 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     captionHeight: s => (outside(s) ? sizeOf(s).h : null),
     truncatedOf: (s, size) => (outside(s) ? NOT_TRUNCATED : shapeTruncated(kind, size, false, s.props.caption)),
     // 外のときは、形が絵（線は形の輪郭につなぎ、つまみで形の大きさを変える）
-    figureOf: s => (outside(s) ? { rect: outsideLayout(kind, s).figure, ports: rule.ports } : NO_FIGURE),
+    figureOf: s => (outside(s) ? { rect: outsideLayout(kind, s).figure } : NO_FIGURE),
     resizedFigure: (s, size) => (outside(s) ? { ...s, props: { ...s.props, figure: figureSized(size) } } : s),
     partRectsOf: s => {
-      const rect = outside(s) ? outsideLayout(kind, s).text : null
-      return rect ? [{ part: "caption", rect }] : []
+      if (!outside(s)) return []
+      const { text, lines } = outsideLayout(kind, s)
+      return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
     "@matomezu/paper:settle": (s, before) => placeSettled(s, before),
     minimap: (s, r) => {

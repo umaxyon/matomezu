@@ -7,7 +7,7 @@
 import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { centerOf } from "./geom"
-import { endAreaOf, type PlacedLine } from "./placed"
+import { areaOn, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, routeOnSides, sideAt } from "./route"
 import { perimeterAt, vertexAt } from "./route-ends"
 import type { RouteInput, Side } from "./route-shape"
@@ -54,9 +54,10 @@ export function assignVertices(targets: readonly Point[], avoid: readonly Side[]
 // 入ってくる線の頂点（入ってくる線の相手に向いた頂点）は、空いていれば避ける
 export function splitVertices(lines: readonly PlacedLine[], rects: ReadonlyMap<string, PortArea>): Map<string, Side> {
   const out = new Map<string, Side>()
-  const center = (id: string) => centerOf(endAreaOf(rects, id) as PortArea)
+  // 絵を持つ形は絵（頂点に分けるのは、つながる所を書いていない自動の端）
+  const center = (id: string) => centerOf(areaOn(rects, id, undefined) as PortArea)
   for (const id of rects.keys()) {
-    const r = endAreaOf(rects, id) as PortArea
+    const r = areaOn(rects, id, undefined) as PortArea
     if (!r.midpoints) continue
     const leaving = lines.filter(l => l.from === id && l.to !== id && l.props.exitAt === undefined && rects.has(l.to))
     if (leaving.length < 2) continue

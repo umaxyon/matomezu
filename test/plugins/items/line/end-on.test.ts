@@ -1,0 +1,88 @@
+// 絵と字を分けて持つ形の線の端: 絵か形の全体か（exitOn・enterOn）。落とした所で決める・自動の端は下から出入りすると全体・絵を持たない形には書けない・中に戻すと消える
+import { expect, test } from "bun:test"
+import { pagesOf } from "../../../../web/src/core/book"
+import type { Book } from "../../../../web/src/core/schema/book"
+import { portAreasOf } from "../../../../web/src/plugins/base"
+import { drawLines } from "../../../../web/src/plugins/items/line/drawn"
+import { dropOn, linesOf } from "../../../../web/src/plugins/items/line/placed"
+import { ROUNDED } from "../../../../web/src/plugins/items/shape/shapes"
+import { CORE_CATALOG, sizedStore } from "../../../support"
+
+const ready = () => sizedStore()
+type Store = ReturnType<typeof ready>
+const page = (store: Store) => pagesOf(store.state.getState().books.b1 as Book)[0]! as never
+const place = (store: Store, props: Record<string, unknown>, x: number, y: number) =>
+  store.actions.perform(
+    "@matomezu/paper:item-place",
+    { item: ROUNDED.item.id, at: { x, y }, props, crowd: "push" },
+    { page: "p1" },
+  )
+const connect = (store: Store, from: string, to: string, props?: Record<string, unknown>) =>
+  store.actions.perform("@matomezu/line:line-connect", { from, to, ...(props ? { props } : {}) }, { page: "p1" })
+const outside = { caption: "長いキャプションを二行に折り返す", captionPlace: "outside" }
+const lineOf = (store: Store, id: string) => linesOf(page(store)).find(l => l.id === id)!
+const drawnOf = (store: Store, id: string) =>
+  drawLines(linesOf(page(store)), portAreasOf(CORE_CATALOG, page(store)), true).find(d => d.id === id)!
+
+test("落とした所: 上・横・絵のすぐ下は絵、形の下の辺の近くは全体、絵を持たない形は無し", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  place(store, { caption: "中" }, 600, 100)
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const a = areas.get("n1")!
+  const f = a.figure!
+  expect(dropOn(areas, "n1", { x: f.x + f.w / 2, y: f.y - 5 })).toBe("figure")
+  expect(dropOn(areas, "n1", { x: a.x - 5, y: f.y + f.h / 2 })).toBe("figure")
+  expect(dropOn(areas, "n1", { x: a.x + a.w / 2, y: f.y + f.h + 2 })).toBe("figure")
+  expect(dropOn(areas, "n1", { x: a.x + a.w / 2, y: a.y + a.h + 5 })).toBe("whole")
+  expect(dropOn(areas, "n2", { x: 650, y: 400 })).toBeUndefined()
+})
+
+test("自動の端: 横へは絵、下の形へ出る端と下から入る端は全体", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  place(store, outside, 500, 100)
+  place(store, outside, 100, 500)
+  connect(store, "n1", "n2")
+  connect(store, "n1", "n3")
+  connect(store, "n3", "n2")
+  expect(drawnOf(store, "n4").on).toEqual({ exit: "figure", enter: "figure" })
+  expect(drawnOf(store, "n5").on).toEqual({ exit: "whole", enter: "figure" })
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const exit = drawnOf(store, "n5").points[0]!
+  const whole = areas.get("n1")!
+  expect(exit.y).toBeCloseTo(whole.y + whole.h)
+  // 書いた端は書いたとおり
+  expect(
+    store.actions.perform("@matomezu/line:line-update", { line: "n5", props: { exitOn: "figure" } }, { page: "p1" }).ok,
+  ).toBe(true)
+  expect(drawnOf(store, "n5").on.exit).toBe("figure")
+})
+
+test("絵を持たない形の端には書けず、形を中に戻すと消え、つなぎ替えた端の分も消える", () => {
+  const store = ready()
+  place(store, outside, 100, 100)
+  place(store, { caption: "中" }, 500, 100)
+  place(store, outside, 100, 500)
+  expect(connect(store, "n1", "n2", { enterOn: "figure" }).ok).toBe(false)
+  expect(connect(store, "n1", "n2", { exitOn: "whole", exitAt: 0.6 }).ok).toBe(true)
+  expect(lineOf(store, "n5").props).toMatchObject({ exitOn: "whole", exitAt: 0.6 })
+  expect(
+    store.actions.perform("@matomezu/line:line-reconnect", { line: "n5", end: "from", item: "n3" }, { page: "p1" }).ok,
+  ).toBe(true)
+  expect(lineOf(store, "n5").props).not.toHaveProperty("exitOn")
+  expect(
+    store.actions.perform(
+      "@matomezu/line:line-update",
+      { line: "n5", props: { exitOn: "whole", exitAt: 0.6 } },
+      { page: "p1" },
+    ).ok,
+  ).toBe(true)
+  store.actions.perform(
+    "@matomezu/paper:item-update",
+    { item: "n3", props: { captionPlace: "inside" } },
+    { page: "p1" },
+  )
+  expect(lineOf(store, "n5").props).not.toHaveProperty("exitOn")
+  expect(lineOf(store, "n5").props).not.toHaveProperty("exitAt")
+})

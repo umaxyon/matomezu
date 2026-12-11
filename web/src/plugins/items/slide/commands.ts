@@ -17,6 +17,7 @@ import {
   SENT_TO_HOST,
   type ShapeAddArgs,
   type ShapeEditArgs,
+  type Size,
   slideOf,
   WRITTEN,
 } from "../../../plugin-api"
@@ -295,16 +296,29 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
 })
 
 // アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）。
-// props があれば、先にその項目を変える（線の点と枠のように、項目と枠を一緒に変えても画面の履歴は 1 段）
+// props があれば、先にその項目を変える（線の点と枠のように、項目と枠を一緒に変えても画面の履歴は 1 段）。
+// figure があれば、枠でなく絵の描いた大きさを変え、左上を rect の左上にする（絵と字を分けて持つ形の、絵の角のつまみ）
 export const SLIDE_RESHAPE = kit.defineCommand({
   id: "slide-reshape",
   performs: [RESIZE, UPDATE],
   permissionScope: "opened-page",
   title: "Resize on slide",
-  run: (ctx, a, args: { item: string; rect: Rect; withContent: boolean; props?: Record<string, unknown> }) => {
+  run: (
+    ctx,
+    a,
+    args: { item: string; rect: Rect; withContent: boolean; props?: Record<string, unknown>; figure?: Size },
+  ) => {
     if (!hasOpenedPage(ctx)) return
     const { rect } = args
     if (args.props) a.perform(UPDATE, { item: args.item, props: args.props }, { page: ctx.page.id })
+    if (args.figure) {
+      a.perform(
+        RESIZE,
+        { item: args.item, at: { x: rect.x, y: rect.y }, figureW: args.figure.w, figureH: args.figure.h },
+        { page: ctx.page.id },
+      )
+      return
+    }
     a.perform(
       RESIZE,
       {
