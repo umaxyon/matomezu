@@ -5,7 +5,16 @@ import type { Point, Size } from "../../../core/geom"
 import { type ItemPage, type PlacedShape, shapesOf } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
 import { roomOf } from "./grow"
-import { childrenSize, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "./placed"
+import {
+  childrenSize,
+  figureResizable,
+  NO_FIGURE,
+  NO_SHAPE_DEF,
+  NO_SIZE,
+  placedSize,
+  shapeDefOf,
+  shapeFigureOf,
+} from "./placed"
 import type { Floors } from "./push"
 
 // 置く前のアイテムの大きさ（定義の大きさ。表に無いアイテムと、大きさを持たないアイテムは NO_SIZE）
@@ -186,16 +195,16 @@ export function figureResized(
 ): PlacedShape | typeof CANNOT_RESIZE {
   const def = shapeDefOf(catalog, item.item)
   const size = placedSize(catalog, item)
-  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure || size === NO_SIZE) return CANNOT_RESIZE
-  const was = def.figureOf(item).rect
+  const was = shapeFigureOf(catalog, item)
+  if (def === NO_SHAPE_DEF || !def.resizedFigure || size === NO_SIZE || was === NO_FIGURE) return CANNOT_RESIZE
   const next = def.resizedFigure(item as ShapeData, figure) as PlacedShape
-  const now = def.figureOf(next).rect
+  const now = shapeFigureOf(catalog, next)
   const after = placedSize(catalog, next)
-  if (after === NO_SIZE) return CANNOT_RESIZE
+  if (after === NO_SIZE || now === NO_FIGURE) return CANNOT_RESIZE
   return {
     ...next,
     x: item.x + size.w / 2 - after.w / 2,
-    y: top ? item.y + was.y + was.h - (now.y + now.h) : item.y,
+    y: top ? item.y + was.rect.y + was.rect.h - (now.rect.y + now.rect.h) : item.y,
   }
 }
 
@@ -207,9 +216,9 @@ export function figureStretchedBy(
   corner: Edges,
   by: Point,
 ): Size | typeof CANNOT_RESIZE {
-  const def = shapeDefOf(catalog, item.item)
-  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure || !corner.x || !corner.y) return CANNOT_RESIZE
-  const fig = def.figureOf(item).rect
+  const figure = shapeFigureOf(catalog, item)
+  if (!figureResizable(catalog, item) || figure === NO_FIGURE || !corner.x || !corner.y) return CANNOT_RESIZE
+  const fig = figure.rect
   return {
     w: fig.w + 2 * (corner.x === "right" ? by.x : -by.x),
     h: fig.h + (corner.y === "bottom" ? by.y : -by.y),

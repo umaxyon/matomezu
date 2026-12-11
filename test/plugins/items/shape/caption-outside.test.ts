@@ -1,0 +1,67 @@
+// 字を外に出せる形（角丸・ひし形など。字の置き場 captionPlace）: 中と外の切り替えで大きさと置き場を保ち、外では形が絵（絵の大きさを変え、線は形につなぐ）
+import { expect, test } from "bun:test"
+import { pagesOf } from "../../../../web/src/core/book"
+import { shapesOf } from "../../../../web/src/core/placed"
+import type { Book } from "../../../../web/src/core/schema/book"
+import { ART_LOOK, NO_FIGURE, placedSize, portAreasOf, shapeFigureOf } from "../../../../web/src/plugins/base"
+import { DIAMOND, ROUNDED, TRAPEZOID } from "../../../../web/src/plugins/items/shape/shapes"
+import { CORE_CATALOG, sizedStore } from "../../../support"
+
+const ready = () => sizedStore()
+type Store = ReturnType<typeof ready>
+const book = (store: Store) => store.state.getState().books.b1 as Book
+const at = (store: Store, id: string) => shapesOf(pagesOf(book(store))[0]!).find(i => i.id === id)!
+const page = (store: Store) => pagesOf(book(store))[0]! as never
+const place = (store: Store, item: string, props: Record<string, unknown>, x = 100) =>
+  store.actions.perform("@matomezu/paper:item-place", { item, at: { x, y: 100 }, props, crowd: "push" }, { page: "p1" })
+const update = (store: Store, item: string, props: Record<string, unknown>) =>
+  store.actions.perform("@matomezu/paper:item-update", { item, props }, { page: "p1" })
+const resize = (store: Store, item: string, args: Record<string, number>) =>
+  store.actions.perform("@matomezu/paper:item-resize", { item, ...args }, { page: "p1" })
+const sizeAt = (store: Store, id: string) => placedSize(CORE_CATALOG, at(store, id)) as { w: number; h: number }
+const figureAt = (store: Store, id: string) => {
+  const f = shapeFigureOf(CORE_CATALOG, at(store, id))
+  if (f === NO_FIGURE) throw new Error(`${id} has no figure`)
+  const s = at(store, id)
+  return { x: s.x + f.rect.x, y: s.y + f.rect.y, w: f.rect.w, h: f.rect.h }
+}
+
+test("中の形は絵を持たず、絵の大きさを変えるアクションを断る", () => {
+  const store = ready()
+  place(store, ROUNDED.item.id, { caption: "注文する" })
+  expect(shapeFigureOf(CORE_CATALOG, at(store, "n1"))).toBe(NO_FIGURE)
+  expect(resize(store, "n1", { figureW: 100 }).ok).toBe(false)
+})
+
+test("中から外へ切り替えると、前の形の大きさが絵の大きさになり、絵は前の形の所に残る。外から中へは元に戻る", () => {
+  const store = ready()
+  place(store, DIAMOND.item.id, { caption: "在庫を管理する" })
+  const before = at(store, "n1")
+  const was = sizeAt(store, "n1")
+  expect(update(store, "n1", { captionPlace: "outside" }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toEqual({ x: before.x, y: before.y, w: was.w, h: was.h })
+  const outside = sizeAt(store, "n1")
+  expect(outside.h).toBeGreaterThan(was.h)
+  expect(update(store, "n1", { captionPlace: "inside" }).ok).toBe(true)
+  const back = at(store, "n1")
+  expect({ x: back.x, y: back.y, ...sizeAt(store, "n1") }).toEqual({ x: before.x, y: before.y, ...was })
+  expect(back.props).not.toHaveProperty("figure")
+})
+
+test("外の形は絵の大きさを変えられ、線は絵（形）につなぐ", () => {
+  const store = ready()
+  place(store, ROUNDED.item.id, { caption: "お客様の注文を受ける", captionPlace: "outside" })
+  place(store, ROUNDED.item.id, { caption: "発送する" }, 500)
+  expect(resize(store, "n1", { figureW: 90, figureH: 40 }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toMatchObject({ w: 90, h: 40 })
+  expect(sizeAt(store, "n1").w).toBeGreaterThanOrEqual(90 + 2 * ART_LOOK.padX)
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const area = areas.get("n1")!
+  expect(area.figure).toBeDefined()
+  expect(area.figure!.h).toBeLessThan(area.h)
+})
+
+test("台形は字の置き場を持たない", () => {
+  const store = ready()
+  expect(place(store, TRAPEZOID.item.id, { caption: "入力", captionPlace: "outside" }).ok).toBe(false)
+})

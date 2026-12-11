@@ -2,9 +2,12 @@
 // キャプションは 1 行で、形の真ん中に置く。文字を置ける幅は形の種類で決まる（base の外形の表の outlineTextInset と、outline.ts の pad）
 import type { Size } from "../../../plugin-api"
 import {
+  ART_LOOK,
   captionFullWidth,
   captionTextWidth,
   captionTruncated,
+  type FigureLayout,
+  figureLayout,
   NOT_TRUNCATED,
   OUTLINE_RULES,
   type Outline,
@@ -62,4 +65,17 @@ export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, cap
 export function overflowCaptionLook(size: number | undefined): { font: number; line: number } {
   const font = size ?? TEXT_LOOK.caption.size
   return { font, line: (font * TEXT_LOOK.line) / TEXT_LOOK.caption.size }
+}
+
+// 字を外に出した形（字の置き場が outside）の並べ方: 形を絵の大きさ figure（無ければ形の決まった大きさ）で上の真ん中に描き、すぐ下にキャプションを、
+// 字の入る最大の幅 wrap（データの w。無ければ base の ART_LOOK の maxW）で折り返して置く（base の figureLayout）
+export function outsideLayout(
+  kind: ShapeKind,
+  s: { w?: number | undefined; props: { caption: string; figure?: Size | undefined } },
+): FigureLayout {
+  return figureLayout({
+    figure: s.props.figure ?? SHAPE_RULES[kind].size,
+    wrap: s.w ?? ART_LOOK.maxW,
+    caption: s.props.caption,
+  })
 }

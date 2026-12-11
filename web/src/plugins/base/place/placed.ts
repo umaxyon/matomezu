@@ -59,7 +59,7 @@ declare module "../../../core/catalog" {
     resizedTo?(item: D, size: Size): D
     // 絵と字を分けて持つ形（シェイプ・字を外に出した形）の、絵の四角（形の左上から）と絵のつなぎ口（無ければ絵の四角のふち全体）。
     // 書いた形は、線の端を絵か枠（形の四角）につなぐ
-    figureOf?(item: D): Figure
+    figureOf?(item: D): Figure | typeof NO_FIGURE
     // 絵の大きさを size にした形（figureOf を書いた形が、絵の大きさを変えられるようにするとき書く。取れる中で一番近い大きさにする）
     resizedFigure?(item: D, size: Size): D
     // 子の形を持つ形の、子の領域の左上（形の左上から。キャプションや本文の下など）。無ければ左と上から NEST_PADDING
@@ -107,6 +107,9 @@ export function shapeDefOf(catalog: CoreCatalog, item: string): ShapeItemDef | t
 
 // 大きさが無い（形でないアイテム・大きさを変えられないアイテム）
 export const NO_SIZE = "none"
+
+// 絵と字を分けて持たない（figureOf。形の定義が書いていても、置いた形ごとに持たないことがある）
+export const NO_FIGURE = "none"
 
 // 子の形を持つ形の、右と下の端から子までの間（下は、形が childBottom で変えられる）
 export const NEST_PADDING = 8
@@ -187,12 +190,12 @@ export function portAreasOf(
   const areas = new Map<string, PortArea>()
   for (const [id, r] of rects) {
     const item = items.get(id)
-    const figure = item ? shapeFigureOf(catalog, item) : undefined
+    const figure = item ? shapeFigureOf(catalog, item) : NO_FIGURE
     const ancestors = ancestorsOf(id)
     areas.set(id, {
       ...portArea(r, item ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
-      ...(figure
+      ...(figure !== NO_FIGURE
         ? { figure: portArea({ ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y }, figure.ports) }
         : {}),
     })
@@ -212,10 +215,16 @@ function portArea(r: Rect, ports: Ports | undefined): FigureArea {
   }
 }
 
-// 置いた形 item の絵（形の定義の figureOf。絵と字を分けて持たない形は undefined）
-export function shapeFigureOf(catalog: CoreCatalog, item: PlacedShape): Figure | undefined {
+// 置いた形 item の絵（形の定義の figureOf。絵と字を分けて持たない形は NO_FIGURE）
+export function shapeFigureOf(catalog: CoreCatalog, item: PlacedShape): Figure | typeof NO_FIGURE {
   const def = shapeDefOf(catalog, item.item)
-  return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : undefined
+  return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : NO_FIGURE
+}
+
+// 置いた形 item の絵の大きさを変えられるか（絵を持ち、定義が resizedFigure を書いている）
+export function figureResizable(catalog: CoreCatalog, item: PlacedShape): boolean {
+  const def = shapeDefOf(catalog, item.item)
+  return def !== NO_SHAPE_DEF && def.resizedFigure !== undefined && shapeFigureOf(catalog, item) !== NO_FIGURE
 }
 
 // ページの、2 つの形の組の間隔の下限: base に、つなぐものの定義の間隔（gaps）を順に重ねる

@@ -1,18 +1,30 @@
 // 形のアイテム: キャプションを 1 行持つ、輪郭の違う形（角丸・ひし形・平行四辺形とその逆・台形とその逆・六角形・円・星形・番号の丸）。
 // 向きが逆の形は、反転の項目ではなく別のアイテムにする。本文は持たない。大きさの決まりは箱と同じ（w・h を利用者が変える）。
-// 項目はキャプションと寄せ・色（代表色の名前か #rrggbb）。個別のテーマは持たない（いつもページのテーマで描く）。台形とその逆は向きも持つ（turnable）。テーマキーは形で共通の 1 組（番号の丸は自分の塗りと字の組も）。
+// 項目はキャプションと寄せ・色（代表色の名前か #rrggbb）。台形とその逆・星形・番号の丸のほかは、字の置き場（中か、形のすぐ下の外）と外のときの形の大きさも持つ。個別のテーマは持たない（いつもページのテーマで描く）。台形とその逆は向きも持つ（turnable）。テーマキーは形で共通の 1 組（番号の丸は自分の塗りと字の組も）。
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
 import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeData, ShapeEditArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader, TEXT_LOOK } from "../../base"
+import {
+  AlignSchema,
+  ColorSchema,
+  FigureSizeSchema,
+  figureSized,
+  minWrap,
+  NO_FIGURE,
+  NOT_TRUNCATED,
+  pageContext,
+  richText,
+  type SettingReader,
+  TEXT_LOOK,
+} from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
 import type { ShapeKind } from "./outline"
 import { SHAPE_RULES } from "./outline"
 import { paintVars, shapeVars } from "./paint"
-import { placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
+import { outsideLayout, placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
 
 export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as const
 // 形で共通のテーマキー（プラグインが持つ）。番号の丸は、塗りと字を自分のテーマキーの組で描く（NUMBER_CIRCLE_TOKENS。paint.ts の shapeVars）
@@ -53,6 +65,19 @@ const NumberCirclePropsSchema = ShapePropsSchema.extend({
     "rich",
   ).default(""),
 })
+
+// 字を外に出せる形の項目: ほかの形の項目に、字の置き場 captionPlace（inside は形の中に 1 行、outside は形のすぐ下に折り返して置く）と、
+// 外のときの形の大きさ figure を足す（外のときは、データの w が字の入る最大の幅で、枠は字と形に合わせて狭まる）
+const PlaceablePropsSchema = ShapePropsSchema.extend({
+  captionPlace: z
+    .enum(["inside", "outside"])
+    .default("inside")
+    .describe(
+      "Where the caption goes: inside the shape on one line, or outside right under the shape, wrapped. Outside, the shape is drawn at the size figure, and w is the widest the caption may be (resize's figureW and figureH change figure).",
+    ),
+  figure: FigureSizeSchema.optional(),
+})
+type PlaceableProps = z.output<typeof PlaceablePropsSchema>
 
 // 回せる形（台形とその逆）の項目: ほかの形の項目に、向き turned（true なら反時計回りに 90 度回した横向き。文字も縦になる）を足す
 const TurnablePropsSchema = ShapePropsSchema.extend({ turned: z.boolean().default(false) })
@@ -102,6 +127,31 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
   })
   const rule = SHAPE_RULES[kind]
+  type Placed = { x: number; y: number; w?: number; h?: number; props: PlaceableProps }
+  const outside = (s: Placed) => s.props.captionPlace === "outside"
+  const sizeOf = (s: Placed) =>
+    outside(s) ? outsideLayout(kind, s).size : { w: s.w ?? placedWidth(kind, s.props.caption), h: s.h ?? rule.size.h }
+  // 項目を変えたあとの形: 字の置き場を変えたら、形の大きさと置き場を保つ（中から外は、前の形の大きさを絵の大きさに、前の幅を字の入る最大の幅にし、
+  // 外から中は、前の絵の大きさを形の大きさにする）。中では絵の大きさを持たない。ほかは、データに持つ w・h を sizeOf の大きさに写す（紙の決まりの整え）
+  const placeSettled = <S extends Placed>(s: S, before: Placed | undefined): S => {
+    const was = before ? outside(before) : outside(s)
+    if (!outside(s)) {
+      const { figure: _, ...props } = s.props
+      if (!was || !before) return fitted({ ...s, props: props as PlaceableProps })
+      const f = outsideLayout(kind, before).figure
+      return { ...s, props, x: before.x + f.x, y: before.y + f.y, w: f.w, h: f.h }
+    }
+    if (was || !before) return fitted(s)
+    const b = sizeOf(before)
+    const next = { ...s, w: b.w, props: { ...s.props, figure: s.props.figure ?? figureSized(b) } }
+    const f = outsideLayout(kind, next).figure
+    return fitted({ ...next, x: before.x - f.x, y: before.y - f.y })
+  }
+  const fitted = <S extends Placed>(s: S): S => {
+    if (s.w === undefined && s.h === undefined) return s
+    const size = sizeOf(s)
+    return { ...s, ...(s.w !== undefined && { w: size.w }), ...(s.h !== undefined && { h: size.h }) }
+  }
   const item = kit.defineShape({
     id: `shape-${name}`,
     kind: "shape",
@@ -111,14 +161,28 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     captionProp: "caption",
     toolbox: "panel",
     ...(family ? { familyTitle: kit.message(family) } : {}),
-    props: ShapePropsSchema,
+    props: PlaceablePropsSchema,
     size: rule.size,
     min: SHAPE_MIN,
     ports: rule.ports,
-    sizeOf: s => ({ w: s.w ?? placedWidth(kind, s.props.caption), h: s.h ?? rule.size.h }),
-    captionWidth: s => placedWidth(kind, s.props.caption),
-    truncatedOf: (s, size) => shapeTruncated(kind, size, false, s.props.caption),
-    minimap: (_, r) => shapeMinimap(kind, r),
+    sizeOf,
+    // 外のときは、キャプションで幅を広げず（折り返す）、行が増えたら縦に広げる
+    captionWidth: s => (outside(s) ? minWrap(s.props.figure ?? rule.size) : placedWidth(kind, s.props.caption)),
+    captionHeight: s => (outside(s) ? sizeOf(s).h : null),
+    truncatedOf: (s, size) => (outside(s) ? NOT_TRUNCATED : shapeTruncated(kind, size, false, s.props.caption)),
+    // 外のときは、形が絵（線は形の輪郭につなぎ、つまみで形の大きさを変える）
+    figureOf: s => (outside(s) ? { rect: outsideLayout(kind, s).figure, ports: rule.ports } : NO_FIGURE),
+    resizedFigure: (s, size) => (outside(s) ? { ...s, props: { ...s.props, figure: figureSized(size) } } : s),
+    partRectsOf: s => {
+      const rect = outside(s) ? outsideLayout(kind, s).text : null
+      return rect ? [{ part: "caption", rect }] : []
+    },
+    "@matomezu/paper:settle": (s, before) => placeSettled(s, before),
+    minimap: (s, r) => {
+      if (!outside(s)) return shapeMinimap(kind, r)
+      const f = outsideLayout(kind, s).figure
+      return shapeMinimap(kind, { x: r.x + f.x, y: r.y + f.y, w: f.w, h: f.h })
+    },
     dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
     aiPaint: SHAPE_AI_PAINT,
     tokens: [],
@@ -299,4 +363,14 @@ export const SHAPES = [
 export const SIZED_CAPTION: readonly string[] = SHAPES.filter(s => SHAPE_RULES[s.kind].overflows).map(s => s.item.id)
 
 // 回せる形（台形とその逆）の id
+// 字の置き場（中・外）を変えられる形（台形とその逆・星形・番号の丸は中だけ）
+export const PLACEABLE: readonly string[] = [
+  ROUNDED.item.id,
+  DIAMOND.item.id,
+  PARALLELOGRAM.item.id,
+  PARALLELOGRAM_REVERSED.item.id,
+  HEXAGON.item.id,
+  CIRCLE.item.id,
+]
+
 export const TURNABLE: readonly string[] = [TRAPEZOID.item.id, TRAPEZOID_REVERSED.item.id]
