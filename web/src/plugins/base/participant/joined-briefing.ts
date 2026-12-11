@@ -58,8 +58,8 @@ declare module "../../../core/catalog" {
     aiJoinedWorkroom?(workroom: string, read: RecordReader): string | undefined
     aiJoinedWorkroomReads?: readonly SubjectId[]
     // 作業の行: ワークルームの AI に、今の作業 work について添える英語の 1 行（その作業で読む物がどこに在るか、など。無ければ undefined）。
-    // 参加を伝える文と、今の作業が替わった知らせに続ける。read は aiWorkLineReads の種類だけを読める読み口
-    aiWorkLine?(work: WorkKey, read: RecordReader, library: AiWorkLibrary): string | undefined
+    // 参加を伝える文と、今の作業が替わった知らせに続ける。read は aiWorkLineReads の種類だけを読める読み口、catalog は機能台帳
+    aiWorkLine?(work: WorkKey, read: RecordReader, library: AiWorkLibrary, catalog: CoreCatalog): string | undefined
     aiWorkLineReads?: readonly SubjectId[]
   }
 }
@@ -159,7 +159,7 @@ function workLineUnits(catalog: CoreCatalog, inputs: JoinedInputs, room: string)
     },
   }
   return [...catalog.subjects.values()].flatMap(s => {
-    const line = s.aiWorkLine?.(work.key, readerOf(catalog, inputs.source, s.aiWorkLineReads ?? []), library)
+    const line = s.aiWorkLine?.(work.key, readerOf(catalog, inputs.source, s.aiWorkLineReads ?? []), library, catalog)
     return line ? [{ full: line }] : []
   })
 }

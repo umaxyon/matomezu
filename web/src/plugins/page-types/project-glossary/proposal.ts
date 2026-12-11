@@ -5,10 +5,26 @@
 
 import { z } from "zod"
 import type { SubjectId } from "../../../plugin-api"
-import { type ActionContext, type ItemPage, idInText, type RecordReader } from "../../../plugin-api"
+import {
+  type ActionContext,
+  type CoreCatalog,
+  type ItemPage,
+  idInText,
+  NO_RECORD,
+  type RecordReader,
+} from "../../../plugin-api"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { type Hit, hitsOf, type Known } from "./match"
+
+// 対象の定義の拡張ポイントに、用語集のプラグインの id を頭に付けて書き足す項目:
+// - project-of: その種類のレコード record が属するプロジェクト（taskboard の種類 project のレコード）の id（属さなければ undefined）。
+//   AI の作業と、用語の道具を使う所のレコードから、プロジェクトの用語集を引くのに使う
+declare module "../../../core/catalog" {
+  interface SubjectExtras {
+    "@matomezu/project-glossary:project-of"?(record: unknown): string | undefined
+  }
+}
 
 // プロジェクトのチケット（taskboard の種類。id で名指す）
 export const TICKET_SUBJECT = "@matomezu/taskboard:ticket" satisfies SubjectId
@@ -149,13 +165,16 @@ function outcomeText(outcome: Outcome | undefined, undecided: string): string {
 export const outcomeLines = (proposal: TermProposal, undecided = "not decided"): string =>
   proposal.items.map(i => `- ${i.change} ${JSON.stringify(wordOf(i))}: ${outcomeText(i.outcome, undecided)}`).join("\n")
 
-// 読み口 read から、作業 work（種類と id）がチケットなら、そのプロジェクトの id
+// 読み口 read から、作業 work（種類と id）のレコードが属するプロジェクトの id（その種類の定義の project-of が答える。答えなければ undefined）
 export function projectOfWork(
+  catalog: CoreCatalog,
   read: Pick<RecordReader, "record">,
   work: { subject: string; id: string } | undefined,
 ): string | undefined {
-  if (work?.subject !== TICKET_SUBJECT) return undefined
-  return z.object({ project: z.string() }).safeParse(read.record(work.subject, work.id)).data?.project
+  const projectOf = work && catalog.subjects.get(work.subject)?.[kit.name("project-of")]
+  if (!work || !projectOf) return undefined
+  const record = read.record(work.subject, work.id)
+  return record === NO_RECORD ? undefined : projectOf(record)
 }
 
 // 用語集の在る事と提案の仕方を AI に言う 1 行
@@ -201,8 +220,8 @@ export const TERM_PROPOSAL = kit.defineSubject({
   aiBrief: p => `${p.from}: ${p.items.map(i => `${i.change} ${wordOf(i)}`).join(", ")}`,
   aiOrder: p => Date.parse(p.at),
   aiWorkLineReads: [TICKET_SUBJECT],
-  aiWorkLine: (work, read, library) => {
-    const project = projectOfWork(read, work)
+  aiWorkLine: (work, read, library, catalog) => {
+    const project = projectOfWork(catalog, read, work)
     if (project === undefined) return undefined
     const page = library.pagesIn(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project }).find(isGlossaryPage)
     return page ? glossaryLine(project, page) : undefined
