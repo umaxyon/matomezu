@@ -116,15 +116,19 @@ const doing = (id: string, row: number, caption: string) => ({
   y: 70 + row * 90,
   w: 240,
   h: 50,
-  props: { caption },
+  props: { caption, captionAlign: "center" },
 })
-// 使う人と、できる事を結ぶ矢印の無い線
-const uses = (id: string, from: string, to: string) => ({
+// 使う人と、できる事を結ぶ矢印の無い線: 人の絵の、楕円の側の辺の真ん中から出て、楕円の人の側の端へ入る（線が交わらない）。personOn は人が楕円のどちら側に居るか。
+// exitAt・enterAt は左上の角から右回りのふち一周の割合（人の絵は 36×52、楕円は 240×50）
+const uses = (id: string, from: string, to: string, personOn: "left" | "right") => ({
   id,
   item: "@matomezu/line:connector-line",
   from,
   to,
-  props: { route: "straight" },
+  props:
+    personOn === "left"
+      ? { route: "straight", exitAt: (36 + 26) / 176, enterAt: (240 + 50 + 240 + 25) / 580 }
+      : { route: "straight", exitAt: (36 + 52 + 36 + 26) / 176, enterAt: (240 + 25) / 580 },
 })
 
 // できる事と使う人: 入れ子の箱（仕組み）の中に、できる事を楕円で並べ、箱の外の人の絵から、その人がする事へ矢印の無い線を引く
@@ -133,7 +137,7 @@ export const USECASE_EXAMPLE: ExampleDef = {
   title: kit.message("What can be done and by whom"),
   whenToUse: kit.message("To show what a system lets people do, and who does each"),
   aiDescription:
-    "A use case diagram: a nest box named for the system holds what can be done as ellipses (circle shapes, wide) with the caption inside; the people outside the box are person pictures, joined by straight lines without arrows to what each does.",
+    "A use case diagram: a nest box named for the system holds what can be done as ellipses (circle shapes, wide) with the caption inside; the people outside the box are person pictures, joined by straight lines without arrows to what each does. Each line is fixed with exitAt and enterAt to leave the middle of the picture's side facing the ellipses and to enter the near end of its ellipse, so the lines fan out from one point without crossing; each person stands level with the middle of the ellipses they use.",
   content: t => ({
     paper: "@matomezu/base:a4",
     orientation: "landscape",
@@ -159,15 +163,15 @@ export const USECASE_EXAMPLE: ExampleDef = {
         id: "customer",
         item: "@matomezu/art:shape-person",
         x: 140,
-        y: 330,
+        y: 275,
         props: { caption: t(kit.message("Customer")) },
       },
-      { id: "clerk", item: "@matomezu/art:shape-person", x: 920, y: 330, props: { caption: t(kit.message("Clerk")) } },
-      uses("u1", "customer", "find"),
-      uses("u2", "customer", "order"),
-      uses("u3", "customer", "pay"),
-      uses("u4", "clerk", "check"),
-      uses("u5", "clerk", "ship"),
+      { id: "clerk", item: "@matomezu/art:shape-person", x: 920, y: 500, props: { caption: t(kit.message("Clerk")) } },
+      uses("u1", "customer", "find", "left"),
+      uses("u2", "customer", "order", "left"),
+      uses("u3", "customer", "pay", "left"),
+      uses("u4", "clerk", "check", "right"),
+      uses("u5", "clerk", "ship", "right"),
     ],
   }),
 }
