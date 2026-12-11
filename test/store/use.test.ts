@@ -5,12 +5,14 @@ import { putPage } from "../../web/src/core/book"
 import { defineAction } from "../../web/src/core/def/action"
 import { definePageType } from "../../web/src/core/def/page-type"
 import type { MatomezuError } from "../../web/src/core/errors"
+import { defineMessages } from "../../web/src/core/i18n/messages"
 import { NOTHING_OPENED } from "../../web/src/core/stage"
 import { stageIn } from "../../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { assemble, definePlugin, type Plugin, withoutParts } from "../../web/src/store/plugin"
+import { drawingPage, testBook } from "../lineup"
 import { pageOf, savedRows, shown } from "../support"
 import { bareScreen } from "./bare-screen"
 
@@ -94,6 +96,40 @@ test("use で足したページのタイプが指すアセットも、ホスト�
 
 test("use で足したプラグインのスクリーンも開ける（スクリーンを開く操作が、組み直した台帳を読む）", () => {
   expect(bareScreen(make())).not.toBe("")
+})
+
+test("use で足した形が描くのに使うほかのブックのページも、窓が中身を持つ物に入る（中身を持つ物を決めるのが、組み直した台帳を読む）", () => {
+  const kit = pluginKit("drawn", defineMessages({ Drawn: { en: "Drawn" } }))
+  const window = kit.defineShape({
+    id: "window",
+    kind: "shape",
+    version: 1,
+    title: "Drawn",
+    capabilities: ["@matomezu/base:art", "@matomezu/slide:on-slide"],
+    toolbox: false,
+    props: z.strictObject({ page: z.string() }),
+    size: { w: 10, h: 10 },
+    sizeOf: () => ({ w: 10, h: 10 }),
+    captionWidth: () => 10,
+    tokens: [],
+    drawsFrom: shape => [(shape.props as { page: string }).page],
+  })
+  const drawn = definePlugin(kit.plugin({ items: [window] }))
+  const instance = shown(
+    createMatomezu({
+      plugins: BUILTIN,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      saved: savedRows([
+        testBook("b1", "一", [
+          drawingPage("p1", { items: [{ id: "w", item: window.id, x: 0, y: 0, props: { page: "q1" } }] }),
+        ]),
+        testBook("b2", "二", [drawingPage("q1")]),
+      ]),
+    }),
+  )
+  instance.use([drawn])
+  instance.actions.showBook("b1")
+  expect(instance.heldEntries()).toEqual(["b1", "b2"])
 })
 
 // use が投げた error（投げなければ null）

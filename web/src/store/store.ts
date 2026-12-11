@@ -1,4 +1,4 @@
-// 画面の状態の store（1 つ）。状態を変えるのは、ここの名前付きの操作と、ここから作るまだ見ていない変更（unseen.ts）だけ。
+// 画面の状態の store（1 つ）。状態を変えるのは、ここの名前付きの操作と、ここがインスタンスごとに作る部品（unseen・history-steps・held-contents・screen-actions）だけ。
 // 画面には読む口（state）と操作（actions）だけを渡し、setState は渡さない。計算は core の純粋な関数に任せる
 
 import { createStore } from "zustand/vanilla"
@@ -65,7 +65,7 @@ import type { StoreOptions } from "./options"
 import { type OpenedPicker, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
-  keptOutside,
+  locatedPluginValues,
   ownedPluginState,
   type PluginPlace,
   type PluginValues,
@@ -74,7 +74,6 @@ import {
   pluginPlaceById,
   pluginValueOf,
   pushingIds,
-  readPlaced,
   withPluginValueIn,
 } from "./plugin-state"
 import { screenActionsOf } from "./screen-actions"
@@ -841,20 +840,18 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
-      if (sameData(settings, now.settings)) settings = now.settings
-      if (sameData(annotations, now.annotations)) annotations = now.annotations
-      if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
-      if (sameData(bookAnnotations, now.bookAnnotations)) bookAnnotations = now.bookAnnotations
-      if (sameData(records, now.records)) records = now.records
-      if (sameData(counters, now.counters)) counters = now.counters
-      const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
-      const partial = sameData(found.partial, now.partial) ? now.partial : found.partial
-      const unreadableFolder = sameData(found.unreadableFolder, now.unreadableFolder)
-        ? now.unreadableFolder
-        : found.unreadableFolder
-      // ホストが知らせた値は、無いか変わっていなければ今の値のまま
+      // 行い直した値と、ホストが知らせた値は、無いか変わっていなければ今の値のまま
       const kept = <T>(next: T | undefined, current: T): T =>
         next === undefined || sameData(next, current) ? current : next
+      settings = kept(settings, now.settings)
+      annotations = kept(annotations, now.annotations)
+      recordAnnotations = kept(recordAnnotations, now.recordAnnotations)
+      bookAnnotations = kept(bookAnnotations, now.bookAnnotations)
+      records = kept(records, now.records)
+      counters = kept(counters, now.counters)
+      const unreadable = kept(found.warnings, now.unreadable)
+      const partial = kept(found.partial, now.partial)
+      const unreadableFolder = kept(found.unreadableFolder, now.unreadableFolder)
       const touched = kept(world.touched, now.touched)
       const participantCalls = kept(world.participantCalls, now.participantCalls)
       const participantReady = kept(world.participantReady, now.participantReady)
@@ -905,45 +902,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         return
       }
       const win = placeAt(catalog, { pages: now.pages, folders: now.folders }, now.window, address)
-      const placed = defs.catalog.store.pluginStates
-      // 場所の値で、画面の場所に入れる宣言の値を丸ごと置き換える（形に合わない値・宣言の無い id・入れない宣言の id は落とし、入れない宣言の値は残す。空になったステージの組は持たない）
-      const stages: Record<string, Readonly<Record<string, unknown>>> = {}
-      for (const screen of win.screens) {
-        const places = address.screens.find(x => x.id === screen.id)?.stages?.places
-        screen.stages?.stages.forEach((st, i) => {
-          const next = {
-            ...keptOutside(placed, "stage", now.pluginValues.stages[st.id]),
-            ...readPlaced(
-              placed,
-              "stage",
-              places ? places[i]?.states : placedOf(placed, "stage", now.pluginValues.stages[st.id]),
-            ),
-          }
-          if (Object.keys(next).length > 0) stages[st.id] = next
-        })
-      }
-      // スクリーンごとの宣言の値も同じ（場所に無いスクリーンの値は、今のまま）
-      const screens: Record<string, Readonly<Record<string, unknown>>> = {}
-      for (const screen of win.screens) {
-        const place = address.screens.find(x => x.id === screen.id)
-        const next = {
-          ...keptOutside(placed, "screen", now.pluginValues.screens[screen.id]),
-          ...readPlaced(
-            placed,
-            "screen",
-            place ? place.states : placedOf(placed, "screen", now.pluginValues.screens[screen.id]),
-          ),
-        }
-        if (Object.keys(next).length > 0) screens[screen.id] = next
-      }
-      const pluginValues: PluginValues = {
-        window: {
-          ...keptOutside(placed, "window", now.pluginValues.window),
-          ...readPlaced(placed, "window", address.window),
-        },
-        stages,
-        screens,
-      }
+      const pluginValues = locatedPluginValues(defs.catalog.store.pluginStates, win, address, now.pluginValues)
       commit({
         ...(win === now.window ? {} : { window: win }),
         ...(sameData(pluginValues, now.pluginValues) ? {} : { pluginValues }),
