@@ -1420,6 +1420,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "fieldItemOf",
     "withFieldsOutlined",
     "aiColorsOfPage",
+    "binderBackgroundShownToAi",
     "aiColorsWithin",
     "aiTruncatedOfPage",
     "aiOverlapsOfPage",
