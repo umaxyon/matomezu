@@ -97,9 +97,21 @@ export function lineGaps(lines: readonly LineLike[], base: number): (a: string, 
   return (a, b) => gaps.get(pairKey(a, b)) ?? base
 }
 
-// 形 from から to へ、もう 1 本引けるか: 同じ向きには 1 本だけ（逆向きの線は別に引ける）。自分に戻る線は何本でも
-export function canConnect(lines: readonly LineLike[], from: string, to: string): boolean {
-  return from === to || !lines.some(l => l.from === from && l.to === to)
+// 線の端の組の鍵: 形と接点パート（行を指さない端は形の全体）の、始点と終点
+const endsKey = (from: string, to: string, exitPart?: string, enterPart?: string) =>
+  `${from}\n${exitPart ?? ""}\n${to}\n${enterPart ?? ""}`
+
+// 形 from から to へ、もう 1 本引けるか: 同じ端の組（形と接点パート）には 1 本だけ（逆向きの線は別に引ける。行が違えば同じ向きにも引ける）。
+// parts は引く線の接点パート。自分に戻る線は何本でも
+export function canConnect(
+  lines: readonly LineLike[],
+  from: string,
+  to: string,
+  parts: { exitPart?: string; enterPart?: string } = {},
+): boolean {
+  if (from === to) return true
+  const k = endsKey(from, to, parts.exitPart, parts.enterPart)
+  return !lines.some(l => endsKey(l.from, l.to, l.props.exitPart, l.props.enterPart) === k)
 }
 
 // 形が動いた・大きさが変わったあとの線: 手で直した途中の区間（via）が引けなくなったら消す（端の形が無くなった線は、土台が先に消す）。
@@ -189,13 +201,13 @@ export function unpinLines<L extends LineLike>(lines: readonly L[]): L[] {
   })
 }
 
-// 線の関係の決まり: 両端が同じページの、つなげる形（connectable）にあり、同じ向きの線が 2 本無い
+// 線の関係の決まり: 両端が同じページの、つなげる形（connectable）にあり、同じ端の組（形と接点パート）の線が 2 本無い
 export function linesHold(lines: readonly LineLike[], connectable: (id: string) => boolean): boolean {
   const pairs = new Set<string>()
   for (const l of lines) {
     if (!connectable(l.from) || !connectable(l.to)) return false
     if (l.from === l.to) continue
-    const k = `${l.from}\n${l.to}`
+    const k = endsKey(l.from, l.to, l.props.exitPart, l.props.enterPart)
     if (pairs.has(k)) return false
     pairs.add(k)
   }

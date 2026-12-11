@@ -11,7 +11,10 @@
 }
 .port {
   --mid-x: calc((100% + var(--port-l, 0px) - var(--port-r, 0px)) / 2);
-  --mid-y: calc((100% + var(--port-t, 0px) - var(--port-b, 0px)) / 2);
+  --mid-y: var(
+    --port-y,
+    calc((100% + var(--port-t, 0px) - var(--port-b, 0px)) / 2)
+  ); /* 左右の〇の高さ（--port-y があればそこ） */
 }
 .port[data-port="t"] {
   left: var(--mid-x);

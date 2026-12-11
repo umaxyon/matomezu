@@ -3,7 +3,7 @@ import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAP
 import { SYSTEM_EXAMPLE, USECASE_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
-// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・シェイプ（形とシェイプはシェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・クラスの箱とテーブルの箱・シェイプ（形・クラスとテーブルの箱・シェイプはシェイプパネルに並ぶ）、線
 const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
@@ -17,6 +17,8 @@ const ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
+  "@matomezu/class-er:shape-class",
+  "@matomezu/class-er:shape-table",
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
   "@matomezu/scrap:shape-scrap-box",
   "@matomezu/line:connector-line",
