@@ -1,6 +1,5 @@
 // コントロールセンター: ブックの一覧・利用者の設定・対象の定義の種類（郵便・参加者リストなどのレコード）を変えるアクションを許す。
 // コントロールセンターはビルトインプラグインだけが持つ（追加プラグインが持つと E311）
-
 import { z } from "zod"
 import type { SubjectId } from "../../plugin-api"
 import { TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"

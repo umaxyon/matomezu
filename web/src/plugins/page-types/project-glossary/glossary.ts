@@ -2,7 +2,6 @@
 // プロジェクト情報のブック（taskboard のバックヤード project-info。id で名指す）に 1 枚在り、バックヤードの持ち主がブックを作る・変える書き込みで足す（backyardPages）。
 // ページは隠しページで生まれ（Off）、glossary-switch（プロジェクトの設定の行）で見せる（On）・隠す（Off。隠れた用語集はいつも空で、Off の前に glossary-clear で消す）。ページを足す一覧には出さず、消す・動かすは base の認可ステップ page-stays が止める（stays）。
 // 行と使わない言葉を書くのは利用者だけ（actions.ts の userOnly のアクション）で、base のフィールドのアクションは何も受けない
-
 import { z } from "zod"
 import type { BackyardId, SubjectId } from "../../../plugin-api"
 import { type ItemPage, type Library, NO_BOOK, pagesOf } from "../../../plugin-api"

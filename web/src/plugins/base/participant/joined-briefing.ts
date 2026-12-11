@@ -4,7 +4,6 @@
 // aiJoinedPage を書いたページの id と字数の一覧も添え、バックヤードの定義が aiJoinedAdmin を名乗ったバックヤードのブックの、aiJoinedPage を書いたページも
 // （whole なら中身ごと、listed なら名前・id・字数だけ）渡す（管理者ノートなど、管理者が替わっても渡る物）。
 // 作業中のワークルームには、対象の定義の aiWorkLine が答えた作業の行も渡す（今の作業が替わった知らせにも同じ行を続ける）
-
 import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { HostMessage } from "../../../core/def/follow-step"

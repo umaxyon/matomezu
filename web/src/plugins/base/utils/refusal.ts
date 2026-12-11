@@ -1,5 +1,4 @@
 // 断りの文言: アクションが断った結果を、利用者に伝える文言の鍵と、AI に伝える断り（Declined）にする
-
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined, Delegated } from "../../../core/def/action"
