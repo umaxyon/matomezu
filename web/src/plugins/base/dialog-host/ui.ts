@@ -25,6 +25,7 @@ export {
   controlClass,
   dividerClass,
   Field,
+  Fields,
   Form,
   InheritChoices,
   inlineClass,

@@ -117,6 +117,8 @@ export const TREE_MESSAGES = defineMessages({
   Left: { en: "Left", ja: "左へ" },
   Right: { en: "Right", ja: "右へ" },
   Center: { en: "Center", ja: "中央から" },
+  "Edit root": { en: "Edit root", ja: "根の編集" },
+  Close: { en: "Close", ja: "閉じる" },
   "Root caption": { en: "Root caption", ja: "根のキャプション" },
   "Root body": { en: "Root body", ja: "根の本文" },
   "Show the body on the paper": { en: "Show the body on the paper", ja: "本文を紙に描く" },

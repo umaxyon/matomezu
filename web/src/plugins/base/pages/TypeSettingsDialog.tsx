@@ -1,5 +1,5 @@
 // タイプの設定のダイアログ（題は「ツリー設定」のようにタイプの名前を付ける）: ページのタイプが選んだ設定の項目のうち、タイプとアイテムのプラグインが定義した物（pageSettingDefsIn の type）を
-// 名前の列のある行に並べ、その下にタイプが足すコンポーネント（pageSettingsPanes。フィールドを書けるかを書かずに確かめる関数を渡す）を置く。
+// 名前の列のある行に並べ、その下にタイプが足すコンポーネント（pageSettingsPanes。PagePaneHost で描く）を置く。
 // どれも変えたらすぐ書くので、見出しの行には閉じるボタンだけを置く。認可ステップが page-update を止めていれば（ロックなど）どれも押せない
 
 import type { MessageKey } from "../../../core/catalog"
@@ -7,16 +7,16 @@ import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { type DialogProps, NO_HELP } from "../../../ui/plugin"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
-import { NO_PERMISSION, useAllowed, usePageById, useTryPerform } from "../../../ui/view-hooks"
+import { NO_PERMISSION, useAllowed, usePageById } from "../../../ui/view-hooks"
 import { NO_LINE_LABEL, typeSettingLinesOf } from "../book-settings"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Fields } from "../dialog-host/FormParts"
-import { useRefusalText } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { SettingLineGroup } from "../settings/SettingLine"
 import { helpOf } from "../settings/SettingRow"
 import type { TypeSettingsArgs } from "./commands"
+import { PagePaneHost } from "./PagePaneHost"
 import { PAGE_UPDATE } from "./page-update"
 
 export function TypeSettingsDialog({ args, onClose }: DialogProps<TypeSettingsArgs>) {
@@ -24,8 +24,6 @@ export function TypeSettingsDialog({ args, onClose }: DialogProps<TypeSettingsAr
   const catalog = useCatalog().core
   const ui = useUiCatalog()
   const found = usePageById(args.page)
-  const tryPerform = useTryPerform()
-  const refusalText = useRefusalText()
   const update = useAllowed(PAGE_UPDATE.id, { page: args.page })
   const blocked = !update.ok && update.permission !== NO_PERMISSION
   const lines = found === NO_PAGE ? [] : typeSettingLinesOf(catalog, found.type)
@@ -71,13 +69,7 @@ export function TypeSettingsDialog({ args, onClose }: DialogProps<TypeSettingsAr
             />
           )
         })}
-        {Pane && (
-          <Pane
-            page={page}
-            disabled={blocked}
-            refused={fields => refusalText(tryPerform(PAGE_UPDATE.id, { fields }, { page: page.id }), "probe")}
-          />
-        )}
+        {Pane && <PagePaneHost page={page} pane={Pane} />}
       </Fields>
     </Dialog>
   )

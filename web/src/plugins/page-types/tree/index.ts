@@ -24,7 +24,7 @@ import { NODE_SHAPE } from "./shape"
 import { NODE_SIZE } from "./size"
 import { type TREE_FOCUS_RELEASED_STATE, TREE_STATES } from "./states"
 import { EDIT_TOOL, TREE_TOOLS } from "./tools"
-import { NODE_SIZE_DIALOG, TREE, TREE_KEY_SCOPE, TREE_PRESENTATION } from "./tree"
+import { NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG, TREE, TREE_KEY_SCOPE, TREE_PRESENTATION } from "./tree"
 import { TREE_SETTINGS } from "./type-settings"
 
 export const TREE_PLUGIN = defineBuiltin(
@@ -34,7 +34,7 @@ export const TREE_PLUGIN = defineBuiltin(
     pluginStates: [...TREE_STATES, TREE_DRAFT],
     presentations: [TREE_PRESENTATION],
     settings: [GROW, NODE_SIZE, NODE_SHAPE, LINE_SHAPE],
-    dialogs: [NODE_SIZE_DIALOG],
+    dialogs: [NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG],
     actions: [NODE_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE],
     commands: [
       TREE_SETTINGS,
@@ -115,6 +115,7 @@ declare module "../../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/tree:node-size-edit": typeof NODE_SIZE_DIALOG
+    "@matomezu/tree:root-edit": typeof ROOT_EDIT_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
