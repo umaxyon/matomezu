@@ -37,6 +37,7 @@ export const DIR_UI = definePluginUi(DIR_PLUGIN, {
   dialogViews: { [NEW_DIR_PAGE_DIALOG.id]: NewDirPageDialog, [NODE_SETTINGS_DIALOG.id]: NodeSettingsDialog },
   toolIcons: DIR_TOOL_ICONS,
   commandIcons: {
+    [kit.name("dir-settings")]: MENU_ICONS.settings,
     [kit.name("node-settings")]: MENU_ICONS.settings,
     [kit.name("folder-sort-asc")]: MENU_ROW_ICONS.sortAsc,
     [kit.name("folder-sort-desc")]: MENU_ROW_ICONS.sortDesc,

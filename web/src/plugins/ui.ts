@@ -240,7 +240,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:zoom-reset",
       ...SPLIT_ROWS,
     ],
-    tail: ["@matomezu/base:page-book-settings"],
+    tail: [
+      "@matomezu/base:page-book-settings",
+      "@matomezu/drawing:drawing-settings",
+      "@matomezu/flowchart:flowchart-settings",
+      "@matomezu/tree:tree-settings",
+      "@matomezu/dir:dir-settings",
+    ],
   },
   contextMenus: {
     "@matomezu/markdown:pane-context": [

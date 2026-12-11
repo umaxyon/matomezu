@@ -25,6 +25,7 @@ import { NODE_SIZE } from "./size"
 import { type TREE_FOCUS_RELEASED_STATE, TREE_STATES } from "./states"
 import { EDIT_TOOL, TREE_TOOLS } from "./tools"
 import { NEW_TREE_PAGE_DIALOG, NODE_SIZE_DIALOG, TREE, TREE_KEY_SCOPE, TREE_PRESENTATION } from "./tree"
+import { TREE_SETTINGS } from "./type-settings"
 
 export const TREE_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -36,6 +37,7 @@ export const TREE_PLUGIN = defineBuiltin(
     dialogs: [NEW_TREE_PAGE_DIALOG, NODE_SIZE_DIALOG],
     actions: [NODE_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE],
     commands: [
+      TREE_SETTINGS,
       NODE_SELECT_MOVE,
       NODE_SELECT_ROOT,
       NODE_EDIT,
@@ -81,6 +83,7 @@ declare module "../../../core/catalog" {
     "@matomezu/tree:node-move": typeof NODE_MOVE
   }
   interface CommandTable {
+    "@matomezu/tree:tree-settings": typeof TREE_SETTINGS
     "@matomezu/tree:node-select-move": typeof NODE_SELECT_MOVE
     "@matomezu/tree:node-select-root": typeof NODE_SELECT_ROOT
     "@matomezu/tree:node-edit": typeof NODE_EDIT
