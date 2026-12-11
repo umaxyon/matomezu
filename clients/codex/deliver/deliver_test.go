@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // socketDir は、ソケットを置く一時フォルダ（テストの終わりに消す）。t.TempDir はテストの名前を含み、
@@ -82,7 +84,7 @@ func TestDeliver(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	if got, err := Deliver(ctx, socket, "T1", "hello", "v1"); got != Delivered {
+	if got, err := Deliver(ctx, socket, "T1", "hello", "v1"); got != agentio.Delivered {
 		t.Fatalf("deliver = %s, %v", got, err)
 	}
 	p := <-started
@@ -90,10 +92,10 @@ func TestDeliver(t *testing.T) {
 	if p["threadId"] != "T1" || out["output"] != "hello" || out["name"] != toolName {
 		t.Fatalf("turn/start = %v", p)
 	}
-	if got, _ := Deliver(ctx, socket, "T2", "hello", "v1"); got != Absent {
+	if got, _ := Deliver(ctx, socket, "T2", "hello", "v1"); got != agentio.Absent {
 		t.Fatalf("other conversation = %s", got)
 	}
-	if got, _ := Deliver(ctx, filepath.Join(dir, "none.sock"), "T1", "hello", "v1"); got != Absent {
+	if got, _ := Deliver(ctx, filepath.Join(dir, "none.sock"), "T1", "hello", "v1"); got != agentio.Absent {
 		t.Fatalf("no socket = %s", got)
 	}
 }
@@ -111,7 +113,7 @@ func TestDeliverWaitsForTheConversationToLoad(t *testing.T) {
 	}, started)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if got, err := Deliver(ctx, socket, "T1", "hello", "v1"); got != Delivered || err != nil {
+	if got, err := Deliver(ctx, socket, "T1", "hello", "v1"); got != agentio.Delivered || err != nil {
 		t.Fatalf("deliver = %s, %v", got, err)
 	}
 	if got := <-started; got["threadId"] != "T1" || checks.Load() != 2 {

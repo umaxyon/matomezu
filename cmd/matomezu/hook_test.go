@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/process"
 )
@@ -411,21 +411,21 @@ func TestBlockForHandoffKeepsTheTurnGoingOnce(t *testing.T) {
 		return []byte(`{"text":"perform refresh-request"}`), nil
 	}
 	var out bytes.Buffer
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, api, claudeprogram.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, api, agentio.KeepTurnGoing)
 	var got struct{ Decision, Reason string }
 	if asked["sessionId"] != "S1" || json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "perform refresh-request" {
 		t.Fatalf("asked %v, printed %q", asked, out.String())
 	}
 	for _, in := range []hookInput{{SessionID: "S1", StopHookActive: true}, {SessionID: "S1", AgentID: "sub"}, {}} {
 		out.Reset()
-		blockForHandoff(&out, in, api, claudeprogram.KeepTurnGoing)
+		blockForHandoff(&out, in, api, agentio.KeepTurnGoing)
 		if out.Len() != 0 {
 			t.Fatalf("%+v printed %q", in, out.String())
 		}
 	}
 	out.Reset()
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }, claudeprogram.KeepTurnGoing)
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, nil, claudeprogram.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }, agentio.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, nil, agentio.KeepTurnGoing)
 	if out.Len() != 0 {
 		t.Fatalf("printed %q", out.String())
 	}

@@ -13,7 +13,9 @@ export interface Lent {
   with?: string[]
 }
 
-type Result = "delivered" | "failed" | "held"
+// RESULTS は、常駐に返す知らせの結果（matomezu の WakeAck の result）
+export const RESULTS = ["delivered", "failed", "held"] as const
+type Result = (typeof RESULTS)[number]
 
 export interface Ports {
   // submit は、文を会話に入れる（入らなければ drop に訳が入る）
