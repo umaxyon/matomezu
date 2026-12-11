@@ -4,6 +4,7 @@ import type { CoreCatalog } from "../core-catalog"
 import { backyardBookOf, pagesWantedIn } from "../entries"
 import type { Library } from "../folders"
 import { idRef } from "../id-ref"
+import type { BookMeta } from "../schema/book"
 
 // 変える所。中身を変える所: page はページの id、ids はそのページの中の id を持つ物（アイテム・形の中身・ページのフィールドの中の物）の id、allPages はどのページも変える。
 // 並びを変える所（ページの中身は変えない）: entries は動かす・複製する・消す・名前を変えるエントリ（ページかバインダ）の id、creates は作るページのタイプの id（まだ分からなければ ANY_PAGE_TYPE）。
@@ -28,7 +29,7 @@ export type ArgsOfType<A, V> = { [K in keyof A & string]-?: NonNullable<A[K]> ex
 // "book" はブック自身だけを変える（ページもアイテムも並びも変えない。ページのタイプでは決まらない）。
 // page には、ページの id が入っている引数の名前を書く（そのページを丸ごと変える・消す。ページの中身を変えるアクションは、ページを対象にして PagePermissionScope で書く）。
 // entry には、エントリ（ページかバインダ）の id が入っている引数の名前を書く（中身を変えずに、動かす・複製する・消す・名前を変える）。
-// creates には、作るページのタイプの id が入っている引数の名前を書く。引数の名前で言えなければ、引数から所を返す関数を書く。
+// creates には、作るページのタイプの id が入っている引数の名前を書く。引数の名前で言えなければ、引数と宛先の並び（ブックか、ブックの外のバインダ 1 つだけの並び）から所を返す関数を書く。
 // pages と denied: "skip" は、いくつものページをまとめて変えるアクションが書く: pages にはページの id の並びか "all"（ブックの全部のページ）が入っている引数の名前を書く。
 // 認可ステップとページのタイプには 1 枚ごとに問い、止められたページは変えずに飛ばす（止められなかったページの id を、run の ctx.permittedPages で受ける）。全部止められたら断る
 export type PermissionScope<A = unknown> =
@@ -37,7 +38,7 @@ export type PermissionScope<A = unknown> =
   | { page: ArgsOfType<A, string> }
   | { entry: ArgsOfType<A, string> }
   | { creates: ArgsOfType<A, string> }
-  | ((args: A) => Where)
+  | ((args: A, book: ScopedLineup) => Where)
 
 // ページが対象のアクションの許可スコープ: そのページのどこを変えるかの宣言（ページは宛先で決まる）。
 // "page" はページ全体（ページのフィールドや、どの物でも）。item・items には、アイテムの id・アイテムの id の並びが入っている引数の名前を書く。
@@ -75,7 +76,7 @@ export type AnyPermissionScope =
   | { page: string }
   | { entry: string }
   | { creates: string }
-  | ((args: never) => Where)
+  | ((args: never, book: ScopedLineup) => Where)
 
 // 利用者の設定が対象のアクションの許可スコープ: どの項目を変えるかの宣言。使えるかは、行う前に項目ごとに問う（core/inspect.ts）。
 // settings には、変える項目の id を鍵に持つ引数の名前を書く。引数の名前で言えなければ、引数から変える項目の id を返す関数を書く
@@ -206,11 +207,14 @@ export function libraryScopeOf(
   return { books: ids.map(book => ({ book, where })), creates: CREATES_NOTHING }
 }
 
-// 許可スコープから、引数 args での所を出す
-export function scopeOf(scope: AnyPermissionScope | undefined, args: unknown): Where | undefined {
+// 許可スコープの関数が受ける、宛先の並び（ブックか、ブックの外のバインダ 1 つだけの並び）
+export type ScopedLineup = Pick<BookMeta, "lineup">
+
+// 許可スコープから、引数 args と宛先の並び book での所を出す
+export function scopeOf(scope: AnyPermissionScope | undefined, args: unknown, book: ScopedLineup): Where | undefined {
   if (scope === undefined) return undefined
   if (scope === "book") return {}
-  if (typeof scope === "function") return (scope as (args: unknown) => Where)(args)
+  if (typeof scope === "function") return (scope as (args: unknown, book: ScopedLineup) => Where)(args, book)
   if ("pages" in scope) return {}
   const a = args as Record<string, unknown>
   const id = (k: string | undefined) => (k !== undefined && typeof a[k] === "string" ? (a[k] as string) : undefined)

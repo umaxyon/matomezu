@@ -13,7 +13,7 @@ const ITEMS = [
   "@matomezu/line:connector-line",
 ] as const
 
-// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -26,7 +26,7 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-number-circle",
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-callout",

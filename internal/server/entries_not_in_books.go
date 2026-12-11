@@ -70,9 +70,28 @@ func (h *Hub) aiSeesPage(page string) bool {
 	return h.bookShowingPage(page) != "" || h.entryNotInBook(page) != ""
 }
 
+// isBinderBackground は、ページ page がバインダ背景のページか（h.mu を持って呼ぶ）
+func (h *Hub) isBinderBackground(page string) bool {
+	f, ok := h.folders[h.places[page]]
+	return ok && f.role == storage.RoleBinder && f.background == page
+}
+
+// AISeesBinderBackground は、ページ page が AI に見せるバインダ背景のページか（read_page が断るときに、読む口を教える）
+func (h *Hub) AISeesBinderBackground(page string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.isBinderBackground(page) && h.aiSeesPage(page)
+}
+
 // AIPageOf は、AI に見せるページ want と、それを開くステージエントリ（ブックの中ならブック、外ならページかバインダ）。
-// 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、隠しページと、無いページは nil
+// 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、隠しページと、バインダ背景のページ（AIBinderBackgroundOf で読む）と、無いページは nil
 func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
+	h.mu.Lock()
+	background := h.isBinderBackground(want)
+	h.mu.Unlock()
+	if background {
+		return stageEntry{}, nil
+	}
 	entry, page := h.PageNotInBook(want)
 	if b := h.Book(h.BookShowingPage(want)); b != nil {
 		entry = stageEntry{Kind: "book", ID: b.ID}
@@ -86,6 +105,25 @@ func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
 		}
 	}
 	return entry, page
+}
+
+// AIBinderBackgroundOf は、AI に見せるバインダ binder のバインダ背景のページの、それを開くステージエントリ（ブックの中ならブック、外ならそのバインダ）と id と本文。
+// バインダでない・バインダ背景を持たないバインダと、AI に見せない所（AIPageOf と同じ決まり）のバインダは、本文が nil
+func (h *Hub) AIBinderBackgroundOf(binder string) (stageEntry, string, json.RawMessage) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	f, ok := h.folders[binder]
+	if !ok || f.role != storage.RoleBinder || f.background == "" || !h.aiSeesPage(f.background) {
+		return stageEntry{}, "", nil
+	}
+	p, ok := h.pages[f.background]
+	if !ok {
+		return stageEntry{}, "", nil
+	}
+	if book := h.bookShowingPage(f.background); book != "" {
+		return stageEntry{Kind: "book", ID: book}, f.background, p.body
+	}
+	return stageEntry{Kind: storage.KindBinder, ID: binder}, f.background, p.body
 }
 
 // PageNotInBook は、ブックの外のページ id（pagesNotInBooks と同じ決まり）のステージエントリ（そのページか、それを持つバインダ）と本文（ブックの外のページでなければ本文は nil）

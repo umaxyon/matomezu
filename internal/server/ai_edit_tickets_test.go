@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -151,6 +152,42 @@ func TestTicketsAreToldToTheWorkroomThatOpenedThem(t *testing.T) {
 	send(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"e2e-ai"}`, other)
 	if got := awaiting("e2e-ai"); !strings.Contains(got, `"failed":[]`) || !strings.Contains(got, `"undone":[]`) {
 		t.Fatalf("awaiting after talked = %s", got)
+	}
+}
+
+// AI でない者（ペアリングしたホストなど）が開いた、ワークルームを持たない AI 編集チケットは、どのワークルームの AI にも渡り、どのワークルームでの利用者トリガートークでも消える
+func TestATicketWithoutAWorkroomIsToldToEveryAI(t *testing.T) {
+	t.Parallel()
+	for _, actor := range []*engine.Actor{nil, {Kind: "paired-host", HostID: "H2"}} {
+		if got := openerWorkroom(actor); got != "" {
+			t.Fatalf("the workroom of a ticket opened by %+v = %q", actor, got)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	if err := store.Apply(storage.Batch{AIEditTickets: json.RawMessage(`[{"key":"m2","subject":"` + mailKind + `","book":"b1","at":"t","failed":true}]`)}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	_, s := hubAt(t, path)
+	other := joinedAI(t, s)      // ワークルーム w、セッション JS
+	writer := writerAI(t, s.URL) // ワークルーム e2e-room、セッション e2e-ai
+	awaiting := func(session string) string {
+		_, out := send(t, "GET", s.URL+"/api/ai/awaiting?session="+session, "", other)
+		return out
+	}
+	for _, session := range []string{"e2e-ai", "JS"} {
+		if got := awaiting(session); !strings.Contains(got, `"key":"m2"`) {
+			t.Fatalf("awaiting of %s = %s", session, got)
+		}
+	}
+	send(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"e2e-ai"}`, writer)
+	if got := awaiting("JS"); !strings.Contains(got, `"failed":[]`) {
+		t.Fatalf("awaiting of another workroom after talked = %s", got)
 	}
 }
 

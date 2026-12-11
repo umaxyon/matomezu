@@ -4,7 +4,7 @@
 // 送った本文は利用者の発言でない入力（synthetic）としてその会話に入り（入力を待っている会話は動き出し、生成中の会話には割り込む）、TUI には説明（description）だけが出る。
 // サーバーは受け付けた時点で答える。本文には起こす知らせの印（WakeMetadata）を付け、clients/opencode のプラグインが、そのターンの最初のモデルの呼び出しで見分ける。
 // service.json が無い・サーバーにつながらない・会話が無いときは Absent（その AI のプログラムに会話が無い。matomezu は次の呼び出しの返事で渡す）。
-// つながったのに断られたときは Failed。matomezu の常駐やほかのパッケージは読まない
+// つながったのに断られたときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
 package deliver
 
 import (
@@ -19,15 +19,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-)
 
-// Result は渡した結果
-type Result string
-
-const (
-	Delivered Result = "delivered" // 渡せた
-	Absent    Result = "absent"    // そのサーバーに会話が無い（サーバーが動いていない・つながらないときも）
-	Failed    Result = "failed"    // つながったのに渡せなかった
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // WakeMetadata は、送る本文に付ける起こす知らせの印（opencode の発言の metadata。プラグインが同じ印を見る）
@@ -61,40 +54,40 @@ type service struct {
 }
 
 // Deliver は、service.json（path）のサーバーが持つ会話 session に、本文 text を渡す
-func Deliver(ctx context.Context, path, session, text string) (Result, error) {
+func Deliver(ctx context.Context, path, session, text string) (agentio.Result, error) {
 	if session == "" {
-		return Absent, errors.New("no session id of the conversation")
+		return agentio.Absent, errors.New("no session id of the conversation")
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return Absent, err
+		return agentio.Absent, err
 	}
 	var s service
 	if err := json.Unmarshal(b, &s); err != nil || s.URL == "" {
-		return Absent, fmt.Errorf("%s has no url of the opencode server", path)
+		return agentio.Absent, fmt.Errorf("%s has no url of the opencode server", path)
 	}
 	body, _ := json.Marshal(map[string]any{"text": text, "description": description, "metadata": WakeMetadata, "delivery": delivery})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.URL, "/")+"/api/session/"+url.PathEscape(session)+"/synthetic", bytes.NewReader(body))
 	if err != nil {
-		return Absent, err
+		return agentio.Absent, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth(user, s.Password)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		// サーバーが止まって service.json だけが残っているときも、ここに来る
-		return Absent, err
+		return agentio.Absent, err
 	}
 	defer res.Body.Close()
 	answer, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if res.StatusCode == http.StatusOK {
-		return Delivered, nil
+		return agentio.Delivered, nil
 	}
 	var refused struct {
 		Tag string `json:"_tag"`
 	}
 	if res.StatusCode == http.StatusNotFound && json.Unmarshal(answer, &refused) == nil && refused.Tag == sessionNotFound {
-		return Absent, fmt.Errorf("the opencode server does not have conversation %s", session)
+		return agentio.Absent, fmt.Errorf("the opencode server does not have conversation %s", session)
 	}
-	return Failed, fmt.Errorf("the opencode server answered %s: %s", res.Status, strings.TrimSpace(string(answer)))
+	return agentio.Failed, fmt.Errorf("the opencode server answered %s: %s", res.Status, strings.TrimSpace(string(answer)))
 }

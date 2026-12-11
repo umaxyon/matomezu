@@ -65,7 +65,7 @@ var performSchema = map[string]any{
 		},
 		"versions": map[string]any{
 			"type":                 "object",
-			"description":          "The versions of the pages you read (page id → the version read_page or read_book answered, or that an earlier perform answered in versions). An action that changes a page you give here is refused (page-changed), with nothing changed, when someone changed that page after you read it. An action that changes the text of a page (not one this perform added) needs that page here, and is refused (version-needed) without it.",
+			"description":          "The versions of the pages you read (page id → the version read_page, read_binder_background or read_book answered, or that an earlier perform answered in versions). An action that changes a page you give here is refused (page-changed), with nothing changed, when someone changed that page after you read it. An action that changes the text of a page (not one this perform added) needs that page here, and is refused (version-needed) without it.",
 			"additionalProperties": map[string]any{"type": "integer", "minimum": 0},
 		},
 		"timeoutSec": map[string]any{"type": "integer", "minimum": 1, "maximum": aiwire.PerformTimeoutMax, "description": fmt.Sprintf("How many seconds to wait for the action (%d without it). Give more (up to %d) only for an action you know is heavy; an action that takes longer is stopped and refused with nothing changed.", aiwire.PerformTimeoutDefault, aiwire.PerformTimeoutMax)},

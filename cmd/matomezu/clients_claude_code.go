@@ -11,6 +11,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
 
+	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
@@ -102,7 +103,7 @@ func (claudeStopCmd) Run() error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
-	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), claudeprogram.KeepTurnGoing)
+	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
 }
 
@@ -124,10 +125,10 @@ func claudeContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 		project = hook.Cwd
 	}
 	u := claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
-	if u == claudeprogram.NoContextUse {
+	if u == agentio.NoContextUse {
 		return aiwire.ContextUse{}, false
 	}
-	return aiwire.ContextUse{Used: u.Used, AIScale: u.AIScale}, true
+	return aiwire.ContextUse(u), true
 }
 
 type claudePromptCmd struct {
