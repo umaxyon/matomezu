@@ -38,6 +38,7 @@ import {
   NO_PAPER,
   NO_STAGE,
   NOTHING_OPENED,
+  ORIGIN,
   openedEntry,
   openedPageById,
   type Stage,
@@ -334,8 +335,6 @@ export function useHoldsContents(stage: string): boolean {
     return !entry || holdsContents(s, entry.id)
   })
 }
-
-const ORIGIN: Point = { x: 0, y: 0 }
 
 // プレゼンテーションのビューやレイヤーが、貼り付けのコマンド command（Ctrl+V など）で貼ったファイルを受ける（コマンドが、クリップボードの passFiles で、呼ばれたステージのビューに渡す）。
 // 受けるのは、描いている向け先のステージで貼ったときだけ。receive は描くたびに替わってよい（最後に描いた物で受ける）

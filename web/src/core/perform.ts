@@ -43,6 +43,7 @@ import {
   actionFault,
   badArgs,
   brokenResult,
+  type NoPage,
   noPage,
   othersRefused,
   PAGE_TYPE_KEPT,
@@ -198,10 +199,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // ブックを変えるアクション（ブックが対象か、ページが対象）の、行う前のブック
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const unnamed =
-    parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
-  if (unnamed) return unnamed
+  const parsed = parsedFor(action, args, subject, ctx)
+  if ("ok" in parsed) return parsed
   const out = ranPermitted(action, subject, parsed, ctx)
   if (!out.ok) return out
   const { ran } = out
@@ -288,15 +287,27 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
 // 前置きを通った run の結果（Done）
 type Ran = Done<ActionTarget, unknown>
 
-// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（run は回さない）。
-// perform の行う前の確かめと同じ答え: 引数は同じに通し（列挙の印も）、書庫が対象なら backyardPage で名乗るページが 1 枚に決まるかも見る
-export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
-  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
-  if (!action) return { ok: false, reason: "unknown" }
+// アクション action の引数 args を通した値（列挙の印も）。書庫が対象のアクションで、通った引数の backyardPage で名乗るページが 1 枚に決まらなければ、その断り。
+// perform と permitted で同じ決まりを使う
+function parsedFor(
+  action: ActionDef,
+  args: unknown,
+  subject: unknown,
+  ctx: PermitContext,
+): ReturnType<typeof parseArgs> | NoPage | Refused {
   const parsed = parseArgs(action, args, ctx.catalog)
   const unnamed =
     parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
-  if (unnamed) return unnamed
+  return unnamed ?? parsed
+}
+
+// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（run は回さない）。引数の通し方と backyardPage の確かめは perform と同じ（parsedFor）。
+// 引数が揃う前にも問えるよう、形に合わない引数は bad-args にせず、そのときは所のステップでも止めない（所が出せないため）。ほかは perform の行う前の確かめと同じ
+export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
+  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
+  if (!action) return { ok: false, reason: "unknown" }
+  const parsed = parsedFor(action, args, subject, ctx)
+  if ("ok" in parsed) return parsed
   const answer = permits(ctx, action, subject, parsed)
   return answer.ok ? { ok: true } : answer
 }
