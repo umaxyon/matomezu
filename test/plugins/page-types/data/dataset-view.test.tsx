@@ -1,7 +1,7 @@
 // データセットのページのビュー: 格子でセルを選んで書き、Enter で決めるとその行をページに書く。読めない字は決められず印が付き、Escape で戻る。
 // 列の設定は表を丸ごと書く（場合分けは dataset.test.ts）
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
 import type { DatasetTable } from "../../../../web/src/plugins/page-types/data/dataset/table"
@@ -92,12 +92,13 @@ test("列の設定で列を足すと、表を丸ごと書く（今の列と行�
   ])
 })
 
-test("行番号の外を右クリックすると基本設定…が出て、名前とロックの基本設定を開く。行番号では行のメニュー", () => {
+test("行番号の外を右クリックすると基本設定…が出て、名前とロックの基本設定を開く（紙は効かないので出さない）。行番号では行のメニュー", () => {
   setup()
   fireEvent.contextMenu(screen.getByRole("heading", { name: "売上" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
   const dialog = screen.getByRole("dialog", { name: "基本設定" })
   expect((dialog.querySelector("input[type=text], input:not([type])") as HTMLInputElement).value).toBe("売上")
+  expect(within(dialog).queryByRole("combobox", { name: "紙のサイズ" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   fireEvent.contextMenu(document.querySelector('th[data-row="0"]') as HTMLElement)
   expect(screen.getByRole("menuitem", { name: "行を消す" })).toBeTruthy()
