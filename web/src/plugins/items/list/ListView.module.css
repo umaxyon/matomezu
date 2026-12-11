@@ -35,13 +35,14 @@
   background: var(--mount);
   color: var(--list-text);
 }
-/* 見出し: キャプション 1 行（収まらない分は … で切る）。台紙にテーマの帯の色を混ぜ（混ぜなければ台紙の上の文字）、文字はテーマの割合だけ白に寄せる */
+/* 見出し: キャプション 1 行（収まらない分は … で切る）。台紙にテーマの帯の色を混ぜ（混ぜなければ台紙の上の文字）、文字はテーマの割合だけ白に寄せる。
+   下の縁はテーマの区切り線（--list-divider） */
 .head {
   flex: none;
   box-sizing: border-box;
   height: 27px;
   padding: 4px 8px;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--list-line) var(--list-divider), transparent);
   background: color-mix(in srgb, var(--mount), var(--list-head-tint) var(--list-head-mix));
   color: color-mix(in srgb, var(--ink), #ffffff var(--list-head-ink));
   font-weight: 700;
@@ -86,6 +87,16 @@
   box-sizing: border-box;
   margin-bottom: 6px;
   padding: 8px 12px;
+}
+/* 行の間の区切り線: 前の行との隙間 6px の真ん中に、テーマの割合で引く（--list-divider。0% なら線なし） */
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  border-top: 1px solid color-mix(in srgb, var(--list-line) var(--list-divider), transparent);
+  pointer-events: none;
 }
 /* 選んでいる行（色はアイテムの選択枠と同じ） */
 .row[data-selected="true"] {

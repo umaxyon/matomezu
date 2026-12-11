@@ -4,6 +4,7 @@
 // 受け口と重ねる物は、紙のビューが同じ物のまま渡す（ItemHandlers）
 import {
   type ComponentType,
+  type CSSProperties,
   createContext,
   type MouseEvent,
   memo,
@@ -20,7 +21,17 @@ import {
   useTokenScope,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
+import {
+  type Edges,
+  figureResizable,
+  NO_FIGURE,
+  NO_SHAPE_DEF,
+  NO_SIZE,
+  placedSize,
+  shapeDefOf,
+  shapeFigureOf,
+  stretchOf,
+} from "../../base"
 import { type SearchLit, useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
@@ -112,6 +123,31 @@ const GRIPS: readonly { at: string; edges: Edges }[] = [
   { at: "bottom-right", edges: { x: "right", y: "bottom" } },
 ]
 
+// ピクトを持つ形（base の figureOf と resizedFigure）の、ピクトの四隅のつかめる所（形の左上からの位置）。ほかの形は無い
+function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edges: Edges; style: CSSProperties }[] {
+  const figure = shapeFigureOf(catalog, item)
+  if (figure === NO_FIGURE || !figureResizable(catalog, item)) return []
+  const r = figure.rect
+  return GRIPS.filter(g => g.edges.x && g.edges.y).map(g => ({
+    at: g.at,
+    edges: { ...g.edges, figure: true },
+    style: {
+      left: `calc(${g.edges.x === "left" ? r.x : r.x + r.w}px - 6px)`,
+      top: `calc(${g.edges.y === "top" ? r.y : r.y + r.h}px - 6px)`,
+      right: "auto",
+      bottom: "auto",
+    },
+  }))
+}
+
+// ピクトを持つ形の、ピクトの周りの線の位置（形の左上から）
+function figureFrameStyle(catalog: CoreCatalog, item: PlacedShape): CSSProperties {
+  const figure = shapeFigureOf(catalog, item)
+  if (figure === NO_FIGURE) return {}
+  const r = figure.rect
+  return { left: r.x, top: r.y, width: r.w, height: r.h }
+}
+
 // 置いたアイテム 1 つ。つなぐもののビューの求めと、祖先の見た目から、自分の形の見た目だけを決めて渡す（求めが変わっても、自分の形の分が同じなら本体は描き直さない）
 export const Item = memo(function Item({ state, zoom, dragged, resizing }: ItemProps) {
   const marks = useShapeMarks()
@@ -156,8 +192,10 @@ const ItemBody = memo(
     const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
     // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
     const stretch = stretchOf(catalog, item.item)
+    // ピクトを持つ形は、ピクトの四隅でピクトの大きさを、枠の左右でテキスト最大幅を変える
+    const figure = figureGrips(catalog, item)
     const grips =
-      stretch === "width"
+      stretch === "width" || figure.length > 0
         ? GRIPS.filter(g => !g.edges.y)
         : stretch === "ratio"
           ? GRIPS.filter(g => g.edges.x && g.edges.y)
@@ -208,12 +246,30 @@ const ItemBody = memo(
             <Overlay id={id} />
           </TokenScope>
         ))}
+        {state.stretchable && figure.length > 0 && (
+          <div className={styles.figureFrame} style={figureFrameStyle(catalog, item)} aria-hidden="true" />
+        )}
+        {state.stretchable &&
+          figure.map(g => (
+            <div
+              key={`figure-${g.at}`}
+              className={styles.grip}
+              data-grip={g.at}
+              data-figure
+              style={g.style}
+              onPointerDown={e => handlers?.stretchDown(e, id, g.edges)}
+              onPointerMove={e => handlers?.stretchMove(e)}
+              onPointerUp={e => handlers?.stretchUp(e)}
+              onPointerCancel={e => handlers?.stretchCancel(e)}
+            />
+          ))}
         {state.stretchable &&
           grips.map(g => (
             <div
               key={g.at}
               className={styles.grip}
               data-grip={g.at}
+              data-shown={figure.length > 0 || undefined}
               onPointerDown={e => handlers?.stretchDown(e, id, g.edges)}
               onPointerMove={e => handlers?.stretchMove(e)}
               onPointerUp={e => handlers?.stretchUp(e)}

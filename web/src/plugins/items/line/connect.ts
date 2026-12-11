@@ -8,7 +8,7 @@ import type { PortArea } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
-import { canConnect, linesOf, type PlacedLine } from "./placed"
+import { areaOn, canConnect, dropOn, type EndOn, endOnProps, holdsFigure, linesOf, type PlacedLine } from "./placed"
 import { perimeterAt, vertexAt } from "./route-ends"
 import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
@@ -47,7 +47,8 @@ export function nearestEnd(r: Rect, p: Point): number {
   return perimeterAt(r, pointAt(ring, nearestAt(ring, p)))
 }
 
-// 形 id に自分に戻る線を描くときの、点 drop に一番近い角の端の位置（ふち一周の割合）。その角が自動で選ぶ角と同じか、ふさがっていれば null（端は自由のまま）。
+// 形 id に自分に戻る線を描くときの項目: 両端のつながる所（落とした点 drop で決める。ピクトを持つ形だけ）と、drop に一番近い角の端の位置（ふち一周の割合）。
+// その角が自動で選ぶ角と同じか、ふさがっていれば位置は書かない（端は自由のまま）。
 // 角は、線を描くとき（drawLines）と同じ入力で選ぶ: ほかの形と、同じ形の自分に戻る線を除いたほかの線。skip の線は数えない（つなぎ替えている線）
 export function loopEndsNear(
   page: ItemPage,
@@ -56,9 +57,11 @@ export function loopEndsNear(
   id: string,
   drop: Point,
   skip?: string,
-): { exitAt: number; enterAt: number } | null {
-  const r = rects.get(id)
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn } | null {
+  const on = dropOn(rects, id, drop)
+  const r = areaOn(rects, id, on)
   if (!r) return null
+  const onProps = endOnProps(on, on)
   const lines = linesOf(page).filter(l => l.id !== skip)
   const index = lines.filter(l => l.from === id && l.to === id).length
   const others = [...rects].filter(([k]) => k !== id).map(([, o]) => o)
@@ -67,13 +70,14 @@ export function loopEndsNear(
     .filter(l => avoid.has(l.id))
     .map(l => l.points)
   const corner = nearestCorner(r, drop)
-  if (selfLoop(r, others, index, points).corner === corner) return null
+  if (selfLoop(r, others, index, points).corner === corner) return onProps
   const ends = cornerAt(r, others, index, points, corner)
   const round = (v: number) => Math.round(v * 1000) / 1000
-  return ends && { exitAt: round(ends.exit), enterAt: round(ends.enter) }
+  return ends ? { exitAt: round(ends.exit), enterAt: round(ends.enter), ...onProps } : onProps
 }
 
 // 〇から引いた線の項目: 始点は from の side の辺の真ん中、終点は to の、離した所 drop に一番近いふちの点（どちらもふち一周の割合）。終点に矢印。
+// ピクトを持つ形では、始点はピクト（〇はピクトの周りに出る）、終点は drop で決めたピクトか形の全体につなぎ、それも書く。
 // 自分に戻る線は、drop に一番近い角が自動の角と違い、空いていればその角の端の位置（同じ角・ふさがっていれば端は自由）。
 // rects は形のつながる範囲、elbow はページの既定が折れ線か
 export function drawnLineProps(
@@ -84,11 +88,19 @@ export function drawnLineProps(
   side: Side,
   to: string,
   drop: Point,
-): { exitAt?: number; enterAt?: number; endHead: Head } | null {
-  const a = rects.get(from)
-  const b = rects.get(to)
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; endHead: Head } | null {
+  const exitOn = holdsFigure(rects, from) ? "figure" : undefined
+  const enterOn = dropOn(rects, to, drop)
+  const a = areaOn(rects, from, exitOn)
+  const b = areaOn(rects, to, enterOn)
   if (!a || !b) return null
-  if (from !== to) return { exitAt: perimeterAt(a, vertexAt(a, side)), enterAt: nearestEnd(b, drop), endHead: "arrow" }
+  if (from !== to)
+    return {
+      exitAt: perimeterAt(a, vertexAt(a, side)),
+      enterAt: nearestEnd(b, drop),
+      ...endOnProps(exitOn, enterOn),
+      endHead: "arrow",
+    }
   return { ...loopEndsNear(page, rects, elbow, from, drop), endHead: "arrow" }
 }
 

@@ -59,7 +59,9 @@ export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
+  figureResizable,
   NEST_PADDING,
+  NO_FIGURE,
   NO_SHAPE_DEF,
   NO_SIZE,
   PLACE_OFFSET,
@@ -68,10 +70,34 @@ export {
   rectsOf,
   STRETCH_BOTH,
   shapeDefOf,
+  shapeFigureOf,
   startPropsOf,
   stretchOf,
 } from "./placed"
 export type { Axis, Gap } from "./push"
 export { apart, evenGap, inPaper, LEN, newClash, tooClose } from "./push"
-export { CANNOT_RESIZE, type Edges, itemSize, minSize, resizedBy, sizedTo, widenForCaption, writesSize } from "./size"
-export { type SlideScale, slideMinOf, slidePlaceSize, slideResized, slideScaleOf, slideTooSmall } from "./slide-scale"
+export {
+  CANNOT_RESIZE,
+  type Edges,
+  figureResized,
+  figureStretchedBy,
+  itemSize,
+  minSize,
+  resizedBy,
+  settledShape,
+  sizedTo,
+  widenForCaption,
+  writesSize,
+} from "./size"
+export {
+  type SlideScale,
+  slideFigureOf,
+  slideFigureResized,
+  slideFigureStretchedBy,
+  slideMinOf,
+  slidePlaceSize,
+  slideResized,
+  slideScaleOf,
+  slideSettled,
+  slideTooSmall,
+} from "./slide-scale"

@@ -1,4 +1,4 @@
-// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と、ブロックのアクション・選んだブロックを消すコマンドとキー・ブロックをその場で書くコマンドとキー・編集のダイアログ
+// 箱のプラグイン: 箱のアイテム（ブロックを並べる四角）と内包ボックス（同じ見た目で子の形を持てる）と注意書き（文字の色の帯で目立たせる文。notice.ts）と、ブロックのアクション・選んだブロックを消すコマンドとキー・ブロックをその場で書くコマンドとキー・編集のダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BLOCK_ADD, BLOCK_MOVE, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX, BOX_BLOCKS_KEY_SCOPE, BOX_EDIT_DIALOG, BOX_TOKENS, NEST_BOX } from "./box"
@@ -24,10 +24,11 @@ import {
   BOX_WRITE_START,
 } from "./in-place"
 import { kit } from "./kit"
+import { NOTICE, NOTICE_EDIT_DIALOG } from "./notice"
 
 export const BOX_PLUGIN = defineBuiltin(
   kit.plugin({
-    items: [BOX, NEST_BOX],
+    items: [BOX, NEST_BOX, NOTICE],
     actions: [BLOCK_ADD, BLOCK_UPDATE, BLOCK_REMOVE, BLOCK_MOVE],
     commands: [
       BOX_SET_VALIGN,
@@ -46,7 +47,7 @@ export const BOX_PLUGIN = defineBuiltin(
     keys: [...BOX_KEYS, ...BOX_WRITE_KEYS],
     keyScopes: [BOX_BLOCKS_KEY_SCOPE, BOX_WRITE_KEY_SCOPE],
     pluginStates: [BOX_DRAFT, BOX_ADD_LOOK],
-    dialogs: [BOX_EDIT_DIALOG],
+    dialogs: [BOX_EDIT_DIALOG, NOTICE_EDIT_DIALOG],
     tokens: BOX_TOKENS,
   }),
 )
@@ -55,6 +56,7 @@ declare module "../../../core/catalog" {
   interface ItemTable {
     "@matomezu/box:shape-box": typeof BOX
     "@matomezu/box:shape-nest-box": typeof NEST_BOX
+    "@matomezu/box:shape-notice": typeof NOTICE
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface ActionTable {
@@ -87,5 +89,6 @@ declare module "../../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/box:box-edit": typeof BOX_EDIT_DIALOG
+    "@matomezu/box:notice-edit": typeof NOTICE_EDIT_DIALOG
   }
 }

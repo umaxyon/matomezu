@@ -11,7 +11,7 @@ import {
   type Size,
   walkShapes,
 } from "../../../plugin-api"
-import { CANNOT_RESIZE, type Edges, sizedTo } from "../../base"
+import { CANNOT_RESIZE, type Edges, figureResized, figureStretchedBy, sizedTo } from "../../base"
 import { stretchedBy } from "./items"
 
 // ドラッグ中にアイテム item をずらして描く量（紙の上）。shift はポインタの動いた量（紙の上。ドラッグしていなければ null）、plan は入れ替えを含めたドラッグ中の四角（items.ts の dragging）、dragged は動かしているアイテム
@@ -39,6 +39,7 @@ export function shownShape(
   const item = found === NO_ITEM ? placed : found.shape
   const st = stretching
   if (!st || st.item !== item.id || !paper) return item
+  if (st.edges.figure) return figureStretched(catalog, item, st.edges, st.by)
   const to = stretchedBy(catalog, item, st.edges, st.by, paper)
   // 大きさを項目に写す形は、写した項目で描く（w・h を書いても、大きさは項目から決まるため）
   return to !== CANNOT_RESIZE ? { ...sizedTo(catalog, item, to), x: to.x, y: to.y } : item
@@ -80,4 +81,12 @@ export function dragLook(
           ? "faded"
           : undefined
   return s.above || (wanted === "faded" && s.holds) ? undefined : wanted
+}
+
+// ピクトの角 corner をつかんで紙の上で by だけ動かした形（ピクトの大きさを変える。変えられなければ item のまま）
+export function figureStretched(catalog: CoreCatalog, item: PlacedShape, corner: Edges, by: Point): PlacedShape {
+  const size = figureStretchedBy(catalog, item, corner, by)
+  if (size === CANNOT_RESIZE) return item
+  const next = figureResized(catalog, item, size, corner)
+  return next === CANNOT_RESIZE ? item : next
 }
