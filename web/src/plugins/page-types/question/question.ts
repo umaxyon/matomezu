@@ -1,7 +1,9 @@
 // クエスチョンのページのタイプ: クエスチョンのページ 1 枚が 1 つの質問で、いつもクエスチョン（このタイプのバインダ）に入る。AI だけが書く（答えの形を書いたタイプは base の AI 書きのタイプで、作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る）。
 // 名前が問いの見出し、フィールドが質問文（マークダウン）と選択肢とスニペットと説明のページ（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
+
 import { z } from "zod"
+import type { ItemId } from "../../../plugin-api"
 import { type ItemPage, idInText } from "../../../plugin-api"
 import {
   ASSET_ID,
@@ -31,7 +33,7 @@ import {
 import { kit } from "./kit"
 import { questionMarkdown, questionOffsets } from "./question-text"
 
-export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box" satisfies ItemId
 
 // クエスチョンのビューの右クリックのメニュー（何も受け取らない。書く所では文字の右クリックのまま）
 export const QUESTION_CONTEXT = kit.name("question-context")

@@ -28,6 +28,7 @@ export function ControlCenterScreen() {
   const chosen = usePluginState(kit, PICKED)
   const { widgets } = useUiCatalog()
   const footers = useSlotWidgetIds(FOOTER_FRAMES)
+  // ウィジェットのビュー（画面とフッタ）は、土台が結ぶときに PluginViewBoundary で包んだ物（ここでは包まない）
   const placed = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
     const w = widgets.get(id)
     const tile = w?.[CONTENT_AREA_TILE]

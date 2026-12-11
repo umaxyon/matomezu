@@ -2,6 +2,7 @@
 // 答えを待つ間は、提案のどの語も決められない（proposal-actions.ts）。提案した AI が term-answer で答える（要れば語を差し替える）か、利用者が term-consult-stop でやめると、決められる形に戻る。
 // 相談の伝言・マークが、AI が読む前に利用者の手で消えたら（送り先を変えたのも）、その相談を外す（待たなくなったアノテーションを見るフォローステップ）
 import { z } from "zod"
+import type { AnnotationId } from "../../../plugin-api"
 import {
   type Annotation,
   type AwaitingEndedFollowStepDef,
@@ -41,7 +42,7 @@ function asked(item: ProposalItem, consult: Consult): ProposalItem {
 }
 
 // 相談になるアノテーションの種類（伝言とマーク）
-const ASKS: readonly string[] = ["@matomezu/base:note", "@matomezu/base:mark"]
+const ASKS: readonly string[] = ["@matomezu/base:note", "@matomezu/base:mark"] satisfies readonly AnnotationId[]
 
 export const FOLLOW_CONSULT: SentFollowStepDef = {
   watches: { sentAnnotations: true },

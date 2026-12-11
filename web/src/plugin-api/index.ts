@@ -20,6 +20,8 @@ export {
 } from "../core/book"
 export type {
   ActionId,
+  AnnotationId,
+  BackyardId,
   CommandId,
   DialogId,
   ItemId,
@@ -27,11 +29,15 @@ export type {
   MessageKey,
   PageTypeId,
   PaperId,
+  PluginStateId,
   PresentationId,
+  ScreenId,
   SettingId,
   SkinId,
   SlotId,
+  SubjectId,
   ThemeId,
+  UserSettingId,
   WidgetId,
 } from "../core/catalog"
 export {

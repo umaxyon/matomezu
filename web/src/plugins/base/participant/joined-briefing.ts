@@ -4,6 +4,7 @@
 // aiJoinedPage を書いたページの id と字数の一覧も添え、バックヤードの定義が aiJoinedAdmin を名乗ったバックヤードのブックの、aiJoinedPage を書いたページも
 // （whole なら中身ごと、listed なら名前・id・字数だけ）渡す（管理者ノートなど、管理者が替わっても渡る物）。
 // 作業中のワークルームには、対象の定義の aiWorkLine が答えた作業の行も渡す（今の作業が替わった知らせにも同じ行を続ける）
+
 import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { HostMessage } from "../../../core/def/follow-step"
@@ -55,11 +56,11 @@ declare module "../../../core/catalog" {
     // 参加した AI に、ワークルーム workroom について添える英語の文（そのワークルームが片付けた作業や、出して利用者の答えを待つ物など。無ければ undefined）。
     // read は aiJoinedWorkroomReads の種類だけを読める読み口
     aiJoinedWorkroom?(workroom: string, read: RecordReader): string | undefined
-    aiJoinedWorkroomReads?: readonly string[]
+    aiJoinedWorkroomReads?: readonly SubjectId[]
     // 作業の行: ワークルームの AI に、今の作業 work について添える英語の 1 行（その作業で読む物がどこに在るか、など。無ければ undefined）。
     // 参加を伝える文と、今の作業が替わった知らせに続ける。read は aiWorkLineReads の種類だけを読める読み口
     aiWorkLine?(work: WorkKey, read: RecordReader, library: AiWorkLibrary): string | undefined
-    aiWorkLineReads?: readonly string[]
+    aiWorkLineReads?: readonly SubjectId[]
   }
 }
 
