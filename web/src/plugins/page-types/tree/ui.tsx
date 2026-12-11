@@ -15,10 +15,10 @@ import { NodeShapeSetting } from "./NodeShapeSetting"
 import { NodeSizeDialog } from "./NodeSizeDialog"
 import { NodeSizeSetting } from "./NodeSizeSetting"
 import { TREE_NODE_ICON } from "./node-icon"
+import { RootEditDialog } from "./RootEditDialog"
 import { NODE_SHAPE } from "./shape"
 import { NODE_SIZE } from "./size"
-import { TreeRootSettings } from "./TreeRootSettings"
-import { NODE_SIZE_DIALOG, TREE, TREE_PRESENTATION } from "./tree"
+import { NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG, TREE, TREE_PRESENTATION } from "./tree"
 import { TreeIcon } from "./type-icon"
 import { TREE_VIEW } from "./view/ui"
 
@@ -29,7 +29,6 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
     { id: kit.name("node-context"), title: kit.message("Right-click: tree node") },
   ],
   pageTypeIcons: { [TREE.id]: <TreeIcon /> },
-  pageSettingsPanes: { [TREE.id]: TreeRootSettings },
   newPagePanes: { [TREE.id]: NewTreePane },
   enumValueIcons: { [TREE_NODE_ICON.id]: <TreeIcon /> },
   presentationViews: { [TREE_PRESENTATION.id]: TREE_VIEW },
@@ -41,6 +40,7 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
   },
   dialogViews: {
     [NODE_SIZE_DIALOG.id]: NodeSizeDialog,
+    [ROOT_EDIT_DIALOG.id]: RootEditDialog,
   },
   toolIcons: TREE_TOOL_ICONS,
   commandIcons: {

@@ -1,4 +1,4 @@
-// タイプの設定のダイアログに、ツリーがペインで足す根の項目: 根のキャプション・本文・本文を紙に描くか（ページのフィールド root）。
+// ツリーの根の編集のダイアログ（RootEditDialog.tsx）に、base の PagePaneHost で描くペイン: 根のキャプション・本文・本文を紙に描くか（ページのフィールド root）。
 // 変えたらすぐ、変えた物だけをアクション page-update の fields.root に書く（キャプションは Enter か焦点が外れたとき、本文は本文の入力Formから焦点が外れたときとダイアログを閉じるとき）。
 // 木が紙に入らないなどで断られたら、キャプションと本文は打った文字を残して理由を下に出し、本文を描くかは、切り替えたら書けないなら押せなくして理由を下に出す（ほかの断りはトーストで知らせる）。disabled なら本文も書けなくする。
 // 書くまでの本文は書きかけ置き場に預ける（窓を読み直しても戻る）
@@ -26,7 +26,7 @@ import { kit } from "./kit"
 import { treeRootOf } from "./node"
 import { PAGE_UPDATE } from "./write"
 
-export function TreeRootSettings({ page, disabled, refused }: PageSettingsPaneProps) {
+export function TreeRootFields({ page, disabled, refused }: PageSettingsPaneProps) {
   const t = useMessages(kit)
   const perform = usePerform()
   const toastRefused = useToastRefused()

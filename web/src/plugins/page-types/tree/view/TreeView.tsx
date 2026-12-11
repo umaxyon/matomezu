@@ -4,7 +4,7 @@
 // 編集の道具の間は、選んでいる節（無ければ根）に印を付け、ほかを少し暗くし、押した節を選ぶ。選んでいる節がいつもビューの真ん中に来るように紙をずらす
 // （編集の道具では 125%、ほかの道具では 100% に。選ぶ節が替わると紙の動きをなめらかにする）。
 // 選んでいる節には＋（子・前と後ろの兄弟。中央の木の根は上下左右の子。ふだんは小さな点で、ポインタを近づけると＋の丸に開く）を出し、押すと空の節を足して、その場で編集し始める。ダブルクリック（と F2 のコマンド）でも編集し始める
-// （根はタイプの設定のダイアログを開く）。節の形が下線でも、根は箱で描く。
+// （根は根の編集のダイアログを開く）。節の形が下線でも、根は箱で描く。
 // その場で編集中は、書いている字で節の大きさを決め直し、装飾を見たまま書く入力Form（base の RichInput）と、節の上に立つ装飾のボックス（base の RichBar。太字と文字の色。スタンドに立て、倍率では大きさを変えない）を出す（押しても焦点は外れない）。キャプションは普通の太さで、装飾して描く。節の形が下線なら、入力Formと選んでいる印も下線で描く。1 行で描く節（伸びる・最大で固定）の入力Formは、キャプションの改行を ↵ の印で見せる（折り返す節は改行で行を分けたまま）。改行は AI が入れる物で、貼り付けた改行はどの節でも空白にする。Enter か入力Formの外を押すと確定、Escape で取り消す（確定と取り消しは in-place.ts のコマンド。入力Formは base の useInPlaceInput で、書いている字は TREE_DRAFT に置く）。空のまま終えた、キャプションの空の子は消す。
 // 編集の道具の間は、根でない節を押して動かすとドラッグになり、落とした所で子孫ごと付け替える（落とす先は drag.ts が決める。節の写しがポインタに付き、元の節と子孫は薄く、
 // 子として入る節には点線の枠、兄弟の間に入る所には線を出す）。押している間は、選んだ節を真ん中に持ってこない（離してから）。
@@ -31,7 +31,6 @@ import {
   pageContext,
   refusalMessage,
   settingValue,
-  TYPE_SETTINGS_DIALOG,
   whenPerformed,
 } from "../../../base"
 import {
@@ -79,7 +78,7 @@ import { nodePaint } from "../paint"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
 import { EDIT_TOOL } from "../tools"
-import { NODE_CONTEXT, NODE_FILL, TREE_CONTEXT } from "../tree"
+import { NODE_CONTEXT, NODE_FILL, ROOT_EDIT_DIALOG, TREE_CONTEXT } from "../tree"
 import { NodeColorStand } from "./NodeColorStand"
 import styles from "./TreeView.module.css"
 import { useCentered } from "./useCentered"
@@ -283,7 +282,7 @@ const Tree = memo(function Tree({
           onDoubleClick={() => {
             if (!usingEdit) return
             select([n.id])
-            if (n.id === tree.id) openDialog(TYPE_SETTINGS_DIALOG.id, { page: pageId })
+            if (n.id === tree.id) openDialog(ROOT_EDIT_DIALOG.id, { page: pageId })
             else if (editable) setEditing(CAPTION_EDIT)
           }}
         >

@@ -15,7 +15,7 @@ import { pageTypeShapes } from "../../../../web/src/plugins/base/pages/page-shap
 import { keepsPan } from "../../../../web/src/plugins/base/tool-switch/tools"
 import { CAPTION_EDIT } from "../../../../web/src/plugins/page-types/tree/edit"
 import { layoutTree } from "../../../../web/src/plugins/page-types/tree/layout"
-import { TreeRootSettings } from "../../../../web/src/plugins/page-types/tree/TreeRootSettings"
+import { TreeRootFields } from "../../../../web/src/plugins/page-types/tree/TreeRootFields"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { pluginKit } from "../../../../web/src/store/kit"
@@ -868,13 +868,13 @@ test("節の色: 節のメニューの「節の色」で節のそばに色のス
   })
 })
 
-test("根は F2・ダブルクリック・紙の右クリックの「ツリー設定…」でタイプの設定のダイアログを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る", () => {
+test("根は F2・ダブルクリックで根の編集のダイアログを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る。タイプの設定のダイアログには根の項目が無い", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根", children: [{ caption: "子" }] })
   const paper = () => screen.getByRole("img", { name: "紙" })
   const rootEl = () => paper().querySelector('[data-root="true"]') as HTMLElement
   fireEvent.keyDown(window, { key: "F2" })
-  let dialog = screen.getByRole("dialog", { name: "ツリー設定" })
+  let dialog = screen.getByRole("dialog", { name: "根の編集" })
   expect(within(paper()).queryByRole("textbox")).toBeNull() // 根はその場で書かない
   const caption = within(dialog).getByLabelText("根のキャプション")
   fireEvent.change(caption, { target: { value: "代表" } })
@@ -891,7 +891,7 @@ test("根は F2・ダブルクリック・紙の右クリックの「ツリー�
   expect(rootEl().textContent).toBe("代表本文の一行目")
   const before = Number.parseFloat(rootEl().style.height)
   fireEvent.doubleClick(rootEl())
-  dialog = screen.getByRole("dialog", { name: "ツリー設定" })
+  dialog = screen.getByRole("dialog", { name: "根の編集" })
   fireEvent.click(within(dialog).getByRole("switch", { name: "本文を紙に描く" }))
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(Number.parseFloat(rootEl().style.height)).toBeLessThan(before)
@@ -899,7 +899,7 @@ test("根は F2・ダブルクリック・紙の右クリックの「ツリー�
   fireEvent.contextMenu(paper())
   fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "ツリー設定…" }))
   dialog = screen.getByRole("dialog", { name: "ツリー設定" })
-  expect(within(dialog).getByLabelText("根のキャプション")).toBeTruthy()
+  expect(within(dialog).queryByLabelText("根のキャプション")).toBeNull()
 })
 
 test("本文を描くかは、切り替えたら書けない（refused が理由を返す）なら押せず、理由を下に出す", () => {
@@ -909,7 +909,7 @@ test("本文を描くかは、切り替えたら書けない（refused が理由
   const asked: unknown[] = []
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <TreeRootSettings
+      <TreeRootFields
         page={pagesOf(book())[0]!}
         disabled={false}
         refused={fields => {
@@ -928,18 +928,18 @@ test("書く前の根の本文は書きかけ置き場に預け、書いたら�
   const { store, id } = setup()
   addTree(store, id, { caption: "根" })
   fireEvent.keyDown(window, { key: "F2" })
-  const body = within(screen.getByRole("dialog", { name: "ツリー設定" })).getByLabelText("根の本文")
+  const body = within(screen.getByRole("dialog", { name: "根の編集" })).getByLabelText("根の本文")
   writeRich(body, "書きかけ")
   expect(store.unfinishedToCarry().map(u => u.text)).toEqual(["書きかけ"])
   fireEvent.blur(body)
   expect(store.unfinishedToCarry()).toEqual([])
 })
 
-test("ツリーの根の設定は、タイプの設定のダイアログに並ぶ。ページのロック中は根の項目を押せない", () => {
+test("根の編集のダイアログで、ページのロック中は根の項目を押せない", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根" })
-  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page: done.page }))
-  const dialog = screen.getByRole("dialog", { name: "ツリー設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/tree:root-edit", { page: done.page }))
+  const dialog = screen.getByRole("dialog", { name: "根の編集" })
   const caption = within(dialog).getByRole("textbox", { name: "根のキャプション" }) as HTMLInputElement
   fireEvent.change(caption, { target: { value: "幹" } })
   fireEvent.blur(caption)

@@ -174,6 +174,7 @@ export {
   Dialog,
   dividerClass,
   Field,
+  Fields,
   Form,
   InheritChoices,
   inlineClass,
@@ -273,6 +274,8 @@ export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { OutlineShape } from "./outline/ui"
 export {
   NO_LINEUP,
+  PagePaneHost,
+  type PagePaneHostProps,
   type PaperValue,
   pageTypeIconOf,
   useNewPage,
