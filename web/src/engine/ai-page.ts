@@ -42,6 +42,12 @@ function backgroundOf(of: Assembled, page: string): (ItemPage & PageBackground) 
   return shown === NO_PAGE_BACKGROUND ? undefined : (shown as ItemPage & PageBackground)
 }
 
+// engine.ts の matomezuAiBackgroundIds の中身: ページ page の背景の形の id（重ねの順）。背景を持たないタイプのページと、読めないページは null
+export function backgroundIdsForAi(of: Assembled, page: string): string {
+  const background = backgroundOf(of, page)
+  return JSON.stringify(background ? background.slide.map(s => s.id) : null)
+}
+
 // engine.ts の matomezuAiPlaced の中身
 export function placedForAi(of: Assembled, book: string): string {
   const catalog = of.catalog.core

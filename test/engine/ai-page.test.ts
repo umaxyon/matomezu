@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
-import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
+import { backgroundIdsForAi, itemForAi, pageForAi, pageLookForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
 import { searchableOf } from "../../web/src/plugins/base/search/search"
 import { blocksOf } from "../boxes"
 import {
@@ -100,7 +100,7 @@ test("背景を持つタイプのページは、背景の形を見せず、形�
   expect(engine.matomezuAiPage(slide, "", "[]")).toBe(slide)
 })
 
-test("ページの背景（part が background）は、背景の形だけのページを図形の情報も含めて答え、描いた位置は slide の座標のまま。目次・物 1 つも背景の形から。背景を持たないタイプのページは null", () => {
+test("ページの背景（part が background）は、背景の形だけのページを図形の情報も含めて答え、描いた位置は slide の座標のまま。目次・物 1 つ・形の id も背景の形から。背景を持たないタイプのページは null", () => {
   const of = { catalog: { core: CORE_CATALOG } } as never
   const at = { book: "", backyards: "[]" }
   const ellipse = { id: "e1", item: "@matomezu/slide:slide-ellipse", x: 5, y: 6, w: 100, h: 60, props: {} }
@@ -118,6 +118,8 @@ test("ページの背景（part が background）は、背景の形だけのペ�
   expect(JSON.parse(itemForAi(of, page, "e1", at, "page"))).toBeNull()
   const markdown = JSON.stringify(testPage(MARKDOWN, "m1", { title: "m" }))
   expect(JSON.parse(pageForAi(of, markdown, at, "background"))).toBeNull()
+  expect(JSON.parse(backgroundIdsForAi(of, page))).toEqual(["t2", "e1"])
+  expect(JSON.parse(backgroundIdsForAi(of, markdown))).toBeNull()
 })
 
 test("本体を slide に持つページ（スライド）の目次は slide も目次にし、item は slide の形も引く", () => {
