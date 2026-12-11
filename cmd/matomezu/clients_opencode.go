@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
 	"os"
 
@@ -76,6 +77,6 @@ type deliverOpencodeCmd struct{}
 func (deliverOpencodeCmd) Run() error {
 	return deliverWith("opencode deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
 		got, err := opencodedeliver.Deliver(ctx, opencodedeliver.ServicePath(os.Getenv("XDG_STATE_HOME")), session, text)
-		return got == opencodedeliver.Delivered, got == opencodedeliver.Absent, err
+		return got == agentio.Delivered, got == agentio.Absent, err
 	})
 }
