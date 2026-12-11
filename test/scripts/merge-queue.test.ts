@@ -182,7 +182,7 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "clients/claude-code/program/context_test.go folder",
       "scripts/ask-log.ts folder",
       "scripts/main-rebuild.ts folder",
-      "scripts/restart-subs.ts folder",
+      "scripts/sessions.ts folder",
       // 入れた物の差分のパスを、事例のファイルの名前と比べるだけ（頭のコメントは AGENT.md の節を指す）
       "scripts/integration.ts AGENT.md",
       "scripts/integration.ts folder",
