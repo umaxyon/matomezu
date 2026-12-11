@@ -783,7 +783,7 @@ export {
   scrapSize,
   wholeScrapOf,
 } from "./scrap"
-export { keepPoint, type SurfaceLayout } from "./scroll-surface/geometry"
+export { keepPoint, type SurfaceLayout } from "./scroll-surface"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export {
   type ItemSearchDef,
@@ -895,7 +895,7 @@ export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
 export { BELOW_CALLER, SCREEN_TOGGLE } from "./window"
-export { isZoomWheel, nextZoomStep, wheelScale } from "./zoom/wheel"
+export { isZoomWheel, nextZoomStep, wheelScale } from "./zoom"
 
 export const BASE = defineBuiltin(
   kit.plugin({
