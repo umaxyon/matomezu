@@ -1,4 +1,4 @@
-// 画面のチケットの番号の見せ方: ストーリーがあれば、その番号と # を頭に付ける（例 S01#M-0001。ストーリー無しや無いストーリーは番号だけ）
+// 画面のチケットの番号の見せ方: ストーリーがあれば、その番号と # を頭に付ける（例 S01#P-0001。ストーリー無しや無いストーリーは番号だけ）
 import type { Project } from "../project"
 import { type Story, storyLabel } from "../story"
 import { storyOf } from "../story/shown"
