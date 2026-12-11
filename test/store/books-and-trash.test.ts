@@ -1,9 +1,7 @@
 // 開けるブックとゴミ箱のブック: 中身が前と同じなら前と同じ値を使い回す。使い回しはインスタンスごとで、ほかのインスタンスの変更に左右されない
 
 import { expect, test } from "bun:test"
-import { newStore } from "../support"
-
-const settled = () => Promise.resolve()
+import { newStore, settled } from "../support"
 
 test("ほかのインスタンスがゴミ箱を変えても、こちらのゴミ箱が変わらなければ同じ値のまま", async () => {
   const a = newStore()

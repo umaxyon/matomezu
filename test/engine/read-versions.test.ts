@@ -2,12 +2,12 @@
 
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
+import { NEST_BOX } from "../boxes"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const NOW = "2026-12-09T00:00:00.000Z"
-const BOX = "@matomezu/box:shape-nest-box"
 const UPDATE = "@matomezu/base:page-update"
 const MOVE = "@matomezu/paper:item-move"
 const AI = { kind: "ai", workroom: "room" }
@@ -22,7 +22,11 @@ interface Step {
 // ブック b1（箱 a を 1 つ置いた図面 p1）の状態で、AI がアクションバルク actions を行った結果
 function performOn(actions: readonly Step[], more: Record<string, unknown> = {}) {
   const rows = worldRows(
-    [testBook("b1", "ブック", [drawingPage("p1", { items: [{ id: "a", item: BOX, x: 100, y: 100, props: {} }] })])],
+    [
+      testBook("b1", "ブック", [
+        drawingPage("p1", { items: [{ id: "a", item: NEST_BOX, x: 100, y: 100, props: {} }] }),
+      ]),
+    ],
     [],
   )
   return JSON.parse(

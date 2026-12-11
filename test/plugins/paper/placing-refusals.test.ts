@@ -6,9 +6,9 @@ import type { ItemPage } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { type PasteArgs, pasted } from "../../../web/src/plugins/paper/placing/clip"
 import { placedOrDeclined } from "../../../web/src/plugins/paper/placing/place-target"
+import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG, newStore } from "../../support"
 
-const NEST = "@matomezu/box:shape-nest-box"
 const BOX = "@matomezu/art:shape-pc"
 const LINE = "@matomezu/line:connector-line"
 const NOT_ON_DRAWING = "@matomezu/shape:shape-trapezoid"
@@ -51,7 +51,7 @@ test("item-place: 無い親は無いと、子を持てない親は持てない�
 
 test("item-reparent: 無い親・自分の中・子を持てない親を、それぞれ名指して断る", () => {
   const store = newStore()
-  const nest = place(store, NEST, { at: { x: 0, y: 0 }, w: 300, h: 300 })
+  const nest = place(store, NEST_BOX, { at: { x: 0, y: 0 }, w: 300, h: 300 })
   const inner = place(store, BOX, { parent: nest, at: { x: 0, y: 0 } })
   const box = place(store, BOX, { at: { x: 500, y: 0 } })
   const reparent = (item: string, parent: string) =>
@@ -85,14 +85,14 @@ test("貼る: 写しの形が使えないわけを、その形を名指して断
   expect(pasteRefusal(store, { shapes: [{ item: BOX, x: 0, y: 0, props: {}, size: 3 }] })).toMatch(/^shapes\[0\]: /)
   expect(
     pasteRefusal(store, {
-      shapes: [{ id: "a", item: NEST, x: 0, y: 0, w: 200, h: 200, props: { theme: NOT_A_DRAWING_THEME } }],
+      shapes: [{ id: "a", item: NEST_BOX, x: 0, y: 0, w: 200, h: 200, props: { theme: NOT_A_DRAWING_THEME } }],
     }),
   ).toBe("the theme of shape a is not one page type @matomezu/drawing:drawing can use")
 })
 
 test("貼る: 子の形が使えなければ、その子を名指して断る", () => {
   const store = newStore()
-  const nest = { id: "a", item: NEST, x: 0, y: 0, w: 300, h: 300, props: {} }
+  const nest = { id: "a", item: NEST_BOX, x: 0, y: 0, w: 300, h: 300, props: {} }
   expect(pasteRefusal(store, { shapes: [{ ...nest, shapes: [boxData("b", { w: 10 })] }] })).toBe(
     `shape b: w 10 is under the smallest width of ${BOX}, 64`,
   )
@@ -130,7 +130,7 @@ test("貼る: 無い親・子を持てない親・紙に収まらない所を、
 
 test("親の中で紙に収まらない所は、親を添えて断る（item-place・item-reparent・貼る）", () => {
   const store = newStore()
-  const nest = place(store, NEST, { at: { x: 0, y: 0 }, w: 300, h: 300 })
+  const nest = place(store, NEST_BOX, { at: { x: 0, y: 0 }, w: 300, h: 300 })
   const box = place(store, BOX, { at: { x: 500, y: 0 } })
   const far = { x: 5000, y: 5000 }
   expect(placeRefusal(store, { item: BOX, parent: nest, at: far })).toBe(
@@ -152,7 +152,7 @@ test("形のデータとして確かめる: 表に無いアイテムは、無い
 
 test("item-move: 無い形と、ほかと違う所にある形を、それぞれ名指して断る", () => {
   const store = newStore()
-  const nest = place(store, NEST, { at: { x: 0, y: 0 }, w: 300, h: 300 })
+  const nest = place(store, NEST_BOX, { at: { x: 0, y: 0 }, w: 300, h: 300 })
   const inner = place(store, BOX, { parent: nest, at: { x: 0, y: 0 } })
   const box = place(store, BOX, { at: { x: 500, y: 0 } })
   const move = (items: string[], by = { x: 0, y: 0 }) =>

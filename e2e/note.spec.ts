@@ -1,6 +1,6 @@
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
+import { aiPerform, aiView, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import {
@@ -109,13 +109,10 @@ test("「読んだら消す」は開くとオンで、文が空の間は押せ�
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }
@@ -554,13 +551,10 @@ test("読まれていない伝言は、箱の上の辺が画面の外に出る�
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }
@@ -609,13 +603,10 @@ test("リストの行に付けた AI が読んだ伝言も、リストが画面�
   await page.setViewportSize({ width: 560, height: 480 })
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }
@@ -660,13 +651,10 @@ test("物の角に 2 つ以上あれば、先頭の 2 つを重ねた絵にま�
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }
@@ -801,13 +789,10 @@ test("設定画面のパーツポジションで、コーナーステータス�
 
   // 既読の伝言とたたんだ伝言を付けると、既読の伝言が先に並ぶ
   await openFirstBook(page)
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }

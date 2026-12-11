@@ -90,12 +90,12 @@ test("いくつもの置き場の単体のテストが読む手伝いのファ�
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
   const imports = e2eImports(ROOT)
   const src = `${relative(ROOT, SRC)}/`
-  // e2e/ から、test/ の中への import だけで辿れるファイル
+  // e2e/ から、test/ の中への値の import だけで辿れるファイル（型だけの import はビルドで消えるので辿らない）
   const reached = new Set(imports.filter(i => i.from.startsWith("e2e/")).map(i => i.from))
   for (let grew = true; grew; ) {
     grew = false
     for (const i of imports)
-      if (reached.has(i.from) && i.target.startsWith("test/") && !reached.has(i.target)) {
+      if (reached.has(i.from) && !i.typeOnly && i.target.startsWith("test/") && !reached.has(i.target)) {
         reached.add(i.target)
         grew = true
       }

@@ -4,7 +4,7 @@ import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
 import { backgroundIdsForAi, itemForAi, pageForAi, pageLookForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
 import { searchableOf } from "../../web/src/plugins/base/search/search"
-import { blocksOf } from "../boxes"
+import { blocksOf, NEST_BOX } from "../boxes"
 import {
   DIR,
   DRAWING,
@@ -25,13 +25,12 @@ const engine = globalThis as unknown as {
   matomezuAiPageLook(page: string, settings: string, within: string): string
   matomezuAiPage(page: string, book: string, backyards: string): string
 }
-const BOX = "@matomezu/box:shape-nest-box"
 const FLOW_BOX = "@matomezu/box:shape-box"
 const box = (id: string, x: number, shapes: object[] = []) => ({
   id,
   x,
   y: 20,
-  item: BOX,
+  item: NEST_BOX,
   w: 64,
   h: 64,
   props: {},

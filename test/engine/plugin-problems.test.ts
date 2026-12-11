@@ -5,11 +5,11 @@ import { settleLibraryOf, warnedPluginsOf } from "../../web/src/engine/library"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { pluginKit } from "../../web/src/store/kit"
 import { assemble, definePlugin } from "../../web/src/store/plugin"
+import { NEST_BOX } from "../boxes"
 import { drawingPage } from "../lineup"
 import { worldRows } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
-const box = (id: string, props: object) => ({ id, item: BOX, x: 0, y: 0, props })
+const box = (id: string, props: object) => ({ id, item: NEST_BOX, x: 0, y: 0, props })
 
 test("書庫を整えると、読めない物のフォルダの直下の物ごとに、原因の定義のプラグインを添える", () => {
   const of = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)

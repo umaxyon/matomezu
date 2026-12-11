@@ -1,21 +1,18 @@
 // システムフォルダ: 書庫を整える core の関数（withSystemFolders・withFreeTitles。常駐の settleLibrary が呼ぶ）が足りない行を書庫ホームの先頭に足し、名前の当たる物に番号を付ける。
 // システムフォルダの決まり（印を変えない・定義が在る間はゴミ箱に入れない・先頭に固定・名前は設定の言語で引く）は、perform を通して確かめる
 import { expect, test } from "bun:test"
-import { USER } from "../../../web/src/core/actor"
-import type { ActionContext } from "../../../web/src/core/def/action"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { namingOf, withFreeTitles } from "../../../web/src/core/entry-titles"
 import { type Folder, HOME_ID, type Library, TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
 import { systemFolderOf } from "../../../web/src/core/folders-tree"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { draggable, droppable, moveClashOf } from "../../../web/src/plugins/base/library/drop"
 import { replaceBlockedOf, restorePlanOf } from "../../../web/src/plugins/base/library/entries"
 import { DOCUMENTS as DOCUMENTS_DEF } from "../../../web/src/plugins/base/library/system-folders"
 import { worldOf } from "../../../web/src/store/world"
 import { DRAWING } from "../../lineup"
-import { CORE_CATALOG, newStore, sequence, settleIn } from "../../support"
+import { actionCtx, CORE_CATALOG, newStore, sequence, settleIn } from "../../support"
 
 const NOW = "2026-11-19T01:00:00.000Z"
 const DOCUMENTS = DOCUMENTS_DEF.id
@@ -27,15 +24,7 @@ const GONE = "@x/gone:folder" // 定義が機能台帳に無いシステムフ�
 const JA = { "@matomezu/base:lang": "matomezu:ja" }
 const EN = { "@matomezu/base:lang": "matomezu:en" }
 
-const ctxOf = (): Omit<ActionContext, "naming"> => ({
-  catalog: CORE_CATALOG,
-  controlCenter: BUILTIN_CONTROL_CENTER,
-  lang: "en",
-  newId: sequence("sf"),
-  now: NOW,
-  today: "2026-11-19",
-  actor: USER,
-})
+const ctxOf = () => actionCtx({ newId: sequence("sf"), now: NOW })
 
 const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, undefined, ctxOf())

@@ -2,7 +2,7 @@
 // しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
+import { aiPerform, aiView, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { stillBox } from "./helpers/motion"
 import { addPage } from "./helpers/new-book"
@@ -40,10 +40,7 @@ async function ready(page: Page): Promise<string> {
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
-  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { entry: { id: string } }
+  const view = (await aiView(page, ai)) as { entry: { id: string } }
   return view.entry.id
 }
 

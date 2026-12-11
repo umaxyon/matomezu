@@ -13,19 +13,16 @@ import { PRINT_READY_STATE } from "../../../web/src/plugins/base/print-preview/p
 import { printLaid as printDir } from "../../../web/src/plugins/page-types/dir/print"
 import { printLaid as printTree } from "../../../web/src/plugins/page-types/tree/print"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
-import { boxLabel, placeBox } from "../../boxes"
+import { boxLabel, NEST_BOX, placeBox } from "../../boxes"
 import { DIR, drawingPage, FLOWCHART, TREE, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG, newStore, settled, sizedStore } from "../../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
-const settled = () => Promise.resolve()
 const stageOf = (store: ReturnType<typeof newStore>) => screenOf(store.state.getState().window).stages[0]!
 const bookOf = (store: ReturnType<typeof newStore>) => store.state.getState().books.b1 as { settings?: object }
 
 function previewing() {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
-  store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x: 40, y: 40 } }, { page: "p1" })
+  const store = sizedStore()
+  store.actions.perform("@matomezu/paper:item-place", { item: NEST_BOX, at: { x: 40, y: 40 } }, { page: "p1" })
   expect(store.actions.command("s1", "@matomezu/base:print-preview-open")).toBe(true)
   return store
 }
@@ -89,7 +86,7 @@ test("印刷区画に載っているか: 形は掛かっている印刷区画の
   const done = store.actions.perform("@matomezu/base:page-update", { grows: "right-down" }, { page: "p1" })
   expect(done.ok).toBe(true)
   const place = (x: number, label: string) =>
-    placeBox(store, { item: BOX, at: { x, y: 40 }, crowd: "push" }, label, { page: "p1" })
+    placeBox(store, { item: NEST_BOX, at: { x, y: 40 }, crowd: "push" }, label, { page: "p1" })
   const book = () => store.state.getState().books.b1 as Book
   const filled = () => [...(filledSheets(store.catalog.core, pagesOf(book())[0]!) ?? [])].sort()
   const paperW = paperSize(store.catalog.core, pagesOf(book())[0]!)!.w
@@ -112,7 +109,7 @@ test("印刷区画に載っているか: 手で直した線の角がある印刷
   const store = newStore()
   store.actions.perform("@matomezu/base:page-update", { grows: "right-down" }, { page: "p1" })
   const place = (x: number, y: number, w = 100) =>
-    store.actions.perform("@matomezu/paper:item-place", { item: BOX, at: { x, y }, w, h: 64 }, { page: "p1" })
+    store.actions.perform("@matomezu/paper:item-place", { item: NEST_BOX, at: { x, y }, w, h: 64 }, { page: "p1" })
   const book = () => store.state.getState().books.b1 as Book
   const filled = () => [...(filledSheets(store.catalog.core, pagesOf(book())[0]!) ?? [])].sort()
   const paper = paperSize(store.catalog.core, pagesOf(book())[0]!)!
@@ -190,7 +187,7 @@ test("印刷区画より大きい形は、またいでも直せないので、�
   const paper = paperSize(store.catalog.core, pagesOf(book())[0]!)!
   const done = store.actions.perform(
     "@matomezu/paper:item-place",
-    { item: BOX, at: { x: 40, y: 40 }, w: paper.w + 200, h: 64 },
+    { item: NEST_BOX, at: { x: 40, y: 40 }, w: paper.w + 200, h: 64 },
     { page: "p1" },
   )
   expect(done.ok).toBe(true)
@@ -246,7 +243,7 @@ test("並べ方が自動のタイプ（フローチャート）は、またい�
 
 test("測るページ（measured）は測った数だけ 1 列に並べ、測っている途中と、測って 0 のページは並べない。測らないページは前のまま", () => {
   const store = newStore()
-  const box = { id: "n1", item: BOX, x: 40, y: 40, w: 100, h: 64, props: {} }
+  const box = { id: "n1", item: NEST_BOX, x: 40, y: 40, w: 100, h: 64, props: {} }
   const pages = ["a", "b", "c", "d"].map(id => drawingPage(id, { title: id, items: id === "d" ? [box] : [] }))
   const book = testBook("x", "x", pages)
   const measured = new Map<string, number | "pending">([

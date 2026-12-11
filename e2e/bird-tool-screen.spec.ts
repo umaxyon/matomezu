@@ -4,7 +4,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant } from "./helpers/ai"
 import { noteStand, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered, showStoryMap } from "./helpers/taskboard"
+import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -15,7 +15,7 @@ async function boardWithTicket(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   await joinedAiAuth()
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = project.lanes!.find(l => l.kind === "lane")!.id
   const name = "鳥で伝えるチケット"
@@ -149,7 +149,7 @@ test("ストーリーの地図でも、鳥ツールでストーリーカード�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   await joinedAiAuth()
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const name = "鳥で伝えるストーリー"
   expect(
@@ -179,7 +179,7 @@ test("ストーリーの地図の右の詳細の中を鳥ツールで囲むと�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   await joinedAiAuth()
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const name = "囲んで伝えるストーリー"
   expect(
@@ -227,7 +227,7 @@ async function boardOverflowing(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   await joinedAiAuth()
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const [first, second] = project.lanes!.filter(l => l.kind === "lane")
   for (let i = 0; i < 14; i++)

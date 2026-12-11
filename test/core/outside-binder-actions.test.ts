@@ -14,21 +14,12 @@ import { openedAnswer } from "../../web/src/core/perform-permit"
 import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage, BinderEntry } from "../../web/src/core/schema/book"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
 
 const base = (id: string) => `@matomezu/base:${id}`
 const slide = (id: string, title: string, rest: object = {}) => testPage(SLIDE, id, { title, ...rest }) as AnyPage
 
-const ctxOf = (catalog = CORE_CATALOG) =>
-  ({
-    catalog,
-    controlCenter: NO_CONTROL_CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = (catalog = CORE_CATALOG) => actionCtx({ catalog, controlCenter: NO_CONTROL_CENTER })
 
 const worldOf = (library: Library, annotations: World["annotations"] = {}): World => ({
   ...library,

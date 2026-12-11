@@ -1,7 +1,15 @@
 // タスクボード: はじめに見せるプロジェクトボード（全部のチケットをレーンに並べる）から、題の帯のバッジでストーリーの地図に移る
-import { expect, type Locator } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
+import { aiPerform } from "./ai"
 import { afterFrames } from "./frames"
 import { stillBox } from "./motion"
+
+// 参加が確定した AI として、プロジェクトを 1 つ足す（足せたことを確かめる）。足した物の答えの result を返す
+export async function addProject(page: Page, args: object = {}) {
+  const added = await aiPerform(page, { action: "@matomezu/taskboard:project-add", args })
+  expect(added.ok, JSON.stringify(added)).toBe(true)
+  return added.result
+}
 
 export const showStoryMap = (board: Locator) =>
   board.locator("[data-board-switch]").getByRole("button", { name: "ストーリーマップ" }).click()

@@ -5,9 +5,7 @@ import { expect, test } from "bun:test"
 import { HOME_ID, TRASH_ID } from "../../web/src/core/folders"
 import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { libraryRevertArgs } from "../../web/src/plugins/base/library/revert"
-import { newStore } from "../support"
-
-const settled = () => Promise.resolve()
+import { newStore, settled } from "../support"
 
 function setup() {
   const store = newStore({ now: () => "2026-11-18T01:00:00.000Z" })

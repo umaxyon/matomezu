@@ -1,5 +1,7 @@
 // テストで使う、ビルトインプラグインだけの表と store
+import { USER } from "../web/src/core/actor"
 import { findPage } from "../web/src/core/book"
+import type { ActionContext } from "../web/src/core/def/action"
 import { namingOf } from "../web/src/core/entry-titles"
 import {
   type AnyEntryRef,
@@ -136,8 +138,26 @@ export function worldRows(
   return { pages: Object.values(tables.pages), folders: Object.values(tables.folders) }
 }
 
+// アクションを直に流す（core の performIn）ときの文脈。違う所だけ over に書く（today は now の日付）
+export function actionCtx(over: Partial<Omit<ActionContext, "naming">> = {}): Omit<ActionContext, "naming"> {
+  const now = over.now ?? "2026-01-01T00:00:00.000Z"
+  return {
+    catalog: CORE_CATALOG,
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "en",
+    newId: sequence(),
+    now,
+    today: now.slice(0, 10),
+    actor: USER,
+    ...over,
+  }
+}
+
 // 利用者の設定の無いとき（英語）の、ビルトインプラグインの名前を引く決まり
 export const NAMING = namingOf(CORE_CATALOG, NO_SETTINGS)
+
+// 次のマイクロタスクまで待つ（store が書き込みを届けたあとの、Promise で続く処理を流し終える）
+export const settled = () => Promise.resolve()
 
 // 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの状態を、store に届ける（matomezu/testing と同じ物）
 export { settleIn } from "../web/src/store/settle"

@@ -14,7 +14,7 @@ import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { createMatomezuInstance } from "../../web/src/store/store"
 import { worldOf } from "../../web/src/store/world"
 import { DRAWING, drawingPage, testBook } from "../lineup"
-import { libraryWith, sequence } from "../support"
+import { libraryWith, sequence, settled } from "../support"
 
 const CARD = "@ex/card:card"
 const YARD = "@ex/card:yard"
@@ -55,8 +55,6 @@ function setup(steps: readonly EntryFollowStepDef[] = [RETITLE_YARD], aiEditTick
   const state = () => store.state.getState()
   return { store, state }
 }
-
-const settled = () => Promise.resolve()
 
 test("ページの直しに応じてバックヤードのブックの名前が変わっても、その名前は画面の履歴に入らない", async () => {
   const { store, state } = setup()

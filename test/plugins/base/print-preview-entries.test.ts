@@ -2,7 +2,6 @@
 // 状態は、テストの用意として書庫の表に直に置く
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { USER } from "../../../web/src/core/actor"
 import { defineAction } from "../../../web/src/core/def/action"
 import { HOME_ID, type HomeFolder, type Library, type PlainFolder, TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
@@ -11,7 +10,7 @@ import type { AnyPage, BinderEntry, Book } from "../../../web/src/core/schema/bo
 import { NO_HOLDER, settingValue } from "../../../web/src/plugins/base/book-settings"
 import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../../support"
 
 const UPDATE = "@matomezu/base:print-preview-update"
 const LOCK = "@matomezu/base:lock"
@@ -22,16 +21,7 @@ const CENTER = "@matomezu/control-center:control-center"
 const NOW = "2026-01-01T00:00:00.000Z"
 const slide = (id: string, title: string, rest: object = {}) => testPage(SLIDE, id, { title, ...rest }) as AnyPage
 
-const ctxOf = (catalog = CORE_CATALOG) =>
-  ({
-    catalog,
-    controlCenter: CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: NOW,
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = (catalog = CORE_CATALOG) => actionCtx({ catalog, controlCenter: CENTER, now: NOW })
 
 interface Parts {
   book?: Partial<Omit<Book, "id" | "title" | "lineup">>
