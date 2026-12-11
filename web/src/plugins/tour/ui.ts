@@ -9,7 +9,6 @@ import { TourMailActions } from "./TourMailActions"
 const TOUR_MAIL_ACTIONS = defineMailActions({
   id: kit.name("tour-mail-actions"),
   mail: TOUR_MAIL.id,
-  place: true,
   view: TourMailActions,
 })
 
