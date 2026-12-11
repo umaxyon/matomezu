@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,7 +25,7 @@ var restoreKinds = map[string]string{
 }
 
 // Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
-// 常駐が動いていれば止め、今のデータを「戻す前」のバックアップに取ってから差し替え、動いていたなら立て直す
+// 常駐が動いていれば止め、今のデータを「リストアする前」のバックアップに取ってから差し替え、動いていたなら（差し替えられなくても）立て直す
 func (c *restoreCmd) Run() error {
 	useDevHere()
 	h, err := openHome()
@@ -62,22 +63,31 @@ func (c *restoreCmd) Run() error {
 			return err
 		}
 	}
-	if err := h.MarkRestored(storage.BackupTakenAt(src)); err != nil {
-		return err
+	failed := swapData(h, src, time.Now())
+	if failed == nil {
+		fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
+		fmt.Fprintln(os.Stderr, "The AIs working with matomezu are told when the server starts: their conversations and memories are not restored.")
 	}
-	if err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, time.Now()); err != nil {
-		return err
-	}
-	fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
-	fmt.Fprintln(os.Stderr, "The AIs working with matomezu are told when the server starts: their conversations and memories are not restored.")
 	if s == nil {
-		return nil
+		return failed
 	}
 	started, err := ensure(h, devHere(serverFlags{}))
 	if err != nil {
-		return err
+		return errors.Join(failed, err)
 	}
 	fmt.Println(started.URL)
+	return failed
+}
+
+// swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
+// 入れ替えられなければ、データも印もそのまま
+func swapData(h *home.Home, src string, now time.Time) error {
+	if err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, now); err != nil {
+		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
+	}
+	if err := h.MarkRestored(storage.BackupTakenAt(src)); err != nil {
+		return fmt.Errorf("restored the data, but the open screens and the AIs are not told of it: %w", err)
+	}
 	return nil
 }
 

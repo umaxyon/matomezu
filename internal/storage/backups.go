@@ -154,6 +154,9 @@ func RestoreData(dataPath, dir, src string, now time.Time) error {
 	var top int64
 	if _, err := os.Stat(dataPath); err == nil {
 		top, _ = MaxVersion(dataPath)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return fmt.Errorf("back up the data before restoring: %w", err)
+		}
 		dst := filepath.Join(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)))
 		if err := CopyData(dataPath, dst); err != nil {
 			os.Remove(dst)
