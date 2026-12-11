@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/umaxyon/matomezu/internal/backup"
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -96,11 +97,31 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
+	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
+	dirty, err := backup.ChangedSince(h.DataPath(), h.BackupsDir())
+	if err != nil {
+		return err
+	}
 	store, err := storage.OpenSQLiteWith(h.DataPath(), storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true})
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	if err := backup.Prune(h.BackupsDir(), backup.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
+	daily, err := backup.NewDaily(store, h.BackupsDir(), dirty)
+	if err != nil {
+		return err
+	}
+	// 書き込みのあった日に 1 回、データのバックアップを取る
+	go func() {
+		for now := time.Now(); ; now = <-time.After(backupCheckEvery) {
+			if err := daily.Tick(now); err != nil {
+				fmt.Fprintln(os.Stderr, "backup:", err)
+			}
+		}
+	}()
 	eng, err := engine.New()
 	if err != nil {
 		return err
@@ -498,3 +519,6 @@ func shootPage(ctx context.Context, url string, width, height int) ([]byte, erro
 	}
 	return png, err
 }
+
+// backupCheckEvery は、毎日の分のバックアップを取るかを見る間（日が変わって最初に見たときに取る）
+const backupCheckEvery = time.Hour

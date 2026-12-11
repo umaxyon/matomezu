@@ -35,7 +35,7 @@ func TestTheDataIsBackedUpBeforeItsFormChanges(t *testing.T) {
 	}
 	s.Close()
 	got := backups(t, dst)
-	if len(got) != 1 || !strings.HasPrefix(got[0], "before-form-29-") {
+	if len(got) != 1 || !strings.HasPrefix(got[0], "before-form-") || !strings.HasSuffix(got[0], "-v29.db") {
 		t.Fatalf("backups: %v", got)
 	}
 	s, err = OpenSQLiteWith(path, OpenOptions{BackupsDir: dst})

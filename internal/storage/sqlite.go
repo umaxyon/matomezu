@@ -2,9 +2,12 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"time"
 
 	_ "modernc.org/sqlite" // C を使わない SQLite（OS ごとの実行ファイルを 1 台から作れる）
@@ -531,6 +534,45 @@ func (s *sqliteStorage) PutResidentRecord(user, name string, body json.RawMessag
 }
 
 func (s *sqliteStorage) Close() error { return s.db.Close() }
+
+func (s *sqliteStorage) BackupTo(path string) error {
+	_, err := s.db.Exec(`VACUUM INTO ?`, path)
+	return err
+}
+
+func (s *sqliteStorage) Changes() (int64, error) {
+	var n int64
+	err := s.db.QueryRow(`SELECT total_changes()`).Scan(&n)
+	return n, err
+}
+
+// FormOf は、SQLite のファイル path のデータの形の番号（PRAGMA user_version）。ファイルの頭の 60〜63 バイト目を読むだけで、開かない（開くと WAL の付き物ができる）
+func FormOf(path string) (int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	head := make([]byte, 100)
+	if _, err := io.ReadFull(f, head); err != nil {
+		return 0, fmt.Errorf("%s is not a matomezu data file: %w", path, err)
+	}
+	if string(head[:16]) != "SQLite format 3\x00" {
+		return 0, fmt.Errorf("%s is not a matomezu data file", path)
+	}
+	return int(binary.BigEndian.Uint32(head[60:64])), nil
+}
+
+// CopyData は、閉じている SQLite のファイル src（WAL の中の書き込みも）を、無いファイル dst へ写す。移し替えない
+func CopyData(src, dst string) error {
+	db, err := sql.Open("sqlite", src)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec(`VACUUM INTO ?`, dst)
+	return err
+}
 
 func (s *sqliteStorage) RanOnce() (map[string]bool, error) {
 	rows, err := s.db.Query(`SELECT action FROM ran_once`)

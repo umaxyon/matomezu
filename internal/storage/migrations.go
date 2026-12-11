@@ -425,9 +425,21 @@ func backupBeforeMigrate(db *sql.DB, backups string, form int) error {
 	if err := os.MkdirAll(backups, 0o700); err != nil {
 		return err
 	}
-	name := fmt.Sprintf("before-form-%d-%s.db", form, time.Now().UTC().Format("20060102-150405"))
-	if _, err := db.Exec(`VACUUM INTO ?`, filepath.Join(backups, name)); err != nil {
+	if _, err := db.Exec(`VACUUM INTO ?`, filepath.Join(backups, BackupName(BackupBeforeForm, time.Now(), form))); err != nil {
 		return fmt.Errorf("back up the data before changing its form: %w", err)
 	}
 	return nil
+}
+
+// バックアップのきっかけ（ファイル名の頭）
+const (
+	BackupDaily         = "daily"          // 書き込みのあった日に 1 回
+	BackupManual        = "manual"         // 利用者が今すぐ取った
+	BackupBeforeForm    = "before-form"    // 表の形を移し替える前
+	BackupBeforeRestore = "before-restore" // バックアップから戻す前
+)
+
+// BackupName は、きっかけ kind で時刻 at に取った、形 form のデータのバックアップのファイル名
+func BackupName(kind string, at time.Time, form int) string {
+	return fmt.Sprintf("%s-%s-v%d.db", kind, at.UTC().Format("20060102-150405"), form)
 }
