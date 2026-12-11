@@ -14,7 +14,7 @@ import {
   useMessages,
   useStagePick,
 } from "../../../plugin-api/ui"
-import { ART_LOOK, DRAG_START, NO_DRAFT } from "../../base"
+import { ART_LOOK, DRAG_START, NO_DRAFT, starGap } from "../../base"
 import {
   FigureCaption,
   inTextAssist,
@@ -23,6 +23,7 @@ import {
   RichInput,
   type RichInputHandle,
   Stand,
+  StarRow,
   useInPlaceInput,
 } from "../../base/ui"
 import {
@@ -45,7 +46,6 @@ import {
   type RatingProps,
   ratingLayout,
   ratingVars,
-  starGap,
   starsWidth,
   valueText,
   withMax,
@@ -54,9 +54,6 @@ import {
 type Props = ItemProps<typeof RATING.id>
 
 const SELECT_TOOL = "@matomezu/base:select"
-
-// 星の形（20×20 の中。上の頂点から時計回り）
-const STAR = "10,0.5 12.65,6.86 19.51,7.41 14.28,11.89 15.88,18.59 10,15 4.12,18.59 5.72,11.89 0.49,7.41 7.35,6.86"
 
 // 星を押したときに覚えておく物: ポインタと押した所
 interface Press {
@@ -207,7 +204,13 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
         aria-label={t("Star rating {value} of {max}", { value: valueText(shown), max: shown.max })}
         {...starPress}
       >
-        <Stars p={shown} />
+        <StarRow
+          value={shown.value}
+          max={shown.max}
+          starSize={shown.starSize}
+          fill="var(--rating-fill)"
+          empty="var(--rating-empty)"
+        />
         {shown.valueShown === "shown" && (
           <text
             className={styles.number}
@@ -257,35 +260,5 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       )}
       {stage.only && !writing && <RatingBar item={id} props={props} />}
     </div>
-  )
-}
-
-// 星の列: 値の所まで塗り、0.5 なら星の左半分を塗る
-function Stars({ p }: { p: Pick<RatingProps, "value" | "max" | "starSize"> }) {
-  const pitch = p.starSize + starGap(p.starSize)
-  return (
-    <>
-      {Array.from({ length: p.max }, (_, n) => n).map(i => {
-        const fill = Math.max(0, Math.min(1, p.value - i))
-        return (
-          <svg
-            key={i}
-            x={i * pitch}
-            y={0}
-            width={p.starSize}
-            height={p.starSize}
-            viewBox="0 0 20 20"
-            aria-hidden="true"
-          >
-            <polygon className={styles.empty} points={STAR} />
-            {fill > 0 && (
-              <svg width={20 * fill} height={20} viewBox={`0 0 ${20 * fill} 20`} overflow="hidden" aria-hidden="true">
-                <polygon className={styles.filled} points={STAR} />
-              </svg>
-            )}
-          </svg>
-        )
-      })}
-    </>
   )
 }
