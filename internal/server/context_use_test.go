@@ -28,11 +28,11 @@ func TestHeardContextUseReachesTheSessionsParticipant(t *testing.T) {
 	if got := live(); len(got) != 1 || got[0] != `{"participant":"`+p1+`","contextUse":{"used":120000,"aiScale":300000}}` {
 		t.Fatalf("participant-live = %v", got)
 	}
-	if got := hub.ParticipantLive()[p1].ContextUse; got != (contextUse{Used: 120000, AIScale: 300000}) {
+	if got := hub.ParticipantLive()[p1].ContextUse; got != (aiwire.ContextUse{Used: 120000, AIScale: 300000}) {
 		t.Fatalf("live = %+v", got)
 	}
 	_, restarted := joinWorld(t, store)
-	if got := restarted.ParticipantLive()[p1].ContextUse; got != (contextUse{Used: 120000, AIScale: 300000}) {
+	if got := restarted.ParticipantLive()[p1].ContextUse; got != (aiwire.ContextUse{Used: 120000, AIScale: 300000}) {
 		t.Fatalf("live after a restart = %+v", got)
 	}
 	post(`{"sessionId":"S1","contextUse":{"used":120000,"aiScale":300000}}`)
@@ -64,7 +64,7 @@ func TestHeardContextUseReachesTheSessionsParticipant(t *testing.T) {
 	if got := strings.Join(live(), "\n"); !strings.Contains(got, `"participant":"`+p3+`"`) || !strings.Contains(got, `"contextUse":{"used":5000,"aiScale":1000000}`) {
 		t.Fatalf("bound = %v", got)
 	}
-	if _, ok := hub.heardContexts.get("S3"); ok || noteOf(hub, p3).ContextUse != (contextUse{Used: 5000, AIScale: 1000000}) {
+	if _, ok := hub.heardContexts.get("S3"); ok || noteOf(hub, p3).ContextUse != (aiwire.ContextUse{Used: 5000, AIScale: 1000000}) {
 		t.Fatalf("not moved to the note: heard %v, note %+v", ok, noteOf(hub, p3))
 	}
 }
@@ -73,7 +73,7 @@ func TestHeardContextUseReachesTheSessionsParticipant(t *testing.T) {
 func TestBindSessionKeepsContextUseOfTheSameSession(t *testing.T) {
 	t.Parallel()
 	_, hub := joinWorld(t, joinStore(t))
-	use := contextUse{Used: 1, AIScale: 2}
+	use := aiwire.ContextUse{Used: 1, AIScale: 2}
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	hub.participantNotes["P"] = participantNote{SessionID: "S1", ContextUse: use}
@@ -116,7 +116,7 @@ func TestHeardContextsAreDroppedWhenOldOrTooMany(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	t0 := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
-	use := contextUse{Used: 1, AIScale: 2}
+	use := aiwire.ContextUse{Used: 1, AIScale: 2}
 	bound := joinedID(t, s.URL, joinBody("L1", ""))
 	_ = hub.HeardContextUse("S1", aiProgram{}, use, t0.Add(-time.Hour))
 	_ = hub.HeardContextUse("old", aiProgram{}, use, t0)

@@ -29,6 +29,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"maps"
 	"net/http"
 	"os"
@@ -135,16 +136,6 @@ type wakeItem struct {
 	heldBy int64
 }
 
-// WakeOut は、通り道に流す知らせ 1 つ
-type WakeOut struct {
-	Line    int64  `json:"line"`
-	ID      string `json:"id"`
-	Session string `json:"session"`
-	Text    string `json:"text"`
-	// With は、一緒に貸した続きの知らせの番号（常駐を立て直すと別々に流れるので、受け取る側が同じ物と見分けるのに使う）
-	With []string `json:"with,omitempty"`
-}
-
 const (
 	wakeAccepted  = "accepted"  // 参加の要求が受け入れられた
 	wakeDeclined  = "declined"  // 参加の要求が断られた
@@ -167,14 +158,6 @@ const asUserMark = "(as your user's request)"
 func logWake(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "%s wake: %s\n", stamp(), fmt.Sprintf(format, args...))
 }
-
-// 貸した知らせの結果（POST /api/ai/watch/ack の result）
-const (
-	WakeDelivered = "delivered" // 渡せた
-	WakeAbsent    = "absent"    // その AI のプログラムに送り先エッジのセッションが無い
-	WakeFailed    = "failed"    // 渡せなかった（間を置いて流し直す）
-	WakeHeld      = "held"      // 会話が動くまで渡せない（利用者が中断した会話など。その通り道が failed を返すまで、後ろの物も流さない）
-)
 
 // wakeLineMax は、参加の知らせの 1 行の長さの上限（文字数）
 const wakeLineMax = 300
@@ -569,12 +552,12 @@ func (h *Hub) readJoinedParticipantsHeld() (map[string]bool, error) {
 // 参加者ごとに行列の先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
 // 貸している物か、流し直しか会話が動くのを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
 // 1 回の知らせに入りきらない AI 間メッセージは、「届いた」だけの知らせにして貸す
-func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
+func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 	joined := h.joinedParticipants()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, ok := h.wakeLines[l]; !ok {
-		return WakeOut{}, false
+		return aiwire.WakeOut{}, false
 	}
 	var pick *wakeItem
 	for id, q := range h.wakeQueue {
@@ -608,7 +591,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 		}
 	}
 	if pick == nil {
-		return WakeOut{}, false
+		return aiwire.WakeOut{}, false
 	}
 	pick.lentTo = l.id
 	pick.lentPointer = !l.limits.fits(pick.line)
@@ -642,7 +625,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	text = l.limits.shape(text)
 	h.rememberLent(text)
 	logWake("%d (%s) lent to line %d (with %d more)", pick.seq, pick.kind, l.id, len(with))
-	return WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text, With: with}, true
+	return aiwire.WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text, With: with}, true
 }
 
 // AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる。頭が役目を終えて行列から外れていても当てる）。
@@ -656,7 +639,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	answered := func(it wakeItem) bool {
-		return (it.seq == seq || it.lentWith == seq) && (it.lentTo == line || (it.heldBy == line && result == WakeFailed))
+		return (it.seq == seq || it.lentWith == seq) && (it.lentTo == line || (it.heldBy == line && result == aiwire.WakeFailed))
 	}
 	for participant, q := range h.wakeQueue {
 		if !slices.ContainsFunc(q, answered) {
@@ -668,19 +651,19 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 				kept = append(kept, it)
 				continue
 			}
-			if result == WakeHeld {
+			if result == aiwire.WakeHeld {
 				it.lentTo, it.heldBy = 0, line
 				kept = append(kept, it)
 				continue
 			}
 			it.lentTo, it.lentWith, it.heldBy = 0, 0, 0
 			switch result {
-			case WakeDelivered:
+			case aiwire.WakeDelivered:
 				if !it.lentPointer {
 					continue // 渡せたので行列から外す
 				}
 				it.pointed = true
-			case WakeAbsent:
+			case aiwire.WakeAbsent:
 				it.replyOnly = true
 			default:
 				it.notBefore = now.Add(wakeRetry)
@@ -688,12 +671,12 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			kept = append(kept, it)
 		}
 		switch result {
-		case WakeDelivered:
+		case aiwire.WakeDelivered:
 			if h.wakeAbsent[participant][line] {
 				delete(h.wakeAbsent[participant], line)
 				defer h.noteWakesLocked()
 			}
-		case WakeAbsent:
+		case aiwire.WakeAbsent:
 			if h.wakeAbsent == nil {
 				h.wakeAbsent = map[string]map[int64]bool{}
 			}
@@ -702,7 +685,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			}
 			h.wakeAbsent[participant][line] = true
 			defer h.noteWakesLocked()
-		case WakeHeld:
+		case aiwire.WakeHeld:
 		default:
 			time.AfterFunc(wakeRetry, func() {
 				h.mu.Lock()
@@ -934,16 +917,12 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (o Options) aiWatchAck(w http.ResponseWriter, r *http.Request) {
-	var ack struct {
-		Line   int64  `json:"line"`
-		ID     string `json:"id"`
-		Result string `json:"result"`
-	}
+	var ack aiwire.WakeAck
 	if !readJSON(w, r, &ack) {
 		return
 	}
 	switch ack.Result {
-	case WakeDelivered, WakeAbsent, WakeFailed, WakeHeld:
+	case aiwire.WakeDelivered, aiwire.WakeAbsent, aiwire.WakeFailed, aiwire.WakeHeld:
 	default:
 		http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
 		return

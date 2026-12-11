@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -358,26 +359,16 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
-	type record struct {
-		Kind string `json:"kind"`
-		ID   string `json:"id"`
-	}
-	type item struct {
-		Entry      *stageEntry     `json:"entry,omitempty"`
-		Record     *record         `json:"record,omitempty"`
-		Title      string          `json:"title"`
-		Annotation json.RawMessage `json:"annotation"`
-		Brief      string          `json:"brief,omitempty"`
-	}
-	out := []item{}
-	add := func(entry stageEntry, title string) {
+	out := []aiwire.AwaitingItem{}
+	add := func(e stageEntry, title string) {
+		entry := aiwire.Entry{Kind: e.Kind, ID: e.ID}
 		for _, a := range pick(all[entry.ID], awaitAs) {
 			var id struct {
 				ID   string `json:"id"`
 				Page string `json:"page"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
+			out = append(out, aiwire.AwaitingItem{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
 		}
 		// ブックかブックの外のバインダそのものの物
 		n := bookNotes[entry.ID]
@@ -386,7 +377,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 				ID string `json:"id"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+			out = append(out, aiwire.AwaitingItem{Entry: &entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
@@ -421,13 +412,13 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		if len(waiting) == 0 {
 			continue
 		}
-		on, title := &record{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
+		on, title := &aiwire.Entry{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
 		for _, a := range waiting {
 			var id struct {
 				ID string `json:"id"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+			out = append(out, aiwire.AwaitingItem{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	undone, err := o.Hub.TellUndone(workroom)
@@ -445,7 +436,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"awaiting": out, "undone": undone, "failed": failed, "removed": removed})
+	writeJSON(w, aiwire.Awaiting{Awaiting: out, Undone: undone, Failed: failed, Removed: removed})
 }
 
 // workroomOfSession は、会話のセッション session に結んだ、参加が確定した参加者の入っているワークルームの id（無ければ noWorkroom）

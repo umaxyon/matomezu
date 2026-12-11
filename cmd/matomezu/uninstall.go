@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 
-	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -86,7 +85,7 @@ func leftPlugins() []string {
 			continue
 		}
 		if !withPlugin(c) {
-			if c.name == "opencode" && opencodeprogram.Installed() {
+			if c.parts != nil && c.parts.installed() {
 				left = append(left, c.name)
 			}
 			continue

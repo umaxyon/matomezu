@@ -98,7 +98,7 @@ func TestAIEditTicketsUndoneBeforeSeen(t *testing.T) {
 		t.Fatalf("awaiting after a woken turn = %s", g)
 	}
 	send(t, "POST", s2.URL+"/api/ai/talked", `{"sessionId":"e2e-ai"}`, ai)
-	if g := got(s2); !strings.HasSuffix(g, `"undone":[]}`) {
+	if g := got(s2); !strings.Contains(g, `"undone":[]`) {
 		t.Fatalf("awaiting after talked = %s", g)
 	}
 	if code, _ := send(t, "POST", s2.URL+"/api/ai-edit-tickets", `{"entry":"b1","act":"x","outcome":"other"}`, nil); code != 400 {

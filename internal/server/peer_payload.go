@@ -8,6 +8,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
 	"strings"
@@ -164,7 +165,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		return delivery{}, &Performed{OK: false, Reason: reasonNoRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
 	}
 	if m.To.Receiver == "" && !fitsMessageText(m.Text) {
-		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), messageTextMax)}
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), aiwire.MessageTextMax)}
 	}
 	env := Envelope{
 		ID:          id,

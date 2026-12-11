@@ -154,6 +154,7 @@ func TestTheHostEntranceDoesNotTakeAnotherPortWhenTheKeptOneIsTaken(t *testing.T
 
 // 取ったポートは、保存に失敗しても、この起動の間は覚える（開き直しても同じ番号で待つ）。保存の関数が無ければ覚えるだけ
 func TestKeepPortInKeepsThePortWhenSavingFails(t *testing.T) {
+	t.Parallel()
 	kept := 0
 	keepPortIn(&kept, func(int) error { return errors.New("disk full") }, 4100, "the port")
 	if kept != 4100 {

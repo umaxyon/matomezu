@@ -1,6 +1,6 @@
 package main
 
-// 話しかけのフック（talked）: AI の話しかけのフック（Claude Code の UserPromptSubmit・Gemini CLI の BeforeAgent）が標準入力に渡す JSON（session_id・transcript_path）から、
+// 話しかけのフック（talked）: AI の話しかけのフック（Claude Code・Codex の UserPromptSubmit）が標準入力に渡す JSON（session_id・transcript_path）から、
 // ターンの始まりを常駐に知らせ、会話の記録から使い捨ての uuid を拾って参加者にセッション id を結ばせ、結べた参加者を利用者に伝える。
 // 伝えるのはフックの JSON の出力（systemMessage が利用者に見え、sessionTitle が Claude Code のセッション名になり、additionalContext が AI に届く）。
 // --format split では、AI の種類を問わない JSON（message は利用者に見せる文、forAi は AI に足す文、sessionTitle は会話の題名）を出し、
@@ -23,16 +23,14 @@ import (
 	"regexp"
 	"strings"
 
-	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/process"
 )
 
 type talkedCmd struct {
 	Context string `help:"Text the hook adds to what it tells AI (such as the output of annotations). It is printed as it is when there is nothing to say as JSON."`
 	Host    string `help:"Process id of AI's host program (such as Claude Code). The server ties a new session id of the same process to its participant (after /clear)."`
-	Format  string `default:"hook" enum:"hook,split" help:"Shape of the answer: hook (the hook's JSON that Claude Code, Codex and Gemini CLI read; --context as it is when there is nothing else to say) or split (one JSON for any AI program: message to show the user, forAi to add to what AI reads this turn, sessionTitle for the conversation; nothing when all are empty)."`
+	Format  string `default:"hook" enum:"hook,split" help:"Shape of the answer: hook (the hook's JSON that Claude Code and Codex read; --context as it is when there is nothing else to say) or split (one JSON for any AI program: message to show the user, forAi to add to what AI reads this turn, sessionTitle for the conversation; nothing when all are empty)."`
 	Woken   bool   `help:"The turn was started by a wake notice (such as matomezu deliver), not by the user talking."`
 }
 
@@ -87,7 +85,7 @@ func runningAPI(path string) hookAPI {
 type hookInput struct {
 	SessionID      string          `json:"session_id"`
 	TranscriptPath string          `json:"transcript_path"`
-	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（Claude Code は UserPromptSubmit、Gemini CLI は BeforeAgent。無ければ UserPromptSubmit）
+	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
 	Model          string          `json:"model"`            // SessionStart のモデル
 	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
@@ -148,21 +146,6 @@ func readHookInput(r io.Reader) hookInput {
 // hookAPI は、フックが使う常駐の AI の入口の 1 つ（POST /api/ai/talked か /api/ai/model）を呼ぶ口（常駐が立っていなければ nil）
 type hookAPI func(body []byte) ([]byte, error)
 
-// talkReply は、常駐の /api/ai/talked の答え（server.SessionTalk と同じ形）
-type talkReply struct {
-	Welcomes []struct {
-		Workroom string `json:"workroom"`
-		Message  string `json:"message"`
-		ForAI    string `json:"forAi"`
-	} `json:"welcomes"`
-	Unbound   bool   `json:"unbound"`
-	ForAI     string `json:"forAi"`     // 知らせで始まったターンなら、AI に伝える文
-	WorkTitle string `json:"workTitle"` // 作業名（セッション名に書く。書かないなら空）
-	LeftTitle string `json:"leftTitle"` // ワークルームから外れた会話のセッション名（セッション名だけに書き、ADE のワークスペースの表示名には書かない。書かないなら空）
-	// PartMismatchSeen は、常駐が添えた partMismatch を受けた（伝える文は ForAI に入る。受けなければフックが伝える）
-	PartMismatchSeen bool `json:"partMismatchSeen"`
-}
-
 const (
 	// chunkBytes は、会話の記録を後ろから読む 1 度の大きさ
 	chunkBytes = 256 << 10
@@ -174,7 +157,7 @@ var uuidShape = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}
 
 // 話しかけのフックの答えの形（talked の --format）
 const (
-	formatHook  = "hook"  // AI のフックの JSON（Claude Code・Codex・Gemini CLI のフックが読む形）。伝えることが無ければ context だけを文のまま
+	formatHook  = "hook"  // AI のフックの JSON（Claude Code・Codex のフックが読む形）。伝えることが無ければ context だけを文のまま
 	formatSplit = "split" // AI の種類を問わない JSON（利用者に見せる文・AI に足す文・題名を分けた物）。伝えることも context も無ければ何も書かない
 )
 
@@ -188,7 +171,7 @@ type talkedSplit struct {
 // talked はターンの始まりを常駐に知らせ、out に答えの形 format（formatHook か formatSplit）で書く。context は、フックが AI に添える文（annotations の出力など）。
 // formatHook では、伝えることがあるときは 1 つの JSON を書き（利用者に見せる文が無ければ systemMessage は書かない）、無ければ context だけをそのまま書く（フックの出力は JSON か文のどちらか 1 つ）
 func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) {
-	var reply talkReply
+	var reply aiwire.SessionTalk
 	if api != nil {
 		reply = askTalked(hook, api)
 	}
@@ -246,8 +229,8 @@ func hostSpace(host string) string {
 
 // askTalked は、ターンの始まりを知らせ、結ばれていない参加者がいるなら会話の記録を後ろから調べて結ばせる。チャットスレッドの id が分かれば、どの呼び出しにも添える
 // （常駐は、結んだ参加者に覚え、この会話が誰にも結ばれていなければ、同じチャットスレッドの参加者を移す）。常駐の答えが読めなければ空を返す
-func askTalked(hook hookInput, api hookAPI) talkReply {
-	var reply talkReply
+func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
+	var reply aiwire.SessionTalk
 	thread := ""
 	if hook.Thread != nil {
 		thread = hook.Thread(hook.Host, hook.SessionID)
@@ -272,7 +255,7 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 	body, _ := json.Marshal(first)
 	out, err := api(body)
 	if err != nil || json.Unmarshal(out, &reply) != nil {
-		return talkReply{}
+		return aiwire.SessionTalk{}
 	}
 	if !reply.Unbound || hook.SessionID == "" || hook.TranscriptPath == "" {
 		return reply
@@ -316,7 +299,7 @@ func askTalked(hook hookInput, api hookAPI) talkReply {
 		}
 		body, _ := json.Marshal(ask)
 		out, err := api(body)
-		var next talkReply
+		var next aiwire.SessionTalk
 		if err != nil || json.Unmarshal(out, &next) != nil {
 			break
 		}
@@ -339,14 +322,8 @@ func sendModel(hook hookInput, api hookAPI) {
 	_, _ = api(body)
 }
 
-// contextUse は、POST /api/ai/context-use の contextUse の、読めたときの値（server の contextUse と同じ形）
-type contextUse struct {
-	Used    int64 `json:"used"`
-	AIScale int64 `json:"aiScale"`
-}
-
 // contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の物差しを読む物（その AI の事情。読めなければ ok が偽）
-type contextReader func(hook hookInput) (use contextUse, ok bool)
+type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
 
 // sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックなら、
 // その印（event）と、ツールを使い終えた・許可を求めたフックならツールの鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
@@ -411,14 +388,6 @@ func hookEvent(name string) string {
 		return aiwire.EventPermissionAsked
 	}
 	return ""
-}
-
-// permission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く。
-// ツールの名前と答えの形は Claude Code の物（clients/claude-code）
-func permission(out io.Writer, hook hookInput) {
-	if name, ok := claudeprogram.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
-		claudeprogram.AllowTool(out, "matomezu tool that only reads")
-	}
 }
 
 // workTitle は、ターンの終わりのフック: 常駐に作業名を訊き、ADE のワークスペースの表示名に書く（何も出さない。常駐が立っていない・名前が無ければ何もしない）

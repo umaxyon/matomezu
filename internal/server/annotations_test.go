@@ -150,11 +150,11 @@ func TestAIReadsAnnotations(t *testing.T) {
 	if _, got := send(t, "GET", s.URL+"/api/ai/books", "", ai); !strings.Contains(got, `"version":1,"awaiting":1}`) {
 		t.Fatalf("list_books = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[{"entry":{"kind":"book","id":"b1"},"title":"T","annotation":`+waiting+`,"brief":"x"}],"failed":[],"removed":[],"undone":[]}` {
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[{"entry":{"kind":"book","id":"b1"},"title":"T","annotation":`+waiting+`,"brief":"x"}],"undone":[],"failed":[],"removed":[]}` {
 		t.Fatalf("awaiting = %s", got)
 	}
 	send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:note-read","args":{"note":"c1"},"on":{"page":"p1"}}`, ai)
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[],"failed":[],"removed":[],"undone":[]}` {
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session="+ai[aiwire.ParticipantHeader], "", hook); got != `{"awaiting":[],"undone":[],"failed":[],"removed":[]}` {
 		t.Fatalf("awaiting after read = %s", got)
 	}
 }
