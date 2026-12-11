@@ -38,14 +38,13 @@ import {
   DATASET_ROW_CONTEXT,
   DATASET_SHEET_EDIT,
   DATASET_SHEET_KEY_SCOPE,
-  DATASET_SHEET_PASTE,
   DATASET_SHEET_REPLACE,
   DATASET_SHEET_SELECT,
   DATASET_SHEET_SETTLE,
   DATASET_SHEET_TYPE,
 } from "../commands"
 import { DATASET, tableOf } from "../dataset"
-import { cellOk, type DraftColumn, parseTsv, pasteInCell, toDraft } from "../draft"
+import { cellOk, type DraftColumn, pasteInCell, toDraft } from "../draft"
 import { ImportModal } from "../ImportModal"
 import { DATASET_SHEET, NO_ADDED, type SheetState, type ShownRow, shownRows, startSheet } from "../sheet"
 import { MAX_CELL_CHARS } from "../table"
@@ -144,7 +143,6 @@ function Sheet({
   const select = useCommand(DATASET_SHEET_SELECT.id)
   const type = useCommand(DATASET_SHEET_TYPE.id)
   const settleCell = useCommand(DATASET_SHEET_SETTLE.id)
-  const pasteCells = useCommand(DATASET_SHEET_PASTE.id)
   const enter = useCommand(DATASET_SHEET_EDIT.id)
   const menu = useRef(openMenu)
   menu.current = openMenu
@@ -173,18 +171,15 @@ function Sheet({
     if (r !== cell.row || c !== cell.col) select.run({ row: r, col: c })
     input.current?.focus()
   }
+  // セルに入っている間の貼り付けは、入力Form の字に差し込む（タブ・改行は空白に）。入っていなければ、キーのコマンド（DATASET_SHEET_PASTE）が表に貼る
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (entered === "none") return
     e.preventDefault()
     const el = e.currentTarget
-    const pasted = e.clipboardData.getData("text/plain")
-    if (entered !== "none") {
-      const at = el.selectionStart ?? el.value.length
-      const done = pasteInCell(el.value, at, el.selectionEnd ?? at, pasted)
-      type.run({ text: done.text })
-      requestAnimationFrame(() => el.setSelectionRange(done.caret, done.caret))
-      return
-    }
-    pasteCells.run({ grid: parseTsv(pasted) })
+    const at = el.selectionStart ?? el.value.length
+    const done = pasteInCell(el.value, at, el.selectionEnd ?? at, e.clipboardData.getData("text/plain"))
+    type.run({ text: done.text })
+    requestAnimationFrame(() => el.setSelectionRange(done.caret, done.caret))
   }
   return (
     <div className={styles.grid} onPointerDown={press}>
