@@ -43,7 +43,7 @@ export const noPage = (wanted: string): NoPage => ({
 export const binderBackgroundPage = (wanted: string): NoPage => ({
   ok: false,
   reason: "no-page",
-  detail: `the page ${idInText(wanted)} is a binder background, which takes no annotations and is not changed by the actions on a page: read it with read_binder_background, and change it with the action that sets a binder background (see actions)`,
+  detail: `the page ${idInText(wanted)} is a binder background, which takes no annotations and is not changed by the actions on a page: read it with read_background (with the id of its binder), and change it with the action that sets a binder background (see actions)`,
 })
 
 export const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })

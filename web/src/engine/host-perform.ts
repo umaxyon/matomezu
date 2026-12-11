@@ -31,8 +31,11 @@ import {
   type AiTruncated,
   aiOverlapsOfPage,
   aiTruncatedOfPage,
+  backgroundTextsOf,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
+  NO_PAGE_BACKGROUND,
+  pageBackgroundShownToAi,
   pageTextOf,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
@@ -379,39 +382,58 @@ function versionRefusal(
   for (const [id, row] of Object.entries((one.actionChanges ?? one.changes)?.pages ?? {})) {
     if (!(id in was.pages)) continue
     const given = versions?.[id]
-    const background = backgroundReaderOf(was, id)
-    const reader = background ?? "read_page"
+    const old = pageIn(before.pages, id)
+    const next = pageIn(after.pages, id)
+    const binderBackground = isBinderBackgroundIn(was, id)
+    // 背景の形を変えたなら、AI が読み直すのは read_background
+    const reader = binderBackground || backgroundChanged(catalog, old, next) ? "read_background" : "read_page"
     if (given) {
       if (given.read === given.now) continue
       return {
         ok: false,
         reason: "page-changed",
-        detail: `the ${background ? "background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
+        detail: `the ${binderBackground ? "background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
       }
     }
     if (row === REMOVED) continue
-    // 背景の形を変えるときは、文字が変わらなくても版が要る（丸ごと入れ替えるので、利用者が直している形を黙って消さない）
-    if (background) {
-      if (!slideChanged(pageIn(before.pages, id), pageIn(after.pages, id))) continue
+    // バインダ背景の形を変えるときは、文字が変わらなくても版が要る（AI が変えるのは丸ごと入れ替える binder-background-set だけなので、利用者が直している形を黙って消さない）
+    if (binderBackground) {
+      if (!slideChanged(old, next)) continue
       return {
         ok: false,
         reason: "version-needed",
-        detail: `this changes the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (${reader} answers it), and it is done only when nobody changed it after you read it`,
+        detail: `this changes the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`,
       }
     }
-    if (!textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
-    return {
-      ok: false,
-      reason: "version-needed",
-      detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
-    }
+    if (textChanged(catalog, old, next))
+      return {
+        ok: false,
+        reason: "version-needed",
+        detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
+      }
+    // ページの背景の形の文字を変えるときも版が要る（利用者が書いた字を黙って上書きしない）
+    if (backgroundTextChanged(catalog, old, next))
+      return {
+        ok: false,
+        reason: "version-needed",
+        detail: `this changes the text of the background of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_background answers it), and it is done only when nobody changed the page after you read it`,
+      }
   }
   return undefined
 }
 
-// ページ id が背景の形を持つページなら、AI がそれを読む MCP 公開ツールの名前（バインダ背景のページは read_binder_background。違えば undefined）
-const backgroundReaderOf = (library: Library, id: string): string | undefined =>
-  isBinderBackgroundIn(library, id) ? "read_binder_background" : undefined
+// ページの背景（背景を持つタイプの slide）が was から now に変わったか（背景を持たないタイプのページは変わらないとみなす）
+const backgroundChanged = (catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean =>
+  (pageBackgroundShownToAi(catalog, was) !== NO_PAGE_BACKGROUND ||
+    pageBackgroundShownToAi(catalog, now) !== NO_PAGE_BACKGROUND) &&
+  slideChanged(was, now)
+
+// ページの背景の形が持つ名前（base の backgroundTextsOf）が was から now に変わったか
+function backgroundTextChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
+  const a = backgroundTextsOf(catalog, was)
+  const b = backgroundTextsOf(catalog, now)
+  return a.length !== b.length || a.some((t, i) => t !== b[i])
+}
 
 // ページの形だけの並び（slide）が was から now に変わったか
 const slideChanged = (was: ItemPage | undefined, now: ItemPage | undefined): boolean =>

@@ -125,11 +125,11 @@ type Engine struct {
 	forAIBooks    func(string) string
 	briefs        func(string) string
 	placed        func(string) string
-	aiPage        func(string, string, string) string
+	aiPage        func(string, string, string, string) string
 	aiBinderBg    func(string) string
-	pageOutline   func(string, string, string) string
-	pageLook      func(string, string, string) string
-	item          func(string, string, string, string) string
+	pageOutline   func(string, string, string, string) string
+	pageLook      func(string, string, string, string) string
+	item          func(string, string, string, string, string) string
 	use           goja.Callable
 	disabledFor   goja.Callable
 	builtin       []string // ビルトインプラグインの id

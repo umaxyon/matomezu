@@ -118,7 +118,7 @@ func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	at := h.pageWhereHeld(id)
-	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at) }, h.engine.AIBinderBackground, nil)
+	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at, engine.PartPage) }, h.engine.AIBinderBackground, nil)
 	if err != nil {
 		return nil, err
 	}

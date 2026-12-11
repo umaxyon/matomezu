@@ -77,7 +77,7 @@ func TestTheAIReadsTheBinderBackgroundAsItsTexts(t *testing.T) {
 	}
 }
 
-// AI の read_binder_background は、バインダ背景のページを read_page と同じ形で（形の位置も）答え、read_page はバインダ背景のページを読まない。
+// AI の read_background は、バインダ背景のページを read_page と同じ形で（形の位置も）答え、read_page はバインダ背景のページを読まない。
 // バインダ背景を持たないバインダ・無いバインダは 404
 func TestTheAIReadsTheBinderBackgroundWhole(t *testing.T) {
 	t.Parallel()
@@ -97,6 +97,41 @@ func TestTheAIReadsTheBinderBackgroundWhole(t *testing.T) {
 		t.Fatalf("outline = %d %s", code, outline)
 	}
 	for _, path := range []string{"/api/ai/pages/bg", "/api/ai/binders/s1/background", "/api/ai/binders/none/background"} {
+		if code, body := send(t, "GET", s.URL+path, "", ai); code != 404 {
+			t.Fatalf("%s = %d %s", path, code, body)
+		}
+	}
+}
+
+// AI の read_background でページを指すと、背景を持つタイプのページの背景の形を、read_page と同じ形で（形の位置も）答える。read_page は背景を形の数と名前だけにする。
+// 背景を持たないタイプのページ・バインダ背景のページ・無いページは 404
+func TestTheAIReadsThePageBackgroundWhole(t *testing.T) {
+	t.Parallel()
+	_, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	const book = `{"id":"b1","title":"T","lineup":[` +
+		`{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"図","paper":"@matomezu/base:a4","orientation":"landscape","items":[],` +
+		`"slide":[{"id":"t1","x":10,"y":10,"item":"@matomezu/slide:slide-text","props":{"text":"社名"}}]},` +
+		`{"kind":"binder","id":"f1","title":"スライド","pageType":"@matomezu/slide-page:slide","lineup":[` +
+		`{"kind":"page","id":"s1","type":"@matomezu/slide-page:slide","title":"1","paper":"@matomezu/base:ratio-16x9","orientation":"landscape"}],` +
+		`"background":{"kind":"page","id":"bg","type":"@matomezu/slide-page:slide","title":"","paper":"@matomezu/base:ratio-16x9","orientation":"landscape","slide":[]}}]}`
+	if code, body := send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+book+`,"base":0}`, nil); code != 200 {
+		t.Fatalf("put = %d %s", code, body)
+	}
+	code, shown := send(t, "GET", s.URL+"/api/ai/pages/p1/background", "", ai)
+	if code != 200 || !strings.Contains(shown, `"x":10`) || !strings.Contains(shown, `"entry":{"kind":"book","id":"b1"}`) || !strings.Contains(shown, `"version":`) ||
+		!strings.Contains(shown, `"placed":[{"id":"t1"`) {
+		t.Fatalf("background = %d %s", code, shown)
+	}
+	if code, page := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); code != 200 || strings.Contains(page, `"x":10`) || !strings.Contains(page, `"background":{"shapes":1,"texts":["社名"]}`) {
+		t.Fatalf("read_page = %d %s", code, page)
+	}
+	if code, outline := send(t, "GET", s.URL+"/api/ai/pages/p1/background?outline=1", "", ai); code != 200 || !strings.Contains(outline, `"t1"`) || strings.Contains(outline, "社名") {
+		t.Fatalf("outline = %d %s", code, outline)
+	}
+	if code, item := send(t, "GET", s.URL+"/api/ai/pages/p1/background?item=t1", "", ai); code != 200 || !strings.Contains(item, "社名") {
+		t.Fatalf("item = %d %s", code, item)
+	}
+	for _, path := range []string{"/api/ai/pages/s1/background", "/api/ai/pages/bg/background", "/api/ai/pages/none/background"} {
 		if code, body := send(t, "GET", s.URL+path, "", ai); code != 404 {
 			t.Fatalf("%s = %d %s", path, code, body)
 		}
