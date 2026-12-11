@@ -4,13 +4,14 @@ import { expect, type Page, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
+import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
 
 // プロジェクトを足し（e2e の用意はレコードを空にする）、チケット 2 枚を足し、プロジェクトボードを見せる
 async function twoTickets(page: Page, tag = "") {
-  await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const a = await aiPerform(page, {
@@ -190,7 +191,7 @@ for (const [where, height, bandButton] of [
     await page.emulateMedia({ reducedMotion: "reduce" })
     await page.setViewportSize({ width: 1280, height })
     await page.goto(CONTROL_CENTER_URL)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+    await addProject(page)
     const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
     const lane = first.lanes!.find(l => l.kind === "lane")!.id
     const added = await aiPerform(page, {

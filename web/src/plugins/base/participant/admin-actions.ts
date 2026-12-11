@@ -3,7 +3,7 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
-import { ADMIN_MARK, ADMIN_SUCCESSOR } from "./admin-mark"
+import { ADMIN_MARK, ADMIN_MARK_ID, ADMIN_SUCCESSOR } from "./admin-mark"
 import { WORKROOM } from "./workroom"
 
 // ワーカーを受け入れるとき、入れたワークルームを管理者にするか: 印が無いか、後任待ちか、このトランザクションで消すワークルーム gone を指すとき。
@@ -29,6 +29,6 @@ export const ADMIN_SET = kit.defineAction({
   run: (_now, args, ctx) => {
     if (args.workroom !== "none" && ctx.records?.[WORKROOM.id]?.[args.workroom] === undefined)
       return { declined: "the workroom is not there" }
-    return { next: { id: "admin", workroom: args.workroom, by: "user" }, result: {} }
+    return { next: { id: ADMIN_MARK_ID, workroom: args.workroom, by: "user" }, result: {} }
   },
 })

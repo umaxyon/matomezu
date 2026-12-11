@@ -1,7 +1,7 @@
 // チケットスクリーンの左の枠の項目: 題と値の組・チケットの名前（鉛筆で直す）・段を選ぶスライダー（優先度・チケットボリューム）
 import { useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { IconButton, TextField } from "../../base/ui"
+import { EmojiText, IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { kit } from "../kit"
 import { TICKET_NAME_MAX } from "../ticket"
@@ -41,7 +41,9 @@ export function TicketNameField({
     <div className={styles.titleRow}>
       {draft === null ? (
         <>
-          <h2 className={styles.name}>{name}</h2>
+          <h2 className={styles.name}>
+            <EmojiText text={name} />
+          </h2>
           {canEdit ? (
             <IconButton
               small

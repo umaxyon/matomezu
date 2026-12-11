@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
+import { NO_RECORD } from "../../../web/src/core/records"
 import { workroomActivityOf } from "../../../web/src/plugins/base/participant/activity"
 import { autoInputOf } from "../../../web/src/plugins/base/settings/user-settings"
 import { laneKeyOf, movedLanes } from "../../../web/src/plugins/taskboard/board/lane-order"
@@ -235,7 +236,7 @@ test("カレントチケットになれるのは、担当に入っていて作�
   expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r2"] }), "r1", working)).toBe(false)
   expect(isCurrentFor(ticket("T1", { lane: "todo", assignees: ["r1"] }), "r1", working)).toBe(false)
   expect(isCurrentFor(ticket("T1", { lane: "unsorted", assignees: ["r1"] }), "r1", working)).toBe(false)
-  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"] }), "r1", undefined)).toBe(false)
+  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"] }), "r1", NO_RECORD)).toBe(false)
   expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"], project: "p2" }), "r1", closed)).toBe(true)
 })
 

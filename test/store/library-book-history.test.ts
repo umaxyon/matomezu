@@ -6,9 +6,7 @@ import { LIBRARY_HISTORY } from "../../web/src/core/history"
 import { patchesToward } from "../../web/src/plugins/base/history/restore"
 import { libraryRevertArgs } from "../../web/src/plugins/base/library/revert"
 import { DRAWING } from "../lineup"
-import { newStore } from "../support"
-
-const settled = () => Promise.resolve()
+import { newStore, settled } from "../support"
 
 function setup() {
   const store = newStore({ now: () => "2026-11-19T01:00:00.000Z" })

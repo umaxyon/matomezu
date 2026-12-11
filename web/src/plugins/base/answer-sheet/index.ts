@@ -13,6 +13,7 @@ import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
@@ -21,6 +22,7 @@ import { WORKROOM } from "../participant"
 import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { recordIn } from "../utils/record-in"
 import { readerIn } from "../utils/record-readers"
 import { withBook } from "../utils/with-book"
 import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
@@ -70,12 +72,12 @@ export {
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
-    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる。
+    // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば NO_PROBLEM）。答えるときとサブミットするときに確かめる。
     // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない。
     // assetsOf は、答えが指すアセット（添えた画像。アンサーシートと控えが数え、AI に送る答えには base が images として添えるので、aiAnswer には載せない）。形に合わない答えには投げる
     answer?: {
       schema: z.ZodType
-      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null // 答えていないページには answer に NO_ANSWER を渡す
+      problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | typeof NO_PROBLEM // 答えていないページには answer に NO_ANSWER を渡す
       aiAnswer?(page: ItemPage, answer: unknown): unknown
       assetsOf?(answer: unknown): readonly string[]
     }
@@ -94,16 +96,19 @@ export const isQuestionType = (catalog: Pick<CoreCatalog, "pageTypes">, pageType
 // 答えていないページの答え（タイプの answer.problem に渡す）
 export const NO_ANSWER: unique symbol = Symbol("no answer")
 
+// 答えがページの今の問いに合う（タイプの answer.problem が返す）
+export const NO_PROBLEM: unique symbol = Symbol("no problem")
+
 // ページのタイプが答えの形を書いていれば、その形
 const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get(page.type)?.answer
 
-// 答え answer が、ページ page の今の問いに合わない理由（合えば null。答えの形を書いていないタイプのページなら、その旨）
-function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
+// 答え answer が、ページ page の今の問いに合わない理由（合えば NO_PROBLEM。答えの形を書いていないタイプのページなら、その旨）
+function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | typeof NO_PROBLEM {
   const def = answerOf(catalog, page)
   if (!def) return `page ${idInText(page.id)} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)
     return `the answer to page ${idInText(page.id)} is not in the shape its page type takes`
-  return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? null
+  return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? NO_PROBLEM
 }
 
 // ブック book の中の、クエスチョン binder のページ（そのバインダが無いか、答えの形を書いたタイプのバインダでなければ理由）
@@ -115,11 +120,14 @@ function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string):
 }
 
 // 利用者が答えている途中のシート（閉じた物は変えない）
-const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
-  now !== "none" && now.state === "answering" ? now : undefined
+const answering = (now: AnswerSheet | typeof NO_RECORD): AnswerSheet | undefined =>
+  now !== NO_RECORD && now.state === "answering" ? now : undefined
 
 // 問うたワークルームの今の名前（無ければ undefined）
-const workroomName = (ctx: ActionContext, id: string): string | undefined => workroomIn(readerIn(ctx), id)?.name
+const workroomName = (ctx: ActionContext, id: string): string | undefined => {
+  const room = workroomIn(readerIn(ctx), id)
+  return room === NO_RECORD ? undefined : room.name
+}
 
 const BOOK = idRef(z.string().min(1))
 
@@ -145,7 +153,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this opens a new answer sheet: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this opens a new answer sheet: leave on out" }
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
@@ -182,7 +190,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
     if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
     const read = readerIn(ctx)
-    const work = workroomIn(read, room)?.work
+    const asker = workroomIn(read, room)
+    const work = asker === NO_RECORD ? undefined : asker.work
     const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
     const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,
@@ -234,7 +243,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
     if (!sheet)
       return {
         declined:
-          now === "none"
+          now === NO_RECORD
             ? "name the answer sheet with on.record"
             : `the sheet ${idInText(now.id)} is ${now.state}, not answering`,
       }
@@ -248,7 +257,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
       return { next: { ...sheet, answers }, result: {} }
     }
     const problem = answerProblem(ctx.catalog, page, args.answer)
-    if (problem) return { declined: problem }
+    if (problem !== NO_PROBLEM) return { declined: problem }
     return { next: { ...sheet, answers: { ...sheet.answers, [args.page]: args.answer } }, result: {} }
   },
 })
@@ -296,12 +305,12 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
   // book はクエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   args: z.strictObject({ sheet: z.string().min(1), book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
   run: (library, args, ctx) => {
-    const read = (ctx.record?.(ANSWER_SHEET.id, args.sheet) ?? "none") as AnswerSheet | "none"
+    const read = recordIn({ record: ctx.record ?? (() => NO_RECORD) }, ANSWER_SHEET, args.sheet)
     const sheet = answering(read)
     if (!sheet)
       return {
         declined:
-          read === "none"
+          read === NO_RECORD
             ? `no such answer sheet: ${idInText(args.sheet)}`
             : `the sheet ${idInText(args.sheet)} is ${read.state}, not answering`,
       }
@@ -334,7 +343,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
     if (typeof pages === "string") return { declined: pages }
     for (const page of pages) {
       const problem = answerProblem(ctx.catalog, page, sheet.answers[page.id])
-      if (problem) return { declined: problem }
+      if (problem !== NO_PROBLEM) return { declined: problem }
     }
     const binder = findBinder(book, sheet.binder)
     // シートとクエスチョンは消え、同じ書き込みで、同じ id のアンサー控えに答えとクエスチョンのページの写しを残す
@@ -353,7 +362,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
     return {
       next: withoutBinder(library, book, sheet.binder),
       others: [
-        { subject: ANSWER_SHEET.id, id: sheet.id, record: "removed" as const },
+        { subject: ANSWER_SHEET.id, id: sheet.id, record: REMOVED },
         { subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt },
         ...questionMailsOf(ctx, sheet).map(({ to: _, ...mail }) => ({ subject: MAIL.id, id: mail.id, record: mail })),
       ],
@@ -382,7 +391,7 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the answer sheet to withdraw with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is already ${now.state}` }
@@ -421,7 +430,7 @@ export const ANSWER_SHEET_CONSULT_ANSWER = kit.defineAction({
   target: ANSWER_SHEET.id,
   args: z.strictObject({ answers: z.array(ConsultAnswerSchema).min(1) }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the answer sheet with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet with on.record" }
     if (!(isAI(ctx.actor) && workroomOfActor(ctx.actor) === now.workroom))
       return { declined: "only the AI that asked can answer" }
     const sheet = answering(now)
@@ -447,7 +456,7 @@ export const ANSWER_SHEET_CONSULT_STOP = kit.defineAction({
   userOnly: true,
   args: z.strictObject({}),
   run: (now, _args, _ctx) => {
-    if (now === "none") return { declined: "name the answer sheet with on.record" }
+    if (now === NO_RECORD) return { declined: "name the answer sheet with on.record" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
     if (consultStage(sheet) === NO_CONSULT) return { declined: "the user is not asking the AI about the question" }

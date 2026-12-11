@@ -8,7 +8,7 @@
 import { useId, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { asBird, BIRD_IDS, BIRD_TITLES, type Bird } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
@@ -64,10 +64,10 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const room = { name: trimmed, bird, ...(palette ? { palette } : {}) }
   const allowedNew = useAllowedOn(
     PARTICIPANT_ACCEPT.id,
-    { newWorkroom: { name: trimmed || "-", bird } },
+    { newWorkroom: { name: trimmed || PROBE_ARG, bird } },
     { record: participant },
   ).ok
-  const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: "-" }, { record: participant }).ok
+  const allowedAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: participant }).ok
   const choice = joinChoice({ mode, rooms, quiet, name, chosen, allowedNew, allowedAccept })
   const { inUse, sameQuiet, ready } = choice
   const refused = (done: Parameters<typeof refusalMessage>[1]) =>

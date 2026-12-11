@@ -9,7 +9,7 @@ import { ActionButton, EmojiText, IconButton, ToolSwitch, useShowBook } from "..
 import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
-import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, TERM_PROPOSALS_OPENED } from "../proposal-actions"
+import { TERM_ADOPT_ALL, TERM_PROPOSALS_OPENED } from "../proposal-actions"
 import { unopenedMailsOf } from "../proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { ConsultingBand } from "./Consults"
@@ -79,12 +79,6 @@ export function ProposalsScreen() {
       answers: selected.answers,
       paused: found >= 0 ? picked.paused || answered : picked.key !== "",
     })
-  const proposal = selected?.proposal.id ?? "-"
-  const item = selected?.item.id ?? "-"
-  const allowed = {
-    adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
-    decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
-  }
   const { key, paused } = picked
   // biome-ignore lint/correctness/useExhaustiveDependencies(key): 続けて入れ替わったら、測り直す
   useEffect(() => {
@@ -159,7 +153,6 @@ export function ProposalsScreen() {
                   page={page}
                   others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
                   shown={r === selected}
-                  allowed={allowed}
                   mode={modeOf(r)}
                   onMode={mode => setModes(now => ({ ...now, [draftOf(r)]: mode }))}
                   draft={`${r.item.id}:${r.answers}`}

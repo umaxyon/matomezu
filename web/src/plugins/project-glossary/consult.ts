@@ -9,6 +9,8 @@ import {
   idRef,
   isAI,
   isUser,
+  NO_RECORD,
+  REMOVED,
   type SentFollowStepDef,
   workroomOfActor,
 } from "../../plugin-api"
@@ -82,7 +84,7 @@ export const FOLLOW_CONSULT_GONE: AwaitingEndedFollowStepDef = {
       : [],
   follow: (change, ctx) => {
     if (!("record" in change.on) || change.on.subject !== TERM_PROPOSAL.id) return {}
-    if (change.after !== "removed" && stillTo(ctx.catalog, change.after, change.workroom)) return {}
+    if (change.after !== REMOVED && stillTo(ctx.catalog, change.after, change.workroom)) return {}
     // 提案した AI が消したなら、相談は残す（答えるまで決められない）
     if (isAI(change.by) && workroomOfActor(change.by) === change.workroom) return {}
     const proposal = proposalIn(ctx.record(TERM_PROPOSAL.id, change.on.record))
@@ -194,7 +196,7 @@ export const TERM_CONSULT_STOP = kit.defineAction({
   userOnly: true,
   args: z.strictObject({}),
   run: now => {
-    if (now === "none" || !consulting(now)) return { declined: "the user is not asking about this proposal" }
+    if (now === NO_RECORD || !consulting(now)) return { declined: "the user is not asking about this proposal" }
     const stopped = (c: Consult): Consult => (c.state === "asking" ? { ...c, state: "stopped" } : c)
     const items = now.items.map(i => (i.consults ? { ...i, consults: i.consults.map(stopped) } : i))
     return { next: { ...now, items }, result: {} }

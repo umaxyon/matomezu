@@ -13,6 +13,7 @@ import { type ActionContext, actionIdShape, type RunContext } from "../../../cor
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { performById } from "../../../core/perform"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -45,7 +46,7 @@ export const MAIL_PROPOSAL = kit.defineMail({
   // 反映も失敗もしていない提案が消えたら、AI 編集チケットを消えたと記す（形の合わない郵便は直せないので、何もしない）
   ticketOnRemoved: (mail, cause) => {
     const p = proposalOf(mail)
-    return p && unsettled(p) ? { book: p.book, key: mail.id, outcome: "removed" as const, cause } : undefined
+    return p && unsettled(p) ? { book: p.book, key: mail.id, outcome: REMOVED, cause } : undefined
   },
   // 反映も失敗もしていない間は、利用者の答え（反映）を待つ
   awaitsUser: mail => {
@@ -154,7 +155,7 @@ export const PROPOSAL_SEND = kit.defineAction({
   }),
   argsShapeFor: (args, catalog) => z.looseObject({ changes: changesIdShape(args, catalog) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this sends a new mail: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this sends a new mail: leave on out" }
     const book = ctx.books?.[args.book]
     if (!book) return { declined: "there is no book with that id (see list_books)" }
     const carried = carry(book, args.changes, ctx, true)
@@ -239,7 +240,7 @@ export const PROPOSAL_SETTLE = kit.defineAction({
     changed: z.array(z.string().min(1)).optional(),
   }),
   run: (now, args, ctx) => {
-    const found = now === "none" ? undefined : now
+    const found = now === NO_RECORD ? undefined : now
     const props = proposalOf(found)
     if (!found) return { declined: "name the change proposal mail with on.record" }
     if (!props) return { declined: `the mail ${idInText(found.id)} is not a change proposal` }

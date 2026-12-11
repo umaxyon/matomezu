@@ -341,6 +341,7 @@ export {
   useWideSearchPanel,
   useWindowTitle,
   useWorkerBook,
+  useWorkerBookAsks,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,

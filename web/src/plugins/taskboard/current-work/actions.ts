@@ -2,7 +2,7 @@
 // どちらもチケットが対象で、カレントワークは others で書く。
 // AI は自分のワークルームだけを動かす（workroom を受けない）。利用者は workroom でワークルームを選ぶ
 import { z as zod } from "zod"
-import { type Actor, idRef, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
+import { type Actor, idRef, isAI, NO_RECORD, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
 import { READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, workroomsOf } from "../by"
 import { kit } from "../kit"
@@ -54,9 +54,9 @@ export const TICKET_START = kit.defineAction({
   reads: (_args, actor) => readsFor(actor),
   args: zod.strictObject({ workroom: WORKROOM_ARG }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the ticket to start with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to start with on.record" }
     const project = projectOf(ctx, now.project)
-    if (!project) return { declined: "the project of the ticket is not there" }
+    if (project === NO_RECORD) return { declined: "the project of the ticket is not there" }
     const room = workroomFor(ctx.actor, args.workroom, ctx)
     if ("declined" in room) return room
     const lane = laneToWorkOn(project, now.lane)
@@ -100,7 +100,7 @@ export const TICKET_LEAVE = kit.defineAction({
   reads: (_args, actor) => [...readsFor(actor), READS_ASSIGNED_TICKETS, READS_PROJECTS],
   args: zod.strictObject({ workroom: WORKROOM_ARG, unassign: zod.boolean().optional() }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the ticket to leave with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to leave with on.record" }
     const room = workroomFor(ctx.actor, args.workroom, ctx)
     if ("declined" in room) return room
     const works = currentWorksOf(ctx)

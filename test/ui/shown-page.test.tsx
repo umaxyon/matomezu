@@ -11,12 +11,12 @@ import { createMatomezu } from "../../web/src/store/create"
 import { StageScope } from "../../web/src/ui/scope"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { useShownPage } from "../../web/src/ui/view-hooks"
+import { NEST_BOX } from "../boxes"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { sequence, shapeOf, showFirstBook } from "../support"
 
 afterEach(cleanup)
 
-const NEST = "@matomezu/box:shape-nest-box"
 const LIST = "@matomezu/list:shape-list"
 
 test("内包ボックスの中のリストの設定ダイアログの下書きは、子の形に重なる（データは変えない）", () => {
@@ -36,7 +36,7 @@ test("内包ボックスの中のリストの設定ダイアログの下書き�
     if (!done.ok) throw new Error(JSON.stringify(done))
     return (done as { result: { item: string } }).result.item
   }
-  const parent = place({ item: NEST, at: { x: 40, y: 40 }, w: 400, h: 300 })
+  const parent = place({ item: NEST_BOX, at: { x: 40, y: 40 }, w: 400, h: 300 })
   const child = place({ item: LIST, at: { x: 0, y: 0 }, parent, w: 240, h: 120, props: { caption: "前" } })
   instance.actions.openDialog("s1", "@matomezu/list:list-edit" as never, { page: "p1", item: child } as never)
   instance.actions.previewDialog({ outermost: "b1", item: child, props: { caption: "下書き" } })

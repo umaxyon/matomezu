@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform, aiWrite, fullIds } from "../helpers/ai"
+import { aiPerform, aiView, aiWrite, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -134,14 +134,15 @@ test("AI が show で頼むと、最後にフォーカスした窓が、分け�
       entry: { kind: "book", id: "e2e-1" },
       canSplit: true,
     })
-  const made = await page.request.post("/api/ai/perform", {
-    headers: ai,
-    data: {
+  const made = await aiPerform(
+    page,
+    {
       action: "@matomezu/base:book-create",
       args: { title: "AI のブック" },
     },
-  })
-  const { result } = await made.json()
+    ai,
+  )
+  const { result } = made
   const shown = await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book, split: true } })
   expect(await shown.json()).toEqual({ ok: true, opened: false })
   await expect(page.locator("[data-stage]")).toHaveCount(2)
@@ -308,9 +309,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await fullIds(
     page,
     await perform({
@@ -359,9 +358,7 @@ test("伝言を書いている間は、付ける先の物に編集ロックが�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "伝言の付ける先" },
@@ -401,9 +398,7 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "直している伝言" },
@@ -454,9 +449,7 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "直している箱" },

@@ -11,9 +11,10 @@ import { controlClass, Form, Line, ruleClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
 import type { NewPageDialogArgs } from "./commands"
+import { NO_LINEUP } from "./opened-lineup"
 import { usePaperControls } from "./PaperControls"
 import { TYPE_SETTINGS_WIDTH } from "./TypeSettingsDialog"
-import { type NewPage, NO_LINEUP, useNewPage } from "./useNewPage"
+import { type NewPage, useNewPage } from "./useNewPage"
 
 // タイプのペインが何も足さないときの値
 const NO_ADDS = (): NewPageAdds => ({ settings: {}, fields: {} })

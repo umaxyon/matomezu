@@ -1,6 +1,6 @@
 // ツアー郵便のアクション: AI が送る tour-offer・取り下げる tour-withdraw と、利用者の窓がツアーを初めて終えたときに行う tour-report
 import { z } from "zod"
-import { idInText, isAI, NO_NAME, NO_WORKROOM, workroomOfActor } from "../../plugin-api"
+import { idInText, isAI, NO_NAME, NO_RECORD, NO_WORKROOM, workroomOfActor } from "../../plugin-api"
 import {
   MAIL,
   type Mail,
@@ -18,7 +18,7 @@ import { TOUR_MAIL, type TourMailProps, TourMailSchema, tourMailOf } from "./mai
 
 // 宛先の郵便 now がツアー郵便ならその中身、違えば断る文
 function tourOn(now: Mail | "none"): { mail: Mail; props: TourMailProps } | { declined: string } {
-  if (now === "none") return { declined: "name the tour mail with on.record" }
+  if (now === NO_RECORD) return { declined: "name the tour mail with on.record" }
   const props = now.mail === TOUR_MAIL.id ? tourMailOf(now.props) : undefined
   return props ? { mail: now, props } : { declined: `the mail ${idInText(now.id)} is not a tour mail` }
 }
@@ -34,7 +34,7 @@ export const TOUR_OFFER = kit.defineAction({
   reads: (_, actor) => readsMailSender(actor),
   args: z.strictObject({ title: TourMailSchema.shape.title, spots: TourMailSchema.shape.spots }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this sends a new tour mail: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this sends a new tour mail: leave on out" }
     if (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM)
       return { declined: "only an AI in a workroom sends a tour" }
     const refused = tourSpotsRefused(args.spots)

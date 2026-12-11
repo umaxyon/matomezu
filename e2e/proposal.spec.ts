@@ -1,7 +1,7 @@
 // 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、行き先のボタン「開く」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, aiWrite } from "./helpers/ai"
+import { aiPerform, aiView, aiWrite } from "./helpers/ai"
 import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
@@ -17,10 +17,7 @@ async function ready(page: Page): Promise<{ book: string; page: string }> {
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
-  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  const view = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }
