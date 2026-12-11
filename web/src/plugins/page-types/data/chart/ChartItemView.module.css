@@ -96,6 +96,13 @@
   color: #fff;
   font-weight: 700;
 }
+/* 星の列のセル: 星（と、出すなら値の数）を左から並べ、行の高さの真ん中に置く。星の間と値の数の前の間は size.ts の starGap と同じ */
+.stars {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  vertical-align: middle;
+}
 /* 数字のカード: 外の枠は描かず（枠線・地・影を消す）、カードごとに地・枠線・角丸・影を付ける */
 .frame[data-view="card"]:not([data-empty]) {
   border-color: transparent;

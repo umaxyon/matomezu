@@ -2,15 +2,15 @@
 // 棒・折れ線は横軸と値の列（いくつでも。数の列だけ）、円はラベルと値の列 1 つ、散布図は X・Y（数の列）と点のラベル（任意）。
 // 棒と折れ線は、項目の文字が入りきらないときの扱い（飛ばす・傾ける。横の棒は飛ばすだけ）と出す文字（等間隔・多い順・選んだ行だけ。選んだ行は、行ごとの 1 列目のセルのチェックボックスで選ぶ）。
 // 棒は向き、棒と円は並べ方（表の順・多い順・少ない順）と、値が 2 つ以上なら並べる値も選ぶ。
-// 数字のカードは CardFields、表はバッジ（BadgeFields）を選ぶ
+// 数字のカードは CardFields、表はセルのビジュアル（CellVisualFields）を選ぶ
 import { useMessages } from "../../../../plugin-api/ui"
 import { controlClass, Field } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
 import { type AxesDraft, chooseChart, togglePicked, toggleValue, withView } from "./axes-draft"
-import { BadgeFields } from "./BadgeFields"
 import { CardFields } from "./CardFields"
+import { CellVisualFields } from "./CellVisualFields"
 import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind, defaultChart, mixesCharts } from "./chart"
 import { SeriesChartToggle } from "./SeriesChartToggle"
 
@@ -55,7 +55,7 @@ export function AxesFields({
           </select>
         )}
       </Field>
-      {view === "table" && <BadgeFields draft={draft} axes={axes} onChange={onChange} />}
+      {view === "table" && <CellVisualFields draft={draft} axes={axes} onChange={onChange} />}
       {view === "card" && <CardFields draft={draft} axes={axes} onChange={onChange} />}
       {view !== "table" && view !== "card" && (
         <>
