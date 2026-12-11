@@ -138,7 +138,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
 	for tries := 0; err == nil && !out.OK && out.Reason == "needs-rows" && tries < len(h.books)+1; tries++ {
 		if !h.addNeededInputs(&in, out.Needs) {
-			out = engine.Output{OK: false, Reason: "refused", At: out.At}
+			out = engine.Output{OK: false, Reason: reasonRefused, At: out.At}
 			break
 		}
 		out, err = h.engine.PerformWith(in, hubSource{h})
@@ -215,7 +215,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	if plan == nil || h.touchesUnreadable(out) {
 		// 新しく足すページ・フォルダの id が、世界にもう在る（エンジンが受けたブックの外に）か、読めない物のフォルダの物の行を書き換える。何も変えずに断る
-		done = Performed{OK: false, Reason: "refused"}
+		done = Performed{OK: false, Reason: reasonRefused}
 		h.remember(p.Key, done)
 		h.ack(p, done)
 		return done, nil, nil

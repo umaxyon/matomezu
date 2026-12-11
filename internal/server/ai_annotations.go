@@ -454,16 +454,7 @@ func (h *Hub) workroomOfSession(session string) string {
 	if id == "" {
 		return noWorkroom
 	}
-	records, err := h.records()
-	if err != nil {
-		return noWorkroom
-	}
-	for _, r := range records {
-		if r.ID == id && r.Workroom != "" {
-			return r.Workroom
-		}
-	}
-	return noWorkroom
+	return h.workroomOfParticipant(id)
 }
 
 // joinedOfSession は、会話のセッション session に結んだ、参加が確定した参加者の id（無いか、2 人以上なら空）。呼んだことにはしない（SessionParticipant と違い、送り先エッジも残さない）

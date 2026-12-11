@@ -53,7 +53,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 		return refused
 	}
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
-		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
 	req.Text = fullMarked(req.Text) // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 	self := e.config.Identity.HostID
@@ -107,7 +107,7 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	case err == nil:
 		return sent, !sent.OK && sent.Reason == reasonNoWindow
 	case errors.Is(err, peer.ErrNotPaired):
-		return MessageSent{Reason: "unknown-host", Detail: "host " + label + " is not paired with this host any more; the message was not sent"}, false
+		return MessageSent{Reason: reasonUnknownHost, Detail: "host " + label + " is not paired with this host any more; the message was not sent"}, false
 	case errors.As(err, new(peer.ProtocolMismatchError)):
 		return h.protocolRefused(e, hostID, label, err), false
 	case errors.As(err, new(answeredError)):
@@ -161,7 +161,7 @@ func (h *Hub) protocolRefused(e *hostEntrance, hostID, label string, err error) 
 	if state == PeerUpdateThat {
 		which = "host " + label
 	}
-	return MessageSent{Reason: "protocol-mismatch", Detail: "host " + label + "'s matomezu keeps another protocol; update " + which + " with matomezu update. The message was not sent"}
+	return MessageSent{Reason: reasonProtocolMismatch, Detail: "host " + label + "'s matomezu keeps another protocol; update " + which + " with matomezu update. The message was not sent"}
 }
 
 // postEnvelope は、ホスト hostID へ、頼む先 base（peerTarget）へ封筒 body を渡し、相手の答えを返す。相手が「ペアリングしていない」と答えたら、こちらも消す
@@ -253,7 +253,7 @@ func fitsName(s string) bool { return s != "" && utf8.RuneCountInString(s) <= wo
 func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: "this host does not connect to other hosts now"}
 	}
 	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、留守受けレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
 	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
@@ -275,11 +275,11 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
 	if err != nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: err.Error()}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: err.Error()}
 	}
 	rooms, err := h.workrooms()
 	if err != nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: err.Error()}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: err.Error()}
 	}
 	// 送り手がそのホストの利用者なら、AI ラリーに数えない
 	open, found, queued := h.receiveHeld(records, rooms, delivery{envelope: env, host: label, peer: env.From.Host, asUser: asUser, limit: limit, unrallied: env.Sender == "user"})
@@ -290,7 +290,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 		return queued
 	}
 	// 断りの句は、常駐の鍵を放してから自分の一覧を読んで作る（一覧は ps.mu の下）
-	return MessageSent{Reason: "unknown-recipient", Detail: "no AI is in a workroom named " + env.To.Workroom + "; " +
+	return MessageSent{Reason: reasonUnknownRecipient, Detail: "no AI is in a workroom named " + env.To.Workroom + "; " +
 		h.sendableClause(open, "list_workrooms with host and offset", "no AI is in a workroom now")}
 }
 

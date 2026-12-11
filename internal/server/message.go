@@ -190,11 +190,11 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		}
 		r := pendingReceive{envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
 			undelivered: m.Undelivered, plugin: m.Plugin}
-		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。report は送らずに知らせの行を返す。ほかはバルクを断る
+		// 届けられないとき（why の Detail はバルクを断る言い添えの無い物）: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。
+		// skip は送らない。report は送らずに知らせの行を返す。ほかはバルクを断る（Detail に言い添える）
 		unsent := func(why Performed) *Performed {
 			switch {
 			case m.Undelivered != nil:
-				why.Detail = strings.TrimSuffix(why.Detail, "; nothing was changed")
 				f := r
 				f.failed = &why
 				receives = append(receives, f)
@@ -202,6 +202,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			case m.NoRecipient == "report":
 				unsentLines = append(unsentLines, unsentText(m, why))
 			default:
+				why.Detail += nothingChanged
 				return &why
 			}
 			return nil
@@ -232,7 +233,6 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			}
 			d, why := h.toHostHeld(m, r.envelope, sender, from, roomName(rooms, fromRoom), fromHost != nil, failed, now)
 			if why != nil {
-				why.Detail += "; nothing was changed"
 				if refused := unsent(*why); refused != nil {
 					return nil, nil, nil, refused
 				}
@@ -254,7 +254,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		room := roomIDByName(rooms, m.To.Workroom)
 		to := occupant[room]
 		if room == "" || (room == fromRoom && !sc.inReceiver) || to == "" || (m.To.Participant != "" && m.To.Participant != to) {
-			if refused := unsent(Performed{OK: false, Reason: reasonNoRecipient, Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}); refused != nil {
+			if refused := unsent(Performed{OK: false, Reason: reasonNoRecipient, Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent"}); refused != nil {
 				return nil, nil, nil, refused
 			}
 			continue
@@ -279,7 +279,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		if !fromUser && !d.unrallied && h.rallyOver(d, ahead[to]) {
 			h.rallyStop(d)
 			_, limit := rallyOf(d)
-			if refused := unsent(Performed{OK: false, Reason: reasonRallyLimit, Detail: rallyStoppedDetail(m.To.Workroom, limit) + "; nothing was changed"}); refused != nil {
+			if refused := unsent(Performed{OK: false, Reason: reasonRallyLimit, Detail: rallyStoppedDetail(m.To.Workroom, limit)}); refused != nil {
 				return nil, nil, nil, refused
 			}
 			continue
@@ -291,6 +291,9 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	return envelopes, receives, unsentLines, nil
 }
 
+// nothingChanged は、matomezu ペイロードを送れずにバルクを断るときの、説明の言い添え
+const nothingChanged = "; nothing was changed"
+
 // unsentText は、noRecipient が report の 1 通 m を送らなかった（理由 why）ことを、行った者に知らせる文
 func unsentText(m engine.Payload, why Performed) string {
 	to := "the workroom " + m.To.Workroom
@@ -298,8 +301,8 @@ func unsentText(m engine.Payload, why Performed) string {
 		to = "the receiver " + m.To.Receiver
 	}
 	text := "the payload to " + to + " was not sent (" + why.Reason
-	if d := strings.TrimSuffix(why.Detail, "; nothing was changed"); d != "" {
-		text += ": " + d
+	if why.Detail != "" {
+		text += ": " + why.Detail
 	}
 	return text + ")"
 }
@@ -333,7 +336,7 @@ func (h *Hub) SendMessage(req MessageRequest, now time.Time) (MessageSent, error
 		// ほかのホストへは、常駐の鍵を放してから運ぶ（待つ間にほかの頼みを止めないため）
 		return h.sendToHost(held.from, held.fromID, req, now), nil
 	case held.noRecipient:
-		return MessageSent{Reason: "unknown-recipient", Detail: h.noRecipientDetail(req.To, held.open)}, nil
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: h.noRecipientDetail(req.To, held.open)}, nil
 	}
 	return held.sent, nil
 }
