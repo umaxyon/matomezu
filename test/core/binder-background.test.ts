@@ -1,6 +1,6 @@
 // バインダ背景（バインダ背景を持つタイプのバインダが、並びの外に持つ同じタイプのページ 1 枚）: 足す・紙をそろえる・直せる・離れない・写すと id を振り直す
 import { expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
+import { AI, USER } from "../../web/src/core/actor"
 import { binderBackgroundDeclined } from "../../web/src/core/binder-background"
 import { binderHolds, findActionPage, findPage, NO_PAGE } from "../../web/src/core/book"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
@@ -146,4 +146,20 @@ test("ステージが直しているページは、バインダ背景を直し�
   const opened = { kind: "page", page: "s2", outermost: { kind: "book", id: "b1" } } as never
   expect(editedPageId({ opened, edits: "items" }, w.folders)).toBe("s2")
   expect(editedPageId({ opened, edits: "binder-background" }, w.folders)).toBe("f1-bg")
+})
+
+test("バインダ背景のページには、アノテーションを付けられず、AI はページが対象のアクションで直せない", () => {
+  const w = world()
+  const noted = performIn(
+    w,
+    base("note-add"),
+    { workroom: "r1", anchors: ["f1-bg"], text: "見て" },
+    { page: "f1-bg" },
+    ctx(),
+  )
+  expect(noted.ok).toBe(false)
+  const place = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
+  const byAi = performIn(w, "@matomezu/slide:slide-place", place, { page: "f1-bg" }, { ...ctx(), actor: AI })
+  expect(byAi.ok).toBe(false)
+  expect(performIn(w, "@matomezu/slide:slide-place", place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
 })
