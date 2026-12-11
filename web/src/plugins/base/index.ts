@@ -24,7 +24,7 @@ import {
 } from "./answer-sheet"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
-import { BOOK_UPDATE } from "./book-settings"
+import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
@@ -253,6 +253,7 @@ import {
   REFERENCE_OPEN,
   REFERENCE_REMOVE,
   REFERENCE_SOURCE,
+  TYPE_SETTINGS_DIALOG,
   VARIABLE_PAGES,
 } from "./pages"
 import {
@@ -296,6 +297,7 @@ import {
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import {
   BACKGROUND_PRINT,
+  DRAWN_CHECK,
   MEASURES_STATES,
   PRINT,
   PRINT_KEYS,
@@ -439,10 +441,14 @@ export {
   NO_AI_COLORS,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
+  NO_PAGE_BACKGROUND,
   NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
+  type PageBackground,
   type PaintRoles,
   type PresentationPaint,
+  pageBackgroundShownToAi,
+  pageBackgroundTextsOf,
   pageShownToAi,
   presentationAiColors,
   slideAiTruncated,
@@ -600,6 +606,8 @@ export {
   pageAddedTo,
   pageFieldsWay,
   pageTypeShapes,
+  TYPE_SETTINGS_DIALOG,
+  typeSettingsCommand,
   wholeTextFields,
   withFieldsOutlined,
 } from "./pages"
@@ -790,12 +798,12 @@ export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
-  waitNudgesAnsweredFrom,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomWaitNudgeFrom,
 } from "./stall"
+// スタンドがアンカーとの間に空けるすき間（スタンドに並べて浮かべる物が、同じすき間を空ける）
+export { STAND_GAP } from "./stand"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -881,11 +889,11 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
-
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
+export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
-export { SCREEN_TOGGLE } from "./window"
+export { BELOW_CALLER, SCREEN_TOGGLE } from "./window"
 
 export const BASE = defineBuiltin(
   kit.plugin({
@@ -1076,6 +1084,9 @@ export const BASE = defineBuiltin(
       WORK_SUBJECTS_CHECK,
       CLOSE_WORK_CHECK,
       PRINT_PREVIEW_SETTING_CHECK,
+      PRINT_SETTING_CHECK,
+      DRAWN_CHECK,
+      TYPE_SETTING_LINES_CHECK,
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_MARKER_COLOR_CHECK,
@@ -1213,6 +1224,7 @@ export const BASE = defineBuiltin(
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_BOOK_SETTINGS_DIALOG,
+      TYPE_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
       LIBRARY_NEW_BOOK_DIALOG,
       LIBRARY_NEW_FOLDER_DIALOG,
@@ -1724,6 +1736,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
+    "@matomezu/base:type-settings-dialog": typeof TYPE_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
   }
 }

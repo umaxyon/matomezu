@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { basename, join } from "node:path"
+import { parseSync } from "oxc-parser"
 import { crateOf, filesEnding, filesUnder, ROOT, relative, SRC, sources } from "./sources"
 
 // コメントの言葉を見張るファイル（ソース・テスト・e2e・スクリプト・AI の側に置く物・CSS・Go。このファイルは除く）
@@ -28,6 +29,20 @@ test("ソースに、その時の状況でしか意味を持たない言葉を�
       .filter(f => words.test(withoutShown(f.text)))
       .map(f => f.rel),
   ).toEqual([])
+})
+
+test("ソースのコメントに開発の課題番号を書かない", () => {
+  const ticket = /M-\d{4}/
+  const offenders = wordedFiles().filter(({ rel, text }) => {
+    if (!ticket.test(text)) return false
+    if (/\.tsx?$/.test(rel)) return parseSync(rel, text).comments.some(comment => ticket.test(comment.value))
+    // Go と CSS の引用符で囲んだ文字を読み飛ばし、コメントの中だけを見る。Go では生の文字列と行コメントも読む
+    const tokens = rel.endsWith(".go")
+      ? /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|(\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g
+      : /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|(\/\*[\s\S]*?\*\/)/g
+    return [...text.matchAll(tokens)].some(match => match[1] !== undefined && ticket.test(match[1]))
+  })
+  expect(offenders.map(f => f.rel)).toEqual([])
 })
 
 // 用語集の「使わない言葉」のうち、ふつうの文には出てこない物だけを見る

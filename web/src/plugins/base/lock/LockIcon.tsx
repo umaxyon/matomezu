@@ -1,4 +1,4 @@
-// 鍵のアイコン（ロック中のページタブとブックの名前、設定のダイアログのロックの切り替えに出す）。open なら外れた鍵
+// 鍵のアイコン（ロック中のページタブとブックの名前、基本設定のダイアログのロックの切り替えに出す）。open なら外れた鍵
 export function LockIcon({ open = false }: { open?: boolean }) {
   return (
     <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">

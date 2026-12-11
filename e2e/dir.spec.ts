@@ -15,7 +15,7 @@ async function dirBook(page: Page) {
   await openFirstBook(page)
   const add = await newBook(page, "構成", "ディレクトリ構成図")
   await add.getByLabel("根のフォルダの名前").fill("proj")
-  await add.getByRole("button", { name: "作る" }).click()
+  await add.getByRole("button", { name: "作成" }).click()
   await expect(rows(page)).toHaveText(["proj"])
 }
 

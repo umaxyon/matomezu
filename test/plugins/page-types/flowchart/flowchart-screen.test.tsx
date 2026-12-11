@@ -288,8 +288,8 @@ test("流れの向きはページの設定で、下へ・右へのボタンで�
   const f = flowchart()
   const { store, page } = f
   const ids = chart(f)
-  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page: page().id }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page: page().id }))
+  const dialog = screen.getByRole("dialog", { name: "フローチャート設定" })
   const choices = within(within(dialog).getByRole("group", { name: "流れの向き" })).getAllByRole("radio")
   expect(choices.map(c => c.getAttribute("aria-label"))).toEqual(["下へ", "右へ"])
   expect((choices[0] as HTMLInputElement).checked).toBe(true)

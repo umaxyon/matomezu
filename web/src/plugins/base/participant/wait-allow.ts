@@ -6,7 +6,7 @@ import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { CREATES_NOTHING } from "../../../core/def/permission-scope"
 import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
-import { readerIn } from "./activity"
+import { readerIn } from "../utils/record-readers"
 import { WORKROOM, workroomIn } from "./workroom"
 
 export const WAIT_ALLOW = kit.defineAction({

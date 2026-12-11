@@ -1,4 +1,4 @@
-// クエスチョンの左上（問いの並びの上）に、問うた AI の鳥と、クエスチョンの在るワーカーブックの作業の名前（チケットなら M-0324）を出す。
+// クエスチョンの左上（問いの並びの上）に、問うた AI の鳥と、クエスチョンの在るワーカーブックの作業の名前（チケットなら番号）を出す。
 // 乗せるとワークルームの名前。問うたワークルームが無ければ鳥を、ワーカーブックでなければ名前を出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render, screen, within } from "@testing-library/react"

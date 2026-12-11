@@ -277,7 +277,7 @@ test("並べ方の 4 つのコマンドは、押すとその並べ方にし、�
   expect(active("s1")).toEqual(["@matomezu/markdown:pane-split-column"])
 })
 
-test("ページの設定の項目を持たないタイプでも、ページの設定のコマンドを出し、設定のダイアログのページのタブを開く（名前・紙・削除を変えられる）", () => {
+test("ページの設定の項目を持たないタイプでも、ページの設定のコマンドを出し、基本設定のダイアログのページのタブを開く（名前・紙・削除を変えられる）", () => {
   const { store, book } = markdownStore()
   expect(isShown(store, store.state.getState(), "s1", "@matomezu/base:page-settings")).toBe(true)
   expect(store.actions.command("s1", "@matomezu/base:page-settings")).toBe(true)

@@ -7,7 +7,7 @@ import { kit } from "../kit"
 
 declare module "../../../core/catalog" {
   interface SettingExtras {
-    printPreview?: true // 印刷プレビューの設定の項目（ステージエントリが持つ項目だけが書く）。印刷プレビューの右サイドパネルに並べ、print-preview-update が変える（book-update と設定のダイアログには出さない）
+    printPreview?: true // 印刷プレビューの設定の項目（ステージエントリが持つ項目だけが書く）。印刷プレビューの右サイドパネルに並べ、print-preview-update が変える（book-update と基本設定のダイアログには出さない）
   }
 }
 
@@ -90,4 +90,6 @@ export const BACKGROUND_PRINT = kit.defineSetting({
   title: "Print background",
   schema: BackgroundPrintSchema,
   default: "auto",
+  print: true,
+  help: kit.message("Print background help"),
 })

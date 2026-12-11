@@ -4,7 +4,7 @@ import { addFromTabs } from "./helpers/new-book"
 import { addBodyBox, addBox, items, onPaper } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
 
-test("設定のダイアログでテーマと紙の色を選ぶと、すぐ紙と中の箱に出て、閉じてもそのまま", async ({ page }) => {
+test("基本設定のダイアログでテーマと紙の色を選ぶと、すぐ紙と中の箱に出て、閉じてもそのまま", async ({ page }) => {
   await openFirstBook(page)
   await addBodyBox(page)
   const paper = page.getByRole("img", { name: "紙" })
@@ -14,10 +14,10 @@ test("設定のダイアログでテーマと紙の色を選ぶと、すぐ紙�
     paper: await surface.evaluate(el => getComputedStyle(el).backgroundColor),
     box: await box.evaluate(el => getComputedStyle(el).backgroundColor),
   })
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   const at = (await paper.boundingBox())!
   await page.mouse.click(at.x + 600, at.y + 400, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
   await dialog.getByLabel("テーマ").selectOption({ label: "付箋紙" })
   await expect.poll(look).toEqual({ paper: "rgb(244, 239, 228)", box: "rgb(255, 243, 166)" })
   await dialog.getByRole("button", { name: "紙の色" }).click()
@@ -29,18 +29,18 @@ test("設定のダイアログでテーマと紙の色を選ぶと、すぐ紙�
   expect(await look()).toEqual({ paper: "rgb(239, 246, 255)", box: "rgb(255, 243, 166)" })
 })
 
-test("紙の右クリックの「設定…」のブックのタブで名前を変えて Enter を押すと、ブックの名前のボタンの名前が変わる。空なら書かずに理由を出す", async ({
+test("紙の右クリックの「基本設定…」のブックのタブで名前を変えて Enter を押すと、ブックの名前のボタンの名前が変わる。空なら書かずに理由を出す", async ({
   page,
 }) => {
   await openFirstBook(page)
   const trigger = page.locator('[data-book-name] button[aria-haspopup="menu"]').first()
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog.getByRole("tab", { name: "ページ" })).toHaveAttribute("aria-selected", "true")
   await dialog.getByRole("tab", { name: "ブック" }).click()
-  const name = dialog.getByLabel("ブックの名前")
+  const name = dialog.getByLabel("名前", { exact: true })
   await expect(name).toHaveValue("まとめ図の構想")
   await name.fill("  ")
   await name.press("Enter")
@@ -52,7 +52,7 @@ test("紙の右クリックの「設定…」のブックのタブで名前を�
   await expect(dialog.getByText("名前を入れてください")).toHaveCount(0)
 })
 
-test("紙の右クリックの「設定…」でページの名前を変えて Enter を押すと、ページタブの名前が変わる。空なら書かずに理由を出す", async ({
+test("紙の右クリックの「基本設定…」でページの名前を変えて Enter を押すと、ページタブの名前が変わる。空なら書かずに理由を出す", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -60,9 +60,9 @@ test("紙の右クリックの「設定…」でページの名前を変えて E
   const before = await tab.textContent()
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
-  const name = dialog.getByLabel("ページの名前")
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
+  const name = dialog.getByLabel("名前", { exact: true })
   await expect(name).toHaveValue(before!)
   await name.fill("  ")
   await name.press("Enter")
@@ -83,8 +83,8 @@ test("「ページの設定」で紙を A3 にすると、すぐ紙が大きく�
   const before = (await surface.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   // 右に置いた箱は A5 に入らない
   const a5 = dialog.getByLabel("紙のサイズ").locator("option", { hasText: /^A5：/ })
   await expect(a5).toBeDisabled()
@@ -104,13 +104,13 @@ test("「ページの設定」で可変ページにして上下左右へ増や�
   const before = (await origin.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
   // 増やす向きの既定は右と下。上下左右に変える
-  const toward = dialog.getByLabel("増やす向き")
-  await expect(toward).toHaveValue("right-down")
-  await toward.selectOption({ label: "上下左右" })
+  const toward = dialog.getByRole("group", { name: "増やす向き" })
+  await expect(toward.getByRole("radio", { name: "右と下" })).toBeChecked()
+  await toward.getByRole("radio", { name: "上下左右" }).check({ force: true })
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   // 左と上の空き・中身・右と下の空きで 3×3。中身は 印刷区画 1 つ分ずつずれるが、画面ではパンを合わせるので同じ所
@@ -130,7 +130,7 @@ test("「ページの設定」で可変ページにして上下左右へ増や�
   await expect(page.locator("[data-print-areas]")).toHaveCount(1)
   // 「ページの設定」で可変ページをやめると、空きを詰めて紙 1 枚に戻る（中身は 1 つ目の印刷区画に入るのでやめられる）
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
@@ -146,10 +146,10 @@ test("上下左右へ増やす可変ページを開くと、左上の空きの�
   const before = (await box.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
-  await dialog.getByLabel("増やす向き").selectOption({ label: "上下左右" })
+  await dialog.getByRole("radio", { name: "上下左右" }).check({ force: true })
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator("[data-print-areas]")).toHaveAttribute("data-print-areas", "3x3")

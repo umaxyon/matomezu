@@ -11,7 +11,7 @@ import { ANSWER_SHEET, sheetAwaits } from "./sheet"
 const QuestionMailSchema = z.strictObject({
   sheet: z.string().min(1), // 開いたアンサーシートの id
   title: z.string().trim().min(1), // 送った時点のクエスチョンの名前
-  workTitle: z.string().trim().min(1).optional(), // 送った時点の、問うたワークルームの今の作業の題名（例「M-0549 名前」。作業が無い・名前が引けなければ無い）
+  workTitle: z.string().trim().min(1).optional(), // 送った時点の、問うたワークルームの今の作業の題名（例「P-0549 名前」。作業が無い・名前が引けなければ無い）
 })
 export type QuestionMailProps = z.output<typeof QuestionMailSchema>
 
