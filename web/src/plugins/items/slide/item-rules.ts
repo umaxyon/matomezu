@@ -4,8 +4,8 @@
 import type { CoreCatalog, Rect, ShapeData, Size } from "../../../plugin-api"
 import { NO_SHAPE_DEF, shapeDefOf } from "../../base"
 import { kit } from "./kit"
+import type { FractionPoint } from "./props"
 import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
-import type { FractionPoint } from "./slide"
 import type { TextLook } from "./text-fit"
 
 // 定義オブジェクトの拡張ポイントに、slide の id を頭に付けて書き足す項目（どれも書かなくてよい。書かなければ既定のふるまい）:
