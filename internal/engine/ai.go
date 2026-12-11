@@ -52,6 +52,12 @@ func (e *Engine) AIPage(page json.RawMessage, at PageWhere) (out json.RawMessage
 	return json.RawMessage(shown), err
 }
 
+// AIBinderBackground は、AI に見せるバインダ背景のページ page（read_book のバインダの background）: id と、形の数（shapes）と、形が持つ名前（texts）だけ。読めないページは null
+func (e *Engine) AIBinderBackground(page json.RawMessage) (out json.RawMessage, err error) {
+	defer e.lock(&err)()
+	return json.RawMessage(e.aiBinderBg(string(page))), nil
+}
+
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）
 func (e *Engine) WarningLines(warnings json.RawMessage) (out []string, err error) {

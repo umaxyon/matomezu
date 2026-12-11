@@ -178,7 +178,7 @@ func sendMessage(c *conn, args map[string]any) (string, bool) {
 	delivers := aiwire.KnownDelivers(done.Delivers) // 古い版の常駐は、いつ渡るかを答えない
 	alive := done.Alive
 	if alive != "alive" && alive != "lapsed" {
-		alive = "unknown" // 古い版の常駐や、届かず未配達で持った物は、生きているかを答えない
+		alive = "unknown" // 古い版の常駐や、届かず未配達のメッセージ（ホスト接続待ち）として持った物は、生きているかを答えない
 	}
 	return `{"ok":true,"queued":true,"delivers":"` + delivers + `","alive":"` + alive + `"}`, false
 }

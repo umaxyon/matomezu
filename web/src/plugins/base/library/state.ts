@@ -1,12 +1,13 @@
 // 書庫の画面のプラグイン状態（描いているスクリーン 1 枚ごと。ツリーの幅と読めない物の知らせは窓ごと）
 import { z } from "zod"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import { HOME_ID } from "../../../core/folders"
 import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
 import type { Choosing } from "./choosing"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
-import { AT_FIRST, openedFolderOf, shownFoldersOf } from "./tree"
+import { AT_FIRST, shownFolderOf, shownFoldersOf } from "./tree"
 import { DEFAULT_TREE_WIDTH, TREE_MIN_WIDTH } from "./tree-width"
 
 // 開いているフォルダの id（中身の一覧に中身を出しているフォルダ）。画面の場所に入り、替えるたびにブラウザの履歴に積む（値が無ければ書庫ホーム）
@@ -27,6 +28,10 @@ export const LIBRARY_FOUND_PICKED = kit.definePluginStateOf<string>()({ id: "lib
 
 // 検索している言葉（「検索」を押したときの入力Formの中身。読み直すと消える。値が無ければ、検索していない）
 export const LIBRARY_QUERY = kit.definePluginStateOf<string>()({ id: "library-query", scope: "screen" })
+
+// 映す行の一覧（ShownRowsList）の行を押してフォルダの木で移った間も、中身の一覧に出したままにするシステムフォルダの id。
+// 検索をやめる所とフォルダの中へ入る所でやめる。読み直すと消える。値が無ければ、開いているフォルダの中身を出す
+export const LIBRARY_LIST_KEPT = kit.definePluginStateOf<string>()({ id: "library-list-kept", scope: "screen" })
 
 // 参照エントリを置くために選んでいる間の物（choosing.ts の Choosing。値が無ければ、選んでいない。読み直すと消える。画面の場所には入れない）
 export const LIBRARY_CHOOSING = kit.definePluginStateOf<Choosing>()({ id: "library-choosing", scope: "screen" })
@@ -58,7 +63,9 @@ export const LIBRARY_APPEARANCE = kit.defineLibraryAppearance({
   readsSubjects: libraryShownReadsOf,
   shownFolders: (folders, read, records, catalog) => {
     const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders), shownRowsOf(catalog, records))
-    return shownFoldersOf(folders, openedFolderOf(folders, read(LIBRARY_FOLDER), shown), read(LIBRARY_UNFOLDED), shown)
+    const listed = read(LIBRARY_LIST_KEPT)
+    const contents = shownFolderOf(folders, read(LIBRARY_FOLDER), listed === NO_STATE ? undefined : listed, shown)
+    return shownFoldersOf(folders, contents, read(LIBRARY_UNFOLDED), shown)
   },
 })
 

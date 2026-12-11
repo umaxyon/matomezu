@@ -1,4 +1,4 @@
-// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・E433・E434・slide の E134・E435）、拡大率、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
+// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・E433・E434・slide の E134・E435・バインダ背景の E438）、拡大率、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
@@ -28,6 +28,17 @@ test("slide に置けるのは形だけ（E042）", () => {
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   expect(checkCoreCatalog(parts(withLine)).map(p => p.code)).toContain("E042")
+})
+
+test("バインダ背景は、バインダにまとまり slide を本体にするタイプが持つ（E438）", () => {
+  const parts = (t: typeof slideType) => ({
+    ...BUILTIN_PARTS,
+    pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
+  })
+  const codes = (t: typeof slideType) => checkCoreCatalog(parts(t)).map(p => p.code)
+  expect(codes(slideType)).not.toContain("E438")
+  expect(codes({ ...slideType, slide: { ...slideType.slide!, background: true } })).toContain("E438")
+  expect(codes({ ...slideType, grouping: "none" as const })).toContain("E438")
 })
 
 test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433・E434）。大きさを項目に写す形は書けない（slide の E435）", () => {

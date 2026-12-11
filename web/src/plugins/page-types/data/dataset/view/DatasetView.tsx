@@ -27,7 +27,7 @@ import {
   useSetPluginState,
   useShownPage,
 } from "../../../../../plugin-api/ui"
-import { EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
+import { ActionButton, EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
 import { kit } from "../../kit"
 import { ColumnsModal } from "../ColumnsModal"
 import { DATASET, tableOf } from "../dataset"
@@ -88,12 +88,12 @@ function Dataset({ page }: { page: ItemPage }) {
         </h2>
         {writable && (
           <div className={styles.tools}>
-            <button type="button" className={styles.tool} onClick={() => setModal("columns")}>
+            <ActionButton raised onClick={() => setModal("columns")}>
               {t("Column settings…")}
-            </button>
-            <button type="button" className={styles.tool} onClick={() => setModal("importing")}>
+            </ActionButton>
+            <ActionButton raised onClick={() => setModal("importing")}>
               {t("Import…")}
-            </button>
+            </ActionButton>
           </div>
         )}
       </div>
@@ -103,9 +103,11 @@ function Dataset({ page }: { page: ItemPage }) {
         <Sheet sheet={sheet} columns={table.columns} rows={shownRows(table, sheet.added)} writable={writable} />
       )}
       {writable && table.columns.length > 0 && table.rows.length === 0 && sheet.added === NO_ADDED && (
-        <button type="button" className={styles.tool} onClick={() => firstRow.run({ row: 0 })}>
-          ＋ {t("Add row")}
-        </button>
+        <div className={styles.firstRow}>
+          <ActionButton raised onClick={() => firstRow.run({ row: 0 })}>
+            ＋ {t("Add row")}
+          </ActionButton>
+        </div>
       )}
       {modal === "columns" && (
         <ColumnsModal

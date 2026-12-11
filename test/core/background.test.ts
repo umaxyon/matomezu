@@ -31,10 +31,11 @@ test("slide が背景か本体かは、タイプが slide に background を書�
   expect(slideIsBackground(pageTypeOf("@matomezu/markdown:markdown"))).toBe(false) // slide を持たない
 })
 
-test("背景編集モードには、背景を持つタイプのページを開いている間だけ入れる。入ると選択と置こうとしている物を捨てる", () => {
+test("背景編集モードには、背景かバインダ背景を持つタイプのページを開いている間だけ入れる。入ると選択と置こうとしている物を捨てる", () => {
   const open = (type: typeof DRAWING | typeof SLIDE) => openBook(CORE_CATALOG, newStage("s1"), book(type))
   expect(editingBackground(startBackground(CORE_CATALOG, open(DRAWING)))).toBe(true)
-  expect(editingBackground(startBackground(CORE_CATALOG, open(SLIDE)))).toBe(false) // 本体のタイプには無い
+  // 本体のタイプでも、バインダ背景を持つタイプ（スライド）なら、バインダ背景を直すモードに入る
+  expect(startBackground(CORE_CATALOG, open(SLIDE)).edits).toBe("binder-background")
   expect(startBackground(CORE_CATALOG, newStage("s1")).edits).toBe("items") // 何も開いていない
   const busy = { ...open(DRAWING), selection: ["x"], placing: ELLIPSE as never }
   const entered = startBackground(CORE_CATALOG, busy)

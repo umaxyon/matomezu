@@ -12,7 +12,6 @@ export const SHOWN_IN_BARE = shown.id
 const screen = bare.defineScreen({
   id: "screen",
   title: "Bare",
-  aiDescription: "A screen.",
   props: z.strictObject({}),
   tools: "@matomezu/base:select-bird",
   shownToVisitors: true,

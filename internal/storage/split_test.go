@@ -70,3 +70,26 @@ func TestSplitBookKeepsWhatIsNotALineup(t *testing.T) {
 		t.Fatalf("a binder whose lineup is not a list = %+v, %v", odd, ok)
 	}
 }
+
+// バインダ背景（バインダの並びの外のページ）は、ページの行になり、バインダはそれを指す。入れているフォルダはそのバインダ
+func TestSplitBookSplitsTheBinderBackground(t *testing.T) {
+	t.Parallel()
+	body := json.RawMessage(`{"id":"b1","title":"T","lineup":[{"kind":"binder","id":"f1","title":"","pageType":"s","lineup":[{"kind":"page","id":"p1"}],"background":{"kind":"page","id":"bg","slide":[]}}]}`)
+	split, ok := SplitBook(body, nil)
+	if !ok {
+		t.Fatal("not split")
+	}
+	if len(split.Pages) != 2 || split.Pages[1].ID != "bg" || string(split.Pages[1].Body) != `{"kind":"page","id":"bg","slide":[]}` {
+		t.Fatalf("pages = %v", split.Pages)
+	}
+	if split.Entries["bg"] != "f1" {
+		t.Fatalf("entries = %v", split.Entries)
+	}
+	var binder struct {
+		Background json.RawMessage `json:"background"`
+	}
+	_ = json.Unmarshal(split.Folders[1].Body, &binder)
+	if string(binder.Background) != `{"id":"bg","kind":"page"}` {
+		t.Fatalf("background = %s", binder.Background)
+	}
+}

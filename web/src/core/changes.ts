@@ -1,5 +1,5 @@
 // ブックの変化: アクションの前と後のブックを比べ、変わったフィールド・ページ・アイテムを求める（認可ステップが行った後に見る）
-import { lineupOf, pagesOf } from "./book"
+import { allPagesOf, lineupOf } from "./book"
 import type { Changes, PageChange, PlaceChange } from "./def/permission"
 import { sameData } from "./same"
 import type { Book } from "./schema/book"
@@ -77,10 +77,10 @@ export function changesOf(
       added: true,
       fields: Object.keys(after).filter(k => k !== "lineup"),
       lineup: lineupOf(after).length > 0,
-      pages: pagesOf(after).map(p => pageChange(p.id, undefined, p, rows)),
+      pages: allPagesOf(after).map(p => pageChange(p.id, undefined, p, rows)),
     }
-  const was = new Map(pagesOf(before).map(p => [p.id, p]))
-  const now = new Map(pagesOf(after).map(p => [p.id, p]))
+  const was = new Map(allPagesOf(before).map(p => [p.id, p]))
+  const now = new Map(allPagesOf(after).map(p => [p.id, p]))
   const ids = new Set([...was.keys(), ...now.keys()])
   return {
     gone: false,

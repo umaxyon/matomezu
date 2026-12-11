@@ -16,6 +16,7 @@ import {
   calledScreenIdOf,
   calledStageOf,
   contextDefsOf,
+  inVisitorWindow,
   NO_BOOK,
   type OpenScreen,
   resetPluginStateAtOf,
@@ -33,15 +34,20 @@ import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choos
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
-import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
+import {
+  LIBRARY_APPEARANCE,
+  LIBRARY_CHOOSING,
+  LIBRARY_FOLDER,
+  LIBRARY_LIST_KEPT,
+  LIBRARY_PICKED,
+  LIBRARY_QUERY,
+} from "./state"
 import { systemFolderIdOf } from "./system-folders"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "library-screen",
   title: "Library",
-  aiDescription:
-    "The library alone: the folder tree and the contents of the open folder. Below a book screen (opened with Open library from it, or by splitting its stages), a book picked there opens in that book screen: in the empty stage the split added, else in place of the current stage's book. Over the whole window, it opens in a new book screen.",
   props: z.strictObject({}),
   libraryAppearances: [LIBRARY_APPEARANCE.id],
   maxOpen: 1,
@@ -69,6 +75,7 @@ function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: str
   const reset = resetPluginStateAtOf(a)
   reset(library, LIBRARY_PICKED)
   reset(library, LIBRARY_QUERY)
+  reset(library, LIBRARY_LIST_KEPT)
   return library
 }
 
@@ -93,6 +100,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
           shownRowsOf(ctx.catalog, ctx.read),
+          inVisitorWindow(ctx),
         ),
       )
     : NO_LIBRARY_PLACE
@@ -112,6 +120,7 @@ export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
     write(library, LIBRARY_FOLDER, () => place.folder)
     write(library, LIBRARY_PICKED, () => place.picked)
     resetPluginStateAtOf(a)(library, LIBRARY_QUERY)
+    resetPluginStateAtOf(a)(library, LIBRARY_LIST_KEPT)
   },
   when: () => true,
   accepts: (ctx, args) => placeOf(ctx, args) !== NO_LIBRARY_PLACE,
@@ -152,6 +161,7 @@ export const LIBRARY_REFERENCE_CHOOSE = kit.defineCommand({
     const reset = resetPluginStateAtOf(a)
     reset(library, LIBRARY_PICKED)
     reset(library, LIBRARY_QUERY)
+    reset(library, LIBRARY_LIST_KEPT)
   },
   when: ctx => ctx.book !== NO_BOOK && holdsNewReference(ctx.folders, ctx.book.id),
 })

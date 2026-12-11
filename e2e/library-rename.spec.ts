@@ -66,7 +66,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await stopFollowing(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const menu = page.getByRole("menu")
-  // フォルダの行: 開く・中に作る・名前の変更・ゴミ箱
+  // フォルダの行: 開く・中に作る・名前の変更・お気に入り・ゴミ箱
   await home.getByRole("button", { name: "メニューの試しの所" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
@@ -75,6 +75,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "新しいフォルダ…",
     "新しいページ…",
     "名前の変更…F2",
+    "お気に入りに入れる",
     "ゴミ箱に入れるDelete",
   ])
   // Escape で閉じる
@@ -88,7 +89,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await home.getByRole("button", { name: "メニューの試しの所" }).dblclick()
   const inside = page.getByRole("list", { name: "メニューの試しの所 の中身" })
   await expect(inside.getByRole("button", { name: "メニューで作った所" })).toBeVisible()
-  // ブックの行: 開く・中にページを作る・名前の変更・複製・ゴミ箱。名前を変える
+  // ブックの行: 開く・中にページを作る・名前の変更・複製・お気に入り・ゴミ箱。名前を変える
   await inside.getByRole("button", { name: "メニューの試しのブック" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
@@ -97,6 +98,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "名前の変更…F2",
     "ロックする",
     "複製",
+    "お気に入りに入れる",
     "ゴミ箱に入れるDelete",
   ])
   await menu.getByRole("menuitem", { name: "名前の変更…" }).click()
@@ -127,7 +129,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await tree.getByRole("button", { name: "メニューで作った所", exact: true }).click({ button: "right" })
   await menu.getByRole("menuitem", { name: "ゴミ箱に入れる" }).click()
   await expect(tree.getByRole("button", { name: "メニューで作った所", exact: true })).toHaveCount(0)
-  // ブックの中のページは、開く・名前の変更・複製・参照を置く…（ページの在るブックで確かめる）
+  // ブックの中のページは、開く・名前の変更・複製・参照を置く…・お気に入り（ページの在るブックで確かめる）
   const books = (await storedBooks(page.request)) as { id: string; title: string }[]
   const first = books[0]!
   await tree.getByRole("button", { name: `${first.title} の中を出す` }).click()
@@ -141,6 +143,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "ロックする",
     "複製",
     "参照を置く…",
+    "お気に入りに入れる",
     "削除…",
   ])
   await menu.getByRole("menuitem", { name: /^開く/ }).click()
@@ -190,8 +193,10 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
   await expect(row("乙 2")).toBeVisible()
   await expect.poll(() => titlesIn(a)).toEqual(["甲 改", "乙", "乙 2"])
 
-  // 行 from を掴んで、行 to の高さの at の所へ落とす
+  // 行 from を掴んで、行 to の高さの at の所へ落とす。
+  // 行 to はツリーの真ん中へ寄せておく（縁の帯で止まると、ツリーが送られ続けて落とす所が変わる）
   const dragTo = async (from: Locator, to: Locator, at: number) => {
+    await to.evaluate(e => e.scrollIntoView({ block: "center" }))
     await from.hover()
     const p = (await from.boundingBox())!
     const q = (await to.boundingBox())!

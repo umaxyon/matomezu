@@ -7,7 +7,7 @@ import type { Folder, Folders } from "../../../core/folders"
 import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import { ADMIN_BOOK } from "../participant/admin-book"
 import { type Workdesk, workdesksReadsOf } from "../participant/workdesks"
-import { NO_SHOWN_ROWS, type ShownRows, shownRowsReadsOf } from "./shown-row-defs"
+import { NO_SHOWN_ROWS, type ShownRows, shownRowsDefsOf, shownRowsReadsOf } from "./shown-row-defs"
 import { NO_SHOWN_BACKYARDS, type ShownBackyards, shownBackyardsOf } from "./shown-under"
 import { systemFolderIdOf, WORKROOMS } from "./system-folders"
 import { NO_DESKS } from "./workdesk-rows"
@@ -18,15 +18,41 @@ export interface LibraryShown {
   desks: readonly Workdesk[]
   backyards: ShownBackyards
   rows: ShownRows
+  hiddenFromVisitors: ReadonlySet<string> // 書庫の画面に出さないシステムフォルダの印（ビジターの窓で、映す行がビジターに見せない種類を読む物。hiddenFromVisitorsOf）
 }
-export const NOTHING_SHOWN: LibraryShown = { desks: NO_DESKS, backyards: NO_SHOWN_BACKYARDS, rows: NO_SHOWN_ROWS }
+const NO_HIDDEN: ReadonlySet<string> = new Set()
+export const NOTHING_SHOWN: LibraryShown = {
+  desks: NO_DESKS,
+  backyards: NO_SHOWN_BACKYARDS,
+  rows: NO_SHOWN_ROWS,
+  hiddenFromVisitors: NO_HIDDEN,
+}
+
+// 読むのはシステムフォルダと対象の定義なので、その 2 つで覚える
+const hiddenKept = new WeakMap<object, WeakMap<object, ReadonlySet<string>>>()
+
+// ビジターの窓で書庫の画面に出さないシステムフォルダの印: 映す行の読む種類（reads）に、ビジターに見せない種類が在る物（届かない行を、無い物として見せないため）
+function hiddenFromVisitorsOf(catalog: Pick<CoreCatalog, "systemFolders" | "subjects">): ReadonlySet<string> {
+  const bySubjects = hiddenKept.get(catalog.systemFolders) ?? new WeakMap<object, ReadonlySet<string>>()
+  hiddenKept.set(catalog.systemFolders, bySubjects)
+  const kept = bySubjects.get(catalog.subjects)
+  if (kept) return kept
+  const made = new Set(
+    [...shownRowsDefsOf(catalog)]
+      .filter(([, def]) => def.reads !== undefined && catalog.subjects.get(def.reads)?.shownToVisitors !== true)
+      .map(([mark]) => mark),
+  )
+  bySubjects.set(catalog.subjects, made)
+  return made
+}
 
 // 書庫の画面がフォルダの下に映す物を出すのに読むレコードの種類（作業机と、映す行が読むレコード）。書庫の画面とそのコマンドの readsSubjects に書く
 export const libraryShownReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([...workdesksReadsOf(catalog), ...shownRowsReadsOf(catalog)]),
 ]
 
-const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, WeakMap<ShownRows, LibraryShown>>>()
+type ByHidden = WeakMap<ReadonlySet<string>, LibraryShown>
+const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, WeakMap<ShownRows, ByHidden>>>()
 
 const withAdminKept = new WeakMap<ShownBackyards, ShownBackyards>()
 
@@ -39,34 +65,45 @@ function withAdminBookUnderWorkrooms(backyards: ShownBackyards): ShownBackyards 
   return made
 }
 
-// 作業机 desks と映すバックヤード backyards と映す行 records（同じ desks と backyards と records なら同じ値）
-function shownOf(desks: readonly Workdesk[], backyards: ShownBackyards, records: ShownRows): LibraryShown {
-  const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, WeakMap<ShownRows, LibraryShown>>()
+// 作業机 desks と映すバックヤード backyards と映す行 records と出さないシステムフォルダ hidden（同じ desks と backyards と records と hidden なら同じ値）
+function shownOf(
+  desks: readonly Workdesk[],
+  backyards: ShownBackyards,
+  records: ShownRows,
+  hidden: ReadonlySet<string>,
+): LibraryShown {
+  const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, WeakMap<ShownRows, ByHidden>>()
   shownKept.set(desks, byDesks)
-  const byBackyards = byDesks.get(backyards) ?? new WeakMap<ShownRows, LibraryShown>()
+  const byBackyards = byDesks.get(backyards) ?? new WeakMap<ShownRows, ByHidden>()
   byDesks.set(backyards, byBackyards)
-  const kept = byBackyards.get(records)
+  const byRecords = byBackyards.get(records) ?? new WeakMap<ReadonlySet<string>, LibraryShown>()
+  byBackyards.set(records, byRecords)
+  const kept = byRecords.get(hidden)
   if (kept) return kept
-  const made = { desks, backyards, rows: records }
-  byBackyards.set(records, made)
+  const made = { desks, backyards, rows: records, hiddenFromVisitors: hidden }
+  byRecords.set(hidden, made)
   return made
 }
 
+type ShownCatalog = Pick<CoreCatalog, "backyards" | "systemFolders" | "subjects">
+const hiddenIn = (catalog: ShownCatalog, visitor: boolean) => (visitor ? hiddenFromVisitorsOf(catalog) : NO_HIDDEN)
+
 // 機能台帳 catalog の映すバックヤードと、作業机 desks と、映す行 records（同じ desks と records と台帳なら同じ値）。
-// 作業机が管理者のブックを映さなければ、ワークルームのフォルダの直下に映す
+// 作業机が管理者のブックを映さなければ、ワークルームのフォルダの直下に映す。ビジターの窓（visitor）なら、hiddenFromVisitorsOf を出さない
 export function libraryShownOf(
-  catalog: Pick<CoreCatalog, "backyards">,
+  catalog: ShownCatalog,
   desks: readonly Workdesk[],
   records: ShownRows,
+  visitor = false,
 ): LibraryShown {
   const own = shownBackyardsOf(catalog)
   const underWorkrooms = catalog.backyards.has(ADMIN_BOOK.id) && !desks.some(d => d.admin !== undefined)
-  return shownOf(desks, underWorkrooms ? withAdminBookUnderWorkrooms(own) : own, records)
+  return shownOf(desks, underWorkrooms ? withAdminBookUnderWorkrooms(own) : own, records, hiddenIn(catalog, visitor))
 }
 
 // 作業机を映さず、バックヤードと映す行 records だけを映す物（書庫の検索など、作業机の下を出さない所。管理者のブックも出さない）
-export const libraryShownWithoutDesks = (catalog: Pick<CoreCatalog, "backyards">, records: ShownRows): LibraryShown =>
-  shownOf(NO_DESKS, shownBackyardsOf(catalog), records)
+export const libraryShownWithoutDesks = (catalog: ShownCatalog, records: ShownRows, visitor = false): LibraryShown =>
+  shownOf(NO_DESKS, shownBackyardsOf(catalog), records, hiddenIn(catalog, visitor))
 
 // システムフォルダの行 row の下に映すバックヤードの印（映さなければ undefined）
 export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined): string | undefined => {

@@ -12,10 +12,14 @@ declare module "../../../core/catalog" {
   }
 }
 
+// ページのタイプ type が、入っているブックに残るか
+export const pageStays = (catalog: Pick<CoreCatalog, "pageTypes">, type: string): boolean =>
+  catalog.pageTypes.get(type)?.stays === true
+
 // ブック book の、消せないタイプのページの id
 const stayingIn = (catalog: Pick<CoreCatalog, "pageTypes">, book: BookMeta): readonly string[] =>
   pagesOf(book)
-    .filter(p => catalog.pageTypes.get(p.type)?.stays === true)
+    .filter(p => pageStays(catalog, p.type))
     .map(p => p.id)
 
 export const PAGE_STAYS = kit.definePermission({

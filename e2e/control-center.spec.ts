@@ -269,11 +269,11 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await expect(arrow).toHaveCount(0)
   await row(page, "sub_b").getByRole("button", { name: "sub_b", exact: true }).click()
-  const bubble = roomPanel(page).getByText("要AIセッション再起動", { exact: true })
+  const bubble = page.getByText("要AIセッション再起動", { exact: true })
   await expect(bubble).toBeHidden()
   await arrow.hover()
   await expect(bubble).toBeVisible()
-  await expect(roomPanel(page).getByText("matomezu更新", { exact: true })).toBeVisible()
+  await expect(page.getByText("matomezu更新", { exact: true })).toBeVisible()
   await roomPanel(page).getByRole("button", { name: "クリア" }).click()
   const dialog = page.getByRole("dialog", { name: "コンテキストをクリアする指示を送りますか？" })
   await expect(dialog).toContainText("更新がセッションに未反映のため送れません。要再起動。")
@@ -295,7 +295,7 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   expect(Math.abs(box.y - me.y)).toBeLessThan(1)
   // 乗せると、道具の名前に「(右プレス)」を添えた吹き出しが、枠の下に出る
   await tools.hover()
-  const tip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  const tip = page.getByText("選択ツール(右プレス)", { exact: true })
   await expect(tip).toBeVisible()
   const tipBox = (await tip.boundingBox())!
   expect(tipBox.y).toBeGreaterThan(box.y + box.height)

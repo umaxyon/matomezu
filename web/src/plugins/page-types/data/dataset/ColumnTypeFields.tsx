@@ -1,5 +1,6 @@
 // 列の型と、（数の列だけ）空を 0 にするか: 列の設定の行と、インポートのプレビューの列の頭で使う
 import { useMessages } from "../../../../plugin-api/ui"
+import { controlClass } from "../../../base/ui"
 import { kit } from "../kit"
 import styles from "./DataDialog.module.css"
 import type { ColumnKind } from "./draft"
@@ -19,6 +20,7 @@ export function ColumnTypeFields({
   return (
     <>
       <select
+        className={controlClass}
         aria-label={named(t("Column type"))}
         value={kind.type}
         onChange={e => {

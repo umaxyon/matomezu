@@ -235,6 +235,7 @@ export const ERRORS = {
   E435: "pageType {id}: slide.scaled has {ref}, whose size comes from its props",
   E436: "system folder {id}: holdsPageType {type} is not a page type of the same plugin",
   E437: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
+  E438: "pageType {id}: binderBackground needs grouping binder and a slide that is not a background",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
