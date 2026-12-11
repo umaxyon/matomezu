@@ -275,13 +275,13 @@ export const SLIDE_PASTE = kit.defineAction({
   },
 })
 
-// バインダ背景の形を丸ごと入れ替える（AI がバインダ背景を作る口。読む口は MCP 公開ツールの read_binder_background）。
-// 形は read_binder_background が返す形で、id を書いた形はその id を保つ（今の形に無い id・重なる id は断る）。並びに無い形は消え、空なら全部消える
+// バインダ背景の形を丸ごと入れ替える（AI がバインダ背景を作る口。読む口は MCP 公開ツールの read_background）。
+// 形は read_background が返す形で、id を書いた形はその id を保つ（今の形に無い id・重なる id は断る）。並びに無い形は消え、空なら全部消える
 export const BINDER_BACKGROUND_SET = kit.defineAction({
   id: "binder-background-set",
   attach: { books: true },
   aiDescription:
-    "Replace all the items on a binder's binder background (the background laid under the pages of that binder, which read_binder_background reads) with shapes, in the order given (later ones are drawn over earlier ones; an item placed behind the others, such as a pattern, goes behind as slide-place puts it). binder is the binder's id (read_book shows it; for a binder that is not in a book, the binder itself, as on.book). shapes is the items' data as read_binder_background returns them (id, x, y, item, w, h, scale, props): read it, change what you want, and give it all back. An item with an id keeps that id (it must be an item on the binder background now, given once); an item without one is placed new, with its props as given. Items left out are removed; an empty shapes removes them all. Give the binder background's version (read_binder_background answers it) in perform's versions: without it, or when it changed after you read it, nothing is changed. If any item cannot be placed, nothing is changed. Returns the items' ids (items), in the same order. Refused for a binder not in the book, or one without a binder background (only binders of page types that have one).",
+    "Replace all the items on a binder's binder background (the background laid under the pages of that binder, which read_background reads with binder) with shapes, in the order given (later ones are drawn over earlier ones; an item placed behind the others, such as a pattern, goes behind as slide-place puts it). binder is the binder's id (read_book shows it; for a binder that is not in a book, the binder itself, as on.book). shapes is the items' data as read_background returns them (id, x, y, item, w, h, scale, props): read it, change what you want, and give it all back. An item with an id keeps that id (it must be an item on the binder background now, given once); an item without one is placed new, with its props as given. Items left out are removed; an empty shapes removes them all. Give the binder background's version (read_background answers it) in perform's versions: without it, or when it changed after you read it, nothing is changed. If any item cannot be placed, nothing is changed. Returns the items' ids (items), in the same order. Refused for a binder not in the book, or one without a binder background (only binders of page types that have one).",
   title: "Set binder background",
   target: "book",
   args: z.strictObject({ binder: idRef(z.string().min(1)), shapes: PastedShapes }),

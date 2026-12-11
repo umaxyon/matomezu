@@ -91,12 +91,21 @@ test("読めないページは placed・truncated・colors を添えない。AI 
   expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
 })
 
-test("背景を持つタイプのページは、背景の形を見せず、その文字だけを background に入れる（スライドのページはそのまま）", () => {
+test("背景を持つタイプのページは、背景の形を見せず、形の数と文字だけを background に入れる（スライドのページはそのまま）", () => {
   const drawing = JSON.parse(engine.matomezuAiPage(JSON.stringify(pagesOf(book)[1]), "", "[]"))
   expect(drawing.slide).toBeUndefined()
-  expect(drawing.background).toEqual({ texts: ["社外秘"] })
+  expect(drawing.background).toEqual({ shapes: 1, texts: ["社外秘"] })
   const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
   expect(engine.matomezuAiPage(slide, "", "[]")).toBe(slide)
+})
+
+test("本体を slide に持つページ（スライド）の目次は slide も目次にし、item は slide の形も引く", () => {
+  const of = { catalog: { core: CORE_CATALOG } } as never
+  const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
+  const at = { book: "", backyards: "[]" }
+  const outlined = JSON.parse(pageOutlineForAi(of, slide, at))
+  expect(outlined.slide).toEqual([{ id: "t2", item: "@matomezu/slide:slide-text", size: expect.any(Number) }])
+  expect(JSON.parse(itemForAi(of, slide, "t2", at))).toMatchObject({ item: { id: "t2" }, ids: ["t2"] })
 })
 
 test("items とビューが描く物（aiDrawn）を両方持つタイプの目次は、items も drawn も目次にする。item は描く物の id でも引ける", () => {
@@ -180,7 +189,7 @@ test("アンサー控えの全文（aiFull）は、写したページを read_pa
   }
   const [full] = JSON.parse(fulls.matomezuAiFulls("@matomezu/base:answer-receipt", JSON.stringify([receipt])))
   expect(full.pages[0].slide).toBeUndefined()
-  expect(full.pages[0].background).toEqual({ texts: ["社外秘"] })
+  expect(full.pages[0].background).toEqual({ shapes: 1, texts: ["社外秘"] })
   expect(full.answers).toEqual({})
   expect(fulls.matomezuAiFulls("@matomezu/base:mail", JSON.stringify([receipt]))).toBe("null")
 })
