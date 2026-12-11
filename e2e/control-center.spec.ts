@@ -280,7 +280,7 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
   await expect(dialog.getByRole("button", { name: "送る" })).toBeDisabled()
 })
 
-test("プロジェクトの画面の間は、あなたの枠の横に選択と鳥の道具の切り替えが同じ高さで出て、押すと道具が替わる。郵便箱の画面では消える", async ({
+test("プロジェクトの画面の間は、あなたの枠の横に選択と鳥ツールの切り替えが同じ高さで出て、押すと道具が替わる。郵便箱の画面では消える", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })

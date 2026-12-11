@@ -355,7 +355,7 @@ test("用語提案の書きかけは語ごとに残り、「採用する」「�
   await expect(list.getByRole("button")).toHaveText([/丙語/])
 })
 
-test("「相談する」は提案した AI 宛てのスタンドを開き、送ると全部の語を決められず、AI が語を差し替えて答えると決められる。鳥の道具でも相談でき、頼むのをやめられる", async ({
+test("「相談する」は提案した AI 宛てのスタンドを開き、送ると全部の語を決められず、AI が語を差し替えて答えると決められる。鳥ツールでも相談でき、頼むのをやめられる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
