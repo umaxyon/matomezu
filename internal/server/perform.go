@@ -37,7 +37,7 @@ type Perform struct {
 	ended bool
 	// chain は、レシーバーを届いた 1 通から行う頼みの、その 1 通と鎖（receiver.go。ほかの頼みでは空）
 	chain chain
-	// pairedHost は、ペアリングしたホストから届いた 1 通でレシーバーを行う頼みの、そのホストの id（行う者はペアリングしたホスト。ほかの頼みでは空）
+	// pairedHost は、ペアリングしたホストから届いた 1 通でレシーバーを行う頼みの、そのホストの id（アクターはペアリングしたホスト。ほかの頼みでは空）
 	pairedHost string
 	// talkedWorkroom は、利用者トリガートークのときに行う頼みの、話した AI のワークルームの id（入っていなければ noWorkroom。ほかの頼みでは空）
 	talkedWorkroom string
@@ -130,8 +130,8 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	in.Watched = h.watched()
 	in.WatchedRecords = h.watchedRecords()
-	in.WatchedRecordNotes = h.watchedRecordNotes()
-	in.WatchedBookNotes = h.watchedBookNotes()
+	in.WatchedRecordAnnotations = h.watchedRecordAnnotations()
+	in.WatchedBookAnnotations = h.watchedBookAnnotations()
 	in.Versions = h.readVersions(p.Versions)
 	out, err := h.engine.PerformWith(in, hubSource{h})
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
@@ -171,7 +171,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	} else if p.Client != "" {
 		by = "window"
 	}
-	// 窓のアクションで要求中の参加者が受け入れられた・断られた・キャンセルされたら、その AI に知らせる（watch.go。受け取られるまで行列で持つ）
+	// 窓のアクションで要求中の参加者が受け入れられた・断られた・キャンセルされたら、その AI に知らせる（watch.go。受け取られるまでキューで持つ）
 	var requested, cancelled map[string]bool
 	if by == "window" {
 		requested = h.requestedParticipants()
@@ -230,7 +230,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	if by == "ai" {
 		done.Versions = writtenVersions(plan)
 	}
-	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
+	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせのキューの stale より先）
 	// このアクションバルクから出た知らせを、同じ参加者へは 1 回の知らせにまとめて渡せるよう、配る間だけ印を付ける（watch_queue.go の nextWake）
 	h.wakeAct = act
 	defer func() { h.wakeAct = "" }()
@@ -242,12 +242,12 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		}
 		h.deliver(e)
 	}
-	h.carryLaterHeld(toHosts) // ほかのホストへは、ホストごとの行列で、答えを待たずに運ぶ（peer_payload.go）
+	h.carryLaterHeld(toHosts) // ほかのホストへは、ホストごとのキューで、答えを待たずに運ぶ（peer_payload.go）
 	for _, e := range hostEnvelopes {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
-	// 外れた参加者の行列は、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちと返事を待つ 1 通は、知らせずに消す
+	// 外れた参加者のキューは、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちと返事を待つ 1 通は、知らせずに消す
 	h.settleLeaversHeld(leaving)
 	h.dropGonePendingHeld() // pending_message.go
 	h.dropGoneRepliesHeld() // receiver.go
@@ -426,7 +426,7 @@ func (h *Hub) remember(key string, done Performed) {
 	h.performed.keep(key, done, performedKeys)
 }
 
-// openerWorkroom は、行う者 actor が開く AI 編集チケットに持たせるワークルーム（AIEditTicket.Workroom）: AI なら入っているワークルームの id（入っていなければ noWorkroom）、AI でなければ空
+// openerWorkroom は、アクター actor が開く AI 編集チケットに持たせるワークルーム（AIEditTicket.Workroom）: AI なら入っているワークルームの id（入っていなければ noWorkroom）、AI でなければ空
 func openerWorkroom(actor *engine.Actor) string {
 	if actor == nil || actor.Kind != "ai" {
 		return ""
@@ -437,7 +437,7 @@ func openerWorkroom(actor *engine.Actor) string {
 	return actor.Workroom
 }
 
-// actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
+// actorOfHeld は、アクターを決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない
 func (h *Hub) actorOfHeld(p Perform) *engine.Actor {
 	if p.pairedHost != "" {
 		return &engine.Actor{Kind: "paired-host", HostID: p.pairedHost}

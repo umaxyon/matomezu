@@ -142,8 +142,8 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened
 	if !stale {
 		c.editLocks = locks.Edit
 		c.recordLocks = locks.Records
-		c.recordNoteLocks = locks.RecordNotes
-		c.bookNoteLocks = locks.BookNotes
+		c.recordNoteLocks = locks.RecordAnnotations
+		c.bookNoteLocks = locks.BookAnnotations
 		c.held = opened
 	}
 	if len(view) > 0 && !stale {

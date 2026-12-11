@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// wslListener は、WSLプロキシ専用の受け口。頭の行の合い言葉が合った接続だけを、元の相手の番地を RemoteAddr にして渡す
+// wslListener は、WSLプロキシ専用の受け口。頭の行の秘密の文字列が合った接続だけを、元の相手の番地を RemoteAddr にして渡す
 type wslListener struct {
 	ln     net.Listener
 	secret string

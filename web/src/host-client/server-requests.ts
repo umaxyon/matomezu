@@ -1,6 +1,6 @@
 // 常駐への頼みのうち、確かめた世界を読まない物（ServerRequests）と、常駐につながる前の画面コードの打ち込み。
 // ブックのデータを変える頼みは、serverClient の sendWrite・sendWriteBody を通す（データの形が違う常駐につながった間は送らない）。
-// ペアのホストの頼み・更新・読むだけの頼みは、データの形に依らないので直に送る。
+// ペアリングしたホストの頼み・更新・読むだけの頼みは、データの形に依らないので直に送る。
 // 頼みのほかに閉包の口を使うのは 2 つ: checkUpdate は答えの様子を updated で渡し、disableScreenPlugins は無効にできたら窓を読み直す（reloadWindow）
 
 import { fail } from "../core/errors"

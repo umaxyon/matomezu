@@ -73,10 +73,10 @@ type Input struct {
 	Watched map[string][]string `json:"watched,omitempty"`
 	// WatchedRecords は、利用者が直しているレコード（対象の種類の id → レコードの id）。レコードが対象のアクションにも同じ決まりで効く
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
-	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
-	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
-	// WatchedBookNotes は、利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
-	WatchedBookNotes map[string][]string `json:"watchedBookNotes,omitempty"`
+	// WatchedRecordAnnotations は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedRecordAnnotations map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
+	// WatchedBookAnnotations は、利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedBookAnnotations map[string][]string `json:"watchedBookNotes,omitempty"`
 	// Versions は、AI が添えた読んだページの版（ページの id → AI が読んだ版 read と、常駐が持つ今の版 now）。エンジンが、AI のアクションが変えるページと照らす
 	Versions map[string]ReadVersion `json:"versions,omitempty"`
 }
@@ -120,35 +120,35 @@ type ActionNeeds struct {
 // Books は変わった・足したブック、Removed は一覧から無くなったブック、Settings は変わった設定（変わらなければ空）、
 // Annotations はアノテーションが変わったページの id → 新しい並び（空の並びなら全部無くなった）
 type Output struct {
-	OK            bool                        `json:"ok"`
-	Reason        string                      `json:"reason,omitempty"`
-	Permission    string                      `json:"permission,omitempty"`
-	Detail        string                      `json:"detail,omitempty"`
-	Kind          string                      `json:"kind,omitempty"`         // 断りの種類（アクションが添えた名前か、土台の種類。title-taken など）
-	Message       string                      `json:"message,omitempty"`      // アクションが添えた、画面に出す断りの文言の鍵（窓に返すだけで、AI には見せない）
-	SystemFolder  string                      `json:"systemFolder,omitempty"` // 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
-	At            *int                        `json:"at,omitempty"`           // 断られたアクションが何番目か（常駐のログにだけ使う）
-	Result        json.RawMessage             `json:"result,omitempty"`       // 最後のアクションの結果
-	Results       []json.RawMessage           `json:"results,omitempty"`      // アクションごとの結果（バルクの順）
-	Pages         []RowChange                 `json:"pages,omitempty"`        // 変わった・足した・無くなったページ
-	Folders       []RowChange                 `json:"folders,omitempty"`      // 変わった・足した・無くなったフォルダ
-	Created       []string                    `json:"created,omitempty"`      // そのうち新しく足したページ・フォルダの id（世界のどこにも無い id であること）
-	Books         []string                    `json:"books,omitempty"`        // 変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックも）
-	Trashing      []string                    `json:"trashing,omitempty"`     // 新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ）の id
-	Library       json.RawMessage             `json:"library,omitempty"`      // 書庫の履歴に入るアクションが変えたページとフォルダごとの、前と後（{"pages": {id: {"before", "after"}}, "folders": 同じ}。無い側は "none"。画面にそのまま知らせる）
-	ActionRows    json.RawMessage             `json:"actionRows,omitempty"`   // フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後（library と同じ形。画面にそのまま知らせる）
-	FollowOnly    []string                    `json:"followOnly,omitempty"`   // そのうち、アクションが自分では変えなかった物の id（AI 編集チケットの見られていない物に入れない）
-	Settings      json.RawMessage             `json:"settings,omitempty"`
-	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
-	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
-	BookNotes     map[string]json.RawMessage  `json:"bookAnnotations,omitempty"`   // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空の並びなら全部無くなった）
-	Records       []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
-	Counters      map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
-	Notice        string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
-	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"`     // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
-	Payloads      []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
-	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
-	Awaited       []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
+	OK                bool                        `json:"ok"`
+	Reason            string                      `json:"reason,omitempty"`
+	Permission        string                      `json:"permission,omitempty"`
+	Detail            string                      `json:"detail,omitempty"`
+	Kind              string                      `json:"kind,omitempty"`         // 断りの種類（アクションが添えた名前か、土台の種類。title-taken など）
+	Message           string                      `json:"message,omitempty"`      // アクションが添えた、画面に出す断りの文言の鍵（窓に返すだけで、AI には見せない）
+	SystemFolder      string                      `json:"systemFolder,omitempty"` // 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
+	At                *int                        `json:"at,omitempty"`           // 断られたアクションが何番目か（常駐のログにだけ使う）
+	Result            json.RawMessage             `json:"result,omitempty"`       // 最後のアクションの結果
+	Results           []json.RawMessage           `json:"results,omitempty"`      // アクションごとの結果（バルクの順）
+	Pages             []RowChange                 `json:"pages,omitempty"`        // 変わった・足した・無くなったページ
+	Folders           []RowChange                 `json:"folders,omitempty"`      // 変わった・足した・無くなったフォルダ
+	Created           []string                    `json:"created,omitempty"`      // そのうち新しく足したページ・フォルダの id（世界のどこにも無い id であること）
+	Books             []string                    `json:"books,omitempty"`        // 変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックも）
+	Trashing          []string                    `json:"trashing,omitempty"`     // 新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ）の id
+	Library           json.RawMessage             `json:"library,omitempty"`      // 書庫の履歴に入るアクションが変えたページとフォルダごとの、前と後（{"pages": {id: {"before", "after"}}, "folders": 同じ}。無い側は "none"。画面にそのまま知らせる）
+	ActionRows        json.RawMessage             `json:"actionRows,omitempty"`   // フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後（library と同じ形。画面にそのまま知らせる）
+	FollowOnly        []string                    `json:"followOnly,omitempty"`   // そのうち、アクションが自分では変えなかった物の id（AI 編集チケットの見られていない物に入れない）
+	Settings          json.RawMessage             `json:"settings,omitempty"`
+	Annotations       map[string]json.RawMessage  `json:"annotations,omitempty"`
+	RecordAnnotations []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
+	BookAnnotations   map[string]json.RawMessage  `json:"bookAnnotations,omitempty"`   // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空の並びなら全部無くなった）
+	Records           []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
+	Counters          map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
+	Notice            string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+	AIEditTickets     []AIEditTicketChange        `json:"aiEditTickets,omitempty"`     // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
+	Payloads          []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
+	HostMessages      []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
+	Awaited           []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
@@ -166,11 +166,11 @@ type HostMessage struct {
 	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
 	// Briefing が空でなければ、常駐が書き込みのあとに、送り先のワークルームの AI の参加の文の、その部分（BriefingRole か BriefingWork）を本文に続ける
 	Briefing BriefingPart `json:"briefing,omitempty"`
-	// Request が RequestOfActor なら、行った者の頼みを伝える 1 通（常駐は、行った者の頼みを利用者の頼みと見てよいときだけ、利用者の頼みの印を付ける）
+	// Request が RequestOfActor なら、アクターの頼みを伝える 1 通（常駐は、アクターの頼みを利用者の頼みと見てよいときだけ、利用者の頼みの印を付ける）
 	Request string `json:"request,omitempty"`
 }
 
-// RequestOfActor は、常駐メッセージの Request の、行った者の頼みを伝える 1 通の値
+// RequestOfActor は、常駐メッセージの Request の、アクターの頼みを伝える 1 通の値
 const RequestOfActor = "actor"
 
 // Destination は、matomezu ペイロードの送り先: ホスト HostID か、ホストエイリアスが Host のホスト（どちらも空ならこのホスト。Host は常駐が書き込みのときに HostID に引く）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
@@ -190,7 +190,7 @@ type ReceiverDestination struct {
 	On       string `json:"on,omitempty"`
 }
 
-// Payload は、アクションが送る matomezu ペイロード 1 通（送り手は行った者）。ワークルーム宛てなら Text と ReplyReceiver、レシーバー宛てなら ID・Args・Undelivered
+// Payload は、アクションが送る matomezu ペイロード 1 通（送り手はアクター）。ワークルーム宛てなら Text と ReplyReceiver、レシーバー宛てなら ID・Args・Undelivered
 type Payload struct {
 	To            Destination          `json:"to"`
 	Text          string               `json:"text,omitempty"`

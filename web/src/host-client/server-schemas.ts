@@ -223,7 +223,7 @@ export const HostPeersSchema = z.object({
     })
     .optional(),
 }) satisfies z.ZodType<HostPeers>
-// 参加者の会話の今のコンテキストの量と、AI の側の物差し（どちらもトークン。分からなければ常駐が省く）
+// 参加者の会話の今のコンテキストの量と、AI の側の上限（どちらもトークン。分からなければ常駐が省く）
 const CONTEXT_USE = z.object({ used: z.number(), aiScale: z.number().positive() })
 
 // 参加者 1 人の様子（store の ParticipantLive。/api/data の participantLive の値と、participant-live の知らせの中身）。どれも、無い・偽なら持たない

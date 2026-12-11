@@ -87,9 +87,9 @@ export type PerformedIn =
       aiEditTickets?: readonly (AIEditTicketChange | LibraryAIEditTicketChange)[]
       payloads?: readonly SentPayload[] // レコードか書庫が対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
-      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、アクターに関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
-      // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
+      // フォローステップがバックヤードの中で消したページ・フォルダと、名前を変えたブックと、アノテーションを消したページ（常駐は、アクターに関わらず、これが編集ロックに当たれば断る）
       followedRows?: readonly string[]
       // フォローステップがバックヤードの中を変えたときの、アクションが自分で変えたページとフォルダ（応じた分を当てる前。画面の履歴の段と書庫の履歴の段には、これだけを入れる）
       actionChanges?: TableChanges

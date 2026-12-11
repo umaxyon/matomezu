@@ -119,7 +119,7 @@ export interface ActionContext {
   // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
   // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
   setting?(id: string): unknown
-  actor: Actor // 行った者（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
+  actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
   // レコードが対象のアクションが読むだけの、アクションの reads が答えたレコード（種類の id → id → レコード。ほかの対象のアクションには無い）
@@ -178,7 +178,7 @@ export type Delegated<N> =
   | { ok: false; reason: "refused"; declined: Declined }
 
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
-// core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。
+// core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・アクター）と、id の振り方を見る。
 // ノーマライズステップ・認可ステップ・編集ロック・フォローステップはかけない（外のアクションの perform が 1 回かける）。
 // 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけのブック・レコード・番号・届いた 1 通など）を渡さない
 export interface ActionDelegate {
@@ -229,7 +229,7 @@ export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
 }
 
 // リフレッシュリクエスト: 行った AI の会話を、このターンの終わりに空にする頼み。text は、空にしたあとの新しい会話に打つ英語の文。
-// 返せるのは、行う者がワークルームに入っている AI のときだけで、1 つのアクションバルクに 1 つまで。
+// 返せるのは、アクターがワークルームに入っている AI のときだけで、1 つのアクションバルクに 1 つまで。
 // 常駐は、アクションバルクが通ったときだけ行った参加者に覚え、AI のプログラムの部品が訊いたときに渡す（空にできると名乗っていない参加者なら、バルクごと断る）
 export interface RefreshRequest {
   text: string
@@ -302,7 +302,7 @@ type WindowStart = { lang: Lang }
 
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
-// 引数・行う者・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
+// 引数・アクター・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
 type ReadsOfArgs<A> = {
   readsOf(args: A, actor: Actor, on: string | undefined, catalog: CoreCatalog): readonly RecordRead[]
 }["readsOf"]
@@ -362,14 +362,14 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
-  // 画面の窓を開いて常駐につながったときに、その窓の行う者として 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
+  // 画面の窓を開いて常駐につながったときに、その窓のアクターとして 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
   // "runs" なら、印刷プレビューの間のステージからも行える（印刷プレビューの見せ方の設定を変えるアクションなど。無ければ、ブック・ページ・アノテーションが対象なら止める。core/stage.ts の stageBlocks）
   inPrintPreview?: "runs"
   aiDescription: string // AI 向けの説明（英語。MCP の actions で見せる。どう変わるか・何を返すか・断る場合）
   target: T
-  // レコードが対象のアクションが、宛先のほかに読む物を、引数・行う者・宛先のレコードの id・機能台帳から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
+  // レコードが対象のアクションが、宛先のほかに読む物を、引数・アクター・宛先のレコードの id・機能台帳から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
   // 同じ種類の重なりを確かめるときなど）。答えた物だけが ctx.records と ctx.keys に入る。宛先のレコードが指す先（対象の定義の refers）は、書かなくても ctx.record で読める
   reads?: T extends SubjectId ? ReadsOfArgs<A> : never
   // レコードか書庫が対象のアクションが、宛先のほかに変える別の種類（種類の id の並び。others の subject に書けるのはこの種類だけ。引数によらない宣言なので、関数でなく並び）

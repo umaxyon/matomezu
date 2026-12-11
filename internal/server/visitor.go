@@ -82,7 +82,7 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 		case "annotations", "bookAnnotations":
 			v = h.visitorAnnotations(v)
 		case "recordAnnotations":
-			v = h.visitorRecordNotes(v)
+			v = h.visitorRecordAnnotations(v)
 		case "touched":
 			v = h.visitorByID(v)
 		case "settings":
@@ -111,7 +111,7 @@ func hidesFromVisitors(role string) bool {
 // loadVisitorShown は、ビジターの窓に見せない書庫の id と見せるアノテーションの種類を、一番上のフォルダの行と今の機能台帳から決め直す
 // （決められなければ、どのバックヤード・ゴミ箱・読めない物のフォルダの中も、どのアノテーションも見せない。h.mu を持って呼ぶ）
 func (h *Hub) loadVisitorShown() error {
-	h.visitorHidden, h.visitorNotes = nil, map[string]bool{}
+	h.visitorHidden, h.visitorAnnotationKinds = nil, map[string]bool{}
 	rows := []json.RawMessage{}
 	for _, id := range slices.Sorted(maps.Keys(h.folders)) {
 		if f := h.folders[id]; hidesFromVisitors(f.role) {
@@ -127,7 +127,7 @@ func (h *Hub) loadVisitorShown() error {
 		h.visitorHidden[id] = true
 	}
 	for _, a := range shown.Annotations {
-		h.visitorNotes[a] = true
+		h.visitorAnnotationKinds[a] = true
 	}
 	return nil
 }
@@ -276,7 +276,7 @@ func (h *Hub) visitorAnnotations(v any) any {
 		if !h.visitorSees(page) {
 			continue
 		}
-		shown, ok := h.visitorNotesOf(list)
+		shown, ok := h.visitorAnnotationsOf(list)
 		if !ok {
 			return nil
 		}
@@ -285,8 +285,8 @@ func (h *Hub) visitorAnnotations(v any) any {
 	return out
 }
 
-// visitorNotesOf は、1 ページのアノテーションの並び list のうち、ビジターの窓に見せる種類の物（読めなければ ok が false。h.mu を持って呼ぶ）
-func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
+// visitorAnnotationsOf は、1 ページのアノテーションの並び list のうち、ビジターの窓に見せる種類の物（読めなければ ok が false。h.mu を持って呼ぶ）
+func (h *Hub) visitorAnnotationsOf(list json.RawMessage) (json.RawMessage, bool) {
 	var all []json.RawMessage
 	if json.Unmarshal(list, &all) != nil {
 		return nil, false
@@ -296,7 +296,7 @@ func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
 		var head struct {
 			Annotation string `json:"annotation"`
 		}
-		if json.Unmarshal(a, &head) == nil && h.visitorNotes[head.Annotation] {
+		if json.Unmarshal(a, &head) == nil && h.visitorAnnotationKinds[head.Annotation] {
 			shown = append(shown, a)
 		}
 	}
@@ -307,9 +307,9 @@ func (h *Hub) visitorNotesOf(list json.RawMessage) (json.RawMessage, bool) {
 	return out, err == nil
 }
 
-// visitorRecordNotes は、レコードのアノテーションの並び（[]engine.RecordAnnotations）のうち、ビジターの窓に見せる種類のレコードの、見せる種類の物
+// visitorRecordAnnotations は、レコードのアノテーションの並び（[]engine.RecordAnnotations）のうち、ビジターの窓に見せる種類のレコードの、見せる種類の物
 // （ほかの形か読めなければ nil。知らせでは、見せる物が無くなったレコードも空の並びで残す。h.mu を持って呼ぶ）
-func (h *Hub) visitorRecordNotes(v any) any {
+func (h *Hub) visitorRecordAnnotations(v any) any {
 	list, ok := v.([]engine.RecordAnnotations)
 	if !ok {
 		return nil
@@ -319,7 +319,7 @@ func (h *Hub) visitorRecordNotes(v any) any {
 		if !h.kinds[r.Subject].Visitor {
 			continue
 		}
-		shown, ok := h.visitorNotesOf(r.Annotations)
+		shown, ok := h.visitorAnnotationsOf(r.Annotations)
 		if !ok {
 			return nil
 		}
@@ -333,7 +333,7 @@ func (h *Hub) visitorRecordNotes(v any) any {
 func (h *Hub) broadcastAnnotations(page string, list json.RawMessage) {
 	shown, ok := json.RawMessage(nil), h.visitorSees(page)
 	if ok {
-		shown, ok = h.visitorNotesOf(list)
+		shown, ok = h.visitorAnnotationsOf(list)
 	}
 	for cid, c := range h.conns {
 		if _, window := h.clients[cid]; window {
@@ -407,7 +407,7 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorNotesOf), settings)
+	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorAnnotationsOf), settings)
 	if err != nil {
 		return false, err
 	}
