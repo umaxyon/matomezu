@@ -395,20 +395,13 @@ function versionRefusal(
       }
     }
     if (row === REMOVED) continue
-    // バインダ背景の形を変えるときは、文字が変わらなくても版が要る（AI が変えるのは丸ごと入れ替える binder-background-set だけなので、利用者が直している形を黙って消さない）
-    if (binderBackground) {
-      if (!slideChanged(old, next)) continue
-      return {
-        ok: false,
-        reason: "version-needed",
-        detail: `this changes the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`,
-      }
-    }
     if (textChanged(catalog, old, next))
       return {
         ok: false,
         reason: "version-needed",
-        detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
+        detail: binderBackground
+          ? `this changes the text of the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`
+          : `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
       }
     // ページの背景の形の文字を変えるときも版が要る（利用者が書いた字を黙って上書きしない）
     if (backgroundTextChanged(catalog, old, next))
