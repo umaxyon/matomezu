@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { z } from "zod"
 import { problemText } from "../../web/src/core/errors"
 import { type Warning, warning, warningText } from "../../web/src/core/warnings"
-import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { defineWorkspace, STAGE_BASE_SLOTS } from "../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { defineCommand } from "../../web/src/store/commands/def"
@@ -697,4 +697,12 @@ test("ビルトインのウィジェットは、どれも描かれる所に置�
     })
   }).map(w => w.id)
   expect(unplaced).toEqual([])
+})
+
+// place は追加プラグインが置いてほしい所を書く物。ビルトインは既定の UI マッピングに並べる（規約「プラグイン」の「見た目と差し替え」）
+test("ビルトインのウィジェットとコマンドは place を書かない", () => {
+  const widgets = BUILTIN_UI.flatMap(p => (p.ui.widgets ?? []).filter(w => w.place).map(w => w.id))
+  const commands = BUILTIN.flatMap(p => (p.commands ?? []).filter(c => c.place).map(c => c.id))
+  // 落ちたら: place を外し、web/src/plugins/ui.ts の既定の UI マッピングに id を並べる
+  expect([...widgets, ...commands]).toEqual([])
 })
