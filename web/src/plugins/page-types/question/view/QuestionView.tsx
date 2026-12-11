@@ -21,7 +21,7 @@ import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET } from "..
 import { OneLineText } from "../../../base/ui"
 import { kit } from "../kit"
 import { QUESTION_CONTEXT } from "../question"
-import { Asked, type BinderEntry } from "./Asked"
+import { Asked, type QuestionBinder } from "./Asked"
 import { answered, pickAgain } from "./answered"
 import { PAGE_OPEN } from "./ids"
 import { QuestionAsker } from "./QuestionAsker"
@@ -39,7 +39,7 @@ export function QuestionView() {
   return <Question key={page.id} book={book.id} binder={binder} page={page} />
 }
 
-function Question({ book, binder, page }: { book: string; binder: BinderEntry; page: ItemPage }) {
+function Question({ book, binder, page }: { book: string; binder: QuestionBinder; page: ItemPage }) {
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "binder", eq: binder.id }] })
   // 一番あとに開いたシート（サブミットしたシートはクエスチョンと一緒に消えるので、ここには無い）
   const sheet = latestSheet(sheets)
@@ -118,7 +118,7 @@ function Outline({
 }: {
   book: string
   asker: string | undefined // 問うたワークルームの id
-  binder: BinderEntry
+  binder: QuestionBinder
   page: ItemPage
   sheet: AnswerSheet | typeof NO_ANSWER_SHEET
   checking: boolean

@@ -5,7 +5,7 @@ import { type AnswerSheet, consultStage, NO_CONSULT, sheetTakesAnswers } from ".
 import { ActionButton, useSubmitAnswers } from "../../../base/ui"
 import { kit } from "../kit"
 import { answerIn, choicesOf } from "../question"
-import type { BinderEntry } from "./Asked"
+import type { QuestionBinder } from "./Asked"
 import { answered, pickAgain } from "./answered"
 import { ConsultingBand } from "./Consulting"
 import { PAGE_OPEN, SETTLE } from "./ids"
@@ -19,7 +19,7 @@ export function Review({
   back,
 }: {
   book: string
-  binder: BinderEntry
+  binder: QuestionBinder
   sheet: AnswerSheet
   back: () => void
 }) {

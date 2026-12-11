@@ -55,8 +55,7 @@ import styles from "./QuestionView.module.css"
 import { Snippets } from "./Snippets"
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
-// クエスチョン（バインダ）の id と、その中のページ（並びの順）
-export interface BinderEntry {
+export interface QuestionBinder {
   id: string
   pages: readonly ItemPage[]
 }
@@ -72,7 +71,7 @@ export function Asked({
 }: {
   book: string
   asker: string | undefined // 問うたワークルームの id
-  binder: BinderEntry
+  binder: QuestionBinder
   page: ItemPage
   sheet: AnswerSheet | typeof NO_ANSWER_SHEET // 答えているシート（無ければ、まだ問われていない）
   review: () => void
