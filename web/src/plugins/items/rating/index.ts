@@ -3,6 +3,7 @@
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import {
   RATING_DRAFT,
+  RATING_KEY_SCOPE,
   RATING_KEYS,
   RATING_SET,
   RATING_WRITE_CANCEL,
@@ -18,7 +19,7 @@ export const RATING_PLUGIN = defineBuiltin(
     items: [RATING],
     commands: [RATING_SET, RATING_WRITE_START, RATING_WRITE_COMMIT, RATING_WRITE_CANCEL],
     keys: RATING_KEYS,
-    keyScopes: [RATING_WRITE_KEY_SCOPE],
+    keyScopes: [RATING_KEY_SCOPE, RATING_WRITE_KEY_SCOPE],
     pluginStates: [RATING_DRAFT],
   }),
 )
@@ -38,6 +39,7 @@ declare module "../../../core/catalog" {
     "@matomezu/rating:in-place-draft": typeof RATING_DRAFT
   }
   interface KeyScopeTable {
-    "@matomezu/rating:in-place": typeof RATING_WRITE_KEY_SCOPE
+    "@matomezu/rating:rating": typeof RATING_KEY_SCOPE // 星の段階評価に焦点がある間のキー
+    "@matomezu/rating:in-place": typeof RATING_WRITE_KEY_SCOPE // 字をその場で書いている入力Formの中のキー
   }
 }

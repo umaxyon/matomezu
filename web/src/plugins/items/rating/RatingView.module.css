@@ -1,6 +1,7 @@
 /* 星の段階評価。寸法は base の ART_LOOK と同じ値にする（上下の余白 4px・ピクトと字の間 2px・行の高さ 18px）。字はシェイプと同じ */
 .rating {
   position: relative;
+  outline: none;
   box-sizing: border-box;
   width: 100%;
   height: 100%;

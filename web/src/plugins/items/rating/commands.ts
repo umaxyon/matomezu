@@ -1,7 +1,7 @@
 // 星の段階評価のコマンドとキー: 項目を変える（星を押す・星の数のつまみ・バー。どれも紙の item-update）と、字（キャプション）のその場の編集。
 // 書いている字はステージごとのプラグイン状態 RATING_DRAFT に置き（ビューの入力Formが書く）、入力Formが名乗るキーの範囲 RATING_WRITE_KEY_SCOPE の
 // Enter で確定し、Escape で取り消す（焦点が外れたときは base の useInPlaceInput が確定のコマンドを行う）。
-// 書き始めは、字のダブルクリックと、星の段階評価を 1 つだけ選んでいる間の Enter。書き換えが断られたら、トーストで知らせる
+// 書き始めは、字のダブルクリックと、星の段階評価を 1 つだけ選んで焦点がある間の Enter（キーの範囲 RATING_KEY_SCOPE）。書き換えが断られたら、トーストで知らせる
 import type { ActionId, CommandContext, ItemPage } from "../../../plugin-api"
 import { findShape, NO_ITEM } from "../../../plugin-api"
 import { endInPlace, hasOpenedPage, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
@@ -20,6 +20,13 @@ export const RATING_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-pl
 export const RATING_WRITE_KEY_SCOPE = kit.defineKeyScope({
   id: "in-place",
   title: "Star rating caption writing",
+  commandsFrom: "stage",
+})
+
+// 星の段階評価の要素が名乗るキーの範囲（焦点がある間、Enter で字を書き始める）
+export const RATING_KEY_SCOPE = kit.defineKeyScope({
+  id: "rating",
+  title: "Star rating",
   commandsFrom: "stage",
 })
 
@@ -104,7 +111,12 @@ export const RATING_WRITE_CANCEL = kit.defineCommand({
 })
 
 export const RATING_KEYS = [
-  kit.defineKey({ id: "rating-write-start-enter", key: "Enter", command: RATING_WRITE_START.id, scope: "stage" }),
+  kit.defineKey({
+    id: "rating-write-start-enter",
+    key: "Enter",
+    command: RATING_WRITE_START.id,
+    scope: RATING_KEY_SCOPE.id,
+  }),
   kit.defineKey({
     id: "rating-write-commit-enter",
     key: "Enter",
