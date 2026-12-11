@@ -27,23 +27,18 @@ func (h *Hub) touch(id, at string) {
 }
 
 // opened は、窓 c が知らせた見ているもの view に新しく見えたブックの、開いた時刻を残す（h.mu を持って呼ぶ）。
-// コントロールセンターがカレントスクリーンの間、後ろに隠れているブックスクリーンのブック（view の hidden）は見えていないので、開いたとしない。
-// ただし開いているステージエントリ（held）には含める。held はブックもブックの外のページ・バインダも持ち、開いた時刻を残すのはブックだけ
+// 見えているブックスクリーン（view の上の 1 枚と alsoShown）のブックを開いたとする。見えているブックスクリーンが無いときの、後ろに隠れているブックスクリーン（view の hidden）は見えていないので、開いたとしない
 func (h *Hub) opened(c *client, view json.RawMessage) {
-	var v struct {
-		screen
-		Hidden *screen `json:"hidden"`
-	}
+	var v windowView
 	if json.Unmarshal(view, &v) != nil {
 		return
 	}
 	shown := v.entries()
-	held := shown
-	if v.Hidden != nil {
-		held = v.Hidden.entries()
+	for _, s := range v.AlsoShown {
+		shown = append(shown, s.entries()...)
 	}
 	before := c.shown
-	c.shown, c.held = booksOf(shown), entryIDs(held)
+	c.shown = booksOf(shown)
 	for _, id := range c.shown {
 		if slices.Contains(before, id) {
 			continue
@@ -57,14 +52,25 @@ func (h *Hub) opened(c *client, view json.RawMessage) {
 	}
 }
 
+// windowView は、窓が知らせた見ているもののうち、ブックスクリーンの物: 見えているブックスクリーンのうち最近カレントにした 1 枚（上の階層）か、
+// 見えているブックスクリーンが無ければ後ろに隠れている 1 枚（Hidden）と、ほかにも見えているブックスクリーン（AlsoShown）
+type windowView struct {
+	screen
+	Hidden    *screen  `json:"hidden"`
+	AlsoShown []screen `json:"alsoShown"`
+}
+
 // screen は、窓が知らせた見ているもののうち、ブックスクリーン 1 つが開いているステージエントリとステージ（何も開いていなければ Entry は nil）
 type screen struct {
-	Entry  *stageEntry `json:"entry"`
-	Stages []struct {
-		ID    string      `json:"id"`
-		Entry *stageEntry `json:"entry"`
-	} `json:"stages"`
-	CanSplit bool `json:"canSplit"`
+	Entry    *stageEntry     `json:"entry"`
+	Stages   []stageOfScreen `json:"stages"`
+	CanSplit bool            `json:"canSplit"`
+}
+
+// stageOfScreen は、ブックスクリーンのステージ 1 つの id と、開いているステージエントリ
+type stageOfScreen struct {
+	ID    string      `json:"id"`
+	Entry *stageEntry `json:"entry"`
 }
 
 // entries は、そのブックスクリーンが開いているステージエントリ（重ねない）
@@ -89,15 +95,6 @@ func booksOf(entries []stageEntry) []string {
 		if e.Kind == "book" {
 			out = append(out, e.ID)
 		}
-	}
-	return out
-}
-
-// entryIDs は、ステージエントリ entries の id
-func entryIDs(entries []stageEntry) []string {
-	out := make([]string, len(entries))
-	for i, e := range entries {
-		out[i] = e.ID
 	}
 	return out
 }

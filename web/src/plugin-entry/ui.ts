@@ -203,6 +203,8 @@ export {
   Section,
   SelectButton,
   SettingRow,
+  type ShownListRow,
+  ShownRowsList,
   STAGE_BASE_SLOTS,
   Stand,
   type StandAway,

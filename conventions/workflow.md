@@ -6,7 +6,7 @@
 - 「理解を合わせたい」「触らない」と前置きされた問いには、説明だけを返して動かさない
 - 作っている途中で残した細かな保留は、まとめてユーザーに渡す（勝手に決めない）。refactor-review が「聞かずに進めてよい」とした物は除く
 - warning の文は、ユーザーに聞かずに、勧める案で決める
-- プラグイン API には、プラグインの作り手に要りそうな物は出す方に倒す。新しく出すときと、出した物の引数を変えるときは、要るならユーザーに聞かずに行う。出さないと決めたときは、理由を添えてユーザーに聞く。出した名前を変える・消すときは、今までどおり聞く。名前が用語集に無い新しい言葉になるときは「用語提案」のとおりにする
+- プラグイン API には、プラグインの作り手に要りそうな物は出す方に倒す。新しく出すときと、出した物の引数を変えるときは、要るならユーザーに聞かずに行う。出さないと決めたときは、理由を添えてユーザーに聞く。出した名前を変える・消すときは、聞く。名前が用語集に無い新しい言葉になるときは「用語提案」のとおりにする
 
 ## 用語提案
 
@@ -26,11 +26,11 @@
   - 型: `bun run typecheck`
   - lint: `bun run lint`
   - e2e: `bun run e2e`
-- 速さは `bun run e2e:perf` で測る。ユーザーが指示したときだけ流し、全部のテストには入れない
+- 速さは `bun run e2e:perf` で測る。ユーザーが指示したときだけ流す
 - 全部のテストに入れない物（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1` の Go のテスト）は、package.json の命令（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1 bun run test:go -run Xxx` など）で流す。この命令は、テスターが全部のテストを流し終えるまで待ってから流れる（重なると e2e が揺れる）
-- Safari は、Playwright の WebKit で代わりに確かめる（`bun run e2e:webkit`）。Mac で、ユーザーが指示したときだけ流し、全部のテストには入れない。落ちたテストは Mac で仕分け、WSL で確かめられないかもしれない直しは、main に入れる前に Mac でユーザーに伝える
-- Chromium にしか無い道具を使う e2e のテストと、スクリーンショットを比べる e2e のテストには、tag の `@chromium` を付ける。WebKit では流さない（テストが見張る）
-- ループバックの外に出る Go のテスト（本物の mDNS のマルチキャストなど）は、`MATOMEZU_TEST_LAN=1` のときだけ流す。全部のテストには入れない。関わる所を直したときは付けて流す
+- Safari は、Playwright の WebKit で代わりに確かめる（`bun run e2e:webkit`）。Mac で、ユーザーが指示したときだけ流し、全部のテストには入れない。落ちたテストは Mac で仕分け、WSL で確かめられないかもしれない直しは、integration へ入れる前に Mac でユーザーに伝える
+- Chromium にしか無い機能を使う e2e のテストと、スクリーンショットを比べる e2e のテストには、tag の `@chromium` を付ける。WebKit では流さない（テストが見張る）
+- ループバックの外に出る Go のテスト（本物の mDNS のマルチキャストなど）は、`MATOMEZU_TEST_LAN=1` のときだけ流す。関わる所を直したときは付けて流す
 - OS の設定を変えるテスト（本物のファイアウォールの規則を変える・UAC を出すなど）は作らない。作り物を差して確かめる
 - e2e は、画面をホストに通して確かめる
 - e2e のテストは、ほかのテストが残した状態に頼らない。使うブックは、そのテストが用意の口で置く
@@ -46,7 +46,7 @@
 
 ## ビルドと常駐
 
-- ホストのエンジン（`web/src/engine`）か、それが読む物（core・プラグイン・マクロで名前を読む画面の表）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
+- ホストのエンジン（`web/src/engine`）か、それが読む物（「構造とクレート」の「クレート」の表の `engine` の行）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
 - 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、HEAD が動けば（テスターが main を進めた・コミット・切り替え）作り直す。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
 - フォントの版を変えたら `bun scripts/fonts.ts widths` で字の幅の表を作り直す（テストが見張る）
 - アクションを足したら、常駐を作り直すまで（integration に入れば 5301、main に入れば 5300 が作り直す。手元の常駐は起動し直す）、画面からも AI からも使えない
@@ -63,10 +63,10 @@
 - テスターが、自分の取り込みの頼みで全部のテストが落ちたと知らせてきたら、直し方を答える。直すのはテスターで、難しければ直し役（テスターから受けて直すワークルーム）が直す。それでも無理なら担当が直す。そのとき取り込みの頼みは integration に入ったままで、期限も続くので、`--sync` で取り込み、直して同じチケットで頼む。落ちてから 2 時間か、上にほかのチケットの取り込みの頼みが 6 件積まれるまでに直らなければ、テスターが integration でそのチケットの取り込みの頼みを revert する。revert されたら、`--sync` で取り込む（戻された変更は、`--sync` が自分のブランチに戻し直す）。直してから頼み直す
 - ほかのホストの AI と組んで作業するとき、integration へ入れるのは integration を持つホストだけで、そのホストの中は上の項目のとおりにする。どのホストが integration を持つか・ブランチの渡し方・push を誰がするかは、各ホストの管理者が send_message で決め、`.claude/cross-host-merge.md` に書く。integration を持たないホストの AI は、integration へ入れる merge-request.ts を流さず（`git fetch origin integration:integration` のあとの `--sync` は流す）、worktree のブランチにコミットしてそこに書かれたとおりに渡す（渡す前は、次の項目の流す前の確かめと同じ順に確かめる）。どのホストの AI も、merge-request.ts を流す前にこの md を読み、自分のホストが integration を持つかを確かめる。md に自分のホストが無いときは流さず、自分のホストの管理者に聞く
 - merge-request.ts を流す前は、次の順に確かめる。1 変更を全部コミットする 2 `bun scripts/merge-request.ts --sync` で integration の最新を取り込む 3 テストを流す（「テスト」の作業中の決まり。差分がテストの読まない md だけなら省く） 4 conventions-review に見せる。3・4 のあとに直したら、直した分を流し直し、見せ直す
+  - サブエージェント conventions-review（`.claude/agents/conventions-review.md`）で、変更が規約に違反していないかを確かめる。違反があれば直す。見せる物は、merge-request.ts を流す前の integration との差分
+  - 見せる差分が md だけで、規約の md・AGENT.md・CLAUDE.md・`.claude/agents/` の定義のどれも含まないときは、conventions-review を省く
 - 区切りのコミットは頼まれなくてよい。push は頼まれたときだけ（merge-request.ts とテスターが入れた物は除く。ほかのホストの AI と組んでいるときは `.claude/cross-host-merge.md` に従う）。捨てるかもしれない試みの戻る目印はタグ
 - コミットのたびに、フック（`.githooks/pre-commit`）が、ステージした物に format を当ててから lint を流し、誤りがあればコミットを止める。format と lint は自分では流さず、止められたら lint の誤りだけを直す。フックは `git config core.hooksPath .githooks` で入れる（リポジトリに 1 回。全部の worktree に効く）
-- サブエージェント conventions-review（`.claude/agents/conventions-review.md`）で、変更が規約に違反していないかを確かめる。違反があれば直す。見せる物は、merge-request.ts を流す前の integration との差分
-- 見せる差分が md だけで、規約の md・AGENT.md・CLAUDE.md・`.claude/agents/` の定義のどれも含まないときは、conventions-review を省く
 - AGENT.md の「利用者向けマニュアル」のとおりサブエージェント manual-creator（`.claude/agents/manual-creator.md`）が書き足した下書きは、書き足しを終えたらコミットする。返ってきた問いには答えるかユーザーに聞き、使い方の不備はユーザーに伝える
 - メッセージは英語で、何をどう変えたかを書く。Co-Authored-By を付けない
 - `docs/`（`docs/concept.md`・`docs/usecase.md` のほか）・`_old_docs/`・`tmp/` はコミットしない

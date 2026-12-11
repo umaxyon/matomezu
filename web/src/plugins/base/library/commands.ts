@@ -10,8 +10,8 @@ import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { inBackyard, placeOf } from "../../../core/entries"
 import { NO_NAME, namingOf, rowTitle } from "../../../core/entry-titles"
-import type { Folders } from "../../../core/folders"
-import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
+import { type Folders, UNREADABLE_ID } from "../../../core/folders"
+import { inTrash, isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import { LIBRARY_HISTORY } from "../../../core/history"
 import { inSight, referableTarget } from "../../../core/references"
@@ -19,6 +19,7 @@ import type { OpenTo } from "../../../store/actions"
 import {
   type CommandActions,
   enabledHereOf,
+  inVisitorWindow,
   type ScreenCommandContext,
   tryPerformOf,
   unreadableItemsIn,
@@ -61,19 +62,20 @@ import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
 import { choosingIn, runChosen, runShownRowCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
-import { rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
+import { entryOfRow, rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import {
   LIBRARY_CHOOSING,
   LIBRARY_COLUMNS,
   LIBRARY_FOLDER,
   LIBRARY_FOUND_PICKED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
 } from "./state"
 import { systemFolderIdOf } from "./system-folders"
-import { arrivedAt, openedFolderOf, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
+import { arrivedAt, openedFolderOf, shownFolderOf, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
 import { createdIn, isDeskRow, realOf } from "./workdesk-rows"
 
 // 作る物を問うときの名前（名前は問いに渡らない。行う前は許可スコープから出した所で問い、run を呼ばない。作るブックは空のブックで問う。定義と機能台帳の「認可ステップ」）
@@ -132,10 +134,32 @@ type Named = ({ entry: string } | { folder: string } | { at: "tree" } | { at: "f
 
 // フォルダの下に映す物: 作業机と映す行（コマンドは readsSubjects に libraryShownReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
 const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
-  libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders), shownRowsOf(ctx.catalog, ctx.read))
+  libraryShownOf(
+    ctx.catalog,
+    workdesksOf(ctx.catalog, ctx.read, ctx.folders),
+    shownRowsOf(ctx.catalog, ctx.read),
+    inVisitorWindow(ctx),
+  )
 
 const openedIn = (ctx: ScreenCommandContext): string =>
   openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), shownIn(ctx))
+
+// 呼ばれた場所の書庫の画面で、中身の一覧に出しているフォルダ（映す行の一覧を出したままなら、そのシステムフォルダ）
+function contentsIn(ctx: ScreenCommandContext): string {
+  const listed = ctx.pluginState(LIBRARY_LIST_KEPT)
+  return shownFolderOf(
+    ctx.folders,
+    ctx.pluginState(LIBRARY_FOLDER),
+    listed === NO_STATE ? undefined : listed,
+    shownIn(ctx),
+  )
+}
+
+// 検索と、映す行の一覧を出したままにするのをやめる（中身の一覧に、開いているフォルダの中身を出す）
+function stopListing(ctx: ScreenCommandContext, a: CommandActions): void {
+  if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+  if (ctx.pluginState(LIBRARY_LIST_KEPT) !== NO_STATE) a.resetPluginState(LIBRARY_LIST_KEPT)
+}
 
 // 呼ばれた場所の書庫の画面で選んでいる行の id（選んでいなければ undefined）
 function pickedIn(ctx: ScreenCommandContext): string | undefined {
@@ -208,18 +232,36 @@ function shownRowAt(
   return id !== undefined && def !== undefined && folder !== undefined ? { id, folder, def } : undefined
 }
 
+// 扱う行が、実のエントリを指さない映す行なら、shownRowAt と同じ物（指す行は、指す物として開く）
+function plainShownRowAt(ctx: ScreenCommandContext, named?: Named): ReturnType<typeof shownRowAt> {
+  const row = shownRowAt(ctx, named)
+  return row === undefined || entryOfRow(shownIn(ctx).rows, row.id) !== undefined ? undefined : row
+}
+
+// 扱う行が、ゴミ箱か読めない物のフォルダの中の物を指す映す行なら、ツリーで移る先（その物。表に無い物は、読めない物のフォルダ）
+function awayRowAt(ctx: ScreenCommandContext, named?: Named): Pick<TreeRow, "id" | "holder" | "holds"> | undefined {
+  const row = shownRowAt(ctx, named)
+  const entry = row === undefined ? undefined : entryOfRow(shownIn(ctx).rows, row.id)
+  if (entry === undefined) return undefined
+  const place = placeOf(ctx.folders, entry)
+  if (place === undefined) return { id: UNREADABLE_ID, holder: UNREADABLE_ID, holds: true }
+  return inTrash(ctx.folders, entry) ? { id: entry, holder: place.holder.id, holds: false } : undefined
+}
+
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
 function openedRow(ctx: ScreenCommandContext, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
   if (entry === undefined) return undefined
   const shown = shownIn(ctx)
-  const real = realOf(shown.desks, ctx.folders, entry)
+  // 実のエントリを指す映す行は、指す物を開く
+  const id = entryOfRow(shown.rows, entry) ?? entry
+  const real = realOf(shown.desks, ctx.folders, id)
   const kind: RowKind | undefined =
     placeOf(ctx.folders, real)?.ref.kind ??
-    (isDeskRow(entry) ? "folder" : bookOfReference(ctx.folders, entry) ? "reference" : undefined)
+    (isDeskRow(id) ? "folder" : bookOfReference(ctx.folders, id) ? "reference" : undefined)
   if (kind === undefined) return undefined
-  const readable = isDeskRow(entry) || kind === "page" || entry in ctx.folders
-  return { row: { id: entry, kind, readable }, shown }
+  const readable = isDeskRow(id) || kind === "page" || id in ctx.folders
+  return { row: { id, kind, readable }, shown }
 }
 
 // 開く行き先（フォルダは中へ入る。表に行の無い物・ゴミ箱の中の物は開かない）
@@ -330,14 +372,16 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   run: (ctx, a, named: Named | undefined) => {
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
-    const row = shownRowAt(ctx, named)
+    const row = plainShownRowAt(ctx, named)
     // 開くコマンドを名乗らない行は、検索をやめて選ぶ（中身の代わりに出すビューが、選んだ行を読む）
     if (row) {
       if (row.def.open !== undefined) return runShownRowCommand(ctx, a, row.def.open, row.id)
       goTo(ctx, a, { id: row.id, holder: row.folder, holds: false })
-      if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+      stopListing(ctx, a)
       return
     }
+    const away = awayRowAt(ctx, named)
+    if (away) return goTo(ctx, a, away)
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
@@ -345,7 +389,10 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   },
   when: ctx => choosingIn(ctx) === undefined || !ctx.contextMenuOpen,
   accepts: (ctx, named) =>
-    choosingIn(ctx) !== undefined || shownRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
+    choosingIn(ctx) !== undefined ||
+    plainShownRowAt(ctx, named) !== undefined ||
+    awayRowAt(ctx, named) !== undefined ||
+    opening(ctx, named) !== undefined,
 })
 
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
@@ -720,7 +767,7 @@ function goTo(
   if (next.folder !== openedIn(ctx)) a.updatePluginState(LIBRARY_FOLDER, () => next.folder)
   a.updatePluginState(LIBRARY_PICKED, () => (next.picked === undefined ? NO_STATE : next.picked))
   if (next.unfolded !== now) a.updatePluginState(LIBRARY_UNFOLDED, () => next.unfolded)
-  if (row.holds && ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+  if (row.holds) stopListing(ctx, a)
 }
 
 // 呼ばれた場所の書庫の画面のツリー: 出ている行 rows と、今いる行の位置 i（出ていなければ -1）と、中を出しているフォルダ unfolded
@@ -789,7 +836,7 @@ export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   readsSubjects: libraryShownReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
-    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))
+    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), contentsIn(ctx), shownIn(ctx))
     const picked = pickedIn(ctx)
     const i = picked === undefined ? -1 : ids.indexOf(picked)
     const next = i < 0 ? ids[0] : ids[pickedAfter(to, i, ids.length, ctx.pluginState(LIBRARY_COLUMNS))]
