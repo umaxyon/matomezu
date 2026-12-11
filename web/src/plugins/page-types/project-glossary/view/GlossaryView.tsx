@@ -4,6 +4,7 @@
 import { NO_BOOK } from "../../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
+  PROBE_ARG,
   useActions,
   useAllowedOn,
   useBackyardEntry,
@@ -32,7 +33,11 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
   const terms = termsOf(page)
   const banned = bannedOf(page)
   // 書けるか（中身はまだ決まらないので「-」で問う）
-  const termWritable = useAllowedOn(TERM_SET.id, { term: "-", meaning: "", category: "" }, { page: page.id }).ok
+  const termWritable = useAllowedOn(
+    TERM_SET.id,
+    { term: PROBE_ARG, meaning: PROBE_ARG, category: PROBE_ARG },
+    { page: page.id },
+  ).ok
   const bannedWritable = useAllowedOn(BANNED_SET.id, { banned: [] }, { page: page.id }).ok
   const editTerm = termWritable ? (term?: string) => openDialog(TERM_DIALOG.id, { page: page.id, term }) : undefined
   const editBanned = bannedWritable ? () => openDialog(BANNED_DIALOG.id, { page: page.id }) : undefined

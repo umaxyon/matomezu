@@ -10,7 +10,8 @@ import type { PendingMessage } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
-import { isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
@@ -210,6 +211,34 @@ export function useWorkerBook(key: WorkKey): FoundWorkerBook | typeof NO_WORKER_
     }),
   )
   return useMemo(() => (book === NO_WORKER_BOOK ? NO_WORKER_BOOK : { book, pages }), [book, pages])
+}
+
+// ワーカーブックのアンサーシートとアンサー控え（ワーカーブックがまだ無ければ NO_WORKER_BOOK_ASKS）
+export interface WorkerBookAsks {
+  sheets: readonly AnswerSheet[]
+  receipts: readonly AnswerReceipt[]
+}
+const NO_WORKER_BOOK_ASKS: WorkerBookAsks = { sheets: [], receipts: [] }
+
+// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない
+export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
+  const found = useWorkerBook(key)
+  const sheets = useMatomezuState(s => s.records[ANSWER_SHEET.id])
+  const receipts = useMatomezuState(s => s.records[ANSWER_RECEIPT.id])
+  return useMemo(() => {
+    if (found === NO_WORKER_BOOK) return NO_WORKER_BOOK_ASKS
+    const book = found.book
+    return {
+      sheets: Object.values(sheets ?? {}).flatMap(r => {
+        const parsed = ANSWER_SHEET.record.safeParse(r)
+        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+      }),
+      receipts: Object.values(receipts ?? {}).flatMap(r => {
+        const parsed = ANSWER_RECEIPT.record.safeParse(r)
+        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+      }),
+    }
+  }, [found, sheets, receipts])
 }
 
 // 管理者のブックの id（まだ無ければ NO_ADMIN_BOOK）。管理者を置いていなくても在る
