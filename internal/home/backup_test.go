@@ -21,7 +21,7 @@ func TestBackupSettings(t *testing.T) {
 	}
 	r1, _ := h.ReadRestored()
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	if err := h.MarkRestored(at); err != nil {
+	if err := h.MarkRestored(at, ""); err != nil {
 		t.Fatal(err)
 	}
 	r2, _ := h.ReadRestored()

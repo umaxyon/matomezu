@@ -92,9 +92,10 @@ func (h *Home) BackupsDir() string {
 // Restored は、データを最後に入れ替えた印 Mark と、入れ替えたデータの時点 At（バックアップを取った時刻。分からなければゼロ）と、
 // 立て直した常駐が参加中の AI にそれを知らせたか Told
 type Restored struct {
-	Mark string    `json:"mark"`
-	At   time.Time `json:"at"`
-	Told bool      `json:"told,omitempty"`
+	Mark   string    `json:"mark"`
+	At     time.Time `json:"at"`
+	Before string    `json:"before,omitempty"` // リストアの前のデータのバックアップのパス（前のデータが無かったなら空）
+	Told   bool      `json:"told,omitempty"`
 }
 
 // ReadRestored は、データを最後に入れ替えた印（入れ替えたことが無ければ空）
@@ -113,13 +114,14 @@ func (h *Home) ReadRestored() (Restored, error) {
 	return r, nil
 }
 
-// MarkRestored は、データを時点 at のデータに入れ替えたあとに、新しい印を書く（立った常駐が、窓に読み込み直させ、AI に知らせる）
-func (h *Home) MarkRestored(at time.Time) error {
+// MarkRestored は、データを時点 at のデータに入れ替えたあとに、新しい印を書く（立った常駐が、窓に読み込み直させ、AI に知らせる）。
+// before は、リストアの前のデータのバックアップのパス（立った常駐が、リストアしたデータに無い参加者を見つけるのに読む）
+func (h *Home) MarkRestored(at time.Time, before string) error {
 	b := make([]byte, 8)
 	if _, err := rand.Read(b); err != nil {
 		return err
 	}
-	return h.writeRestored(Restored{Mark: hex.EncodeToString(b), At: at})
+	return h.writeRestored(Restored{Mark: hex.EncodeToString(b), At: at, Before: before})
 }
 
 // RestoredTold は、立て直した常駐が、入れ替えたことを参加中の AI に知らせたと覚える

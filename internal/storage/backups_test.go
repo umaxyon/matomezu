@@ -107,7 +107,7 @@ func TestRestore(t *testing.T) {
 	if err != nil || top < 2 {
 		t.Fatalf("max version before restore = %d, %v", top, err)
 	}
-	if err := RestoreData(data, dst, filepath.Join(dst, e.Name), t0.Add(time.Hour)); err != nil {
+	if _, err := RestoreData(data, dst, filepath.Join(dst, e.Name), t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// 戻した物の版は、前のデータのどの版よりも大きい（前に答えた版の番号が、戻した中身に付かない）
@@ -130,7 +130,7 @@ func TestRestore(t *testing.T) {
 	binary.BigEndian.PutUint32(b[60:64], uint32(DataVersion()+1))
 	os.WriteFile(newer, b, 0o600)
 	es, _ = ListBackups(dst)
-	if err := RestoreData(data, dst, filepath.Join(dst, es[0].Name), t0.Add(3*time.Hour)); !errors.Is(err, ErrNewerForm) {
+	if _, err := RestoreData(data, dst, filepath.Join(dst, es[0].Name), t0.Add(3*time.Hour)); !errors.Is(err, ErrNewerForm) {
 		t.Fatalf("restored a newer form: %v", err)
 	}
 }

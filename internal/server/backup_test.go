@@ -115,3 +115,35 @@ func TestTellRestoredTellsTheJoinedAIs(t *testing.T) {
 		t.Fatalf("queue = %+v", q)
 	}
 }
+
+// リストアの前に参加していて、リストアしたデータに無い AI は、外れた参加者として記録し、その会話に 1 度だけリストアのことを伝える。
+// リストアしたデータにも居る AI は記録しない
+func TestNoteRestoredDeparturesTellsTheAIsTheDataDoesNotHave(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	id := joinedAI(t, s)[aiwire.ParticipantHeader]
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	if err := h.NoteRestoredDepartures(h.store, at); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	if i := h.departureOfParticipantHeld(id); i >= 0 {
+		h.mu.Unlock()
+		t.Fatalf("an AI the restored data has is noted: %+v", h.departures[i])
+	}
+	// リストアしたデータに参加者のレコードが無い
+	delete(h.recordTables[h.roles["participants"]], id)
+	h.mu.Unlock()
+	if err := h.NoteRestoredDepartures(h.store, at); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	text := h.tellDepartureHeld(h.departureOfParticipantHeld(id))
+	if !strings.Contains(text, "restored matomezu's data to the backup taken at 2026-12-01T09:00:00.000Z") || !strings.Contains(text, "not-joined") {
+		t.Fatalf("text = %q", text)
+	}
+	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id)); again != "" {
+		t.Fatalf("told twice: %q", again)
+	}
+}
