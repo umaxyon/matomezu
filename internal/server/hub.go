@@ -156,12 +156,12 @@ type Hub struct {
 	wakeAct           string                                // 今配っている知らせを出したアクションバルクの番号（perform.go が配る間だけ。行列に入れる知らせに付ける。watch.go）
 	wakeLineSeq       int64                                 // 起こす知らせの通り道の番号の最後（watch.go）
 	wakeAbsent        map[string]map[int64]bool             // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
-	wakeShown         map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
+	wakeShown         map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch_lines.go の wakeStateLocked）
 	wakeLostAt        map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
 	waitingShown      map[string]int                        // 参加者の id → 窓に知らせた、未配達のメッセージ（AI 未達）の数（0 は持たない。waiting_wakes.go）
 	programsKept      json.RawMessage                       // 置き場所に書いた、AI のプログラムの後の会話の残す形（wake_kept.go）
 	wakesKept         json.RawMessage                       // 置き場所に書いた、起こす知らせの行列の残す形（変わったときだけ書く。wake_kept.go）
-	lentWakes         []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
+	lentWakes         []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch_lent.go の WokenBy が照らす）
 	seenEnvelopes     recent[struct{}]                      // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
 	sentAway          recent[sentAway]                      // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
 	replies           recentKept[replyWait]                 // 返事を待つ AI 宛ての封筒の id → 返事を受けるレシーバーと受けた参加者（repliesMax 件まで。receiver.go。置き場所に残す。resident_kept.go）
@@ -466,20 +466,6 @@ func (h *Hub) Book(id string) *Book {
 func (h *Hub) AISettings() (json.RawMessage, error) {
 	settings, _ := h.Data()
 	return h.engine.AISettings(settings)
-}
-
-// AIPageOutline は、ブック book（ブックの外のページなら空）のページの、AI の read_page の目次: ページの items を、物ごとの id・item・size にした物（engine.AIPageOutline）
-func (h *Hub) AIPageOutline(page json.RawMessage, book string) (json.RawMessage, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.engine.AIPageOutline(page, h.pageWhereHeld(book))
-}
-
-// AIItem は、ブック book（ブックの外のページなら空）のページの中の、id の物とその物と子の形の id の全部（engine.AIItem。ビューが描く物の 1 つも）
-func (h *Hub) AIItem(page json.RawMessage, id, book string) (json.RawMessage, []string, bool, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.engine.AIItem(page, id, h.pageWhereHeld(book))
 }
 
 // AICatalog は MCP 公開ツールの actions が返す物。ids が無ければ一覧の版と目次（今の warning を添える）、あれば ids の物の全文（engine.AICatalogIndex・AICatalogEntries）

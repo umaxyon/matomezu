@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
@@ -26,25 +25,21 @@ type runCmd struct {
 // Run は、AI のプログラムを疑似端末の中で起動し、終わったらその終わりの値で終える。
 // 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる
 func (c runCmd) Run() error {
-	var args, watch, clears []string
-	var notice func(body string) ptyrun.Event
-	switch c.Program {
-	case "codex":
-		args, watch, clears = codexprogram.RunCommand(c.Args), codexprogram.WatchArgs, codexprogram.ClearCommands
-		notice = func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) }
-	default:
+	client, ok := aiClientOfProgram(c.Program)
+	if !ok || client.run == nil {
 		return fmt.Errorf("matomezu run does not know %q", c.Program)
 	}
+	run := client.run
 	dir, err := home.RunDir()
 	if err != nil {
 		return err
 	}
-	w := &runWatch{args: watch}
-	code, err := ptyrun.Run(args, dir, ptyrun.Options{
-		Clears:  clears,
+	w := &runWatch{args: run.watch}
+	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
+		Clears:  run.clears,
 		Watches: true,
 		Noted:   func(_ ptyrun.Event, _, host string) { w.start(host) },
-		Notice:  notice,
+		Notice:  run.notice,
 	})
 	w.stop()
 	if err != nil {
@@ -52,6 +47,15 @@ func (c runCmd) Run() error {
 	}
 	os.Exit(code)
 	return nil
+}
+
+// ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
+// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、中のフックの知らせの読み方（notice）
+type ptyProgram struct {
+	command func(args []string) []string
+	watch   []string
+	clears  []string
+	notice  func(body string) ptyrun.Event
 }
 
 // runWatch は、matomezu run が立てる、中の AI のプログラムの起こす知らせの watch。

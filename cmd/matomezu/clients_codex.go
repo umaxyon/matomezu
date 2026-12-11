@@ -4,6 +4,9 @@ package main
 
 import (
 	"bytes"
+	"context"
+	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
 	"strings"
@@ -164,12 +167,12 @@ func (codexContextUseCmd) Run() error {
 }
 
 // codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と物差しを読む（codexprogram の context.go）
-func codexContextUse(hook hookInput) (contextUse, bool) {
+func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 	u := codexprogram.ReadContextUse(hook.TranscriptPath)
 	if u == codexprogram.NoContextUse {
-		return contextUse{}, false
+		return aiwire.ContextUse{}, false
 	}
-	return contextUse{Used: u.Used, AIScale: u.AIScale}, true
+	return aiwire.ContextUse{Used: u.Used, AIScale: u.AIScale}, true
 }
 
 type codexPromptCmd struct{}
@@ -196,4 +199,27 @@ func (codexModelCmd) Run() error {
 	hookModel(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil
+}
+
+// codexRun は、matomezu run codex の事情
+var codexRun = &ptyProgram{
+	command: codexprogram.RunCommand,
+	watch:   codexprogram.WatchArgs,
+	clears:  codexprogram.ClearCommands,
+	notice:  func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
+}
+
+type deliverCodexCmd struct{}
+
+// Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
+// （打てないあいだは失敗と答え、常駐が間を置いて渡し直す）。でなければ共有の常駐（app-server）に渡す
+func (deliverCodexCmd) Run() error {
+	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+		if socket := runSocket(); socket != "" {
+			got, err := ptyrun.Type(ctx, socket, session, text)
+			return got == ptyrun.Delivered, got == ptyrun.Absent, err
+		}
+		got, err := codexdeliver.Deliver(ctx, codexdeliver.SocketPath(os.Getenv("CODEX_HOME")), session, text, version)
+		return got == codexdeliver.Delivered, got == codexdeliver.Absent, err
+	})
 }

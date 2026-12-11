@@ -1,29 +1,25 @@
 package main
 
-// AI のプログラム（claude・codex・opencode）を探す。claude が PATH に無ければ、Claude Desktop が Code タブのために置いた CLI を使う
+// AI のプログラムを探す。PATH に無ければ、その AI のプログラムのデスクトップアプリが置いた CLI を使う（aiClients の desktop）
 
 import (
-	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
-
-	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
-// errNoClaude は、PATH にも Desktop の置き場にも claude が無いときの断り
-var errNoClaude = errors.New(claudeprogram.NotFoundMessage)
-
-// findProgram は、AI のプログラム name の実行ファイルを探す
+// findProgram は、AI のプログラム name の実行ファイルを探す（PATH に無ければ、その AI のプログラムのデスクトップアプリが置いた CLI。aiClients の desktop）
 func findProgram(name string) (string, error) {
-	return programFinder{lookPath: exec.LookPath, desktopRoots: desktopRoots(), exe: claudeprogram.Exe(runtime.GOOS)}.find(name)
+	return programFinder{lookPath: exec.LookPath, desktop: desktopFinders()}.find(name)
 }
 
-// fromDesktop は、実行ファイル path が Desktop の置き場の CLI か
-func fromDesktop(path string) bool {
-	for _, root := range desktopRoots() {
+// fromDesktop は、実行ファイル path が、AI のプログラム program のデスクトップアプリの置き場の CLI か
+func fromDesktop(program, path string) bool {
+	c, ok := aiClientOfProgram(program)
+	if !ok || c.desktop == nil {
+		return false
+	}
+	for _, root := range c.desktop.roots() {
 		if rel, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(rel, "..") {
 			return true
 		}
@@ -31,31 +27,32 @@ func fromDesktop(path string) bool {
 	return false
 }
 
-func desktopRoots() []string {
-	home, _ := os.UserHomeDir()
-	return claudeprogram.DesktopRoots(runtime.GOOS, home, os.Getenv("APPDATA"), os.Getenv("LOCALAPPDATA"))
+// desktopFinders は、AI のプログラムのコマンドの名前 → そのデスクトップアプリの置き場の CLI を探す物（aiClients の desktop を持つ物）
+func desktopFinders() map[string]func() (string, error) {
+	out := map[string]func() (string, error){}
+	for _, c := range aiClients {
+		if c.desktop != nil {
+			d := c.desktop
+			out[c.command()] = func() (string, error) { return d.find(d.roots()) }
+		}
+	}
+	return out
 }
 
 // programFinder は、探すのに使う OS への口（テストで差し替える）
 type programFinder struct {
-	lookPath     func(string) (string, error)
-	desktopRoots []string
-	exe          string
+	lookPath func(string) (string, error)
+	// desktop は、コマンドの名前 → PATH に無いときに、デスクトップアプリの置き場の CLI を探す物（無い名前は探さない）
+	desktop map[string]func() (string, error)
 }
 
 func (f programFinder) find(name string) (string, error) {
 	p, err := f.lookPath(name)
-	if err == nil || name != "claude" {
-		return p, err
+	if err == nil {
+		return p, nil
 	}
-	var newest claudeprogram.DesktopCLI
-	for _, c := range claudeprogram.DesktopCLIs(f.desktopRoots, f.exe) {
-		if newest.Path == "" || versionLess(newest.Version, c.Version) {
-			newest = c
-		}
+	if desktop, ok := f.desktop[name]; ok {
+		return desktop()
 	}
-	if newest.Path == "" {
-		return "", errNoClaude
-	}
-	return newest.Path, nil
+	return p, err
 }

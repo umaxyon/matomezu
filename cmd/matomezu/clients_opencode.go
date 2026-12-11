@@ -4,6 +4,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
 	"os"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
@@ -66,4 +68,14 @@ type opencodeModelCmd struct{}
 func (opencodeModelCmd) Run() error {
 	hookModel(stdinHook())
 	return nil
+}
+
+type deliverOpencodeCmd struct{}
+
+// Run は、標準入力の本文を、MATOMEZU_SESSION の opencode の会話に渡す
+func (deliverOpencodeCmd) Run() error {
+	return deliverWith("opencode deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+		got, err := opencodedeliver.Deliver(ctx, opencodedeliver.ServicePath(os.Getenv("XDG_STATE_HOME")), session, text)
+		return got == opencodedeliver.Delivered, got == opencodedeliver.Absent, err
+	})
 }
