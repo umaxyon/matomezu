@@ -1,6 +1,7 @@
 // 図面のページのタイプ: ページを持ち、ページごとに紙を置き、紙の上にアイテム（形と、形どうしを結ぶ線）を置く。見た目（テーマと紙の色）は base の設定の項目で変えられる
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { SYSTEM_EXAMPLE, USECASE_EXAMPLE } from "./examples"
+import { CLASS_EXAMPLE, ER_EXAMPLE } from "./examples-class-er"
 import { kit } from "./kit"
 
 // ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・クラスの箱とテーブルの箱・シェイプ・星の段階評価（形・クラスとテーブルの箱・シェイプ・星の段階評価はシェイプパネルに並ぶ）、線
@@ -57,7 +58,7 @@ export const DRAWING = kit.definePageType({
   id: "drawing",
   version: 1,
   title: "Drawing",
-  examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE],
+  examples: [SYSTEM_EXAMPLE, USECASE_EXAMPLE, CLASS_EXAMPLE, ER_EXAMPLE],
   duplicatesPages: true, // 中の id を指す項目は、線の両端と接点パート（写しが付け替える。つなぐものの idProps）と、survivesRenewedIds: false の形（その形のあるページは複製を断る）だけ
   grouping: "none",
   grow: { choices: ["right-down", "right", "down", "all"] }, // 可変ページの増やす向き（base の拡張ポイント）
