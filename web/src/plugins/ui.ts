@@ -6,6 +6,7 @@ import { EMOJI_UI } from "./emoji/ui"
 import { FAVORITES_UI } from "./favorites/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
+import { CLASS_ER_UI } from "./items/class-er/ui"
 import { LINE_UI } from "./items/line/ui"
 import { LIST_UI } from "./items/list/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
@@ -36,6 +37,7 @@ export const BUILTIN_UI = [
   BOX_UI,
   LIST_UI,
   LINE_UI,
+  CLASS_ER_UI,
   SHAPE_UI,
   ART_UI,
   SCRAP_BOX_UI,
@@ -381,6 +383,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-delete",
     ],
     "@matomezu/list:row-context": ["@matomezu/list:list-edit-row", "-", "@matomezu/list:list-delete-row"],
+    "@matomezu/class-er:row-context": ["@matomezu/class-er:box-edit-row", "-", "@matomezu/class-er:box-delete-row"],
     "@matomezu/data:sheet-row-context": [
       "@matomezu/data:sheet-row-add-above",
       "@matomezu/data:sheet-row-add-below",

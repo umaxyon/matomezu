@@ -1,0 +1,126 @@
+/* クラスの箱とテーブルの箱: 寸法は size.ts の BOX_LOOK と同じ値にする。色は箱の種類のテーマキーを --er-* に写して描く */
+.box[data-kind="class"] {
+  --er-fill: var(--class-fill);
+  --er-text: var(--class-text);
+  --er-line: var(--class-line);
+}
+.box[data-kind="table"] {
+  --er-fill: var(--table-fill);
+  --er-text: var(--table-text);
+  --er-line: var(--table-line);
+}
+.box {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--er-line);
+  background: var(--er-fill);
+  color: var(--er-text);
+  font-family: "Noto Sans JP", sans-serif;
+  letter-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+/* 見出し（ステレオタイプと名前）。簡略表示でも高さは変えず、名前を真ん中に置く */
+.head {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 8px;
+  text-align: center;
+}
+.stereotype {
+  font-size: 11px;
+  line-height: 14px;
+}
+.name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.abstract {
+  font-style: italic;
+}
+/* 行の区画: 上に 1px の区切り線、上下の余白 4px（高さは区切り線を含めてビューが書く） */
+.section {
+  flex: none;
+  position: relative;
+  box-sizing: border-box;
+  border-top: 1px solid var(--er-line);
+  padding: 4px 0;
+  margin: 0;
+  list-style: none;
+}
+.row {
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.row:hover {
+  background: color-mix(in srgb, var(--er-line) 12%, transparent);
+}
+.static {
+  text-decoration: underline;
+}
+/* テーブルの列: キー・名前・型を左からそろえる */
+.column {
+  display: flex;
+  gap: 8px;
+}
+.key {
+  flex: none;
+  font-weight: 700;
+}
+.columnName {
+  flex: none;
+}
+.type {
+  flex: none;
+  opacity: 0.8;
+}
+/* 区画の右下に出す、行を足す「＋」（箱を選んでいるときに出す） */
+.add {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  opacity: 0;
+}
+.section:hover .add {
+  opacity: 0.7;
+}
+/* 行のドラッグ: つかんだ行はポインタに付いて動き（ほかの行より手前）、落とす所に光る線を出す */
+.row[data-carried] {
+  position: relative;
+  z-index: 2;
+  background: color-mix(in srgb, var(--er-fill) 85%, transparent);
+  outline: 1px solid var(--theme-accent);
+  pointer-events: none;
+}
+.dropBar {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: var(--theme-accent);
+  pointer-events: none;
+}
