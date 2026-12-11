@@ -20,11 +20,10 @@ import { TEXT_LOOK } from "../../base"
 import {
   ActionButton,
   CaptionField,
-  ColorPicker,
+  ColorRow,
   Dialog,
   Form,
-  NO_COLOR,
-  NO_SWATCHES,
+  NumberInput,
   Problem,
   rowClass,
   Switch,
@@ -138,7 +137,6 @@ function ShapeDialog({
   // 字の大きさ: 打っている間は文字で持ち、数として読めて範囲の中なら size に取る。外へ出たら取った数に戻す。
   // 書くのは、もとから書いてあるか、既定の大きさから変えたときだけ
   const [size, setSize] = useState(start.captionSize ?? TEXT_LOOK.caption.size)
-  const [sizeText, setSizeText] = useState(String(size))
   const writesSize = sized && (start.captionSize !== undefined || size !== TEXT_LOOK.caption.size)
   const sizeId = useId()
   // 色の見本: ページのテーマの代表色と塗り
@@ -176,18 +174,7 @@ function ShapeDialog({
         }}
       >
         <CaptionField text={head} onChange={setHead} alignable={!sized} />
-        {swatches !== NO_SWATCHES && (
-          <div className={rowClass}>
-            <span>{t("Color")}</span>
-            <ColorPicker
-              label={t("Color")}
-              value={color ?? NO_COLOR}
-              palette={swatches.palette}
-              none={swatches.none}
-              onChange={c => setColor(c === NO_COLOR ? undefined : c)}
-            />
-          </div>
-        )}
+        <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
         {turned !== undefined && (
           <div className={rowClass}>
             <span>{t("Rotate 90°")}</span>
@@ -197,19 +184,14 @@ function ShapeDialog({
         {sized && (
           <div className={rowClass}>
             <label htmlFor={sizeId}>{t("Caption size")}</label>
-            <input
+            <NumberInput
               id={sizeId}
-              type="number"
               min={CAPTION_SIZE.min}
               max={CAPTION_SIZE.max}
               step={1}
-              value={sizeText}
-              onChange={e => {
-                setSizeText(e.target.value)
-                const n = Number(e.target.value)
-                if (e.target.value.trim() !== "" && n >= CAPTION_SIZE.min && n <= CAPTION_SIZE.max) setSize(n)
-              }}
-              onBlur={() => setSizeText(String(size))}
+              value={size}
+              accepts={n => n >= CAPTION_SIZE.min && n <= CAPTION_SIZE.max}
+              onTyped={setSize}
             />
           </div>
         )}

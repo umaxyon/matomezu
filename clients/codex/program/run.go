@@ -10,7 +10,7 @@ import (
 
 // RunCommand は、Codex を起動する実行ファイルと引数（args は利用者が続けて書いた Codex の引数。そのまま渡す）。
 // 共有の常駐（app-server の daemon）を通すと、フックと MCP がその常駐の子になり、疑似端末の中で動いていると分からないので、--no-daemon を足す。
-// 許可の画面にはフックが来ないことがある（MCP の道具の許可など）ので、端末の知らせ（NoticeEvent）で知る。そのため知らせを、
+// 許可の画面にはフックが来ないことがある（MCP 公開ツールの許可など）ので、端末の知らせ（NoticeEvent）で知る。そのため知らせを、
 // フォーカスによらず OSC 9 で書かせる（matomezu run が、フォーカスが外れているときだけ利用者の端末に書く）。利用者が同じ設定を -c で書いていれば足さない
 func RunCommand(args []string) []string {
 	cmd := []string{"codex"}

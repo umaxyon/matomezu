@@ -176,7 +176,7 @@ func waitClosed(t *testing.T, port int) {
 	t.Fatal("the WSL proxy still listens")
 }
 
-// 頭の行の無い接続と合い言葉の違う接続は、受け口が渡さない
+// 頭の行の無い接続と秘密の文字列の違う接続は、受け口が渡さない
 func TestWSLListenerRefuses(t *testing.T) {
 	raw, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -299,7 +299,7 @@ func sentLine(t *testing.T, sent chan string) string {
 	}
 }
 
-// 最初の行は版と mDNS の有無だけ。待ち始める頼みに、ポート・合い言葉・受け口の番地・名乗る中身を載せる。
+// 最初の行は版と mDNS の有無だけ。待ち始める頼みに、ポート・秘密の文字列・受け口の番地・名乗る中身を載せる。
 // 待つあいだに見つけたホストは Found に寿命つきで入り、「いなくなる」で消え、やめると全部消える。名乗りの替えと問いは行で WSLプロキシへ送る。
 // 前の待ち始める頼みへの答えは捨てる
 func TestWSLProxySightings(t *testing.T) {

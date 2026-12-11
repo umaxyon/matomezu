@@ -12,9 +12,9 @@ import { shownOf } from "../mail/shown"
 import type { MailActionsProps } from "../mail/slots"
 import { mailboxOf } from "../mail/subject"
 import { PENDING_MESSAGE_DIALOG } from "../participant/dialogs"
-import { userWaitReadsOf, userWaitsIn } from "../stall"
+import { type UserWait, userWaitReadsOf, userWaitsIn } from "../stall/stall"
 import { OneLineText } from "../text/OneLineText"
-import { type UserWait, waitNudgeMailOf } from "./mail"
+import { waitNudgeMailOf } from "./mail"
 import styles from "./WaitNudge.module.css"
 
 export function WaitNudgeActions({ mail }: MailActionsProps) {

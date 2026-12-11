@@ -497,7 +497,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   ptyrun: [],
 }
 
-test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使う道具の入口（cmd/<道具の名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。道具・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
+test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
   const tops = readdirSync(ROOT, { withFileTypes: true })
     .filter(e => e.isDirectory() && !e.name.startsWith(".") && !["node_modules", "internal"].includes(e.name))
     .map(e => e.name)
@@ -596,13 +596,13 @@ test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は�
   expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
 })
 
-// 行えるかの問いと行う所は、窓の行う者（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、行う者を決める所と、利用者だけが行う所に限る
-test("行う者を利用者と決め打つ USER を読むのは、行う者を決める所と利用者だけが行う所だけ", () => {
+// 行えるかの問いと行う所は、窓のアクター（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、アクターを決める所と、利用者だけが行う所に限る
+test("アクターを利用者と決め打つ USER を読むのは、アクターを決める所と利用者だけが行う所だけ", () => {
   const allowed = [
     "core/actor.ts", // 定義
     "core/workspace.ts", // その場の編集を終えるか（その場の編集は利用者の窓だけが始める）
-    "main.tsx", // 窓の行う者を、画面 cookie の役から決める
-    "store/store.ts", // インスタンスを作るときに、行う者を渡されなければ利用者にする
+    "main.tsx", // 窓のアクターを、画面 cookie の役から決める
+    "store/store.ts", // インスタンスを作るときに、アクターを渡されなければ利用者にする
     "plugins/base/mail/proposal.ts", // 変更提案郵便を受ける利用者のアクションの中で、提案を当てる
   ]
   const readers = sources

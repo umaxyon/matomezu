@@ -668,7 +668,7 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
   // 空室へは付けも送り直しもしない（送り先のワークルームに参加中の AI がいなければ）
   const room = send?.action === NOTE_ADD.id ? send.args.workroom : (note?.props as NoteProps | undefined)?.workroom
   if (room !== undefined && !occupied(ctx, room)) return null
-  return send ? { ...send, steps: noteStepsOf(on, screenRecord, send.action, send.args) } : null
+  return send ? { send, steps: noteStepsOf(on, screenRecord, send.action, send.args) } : null
 }
 // ワークルーム workroom に参加中の AI がいるか（送るコマンドが参加者を読む）
 const occupied = (ctx: ScreenCommandContext, workroom: string) =>
@@ -687,7 +687,7 @@ const noteSubjects = (catalog: CoreCatalog): readonly string[] =>
 function sent(
   ctx: ScreenCommandContext,
   a: CommandActions,
-  send: NonNullable<ReturnType<typeof sendIn>>,
+  send: NonNullable<ReturnType<typeof noteSendOf>>,
   done: { ok: boolean },
 ) {
   if (!done.ok) {
@@ -726,30 +726,26 @@ export const NOTE_SEND = kit.defineCommand(
     performs: [NOTE_ADD.id, NOTE_UPDATE.id, SCREEN_RECORD_ADD.id],
     readsSubjects: catalog => [...noteSubjects(catalog), PARTICIPANT.id],
     run: (ctx, a) => {
-      const send = sendOnStage(ctx)
-      if (send) sent(ctx, a, send, runSteps(a, send.steps))
+      const plan = sendOnStage(ctx)
+      if (plan) sent(ctx, a, plan.send, runSteps(a, plan.steps))
     },
     when: ctx => sendOnStage(ctx) !== null,
   },
   {
     run: (ctx, a) => {
-      const send = sendOnScreen(ctx)
-      if (send) sent(ctx, a, send, runSteps(a, send.steps))
+      const plan = sendOnScreen(ctx)
+      if (plan) sent(ctx, a, plan.send, runSteps(a, plan.steps))
     },
     when: ctx => sendOnScreen(ctx) !== null,
     // 送る先のレコードかブックで問う（スクリーンで送れるのはレコード・ブック・画面の伝言だけ。画面レコードがまだ無ければ問わず、送るときに並び全体を確かめる）
     performsWith: ctx => {
-      const send = sendOnScreen(ctx)
+      const plan = sendOnScreen(ctx)
       const stand = ctx.pluginState(NOTE_STAND)
-      if (!send || stand === NO_STATE || (!isRecordOn(stand.on) && !isScreenOn(stand.on) && !isBookOn(stand.on)))
+      if (!plan || stand === NO_STATE || (!isRecordOn(stand.on) && !isScreenOn(stand.on) && !isBookOn(stand.on)))
         return []
       const on = isScreenOn(stand.on) ? screenRecordOnOf(ctx, stand.on) : stand.on
       if (on === undefined) return []
-      return [
-        send.action === NOTE_ADD.id
-          ? { action: send.action, args: send.args, on }
-          : { action: send.action, args: send.args, on },
-      ]
+      return [{ ...plan.send, on }]
     },
   },
 )

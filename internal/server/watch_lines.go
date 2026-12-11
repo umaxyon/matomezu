@@ -13,14 +13,14 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// wakeLine は、AI のプログラム 1 つの、起こす知らせの通り道。行列に入った合図を ready で受ける
+// wakeLine は、AI のプログラム 1 つの、起こす知らせの通り道。キューに入った合図を ready で受ける
 type wakeLine struct {
 	id            int64           // 通り道の番号（貸した知らせの結果を見分ける）
 	program       aiProgram       // AI のプログラム（プロセス id とその範囲の印。分からなければ空）
 	session       string          // AI のプログラムが立てたときのセッション id（分からなければ空）
-	laterSessions map[string]bool // 同じ AI のプログラムが、立てたあとに動かした会話のセッション id（/clear。NoteLaterSession）。Hub の programSessions の物を、同じプログラムの通り道で分け持つ
+	laterSessions map[string]bool // 同じ AI のプログラムが、立てたあとに動かした会話のセッション id（NoteLaterSession）。Hub の programSessions の物を、同じプログラムの通り道で分け持つ
 	limits        WakeLimits      // 受け取る側が名乗った流し方
-	ready         chan struct{}   // 送り先の行列に何か入った合図（1 つだけ持つ）
+	ready         chan struct{}   // 送り先のキューに何か入った合図（1 つだけ持つ）
 	closed        chan struct{}   // 通り道を外した（常駐を止めるとき）
 }
 
@@ -99,8 +99,7 @@ func (h *Hub) OpenWakesWith(host, hostSpace, session string, limits WakeLimits) 
 }
 
 // followLineLocked は、これから開く通り道 w の会話（立てたときのセッション id）に結ばれた、参加（要求）中で準備中でない参加者のうち、今届く通り道の無い者の送り先エッジを、
-// w の AI のプログラムとセッション id に移す。Claude Desktop は会話を切り替えたあと CLI ごと立て直し（--resume）、見張りも新しい CLI のプロセス id で開き直すが、
-// 同じ CLI のフックで会話を移した参加者は送り先エッジが古い CLI のまま残る（followHost）ので、次のターンや MCP の呼び出しを待たずに届くようにする。
+// w の AI のプログラムとセッション id に移す。会話を移したあと、別のプロセスが通り道を開き直しても、次のターンを待たずに知らせが届く。
 // w のプロセス id かセッション id が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) followLineLocked(records []participantRecord, w *wakeLine) bool {
 	if w.program.Host == "" || w.session == "" {
@@ -332,7 +331,7 @@ func (h *Hub) programSessionsLocked(p startedProgram) map[string]bool {
 // 通り道を開いたことのある、from と同じプログラム（aiProgram.is。WSL と Windows の同じプロセス id は別）で、立てたときのセッション id の違う物に、
 // sessionID を後の会話として覚えさせる（programSessions）。通り道が切れてつなぎ直しても、同じプログラムの通り道は同じ物を分け持つ。
 // 使い回されたプロセス id の前のプログラムにも覚えさせるが、その通り道はもう開かないので、届く先は変わらない。
-// Claude Code の monitor は /clear で立て直されず、立てたときのセッション id を名乗り続けるので、/clear のあとの会話の id で join した参加者にも届くようにする。
+// 会話を切り替えても通り道が同じなら、切り替え先のセッション id で参加した者にも知らせを届ける。
 // 覚えさせたら、届くかの変わりを窓に知らせ、その会話の参加者に溜まった知らせを流させる。from のプロセス id か sessionID が空なら何もしない。
 // フックの知らせを受けたら、参加者を移すより前に呼ぶ
 func (h *Hub) NoteLaterSession(sessionID string, from aiProgram) {

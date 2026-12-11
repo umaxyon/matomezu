@@ -22,7 +22,7 @@ export interface WorkHistoryRow {
 const NOTHING: readonly WorkHistoryRow[] = []
 
 // 書庫 library の作業履歴から、言葉 word（searchWord で整えた物。空なら探さない）を含む物。read は workRecordNameReadsOf の種類を読める読み口。
-// 並びは、作業のレコードの短く呼ぶ名前の新しい順（数を数として比べた逆の順。例: M-10000 が M-9999 より先）。ブックの行の後に、その中の物を並びの順に
+// 並びは、作業のレコードの短く呼ぶ名前の新しい順（数を数として比べた逆の順。例: P-10000 が P-9999 より先）。ブックの行の後に、その中の物を並びの順に
 export function workHistoryFoundOf(
   catalog: CoreCatalog,
   read: RecordReader,

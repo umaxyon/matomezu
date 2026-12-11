@@ -3,12 +3,9 @@ import { expect, test } from "bun:test"
 import { AI, USER } from "../../web/src/core/actor"
 import { binderBackgroundDeclined } from "../../web/src/core/binder-background"
 import { binderHolds, findActionPage, findPage, NO_PAGE } from "../../web/src/core/book"
-import { type AnyPermissionScope, scopeOf } from "../../web/src/core/def/permission-scope"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { bookOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
-import { outsideBinderMetaIn } from "../../web/src/core/folders-tree"
-import { binderAsksOf } from "../../web/src/core/perform-library"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage, BinderEntry, Book } from "../../web/src/core/schema/book"
 import { editedPageId } from "../../web/src/core/stage"
@@ -28,7 +25,7 @@ const ctx = () =>
     actor: USER,
   }) as unknown as Parameters<typeof performIn>[4]
 const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
-// ブック b1 に、スライドのバインダ f1（中は s1・s2、バインダ背景は f1-bg）を置いた世界
+// ブック b1 に、スライドのバインダ f1（中は s1・s2、バインダ背景は f1-bg）を置いた状態
 const world = () =>
   worldOf(libraryWith([testBook("b1", "B", [testBinder("f1", "束", SLIDE, slide("s1"), slide("s2"))])]))
 const binderAfter = (w: World, done: ReturnType<typeof performIn>) =>
@@ -151,7 +148,11 @@ test("ステージが直しているページは、バインダ背景を直し�
   expect(editedPageId({ opened, edits: "binder-background" }, w.folders)).toBe("f1-bg")
 })
 
-test("バインダ背景のページには、アノテーションを付けられず、AI はページが対象のアクションで直せない", () => {
+const PLACE = "@matomezu/slide:slide-place"
+const ELLIPSE = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
+const asAi = () => ({ ...ctx(), actor: AI })
+
+test("バインダ背景のページには、アノテーションを付けられず、AI は slide で付くアクションでだけ直せる", () => {
   const w = world()
   const noted = performIn(
     w,
@@ -161,81 +162,22 @@ test("バインダ背景のページには、アノテーションを付けら�
     ctx(),
   )
   expect(noted.ok).toBe(false)
-  const place = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
-  const byAi = performIn(w, "@matomezu/slide:slide-place", place, { page: "f1-bg" }, { ...ctx(), actor: AI })
-  expect(byAi.ok).toBe(false)
-  expect(performIn(w, "@matomezu/slide:slide-place", place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
-})
-
-const SET = "@matomezu/slide:binder-background-set"
-const PLACE = "@matomezu/slide:slide-place"
-const backgroundSlide = (w: World, done: ReturnType<typeof performIn>) =>
-  ((binderAfter(w, done).background as { slide?: { id: string }[] }).slide ?? []) as {
-    id: string
-    item: string
-    x: number
-  }[]
-// 世界 w の f1 のバインダ背景の形
-const bgShapes = (w: World) => (w.pages["f1-bg"] as unknown as { slide: { id: string; x: number }[] }).slide
-// world の f1 のバインダ背景に、模様（最背面に入る形）と丸と文字枠を置いた世界
-function placed(): World {
-  let w = world()
-  for (const args of [
-    { item: "@matomezu/slide:slide-ellipse", at: { x: 10, y: 10 }, w: 40, h: 40 },
-    { item: "@matomezu/slide:slide-pattern", at: { x: 0, y: 0 }, w: 200, h: 100 },
-    { item: "@matomezu/slide:slide-text", at: { x: 60, y: 10 }, props: { text: "題" } },
-  ]) {
-    const done = performIn(w, PLACE, args, { page: "f1-bg" }, ctx())
-    if (!done.ok) throw new Error("place")
-    w = { ...w, ...withChanges(w, done.changes ?? { pages: {}, folders: {} }) }
+  const placed = performIn(w, PLACE, ELLIPSE, { page: "f1-bg" }, asAi())
+  expect(placed.ok).toBe(true)
+  const after = {
+    ...w,
+    ...withChanges(w, placed.ok ? (placed.changes ?? { pages: {}, folders: {} }) : { pages: {}, folders: {} }),
   }
-  return w
-}
-
-test("バインダ背景を読んだ形をそのまま返すと、何も変わらない", () => {
-  const w = placed()
-  const before = bgShapes(w)
-  expect(before).toHaveLength(3)
-  const done = performIn(w, SET, { binder: "f1", shapes: before }, { book: "b1" }, { ...ctx(), actor: AI })
-  expect(done.ok).toBe(true)
-  expect(backgroundSlide(w, done)).toEqual(before as never)
+  const [shape] = (after.pages["f1-bg"] as unknown as { slide: { id: string }[] }).slide
+  if (!shape) throw new Error("f1-bg")
+  const move = "@matomezu/slide:slide-move"
+  expect(performIn(after, move, { item: shape.id, at: { x: 20, y: 20 } }, { page: "f1-bg" }, asAi()).ok).toBe(true)
+  expect(performIn(after, "@matomezu/slide:slide-remove", { item: shape.id }, { page: "f1-bg" }, asAi()).ok).toBe(true)
+  // slide で付かないページが対象のアクション（ページの名前を変えるなど）は断る
+  expect(performIn(w, base("page-update"), { title: "背景" }, { page: "f1-bg" }, asAi()).ok).toBe(false)
 })
 
-test("バインダ背景を丸ごと入れ替える: id を書いた形は保ち、書かない形は新しく置き、並びに無い形は消える。空なら全部消える", () => {
-  const w = placed()
-  const [pattern, ellipse] = bgShapes(w) as [{ id: string; x: number }, { id: string; x: number }]
-  const moved = { ...ellipse, x: 99 }
-  const { id: _id, ...fresh } = ellipse
-  const done = performIn(w, SET, { binder: "f1", shapes: [moved, fresh] }, { book: "b1" }, ctx())
-  expect(done.ok).toBe(true)
-  const after = backgroundSlide(w, done)
-  expect(after).toHaveLength(2)
-  expect(after[0]).toMatchObject({ id: ellipse.id, x: 99 })
-  expect(after.map(s => s.id)).not.toContain(pattern.id)
-  expect(new Set(after.map(s => s.id)).size).toBe(2)
-  const cleared = performIn(w, SET, { binder: "f1", shapes: [] }, { book: "b1" }, ctx())
-  expect(backgroundSlide(w, cleared)).toEqual([])
-})
-
-test("バインダ背景の入れ替えは、今の形に無い id・重なる id・無いバインダを断る", () => {
-  const w = placed()
-  const [, ellipse] = bgShapes(w)
-  const on = { book: "b1" }
-  expect(performIn(w, SET, { binder: "f1", shapes: [{ ...ellipse, id: "zz" }] }, on, ctx()).ok).toBe(false)
-  expect(performIn(w, SET, { binder: "f1", shapes: [ellipse, ellipse] }, on, ctx()).ok).toBe(false)
-  expect(performIn(w, SET, { binder: "no", shapes: [] }, on, ctx()).ok).toBe(false)
-})
-
-test("ブックの外のバインダのバインダ背景も入れ替えられる", () => {
-  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
-  const shape = { x: 0, y: 0, item: "@matomezu/slide:slide-ellipse", w: 40, h: 40, props: {} }
-  const done = performIn(w, SET, { binder: "n1", shapes: [shape] }, { book: "n1" }, ctx())
-  expect(done.ok).toBe(true)
-  const after = withChanges(w, done.ok ? (done.changes ?? { pages: {}, folders: {} }) : { pages: {}, folders: {} })
-  expect((after.pages["n1-bg"] as { slide?: unknown[] }).slide).toHaveLength(1)
-})
-
-test("ブックの外のバインダでも、バインダ背景のページにアノテーションを付けられず、AI はページが対象のアクションで直せない", () => {
+test("ブックの外のバインダでも、バインダ背景のページにアノテーションを付けられず、AI は slide で付くアクションでだけ直せる", () => {
   const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
   const noted = performIn(
     w,
@@ -245,21 +187,6 @@ test("ブックの外のバインダでも、バインダ背景のページに�
     ctx(),
   )
   expect(noted.ok).toBe(false)
-  const place = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
-  expect(performIn(w, PLACE, place, { page: "n1-bg" }, { ...ctx(), actor: AI }).ok).toBe(false)
-  expect(performIn(w, PLACE, place, { page: "n1-bg" }, ctx()).ok).toBe(true)
-  expect(performIn(w, PLACE, place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
-})
-
-test("バインダ背景の入れ替えは、バインダ背景のページで問う（ブックの外のバインダも、そのページそのもので問う）", () => {
-  const def = CORE_CATALOG.actions.get(SET)
-  const scope = def?.permissionScope as AnyPermissionScope
-  const book = bookOf(world(), "b1") as Book
-  expect(scopeOf(scope, { binder: "f1", shapes: [] }, book)).toEqual({ page: "f1-bg" })
-  expect(scopeOf(scope, { binder: "no", shapes: [] }, book)).toEqual({})
-  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
-  const binder = outsideBinderMetaIn(w, "n1")
-  if (!binder) throw new Error("n1")
-  const where = scopeOf(scope, { binder: "n1", shapes: [] }, { lineup: [binder] })
-  expect(binderAsksOf(CORE_CATALOG, binder, [], where).map(a => a.page.id)).toEqual(["n1-bg"])
+  expect(performIn(w, PLACE, ELLIPSE, { page: "n1-bg" }, asAi()).ok).toBe(true)
+  expect(performIn(w, base("page-update"), { title: "背景" }, { page: "n1-bg" }, asAi()).ok).toBe(false)
 })

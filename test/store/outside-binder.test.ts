@@ -11,7 +11,7 @@ import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
 import { newStore, sequence, worldRows } from "../support"
 
 type Store = ReturnType<typeof newStore>
-// 書庫ホームに、スライド s1・s2 の入ったブックの外のバインダ n1 が在る世界から始めた store
+// 書庫ホームに、スライド s1・s2 の入ったブックの外のバインダ n1 が在る状態から始めた store
 function withBinder(): Store {
   const store = newStore({ newId: sequence() })
   const books = Object.values(store.state.getState().books)

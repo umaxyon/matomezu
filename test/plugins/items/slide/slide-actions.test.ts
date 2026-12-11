@@ -18,7 +18,7 @@ import {
 } from "../../../../web/src/plugins/items/slide/actions"
 import { SLIDE_DROP, SLIDE_RESHAPE, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
 import { shownShapes } from "../../../../web/src/plugins/items/slide/layer"
-import { calloutLook } from "../../../../web/src/plugins/items/slide/slide"
+import { calloutLook } from "../../../../web/src/plugins/items/slide/props"
 import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"

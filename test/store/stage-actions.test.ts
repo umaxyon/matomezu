@@ -111,7 +111,7 @@ test("ステージを持たないスクリーンで開いたメニューには�
   expect(isShown(store, state.getState(), "s1", "@matomezu/paper:paper-paste" as CommandId)).toBe(true)
 })
 
-test("ホストとの同期（receive）はインスタンスにあり、プラグインに渡す actions には無い（アクションを通さずに世界を入れ替えられないように）", () => {
+test("ホストとの同期（receive）はインスタンスにあり、プラグインに渡す actions には無い（アクションを通さずに状態を入れ替えられないように）", () => {
   const instance = newStore()
   expect("receive" in instance.actions).toBe(false)
   expect(typeof instance.receive).toBe("function")

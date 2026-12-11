@@ -118,7 +118,7 @@ func (claudeContextUseCmd) Run() error {
 	return nil
 }
 
-// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と物差しを読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
+// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
 func claudeContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 	project := os.Getenv(claudeprogram.ProjectDirEnv)
 	if project == "" {

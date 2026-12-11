@@ -184,7 +184,7 @@ func TestFoldersAboveStopOnALoop(t *testing.T) {
 }
 
 // テストの用意の入口: 新しいブックは書庫ホームの並びの末尾に入り、置き直したブックは入っているフォルダのまま。
-// 世界を空にすると、書庫ホームだけが空の並びで残る
+// 状態を空にすると、書庫ホームだけが空の並びで残る
 func TestWholeBooksGoIntoTheLibraryHome(t *testing.T) {
 	t.Parallel()
 	_, hub := newServerOn(t, Options{}, libraryStore(t, true))
