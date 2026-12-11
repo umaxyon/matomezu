@@ -31,6 +31,7 @@ export const LIST_UI = definePluginUi(LIST_PLUGIN, {
   items: { [LIST.id]: LIST_ITEM_UI },
   dialogViews: LIST_DIALOG_VIEWS,
   commandIcons: {
+    [kit.name("list-add-row-below")]: MENU_ICONS.addBelow,
     [kit.name("list-edit-row")]: MENU_ICONS.edit,
     [kit.name("list-delete-row")]: MENU_ICONS.delete,
   },

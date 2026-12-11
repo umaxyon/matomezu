@@ -15,7 +15,7 @@ test("テーマキーの値は、色 1 つか片方だけなら明暗どちら�
   expect(shades({ light: "#fff", dark: "#222" })).toEqual({ light: "#fff", dark: "#222" })
 })
 
-test("明暗で違う色は light-dark() の CSS 変数になり、ブックの中身は OS の明暗に合わせる", () => {
+test("明暗で違う色は light-dark() の CSS 変数になる（どちらで描くかはページを描く所が置く color-scheme で決まり、themeVars は置かない）", () => {
   const night = defineTheme({ ...STANDARD, base: { ...STANDARD.base, paper: { light: "#ffffff", dark: "#26262b" } } })
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [night] })
   const vars = themeVars(
@@ -24,7 +24,7 @@ test("明暗で違う色は light-dark() の CSS 変数になり、ブックの�
   expect(vars["--theme-paper"]).toBe("light-dark(#ffffff, #26262b)")
   expect(vars[tokenVarName("@matomezu/box:box-fill")]).toBe("light-dark(#ffffff, #26262b)")
   expect(vars["--theme-text"]).toBe(STANDARD.base.text)
-  expect(vars.colorScheme).toBe("light dark")
+  expect(vars.colorScheme).toBeUndefined()
 })
 
 test("テーマキーの CSS 変数の名前: 土台のテーマキーは --theme-<名前>、プラグインのテーマキーは中だけの名前（id ごとに別）で、見た目では --<名前>", () => {

@@ -45,7 +45,7 @@ export const ownTokenVarName = (id: string): string => `--${splitId(id).name}`
 // テーマキー ids を、短い名前（--<名前>）で読めるようにする CSS 変数の値（描く要素に置く）
 export const ownTokenVarsOf = (ids: Iterable<string>): Readonly<Record<string, string>> =>
   Object.fromEntries([...ids].map(id => [ownTokenVarName(id), `var(${tokenVarName(id)})`]))
-// テーマキーの値: 1 つか、明暗ごとの値。明暗の両方を書いたテーマキーは利用者の OS の明暗で切り替え、片方だけなら明暗どちらでもその値。
+// テーマキーの値: 1 つか、明暗ごとの値。明暗の両方を書いたテーマキーはページの明暗（base の book-look/tokens.ts の pageSchemeOf）で切り替え、片方だけなら明暗どちらでもその値。
 // 明暗で違う値にできるのは色だけ（色でないテーマキーは宣言に shades: "one" を書く。TokenDef）
 // （全部のテーマキーが色 1 つか片方だけなら、固定のテーマ）
 export type ThemeValue =
