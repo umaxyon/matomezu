@@ -3,19 +3,21 @@ import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
 import type { WorkKey } from "../../../core/folders"
-import { readerOf, sourceOf } from "../../../core/record-source"
-import type { Records } from "../../../core/records"
+import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
+import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type { PendingMessage } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
-import { isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
+import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import {
   ADMIN_MARK,
+  ADMIN_MARK_ID,
   ADMIN_SET,
   PARTICIPANT,
   PARTICIPANT_REMOVE,
@@ -115,8 +117,8 @@ export function usePresenceOf(): (participant: string) => Presence {
 
 // 管理者のワークルームの id（管理者の印が無い・none・後任待ちなら undefined）
 export function useAdminRoom(): string | undefined {
-  const mark = useMatomezuState(s => s.records[ADMIN_MARK.id]?.admin) as { workroom: string } | undefined
-  return adminRoomOf(mark)
+  const mark = useMatomezuState(s => parsedRecord(ADMIN_MARK, s.records[ADMIN_MARK.id]?.[ADMIN_MARK_ID]))
+  return adminRoomOf(mark === NO_RECORD ? undefined : mark)
 }
 
 // ワークルームごとの行（管理者のワークルームが先頭）。生きているかは、行の calledAt と wake から決める
@@ -159,7 +161,7 @@ export function useWorkroomActions(): WorkroomActions {
   const { perform, showToast } = useActions()
   const catalog = useCoreCatalog()
   // 管理者の印が在れば、その印を書き換える（無ければ作る）
-  const marked = useMatomezuState(s => s.records[ADMIN_MARK.id]?.admin !== undefined)
+  const marked = useMatomezuState(s => s.records[ADMIN_MARK.id]?.[ADMIN_MARK_ID] !== undefined)
   return useMemo(() => {
     const doing = perform as unknown as Do
     const settle = (done: ReturnType<Do>) => {
@@ -178,7 +180,8 @@ export function useWorkroomActions(): WorkroomActions {
       leave: occupant => settle(doing(PARTICIPANT_REMOVE.id, {}, { record: occupant })),
       remove: (room, occupant) =>
         settle(doing(WORKROOM_REMOVE.id, occupant === undefined ? {} : { occupant }, { record: room })),
-      makeAdmin: room => settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: "admin" }] : []))),
+      makeAdmin: room =>
+        settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: ADMIN_MARK_ID }] : []))),
       setPalette: (room, palette) => settle(doing(WORKROOM_UPDATE.id, { palette }, { record: room })),
     }
   }, [perform, showToast, catalog, marked])
@@ -210,6 +213,34 @@ export function useWorkerBook(key: WorkKey): FoundWorkerBook | typeof NO_WORKER_
     }),
   )
   return useMemo(() => (book === NO_WORKER_BOOK ? NO_WORKER_BOOK : { book, pages }), [book, pages])
+}
+
+// ワーカーブックのアンサーシートとアンサー控え（ワーカーブックがまだ無ければ NO_WORKER_BOOK_ASKS）
+export interface WorkerBookAsks {
+  sheets: readonly AnswerSheet[]
+  receipts: readonly AnswerReceipt[]
+}
+const NO_WORKER_BOOK_ASKS: WorkerBookAsks = { sheets: [], receipts: [] }
+
+// workKey が key のワーカーブックの、アンサーシートとアンサー控え。定義の record に合わない物は返さない
+export function useWorkerBookAsks(key: WorkKey): WorkerBookAsks {
+  const found = useWorkerBook(key)
+  const sheets = useMatomezuState(s => s.records[ANSWER_SHEET.id])
+  const receipts = useMatomezuState(s => s.records[ANSWER_RECEIPT.id])
+  return useMemo(() => {
+    if (found === NO_WORKER_BOOK) return NO_WORKER_BOOK_ASKS
+    const book = found.book
+    return {
+      sheets: Object.values(sheets ?? {}).flatMap(r => {
+        const parsed = ANSWER_SHEET.record.safeParse(r)
+        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+      }),
+      receipts: Object.values(receipts ?? {}).flatMap(r => {
+        const parsed = ANSWER_RECEIPT.record.safeParse(r)
+        return parsed.success && parsed.data.book === book ? [parsed.data] : []
+      }),
+    }
+  }, [found, sheets, receipts])
 }
 
 // 管理者のブックの id（まだ無ければ NO_ADMIN_BOOK）。管理者を置いていなくても在る

@@ -8,7 +8,7 @@ import { NOTHING_OPENED, shownPageId } from "../../web/src/core/stage"
 import { screenOf } from "../../web/src/core/window"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
-import { newStore, worldRows } from "../support"
+import { type newStore, settled, sizedStore, worldRows } from "../support"
 
 const TEXT = "@matomezu/slide:slide-text"
 type Store = ReturnType<typeof newStore>
@@ -18,11 +18,9 @@ const slides = (...pages: string[]) =>
   testBook("b1", "スライド", [testBinder("bd", "スライド", SLIDE, ...pages.map(slidePage))])
 const bookOf = (store: Store) => store.state.getState().books.b1 as Book
 const pageIds = (store: Store) => pagesOf(bookOf(store)).map(p => p.id)
-const settled = () => Promise.resolve()
 
 function ready(book: Book, aiEditTicket?: (c: AIEditTicketOutcome) => void) {
-  const store = newStore({ books: [book], ...(aiEditTicket ? { aiEditTicket } : {}) })
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore({ books: [book], ...(aiEditTicket ? { aiEditTicket } : {}) })
   store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
   return store
 }

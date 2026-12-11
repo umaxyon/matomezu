@@ -7,7 +7,7 @@ import { currentScreen, recentBookScreen, shownScreens } from "../../../core/win
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { useShowSpotAt } from "../stand/show-place"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
@@ -139,4 +139,5 @@ export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (
 }
 
 // 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）
-export const useOutboxLetterWritable = (): boolean => useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: "", body: "" }).ok
+export const useOutboxLetterWritable = (): boolean =>
+  useAllowedOn(OUTBOX_LETTER_KEEP.id, { title: PROBE_ARG, body: PROBE_ARG }).ok

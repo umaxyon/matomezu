@@ -25,22 +25,14 @@ import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { pluginKit } from "../../web/src/store/kit"
+import { NEST_BOX } from "../boxes"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith, NAMING } from "../support"
 
 const LOCK = "@matomezu/base:lock"
 const MOVE = "@matomezu/base:entry-move"
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: NO_CONTROL_CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as never
+const ctxOf = () => ({ ...actionCtx({ controlCenter: NO_CONTROL_CENTER }), naming: NAMING })
 
 test("ブックとの間を出入りしたページは、ブックの側とページの側の両方で確かめる（ブックの側が見ない、入ったロックしたページの変化も止まる）", () => {
   const move = CORE_CATALOG.actions.get(MOVE) as ActionDef
@@ -239,7 +231,6 @@ test("ロックしたブックの外のページの複製の問いを、ロッ�
 })
 
 const PLACE = "@matomezu/paper:item-place"
-const BOX = "@matomezu/box:shape-nest-box"
 const UPDATE = "@matomezu/base:page-update"
 
 // 書庫ホームの直下に、ブック b1 と、ブックの外のページ x1・ロックした x2 を置いた状態
@@ -252,7 +243,7 @@ function pagesWorld(): World {
         drawingPage("x2", {
           title: "鍵",
           locked: true,
-          items: [{ id: "a", item: BOX, x: 0, y: 0, props: {} }],
+          items: [{ id: "a", item: NEST_BOX, x: 0, y: 0, props: {} }],
         }),
       ],
     ),
@@ -267,13 +258,13 @@ const pageOf = (w: World, done: ReturnType<typeof performIn>, id: string) =>
 
 test("ブックの外のページに、ページが対象のアクションでアイテムを置ける。変わるのはそのページの行だけ。行う前の問いも同じ答え", () => {
   const w = pagesWorld()
-  const args = { item: BOX, at: { x: 100, y: 100 } }
+  const args = { item: NEST_BOX, at: { x: 100, y: 100 } }
   expect(permittedIn(w, PLACE, args, { page: "x1" }, libraryCtx())).toEqual({ ok: true })
   const done = performIn(w, PLACE, args, { page: "x1" }, libraryCtx())
   if (!done.ok) throw new Error(done.reason)
   expect(Object.keys(done.changes?.pages ?? {})).toEqual(["x1"])
   expect(done.changes?.folders).toEqual({})
-  expect(pageOf(w, done, "x1").items?.map(i => i.item)).toEqual([BOX])
+  expect(pageOf(w, done, "x1").items?.map(i => i.item)).toEqual([NEST_BOX])
   // ゴミ箱の中のページは無いものとする
   const binned = {
     ...w,
@@ -297,7 +288,7 @@ test("ブックの外の可変ページにも、ページ 1 枚ずつのノー�
     if (!done.ok) throw new Error(done.reason)
     w = { ...w, ...withChanges(w, done.changes ?? NO_CHANGES) }
   }
-  step(PLACE, { item: BOX, at: { x: 100, y: 100 } })
+  step(PLACE, { item: NEST_BOX, at: { x: 100, y: 100 } })
   step(UPDATE, { grows: "all" })
   const x1 = w.pages.x1 as ItemPage
   expect(x1.shift).toEqual({ x: 1, y: 1 })
@@ -307,7 +298,7 @@ test("ブックの外の可変ページにも、ページ 1 枚ずつのノー�
 test("ロックしたブックの外のページは、ページが対象のアクションで中身も名前も変えられない（行う前の問いで止まる）。伝言は付けられる", () => {
   const w = pagesWorld()
   const denied = { ok: false, reason: "denied", permission: LOCK } as const
-  expect(performIn(w, PLACE, { item: BOX, at: { x: 100, y: 100 } }, { page: "x2" }, libraryCtx())).toEqual(denied)
+  expect(performIn(w, PLACE, { item: NEST_BOX, at: { x: 100, y: 100 } }, { page: "x2" }, libraryCtx())).toEqual(denied)
   expect(permittedIn(w, UPDATE, { title: "改" }, { page: "x2" }, libraryCtx())).toEqual(denied)
   // 送り先のワークルームと、そこに参加した AI
   const records = {
@@ -381,7 +372,7 @@ test("書庫が対象のアクションが変えたブックの外のページ�
     [
       drawingPage("x1", {
         title: "外",
-        items: [{ id: "a", item: BOX, x: 0, y: 0, props: {} }],
+        items: [{ id: "a", item: NEST_BOX, x: 0, y: 0, props: {} }],
       }),
     ],
   )

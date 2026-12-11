@@ -26,6 +26,7 @@ import {
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
+  NO_PROBLEM,
   QUESTION_BY_AI,
   type SheetConsult,
 } from "../../../web/src/plugins/base/answer-sheet"
@@ -39,6 +40,7 @@ import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith, unmarked } from "../../support"
+import { fullProject, fullTicket } from "../../taskboard-fixtures"
 
 // スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない。AI には頭にページの id を付けて送る）を書いた機能台帳
 const slide = CORE_CATALOG.pageTypes.get(SLIDE)
@@ -50,7 +52,7 @@ const CATALOG: CoreCatalog = {
     answer: {
       schema: z.string(),
       problem: (_c, page, answer) =>
-        answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
+        answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : NO_PROBLEM,
       aiAnswer: (page, answer) => `${page.id}:${answer}`,
       // 「img:」で始まる答えは、その後ろのアセットを指す
       assetsOf: answer => (typeof answer === "string" && answer.startsWith("img:") ? [answer.slice(4)] : []),
@@ -192,8 +194,8 @@ function world() {
         records: {
           ...w.records,
           [WORKROOM.id]: { ...rooms, [room]: { ...(rooms[room] as object), work: { subject: TICKET.id, id: "t1" } } },
-          [PROJECT.id]: { p1: { id: "p1", prefix: "M-" } },
-          [TICKET.id]: { t1: { id: "t1", project: "p1", number: 549, name } },
+          [PROJECT.id]: { p1: fullProject({ id: "p1", prefix: "M-" }) },
+          [TICKET.id]: { t1: fullTicket({ id: "t1", project: "p1", number: 549, name }) },
         },
       }
     },

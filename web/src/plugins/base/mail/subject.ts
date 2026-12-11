@@ -4,10 +4,12 @@ import type { ActionContext, Declined, RecordRead } from "../../../core/def/acti
 import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
-import type { Records } from "../../../core/records"
+import { parsedRecord } from "../../../core/record-source"
+import { NO_RECORD, type Records } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
+import { workroomInRecords } from "../participant/workroom"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import {
@@ -93,14 +95,16 @@ export const MAIL_SENDER_SUBJECTS: readonly string[] = [MAIL.id, PARTICIPANT.id,
 export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: WORKROOM.id, where: [] }]
 
 // ワークルーム id の今の名前（readsMailSender か READS_MAIL_SENDER_ROOMS で読んでいなければ NO_NAME）
-export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME =>
-  WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name ?? NO_NAME
+export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME => {
+  const room = workroomInRecords(ctx.records, id)
+  return room === NO_RECORD ? NO_NAME : room.name
+}
 
 // ワークルーム roomId（そのレコード record）に入っている参加者 participants がちょうど 1 人なら、その送り手の印
 function senderMark(roomId: string, participants: readonly string[], record: unknown): Mail["sender"] {
-  const room = WORKROOM.record.safeParse(record)
+  const room = parsedRecord(WORKROOM, record)
   const participant = participants[0]
-  if (!participant || participants.length !== 1 || !room.success) return undefined
+  if (!participant || participants.length !== 1 || room === NO_RECORD) return undefined
   return { participant, workroom: roomId }
 }
 

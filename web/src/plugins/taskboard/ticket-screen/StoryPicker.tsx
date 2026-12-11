@@ -6,7 +6,7 @@ import type { Project } from "../project"
 import type { Story } from "../story"
 import { storyChoiceLabel, storyOf } from "../story/shown"
 import type { Ticket } from "../ticket"
-import { NO_STORY } from "../ticket/actions"
+import { STORY_UNSET_ARG } from "../ticket/actions"
 import styles from "./TicketScreen.module.css"
 
 export function StoryPicker({
@@ -32,10 +32,10 @@ export function StoryPicker({
         className={styles.storySelect}
         aria-label={t("story")}
         disabled={!canEdit}
-        value={current?.id ?? NO_STORY}
+        value={current?.id ?? STORY_UNSET_ARG}
         onChange={e => onChange(e.target.value)}
       >
-        <option value={NO_STORY}>{t("No story")}</option>
+        <option value={STORY_UNSET_ARG}>{t("No story")}</option>
         {choices.map(s => (
           <option key={s.id} value={s.id}>
             {storyChoiceLabel(project.storyPrefix, s)}

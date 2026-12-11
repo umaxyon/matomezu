@@ -16,12 +16,12 @@ import { definePlugin } from "../../web/src/store/plugin"
 import { definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
+import { NEST_BOX } from "../boxes"
 import { showFirstBook } from "../support"
 
 afterEach(cleanup)
 
 const TEXT = "@matomezu/slide:slide-text"
-const BOX = "@matomezu/box:shape-nest-box"
 const LOOK = definePresentation({ id: "back:look" })
 const BACK = definePageType({
   id: "back:back",
@@ -29,7 +29,7 @@ const BACK = definePageType({
   title: "@matomezu/drawing:Drawing",
   grouping: "none",
   paper: { allowed: ["@matomezu/base:a4"], default: "@matomezu/base:a4", orientation: "landscape" },
-  items: { allowed: [BOX] },
+  items: { allowed: [NEST_BOX] },
   slide: { allowed: [TEXT], background: true },
   actions: {},
   theme: "@matomezu/base:standard",
@@ -76,9 +76,9 @@ describe("スライドのレイヤー", () => {
     })
     expect(screen.getByText("back view")).toBeTruthy()
     expect(layer()?.dataset.active).toBe("false") // 押しはステージと下のレイヤーへ通す
-    act(() => instance.actions.togglePlacing(stage, BOX))
+    act(() => instance.actions.togglePlacing(stage, NEST_BOX))
     expect(layer()?.dataset.active).toBe("false") // 紙のアイテムを置こうとしている間は取らない
-    act(() => instance.actions.togglePlacing(stage, BOX)) // 取り消す
+    act(() => instance.actions.togglePlacing(stage, NEST_BOX)) // 取り消す
     act(() => instance.actions.togglePlacing(stage, TEXT))
     expect(layer()?.dataset.active).toBe("false") // ふだんの編集では、slide のアイテムを置こうとしても受けない
     act(() => instance.actions.startBackground(stage))

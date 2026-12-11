@@ -1,6 +1,7 @@
 // 待ち催促の判定: 送る郵便の中身（workroomWaitNudgeFrom）と、AI待機対象に全部答えた郵便（waitNudgesAnsweredFrom）。待ちの様子は stall の物を読む
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { type RecordSource, readerOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { mailsInOrder } from "../mail/mail"
 import { MAIL } from "../mail/subject"
 import { workTitleOf } from "../participant/activity"
@@ -31,8 +32,9 @@ export function workroomWaitNudgeFrom(
   })
   if (state.kind !== "waiting-user") return undefined
   const record = workroomIn(read, workroom)
-  const nudged = new Set(record?.nudgedWaits ?? [])
-  if (!record || state.waits.every(w => nudged.has(w.key))) return undefined
+  if (record === NO_RECORD) return undefined
+  const nudged = new Set(record.nudgedWaits ?? [])
+  if (state.waits.every(w => nudged.has(w.key))) return undefined
   return {
     workroom,
     room: record.name,

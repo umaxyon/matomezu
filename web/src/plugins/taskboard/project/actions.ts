@@ -1,7 +1,8 @@
 // プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ。
 // プロジェクトを作るのは、最初の 1 度は常駐が初めて起動したときに行う（project-add の引数は省いてよい）
 import { z as zod } from "zod"
-import { type Records, recordIn } from "../by"
+import { NO_RECORD } from "../../../plugin-api"
+import { type Records, readRecord } from "../by"
 import { kit } from "../kit"
 import {
   CARD_SHOWS,
@@ -17,6 +18,7 @@ import {
   PROJECT_NAME_MAX,
   type Project,
   prefixKey,
+  prefixOverlaps,
   STORY_PREFIX,
   STORY_PREFIX_DEFAULT,
   TAG,
@@ -26,8 +28,7 @@ import {
 import { projectNameOf, sayIn, templateOf } from "./template"
 
 // アクションが読んだプロジェクト（reads が id で答えた物か、宛先のチケットが指す先）
-export const projectOf = (ctx: Records, id: string): Project | undefined =>
-  recordIn(ctx, PROJECT.id, id) as Project | undefined
+export const projectOf = (ctx: Records, id: string) => readRecord(ctx, PROJECT, id)
 
 // プレフィクス prefix（チケットプレフィクスかストーリープレフィクス）と、チケットプレフィクスかストーリープレフィクスが同じプロジェクトの、索引キーだけを読む
 const readsPrefix = (prefix: string) =>
@@ -35,21 +36,19 @@ const readsPrefix = (prefix: string) =>
     { subject: PROJECT.id, where: [{ key: "prefix", eq: prefixKey(prefix) }], keysOnly: true },
     { subject: PROJECT.id, where: [{ key: "storyPrefix", eq: prefixKey(prefix) }], keysOnly: true },
   ] as const
-// 読んだ中に、id が except でないプロジェクトで、索引キー keys のどれかが prefix と同じ物があるか
-const taken = (ctx: Records, prefix: string, keys: readonly ("prefix" | "storyPrefix")[], except?: string) =>
-  Object.entries(ctx.keys?.[PROJECT.id] ?? {}).some(
-    ([id, k]) => id !== except && keys.some(key => k[key] === prefixKey(prefix)),
-  )
 // チケットプレフィクス prefix とストーリープレフィクス story が、自分どうしかほかのプロジェクトと重なるときの断り（重ならなければ undefined）。
-// チケットプレフィクスは、ほかのプロジェクトのチケットプレフィクスともストーリープレフィクスとも重ならない。ストーリープレフィクスは、チケットプレフィクスとだけ重ならない
-// （ストーリーの番号は文中で探さないので、ストーリープレフィクスどうしは重なってよい）。except は直すプロジェクト自身
+// 重なりの決まりは prefixOverlaps。ほかのプロジェクトは、読んだ索引キーの中の、id が except でない物（except は直すプロジェクト自身。キーの無い行は比べない）
 function prefixesTaken(ctx: Records, prefix: string, story: string, except?: string): string | undefined {
-  if (prefixKey(prefix) === prefixKey(story))
-    return `the story prefix ${story} is the same as the ticket prefix: give another letter`
-  if (taken(ctx, prefix, ["prefix", "storyPrefix"], except))
+  const others = Object.entries(ctx.keys?.[PROJECT.id] ?? {}).flatMap(([id, k]) =>
+    id !== except && typeof k.prefix === "string" && typeof k.storyPrefix === "string"
+      ? [{ prefix: k.prefix, storyPrefix: k.storyPrefix }]
+      : [],
+  )
+  const overlaps = prefixOverlaps(prefix, story, others)
+  if (overlaps.storyIsTicket) return `the story prefix ${story} is the same as the ticket prefix: give another letter`
+  if (overlaps.ticketTaken)
     return `a project has the prefix ${prefix} already (as its ticket prefix or story prefix): give another prefix`
-  if (taken(ctx, story, ["prefix"], except))
-    return `a project has the ticket prefix ${story}: give another story prefix`
+  if (overlaps.storyTaken) return `a project has the ticket prefix ${story}: give another story prefix`
   return undefined
 }
 
@@ -72,7 +71,7 @@ export const PROJECT_ADD = kit.defineAction({
     storyPrefix: STORY_PREFIX.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new project: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new project: leave on out" }
     const prefix = args.prefix ?? PREFIX_DEFAULT
     const storyPrefix = args.storyPrefix ?? STORY_PREFIX_DEFAULT
     const refusal = prefixesTaken(ctx, prefix, storyPrefix)
@@ -153,7 +152,7 @@ export const PROJECT_UPDATE = kit.defineAction({
     laneShows: LANE_SHOWS.partial().optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the project to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to change with on.record" }
     if (args.prefix !== undefined || args.storyPrefix !== undefined) {
       const refusal = prefixesTaken(ctx, args.prefix ?? now.prefix, args.storyPrefix ?? now.storyPrefix, now.id)
       if (refusal !== undefined) return { declined: refusal }
@@ -208,7 +207,7 @@ export const PROJECT_CLOSE = kit.defineAction({
   target: PROJECT.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the project to close with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to close with on.record" }
     if (now.closed) return { declined: "the project is closed already" }
     return { next: { ...now, closed: true }, result: {} }
   },
@@ -221,7 +220,7 @@ export const PROJECT_REOPEN = kit.defineAction({
   target: PROJECT.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the project to reopen with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to reopen with on.record" }
     if (!now.closed) return { declined: "the project is not closed" }
     return { next: { ...now, closed: false }, result: {} }
   },

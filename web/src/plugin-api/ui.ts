@@ -77,6 +77,7 @@ export {
   type Allowed,
   NO_PERMISSION,
   PAN_NOT_WATCHED,
+  PROBE_ARG,
   useActions,
   useAllowed,
   useAllowedEach,

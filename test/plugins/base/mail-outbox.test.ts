@@ -7,10 +7,9 @@ import type { Received } from "../../../web/src/core/def/payload"
 import { unattendedReceivers } from "../../../web/src/core/hosts"
 import { performIn } from "../../../web/src/core/perform-world"
 import { NO_SETTINGS } from "../../../web/src/core/settings"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { OUTBOX_SENT_MAX } from "../../../web/src/plugins/base/mail/outbox-letter"
 import { worldOf } from "../../../web/src/store/world"
-import { CORE_CATALOG, newStore } from "../../support"
+import { actionCtx, CORE_CATALOG, newStore } from "../../support"
 
 const SEND = "@matomezu/base:outbox-letter-send"
 const RECEIVE = "@matomezu/base:mail-receive"
@@ -20,19 +19,8 @@ const MAIL = "@matomezu/base:mail"
 const HOST = "a".repeat(64)
 const IMAGE = "b".repeat(64)
 
-const ctxOf = (actor: Actor, received?: Received) => ({
-  catalog: CORE_CATALOG,
-  controlCenter: BUILTIN_CONTROL_CENTER,
-  lang: "ja" as const,
-  newId: (() => {
-    let n = 0
-    return () => `n${++n}`
-  })(),
-  now: "2026-12-02T00:00:00.000Z",
-  today: "2026-12-02",
-  actor,
-  ...(received ? { received } : {}),
-})
+const ctxOf = (actor: Actor, received?: Received) =>
+  actionCtx({ lang: "ja", now: "2026-12-02T00:00:00.000Z", actor, ...(received ? { received } : {}) })
 
 test("送ると、送ったレターを作り、受け手のホストの郵便を受けるレシーバーへ、画像を添えた 1 通を送る（届かなければ届かなかった結果でそのレターに戻る）", () => {
   const world = worldOf(newStore().state.getState())

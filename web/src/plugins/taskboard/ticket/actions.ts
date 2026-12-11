@@ -1,8 +1,8 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
 import { z as zod } from "zod"
-import { idRef } from "../../../plugin-api"
+import { idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
-import { byOf, type Records, readsBy, recordIn, workroomsOf } from "../by"
+import { byOf, type Records, readRecord, readsBy, workroomsOf } from "../by"
 import { CURRENT_WORK, READS_CURRENT_WORK } from "../current-work/work"
 import { kit } from "../kit"
 import { inDoneLane, PROJECT, takesAssignees } from "../project"
@@ -15,11 +15,10 @@ import { assigneeRefs, pickAssignees, pickLane, pickStory, pickTags, readsStorie
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
 
 // アクションが読んだチケット（reads が id で答えた物）
-export const ticketOf = (ctx: Records, id: string): Ticket | undefined =>
-  recordIn(ctx, TICKET.id, id) as Ticket | undefined
+export const ticketOf = (ctx: Records, id: string) => readRecord(ctx, TICKET, id)
 
 // ストーリー無しにするときの、ticket-update の story の値
-export const NO_STORY = "none"
+export const STORY_UNSET_ARG = "none"
 
 // 完了のレーンへは、ticket-complete だけが入れる（担当を外す・チケット履歴を足すを一緒に行うため）
 const DONE_LANE_REFUSAL = "the done lane is entered only with ticket-complete: complete the ticket"
@@ -58,9 +57,9 @@ export const TICKET_ADD = kit.defineAction({
     waitingAssignees: WAITING_ARG,
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new ticket: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new ticket: leave on out" }
     const project = projectOf(ctx, args.project)
-    if (!project) return { declined: "the project is not there" }
+    if (project === NO_RECORD) return { declined: "the project is not there" }
     const picked = pickLane(project, args.lane)
     if ("declined" in picked) return picked
     if (inDoneLane(project, picked.id)) return { declined: DONE_LANE_REFUSAL }
@@ -148,7 +147,7 @@ export const TICKET_UPDATE = kit.defineAction({
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (args, actor) => [
-    ...(args.story === undefined || args.story === NO_STORY ? [] : [readsStories()]),
+    ...(args.story === undefined || args.story === STORY_UNSET_ARG ? [] : [readsStories()]),
     ...(args.assignees?.length ||
     args.assigneeAdd ||
     args.assigneeRemove ||
@@ -189,13 +188,13 @@ export const TICKET_UPDATE = kit.defineAction({
       .optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the ticket to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to change with on.record" }
     const body = nextBody(now.body, args)
     if (typeof body === "object") return body
     const notify = args.notify === undefined ? undefined : pickNotify(ctx, args.notify, args.bodyAppend)
     if (notify && "declined" in notify) return notify
     const project = projectOf(ctx, now.project)
-    if (!project) return { declined: "the project of the ticket is not there" }
+    if (project === NO_RECORD) return { declined: "the project of the ticket is not there" }
     const picked = args.lane === undefined ? undefined : pickLane(project, args.lane, now.lane)
     if (picked && "declined" in picked) return picked
     if (picked && inDoneLane(project, picked.id) && !inDoneLane(project, now.lane))
@@ -203,7 +202,9 @@ export const TICKET_UPDATE = kit.defineAction({
     const tags = args.tags === undefined ? undefined : pickTags(project, args.tags, now.tags)
     if (tags && "declined" in tags) return tags
     const story =
-      args.story === undefined || args.story === NO_STORY ? undefined : pickStory(ctx, project, args.story, now.story)
+      args.story === undefined || args.story === STORY_UNSET_ARG
+        ? undefined
+        : pickStory(ctx, project, args.story, now.story)
     if (story && "declined" in story) return story
     const refs = assigneeRefs(ctx, args, now.assignees)
     if (refs && "declined" in refs) return refs
@@ -230,7 +231,7 @@ export const TICKET_UPDATE = kit.defineAction({
     // 完了のレーンから出すと、リリースノートの状態と閉じた時点を外す（どちらも完了しているチケットだけが持つ）
     const leavesDone = lane !== undefined && inDoneLane(project, now.lane) && !inDoneLane(project, lane)
     const { story: _story, releaseNote, completedAt, ...rest } = now
-    const nextStory = args.story === NO_STORY ? undefined : (story?.id ?? now.story)
+    const nextStory = args.story === STORY_UNSET_ARG ? undefined : (story?.id ?? now.story)
     const next: Ticket = {
       ...rest,
       ...(releaseNote === undefined || leavesDone ? {} : { releaseNote }),
@@ -279,8 +280,8 @@ export const TICKET_REMOVE = kit.defineAction({
   userOnly: true,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to remove with on.record" }
-    return { next: "removed", result: {} }
+    if (now === NO_RECORD) return { declined: "name the ticket to remove with on.record" }
+    return { next: REMOVED, result: {} }
   },
 })
 
@@ -294,7 +295,7 @@ export const TICKET_LOCK = kit.defineAction({
   target: TICKET.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to lock with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to lock with on.record" }
     if (now.locked) return { declined: "the ticket is locked already" }
     return { next: { ...now, locked: true as const }, result: {} }
   },
@@ -309,7 +310,7 @@ export const TICKET_UNLOCK = kit.defineAction({
   target: TICKET.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to unlock with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to unlock with on.record" }
     if (!now.locked) return { declined: "the ticket is not locked" }
     const { locked: _, ...rest } = now
     return { next: rest, result: {} }

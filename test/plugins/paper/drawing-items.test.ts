@@ -14,7 +14,15 @@ import { isShown } from "../../../web/src/store/commands"
 import type { Plugin } from "../../../web/src/store/plugin"
 import { createMatomezuInstance } from "../../../web/src/store/store"
 import { SAMPLE_BOOKS } from "../../sample-books"
-import { newStore, openedPageOf, placedOf, placingItemOf, sequence, showFirstBook, sizedStore } from "../../support"
+import {
+  type newStore,
+  openedPageOf,
+  placedOf,
+  placingItemOf,
+  sequence,
+  showFirstBook,
+  sizedStore,
+} from "../../support"
 
 // 紙の上の点 at に箱の左上が来るポインタの位置（表示領域の左上から）
 function pointerFor(store: ReturnType<typeof newStore>, at: Point): Point {
@@ -88,8 +96,7 @@ test("紙から少しでもはみ出す所では置かず、置こうとした�
 
 test("アイテムの id は振った値から作り、同じページのアイテムと重なれば振り直す（ほかのページのアイテムとは重なってよい）", () => {
   const ids = ["p2", "x", "x", "x", "y"]
-  const store = newStore({ newId: () => ids.shift()! })
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore({ newId: () => ids.shift()! })
   addPageIn(store, "s1", { type: "@matomezu/drawing:drawing", title: "ページ 2" })
   store.actions.perform(
     "@matomezu/paper:item-place",

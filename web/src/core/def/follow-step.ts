@@ -12,6 +12,7 @@ import type { Annotation } from "../annotation"
 import type { FollowStepExtras, SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
+import type { NO_RECORD, REMOVED } from "../records"
 import type { AnyPage, Book } from "../schema/book"
 import type { ActionContext, LibraryAIEditTicketChange, OtherRecord, RecordOf, RecordRead } from "./action"
 
@@ -19,8 +20,8 @@ import type { ActionContext, LibraryAIEditTicketChange, OtherRecord, RecordOf, R
 export interface FollowedChange<W extends SubjectId = SubjectId> {
   subject: W
   id: string
-  before: RecordOf<W> | "none"
-  after: RecordOf<W> | "removed"
+  before: RecordOf<W> | typeof NO_RECORD
+  after: RecordOf<W> | typeof REMOVED
 }
 
 // 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。アクターは渡さない（アクターで結果を変えない）
@@ -54,7 +55,7 @@ export type EntryWatch = { booksIn: string } | { pagesOfType: string }
 
 // ブック・ページの変わりの種類: 作った（made）・中身（content。ページはアイテムなど名前のほか、ブックは並び）・名前（title）・
 // 置き場（place。入れているフォルダか、ゴミ箱の中か。ブックごとゴミ箱に入れたときの中のページも）・消えた（removed。完全に消えた。ゴミ箱に入れたのは place）
-export type EntryChangeKind = "made" | "content" | "title" | "place" | "removed"
+export type EntryChangeKind = "made" | "content" | "title" | "place" | typeof REMOVED
 
 // ブック・ページの置き場: 入れているフォルダ folder、入っているブック book（ブックの外のページと、ブックそのものは無い）、
 // ブックが直に在るバックヤード backyard（ページは入っているブックの物）、ゴミ箱の中（何段下でも）か
@@ -72,19 +73,19 @@ export type FollowedEntryChange =
       entry: "book"
       id: string
       kinds: readonly EntryChangeKind[]
-      before: BookFolder | "none"
-      after: BookFolder | "removed"
-      placeBefore: EntryPlace | "none"
-      placeAfter: EntryPlace | "removed"
+      before: BookFolder | typeof NO_RECORD
+      after: BookFolder | typeof REMOVED
+      placeBefore: EntryPlace | typeof NO_RECORD
+      placeAfter: EntryPlace | typeof REMOVED
     }
   | {
       entry: "page"
       id: string
       kinds: readonly EntryChangeKind[]
-      before: AnyPage | "none"
-      after: AnyPage | "removed"
-      placeBefore: EntryPlace | "none"
-      placeAfter: EntryPlace | "removed"
+      before: AnyPage | typeof NO_RECORD
+      after: AnyPage | typeof REMOVED
+      placeBefore: EntryPlace | typeof NO_RECORD
+      placeAfter: EntryPlace | typeof REMOVED
     }
 
 // ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
@@ -136,7 +137,7 @@ export interface FollowedAwaitingEnded {
   by: Actor
   workroom: string
   before: Annotation
-  after: Annotation | "removed"
+  after: Annotation | typeof REMOVED
   on: AnnotatedOn
 }
 

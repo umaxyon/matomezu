@@ -1,5 +1,7 @@
 // ワークルームを足す・直す・消すアクション（利用者だけ。消すときは、いる参加者を一緒に外す）
+
 import { z } from "zod"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Workroom } from "."
@@ -17,7 +19,7 @@ export const WORKROOM_ADD = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ name: NAME, ...BIRD_ARGS }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new workroom: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new workroom: leave on out" }
     if (indexKeyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
@@ -41,7 +43,7 @@ export const WORKROOM_UPDATE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ name: NAME.optional(), bird: BIRD_ARGS.bird.optional(), palette: BIRD_ARGS.palette }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the workroom to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the workroom to change with on.record" }
     if (args.name !== undefined && indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
       return { declined: `a workroom named ${args.name} already exists` }
     return {
@@ -68,12 +70,12 @@ export const WORKROOM_REMOVE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ occupant: OCCUPANT }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the workroom to remove with on.record" }
+    if (now === NO_RECORD) return { declined: "name the workroom to remove with on.record" }
     const out = leaving(ctx, now.id, args.occupant)
     if (out === null) return { declined: "a participant is in the workroom" }
     return {
-      next: "removed",
-      others: out.map(id => ({ subject: PARTICIPANT.id, id, record: "removed" as const })),
+      next: REMOVED,
+      others: out.map(id => ({ subject: PARTICIPANT.id, id, record: REMOVED })),
       result: {},
     }
   },

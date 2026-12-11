@@ -1,8 +1,10 @@
 // リフレッシュを頼むアクション（refresh-ask）: 利用者が、ワークルームに入っている参加者の AI に、切りのよい所でノートを直して会話を空にするよう頼む。
 // 頼みは matomezu ペイロードで送り、AI がリフレッシュリクエストのアクションを使う。従うか・いつかは AI 次第で、頼みの行く末は追わない。
 // 送り先は参加者まで名指すので、画面を開いた後にワークルームの AI が入れ替わっていれば、届かずに断られる
+
 import { z } from "zod"
 import { idRef } from "../../../core/id-ref"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { REFRESH_REQUEST } from "./refresh-request"
 import { WORKROOM } from "./workroom"
@@ -19,7 +21,7 @@ export const REFRESH_ASK = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ participant: idRef(z.string().min(1)) }),
   run: (now, args) =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the workroom of the participant with on.record" }
       : {
           next: now,

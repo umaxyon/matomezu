@@ -5,11 +5,10 @@ import { pagesOf } from "../../../../web/src/core/book"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { rectsOf } from "../../../../web/src/plugins/base"
 import { drawnLineProps, portAt, targetsFrom } from "../../../../web/src/plugins/items/line/connect"
-import { CORE_CATALOG, newStore } from "../../../support"
+import { CORE_CATALOG, sizedStore } from "../../../support"
 
 function ready() {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   const place = (x: number, y: number, item = "@matomezu/box:shape-nest-box") =>
     store.actions.perform(
       "@matomezu/paper:item-place",
