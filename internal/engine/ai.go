@@ -67,6 +67,19 @@ func (e *Engine) AIBinderBackground(page json.RawMessage) (out json.RawMessage, 
 	return json.RawMessage(e.aiBinderBg(string(page))), nil
 }
 
+// AIBackgroundIDs は、ページ page の背景の形の id（重ねの順）。背景を持たないタイプのページと、読めないページは ok が偽
+func (e *Engine) AIBackgroundIDs(page json.RawMessage) (ids []string, ok bool, err error) {
+	defer e.lock(&err)()
+	var got *[]string
+	if err := json.Unmarshal([]byte(e.backgroundIDs(string(page))), &got); err != nil {
+		return nil, false, err
+	}
+	if got == nil {
+		return nil, false, nil
+	}
+	return *got, true, nil
+}
+
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
 // 表に無い番号・形の合わないものは捨てる（窓が作った文は使わない）
 func (e *Engine) WarningLines(warnings json.RawMessage) (out []string, err error) {

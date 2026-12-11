@@ -127,6 +127,7 @@ type Engine struct {
 	placed        func(string) string
 	aiPage        func(string, string, string, string) string
 	aiBinderBg    func(string) string
+	backgroundIDs func(string) string
 	pageOutline   func(string, string, string, string) string
 	pageLook      func(string, string, string, string) string
 	item          func(string, string, string, string, string) string
@@ -300,6 +301,7 @@ func New() (*Engine, error) {
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},
 		{"matomezuAiBinderBackground", &e.aiBinderBg},
+		{"matomezuAiBackgroundIds", &e.backgroundIDs},
 		{"matomezuAiPageOutline", &e.pageOutline},
 		{"matomezuAiPageLook", &e.pageLook},
 		{"matomezuAiItem", &e.item},

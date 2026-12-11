@@ -37,6 +37,7 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import {
+  backgroundIdsForAi,
   binderBackgroundForAi,
   itemForAi,
   type PagePart,
@@ -381,6 +382,10 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuAiPage?: (page: string, book: string, backyards: string, part: PagePart) => string }
 ).matomezuAiPage = (page, book, backyards, part) => pageForAi(assembled, page, { book, backyards }, part)
+
+// ページの背景の形の id（重ねの順。AI の read_background で、背景の形に付いたアノテーションを選ぶのに使う）。背景を持たないタイプのページと、読めないページは null
+;(globalThis as { matomezuAiBackgroundIds?: (page: string) => string }).matomezuAiBackgroundIds = page =>
+  backgroundIdsForAi(assembled, page)
 
 // AI に見せるバインダ背景のページ（read_book のバインダの background）: id と、形の数（shapes）と、形が持つ名前（texts）だけ。読めないページは null
 ;(globalThis as { matomezuAiBinderBackground?: (page: string) => string }).matomezuAiBinderBackground = page =>
