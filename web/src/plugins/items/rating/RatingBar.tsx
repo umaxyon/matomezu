@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
+import { STAR_STEPS, type StarStep } from "../../base"
 import {
   ColorPicker,
   NO_COLOR,
@@ -17,7 +18,7 @@ import {
 import { RATING_SET, type RatingChange } from "./commands"
 import { kit } from "./kit"
 import styles from "./RatingBar.module.css"
-import { RATING_FILL, type RatingProps, STEPS, type Step, VALUE_SHOWNS, withStep } from "./rating"
+import { RATING_FILL, type RatingProps, VALUE_SHOWNS, withStep } from "./rating"
 
 type ValueShown = RatingProps["valueShown"]
 
@@ -31,7 +32,7 @@ const STAR_ICON = (
     />
   </svg>
 )
-const STEP_LOOK: Record<Step, { label: MessageKey; icon: ReactNode }> = {
+const STEP_LOOK: Record<StarStep, { label: MessageKey; icon: ReactNode }> = {
   whole: { label: kit.message("Per star"), icon: <span className={styles.glyph}>1</span> },
   half: { label: kit.message("Up to half"), icon: <span className={styles.glyph}>½</span> },
 }
@@ -78,7 +79,7 @@ export function RatingBar({ item, props }: { item: string; props: RatingProps })
       <StandBarChoice
         label={t("Step")}
         value={props.step}
-        options={STEPS}
+        options={STAR_STEPS}
         look={lookIn(t, STEP_LOOK)}
         disabled={!set.enabled}
         onChoose={step => change(withStep(props, step))}
