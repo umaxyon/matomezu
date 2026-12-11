@@ -77,7 +77,7 @@ export const BACKGROUND_HIDE_CONTENT = kit.defineCommand({
   active: ctx => ctx.pluginState(CONTENT_HIDDEN),
 })
 
-// 開いているページの背景の印刷の設定を変える（フッタの「印刷対象」）
+// 開いているページの背景の印刷の設定を変える
 export const BACKGROUND_PRINT_SET = kit.defineCommand({
   id: "background-print-set",
   performs: [PAGE_UPDATE.id],
@@ -87,7 +87,7 @@ export const BACKGROUND_PRINT_SET = kit.defineCommand({
     if (!hasOpenedPage(ctx)) return
     a.perform(PAGE_UPDATE.id, { settings: { [BACKGROUND_PRINT.id]: mode } }, { page: ctx.page.id })
   },
-  // ブックの外のページには印刷が無いので、出さない。バインダ背景は、敷いたページと一緒に刷る（背景の印刷の設定は無い）
+  // ブックのスライド背景を編集中に出す。バインダ背景は、敷いたページと一緒に刷る（背景の印刷の設定は無い）
   when: ctx => ctx.stage.edits === "slide" && ctx.book !== NO_BOOK,
 })
 

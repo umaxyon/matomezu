@@ -1,7 +1,7 @@
 // Package home は matomezu 保管庫フォルダ（利用者ごとに 1 つ）を扱う。
 //
 // フォルダには、常駐が 1 つだけ立つための鍵（server.lock）と、立っている常駐のつなぎ方（server.json）と、利用者が選んだ常駐のポート（port.json）と、画面と画面 cookie を持つブラウザの鍵のハッシュ（cookies.json）を置く。
-// 図のデータもこのフォルダに置く。
+// ブックのデータもこのフォルダに置く。
 package home
 
 import (

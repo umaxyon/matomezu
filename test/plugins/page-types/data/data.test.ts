@@ -12,9 +12,10 @@ import { axesByIds } from "../../../../web/src/plugins/page-types/data/chart/axe
 import { DATA, DATA_SIZE } from "../../../../web/src/plugins/page-types/data/chart/data"
 import { NO_TABLE, tableIn } from "../../../../web/src/plugins/page-types/data/chart/table-in"
 import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
-import { addRow, type Draft, draftArgs, setCell } from "../../../../web/src/plugins/page-types/data/dataset/draft"
+import { type Draft, draftArgs } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 import { CORE_CATALOG, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
+import { addRowForTest, setCellForTest } from "./draft-helpers"
 
 const ready = () => sizedStore()
 type Store = ReturnType<typeof ready>
@@ -118,7 +119,7 @@ test("下書き: 足した行の数の列のセルは 0、数でない文字の�
     ],
     rows: [],
   }
-  d = addRow(d)
+  d = addRowForTest(d)
   expect(d.rows[0]!.cells).toEqual(["", "0"])
   expect(draftArgs(d)).toEqual({
     columns: [
@@ -127,9 +128,9 @@ test("下書き: 足した行の数の列のセルは 0、数でない文字の�
     ],
     rows: [{ cells: ["", 0] }],
   })
-  d = setCell(d, 0, 1, "12円")
+  d = setCellForTest(d, 0, 1, "12円")
   expect(draftArgs(d)).toBeNull()
-  d = setCell(d, 0, 1, " 12.5 ")
+  d = setCellForTest(d, 0, 1, " 12.5 ")
   expect(draftArgs(d)!.rows[0]!.cells).toEqual(["", 12.5])
 })
 
