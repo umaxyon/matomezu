@@ -68,6 +68,8 @@ test("ツリーの矢印: 上下は出ている行を移り、中へ入れる行
   // 最初は書庫ホーム（中を出している）。下へ: 最初の行（ブック b1）
   run("library-tree-move", { to: "down" })
   expect(at()).toMatchObject({ folder: "b1", picked: undefined })
+  // 矢印で中へ入れる行へ移っても、その行の中は出さない（追う間でも。中を出すのは右）
+  expect(at().unfolded ?? []).not.toContain("b1")
   // 右: 中を出す。もう一度右: 中の行（ページ）へ。ページは、それを持つブックの中身を出して選ぶ
   run("library-tree-unfold-or-next")
   expect(at().unfolded).toEqual([HOME_ID, "b1"])

@@ -51,7 +51,6 @@ import { MoveClashConfirm } from "./MoveClashConfirm"
 import { LIBRARY_ENTRY_OPEN } from "./open-commands"
 import { folderTitleOf } from "./open-target"
 import { usePickRows } from "./RowTable"
-import { followedAt } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { LIBRARY_ROW_HANDLERS, type LibraryRowHandlers } from "./ShownRowsList"
 import { LIBRARY_SCREEN } from "./screen"
@@ -71,6 +70,7 @@ import {
 import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
 import {
+  arrivedAt,
   openedFolderOf,
   openedShownOf,
   pathTo,
@@ -189,9 +189,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const follows = usePluginState(kit, LIBRARY_FOLLOW_OFF) !== FOLLOW_OFF
   const setFollowOff = useSetPluginState(kit, LIBRARY_FOLLOW_OFF)
   const resetFollowOff = useResetPluginState(kit, LIBRARY_FOLLOW_OFF)
-  // 行へ移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを置き直す。追う間は、中を出せる行（opens）ならその行の中もツリーに出す
-  const arrive = (row: { id: string; holder: string; holds: boolean }, opens: boolean) => {
-    const next = followedAt(read().folders, row, unfolded, libraryShown, follows && opens)
+  // 行を押して移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを、コマンドで移る所（tree-goto.ts の goTo）と同じ arrivedAt で置き直す。
+  // 追う間は、中を出せる行（unfolds）ならその行の中もツリーに出す。検索をやめるかは、呼ぶ所が決める（中へ入る enter だけがやめる）
+  const arrive = (row: { id: string; holder: string; holds: boolean }, unfolds: boolean) => {
+    const next = arrivedAt(read().folders, row, unfolded, libraryShown, follows && unfolds)
     if (next.folder !== opened) setFolder(next.folder)
     setPicked(next.picked)
     if (next.unfolded !== unfolded) setUnfolded([...next.unfolded])
