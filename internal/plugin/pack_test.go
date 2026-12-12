@@ -17,14 +17,14 @@ func packProject(t *testing.T, extra map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		ManifestFile: `{ "id": "@you/hello", "version": "1.2.0", "title": "Hello", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0", "dependencies": { "@you/other": "^1.0.0" } }`,
-		"index.ts":   "import { definePlugin } from \"matomezu\"\nimport { shout } from \"esm-lib\"\nexport default definePlugin({ id: shout(\"hello\") })\n",
-		"ui.tsx":     "import { definePluginUi } from \"matomezu/ui\"\nimport { badge } from \"cjs-lib\"\nimport \"./ui.css\"\nimport PLUGIN from \".\"\nexport const B = () => <b>{badge()}</b>\nexport default definePluginUi(PLUGIN, {})\n",
-		"ui.css":     ".hello { color: red }\n",
-		"README.md":  "# hello\n",
-		"LICENSE":    "MIT\n",
-		"files/a.png": "png",
-		"test/plugin.test.ts": "// not shipped\n",
+		ManifestFile:                        `{ "id": "@you/hello", "version": "1.2.0", "title": "Hello", "engine": "index.ts", "ui": "ui.tsx", "pluginApi": "0.1.0", "dependencies": { "@you/other": "^1.0.0" } }`,
+		"index.ts":                          "import { definePlugin } from \"matomezu\"\nimport { shout } from \"esm-lib\"\nexport default definePlugin({ id: shout(\"hello\") })\n",
+		"ui.tsx":                            "import { definePluginUi } from \"matomezu/ui\"\nimport { badge } from \"cjs-lib\"\nimport \"./ui.css\"\nimport PLUGIN from \".\"\nexport const B = () => <b>{badge()}</b>\nexport default definePluginUi(PLUGIN, {})\n",
+		"ui.css":                            ".hello { color: red }\n",
+		"README.md":                         "# hello\n",
+		"LICENSE":                           "MIT\n",
+		"files/a.png":                       "png",
+		"test/plugin.test.ts":               "// not shipped\n",
 		"node_modules/esm-lib/package.json": `{ "name": "esm-lib", "module": "index.mjs" }`,
 		"node_modules/esm-lib/index.mjs":    "export const shout = s => s.toUpperCase() + \"_FROM_ESM_LIB\"\n",
 		"node_modules/cjs-lib/package.json": `{ "name": "cjs-lib", "main": "index.js" }`,
@@ -195,6 +195,35 @@ func TestRefusesToPackANameTheBorrowedModuleDoesNotHave(t *testing.T) {
 	dir := packProject(t, map[string]string{"index.ts": "import { definePlugin, nope } from \"matomezu\"\nexport default definePlugin({ id: nope })\n"})
 	_, err := Pack(dir, filepath.Join(t.TempDir(), "x.zip"), modules)
 	if err == nil || !strings.Contains(err.Error(), `"matomezu" has no "nope"`) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestPacksAFolderToPublishToNpm(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "npm")
+	if err := PackDir(packProject(t, nil), out, modules); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Name    string   `json:"name"`
+		Version string   `json:"version"`
+		Files   []string `json:"files"`
+	}
+	if err := json.Unmarshal(b, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	if pkg.Name != "@you/hello" || pkg.Version != "1.2.0" || !reflect.DeepEqual(pkg.Files, []string{"engine.js", "files", ManifestFile, "ui.css", "ui.js"}) {
+		t.Fatalf("package.json is %s", b)
+	}
+	if _, err := Build(out, modules); err != nil {
+		t.Fatal(err)
+	}
+	// 空でないフォルダには書かない
+	if err := PackDir(packProject(t, nil), out, modules); err == nil || !strings.Contains(err.Error(), "not empty") {
 		t.Fatalf("got %v", err)
 	}
 }

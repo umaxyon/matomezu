@@ -1,7 +1,7 @@
 package plugin
 
 // ほかの人に渡す zip にまとめる（matomezu pack-plugin）: 開発者プロジェクトの engine と ui の入口を、npm のライブラリを取り込んでバンドルし、
-// 入れる側がそのまま読める zip（根に matomezu.json・engine.js・ui.js・ui.css・files/・README・LICENSE）にする。
+// 入れる側がそのまま読める zip（根に matomezu.json・engine.js・ui.js・ui.css・files/・README・LICENSE）にする。npm に出すフォルダ（同じ中身と package.json）にもできる。
 // 借りる名前（plugin-modules の表の名前）は取り込まず import のまま残す。取り込むと 2 つになって動かない物（表の名前のパッケージのほかの所・react-dom・zod）は断る。
 // まとめた物は Build（入れるときの変換）で確かめ、通らなければ zip を作らない
 
@@ -39,32 +39,90 @@ func PackFile(m Manifest) string {
 
 // Pack は、dir の開発者プロジェクトをほかの人に渡す zip にまとめ、out に zip を書く（在れば置き換える）。out が空なら今のディレクトリの PackFile。書いた zip の道を返す
 func Pack(dir, out string, modules Modules) (string, error) {
-	abs, err := filepath.Abs(dir)
+	m, packed, err := packChecked(dir, modules)
 	if err != nil {
 		return "", err
 	}
-	m, err := readManifest(abs)
-	if err != nil {
-		return "", err
-	}
+	defer os.RemoveAll(packed)
 	if out == "" {
 		out = PackFile(m)
 	}
-	tmp, err := os.MkdirTemp("", "matomezu-pack-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(tmp)
-	if err := packInto(abs, m, tmp, modules); err != nil {
-		return "", err
-	}
-	if _, err := Build(tmp, modules); err != nil {
-		return "", fmt.Errorf("the packed plugin cannot be installed: %w", err)
-	}
-	if err := writeZip(tmp, out); err != nil {
+	if err := writeZip(packed, out); err != nil {
 		return "", err
 	}
 	return out, nil
+}
+
+// PackDir は、zip と同じ中身に npm の package.json（name は id、version は版）を足して、out のフォルダ（空か、まだ無いフォルダ）に書く。そのフォルダで npm publish する
+func PackDir(dir, out string, modules Modules) error {
+	if entries, err := os.ReadDir(out); err == nil && len(entries) > 0 {
+		return fmt.Errorf("%s is not empty", out)
+	} else if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	m, packed, err := packChecked(dir, modules)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(packed)
+	if err := writePackageJSON(packed, m); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	return CopyProject(packed, out)
+}
+
+// packChecked は、dir の入口をまとめて作業用のフォルダに書き、入れるときの変換（Build）で確かめる。返すフォルダは呼ぶ側が消す
+func packChecked(dir string, modules Modules) (Manifest, string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return Manifest{}, "", err
+	}
+	m, err := readManifest(abs)
+	if err != nil {
+		return Manifest{}, "", err
+	}
+	tmp, err := os.MkdirTemp("", "matomezu-pack-")
+	if err != nil {
+		return Manifest{}, "", err
+	}
+	if err := packInto(abs, m, tmp, modules); err != nil {
+		os.RemoveAll(tmp)
+		return Manifest{}, "", err
+	}
+	if _, err := Build(tmp, modules); err != nil {
+		os.RemoveAll(tmp)
+		return Manifest{}, "", fmt.Errorf("the packed plugin cannot be installed: %w", err)
+	}
+	return m, tmp, nil
+}
+
+// writePackageJSON は、dir（まとめた中身）に npm の package.json を書く。files は dir の中の物（README・LICENSE は npm が足すので書かない）
+func writePackageJSON(dir string, m Manifest) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	files := []string{}
+	for _, e := range entries {
+		lower := strings.ToLower(e.Name())
+		if !strings.HasPrefix(lower, "readme") && !strings.HasPrefix(lower, "license") && !strings.HasPrefix(lower, "licence") {
+			files = append(files, e.Name())
+		}
+	}
+	pkg := struct {
+		Name        string   `json:"name"`
+		Version     string   `json:"version"`
+		Description string   `json:"description,omitempty"`
+		Files       []string `json:"files"`
+	}{m.ID, m.Version, m.Description, files}
+	b, err := json.MarshalIndent(pkg, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "package.json"), append(b, '\n'), 0o644)
 }
 
 // packInto は、src の入口をまとめ、matomezu.json と zip に入れるファイルと一緒に dst に書く
