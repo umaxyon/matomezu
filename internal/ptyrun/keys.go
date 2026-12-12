@@ -4,7 +4,11 @@
 // どの AI のプログラムかは知らない（その事情は clients/<AI の名前> が持ち、cmd/matomezu が組み合わせる）
 package ptyrun
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 // Draft は、利用者のキー入力から見た、AI のプログラムのCLIプロンプトの下書き。
 // 打った文字を数え、送った（Enter）・消した（Ctrl+C）で空に戻す。数えきれない操作（履歴を呼び出す・行を消すなど）のあとは、
@@ -20,6 +24,9 @@ type Draft struct {
 	lost     bool   // 打った文字の並びが分からない操作（カーソル・補完など）のあと
 	sentAs   string // 最後に送った文（分からなければ空）
 	answered bool   // 最後の Feed に、問いに答えるキー（文字・Enter・Ctrl+C・Esc）があった（矢印などで選んでいるだけのときは false）
+	switched bool   // 最後の Feed に、打つ・消す・カーソルを動かす・選ぶのほかのキー（会話を替える・画面を開くかもしれない）があった
+	picked   bool   // 最後の Feed に、開いた画面で選ぶ・閉じるキー（Esc・空のCLIプロンプトの ←・PageUp・PageDown）があった（CLIプロンプトでは会話を替えるかもしれない）
+	closed   bool   // 最後の Feed に、開いた画面を閉じるキー（Esc・Ctrl+C）があった
 	focus    byte   // 最後の Feed で読んだ、最後のフォーカスの知らせ（'I' 入った・'O' 外れた・無ければ 0）
 }
 
@@ -47,14 +54,27 @@ func (d *Draft) Aside(b []byte) (answered bool) {
 	other.Feed(b)
 	d.pend, d.paste = other.pend, other.paste
 	d.keyed, d.sent, d.focus = other.keyed, false, other.focus
+	d.switched, d.picked, d.closed = other.switched, other.picked, other.closed
 	return other.answered
 }
+
+// Switched は、最後の Feed に、打つ・消す・カーソルを動かす・選ぶのほかのキー（会話を替える・画面を開くかもしれない）があったか
+func (d *Draft) Switched() bool { return d.switched }
+
+// Picked は、最後の Feed に、開いた画面で選ぶ・閉じるキー（Esc・空のCLIプロンプトの ←・PageUp・PageDown）があったか
+func (d *Draft) Picked() bool { return d.picked }
+
+// Closed は、最後の Feed に、開いた画面を閉じるキー（Esc・Ctrl+C）があったか
+func (d *Draft) Closed() bool { return d.closed }
 
 // Feed は、利用者の端末から読んだバイト b を読み、下書きを進める
 func (d *Draft) Feed(b []byte) {
 	d.keyed = false
 	d.sent = false
 	d.answered = false
+	d.switched = false
+	d.picked = false
+	d.closed = false
 	d.focus = 0
 	if len(d.pend) > 0 {
 		b = append(d.pend, b...)
@@ -108,6 +128,7 @@ func (d *Draft) control(r rune) {
 		d.send()
 	case 0x03: // Ctrl+C: CLIプロンプトを空にする
 		d.submit()
+		d.closed = true
 	case 0x7f, 0x08:
 		d.back()
 	case '\n': // Ctrl+J: 改行を足す
@@ -126,6 +147,9 @@ func (d *Draft) control(r rune) {
 			return
 		}
 		d.keyed = true // ほかの Ctrl のキー（画面を切り替えるなど）は下書きを変えない
+		if !editKey(r + '@') {
+			d.switched = true
+		}
 	}
 }
 
@@ -193,7 +217,10 @@ func (d *Draft) escape(b []byte) (n int, complete bool) {
 	// Alt と一緒に押したキー
 	d.keyed = true
 	d.unknown = true
-	_, size := utf8.DecodeRune(b[1:])
+	r, size := utf8.DecodeRune(b[1:])
+	if !altEditKey(r) {
+		d.switched = true
+	}
 	return 1 + size, true
 }
 
@@ -201,6 +228,8 @@ func (d *Draft) escape(b []byte) (n int, complete bool) {
 func (d *Draft) esc() {
 	d.keyed = true
 	d.answered = true
+	d.picked = true
+	d.closed = true
 	d.lost = true
 	if d.n > 0 {
 		d.unknown = true
@@ -214,6 +243,24 @@ func (d *Draft) cursor(final byte) {
 	if (final == 'A' || final == 'B') && d.n == 0 {
 		d.unknown = true
 	}
+	switch final {
+	case 'A', 'B', 'C', 'D', 'H', 'F':
+		if final == 'D' && d.n == 0 {
+			d.picked = true // 空のCLIプロンプトの ← は、CLIプロンプトの中で動かない（ほかの物を開くキーと見る）
+		}
+	default:
+		d.switched = true // F1〜F4 など
+	}
+}
+
+// editKey は、Ctrl と一緒に押すと、打った物を直す・カーソルを動かすキー（大文字の A〜Z）か
+func editKey(r rune) bool {
+	return strings.ContainsRune("ABDEFHJKNPUWY", r)
+}
+
+// altEditKey は、Alt と一緒に押すと、打った物を直す・カーソルを動かすキーか
+func altEditKey(r rune) bool {
+	return strings.ContainsRune("bfdBFD\x7f\b", r)
 }
 
 // csi は、ESC [ で始まる列を読む
@@ -260,8 +307,14 @@ func (d *Draft) csi(b []byte) (int, bool) {
 		d.kitty(params)
 	case '~':
 		d.keyed = true
-		if first(params) == 3 { // Delete
+		switch first(params) {
+		case 3: // Delete
 			d.back()
+		case 1, 4, 7, 8: // Home・End
+		case 5, 6: // PageUp・PageDown
+			d.picked = true
+		default:
+			d.switched = true // F5 からの機能キーなど
 		}
 	default:
 		d.cursor(final)
@@ -289,9 +342,13 @@ func (d *Draft) kitty(params string) {
 		d.back()
 	case ctrl && (code == 'c' || code == 'C'):
 		d.submit()
+		d.closed = true
 	case ctrl || alt:
 		d.keyed = true
 		d.unknown = true
+		if (ctrl && !editKey(unicode.ToUpper(rune(code)))) || (!ctrl && !altEditKey(rune(code))) {
+			d.switched = true
+		}
 	case code == 9:
 		d.keyed = true
 		d.lost = true // 補完
@@ -300,6 +357,7 @@ func (d *Draft) kitty(params string) {
 	default:
 		d.keyed = true
 		d.lost = true
+		d.switched = true // kitty の機能キー（F1 など）
 	}
 }
 

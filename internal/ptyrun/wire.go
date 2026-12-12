@@ -25,6 +25,12 @@ type Options struct {
 	Noted func(event Event, session, host string)
 	// Clears は、中の AI のプログラムの会話を空にするコマンド（利用者がこれを送ったあとは、起こす知らせを新しい会話に打つ）
 	Clears []string
+	// Keeps は、中の AI のプログラムの会話を替えないコマンド（利用者がこれを送っても、どの会話かを忘れない。開いた画面は PromptShown で閉じたのを見る）。
+	// PromptShown が nil なら使わない
+	Keeps []string
+	// PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、空の CLIプロンプトが出ていて、ほかの画面が開いていないかを読む。
+	// nil なら画面を写さず、キーとフックだけで打ってよいかを決める
+	PromptShown func(rows []string) bool
 	// Watches は、使う側が中の AI のプログラムの起こす知らせの watch を持つか（Hello で CanWatch と答える）
 	Watches bool
 	// Notice は、中の AI のプログラムが書いた端末の知らせ（OSC 9）の本文を、出来事に読み替える（許可を求めた知らせなら EventAsk）。
