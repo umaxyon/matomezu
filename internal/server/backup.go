@@ -17,6 +17,8 @@ import (
 // （常駐を止めて立て直すので、終わりは待たない）。Settings はバックアップの設定（データの外に持つ）を読み、Configure は書く
 // （置き場に書けなければ storage.ErrBackupsDirNotWritable を包んで返し、何も変えない）
 type Backups struct {
+	// Database は、常駐が使う データベースの接続文字列（パスワードは伏せた物。画面は見せるだけ）
+	Database   string
 	Dir        func() string
 	DefaultDir string
 	Take       func(now time.Time) (storage.BackupEntry, error)
@@ -56,6 +58,7 @@ type BackupEntry struct {
 
 // BackupList は、バックアップの設定と、今の置き場 Dir と既定の置き場 DefaultDir と、置き場にあるバックアップ（新しい順）
 type BackupList struct {
+	Database   string        `json:"database"`
 	Daily      BackupDaily   `json:"daily"`
 	Keep       int           `json:"keep"`
 	Dir        string        `json:"dir"`
@@ -75,7 +78,7 @@ func (h *Hub) backupList(b *Backups) (BackupList, error) {
 	if err != nil {
 		return BackupList{}, err
 	}
-	list := BackupList{Daily: set.Daily, Keep: set.Keep, Dir: dir, DefaultDir: b.DefaultDir, Entries: make([]BackupEntry, 0, len(all)), RestoreFailed: h.restoreFailed.Load()}
+	list := BackupList{Database: b.Database, Daily: set.Daily, Keep: set.Keep, Dir: dir, DefaultDir: b.DefaultDir, Entries: make([]BackupEntry, 0, len(all)), RestoreFailed: h.restoreFailed.Load()}
 	for _, e := range all {
 		list.Entries = append(list.Entries, BackupEntry{Name: e.Name, Kind: e.Kind, At: e.At, Size: e.Size, Newer: e.Form > storage.DataVersion()})
 	}

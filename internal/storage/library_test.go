@@ -42,6 +42,7 @@ func beforeLibrary(t *testing.T, path string, qs ...string) {
 // beforeMigration は、足し方 n を行う前の形の置き場所を path に作り、qs を行う
 func beforeMigration(t *testing.T, path string, n int, qs ...string) {
 	t.Helper()
+	sqliteOnly(t) // 前の形の SQLite のファイルを作る（PostgreSQL の形の移し替えは TestOpenPostgresUpgradesAnOldForm）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +93,7 @@ func TestEmptyStorageGetsOnlyTheLibraryHomeTheTrashAndTheUnreadableFolder(t *tes
 // どのフォルダにも入っていないフォルダ（ブック。読めない物も）は、書庫ホームの中のフォルダ「旧ブック」に id の順で入る。
 // ブック・バインダ・ページの行は、本文も版も書いた時刻も変わらない
 func TestBooksMoveIntoTheOldBooksFolder(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeLibrary(t, path,
 		`INSERT INTO folders (id, body, version, updated_at) VALUES
@@ -112,7 +114,7 @@ func TestBooksMoveIntoTheOldBooksFolder(t *testing.T) {
 	db.Close()
 
 	s := open(t, path)
-	sdb := s.(*sqliteStorage).db
+	sdb := s.(*sqlStorage).db.DB
 	afterFolders := rawRows(t, sdb, "folders")
 	if !maps.Equal(rawRows(t, sdb, "pages"), beforePages) {
 		t.Fatalf("pages changed: %v", rawRows(t, sdb, "pages"))
@@ -169,6 +171,7 @@ func rawStrings(list []json.RawMessage) []string {
 
 // ブックの触れた時刻は、書庫ホームやフォルダの下に入っていても、入っていないときと同じ。書庫ホームとフォルダの時刻は返さない
 func TestTouchedOfBooksInFolders(t *testing.T) {
+	sqliteOnly(t)
 	put := func(s Storage, placed bool) {
 		t.Helper()
 		batch := Batch{
@@ -195,7 +198,7 @@ func TestTouchedOfBooksInFolders(t *testing.T) {
 	// 書いた時刻を揃えるため、どちらの置き場所の行も同じ時刻に書き直す
 	same := func(s Storage) map[string]string {
 		t.Helper()
-		db := s.(*sqliteStorage).db
+		db := s.(*sqlStorage).db.DB
 		for _, q := range []string{`UPDATE folders SET updated_at = 't-' || id`, `UPDATE pages SET updated_at = 't-' || id`} {
 			if _, err := db.Exec(q); err != nil {
 				t.Fatal(err)
@@ -222,9 +225,10 @@ func TestTouchedOfBooksInFolders(t *testing.T) {
 
 // 読めない物のフォルダの移し替えは、行が無ければ空の行を作り、在れば触らない。同じ id がほかの役の行なら止める
 func TestUnreadableFolderIsAddedOnce(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	s := open(t, path)
-	db := s.(*sqliteStorage).db
+	db := s.(*sqlStorage).db.DB
 	if _, err := db.Exec(`UPDATE folders SET body = ?, version = 4 WHERE id = ?`,
 		`{"folderRole":"unreadable","id":"library-unreadable","lineup":[{"entry":{"kind":"page","id":"x"}}]}`, UnreadableID); err != nil {
 		t.Fatal(err)

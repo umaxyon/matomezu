@@ -8,6 +8,7 @@ import (
 // 名前を変えた id は、本文の中で値が丸ごと同じ所だけ変わる（ページのタイプ・バインダのページのタイプ・ディレクトリ構成図のアイコン・設定のキー）。
 // 文の中の id（\" で囲んだ物も） とほかの値、キーの順は変えず、変えたページとフォルダの版を 1 上げる
 func TestRenamedIDsAreRewritten(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 32,
 		`INSERT INTO pages VALUES
@@ -17,7 +18,7 @@ func TestRenamedIDsAreRewritten(t *testing.T) {
 		`INSERT INTO folders VALUES ('f1', '{"pageType":"@matomezu/slide-book:slide","title":"スライド"}', 2, 'x')`,
 		`INSERT INTO settings VALUES ('u', '{"keys":{"@matomezu/dir:entry-rename":["F2"]},"bound":"@matomezu/dir:entry-rename"}', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	row := func(q, id string) (string, int) {
 		var body string
 		var version int
