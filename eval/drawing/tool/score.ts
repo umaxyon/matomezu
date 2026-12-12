@@ -176,9 +176,12 @@ export function score(read: ReadPage, subject: Subject): Score {
     }).length
   const holds = (id: string | undefined, word: string) =>
     id !== undefined && (has(id, word) || ancestors(id).some(x => has(x, word)))
+  // 言葉は空白と桁のコンマを除いて比べる（お題の「1 月」「1500」が図では「1月」「1,500」になる）
+  const bare = (s: string) => s.replace(/[\s,，、]/g, "")
+  const allBare = bare(allText)
   const words = count(
     subject.keys.words,
-    w => allText.includes(w),
+    w => allBare.includes(bare(w)),
     w => `言葉 ${w}`,
   )
   const linesOk = count(
@@ -249,6 +252,14 @@ export function score(read: ReadPage, subject: Subject): Score {
     nestOk: ratio(nestOk, subject.keys.nest.length),
     missing,
     paperUse: Math.round(paperUse * 100) / 100,
-    typeOk: subject.types === undefined || subject.types.includes(String(page.type)) ? 1 : 0,
+    typeOk:
+      subject.types === undefined ||
+      subject.types.some(t =>
+        typeof t === "string"
+          ? t === page.type
+          : t.type === page.type && shapes.some(s => s.item.item === t.item),
+      )
+        ? 1
+        : 0,
   }
 }
