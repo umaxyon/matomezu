@@ -28,6 +28,8 @@ export const PLAIN_HEAD: LineHead = { kind: "plain" }
 export interface RichLine {
   readonly head: LineHead
   readonly runs: readonly Run[]
+  // 幅で折り（手の改行でない）、次の行が空白を挟まずに続く（折った所で空白を落としていない）行にだけ付く
+  readonly joinsNext?: true
 }
 const plainLine = (runs: readonly Run[]): RichLine => ({ head: PLAIN_HEAD, runs })
 // 字の無い行
@@ -196,9 +198,10 @@ export function wrapRich(text: string, width: number, font: Font, marks: RichMar
     const s = parseParagraph(p, marks)
     const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
     const room = Math.max(1, width - headWidth(s.head, font))
-    return breakParagraph(s.chars, widths, room).map(([a, b], n): RichLine => {
+    const spans = breakParagraph(s.chars, widths, room)
+    return spans.map(([a, b], n): RichLine => {
       const head: LineHead = s.head.kind === "item" && n > 0 ? { kind: "hang", mark: s.head.mark } : s.head
-      return { head, runs: runsOf(s, a, b) }
+      return { head, runs: runsOf(s, a, b), ...(spans[n + 1]?.[0] === b && b > a ? { joinsNext: true } : {}) }
     })
   })
 }
