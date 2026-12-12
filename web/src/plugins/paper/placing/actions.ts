@@ -372,7 +372,7 @@ export const ITEM_RESIZE = kit.defineAction({
   // 文字の切れた形を、全部を出すのに要る大きさにする（base の、AI に見せる切れ）。高さが幅で決まる形は、幅だけを変える
   truncatedFix: (catalog, item, { w, h }) => {
     if (!catalog.items.get(item.item)?.capabilities.includes("resizable")) return NO_TRUNCATED_FIX
-    const stretch = stretchOf(catalog, item.item)
+    const stretch = stretchOf(catalog, item.item, "items")
     const tall = stretch === "width" || stretch === "ratio" ? undefined : h
     if (w === undefined && tall === undefined) return NO_TRUNCATED_FIX
     return { item: item.id, ...(w !== undefined ? { w } : {}), ...(tall !== undefined ? { h: tall } : {}) }
@@ -385,7 +385,7 @@ export const ITEM_RESIZE = kit.defineAction({
       return { declined: `${now.item} cannot be resized` }
     const size = placedSize(ctx.catalog, now)
     if (size === NO_SIZE) return { declined: `${args.item} has no size to change` }
-    const stretch = stretchOf(ctx.catalog, now.item)
+    const stretch = stretchOf(ctx.catalog, now.item, "items")
     const widthOnly = stretch === "width"
     // ピクトを持つ形は、先にピクトの大きさを変える（枠の真ん中と上を保つ）
     const figured = figureArgs(ctx.catalog, now, args)
