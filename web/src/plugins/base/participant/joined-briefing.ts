@@ -94,23 +94,33 @@ function joinedPageOf(catalog: CoreCatalog, inputs: JoinedInputs, page: PageJson
   return { def, ...def.textOf(page, read, setting, inputs.now) }
 }
 
-// 参加の文の 1 区切り: 全部の文 full と、字数が足りないときに代わりに渡す短い文 short（無ければ落とせない）
+// 参加の文の 1 区切り: 全部の文 full と、字数が足りないときに代わりに渡す短い文 short（無ければ落とせない）。
+// dropOrder は替える順（小さい物から替える）。読み直せる一覧は LISTED、引き継ぎの要の中身（ノートなど）は CONTENT
 interface Unit {
   full: string
   short?: string
+  dropOrder?: number
 }
+
+// 区切りを替える順: 一覧を先に替え、ページの中身は一覧を全部替えても足りないときだけ替える
+const LISTED = 0
+const CONTENT = 1
 
 const lengthOf = (text: string) => [...text].length
 
-// 区切り units を、改行でつないで字数 budget に収まるように、長い物から短い文に替えた文（どれを替えても収まらなければ、替えられる物を全部替えた文）
+// 区切り units を、改行でつないで字数 budget に収まるように、dropOrder の小さい物から、同じ dropOrder では長い物から短い文に替えた文
+// （どれを替えても収まらなければ、替えられる物を全部替えた文）
 function fitted(units: readonly Unit[], budget: number): string {
   const chosen = units.map(u => u.full)
   const total = () => lengthOf(chosen.join("\n"))
+  const orderOf = (u: Unit | undefined) => u?.dropOrder ?? CONTENT
+  const before = (i: number, at: number) =>
+    orderOf(units[i]) < orderOf(units[at]) ||
+    (orderOf(units[i]) === orderOf(units[at]) && lengthOf(chosen[i] ?? "") > lengthOf(chosen[at] ?? ""))
   while (total() > budget) {
     let at = -1
     units.forEach((u, i) => {
-      if (u.short !== undefined && chosen[i] === u.full && (at < 0 || lengthOf(u.full) > lengthOf(chosen[at] ?? "")))
-        at = i
+      if (u.short !== undefined && chosen[i] === u.full && (at < 0 || before(i, at))) at = i
     })
     if (at < 0) break
     chosen[at] = units[at]?.short ?? ""
@@ -125,7 +135,7 @@ const leftOut = (what: string, size: number) => `(${what}: ${size} characters, l
 export type BriefingPart = "all" | NonNullable<HostMessage["briefing"]>
 
 // ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
-// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする。part はどこまでを組むか
+// 字数 budget に収まるよう、読み直せる一覧から、それでも足りなければ長いページの中身から落とし、ページなら id と字数と「read_page で読む」だけにする。part はどこまでを組むか
 export function joinedBriefingIn(
   catalog: CoreCatalog,
   inputs: JoinedInputs,
@@ -172,6 +182,7 @@ function workroomUnits(catalog: CoreCatalog, inputs: JoinedInputs, room: string)
       units.push({
         full: text,
         short: leftOut(`What ${translate(catalog.messages, "en", s.title)} tells`, lengthOf(text)),
+        dropOrder: LISTED,
       })
   }
   return units
@@ -185,6 +196,7 @@ function adminRoleUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
     units.push({
       full: rooms,
       short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
+      dropOrder: LISTED,
     })
   return units
 }
@@ -225,6 +237,7 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
     units.push({
       full: `Its other pages: ${others.join(", ")}.`,
       short: `It has ${others.length} other pages and binders: read the book with read_book.`,
+      dropOrder: LISTED,
     })
   return units
 }
@@ -263,6 +276,7 @@ function adminUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
     units.push({
       full: `Also kept for the administrator, as book / page (read one with read_page when you work on what its book is for): ${listed.join(", ")}.`,
       short: leftOut("The list of the pages kept for the administrator", lengthOf(listed.join(", "))),
+      dropOrder: LISTED,
     })
   return units
 }

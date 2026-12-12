@@ -17,7 +17,7 @@ func pairedReceiverWorlds(t *testing.T) (a, b *Hub, aURL, bURL, tallyID, s2 stri
 	t.Helper()
 	as, bs, a, b := pairedWorlds(t)
 	for _, h := range []*Hub{a, b} {
-		if _, err := h.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+		if _, err := h.addFromDir("../../test/added-plugins/ex16"); err != nil {
 			t.Fatal(err)
 		}
 		if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {

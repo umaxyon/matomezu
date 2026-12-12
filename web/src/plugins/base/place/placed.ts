@@ -92,8 +92,9 @@ declare module "../../../core/catalog" {
     // 子の形を持つ形の、子の領域の下に空ける高さ（キャプションや本文を底に置くときなど）。無ければ NEST_PADDING
     childBottom?(item: D): number
     // 大きさを変えられる向き（紙とスライドのつまみと、大きさを変えるアクションが読む）: "width" なら幅だけ（高さは中身から決まる形。つかめるのは左右の辺だけで、高さは置いた大きさのまま）。
-    // "ratio" なら幅と高さの比を保つ（つかめるのは角だけ。高さは幅から決まる）。無ければ幅も高さも
-    stretch?: Stretch
+    // "ratio" なら幅と高さの比を保つ（つかめるのは角だけ。高さは幅から決まる）。無ければ幅も高さも。
+    // 置いた所で変える形は、紙の上（items）とスライドの並び（slide。スライドと背景）ごとに書く（書かない所は幅も高さも）
+    stretch?: Stretch | { readonly [where in StretchWhere]?: Stretch }
     // 置くときの項目: 置く並び lineup（同じページの紙の形か、スライドの並び）を見て、書いた項目 props を整えた項目
     // （番号の丸の次の番号など）。置くアクション（紙の item-place・スライドの slide-place）が、項目を読んだあとに通す。写しを貼るときは通さない
     startProps?(props: D["props"], lineup: readonly ShapeData[]): D["props"]
@@ -109,10 +110,21 @@ declare module "../../../core/catalog" {
 export type Stretch = "width" | "ratio"
 export const STRETCH_BOTH = "both"
 
-// アイテム item の大きさを変えられる向き（表に無いアイテムは both）
-export function stretchOf(catalog: CoreCatalog, item: string): Stretch | typeof STRETCH_BOTH {
+// 形を置いた所: 紙の上（items）か、スライドの並び（slide。スライドのページと背景）
+export type StretchWhere = "items" | "slide"
+
+// アイテム item を where に置いたときの、大きさを変えられる向き（表に無いアイテムは both）
+export function stretchOf(catalog: CoreCatalog, item: string, where: StretchWhere): Stretch | typeof STRETCH_BOTH {
   const def = shapeDefOf(catalog, item)
-  return (def !== NO_SHAPE_DEF ? def.stretch : undefined) ?? STRETCH_BOTH
+  const stretch = def !== NO_SHAPE_DEF ? def.stretch : undefined
+  return (typeof stretch === "object" ? stretch[where] : stretch) ?? STRETCH_BOTH
+}
+
+// 形のビューに渡す中身: 形の定義の content に宣言したフィールドの名前 → その値（紙の上の形も、スライドの並びの形も）
+export function shapeContentOf(catalog: CoreCatalog, shape: PlacedShape): Readonly<Record<string, unknown>> {
+  const def = shapeDefOf(catalog, shape.item)
+  const fields = Object.keys((def !== NO_SHAPE_DEF && def.content) || {})
+  return Object.fromEntries(fields.map(k => [k, (shape as Record<string, unknown>)[k]]))
 }
 
 // 置こうとしているアイテムの左上を、ポインタから左上へこれだけ離す（画面の px。紙もスライドも、押すと置く所はここ）

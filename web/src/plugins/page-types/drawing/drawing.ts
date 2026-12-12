@@ -4,12 +4,13 @@ import { COMPARE_OPTIONS_EXAMPLE, SYSTEM_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE, USE
 import { CLASS_EXAMPLE, ER_EXAMPLE } from "./examples-class-er"
 import { kit } from "./kit"
 
-// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・クラスの箱とテーブルの箱・シェイプ・星の段階評価（形・クラスとテーブルの箱・シェイプ・星の段階評価はシェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・見出し・字の入る形・クラスの箱とテーブルの箱・シェイプ・星の段階評価（形・クラスとテーブルの箱・シェイプ・星の段階評価はシェイプパネルに並ぶ）、線
 const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
   "@matomezu/data:shape-data",
   "@matomezu/box:shape-notice",
+  "@matomezu/box:shape-heading",
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
   "@matomezu/shape:shape-parallelogram",
@@ -26,7 +27,7 @@ const ITEMS = [
   "@matomezu/line:connector-line",
 ] as const
 
-// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
+// 背景で中身ごと拡大して描く形（テキストレンジとシェイプとリスト）。置いたときは等倍で、角のつまみで中身ごと拡大する
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -37,9 +38,10 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
   "@matomezu/shape:shape-number-circle",
+  "@matomezu/list:shape-list", // リストは、高さを中身に合わせ、幅だけを変える
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ・リスト）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-callout",

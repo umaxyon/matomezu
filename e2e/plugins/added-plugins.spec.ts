@@ -50,9 +50,9 @@ const temps: string[] = []
 test.afterEach(async ({ context }) => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true })
   const { plugins } = await (await context.request.get("/api/data")).json()
-  for (const { id, installed } of plugins as { id: string; installed?: boolean }[])
+  for (const { id } of plugins as { id: string }[])
     if (id !== "ex2")
-      await context.request.post(installed ? "/api/plugins/uninstall" : "/api/plugins/remove", {
+      await context.request.post("/api/plugins/uninstall", {
         headers: aiAuth(),
         data: { id },
       })
@@ -112,17 +112,17 @@ const loaded = (page: Page) =>
       .filter(p => /^\/api\/plugins\/[^/]+\/ui\./.test(p)),
   )
 
-test("動いている常駐にプラグインを足すと、開いている画面が読み直して取り込む。外すと読み直して消える", async ({
+test("動いている常駐にプラグインをインストールすると、開いている画面が読み直して取り込む。アンインストールすると読み直して消える", async ({
   page,
 }) => {
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   await untilReloaded(page, async () => {
-    const linked = await page.request.post("/api/plugins", {
+    const answer = await page.request.post("/api/plugins/install", {
       headers: aiAuth(),
       data: { dir: resolve("test/added-plugins/ex3") },
     })
-    expect(await linked.json()).toEqual({ ok: true, id: "ex3" })
+    expect(await answer.json()).toEqual({ ok: true, id: "ex3" })
   })
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex3"])
@@ -130,14 +130,14 @@ test("動いている常駐にプラグインを足すと、開いている画�
   await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/ex2/ui.js"])
 
   await untilReloaded(page, async () => {
-    const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })
+    const removed = await page.request.post("/api/plugins/uninstall", { headers: aiAuth(), data: { id: "ex3" } })
     expect(await removed.json()).toEqual({ ok: true })
   })
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
 
-test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［無効にして開く］でホストで無効に戻して開き直す（リンクした物も外さない）", async ({
+test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［無効にして開く］でホストで無効に戻して開き直す（アンインストールはしない）", async ({
   page,
 }) => {
   // 星のビューを結んでいない ex3（ホストのエンジンでは台帳アセンブルでき、画面の見た目の台帳アセンブルで食い違う）
@@ -152,7 +152,7 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   })
   await openFirstBook(page)
   // 足したときは無効（名乗りと文言だけで組むので、見た目は食い違わない）。有効にすると、見た目の台帳アセンブルで食い違う
-  expect(await link(page, dir)).toEqual(["ex3"])
+  expect(await installAll(page, dir)).toEqual(["ex3"])
   await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toBeVisible()
   await expect(page).toHaveTitle("matomezu を開けません")
   await expect(page.getByText("ex3", { exact: true })).toBeVisible()
@@ -182,7 +182,7 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効�
   const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
-  await link(page, dir)
+  await installAll(page, dir)
   const stopped = (p: Page) => p.getByRole("heading", { name: "matomezu を開けません" })
   await expect(stopped(page)).toBeVisible()
   const other = await newPage()
@@ -204,7 +204,7 @@ test("起動エラーの画面で無効にしたプラグインのページを�
   const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
-  expect(await link(page, dir)).toEqual(["ex3"])
+  expect(await installAll(page, dir)).toEqual(["ex3"])
   // ホストのエンジンには ex3 が入っているので、AI は ex3 のページを持つブックを作れる
   const ai = await joinedAiAuth()
   const perform = (action: string, args: object, on?: object) => aiPerform(page, { action, args, on }, ai)
@@ -230,28 +230,28 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
   await openFirstBook(page)
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   await untilReloaded(page, async () => {
-    const linked = await page.request.post("/api/plugins", {
+    const answer = await page.request.post("/api/plugins/install", {
       headers: aiAuth(),
       data: { dir: resolve("test/added-plugins/ex1") },
     })
-    expect(await linked.json()).toEqual({ ok: true, id: "ex1" })
+    expect(await answer.json()).toEqual({ ok: true, id: "ex1" })
   })
   // 足したときは無効なので、有効にするまで置かない
   await expect(page.getByRole("button", { name: "あいさつする" })).toHaveCount(0)
   await enablePlugins(page, "ex1")
   await expect(page.getByRole("button", { name: "あいさつする" })).toBeVisible()
-  const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex1" } })
+  const removed = await page.request.post("/api/plugins/uninstall", { headers: aiAuth(), data: { id: "ex1" } })
   expect(await removed.json()).toEqual({ ok: true })
 })
 
 // 作り手の違う見本を一緒に使うテストは、使う見本を自分で足す
 // 足した追加プラグインは無効なので、足してから有効にする（テストの用意の口。有効にする操作そのものは、設定の「プラグイン」を使うテストが確かめる）。ex2 は、はじめから有効。
 // 返すのは、足したプラグインの id（dirs の順）
-const link = async (page: Page, ...dirs: string[]): Promise<string[]> => {
+const installAll = async (page: Page, ...dirs: string[]): Promise<string[]> => {
   const ids: string[] = []
   for (const dir of dirs) {
-    const linked = await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir: resolve(dir) } })
-    const body = await linked.json()
+    const answer = await page.request.post("/api/plugins/install", { headers: aiAuth(), data: { dir: resolve(dir) } })
+    const body = await answer.json()
     expect(body.ok).toBe(true)
     ids.push(body.id)
   }
@@ -260,10 +260,10 @@ const link = async (page: Page, ...dirs: string[]): Promise<string[]> => {
   return ids
 }
 // 足すだけ（有効にしない）
-const linkOnly = async (page: Page, ...dirs: string[]) => {
+const installOnly = async (page: Page, ...dirs: string[]) => {
   for (const dir of dirs) {
-    const linked = await page.request.post("/api/plugins", { headers: aiAuth(), data: { dir: resolve(dir) } })
-    expect((await linked.json()).ok).toBe(true)
+    const answer = await page.request.post("/api/plugins/install", { headers: aiAuth(), data: { dir: resolve(dir) } })
+    expect((await answer.json()).ok).toBe(true)
   }
 }
 const saved = (page: Page, id: string) => storedBook(page.request, id)
@@ -271,7 +271,7 @@ const saved = (page: Page, id: string) => storedBook(page.request, id)
 test("3 つを読ませると、作り手の違うプラグインのボタンが同じ UI マッピングに並び、ex3 のテーマを ex2 のブックに使える", async ({
   page,
 }) => {
-  await linkOnly(page, "test/added-plugins/ex1", "test/added-plugins/ex3")
+  await installOnly(page, "test/added-plugins/ex1", "test/added-plugins/ex3")
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex1", "ex3"])
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
@@ -287,7 +287,7 @@ test("3 つを読ませると、作り手の違うプラグインのボタンが
 test("AI は actions で追加プラグインのアクションを読み、perform で行える。形は選んだタイプのブックにだけ置ける", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex3")
+  await installAll(page, "test/added-plugins/ex3")
   await openFirstBook(page)
   // 目次に追加プラグインのアクションとアイテムが出て、ids で全文を引ける
   const { index } = await (await page.request.get("/api/ai/catalog", { headers: aiAuth() })).json()
@@ -320,7 +320,7 @@ test("AI は actions で追加プラグインのアクションを読み、perfo
 test("新しいブックのダイアログに追加プラグインのタイプが並び、ex3 のボードは自分の紙で始まって、保存して読み直せる", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex3")
+  await installAll(page, "test/added-plugins/ex3")
   await openFirstBook(page)
   await pickFromMenu(page, "画面を分割")
   const dialog = await openNewBookDialog(page)
@@ -351,7 +351,7 @@ test("新しいブックのダイアログに追加プラグインのタイプ�
 test("ex6 と ex7 を読ませると、ex7 の木箱が ex6 の拡張ポイントのメソッドに答え、ex6 のアクションがその答えを使う（ex7 は ex6 の仕様だけを読む）", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex6", "test/added-plugins/ex7")
+  await installAll(page, "test/added-plugins/ex6", "test/added-plugins/ex7")
   const yard = {
     id: "yard-1",
     title: "置き場",
@@ -384,7 +384,7 @@ test("ex6 と ex7 を読ませると、ex7 の木箱が ex6 の拡張ポイン�
 test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許した（writableBy）棚を、自分のスタンプの作成と同じ 1 トランザクションで変えて残し、読み直しても同じ。ex9 が許していない種類には書けない", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex9", "test/added-plugins/ex14")
+  await installAll(page, "test/added-plugins/ex9", "test/added-plugins/ex14")
   const perform = (body: { action: string; args: object; on?: object }) => aiPerform(page, body)
   const shelf = await perform({ action: "ex9:shelf-add", args: { name: "本棚" } })
   expect(shelf.ok).toBe(true)
@@ -410,7 +410,7 @@ test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許�
 test("ex8 を読ませると、自分のプレゼンテーションのビューが開いたページのカードを描き、印刷プレビューは印刷区画 1 つのビュー（printSheet）でページごとに紙を描く", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex8")
+  await installAll(page, "test/added-plugins/ex8")
   const deck = {
     id: "deck-1",
     title: "単語帳",
@@ -448,7 +448,7 @@ test("ex8 を読ませると、自分のプレゼンテーションのビュー�
 test("ex8 の単語帳が名乗った作例は、書庫のサンプルにタイプの見出しの下で並び、写すと利用者の言語のカードの単語帳として開く", async ({
   page,
 }) => {
-  await link(page, "test/added-plugins/ex8")
+  await installAll(page, "test/added-plugins/ex8")
   await page.goto("/")
   await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
@@ -463,7 +463,7 @@ test("ex8 の単語帳が名乗った作例は、書庫のサンプルにタイ�
 test("ex10 のステージに結ばない宣言（address が push）は、変えると URL の w に入ってブラウザの履歴に積まれ、読み直しても戻り、戻ると前の値に戻る", async ({
   page,
 }) => {
-  await linkOnly(page, "test/added-plugins/ex10")
+  await installOnly(page, "test/added-plugins/ex10")
   await openFirstBook(page)
   await enablePlugins(page, "ex10")
   const tabs = page.locator("[data-ex10-tabs]")
@@ -480,7 +480,7 @@ test("ex10 のステージに結ばない宣言（address が push）は、変�
 test("ex12 のスクリーンアレンジメントに替えると、スクリーンが縦に並び、ブックスクリーンを 2 枚並べてもどちらのステージも大きさを持つ。押したスクリーンがカレントになり、読み直しても並んだまま", async ({
   page,
 }) => {
-  await linkOnly(page, "test/added-plugins/ex12")
+  await installOnly(page, "test/added-plugins/ex12")
   await openFirstBook(page)
   await enablePlugins(page, "ex12")
   await page.locator("[data-ex12-switch] button").nth(0).click()
@@ -523,7 +523,7 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   const panel = dialog.getByRole("tabpanel", { name: "プラグイン" })
   const box = panel.getByRole("switch", { name: /Example 3/ })
   await expect(box).toBeChecked()
-  // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。リンクした ex2 はパーツポジションに出る物を持たない
+  // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。ex2 はパーツポジションに出る物を持たない
   await expect(panel.getByRole("button", { name: "パーツポジションで見る" })).toHaveCount(1)
   await panel.getByRole("button", { name: "パーツポジションで見る" }).click()
   const arrangement = dialog.getByRole("tabpanel", { name: "パーツポジション" })
@@ -537,14 +537,16 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   await expect.poll(async () => regions.count()).toBeGreaterThan(1)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
   await expect(box).toBeChecked()
-  await panel.getByRole("button", { name: "アンインストール" }).click()
+  // --plugin で起動した ex2 も入れた物なので、行の順（ex2・ex3）に 2 つ出る
+  await expect(panel.getByRole("button", { name: "アンインストール" })).toHaveCount(2)
+  await panel.getByRole("button", { name: "アンインストール" }).last().click()
   const ask = page.getByRole("alertdialog", { name: "Example 3 をアンインストールしますか" })
   await expect(ask).toContainText("ex3 v1.0.0")
   await expect(ask).toContainText("画面を読み直します")
   await ask.getByRole("button", { name: "やめる" }).click()
   await expect(box).toBeChecked()
   await untilReloaded(page, async () => {
-    await panel.getByRole("button", { name: "アンインストール" }).click()
+    await panel.getByRole("button", { name: "アンインストール" }).last().click()
     await ask.getByRole("button", { name: "アンインストールする" }).click()
   })
   await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])

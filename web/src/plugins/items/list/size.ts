@@ -109,6 +109,17 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
   })
 }
 
+// 中身に合わせた高さ: 見出しと、行のカードを全部と、「＋」の行（addButton を切っていても、行が 0 なら出す）が入る高さ（幅 w のとき）
+export function listFitHeight(
+  rows: readonly ListRow[],
+  w: number,
+  props: { checklist: boolean; addButton: boolean },
+): number {
+  const heights = listLayout(rows, w, props.checklist).reduce((sum, r) => sum + r.height + L.gap, 0)
+  const add = props.addButton || rows.length === 0 ? L.add : 0
+  return 2 * L.border + HEAD + L.inset + heights + add + L.bottom
+}
+
 // キャプションが PLACE_CAPTION 字まで切れずに見える幅（超えるなら、その字数と … が見える幅。一番狭くて LIST_MIN の幅）
 export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))

@@ -320,7 +320,7 @@ func TestAPageComesBackWhenItsPluginIsAddedAgain(t *testing.T) {
 	store.Close()
 	s, h := serveStore(t, path)
 	flow := "../../test/added-plugins/ex2"
-	if got := link(t, s, flow); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, flow); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	lineup := func() []string {
@@ -333,7 +333,7 @@ func TestAPageComesBackWhenItsPluginIsAddedAgain(t *testing.T) {
 	}
 	original := rowOf(h, "p1")
 
-	if _, got := send(t, "POST", s.URL+"/api/plugins/remove", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/plugins/uninstall", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
 		t.Fatalf("remove = %s", got)
 	}
 	if got := unreadableRefs(t, h); !slices.Equal(got, [][2]string{{"p1", "W027"}}) || !slices.Equal(lineup(), []string{"p0", "p2"}) {
@@ -346,7 +346,7 @@ func TestAPageComesBackWhenItsPluginIsAddedAgain(t *testing.T) {
 		t.Fatalf("the row of p1 changed: %s", rowOf(h, "p1"))
 	}
 
-	if got := link(t, s, flow); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, flow); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link again = %s", got)
 	}
 	if got := unreadableRefs(t, h); len(got) != 0 || !slices.Equal(lineup(), []string{"p0", "p1", "p2"}) || !bytes.Equal(rowOf(h, "p1"), original) {
@@ -487,7 +487,7 @@ func TestAFailedSettleWithAnUnreadableBookLeftRefusesActionsOnTheLibrary(t *test
 	}
 }
 
-// 止めた窓の［無効にして開く］が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に無効に戻す（リンクした物も外さない。そのタイプのページは読めない物のフォルダへ移る）。
+// 止めた窓の［無効にして開く］が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に無効に戻す（そのタイプのページは読めない物のフォルダへ移る）。
 // もう足していない id は飛ばして成功にする（ほかの窓や AI が先に外していても開ける）
 func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 	t.Parallel()
@@ -504,7 +504,7 @@ func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 		`{"kind":"page","id":"p1","type":"ex2:flow","title":"P1","paper":"@matomezu/base:a4","orientation":"portrait"}]}`)
 	store.Close()
 	s, h := serveStore(t, path)
-	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -546,7 +546,7 @@ func TestTheMovesIfAPluginIsOffAreTheMovesWhenItIsTurnedOff(t *testing.T) {
 		`{"kind":"page","id":"p2","type":"ex2:flow","title":"P2","paper":"@matomezu/base:a4","orientation":"portrait"}]}`)
 	store.Close()
 	s, h := serveStore(t, path)
-	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	if code, _ := send(t, "POST", s.URL+"/api/unreadable/if-off", `{"ids":["ex2"]}`, map[string]string{"Cookie": ""}); code < 400 {
@@ -647,7 +647,7 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
 	// 起動のときは読めない物が移った。足すと無効のままで、有効にすると戻る（設定の変更でないので by は無い）
-	link(t, s, "../../test/added-plugins/ex2")
+	installAt(t, s, "../../test/added-plugins/ex2")
 	if got := next(t, screen); got != `plugins {"version":1}` {
 		t.Fatalf("event after adding = %s", got)
 	}
