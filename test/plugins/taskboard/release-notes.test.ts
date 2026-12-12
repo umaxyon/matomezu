@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { archiveScope } from "../../../web/src/core/archive"
+import { type ImportHere, importable, importPreview, type StagedArchive } from "../../../web/src/core/archive-import"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { translate } from "../../../web/src/core/i18n/i18n"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
@@ -425,4 +426,62 @@ test("プロジェクトのアーカイブの範囲は、project-remove で消�
   expect([...scope.pages].sort()).toEqual(gone(before.pages, after.pages))
   expect([...scope.folders].sort()).toEqual(gone(before.folders, after.folders))
   expect(scope.books.length).toBeGreaterThan(0)
+})
+
+// インポートの下見（core/archive-import.ts）: アーカイブの範囲で組んだアーカイブは、消した後の書庫にも、在るままの書庫（入れ替え）にも入れられる。
+// プレフィクスのぶつかりは直せば消え、範囲の外の物・入っていないプラグインの物・今の物と重なる id は入れない
+test("インポートの下見は、入れ替え・プレフィクスのぶつかり・範囲の外の物・入っていないプラグイン・重なる id を見分ける", () => {
+  const b = completed()
+  const id = b.project().id
+  const { prefix, storyPrefix } = b.project()
+  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
+  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
+  const before = b.world()
+  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
+  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
+  const staged: StagedArchive = {
+    root: { subject: PROJECT.id, id },
+    records: scope.records.map(r => ({ ...r, body: before.records[r.subject]?.[r.id] })),
+    books: scope.books,
+    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
+    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
+    counters: Object.entries(before.counters ?? {}).flatMap(([subject, scopes]) =>
+      Object.entries(scopes).flatMap(([s, next]) => (s === id ? [{ subject, scope: s, next }] : [])),
+    ),
+  }
+  const hereOf = (w: ReturnType<typeof b.world>): ImportHere => ({
+    source: sourceOf(w.records),
+    library: w,
+    hasEntry: e => e in w.pages || e in w.folders,
+  })
+  const preview = (w: ReturnType<typeof b.world>, s: StagedArchive = staged, edits = {}) =>
+    importPreview(CORE_CATALOG, hereOf(w), s, edits)
+  const replaced = preview(before)
+  expect([replaced.replaces, replaced.collisions, replaced.misfits, importable(replaced)]).toEqual([true, 0, [], true])
+  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
+  expect(b.user("project-remove", {}, { record: id }).ok).toBe(true)
+  const after = b.world()
+  const fresh = preview(after)
+  expect([fresh.replaces, fresh.collisions, fresh.misfits, fresh.missingPlugins]).toEqual([false, 0, [], []])
+  expect(fresh.counts[TICKET.id]).toBe(1)
+  // 同じプレフィクスのプロジェクトが在れば、ぶつかる（直せば消える）
+  expect(b.user("project-add", { prefix, storyPrefix: "Z" }).ok).toBe(true)
+  expect(preview(b.world()).conflicts).toEqual(["prefix"])
+  expect(preview(b.world(), staged, { prefix: "QQ-" }).conflicts).toEqual([])
+  // 範囲の外のレコードと、入っていないプラグインの物
+  const extra = (r: StagedArchive["records"][number]) => preview(after, { ...staged, records: [...staged.records, r] })
+  const other = { ...(before.records[TICKET.id]?.[b.t] as object), id: "x", project: "elsewhere" }
+  expect(extra({ subject: TICKET.id, id: "x", body: other }).misfits).toEqual([{ kind: "scope", count: 1 }])
+  expect(extra({ subject: "@ex/gone:thing", id: "y", body: { id: "y" } }).missingPlugins).toEqual(["@ex/gone"])
+  expect(staged.counters.length).toBeGreaterThan(0)
+  const counter = { subject: TICKET.id, scope: "elsewhere", next: 1 }
+  expect(preview(after, { ...staged, counters: [counter] }).misfits).toEqual([{ kind: "counter", count: 1 }])
+  // 今の物と重なるページの id
+  const page = staged.pages[0]?.id as string
+  const clash = preview({
+    ...after,
+    pages: { ...after.pages, [page]: before.pages[page] as (typeof after.pages)[string] },
+  })
+  expect(clash.collisions).toBe(1)
+  expect(storyPrefix).not.toBe("")
 })

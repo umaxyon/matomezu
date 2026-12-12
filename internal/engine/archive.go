@@ -47,3 +47,33 @@ func (e *Engine) ArchiveScope(folders []json.RawMessage, subject, id string, src
 	}
 	return got.ArchiveScope, !got.None, nil
 }
+
+// ArchivePreviewInput は、インポートの下見に渡す物: 今のフォルダの行の全部・今在るページとフォルダの id・読んだアーカイブ・元のレコードの直したフィールド
+type ArchivePreviewInput struct {
+	Folders []json.RawMessage `json:"folders"`
+	Entries []string          `json:"entries"`
+	Archive json.RawMessage   `json:"archive"`
+	Edits   map[string]string `json:"edits"`
+}
+
+// ArchivePreview は、読んだアーカイブを今の機能台帳と今の物（src からレコードを引く）で確かめた下見（core/archive-import.ts の形のまま。Importable は入れてよいか）
+func (e *Engine) ArchivePreview(in ArchivePreviewInput, src Source) (out json.RawMessage, importable bool, err error) {
+	if in.Edits == nil {
+		in.Edits = map[string]string{}
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		return nil, false, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	got := e.archivePreview(string(b))
+	var head struct {
+		Importable bool `json:"importable"`
+	}
+	if err = json.Unmarshal([]byte(got), &head); err != nil {
+		return nil, false, err
+	}
+	return json.RawMessage(got), head.Importable, nil
+}

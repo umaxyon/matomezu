@@ -96,4 +96,28 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 	if !slices.ContainsFunc(a.Counters, func(c storage.Counter) bool { return c.Scope == project.Project }) {
 		t.Fatalf("counters = %+v", a.Counters)
 	}
+	// 書き出した zip は、そのまま下見に上げられる（同じプロジェクトが在るので入れ替え）
+	req, _ := http.NewRequest("POST", s.URL+"/api/archive/preview", bytes.NewReader(z))
+	req.Header.Set("Cookie", testCookie(s.URL))
+	req.Header.Set("Content-Type", octetStream)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct {
+		OK      bool
+		Reason  string
+		Preview struct {
+			Replaces   bool
+			Importable bool
+			Counts     map[string]int
+		}
+	}
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.OK || !got.Preview.Replaces || !got.Preview.Importable || got.Preview.Counts["@matomezu/taskboard:ticket"] != 1 {
+		t.Fatalf("preview = %+v", got)
+	}
 }

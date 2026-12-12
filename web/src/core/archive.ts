@@ -35,7 +35,8 @@ export function archiveScope(
   if ("wrongShape" in bound) return bound
   addRemoved(records, bound.changes)
   // perform と同じ順で 1 回ずつ: 消えるレコードのバックヤードのブックとその中の物、それに結び付くレコードと、それが消えて消えるレコード
-  for (const p of backyardRemovals(catalog, source, library, [...records.values()])) {
+  // （backyardRemovals は、渡した消えるレコードから消えた先の片付けを組み直すので、元のレコードだけを渡す。全部を渡すと、数の 2 乗の手間になる）
+  for (const p of backyardRemovals(catalog, source, library, [{ ...root, record: REMOVED }])) {
     const book = bookOf(library, p.backyard, p.key)
     if (book === undefined || books.has(book)) continue
     books.set(book, { backyard: p.backyard, workKey: p.key, book })
