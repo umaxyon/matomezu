@@ -25,6 +25,9 @@ const (
 	ModelHeader = "X-Matomezu-Model"
 	// JoinedMaxHeader は、MCP が、呼び出しの返事に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
 	JoinedMaxHeader = "X-Matomezu-Joined-Max"
+	// ExeReplacedHeader は、MCP が、自分を動かす matomezu の本体（matomezu run の中なら、run の本体も）が、起動したあとに入れ替わったときに添えるヘッダ（値は 1。
+	// 入れ替わっていなければ添えない。動いている MCP は古い本体のまま動き続け、AI のプログラムは起動し直さないと新しい本体の MCP を立てない）
+	ExeReplacedHeader = "X-Matomezu-Exe-Replaced"
 	// WorkTitleHeader は、ホストが、呼び出しの参加者のセッション名に書く作業名を返すヘッダ（値は URL エンコード。書かないなら無い。
 	// 呼び出しを終えたあとの作業名。MCP は、変わったら ADE のワークスペースの表示名に書く）
 	WorkTitleHeader = "X-Matomezu-Work-Title"
