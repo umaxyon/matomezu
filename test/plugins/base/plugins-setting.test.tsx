@@ -102,12 +102,12 @@ test("変えてから長く画面が読み直されなければ、待つモー�
   }
 })
 
-test("常駐が知らせた版を、id のあとに v を付けて出す（知らせる前は出さない）", () => {
+test("常駐が知らせた版を、id のあとに v を付けて出す（知らせる前は出さない。知らせた物はどれも入れた物なので［アンインストール］も出す）", () => {
   const { store, boxes } = openPlugins()
   const row = () => boxes[0]?.parentElement?.textContent
   expect(row()).toEqual("@ex/frame")
-  act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" }, names: {}, installed: [] }))
-  expect(row()).toEqual("@ex/frame v1.2.0")
+  act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" }, names: {} }))
+  expect(row()).toEqual("@ex/frame v1.2.0アンインストール")
 })
 
 test("無効にすると読めなくなる物が在れば、件数と在る所を出して確かめ、やめれば有効のまま、無効にするを押すと無効になる", async () => {
@@ -144,7 +144,7 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
     owners: {},
     warned: ["@ex/frame"],
   }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, installed: [], problems }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, problems }))
   const removed =
     "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります"
   expect(rows()).toEqual(["@ex/frame", `@ex/frame（frame-old）${removed}`, `broken${removed}`])
@@ -179,7 +179,7 @@ test("足りない依存先の訳を、オンの行だけに出す", () => {
       ],
     },
   }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, installed: [], problems }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, problems }))
   expect(row()).toEqual("@ex/frame")
   enable(boxes[0] as HTMLElement)
   expect(row()).toEqual(
@@ -202,10 +202,10 @@ test("入れた物の行には状態に関わらず［アンインストール�
     }),
   })
   const panel = () => screen.getByRole("tabpanel", { name: "プラグイン" })
-  // リンクした物（installed に無い）には出さない
+  // ホストの追加プラグインを読む前は出さない
   expect(within(panel()).queryByRole("button", { name: "アンインストール", hidden: true })).toBeNull()
   const problems = {
-    dropped: [{ folder: "broken", uninstall: "broken" }, { folder: "linked" }],
+    dropped: [{ folder: "broken", uninstall: "broken" }, { folder: "flagged" }],
     owners: {},
     warned: [],
   }
@@ -214,11 +214,10 @@ test("入れた物の行には状態に関わらず［アンインストール�
       enabled: [],
       versions: { "@ex/frame": "1.2.0" },
       names: {},
-      installed: ["@ex/frame"],
       problems,
     }),
   )
-  // 無効の入れた物と、立つときに外した入れた物に出す（外したリンクした物には出さない）
+  // 無効の入れた物と、立つときに外した入れた物に出す（--plugin の物で、変換できずに写さなかった物には出さない）
   expect(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })).toHaveLength(2)
   enable(boxes[0] as HTMLElement)
   fireEvent.click(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })[0] as HTMLElement)
@@ -288,7 +287,6 @@ test("［追加プラグインをインストール…］は、入れる元を�
       version: "0.4.0",
       description: "落ち物",
       installed: "0.3.0",
-      linked: false,
       moved: [{ id: "p1", kind: "page", holder: "b1", code: "W027", type: "@ex/tetris:board" }],
       stops: ["@ex/lane"],
     },
@@ -310,7 +308,7 @@ test("［追加プラグインをインストール…］は、入れる元を�
   // 初めて入れる物: 有効にするまで動かないことを出し、確かめた id で入れる。断られたらトースト
   staged = {
     state: "staged",
-    plugin: { staged: "s2", id: "@ex/new", title: "新", version: "1.0.0", linked: false, moved: [], stops: [] },
+    plugin: { staged: "s2", id: "@ex/new", title: "新", version: "1.0.0", moved: [], stops: [] },
   }
   answer = { state: "refused", reason: "changed" }
   dialog = open()

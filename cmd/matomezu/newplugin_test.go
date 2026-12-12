@@ -21,7 +21,7 @@ func TestNewPluginTakesTheFolderNameAsIDAndPrintsNextSteps(t *testing.T) {
 	if !strings.Contains(string(text), `"id": "hello"`) {
 		t.Fatalf("matomezu.json: %s", text)
 	}
-	if !strings.Contains(out.String(), "bun install") || !strings.Contains(out.String(), "matomezu stop\n  matomezu start --plugin .") {
+	if !strings.Contains(out.String(), "bun install") || !strings.Contains(out.String(), "bun test\n  matomezu install-plugin .\n") {
 		t.Fatalf("printed: %s", out.String())
 	}
 }

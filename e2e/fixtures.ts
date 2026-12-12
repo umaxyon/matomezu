@@ -80,7 +80,7 @@ export const test = base.extend<
   },
   HostOptions & { host: Host }
 >({
-  // 常駐の serve に足す引数（追加プラグインのフォルダを結ぶ --plugin など）
+  // 常駐の serve に足す引数（追加プラグインのフォルダを入れる --plugin など）
   hostArgs: [[], { option: true, scope: "worker" }],
   // 有効にしておく追加プラグインの id（足した追加プラグインは、利用者が有効にするまで無効）
   enabledPlugins: [[], { option: true }],

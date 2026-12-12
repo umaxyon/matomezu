@@ -130,7 +130,6 @@ export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
-  installed: readonly string[] // 保管庫フォルダに入れた追加プラグインの id（設定画面からアンインストールできる）
   problems?: PluginProblems
 }
 
@@ -140,7 +139,7 @@ export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason:
 // インストールする追加プラグインの入れる元: 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip）か、窓が送る zip
 export type PluginSource = { path: string } | { zip: Blob }
 
-// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed・同じ id のリンクした物があるか linked と、
+// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed と、
 // 入れると無効に戻るので読めない物のフォルダへ移る物と止まる物（同じ id の物が足してなければ、どれも無い）。staged はインストールを頼む印
 export interface StagedPlugin extends IfOff {
   staged: string
@@ -149,7 +148,6 @@ export interface StagedPlugin extends IfOff {
   version: string
   description?: string
   installed?: string
-  linked: boolean
 }
 
 // 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）

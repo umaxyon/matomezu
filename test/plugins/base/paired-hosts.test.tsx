@@ -63,8 +63,6 @@ test("常駐が知らせた、このホストの有効のプラグインの id �
   const { store, wrapper } = setup()
   const enabled = renderHook(() => useEnabledPlugins(), { wrapper })
   expect(enabled.result.current).toEqual([])
-  act(() =>
-    store.setHostPlugins({ enabled: REVERSI, versions: { "@umaxyon/reversi": "0.2.0" }, names: {}, installed: [] }),
-  )
+  act(() => store.setHostPlugins({ enabled: REVERSI, versions: { "@umaxyon/reversi": "0.2.0" }, names: {} }))
   expect(enabled.result.current).toEqual(REVERSI)
 })

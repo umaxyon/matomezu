@@ -165,10 +165,6 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "It replaces the installed {version} and is disabled again",
     ja: "入っている {version} と入れ替えます。入れ替えると無効に戻ります",
   },
-  "It replaces the plugin added at startup and is disabled again": {
-    en: "It replaces the plugin added at startup and is disabled again",
-    ja: "起動のときに足した物と入れ替えます。入れ替えると無効に戻ります",
-  },
   "It does not run until you enable it": {
     en: "It does not run until you enable it",
     ja: "インストールしても、有効にするまで動きません",
