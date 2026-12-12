@@ -1,9 +1,11 @@
 // フローチャートのアクションとコマンドとダイアログ: ページの形を流れに沿って並べ直す（自動で整列。確かめてから行う）。
 // 開始の形・分岐の形は、タイプが選んだアイテムの中から決めたもの（flowchart.ts の START_ITEMS・BRANCH_ITEMS）。並べ方は align.ts の alignFlow で、流れの向きが右へなら縦と横を入れ替えて使う。
+// alignFlow に渡す線の順は、線のもつれが減るように untangle.ts で選ぶ。
 // 線でつながった形のまとまりごとに並べ、線を含めた広さで左右に並べて、紙の幅を超えたら折り返す。
 // 並べ直したら線の端の固定と手直しを外す（つなぐものの定義の unpin）。紙に収まらなければ間隔を詰めて試し、それでも収まらなければ断る（可変ページは、下へ段を重ね、広いまとまりは右へはみ出して印刷区画を増やすので断らない）
 import { z } from "zod"
 import {
+  type ConnectorData,
   type CoreCatalog,
   connectorsOf,
   type ItemPage,
@@ -25,18 +27,23 @@ import {
   rectsOf,
   type SettingReader,
   settingValue,
+  tangleScore,
   tidyPage,
   unpinPage,
 } from "../../base"
 import { alignFlow, type FlowAlignOptions, type FlowItem } from "./align"
 import { FLOW_DIRECTION, type FlowDirection, isBranch, isStart } from "./flowchart"
 import { kit } from "./kit"
+import { chooseLinkOrder } from "./untangle"
 
 // 間隔（線のキャプション Yes / No が入るくらい）。収まらなければ次の詰めた間隔で試す
 const GAPS: readonly Omit<FlowAlignOptions, "centerX" | "top">[] = [
   { gapX: 60, gapY: 48, sideDrop: 24 },
   { gapX: 40, gapY: 40, sideDrop: 20 },
 ]
+// 並べ方の候補に点数を付ける回数 × まとまりの形の数の上限（ページ 1 つにつき）。点数を付ける手間は形の数に比例するので、
+// 形の多いページでもアクションの時間の上限に収める
+const SCORE_BUDGET = 120
 // 並べた形と紙の端の間
 export const ALIGN_MARGIN = 16
 
@@ -89,29 +96,57 @@ function alignedRects(
   )
   const room = turn({ x: 0, y: 0, ...paper }, dir)
   const width = room.w - ALIGN_MARGIN * 2
+  // まとまり ids を線 links の順で、間隔 gap で並べた形（流れが下へのときの四角）と、そのまとまりの形と線だけを並べた位置に置いたページ
+  const layOut = (ids: readonly string[], links: readonly ConnectorData[], gap: (typeof GAPS)[number]) => {
+    const members = new Set(ids)
+    const at = alignFlow(
+      ids.map(id => item.get(id) as FlowItem),
+      links.map(c => ({ from: c.from, to: c.to })),
+      { centerX: 0, top: 0, ...gap },
+    )
+    const placed = new Map(
+      ids.map(id => {
+        const i = item.get(id) as FlowItem
+        return [id, { ...(at.get(id) ?? { x: 0, y: 0 }), w: i.w, h: i.h }]
+      }),
+    )
+    const alone = () => {
+      const real = new Map([...placed].map(([id, r]) => [id, turn(r, dir)]))
+      return unpinPage(catalog, {
+        ...page,
+        items: placedAt(catalog, page, real).filter(i => members.has(i.id) || links.some(c => c.id === i.id)),
+      })
+    }
+    return { placed, alone }
+  }
+  // まとまりごとの線の順: 最初の間隔で並べた点数で選び（untangle.ts）、詰めた間隔でも同じ順を使う。
+  // 点数を付ける手間は形の数に比例するので、ページ全体で SCORE_BUDGET を、前のまとまりから形の数で割って使う
+  let budget = SCORE_BUDGET
+  const chosen = charts.map(ids => {
+    const limit = Math.floor(budget / ids.length)
+    const members = new Set(ids)
+    const links = connectorsOf(page).filter(c => members.has(c.from) && members.has(c.to))
+    const order = chooseLinkOrder(
+      links,
+      l => {
+        const { placed, alone } = layOut(ids, l, GAPS[0] as (typeof GAPS)[number])
+        return {
+          key: JSON.stringify([...placed].map(([id, r]) => [id, r.x, r.y])),
+          score: () => {
+            budget -= ids.length
+            return tangleScore(catalog, alone())
+          },
+        }
+      },
+      limit,
+    )
+    return { ids, links: order }
+  })
   for (const gap of GAPS) {
     // まとまりごとの並べた形（流れが下へのときの四角）と、線を含めた外枠
-    const laid = charts.map(ids => {
-      const members = new Set(ids)
-      const connectors = connectorsOf(page).filter(c => members.has(c.from) && members.has(c.to))
-      const at = alignFlow(
-        ids.map(id => item.get(id) as FlowItem),
-        connectors.map(c => ({ from: c.from, to: c.to })),
-        { centerX: 0, top: 0, ...gap },
-      )
-      const placed = new Map(
-        ids.map(id => {
-          const i = item.get(id) as FlowItem
-          return [id, { ...(at.get(id) ?? { x: 0, y: 0 }), w: i.w, h: i.h }]
-        }),
-      )
-      // そのまとまりの形と線だけを並べた位置に置いたページで測る
-      const real = new Map([...placed].map(([id, r]) => [id, turn(r, dir)]))
-      const alone = unpinPage(catalog, {
-        ...page,
-        items: placedAt(catalog, page, real).filter(i => members.has(i.id) || connectors.some(c => c.id === i.id)),
-      })
-      const ext = extentOf(catalog, alone, setting)
+    const laid = chosen.map(({ ids, links }) => {
+      const { placed, alone } = layOut(ids, links, gap)
+      const ext = extentOf(catalog, alone(), setting)
       return { placed, ext: turn(ext === NO_EXTENT ? { x: 0, y: 0, w: 0, h: 0 } : ext, dir) }
     })
     if (!grows && laid.some(c => c.ext.w > width)) continue
@@ -160,7 +195,7 @@ export function adaptedTitles(catalog: CoreCatalog, page: ItemPage): MessageKey[
 export const PAGE_ALIGN = kit.defineAction({
   id: "page-align",
   aiDescription:
-    "Arrange the shapes of a flowchart page along its lines: starting from a rounded or circle shape with no line coming in, the main path is lined up on the middle of the paper and branches go beside it (right first; for a page whose flow direction is right, the main path runs left to right and branches go below first). A line from one diamond to another puts the second diamond beside the first. Shapes not joined by lines make separate charts, placed side by side with their tops level (rows centered on the paper; for the flow direction right, one below another with their left ends level) and wrapped to a new row when the next one would not fit. With adapt true, the shapes are first made to suit the page (trapezoids turn sideways for the flow direction right and upright for down); without it they keep their orientation. Lines lose their fixed ends and hand-set routes. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) it wraps at the paper's width, rows go on downward and a chart wider than the paper starts at its left, adding print areas.",
+    "Arrange the shapes of a flowchart page along its lines: starting from a rounded or circle shape with no line coming in, the main path is lined up on the middle of the paper and branches go beside it (right first unless another order makes lines cross or overlap less; for a page whose flow direction is right, the main path runs left to right and branches go below first, on the same terms). A line from one diamond to another puts the second diamond beside the first. Shapes not joined by lines make separate charts, placed side by side with their tops level (rows centered on the paper; for the flow direction right, one below another with their left ends level) and wrapped to a new row when the next one would not fit. With adapt true, the shapes are first made to suit the page (trapezoids turn sideways for the flow direction right and upright for down); without it they keep their orientation. Lines lose their fixed ends and hand-set routes. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) it wraps at the paper's width, rows go on downward and a chart wider than the paper starts at its left, adding print areas.",
   title: "Auto align",
   target: "page",
   args: z.strictObject({ adapt: z.boolean().optional() }),
