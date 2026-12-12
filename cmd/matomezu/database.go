@@ -58,7 +58,7 @@ func lostOf(store storage.Storage) <-chan struct{} {
 }
 
 type dbCmd struct {
-	Init dbInitCmd `cmd:"" help:"Make matomezu's tables in a PostgreSQL database (postgres://...), for the server to keep its data there. The database is made when it is not there yet. Write the connection string in database.json in the vault folder to use it."`
+	Init dbInitCmd `cmd:"" help:"Make matomezu's tables in a PostgreSQL database (postgres://...), for the server to keep its data there. The database, and the schema of ?search_path=<schema>, are made when they are not there yet. Write the connection string in database.json in the vault folder to use it."`
 }
 
 type dbInitCmd struct {
