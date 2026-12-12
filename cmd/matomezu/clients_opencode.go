@@ -87,7 +87,7 @@ const joinedSplit = "split"
 // opencodeCompactedCmd は、会話のコンパクトのあと（opencode には会話の始まりのフックが無いので、プラグインがコンパクトを見分けて呼ぶ）
 type opencodeCompactedCmd struct{}
 
-// Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を hook prompt --joined=split と同じ欄で出す（無ければ何も出さない）
+// Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を、hook prompt --joined=split の答えの joined に入れて出す（無ければ何も出さない）
 func (opencodeCompactedCmd) Run() error {
 	hook := stdinHook()
 	if text := compacted(hook.SessionID, 0, runningAPI("api/ai/compacted")); text != "" {
