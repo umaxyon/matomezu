@@ -19,13 +19,13 @@ type Asset struct {
 	CreatedAt string
 }
 
-func (s *sqliteStorage) PutAsset(a Asset) error {
-	_, err := s.db.Exec(`INSERT OR IGNORE INTO assets (id, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+func (s *sqlStorage) PutAsset(a Asset) error {
+	_, err := s.db.Exec(`INSERT INTO assets (id, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 		a.ID, a.Mime, a.Width, a.Height, a.Bytes, a.CreatedAt)
 	return err
 }
 
-func (s *sqliteStorage) Asset(id string) (*Asset, error) {
+func (s *sqlStorage) Asset(id string) (*Asset, error) {
 	a := Asset{ID: id}
 	err := s.db.QueryRow(`SELECT mime, width, height, bytes, created_at FROM assets WHERE id = ?`, id).
 		Scan(&a.Mime, &a.Width, &a.Height, &a.Bytes, &a.CreatedAt)
@@ -38,7 +38,7 @@ func (s *sqliteStorage) Asset(id string) (*Asset, error) {
 	return &a, nil
 }
 
-func (s *sqliteStorage) AssetIDs() ([]string, error) {
+func (s *sqlStorage) AssetIDs() ([]string, error) {
 	rows, err := s.db.Query(`SELECT id FROM assets ORDER BY id`)
 	if err != nil {
 		return nil, err
@@ -55,11 +55,11 @@ func (s *sqliteStorage) AssetIDs() ([]string, error) {
 	return out, rows.Err()
 }
 
-func (s *sqliteStorage) RemoveAssets(ids []string) error {
+func (s *sqlStorage) RemoveAssets(ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	return s.apply(func(tx *sql.Tx) error {
+	return s.apply(func(tx *txn) error {
 		args := make([]any, len(ids))
 		for i, id := range ids {
 			args[i] = id

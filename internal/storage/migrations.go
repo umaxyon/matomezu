@@ -336,7 +336,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	22: proposalSnapshotsToPlaces,
 	23: booksToTables,
 	24: ticketsToOneList,
-	25: placeBooksInLibrary,
+	25: func(tx *sql.Tx) error { return placeBooksInLibrary(&txn{Tx: tx}) },
 	26: trashToFolder,
 	27: numberSameTitlesLogged,
 	28: dropCurrentTickets,
@@ -386,7 +386,10 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 func DataVersion() int { return len(migrations) }
 
 // migrate は表の形を最新にする。移し替える物があり、backups が空でなければ、移し替える前のデータベースをそこへ写す（作ったばかりの空のデータベースは写さない）
-func migrate(db *sql.DB, backups string) error {
+func migrate(db *sql.DB, backups string) error { return migrateTo(db, backups, len(migrations)) }
+
+// migrateTo は表の形を形 target まで移し替える（migrate の、最新でない所で止める物）
+func migrateTo(db *sql.DB, backups string, target int) error {
 	var have int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {
 		return err
@@ -394,12 +397,12 @@ func migrate(db *sql.DB, backups string) error {
 	if have > len(migrations) {
 		return fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", have, len(migrations))
 	}
-	if backups != "" && have > 0 && have < len(migrations) {
+	if backups != "" && have > 0 && have < target {
 		if err := backupBeforeMigrate(db, backups, have); err != nil {
 			return err
 		}
 	}
-	for i := have; i < len(migrations); i++ {
+	for i := have; i < target; i++ {
 		tx, err := db.Begin()
 		if err != nil {
 			return err

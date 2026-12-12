@@ -37,10 +37,12 @@ func (c runCmd) Run() error {
 	}
 	w := &runWatch{args: run.watch}
 	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
-		Clears:  run.clears,
-		Watches: true,
-		Noted:   func(_ ptyrun.Event, _, host string) { w.start(host) },
-		Notice:  run.notice,
+		Clears:      run.clears,
+		Keeps:       run.keeps,
+		PromptShown: run.promptShown,
+		Watches:     true,
+		Noted:       func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Notice:      run.notice,
 	})
 	w.stop()
 	if err != nil {
@@ -51,12 +53,14 @@ func (c runCmd) Run() error {
 }
 
 // ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
-// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、中のフックの知らせの読み方（notice）
+// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）
 type ptyProgram struct {
-	command func(args []string) []string
-	watch   []string
-	clears  []string
-	notice  func(body string) ptyrun.Event
+	command     func(args []string) []string
+	watch       []string
+	clears      []string
+	keeps       []string
+	promptShown func(rows []string) bool
+	notice      func(body string) ptyrun.Event
 }
 
 // runWatch は、matomezu run が立てる、中の AI のプログラムの起こす知らせの watch。
