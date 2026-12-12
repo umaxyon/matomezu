@@ -57,86 +57,89 @@ func PrintOf(b []byte) string {
 
 // Engine は読み込んだホストのエンジン（engine.js）
 type Engine struct {
-	mu            sync.Mutex
-	vm            *goja.Runtime
-	source        Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
-	bookOf        func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
-	kinds         func() string
-	aiRows        func(string, string) string
-	aiFulls       func(string, string) string
-	keysOf        func(string, string) string
-	searchOf      func(string, string) string
-	parentsOf     func(string, string) string
-	perform       func(string) string
-	readAI        func() string
-	check         func(string) string
-	checkOutside  func(string) string
-	checkTree     func(string, string) string
-	lines         func(string) string
-	settings      func(string) string
-	visitorSet    func(string) string
-	visitorShown  func(string) string
-	notes         func(string) string
-	without       func(string, string) string
-	pluginsOff    func(string, string, bool) string
-	talk          func() string
-	metaRow       func(string) string
-	join          func() string
-	joinArgNames  func() string
-	end           func() string
-	hosts         func() string
-	unattended    func() string
-	alive         func(string, string, string, float64) bool
-	lapsesAt      func(string, string) float64
-	updateCheck   func(string) bool
-	hostSettings  func(string) string
-	assetsInUse   func(string, string, string, string) string
-	assetPages    func(string, string) string
-	pageUsers     func(string, string, string) string
-	needs         func(string, string) string
-	idPaths       func(string, string) string
-	roles         func() string
-	aiRecords     func(string, string, string, string) string
-	recordBooks   func(string, string, string) string
-	once          func() string
-	sysFolders    func() string
-	settle        func(string, string, string, string) string
-	movedIfOff    func(string, string, string, string, string) string
-	settleFail    func(string) string
-	purge         func(string, string, string) string
-	records       func(string) string
-	joinedMsg     func(string, string) string
-	workTitle     func(string, string, string) string
-	leftTitle     func(string, string) string
-	isChosenAdmin func(string) bool
-	myWorkdesk    func(string, string) string
-	briefing      func(string, string, string, int, string) string
-	handoffDue    func(string) string
-	activities    func(string) string
-	stall         func(string, string, float64) string
-	mergeNudge    func(string, string, string) string
-	goOnNudge     func(string, string) string
-	waitNudges    func(string, string, float64) string
-	workKey       func(string) string
-	live          func(string, string, string, string) string
-	sentTo        func(string, string) string
-	forAI         func(string) string
-	forAIRecords  func(string) string
-	forAIBooks    func(string) string
-	briefs        func(string) string
-	placed        func(string) string
-	aiPage        func(string, string, string, string) string
-	aiBinderBg    func(string) string
-	backgroundIDs func(string) string
-	pageOutline   func(string, string, string, string) string
-	pageLook      func(string, string, string, string) string
-	item          func(string, string, string, string, string) string
-	use           goja.Callable
-	disabledFor   goja.Callable
-	builtin       []string // ビルトインプラグインの id
-	enabled       func() string
-	disabled      []string
-	warned        []string // 定義の warning のあるプラグイン（今の組の物）
+	mu             sync.Mutex
+	vm             *goja.Runtime
+	source         Source                                  // 行っている間だけある、レコードを引く口（PerformWith）
+	bookOf         func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
+	kinds          func() string
+	aiRows         func(string, string) string
+	aiFulls        func(string, string) string
+	keysOf         func(string, string) string
+	searchOf       func(string, string) string
+	parentsOf      func(string, string) string
+	perform        func(string) string
+	readAI         func() string
+	check          func(string) string
+	checkOutside   func(string) string
+	checkTree      func(string, string) string
+	lines          func(string) string
+	settings       func(string) string
+	visitorSet     func(string) string
+	visitorShown   func(string) string
+	notes          func(string) string
+	without        func(string, string) string
+	pluginsOff     func(string, string, bool) string
+	talk           func() string
+	metaRow        func(string) string
+	join           func() string
+	joinArgNames   func() string
+	end            func() string
+	hosts          func() string
+	unattended     func() string
+	alive          func(string, string, string, float64) bool
+	lapsesAt       func(string, string) float64
+	updateCheck    func(string) bool
+	hostSettings   func(string) string
+	assetsInUse    func(string, string, string, string) string
+	assetPages     func(string, string) string
+	pageUsers      func(string, string, string) string
+	needs          func(string, string) string
+	idPaths        func(string, string) string
+	roles          func() string
+	aiRecords      func(string, string, string, string) string
+	recordBooks    func(string, string, string) string
+	once           func() string
+	sysFolders     func() string
+	settle         func(string, string, string, string) string
+	movedIfOff     func(string, string, string, string, string) string
+	settleFail     func(string) string
+	purge          func(string, string, string) string
+	archiveScope   func(string, string, string) string
+	archivePreview func(string) string
+	archiveImport  func(string) string
+	records        func(string) string
+	joinedMsg      func(string, string) string
+	workTitle      func(string, string, string) string
+	leftTitle      func(string, string) string
+	isChosenAdmin  func(string) bool
+	myWorkdesk     func(string, string) string
+	briefing       func(string, string, string, int, string) string
+	handoffDue     func(string) string
+	activities     func(string) string
+	stall          func(string, string, float64) string
+	mergeNudge     func(string, string, string) string
+	goOnNudge      func(string, string) string
+	waitNudges     func(string, string, float64) string
+	workKey        func(string) string
+	live           func(string, string, string, string) string
+	sentTo         func(string, string) string
+	forAI          func(string) string
+	forAIRecords   func(string) string
+	forAIBooks     func(string) string
+	briefs         func(string) string
+	placed         func(string) string
+	aiPage         func(string, string, string, string) string
+	aiBinderBg     func(string) string
+	backgroundIDs  func(string) string
+	pageOutline    func(string, string, string, string) string
+	pageLook       func(string, string, string, string) string
+	item           func(string, string, string, string, string) string
+	use            goja.Callable
+	disabledFor    goja.Callable
+	builtin        []string // ビルトインプラグインの id
+	enabled        func() string
+	disabled       []string
+	warned         []string // 定義の warning のあるプラグイン（今の組の物）
 	// 依存先だけで組めると確かめが通った物の鍵（closureKey）。同じコードの組は、UseFor のたびに確かめ直さない
 	checkedClosures map[string]bool
 	ranAdded        bool // 追加プラグインの入口のコードを一度でも動かしたか
@@ -326,6 +329,9 @@ func New() (*Engine, error) {
 		{"matomezuSettleFailed", &e.settleFail},
 		{"matomezuMovedIfOff", &e.movedIfOff},
 		{"matomezuPurgedRows", &e.purge},
+		{"matomezuArchiveScope", &e.archiveScope},
+		{"matomezuArchivePreview", &e.archivePreview},
+		{"matomezuArchiveImport", &e.archiveImport},
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},

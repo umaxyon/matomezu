@@ -24,7 +24,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
-| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る） |
+| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る）。go-postgres の段（storage を PostgreSQL で流す。Docker Desktop の postgres:17 で立てる）の `unrun` に「Docker Desktop が立っていない」とあれば、加えてユーザーに郵便で「Docker Desktop を立ててほしい（テスターの PostgreSQL のテストに要る）」と知らせる（ユーザーは手で立てている。ログインで自動では立たない） |
 | overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
 
 どの kind でも、次も見る。

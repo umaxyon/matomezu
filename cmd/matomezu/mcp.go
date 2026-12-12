@@ -16,7 +16,9 @@ import (
 
 type mcpCmd struct {
 	serverFlags
-	Resident        bool     `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
+	Resident bool `help:"With a deliver command: start it once and keep it running (as watch --resident)."`
+	// sessions は、AI のプログラムのプロセスがいくつもの会話を持つ（AI ごとの MCP のコマンドが決める。mcp.Options.Sessions）
+	sessions        bool     `kong:"-"`
 	CallSession     bool     `name:"call-session" help:"When there is no session id from the AI program, send the session id of each tool call instead, so matomezu finds the participant of that conversation (only when the AI's program process holds one conversation at a time)."`
 	SessionEndsWith string   `enum:"program,mcp," default:"" help:"Say which process lives as long as this session, so that when it is gone the session has ended and matomezu may remove the participant: program is the AI's program (when it runs this one session only), mcp is this MCP's own process (or the entry that started it). Leave it out when neither can be said."`
 	MetaSession     []string `name:"meta-session" help:"Where in a tool call's _meta the AI program puts its session id (a JSON Pointer such as /ai.opencode~1sessionID), looked at after /sessionId and /threadId. Repeat for more."`
@@ -65,6 +67,7 @@ func (c *mcpCmd) Run() error {
 		HostSpace:   hostSpace(host),
 		HostSession: session,
 		CallSession: c.CallSession,
+		Sessions:    c.sessions,
 		SessionPid:  sessionPid(c.SessionEndsWith, host),
 		PidSpace:    sessionPidSpace(c.SessionEndsWith),
 		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},

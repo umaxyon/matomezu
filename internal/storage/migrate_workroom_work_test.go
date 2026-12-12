@@ -8,6 +8,7 @@ import (
 // 今の作業の写し work の無いワークルームに、カレントワークのチケットを書く。担当でない・作業中の印の無いレーンにある（印を外した・完了した）・無いチケットと、
 // もう写しのあるワークルームには書かない
 func TestWorkroomWorksAreFilled(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 45,
 		`INSERT INTO records VALUES
@@ -27,7 +28,7 @@ func TestWorkroomWorksAreFilled(t *testing.T) {
 			('@matomezu/base:workroom', 'd', '{"id":"d","name":"D"}', 1, 'x'),
 			('@matomezu/base:workroom', 'e', '{"id":"e","name":"E","work":{"subject":"@matomezu/taskboard:ticket","id":"t9"}}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	rows, err := db.Query(`SELECT id, json_extract(body, '$.work.id') FROM records WHERE subject = '@matomezu/base:workroom' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)

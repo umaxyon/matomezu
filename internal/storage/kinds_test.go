@@ -40,6 +40,7 @@ func same(a, b []string) bool {
 }
 
 func TestKindTablesFindByKeys(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "m.db")
 	s, err := OpenSQLite(path)
 	if err != nil {

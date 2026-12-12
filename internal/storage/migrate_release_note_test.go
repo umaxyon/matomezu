@@ -7,6 +7,7 @@ import (
 
 // 完了のレーンにあって完了の行を持つチケットだけを未記入にする。完了の行の無い物・完了のレーンに無い物・もう持つ物は変えない
 func TestReleaseNotePendingIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 58,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket', '[]')`,
@@ -23,7 +24,7 @@ func TestReleaseNotePendingIsAdded(t *testing.T) {
 			('@matomezu/taskboard:ticket-history', 'h4', '{"ticket":"t4","topic":"@matomezu/taskboard:topic-complete"}', 1, 'x'),
 			('@matomezu/taskboard:ticket-history', 'h2', '{"ticket":"t2","topic":"@matomezu/taskboard:topic-status"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		"t1": `{"id":"t1","lane":"done","project":"p1","releaseNote":{"state":"pending"}}`,
 		"t2": `{"id":"t2","project":"p1","lane":"done"}`,

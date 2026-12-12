@@ -116,6 +116,12 @@ func TestTalkedSendsTheChatThread(t *testing.T) {
 	if len(bodies) != 1 || bodies[0]["chatThread"] != nil || bodies[0]["joinedMax"] != nil {
 		t.Fatalf("calls = %v", bodies)
 	}
+	// 部品が名指した前の会話は、ターンの始まりの知らせに添える（名指さなければ添えない）
+	bodies = nil
+	talked(&out, hookInput{SessionID: "S2", Replaces: "S1"}, "", formatSplit, api)
+	if len(bodies) != 1 || bodies[0]["replaces"] != "S1" {
+		t.Fatalf("calls = %v", bodies)
+	}
 	// 参加を伝える文の字数の上限は、名乗ったときだけ添える。会話の記録から結ばせる知らせにも添える（結んだその答えで参加を伝えるため）
 	bodies = nil
 	talked(&out, hookInput{SessionID: "S2", JoinedMax: 9000, TranscriptPath: transcript}, "", formatHook, api)

@@ -8,6 +8,7 @@ import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type {
+  ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -15,6 +16,7 @@ import type {
   BrowserCode,
   BrowserListed,
   HostRequest,
+  ImportArchiveAnswer,
   InstalledStaged,
   PluginSource,
   Staged,
@@ -107,6 +109,14 @@ export interface ServerRequests {
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>
   restoreBackup(name: string): Promise<BackupRestoring>
+  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか（200 でない）つながらなければ E446 を投げる
+  exportArchive(subject: string, id: string): Promise<Blob>
+  // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見（POST /api/archive/preview）。
+  // 常駐が断るか（200 でない）つながらなければ E447 を投げる
+  previewArchive(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
+  // プロジェクトアーカイブの zip file を、元のレコードのフィールドを edits で直してインポートする（POST /api/archive/import）。
+  // replace は、同じ元のレコードを入れ替えると利用者が決めたか（今の在る無しと違えば常駐が断る）。常駐が断るか（200 でない）つながらなければ E448 を投げる
+  importArchive(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる
