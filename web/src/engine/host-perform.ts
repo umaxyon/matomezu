@@ -571,16 +571,26 @@ function lookIn(catalog: CoreCatalog, page: ItemPage | undefined): KeptLook {
 // 語の途中の折り目 1 つ（物とその中の所と、折った前後の字）
 const brokenWordKey = (b: AiBrokenWord): string => JSON.stringify([b.id, b.part, b.before, b.after])
 
+// 変えたページで、新しく描いた結果に出た物（前の look の答えに無かった物。key で比べ、read_page の同じ項目と同じ形）を、ページごとに並べた行（無ければ空）
+function freshLooks<T>(
+  catalog: CoreCatalog,
+  pages: ReturnType<typeof changedPages>,
+  of: (look: KeptLook) => readonly T[],
+  key: (t: T) => string,
+): string {
+  return pages
+    .flatMap(({ from, to, at }) => {
+      const old = new Set(of(lookIn(catalog, from)).map(key))
+      const fresh = of(lookIn(catalog, to)).filter(t => !old.has(key(t)))
+      return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
+    })
+    .join("; ")
+}
+
 // 変えたページで、新しく語の途中で折り返した所（前には無かった物。read_page の brokenWords と同じ形）
 function brokenWordsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
-  const lines = pages.flatMap(({ from, to, at }) => {
-    const old = new Set(lookIn(catalog, from).brokenWords.map(brokenWordKey))
-    const fresh = lookIn(catalog, to).brokenWords.filter(b => !old.has(brokenWordKey(b)))
-    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
-  })
-  return lines.length
-    ? `Some text now wraps in the middle of a word (as read_page answers brokenWords): ${lines.join("; ")}.`
-    : null
+  const lines = freshLooks(catalog, pages, l => l.brokenWords, brokenWordKey)
+  return lines ? `Some text now wraps in the middle of a word (as read_page answers brokenWords): ${lines}.` : null
 }
 
 // 重なりの組（物とその中の所、かぶる物とその中の所）
@@ -588,12 +598,8 @@ const overlapKey = (o: AiOverlap): string => JSON.stringify([o.id, o.part ?? "",
 
 // 変えたページで、新しく重なった物（前には無かった組。read_page の overlaps と同じ形）
 function overlapsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
-  const lines = pages.flatMap(({ from, to, at }) => {
-    const old = new Set(lookIn(catalog, from).overlaps.map(overlapKey))
-    const fresh = lookIn(catalog, to).overlaps.filter(o => !old.has(overlapKey(o)))
-    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
-  })
-  return lines.length ? `Some things now overlap (as read_page answers overlaps): ${lines.join("; ")}.` : null
+  const lines = freshLooks(catalog, pages, l => l.overlaps, overlapKey)
+  return lines ? `Some things now overlap (as read_page answers overlaps): ${lines}.` : null
 }
 
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）

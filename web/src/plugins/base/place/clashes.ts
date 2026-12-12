@@ -47,7 +47,7 @@ export interface Path {
   id: string
   points: readonly Point[]
   parts: readonly PartRect[]
-  shown: readonly ShownLines[]
+  shownLines: readonly ShownLines[]
   ends: ReadonlySet<string>
   enclosing: ReadonlySet<string>
 }
@@ -174,7 +174,14 @@ function pathsOf(catalog: CoreCatalog, page: ItemPage, areas: ReadonlyMap<string
       if (!c) return []
       const own = [c.from, c.to]
       const owners = endOwners(own, areas)
-      return [{ ...d, ends: owners, enclosing: new Set([...owners].filter(id => !own.includes(id))) }]
+      return [
+        {
+          ...d,
+          shownLines: d.shownLines ?? [],
+          ends: owners,
+          enclosing: new Set([...owners].filter(id => !own.includes(id))),
+        },
+      ]
     })
   })
 }
