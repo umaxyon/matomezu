@@ -182,12 +182,20 @@ const declinedText = "The user declined your request to join matomezu. Tell the 
 // ai は /api/ai の口を包む。合言葉を確かめたあと（auth）、呼び出しの参加者を決め（participantOf で読む）、ブランチ・AI のプログラムのプロセス id のヘッダを読んで
 // 常駐だけが持つ参加者の記録を更新し、知らせがあれば返事のヘッダに付ける。
 // 参加者は、参加の id のヘッダか、無ければ AI のプログラムが MCP を立てたときのセッション id のヘッダに結ばれた参加者（SessionParticipant。
-// MCP が起動し直されて、join で受けた参加の id を失ったとき）
+// MCP が起動し直されて、join で受けた参加の id を失ったとき）。呼び出しを運んだ会話のヘッダと参加の id があれば、その id がほかの会話に結ばれていれば外す（CallParticipant。参加を新しい会話へ移したあとの、前の会話の呼び出し）。
+// 参加の id が無い呼び出し（MCP がその会話の参加者を知らない。サブエージェントの会話など）は、SessionParticipant で引く（MCP を立てたときのセッション id が無ければ、呼び出しを運んだ会話で）
 func (o Options) ai(h http.HandlerFunc) http.Handler {
 	return o.auth(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(aiwire.ParticipantHeader)
-		if id == "" {
-			id = o.Hub.SessionParticipant(r.Header.Get(aiwire.HostSessionHeader), aiProgram{r.Header.Get(aiwire.HostHeader), r.Header.Get(aiwire.HostSpaceHeader)})
+		call := r.Header.Get(aiwire.CallSessionHeader)
+		if call != "" && id != "" {
+			id = o.Hub.CallParticipant(id, call)
+		} else if id == "" {
+			session := r.Header.Get(aiwire.HostSessionHeader)
+			if session == "" {
+				session = call
+			}
+			id = o.Hub.SessionParticipant(session, aiProgram{r.Header.Get(aiwire.HostHeader), r.Header.Get(aiwire.HostSpaceHeader)})
 		}
 		r = r.WithContext(context.WithValue(r.Context(), participantKey{}, id))
 		notice := o.Hub.Called(id, callerSays(r.Header), time.Now())

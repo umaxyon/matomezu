@@ -1,0 +1,72 @@
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* 名前と値の 1 行（ファイル・プロジェクト名・入っている物） */
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--skin-border);
+  font-size: 13px;
+}
+.label {
+  flex: none;
+  color: var(--skin-text-muted);
+}
+.value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+/* 入れ替えると消える物の注意（危ない色） */
+.danger {
+  margin: 0;
+  color: var(--skin-danger);
+  font-size: 12px;
+}
+.backup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--skin-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.done {
+  color: var(--skin-text-muted);
+}
+.failed {
+  color: var(--skin-danger);
+}
+/* 一覧の題の行の［インポート］のアイコン */
+.import {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text-muted);
+  cursor: pointer;
+}
+.import:hover {
+  background: var(--skin-hover, color-mix(in srgb, currentColor 12%, transparent));
+  color: var(--skin-text);
+}
+.file {
+  display: none;
+}

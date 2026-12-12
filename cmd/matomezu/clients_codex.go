@@ -140,7 +140,7 @@ func codexHooksStoppedFix(thread string) string {
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
 		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}
@@ -280,9 +280,16 @@ type codexPromptCmd struct{}
 func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
 	run := findRun().asked()
-	hookPrompt(promptClient{host: codexHookHost(run), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart(), refresh: run.refreshModes(), seen: func(hook hookInput) {
-		run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
-	}})
+	hookPrompt(promptClient{
+		host:      codexHookHost(run),
+		titled:    codexprogram.HookSetsTitle,
+		mismatch:  call.newerPart(),
+		refresh:   run.refreshModes(),
+		joinedMax: codexprogram.JoinedMax,
+		seen: func(hook hookInput) {
+			run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+		},
+	})
 	return nil
 }
 
@@ -298,7 +305,7 @@ func (codexModelCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
-	hookCompacted(os.Stdout, hook, 0, runningAPI("api/ai/compacted"))
+	hookCompacted(os.Stdout, hook, codexprogram.JoinedMax, runningAPI("api/ai/compacted"))
 	return nil
 }
 

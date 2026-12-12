@@ -1,6 +1,6 @@
 # matomezu
 
-AI と人が同じブック（図や文書）を見て、直し合うためのエディタ。ブックはサーバー（Go と SQLite）が持ち、画面（React）と AI（MCP）が同じアクションで変える。
+AI と人が同じブック（図や文書）を見て、直し合うためのエディタ。ブックはサーバー（Go と SQLite か PostgreSQL）が持ち、画面（React）と AI（MCP）が同じアクションで変える。
 
 ## 規約
 
@@ -49,4 +49,4 @@ AI が案（案 1・案 2 など）を出したあと、ユーザーの指摘で
 
 - 書く項目は、事例 No・提案内容・私からの返信指摘（「私」はユーザー）・結果・学び。番号は最後の事例の次
 - 平行作業の worktree では、その worktree のファイルに足してコミットする。integration を取り込んで（`merge-request.ts --sync`）番号がぶつかったら、ブランチの側で振り直す
-- 判断の基準（`.claude/judgment-principles.md`）は、テスター（`.claude/tester.md`）が main を進めて事例が増えたと知らせたときに、main_manager が自分の worktree で直す（ほかのサブの worktree では直さない）。新しい学びは、近い基準に番号を足すか基準を足す。規約と subagent の定義に入った学びは載せない。上限は 6,500 字で、超えたら足さずにまとめる
+- 判断の基準（`.claude/judgment-principles.md`）は、テスター（`.claude/tester.md`）が main を進めて事例が増えたと知らせたときに、main_manager が自分の worktree で直す（ほかのサブの worktree では直さない）。新しい学びは、近い基準に番号を足すか基準を足す。規約と subagent の定義に入った学びは載せない。上限は 6,500 字（行末の [ ] の事例番号は数えない）で、超えたら足さずにまとめる

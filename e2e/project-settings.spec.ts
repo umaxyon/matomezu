@@ -1,4 +1,5 @@
 // プロジェクト設定: ボードの歯車で開き、レーンの名前を直し、完了と作業中のスイッチ（同じレーンには片方だけ）を切り替え、未分類を表示すると、保存でボードに出る。「件数を表示する」を切ると、レーンのタイトル帯に数が出ない。名前が重なる間は保存できない。全般の「優先度を出す」「チケットボリュームを出す」を切ると、チケットカードに優先度・チケットボリュームが出ない
+import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
@@ -231,4 +232,24 @@ test("全般の「優先度を出す」「規模を出す」を切って保存�
   await expect(card).toBeVisible()
   await expect(card.getByTitle(/^優先度/)).toHaveCount(0)
   await expect(card.getByTitle(/^規模/)).toHaveCount(0)
+})
+
+// 全般のタブの末尾の［エクスポート］は、確かめを挟まずに「プロジェクト名-日付.zip」のプロジェクトアーカイブを落とす
+test("全般のタブの［エクスポート］で、プロジェクトアーカイブの zip が落ちる", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string; name: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  await expect(dialog.getByText("チケット・ストーリー・履歴・ワーカーブックを 1 つのファイルに")).toBeVisible()
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "エクスポート" }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(new RegExp(`^${first.name}-\\d{4}-\\d{2}-\\d{2}\\.zip$`))
+  const file = await download.path()
+  const head = readFileSync(file).subarray(0, 2).toString()
+  expect(head).toBe("PK")
+  await expect(dialog).toBeVisible()
 })

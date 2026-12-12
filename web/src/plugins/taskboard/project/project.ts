@@ -49,6 +49,18 @@ export const prefixOverlaps = (
   storyTaken: others.some(o => prefixKey(o.prefix) === prefixKey(story)),
 })
 
+// プロジェクト p の、自分どうしかほかのプロジェクト others と重なるプレフィクスのフィールドの名前（prefixOverlaps の決まり。重ならなければ空）
+function prefixConflicts(
+  p: { prefix: string; storyPrefix: string },
+  others: readonly { prefix: string; storyPrefix: string }[],
+): ("prefix" | "storyPrefix")[] {
+  const o = prefixOverlaps(p.prefix, p.storyPrefix, others)
+  return [
+    ...(o.ticketTaken ? ["prefix" as const] : []),
+    ...(o.storyIsTicket || o.storyTaken ? ["storyPrefix" as const] : []),
+  ]
+}
+
 // 名前の並び names のうち、ほかと重なっている物の位置（空の名前は数えない）
 export function repeatedAt(names: readonly string[]): ReadonlySet<number> {
   const at = new Set<number>()
@@ -173,6 +185,8 @@ export const PROJECT = kit.defineSubject({
     closed: { type: "number", of: p => (p.closed ? 1 : undefined) }, // 閉じていれば 1（開いていれば値なし）
   },
   // 伝言などは、プロジェクトのレーンと、プロジェクトそれ自身（タスクボードの頭の行のチケット追加のボタン）に付く（消したレーンの物は外れる）
+  // プロジェクトアーカイブの元になる。インポートでぶつかるのはプレフィクスで、ダイアログで直せる
+  archive: { conflicts: prefixConflicts, edits: ["prefix", "storyPrefix"] },
   annotations: { anchors: p => [p.id, ...p.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : []))] },
   // プロジェクトへの伝言には、チケットを足す依頼アクションを添えられる（project/note-requests.ts）
   noteRequests: (record, read) => {
