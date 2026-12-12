@@ -171,6 +171,8 @@ type Joining struct {
 	Env          string        // 環境名
 	AdeWorkspace func() string // join のときに、AI が動いている ADE のワークスペースの名前を読む（nil なら添えない）
 	AiUi         string        // 利用者がその会話と話している AI の UI（空なら添えない）
+	// Stopped は、join のときに、AI のプログラムがこの会話の matomezu の部品を止めているかを見て、AI に伝える文を返す（止めていなければ空。nil なら見ない）
+	Stopped func() string
 }
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄

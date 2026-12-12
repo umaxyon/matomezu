@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -46,10 +47,32 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
+// codexTrustUpdatedHooks は、matomezu のプラグインを入れ直して変わったフックを承認し、開いている会話の直し方を返す（承認を書けなかったときも返す。変わった物が無ければ空）
+func codexTrustUpdatedHooks(executable string) string {
+	changed, err := codexprogram.TrustChangedHooks(executable, os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	if changed {
+		return codexprogram.ReapproveText
+	}
+	return ""
+}
+
+// codexHooksStopped は、Codex がこの会話の matomezu のフックを承認待ちで止めているときの、AI に伝える文（止めていないか、分からなければ空）
+func codexHooksStopped() string {
+	executable, err := findProgram("codex")
+	if err != nil || !codexprogram.HooksStopped(executable) {
+		return ""
+	}
+	return codexprogram.StoppedNotice
+}
+
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, Stopped: codexHooksStopped}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
 		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}

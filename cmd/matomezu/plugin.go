@@ -102,6 +102,8 @@ type aiPlugin struct {
 	status                                  func([]byte) (string, bool, error)
 	marketplacePath                         func([]byte) (string, bool, error)
 	setEnabled                              func(string, bool) error
+	// afterUpdate は、入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
+	afterUpdate func(executable string) string
 }
 
 func (p aiPlugin) installed(executable string) (string, bool, error) {
@@ -207,6 +209,11 @@ func (p aiPlugin) installBundled(executable string) error {
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
+	if installed != "" && p.afterUpdate != nil {
+		if text := p.afterUpdate(executable); text != "" {
+			fmt.Println(text)
+		}
+	}
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
 	}

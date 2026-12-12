@@ -97,6 +97,11 @@ func join(c *conn, args map[string]any) (string, bool) {
 	}
 	c.participants[c.sessionID] = done.Participant
 	answer := map[string]any{"participant": done.Participant}
+	if c.joining.Stopped != nil {
+		if stopped := c.joining.Stopped(); stopped != "" {
+			answer["stopped"] = aiwire.NoticeHead + stopped
+		}
+	}
 	reply, _ := json.Marshal(answer)
 	return string(reply), false
 }
