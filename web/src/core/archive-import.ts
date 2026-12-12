@@ -14,14 +14,14 @@ import { boundRecordChanges, boundRemovals, importRetitles, withoutMissing } fro
 import { splitId } from "./names"
 import { type Condition, keyValuesOf } from "./record-keys"
 import { overlaid, type RecordSource } from "./record-source"
-import { REMOVED, type RecordChange } from "./records"
+import { matchRecordVersions, REMOVED, type RecordChange } from "./records"
 import { sameData } from "./same"
 import { unreadableOwners } from "./unreadable-owners"
 
 // 読んだアーカイブ（zip の archive.json と manifest.json の元のレコード）
 export interface StagedArchive {
   root: WorkKey
-  records: readonly { subject: string; id: string; body: unknown }[]
+  records: readonly { subject: string; id: string; body: unknown; defVersion?: number }[] // defVersion はレコードを書いた対象の定義の版（無ければ 1）
   books: readonly { backyard: string; workKey: WorkKey; book: string }[]
   pages: readonly { id: string; body: unknown }[]
   folders: readonly { id: string; body: unknown }[]
@@ -96,12 +96,40 @@ export function previewTouching(
 }
 
 // 下見と、入れ替えるときの今の元のレコードのアーカイブの範囲（インポートの書き込みが組み直さずに使う）
+// アーカイブ staged の、今の対象の定義と違う版で書いたレコードを今の版に移し替えた物（移し替えて形に合った物だけ。
+// 定義より新しい版の物と、移し替えても合わない物は元のまま残り、下見が今の定義に合わない物にする）
+function withRecordsMatched(catalog: CoreCatalog, staged: StagedArchive): StagedArchive {
+  const versionOf = (subject: string) => catalog.subjects.get(subject)?.version ?? 1
+  const other = staged.records.filter(
+    r => catalog.subjects.has(r.subject) && (r.defVersion ?? 1) !== versionOf(r.subject),
+  )
+  if (other.length === 0) return staged
+  const done = matchRecordVersions(
+    catalog,
+    other.map(r => ({ subject: r.subject, id: r.id, record: r.body, defVersion: r.defVersion ?? 1 })),
+  )
+  const moved = new Map(done.migrated.map(m => [keyOf(m), m.record]))
+  return {
+    ...staged,
+    records: staged.records.map(r => {
+      if (!moved.has(keyOf(r))) return r
+      const { defVersion: _, ...rest } = r
+      return {
+        ...rest,
+        body: moved.get(keyOf(r)),
+        ...(versionOf(r.subject) > 1 ? { defVersion: versionOf(r.subject) } : {}),
+      }
+    }),
+  }
+}
+
 function checked(
   catalog: CoreCatalog,
   here: ImportHere,
-  staged: StagedArchive,
+  given: StagedArchive,
   edits: Readonly<Record<string, string>>,
 ): { preview: ImportPreview; now?: ArchiveScope } {
+  const staged = withRecordsMatched(catalog, given)
   const misfits = new Map<MisfitKind, number>()
   const misfit = (kind: MisfitKind, n = 1) => misfits.set(kind, (misfits.get(kind) ?? 0) + n)
   const missing = new Set<string>()
@@ -123,6 +151,11 @@ function checked(
     const def = catalog.subjects.get(r.subject)
     if (def === undefined) {
       lacking(ownerOf(r.subject))
+      misfit(r.subject)
+      continue
+    }
+    // 今の版に移し替えられなかった物（定義より新しい版の物・移し替えても合わない物）は合わない
+    if ((r.defVersion ?? 1) !== (def.version ?? 1)) {
       misfit(r.subject)
       continue
     }
@@ -315,6 +348,7 @@ export function importWrites(
   edits: Readonly<Record<string, string>>,
   replace: boolean,
 ): ImportWrites | "not-importable" {
+  staged = withRecordsMatched(catalog, staged)
   const { preview, now = { records: [], books: [], pages: [], folders: [] } } = checked(catalog, here, staged, edits)
   if (!importable(preview) || preview.replaces !== replace) return "not-importable"
   const { root } = staged
