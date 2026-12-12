@@ -40,6 +40,10 @@ export const PROJECT_IMPORT_MESSAGES = defineMessages({
     en: "{count} things in it are on this matomezu already outside the project",
     ja: "このプロジェクトの外に、同じ物が {count} 個あります",
   },
+  "Someone is changing this project in another window. Try again when it is done.": {
+    en: "Someone is changing this project in another window. Try again when it is done.",
+    ja: "ほかの窓で、このプロジェクトを直しています。直し終えてからやり直してください",
+  },
   "This is not a project archive": {
     en: "This is not a project archive",
     ja: "プロジェクトアーカイブのファイルではありません",

@@ -1,7 +1,7 @@
 // アーカイブの範囲（core/archive.ts）を、常駐が呼ぶ口の形にした物
 
 import { archiveScope } from "../core/archive"
-import { type ImportHere, importable, importPreview, importWrites, type StagedArchive } from "../core/archive-import"
+import { type ImportHere, importable, importWrites, previewTouching, type StagedArchive } from "../core/archive-import"
 import { fail } from "../core/errors"
 import type { Folders } from "../core/folders"
 import { rowsById } from "../core/folders-unreadable"
@@ -21,12 +21,12 @@ export function archiveScopeOf(of: Assembled, folders: string, subject: string, 
 }
 
 // engine.ts の matomezuArchivePreview の中身: 今のフォルダの行の全部 folders と、今在るページとフォルダの id entries で、読んだアーカイブ archive を、
-// 元のレコードのフィールドを edits で直して確かめた下見（core/archive-import.ts。importable を添える。レコードは常駐から引く）
+// 元のレコードのフィールドを edits で直して確かめた下見（core/archive-import.ts。importable と、インポートが触る物 touched を添える。レコードは常駐から引く）
 export function archivePreviewOf(of: Assembled, input: string): string {
   const given = importInput(input)
   if (given === undefined) return JSON.stringify({ none: true })
-  const preview = importPreview(of.catalog.core, given.here, given.archive, given.edits)
-  return JSON.stringify({ ...preview, importable: importable(preview) })
+  const { preview, touched } = previewTouching(of.catalog.core, given.here, given.archive, given.edits)
+  return JSON.stringify({ ...preview, importable: importable(preview), touched })
 }
 
 // engine.ts の matomezuArchiveImport の中身: 下見と同じ input（と、入れ替えると決めたか replace）で、インポートで書く物（core/archive-import.ts。

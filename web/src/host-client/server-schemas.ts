@@ -430,13 +430,17 @@ export const ARCHIVE_PREVIEW_ANSWER = z.union([
       collisions: z.number(),
       conflicts: z.array(z.string()),
       importable: z.boolean(),
+      beingEdited: z.literal(true).optional(),
     }),
   }),
   z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer"]) }),
 ]) satisfies z.ZodType<ArchivePreviewAnswer>
 export const IMPORT_ARCHIVE_ANSWER = z.union([
   z.object({ ok: z.literal(true) }),
-  z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer", "not-importable"]) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum(["too-large", "not-archive", "newer", "not-importable", "being-edited"]),
+  }),
 ]) satisfies z.ZodType<ImportArchiveAnswer>
 export const BACKUP_CONFIGURED = z.union([
   z.object({ ok: z.literal(true), backups: BackupListSchema }),

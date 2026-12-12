@@ -1,4 +1,5 @@
 // タスクボードのテストの板: 書庫とレコードを持つ状態にアクションを行って重ねる物と、チケットを 1 つ完了にした板（リリースノートとプロジェクトアーカイブのテストが使う）
+
 import { expect } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
@@ -7,6 +8,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG, libraryWith } from "../../support"
@@ -27,14 +29,20 @@ const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> |
   return next
 }
 
-export function board() {
+// history なら、ワーカーブックのバックヤードも置く
+export function board({ history = false } = {}) {
   const library = libraryWith([])
-  const yard = backyardIdOf(A("project-info"))
+  const yards = [A("project-info"), ...(history ? [TICKETS_HISTORY.id] : [])]
   let w: World = {
     pages: library.pages,
     folders: {
       ...library.folders,
-      [yard]: { folderRole: "backyard", id: yard, backyard: A("project-info"), lineup: [] },
+      ...Object.fromEntries(
+        yards.map(mark => [
+          backyardIdOf(mark),
+          { folderRole: "backyard", id: backyardIdOf(mark), backyard: mark, lineup: [] },
+        ]),
+      ),
     },
     settings: {},
     annotations: {},

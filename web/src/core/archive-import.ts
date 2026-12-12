@@ -6,14 +6,16 @@
 import { type ArchiveScope, archiveScope } from "./archive"
 import { checkBooks, unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
+import type { FollowedChange } from "./def/follow-step"
 import { rowsWithin } from "./entries"
 import { backyardIdOf, type Folders, type Library, type WorkKey } from "./folders"
 import { rawBooksOf, rowsById } from "./folders-unreadable"
-import { boundRecordChanges, boundRemovals, withoutMissing } from "./mediator"
+import { boundRecordChanges, boundRemovals, importRetitles, withoutMissing } from "./mediator"
 import { splitId } from "./names"
 import { type Condition, keyValuesOf } from "./record-keys"
-import type { RecordSource } from "./record-source"
+import { overlaid, type RecordSource } from "./record-source"
 import { REMOVED, type RecordChange } from "./records"
+import { sameData } from "./same"
 import { unreadableOwners } from "./unreadable-owners"
 
 // 読んだアーカイブ（zip の archive.json と manifest.json の元のレコード）
@@ -67,6 +69,31 @@ export const importPreview = (
   staged: StagedArchive,
   edits: Readonly<Record<string, string>>,
 ): ImportPreview => checked(catalog, here, staged, edits).preview
+
+// インポートが触る物（ページ・フォルダ・レコード）: 入れ替える今の元のレコードのアーカイブの範囲と、アーカイブの中身（常駐が、編集ロックを見るのに使う）
+export interface ImportTouched {
+  pages: readonly string[]
+  folders: readonly string[]
+  records: readonly WorkKey[]
+}
+
+// 下見と、インポートが触る物
+export function previewTouching(
+  catalog: CoreCatalog,
+  here: ImportHere,
+  staged: StagedArchive,
+  edits: Readonly<Record<string, string>>,
+): { preview: ImportPreview; touched: ImportTouched } {
+  const { preview, now } = checked(catalog, here, staged, edits)
+  return {
+    preview,
+    touched: {
+      pages: [...new Set([...(now?.pages ?? []), ...staged.pages.map(p => p.id)])],
+      folders: [...new Set([...(now?.folders ?? []), ...staged.folders.map(f => f.id)])],
+      records: [...(now?.records ?? []), ...staged.records.map(r => ({ subject: r.subject, id: r.id }))],
+    },
+  }
+}
 
 // 下見と、入れ替えるときの今の元のレコードのアーカイブの範囲（インポートの書き込みが組み直さずに使う）
 function checked(
@@ -341,6 +368,9 @@ export function importWrites(
   if ("wrongShape" in bound) return "not-importable"
   const out = new Map(changes.map(c => [keyOf(c), c]))
   for (const c of bound.changes) if (out.get(keyOf(c))?.record !== REMOVED) out.set(keyOf(c), c)
+  // 元のレコードを直したら、それで名前が変わるブックの名前を直す（フォローステップの onImport）
+  const titles = retitledBooks(catalog, here.source, staged, books, [...out.values()])
+  if (titles === "refused") return "not-importable"
   // バックヤードの並び: 入れ替えで消えるブックを外し、ファイルのブックを（在れば同じ所に）置く
   const goneBooks = new Set(now.books.map(b => b.book))
   for (const b of books) goneBooks.delete(b.book)
@@ -363,7 +393,10 @@ export function importWrites(
     if (row && !row.lineup.some(r => r.id === b.book)) row.lineup.push({ kind: "book", id: b.book, workKey: b.workKey })
   }
   const folderRows: ImportWrites["folders"] = [
-    ...folders.map(f => ({ id: f.id, row: f.body })),
+    ...folders.map(f => {
+      const title = titles.get(f.id)
+      return { id: f.id, row: title === undefined ? f.body : { ...(f.body as object), title } }
+    }),
     ...goneFolders.map(id => ({ id })),
     ...[...backyards.values()].map(row => ({ id: row.id, row })),
   ]
@@ -380,6 +413,35 @@ export function importWrites(
       books: [...new Set([...now.books.map(b => b.book), ...staged.books.map(b => b.book)])],
     },
   }
+}
+
+// 書くレコード changes で、元のレコードがファイルの値から変わったとき、入れるブック books のうち名前の変わる物の id → 新しい名前（断るなら refused）
+function retitledBooks(
+  catalog: CoreCatalog,
+  source: RecordSource,
+  staged: StagedArchive,
+  books: StagedArchive["books"],
+  changes: readonly RecordChange[],
+): ReadonlyMap<string, string> | "refused" {
+  const { root } = staged
+  const before = staged.records.find(r => r.subject === root.subject && r.id === root.id)?.body
+  const after = changes.find(c => c.subject === root.subject && c.id === root.id)?.record
+  if (before === undefined || after === undefined || sameData(before, after)) return new Map()
+  const written: Record<string, Record<string, unknown>> = {}
+  for (const c of changes) written[c.subject] = { ...(written[c.subject] ?? {}), [c.id]: c.record }
+  const retitles = importRetitles(catalog, overlaid(catalog, source, written), {
+    subject: root.subject,
+    id: root.id,
+    before,
+    after,
+  } as FollowedChange)
+  if ("refused" in retitles) return "refused"
+  const titles = new Map<string, string>()
+  for (const t of retitles) {
+    const book = books.find(b => b.backyard === t.backyard && keyOf(b.workKey) === keyOf(t.key))
+    if (book) titles.set(book.book, t.title)
+  }
+  return titles
 }
 
 // 印 mark のバックヤードの、空の行
