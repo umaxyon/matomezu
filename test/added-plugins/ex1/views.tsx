@@ -1,4 +1,4 @@
-// ex1 のダイアログ・ボタン・アイコン。枠は base のダイアログを使う
+// Dialogs, buttons and icons of ex1. The frame uses the base dialog
 import { Dialog, type DialogProps, useCommand, useMessages, useUserSetting } from "matomezu/ui"
 import { GREETING_NAME, HELLO, SWITCH_LANG } from "."
 import { kit } from "./kit"
@@ -24,7 +24,7 @@ export function InspectDialog({ args, onClose }: DialogProps<{ item: string }>) 
   )
 }
 
-// ビルトインの基本設定のダイアログの差し替え
+// Replacement of the built-in basic settings dialog
 export function PageSettingsInstead({ onClose }: DialogProps<{ tab: "page" | "book"; page?: string }>) {
   const t = useMessages(kit)
   return (
@@ -36,7 +36,7 @@ export function PageSettingsInstead({ onClose }: DialogProps<{ tab: "page" | "bo
   )
 }
 
-// ステージの上の行に置くボタン: そのステージから自分のコマンドを呼ぶ
+// Button for the row above the stage: calls its own command from that stage
 export function Ex1Buttons() {
   const hello = useCommand(HELLO.id)
   const lang = useCommand(SWITCH_LANG.id)

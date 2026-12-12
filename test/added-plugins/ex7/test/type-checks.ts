@@ -1,4 +1,4 @@
-// 型が誤りにする場面（tsc -p でこのプロジェクトを確かめる。@ts-expect-error の行が誤りにならなければ、確かめが落ちる）
+// Cases that the types reject (check this project with `tsc -p`; if a `@ts-expect-error` line is not an error, the check fails)
 import { z } from "matomezu"
 import { kit } from "../kit"
 
@@ -12,6 +12,6 @@ kit.defineShape({
   props: z.strictObject({ load: z.number() }),
   size: { w: 10, h: 10 },
   tokens: [],
-  // @ts-expect-error "ex6:weight" は数を返す（ex6-spec が拡張ポイントに書き足した形に合わない）
+  // @ts-expect-error "ex6:weight" returns a number (this does not match the type that ex6-spec added to the extension point)
   "ex6:weight": item => String(item.props.load),
 })

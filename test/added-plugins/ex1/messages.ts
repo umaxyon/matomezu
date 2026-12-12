@@ -1,4 +1,4 @@
-// ex1 の文言。鍵は好きに付けてよく（頭は kit が付ける）、英語（en）と日本語の訳を持つ
+// Texts of ex1. Keys can be anything (the kit adds the prefix); each has English (en) and a Japanese translation
 import { defineMessages } from "matomezu"
 
 export const EX1_MESSAGES = defineMessages({
@@ -14,7 +14,7 @@ export const EX1_MESSAGES = defineMessages({
   "Example buttons": { en: "Example buttons", ja: "試しのボタン" },
 })
 
-// フランス語を持ち込む（自分の文言と、ビルトインの文言の訳）
+// Bring in French (translations of its own texts and of the built-in texts)
 export const EX1_FRENCH = {
   lang: "fr",
   name: "Français",

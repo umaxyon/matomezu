@@ -106,7 +106,7 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
     version,
     description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
     type: "module",
-    files: ["types", "js"],
+    files: ["types", "js", "GUIDE.md", "examples"],
     exports: Object.fromEntries(
       Object.entries(PLUGIN_SDK_ENTRIES).map(([name, entry]) => [
         name,

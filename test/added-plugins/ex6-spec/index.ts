@@ -1,9 +1,9 @@
-// ex6 の連携ポイント: ex6 が形に答えてもらうメソッドを、定義オブジェクトの拡張ポイントに書き足す（型だけで、処理は持たない）。
-// ex6 も、ex6 に答えるプラグイン（ex7）も、これを型だけ読む。名前は ex6 の id を頭に付けた "ex6:weight"
+// Integration point of ex6: adds the method that ex6 asks shapes to answer to the extension point of the definition object (types only; no logic).
+// Both ex6 and the plugin that answers it (ex7) read this for types only. The name is "ex6:weight", prefixed with the id of ex6
 import type { ShapeData } from "matomezu"
 
 declare module "matomezu/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
-    "ex6:weight"?(item: D): number // 置いた形の重さ（0 以上）
+    "ex6:weight"?(item: D): number // weight of the placed shape (0 or more)
   }
 }
