@@ -125,7 +125,6 @@ export function serverClient(net: Net = browserNet): HostClient {
     ui?: string
     css?: string
     disabled?: boolean
-    installed?: boolean
   }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
@@ -301,7 +300,6 @@ export function serverClient(net: Net = browserNet): HostClient {
         names: Object.fromEntries(
           plugins.map(p => [p.id, { title: p.title, ...(p.description ? { description: p.description } : {}) }]),
         ),
-        installed: plugins.filter(p => p.installed).map(p => p.id),
         ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
       }
       instance?.setHostPlugins(hostPlugins)

@@ -1,0 +1,44 @@
+/* 追加プラグインをインストールするダイアログの 1 段目 */
+.label {
+  font-weight: 600;
+}
+/* このマシンの場所のパスと［読む］ */
+.pathRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.path {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font: inherit;
+}
+.path:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+/* フォルダか zip を落とす枠（中に［zip を選ぶ…］） */
+.drop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 16px;
+  border: 1.5px dashed var(--skin-border);
+  border-radius: 8px;
+  color: var(--skin-text-muted);
+}
+.drop[data-over] {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent-subtle);
+  color: var(--skin-text);
+}
+.file {
+  display: none;
+}

@@ -44,3 +44,11 @@
   background: var(--skin-accent-subtle);
   font-size: 12px;
 }
+
+/* 節の末尾の［追加プラグインをインストール…］（行の並びと線で分ける） */
+.install {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--skin-border);
+}

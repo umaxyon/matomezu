@@ -244,6 +244,9 @@ export const ERRORS = {
   E437: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
   E438: "pageType {id}: binderBackground needs grouping binder and a slide that is not a background",
   E439: "example {id}: a shape draws from {page}, which is not an example (an example draws only from other examples)",
+  E440: "this window has no server to install plugins",
+  E441: "the server could not read the plugin to install: {status}",
+  E442: "the server could not install the plugin {id}: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -160,19 +161,20 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 	if now := documentsOf(t, again); !slices.Equal(now, docs) {
 		t.Fatalf("after a restart = %v; want %v", now, docs)
 	}
-	// システムフォルダを足す追加プラグインを足すと、その行を印の順の所（@matomezu/base の物の後）に足す。外しても行は残り、名前は空になる
+	// システムフォルダを足す追加プラグインを入れると、その行を印の順の所（@matomezu/base の物の後）に足す。アンインストールしても行は残り、名前は空になる
 	dir := pluginDir(t, "a", map[string]string{
 		"index.ts": `export default { id: "a", messages: { id: "a:messages", messages: { "a:Extra": { en: "Extra" } } }, ` +
 			`systemFolders: [{ id: "a:extra", title: "a:Extra", aiDescription: "x" }] }`,
 		"ui.tsx": "export default 1",
 	})
-	if _, err := again.LinkPlugin(dir); err != nil {
+	again.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	if _, err := again.InstallPlugin(dir); err != nil {
 		t.Fatal(err)
 	}
 	turnOn(t, again, "a")
 	now := documentsOf(t, again)
 	if len(now) != baseSystemFolders+1 || !slices.Equal(now[:baseSystemFolders], docs) || again.AIFolder("", "").Lineup[baseSystemFolders].Title != "Extra" {
-		t.Fatalf("after linking a plugin = %v %+v", now, again.AIFolder("", "").Lineup)
+		t.Fatalf("after installing a plugin = %v %+v", now, again.AIFolder("", "").Lineup)
 	}
 	// 利用者の設定で無効にした間は、その行をゴミ箱に入れられる。有効に戻すと、ゴミ箱の外に無いので新しい行を足す（設定のアクションのあと、h.mu を放してから行う）
 	set := func(enabled string) {
@@ -192,11 +194,11 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 	if len(now) != baseSystemFolders+1 || !slices.Equal(now[:baseSystemFolders], docs) || now[baseSystemFolders] == trashed || !again.inTrash(trashed) {
 		t.Fatalf("after turning the plugin on again = %v (trashed %s)", now, trashed)
 	}
-	if err := again.UnlinkPlugin("a"); err != nil {
+	if err := again.UninstallPlugin("a"); err != nil {
 		t.Fatal(err)
 	}
 	if left := documentsOf(t, again); !slices.Equal(left, now) || again.AIFolder("", "").Lineup[baseSystemFolders].Title != "" {
-		t.Fatalf("after unlinking = %v %+v", left, again.AIFolder("", "").Lineup)
+		t.Fatalf("after uninstalling = %v %+v", left, again.AIFolder("", "").Lineup)
 	}
 }
 

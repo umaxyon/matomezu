@@ -108,7 +108,7 @@ test("読めない訳には、常駐が引いた原因の追加プラグイン�
   const { store } = setup()
   const problems = { dropped: [], owners: { u2: ["@ex/frame"] }, warned: [] }
   const names = { "@ex/frame": { title: "額縁" } }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, names, installed: [], problems }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names, problems }))
   fireEvent.click(screen.getByRole("button", { name: "⚠ 読めない物 2 件", hidden: true }))
   const list = within(screen.getByRole("list", { name: "読めない物", hidden: true }))
   const rows = list.getAllByRole("button", { hidden: true })

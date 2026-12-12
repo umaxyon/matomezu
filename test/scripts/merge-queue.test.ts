@@ -33,7 +33,8 @@ function fakeStep(
   opts: { complete?: boolean; rerun?: boolean; kept?: string[] } = {},
 ): Step {
   const counter = join(dir, "count")
-  const script = `n=$(cat ${counter} 2>/dev/null || echo 0); n=$((n+1)); echo $n > ${counter}; [ $n -gt ${failTimes} ]`
+  // パスは ' で囲む（Windows のパスの \ を sh に食わせない）
+  const script = `n=$(cat '${counter}' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '${counter}'; [ $n -gt ${failTimes} ]`
   return {
     step: "fake",
     cmd: ["sh", "-c", script],
@@ -81,9 +82,12 @@ test("メモリの上限を超えたステップは、流し直さずに流し�
 
 test("シグナルで止められたステップは流しきれなかったと返し、普通に終わって読めないステップは段の落ちを返す", async () => {
   const d = tmp()
-  const killed = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "kill -KILL $$"] }, d, d)
-  expect(killed.failures).toEqual([])
-  expect(killed.unrun).toStartWith("シグナル SIGKILL")
+  // Windows の sh の kill -KILL $$ は、シグナルで止まったと返らない
+  if (process.platform !== "win32") {
+    const killed = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "kill -KILL $$"] }, d, d)
+    expect(killed.failures).toEqual([])
+    expect(killed.unrun).toStartWith("シグナル SIGKILL")
+  }
   const unread = await runStep({ ...fakeStep(tmp(), 1), failures: () => [] }, d, d)
   expect(unread.rerun).toBe("none")
   expect(unread.unrun).toBeUndefined()

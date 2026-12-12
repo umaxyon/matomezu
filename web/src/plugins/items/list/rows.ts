@@ -1,6 +1,7 @@
 // リストの行の操作（データを書き換えず、新しい値を返す）。リストはページに置いたアイテムで、行は children に順に並ぶ
 
-import { findShape, type ItemPage, NO_ITEM, replaceShape } from "../../../plugin-api"
+import { type ItemPage, NO_ITEM } from "../../../plugin-api"
+import { findShapeOnPage, replaceShapeOnPage } from "../../base"
 import { LIST, type ListRow, type RowProps } from "./list"
 import type { PlacedList } from "./placed"
 import { placedListWidth, type RowsLines, rewrittenLines } from "./size"
@@ -21,15 +22,15 @@ export function rowPress(
   return selection.includes(row) ? selection.filter(id => id !== row) : [...selection, row]
 }
 
-// ページのリスト list（どの深さの子の形も探す。無いか、リストでなければ null）
+// ページのリスト list（紙の上はどの深さの子の形も、スライドの並びも探す。無いか、リストでなければ null）
 export function findList(page: ItemPage, list: string): PlacedList | null {
-  const found = findShape(page, list)
-  return found !== NO_ITEM && found.shape.item === LIST.id ? (found.shape as PlacedList) : null
+  const found = findShapeOnPage(page, list)
+  return found !== NO_ITEM && found.item === LIST.id ? (found as PlacedList) : null
 }
 
-// ページのリストを next に置き換えたページ（どの深さの子の形も置き換える）
+// ページのリストを next に置き換えたページ（紙の上でもスライドの並びでも、在る方を置き換える）
 export function withList(page: ItemPage, next: PlacedList): ItemPage {
-  const replaced = replaceShape(page, next.id, () => next)
+  const replaced = replaceShapeOnPage(page, next.id, () => next)
   return replaced === NO_ITEM ? page : replaced
 }
 

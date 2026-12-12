@@ -33,7 +33,7 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	serial(t, "接続の確かめと更新の知らせには期限があり、ほかのテストと並べると遅れる")
 	_, _, a, b := pairedWorlds(t)
-	if _, err := b.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+	if _, err := b.addFromDir("../../test/added-plugins/ex16"); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {
@@ -77,7 +77,7 @@ func TestPairedHostsTellTheirPlugins(t *testing.T) {
 		return text
 	})
 	// 入れ替えると無効に戻るので、有効にし直す
-	if _, err := b.LinkPlugin(newer); err != nil {
+	if _, err := b.addFromDir(newer); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := b.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {

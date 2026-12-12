@@ -158,7 +158,7 @@ func (h *Hub) MovedIfOff(ids []string) (moved []engine.MovedUnit, broken bool, s
 }
 
 // IfUninstalled は、画面が頼んだ、入れた追加プラグイン id をアンインストールしたら変わる物（書かない）: 読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ）と、
-// 消えるアノテーションの数（UninstallPlugin が消す物と同じ道で数える）。リンクした同じ id の物が残るなら、設定もアノテーションも変わらないので、どれも無い。
+// 消えるアノテーションの数（UninstallPlugin が消す物と同じ道で数える）。
 // 入れていない id は errNoPlugin（UninstallPlugin と同じく断る）。数える物は、1 回 h.mu を持つ間に写す
 func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, stops []string, annotations int, err error) {
 	root, err := h.installRoot()
@@ -173,18 +173,14 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 		return nil, false, nil, 0, fmt.Errorf("%w %q installed", errNoPlugin, id)
 	}
 	h.mu.Lock()
-	if h.linkedAs(id) {
-		h.mu.Unlock()
-		return nil, false, []string{}, 0, nil
-	}
 	kept, err := h.annotationsWithout(id)
 	if err == nil {
 		annotations, err = h.annotationsGone(kept)
 	}
 	if err == nil {
-		var onBooks int
-		onBooks, err = h.bookAnnotationsGone(id)
-		annotations += onBooks
+		var held int
+		held, err = h.heldAnnotationsGone(id)
+		annotations += held
 	}
 	var ifOff ifOffInputs
 	if err == nil {
@@ -223,24 +219,19 @@ func goneFrom(before, after json.RawMessage) (int, error) {
 	return len(b) - len(a), nil
 }
 
-// bookAnnotationsGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
-func (h *Hub) bookAnnotationsGone(id string) (int, error) {
+// heldAnnotationsGone は、プラグイン id が足した種類のアノテーションを除いたら、レコードとブック・ブックの外のバインダから消える数（UninstallPlugin と同じ道で数える。h.mu を持って呼ぶ）
+func (h *Hub) heldAnnotationsGone(id string) (int, error) {
 	gone := 0
-	for _, body := range h.bookAnnotations {
+	err := h.heldAnnotationsKept(&storage.Batch{}, func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		without, changed, err := h.engine.AnnotationsWithout(id, body)
-		if err != nil {
-			return 0, err
-		}
-		if !changed {
-			continue
+		if err != nil || !changed {
+			return without, changed, err
 		}
 		n, err := goneFrom(body, without)
-		if err != nil {
-			return 0, err
-		}
 		gone += n
-	}
-	return gone, nil
+		return without, changed, err
+	})
+	return gone, err
 }
 
 // ifOffInputs は、追加プラグインを無効にしたら移る物を数えるのに、h.mu を持つ間に写した物: 行・設定・無効として数える id・止まる物

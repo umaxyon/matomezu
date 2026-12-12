@@ -43,7 +43,7 @@ export function slideResized(catalog: CoreCatalog, shape: PlacedShape, outer: Si
   const factor = now.outer.w > 0 ? outer.w / now.outer.w : now.outer.h > 0 ? outer.h / now.outer.h : 1
   const scale = withContent ? round(now.scale * factor, 10000) : now.scale
   const size = withContent ? { w: now.drawn.w * scale, h: now.drawn.h * scale } : outer
-  const widthOnly = stretchOf(catalog, shape.item) === "width"
+  const widthOnly = stretchOf(catalog, shape.item, "slide") === "width"
   // フィールドの並びは変えず、元の位置で書き換える（幅だけを変える形は h を書かない）
   const next: Record<string, unknown> = { ...shape, w: round(size.w), h: round(size.h), scale }
   if (widthOnly) delete next.h
