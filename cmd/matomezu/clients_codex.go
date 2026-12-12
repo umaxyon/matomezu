@@ -11,6 +11,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
+	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
@@ -60,10 +61,13 @@ func codexTrustUpdatedHooks(executable string) string {
 	return ""
 }
 
-// codexHooksStopped は、Codex がこの会話の matomezu のフックを承認待ちで止めているときの、AI に伝える文（止めていないか、分からなければ空）
-func codexHooksStopped() string {
-	executable, err := findProgram("codex")
-	if err != nil || !codexprogram.HooksStopped(executable) {
+// codexHooksStoppedNotice は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを承認待ちで止めているときの、AI に伝える文（止めていないか、読めなければ空）。
+// Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
+func codexHooksStoppedNotice(thread string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	list, err := codexdeliver.ThreadHooks(ctx, codexdeliver.SocketPath(codexprogram.Home()), thread, version)
+	if err != nil || !codexprogram.HooksStopped(list) {
 		return ""
 	}
 	return codexprogram.StoppedNotice
@@ -72,7 +76,7 @@ func codexHooksStopped() string {
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, Stopped: codexHooksStopped}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, StoppedNotice: codexHooksStoppedNotice}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
 		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}

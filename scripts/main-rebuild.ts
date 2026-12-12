@@ -35,7 +35,7 @@ export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebui
     install: paths.some(installs),
     web: paths.some(rebuildsWeb),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
-    codexPlugin: paths.some(p => p.startsWith("clients/codex/") && !p.endsWith(".go")),
+    codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
     claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
   }
 }

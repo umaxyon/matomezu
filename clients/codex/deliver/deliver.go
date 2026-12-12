@@ -3,7 +3,8 @@
 // initialize・initialized のあと、thread/loaded/list でその app-server が会話を持つかを確かめ、turn/start の toolOutput で本文を渡す。
 // 入力を待っている会話はそれで動き出し、生成中の会話には同じターンに足される。
 // 接続や会話の読み込みは少し待つ。確認できなければ Absent と答え、matomezu が次の呼び出しの返事で渡す。
-// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
+// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）。
+// 同じソケットで、会話が持っているフックの承認の様子も読む（ThreadHooks。join の答えに、フックが止まっている事を添えるため）
 package deliver
 
 import (
@@ -58,6 +59,19 @@ func Deliver(ctx context.Context, socket, thread, text, version string) (agentio
 	}
 	_ = rpc.conn.Close(websocket.StatusNormalClosure, "")
 	return agentio.Delivered, nil
+}
+
+// ThreadHooks は、ソケット socket の app-server が持つ会話 thread から見た、フックの一覧（hooks/list の答え。承認の様子は、その会話が持っている物）
+func ThreadHooks(ctx context.Context, socket, thread, version string) (json.RawMessage, error) {
+	if thread == "" {
+		return nil, errors.New("no session id of the conversation")
+	}
+	rpc, err := waitForThread(ctx, socket, thread, version)
+	if err != nil {
+		return nil, err
+	}
+	defer rpc.conn.Close(websocket.StatusNormalClosure, "")
+	return rpc.call(ctx, "hooks/list", map[string]any{"threadId": thread})
 }
 
 // waitForThread は、接続を確かめている間だけ試し直す。turn/start の答えを失うとターンが始まったか分からないため、その要求はここで試し直さない

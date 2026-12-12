@@ -3,7 +3,7 @@ package program
 // matomezu のフックの承認: Codex は、プラグインのフォルダ全体の中身の印と、フックごとの宣言の印を、承認した値として設定（~/.codex/config.toml の hooks.state）に覚える。
 // 入れ直してどちらかが変わると、利用者が承認し直すまでそのプラグインのフックを動かさない（「plugin contents changed; hook approval required」）。
 // 止まると、話しかけのフックが知らせ・付箋を添えられず、matomezu run もターンの始まりを知れない。
-// 承認の値は Codex の家（CODEX_HOME）ごとで、会話は起動したときに読んだ値を持ち続ける（開いている会話は /hooks で承認し直すか、起動し直す）
+// 承認の値は Codex の家（CODEX_HOME）ごとに設定に書かれ、会話は自分の読んだ値で決める（会話を持つ app-server ごとに読み直す）
 
 import (
 	"encoding/json"
@@ -106,15 +106,10 @@ func TrustChangedHooks(executable string, diagnostics io.Writer) (changed bool, 
 	return changed, err
 }
 
-// HooksStopped は、Codex が動かさない matomezu のフックがあるか（分からなければ false）
-func HooksStopped(executable string) bool {
-	var found bool
-	withAppServer(executable, io.Discard, func(call appServerCall) error {
-		states, err := listHooks(call)
-		found = err == nil && stopped(states)
-		return err
-	})
-	return found
+// HooksStopped は、hooks/list の答え list（会話から見た物）で、Codex が動かさない matomezu のフックがあるか（読めなければ false）
+func HooksStopped(list []byte) bool {
+	states, err := hookStates(list)
+	return err == nil && stopped(states)
 }
 
 // ReapproveText は、開いている Codex の会話で matomezu のフックが止まっているときの直し方（matomezu update と plugin install が利用者に出す）

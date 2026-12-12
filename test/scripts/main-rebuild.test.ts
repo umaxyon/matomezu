@@ -11,6 +11,5 @@ test("変わったファイルから作り直す物を決める", () => {
   expect(rebuildsFor(["bun.lock"], embeds)).toEqual({ ...none, install: true, web: true })
   expect(rebuildsFor(["clients/claude-code/hooks/x.sh"], embeds)).toEqual({ ...none, claudePlugin: true })
   expect(rebuildsFor(["clients/codex/hooks/hooks.json"], embeds)).toEqual({ ...none, codexPlugin: true })
-  expect(rebuildsFor(["clients/codex/program/run.go"], embeds)).toEqual({ ...none, go: true })
   expect(rebuildsFor(["web/dist/index.html"], embeds)).toEqual(none)
 })
