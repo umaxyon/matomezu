@@ -202,7 +202,7 @@ func pack(dir, entry string, platform api.Platform, borrow map[string][]string) 
 }
 
 // leaving は、借りる名前を取り込まずに import のまま残し、取り込むと 2 つになる物を断る。ほかのパッケージは node_modules から取り込む。
-// require で読んだ借りる名前は、その名前を外から読み直すだけの仮のモジュールに向ける（ライブラリの require("react") が import に直る。直接外に出すと require のまま残り、画面で動かすまで気づけない）
+// require で読んだ借りる名前は、その名前を外から読み直すだけの中継のモジュールに向ける（ライブラリの require("react") が import に直る。直接外に出すと require のまま残り、画面で動かすまで気づけない）
 func leaving(modules map[string][]string) api.Plugin {
 	names := make([]string, 0, len(modules))
 	packages := map[string]bool{"react-dom": true, "zod": true}
