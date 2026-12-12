@@ -493,12 +493,15 @@ test("bisect の地点で、止められた・読めない・bun install が落�
   expect(await probe(other, [key])).toEqual(new Set())
   // テストごとの鍵なのに読めなければ、流しきれなかったとする
   expect(await probe(unread, [key])).toMatchObject({ unrun: "落ちたが、落ちたテストを読めない", step: "typecheck" })
-  expect(await probe(killed, [key])).toMatchObject({ unrun: "シグナル SIGKILL で止められた", step: "typecheck" })
+  // Windows の sh の kill -KILL $$ は、シグナルで止まったと返らない
+  const signals = process.platform !== "win32"
+  if (signals)
+    expect(await probe(killed, [key])).toMatchObject({ unrun: "シグナル SIGKILL で止められた", step: "typecheck" })
   // 段の落ち（読めない落ち）の鍵は、段が落ちれば落ち
   const whole = probeIn(q, join(q, "logs"), new Map([["typecheck", unreadFailure("typecheck")]]), steps)
   expect(await whole(unread, ["typecheck"])).toEqual(new Set(["typecheck"]))
   expect(await whole(hit, ["typecheck"])).toEqual(new Set(["typecheck"]))
-  expect(await whole(killed, ["typecheck"])).toMatchObject({ unrun: "シグナル SIGKILL で止められた" })
+  if (signals) expect(await whole(killed, ["typecheck"])).toMatchObject({ unrun: "シグナル SIGKILL で止められた" })
   const noInstall = probeIn(q, join(q, "logs"), new Map([[key, f]]), { ...steps, install: ["false"] })
   expect(await noInstall(hit, [key])).toMatchObject({ unrun: "bun install が落ちた", step: "install" })
 })

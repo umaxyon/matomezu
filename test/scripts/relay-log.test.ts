@@ -156,7 +156,7 @@ test("中継は AI ごとの上流へ渡して返答をそのまま返し、AI �
     'event: response.completed\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":50,"input_tokens_details":{"cached_tokens":40},"output_tokens":3}}}\n\n'
   const child = Bun.spawn(
     [
-      "bun",
+      process.execPath,
       "-e",
       scenario,
       join(dir, "log.db"),
@@ -221,7 +221,7 @@ process.exit(0)
 `
 
 test("呼び手が返答の途中で接続を切っても中継は落ちず、中断した呼び出しを記録する", async () => {
-  const child = Bun.spawn(["bun", "-e", abortScenario, join(dir, "abort.db"), JSON.stringify(body())], {
+  const child = Bun.spawn([process.execPath, "-e", abortScenario, join(dir, "abort.db"), JSON.stringify(body())], {
     stdout: "pipe",
     stderr: "pipe",
   })
@@ -265,7 +265,7 @@ process.exit(0)
 `
 
 test("返答の終わりのイベントのあとで呼び手が接続を切っても中断にせず、content-type が SSE でない SSE からも usage を拾う", async () => {
-  const child = Bun.spawn(["bun", "-e", endScenario, join(dir, "end.db"), JSON.stringify(codexBody)], {
+  const child = Bun.spawn([process.execPath, "-e", endScenario, join(dir, "end.db"), JSON.stringify(codexBody)], {
     stdout: "pipe",
     stderr: "inherit",
   })
@@ -274,6 +274,9 @@ test("返答の終わりのイベントのあとで呼び手が接続を切っ�
     ["codex", undefined, { input: 9, output: 1 }],
   ])
 })
+
+// 起動の sh（claude-relay.sh・codex-relay.sh）は WSL と macOS で使う物。偽のコマンドを PATH の頭に : でつなぐ仕掛けが Windows では効かないので、そこでは流さない
+const shTest = test.skipIf(process.platform === "win32")
 
 // 本物の sleep（置き場は OS で違う: Linux は /usr/bin、macOS は /bin）。偽の sleep を PATH の頭に置く前に引く
 const realSleep = Bun.which("sleep")!
@@ -330,36 +333,39 @@ function runSh(script: string, args: string[], env: Record<string, string> = {},
 const codexProvider = (base: string) =>
   `model_providers.matomezu_relay={name="matomezu_relay",base_url="${base}",requires_openai_auth=true,wire_api="responses"}`
 
-test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が無ければ足して、matomezu run の中で codex を起動する", () => {
-  const provider = codexProvider
-  const named = runSh("codex-relay.sh", ["exec", "hi"], { RELAY_NAME: "sub2_work" })
-  expect(named.args("matomezu")).toEqual([
-    "run",
-    "codex",
-    "--no-daemon",
-    "-c",
-    "model_provider=matomezu_relay",
-    "-c",
-    provider("http://127.0.0.1:1/codex/s/sub2_work"),
-    "exec",
-    "hi",
-  ])
-  expect(named.read("bun.log") ?? "").not.toContain("relay-log.ts serve")
-  const given = runSh("codex-relay.sh", ["--no-daemon", "exec", "hi"])
-  expect(given.args("matomezu")).toEqual([
-    "run",
-    "codex",
-    "-c",
-    "model_provider=matomezu_relay",
-    "-c",
-    provider("http://127.0.0.1:1/codex"),
-    "--no-daemon",
-    "exec",
-    "hi",
-  ])
-})
+shTest(
+  "codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が無ければ足して、matomezu run の中で codex を起動する",
+  () => {
+    const provider = codexProvider
+    const named = runSh("codex-relay.sh", ["exec", "hi"], { RELAY_NAME: "sub2_work" })
+    expect(named.args("matomezu")).toEqual([
+      "run",
+      "codex",
+      "--no-daemon",
+      "-c",
+      "model_provider=matomezu_relay",
+      "-c",
+      provider("http://127.0.0.1:1/codex/s/sub2_work"),
+      "exec",
+      "hi",
+    ])
+    expect(named.read("bun.log") ?? "").not.toContain("relay-log.ts serve")
+    const given = runSh("codex-relay.sh", ["--no-daemon", "exec", "hi"])
+    expect(given.args("matomezu")).toEqual([
+      "run",
+      "codex",
+      "-c",
+      "model_provider=matomezu_relay",
+      "-c",
+      provider("http://127.0.0.1:1/codex"),
+      "--no-daemon",
+      "exec",
+      "hi",
+    ])
+  },
+)
 
-test("codex-relay.sh は、matomezu が無ければ codex をそのまま起動する", () => {
+shTest("codex-relay.sh は、matomezu が無ければ codex をそのまま起動する", () => {
   const r = runSh("codex-relay.sh", ["exec", "hi"], {}, true, false)
   expect(r.args("codex")).toEqual([
     "--no-daemon",
@@ -372,31 +378,34 @@ test("codex-relay.sh は、matomezu が無ければ codex をそのまま起動�
   ])
 })
 
-test("中継を立てられなければ、警告を出して中継なしで AI を起動する", () => {
+shTest("中継を立てられなければ、警告を出して中継なしで AI を起動する", () => {
   const r = runSh("codex-relay.sh", ["exec", "hi"], {}, false)
   expect(r.args("matomezu")).toEqual(["run", "codex", "exec", "hi"])
   expect(r.err).toContain("中継なしで codex を起動する")
   expect(r.read("bun.log")).toContain("relay-log.ts serve --db")
 })
 
-test("claude-relay.sh は中継を立て、ANTHROPIC_BASE_URL を中継にして claude を起動する", () => {
+shTest("claude-relay.sh は中継を立て、ANTHROPIC_BASE_URL を中継にして claude を起動する", () => {
   const r = runSh("claude-relay.sh", ["-p", "hi"], { FAKE_START: "1", RELAY_NAME: "sub1_work" }, false)
   expect(r.read("bun.log")).toContain(`--port 1 --view-port 2 --pid-file ${join(r.state, "db", "server.pid")}`)
   expect(r.args("claude")).toEqual(["-p", "hi"])
   expect(r.read("claude.env")).toBe("http://127.0.0.1:1/s/sub1_work\n")
 })
 
-test("--stop はどちらの sh からでも同じ中継を止め、AI は起動しない。RELAY_NAME が決まりに合わなければ起動しない", async () => {
-  for (const script of ["claude-relay.sh", "codex-relay.sh"]) {
-    const target = Bun.spawn([realSleep, "30"])
-    const state = mkdtempSync(join(dir, "stop-"))
-    mkdirSync(join(state, "db"))
-    writeFileSync(join(state, "db", "server.pid"), `${target.pid}\n`)
-    const r = runSh(script, ["--stop"], { RELAY_DB: join(state, "db", "central.db") })
-    expect([r.code, r.args("claude"), r.args("codex")]).toEqual([0, undefined, undefined])
-    await target.exited
-    expect(target.signalCode).toBe("SIGTERM")
-  }
-  const bad = runSh("codex-relay.sh", ["exec"], { RELAY_NAME: "bad name" })
-  expect([bad.code, bad.args("codex")]).toEqual([2, undefined])
-})
+shTest(
+  "--stop はどちらの sh からでも同じ中継を止め、AI は起動しない。RELAY_NAME が決まりに合わなければ起動しない",
+  async () => {
+    for (const script of ["claude-relay.sh", "codex-relay.sh"]) {
+      const target = Bun.spawn([realSleep, "30"])
+      const state = mkdtempSync(join(dir, "stop-"))
+      mkdirSync(join(state, "db"))
+      writeFileSync(join(state, "db", "server.pid"), `${target.pid}\n`)
+      const r = runSh(script, ["--stop"], { RELAY_DB: join(state, "db", "central.db") })
+      expect([r.code, r.args("claude"), r.args("codex")]).toEqual([0, undefined, undefined])
+      await target.exited
+      expect(target.signalCode).toBe("SIGTERM")
+    }
+    const bad = runSh("codex-relay.sh", ["exec"], { RELAY_NAME: "bad name" })
+    expect([bad.code, bad.args("codex")]).toEqual([2, undefined])
+  },
+)

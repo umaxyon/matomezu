@@ -372,7 +372,8 @@ export function openStore(path: string) {
       return (db.query("SELECT COUNT(*) AS n FROM blobs").get() as { n: number }).n
     },
     close() {
-      db.close()
+      // true: prepare した文も片付けて今閉じる（false だと閉じるのが後回しになり、Windows ではファイルを掴んだままで消せない）
+      db.close(true)
     },
   }
 }
