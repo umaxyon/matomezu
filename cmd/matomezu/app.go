@@ -23,6 +23,7 @@ import (
 	"github.com/gofrs/flock"
 
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/npmreg"
 )
 
 // appPackage は、install.ps1 で入れる実行ファイルのパッケージ（scripts/npm-pack/manifest.ts の platformPackageName と同じ）
@@ -129,11 +130,11 @@ func outside(dir string, paths []string) []string {
 
 // updateApp は、版 from より新しい版があれば取って、その実行ファイルの install-app を run で流す。無ければ、置き場 dir の印を確かめるだけ
 func updateApp(dir, from string, run func(name string, args ...string) error) error {
-	userHome, _ := os.UserHomeDir()
-	registry := registryURL(os.Getenv, userHome)
+	cfg := npmreg.FromEnv()
+	registry := cfg.Registry("matomezu")
 	ctx, cancel := context.WithTimeout(context.Background(), appDownloadTimeout)
 	defer cancel()
-	to, err := latestVersion(ctx, http.DefaultClient, registry)
+	to, err := latestVersion(ctx, http.DefaultClient, cfg)
 	if err != nil {
 		return err
 	}
