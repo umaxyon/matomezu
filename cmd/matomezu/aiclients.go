@@ -83,7 +83,7 @@ var aiClients = []aiClient{
 				setEnabled: func(executable string, enabled bool) error {
 					return codexprogram.SetPluginEnabled(executable, enabled, os.Stderr)
 				},
-				afterUpdate: codexTrustUpdatedHooks,
+				afterUpdate: func(executable, bundle string) string { return codexTrustUpdatedHooks(executable, bundle, false) },
 			}
 		},
 	},

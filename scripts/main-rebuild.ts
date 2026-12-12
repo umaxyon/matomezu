@@ -228,12 +228,22 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
       const copy = mkdtempSync(join(tmpdir(), "matomezu-codex-plugin-"))
       try {
         cpSync(source, copy, { recursive: true, filter: notGoPackage })
-        return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
+        const copied = await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
           "rsync",
           "-ac",
           "--delete",
           `${copy}/`,
           `${cache}/`,
+        ])
+        // 中身が変わると Codex が matomezu のフックを承認待ちで止めるので、写した物と同じときだけ承認し直す（開いている会話にも読み直させる）
+        const dev = join(o.main, ".dev-home", "matomezu")
+        if (!copied || !existsSync(dev)) return copied
+        return await step("Codex のフックの承認し直し", "codex-trust-hooks", [
+          dev,
+          "codex",
+          "trust-hooks",
+          "--yes",
+          copy,
         ])
       } finally {
         rmSync(copy, { recursive: true, force: true })
