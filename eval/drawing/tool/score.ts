@@ -1,13 +1,13 @@
 // 描き方の指針を比べる道具の、描いた図の数え方。重なり・文字の切れは read_page と同じ答えを、線の交わりなどは製品の並べ方の点数（tangleScore）と同じ判定を使う。
 // 数え方は M-0017 のチケットの「線の数え方」と合わせる（M-0640 が製品に数える関数を入れたら、そちらに替える）
 
-import type { Point, Rect } from "../../web/src/core/geom"
-import type { ItemPage } from "../../web/src/core/placed"
-import { BUILTIN } from "../../web/src/plugins"
-import { tangleScore } from "../../web/src/plugins/base"
-import { drawnOf } from "../../web/src/plugins/base/place/clashes"
-import { paperSize } from "../../web/src/plugins/base/place/grow"
-import { assemble } from "../../web/src/store/plugin"
+import type { Point, Rect } from "../../../web/src/core/geom"
+import type { ItemPage } from "../../../web/src/core/placed"
+import { BUILTIN } from "../../../web/src/plugins"
+import { tangleScore } from "../../../web/src/plugins/base"
+import { drawnOf } from "../../../web/src/plugins/base/place/clashes"
+import { paperSize } from "../../../web/src/plugins/base/place/grow"
+import { assemble } from "../../../web/src/store/plugin"
 import type { Subject } from "./strategy"
 
 const CATALOG = assemble(BUILTIN).catalog.core
@@ -26,6 +26,7 @@ export interface Score {
   crossesBox: number // 線が（自分の端でない）箱を横切る組
   edgeRuns: number // 線が（自分の端でない）箱の縁を走る組
   endText: number // 線が自分の端の箱（とそれを含む箱）の字の上を通る組
+  reenters: number // 線が自分の端の箱から出たあと、また中を通る（端の箱の中を 2 度通る）組
   words: number // 答えのキーの言葉のうち、図に出た割合（0〜1）
   linesOk: number // 答えのキーの線のうち、引かれた割合（0〜1。キーが無ければ 1）
   nestOk: number // 答えのキーの内包のうち、満たした割合（0〜1。キーが無ければ 1）
@@ -129,6 +130,23 @@ function segThrough(p: Point, q: Point, r: Rect): boolean {
 }
 const through = (pts: readonly Point[], r: Rect) => segmentsOf(pts).some(([p, q]) => segThrough(p, q, r))
 
+// 道筋 pts が四角 r の中（縁から 1 内側）を通る、ひと続きの所の数
+export function insideRuns(pts: readonly Point[], r: Rect): number {
+  let runs = 0
+  let inside = false
+  for (const [p, q] of segmentsOf(pts)) {
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 2))
+    for (let k = 0; k <= n; k++) {
+      const x = p.x + ((q.x - p.x) * k) / n
+      const y = p.y + ((q.y - p.y) * k) / n
+      const now = x > r.x + 1 && x < r.x + r.w - 1 && y > r.y + 1 && y < r.y + r.h - 1
+      if (now && !inside) runs++
+      inside = now
+    }
+  }
+  return runs
+}
+
 export function score(read: ReadPage, subject: Subject): Score {
   const page = read.page
   const all = walk(page.items ?? [], undefined, [])
@@ -175,11 +193,18 @@ export function score(read: ReadPage, subject: Subject): Score {
   let crossesBox = 0
   let edgeRuns = 0
   let endText = 0
+  let reenters = 0
   let paperUse = 0
   try {
     tangle = tangleScore(CATALOG, page)
     const drawn = drawnOf(CATALOG, page)
+    const lineOf = new Map(lines.map(l => [l.item.id, l.item]))
     for (const p of drawn.paths) {
+      const line = lineOf.get(p.id)
+      for (const end of [line?.from, line?.to]) {
+        const b = drawn.bodies.find(x => x.id === end)
+        if (b && insideRuns(p.points, b.rect) > 1) reenters++
+      }
       for (const b of drawn.bodies) {
         if (p.ends.has(b.id)) {
           // 自分の端の箱（とそれを含む箱）の字の上を通る
@@ -214,6 +239,7 @@ export function score(read: ReadPage, subject: Subject): Score {
     crossesBox,
     edgeRuns,
     endText,
+    reenters,
     words: ratio(words, subject.keys.words.length),
     linesOk: ratio(linesOk, subject.keys.lines.length),
     nestOk: ratio(nestOk, subject.keys.nest.length),

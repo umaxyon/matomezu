@@ -1,6 +1,6 @@
 // 指針 v1 を図面のタイプの全文に置き、目次で全文を読むよう促す
 import { dirname } from "node:path"
-import { guide, type Strategy } from "../../../scripts/eval-drawing/strategy"
+import { guide, type Strategy } from "../tool/strategy"
 
 const root = dirname(import.meta.dir)
 

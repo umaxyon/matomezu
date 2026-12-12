@@ -1,6 +1,6 @@
 //go:build !embed
 
-// 開発用の指針の差し替え: 描き方の指針を比べる道具（scripts/eval-drawing.ts）が、試しの常駐の actions に見せるページのタイプの指針を、ファイルで差し替える。
+// 開発用の指針の差し替え: 描き方の指針を比べる道具（eval/drawing/run.ts）が、試しの常駐の actions に見せるページのタイプの指針を、ファイルで差し替える。
 // リリースの実行ファイル（ビルドタグ embed）には入らない（dev_guides_off.go の空の物）。
 
 package server

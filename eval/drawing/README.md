@@ -6,11 +6,12 @@ AI に図面を描かせるときの指針（プロンプト）を、AI のプ�
 ## 回し方
 
 ```sh
-bun scripts/eval-drawing.ts run <回す表の名前>   # plans/<名前>.json。記録に済んだ組は飛ばす（止まっても続きから）
-bun scripts/eval-drawing.ts run <名前> --fresh   # 記録を見ずに全部回す
-bun scripts/eval-drawing.ts run <名前> --rebuild # 試しの常駐の実行ファイルを作り直してから（Go やアクションを変えたあと）
-bun scripts/eval-drawing.ts rescore              # 数え方を直したあと、残った図から数え直す
-bun scripts/eval-drawing.ts report               # 記録から比べる表を書き直す
+bun eval/drawing/run.ts run <回す表の名前>   # plans/<名前>.json。記録に済んだ組は飛ばす（止まっても続きから）
+bun eval/drawing/run.ts run <名前> --fresh   # 記録を見ずに全部回す
+bun eval/drawing/run.ts run <名前> --rebuild # 試しの常駐の実行ファイルを作り直してから（Go やアクションを変えたあと）
+bun eval/drawing/run.ts rescore              # 数え方を直したあと、残った図から数え直す
+bun eval/drawing/run.ts sketch <鍵の頭>       # 描いた図の見取り図（数え方が見る外枠・字の所・線）を results/pages/*.svg に
+bun eval/drawing/run.ts report               # 記録から比べる表を書き直す
 ```
 
 - 1 回ごとに 1 行が `results/runs.jsonl` に足され、終わると `results/report.md`（比べる表）が書き直される
@@ -25,7 +26,7 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 2. 組ごとに、空の図面のページを持つブックを作り、ストラテジの差し込みを当てる（ページのタイプの指針は `.cache/guides.json` に書き、試しの常駐が actions のたびに読む。開発版だけの口 `MATOMEZU_DEV_GUIDES`）
 3. AI のプログラムを画面なしで起動する。リポジトリの外の空のフォルダから、利用者の設定・記憶・フック・ほかの MCP を読まず、試しの常駐だけを向く MCP で。起動の前に、その MCP が試しの常駐に届くかを確かめ、届かなければ止まる
 4. AI の参加は、道具が利用者として受け入れる（試しの常駐だけで。2026-12-12 にユーザーが認めた）
-5. AI が終えたら、描いたページを読んで数える（`scripts/eval-drawing/score.ts`）。AI の自己報告は使わない
+5. AI が終えたら、描いたページを読んで数える（`eval/drawing/tool/score.ts`）。AI の自己報告は使わない
 
 ## 数える物（report.md の列）
 
@@ -38,6 +39,7 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 | crossesBox | 線が自分の端でない箱を横切る | 少ない |
 | edgeRuns | 線が自分の端でない箱の縁に沿って走る（6px 以内を 24px 以上） | 少ない |
 | endText | 線が自分の端の箱の字の上を通る | 少ない |
+| reenters | 線が自分の端の箱から出たあと、また中を通る | 少ない |
 | words / linesOk / nestOk | お題の答えのキー（言葉・線・内包）を満たした割合 | 多い |
 | paperUse | 形の外枠が紙に占める割合 | 多い |
 
@@ -48,10 +50,10 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 - **モデル・effort を足す**: 回す表の `programs` に `{ "program": "claude", "model": "<モデル>", "effort": "<low|medium|high>" }` を足す。モデルの名前はそのプログラムの `--model`（`-m`）に渡る物
 - **ストラテジを足す**: `strategies/<名前>.ts` に `Strategy` を書く。`inject(cell)` が、回す 1 回（プログラム・モデル・effort・モード・お題）を見て、差し込み `{ point, text }` の並びを返す。モデルやモードで選び分ける見本は `guide-v1-by-model.ts`
 - 図面のタイプの全文と目次の指針は、差し込まない回には空で書く（製品の図面のタイプが指針を持っていても消し、差し込んだ物だけを比べる。製品の指針と比べるには、その文を差し込むストラテジを作る）
-- **差し込む所を足す**: `scripts/eval-drawing/strategy.ts` の `POINTS` と `applyInjections` に足す（今は、ページのタイプの全文・目次・頼みの文の前・後）
+- **差し込む所を足す**: `eval/drawing/tool/strategy.ts` の `POINTS` と `applyInjections` に足す（今は、ページのタイプの全文・目次・頼みの文の前・後）
 - **指針の版を足す**: `guides/<版>.en.md`（AI に渡す英語）と `guides/<版>.ja.md`（評価のための日本語）を並べて置く
 - **お題を足す**: `subjects/<id>.json`。`set` は `tune`（指針を直すのに使う）か `check`（確かめるだけ。これに合わせて指針を直さない）。作例と重ならない題材にする
-- **AI のプログラムを足す**: `scripts/eval-drawing/programs.ts` の `PROGRAMS` に、起動のコマンド（画面なし・利用者の設定を読まない・MCP は渡されたラッパーだけ）と、出力から呼んだツール・使用量を読む関数を足す。セッション id をフックで結ぶプログラムは `addsSession: true`
+- **AI のプログラムを足す**: `eval/drawing/tool/programs.ts` の `PROGRAMS` に、起動のコマンド（画面なし・利用者の設定を読まない・MCP は渡されたラッパーだけ）と、出力から呼んだツール・使用量を読む関数を足す。セッション id をフックで結ぶプログラムは `addsSession: true`
 
 ## 分かっている事
 

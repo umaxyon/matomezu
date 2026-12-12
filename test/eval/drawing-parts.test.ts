@@ -1,7 +1,7 @@
 // 描き方の指針を比べる道具の、差し込みのつなぎ方と、AI のプログラムの出力の読み方
 import { expect, test } from "bun:test"
-import { PROGRAMS } from "../../scripts/eval-drawing/programs"
-import { applyInjections, DRAWING, productOnly } from "../../scripts/eval-drawing/strategy"
+import { PROGRAMS } from "../../eval/drawing/tool/programs"
+import { applyInjections, DRAWING, productOnly } from "../../eval/drawing/tool/strategy"
 
 test("同じ所への差し込みはつなぎ、ページのタイプの既定は図面", () => {
   const got = applyInjections([

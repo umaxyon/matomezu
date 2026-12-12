@@ -1,6 +1,6 @@
 // 指針 v1 を頼みの文の前に置く（置き場所だけを guide-v1 と比べる）
 import { dirname } from "node:path"
-import { guide, type Strategy } from "../../../scripts/eval-drawing/strategy"
+import { guide, type Strategy } from "../tool/strategy"
 
 const root = dirname(import.meta.dir)
 

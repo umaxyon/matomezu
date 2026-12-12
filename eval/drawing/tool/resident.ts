@@ -4,7 +4,7 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { goBuild } from "../go-build"
+import { goBuild } from "../../../scripts/go-build"
 
 export interface Resident {
   url: string

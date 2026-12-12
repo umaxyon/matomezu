@@ -1,7 +1,7 @@
-// 描き方の指針を比べる道具の数え方（scripts/eval-drawing/score.ts）
+// 描き方の指針を比べる道具の数え方（eval/drawing/tool/score.ts）
 import { expect, test } from "bun:test"
-import { score } from "../../scripts/eval-drawing/score"
-import type { Subject } from "../../scripts/eval-drawing/strategy"
+import { insideRuns, score } from "../../eval/drawing/tool/score"
+import type { Subject } from "../../eval/drawing/tool/strategy"
 import { DRAWING, testPage } from "../lineup"
 
 const ROUNDED = "@matomezu/shape:shape-rounded"
@@ -78,4 +78,42 @@ test("線の数え方: 交わり・箱の横切り・縁を走る", () => {
   expect(got.crossings).toBe(1)
   expect(got.crossesBox).toBeGreaterThanOrEqual(2) // ab が m を、cd が m を横切る
   expect(got.edgeRuns).toBe(1)
+})
+
+test("端の箱の中を通る、ひと続きの所の数（出てまた入ると 2）", () => {
+  const r = { x: 0, y: 0, w: 100, h: 60 }
+  // 中から出るだけ
+  expect(
+    insideRuns(
+      [
+        { x: 50, y: 30 },
+        { x: 200, y: 30 },
+      ],
+      r,
+    ),
+  ).toBe(1)
+  // 上へ出て、右の縁の内側を下りる（見取り図で見た、自分の箱へ戻る線）
+  expect(
+    insideRuns(
+      [
+        { x: 50, y: 20 },
+        { x: 50, y: -10 },
+        { x: 95, y: -10 },
+        { x: 95, y: 120 },
+      ],
+      r,
+    ),
+  ).toBe(2)
+  // 縁に沿って外を走るのは数えない
+  expect(
+    insideRuns(
+      [
+        { x: 50, y: 30 },
+        { x: 50, y: -10 },
+        { x: 101, y: -10 },
+        { x: 101, y: 120 },
+      ],
+      r,
+    ),
+  ).toBe(1)
 })
