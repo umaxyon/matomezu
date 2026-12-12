@@ -130,7 +130,7 @@ func TestOpenPostgresOneResidentOneHost(t *testing.T) {
 // SQLite から PostgreSQL へ、PostgreSQL から SQLite へ写しても、行は同じ（版も時刻も）
 func TestCopyBetweenSQLiteAndPostgres(t *testing.T) {
 	dir := t.TempDir()
-	src := filled(t, filepath.Join(dir, "src.db"))
+	src := fill(t, sqliteAt(t, filepath.Join(dir, "src.db")))
 	url := pgURL(t)
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
@@ -166,7 +166,7 @@ func TestCopyBetweenSQLiteAndPostgres(t *testing.T) {
 // PostgreSQL の置き場のバックアップは、SQLite の 1 ファイル（開くと同じ行がある）
 func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 	dir := t.TempDir()
-	src := filled(t, filepath.Join(dir, "src.db"))
+	src := fill(t, sqliteAt(t, filepath.Join(dir, "src.db")))
 	url := pgURL(t)
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
@@ -308,4 +308,15 @@ func TestRestorePostgres(t *testing.T) {
 	if ps, _ := b.Pages(); len(ps) != 1 || string(ps[0].Body) != `{"id":"p1","v":"new"}` {
 		t.Fatalf("before restore: %+v", ps)
 	}
+}
+
+// sqliteAt は、PostgreSQL で流していても SQLite のファイルを開く（テストの終わりに閉じる）
+func sqliteAt(t *testing.T, path string) Storage {
+	t.Helper()
+	s, err := OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
 }
