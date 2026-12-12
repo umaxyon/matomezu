@@ -42,6 +42,13 @@ func fill(t *testing.T, s Storage) Storage {
 	if err := s.Apply(Batch{Pages: []RowWrite{row("p1", 1, `{"id":"p1","title":"ページ2"}`)}}); err != nil {
 		t.Fatal(err)
 	}
+	// 消したページの版（gone_versions）も写るか
+	if err := s.Apply(Batch{Pages: []RowWrite{row("p9", 0, `{"id":"p9"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Apply(Batch{Pages: []RowWrite{{ID: "p9", Base: 1, Removed: true}}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, err := range []error{
 		s.PutParticipantNotes("u1", json.RawMessage(`{"n":1}`)),
 		s.PutDepartures("u1", json.RawMessage(`[1]`)),

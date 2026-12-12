@@ -2,6 +2,7 @@
 // 直して消したレコードを指す物も、続けて直す
 import type { CoreCatalog } from "../core-catalog"
 import type { BoundRecord } from "../def/subject"
+import { keyValuesOf, matches } from "../record-keys"
 import { find, type RecordSource } from "../record-source"
 import { REMOVED, type RecordChange } from "../records"
 import { boundRemovals } from "./bound-entry"
@@ -67,4 +68,62 @@ export function entryGoneChanges(
   if (removed.length === 0) return { changes: [] }
   const out = boundRecordChanges(catalog, source, removed)
   return "wrongShape" in out ? out : { changes: [...removed, ...out.changes] }
+}
+
+// 書くレコード c から、同じ書き込みの物 written にも読み口 source にも無いレコードを指すのを、それが消えたときと同じに外した物（消えた先の片付けの without。
+// プロジェクトのインポートが、ファイルにもここにも無い物を指すのを外すのに使う。指す先は、レコードの中の字のうち、消えた先の片付けの読み方に c が合う物。
+// 外して何も変わらなければ c.record のまま。外すと消える物は REMOVED。直した形が種類の形に合わなければ、その種類の id を wrongShape に返す（E338）
+export function withoutMissing(
+  catalog: CoreCatalog,
+  source: RecordSource,
+  written: ReadonlyMap<string, RecordChange>, // 種類と id（keyOf）→ 変わり
+  c: RecordChange,
+): { record: unknown } | { wrongShape: string } {
+  const def = catalog.subjects.get(c.subject)
+  if (!def?.boundRecords || c.record === REMOVED) return { record: c.record }
+  const first = def.record.safeParse(c.record)
+  if (!first.success) return { record: c.record }
+  const texts = stringsIn(c.record)
+  let record: unknown = first.data
+  let keys = keyValuesOf(def, record)
+  let changed = false
+  for (const binding of def.boundRecords as readonly BoundRecord<unknown>[]) {
+    for (const text of texts) {
+      const read = binding.reads(text)
+      if ("id" in read ? read.id !== c.id : !matches(keys, read.where)) continue
+      if (written.has(keyOf({ subject: binding.subject, id: text }))) continue
+      if (source.byId(binding.subject, text) !== undefined) continue
+      const next = binding.without(record, text)
+      if (next === REMOVED) return { record: REMOVED }
+      if (shallowSame(next, record)) continue
+      const parsed = def.record.safeParse(next)
+      if (!parsed.success) return { wrongShape: c.subject }
+      record = parsed.data
+      keys = keyValuesOf(def, record)
+      changed = true
+    }
+  }
+  return { record: changed && JSON.stringify(record) !== JSON.stringify(c.record) ? record : c.record }
+}
+
+// 2 つの値の、1 段目のフィールドが同じか（並びは中の物が同じ物か）。外して作り直しただけの物を、変わっていないと見る
+function shallowSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  const keys = Object.keys(x)
+  if (keys.length !== Object.keys(y).length) return false
+  return keys.every(k => {
+    const [u, v] = [x[k], y[k]]
+    if (u === v) return true
+    return Array.isArray(u) && Array.isArray(v) && u.length === v.length && u.every((e, n) => e === v[n])
+  })
+}
+
+// 値の中の字の全部（重ねない）
+function stringsIn(value: unknown, into = new Set<string>()): Set<string> {
+  if (typeof value === "string") into.add(value)
+  else if (Array.isArray(value)) for (const v of value) stringsIn(v, into)
+  else if (typeof value === "object" && value !== null) for (const v of Object.values(value)) stringsIn(v, into)
+  return into
 }

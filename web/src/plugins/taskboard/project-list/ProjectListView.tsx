@@ -1,5 +1,5 @@
 // コントロールセンターの左の列に置くプロジェクトの一覧: 見出しを押して開閉（最初は閉じている）。行ごとに、左のつまみのドラッグで並べ替え・タスクボードを出すチェック・名前。
-// 並びと出しているタスクボードは利用者の設定。変えさせない設定のときは、つまみもチェックも押せない
+// 題の行の右に、プロジェクトのインポートのアイコン。並びと出しているタスクボードは利用者の設定。変えさせない設定のときは、つまみもチェックも押せない
 import { useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
 import { moved } from "../../base"
 import { Band, ChevronIcon, EmojiText, Grip, Panel, useGripDrag, useRowSlide } from "../../base/ui"
@@ -7,6 +7,7 @@ import { orderedProjects, shownProjects } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { ImportProjectButton } from "../project-import/ImportProjectButton"
 import { LIST_OPEN } from "."
 import styles from "./ProjectListView.module.css"
 
@@ -42,6 +43,7 @@ export function ProjectListView() {
           </span>
           {t("Projects")}
         </button>
+        <ImportProjectButton />
       </Band>
       <div className={styles.body} data-open={open}>
         <div className={styles.inner}>

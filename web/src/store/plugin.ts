@@ -275,6 +275,7 @@ export function assemble(
     for (const d of p.userSettings ?? []) if (d.assetsOf && !isBuiltin(p)) fail("E325", { plugin: p.id, id: d.id })
     for (const a of p.actions ?? []) if (a.unattended && !isBuiltin(p)) fail("E328", { plugin: p.id, id: a.id })
     for (const a of p.actions ?? []) if (a.restores && !isBuiltin(p)) fail("E337", { plugin: p.id, id: a.id })
+    for (const s of p.subjects ?? []) if (s.archive && !isBuiltin(p)) fail("E343", { plugin: p.id, id: s.id })
     for (const kind of Object.keys(PARTS) as Part[])
       for (const d of p[kind] ?? []) if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
     for (const t of [...(p.items ?? []), ...(p.pageTypes ?? [])].flatMap(o => o.tokens).concat(p.tokens ?? [])) {

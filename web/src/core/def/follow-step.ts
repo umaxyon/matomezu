@@ -32,6 +32,12 @@ export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newI
     record(subject: string, id: string): unknown
   }
 
+// インポートで応じる側が受ける文脈: 読む物（reads が答えた物を、インポートで書いたあとの値で）だけ
+export type ImportFollowContext = Pick<FollowContext, "catalog" | "records" | "keys" | "record">
+
+// バックヤードの中のブックの名前を直す事（BackyardFollow の retitle）
+export type BackyardRetitle = Extract<BackyardFollow, { does: "retitle" }>
+
 // 見る種類を、名前でなく、対象の定義の拡張ポイントのメソッドで指す形（台帳アセンブルで、そのメソッドを持つ種類の全部に解く。無ければどれも見ない）
 export interface WatchesHaving {
   having: keyof SubjectExtras & string
@@ -47,6 +53,9 @@ export interface FollowStepDef<W extends SubjectId = SubjectId> extends FollowSt
   reads?(change: FollowedChange<W>, catalog: CoreCatalog): readonly RecordRead[]
   // 変わり change に応じて変える物: レコード（writes の種類だけ）と、バックヤードの中の物（backyards のバックヤードだけ）と、送る常駐メッセージ
   follow(change: FollowedChange<W>, ctx: FollowContext): FollowOut
+  // プロジェクトのインポートで、元のレコード（見る種類の物）のフィールドを直したとき、ファイルの値から直した値への変わり change に応じて、
+  // バックヤードのブックの名前を直す物（backyards のバックヤードだけ）。書かなければ、インポートでは応じない（follow はインポートでは応じない）
+  onImport?(change: FollowedChange<W>, ctx: ImportFollowContext): readonly BackyardRetitle[]
 }
 
 // ブック・ページを見る形: バックヤード booksIn に直に在るブックと、その中のページ（前か後に在れば当たる）か、

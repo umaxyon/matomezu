@@ -40,7 +40,7 @@ func stored(t *testing.T, s Storage) (pages, folders map[string]string) {
 	return pages, folders
 }
 
-// ページもフォルダも、書くときに版を確かめる: 作るのは Base 0 でまだ無いときだけ、置いてある版と違えば ErrConflict、消すときも版を確かめる。書くたびに版が 1 上がる
+// ページもフォルダも、書くときに版を確かめる（消した id で作り直すと、版は消したときの続きから）: 作るのは Base 0 でまだ無いときだけ、置いてある版と違えば ErrConflict、消すときも版を確かめる。書くたびに版が 1 上がる
 func TestRowWritesCheckTheVersion(t *testing.T) {
 	for _, table := range []string{"pages", "folders"} {
 		t.Run(table, func(t *testing.T) {
@@ -82,8 +82,15 @@ func TestRowWritesCheckTheVersion(t *testing.T) {
 			if err := write(RowWrite{ID: "r1", Base: 2, Removed: true}); err != nil || len(read()) != 0 {
 				t.Fatalf("removal on version 2 = %v, %v", err, read())
 			}
-			if err := write(row("r1", 0, `{"id":"r1"}`)); err != nil || read()["r1"] != `1 {"id":"r1"}` {
+			// 消した id で作り直すと、版は消したときの続きから（前の版の番号を、違う中身に使い直さない）
+			if gone, err := s.GoneVersions([]string{"r1", "r9"}); err != nil || len(gone) != 1 || gone["r1"] != 2 {
+				t.Fatalf("gone versions = %v, %v", gone, err)
+			}
+			if err := write(row("r1", 0, `{"id":"r1"}`)); err != nil || read()["r1"] != `3 {"id":"r1"}` {
 				t.Fatalf("adding again after the removal = %v, %v", err, read())
+			}
+			if gone, err := s.GoneVersions([]string{"r1"}); err != nil || len(gone) != 0 {
+				t.Fatalf("gone versions after adding again = %v, %v", gone, err)
 			}
 		})
 	}

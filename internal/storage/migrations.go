@@ -323,6 +323,11 @@ var migrations = []string{
 	);`,
 	// 郵便の送り手から、送ったときの鳥と配色を外す（Go の移し替え。migrate_mail_sender_bird.go）
 	`SELECT 1;`,
+	// 消したページ・フォルダの最後の版（同じ id で入れ直したら、その続きから版を振る。版の番号を、前と違う中身に使い直さない）
+	`CREATE TABLE IF NOT EXISTS gone_versions (
+		id TEXT PRIMARY KEY,
+		version INTEGER NOT NULL
+	);`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
