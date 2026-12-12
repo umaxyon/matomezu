@@ -19,8 +19,6 @@ import (
 // （PostgreSQL のサーバーの命令 pg_ctl があればそれで、無ければ Docker のコンテナで立てる。どちらも無ければ落ちる）。
 // ほかは SQLite のファイル。SQLite の中を直に見るテストは sqliteOnly を、PostgreSQL だけのテストは pgURL を呼ぶ
 
-const testHost = "test-host"
-
 func onPostgres() bool { return os.Getenv("MATOMEZU_TEST_STORE") == "postgres" }
 
 // sqliteOnly は、SQLite の中を直に見るテストを、PostgreSQL で流すときに飛ばす
@@ -214,7 +212,7 @@ func pgURL(t *testing.T) string {
 // openPGForTest は、database url を、テストのホストの置き場として開く（探す文字の索引はテストの一時のフォルダ）
 func openPGForTest(t *testing.T, url string) (Storage, error) {
 	t.Helper()
-	return OpenPostgres(url, PostgresOptions{Host: testHost, SearchPath: filepath.Join(t.TempDir(), "search.db")})
+	return OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "search.db")})
 }
 
 // open は、テストの置き場を開く（無ければ作る）。PostgreSQL で流すときは、path ごとに 1 つの database

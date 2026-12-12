@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/umaxyon/matomezu/internal/home"
-	"github.com/umaxyon/matomezu/internal/peer"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -23,22 +22,14 @@ func databaseOf(h *home.Home) (storage.Database, error) {
 }
 
 // postgresOptions は、このホストの常駐が PostgreSQL の置き場を開くときに渡す物
-func postgresOptions(h *home.Home) (storage.PostgresOptions, error) {
-	id, err := peer.LoadOrCreate(h.HostKeyPath())
-	if err != nil {
-		return storage.PostgresOptions{}, err
-	}
-	return storage.PostgresOptions{Host: id.HostID, SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir()}, nil
+func postgresOptions(h *home.Home) storage.PostgresOptions {
+	return storage.PostgresOptions{SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir()}
 }
 
 // openStore は、常駐の置き場 db を開く。dirty は、前の毎日の分のあとに書き込みがあったか
 func openStore(h *home.Home, db storage.Database) (store storage.Storage, dirty bool, err error) {
 	if db.IsPostgres() {
-		o, err := postgresOptions(h)
-		if err != nil {
-			return nil, false, err
-		}
-		store, err := db.OpenPostgres(o)
+		store, err := db.OpenPostgres(postgresOptions(h))
 		if err != nil {
 			return nil, false, fmt.Errorf("open the database %s: %w", db, err)
 		}
@@ -67,7 +58,7 @@ func lostOf(store storage.Storage) <-chan struct{} {
 }
 
 type dbCmd struct {
-	Init dbInitCmd `cmd:"" help:"Make matomezu's tables in an empty PostgreSQL database (postgres://...), for the server to keep its data there. Write the connection string in database.json in the vault folder to use it."`
+	Init dbInitCmd `cmd:"" help:"Make matomezu's tables in a PostgreSQL database (postgres://...), for the server to keep its data there. The database is made when it is not there yet. Write the connection string in database.json in the vault folder to use it."`
 }
 
 type dbInitCmd struct {
@@ -86,7 +77,9 @@ func (c *dbInitCmd) Run() error {
 	case errors.Is(err, storage.ErrSchemaExists):
 		return fmt.Errorf("%s has matomezu's tables already", db)
 	case errors.Is(err, storage.ErrForeignTables):
-		return fmt.Errorf("%s has other tables: make an empty database for matomezu", db)
+		return fmt.Errorf("%s has other tables: give the name of a new database for matomezu", db)
+	case errors.Is(err, storage.ErrNoRight):
+		return fmt.Errorf("could not make the place for %s: %w", db, err)
 	case errors.Is(err, storage.ErrOldPostgres):
 		return fmt.Errorf("%s: matomezu needs PostgreSQL 15 or newer", db)
 	case err != nil:

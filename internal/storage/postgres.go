@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,24 +16,27 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL のドライバ（名前 pgx）
 )
 
 // PostgreSQL の置き場の決まり:
 // - 表の形は、最新まで移し替えた SQLite の表の形から作る（pgSchema）。移し替えは SQLite の物だけを持ち、
 //   形の古い PostgreSQL は、SQLite に写して移し替え、表を作り直して戻す（upgradePG）
-// - データの形の番号と、持ち主のホストは、表 matomezu_meta に持つ
-// - 1 つの database を使う常駐は 1 つ（アドバイザリーロック）。持ち主でないホストの常駐は断る
+// - 置き場は、つないだスキーマ（search_path の最初の物）。人ごとにスキーマを分けて、1 つの database に置ける
+// - データの形の番号と、作った表の一覧は、表 matomezu_meta に持つ。スキーマにほかの表があっても、触るのは matomezu の表だけ（pgTables）
+// - 1 つのスキーマを使う常駐は 1 つ（アドバイザリーロック）
 // - 探す文字の索引は、常駐の手元の SQLite に置く（起動のたびに SyncSearch で入れ直す物なので）
 
-// metaTable は、PostgreSQL の置き場の、形の番号と持ち主を持つ表
+// metaTable は、PostgreSQL の置き場の、形の番号と作った表の一覧を持つ表
 const metaTable = "matomezu_meta"
 
 // MinPostgres は、使える PostgreSQL の版のいちばん古い物（server_version_num）
 const MinPostgres = 150000
 
-// pgLockKey は、1 つの database を 1 つの常駐だけが使うためのアドバイザリーロックの鍵（"matomezu" のバイト）
-const pgLockKey int64 = 0x6d61746f6d657a75
+// pgLockClass は、1 つのスキーマを 1 つの常駐だけが使うためのアドバイザリーロックの 1 つ目の鍵（"mato" のバイト）。
+// 2 つ目の鍵は hashtext(current_schema())（ぶつかっても、断る側に倒れるだけ）
+const pgLockClass int32 = 0x6d61746f
 
 var (
 	// ErrNoSchema は、database に matomezu の表が無いこと（matomezu db init で作る）
@@ -41,18 +45,18 @@ var (
 	ErrForeignTables = errors.New("the database has tables that are not matomezu's")
 	// ErrSchemaExists は、表を作ろうとした database に、もう matomezu の表があること
 	ErrSchemaExists = errors.New("the database has matomezu tables already")
-	// ErrInUse は、ほかの常駐がその database を使っていること
-	ErrInUse = errors.New("another matomezu is using the database")
-	// ErrOtherHost は、その database がほかのホストの物であること
-	ErrOtherHost = errors.New("the database belongs to another matomezu host")
+	// ErrInUse は、ほかの常駐がそのスキーマを使っていること
+	ErrInUse = errors.New("another matomezu is using the schema")
+	// ErrNoSearchSchema は、接続文字列の search_path の最初のスキーマが database に無いこと
+	ErrNoSearchSchema = errors.New("the schema of search_path is not in the database")
+	// ErrNoRight は、database かスキーマを作る権限が無いこと
+	ErrNoRight = errors.New("no right to make it")
 	// ErrOldPostgres は、PostgreSQL の版が古いこと
 	ErrOldPostgres = errors.New("the PostgreSQL server is older than 15")
 )
 
 // PostgresOptions は、常駐が PostgreSQL を開くときに渡す物
 type PostgresOptions struct {
-	// Host は、このホストの id（database の持ち主として書き、ほかのホストの物なら断る）
-	Host string
 	// SearchPath は、探す文字の索引を置く手元の SQLite のファイル
 	SearchPath string
 	// BackupsDir は、データの形を移し替える前のバックアップを置くフォルダ（空なら取らない）
@@ -77,15 +81,26 @@ func openPG(url string) (*sql.DB, error) {
 	return db, nil
 }
 
-// InitPostgres は、接続文字列 url の database に matomezu の表を作る（空の database だけ。最新の形で、書庫ホームなどの最初の行も）
-func InitPostgres(url string) error {
-	db, err := openPG(url)
+// InitPostgres は、接続文字列 url の置き場（database と、search_path の最初のスキーマ）に matomezu の表を作る。
+// database とスキーマが無ければ作り（作る権限が無ければ、管理者に頼む SQL を添えた ErrNoRight）、表のある置き場は断る。
+// 表は最新の形で、書庫ホームなどの最初の行も
+func InitPostgres(dsn string) error {
+	db, err := openPG(dsn)
+	if missingDatabase(err) {
+		if err := createDatabase(dsn); err != nil {
+			return err
+		}
+		db, err = openPG(dsn)
+	}
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := ensureSearchSchema(db); err != nil {
+		return err
+	}
 	c := &conn{DB: db, pg: true}
-	tables, err := pgTables(c)
+	tables, err := pgAllTables(c)
 	if err != nil {
 		return err
 	}
@@ -101,6 +116,71 @@ func InitPostgres(url string) error {
 	}
 	defer cleanup()
 	return rebuildPG(c, fresh)
+}
+
+// missingDatabase は、err が、つなぐ database が無いことか
+func missingDatabase(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == "3D000"
+}
+
+// noRight は、err が、権限の無いことか
+func noRight(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == "42501"
+}
+
+// createDatabase は、接続文字列 dsn の database を作る（同じサーバーの保守用の database〈postgres、だめなら template1〉につないで）
+func createDatabase(dsn string) error {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return err
+	}
+	name := strings.TrimPrefix(u.Path, "/")
+	owner := u.User.Username()
+	var last error
+	for _, maint := range []string{"postgres", "template1"} {
+		m := *u
+		m.Path = "/" + maint
+		db, err := openPG(m.String())
+		if err != nil {
+			last = err
+			continue
+		}
+		q := `CREATE DATABASE ` + quoteIdent(name)
+		_, err = db.Exec(q) // CREATE DATABASE は書き込みの中では流せないので、そのまま
+		db.Close()
+		if noRight(err) {
+			if owner != "" {
+				q += ` OWNER ` + quoteIdent(owner)
+			}
+			return fmt.Errorf("%w: ask an administrator of the server to run %s;", ErrNoRight, q)
+		}
+		return err
+	}
+	return last
+}
+
+// ensureSearchSchema は、search_path の最初のスキーマが無ければ作る（作る権限が無ければ ErrNoRight）
+func ensureSearchSchema(db *sql.DB) error {
+	first, cur, err := searchSchema(db)
+	if err != nil {
+		return err
+	}
+	if first == "" || first == cur {
+		return checkSearchSchema(db)
+	}
+	q := `CREATE SCHEMA IF NOT EXISTS ` + quoteIdent(first)
+	if _, err := db.Exec(q); noRight(err) {
+		var user string
+		if err := db.QueryRow(`SELECT current_user`).Scan(&user); err != nil {
+			return err
+		}
+		return fmt.Errorf("%w: ask an administrator of the database to run CREATE SCHEMA %s AUTHORIZATION %s;", ErrNoRight, quoteIdent(first), quoteIdent(user))
+	} else if err != nil {
+		return err
+	}
+	return checkSearchSchema(db)
 }
 
 // OpenPostgres は、接続文字列 url の PostgreSQL の置き場を開く（形が古ければ移し替える）。
@@ -129,15 +209,18 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		lockDB.Close()
 		return fail(err)
 	}
+	if err := checkSearchSchema(lock); err != nil {
+		return failLocked(err)
+	}
 	var got bool
-	if err := lock.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1)`, pgLockKey).Scan(&got); err != nil {
+	if err := lock.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1, hashtext(current_schema()))`, pgLockClass).Scan(&got); err != nil {
 		return failLocked(err)
 	}
 	if !got {
 		return failLocked(ErrInUse)
 	}
 	c := &conn{DB: db, pg: true}
-	if err := checkPGTables(c); err != nil {
+	if err := checkPGSchema(c); err != nil {
 		return failLocked(err)
 	}
 	form, err := pgForm(c)
@@ -146,9 +229,6 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 	}
 	if form > DataVersion() {
 		return failLocked(fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", form, DataVersion()))
-	}
-	if err := checkOwner(c, o.Host); err != nil {
-		return failLocked(err)
 	}
 	if form < DataVersion() {
 		if err := upgradePG(c, form, o.BackupsDir); err != nil {
@@ -233,25 +313,9 @@ func pgForm(c *conn) (int, error) {
 	return strconv.Atoi(v)
 }
 
-// checkOwner は、database の持ち主が host か確かめる（まだ無ければ host を持ち主にする）
-func checkOwner(c *conn, host string) error {
-	var owner string
-	err := c.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'host'`).Scan(&owner)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		_, err := c.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES ('host', ?)`, host)
-		return err
-	case err != nil:
-		return err
-	case owner != host:
-		return ErrOtherHost
-	}
-	return nil
-}
-
-// pgTables は、つないだスキーマの表の名前
-func pgTables(c querier) ([]string, error) {
-	rows, err := c.Query(tablesSQL(c))
+// pgAllTables は、つないだスキーマの表の名前（matomezu の物でない表も）
+func pgAllTables(c querier) ([]string, error) {
+	rows, err := c.Query(`SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`)
 	if err != nil {
 		return nil, err
 	}
@@ -268,42 +332,105 @@ func pgTables(c querier) ([]string, error) {
 	return out, rows.Err()
 }
 
-// checkPGTables は、つないだスキーマに matomezu の表があり、ほかの表が無いか確かめる。
-// matomezu の表は、matomezu_meta と、種類の表（rec_<番号>）と、最新か前の形の表（表の名前が一つも無ければ ErrNoSchema）
-func checkPGTables(c *conn) error {
-	tables, err := pgTables(c)
+// pgTables は、つないだスキーマの matomezu の表の名前（matomezu_meta と、そこに書いた、表を作ったときの表と、種類の表 rec_<番号>）。
+// 同じスキーマにほかの表があっても、写す・消す・版を進めるのはこの表だけ
+func pgTables(c querier) ([]string, error) {
+	all, err := pgAllTables(c)
+	if err != nil || !slices.Contains(all, metaTable) {
+		return nil, err
+	}
+	rows, err := c.Query(`SELECT value FROM ` + metaTable + ` WHERE key = 'tables'`)
+	if err != nil {
+		return nil, err
+	}
+	own := map[string]bool{metaTable: true}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		for _, t := range strings.Split(v, ",") {
+			own[t] = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, t := range all {
+		if own[t] || isKindTable(t) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// checkPGSchema は、つないだスキーマに matomezu の表があるか確かめる（無ければ ErrNoSchema）
+func checkPGSchema(c *conn) error {
+	all, err := pgAllTables(c)
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(tables, metaTable) {
-		if len(tables) == 0 {
-			return ErrNoSchema
-		}
-		return ErrForeignTables
-	}
-	own, err := pgOwnTables(c)
-	if err != nil {
-		return err
-	}
-	for _, t := range tables {
-		if !own[t] && !isKindTable(t) {
-			return fmt.Errorf("%w: %s", ErrForeignTables, t)
-		}
+	if !slices.Contains(all, metaTable) {
+		return ErrNoSchema
 	}
 	return nil
 }
 
-// pgOwnTables は、matomezu_meta に書いた、表を作ったときの表の名前（種類の表を除く）
-func pgOwnTables(c *conn) (map[string]bool, error) {
-	var v string
-	if err := c.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'tables'`).Scan(&v); err != nil {
-		return nil, err
+// rowQuerier は、つなぎ（*sql.DB・*sql.Conn）から 1 行を読む口
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// searchSchema は、つないだ search_path の最初のスキーマの名前（"$user" のときは空）と、current_schema()（search_path のスキーマが一つも無ければ空）
+func searchSchema(c rowQuerier) (first, current string, err error) {
+	var path string
+	var cur sql.NullString
+	if err := c.QueryRowContext(context.Background(), `SELECT current_setting('search_path'), current_schema()`).Scan(&path, &cur); err != nil {
+		return "", "", err
 	}
-	own := map[string]bool{metaTable: true}
-	for _, t := range strings.Split(v, ",") {
-		own[t] = true
+	first = firstOfSearchPath(path)
+	if first == "$user" {
+		first = ""
 	}
-	return own, nil
+	return first, cur.String, nil
+}
+
+// checkSearchSchema は、search_path の最初のスキーマが database にあり、表をそこで探すか確かめる
+// （無いと、search_path の次のスキーマ〈public など〉に黙って落ちるため）
+func checkSearchSchema(c rowQuerier) error {
+	first, cur, err := searchSchema(c)
+	if err != nil {
+		return err
+	}
+	if cur == "" || (first != "" && first != cur) {
+		return fmt.Errorf("%w: %s", ErrNoSearchSchema, first)
+	}
+	return nil
+}
+
+// firstOfSearchPath は、search_path の値（"$user", public のような）の最初の名前（"" で囲んだ物は外して）
+func firstOfSearchPath(path string) string {
+	path = strings.TrimSpace(path)
+	if !strings.HasPrefix(path, `"`) {
+		name, _, _ := strings.Cut(path, ",")
+		return strings.TrimSpace(name)
+	}
+	var b strings.Builder
+	for i := 1; i < len(path); i++ {
+		if path[i] == '"' {
+			if i+1 < len(path) && path[i+1] == '"' {
+				b.WriteByte('"')
+				i++
+				continue
+			}
+			break
+		}
+		b.WriteByte(path[i])
+	}
+	return b.String()
 }
 
 func isKindTable(name string) bool {
@@ -330,7 +457,7 @@ func freshSQLite(form int) (*sqlStorage, func(), error) {
 }
 
 // rebuildPG は、PostgreSQL の matomezu の表を消し、src（SQLite）の形で作り直して、src のデータを写す（1 回の書き込みで）。
-// matomezu_meta の形の番号と表の一覧のほかの行（持ち主・書かれた時刻）は、同じ書き込みの中で残す
+// matomezu_meta の形の番号と表の一覧のほかの行（書かれた時刻など）は、同じ書き込みの中で残す。スキーマのほかの表は触らない
 func rebuildPG(c *conn, src *sqlStorage) error {
 	form, err := userVersion(src.db)
 	if err != nil {
@@ -425,15 +552,6 @@ func upgradePG(c *conn, form int, backups string) error {
 		return err
 	}
 	return rebuildPG(c, tmp)
-}
-
-func ownerOf(c *conn) (string, error) {
-	var owner string
-	err := c.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'host'`).Scan(&owner)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	return owner, err
 }
 
 // pgSchema は、SQLite の置き場 db の表の形（探す文字の表と種類の表を除く）を、PostgreSQL の CREATE の文にした物と、表の名前。
