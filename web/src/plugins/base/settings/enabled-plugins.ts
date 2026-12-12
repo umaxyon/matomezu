@@ -65,7 +65,7 @@ export function rowProblemsOf(
 
 // 立つときに読めずに外した追加プラグインの行 1 つ: 出す名前 name（名乗った id。無ければフォルダの名前）と、添えるフォルダの名前 folder
 // （id があって、同じ id の行がほかにあるときだけ。無ければ null）と、読めない物を数えるプラグインの id counted（同じ id の行が動いていれば、数はそちらの行に出すので null）と、
-// アンインストールに渡す id uninstall（保管庫フォルダに入れた物だけ。リンクした物は null）
+// アンインストールに渡す id uninstall（保管庫フォルダに入れた物だけ。--plugin の物で写さなかった物は null）
 export interface DroppedRow {
   name: string
   folder: string | null
@@ -121,6 +121,19 @@ export interface Uninstalling {
 }
 
 // 確かめている事: 設定を next に変えると、moving が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
+// インストールを確かめている事: 常駐が読んだ入れる元 staged（名乗った id・出す名前 plugin・版 version・概要 description）と、
+// 入っている同じ id の物の版 installed。入れると無効に戻るので止まる物 stops（出す名前）と移る物 moving
+export interface Installing {
+  staged: string
+  id: string
+  plugin: string
+  version: string
+  description?: string
+  installed?: string
+  stops: readonly string[]
+  moving: Moving
+}
+
 export interface Asking extends Moving {
   plugin: string
   next: readonly string[]

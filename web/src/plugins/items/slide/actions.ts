@@ -26,6 +26,7 @@ import {
   pageArea,
   paperSize,
   placedSize,
+  renewedIds,
   shapePropsArgsShape,
   sheetAt,
   sizedTo,
@@ -181,7 +182,7 @@ function slidePlaced(
   if (!parsed.success) return refused(`the props do not fit ${args.item} (see actions for the item)`)
   const size = slidePlaceSize(catalog, args.item, scale ?? 1)
   // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
-  const widthOnly = scale !== undefined && stretchOf(catalog, args.item) === "width"
+  const widthOnly = scale !== undefined && stretchOf(catalog, args.item, "slide") === "width"
   const placed: Shape = {
     id: nextItemId(page, newId),
     x: args.at?.x ?? 0,
@@ -214,18 +215,20 @@ function slidePlaced(
   return shape
 }
 
-// 写しの形の並び（read_page が返す形。id は保たない）
+// 写しの形の並び（read_page が返す形。id は保たない）。ほかのフィールドは形の中身（リストの行など。形の定義の content。中の id も振り直す）
 const PastedShapes = z.array(
-  z.strictObject({
-    id: z.string().min(1).optional(),
-    x: z.number(),
-    y: z.number(),
-    item: z.string().min(1),
-    w: z.number().positive().optional(),
-    h: z.number().positive().optional(),
-    scale: z.number().positive().optional(),
-    props: z.record(z.string().min(1), z.unknown()).optional(),
-  }),
+  z
+    .object({
+      id: z.string().min(1).optional(),
+      x: z.number(),
+      y: z.number(),
+      item: z.string().min(1),
+      w: z.number().positive().optional(),
+      h: z.number().positive().optional(),
+      scale: z.number().positive().optional(),
+      props: z.record(z.string().min(1), z.unknown()).optional(),
+    })
+    .catchall(z.unknown()),
 )
 type PastedShape = z.infer<typeof PastedShapes>[number]
 
@@ -239,12 +242,18 @@ function pasted(
 ): { next: ItemPage; items: string[] } | Declined {
   let next = page
   const items: string[] = []
-  for (const { id: _id, x, y, w, h, scale, ...rest } of list) {
+  for (const { id: _id, x, y, w, h, scale, item, props, ...content } of list) {
     // 大きさが項目で決まる形は w・h を、拡大して描かない形は拡大率を落とす（写したページのタイプと違うときも貼れるよう）
-    const size = writesSize(catalog, rest.item) ? {} : { w, h }
-    const scaled = initialScaleOf(catalog, next.type, rest.item) === undefined ? {} : { scale }
-    const shape = slidePlaced(catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, newId, false)
-    if ("declined" in shape) return shape
+    const size = writesSize(catalog, item) ? {} : { w, h }
+    const scaled = initialScaleOf(catalog, next.type, item) === undefined ? {} : { scale }
+    const placed = slidePlaced(catalog, next, { item, props, ...size, ...scaled, at: { x, y } }, newId, false)
+    if ("declined" in placed) return placed
+    // 中身は、中の id を振り直して足す（形の定義の content に無いフィールドは、形に合わず断る）
+    const shape =
+      Object.keys(content).length === 0
+        ? placed
+        : { ...placed, ...renewedIds(catalog, withShapeAdded(catalog, next, placed), content, newId) }
+    if (!fits(catalog, next, shape)) return refused(`the props do not fit ${item} (see actions for the item)`)
     next = withShapeAdded(catalog, next, shape)
     items.push(shape.id)
   }
@@ -256,7 +265,7 @@ export const SLIDE_PASTE = kit.defineAction({
   id: "slide-paste",
   attach: ON_SLIDE,
   aiDescription:
-    "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props; the id is not kept: every pasted item gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given (an item placed behind the others, such as a pattern, goes behind as slide-place puts it). If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
+    "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props, and the content an item holds, such as a list's rows in children; the ids are not kept: every pasted item and row gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given (an item placed behind the others, such as a pattern, goes behind as slide-place puts it). If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
   title: "Paste on slide",
   target: "page",
   args: z.strictObject({ shapes: PastedShapes.min(1) }),
@@ -309,7 +318,7 @@ export const SLIDE_RESIZE = kit.defineAction({
   permissionScope: { item: "item" },
   // 文字の切れた形の枠を、全部を出すのに要る大きさにする（base の、AI に見せる切れ。要る大きさは拡大率をかけた外の大きさ）。高さが幅で決まる形は、幅だけを変える
   truncatedFix: (catalog, item, { w, h }) => {
-    const stretch = stretchOf(catalog, item.item)
+    const stretch = stretchOf(catalog, item.item, "slide")
     const tall = stretch === "width" || stretch === "ratio" ? undefined : h
     if (w === undefined && tall === undefined) return NO_TRUNCATED_FIX
     return { item: item.id, ...(w !== undefined ? { w } : {}), ...(tall !== undefined ? { h: tall } : {}) }

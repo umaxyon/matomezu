@@ -4,8 +4,9 @@
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
-import { type ItemPage, slideOf, walkShapes } from "../../../core/placed"
+import { type ItemPage, walkShapes } from "../../../core/placed"
 import { type PageLook, type UsedPages, usedPagesOf } from "../../../core/used-pages"
+import { slideAsItems } from "../place/on-page"
 
 // 形 1 つの、描いた項目（データと違う物だけ）
 export interface AiDrawnProps {
@@ -22,7 +23,7 @@ declare module "../../../core/catalog" {
 
 // ページ page の形の、描いた項目（look はほかのページを引く口。答える形が無ければ空）
 export function aiDrawnPropsOfPage(catalog: CoreCatalog, page: ItemPage, look: PageLook): AiDrawnProps[] {
-  const shapes = [...walkShapes(page), ...walkShapes({ ...page, items: slideOf(page) })]
+  const shapes = [...walkShapes(page), ...walkShapes(slideAsItems(page))]
   return shapes.flatMap(({ shape }) => {
     const def = catalog.items.get(shape.item) as { aiDrawnProps?: (item: ShapeData, used: UsedPages) => unknown }
     const props = def?.aiDrawnProps?.(shape, usedPagesOf(catalog, shape, look)) as AiDrawnProps["props"] | undefined

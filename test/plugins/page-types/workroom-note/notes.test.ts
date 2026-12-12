@@ -327,6 +327,30 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     expect(both).toContain("do not repeat it to the user")
   })
 
+  test("一覧はノートより先に落とす: 一覧を落として収まれば、長くてもノートは残す", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "w".repeat(1000) })
+    const w = n.world()
+    const rooms = Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => [
+        `r${i + 1}`,
+        { id: `r${i + 1}`, name: `sub${i + 1}`, bird: "suzume", createdAt: "2026-12-01T00:00:00.000Z" },
+      ]),
+    )
+    const withRooms: World = { ...w, records: { ...w.records, [WORKROOM.id]: rooms } }
+    const full = brief(withRooms, "r1", true)
+    expect(full).toContain("- sub20: ")
+    // ワークルームの一覧（ノートより短い）を落とせば収まる
+    const fit = brief(withRooms, "r1", true, {}, full.length - 300)
+    expect([...fit].length).toBeLessThanOrEqual(full.length - 300)
+    expect(fit).toContain("w".repeat(1000))
+    expect(fit).not.toContain("- sub20: ")
+    expect(fit).toContain("The list of the workrooms for you as the administrator")
+    // 一覧を落としても足りなければ、ノートも落とす
+    const less = brief(withRooms, "r1", true, {}, full.length - 1500)
+    expect(less).not.toContain("w".repeat(1000))
+  })
+
   test("ワークルーム自身のブックが無く、添える物も無ければ空", () => {
     expect(brief(notes().world(), "r9")).toBe("")
   })

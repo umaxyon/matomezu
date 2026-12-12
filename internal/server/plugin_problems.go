@@ -72,7 +72,7 @@ type PluginProblems struct {
 }
 
 // DroppedPlugin は、画面に見せる外した追加プラグイン 1 つ: 名乗った id（無ければ省く）とフォルダの名前（フォルダの場所は見せない）と、
-// 保管庫フォルダに入れた物なら、アンインストールに渡す id（保管庫の中のフォルダの名前。名乗った id が読めなくても、写したときの id。リンクした物は省く）
+// 保管庫フォルダに入れた物なら、アンインストールに渡す id（保管庫の中のフォルダの名前。名乗った id が読めなくても、写したときの id。--plugin の物で写さなかった物は省く）
 type DroppedPlugin struct {
 	ID        string `json:"id,omitempty"`
 	Folder    string `json:"folder"`

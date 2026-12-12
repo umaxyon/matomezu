@@ -78,7 +78,7 @@ export const isBranch = (item: string): boolean => (BRANCH_ITEMS as readonly str
 // 流れが右へか（setting はそのページで効いている設定の値）
 const turnedRight = (setting: SettingReader): boolean => setting(FLOW_DIRECTION) === "right"
 
-// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
+// 背景で中身ごと拡大して描く形（テキストレンジとシェイプとリスト）。置いたときは等倍で、角のつまみで中身ごと拡大する
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -89,9 +89,10 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
   "@matomezu/shape:shape-number-circle",
+  "@matomezu/list:shape-list", // リストは、高さを中身に合わせ、幅だけを変える
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ・リスト）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-callout",

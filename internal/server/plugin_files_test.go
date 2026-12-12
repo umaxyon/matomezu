@@ -31,7 +31,7 @@ func TestServesTheFilesOfAnAddedPlugin(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "matomezu.json"), filepath.Join(dir, "files", "link.svg")); err != nil {
 		t.Fatal(err)
 	}
-	if got := link(t, s, dir); got != `{"id":"@me/emoji","ok":true}` {
+	if got := installAt(t, s, dir); got != `{"id":"@me/emoji","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	// id は道の 1 段に包む
@@ -79,7 +79,7 @@ func TestDoesNotFollowALinkedFilesFolder(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "files")); err != nil {
 		t.Fatal(err)
 	}
-	link(t, s, dir)
+	installAt(t, s, dir)
 	if code, body := send(t, "GET", s.URL+"/api/plugins/linked/files/a.svg", "", nil); code != 404 {
 		t.Fatalf("through a linked files folder = %d %s", code, body)
 	}
@@ -88,11 +88,12 @@ func TestDoesNotFollowALinkedFilesFolder(t *testing.T) {
 // 無効の追加プラグインのファイルは配らない（ui.js と同じ）
 func TestDoesNotServeTheFilesOfAnOffPlugin(t *testing.T) {
 	t.Parallel()
-	s := newServer(t, nil)
+	s, h := newServerOn(t, Options{}, joinStore(t))
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 	dir := pluginDir(t, "off", map[string]string{"index.ts": `export default { id: "off" }`, "ui.tsx": "export default 1"})
 	writeUnder(t, dir, "files/a.svg", "<svg/>")
 	body, _ := json.Marshal(map[string]string{"dir": dir})
-	if _, got := send(t, "POST", s.URL+"/api/plugins", string(body), ai); got != `{"id":"off","ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/plugins/install", string(body), ai); got != `{"id":"off","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	if code, _ := send(t, "GET", s.URL+"/api/plugins/off/files/a.svg", "", nil); code != 404 {

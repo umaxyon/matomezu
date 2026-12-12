@@ -3,7 +3,7 @@
 import type { ComponentType, CSSProperties } from "react"
 import type { PlacedShape } from "../../../../plugin-api"
 import { type ItemViewProps, useCoreCatalog, useTokenScope, useUiCatalog } from "../../../../plugin-api/ui"
-import { NO_SIZE, slideScaleOf } from "../../../base"
+import { NO_SIZE, shapeContentOf, slideScaleOf } from "../../../base"
 import { ScaledContent } from "../../../base/ui"
 
 export type SlideItemView = ComponentType<ItemViewProps<PlacedShape["props"]>>
@@ -23,7 +23,14 @@ export function SlideShapeContent({ shape, View, zoom }: { shape: PlacedShape; V
   const size = sized === NO_SIZE ? outer : sized.drawn
   return (
     <ScaledContent scale={scale} size={size}>
-      <View props={shape.props} size={size} id={shape.id} content={{}} zoom={zoom * scale} hasChildren={false} />
+      <View
+        props={shape.props}
+        size={size}
+        id={shape.id}
+        content={shapeContentOf(catalog, shape)}
+        zoom={zoom * scale}
+        hasChildren={false}
+      />
     </ScaledContent>
   )
 }

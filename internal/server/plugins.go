@@ -27,22 +27,15 @@ type PluginFiles struct {
 	UI          []byte // 画面で import() する JS（ES モジュール。無効の物は nil で、画面に配らない）
 	CSS         []byte // 無ければ nil（無効の物も nil）
 	Disabled    bool   // 無効（画面も、コードを動かさず id だけで組む）
-	Installed   bool   // 保管庫フォルダの plugins に入れた物（偽なら、開発者のフォルダを読む物）
 }
 
 // startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
 // 足すとブックを確かめられない物は足さずに、理由をログに書く。有効にしてあっても組めない物と依存先が足りない物は、足したうえで無効で組む（その時点の組で決めるので、依存先が外れれば依存元は「入っていない」）。
 // 書庫を読んだあと、書庫を整えて確かめる前に呼ぶ（まだ窓が無いので知らせない）
-func (h *Hub) startPlugins(added []*plugin.Bundle) {
-	// 開発者のフォルダを読む物は、立つたびに無効に戻す（前に有効にしたあとに、コードが変わっているかもしれない）
-	var linked []string
-	for _, b := range added {
-		if !b.Installed {
-			linked = append(linked, b.Manifest.ID)
-		}
-	}
-	if _, err := h.turnPluginsOff(linked); err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not turn the linked plugins off:", err)
+func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
+	// 立つときに --plugin の中身で入れ直した物 reinstalled は無効に戻す（前に有効にしたあとに、コードが変わった）
+	if _, err := h.turnPluginsOff(reinstalled); err != nil {
+		fmt.Fprintln(os.Stderr, "engine: could not turn the reinstalled plugins off:", err)
 	}
 	var used []*plugin.Bundle
 	var unmet map[string][]plugin.Unmet
@@ -168,20 +161,6 @@ func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[s
 	return unmet, failed, nil
 }
 
-// LinkPlugin は開発者プロジェクトのフォルダを変換して足す。同じ id のものがあれば入れ替える。返すのはプラグインの id
-func (h *Hub) LinkPlugin(dir string) (string, error) {
-	b, err := plugin.Build(dir, h.engine.Modules())
-	if err != nil {
-		return "", err
-	}
-	if err := plugin.BuiltinDependency(b.Manifest, h.engine.Builtin); err != nil {
-		return "", err
-	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return b.Manifest.ID, h.addPlugin(b)
-}
-
 // addPlugin は、変換した追加プラグイン b を足す（同じ id の物は入れ替える）。足す前に無効に戻す（新しいコードは、利用者がまだ有効にしていない。h.mu を持って呼ぶ）
 func (h *Hub) addPlugin(b *plugin.Bundle) error {
 	delete(h.failed, b.Manifest.ID) // 前のコードが組めなかった訳は、新しいコードには当たらない
@@ -256,44 +235,8 @@ func (h *Hub) settingsWithPluginsOff(ids []string, uninstalled bool) (*storage.U
 	return &storage.UserBody{User: user, Body: body}, nil
 }
 
-// UnlinkPlugin はリンクした id の追加プラグインを外し、そのプラグインが足した種類のアノテーションを消す
-// （外したプラグインの物はもう使わない。プラグインを入れずに起動したときや、版が変わって種類が無くなったときは消さずに warning にする）
 // errNoPlugin は、外すよう頼まれた id の追加プラグインを足していない
 var errNoPlugin = errors.New("no plugin")
-
-func (h *Hub) UnlinkPlugin(id string) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	// インストールした物は外さない（matomezu 保管庫フォルダに残るので、立て直すとまた読み、アノテーションだけを失う）。アンインストールで消す
-	if slices.ContainsFunc(h.plugins, func(p *plugin.Bundle) bool { return p.Installed && p.Manifest.ID == id }) {
-		return fmt.Errorf("plugin %s is installed, so it is not removed here: uninstall it with matomezu uninstall-plugin %s", id, id)
-	}
-	next := slices.DeleteFunc(slices.Clone(h.plugins), func(p *plugin.Bundle) bool { return p.Manifest.ID == id })
-	if len(next) == len(h.plugins) {
-		return fmt.Errorf("%w %q", errNoPlugin, id)
-	}
-	if err := h.usePlugins(next, ""); err != nil {
-		return err
-	}
-	return h.dropAnnotationsOf(id)
-}
-
-// dropAnnotationsOf は、プラグイン id が足した種類のアノテーションを、ページからもレコード・ブックからも消して知らせる（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
-func (h *Hub) dropAnnotationsOf(id string) error {
-	kept, err := h.annotationsWithout(id)
-	if err != nil {
-		return err
-	}
-	if err := h.putAnnotationLists(kept); err != nil {
-		return err
-	}
-	if err := h.sweepHeldAnnotations(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
-		return h.engine.AnnotationsWithout(id, body)
-	}); err != nil {
-		return err
-	}
-	return h.checkAnnotations()
-}
 
 // annotationsWithout は、プラグイン id が足した種類のアノテーションを除いた並びの、変わるページの物（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
 func (h *Hub) annotationsWithout(id string) (map[string]json.RawMessage, error) {
@@ -438,7 +381,7 @@ func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	defer h.mu.Unlock()
 	files := make([]PluginFiles, len(h.plugins))
 	for i, b := range h.plugins {
-		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description, Installed: b.Installed}
+		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description}
 		if !h.servesLocked(b) {
 			files[i].Disabled = true
 		} else {

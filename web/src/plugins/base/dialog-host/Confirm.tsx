@@ -125,7 +125,7 @@ function Modal({
   )
 }
 
-// 中身を持つモーダル: 題名 title の下に中身 children と、やめる・決める（ready でなければ押せない）のボタン。Escape と外側を押すとやめる。
+// 中身を持つモーダル: 題名 title の下に中身 children と、やめる・決める（ok が無ければ出さない。ready でなければ押せない）のボタン。Escape と外側を押すとやめる。
 // 開くと、中身の最初の入力Formに焦点を当てる（無ければ、やめる）。Enter で決めるかは中身が決める（入力Formの Enter で onOk を呼ぶなど）
 export function ModalForm({
   title,
@@ -138,10 +138,10 @@ export function ModalForm({
   children,
 }: {
   title: string
-  ok: string // 決める（ボタンの名前）
+  ok?: string // 決める（ボタンの名前）。無ければ決めるボタンを出さない（中身のボタンで進める）
   cancel: string // やめる（ボタンの名前）
-  ready: boolean
-  onOk: () => void
+  ready?: boolean
+  onOk?: () => void
   onCancel: () => void
   width?: number // 枠の幅（無ければ小さな枠の幅。画面より広ければ画面に収める）
   children: ReactNode
@@ -176,9 +176,11 @@ export function ModalForm({
       <button ref={keep} type="button" className={styles.plain} onClick={onCancel}>
         {cancel}
       </button>
-      <button type="button" className={styles.submit} disabled={!ready} onClick={onOk}>
-        {ok}
-      </button>
+      {ok !== undefined && (
+        <button type="button" className={styles.submit} disabled={!ready} onClick={onOk}>
+          {ok}
+        </button>
+      )}
     </ModalFrame>
   )
 }

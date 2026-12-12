@@ -98,7 +98,7 @@ func TestDroppedPluginIsForgottenWhenItsFolderIsAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.NoteDropped(dir, errors.New("boom"))
-	if _, err := h.LinkPlugin(dir); err != nil {
+	if _, err := h.addFromDir(dir); err != nil {
 		t.Fatal(err)
 	}
 	got := h.PluginProblems()
@@ -111,7 +111,7 @@ func TestDroppedPluginIsForgottenWhenItsFolderIsAdded(t *testing.T) {
 func TestDisabledPluginHasNoProblems(t *testing.T) {
 	t.Parallel()
 	_, h := newServerOn(t, Options{}, joinStore(t))
-	if _, err := h.LinkPlugin("../../test/added-plugins/ex2"); err != nil {
+	if _, err := h.addFromDir("../../test/added-plugins/ex2"); err != nil {
 		t.Fatal(err)
 	}
 	turnOn(t, h, "ex2")
