@@ -4,7 +4,7 @@
 
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
-import { dirAiColors, dirAiTruncated } from "./ai"
+import { dirAiBrokenWords, dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
 import { dirFits } from "./fit"
@@ -32,6 +32,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
   printSheets: dirPrintSheets, // 印刷区画は、行と説明が入るだけ
   search: DIR_SEARCH, // 節の文字を探して替える（search.ts）
   aiTruncated: dirAiTruncated, // AI には、説明が全部は出ない行と、行と罫線の描いた色を見せる（ai.ts）
+  aiBrokenWords: dirAiBrokenWords,
   aiColors: dirAiColors,
 })
 

@@ -69,7 +69,7 @@ const NO_START = new Set(
 const NO_END = new Set("「『（［｛〈《【〔〘〖“‘([{")
 
 // 折り返しの単位: 英数字の続き（語）は切らずに 1 つ、空白は 1 字ずつ、ほかの字（和文など）は 1 字ずつ
-const WORD = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Nd}'’\-_/@#$&*+=<>^`|~"]/u
+export const WORD = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Nd}'’\-_/@#$&*+=<>^`|~"]/u
 
 // 字の並びの、始めと終わり（終わりは含まない）
 export type Span = readonly [number, number]

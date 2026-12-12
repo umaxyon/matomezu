@@ -66,12 +66,12 @@ export function textOf(chars: readonly StyledChar[], marks: RichMarks): string {
 function lineOf(chars: readonly StyledChar[], marks: RichMarks): RichLine {
   const runs = (cs: readonly StyledChar[]): Run[] =>
     cs.map(c => ({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color }))
-  if (marks !== "rich-heads") return { head: PLAIN_HEAD, runs: runs(chars) }
+  if (marks !== "rich-heads") return { head: PLAIN_HEAD, runs: runs(chars), end: "apart" }
   const lead = sourceHeadOf(chars.map(c => c.ch).join(""))
-  if (lead.kind === "head") return { head: lead.head, runs: runs(chars.slice(lead.len)) }
+  if (lead.kind === "head") return { head: lead.head, runs: runs(chars.slice(lead.len)), end: "apart" }
   if (lead.kind === "escape")
-    return { head: PLAIN_HEAD, runs: runs([...chars.slice(0, lead.at), ...chars.slice(lead.at + 1)]) }
-  return { head: PLAIN_HEAD, runs: runs(chars) }
+    return { head: PLAIN_HEAD, runs: runs([...chars.slice(0, lead.at), ...chars.slice(lead.at + 1)]), end: "apart" }
+  return { head: PLAIN_HEAD, runs: runs(chars), end: "apart" }
 }
 
 // 装飾を付けたあとの装飾: 太字とマーカーは裏返し、色は同じ色か色なしなら外し、違う色なら替える

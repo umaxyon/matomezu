@@ -426,19 +426,24 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export {
+  type AiBrokenWord,
   type AiColors,
   type AiFix,
   type AiOverlap,
   type AiTruncated,
+  aiBrokenWordsOfPage,
   aiColorsOfPage,
   aiColorsWithin,
   aiDrawnPropsOfPage,
   aiOverlapsOfPage,
   aiTruncatedOfPage,
   binderBackgroundShownToAi,
+  brokenWordsOf,
+  itemAiBrokenWords,
   itemAiColors,
   itemAiOverlaps,
   itemAiTruncated,
+  NO_AI_BROKEN_WORDS,
   NO_AI_COLORS,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
@@ -452,6 +457,8 @@ export {
   pageBackgroundTextsOf,
   pageShownToAi,
   presentationAiColors,
+  type ShownLines,
+  slideAiBrokenWords,
   slideAiTruncated,
   type Truncated,
 } from "./ai-look"

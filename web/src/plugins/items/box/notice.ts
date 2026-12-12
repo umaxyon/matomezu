@@ -11,6 +11,7 @@ import {
   NOTICE_W,
   type NoticeContent,
   noticeCaptionWidth,
+  noticeShownLines,
   noticeSize,
   noticeTextRects,
   noticeTruncated,
@@ -81,6 +82,7 @@ export const NOTICE = kit.defineShape({
   // 文字が全部は出ない所（題）と、AI に見せる重なりが見る字の在る所
   truncatedOf: (s, size) => noticeTruncated(noticeContent(s.props), size),
   partRectsOf: (s, size) => noticeTextRects(noticeContent(s.props), size),
+  shownLinesOf: (s, size) => noticeShownLines(noticeContent(s.props), size), // AI に見せる語の途中の折り返しが見る、本文の描いた行
   // 名前は題、無ければ本文の最初の行
   labelOf: s => captionBodyLabel(s.props),
   search: {

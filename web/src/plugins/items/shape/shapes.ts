@@ -194,6 +194,8 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
       const { text, lines } = outsideLayout(kind, s)
       return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
+    // AI に見せる語の途中の折り返しが見る、外に出したキャプションの描いた行（中のキャプションは 1 行で折り返さない）
+    shownLinesOf: s => (outside(s) ? [{ part: "caption", lines: outsideLayout(kind, s).lines }] : []),
     settle: (s, before) => placeSettled(s, before),
     minimap: (s, r) => {
       if (!outside(s)) return shapeMinimap(kind, r)

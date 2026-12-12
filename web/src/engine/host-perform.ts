@@ -28,10 +28,13 @@ import { type Counters, REMOVED, type RecordChange, restoreCounters, restoreReco
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
 import {
+  type AiBrokenWord,
   type AiOverlap,
   type AiTruncated,
+  aiBrokenWordsOfPage,
   aiOverlapsOfPage,
   aiTruncatedOfPage,
+  NO_AI_BROKEN_WORDS,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
   pageBackgroundTextsOf,
@@ -314,6 +317,7 @@ export function perform(of: Assembled, input: Input): Output {
   const notice = [
     shiftNotice(pages),
     isAI(actor) ? truncatedNotice(catalog, pages) : null, // 知らせは AI にだけ届くので、人の操作では測らない
+    isAI(actor) ? brokenWordsNotice(catalog, pages) : null,
     isAI(actor) ? overlapsNotice(catalog, pages) : null,
     followedNotice(done.followed ?? []),
   ]
@@ -530,26 +534,63 @@ function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedP
     : null
 }
 
-// 前に測ったページの重なった物（台帳ごと、ページの id ごとに、測ったページの JSON と答え）。知らせは変える前と後の両方を測るので、
-// 続けて同じページを変えるとき、前の後をこの次の前に使い、線の道筋の計算を 1 回で済ませる。覚えるのは台帳ごとに OVERLAPS_KEPT ページまで
-const OVERLAPS_KEPT = 16
-const keptOverlapsOf = new WeakMap<CoreCatalog, Map<string, { json: string; overlaps: readonly AiOverlap[] }>>()
+// 前に測ったページの、重なった物と語の途中で折り返した所（台帳ごと、ページの id ごとに、測ったページの JSON と答え）。知らせは変える前と後の両方を測るので、
+// 続けて同じページを変えるとき、前の後をこの次の前に使う。2 つは同じページのオブジェクトから測り、線の道筋の計算を 1 回で済ませる（base の drawnOf が覚える）。
+// 覚えるのは台帳ごとに LOOKS_KEPT ページまで
+const LOOKS_KEPT = 16
+interface KeptLook {
+  json: string
+  overlaps: readonly AiOverlap[]
+  brokenWords: readonly AiBrokenWord[]
+}
+const keptLooksOf = new WeakMap<CoreCatalog, Map<string, KeptLook>>()
+const NO_LOOK: KeptLook = { json: "", overlaps: [], brokenWords: [] }
 
-// ページ page の重なった物（読めないページと、プレゼンテーションが答えないページは無し）
-function overlapsIn(catalog: CoreCatalog, page: ItemPage | undefined): readonly AiOverlap[] {
+// ページ page の重なった物と語の途中で折り返した所（読めないページと、プレゼンテーションが答えないページは無し）
+function lookIn(catalog: CoreCatalog, page: ItemPage | undefined): KeptLook {
   const read = page && readablePage(catalog, page, true)
-  if (!read) return []
+  if (!read) return NO_LOOK
   const json = JSON.stringify(read)
-  const keptOverlaps = keptOverlapsOf.get(catalog) ?? new Map()
-  keptOverlapsOf.set(catalog, keptOverlaps)
-  const kept = keptOverlaps.get(page.id)
-  if (kept?.json === json) return kept.overlaps
-  const found = aiOverlapsOfPage(catalog, read as ItemPage)
-  const overlaps = found === NO_AI_OVERLAPS ? [] : found
-  keptOverlaps.delete(page.id)
-  keptOverlaps.set(page.id, { json, overlaps })
-  if (keptOverlaps.size > OVERLAPS_KEPT) keptOverlaps.delete(keptOverlaps.keys().next().value as string)
-  return overlaps
+  const keptLooks = keptLooksOf.get(catalog) ?? new Map<string, KeptLook>()
+  keptLooksOf.set(catalog, keptLooks)
+  const kept = keptLooks.get(page.id)
+  if (kept?.json === json) return kept
+  const overlaps = aiOverlapsOfPage(catalog, read as ItemPage)
+  const brokenWords = aiBrokenWordsOfPage(catalog, read as ItemPage)
+  const look = {
+    json,
+    overlaps: overlaps === NO_AI_OVERLAPS ? [] : overlaps,
+    brokenWords: brokenWords === NO_AI_BROKEN_WORDS ? [] : brokenWords,
+  }
+  keptLooks.delete(page.id)
+  keptLooks.set(page.id, look)
+  if (keptLooks.size > LOOKS_KEPT) keptLooks.delete(keptLooks.keys().next().value as string)
+  return look
+}
+
+// 語の途中の折り目 1 つ（物とその中の所と、折った前後の字）
+const brokenWordKey = (b: AiBrokenWord): string => JSON.stringify([b.id, b.part, b.before, b.after])
+
+// 変えたページで、新しく描いた結果に出た物（前の look の答えに無かった物。key で比べ、read_page の同じ項目と同じ形）を、ページごとに並べた行（無ければ空）
+function freshLooks<T>(
+  catalog: CoreCatalog,
+  pages: ReturnType<typeof changedPages>,
+  of: (look: KeptLook) => readonly T[],
+  key: (t: T) => string,
+): string {
+  return pages
+    .flatMap(({ from, to, at }) => {
+      const old = new Set(of(lookIn(catalog, from)).map(key))
+      const fresh = of(lookIn(catalog, to)).filter(t => !old.has(key(t)))
+      return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
+    })
+    .join("; ")
+}
+
+// 変えたページで、新しく語の途中で折り返した所（前には無かった物。read_page の brokenWords と同じ形）
+function brokenWordsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
+  const lines = freshLooks(catalog, pages, l => l.brokenWords, brokenWordKey)
+  return lines ? `Some text now wraps in the middle of a word (as read_page answers brokenWords): ${lines}.` : null
 }
 
 // 重なりの組（物とその中の所、かぶる物とその中の所）
@@ -557,12 +598,8 @@ const overlapKey = (o: AiOverlap): string => JSON.stringify([o.id, o.part ?? "",
 
 // 変えたページで、新しく重なった物（前には無かった組。read_page の overlaps と同じ形）
 function overlapsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
-  const lines = pages.flatMap(({ from, to, at }) => {
-    const old = new Set(overlapsIn(catalog, from).map(overlapKey))
-    const fresh = overlapsIn(catalog, to).filter(o => !old.has(overlapKey(o)))
-    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
-  })
-  return lines.length ? `Some things now overlap (as read_page answers overlaps): ${lines.join("; ")}.` : null
+  const lines = freshLooks(catalog, pages, l => l.overlaps, overlapKey)
+  return lines ? `Some things now overlap (as read_page answers overlaps): ${lines}.` : null
 }
 
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）

@@ -249,6 +249,82 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   expect(red.truncated).toEqual([])
 })
 
+test("紙のページは語の途中で折り返した所（brokenWords）も答える（形のキャプション・線のキャプション。物を指したときはその物の分だけ）", () => {
+  const PERSON = "@matomezu/art:shape-person"
+  const art = (id: string, x: number, w: number, caption: string) => ({
+    id,
+    item: PERSON,
+    x,
+    y: 20,
+    w,
+    props: { caption },
+  })
+  const page = drawingPage("q", {
+    title: "q",
+    items: [
+      art("a", 10, 149, "人（画面：React・ブラウザ）"),
+      art("b", 300, 135, "ブックを SQLite に保存"),
+      art("c", 600, 160, "短い"),
+      art("d", 0, 64, "x"),
+      art("e", 80, 64, "y"),
+      {
+        id: "l",
+        item: "@matomezu/line:connector-line",
+        from: "d",
+        to: "e",
+        props: { route: "straight", caption: "コンピューター" },
+      },
+    ],
+  } as never)
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
+  expect(look.brokenWords).toEqual([
+    { id: "a", part: "caption", before: "ブラ", after: "ウザ" },
+    { id: "b", part: "caption", before: "保", after: "存" },
+    { id: "l", part: "caption", before: "コン", after: "ピュー" },
+    { id: "l", part: "caption", before: "ピュー", after: "ター" },
+  ])
+  const one = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["b"])))
+  expect(one.brokenWords).toEqual([{ id: "b", part: "caption", before: "保", after: "存" }])
+})
+
+test("スライドのページは、拡大率を持つ形の語の途中の折り返しを、中身を描く大きさで答える", () => {
+  const art = {
+    id: "a",
+    item: "@matomezu/art:shape-person",
+    x: 0,
+    y: 0,
+    w: 298,
+    scale: 2,
+    props: { caption: "人（画面：React・ブラウザ）" },
+  }
+  const page = withSlide(testPage(SLIDE, "s", { title: "s" }), [art])
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
+  expect(look.brokenWords).toEqual([{ id: "a", part: "caption", before: "ブラ", after: "ウザ" }])
+})
+
+test("木のページは、語の途中で折り返した節のキャプション（節の大きさの選び方で）と根の本文を、節の id ごとの名前で答える", () => {
+  const long = "コンピューターネットワークのプロトコル"
+  const page = testPage(TREE, "t", {
+    title: "t",
+    root: {
+      id: "r",
+      caption: "根",
+      body: long + long,
+      showBody: true,
+      children: [
+        { id: "k", caption: long, size: "wrap-10", children: [] },
+        { id: "f", caption: long, children: [] },
+      ],
+    },
+  } as never)
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
+  const parts = look.brokenWords.map((b: { id: string; part: string }) => `${b.id} ${b.part}`)
+  expect(parts).toContain("r r/body")
+  expect(parts).toContain("k k/caption")
+  // 最大で固定の節は 1 行で … に切るので、折り目は無い（切れた分は truncated）
+  expect(parts.filter((p: string) => p.startsWith("f "))).toEqual([])
+})
+
 test("紙のページは重なった物（overlaps）も答え、物を指したとき（within）は、その物か、その物にかぶる物の組だけを残す。重なりの無いページは空の並び", () => {
   const SHAPE = "@matomezu/shape:shape-rounded"
   const shape = (id: string, x: number) => ({ id, item: SHAPE, x, y: 100, w: 80, h: 40, props: {} })

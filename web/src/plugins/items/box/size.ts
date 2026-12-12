@@ -7,6 +7,7 @@ import {
   blocksLayout,
   blocksPlaceWidth,
   NOT_TRUNCATED,
+  type ShownLines,
   singleBlockWidth,
   TEXT_LOOK,
   type Truncated,
@@ -54,6 +55,12 @@ export const headHeight = (blocks: readonly Block[], w: number): number =>
 
 // 置いたときの高さ: ブロックが全部見える高さ（一番低くて BOX_SIZE の高さ）
 export const placedHeight = (blocks: readonly Block[], w: number): number => Math.max(BOX_SIZE.h, headHeight(blocks, w))
+
+// 大きさ size の箱の、ブロックごとの描いた行（ビューと同じ並べ方。出ないブロックは入れない）
+export function boxShownLines(blocks: readonly Block[], size: Size): ShownLines[] {
+  const { inner, least, maxH } = boxTextArea(size)
+  return blocksLayout(blocks, inner, least, maxH).blocks.map(b => ({ part: b.id, lines: b.lines }))
+}
 
 // 大きさ size の箱の、文字が全部は出ないブロック（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // 高さは今の幅でブロックを全部出す高さ、幅は … で切れた 1 行のブロック（自分の幅を持たない物）を切らずに出す幅
