@@ -31,8 +31,17 @@ export interface Cell {
 
 // 差し込む所: page-type-guide は actions のページのタイプの全文（drawingGuide）、page-type-index は actions の目次のそのタイプ（drawingGuide）、
 // prompt-before / prompt-after は AI に渡す頼みの文の前と後
-export const POINTS = ["page-type-guide", "page-type-index", "prompt-before", "prompt-after"] as const
-export type Point = (typeof POINTS)[number]
+// それぞれ、製品から AI に届けられる所（product）か、比べるときだけの所（eval: 利用者の頼みの文の前後は製品が差し込めない。効き目の上限を測る物）か
+export const POINTS = {
+  "page-type-guide": "product",
+  "page-type-index": "product",
+  "prompt-before": "eval",
+  "prompt-after": "eval",
+} as const
+export type Point = keyof typeof POINTS
+
+// 差し込みが製品から届く所だけか（勝ったストラテジを製品へそのまま移せるか）
+export const productOnly = (injections: readonly Injection[]) => injections.every(i => POINTS[i.point] === "product")
 
 export interface Injection {
   point: Point

@@ -170,7 +170,7 @@ const codex: Program = {
       if (ev.type === "item.completed" && ev.item?.type === "mcp_tool_call") {
         const name = String(ev.item.tool)
         usage.toolCalls[name] = (usage.toolCalls[name] ?? 0) + 1
-        if (name === "actions") usage.actionsIds.push(...(ev.item.arguments?.ids ?? []))
+        if (name === "actions") usage.actionsIds.push(...idsOf(ev.item.arguments))
       }
       if (ev.type === "item.completed" && ev.item?.type === "agent_message") usage.final = head(ev.item.text)
       if (ev.type === "turn.completed") {
@@ -182,6 +182,13 @@ const codex: Program = {
     }
     return usage
   },
+}
+
+// actions に渡した ids（Codex の出力の arguments は、物でも JSON の文字列でも読む）
+function idsOf(args: unknown): string[] {
+  const v = typeof args === "string" ? (JSON.parse(args || "{}") as unknown) : args
+  const ids = (v as { ids?: unknown } | undefined)?.ids
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : []
 }
 
 export const PROGRAMS: Record<string, Program> = { claude, codex }

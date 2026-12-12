@@ -15,7 +15,9 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 
 - 1 回ごとに 1 行が `results/runs.jsonl` に足され、終わると `results/report.md`（比べる表）が書き直される
 - 1 回の持ち時間は 15 分（`EVAL_CELL_TIMEOUT_SEC` で変える）。使用量の上限に当たったら止めて、あとで同じコマンドで続きから回す
-- 描いた図は、試しの常駐の保管庫フォルダ（`.home/`）に、1 回ごとに 1 冊のブックで残る。記録の `book`・`page` がその id
+- 描いた図は、試しの常駐の保管庫フォルダ（`.home/`）に、1 回ごとに 1 冊のブックで残る。記録の `book`・`page` がその id。read_page の答えは `results/pages/` にも残し、`rescore` はそれを読む（ほかのマシンでも数え直せる）
+- 差し込みの中身（指針の文）を直すと、済んだ組の鍵が変わり、回し直しになる
+- 差し替えの指針が actions に載ったかを毎回確かめ、載らなければ止まる
 
 ## 何が起きるか
 
@@ -29,7 +31,8 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 
 | 列 | 意味 | 良い向き |
 |---|---|---|
-| 指針を読んだ | actions で図面のタイプの全文を取った回 / 回数 | - |
+| 全文を取った | actions で図面のタイプの全文（指針はここ）を取った回 / 回数 | - |
+| 差し込み・製品から届く | 差し込みの中身のハッシュと、製品から届く所だけか（× は頼みの文の前後など、比べるときだけの所） | - |
 | overlaps / truncated | read_page の重なり・文字の切れの件数 | 少ない |
 | crossings | 線どうしの交わり | 少ない |
 | crossesBox | 線が自分の端でない箱を横切る | 少ない |
@@ -44,6 +47,7 @@ bun scripts/eval-drawing.ts report               # 記録から比べる表を�
 
 - **モデル・effort を足す**: 回す表の `programs` に `{ "program": "claude", "model": "<モデル>", "effort": "<low|medium|high>" }` を足す。モデルの名前はそのプログラムの `--model`（`-m`）に渡る物
 - **ストラテジを足す**: `strategies/<名前>.ts` に `Strategy` を書く。`inject(cell)` が、回す 1 回（プログラム・モデル・effort・モード・お題）を見て、差し込み `{ point, text }` の並びを返す。モデルやモードで選び分ける見本は `guide-v1-by-model.ts`
+- 図面のタイプの全文と目次の指針は、差し込まない回には空で書く（製品の図面のタイプが指針を持っていても消し、差し込んだ物だけを比べる。製品の指針と比べるには、その文を差し込むストラテジを作る）
 - **差し込む所を足す**: `scripts/eval-drawing/strategy.ts` の `POINTS` と `applyInjections` に足す（今は、ページのタイプの全文・目次・頼みの文の前・後）
 - **指針の版を足す**: `guides/<版>.en.md`（AI に渡す英語）と `guides/<版>.ja.md`（評価のための日本語）を並べて置く
 - **お題を足す**: `subjects/<id>.json`。`set` は `tune`（指針を直すのに使う）か `check`（確かめるだけ。これに合わせて指針を直さない）。作例と重ならない題材にする
