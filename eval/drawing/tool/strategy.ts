@@ -11,8 +11,9 @@ export interface Subject {
   set: "tune" | "check" // tune は指針を直すのに使う。check は確かめるだけに使い、これに合わせて直さない
   title: string
   request: string
-  // 合うページのタイプ（書けば、道具はページを用意せず、AI がページを足す所から任せる。選んだタイプがこの中にあるかを数える）
-  types?: string[]
+  // 合うページのタイプ（書けば、道具はページを用意せず、AI がページを足す所から任せる。選んだタイプがこの中にあるかを数える）。
+  // item を添えた物は、そのタイプのページにその種類の物が置かれていて合う（データセットはデータセットのフォルダにしか置けないので、数は図面のデータの図形で見せる）
+  types?: (string | { type: string; item: string })[]
   keys: {
     words: string[] // 図のどこかに出るべき言葉
     lines: [string, string][] // この言葉を持つ形から、この言葉を持つ形への線

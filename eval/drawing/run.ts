@@ -389,7 +389,8 @@ async function view(rebuild: boolean) {
 
 // 記録から比べる表を書く: プログラム・モデル・effort・ストラテジ・お題の組（tune / check）ごとに、平均と最悪
 export function report() {
-  const rows = readRows().filter(x => x.score)
+  // 途中で終わった回（使用量の上限など）は数えない
+  const rows = readRows().filter(x => x.score && x.status === "done")
   const groups = new Map<string, Row[]>()
   for (const x of rows) {
     const k = [x.program, x.model, x.effort ?? "", x.mode, x.strategy, x.injections, x.productOnly ?? "", x.set].join(
@@ -453,7 +454,7 @@ export function report() {
       ].join(" | ")} |`,
     )
   }
-  const failed = readRows().filter(x => !x.score)
+  const failed = readRows().filter(x => !x.score || x.status !== "done")
   if (failed.length > 0) {
     lines.push("", "## 数えられなかった回", "")
     for (const x of failed) lines.push(`- ${x.at} ${x.key}: ${x.status} ${x.error ?? ""}`)
