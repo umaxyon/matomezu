@@ -287,6 +287,21 @@ test("紙のページは語の途中で折り返した所（brokenWords）も答
   expect(one.brokenWords).toEqual([{ id: "b", part: "caption", before: "保", after: "存" }])
 })
 
+test("スライドのページは、拡大率を持つ形の語の途中の折り返しを、中身を描く大きさで答える", () => {
+  const art = {
+    id: "a",
+    item: "@matomezu/art:shape-person",
+    x: 0,
+    y: 0,
+    w: 298,
+    scale: 2,
+    props: { caption: "人（画面：React・ブラウザ）" },
+  }
+  const page = withSlide(testPage(SLIDE, "s", { title: "s" }), [art])
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
+  expect(look.brokenWords).toEqual([{ id: "a", part: "caption", before: "ブラ", after: "ウザ" }])
+})
+
 test("紙のページは重なった物（overlaps）も答え、物を指したとき（within）は、その物か、その物にかぶる物の組だけを残す。重なりの無いページは空の並び", () => {
   const SHAPE = "@matomezu/shape:shape-rounded"
   const shape = (id: string, x: number) => ({ id, item: SHAPE, x, y: 100, w: 80, h: 40, props: {} })
