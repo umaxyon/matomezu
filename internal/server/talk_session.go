@@ -49,7 +49,7 @@ func joinedText(workroom string) string {
 
 // joinedTextHeld は、受け入れ済みの参加者 s に参加を伝える英語の文（ワークルームの名前は rooms から引く）。
 // ワークルームに入っていれば、その作業机（ワーカーブック）の文と、ワークルーム自身のワーカーブックの中身などを続ける（エンジンが答えなければ続けない）。
-// limit は、AI のプログラムが名乗った、この文の全体の字数の上限（0 は上限なし）。続ける中身を、収まるよう長い物から落とす。h.mu を持って呼ぶ
+// limit は、AI のプログラムが名乗った、この文の全体の字数の上限（0 は上限なし）。続ける中身を、収まるよう一覧から、足りなければ長いページの中身から落とす。h.mu を持って呼ぶ
 func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit int) string {
 	text := joinedText(roomName(rooms, s.Workroom))
 	if d, ok := h.myWorkdeskHeld(s.Workroom); ok && d.ForAI != "" {
