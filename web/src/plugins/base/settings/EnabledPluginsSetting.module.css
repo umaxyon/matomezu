@@ -52,3 +52,30 @@
   padding-top: 12px;
   border-top: 1px solid var(--skin-border);
 }
+
+/* プラグインの行の、インストール元の札（版の右。npm は代表色、ほかは目立たない色） */
+.originTag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: var(--skin-surface-muted);
+  color: var(--skin-text-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.originTag[data-origin="npm"] {
+  background: var(--skin-accent-subtle);
+  color: var(--skin-accent);
+}
+
+/* 札の右の (?)（押すと、どこから入れたかの文を出す） */
+.originHelp {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

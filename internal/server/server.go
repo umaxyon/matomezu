@@ -149,6 +149,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // user は設定の持ち主（利用者は 1 人）
@@ -437,7 +438,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if settings == nil {
 		settings = json.RawMessage("null")
 	}
-	type plugin struct {
+	type screenPlugin struct {
 		ID          string `json:"id"`
 		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
 		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
@@ -446,11 +447,13 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		CSS         string `json:"css,omitempty"`
 		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
 		Disabled bool `json:"disabled,omitempty"`
+		// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
+		Origin *plugin.Origin `json:"origin,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
-	plugins := make([]plugin, len(files))
+	plugins := make([]screenPlugin, len(files))
 	for i, p := range files {
-		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled}
+		plugins[i] = screenPlugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled, Origin: p.Origin}
 		if p.UI != nil {
 			plugins[i].UI = fmt.Sprintf("api/plugins/%s/ui.js?v=%d", url.PathEscape(p.ID), v)
 		}

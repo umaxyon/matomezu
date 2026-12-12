@@ -199,8 +199,8 @@ export function serverRequests(
     },
     stagePlugin: async source => {
       const res =
-        "path" in source
-          ? await sendWrite("api/screen-plugins/stage-path", { path: source.path })
+        "text" in source
+          ? await sendWrite("api/screen-plugins/stage-source", { text: source.text })
           : await sendWriteBody("api/screen-plugins/stage-zip", "application/octet-stream", source.zip)
       if (!res?.ok) fail("E441", { status: res ? `${res.status}` : "no answer" })
       const answer = STAGE_ANSWER.parse(await res.json())
