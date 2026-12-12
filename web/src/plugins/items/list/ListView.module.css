@@ -241,7 +241,6 @@
 .ghost {
   position: fixed;
   z-index: 40;
-  color-scheme: light dark;
   transform-origin: 0 0;
   opacity: 0.9;
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));

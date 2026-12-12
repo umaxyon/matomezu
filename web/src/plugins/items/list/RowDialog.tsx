@@ -1,6 +1,6 @@
 // 行のダイアログ: 追加と編集で同じ並び（キャプション・区切り線・本文。キャプションと本文の名前の右に、左・中央・右の寄せ）。テーマと色はリストに従うので持たない。
 // キャプション・区切り線・本文は base の文字の領域の入力Formのコンポーネント（CaptionField・DividerField・BodyField）。
-// 追加はリストの最後に行を足し（row-add）、編集は行の項目を書き換える（row-update。書いた値は確定の前から行に重ねて見せる。ダイアログの下書き）。チェックはダイアログでは変えない（行の印を押して入れ切りする）
+// 追加はリストの最後（before があればその行の前）に行を足し（row-add）、編集は行の項目を書き換える（row-update。書いた値は確定の前から行に重ねて見せる。ダイアログの下書き）。チェックはダイアログでは変えない（行の印を押して入れ切りする）
 // 編集だけに「行を削除」があり、押すと確かめずに行を消して閉じる（row-remove）
 
 import { useCallback, useEffect, useId, useState } from "react"
@@ -31,12 +31,19 @@ type Text = Omit<RowProps, "checked">
 
 const EMPTY: Text = { caption: "", rule: true, body: "", captionAlign: "left", bodyAlign: "left" }
 
-export function AddRowDialog({ args, onClose }: DialogProps<{ page: string; list: string }>) {
+export function AddRowDialog({ args, onClose }: DialogProps<{ page: string; list: string; before?: string }>) {
   const outermost = useOutermostOf()
   const perform = usePerform()
   const add = (props: Text) => {
     if (outermost === NO_OUTERMOST) return
-    if (perform(ROW_ADD.id, { list: args.list, props }, { page: args.page }).ok) onClose()
+    if (
+      perform(
+        ROW_ADD.id,
+        { list: args.list, props, ...(args.before ? { before: args.before } : {}) },
+        { page: args.page },
+      ).ok
+    )
+      onClose()
   }
   return (
     <RowDialog

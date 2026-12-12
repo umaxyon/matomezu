@@ -55,6 +55,7 @@ export function Ghost(p: {
       style={
         {
           ...vars,
+          colorScheme: look.scheme,
           left: p.x - look.grab.x,
           top: p.y - look.grab.y,
           width: look.w,

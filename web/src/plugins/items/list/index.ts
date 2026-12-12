@@ -3,6 +3,7 @@ import { defineBuiltin } from "../../../plugin-api/builtin"
 import { ROW_ADD, ROW_CHECK, ROW_LINES, ROW_MOVE, ROW_REMOVE, ROW_UPDATE } from "./actions"
 import {
   LIST_ADD_ROW,
+  LIST_ADD_ROW_BELOW,
   LIST_CHECK,
   LIST_DELETE_ROW,
   LIST_DELETE_ROWS,
@@ -20,6 +21,7 @@ export const LIST_PLUGIN = defineBuiltin(
     actions: [ROW_ADD, ROW_UPDATE, ROW_REMOVE, ROW_CHECK, ROW_LINES, ROW_MOVE],
     commands: [
       LIST_ADD_ROW,
+      LIST_ADD_ROW_BELOW,
       LIST_EDIT_ROW,
       LIST_DELETE_ROW,
       LIST_DELETE_ROWS,
@@ -48,6 +50,7 @@ declare module "../../../core/catalog" {
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface CommandTable {
     "@matomezu/list:list-add-row": typeof LIST_ADD_ROW
+    "@matomezu/list:list-add-row-below": typeof LIST_ADD_ROW_BELOW
     "@matomezu/list:list-edit-row": typeof LIST_EDIT_ROW
     "@matomezu/list:list-delete-row": typeof LIST_DELETE_ROW
     "@matomezu/list:list-delete-rows": typeof LIST_DELETE_ROWS

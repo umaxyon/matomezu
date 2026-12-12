@@ -49,6 +49,7 @@ test("図面は印でシェイプを選び、組み上がった並びは、印�
     "@matomezu/list:shape-list",
     "@matomezu/data:shape-data",
     "@matomezu/box:shape-notice",
+    "@matomezu/box:shape-heading",
     "@matomezu/shape:shape-rounded",
     "@matomezu/shape:shape-diamond",
     "@matomezu/shape:shape-parallelogram",
