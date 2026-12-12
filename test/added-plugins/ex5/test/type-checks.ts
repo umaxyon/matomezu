@@ -1,4 +1,4 @@
-// 型が誤りにする場面（tsc -p でこのプロジェクトを確かめる。@ts-expect-error の行が誤りにならなければ、確かめが落ちる）
+// Cases that the types reject (check this project with `tsc -p`; if a `@ts-expect-error` line is not an error, the check fails)
 import { z } from "matomezu"
 import { kit } from "../kit"
 
@@ -12,7 +12,7 @@ kit.defineShape({
   props: z.strictObject({ look: z.string().optional() }),
   size: { w: 10, h: 10 },
   tokens: [],
-  // @ts-expect-error 個別のテーマの項目は props にある名前だけ
+  // @ts-expect-error a per-shape theme setting must be a name that exists in props
   themeProp: "theme",
 })
 
@@ -26,6 +26,6 @@ kit.defineShape({
   props: z.strictObject({}),
   size: { w: 10, h: 10 },
   tokens: [],
-  // @ts-expect-error ex6-spec を読まないプロジェクトには、ex6-spec が拡張ポイントに書き足した "ex6:weight" は無い
+  // @ts-expect-error a project that does not read ex6-spec has no "ex6:weight", which ex6-spec adds to the extension point
   "ex6:weight": () => 1,
 })

@@ -1,4 +1,4 @@
-// ex10 の見た目を結ぶ: ステージの上の行に置いてほしいタブ
+// Binds the ex10 UI: the tabs to place in the row above the stage
 import { definePluginUi, defineWidget } from "matomezu/ui"
 import { EX10 } from "."
 import { kit } from "./kit"

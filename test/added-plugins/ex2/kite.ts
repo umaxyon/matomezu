@@ -1,6 +1,6 @@
-// 凧のシェイプ: 絵（SVG の部品と塗り分け）を base の部品 defineArt に渡して作る。ケイパビリティ @matomezu/base:art を持つので、
-// それを印で選ぶ図面に置け、シェイプパネルではビルトインの絵の後ろに並ぶ（フローチャートは id で選ぶので置けない）。
-// 色は、部品が名指す base のシェイプのテーマキー（borrowedTokens）で、ビルトインの絵と同じに塗られる
+// Kite shape: built by passing the art (SVG parts and fills) to the base helper defineArt. It has the capability @matomezu/base:art, so
+// it can be placed on a drawing that selects it by that mark, and in the shape panel it is listed after the built-in art (a flowchart selects by id, so it cannot be placed there).
+// Colors use the theme keys of base shapes named by the helper (borrowedTokens), so it is painted like the built-in art
 import { defineArt } from "matomezu"
 import { kit } from "./kit"
 

@@ -1,10 +1,10 @@
-// ex12 の見た目を結ぶ: スクリーンアレンジメントとスクリーンを描くウィジェットは、その定義の id と同じ名前のスロットに置ける（自分の定義なので、place を書かなくてもそこに置かれる）
+// Binds the ex12 UI: widgets that draw a screen arrangement or a screen can be placed in the slot named after the definition's id (it is the plugin's own definition, so it is placed there without writing place)
 import { definePluginUi, defineWidget } from "matomezu/ui"
 import { EX12, EX12_PANEL, EX12_STACK } from "."
 import { kit } from "./kit"
 import { Ex12Panel, Ex12Stack, Ex12Switch } from "./views"
 
-// 縦に並べるスクリーンアレンジメントを描く。スクリーンを置くので、スクリーンの定義ごとのスロットを開ける（screens）
+// Draws the screen arrangement that stacks vertically. It places screens, so it opens a slot per screen definition (screens)
 export const EX12_STACK_VIEW = defineWidget({
   id: kit.name("stack-view"),
   slots: [EX12_STACK.id],

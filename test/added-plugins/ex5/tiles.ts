@@ -1,5 +1,5 @@
-// ex5 の形「タイル」: 色の札（tiles）を並べる入れ物。文字は持たない（captionProp なし）。
-// 項目に自分の意味の theme（札の色合い）と caption（札の並びの名前。編集はしない）を持ち、中身のフィールドは children でなく tiles
+// The ex5 shape "tile": a container that lays out colored cards (`tiles`). It has no text (no `captionProp`).
+// Its props have its own `theme` (color tone of the cards) and `caption` (name of the card row; not edited); the content field is `tiles`, not `children`
 
 import { findPage, NO_PAGE, z } from "matomezu"
 import { kit } from "./kit"
@@ -11,22 +11,22 @@ export const TILES = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "tiles",
-  capabilities: ["resizable", kit.name("stackable")], // 自分で足したケイパビリティ（index.ts の CapabilityTable）
+  capabilities: ["resizable", kit.name("stackable")], // a capability added by this plugin (`CapabilityTable` in index.ts)
   toolbox: true,
   props: z.strictObject({
-    theme: z.enum(["warm", "cool"]).default("warm"), // 札の色合い（個別のテーマではないので themeProp は書かない）
+    theme: z.enum(["warm", "cool"]).default("warm"), // color tone of the cards (not a per-shape theme, so `themeProp` is not written)
     caption: z.string().default(""),
   }),
   content: { tiles: z.array(z.strictObject({ id: z.string().min(1), color: z.string() })) },
   size: TILES_SIZE,
   min: { w: 80, h: 48 },
-  tokens: [], // テーマキーはプラグインが持つ（index.ts。いくつものアイテムで共に使う形の見本）
+  tokens: [], // the theme keys belong to the plugin (index.ts; an example shared by several items)
 })
 
-// タイルのテーマキー（プラグインが持つ。id は kit.name で長い形に書く）
+// Theme keys of the tile (owned by the plugin; ids are written in the long form with `kit.name`)
 export const TILES_TOKENS = [{ id: kit.name("tiles-fill"), fallback: "fill" }] as const
 
-// タイルに札を 1 枚足す
+// Adds one card to a tile
 export const TILE_ADD = kit.defineAction({
   id: "tile-add",
   attach: { items: [kit.name("tiles")] },
@@ -45,8 +45,8 @@ export const TILE_ADD = kit.defineAction({
   },
 })
 
-// 札の数の上限（自分の認可ステップの見本）: 1 ページの札が TILE_LIMIT 枚になったら、そのページに札を足すことを止める。
-// 行う前に止めるのは自分のアクションだけ。行った後は、どのアクションでも上限を超えたら止める
+// Limit on the number of cards (an example of its own permission step): when a page has `TILE_LIMIT` cards, adding cards to that page is refused.
+// Before an action runs, only this plugin's own action is stopped. After it runs, any action that pushes the page over the limit is stopped
 const TILE_LIMIT = 6
 type TilesPage = { id: string; items?: readonly { tiles?: readonly unknown[] }[] }
 const tilesOn = (page: TilesPage | undefined) => (page?.items ?? []).reduce((n, i) => n + (i.tiles?.length ?? 0), 0)
@@ -56,7 +56,7 @@ export const TILE_LIMIT_PERMISSION = kit.definePermission({
   title: "tileLimit",
   aiDescription: `a page can hold at most ${TILE_LIMIT} tiles; make a new page for more`,
   denies: q => q.kind === "page" && q.action.id === TILE_ADD.id && tilesOn(q.page as TilesPage) >= TILE_LIMIT,
-  // 札を足すほかのアクションも、行った後の変化で止める（変わったページの札が上限を超えたら守っていない）
+  // Other actions that add cards are also stopped by the change they make (a changed page whose cards exceed the limit does not keep the rule)
   keeps: c => {
     if (c.kind !== "folder" || !c.after) return true
     const after = c.after
@@ -67,7 +67,7 @@ export const TILE_LIMIT_PERMISSION = kit.definePermission({
   },
 })
 
-// 仕分けの道具（自分の道具の見本。ドラッグで紙をずらさず、置く道具でもない）と、ビルトインの選択とハンドに挟んだ棚の道具の組
+// The sort tool (an example of its own tool; it neither moves paper by dragging nor places anything), and the shelf tool set that puts it between the built-in select and hand tools
 export const SORT_TOOL = kit.defineTool({ id: "sort", title: "sortTool" })
 export const SHELF_TOOLS = kit.defineToolSet({
   id: "shelf-tools",
@@ -75,7 +75,7 @@ export const SHELF_TOOLS = kit.defineToolSet({
   places: "@matomezu/base:select",
 })
 
-// 棚の図: タイルとビルトインの箱を置くタイプ
+// Shelf diagram: a page type that places tiles and the built-in box
 export const SHELF = kit.definePageType({
   id: "shelf",
   version: 1,

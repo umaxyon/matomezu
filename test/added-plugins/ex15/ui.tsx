@@ -1,4 +1,4 @@
-// ex15 の見た目: たなのスクリーンを描くウィジェット。フォルダの直下のエントリを並べ、フォルダ・ブック・バインダの行を押すと中へ入る
+// ex15 UI: widget that draws the shelf screen. It lists the entries right under a folder, and pressing a folder, book or binder row goes into it
 import {
   definePluginUi,
   defineWidget,
@@ -19,7 +19,7 @@ function ShelfScreenView() {
   const resetFolded = useResetPluginState(kit, SHELF_FOLDED)
   const folder = usePluginState(kit, SHELF_FOLDER)
   const setFolder = useSetPluginState(kit, SHELF_FOLDER)
-  // 読む: このフォルダの直下のエントリ（並びの順。フォルダが無ければ NO_FOLDER）
+  // Read: the entries right under this folder (in order; `NO_FOLDER` if there is no folder)
   const found = useFolderEntries(folder)
   const entries = found === NO_FOLDER ? [] : found
   return (
@@ -28,7 +28,7 @@ function ShelfScreenView() {
       <button type="button" onClick={() => (folded ? resetFolded() : setFolded(true))}>
         {t(folded ? "unfold" : "fold")}
       </button>
-      {/* たたんでも描いたまま隠す（スクリーンの定義の shownLibraryAppearances が、見せていないと答える） */}
+      {/* Even when folded it stays drawn and is hidden (`shownLibraryAppearances` of the screen definition answers that it is not shown) */}
       <ul hidden={folded}>
         {entries.map(e => (
           <li key={e.id}>

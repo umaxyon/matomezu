@@ -1,4 +1,4 @@
-// ex4（2 つ目のつなぐもの）で、追加プラグインのつなぐものが、ビルトインの線と並んで描かれ・薄くする求めが効き・端が消えれば消え・線を外しても組めることを確かめる（ツールボックスに出せないことは type-checks.ts）。
+// Checks with ex4 (second connector) that the connector of an added plugin is drawn alongside the built-in line, that its dimming request takes effect, that it disappears when an end disappears, and that assembly still works without the line (that it cannot go in the toolbox is checked in type-checks.ts).
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
@@ -25,7 +25,7 @@ const make = (ex4 = EX4_UI) => {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is none, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -41,7 +41,7 @@ interface Page {
   items?: { id: string; item: string; from?: string; to?: string }[]
 }
 
-// 関係図を作って開き、箱を 3 つ置く（a と b を関係線で、b と c をビルトインの線で結ぶ）
+// Create and open a map and place three boxes (a and b joined by a relation line, b and c by a built-in line)
 const map = (ex4 = EX4_UI) => {
   const instance = make(ex4)
   act(() => {
@@ -75,7 +75,7 @@ const map = (ex4 = EX4_UI) => {
   return { instance, on, page, a, b, c, el }
 }
 
-test("関係線とビルトインの線を同じページに引き、どちらも描く", () => {
+test("draw a relation line and a built-in line on the same page, and render both", () => {
   const { page, a } = map()
   expect(page().items!.map(i => i.item)).toEqual([
     "@matomezu/box:shape-box",
@@ -85,23 +85,23 @@ test("関係線とビルトインの線を同じページに引き、どちら�
     "@matomezu/line:connector-line",
   ])
   expect(document.querySelectorAll("[data-ex4-relation]")).toHaveLength(1)
-  // E2: 形にはどちらのつなぐものの〇も重ねる（関係線の〇はいつも出す）
+  // A shape gets the circle marks of both connectors (the relation line mark is always shown)
   expect(document.querySelector(`[data-ex4-port="${a}"]`)).not.toBeNull()
 })
 
-test("関係線のビューが薄くするよう求めた形は薄くなる（外側のつなぐものの ShapeMarks も効く）", () => {
+test("a shape that the relation line view asked to dim is dimmed (ShapeMarks of the outer connector also take effect)", () => {
   const { a, c, el } = map()
   fireEvent.pointerEnter(el(a))
-  expect(el(a).querySelector("[data-port]")).not.toBeNull() // 乗せたことは線の〇で分かる
-  // a に乗せると、関係線は a と b のほかを薄くするよう求める。内側のビルトインのラインビューが何も求めないので、c は薄くならない
+  expect(el(a).querySelector("[data-port]")).not.toBeNull() // hovering shows in the line circle mark
+  // Hovering a makes the relation line ask to dim everything except a and b. The inner built-in line view asks for nothing, so c is not dimmed
   expect(el(c).getAttribute("data-look")).toBe("faded")
 })
 
-test("〇は形の様子から選んだ分（関係線の端か）が変わったときだけ描き直す（ポインタを乗せる形が変わっても描き直さない）", () => {
-  // 形ごとの、〇と同じ分（関係線の端か）を選んで読む物を描いた回数
+test("the circle mark redraws only when the part selected from the shape state (whether it is a relation line end) changes (not when the hovered shape changes)", () => {
+  // Number of times each shape drew the thing that selects and reads the same part as the mark (whether it is a relation line end)
   const drawn = new Map<string, number>()
   const Port = EX4_UI.ui.connectors["ex4:relation"].overlay
-  if (!Port) throw new Error("関係線の〇が無い")
+  if (!Port) throw new Error("no circle mark for the relation line")
   const Counted = ({ id }: { id: string }) => {
     useShapeScene(
       scene =>
@@ -125,7 +125,7 @@ test("〇は形の様子から選んだ分（関係線の端か）が変わっ�
     fireEvent.pointerEnter(el(c))
   })
   expect([...drawn]).toEqual([])
-  // b と c を関係線で結ぶと、端になった c の〇だけを描き直す
+  // Joining b and c with a relation line redraws only the mark of c, which became an end
   act(() => {
     expect(instance.actions.perform("ex4:relate", { from: b, to: c }, { page: page().id })).toMatchObject({ ok: true })
   })
@@ -133,7 +133,7 @@ test("〇は形の様子から選んだ分（関係線の端か）が変わっ�
   expect(el(c).querySelector("[data-ex4-related]")).not.toBeNull()
 })
 
-test("端の形を消すと、端の無くなった関係線も消える（つなぐものが tidy を書かなくても）", () => {
+test("deleting an end shape also deletes the relation line that lost its end (even if the connector does not write tidy)", () => {
   const { instance, page, a } = map()
   act(() => {
     expect(instance.actions.perform("@matomezu/paper:item-remove", { items: [a] }, { page: page().id })).toMatchObject({
@@ -143,12 +143,12 @@ test("端の形を消すと、端の無くなった関係線も消える（つ�
   expect(page().items!.filter(i => i.item === "ex4:relation")).toEqual([])
 })
 
-test("ビルトインの線（と線を選ぶ図面・フローチャート）を外しても、既定の UI マッピングで組める", () => {
+test("assembly works with the default UI mapping even when the built-in line (and the drawing and flowchart that select it) is removed", () => {
   const plugins = BUILTIN_UI.filter(
     ui => !["@matomezu/line", "@matomezu/drawing", "@matomezu/flowchart"].includes(ui.id),
   )
   const instance = createMatomezu({ plugins, controlCenter: BUILTIN_CONTROL_CENTER, partial: true })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is none, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   expect(() =>

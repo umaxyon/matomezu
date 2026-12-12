@@ -15,7 +15,7 @@ import EX3_UI from "../ui"
 
 afterEach(cleanup)
 
-// ex3 だけでも組める（ほかの見本が無くても動く）
+// Can be assembled with ex3 alone (works without the other examples)
 const make = () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
@@ -23,7 +23,7 @@ const make = () => {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is none, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -46,7 +46,7 @@ const board = (instance: ReturnType<typeof make>) => {
   return { on: { book }, page }
 }
 
-test("ボードは自分の紙（正方形）で始まり、星とビルトインのリストを置いて線でつなぎ、方眼の設定を変えられる", () => {
+test("a board starts with its own paper (square), a star and a built-in list can be placed and connected with a line, and the grid setting can be changed", () => {
   const instance = make()
   const { on, page } = board(instance)
   expect(page().paper).toBe("ex3:square")
@@ -83,7 +83,7 @@ test("ボードは自分の紙（正方形）で始まり、星とビルトイ�
   expect(document.querySelector("[data-ex3-star]")?.getAttribute("data-ex3-star")).toBe("6")
 })
 
-test("既定のテーマはミントで、置いてほしいと書いたボタンで、開いているブックのページをミントにする", () => {
+test("the default theme is mint, and the button that asked to be placed applies mint to the page of the open book", () => {
   const instance = make()
   act(() => {
     createBookIn(instance, "s1", { title: "図面", page: { type: "@matomezu/drawing:drawing" } })
@@ -95,7 +95,7 @@ test("既定のテーマはミントで、置いてほしいと書いたボタ�
   })
 })
 
-test("持ち込んだスキンを、利用者の設定で選べる", () => {
+test("the user can choose the brought-in skin in settings", () => {
   const instance = make()
   act(() => {
     const values = { "@matomezu/base:skin": "ex3:night" }

@@ -1,4 +1,4 @@
-// ex3 の文言
+// Texts of ex3
 import { defineMessages } from "matomezu"
 
 export const EX3_MESSAGES = defineMessages({

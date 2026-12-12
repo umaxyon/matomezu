@@ -1,4 +1,4 @@
-// ex9: アクションの対象の種類（対象の定義）を足す追加プラグイン。自分のレコード（カード）を、アクションが 1 件ずつ作る・直す・消す。番号は常駐が振る
+// ex9: an added plugin that adds a subject (subject definition) for actions. Actions create, edit and remove its own records (cards) one at a time. The host assigns the numbers
 import { definePlugin } from "matomezu"
 import {
   CARD,
