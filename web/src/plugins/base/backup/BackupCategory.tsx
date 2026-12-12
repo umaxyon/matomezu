@@ -105,7 +105,7 @@ function Backups({
   const kindOf = (kind: string): string =>
     ({
       daily: t("Daily"),
-      manual: t("Taken now"),
+      manual: t("Manual"),
       "before-form": t("Before the data format changed"),
       "before-restore": t("Before a restore"),
       "before-delete": t("Before a deletion"),

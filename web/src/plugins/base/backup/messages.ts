@@ -28,7 +28,7 @@ export const BACKUP_MESSAGES = defineMessages({
   Size: { en: "Size", ja: "大きさ" },
   "No backups yet": { en: "No backups yet", ja: "バックアップはまだありません" },
   Daily: { en: "Daily", ja: "毎日" },
-  "Taken now": { en: "Taken now", ja: "今すぐ取る" },
+  Manual: { en: "Manual", ja: "手動" },
   "Before the data format changed": { en: "Before the data format changed", ja: "データの形が変わる前" },
   "Before a restore": { en: "Before a restore", ja: "リストアする前" },
   "Before a deletion": { en: "Before a deletion", ja: "消す前" },
