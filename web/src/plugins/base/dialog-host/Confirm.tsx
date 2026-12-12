@@ -132,6 +132,7 @@ export function ModalForm({
   ok,
   cancel,
   ready,
+  danger = false,
   onOk,
   onCancel,
   width,
@@ -141,6 +142,7 @@ export function ModalForm({
   ok?: string // 決める（ボタンの名前）。無ければ決めるボタンを出さない（中身のボタンで進める）
   cancel: string // やめる（ボタンの名前）
   ready?: boolean
+  danger?: boolean // 決めるのが、消すなど取り消せない操作（決めるボタンを危ない色にする）
   onOk?: () => void
   onCancel: () => void
   width?: number // 枠の幅（無ければ小さな枠の幅。画面より広ければ画面に収める）
@@ -177,7 +179,13 @@ export function ModalForm({
         {cancel}
       </button>
       {ok !== undefined && (
-        <button type="button" className={styles.submit} disabled={!ready} onClick={onOk}>
+        <button
+          type="button"
+          className={styles.submit}
+          data-danger={danger || undefined}
+          disabled={!ready}
+          onClick={onOk}
+        >
           {ok}
         </button>
       )}

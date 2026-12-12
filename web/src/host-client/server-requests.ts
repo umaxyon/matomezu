@@ -12,6 +12,7 @@ import { browserNet, type Net } from "./net"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import {
+  ARCHIVE_PREVIEW_ANSWER,
   ASSET_PAGES_ANSWER,
   ASSET_PUT,
   BACKUP_CONFIGURED,
@@ -20,6 +21,7 @@ import {
   BrowserCodeSchema,
   BrowsersInUseSchema,
   IF_UNINSTALLED_ANSWER,
+  IMPORT_ARCHIVE_ANSWER,
   MESSAGE_ANSWER,
   MOVED_IF_OFF_ANSWER,
   movedOf,
@@ -123,6 +125,36 @@ export function serverRequests(
       const res = await post("api/backup/restore", { name })
       if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
       return BACKUP_RESTORING.parse(await res.json())
+    },
+    exportArchive: async (subject, id) => {
+      const query = new URLSearchParams({ subject, id })
+      const res = await net.fetch(`api/archive?${query}`).catch(() => null)
+      if (!res?.ok) fail("E446", { status: res ? `${res.status}` : "no answer" })
+      return await res.blob()
+    },
+    previewArchive: async (file, edits) => {
+      const query = new URLSearchParams({ edits: JSON.stringify(edits) })
+      const res = await net
+        .fetch(`api/archive/preview?${query}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        })
+        .catch(() => null)
+      if (!res?.ok) fail("E447", { status: res ? `${res.status}` : "no answer" })
+      return ARCHIVE_PREVIEW_ANSWER.parse(await res.json())
+    },
+    importArchive: async (file, edits, replace) => {
+      const query = new URLSearchParams({ edits: JSON.stringify(edits), replace: replace ? "1" : "0" })
+      const res = await net
+        .fetch(`api/archive/import?${query}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        })
+        .catch(() => null)
+      if (!res?.ok) fail("E448", { status: res ? `${res.status}` : "no answer" })
+      return IMPORT_ARCHIVE_ANSWER.parse(await res.json())
     },
     askHosts: async request => {
       const { kind, ...body } = request

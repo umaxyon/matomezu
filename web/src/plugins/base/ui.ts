@@ -18,6 +18,9 @@ export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpe
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
 import { BACKUP_CATEGORY } from "./backup/ui"
+
+export { useTakeBackup } from "./backup/ui"
+
 import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -135,6 +138,16 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
+export {
+  type ArchivePreview,
+  type ArchivePreviewAnswer,
+  type ImportArchiveAnswer,
+  unfixable,
+  useCanImportArchive,
+  useExportArchive,
+  useImportArchive,
+  usePreviewArchive,
+} from "./archive/ui"
 export { AddArtDialog, artIcon, artUiOf, artView, FigureCaption } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
@@ -187,6 +200,7 @@ export {
   NO_CHOICE,
   NO_COLOR,
   NOT_A_NUMBER,
+  Note,
   Notice,
   NumberInput,
   Problem,
@@ -365,7 +379,6 @@ export {
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
 export { useStartTour } from "./tour-run/ui"
-
 export {
   defineWideSearchMode,
   useWideSearch,

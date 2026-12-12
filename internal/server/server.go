@@ -245,6 +245,9 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
 	o.backupRoutes(mux)
+	mux.Handle("GET /api/archive", o.screen(o.exportArchive))
+	mux.Handle("POST /api/archive/preview", o.screen(o.previewArchiveRequest, octetStream))
+	mux.Handle("POST /api/archive/import", o.screen(o.importArchiveRequest, octetStream))
 	mux.Handle("POST /api/screen/port", o.screen(func(w http.ResponseWriter, _ *http.Request) {
 		if err := o.Hub.RepickScreenPort(); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
