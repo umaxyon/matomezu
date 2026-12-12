@@ -56,6 +56,7 @@ import {
   sentToRooms,
   unexpiredOf,
 } from "./annotations"
+import { archiveScopeOf } from "./archive"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
@@ -627,6 +628,11 @@ const UI_EXPORTS = uiExports()
   folders,
   id,
 ) => purgedRowsOf(assembled, pages, folders, id)
+
+// 種類 subject の id のレコードのアーカイブの範囲（core/archive.ts の archiveScope。フォルダの行の全部 folders から。レコードは常駐から引く）。元のレコードが無ければ none
+;(
+  globalThis as { matomezuArchiveScope?: (folders: string, subject: string, id: string) => string }
+).matomezuArchiveScope = (folders, subject, id) => archiveScopeOf(assembled, folders, subject, id)
 
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>
