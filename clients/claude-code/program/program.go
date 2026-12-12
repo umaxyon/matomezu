@@ -26,6 +26,10 @@ const (
 // 超えると先頭の 2,000 字しか AI に届かない。フックが同じ値に足す文（待つアノテーションなど）の分を空けて、9,000 字にする。MCP の呼び出しの返事に添える知らせも同じ値で収める
 const JoinedMax = 9000
 
+// PartWatchesExe は、Claude Code の部品が MCP の本体の入れ替わりを自分で見るか（真: プラグインの印に本体の印も入り、話しかけのフックが比べる。
+// 読み直せば MCP も新しい本体で立て直し、読み直せないときは起動し直しが要ると常駐に知らせる。だから MCP は入れ替わりを添えない）
+const PartWatchesExe = true
+
 // Claude Desktop の Code タブは CLI を非対話で立て、プラグインの monitor を起動しない。そこではプラグインの mod（hooks/register.ts）が
 // matomezu claude-code watch --via mod を立て、出た 1 行ごとに $.prompt.submit でターンを始める。EntrypointEnv は Claude Code の起動のされ方の環境変数
 const (
