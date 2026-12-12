@@ -688,6 +688,7 @@ export type {
   Ports,
   SlideScale,
   Stretch,
+  TangleScore,
 } from "./place"
 export {
   adaptPage,
@@ -739,6 +740,7 @@ export {
   pageArea,
   paperSize,
   passes,
+  pickLeastTangled,
   placeChild,
   placedAt,
   placedItemsShapes,
@@ -778,6 +780,7 @@ export {
   slideTooSmall,
   startPropsOf,
   stretchOf,
+  tangleScore,
   tidyPage,
   toData,
   tooClose,
