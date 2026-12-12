@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +41,7 @@ func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
 // downgrade でなければ、入っている物より古い版は断る
 func (o Options) installPlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Source    InstallSource `json:"source"`
+		Source    plugin.Source `json:"source"`
 		Downgrade bool          `json:"downgrade"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Source.Kind == "" {
@@ -155,11 +156,11 @@ func stagedAnswer(w http.ResponseWriter, what string, s *StagedPlugin, err error
 }
 
 // stageSource は、画面の口: インストール元を、インストールする前に読む（インストールの 1 段目）。
-// text は利用者が欄に打った物（このマシンの場所・npm の名前・URL）、source は種類の付いた名指し（どちらか 1 つ）
+// text は利用者が入力Formに打った物（このマシンの場所・npm の名前・URL）、source は種類の付いた名指し（どちらか 1 つ）
 func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Text   string         `json:"text"`
-		Source *InstallSource `json:"source"`
+		Source *plugin.Source `json:"source"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || (strings.TrimSpace(req.Text) == "") == (req.Source == nil) {
 		http.Error(w, "the body must be {\"text\"} or {\"source\"}", http.StatusBadRequest)

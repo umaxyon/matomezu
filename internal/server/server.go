@@ -9,7 +9,7 @@
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
 //	GET  /api/plugins/{id}/files/{path...}  追加プラグイン id のフォルダの files/ の中のファイル（plugin_files.go。無効の物は配らない）   … 画面から
-//	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の InstallSource）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
+//	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
 //	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
@@ -25,8 +25,8 @@
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
-//	POST /api/screen-plugins/stage-source {"text"} か {"source"} インストール元（text は欄に打った物: このマシンの場所〈WSL の常駐なら Windows の形も〉・npm の名前・URL。
-//	                      source は InstallSource）を、インストールする前に読む（plugin_stage.go）。
+//	POST /api/screen-plugins/stage-source {"text"} か {"source"} インストール元（text は入力Formに打った物: このマシンの場所〈WSL の常駐なら Windows の形も〉・npm の名前・URL。
+//	                      source は plugin.Source）を、インストールする前に読む（plugin_stage.go）。
 //	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "change", "origin", "installedOrigin", "sameOrigin", "unmet", "moved", "stops", "broken"}}
 //	                      か {"ok": false, "reason": "not-found" | "refused"}（断った理由はログに）  … 画面から
 //	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-source と同じ答え（大きすぎれば reason "too-large"）  … 画面から

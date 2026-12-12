@@ -41,7 +41,7 @@ var errOlder = errors.New("it is older than the installed version")
 
 // InstallPlugin は、インストール元 src から取ってきて変換して確かめ、保管庫フォルダの plugins/<id> に写して足す（入れてあれば入れ替える。コマンドの install-plugin）。
 // 無効に戻して足す（利用者が設定で有効にする）。入っている物より古い版は、downgrade でなければ断る。足せなければ、前に入れた物に戻す。返すのはプラグインの id
-func (h *Hub) InstallPlugin(src InstallSource, downgrade bool) (string, error) {
+func (h *Hub) InstallPlugin(src plugin.Source, downgrade bool) (string, error) {
 	s, err := h.StageSource(src)
 	if err != nil {
 		return "", err

@@ -518,7 +518,7 @@ func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 	if _, err := h.InstallPlugin(pathSource(src), false); err != nil {
 		t.Fatal(err)
 	}
-	stage := func(src InstallSource) StagedPlugin {
+	stage := func(src plugin.Source) StagedPlugin {
 		t.Helper()
 		s, err := h.StageSource(src)
 		if err != nil {

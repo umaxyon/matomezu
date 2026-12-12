@@ -182,7 +182,7 @@ export interface HostPlugins {
 export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
 // インストールする追加プラグインの入れる元: 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip）か、窓が送る zip
-// 画面からの入れる元: text は欄に打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip
+// 画面からの入れる元: text は入力Formに打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip
 export type PluginSource = { text: string } | { zip: Blob }
 
 // インストール元: path このマシンの場所・npm npm のレジストリ registry と名前 name・url URL・upload 窓から送った zip
