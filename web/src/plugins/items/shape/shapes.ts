@@ -122,11 +122,14 @@ const shapeAddDialog = <const Id extends string>(name: Id) =>
     content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
   })
 
-// どの形の定義にも共にある項目: つなげる・大きさを変えられる・形だけの並び（slide）にも置ける（回せない）。キャプションは caption、道具箱はパネル
+// 形のケイパビリティ: つなげる・大きさを変えられる・形だけの並び（slide）にも置ける（回せない）
+const SHAPE_CAPABILITIES = ["connectable", "resizable", "@matomezu/slide:on-slide"] as const
+
+// どの形の定義にも共にある項目: 形のケイパビリティと、slide で中身ごと拡大して描ける（星形は除く）。キャプションは caption、道具箱はパネル
 const SHAPE_COMMON = {
   kind: "shape",
   version: 1,
-  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
+  capabilities: [...SHAPE_CAPABILITIES, "@matomezu/slide:scales"],
   captionProp: "caption",
   toolbox: "panel",
 } as const
@@ -277,6 +280,7 @@ function star() {
   const item = kit.defineShape({
     id: "shape-star",
     ...SHAPE_COMMON,
+    capabilities: SHAPE_CAPABILITIES, // 星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
     title: "Star shape",
     props: StarPropsSchema,
     size: rule.size,

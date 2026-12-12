@@ -1,4 +1,4 @@
-// スライドのページのタイプ: ページ 1 枚がスライド 1 枚で、中身はページの slide（ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプの並び。テキストレンジとシェイプは中身ごと拡大して描く）だけで出来ている。ページの items に置く箱や線などのアイテムは置かない。
+// スライドのページのタイプ: ページ 1 枚がスライド 1 枚で、中身はページの slide（ケイパビリティ on-slide を持つ形の並び。scales を持つ形は中身ごと拡大して描く）だけで出来ている。ページの items に置く箱や線などのアイテムは置かない。
 // 描画シェイプは押し合わず、紙をはみ出てもよい（紙は表示の範囲で、スライドとして見せるときははみ出た所が切れる）。
 // プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない。道具は自分の組（tools.ts。選択・ハンド・鳥）
 import { slideOf } from "../../../plugin-api"
@@ -30,32 +30,10 @@ export const SLIDE_PRESENTATION = kit.definePresentation({
   search: itemsSearch(slideOf, (item, props) => ({ action: "@matomezu/slide:slide-update", args: { item, props } })),
 })
 
-const SLIDE_ITEMS = [
-  "@matomezu/slide:slide-text",
-  "@matomezu/slide:slide-callout",
-  "@matomezu/slide:slide-free-line",
-  "@matomezu/slide:slide-line",
-  "@matomezu/slide:slide-ellipse",
-  "@matomezu/slide:slide-rectangle",
-  "@matomezu/slide:slide-block-arrow",
-  "@matomezu/slide:slide-pattern",
-  "@matomezu/scrap:shape-scrap-box",
-  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
-] as const
-
-// 中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときの拡大率（PLACED_SCALE）をかけて描く
-const SCALED_ITEMS = [
-  "@matomezu/shape:shape-rounded",
-  "@matomezu/shape:shape-diamond",
-  "@matomezu/shape:shape-parallelogram",
-  "@matomezu/shape:shape-parallelogram-reversed",
-  "@matomezu/shape:shape-trapezoid",
-  "@matomezu/shape:shape-trapezoid-reversed",
-  "@matomezu/shape:shape-hexagon",
-  "@matomezu/shape:shape-circle",
-  "@matomezu/shape:shape-number-circle",
-  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
-] as const
+// スライドに置く形は、ケイパビリティ on-slide を持つ形を機能台帳の順に。そのうち scales を持つ形は中身ごと拡大し、
+// 置いたときの拡大率（PLACED_SCALE）をかけて描く
+const SLIDE_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
+const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 export const SLIDE_PAGE = kit.definePageType({
   id: "slide",
@@ -68,7 +46,7 @@ export const SLIDE_PAGE = kit.definePageType({
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:ratio-16x9", orientation: "landscape" },
   items: { allowed: [] },
   slide: {
-    allowed: [...SLIDE_ITEMS, ...SCALED_ITEMS],
+    allowed: SLIDE_ITEMS,
     scaled: { items: SCALED_ITEMS, scale: PLACED_SCALE },
   },
   // バインダごとに、すべてのスライドの下に敷くバインダ背景を 1 枚持つ（スライドごとに、敷くかを設定の項目で選ぶ）

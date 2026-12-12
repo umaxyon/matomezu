@@ -78,33 +78,10 @@ export const isBranch = (item: string): boolean => (BRANCH_ITEMS as readonly str
 // 流れが右へか（setting はそのページで効いている設定の値）
 const turnedRight = (setting: SettingReader): boolean => setting(FLOW_DIRECTION) === "right"
 
-// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
-const SCALED_ITEMS = [
-  "@matomezu/shape:shape-rounded",
-  "@matomezu/shape:shape-diamond",
-  "@matomezu/shape:shape-parallelogram",
-  "@matomezu/shape:shape-parallelogram-reversed",
-  "@matomezu/shape:shape-trapezoid",
-  "@matomezu/shape:shape-trapezoid-reversed",
-  "@matomezu/shape:shape-hexagon",
-  "@matomezu/shape:shape-circle",
-  "@matomezu/shape:shape-number-circle",
-  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
-] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
-const BACKGROUND_ITEMS = [
-  "@matomezu/slide:slide-text",
-  "@matomezu/slide:slide-callout",
-  "@matomezu/slide:slide-free-line",
-  "@matomezu/slide:slide-line",
-  "@matomezu/slide:slide-ellipse",
-  "@matomezu/slide:slide-rectangle",
-  "@matomezu/slide:slide-block-arrow",
-  "@matomezu/slide:slide-pattern",
-  "@matomezu/scrap:shape-scrap-box",
-  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
-  ...SCALED_ITEMS,
-] as const
+// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
+// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
+const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
+const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 export const FLOWCHART = kit.definePageType({
   id: "flowchart",
