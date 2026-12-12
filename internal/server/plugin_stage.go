@@ -55,9 +55,8 @@ type StagedPlugin struct {
 	Title       string `json:"title"`
 	Version     string `json:"version"`
 	Description string `json:"description,omitempty"`
-	// Installed は、入っている同じ id の物の版（無ければ空）。Linked は、同じ id のリンクした物が足してあるか（入れると入れ替わる）
+	// Installed は、入っている同じ id の物の版（無ければ空）
 	Installed string `json:"installed,omitempty"`
-	Linked    bool   `json:"linked"`
 	// 同じ id の物が足してあれば、入れると無効に戻る。それで読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ。Broken なら数えられない）
 	Moved  []engine.MovedUnit `json:"moved"`
 	Stops  []string           `json:"stops"`
@@ -151,11 +150,7 @@ func (h *Hub) stage(dir, temp string) (*StagedPlugin, error) {
 			continue
 		}
 		added = true
-		if p.Installed {
-			out.Installed = p.Manifest.Version
-		} else {
-			out.Linked = true
-		}
+		out.Installed = p.Manifest.Version
 	}
 	h.mu.Unlock()
 	if added {

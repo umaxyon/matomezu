@@ -88,7 +88,6 @@ export const STAGE_ANSWER = z.union([
       version: z.string(),
       description: z.string().optional(),
       installed: z.string().optional(),
-      linked: z.boolean(),
       moved: MOVED_UNITS,
       stops: z.array(z.string()),
       broken: z.boolean(),
@@ -286,7 +285,6 @@ export const DataSchema = z.object({
         ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
-        installed: z.boolean().optional(), // 保管庫フォルダに入れた物（画面がアンインストールできる）
       }),
     )
     .optional(),

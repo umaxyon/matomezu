@@ -40,7 +40,7 @@ func TestTheScreenInstallsAPluginItRead(t *testing.T) {
 		t.Fatalf("stage a missing folder = %v %q", ok, reason)
 	}
 	ok, _, p := stage(ex2Dir)
-	if !ok || p.ID != "ex2" || p.Title != "Example 2" || p.Version != "1.0.0" || p.Installed != "" || p.Linked || p.Staged == "" {
+	if !ok || p.ID != "ex2" || p.Title != "Example 2" || p.Version != "1.0.0" || p.Installed != "" || p.Staged == "" {
 		t.Fatalf("stage = %v %+v", ok, p)
 	}
 	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/install", `{"staged":"`+p.Staged+`","id":"ex3"}`, nil); !strings.Contains(got, `"ok":false`) {
@@ -56,7 +56,7 @@ func TestTheScreenInstallsAPluginItRead(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/install", `{"staged":"`+p.Staged+`","id":"ex2"}`, nil); got != `{"ok":true}` {
 		t.Fatalf("install = %s", got)
 	}
-	if files, _ := h.Plugins(); len(files) != 1 || !files[0].Installed || files[0].ID != "ex2" {
+	if files, _ := h.Plugins(); len(files) != 1 || files[0].ID != "ex2" {
 		t.Fatalf("plugins after installing = %+v", files)
 	}
 	if _, _, p = stage(filepath.Join(ex2Dir, "matomezu.json")); p.Installed != "1.0.0" {

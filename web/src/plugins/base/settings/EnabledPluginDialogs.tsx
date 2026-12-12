@@ -87,9 +87,7 @@ const installLines = (i: Installing, nameOf: (place: MovedPlace) => string, t: S
   ...(i.description ? [i.description] : []),
   i.installed !== undefined
     ? t("It replaces the installed {version} and is disabled again", { version: i.installed })
-    : i.linked
-      ? t("It replaces the plugin added at startup and is disabled again")
-      : t("It does not run until you enable it"),
+    : t("It does not run until you enable it"),
   ...(i.stops.length > 0
     ? [t("Plugins that use {plugin} stop working too: {plugins}", { plugin: i.plugin, plugins: i.stops.join(", ") })]
     : []),

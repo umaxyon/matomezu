@@ -74,7 +74,7 @@ func TestAddingAPluginTurnsItOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.LinkPlugin(ex2Dir); err != nil {
+	if _, err := h.addFromDir(ex2Dir); err != nil {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -88,7 +88,7 @@ func TestAddingAPluginTurnsItOff(t *testing.T) {
 		}
 		return text
 	})
-	if _, err := h.LinkPlugin(throws); err != nil {
+	if _, err := h.addFromDir(throws); err != nil {
 		t.Fatal(err)
 	}
 	if on, ids, failed := pluginStates(h), enabledIDs(t, h), h.PluginProblems().Failed; on["ex2"] || len(ids) != 0 || len(failed) != 0 {
@@ -96,23 +96,23 @@ func TestAddingAPluginTurnsItOff(t *testing.T) {
 	}
 }
 
-// 立つときに、開発者のフォルダを読む物は無効に戻し、入れた物は有効のまま組む
-func TestLinkedPluginsAreTurnedOffAtTheStart(t *testing.T) {
+// 立つときに、--plugin の中身で入れ直した物は無効に戻し、ほかの入れた物は有効のまま組む
+func TestReinstalledPluginsAreTurnedOffAtTheStart(t *testing.T) {
 	t.Parallel()
 	eng := testEngine(t)
-	build := func(name string, installed bool) *plugin.Bundle {
+	build := func(name string, reinstalled bool) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.Installed = installed
+		b.Reinstalled = reinstalled
 		return b
 	}
 	store := joinStore(t)
 	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["ex2","ex13"]}`)}}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHub(store, eng, build("ex2", false), build("ex13", true))
+	h, err := NewHub(store, eng, build("ex2", true), build("ex13", false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,10 +176,6 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); on["ex2"] || len(ids) != 0 {
 		t.Fatalf("after installing again: on = %v, enabled = %v", on, ids)
-	}
-	// 外す口では外さず、アンインストールを案内する
-	if err := h.UnlinkPlugin("ex2"); err == nil || !strings.Contains(err.Error(), "matomezu uninstall-plugin ex2") {
-		t.Fatalf("unlink an installed plugin = %v", err)
 	}
 	// 写した物を読み、立つときに読む物と同じに足す
 	if dirs, err := plugin.InstalledDirs(root); err != nil || !slices.Equal(dirs, []string{dir}) {
@@ -309,7 +305,6 @@ func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.Installed = true
 		return b
 	}
 	undeclared := build("ex14") // ex9 の種類を書くが、依存先に書いていない（E326）
@@ -343,8 +338,8 @@ func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
 	check("after turning it on again")
 }
 
-// 窓が組み込めなかった物は、入れた物もリンクした物も無効に戻す（アノテーションと写した物は残し、リンクした物も外さない）
-func TestTheScreenDisablesAnInstalledAndALinkedPlugin(t *testing.T) {
+// 窓が組み込めなかった物は無効に戻す（アノテーションと写した物は残す）
+func TestTheScreenDisablesAnInstalledPlugin(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)
 	putBook(t, store, boxed)
@@ -375,57 +370,9 @@ func TestTheScreenDisablesAnInstalledAndALinkedPlugin(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "ex2")); err != nil {
 		t.Fatalf("the copy is gone: %v", err)
 	}
-	if _, err := h.LinkPlugin("../../test/added-plugins/ex13"); err != nil {
-		t.Fatal(err)
-	}
-	enablePlugins(t, h, `["ex13"]`)
-	if err := h.DisableFromScreen("ex13"); err != nil {
-		t.Fatal(err)
-	}
-	if on := pluginStates(h); len(on) != 2 || on["ex13"] {
-		t.Fatalf("after disabling the linked one: %v", on)
-	}
 }
 
-// リンクした同じ id の物が組まれているとき（立つときはリンクした物を先に読み、インストールした物は足さない）、アンインストールは写した物だけを消し、
-// リンクした物の有効の設定とアノテーションは残す
-func TestUninstallKeepsALinkedPluginWithTheSameID(t *testing.T) {
-	t.Parallel()
-	store := joinStore(t)
-	putBook(t, store, boxed)
-	notes := `[{"id":"c1","annotation":"ex2:sticky","anchors":["a"],"props":{}}]`
-	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
-		t.Fatal(err)
-	}
-	eng := testEngine(t)
-	h, err := NewHub(store, eng)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := filepath.Join(t.TempDir(), "plugins")
-	h.SetPluginsDir(root)
-	if err := plugin.CopyProject(ex2Dir, filepath.Join(root, "ex2")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.LinkPlugin(ex2Dir); err != nil {
-		t.Fatal(err)
-	}
-	enablePlugins(t, h, `["ex2"]`)
-	if err := h.UninstallPlugin("ex2"); err != nil {
-		t.Fatal(err)
-	}
-	if on, ids := pluginStates(h), enabledIDs(t, h); !on["ex2"] || !slices.Equal(ids, []string{"ex2"}) {
-		t.Fatalf("after uninstalling: on = %v, enabled = %v", on, ids)
-	}
-	if kept, err := store.Annotations(); err != nil || string(kept["p1"]) != notes {
-		t.Fatalf("annotations = %s, %v", kept["p1"], err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "ex2")); !os.IsNotExist(err) {
-		t.Fatalf("the copy is left: %v", err)
-	}
-}
-
-// 画面は、入れた追加プラグインに印を見て、画面の口でアンインストールする（画面 cookie の無い頼みは断る）
+// 画面は、入れた追加プラグインを画面の口でアンインストールする（画面 cookie の無い頼みは断る）
 func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -434,7 +381,7 @@ func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 	if _, err := h.InstallPlugin(ex2Dir); err != nil {
 		t.Fatal(err)
 	}
-	if files, _ := h.Plugins(); len(files) != 1 || !files[0].Installed {
+	if files, _ := h.Plugins(); len(files) != 1 {
 		t.Fatalf("plugins = %+v", files)
 	}
 	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/uninstall", `{"id":"ex2"}`, map[string]string{"Cookie": ""}); code < 400 {
@@ -449,7 +396,7 @@ func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 }
 
 // アンインストールの確かめ: 画面の口は、そのプラグインが足した種類のアノテーションの数と、移る物・止まる物を書かずに答える。
-// リンクした同じ id の物が残るなら、アンインストールしても何も変わらないので、どれも無い。入れていない id は断る
+// 入れていない id は断る
 func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -479,19 +426,13 @@ func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
 	if on := pluginStates(h); !on["ex2"] {
 		t.Fatalf("asking changed the plugins: %v", on)
 	}
-	if _, err := h.LinkPlugin(ex2Dir); err != nil {
-		t.Fatal(err)
-	}
-	if moved, _, stops, annotations, err := h.IfUninstalled("ex2"); err != nil || len(moved) != 0 || len(stops) != 0 || annotations != 0 {
-		t.Fatalf("with a linked one: moved %v, stops %v, annotations %d, %v", moved, stops, annotations, err)
-	}
 	// 入れていない id は、アンインストールと同じく断る
 	if _, _, _, _, err := h.IfUninstalled("ex9"); !errors.Is(err, errNoPlugin) {
 		t.Fatalf("a plugin that is not installed: %v", err)
 	}
 }
 
-// 立つときに読めずに外した、保管庫フォルダに入れた物は、アンインストールに渡す id（保管庫の中の名前）を画面に見せ、アンインストールすると行から消える。リンクした物には付けない
+// 立つときに読めずに外した、保管庫フォルダに入れた物は、アンインストールに渡す id（保管庫の中の名前）を画面に見せ、アンインストールすると行から消える。--plugin の物（変換できずに写さなかった物）には付けない
 func TestADroppedInstalledPluginCanBeUninstalled(t *testing.T) {
 	t.Parallel()
 	_, h := newServerOn(t, Options{}, joinStore(t))
@@ -502,11 +443,11 @@ func TestADroppedInstalledPluginCanBeUninstalled(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.NoteDropped(dir, errors.New("boom"))
-	linked, err := filepath.Abs("../../test/added-plugins/ex13")
+	flagged, err := filepath.Abs("../../test/added-plugins/ex13")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.NoteDropped(linked, errors.New("boom"))
+	h.NoteDropped(flagged, errors.New("boom"))
 	got := h.PluginProblems().Dropped
 	if len(got) != 2 || got[0].Uninstall != "ex2" || got[1].Uninstall != "" {
 		t.Fatalf("dropped = %+v", got)
@@ -516,5 +457,51 @@ func TestADroppedInstalledPluginCanBeUninstalled(t *testing.T) {
 	}
 	if got := h.PluginProblems().Dropped; len(got) != 1 || got[0].Folder != "ex13" {
 		t.Fatalf("dropped after uninstalling = %+v", got)
+	}
+}
+
+// アンインストールは、そのプラグインが足した種類のアノテーションを、ページ・レコード・ブックから 1 つの書き込みで消す（ほかの種類は残す）。
+// 確かめの口は、消える数をどれからも数える
+func TestUninstallRemovesTheAnnotationsOnPagesRecordsAndBooks(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	putBook(t, store, boxed)
+	sticky := func(id, anchor string) string {
+		return `{"id":"` + id + `","annotation":"ex2:sticky","anchors":["` + anchor + `"],"props":{}}`
+	}
+	other := `{"id":"o1","annotation":"@ex/notesx:sticky","anchors":["a"],"props":{}}`
+	ticket := storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}
+	if err := store.Apply(storage.Batch{
+		Annotations:       []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[` + sticky("c1", "a") + `,` + other + `]`)}},
+		RecordAnnotations: []storage.RecordBody{{Subject: ticket.Subject, Record: ticket.Record, Body: json.RawMessage(`[` + sticky("c2", "t1") + `]`)}},
+		BookAnnotations:   []storage.PageBody{{Page: "b1", Body: json.RawMessage(`[` + sticky("c3", "b1") + `]`)}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := NewHub(store, testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, annotations, err := h.IfUninstalled("ex2"); err != nil || annotations != 3 {
+		t.Fatalf("if uninstalled: %d, %v", annotations, err)
+	}
+	if err := h.UninstallPlugin("ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if pages, err := store.Annotations(); err != nil || string(pages["p1"]) != `[`+other+`]` {
+		t.Fatalf("page annotations = %s, %v", pages["p1"], err)
+	}
+	if records, err := store.RecordAnnotations(); err != nil || len(records[ticket]) != 0 && string(records[ticket]) != `[]` {
+		t.Fatalf("record annotations = %s, %v", records[ticket], err)
+	}
+	if books, err := store.BookAnnotations(); err != nil || len(books["b1"]) != 0 && string(books["b1"]) != `[]` {
+		t.Fatalf("book annotations = %s, %v", books["b1"], err)
+	}
+	if len(h.recordAnnotations[ticket]) != 0 && string(h.recordAnnotations[ticket]) != `[]` || len(h.bookAnnotations["b1"]) != 0 && string(h.bookAnnotations["b1"]) != `[]` {
+		t.Fatalf("held = %s %s", h.recordAnnotations[ticket], h.bookAnnotations["b1"])
 	}
 }

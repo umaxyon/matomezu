@@ -69,7 +69,7 @@ export interface ServerRequests {
   readPluginFile(plugin: string, path: string): Promise<unknown>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
-  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（リンクした物も外さない）。全部無効にできたら窓を読み直して disabled、
+  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（アンインストールはしない）。全部無効にできたら窓を読み直して disabled、
   // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
   disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる

@@ -1,6 +1,6 @@
 package server
 
-// 追加プラグインの画面の口: ファイルを渡し、リンク・インストール・アンインストール・無効にし、無効やアンインストールで移る物を先に答える。口の一覧は server.go
+// 追加プラグインの画面の口: ファイルを渡し、インストール・アンインストール・無効にし、無効やアンインストールで移る物を先に答える。口の一覧は server.go
 
 import (
 	"encoding/json"
@@ -36,22 +36,6 @@ func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (o Options) linkPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir string `json:"dir"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Dir == "" {
-		http.Error(w, "the body must be {\"dir\"}", http.StatusBadRequest)
-		return
-	}
-	id, err := o.Hub.LinkPlugin(req.Dir)
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "id": id})
-}
-
 // installPlugin は、開発者プロジェクトのフォルダ dir（常駐から見た道）を保管庫フォルダに写して入れる（install-plugin）
 func (o Options) installPlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -81,21 +65,6 @@ func (o Options) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	if err := o.Hub.UninstallPlugin(req.ID); err != nil {
 		// 画面は「理由は AI に聞いてください」と出すので、AI が読める常駐のログにも残す
 		fmt.Fprintf(os.Stderr, "uninstall-plugin %s: refused: %v\n", req.ID, err)
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
-}
-
-func (o Options) unlinkPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
-		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
-		return
-	}
-	if err := o.Hub.UnlinkPlugin(req.ID); err != nil {
 		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
 		return
 	}

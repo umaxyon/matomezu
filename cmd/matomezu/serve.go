@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -35,7 +34,7 @@ const startWait = 10 * time.Second
 type serverFlags struct {
 	Port   *int     `help:"Port to listen on at 127.0.0.1. The vault keeps it for the next start (0 picks a free port and is not kept). Without it: the kept port, else 7230 (5300 for a development vault)."`
 	Web    string   `help:"Serve the screen from this folder instead of the one built in." type:"existingdir"`
-	Plugin []string `help:"Add the plugin in this developer project folder (with matomezu.json). Repeat for more." type:"existingdir"`
+	Plugin []string `help:"Install the plugin in this developer project folder (with matomezu.json) when starting: copy it into the vault unless the copy is the same (a new copy is turned off). Repeat for more." type:"existingdir"`
 }
 
 func (f serverFlags) args() []string {
@@ -114,23 +113,31 @@ func (c *serveCmd) Run() error {
 		err error
 	}
 	var dropped []notBuilt
-	// 開発者のフォルダを読む物（--plugin）を先に、保管庫フォルダに入れた物を後に読む（同じ id なら、先の物を足して後の物を外す）
+	// --plugin の物は、保管庫フォルダに写してから（入れる。中身が写した物と同じなら何もしない）、入れた物を読む
+	reinstalled := map[string]bool{}
+	for _, dir := range c.Plugin {
+		id, changed, err := installFlagged(h.PluginsDir(), dir, eng.Modules())
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
+			dropped = append(dropped, notBuilt{dir, err})
+			continue
+		}
+		if changed {
+			reinstalled[id] = true
+		}
+	}
 	installed, err := plugin.InstalledDirs(h.PluginsDir())
 	if err != nil {
 		return err
 	}
-	for i, dir := range append(slices.Clone(c.Plugin), installed...) {
+	for _, dir := range installed {
 		b, err := plugin.Build(dir, eng.Modules())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
 			dropped = append(dropped, notBuilt{dir, err})
 			continue
 		}
-		b.Installed = i >= len(c.Plugin)
-		if b.Installed && slices.ContainsFunc(added, func(l *plugin.Bundle) bool { return l.Manifest.ID == b.Manifest.ID }) {
-			fmt.Fprintf(os.Stderr, "plugin %s is not added: --plugin adds %s\n", dir, b.Manifest.ID)
-			continue
-		}
+		b.Reinstalled = reinstalled[b.Manifest.ID]
 		added = append(added, b)
 	}
 	hub, err := server.NewHub(store, eng, added...)
@@ -497,4 +504,27 @@ func shootPage(ctx context.Context, url string, width, height int) ([]byte, erro
 		return nil, fmt.Errorf("%w: %v", server.ErrNoBrowser, err)
 	}
 	return png, err
+}
+
+// installFlagged は、--plugin の開発者プロジェクト src を保管庫フォルダ root に写す（入れ直す）。中身が写した物と同じなら何もせず、changed は偽。
+// 変換できない物は写さない（入れてある前の物は残る）
+func installFlagged(root, src string, modules plugin.Modules) (id string, changed bool, err error) {
+	b, err := plugin.Build(src, modules)
+	if err != nil {
+		return "", false, err
+	}
+	id = b.Manifest.ID
+	dir, err := plugin.InstallDir(root, id)
+	if err != nil {
+		return "", false, err
+	}
+	if same, err := plugin.SameProject(src, dir); err != nil || same {
+		return id, false, err
+	}
+	_, done, err := plugin.Place(root, src, id)
+	if err != nil {
+		return "", false, err
+	}
+	done()
+	return id, true, nil
 }
