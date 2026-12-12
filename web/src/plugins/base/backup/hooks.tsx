@@ -37,3 +37,11 @@ export function useBackups(): {
     [instance, list, reload],
   )
 }
+
+// 今すぐバックアップを取るのを頼む関数（取った一覧は返さない。ほかのプラグインのダイアログの［バックアップを取る］が使う）。頼めなければ投げる
+export function useTakeBackup(): () => Promise<void> {
+  const instance = useInstance()
+  return useCallback(async () => {
+    await instance.takeBackup()
+  }, [instance])
+}
