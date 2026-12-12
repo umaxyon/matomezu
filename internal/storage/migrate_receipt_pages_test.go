@@ -10,6 +10,7 @@ import (
 // 答え中のシートの無いバインダは、ページ・entries の行・アノテーション・シートごと消え、入っていたフォルダの並びからも外れ、その控えのクエスチョン郵便は行き先を外す。
 // 答え中のシートの在るバインダは残り、その郵便も行き先のまま。ほかの種類の郵便は変えない
 func TestReceiptsHoldQuestionPages(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 66,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,

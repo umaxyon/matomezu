@@ -8,6 +8,7 @@ import (
 // storyPrefix を持たないプロジェクトは S にし、もう値のある物とほかの種類は変えない。
 // 種類の表と、伝えられる前の records の行の両方を直す
 func TestStoryPrefixIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 55,
@@ -39,6 +40,7 @@ func TestStoryPrefixIsAdded(t *testing.T) {
 
 // チケットプレフィクスが S（大文字小文字を分けない）のプロジェクトがあれば、どのチケットプレフィクスとも重ならない英字を A から選ぶ
 func TestStoryPrefixAvoidsTicketPrefixes(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 55,

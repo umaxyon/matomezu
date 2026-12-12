@@ -8,6 +8,7 @@ import (
 // カレントワークの無いワークルームに、担当に入っていて作業中のレーンにあるチケットのうち、更新の新しい物を書く。
 // 作業中でないレーン・作業中のレーンの無いプロジェクトのチケットは選ばず、もうカレントワークのあるワークルームには書かない
 func TestCurrentWorksAreFilled(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 34,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/taskboard:ticket', '[]')`,

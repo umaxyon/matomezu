@@ -7,6 +7,7 @@ import (
 
 // 参加の要求の郵便（種類 join-request）は、種類の表と、伝えられる前の records の行の両方から消す。ほかの郵便とほかの種類はそのまま
 func TestJoinRequestMailIsDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 33,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/base:mail', '[]')`,

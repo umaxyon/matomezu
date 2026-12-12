@@ -7,6 +7,7 @@ import (
 
 // 古い current-ticket の種類のレコードは、種類の表・kinds の行・伝えられる前の records の行ごと捨て、ほかの種類は残す
 func TestCurrentTicketsAreDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 28,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/taskboard:current-ticket', '[]'), (2, 'other', '[]')`,

@@ -9,6 +9,7 @@ import (
 // 管理者の印が在れば管理者のブックを作り、プロジェクトごとに、プロジェクト情報のブックの先頭にプロジェクトの管理者ノートを足す（ブックが無ければ作る）。
 // 在るノートのページは足さず、バックヤードの行が無ければ作る
 func TestAdminNotesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	info := "library-backyard-" + projectInfoYard
 	beforeMigration(t, path, 68,
@@ -95,6 +96,7 @@ func TestAdminNotesAreAdded(t *testing.T) {
 
 // 管理者の印もプロジェクトも無ければ、何も足さない
 func TestAdminNotesNeedTheMark(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 68)
 	db := open(t, path).(*sqlStorage).db.DB

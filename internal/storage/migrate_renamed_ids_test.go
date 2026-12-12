@@ -8,6 +8,7 @@ import (
 // 名前を変えた id は、本文の中で値が丸ごと同じ所だけ変わる（ページのタイプ・バインダのページのタイプ・ディレクトリ構成図のアイコン・設定のキー）。
 // 文の中の id（\" で囲んだ物も） とほかの値、キーの順は変えず、変えたページとフォルダの版を 1 上げる
 func TestRenamedIDsAreRewritten(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 32,
 		`INSERT INTO pages VALUES

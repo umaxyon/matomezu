@@ -7,6 +7,7 @@ import (
 
 // ページとレコードの伝言に removeOnRead: false を足す（キーの並びは変えない）。もう持つ伝言と、伝言でないアノテーションは変えない
 func TestNoteRemoveOnReadIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 61,
 		`INSERT INTO page_annotations (page, body, updated_at) VALUES

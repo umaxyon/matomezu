@@ -7,6 +7,7 @@ import (
 
 // 送り先の無い伝言とマークを外し、送り先の有る物とほかの種類は残す。全部外れたページの行は消す
 func TestRecipientlessNotesAreDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 54,
 		`INSERT INTO page_annotations VALUES

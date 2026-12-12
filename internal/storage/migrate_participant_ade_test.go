@@ -7,6 +7,7 @@ import (
 
 // 要求中の参加者の orcaWorkspace は adeWorkspace に名前を替え、持たない参加者は変えない
 func TestParticipantAdeWorkspaces(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 35,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/base:participant', '[]')`,

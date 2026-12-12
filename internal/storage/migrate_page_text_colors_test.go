@@ -8,6 +8,7 @@ import (
 // ページの設定から page-text-colors の値だけを外し、ほかの項目の順と値は残して版を 1 上げる。項目が残らなければ settings ごと外す。
 // 持たないページは変えない
 func TestPageTextColorsAreDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 41,
 		`INSERT INTO pages VALUES

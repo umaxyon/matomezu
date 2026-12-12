@@ -7,6 +7,7 @@ import (
 
 // 完了のレーンにあって完了の行を持つチケットだけを未記入にする。完了の行の無い物・完了のレーンに無い物・もう持つ物は変えない
 func TestReleaseNotePendingIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 58,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket', '[]')`,

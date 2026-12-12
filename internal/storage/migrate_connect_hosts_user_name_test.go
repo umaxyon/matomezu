@@ -7,6 +7,7 @@ import (
 
 // ほかのホストとつなぐが入で利用者名が空（空白だけも）の利用者の設定は切にし、利用者名のある物と、切の物は変えない
 func TestConnectHostsIsTurnedOffWithoutAUserName(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 47,
 		`INSERT INTO settings VALUES

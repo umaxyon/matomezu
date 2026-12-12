@@ -7,6 +7,7 @@ import (
 
 // アンサーシートに、バインダのページのタイプを末尾に足す。持っている物は変えず、バインダの無いシートはアノテーションごと消す
 func TestSheetsHoldPageType(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 67,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,

@@ -7,6 +7,7 @@ import (
 
 // 完了のレーンにあるチケットだけに閉じた時点を足す: 完了の行があればいちばん新しい行の時点、無ければ最終更新。完了のレーンに無い物・もう持つ物は変えない
 func TestCompletedAtIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 59,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket', '[]')`,
