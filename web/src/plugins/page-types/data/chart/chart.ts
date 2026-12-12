@@ -70,6 +70,8 @@ const SORTS = ["none", "desc", "asc"] as const
 
 // 文字の領域（キャプションと本文）の置き場所: グラフや表の上（top）・下（bottom）・出さない（none）
 export const TEXT_ATS = ["top", "bottom", "none"] as const
+// 外枠: 線と塗りと影で囲む（line）・描かない（none。大きさと中の並びは line と同じ）
+const BORDERS = ["line", "none"] as const
 
 export const ChartPropsSchema = z.strictObject({
   dataset: idRef(z.string().min(1))
@@ -83,6 +85,12 @@ export const ChartPropsSchema = z.strictObject({
     .default("top")
     .describe(
       "Where the caption and body sit: above the table or chart (top), below it (bottom), or not shown (none, keeping them in the data)",
+    ),
+  border: z
+    .enum(BORDERS)
+    .default("line")
+    .describe(
+      "The outer border: a line with a fill and a shadow (line), or none drawn (none; the size and the layout inside stay the same)",
     ),
   bodyWidth: z
     .number()
@@ -161,6 +169,7 @@ export const ChartPropsSchema = z.strictObject({
     ),
 })
 export type ChartProps = z.infer<typeof ChartPropsSchema>
+export type ChartBorder = (typeof BORDERS)[number]
 // 編集のダイアログで書き換える、文字の領域の項目
 export type ChartTextDraft = Pick<ChartProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
 
@@ -279,13 +288,15 @@ export const CHART = kit.defineShape({
   captionWidth: data => captionWidthOf(data.props.caption),
   // 文字が全部は出ない所と、全部を出すのに要る大きさ（areas.ts）
   truncatedOf: (data, size) => dataTruncated(data.props, size),
-  // AI に見せる描いた色（ChartItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
+  // AI に見せる描いた色（ChartItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色。外枠を描かなければ、線も塗りも無い）
   aiPaint: {
     roles: { fill: "var(--data-fill)", text: "var(--data-text)", line: "var(--data-line)" },
     vars: (data, used) =>
-      tableIn(used, data.props.dataset) !== NO_TABLE
-        ? undefined
-        : { "--data-fill": "transparent", "--data-line": "var(--data-empty)" },
+      tableIn(used, data.props.dataset) === NO_TABLE
+        ? { "--data-fill": "transparent", "--data-line": "var(--data-empty)" }
+        : data.props.border === "none"
+          ? { "--data-fill": "transparent", "--data-line": "transparent" }
+          : undefined,
   },
   // AI に見せる描いた軸（表に合わせて外した・選んだ物。描く所と同じ drawnAxes）
   aiDrawnProps: (data, used) => {

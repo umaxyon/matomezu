@@ -46,6 +46,7 @@ test("図面のツールボックスに、リストの次にデータのボタ�
     "@matomezu/list:shape-list",
     CHART.id,
     "@matomezu/box:shape-notice",
+    "@matomezu/box:shape-heading",
   ])
 })
 

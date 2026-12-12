@@ -275,14 +275,14 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
   },
 }
 
-// 数字を見て相談する: 最後の月の数を前の月と比べる数字のカード（データセットの作例「問い合わせの月ごとの数」）と、
+// 数字を見て相談する: 見出しの下に、最後の月の数を前の月と比べる数字のカード（外枠を描かない）（データセットの作例「問い合わせの月ごとの数」）と、
 // 状態に色のバッジを付けた表（データセットの作例「未対応の問い合わせ」）を並べ、相談したい事を注意書きに書く
 export const TALK_WITH_NUMBERS_EXAMPLE: ExampleDef = {
   id: kit.name("talk-with-numbers"),
   title: kit.message("Talk it over with numbers"),
   whenToUse: kit.message("To show where the numbers stand and ask what to do"),
   aiDescription:
-    "Number cards across the top show the last month against the month before, each with its unit and whether going up is good (the dataset example @matomezu/data:inquiries-by-month); a table below shows the open items with a colored badge for each state (the dataset example @matomezu/data:open-inquiries); a notice (warn) beside it asks what to do, with the choices as bullets.",
+    "A heading on top names the month; number cards under it (with no border) show the last month against the month before, each with its unit and whether going up is good (the dataset example @matomezu/data:inquiries-by-month); a table below shows the open items with a colored badge for each state (the dataset example @matomezu/data:open-inquiries); a notice (warn) beside it asks what to do, with the choices as bullets.",
   content: t => {
     const m = (key: Parameters<typeof kit.message>[0]) => t(kit.message(key))
     return {
@@ -290,20 +290,28 @@ export const TALK_WITH_NUMBERS_EXAMPLE: ExampleDef = {
       orientation: "landscape",
       items: [
         {
+          id: "title",
+          item: "@matomezu/box:shape-heading",
+          x: 40,
+          y: 30,
+          props: { text: m("Inquiries in November"), fontSize: 28 },
+        },
+        {
           id: "cards",
           item: "@matomezu/data:shape-data",
           x: 40,
-          y: 40,
+          y: 84,
           w: 1040,
-          h: 130,
+          h: 96,
           props: {
             dataset: "@matomezu/data:inquiries-by-month",
-            caption: m("Inquiries in November"),
+            caption: "",
             captionAlign: "left",
             rule: false,
             body: "",
             bodyAlign: "left",
             textAt: "top",
+            border: "none",
             bar: "vertical",
             sort: "none",
             crowd: "skip",
