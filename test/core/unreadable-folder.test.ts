@@ -500,7 +500,15 @@ test("先のブックと id が重なるブック（W006）は、ブックごと
   expect(purge?.removedFolders).toEqual(["b2"])
   expect(purge?.removedPages).toEqual(["p2"])
   expect(purgedRows(moved.pages, moved.folders, "b1")).toBeUndefined()
-  const gone = applied(moved, { writes: purge!, moved: [], returned: [], purged: [], added: [], numbered: [] })
+  const gone = applied(moved, {
+    writes: purge!,
+    moved: [],
+    returned: [],
+    purged: [],
+    added: [],
+    numbered: [],
+    migrated: [],
+  })
   expect(
     rowsHoldTree(
       gone.folders,

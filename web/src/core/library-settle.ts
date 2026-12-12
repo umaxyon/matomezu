@@ -4,7 +4,7 @@
 // （番号はロック中の物にも付ける）
 
 import { libraryWithBinderBackgrounds } from "./binder-background"
-import { type UnreadableUnit, unreadableUnitsOf } from "./book-read"
+import { type UnreadableUnit, unreadableCodeOf, unreadableUnitsOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
 import { canHold, type EntryKind, rowsWithin, withBackyards, withSystemFolders } from "./entries"
 import { type FreedTitle, type Naming, withFreeTitles } from "./entry-titles"
@@ -32,6 +32,8 @@ import {
   type WorkKey,
 } from "./folders"
 import { pinnedCount, rowsLibraryOf } from "./folders-tree"
+import { splitId } from "./names"
+import { matchVersions, olderIn, versionsDiffer } from "./page-versions"
 import { deadReferences } from "./references"
 import { type Warning, warning } from "./warnings"
 
@@ -59,6 +61,13 @@ export interface IfUninstalled extends IfOff {
 export interface UnreadableNotice {
   moved: readonly { code: MovedCode; type?: string; owners?: readonly string[]; count: number }[]
   returned: number
+  migrated?: readonly MigratedCount[]
+}
+
+// 版を移し替えたページの数（移し替えた定義のプラグインごと。1 枚に 2 つのプラグインの物があれば、どちらにも数える）
+interface MigratedCount {
+  plugin: string
+  pages: number
 }
 
 // 読めない物のフォルダの直下の物を完全に消すのを頼んだ答え: 消した・直下に無かった（ほかの窓が先に消したなど。何も書かない）
@@ -85,6 +94,7 @@ export interface Settled {
   purged: readonly string[]
   added: readonly { id: string; systemFolder: string }[]
   numbered: readonly FreedTitle[]
+  migrated: readonly MigratedCount[]
 }
 
 // 書庫を整えるときの決まり: 名前を比べる言語 naming と、移した時刻 now と、足すシステムフォルダの行の id を振る newId と、
@@ -136,9 +146,33 @@ export function settleLibrary(
   if (!filled) return BROKEN
   const { next: titled, freed } = withFreeTitles(filled.next, naming)
   const dead = deadReferences(titled)
-  const next = Object.keys(dead).length === 0 ? titled : { ...titled, folders: { ...titled.folders, ...dead } }
+  const kept = Object.keys(dead).length === 0 ? titled : { ...titled, folders: { ...titled.folders, ...dead } }
+  const { next, migrated } = withVersionsMatched(catalog, kept)
   settling = withLibrary(settling, library, next)
-  return { writes: writesOf(settling), moved, returned, purged, added: filled.added, numbered: freed }
+  return { writes: writesOf(settling), moved, returned, purged, added: filled.added, numbered: freed, migrated }
+}
+
+// 書庫 library の、定義と版の違うページを、版を合わせたページにした書庫（版の移し替え。読めない物のフォルダへ移した物は書庫に無いので、
+// 残るのは移し替えて読める物と、定義より新しい版の物を持たない物）と、移し替えたページの数
+function withVersionsMatched(catalog: CoreCatalog, library: Library): { next: Library; migrated: MigratedCount[] } {
+  const counts = new Map<string, number>()
+  const pages: Record<string, unknown> = {}
+  for (const [id, row] of Object.entries(library.pages)) {
+    if (typeof row !== "object" || row === null || row.kind !== "page") continue
+    const raw = row as unknown as Readonly<Record<string, unknown>>
+    if (!versionsDiffer(catalog, raw)) continue
+    const matched = matchVersions(catalog, raw)
+    if (typeof matched === "string" || !matched.moved) continue
+    if (unreadableCodeOf(catalog, raw, false) !== null && unreadableCodeOf(catalog, raw, true) !== null) continue
+    pages[id] = matched.page
+    for (const plugin of new Set(olderIn(catalog, raw).flatMap(d => splitId(d).owner ?? [])))
+      counts.set(plugin, (counts.get(plugin) ?? 0) + 1)
+  }
+  if (Object.keys(pages).length === 0) return { next: library, migrated: [] }
+  return {
+    next: { ...library, pages: { ...library.pages, ...pages } as Library["pages"] },
+    migrated: [...counts].map(([plugin, n]) => ({ plugin, pages: n })),
+  }
 }
 
 // 途中 settling の書庫（rowsLibraryOf で読む。中の物が書庫に入る一番上のフォルダ（書庫ホーム・ゴミ箱）の下に在るフォルダの行だけで、読めない物のフォルダの中の物・どこにも入っていない物は入れない）

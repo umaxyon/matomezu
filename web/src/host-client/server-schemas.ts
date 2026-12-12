@@ -107,6 +107,7 @@ export const IF_UNINSTALLED_ANSWER = z.intersection(MOVED_IF_OFF_ANSWER, z.objec
 export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
+  migrated: z.array(z.object({ plugin: z.string(), pages: z.number().int() })).optional(),
 })
 // 読めない物のフォルダへ移る物の並び moved の、無い type の鍵を外した物
 export const movedOf = <M extends { type?: string | undefined }>(moved: readonly M[]) =>
@@ -120,6 +121,7 @@ export const UnconfirmedSchema = z.object({
 export const PluginsSchema = z.object({
   moved: NoticeSchema.shape.moved.optional(),
   returned: z.number().int().optional(),
+  migrated: NoticeSchema.shape.migrated,
   by: z.string().optional(),
 })
 
@@ -299,6 +301,7 @@ export const DataSchema = z.object({
   pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
+  migrated: NoticeSchema.shape.migrated, // 起動したときに版を移し替えたページの数（最初に読んだ窓にだけ来る）
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
   pluginProblems: z
     .object({
