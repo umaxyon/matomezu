@@ -750,6 +750,40 @@ func TestTheCallSessionGoesWhenSaid(t *testing.T) {
 	}
 }
 
+// Sessions のときは、呼び出しを運んだ会話のセッション id を CallSessionHeader で添え（無いときは添えない）、MCP を立てたときのセッション id の代わりにはしない
+func TestTheCallSessionHeaderGoesForManyConversations(t *testing.T) {
+	call := func(meta string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}` + meta + `}}`
+	}
+	cases := []struct {
+		name, line string
+		sessions   bool
+		want       string
+	}{
+		{"said", call(`,"_meta":{"sessionId":"S2"}`), true, "S2"},
+		{"said, no session in the call", call(""), true, ""},
+		{"not said", call(`,"_meta":{"sessionId":"S2"}`), false, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			api := &fakeAPI{}
+			var out bytes.Buffer
+			if err := Serve(strings.NewReader(c.line+"\n"), &out, api, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", Sessions: c.sessions}); err != nil {
+				t.Fatal(err)
+			}
+			if len(api.headers) != 1 {
+				t.Fatalf("calls = %d", len(api.headers))
+			}
+			if got := api.headers[0].Get("X-Matomezu-Call-Session"); got != c.want {
+				t.Errorf("call session = %q, want %q", got, c.want)
+			}
+			if got := api.headers[0].Get("X-Matomezu-Host-Session"); got != "" {
+				t.Errorf("host session = %q", got)
+			}
+		})
+	}
+}
+
 // errAPI は、どの呼び出しにも err で答える常駐（answer があれば答えの代わりに返す）
 type errAPI struct {
 	err    error

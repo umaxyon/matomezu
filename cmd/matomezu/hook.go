@@ -99,6 +99,8 @@ type hookInput struct {
 	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
 	// Rename は、作業名を ADE のワークスペースの表示名にも書く（dir は AI のセッションのフォルダ。答えを書いたあとに呼ぶ。nil なら書かない）
 	Rename func(dir, name string) `json:"-"`
+	// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。フックが --replaces で渡す。空なら送らない）
+	Replaces string `json:"-"`
 	// Thread は、プロセス id host の AI のプログラムがセッション session で動いているときの、チャットスレッドの id（その AI の事情で読む。nil か空なら送らない）
 	Thread func(host, session string) string `json:"-"`
 	// RefreshModes は、AI のプログラムの部品ができるリフレッシュリクエストのやり方（話しかけに添えて名乗る。会話のクリアができれば、古い常駐のため refreshable も添える）
@@ -238,6 +240,9 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 	first := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "woken": hook.Woken, "prompt": hook.Prompt}
 	if thread != "" {
 		first["chatThread"] = thread
+	}
+	if hook.Replaces != "" {
+		first["replaces"] = hook.Replaces
 	}
 	if len(hook.RefreshModes) > 0 {
 		first["refreshModes"] = hook.RefreshModes
