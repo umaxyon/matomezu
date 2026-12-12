@@ -101,7 +101,7 @@ const askCmd = (cmd: string) =>
 
 const pathLook: PathLook = { platform: process.platform, path: process.env.PATH ?? "", executable, ask: askCmd }
 
-// 聞いた本体の場所（入口ごと。プロセスの中で 1 度だけ聞き、フォルダごとの setup で聞き直さない）
+// 聞いた本体の場所（入口ごと。聞けなかった答えも残す。プロセスの中で 1 度だけ聞き、フォルダごとの setup で聞き直さない。matomezu を直したら opencode を起動し直す）
 const asked = shared<string>("asked")
 
 // missingText は、PATH の入口 cmd から本体の場所を聞けなかったときに AI に伝える文
@@ -120,8 +120,8 @@ export const onPath = async (look: PathLook = pathLook): Promise<Matomezu | Miss
     const cmd = join(dir, "matomezu.cmd")
     if (!look.executable(cmd)) continue
     const bin = asked().get(cmd) ?? (await look.ask(cmd))
-    if (bin === "" || !look.executable(bin)) return { missing: missingText(cmd) }
     asked().set(cmd, bin)
+    if (bin === "" || !look.executable(bin)) return { missing: missingText(cmd) }
     return { bin }
   }
   return undefined
@@ -274,7 +274,8 @@ export const replaced = () => {
 }
 
 // replacesOfNew は、会話 sessionID が、まだモデルを呼んでいない（最初のターンの）会話なら、それが置き換えた前の会話（replaced.ts。無ければ undefined）。
-// 既にある会話へ切り替えただけなら、置き換えではない
+// 既にある会話へ切り替えただけなら、置き換えではない。見分けは、会話がモデルに送った入力の量（tokens.input が 0 か）による推し量りで、
+// opencode に「新しく作った会話」の印が無いため。外れて 0 でない新しい会話は、移さないだけ（参加は前の会話に残る）
 const replacesOfNew = async (session: SessionApi, r: Replaced, sessionID: string) => {
   if (!r.arrivals.has(sessionID) && r.left.size === 0) return undefined
   const info = await session.get({ sessionID }).catch(() => undefined)
