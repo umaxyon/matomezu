@@ -85,7 +85,7 @@ test("形が合わない・決まりに合わない訳は、原因の定義の�
     returned: 0,
   })
   const names = { "@ex/stamps": { title: "スタンプ" }, "@ex/frame": { title: "額縁" } }
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, names, installed: [] }))
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names }))
   const lines = [...document.querySelectorAll("dialog[role=alertdialog] p")].map(p => p.textContent)
   expect(lines).toEqual([
     "読めない物が 4 件移りました",

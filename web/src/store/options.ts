@@ -10,7 +10,15 @@ import type { PageUsers } from "../core/page-users"
 import type { Book } from "../core/schema/book"
 import type { Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "./host-state"
+import type {
+  BrowserCode,
+  BrowserListed,
+  HostRequest,
+  InstalledStaged,
+  PluginSource,
+  Staged,
+  Uninstalled,
+} from "./host-state"
 import type { Plugin } from "./plugin"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuState } from "./state"
 
@@ -107,6 +115,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   uninstallHost?: {
     uninstall(id: string): Promise<Uninstalled>
     ifUninstalled(id: string): Promise<IfUninstalled>
+  }
+  // 追加プラグインのインストール（入れる元を読む・確かめた物を入れる・取りやめる）をホストに頼む口。無ければ、頼むと投げる（E440）
+  installHost?: {
+    stage(source: PluginSource): Promise<Staged>
+    install(staged: string, id: string): Promise<InstalledStaged>
+    unstage(staged: string): Promise<void>
   }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>

@@ -76,8 +76,8 @@ func TestAnnotationsAreKeptApartFromTheBook(t *testing.T) {
 	}
 }
 
-// 種類の無いアノテーションは warning の一覧に持ち、利用者がプラグインを外すと、そのプラグインが足した種類のアノテーションを消す（ほかの種類は残す）
-func TestDroppingAPluginsAnnotations(t *testing.T) {
+// 種類の無いアノテーションは、消さずに warning の一覧に持つ（消すのは、そのプラグインをアンインストールしたとき。TestUninstallRemovesTheAnnotationsOnPagesRecordsAndBooks）
+func TestAnnotationsOfNoKindAreWarned(t *testing.T) {
 	t.Parallel()
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
@@ -97,22 +97,6 @@ func TestDroppingAPluginsAnnotations(t *testing.T) {
 	// 種類の無いアノテーションは、消さずに warning（W018）として一覧に持つ
 	if got := strings.Join(h.Warnings(), "\n"); strings.Count(got, "W018") != 2 {
 		t.Fatalf("warnings = %s", got)
-	}
-	if err := h.dropAnnotationsOf("@ex/notes"); err != nil {
-		t.Fatal(err)
-	}
-	kept, err := store.Annotations()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := string(kept["p1"]); got != `[{"id":"c2","annotation":"@ex/notesx:sticky","anchors":["a"],"props":{}}]` {
-		t.Fatalf("kept = %s", got)
-	}
-	if err := h.dropAnnotationsOf("@ex/notesx"); err != nil {
-		t.Fatal(err)
-	}
-	if kept, _ := store.Annotations(); len(kept) != 0 || len(h.annotations) != 0 || len(h.Warnings()) != 0 {
-		t.Fatalf("after dropping all = %v %v %v", kept, h.annotations, h.Warnings())
 	}
 }
 

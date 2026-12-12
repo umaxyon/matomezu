@@ -75,15 +75,30 @@ func (h *Hub) putAnnotationLists(lists map[string]json.RawMessage) error {
 	return nil
 }
 
-// sweepHeldAnnotations は、アノテーションの有るレコードとブック（ブックの外のバインダも）ごとに、並びを keep で絞り、変わった物を 1 回の書き込みで書いて持つ（h.mu を持って呼ぶ）
 // heldOn は、レコードかブックが持つアノテーションの並びの付いている所（レコードなら Record、ブック・ブックの外のバインダなら Book）
 type heldOn struct {
 	Record storage.RecordKey
 	Book   string
 }
 
+// sweepHeldAnnotations は、アノテーションの有るレコードとブック（ブックの外のバインダも）ごとに、並びを keep で絞り、変わった物を 1 回の書き込みで書いて持つ（h.mu を持って呼ぶ）
 func (h *Hub) sweepHeldAnnotations(keep func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error)) error {
 	batch := storage.Batch{}
+	if err := h.heldAnnotationsKept(&batch, keep); err != nil {
+		return err
+	}
+	if len(batch.RecordAnnotations) == 0 && len(batch.BookAnnotations) == 0 {
+		return nil
+	}
+	if err := h.store.Apply(batch); err != nil {
+		return err
+	}
+	h.holdHeldAnnotations(batch)
+	return nil
+}
+
+// heldAnnotationsKept は、アノテーションの有るレコードとブックごとに並びを keep で絞り、変わった物を batch に足す（書かない。h.mu を持って呼ぶ）
+func (h *Hub) heldAnnotationsKept(batch *storage.Batch, keep func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error)) error {
 	for key, body := range h.recordAnnotations {
 		kept, changed, err := keep(heldOn{Record: key}, body)
 		if err != nil {
@@ -102,12 +117,11 @@ func (h *Hub) sweepHeldAnnotations(keep func(on heldOn, body json.RawMessage) (j
 			batch.BookAnnotations = append(batch.BookAnnotations, storage.PageBody{Page: id, Body: kept})
 		}
 	}
-	if len(batch.RecordAnnotations) == 0 && len(batch.BookAnnotations) == 0 {
-		return nil
-	}
-	if err := h.store.Apply(batch); err != nil {
-		return err
-	}
+	return nil
+}
+
+// holdHeldAnnotations は、書いた batch のレコードとブックのアノテーションの並びを持ち、窓に知らせる（h.mu を持って呼ぶ）
+func (h *Hub) holdHeldAnnotations(batch storage.Batch) {
 	changed := make([]engine.RecordAnnotations, 0, len(batch.RecordAnnotations))
 	for _, r := range batch.RecordAnnotations {
 		h.holdRecordAnnotations(storage.RecordKey{Subject: r.Subject, Record: r.Record}, r.Body)
@@ -124,7 +138,6 @@ func (h *Hub) sweepHeldAnnotations(keep func(on heldOn, body json.RawMessage) (j
 	if len(books) > 0 {
 		h.broadcastBookAnnotations(books)
 	}
-	return nil
 }
 
 // broadcastBookAnnotations は、アノテーションが変わったブック・ブックの外のバインダの新しい並び changed（id → 並び）を、全部のつながりに知らせる

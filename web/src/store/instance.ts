@@ -17,7 +17,10 @@ import type {
   HostPlugins,
   HostRequest,
   HostStatus,
+  InstalledStaged,
   PendingMessage,
+  PluginSource,
+  Staged,
   Uninstalled,
   UpdateStatus,
 } from "./host-state"
@@ -183,6 +186,14 @@ export interface HostCalls {
   // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、ホストに書かずに数えてもらう（アンインストールの確かめ）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   ifUninstalled(id: string): Promise<IfUninstalled>
+  // 追加プラグインの入れる元 source を、インストールする前にホストに読んでもらう（設定画面のインストールのダイアログから）。
+  // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
+  stagePlugin(source: PluginSource): Promise<Staged>
+  // 読んでもらった入れる元 staged を、名乗る id が id のときだけインストールするのをホストに頼む（インストールの確かめから）。
+  // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
+  installStaged(staged: string, id: string): Promise<InstalledStaged>
+  // 読んでもらった入れる元 staged を捨ててもらう（インストールを取りやめた）。base のフックを通して使う
+  unstagePlugin(staged: string): Promise<void>
   // ページ ids のそれぞれを使っている見える所のページを、ホストに引いてもらう（書庫の全部のページを見るため。core/page-users.ts）。
   // base のフックを通して使う（プラグインに渡す actions には入れない）。ホストが無いか、頼めなければ投げる
   pageUsers(ids: readonly string[]): Promise<PageUsers>

@@ -3,10 +3,11 @@
 // 有効・無効を変えたあとと、アンインストールしたあとは、ホストが組み直して画面が読み直されるまで、待つモーダルで待たせる（長引いたら閉じて戻れる）。
 // 行の概要の下に、そのプラグインの問題を 1 行ずつ出す（描く所が止まった・読めない物のフォルダにある物［開く］・定義の一部が効いていない。無効の行には常駐の数えた問題を出さない）。
 // 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）。
-// 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（リンクした追加プラグインも。開発中を装って確かめを飛ばさせない）
+// 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（開発中を装って確かめを飛ばさせない）
 // 有効で、パーツポジションに出る物を持つ行には［パーツポジションで見る］を出し、押すとパーツポジションの設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
-// 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
+// 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
+// 節の末尾の［追加プラグインをインストール…］は、入れる元を常駐に読んでもらうダイアログを開き、読めたら名乗り・入れ替える物・移る物を出して確かめてから入れる
 // 読めない物のフォルダの帯から、1 つのプラグインに絞って開かれたら（設定カテゴリへの絞り込み）、その行だけを出し、上の札の［すべて見る］で全部に戻す
 
 import { useId, useState } from "react"
@@ -16,7 +17,7 @@ import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
 import { useInstance, useLayoutWarnings, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
-import { rowClass, Section, Switch } from "../dialog-host/FormParts"
+import { ActionButton, rowClass, Section, Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { movedPlacesOf } from "../library/library-rows"
@@ -31,6 +32,7 @@ import {
   type Asking,
   droppedRowsOf,
   hostLines,
+  type Installing,
   type Moving,
   problemsOf,
   rowProblemsOf,
@@ -38,7 +40,8 @@ import {
   windowWarnedOf,
   withPluginEnabled,
 } from "./enabled-plugins"
-import { useIfUninstalled, usePluginTitle, useUninstallPlugin } from "./hooks"
+import { useIfUninstalled, useInstallPlugin, usePluginTitle, useUninstallPlugin } from "./hooks"
+import { InstallSourceDialog } from "./InstallSourceDialog"
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
@@ -60,9 +63,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const { showToast } = useActions()
   const ifUninstalledOf = useIfUninstalled()
   const uninstallPlugin = useUninstallPlugin()
-  // 保管庫フォルダに入れた追加プラグインの id
-  const installed = useMatomezuState(s => s.hostPlugins?.installed)
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
+  const { installStaged, unstagePlugin } = useInstallPlugin()
+  // インストールの入れる元を選んでいるか（1 段目のダイアログ）と、読めた物の確かめ
+  const [choosingSource, setChoosingSource] = useState(false)
+  const [installing, setInstalling] = useState<Installing | null>(null)
   // 行のスイッチと、名前の label を結ぶ id の頭（行の中のボタンと問題の行は label の外に置き、押してもスイッチを変えない）
   const rowId = useId()
   const sections = useArrangeSections()
@@ -145,6 +150,19 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       refused()
     }
   }
+  const install = async (i: Installing) => {
+    setInstalling(null)
+    setWaiting({ message: t("Installing {plugin}…", { plugin: i.plugin }), late: false })
+    const refused = () => {
+      setWaiting(null)
+      showToast({ kind: "warn", message: kit.message("Could not install. Ask the AI for the reason") })
+    }
+    try {
+      if ((await installStaged(i.staged, i.id)).state === "refused") refused()
+    } catch {
+      refused()
+    }
+  }
   // 行の［パーツポジションで見る］（有効で、パーツポジションに出る物を持つ物だけ）
   const arrangeButton = (id: string) =>
     enabled.includes(id) && sectionsOwnedBy(sections, id).length > 0 ? (
@@ -161,7 +179,8 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 行のボタンの 1 行（［パーツポジションで見る］［アンインストール］。どちらも無ければ出さない）
   const rowButtons = (id: string) => {
     const arrange = arrangeButton(id)
-    const removable = installed?.includes(id) ?? false
+    // ホストの追加プラグインは、どれも保管庫フォルダに入れた物
+    const removable = versions?.[id] !== undefined
     return arrange || removable ? (
       <span className={styles.buttons}>
         {arrange}
@@ -238,6 +257,29 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           </div>
         </div>
       ))}
+      <span className={styles.install}>
+        <ActionButton primary onClick={() => setChoosingSource(true)}>
+          {t("Install an added plugin…")}
+        </ActionButton>
+      </span>
+      {choosingSource && (
+        <InstallSourceDialog
+          onCancel={() => setChoosingSource(false)}
+          onStaged={plugin => {
+            setChoosingSource(false)
+            setInstalling({
+              staged: plugin.staged,
+              id: plugin.id,
+              plugin: plugin.title,
+              version: plugin.version,
+              ...(plugin.description ? { description: plugin.description } : {}),
+              ...(plugin.installed !== undefined ? { installed: plugin.installed } : {}),
+              stops: plugin.stops.map(labelOf),
+              moving: movingOf(plugin.moved),
+            })
+          }}
+        />
+      )}
       <EnabledPluginDialogs
         enabling={
           enabling === null
@@ -249,6 +291,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
               }
         }
         uninstalling={uninstalling}
+        installing={installing}
         asking={asking}
         waiting={waiting}
         nameOf={nameOf}
@@ -261,6 +304,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         onCancelEnable={() => setEnabling(null)}
         onUninstall={u => void uninstall(u.id, u.plugin)}
         onCancelUninstall={() => setUninstalling(null)}
+        onInstall={i => void install(i)}
+        onCancelInstall={i => {
+          setInstalling(null)
+          void unstagePlugin(i.staged).catch(() => {}) // 捨てられなくても、常駐は古い物から捨てる
+        }}
         onDisable={a => {
           setAsking(null)
           apply(a.next, t("Disabling {plugin}…", { plugin: a.plugin }))
