@@ -9,7 +9,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Do not bundle `matomezu`, `react` or `zod` into your files, not even through a library that reads them inside. Two copies of them do not work together, and the host cannot see that you bundled them.
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings.
 - Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
-- Write rules that the data's shape cannot tell (how items relate to each other) in the page type's `holds`, and for records in the subject's `check`. Without them, actions can leave data that breaks those rules.
+- Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
 
 ## The project
