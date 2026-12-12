@@ -4,6 +4,7 @@
 //   bun eval/drawing/run.ts run <plan>      回す（記録に済んだ組は飛ばす。--fresh で記録を見ずに回す。--rebuild で実行ファイルを作り直す）
 //   bun eval/drawing/run.ts rescore         記録の回を、試しの常駐に残った図から数え直す（数え方を直したとき）
 //   bun eval/drawing/run.ts sketch <回の鍵の頭か pageFile の頭>  描いた図の見取り図（数え方が見る外枠・文字・線）を results/pages/<pageFile>.svg に
+//   bun eval/drawing/run.ts view [--rebuild]   試しの常駐を画面つきで立て、描いた物をブラウザで見る（Ctrl+C で止める）
 //   bun eval/drawing/run.ts report          記録から比べる表を書く
 //
 // 手順とプログラム・モデル・ストラテジの足し方は eval/drawing/README.md
@@ -16,7 +17,9 @@ import { mcpWrapper, PROGRAMS, probe, type Usage } from "./tool/programs"
 import {
   aiGet,
   ensureBinary,
+  ensureScreen,
   type Resident,
+  screenURL,
   startResident,
   userData,
   userPerform,
@@ -72,6 +75,7 @@ export interface Row {
   score?: Score
   book?: string
   page?: string
+  pageType?: string // 数えたページのタイプ
   pageFile?: string // 描いたページの read_page の答え（results/pages の下。rescore が読む）
   error?: string
 }
@@ -108,11 +112,14 @@ function readRows(): Row[] {
 }
 
 // 頼みの文
-function promptOf(cell: Cell, room: string, page: string, before: string, after: string): string {
+// 頼みの文。ページを用意した回（page）はそこに描かせ、用意しない回（book だけ）はそのブックに合うタイプのページを 1 枚足すところから任せる
+function promptOf(cell: Cell, room: string, at: { page: string } | { book: string }, before: string, after: string): string {
   return [
     before,
     `Join matomezu with the join tool as the workroom "${room}". If it answers that you wait for the user, call view every few seconds until you have joined (the user accepts it soon).`,
-    `Then draw what the request below asks on the drawing page ${page} (it is empty and already made: draw on it, do not make another page or book). Write the texts of the figure in Japanese.`,
+    "page" in at
+      ? `Then draw what the request below asks on the drawing page ${at.page} (it is empty and already made: draw on it, do not make another page or book). Write the texts of the figure in Japanese.`
+      : `Then write what the request below asks as one page in the book ${at.book} (it is empty: add the page to it with the page type that shows it best, and do not make another book). Write its texts in Japanese.`,
     `Request: ${cell.subject.request}`,
     "When the figure is finished, answer with one line that it is done.",
     after,
@@ -172,9 +179,14 @@ async function runCell(
   const injected = hashOf(injections)
   const key = keyOf({ ...cell, subject: cell.subject.id }, injected)
   const room = `eval-${createHash("sha256").update(`${key}|${Date.now()}`).digest("hex").slice(0, 10)}`
-  const made = await userPerform<{ book: string; page: { page: string } }>(r, "@matomezu/base:book-create", {
-    title: room,
-    page: { type: DRAWING, title: cell.subject.title, paper: "@matomezu/base:a4", orientation: "landscape" },
+  const choose = cell.subject.types !== undefined
+  // ブックの名前は、画面で見たときに回が分かるように（同じフォルダで重ならないように部屋の名前を添える）
+  const title = `${cell.program} ${cell.model}${cell.effort ? ` ${cell.effort}` : ""} / ${cell.strategy} / ${cell.subject.id} #${cell.repeat} (${room})`
+  const made = await userPerform<{ book: string; page?: { page: string } }>(r, "@matomezu/base:book-create", {
+    title,
+    ...(choose
+      ? {}
+      : { page: { type: DRAWING, title: cell.subject.title, paper: "@matomezu/base:a4", orientation: "landscape" } }),
   })
   const base: Row = {
     at: new Date().toISOString(),
@@ -195,7 +207,7 @@ async function runCell(
     seconds: 0,
     readType: false,
     book: made.book,
-    page: made.page.page,
+    ...(made.page ? { page: made.page.page } : {}),
   }
   const work = mkdtempSync(join(tmpdir(), "matomezu-eval-"))
   const cellDir = join(work, "cell")
@@ -204,7 +216,7 @@ async function runCell(
   const mcp = mcpWrapper(r, work, program, cellDir, session)
   if (!(await probe(mcp, marker))) return { ...base, error: "MCP が試しの常駐に届かない（回さなかった）" }
   const launch = program.launch({
-    prompt: promptOf(cell, room, made.page.page, applied.before, applied.after),
+    prompt: promptOf(cell, room, made.page ? { page: made.page.page } : { book: made.book }, applied.before, applied.after),
     model: cell.model,
     effort: cell.effort,
     mcp,
@@ -236,16 +248,34 @@ async function runCell(
     ...base,
     seconds: Math.round((Date.now() - started) / 1000),
     usage,
-    readType: usage.actionsIds.includes(DRAWING),
+    readType: false,
     status: Date.now() - started >= CELL_TIMEOUT_MS ? "timeout" : code === 0 ? "done" : "failed",
   }
   if (!(await accepted)) return { ...row, status: "not-joined", error: `参加の頼みが来なかった（${work}/stdout.txt）` }
   try {
-    const read = await aiGet<ReadPage>(r, `/api/ai/pages/${made.page.page}`)
+    // タイプを選ばせた回は、AI が足した最初のページを数える
+    let page = made.page?.page
+    if (!page) {
+      const outline = await aiGet<{ book: { lineup?: { kind: string; id: string }[] } }>(
+        r,
+        `/api/ai/books/${made.book}?outline=1`,
+      )
+      page = outline.book.lineup?.find(x => x.kind === "page")?.id
+      if (!page) return { ...row, error: "ページを足さなかった" }
+    }
+    const read = await aiGet<ReadPage>(r, `/api/ai/pages/${page}`)
     mkdirSync(PAGES, { recursive: true })
     const pageFile = `${hashOf(`${key}|${row.at}`)}.json`
     writeFileSync(join(PAGES, pageFile), JSON.stringify(read))
-    return { ...row, pageFile, score: score(read, cell.subject) }
+    const pageType = read.page.type ?? ""
+    return {
+      ...row,
+      page,
+      pageType,
+      readType: usage.actionsIds.includes(pageType),
+      pageFile,
+      score: score(read, cell.subject),
+    }
   } catch (e) {
     return { ...row, error: `数えられなかった: ${(e as Error).message}` }
   }
@@ -335,6 +365,28 @@ async function rescore() {
   report()
 }
 
+// 試しの常駐を画面つきで立て、ブラウザで開く URL を出す。記録の回のブックの名前を、回が分かる名前にそろえる
+async function view(rebuild: boolean) {
+  const screen = await ensureScreen(CACHE, rebuild)
+  const r = await startResident(ROOT, await ensureBinary(CACHE, rebuild), screen)
+  const stop = async () => {
+    await r.stop()
+    process.exit(0)
+  }
+  process.on("SIGINT", stop)
+  process.on("SIGTERM", stop)
+  // 言語は開いた窓の言語にする（値を消すと、窓が自分の言語を書く）
+  await userPerform(r, "@matomezu/base:settings-set", { values: { "@matomezu/base:lang": null } })
+  for (const row of readRows()) {
+    if (!row.book) continue
+    const title = `${row.program} ${row.model}${row.effort ? ` ${row.effort}` : ""} / ${row.strategy} / ${row.subject} #${row.repeat} (${row.book.slice(0, 8)})`
+    await userPerform(r, "@matomezu/base:book-update", { title }, { book: row.book }).catch(() => undefined)
+  }
+  console.log(`ブラウザで開く（書庫の日付のフォルダに、回ごとのブックが並ぶ）: ${await screenURL(r)}`)
+  console.log("見終わったら Ctrl+C で試しの常駐を止める")
+  await new Promise(() => undefined)
+}
+
 // 記録から比べる表を書く: プログラム・モデル・effort・ストラテジ・お題の組（tune / check）ごとに、平均と最悪
 export function report() {
   const rows = readRows().filter(x => x.score)
@@ -346,7 +398,7 @@ export function report() {
     groups.set(k, [...(groups.get(k) ?? []), x])
   }
   const lowerBetter = ["overlaps", "truncated", "crossings", "crossesBox", "edgeRuns", "endText", "reenters"] as const
-  const higherBetter = ["words", "linesOk", "nestOk", "paperUse"] as const
+  const higherBetter = ["typeOk", "words", "linesOk", "nestOk", "paperUse"] as const
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
   const head = [
     "プログラム",
@@ -368,7 +420,7 @@ export function report() {
   const lines = [
     "# 描き方の指針の比べ",
     "",
-    `書いた時刻: ${new Date().toISOString()}。数は「平均 / 最悪」。overlaps〜reenters は少ないほど、words〜paperUse は多いほど良い。`,
+    `書いた時刻: ${new Date().toISOString()}。数は「平均 / 最悪」。overlaps〜reenters は少ないほど、typeOk〜paperUse は多いほど良い。`,
     "お題 tune は指針を直すのに使った物、check は確かめるだけの物。差し込みは中身のハッシュ（指針の文を直すと別の行）。製品から届くが × の行は、頼みの文の前後など製品が差し込めない所を使う（効き目の上限を測る物）。全文を取ったは、actions で図面のタイプの全文（指針はここ）を取った回。",
     "",
     `| ${head.join(" | ")} |`,
@@ -424,9 +476,10 @@ if (import.meta.main) {
       writeFileSync(file, sketch((JSON.parse(readFileSync(join(PAGES, row.pageFile as string), "utf8")) as ReadPage).page))
       console.log(`${row.key}: ${file}`)
     }
-  } else if (cmd === "report") report()
+  } else if (cmd === "view") await view(process.argv.includes("--rebuild"))
+  else if (cmd === "report") report()
   else {
-    console.log("使い方: bun eval/drawing/run.ts run <plan>（eval/drawing/plans の名前）| rescore | sketch <鍵> | report")
+    console.log("使い方: bun eval/drawing/run.ts run <plan>（eval/drawing/plans の名前）| rescore | sketch <鍵> | view | report")
     console.log(`回す表: ${readdirSync(join(ROOT, "plans")).join(", ")}`)
     process.exit(2)
   }

@@ -1,0 +1,8 @@
+{
+  "id": "tune-choose-plans",
+  "set": "tune",
+  "title": "料金のプランの比べ",
+  "request": "料金のプランを比べられるようにまとめて。ライトは月 500 円で利用者 3 人・保存 5GB。スタンダードは月 1500 円で利用者 10 人・保存 50GB。プロは月 4000 円で利用者 50 人・保存 500GB。",
+  "types": ["@matomezu/data:dataset", "@matomezu/html:html"],
+  "keys": { "words": ["ライト", "スタンダード", "プロ", "500", "1500", "4000"], "lines": [], "nest": [] }
+}

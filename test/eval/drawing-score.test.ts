@@ -117,3 +117,16 @@ test("端の箱の中を通る、ひと続きの所の数（出てまた入る�
     ),
   ).toBe(1)
 })
+
+test("タイプを選ばせたお題: 選んだタイプが合うタイプにあるかと、ページのフィールドの文字の言葉", () => {
+  const markdown = {
+    page: testPage("@matomezu/markdown:markdown", "m", { title: "記録", text: "出席は田中" } as never) as never,
+  }
+  const keys = { words: ["田中", "佐藤"], lines: [], nest: [] }
+  const fits = score(markdown, { ...subject(keys), types: ["@matomezu/markdown:markdown"] })
+  expect(fits.typeOk).toBe(1)
+  expect(fits.words).toBe(1 / 2)
+  expect(fits.missing).toEqual(["言葉 佐藤"])
+  expect(score(markdown, { ...subject(keys), types: ["@matomezu/data:dataset"] }).typeOk).toBe(0)
+  expect(score(markdown, subject(keys)).typeOk).toBe(1)
+})

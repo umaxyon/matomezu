@@ -5,6 +5,7 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { goBuild } from "../../../scripts/go-build"
+import { webBuild } from "../../../scripts/web-build"
 
 export interface Resident {
   url: string
@@ -27,13 +28,28 @@ export async function ensureBinary(cache: string, rebuild: boolean): Promise<str
   return out
 }
 
+// 画面を作る（本番向けのビルドと文字と絵文字。e2e の画面と同じ作り方。rebuild で作り直す）
+export async function ensureScreen(cache: string, rebuild: boolean): Promise<string> {
+  const out = resolve(cache, "screen")
+  if (rebuild || !existsSync(join(out, "index.html"))) {
+    const run = async (cmd: string[]) => {
+      const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" }).exited
+      if (code !== 0) throw new Error(`画面を作れなかった（${cmd.join(" ")}: ${code}）`)
+    }
+    await run(webBuild(out, "production"))
+    await run(["bun", "scripts/fonts.ts", "copy", join(out, "fonts")])
+    await run(["bun", "scripts/emoji.ts", "copy", out])
+  }
+  return out
+}
+
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-// 試しの常駐を立て、利用者として動く画面 cookie を取る
-export async function startResident(root: string, binary: string): Promise<Resident> {
+// 試しの常駐を立て、利用者として動く画面 cookie を取る。screen を渡せば画面つきで（無ければ空の画面のフォルダで）
+export async function startResident(root: string, binary: string, screen?: string): Promise<Resident> {
   const home = resolve(root, ".home")
   const cache = resolve(root, ".cache")
-  const web = join(cache, "web")
+  const web = screen ?? join(cache, "web")
   mkdirSync(home, { recursive: true })
   mkdirSync(web, { recursive: true })
   const guidesFile = join(cache, "guides.json")

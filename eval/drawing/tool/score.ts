@@ -32,6 +32,7 @@ export interface Score {
   nestOk: number // 答えのキーの内包のうち、満たした割合（0〜1。キーが無ければ 1）
   missing: string[] // 満たさなかったキー
   paperUse: number // 形の外枠が紙に占める割合（0〜1）
+  typeOk: number // お題の合うタイプ（types）を選んだか（1 か 0。タイプを選ばせないお題は 1）
 }
 
 // read_page の答え（使う所だけ）
@@ -162,7 +163,9 @@ export function score(read: ReadPage, subject: Subject): Score {
     for (let p = parentOf.get(id); p !== undefined; p = parentOf.get(p)) out.push(p)
     return out
   }
-  const allText = [...own.values(), page.title ?? ""].join(" ")
+  // ページのどこかの文字: 物の文字と、ページのフィールド（文書の本文・木の節など）の文字
+  const { items: _, ...fields } = page as unknown as Record<string, unknown>
+  const allText = [...own.values(), ...textsOf(fields)].join(" ")
   const missing: string[] = []
   // 満たした数（満たさなかった物は missing に名前を足す）
   const count = <T>(keys: readonly T[], ok: (k: T) => boolean, name: (k: T) => string) =>
@@ -195,7 +198,8 @@ export function score(read: ReadPage, subject: Subject): Score {
   let endText = 0
   let reenters = 0
   let paperUse = 0
-  try {
+  // 線と外枠は、形を置くタイプのページだけ数える（文書や表のページには無い）
+  if (page.items) try {
     tangle = tangleScore(CATALOG, page)
     const drawn = drawnOf(CATALOG, page)
     const lineOf = new Map(lines.map(l => [l.item.id, l.item]))
@@ -245,5 +249,6 @@ export function score(read: ReadPage, subject: Subject): Score {
     nestOk: ratio(nestOk, subject.keys.nest.length),
     missing,
     paperUse: Math.round(paperUse * 100) / 100,
+    typeOk: subject.types === undefined || subject.types.includes(String(page.type)) ? 1 : 0,
   }
 }
