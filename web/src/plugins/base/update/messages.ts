@@ -6,6 +6,7 @@ export const UPDATE_MESSAGES = defineMessages({
   "{from} → {to}": { en: "{from} → {to}", ja: "{from} → {to}" },
   "The data format changed": { en: "The data format changed", ja: "データの形が変わりました" },
   "The screen was updated": { en: "The screen was updated", ja: "画面が新しくなりました" },
+  "The data was restored": { en: "The data was restored", ja: "データがリストアされました" },
   "{count} edits did not reach the server": {
     en: "{count} edits did not reach the server",
     ja: "届いていない操作 {count} 件",

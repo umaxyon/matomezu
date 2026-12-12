@@ -1,7 +1,7 @@
 // プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ。
 // プロジェクトを作るのは、最初の 1 度は常駐が初めて起動したときに行う（project-add の引数は省いてよい）
 import { z as zod } from "zod"
-import { NO_RECORD } from "../../../plugin-api"
+import { NO_RECORD, REMOVED } from "../../../plugin-api"
 import { type Records, readRecord } from "../by"
 import { kit } from "../kit"
 import {
@@ -210,6 +210,22 @@ export const PROJECT_CLOSE = kit.defineAction({
     if (now === NO_RECORD) return { declined: "name the project to close with on.record" }
     if (now.closed) return { declined: "the project is closed already" }
     return { next: { ...now, closed: true }, result: {} }
+  },
+})
+
+// 閉じたプロジェクトを消す（利用者だけ）。そのチケット・ストーリー・チケットの履歴と、
+// チケットとプロジェクトのバックヤードのブックは、消えた先の片付けと core が同じ書き込みで消す
+export const PROJECT_REMOVE = kit.defineAction({
+  id: "project-remove",
+  title: "delete project",
+  aiDescription: "Delete the closed project named by on.record with its tickets and stories (only the user).",
+  target: PROJECT.id,
+  userOnly: true,
+  args: zod.strictObject({}),
+  run: now => {
+    if (now === NO_RECORD) return { declined: "name the project to delete with on.record" }
+    if (!now.closed) return { declined: "close the project before deleting it" }
+    return { next: REMOVED, result: {} }
   },
 })
 

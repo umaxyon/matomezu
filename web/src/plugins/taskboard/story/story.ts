@@ -8,7 +8,7 @@
 // 矢印はカードの上を通らない（story-map の arrowShape）: カードに塞がれる矢印は story-link が断り、story-add・story-update（位置）が同じ書き込みで外す
 
 import { z } from "zod"
-import { NO_RECORD, parsedRecord } from "../../../plugin-api"
+import { NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -75,6 +75,10 @@ export const STORY = kit.defineSubject({
   // 伝言などは、ストーリーそれ自身（地図のカード）と、ストーリーの地図の右の詳細に付く
   annotations: { anchors: s => [s.id, storySideIdOf(s.id)] },
   refers: s => [{ subject: PROJECT.id, id: s.project }],
+  // プロジェクトが消えたら、同じ書き込みでそのストーリーも消す（消えた先の片付け）
+  boundRecords: [
+    { subject: PROJECT.id, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
+  ],
   // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1（開いていれば値なし）
   keys: {
     project: { type: "text", of: s => s.project },

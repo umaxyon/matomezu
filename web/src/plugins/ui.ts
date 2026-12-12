@@ -178,6 +178,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:settings-plugins",
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
+      "@matomezu/base:settings-backup",
     ],
     "@matomezu/base:system-folder-view": [
       "@matomezu/base:scrap-tray-view",
@@ -207,6 +208,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-ticket",
       "@matomezu/base:wide-search-full-text",
     ],
+    "@matomezu/base:trash-tools": ["@matomezu/taskboard:closed-projects-button"],
     "@matomezu/base:rich-bar": [
       "@matomezu/base:rich-bar-bold",
       "@matomezu/base:rich-bar-marker",

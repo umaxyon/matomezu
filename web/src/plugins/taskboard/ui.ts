@@ -3,6 +3,8 @@
 import { definePluginUi } from "../../plugin-api/ui"
 import { TASKBOARD_PLUGIN } from "."
 import { TASKBOARD } from "./board/ui"
+import { CLOSED_PROJECTS_DIALOG } from "./closed-projects"
+import { CLOSED_PROJECTS_BUTTON, ClosedProjectsDialog } from "./closed-projects/ui"
 import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
@@ -29,8 +31,13 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     TICKET_OPENER,
     HISTORY_OPENER,
     TICKET_QUESTION_OPENER,
+    CLOSED_PROJECTS_BUTTON,
   ],
-  dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog, [STORY_PROMPT_DIALOG.id]: StoryPromptDialog },
+  dialogViews: {
+    [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog,
+    [STORY_PROMPT_DIALOG.id]: StoryPromptDialog,
+    [CLOSED_PROJECTS_DIALOG.id]: ClosedProjectsDialog,
+  },
   dialogSlots: { [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL] },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
@@ -59,5 +66,6 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:wide-search-open-ticket": typeof TICKET_OPENER
     "@matomezu/taskboard:ticket-question-opener": typeof TICKET_QUESTION_OPENER
     "@matomezu/taskboard:wide-search-open-history": typeof HISTORY_OPENER
+    "@matomezu/taskboard:closed-projects-button": typeof CLOSED_PROJECTS_BUTTON
   }
 }
