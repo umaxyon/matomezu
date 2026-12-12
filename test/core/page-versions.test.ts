@@ -1,12 +1,13 @@
 // 定義の版: 古い版のページは読むときに migrate で今の形にし（アイテムを先に、そのあとページのタイプ）、
 // 定義より新しい版の物と、移し替えても合わない物は、元のデータのまま読めない物にする
 import { describe, expect, test } from "bun:test"
-import { checkBooks, readablePage, unreadableCodeOf } from "../../web/src/core/book-read"
+import { checkBooks, readablePage, readLibrary, unreadableCodeOf } from "../../web/src/core/book-read"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { stampVersions, versionsDiffer } from "../../web/src/core/page-versions"
+import { performIn, type World } from "../../web/src/core/perform-world"
 import { NEST_BOX as BOX, boxData } from "../boxes"
 import { DRAWING, drawingPage, testBook } from "../lineup"
-import { CORE_CATALOG } from "../support"
+import { actionCtx, CORE_CATALOG, worldRows } from "../support"
 
 // 四角を版 2 にした機能台帳: 版 1 の四角は props に legacy を持ち、版 2 で落とす。ページのタイプ（描画）も版 2 にし、移す前の中のアイテムを seen に写す
 function catalogV2(): { catalog: CoreCatalog; seen: unknown[] } {
@@ -79,5 +80,38 @@ describe("版を合わせて読む", () => {
     ])
     expect(read.warnings).toEqual([])
     expect(read.books[0]!.lineup[0]).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+  })
+})
+
+describe("版を記す", () => {
+  test("アクションが書いたページには、今の定義の版を記す（版 1 の定義は記さない）", () => {
+    const { catalog } = catalogV2()
+    const rows = worldRows([testBook("b1", "B", [drawingPage("p1")])])
+    const read = readLibrary(catalog, rows.pages, rows.folders)
+    const world: World = { ...read.library, settings: {}, annotations: {}, records: {}, counters: {} }
+    const done = performIn(
+      world,
+      "@matomezu/paper:item-place",
+      { item: BOX, at: { x: 40, y: 40 } },
+      { page: "p1" },
+      actionCtx({ catalog }),
+    )
+    expect(done.ok).toBe(true)
+    const page = done.ok ? done.changes?.pages.p1 : undefined
+    expect(page).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+    const plain = performIn(
+      {
+        ...readLibrary(CORE_CATALOG, rows.pages, rows.folders).library,
+        settings: {},
+        annotations: {},
+        records: {},
+        counters: {},
+      },
+      "@matomezu/paper:item-place",
+      { item: BOX, at: { x: 40, y: 40 } },
+      { page: "p1" },
+      actionCtx(),
+    )
+    expect(plain.ok ? plain.changes?.pages.p1 : undefined).not.toHaveProperty("versions")
   })
 })

@@ -3,7 +3,7 @@
 import type { CoreCatalog } from "./core-catalog"
 import { migrated, type Versioned } from "./def/migrate"
 
-export type PageVersions = Readonly<Record<string, number>>
+type PageVersions = Readonly<Record<string, number>>
 
 // 版を合わせたページ: 今の版のページ page と、移し替えたか moved。定義より新しい版を持てば NEWER、migrate が投げたら FAILED
 export const NEWER = "newer"
@@ -53,7 +53,7 @@ const versionIn = (raw: Raw, id: string): number => {
 }
 
 // 今の定義が書いたページ page に記す版（版 2 以上の定義だけ。無ければ undefined で、フィールドを持たない）
-export function versionsOf(catalog: CoreCatalog, page: Raw): PageVersions | undefined {
+function versionsOf(catalog: CoreCatalog, page: Raw): PageVersions | undefined {
   const entries = defsIn(catalog, page)
     .filter(d => d.version > 1)
     .map(d => [d.id, d.version] as const)
@@ -92,15 +92,18 @@ export function matchVersions(catalog: CoreCatalog, raw: Raw): VersionsRead {
   const defs = defsIn(catalog, raw)
   if (defs.some(d => versionIn(raw, d.id) > d.version)) return NEWER
   if (!defs.some(d => versionIn(raw, d.id) < d.version)) return { page: raw, moved: false }
+  // migrate が投げた物（プラグインの関数の誤り）と、アイテムでない物を返した物は、移し替えられない
+  let unfit = false
   try {
     const items = mapItems(raw, i => {
       const def = typeof i.item === "string" ? catalog.items.get(i.item) : undefined
       const from = def ? versionIn(raw, def.id) : 0
       if (!def || from >= def.version) return i
       const moved = migrated(def, from, i)
-      if (!isRecord(moved)) throw new Error(`${def.id}: migrate did not return an item`)
-      return moved
+      if (!isRecord(moved)) unfit = true
+      return isRecord(moved) ? moved : i
     })
+    if (unfit) return FAILED
     const type = typeof raw.type === "string" ? catalog.pageTypes.get(raw.type) : undefined
     const from = type ? versionIn(raw, type.id) : 0
     const page = type && from < type.version ? migrated(type, from, items) : items

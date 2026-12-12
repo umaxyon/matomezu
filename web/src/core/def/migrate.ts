@@ -2,6 +2,8 @@
 // キーは移す元の版で、関数はその版のデータを受けて、次の版の形のデータを返す。版が 2 以上の定義は、1 から一つ前の版までを全部持つ（E166・E167）。
 // アイテムの関数はアイテム 1 つ（置いたアイテムのデータ）を、ページのタイプの関数はページ 1 枚（中のアイテムを先に今の版にした物）を、
 // レコードの種類の関数はレコード 1 件を受ける。返した物は、今の定義の形で確かめ直す（合わなければ読めない物になる）
+import { fail } from "../errors"
+
 export type Migrations = Readonly<Record<number, (data: unknown) => unknown>>
 
 // 版を持つ定義（版の移し替えを書ける物）
@@ -16,7 +18,7 @@ export function migrated(def: Versioned, from: number, data: unknown): unknown {
   let moved = data
   for (let v = from; v < def.version; v++) {
     const step = def.migrate?.[v]
-    if (step === undefined) throw new Error(`${def.id}: no migrate from version ${v}`)
+    if (step === undefined) fail("E166", { kind: "definition", id: def.id, version: `${def.version}`, from: `${v}` })
     moved = step(moved)
   }
   return moved
