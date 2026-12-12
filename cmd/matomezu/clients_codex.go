@@ -114,9 +114,9 @@ func askYes(question string) bool {
 	return answer == "" || answer == "y" || answer == "yes"
 }
 
-// codexHooksStoppedNotice は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、AI に伝える文（止めていないか、読めなければ空）。
+// codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
 // Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
-func codexHooksStoppedNotice(thread string) string {
+func codexHooksStoppedFix(thread string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	socket := codexdeliver.SocketPath(codexprogram.Home())
@@ -134,13 +134,13 @@ func codexHooksStoppedNotice(thread string) string {
 	if !codexprogram.HooksStopped(lists...) {
 		return ""
 	}
-	return codexprogram.StoppedNotice
+	return codexprogram.StoppedFix
 }
 
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, StoppedNotice: codexHooksStoppedNotice}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, StoppedFix: codexHooksStoppedFix}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
 		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}

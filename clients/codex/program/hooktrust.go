@@ -137,6 +137,5 @@ const (
 	ForeignText = "matomezu did not trust its hooks for Codex, because the plugin Codex reads is not the same as the one installed from %s."
 )
 
-// StoppedNotice は、join の答えに添える、この会話の matomezu のフックが止まっている事（AI が利用者に、利用者の言語で伝える）
-const StoppedNotice = "Codex is not running matomezu's hooks in this conversation, because they are new or changed and wait for the user to trust them: until then matomezu cannot bring its notices and the user's notes into this conversation. " +
-	"Tell the user, in the user's language, what happened and how to fix it: type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
+// StoppedFix は、会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
+const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
