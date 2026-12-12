@@ -379,3 +379,11 @@ test("レーダーは行 1 つが軸 1 本で、12 時から右回りに並ぶ�
   // 軸が無ければ null
   expect(radarLayout(TABLE, props({ view: "radar" }), size)).toBeNull()
 })
+
+test("外枠 border は既定で線あり（line）。none でも大きさと中の並びは変わらない。ほかの値は項目の形に合わない", () => {
+  const lined = ChartPropsSchema.parse({ caption: "題" })
+  expect(lined.border).toBe("line")
+  const none = ChartPropsSchema.parse({ caption: "題", border: "none" })
+  expect(areasOf(none, { w: 300, h: 200 })).toEqual(areasOf(lined, { w: 300, h: 200 }))
+  expect(ChartPropsSchema.safeParse({ border: "dashed" }).success).toBe(false)
+})

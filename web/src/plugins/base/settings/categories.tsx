@@ -5,6 +5,11 @@ import type { ReactNode } from "react"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
+import { NOTE_EXPIRY } from "../note/expiry"
+import { PARTICIPANT_ALIVE } from "../participant/alive"
+import { CONTEXT_SCALE } from "../participant/context-gauge"
+import { LISTED_WORKROOMS_SETTING } from "../participant/listed-workrooms"
+import { SESSION_RENAME } from "../participant/work-title"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { ArrangementPane } from "./ArrangementPane"
 import { ENABLED_PLUGINS } from "./enabled-plugins"
@@ -44,6 +49,13 @@ export const GENERAL_CATEGORY = defineSettingsCategory({
       <UserSettings />
     </>
   ),
+})
+
+// ワークルーム: ワークルームの AI にかかわる利用者の設定（伝言・参加・コンテキストバー・セッション名・AI に見せるワークルーム）
+export const WORKROOM_CATEGORY = defineSettingsCategory({
+  id: kit.name("settings-workroom"),
+  title: kit.message("Workroom"),
+  settings: [NOTE_EXPIRY.id, PARTICIPANT_ALIVE.id, CONTEXT_SCALE.id, SESSION_RENAME.id, LISTED_WORKROOMS_SETTING.id],
 })
 
 // プラグイン: 追加プラグインの有効・無効

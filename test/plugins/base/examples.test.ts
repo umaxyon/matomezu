@@ -74,3 +74,53 @@ test("ページを写せないタイプの作例（E148）と、アクション�
     ["E150", { id: PAGE_ADD, example: "@matomezu/flowchart:gone" }],
   ])
 })
+
+const example = (id: string) => examplesOf(CORE_CATALOG).find(e => e.def.id === id)!
+type Chart = {
+  item: string
+  props: {
+    dataset: string
+    x?: string
+    series: { column: string }[]
+    cellVisuals?: Record<string, { visual: string; colors?: Record<string, string> }>
+  }
+}
+type Table = { columns: { id: string }[]; rows: { cells: (string | number)[] }[] }
+
+test("作例のグラフが指せるのは作例だけ。作例でない物を指すと error（E439）", () => {
+  const def = example("@matomezu/drawing:compare-options").def
+  const stray: ExampleDef = {
+    ...def,
+    content: t => {
+      const made = def.content(t) as unknown as { items: Chart[] }
+      return {
+        ...made,
+        items: made.items.map(i =>
+          i.item === "@matomezu/data:shape-data" ? { ...i, props: { ...i.props, dataset: "elsewhere" } } : i,
+        ),
+      } as never
+    },
+  }
+  expect(codes(withExamples(DRAWING, [stray]))).toEqual([["E439", { id: def.id, page: "elsewhere" }]])
+})
+
+test("図面の作例のグラフは、どの言語でも、指す表の作例にある列と、表にある文字（バッジ）を名指す", () => {
+  for (const lang of ["en", "ja"] as const) {
+    for (const id of ["@matomezu/drawing:compare-options", "@matomezu/drawing:talk-with-numbers"]) {
+      const page = examplePage(CORE_CATALOG, example(id), lang) as unknown as { items: Chart[] }
+      for (const chart of page.items.filter(i => i.item === "@matomezu/data:shape-data")) {
+        const table = (examplePage(CORE_CATALOG, example(chart.props.dataset), lang) as unknown as { table: Table })
+          .table
+        const columns = table.columns.map(c => c.id)
+        const named = [...(chart.props.x ? [chart.props.x] : []), ...chart.props.series.map(s => s.column)]
+        expect(named.filter(c => !columns.includes(c))).toEqual([])
+        for (const [column, visual] of Object.entries(chart.props.cellVisuals ?? {})) {
+          const colors = visual.visual === "badge" ? (visual.colors ?? {}) : {}
+          const at = columns.indexOf(column)
+          const cells = new Set(table.rows.map(r => r.cells[at]))
+          expect(Object.keys(colors).filter(text => !cells.has(text))).toEqual([])
+        }
+      }
+    }
+  }
+})

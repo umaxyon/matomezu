@@ -25,7 +25,12 @@ test("ツールボックスのリストで置くと、キャプションの見�
   // 行の右クリックで行のメニュー
   await list.getByRole("listitem").first().click({ button: "right" })
   const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem")).toHaveText(["右プレスメニューSpace", "行の編集…", "行を削除"])
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "右プレスメニューSpace",
+    "下に行を追加",
+    "行の編集…",
+    "行を削除",
+  ])
   await menu.getByRole("menuitem", { name: "行を削除" }).click()
   await expect(list.getByRole("listitem")).toHaveText(["卵6 個"])
   // 編集のダイアログの「行を削除」は、確かめずに行を消して閉じる。追加のダイアログには無い
@@ -35,6 +40,32 @@ test("ツールボックスのリストで置くと、キャプションの見�
   await expect(list.getByRole("listitem")).toHaveCount(0)
   await list.getByRole("button", { name: "行の追加" }).click()
   await expect(page.getByRole("dialog", { name: "行の追加" }).getByRole("button", { name: "行を削除" })).toHaveCount(0)
+})
+
+test("リストの設定で追加ボタンを切ると「＋」が消え、行の右クリックの「下に行を追加」でその行のすぐ下に足す。行を全部消すと「＋」が出る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const list = await addList(page, "手順")
+  await addRow(page, list, "一")
+  await addRow(page, list, "三")
+  await list.getByText("手順").dblclick()
+  const dialog = page.getByRole("dialog", { name: "リストの編集" })
+  await dialog.getByRole("switch", { name: "追加ボタン" }).click()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(list.getByRole("button", { name: "行の追加" })).toHaveCount(0)
+  await list.getByRole("listitem").first().click({ button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "下に行を追加" }).click()
+  const add = page.getByRole("dialog", { name: "行の追加" })
+  await add.getByLabel("キャプション", { exact: true }).fill("二")
+  await add.getByRole("button", { name: "追加" }).click()
+  await expect(list.getByRole("listitem")).toHaveText(["一", "二", "三"])
+  for (let i = 0; i < 3; i++) {
+    await list.getByRole("listitem").first().click({ button: "right" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "行を削除" }).click()
+  }
+  await expect(list.getByRole("listitem")).toHaveCount(0)
+  await expect(list.getByRole("button", { name: "行の追加" })).toBeVisible()
 })
 
 test("チェックリストにすると行の左にチェックが出て、押すだけで入れ切りする。チェックの入ったリストでチェックリストを切ろうとすると、その場で確かめる", async ({

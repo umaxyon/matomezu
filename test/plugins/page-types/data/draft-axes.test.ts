@@ -26,7 +26,7 @@ const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   skip: "even",
   picked: [],
   cardRow: null,
-  badges: {},
+  cellVisuals: {},
   ...over,
 })
 const draft = (types: ("number" | "text")[]): Draft => ({

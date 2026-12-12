@@ -169,12 +169,17 @@ test("高さを決めたダイアログの中身を囲んで付けた伝言の�
     el.scrollTop = 30
   })
   await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 30))
-  // 囲んだ所が中身の見える所の外へ出れば、吹き出しは見出しの上に残らず、見える所の上の縁に寄って付いて行く（ほかの物の吹き出しと同じ）
+  // 囲んだ所が中身の見える所の外へ出れば、吹き出しは見出しの上に残らず、マークポインタに替わって見える所の上の縁に寄って付いて行く（ほかの物の吹き出しと同じ）。
+  // 窓をさらに低くして一番下まで送れば、中身の高さによらず囲んだ所（上から 60px）は外へ出る
+  await page.setViewportSize({ width: 1280, height: 160 })
   await region.evaluate(el => {
     el.scrollTop = el.scrollHeight
   })
   const seen = (await region.boundingBox())!
-  await expect.poll(async () => (await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(seen.y - 1)
+  const pointer = page.locator("[data-mark-pointer]")
+  await expect(pointer).toBeVisible()
+  await expect(bubble).toHaveCount(0)
+  await expect.poll(async () => (await pointer.boundingBox())!.y).toBeGreaterThanOrEqual(seen.y - 1)
 })
 
 test("高さを決めないダイアログが窓より高く、ダイアログごとスクロールしても、囲んだ所の吹き出しは一緒に動く", async ({

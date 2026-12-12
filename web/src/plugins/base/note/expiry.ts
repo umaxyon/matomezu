@@ -7,6 +7,7 @@ const NOTE_EXPIRY_CHOICES = ["0", "5", "15", "30", "60", "480", "never"] as cons
 export const NOTE_EXPIRY = kit.defineSetting({
   id: "note-expiry",
   title: "Note expiry",
+  help: kit.message("A note the AI has read goes away when you talk to that AI after this time"),
   schema: z.enum(NOTE_EXPIRY_CHOICES),
   default: "60",
   optionTitles: {

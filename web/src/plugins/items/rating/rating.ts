@@ -5,16 +5,24 @@
 // 置くときはダイアログを開かない。編集のダイアログも持たない（選んでいる間のバーと、その場の編集で変える）
 import { z } from "zod"
 import type { Size } from "../../../plugin-api"
-import { ART_LOOK, ColorSchema, colorPaint, figureLayout, minWrap, richText, textWidth } from "../../base"
+import {
+  ART_LOOK,
+  ColorSchema,
+  colorPaint,
+  figureLayout,
+  minWrap,
+  richText,
+  STAR_COUNT,
+  STAR_STEPS,
+  type StarStep,
+  starGap,
+  starRowWidth,
+  textWidth,
+} from "../../base"
 import { kit } from "./kit"
 
-// 星の数の範囲と既定
-const STARS = { min: 1, max: 10, default: 5 } as const
 // 星の大きさ（px）の範囲と既定
 const STAR_SIZE = { min: 12, max: 120, default: 20 } as const
-// 刻み: 1（whole）か 0.5（half）
-export const STEPS = ["whole", "half"] as const
-export type Step = (typeof STEPS)[number]
 // 値の数を星の右に出すか
 export const VALUE_SHOWNS = ["hidden", "shown"] as const
 
@@ -28,11 +36,11 @@ const RatingPropsObject = z.strictObject({
   max: z
     .number()
     .int()
-    .min(STARS.min)
-    .max(STARS.max)
-    .default(STARS.default)
-    .describe(`How many stars are drawn (${STARS.min} to ${STARS.max})`),
-  step: z.enum(STEPS).default("whole").describe("The step of value: whole stars (whole) or half stars (half)"),
+    .min(STAR_COUNT.min)
+    .max(STAR_COUNT.max)
+    .default(STAR_COUNT.default)
+    .describe(`How many stars are drawn (${STAR_COUNT.min} to ${STAR_COUNT.max})`),
+  step: z.enum(STAR_STEPS).default("whole").describe("The step of value: whole stars (whole) or half stars (half)"),
   valueShown: z
     .enum(VALUE_SHOWNS)
     .default("hidden")
@@ -50,18 +58,14 @@ const RatingPropsObject = z.strictObject({
 export type RatingProps = z.output<typeof RatingPropsObject>
 
 // 値が星の数の中で、刻みの倍数か
-const unitsOf = (step: Step) => (step === "half" ? 2 : 1)
+const unitsOf = (step: StarStep) => (step === "half" ? 2 : 1)
 export const valueFits = (p: Pick<RatingProps, "value" | "max" | "step">): boolean =>
   p.value <= p.max && Number.isInteger(p.value * unitsOf(p.step))
 const VALUE_NOT_FIT = "value must be 0 up to max and a multiple of the step (1 for whole, 0.5 for half)"
 
-// 星どうしの間（星の大きさに対する割合）と、星と値の数の間
-const GAP_RATE = 0.2
 // 値の数の字の大きさ（星の大きさに対する割合）
 const NUMBER_RATE = 0.7
 
-// 星の間（px）
-export const starGap = (starSize: number): number => Math.round(starSize * GAP_RATE)
 // 値の数の字
 export const numberFont = (starSize: number) => ({ size: Math.round(starSize * NUMBER_RATE), weight: 700 as const })
 // 値の数の文字（0.5 刻みなら小数 1 桁）
@@ -74,8 +78,7 @@ function numberWidth(p: Pick<RatingProps, "max" | "step" | "starSize">): number 
 }
 
 // 星の列の幅（値の数を除く）
-export const starsWidth = (p: Pick<RatingProps, "max" | "starSize">): number =>
-  p.max * p.starSize + (p.max - 1) * starGap(p.starSize)
+export const starsWidth = (p: Pick<RatingProps, "max" | "starSize">): number => starRowWidth(p.max, p.starSize)
 
 // ピクト（星の列と、出すなら値の数）の大きさ
 export function pictSize(p: Pick<RatingProps, "max" | "starSize" | "step" | "valueShown">): Size {
@@ -102,14 +105,14 @@ export function pressedValue(p: Pick<RatingProps, "value" | "max" | "step" | "st
 export function draggedMax(p: Pick<RatingProps, "starSize">, x: number): number {
   const pitch = p.starSize + starGap(p.starSize)
   const n = Math.round((x + starGap(p.starSize)) / pitch)
-  return Math.min(STARS.max, Math.max(STARS.min, n))
+  return Math.min(STAR_COUNT.max, Math.max(STAR_COUNT.min, n))
 }
 
 // 星の数を max にした項目（値が超えれば max に丸める）
 export const withMax = (p: Pick<RatingProps, "value">, max: number) => ({ max, value: Math.min(p.value, max) })
 
 // 刻みを step にした項目（0.5 刻みから 1 に変えるときは、値を切り上げる）
-export const withStep = (p: Pick<RatingProps, "value">, step: Step) => ({
+export const withStep = (p: Pick<RatingProps, "value">, step: StarStep) => ({
   step,
   value: step === "whole" ? Math.ceil(p.value) : p.value,
 })
