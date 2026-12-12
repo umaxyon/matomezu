@@ -5,11 +5,12 @@ import type { IfOff } from "../core/library-settle"
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
-// バックアップの一覧と設定（常駐の backup.go の BackupList）: daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
+// バックアップの一覧と設定（常駐の backup.go の BackupList）: database は常駐が使う DB の接続文字列（パスワードは伏せた物）、daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
 // defaultDir は既定の置き場。entries は今の置き場のバックアップ（新しい順）: name は常駐がリストアする物を見分ける名前、kind は取ったきっかけ、
 // at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）。
 // restoreFailed は、画面から頼んだリストアが入れ替えられずに終わり、常駐が元のデータのまま立ち直った（次にリストアを頼むまで）
 export interface BackupList {
+  database: string
   daily: "on" | "off"
   keep: number
   dir: string

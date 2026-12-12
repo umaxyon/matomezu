@@ -59,3 +59,15 @@ func MaskDatabase(s string) string {
 	}
 	return strings.Replace(u.String(), "%2A%2A%2A%2A", "****", -1)
 }
+
+// Shown は、画面に見せる接続文字列（SQLite は sqlite:// と絶対パス、PostgreSQL はパスワードを伏せた物）
+func (d Database) Shown() string {
+	if d.Postgres != "" {
+		return MaskDatabase(d.Postgres)
+	}
+	p := filepath.ToSlash(d.SQLite)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return "sqlite://" + p
+}

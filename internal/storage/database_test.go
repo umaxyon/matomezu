@@ -46,3 +46,19 @@ func TestMaskDatabase(t *testing.T) {
 		}
 	}
 }
+
+// 画面に見せる接続文字列: SQLite は sqlite:// と絶対パス（内部の SQLite も同じ形）、PostgreSQL はパスワードを伏せる
+func TestDatabaseShown(t *testing.T) {
+	if got := (Database{Postgres: "postgres://u:secret@db/m"}).Shown(); got != "postgres://u:****@db/m" {
+		t.Errorf("postgres: %q", got)
+	}
+	if runtime.GOOS == "windows" {
+		if got := (Database{SQLite: `C:\Users\me\data.db`}).Shown(); got != "sqlite:///C:/Users/me/data.db" {
+			t.Errorf("sqlite: %q", got)
+		}
+		return
+	}
+	if got := (Database{SQLite: "/home/me/.matomezu/data.db"}).Shown(); got != "sqlite:///home/me/.matomezu/data.db" {
+		t.Errorf("sqlite: %q", got)
+	}
+}

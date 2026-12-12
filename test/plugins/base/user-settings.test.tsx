@@ -246,7 +246,7 @@ test("設定画面の左の一覧は、UI マッピングが置いた設定カ�
     "プラグイン",
     "ネットワーク",
     "更新",
-    "バックアップ",
+    "データベース",
   ])
   fireEvent.click(screen.getByRole("tab", { name: "マークダウン" }))
   const markdown = screen.getByRole("tabpanel", { name: "マークダウン" })
@@ -281,7 +281,7 @@ test("追加プラグインは設定カテゴリを足せる（置いてほし�
     "プラグイン",
     "ネットワーク",
     "更新",
-    "バックアップ",
+    "データベース",
   ])
   expect(within(general).queryByLabelText("モード")).toBeNull()
   expect(within(general).getByLabelText("大きさ")).toBeTruthy()

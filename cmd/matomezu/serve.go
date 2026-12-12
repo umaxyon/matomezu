@@ -170,6 +170,7 @@ func (c *serveCmd) Run() error {
 	}
 	hub.SetCommand(typedName("matomezu"))
 	hub.SetBackups(server.Backups{
+		Database:   db.Shown(),
 		Dir:        h.BackupsDir,
 		DefaultDir: h.DefaultBackupsDir(),
 		Take:       daily.TakeNow,
