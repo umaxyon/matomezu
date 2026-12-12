@@ -25,10 +25,9 @@ import {
   type Edges,
   figureResizable,
   NO_FIGURE,
-  NO_SHAPE_DEF,
   NO_SIZE,
   placedSize,
-  shapeDefOf,
+  shapeContentOf,
   shapeFigureOf,
   stretchOf,
 } from "../../base"
@@ -38,13 +37,6 @@ import styles from "./PaperView.module.css"
 
 // 祖先の形が、ドラッグ中の見た目（薄く・透かし）を持っているか（子の形は、祖先に掛かった濃さをもう一度掛けない）
 const LookAbove = createContext(false)
-
-// 形のビューに渡す中身: 形の定義の content に宣言したフィールドの名前 → その値
-function contentOf(catalog: CoreCatalog, item: PlacedShape): Readonly<Record<string, unknown>> {
-  const def = shapeDefOf(catalog, item.item)
-  const fields = Object.keys((def !== NO_SHAPE_DEF && def.content) || {})
-  return Object.fromEntries(fields.map(k => [k, (item as Record<string, unknown>)[k]]))
-}
 
 // 形 1 つを描く値（紙のビューが形ごとに決める。子の形の分も）。描き直すかは、この値を値で比べて決める
 export interface ItemState {
@@ -191,7 +183,7 @@ const ItemBody = memo(
     const size = placedSize(catalog, item)
     const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
     // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
-    const stretch = stretchOf(catalog, item.item)
+    const stretch = stretchOf(catalog, item.item, "items")
     // ピクトを持つ形は、ピクトの四隅でピクトの大きさを、枠の左右でテキスト最大幅を変える
     const figure = figureGrips(catalog, item)
     const grips =
@@ -293,7 +285,7 @@ const ShapeView = memo(function ShapeView({ item, zoom }: { item: PlacedShape; z
       props={item.props}
       size={size}
       id={item.id}
-      content={contentOf(catalog, item)}
+      content={shapeContentOf(catalog, item)}
       zoom={zoom}
       hasChildren={(item.shapes?.length ?? 0) > 0}
     />

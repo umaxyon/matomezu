@@ -125,7 +125,7 @@ const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectan
 const STAR = "@matomezu/shape:shape-star"
 const NUMBER_CIRCLE = "@matomezu/shape:shape-number-circle"
 
-test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも art の絵を印で選び、基本シェイプ・番号の丸・art の絵を同じ順に並べる（星形は allowed だけ）", () => {
+test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも art の絵を印で選び、基本シェイプ・番号の丸・リスト・art の絵を同じ順に並べる（星形は allowed だけ）", () => {
   const types = [
     [SLIDE, SLIDE_PAGE],
     [DRAWING, DRAWING_TYPE],
@@ -136,7 +136,7 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
   for (const [type, def] of types) {
     const written: readonly ItemPick[] = def.slide.scaled.items
     expect(written.some(p => typeof p !== "string")).toBe(true)
-    const scaled = [...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS]
+    const scaled = [...BASIC_SHAPES, NUMBER_CIRCLE, "@matomezu/list:shape-list", ...ART_IDS]
     const slide = CORE_CATALOG.pageTypes.get(type)?.slide
     expect(slide?.allowed).toEqual([...SLIDE_SHAPES, "@matomezu/scrap:shape-scrap-box", STAR, ...scaled])
     expect(slide?.scaled?.items).toEqual(scaled)
