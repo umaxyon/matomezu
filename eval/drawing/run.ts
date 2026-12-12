@@ -1,17 +1,18 @@
 // 描き方の指針を比べる道具: 回す表（eval/drawing/plans/*.json）の組ごとに、試しの常駐（別の保管庫フォルダの開発版）を立て、
 // AI のプログラムを画面なしで起動してお題を図面に描かせ、描いた図を数えて 1 回 1 行の記録（results/runs.jsonl）に足し、比べる表（results/report.md）を書く。
 //
-//   bun scripts/eval-drawing.ts run <plan>      回す（記録に済んだ組は飛ばす。--fresh で記録を見ずに回す。--rebuild で実行ファイルを作り直す）
-//   bun scripts/eval-drawing.ts rescore         記録の回を、試しの常駐に残った図から数え直す（数え方を直したとき）
-//   bun scripts/eval-drawing.ts report          記録から比べる表を書く
+//   bun eval/drawing/run.ts run <plan>      回す（記録に済んだ組は飛ばす。--fresh で記録を見ずに回す。--rebuild で実行ファイルを作り直す）
+//   bun eval/drawing/run.ts rescore         記録の回を、試しの常駐に残った図から数え直す（数え方を直したとき）
+//   bun eval/drawing/run.ts sketch <回の鍵の頭か pageFile の頭>  描いた図の見取り図（数え方が見る外枠・文字・線）を results/pages/<pageFile>.svg に
+//   bun eval/drawing/run.ts report          記録から比べる表を書く
 //
 // 手順とプログラム・モデル・ストラテジの足し方は eval/drawing/README.md
 
 import { createHash, randomUUID } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
-import { mcpWrapper, PROGRAMS, probe, type Usage } from "./eval-drawing/programs"
+import { join } from "node:path"
+import { mcpWrapper, PROGRAMS, probe, type Usage } from "./tool/programs"
 import {
   aiGet,
   ensureBinary,
@@ -20,8 +21,9 @@ import {
   userData,
   userPerform,
   writeGuides,
-} from "./eval-drawing/resident"
-import { type ReadPage, type Score, score } from "./eval-drawing/score"
+} from "./tool/resident"
+import { type ReadPage, type Score, score } from "./tool/score"
+import { sketch } from "./tool/sketch"
 import {
   applyInjections,
   type Cell,
@@ -30,9 +32,9 @@ import {
   productOnly,
   type Strategy,
   type Subject,
-} from "./eval-drawing/strategy"
+} from "./tool/strategy"
 
-const ROOT = resolve(import.meta.dir, "..", "eval", "drawing")
+const ROOT = import.meta.dir
 const CACHE = join(ROOT, ".cache")
 const RUNS = join(ROOT, "results", "runs.jsonl")
 const REPORT = join(ROOT, "results", "report.md")
@@ -313,11 +315,17 @@ async function rescore() {
         next.push(row)
         continue
       }
-      const read =
-        row.pageFile || !r
-          ? (JSON.parse(readFileSync(join(PAGES, row.pageFile as string), "utf8")) as ReadPage)
-          : await aiGet<ReadPage>(r, `/api/ai/pages/${row.page}`)
-      next.push({ ...row, score: score(read, loadSubject(row.subject)) })
+      let pageFile = row.pageFile
+      if (!pageFile && r) {
+        // 古い回は試しの常駐から読み、残す
+        pageFile = `${hashOf(`${row.key}|${row.at}`)}.json`
+        mkdirSync(PAGES, { recursive: true })
+        writeFileSync(join(PAGES, pageFile), JSON.stringify(await aiGet<ReadPage>(r, `/api/ai/pages/${row.page}`)))
+      }
+      const read = JSON.parse(readFileSync(join(PAGES, pageFile as string), "utf8")) as ReadPage
+      // 鍵も今の形で書き直す（差し込みの中身のハッシュを入れる前の回のため）
+      const key = keyOf(row, row.injections)
+      next.push({ ...row, key, pageFile, score: score(read, loadSubject(row.subject)) })
     }
     writeFileSync(RUNS, next.map(x => `${JSON.stringify(x)}\n`).join(""))
     console.log(`${next.filter(x => x.score).length} 回を数え直した`)
@@ -337,7 +345,7 @@ export function report() {
     )
     groups.set(k, [...(groups.get(k) ?? []), x])
   }
-  const lowerBetter = ["overlaps", "truncated", "crossings", "crossesBox", "edgeRuns", "endText"] as const
+  const lowerBetter = ["overlaps", "truncated", "crossings", "crossesBox", "edgeRuns", "endText", "reenters"] as const
   const higherBetter = ["words", "linesOk", "nestOk", "paperUse"] as const
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
   const head = [
@@ -360,7 +368,7 @@ export function report() {
   const lines = [
     "# 描き方の指針の比べ",
     "",
-    `書いた時刻: ${new Date().toISOString()}。数は「平均 / 最悪」。overlaps〜endText は少ないほど、words〜paperUse は多いほど良い。`,
+    `書いた時刻: ${new Date().toISOString()}。数は「平均 / 最悪」。overlaps〜reenters は少ないほど、words〜paperUse は多いほど良い。`,
     "お題 tune は指針を直すのに使った物、check は確かめるだけの物。差し込みは中身のハッシュ（指針の文を直すと別の行）。製品から届くが × の行は、頼みの文の前後など製品が差し込めない所を使う（効き目の上限を測る物）。全文を取ったは、actions で図面のタイプの全文（指針はここ）を取った回。",
     "",
     `| ${head.join(" | ")} |`,
@@ -408,9 +416,17 @@ if (import.meta.main) {
   const flags = new Set(process.argv.slice(2).filter(a => a.startsWith("--")))
   if (cmd === "run" && plan) await run(plan, flags.has("--fresh"), flags.has("--rebuild"))
   else if (cmd === "rescore") await rescore()
-  else if (cmd === "report") report()
+  else if (cmd === "sketch") {
+    const want = process.argv[3] ?? ""
+    const rows = readRows().filter(x => x.pageFile && (x.pageFile.startsWith(want) || x.key.startsWith(want)))
+    for (const row of rows) {
+      const file = join(PAGES, (row.pageFile as string).replace(/\.json$/, ".svg"))
+      writeFileSync(file, sketch((JSON.parse(readFileSync(join(PAGES, row.pageFile as string), "utf8")) as ReadPage).page))
+      console.log(`${row.key}: ${file}`)
+    }
+  } else if (cmd === "report") report()
   else {
-    console.log("使い方: bun scripts/eval-drawing.ts run <plan>（eval/drawing/plans の名前）| rescore | report")
+    console.log("使い方: bun eval/drawing/run.ts run <plan>（eval/drawing/plans の名前）| rescore | sketch <鍵> | report")
     console.log(`回す表: ${readdirSync(join(ROOT, "plans")).join(", ")}`)
     process.exit(2)
   }

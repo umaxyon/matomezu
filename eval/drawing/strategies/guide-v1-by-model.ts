@@ -1,5 +1,5 @@
 // 指針 v1 に、モデル・effort ごとの足し書きを付ける例（モデルで選び分けるストラテジの書き方の見本）
-import type { Cell, Injection, Strategy } from "../../../scripts/eval-drawing/strategy"
+import type { Cell, Injection, Strategy } from "../tool/strategy"
 import base from "./guide-v1"
 
 // 小さなモデル・低い effort に足す: 確かめて直す手順を最後にもう一度言う
