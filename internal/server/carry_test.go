@@ -284,6 +284,7 @@ func TestReplacedConversationCarriesTheParticipant(t *testing.T) {
 		got, _ := call(t, "POST", s.URL+"/api/ai/message", `{"to":"ひよこ","text":"やあ"}`, h)
 		return got
 	}
+	// 参加の id の無い呼び出し（MCP がその会話の参加者を知らない）は、呼び出しを運んだ会話で引く
 	if got := asCall("", "S2"); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("the new conversation was refused: %s", got)
 	}
