@@ -25,12 +25,21 @@ func (k kind) column(name string) (string, string, bool) {
 	return "", "", false
 }
 
-func columnType(t string) string {
-	if t == "number" {
+// columnType は、索引キーの型 t の列の型（PostgreSQL の文字は、SQLite と同じ並びになるよう、バイトの順で比べる）
+func columnType(t string, pg bool) string {
+	switch {
+	case t == "number" && pg:
+		return "DOUBLE PRECISION"
+	case t == "number":
 		return "REAL"
+	case pg:
+		return textPG
 	}
 	return "TEXT"
 }
+
+// textPG は、PostgreSQL の文字の列の型（並びと比べ方を SQLite と同じバイトの順にする）
+const textPG = `TEXT COLLATE "C"`
 
 // loadKinds は、種類の表の一覧を読む（開いたときと、SetKinds のあと）
 func (s *sqlStorage) loadKinds() error {
@@ -60,9 +69,13 @@ func (s *sqlStorage) loadKinds() error {
 func createKind(tx *txn, table string, keys []KeySpec) error {
 	cols := ""
 	for i, k := range keys {
-		cols += fmt.Sprintf(", k%d %s", i, columnType(k.Type))
+		cols += fmt.Sprintf(", k%d %s", i, columnType(k.Type, tx.pg))
 	}
-	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL` + cols + `)`); err != nil {
+	text, integer := "TEXT", "INTEGER"
+	if tx.pg {
+		text, integer = textPG, "BIGINT"
+	}
+	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id ` + text + ` PRIMARY KEY, body ` + text + ` NOT NULL, version ` + integer + ` NOT NULL, updated_at ` + text + ` NOT NULL` + cols + `)`); err != nil {
 		return err
 	}
 	for i := range keys {
@@ -71,6 +84,20 @@ func createKind(tx *txn, table string, keys []KeySpec) error {
 		}
 	}
 	return nil
+}
+
+// insertKind は、種類の一覧に種類を足し、その番号を返す（PostgreSQL では、番号は今の最大の次）
+func insertKind(tx *txn, subject, spec string) (int64, error) {
+	if tx.pg {
+		var n int64
+		err := tx.QueryRow(`INSERT INTO kinds (n, subject, spec) VALUES ((SELECT COALESCE(MAX(n), 0) + 1 FROM kinds), ?, ?) RETURNING n`, subject, spec).Scan(&n)
+		return n, err
+	}
+	res, err := tx.Exec(`INSERT INTO kinds (subject, spec) VALUES (?, ?)`, subject, spec)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
 }
 
 func (s *sqlStorage) SetKinds(specs []KindSpec) error {
@@ -92,11 +119,7 @@ func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 		switch {
 		case !known:
 			// 初めて伝えられた種類: 表を作り、中を解釈せずに置いていたレコードを移す
-			res, err := tx.Exec(`INSERT INTO kinds (subject, spec) VALUES (?, ?)`, spec.Subject, string(body))
-			if err != nil {
-				return err
-			}
-			n, err := res.LastInsertId()
+			n, err := insertKind(tx, spec.Subject, string(body))
 			if err != nil {
 				return err
 			}

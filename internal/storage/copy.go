@@ -24,6 +24,7 @@ func Copy(dst, src Storage) error {
 	if !ok {
 		return fmt.Errorf("copy from %T is not supported", src)
 	}
+
 	sf, err := userVersion(s.db)
 	if err != nil {
 		return err
@@ -58,10 +59,27 @@ func Copy(dst, src Storage) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	if d.search != d.db {
+		stx, err := d.search.Begin()
+		if err != nil {
+			return err
+		}
+		defer stx.Rollback()
+		if err := clearSearch(stx); err != nil {
+			return err
+		}
+		if err := stx.Commit(); err != nil {
+			return err
+		}
+	}
 	return d.loadKinds()
 }
 
+// userVersion は、置き場のデータの形の番号（SQLite は PRAGMA user_version、PostgreSQL は matomezu_meta の form）
 func userVersion(db *conn) (int, error) {
+	if db.pg {
+		return pgForm(db)
+	}
 	var v int
 	err := db.QueryRow(`PRAGMA user_version`).Scan(&v)
 	return v, err
@@ -70,7 +88,7 @@ func userVersion(db *conn) (int, error) {
 // copiedTables は、写す表の一覧（探す文字の表・種類の一覧と種類の表・SQLite 自身の表を除く全部）。
 // 一覧を名指しで持たないので、移し替えで表が増えても写し漏れない
 func copiedTables(db querier) ([]string, error) {
-	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type = 'table'`)
+	rows, err := db.Query(tablesSQL(db))
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +111,7 @@ func copiedTables(db querier) ([]string, error) {
 // copied は、表 name を Copy が表ごと写すか（種類の表は copyKinds が写す）
 func copied(name string) bool {
 	switch {
-	case strings.HasPrefix(name, "sqlite_"), strings.HasPrefix(name, "search_"), strings.HasPrefix(name, "rec_"), name == "kinds":
+	case strings.HasPrefix(name, "sqlite_"), strings.HasPrefix(name, "search_"), strings.HasPrefix(name, "rec_"), name == "kinds", name == metaTable:
 		return false
 	}
 	return true
@@ -115,12 +133,40 @@ func clearAll(tx *txn, d *sqlStorage) error {
 			return err
 		}
 	}
-	for _, q := range []string{`DELETE FROM kinds`, `DELETE FROM search_docs`, `DELETE FROM search_fts`} {
+	if _, err := tx.Exec(`DELETE FROM kinds`); err != nil {
+		return err
+	}
+	if d.search != d.db {
+		return nil // 別の DB の索引は、書けたあとに Copy が消す
+	}
+	return clearSearch(tx)
+}
+
+func clearSearch(tx *txn) error {
+	for _, q := range []string{`DELETE FROM search_docs`, `DELETE FROM search_fts`} {
 		if _, err := tx.Exec(q); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// tablesSQL は、置き場の表の名前を読む SQL（PostgreSQL は、つないだスキーマの表）
+func tablesSQL(db querier) string {
+	if isPG(db) {
+		return `SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`
+	}
+	return `SELECT name FROM sqlite_master WHERE type = 'table'`
+}
+
+func isPG(db querier) bool {
+	switch d := db.(type) {
+	case *conn:
+		return d.pg
+	case *txn:
+		return d.pg
+	}
+	return false
 }
 
 // copyTable は、表 table の行を全部、同じ名前の列に写す

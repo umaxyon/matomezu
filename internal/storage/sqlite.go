@@ -14,8 +14,10 @@ import (
 )
 
 type sqlStorage struct {
-	db    *conn
-	kinds map[string]kind // 種類の id → その種類の表（kinds.go）
+	db     *conn
+	search *conn           // 探す文字の索引のある DB（SQLite なら db と同じ。PostgreSQL なら手元の SQLite）
+	kinds  map[string]kind // 種類の id → その種類の表（kinds.go）
+	pg     *pgParts        // PostgreSQL の置き場だけが持つ物（SQLite なら nil）
 }
 
 // OpenSQLite は path の SQLite を開き（無ければ作り）、表の形を最新にする
@@ -31,6 +33,21 @@ type OpenOptions struct {
 
 // OpenSQLiteWith は OpenSQLite に、常駐が開くときだけ行う事 o を足した物
 func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
+	s, err := openSQLiteAt(path, DataVersion(), o.BackupsDir)
+	if err != nil {
+		return nil, err
+	}
+	if o.Tidy {
+		if err := tidy(s.db.DB); err != nil {
+			s.Close()
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+// openSQLiteAt は path の SQLite を開き（無ければ作り）、表の形を形 form まで移し替える（backups は migrate と同じ）
+func openSQLiteAt(path string, form int, backups string) (*sqlStorage, error) {
 	// 道筋はそのまま渡す（file: の URI にすると、Windows の \ の道筋の読み方が変わる）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -44,17 +61,12 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 			return nil, err
 		}
 	}
-	if err := migrate(db, o.BackupsDir); err != nil {
+	if err := migrateTo(db, backups, form); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if o.Tidy {
-		if err := tidy(db); err != nil {
-			db.Close()
-			return nil, err
-		}
-	}
-	s := &sqlStorage{db: &conn{DB: db}}
+	c := &conn{DB: db}
+	s := &sqlStorage{db: c, search: c}
 	if err := s.loadKinds(); err != nil {
 		db.Close()
 		return nil, err
@@ -203,7 +215,7 @@ func (s *sqlStorage) apply(f func(tx *txn) error) error {
 }
 
 func (s *sqlStorage) Apply(b Batch) error {
-	return s.apply(func(tx *txn) error {
+	err := s.apply(func(tx *txn) error {
 		for _, w := range b.Pages {
 			if err := txPutRow(tx, "pages", w); err != nil {
 				return err
@@ -269,9 +281,11 @@ func (s *sqlStorage) Apply(b Batch) error {
 				return err
 			}
 		}
-		for _, t := range b.SearchTexts {
-			if err := txPutSearchText(tx, t); err != nil {
-				return err
+		if s.search == s.db {
+			for _, t := range b.SearchTexts {
+				if err := txPutSearchText(tx, t); err != nil {
+					return err
+				}
 			}
 		}
 		for _, c := range b.Counters {
@@ -282,6 +296,21 @@ func (s *sqlStorage) Apply(b Batch) error {
 		}
 		return nil
 	})
+	if err != nil || s.search == s.db || len(b.SearchTexts) == 0 {
+		return err
+	}
+	// 索引が別の DB にあるとき: 書けたあとに索引を書く（書けずに残ったずれは、常駐の起動のときの SyncSearch が直す）
+	tx, err := s.search.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, t := range b.SearchTexts {
+		if err := txPutSearchText(tx, t); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // txPutRecord は、レコード 1 件を書く（置いてある版が Base のときだけ。作るときは Base 0 で、まだ無いときだけ。消すときも版を確かめる）。
@@ -559,14 +588,35 @@ func (s *sqlStorage) PutResidentRecord(user, name string, body json.RawMessage) 
 	})
 }
 
-func (s *sqlStorage) Close() error { return s.db.Close() }
+func (s *sqlStorage) Close() error {
+	if s.pg != nil {
+		s.closePG()
+	}
+	return s.db.Close()
+}
 
 func (s *sqlStorage) BackupTo(path string) error {
-	_, err := s.db.Exec(`VACUUM INTO ?`, path)
-	return err
+	if s.pg == nil {
+		_, err := s.db.Exec(`VACUUM INTO ?`, path)
+		return err
+	}
+	// PostgreSQL の置き場も、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
+	dst, err := openSQLiteAt(path, DataVersion(), "")
+	if err != nil {
+		return err
+	}
+	if err := Copy(dst, s); err != nil {
+		dst.Close()
+		os.Remove(path)
+		return err
+	}
+	return dst.Close()
 }
 
 func (s *sqlStorage) Changes() (int64, error) {
+	if s.db.pg {
+		return s.db.writes.Load(), nil
+	}
 	var n int64
 	err := s.db.QueryRow(`SELECT total_changes()`).Scan(&n)
 	return n, err
