@@ -1,4 +1,4 @@
-// バックアップのウィジェット: 設定カテゴリ「データベース」（使っている DB と、そのバックアップ。id は前の「バックアップ」のまま: 画面区画の名前でデータに残る）
+// バックアップのウィジェット: 設定カテゴリ「データベース」（使っている DB と、そのバックアップ。id（settings-backup）は画面区画の名前としてデータに残るので変えない）
 import { kit } from "../kit"
 import { defineSettingsCategory } from "../settings/categories"
 import { DatabaseCategory } from "./DatabaseCategory"
