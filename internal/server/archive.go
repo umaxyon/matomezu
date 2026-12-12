@@ -215,6 +215,9 @@ func (o Options) exportArchive(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrNoArchiveRoot):
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
+	case errors.Is(err, engine.ErrNotArchived):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusConflict)
 		return

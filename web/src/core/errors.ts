@@ -251,6 +251,8 @@ export const ERRORS = {
   E444: "the server could not {request} the backups: {status}",
   E445: "this window has no server to export archives",
   E446: "the server could not export the archive: {status}",
+  E447: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
+  E448: "subject {id}: has archive and {field} (a record an archive is made of is not removed with other things)",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
