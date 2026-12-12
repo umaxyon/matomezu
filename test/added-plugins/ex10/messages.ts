@@ -1,4 +1,4 @@
-// ex10 の文言。鍵は好きに付けてよく（頭は kit が付ける）、英語（en）と日本語の訳を持つ
+// Texts for ex10. Keys can be named freely (kit adds the prefix); each has English (en) and Japanese (ja) text
 import { defineMessages } from "matomezu"
 
 export const EX10_MESSAGES = defineMessages({

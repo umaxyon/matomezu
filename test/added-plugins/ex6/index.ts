@@ -1,4 +1,4 @@
-// ex6: ほかのプラグインの形に答えてもらう機能を持つ追加プラグイン。答えてもらうメソッドは連携ポイント ex6-spec に置く（weight.ts）
+// ex6: an added plugin that asks the shapes of other plugins to answer. The method they answer is placed in the integration point ex6-spec (weight.ts)
 import { definePlugin } from "matomezu"
 import { kit } from "./kit"
 import { PAGE_WEIGHT } from "./weight"

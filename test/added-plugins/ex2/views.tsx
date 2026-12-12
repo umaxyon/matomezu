@@ -1,4 +1,4 @@
-// 判断のひし形のビュー・追加と編集のダイアログ・流れの向きのコンポーネント
+// Decision diamond view, add and edit dialogs, and the flow direction component
 import { type MessageKey, NO_ITEM, NO_PAGE, type ShapeAddArgs, settingOr, WRITTEN, type z } from "matomezu"
 import {
   Dialog,
@@ -37,8 +37,8 @@ export const DIAMOND_ICON = (
   </svg>
 )
 
-// 追加のダイアログは項目の値を決めて、開いた側（紙）が渡した置き方 place に渡すだけ（置く所・置く・選ぶは開いた側が持つ）。
-// 断られれば閉じずに、返った断りの文を出す
+// The add dialog only decides the setting values and hands them to `place`, the way of placing given by the opener (the paper); where to put, putting and choosing belong to the opener.
+// If refused, it stays open and shows the returned refusal message
 export function AddDiamondDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const t = useMessages(kit)
   const [caption, setCaption] = useState("")
@@ -62,7 +62,7 @@ export function AddDiamondDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   )
 }
 
-// 今の答えのボタンを押された見た目にする（useItem で開いた判断のひし形を読む）。どのページの判断かを、usePageById で引いたページの名前で添える
+// Show the button of the current answer as pressed (useItem reads the opened decision diamond). It adds which page the decision is on, using the page name fetched with usePageById
 export function EditDiamondDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
   const t = useMessages(kit)
   const found = useItem(args.page, args.item, DIAMOND.id)

@@ -1,5 +1,5 @@
-// ex7: ex6 の重さのメソッドに答える形を持つ追加プラグイン。ex6 の連携ポイント ex6-spec を型だけ読み、
-// ex6 が拡張ポイントに書き足したメソッド "ex6:weight" を書く（ex6 のコードは読まない）
+// ex7: an added plugin with a shape that answers the weight method of ex6. It reads the integration point ex6-spec of ex6 for types only and
+// writes the method "ex6:weight" that ex6 added to the extension point (it does not read the code of ex6)
 import type {} from "ex6-spec"
 import { definePlugin } from "matomezu"
 import { CRATE, YARD } from "./crate"

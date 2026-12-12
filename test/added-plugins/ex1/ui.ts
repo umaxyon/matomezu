@@ -1,4 +1,4 @@
-// ex1 の見た目を結ぶ: ダイアログの中身・ビルトインのページの設定の差し替え・ステージの上の行に置いてほしいボタン・コマンドのアイコン
+// Wire the UI of ex1: dialog contents, replacement of the built-in page settings, the button to place in the row above the stage, command icons
 import { definePluginUi, defineWidget } from "matomezu/ui"
 import { EX1, HELLO, HELLO_DIALOG, INSPECT_DIALOG } from "."
 import { kit } from "./kit"

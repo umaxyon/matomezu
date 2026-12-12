@@ -1,5 +1,5 @@
-// ex9 のカードと棚: 自分で足したアクションの対象の種類（レコード）。カードは番号を振る（区切りは 1 つ）。名前は重ならない（reads で同じ名前のカードの索引キーを読んで確かめる）。
-// カードは棚を指し（refers）、閉じた棚にカードを足すのは、認可ステップ（CLOSED_SHELF）が、行った後の実際の参照で止める
+// Cards and shelves of ex9: subjects (records) of actions it adds itself. Cards are numbered (one numbering scope). Names do not repeat (checked by reading the index key of cards with the same name in reads).
+// A card points to a shelf (refers); adding a card to a closed shelf is stopped by the permission step (CLOSED_SHELF), based on the actual references after the action runs
 import { z } from "matomezu"
 import { kit } from "./kit"
 
@@ -11,9 +11,9 @@ export const SHELF = kit.defineSubject({
     id: z.string().min(1),
     name: z.string().min(1).max(40),
     closed: z.boolean(),
-    stamps: z.number().int().min(0).optional(), // 押されたスタンプの数（ex14 が、許されて増やす）
+    stamps: z.number().int().min(0).optional(), // number of stamps pressed (ex14 increases it, with permission)
   }),
-  writableBy: ["ex14"], // ex14 のアクションが、棚を変えてよい（持ち主が許す）
+  writableBy: ["ex14"], // ex14's actions may change the shelf (the owner allows it)
 })
 
 export const CARD = kit.defineSubject({
@@ -26,7 +26,7 @@ export const CARD = kit.defineSubject({
     name: z.string().min(1).max(40),
     no: z.number().int().min(1),
     shelf: z.string().min(1).optional(),
-    locked: z.literal(true).optional(), // ロックの印（base の lockable）
+    locked: z.literal(true).optional(), // lock mark (base's lockable)
   }),
   refers: card => (card.shelf === undefined ? [] : [{ subject: SHELF.id, id: card.shelf }]),
   keys: { name: { type: "text", of: card => card.name } },
@@ -34,7 +34,7 @@ export const CARD = kit.defineSubject({
   lockable: true,
 })
 
-// 棚を作る・閉じる
+// Create and close a shelf
 export const SHELF_ADD = kit.defineAction({
   id: "shelf-add",
   title: "add shelf",
@@ -58,7 +58,7 @@ export const SHELF_CLOSE = kit.defineAction({
       : { next: { ...now, closed: true }, result: {} },
 })
 
-// カードのロックを掛ける・外す（ロック中のカードは、この 2 つのほかのアクションを断る。外せるのは利用者だけ）
+// Lock and unlock a card (a locked card refuses every action except these two; only the user can unlock)
 export const CARD_LOCK = kit.defineAction({
   id: "card-lock",
   title: "lock card",
@@ -89,7 +89,7 @@ export const CARD_UNLOCK = kit.defineAction({
   },
 })
 
-// 閉じた棚にカードを足させない。守るのは、行った後の実際の参照（アクションが引数と違う棚に書いても守れる）
+// Does not let cards be added to a closed shelf. It checks the actual references after the action runs (so it holds even if the action writes to a shelf other than the one in the arguments)
 export const CLOSED_SHELF = kit.definePermission({
   id: "closed-shelf",
   title: "closedShelf",
@@ -102,10 +102,10 @@ export const CLOSED_SHELF = kit.definePermission({
     !c.refs.some(r => r.subject === SHELF.id && r.record !== "none" && (r.record as { closed: boolean }).closed),
 })
 
-// 同じ名前のカードの、索引キーだけを読む（名前の重なりを確かめるのに、中身は要らない）
+// Reads only the index key of cards with the same name (checking for a repeated name does not need the content)
 const SAME_NAME = (name: string) => ({ subject: CARD.id, where: [{ key: "name", eq: name }], keysOnly: true }) as const
 
-// カードを作る: 名前は重ならない。番号は常駐が決める
+// Create a card: the name must not repeat. The host decides the number
 export const CARD_ADD = kit.defineAction({
   id: "card-add",
   title: "add card",
@@ -117,13 +117,13 @@ export const CARD_ADD = kit.defineAction({
     const taken = Object.keys(ctx.keys?.[CARD.id] ?? {}).length > 0
     if (taken) return { declined: `a card named ${args.name} already exists` }
     const id = ctx.newId()
-    if (!ctx.number) return { declined: "no card number is given to this action" } // 番号を振る種類のアクションだけが受け取る
+    if (!ctx.number) return { declined: "no card number is given to this action" } // only actions of a numbered subject receive it
     const no = ctx.number("all")
     return { next: { id, name: args.name, no, ...(args.shelf ? { shelf: args.shelf } : {}) }, result: { card: id, no } }
   },
 })
 
-// カードの名前を変える（番号は変えない）
+// Rename a card (the number does not change)
 export const CARD_RENAME = kit.defineAction({
   id: "card-rename",
   title: "rename card",
@@ -139,7 +139,7 @@ export const CARD_RENAME = kit.defineAction({
   },
 })
 
-// カードを消す（番号は戻さない）
+// Remove a card (its number is not given back)
 export const CARD_REMOVE = kit.defineAction({
   id: "card-remove",
   title: "remove card",

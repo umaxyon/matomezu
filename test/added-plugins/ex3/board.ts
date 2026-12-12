@@ -1,5 +1,5 @@
-// ex3 のページのタイプ「ボード」: 自分の形（星）・紙（正方形）・設定の項目（方眼）・テーマ（ミント）を持ち、ビルトインのプレゼンテーション（紙）・リスト・線を id で選ぶ。
-// テーマはほかのタイプのページにも id で選べ、スキンは利用者が設定で選ぶ
+// Page type "board" of ex3: it has its own shape (star), paper (square), setting (grid) and theme (mint), and selects the built-in presentation (paper), list and line by id.
+// Other page types can select the theme by id, and the user chooses the skin in settings
 
 import { type ShapeAddArgs, type ShapeEditArgs, z } from "matomezu"
 import { kit } from "./kit"
@@ -13,7 +13,7 @@ export const STAR_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
 
 const STAR_SIZE = { w: 72, h: 72 }
 
-// 星: キャプションと先の数を持つ。大きさは変えない
+// Star: has a caption and a number of points. Its size is not changed
 export const STAR = kit.defineShape({
   id: "star",
   kind: "shape",
@@ -29,10 +29,10 @@ export const STAR = kit.defineShape({
   tokens: [{ id: "star-fill", fallback: "accent" }],
 })
 
-// 正方形の紙（縦横が同じなので、向きは見た目に効かない）
+// Square paper (width and height are equal, so orientation does not affect the look)
 export const SQUARE = kit.definePaper({ id: "square", title: "square", size: { w: 640, h: 640 } })
 
-// 方眼を出すか（ブックに持たせる）
+// Whether to show the grid (kept in the book)
 export const GRID = kit.defineSetting({
   id: "board-grid",
   holder: "page",
@@ -41,7 +41,7 @@ export const GRID = kit.defineSetting({
   default: false,
 })
 
-// 図のテーマタイプのテーマ（作り手の違うタイプの、図のブックにも使える）
+// Theme of the diagram theme type (also usable for diagram books of types by other authors)
 export const MINT = kit.defineTheme({
   id: "mint",
   title: "mint",
@@ -68,7 +68,7 @@ export const MINT = kit.defineTheme({
   tokens: { "star-fill": "#ffd34d" },
 })
 
-// 夜のスキン（matomezu 外観枠の色や形。ブックの中身には効かない）
+// Night skin (colors and shapes of the matomezu chrome; it does not affect book contents)
 export const NIGHT = kit.defineSkin({
   id: "night",
   title: "night",
@@ -102,7 +102,7 @@ export const NIGHT = kit.defineSkin({
     success: "#6fd39a",
     font: 'system-ui, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif',
   },
-  palette: { primary: "#7aa2ff" }, // 外観枠の代表色は役割ごとに上書きできる（書かない役割は、暗いスキンの既定）
+  palette: { primary: "#7aa2ff" }, // The representative chrome colors can be overridden per role (roles left out use the dark skin default)
 })
 
 export const BOARD = kit.definePageType({
@@ -118,7 +118,7 @@ export const BOARD = kit.definePageType({
   items: {
     allowed: [STAR.id, "@matomezu/list:shape-list", "@matomezu/line:connector-line"],
   },
-  actions: {}, // 使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る
+  actions: {}, // The actions to use come with the selected items, presentation and page
   theme: MINT.id,
   themeTypes: ["@matomezu/base:diagram"],
   presentation: "@matomezu/paper:paper",

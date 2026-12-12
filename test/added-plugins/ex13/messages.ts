@@ -1,4 +1,4 @@
-// ex13 の文言
+// ex13 messages
 import { defineMessages } from "matomezu"
 
 export const MEMO_MESSAGES = defineMessages({
