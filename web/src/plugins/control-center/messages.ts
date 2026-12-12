@@ -60,8 +60,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "matomezu更新\n要AIセッション再起動",
   },
   "How to restart the AI session": {
-    en: "Stop the AI program and start it again",
-    ja: "AIのプログラムを止めて起動し直してください",
+    en: "Stop the AI session and start it again",
+    ja: "AIのセッションを止めて起動し直してください",
   },
   "The update is not in the session": {
     en: "The update has not reached this session, so it cannot be sent. Restart needed.",
