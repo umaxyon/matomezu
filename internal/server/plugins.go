@@ -186,6 +186,32 @@ func (h *Hub) addPlugin(b *plugin.Bundle) error {
 	return nil
 }
 
+// replacePluginOn は、動いている追加プラグインを b に有効のまま入れ替える。b が組めない（壊れている・依存先が足りない）ときは、前の組に戻して断る（h.mu を持って呼ぶ）
+func (h *Hub) replacePluginOn(b *plugin.Bundle) error {
+	id := b.Manifest.ID
+	next := slices.Clone(h.plugins)
+	i := slices.IndexFunc(next, func(p *plugin.Bundle) bool { return p.Manifest.ID == id })
+	if i < 0 {
+		return fmt.Errorf("%w %q added", errNoPlugin, id)
+	}
+	next[i] = b
+	a, err := h.assemblePlugins(next)
+	if err != nil {
+		return err
+	}
+	if why, bad := a.failed[id]; bad {
+		h.unassemble()
+		return fmt.Errorf("the new version of %s cannot be assembled, so the installed one stays: %s", id, why)
+	}
+	if unmet := a.unmet[id]; len(unmet) > 0 {
+		h.unassemble()
+		return fmt.Errorf("the new version of %s lacks what it depends on, so the installed one stays: %v", id, unmet)
+	}
+	delete(h.failed, id)
+	h.useAssembled(a, "")
+	return nil
+}
+
 // turnPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻して書き、書いたかを返す（どれも有効でなければ何もしない。窓には、このあとの組み直しの知らせで読み直させる。
 // h.mu を持って呼ぶか、立つときに呼ぶ）
 func (h *Hub) turnPluginsOff(ids []string) (bool, error) {

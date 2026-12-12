@@ -1,21 +1,16 @@
 package server
 
 // 画面からのインストール（設定の「プラグイン」の節）: 入れる元を読んで確かめてから入れる 2 段。
-// 1 段目（Stage…）は、常駐のマシンの場所（フォルダ・matomezu.json・zip）か、窓が送った zip を変換して名乗りを読み、入れたら変わる物を数える（入れる物は変えない）。
-// 送られた zip は、保管庫フォルダの plugins の中の . で始まる作業用のフォルダに広げて持つ（立つときに読まず、SetPluginsDir が消す）。
+// 1 段目（Stage…）は、インストール元（plugin_source.go）から取ってきて変換して名乗りを読み、入っている物と比べ、入れたら変わる物を数える（入れる物は変えない）。
 // 2 段目（InstallStaged）は 1 段目の印と、利用者が確かめた id を受け、読み直して同じ id のときだけ入れる
 
 import (
-	"archive/zip"
-	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -42,10 +37,12 @@ var errStagedChanged = errors.New("the plugin changed after it was checked")
 
 // stagedSource は、読んだ入れる元
 type stagedSource struct {
-	order int    // 読んだ順（古い物から捨てる）
-	dir   string // 開発者プロジェクトのフォルダ
-	temp  string // 消す作業用のフォルダ（常駐のマシンのフォルダを読んだ物は空）
-	id    string // 読んだときに名乗った id
+	order  int    // 読んだ順（古い物から捨てる）
+	dir    string // 開発者プロジェクトのフォルダ
+	temp   string // 消す作業用のフォルダ（常駐のマシンのフォルダを読んだ物は空）
+	id     string // 読んだときに名乗った id
+	origin plugin.Origin
+	mark   string // 読んだときの中身の印（plugin.ProjectMark。入れるまでに変われば断る）
 }
 
 // StagedPlugin は、読んだ入れる元と、入れたら変わる物（画面の確かめのダイアログに出す）
@@ -55,9 +52,19 @@ type StagedPlugin struct {
 	Title       string `json:"title"`
 	Version     string `json:"version"`
 	Description string `json:"description,omitempty"`
-	// Installed は、入っている同じ id の物の版（無ければ空）
-	Installed string `json:"installed,omitempty"`
-	// 同じ id の物が足してあれば、入れると無効に戻る。それで読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ。Broken なら数えられない）
+	// Installed は、入っている同じ id の物の版（無ければ空）。Change は、その版からの変わり方
+	Installed string               `json:"installed,omitempty"`
+	Change    plugin.VersionChange `json:"change"`
+	// Origin は、この入れる元のインストール元。InstalledOrigin は、入っている物のインストール元（入っていないか、記録が無ければ無い）。
+	// SameOrigin は、入っている物と同じ所から来たと言えるか
+	Origin          plugin.Origin  `json:"origin"`
+	InstalledOrigin *plugin.Origin `json:"installedOrigin,omitempty"`
+	SameOrigin      bool           `json:"sameOrigin"`
+	// KeepsOn は、画面で確かめて入れると、有効のまま入れ替わるか（入っている物が動いていて、同じ所から来た物）
+	KeepsOn bool `json:"keepsOn"`
+	// Unmet は、依存先のうち足りない物（入っていない・版が合わない。有効にしても止まる）
+	Unmet []plugin.Unmet `json:"unmet"`
+	// 同じ id の物が足してあって KeepsOn でなければ、入れると無効に戻る。それで読めない物のフォルダへ移る物と止まる物（MovedIfOff と同じ。Broken なら数えられない）
 	Moved  []engine.MovedUnit `json:"moved"`
 	Stops  []string           `json:"stops"`
 	Broken bool               `json:"broken"`
@@ -66,9 +73,14 @@ type StagedPlugin struct {
 // windowsPath は、Windows の形のパス（C:\… や C:/…）
 var windowsPath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 
-// hostDir は、画面で打たれた場所のパスを常駐から読める形に直す（WSL で動く常駐なら、Windows の形のパスを wslpath で直す）
+// hostDir は、画面で打たれた場所のパスを常駐から読める形に直す（~ で始まれば利用者のホームの下。WSL で動く常駐なら、Windows の形のパスを wslpath で直す）
 func hostDir(p string) string {
 	p = strings.TrimSpace(p)
+	if rest, ok := strings.CutPrefix(p, "~"); ok && (rest == "" || rest[0] == '/' || rest[0] == '\\') {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, rest)
+		}
+	}
 	if os.Getenv("WSL_DISTRO_NAME") == "" || !windowsPath.MatchString(p) {
 		return p
 	}
@@ -79,62 +91,45 @@ func hostDir(p string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// StagePath は、常駐のマシンの場所 p（Windows の形でもよい）を入れる元として読む。
-// p は開発者プロジェクトのフォルダか、その中の matomezu.json か、開発者プロジェクトを包んだ zip
-func (h *Hub) StagePath(p string) (*StagedPlugin, error) {
-	at := hostDir(p)
-	st, err := os.Stat(at)
+// StageText は、利用者が画面の欄に打った text（このマシンの場所・npm の名前・URL。SourceFromText で分ける）を入れる元として読む
+func (h *Hub) StageText(text string) (*StagedPlugin, error) {
+	return h.StageSource(SourceFromText(text, func(p string) bool {
+		_, err := os.Stat(hostDir(p))
+		return err == nil
+	}))
+}
+
+// StageSource は、インストール元 src から取ってきて、入れる元として読む
+func (h *Hub) StageSource(src InstallSource) (*StagedPlugin, error) {
+	f, err := h.fetch(src)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", errSourceNotFound, at)
+		return nil, err
 	}
-	switch {
-	case st.IsDir():
-		return h.stage(at, "")
-	case filepath.Base(at) == "matomezu.json":
-		return h.stage(filepath.Dir(at), "")
-	case strings.EqualFold(filepath.Ext(at), ".zip"):
-		if st.Size() > maxStagedZip {
-			return nil, fmt.Errorf("the zip is larger than %d bytes", maxStagedZip)
-		}
-		body, err := os.ReadFile(at)
-		if err != nil {
-			return nil, err
-		}
-		return h.StageZip(body)
-	default:
-		return nil, fmt.Errorf("%w: %s is not a folder, a matomezu.json or a zip", errSourceNotFound, at)
-	}
+	return h.stageFetched(f)
 }
 
 // StageZip は、窓が送った zip（開発者プロジェクトのフォルダを包んだ物）を入れる元として読む。
 // 中のフォルダ 1 つだけを包んだ zip なら、そのフォルダを開発者プロジェクトとして読む
 func (h *Hub) StageZip(body []byte) (*StagedPlugin, error) {
-	root, err := h.installRoot()
+	f, err := h.unpack(body, plugin.Origin{Kind: plugin.OriginUpload})
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return nil, err
-	}
-	temp, err := os.MkdirTemp(root, stagePrefix)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := unzipProject(body, temp)
-	if err != nil {
-		_ = os.RemoveAll(temp)
-		return nil, err
-	}
-	s, err := h.stage(dir, temp)
-	if err != nil {
-		_ = os.RemoveAll(temp)
+	return h.stageFetched(f)
+}
+
+// stageFetched は stage。断ったら作業用のフォルダを消す
+func (h *Hub) stageFetched(f *fetched) (*StagedPlugin, error) {
+	s, err := h.stage(f)
+	if err != nil && f.temp != "" {
+		_ = os.RemoveAll(f.temp)
 	}
 	return s, err
 }
 
-// stage は、開発者プロジェクト dir を変換して名乗りを読み、印を付けて持つ
-func (h *Hub) stage(dir, temp string) (*StagedPlugin, error) {
-	b, err := plugin.Build(dir, h.engine.Modules())
+// stage は、取ってきた入れる元 f を変換して名乗りを読み、入っている物と比べて、印を付けて持つ
+func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
+	b, err := plugin.Build(f.dir, h.engine.Modules())
 	if err != nil {
 		return nil, err
 	}
@@ -142,18 +137,42 @@ func (h *Hub) stage(dir, temp string) (*StagedPlugin, error) {
 		return nil, err
 	}
 	m := b.Manifest
-	out := &StagedPlugin{ID: m.ID, Title: m.Title, Version: m.Version, Description: m.Description, Moved: []engine.MovedUnit{}, Stops: []string{}}
+	if err := checkNpm(f, m); err != nil {
+		return nil, err
+	}
+	out := &StagedPlugin{ID: m.ID, Title: m.Title, Version: m.Version, Description: m.Description, Origin: f.origin,
+		Unmet: []plugin.Unmet{}, Moved: []engine.MovedUnit{}, Stops: []string{}}
+	mark, err := plugin.ProjectMark(f.dir)
+	if err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
-	added := false
+	added, on := false, false
+	manifests := []plugin.Manifest{m}
 	for _, p := range h.plugins {
 		if p.Manifest.ID != m.ID {
+			manifests = append(manifests, p.Manifest)
 			continue
 		}
 		added = true
+		on = !slices.Contains(h.disabled, m.ID)
 		out.Installed = p.Manifest.Version
 	}
 	h.mu.Unlock()
-	if added {
+	out.Change = plugin.CompareVersion(out.Installed, m.Version)
+	if unmet := plugin.Unsatisfied(manifests, func(string) bool { return false })[m.ID]; unmet != nil {
+		out.Unmet = unmet
+	}
+	if root, err := h.installRoot(); err == nil {
+		if dir, err := plugin.InstallDir(root, m.ID); err == nil {
+			if o, err := plugin.ReadOrigin(dir); err == nil && o != nil {
+				out.InstalledOrigin = o
+				out.SameOrigin = o.Same(f.origin)
+			}
+		}
+	}
+	out.KeepsOn = on && out.SameOrigin
+	if added && !out.KeepsOn {
 		moved, broken, stops, err := h.MovedIfOff([]string{m.ID})
 		if err != nil {
 			return nil, err
@@ -180,7 +199,7 @@ func (h *Hub) stage(dir, temp string) (*StagedPlugin, error) {
 	for _, s := range h.staged {
 		last = max(last, s.order)
 	}
-	h.staged[token] = stagedSource{order: last + 1, dir: dir, temp: temp, id: m.ID}
+	h.staged[token] = stagedSource{order: last + 1, dir: f.dir, temp: f.temp, id: m.ID, origin: f.origin, mark: mark}
 	for len(h.staged) > maxStaged {
 		oldest := ""
 		for k, s := range h.staged {
@@ -193,9 +212,10 @@ func (h *Hub) stage(dir, temp string) (*StagedPlugin, error) {
 	return out, nil
 }
 
-// InstallStaged は、印 token の入れる元を入れる（InstallPlugin と同じ）。名乗る id が利用者の確かめた id と違えば断る。
-// 入れても断られても、印は捨てる（入れ直すときは読み直す）
-func (h *Hub) InstallStaged(token, id string) error {
+// InstallStaged は、印 token の入れる元を入れる。名乗る id が確かめた id と違うか、読んでから中身が変わっていれば断る。
+// confirmed（利用者が画面の確かめで、有効のまま入れ替わる事を見て入れた）なら、動いている物を同じ所から来た物に入れ替えるときは有効のまま入れ替え、
+// 新しい物が組めなければ前の物に戻して断る。ほかは無効に戻して足す。入れても断られても、印は捨てる（入れ直すときは読み直す）
+func (h *Hub) InstallStaged(token, id string, confirmed bool) error {
 	h.installMu.Lock()
 	s, ok := h.staged[token]
 	h.installMu.Unlock()
@@ -206,7 +226,10 @@ func (h *Hub) InstallStaged(token, id string) error {
 	if s.id != id {
 		return fmt.Errorf("%w: it was read as %q, not %q", errStagedChanged, s.id, id)
 	}
-	_, err := h.installPlugin(s.dir, id)
+	if mark, err := plugin.ProjectMark(s.dir); err != nil || mark != s.mark {
+		return fmt.Errorf("%w: its files changed", errStagedChanged)
+	}
+	_, err := h.installPlugin(s.dir, id, s.origin, confirmed)
 	return err
 }
 
@@ -248,66 +271,6 @@ func stageToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b[:]), nil
-}
-
-// unzipProject は、zip を dst に広げ、開発者プロジェクトのフォルダを返す。写さない物（plugin.Skipped）は広げない。
-// フォルダとふつうのファイルだけを広げ、dst の外を指す物は断る
-func unzipProject(body []byte, dst string) (string, error) {
-	r, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
-	if err != nil {
-		return "", fmt.Errorf("not a zip: %w", err)
-	}
-	var total uint64
-	for _, f := range r.File {
-		name := strings.ReplaceAll(f.Name, `\`, "/")
-		clean := path.Clean("/" + name)[1:]
-		if clean == "" {
-			continue
-		}
-		if path.IsAbs(name) || clean != strings.TrimSuffix(name, "/") || slices.Contains(strings.Split(clean, "/"), "..") {
-			return "", fmt.Errorf("the zip has a path outside its folder: %q", f.Name)
-		}
-		if slices.ContainsFunc(strings.Split(clean, "/"), plugin.Skipped) {
-			continue
-		}
-		to := filepath.Join(dst, filepath.FromSlash(clean))
-		mode := f.Mode()
-		switch {
-		case mode.IsDir():
-			if err := os.MkdirAll(to, 0o755); err != nil {
-				return "", err
-			}
-		case mode.IsRegular():
-			total += f.UncompressedSize64
-			if total > maxStagedZip*4 {
-				return "", fmt.Errorf("the zip is too large when unpacked")
-			}
-			if err := unzipFile(f, to); err != nil {
-				return "", err
-			}
-		}
-	}
-	return projectRoot(dst)
-}
-
-func unzipFile(f *zip.File, to string) error {
-	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-		return err
-	}
-	in, err := f.Open()
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, io.LimitReader(in, int64(f.UncompressedSize64)+1)); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
 }
 
 // projectRoot は、広げた dst の中の開発者プロジェクトのフォルダ: matomezu.json の在る dst か、dst の中にフォルダ 1 つだけが在ればその中

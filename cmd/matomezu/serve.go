@@ -634,7 +634,8 @@ func installFlagged(root string, dirs []string, modules plugin.Modules, builtin 
 				}
 			}
 		}
-		b, _, done, err := plugin.InstallProject(root, dir, "", modules, builtin)
+		abs, _ := filepath.Abs(dir)
+		b, _, done, err := plugin.InstallProject(root, dir, "", plugin.Origin{Kind: plugin.OriginPath, Path: abs}, modules, builtin)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
 			dropped = append(dropped, notBuilt{dir, err})
