@@ -3,8 +3,10 @@ package storage
 import (
 	"database/sql"
 	"errors"
+	neturl "net/url"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -83,8 +85,9 @@ func TestInitPostgresOnlyIntoAnEmptyDatabase(t *testing.T) {
 	}
 }
 
-// 開くのは matomezu の表だけの database（表が無ければ ErrNoSchema、ほかの表があれば ErrForeignTables）
-func TestOpenPostgresRefusesOtherDatabases(t *testing.T) {
+// 開くのは matomezu の表がある置き場（表が無ければ ErrNoSchema）。ほかの表があっても開け、
+// 写す・移し替える・リストアするときも、ほかの表は触らない
+func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	empty := pgURL(t)
 	if _, err := openPGForTest(t, empty); !errors.Is(err, ErrNoSchema) {
 		t.Fatalf("opened an empty database: %v", err)
@@ -98,13 +101,57 @@ func TestOpenPostgresRefusesOtherDatabases(t *testing.T) {
 	if _, err := db.Exec(`CREATE TABLE customers (id int)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := openPGForTest(t, url); !errors.Is(err, ErrForeignTables) {
-		t.Fatalf("opened a database with other tables: %v", err)
+	if _, err := db.Exec(`INSERT INTO customers VALUES (7)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE notes (id int, version int)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO notes VALUES (1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	backups := filepath.Join(dir, "backups")
+	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db"), BackupsDir: backups}
+	s, err := OpenPostgres(url, opts)
+	if err != nil {
+		t.Fatalf("open beside other tables: %v", err)
+	}
+	src := fill(t, sqliteAt(t, filepath.Join(dir, "src.db")))
+	if err := Copy(s, src); err != nil {
+		t.Fatal(err)
+	}
+	back, err := OpenSQLite(filepath.Join(dir, "back.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Copy(back, s); err != nil {
+		t.Fatalf("copy out beside other tables: %v", err)
+	}
+	back.Close()
+	s.Close()
+	if _, err := RestorePostgres(url, opts, backups, filepath.Join(dir, "back.db"), time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("restore beside other tables: %v", err)
+	}
+	fresh, cleanup, err := freshSQLite(DataVersion())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if err := rebuildPG(&conn{DB: db, pg: true}, fresh); err != nil { // 形の移し替えが表を作り直すところ
+		t.Fatalf("rebuild beside other tables: %v", err)
+	}
+	var id, version int
+	if err := db.QueryRow(`SELECT id FROM customers`).Scan(&id); err != nil || id != 7 {
+		t.Fatalf("the other table after copy, restore and upgrade: %d, %v", id, err)
+	}
+	if err := db.QueryRow(`SELECT version FROM notes`).Scan(&version); err != nil || version != 1 {
+		t.Fatalf("the version of the other table: %d, %v", version, err)
 	}
 }
 
-// 1 つの database を開けるのは 1 つの常駐だけ。閉じれば次が開ける。ほかのホストの常駐は開けない
-func TestOpenPostgresOneResidentOneHost(t *testing.T) {
+// 1 つのスキーマを開けるのは 1 つの常駐だけ。閉じれば次が開ける
+func TestOpenPostgresOneResident(t *testing.T) {
 	url := pgURL(t)
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
@@ -122,9 +169,72 @@ func TestOpenPostgresOneResidentOneHost(t *testing.T) {
 		t.Fatalf("open after close: %v", err)
 	}
 	again.Close()
-	if _, err := OpenPostgres(url, PostgresOptions{Host: "other-host", SearchPath: filepath.Join(t.TempDir(), "s.db")}); !errors.Is(err, ErrOtherHost) {
-		t.Fatalf("opened by another host: %v", err)
+}
+
+// 1 つの database に、人ごとのスキーマ（search_path）で置き場をいくつも置ける。init はスキーマが無ければ作る。
+// 開くのはスキーマごとに 1 つの常駐。search_path のスキーマが無ければ、次のスキーマに落ちずに断る
+func TestPostgresSchemaPerPerson(t *testing.T) {
+	base := pgURL(t)
+	alice, bob := base+"&search_path=alice", base+"&search_path=bob"
+	if _, err := openPGForTest(t, alice); !errors.Is(err, ErrNoSearchSchema) {
+		t.Fatalf("opened a schema that is not there: %v", err)
 	}
+	if _, err := openPGForTest(t, base+"&search_path=alice,public"); !errors.Is(err, ErrNoSearchSchema) {
+		t.Fatalf("fell to public: %v", err)
+	}
+	for _, u := range []string{alice, bob} {
+		if err := InitPostgres(u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := openPGForTest(t, alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	b, err := openPGForTest(t, bob)
+	if err != nil {
+		t.Fatalf("open the other schema: %v", err)
+	}
+	defer b.Close()
+	if _, err := openPGForTest(t, alice); !errors.Is(err, ErrInUse) {
+		t.Fatalf("opened one schema twice: %v", err)
+	}
+	fill(t, a)
+	if ps, err := b.Pages(); err != nil || len(ps) != 0 {
+		t.Fatalf("pages of the other schema: %+v, %v", ps, err)
+	}
+	db, _ := sql.Open("pgx", base)
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("tables in public: %d, %v", n, err)
+	}
+}
+
+// init は、database が無ければ作る
+func TestInitPostgresMakesTheDatabase(t *testing.T) {
+	base := pgURL(t)
+	u, err := neturl.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := strings.TrimPrefix(u.Path, "/") + "_made"
+	u.Path = "/" + name
+	t.Cleanup(func() {
+		if a, err := sql.Open("pgx", testPG.admin); err == nil {
+			a.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`)
+			a.Close()
+		}
+	})
+	if err := InitPostgres(u.String()); err != nil {
+		t.Fatal(err)
+	}
+	s, err := openPGForTest(t, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
 }
 
 // SQLite から PostgreSQL へ、PostgreSQL から SQLite へ写しても、行は同じ（版も時刻も）
@@ -199,7 +309,7 @@ func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 	}
 }
 
-// 形の古い PostgreSQL の置き場は、開くときに最新の形に移し替わる（データは残り、持ち主も残る。前のデータはバックアップに）
+// 形の古い PostgreSQL の置き場は、開くときに最新の形に移し替わる（データは残る。前のデータはバックアップに）
 func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	url := pgURL(t)
 	old, cleanup, err := freshSQLite(DataVersion() - 1)
@@ -216,11 +326,8 @@ func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	if err := rebuildPG(c, old); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkOwner(c, testHost); err != nil {
-		t.Fatal(err)
-	}
 	backups := t.TempDir()
-	s, err := OpenPostgres(url, PostgresOptions{Host: testHost, SearchPath: filepath.Join(t.TempDir(), "s.db"), BackupsDir: backups})
+	s, err := OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "s.db"), BackupsDir: backups})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,9 +338,6 @@ func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	ps, err := s.Pages()
 	if err != nil || len(ps) != 1 || ps[0].Version != 3 {
 		t.Fatalf("pages after the upgrade: %+v, %v", ps, err)
-	}
-	if owner, _ := ownerOf(c); owner != testHost {
-		t.Fatalf("owner after the upgrade: %q", owner)
 	}
 	es, err := ListBackups(backups)
 	if err != nil || len(es) != 1 || es[0].Kind != BackupBeforeForm {
@@ -255,7 +359,7 @@ func TestPostgresLostWhenTheConnectionDies(t *testing.T) {
 	lost := s.(*sqlStorage).Lost()
 	db, _ := sql.Open("pgx", url)
 	defer db.Close()
-	if _, err := db.Exec(`SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND objid = $1`, int64(uint32(pgLockKey&0xffffffff))); err != nil {
+	if _, err := db.Exec(`SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND classid = $1`, pgLockClass); err != nil {
 		t.Fatal(err)
 	}
 	<-lost
@@ -269,7 +373,7 @@ func TestRestorePostgres(t *testing.T) {
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
 	}
-	opts := PostgresOptions{Host: testHost, SearchPath: filepath.Join(dir, "search.db")}
+	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db")}
 	s, err := OpenPostgres(url, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -412,7 +516,7 @@ func TestPostgresWrittenSinceBackup(t *testing.T) {
 	if err := InitPostgres(url); err != nil {
 		t.Fatal(err)
 	}
-	opts := PostgresOptions{Host: testHost, SearchPath: filepath.Join(dir, "search.db")}
+	opts := PostgresOptions{SearchPath: filepath.Join(dir, "search.db")}
 	reopen := func() Storage {
 		s, err := OpenPostgres(url, opts)
 		if err != nil {

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -123,7 +124,25 @@ func userVersion(db *conn) (int, error) {
 // copiedTables は、写す表の一覧（探す文字の表・種類の一覧と種類の表・SQLite 自身の表を除く全部）。
 // 一覧を名指しで持たないので、移し替えで表が増えても写し漏れない
 func copiedTables(db querier) ([]string, error) {
-	rows, err := db.Query(tablesSQL(db))
+	all, err := tablesIn(db)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range all {
+		if copied(n) {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+// tablesIn は、置き場の表の名前（PostgreSQL は、つないだスキーマの matomezu の表だけ）
+func tablesIn(db querier) ([]string, error) {
+	if isPG(db) {
+		return pgTables(db)
+	}
+	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type = 'table'`)
 	if err != nil {
 		return nil, err
 	}
@@ -133,9 +152,6 @@ func copiedTables(db querier) ([]string, error) {
 		var n string
 		if err := rows.Scan(&n); err != nil {
 			return nil, err
-		}
-		if !copied(n) {
-			continue
 		}
 		out = append(out, n)
 	}
@@ -184,14 +200,6 @@ func clearSearch(tx *txn) error {
 		}
 	}
 	return nil
-}
-
-// tablesSQL は、置き場の表の名前を読む SQL（PostgreSQL は、つないだスキーマの表）
-func tablesSQL(db querier) string {
-	if isPG(db) {
-		return `SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'`
-	}
-	return `SELECT name FROM sqlite_master WHERE type = 'table'`
 }
 
 func isPG(db querier) bool {
@@ -295,8 +303,13 @@ func quoteIdent(name string) string { return `"` + strings.ReplaceAll(name, `"`,
 // versionTablesIn は、版の列 version を持つ表の名前
 func versionTablesIn(db querier) ([]string, error) {
 	q := `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'version'`
+	var own []string
 	if isPG(db) {
 		q = `SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'version'`
+		var err error
+		if own, err = pgTables(db); err != nil {
+			return nil, err
+		}
 	}
 	rows, err := db.Query(q)
 	if err != nil {
@@ -308,6 +321,9 @@ func versionTablesIn(db querier) ([]string, error) {
 		var n string
 		if err := rows.Scan(&n); err != nil {
 			return nil, err
+		}
+		if isPG(db) && !slices.Contains(own, n) {
+			continue // スキーマのほかの表
 		}
 		out = append(out, n)
 	}
