@@ -32,6 +32,8 @@ function repo() {
   execFileSync("git", ["init", "-q", "-b", "main", dir])
   git(dir, "config", "user.name", "t")
   git(dir, "config", "user.email", "t@example.com")
+  // このマシンの core.autocrlf（Windows の Git の既定は true）で、取り出したファイルを CRLF にしない
+  git(dir, "config", "core.autocrlf", "false")
   const commit = (file: string, text: string, message = file) => {
     writeFileSync(join(dir, file), text)
     git(dir, "add", file)

@@ -370,7 +370,10 @@ relay.stop(true); up.stop(true)
 `
 
 test("中継は子の id のヘッダーを残してスレッドにし、同じ流れに並んだ子どうしで食い違いを出さない", async () => {
-  const child = Bun.spawn(["bun", "-e", relayScenario, join(dir, "relay.db")], { stdout: "pipe", stderr: "inherit" })
+  const child = Bun.spawn([process.execPath, "-e", relayScenario, join(dir, "relay.db")], {
+    stdout: "pipe",
+    stderr: "inherit",
+  })
   const got = JSON.parse(await new Response(child.stdout).text())
   const stream = got.entries[0][0]
   expect(got.entries).toEqual([

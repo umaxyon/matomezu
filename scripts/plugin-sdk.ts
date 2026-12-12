@@ -5,6 +5,7 @@
 // そこで、作った宣言ファイルのうち core/catalog に書き足す物を全部、入口の型から読ませる。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
+import { slashed } from "./import-graph"
 import {
   PLUGIN_SDK_DEPENDENCIES,
   PLUGIN_SDK_ENTRIES,
@@ -22,14 +23,14 @@ type DeclFile = { path: string; text: string }
 
 /** 宣言ファイルのうち、core/catalog に declare module で書き足す物（パスは types の根から、拡張子 .d.ts なし）。指定子はそのファイルからのパスに解いて比べる */
 export function catalogAugmenters(files: DeclFile[], typesRoot: string): string[] {
-  const catalog = join(typesRoot, "core", "catalog")
+  const catalog = resolve(typesRoot, "core", "catalog")
   return files
     .filter(f =>
       [...f.text.matchAll(/declare module "(\.{1,2}\/[^"]*)"/g)].some(
         m => resolve(dirname(f.path), m[1] ?? "") === catalog,
       ),
     )
-    .map(f => relative(typesRoot, f.path).replace(/\.d\.ts$/, ""))
+    .map(f => slashed(relative(typesRoot, f.path)).replace(/\.d\.ts$/, ""))
     .sort()
 }
 
@@ -37,7 +38,7 @@ export function catalogAugmenters(files: DeclFile[], typesRoot: string): string[
 function entryPreamble(entryFile: string, typesRoot: string, augmenters: string[]): string {
   const from = dirname(join(typesRoot, entryFile))
   const spec = (p: string) => {
-    const r = relative(from, join(typesRoot, p))
+    const r = slashed(relative(from, join(typesRoot, p)))
     return r.startsWith(".") ? r : `./${r}`
   }
   return [
