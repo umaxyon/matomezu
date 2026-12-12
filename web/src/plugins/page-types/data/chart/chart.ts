@@ -8,7 +8,7 @@ import type { ShapeEditArgs } from "../../../../plugin-api"
 import { idRef, SHOWN_KINDS } from "../../../../plugin-api"
 import { ColorSchema, STAR_COUNT, STAR_STEPS, textProps } from "../../../base"
 import { kit } from "../kit"
-import { captionWidthOf, dataTruncated } from "./areas"
+import { captionWidthOf, dataShownLines, dataTruncated } from "./areas"
 import { drawnAxesDiff } from "./axes"
 import { NO_TABLE, tableIn } from "./table-in"
 
@@ -333,6 +333,7 @@ export const CHART = kit.defineShape({
   captionWidth: data => captionWidthOf(data.props.caption),
   // 文字が全部は出ない所と、全部を出すのに要る大きさ（areas.ts）
   truncatedOf: (data, size) => dataTruncated(data.props, size),
+  shownLinesOf: (data, size) => dataShownLines(data.props, size), // AI に見せる語の途中の折り返しが見る、本文の描いた行
   // AI に見せる描いた色（ChartItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色。外枠を描かなければ、線も塗りも無い）
   aiPaint: {
     roles: { fill: "var(--data-fill)", text: "var(--data-text)", line: "var(--data-line)" },

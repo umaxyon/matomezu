@@ -249,6 +249,44 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   expect(red.truncated).toEqual([])
 })
 
+test("紙のページは語の途中で折り返した所（brokenWords）も答える（形のキャプション・線のキャプション。物を指したときはその物の分だけ）", () => {
+  const PERSON = "@matomezu/art:shape-person"
+  const art = (id: string, x: number, w: number, caption: string) => ({
+    id,
+    item: PERSON,
+    x,
+    y: 20,
+    w,
+    props: { caption },
+  })
+  const page = drawingPage("q", {
+    title: "q",
+    items: [
+      art("a", 10, 149, "人（画面：React・ブラウザ）"),
+      art("b", 300, 135, "ブックを SQLite に保存"),
+      art("c", 600, 160, "短い"),
+      art("d", 0, 64, "x"),
+      art("e", 80, 64, "y"),
+      {
+        id: "l",
+        item: "@matomezu/line:connector-line",
+        from: "d",
+        to: "e",
+        props: { route: "straight", caption: "コンピューター" },
+      },
+    ],
+  } as never)
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
+  expect(look.brokenWords).toEqual([
+    { id: "a", part: "caption", before: "ブラ", after: "ウザ" },
+    { id: "b", part: "caption", before: "保", after: "存" },
+    { id: "l", part: "caption", before: "コン", after: "ピュー" },
+    { id: "l", part: "caption", before: "ピュー", after: "ター" },
+  ])
+  const one = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["b"])))
+  expect(one.brokenWords).toEqual([{ id: "b", part: "caption", before: "保", after: "存" }])
+})
+
 test("紙のページは重なった物（overlaps）も答え、物を指したとき（within）は、その物か、その物にかぶる物の組だけを残す。重なりの無いページは空の並び", () => {
   const SHAPE = "@matomezu/shape:shape-rounded"
   const shape = (id: string, x: number) => ({ id, item: SHAPE, x, y: 100, w: 80, h: 40, props: {} })

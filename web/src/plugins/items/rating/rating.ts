@@ -163,6 +163,8 @@ export const RATING = kit.defineShape({
     const { text, lines } = ratingLayout(s.props, s.w)
     return lines.length > 0 ? [{ part: "caption", rect: text }] : []
   },
+  // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
+  shownLinesOf: s => [{ part: "caption", lines: ratingLayout(s.props, s.w).lines }],
   // AI に見せる描いた色（ビューの CSS と同じ変数）
   aiPaint: {
     roles: { fill: "var(--rating-fill)", line: "var(--rating-empty)", text: "var(--rating-text)" },

@@ -105,6 +105,26 @@ test("AI の操作で文字が全部は出なくなった物を、直すアク�
   expect(performOn(shrink, {}, [page]).notice).toBeUndefined()
 })
 
+test("AI の操作で新しく語の途中で折り返した所を、read_page の brokenWords と同じ形で知らせる（前から折れていた所と、人の操作では知らせない）", () => {
+  const art = (id: string, x: number, w: number, caption: string) => ({
+    id,
+    item: "@matomezu/art:shape-person",
+    x,
+    y: 100,
+    w,
+    props: { caption },
+  })
+  const page = drawingPage("x1", {
+    title: "外",
+    items: [art("a", 100, 200, "人（画面：React・ブラウザ）"), art("b", 400, 135, "ブックを SQLite に保存")],
+  })
+  const narrow = [{ action: "@matomezu/paper:item-resize", args: { item: "a", w: 149 }, on: { page: "x1" } }]
+  expect(unmarked(performOn(narrow, { actor: AI }, [page]).notice ?? "")).toBe(
+    'Some text now wraps in the middle of a word (as read_page answers brokenWords): page x1: [{"id":"a","part":"caption","before":"ブラ","after":"ウザ"}].',
+  )
+  expect(performOn(narrow, {}, [page]).notice).toBeUndefined()
+})
+
 test("AI の操作で新しく重なった物を、read_page の overlaps と同じ形で知らせる（前から重なっていた物と、人の操作では知らせない）", () => {
   const SHAPE = "@matomezu/shape:shape-rounded"
   const shape = (id: string, x: number, y: number) => ({ id, item: SHAPE, x, y, w: 80, h: 40, props: {} })

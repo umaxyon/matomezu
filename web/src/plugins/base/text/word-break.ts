@@ -1,4 +1,4 @@
-// 語の途中の折り目: 幅で折った行（RichLine の joinsNext）の終わりの字と次の行の頭の字が、同じ語の字か。
+// 語の途中の折り目: 幅で折った行（RichLine の end が joined）の終わりの字と次の行の頭の字が、同じ語の字か。
 // 常駐のエンジン（goja）には Intl.Segmenter が無いので、辞書でなく字の種類で見る: カタカナどうし（長音・小書きを含む）、漢字どうし（々を含む）、
 // 英数字の語の字どうし（折り返しは英数字の語を 1 単位にするので、そこで折れるのは 1 行に収まらない語を字で切った所だけ）。
 // 平仮名どうし・字の種類が変わる所（送り仮名・数と単位の間など）・・（中黒）の前後は、語の切れ目とみなす
@@ -19,6 +19,12 @@ function kindOf(ch: string): CharKind {
   if (KANJI.test(ch)) return "kanji"
   if (WORD.test(ch)) return "word"
   return "other"
+}
+
+// 物の中の 1 か所の、描いた行（… で切った物はそのまま。出さない行は入れない）。part は検索単位の名前
+export interface ShownLines {
+  part: string
+  lines: readonly RichLine[]
 }
 
 // 語の途中の折り目 1 つ: 折った行の終わりの、語の字の続き before と、次の行の頭の続き after
@@ -42,7 +48,7 @@ function runOf(chars: readonly string[], kind: CharKind, fromEnd: boolean): stri
 export function brokenWordsIn(lines: readonly RichLine[]): BrokenWord[] {
   return lines.flatMap((line, n) => {
     const next = lines[n + 1]
-    if (!line.joinsNext || !next) return []
+    if (line.end !== "joined" || !next) return []
     const end = graphemes(plainOf(line))
     const head = graphemes(plainOf(next))
     const last = end.at(-1)
