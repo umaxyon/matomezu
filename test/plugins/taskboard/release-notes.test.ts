@@ -1,102 +1,43 @@
 // リリースノート（タスクボード）: ticket-complete で完了したチケットは、リリースノートの未記入（releaseNote pending）になり、
 // 完了のレーンから出すと外れる。完了のレーンを付け替えて完了になったチケットは載らない
 import { expect, test } from "bun:test"
-import { type Actor, USER } from "../../../web/src/core/actor"
-import type { Annotation } from "../../../web/src/core/annotation"
-import { archiveScope } from "../../../web/src/core/archive"
-import {
-  type ImportHere,
-  importable,
-  importPreview,
-  importWrites,
-  type StagedArchive,
-} from "../../../web/src/core/archive-import"
-import { backyardIdOf } from "../../../web/src/core/folders"
 import { translate } from "../../../web/src/core/i18n/i18n"
-import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
+import type { World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
-import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { aiDrawnOfPage, joinedBriefingIn, NO_AI_DRAWN } from "../../../web/src/plugins/base"
 import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
 import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/release-notes/lines"
-import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
+import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { FOLLOW_PROJECT_INFO } from "../../../web/src/plugins/taskboard/release-notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { CORE_CATALOG } from "../../support"
+import { A, ai, board, completed, written } from "./board-world"
 
-const A = (id: string) => `@matomezu/taskboard:${id}`
-type Done = PerformedIn & {
-  result?: Record<string, unknown>
-  hostMessages?: readonly { workroom: string; text: string }[]
+// プロジェクト情報のバックヤードに在るブック（id → 名前と、見えるページのタイプ。隠しページで生まれる用語集は数えない）
+const projectInfoBooks = (w: World) => {
+  const yard = Object.values(w.folders).find(
+    f => f.folderRole === "backyard" && (f as { backyard?: string }).backyard === A("project-info"),
+  )
+  return (yard?.lineup ?? []).map(r => {
+    const book = w.folders[r.id] as { title: string; lineup: readonly { id: string }[] } | undefined
+    return {
+      id: r.id,
+      title: book?.title,
+      types: (book?.lineup ?? []).flatMap(p => {
+        const page = w.pages[p.id] as { type?: string; hidden?: boolean } | undefined
+        return page?.hidden ? [] : [page?.type]
+      }),
+    }
+  })
 }
 
-// 書いた物（行・レコード）を状態に重ねる
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
-  }
-  return next
-}
-
-export function board() {
-  const library = libraryWith([])
-  const yard = backyardIdOf(A("project-info"))
-  let w: World = {
-    pages: library.pages,
-    folders: {
-      ...library.folders,
-      [yard]: { folderRole: "backyard", id: yard, backyard: A("project-info"), lineup: [] },
-    },
-    settings: {},
-    annotations: {},
-    records: {},
-    counters: {},
-  }
-  // レコードのアノテーション（種類 → id → 並び）
-  let notes: Record<string, Record<string, readonly Annotation[]>> = {}
-  let n = 0
-  const act = (actor: Actor, action: string, args: unknown, on?: { record: string; subject?: string }) => {
-    w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
-    const done = performIn(w, action.includes(":") ? action : A(action), args, on, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-03T00:00:00.000Z",
-      today: "2026-12-03",
-      actor,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
-    if (done.ok)
-      for (const r of done.recordAnnotations ?? [])
-        notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
-    return done
-  }
-  const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
-  user("project-add", {})
-  const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
-  const ticket = (args: Record<string, unknown> = {}) =>
-    user("ticket-add", { project: project().id, name: "t", lane: "unsorted", ...args }).result?.ticket as string
-  const record = (id: string) =>
-    w.records[TICKET.id]?.[id] as { releaseNote?: unknown; completedAt?: string; lane: string }
-  const laneNamed = (name: string) =>
-    (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
-  const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
-  const notesOf = (subject: string, id: string) => notes[subject]?.[id] ?? []
-  return { act, user, room, ticket, project, record, laneNamed, notesOf, world: () => w }
-}
+// ワークルームのノートのページのタイプ（プロジェクトの管理者ノートを、プロジェクト情報のブックにいつも置く）
+const NOTE = "@matomezu/workroom-note:workroom-note"
+// プロジェクトを作ったときに出来る、プロジェクトの管理者ノートだけのブック
+const noteOnly = (b: ReturnType<typeof completed>) => [
+  { id: expect.any(String), title: b.project().name, types: [NOTE] },
+]
 
 test("リリースノートの状態と閉じた時点（completedAt）は、チケットが完了のレーンにある間だけ持つ: ticket-complete で付き（未記入）、完了のレーンにいる間の直しでは残り、出すと外れる", () => {
   const b = board()
@@ -132,47 +73,6 @@ test("リリースノートの状態と閉じた時点（completedAt）は、チ
   expect(keys?.releaseNote?.of(b.record(t) as never)).toBe("pending")
   expect(keys?.completedAt?.of(b.record(t) as never)).toBe(b.record(t).completedAt)
 })
-
-const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
-const ADMIN_SET = "@matomezu/base:admin-set"
-// プロジェクト情報のバックヤードに在るブック（id → 名前と、見えるページのタイプ。隠しページで生まれる用語集は数えない）
-const projectInfoBooks = (w: World) => {
-  const yard = Object.values(w.folders).find(
-    f => f.folderRole === "backyard" && (f as { backyard?: string }).backyard === A("project-info"),
-  )
-  return (yard?.lineup ?? []).map(r => {
-    const book = w.folders[r.id] as { title: string; lineup: readonly { id: string }[] } | undefined
-    return {
-      id: r.id,
-      title: book?.title,
-      types: (book?.lineup ?? []).flatMap(p => {
-        const page = w.pages[p.id] as { type?: string; hidden?: boolean } | undefined
-        return page?.hidden ? [] : [page?.type]
-      }),
-    }
-  })
-}
-
-// ワークルームのノートのページのタイプ（プロジェクトの管理者ノートを、プロジェクト情報のブックにいつも置く）
-const NOTE = "@matomezu/workroom-note:workroom-note"
-// プロジェクトを作ったときに出来る、プロジェクトの管理者ノートだけのブック
-const noteOnly = (b: ReturnType<typeof completed>) => [
-  { id: expect.any(String), title: b.project().name, types: [NOTE] },
-]
-
-// release-note-write に渡す、記入済みの行
-const written = (text: string) => ({ state: "written", text })
-
-// チケットを 1 つ ticket-complete で完了にした板（管理者のワークルーム admin と、ほかのワークルーム other）
-function completed() {
-  const b = board()
-  const admin = b.room("admin")
-  const other = b.room("other")
-  expect(b.user(ADMIN_SET, { workroom: admin }).ok).toBe(true)
-  const t = b.ticket()
-  const done = b.user("ticket-complete", {}, { record: t })
-  return { ...b, admin, other, t, done }
-}
 
 test("完了で未記入になると、管理者のワークルームに 1 通だけ知らせる", () => {
   const b = completed()
@@ -408,128 +308,3 @@ test("閉じたプロジェクトを消すと、同じ書き込みでチケッ�
 })
 
 // アーカイブの範囲（core/archive.ts）は、プロジェクトを完全に消す書き込みで一緒に消える物と同じ（プロジェクトのエクスポートが書き出す物）
-test("プロジェクトのアーカイブの範囲は、project-remove で消えるレコード・ページ・フォルダと同じ", () => {
-  const b = completed()
-  const id = b.project().id
-  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
-  expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
-  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
-  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
-  const before = b.world()
-  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
-  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
-  const removed = b.user("project-remove", {}, { record: id })
-  expect(removed.ok).toBe(true)
-  const after = b.world()
-  const gone = <T>(was: Record<string, T>, now: Record<string, T>) =>
-    Object.keys(was)
-      .filter(k => !(k in now))
-      .sort()
-  const goneRecords = Object.entries(before.records)
-    .flatMap(([subject, rows]) => gone(rows, after.records[subject] ?? {}).map(r => `${subject} ${r}`))
-    .sort()
-  expect(scope.records.map(r => `${r.subject} ${r.id}`).sort()).toEqual(goneRecords)
-  expect([...scope.pages].sort()).toEqual(gone(before.pages, after.pages))
-  expect([...scope.folders].sort()).toEqual(gone(before.folders, after.folders))
-  expect(scope.books.length).toBeGreaterThan(0)
-})
-
-// インポートの下見（core/archive-import.ts）: アーカイブの範囲で組んだアーカイブは、消した後の書庫にも、在るままの書庫（入れ替え）にも入れられる。
-// プレフィクスのぶつかりは直せば消え、範囲の外の物・入っていないプラグインの物・今の物と重なる id は入れない
-test("インポートの下見は、入れ替え・プレフィクスのぶつかり・範囲の外の物・入っていないプラグイン・重なる id を見分ける", () => {
-  const b = completed()
-  const id = b.project().id
-  const { prefix, storyPrefix } = b.project()
-  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
-  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
-  const before = b.world()
-  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
-  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
-  const staged: StagedArchive = {
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({ ...r, body: before.records[r.subject]?.[r.id] })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
-    counters: Object.entries(before.counters ?? {}).flatMap(([subject, scopes]) =>
-      Object.entries(scopes).flatMap(([s, next]) => (s === id ? [{ subject, scope: s, next }] : [])),
-    ),
-    assets: [],
-  }
-  const hereOf = (w: ReturnType<typeof b.world>): ImportHere => ({
-    source: sourceOf(w.records),
-    library: w,
-    hasEntry: e => e in w.pages || e in w.folders,
-  })
-  const preview = (w: ReturnType<typeof b.world>, s: StagedArchive = staged, edits = {}) =>
-    importPreview(CORE_CATALOG, hereOf(w), s, edits)
-  const replaced = preview(before)
-  expect([replaced.replaces, replaced.collisions, replaced.misfits, importable(replaced)]).toEqual([true, 0, [], true])
-  expect(replaced.nowCounts).toEqual(replaced.counts)
-  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
-  expect(b.user("project-remove", {}, { record: id }).ok).toBe(true)
-  const after = b.world()
-  const fresh = preview(after)
-  expect([fresh.replaces, fresh.collisions, fresh.misfits, fresh.missingPlugins]).toEqual([false, 0, [], []])
-  expect(fresh.counts[TICKET.id]).toBe(1)
-  // 同じプレフィクスのプロジェクトが在れば、ぶつかる（直せば消える）
-  expect(b.user("project-add", { prefix, storyPrefix: "Z" }).ok).toBe(true)
-  expect(preview(b.world()).conflicts).toEqual(["prefix"])
-  expect(preview(b.world(), staged, { prefix: "QQ-" }).conflicts).toEqual([])
-  // 範囲の外のレコードと、入っていないプラグインの物
-  const extra = (r: StagedArchive["records"][number]) => preview(after, { ...staged, records: [...staged.records, r] })
-  const other = { ...(before.records[TICKET.id]?.[b.t] as object), id: "x", project: "elsewhere" }
-  expect(extra({ subject: TICKET.id, id: "x", body: other }).misfits).toEqual([{ kind: "scope", count: 1 }])
-  expect(extra({ subject: "@ex/gone:thing", id: "y", body: { id: "y" } }).missingPlugins).toEqual(["@ex/gone"])
-  expect(staged.counters.length).toBeGreaterThan(0)
-  const counter = { subject: TICKET.id, scope: "elsewhere", next: 1 }
-  expect(preview(after, { ...staged, counters: [counter] }).misfits).toEqual([{ kind: "counter", count: 1 }])
-  // 今の物と重なるページの id
-  const page = staged.pages[0]?.id as string
-  const clash = preview({
-    ...after,
-    pages: { ...after.pages, [page]: before.pages[page] as (typeof after.pages)[string] },
-  })
-  expect(clash.collisions).toBe(1)
-  expect(storyPrefix).not.toBe("")
-})
-
-test("インポートで書く物は、今との差で入れ替え、ここに無いワークルームの担当を外し、入れ替えの在る無しが違えば断る", () => {
-  const b = completed()
-  const id = b.project().id
-  const open = b.ticket()
-  const before = b.world()
-  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
-  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
-  const bodyOf = (subject: string, rid: string) => {
-    const body = before.records[subject]?.[rid]
-    // 担当: ここに在るワークルームと、ここに無いワークルーム
-    return subject === TICKET.id && rid === open ? { ...(body as object), assignees: [b.admin, "gone-room"] } : body
-  }
-  const staged: StagedArchive = {
-    root: { subject: PROJECT.id, id },
-    records: scope.records.map(r => ({ ...r, body: bodyOf(r.subject, r.id) })),
-    books: scope.books,
-    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
-    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
-    counters: [],
-    assets: [],
-  }
-  const added = b.ticket()
-  const w = b.world()
-  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
-  expect(importWrites(CORE_CATALOG, here, staged, {}, false)).toBe("not-importable")
-  const out = importWrites(CORE_CATALOG, here, staged, {}, true)
-  if (out === "not-importable") throw new Error("not importable")
-  const change = (rid: string) => out.records.find(c => c.subject === TICKET.id && c.id === rid)?.record
-  expect(change(added)).toBe(REMOVED)
-  expect((change(open) as { assignees: string[] }).assignees).toEqual([b.admin])
-  expect(change(b.t)).toEqual(before.records[TICKET.id]?.[b.t])
-  // プロジェクト情報のブックは、バックヤードの並びに残る
-  const book = scope.books[0]?.book as string
-  const backyard = out.folders.find(f => f.id === backyardIdOf(scope.books[0]?.backyard as string))?.row as {
-    lineup: { id: string }[]
-  }
-  expect(backyard.lineup.some(r => r.id === book)).toBe(true)
-  expect(out.cleared.records.some(k => k.id === added)).toBe(true)
-})

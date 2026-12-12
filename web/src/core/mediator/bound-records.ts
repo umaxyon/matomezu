@@ -72,36 +72,38 @@ export function entryGoneChanges(
 
 // 書くレコード c から、同じ書き込みの物 written にも読み口 source にも無いレコードを指すのを、それが消えたときと同じに外した物（消えた先の片付けの without。
 // プロジェクトのインポートが、ファイルにもここにも無い物を指すのを外すのに使う。指す先は、レコードの中の字のうち、消えた先の片付けの読み方に c が合う物。
-// 外して何も変わらなければ c.record のまま。外すと消える物は REMOVED）
+// 外して何も変わらなければ c.record のまま。外すと消える物は REMOVED。直した形が種類の形に合わなければ、その種類の id を wrongShape に返す（E338）
 export function withoutMissing(
   catalog: CoreCatalog,
   source: RecordSource,
   written: ReadonlyMap<string, RecordChange>, // 種類と id（keyOf）→ 変わり
   c: RecordChange,
-): unknown {
+): { record: unknown } | { wrongShape: string } {
   const def = catalog.subjects.get(c.subject)
-  if (!def?.boundRecords || c.record === REMOVED) return c.record
-  const texts = stringsIn(c.record)
+  if (!def?.boundRecords || c.record === REMOVED) return { record: c.record }
   const first = def.record.safeParse(c.record)
-  if (!first.success) return c.record
-  let record: unknown = c.record // 定義に無いフィールドも落とさない
+  if (!first.success) return { record: c.record }
+  const texts = stringsIn(c.record)
+  let record: unknown = first.data
   let keys = keyValuesOf(def, record)
   let changed = false
   for (const binding of def.boundRecords as readonly BoundRecord<unknown>[]) {
     for (const text of texts) {
-      if (text === c.id || written.has(keyOf({ subject: binding.subject, id: text }))) continue
-      if (source.byId(binding.subject, text) !== undefined) continue
       const read = binding.reads(text)
       if ("id" in read ? read.id !== c.id : !matches(keys, read.where)) continue
+      if (written.has(keyOf({ subject: binding.subject, id: text }))) continue
+      if (source.byId(binding.subject, text) !== undefined) continue
       const next = binding.without(record, text)
-      if (next === REMOVED) return REMOVED
+      if (next === REMOVED) return { record: REMOVED }
       if (shallowSame(next, record)) continue
-      record = next
+      const parsed = def.record.safeParse(next)
+      if (!parsed.success) return { wrongShape: c.subject }
+      record = parsed.data
       keys = keyValuesOf(def, record)
       changed = true
     }
   }
-  return changed && JSON.stringify(record) !== JSON.stringify(c.record) ? record : c.record
+  return { record: changed && JSON.stringify(record) !== JSON.stringify(c.record) ? record : c.record }
 }
 
 // 2 つの値の、1 段目のフィールドが同じか（並びは中の物が同じ物か）。外して作り直しただけの物を、変わっていないと見る

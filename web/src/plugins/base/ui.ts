@@ -142,6 +142,7 @@ export {
   type ArchivePreview,
   type ArchivePreviewAnswer,
   type ImportArchiveAnswer,
+  unfixable,
   useCanImportArchive,
   useExportArchive,
   useImportArchive,

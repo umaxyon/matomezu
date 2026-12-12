@@ -14,6 +14,7 @@ import {
   ModalForm,
   Note,
   Problem,
+  unfixable,
   useImportArchive,
   useOpenSettings,
   usePreviewArchive,
@@ -83,7 +84,7 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
   const others = useRecords(PROJECT.id, { where: [] }).filter(p => p.id !== read?.root.id)
   const prefixes = prefixState(prefix, storyPrefix, others)
   // 下見で出た断りのうち、プレフィクスのぶつかりはその場で直せる（ほかは直せない）
-  const blocked = read !== undefined && !(read.importable || onlyConflicts(read))
+  const blocked = read !== undefined && unfixable(read)
   const ready = read !== undefined && project !== NO_RECORD && !blocked && prefixes.ready && !busy
   const run = () => {
     if (!read || project === NO_RECORD) return
@@ -146,10 +147,6 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
     </ModalForm>
   )
 }
-
-// 入れられないのが、プレフィクスのぶつかりだけか
-const onlyConflicts = (p: ArchivePreview) =>
-  p.misfits.length === 0 && p.missingPlugins.length === 0 && p.collisions === 0
 
 // 入っている物の 1 行（入れ替えなら、チケットの今の数を添える）
 function contents(t: Translate, p: ArchivePreview): string {

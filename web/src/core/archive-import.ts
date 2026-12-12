@@ -6,9 +6,10 @@
 import { type ArchiveScope, archiveScope } from "./archive"
 import { checkBooks, unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
+import { rowsWithin } from "./entries"
 import { backyardIdOf, type Folders, type Library, type WorkKey } from "./folders"
 import { rawBooksOf, rowsById } from "./folders-unreadable"
-import { boundRecordChanges, entryGoneChanges, withoutMissing } from "./mediator"
+import { boundRecordChanges, boundRemovals, withoutMissing } from "./mediator"
 import { splitId } from "./names"
 import { type Condition, keyValuesOf } from "./record-keys"
 import type { RecordSource } from "./record-source"
@@ -51,9 +52,11 @@ export interface ImportPreview {
   conflicts: readonly string[] // 元のレコードが、今のほかのレコードとぶつかるフィールドの名前（元の種類の archive.conflicts）
 }
 
+// 下見で、元のレコードのフィールドを直しても入れられないか（形の合わない物・入っていないプラグイン・重なる id）
+export const unfixable = (p: ImportPreview): boolean =>
+  p.misfits.length > 0 || p.missingPlugins.length > 0 || p.collisions > 0
 // 下見で入れてよいか
-export const importable = (p: ImportPreview): boolean =>
-  p.misfits.length === 0 && p.missingPlugins.length === 0 && p.collisions === 0 && p.conflicts.length === 0
+export const importable = (p: ImportPreview): boolean => !unfixable(p) && p.conflicts.length === 0
 
 const keyOf = (k: WorkKey) => `${k.subject}\n${k.id}`
 
@@ -183,9 +186,7 @@ function scopeMismatch(
   // バックヤードの並びは、アーカイブのブックの並びから組む
   for (const b of staged.books) {
     const id = backyardIdOf(b.backyard)
-    const row = (folders[id] ?? { folderRole: "backyard", id, backyard: b.backyard, lineup: [] }) as {
-      lineup: unknown[]
-    }
+    const row = (folders[id] ?? emptyBackyard(b.backyard)) as { lineup: unknown[] }
     folders[id] = row
     row.lineup.push({ kind: "book", id: b.book, workKey: b.workKey })
   }
@@ -301,37 +302,50 @@ export function importWrites(
   const removed: RecordChange[] = []
   for (const [key, c] of written) {
     const next = withoutMissing(catalog, here.source, written, c)
-    if (next === REMOVED) {
+    if ("wrongShape" in next) return "not-importable"
+    if (next.record === REMOVED) {
       written.delete(key)
       removed.push({ subject: c.subject, id: c.id, record: REMOVED })
-    } else if (next !== c.record) written.set(key, { ...c, record: next })
+    } else if (next.record !== c.record) written.set(key, { ...c, record: next.record })
   }
-  const dropped = new Set(removed.map(keyOf))
+  // 外して消えたレコードのブックと、その中の物は入れない
+  const stagedFolderRows = Object.fromEntries(rowsById(staged.folders.map(f => f.body))) as unknown as Folders
+  const droppedKeys = new Set(removed.map(keyOf))
+  const books = staged.books.filter(b => !droppedKeys.has(keyOf(b.workKey)))
+  const leftOut = new Set(
+    staged.books
+      .filter(b => droppedKeys.has(keyOf(b.workKey)))
+      .flatMap(b => {
+        const within = rowsWithin(stagedFolderRows, b.book)
+        return [...within.pages, ...within.folders]
+      }),
+  )
+  const pages = staged.pages.filter(p => !leftOut.has(p.id))
+  const folders = staged.folders.filter(f => !leftOut.has(f.id))
   for (const k of now.records)
-    if (!written.has(keyOf(k)) && !dropped.has(keyOf(k))) removed.push({ ...k, record: REMOVED })
+    if (!written.has(keyOf(k)) && !droppedKeys.has(keyOf(k))) removed.push({ ...k, record: REMOVED })
   // 行: ファイルの物を置き、今の範囲のうちファイルに無い物を消す
-  const stagedPages = new Set(staged.pages.map(p => p.id))
-  const stagedFolders = new Set(staged.folders.map(f => f.id))
-  const gonePages = now.pages.filter(id => !stagedPages.has(id))
-  const goneFolders = now.folders.filter(id => !stagedFolders.has(id))
-  // 消えた先の片付け: 消すレコードと消す行で変わる物（ファイルの物と、範囲の外の物）
-  const nowKeys = new Set(now.records.map(keyOf))
+  const keptPages = new Set(pages.map(p => p.id))
+  const keptFolders = new Set(folders.map(f => f.id))
+  const gonePages = now.pages.filter(id => !keptPages.has(id))
+  const goneFolders = now.folders.filter(id => !keptFolders.has(id))
+  // 消えた先の片付け: 消すレコード・消す行に結び付くレコードと、それらで変わる物（ファイルの物と、範囲の外の物）を 1 度に
+  const removedKeys = new Set(removed.map(keyOf))
+  for (const c of boundRemovals(catalog, here.source, [...gonePages, ...goneFolders]))
+    if (!written.has(keyOf(c)) && !removedKeys.has(keyOf(c))) {
+      removed.push(c)
+      removedKeys.add(keyOf(c))
+    }
   const changes = [...written.values(), ...removed]
   const bound = boundRecordChanges(catalog, here.source, changes)
-  const gone = entryGoneChanges(catalog, here.source, [...gonePages, ...goneFolders])
-  if ("wrongShape" in bound || "wrongShape" in gone) return "not-importable"
+  if ("wrongShape" in bound) return "not-importable"
   const out = new Map(changes.map(c => [keyOf(c), c]))
-  for (const c of [...bound.changes, ...gone.changes]) {
-    const was = out.get(keyOf(c))
-    if (was?.record === REMOVED) continue
-    if (was === undefined && nowKeys.has(keyOf(c))) continue
-    out.set(keyOf(c), c)
-  }
+  for (const c of bound.changes) if (out.get(keyOf(c))?.record !== REMOVED) out.set(keyOf(c), c)
   // バックヤードの並び: 入れ替えで消えるブックを外し、ファイルのブックを（在れば同じ所に）置く
   const goneBooks = new Set(now.books.map(b => b.book))
-  for (const b of staged.books) goneBooks.delete(b.book)
+  for (const b of books) goneBooks.delete(b.book)
   const backyards = new Map<string, { id: string; lineup: { kind: "book"; id: string; workKey: WorkKey }[] }>()
-  for (const b of [...now.books, ...staged.books]) {
+  for (const b of [...now.books, ...books]) {
     const id = backyardIdOf(b.backyard)
     if (backyards.has(id)) continue
     const row = here.library.folders[id] as unknown as
@@ -341,27 +355,23 @@ export function importWrites(
       id,
       row
         ? { ...row, lineup: row.lineup.filter(r => !goneBooks.has(r.id)) }
-        : {
-            ...({ folderRole: "backyard", backyard: b.backyard } as object),
-            id,
-            lineup: [],
-          },
+        : (emptyBackyard(b.backyard) as { id: string; lineup: { kind: "book"; id: string; workKey: WorkKey }[] }),
     )
   }
-  for (const b of staged.books) {
+  for (const b of books) {
     const row = backyards.get(backyardIdOf(b.backyard))
     if (row && !row.lineup.some(r => r.id === b.book)) row.lineup.push({ kind: "book", id: b.book, workKey: b.workKey })
   }
   const folderRows: ImportWrites["folders"] = [
-    ...staged.folders.map(f => ({ id: f.id, row: f.body })),
+    ...folders.map(f => ({ id: f.id, row: f.body })),
     ...goneFolders.map(id => ({ id })),
     ...[...backyards.values()].map(row => ({ id: row.id, row })),
   ]
   return {
     records: [...out.values()],
-    pages: [...staged.pages.map(p => ({ id: p.id, row: p.body })), ...gonePages.map(id => ({ id }))],
+    pages: [...pages.map(p => ({ id: p.id, row: p.body })), ...gonePages.map(id => ({ id }))],
     folders: folderRows,
-    books: [...new Set([...staged.books.map(b => b.book), ...goneBooks])],
+    books: [...new Set([...books.map(b => b.book), ...goneBooks])],
     cleared: {
       pages: [...new Set([...now.pages, ...staged.pages.map(p => p.id)])],
       records: [
@@ -371,3 +381,6 @@ export function importWrites(
     },
   }
 }
+
+// 印 mark のバックヤードの、空の行
+const emptyBackyard = (mark: string) => ({ folderRole: "backyard", id: backyardIdOf(mark), backyard: mark, lineup: [] })

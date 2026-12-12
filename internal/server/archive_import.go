@@ -167,19 +167,8 @@ func (h *Hub) importOutput(a *archived, got engine.ArchiveImport) (engine.Output
 // previewArchiveRequest は、画面が上げたプロジェクトアーカイブの zip の下見を返す（利用者の画面から）。edits は、元のレコードの直したフィールド（JSON の名前 → 値）。
 // 受けなければ ok: false と訳（reason）
 func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
-	edits := map[string]string{}
-	if e := r.URL.Query().Get("edits"); e != "" && json.Unmarshal([]byte(e), &edits) != nil {
-		http.Error(w, "edits is not a JSON object of strings", http.StatusBadRequest)
-		return
-	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, archiveUploadMax))
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		writeJSON(w, map[string]any{"ok": false, "reason": archiveTooLarge})
-		return
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	edits, b, ok := readArchiveRequest(w, r)
+	if !ok {
 		return
 	}
 	preview, _, err := o.Hub.PreviewArchive(b, edits)
@@ -198,22 +187,11 @@ func (o Options) previewArchiveRequest(w http.ResponseWriter, r *http.Request) {
 // importArchiveRequest は、画面が上げたプロジェクトアーカイブの zip を入れる（利用者の画面から）。edits は下見と同じ、replace は "1" なら入れ替える。
 // 受けなければ ok: false と訳（reason。下見の訳と not-importable）
 func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
-	edits := map[string]string{}
-	if e := r.URL.Query().Get("edits"); e != "" && json.Unmarshal([]byte(e), &edits) != nil {
-		http.Error(w, "edits is not a JSON object of strings", http.StatusBadRequest)
+	edits, b, ok := readArchiveRequest(w, r)
+	if !ok {
 		return
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, archiveUploadMax))
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		writeJSON(w, map[string]any{"ok": false, "reason": archiveTooLarge})
-		return
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	err = o.Hub.ImportArchive(b, edits, r.URL.Query().Get("replace") == "1")
+	err := o.Hub.ImportArchive(b, edits, r.URL.Query().Get("replace") == "1")
 	var refused refusedArchive
 	if errors.As(err, &refused) {
 		writeJSON(w, map[string]any{"ok": false, "reason": refused.reason})
@@ -224,4 +202,25 @@ func (o Options) importArchiveRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"ok": true})
+}
+
+// readArchiveRequest は、上げたアーカイブの zip の本文 b と、元のレコードの直したフィールド edits（クエリの JSON）を読む。
+// 読めなければ答えを書いて ok が false（大きすぎれば ok: false と too-large）
+func readArchiveRequest(w http.ResponseWriter, r *http.Request) (edits map[string]string, b []byte, ok bool) {
+	edits = map[string]string{}
+	if e := r.URL.Query().Get("edits"); e != "" && json.Unmarshal([]byte(e), &edits) != nil {
+		http.Error(w, "edits is not a JSON object of strings", http.StatusBadRequest)
+		return nil, nil, false
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, archiveUploadMax))
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		writeJSON(w, map[string]any{"ok": false, "reason": archiveTooLarge})
+		return nil, nil, false
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, nil, false
+	}
+	return edits, b, true
 }
