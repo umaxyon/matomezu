@@ -58,6 +58,7 @@
 | プラグインの版 | プラグインそのものの版。追加プラグインは `matomezu.json` の `version`、ビルトインプラグインは matomezu の版。常駐間通信プロトコルの版・プラグイン API の版（`pluginApi`）・データの形の番号（dataVersion）・定義の `version` とは別 |
 | `plugin-modules` | 追加プラグインが借りる、import の名前から実物を引く表（`web/src/plugin-modules`） |
 | `matomezu/testing` | 開発者プロジェクトのテストで、ビルトインプラグインと自分のプラグインで matomezu を丸ごと組む入口（`web/src/testing`） |
+| プラグインの手引き | 開発者プロジェクトの AI が読む、規約から抜いた追加プラグインの作り方の md。プラグインSDK に入れて配る |
 
 ## 機能台帳
 
