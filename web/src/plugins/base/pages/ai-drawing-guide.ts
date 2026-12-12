@@ -2,7 +2,7 @@
 // actions のページのタイプの全文に guide を、目次に index（全文を取るように促す 1 行）を出す。書かないタイプは何も出さない
 
 // ページのタイプの定義に書く物: 全文に出す指針と、目次に出す 1 行
-export interface AiDrawingGuideDef {
+interface AiDrawingGuideDef {
   guide: string
   index?: string
 }
@@ -13,3 +13,6 @@ declare module "../../../core/catalog" {
     aiDrawingGuide?: AiDrawingGuideDef
   }
 }
+
+// 型の書き足しだけのファイルを、モジュールとして読ませる
+export {}
