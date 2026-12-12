@@ -8,7 +8,7 @@ import type { Size } from "../../../core/geom"
 import { byConnector, type ItemPage, slideOf, walkShapes } from "../../../core/placed"
 import { drawnOf } from "../place/clashes"
 import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "../place/placed"
-import { slideScaleOf } from "../place/slide-scale"
+import { innerOf, slideScaleOf } from "../place/slide-scale"
 import { brokenWordsIn, type ShownLines } from "../text/word-break"
 
 export type { ShownLines }
@@ -62,12 +62,12 @@ export function itemAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiBroke
   return [...shapes, ...drawnOf(catalog, page).paths.flatMap(p => brokenWordsOf(p.id, p.shown))]
 }
 
-// ページの slide の形の、語の途中で折り返した所（重ねの順に。描く大きさは slideScaleOf）
+// ページの slide の形の、語の途中で折り返した所（重ねの順に。拡大率を持つ形は、中身を描く大きさの形 innerOf と slideScaleOf の大きさで）
 export function slideAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiBrokenWord[] {
   return slideOf(page).flatMap(shape => {
     const def = shapeDefOf(catalog, shape.item)
     const sized = slideScaleOf(catalog, shape)
     if (def === NO_SHAPE_DEF || !def.shownLinesOf || sized === NO_SIZE) return []
-    return brokenWordsOf(shape.id, def.shownLinesOf(shape as ShapeData, sized.drawn))
+    return brokenWordsOf(shape.id, def.shownLinesOf(innerOf(shape) as ShapeData, sized.drawn))
   })
 }

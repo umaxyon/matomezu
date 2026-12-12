@@ -17,7 +17,7 @@ export interface SlideScale {
 }
 
 // slide の形 shape の、データの w・h を拡大率で割った形（中身を描く大きさの形）
-function innerOf(shape: PlacedShape): PlacedShape {
+export function innerOf(shape: PlacedShape): PlacedShape {
   const scale = shape.scale ?? 1
   return {
     ...shape,

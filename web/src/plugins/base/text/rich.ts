@@ -25,7 +25,7 @@ export type RichMarks = "rich" | "rich-heads"
 export type LineHead = { kind: "plain" } | { kind: "item"; mark: string } | { kind: "hang"; mark: string }
 export const PLAIN_HEAD: LineHead = { kind: "plain" }
 // 行の終わり: joined は幅で折り（手の改行でない）、次の行がこの行の字に空白を挟まずに続く。apart はそれ以外（段落の終わり・空白で折った所・次の行を出さない行）
-export type LineEnd = "joined" | "apart"
+type LineEnd = "joined" | "apart"
 // 装飾した 1 行: 行の頭と、同じ装飾の続きの並びと、行の終わり
 export interface RichLine {
   readonly head: LineHead
