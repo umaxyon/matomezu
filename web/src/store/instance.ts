@@ -11,6 +11,10 @@ import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { Actions } from "./actions"
 import type {
+  BackupConfigured,
+  BackupList,
+  BackupRestoring,
+  BackupSettings,
   BrowserCode,
   BrowserListed,
   HostPeers,
@@ -227,6 +231,12 @@ export interface HostCalls {
   runUpdate(): Promise<boolean>
   // 最後に版を上げたときの出力をホストに聞く。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   updateLog(): Promise<string>
+  // バックアップの一覧と設定を聞く・今すぐ取る（答えは取ったあとの一覧）・設定を変える・一覧の中の名前のバックアップからリストアするのをホストに頼む。
+  // base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  backups(): Promise<BackupList>
+  takeBackup(): Promise<BackupList>
+  configureBackups(settings: BackupSettings): Promise<BackupConfigured>
+  restoreBackup(name: string): Promise<BackupRestoring>
   // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
 }

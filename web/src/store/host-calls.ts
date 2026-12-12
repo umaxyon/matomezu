@@ -56,6 +56,10 @@ export function hostCallsOf(
     checkUpdate: async () => await need(options.updateHost, "E409").check(),
     runUpdate: async () => await need(options.updateHost, "E409").run(),
     updateLog: async () => await need(options.updateHost, "E409").log(),
+    backups: async () => await need(options.backupHost, "E443").list(),
+    takeBackup: async () => await need(options.backupHost, "E443").take(),
+    configureBackups: async settings => await need(options.backupHost, "E443").configure(settings),
+    restoreBackup: async name => await need(options.backupHost, "E443").restore(name),
     reloadWindow: () => options.reloadWindow?.(),
   }
 }

@@ -1,0 +1,66 @@
+.folder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.line button {
+  flex: none;
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+.about {
+  margin: 8px 0;
+}
+
+.list {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+
+.list th {
+  border-bottom: 1px solid var(--skin-border);
+  font-weight: 600;
+  text-align: left;
+}
+
+.list th,
+.list td {
+  padding: 4px 8px 4px 0;
+}
+
+.act {
+  text-align: right;
+}
+
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.command code {
+  padding: 2px 6px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  font-family: monospace;
+}

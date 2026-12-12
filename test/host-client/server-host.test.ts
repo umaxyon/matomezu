@@ -197,6 +197,7 @@ test("つなぎ直した常駐が版だけ違えば、古い版の知らせを�
   expect(s.store.state.getState().staleBuild).toEqual({
     from: { version: "1.0.0", dataVersion: 7 },
     to: { version: "1.0.1", dataVersion: 7 },
+    reason: "version",
     dropped: 0,
   })
   expect(s.reads()).toBe(2)
@@ -224,6 +225,18 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   await expect(s.host.putAsset(new Blob([new Uint8Array([1])]))).rejects.toMatchObject({ code: "E417" })
 })
 
+test("つなぎ直した常駐のデータがリストアされていれば、データの形が違うときと同じく、確かめられていないアクションを送らずに捨て、リストアされたと知らせる", async () => {
+  const s = await connectedTo("1.0.0", 7)
+  place(s.store)
+  await flush()
+  s.fail()
+  s.emit("hello", { client: "c2", build: { version: "1.0.0", dataVersion: 7, restored: "r1" } })
+  await flush()
+  expect(s.store.state.getState().staleBuild).toMatchObject({ reason: "restored", dropped: 1 })
+  expect(s.performs().map(p => p.client)).toEqual(["c1"])
+  expect(place(s.store)).toMatchObject({ ok: false, kind: "stale-build" })
+})
+
 test("つなぎ直した常駐が版もデータの形も同じで、配る画面の印だけ違えば、古い版の知らせを出し、アクションは捨てずに送り直す", async () => {
   const server = fakeServer()
   const loading = server.host.load()
@@ -243,6 +256,7 @@ test("つなぎ直した常駐が版もデータの形も同じで、配る画�
   expect(store.state.getState().staleBuild).toEqual({
     from: { version: "dev", dataVersion: 7, web: "aaa" },
     to: { version: "dev", dataVersion: 7, web: "bbb" },
+    reason: "screen",
     dropped: 0,
   })
   expect(server.performs().map(p => p.client)).toEqual(["c1", "c2"])

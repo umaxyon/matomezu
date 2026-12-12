@@ -117,6 +117,8 @@ type Hub struct {
 	update                 UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest                 LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
+	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
+	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
 	build                  *Build                       // 常駐の版とデータの形と配る画面の印（hello で窓に知らせる。SetBuild）
 	command                atomic.Pointer[string]       // 利用者が端末で打つ matomezu の名前（command.go）
@@ -227,6 +229,7 @@ type Build struct {
 	Version     string `json:"version"`
 	DataVersion int    `json:"dataVersion"`
 	Web         string `json:"web,omitempty"`
+	Restored    string `json:"restored,omitempty"` // データを最後に入れ替えた印（入れ替えたことが無ければ空。窓は、開いたときと違えば、データの形が違うときと同じく扱う）
 }
 
 // WebPrint は、配る画面の印: index.html の sha256 の頭 12 桁（画面をビルドし直せば、中で読む js・css の名前が変わるので変わる）。index.html が無ければ空
