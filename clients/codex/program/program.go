@@ -15,6 +15,11 @@ import (
 // HooksSendHost は、フックが AI のプログラムのプロセス id を添えるか
 const HooksSendHost = false
 
+// JoinedMax は、参加を伝える文の字数の上限（常駐に名乗り、常駐が収める）。
+// 日本語を含む 9,000 字の試料で約 6,100 トークン。ほかの知らせも添えるので、
+// hooks.json の UserPromptSubmit と SessionStart は 10,000 トークンまで受け取る。
+const JoinedMax = 9000
+
 // MetaModel は、Codex が MCP のツールの呼び出しの _meta に添えるモデルの置き場所（matomezu mcp --meta-model の値。JSON Pointer）
 const MetaModel = "/x-codex-turn-metadata/model"
 
