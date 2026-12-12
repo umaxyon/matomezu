@@ -2,6 +2,7 @@
 import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
 // 起こす知らせの印（clients/opencode/deliver の WakeMetadata と同じ。Go のテストが見張る）
@@ -10,6 +11,12 @@ const WAKE_VALUE = "wake"
 
 // AI に足す文を入れる、会話の文脈の項目の名前
 const ENTRY_KEY = "matomezu"
+
+// matomezu を動かすときに、このプラグインのフォルダを入れる環境変数（matomezu はその package.json の版と自分の版を比べる）と、
+// opencode からこのプラグインを外すコマンド（clients/opencode/program の PluginRootEnv・Remove と同じ。Go のテストが見張る）
+const PLUGIN_ROOT_ENV = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
+const REMOVE = "opencode plugin remove matomezu-opencode"
+const pluginRoot = dirname(fileURLToPath(import.meta.url))
 
 // matomezu のコマンドの答えを待つ上限（ターンの始まりを止め続けない）
 const COMMAND_TIMEOUT = 10_000
@@ -49,18 +56,24 @@ const executable = (path: string) => {
 // 立てた watch のうち、使う所
 export type WatchChild = { exitCode: number | null; signalCode: string | null; kill(): unknown }
 
-// matomezu を動かす口: run は引数 args・標準入力 input で動かして標準出力を返し（失敗・時間切れは空）、spawn は立てたままにする
+// Ran は、matomezu を動かした答え: 標準出力 out（失敗・時間切れは空）と、0 でない値で終わったときの訳 failed（標準エラーの最初の行。
+// 時間切れと、起動できなかったときは無い）
+export type Ran = { out: string; failed?: string }
+
+// matomezu を動かす口: run は引数 args・標準入力 input で動かして答えを返し、spawn は立てたままにする
 export type Processes = {
-  run(m: Matomezu, args: string[], input?: string): Promise<string>
+  run(m: Matomezu, args: string[], input?: string): Promise<Ran>
   spawn(m: Matomezu, args: string[]): WatchChild
 }
 
 const processes: Processes = {
   run: (m, args, input = "") =>
-    new Promise<string>(resolve => {
-      const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout) =>
-        resolve(err ? "" : String(stdout)),
-      )
+    new Promise<Ran>(resolve => {
+      const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout, stderr) => {
+        if (!err) return resolve({ out: String(stdout) })
+        if (typeof err.code !== "number" || err.killed) return resolve({ out: "" })
+        resolve({ out: "", failed: String(stderr).trim().split("\n")[0] || `exit status ${err.code}` })
+      })
       child.stdin?.on("error", ignore)
       child.stdin?.end(input)
     }),
@@ -71,7 +84,11 @@ const processes: Processes = {
   },
 }
 
-const envOf = (m: Matomezu) => (m.home ? { ...process.env, MATOMEZU_HOME: m.home } : process.env)
+export const envOf = (m: Matomezu): NodeJS.ProcessEnv => ({
+  ...process.env,
+  [PLUGIN_ROOT_ENV]: pluginRoot,
+  ...(m.home ? { MATOMEZU_HOME: m.home } : {}),
+})
 
 // binName は、matomezu の実行ファイルの名前（Windows は .exe が付く）
 const binName = (platform: string) => (platform === "win32" ? "matomezu.exe" : "matomezu")
@@ -174,6 +191,17 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
   }
 }
 
+// failedText は、matomezu m が部品の行 args を、訳 failed で動かせなかったときに AI に伝える文。この部品の行を読めない matomezu は、
+// フックの失敗を 0 で終えて自分で伝える（cmd/matomezu の partFailed）。0 でない値で終わるのは、それより古い matomezu か、落ちた matomezu。
+// ほかの行（watch・model）の失敗は伝えない: 同じ matomezu で、次のターンの始まりの hook prompt が失敗して伝わる
+export const failedText = (m: Matomezu, args: string[], failed: string) => {
+  const update =
+    m.root === undefined
+      ? "update that matomezu the way it was installed"
+      : "build that matomezu again from its repository"
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then restart opencode.`
+}
+
 // TalkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
 type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string }
 
@@ -247,7 +275,8 @@ const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
   if (turn.replaces) args.push(`--replaces=${turn.replaces}`)
-  const answer = readAnswer(await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt })))
+  const ran = await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt }))
+  const answer = ran.failed === undefined ? readAnswer(ran.out) : { forAi: failedText(m, args, ran.failed) }
   const entry = { sessionID: turn.sessionID, key: ENTRY_KEY }
   // 文脈の項目は会話に残るので、足す文が無いターンには消し、前のターンの文を見せ続けない
   await quietly(() =>
