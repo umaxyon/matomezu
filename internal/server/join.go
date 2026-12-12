@@ -14,6 +14,7 @@ package server
 //   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
 //   - 結んだセッションのコンテキストの量（AI のフックが知らせる〈context_use.go〉。置き場所に残し、変わったら窓に知らせる）
 //   - git のブランチ（MCP が呼び出しのたびに X-Matomezu-Branch ヘッダで添える。変わったら置き場所に書いて窓に知らせる）
+//   - MCP の本体が起動したあとに入れ替わったか（MCP が呼び出しのたびに、入れ替わっていれば X-Matomezu-Exe-Replaced ヘッダで添え、届くたびに置き換える。変わったら置き場所に書いて窓に知らせる。client_update.go）
 //   - AI のプログラムのプロセス id と、それが通じる範囲の印（MCP が X-Matomezu-Host・X-Matomezu-Host-Space ヘッダで、フックが host・hostSpace で添える。置き場所に残す。
 //     セッション id が変わったときに、同じプログラム（プロセス id が等しく、範囲の印が食い違わない。aiProgram.is）の参加者へ新しいセッション id を結び直すのに使う。
 //     セッションの AI のプログラムが替わったときは、フックの添えたプロセス id へ送り先エッジを移す（join_session.go の followHost）。

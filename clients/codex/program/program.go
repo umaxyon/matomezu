@@ -22,10 +22,10 @@ const JoinedMax = 9000
 // MetaModel は、Codex が MCP のツールの呼び出しの _meta に添えるモデルの置き場所（matomezu mcp --meta-model の値。JSON Pointer）
 const MetaModel = "/x-codex-turn-metadata/model"
 
-// DeliverArgs は、起こす知らせを Codex の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（Codex には裏で動かし続ける仕組みが無いので、MCP の中の watch が渡す）
+// DeliverArgs は、起こす知らせを Codex の会話に渡すコマンドの、matomezu の実行ファイルに続く引数（Codex には裏で動かし続ける仕組みが無いので、MCP か matomezu run が立てる watch が渡す）
 var DeliverArgs = []string{"codex", "deliver"}
 
-// WatchArgs は、matomezu run が立てる、起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（matomezu run が --host を足す）
+// WatchArgs は、MCP か matomezu run が立てる、起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（立てる側が --host を足す）
 var WatchArgs = []string{"codex", "watch"}
 
 // PackageFolder は、npm の matomezu のパッケージの中の、このプラグインのフォルダ（scripts/npm-pack.ts が置く）

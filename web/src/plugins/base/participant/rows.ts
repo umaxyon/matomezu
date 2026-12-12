@@ -40,7 +40,7 @@ export interface WorkroomRow {
   activity: WorkroomActivity | "unknown" // 作業の様子（activity.ts。見せるためだけ。答える種類が無ければ unknown）
   contextUse: ContextUse | typeof NO_CONTEXT_USE // 参加者の会話の今のコンテキストの量（AI のフックが知らせた物。空室か、分からなければ NO_CONTEXT_USE）
   refreshModes: readonly RefreshMode[] // 参加者の AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（知っている物だけ。空室なら空）
-  pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品の更新が入らないか（restart。ほかと空室は none）
+  pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品か MCP の本体の更新が入らないか（restart。ほかと空室は none）
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
 }

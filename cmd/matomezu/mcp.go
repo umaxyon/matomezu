@@ -26,6 +26,9 @@ type mcpCmd struct {
 	JoinedMax       int      `name:"joined-max" help:"The longest text that tells the AI it joined matomezu, which comes with a call's answer (characters). matomezu leaves out the largest parts of it to fit, naming them so that the AI reads them. 0 for no limit."`
 	MetaModel       string   `name:"meta-model" help:"Where in a tool call's _meta the AI program puts its model (a JSON Pointer such as /x-codex-turn-metadata/model)."`
 	Deliver         []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each wake notice to the AI, as watch does with it. The MCP then also watches for the notices of its host program while it runs (for an AI program that has no background monitor)."`
+	// Watch は、AI のプログラムの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（MCP が --host を足して子のプロセスで立てる。
+	// AI ごとのコマンドが入れ、あれば Deliver の代わりに使う。渡すコマンドの場所は、その watch が自分の本体から決めるので、本体が別の版のフォルダに入れ替わっても古い場所を呼ばない）
+	Watch []string `kong:"-"`
 	// Session は、AI のプログラムが立てたときのセッション id（常駐への呼び出しに添える）。claude-code mcp だけが Claude Code の環境変数から入れる
 	// （Claude Code の Bash から起こされたほかの AI もその環境変数を受け継ぐので、ほかの MCP が読むと、常駐がその Claude Code の参加者と取り違える）
 	Session string `kong:"-"`
@@ -49,7 +52,7 @@ func (c *mcpCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	// 渡すコマンドがあれば、起こす知らせの watch も子のプロセスで並べて動かす（標準出力は MCP が使うので、渡すコマンドが無いときは動かさない。
+	// 起こす知らせの watch のコマンドか渡すコマンドがあれば、watch も子のプロセスで並べて動かす（標準出力は MCP が使うので、渡すコマンドが無いときは動かさない。
 	// watch は本体が入れ替わると自分で起動し直すので、MCP のプロセスと分ける）
 	host := hostProcess()
 	session := c.Session
@@ -81,8 +84,15 @@ func (c *mcpCmd) Run() error {
 	})
 }
 
-// watchArgs は、MCP が子のプロセスで立てる起こす知らせの watch の引数（AI のプログラムのプロセス id host・セッション id session。渡すコマンドが無ければ nil）
+// watchArgs は、MCP が子のプロセスで立てる起こす知らせの watch の引数（AI のプログラムのプロセス id host・セッション id session。
+// AI ごとの watch のコマンドがあればそれに host を足し（host が分からなければ立てない）、無ければ渡すコマンドで立てる。どちらも無ければ nil）
 func (c *mcpCmd) watchArgs(host, session string) []string {
+	if len(c.Watch) > 0 {
+		if host == "" {
+			return nil
+		}
+		return append(slices.Clone(c.Watch), "--host", host)
+	}
 	deliver := deliverCommand(c.Deliver)
 	if len(deliver) == 0 {
 		return nil
