@@ -2,7 +2,7 @@
 // プロジェクト名とチケットプレフィクス・ストーリープレフィクスは必須。チケットプレフィクスは英字 1〜3 字と、最後にハイフン 1 つまでしか打てず、ほかのプロジェクトのチケットプレフィクスかストーリープレフィクスと重なれば知らせる。
 // ストーリープレフィクスは英字 1 字しか打てず、どれかのプロジェクト（自分も）のチケットプレフィクスと重なれば知らせる。
 // 名前が空か、どれかが重なっている間は保存できない。保存はプロジェクトを直すアクション 1 回で、常駐の答えを待ってから閉じる（断られたらダイアログの中に出す）。
-// 全般のタブの末尾には、ほかのプラグインがスロット project-settings-general に置いた行を出す（その行は自分ですぐ書き、保存・キャンセルには入らない）。
+// 全般のタブの末尾には、ほかのプラグインがスロット project-settings-general に置いた行と、その下にプロジェクトのエクスポート（ExportSection。保存・キャンセルには入らない）を出す。
 // プロジェクトが無いか、直せなければ（閉じたプロジェクトなど。認可ステップに聞く）、すぐ閉じる
 import { useEffect, useId, useState } from "react"
 import { NO_RECORD } from "../../../plugin-api"
@@ -42,6 +42,7 @@ import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
 import { PROJECT_SETTINGS_GENERAL } from "."
 import { ProjectCardSizeChoices } from "./CardSizeChoices"
+import { ExportSection } from "./ExportSection"
 import { LaneSettings } from "./LaneSettings"
 import styles from "./ProjectSettingsDialog.module.css"
 import {
@@ -238,6 +239,7 @@ function Settings({
                   )}
                 </Field>
                 <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
+                <ExportSection project={project.id} name={project.name} />
               </div>
               <div className={styles.fill} hidden={tab !== "tags"}>
                 <TagSettings tags={tags} repeated={repeatedTags} />

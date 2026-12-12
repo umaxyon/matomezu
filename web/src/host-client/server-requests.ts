@@ -124,6 +124,12 @@ export function serverRequests(
       if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
       return BACKUP_RESTORING.parse(await res.json())
     },
+    exportArchive: async (subject, id) => {
+      const query = new URLSearchParams({ subject, id })
+      const res = await net.fetch(`api/archive?${query}`).catch(() => null)
+      if (!res?.ok) fail("E446", { status: res ? `${res.status}` : "no answer" })
+      return await res.blob()
+    },
     askHosts: async request => {
       const { kind, ...body } = request
       const res = await post(HOSTS_PATHS[kind], body)

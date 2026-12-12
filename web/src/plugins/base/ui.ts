@@ -135,6 +135,7 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
+export { useExportArchive } from "./archive/ui"
 export { AddArtDialog, artIcon, artUiOf, artView, FigureCaption } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
@@ -187,6 +188,7 @@ export {
   NO_CHOICE,
   NO_COLOR,
   NOT_A_NUMBER,
+  Note,
   Notice,
   NumberInput,
   Problem,
@@ -365,7 +367,6 @@ export {
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
 export { useStartTour } from "./tour-run/ui"
-
 export {
   defineWideSearchMode,
   useWideSearch,

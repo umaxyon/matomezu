@@ -107,6 +107,8 @@ export interface ServerRequests {
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>
   restoreBackup(name: string): Promise<BackupRestoring>
+  // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか（200 でない）つながらなければ E446 を投げる
+  exportArchive(subject: string, id: string): Promise<Blob>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる

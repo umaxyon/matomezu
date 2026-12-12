@@ -162,6 +162,8 @@ export interface HostCalls {
   copyText(text: string): Promise<void>
   // 文字 text をファイル name にしてブラウザのダウンロードで落とす。base のフック useDownloadText を通して使う（プラグインに渡す actions には入れない）。落とせなければ投げる
   downloadText(name: string, text: string): void
+  // 中身 file をファイル name にしてブラウザのダウンロードで落とす。base のフックを通して使う（プラグインに渡す actions には入れない）。落とせなければ投げる
+  downloadFile(name: string, file: Blob): void
   // 画像のバイト列をホストのアセットの置き場に置く（アクションの外。答えの id をページが指す）。base のフック useImportAsset を通して使う（プラグインに渡す actions には入れない）。
   // ホストが無いか、頼めなければ投げる
   putAsset(bytes: Blob): Promise<AssetPut>
@@ -237,6 +239,8 @@ export interface HostCalls {
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>
   restoreBackup(name: string): Promise<BackupRestoring>
+  // 種類 subject の id のレコードのアーカイブ（zip）をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  exportArchive(subject: string, id: string): Promise<Blob>
   // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
 }

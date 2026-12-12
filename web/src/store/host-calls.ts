@@ -21,6 +21,7 @@ export function hostCallsOf(
     search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
     copyText: async text => await need(options.copyText, "E404")(text),
     downloadText: (name, text) => need(options.downloadText, "E431")(name, text),
+    downloadFile: (name, file) => need(options.downloadFile, "E431")(name, file),
     putAsset: async bytes => await need(options.assetsHost, "E416").put(bytes),
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
     pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
@@ -60,6 +61,7 @@ export function hostCallsOf(
     takeBackup: async () => await need(options.backupHost, "E443").take(),
     configureBackups: async settings => await need(options.backupHost, "E443").configure(settings),
     restoreBackup: async name => await need(options.backupHost, "E443").restore(name),
+    exportArchive: async (subject, id) => await need(options.archiveHost, "E445").export(subject, id),
     reloadWindow: () => options.reloadWindow?.(),
   }
 }
