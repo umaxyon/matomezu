@@ -104,7 +104,7 @@ func startTestPG() {
 const testPGLabel = "matomezu-test-pg"
 
 // startTestPGInDocker は、一時のクラスタを Docker のコンテナで立てる（データは tmpfs、メモリは 1GB まで、手元の決まっていないポートで待つ）。
-// 前に落ちたテストが残したコンテナ（立てたテストがもういない物）は先に消す。イメージは MATOMEZU_TEST_PG_IMAGE（無ければ postgres:17）
+// イメージは取りに行かない（テストはループバックの外に出ない。前もって docker pull しておく）。前に落ちたテストが残したコンテナ（立てたテストがもういない物）は先に消す。イメージは MATOMEZU_TEST_PG_IMAGE（無ければ postgres:17）
 func startTestPGInDocker() {
 	removeLeftTestPG()
 	image := os.Getenv("MATOMEZU_TEST_PG_IMAGE")
@@ -112,12 +112,12 @@ func startTestPGInDocker() {
 		image = "postgres:17"
 	}
 	name := fmt.Sprintf("%s-%d", testPGLabel, os.Getpid())
-	args := []string{"run", "-d", "--rm", "--name", name, "--label", fmt.Sprintf("%s=%d", testPGLabel, os.Getpid()),
+	args := []string{"run", "-d", "--rm", "--pull", "never", "--name", name, "--label", fmt.Sprintf("%s=%d", testPGLabel, os.Getpid()),
 		"--memory", "1g", "--tmpfs", "/var/lib/postgresql/data", "-p", "127.0.0.1::5432",
 		"-e", "POSTGRES_HOST_AUTH_METHOD=trust", image,
 		"-c", "shared_buffers=32MB", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=200"}
 	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
-		testPG.err = fmt.Errorf("docker run %s: %v: %s", image, err, out)
+		testPG.err = fmt.Errorf("docker run %s (the tests do not pull it: docker pull %s first): %v: %s", image, image, err, out)
 		return
 	}
 	testPG.box = name
