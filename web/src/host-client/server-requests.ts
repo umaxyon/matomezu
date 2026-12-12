@@ -141,7 +141,7 @@ export function serverRequests(
           body: file,
         })
         .catch(() => null)
-      if (!res?.ok) fail("E449", { status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E447", { status: res ? `${res.status}` : "no answer" })
       return ARCHIVE_PREVIEW_ANSWER.parse(await res.json())
     },
     importArchive: async (file, edits, replace) => {
@@ -153,7 +153,7 @@ export function serverRequests(
           body: file,
         })
         .catch(() => null)
-      if (!res?.ok) fail("E450", { status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E448", { status: res ? `${res.status}` : "no answer" })
       return IMPORT_ARCHIVE_ANSWER.parse(await res.json())
     },
     askHosts: async request => {

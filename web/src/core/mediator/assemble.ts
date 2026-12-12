@@ -92,7 +92,7 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   // アーカイブの元になる種類は、ほかの物と一緒に消えない
   for (const s of parts.subjects)
     for (const field of ["boundEntry", "boundRecords"] as const)
-      if (s.archive !== undefined && s[field] !== undefined) problems.push(problem("E448", { id: s.id, field }))
+      if (s.archive !== undefined && s[field] !== undefined) problems.push(problem("E165", { id: s.id, field }))
   return problems
 }
 

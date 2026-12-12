@@ -111,8 +111,8 @@ export interface SubjectDef<
   // このレコードの値が指す、ほかの種類のレコード（消えた先の片付け）。指す先（種類 subject）のレコードが消えると、消した書き込みと同じ書き込みで、
   // core が reads で引いたこの種類のレコードを without の形に直す（removed なら消す。指していなければ同じ物を返す）
   boundRecords?: readonly BoundRecord<z.output<R>, keyof Ks & string>[]
-  // この種類のレコードを元に、プロジェクトアーカイブを作れる（元のレコードと、それを完全に消すと一緒に消える物。core/archive.ts。ビルトインプラグインだけ。E447）。
-  // 元になる種類は、ほかの物と一緒に消えない（boundEntry・boundRecords を書かない。E448）。
+  // この種類のレコードを元に、プロジェクトアーカイブを作れる（元のレコードと、それを完全に消すと一緒に消える物。core/archive.ts。ビルトインプラグインだけ。E343）。
+  // 元になる種類は、ほかの物と一緒に消えない（boundEntry・boundRecords を書かない。E165）。
   // conflicts は、インポートする元のレコード root が、今のこの種類のほかのレコード others（root と同じ id の物は除く）とぶつかるフィールドの名前（ぶつからなければ空）。
   // edits は、インポートのダイアログで、ぶつかりを直すのに書き換えてよいフィールドの名前（書き換えた root を record と conflicts で確かめ直す）
   archive?: {

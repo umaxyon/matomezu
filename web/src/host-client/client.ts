@@ -112,10 +112,10 @@ export interface ServerRequests {
   // 種類 subject の id のレコードのアーカイブ（zip。GET /api/archive）。常駐が断るか（200 でない）つながらなければ E446 を投げる
   exportArchive(subject: string, id: string): Promise<Blob>
   // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見（POST /api/archive/preview）。
-  // 常駐が断るか（200 でない）つながらなければ E449 を投げる
+  // 常駐が断るか（200 でない）つながらなければ E447 を投げる
   previewArchive(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
   // プロジェクトアーカイブの zip file を、元のレコードのフィールドを edits で直してインポートする（POST /api/archive/import）。
-  // replace は、同じ元のレコードを入れ替えると利用者が決めたか（今の在る無しと違えば常駐が断る）。常駐が断るか（200 でない）つながらなければ E450 を投げる
+  // replace は、同じ元のレコードを入れ替えると利用者が決めたか（今の在る無しと違えば常駐が断る）。常駐が断るか（200 でない）つながらなければ E448 を投げる
   importArchive(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>

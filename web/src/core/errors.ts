@@ -146,6 +146,7 @@ export const ERRORS = {
   E162: "presentation {id}: drawn false is only for a presentation with paper false",
   E163: "presentation {id}: it has drawn false, but its view draws the page (printSheet or scrapView)",
   E164: "presentation {id}: it has paper false and its view draws no page (no printSheet nor scrapView), so it needs drawn false",
+  E165: "subject {id}: has archive and {field} (a record an archive is made of is not removed with other things)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -205,6 +206,7 @@ export const ERRORS = {
   E340: "{kind} {id}: content returned {content}, which is not a shown thing (item needs page, the others take no page)",
   E341: "plugin {plugin}: newPagePanes has {id}, which is not its own page type",
   E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
+  E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -251,10 +253,8 @@ export const ERRORS = {
   E444: "the server could not {request} the backups: {status}",
   E445: "this window has no server to export archives",
   E446: "the server could not export the archive: {status}",
-  E447: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
-  E448: "subject {id}: has archive and {field} (a record an archive is made of is not removed with other things)",
-  E449: "the server could not preview the archive to import: {status}",
-  E450: "the server could not import the archive: {status}",
+  E447: "the server could not preview the archive to import: {status}",
+  E448: "the server could not import the archive: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
