@@ -1,5 +1,6 @@
 // 変更提案郵便の中身の形と、それを読む小さな口（proposal.ts と、郵便の対象の定義 subject.ts の両方が読む。subject.ts を読まない）
 import { z } from "zod"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import type { Mail } from "./mail"
@@ -27,11 +28,16 @@ export const ProposalSchema = z.strictObject({
   page: z.string().min(1).optional(), // 変えるページ（許可スコープ。ページを持たないブックや、いくつものページを変えるなら無い）
   changes: ChangesSchema, // 乗せたアクション（順に行う）
   snapshot: SnapshotSchema, // 当たる物の、送った時の自分の値（物のある所〈ページの id か、ブックの id〉→ 物の id → 値）
+  versions: z.record(z.string(), z.number().int().min(1)).optional(), // 変えるページの物の定義の、送った時の版（定義の id → 版。今の版と違えば、この提案は使えない）
   appliedAt: z.string().optional(), // 反映した時点
   failedAt: z.string().optional(), // 反映が失敗した時点
   changed: z.array(z.string()).optional(), // 失敗したときの、変わった・無くなった物の id
 })
 export type ProposalProps = z.output<typeof ProposalSchema>
+
+// 送った時の定義の版 versions が今の定義の版と違うか（定義が無くなった物も違う。版を持たない古い提案は違わない）
+export const outdated = (catalog: CoreCatalog, versions: ProposalProps["versions"]): boolean =>
+  Object.entries(versions ?? {}).some(([id, v]) => (catalog.items.get(id) ?? catalog.pageTypes.get(id))?.version !== v)
 
 // 提案 p が、反映も失敗もしていないか
 export const unsettled = (p: ProposalProps): boolean => !p.appliedAt && !p.failedAt
