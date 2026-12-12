@@ -19,7 +19,8 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	dir := t.TempDir()
 	var restored []string
 	h.SetBackups(Backups{
-		Dir: func() string { return dir },
+		Database: "sqlite:///vault/data.db",
+		Dir:      func() string { return dir },
 		Take: func(now time.Time) (storage.BackupEntry, error) {
 			name := storage.BackupName(storage.BackupManual, now, storage.DataVersion())
 			return storage.BackupEntry{Name: name}, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600)
@@ -54,7 +55,7 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 		t.Fatalf("restored = %v, want %s", restored, want)
 	}
 	// 入れ替えられずに立て直したと matomezu restore が伝えたら一覧に出し、次にリストアを頼めば消す
-	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) {
+	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) || !strings.Contains(got, `"database":"sqlite:///vault/data.db"`) {
 		t.Fatalf("list = %s", got)
 	}
 	send(t, "POST", s.URL+"/api/backup/restore-failed", "", map[string]string{"Authorization": "Bearer secret"})

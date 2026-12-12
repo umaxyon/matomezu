@@ -401,6 +401,7 @@ export const BookAnnotationsSchema = z.object({ bookAnnotations: z.record(z.stri
 export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
 // バックアップの一覧と設定（常駐の backup.go の BackupList）、設定を変えた答え、リストアを頼んだ答え
 export const BackupListSchema = z.object({
+  database: z.string(),
   daily: z.enum(["on", "off"]),
   keep: z.number().int(),
   dir: z.string(),

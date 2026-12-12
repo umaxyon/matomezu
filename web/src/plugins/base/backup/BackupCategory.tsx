@@ -1,4 +1,4 @@
-// 設定カテゴリ「バックアップ」: 一番上に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
+// 設定カテゴリ「データベース」: 一番上に使っている DB の接続文字列（見せるだけ。パスワードは伏せた物。「？」で書く所の案内）。その下に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
 // その下に、取る時の説明・残す数・［今すぐ取る］と、今の置き場のバックアップの一覧（取った時刻・きっかけ・大きさ・［リストア］）。
 // ［リストア］は確かめのダイアログを経て、常駐に一覧の中の名前で頼む（常駐は止まって立ち直り、窓はリストアされたと出す）。
 // 頼んだあとは、立ち直った常駐に一覧を聞き直し、入れ替えられずに立ち直ったなら（restoreFailed）できなかったと出す。
@@ -111,6 +111,9 @@ function Backups({
     })[kind] ?? kind
   return (
     <div>
+      <SettingLine label={t("Database")} help={t("See database.json. SQLite and PostgreSQL can be used")}>
+        <code className={styles.database}>{list.database}</code>
+      </SettingLine>
       <SettingLine label={t("Take backups")}>
         <Switch
           label={t("Take backups")}
