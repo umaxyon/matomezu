@@ -24,6 +24,10 @@ export const MAIL_MESSAGES = defineMessages({
   "It is being edited": { en: "It is being edited", ja: "直している最中です" },
   "Apply after finishing the edit": { en: "Apply after finishing the edit", ja: "直し終えてから反映してください" },
   "Changed after it was sent": { en: "Changed after it was sent", ja: "送られたあとに変わっています" },
+  "The plugins were updated, so this proposal cannot be used": {
+    en: "The plugins were updated, so this proposal cannot be used",
+    ja: "プラグインが新しくなったので、この提案は使えません",
+  },
   "A change was refused": { en: "A change was refused", ja: "変更の一部が断られました" },
   Mail: { en: "Mail", ja: "郵便" },
   Mailbox: { en: "Mailbox", ja: "郵便箱" },
