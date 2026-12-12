@@ -43,6 +43,8 @@ type runner struct {
 	settled int
 	// refusal は、会話のクリアかコンパクトのコマンドを打ったあとの出力に、その断りが出たかを見る
 	refusal textWatch
+	// screen は、opts.PromptShown があるときの、利用者の端末に出ている画面の写し（無ければ nil）
+	screen *screen
 }
 
 // Run は、args（実行ファイルと引数）を疑似端末の中で起動し、終わるまで利用者の端末と素通しする。
@@ -75,6 +77,16 @@ func Run(args []string, dir string, opts Options) (int, error) {
 	defer ptmx.Close()
 	h := &runner{ptmx: ptmx, wait: TypeWait, startWait: StartWait, opts: opts}
 	h.gate.Clears = opts.Clears
+	if opts.PromptShown != nil {
+		cols, rows := 0, 0
+		if s := size(in); s != nil {
+			cols, rows = int(s.Cols), int(s.Rows)
+		}
+		h.screen = newScreen(cols, rows)
+		defer h.screen.close()
+		h.gate.Keeps = opts.Keeps
+		h.gate.Screen = ScreenOther // 初めの画面が書かれるまで
+	}
 
 	old, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
@@ -89,6 +101,9 @@ func Run(args []string, dir string, opts Options) (int, error) {
 	go func() {
 		for range winch {
 			_ = pty.InheritSize(in, ptmx)
+			if s := size(in); s != nil && h.screen != nil {
+				h.screen.resize(int(s.Cols), int(s.Rows))
+			}
 		}
 	}()
 	// 端末を閉じた・止めるよう頼まれたときは、AI のプログラムに回し、その終わりを待って片付ける
@@ -143,6 +158,9 @@ const noticeWait = 50 * time.Millisecond
 // output は、AI のプログラムの出力 from を、利用者の端末 to に書く。opts.Notice があれば、端末の知らせを拾って覚え、書くかを決める
 func (h *runner) output(from io.Reader, to io.Writer) {
 	from = io.TeeReader(from, &h.refusal)
+	if h.screen != nil {
+		from = io.TeeReader(from, screenWriter{h})
+	}
 	if h.opts.Notice == nil {
 		_, _ = io.Copy(to, from)
 		return
@@ -189,6 +207,33 @@ func (h *runner) output(from io.Reader, to io.Writer) {
 			flush = time.After(noticeWait)
 		}
 	}
+}
+
+// screenWriter は、AI のプログラムの出力を画面の写しに書き、CLIプロンプトの様子を gate に覚えさせる
+type screenWriter struct{ h *runner }
+
+func (w screenWriter) Write(b []byte) (int, error) {
+	h := w.h
+	shown := ScreenUnread
+	if h.screen.write(b) {
+		if rows, ok := h.screen.rows(); ok {
+			shown = ScreenOther
+			if h.opts.PromptShown(rows) {
+				shown = ScreenPrompt
+			}
+		}
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if shown == ScreenUnread && h.gate.Screen != ScreenUnread {
+		// 写しが止まった: 会話を替えないコマンドも、ほかのコマンドと同じく、送ったあとはどの会話かを話しかけのフックまで分からないと見る
+		h.gate.Keeps = nil
+		if h.gate.KeepOpen {
+			h.gate.Session = ""
+		}
+	}
+	h.gate.Shown(shown)
+	return len(b), nil
 }
 
 // keys は、利用者の端末の入力を下書きの覚えに通してから、疑似端末に書く

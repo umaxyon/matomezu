@@ -110,6 +110,29 @@ const ClearCommand = "/clear"
 // ClearCommands は、利用者が送ると Codex の会話が空になるコマンド（そのあとの起こす知らせは、matomezu run が新しい会話に打つ）
 var ClearCommands = []string{ClearCommand, "/new"}
 
+// KeepCommands は、利用者が送っても Codex の会話が替わらないコマンド（すぐ CLIプロンプトに戻る物と、開いた画面で選んでも害の小さい物。
+// 送ったあとも、matomezu run は同じ会話あての起こす知らせを打つ。開いた画面が閉じたかは PromptShown で見る）。
+// 権限を変える・会話を替える・ほかの会話を選ぶコマンドは入れない（送ったあとは、話しかけのフックまでどの会話か分からないと見る）
+var KeepCommands = []string{
+	"/pwd", "/ps", "/mcp", "/stop", "/raw", "/plan",
+	"/theme", "/status", "/hooks", "/warnings", "/tui", "/memories", "/export", "/model",
+}
+
+// promptHint は、Codex の CLIプロンプトが空で、ほかの画面が開いていないときだけ、画面の一番下の行に出る案内
+// （「← for agents · ? for shortcuts」の一部。Vim mode では右に NORMAL・INSERT が並ぶ）
+const promptHint = "? for shortcuts"
+
+// PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、Codex の CLIプロンプトが空で、ほかの画面が開いていないかを読む
+// （空でない一番下の行に promptHint があるか）
+func PromptShown(rows []string) bool {
+	for i := len(rows) - 1; i >= 0; i-- {
+		if strings.TrimSpace(rows[i]) != "" {
+			return strings.Contains(rows[i], promptHint)
+		}
+	}
+	return false
+}
+
 // ClearRefused は、ターンの中で ClearCommand を打つと Codex が書く断りの文（「■ '/clear' is disabled while a task is in progress.」の一部）
 const ClearRefused = "is disabled while a task is in progress"
 
