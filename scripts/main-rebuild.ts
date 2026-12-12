@@ -20,6 +20,7 @@ import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
 import { inSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
+import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
 import { argvOf, cwdOf, envOf } from "./proc"
 import { installs, rebuildsWeb } from "./rebuild-files"
@@ -223,13 +224,30 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
         done.push("Codex のプラグインの入れ直しが要る（キャッシュが無い）")
         return false
       }
-      return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
-        "rsync",
-        "-ac",
-        "--delete",
-        `${source}/`,
-        `${cache}/`,
-      ])
+      // 包みと同じ物だけを写す（Go のパッケージが変わるたびに、利用者が承認し直すまで Codex が matomezu のフックを止めないように）
+      const copy = mkdtempSync(join(tmpdir(), "matomezu-codex-plugin-"))
+      try {
+        cpSync(source, copy, { recursive: true, filter: notGoPackage })
+        const copied = await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
+          "rsync",
+          "-ac",
+          "--delete",
+          `${copy}/`,
+          `${cache}/`,
+        ])
+        // 中身が変わると、利用者が承認し直すまで Codex が matomezu のフックを止めるので、写した物と同じときだけ承認し直す（開いている会話にも読み直させる）
+        const dev = join(o.main, ".dev-home", "matomezu")
+        if (!copied || !existsSync(dev)) return copied
+        return await step("Codex のフックの承認し直し", "codex-trust-hooks", [
+          dev,
+          "codex",
+          "trust-hooks",
+          "--yes",
+          copy,
+        ])
+      } finally {
+        rmSync(copy, { recursive: true, force: true })
+      }
     })
   return done
 }

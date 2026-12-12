@@ -35,6 +35,8 @@ type mcpCmd struct {
 	// AiUi は、join のときに添える AI の UI（端末・Desktop など。clients の部品で決めた値を、AI のプログラムごとのコマンドが入れる。空なら添えない）。
 	// Session と同じく、その AI のプログラムのコマンドだけが入れる（ほかの AI の MCP が環境変数を読むと、受け継いだ値を取り違える）
 	AiUi string `kong:"-"`
+	// StoppedFix は、join のときに、AI のプログラムがその会話の matomezu の部品を止めているかを見る（clients の部品の事情を、AI のプログラムごとのコマンドが入れる。nil なら見ない）
+	StoppedFix func(session string) string `kong:"-"`
 }
 
 func (c *mcpCmd) Run() error {
@@ -59,7 +61,7 @@ func (c *mcpCmd) Run() error {
 	}
 	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
 		Version:     version,
-		Joining:     mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi},
+		Joining:     mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix},
 		Branch:      gitBranch,
 		Host:        host,
 		HostSpace:   hostSpace(host),

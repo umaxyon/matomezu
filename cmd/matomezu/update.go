@@ -94,7 +94,8 @@ func (c *updateCmd) Run() error {
 		findAll:     findAllOnPath,
 		run: func(name string, args ...string) error {
 			cmd := exec.Command(name, args...)
-			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			// 入力も渡す（プラグインを入れ直すとき、AI のプログラムが止めた部品を代わりに直してよいかを端末の利用者に訊く）
+			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 			return cmd.Run()
 		},
 		output: func(name string, args ...string) (string, error) {

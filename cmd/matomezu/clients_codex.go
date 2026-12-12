@@ -3,25 +3,31 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
+	"strings"
+	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
+	"golang.org/x/term"
 )
 
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
 type codexCmd struct {
-	MCP     codexMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
-	Hook    codexHookCmd    `cmd:"" hook:"" help:"Codex's hooks."`
-	Watch   codexWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
-	Deliver deliverCodexCmd `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
+	MCP        codexMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
+	Hook       codexHookCmd       `cmd:"" hook:"" help:"Codex's hooks."`
+	Watch      codexWatchCmd      `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
+	TrustHooks codexTrustHooksCmd `cmd:"" name:"trust-hooks" hidden:"" help:"Trust matomezu's hooks again for Codex after its plugin was copied from a folder, when Codex reads the same contents (the development tester runs it)."`
+	Deliver    deliverCodexCmd    `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
 }
 
 // codexDev は、Codex のプラグインを matomezu のリポジトリから入れたなら、開発の常駐を使い（起動し直すことがある）、その根を返す
@@ -46,10 +52,95 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
+// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったフックを、利用者に訊いてから（yes なら訊かずに）承認し、利用者に伝える文を返す（変わった物が無ければ空）。
+// 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる
+func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
+	content, err := codexprogram.BundleHash(bundle)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	request := codexHooksRequest(executable)
+	params, err := codexprogram.HooksListParams()
+	if err != nil {
+		return codexprogram.ReapproveText
+	}
+	list, err := request("hooks/list", params)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	edits, foreign, err := codexprogram.ChangedHooks(list, content)
+	switch {
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	case foreign:
+		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText
+	case len(edits) == 0:
+		return ""
+	}
+	if !yes && !askYes(codexprogram.AskText) {
+		return codexprogram.ReapproveText
+	}
+	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	return codexprogram.TrustedText
+}
+
+// codexHooksRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
+func codexHooksRequest(executable string) func(method string, params any) ([]byte, error) {
+	socket := codexdeliver.SocketPath(codexprogram.Home())
+	return func(method string, params any) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if result, err := codexdeliver.Request(ctx, socket, version, method, params); err == nil {
+			return result, nil
+		}
+		return codexprogram.Request(executable, os.Stderr, method, params)
+	}
+}
+
+// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。端末でなければ訊かずにいいえ）
+func askYes(question string) bool {
+	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return false
+	}
+	fmt.Print(question)
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "" || answer == "y" || answer == "yes"
+}
+
+// codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
+// Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
+func codexHooksStoppedFix(thread string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	socket := codexdeliver.SocketPath(codexprogram.Home())
+	// 会話から見た一覧は、宣言の変わりだけを数える（中身の変わりは動かすときに確かめる）ので、フォルダで頼んだ一覧（中身の変わりも数える）と合わせて見る
+	own, err := codexdeliver.ThreadHooks(ctx, socket, thread, version)
+	if err != nil {
+		return ""
+	}
+	lists := [][]byte{own}
+	if params, err := codexprogram.HooksListParams(); err == nil {
+		if here, err := codexdeliver.Request(ctx, socket, version, "hooks/list", params); err == nil {
+			lists = append(lists, here)
+		}
+	}
+	if !codexprogram.HooksStopped(lists...) {
+		return ""
+	}
+	return codexprogram.StoppedFix
+}
+
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
 		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}
