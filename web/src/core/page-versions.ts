@@ -54,9 +54,7 @@ const versionIn = (raw: Raw, id: string): number => {
 
 // 今の定義が書いたページ page に記す版（版 2 以上の定義だけ。無ければ undefined で、フィールドを持たない）
 function versionsOf(catalog: CoreCatalog, page: Raw): PageVersions | undefined {
-  const entries = defsIn(catalog, page)
-    .filter(d => d.version > 1)
-    .map(d => [d.id, d.version] as const)
+  const entries = Object.entries(versionsUsed(catalog, [page])).filter(([, v]) => v > 1)
   return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
@@ -80,6 +78,20 @@ export function newerIn(catalog: CoreCatalog, raw: Raw): string[] {
   return defsIn(catalog, raw)
     .filter(d => versionIn(raw, d.id) > d.version)
     .map(d => d.id)
+}
+
+// ページ raw（形を確かめる前）が持つ、定義より古い版の物の定義の id（版を移し替える物）
+export function olderIn(catalog: CoreCatalog, raw: Raw): string[] {
+  return defsIn(catalog, raw)
+    .filter(d => versionIn(raw, d.id) < d.version)
+    .map(d => d.id)
+}
+
+// ページ pages が持つ物の定義の、今の版（版 1 も入れる。送った時の版を持たせ、あとで今の版と比べる物に。変更提案郵便）
+export function versionsUsed(catalog: CoreCatalog, pages: readonly object[]): Record<string, number> {
+  const used: Record<string, number> = {}
+  for (const page of pages) for (const d of defsIn(catalog, page as Raw)) used[d.id] = d.version
+  return used
 }
 
 // ページ raw（形を確かめる前）が、今の定義と違う版の物を持つか（持たなければ、そのまま今の形で確かめてよい）

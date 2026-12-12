@@ -184,6 +184,7 @@ type Hub struct {
 	plugins                []*plugin.Bundle          // 足した追加プラグイン（plugins.go）
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
+	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
 	windowWarned           map[string][]string       // 窓ごとの、その窓が見つけた定義の warning（置けなかったウィジェット）のあるプラグイン（plugin_problems.go）
 	pluginsVersion         int64                     // 追加プラグインが変わるたびに進む
 	disabled               []string                  // 無効で組んだ追加プラグインの id: 利用者が有効にしていない物と、依存先が足りない物（エンジンが無効で組んだ物）
@@ -349,7 +350,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.loadSystemFolders()
 	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）。初めての起動のアクションは、整えた書庫で行う
-	h.settleLibrary(true)
+	_, _, h.startMigrated = h.settleLibrary(true)
 	h.runOnceActions()
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		return nil, err

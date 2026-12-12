@@ -3,11 +3,13 @@
 import { describe, expect, test } from "bun:test"
 import { checkBooks, readablePage, readLibrary, unreadableCodeOf } from "../../web/src/core/book-read"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
+import { BROKEN } from "../../web/src/core/folders"
+import { settleLibrary } from "../../web/src/core/library-settle"
 import { stampVersions, versionsDiffer } from "../../web/src/core/page-versions"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { NEST_BOX as BOX, boxData } from "../boxes"
 import { DRAWING, drawingPage, testBook } from "../lineup"
-import { actionCtx, CORE_CATALOG, worldRows } from "../support"
+import { actionCtx, CORE_CATALOG, NAMING, sequence, worldRows } from "../support"
 
 // 四角を版 2 にした機能台帳: 版 1 の四角は props に legacy を持ち、版 2 で落とす。ページのタイプ（描画）も版 2 にし、移す前の中のアイテムを seen に写す
 function catalogV2(): { catalog: CoreCatalog; seen: unknown[] } {
@@ -113,5 +115,31 @@ describe("版を記す", () => {
       actionCtx(),
     )
     expect(plain.ok ? plain.changes?.pages.p1 : undefined).not.toHaveProperty("versions")
+  })
+})
+
+describe("書庫を整えるときに移し替える", () => {
+  test("版の古いページは移し替えた形で書き、移し替えたプラグインごとの数を返す。移し替えると合わないページは、元のまま読めない物のフォルダへ", () => {
+    const { catalog } = catalogV2()
+    const misfit = drawingPage("p2", { items: [{ ...oldBox(), id: "z", props: { legacy: 1, nope: 2 } }] } as never)
+    const rows = worldRows([
+      testBook("b1", "B", [drawingPage("p1", { items: [oldBox()] } as never)]),
+      testBook("b2", "C", [misfit]),
+    ])
+    const done = settleLibrary(catalog, rows.pages, rows.folders, {
+      naming: NAMING,
+      now: "2026-01-01T00:00:00.000Z",
+      newId: sequence("f"),
+    })
+    if (done === BROKEN) throw new Error("broken")
+    const p1 = done.writes.pages.p1 as { versions?: unknown; items: { props: object }[] }
+    expect(p1.versions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
+    expect(p1.items[0]!.props).not.toHaveProperty("legacy")
+    expect(done.migrated).toEqual([
+      { plugin: "@matomezu/drawing", pages: 1 },
+      { plugin: "@matomezu/box", pages: 1 },
+    ])
+    expect(done.writes.pages.p2).toBeUndefined()
+    expect(done.moved.map(u => [u.element.id, u.code])).toEqual([["p2", "W028"]])
   })
 })

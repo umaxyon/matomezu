@@ -118,6 +118,11 @@ export const LIBRARY_MESSAGES = defineMessages({
   },
   "{reason}: {count}": { en: "{reason}: {count}", ja: "{reason}　{count} 件" },
   "{count} more": { en: "{count} more", ja: "ほか {count} 件" },
+  "Moved the data to the shape of the new versions": {
+    en: "Moved the data to the shape of the new versions",
+    ja: "データの形を、新しいバージョンに移し替えました",
+  },
+  "{plugin}: {count} pages": { en: "{plugin}: {count} pages", ja: "{plugin}: {count} 枚" },
   View: { en: "View", ja: "見る" },
   "Open the folder in the library": { en: "Open the folder in the library", ja: "書庫でフォルダを開く" },
   "Open a system folder in the library": {
