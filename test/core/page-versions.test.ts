@@ -1,0 +1,83 @@
+// 定義の版: 古い版のページは読むときに migrate で今の形にし（アイテムを先に、そのあとページのタイプ）、
+// 定義より新しい版の物と、移し替えても合わない物は、元のデータのまま読めない物にする
+import { describe, expect, test } from "bun:test"
+import { checkBooks, readablePage, unreadableCodeOf } from "../../web/src/core/book-read"
+import type { CoreCatalog } from "../../web/src/core/core-catalog"
+import { stampVersions, versionsDiffer } from "../../web/src/core/page-versions"
+import { NEST_BOX as BOX, boxData } from "../boxes"
+import { DRAWING, drawingPage, testBook } from "../lineup"
+import { CORE_CATALOG } from "../support"
+
+// 四角を版 2 にした機能台帳: 版 1 の四角は props に legacy を持ち、版 2 で落とす。ページのタイプ（描画）も版 2 にし、移す前の中のアイテムを seen に写す
+function catalogV2(): { catalog: CoreCatalog; seen: unknown[] } {
+  const seen: unknown[] = []
+  const box = CORE_CATALOG.items.get(BOX)!
+  const drawing = CORE_CATALOG.pageTypes.get(DRAWING)!
+  const dropLegacy = (d: unknown) => {
+    const item = d as { props: Record<string, unknown> }
+    const { legacy: _, ...props } = item.props
+    return { ...item, props }
+  }
+  const catalog = {
+    ...CORE_CATALOG,
+    items: new Map(CORE_CATALOG.items).set(BOX, { ...box, version: 2, migrate: { 1: dropLegacy } }),
+    pageTypes: new Map(CORE_CATALOG.pageTypes).set(DRAWING, {
+      ...drawing,
+      version: 2,
+      migrate: {
+        1: (p: unknown) => {
+          seen.push((p as { items: unknown }).items)
+          return p
+        },
+      },
+    }),
+  } as CoreCatalog
+  return { catalog, seen }
+}
+
+const oldBox = () => {
+  const box = { ...boxData("a", 0, 0, "A"), item: BOX }
+  return { ...box, props: { ...box.props, legacy: 1 } }
+}
+
+describe("版を合わせて読む", () => {
+  test("版 1 のページは、アイテムを先に移し替えてからページのタイプの migrate に渡り、今の版を記して読む", () => {
+    const { catalog, seen } = catalogV2()
+    const saved = drawingPage("p1", { items: [oldBox()] } as never)
+    const read = readablePage(catalog, saved, false)
+    expect(read).toBeDefined()
+    expect(versionsDiffer(catalog, saved)).toBe(true)
+    expect((read as unknown as { versions: unknown }).versions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
+    expect((seen[0] as { props: object }[])[0]!.props).not.toHaveProperty("legacy")
+    expect(saved.items?.[0]).toHaveProperty("props.legacy", 1) // 残したデータには手を付けない
+  })
+
+  test("今の版のページは移し替えない", () => {
+    const { catalog } = catalogV2()
+    const saved = stampVersions(
+      catalog,
+      drawingPage("p1", { items: [{ ...boxData("a", 0, 0, "A"), item: BOX }] } as never),
+    )
+    const read = readablePage(catalog, saved, false)
+    expect(read).toBeDefined()
+    expect(versionsDiffer(catalog, saved)).toBe(false)
+  })
+
+  test("定義より新しい版の物は W041、移し替えても形に合わない物は W028 で、読めない", () => {
+    const { catalog } = catalogV2()
+    const newer = { ...drawingPage("p1"), versions: { [DRAWING]: 3 } }
+    expect(unreadableCodeOf(catalog, newer, false)).toBe("W041")
+    expect(unreadableCodeOf(CORE_CATALOG, { ...drawingPage("p2"), versions: { [DRAWING]: 2 } }, false)).toBe("W041")
+    const misfit = drawingPage("p3", { items: [{ ...oldBox(), props: { legacy: 1, nope: 2 } }] } as never)
+    expect(unreadableCodeOf(catalog, misfit, false)).toBe("W028")
+  })
+
+  test("ブックの中の版 1 のページも、ブックごと読むときに移し替える（今の形にも合う古いページを、今の版として読まない）", () => {
+    const { catalog } = catalogV2()
+    const read = checkBooks(catalog, [
+      testBook("b1", "B", [drawingPage("p1", { items: [{ ...boxData("a", 0, 0, "A"), item: BOX }] } as never)]),
+    ])
+    expect(read.warnings).toEqual([])
+    expect(read.books[0]!.lineup[0]).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+  })
+})
