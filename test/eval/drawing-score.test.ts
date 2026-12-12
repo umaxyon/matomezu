@@ -128,5 +128,30 @@ test("タイプを選ばせたお題: 選んだタイプが合うタイプにあ
   expect(fits.words).toBe(1 / 2)
   expect(fits.missing).toEqual(["言葉 佐藤"])
   expect(score(markdown, { ...subject(keys), types: ["@matomezu/data:dataset"] }).typeOk).toBe(0)
-  expect(score(markdown, subject(keys)).typeOk).toBe(1)
+  expect(score(markdown, subject(keys)).typeOk).toBeUndefined()
+})
+
+test("タイプを選ぶお題: item を添えたタイプは、そのタイプのページにその種類の物があって合う。選ばせないお題は typeOk を出さない", () => {
+  const DATA = "@matomezu/data:shape-data"
+  const numbers: Subject = {
+    ...subject({ words: [], lines: [], nest: [] }),
+    types: [{ type: DRAWING, item: DATA }, "@matomezu/html:html"],
+  }
+  const withData = score(read([{ id: "d", item: DATA, x: 0, y: 0, w: 200, h: 100, props: {} }]), numbers)
+  expect(withData.typeOk).toBe(1)
+  expect(withData.chosen).toBe(`${DRAWING} + ${DATA}`)
+  const boxesOnly = score(read([box("a", "1 月", 0, 0)]), numbers)
+  expect(boxesOnly.typeOk).toBe(0)
+  expect(boxesOnly.chosen).toBe(DRAWING)
+  const plain = score(read([box("a", "a", 0, 0)]), subject({ words: [], lines: [], nest: [] }))
+  expect(plain.typeOk).toBeUndefined()
+  expect(plain.chosen).toBeUndefined()
+})
+
+test("答えのキーの言葉は、空白と桁のコンマを除いて比べる", () => {
+  const got = score(
+    read([box("a", "1月", 0, 0), box("b", "1,500 円", 200, 0)]),
+    subject({ words: ["1 月", "1500", "4 月"], lines: [], nest: [] }),
+  )
+  expect(got.missing).toEqual(["言葉 4 月"])
 })

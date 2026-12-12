@@ -389,8 +389,15 @@ async function view(rebuild: boolean) {
 
 // 記録から比べる表を書く: プログラム・モデル・effort・ストラテジ・お題の組（tune / check）ごとに、平均と最悪
 export function report() {
-  // 途中で終わった回（使用量の上限など）は数えない
-  const rows = readRows().filter(x => x.score && x.status === "done")
+  mkdirSync(join(ROOT, "results"), { recursive: true })
+  writeFileSync(REPORT, reportText(readRows()))
+  console.log(`比べる表: ${REPORT}`)
+}
+
+// 比べる表の中身。同じ組の記録が何行あっても最後の行で数え、途中で終わった回（使用量の上限など）は表に入れない
+export function reportText(all: readonly Row[]): string {
+  const latest = [...new Map(all.map(x => [x.key, x])).values()]
+  const rows = latest.filter(x => x.score && x.status === "done")
   const groups = new Map<string, Row[]>()
   for (const x of rows) {
     const k = [x.program, x.model, x.effort ?? "", x.mode, x.strategy, x.injections, x.productOnly ?? "", x.set].join(
@@ -399,7 +406,7 @@ export function report() {
     groups.set(k, [...(groups.get(k) ?? []), x])
   }
   const lowerBetter = ["overlaps", "truncated", "crossings", "crossesBox", "edgeRuns", "endText", "reenters"] as const
-  const higherBetter = ["typeOk", "words", "linesOk", "nestOk", "paperUse"] as const
+  const higherBetter = ["words", "linesOk", "nestOk", "paperUse"] as const
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
   const head = [
     "プログラム",
@@ -413,6 +420,7 @@ export function report() {
     "回数",
     "全文を取った",
     ...lowerBetter,
+    "typeOk",
     ...higherBetter,
     "呼んだ回数",
     "秒",
@@ -445,6 +453,7 @@ export function report() {
         list.length,
         `${list.filter(x => x.readType).length}/${list.length}`,
         ...lowerBetter.map(f => `${fmt(avg(s => s[f]))} / ${Math.max(...scores.map(s => s[f]))}`),
+        typeCell(scores),
         ...higherBetter.map(f => `${fmt(avg(s => s[f]))} / ${fmt(Math.min(...scores.map(s => s[f])))}`),
         fmt(calls.reduce((a, b) => a + b, 0) / calls.length),
         fmt(list.reduce((n, x) => n + x.seconds, 0) / list.length),
@@ -454,14 +463,40 @@ export function report() {
       ].join(" | ")} |`,
     )
   }
-  const failed = readRows().filter(x => !x.score || x.status !== "done")
+  lines.push(...chosenTable(rows))
+  const failed = latest.filter(x => !x.score || x.status !== "done")
   if (failed.length > 0) {
     lines.push("", "## 数えられなかった回", "")
     for (const x of failed) lines.push(`- ${x.at} ${x.key}: ${x.status} ${x.error ?? ""}`)
   }
-  mkdirSync(join(ROOT, "results"), { recursive: true })
-  writeFileSync(REPORT, `${lines.join("\n")}\n`)
-  console.log(`比べる表: ${REPORT}`)
+  return `${lines.join("\n")}\n`
+}
+
+// typeOk の列: タイプを選ばせるお題の回だけの「平均 / 最悪」（無ければ -）
+function typeCell(scores: readonly Score[]): string {
+  const got = scores.flatMap(s => (s.typeOk === undefined ? [] : [s.typeOk]))
+  if (got.length === 0) return "-"
+  const avg = got.reduce((a, b) => a + b, 0) / got.length
+  return `${Number.isInteger(avg) ? avg : avg.toFixed(2)} / ${Math.min(...got)}`
+}
+
+// 選んだタイプの内訳: ストラテジとお題ごとに、選んだタイプと回数（× は合わなかった物）
+function chosenTable(rows: readonly Row[]): string[] {
+  const counts = new Map<string, Map<string, number>>()
+  for (const x of rows) {
+    const s = x.score as Score
+    if (s.chosen === undefined) continue
+    const k = `${x.strategy} | ${x.subject}`
+    const c = counts.get(k) ?? new Map<string, number>()
+    const name = `${s.typeOk === 1 ? "" : "× "}${s.chosen}`
+    c.set(name, (c.get(name) ?? 0) + 1)
+    counts.set(k, c)
+  }
+  if (counts.size === 0) return []
+  const out = ["", "## 選んだタイプ", "", "| ストラテジ | お題 | 選んだタイプ（回数） |", "|---|---|---|"]
+  for (const [k, c] of [...counts.entries()].sort())
+    out.push(`| ${k} | ${[...c.entries()].map(([name, n]) => `${name}（${n}）`).join("、")} |`)
+  return out
 }
 
 if (import.meta.main) {
