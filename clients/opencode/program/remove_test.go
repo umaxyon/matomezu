@@ -3,6 +3,8 @@ package program
 import (
 	"encoding/json"
 	"os"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -20,5 +22,26 @@ func TestRemoveNamesThePackage(t *testing.T) {
 	}
 	if p.Name != Package {
 		t.Errorf("package.json name %q, want %q", p.Name, Package)
+	}
+}
+
+// プラグイン（../matomezu.ts）が matomezu に入れる環境変数と、AI に伝える外すコマンドは、ここの PluginRootEnv・Remove と同じ
+func TestPluginUsesTheSameRootEnvAndRemove(t *testing.T) {
+	b, err := os.ReadFile("../matomezu.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	find := func(name string) string {
+		m := regexp.MustCompile(`(?m)^const ` + name + ` = "([^"]*)"$`).FindSubmatch(b)
+		if m == nil {
+			t.Fatalf("matomezu.ts has no const %s", name)
+		}
+		return string(m[1])
+	}
+	if got := find("PLUGIN_ROOT_ENV"); got != PluginRootEnv {
+		t.Errorf("PLUGIN_ROOT_ENV %q, want %q", got, PluginRootEnv)
+	}
+	if got, want := find("REMOVE"), strings.Join(Remove[0], " "); got != want || len(Remove) != 1 {
+		t.Errorf("REMOVE %q, want %q", got, want)
 	}
 }

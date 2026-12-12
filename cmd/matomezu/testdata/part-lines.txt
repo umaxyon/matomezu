@@ -1,6 +1,6 @@
-# AI ごとの部品（matomezu が配る Claude Code と Codex の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
-# 出した部品の行は、後の版の matomezu でも動かなければならないので、ここから消さない。部品の行を変えたら、新しい行を足す（partcall_test.go）。
-# <id> などの <...> は、部品が実行のときに入れる値
+# AI ごとの部品（matomezu が配る Claude Code・Codex・opencode の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
+# 出した部品の行は、後の版の matomezu でも動かなければならないので、ここから消さない。部品の行を変えたら、新しい行を足す（partcall_test.go。opencode の部品の行は test/clients/opencode/part-lines.test.ts が見張る）。
+# <id> などの <...> は、部品が実行のときに入れる値（opencode mcp --web の . は、部品が入れるフォルダ。在るフォルダでないと読めない）
 claude-code mcp
 claude-code mcp --reload-stamp=<stamp>
 claude-code watch
@@ -22,3 +22,12 @@ codex hook context-use
 codex hook stop
 claude-code hook prompt --refreshable --refresh=clear,compact --reloadable
 claude-code refresh-due --json --session <id>
+opencode mcp
+opencode mcp --web .
+opencode watch --host <pid>
+opencode hook prompt
+opencode hook prompt --woken
+opencode hook prompt --replaces=<id>
+opencode hook prompt --woken --replaces=<id>
+opencode hook model
+opencode executable

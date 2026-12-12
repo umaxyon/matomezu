@@ -9,7 +9,7 @@ const fakeProcesses = () => {
   const p: Processes = {
     run: async (_m, args) => {
       runs.push(args)
-      return ""
+      return { out: "" }
     },
     spawn: () => ({ exitCode: null, signalCode: null, kill() {} }),
   }
