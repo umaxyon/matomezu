@@ -54,6 +54,10 @@ export const SLIDE_MESSAGES = defineMessages({
     en: "It was copied in another matomezu",
     ja: "ほかの matomezu でコピーした物は貼れません",
   },
+  "The plugins were updated, so this copy cannot be pasted": {
+    en: "The plugins were updated, so this copy cannot be pasted",
+    ja: "プラグインが新しくなったので、この写しは貼れません",
+  },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Slide text editing in place": { en: "Slide text editing in place", ja: "文字枠のその場の編集" },
   "Cannot place here": { en: "Cannot place here", ja: "ここには置けません" },

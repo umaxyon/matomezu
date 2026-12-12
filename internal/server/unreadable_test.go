@@ -775,6 +775,40 @@ export default { id: "memo", subjects: [{ id: "memo:memo", title: "@matomezu/bas
   record: z.strictObject({ id: z.string(), a: z.string(), b: z.number() }) }] }`
 }
 
+// memoPutPlugin は、版 1 の memo:memo と、id を名指してレコードを書くアクション memo:memo-put を持つ追加プラグイン
+const memoPutPlugin = `import { z } from "matomezu"
+export default { id: "memo",
+  subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", record: z.strictObject({ id: z.string(), a: z.string() }) }],
+  actions: [{ id: "memo:memo-put", title: "@matomezu/base:Language", aiDescription: "put", target: "memo:memo",
+    args: z.strictObject({ id: z.string(), a: z.string() }),
+    run: (now, args) => ({ next: { id: args.id, a: args.a }, result: {} }) }] }`
+
+// 定義より新しい版で書いて残したレコード（W042）と同じ id へ書くアクションは、残した物を消さないよう、理由（other-version-record）を付けて断る。ほかの id へは書ける
+func TestAnActionWritingTheIdOfAKeptRecordIsRefused(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	install := func(code string) {
+		t.Helper()
+		if got := installAt(t, s, pluginDir(t, "memo", map[string]string{"index.ts": code, "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("install = %s", got)
+		}
+		turnOn(t, hub, "memo")
+	}
+	install(memoPlugin(2))
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: "memo:memo", ID: "m1", Body: json.RawMessage(`{"id":"m1","a":"x","b":1}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	install(memoPutPlugin)
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "memo:memo-put", Args: json.RawMessage(`{"id":"m1","a":"y"}`)}}})
+	if err != nil || done.OK || done.Kind != "other-version-record" || done.Message != hiddenRecordMessage || !strings.Contains(done.Detail, "m1") {
+		t.Fatalf("put m1 = %+v, %v", done, err)
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "memo:memo-put", Args: json.RawMessage(`{"id":"m2","a":"y"}`)}}}); err != nil || !done.OK {
+		t.Fatalf("put m2 = %+v, %v", done, err)
+	}
+}
+
 // プラグインを上げて対象の定義の版が上がると、前の版で書いたレコードは種類を伝えたときに今の版へ移し替えて書かれ、読む口に今の形で出る。
 // 移し替えた数は、ページの数と合わせてプラグインごとの知らせになる（takeRecordsMigrated。足したら忘れる）
 func TestARecordOfAnOlderDefinitionVersionIsMigratedWhenThePluginIsUpdated(t *testing.T) {
