@@ -4,9 +4,14 @@ import { expect, test } from "bun:test"
 import { z } from "zod"
 import { archiveScope } from "../../web/src/core/archive"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
+import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
+import type { SubjectDef } from "../../web/src/core/def/subject"
 import { backyardIdOf } from "../../web/src/core/folders"
 import { sourceOf } from "../../web/src/core/record-source"
 import { REMOVED } from "../../web/src/core/records"
+import { BUILTIN } from "../../web/src/plugins"
+import { assemble, type Plugin } from "../../web/src/store/plugin"
+import { BUILTIN_PARTS } from "../support"
 
 // プロジェクト（project）・プロジェクトのチケット（ticket。プロジェクトが消えると消える）・チケットを当てた部屋（room。チケットが消えると外すだけ）・
 // ブックに結び付く控え（receipt。ブックが消えると消える）
@@ -93,4 +98,24 @@ test("ほかのプロジェクトの物と、値を直されるだけのレコ�
   expect(out.records.map(r => r.id)).not.toContain("t2")
   expect(out.records.map(r => r.subject)).not.toContain("room")
   expect(out.pages).not.toContain("p3")
+})
+
+test("アーカイブの元になる種類は、boundEntry も boundRecords も書かない（書けば E448）", () => {
+  const root = BUILTIN_PARTS.subjects.find(s => s.archive !== undefined)
+  if (!root) throw new Error("no subject with archive")
+  const codesWith = (changed: SubjectDef) =>
+    checkCoreCatalog({
+      ...BUILTIN_PARTS,
+      subjects: BUILTIN_PARTS.subjects.map(s => (s === root ? changed : s)),
+    } as never)
+      .map(p => p.code)
+      .filter(c => c === "E448")
+  expect(codesWith(root)).toEqual([])
+  expect(codesWith({ ...root, boundRecords: [] } as unknown as SubjectDef)).toEqual(["E448"])
+})
+
+test("archive は、ビルトインプラグインだけが書ける（追加プラグインが書けば E447）", () => {
+  const root = BUILTIN_PARTS.subjects.find(s => s.archive !== undefined)
+  const extra = { id: "@ex/keep", subjects: [{ ...root, id: "@ex/keep:box" }] } as unknown as Plugin
+  expect(() => assemble(BUILTIN, [extra])).toThrow("E447")
 })

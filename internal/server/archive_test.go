@@ -14,7 +14,7 @@ import (
 )
 
 // エクスポートの口は、プロジェクトと、それを消すと一緒に消える物（チケット・プロジェクト情報のブックとリリースノートのページ）と、
-// プロジェクトを区切りに持つ番号を、zip の manifest.json と archive.json に入れて返す。元のレコードが無ければ 404
+// プロジェクトを区切りに持つ番号を、zip の manifest.json と archive.json に入れて返す。元のレコードが無ければ 404、アーカイブの元にならない種類なら 400
 func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -38,9 +38,9 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 	var written struct{ Book string }
 	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
 
-	get := func(id string) (int, []byte) {
+	getOf := func(subject, id string) (int, []byte) {
 		t.Helper()
-		req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject=@matomezu/taskboard:project&id="+id, nil)
+		req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject="+subject+"&id="+id, nil)
 		req.Header.Set("Cookie", testCookie(s.URL))
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -49,6 +49,10 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 		defer res.Body.Close()
 		b, _ := io.ReadAll(res.Body)
 		return res.StatusCode, b
+	}
+	get := func(id string) (int, []byte) { t.Helper(); return getOf("@matomezu/taskboard:project", id) }
+	if code, _ := getOf("@matomezu/taskboard:ticket", ticket.Ticket); code != http.StatusBadRequest {
+		t.Fatalf("a ticket is not an archive root: %d", code)
 	}
 	if code, _ := get("nothing"); code != http.StatusNotFound {
 		t.Fatalf("no project: %d", code)
