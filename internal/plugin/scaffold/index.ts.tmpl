@@ -1,10 +1,10 @@
-// matomezu の追加プラグイン: ノート（レコード）と、ノートを足すアクション。ホストのエンジンで動く入口なので、見た目（React）は読まない
+// An added plugin of matomezu: notes (records) and an action that adds a note. This entry runs in the host's engine, so it does not import views (React)
 import { definePlugin, pluginKit, z } from "matomezu"
 import { MESSAGES } from "./messages"
 
 export const kit = pluginKit("{{.ID}}", MESSAGES)
 
-// ノート: 本文だけを持つレコード
+// A note: a record with only its text
 export const NOTE = kit.defineSubject({
   id: "note",
   title: "note",
@@ -14,7 +14,7 @@ export const NOTE = kit.defineSubject({
   aiBrief: note => note.text,
 })
 
-// ノートを足す
+// Adds a note
 export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   title: "add note",
@@ -30,7 +30,7 @@ export const NOTE_ADD = kit.defineAction({
 const PLUGIN = definePlugin(kit.plugin({ subjects: [NOTE], actions: [NOTE_ADD] }))
 export default PLUGIN
 
-// 自分の定義の id を型に足す（ほかのプラグインやテストが id で名指せるように）
+// Adds the ids of this plugin's definitions to the types (so that other plugins and tests can name them)
 declare module "matomezu/catalog" {
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface SubjectTable {

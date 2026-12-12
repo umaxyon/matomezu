@@ -1,9 +1,9 @@
-// ex10: プラグイン状態（definePluginState）を、画面の場所に入れる物（address が push）として、ステージに結ばない範囲（scope が window）で宣言する追加プラグイン。
-// 値は画面の場所（URL）に入って読み直しても戻り、値を変えるたびにブラウザの履歴に積まれる（address が push）ので、戻るで前の値に戻る。ステージに結ばない
+// ex10: an added plugin that declares a plugin state (definePluginState) kept in the address (address is push), in a scope not bound to the stage (scope is window).
+// The value goes into the address (URL) and comes back after a reload, and each change is pushed onto the browser history (address is push), so Back returns to the previous value. It is not bound to the stage
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 
-// ステージに結ばず見せているタブ。決めるのは宣言する側（積む）
+// The tab shown without binding to the stage. The declaring side decides (push)
 export const EX10_TAB = kit.definePluginState({
   id: "tab",
   scope: "window",

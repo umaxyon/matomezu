@@ -1,4 +1,4 @@
-// ex4 の見た目を結ぶ: 関係線のビューと〇
+// Wire the UI of ex4: the relation line view and the circle marks
 import { definePluginUi } from "matomezu/ui"
 import { EX4 } from "."
 import { RELATION } from "./relation"

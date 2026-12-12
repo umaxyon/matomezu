@@ -1,10 +1,10 @@
-// ex3: ex1・ex2 とは別の作り手の追加プラグイン（React なし）。ほかの見本とは id でだけ関わる。
-// ページのタイプ・形・紙・設定の項目・テーマ・スキンと、開いているブックをミントにするコマンド
+// ex3: an added plugin by an author other than ex1 and ex2 (no React). It relates to the other examples only by id.
+// Page type, shape, paper, setting, theme, skin, and a command that applies mint to the open book
 import { definePlugin, NO_BOOK, NO_PAGE_TYPE, shownType, themeFits } from "matomezu"
 import { BOARD, GRID, MINT, NIGHT, SQUARE, STAR, STAR_ADD_DIALOG, STAR_EDIT_DIALOG } from "./board"
 import { kit } from "./kit"
 
-// 開いているブックのテーマをミントにする（ほかの作り手のタイプのブックにも、そのタイプが図のテーマタイプを使えば使える）
+// Set the theme of the open book to mint (it also works on books of types by other authors if that type uses the diagram theme type)
 export const USE_MINT = kit.defineCommand({
   id: "mint",
   performs: ["@matomezu/base:pages-update"],
@@ -18,7 +18,7 @@ export const USE_MINT = kit.defineCommand({
         { book: ctx.book.id },
       )
   },
-  // 開いているページのタイプがミントのテーマを使えるときだけ
+  // Only when the type of the open page can use the mint theme
   when: ctx => {
     const type = shownType(ctx.stage.opened)
     return ctx.book !== NO_BOOK && type !== NO_PAGE_TYPE && themeFits(ctx.catalog, type, MINT.id)

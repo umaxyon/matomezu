@@ -1,5 +1,5 @@
-// ex2: 自分のページのタイプと形と自分のアクションを持つ追加プラグイン（React なし）。
-// 凧のシェイプは、絵を base の部品 defineArt に渡して作る（kite.ts）。ダイアログは usePerform でアクションを行う（追加のダイアログは置き、編集のダイアログは答える。views.tsx）
+// ex2: an added plugin with its own page type, shape and action (no React).
+// The kite shape is built by passing the art to the base helper defineArt (kite.ts). Dialogs perform actions with usePerform (the add dialog places, the edit dialog answers; views.tsx)
 import { definePlugin } from "matomezu"
 import { ANSWER, DIAMOND, DIAMOND_ADD_DIALOG, DIAMOND_EDIT_DIALOG, FLOW, FLOW_DIRECTION } from "./flow"
 import { kit } from "./kit"

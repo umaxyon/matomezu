@@ -1,4 +1,4 @@
-// ex4 の文言
+// Texts of ex4
 import { defineMessages } from "matomezu"
 
 export const EX4_MESSAGES = defineMessages({

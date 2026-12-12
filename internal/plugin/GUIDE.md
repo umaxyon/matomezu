@@ -1,0 +1,80 @@
+# Writing a matomezu plugin
+
+This guide is for the AI that writes an added plugin in a developer project. Each section stands alone: read "Rules that no error tells you" first, then only the section for what you are doing. For how to write one kind of definition, open the example in the table at the end, not this guide.
+
+Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks the plugin as the host does when it starts), the host when it reads the plugin, and `matomezu install-plugin`. Run `bun run typecheck` and `bun test`, and read the error. This guide only tells what no error tells you.
+
+## Rules that no error tells you
+
+- Do not bundle `matomezu`, `react` or `zod` into your files, not even through a library that reads them inside. Two copies of them do not work together, and the host cannot see that you bundled them.
+- An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings.
+- Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
+- Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
+- Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
+
+## The project
+
+- `matomezu.json`: `id` (the plugin's id, an npm package name; not starting with `@matomezu/`), `version` (the plugin's version, semver), `title` (its name, the same in every language), `description` (optional), `engine` and `ui` (the two entries, paths in the folder), `pluginApi` (the plugin API version it was made with; the host reads it only when its own version satisfies `^pluginApi`), `dependencies` (optional). Unknown fields are an error.
+- `index.ts` (the `engine` entry) exports the plugin with `export default definePlugin(...)`. It runs in the host's engine: it does not import React or `matomezu/ui`.
+- `ui.ts` (the `ui` entry; `ui.tsx` when it has JSX) exports `definePluginUi(PLUGIN, {...})`, which binds views to the definitions.
+- `messages.ts` holds the texts (`defineMessages`), each with `en`. Definitions name texts by their keys.
+- The plugin's `id` in `matomezu.json` is the same as the id given to `pluginKit`.
+
+## Imports
+
+- From matomezu, import only `matomezu`, `matomezu/ui` and `matomezu/catalog`; in tests also `matomezu/testing` (and `matomezu/testing/preload` in `bunfig.toml`).
+- Import zod from `matomezu` (`import { z } from "matomezu"`), not from `zod`.
+- Other libraries: bundle each entry with them into a file of the folder, leaving `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime` and `zod` as imports.
+
+## Ids
+
+- Define your things with the functions of `pluginKit(id, MESSAGES)` (`kit.defineShape`, `kit.defineAction` and so on) and short names. They add `<plugin id>:` to the name. Name your own things by the returned definition (`NOTE.id`) or `kit.name("note")`.
+- Names are kebab-case: lowercase letters, digits and `-`, starting with a letter.
+- Action names are `<target>-<verb>`, such as `note-add`.
+- Add your ids to the tables of `matomezu/catalog` with `declare module "matomezu/catalog"` (see the scaffold's `index.ts`). Other plugins and tests then name them with their types.
+
+## Other plugins
+
+- Use another plugin's things only by their ids, and read its integration points with `import type` only. A value import of another plugin is an error when the host reads your plugin.
+- Write that plugin in `dependencies` (id → version range, as npm writes it) when you name its things in your definitions or code, or replace them with `overrides`. Do not write it when you only add answers to its extension points: your plugin works without it.
+- Built-in plugins (`@matomezu/...`) are never written in `dependencies`.
+- To let other plugins answer an extension point of yours, put its types in a package of its own, which they read with `import type` (examples `ex6-spec`, `ex6`, `ex7`).
+
+## Files
+
+- Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
+- Read them with `usePluginFileUrl`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
+
+## Installing
+
+- `matomezu install-plugin <folder>` copies the folder into matomezu and replaces the copy of the same id. A running matomezu takes it at once. Then the user enables it in the settings (see the first section).
+- `matomezu uninstall-plugin <id>` removes it, with its annotations.
+
+## Tests
+
+- `createMatomezu({ plugins: [...BUILTIN, PLUGIN], controlCenter: BUILTIN_CONTROL_CENTER })` from `matomezu/testing` builds the whole matomezu with your plugin, enabled. It checks your definitions as the host does, so a broken one fails here first.
+- `instance.actions.perform(id, args)` performs an action as the user would. Read the state with `instance.state.getState()`.
+- For views, render with `@testing-library/react` (the DOM comes from the preload in `bunfig.toml`). See the tests of the examples.
+
+## Kinds of definitions, by example
+
+The examples are in `node_modules/matomezu/examples`. Each is a developer project like yours. Its `index.ts` tells in its first lines what it shows. Open only the one you need.
+
+| To write | Functions | Example |
+| --- | --- | --- |
+| Commands, keys, menus, dialogs, a language pack | `defineCommand`, `defineKey`, `defineDialog`, `defineDialogWith`, `defineLanguagePack` | ex1 |
+| A page type with shapes and actions | `definePageType`, `defineShape`, `defineAction`, `defineSetting` | ex2, ex3 |
+| A shape drawn from a picture | `defineArt` | ex2 |
+| Papers, themes, skins | `definePaper`, `defineTheme`, `defineSkin` | ex3 |
+| A connector (a line between shapes) | `defineConnector` | ex4 |
+| Tools, tool sets, permissions | `defineTool`, `defineToolSet`, `definePermission` | ex5 |
+| An extension point answered by other plugins | `import type` of an integration point package | ex6, ex6-spec, ex7 |
+| A presentation, a theme type and its theme | `definePresentation`, `ThemeTypeTable` in `matomezu/catalog`, `defineTheme` | ex8 |
+| Records and actions on them | `defineSubject`, `defineAction` | ex9, ex13 |
+| Plugin state kept in the address | `definePluginState` | ex10 |
+| Enums and values added to other plugins' enums | `defineEnum`, `defineEnumValue` | ex11 |
+| Screens and a screen arrangement | `defineScreen`, `defineScreenArrangement`, `definePluginStateOf` | ex12 |
+| A screen showing records, widgets | `defineScreen`, `defineSubject`, `defineWidget` (in `matomezu/ui`) | ex13 |
+| Changing another plugin's records, follow steps | `defineAction`, `defineSubject` | ex14 |
+| A library appearance and a system folder | `defineLibraryAppearance`, `defineSystemFolder` | ex15 |
+| Sending and receiving matomezu payloads | `defineAction`, `defineSubject` | ex16 |

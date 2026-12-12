@@ -1,4 +1,4 @@
-// タイルのビュー: 中身のフィールド tiles（content.tiles）の札を色の四角で並べる
+// View of a tile: lays out the cards of the content field `tiles` (`content.tiles`) as colored squares
 import type { z } from "matomezu"
 import type { ItemViewProps } from "matomezu/ui"
 import type { TILES } from "./tiles"

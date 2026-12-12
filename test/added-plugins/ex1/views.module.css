@@ -1,4 +1,4 @@
-/* 色はスキンの変数で付ける */
+/* Colors come from skin variables */
 .greeting {
   color: var(--skin-text);
 }
