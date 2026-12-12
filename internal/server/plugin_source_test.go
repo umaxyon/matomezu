@@ -91,7 +91,7 @@ func TestStagesAnNpmPackage(t *testing.T) {
 	if s.ID != "ex2" || s.Origin.Kind != plugin.OriginNpm || s.Origin.Name != "ex2" || s.Origin.Registry != srv.URL+"/" {
 		t.Fatalf("stage = %+v", s)
 	}
-	if err := h.InstallStaged(s.Staged, "ex2", true); err != nil {
+	if err := h.InstallStaged(s.Staged, "ex2"); err != nil {
 		t.Fatal(err)
 	}
 	if s, err = h.StageSource(plugin.Source{Kind: plugin.OriginNpm, Spec: "ex2@^1"}); err != nil || !s.SameOrigin || s.Change != plugin.VersionSame {
@@ -132,7 +132,7 @@ func TestStagesAURL(t *testing.T) {
 	if s.ID != "ex2" || s.Origin.Kind != plugin.OriginURL || s.Origin.URL != srv.URL+"/ex2.zip" {
 		t.Fatalf("stage = %+v", s)
 	}
-	if err := h.InstallStaged(s.Staged, "ex2", true); err != nil {
+	if err := h.InstallStaged(s.Staged, "ex2"); err != nil {
 		t.Fatal(err)
 	}
 	if s, err = h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip"}); err != nil || s.SameOrigin || s.InstalledOrigin == nil {

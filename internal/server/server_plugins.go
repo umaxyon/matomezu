@@ -196,7 +196,7 @@ func (o Options) installStaged(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be {\"staged\", \"id\"}", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.InstallStaged(req.Staged, req.ID, true); err != nil {
+	if err := o.Hub.InstallStaged(req.Staged, req.ID); err != nil {
 		fmt.Fprintf(os.Stderr, "install-plugin %s from the screen: refused: %v\n", req.ID, err)
 		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
 		return
