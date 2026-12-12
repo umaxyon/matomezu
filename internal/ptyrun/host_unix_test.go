@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -559,5 +560,19 @@ func TestOutputScreenBroken(t *testing.T) {
 	h.gate.Keys([]byte("\x7f\x7f"), now.Add(-time.Minute))
 	if got := h.gate.Check("s", now); got != VerdictType {
 		t.Errorf("erased after broken: %v", got)
+	}
+}
+
+// Hello は、run の本体が入れ替わったかを、訊かれたときに見て答える
+func TestHelloTellsTheRunWasReplaced(t *testing.T) {
+	var replaced atomic.Bool
+	_, _, socket := serveHostWith(t, 2*time.Second, Options{Replaced: replaced.Load})
+	ctx := context.Background()
+	if got, err := Hello(ctx, socket); err != nil || got.Replaced {
+		t.Fatalf("hello before the replace: %+v %v", got, err)
+	}
+	replaced.Store(true)
+	if got, err := Hello(ctx, socket); err != nil || !got.Replaced {
+		t.Fatalf("hello after the replace: %+v %v", got, err)
 	}
 }
