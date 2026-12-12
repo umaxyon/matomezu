@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
 	"os"
@@ -14,10 +15,20 @@ import (
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
 type opencodeCmd struct {
-	MCP     opencodeMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`
-	Hook    opencodeHookCmd    `cmd:"" hook:"" help:"The turn hooks of opencode's plugin (the hook's JSON on stdin)."`
-	Watch   opencodeWatchCmd   `cmd:"" help:"Hand each wake notice for the conversations of an opencode server to the conversation (matomezu opencode deliver)."`
-	Deliver deliverOpencodeCmd `cmd:"" help:"Hand a wake notice to an opencode conversation through the opencode background server (opencode/service.json under XDG_STATE_HOME, ~/.local/state when unset), as an input that is not the user's (synthetic) marked as a wake notice: the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the server does not have that conversation, 1 when it failed."`
+	MCP        opencodeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`
+	Hook       opencodeHookCmd       `cmd:"" hook:"" help:"The turn hooks of opencode's plugin (the hook's JSON on stdin)."`
+	Watch      opencodeWatchCmd      `cmd:"" help:"Hand each wake notice for the conversations of an opencode server to the conversation (matomezu opencode deliver)."`
+	Executable opencodeExecutableCmd `cmd:"" help:"Print the path of this matomezu's own program (the plugin asks it once through matomezu.cmd, which Node cannot start without a shell, and then starts the program directly)."`
+	Deliver    deliverOpencodeCmd    `cmd:"" help:"Hand a wake notice to an opencode conversation through the opencode background server (opencode/service.json under XDG_STATE_HOME, ~/.local/state when unset), as an input that is not the user's (synthetic) marked as a wake notice: the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the server does not have that conversation, 1 when it failed."`
+}
+
+// opencodeExecutableCmd は、opencode のプラグインが、npm の Windows の入口 matomezu.cmd を見つけたときに 1 度だけ聞く、本体の実行ファイルの場所
+type opencodeExecutableCmd struct{}
+
+// Run は、この matomezu の実行ファイルの場所を出す（npm の Windows の入口 matomezu.cmd の先にある物）
+func (opencodeExecutableCmd) Run() error {
+	_, err := fmt.Println(selfExecutable())
+	return err
 }
 
 // opencodeMCPCmd は、opencode の MCP。常駐の立て方は opencode のプラグインが渡す（開発の常駐かを、プラグインが見分ける）
@@ -27,7 +38,7 @@ type opencodeMCPCmd struct {
 
 // Run は、opencode の MCP を出す
 func (c opencodeMCPCmd) Run() error {
-	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName}
+	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true}
 	return m.Run()
 }
 
@@ -49,13 +60,15 @@ type opencodeHookCmd struct {
 
 // opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
 type opencodePromptCmd struct {
-	Woken bool `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
+	Woken    bool   `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
+	Replaces string `help:"The session id of the conversation this new conversation replaces (the user left it with /new or /clear in the same TUI): matomezu moves its participant here."`
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
 	hook := stdinHook()
 	hook.Woken = c.Woken
+	hook.Replaces = c.Replaces
 	hook.PartMismatch = call.newerPart()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)

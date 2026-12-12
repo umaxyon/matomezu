@@ -2,6 +2,7 @@
 import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
+import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
 // 起こす知らせの印（clients/opencode/deliver の WakeMetadata と同じ。Go のテストが見張る）
 const WAKE_KEY = "matomezu"
@@ -73,12 +74,63 @@ const processes: Processes = {
 const envOf = (m: Matomezu) => (m.home ? { ...process.env, MATOMEZU_HOME: m.home } : process.env)
 
 // binName は、matomezu の実行ファイルの名前（Windows は .exe が付く）
-const binName = process.platform === "win32" ? "matomezu.exe" : "matomezu"
+const binName = (platform: string) => (platform === "win32" ? "matomezu.exe" : "matomezu")
+
+// Missing は、PATH に matomezu の入口はあるが、動かせる本体が分からないこと: AI に伝える文（tellMissing）
+type Missing = { missing: string }
+
+// PathLook は、PATH から matomezu を探すときに読む物（テストが差し替える）: OS、PATH、動かせるファイルか、
+// npm の Windows の入口 matomezu.cmd に本体の場所を聞く（matomezu opencode executable の答え。聞けなければ空）
+type PathLook = {
+  platform: string
+  path: string
+  executable(path: string): boolean
+  ask(cmd: string): Promise<string>
+}
+
+// askCmd は、npm の Windows の入口 cmd に、本体の実行ファイルの場所を聞く（Node は .cmd をシェル無しで動かせないので、cmd.exe を通す）
+const askCmd = (cmd: string) =>
+  new Promise<string>(resolve => {
+    execFile(
+      "cmd.exe",
+      ["/d", "/s", "/c", `"${cmd}" opencode executable`],
+      { timeout: COMMAND_TIMEOUT, windowsVerbatimArguments: true },
+      (err, stdout) => resolve(err ? "" : String(stdout).trim()),
+    )
+  })
+
+const pathLook: PathLook = { platform: process.platform, path: process.env.PATH ?? "", executable, ask: askCmd }
+
+// 聞いた本体の場所（入口ごと。プロセスの中で 1 度だけ聞き、フォルダごとの setup で聞き直さない）
+const asked = shared<string>("asked")
+
+// missingText は、PATH の入口 cmd から本体の場所を聞けなかったときに AI に伝える文
+const missingText = (cmd: string) =>
+  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then restart opencode.`
+
+// onPath は、PATH の matomezu。Windows で実行ファイルが無く、npm の入口 matomezu.cmd があれば、それに本体の場所を 1 度だけ聞き、以後は本体を直に呼ぶ
+// （聞けなければ Missing）。どれも無ければ undefined
+export const onPath = async (look: PathLook = pathLook): Promise<Matomezu | Missing | undefined> => {
+  const dirs = look.path.split(delimiter).filter(dir => dir !== "")
+  for (const dir of dirs) {
+    if (look.executable(join(dir, binName(look.platform)))) return { bin: join(dir, binName(look.platform)) }
+  }
+  if (look.platform !== "win32") return undefined
+  for (const dir of dirs) {
+    const cmd = join(dir, "matomezu.cmd")
+    if (!look.executable(cmd)) continue
+    const bin = asked().get(cmd) ?? (await look.ask(cmd))
+    if (bin === "" || !look.executable(bin)) return { missing: missingText(cmd) }
+    asked().set(cmd, bin)
+    return { bin }
+  }
+  return undefined
+}
 
 // findMatomezu は、フォルダ directory で呼ぶ matomezu。directory が matomezu のリポジトリ（git の共通のフォルダの隣に開発の常駐 .dev-home がある）なら、
-// その常駐（MATOMEZU_HOME も合わせる）。そうでなければ PATH の matomezu。どちらも無ければ undefined
+// その常駐（MATOMEZU_HOME も合わせる）。そうでなければ PATH の matomezu（onPath）。どちらも無ければ undefined
 export const findMatomezu = (directory: string) =>
-  new Promise<Matomezu | undefined>(resolve => {
+  new Promise<Matomezu | Missing | undefined>(resolve => {
     execFile(
       "git",
       ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -87,15 +139,19 @@ export const findMatomezu = (directory: string) =>
         const common = err ? "" : String(stdout).trim()
         if (common !== "") {
           const home = join(dirname(common), ".dev-home")
-          if (executable(join(home, binName))) return resolve({ bin: join(home, binName), root: dirname(common), home })
+          const bin = join(home, binName(process.platform))
+          if (executable(bin)) return resolve({ bin, root: dirname(common), home })
         }
-        for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-          if (dir !== "" && executable(join(dir, binName))) return resolve({ bin: join(dir, binName) })
-        }
-        resolve(undefined)
+        resolve(onPath())
       },
     )
   })
+
+// tellMissing は、利用者の発言で始まったターン e に、matomezu が動かない訳 m を AI に伝える文として、その会話の文脈の項目に入れる
+export const tellMissing = async (session: SessionApi, m: Missing, e: PromptEvent) => {
+  if (await isChild(session, e.sessionID)) return
+  await session.instructions.entry.put({ sessionID: e.sessionID, key: ENTRY_KEY, value: m.missing })
+}
 
 // startWatch は、matomezu m の watch を（無いか止まっていれば）起こし、使う数を 1 つ増やす。返す関数で 1 つ減らし、0 になったら止める
 export const startWatch = (m: Matomezu, p: Processes = processes) => {
@@ -146,7 +202,7 @@ export type ContextEvent = {
 export type SessionApi = {
   hook(name: "prompt", fn: (e: PromptEvent) => Promise<void>): Promise<unknown>
   hook(name: "context", fn: (e: ContextEvent) => Promise<void>): Promise<unknown>
-  get(input: { sessionID: string }): Promise<{ parentID?: string } | undefined>
+  get(input: { sessionID: string }): Promise<{ parentID?: string; tokens?: { input?: number } } | undefined>
   update(input: { sessionID: string; title: string }): Promise<unknown>
   instructions: {
     entry: {
@@ -182,14 +238,15 @@ const isChild = async (session: SessionApi, sessionID: string) => {
   return child
 }
 
-// Turn は、matomezu に知らせるターンの始まり: 会話・始めた入力・起こす知らせで始まったか
-type Turn = { sessionID: string; prompt: string; woken: boolean }
+// Turn は、matomezu に知らせるターンの始まり: 会話・始めた入力・起こす知らせで始まったか・置き換えた前の会話（replaced.ts）
+type Turn = { sessionID: string; prompt: string; woken: boolean; replaces?: string }
 
 // answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、答えを返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
+  if (turn.replaces) args.push(`--replaces=${turn.replaces}`)
   const answer = readAnswer(await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt })))
   const entry = { sessionID: turn.sessionID, key: ENTRY_KEY }
   // 文脈の項目は会話に残るので、足す文が無いターンには消し、前のターンの文を見せ続けない
@@ -207,14 +264,44 @@ const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn
 
 const marked = (metadata: Record<string, unknown> | undefined) => metadata?.[WAKE_KEY] === WAKE_VALUE
 
-// talked は、利用者の発言で始まったターン e（prompt のフック）を matomezu m に知らせ、答えを会話に当てる
-export const talked = async (session: SessionApi, m: Matomezu, say: Say, e: PromptEvent, p: Processes = processes) => {
+// replaced は、サーバーのプロセスに 1 つの、TUI が離れた会話の控え（replaced.ts）
+const replacedTable = shared<Replaced>("replaced")
+export const replaced = () => {
+  const table = replacedTable()
+  const r = table.get("") ?? newReplaced()
+  table.set("", r)
+  return r
+}
+
+// replacesOfNew は、会話 sessionID が、まだモデルを呼んでいない（最初のターンの）会話なら、それが置き換えた前の会話（replaced.ts。無ければ undefined）。
+// 既にある会話へ切り替えただけなら、置き換えではない
+const replacesOfNew = async (session: SessionApi, r: Replaced, sessionID: string) => {
+  if (!r.arrivals.has(sessionID) && r.left.size === 0) return undefined
+  const info = await session.get({ sessionID }).catch(() => undefined)
+  if (info === undefined || (info.tokens?.input ?? 0) > 0) {
+    r.arrivals.delete(sessionID)
+    return undefined
+  }
+  return replacesOf(r, sessionID)
+}
+
+// talked は、利用者の発言で始まったターン e（prompt のフック）を matomezu m に知らせ、答えを会話に当てる。
+// 新しい会話の最初のターンなら、TUI がそれに置き換えた前の会話を添える（matomezu が参加者を移す）
+export const talked = async (
+  session: SessionApi,
+  m: Matomezu,
+  say: Say,
+  e: PromptEvent,
+  p: Processes = processes,
+  r: Replaced = replaced(),
+) => {
   if (await isChild(session, e.sessionID)) return
+  const replaces = await replacesOfNew(session, r, e.sessionID)
   await answerTurn(
     session,
     m,
     say,
-    { sessionID: e.sessionID, prompt: e.prompt?.text ?? "", woken: marked(e.metadata) },
+    { sessionID: e.sessionID, prompt: e.prompt?.text ?? "", woken: marked(e.metadata), replaces },
     p,
   )
 }

@@ -14,7 +14,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 
 | 確認項目 | Claude Code | Codex | opencode | Antigravity |
 |---|---|---|---|---|
-| 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
+| 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で（v2.3.0 は MCP の道具を execute にまとめ、モデルはコードの中から呼ぶ。そのフォルダの最初のターンから呼べる。M-0087）。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
 | 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
@@ -26,6 +26,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | リフレッシュリクエストで会話のクリアをして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refresh=clear,compact。古い常駐のため --refreshable も）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。やり方を名乗らない。matomezu run にも対応しない | 部品なし |
 | リフレッシュリクエストで会話のコンパクトをする | 作った。未確認（M-0614）。mod が turn.complete で $.session.compact。DISABLE_COMPACT なら compact を名乗らない | 作った。未確認（M-0614。matomezu run の中だけ）。run が /compact を打ち、PostCompact まで（上限 5 分）ほかの文を打たない | できない | 部品なし |
 | 会話のコンパクトのあと、参加を伝える文を渡し直す（頼んだ物も自動の物も） | 作った。未確認（M-0614）。SessionStart（source compact）のフック hook model が /api/ai/compacted を呼び、additionalContext で渡す。要約のすぐあとに来る | 作った。未確認（M-0614）。SessionStart（source compact）は要約のあと最初に打った文で来る。PostCompact の hook context-use が済んだと知らせる | できない | 部品なし |
+| 利用者が始めた新しい会話へ参加を継ぐ | できる。/clear は同じプロセスの新しいセッション id として、フックの host で移す（rebindByHost）。Desktop の /clear は同じチャットスレッドで移す（rebindByThread） | 未確認（M-0087 では見ていない） | 作った。常駐の側は未確認（M-0087）。/new・/clear は前の会話を残して次の発言で新しい会話を作る（v2.3.0）。TUI のプラグインが離れた会話と開いた会話を RPC で渡し、最初のターンの hook prompt --replaces で移す（rebindReplaced）。--replaces が添わる所までは v2.3.0 の TUI で確かめた。MCP は呼び出しを運んだ会話を X-Matomezu-Call-Session で添え、移したあとは新しい会話だけが参加者として通る。TUI を開き直したときは継がない（M-0645） | 部品なし |
 | 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 部品なし |
 
 - Antigravity: リポジトリに部品が無い。対応するときは clients/ に部品を足し、この列を埋める

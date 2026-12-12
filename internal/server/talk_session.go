@@ -6,9 +6,10 @@ package server
 //
 // host があれば、会話の記録に link が無くても、同じ AI のプログラムのプロセス id で参加者を新しいセッションに結び直せる。
 //
-//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "joinedMax"}
+//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax"}
 //	  joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。無ければ上限なし。joinedTextHeld）
 //	  chatThread は、この会話を動かすチャットスレッドの id（分かる AI だけ。どちらの形でも、結ばれた参加者に覚える。NoteChatThread）
+//	  replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（分かる AI だけ。CarrySession）
 //	  candidates が無い: ターンが始まった。先に参加者をこのセッションへ移し（CarrySession）、
 //	  woken でなければ利用者トリガートークのときに行うアクションを行い、{"welcomes", "unbound", "forAi", "workTitle"} を返す（workTitle は作業名。WorkTitle）
 //	  （forAi は、前の会話から移した参加者を伝える文（carriedText）と、prompt が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）のときの wokenText）
@@ -318,6 +319,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Prompt     string   `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
+		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。分からなければ空。rebindReplaced）
+		Replaces string `json:"replaces"`
 		// RefreshModes は、AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（その部品が受けて、会話のクリアか会話のコンパクトをする。refresh.go）。
 		// Refreshable は、それを名乗らない古い部品が、会話のクリアができると名乗った印
 		RefreshModes []string `json:"refreshModes"`
@@ -337,7 +340,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	lent := false
 	if len(req.Candidates) == 0 {
-		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread); err != nil {
+		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread, req.Replaces); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
