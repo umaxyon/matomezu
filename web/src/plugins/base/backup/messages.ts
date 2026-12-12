@@ -2,7 +2,11 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const BACKUP_MESSAGES = defineMessages({
-  Backups: { en: "Backups", ja: "バックアップ" },
+  Database: { en: "Database", ja: "データベース" },
+  "See database.json. SQLite and PostgreSQL can be used": {
+    en: "See database.json. SQLite and PostgreSQL can be used",
+    ja: "database.json 参照。sqlite と postgres が指定可能",
+  },
   "Take backups": { en: "Take backups", ja: "バックアップを取る" },
   Folder: { en: "Folder", ja: "置き場" },
   "Use the default folder": { en: "Use the default folder", ja: "既定の置き場に" },

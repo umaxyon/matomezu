@@ -25,6 +25,7 @@ func TestBoldLinesEscapeTheMarks(t *testing.T) {
 // 空白だけの物はブロックにしない。ブロックを持つ箱・箱でない物の caption は変えない。
 // 本文だけで子も縦の位置も無い箱は縦の位置を上にする。ブロックの id はページで重ならない。変えた行だけ版を 1 上げる
 func TestBoxesBecomeBlocks(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 50,
 		`INSERT INTO pages VALUES
@@ -39,7 +40,7 @@ func TestBoxesBecomeBlocks(t *testing.T) {
 			`{"id":"l","x":800,"y":2,"item":"@matomezu/list:shape-list","props":{"caption":"リスト"}}],"title":"1"}', 3, 'x'),
 			('p2', '{"id":"p2","items":[{"id":"l","item":"@matomezu/list:shape-list","props":{"caption":"L"}}]}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var body string
 	var version int
 	if err := db.QueryRow(`SELECT body, version FROM pages WHERE id = 'p1'`).Scan(&body, &version); err != nil {

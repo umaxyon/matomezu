@@ -1,4 +1,4 @@
-// 設定カテゴリ「バックアップ」: 一番上に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
+// 設定カテゴリ「データベース」: 一番上に使っている データベースの接続文字列（見せるだけ。パスワードは伏せた物。「？」で書く所の案内）。その下に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
 // その下に、取る時の説明・残す数・［今すぐ取る］と、今の置き場のバックアップの一覧（取った時刻・きっかけ・大きさ・［リストア］）。
 // ［リストア］は確かめのダイアログを経て、常駐に一覧の中の名前で頼む（常駐は止まって立ち直り、窓はリストアされたと出す）。
 // 頼んだあとは、立ち直った常駐に一覧を聞き直し、入れ替えられずに立ち直ったなら（restoreFailed）できなかったと出す。
@@ -13,7 +13,7 @@ import { kit } from "../kit"
 import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
-import styles from "./BackupCategory.module.css"
+import styles from "./DatabaseCategory.module.css"
 import { BACKUPS_LOADING, BACKUPS_UNAVAILABLE, useBackups } from "./hooks"
 
 // 取った時刻の見せ方（この窓の時刻で 2026-12-11 09:00）
@@ -36,7 +36,7 @@ type Pending = "idle" | "working" | "failed"
 // リストアを頼んだあと、一覧を聞き直す間
 const RESTORE_POLL_MS = 2000
 
-export function BackupCategory() {
+export function DatabaseCategory() {
   const backups = useBackups()
   if (backups.list === BACKUPS_LOADING || backups.list === BACKUPS_UNAVAILABLE) return null
   const { list, ...asks } = backups
@@ -111,6 +111,9 @@ function Backups({
     })[kind] ?? kind
   return (
     <div>
+      <SettingLine label={t("Database")} help={t("See database.json. SQLite and PostgreSQL can be used")}>
+        <code className={styles.database}>{list.database}</code>
+      </SettingLine>
       <SettingLine label={t("Take backups")}>
         <Switch
           label={t("Take backups")}

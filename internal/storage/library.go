@@ -2,11 +2,9 @@ package storage
 
 import (
 	"crypto/rand"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // 書庫: フォルダの行は、書庫ホーム（folderRole が "home"）・ゴミ箱（"trash"）・読めない物のフォルダ（"unreadable"）・フォルダ（"folder"）・ブック・バインダ（"binder"）のどれか。
@@ -125,29 +123,10 @@ type trashRef struct {
 // RefOf は、id だけのエントリ（kind は "page"・"binder"・"book"・"folder"）
 func RefOf(kind, id string) json.RawMessage { return refOf(kind, id) }
 
-// roleSQL は、表 folders の行の役を読む SQL の式（本文が読めない行は NULL。json_extract は読めない本文で誤りになるので、先に確かめる）
-const roleSQL = `CASE WHEN json_valid(body) THEN json_extract(body, '$.folderRole') END`
-
-// notBookSQL は、ブックでないフォルダの行の id（一番上のフォルダ・フォルダ・バインダ。IsBookRole の逆）を選ぶ SQL
-var notBookSQL = `SELECT id FROM folders WHERE ` + roleSQL + ` IN (` + notBookRolesSQL() + `)`
-
-// notBookRolesSQL は、ブックでない役（一番上の役・フォルダ・バインダ）を SQL の文字の並びにした物
-func notBookRolesSQL() string {
-	roles := []string{RoleFolder, RoleBinder}
-	for _, t := range topFolders {
-		roles = append(roles, t.role)
-	}
-	quoted := make([]string, len(roles))
-	for i, r := range roles {
-		quoted[i] = "'" + r + "'"
-	}
-	return strings.Join(quoted, ", ")
-}
-
 // placeBooksInLibrary は、書庫ホームを作り、どのフォルダにも入っていないフォルダ（ブック。読めない物も）が在れば、
 // 書庫ホームの中のフォルダ「旧ブック」（作った uuid）を作って、それらを id の順に入れる（entries も）。1 つも無ければ「旧ブック」は作らない。
 // ブック・バインダ・ページの行は書き換えない
-func placeBooksInLibrary(tx *sql.Tx) error {
+func placeBooksInLibrary(tx *txn) error {
 	rows, err := tx.Query(`SELECT id FROM folders WHERE id != ? AND id NOT IN (SELECT id FROM entries) ORDER BY id`, HomeID)
 	if err != nil {
 		return err

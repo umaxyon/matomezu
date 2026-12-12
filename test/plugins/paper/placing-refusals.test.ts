@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
 import type { ItemPage } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
+import { itemNotAllowedText } from "../../../web/src/plugins/base"
 import { type PasteArgs, pasted } from "../../../web/src/plugins/paper/placing/clip"
 import { placedOrDeclined } from "../../../web/src/plugins/paper/placing/place-target"
 import { NEST_BOX } from "../../boxes"
@@ -77,7 +78,7 @@ test("貼る: 写しの形が使えないわけを、その形を名指して断
     "shape a has no item: give the item's data as read_book gives it",
   )
   expect(pasteRefusal(store, { shapes: [{ ...boxData("a"), item: NOT_ON_DRAWING }] })).toBe(
-    `page type @matomezu/drawing:drawing does not allow item ${NOT_ON_DRAWING} (shape a)`,
+    `shape a: ${itemNotAllowedText("@matomezu/drawing:drawing", NOT_ON_DRAWING)}`,
   )
   expect(pasteRefusal(store, { shapes: [boxData("a", { w: 10 })] })).toBe(
     `shape a: w 10 is under the smallest width of ${BOX}, 64`,
@@ -97,7 +98,7 @@ test("貼る: 子の形が使えなければ、その子を名指して断る", 
     `shape b: w 10 is under the smallest width of ${BOX}, 64`,
   )
   expect(pasteRefusal(store, { shapes: [{ ...nest, shapes: [{ ...boxData("b"), item: NOT_ON_DRAWING }] }] })).toBe(
-    `page type @matomezu/drawing:drawing does not allow item ${NOT_ON_DRAWING} (shape b)`,
+    `shape b: ${itemNotAllowedText("@matomezu/drawing:drawing", NOT_ON_DRAWING)}`,
   )
 })
 
@@ -162,4 +163,13 @@ test("item-move: 無い形と、ほかと違う所にある形を、それぞれ
     `${inner} is not in the same place as ${box}: move together only shapes of the page, or children of the same shape`,
   )
   expect(move([box], { x: -5000, y: 0 })).toBe("they do not fit on the paper there")
+})
+
+test("置けないアイテムの断りは、そのアイテムとページのタイプを名指し、置けるアイテムを actions のページのタイプの全文で読むよう指す", () => {
+  expect(itemNotAllowedText("@matomezu/drawing:drawing", "@matomezu/box:shape-box")).toBe(
+    'page type @matomezu/drawing:drawing does not allow item @matomezu/box:shape-box (the items it allows are items of the page type: actions ids ["@matomezu/drawing:drawing"])',
+  )
+  expect(itemNotAllowedText("@matomezu/slide-page:slide", "@matomezu/box:shape-box", "slide")).toBe(
+    'page type @matomezu/slide-page:slide does not allow @matomezu/box:shape-box on its slide (the items it allows there are slide.items of the page type: actions ids ["@matomezu/slide-page:slide"])',
+  )
 })
