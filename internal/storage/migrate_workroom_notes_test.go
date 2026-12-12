@@ -9,6 +9,7 @@ import (
 // ワークルーム自身のワーカーブックの先頭に、無いノートのページだけを利用者の言語の名前で足す。ブックが無いワークルームには、ノートのページだけのブックを作る。
 // 在るノートのページ・チケットのブックは変えない
 func TestWorkroomNotesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	yard := "library-backyard-@matomezu/base:tickets-history"
 	beforeMigration(t, path, 62,

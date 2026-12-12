@@ -90,6 +90,7 @@ func tableRows(t *testing.T, s Storage) map[string][]string {
 
 // 写した先は、写す表も種類の表も、元と同じ行を持つ（版・時刻もそのまま）。写す表の全部に行があることも確かめる
 func TestCopyKeepsEveryRow(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	src := filled(t, filepath.Join(dir, "src.db"))
 	dst := open(t, filepath.Join(dir, "dst.db"))
@@ -120,6 +121,7 @@ func TestCopyKeepsEveryRow(t *testing.T) {
 
 // 写す先にあったデータは残らない（種類の表も、探す文字も）
 func TestCopyReplacesWhatWasThere(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	src := open(t, filepath.Join(dir, "src.db"))
 	dst := filled(t, filepath.Join(dir, "dst.db"))

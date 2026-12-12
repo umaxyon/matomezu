@@ -8,6 +8,7 @@ import (
 // 無いワークルームをチケットの担当から、無いストーリーをチケットから外し、無いワークルームのカレントワークを消し、
 // 無いワークルームを指す管理者の印を後任待ちにする。在る物・none・ほかの種類は変えない。種類の表と records の行の両方を見る
 func TestGoneTargetsAreDropped(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 71,
@@ -45,6 +46,7 @@ func TestGoneTargetsAreDropped(t *testing.T) {
 
 // 利用者が選んだ none と、在るワークルームを指す管理者の印は変えない
 func TestAdminMarkKeptWhenThere(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	for _, w := range []string{"none", "w1", "successor"} {
 		path := filepath.Join(t.TempDir(), "data.db")

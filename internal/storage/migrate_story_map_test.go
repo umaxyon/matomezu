@@ -10,6 +10,7 @@ import (
 // もう値のある物とほかの種類は変えない。種類の表と、伝えられる前の records の行の両方を直す
 // （あとの addStoryPrompt が、どのストーリーにも空の prompt を足す）
 func TestStoryMapPlacesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 56,
@@ -47,6 +48,7 @@ func TestStoryMapPlacesAreAdded(t *testing.T) {
 
 // 13 本目は 2 行目の左端（格子の列の数は 12）
 func TestStoryMapPlacesWrapRows(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	stmts := []string{

@@ -92,6 +92,7 @@ func TestEmptyStorageGetsOnlyTheLibraryHomeTheTrashAndTheUnreadableFolder(t *tes
 // どのフォルダにも入っていないフォルダ（ブック。読めない物も）は、書庫ホームの中のフォルダ「旧ブック」に id の順で入る。
 // ブック・バインダ・ページの行は、本文も版も書いた時刻も変わらない
 func TestBooksMoveIntoTheOldBooksFolder(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeLibrary(t, path,
 		`INSERT INTO folders (id, body, version, updated_at) VALUES
@@ -169,6 +170,7 @@ func rawStrings(list []json.RawMessage) []string {
 
 // ブックの触れた時刻は、書庫ホームやフォルダの下に入っていても、入っていないときと同じ。書庫ホームとフォルダの時刻は返さない
 func TestTouchedOfBooksInFolders(t *testing.T) {
+	sqliteOnly(t)
 	put := func(s Storage, placed bool) {
 		t.Helper()
 		batch := Batch{
@@ -222,6 +224,7 @@ func TestTouchedOfBooksInFolders(t *testing.T) {
 
 // 読めない物のフォルダの移し替えは、行が無ければ空の行を作り、在れば触らない。同じ id がほかの役の行なら止める
 func TestUnreadableFolderIsAddedOnce(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	s := open(t, path)
 	db := s.(*sqlStorage).db.DB

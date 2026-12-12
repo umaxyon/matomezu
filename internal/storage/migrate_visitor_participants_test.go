@@ -7,6 +7,7 @@ import (
 
 // ビジターの参加者（state が visitor）と、ビジターとして頼んだ要求中の参加者（as が visitor）を消し、ほかの参加者は残す
 func TestDropVisitorParticipants(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 52,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/base:participant', '[]')`,

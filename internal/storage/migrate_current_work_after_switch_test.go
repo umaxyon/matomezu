@@ -7,6 +7,7 @@ import (
 
 // チケットを指すカレントワークで afterSwitch の無い物に "start" を足す。none の物・もう値のある物は変えない
 func TestCurrentWorkAfterSwitchIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 53,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:current-work', '[]')`,

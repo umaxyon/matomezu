@@ -8,6 +8,7 @@ import (
 // 送り手を持つ郵便に、その参加者が入っているワークルームの id を足す。入っていない参加者の送り手は外す。
 // もう値のある物・送り手の無い物は変えない
 func TestMailSenderWorkroomIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 51,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:mail', '[]')`,

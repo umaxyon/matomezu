@@ -8,6 +8,7 @@ import (
 // 規模を持たないチケットは none に、cardShows に volume を持たないプロジェクトは true にし、もう値のある物とほかの種類は変えない。
 // 種類の表と、伝えられる前の records の行の両方を直す（あとの移し替えも流れるので、プロジェクトには laneShows も付く）
 func TestTicketVolumeIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 29,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/taskboard:ticket', '[]'), (2, '@matomezu/taskboard:project', '[]')`,

@@ -8,6 +8,7 @@ import (
 // ストーリーの prompt を外し、ほかの種類は変えない。種類の表と、伝えられる前の records の行の両方を直す
 // （あとの addStoryPrompt が空の prompt を戻すので、書いてあった prompt が空になる）
 func TestStoryPromptIsDropped(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 57,
@@ -36,6 +37,7 @@ func TestStoryPromptIsDropped(t *testing.T) {
 
 // ストーリーに prompt を空で戻し、持っている物とほかの種類は変えない
 func TestStoryPromptIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 69,

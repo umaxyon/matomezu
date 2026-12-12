@@ -10,6 +10,7 @@ import (
 // バインダに無いページの答えは後ろに名前を空にして。ほかの状態のシートは変えない。
 // 控えは、あとの移し替え（migrate_receipt_pages.go）で binder を外しページの写しを持つ
 func TestSubmittedSheetsBecomeReceipts(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 63,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,

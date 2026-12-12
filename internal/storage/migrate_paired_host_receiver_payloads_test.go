@@ -8,6 +8,7 @@ import (
 // receiverPayloads を持たないペアリングしたホストは not-accepted にし、もう値のある物とほかの種類は変えない。
 // 種類の表と、伝えられる前の records の行の両方を直す
 func TestPairedHostReceiverPayloadsIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 46,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/network:paired-host', '[]')`,

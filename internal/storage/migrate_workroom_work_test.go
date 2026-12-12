@@ -8,6 +8,7 @@ import (
 // 今の作業の写し work の無いワークルームに、カレントワークのチケットを書く。担当でない・作業中の印の無いレーンにある（印を外した・完了した）・無いチケットと、
 // もう写しのあるワークルームには書かない
 func TestWorkroomWorksAreFilled(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 45,
 		`INSERT INTO records VALUES

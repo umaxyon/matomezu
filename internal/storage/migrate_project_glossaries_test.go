@@ -10,6 +10,7 @@ import (
 // プロジェクト情報のブックのうち、用語集のページ（隠しページも、バインダの中も数える）の無い物にだけ、隠しページで 1 枚を、
 // プロジェクトの管理者ノートのすぐ後ろ（無ければ先頭）に足し、ブックの版を上げる
 func TestProjectGlossariesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	info := "library-backyard-" + projectInfoYard
 	book := func(id string) string {
