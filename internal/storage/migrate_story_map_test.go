@@ -22,7 +22,7 @@ func TestStoryMapPlacesAreAdded(t *testing.T) {
 			('b1', '{"id":"b1","project":"q","number":1}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 'c1', '{"id":"c1","project":"r","number":1}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {
@@ -57,7 +57,7 @@ func TestStoryMapPlacesWrapRows(t *testing.T) {
 		stmts = append(stmts, `INSERT INTO rec_2 VALUES ('s`+strconv.Itoa(i)+`', '{"id":"s`+strconv.Itoa(i)+`","project":"p","number":`+strconv.Itoa(i)+`}', 1, 'x')`)
 	}
 	beforeMigration(t, path, 56, stmts...)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var b string
 	if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = 's13'`).Scan(&b); err != nil {
 		t.Fatal(err)

@@ -15,7 +15,7 @@ func TestNoteRemoveOnReadIsAdded(t *testing.T) {
 		`INSERT INTO record_annotations (subject, id, body, updated_at) VALUES
 			('@matomezu/taskboard:ticket', 't1', '[{"id":"n3","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"y"}}]', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM page_annotations WHERE page = 'p1'`: `[{"id":"n1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"w","text":"x","bubble":true,"addedAt":"t","removeOnRead":false}},{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"w","addedAt":"t"}}]`,
 		`SELECT body FROM page_annotations WHERE page = 'p2'`: `[{"id":"n2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"removeOnRead":true}}]`,

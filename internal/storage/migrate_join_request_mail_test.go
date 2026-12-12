@@ -16,7 +16,7 @@ func TestJoinRequestMailIsDropped(t *testing.T) {
 			('@matomezu/base:mail', 'm4', '{"id":"m4","mail":"@matomezu/base:letter"}', 1, 'x'),
 			('other', 'o1', '{"id":"o1","mail":"@matomezu/base:join-request"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	ids := func(q string) []string {
 		rows, err := db.Query(q)
 		if err != nil {

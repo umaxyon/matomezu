@@ -18,7 +18,7 @@ func TestCreateRowsAreAdded(t *testing.T) {
 			('@matomezu/taskboard:ticket', 't2', '{"id":"t2","createdAt":"2026-11-02T00:00:00.000Z","createdBy":{"kind":"user"}}', 1, 'x'),
 			('@matomezu/taskboard:ticket', 't3', '{"id":"t3"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var n int
 	if err := db.QueryRow(`SELECT count(*) FROM rec_2`).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("rows = %d %v", n, err)

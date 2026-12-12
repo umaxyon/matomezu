@@ -15,7 +15,7 @@ func TestPairedHostLastConnectedIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('h1', '{"id":"h1","pairedAt":"2026-11-01T00:00:00.000Z"}', 1, 'x'), ('h2', '{"id":"h2","lastConnectedAt":"2026-11-20T00:00:00.000Z","pairedAt":"2026-11-01T00:00:00.000Z"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/network:paired-host', 'h3', '{"id":"h3","pairedAt":"2026-11-02T00:00:00.000Z"}', 1, 'x'), ('other', 'o1', '{"id":"o1","pairedAt":"x"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

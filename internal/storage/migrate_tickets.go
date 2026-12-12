@@ -75,5 +75,5 @@ func ticketsToOneList(tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	return txPutTickets(tx, body)
+	return txPutTickets(&txn{tx, false}, body)
 }

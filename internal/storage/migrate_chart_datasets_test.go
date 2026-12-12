@@ -38,7 +38,7 @@ func chartsTestDB(t *testing.T, home string, extra ...string) string {
 // 名前はキャプション（空ならデータセット）で、重なれば番号を付ける。チャートは表を外して props.dataset で指す（並び・箱の子・slide のどれも）
 func TestChartsMoveToDatasets(t *testing.T) {
 	path := chartsTestDB(t, `[{"kind":"folder","id":"docs"},{"kind":"folder","id":"imgs"},{"kind":"page","id":"p1"}]`)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var homeBody string
 	if err := db.QueryRow(`SELECT body FROM folders WHERE id = ?`, HomeID).Scan(&homeBody); err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestChartsMoveIntoExistingDatasets(t *testing.T) {
 		`INSERT INTO pages (id, body, version, updated_at) VALUES ('d0', '{"kind":"page","id":"d0","type":"`+datasetType+`","title":"売上"}', 1, 'x')`,
 		`INSERT INTO entries (id, folder) VALUES ('ds', '`+HomeID+`'), ('d0', 'ds')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var body string
 	var version int
 	if err := db.QueryRow(`SELECT body, version FROM folders WHERE id = 'ds'`).Scan(&body, &version); err != nil {

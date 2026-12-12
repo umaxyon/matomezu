@@ -16,7 +16,7 @@ func TestStoryPrefixIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('p1', '{"id":"p1","prefix":"M-"}', 1, 'x'), ('p2', '{"id":"p2","prefix":"T-","storyPrefix":"Q"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:project', 'p3', '{"id":"p3","prefix":"X"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {
@@ -46,7 +46,7 @@ func TestStoryPrefixAvoidsTicketPrefixes(t *testing.T) {
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_2 VALUES ('p1', '{"id":"p1","prefix":"s"}', 1, 'x'), ('p2', '{"id":"p2","prefix":"A"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var b string
 	if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = 'p1'`).Scan(&b); err != nil {
 		t.Fatal(err)

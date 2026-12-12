@@ -27,7 +27,7 @@ func TestCurrentWorksAreFilled(t *testing.T) {
 			('@matomezu/base:workroom', 'a', '{"id":"a"}', 1, 'x'), ('@matomezu/base:workroom', 'b', '{"id":"b"}', 1, 'x'),
 			('@matomezu/base:workroom', 'e', '{"id":"e"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	rows, err := db.Query(`SELECT id, body FROM records WHERE subject = '@matomezu/taskboard:current-work' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)

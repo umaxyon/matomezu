@@ -15,7 +15,7 @@ func TestPairedHostNamesAreRenamed(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('h1', '{"id":"h1","nameAtPairing":"desk","userNameAtPairing":"taro"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/network:paired-host', 'h2', '{"id":"h2","nameAtPairing":"lap","userNameAtPairing":""}', 1, 'x'), ('other', 'o1', '{"id":"o1","nameAtPairing":"x"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

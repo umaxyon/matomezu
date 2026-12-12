@@ -21,7 +21,7 @@ func TestGoneTargetsAreDropped(t *testing.T) {
 		`INSERT INTO rec_4 VALUES ('w1', '{"id":"w1","ticket":"t1"}', 1, 'x'), ('gone', '{"id":"gone","ticket":"t1"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:current-work', 'gone2', '{"id":"gone2"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"gone","by":"user"}', 1, 'x'), ('other', 'gone', '{"id":"gone"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 't1'`:                                                           `{"assignees":["w1","w2"],"id":"t1","story":"s1"}`,
 		`SELECT body FROM rec_2 WHERE id = 't2'`:                                                           `{"assignees":["w1"],"id":"t2","locked":true}`,
@@ -51,7 +51,7 @@ func TestAdminMarkKeptWhenThere(t *testing.T) {
 		beforeMigration(t, path, 71,
 			`INSERT INTO records VALUES ('@matomezu/base:workroom', 'w1', '{"id":"w1"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"`+w+`"}', 1, 'x')`,
 		)
-		db := open(t, path).(*sqliteStorage).db
+		db := open(t, path).(*sqlStorage).db.DB
 		var got string
 		if err := db.QueryRow(`SELECT body FROM records WHERE subject = '@matomezu/base:admin-mark'`).Scan(&got); err != nil {
 			t.Fatal(err)

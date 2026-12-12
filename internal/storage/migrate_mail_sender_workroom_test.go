@@ -22,7 +22,7 @@ func TestMailSenderWorkroomIsAdded(t *testing.T) {
 			('@matomezu/base:participant', 'p2', '{"id":"p2","state":"visitor"}', 1, 'x'),
 			('@matomezu/base:mail', 'm5', '{"id":"m5","sender":{"participant":"p1"}}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

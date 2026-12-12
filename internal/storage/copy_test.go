@@ -55,12 +55,12 @@ func filled(t *testing.T, path string) Storage {
 // tableRows は、写す表と種類の表の、行の全部（表 → 並べた行の文字）
 func tableRows(t *testing.T, s Storage) map[string][]string {
 	t.Helper()
-	db := s.(*sqliteStorage).db
+	db := s.(*sqlStorage).db.DB
 	names, err := copiedTables(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range s.(*sqliteStorage).kinds {
+	for _, k := range s.(*sqlStorage).kinds {
 		names = append(names, k.table)
 	}
 	names = append(names, "kinds")
@@ -97,7 +97,7 @@ func TestCopyKeepsEveryRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, got := tableRows(t, src), tableRows(t, dst)
-	tables, _ := copiedTables(src.(*sqliteStorage).db)
+	tables, _ := copiedTables(src.(*sqlStorage).db)
 	for _, n := range tables {
 		if len(want[n]) == 0 {
 			t.Errorf("the filled storage has no rows in %s: fill it so that the copy of it is checked", n)
@@ -135,8 +135,8 @@ func TestCopyReplacesWhatWasThere(t *testing.T) {
 			t.Errorf("%s:\n got %v\nwant %v", n, rows, want[n])
 		}
 	}
-	if len(dst.(*sqliteStorage).kinds) != 0 {
-		t.Fatalf("kinds left: %+v", dst.(*sqliteStorage).kinds)
+	if len(dst.(*sqlStorage).kinds) != 0 {
+		t.Fatalf("kinds left: %+v", dst.(*sqlStorage).kinds)
 	}
 	res, err := dst.Search(SearchQuery{Terms: []string{"チケット"}, Limit: 10})
 	if err != nil || len(res.Hits) != 0 {

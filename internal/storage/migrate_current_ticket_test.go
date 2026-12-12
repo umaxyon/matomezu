@@ -16,7 +16,7 @@ func TestCurrentTicketsAreDropped(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('o1', '{}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:current-ticket', 'w2', '{}', 1, 'x'), ('kept', 'k1', '{}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	count := func(q string) int {
 		var n int
 		if err := db.QueryRow(q).Scan(&n); err != nil {

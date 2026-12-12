@@ -33,7 +33,7 @@ func columnType(t string) string {
 }
 
 // loadKinds は、種類の表の一覧を読む（開いたときと、SetKinds のあと）
-func (s *sqliteStorage) loadKinds() error {
+func (s *sqlStorage) loadKinds() error {
 	rows, err := s.db.Query(`SELECT n, subject, spec FROM kinds`)
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func (s *sqliteStorage) loadKinds() error {
 }
 
 // createKind は、種類の表 table を作る（索引キーの列と、列ごとの索引も）
-func createKind(tx *sql.Tx, table string, keys []KeySpec) error {
+func createKind(tx *txn, table string, keys []KeySpec) error {
 	cols := ""
 	for i, k := range keys {
 		cols += fmt.Sprintf(", k%d %s", i, columnType(k.Type))
@@ -73,7 +73,7 @@ func createKind(tx *sql.Tx, table string, keys []KeySpec) error {
 	return nil
 }
 
-func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
+func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -167,7 +167,7 @@ func keyArgs(k kind, values map[string]any) []any {
 	return out
 }
 
-func (s *sqliteStorage) FillKeys(subject string, keys map[string]map[string]any) error {
+func (s *sqlStorage) FillKeys(subject string, keys map[string]map[string]any) error {
 	k, ok := s.kinds[subject]
 	if !ok || len(k.keys) == 0 {
 		return nil
@@ -198,7 +198,7 @@ func (s *sqliteStorage) FillKeys(subject string, keys map[string]map[string]any)
 	return tx.Commit()
 }
 
-func (s *sqliteStorage) Record(subject, id string) (*Record, error) {
+func (s *sqlStorage) Record(subject, id string) (*Record, error) {
 	r := Record{Subject: subject, ID: id}
 	var body string
 	var err error
@@ -217,7 +217,7 @@ func (s *sqliteStorage) Record(subject, id string) (*Record, error) {
 	return &r, nil
 }
 
-func (s *sqliteStorage) Find(subject string, q Query) ([]Found, error) {
+func (s *sqlStorage) Find(subject string, q Query) ([]Found, error) {
 	k, ok := s.kinds[subject]
 	if !ok {
 		// 伝えられたことの無い種類は索引キーを持たない

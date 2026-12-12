@@ -19,7 +19,7 @@ func TestMailSenderBirdIsDropped(t *testing.T) {
 		`INSERT INTO records VALUES
 			('@matomezu/base:mail', 'm5', '{"id":"m5","sender":{"bird":"inko","participant":"p1","workroom":"w1"}}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

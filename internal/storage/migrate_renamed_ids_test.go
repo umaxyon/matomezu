@@ -17,7 +17,7 @@ func TestRenamedIDsAreRewritten(t *testing.T) {
 		`INSERT INTO folders VALUES ('f1', '{"pageType":"@matomezu/slide-book:slide","title":"スライド"}', 2, 'x')`,
 		`INSERT INTO settings VALUES ('u', '{"keys":{"@matomezu/dir:entry-rename":["F2"]},"bound":"@matomezu/dir:entry-rename"}', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	row := func(q, id string) (string, int) {
 		var body string
 		var version int

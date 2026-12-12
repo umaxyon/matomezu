@@ -56,7 +56,7 @@ type SearchResult struct {
 }
 
 // txPutSearchText は、探す文字 1 件を置き換える（rowid は同じ種類・参照先で変えない。消すか、題も本文も空なら消す）
-func txPutSearchText(tx *sql.Tx, t SearchText) error {
+func txPutSearchText(tx *txn, t SearchText) error {
 	var rowid int64
 	err := tx.QueryRow(`SELECT rowid FROM search_docs WHERE kind = ? AND ref = ?`, t.Kind, t.Ref).Scan(&rowid)
 	have := err == nil
@@ -88,7 +88,7 @@ func txPutSearchText(tx *sql.Tx, t SearchText) error {
 	return err
 }
 
-func (s *sqliteStorage) SyncSearch(keep []string, texts []SearchText) error {
+func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -175,7 +175,7 @@ type searchRow struct {
 }
 
 // kindFilterSQL は、探す種類の絞りを、search_docs（別名 d）への条件にする（絞りが無ければ空）
-func (s *sqliteStorage) kindFilterSQL(filters []KindFilter) (string, []any, error) {
+func (s *sqlStorage) kindFilterSQL(filters []KindFilter) (string, []any, error) {
 	if len(filters) == 0 {
 		return "", nil, nil
 	}
@@ -202,7 +202,7 @@ func (s *sqliteStorage) kindFilterSQL(filters []KindFilter) (string, []any, erro
 	return "(" + strings.Join(parts, " OR ") + ")", args, nil
 }
 
-func (s *sqliteStorage) Search(q SearchQuery) (SearchResult, error) {
+func (s *sqlStorage) Search(q SearchQuery) (SearchResult, error) {
 	var long, short, terms []string
 	seen := map[string]bool{}
 	for _, t := range q.Terms {

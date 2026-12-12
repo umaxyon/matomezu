@@ -15,7 +15,7 @@ func TestPageTextColorsAreDropped(t *testing.T) {
 			('p2', '{"id":"p2","settings":{"@matomezu/base:page-text-colors":{}},"title":"2"}', 1, 'x'),
 			('p3', '{"id":"p3","settings":{"@matomezu/base:page-theme":"t"}}', 5, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]struct {
 		body    string
 		version int
