@@ -14,7 +14,7 @@ import type { MovedPlace } from "../library/library-rows"
 
 export const ENABLED_PLUGINS = kit.defineSetting({
   id: "enabled-plugins",
-  title: "Enabled plugins",
+  title: "Added plugins",
   schema: z.array(z.string()),
   default: [],
   role: "enabled-plugins",

@@ -95,7 +95,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・版を上げる・上げたときの出力を聞くのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; run(): Promise<boolean>; log(): Promise<string> }
-  // バックアップの一覧と設定を聞く・今すぐ取る・設定を変える・リストアするのをホストに頼む口。無ければ、頼むと投げる（E439）
+  // バックアップの一覧と設定を聞く・今すぐ取る・設定を変える・リストアするのをホストに頼む口。無ければ、頼むと投げる（E440）
   backupHost?: {
     list(): Promise<BackupList>
     take(): Promise<BackupList>

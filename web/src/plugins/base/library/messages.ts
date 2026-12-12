@@ -92,7 +92,11 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Has notes": { en: "Has notes", ja: "伝言があります" },
   "Untitled ({id})": { en: "Untitled ({id})", ja: "名前なし（{id}）" },
   Trash: { en: "Trash", ja: "ゴミ箱" },
-  "Show the unreadable folder": { en: "Show the unreadable folder", ja: "読めない物のフォルダを表示" },
+  "Unreadable folder": { en: "Unreadable folder", ja: "読めない物のフォルダ" },
+  "Show the folder of unreadable things (such as those of removed plugins) in the library tree": {
+    en: "Show the folder of unreadable things (such as those of removed plugins) in the library tree",
+    ja: "書庫のツリーに、読めない物（外したプラグインの物など）を集めたフォルダを出す",
+  },
   Restore: { en: "Restore", ja: "戻す" },
   "Could not restore": { en: "Could not restore", ja: "戻せません" },
   "Could not delete": { en: "Could not delete", ja: "消せません" },

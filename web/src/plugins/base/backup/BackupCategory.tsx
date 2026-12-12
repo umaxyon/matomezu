@@ -10,7 +10,7 @@ import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem, Switch } from "../dialog-host/FormParts"
 import { NumberInput } from "../dialog-host/NumberInput"
 import { kit } from "../kit"
-import { SettingRow } from "../settings/SettingRow"
+import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
 import styles from "./BackupCategory.module.css"
@@ -111,14 +111,14 @@ function Backups({
     })[kind] ?? kind
   return (
     <div>
-      <SettingRow label={t("Take backups")}>
+      <SettingLine label={t("Take backups")}>
         <Switch
           label={t("Take backups")}
           checked={list.daily === "on"}
           onChange={on => change({ daily: on ? "on" : "off" })}
         />
-      </SettingRow>
-      <SettingRow label={t("Folder")}>
+      </SettingLine>
+      <SettingLine label={t("Folder")}>
         <div className={styles.folder}>
           <span className={styles.line}>
             <TextField
@@ -140,11 +140,11 @@ function Backups({
           {settings === "not-writable" && <Problem>{t("matomezu cannot write in this folder")}</Problem>}
           {settings === "failed" && <Problem>{t("Could not change the settings")}</Problem>}
         </div>
-      </SettingRow>
+      </SettingLine>
       <p className={styles.about}>
         {t("The data is backed up once a day (on days with changes) and before the data format changes")}
       </p>
-      <SettingRow label={t("Backups to keep")}>
+      <SettingLine label={t("Backups to keep")}>
         <span className={styles.line}>
           <NumberInput
             label={t("Backups to keep")}
@@ -162,7 +162,7 @@ function Backups({
             {taking === "working" ? t("Backing up…") : t("Back up now")}
           </ActionButton>
         </span>
-      </SettingRow>
+      </SettingLine>
       {taking === "failed" && <Problem>{t("Could not back up")}</Problem>}
       {restored === "started" && <p role="status">{t("Restoring… matomezu restarts")}</p>}
       {restored === "failed" && <Problem>{t("Could not restore the data")}</Problem>}

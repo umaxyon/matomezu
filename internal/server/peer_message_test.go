@@ -395,7 +395,7 @@ func TestOwnWorkroomsFollowTheListedSetting(t *testing.T) {
 	if got := read(""); len(got.Workrooms) != 7 || got.More != 0 {
 		t.Fatalf("all = %+v", got)
 	}
-	setHostSettings(t, a, `{"@matomezu/network:listed-workrooms":"recent"}`)
+	setHostSettings(t, a, `{"@matomezu/base:listed-workrooms":"recent"}`)
 	if got := read(""); len(got.Workrooms) != 5 || got.More != 2 {
 		t.Fatalf("recent = %+v", got)
 	}

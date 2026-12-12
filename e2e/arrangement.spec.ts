@@ -1,10 +1,10 @@
-// 設定画面のパーツポジション: フッタメニューの物を隠す・出す・既定に戻す。隠させない物にはチェックが無い
+// 設定画面のパーツポジション: ［変更する］を入れると区画が出る（変えた物があれば入で開く）。フッタメニューの物を隠す・出す・既定に戻す。隠させない物にはチェックが無い
 import { expect, test } from "./fixtures"
 import { backToBook, openSettings, settingsDialog } from "./helpers/settings"
 import { fromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
-test("パーツポジションでチェックを外すとフッタメニューから消え、行は残ってチェックを入れれば戻る。既定に戻すと差分が消える", async ({
+test("パーツポジションは、変えた物が無ければ［変更する］が切で区画を隠して開き、入れると出る。チェックを外すとフッタメニューから消え、行は残ってチェックを入れれば戻る。既定に戻すと差分が消える", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -14,6 +14,10 @@ test("パーツポジションでチェックを外すとフッタメニュー�
   const dialog = settingsDialog(page)
   await dialog.getByRole("tab", { name: "パーツポジション" }).click()
   const history = dialog.getByRole("region", { name: "フッタメニュー: 履歴" })
+  const editing = dialog.getByRole("switch", { name: "変更する" })
+  await expect(editing).toHaveAttribute("aria-checked", "false")
+  await expect(history).toHaveCount(0)
+  await editing.click()
   const show = history.getByRole("checkbox", { name: "元に戻す・やり直すを出す" })
   await show.uncheck()
   await expect(history.getByRole("listitem").filter({ hasText: "元に戻す・やり直す" })).toContainText("（隠した）")
@@ -31,6 +35,8 @@ test("パーツポジションでチェックを外すとフッタメニュー�
 
   await openSettings(page)
   await dialog.getByRole("tab", { name: "パーツポジション" }).click()
+  // 変えた物があるので入で開く
+  await expect(editing).toHaveAttribute("aria-checked", "true")
   await show.check()
   await dialog.getByRole("button", { name: "閉じる", exact: true }).click()
   await backToBook(page)

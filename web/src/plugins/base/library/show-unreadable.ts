@@ -6,7 +6,8 @@ import { kit } from "../kit"
 
 export const SHOW_UNREADABLE_FOLDER = kit.defineSetting({
   id: "show-unreadable-folder",
-  title: "Show the unreadable folder",
+  title: "Unreadable folder",
+  help: kit.message("Show the folder of unreadable things (such as those of removed plugins) in the library tree"),
   schema: z.boolean(),
   default: false,
   userOnly: true, // 読めない物のフォルダは AI に見せないので、AI が読む設定にも出さず、AI に変えさせない

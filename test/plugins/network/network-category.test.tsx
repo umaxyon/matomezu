@@ -1,10 +1,10 @@
-// 設定カテゴリ「ネットワーク」: ホスト名・ほかのホストとつなぐ・待ち受けアドレス・鍵の印・AI 用ホストリストに載せるワークルーム・開けなかった理由・WSL の案内
+// 設定カテゴリ「ネットワーク」: ホスト名・ほかのホストとつなぐ・待ち受けアドレス・鍵の印・開けなかった理由・WSL の案内
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { userSetting } from "../../../web/src/core/settings"
 import { SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
-import { CONNECT_HOSTS, HOST_NAME, LISTED_WORKROOMS_SETTING } from "../../../web/src/plugins/network"
+import { CONNECT_HOSTS, HOST_NAME } from "../../../web/src/plugins/network"
 import { shownHostKey } from "../../../web/src/plugins/network/other-hosts/hosts"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
@@ -40,7 +40,7 @@ test("鍵の印は、ホスト id の頭 16 桁を大文字で 4 桁ずつ区切
 test("ホスト名とつなぐの項目は「ネットワーク」に並び、「全体」には出ない。ホスト名は空なら OS のホスト名を薄く出す", () => {
   const { panel, setStatus, value } = openNetwork()
   setStatus({ osHostName: "masa-desk" })
-  const host = within(panel()).getByLabelText("ホスト名") as HTMLInputElement
+  const host = within(panel()).getByRole("textbox", { name: "ホスト名" }) as HTMLInputElement
   expect(host.placeholder).toBe("masa-desk")
   fireEvent.change(host, { target: { value: "書斎の Mac" } })
   fireEvent.blur(host)
@@ -274,21 +274,6 @@ test("WSLプロキシが止まれば［立て直す］で立て直しを頼み�
     fireEvent.click(within(dialog).getByRole("button", { name: "別のポートにする" }))
   })
   expect(asked).toEqual([{ kind: "restart-wsl-proxy" }, { kind: "repick-port" }])
-})
-
-test("AI 用ホストリストに載せるこのホストのワークルームは、つなぐが切でも［全部｜5 件］で選べ、全部に戻すと値を消す", () => {
-  const { panel, value, stored } = openNetwork()
-  const all = () => within(panel()).getByRole("radio", { name: "全部のワークルーム" }) as HTMLInputElement
-  const recent = () =>
-    within(panel()).getByRole("radio", { name: "様子が最近変わった 5 件のワークルーム" }) as HTMLInputElement
-  expect(all().checked).toBe(true)
-  fireEvent.click(recent())
-  expect(value(LISTED_WORKROOMS_SETTING.id)).toBe("recent")
-  expect(recent().checked).toBe(true)
-  fireEvent.click(all())
-  expect(value(LISTED_WORKROOMS_SETTING.id)).toBe("all")
-  expect(stored(LISTED_WORKROOMS_SETTING.id)).toBe(false)
-  expect(all().checked).toBe(true)
 })
 
 test("Windows で直に動くときは、つなぐの下にファイアウォールの［許可する｜許可しない］と赤い行を出す。押すと頼み、答えるまで押せず、回る印を出す。取り消しを頼んだら待ち受けアドレスを隠す。つなぐの横にも、常駐が合わせ終えるまで回る印。許可が効かなければ 1 行を出し、「許可しない」の側に置く", async () => {

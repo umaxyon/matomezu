@@ -1,29 +1,19 @@
-/* 項目ごとの囲み（押せないときは、まとめて灰色にする） */
+/* 項目ごとの囲み: 箱を作らず、行を並べる側の名前の列のある並びに直に置く。押せないときは、中をまとめて灰色にする */
 .item {
-  margin: 0 0 10px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+  display: contents;
 }
-.item:disabled {
+.item > * {
+  grid-column: 1 / -1;
+}
+.item:disabled > * {
   opacity: 0.5;
 }
 /* ほかのプラグインの項目の見出し */
 .heading {
-  margin: 16px 0 10px;
+  margin: 6px 0 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--skin-text-muted);
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-/* 名前の列（長めの項目名と「？」が 1 行に入る幅） */
-.label {
-  width: 180px;
-  flex: none;
 }
 .control {
   flex: 1;
@@ -38,6 +28,11 @@
 /* セレクトFormは選択肢の幅に詰める（行より長ければ行の幅まで） */
 select.control {
   flex: 0 1 auto;
+}
+/* 数のテキストFormは数字の幅（単位はその後ろ） */
+input[type="number"].control {
+  flex: none;
+  width: 7em;
 }
 .control:focus-visible {
   outline: 2px solid var(--skin-accent);

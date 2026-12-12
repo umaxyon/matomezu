@@ -46,6 +46,7 @@ test("図面のツールボックスに、リストの次にデータのボタ�
     "@matomezu/list:shape-list",
     CHART.id,
     "@matomezu/box:shape-notice",
+    "@matomezu/box:shape-heading",
   ])
 })
 
@@ -105,7 +106,10 @@ test("ダイアログの確定: 表の位置で選んだ軸を列と行の id �
     skip: "picked" as const,
     picked: [1, 9],
     cardRow: 1,
-    badges: { 0: { a: "success" }, 9: { b: "error" } },
+    cellVisuals: {
+      0: { visual: "badge" as const, colors: { a: "success" } },
+      9: { visual: "badge" as const, colors: { b: "error" } },
+    },
   }
   expect(axesByIds(props, TABLE)).toMatchObject({
     x: "m",
@@ -113,7 +117,7 @@ test("ダイアログの確定: 表の位置で選んだ軸を列と行の id �
     sortBy: "s",
     picked: ["r2"],
     cardRow: "r2",
-    badges: { m: { a: "success" } },
+    cellVisuals: { m: { visual: "badge", colors: { a: "success" } } },
   })
   expect(axesByIds(props, undefined)).toMatchObject({
     x: null,
@@ -121,7 +125,7 @@ test("ダイアログの確定: 表の位置で選んだ軸を列と行の id �
     sortBy: null,
     picked: [],
     cardRow: null,
-    badges: null,
+    cellVisuals: null,
   })
 })
 

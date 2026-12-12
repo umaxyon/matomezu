@@ -93,7 +93,7 @@ export interface ServerRequests {
   // 最後に版を上げたときの出力。常駐が断るか（200 でない）つながらなければ E430 を投げる
   updateLog(): Promise<string>
   // バックアップの一覧と設定（GET /api/backup）・今すぐ取る（答えは取ったあとの一覧）・設定を変える・一覧の中の名前のバックアップからリストアする。
-  // 常駐が断るか（200 でない）つながらなければ E440 を投げる
+  // 常駐が断るか（200 でない）つながらなければ E441 を投げる
   backups(): Promise<BackupList>
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>

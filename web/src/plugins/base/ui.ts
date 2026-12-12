@@ -92,6 +92,7 @@ import {
   SETTINGS_DIALOG_VIEWS,
   SETTINGS_ICONS,
   USER_SETTING_VIEWS,
+  WORKROOM_CATEGORY,
 } from "./settings/ui"
 import {
   BACKGROUND_BAND,
@@ -438,7 +439,7 @@ export {
 export {
   AvatarView,
   defineSettingsCategory,
-  SettingRow,
+  NumberSettingControl,
   TextSettingControl,
   UserSettings,
   useAvatar,
@@ -628,6 +629,7 @@ export const BASE_UI = definePluginUi(BASE, {
     VISITOR_CHIP,
     FOOTER_WIDEN_BUTTON,
     GENERAL_CATEGORY,
+    WORKROOM_CATEGORY,
     KEYS_CATEGORY,
     ARRANGEMENT_CATEGORY,
     PLUGINS_CATEGORY,
@@ -794,6 +796,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:footer-widen-button": typeof FOOTER_WIDEN_BUTTON
     "@matomezu/base:visitor-chip": typeof VISITOR_CHIP
     "@matomezu/base:settings-general": typeof GENERAL_CATEGORY
+    "@matomezu/base:settings-workroom": typeof WORKROOM_CATEGORY
     "@matomezu/base:settings-keys": typeof KEYS_CATEGORY
     "@matomezu/base:settings-arrangement": typeof ARRANGEMENT_CATEGORY
     "@matomezu/base:settings-plugins": typeof PLUGINS_CATEGORY

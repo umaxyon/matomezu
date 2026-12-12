@@ -18,7 +18,7 @@ export const CONTEXT_SCALE = kit.defineSetting({
   id: "context-scale",
   title: "Context bar limit",
   help: kit.message(
-    "Auto: Claude Code's autoCompactWindow setting, or the model's limit without it (1M for every Claude model now). Codex: the limit Codex shows. Claude Code and Codex only for now",
+    "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows",
   ),
   schema: z.union([z.literal("auto"), ...CONTEXT_SCALE_CHOICES.map(n => z.literal(n))]),
   default: "auto",

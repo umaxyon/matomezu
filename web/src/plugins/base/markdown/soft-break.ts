@@ -11,6 +11,7 @@ export const SOFT_BREAK = kit.defineSetting({
   id: "soft-break",
   shownToVisitors: true,
   title: "Line breaks in a paragraph",
+  help: kit.message("How a single line break inside a paragraph looks. In GFM it becomes a space that joins the lines"),
   schema: SoftBreakSchema,
   default: "line-break",
   optionTitles: { "line-break": kit.message("Line break"), space: kit.message("Space (GFM)") },

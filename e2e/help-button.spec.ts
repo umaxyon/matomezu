@@ -10,6 +10,7 @@ test("translate のあるダイアログの中でも、「？」の吹き出し�
   await dialog.evaluate(d => {
     ;(d as HTMLElement).style.translate = "60px 30px"
   })
+  await dialog.getByRole("tab", { name: "ワークルーム", exact: true }).click()
   const button = dialog.getByRole("button", { name: "コンテキストバー上限" })
   await button.click()
   const note = dialog.getByRole("note")

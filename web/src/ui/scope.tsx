@@ -13,6 +13,7 @@ import { outsideBinderIn } from "../core/folders-tree"
 import type { ItemPage } from "../core/placed"
 import type { BinderEntry, Book } from "../core/schema/book"
 import { NO_PAGE, NO_STAGE, NOTHING_OPENED, openedPageById, type Stage, shownPageId } from "../core/stage"
+import type { PageLook } from "../core/used-pages"
 import { stageIn } from "../core/window"
 import type { MatomezuState } from "../store/state"
 import { useScreenIdHere } from "./screen-context"
@@ -27,11 +28,11 @@ type ActsOn =
 
 // 描くページの在り処（中身は ui の中だけで解く。プラグイン API には出さない）:
 // ステージが開いている物か、ブック book のページ page を倍率 zoom（画面の 1px に描く紙の大きさの比）で描く物か、
-// 書庫に無い、渡されたページ page（作例など。ストアを引かない）を倍率 zoom で描く物
+// 書庫に無い、渡されたページ page（作例など。ストアを引かない）を倍率 zoom で描く物（形が描くのに使うほかのページは、渡された読み口 look から引く）
 type PageRef =
   | { from: "stage"; stage: string }
   | { from: "page"; outermost: string; page: string; zoom: number }
-  | { from: "given"; page: ItemPage; zoom: number }
+  | { from: "given"; page: ItemPage; zoom: number; look: PageLook }
 
 export interface Scope {
   page: PageRef | null
@@ -67,9 +68,20 @@ export function PageScope({
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
 }
 
-// 書庫に無いページ page（作例など）を、見るだけに倍率 zoom で描く。ブックは無く（ブックの設定は既定で読む）、中からは何も行えない
-export function GivenPageScope({ page, zoom, children }: { page: ItemPage; zoom: number; children: ReactNode }) {
-  const scope = useMemo<Scope>(() => ({ page: { from: "given", page, zoom }, actsOn: NONE }), [page, zoom])
+// 書庫に無いページ page（作例など）を、見るだけに倍率 zoom で描く。ブックは無く（ブックの設定は既定で読む）、中からは何も行えない。
+// 形が描くのに使うほかのページ（drawsFrom）は、ストアでなく look から引く
+export function GivenPageScope({
+  page,
+  zoom,
+  look,
+  children,
+}: {
+  page: ItemPage
+  zoom: number
+  look: PageLook
+  children: ReactNode
+}) {
+  const scope = useMemo<Scope>(() => ({ page: { from: "given", page, zoom, look }, actsOn: NONE }), [page, zoom, look])
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
 }
 

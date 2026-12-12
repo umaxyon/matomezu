@@ -225,6 +225,45 @@ test("見た目を棒にすると横軸と値が既定で選ばれ、棒グラ�
   expect(first.width).toBeGreaterThan(first.height)
 })
 
+test("表の列のビジュアルを星にすると、セルの値を刻みの近い方に丸めた数だけ星を塗り、値の数も出せる。星は数の列だけ選べる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  const columns = [
+    { name: "名前", type: "text" },
+    { name: "評価", type: "number" },
+  ] as const
+  await pointChart(
+    page,
+    data,
+    await addDataset(page, "評価", columns, [
+      ["A", 3.7],
+      ["B", 1.2],
+    ]),
+  )
+  await data.dblclick()
+  const dialog = dataDialog(page)
+  await dialog.getByLabel("列", { exact: true }).selectOption({ label: "名前" })
+  await expect(dialog.getByRole("radio", { name: "星" })).toBeDisabled()
+  await dialog.getByLabel("列", { exact: true }).selectOption({ label: "評価" })
+  await dialog.getByRole("radio", { name: "星" }).check({ force: true })
+  await expect(dialog.getByLabel("星の数")).toHaveValue("5")
+  await dialog.getByLabel("刻み").selectOption("half")
+  await dialog.getByRole("checkbox", { name: "値の数を出す" }).check()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(dialog).toBeHidden()
+  // 3.7 は半分の刻みで 3.5、1.2 は 1。星は 5 つ
+  const stars = data.locator("td").getByRole("img")
+  await expect(stars).toHaveCount(2)
+  await expect(stars.first().locator("polygon[fill='none']")).toHaveCount(5)
+  await expect(stars.first()).toContainText("3.7")
+  const filled = stars.first().locator("svg[overflow='hidden']")
+  await expect(filled).toHaveCount(4)
+  await expect(filled.last()).toHaveAttribute("width", "10")
+  await expect(stars.last().locator("svg[overflow='hidden']")).toHaveCount(1)
+})
+
 test("棒グラフ（縦向き）と折れ線グラフでは、値を 2 列以上選ぶと列ごとに棒か折れ線かを選べ、確定すると重ねて描く。1 列だけのときと横向きの棒では選べない", async ({
   page,
 }) => {

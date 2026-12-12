@@ -9,16 +9,24 @@ import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStagePick, useUsedPage } from "../../../../plugin-api/ui"
 import { FULL_WIDTH, stagePageId, textColorId, textColorVarName } from "../../../base"
-import { CaptionBodyView, EmojiText, NO_THEME, OneLineText, useBodyGrips, useThemeVars } from "../../../base/ui"
-import type { Table } from "../dataset/table"
+import {
+  CaptionBodyView,
+  EmojiText,
+  NO_THEME,
+  OneLineText,
+  StarRow,
+  useBodyGrips,
+  useThemeVars,
+} from "../../../base/ui"
+import type { Cell, Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { drawnAxes } from "./axes"
-import { type Badges, badgeOf, PLAIN_BADGE } from "./badges"
 import styles from "./ChartItemView.module.css"
 import { ChartView } from "./ChartView"
 import { type Card, cardsOf } from "./card"
+import { badgeOf, type CellVisuals, PLAIN_BADGE, starFill, starsOf, starValue } from "./cell-visuals"
 import { CHART, CHART_TOKENS } from "./chart"
 import { type MotionState, type MotionTrigger, motionOf, motionState } from "./motion"
 import { columnWidths, ROW_HEIGHT, TABLE_LOOK } from "./size"
@@ -63,13 +71,14 @@ export function ChartItemView({ props: placed, size, id }: ItemViewProps<ChartPr
   else if (props.view === "card") body = <CardsView cards={cardsOf(table, props)} />
   else if (props.view !== "table")
     body = <ChartView table={table} props={props} size={areas.content} id={id} motion={motion} />
-  else body = <TableView table={table} badges={props.badges} />
+  else body = <TableView table={table} visuals={props.cellVisuals} />
   return (
     <div
       className={styles.frame}
       style={vars}
       data-theme={props.theme}
       data-view={props.view}
+      data-border={props.border}
       data-empty={table ? undefined : ""}
     >
       {!areas.contentTop && text}
@@ -136,8 +145,36 @@ function CardsView({ cards }: { cards: Card[] }) {
   )
 }
 
-function TableView({ table, badges }: { table: Table; badges: Badges | undefined }) {
-  const widths = columnWidths(table, badges)
+// 表のセル 1 つ: 列のセルのビジュアルで、文字・バッジ・星（と、出すなら値の数）に描く
+function CellView({ visuals, column, value }: { visuals: CellVisuals | undefined; column: string; value: Cell }) {
+  const stars = starsOf(visuals, column)
+  if (stars)
+    return (
+      <span className={styles.stars} role="img" aria-label={cellText(value)}>
+        <StarRow
+          value={starValue(stars, value)}
+          max={stars.max}
+          starSize={TABLE_LOOK.star}
+          fill={starFill(stars)}
+          empty="var(--data-star-empty)"
+        />
+        {stars.valueShown === "shown" && <span>{cellText(value)}</span>}
+      </span>
+    )
+  const badge = badgeOf(visuals, column, value)
+  if (badge === undefined) return <EmojiText text={cellText(value)} />
+  return (
+    <span
+      className={styles.badge}
+      style={badge === PLAIN_BADGE ? undefined : { background: `var(${textColorVarName(badge)})` }}
+    >
+      <EmojiText text={cellText(value)} />
+    </span>
+  )
+}
+
+function TableView({ table, visuals }: { table: Table; visuals: CellVisuals | undefined }) {
+  const widths = columnWidths(table, visuals)
   // セルの大きさ: 2 列目からは左に、2 行目からは上に罫線を引く
   const cell = (row: number, col: number) => ({
     width: widths[col],
@@ -160,19 +197,9 @@ function TableView({ table, badges }: { table: Table; badges: Badges | undefined
             <tr key={r.id}>
               {r.cells.map((value, i) => {
                 const column = table.columns[i]
-                const badge = column ? badgeOf(badges, column.id, value) : undefined
                 return (
                   <td key={column?.id} data-type={column?.type} style={cell(row + 1, i)}>
-                    {badge === undefined ? (
-                      <EmojiText text={cellText(value)} />
-                    ) : (
-                      <span
-                        className={styles.badge}
-                        style={badge === PLAIN_BADGE ? undefined : { background: `var(${textColorVarName(badge)})` }}
-                      >
-                        <EmojiText text={cellText(value)} />
-                      </span>
-                    )}
+                    {column ? <CellView visuals={visuals} column={column.id} value={value} /> : null}
                   </td>
                 )
               })}

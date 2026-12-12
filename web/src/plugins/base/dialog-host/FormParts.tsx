@@ -13,6 +13,8 @@ export const inlineClass = styles.inline // 横に並べる行（入らなけれ
 export const pairClass = styles.pair // 名前と入力の組
 export const dividerClass = styles.divider // 横に並べた物の間の縦の線
 export const ruleClass = styles.rule // 行の並びを分ける横の線
+export const lineTextClass = styles.lineText // 行（Line）の中の、書けない値の文字（残りの幅に伸び、収まらなければ … で切る）
+export const linesClass = styles.lines // 名前の列のある行（Line）を、名前の列をそろえて並べる入れ物（間の入れ物は display: contents にする）
 
 // 区分: 見出しと右へ伸びる線、その下に入力Form（Dialog.module.css の冒頭の決まり）。help があれば見出しの右に「？」を置く
 export function Section({

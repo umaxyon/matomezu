@@ -29,12 +29,13 @@ const resize = (store: Store, item: string, size: { w?: number; h?: number; y?: 
 const update = (store: Store, item: string, props: Record<string, unknown>) =>
   store.actions.perform("@matomezu/paper:item-update", { item, props }, { page: "p1" })
 
-test("図面のツールボックスは箱とリストとデータと注意書きのボタンで、字を入れる形とクラスの箱・テーブルの箱とどの絵のシェイプと星の段階評価もシェイプパネルに並ぶ", () => {
+test("図面のツールボックスは箱とリストとデータと注意書きと見出しのボタンで、字を入れる形とクラスの箱・テーブルの箱とどの絵のシェイプと星の段階評価もシェイプパネルに並ぶ", () => {
   expect(toolboxOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual([
     "@matomezu/box:shape-nest-box",
     "@matomezu/list:shape-list",
     "@matomezu/data:shape-data",
     "@matomezu/box:shape-notice",
+    "@matomezu/box:shape-heading",
   ])
   expect(panelOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual([
     "@matomezu/shape:shape-rounded",

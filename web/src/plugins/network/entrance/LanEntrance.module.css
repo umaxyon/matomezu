@@ -17,10 +17,12 @@
     transform: rotate(360deg);
   }
 }
+/* 行の組: 箱を作らず、設定画面の名前の列のある並びに行を直に置く（名前の列をほかの行とそろえる） */
 .rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: contents;
+}
+.rows > * {
+  grid-column: 1 / -1;
 }
 .addrs {
   display: flex;

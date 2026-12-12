@@ -3,16 +3,17 @@
 import { clamp } from "../../base"
 import { dropPlace } from "./rows"
 
-// ポインタに付く行の写し: 行の大きさ（紙の上の px）と画面での倍率、つかんだ所（行の左上から、画面の px）、行の所の CSS 変数
+// ポインタに付く行の写し: 行の大きさ（紙の上の px）と画面での倍率、つかんだ所（行の左上から、画面の px）、行の所の CSS 変数と明暗（color-scheme。ページの明暗）
 export interface GhostLook {
   w: number
   h: number
   scale: number
   grab: { x: number; y: number }
   vars: Record<string, string>
+  scheme: string
 }
 
-// 行の要素 li から写しの見た目を取る。変数はテーマキー（names）と、台紙・文字・行の地。scale はステージの倍率（写しも同じ倍率で描く）
+// 行の要素 li から写しの見た目を取る。変数はテーマキー（names）と、台紙・文字・行の地。明暗は行の所の物。scale はステージの倍率（写しも同じ倍率で描く）
 export function ghostLook(li: HTMLElement, x: number, y: number, names: readonly string[], scale: number): GhostLook {
   const r = li.getBoundingClientRect()
   const css = getComputedStyle(li)
@@ -21,7 +22,14 @@ export function ghostLook(li: HTMLElement, x: number, y: number, names: readonly
     const v = css.getPropertyValue(name)
     if (v !== "") vars[name] = v
   }
-  return { w: li.offsetWidth, h: li.offsetHeight, scale, grab: { x: x - r.left, y: y - r.top }, vars }
+  return {
+    w: li.offsetWidth,
+    h: li.offsetHeight,
+    scale,
+    grab: { x: x - r.left, y: y - r.top },
+    vars,
+    scheme: css.colorScheme,
+  }
 }
 
 // 行を落とす所: リスト list の行 before の前（無ければ最後）と、光らせる所（画面の座標）

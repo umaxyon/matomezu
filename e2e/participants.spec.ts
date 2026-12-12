@@ -205,6 +205,7 @@ test("フックが知らせた会話のコンテキストの量は、参加者�
   // 全体設定で上限を 100 万にすると、同じ量でも赤でなくなる
   await page.getByRole("button", { name: "全体設定" }).click()
   const settings = page.getByRole("dialog", { name: "設定" })
+  await settings.getByRole("tab", { name: "ワークルーム", exact: true }).click()
   await settings.getByRole("combobox", { name: "コンテキストバー上限" }).selectOption({ label: "100 万" })
   await page.keyboard.press("Escape")
   await expect(settings).toHaveCount(0)

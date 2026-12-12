@@ -34,6 +34,7 @@ export {
   PARTICIPANT_REQUEST,
 } from "./join-actions"
 export { type AiJoinedPage, type AiWorkLibrary, type BriefingPart, joinedBriefingIn } from "./joined-briefing"
+export { LISTED_WORKROOMS_SETTING } from "./listed-workrooms"
 export { myWorkdeskIn } from "./my-workdesk"
 export { JOINED_MESSAGE, PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 export { REFRESH_ASK } from "./refresh-ask"
