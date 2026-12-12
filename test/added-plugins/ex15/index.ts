@@ -1,10 +1,10 @@
-// ex15: 自分のスクリーンで書庫のフォルダの中身を並べる追加プラグインの見本（たな）。自分の書庫アピアランスを持ち、見せているフォルダを
-// 自分のプラグイン状態から答える（AI とほかの窓の書庫の変更は、ここで見せているフォルダの物なら、見えたとして書庫の履歴に入る）。
-// 書庫ホームの直下にいつも在るフォルダの種類（システムフォルダ「たなのフォルダ」）も足す（行は base が足すので、定義を足すだけ）
+// ex15: example added plugin that lists the contents of a library folder on its own screen (shelf). It has its own library appearance and answers the folder it shows
+// from its own plugin state (library changes by an AI and by other screens go into the library history as seen if they are in the folder shown here).
+// It also adds a kind of folder that is always right under the library home (a system folder, the shelf folder); base adds the row, so only the definition is added
 import { definePlugin, HOME_ID, z } from "matomezu"
 import { kit } from "./kit"
 
-// たなのフォルダ: 書庫ホームの直下にいつも在るシステムフォルダ（名前は利用者の設定の言語で引く）
+// Shelf folder: a system folder always right under the library home (its name is looked up in the language of the user's setting)
 export const SHELF_KEEP = kit.defineSystemFolder({
   id: "shelf-keep",
   title: "shelfKeep",
@@ -12,18 +12,18 @@ export const SHELF_KEEP = kit.defineSystemFolder({
     "The shelf folder: a folder that is always at the top of the library home, for the things to keep on the shelf.",
 })
 
-// たたんでいるか（スクリーン 1 枚ごと。読み直すと消える。値が無ければ、ひらいている）
+// Whether it is folded (per screen; lost on reload; with no value, it is open)
 export const SHELF_FOLDED = kit.definePluginStateOf<true>()({ id: "shelf-folded", scope: "screen" })
-// 見せているフォルダの id（スクリーン 1 枚ごと。読み直すと消える。値が無ければ、書庫ホーム）
+// id of the folder shown (per screen; lost on reload; with no value, the library home)
 export const SHELF_FOLDER = kit.definePluginStateOf<string>()({ id: "shelf-folder", scope: "screen", default: HOME_ID })
 
-// たなの書庫アピアランス: フォルダ 1 つの中身を見せている。答えは、ビューが描く物と同じ所（SHELF_FOLDER）から出す
+// Shelf library appearance: shows the contents of one folder. The answer comes from the same place the view draws from (`SHELF_FOLDER`)
 export const SHELF = kit.defineLibraryAppearance({
   id: "shelf",
   shownFolders: (_, read) => [read(SHELF_FOLDER)],
 })
 
-// たなのスクリーン（渡す値は無い）。たたんでいる間は、描いたまま隠しているので、見せていると答えない
+// Shelf screen (no value is passed). While folded it is drawn but hidden, so it does not answer that it is shown
 export const SHELF_SCREEN = kit.defineScreen({
   id: "shelf-screen",
   title: "shelf",

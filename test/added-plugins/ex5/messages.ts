@@ -1,4 +1,4 @@
-// ex5 の文言
+// Texts of ex5
 import { defineMessages } from "matomezu"
 
 export const EX5_MESSAGES = defineMessages({

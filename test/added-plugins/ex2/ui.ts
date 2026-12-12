@@ -1,5 +1,5 @@
-// ex2 の見た目を結ぶ: ひし形と凧のビュー・ダイアログ・流れの向きのコンポーネント。紙のプレゼンテーションはビルトインプラグインのものを使う。
-// 凧の見た目は base の部品（artUiOf）で結ぶ
+// Wire the UI of ex2: diamond and kite views, dialogs and the flow direction component. The paper presentation uses the one from the built-in plugin.
+// The kite look is wired with the base helper (artUiOf)
 import { artUiOf, definePluginUi } from "matomezu/ui"
 import { EX2 } from "."
 import { DIAMOND, DIAMOND_ADD_DIALOG, DIAMOND_EDIT_DIALOG, FLOW_DIRECTION } from "./flow"

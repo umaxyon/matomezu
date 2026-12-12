@@ -1,4 +1,4 @@
-// ex15 の文言
+// ex15 messages
 import { defineMessages } from "matomezu"
 
 export const SHELF_MESSAGES = defineMessages({

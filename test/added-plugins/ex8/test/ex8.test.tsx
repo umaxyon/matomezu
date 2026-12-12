@@ -1,4 +1,4 @@
-// ex8（自分のプレゼンテーションを持つ）で、プレゼンテーションのビューが開いたページのカードを描き、ページのフィールド cards を base の page-update で変えると描き直すのを確かめる
+// Checks, with ex8 (which has its own presentation), that the presentation view draws the cards of the opened page and redraws when the page field `cards` is changed with base's `page-update`
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
@@ -19,14 +19,14 @@ import EX8_UI from "../ui"
 
 afterEach(cleanup)
 
-test("単語帳を開くと、カードのプレゼンテーションのビューがページのカードを並べる（カードが無ければ無いと出す）", () => {
+test("opening a deck makes the card presentation view lay out the cards of the page (and says there are none if there are no cards)", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -51,7 +51,7 @@ test("単語帳を開くと、カードのプレゼンテーションのビュ�
   expect([...document.querySelectorAll("[data-ex8-card]")].map(c => c.textContent)).toEqual(["りんご", "みかん"])
 })
 
-test("ページのメニューを名乗った単語帳の右クリックには、土台の共通の行（画面を分割・基本設定… など）が並ぶ", () => {
+test("the right-click of a deck that declares itself as the page menu lists the base's common rows (split screen, preferences..., and so on)", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
@@ -77,14 +77,14 @@ test("ページのメニューを名乗った単語帳の右クリックには�
   expect(rows.at(-1)).toBe("基本設定…")
 })
 
-test("自分で足したテーマタイプのテーマ（黒板）は、それを使う単語帳のページでだけ使え、図面のページでは使えない", () => {
+test("a theme of an added theme type (chalkboard) can be used only on deck pages that use it, not on drawing pages", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   const catalog = instance.catalog.core
@@ -92,14 +92,14 @@ test("自分で足したテーマタイプのテーマ（黒板）は、それ�
   expect(themeFits(catalog, "@matomezu/drawing:drawing", "ex8:chalk")).toBe(false)
 })
 
-test("カードの並べ方は画面の場所に入り（読み直しても戻る）、押して選んだカードは入らない", () => {
+test("the card order is kept in the screen location (restored after a reload), and the card selected by pressing is not", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -128,7 +128,7 @@ test("カードの並べ方は画面の場所に入り（読み直しても戻�
   })
   const placed = instance.address()
   expect(stagePlacesOf(placed)[0]!.states).toEqual({ "ex8:order": "sorted" })
-  // 並べ方の無い場所を当てはめると書いた順に戻り、選んだカードはそのまま
+  // applying a location without an order returns to the written order, and the selected card stays
   act(() => instance.locate(withStagePlaces(placed, [{ ...stagePlacesOf(placed)[0]!, states: {} }])))
   expect(words()).toEqual(["みかん", "りんご", "いちご"])
   expect(document.querySelectorAll("[data-ex8-card]")[1]!.getAttribute("data-picked")).toBe("true")

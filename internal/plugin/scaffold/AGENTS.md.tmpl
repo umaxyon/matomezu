@@ -1,0 +1,9 @@
+# {{.ID}}
+
+An added plugin of matomezu. Before you write or change it, read `node_modules/matomezu/GUIDE.md` ("Rules that no error tells you" first, then only the section you need). Run `bun install` first if it is not there.
+
+- `matomezu.json`: the plugin's id, version, title and entries
+- `index.ts`: the definitions (runs in the host's engine; no React)
+- `ui.ts`: the views bound to the definitions (`ui.tsx` when it has JSX)
+- `messages.ts`: the texts, in English and Japanese
+- `test/`: the tests (`bun test`), with the types (`bun run typecheck`)

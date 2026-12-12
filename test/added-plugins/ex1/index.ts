@@ -1,5 +1,5 @@
-// ex1: 自分のページのタイプを持たず、画面に足すだけの追加プラグイン（React なし）
-// コマンド（引数なし・あり・右クリックされたアイテムを受け取る）・置いてほしいメニュー・既定のキーバインド・ダイアログ・文言と言語・利用者の設定の項目
+// ex1: an added plugin with no page type of its own that only adds to the screen (no React)
+// Commands (without arguments, with arguments, receiving the right-clicked item), menus to be placed in, default keybindings, dialogs, texts and languages, and a user setting
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 import { EX1_FRENCH } from "./messages"
@@ -7,7 +7,7 @@ import { EX1_FRENCH } from "./messages"
 export const HELLO_DIALOG = kit.defineDialog({ id: "hello", title: "sayHello" })
 export const INSPECT_DIALOG = kit.defineDialogWith<{ item: string }>()({ id: "inspect", title: "inspectItem" })
 
-// あいさつのダイアログを開く。ステージのメニューに入れてほしい
+// Open the greeting dialog. Asks to be put in the stage menu
 export const HELLO = kit.defineCommand({
   id: "hello",
   title: "sayHello",
@@ -16,7 +16,7 @@ export const HELLO = kit.defineCommand({
   place: { menus: ["@matomezu/base:stage-menu"] },
 })
 
-// 利用者の設定の項目: あいさつで呼ぶ名前。利用者だけが変える（AI には変えさせず、AI が読む設定にも出さない）
+// User setting: the name to greet. Only the user changes it (the AI cannot change it and it is not shown in the settings the AI reads)
 export const GREETING_NAME = kit.defineSetting({
   id: "greeting-name",
   title: "greetingName",
@@ -25,13 +25,13 @@ export const GREETING_NAME = kit.defineSetting({
   userOnly: true,
 })
 
-// フランス語の言語パック
+// French language pack
 const FRENCH = kit.defineLanguagePack(EX1_FRENCH)
 
-// 言語 → その言語パックの id
+// language -> id of its language pack
 const PACKS = { ja: "matomezu:ja", en: "matomezu:en", fr: FRENCH.id } as const
 
-// 引数のあるコマンド: 言語を変える（ビルトインプラグインのコマンドも型のまま呼べる）
+// Command with arguments: change the language (commands of built-in plugins can also be called with their types)
 export const SWITCH_LANG = kit.defineCommand({
   id: "lang",
   title: "switchLanguage",
@@ -41,7 +41,7 @@ export const SWITCH_LANG = kit.defineCommand({
   when: () => true,
 })
 
-// 右クリックされたアイテムを受け取るコマンド。アイテムの右クリックのメニューに入れてほしい
+// Command that receives the right-clicked item. Asks to be put in the item right-click menu
 export const INSPECT = kit.defineCommand({
   id: "inspect",
   title: "inspectItem",
@@ -50,7 +50,7 @@ export const INSPECT = kit.defineCommand({
   place: { contextMenus: ["@matomezu/paper:item-context"] },
 })
 
-// 既定のキー。結べるのは自分のコマンドだけで、引数のあるコマンドには args に決まった値を書く
+// Default keys. Only its own commands can be bound; for a command with arguments, write fixed values in args
 export const EX1_KEYS = [
   kit.defineKey({ id: "hello-key", key: "Mod+Shift+H", command: HELLO.id, scope: "stage" }),
   kit.defineKey({

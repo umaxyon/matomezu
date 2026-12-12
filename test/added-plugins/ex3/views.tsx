@@ -1,4 +1,4 @@
-// 星のビュー・ダイアログ、方眼のコンポーネント、ミントにするボタン
+// Star view and dialogs, grid component, and the button that applies mint
 import { type ShapeAddArgs, settingOr, type z } from "matomezu"
 import {
   Dialog,
@@ -69,7 +69,7 @@ export function GridSetting({ label, value, inherited, onChange }: SettingContro
   )
 }
 
-// ステージの下の行に置くボタン。紙のあるブックを開いていなければ出ない
+// Button for the row below the stage. Not shown unless a book with paper is open
 export function MintButton() {
   const mint = useCommand(USE_MINT.id)
   const t = useMessages(kit)
