@@ -2,7 +2,8 @@
 // core の findShape・replaceShape は紙の上だけを探す
 import { findShape, type ItemPage, NO_ITEM, type PlacedShape, replaceShape, slideOf } from "../../../plugin-api"
 
-const slideAsItems = (page: ItemPage): ItemPage => ({ ...page, items: slideOf(page) })
+// ページ page のスライドの並びを、紙の上の並びとして読むページ（core の walkShapes・findShape などでスライドの並びをたどるとき）
+export const slideAsItems = (page: ItemPage): ItemPage => ({ ...page, items: slideOf(page) })
 
 // ページ page の、id の形（紙の上を先に、どの深さの子の形も探す。無ければ NO_ITEM）
 export function findShapeOnPage(page: ItemPage, id: string): PlacedShape | typeof NO_ITEM {

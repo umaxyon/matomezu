@@ -2,7 +2,6 @@
 
 export { aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED, slideAiPlaced } from "./ai-placed"
 export { shapeDialogsOf } from "./dialogs"
-export { findShapeOnPage, replaceShapeOnPage } from "./either-list"
 export type { Frame } from "./frame"
 export {
   CHILD_AREA,
@@ -56,6 +55,7 @@ export {
   tidyPage,
   unpinPage,
 } from "./items"
+export { findShapeOnPage, replaceShapeOnPage } from "./on-page"
 export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { PortArea, PortPart, Ports, Stretch } from "./placed"
 export {
