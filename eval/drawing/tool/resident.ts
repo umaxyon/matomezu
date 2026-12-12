@@ -2,7 +2,7 @@
 // いつもの常駐・開発の常駐の保管庫フォルダには触らない。止めるのは自分が立てた pid だけ
 
 import { type ChildProcess, spawn } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { goBuild } from "../../../scripts/go-build"
 import { webBuild } from "../../../scripts/web-build"
@@ -54,8 +54,20 @@ export async function startResident(root: string, binary: string, screen?: strin
   mkdirSync(web, { recursive: true })
   const guidesFile = join(cache, "guides.json")
   writeFileSync(guidesFile, "{}")
+  // AI が show を呼んでも利用者のブラウザが開かないように、ブラウザを開くコマンドを失敗するだけの物で前に置く
+  const noBrowser = join(cache, "no-browser")
+  mkdirSync(noBrowser, { recursive: true })
+  for (const name of ["wslview", "rundll32.exe", "xdg-open", "open"]) {
+    writeFileSync(join(noBrowser, name), "#!/bin/sh\nexit 1\n")
+    chmodSync(join(noBrowser, name), 0o755)
+  }
   const serve: ChildProcess = spawn(binary, ["serve", "--port", "0", "--web", web], {
-    env: { ...process.env, MATOMEZU_HOME: home, MATOMEZU_DEV_GUIDES: guidesFile },
+    env: {
+      ...process.env,
+      PATH: `${noBrowser}:${process.env.PATH ?? ""}`,
+      MATOMEZU_HOME: home,
+      MATOMEZU_DEV_GUIDES: guidesFile,
+    },
     stdio: ["ignore", "ignore", "pipe"],
   })
   const deadline = Date.now() + 60_000
