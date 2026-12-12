@@ -78,6 +78,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   search?: (query: WideSearchQuery) => Promise<WideSearchAnswer> // ホストの言葉の検索（横断検索）。無ければ、どの言葉にも横断検索の当たりなし
   copyText?: (text: string) => Promise<void> // ブラウザのクリップボードに文字を書く。無ければ、書けないとして投げる（E404）
   downloadText?: (name: string, text: string) => void // 文字をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
+  downloadFile?: (name: string, file: Blob) => void // 中身をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
   // ブラウザに copy のイベントを起こしてもらう（メニューから呼んだコピーを、キーと同じクリップボードの道で行うため）。起きたか返す。無ければ起こせない
   requestCopyEvent?: () => boolean
   // キー key でブラウザが起こすクリップボードのイベント（起こさなければ undefined）。無ければ、どのキーも起こさないとして、クリップボードを使うコマンドもその場で行う
@@ -105,6 +106,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     configure(settings: BackupSettings): Promise<BackupConfigured>
     restore(name: string): Promise<BackupRestoring>
   }
+  // レコードのアーカイブ（zip）をホストに頼む口。無ければ、頼むと投げる（E445）
+  archiveHost?: { export(subject: string, id: string): Promise<Blob> }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }
   // ほかのマシンのブラウザについてホストに頼む口（画面コードを出す・画面 cookie を持つブラウザの一覧・取り消す）。無ければ、頼むと投げる（E421）

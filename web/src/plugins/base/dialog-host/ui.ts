@@ -33,6 +33,7 @@ export {
   LinePart,
   MultiChoices,
   NO_CHOICE,
+  Note,
   Problem,
   pairClass,
   type RowChoice,

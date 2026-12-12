@@ -11,6 +11,7 @@ const COMMAND_META = "matomezu-command"
 export interface WindowIo {
   copyText?: (text: string) => Promise<void>
   downloadText?: (name: string, text: string) => void
+  downloadFile?: (name: string, file: Blob) => void
   requestCopyEvent?: () => boolean
   clipboardEventOf?: (key: string) => ClipboardUse | undefined
   clipboardEventWaitMs?: number
@@ -28,7 +29,8 @@ export function browserWindowIo(): WindowIo {
   return {
     ...(command ? { command } : {}),
     ...(clipboard ? { copyText: (text: string) => clipboard.writeText(text) } : {}),
-    downloadText,
+    downloadText: (name, text) => downloadFile(name, new Blob([text], { type: "text/plain;charset=utf-8" })),
+    downloadFile,
     // メニューから呼んだコピーにも copy のイベントを起こす（押した処理の中で呼べば、Chromium はイベントを起こす。古い口だが、代わりの口は独自の形式を書けない）
     requestCopyEvent: () => document.execCommand("copy"),
     clipboardEventOf: key => CLIPBOARD_KEYS[key],
@@ -44,9 +46,9 @@ export function browserWindowIo(): WindowIo {
   }
 }
 
-// 文字 text を UTF-8 のファイル name にして、ブラウザのダウンロードで落とす
-function downloadText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
+// 中身 file をファイル name にして、ブラウザのダウンロードで落とす
+function downloadFile(name: string, file: Blob): void {
+  const url = URL.createObjectURL(file)
   const a = document.createElement("a")
   a.href = url
   a.download = name
