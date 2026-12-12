@@ -95,12 +95,11 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
-	dirty, err := storage.ChangedSinceBackup(h.DataPath(), h.BackupsDir())
+	db, err := databaseOf(h)
 	if err != nil {
 		return err
 	}
-	store, err := storage.OpenSQLiteWith(h.DataPath(), storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true})
+	store, dirty, err := openStore(h, db)
 	if err != nil {
 		return err
 	}
@@ -292,14 +291,22 @@ func (c *serveCmd) Run() error {
 
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
+	var lostErr error
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
+	case <-lostOf(store):
+		// DB とのつながりが切れたら止まる（つながるようになったら、利用者が起動し直す）
+		lostErr = fmt.Errorf("lost the connection to the database %s: the server stopped", storage.MaskDatabase(db.Postgres))
+		fmt.Fprintln(os.Stderr, lostErr)
 	}
 	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return srv.Shutdown(shut)
+	if err := srv.Shutdown(shut); err != nil {
+		return err
+	}
+	return lostErr
 }
 
 // screen は配る画面。--web があればそのフォルダ、無ければ埋め込んだもの

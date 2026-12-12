@@ -1,0 +1,48 @@
+package storage
+
+import (
+	"runtime"
+	"testing"
+)
+
+// 接続文字列: 空は内部の SQLite、sqlite:// は絶対パスだけ、postgres:// と postgresql:// は PostgreSQL、ほかは誤り
+func TestParseDatabase(t *testing.T) {
+	abs := "/home/me/data.db"
+	if runtime.GOOS == "windows" {
+		abs = `C:\Users\me\data.db`
+	}
+	sqliteURL := "sqlite://" + abs
+	if runtime.GOOS == "windows" {
+		sqliteURL = "sqlite:///C:/Users/me/data.db"
+	}
+	for _, c := range []struct {
+		in   string
+		want Database
+		bad  bool
+	}{
+		{in: "", want: Database{SQLite: "/vault/data.db"}},
+		{in: sqliteURL, want: Database{SQLite: abs}},
+		{in: "sqlite://data.db", bad: true},
+		{in: "postgres://u:p@db:5432/m", want: Database{Postgres: "postgres://u:p@db:5432/m"}},
+		{in: "postgresql://db/m", want: Database{Postgres: "postgresql://db/m"}},
+		{in: "mysql://db/m", bad: true},
+	} {
+		got, err := ParseDatabase(c.in, "/vault/data.db")
+		if (err != nil) != c.bad || (!c.bad && got != c.want) {
+			t.Errorf("%q: %+v, %v", c.in, got, err)
+		}
+	}
+}
+
+// 伏せた接続文字列にパスワードは出ない（利用者の名前や置き場は出る）
+func TestMaskDatabase(t *testing.T) {
+	for in, want := range map[string]string{
+		"postgres://u:secret@db:5432/m":         "postgres://u:****@db:5432/m",
+		"postgres://u@db/m?password=secret&x=1": "postgres://u@db/m?password=****&x=1",
+		"postgres://u@db/m":                     "postgres://u@db/m",
+	} {
+		if got := MaskDatabase(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

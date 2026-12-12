@@ -87,7 +87,7 @@ func (c *restoreCmd) Run() error {
 // swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
 // 入れ替えられなければ、データも印もそのまま
 func swapData(h *home.Home, src string, now time.Time) error {
-	before, err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, now)
+	before, err := restoreInto(h, src, now)
 	if err != nil {
 		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
 	}
@@ -130,4 +130,20 @@ func listBackups(h *home.Home, all []storage.BackupEntry) error {
 	}
 	fmt.Fprintln(os.Stderr, "Run matomezu restore <number> to restore one.")
 	return nil
+}
+
+// restoreInto は、止めた常駐の置き場（database.json が指す物）を src に入れ替え、「戻す前」のバックアップのパスを返す
+func restoreInto(h *home.Home, src string, now time.Time) (string, error) {
+	db, err := databaseOf(h)
+	if err != nil {
+		return "", err
+	}
+	if db.Postgres == "" {
+		return storage.RestoreData(db.SQLite, h.BackupsDir(), src, now)
+	}
+	o, err := postgresOptions(h)
+	if err != nil {
+		return "", err
+	}
+	return storage.RestorePostgres(db.Postgres, o, h.BackupsDir(), src, now)
 }
