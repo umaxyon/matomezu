@@ -124,20 +124,26 @@ test("確かめている印を読み、プロセスの無い印と読めない�
   expect(existsSync(join(dir, "3.json"))).toBe(false)
 })
 
-test("既定の生死の確かめは、コマンドに merge-request.ts を含む生きたプロセスの印を残す（/proc の無い macOS でも）", async () => {
-  const common = mkdtempSync(join(tmpdir(), "merge-request-"))
-  dirs.push(common)
-  const dir = requestsDir(common)
-  mkdirSync(dir, { recursive: true })
-  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "merge-request.ts"], { stdio: "ignore" })
-  try {
-    await new Promise(res => child.once("spawn", res))
-    const pid = child.pid ?? 0
-    writeFileSync(join(dir, `${pid}.json`), JSON.stringify(req({ pid })))
-    expect(queuedRequests(common).map(r => r.pid)).toEqual([pid])
-  } finally {
-    child.kill()
-  }
-  await new Promise(res => child.once("exit", res))
-  expect(queuedRequests(common)).toEqual([])
-})
+// ps -p … -o command= で確かめる。Windows（Git の ps）にはこの形が無い
+test.skipIf(process.platform === "win32")(
+  "既定の生死の確かめは、コマンドに merge-request.ts を含む生きたプロセスの印を残す（/proc の無い macOS でも）",
+  async () => {
+    const common = mkdtempSync(join(tmpdir(), "merge-request-"))
+    dirs.push(common)
+    const dir = requestsDir(common)
+    mkdirSync(dir, { recursive: true })
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "merge-request.ts"], {
+      stdio: "ignore",
+    })
+    try {
+      await new Promise(res => child.once("spawn", res))
+      const pid = child.pid ?? 0
+      writeFileSync(join(dir, `${pid}.json`), JSON.stringify(req({ pid })))
+      expect(queuedRequests(common).map(r => r.pid)).toEqual([pid])
+    } finally {
+      child.kill()
+    }
+    await new Promise(res => child.once("exit", res))
+    expect(queuedRequests(common)).toEqual([])
+  },
+)

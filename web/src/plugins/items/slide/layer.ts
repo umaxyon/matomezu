@@ -209,7 +209,7 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         kind: current.item,
         props: shapeProps(current),
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
-        stretch: stretchOf(catalog, current.item),
+        stretch: stretchOf(catalog, current.item, "slide"),
         scaled: current.scale !== undefined,
         // ピクトの大きさを変えられる形だけ、ピクトの角のつまみを出す
         figure: figureResizable(catalog, current) ? slideFigureOf(catalog, current) : NO_FIGURE,
@@ -338,7 +338,7 @@ export function dragOnPress(
         min: gripMinOf(catalog, selected, press.grip),
         withContent: scalesText(catalog, selected.item) || selected.scale !== undefined,
         keep:
-          stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
+          stretchOf(catalog, selected.item, "slide") === "ratio" || selected.scale !== undefined
             ? "ratio"
             : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"

@@ -354,18 +354,23 @@ func turnOn(t *testing.T, h *Hub, id string) {
 	h.reusePluginsForSettings("")
 }
 
-// link は、常駐の口で開発者のフォルダ dir を足し、足した物を利用者が有効にしたことにする（足すと無効に戻るので。
-// 有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled、足すと無効に戻るのは TestAddingAPluginTurnsItOff）。
-// 窓には、足した知らせと有効にした知らせの 2 つの plugins が届く
-func link(t *testing.T, s *httptest.Server, dir string) string {
+// installAt は、常駐の口で開発者のフォルダ dir をインストールし、入れた物を利用者が有効にしたことにする（入れると無効に戻るので。
+// 有効・無効の確かめは TestAddedPluginsAreOffUntilEnabled、入れると無効に戻るのは TestAddingAPluginTurnsItOff）。
+// newServerOn で立てた常駐なら、保管庫フォルダが決まっていなければテストの一時フォルダにし、入れた物を有効にする（ほかの常駐は、テストが保管庫フォルダを決めておく）。
+// 窓には、入れた知らせと有効にした知らせの 2 つの plugins が届く
+func installAt(t *testing.T, s *httptest.Server, dir string) string {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"dir": dir})
-	_, got := send(t, "POST", s.URL+"/api/plugins", string(body), ai)
-	var out struct{ ID string }
-	if json.Unmarshal([]byte(got), &out) == nil && out.ID != "" {
-		if h, ok := testHubs.Load(s.URL); ok {
-			turnOn(t, h.(*Hub), out.ID)
+	v, known := testHubs.Load(s.URL)
+	if known {
+		if _, err := v.(*Hub).installRoot(); err != nil {
+			v.(*Hub).SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 		}
+	}
+	body, _ := json.Marshal(map[string]string{"dir": dir})
+	_, got := send(t, "POST", s.URL+"/api/plugins/install", string(body), ai)
+	var out struct{ ID string }
+	if json.Unmarshal([]byte(got), &out) == nil && out.ID != "" && known {
+		turnOn(t, v.(*Hub), out.ID)
 	}
 	return got
 }
@@ -376,7 +381,7 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 	a := pluginDir(t, "a", map[string]string{"index.ts": `export default { id: "a" }`, "ui.tsx": `import "./a.css"` + "\nexport default 1", "a.css": ".a{color:red}"})
 	b := pluginDir(t, "b", map[string]string{"index.ts": `export default { id: "b" }`, "ui.tsx": "export default 2"})
 	for id, dir := range []string{a, b} {
-		if got := link(t, s, dir); got != `{"id":"`+[]string{"a", "b"}[id]+`","ok":true}` {
+		if got := installAt(t, s, dir); got != `{"id":"`+[]string{"a", "b"}[id]+`","ok":true}` {
 			t.Fatalf("link %s = %s", dir, got)
 		}
 	}
@@ -397,7 +402,7 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 	if code, _ := send(t, "GET", s.URL+"/api/plugins/a/ui.js", "", map[string]string{"Origin": "http://evil.example"}); code != 403 {
 		t.Fatalf("from another site = %d, want 403", code)
 	}
-	if code, _ := send(t, "POST", s.URL+"/api/plugins", `{"dir":"`+a+`"}`, nil); code != 401 {
+	if code, _ := send(t, "POST", s.URL+"/api/plugins/install", `{"dir":"`+a+`"}`, nil); code != 401 {
 		t.Fatalf("link without the token = %d, want 401", code)
 	}
 }
@@ -426,7 +431,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	}
 
 	// 足す: 画面に知らせ、そのタイプのブックを作れる
-	if got := link(t, s, flow); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, flow); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	twoPlugins("linking")
@@ -460,7 +465,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	changed := copyDir(t, flow, func(name, text string) string {
 		return strings.ReplaceAll(text, `size: DIAMOND_SIZE,`, `size: { w: 123, h: 64 },`) // min は変えない（置いた形が読めなくなる）
 	})
-	if got := link(t, s, changed); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, changed); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("replace = %s", got)
 	}
 	twoPlugins("replacing")
@@ -476,7 +481,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	broken := copyDir(t, flow, func(name, text string) string {
 		return strings.ReplaceAll(text, `items: [DIAMOND,`, `items: [DIAMOND, DIAMOND,`)
 	})
-	if got := link(t, s, broken); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, broken); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link a broken plugin = %s", got)
 	}
 	twoPlugins("a broken plugin")
@@ -487,7 +492,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if c := entries("ex2:diamond"); strings.Contains(c, `"w":123`) {
 		t.Fatalf("catalog after a broken plugin = %s", c)
 	}
-	if got := link(t, s, changed); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, changed); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link the fixed plugin = %s", got)
 	}
 	twoPlugins("the fixed plugin")
@@ -500,7 +505,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	next(t, screen) // changed
 
 	// 外す: そのタイプのページではアクションを断り、ほかは動く
-	if _, got := send(t, "POST", s.URL+"/api/plugins/remove", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/plugins/uninstall", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
 		t.Fatalf("remove = %s", got)
 	}
 	// 知らせには、読めない物のフォルダへ移した物の訳ごとの数を添える
@@ -521,7 +526,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if got := perform(`{"action":"@matomezu/base:book-create","args":{"title":"D","page":{"type":"@matomezu/drawing:drawing"}}}`); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("@matomezu/base:book-create drawing = %s", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/plugins/remove", `{"id":"ex2"}`, ai); !strings.Contains(got, `"ok":false`) {
+	if _, got := send(t, "POST", s.URL+"/api/plugins/uninstall", `{"id":"ex2"}`, ai); !strings.Contains(got, `"ok":false`) {
 		t.Fatalf("remove again = %s", got)
 	}
 }
@@ -1448,13 +1453,13 @@ func TestListsWhyABookCannotBeRead(t *testing.T) {
 	s := newServer(t, nil)
 	// ex2 を結んでいる間に書いたフローのページは、ex2 を外すと読めなくなり、読めない物のフォルダへ移る
 	flow := `{"id":"f1","title":"Flow","lineup":[{"kind":"page","id":"p1","type":"ex2:flow","title":"P","paper":"@matomezu/base:a4","orientation":"portrait"}]}`
-	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	if code, body := send(t, "PUT", s.URL+"/api/books-for-test/f1", `{"book":`+flow+`,"base":0}`, nil); code != 200 {
 		t.Fatalf("put = %d %s", code, body)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/plugins/remove", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/plugins/uninstall", `{"id":"ex2"}`, ai); got != `{"ok":true}` {
 		t.Fatalf("unlink = %s", got)
 	}
 	head := func(id string) (problem, warning string) {
@@ -1496,7 +1501,7 @@ func TestListsWhyABookCannotBeRead(t *testing.T) {
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", page, writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("page-add to a book whose page moved = %s", got)
 	}
-	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link again = %s", got)
 	}
 	if got := lock("p1"); !strings.HasPrefix(got, `{"ok":true`) || strings.Contains(moved(), "W032") {
@@ -1995,7 +2000,7 @@ func TestRecordsOfAnAddedSubject(t *testing.T) {
 	ai := joinedAI(t, s)
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
-	if got := link(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	next(t, screen) // plugins (linked)
@@ -2045,7 +2050,7 @@ func TestRecordBeingEditedStopsAIActions(t *testing.T) {
 	ai := joinedAI(t, s)
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
-	if got := link(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex9"); got != `{"id":"ex9","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	next(t, screen) // plugins (linked)
@@ -2191,10 +2196,11 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, hub.CloseAll)
 	cleanup(t, s.Close)
+	hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 	screen := listen(t, s.URL)
 	next(t, screen) // hello
 	catalog := func() string { _, c := get(t, s.URL+"/api/ai/catalog", "secret"); return c }
-	if got := link(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
+	if got := installAt(t, s, "../../test/added-plugins/ex2"); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
 	if got := next(t, screen); got != `plugins {"version":1}` {

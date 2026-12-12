@@ -42,7 +42,7 @@ export function stretchedBy(
   by: Point,
   paper: Size,
 ): { x: number; y: number; w: number; h: number } | typeof CANNOT_RESIZE {
-  return resizedBy(catalog, item, edges, by, paper, stretchOf(catalog, item.item) === "ratio")
+  return resizedBy(catalog, item, edges, by, paper, stretchOf(catalog, item.item, "items") === "ratio")
 }
 
 // ドラッグ中のアイテム id の通り道を覚え直す（drag.ts の track）

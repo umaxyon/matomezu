@@ -9,8 +9,6 @@
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
 //	GET  /api/plugins/{id}/files/{path...}  追加プラグイン id のフォルダの files/ の中のファイル（plugin_files.go。無効の物は配らない）   … 画面から
-//	POST /api/plugins        {"dir"} 開発者プロジェクトのフォルダの追加プラグインを足す（同じ id なら入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
-//	POST /api/plugins/remove {"id"} 追加プラグインを外す。{"ok"} か {"ok": false, "reason"}                     … 要合言葉
 //	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
@@ -20,12 +18,18 @@
 //	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
 //	POST /api/ai-edit-tickets  {"act", "places", "outcome", "entry", "lost"} 窓が、AI の変更のうちページとフォルダ places を見た（seen）・見られる前に消えた（lost。ステージエントリ entry の、消えた所と AI の値）（ai_edit_tickets.go）  … 画面から
-//	POST /api/screen-plugins/disable {"ids"} 窓が組み込めなかった追加プラグイン ids を、並びの順に無効に戻す（リンクした物もインストールした物も。アノテーションは残す。止めた窓のボタン）。
+//	POST /api/screen-plugins/disable {"ids"} 窓が組み込めなかった追加プラグイン ids を、並びの順に無効に戻す（アノテーションは残す。止めた窓のボタン）。
 //	                      もう足していない id は飛ばす（ほかの窓や AI が先に外していても、組まれない状態になれば成功）。
 //	                      {"ok"} か、無効にできなかった所で止めて {"ok": false, "id", "reason"}（それより前の物は無効のまま）  … 画面から
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
+//	POST /api/screen-plugins/stage-path {"path"} 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip。WSL の常駐なら Windows の形も）を、インストールする前に読む（plugin_stage.go）。
+//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "moved", "stops", "broken"}}
+//	                      か {"ok": false, "reason": "not-found" | "refused"}（断った理由はログに）  … 画面から
+//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-path と同じ答え（大きすぎれば reason "too-large"）  … 画面から
+//	POST /api/screen-plugins/install {"staged", "id"} 読んだ入れる元 staged を、名乗る id が id のときだけインストールする。{"ok"} か {"ok": false, "reason"}  … 画面から
+//	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
 //	POST /api/update/run     版を上げ始める（様子は update-status で知らせる）。{"ok": true} か、上げられない・もう上げているなら {"ok": false}  … 画面から
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
@@ -216,8 +220,6 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/screen/browsers", o.screen(o.browsersAPI))
 	mux.Handle("POST /api/screen/browsers/revoke", o.screen(o.revokeBrowserAPI))
 	mux.Handle("POST /api/open", o.auth(o.openAPI))
-	mux.Handle("POST /api/plugins", o.auth(o.linkPlugin))
-	mux.Handle("POST /api/plugins/remove", o.auth(o.unlinkPlugin))
 	mux.Handle("POST /api/plugins/install", o.auth(o.installPlugin))
 	mux.Handle("POST /api/plugins/uninstall", o.auth(o.uninstallPlugin))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
@@ -232,6 +234,10 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
 	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screen(o.ifUninstalled))
+	mux.Handle("POST /api/screen-plugins/stage-path", o.screen(o.stagePath))
+	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
+	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
+	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
 	mux.Handle("POST /api/screen/port", o.screen(func(w http.ResponseWriter, _ *http.Request) {
@@ -428,13 +434,11 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		CSS         string `json:"css,omitempty"`
 		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
 		Disabled bool `json:"disabled,omitempty"`
-		// 保管庫フォルダの plugins に入れた追加プラグイン（画面がアンインストールできる。無ければ開発者のフォルダを読む物）
-		Installed bool `json:"installed,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
 	plugins := make([]plugin, len(files))
 	for i, p := range files {
-		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled, Installed: p.Installed}
+		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled}
 		if p.UI != nil {
 			plugins[i].UI = fmt.Sprintf("api/plugins/%s/ui.js?v=%d", url.PathEscape(p.ID), v)
 		}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -34,7 +35,8 @@ func TestWorkLinesFollowTheWorkChangeAndTheJoinedText(t *testing.T) {
 	t.Parallel()
 	for _, state := range []string{"on", "off"} {
 		s, hub := joinWorld(t, joinStore(t))
-		if got := link(t, s, pluginDir(t, "lines", map[string]string{"index.ts": workLinePlugin, "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
+		hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+		if got := installAt(t, s, pluginDir(t, "lines", map[string]string{"index.ts": workLinePlugin, "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("link = %s", got)
 		}
 		turnOn(t, hub, "lines")

@@ -107,7 +107,7 @@ test("slide.allowed にも印を書け、広げた並びにケイパビリティ
   expect(ON_SLIDE_CHECK(marked).map(p => p.code)).toContain("E134")
 })
 
-// slide に置く形: 中身ごと拡大して描く形（テキストレンジと art の絵）と、描画シェイプ・スクラップボックス
+// slide に置く形: 中身ごと拡大して描く形（テキストレンジ・リスト・art の絵）と、描画シェイプ・スクラップボックス
 const BASIC_SHAPES = [
   "rounded",
   "diamond",
@@ -125,8 +125,10 @@ const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectan
 // 中に文字を書く形のうち、slide に置く物（星形は中身ごとは拡大しない）
 const STAR = "@matomezu/shape:shape-star"
 const NUMBER_CIRCLE = "@matomezu/shape:shape-number-circle"
+// リストは、高さを中身に合わせ、幅だけを変えて中身ごと拡大する
+const LIST = "@matomezu/list:shape-list"
 
-test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも印で選び、機能台帳の順に、テキストレンジ・番号の丸・art の絵を中身ごと拡大する（星形は allowed だけ）", () => {
+test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも印で選び、機能台帳の順に、リスト・テキストレンジ・番号の丸・art の絵を中身ごと拡大する（星形は allowed だけ）", () => {
   const types = [
     [SLIDE, SLIDE_PAGE],
     [DRAWING, DRAWING_TYPE],
@@ -139,6 +141,7 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
     expect(written.every(p => typeof p !== "string")).toBe(true)
     const slide = CORE_CATALOG.pageTypes.get(type)?.slide
     expect(slide?.allowed).toEqual([
+      LIST,
       ...BASIC_SHAPES,
       STAR,
       NUMBER_CIRCLE,
@@ -146,7 +149,7 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
       "@matomezu/scrap:shape-scrap-box",
       ...SLIDE_SHAPES,
     ])
-    expect(slide?.scaled?.items).toEqual([...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS])
+    expect(slide?.scaled?.items).toEqual([LIST, ...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS])
   }
 })
 

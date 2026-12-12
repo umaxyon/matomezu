@@ -52,7 +52,7 @@ func TestContinuingMovesTheReplyWait(t *testing.T) {
 	s, hub := joinWorld(t, joinStore(t))
 	room := newRoom(t, s.URL, "ひよこ")
 	old := joinedWith(t, s.URL, "L1", "S1", room, "")
-	if _, err := hub.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+	if _, err := hub.addFromDir("../../test/added-plugins/ex16"); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := hub.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {

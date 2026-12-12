@@ -106,10 +106,12 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
   // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、テキストレンジとシェイプと中に文字を書く形はシェイプパネルに並ぶ。
-  // 中に文字を書く形のうち星形は、中身ごとは拡大しない）
+  // 中に文字を書く形のうち星形は、中身ごとは拡大しない。リストは中身ごと拡大するが、ツールボックスに出す）
   const scaled = slideType.slide!.scaled?.items ?? []
-  expect(scaled.length).toBeGreaterThan(0)
-  const panel = slideType.slide!.allowed.filter(id => scaled.includes(id) || id === "@matomezu/shape:shape-star")
+  expect(scaled).toContain("@matomezu/list:shape-list")
+  const panel = slideType.slide!.allowed.filter(
+    id => (scaled.includes(id) && id !== "@matomezu/list:shape-list") || id === "@matomezu/shape:shape-star",
+  )
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
     slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !panel.includes(id)) as never,
   )
