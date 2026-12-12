@@ -8,7 +8,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ENABLED_PLUGINS } from "../../../web/src/plugins/base/settings/enabled-plugins"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { Uninstalled } from "../../../web/src/store/host-state"
+import type { InstalledStaged, PluginSource, Staged, Uninstalled } from "../../../web/src/store/host-state"
 import { pluginKit } from "../../../web/src/store/kit"
 import type { StoreOptions } from "../../../web/src/store/options"
 import { placeAdded } from "../../../web/src/ui/layout"
@@ -27,11 +27,12 @@ function enable(box: HTMLElement) {
   fireEvent.click(screen.getByRole("button", { name: "有効にする", hidden: true }))
 }
 
-// moved を移る物、stops を止まる物と答えるホストの口（アンインストールの口は uninstallHost）を持つ窓で、設定の「プラグイン」のタブを開く
+// moved を移る物、stops を止まる物と答えるホストの口（アンインストールの口は uninstallHost、インストールの口は installHost）を持つ窓で、設定の「プラグイン」のタブを開く
 function openPlugins(
   moved: readonly MovedIfOff[] = [],
   stops: readonly string[] = [],
   uninstallHost?: StoreOptions["uninstallHost"],
+  installHost?: StoreOptions["installHost"],
 ) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
@@ -40,6 +41,7 @@ function openPlugins(
     added: [EX],
     unreadableHost: { purge: async () => PURGED, movedIfOff: async () => ({ moved, stops }) },
     ...(uninstallHost ? { uninstallHost } : {}),
+    ...(installHost ? { installHost } : {}),
   })
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>
@@ -243,4 +245,80 @@ test("入れた物の行には状態に関わらず［アンインストール�
   await waitFor(() => expect(asked).toEqual(["broken"]))
   expect(await screen.findByText("アンインストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
   expect(screen.queryByText("broken をアンインストールしています…")).toBeNull() // 断られたら待たせない
+})
+
+test("［追加プラグインをインストール…］は、入れる元を常駐に読んでもらい、名乗り・入れ替える物・移る物を出して確かめてから、確かめた id で入れる", async () => {
+  const read: PluginSource[] = []
+  const installed: [string, string][] = []
+  const unstaged: string[] = []
+  let staged: Staged = { state: "not-found" }
+  let answer: InstalledStaged = { state: "installed" }
+  openPlugins([], [], undefined, {
+    stage: async source => {
+      read.push(source)
+      return staged
+    },
+    install: async (token, id) => {
+      installed.push([token, id])
+      return answer
+    },
+    unstage: async token => {
+      unstaged.push(token)
+    },
+  })
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: "追加プラグインをインストール…", hidden: true }))
+    return screen.getByText("追加プラグインをインストール").closest("dialog") as HTMLElement
+  }
+  let dialog = open()
+  const path = within(dialog).getByLabelText("このマシンの場所")
+  const readButton = within(dialog).getByRole("button", { name: "読む", hidden: true })
+  expect(readButton.hasAttribute("disabled")).toBe(true) // 打つまで読めない
+  fireEvent.change(path, { target: { value: "C:\\work\\tetris" } })
+  fireEvent.click(readButton)
+  expect(await within(dialog).findByText("⚠ 見つかりません")).toBeTruthy()
+  expect(read).toEqual([{ path: "C:\\work\\tetris" }])
+  // 入っている物の入れ直し: 入れ替える版・止まる物・移る物を出す
+  staged = {
+    state: "staged",
+    plugin: {
+      staged: "s1",
+      id: "@ex/tetris",
+      title: "テトリス",
+      version: "0.4.0",
+      description: "落ち物",
+      installed: "0.3.0",
+      linked: false,
+      moved: [{ id: "p1", kind: "page", holder: "b1", code: "W027", type: "@ex/tetris:board" }],
+      stops: ["@ex/lane"],
+    },
+  }
+  fireEvent.keyDown(path, { key: "Enter" })
+  const ask = (await screen.findByText("「テトリス 0.4.0」をインストールしますか")).closest("dialog") as HTMLElement
+  for (const line of [
+    "落ち物",
+    "入っている 0.3.0 と入れ替えます。入れ替えると無効に戻ります",
+    "テトリス を使う次のプラグインも動かなくなります: @ex/lane",
+    "ページ 1 枚が読めない物のフォルダへ移ります",
+    "画面を読み直します",
+  ])
+    expect(within(ask).getByText(line)).toBeTruthy()
+  expect(screen.queryByText("追加プラグインをインストール")).toBeNull() // 読めたら入れる元のダイアログは閉じる
+  fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
+  await waitFor(() => expect(unstaged).toEqual(["s1"])) // やめたら読んだ物を捨ててもらう
+  expect(installed).toEqual([])
+  // 初めて入れる物: 有効にするまで動かないことを出し、確かめた id で入れる。断られたらトースト
+  staged = {
+    state: "staged",
+    plugin: { staged: "s2", id: "@ex/new", title: "新", version: "1.0.0", linked: false, moved: [], stops: [] },
+  }
+  answer = { state: "refused", reason: "changed" }
+  dialog = open()
+  fireEvent.change(within(dialog).getByLabelText("このマシンの場所"), { target: { value: "/work/new" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "読む", hidden: true }))
+  expect(await screen.findByText("インストールしても、有効にするまで動きません")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "インストール", hidden: true }))
+  await waitFor(() => expect(installed).toEqual([["s2", "@ex/new"]]))
+  expect(await screen.findByText("インストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
+  expect(screen.queryByText("新 をインストールしています…")).toBeNull() // 断られたら待たせない
 })
