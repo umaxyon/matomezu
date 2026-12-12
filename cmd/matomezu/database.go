@@ -31,18 +31,23 @@ func postgresOptions(h *home.Home) (storage.PostgresOptions, error) {
 	return storage.PostgresOptions{Host: id.HostID, SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir()}, nil
 }
 
-// openStore は、常駐の置き場 db を開く。dirty は、前の毎日の分のあとに書き込みがあったか（PostgreSQL では見られないので、あった物とする）
+// openStore は、常駐の置き場 db を開く。dirty は、前の毎日の分のあとに書き込みがあったか
 func openStore(h *home.Home, db storage.Database) (store storage.Storage, dirty bool, err error) {
-	if db.Postgres != "" {
+	if db.IsPostgres() {
 		o, err := postgresOptions(h)
 		if err != nil {
 			return nil, false, err
 		}
-		store, err := storage.OpenPostgres(db.Postgres, o)
+		store, err := db.OpenPostgres(o)
 		if err != nil {
-			return nil, false, fmt.Errorf("open the database %s: %w", storage.MaskDatabase(db.Postgres), err)
+			return nil, false, fmt.Errorf("open the database %s: %w", db, err)
 		}
-		return store, true, nil
+		dirty, err := storage.WrittenSinceBackup(store, h.BackupsDir())
+		if err != nil {
+			store.Close()
+			return nil, false, err
+		}
+		return store, dirty, nil
 	}
 	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
 	dirty, err = storage.ChangedSinceBackup(db.SQLite, h.BackupsDir())
@@ -74,24 +79,23 @@ func (c *dbInitCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if db.Postgres == "" {
+	if !db.IsPostgres() {
 		return fmt.Errorf("matomezu db init makes tables in PostgreSQL: give a postgres:// database (SQLite files are made when the server starts)")
 	}
-	shown := storage.MaskDatabase(db.Postgres)
-	switch err := storage.InitPostgres(db.Postgres); {
+	switch err := db.InitPostgres(); {
 	case errors.Is(err, storage.ErrSchemaExists):
-		return fmt.Errorf("%s has matomezu's tables already", shown)
+		return fmt.Errorf("%s has matomezu's tables already", db)
 	case errors.Is(err, storage.ErrForeignTables):
-		return fmt.Errorf("%s has other tables: make an empty database for matomezu", shown)
+		return fmt.Errorf("%s has other tables: make an empty database for matomezu", db)
 	case errors.Is(err, storage.ErrOldPostgres):
-		return fmt.Errorf("%s: matomezu needs PostgreSQL 15 or newer", shown)
+		return fmt.Errorf("%s: matomezu needs PostgreSQL 15 or newer", db)
 	case err != nil:
-		return fmt.Errorf("could not make the tables in %s: %w", shown, err)
+		return fmt.Errorf("could not make the tables in %s: %w", db, err)
 	}
 	h, err := openHome()
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Made matomezu's tables in %s.\nTo use it, write {\"url\": \"<the connection string>\"} in %s and start the server again (matomezu stop, then matomezu start).\n", shown, h.DatabaseSettingsPath())
+	fmt.Printf("Made matomezu's tables in %s.\nTo use it, write {\"url\": \"<the connection string>\"} in %s and start the server again (matomezu stop, then matomezu start).\n", db, h.DatabaseSettingsPath())
 	return nil
 }

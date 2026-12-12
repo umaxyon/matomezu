@@ -138,12 +138,12 @@ func restoreInto(h *home.Home, src string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if db.Postgres == "" {
+	if !db.IsPostgres() {
 		return storage.RestoreData(db.SQLite, h.BackupsDir(), src, now)
 	}
 	o, err := postgresOptions(h)
 	if err != nil {
 		return "", err
 	}
-	return storage.RestorePostgres(db.Postgres, o, h.BackupsDir(), src, now)
+	return db.RestorePostgres(o, h.BackupsDir(), src, now)
 }

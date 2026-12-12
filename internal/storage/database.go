@@ -1,17 +1,42 @@
 package storage
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
-// Database は、接続文字列が指す置き場: SQLite のファイルか、PostgreSQL の database
+// Database は、接続文字列が指す置き場: SQLite のファイルか、PostgreSQL の database。
+// PostgreSQL の接続文字列（パスワードを含みうる）は外に出さず、つなぐ口（OpenPostgres など）だけが読む。String と JSON は伏せた物（Shown）
 type Database struct {
 	SQLite   string // SQLite のファイルの絶対パス（PostgreSQL なら空）
-	Postgres string // PostgreSQL の接続文字列（SQLite なら空）
+	postgres string // PostgreSQL の接続文字列（SQLite なら空）
+}
+
+// IsPostgres は、PostgreSQL の置き場か
+func (d Database) IsPostgres() bool { return d.postgres != "" }
+
+func (d Database) String() string { return d.Shown() }
+
+func (d Database) GoString() string { return "storage.Database(" + d.Shown() + ")" }
+
+func (d Database) MarshalJSON() ([]byte, error) { return json.Marshal(d.Shown()) }
+
+// OpenPostgres は、PostgreSQL の置き場を開く（OpenPostgres を見よ）
+func (d Database) OpenPostgres(o PostgresOptions) (Storage, error) {
+	return OpenPostgres(d.postgres, o)
+}
+
+// InitPostgres は、PostgreSQL の database に matomezu の表を作る（InitPostgres を見よ）
+func (d Database) InitPostgres() error { return InitPostgres(d.postgres) }
+
+// RestorePostgres は、PostgreSQL の置き場の中身をデータのファイル src に置き換える（RestorePostgres を見よ）
+func (d Database) RestorePostgres(o PostgresOptions, dir, src string, now time.Time) (string, error) {
+	return RestorePostgres(d.postgres, o, dir, src, now)
 }
 
 // ParseDatabase は、接続文字列 s の置き場。空なら内部の SQLite（internal）。
@@ -34,7 +59,7 @@ func ParseDatabase(s, internal string) (Database, error) {
 		if _, err := url.Parse(s); err != nil {
 			return Database{}, fmt.Errorf("the postgres:// database cannot be read: %s", MaskDatabase(s))
 		}
-		return Database{Postgres: s}, nil
+		return Database{postgres: s}, nil
 	}
 	return Database{}, fmt.Errorf("the database must start with sqlite:// or postgres://")
 }
@@ -62,8 +87,8 @@ func MaskDatabase(s string) string {
 
 // Shown は、画面に見せる接続文字列（SQLite は sqlite:// と絶対パス、PostgreSQL はパスワードを伏せた物）
 func (d Database) Shown() string {
-	if d.Postgres != "" {
-		return MaskDatabase(d.Postgres)
+	if d.postgres != "" {
+		return MaskDatabase(d.postgres)
 	}
 	p := filepath.ToSlash(d.SQLite)
 	if !strings.HasPrefix(p, "/") {
