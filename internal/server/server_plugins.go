@@ -36,16 +36,18 @@ func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// installPlugin は、開発者プロジェクトのフォルダ dir（常駐から見た道）を保管庫フォルダに写して入れる（install-plugin）
+// installPlugin は、インストール元 source（場所は常駐から見た道）から取ってきて、保管庫フォルダに写して入れる（install-plugin）。
+// downgrade でなければ、入っている物より古い版は断る
 func (o Options) installPlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Dir string `json:"dir"`
+		Source    InstallSource `json:"source"`
+		Downgrade bool          `json:"downgrade"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Dir == "" {
-		http.Error(w, "the body must be {\"dir\"}", http.StatusBadRequest)
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Source.Kind == "" {
+		http.Error(w, "the body must be {\"source\", \"downgrade\"}", http.StatusBadRequest)
 		return
 	}
-	id, err := o.Hub.InstallPlugin(req.Dir)
+	id, err := o.Hub.InstallPlugin(req.Source, req.Downgrade)
 	if err != nil {
 		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
 		return
@@ -152,17 +154,24 @@ func stagedAnswer(w http.ResponseWriter, what string, s *StagedPlugin, err error
 	writeJSON(w, map[string]any{"ok": true, "plugin": s})
 }
 
-// stagePath は、画面の口: 常駐のマシンの場所 path（フォルダ・matomezu.json・zip）を、インストールする前に読む（インストールの 1 段目）
-func (o Options) stagePath(w http.ResponseWriter, r *http.Request) {
+// stageSource は、画面の口: インストール元を、インストールする前に読む（インストールの 1 段目）。
+// text は利用者が欄に打った物（このマシンの場所・npm の名前・URL）、source は種類の付いた名指し（どちらか 1 つ）
+func (o Options) stageSource(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Path string `json:"path"`
+		Text   string         `json:"text"`
+		Source *InstallSource `json:"source"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || strings.TrimSpace(req.Path) == "" {
-		http.Error(w, "the body must be {\"path\"}", http.StatusBadRequest)
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || (strings.TrimSpace(req.Text) == "") == (req.Source == nil) {
+		http.Error(w, "the body must be {\"text\"} or {\"source\"}", http.StatusBadRequest)
 		return
 	}
-	s, err := o.Hub.StagePath(req.Path)
-	stagedAnswer(w, req.Path, s, err)
+	if req.Source != nil {
+		s, err := o.Hub.StageSource(*req.Source)
+		stagedAnswer(w, string(req.Source.Kind), s, err)
+		return
+	}
+	s, err := o.Hub.StageText(req.Text)
+	stagedAnswer(w, req.Text, s, err)
 }
 
 // stageZip は、画面の口: 窓が送った zip（本文のバイト列）を、インストールする前に読む（インストールの 1 段目）
@@ -186,7 +195,7 @@ func (o Options) installStaged(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the body must be {\"staged\", \"id\"}", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.InstallStaged(req.Staged, req.ID); err != nil {
+	if err := o.Hub.InstallStaged(req.Staged, req.ID, true); err != nil {
 		fmt.Fprintf(os.Stderr, "install-plugin %s from the screen: refused: %v\n", req.ID, err)
 		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
 		return

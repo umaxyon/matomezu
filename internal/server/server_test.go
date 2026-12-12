@@ -366,7 +366,7 @@ func installAt(t *testing.T, s *httptest.Server, dir string) string {
 			v.(*Hub).SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 		}
 	}
-	body, _ := json.Marshal(map[string]string{"dir": dir})
+	body, _ := json.Marshal(map[string]any{"source": pathSource(dir)})
 	_, got := send(t, "POST", s.URL+"/api/plugins/install", string(body), ai)
 	var out struct{ ID string }
 	if json.Unmarshal([]byte(got), &out) == nil && out.ID != "" && known {
@@ -402,7 +402,7 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 	if code, _ := send(t, "GET", s.URL+"/api/plugins/a/ui.js", "", map[string]string{"Origin": "http://evil.example"}); code != 403 {
 		t.Fatalf("from another site = %d, want 403", code)
 	}
-	if code, _ := send(t, "POST", s.URL+"/api/plugins/install", `{"dir":"`+a+`"}`, nil); code != 401 {
+	if code, _ := send(t, "POST", s.URL+"/api/plugins/install", `{"source":{"kind":"path","path":"`+a+`"}}`, nil); code != 401 {
 		t.Fatalf("link without the token = %d, want 401", code)
 	}
 }

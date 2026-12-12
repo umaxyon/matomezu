@@ -168,7 +168,7 @@ func TestSystemFoldersAreAddedAtStartAndWhenPluginsChange(t *testing.T) {
 		"ui.tsx": "export default 1",
 	})
 	again.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
-	if _, err := again.InstallPlugin(dir); err != nil {
+	if _, err := again.InstallPlugin(pathSource(dir), false); err != nil {
 		t.Fatal(err)
 	}
 	turnOn(t, again, "a")
