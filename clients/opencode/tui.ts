@@ -1,6 +1,7 @@
 // opencode の TUI のプラグイン（V2）: TUI のプロセスの中で動く。
 // - サーバーのプラグイン（index.ts）が RPC の知らせで渡す、利用者に見せる文を、その会話を開いている TUI にだけトーストで出す（ほかの会話を開いている TUI には出さない）
 // - 置き換えた会話: /new と /clear は、会話を離れて空の画面へ移る。離れた会話と、そのあと開いた会話を、RPC のメソッドでサーバーのプラグインに渡す（replaced.ts）
+// - 出ていない会話: 出している会話を、変わったときと SHOWN_EVERY ごとに、RPC のメソッドでサーバーのプラグインに渡す（offscreen.ts。閉じた・落ちた TUI は渡さなくなる）
 import {
   ARRIVED_METHOD,
   type ArrivedData,
@@ -9,7 +10,9 @@ import {
   MESSAGE_EVENT,
   type MessageData,
   RPC_ID,
+  SHOWN_METHOD,
 } from "./names"
+import { SHOWN_EVERY } from "./offscreen"
 
 // Route は、TUI が今出している画面（空の画面は、次の発言で会話を作るフォルダを持つ）
 export type Route = { type: string; sessionID?: string; location?: { directory?: string } }
@@ -59,6 +62,17 @@ export const watchRoutes = (tui: string, moves: Moves) => {
   }
 }
 
+// watchShown は、TUI の画面を読むたびに呼ぶ関数を返す: 会話を出していれば、その会話が前に渡した物と違うか、前に渡してから SHOWN_EVERY を過ぎたら shown に渡す
+export const watchShown = (shown: (sessionID: string) => void) => {
+  let last: { sessionID: string; at: number } | undefined
+  return (route: Route, now = Date.now()) => {
+    if (route.type !== "session" || route.sessionID === undefined) return
+    if (last?.sessionID === route.sessionID && now - last.at < SHOWN_EVERY) return
+    last = { sessionID: route.sessionID, at: now }
+    shown(route.sessionID)
+  }
+}
+
 export default {
   id: "matomezu",
   async setup(api: Api) {
@@ -80,7 +94,12 @@ export default {
       left: (d, directory) => send(LEFT_METHOD, d, directory),
       arrived: (d, directory) => send(ARRIVED_METHOD, d, directory),
     })
-    const timer = setInterval(() => seen(api.ui.router.current()), ROUTE_POLL)
+    const shown = watchShown(sessionID => send(SHOWN_METHOD, { sessionID }))
+    const timer = setInterval(() => {
+      const route = api.ui.router.current()
+      seen(route)
+      shown(route)
+    }, ROUTE_POLL)
     return () => {
       clearInterval(timer)
       stop.abort()
