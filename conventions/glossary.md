@@ -54,7 +54,7 @@
 | 開発者プロジェクト | 追加プラグインを作るプロジェクト。matomezu の中（このリポジトリ）は含まない。利用者のローカルの Claude が作るときの作業の場所も同じ |
 | プラグイン API | 追加プラグインとビルトインプラグインが使ってよい名前と型の約束。入口は `matomezu`・`matomezu/ui`・`matomezu/catalog`。ビルトインプラグインだけが使ってよい名前（`plugin-api/builtin.ts`）も含む |
 | プラグイン API の版 | プラグイン API の形の版（semver）。`matomezu.json` の `pluginApi` |
-| プラグインSDK | 開発者プロジェクトに入れる、プラグイン API の型と `matomezu/testing` の npm のパッケージ（`@matomezu/plugin-sdk`。`matomezu` の名前で入れる） |
+| プラグインSDK | 開発者プロジェクトに入れる、プラグインを作るための npm のパッケージ（`@matomezu/plugin-sdk`。`matomezu` の名前で入れる） |
 | プラグインの版 | プラグインそのものの版。追加プラグインは `matomezu.json` の `version`、ビルトインプラグインは matomezu の版。常駐間通信プロトコルの版・プラグイン API の版（`pluginApi`）・データの形の番号（dataVersion）・定義の `version` とは別 |
 | `plugin-modules` | 追加プラグインが借りる、import の名前から実物を引く表（`web/src/plugin-modules`） |
 | `matomezu/testing` | 開発者プロジェクトのテストで、ビルトインプラグインと自分のプラグインで matomezu を丸ごと組む入口（`web/src/testing`） |
