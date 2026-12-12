@@ -56,7 +56,20 @@ type SessionTalk struct {
 	LeftTitle string    `json:"leftTitle,omitempty"` // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない）
 	// PartMismatchSeen は、添えられた partMismatch を常駐が受けた（伝えるかは常駐が決め、伝える文は ForAI に入る。受けない古い常駐なら、フックがその場で伝える）
 	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
+	// Carried と Joined は、ターンの始まりに joined の JoinedApart を添えたときだけ答える（添えなければ、前の会話から移した参加者を伝える文は ForAI に入る）
+	Carried string `json:"carried,omitempty"` // 前の会話から移した参加者を伝える文（参加を伝える文が続く）
+	Joined  string `json:"joined,omitempty"`  // その会話に受け入れ済みの参加者が結ばれているか（JoinedHeld か JoinedNone）
 }
+
+// JoinedApart は、ターンの始まり（POST /api/ai/talked）の joined の値: 参加を伝える文を ForAI に混ぜずに分けて答えさせる
+// （参加を伝える文をターンごとの文と別に持ち続ける AI のプログラムの部品が名乗る）
+const JoinedApart = "apart"
+
+// SessionTalk の Joined の値
+const (
+	JoinedHeld = "held" // その会話に、受け入れ済みの参加者が結ばれている
+	JoinedNone = "none" // 結ばれていない（参加を伝える文を持ち続けていれば捨てる）
+)
 
 // ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と AI の側の上限（AIScale）。どちらもトークン（POST /api/ai/context-use の contextUse）
 type ContextUse struct {

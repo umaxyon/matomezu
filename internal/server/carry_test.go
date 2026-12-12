@@ -72,6 +72,27 @@ func TestClearCarriesTheParticipantToANewProgram(t *testing.T) {
 	}
 }
 
+// joined に apart を添えたターンの始まり: 前の会話から移した参加者を伝える文は forAi に混ぜずに carried で返り、
+// その会話に受け入れ済みの参加者が結ばれているかが joined で返る（誰も結ばれていない会話は none）
+func TestTalkedApartAnswersTheCarriedTextAndWhetherJoined(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"200","joined":"apart"}`)
+	if !strings.HasPrefix(out.Carried, carriedText) || !strings.Contains(out.Carried, "Workroom name: すずめ") || out.ForAI != "" || out.Joined != aiwire.JoinedHeld {
+		t.Fatalf("talked = %+v", out)
+	}
+	if again := talkedAs(t, s.URL, `{"sessionId":"S2","host":"200","joined":"apart"}`); again.Carried != "" || again.Joined != aiwire.JoinedHeld {
+		t.Fatalf("again = %+v", again)
+	}
+	if other := talkedAs(t, s.URL, `{"sessionId":"S9","joined":"apart"}`); other.Carried != "" || other.Joined != aiwire.JoinedNone {
+		t.Fatalf("other = %+v", other)
+	}
+	if mixed := talkedAs(t, s.URL, `{"sessionId":"S9"}`); mixed.Joined != "" {
+		t.Fatalf("answered joined without apart: %+v", mixed)
+	}
+}
+
 // 端末の /clear（同じプロセスのまま）: プロセス id で移り、AI にだけ伝わる。通り道は AI のプログラムを立てたときのセッション id で開いているので、送り先エッジは変えずに届き続ける
 func TestClearInTheSameProgramKeepsTheWakeTarget(t *testing.T) {
 	t.Parallel()
