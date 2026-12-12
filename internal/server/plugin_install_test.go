@@ -100,19 +100,18 @@ func TestAddingAPluginTurnsItOff(t *testing.T) {
 func TestReinstalledPluginsAreTurnedOffAtTheStart(t *testing.T) {
 	t.Parallel()
 	eng := testEngine(t)
-	build := func(name string, reinstalled bool) *plugin.Bundle {
+	build := func(name string) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.Reinstalled = reinstalled
 		return b
 	}
 	store := joinStore(t)
 	if err := store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: json.RawMessage(`{"` + enabledPluginsSetting + `":["ex2","ex13"]}`)}}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHub(store, eng, build("ex2", true), build("ex13", false))
+	h, err := NewHubReinstalled(store, eng, []string{"ex2"}, build("ex2"), build("ex13"))
 	if err != nil {
 		t.Fatal(err)
 	}

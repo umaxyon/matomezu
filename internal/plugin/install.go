@@ -5,6 +5,7 @@ package plugin
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -106,9 +107,9 @@ func copyFile(from, to string) error {
 	return out.Close()
 }
 
-// Place は、開発者プロジェクト src を root の下の id のフォルダに写す（入れてあれば入れ替える）。写すのは . で始まる作業用のフォルダ（立つときに読まない）に写してから入れ替える。
+// PlaceProject は、開発者プロジェクト src を root の下の id のフォルダに写す（入れてあれば入れ替える）。写すのは . で始まる作業用のフォルダ（立つときに読まない）に写してから入れ替える。
 // putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す
-func Place(root, src, id string) (putBack, done func(), err error) {
+func PlaceProject(root, src, id string) (putBack, done func(), err error) {
 	dir, err := InstallDir(root, id)
 	if err != nil {
 		return nil, nil, err
@@ -148,6 +149,43 @@ func Place(root, src, id string) (putBack, done func(), err error) {
 		return nil, nil, err
 	}
 	return putBack, func() { os.RemoveAll(tmp) }, nil
+}
+
+// ErrOtherID は、InstallProject に渡した want と、入れる元の名乗る id が違う
+var ErrOtherID = errors.New("the plugin names another id")
+
+// InstallProject は、開発者プロジェクト src を変換して確かめ（ビルトインプラグインを依存先に書いた物は断る。builtin はビルトインプラグインか）、
+// root の下の id のフォルダに写して入れ替え、写した物を変換し直して返す。want が空でなければ、名乗る id が want でない物を ErrOtherID で断る。
+// 写したあとにだめなら前の物に戻す。putBack は、返したあとに取りやめるとき前の物に戻す。done は、取りやめないときに前の物を消す
+func InstallProject(root, src, want string, modules Modules, builtin func(id string) bool) (b *Bundle, putBack, done func(), err error) {
+	first, err := Build(src, modules)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := BuiltinDependency(first.Manifest, builtin); err != nil {
+		return nil, nil, nil, err
+	}
+	id := first.Manifest.ID
+	if want != "" && id != want {
+		return nil, nil, nil, fmt.Errorf("%w: it names %q, not %q", ErrOtherID, id, want)
+	}
+	putBack, done, err = PlaceProject(root, src, id)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	dir, err := InstallDir(root, id)
+	if err == nil {
+		b, err = Build(dir, modules)
+	}
+	if err == nil && b.Manifest.ID != id {
+		err = fmt.Errorf("plugin %s: the copied project names %q, not %q", src, b.Manifest.ID, id)
+	}
+	if err != nil {
+		putBack()
+		done()
+		return nil, nil, nil, err
+	}
+	return b, putBack, done, nil
 }
 
 // SameProject は、開発者プロジェクト src を写すと、写した物 dir と同じ中身になるか（写す物の名前と中身を比べる。dir が無ければ偽）

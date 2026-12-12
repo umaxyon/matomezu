@@ -63,7 +63,7 @@ func TestPlaceAndSameProject(t *testing.T) {
 	if same, err := SameProject(src, dir); err != nil || same {
 		t.Fatalf("before placing: %v, %v", same, err)
 	}
-	_, done, err := Place(root, src, "@me/x")
+	_, done, err := PlaceProject(root, src, "@me/x")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestPlaceAndSameProject(t *testing.T) {
 	if same, err := SameProject(src, dir); err != nil || same {
 		t.Fatalf("with another file: %v, %v", same, err)
 	}
-	putBack, done, err := Place(root, src, "@me/x")
+	putBack, done, err := PlaceProject(root, src, "@me/x")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -45,8 +45,6 @@ type Bundle struct {
 	Engine   string // ホストのエンジンで動かす JS（CommonJS。index.ts から）
 	UI       []byte // 画面で import() する JS（ES モジュール。matomezu.json の ui から）
 	CSS      []byte // 画面で読む CSS（無ければ nil）
-	// Reinstalled は、立つときに --plugin の中身で入れ直した物（無効に戻す）
-	Reinstalled bool
 }
 
 // Modules は借りる名前と、それぞれが出している名前。Engine はホストのエンジンの表、UI は画面の表
