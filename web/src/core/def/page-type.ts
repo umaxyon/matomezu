@@ -17,6 +17,7 @@ import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { PaperRule } from "../paper"
 import type { Page } from "../schema/page"
+import type { Migrations } from "./migrate"
 import type { TokenDef } from "./theme"
 
 // タイプが選んだアイテムに渡す指定（アイテムの id → 指定。指定の形は、アイテムを作ったプラグインが ItemOptionTable に書き足して決める）
@@ -57,7 +58,8 @@ type PageGrouping = "none" | "binder"
 // Picked は、アイテムを選ぶ書き方: プラグインが書く定義は ItemPick（印も書ける）、組み上がった機能台帳は string（広げた id の並び）
 export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeExtras {
   id: string // ページのデータの type の値
-  version: number // ページのデータの形の版
+  version: number // 定義の版（ページのデータの形が変わったら上げる。1 から）
+  migrate?: Migrations // 古い版のページを今の版にする関数（中のアイテムは先に今の版になっている。core/def/migrate.ts）
   title: MessageKey // タイプの名前
   paper: PaperRule
   // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・hidden・items・slide・settings と、バインダの lineup とは別の名前）
