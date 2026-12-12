@@ -1,6 +1,8 @@
 // opencode の TUI のプラグイン（V2）: TUI のプロセスの中で動く。
 // - サーバーのプラグイン（index.ts）が RPC の知らせで渡す、利用者に見せる文を、その会話を開いている TUI にだけトーストで出す（ほかの会話を開いている TUI には出さない）
 // - 置き換えた会話: /new と /clear は、会話を離れて空の画面へ移る。離れた会話と、そのあと開いた会話を、RPC のメソッドでサーバーのプラグインに渡す（replaced.ts）
+// - 出ていない会話: 出している会話と、実行中の会話（ほかの会話へ移っても、ターンの途中の会話は寝かせない）を、変わったときと SHOWN_EVERY ごとに、
+//   RPC のメソッドでサーバーのプラグインに渡す（offscreen.ts。閉じた・落ちた TUI は渡さなくなる）
 import {
   ARRIVED_METHOD,
   type ArrivedData,
@@ -9,7 +11,9 @@ import {
   MESSAGE_EVENT,
   type MessageData,
   RPC_ID,
+  SHOWN_METHOD,
 } from "./names"
+import { SHOWN_EVERY } from "./offscreen"
 
 // Route は、TUI が今出している画面（空の画面は、次の発言で会話を作るフォルダを持つ）
 export type Route = { type: string; sessionID?: string; location?: { directory?: string } }
@@ -59,12 +63,48 @@ export const watchRoutes = (tui: string, moves: Moves) => {
   }
 }
 
+// EXECUTION_STARTED は会話の実行が始まった知らせ、EXECUTION_ENDED は終わった知らせの種類（opencode のサーバーのイベント）
+const EXECUTION_STARTED = "session.execution.started"
+const EXECUTION_ENDED = new Set([
+  "session.execution.succeeded",
+  "session.execution.failed",
+  "session.execution.interrupted",
+])
+
+// watchRunning は、サーバーのイベントを受けるたびに呼ぶ関数を返す: 実行中の会話の集まり running を、実行の始まりと終わりで直す
+export const watchRunning = (running: Set<string>) => (event: { type: string; data?: unknown }) => {
+  const sessionID = (event.data as { sessionID?: unknown } | undefined)?.sessionID
+  if (typeof sessionID !== "string") return
+  if (event.type === EXECUTION_STARTED) running.add(sessionID)
+  else if (EXECUTION_ENDED.has(event.type)) running.delete(sessionID)
+}
+
+// watchShown は、TUI の画面を読むたびに呼ぶ関数を返す: 出している会話と実行中の会話 running のそれぞれを、前に渡してから SHOWN_EVERY を過ぎたか、
+// 初めてなら shown に渡す
+export const watchShown = (shown: (sessionID: string) => void) => {
+  const told = new Map<string, number>()
+  return (route: Route, running: Iterable<string> = [], now = Date.now()) => {
+    const ids = new Set(running)
+    if (route.type === "session" && route.sessionID !== undefined) ids.add(route.sessionID)
+    for (const [id] of told) if (!ids.has(id)) told.delete(id)
+    for (const id of ids) {
+      const at = told.get(id)
+      if (at !== undefined && now - at < SHOWN_EVERY) continue
+      told.set(id, now)
+      shown(id)
+    }
+  }
+}
+
 export default {
   id: "matomezu",
   async setup(api: Api) {
     const stop = new AbortController()
+    const running = new Set<string>()
+    const ran = watchRunning(running)
     void (async () => {
       for await (const event of api.client.event.subscribe({ signal: stop.signal })) {
+        ran(event)
         if (event.type !== TYPE) continue
         const data = event.data as MessageData
         const here = api.ui.router.current()
@@ -80,7 +120,12 @@ export default {
       left: (d, directory) => send(LEFT_METHOD, d, directory),
       arrived: (d, directory) => send(ARRIVED_METHOD, d, directory),
     })
-    const timer = setInterval(() => seen(api.ui.router.current()), ROUTE_POLL)
+    const shown = watchShown(sessionID => send(SHOWN_METHOD, { sessionID }))
+    const timer = setInterval(() => {
+      const route = api.ui.router.current()
+      seen(route)
+      shown(route, running)
+    }, ROUTE_POLL)
     return () => {
       clearInterval(timer)
       stop.abort()

@@ -7,9 +7,12 @@ import {
   type Processes,
   type SessionApi,
   sendModel,
+  sendOffscreen,
+  startOffscreen,
   startWatch,
   talked,
 } from "../../../clients/opencode/matomezu"
+import { newSeen, onShown } from "../../../clients/opencode/offscreen"
 import { newReplaced, onArrived } from "../../../clients/opencode/replaced"
 
 const repo = join(import.meta.dir, "..", "..", "..")
@@ -27,6 +30,7 @@ const lineOf = (args: string[]) =>
   args
     .join(" ")
     .replace(/--host \d+/, "--host <pid>")
+    .replace(/--host=\d+/, "--host=<pid>")
     .replace(/--replaces=\S+/, "--replaces=<id>")
     .replace(/--web \S+/, "--web .")
 
@@ -58,10 +62,17 @@ test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   await talked(session, m, say, { sessionID: "ses_parts_2", prompt: { text: "hi" } }, p)
   await sendModel(session, m, { sessionID: "ses_parts_2", model: { providerID: "p", id: "x" } }, p)
   startWatch({ bin: "/x/parts-matomezu" }, p)()
+  const stopOffscreen = startOffscreen({ bin: "/x/parts-offscreen" }, p)
+  const s = newSeen()
+  onShown(s, "ses_parts_gone", 0)
+  sendOffscreen(s, p, 60_000)
+  stopOffscreen()
+  await new Promise(resolve => setTimeout(resolve, 0)) // 出ていない会話を送るのは待たない
   // MCP は opencode が立て、Windows の入口に本体の場所を聞く行はシェルの 1 行に書く
   lines.push(lineOf(mcpServer(m).command.slice(1)), lineOf(mcpServer({ ...m, root: repo }).command.slice(1)))
   const source = readFileSync(join(repo, "clients", "opencode", "matomezu.ts"), "utf8")
   lines.push(...[...source.matchAll(/" (opencode executable)"/g)].map(found => found[1] ?? ""))
+  expect(lines).toContain("opencode hook offscreen --host=<pid>")
   expect(new Set(lines).size).toBeGreaterThanOrEqual(6)
   expect(lines.filter(line => !known.has(line))).toEqual([])
 })

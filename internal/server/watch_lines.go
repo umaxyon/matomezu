@@ -185,14 +185,14 @@ func (l *wakeLine) reaches(n participantNote) bool {
 }
 
 // wakeReachLocked は、参加者 id に、起こす知らせを渡せる通り道がつながっているか（engine.WakeReaches・engine.WakeNone）。
-// 準備中の参加者と、その会話が無い（absent）と答えた通り道は数えない（h.mu を持って呼ぶ）
+// 準備中の参加者と、その会話が無い（absent）と答えた通り道と、出ていないセッション（offscreen.go）は数えない（h.mu を持って呼ぶ）
 func (h *Hub) wakeReachLocked(id string) string {
 	n := h.participantNotes[id]
 	if !n.ready() {
 		return engine.WakeNone
 	}
 	for l := range h.wakeLines {
-		if l.reaches(n) && !h.wakeAbsent[id][l.id] {
+		if h.lendsTo(l, n) && !h.wakeAbsent[id][l.id] {
 			return engine.WakeReaches
 		}
 	}
@@ -211,7 +211,7 @@ func (h *Hub) wakeState(id string) string {
 }
 
 // wakeStateLocked は、参加者 id の起こす知らせの通り道の様子（engine.WakeEnded・WakeReaches・WakeLost・WakeNone）。
-// 会話が終わった（sessionEndedNote）なら、通り道より先に ended。生きているかは、これを engine.ParticipantAlive に渡して決める（h.mu を持って呼ぶ）
+// 会話が終わった（sessionEndedNote）なら、通り道より先に ended。出ていないと伝えられたセッション（offscreen.go）なら lost。生きているかは、これを engine.ParticipantAlive に渡して決める（h.mu を持って呼ぶ）
 func (h *Hub) wakeStateLocked(id string, now time.Time) string {
 	n := h.participantNotes[id]
 	if !n.ready() {
@@ -225,6 +225,9 @@ func (h *Hub) wakeStateLocked(id string, now time.Time) string {
 		n.Ended = true
 		h.participantNotes[id] = n
 		return engine.WakeEnded
+	}
+	if h.offscreenLocked(n, now) {
+		return engine.WakeLost // 出ていないセッション（offscreen.go）は、通り道が切れて戻らないのと同じ
 	}
 	if h.wakeReachLocked(id) == engine.WakeReaches {
 		return engine.WakeReaches
