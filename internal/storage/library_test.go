@@ -42,6 +42,7 @@ func beforeLibrary(t *testing.T, path string, qs ...string) {
 // beforeMigration は、足し方 n を行う前の形の置き場所を path に作り、qs を行う
 func beforeMigration(t *testing.T, path string, n int, qs ...string) {
 	t.Helper()
+	sqliteOnly(t) // 前の形の SQLite のファイルを作る（PostgreSQL の形の移し替えは TestOpenPostgresUpgradesAnOldForm）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)

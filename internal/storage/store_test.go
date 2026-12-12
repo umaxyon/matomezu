@@ -7,12 +7,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
-// テストの置き場: MATOMEZU_TEST_STORE=postgres なら、open は一時の PostgreSQL のクラスタの database を開く（無ければ落ちる）。
+// テストの置き場: MATOMEZU_TEST_STORE=postgres なら、open は一時の PostgreSQL のクラスタの database を開く
+// （PostgreSQL のサーバーの命令 pg_ctl があればそれで、無ければ Docker のコンテナで立てる。どちらも無ければ落ちる）。
 // ほかは SQLite のファイル。SQLite の中を直に見るテストは sqliteOnly を、PostgreSQL だけのテストは pgURL を呼ぶ
 
 const testHost = "test-host"
@@ -38,6 +42,8 @@ var testPG struct {
 	dir   string
 	bin   string
 	admin string // クラスタの postgres の database の接続文字列
+	url   func(database string) string
+	box   string // Docker で立てたときのコンテナの名前
 	err   error
 	n     atomic.Int64
 	paths sync.Map // テストの置き場のパス → その database の接続文字列（同じパスを開き直すと同じ database）
@@ -63,11 +69,15 @@ func pgBin() (string, error) {
 	return filepath.Dir(found[len(found)-1]), nil
 }
 
-// startTestPG は、一時のクラスタを立てる（ソケットだけで待ち、メモリを小さく）
+// startTestPG は、一時のクラスタを立てる（ソケットだけで待ち、メモリを小さく）。pg_ctl が無ければ Docker で
 func startTestPG() {
 	bin, err := pgBin()
 	if err != nil {
-		testPG.err = err
+		if _, derr := exec.LookPath("docker"); derr != nil {
+			testPG.err = fmt.Errorf("%v (or install Docker)", err)
+			return
+		}
+		startTestPGInDocker()
 		return
 	}
 	dir, err := os.MkdirTemp("", "mzpg")
@@ -86,10 +96,84 @@ func startTestPG() {
 		testPG.err = fmt.Errorf("pg_ctl start: %v: %s", err, out)
 		return
 	}
-	testPG.admin = fmt.Sprintf("postgres://postgres@/postgres?host=%s", dir)
+	testPG.url = func(db string) string { return fmt.Sprintf("postgres://postgres@/%s?host=%s", db, dir) }
+	testPG.admin = testPG.url("postgres")
+}
+
+// testPGLabel は、テストが Docker で立てたコンテナの印（値は立てたテストの pid）
+const testPGLabel = "matomezu-test-pg"
+
+// startTestPGInDocker は、一時のクラスタを Docker のコンテナで立てる（データは tmpfs、メモリは 1GB まで、手元の決まっていないポートで待つ）。
+// 前に落ちたテストが残したコンテナ（立てたテストがもういない物）は先に消す。イメージは MATOMEZU_TEST_PG_IMAGE（無ければ postgres:17）
+func startTestPGInDocker() {
+	removeLeftTestPG()
+	image := os.Getenv("MATOMEZU_TEST_PG_IMAGE")
+	if image == "" {
+		image = "postgres:17"
+	}
+	name := fmt.Sprintf("%s-%d", testPGLabel, os.Getpid())
+	args := []string{"run", "-d", "--rm", "--name", name, "--label", fmt.Sprintf("%s=%d", testPGLabel, os.Getpid()),
+		"--memory", "1g", "--tmpfs", "/var/lib/postgresql/data", "-p", "127.0.0.1::5432",
+		"-e", "POSTGRES_HOST_AUTH_METHOD=trust", image,
+		"-c", "shared_buffers=32MB", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=200"}
+	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
+		testPG.err = fmt.Errorf("docker run %s: %v: %s", image, err, out)
+		return
+	}
+	testPG.box = name
+	out, err := exec.Command("docker", "port", name, "5432/tcp").Output()
+	if err != nil {
+		testPG.err = fmt.Errorf("docker port: %v", err)
+		return
+	}
+	addr := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	testPG.url = func(db string) string { return fmt.Sprintf("postgres://postgres@%s/%s?sslmode=disable", addr, db) }
+	testPG.admin = testPG.url("postgres")
+	// 立ち上がりの途中で一度止まって立ち直るので、問い合わせが通るまで待つ
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		db, err := sql.Open("pgx", testPG.admin)
+		if err == nil {
+			err = db.Ping()
+			if err == nil {
+				_, err = db.Exec(`SELECT 1`)
+			}
+			db.Close()
+		}
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			testPG.err = fmt.Errorf("the PostgreSQL in Docker did not start: %v", err)
+			return
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+}
+
+// removeLeftTestPG は、立てたテストがもういないコンテナを消す
+func removeLeftTestPG() {
+	out, err := exec.Command("docker", "ps", "-a", "--filter", "label="+testPGLabel, "--format", `{{.Names}} {{.Label "`+testPGLabel+`"}}`).Output()
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		name, pid, ok := strings.Cut(line, " ")
+		if !ok {
+			continue
+		}
+		if n, err := strconv.Atoi(pid); err == nil && processAlive(n) {
+			continue
+		}
+		exec.Command("docker", "rm", "-f", name).Run()
+	}
 }
 
 func stopTestPG() {
+	if testPG.box != "" {
+		exec.Command("docker", "rm", "-f", testPG.box).Run()
+		return
+	}
 	if testPG.dir == "" {
 		return
 	}
@@ -124,7 +208,7 @@ func pgURL(t *testing.T) string {
 		defer a.Close()
 		a.Exec(`DROP DATABASE ` + name + ` WITH (FORCE)`)
 	})
-	return fmt.Sprintf("postgres://postgres@/%s?host=%s", name, testPG.dir)
+	return testPG.url(name)
 }
 
 // openPGForTest は、database url を、テストのホストの置き場として開く（探す文字の索引はテストの一時のフォルダ）
