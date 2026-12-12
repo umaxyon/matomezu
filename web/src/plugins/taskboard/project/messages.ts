@@ -7,6 +7,7 @@ export const PROJECT_MESSAGES = defineMessages({
   "update project": { en: "Change a project", ja: "プロジェクトを直す" },
   "close project": { en: "Close a project", ja: "プロジェクトを閉じる" },
   "reopen project": { en: "Reopen a project", ja: "プロジェクトを開け直す" },
+  "delete project": { en: "Delete a project", ja: "プロジェクトを削除する" },
   Unsorted: { en: "Unsorted", ja: "未分類" },
   "Request lane": { en: "Lane", ja: "レーン" },
   "Request story": { en: "Story", ja: "ストーリー" },

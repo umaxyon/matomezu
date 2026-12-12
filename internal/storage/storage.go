@@ -225,5 +225,9 @@ type Storage interface {
 	RemoveAssets(ids []string) error
 	// Open は、ブック id を開いた時刻を at にする
 	Open(id, at string) error
+	// BackupTo は、今のデータの全部を、無いファイル path へ写す（在れば断る）
+	BackupTo(path string) error
+	// Changes は、開いてから書いた行の数（前に見た数と比べて、書き込みがあったかを見分ける）
+	Changes() (int64, error)
 	Close() error
 }

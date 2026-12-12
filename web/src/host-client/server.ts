@@ -341,7 +341,13 @@ export function serverClient(net: Net = browserNet): HostClient {
       ...(carriedBulks
         ? { unconfirmed: carriedBulks }
         : build && bulks.length
-          ? { unconfirmed: { dataVersion: build.dataVersion, bulks } }
+          ? {
+              unconfirmed: {
+                dataVersion: build.dataVersion,
+                ...(build.restored ? { restored: build.restored } : {}),
+                bulks,
+              },
+            }
           : {}),
       ...(lost ? { dropped: lost } : {}),
     }
@@ -443,13 +449,27 @@ export function serverClient(net: Net = browserNet): HostClient {
       // データの形も違えば、まだ確かめられていないアクションを送らずに捨て、知らせも聞かない（古い画面で新しい形を読まない）
       const now = hello.build
       const webChanged = build?.web !== undefined && now?.web !== undefined && build.web !== now.web
-      if (build && now && (build.version !== now.version || build.dataVersion !== now.dataVersion || webChanged)) {
-        const formChanged = build.dataVersion !== now.dataVersion
+      const restored = build && now && build.restored !== now.restored
+      if (
+        build &&
+        now &&
+        (build.version !== now.version || build.dataVersion !== now.dataVersion || restored || webChanged)
+      ) {
+        // データの形が違うか、データがリストアされたら、まだ確かめられていないアクションは前のデータの上で書いた物なので送らない
+        const formChanged = build.dataVersion !== now.dataVersion || restored
+        const reason =
+          build.version !== now.version
+            ? "version"
+            : build.dataVersion !== now.dataVersion
+              ? "form"
+              : restored
+                ? "restored"
+                : "screen"
         const dropped = formChanged ? queue.discard() : 0
         logLine(
           `the server is now ${now.version} (data ${now.dataVersion}, web ${now.web ?? "-"}); this window has ${build.version} (data ${build.dataVersion}, web ${build.web ?? "-"})`,
         )
-        instance?.setStaleBuild({ from: build, to: now, dropped })
+        instance?.setStaleBuild({ from: build, to: now, reason, dropped })
         if (formChanged) {
           // 常駐とはつながったので、切れていると見せるのはやめる（読み込み直すよう促すダイアログだけを出す）
           watch.recovered()
@@ -711,12 +731,17 @@ export function serverClient(net: Net = browserNet): HostClient {
       await listen()
       // 運ばれたアクションバルクは、同じ形の常駐の利用者の窓なら列に戻す（送るのはインスタンスとつないでから）。ほかは送らずに捨てる
       carriedBulks = undefined
-      if (unconfirmed && role !== "visitor" && build?.dataVersion === unconfirmed.dataVersion)
+      if (
+        unconfirmed &&
+        role !== "visitor" &&
+        build?.dataVersion === unconfirmed.dataVersion &&
+        build.restored === unconfirmed.restored
+      )
         queue.restore(unconfirmed.bulks)
       else if (unconfirmed) {
         dropped += unconfirmed.bulks.length
         logLine(
-          `dropped ${unconfirmed.bulks.length} carried actions: written for data ${unconfirmed.dataVersion}, the server has ${build?.dataVersion ?? "-"} (${role})`,
+          `dropped ${unconfirmed.bulks.length} carried actions: written for data ${unconfirmed.dataVersion} (restored ${unconfirmed.restored ?? "-"}), the server has ${build?.dataVersion ?? "-"} (restored ${build?.restored ?? "-"}) (${role})`,
         )
       }
       if (notCarried) logLine(`${notCarried} actions were not carried: the window's storage was full`)

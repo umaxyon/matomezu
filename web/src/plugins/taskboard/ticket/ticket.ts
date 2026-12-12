@@ -5,7 +5,7 @@
 // ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、ストーリーを消すと同じ書き込みで外れる（消えた先の片付け。boundRecords）
 
 import { z } from "zod"
-import { NO_RECORD, parsedRecord } from "../../../plugin-api"
+import { NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { BY, WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, UNSORTED } from "../project"
@@ -80,8 +80,13 @@ export const TICKET = kit.defineSubject({
     releaseNote: { type: "text", of: t => t.releaseNote?.state }, // リリースノートの状態（pending・written・skipped。完了していないチケットは値なし）
     completedAt: { type: "text", of: t => t.completedAt }, // 閉じた時点（完了していないチケットは値なし）
   },
-  // 担当のワークルームとストーリーが消えたら、同じ書き込みで外す（消えた先の片付け。ロック中のチケットも）
+  // 担当のワークルームとストーリーが消えたら、同じ書き込みで外す（消えた先の片付け。ロック中のチケットも）。プロジェクトが消えたら、チケットも消す
   boundRecords: [
+    {
+      subject: PROJECT.id,
+      reads: gone => ({ where: [{ key: "project", eq: gone }] }),
+      without: () => REMOVED,
+    },
     {
       subject: WORKROOM_SUBJECT,
       reads: () => ({ where: [{ key: "assigned", gt: 0 }] }),

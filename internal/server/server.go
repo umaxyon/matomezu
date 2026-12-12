@@ -32,6 +32,10 @@
 //	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
 //	POST /api/update/run     版を上げ始める（様子は update-status で知らせる）。{"ok": true} か、上げられない・もう上げているなら {"ok": false}  … 画面から
+//	GET  /api/backup         バックアップの置き場と一覧（BackupList）  … 画面から
+//	POST /api/backup/take    今すぐの分を取り、古い物を消して、一覧（BackupList）を返す  … 画面から
+//	POST /api/backup/restore {name} 一覧の中のその名前のバックアップにリストアし始める（常駐は止まって立て直る）。{"ok": true} か {"ok": false, "reason": "unknown" | "newer"}  … 画面から
+//	POST /api/backup/restore-failed  matomezu restore が入れ替えられずに常駐を立て直した（一覧の restoreFailed が立つ）  … 要合言葉
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
 //	POST /api/update/failed  画面から始めた matomezu update が、できなかった事を残して終わった  … 要合言葉
 //	POST /api/update/done    matomezu update が全部できて終わった  … 要合言葉
@@ -240,6 +244,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
+	o.backupRoutes(mux)
 	mux.Handle("POST /api/screen/port", o.screen(func(w http.ResponseWriter, _ *http.Request) {
 		if err := o.Hub.RepickScreenPort(); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
