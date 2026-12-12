@@ -79,7 +79,7 @@ export const LIST = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "List",
-  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // スライドの並び（スライドと背景）にも置ける
+  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide", "@matomezu/slide:scales"], // スライドの並び（スライドと背景）にも置け、中身ごと拡大して描ける（高さは中身に合わせ、幅だけを変える）
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   toolbox: true,
