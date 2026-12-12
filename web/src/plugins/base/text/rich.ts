@@ -24,14 +24,15 @@ export type RichMarks = "rich" | "rich-heads"
 // hang はその段落の折り返した続きの行で、印は描かず、字の頭を item の字の頭にそろえる
 export type LineHead = { kind: "plain" } | { kind: "item"; mark: string } | { kind: "hang"; mark: string }
 export const PLAIN_HEAD: LineHead = { kind: "plain" }
-// 装飾した 1 行: 行の頭と、同じ装飾の続きの並び
+// 行の終わり: joined は幅で折り（手の改行でない）、次の行がこの行の字に空白を挟まずに続く。apart はそれ以外（段落の終わり・空白で折った所・次の行を出さない行）
+export type LineEnd = "joined" | "apart"
+// 装飾した 1 行: 行の頭と、同じ装飾の続きの並びと、行の終わり
 export interface RichLine {
   readonly head: LineHead
   readonly runs: readonly Run[]
-  // 幅で折り（手の改行でない）、次の行が空白を挟まずに続く（折った所で空白を落としていない）行にだけ付く
-  readonly joinsNext?: true
+  readonly end: LineEnd
 }
-const plainLine = (runs: readonly Run[]): RichLine => ({ head: PLAIN_HEAD, runs })
+const plainLine = (runs: readonly Run[]): RichLine => ({ head: PLAIN_HEAD, runs, end: "apart" })
 // 字の無い行
 export const EMPTY_LINE: RichLine = plainLine([])
 
@@ -187,7 +188,7 @@ const fontOf = (font: Font, bold: boolean): Font => (bold ? { ...font, weight: 7
 export function parseRich(text: string, marks: RichMarks): RichLine[] {
   return text.split("\n").map(p => {
     const s = parseParagraph(p, marks)
-    return { head: s.head, runs: runsOf(s, 0, s.chars.length) }
+    return { head: s.head, runs: runsOf(s, 0, s.chars.length), end: "apart" }
   })
 }
 
@@ -201,7 +202,7 @@ export function wrapRich(text: string, width: number, font: Font, marks: RichMar
     const spans = breakParagraph(s.chars, widths, room)
     return spans.map(([a, b], n): RichLine => {
       const head: LineHead = s.head.kind === "item" && n > 0 ? { kind: "hang", mark: s.head.mark } : s.head
-      return { head, runs: runsOf(s, a, b), ...(spans[n + 1]?.[0] === b && b > a ? { joinsNext: true } : {}) }
+      return { head, runs: runsOf(s, a, b), end: spans[n + 1]?.[0] === b && b > a ? "joined" : "apart" }
     })
   })
 }
@@ -253,7 +254,7 @@ export const headWidth = (head: LineHead, font: Font): number =>
   head.kind === "plain" ? 0 : graphemes(`${head.mark} `).reduce((w, ch) => w + charWidth(ch, font), 0)
 
 // 1 行の幅（px。行の頭の印の列を含む。太字は太字の幅）
-export const richWidth = (line: RichLine, font: Font) =>
+export const richWidth = (line: Pick<RichLine, "head" | "runs">, font: Font) =>
   line.runs.reduce((w, r) => w + runWidth(r, font), headWidth(line.head, font))
 
 // 行を max 行までにする。超えたら最後の行を、… を足して幅 width に収まるまで縮める（… は最後に残った字の装飾）
@@ -281,7 +282,7 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
   const last = styleOf()
   if (runs.length > 0) (runs.at(-1) as Run).text += ELLIPSIS
   else runs.push({ text: ELLIPSIS, bold: last.bold, marker: last.marker, color: last.color })
-  kept[max - 1] = { head: cut.head, runs }
+  kept[max - 1] = { head: cut.head, runs, end: "apart" }
   return kept
 }
 

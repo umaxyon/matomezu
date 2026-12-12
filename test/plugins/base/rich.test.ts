@@ -232,6 +232,7 @@ test("行頭の点・番号: rich-heads の項目だけが、段落の頭の「-
   expect(parseRich("- 目的", "rich")[0]).toEqual({
     head: PLAIN_HEAD,
     runs: [{ text: "- 目的", bold: false, marker: false, color: null }],
+    end: "apart",
   })
   // 頭の \ は点・番号の記号をただの字にする（\ は描かない）
   expect(plainText("\\- 目的\n3\\. 手順", "rich-heads")).toBe("- 目的\n3. 手順")
@@ -241,7 +242,9 @@ test("行頭の点・番号: rich-heads の項目だけが、段落の頭の「-
 test("行頭の点・番号を文字列に戻すと、読み直して同じ行になる（ただの字の頭の点・番号には \\ を置く）", () => {
   for (const text of ["- a\n2. **b**\nc", "\\- a", "10\\. a", "- - a", "- ", "1. ==x=="])
     expect(stringifyRich(parseRich(text, "rich-heads"), "rich-heads")).toBe(text)
-  const plain = [{ head: PLAIN_HEAD, runs: [{ text: "- a", bold: false, marker: false, color: null }] }]
+  const plain = [
+    { head: PLAIN_HEAD, runs: [{ text: "- a", bold: false, marker: false, color: null }], end: "apart" as const },
+  ]
   expect(stringifyRich(plain, "rich-heads")).toBe("\\- a")
   expect(stringifyRich(plain, "rich")).toBe("- a")
 })

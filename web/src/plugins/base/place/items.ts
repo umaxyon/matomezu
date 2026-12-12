@@ -22,6 +22,7 @@ import {
 } from "../../../core/placed"
 import { themeFits } from "../book-look/theme-types"
 import { type PageContext, type SettingReader, tidyPage } from "../book-settings"
+import type { ShownLines } from "../text/word-break"
 import { contentIdMaker } from "../utils/ids"
 import { roomOf, shiftedConnectors } from "./grow"
 import { connectorGaps, NO_SHAPE_DEF, NO_SIZE, type PortArea, placedSize, rectsOf, shapeDefOf } from "./placed"
@@ -58,11 +59,12 @@ export interface PartRect {
   rect: Rect
 }
 
-// 描いたつなぐもの 1 つ: id と、通り道の点の並びと、文字の在る所の四角（紙の座標）
+// 描いたつなぐもの 1 つ: id と、通り道の点の並びと、文字の在る所の四角（紙の座標）と、字を折り返して描く所ごとの描いた行
 export interface DrawnPath {
   id: string
   points: readonly Point[]
   parts: readonly PartRect[]
+  shown: readonly ShownLines[]
 }
 
 // 置く・広げる・並べ直すときに base が読む、定義オブジェクトのメソッド（定義オブジェクトの拡張ポイントに書き足す）

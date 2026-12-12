@@ -49,7 +49,14 @@ import {
   textBoxOutline,
 } from "./props"
 import { fractionIn, pointsOnPaper } from "./rect"
-import { DEFAULT_FONT_SIZE, EMPTY_TEXT_WIDTH, TEXT_LINE_HEIGHT, type TextLook, textFitSize } from "./text-fit"
+import {
+  DEFAULT_FONT_SIZE,
+  EMPTY_TEXT_WIDTH,
+  TEXT_LINE_HEIGHT,
+  type TextLook,
+  textFitSize,
+  textFrameLines,
+} from "./text-fit"
 
 // 置くと最背面に入る形の印（拡張ポイントに書き足した、自分の名前）
 export const BEHIND = kit.name("behind")
@@ -177,6 +184,10 @@ function textItemParts<P extends { text: string }>(look: (props: P) => TextLook)
       const need = textFitSize(item.props.text, look(item.props), size.w).h
       return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
     },
+    // AI に見せる語の途中の折り返しが見る、描いた行
+    shownLinesOf: (item: { props: P }, size: Size) => [
+      { part: "text", lines: textFrameLines(item.props.text, look(item.props), size.w) },
+    ],
     minimap: (item: { props: P }, r: Rect): MinimapMark[] => {
       const l = look(item.props)
       return l.box ? [outlineMinimapMark(textBoxOutline({ ...l, box: l.box }, r), r)] : []

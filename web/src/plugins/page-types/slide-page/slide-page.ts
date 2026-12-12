@@ -10,6 +10,7 @@ import {
   PAGE_PAPER_COLOR,
   PAGE_THEME,
   PAPER_IDS,
+  slideAiBrokenWords,
   slideAiPlaced,
   slideAiTruncated,
 } from "../../base"
@@ -25,6 +26,7 @@ export const SLIDE_PRESENTATION = kit.definePresentation({
   minimap: itemMinimapMarks, // ミニマップには、描画シェイプの絵を描く
   aiPlaced: slideAiPlaced, // AI には、slide の形の描いた位置と大きさ（拡大率をかけた外の大きさ）を見せる
   aiTruncated: slideAiTruncated, // slide の形の、文字が全部は出ない所も
+  aiBrokenWords: slideAiBrokenWords, // slide の形の、語の途中で折り返した所も
   printSheets: slidePrintSheets, // 印刷区画は、紙 1 枚（描画シェイプが紙に掛かれば載っている）
   // 描画シェイプの文字を探す（base の検索。項目は slide-update で替える）
   search: itemsSearch(slideOf, (item, props) => ({ action: "@matomezu/slide:slide-update", args: { item, props } })),
