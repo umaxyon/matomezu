@@ -1,0 +1,8 @@
+{
+  "title": "Codex で道具が動くかの確かめ（1 回だけ）",
+  "programs": [{ "program": "codex", "model": "gpt-6.3-astra", "effort": "low" }],
+  "strategies": ["guide-v1"],
+  "subjects": ["tune-web"],
+  "modes": ["default"],
+  "repeats": 1
+}
