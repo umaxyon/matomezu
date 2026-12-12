@@ -8,6 +8,7 @@ import {
   e2eStep,
   GENERATED,
   runStep,
+  STEPS,
   type Step,
   type Steps,
   stoppedNote,
@@ -256,4 +257,16 @@ test("e2e の落ちに、はじめの回で止まった所を添える。表に�
 
 test("テスターの e2e は --reporter を付けず、playwright.config.ts のレポーター（止まった所を書く物）で流す", () => {
   expect(e2eStep.cmd.some(a => a.startsWith("--reporter"))).toBe(false)
+})
+
+test("テスターは storage を PostgreSQL のデータベースでも流し、落ちは go-postgres の段の物として流し直す", () => {
+  const pg = STEPS.light.find(s => s.step === "go-postgres")
+  expect(pg?.cmd).toEqual(["go", "test", "-json", "./internal/storage"])
+  expect(pg?.env?.("")).toEqual({ MATOMEZU_TEST_STORE: "postgres" })
+  const out = JSON.stringify({ Action: "fail", Package: "github.com/umaxyon/matomezu/internal/storage", Test: "TestX" })
+  const fs = pg?.failures(out, "", "") ?? []
+  expect(fs).toEqual([{ step: "go-postgres", where: "github.com/umaxyon/matomezu/internal/storage", title: "TestX" }])
+  expect(pg?.rerun?.(fs)).toEqual([
+    ["go", "test", "-json", "github.com/umaxyon/matomezu/internal/storage", "-run", "^(TestX)$"],
+  ])
 })

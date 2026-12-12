@@ -205,6 +205,33 @@ const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFile
 export const LINT = ["bun", "run", "lint", "--reporter=github"]
 export const TYPECHECK = ["bun", "run", "typecheck"]
 
+// 落ちた Go のテストを、パッケージごとに流し直すコマンド（テストの外の落ちがあれば流し直さない）
+const goRerun = (fs: Failure[]): string[][] | undefined => {
+  if (fs.some(f => f.title === "")) return undefined
+  const byPkg = new Map<string, Failure[]>()
+  for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
+  return [...byPkg].map(([pkg, list]) => [
+    "go",
+    "test",
+    "-json",
+    pkg,
+    "-run",
+    `^(${list.map(f => f.title).join("|")})$`,
+  ])
+}
+
+// storage を PostgreSQL のデータベースでも流す（PostgreSQL のサーバーか Docker が要る。テストが Docker のコンテナで立てる）。
+// コンテナのメモリはテストの枠の外で、テストが上限を付ける（1GB）
+export const GO_POSTGRES_MEM_GB = 2
+const goPostgresStep: Step = {
+  step: "go-postgres",
+  cmd: ["go", "test", "-json", "./internal/storage"],
+  memGB: GO_POSTGRES_MEM_GB,
+  env: () => ({ MATOMEZU_TEST_STORE: "postgres" }),
+  failures: out => goFailures(out).map(f => ({ ...f, step: "go-postgres" })),
+  rerun: goRerun,
+}
+
 const LIGHT_STEPS: Step[] = [
   { step: "lint", cmd: LINT, failures: (out, _logs, root) => lintFailures(out, root) },
   { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
@@ -216,6 +243,7 @@ const LIGHT_STEPS: Step[] = [
     rerun: fs =>
       fs.every(f => f.where !== "") ? [["bun", "test", ...new Set(fs.map(f => `./${f.where}`))]] : undefined,
   },
+  goPostgresStep,
 ]
 
 const goStep: Step = {
@@ -223,19 +251,7 @@ const goStep: Step = {
   cmd: ["go", "test", "-json", "./..."],
   memGB: GO_MEM_GB,
   failures: goFailures,
-  rerun: fs => {
-    if (fs.some(f => f.title === "")) return undefined
-    const byPkg = new Map<string, Failure[]>()
-    for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
-    return [...byPkg].map(([pkg, list]) => [
-      "go",
-      "test",
-      "-json",
-      pkg,
-      "-run",
-      `^(${list.map(f => f.title).join("|")})$`,
-    ])
-  },
+  rerun: goRerun,
 }
 
 // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す

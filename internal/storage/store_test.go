@@ -109,6 +109,10 @@ func startTestPGInDocker() {
 	if image == "" {
 		image = "postgres:17"
 	}
+	if out, err := exec.Command("docker", "info", "--format", "{{.ServerVersion}}").CombinedOutput(); err != nil {
+		testPG.err = fmt.Errorf("Docker is not running: start Docker Desktop (or the Docker service) and run the tests again: %v: %s", err, out)
+		return
+	}
 	name := fmt.Sprintf("%s-%d", testPGLabel, os.Getpid())
 	args := []string{"run", "-d", "--rm", "--pull", "never", "--name", name, "--label", fmt.Sprintf("%s=%d", testPGLabel, os.Getpid()),
 		"--memory", "1g", "--tmpfs", "/var/lib/postgresql/data", "-p", "127.0.0.1::5432",
