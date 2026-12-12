@@ -302,7 +302,7 @@ func (e *Engine) MyWorkdesk(workroom string, folders []json.RawMessage, src Sour
 }
 
 // JoinedBriefing は、ワークルーム workroom の AI に、参加を伝える文に続けて渡す英語の文（base の joinedBriefingIn。ワークルーム自身のワーカーブックのノートなど。無ければ空）。
-// folders は書庫のフォルダの行の全部、budget はこの文に使える字数（収まるよう、長い物から中身を落とす）。part は組む所（BriefingAll か BriefingRole）。
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数（収まるよう、一覧から、足りなければ長いページの中身から落とす）。part は組む所（BriefingAll か BriefingRole）。
 // レコードを引く口 src と、書庫のブック（組んだ物）を引く口 bookOf を渡す
 func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folders []json.RawMessage, budget int, part BriefingPart, src Source, bookOf func(string) (json.RawMessage, bool)) (text string, err error) {
 	f, err := json.Marshal(append([]json.RawMessage{}, folders...))
