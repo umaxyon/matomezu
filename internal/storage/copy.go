@@ -188,7 +188,7 @@ func clearAll(tx *txn, d *sqlStorage) error {
 		return err
 	}
 	if d.search != d.db {
-		return nil // 別の DB の索引は、書けたあとに Copy が消す
+		return nil // 別の データベースの索引は、書けたあとに Copy が消す
 	}
 	return clearSearch(tx)
 }

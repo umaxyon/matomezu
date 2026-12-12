@@ -9,18 +9,18 @@ import (
 	"path/filepath"
 )
 
-// databaseFile は、常駐が使う DB の接続文字列を書くファイル（利用者が書く。無ければ内部の SQLite）
+// databaseFile は、常駐が使う データベースの接続文字列を書くファイル（利用者が書く。無ければ内部の SQLite）
 const databaseFile = "database.json"
 
-// DatabaseSettings は、常駐が使う DB。URL は接続文字列（sqlite:// か postgres://。空なら内部の SQLite）
+// DatabaseSettings は、常駐が使う データベース。URL は接続文字列（sqlite:// か postgres://。空なら内部の SQLite）
 type DatabaseSettings struct {
 	URL string `json:"url,omitempty"`
 }
 
-// DatabaseSettingsPath は、DB の接続文字列を書くファイルのパス
+// DatabaseSettingsPath は、データベースの接続文字列を書くファイルのパス
 func (h *Home) DatabaseSettingsPath() string { return filepath.Join(h.Dir, databaseFile) }
 
-// ReadDatabaseSettings は、常駐が使う DB（ファイルが無ければ空）
+// ReadDatabaseSettings は、常駐が使う データベース（ファイルが無ければ空）
 func (h *Home) ReadDatabaseSettings() (DatabaseSettings, error) {
 	var s DatabaseSettings
 	b, err := os.ReadFile(h.DatabaseSettingsPath())

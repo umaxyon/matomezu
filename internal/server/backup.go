@@ -17,7 +17,7 @@ import (
 // （常駐を止めて立て直すので、終わりは待たない）。Settings はバックアップの設定（データの外に持つ）を読み、Configure は書く
 // （置き場に書けなければ storage.ErrBackupsDirNotWritable を包んで返し、何も変えない）
 type Backups struct {
-	// Database は、常駐が使う DB の接続文字列（パスワードは伏せた物。画面は見せるだけ）
+	// Database は、常駐が使う データベースの接続文字列（パスワードは伏せた物。画面は見せるだけ）
 	Database   string
 	Dir        func() string
 	DefaultDir string

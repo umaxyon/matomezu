@@ -298,7 +298,7 @@ func (c *serveCmd) Run() error {
 		return err
 	case <-ctx.Done():
 	case <-lostOf(store):
-		// DB とのつながりが切れたら止まる（つながるようになったら、利用者が起動し直す）
+		// データベースとのつながりが切れたら止まる（つながるようになったら、利用者が起動し直す）
 		lostErr = fmt.Errorf("lost the connection to the database %s: the server stopped", db)
 		fmt.Fprintln(os.Stderr, lostErr)
 	}

@@ -24,7 +24,7 @@
 - 全部のテストは、テスター（integration に入った物の全部のテストを見るワークルーム。手順は `.claude/tester.md`）が `scripts/tester.ts` で流す（「コミット」）
   - 単体: `bun test`
   - Go: `bun run test:go`（`go test ./...`）
-  - Go（PostgreSQL）: `MATOMEZU_TEST_STORE=postgres go test ./internal/storage`（流すマシンに PostgreSQL のサーバーか Docker が要る。無ければ落ちる）
+  - Go（PostgreSQL）: `MATOMEZU_TEST_STORE=postgres go test ./internal/storage`（流すマシンに PostgreSQL のサーバーか Docker が要る。無ければ流しきれなかった段になる）
   - 型: `bun run typecheck`
   - lint: `bun run lint`
   - e2e: `bun run e2e`

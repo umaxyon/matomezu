@@ -202,7 +202,7 @@ func (s *sqlStorage) kindFilterSQL(filters []KindFilter) (string, []any, error) 
 			args = append(args, condArgs...)
 			continue
 		}
-		// 索引が種類の表と別の DB にあるとき: 条件に合う id を種類の表から読み、その並びで絞る
+		// 索引が種類の表と別の データベースにあるとき: 条件に合う id を種類の表から読み、その並びで絞る
 		ids, err := s.idsWhere(k, conds, condArgs)
 		if err != nil {
 			return "", nil, err

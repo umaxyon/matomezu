@@ -15,7 +15,7 @@ import (
 
 type sqlStorage struct {
 	db     *conn
-	search *conn           // 探す文字の索引のある DB（SQLite なら db と同じ。PostgreSQL なら手元の SQLite）
+	search *conn           // 探す文字の索引のある データベース（SQLite なら db と同じ。PostgreSQL なら手元の SQLite）
 	kinds  map[string]kind // 種類の id → その種類の表（kinds.go）
 	pg     *pgParts        // PostgreSQL のデータベースだけが持つ物（SQLite なら nil）
 }
@@ -299,7 +299,7 @@ func (s *sqlStorage) Apply(b Batch) error {
 	if err != nil || s.search == s.db || len(b.SearchTexts) == 0 {
 		return err
 	}
-	// 索引が別の DB にあるとき: 書けたあとに索引を書く（書けずに残ったずれは、常駐の起動のときの SyncSearch が直す）
+	// 索引が別の データベースにあるとき: 書けたあとに索引を書く（書けずに残ったずれは、常駐の起動のときの SyncSearch が直す）
 	tx, err := s.search.Begin()
 	if err != nil {
 		return err
