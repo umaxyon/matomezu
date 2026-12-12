@@ -40,6 +40,7 @@ export const WARNINGS = {
   W039: "action {id}: truncatedFix is written on an action whose target is not page, so it is never asked (AI is not told this action as a fix)",
   W040: "command {id}: choosesPage names {kind} {name}, which is not in the catalog (the command is never given a chosen page)",
   W041: "book {book} ({title}): {pages} page(s) were written by a newer version of a plugin than the one added (kept as they are, not readable; they come back when the plugin is updated)",
+  W042: "record {id} of {subject} was written by a newer version of its plugin than the one added (kept as it is, not used; it comes back when the plugin is updated)",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

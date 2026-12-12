@@ -176,7 +176,7 @@ func (h *Hub) recordWarningLines() []string {
 	for _, k := range keys {
 		out = append(out, h.recordLines[k]...)
 	}
-	return out
+	return append(out, h.versionLines...)
 }
 
 // holdSettleFailure は、書庫を整えるのに訳 reason（"engine"・"broken"・"write"。err はその誤り、無ければ nil）で失敗した事の warning（W033）を持つ。

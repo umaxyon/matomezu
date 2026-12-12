@@ -1,5 +1,5 @@
 // 読めない物が移った・戻ったときと、データの形を移し替えたときの知らせ（窓が読み直したあと 1 回）: 移った物の数と訳ごとの数（多い順に 3 行まで、残りは「ほか」）と、戻った物の数と、
-// 移し替えたページの数（プラグインごと）のダイアログ。
+// 移し替えたページとレコードの数（プラグインごと）のダイアログ。
 // 移った物が在れば［閉じる］［見る］（読めない物のフォルダを開く）、戻っただけなら［閉じる］だけ。訳に無効のプラグインが在れば、間に［設定を開く］
 // （設定画面のプラグインの設定カテゴリを開く。無効のプラグインが 1 つなら、その行に絞る。ビジターの窓では出さない）。閉じたら、同じ窓では二度と出さない（閉じた印はプラグイン状態 unreadable-notice-closed）。
 // 何を知らせるかはホストクライアントが決めて運ぶ（自分の設定で無効にして移った分は除いてある）
@@ -52,7 +52,7 @@ function UnreadableNoticeView() {
   if (!notice || closed) return null
   const moved = notice.moved.reduce((n, m) => n + m.count, 0)
   const migrated = (notice.migrated ?? []).map(m =>
-    t("{plugin}: {count} pages", { plugin: pluginTitle(m.plugin), count: m.pages }),
+    t("{plugin}: {count}", { plugin: pluginTitle(m.plugin), count: (m.pages ?? 0) + (m.records ?? 0) }),
   )
   if (moved === 0 && notice.returned === 0 && migrated.length === 0) return null
   const close = () => setClosed(NOTICE_CLOSED)

@@ -720,3 +720,45 @@ func TestTheStartMigrationIsToldOnceToTheFirstConnectedWindow(t *testing.T) {
 		t.Fatalf("told twice: %s", got)
 	}
 }
+
+// 定義より新しい版で書いたレコード（プラグインを前の版に戻したあとの物）は、残して使わない: 窓にもアクションにも出さず、warning W042 を持ち、上書きしない。
+// 定義の版が戻れば、また出る
+func TestARecordOfANewerDefinitionVersionIsKeptButNotUsed(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := func(v int) {
+		t.Helper()
+		if err := store.SetKinds([]storage.KindSpec{{Subject: mailKind, Version: v}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newer(2)
+	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: mailKind, ID: "m-new", Body: json.RawMessage(`{"written":"by version 2"}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	s, hub := serveStore(t, path)
+	if _, data := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(data, "m-new") {
+		t.Fatalf("the newer record is given to the window: %.300s", data)
+	}
+	if _, body := get(t, s.URL+"/api/ai/catalog", "secret"); !strings.Contains(body, "W042") || !strings.Contains(body, "m-new") {
+		t.Fatalf("no W042 in the warnings: %.500s", body)
+	}
+	hub.mu.Lock()
+	_, held := hub.recordTables[mailKind]["m-new"]
+	hub.mu.Unlock()
+	if held {
+		t.Fatal("the hub holds the newer record")
+	}
+	if r, err := hub.store.Record(mailKind, "m-new"); err != nil || r != nil {
+		t.Fatalf("Record = %v, %v", r, err)
+	}
+	other, err := hub.store.OtherVersions()
+	if err != nil || len(other) != 1 || other[0].DefVersion != 2 || string(other[0].Body) != `{"written":"by version 2"}` {
+		t.Fatalf("the row is not kept as it was: %+v, %v", other, err)
+	}
+}

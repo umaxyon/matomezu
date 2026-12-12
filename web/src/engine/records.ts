@@ -190,6 +190,8 @@ export function kindsOf(of: Assembled): string {
       return {
         subject: s.id,
         keys: Object.entries(s.keys ?? {}).map(([name, key]) => ({ name, type: key.type })),
+        // 対象の定義の版（この版で書いたレコードだけを置き場所が読む口に出す）
+        version: s.version ?? 1,
         // AI に見せる種類か（aiBrief を書いた種類）
         search: s.searchTexts !== undefined,
         ai: shownToAI(s),
