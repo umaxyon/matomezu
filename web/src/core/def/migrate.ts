@@ -9,16 +9,17 @@ export type Migrations = Readonly<Record<number, (data: unknown) => unknown>>
 // 版を持つ定義（版の移し替えを書ける物）
 export interface Versioned {
   readonly id: string
-  readonly version: number
+  readonly version?: number // 書かなければ 1
   readonly migrate?: Migrations
 }
 
 // 版 from のデータ data を、定義 def の今の版の形にした物（from は今の版より古い。関数は E166 で揃っている）
 export function migrated(def: Versioned, from: number, data: unknown): unknown {
   let moved = data
-  for (let v = from; v < def.version; v++) {
+  for (let v = from; v < (def.version ?? 1); v++) {
     const step = def.migrate?.[v]
-    if (step === undefined) fail("E166", { kind: "definition", id: def.id, version: `${def.version}`, from: `${v}` })
+    if (step === undefined)
+      fail("E166", { kind: "definition", id: def.id, version: `${def.version ?? 1}`, from: `${v}` })
     moved = step(moved)
   }
   return moved

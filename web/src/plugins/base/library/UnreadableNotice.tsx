@@ -52,7 +52,7 @@ function UnreadableNoticeView() {
   if (!notice || closed) return null
   const moved = notice.moved.reduce((n, m) => n + m.count, 0)
   const migrated = (notice.migrated ?? []).map(m =>
-    t("{plugin}: {count}", { plugin: pluginTitle(m.plugin), count: (m.pages ?? 0) + (m.records ?? 0) }),
+    t("{reason}: {count}", { reason: pluginTitle(m.plugin), count: (m.pages ?? 0) + (m.records ?? 0) }),
   )
   if (moved === 0 && notice.returned === 0 && migrated.length === 0) return null
   const close = () => setClosed(NOTICE_CLOSED)
