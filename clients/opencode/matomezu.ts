@@ -93,7 +93,7 @@ const askCmd = (cmd: string) =>
   new Promise<string>(resolve => {
     execFile(
       "cmd.exe",
-      ["/d", "/s", "/c", `"${cmd}" opencode executable`],
+      ["/d", "/s", "/c", `""${cmd}" opencode executable"`],
       { timeout: COMMAND_TIMEOUT, windowsVerbatimArguments: true },
       (err, stdout) => resolve(err ? "" : String(stdout).trim()),
     )
