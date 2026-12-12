@@ -1,6 +1,7 @@
 // ページとバインダ: ブックの並びのページとバインダを足す・動かす・消す・変える・複製するアクションと、参照エントリを置く・消すアクションと、ページのフィールド・ページの問題・可変ページのノーマライズステップ。
 // ページ・バインダ・参照エントリを作る・開く・変える・消すコマンドと、そのダイアログ（commands.ts）。ページタブとページ一覧は page-tabs/
 export { addPageIn } from "./add-page"
+export type { AiDrawingGuideDef } from "./ai-drawing-guide"
 export { AI_DRAWN_CHECK, type AiDrawn, type AiDrawnDef, type AiDrawnPage, aiDrawnOfPage, NO_AI_DRAWN } from "./ai-drawn"
 export {
   AI_FIELDS_OUTLINE_CHECK,

@@ -8,6 +8,8 @@ package server
 import (
 	"encoding/json"
 	"os"
+
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // devGuidesEnv は、差し替えのファイルの場所を渡す環境変数。ファイルは {"<ページのタイプの id>": {"guide": "...", "index": "..."}}:
@@ -67,13 +69,13 @@ func withDevGuides(out json.RawMessage, path string) json.RawMessage {
 	if list, ok := whole["pageTypes"]; ok {
 		whole["pageTypes"] = put(list, func(g devGuide) *string { return g.Guide })
 	}
-	if rawIndex, ok := whole[indexKey]; ok {
+	if rawIndex, ok := whole[engine.AIIndexKey]; ok {
 		var index map[string]json.RawMessage
 		if json.Unmarshal(rawIndex, &index) == nil {
 			if list, ok := index["pageTypes"]; ok {
 				index["pageTypes"] = put(list, func(g devGuide) *string { return g.Index })
 				if done, err := json.Marshal(index); err == nil {
-					whole[indexKey] = done
+					whole[engine.AIIndexKey] = done
 				}
 			}
 		}
@@ -84,6 +86,3 @@ func withDevGuides(out json.RawMessage, path string) json.RawMessage {
 	}
 	return done
 }
-
-// indexKey は、actions の目次の名前（engine の aiIndexKey と同じ）
-const indexKey = "index"

@@ -32,7 +32,8 @@ export interface Score {
   nestOk: number // 答えのキーの内包のうち、満たした割合（0〜1。キーが無ければ 1）
   missing: string[] // 満たさなかったキー
   paperUse: number // 形の外枠が紙に占める割合（0〜1）
-  typeOk: number // お題の合うタイプ（types）を選んだか（1 か 0。タイプを選ばせないお題は 1）
+  typeOk?: number // お題の合うタイプ（types）を選んだか（1 か 0。タイプを選ばせないお題には無い）
+  chosen?: string // 選んだタイプ（タイプを選ばせるお題だけ。お題の types が求める物があれば「+ 物の種類」を添える）
 }
 
 // read_page の答え（使う所だけ）
@@ -148,6 +149,14 @@ export function insideRuns(pts: readonly Point[], r: Rect): number {
   return runs
 }
 
+// タイプを選ばせるお題で、選んだタイプが合うか。types の項目に item があれば、そのタイプのページにその種類の物が要る
+function chose(subject: Subject, type: string, kinds: Set<string>): Pick<Score, "typeOk" | "chosen"> {
+  if (subject.types === undefined) return {}
+  const wanted = subject.types.flatMap(t => (typeof t !== "string" && t.type === type && kinds.has(t.item) ? [t.item] : []))
+  const ok = subject.types.some(t => (typeof t === "string" ? t === type : t.type === type && kinds.has(t.item)))
+  return { typeOk: ok ? 1 : 0, chosen: [type, ...wanted].join(" + ") }
+}
+
 export function score(read: ReadPage, subject: Subject): Score {
   const page = read.page
   const all = walk(page.items ?? [], undefined, [])
@@ -252,14 +261,6 @@ export function score(read: ReadPage, subject: Subject): Score {
     nestOk: ratio(nestOk, subject.keys.nest.length),
     missing,
     paperUse: Math.round(paperUse * 100) / 100,
-    typeOk:
-      subject.types === undefined ||
-      subject.types.some(t =>
-        typeof t === "string"
-          ? t === page.type
-          : t.type === page.type && shapes.some(s => s.item.item === t.item),
-      )
-        ? 1
-        : 0,
+    ...chose(subject, String(page.type), new Set(shapes.map(s => s.item.item))),
   }
 }
