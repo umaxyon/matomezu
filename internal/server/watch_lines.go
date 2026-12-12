@@ -226,7 +226,7 @@ func (h *Hub) wakeStateLocked(id string, now time.Time) string {
 		h.participantNotes[id] = n
 		return engine.WakeEnded
 	}
-	if h.offscreenLocked(n) {
+	if h.offscreenLocked(n, now) {
 		return engine.WakeLost // 出ていないセッション（offscreen.go）は、通り道が切れて戻らないのと同じ
 	}
 	if h.wakeReachLocked(id) == engine.WakeReaches {
