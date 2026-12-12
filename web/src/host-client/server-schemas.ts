@@ -60,21 +60,43 @@ export const PAGE_USERS_ANSWER = z.object({
   sure: z.boolean(),
 }) satisfies z.ZodType<PageUsers>
 
+// 無効にしたら読めない物のフォルダへ移る物の並び（移す順）
+const MOVED_UNITS = z.array(
+  z.object({
+    id: z.string(),
+    kind: z.enum(["page", "binder", "book", "folder"]),
+    holder: z.string(),
+    code: z.enum(MOVED_CODES),
+    type: z.string().optional(),
+  }),
+)
+
 export const MOVED_IF_OFF_ANSWER = z.union([
   z.object({
     ok: z.literal(true),
-    moved: z.array(
-      z.object({
-        id: z.string(),
-        kind: z.enum(["page", "binder", "book", "folder"]),
-        holder: z.string(),
-        code: z.enum(MOVED_CODES),
-        type: z.string().optional(),
-      }),
-    ),
+    moved: MOVED_UNITS,
     stops: z.array(z.string()).optional(), // 依存先が足りなくなって止まる物（古い常駐は送らない）
   }),
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
+])
+
+// POST api/screen-plugins/stage-path・stage-zip の答え（読めたら名乗りと、入れると無効に戻るので移る物・止まる物）
+export const STAGE_ANSWER = z.union([
+  z.object({
+    ok: z.literal(true),
+    plugin: z.object({
+      staged: z.string(),
+      id: z.string(),
+      title: z.string(),
+      version: z.string(),
+      description: z.string().optional(),
+      installed: z.string().optional(),
+      moved: MOVED_UNITS,
+      stops: z.array(z.string()),
+      broken: z.boolean(),
+    }),
+  }),
+  z.object({ ok: z.literal(false), reason: z.enum(["not-found", "too-large", "refused"]) }),
 ])
 
 // POST api/screen-plugins/if-uninstalled の答え（if-off の答えと、消えるアノテーションの数）
@@ -267,7 +289,6 @@ export const DataSchema = z.object({
         ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
-        installed: z.boolean().optional(), // 保管庫フォルダに入れた物（画面がアンインストールできる）
       }),
     )
     .optional(),

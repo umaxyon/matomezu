@@ -15,6 +15,9 @@ import type {
   BrowserCode,
   BrowserListed,
   HostRequest,
+  InstalledStaged,
+  PluginSource,
+  Staged,
   Uninstalled,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
@@ -70,13 +73,19 @@ export interface ServerRequests {
   readPluginFile(plugin: string, path: string): Promise<unknown>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
-  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（リンクした物も外さない）。全部無効にできたら窓を読み直して disabled、
+  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（アンインストールはしない）。全部無効にできたら窓を読み直して disabled、
   // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
   disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
   // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E428 を投げる
   ifUninstalled(id: string): Promise<IfUninstalled>
+  // 追加プラグインの入れる元 source を、インストールする前に常駐に読んでもらう。常駐が断るか（200 でない）つながらなければ E441 を投げる
+  stagePlugin(source: PluginSource): Promise<Staged>
+  // 読んでもらった入れる元 staged を、名乗る id が id のときだけインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E442 を投げる
+  installStaged(staged: string, id: string): Promise<InstalledStaged>
+  // 読んでもらった入れる元 staged を捨ててもらう（インストールを取りやめた。つながらなくても投げない）
+  unstagePlugin(staged: string): Promise<void>
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
   purgeUnreadable(id: string): Promise<Purged>
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E408 を投げる
@@ -93,7 +102,7 @@ export interface ServerRequests {
   // 最後に版を上げたときの出力。常駐が断るか（200 でない）つながらなければ E430 を投げる
   updateLog(): Promise<string>
   // バックアップの一覧と設定（GET /api/backup）・今すぐ取る（答えは取ったあとの一覧）・設定を変える・一覧の中の名前のバックアップからリストアする。
-  // 常駐が断るか（200 でない）つながらなければ E441 を投げる
+  // 常駐が断るか（200 でない）つながらなければ E444 を投げる
   backups(): Promise<BackupList>
   takeBackup(): Promise<BackupList>
   configureBackups(settings: BackupSettings): Promise<BackupConfigured>

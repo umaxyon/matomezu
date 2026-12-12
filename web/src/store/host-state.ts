@@ -1,5 +1,7 @@
 // 常駐だけが持つホストの様子の形: 新しい版の確かめ・ホストどうしの入口（ファイアウォール・WSLプロキシ・LAN の画面の入口）・画面 cookie を持つブラウザ・ペアリングしたホストと見つけたホスト・プラグインの版・承認待ちの AI 間メッセージと、ほかのホストについてホストに頼む事
 
+import type { IfOff } from "../core/library-settle"
+
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
@@ -158,12 +160,31 @@ export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
-  installed: readonly string[] // 保管庫フォルダに入れた追加プラグインの id（設定画面からアンインストールできる）
   problems?: PluginProblems
 }
 
 // アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
+
+// インストールする追加プラグインの入れる元: 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip）か、窓が送る zip
+export type PluginSource = { path: string } | { zip: Blob }
+
+// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed と、
+// 入れると無効に戻るので読めない物のフォルダへ移る物と止まる物（同じ id の物が足してなければ、どれも無い）。staged はインストールを頼む印
+export interface StagedPlugin extends IfOff {
+  staged: string
+  id: string
+  title: string
+  version: string
+  description?: string
+  installed?: string
+}
+
+// 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）
+export type Staged = { state: "staged"; plugin: StagedPlugin } | { state: "not-found" | "too-large" | "refused" }
+
+// インストールを頼んだ答え: installed は入れた（窓はホストの知らせで読み直す）、refused は断られた理由の文
+export type InstalledStaged = { state: "installed" } | { state: "refused"; reason: string }
 
 // 設定画面の追加プラグインの行に出す問題: 立つときに読めずに外した追加プラグイン（名乗った id とフォルダの名前）・読めない物のフォルダの直下の物の id ごとの、
 // 読めない原因の定義のプラグイン・定義の一部が効いていないプラグイン・依存先が足りないプラグインごとの足りない依存先（利用者が無効にしたプラグインの物は入らない）
