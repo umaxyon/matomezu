@@ -8,6 +8,7 @@ import type { MessageKey } from "../i18n/i18n"
 import type { Condition, Order } from "../record-keys"
 import type { REMOVED } from "../records"
 import type { Warning } from "../warnings"
+import type { Migrations } from "./migrate"
 
 // 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
 // core もワークルームの種類を role で引くが、見るのは消えたレコードの id だけ（core/mediator/bound-workroom.ts）。
@@ -97,6 +98,8 @@ export interface SubjectDef<
   title: Tt
   aiDescription: string // AI 向けの説明（英語。MCP の actions の subjects で見せる。何のレコードで、AI がどう行うか。一覧の並びと件数は actions の対象の定義に出るので書かない）
   record: R // レコード 1 件の形。id（文字）を持つ
+  version?: number // 定義の版（record の形が変わったら上げる。書かなければ 1）
+  migrate?: Migrations // 古い版のレコードを今の版にする関数（core/def/migrate.ts）
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
   role?: SubjectRole // 常駐が種類で引く役（参加者・ワークルーム）

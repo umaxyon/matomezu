@@ -147,6 +147,9 @@ export const ERRORS = {
   E163: "presentation {id}: it has drawn false, but its view draws the page (printSheet or scrapView)",
   E164: "presentation {id}: it has paper false and its view draws no page (no printSheet nor scrapView), so it needs drawn false",
   E165: "subject {id}: has archive and {field} (a record an archive is made of is not removed with other things)",
+  E166: "{kind} {id}: version {version} needs migrate from version {from} (each older version moves to the next)",
+  E167: "{kind} {id}: migrate has {from}, which is not an older version (1 to {version} - 1)",
+  E168: "{kind} {id}: version {version} is not a whole number from 1",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

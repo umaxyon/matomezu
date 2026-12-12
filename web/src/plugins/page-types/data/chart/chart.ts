@@ -325,7 +325,7 @@ export const CHART_TOKENS = [
 export const CHART = kit.defineShape({
   id: "shape-data",
   kind: "shape",
-  version: 2,
+  version: 1,
   title: "Chart",
   capabilities: ["connectable", "resizable"],
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
