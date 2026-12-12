@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
@@ -48,16 +49,19 @@ func (c *mcpCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	// 渡すコマンドがあれば、起こす知らせの watch も並べて動かす（標準出力は MCP が使うので、渡すコマンドが無いときは動かさない）
+	// 渡すコマンドがあれば、起こす知らせの watch も子のプロセスで並べて動かす（標準出力は MCP が使うので、渡すコマンドが無いときは動かさない。
+	// watch は本体が入れ替わると自分で起動し直すので、MCP のプロセスと分ける）
 	host := hostProcess()
 	session := c.Session
-	if len(deliverCommand(c.Deliver)) > 0 {
-		w := &watchCmd{Host: host, Session: session, Resident: c.Resident, Deliver: c.Deliver}
-		go func() {
-			if err := w.Run(); err != nil {
-				fmt.Fprintln(os.Stderr, "matomezu mcp: wake notices are not handed to the AI:", err)
-			}
-		}()
+	if args := c.watchArgs(host, session); args != nil {
+		w := exec.Command(selfExecutable(), args...)
+		w.Stderr = os.Stderr
+		if err := w.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, "matomezu mcp: wake notices are not handed to the AI:", err)
+		} else {
+			go func() { _ = w.Wait() }()
+			defer func() { _ = w.Process.Kill() }()
+		}
 	}
 	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
 		Version:     version,
@@ -72,8 +76,28 @@ func (c *mcpCmd) Run() error {
 		PidSpace:    sessionPidSpace(c.SessionEndsWith),
 		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
 		JoinedMax:   c.JoinedMax,
+		Replaced:    mcpExeReplaced(runSocket()),
 		Note:        joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
 	})
+}
+
+// watchArgs は、MCP が子のプロセスで立てる起こす知らせの watch の引数（AI のプログラムのプロセス id host・セッション id session。渡すコマンドが無ければ nil）
+func (c *mcpCmd) watchArgs(host, session string) []string {
+	deliver := deliverCommand(c.Deliver)
+	if len(deliver) == 0 {
+		return nil
+	}
+	args := []string{"watch"}
+	if host != "" {
+		args = append(args, "--host", host)
+	}
+	if session != "" {
+		args = append(args, "--session", session)
+	}
+	if c.Resident {
+		args = append(args, "--resident")
+	}
+	return append(append(args, "--"), deliver...)
 }
 
 // joinNotes は、MCP が AI に見せる知らせ notes のうち、空でない物を空白でつないだ物

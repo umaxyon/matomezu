@@ -1,0 +1,51 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// MCP は、渡すコマンドがあるときだけ、起こす知らせの watch を、AI のプログラムのプロセス id とセッション id を付けて子のプロセスで立てる
+func TestMCPWatchArgs(t *testing.T) {
+	t.Parallel()
+	if got := (&mcpCmd{}).watchArgs("77", "S1"); got != nil {
+		t.Fatalf("without a deliver command = %q", got)
+	}
+	c := &mcpCmd{Resident: true, Deliver: []string{"--", "matomezu", "codex", "deliver"}}
+	if got, want := c.watchArgs("77", "S1"), []string{"watch", "--host", "77", "--session", "S1", "--resident", "--", "matomezu", "codex", "deliver"}; !slices.Equal(got, want) {
+		t.Fatalf("watch args = %q", got)
+	}
+	if got, want := (&mcpCmd{Deliver: []string{"matomezu", "codex", "deliver"}}).watchArgs("", ""), []string{"watch", "--", "matomezu", "codex", "deliver"}; !slices.Equal(got, want) {
+		t.Fatalf("watch args without host and session = %q", got)
+	}
+}
+
+// 本体が同じ場所に置き直されたら入れ替わったと見て、そのあとファイルが元に戻っても、入れ替わったままと見る
+func TestReplacedSinceStaysReplaced(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "matomezu")
+	if err := os.WriteFile(path, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	replaced := replacedSince(executableAt(path))
+	if replaced() {
+		t.Fatal("replaced before the replace")
+	}
+	if err := os.WriteFile(path+".new", []byte("new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path+".new", path); err != nil {
+		t.Fatal(err)
+	}
+	if !replaced() {
+		t.Fatal("not replaced after the replace")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if !replaced() {
+		t.Fatal("not replaced after the file was gone")
+	}
+}
