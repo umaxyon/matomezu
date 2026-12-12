@@ -77,8 +77,8 @@ func (c *dbInitCmd) Run() error {
 	case errors.Is(err, storage.ErrSchemaExists):
 		return fmt.Errorf("%s has matomezu's tables already", db)
 	case errors.Is(err, storage.ErrForeignTables):
-		return fmt.Errorf("%s has other tables: give the name of a new database for matomezu", db)
-	case errors.Is(err, storage.ErrNoRight):
+		return fmt.Errorf("%s has other tables: give a new database, or a new schema with ?search_path=<schema>, for matomezu", db)
+	case errors.Is(err, storage.ErrNoPrivilege):
 		return fmt.Errorf("could not make the place for %s: %w", db, err)
 	case errors.Is(err, storage.ErrOldPostgres):
 		return fmt.Errorf("%s: matomezu needs PostgreSQL 15 or newer", db)

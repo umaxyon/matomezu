@@ -183,6 +183,8 @@ export type Step = {
   env?: (logs: string) => Record<string, string>
   // メモリの上限（GB）。超えたら止めて落ちとし、流し直さない（scripts/mem-cap.ts）
   memGB?: number
+  // 段を流すのに要る物がマシンに無かったときの、直し方の文（コードの落ちでないので流しきれなかった段とする）。あれば undefined でない
+  missing?: (out: string) => string | undefined
 }
 
 // 段のコマンドはテストの枠で流す。memGB のある段はその上限も付ける（scripts/mem-cap.ts）。
@@ -228,6 +230,13 @@ const goPostgresStep: Step = {
   cmd: ["go", "test", "-json", "./internal/storage"],
   memGB: GO_POSTGRES_MEM_GB,
   env: () => ({ MATOMEZU_TEST_STORE: "postgres" }),
+  // 文は internal/storage/store_test.go の startTestPGInDocker が出す物
+  missing: out =>
+    out.includes("Docker is not running")
+      ? "Docker Desktop が立っていない。立ててから流し直す"
+      : out.includes("the tests do not pull it")
+        ? "PostgreSQL の Docker のイメージが無い。docker pull postgres:17 を打ってから流し直す"
+        : undefined,
   failures: out => goFailures(out).map(f => ({ ...f, step: "go-postgres" })),
   rerun: goRerun,
 }
@@ -296,7 +305,7 @@ export const UNREAD = "落ちたテストを読めない"
 export const unreadFailure = (step: string): Failure => ({ step, where: "", title: UNREAD })
 
 // 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
-// 止められたら（stoppedOf）、落ちたテストを返さずに unrun に理由を返す。普通に終わって読めなければ、段の落ち（unreadFailure）を返し、流し直さない。
+// 止められたら（stoppedOf）か、流すのに要る物が無ければ（missing）、落ちたテストを返さずに unrun に理由を返す。普通に終わって読めなければ、段の落ち（unreadFailure）を返し、流し直さない。
 // stop で止められたら、流し直さずに落ちとして返す（呼んだ側が捨てる）
 export async function runStep(s: Step, queue: string, logs: string, stop?: AbortSignal): Promise<StepResult> {
   const log = join(logs, `${s.step}.log`)
@@ -307,7 +316,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   if (ran.code === 0) return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
-  const unrun = stoppedOf(ran, out)
+  const unrun = stoppedOf(ran, out) ?? s.missing?.(out)
   if (unrun !== undefined) return result({ ok: false, failures: [], log, rerun: "none", unrun })
   const failures = s.failures(out, logs, queue)
   if (failures.length === 0) return result({ ok: false, failures: [unreadFailure(s.step)], log, rerun: "none" })

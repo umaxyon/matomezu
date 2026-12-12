@@ -35,22 +35,22 @@ const metaTable = "matomezu_meta"
 const MinPostgres = 150000
 
 // pgLockClass は、1 つのスキーマを 1 つの常駐だけが使うためのアドバイザリーロックの 1 つ目の鍵（"mato" のバイト）。
-// 2 つ目の鍵は hashtext(current_schema())（ぶつかっても、断る側に倒れるだけ）
+// 2 つ目の鍵はスキーマの oid（アドバイザリーロックは database ごとなので、database の中で決まる番号で足りる）
 const pgLockClass int32 = 0x6d61746f
 
 var (
-	// ErrNoSchema は、database に matomezu の表が無いこと（matomezu db init で作る）
+	// ErrNoSchema は、スキーマに matomezu の表が無いこと（matomezu db init で作る）
 	ErrNoSchema = errors.New("the database has no matomezu tables")
-	// ErrForeignTables は、database に matomezu の物でない表があること
+	// ErrForeignTables は、表を作ろうとしたスキーマに、matomezu の物でない表があること
 	ErrForeignTables = errors.New("the database has tables that are not matomezu's")
-	// ErrSchemaExists は、表を作ろうとした database に、もう matomezu の表があること
+	// ErrSchemaExists は、表を作ろうとしたスキーマに、もう matomezu の表があること
 	ErrSchemaExists = errors.New("the database has matomezu tables already")
 	// ErrInUse は、ほかの常駐がそのスキーマを使っていること
 	ErrInUse = errors.New("another matomezu is using the schema")
 	// ErrNoSearchSchema は、接続文字列の search_path の最初のスキーマが database に無いこと
 	ErrNoSearchSchema = errors.New("the schema of search_path is not in the database")
-	// ErrNoRight は、database かスキーマを作る権限が無いこと
-	ErrNoRight = errors.New("no right to make it")
+	// ErrNoPrivilege は、database かスキーマを作る権限が無いこと
+	ErrNoPrivilege = errors.New("no privilege to make it")
 	// ErrOldPostgres は、PostgreSQL の版が古いこと
 	ErrOldPostgres = errors.New("the PostgreSQL server is older than 15")
 )
@@ -82,7 +82,7 @@ func openPG(url string) (*sql.DB, error) {
 }
 
 // InitPostgres は、接続文字列 url のデータベース（database と、search_path の最初のスキーマ）に matomezu の表を作る。
-// database とスキーマが無ければ作り（作る権限が無ければ、管理者に頼む SQL を添えた ErrNoRight）、表のあるデータベースは断る。
+// database とスキーマが無ければ作り（作る権限が無ければ、管理者に頼む SQL を添えた ErrNoPrivilege）、表のあるデータベースは断る。
 // 表は最新の形で、書庫ホームなどの最初の行も
 func InitPostgres(dsn string) error {
 	db, err := openPG(dsn)
@@ -124,8 +124,8 @@ func missingDatabase(err error) bool {
 	return errors.As(err, &pe) && pe.Code == "3D000"
 }
 
-// noRight は、err が、権限の無いことか
-func noRight(err error) bool {
+// noPrivilege は、err が、権限の無いことか
+func noPrivilege(err error) bool {
 	var pe *pgconn.PgError
 	return errors.As(err, &pe) && pe.Code == "42501"
 }
@@ -150,20 +150,20 @@ func createDatabase(dsn string) error {
 		q := `CREATE DATABASE ` + quoteIdent(name)
 		_, err = db.Exec(q) // CREATE DATABASE は書き込みの中では流せないので、そのまま
 		db.Close()
-		if noRight(err) {
+		if noPrivilege(err) {
 			if owner != "" {
 				q += ` OWNER ` + quoteIdent(owner)
 			}
-			return fmt.Errorf("%w: ask an administrator of the server to run %s;", ErrNoRight, q)
+			return fmt.Errorf("%w: ask an administrator of the server to run %s;", ErrNoPrivilege, q)
 		}
 		return err
 	}
 	return last
 }
 
-// ensureSearchSchema は、search_path の最初のスキーマが無ければ作る（作る権限が無ければ ErrNoRight）
+// ensureSearchSchema は、search_path の最初のスキーマが無ければ作る（作る権限が無ければ ErrNoPrivilege）
 func ensureSearchSchema(db *sql.DB) error {
-	first, cur, err := searchSchema(db)
+	_, first, cur, err := searchSchema(db)
 	if err != nil {
 		return err
 	}
@@ -171,12 +171,12 @@ func ensureSearchSchema(db *sql.DB) error {
 		return checkSearchSchema(db)
 	}
 	q := `CREATE SCHEMA IF NOT EXISTS ` + quoteIdent(first)
-	if _, err := db.Exec(q); noRight(err) {
+	if _, err := db.Exec(q); noPrivilege(err) {
 		var user string
 		if err := db.QueryRow(`SELECT current_user`).Scan(&user); err != nil {
 			return err
 		}
-		return fmt.Errorf("%w: ask an administrator of the database to run CREATE SCHEMA %s AUTHORIZATION %s;", ErrNoRight, quoteIdent(first), quoteIdent(user))
+		return fmt.Errorf("%w: ask an administrator of the database to run CREATE SCHEMA %s AUTHORIZATION %s;", ErrNoPrivilege, quoteIdent(first), quoteIdent(user))
 	} else if err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		return failLocked(err)
 	}
 	var got bool
-	if err := lock.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1, hashtext(current_schema()))`, pgLockClass).Scan(&got); err != nil {
+	if err := lock.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1, current_schema()::regnamespace::oid::int4)`, pgLockClass).Scan(&got); err != nil {
 		return failLocked(err)
 	}
 	if !got {
@@ -332,7 +332,7 @@ func pgAllTables(c querier) ([]string, error) {
 	return out, rows.Err()
 }
 
-// pgTables は、つないだスキーマの matomezu の表の名前（matomezu_meta と、そこに書いた、表を作ったときの表と、種類の表 rec_<番号>）。
+// pgTables は、つないだスキーマの matomezu の表の名前（matomezu_meta と、そこに書いた、表を作ったときの表と、種類の一覧にある種類の表 rec_<番号>）。
 // 同じスキーマにほかの表があっても、写す・消す・版を進めるのはこの表だけ
 func pgTables(c querier) ([]string, error) {
 	all, err := pgAllTables(c)
@@ -358,9 +358,27 @@ func pgTables(c querier) ([]string, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if own["kinds"] && slices.Contains(all, "kinds") { // 種類の表は、名前の形でなく種類の一覧の番号で見分ける（ほかの rec_<番号> の表に触らない）
+		krows, err := c.Query(`SELECT n FROM kinds`)
+		if err != nil {
+			return nil, err
+		}
+		for krows.Next() {
+			var n int64
+			if err := krows.Scan(&n); err != nil {
+				krows.Close()
+				return nil, err
+			}
+			own[fmt.Sprintf("rec_%d", n)] = true
+		}
+		krows.Close()
+		if err := krows.Err(); err != nil {
+			return nil, err
+		}
+	}
 	var out []string
 	for _, t := range all {
-		if own[t] || isKindTable(t) {
+		if own[t] {
 			out = append(out, t)
 		}
 	}
@@ -384,29 +402,28 @@ type rowQuerier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-// searchSchema は、つないだ search_path の最初のスキーマの名前（"$user" のときは空）と、current_schema()（search_path のスキーマが一つも無ければ空）
-func searchSchema(c rowQuerier) (first, current string, err error) {
-	var path string
+// searchSchema は、つないだ search_path の値と、その最初のスキーマの名前（"$user" のときは空）と、current_schema()（search_path のスキーマが一つも無ければ空）
+func searchSchema(c rowQuerier) (path, first, current string, err error) {
 	var cur sql.NullString
 	if err := c.QueryRowContext(context.Background(), `SELECT current_setting('search_path'), current_schema()`).Scan(&path, &cur); err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	first = firstOfSearchPath(path)
 	if first == "$user" {
 		first = ""
 	}
-	return first, cur.String, nil
+	return path, first, cur.String, nil
 }
 
 // checkSearchSchema は、search_path の最初のスキーマが database にあり、表をそこで探すか確かめる
 // （無いと、search_path の次のスキーマ〈public など〉に黙って落ちるため）
 func checkSearchSchema(c rowQuerier) error {
-	first, cur, err := searchSchema(c)
+	path, first, cur, err := searchSchema(c)
 	if err != nil {
 		return err
 	}
 	if cur == "" || (first != "" && first != cur) {
-		return fmt.Errorf("%w: %s", ErrNoSearchSchema, first)
+		return fmt.Errorf("%w (search_path is %s)", ErrNoSearchSchema, path)
 	}
 	return nil
 }

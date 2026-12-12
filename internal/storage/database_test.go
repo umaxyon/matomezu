@@ -79,3 +79,19 @@ func TestDatabaseHidesThePassword(t *testing.T) {
 		}
 	}
 }
+
+// search_path の値の最初の名前（"" で囲んだ物は外し、"" は " に）
+func TestFirstOfSearchPath(t *testing.T) {
+	for _, c := range []struct{ path, want string }{
+		{`"$user", public`, "$user"},
+		{`mine`, "mine"},
+		{` mine , public`, "mine"},
+		{`"My Schema", public`, "My Schema"},
+		{`"a""b",public`, `a"b`},
+		{``, ""},
+	} {
+		if got := firstOfSearchPath(c.path); got != c.want {
+			t.Errorf("firstOfSearchPath(%q) = %q, want %q", c.path, got, c.want)
+		}
+	}
+}
