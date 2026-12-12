@@ -140,9 +140,9 @@ func codexHooksStoppedFix(thread string) string {
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch（codex watch）も子のプロセスで動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Watch: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
-		c.SessionEndsWith, c.Watch, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
+		c.SessionEndsWith, c.WatchArgs, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
 	}
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)

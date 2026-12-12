@@ -26,9 +26,9 @@ type mcpCmd struct {
 	JoinedMax       int      `name:"joined-max" help:"The longest text that tells the AI it joined matomezu, which comes with a call's answer (characters). matomezu leaves out the largest parts of it to fit, naming them so that the AI reads them. 0 for no limit."`
 	MetaModel       string   `name:"meta-model" help:"Where in a tool call's _meta the AI program puts its model (a JSON Pointer such as /x-codex-turn-metadata/model)."`
 	Deliver         []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each wake notice to the AI, as watch does with it. The MCP then also watches for the notices of its host program while it runs (for an AI program that has no background monitor)."`
-	// Watch は、AI のプログラムの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（MCP が --host を足して子のプロセスで立てる。
+	// WatchArgs は、AI のプログラムの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（MCP が --host を足して子のプロセスで立てる。
 	// AI ごとのコマンドが入れ、あれば Deliver の代わりに使う。渡すコマンドの場所は、その watch が自分の本体から決めるので、本体が別の版のフォルダに入れ替わっても古い場所を呼ばない）
-	Watch []string `kong:"-"`
+	WatchArgs []string `kong:"-"`
 	// PartWatchesExe は、AI ごとの部品が、MCP の本体の入れ替わりを自分で見る（読み直して MCP を新しい本体で立て直すか、起動し直しが要ると常駐に知らせる）。
 	// AI ごとのコマンドが入れ、真なら MCP は入れ替わりを常駐に添えない（添えると、部品が読み直すまでと、読み直した MCP が呼ぶまで、起動し直しが要ると誤って出る）
 	PartWatchesExe bool `kong:"-"`
@@ -59,6 +59,9 @@ func (c *mcpCmd) Run() error {
 	// watch は本体が入れ替わると自分で起動し直すので、MCP のプロセスと分ける）
 	host := hostProcess()
 	session := c.Session
+	if len(c.WatchArgs) > 0 && host == "" {
+		fmt.Fprintln(os.Stderr, "matomezu mcp: wake notices are not handed to the AI: the AI program's process is not known")
+	}
 	if args := c.watchArgs(host, session); args != nil {
 		w := exec.Command(selfExecutable(), args...)
 		w.Stderr = os.Stderr
@@ -82,27 +85,27 @@ func (c *mcpCmd) Run() error {
 		PidSpace:    sessionPidSpace(c.SessionEndsWith),
 		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
 		JoinedMax:   c.JoinedMax,
-		Replaced:    c.replaced(),
+		Replaced:    c.replaced(runSocket()),
 		Note:        joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
 	})
 }
 
-// replaced は、MCP が呼び出しのたびに見る、本体の入れ替わり（AI ごとの部品が見るなら nil）
-func (c *mcpCmd) replaced() func() bool {
+// replaced は、MCP が呼び出しのたびに見る、本体の入れ替わり（socket は MCP が中で動いている matomezu run のソケット。中でなければ空。AI ごとの部品が見るなら nil）
+func (c *mcpCmd) replaced(socket string) func() bool {
 	if c.PartWatchesExe {
 		return nil
 	}
-	return mcpExeReplaced(runSocket())
+	return mcpExeReplaced(socket)
 }
 
 // watchArgs は、MCP が子のプロセスで立てる起こす知らせの watch の引数（AI のプログラムのプロセス id host・セッション id session。
 // AI ごとの watch のコマンドがあればそれに host を足し（host が分からなければ立てない）、無ければ渡すコマンドで立てる。どちらも無ければ nil）
 func (c *mcpCmd) watchArgs(host, session string) []string {
-	if len(c.Watch) > 0 {
+	if len(c.WatchArgs) > 0 {
 		if host == "" {
 			return nil
 		}
-		return append(slices.Clone(c.Watch), "--host", host)
+		return append(slices.Clone(c.WatchArgs), "--host", host)
 	}
 	deliver := deliverCommand(c.Deliver)
 	if len(deliver) == 0 {
