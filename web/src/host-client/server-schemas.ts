@@ -8,6 +8,7 @@ import type { PageUsers } from "../core/page-users"
 import type { LiveWake } from "../core/settings"
 import { WARNINGS, type WarningCode } from "../core/warnings"
 import type {
+  ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -16,6 +17,7 @@ import type {
   EnabledPlugin,
   HostPeers,
   HostStatus,
+  ImportArchiveAnswer,
   PendingMessage,
   PluginProblems,
   UpdateStatus,
@@ -410,6 +412,32 @@ export const BackupListSchema = z.object({
   ),
   restoreFailed: z.boolean(),
 }) satisfies z.ZodType<BackupList>
+const COUNTS = z.record(z.string(), z.number())
+export const ARCHIVE_PREVIEW_ANSWER = z.union([
+  z.object({
+    ok: z.literal(true),
+    preview: z.object({
+      root: z.object({ subject: z.string(), id: z.string() }),
+      record: z.unknown(),
+      replaces: z.boolean(),
+      counts: COUNTS,
+      nowCounts: COUNTS,
+      books: z.number(),
+      pages: z.number(),
+      assets: z.number(),
+      misfits: z.array(z.object({ kind: z.string(), count: z.number() })),
+      missingPlugins: z.array(z.string()),
+      collisions: z.number(),
+      conflicts: z.array(z.string()),
+      importable: z.boolean(),
+    }),
+  }),
+  z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer"]) }),
+]) satisfies z.ZodType<ArchivePreviewAnswer>
+export const IMPORT_ARCHIVE_ANSWER = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer", "not-importable"]) }),
+]) satisfies z.ZodType<ImportArchiveAnswer>
 export const BACKUP_CONFIGURED = z.union([
   z.object({ ok: z.literal(true), backups: BackupListSchema }),
   z.object({ ok: z.literal(false), reason: z.literal("not-writable") }),

@@ -4,7 +4,13 @@ import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { archiveScope } from "../../../web/src/core/archive"
-import { type ImportHere, importable, importPreview, type StagedArchive } from "../../../web/src/core/archive-import"
+import {
+  type ImportHere,
+  importable,
+  importPreview,
+  importWrites,
+  type StagedArchive,
+} from "../../../web/src/core/archive-import"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { translate } from "../../../web/src/core/i18n/i18n"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
@@ -448,6 +454,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     counters: Object.entries(before.counters ?? {}).flatMap(([subject, scopes]) =>
       Object.entries(scopes).flatMap(([s, next]) => (s === id ? [{ subject, scope: s, next }] : [])),
     ),
+    assets: [],
   }
   const hereOf = (w: ReturnType<typeof b.world>): ImportHere => ({
     source: sourceOf(w.records),
@@ -458,6 +465,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
     importPreview(CORE_CATALOG, hereOf(w), s, edits)
   const replaced = preview(before)
   expect([replaced.replaces, replaced.collisions, replaced.misfits, importable(replaced)]).toEqual([true, 0, [], true])
+  expect(replaced.nowCounts).toEqual(replaced.counts)
   expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
   expect(b.user("project-remove", {}, { record: id }).ok).toBe(true)
   const after = b.world()
@@ -484,4 +492,44 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   })
   expect(clash.collisions).toBe(1)
   expect(storyPrefix).not.toBe("")
+})
+
+test("インポートで書く物は、今との差で入れ替え、ここに無いワークルームの担当を外し、入れ替えの在る無しが違えば断る", () => {
+  const b = completed()
+  const id = b.project().id
+  const open = b.ticket()
+  const before = b.world()
+  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
+  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
+  const bodyOf = (subject: string, rid: string) => {
+    const body = before.records[subject]?.[rid]
+    // 担当: ここに在るワークルームと、ここに無いワークルーム
+    return subject === TICKET.id && rid === open ? { ...(body as object), assignees: [b.admin, "gone-room"] } : body
+  }
+  const staged: StagedArchive = {
+    root: { subject: PROJECT.id, id },
+    records: scope.records.map(r => ({ ...r, body: bodyOf(r.subject, r.id) })),
+    books: scope.books,
+    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
+    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
+    counters: [],
+    assets: [],
+  }
+  const added = b.ticket()
+  const w = b.world()
+  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
+  expect(importWrites(CORE_CATALOG, here, staged, {}, false)).toBe("not-importable")
+  const out = importWrites(CORE_CATALOG, here, staged, {}, true)
+  if (out === "not-importable") throw new Error("not importable")
+  const change = (rid: string) => out.records.find(c => c.subject === TICKET.id && c.id === rid)?.record
+  expect(change(added)).toBe(REMOVED)
+  expect((change(open) as { assignees: string[] }).assignees).toEqual([b.admin])
+  expect(change(b.t)).toEqual(before.records[TICKET.id]?.[b.t])
+  // プロジェクト情報のブックは、バックヤードの並びに残る
+  const book = scope.books[0]?.book as string
+  const backyard = out.folders.find(f => f.id === backyardIdOf(scope.books[0]?.backyard as string))?.row as {
+    lineup: { id: string }[]
+  }
+  expect(backyard.lineup.some(r => r.id === book)).toBe(true)
+  expect(out.cleared.records.some(k => k.id === added)).toBe(true)
 })

@@ -62,6 +62,8 @@ export function hostCallsOf(
     configureBackups: async settings => await need(options.backupHost, "E443").configure(settings),
     restoreBackup: async name => await need(options.backupHost, "E443").restore(name),
     exportArchive: async (subject, id) => await need(options.archiveHost, "E445").export(subject, id),
+    previewArchive: async (file, edits) => await need(options.archiveHost, "E445").preview(file, edits),
+    importArchive: async (file, edits, replace) => await need(options.archiveHost, "E445").import(file, edits, replace),
     reloadWindow: () => options.reloadWindow?.(),
   }
 }

@@ -211,7 +211,7 @@ func TestTheDrawKeyReadsOnly(t *testing.T) {
 		for _, rt := range routes {
 			req, _ := http.NewRequest(rt.method, base+rt.path, strings.NewReader(`{}`))
 			req.Header.Set("Content-Type", "application/json")
-			if rt.path == "/api/assets" || rt.path == "/api/screen-plugins/stage-zip" || rt.path == "/api/archive/preview" {
+			if rt.path == "/api/assets" || rt.path == "/api/screen-plugins/stage-zip" || rt.path == "/api/archive/preview" || rt.path == "/api/archive/import" {
 				req.Header.Set("Content-Type", octetStream)
 			}
 			res, err := c.Do(req)

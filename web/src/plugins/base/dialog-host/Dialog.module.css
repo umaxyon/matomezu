@@ -134,6 +134,10 @@ textarea.control {
   font-weight: 600;
   cursor: pointer;
 }
+.submit[data-danger] {
+  background: var(--skin-danger);
+  color: #fff;
+}
 .submit:disabled {
   opacity: 0.4;
   cursor: default;

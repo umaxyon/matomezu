@@ -54,6 +54,7 @@ type ArchivePreviewInput struct {
 	Entries []string          `json:"entries"`
 	Archive json.RawMessage   `json:"archive"`
 	Edits   map[string]string `json:"edits"`
+	Replace bool              `json:"replace"` // インポートで、利用者が入れ替えると決めたか（下見では使わない）
 }
 
 // ArchivePreview は、読んだアーカイブを今の機能台帳と今の物（src からレコードを引く）で確かめた下見（core/archive-import.ts の形のまま。Importable は入れてよいか）
@@ -76,4 +77,47 @@ func (e *Engine) ArchivePreview(in ArchivePreviewInput, src Source) (out json.Ra
 		return nil, false, err
 	}
 	return json.RawMessage(got), head.Importable, nil
+}
+
+// ArchiveImport は、インポートで書く物（core/archive-import.ts の ImportWrites。レコードには索引キーの値と探す文字が付く）。
+// Cleared は、アノテーションを消すページ・レコード・ブック
+type ArchiveImport struct {
+	Records []RecordChange `json:"records"`
+	Pages   []RowChange    `json:"pages"`
+	Folders []RowChange    `json:"folders"`
+	Books   []string       `json:"books"`
+	Cleared struct {
+		Pages   []string  `json:"pages"`
+		Records []WorkKey `json:"records"`
+		Books   []string  `json:"books"`
+	} `json:"cleared"`
+}
+
+// ArchiveImport は、下見と同じ物 in（と Replace）で、読んだアーカイブを今の物に入れるのに書く物を組む（何も書かない。src からレコードを引く）。
+// 確かめ直して入れられなければ ok が false
+func (e *Engine) ArchiveImport(in ArchivePreviewInput, src Source) (out ArchiveImport, ok bool, err error) {
+	if in.Edits == nil {
+		in.Edits = map[string]string{}
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		return out, false, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	got := e.archiveImport(string(b))
+	var head struct {
+		NotImportable bool `json:"notImportable"`
+	}
+	if err = json.Unmarshal([]byte(got), &head); err != nil {
+		return out, false, err
+	}
+	if head.NotImportable {
+		return out, false, nil
+	}
+	if err = json.Unmarshal([]byte(got), &out); err != nil {
+		return out, false, err
+	}
+	return out, true, nil
 }

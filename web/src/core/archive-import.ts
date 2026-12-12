@@ -3,14 +3,16 @@
 // アーカイブの中身は、元のレコードのアーカイブの範囲（core/archive.ts の archiveScope を、アーカイブの中身だけで組んだ物）と同じでなければならない
 // （範囲の外の物を入れさせない）。インポートの書き込みも、書く前にこれで確かめ直す
 
-import { archiveScope } from "./archive"
+import { type ArchiveScope, archiveScope } from "./archive"
 import { checkBooks, unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
 import { backyardIdOf, type Folders, type Library, type WorkKey } from "./folders"
 import { rawBooksOf, rowsById } from "./folders-unreadable"
+import { boundRecordChanges, entryGoneChanges, withoutMissing } from "./mediator"
 import { splitId } from "./names"
 import { type Condition, keyValuesOf } from "./record-keys"
 import type { RecordSource } from "./record-source"
+import { REMOVED, type RecordChange } from "./records"
 import { unreadableOwners } from "./unreadable-owners"
 
 // 読んだアーカイブ（zip の archive.json と manifest.json の元のレコード）
@@ -21,6 +23,7 @@ export interface StagedArchive {
   pages: readonly { id: string; body: unknown }[]
   folders: readonly { id: string; body: unknown }[]
   counters: readonly { subject: string; scope: string; next: number }[]
+  assets: readonly string[] // 画像の id
 }
 
 // 今の物: レコードの読み口・書庫のフォルダ・ページかフォルダの id が今在るか
@@ -38,8 +41,10 @@ export interface ImportPreview {
   record: unknown // 直した後の元のレコード
   replaces: boolean // 同じ id の元のレコードが今在る（入れ替える）
   counts: Readonly<Record<string, number>> // 種類の id → 入るレコードの数
+  nowCounts: Readonly<Record<string, number>> // 入れ替えるとき、種類の id → 今の元のレコードのアーカイブの範囲のレコードの数（入れ替えでなければ空）
   books: number
   pages: number
+  assets: number
   misfits: readonly { kind: MisfitKind; count: number }[] // 今の定義に合わない物（1 つでもあれば入れない）
   missingPlugins: readonly string[] // アーカイブの物の定義を持つのに、入っていないプラグインの id
   collisions: number // 元のレコードのアーカイブの範囲の外で、今の物と id が重なる物の数
@@ -53,12 +58,20 @@ export const importable = (p: ImportPreview): boolean =>
 const keyOf = (k: WorkKey) => `${k.subject}\n${k.id}`
 
 // アーカイブ staged を、元のレコードのフィールドを edits で直して（元の種類の archive.edits に書いた物だけ）、今の物 here で確かめる
-export function importPreview(
+export const importPreview = (
   catalog: CoreCatalog,
   here: ImportHere,
   staged: StagedArchive,
   edits: Readonly<Record<string, string>>,
-): ImportPreview {
+): ImportPreview => checked(catalog, here, staged, edits).preview
+
+// 下見と、入れ替えるときの今の元のレコードのアーカイブの範囲（インポートの書き込みが組み直さずに使う）
+function checked(
+  catalog: CoreCatalog,
+  here: ImportHere,
+  staged: StagedArchive,
+  edits: Readonly<Record<string, string>>,
+): { preview: ImportPreview; now?: ArchiveScope } {
   const misfits = new Map<MisfitKind, number>()
   const misfit = (kind: MisfitKind, n = 1) => misfits.set(kind, (misfits.get(kind) ?? 0) + n)
   const missing = new Set<string>()
@@ -112,6 +125,8 @@ export function importPreview(
   const nowRecords = new Set(now && !("wrongShape" in now) ? now.records.map(keyOf) : [])
   const nowEntries = new Set(now && !("wrongShape" in now) ? [...now.pages, ...now.folders] : [])
   if (now && "wrongShape" in now) misfit("root")
+  const nowCounts: Record<string, number> = {}
+  if (now && !("wrongShape" in now)) for (const r of now.records) nowCounts[r.subject] = (nowCounts[r.subject] ?? 0) + 1
   let collisions = 0
   for (const r of records)
     if (!nowRecords.has(keyOf(r)) && here.source.byId(r.subject, r.id) !== undefined) collisions += 1
@@ -127,18 +142,21 @@ export function importPreview(
     })
     conflicts = rootDef.archive.conflicts(rootRead.data, others)
   }
-  return {
+  const preview = {
     root,
     record,
     replaces,
     counts,
+    nowCounts,
     books: staged.books.length,
     pages: staged.pages.length,
+    assets: staged.assets.length,
     misfits: [...misfits].map(([kind, count]) => ({ kind, count })),
     missingPlugins: [...missing].sort(),
     collisions,
     conflicts,
   }
+  return { preview, ...(now && !("wrongShape" in now) ? { now } : {}) }
 }
 
 // レコード body の、直してよいフィールド fields だけを edits の値にした物
@@ -246,4 +264,110 @@ function installedOwners(catalog: CoreCatalog): Set<string> {
         if (typeof id === "string") for (const o of ownerOf(id)) out.add(o)
       }
   return out
+}
+
+// インポートで書く物: レコード（消す物は REMOVED）・ページとフォルダ（消す物は row が無い）・変わったブックの id と、
+// アノテーションを消す物（入れ替えで消える物と、上書きする物の id）
+export interface ImportWrites {
+  records: readonly RecordChange[]
+  pages: readonly { id: string; row?: unknown }[]
+  folders: readonly { id: string; row?: unknown }[]
+  books: readonly string[]
+  cleared: { pages: readonly string[]; records: readonly WorkKey[]; books: readonly string[] }
+}
+
+// アーカイブ staged を、edits で直して今の物 here に書く物。replace は利用者が入れ替えると決めたか。
+// 下見で入れられない・入れ替えの在る無しが replace と違えば not-importable。
+// 入れ替えは今の範囲との差で書く（ファイルに無い物を消し、それが消えて変わる範囲の外のレコードも同じ書き込みで直す。消えた先の片付け）。
+// ファイルの物が、ファイルにもここにも無いレコードを指していれば、それが消えたときと同じに外す（この matomezu に無いワークルームの担当など）
+export function importWrites(
+  catalog: CoreCatalog,
+  here: ImportHere,
+  staged: StagedArchive,
+  edits: Readonly<Record<string, string>>,
+  replace: boolean,
+): ImportWrites | "not-importable" {
+  const { preview, now = { records: [], books: [], pages: [], folders: [] } } = checked(catalog, here, staged, edits)
+  if (!importable(preview) || preview.replaces !== replace) return "not-importable"
+  const { root } = staged
+  const rootDef = catalog.subjects.get(root.subject)
+  const written = new Map<string, RecordChange>()
+  for (const r of staged.records) {
+    const body =
+      r.subject === root.subject && r.id === root.id ? edited(r.body, edits, rootDef?.archive?.edits) : r.body
+    written.set(keyOf(r), { subject: r.subject, id: r.id, record: body })
+  }
+  // ファイルにもここにも無いレコードを指す物を外す（外して消える物は消す物に回す）
+  const removed: RecordChange[] = []
+  for (const [key, c] of written) {
+    const next = withoutMissing(catalog, here.source, written, c)
+    if (next === REMOVED) {
+      written.delete(key)
+      removed.push({ subject: c.subject, id: c.id, record: REMOVED })
+    } else if (next !== c.record) written.set(key, { ...c, record: next })
+  }
+  const dropped = new Set(removed.map(keyOf))
+  for (const k of now.records)
+    if (!written.has(keyOf(k)) && !dropped.has(keyOf(k))) removed.push({ ...k, record: REMOVED })
+  // 行: ファイルの物を置き、今の範囲のうちファイルに無い物を消す
+  const stagedPages = new Set(staged.pages.map(p => p.id))
+  const stagedFolders = new Set(staged.folders.map(f => f.id))
+  const gonePages = now.pages.filter(id => !stagedPages.has(id))
+  const goneFolders = now.folders.filter(id => !stagedFolders.has(id))
+  // 消えた先の片付け: 消すレコードと消す行で変わる物（ファイルの物と、範囲の外の物）
+  const nowKeys = new Set(now.records.map(keyOf))
+  const changes = [...written.values(), ...removed]
+  const bound = boundRecordChanges(catalog, here.source, changes)
+  const gone = entryGoneChanges(catalog, here.source, [...gonePages, ...goneFolders])
+  if ("wrongShape" in bound || "wrongShape" in gone) return "not-importable"
+  const out = new Map(changes.map(c => [keyOf(c), c]))
+  for (const c of [...bound.changes, ...gone.changes]) {
+    const was = out.get(keyOf(c))
+    if (was?.record === REMOVED) continue
+    if (was === undefined && nowKeys.has(keyOf(c))) continue
+    out.set(keyOf(c), c)
+  }
+  // バックヤードの並び: 入れ替えで消えるブックを外し、ファイルのブックを（在れば同じ所に）置く
+  const goneBooks = new Set(now.books.map(b => b.book))
+  for (const b of staged.books) goneBooks.delete(b.book)
+  const backyards = new Map<string, { id: string; lineup: { kind: "book"; id: string; workKey: WorkKey }[] }>()
+  for (const b of [...now.books, ...staged.books]) {
+    const id = backyardIdOf(b.backyard)
+    if (backyards.has(id)) continue
+    const row = here.library.folders[id] as unknown as
+      | { id: string; lineup: { kind: "book"; id: string; workKey: WorkKey }[] }
+      | undefined
+    backyards.set(
+      id,
+      row
+        ? { ...row, lineup: row.lineup.filter(r => !goneBooks.has(r.id)) }
+        : {
+            ...({ folderRole: "backyard", backyard: b.backyard } as object),
+            id,
+            lineup: [],
+          },
+    )
+  }
+  for (const b of staged.books) {
+    const row = backyards.get(backyardIdOf(b.backyard))
+    if (row && !row.lineup.some(r => r.id === b.book)) row.lineup.push({ kind: "book", id: b.book, workKey: b.workKey })
+  }
+  const folderRows: ImportWrites["folders"] = [
+    ...staged.folders.map(f => ({ id: f.id, row: f.body })),
+    ...goneFolders.map(id => ({ id })),
+    ...[...backyards.values()].map(row => ({ id: row.id, row })),
+  ]
+  return {
+    records: [...out.values()],
+    pages: [...staged.pages.map(p => ({ id: p.id, row: p.body })), ...gonePages.map(id => ({ id }))],
+    folders: folderRows,
+    books: [...new Set([...staged.books.map(b => b.book), ...goneBooks])],
+    cleared: {
+      pages: [...new Set([...now.pages, ...staged.pages.map(p => p.id)])],
+      records: [
+        ...new Map([...now.records, ...staged.records].map(k => [keyOf(k), { subject: k.subject, id: k.id }])).values(),
+      ],
+      books: [...new Set([...now.books.map(b => b.book), ...staged.books.map(b => b.book)])],
+    },
+  }
 }

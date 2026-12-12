@@ -11,6 +11,7 @@ import type { NO_UNFINISHED, Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { Actions } from "./actions"
 import type {
+  ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -21,6 +22,7 @@ import type {
   HostPlugins,
   HostRequest,
   HostStatus,
+  ImportArchiveAnswer,
   InstalledStaged,
   PendingMessage,
   PluginSource,
@@ -241,6 +243,10 @@ export interface HostCalls {
   restoreBackup(name: string): Promise<BackupRestoring>
   // 種類 subject の id のレコードのアーカイブ（zip）をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   exportArchive(subject: string, id: string): Promise<Blob>
+  // プロジェクトアーカイブの zip file の、元のレコードのフィールドを edits で直した、インポートの下見をホストに頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  previewArchive(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
+  // プロジェクトアーカイブの zip file を、edits で直してインポートするようホストに頼む（replace は入れ替えると決めたか）。base のフックを通して使う
+  importArchive(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
   // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
 }
