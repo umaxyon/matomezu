@@ -32,6 +32,16 @@ func runUpdate(h *home.Home) error {
 	return runLogged(h.UpdateLogPath(), exe, "update", "--from-screen")
 }
 
+// runRestore は、画面で利用者が選んだバックアップのファイル path に、保管庫 h の常駐のデータを戻す: 自分の実行ファイルの matomezu restore を切り離して流す
+// （restore がこの常駐を止め、戻す前のデータを取ってから差し替え、立て直す）
+func runRestore(h *home.Home, path string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return runLogged(h.RestoreLogPath(), exe, "restore", path)
+}
+
 // tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、もう一方の OS の常駐を使っているか、伝えられなければ何もしない
 func tellUpdateEnded(result string) {
 	h, err := openHome()

@@ -1,6 +1,6 @@
 // プロジェクト: 定義とアクション
 
-export { PROJECT_ADD, PROJECT_CLOSE, PROJECT_REOPEN, PROJECT_UPDATE } from "./actions"
+export { PROJECT_ADD, PROJECT_CLOSE, PROJECT_REMOVE, PROJECT_REOPEN, PROJECT_UPDATE } from "./actions"
 export {
   CARD_SIZES,
   type CardShows,

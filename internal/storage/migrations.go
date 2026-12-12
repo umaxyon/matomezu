@@ -5,6 +5,9 @@ package storage
 import (
 	"database/sql"
 	"fmt"
+	"os"
+	"path/filepath"
+	"time"
 )
 
 // migrations は表の形の移り変わり。i 番目を行うと、表の形の版（PRAGMA user_version）が i+1 になる。足すのは末尾だけ
@@ -377,13 +380,19 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
 func DataVersion() int { return len(migrations) }
 
-func migrate(db *sql.DB) error {
+// migrate は表の形を最新にする。移し替える物があり、backups が空でなければ、移し替える前のデータベースをそこへ写す（作ったばかりの空のデータベースは写さない）
+func migrate(db *sql.DB, backups string) error {
 	var have int
 	if err := db.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {
 		return err
 	}
 	if have > len(migrations) {
 		return fmt.Errorf("the data was written by a newer matomezu (form %d, this one knows %d)", have, len(migrations))
+	}
+	if backups != "" && have > 0 && have < len(migrations) {
+		if err := backupBeforeMigrate(db, backups, have); err != nil {
+			return err
+		}
 	}
 	for i := have; i < len(migrations); i++ {
 		tx, err := db.Begin()
@@ -409,4 +418,28 @@ func migrate(db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// backupBeforeMigrate は、形 form のデータベースを、移し替える前の写しとして backups に写す（ファイル名に形の番号と時刻）
+func backupBeforeMigrate(db *sql.DB, backups string, form int) error {
+	if err := os.MkdirAll(backups, 0o700); err != nil {
+		return err
+	}
+	if _, err := db.Exec(`VACUUM INTO ?`, filepath.Join(backups, BackupName(BackupBeforeForm, time.Now(), form))); err != nil {
+		return fmt.Errorf("back up the data before changing its form: %w", err)
+	}
+	return nil
+}
+
+// バックアップのきっかけ（ファイル名の頭）
+const (
+	BackupDaily         = "daily"          // 書き込みのあった日に 1 回
+	BackupManual        = "manual"         // 利用者が今すぐ取った
+	BackupBeforeForm    = "before-form"    // 表の形を移し替える前
+	BackupBeforeRestore = "before-restore" // バックアップから戻す前
+)
+
+// BackupName は、きっかけ kind で時刻 at に取った、形 form のデータのバックアップのファイル名
+func BackupName(kind string, at time.Time, form int) string {
+	return fmt.Sprintf("%s-%s-v%d.db", kind, at.UTC().Format("20060102-150405"), form)
 }

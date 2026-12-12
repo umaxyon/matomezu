@@ -15,6 +15,7 @@ export interface Carried {
 }
 export interface Unconfirmed {
   dataVersion: number // バルクを書いた窓が開いたときの、常駐のデータの形
+  restored?: string // バルクを書いた窓が開いたときの、常駐のデータを入れ替えた印
   bulks: readonly { key: string; done: DoneBulk }[]
 }
 
