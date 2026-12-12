@@ -131,6 +131,14 @@ export const LIBRARY_MESSAGES = defineMessages({
   "It breaks the rules": { en: "It breaks the rules", ja: "決まりに合いません" },
   "Its shape does not fit: {plugins}": { en: "Its shape does not fit: {plugins}", ja: "形が合いません: {plugins}" },
   "It breaks the rules: {plugins}": { en: "It breaks the rules: {plugins}", ja: "決まりに合いません: {plugins}" },
+  "The plugin is older than the data": {
+    en: "The plugin is older than the data",
+    ja: "プラグインがデータより古いバージョンです",
+  },
+  "The plugin is older than the data: {plugins}": {
+    en: "The plugin is older than the data: {plugins}",
+    ja: "プラグインがデータより古いバージョンです: {plugins}",
+  },
   "List separator": { en: ", ", ja: "、" },
   "No plugin for it": { en: "No plugin for it", ja: "プラグインがありません" },
   "The plugin is disabled: {plugin}": {

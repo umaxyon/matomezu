@@ -29,6 +29,7 @@ import {
 import { tablesOf } from "./folders-books"
 import { outsideUnreadable, rawBooksOf, rowsById } from "./folders-unreadable"
 import { splitId } from "./names"
+import { FAILED, matchVersions, NEWER, versionsDiffer } from "./page-versions"
 import { type ItemPage, pageHolds, slideOf, walkShapes } from "./placed"
 import type { AnyPage, BinderEntry, Book, OutermostSettings, UnreadableCode } from "./schema/book"
 import { type Warning, warning } from "./warnings"
@@ -142,6 +143,8 @@ function keptFor<T>(all: WeakMap<CoreCatalog, WeakMap<object, T>>, catalog: Core
 // 残したブック（形を確かめる前）が、ブックの形に合い、どのページもタイプが機能台帳に在ってタイプの決まりを守れば、読んだブック。そうでなければ null
 // （null のときは、ページごとに確かめて読めないページを探す）
 function wholeBook(catalog: CoreCatalog, saved: unknown): Book | null {
+  // 定義と違う版のページがあれば、ページごとに版を合わせて読む
+  if (rawPagesIn(saved).some(p => versionsDiffer(catalog, p))) return null
   const parsed = catalog.bookSchema.safeParse(saved)
   if (!parsed.success) return null
   const book = parsed.data as Book
@@ -190,7 +193,12 @@ function pageRead(catalog: CoreCatalog, page: object, asOutermost = false): AnyP
   return made
 }
 
-function readPage(catalog: CoreCatalog, page: object, asOutermost: boolean): AnyPage | UnreadableCode {
+function readPage(catalog: CoreCatalog, saved: object, asOutermost: boolean): AnyPage | UnreadableCode {
+  // 形を確かめる前に、定義の版に合わせる（古い版は移し替え、定義より新しい版と移し替えが投げた物は、元のデータのまま読めない物）
+  const matched = matchVersions(catalog, saved as Readonly<Record<string, unknown>>)
+  if (matched === NEWER) return "W041"
+  if (matched === FAILED) return "W028"
+  const page = matched.page
   const type = (page as { type?: unknown }).type
   const def = typeof type === "string" ? catalog.pageTypes.get(type) : undefined
   const schemas = asOutermost ? catalog.outermostPageSchemas : catalog.pageSchemas
@@ -200,6 +208,23 @@ function readPage(catalog: CoreCatalog, page: object, asOutermost: boolean): Any
   if (!parsed.success) return "W028"
   const read = parsed.data as AnyPage
   return typeRulesHold(catalog, read) ? read : "W029"
+}
+
+// 残したブック saved（形を確かめる前）の並びの、ページの値（バインダの中のページも）
+function rawPagesIn(saved: unknown): Readonly<Record<string, unknown>>[] {
+  const lineup = (saved as { lineup?: unknown } | null)?.lineup
+  if (!Array.isArray(lineup)) return []
+  return lineup.flatMap((e): Readonly<Record<string, unknown>>[] =>
+    typeof e !== "object" || e === null
+      ? []
+      : e.kind === "binder"
+        ? Array.isArray(e.lineup)
+          ? e.lineup.filter((p: unknown) => typeof p === "object" && p !== null)
+          : []
+        : e.kind === "page"
+          ? [e]
+          : [],
+  )
 }
 
 // 形を読んだページ page が、そのタイプが機能台帳に在り、タイプの決まり（holds）と、つなぐものの定義の決まりを守るか（読めるかの決まりの確かめは、ここ 1 つ）
@@ -323,15 +348,19 @@ function readBook(catalog: CoreCatalog, raw: unknown): BookRead {
   for (const e of entries) {
     if (isRecord(e) && e.kind === "page" && typeof e.id === "string") {
       const read = judgeLoosePage(catalog, e, false)
-      if (typeof read !== "string") lineup.push(e)
+      if (typeof read !== "string") lineup.push(read)
       else inner.push({ kind: "page", id: e.id, holder, code: read, ...(read === "W027" ? typeIn(e, "type") : {}) })
     } else if (isRecord(e) && e.kind === "binder" && typeof e.id === "string") {
       const read = judgeBinder(catalog, e)
       if ("code" in read) inner.push({ kind: "binder", id: e.id, holder, ...read })
       else {
         inner.push(...read.inner)
-        const kept = new Set(read.binder.lineup.map(p => p.id))
-        lineup.push({ ...e, lineup: (e.lineup as unknown[]).filter(p => isRecord(p) && kept.has(p.id as string)) })
+        // 中のページは、読んだ物（版を移し替えた物は、移し替えた形）
+        const kept = new Map(read.binder.lineup.map(p => [p.id, p]))
+        lineup.push({
+          ...e,
+          lineup: (e.lineup as unknown[]).flatMap(p => (isRecord(p) ? (kept.get(p.id as string) ?? []) : [])),
+        })
       }
     } else lineup.push(e)
   }
