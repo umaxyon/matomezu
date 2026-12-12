@@ -1,9 +1,10 @@
-// 開発者プロジェクトに配るパッケージ @matomezu/plugin-sdk を組む: web/src の入口（PLUGIN_SDK_ENTRIES）から、型（types/）と実物の JS（js/）を作る。
+// 開発者プロジェクトに配るパッケージ @matomezu/plugin-sdk を組む: web/src の入口（PLUGIN_SDK_ENTRIES）から、型（types/）と実物の JS（js/）を作り、
+// プラグインの手引き（GUIDE.md）と、手引きが指す見本（examples/。雛形と同じ tsconfig と bunfig の開発者プロジェクトの形）を入れる。
 // npm-pack.ts が本体と一緒に作り、test/scripts/plugin-sdk.test.ts が組んだ物を作り手と同じ形で確かめる。
 //   bun scripts/plugin-sdk.ts <作る先のフォルダ> [<版>]
 // 宣言ファイルでは、ビルトインの一覧（plugins/index.ts）が型に畳まれて import が消え、ビルトインが core/catalog に書き足した物が届かない。
 // そこで、作った宣言ファイルのうち core/catalog に書き足す物を全部、入口の型から読ませる。
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { slashed } from "./import-graph"
 import {
@@ -15,6 +16,45 @@ import {
 
 const ROOT = join(import.meta.dir, "..")
 const SRC = join(ROOT, "web", "src")
+// プラグインの手引き（開発者プロジェクトの AI が読む。雛形の AGENTS.md が node_modules/matomezu/GUIDE.md を指す）
+const GUIDE = join(ROOT, "internal", "plugin", "GUIDE.md")
+const EXAMPLES = join(ROOT, "test", "added-plugins")
+const SCAFFOLD = join(ROOT, "internal", "plugin", "scaffold")
+
+/** 見本（test/added-plugins の exN と exN-spec）を、開発者プロジェクトの形で out に写す。
+ * リポジトリでの tsconfig（web/src を paths で指す）は、雛形の tsconfig に替え、matomezu のほかの paths（隣の見本の連携ポイント）と頭のコメントだけを残す。
+ * 雛形の bunfig を足す。リポジトリだけで使う tsconfig.*.json は写さない */
+function writeExamples(out: string) {
+  const scaffoldTsconfig = JSON.parse(readFileSync(join(SCAFFOLD, "tsconfig.json.tmpl"), "utf8")) as {
+    compilerOptions: Record<string, unknown>
+  }
+  const bunfig = readFileSync(join(SCAFFOLD, "bunfig.toml.tmpl"))
+  for (const name of readdirSync(EXAMPLES).filter(n => /^ex\d+(-spec)?$/.test(n))) {
+    const from = join(EXAMPLES, name)
+    const to = join(out, name)
+    cpSync(from, to, {
+      recursive: true,
+      filter: f => !/[\\/]node_modules$/.test(f) && !/[\\/]tsconfig\.[^/\\]+\.json$/.test(f),
+    })
+    const text = readFileSync(join(from, "tsconfig.json"), "utf8")
+    const comments = text.split("\n").filter(l => l.trim().startsWith("//"))
+    const own = JSON.parse(text.replace(/^\s*\/\/.*$/gm, "")) as {
+      compilerOptions?: { paths?: Record<string, string[]> }
+    }
+    const paths = Object.fromEntries(
+      Object.entries(own.compilerOptions?.paths ?? {}).filter(([n]) => n !== "matomezu" && !n.startsWith("matomezu/")),
+    )
+    const tsconfig = {
+      ...scaffoldTsconfig,
+      compilerOptions: { ...scaffoldTsconfig.compilerOptions, ...(Object.keys(paths).length > 0 ? { paths } : {}) },
+    }
+    writeFileSync(
+      join(to, "tsconfig.json"),
+      [...comments.map(l => l.trim()), JSON.stringify(tsconfig, null, 2), ""].join("\n"),
+    )
+    if (!name.endsWith("-spec")) writeFileSync(join(to, "bunfig.toml"), bunfig)
+  }
+}
 
 /** プラグイン API の版（Go の internal/plugin も同じファイルを読む） */
 export const pluginApiVersion = () => readFileSync(join(ROOT, "internal", "plugin", "api-version.txt"), "utf8").trim()
@@ -48,8 +88,8 @@ function entryPreamble(entryFile: string, typesRoot: string, augmenters: string[
   ].join("\n")
 }
 
-/** 2 つの組んだパッケージで、作り手から見て違う物: 型（types/ の下のファイル）と、版を除いた package.json。違うファイルの名前（パッケージからのパス）を返す。
- * 実物の JS は比べない（型が同じなら、中の作りの違い） */
+/** 2 つの組んだパッケージで、作り手から見て違う物: 型（types/ の下のファイル）と、版と files を除いた package.json。違うファイルの名前（パッケージからのパス）を返す。
+ * 実物の JS は比べない（型が同じなら、中の作りの違い）。手引きも比べない（手引きだけの直しでは版を上げず、次に型が変わる回で届ける） */
 export function sdkDifferences(a: string, b: string): string[] {
   const types = (root: string) => {
     const dir = join(root, "types")
@@ -61,10 +101,11 @@ export function sdkDifferences(a: string, b: string): string[] {
     )
   }
   const manifest = (root: string) => {
-    const { version: _, ...rest } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as Record<
-      string,
-      unknown
-    >
+    const {
+      version: _,
+      files: __,
+      ...rest
+    } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as Record<string, unknown>
     return JSON.stringify(rest)
   }
   const [ta, tb] = [types(a), types(b)]
@@ -145,6 +186,8 @@ export async function buildPluginSdk(out: string, version: string) {
   const installed = Object.fromEntries(
     [...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, installedVersion(n)]),
   )
+  writeFileSync(join(out, "GUIDE.md"), readFileSync(GUIDE))
+  writeExamples(join(out, "examples"))
   writeFileSync(join(out, "package.json"), `${JSON.stringify(pluginSdkPackageJson(version, installed), null, 2)}\n`)
   return { augmenters }
 }
