@@ -320,3 +320,126 @@ func sqliteAt(t *testing.T, path string) Storage {
 	t.Cleanup(func() { s.Close() })
 	return s
 }
+
+// openFreshPG は、表を作った空の database を、テストのホストの置き場として開く（テストの終わりに閉じる）
+func openFreshPG(t *testing.T) Storage {
+	t.Helper()
+	url := pgURL(t)
+	if err := InitPostgres(url); err != nil {
+		t.Fatal(err)
+	}
+	s, err := openPGForTest(t, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+// 文字の並びは SQLite と同じ（バイトの順。PostgreSQL の既定の照合順序なら "a" が "B" より前に来る）
+func TestPostgresSortsTextLikeSQLite(t *testing.T) {
+	pg := openFreshPG(t)
+	lite := sqliteAt(t, filepath.Join(t.TempDir(), "data.db"))
+	ids := []string{"a", "B", "あ", "_", "Z1", "z"}
+	for _, s := range []Storage{pg, lite} {
+		var b Batch
+		for _, id := range ids {
+			b.Pages = append(b.Pages, row(id, 0, `{"id":"`+id+`"}`))
+		}
+		if err := s.Apply(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	order := func(s Storage) []string {
+		rows, err := s.(*sqlStorage).db.Query(`SELECT id FROM pages WHERE id > ? ORDER BY id`, "A")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var id string
+			rows.Scan(&id)
+			out = append(out, id)
+		}
+		return out
+	}
+	if got, want := order(pg), order(lite); !slices.Equal(got, want) {
+		t.Fatalf("postgres %q, sqlite %q", got, want)
+	}
+}
+
+// バックアップは、取り始めた時点の写し: 写す口を開いたあとに常駐が書いても、写しには入らず、常駐の書き込みも待たない
+func TestPostgresBackupReadsOneMoment(t *testing.T) {
+	pg := openFreshPG(t)
+	s := pg.(*sqlStorage)
+	if err := pg.Apply(Batch{Pages: []RowWrite{row("p1", 0, `{"id":"p1"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	from, done, err := s.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	var before int
+	if err := from.(*txn).QueryRow(`SELECT COUNT(*) FROM pages`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	wrote := make(chan error, 1)
+	go func() {
+		wrote <- pg.Apply(Batch{Pages: []RowWrite{row("p2", 0, `{"id":"p2"}`)}, Folders: []RowWrite{row("b1", 0, `{"folderRole":"book","id":"b1","lineup":[{"kind":"page","id":"p2"}]}`)}})
+	}()
+	select {
+	case err := <-wrote:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the write waited for the backup")
+	}
+	var pages, books int
+	from.(*txn).QueryRow(`SELECT COUNT(*) FROM pages`).Scan(&pages)
+	from.(*txn).QueryRow(`SELECT COUNT(*) FROM folders WHERE id = 'b1'`).Scan(&books)
+	if pages != before || books != 0 {
+		t.Fatalf("the backup saw the later write: pages %d (was %d), b1 %d", pages, before, books)
+	}
+}
+
+// 毎日の分は、PostgreSQL でも、前の分のあとに書いたときだけ取る（立つときに書かれた印で見る）
+func TestPostgresWrittenSinceBackup(t *testing.T) {
+	dir := t.TempDir()
+	url := pgURL(t)
+	if err := InitPostgres(url); err != nil {
+		t.Fatal(err)
+	}
+	opts := PostgresOptions{Host: testHost, SearchPath: filepath.Join(dir, "search.db")}
+	reopen := func() Storage {
+		s, err := OpenPostgres(url, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := reopen()
+	if dirty, err := WrittenSinceBackup(s, dir); err != nil || !dirty {
+		t.Fatalf("no backups yet: %v %v", dirty, err)
+	}
+	if _, err := TakeBackup(s, dir, BackupDaily, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s = reopen()
+	if dirty, err := WrittenSinceBackup(s, dir); err != nil || dirty {
+		t.Fatalf("nothing written after the backup: %v %v", dirty, err)
+	}
+	time.Sleep(1100 * time.Millisecond) // 時刻の比べ方は SQLite と同じく 1 秒の余裕を持つ
+	if err := s.Apply(Batch{Pages: []RowWrite{row("p1", 0, `{"id":"p1"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s = reopen()
+	defer s.Close()
+	if dirty, err := WrittenSinceBackup(s, dir); err != nil || !dirty {
+		t.Fatalf("written after the backup: %v %v", dirty, err)
+	}
+}

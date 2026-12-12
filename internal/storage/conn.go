@@ -12,6 +12,16 @@ type conn struct {
 	*sql.DB
 	pg     bool
 	writes atomic.Int64 // 書けた回数（PostgreSQL の Changes。SQLite は total_changes で数える）
+	// afterWrite は、書けたあとに呼ぶ物（PostgreSQL の置き場が、バックアップのあとに書かれた印を残す。無ければ nil）
+	afterWrite func()
+}
+
+// wrote は、書けたことを数える
+func (c *conn) wrote() {
+	c.writes.Add(1)
+	if c.afterWrite != nil {
+		c.afterWrite()
+	}
 }
 
 func (c *conn) bind(q string) string {
@@ -24,7 +34,7 @@ func (c *conn) bind(q string) string {
 func (c *conn) Exec(q string, args ...any) (sql.Result, error) {
 	r, err := c.DB.Exec(c.bind(q), args...)
 	if err == nil {
-		c.writes.Add(1)
+		c.wrote()
 	}
 	return r, err
 }
@@ -50,7 +60,7 @@ type txn struct {
 func (t *txn) Commit() error {
 	err := t.Tx.Commit()
 	if err == nil && t.parent != nil {
-		t.parent.writes.Add(1)
+		t.parent.wrote()
 	}
 	return err
 }

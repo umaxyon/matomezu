@@ -1,7 +1,10 @@
 package storage
 
 import (
+	"encoding/json"
+	"fmt"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -23,8 +26,8 @@ func TestParseDatabase(t *testing.T) {
 		{in: "", want: Database{SQLite: "/vault/data.db"}},
 		{in: sqliteURL, want: Database{SQLite: abs}},
 		{in: "sqlite://data.db", bad: true},
-		{in: "postgres://u:p@db:5432/m", want: Database{Postgres: "postgres://u:p@db:5432/m"}},
-		{in: "postgresql://db/m", want: Database{Postgres: "postgresql://db/m"}},
+		{in: "postgres://u:p@db:5432/m", want: Database{postgres: "postgres://u:p@db:5432/m"}},
+		{in: "postgresql://db/m", want: Database{postgres: "postgresql://db/m"}},
 		{in: "mysql://db/m", bad: true},
 	} {
 		got, err := ParseDatabase(c.in, "/vault/data.db")
@@ -49,7 +52,7 @@ func TestMaskDatabase(t *testing.T) {
 
 // 画面に見せる接続文字列: SQLite は sqlite:// と絶対パス（内部の SQLite も同じ形）、PostgreSQL はパスワードを伏せる
 func TestDatabaseShown(t *testing.T) {
-	if got := (Database{Postgres: "postgres://u:secret@db/m"}).Shown(); got != "postgres://u:****@db/m" {
+	if got := (Database{postgres: "postgres://u:secret@db/m"}).Shown(); got != "postgres://u:****@db/m" {
 		t.Errorf("postgres: %q", got)
 	}
 	if runtime.GOOS == "windows" {
@@ -60,5 +63,19 @@ func TestDatabaseShown(t *testing.T) {
 	}
 	if got := (Database{SQLite: "/home/me/.matomezu/data.db"}).Shown(); got != "sqlite:///home/me/.matomezu/data.db" {
 		t.Errorf("sqlite: %q", got)
+	}
+}
+
+// 置き場を文字にしても JSON にしても、パスワードは出ない
+func TestDatabaseHidesThePassword(t *testing.T) {
+	d, err := ParseDatabase("postgres://u:secret@db/m", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, _ := json.Marshal(struct{ DB Database }{d})
+	for _, got := range []string{fmt.Sprint(d), fmt.Sprintf("%v %+v %#v %s", d, d, d, d), string(j), fmt.Errorf("x: %v", d).Error()} {
+		if strings.Contains(got, "secret") {
+			t.Errorf("shown: %s", got)
+		}
 	}
 }

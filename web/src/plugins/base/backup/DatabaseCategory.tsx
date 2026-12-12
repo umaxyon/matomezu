@@ -13,7 +13,7 @@ import { kit } from "../kit"
 import { SettingLine } from "../settings/SettingLine"
 import { TextField } from "../text/TextField"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
-import styles from "./BackupCategory.module.css"
+import styles from "./DatabaseCategory.module.css"
 import { BACKUPS_LOADING, BACKUPS_UNAVAILABLE, useBackups } from "./hooks"
 
 // 取った時刻の見せ方（この窓の時刻で 2026-12-11 09:00）
@@ -36,7 +36,7 @@ type Pending = "idle" | "working" | "failed"
 // リストアを頼んだあと、一覧を聞き直す間
 const RESTORE_POLL_MS = 2000
 
-export function BackupCategory() {
+export function DatabaseCategory() {
   const backups = useBackups()
   if (backups.list === BACKUPS_LOADING || backups.list === BACKUPS_UNAVAILABLE) return null
   const { list, ...asks } = backups

@@ -299,7 +299,7 @@ func (c *serveCmd) Run() error {
 	case <-ctx.Done():
 	case <-lostOf(store):
 		// DB とのつながりが切れたら止まる（つながるようになったら、利用者が起動し直す）
-		lostErr = fmt.Errorf("lost the connection to the database %s: the server stopped", storage.MaskDatabase(db.Postgres))
+		lostErr = fmt.Errorf("lost the connection to the database %s: the server stopped", db)
 		fmt.Fprintln(os.Stderr, lostErr)
 	}
 	shut, cancel := context.WithTimeout(context.Background(), 5*time.Second)

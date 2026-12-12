@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL のドライバ（名前 pgx）
@@ -163,6 +164,8 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		search.Close()
 		return failLocked(err)
 	}
+	s.pg.unmarked.Store(true)
+	c.afterWrite = s.markWritten
 	go s.watchLock()
 	return s, nil
 }
@@ -172,10 +175,12 @@ type pgParts struct {
 	searchStore Storage   // 探す文字の索引を置く手元の SQLite
 	lockDB      *sql.DB   // ロックを持つつなぎの元
 	lock        *sql.Conn // アドバイザリーロックを持つつなぎ
-	lost        chan struct{}
-	loseOnce    sync.Once
-	done        chan struct{}
-	closeOnce   sync.Once
+	// unmarked は、バックアップの時点（と開いた時）のあとに、書かれた印（matomezu_meta の written_at）をまだ残していないこと
+	unmarked  atomic.Bool
+	lost      chan struct{}
+	loseOnce  sync.Once
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 // watchLock は、ロックを持つつなぎを見張り、切れたら（ロックも失う）lost を閉じる
@@ -324,7 +329,8 @@ func freshSQLite(form int) (*sqlStorage, func(), error) {
 	return s, func() { s.Close(); os.RemoveAll(dir) }, nil
 }
 
-// rebuildPG は、PostgreSQL の matomezu の表を消し、src（SQLite）の形で作り直して、src のデータを写す（1 回の書き込みで）
+// rebuildPG は、PostgreSQL の matomezu の表を消し、src（SQLite）の形で作り直して、src のデータを写す（1 回の書き込みで）。
+// matomezu_meta の形の番号と表の一覧のほかの行（持ち主・書かれた時刻）は、同じ書き込みの中で残す
 func rebuildPG(c *conn, src *sqlStorage) error {
 	form, err := userVersion(src.db)
 	if err != nil {
@@ -343,6 +349,25 @@ func rebuildPG(c *conn, src *sqlStorage) error {
 	if err != nil {
 		return err
 	}
+	var kept [][2]string
+	if slices.Contains(have, metaTable) {
+		rows, err := tx.Query(`SELECT key, value FROM ` + metaTable + ` WHERE key NOT IN ('form', 'tables') ORDER BY key`)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var kv [2]string
+			if err := rows.Scan(&kv[0], &kv[1]); err != nil {
+				rows.Close()
+				return err
+			}
+			kept = append(kept, kv)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
 	for _, t := range have {
 		if _, err := tx.Exec(`DROP TABLE ` + quoteIdent(t)); err != nil {
 			return err
@@ -358,6 +383,11 @@ func rebuildPG(c *conn, src *sqlStorage) error {
 	}
 	if _, err := tx.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES ('form', ?), ('tables', ?)`, strconv.Itoa(form), strings.Join(tables, ",")); err != nil {
 		return err
+	}
+	for _, kv := range kept {
+		if _, err := tx.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES (?, ?)`, kv[0], kv[1]); err != nil {
+			return err
+		}
 	}
 	for _, t := range tables {
 		if !copied(t) {
@@ -394,18 +424,7 @@ func upgradePG(c *conn, form int, backups string) error {
 	if err := tmp.loadKinds(); err != nil {
 		return err
 	}
-	host, err := ownerOf(c)
-	if err != nil {
-		return err
-	}
-	if err := rebuildPG(c, tmp); err != nil {
-		return err
-	}
-	if host == "" {
-		return nil
-	}
-	_, err = c.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES ('host', ?)`, host)
-	return err
+	return rebuildPG(c, tmp)
 }
 
 func ownerOf(c *conn) (string, error) {
@@ -569,4 +588,39 @@ func pgType(t string) (string, error) {
 		return "BYTEA", nil
 	}
 	return "", fmt.Errorf("type %q has no PostgreSQL type", t)
+}
+
+// markWritten は、バックアップの時点のあとの最初の書き込みで、書かれた時刻を matomezu_meta の written_at に残す
+// （常駐が立つときに、前の毎日の分のあとに書かれたかを見る。SQLite はファイルの時刻で見る）
+func (s *sqlStorage) markWritten() {
+	if !s.pg.unmarked.CompareAndSwap(true, false) {
+		return
+	}
+	at := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := s.db.DB.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES ('written_at', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, at); err != nil {
+		s.pg.unmarked.Store(true)
+	}
+}
+
+// WrittenSinceBackup は、PostgreSQL の置き場 store が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか（ChangedSinceBackup の PostgreSQL の物）
+func WrittenSinceBackup(store Storage, dir string) (bool, error) {
+	last, err := lastDailyBackup(dir)
+	if err != nil || last.IsZero() {
+		return true, err
+	}
+	s, ok := store.(*sqlStorage)
+	if !ok || s.pg == nil {
+		return true, nil
+	}
+	var v string
+	if err := s.db.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'written_at'`).Scan(&v); errors.Is(err, sql.ErrNoRows) {
+		return false, nil // 表を作ってから書いていない
+	} else if err != nil {
+		return true, err
+	}
+	at, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return true, nil
+	}
+	return at.After(last.Add(time.Second)), nil
 }

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -39,7 +40,12 @@ func copyRaising(dst, src Storage, by int64) error {
 	if sf != df {
 		return ErrFormMismatch
 	}
-	tables, err := copiedTables(s.db)
+	from, done, err := s.snapshot()
+	if err != nil {
+		return err
+	}
+	defer done()
+	tables, err := copiedTables(from)
 	if err != nil {
 		return err
 	}
@@ -52,11 +58,11 @@ func copyRaising(dst, src Storage, by int64) error {
 		return err
 	}
 	for _, t := range tables {
-		if err := copyTable(tx, s.db, t); err != nil {
+		if err := copyTable(tx, from, t); err != nil {
 			return fmt.Errorf("copy %s: %w", t, err)
 		}
 	}
-	if err := copyKinds(tx, s.db); err != nil {
+	if err := copyKinds(tx, from); err != nil {
 		return err
 	}
 	if by > 0 {
@@ -87,6 +93,21 @@ func copyRaising(dst, src Storage, by int64) error {
 		}
 	}
 	return d.loadKinds()
+}
+
+// snapshot は、置き場を一つの時点で読む口と、読み終えたら呼ぶ物。PostgreSQL では、常駐の書き込みのつなぎを塞がないよう、
+// ロックのつなぎの元から別のつなぎを取り、読むだけの REPEATABLE READ の書き込みを張る（写す間に常駐が書いても、表どうしが合う）。
+// SQLite はつなぎが 1 本で、写す間は常駐の書き込みが待つので、そのまま読む
+func (s *sqlStorage) snapshot() (querier, func(), error) {
+	if s.pg == nil {
+		return s.db, func() {}, nil
+	}
+	tx, err := s.pg.lockDB.BeginTx(context.Background(), &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, nil, err
+	}
+	s.pg.unmarked.Store(true) // この時点のあとの書き込みは、写しに入らない
+	return &txn{Tx: tx, pg: true}, func() { tx.Rollback() }, nil
 }
 
 // userVersion は、置き場のデータの形の番号（SQLite は PRAGMA user_version、PostgreSQL は matomezu_meta の form）
