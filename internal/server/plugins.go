@@ -32,14 +32,8 @@ type PluginFiles struct {
 // startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
 // 足すとブックを確かめられない物は足さずに、理由をログに書く。有効にしてあっても組めない物と依存先が足りない物は、足したうえで無効で組む（その時点の組で決めるので、依存先が外れれば依存元は「入っていない」）。
 // 書庫を読んだあと、書庫を整えて確かめる前に呼ぶ（まだ窓が無いので知らせない）
-func (h *Hub) startPlugins(added []*plugin.Bundle) {
-	// 立つときに --plugin の中身で入れ直した物は無効に戻す（前に有効にしたあとに、コードが変わった）
-	var reinstalled []string
-	for _, b := range added {
-		if b.Reinstalled {
-			reinstalled = append(reinstalled, b.Manifest.ID)
-		}
-	}
+func (h *Hub) startPlugins(added []*plugin.Bundle, reinstalled []string) {
+	// 立つときに --plugin の中身で入れ直した物 reinstalled は無効に戻す（前に有効にしたあとに、コードが変わった）
 	if _, err := h.turnPluginsOff(reinstalled); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not turn the reinstalled plugins off:", err)
 	}

@@ -248,6 +248,11 @@ func (h *Hub) SetBuild(b Build) {
 
 // NewHub は置き場所から状態を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
 func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
+	return NewHubReinstalled(store, eng, nil, added...)
+}
+
+// NewHubReinstalled は NewHub。reinstalled は、added のうち立つときに入れ直した物の id（無効に戻す）
+func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []string, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {
 		return nil, err
@@ -329,7 +334,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err := h.loadRecords(); err != nil {
 		return nil, err
 	}
-	h.startPlugins(added)
+	h.startPlugins(added, reinstalled)
 	if err := h.loadRoles(); err != nil {
 		return nil, err
 	}

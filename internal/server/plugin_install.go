@@ -50,41 +50,21 @@ func (h *Hub) installPlugin(src, want string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	first, err := plugin.Build(src, h.engine.Modules())
-	if err != nil {
-		return "", err
+	b, putBack, done, err := plugin.InstallProject(root, src, want, h.engine.Modules(), h.engine.Builtin)
+	if errors.Is(err, plugin.ErrOtherID) {
+		return "", fmt.Errorf("%w: %v", errStagedChanged, err)
 	}
-	if err := plugin.BuiltinDependency(first.Manifest, h.engine.Builtin); err != nil {
-		return "", err
-	}
-	id := first.Manifest.ID
-	if want != "" && id != want {
-		return "", fmt.Errorf("%w: it names %q, not %q", errStagedChanged, id, want)
-	}
-	dir, err := plugin.InstallDir(root, id)
-	if err != nil {
-		return "", err
-	}
-	putBack, done, err := plugin.Place(root, src, id)
 	if err != nil {
 		return "", err
 	}
 	defer done()
-	b, err := plugin.Build(dir, h.engine.Modules())
-	if err == nil && b.Manifest.ID != id {
-		err = fmt.Errorf("plugin %s: the copied project names %q, not %q", src, b.Manifest.ID, id)
-	}
-	if err != nil {
-		putBack()
-		return "", err
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if err := h.addPlugin(b); err != nil {
 		putBack()
 		return "", err
 	}
-	return id, nil
+	return b.Manifest.ID, nil
 }
 
 // DisableFromScreen は、窓が組み込めなかった追加プラグイン id を無効に戻して組み直す

@@ -107,29 +107,13 @@ func (c *serveCmd) Run() error {
 	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
 	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
 	// 外した物は常駐が覚え、設定画面の追加プラグインの行と AI の actions の warning に出す
-	var added []*plugin.Bundle
-	type notBuilt struct {
-		dir string
-		err error
-	}
-	var dropped []notBuilt
 	// --plugin の物は、保管庫フォルダに写してから（入れる。中身が写した物と同じなら何もしない）、入れた物を読む
-	reinstalled := map[string]bool{}
-	for _, dir := range c.Plugin {
-		id, changed, err := installFlagged(h.PluginsDir(), dir, eng.Modules())
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
-			dropped = append(dropped, notBuilt{dir, err})
-			continue
-		}
-		if changed {
-			reinstalled[id] = true
-		}
-	}
+	reinstalled, dropped := installFlagged(h.PluginsDir(), c.Plugin, eng.Modules(), eng.Builtin)
 	installed, err := plugin.InstalledDirs(h.PluginsDir())
 	if err != nil {
 		return err
 	}
+	var added []*plugin.Bundle
 	for _, dir := range installed {
 		b, err := plugin.Build(dir, eng.Modules())
 		if err != nil {
@@ -137,10 +121,9 @@ func (c *serveCmd) Run() error {
 			dropped = append(dropped, notBuilt{dir, err})
 			continue
 		}
-		b.Reinstalled = reinstalled[b.Manifest.ID]
 		added = append(added, b)
 	}
-	hub, err := server.NewHub(store, eng, added...)
+	hub, err := server.NewHubReinstalled(store, eng, reinstalled, added...)
 	if err != nil {
 		return err
 	}
@@ -506,25 +489,38 @@ func shootPage(ctx context.Context, url string, width, height int) ([]byte, erro
 	return png, err
 }
 
-// installFlagged は、--plugin の開発者プロジェクト src を保管庫フォルダ root に写す（入れ直す）。中身が写した物と同じなら何もせず、changed は偽。
-// 変換できない物は写さない（入れてある前の物は残る）
-func installFlagged(root, src string, modules plugin.Modules) (id string, changed bool, err error) {
-	b, err := plugin.Build(src, modules)
-	if err != nil {
-		return "", false, err
+// notBuilt は、立つときに変換できずに外した追加プラグインのフォルダと訳
+type notBuilt struct {
+	dir string
+	err error
+}
+
+// installFlagged は、--plugin の開発者プロジェクト dirs を、保管庫フォルダ root に順に写す（インストールと同じく確かめ、だめなら前の写しを残す）。
+// 中身が写した物と同じなら何もしない。同じ id を名乗る 2 つ目からは写さない。返すのは写し直した物の id と、写せなかった物
+func installFlagged(root string, dirs []string, modules plugin.Modules, builtin func(id string) bool) (reinstalled []string, dropped []notBuilt) {
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		id := plugin.ManifestID(dir)
+		if id != "" && seen[id] {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: another --plugin adds %s\n", dir, id)
+			continue
+		}
+		seen[id] = true
+		if id != "" {
+			if to, err := plugin.InstallDir(root, id); err == nil {
+				if same, err := plugin.SameProject(dir, to); err == nil && same {
+					continue
+				}
+			}
+		}
+		b, _, done, err := plugin.InstallProject(root, dir, "", modules, builtin)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
+			dropped = append(dropped, notBuilt{dir, err})
+			continue
+		}
+		done()
+		reinstalled = append(reinstalled, b.Manifest.ID)
 	}
-	id = b.Manifest.ID
-	dir, err := plugin.InstallDir(root, id)
-	if err != nil {
-		return "", false, err
-	}
-	if same, err := plugin.SameProject(src, dir); err != nil || same {
-		return id, false, err
-	}
-	_, done, err := plugin.Place(root, src, id)
-	if err != nil {
-		return "", false, err
-	}
-	done()
-	return id, true, nil
+	return reinstalled, dropped
 }
