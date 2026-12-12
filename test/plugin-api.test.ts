@@ -350,6 +350,7 @@ test("matomezu が出す名前", () => {
     "itemAiPlaced",
     "itemAiTruncated",
     "itemMinimapMarks",
+    "itemNotAllowedText",
     "itemPropsArgsShape",
     "itemSize",
     "itemsSearch",
