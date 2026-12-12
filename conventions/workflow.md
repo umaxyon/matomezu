@@ -20,9 +20,11 @@
 
 - 単体のテストは `test/` の下に、確かめる物の置き場で分けて置く。クレートの物は `test/<クレート>/`、プラグインの物は `test/plugins/<プラグインの置き場>/`（`web/src/plugins` と同じ並び。`base`・`items/line` など）、`scripts/` のスクリプトの物は `test/scripts/`。AI ごとの部品（`clients/<AI の名前>/`）の TS の物は `test/clients/<AI の名前>/`。`test/` の直下には全体を見張るテストだけを置き、規約を見張るテストは `test/rules/<規約の md の名前>.test.ts` に置く（テストが見張る）。単体のテストの手伝いのファイルは、使うテストの置き場に置く（いくつもの置き場で使う物は `test/` の直下。テストが見張る）
 - 作業中と、integration（「コミット」）に入れる前は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）。全部のテストは流さない（引数なしの `bun test`・`bun run test:go`・`bun run e2e` など）。テストを流すメモリの枠や上限を、手で（`systemd-run` などで）選んで流さない。枠と上限は scripts のスクリプトが選ぶ（どちらも Claude Code ではフックが断る）。型の確かめ（`bun run typecheck`）は、手で流してよい
+- `internal/storage` を直したときは、`MATOMEZU_TEST_STORE=postgres` を付けても流す
 - 全部のテストは、テスター（integration に入った物の全部のテストを見るワークルーム。手順は `.claude/tester.md`）が `scripts/tester.ts` で流す（「コミット」）
   - 単体: `bun test`
   - Go: `bun run test:go`（`go test ./...`）
+  - Go（PostgreSQL）: `MATOMEZU_TEST_STORE=postgres go test ./internal/storage`（流すマシンに PostgreSQL のサーバーか Docker が要る。無ければ落ちる）
   - 型: `bun run typecheck`
   - lint: `bun run lint`
   - e2e: `bun run e2e`
