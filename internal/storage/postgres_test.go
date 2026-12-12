@@ -104,6 +104,12 @@ func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO customers VALUES (7)`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(`CREATE TABLE rec_99 (id int, version int)`); err != nil { // 種類の表と同じ名前の形の、ほかの表
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO rec_99 VALUES (9, 1)`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec(`CREATE TABLE notes (id int, version int)`); err != nil {
 		t.Fatal(err)
 	}
@@ -147,6 +153,41 @@ func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	}
 	if err := db.QueryRow(`SELECT version FROM notes`).Scan(&version); err != nil || version != 1 {
 		t.Fatalf("the version of the other table: %d, %v", version, err)
+	}
+	if err := db.QueryRow(`SELECT version FROM rec_99`).Scan(&version); err != nil || version != 1 {
+		t.Fatalf("the other table named like a kind's: %d, %v", version, err)
+	}
+}
+
+// init は、database もスキーマも、作る権限が無ければ、管理者に頼む SQL を添えて断る
+func TestInitPostgresWithoutPrivilege(t *testing.T) {
+	base := pgURL(t)
+	admin, _ := sql.Open("pgx", base)
+	defer admin.Close()
+	if _, err := admin.Exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nopriv') THEN CREATE ROLE nopriv LOGIN; END IF; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	as := func(path, query string) string {
+		u, err := neturl.Parse(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = neturl.User("nopriv")
+		if path != "" {
+			u.Path = "/" + path
+		}
+		if query != "" {
+			u.RawQuery += "&" + query
+		}
+		return u.String()
+	}
+	err := InitPostgres(as("", "search_path=mine"))
+	if !errors.Is(err, ErrNoPrivilege) || !strings.Contains(err.Error(), `CREATE SCHEMA "mine" AUTHORIZATION "nopriv"`) {
+		t.Fatalf("make a schema without the privilege: %v", err)
+	}
+	err = InitPostgres(as("not_there_db", ""))
+	if !errors.Is(err, ErrNoPrivilege) || !strings.Contains(err.Error(), `CREATE DATABASE "not_there_db" OWNER "nopriv"`) {
+		t.Fatalf("make a database without the privilege: %v", err)
 	}
 }
 

@@ -150,3 +150,32 @@ func TestCopyReplacesWhatWasThere(t *testing.T) {
 		t.Fatalf("search texts left: %+v, %v", res, err)
 	}
 }
+
+// copyTable は行をまとめて写す: 行の数の境目をまたいでも、端数が残っても、上限より大きな値 1 つでも、行は全部写る
+func TestCopyInBatches(t *testing.T) {
+	rows, bytes := copyBatchRows, copyBatchBytes
+	copyBatchRows, copyBatchBytes = 3, 100
+	t.Cleanup(func() { copyBatchRows, copyBatchBytes = rows, bytes })
+	dir := t.TempDir()
+	src := fill(t, sqliteAt(t, filepath.Join(dir, "src.db")))
+	var b Batch
+	for i := range 7 {
+		b.Pages = append(b.Pages, row(fmt.Sprintf("q%d", i), 0, fmt.Sprintf(`{"id":"q%d"}`, i)))
+	}
+	if err := src.Apply(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.PutAsset(Asset{ID: "big", Mime: "image/png", Width: 1, Height: 1, Bytes: make([]byte, 1000), CreatedAt: "2026-12-12T00:00:00.000Z"}); err != nil {
+		t.Fatal(err)
+	}
+	dst := open(t, filepath.Join(dir, "dst.db"))
+	if err := Copy(dst, src); err != nil {
+		t.Fatal(err)
+	}
+	want, got := tableRows(t, src), tableRows(t, dst)
+	for n, rows := range want {
+		if !slices.Equal(rows, got[n]) {
+			t.Errorf("%s:\n got %v\nwant %v", n, got[n], rows)
+		}
+	}
+}

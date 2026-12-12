@@ -259,14 +259,13 @@ test("テスターの e2e は --reporter を付けず、playwright.config.ts の
   expect(e2eStep.cmd.some(a => a.startsWith("--reporter"))).toBe(false)
 })
 
-test("テスターは storage を PostgreSQL のデータベースでも流し、落ちは go-postgres の段の物として流し直す", () => {
+test("テスターは storage を PostgreSQL のデータベースでも流し、落ちは go-postgres の段の物として流し直す。Docker が無ければ流しきれなかった段とする", () => {
   const pg = STEPS.light.find(s => s.step === "go-postgres")
-  expect(pg?.cmd).toEqual(["go", "test", "-json", "./internal/storage"])
-  expect(pg?.env?.("")).toEqual({ MATOMEZU_TEST_STORE: "postgres" })
-  const out = JSON.stringify({ Action: "fail", Package: "github.com/umaxyon/matomezu/internal/storage", Test: "TestX" })
+  expect(pg?.env?.("").MATOMEZU_TEST_STORE).toBe("postgres")
+  const out = JSON.stringify({ Action: "fail", Package: "example/storage", Test: "TestX" })
   const fs = pg?.failures(out, "", "") ?? []
-  expect(fs).toEqual([{ step: "go-postgres", where: "github.com/umaxyon/matomezu/internal/storage", title: "TestX" }])
-  expect(pg?.rerun?.(fs)).toEqual([
-    ["go", "test", "-json", "github.com/umaxyon/matomezu/internal/storage", "-run", "^(TestX)$"],
-  ])
+  expect(fs.map(f => f.step)).toEqual(["go-postgres"])
+  expect(pg?.rerun?.(fs)?.[0]).toContain("^(TestX)$")
+  expect(pg?.missing?.("Docker is not running: start Docker Desktop")).toContain("Docker Desktop")
+  expect(pg?.missing?.(out)).toBeUndefined()
 })

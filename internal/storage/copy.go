@@ -234,13 +234,13 @@ func copyTable(tx *txn, src querier, table string) error {
 	// 何行かを 1 つの INSERT にまとめる（PostgreSQL では 1 行ごとに往復すると、行の多い表で遅い）
 	per := max(1, min(copyBatchRows, copyBatchArgs/len(cols)))
 	var batch []any
-	n := 0
+	n, size := 0, 0
 	flush := func() error {
 		if n == 0 {
 			return nil
 		}
 		_, err := tx.Exec(head+strings.Repeat(one+", ", n-1)+one, batch...)
-		batch, n = batch[:0], 0
+		batch, n, size = batch[:0], 0, 0
 		return err
 	}
 	ptrs := make([]any, len(cols))
@@ -253,7 +253,15 @@ func copyTable(tx *txn, src querier, table string) error {
 			return err
 		}
 		batch = append(batch, vals...)
-		if n++; n == per {
+		for _, v := range vals {
+			switch v := v.(type) {
+			case []byte:
+				size += len(v)
+			case string:
+				size += len(v)
+			}
+		}
+		if n++; n == per || size >= copyBatchBytes {
 			if err := flush(); err != nil {
 				return err
 			}
@@ -265,11 +273,13 @@ func copyTable(tx *txn, src querier, table string) error {
 	return flush()
 }
 
-// copyBatchRows と copyBatchArgs は、copyTable が 1 つの INSERT にまとめる行の数と、引数の数の上限
-// （SQLite の引数の上限 32766 と、PostgreSQL の 65535 の内）
-const (
-	copyBatchRows = 500
-	copyBatchArgs = 30000
+// copyBatchRows・copyBatchArgs・copyBatchBytes は、copyTable が 1 つの INSERT にまとめる行の数・引数の数・値のバイトの上限
+// （引数は SQLite の上限 32766 と PostgreSQL の 65535 の内。バイトは、画像〈1 件 25MB まで〉の多い表で 1 文が大きくなりすぎないよう）。
+// テストが小さく差す
+var (
+	copyBatchRows  = 500
+	copyBatchArgs  = 30000
+	copyBatchBytes = 32 << 20
 )
 
 // copyKinds は、種類の一覧を同じ番号で写し、種類の表を作って中身（索引キーの列も）を写す
