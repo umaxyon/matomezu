@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { Annotation } from "../../../web/src/core/annotation"
+import { archiveScope } from "../../../web/src/core/archive"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { translate } from "../../../web/src/core/i18n/i18n"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
@@ -397,4 +398,31 @@ test("閉じたプロジェクトを消すと、同じ書き込みでチケッ�
   const left = (kind: string) => Object.keys(w.records[kind] ?? {})
   expect([left(PROJECT.id), left(TICKET.id), left(A("story")), left(HISTORY.id)]).toEqual([[], [], [], []])
   expect(projectInfoBooks(w)).toEqual([])
+})
+
+// アーカイブの範囲（core/archive.ts）は、プロジェクトを完全に消す書き込みで一緒に消える物と同じ（プロジェクトのエクスポートが書き出す物）
+test("プロジェクトのアーカイブの範囲は、project-remove で消えるレコード・ページ・フォルダと同じ", () => {
+  const b = completed()
+  const id = b.project().id
+  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
+  expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
+  expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
+  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
+  const before = b.world()
+  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
+  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
+  const removed = b.user("project-remove", {}, { record: id })
+  expect(removed.ok).toBe(true)
+  const after = b.world()
+  const gone = <T>(was: Record<string, T>, now: Record<string, T>) =>
+    Object.keys(was)
+      .filter(k => !(k in now))
+      .sort()
+  const goneRecords = Object.entries(before.records)
+    .flatMap(([subject, rows]) => gone(rows, after.records[subject] ?? {}).map(r => `${subject} ${r}`))
+    .sort()
+  expect(scope.records.map(r => `${r.subject} ${r.id}`).sort()).toEqual(goneRecords)
+  expect([...scope.pages].sort()).toEqual(gone(before.pages, after.pages))
+  expect([...scope.folders].sort()).toEqual(gone(before.folders, after.folders))
+  expect(scope.books.length).toBeGreaterThan(0)
 })

@@ -104,6 +104,7 @@ type Engine struct {
 	movedIfOff    func(string, string, string, string, string) string
 	settleFail    func(string) string
 	purge         func(string, string, string) string
+	archiveScope  func(string, string, string) string
 	records       func(string) string
 	joinedMsg     func(string, string) string
 	workTitle     func(string, string, string) string
@@ -326,6 +327,7 @@ func New() (*Engine, error) {
 		{"matomezuSettleFailed", &e.settleFail},
 		{"matomezuMovedIfOff", &e.movedIfOff},
 		{"matomezuPurgedRows", &e.purge},
+		{"matomezuArchiveScope", &e.archiveScope},
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},
