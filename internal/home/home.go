@@ -233,6 +233,11 @@ func (h *Home) LogPath() string {
 	return filepath.Join(h.Dir, "server.log")
 }
 
+// RestoreLogPath は、画面からデータを戻したときの出力を書くファイル（戻すたびに書き直す）
+func (h *Home) RestoreLogPath() string {
+	return filepath.Join(h.Dir, "restore.log")
+}
+
 // UpdateLogPath は、画面から版を上げたときの出力を書くファイル（上げるたびに書き直す）
 func (h *Home) UpdateLogPath() string {
 	return filepath.Join(h.Dir, "update.log")

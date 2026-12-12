@@ -337,6 +337,7 @@ test("つなぎ直した常駐が別の版の間は、どのキーも効かな�
   store.setStaleBuild({
     from: { version: "1.0.0", dataVersion: 7 },
     to: { version: "1.0.1", dataVersion: 7 },
+    reason: "version",
     dropped: 0,
   })
   expect(store.actions.pressKey("Mod+Z")).toBe(false)

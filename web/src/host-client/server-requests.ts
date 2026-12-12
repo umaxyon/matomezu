@@ -6,7 +6,7 @@
 import { fail } from "../core/errors"
 import { BROKEN } from "../core/folders"
 import { NOT_INSIDE, PURGED } from "../core/library-settle"
-import type { BrowserCode, BrowserListed, HostRequest, Staged, UpdateStatus } from "../store/host-state"
+import type { BackupList, BrowserCode, BrowserListed, HostRequest, Staged, UpdateStatus } from "../store/host-state"
 import type { ServerRequests } from "./client"
 import { browserNet, type Net } from "./net"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"
@@ -14,6 +14,9 @@ import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import {
   ASSET_PAGES_ANSWER,
   ASSET_PUT,
+  BACKUP_CONFIGURED,
+  BACKUP_RESTORING,
+  BackupListSchema,
   BrowserCodeSchema,
   BrowsersInUseSchema,
   IF_UNINSTALLED_ANSWER,
@@ -100,6 +103,26 @@ export function serverRequests(
       const res = await net.fetch("api/update/log").catch(() => null)
       if (!res?.ok) fail("E430", { status: res ? `${res.status}` : "no answer" })
       return UPDATE_LOG_ANSWER.parse(await res.json()).log
+    },
+    backups: async () => {
+      const res = await net.fetch("api/backup").catch(() => null)
+      if (!res?.ok) fail("E444", { request: "list", status: res ? `${res.status}` : "no answer" })
+      return BackupListSchema.parse(await res.json())
+    },
+    takeBackup: async (): Promise<BackupList> => {
+      const res = await post("api/backup/take", {})
+      if (!res?.ok) fail("E444", { request: "take", status: res ? `${res.status}` : "no answer" })
+      return BackupListSchema.parse(await res.json())
+    },
+    configureBackups: async settings => {
+      const res = await post("api/backup/settings", settings)
+      if (!res?.ok) fail("E444", { request: "configure", status: res ? `${res.status}` : "no answer" })
+      return BACKUP_CONFIGURED.parse(await res.json())
+    },
+    restoreBackup: async name => {
+      const res = await post("api/backup/restore", { name })
+      if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
+      return BACKUP_RESTORING.parse(await res.json())
     },
     askHosts: async request => {
       const { kind, ...body } = request

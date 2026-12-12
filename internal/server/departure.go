@@ -34,6 +34,7 @@ const (
 	departEnded     = "ended"     // 常駐が、セッションが終わったと見て外した
 	departDeclined  = "declined"  // 利用者が要求を断った
 	departCancelled = "cancelled" // 利用者が要求をキャンセルした
+	departRestored  = "restored"  // 利用者がデータをリストアし、リストアしたデータに参加者のレコードが無い（At はリストアしたバックアップの時点）
 )
 
 // departuresMax は、持つ記録の数の上限（超えたら古い物から捨てる）
@@ -271,6 +272,10 @@ func departureText(d departure) string {
 		return cancelledText
 	case departDeclined:
 		return declinedText
+	case departRestored:
+		return "You are no longer a participant of matomezu" + in + ": the user restored matomezu's data to the backup taken at " + d.At +
+			", when you had not joined yet. What was done in matomezu after that is not in the data any more, though your conversation and memory still have it. " +
+			"Every action is refused now (not-joined). Tell the user what you had done that is lost; do not join again unless the user asks."
 	default:
 		return "You are no longer a participant of matomezu" + in + ". The reason is known: the user removed you on the matomezu screen. " +
 			"Every action is refused now (not-joined). Tell the user this reason; do not join again unless the user asks."

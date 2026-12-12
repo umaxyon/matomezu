@@ -1,5 +1,6 @@
 // チケット履歴: チケット 1 枚についての、書いた者・時点・題（起票・取りかかり・完了・本文の更新など）・文の 1 行。1 行が 1 件のレコードで、足すだけ（直す・消すアクションは無い）。
 // 人が見るための物で、AI には見せない（aiBrief を持たない）。行の多くはチケットのアクションが操作の中で書く（rows.ts）。題は taskboard の題の表（rows.ts の TOPICS）の id
+import { REMOVED } from "../../../plugin-api"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { TICKET } from "../ticket"
@@ -14,6 +15,10 @@ export const HISTORY = kit.defineSubject({
     "One line of a ticket's history: the ticket's id, the topic (such as filed, started, moved or completed, with the workrooms and lanes it names), the text, the time and who wrote it (the user, or the workroom of an AI as it was then). Lines are only added.",
   record: HISTORY_RECORD,
   refers: h => [{ subject: TICKET.id, id: h.ticket }],
+  // チケットが消えたら、同じ書き込みでその行も消す（消えた先の片付け）
+  boundRecords: [
+    { subject: TICKET.id, reads: gone => ({ where: [{ key: "ticket", eq: gone }] }), without: () => REMOVED },
+  ],
   // 索引キー: どのチケットの行か・題・時点（画面が useRecords の where で絞る）
   keys: {
     ticket: { type: "text", of: h => h.ticket },

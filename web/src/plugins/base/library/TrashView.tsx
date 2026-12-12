@@ -6,6 +6,7 @@
 import { useState } from "react"
 import { titleOf } from "../../../core/entry-titles"
 import { useMessages } from "../../../ui/i18n"
+import { Slot } from "../../../ui/Slot"
 import { useReadState } from "../../../ui/store-context"
 import { useAllowedOn } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces } from "../dialog-host/Confirm"
@@ -23,6 +24,7 @@ import { trashRefsOf } from "./moves"
 import { type PageUseLine, pagesPurgedWith, pageUseLinesOf } from "./page-users"
 import { type RowCell, RowTable } from "./RowTable"
 import { TitleClashConfirm } from "./TitleClashConfirm"
+import { TRASH_TOOLS } from "./trash-tools"
 import { useLibraryPerform } from "./useLibraryPerform"
 
 // 確かめている事: ゴミ箱を空にする・行を消す・戻す先（元いたフォルダへ戻れない）・戻す名前（同じ名前の物が在る）
@@ -147,6 +149,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
             {t("Empty trash")}
           </ActionButton>
         )}
+        <Slot name={TRASH_TOOLS} props={{}} />
         <HistoryButtons />
       </div>
       {rows.length === 0 ? (

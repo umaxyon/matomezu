@@ -234,7 +234,7 @@ test("コントロールセンターがアバターかユーザー名を変え�
     expect((within(general).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・ワークルーム・ワークルームのノート・マークダウン・ショートカットキー・パーツポジション・プラグイン・ネットワーク・更新）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号と空白は既定で入り、段落の中の改行は既定で改行にする", () => {
+test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・ワークルーム・ワークルームのノート・マークダウン・ショートカットキー・パーツポジション・プラグイン・ネットワーク・更新・バックアップ）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号と空白は既定で入り、段落の中の改行は既定で改行にする", () => {
   renderGeneral()
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual([
     "全体",
@@ -246,6 +246,7 @@ test("設定画面の左の一覧は、UI マッピングが置いた設定カ�
     "プラグイン",
     "ネットワーク",
     "更新",
+    "バックアップ",
   ])
   fireEvent.click(screen.getByRole("tab", { name: "マークダウン" }))
   const markdown = screen.getByRole("tabpanel", { name: "マークダウン" })
@@ -280,6 +281,7 @@ test("追加プラグインは設定カテゴリを足せる（置いてほし�
     "プラグイン",
     "ネットワーク",
     "更新",
+    "バックアップ",
   ])
   expect(within(general).queryByLabelText("モード")).toBeNull()
   expect(within(general).getByLabelText("大きさ")).toBeTruthy()

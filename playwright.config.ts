@@ -4,6 +4,9 @@ import { resolve } from "node:path"
 import { defineConfig, devices } from "@playwright/test"
 import type { HostOptions, TestOptions } from "./e2e/fixtures"
 
+// ワーカーごとの常駐のホーム（e2e/.home-N）。追加プラグインを保管庫（plugins/）に写すので、テストとして拾わない
+const HOMES = /[\\/]\.home-[^\\/]+[\\/]/
+
 export default defineConfig<TestOptions, HostOptions>({
   testDir: "e2e",
   outputDir: "e2e/.results",
@@ -22,10 +25,11 @@ export default defineConfig<TestOptions, HostOptions>({
     locale: "ja-JP",
   },
   projects: [
-    { name: "screen", testIgnore: ["plugins/**", "perf/**"] },
+    { name: "screen", testIgnore: ["plugins/**", "perf/**", HOMES] },
     {
       name: "plugins",
       testMatch: "plugins/**",
+      testIgnore: HOMES,
       // 言語を選んだ状態で始める
       use: {
         hostArgs: ["--plugin", "test/added-plugins/ex2"],

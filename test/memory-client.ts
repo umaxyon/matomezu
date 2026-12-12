@@ -2,6 +2,7 @@
 // アクションは画面の中で済み、変わったブック（ゴミ箱のブックも）と設定をそのまま覚え、ゴミ箱から消したブックは忘れる（persist）
 
 import { recordContext } from "../web/src/core/ai-list"
+import { fail } from "../web/src/core/errors"
 import { NOT_INSIDE } from "../web/src/core/library-settle"
 import type { Book } from "../web/src/core/schema/book"
 import type { Settings } from "../web/src/core/settings"
@@ -112,6 +113,10 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     revokeBrowser: async () => false,
     runUpdate: async () => false, // 常駐を持たないので、上げる版も無い
     updateLog: async () => "",
+    backups: async () => fail("E443"), // 常駐を持たないので、バックアップも無い
+    takeBackup: async () => fail("E443"),
+    configureBackups: async () => fail("E443"),
+    restoreBackup: async () => fail("E443"),
     answerMessage: async () => {}, // 常駐を持たないので、承認待ちの AI 間メッセージも無い
     visible: () => true,
     role: () => "user",

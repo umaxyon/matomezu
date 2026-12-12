@@ -2,9 +2,12 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"time"
 
 	_ "modernc.org/sqlite" // C を使わない SQLite（OS ごとの実行ファイルを 1 台から作れる）
@@ -16,7 +19,18 @@ type sqliteStorage struct {
 }
 
 // OpenSQLite は path の SQLite を開き（無ければ作り）、表の形を最新にする
-func OpenSQLite(path string) (Storage, error) {
+func OpenSQLite(path string) (Storage, error) { return OpenSQLiteWith(path, OpenOptions{}) }
+
+// OpenOptions は、常駐が開くときだけ行う事
+type OpenOptions struct {
+	// BackupsDir は、表の形を移し替える前に、今のデータベースの写しを置くフォルダ（空なら写さない）
+	BackupsDir string
+	// Tidy は、開いたあとに、探す文字の索引をまとめ直し、空いた所を詰め、WAL を本体に書き戻すか
+	Tidy bool
+}
+
+// OpenSQLiteWith は OpenSQLite に、常駐が開くときだけ行う事 o を足した物
+func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 	// 道筋はそのまま渡す（file: の URI にすると、Windows の \ の道筋の読み方が変わる）
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -30,9 +44,15 @@ func OpenSQLite(path string) (Storage, error) {
 			return nil, err
 		}
 	}
-	if err := migrate(db); err != nil {
+	if err := migrate(db, o.BackupsDir); err != nil {
 		db.Close()
 		return nil, err
+	}
+	if o.Tidy {
+		if err := tidy(db); err != nil {
+			db.Close()
+			return nil, err
+		}
 	}
 	s := &sqliteStorage{db: db}
 	if err := s.loadKinds(); err != nil {
@@ -40,6 +60,16 @@ func OpenSQLite(path string) (Storage, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// tidy は、探す文字の索引の細切れをまとめ直し（書き足すたびに細切れが溜まり、データベースの半分ほどを占める）、空いた所を詰め、WAL を本体に書き戻す
+func tidy(db *sql.DB) error {
+	for _, q := range []string{`INSERT INTO search_fts(search_fts) VALUES('optimize')`, `VACUUM`, `PRAGMA wal_checkpoint(TRUNCATE)`} {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("tidy the data (%s): %w", q, err)
+		}
+	}
+	return nil
 }
 
 // Stamp は時刻を、桁の決まった RFC 3339 の UTC にする（ミリ秒まで。文字のまま比べても新しい順になり、画面の toISOString と同じ形）
@@ -504,6 +534,113 @@ func (s *sqliteStorage) PutResidentRecord(user, name string, body json.RawMessag
 }
 
 func (s *sqliteStorage) Close() error { return s.db.Close() }
+
+func (s *sqliteStorage) BackupTo(path string) error {
+	_, err := s.db.Exec(`VACUUM INTO ?`, path)
+	return err
+}
+
+func (s *sqliteStorage) Changes() (int64, error) {
+	var n int64
+	err := s.db.QueryRow(`SELECT total_changes()`).Scan(&n)
+	return n, err
+}
+
+// FormOf は、SQLite のファイル path のデータの形の番号（PRAGMA user_version）。ファイルの頭の 60〜63 バイト目を読むだけで、開かない（開くと WAL の付き物ができる）
+func FormOf(path string) (int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	head := make([]byte, 100)
+	if _, err := io.ReadFull(f, head); err != nil {
+		return 0, fmt.Errorf("%s is not a matomezu data file: %w", path, err)
+	}
+	if string(head[:16]) != "SQLite format 3\x00" {
+		return 0, fmt.Errorf("%s is not a matomezu data file", path)
+	}
+	return int(binary.BigEndian.Uint32(head[60:64])), nil
+}
+
+// CopyData は、閉じている SQLite のファイル src（WAL の中の書き込みも）を、無いファイル dst へ写す。移し替えない
+func CopyData(src, dst string) error {
+	db, err := sql.Open("sqlite", src)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec(`VACUUM INTO ?`, dst)
+	return err
+}
+
+// versionTables は、db の、版（version の列）を持つ表の名前
+func versionTables(db *sql.DB) ([]string, error) {
+	rows, err := db.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'version'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// MaxVersion は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版の一番大きな番号
+func MaxVersion(path string) (int64, error) {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	tables, err := versionTables(db)
+	if err != nil {
+		return 0, err
+	}
+	var top int64
+	for _, t := range tables {
+		var v sql.NullInt64
+		if err := db.QueryRow(`SELECT MAX(version) FROM "` + t + `"`).Scan(&v); err != nil {
+			return 0, err
+		}
+		top = max(top, v.Int64)
+	}
+	return top, nil
+}
+
+// RaiseVersions は、閉じている SQLite のファイル path の、ページ・バインダ・レコードなどの版を、どれも by だけ進める。
+// データを入れ替えたときに、前のデータで答えた版と同じ番号が、別の中身に付かないように（by に前のデータの MaxVersion を渡す）
+func RaiseVersions(path string, by int64) error {
+	if by <= 0 {
+		return nil
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	tables, err := versionTables(db)
+	if err != nil {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, t := range tables {
+		if _, err := tx.Exec(`UPDATE "`+t+`" SET version = version + ?`, by); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
 
 func (s *sqliteStorage) RanOnce() (map[string]bool, error) {
 	rows, err := s.db.Query(`SELECT action FROM ran_once`)
