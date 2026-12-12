@@ -1,6 +1,6 @@
 // 紙の上（items）とスライドの並び（slide）のどちらに置いた形も、id で探して書き戻す（リストの行のアクションのように、どちらに置いた形にも効くアクションが使う）。
 // core の findShape・replaceShape は紙の上だけを探す
-import { findShape, type ItemPage, NO_ITEM, type PlacedShape, replaceShape, slideOf } from "../../../plugin-api"
+import { findShape, type ItemPage, NO_ITEM, type PlacedShape, replaceShape, slideOf } from "../../../core/placed"
 
 // ページ page のスライドの並びを、紙の上の並びとして読むページ（core の walkShapes・findShape などでスライドの並びをたどるとき）
 export const slideAsItems = (page: ItemPage): ItemPage => ({ ...page, items: slideOf(page) })
