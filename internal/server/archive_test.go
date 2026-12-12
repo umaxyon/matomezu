@@ -114,10 +114,130 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 			Counts     map[string]int
 		}
 	}
-	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
-		t.Fatal(err)
+	if b, _ := io.ReadAll(res.Body); json.Unmarshal(b, &got) != nil {
+		t.Fatalf("preview answered %d: %s", res.StatusCode, b)
 	}
 	if !got.OK || !got.Preview.Replaces || !got.Preview.Importable || got.Preview.Counts["@matomezu/taskboard:ticket"] != 1 {
 		t.Fatalf("preview = %+v", got)
+	}
+}
+
+// インポートの口は、書き出した zip で、同じプロジェクトを今との差で入れ替え（ファイルに無いチケットは消える）、無いプロジェクトなら足す。
+// 入れた物は索引キーで引け、プロジェクト情報のブックはバックヤードの並びに戻り、番号は今の番号と大きい方。入れ替えの在る無しが違えば断る
+func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	result := func(step string) json.RawMessage {
+		t.Helper()
+		_, got := postPerform(t, s.URL, step)
+		var done struct {
+			OK     bool
+			Result json.RawMessage
+		}
+		if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+			t.Fatalf("perform = %s", got)
+		}
+		return done.Result
+	}
+	const ticketKind = "@matomezu/taskboard:ticket"
+	var project struct{ Project string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	addTicket := func() string {
+		t.Helper()
+		var ticket struct{ Ticket string }
+		_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t","lane":"unsorted"}}`), &ticket)
+		return ticket.Ticket
+	}
+	kept := addTicket()
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + kept + `"}}`)
+	var written struct{ Book string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+kept+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
+	req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject=@matomezu/taskboard:project&id="+project.Project, nil)
+	req.Header.Set("Cookie", testCookie(s.URL))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	post := func(replace string) (bool, string) {
+		t.Helper()
+		req, _ := http.NewRequest("POST", s.URL+"/api/archive/import?replace="+replace, bytes.NewReader(z))
+		req.Header.Set("Cookie", testCookie(s.URL))
+		req.Header.Set("Content-Type", octetStream)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var got struct {
+			OK     bool
+			Reason string
+		}
+		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+			t.Fatalf("import answered %d: %v", res.StatusCode, err) // 本文は下の Decode の前に読めない
+		}
+		return got.OK, got.Reason
+	}
+	tickets := func() []string {
+		t.Helper()
+		found, err := hub.store.Find(ticketKind, storage.Query{Where: []storage.Cond{{Key: "project", Op: "eq", Value: project.Project}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, f := range found {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	inBackyard := func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		_, has := hub.folders[written.Book]
+		return has && bytes.Contains(hub.folders["library-backyard-@matomezu/taskboard:project-info"].body, []byte(written.Book))
+	}
+
+	// 入れ替え: ファイルの後で足したチケットは消える
+	dropped := addTicket()
+	if ok, reason := post("0"); ok || reason != archiveNotImportable {
+		t.Fatalf("adding a project that is here = %v %s", ok, reason)
+	}
+	if ok, reason := post("1"); !ok {
+		t.Fatalf("replace = %s", reason)
+	}
+	if got := tickets(); !slices.Equal(got, []string{kept}) {
+		t.Fatalf("tickets after replace = %v (dropped %s)", got, dropped)
+	}
+	if !inBackyard() {
+		t.Fatal("the project info book is not in the backyard after replace")
+	}
+	// 足す: 消したプロジェクトが、チケットとプロジェクト情報のブックごと戻る
+	result(`{"action":"@matomezu/taskboard:project-close","args":{},"on":{"record":"` + project.Project + `"}}`)
+	result(`{"action":"@matomezu/taskboard:project-remove","args":{},"on":{"record":"` + project.Project + `"}}`)
+	if len(tickets()) != 0 || inBackyard() {
+		t.Fatal("the project is not gone")
+	}
+	if ok, reason := post("1"); ok || reason != archiveNotImportable {
+		t.Fatalf("replacing a project that is not here = %v %s", ok, reason)
+	}
+	if ok, reason := post("0"); !ok {
+		t.Fatalf("add = %s", reason)
+	}
+	if got := tickets(); !slices.Equal(got, []string{kept}) {
+		t.Fatalf("tickets after add = %v", got)
+	}
+	if !inBackyard() {
+		t.Fatal("the project info book is not in the backyard after add")
+	}
+	// 番号は続きから
+	numberOf := func(id string) float64 {
+		r, _ := hub.store.Record(ticketKind, id)
+		var body struct{ Number float64 }
+		_ = json.Unmarshal(r.Body, &body)
+		return body.Number
+	}
+	if next := addTicket(); numberOf(next) <= numberOf(kept) {
+		t.Fatalf("the next number %v is not after %v", numberOf(next), numberOf(kept))
 	}
 }

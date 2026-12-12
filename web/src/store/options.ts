@@ -11,6 +11,7 @@ import type { Book } from "../core/schema/book"
 import type { Unfinished } from "../core/unfinished"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type {
+  ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -18,6 +19,7 @@ import type {
   BrowserCode,
   BrowserListed,
   HostRequest,
+  ImportArchiveAnswer,
   InstalledStaged,
   PluginSource,
   Staged,
@@ -106,8 +108,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     configure(settings: BackupSettings): Promise<BackupConfigured>
     restore(name: string): Promise<BackupRestoring>
   }
-  // レコードのアーカイブ（zip）をホストに頼む口。無ければ、頼むと投げる（E445）
-  archiveHost?: { export(subject: string, id: string): Promise<Blob> }
+  // レコードのアーカイブ（zip）と、アーカイブのインポートの下見とインポートをホストに頼む口。無ければ、頼むと投げる（E445）
+  archiveHost?: {
+    export(subject: string, id: string): Promise<Blob>
+    preview(file: Blob, edits: Readonly<Record<string, string>>): Promise<ArchivePreviewAnswer>
+    import(file: Blob, edits: Readonly<Record<string, string>>, replace: boolean): Promise<ImportArchiveAnswer>
+  }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }
   // ほかのマシンのブラウザについてホストに頼む口（画面コードを出す・画面 cookie を持つブラウザの一覧・取り消す）。無ければ、頼むと投げる（E421）

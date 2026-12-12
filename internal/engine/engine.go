@@ -106,6 +106,7 @@ type Engine struct {
 	purge          func(string, string, string) string
 	archiveScope   func(string, string, string) string
 	archivePreview func(string) string
+	archiveImport  func(string) string
 	records        func(string) string
 	joinedMsg      func(string, string) string
 	workTitle      func(string, string, string) string
@@ -330,6 +331,7 @@ func New() (*Engine, error) {
 		{"matomezuPurgedRows", &e.purge},
 		{"matomezuArchiveScope", &e.archiveScope},
 		{"matomezuArchivePreview", &e.archivePreview},
+		{"matomezuArchiveImport", &e.archiveImport},
 		{"matomezuSubjectRoles", &e.roles},
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},

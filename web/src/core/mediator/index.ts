@@ -7,7 +7,7 @@
 // - ページを整える: normalized・normalizedPage（perform）
 // - レコード・ブック・ページの変わりに応じる: entryChangesOf・followChanges・followedInBackyard（フォローステップがバックヤードの中に行う事を当てる）（perform）
 // - 消えたエントリに連れて消す: boundRemovals（perform・常駐が読めない物を完全に消す書き込み）
-// - 消えたレコードを指す値を直す（消えた先の片付け）: boundRecordChanges（perform）
+// - 消えたレコードを指す値を直す（消えた先の片付け）: boundRecordChanges（perform）・withoutMissing（プロジェクトのインポート）
 // - 送り先のワークルームに結び付ける: sentAnnotations（keepsRecipient の確かめに渡す物）・awaitingEnded（待たなくなった物。フォローステップに渡す）・newlyAwaiting・newlyAwaitingOnRecords（起こす送り先を見る。常駐）・workroomsGone・workroomRemovals（消えたワークルームに連れて消す。perform）・recipientOf（送り先を読む。AI に見せる物と、種類が機能台帳に戻ったときに常駐が消す物）
 // - 行った後に確かめる: broken・brokenPage・brokenRecord・brokenPlace・brokenRecipient・followedOnly・brokenHiding（perform）
 // - 書いてよいかを見る: makesBookIn・receivesFromPlugin（perform）
@@ -17,7 +17,7 @@
 export { makesBookIn } from "./backyard"
 export { backyardRemovals } from "./bound-backyard"
 export { boundRemovals } from "./bound-entry"
-export { boundRecordChanges, entryGoneChanges } from "./bound-records"
+export { boundRecordChanges, entryGoneChanges, withoutMissing } from "./bound-records"
 export {
   type Awaited,
   awaitingEnded,
