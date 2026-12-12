@@ -114,8 +114,12 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migra
 	return movedCounts(done.Moved, done.Owners), len(done.Returned), done.Migrated
 }
 
-// TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ窓だけが知らせる）
-func (h *Hub) TakeStartMigrated() []engine.Migrated {
+// TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ窓だけが知らせる）。
+// 窓の id client が無い読み（裏窓・つながる前の確かめ）には返さず、取っておく
+func (h *Hub) TakeStartMigrated(client string) []engine.Migrated {
+	if client == "" {
+		return nil
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	m := h.startMigrated
