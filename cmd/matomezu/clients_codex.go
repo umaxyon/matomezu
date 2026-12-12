@@ -114,24 +114,7 @@ func askYes(question string) bool {
 	return answer == "" || answer == "y" || answer == "yes"
 }
 
-// codexTrustHooksCmd は、開発のテスターが、写したプラグインのフォルダで Codex のフックを承認する（main-rebuild.ts）
-type codexTrustHooksCmd struct {
-	Bundle string `arg:"" help:"The folder the plugin was copied from (the same contents as Codex's plugin cache)."`
-	Yes    bool   `help:"Trust them without asking."`
-}
-
-func (c *codexTrustHooksCmd) Run() error {
-	executable, err := findProgram("codex")
-	if err != nil {
-		return err
-	}
-	if text := codexTrustUpdatedHooks(executable, c.Bundle, c.Yes); text != "" {
-		fmt.Println(text)
-	}
-	return nil
-}
-
-// codexHooksStoppedNotice は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを承認待ちで止めているときの、AI に伝える文（止めていないか、読めなければ空）。
+// codexHooksStoppedNotice は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、AI に伝える文（止めていないか、読めなければ空）。
 // Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
 func codexHooksStoppedNotice(thread string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
