@@ -26,6 +26,12 @@
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
+//	POST /api/screen-plugins/stage-path {"path"} 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip。WSL の常駐なら Windows の形も）を、インストールする前に読む（plugin_stage.go）。
+//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "linked", "moved", "stops", "broken"}}
+//	                      か {"ok": false, "reason": "not-found" | "refused"}（断った理由はログに）  … 画面から
+//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-path と同じ答え（大きすぎれば reason "too-large"）  … 画面から
+//	POST /api/screen-plugins/install {"staged", "id"} 読んだ入れる元 staged を、名乗る id が id のときだけインストールする。{"ok"} か {"ok": false, "reason"}  … 画面から
+//	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
 //	POST /api/update/run     版を上げ始める（様子は update-status で知らせる）。{"ok": true} か、上げられない・もう上げているなら {"ok": false}  … 画面から
 //	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
@@ -232,6 +238,10 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
 	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screen(o.ifUninstalled))
+	mux.Handle("POST /api/screen-plugins/stage-path", o.screen(o.stagePath))
+	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
+	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
+	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
 	mux.Handle("POST /api/unreadable/purge", o.screen(o.purgeUnreadable))
 	mux.Handle("POST /api/update/check", o.screen(o.checkUpdate))
 	mux.Handle("POST /api/screen/port", o.screen(func(w http.ResponseWriter, _ *http.Request) {

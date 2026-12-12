@@ -189,6 +189,7 @@ type Hub struct {
 	failed                 map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
+	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す

@@ -21,6 +21,7 @@ var errCannotInstall = errors.New("this server has no vault folder to install pl
 
 // SetPluginsDir は、入れた追加プラグインを置く保管庫フォルダの plugins を覚える（cmd が NewHub のあとに呼ぶ）
 func (h *Hub) SetPluginsDir(dir string) {
+	removeStageLeftovers(dir)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.pluginsDir = dir
@@ -38,6 +39,11 @@ func (h *Hub) installRoot() (string, error) {
 // InstallPlugin は、開発者プロジェクトのフォルダ src を変換して確かめ、保管庫フォルダの plugins/<id> に写して足す（入れてあれば入れ替える）。
 // 無効に戻して足す（利用者が設定で有効にする）。足せなければ、前に入れた物に戻す。返すのはプラグインの id
 func (h *Hub) InstallPlugin(src string) (string, error) {
+	return h.installPlugin(src, "")
+}
+
+// installPlugin は InstallPlugin。want が空でなければ、src の名乗る id が want でないときに断る（画面で確かめた物だけを入れる）
+func (h *Hub) installPlugin(src, want string) (string, error) {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
 	root, err := h.installRoot()
@@ -52,6 +58,9 @@ func (h *Hub) InstallPlugin(src string) (string, error) {
 		return "", err
 	}
 	id := first.Manifest.ID
+	if want != "" && id != want {
+		return "", fmt.Errorf("%w: it names %q, not %q", errStagedChanged, id, want)
+	}
 	dir, err := plugin.InstallDir(root, id)
 	if err != nil {
 		return "", err

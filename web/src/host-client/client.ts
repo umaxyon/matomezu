@@ -7,7 +7,15 @@ import type { PageUsers } from "../core/page-users"
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
-import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "../store/host-state"
+import type {
+  BrowserCode,
+  BrowserListed,
+  HostRequest,
+  InstalledStaged,
+  PluginSource,
+  Staged,
+  Uninstalled,
+} from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows } from "../store/state"
 
@@ -68,6 +76,12 @@ export interface ServerRequests {
   uninstallPlugin(id: string): Promise<Uninstalled>
   // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E428 を投げる
   ifUninstalled(id: string): Promise<IfUninstalled>
+  // 追加プラグインの入れる元 source を、インストールする前に常駐に読んでもらう。常駐が断るか（200 でない）つながらなければ E441 を投げる
+  stagePlugin(source: PluginSource): Promise<Staged>
+  // 読んでもらった入れる元 staged を、名乗る id が id のときだけインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E442 を投げる
+  installStaged(staged: string, id: string): Promise<InstalledStaged>
+  // 読んでもらった入れる元 staged を捨ててもらう（インストールを取りやめた。つながらなくても投げない）
+  unstagePlugin(staged: string): Promise<void>
   // 読めない物のフォルダの直下の物 id を完全に消すのを頼む（変わった行は知らせで入る）。常駐が断るか（200 でない）つながらなければ E407 を投げる
   purgeUnreadable(id: string): Promise<Purged>
   // 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E408 を投げる

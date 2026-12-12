@@ -7,6 +7,7 @@
 // 有効で、パーツポジションに出る物を持つ行には［パーツポジションで見る］を出し、押すとパーツポジションの設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
+// 節の末尾の［追加プラグインをインストール…］は、入れる元を常駐に読んでもらうダイアログを開き、読めたら名乗り・入れ替える物・移る物を出して確かめてから入れる
 // 読めない物のフォルダの帯から、1 つのプラグインに絞って開かれたら（設定カテゴリへの絞り込み）、その行だけを出し、上の札の［すべて見る］で全部に戻す
 
 import { useId, useState } from "react"
@@ -16,7 +17,7 @@ import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
 import { useInstance, useLayoutWarnings, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
-import { rowClass, Section, Switch } from "../dialog-host/FormParts"
+import { ActionButton, rowClass, Section, Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { movedPlacesOf } from "../library/library-rows"
@@ -31,6 +32,7 @@ import {
   type Asking,
   droppedRowsOf,
   hostLines,
+  type Installing,
   type Moving,
   problemsOf,
   rowProblemsOf,
@@ -38,7 +40,8 @@ import {
   windowWarnedOf,
   withPluginEnabled,
 } from "./enabled-plugins"
-import { useIfUninstalled, usePluginTitle, useUninstallPlugin } from "./hooks"
+import { useIfUninstalled, useInstallPlugin, usePluginTitle, useUninstallPlugin } from "./hooks"
+import { InstallSourceDialog } from "./InstallSourceDialog"
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
@@ -63,6 +66,10 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 保管庫フォルダに入れた追加プラグインの id
   const installed = useMatomezuState(s => s.hostPlugins?.installed)
   const [uninstalling, setUninstalling] = useState<Uninstalling | null>(null)
+  const { installStaged, unstagePlugin } = useInstallPlugin()
+  // インストールの入れる元を選んでいるか（1 段目のダイアログ）と、読めた物の確かめ
+  const [choosingSource, setChoosingSource] = useState(false)
+  const [installing, setInstalling] = useState<Installing | null>(null)
   // 行のスイッチと、名前の label を結ぶ id の頭（行の中のボタンと問題の行は label の外に置き、押してもスイッチを変えない）
   const rowId = useId()
   const sections = useArrangeSections()
@@ -141,6 +148,19 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     }
     try {
       if ((await uninstallPlugin(id)).state === "refused") refused()
+    } catch {
+      refused()
+    }
+  }
+  const install = async (i: Installing) => {
+    setInstalling(null)
+    setWaiting({ message: t("Installing {plugin}…", { plugin: i.plugin }), late: false })
+    const refused = () => {
+      setWaiting(null)
+      showToast({ kind: "warn", message: kit.message("Could not install. Ask the AI for the reason") })
+    }
+    try {
+      if ((await installStaged(i.staged, i.id)).state === "refused") refused()
     } catch {
       refused()
     }
@@ -238,6 +258,30 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           </div>
         </div>
       ))}
+      <span className={styles.install}>
+        <ActionButton primary onClick={() => setChoosingSource(true)}>
+          {t("Install an added plugin…")}
+        </ActionButton>
+      </span>
+      {choosingSource && (
+        <InstallSourceDialog
+          onCancel={() => setChoosingSource(false)}
+          onStaged={plugin => {
+            setChoosingSource(false)
+            setInstalling({
+              staged: plugin.staged,
+              id: plugin.id,
+              plugin: plugin.title,
+              version: plugin.version,
+              ...(plugin.description ? { description: plugin.description } : {}),
+              ...(plugin.installed !== undefined ? { installed: plugin.installed } : {}),
+              linked: plugin.linked,
+              stops: plugin.stops.map(labelOf),
+              moving: movingOf(plugin.moved),
+            })
+          }}
+        />
+      )}
       <EnabledPluginDialogs
         enabling={
           enabling === null
@@ -249,6 +293,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
               }
         }
         uninstalling={uninstalling}
+        installing={installing}
         asking={asking}
         waiting={waiting}
         nameOf={nameOf}
@@ -261,6 +306,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         onCancelEnable={() => setEnabling(null)}
         onUninstall={u => void uninstall(u.id, u.plugin)}
         onCancelUninstall={() => setUninstalling(null)}
+        onInstall={i => void install(i)}
+        onCancelInstall={i => {
+          setInstalling(null)
+          void unstagePlugin(i.staged).catch(() => {}) // 捨てられなくても、常駐は古い物から捨てる
+        }}
         onDisable={a => {
           setAsking(null)
           apply(a.next, t("Disabling {plugin}…", { plugin: a.plugin }))

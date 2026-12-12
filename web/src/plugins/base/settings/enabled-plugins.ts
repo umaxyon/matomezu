@@ -121,6 +121,20 @@ export interface Uninstalling {
 }
 
 // 確かめている事: 設定を next に変えると、moving が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
+// インストールを確かめている事: 常駐が読んだ入れる元 staged（名乗った id・出す名前 plugin・版 version・概要 description）と、
+// 入っている同じ id の物の版 installed・同じ id のリンクした物があるか linked。入れると無効に戻るので止まる物 stops（出す名前）と移る物 moving
+export interface Installing {
+  staged: string
+  id: string
+  plugin: string
+  version: string
+  description?: string
+  installed?: string
+  linked: boolean
+  stops: readonly string[]
+  moving: Moving
+}
+
 export interface Asking extends Moving {
   plugin: string
   next: readonly string[]
