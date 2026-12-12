@@ -3,6 +3,7 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -11,19 +12,22 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
+	"golang.org/x/term"
 )
 
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
 type codexCmd struct {
-	MCP     codexMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
-	Hook    codexHookCmd    `cmd:"" hook:"" help:"Codex's hooks."`
-	Watch   codexWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
-	Deliver deliverCodexCmd `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
+	MCP        codexMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
+	Hook       codexHookCmd       `cmd:"" hook:"" help:"Codex's hooks."`
+	Watch      codexWatchCmd      `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
+	TrustHooks codexTrustHooksCmd `cmd:"" name:"trust-hooks" hidden:"" help:"Trust matomezu's hooks again for Codex after its plugin was copied from a folder, when Codex reads the same contents (the development tester runs it)."`
+	Deliver    deliverCodexCmd    `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
 }
 
 // codexDev は、Codex のプラグインを matomezu のリポジトリから入れたなら、開発の常駐を使い（起動し直すことがある）、その根を返す
@@ -48,17 +52,83 @@ func codexSessionEndsWith(watch codexsessionend.Process) string {
 	return ""
 }
 
-// codexTrustUpdatedHooks は、matomezu のプラグインを入れ直して変わったフックを承認し、開いている会話の直し方を返す（承認を書けなかったときも返す。変わった物が無ければ空）
-func codexTrustUpdatedHooks(executable string) string {
-	changed, err := codexprogram.TrustChangedHooks(executable, os.Stderr)
+// codexTrustUpdatedHooks は、matomezu のプラグインを包みのフォルダ bundle から入れ直して変わったフックを、利用者に訊いてから（yes なら訊かずに）承認し、利用者に伝える文を返す（変わった物が無ければ空）。
+// 承認するのは、Codex が読む中身が包みと同じときだけ。会話を持つ app-server（制御ソケット）があればそこに書き、開いている会話にも読み直させる
+func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
+	content, err := codexprogram.BundleHash(bundle)
 	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	request := codexHooksRequest(executable)
+	params, err := codexprogram.HooksListParams()
+	if err != nil {
+		return codexprogram.ReapproveText
+	}
+	list, err := request("hooks/list", params)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	}
+	edits, foreign, err := codexprogram.ChangedHooks(list, content)
+	switch {
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "matomezu could not read its hooks in Codex:", err)
+		return codexprogram.ReapproveText
+	case foreign:
+		return fmt.Sprintf(codexprogram.ForeignText, bundle) + " " + codexprogram.ReapproveText
+	case len(edits) == 0:
+		return ""
+	}
+	if !yes && !askYes(codexprogram.AskText) {
+		return codexprogram.ReapproveText
+	}
+	if _, err := request("config/batchWrite", codexprogram.TrustParams(edits)); err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not trust its hooks in Codex:", err)
 		return codexprogram.ReapproveText
 	}
-	if changed {
-		return codexprogram.ReapproveText
+	return codexprogram.TrustedText
+}
+
+// codexHooksRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
+func codexHooksRequest(executable string) func(method string, params any) ([]byte, error) {
+	socket := codexdeliver.SocketPath(codexprogram.Home())
+	return func(method string, params any) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if result, err := codexdeliver.Request(ctx, socket, version, method, params); err == nil {
+			return result, nil
+		}
+		return codexprogram.Request(executable, os.Stderr, method, params)
 	}
-	return ""
+}
+
+// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。端末でなければ訊かずにいいえ）
+func askYes(question string) bool {
+	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return false
+	}
+	fmt.Print(question)
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "" || answer == "y" || answer == "yes"
+}
+
+// codexTrustHooksCmd は、開発のテスターが、写したプラグインのフォルダで Codex のフックを承認する（main-rebuild.ts）
+type codexTrustHooksCmd struct {
+	Bundle string `arg:"" help:"The folder the plugin was copied from (the same contents as Codex's plugin cache)."`
+	Yes    bool   `help:"Trust them without asking."`
+}
+
+func (c *codexTrustHooksCmd) Run() error {
+	executable, err := findProgram("codex")
+	if err != nil {
+		return err
+	}
+	if text := codexTrustUpdatedHooks(executable, c.Bundle, c.Yes); text != "" {
+		fmt.Println(text)
+	}
+	return nil
 }
 
 // codexHooksStoppedNotice は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを承認待ちで止めているときの、AI に伝える文（止めていないか、読めなければ空）。
@@ -66,8 +136,19 @@ func codexTrustUpdatedHooks(executable string) string {
 func codexHooksStoppedNotice(thread string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	list, err := codexdeliver.ThreadHooks(ctx, codexdeliver.SocketPath(codexprogram.Home()), thread, version)
-	if err != nil || !codexprogram.HooksStopped(list) {
+	socket := codexdeliver.SocketPath(codexprogram.Home())
+	// 会話から見た一覧は、宣言の変わりだけを数える（中身の変わりは動かすときに確かめる）ので、フォルダで頼んだ一覧（中身の変わりも数える）と合わせて見る
+	own, err := codexdeliver.ThreadHooks(ctx, socket, thread, version)
+	if err != nil {
+		return ""
+	}
+	lists := [][]byte{own}
+	if params, err := codexprogram.HooksListParams(); err == nil {
+		if here, err := codexdeliver.Request(ctx, socket, version, "hooks/list", params); err == nil {
+			lists = append(lists, here)
+		}
+	}
+	if !codexprogram.HooksStopped(lists...) {
 		return ""
 	}
 	return codexprogram.StoppedNotice
