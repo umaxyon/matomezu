@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import {
+  compactedTurn,
   envOf,
   failedText,
   type Matomezu,
   mcpServer,
+  onCompaction,
   onPath,
   type Processes,
   type PromptEvent,
@@ -16,14 +18,14 @@ import {
   wokenTurn,
 } from "../../../clients/opencode/matomezu"
 
-// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
+// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）と会話のコンパクトのあと（opencode hook compacted）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
 const fakeProcesses = (answer: string | Ran = "") => {
   const runs: { args: string[]; input?: string }[] = []
   const spawned: (WatchChild & { killed: number; args: string[] })[] = []
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
-      if (args.slice(0, 3).join(" ") !== "opencode hook prompt") return { out: "" }
+      if (!["opencode hook prompt", "opencode hook compacted"].includes(args.slice(0, 3).join(" "))) return { out: "" }
       return typeof answer === "string" ? { out: answer } : answer
     },
     spawn: (_m, args) => {
@@ -111,32 +113,44 @@ describe("ターンの始まり", () => {
     const woken = fakeProcesses()
     const e = event({ matomezu: "wake" })
     await talked(session, m, say, e, woken.p)
-    expect(woken.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken"]])
+    expect(woken.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken", "--joined=split"]])
     expect(JSON.parse(woken.runs[0]?.input ?? "")).toEqual({ session_id: e.sessionID, prompt: "hi" })
     for (const metadata of [undefined, { matomezu: "other" }, { other: "wake" }]) {
       const talk = fakeProcesses()
       await talked(session, m, say, event(metadata), talk.p)
-      expect(talk.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt"]])
+      expect(talk.runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--joined=split"]])
     }
   })
 
-  test("AI に足す文があれば文脈の項目に入れ、無ければ項目を消す", async () => {
+  test("AI に足す文があればターンごとの項目に入れ、無ければ消す。参加を伝える文は別の項目に入れ、無いターンにも消さず、参加者が結ばれていなければ消す", async () => {
     const put = fakeSession()
-    await talked(put.session, m, say, event(), fakeProcesses(`{"forAi":"NOTE"}\n`).p)
-    expect(put.calls).toEqual(["put matomezu NOTE"])
-    const remove = fakeSession()
-    await talked(remove.session, m, say, event(), fakeProcesses("").p)
-    expect(remove.calls).toEqual(["remove matomezu"])
+    await talked(
+      put.session,
+      m,
+      say,
+      event(),
+      fakeProcesses(`{"forAi":"NOTE","joined":"You joined","joinedState":"held"}\n`).p,
+    )
+    expect(put.calls).toEqual(["put matomezu NOTE", "put matomezu-joined You joined"])
+    const keep = fakeSession()
+    await talked(keep.session, m, say, event(), fakeProcesses(`{"joinedState":"held"}\n`).p)
+    expect(keep.calls).toEqual(["remove matomezu"])
+    const old = fakeSession()
+    await talked(old.session, m, say, event(), fakeProcesses("").p)
+    expect(old.calls).toEqual(["remove matomezu"])
+    const none = fakeSession()
+    await talked(none.session, m, say, event(), fakeProcesses(`{"joinedState":"none"}\n`).p)
+    expect(none.calls).toEqual(["remove matomezu", "remove matomezu-joined"])
   })
 
   test("matomezu が 0 でない値で終わったら（部品の行を読めない古い matomezu など）、落ちた行と訳と外し方を文脈の項目に入れる", async () => {
     const { session, calls } = fakeSession()
     const failed = "error: unexpected argument opencode"
     await talked(session, m, say, event(), fakeProcesses({ out: "", failed }).p)
-    const text = failedText(m, ["opencode", "hook", "prompt"], failed)
+    const text = failedText(m, ["opencode", "hook", "prompt", "--joined=split"], failed)
     expect(calls).toEqual([`put matomezu ${text}`])
     for (const part of [
-      "`matomezu opencode hook prompt`",
+      "`matomezu opencode hook prompt --joined=split`",
       "/x/matomezu",
       "unexpected argument",
       "`opencode plugin remove matomezu-opencode`",
@@ -155,9 +169,9 @@ describe("ターンの始まり", () => {
     const { session, calls } = fakeSession()
     const said: string[] = []
     const e = event()
-    const answer = `{"message":"参加しました","forAi":"You joined","sessionTitle":"ひよこ"}\n`
+    const answer = `{"message":"参加しました","joined":"You joined","sessionTitle":"ひよこ"}\n`
     await talked(session, m, async (id, message) => said.push(`${id} ${message}`), e, fakeProcesses(answer).p)
-    expect(calls).toEqual(["put matomezu You joined", "update ひよこ"])
+    expect(calls).toEqual(["remove matomezu", "put matomezu-joined You joined", "update ひよこ"])
     expect(said).toEqual([`${e.sessionID} 参加しました`])
   })
 
@@ -180,18 +194,21 @@ describe("起こす知らせで始まったターン", () => {
     metadata,
   })
 
-  test("最後の入力が起こす知らせなら、1 度だけ --woken を付けて知らせ、AI に足す文をこの呼び出しの system にも足す", async () => {
+  test("最後の入力が起こす知らせなら、1 度だけ --woken を付けて知らせ、AI に足す文と参加を伝える文をこの呼び出しの system にも足す", async () => {
     const { session, calls } = fakeSession()
-    const { p, runs } = fakeProcesses(`{"forAi":"You joined"}`)
+    const { p, runs } = fakeProcesses(`{"forAi":"NOTE","joined":"You joined"}`)
     const id = sessionID()
     const system: unknown[] = []
     const e = { sessionID: id, messages: [wake(`msg_${id}`)], system }
     await wokenTurn(session, m, say, e, p)
     await wokenTurn(session, m, say, e, p)
-    expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken"]])
+    expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "prompt", "--woken", "--joined=split"]])
     expect(JSON.parse(runs[0]?.input ?? "")).toEqual({ session_id: id, prompt: "matomezu: the user accepted" })
-    expect(calls).toEqual(["put matomezu You joined"])
-    expect(system).toEqual([{ type: "text", text: "You joined" }])
+    expect(calls).toEqual(["put matomezu NOTE", "put matomezu-joined You joined"])
+    expect(system).toEqual([
+      { type: "text", text: "You joined" },
+      { type: "text", text: "NOTE" },
+    ])
   })
 
   test("印の無い入力・利用者の発言でない最後の物では、何もしない", async () => {
@@ -203,6 +220,52 @@ describe("起こす知らせで始まったターン", () => {
     await wokenTurn(session, m, say, { sessionID: id }, p)
     expect(runs).toEqual([])
     expect(calls).toEqual([])
+  })
+})
+
+describe("会話のコンパクト", () => {
+  const user = (id: string) => ({ id, role: "user", content: [{ type: "text", text: "hi" }] })
+  const checkpoint = (id: string) => ({ ...user(id), metadata: { keepID: "msg_kept" } })
+
+  test("compaction のフックのあと、会話の頭が新しい要約になった最初の呼び出しで 1 度だけ hook compacted を呼び、参加を伝える文を項目と system に入れる", async () => {
+    const { session, calls } = fakeSession()
+    const { p, runs } = fakeProcesses(`{"joined":"Your conversation was compacted"}`)
+    const id = sessionID()
+    await compactedTurn(session, m, { sessionID: id, messages: [user(`a_${id}`)] }, p)
+    onCompaction(id)
+    // 要約させる呼び出しなどで会話の頭が変わらなければ、まだ呼ばない
+    await compactedTurn(session, m, { sessionID: id, messages: [user(`a_${id}`)] }, p)
+    expect(runs).toEqual([])
+    const system: unknown[] = []
+    const e = { sessionID: id, messages: [checkpoint(`c_${id}`)], system }
+    await compactedTurn(session, m, e, p)
+    await compactedTurn(session, m, e, p)
+    expect(runs.map(r => r.args)).toEqual([["opencode", "hook", "compacted"]])
+    expect(JSON.parse(runs[0]?.input ?? "")).toEqual({ session_id: id })
+    expect(calls).toEqual(["put matomezu-joined Your conversation was compacted"])
+    expect(system).toEqual([{ type: "text", text: "Your conversation was compacted" }])
+  })
+
+  test("compaction のフックが無ければ、会話の頭が要約でも呼ばない。サブエージェントの会話でも呼ばない", async () => {
+    const { session, calls } = fakeSession()
+    const { p, runs } = fakeProcesses(`{"joined":"x"}`)
+    const id = sessionID()
+    await compactedTurn(session, m, { sessionID: id, messages: [checkpoint(`c_${id}`)] }, p)
+    const child = fakeSession("ses_parent")
+    const cid = sessionID()
+    onCompaction(cid)
+    await compactedTurn(child.session, m, { sessionID: cid, messages: [checkpoint(`c_${cid}`)] }, p)
+    expect(runs).toEqual([])
+    expect([...calls, ...child.calls]).toEqual([])
+  })
+
+  test("古い matomezu が hook compacted を読めず部品の食い違いを forAi で返したら、ターンごとの項目に入れ、参加を伝える文の項目には触らない", async () => {
+    const { session, calls } = fakeSession()
+    const { p } = fakeProcesses(`{"forAi":"the plugin is newer"}`)
+    const id = sessionID()
+    onCompaction(id)
+    await compactedTurn(session, m, { sessionID: id, messages: [checkpoint(`c_${id}`)] }, p)
+    expect(calls).toEqual(["put matomezu the plugin is newer"])
   })
 })
 

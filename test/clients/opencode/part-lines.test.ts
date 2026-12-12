@@ -2,8 +2,10 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
+  compactedTurn,
   type Matomezu,
   mcpServer,
+  onCompaction,
   type Processes,
   type SessionApi,
   sendModel,
@@ -61,6 +63,9 @@ test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   await talked(session, m, say, { sessionID: "ses_parts_1", prompt: { text: "hi" }, metadata: { matomezu: "wake" } }, p)
   await talked(session, m, say, { sessionID: "ses_parts_2", prompt: { text: "hi" } }, p)
   await sendModel(session, m, { sessionID: "ses_parts_2", model: { providerID: "p", id: "x" } }, p)
+  onCompaction("ses_parts_2")
+  const head = { id: "msg_parts_checkpoint", role: "user", metadata: { keepID: "msg_parts_kept" } }
+  await compactedTurn(session, m, { sessionID: "ses_parts_2", messages: [head] }, p)
   startWatch({ bin: "/x/parts-matomezu" }, p)()
   const stopOffscreen = startOffscreen({ bin: "/x/parts-offscreen" }, p)
   const s = newSeen()
@@ -73,6 +78,7 @@ test("the lines the opencode plugin runs are in part-lines.txt", async () => {
   const source = readFileSync(join(repo, "clients", "opencode", "matomezu.ts"), "utf8")
   lines.push(...[...source.matchAll(/" (opencode executable)"/g)].map(found => found[1] ?? ""))
   expect(lines).toContain("opencode hook offscreen --host=<pid>")
+  expect(lines).toContain("opencode hook compacted")
   expect(new Set(lines).size).toBeGreaterThanOrEqual(6)
   expect(lines.filter(line => !known.has(line))).toEqual([])
 })

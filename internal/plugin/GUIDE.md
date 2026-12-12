@@ -6,7 +6,6 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Rules that no error tells you
 
-- Do not bundle `matomezu`, `react` or `zod` into your files, not even through a library that reads them inside. Two copies of them do not work together, and the host cannot see that you bundled them.
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
 - Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
 - Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
@@ -24,7 +23,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 - From matomezu, import only `matomezu`, `matomezu/ui` and `matomezu/catalog`; in tests also `matomezu/testing` (and `matomezu/testing/preload` in `bunfig.toml`).
 - Import zod from `matomezu` (`import { z } from "matomezu"`), not from `zod`.
-- Other libraries: bundle each entry with them into a file of the folder, leaving `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime` and `zod` as imports.
+- Other libraries from npm: pack-plugin (see "Installing") bundles them into the zip; install-plugin with the folder refuses their imports. It never bundles `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime` or `zod`, and refuses a library that reads react-dom, zod or another part of those packages: two copies of them do not work together.
 
 ## Ids
 
@@ -51,6 +50,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
+- To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin (`--dir` writes a folder to publish to npm instead). Use install-plugin with the folder while you make it.
 
 ## Tests
 

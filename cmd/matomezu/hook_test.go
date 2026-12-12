@@ -252,6 +252,42 @@ func TestTalkedSplitAnswer(t *testing.T) {
 	}
 }
 
+// --joined=split（JoinedApart）: 参加の知らせと前の会話から移した文は joined に分け、結ばれているかを joinedState に写す。常駐に joined の apart を添える。
+// 名乗らなければ forAi に混ぜ、apart を添えない
+func TestTalkedSplitJoinedApart(t *testing.T) {
+	var bodies []map[string]any
+	api := func(answer string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var b map[string]any
+			_ = json.Unmarshal(body, &b)
+			bodies = append(bodies, b)
+			return []byte(answer), nil
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		apart  bool
+		answer string
+		want   string
+	}{
+		{"welcome", true, `{"welcomes":[{"message":"参加しました","forAi":"You joined"}],"joined":"held"}`, `{"message":"参加しました","forAi":"NOTE","joined":"You joined","joinedState":"held"}`},
+		{"carried", true, `{"welcomes":[],"forAi":"LEFT","carried":"CARRIED","joined":"held"}`, `{"forAi":"LEFT\nNOTE","joined":"CARRIED","joinedState":"held"}`},
+		{"none", true, `{"welcomes":[],"joined":"none"}`, `{"forAi":"NOTE","joinedState":"none"}`},
+		{"old resident", true, `{"welcomes":[],"forAi":"CARRIED"}`, `{"forAi":"CARRIED\nNOTE"}`},
+		{"not asked", false, `{"welcomes":[{"message":"参加しました","forAi":"You joined"}]}`, `{"message":"参加しました","forAi":"You joined\nNOTE"}`},
+	} {
+		bodies = nil
+		var out bytes.Buffer
+		talked(&out, hookInput{SessionID: "S1", JoinedApart: c.apart}, "NOTE\n", formatSplit, api(c.answer))
+		if out.String() != c.want+"\n" {
+			t.Errorf("%s: %q", c.name, out.String())
+		}
+		if sent := bodies[0]["joined"]; (sent == aiwire.JoinedApart) != c.apart {
+			t.Errorf("%s: sent joined %v", c.name, sent)
+		}
+	}
+}
+
 // 出力のイベント名は、入力のイベント名に合わせる（無ければ UserPromptSubmit）
 func TestTalkedEchoesTheHookEventName(t *testing.T) {
 	for _, c := range []struct{ in, want string }{{"", "UserPromptSubmit"}, {"UserPromptSubmit", "UserPromptSubmit"}, {"SessionStart", "SessionStart"}} {
