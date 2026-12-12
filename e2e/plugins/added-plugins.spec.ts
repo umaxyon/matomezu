@@ -81,6 +81,9 @@ test("常駐が結んだ追加プラグインを画面に渡し、画面はそ�
 test("追加プラグインの形を動かすと、常駐のエンジンも同じアクションを行って残し、読み直しても同じ所にある", async ({
   page,
 }) => {
+  // 常駐はワーカーのテストをまたいで同じで、前のテストで消した同じ id のページの版の続きから振るので、開いたときの版から数える
+  const version = () => storedPageVersion(page.request, "flow-p1")
+  const opened = (await version())!
   await openFirstBook(page)
   const diamond = items(page)
   const before = (await diamond.boundingBox())!
@@ -88,7 +91,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
   await page.mouse.down()
   await page.mouse.move(before.x + before.width / 2 + 120, before.y + before.height / 2 + 80, { steps: 8 })
   await page.mouse.up()
-  await expect.poll(() => storedPageVersion(page.request, "flow-p1")).toBe(2)
+  await expect.poll(version).toBe(opened + 1)
   const moved = (await diamond.boundingBox())!
   expect(moved.x).toBeGreaterThan(before.x)
   await page.reload()
