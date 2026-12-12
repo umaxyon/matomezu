@@ -29,6 +29,11 @@ opencode hook prompt
 opencode hook prompt --woken
 opencode hook prompt --replaces=<id>
 opencode hook prompt --woken --replaces=<id>
+opencode hook prompt --joined=split
+opencode hook prompt --woken --joined=split
+opencode hook prompt --replaces=<id> --joined=split
+opencode hook prompt --woken --replaces=<id> --joined=split
+opencode hook compacted
 opencode hook model
 opencode hook offscreen --host=<pid>
 opencode executable

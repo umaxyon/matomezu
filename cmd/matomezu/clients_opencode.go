@@ -57,6 +57,7 @@ func (c opencodeWatchCmd) Run() error {
 type opencodeHookCmd struct {
 	Prompt    opencodePromptCmd    `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
 	Model     opencodeModelCmd     `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+	Compacted opencodeCompactedCmd `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
 	Offscreen opencodeOffscreenCmd `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
@@ -64,6 +65,7 @@ type opencodeHookCmd struct {
 type opencodePromptCmd struct {
 	Woken    bool   `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
 	Replaces string `help:"The session id of the conversation this new conversation replaces (the user left it with /new or /clear in the same TUI): matomezu moves its participant here."`
+	Joined   string `help:"With split, answer the text that tells the AI it joined (and that it was carried from the conversation it replaced) apart from the rest, as joined, with joinedState (held or none: whether a participant is in this conversation), for the plugin to keep in the conversation."`
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
@@ -71,10 +73,26 @@ func (c opencodePromptCmd) Run(call partCall) error {
 	hook := stdinHook()
 	hook.Woken = c.Woken
 	hook.Replaces = c.Replaces
+	hook.JoinedApart = c.Joined == joinedSplit
 	hook.PartMismatch = call.newerPart()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
 	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI("api/ai/talked"))
+	return nil
+}
+
+// joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
+const joinedSplit = "split"
+
+// opencodeCompactedCmd は、会話のコンパクトのあと（opencode には会話の始まりのフックが無いので、プラグインがコンパクトを見分けて呼ぶ）
+type opencodeCompactedCmd struct{}
+
+// Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を hook prompt --joined=split と同じ欄で出す（無ければ何も出さない）
+func (opencodeCompactedCmd) Run() error {
+	hook := stdinHook()
+	if text := compacted(hook.SessionID, 0, runningAPI("api/ai/compacted")); text != "" {
+		_ = json.NewEncoder(os.Stdout).Encode(talkedSplit{Joined: text})
+	}
 	return nil
 }
 
