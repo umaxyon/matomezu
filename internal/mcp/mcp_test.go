@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // fakeAPI は常駐の代わり。posts に送られたものを覚え、perform には answer を返す
@@ -195,17 +197,17 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	}
 	// AI のプログラムがその会話の部品を止めていれば、join の答えに知らせを添える（見るのはその会話のセッション id で）
 	var asked []string
-	joining.StoppedNotice = func(session string) string {
+	joining.StoppedFix = func(session string) string {
 		asked = append(asked, session)
 		if session == "S2" {
-			return "the hooks are stopped."
+			return "type /fix."
 		}
 		return ""
 	}
 	join := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"%s"}}}`
 	stopped := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S2"))
 	running := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S3"))
-	if textOf(stopped[0]) != `{"participant":"p7","stopped":"matomezu: the hooks are stopped."}` || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
+	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
 		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
 }
