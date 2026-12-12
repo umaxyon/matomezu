@@ -32,6 +32,8 @@ type Record struct {
 	ID      string          `json:"id"`
 	Body    json.RawMessage `json:"record"`
 	Version int64           `json:"version"`
+	// DefVersion は、行を書いた対象の定義の版（列 def_version。今の版と違う行は OtherVersions だけが返す）
+	DefVersion int `json:"defVersion,omitempty"`
 }
 
 // Counter は、番号を振る種類の、区切りごとの次の番号
@@ -81,6 +83,8 @@ type KeySpec struct {
 type KindSpec struct {
 	Subject string    `json:"subject"`
 	Keys    []KeySpec `json:"keys"`
+	// Version は、その種類の対象の定義の今の版（無ければ 1）。この版で書いた行だけを読み（Record・Find・Records）、書くときはこの版を記す
+	Version int `json:"version,omitempty"`
 }
 
 // Cond は索引キーの条件 1 つ。Op は eq・lt・gt（Value と比べる）か、absent（値が無い）・present（値がある）
@@ -185,6 +189,8 @@ type Storage interface {
 	Find(subject string, q Query) ([]Found, error)
 	// Records は置いてある全部のレコード（種類・id の順）、Counters は番号の表
 	Records() ([]Record, error)
+	// OtherVersions は、伝えられた種類の、今の定義の版と違う版で書いた行（版を移し替える物と、定義より新しい版の物。DefVersion も入れる）
+	OtherVersions() ([]Record, error)
 	Counters() ([]Counter, error)
 	// GoneVersions は、ページかフォルダの id ids のうち、消した物の id → 消したときの版（同じ id で入れ直すと、Apply はその続きから版を振る）
 	GoneVersions(ids []string) (map[string]int64, error)

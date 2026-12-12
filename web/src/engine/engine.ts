@@ -12,7 +12,7 @@ import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
-import { checkRecords, restoreRecords } from "../core/records"
+import { checkRecords, matchRecordVersions, restoreRecords } from "../core/records"
 import {
   aiSettings,
   avatarOf,
@@ -345,6 +345,13 @@ const UI_EXPORTS = uiExports()
 
 // 常駐と core が種類で引く役（参加者・ワークルーム。core/def/subject.ts の SUBJECT_ROLE_FIELDS）ごとの、対象の定義の id（役を名乗る定義が無ければ入れない）
 ;(globalThis as { matomezuSubjectRoles?: () => string }).matomezuSubjectRoles = () => subjectRolesOf(assembled)
+
+// 今の対象の定義と違う版で書いたレコードの行 rows（JSON。[{subject, id, record, defVersion}]）を今の版に合わせた物: 書き直す物 migrated と、
+// 使わない物の warning の 1 行ずつ（W042・W025）と、移し替えた数（種類のプラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
+;(globalThis as { matomezuMatchRecordVersions?: (rows: string) => string }).matomezuMatchRecordVersions = rows => {
+  const done = matchRecordVersions(assembled.catalog.core, JSON.parse(rows))
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+}
 
 // 残したレコードを今の機能台帳で確かめ、効かないレコード（種類が無い W024・形が合わない W025。形のほかの確かめを書いた種類はその warning。郵便なら、郵便の種類が無い W022・形が合わない W023）の warning の 1 行ずつを返す（常駐がログに書く）
 ;(globalThis as { matomezuCheckRecords?: (records: string) => string }).matomezuCheckRecords = records =>

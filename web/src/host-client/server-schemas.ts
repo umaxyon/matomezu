@@ -107,7 +107,9 @@ export const IF_UNINSTALLED_ANSWER = z.intersection(MOVED_IF_OFF_ANSWER, z.objec
 export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
-  migrated: z.array(z.object({ plugin: z.string(), pages: z.number().int() })).optional(),
+  migrated: z
+    .array(z.object({ plugin: z.string(), pages: z.number().int().optional(), records: z.number().int().optional() }))
+    .optional(),
 })
 // 読めない物のフォルダへ移る物の並び moved の、無い type の鍵を外した物
 export const movedOf = <M extends { type?: string | undefined }>(moved: readonly M[]) =>

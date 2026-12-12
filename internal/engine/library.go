@@ -92,10 +92,11 @@ type Numbered struct {
 }
 
 // Added は、書庫を整えて足したシステムフォルダ 1 つ: 行の id と印（定義の id）
-// Migrated は、版を移し替えたページの数 Pages（移し替えた定義のプラグイン Plugin ごと）
+// Migrated は、版を移し替えたページの数 Pages とレコードの数 Records（移し替えた定義のプラグイン Plugin ごと）
 type Migrated struct {
-	Plugin string `json:"plugin"`
-	Pages  int    `json:"pages"`
+	Plugin  string `json:"plugin"`
+	Pages   int    `json:"pages,omitempty"`
+	Records int    `json:"records,omitempty"`
 }
 
 type Added struct {

@@ -61,7 +61,7 @@ export interface IfUninstalled extends IfOff {
 export interface UnreadableNotice {
   moved: readonly { code: MovedCode; type?: string; owners?: readonly string[]; count: number }[]
   returned: number
-  migrated?: readonly MigratedCount[]
+  migrated?: readonly { plugin: string; pages?: number; records?: number }[] // 版を移し替えたページとレコードの数（常駐が数えた物。移し替えた定義のプラグインごと）
 }
 
 // 版を移し替えたページの数（移し替えた定義のプラグインごと。1 枚に 2 つのプラグインの物があれば、どちらにも数える）

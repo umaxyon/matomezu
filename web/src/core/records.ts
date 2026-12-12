@@ -1,4 +1,5 @@
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
+import { migrated } from "./def/migrate"
 import { splitId } from "./names"
 import { type Warning, warning } from "./warnings"
 
@@ -64,6 +65,54 @@ export function withRecords(records: Records, changes: readonly RecordChange[]):
     next = Object.keys(table).length === 0 ? rest : { ...rest, [change.subject]: table }
   }
   return next
+}
+
+// 今の対象の定義と違う版で書いたレコードの行（常駐の置き場所が、読む口から外している物。defVersion はその行を書いた定義の版）
+export type OtherVersionRow = { subject: string; id: string; record: unknown; defVersion: number }
+
+// 版を合わせたレコード: 今の版に移し替えて形に合った物 migrated（置き場所に今の版で書き直す）と、
+// 合わせられず使わない物の warning（定義より新しい版の W042・移し替えても形に合わないか移し替えが投げた W025）と、移し替えた数（種類のプラグインごと、多い順）
+export type RecordsMatched = {
+  migrated: { subject: string; id: string; record: unknown }[]
+  warnings: Warning[]
+  counts: { plugin: string; records: number }[]
+}
+
+// 今の定義と違う版で書いたレコードの行 rows を、今の定義の版に合わせる（種類が機能台帳に無い行は何もしない。W024 はほかで出す）
+export function matchRecordVersions(catalog: CoreCatalog, rows: readonly OtherVersionRow[]): RecordsMatched {
+  const out: RecordsMatched = { migrated: [], warnings: [], counts: [] }
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const def = catalog.subjects.get(row.subject)
+    if (!def) continue
+    const owner = splitId(row.subject).owner ?? ""
+    const params = { id: row.id, subject: row.subject }
+    const version = def.version ?? 1
+    if (row.defVersion > version) {
+      out.warnings.push(warning("W042", owner, params))
+      continue
+    }
+    let record: unknown
+    let unfit = false
+    try {
+      record = migrated(
+        { id: def.id, version, ...(def.migrate ? { migrate: def.migrate } : {}) },
+        row.defVersion,
+        row.record,
+      )
+      unfit = !def.record.safeParse(record).success
+    } catch {
+      unfit = true
+    }
+    if (unfit) {
+      out.warnings.push(warning("W025", owner, params))
+      continue
+    }
+    out.migrated.push({ subject: row.subject, id: row.id, record })
+    counts.set(owner, (counts.get(owner) ?? 0) + 1)
+  }
+  out.counts = [...counts].sort((a, b) => b[1] - a[1]).map(([plugin, records]) => ({ plugin, records }))
+  return out
 }
 
 // 残したレコードを今の機能台帳で確かめ、効かないレコード（種類が機能台帳に無い W024・形が合わない W025）の warning を返す。データには手を付けない。
