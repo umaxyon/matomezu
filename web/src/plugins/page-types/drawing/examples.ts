@@ -176,7 +176,7 @@ export const USECASE_EXAMPLE: ExampleDef = {
   }),
 }
 
-// 案 1 つ: 案の名前を見出しにしたリストに、良い点と気になる点の 2 行（仕切り線付きの見出しと箇条書き）を書く
+// 案 1 つ: 案の名前を見出しにしたリストに、良い点と気になる点の 2 行（仕切り線付きの見出しと箇条書き）を書く。行を足す「＋」は出さず、高さは行に合わせる（どの案も本文が 2 行ずつ）
 type Row = { caption: string; points: readonly string[] }
 const option = (id: string, x: number, caption: string, good: Row, worry: Row) => ({
   id,
@@ -184,8 +184,16 @@ const option = (id: string, x: number, caption: string, good: Row, worry: Row) =
   x,
   y: 40,
   w: 240,
-  h: 260,
-  props: { caption, captionAlign: "left", checklist: false, zebra: false, checkedGray: false, checkedOrder: "none" },
+  h: 207,
+  props: {
+    caption,
+    captionAlign: "left",
+    checklist: false,
+    zebra: false,
+    addButton: false,
+    checkedGray: false,
+    checkedOrder: "none",
+  },
   children: [row(`${id}-good`, good), row(`${id}-worry`, worry)],
 })
 const row = (id: string, { caption, points }: Row) => ({
@@ -228,7 +236,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
           560,
           m("Option C: hire a company"),
           { caption: good, points: [m("Changes can be asked for"), m("No hands needed inside")] },
-          { caption: worry, points: [m("Work to find the company"), m("The cost of keeping them for upkeep")] },
+          { caption: worry, points: [m("Work to find the company"), m("Ongoing upkeep costs")] },
         ),
         {
           id: "scores",
@@ -257,7 +265,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         notice(
           "why",
           40,
-          330,
+          277,
           760,
           72,
           "info",
@@ -267,7 +275,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         notice(
           "decide",
           40,
-          430,
+          377,
           760,
           54,
           "warn",
@@ -279,14 +287,14 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
   },
 }
 
-// 数字を見て相談する: 最後の月の数を前の月と比べる数字のカード（データセットの作例「問い合わせの月ごとの数」）と、
+// 数字を見て相談する: 見出しの下に、最後の月の数を前の月と比べる数字のカード（外枠を描かない）（データセットの作例「問い合わせの月ごとの数」）と、
 // 状態に色のバッジを付けた表（データセットの作例「未対応の問い合わせ」）を並べ、相談したい事を注意書きに書く
 export const TALK_WITH_NUMBERS_EXAMPLE: ExampleDef = {
   id: kit.name("talk-with-numbers"),
   title: kit.message("Talk it over with numbers"),
   whenToUse: kit.message("To show where the numbers stand and ask what to do"),
   aiDescription:
-    "Number cards across the top show the last month against the month before, each with its unit and whether going up is good (the dataset example @matomezu/data:inquiries-by-month); a table below shows the open items with a colored badge for each state (the dataset example @matomezu/data:open-inquiries); a notice (warn) beside it asks what to do, with the choices as bullets.",
+    "A heading on top names the month; number cards under it (with no border) show the last month against the month before, each with its unit and whether going up is good (the dataset example @matomezu/data:inquiries-by-month); a table below shows the open items with a colored badge for each state (the dataset example @matomezu/data:open-inquiries); a notice (warn) beside it asks what to do, with the choices as bullets.",
   content: t => {
     const m = (key: Parameters<typeof kit.message>[0]) => t(kit.message(key))
     return {
@@ -294,20 +302,28 @@ export const TALK_WITH_NUMBERS_EXAMPLE: ExampleDef = {
       orientation: "landscape",
       items: [
         {
+          id: "title",
+          item: "@matomezu/box:shape-heading",
+          x: 40,
+          y: 30,
+          props: { text: m("Inquiries in November"), fontSize: 28 },
+        },
+        {
           id: "cards",
           item: "@matomezu/data:shape-data",
           x: 40,
-          y: 40,
+          y: 84,
           w: 1040,
-          h: 130,
+          h: 96,
           props: {
             dataset: "@matomezu/data:inquiries-by-month",
-            caption: m("Inquiries in November"),
+            caption: "",
             captionAlign: "left",
             rule: false,
             body: "",
             bodyAlign: "left",
             textAt: "top",
+            border: "none",
             bar: "vertical",
             sort: "none",
             crowd: "skip",

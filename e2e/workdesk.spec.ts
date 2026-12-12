@@ -45,6 +45,7 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "基本設定" })
   await dialog.getByRole("tab", { name: "ブック" }).click()
-  await expect(dialog.getByLabel("名前", { exact: true })).toHaveValue("e2e")
+  await expect(dialog.getByText("e2e", { exact: true })).toBeVisible()
+  await expect(dialog.getByRole("textbox", { name: "名前" })).toHaveCount(0)
   await expect(dialog.getByRole("button", { name: "ブックをロックする" })).toHaveCount(0)
 })

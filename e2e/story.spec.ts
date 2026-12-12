@@ -177,7 +177,7 @@ test("チケットカードの右クリックで、見ていない物（プロ�
   await expect(inside).toHaveCount(0)
 })
 
-test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど、チケット追加は右端。今見ている物は文字、移れる先はリンク", async ({
+test("題の帯: 歯車はプロジェクト名の隣、チケット追加は歯車の右（題の行の高さに収まる）、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
@@ -205,8 +205,9 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   ])
   expect(g!.x).toBeGreaterThan(h!.x + h!.width)
   expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
-  expect(a!.x).toBeGreaterThan(b!.x + b!.width)
-  expect(band!.x + band!.width - (a!.x + a!.width)).toBeLessThan(60) // 右の最大化ボタンの左
+  expect(a!.x).toBeGreaterThan(g!.x + g!.width)
+  expect(a!.x - (g!.x + g!.width)).toBeLessThan(20)
+  expect(a!.height).toBeLessThanOrEqual(h!.height) // 帯を太らせない
   expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
   await expect(board.getByRole("button", { name: "ストーリーの地図に戻る" })).toHaveCount(0)
 

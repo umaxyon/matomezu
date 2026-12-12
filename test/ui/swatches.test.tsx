@@ -9,7 +9,7 @@ import { pluginKit } from "../../web/src/store/kit"
 import { definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 
-// 色の見本（useSwatches）は、ブックの中身と同じく、利用者の OS の明暗の値で見せる
+// 色の見本（useSwatches）は、ブックの中身と同じく、ページの明暗の値で見せる（ページを描いていなければ利用者の OS の明暗）
 
 const real = globalThis.matchMedia
 afterEach(() => {

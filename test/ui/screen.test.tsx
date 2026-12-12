@@ -46,7 +46,7 @@ function fromMenu(name: string, i = 0): HTMLElement {
   return within(trigger.parentElement?.nextElementSibling as HTMLElement).getByRole("button", { name })
 }
 
-test("ステージに紙が 1 枚あり、下の行のフッタメニューにツールボックス（箱・リスト・データ・注意書きと、シェイプパネルを開く「形」）がある", () => {
+test("ステージに紙が 1 枚あり、下の行のフッタメニューにツールボックス（箱・リスト・データ・注意書き・見出しと、シェイプパネルを開く「形」）がある", () => {
   renderScreen()
   expect(stages()).toHaveLength(1)
   expect(screen.getAllByRole("img", { name: "紙" })).toHaveLength(1)
@@ -57,7 +57,7 @@ test("ステージに紙が 1 枚あり、下の行のフッタメニューに�
     within(tools)
       .getAllByRole("button", { hidden: true })
       .map(b => b.getAttribute("aria-label")),
-  ).toEqual(["箱", "リスト", "チャート", "注意書き", "形"])
+  ).toEqual(["箱", "リスト", "チャート", "注意書き", "見出し", "形"])
   expect(screen.getByRole("button", { name: "まとめ図の構想" }).getAttribute("aria-expanded")).toBe("false")
 })
 
