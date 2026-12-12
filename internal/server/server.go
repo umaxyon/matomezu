@@ -97,6 +97,7 @@
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
+//	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
@@ -350,6 +351,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/reload-due", o.ai(o.aiReloadDue))
 	mux.Handle("POST /api/ai/handoff-due", o.ai(o.aiHandoffDue))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
+	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
 	routesForTest(mux.mux, o)

@@ -3,6 +3,7 @@ import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { newSeen, offscreenOf, type Seen } from "./offscreen"
 import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
 // 起こす知らせの印（clients/opencode/deliver の WakeMetadata と同じ。Go のテストが見張る）
@@ -300,6 +301,60 @@ export const replaced = () => {
   const r = table.get("") ?? newReplaced()
   table.set("", r)
   return r
+}
+
+// seen は、サーバーのプロセスに 1 つの、会話ごとの最後に見た時刻（offscreen.ts）
+const seenTable = shared<Seen>("seen")
+export const seen = () => {
+  const table = seenTable()
+  const s = table.get("") ?? newSeen()
+  table.set("", s)
+  return s
+}
+
+// OFFSCREEN_CHECK は、出ていない会話の集まりが変わったかを見る間隔。OFFSCREEN_RESEND は、変わらなくても送り直す間隔（matomezu は 45 秒送られなければ忘れる）
+const OFFSCREEN_CHECK = 5_000
+const OFFSCREEN_RESEND = 15_000
+
+// Sender は、出ていない会話の集まりを送る matomezu ごとの控え: 使っているフォルダの数と、最後に送った集まりと時刻
+type Sender = { m: Matomezu; users: number; sent?: string; at: number }
+const senders = shared<Sender>("offscreen")
+const offscreenTimer = Symbol.for("matomezu.opencode.offscreen-timer")
+
+// sendOffscreen は、時点 now の出ていない会話の集まりを、変わったか、空でなく OFFSCREEN_RESEND を過ぎた matomezu に送る
+// （matomezu opencode hook offscreen。古い matomezu が断っても伝えない: 何もしないで済み、ターンの始まりの hook prompt が部品の食い違いを伝える）
+export const sendOffscreen = (s: Seen, p: Processes = processes, now = Date.now()) => {
+  const sessions = offscreenOf(s, now)
+  const text = JSON.stringify({ sessions })
+  for (const w of senders().values()) {
+    const changed = (w.sent ?? JSON.stringify({ sessions: [] })) !== text
+    if (!changed && (sessions.length === 0 || now - w.at < OFFSCREEN_RESEND)) continue
+    w.sent = text
+    w.at = now
+    void quietly(() => p.run(w.m, ["opencode", "hook", "offscreen", `--host=${process.pid}`], text))
+  }
+}
+
+// startOffscreen は、matomezu m に出ていない会話の集まりを送り始める（使う数を 1 つ増やす。サーバーのプロセスに 1 つのタイマーで見る）。返す関数で 1 つ減らし、0 になったら送らない
+export const startOffscreen = (m: Matomezu, p: Processes = processes) => {
+  const key = `${m.bin}\n${m.home ?? ""}`
+  const all = senders()
+  const w = all.get(key) ?? { m, users: 0, at: 0 }
+  all.set(key, w)
+  w.users++
+  const g = globalThis as { [offscreenTimer]?: ReturnType<typeof setInterval> }
+  g[offscreenTimer] ??= setInterval(() => sendOffscreen(seen(), p), OFFSCREEN_CHECK)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    w.users--
+    if (w.users > 0) return
+    all.delete(key)
+    if (all.size > 0) return
+    clearInterval(g[offscreenTimer])
+    delete g[offscreenTimer]
+  }
 }
 
 // replacesOfNew は、会話 sessionID が、まだモデルを呼んでいない（最初のターンの）会話なら、それが置き換えた前の会話（replaced.ts。無ければ undefined）。

@@ -16,3 +16,7 @@ export type LeftData = { tui: string; from: string }
 
 // 離れたあとに会話を開いた知らせの中身: どの TUI が、離れた会話 from のあとに、どの会話を開いたか
 export type ArrivedData = { tui: string; sessionID: string; from: string }
+
+// TUI が、出している会話をサーバーのプラグインに知らせ直す RPC のメソッドの名前（offscreen.ts）と、その中身: どの会話を出しているか
+export const SHOWN_METHOD = "shown"
+export type ShownData = { sessionID: string }
