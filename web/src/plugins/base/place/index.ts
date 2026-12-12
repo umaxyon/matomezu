@@ -55,6 +55,7 @@ export {
   tidyPage,
   unpinPage,
 } from "./items"
+export { findShapeOnPage, replaceShapeOnPage } from "./on-page"
 export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { PortArea, PortPart, Ports, Stretch } from "./placed"
 export {
@@ -69,6 +70,7 @@ export {
   portAreasOf,
   rectsOf,
   STRETCH_BOTH,
+  shapeContentOf,
   shapeDefOf,
   shapeFigureOf,
   startPropsOf,
