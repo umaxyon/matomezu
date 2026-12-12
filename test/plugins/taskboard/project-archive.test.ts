@@ -9,14 +9,14 @@ import {
   type StagedArchive,
 } from "../../../web/src/core/archive-import"
 import { backyardIdOf } from "../../../web/src/core/folders"
-import { withoutMissing } from "../../../web/src/core/mediator"
+import { importRetitles, withoutMissing } from "../../../web/src/core/mediator"
 import { sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, type RecordChange } from "../../../web/src/core/records"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
-import { ai, completed, written } from "./board-world"
+import { ai, board, completed, written } from "./board-world"
 
 test("プロジェクトのアーカイブの範囲は、project-remove で消えるレコード・ページ・フォルダと同じ", () => {
   const b = completed()
@@ -175,4 +175,45 @@ test("withoutMissing は、書き込みにもここにも無い物を指すの�
   expect(out({ subject: HISTORY.id, id: hid as string, record: { ...(history as object), ticket: "nope" } })).toBe(
     REMOVED,
   )
+})
+
+test("インポートでプレフィクスを直すと、そのプロジェクトのチケットのワーカーブックの名前を直す（onImport）", () => {
+  const b = completed()
+  const w = b.world()
+  const project = b.project()
+  const after = { ...project, prefix: "QQ" }
+  const source = sourceOf({ ...w.records, [PROJECT.id]: { ...w.records[PROJECT.id], [project.id]: after } })
+  const change = { subject: PROJECT.id, id: project.id, before: project, after }
+  const got = importRetitles(CORE_CATALOG, source, change)
+  if ("refused" in got) throw new Error(got.refused)
+  expect(got.map(r => [r.key.id, r.title.startsWith("QQ")])).toEqual([[b.t, true]])
+  // プレフィクスが同じなら直さない
+  expect(importRetitles(CORE_CATALOG, source, { ...change, before: after })).toEqual([])
+})
+
+test("インポートでプレフィクスを直すと、入れるチケットのワーカーブックの名前も直して書く", () => {
+  const b = board({ history: true })
+  const room = b.room("admin")
+  const t = b.ticket()
+  expect(b.user("ticket-update", { assignees: [room], makeCurrent: true }, { record: t }).ok).toBe(true)
+  expect(b.act(ai(room), "@matomezu/base:worker-page-add", { type: "@matomezu/markdown:markdown" }).ok).toBe(true)
+  const w = b.world()
+  const id = b.project().id
+  const scope = archiveScope(CORE_CATALOG, sourceOf(w.records), w, { subject: PROJECT.id, id })
+  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
+  const book = scope.books.find(k => k.workKey.id === t)?.book as string
+  expect((w.folders[book] as { title: string }).title).toBe("T-0001")
+  const staged: StagedArchive = {
+    root: { subject: PROJECT.id, id },
+    records: scope.records.map(r => ({ ...r, body: w.records[r.subject]?.[r.id] })),
+    books: scope.books,
+    pages: scope.pages.map(p => ({ id: p, body: w.pages[p] })),
+    folders: scope.folders.map(f => ({ id: f, body: w.folders[f] })),
+    counters: [],
+    assets: [],
+  }
+  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
+  const out = importWrites(CORE_CATALOG, here, staged, { prefix: "QQ-" }, true)
+  if (out === "not-importable") throw new Error("not importable")
+  expect((out.folders.find(f => f.id === book)?.row as { title?: string } | undefined)?.title).toBe("QQ-0001")
 })

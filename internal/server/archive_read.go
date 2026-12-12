@@ -28,6 +28,7 @@ const (
 	archiveNotArchive    = "not-archive"    // プロジェクトアーカイブの zip でない（壊れている・知らないファイルがある・形が違う・画像の中身が名前と違う）
 	archiveNewer         = "newer"          // この常駐より新しい常駐が書き出した（形の番号かデータの形の番号が新しい）
 	archiveNotImportable = "not-importable" // 書く前に確かめ直して入れられない（下見のあとで今の物が変わった）
+	archiveBeingEdited   = "being-edited"   // 入れる物か入れ替える物を、どこかの窓で利用者が直している
 )
 
 // refusedArchive は、アーカイブを受けなかった訳

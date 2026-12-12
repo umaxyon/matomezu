@@ -203,6 +203,42 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	if ok, reason := post("0"); ok || reason != archiveNotImportable {
 		t.Fatalf("adding a project that is here = %v %s", ok, reason)
 	}
+	// 窓が、入れ替える物を直していれば、下見は入れられないと答え、インポートは何も書かずに断る
+	screen := listen(t, s.URL)
+	next(t, screen) // hello
+	lock := func(seq, records string) {
+		t.Helper()
+		if code, _ := send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{},"editLocks":{},"recordLocks":`+records+`,"focused":true,"seq":`+seq+`}`, nil); code != 200 {
+			t.Fatalf("view = %d", code)
+		}
+	}
+	lock("1", `{"`+ticketKind+`":["`+dropped+`"]}`)
+	req, _ = http.NewRequest("POST", s.URL+"/api/archive/preview", bytes.NewReader(z))
+	req.Header.Set("Cookie", testCookie(s.URL))
+	req.Header.Set("Content-Type", octetStream)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previewed struct {
+		Preview struct {
+			Importable  bool
+			BeingEdited bool
+			Touched     any
+		}
+	}
+	_ = json.NewDecoder(res.Body).Decode(&previewed)
+	res.Body.Close()
+	if p := previewed.Preview; p.Importable || !p.BeingEdited || p.Touched != nil {
+		t.Fatalf("preview while a ticket is edited = %+v", p)
+	}
+	if ok, reason := post("1"); ok || reason != archiveBeingEdited {
+		t.Fatalf("replace while a ticket is edited = %v %s", ok, reason)
+	}
+	if got := tickets(); len(got) != 2 {
+		t.Fatalf("tickets after the refused replace = %v", got)
+	}
+	lock("2", `{}`)
 	if ok, reason := post("1"); !ok {
 		t.Fatalf("replace = %s", reason)
 	}

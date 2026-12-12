@@ -50,6 +50,7 @@ const REASONS: Readonly<Record<string, Message>> = {
   "too-large": "The file is too large",
   "not-archive": "This is not a project archive",
   newer: "A newer matomezu exported this file. Update matomezu.",
+  "being-edited": "Someone is changing this project in another window. Try again when it is done.",
 }
 
 export function ImportProjectDialog({ file, onClose }: { file: File; onClose: () => void }) {
@@ -83,8 +84,8 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
   const project = read ? parsedRecord(PROJECT, read.record) : NO_RECORD
   const others = useRecords(PROJECT.id, { where: [] }).filter(p => p.id !== read?.root.id)
   const prefixes = prefixState(prefix, storyPrefix, others)
-  // 下見で出た断りのうち、プレフィクスのぶつかりはその場で直せる（ほかは直せない）
-  const blocked = read !== undefined && unfixable(read)
+  // 下見で出た断りのうち、プレフィクスのぶつかりはその場で直せる（ほかは直せない。ほかの窓で直しているなら、直し終えてからやり直す）
+  const blocked = read !== undefined && (unfixable(read) || read.beingEdited === true)
   const ready = read !== undefined && project !== NO_RECORD && !blocked && prefixes.ready && !busy
   const run = () => {
     if (!read || project === NO_RECORD) return
@@ -97,7 +98,7 @@ export function ImportProjectDialog({ file, onClose }: { file: File; onClose: ()
           if (done.ok) return onClose()
           setRefused(t(REASONS[done.reason] ?? "Could not import the project"))
           // 下見のあとで今の物が変わって入れられなくなったら、下見し直して訳を出す
-          if (done.reason === "not-importable") setAnswer(await preview(file, edits))
+          if (done.reason === "not-importable" || done.reason === "being-edited") setAnswer(await preview(file, edits))
         },
         () => setRefused(t("Could not import the project")),
       )
@@ -207,7 +208,7 @@ function Replacing({ name }: { name: string }) {
   )
 }
 
-// 入れられない訳（入っていないプラグイン・形に合わない物・プロジェクトの外の同じ物）
+// 入れられない訳（入っていないプラグイン・形に合わない物・プロジェクトの外の同じ物・ほかの窓で直している）
 function Blocked({ preview }: { preview: ArchivePreview }) {
   const t = useMessages(kit)
   const kinds = preview.misfits
@@ -230,6 +231,7 @@ function Blocked({ preview }: { preview: ArchivePreview }) {
           })}
         </Problem>
       )}
+      {preview.beingEdited && <Problem>{t(REASONS["being-edited"] as Message)}</Problem>}
     </>
   )
 }

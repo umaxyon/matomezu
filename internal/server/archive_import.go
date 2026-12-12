@@ -48,7 +48,33 @@ func (h *Hub) previewArchive(a *archived, edits map[string]string) (json.RawMess
 	if err != nil {
 		return nil, false, err
 	}
-	return h.engine.ArchivePreview(in, hubSource{h})
+	got, importable, err := h.engine.ArchivePreview(in, hubSource{h})
+	if err != nil {
+		return nil, false, err
+	}
+	// インポートが触る物（touched）は常駐だけが使う。そのどれかを窓で直していれば、beingEdited を添えて入れられなくする
+	var preview map[string]json.RawMessage
+	if err := json.Unmarshal(got, &preview); err != nil {
+		return nil, false, err
+	}
+	var touched struct {
+		Pages   []string         `json:"pages"`
+		Folders []string         `json:"folders"`
+		Records []engine.WorkKey `json:"records"`
+	}
+	if raw, ok := preview["touched"]; ok {
+		if err := json.Unmarshal(raw, &touched); err != nil {
+			return nil, false, err
+		}
+		delete(preview, "touched")
+	}
+	if h.lockedIn(slices.Concat(touched.Pages, touched.Folders), touched.Records) {
+		preview["beingEdited"] = json.RawMessage("true")
+		preview["importable"] = json.RawMessage("false")
+		importable = false
+	}
+	out, err := json.Marshal(preview)
+	return out, importable, err
 }
 
 // importInput は、読んだアーカイブ a を今の物で確かめるのにエンジンに渡す物（h.mu を持って呼ぶ）
@@ -91,6 +117,13 @@ func (h *Hub) ImportArchive(b []byte, edits map[string]string, replace bool) err
 	}
 	if !ok {
 		return refusedArchive{archiveNotImportable}
+	}
+	entries := slices.Concat(got.Cleared.Pages, got.Cleared.Books)
+	for _, f := range got.Folders {
+		entries = append(entries, f.ID)
+	}
+	if h.lockedIn(entries, got.Cleared.Records) {
+		return refusedArchive{archiveBeingEdited}
 	}
 	out, err := h.importOutput(a, got)
 	if err != nil {
