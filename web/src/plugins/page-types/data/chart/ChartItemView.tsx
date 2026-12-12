@@ -78,6 +78,7 @@ export function ChartItemView({ props: placed, size, id }: ItemViewProps<ChartPr
       style={vars}
       data-theme={props.theme}
       data-view={props.view}
+      data-border={props.border}
       data-empty={table ? undefined : ""}
     >
       {!areas.contentTop && text}
