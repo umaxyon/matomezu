@@ -58,7 +58,7 @@ type PageGrouping = "none" | "binder"
 // Picked は、アイテムを選ぶ書き方: プラグインが書く定義は ItemPick（印も書ける）、組み上がった機能台帳は string（広げた id の並び）
 export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeExtras {
   id: string // ページのデータの type の値
-  version: number // 定義の版（ページのデータの形が変わったら上げる。1 から）
+  version?: number // 定義の版（ページのデータの形が変わったら上げる。書かなければ 1）
   migrate?: Migrations // 古い版のページを今の版にする関数（中のアイテムは先に今の版になっている。core/def/migrate.ts）
   title: MessageKey // タイプの名前
   paper: PaperRule

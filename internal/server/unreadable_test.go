@@ -762,3 +762,52 @@ func TestARecordOfANewerDefinitionVersionIsKeptButNotUsed(t *testing.T) {
 		t.Fatalf("the row is not kept as it was: %+v, %v", other, err)
 	}
 }
+
+// memoPlugin は、レコードの種類 memo:memo を足す追加プラグイン（版 v。版 2 は、版 1 の行に b を足して移し替える）
+func memoPlugin(v int) string {
+	if v == 1 {
+		return `import { z } from "matomezu"
+export default { id: "memo", subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", record: z.strictObject({ id: z.string(), a: z.string() }) }] }`
+	}
+	return `import { z } from "matomezu"
+export default { id: "memo", subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", version: 2,
+  migrate: { 1: d => ({ ...d, b: 1 }) },
+  record: z.strictObject({ id: z.string(), a: z.string(), b: z.number() }) }] }`
+}
+
+// プラグインを上げて対象の定義の版が上がると、前の版で書いたレコードは種類を伝えたときに今の版へ移し替えて書かれ、読む口に今の形で出る。
+// 移し替えた数は、ページの数と合わせてプラグインごとの知らせになる（takeRecordsMigrated。足したら忘れる）
+func TestARecordOfAnOlderDefinitionVersionIsMigratedWhenThePluginIsUpdated(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	install := func(v int) {
+		t.Helper()
+		if got := installAt(t, s, pluginDir(t, "memo", map[string]string{"index.ts": memoPlugin(v), "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("install %d = %s", v, got)
+		}
+		turnOn(t, hub, "memo")
+	}
+	install(1)
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: "memo:memo", ID: "m1", Body: json.RawMessage(`{"id":"m1","a":"x"}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	install(2)
+	hub.mu.Lock()
+	got := string(hub.recordTables["memo:memo"]["m1"].body)
+	hub.mu.Unlock()
+	if got != `{"a":"x","b":1,"id":"m1"}` && got != `{"id":"m1","a":"x","b":1}` {
+		t.Fatalf("the record after the update = %s", got)
+	}
+	if other, err := hub.store.OtherVersions(); err != nil || len(other) != 0 {
+		t.Fatalf("rows left at another version: %+v, %v", other, err)
+	}
+	hub.mu.Lock()
+	hub.recordsMigrated = []engine.Migrated{{Plugin: "memo", Records: 1}}
+	told := hub.takeRecordsMigrated([]engine.Migrated{{Plugin: "box", Pages: 2}, {Plugin: "memo", Pages: 1}})
+	left := hub.recordsMigrated
+	hub.mu.Unlock()
+	if !reflect.DeepEqual(told, []engine.Migrated{{Plugin: "box", Pages: 2}, {Plugin: "memo", Pages: 1, Records: 1}}) || left != nil {
+		t.Fatalf("told = %+v, left = %+v", told, left)
+	}
+}

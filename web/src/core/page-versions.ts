@@ -40,10 +40,10 @@ function itemIdsIn(raw: Raw): Set<string> {
 }
 
 // ページ raw が持つ物の定義（ページのタイプと、中のアイテムの定義。機能台帳に無い物は除く）
-function defsIn(catalog: CoreCatalog, raw: Raw): Versioned[] {
+function defsIn(catalog: CoreCatalog, raw: Raw): (Versioned & { version: number })[] {
   const type = typeof raw.type === "string" ? catalog.pageTypes.get(raw.type) : undefined
   const items = [...itemIdsIn(raw)].flatMap(id => catalog.items.get(id) ?? [])
-  return [...(type ? [type] : []), ...items]
+  return [...(type ? [type] : []), ...items].map(d => ({ ...d, version: d.version ?? 1 }))
 }
 
 // ページ raw の、定義 id の物を書いた版（無ければ版 1）
@@ -110,7 +110,7 @@ export function matchVersions(catalog: CoreCatalog, raw: Raw): VersionsRead {
     const items = mapItems(raw, i => {
       const def = typeof i.item === "string" ? catalog.items.get(i.item) : undefined
       const from = def ? versionIn(raw, def.id) : 0
-      if (!def || from >= def.version) return i
+      if (!def || from >= (def.version ?? 1)) return i
       const moved = migrated(def, from, i)
       if (!isRecord(moved)) unfit = true
       return isRecord(moved) ? moved : i
@@ -118,7 +118,7 @@ export function matchVersions(catalog: CoreCatalog, raw: Raw): VersionsRead {
     if (unfit) return FAILED
     const type = typeof raw.type === "string" ? catalog.pageTypes.get(raw.type) : undefined
     const from = type ? versionIn(raw, type.id) : 0
-    const page = type && from < type.version ? migrated(type, from, items) : items
+    const page = type && from < (type.version ?? 1) ? migrated(type, from, items) : items
     if (!isRecord(page)) return FAILED
     return { page: stampVersions(catalog, page), moved: true }
   } catch {

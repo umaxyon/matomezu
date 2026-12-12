@@ -8,7 +8,7 @@ import { settleLibrary } from "../../web/src/core/library-settle"
 import { stampVersions, versionsDiffer } from "../../web/src/core/page-versions"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { NEST_BOX as BOX, boxData } from "../boxes"
-import { DRAWING, drawingPage, testBook } from "../lineup"
+import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { actionCtx, CORE_CATALOG, NAMING, sequence, worldRows } from "../support"
 
 // 四角を版 2 にした機能台帳: 版 1 の四角は props に legacy を持ち、版 2 で落とす。ページのタイプ（描画）も版 2 にし、移す前の中のアイテムを seen に写す
@@ -82,6 +82,38 @@ describe("版を合わせて読む", () => {
     ])
     expect(read.warnings).toEqual([])
     expect(read.books[0]!.lineup[0]).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+  })
+
+  // スライドのページのタイプの版 2（版 1 → 2 で、題を「移した」にする）
+  const slideV2 = (): CoreCatalog => {
+    const slide = CORE_CATALOG.pageTypes.get(SLIDE)!
+    const migrate = { 1: (p: unknown) => ({ ...(p as object), title: "移した" }) }
+    return {
+      ...CORE_CATALOG,
+      pageTypes: new Map(CORE_CATALOG.pageTypes).set(SLIDE, { ...slide, version: 2, migrate }),
+    } as CoreCatalog
+  }
+  const slideBook = (background?: object) => {
+    const binder = testBinder("s1", "S", SLIDE, testPage(SLIDE, "s1-p1", { title: "1" }))
+    return testBook("b1", "B", [
+      background ? { ...binder, background: { ...binder.background, ...background } } : binder,
+    ] as never)
+  }
+
+  test("バインダ背景のページも、ブックごと読むときに移し替える", () => {
+    const read = checkBooks(slideV2(), [slideBook()])
+    expect(read.warnings).toEqual([])
+    const binder = read.books[0]!.lineup[0] as unknown as {
+      background?: { title: string; versions?: unknown }
+      lineup: { title: string }[]
+    }
+    expect(binder.background).toMatchObject({ title: "移した", versions: { [SLIDE]: 2 } })
+    expect(binder.lineup[0]!.title).toBe("移した")
+  })
+
+  test("バインダ背景のページが定義より新しい版なら、ブックは新しい版の訳（W041）で読めない", () => {
+    const read = checkBooks(slideV2(), [slideBook({ versions: { [SLIDE]: 3 } })])
+    expect(read.warnings.map(w => w.code)).toEqual(["W041"])
   })
 })
 

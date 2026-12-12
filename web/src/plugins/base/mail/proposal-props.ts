@@ -35,9 +35,13 @@ export const ProposalSchema = z.strictObject({
 })
 export type ProposalProps = z.output<typeof ProposalSchema>
 
-// 送った時の定義の版 versions が今の定義の版と違うか（定義が無くなった物も違う。版を持たない古い提案は違わない）
+// 送った時の定義の版 versions が今の定義の版と違うか（今の機能台帳に在る定義だけを比べる。無い定義は、当たる物が読めるかの確かめに任せる。
+// 版を持たない古い提案は違わない）
 export const outdated = (catalog: CoreCatalog, versions: ProposalProps["versions"]): boolean =>
-  Object.entries(versions ?? {}).some(([id, v]) => (catalog.items.get(id) ?? catalog.pageTypes.get(id))?.version !== v)
+  Object.entries(versions ?? {}).some(([id, v]) => {
+    const def = catalog.items.get(id) ?? catalog.pageTypes.get(id)
+    return def !== undefined && (def.version ?? 1) !== v
+  })
 
 // 提案 p が、反映も失敗もしていないか
 export const unsettled = (p: ProposalProps): boolean => !p.appliedAt && !p.failedAt

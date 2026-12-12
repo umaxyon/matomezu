@@ -75,6 +75,23 @@ test("戻っただけなら、戻った数と［閉じる］だけ", () => {
   expect(screen.queryByText("読めるようになった物が 3 件戻りました")).toBeNull()
 })
 
+test("データの形を移し替えただけなら、その文と、プラグインごとの移し替えた数（ページとレコードを足した数）と［閉じる］だけ", () => {
+  open({ moved: [], returned: 0, migrated: [{ plugin: "@ex/memo", pages: 2, records: 3 }] })
+  expect(screen.getByText("データの形を、新しいバージョンに移し替えました")).toBeTruthy()
+  expect(document.body.textContent).toContain("@ex/memo　5 件")
+  expect(screen.queryByRole("button", { name: "見る", hidden: true })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "閉じる", hidden: true }))
+  expect(screen.queryByText("データの形を、新しいバージョンに移し替えました")).toBeNull()
+})
+
+test("移った物と移し替えが混ざれば、移った物の知らせの下に、移し替えの文とプラグインごとの数を添える", () => {
+  open({ moved: [{ code: "W028", count: 1 }], returned: 0, migrated: [{ plugin: "@ex/memo", pages: 1 }] })
+  expect(screen.getByText("読めない物が 1 件移りました")).toBeTruthy()
+  expect(screen.getByText("データの形を、新しいバージョンに移し替えました")).toBeTruthy()
+  expect(document.body.textContent).toContain("@ex/memo　1 件")
+  expect(screen.getByRole("button", { name: "見る", hidden: true })).toBeTruthy()
+})
+
 test("形が合わない・決まりに合わない訳は、原因の定義の追加プラグインが分かれば、その名前を添える（2 つ以上なら並べる。ビルトインプラグインは添えない）", () => {
   const { store } = open({
     moved: [

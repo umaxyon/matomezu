@@ -12,7 +12,7 @@ type Capability = keyof CapabilityTable & string
 
 interface ItemBase<Tt extends string = MessageKey> {
   id: string // 本当の id（「プラグインの id:名前」。例: @matomezu/box:shape-box）。データはこれで参照する
-  version: number // 定義の版（項目の形が変わったら上げる。1 から）
+  version?: number // 定義の版（項目の形が変わったら上げる。書かなければ 1）
   migrate?: Migrations // 古い版のアイテムを今の版にする関数（core/def/migrate.ts）
   title: Tt
   capabilities: readonly Capability[]

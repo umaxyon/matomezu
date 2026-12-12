@@ -210,7 +210,7 @@ function readPage(catalog: CoreCatalog, saved: object, asOutermost: boolean): An
   return typeRulesHold(catalog, read) ? read : "W029"
 }
 
-// 残したブック saved（形を確かめる前）の並びの、ページの値（バインダの中のページも）
+// 残したブック saved（形を確かめる前）の並びの、ページの値（バインダの中のページと、バインダ背景のページも）
 function rawPagesIn(saved: unknown): Readonly<Record<string, unknown>>[] {
   const lineup = (saved as { lineup?: unknown } | null)?.lineup
   if (!Array.isArray(lineup)) return []
@@ -218,9 +218,10 @@ function rawPagesIn(saved: unknown): Readonly<Record<string, unknown>>[] {
     typeof e !== "object" || e === null
       ? []
       : e.kind === "binder"
-        ? Array.isArray(e.lineup)
-          ? e.lineup.filter((p: unknown) => typeof p === "object" && p !== null)
-          : []
+        ? [
+            ...(Array.isArray(e.lineup) ? e.lineup.filter((p: unknown) => typeof p === "object" && p !== null) : []),
+            ...(typeof e.background === "object" && e.background !== null ? [e.background] : []),
+          ]
         : e.kind === "page"
           ? [e]
           : [],
@@ -283,7 +284,9 @@ function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>
       })
   }
   // バインダ背景のページは、バインダの一部（読めなければ、バインダごと読めない）
+  // 定義より新しい版の物を持てば、新しい版の訳（W041）のまま
   const back = raw.background === undefined ? undefined : judgePage(catalog, raw.background)
+  if (back === "W041") return { code: "W041" }
   if (typeof back === "string") return { code: "W029" }
   const binder: BinderEntry = {
     kind: "binder",
@@ -360,6 +363,7 @@ function readBook(catalog: CoreCatalog, raw: unknown): BookRead {
         lineup.push({
           ...e,
           lineup: (e.lineup as unknown[]).flatMap(p => (isRecord(p) ? (kept.get(p.id as string) ?? []) : [])),
+          ...(read.binder.background ? { background: read.binder.background } : {}),
         })
       }
     } else lineup.push(e)
