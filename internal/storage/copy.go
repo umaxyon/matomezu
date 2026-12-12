@@ -229,26 +229,48 @@ func copyTable(tx *txn, src querier, table string) error {
 		quoted[i] = quoteIdent(c)
 		marks[i] = "?"
 	}
-	ins, err := tx.Prepare(`INSERT INTO ` + quoteIdent(table) + ` (` + strings.Join(quoted, ", ") + `) VALUES (` + strings.Join(marks, ", ") + `)`)
-	if err != nil {
+	head := `INSERT INTO ` + quoteIdent(table) + ` (` + strings.Join(quoted, ", ") + `) VALUES `
+	one := `(` + strings.Join(marks, ", ") + `)`
+	// 何行かを 1 つの INSERT にまとめる（PostgreSQL では 1 行ごとに往復すると、行の多い表で遅い）
+	per := max(1, min(copyBatchRows, copyBatchArgs/len(cols)))
+	var batch []any
+	n := 0
+	flush := func() error {
+		if n == 0 {
+			return nil
+		}
+		_, err := tx.Exec(head+strings.Repeat(one+", ", n-1)+one, batch...)
+		batch, n = batch[:0], 0
 		return err
 	}
-	defer ins.Close()
-	vals := make([]any, len(cols))
 	ptrs := make([]any, len(cols))
-	for i := range vals {
-		ptrs[i] = &vals[i]
-	}
 	for rows.Next() {
+		vals := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
 		if err := rows.Scan(ptrs...); err != nil {
 			return err
 		}
-		if _, err := ins.Exec(vals...); err != nil {
-			return err
+		batch = append(batch, vals...)
+		if n++; n == per {
+			if err := flush(); err != nil {
+				return err
+			}
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return flush()
 }
+
+// copyBatchRows と copyBatchArgs は、copyTable が 1 つの INSERT にまとめる行の数と、引数の数の上限
+// （SQLite の引数の上限 32766 と、PostgreSQL の 65535 の内）
+const (
+	copyBatchRows = 500
+	copyBatchArgs = 30000
+)
 
 // copyKinds は、種類の一覧を同じ番号で写し、種類の表を作って中身（索引キーの列も）を写す
 func copyKinds(tx *txn, src querier) error {
