@@ -1,0 +1,133 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+type restoreCmd struct {
+	Which string `arg:"" optional:"" help:"The number of the backup to restore, as the list shows it, or a data file (such as a backup copied from another folder) to replace the data with. Without it, list the backups."`
+}
+
+// restoreKinds は、一覧に出すきっかけの言い方
+var restoreKinds = map[string]string{
+	storage.BackupDaily:         "daily",
+	storage.BackupManual:        "taken by hand",
+	storage.BackupBeforeForm:    "before the data changed its form",
+	storage.BackupBeforeRestore: "before restoring",
+}
+
+// Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、
+// 常駐が動いていれば止め、今のデータを「リストアする前」のバックアップに取ってから差し替え、動いていたなら（差し替えられなくても）立て直す
+func (c *restoreCmd) Run() error {
+	useDevHere()
+	h, err := openHome()
+	if err != nil {
+		return err
+	}
+	if u, err := h.ReadCounterpart(); err != nil {
+		return err
+	} else if u != nil {
+		return fmt.Errorf("this vault uses the server of %s: restore its data there", counterpartName(*u))
+	}
+	all, err := storage.ListBackups(h.BackupsDir())
+	if err != nil {
+		return err
+	}
+	if c.Which == "" {
+		return listBackups(h, all)
+	}
+	src, err := restoreSource(c.Which, h.BackupsDir(), all)
+	if err != nil {
+		return err
+	}
+	if form, err := storage.FormOf(src); err != nil {
+		return err
+	} else if form > storage.DataVersion() {
+		return fmt.Errorf("%s was made by a newer matomezu: update matomezu to restore it", c.Which)
+	}
+	s, err := running(h)
+	if err != nil {
+		return err
+	}
+	if s != nil {
+		fmt.Fprintln(os.Stderr, "stopping the server of", residentDir(h))
+		if err := stopServer(h, s); err != nil {
+			return err
+		}
+	}
+	failed := swapData(h, src, time.Now())
+	if failed == nil {
+		fmt.Fprintf(os.Stderr, "restored the data of %s (the data before it is kept as a backup)\n", filepath.Base(src))
+		fmt.Fprintln(os.Stderr, "The AIs working with matomezu are told when the server starts: their conversations and memories are not restored.")
+	}
+	if s == nil {
+		return failed
+	}
+	started, err := ensure(h, devHere(serverFlags{}))
+	if err != nil {
+		return errors.Join(failed, err)
+	}
+	if failed != nil {
+		// 画面から頼んだリストアなら、窓は立て直した常駐の一覧でできなかったと知る
+		_, _ = call(started, http.MethodPost, "api/backup/restore-failed")
+	}
+	fmt.Println(started.URL)
+	return failed
+}
+
+// swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
+// 入れ替えられなければ、データも印もそのまま
+func swapData(h *home.Home, src string, now time.Time) error {
+	before, err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, now)
+	if err != nil {
+		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
+	}
+	if err := h.MarkRestored(storage.BackupTakenAt(src), before); err != nil {
+		return fmt.Errorf("restored the data, but the open screens and the AIs are not told of it: %w", err)
+	}
+	return nil
+}
+
+// restoreSource は、引数 which が指す戻す物のファイル: 数字なら一覧 all のその番号のバックアップ、ほかはファイルのパス
+func restoreSource(which, dir string, all []storage.BackupEntry) (string, error) {
+	if n, err := strconv.Atoi(which); err == nil {
+		if n < 1 || n > len(all) {
+			return "", fmt.Errorf("there is no backup %d: run matomezu restore to list them", n)
+		}
+		return filepath.Join(dir, all[n-1].Name), nil
+	}
+	abs, err := filepath.Abs(which)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return "", err
+	}
+	return abs, nil
+}
+
+func listBackups(h *home.Home, all []storage.BackupEntry) error {
+	if len(all) == 0 {
+		fmt.Fprintln(os.Stderr, "no backups in", h.BackupsDir())
+		return nil
+	}
+	fmt.Fprintln(os.Stderr, "backups in", h.BackupsDir()+":")
+	for i, e := range all {
+		newer := ""
+		if e.Form > storage.DataVersion() {
+			newer = " (taken by a newer matomezu: cannot be restored)"
+		}
+		fmt.Printf("%3d  %s  %-34s %5.1f MB%s\n", i+1, e.At.Local().Format("2006-01-02 15:04"), restoreKinds[e.Kind], float64(e.Size)/(1<<20), newer)
+	}
+	fmt.Fprintln(os.Stderr, "Run matomezu restore <number> to restore one.")
+	return nil
+}

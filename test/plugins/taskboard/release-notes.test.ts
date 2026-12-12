@@ -254,16 +254,13 @@ test("リリースノートを書けるのは利用者と管理者の AI だけ�
   expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("x2") }).ok).toBe(true)
 })
 
-test("プロジェクトを作るとプロジェクト情報のブックをプロジェクトの管理者ノートを入れて作り、名前を変えるとブックの名前が変わり、プロジェクトが消えるとブックを完全に消す", () => {
+test("プロジェクトを作るとプロジェクト情報のブックをプロジェクトの管理者ノートを入れて作り、名前を変えるとブックの名前が変わり、プロジェクトが消えてもフォローステップは何もしない（ブックは core が消す）", () => {
   const b = completed()
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).ok).toBe(true)
   expect(b.user("project-update", { name: "新しい名前" }, { record: b.project().id }).ok).toBe(true)
   expect(projectInfoBooks(b.world()).map(x => x.title)).toEqual(["新しい名前"])
-  // プロジェクトを消すアクションは無いので、フォローステップに直に渡す
   const id = b.project().id
-  expect(FOLLOW_PROJECT_INFO.follow({ id, before: b.project(), after: "removed" } as never, {} as never)).toEqual({
-    backyard: [{ backyard: A("project-info"), key: { subject: PROJECT.id, id }, does: "purge" }],
-  })
+  expect(FOLLOW_PROJECT_INFO.follow({ id, before: b.project(), after: "removed" } as never, {} as never)).toEqual({})
 })
 
 test("リリースノートのページは、利用者も消せない", () => {
@@ -383,4 +380,21 @@ test("参加の文の字数が足りなければ、片付けたチケットの�
   expect(short).toContain(`(What ${title} tells: `)
   expect(short).not.toContain(HISTORY.title)
   expect(short).not.toContain('"t0"')
+})
+
+test("閉じたプロジェクトを消すと、同じ書き込みでチケット・ストーリー・チケット履歴とプロジェクト情報のブックも消える。開いているプロジェクトは消せず、AI には断る", () => {
+  const b = completed()
+  const id = b.project().id
+  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
+  expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
+  expect(projectInfoBooks(b.world())).toHaveLength(1)
+  expect(b.user("project-remove", {}, { record: id })).toMatchObject({ ok: false, reason: "refused" })
+  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
+  expect(b.act(ai(b.admin), "project-remove", {}, { record: id }).ok).toBe(false)
+  const removed = b.user("project-remove", {}, { record: id })
+  expect(removed.ok).toBe(true)
+  const w = b.world()
+  const left = (kind: string) => Object.keys(w.records[kind] ?? {})
+  expect([left(PROJECT.id), left(TICKET.id), left(A("story")), left(HISTORY.id)]).toEqual([[], [], [], []])
+  expect(projectInfoBooks(w)).toEqual([])
 })

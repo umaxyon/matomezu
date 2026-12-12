@@ -247,12 +247,12 @@ test("つながりが長く切れたままなら store に知らせ、つなが�
   expect(s.store.state.getState().offline).toBe(false)
 })
 
-// 常駐のデータの形 dataVersion の窓として読んで、インスタンスとつなぐ（読み直す前の窓が運んだ物 carried を受ける）
-async function opened(carried?: string, hello: Record<string, unknown> = {}, dataVersion = 3) {
+// 常駐のデータの形 dataVersion（データを入れ替えた印 restored）の窓として読んで、インスタンスとつなぐ（読み直す前の窓が運んだ物 carried を受ける）
+async function opened(carried?: string, hello: Record<string, unknown> = {}, dataVersion = 3, restored?: string) {
   const s = fakeServer()
   if (carried !== undefined) s.carry(carried)
   const loading = s.host.load()
-  s.emit("hello", { client: "c2", build: { version: "v1", dataVersion }, ...hello })
+  s.emit("hello", { client: "c2", build: { version: "v1", dataVersion, ...(restored ? { restored } : {}) }, ...hello })
   const saved = await loading
   const store = newStore({ books: [], saved: saved.saved, observe: (bulk, answered) => s.host.observe(bulk, answered) })
   s.host.connect(store)
@@ -301,11 +301,14 @@ test("運ばれたアクションバルクは、書いた窓が開いたとき�
   const changed = await opened(before.carried, {}, 4)
   expect(changed.performs()).toEqual([])
   expect(changed.logged().map(l => l[1])).toContain(
-    "dropped 2 carried actions: written for data 3, the server has 4 (user)",
+    "dropped 2 carried actions: written for data 3 (restored -), the server has 4 (restored -) (user)",
   )
   expect(changed.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
   const visitor = await opened(before.carried, { role: "visitor" })
   expect(visitor.performs()).toEqual([])
+  // データをリストアした常駐にも送らない（前のデータの上で書いた物なので）
+  const restored = await opened(before.carried, {}, 3, "r1")
+  expect(restored.performs()).toEqual([])
 })
 
 test("運ぶ物が置き場に入らなければ、アクションバルクを外して数だけにし、それでも入らなければ知らせと数だけにする", () => {

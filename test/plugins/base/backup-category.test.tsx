@@ -1,0 +1,179 @@
+// 設定カテゴリ「バックアップ」: 毎日取るかのスイッチ・置き場（書けないフォルダは断られて出す）・残す数・［今すぐ取る］・一覧と［リストア］（確かめを経て名前で頼む）
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { BACKUP_CATEGORY } from "../../../web/src/plugins/base/backup/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../web/src/store/create"
+import type { BackupList, BackupSettings } from "../../../web/src/store/host-state"
+import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { WindowRoot } from "../../../web/src/ui/WindowRoot"
+
+afterEach(cleanup)
+
+const LIST: BackupList = {
+  daily: "on",
+  keep: 7,
+  dir: "/home/me/.matomezu/backups",
+  defaultDir: "/home/me/.matomezu/backups",
+  restoreFailed: false,
+  entries: [
+    {
+      name: "daily-20261211-000000-v29.db",
+      kind: "daily",
+      at: "2026-12-11T00:00:00Z",
+      size: 30 * 1024 * 1024,
+      newer: false,
+    },
+    {
+      name: "before-form-20261209-000000-v30.db",
+      kind: "before-form",
+      at: "2026-12-09T00:00:00Z",
+      size: 2048,
+      newer: true,
+    },
+  ],
+}
+
+// 設定画面の「バックアップ」を開く。頼んだ物を覚える。reach が偽なら常駐が答えない（利用者の窓でない）
+async function renderBackups({ reach = true, failing = false } = {}) {
+  const asked: { configured: BackupSettings[]; restored: string[]; taken: number } = {
+    configured: [],
+    restored: [],
+    taken: 0,
+  }
+  let list = LIST
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    books: [],
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    backupHost: {
+      list: async () => {
+        if (!reach) throw new Error("no answer")
+        return list
+      },
+      take: async () => {
+        asked.taken++
+        list = { ...list, entries: [{ ...list.entries[0]!, name: "manual-x.db", kind: "manual" }, ...list.entries] }
+        return list
+      },
+      configure: async settings => {
+        asked.configured.push(settings)
+        if (settings.dir === "/nope") return { ok: false, reason: "not-writable" }
+        list = { ...list, daily: settings.daily, keep: settings.keep, dir: settings.dir || list.defaultDir }
+        return { ok: true, backups: list }
+      },
+      restore: async name => {
+        asked.restored.push(name)
+        if (failing) list = { ...list, restoreFailed: true }
+        return { ok: true }
+      },
+    },
+  })
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
+  fireEvent.click(screen.getByRole("tab", { name: "バックアップ" }))
+  await act(async () => {})
+  return { panel: () => screen.getByRole("tabpanel", { name: "バックアップ" }), asked }
+}
+
+test("「バックアップ」は既定の UI マッピングの設定カテゴリの最後に並ぶ", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:settings-categories"]?.at(-1)).toBe(BACKUP_CATEGORY.id)
+})
+
+test("一覧を出し、この版より新しい版のデータには［リストア］を出さない", async () => {
+  const { panel } = await renderBackups()
+  const rows = within(panel()).getAllByRole("row")
+  expect(rows[1]?.textContent).toContain("毎日")
+  expect(rows[1]?.textContent).toContain("30 MB")
+  expect(within(rows[1]!).getByRole("button", { name: "リストア" })).toBeTruthy()
+  expect(rows[2]?.textContent).toContain("データの形が変わる前")
+  expect(rows[2]?.textContent).toContain("新しい版のデータ")
+  expect(within(rows[2]!).queryByRole("button", { name: "リストア" })).toBeNull()
+})
+
+test("［リストア］は確かめのダイアログを経て、一覧の中の名前で頼む。やめれば頼まない", async () => {
+  const { panel, asked } = await renderBackups()
+  const restoreOf = () => within(within(panel()).getAllByRole("row")[1]!).getByRole("button", { name: "リストア" })
+  fireEvent.click(restoreOf())
+  fireEvent.click(screen.getByRole("button", { name: "やめる" }))
+  expect(asked.restored).toEqual([])
+  fireEvent.click(restoreOf())
+  expect(document.body.textContent).toContain("の状態にリストアしますか")
+  expect(document.body.textContent).toContain("AI には知らせを送ります")
+  // 確かめのダイアログの［リストア］（一覧の行のボタンより後ろにある）
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "リストア" }).at(-1)!)
+  })
+  expect(asked.restored).toEqual(["daily-20261211-000000-v29.db"])
+  expect(panel().textContent).toContain("リストアしています")
+})
+
+test("リストアを頼んだあと、常駐が入れ替えられずに立ち直れば、一覧を聞き直してできなかったと出す", async () => {
+  const { panel } = await renderBackups({ failing: true })
+  fireEvent.click(within(within(panel()).getAllByRole("row")[1]!).getByRole("button", { name: "リストア" }))
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "リストア" }).at(-1)!)
+  })
+  expect(panel().textContent).toContain("リストアしています")
+  await act(async () => {
+    await new Promise(r => setTimeout(r, 2100))
+  })
+  expect(within(panel()).getByRole("alert").textContent).toBe("リストアできませんでした")
+})
+
+test("スイッチと残す数は、置き場を既定（空）のまま設定を変えて頼む", async () => {
+  const { panel, asked } = await renderBackups()
+  await act(async () => {
+    fireEvent.click(within(panel()).getByRole("switch", { name: "バックアップを取る" }))
+  })
+  const keep = within(panel()).getByRole("spinbutton", { name: "残す数" })
+  fireEvent.change(keep, { target: { value: "3" } })
+  await act(async () => {
+    fireEvent.blur(keep)
+  })
+  expect(asked.configured).toEqual([
+    { daily: "off", keep: 7, dir: "" },
+    { daily: "off", keep: 3, dir: "" },
+  ])
+})
+
+test("書けない置き場は断られて、その訳を出す。［既定の置き場に］は空で頼む", async () => {
+  const { panel, asked } = await renderBackups()
+  const folder = within(panel()).getByRole("textbox", { name: "置き場" })
+  fireEvent.change(folder, { target: { value: "/nope" } })
+  await act(async () => {
+    fireEvent.keyDown(folder, { key: "Enter" })
+  })
+  expect(within(panel()).getByRole("alert").textContent).toBe("このフォルダには書けません")
+  fireEvent.change(folder, { target: { value: "/elsewhere" } })
+  await act(async () => {
+    fireEvent.blur(folder)
+  })
+  expect((folder as HTMLInputElement).value).toBe("/elsewhere")
+  await act(async () => {
+    fireEvent.click(within(panel()).getByRole("button", { name: "既定の置き場に" }))
+  })
+  expect(asked.configured.map(s => s.dir)).toEqual(["/nope", "/elsewhere", ""])
+  expect((folder as HTMLInputElement).value).toBe("/home/me/.matomezu/backups")
+})
+
+test("［今すぐ取る］で取った物が一覧に入る", async () => {
+  const { panel, asked } = await renderBackups()
+  await act(async () => {
+    fireEvent.click(within(panel()).getByRole("button", { name: "今すぐ取る" }))
+  })
+  expect(asked.taken).toBe(1)
+  expect(within(panel()).getAllByRole("row")[1]?.textContent).toContain("手動")
+})
+
+test("常駐が答えなければ（利用者の窓でなければ）何も出さない", async () => {
+  const { panel } = await renderBackups({ reach: false })
+  expect(within(panel()).queryAllByRole("button")).toEqual([])
+  expect(within(panel()).queryAllByRole("switch")).toEqual([])
+})
