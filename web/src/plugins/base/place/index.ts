@@ -103,3 +103,4 @@ export {
   slideSettled,
   slideTooSmall,
 } from "./slide-scale"
+export { pickLeastTangled, type TangleScore, tangleScore } from "./tangle"

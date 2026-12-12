@@ -6,6 +6,7 @@
 import { writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import type { FullConfig, Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter"
+import { slashed } from "./import-graph"
 
 // stopped-at.md に書く行の数
 const TAIL = 15
@@ -22,7 +23,7 @@ export type Step = Pick<TestStep, "title" | "category" | "duration"> & {
 
 const lineOf = (s: Step, depth: number, root: string) =>
   `${"  ".repeat(depth)}${s.category} ${s.title} ${s.duration}ms${s.error ? " ERR" : ""}` +
-  (s.location ? ` @ ${relative(root, s.location.file)}:${s.location.line}` : "")
+  (s.location ? ` @ ${slashed(relative(root, s.location.file))}:${s.location.line}` : "")
 
 // ステップの木 steps の行（深さで字下げ）を、始まった順に並べ、終わりの max 行を返す。
 // 止まった所（最後に動いていた呼び出し）は終わりの行になる。エラーの無い後片付けは入れない
@@ -56,7 +57,7 @@ export function stoppedStep(steps: readonly Step[], root: string): string | unde
   walk(steps)
   const s = found ?? last
   if (!s) return undefined
-  return `${s.title}${s.location ? ` @ ${relative(root, s.location.file)}:${s.location.line}` : ""}`
+  return `${s.title}${s.location ? ` @ ${slashed(relative(root, s.location.file))}:${s.location.line}` : ""}`
 }
 
 export default class StoppedAt implements Reporter {
@@ -74,7 +75,7 @@ export default class StoppedAt implements Reporter {
     if (result.status === "passed" || result.status === "skipped") return
     const lines = stoppedAt(result.steps, this.root)
     const step = stoppedStep(result.steps, this.root)
-    if (step) this.stopped[`${relative(this.testRoot, test.location.file)}:${test.location.line}`] = step
+    if (step) this.stopped[`${slashed(relative(this.testRoot, test.location.file))}:${test.location.line}`] = step
     const context = result.attachments.find(a => a.name === "error-context" && a.path)?.path
     if (context)
       writeFileSync(join(dirname(context), "stopped-at.md"), `# 止まった所\n\n\`\`\`\n${lines.join("\n")}\n\`\`\`\n`)
