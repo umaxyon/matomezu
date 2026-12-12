@@ -506,7 +506,7 @@ func TestUninstallRemovesTheAnnotationsOnPagesRecordsAndBooks(t *testing.T) {
 }
 
 // 画面で確かめて入れ直すと: 動いている物を同じ場所から来た物に入れ替えるときは有効のまま。新しい物が組めなければ前の物に戻して断る。
-// 読んでから中身が変われば断る。コマンドの入れ直しと、無効の物の入れ直しは無効のまま
+// 読んでから中身が変われば断る。コマンドの入れ直しと、確かめで無効に戻ると見せた物の入れ直しは無効のまま
 func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 	t.Parallel()
 	h, err := NewHub(joinStore(t), testEngine(t))
@@ -526,8 +526,17 @@ func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 		}
 		return *s
 	}
-	if s := stage(pathSource(src)); s.KeepsOn || !s.SameOrigin {
-		t.Fatalf("stage while off = %+v", s)
+	off := stage(pathSource(src))
+	if off.KeepsOn || !off.SameOrigin {
+		t.Fatalf("stage while off = %+v", off)
+	}
+	// 確かめで無効に戻ると見せた物は、そのあと有効にされても、入れると無効に戻る
+	enablePlugins(t, h, `["ex2"]`)
+	if err := h.InstallStaged(off.Staged, "ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); on["ex2"] {
+		t.Fatalf("after installing what was shown to turn off: %v", on)
 	}
 	enablePlugins(t, h, `["ex2"]`)
 	other := copyDir(t, ex2Dir, func(_, text string) string { return text })
@@ -540,7 +549,7 @@ func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 	if !s.KeepsOn || len(s.Moved) != 0 || len(s.Stops) != 0 {
 		t.Fatalf("stage from the same place = %+v", s)
 	}
-	if err := h.InstallStaged(s.Staged, "ex2", true); err != nil {
+	if err := h.InstallStaged(s.Staged, "ex2"); err != nil {
 		t.Fatal(err)
 	}
 	if on := pluginStates(h); !on["ex2"] {
@@ -556,11 +565,11 @@ func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
 	if err := os.WriteFile(index, append([]byte(`throw new Error("the new code ran")`+"\n"), text...), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.InstallStaged(s.Staged, "ex2", true); !errors.Is(err, errStagedChanged) {
+	if err := h.InstallStaged(s.Staged, "ex2"); !errors.Is(err, errStagedChanged) {
 		t.Fatalf("install what changed after reading = %v", err)
 	}
 	s = stage(pathSource(src))
-	if err := h.InstallStaged(s.Staged, "ex2", true); err == nil {
+	if err := h.InstallStaged(s.Staged, "ex2"); err == nil {
 		t.Fatal("installed what cannot be assembled")
 	}
 	if on, failed := pluginStates(h), h.PluginProblems().Failed; !on["ex2"] || len(failed) != 0 {

@@ -50,12 +50,13 @@ func (h *Hub) InstallPlugin(src plugin.Source, downgrade bool) (string, error) {
 	if s.Change == plugin.VersionOlder && !downgrade {
 		return "", fmt.Errorf("%w (%s is installed, this is %s): to install it anyway, add --downgrade", errOlder, s.Installed, s.Version)
 	}
-	return s.ID, h.InstallStaged(s.Staged, s.ID, false)
+	return s.ID, h.installStaged(s.Staged, s.ID, false)
 }
 
 // installPlugin は、開発者プロジェクトのフォルダ src を、インストール元 origin の記録と一緒に入れる。
-// want が空でなければ、src の名乗る id が want でないときに断る（確かめた物だけを入れる）。confirmed は InstallStaged と同じ
-func (h *Hub) installPlugin(src, want string, origin plugin.Origin, confirmed bool) (string, error) {
+// want が空でなければ、src の名乗る id が want でないときに断る（確かめた物だけを入れる）。
+// keepOn（確かめに有効のまま入れ替わると見せた）なら、今も keepsOn のときだけ有効のまま入れ替える
+func (h *Hub) installPlugin(src, want string, origin plugin.Origin, keepOn bool) (string, error) {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
 	root, err := h.installRoot()
@@ -77,7 +78,7 @@ func (h *Hub) installPlugin(src, want string, origin plugin.Origin, confirmed bo
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	add := h.addPlugin
-	if confirmed && h.keepsOn(b.Manifest.ID, origin, prior) {
+	if keepOn && h.keepsOn(b.Manifest.ID, origin, prior) {
 		add = h.replacePluginOn
 	}
 	if err := add(b); err != nil {

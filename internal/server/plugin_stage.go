@@ -42,6 +42,7 @@ type stagedSource struct {
 	id     string // 読んだときに名乗った id
 	origin plugin.Origin
 	mark   string // 読んだときの中身の印（plugin.ProjectMark。入れるまでに変われば断る）
+	keepOn bool   // 確かめに「有効のまま入れ替わる」と見せた（StagedPlugin の KeepsOn）
 }
 
 // StagedPlugin は、読んだ入れる元と、入れたら変わる物（画面の確かめのダイアログに出す）
@@ -167,7 +168,7 @@ func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
 			}
 		}
 	}
-	out.KeepsOn = on && out.SameOrigin
+	out.KeepsOn = on && out.SameOrigin // 入れるときに、keepsOn で確かめ直す
 	if added && !out.KeepsOn {
 		moved, broken, stops, err := h.MovedIfOff([]string{m.ID})
 		if err != nil {
@@ -195,7 +196,7 @@ func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
 	for _, s := range h.staged {
 		last = max(last, s.order)
 	}
-	h.staged[token] = stagedSource{order: last + 1, dir: f.dir, temp: f.temp, id: m.ID, origin: f.origin, mark: mark}
+	h.staged[token] = stagedSource{order: last + 1, dir: f.dir, temp: f.temp, id: m.ID, origin: f.origin, mark: mark, keepOn: out.KeepsOn}
 	for len(h.staged) > maxStaged {
 		oldest := ""
 		for k, s := range h.staged {
@@ -208,10 +209,15 @@ func (h *Hub) stage(f *fetched) (*StagedPlugin, error) {
 	return out, nil
 }
 
-// InstallStaged は、印 token の入れる元を入れる。名乗る id が確かめた id と違うか、読んでから中身が変わっていれば断る。
-// confirmed（利用者が画面の確かめで、有効のまま入れ替わる事を見て入れた）なら、動いている物を同じ所から来た物に入れ替えるときは有効のまま入れ替え、
-// 新しい物が組めなければ前の物に戻して断る。ほかは無効に戻して足す。入れても断られても、印は捨てる（入れ直すときは読み直す）
-func (h *Hub) InstallStaged(token, id string, confirmed bool) error {
+// InstallStaged は、画面の口: 利用者が確かめた印 token の入れる元を入れる（installStaged。確かめに有効のまま入れ替わると見せた物は、そうする）
+func (h *Hub) InstallStaged(token, id string) error {
+	return h.installStaged(token, id, true)
+}
+
+// installStaged は、印 token の入れる元を入れる。名乗る id が確かめた id と違うか、読んでから中身が変わっていれば断る。
+// shown（利用者が画面の確かめを見て入れた）で、確かめに有効のまま入れ替わると見せていて、今も動いている物を同じ所から来た物に入れ替えるなら、有効のまま入れ替え、
+// 新しい物が組めなければ前の物に戻して断る（見せていない物は有効のままにしない）。ほかは無効に戻して足す。入れても断られても、印は捨てる（入れ直すときは読み直す）
+func (h *Hub) installStaged(token, id string, shown bool) error {
 	h.installMu.Lock()
 	s, ok := h.staged[token]
 	h.installMu.Unlock()
@@ -225,7 +231,7 @@ func (h *Hub) InstallStaged(token, id string, confirmed bool) error {
 	if mark, err := plugin.ProjectMark(s.dir); err != nil || mark != s.mark {
 		return fmt.Errorf("%w: its files changed", errStagedChanged)
 	}
-	_, err := h.installPlugin(s.dir, id, s.origin, confirmed)
+	_, err := h.installPlugin(s.dir, id, s.origin, shown && s.keepOn)
 	return err
 }
 
