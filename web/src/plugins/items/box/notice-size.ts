@@ -10,6 +10,7 @@ import {
   NOT_TRUNCATED,
   type PartRect,
   type RichLine,
+  type ShownLines,
   TEXT_LOOK,
   type Truncated,
   wrapRich,
@@ -91,6 +92,12 @@ export function noticeTruncated(c: NoticeContent, size: Size): Truncated {
   const laid = noticeLayout(c, size.w)
   if (c.caption === "" || !captionTruncated(c.caption, laid.captionW)) return NOT_TRUNCATED
   return { parts: ["caption"], w: L.band + 2 * L.padX + markSpace(c) + captionFullWidth(c.caption) }
+}
+
+// 大きさ size で描いた本文の行（題は 1 行で折り返さない）
+export function noticeShownLines(c: NoticeContent, size: Size): ShownLines[] {
+  const { body } = noticeLayout(c, size.w)
+  return body.length === 0 ? [] : [{ part: "body", lines: body }]
 }
 
 // 大きさ size で描いた字の在る所（形の左上から。AI に見せる重なりが見る）

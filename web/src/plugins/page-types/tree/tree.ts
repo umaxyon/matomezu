@@ -4,7 +4,7 @@
 
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
-import { treeAiColors, treeAiTruncated } from "./ai"
+import { treeAiBrokenWords, treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
 import { treeFits } from "./fit"
@@ -34,6 +34,7 @@ export const TREE_PRESENTATION = kit.definePresentation({
   printSheets: treePrintSheets, // 印刷区画は、木を並べて節が入るだけ
   search: TREE_SEARCH, // 節の文字を探して替える（search.ts）
   aiTruncated: treeAiTruncated, // AI には、キャプションが … で切れた節と、節と線の描いた色を見せる（ai.ts）
+  aiBrokenWords: treeAiBrokenWords, // 語の途中で折り返した節のキャプションと根の本文も
   aiColors: treeAiColors,
 })
 
