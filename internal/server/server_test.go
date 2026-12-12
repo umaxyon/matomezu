@@ -385,7 +385,11 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 			t.Fatalf("link %s = %s", dir, got)
 		}
 	}
-	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/a/ui.js?v=4","css":"api/plugins/a/ui.css?v=4"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/b/ui.js?v=4"}]`
+	origin := func(dir string) string {
+		b, _ := json.Marshal(dir)
+		return `"origin":{"kind":"path","path":` + string(b) + `}`
+	}
+	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/a/ui.js?v=4","css":"api/plugins/a/ui.css?v=4",` + origin(a) + `},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/b/ui.js?v=4",` + origin(b) + `}]`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.Contains(body, want) {
 		t.Fatalf("data = %d %s", code, body)
 	}

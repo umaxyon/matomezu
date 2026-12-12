@@ -12,6 +12,7 @@
 
 import { useId, useState } from "react"
 import { BROKEN } from "../../../core/folders"
+import type { InstallOrigin } from "../../../store/host-state"
 import { sectionsOwnedBy } from "../../../ui/arrangement"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
@@ -34,6 +35,8 @@ import {
   hostLines,
   type Installing,
   type Moving,
+  originTag,
+  originText,
   problemsOf,
   rowProblemsOf,
   type Uninstalling,
@@ -53,6 +56,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const versions = useMatomezuState(s => s.hostPlugins?.versions)
   // 追加プラグインの名前と概要（matomezu.json から。常駐がまだ知らせていなければ id だけ）
   const names = useMatomezuState(s => s.hostPlugins?.names)
+  const origins = useMatomezuState(s => s.hostPlugins?.origins)
   // プラグイン id の行に出す id と版（版を常駐がまだ知らせていなければ id だけ）
   const versionOf = (id: string, version: string | undefined) =>
     version === undefined ? id : t("{id} v{version}", { id, version })
@@ -217,6 +221,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
             <label htmlFor={`${rowId}-${i}`}>
               {names?.[p.id] ? <strong>{names[p.id]?.title} </strong> : null}
               <small>{versionOf(p.id, versions?.[p.id])}</small>
+              <OriginTag origin={origins?.[p.id]} />
               {names?.[p.id]?.description ? (
                 <>
                   <br />
@@ -274,6 +279,12 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
               version: plugin.version,
               ...(plugin.description ? { description: plugin.description } : {}),
               ...(plugin.installed !== undefined ? { installed: plugin.installed } : {}),
+              change: plugin.change,
+              origin: plugin.origin,
+              ...(plugin.installedOrigin ? { installedOrigin: plugin.installedOrigin } : {}),
+              sameOrigin: plugin.sameOrigin,
+              keepsOn: plugin.keepsOn,
+              unmet: plugin.unmet,
               stops: plugin.stops.map(labelOf),
               moving: movingOf(plugin.moved),
             })
@@ -317,5 +328,38 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         onCloseWait={() => setWaiting(null)}
       />
     </Section>
+  )
+}
+
+// 追加プラグインの行の、インストール元の札と (?)。(?) を押すと、どこから入れたかの文を札の下に出す（もう一度押すと閉じる）
+function OriginTag({ origin }: { origin: InstallOrigin | undefined }) {
+  const t = useMessages(kit)
+  const [open, setOpen] = useState(false)
+  if (!origin) return null
+  return (
+    <>
+      {" "}
+      <span className={styles.originTag} data-origin={origin.kind}>
+        {originTag(origin, t)}
+      </span>
+      <button
+        type="button"
+        className={styles.originHelp}
+        aria-expanded={open}
+        aria-label={t("Where it was installed from")}
+        onClick={e => {
+          e.preventDefault() // 行の label の中なので、スイッチを切り替えない
+          setOpen(!open)
+        }}
+      >
+        (?)
+      </button>
+      {open ? (
+        <>
+          <br />
+          <small>{t("Installed from {origin}", { origin: originText(origin, t) })}</small>
+        </>
+      ) : null}
+    </>
   )
 }

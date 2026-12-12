@@ -1,4 +1,4 @@
-// 追加プラグインをインストールするダイアログの 1 段目: 入れる元（このマシンの場所のパス・落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
+// 追加プラグインをインストールするダイアログの 1 段目: インストール元（欄に打った、このマシンの場所・npm の名前・URL。落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
 // 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す（場所が無い・大きすぎる・ほかは「理由は AI に聞いてください」）
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"
@@ -96,12 +96,12 @@ export function InstallSourceDialog({
     }
   }
   const readPath = () => {
-    if (path.trim() !== "" && !busy) void read({ path })
+    if (path.trim() !== "" && !busy) void read({ text: path })
   }
   return (
     <ModalForm title={t("Install an added plugin")} cancel={t("Cancel")} onCancel={onCancel} width={560}>
       <label className={styles.label} htmlFor={pathId}>
-        {t("A place on this machine")}
+        {t("A place on this machine, an npm name or a URL")}
       </label>
       <div className={styles.pathRow}>
         <TextField
@@ -117,7 +117,11 @@ export function InstallSourceDialog({
           {t("Read")}
         </ActionButton>
       </div>
-      <Note>{t("The plugin's folder (the one with matomezu.json), its matomezu.json, or a zip")}</Note>
+      <Note>
+        {t(
+          "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL",
+        )}
+      </Note>
       <span className={styles.label}>{t("Or send it from the browser")}</span>
       <DropZone busy={busy} onZip={zip => void read({ zip })} onNotDropped={() => setRefused("not-dropped")} />
       <Note>{t("Files starting with . and node_modules are not sent")}</Note>

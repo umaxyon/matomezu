@@ -82,7 +82,23 @@ export const MOVED_IF_OFF_ANSWER = z.union([
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
 
-// POST api/screen-plugins/stage-path・stage-zip の答え（読めたら名乗りと、入れると無効に戻るので移る物・止まる物）
+// 足りない依存先 1 つ（常駐の plugin.Unmet）
+const UNMET = z.object({
+  kind: z.enum(["missing", "off", "version", "cycle"]),
+  dependency: z.string().optional(),
+  range: z.string().optional(),
+  version: z.string().optional(),
+})
+
+// インストール元（常駐の plugin.Origin）
+const INSTALL_ORIGIN = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("path"), path: z.string() }),
+  z.object({ kind: z.literal("npm"), registry: z.string(), name: z.string() }),
+  z.object({ kind: z.literal("url"), url: z.string() }),
+  z.object({ kind: z.literal("upload") }),
+])
+
+// POST api/screen-plugins/stage-source・stage-zip の答え（読めたら名乗り・版の比べ・インストール元と、入れると無効に戻るので移る物・止まる物）
 export const STAGE_ANSWER = z.union([
   z.object({
     ok: z.literal(true),
@@ -93,6 +109,12 @@ export const STAGE_ANSWER = z.union([
       version: z.string(),
       description: z.string().optional(),
       installed: z.string().optional(),
+      change: z.enum(["first", "newer", "same", "older"]),
+      origin: INSTALL_ORIGIN,
+      installedOrigin: INSTALL_ORIGIN.optional(),
+      sameOrigin: z.boolean(),
+      keepsOn: z.boolean(),
+      unmet: z.array(UNMET),
       moved: MOVED_UNITS,
       stops: z.array(z.string()),
       broken: z.boolean(),
@@ -291,6 +313,7 @@ export const DataSchema = z.object({
         ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
+        origin: INSTALL_ORIGIN.optional(), // インストール元（保管庫フォルダに入れた物で、記録のある物だけ。古い常駐は送らない）
       }),
     )
     .optional(),
@@ -306,19 +329,7 @@ export const DataSchema = z.object({
       owners: z.record(z.string(), z.array(z.string())),
       warned: z.array(z.string()),
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
-      unmet: z
-        .record(
-          z.string(),
-          z.array(
-            z.object({
-              kind: z.enum(["missing", "off", "version", "cycle"]),
-              dependency: z.string().optional(),
-              range: z.string().optional(),
-              version: z.string().optional(),
-            }),
-          ),
-        )
-        .optional(),
+      unmet: z.record(z.string(), z.array(UNMET)).optional(),
       failed: z.record(z.string(), z.string()).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
