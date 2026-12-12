@@ -18,6 +18,7 @@ var modules = Modules{
 		"matomezu/ui":       {"AddArtDialog", "artIcon", "artUiOf", "artView", "usePerform", "usePageById", "useItem", "definePluginUi", "defineWidget", "Dialog", "useCommand", "useMessages", "useUserSetting", "TextField"},
 		"react":             {"useState"},
 		"react/jsx-runtime": {"Fragment", "jsx", "jsxs"},
+		"react-dom":         {"createPortal"},
 	},
 }
 
@@ -102,8 +103,8 @@ func TestAcceptsImportsTheBorrowedModulesHave(t *testing.T) {
 		"matomezu.json": manifest,
 		"index.ts": "import type { Nothing } from \"matomezu\"\nimport { type Other } from \"matomezu\"\n" +
 			"export { definePlugin } from \"matomezu\"\nconst n: Nothing | Other | undefined = undefined\nexport default { id: \"x\", n }\n",
-		"ui.tsx": "import React from \"react\"\nimport * as ui from \"matomezu/ui\"\nimport { Unknown } from \"matomezu/ui\"\n" +
-			"const u: Unknown | undefined = undefined\nexport default { r: React.useState, d: ui.defineWidget, u }\n",
+		"ui.tsx": "import React from \"react\"\nimport { createPortal } from \"react-dom\"\nimport * as ui from \"matomezu/ui\"\nimport { Unknown } from \"matomezu/ui\"\n" +
+			"const u: Unknown | undefined = undefined\nexport default { r: React.useState, p: createPortal, d: ui.defineWidget, u }\n",
 	})
 	if _, err := Build(dir, modules); err != nil {
 		t.Fatal(err)
