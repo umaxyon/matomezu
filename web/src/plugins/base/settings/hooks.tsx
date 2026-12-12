@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react"
 import { NO_NAME } from "../../../core/entry-titles"
 import type { IfUninstalled } from "../../../core/library-settle"
 import { type Settings, userSetting } from "../../../core/settings"
-import type { Uninstalled } from "../../../store/host-state"
+import type { InstalledStaged, PluginSource, Staged, Uninstalled } from "../../../store/host-state"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useCatalog, useInstance, useMatomezuState } from "../../../ui/store-context"
@@ -89,4 +89,18 @@ export function useIfUninstalled(): (id: string) => Promise<IfUninstalled> {
 // インストールした追加プラグイン id のアンインストールをホストに頼む（ホストが無いか、頼めなければ投げる）
 export function useUninstallPlugin(): (id: string) => Promise<Uninstalled> {
   return useInstance().uninstallPlugin
+}
+
+// 追加プラグインのインストールをホストに頼む口: 入れる元を読む・確かめた物を入れる・取りやめる（ホストが無いか、頼めなければ投げる）
+export function useInstallPlugin(): {
+  stagePlugin(source: PluginSource): Promise<Staged>
+  installStaged(staged: string, id: string): Promise<InstalledStaged>
+  unstagePlugin(staged: string): Promise<void>
+} {
+  const instance = useInstance()
+  return {
+    stagePlugin: instance.stagePlugin,
+    installStaged: instance.installStaged,
+    unstagePlugin: instance.unstagePlugin,
+  }
 }

@@ -16,7 +16,7 @@ func TestScaffoldedPluginIsAddedAndPerforms(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, h := newServerOn(t, Options{}, joinStore(t))
-	if _, err := h.LinkPlugin(dir); err != nil {
+	if _, err := h.addFromDir(dir); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := h.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["@someone/hello"]}}`), nil)); err != nil || !out.OK {
