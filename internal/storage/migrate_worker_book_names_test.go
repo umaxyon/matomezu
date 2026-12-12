@@ -8,6 +8,7 @@ import (
 // ワーカーブックの名前は写し元の今の名前（チケットの番号・ワークルームの名前）にし、チケットのブックの中のページ（バインダの中も）の名前の頭の番号を外す。
 // 外すと空になる名前・すぐ後ろが数字の名前・ワークルームのブックのページ・バックヤードの外のブックは変えない
 func TestWorkerBookNamesAreFixed(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 42,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:project', '[]'), (3, '@matomezu/taskboard:ticket', '[]'), (4, '@matomezu/base:workroom', '[]')`,
@@ -31,7 +32,7 @@ func TestWorkerBookNamesAreFixed(t *testing.T) {
 			('p5', '{"id":"p5","title":"sub10 のメモ"}', 1, 'x'),
 			('p6', '{"id":"p6","title":"X-0007 外"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT json_extract(body, '$.title') || ' v' || version FROM folders WHERE id = 'bt'`:  "X-0007 v2",
 		`SELECT json_extract(body, '$.title') || ' v' || version FROM folders WHERE id = 'bw'`:  "sub10 v2",

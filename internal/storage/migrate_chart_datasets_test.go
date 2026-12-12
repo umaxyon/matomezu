@@ -37,8 +37,9 @@ func chartsTestDB(t *testing.T, home string, extra ...string) string {
 // データセットのフォルダが無ければ、書庫ホームの先頭のシステムフォルダの印の順の所に作り、チャートごとに 1 枚のデータセットを足す。
 // 名前はキャプション（空ならデータセット）で、重なれば番号を付ける。チャートは表を外して props.dataset で指す（並び・箱の子・slide のどれも）
 func TestChartsMoveToDatasets(t *testing.T) {
+	sqliteOnly(t)
 	path := chartsTestDB(t, `[{"kind":"folder","id":"docs"},{"kind":"folder","id":"imgs"},{"kind":"page","id":"p1"}]`)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var homeBody string
 	if err := db.QueryRow(`SELECT body FROM folders WHERE id = ?`, HomeID).Scan(&homeBody); err != nil {
 		t.Fatal(err)
@@ -125,12 +126,13 @@ func TestChartsMoveToDatasets(t *testing.T) {
 
 // データセットのフォルダが在れば、その末尾に足し、中の名前と重ならない名前にする
 func TestChartsMoveIntoExistingDatasets(t *testing.T) {
+	sqliteOnly(t)
 	path := chartsTestDB(t, `[{"kind":"folder","id":"docs"},{"kind":"folder","id":"ds"},{"kind":"folder","id":"imgs"},{"kind":"page","id":"p1"}]`,
 		`INSERT INTO folders (id, body, version, updated_at) VALUES ('ds', '{"folderRole":"folder","id":"ds","systemFolder":"`+datasetsMark+`","lineup":[{"kind":"page","id":"d0"}]}', 1, 'x')`,
 		`INSERT INTO pages (id, body, version, updated_at) VALUES ('d0', '{"kind":"page","id":"d0","type":"`+datasetType+`","title":"売上"}', 1, 'x')`,
 		`INSERT INTO entries (id, folder) VALUES ('ds', '`+HomeID+`'), ('d0', 'ds')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var body string
 	var version int
 	if err := db.QueryRow(`SELECT body, version FROM folders WHERE id = 'ds'`).Scan(&body, &version); err != nil {

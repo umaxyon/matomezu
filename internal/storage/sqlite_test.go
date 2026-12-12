@@ -11,16 +11,6 @@ import (
 	"time"
 )
 
-func open(t *testing.T, path string) Storage {
-	t.Helper()
-	s, err := OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	return s
-}
-
 // ページかフォルダ 1 つの書き込み
 func row(id string, base int64, body string) RowWrite {
 	return RowWrite{ID: id, Body: json.RawMessage(body), Base: base}
@@ -125,6 +115,7 @@ func TestSettingsPerUser(t *testing.T) {
 }
 
 func TestReopenKeepsDataAndRefusesNewerForm(t *testing.T) {
+	sqliteOnly(t)
 	batch := Batch{
 		Pages:   []RowWrite{row("p1", 0, `{"id":"p1"}`)},
 		Folders: []RowWrite{row("b1", 0, `{"id":"b1"}`)},
@@ -138,7 +129,7 @@ func TestReopenKeepsDataAndRefusesNewerForm(t *testing.T) {
 	if err := s.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	s.(*sqliteStorage).db.Exec(`PRAGMA user_version = 99`)
+	s.(*sqlStorage).db.Exec(`PRAGMA user_version = 99`)
 	s.Close()
 	if _, err := OpenSQLite(path); err == nil {
 		t.Fatal("opening data of a newer form succeeded")
@@ -309,6 +300,7 @@ func TestAnnotationsPerRecord(t *testing.T) {
 
 // ゴミ箱に入れた時刻の列（trashed_at）を持っていた置き場所は、そのブックを、その時刻でゴミ箱の並びに入れる
 func TestTrashedAtMovesIntoTheTrash(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -356,6 +348,7 @@ func folderBody(t *testing.T, s Storage, id string) string {
 
 // 1 冊だけのタイプのブック（id は master）が残っていた置き場所は、その行を消し、ほかのブックは残す
 func TestMasterBookIsRemoved(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -388,6 +381,7 @@ func TestMasterBookIsRemoved(t *testing.T) {
 
 // プロジェクトの項目は外す: ブックと郵便の project、参加者の projects、参加の要求の郵便の props の projects（ほかの項目と、無かった物は変えない）
 func TestProjectFieldsAreRemoved(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -464,6 +458,7 @@ func TestApplyWritesAllOrNothingOnAConflict(t *testing.T) {
 
 // SQL の失敗（ここではレコードの書き込みが断られる）の途中でも、前に書いた物は巻き戻る。1 つのまとまりは、書く順にページ → フォルダ → エントリ → … → 設定 → … → レコード
 func TestApplyRollsBackWhenALaterWriteFails(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	s := open(t, path)
 	db, err := sql.Open("sqlite", path)
@@ -501,6 +496,7 @@ func TestApplyRollsBackWhenALaterWriteFails(t *testing.T) {
 
 // 20 字より長いワークルームの名前は 20 字に切り詰め、短い名前と、名前の無い参加者・郵便、参加の頼み以外の郵便は変えない
 func TestLongWorkroomNamesAreShortened(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -628,6 +624,7 @@ func roomNames(t *testing.T, s Storage) map[string]string {
 
 // 参加者の表は、ワークルーム・参加者のレコードになる: 受け入れ済みはワークルーム（id は元の参加者の id）と、そこに入る参加者、要求中はワークルームを持たず希望の名前に移す。表は無くなる
 func TestParticipantTableBecomesRecords(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -665,13 +662,14 @@ func TestParticipantTableBecomesRecords(t *testing.T) {
 	if len(people) != 3 {
 		t.Fatalf("participants = %v", people)
 	}
-	if _, err := s.(*sqliteStorage).db.Exec(`SELECT 1 FROM participants`); err == nil {
+	if _, err := s.(*sqlStorage).db.Exec(`SELECT 1 FROM participants`); err == nil {
 		t.Fatal("the participants table is still there")
 	}
 }
 
 // 利用者の設定「段落の中の改行」は、設定の項目の id が markdown の物から base の物に替わる: 保存した値を付け替え、ほかの設定と、まだ選んでいない利用者の設定は変えない
 func TestSoftBreakSettingMovesToBase(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -740,6 +738,7 @@ func beforeMailMigration(t *testing.T, path string, qs ...string) {
 // 読むのは利用者 me の行だけ。id の無い郵便・オブジェクトでない物は飛ばし（番号は空ける）、同じ id は先の物を残す。
 // 番号の表の区切り mail は、いちばん大きい order の次。郵便箱の表は無くなり、表の形の版は 1 つ進む
 func TestMailboxBecomesRecords(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMailMigration(t, path,
 		`INSERT INTO mailbox (user, body, updated_at) VALUES ('me', '[
@@ -775,18 +774,18 @@ func TestMailboxBecomesRecords(t *testing.T) {
 		}
 	}
 	var at string
-	if err := s.(*sqliteStorage).db.QueryRow(`SELECT updated_at FROM records WHERE id = 'm1'`).Scan(&at); err != nil || at != "stamp" {
+	if err := s.(*sqlStorage).db.QueryRow(`SELECT updated_at FROM records WHERE id = 'm1'`).Scan(&at); err != nil || at != "stamp" {
 		t.Fatalf("updated_at = %q, %v", at, err)
 	}
 	counters, err := s.Counters()
 	if err != nil || len(counters) != 1 || counters[0] != (Counter{Subject: mailSubject, Scope: "mail", Next: 7}) {
 		t.Fatalf("counters = %+v, %v", counters, err)
 	}
-	if _, err := s.(*sqliteStorage).db.Exec(`SELECT 1 FROM mailbox`); err == nil {
+	if _, err := s.(*sqlStorage).db.Exec(`SELECT 1 FROM mailbox`); err == nil {
 		t.Fatal("the mailbox table is still there")
 	}
 	var version int
-	if err := s.(*sqliteStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
+	if err := s.(*sqlStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
 		t.Fatalf("user_version = %d, %v; want %d", version, err, len(migrations))
 	}
 }
@@ -817,6 +816,7 @@ const ticketsMigration = 18
 // 閉じる者のいない AI 編集チケット（key があり、失敗にも消えたことにもしておらず、同じ id の郵便のレコードが無い物）は閉じる（AI には渡さない）。
 // 郵便が残っている物・失敗にした物・消えたと記した物は残る。そのあとの移し替え（全部で 1 つの並びにする）で、key の無い物は捨てられ、残った物は置いてあったブックの id を持つ
 func TestTicketsOfGoneMailAreClosed(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -857,13 +857,14 @@ func TestTicketsOfGoneMailAreClosed(t *testing.T) {
 		t.Fatalf("tickets = %v", keys)
 	}
 	var version int
-	if err := s.(*sqliteStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
+	if err := s.(*sqlStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
 		t.Fatalf("user_version = %d, %v; want %d", version, err, len(migrations))
 	}
 }
 
 // ブックごとのアノテーションの並びは、結び付く物の最後のあるページへ振り分ける。そのページに無い物の id は外し、どのページにも当たらない物は捨てる
 func TestAnnotationsMoveToTheirPages(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -906,6 +907,7 @@ func TestAnnotationsMoveToTheirPages(t *testing.T) {
 
 // 変更提案郵便の、当たる物の送った時の値は、物のある所（ページ。どのページにも無い物はブック）ごとの表に直す
 func TestProposalSnapshotsMoveToTheirPlaces(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -949,6 +951,7 @@ func TestProposalSnapshotsMoveToTheirPlaces(t *testing.T) {
 // 分けられないブック（本文が JSON でない・本文の id が行の id と違う）は、本文そのままのフォルダの 1 行として残る。
 // 先のブックがもう使っている id のページと、ブックの id と同じ id のページは分けず、そのフォルダの並びに中身ごと残る
 func TestBooksBecomePagesAndFolders(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -1009,7 +1012,7 @@ func TestBooksBecomePagesAndFolders(t *testing.T) {
 		t.Fatalf("touched = %v", touched)
 	}
 	var n int
-	if err := s.(*sqliteStorage).db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'books'`).Scan(&n); err != nil || n != 0 {
+	if err := s.(*sqlStorage).db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'books'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("the books table is still there (%d, %v)", n, err)
 	}
 }
@@ -1020,6 +1023,7 @@ const ticketsListMigration = 24
 // ブックごとの AI 編集チケットの並びは、全部で 1 つの並びになる。key で見分ける物だけが、置いてあったブックの id を持って残り（変えた時点の古い順）、
 // AI のアクションごとの物（act）は捨てる。読めない行は捨てる。書き直すと置き換わり、空の並びにすると消える
 func TestTicketsBecomeOneList(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -1076,6 +1080,7 @@ func TestTicketsBecomeOneList(t *testing.T) {
 
 // 見られる前に消えた分をブックごとに束ねた AI 編集チケットは、その分を捨てる（まだ見られていない物が残れば、それだけを残す）。ほかの物は並びの順のまま
 func TestLostBundledByBookIsDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	first := open(t, path)
 	// 捨てる足し方（表の形の版 31）の前の形に戻して、古い形の AI 編集チケットを置く
@@ -1090,11 +1095,11 @@ func TestLostBundledByBookIsDropped(t *testing.T) {
 		`DROP TABLE resident_records`,
 		fmt.Sprintf(`PRAGMA user_version = %d`, 31),
 	} {
-		if _, err := first.(*sqliteStorage).db.Exec(q); err != nil {
+		if _, err := first.(*sqlStorage).db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	first.(*sqliteStorage).db.Close()
+	first.(*sqlStorage).db.Close()
 	got, err := open(t, path).AIEditTickets()
 	if err != nil {
 		t.Fatal(err)

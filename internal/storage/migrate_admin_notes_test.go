@@ -9,6 +9,7 @@ import (
 // 管理者の印が在れば管理者のブックを作り、プロジェクトごとに、プロジェクト情報のブックの先頭にプロジェクトの管理者ノートを足す（ブックが無ければ作る）。
 // 在るノートのページは足さず、バックヤードの行が無ければ作る
 func TestAdminNotesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	info := "library-backyard-" + projectInfoYard
 	beforeMigration(t, path, 68,
@@ -25,7 +26,7 @@ func TestAdminNotesAreAdded(t *testing.T) {
 			('n2', '{"kind":"page","id":"n2","type":"@matomezu/workroom-note:workroom-note","title":"管理者ノート","which":"project-admin"}', 1, 'x')`,
 		`INSERT INTO entries (id, folder) VALUES ('b1', '`+info+`'), ('b2', '`+info+`'), ('r1', 'b1'), ('n2', 'b2')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	folder := func(id string) (title string, lineup []json.RawMessage, version int) {
 		var body string
 		if err := db.QueryRow(`SELECT body, version FROM folders WHERE id = ?`, id).Scan(&body, &version); err != nil {
@@ -95,9 +96,10 @@ func TestAdminNotesAreAdded(t *testing.T) {
 
 // 管理者の印もプロジェクトも無ければ、何も足さない
 func TestAdminNotesNeedTheMark(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 68)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM folders WHERE id LIKE 'library-backyard-%'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("backyards = %d (%v)", n, err)

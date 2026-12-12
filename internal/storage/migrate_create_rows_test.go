@@ -7,6 +7,7 @@ import (
 
 // 起票の行を持たないチケットにだけ、createdAt・createdBy から起票の行を足す。持つ物・書いた者の無い物は足さない
 func TestCreateRowsAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 64,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket-history', '[]')`,
@@ -18,7 +19,7 @@ func TestCreateRowsAreAdded(t *testing.T) {
 			('@matomezu/taskboard:ticket', 't2', '{"id":"t2","createdAt":"2026-11-02T00:00:00.000Z","createdBy":{"kind":"user"}}', 1, 'x'),
 			('@matomezu/taskboard:ticket', 't3', '{"id":"t3"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var n int
 	if err := db.QueryRow(`SELECT count(*) FROM rec_2`).Scan(&n); err != nil || n != 2 {
 		t.Fatalf("rows = %d %v", n, err)
