@@ -178,19 +178,30 @@ func build(dir, entry string, format api.Format, borrow map[string][]string) (ma
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("plugin %s: no %s", dir, entry)
 	}
-	r := api.Build(api.BuildOptions{
+	o := buildOptions(dir, path, format)
+	o.Platform = api.PlatformNeutral
+	o.Plugins = []api.Plugin{borrowing(borrow)}
+	return run(dir, o)
+}
+
+// buildOptions は、変換（Build）と配る形にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins は呼ぶ側が決める
+func buildOptions(dir, path string, format api.Format) api.BuildOptions {
+	return api.BuildOptions{
 		EntryPoints:   []string{path},
 		Bundle:        true,
 		Format:        format,
-		Platform:      api.PlatformNeutral,
 		Target:        api.ES2020,
 		JSX:           api.JSXAutomatic,
 		Outdir:        "out", // 書き出さない（Write が false）。CSS を別のファイルに分けるのに要る
 		Write:         false,
 		LogLevel:      api.LogLevelSilent,
-		Plugins:       []api.Plugin{borrowing(borrow)},
 		AbsWorkingDir: dir,
-	})
+	}
+}
+
+// run は esbuild を流し、出したファイルを拡張子ごとに返す
+func run(dir string, o api.BuildOptions) (map[string][]byte, error) {
+	r := api.Build(o)
 	if len(r.Errors) > 0 {
 		for i, m := range r.Errors {
 			if g := noExport.FindStringSubmatch(m.Text); g != nil {
