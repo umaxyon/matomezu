@@ -276,3 +276,10 @@ input.pasteTarget {
   margin: 0;
   color: var(--skin-warn);
 }
+/* チャートの編集の題の行の、外枠の入り切り（名前とスイッチ） */
+.border {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}

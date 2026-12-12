@@ -26,6 +26,12 @@
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }
+/* 外枠を描かない: 線は透明にして幅を残す（大きさと中の並びは変えない） */
+.frame[data-border="none"] {
+  border-color: transparent;
+  background: none;
+  filter: none;
+}
 /* 表の無い間: 点線の枠 */
 .frame[data-empty] {
   border-style: dashed;

@@ -13,6 +13,7 @@ export const DATA_MESSAGES = defineMessages({
   "Choose another dataset…": { en: "Choose another dataset…", ja: "別のデータセットを選ぶ…" },
   "Point to dataset": { en: "Point to dataset", ja: "データセットを指す" },
   "Edit chart": { en: "Edit chart", ja: "チャートの編集" },
+  Border: { en: "Border", ja: "枠線" },
   "Add column": { en: "Add column", ja: "列を足す" },
   "Add row": { en: "Add row", ja: "行を足す" },
   "Remove column": { en: "Remove column", ja: "列を消す" },
