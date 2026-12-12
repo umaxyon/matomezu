@@ -12,6 +12,7 @@ import {
   NO_PROPS,
   NOTHING_OPENED,
   OTHER_HOST,
+  OTHER_VERSION,
   type Point,
   type Rect,
   SENT_TO_HOST,
@@ -253,6 +254,10 @@ export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
     const data = a.clipboard.read(CLIP_KIND)
     if (data === OTHER_HOST) {
       a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
+      return
+    }
+    if (data === OTHER_VERSION) {
+      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
       return
     }
     const clip = data === NO_CLIP_EVENT ? windowClipOf(ctx) : slideClipOfData(ctx.catalog, data)

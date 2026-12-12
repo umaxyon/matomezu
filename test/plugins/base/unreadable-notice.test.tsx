@@ -84,6 +84,26 @@ test("データの形を移し替えただけなら、その文と、プラグ�
   expect(screen.queryByText("データの形を、新しいバージョンに移し替えました")).toBeNull()
 })
 
+test("移し替えたプラグインの行は、多い順に 3 行まで、残りはほかの数", () => {
+  open({
+    moved: [],
+    returned: 0,
+    migrated: [
+      { plugin: "@ex/a", pages: 1 },
+      { plugin: "@ex/b", pages: 4 },
+      { plugin: "@ex/c", records: 3 },
+      { plugin: "@ex/d", pages: 2 },
+      { plugin: "@ex/e", pages: 1, records: 1 },
+    ],
+  })
+  const text = document.body.textContent ?? ""
+  expect(text).toContain("@ex/b　4 件")
+  expect(text).toContain("@ex/c　3 件")
+  expect(text).not.toContain("@ex/a")
+  expect(text.indexOf("@ex/b")).toBeLessThan(text.indexOf("@ex/c"))
+  expect(screen.getByText("ほか 3 件")).toBeTruthy()
+})
+
 test("移った物と移し替えが混ざれば、移った物の知らせの下に、移し替えの文とプラグインごとの数を添える", () => {
   open({ moved: [{ code: "W028", count: 1 }], returned: 0, migrated: [{ plugin: "@ex/memo", pages: 1 }] })
   expect(screen.getByText("読めない物が 1 件移りました")).toBeTruthy()

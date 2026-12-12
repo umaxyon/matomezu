@@ -8,10 +8,12 @@ import {
   type ClipboardUse,
   type ClipTransfer,
   clipboardOn,
+  clipVersionsOf,
   NO_CLIPBOARD,
   OUTSIDE_EVENT,
   type WindowClip,
 } from "../core/clipboard"
+import type { CoreCatalog } from "../core/core-catalog"
 import type { StoreOptions } from "./options"
 import type { StoreCatalog } from "./plugin"
 
@@ -26,11 +28,12 @@ interface Waiting {
 
 export function createClipboardWait(deps: {
   storeCatalog: () => StoreCatalog
+  coreCatalog: () => CoreCatalog // 写しに包む定義の版を読む
   runCommand: (stage: string, id: CommandId, ...args: unknown[]) => boolean // コマンドを行う（イベントの中でも呼ぶ）
   setWindowClip: (clip: WindowClip) => void // matomezuクリップ置き場に置く
   options: Pick<StoreOptions, "requestCopyEvent" | "clipboardEventWaitMs">
 }) {
-  const { storeCatalog, runCommand, setWindowClip, options } = deps
+  const { storeCatalog, coreCatalog, runCommand, setWindowClip, options } = deps
   // クリップボードを使うコマンドの、続くブラウザのクリップボードのイベントを待っている物（キーを押した時か、メニューから copy を起こしてもらう時に置く）。
   // イベントを待つのは、ホストクライアントが言う長さ（clipboardEventWaitMs。無ければ次のタイマーまで）。来なければ、そこでイベントの外で行う（matomezuクリップ置き場を使う）。
   // 行う時に待ちを空にするので、イベントが遅れて来ても 2 度は行わない。
@@ -71,6 +74,7 @@ export function createClipboardWait(deps: {
     if (use === undefined) return NO_CLIPBOARD
     return clipboardOn(inEvent ?? OUTSIDE_EVENT, owner, use, {
       toWindow: setWindowClip,
+      versions: clipVersionsOf(coreCatalog()),
       passFiles: files => passTo(fileReceivers, stage, id, files),
       passClip: data => passTo(clipReceivers, stage, id, data),
     })

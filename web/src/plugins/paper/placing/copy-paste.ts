@@ -11,6 +11,7 @@ import {
   NO_ITEM,
   NO_PAPER,
   OTHER_HOST,
+  OTHER_VERSION,
   PAGE_ITSELF,
   type Point,
   type ShapeParent,
@@ -188,6 +189,10 @@ export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
     }
     if (data === OTHER_HOST) {
       a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
+      return
+    }
+    if (data === OTHER_VERSION) {
+      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
       return
     }
     const clip = data === NO_CLIP_DATA ? null : clipOfData(ctx.catalog, data)

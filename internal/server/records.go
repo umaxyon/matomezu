@@ -344,6 +344,10 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 		return err
 	}
 	lines := []string{}
+	hidden := map[recordKey]bool{}
+	for _, r := range other {
+		hidden[recordKey{r.Subject, r.ID}] = true
+	}
 	if len(other) > 0 {
 		rows := make([]engine.OtherVersionRow, len(other))
 		versions := map[recordKey]int64{}
@@ -369,6 +373,9 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 				fmt.Fprintln(os.Stderr, "storage: could not write the records moved to the versions of their definitions:", err)
 			} else {
 				changed = true
+				for _, w := range writes {
+					delete(hidden, recordKey{w.Subject, w.ID})
+				}
 				h.recordsMigrated = append(h.recordsMigrated, matched.Counts...)
 				for _, c := range matched.Counts {
 					fmt.Fprintf(os.Stderr, "moved %d record(s) to the version of the definitions of %s\n", c.Records, c.Plugin)
@@ -383,6 +390,7 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 		}
 	}
 	h.versionLines = lines
+	h.hiddenRecords = hidden
 	if !changed {
 		return nil
 	}
@@ -515,4 +523,18 @@ func (s hubSource) Find(subject string, where json.RawMessage, keysOnly bool) ma
 		out[f.ID] = engine.SourceFound{Record: f.Body, Keys: f.Keys}
 	}
 	return out
+}
+
+// hiddenRecordMessage は、使わないレコード（hiddenRecords）と同じ id へ書くアクションの断りの、画面に出す文言の鍵（core/i18n/messages.ts）
+const hiddenRecordMessage = "The data written by another version of the plugin is kept, so this cannot be written"
+
+// writesHiddenRecord は、out が、今の定義と違う版で書いて使わないレコードと同じ id へ書くか。書くなら、その種類と id（h.mu を持って呼ぶ）。
+// 書けば、残したデータが置き場所の版の違いで書けないか、上書きで消える（プラグインを上げ直せば戻るはずの物）
+func (h *Hub) writesHiddenRecord(out engine.Output) (recordKey, bool) {
+	for _, c := range out.Records {
+		if k := (recordKey{c.Subject, c.ID}); h.hiddenRecords[k] {
+			return k, true
+		}
+	}
+	return recordKey{}, false
 }

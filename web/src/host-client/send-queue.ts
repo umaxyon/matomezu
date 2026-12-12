@@ -1,6 +1,7 @@
 // ホストに送る物の列: まだ確かめられていない自分のアクションバルク（1 つずつ順に送り、届かなければ送り直す）と、
 // 送れるまで溜めておく AI 編集チケットの出来事とログの行。
 
+import type { MessageKey } from "../core/catalog"
 import type { MatomezuInstance } from "../store/instance"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer } from "../store/state"
 import type { Net } from "./net"
@@ -89,21 +90,26 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
     if (mark.client !== client() || mark.seq === undefined) return
     const upTo = mark.seq
     let refused = false
+    let message: string | undefined
     for (const p of pending) {
       if (p.seq > upTo) continue
       const a = p.seq === upTo && said ? said : { ok: true as const }
-      if (!a.ok && !p.answered) refused = true
+      if (!a.ok && !p.answered) {
+        refused = true
+        message = a.message
+      }
       p.answer(a)
     }
     pending = pending.filter(p => p.seq > upTo)
-    if (refused) tell()
+    if (refused) tell(message)
     if (pending.length === 0) told = false
   }
-  // 保存できなかった物があったことをトーストで知らせる。まだ確かめられていない物を確かめ終えるまでに続けて起きた分は、1 つにまとめる
-  const tell = () => {
+  // 保存できなかった物があったことをトーストで知らせる（常駐が断りの文言 message を添えたなら、その文言で）。まだ確かめられていない物を確かめ終えるまでに続けて起きた分は、1 つにまとめる
+  const tell = (message?: string) => {
     if (told) return
     told = true
-    instance()?.actions.showToast({ kind: "warn", message: "An edit could not be saved" })
+    // message は常駐の engine が、この窓と同じカタログで添えた鍵
+    instance()?.actions.showToast({ kind: "warn", message: (message ?? "An edit could not be saved") as MessageKey })
   }
   // 送り直しても届かなかったアクションバルクを外し、トーストで知らせる
   const drop = (p: Pending, why: string) => {

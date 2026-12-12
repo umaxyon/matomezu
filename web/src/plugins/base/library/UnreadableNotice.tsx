@@ -51,9 +51,17 @@ function UnreadableNoticeView() {
   }
   if (!notice || closed) return null
   const moved = notice.moved.reduce((n, m) => n + m.count, 0)
-  const migrated = (notice.migrated ?? []).map(m =>
-    t("{reason}: {count}", { reason: pluginTitle(m.plugin), count: (m.pages ?? 0) + (m.records ?? 0) }),
-  )
+  // 移し替えたプラグインごとの数（ページとレコードを足す）。訳の行と同じく、多い順に SHOWN_REASONS 行まで、残りは「ほか」
+  const migratedCounts = (notice.migrated ?? [])
+    .map(m => ({ plugin: m.plugin, count: (m.pages ?? 0) + (m.records ?? 0) }))
+    .sort((a, b) => b.count - a.count)
+  const migratedRest = migratedCounts.slice(SHOWN_REASONS).reduce((n, m) => n + m.count, 0)
+  const migrated = [
+    ...migratedCounts
+      .slice(0, SHOWN_REASONS)
+      .map(m => t("{reason}: {count}", { reason: pluginTitle(m.plugin), count: m.count })),
+    ...(migratedRest > 0 ? [t("{count} more", { count: migratedRest })] : []),
+  ]
   if (moved === 0 && notice.returned === 0 && migrated.length === 0) return null
   const close = () => setClosed(NOTICE_CLOSED)
   const returned = t("{count} items are readable again and went back", { count: notice.returned })

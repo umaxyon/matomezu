@@ -3,7 +3,7 @@
 import { type Actor, isVisitor } from "../../core/actor"
 import { lineupWithoutHiddenOf } from "../../core/book"
 import type { CommandId, CommandTable } from "../../core/catalog"
-import { windowClipOf } from "../../core/clipboard"
+import { clipVersionsOf, windowClipOf } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
 import type { NO_CONTROL_CENTER } from "../../core/def/action"
 import type { Where } from "../../core/def/permission-scope"
@@ -213,7 +213,7 @@ export function commandContext(
           editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
           history: (entry && state.history[entry.id]) || NO_HISTORY,
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
-          windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind),
+          windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind, clipVersionsOf(catalog)),
         },
         workspace,
         stageId,
