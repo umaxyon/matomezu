@@ -85,15 +85,15 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 	reader := writerAI(t, s.URL) // 伝言の送り先のワークルームの AI
 	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"h1","awaits":true,"workroom":"` + aiRoom + `"}`
 	const where = `"entry":{"kind":"page","id":"h1"},"folder":"library-home",`
-	const head = `{"annotations":[` + waiting + `],` + where
+	const head = `{"annotations":[` + waiting + `],"brokenWords":[],` + where
 	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
 	for path, want := range map[string]string{
 		"/api/ai/pages/h1":           head + `"overlaps":[],"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"truncated":[],"version":2}`,
 		"/api/ai/pages/h1?outline=1": `{"annotations":[` + waiting + `],` + where + `"page":{`,
 		"/api/ai/pages/h1?item=a":    head + `"item":{"id":"a",`,
-		"/api/ai/pages/n1a":          `{"annotations":[],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1a",`,
-		"/api/ai/pages/n1b":          `{"annotations":[` + inBinder + `],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1b",`,
-		"/api/ai/pages/g1":           `{"annotations":[{"id":"c-g1","annotation":"@matomezu/note:note","anchors":[],"props":{},"page":"g1","awaits":false}],"entry":{"kind":"page","id":"g1"},"folder":"d2",`,
+		"/api/ai/pages/n1a":          `{"annotations":[],"brokenWords":[],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1a",`,
+		"/api/ai/pages/n1b":          `{"annotations":[` + inBinder + `],"brokenWords":[],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1b",`,
+		"/api/ai/pages/g1":           `{"annotations":[{"id":"c-g1","annotation":"@matomezu/note:note","anchors":[],"props":{},"page":"g1","awaits":false}],"brokenWords":[],"entry":{"kind":"page","id":"g1"},"folder":"d2",`,
 	} {
 		code, body := send(t, "GET", s.URL+path, "", reader)
 		shown, colored := withoutColors(t, body)
