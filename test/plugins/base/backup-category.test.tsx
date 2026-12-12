@@ -169,7 +169,7 @@ test("［今すぐ取る］で取った物が一覧に入る", async () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "今すぐ取る" }))
   })
   expect(asked.taken).toBe(1)
-  expect(within(panel()).getAllByRole("row")[1]?.textContent).toContain("今すぐ取る")
+  expect(within(panel()).getAllByRole("row")[1]?.textContent).toContain("手動")
 })
 
 test("常駐が答えなければ（利用者の窓でなければ）何も出さない", async () => {
