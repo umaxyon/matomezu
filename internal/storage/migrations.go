@@ -331,7 +331,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	22: proposalSnapshotsToPlaces,
 	23: booksToTables,
 	24: ticketsToOneList,
-	25: placeBooksInLibrary,
+	25: func(tx *sql.Tx) error { return placeBooksInLibrary(&txn{tx, false}) },
 	26: trashToFolder,
 	27: numberSameTitlesLogged,
 	28: dropCurrentTickets,

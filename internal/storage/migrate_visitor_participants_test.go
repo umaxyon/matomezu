@@ -20,7 +20,7 @@ func TestDropVisitorParticipants(t *testing.T) {
 			('@matomezu/base:participant', 'p5', '{"id":"p5","state":"visitor"}', 1, 'x'),
 			('@matomezu/base:participant', 'p6', '{"id":"p6","state":"joined"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	ids := func(q string) []string {
 		rows, err := db.Query(q)
 		if err != nil {

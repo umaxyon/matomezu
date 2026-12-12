@@ -15,7 +15,7 @@ func TestPairedHostRequestsIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('h1', '{"id":"h1"}', 1, 'x'), ('h2', '{"id":"h2","requests":"as-user"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/network:paired-host', 'h3', '{"id":"h3"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

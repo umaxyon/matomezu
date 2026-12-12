@@ -19,7 +19,7 @@ func TestSheetsHoldPageType(t *testing.T) {
 		`INSERT INTO folders VALUES
 			('q', '{"folderRole":"binder","id":"q","title":"配置の相談","pageType":"@matomezu/question:question","lineup":[]}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(id string) string {
 		var b string
 		if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = ?`, id).Scan(&b); err != nil {

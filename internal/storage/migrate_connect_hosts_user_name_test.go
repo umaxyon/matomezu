@@ -15,7 +15,7 @@ func TestConnectHostsIsTurnedOffWithoutAUserName(t *testing.T) {
 			('named', '{"@matomezu/network:connect-hosts":true,"@matomezu/base:user-name":"alice"}', 'x'),
 			('off', '{"@matomezu/network:connect-hosts":false}', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		"empty": `{"lang":"ja"}`,
 		"blank": `{"@matomezu/base:user-name":"  "}`,

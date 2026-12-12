@@ -16,7 +16,7 @@ func TestStoryPromptIsDropped(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('s1', '{"id":"s1","name":"a","prompt":"p"}', 1, 'x'), ('s2', '{"id":"s2","name":"b"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 's3', '{"id":"s3","prompt":""}', 1, 'x'), ('other', 'o1', '{"id":"o1","prompt":"q"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 's1'`:   `{"id":"s1","name":"a","prompt":""}`,
 		`SELECT body FROM rec_2 WHERE id = 's2'`:   `{"id":"s2","name":"b","prompt":""}`,
@@ -44,7 +44,7 @@ func TestStoryPromptIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('s1', '{"id":"s1","name":"a"}', 1, 'x'), ('s2', '{"id":"s2","prompt":"p"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 's3', '{"id":"s3"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 's1'`:   `{"id":"s1","name":"a","prompt":""}`,
 		`SELECT body FROM rec_2 WHERE id = 's2'`:   `{"id":"s2","prompt":"p"}`,

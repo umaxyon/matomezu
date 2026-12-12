@@ -24,7 +24,7 @@ func TestSubmittedSheetsBecomeReceipts(t *testing.T) {
 			('p1', '{"kind":"page","id":"p1","title":"配置","choices":{"pick":"one","options":[{"id":"o1","label":"左"},{"id":"o2","label":"右"}]}}', 1, 'x'),
 			('p2', '{"kind":"page","id":"p2","title":"名前"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM rec_2 WHERE id = 's1'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("the submitted sheet is still there (%d, %v)", n, err)

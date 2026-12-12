@@ -2,7 +2,6 @@ package storage
 
 import (
 	"crypto/rand"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -147,7 +146,7 @@ func notBookRolesSQL() string {
 // placeBooksInLibrary は、書庫ホームを作り、どのフォルダにも入っていないフォルダ（ブック。読めない物も）が在れば、
 // 書庫ホームの中のフォルダ「旧ブック」（作った uuid）を作って、それらを id の順に入れる（entries も）。1 つも無ければ「旧ブック」は作らない。
 // ブック・バインダ・ページの行は書き換えない
-func placeBooksInLibrary(tx *sql.Tx) error {
+func placeBooksInLibrary(tx *txn) error {
 	rows, err := tx.Query(`SELECT id FROM folders WHERE id != ? AND id NOT IN (SELECT id FROM entries) ORDER BY id`, HomeID)
 	if err != nil {
 		return err

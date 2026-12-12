@@ -41,7 +41,7 @@ func TestReceiptsHoldQuestionPages(t *testing.T) {
 		`INSERT INTO entries VALUES ('p0', 'b1'), ('q', 'b1'), ('q2', 'b1'), ('p1', 'q'), ('p2', 'q'), ('p3', 'q2')`,
 		`INSERT INTO page_annotations VALUES ('p1', '[{"id":"a1"}]', 'x'), ('p3', '[{"id":"a3"}]', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	receipt := func(id, want string) {
 		t.Helper()
 		var body string

@@ -112,7 +112,7 @@ func TestBooksMoveIntoTheOldBooksFolder(t *testing.T) {
 	db.Close()
 
 	s := open(t, path)
-	sdb := s.(*sqliteStorage).db
+	sdb := s.(*sqlStorage).db.DB
 	afterFolders := rawRows(t, sdb, "folders")
 	if !maps.Equal(rawRows(t, sdb, "pages"), beforePages) {
 		t.Fatalf("pages changed: %v", rawRows(t, sdb, "pages"))
@@ -195,7 +195,7 @@ func TestTouchedOfBooksInFolders(t *testing.T) {
 	// 書いた時刻を揃えるため、どちらの置き場所の行も同じ時刻に書き直す
 	same := func(s Storage) map[string]string {
 		t.Helper()
-		db := s.(*sqliteStorage).db
+		db := s.(*sqlStorage).db.DB
 		for _, q := range []string{`UPDATE folders SET updated_at = 't-' || id`, `UPDATE pages SET updated_at = 't-' || id`} {
 			if _, err := db.Exec(q); err != nil {
 				t.Fatal(err)
@@ -224,7 +224,7 @@ func TestTouchedOfBooksInFolders(t *testing.T) {
 func TestUnreadableFolderIsAddedOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	s := open(t, path)
-	db := s.(*sqliteStorage).db
+	db := s.(*sqlStorage).db.DB
 	if _, err := db.Exec(`UPDATE folders SET body = ?, version = 4 WHERE id = ?`,
 		`{"folderRole":"unreadable","id":"library-unreadable","lineup":[{"entry":{"kind":"page","id":"x"}}]}`, UnreadableID); err != nil {
 		t.Fatal(err)

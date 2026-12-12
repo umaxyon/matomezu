@@ -31,7 +31,7 @@ func TestWorkerBookNamesAreFixed(t *testing.T) {
 			('p5', '{"id":"p5","title":"sub10 のメモ"}', 1, 'x'),
 			('p6', '{"id":"p6","title":"X-0007 外"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT json_extract(body, '$.title') || ' v' || version FROM folders WHERE id = 'bt'`:  "X-0007 v2",
 		`SELECT json_extract(body, '$.title') || ' v' || version FROM folders WHERE id = 'bw'`:  "sub10 v2",

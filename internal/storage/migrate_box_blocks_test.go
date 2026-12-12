@@ -39,7 +39,7 @@ func TestBoxesBecomeBlocks(t *testing.T) {
 			`{"id":"l","x":800,"y":2,"item":"@matomezu/list:shape-list","props":{"caption":"リスト"}}],"title":"1"}', 3, 'x'),
 			('p2', '{"id":"p2","items":[{"id":"l","item":"@matomezu/list:shape-list","props":{"caption":"L"}}]}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var body string
 	var version int
 	if err := db.QueryRow(`SELECT body, version FROM pages WHERE id = 'p1'`).Scan(&body, &version); err != nil {

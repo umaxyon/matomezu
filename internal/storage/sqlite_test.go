@@ -131,7 +131,7 @@ func TestReopenKeepsDataAndRefusesNewerForm(t *testing.T) {
 	if err := s.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	s.(*sqliteStorage).db.Exec(`PRAGMA user_version = 99`)
+	s.(*sqlStorage).db.Exec(`PRAGMA user_version = 99`)
 	s.Close()
 	if _, err := OpenSQLite(path); err == nil {
 		t.Fatal("opening data of a newer form succeeded")
@@ -658,7 +658,7 @@ func TestParticipantTableBecomesRecords(t *testing.T) {
 	if len(people) != 3 {
 		t.Fatalf("participants = %v", people)
 	}
-	if _, err := s.(*sqliteStorage).db.Exec(`SELECT 1 FROM participants`); err == nil {
+	if _, err := s.(*sqlStorage).db.Exec(`SELECT 1 FROM participants`); err == nil {
 		t.Fatal("the participants table is still there")
 	}
 }
@@ -768,18 +768,18 @@ func TestMailboxBecomesRecords(t *testing.T) {
 		}
 	}
 	var at string
-	if err := s.(*sqliteStorage).db.QueryRow(`SELECT updated_at FROM records WHERE id = 'm1'`).Scan(&at); err != nil || at != "stamp" {
+	if err := s.(*sqlStorage).db.QueryRow(`SELECT updated_at FROM records WHERE id = 'm1'`).Scan(&at); err != nil || at != "stamp" {
 		t.Fatalf("updated_at = %q, %v", at, err)
 	}
 	counters, err := s.Counters()
 	if err != nil || len(counters) != 1 || counters[0] != (Counter{Subject: mailSubject, Scope: "mail", Next: 7}) {
 		t.Fatalf("counters = %+v, %v", counters, err)
 	}
-	if _, err := s.(*sqliteStorage).db.Exec(`SELECT 1 FROM mailbox`); err == nil {
+	if _, err := s.(*sqlStorage).db.Exec(`SELECT 1 FROM mailbox`); err == nil {
 		t.Fatal("the mailbox table is still there")
 	}
 	var version int
-	if err := s.(*sqliteStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
+	if err := s.(*sqlStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
 		t.Fatalf("user_version = %d, %v; want %d", version, err, len(migrations))
 	}
 }
@@ -850,7 +850,7 @@ func TestTicketsOfGoneMailAreClosed(t *testing.T) {
 		t.Fatalf("tickets = %v", keys)
 	}
 	var version int
-	if err := s.(*sqliteStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
+	if err := s.(*sqlStorage).db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != len(migrations) {
 		t.Fatalf("user_version = %d, %v; want %d", version, err, len(migrations))
 	}
 }
@@ -1002,7 +1002,7 @@ func TestBooksBecomePagesAndFolders(t *testing.T) {
 		t.Fatalf("touched = %v", touched)
 	}
 	var n int
-	if err := s.(*sqliteStorage).db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'books'`).Scan(&n); err != nil || n != 0 {
+	if err := s.(*sqlStorage).db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'books'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("the books table is still there (%d, %v)", n, err)
 	}
 }
@@ -1083,11 +1083,11 @@ func TestLostBundledByBookIsDropped(t *testing.T) {
 		`DROP TABLE resident_records`,
 		fmt.Sprintf(`PRAGMA user_version = %d`, 31),
 	} {
-		if _, err := first.(*sqliteStorage).db.Exec(q); err != nil {
+		if _, err := first.(*sqlStorage).db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	first.(*sqliteStorage).db.Close()
+	first.(*sqlStorage).db.Close()
 	got, err := open(t, path).AIEditTickets()
 	if err != nil {
 		t.Fatal(err)

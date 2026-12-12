@@ -27,7 +27,7 @@ func TestWorkroomWorksAreFilled(t *testing.T) {
 			('@matomezu/base:workroom', 'd', '{"id":"d","name":"D"}', 1, 'x'),
 			('@matomezu/base:workroom', 'e', '{"id":"e","name":"E","work":{"subject":"@matomezu/taskboard:ticket","id":"t9"}}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	rows, err := db.Query(`SELECT id, json_extract(body, '$.work.id') FROM records WHERE subject = '@matomezu/base:workroom' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)

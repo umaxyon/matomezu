@@ -23,7 +23,7 @@ func TestCompletedAtIsAdded(t *testing.T) {
 			('@matomezu/taskboard:ticket-history', 'h3', '{"ticket":"t3","topic":"@matomezu/taskboard:topic-complete","at":"2026-11-01T00:00:00.000Z"}', 1, 'x'),
 			('@matomezu/taskboard:ticket-history', 'h4', '{"ticket":"t2","topic":"@matomezu/taskboard:topic-status","at":"2026-11-30T00:00:00.000Z"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		"t1": `{"completedAt":"2026-11-20T00:00:00.000Z","id":"t1","lane":"done","project":"p1","updatedAt":"2026-12-03T00:00:00.000Z"}`,
 		"t2": `{"completedAt":"2026-12-02T00:00:00.000Z","id":"t2","lane":"done","project":"p1","updatedAt":"2026-12-02T00:00:00.000Z"}`,

@@ -16,11 +16,11 @@ var ErrFormMismatch = errors.New("the storages keep different data formats")
 // 探す文字の索引は写さず、dst の索引を空にする（常駐の起動のときに SyncSearch で入れ直す）。種類の表は、種類の一覧と一緒に作り直して写す。
 // 版を上げるのはリストアの側（Copy は版を変えない）
 func Copy(dst, src Storage) error {
-	d, ok := dst.(*sqliteStorage)
+	d, ok := dst.(*sqlStorage)
 	if !ok {
 		return fmt.Errorf("copy into %T is not supported", dst)
 	}
-	s, ok := src.(*sqliteStorage)
+	s, ok := src.(*sqlStorage)
 	if !ok {
 		return fmt.Errorf("copy from %T is not supported", src)
 	}
@@ -61,7 +61,7 @@ func Copy(dst, src Storage) error {
 	return d.loadKinds()
 }
 
-func userVersion(db *sql.DB) (int, error) {
+func userVersion(db *conn) (int, error) {
 	var v int
 	err := db.QueryRow(`PRAGMA user_version`).Scan(&v)
 	return v, err
@@ -100,7 +100,7 @@ func copied(name string) bool {
 }
 
 // clearAll は、置き場 d の写す表の行と、種類の一覧・種類の表と、探す文字の索引を消す
-func clearAll(tx *sql.Tx, d *sqliteStorage) error {
+func clearAll(tx *txn, d *sqlStorage) error {
 	tables, err := copiedTables(tx) // 写す先のつなぎは 1 本なので、書き込みの中で読む
 	if err != nil {
 		return err
@@ -124,7 +124,7 @@ func clearAll(tx *sql.Tx, d *sqliteStorage) error {
 }
 
 // copyTable は、表 table の行を全部、同じ名前の列に写す
-func copyTable(tx *sql.Tx, src *sql.DB, table string) error {
+func copyTable(tx *txn, src querier, table string) error {
 	rows, err := src.Query(`SELECT * FROM ` + quoteIdent(table))
 	if err != nil {
 		return err
@@ -162,7 +162,7 @@ func copyTable(tx *sql.Tx, src *sql.DB, table string) error {
 }
 
 // copyKinds は、種類の一覧を同じ番号で写し、種類の表を作って中身（索引キーの列も）を写す
-func copyKinds(tx *sql.Tx, src *sql.DB) error {
+func copyKinds(tx *txn, src querier) error {
 	type row struct {
 		n             int64
 		subject, spec string

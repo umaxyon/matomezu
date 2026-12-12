@@ -15,7 +15,7 @@ func TestRecipientlessNotesAreDropped(t *testing.T) {
 			`{"id":"c","annotation":"@ex/tag:tag","anchors":["x"],"props":{}}]', 'x'),
 			('p2', '[{"id":"d","annotation":"@matomezu/base:mark","anchors":["x"],"props":{"kind":"look"}}]', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var body string
 	if err := db.QueryRow(`SELECT body FROM page_annotations WHERE page = 'p1'`).Scan(&body); err != nil {
 		t.Fatal(err)

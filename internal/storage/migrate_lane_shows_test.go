@@ -15,7 +15,7 @@ func TestLaneShowsIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('p1', '{"id":"p1"}', 1, 'x'), ('p2', '{"id":"p2","laneShows":{"count":false}}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:project', 'p3', '{"id":"p3"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

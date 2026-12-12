@@ -22,7 +22,7 @@ func TestCurrentWorkAfterSwitchIsAdded(t *testing.T) {
 			('@matomezu/base:workroom', 'w1', '{"id":"w1"}', 1, 'x'), ('@matomezu/base:workroom', 'w2', '{"id":"w2"}', 1, 'x'),
 			('@matomezu/base:workroom', 'w3', '{"id":"w3"}', 1, 'x'), ('@matomezu/base:workroom', 'w4', '{"id":"w4"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

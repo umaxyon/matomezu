@@ -23,7 +23,7 @@ func TestReleaseNotePendingIsAdded(t *testing.T) {
 			('@matomezu/taskboard:ticket-history', 'h4', '{"ticket":"t4","topic":"@matomezu/taskboard:topic-complete"}', 1, 'x'),
 			('@matomezu/taskboard:ticket-history', 'h2', '{"ticket":"t2","topic":"@matomezu/taskboard:topic-status"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		"t1": `{"id":"t1","lane":"done","project":"p1","releaseNote":{"state":"pending"}}`,
 		"t2": `{"id":"t2","project":"p1","lane":"done"}`,

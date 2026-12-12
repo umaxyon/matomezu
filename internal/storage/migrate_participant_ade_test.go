@@ -16,7 +16,7 @@ func TestParticipantAdeWorkspaces(t *testing.T) {
 			('p2', '{"id":"p2","state":"joined"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/base:participant', 'p3', '{"id":"p3","orcaWorkspace":"w"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q, id string) string {
 		var b string
 		if err := db.QueryRow(q, id).Scan(&b); err != nil {

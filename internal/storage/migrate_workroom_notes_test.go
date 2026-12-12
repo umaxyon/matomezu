@@ -26,7 +26,7 @@ func TestWorkroomNotesAreAdded(t *testing.T) {
 			('p3', '{"kind":"page","id":"p3","type":"@matomezu/markdown:markdown","title":"c"}', 1, 'x')`,
 		`INSERT INTO entries (id, folder) VALUES ('b1', '`+yard+`'), ('b2', '`+yard+`'), ('b3', '`+yard+`'), ('p1', 'b1'), ('n1', 'b2'), ('p3', 'b3')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	lineupOf := func(book string) ([]string, int) {
 		var body string
 		var version int
