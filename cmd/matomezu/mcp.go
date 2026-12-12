@@ -29,6 +29,9 @@ type mcpCmd struct {
 	// Watch は、AI のプログラムの起こす知らせを渡す watch のコマンドの、matomezu の実行ファイルに続く引数（MCP が --host を足して子のプロセスで立てる。
 	// AI ごとのコマンドが入れ、あれば Deliver の代わりに使う。渡すコマンドの場所は、その watch が自分の本体から決めるので、本体が別の版のフォルダに入れ替わっても古い場所を呼ばない）
 	Watch []string `kong:"-"`
+	// PartWatchesExe は、AI ごとの部品が、MCP の本体の入れ替わりを自分で見る（読み直して MCP を新しい本体で立て直すか、起動し直しが要ると常駐に知らせる）。
+	// AI ごとのコマンドが入れ、真なら MCP は入れ替わりを常駐に添えない（添えると、部品が読み直すまでと、読み直した MCP が呼ぶまで、起動し直しが要ると誤って出る）
+	PartWatchesExe bool `kong:"-"`
 	// Session は、AI のプログラムが立てたときのセッション id（常駐への呼び出しに添える）。claude-code mcp だけが Claude Code の環境変数から入れる
 	// （Claude Code の Bash から起こされたほかの AI もその環境変数を受け継ぐので、ほかの MCP が読むと、常駐がその Claude Code の参加者と取り違える）
 	Session string `kong:"-"`
@@ -79,9 +82,17 @@ func (c *mcpCmd) Run() error {
 		PidSpace:    sessionPidSpace(c.SessionEndsWith),
 		Meta:        mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},
 		JoinedMax:   c.JoinedMax,
-		Replaced:    mcpExeReplaced(runSocket()),
+		Replaced:    c.replaced(),
 		Note:        joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
 	})
+}
+
+// replaced は、MCP が呼び出しのたびに見る、本体の入れ替わり（AI ごとの部品が見るなら nil）
+func (c *mcpCmd) replaced() func() bool {
+	if c.PartWatchesExe {
+		return nil
+	}
+	return mcpExeReplaced(runSocket())
 }
 
 // watchArgs は、MCP が子のプロセスで立てる起こす知らせの watch の引数（AI のプログラムのプロセス id host・セッション id session。

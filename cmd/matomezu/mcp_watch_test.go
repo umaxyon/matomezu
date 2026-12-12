@@ -57,3 +57,13 @@ func TestReplacedSinceStaysReplaced(t *testing.T) {
 		t.Fatal("not replaced after the file was gone")
 	}
 }
+
+// Claude Code の MCP は本体の入れ替わりを添えない（プラグインの印の比べが本体の印も見る）。ほかの MCP は添える
+func TestOnlyClaudeCodeMCPLeavesTheExeToItsPart(t *testing.T) {
+	if (&mcpCmd{PartWatchesExe: true}).replaced() != nil || !claudeMCP("program").PartWatchesExe {
+		t.Fatal("claude-code mcp watches its own matomezu")
+	}
+	if (&mcpCmd{}).replaced() == nil {
+		t.Fatal("plain mcp does not watch its matomezu")
+	}
+}
