@@ -184,7 +184,7 @@ func build(dir, entry string, format api.Format, borrow map[string][]string) (ma
 	return run(dir, o)
 }
 
-// buildOptions は、変換（Build）と配る形にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins は呼ぶ側が決める
+// buildOptions は、変換（Build）とほかの人に渡す zip にまとめる（Pack）とで同じ esbuild の設定。Platform と Plugins は呼ぶ側が決める
 func buildOptions(dir, path string, format api.Format) api.BuildOptions {
 	return api.BuildOptions{
 		EntryPoints:   []string{path},
