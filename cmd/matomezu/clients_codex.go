@@ -213,10 +213,12 @@ func (codexModelCmd) Run() error {
 
 // codexRun は、matomezu run codex の事情
 var codexRun = &ptyProgram{
-	command: codexprogram.RunCommand,
-	watch:   codexprogram.WatchArgs,
-	clears:  codexprogram.ClearCommands,
-	notice:  func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
+	command:     codexprogram.RunCommand,
+	watch:       codexprogram.WatchArgs,
+	clears:      codexprogram.ClearCommands,
+	keeps:       codexprogram.KeepCommands,
+	promptShown: codexprogram.PromptShown,
+	notice:      func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) },
 }
 
 type deliverCodexCmd struct{}
