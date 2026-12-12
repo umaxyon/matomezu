@@ -1,9 +1,9 @@
-// ビルトインプラグインとこのプラグインで matomezu を組み、ノートを足すアクションを行う
+// Builds matomezu with the built-in plugins and this plugin, and performs the action that adds a note
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import PLUGIN, { NOTE, NOTE_ADD } from ".."
 
-test("ノートを足すと、レコードが 1 つ増える", () => {
+test("adding a note adds one record", () => {
   const instance = createMatomezu({ plugins: [...BUILTIN, PLUGIN], controlCenter: BUILTIN_CONTROL_CENTER })
   const done = instance.actions.perform(NOTE_ADD.id, { text: "hello" })
   expect(done.ok).toBe(true)
