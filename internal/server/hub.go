@@ -160,6 +160,7 @@ type Hub struct {
 	wakeAbsent             map[string]map[int64]bool             // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
 	wakeShown              map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch_lines.go の wakeStateLocked）
 	wakeLostAt             map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
+	offscreen              map[aiProgram]offscreenSet            // AI のプログラム → 利用者と話している所のどこにも出ていないと伝えたセッションの集まり（メモリだけ。offscreen.go）
 	waitingShown           map[string]int                        // 参加者の id → 窓に知らせた、未配達のメッセージ（AI 未達）の数（0 は持たない。waiting_wakes.go）
 	programsKept           json.RawMessage                       // 置き場所に書いた、AI のプログラムの後の会話の残す形（wake_kept.go）
 	wakesKept              json.RawMessage                       // 置き場所に書いた、起こす知らせのキューの残す形（変わったときだけ書く。wake_kept.go）

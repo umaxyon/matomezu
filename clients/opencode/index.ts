@@ -8,6 +8,8 @@
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
 // - 置き換えた会話（RPC のメソッド left・arrived）: TUI のプラグインが、/new と /clear で離れた会話と、そのあと開いた会話を渡す。
 //   新しい会話の最初のターンで、置き換えた前の会話を hook prompt に添える（replaced.ts）
+// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にも出ていない会話の集まりを、
+//   matomezu opencode hook offscreen で matomezu に送る（offscreen.ts。ターンの始まりとモデルの呼び出しも、会話が動いた印にする）
 // - MCP: matomezu の MCP を、フォルダごとに "matomezu" の名で足す（開くフォルダが matomezu のリポジトリなら、開発の常駐を選ぶ）
 // 親を持つ会話（サブエージェントの会話）では、ターンの始まりとモデルを行わない（Claude Code はサブエージェントのターンでフックを呼ばない）
 // どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
@@ -22,7 +24,9 @@ import {
   replaced,
   type Say,
   type SessionApi,
+  seen,
   sendModel,
+  startOffscreen,
   startWatch,
   talked,
   tellMissing,
@@ -36,10 +40,13 @@ import {
   MESSAGE_EVENT,
   type MessageData,
   RPC_ID,
+  SHOWN_METHOD,
+  type ShownData,
 } from "./names"
+import { onActive, onShown } from "./offscreen"
 import { onArrived, onLeft } from "./replaced"
 
-// TUI とのやり取りの RPC: 利用者に見せる文を TUI に届ける知らせと、TUI が離れた会話を受けるメソッド
+// TUI とのやり取りの RPC: 利用者に見せる文を TUI に届ける知らせと、TUI が離れた会話・出している会話を受けるメソッド
 const done = Schema.Struct({})
 const notices = Rpc.define({
   id: RPC_ID,
@@ -49,6 +56,7 @@ const notices = Rpc.define({
       input: Schema.Struct({ tui: Schema.String, sessionID: Schema.String, from: Schema.String }),
       output: done,
     },
+    [SHOWN_METHOD]: { input: Schema.Struct({ sessionID: Schema.String }), output: done },
   },
   events: { [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) } },
 })
@@ -63,6 +71,7 @@ type Context = {
       handlers: {
         [LEFT_METHOD]: (input: LeftData) => Promise<object>
         [ARRIVED_METHOD]: (input: ArrivedData) => Promise<object>
+        [SHOWN_METHOD]: (input: ShownData) => Promise<object>
       },
     ): Promise<{ dispose(): Promise<unknown>; events: { emit(name: string, data: MessageData): Promise<unknown> } }>
   }
@@ -88,18 +97,28 @@ export default {
           onArrived(replaced(), input)
           return {}
         },
+        [SHOWN_METHOD]: async input => {
+          onShown(seen(), input.sessionID)
+          return {}
+        },
       })
       .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const stopWatch = startWatch(m)
-    await ctx.session.hook("prompt", e => quietly(() => talked(ctx.session, m, say, e)))
+    const stopOffscreen = startOffscreen(m)
+    await ctx.session.hook("prompt", e => {
+      onActive(seen(), e.sessionID)
+      return quietly(() => talked(ctx.session, m, say, e))
+    })
     await ctx.session.hook("context", async e => {
+      onActive(seen(), e.sessionID)
       // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
       void quietly(() => sendModel(ctx.session, m, e))
       await quietly(() => wokenTurn(ctx.session, m, say, e))
     })
     return () => {
       stopWatch()
+      stopOffscreen()
       void quietly(() => rpc?.dispose())
     }
   },
