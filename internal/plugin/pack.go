@@ -1,6 +1,6 @@
 package plugin
 
-// 配る形にまとめる（matomezu pack-plugin）: 開発者プロジェクトの engine と ui の入口を、npm のライブラリを取り込んでバンドルし、
+// ほかの人に渡す zip にまとめる（matomezu pack-plugin）: 開発者プロジェクトの engine と ui の入口を、npm のライブラリを取り込んでバンドルし、
 // 入れる側がそのまま読める zip（根に matomezu.json・engine.js・ui.js・ui.css・files/・README・LICENSE）にする。
 // 借りる名前（plugin-modules の表の名前）は取り込まず import のまま残す。取り込むと 2 つになって動かない物（表の名前のパッケージのほかの所・react-dom・zod）は断る。
 // まとめた物は Build（入れるときの変換）で確かめ、通らなければ zip を作らない
@@ -31,13 +31,13 @@ const (
 // zipTime は、zip の中のファイルの時刻（同じ中身から同じ zip を作るため、いつも同じにする）
 var zipTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
 
-// PackFile は、配る zip の既定の名前: <スコープ>-<名前>-<版>.zip（@you/hello の 0.1.0 なら you-hello-0.1.0.zip）
+// PackFile は、ほかの人に渡す zip の既定の名前: <スコープ>-<名前>-<版>.zip（@you/hello の 0.1.0 なら you-hello-0.1.0.zip）
 func PackFile(m Manifest) string {
 	name := strings.ReplaceAll(strings.TrimPrefix(m.ID, "@"), "/", "-")
 	return name + "-" + m.Version + ".zip"
 }
 
-// Pack は、dir の開発者プロジェクトを配る形にまとめ、out に zip を書く（在れば置き換える）。out が空なら今のディレクトリの PackFile。書いた zip の道を返す
+// Pack は、dir の開発者プロジェクトをほかの人に渡す zip にまとめ、out に zip を書く（在れば置き換える）。out が空なら今のディレクトリの PackFile。書いた zip の道を返す
 func Pack(dir, out string, modules Modules) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -67,7 +67,7 @@ func Pack(dir, out string, modules Modules) (string, error) {
 	return out, nil
 }
 
-// packInto は、src の入口をまとめ、matomezu.json と配るファイルと一緒に dst に書く
+// packInto は、src の入口をまとめ、matomezu.json と zip に入れるファイルと一緒に dst に書く
 func packInto(src string, m Manifest, dst string, modules Modules) error {
 	engine, err := pack(src, m.Engine, api.PlatformNeutral, modules.Engine)
 	if err != nil {
@@ -104,7 +104,7 @@ func packInto(src string, m Manifest, dst string, modules Modules) error {
 	return nil
 }
 
-// copyShipped は、src の配るファイル（files/ と、根の README・LICENSE）を dst に写す
+// copyShipped は、src の zip に入れるファイル（files/ と、根の README・LICENSE）を dst に写す
 func copyShipped(src, dst string) error {
 	if fi, err := os.Stat(filepath.Join(src, "files")); err == nil && fi.IsDir() {
 		if err := CopyProject(filepath.Join(src, "files"), filepath.Join(dst, "files")); err != nil {
