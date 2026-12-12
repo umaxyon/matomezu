@@ -1,8 +1,8 @@
-// 設定カテゴリ「バックアップ」: 毎日取るかのスイッチ・置き場（書けないフォルダは断られて出す）・残す数・［今すぐ取る］・一覧と［リストア］（確かめを経て名前で頼む）
+// 設定カテゴリ「データベース」: 使っている DB の接続文字列（見せるだけ）と、 毎日取るかのスイッチ・置き場（書けないフォルダは断られて出す）・残す数・［今すぐ取る］・一覧と［リストア］（確かめを経て名前で頼む）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { BACKUP_CATEGORY } from "../../../web/src/plugins/base/backup/ui"
+import { DATABASE_CATEGORY } from "../../../web/src/plugins/base/backup/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import type { BackupList, BackupSettings } from "../../../web/src/store/host-state"
@@ -12,6 +12,7 @@ import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 afterEach(cleanup)
 
 const LIST: BackupList = {
+  database: "sqlite:///home/me/.matomezu/data.db",
   daily: "on",
   keep: 7,
   dir: "/home/me/.matomezu/backups",
@@ -77,13 +78,20 @@ async function renderBackups({ reach = true, failing = false } = {}) {
     </MatomezuProvider>,
   )
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
-  fireEvent.click(screen.getByRole("tab", { name: "バックアップ" }))
+  fireEvent.click(screen.getByRole("tab", { name: "データベース" }))
   await act(async () => {})
-  return { panel: () => screen.getByRole("tabpanel", { name: "バックアップ" }), asked }
+  return { panel: () => screen.getByRole("tabpanel", { name: "データベース" }), asked }
 }
 
-test("「バックアップ」は既定の UI マッピングの設定カテゴリの最後に並ぶ", () => {
-  expect(DEFAULT_LAYOUT.slots["@matomezu/base:settings-categories"]?.at(-1)).toBe(BACKUP_CATEGORY.id)
+test("「データベース」は既定の UI マッピングの設定カテゴリの最後に並ぶ", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:settings-categories"]?.at(-1)).toBe(DATABASE_CATEGORY.id)
+})
+
+test("一番上に使っている DB の接続文字列を見せ、「？」で書く所を案内する", async () => {
+  const { panel } = await renderBackups()
+  expect(within(panel()).getByText("sqlite:///home/me/.matomezu/data.db")).toBeTruthy()
+  fireEvent.click(within(panel()).getByRole("button", { name: "データベース" }))
+  expect(screen.getByText("database.json 参照。sqlite と postgres が指定可能")).toBeTruthy()
 })
 
 test("一覧を出し、この版より新しい版のデータには［リストア］を出さない", async () => {

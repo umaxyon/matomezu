@@ -8,6 +8,7 @@ import (
 // 無いワークルームをチケットの担当から、無いストーリーをチケットから外し、無いワークルームのカレントワークを消し、
 // 無いワークルームを指す管理者の印を後任待ちにする。在る物・none・ほかの種類は変えない。種類の表と records の行の両方を見る
 func TestGoneTargetsAreDropped(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 71,
@@ -21,7 +22,7 @@ func TestGoneTargetsAreDropped(t *testing.T) {
 		`INSERT INTO rec_4 VALUES ('w1', '{"id":"w1","ticket":"t1"}', 1, 'x'), ('gone', '{"id":"gone","ticket":"t1"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:current-work', 'gone2', '{"id":"gone2"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"gone","by":"user"}', 1, 'x'), ('other', 'gone', '{"id":"gone"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 't1'`:                                                           `{"assignees":["w1","w2"],"id":"t1","story":"s1"}`,
 		`SELECT body FROM rec_2 WHERE id = 't2'`:                                                           `{"assignees":["w1"],"id":"t2","locked":true}`,
@@ -45,13 +46,14 @@ func TestGoneTargetsAreDropped(t *testing.T) {
 
 // 利用者が選んだ none と、在るワークルームを指す管理者の印は変えない
 func TestAdminMarkKeptWhenThere(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	for _, w := range []string{"none", "w1", "successor"} {
 		path := filepath.Join(t.TempDir(), "data.db")
 		beforeMigration(t, path, 71,
 			`INSERT INTO records VALUES ('@matomezu/base:workroom', 'w1', '{"id":"w1"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"`+w+`"}', 1, 'x')`,
 		)
-		db := open(t, path).(*sqliteStorage).db
+		db := open(t, path).(*sqlStorage).db.DB
 		var got string
 		if err := db.QueryRow(`SELECT body FROM records WHERE subject = '@matomezu/base:admin-mark'`).Scan(&got); err != nil {
 			t.Fatal(err)

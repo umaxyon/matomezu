@@ -9,6 +9,7 @@ import (
 // ワークルーム自身のワーカーブックの先頭に、無いノートのページだけを利用者の言語の名前で足す。ブックが無いワークルームには、ノートのページだけのブックを作る。
 // 在るノートのページ・チケットのブックは変えない
 func TestWorkroomNotesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	yard := "library-backyard-@matomezu/base:tickets-history"
 	beforeMigration(t, path, 62,
@@ -26,7 +27,7 @@ func TestWorkroomNotesAreAdded(t *testing.T) {
 			('p3', '{"kind":"page","id":"p3","type":"@matomezu/markdown:markdown","title":"c"}', 1, 'x')`,
 		`INSERT INTO entries (id, folder) VALUES ('b1', '`+yard+`'), ('b2', '`+yard+`'), ('b3', '`+yard+`'), ('p1', 'b1'), ('n1', 'b2'), ('p3', 'b3')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	lineupOf := func(book string) ([]string, int) {
 		var body string
 		var version int

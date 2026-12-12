@@ -491,3 +491,73 @@ func TestTypeCompact(t *testing.T) {
 	}
 	t.Error("still waiting for the compaction after its most")
 }
+
+// opts.PromptShown があると、出力を画面の写しに書き、写しから読んだ CLIプロンプトの様子を gate に覚えさせる（出力はそのまま書く）
+func TestOutputScreen(t *testing.T) {
+	h := &runner{opts: Options{PromptShown: func(rows []string) bool {
+		return slices.Contains(rows, "ready")
+	}}}
+	h.screen = newScreen(20, 5)
+	defer h.screen.close()
+	h.gate.Screen = ScreenOther
+	from, to := io.Pipe()
+	var screen lockedBuffer
+	done := make(chan struct{})
+	go func() {
+		h.output(from, &screen)
+		close(done)
+	}()
+	// shown は、gate の覚えた様子が want になるまで少し待ってから返す（出力は読んだあとに写す）
+	shown := func(want Screen) Screen {
+		deadline := time.Now().Add(time.Second)
+		for {
+			h.mu.Lock()
+			got := h.gate.Screen
+			h.mu.Unlock()
+			if got == want || time.Now().After(deadline) {
+				return got
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	_, _ = to.Write([]byte("rea"))
+	_, _ = to.Write([]byte("dy"))
+	if got := shown(ScreenPrompt); got != ScreenPrompt {
+		t.Errorf("after ready: %v", got)
+	}
+	_, _ = to.Write([]byte("\x1b[2J\x1b[Hpicker"))
+	if got := shown(ScreenOther); got != ScreenOther {
+		t.Errorf("after the picker: %v", got)
+	}
+	_ = to.Close()
+	<-done
+	if got := screen.String(); got != "ready\x1b[2J\x1b[Hpicker" {
+		t.Errorf("screen %q", got)
+	}
+}
+
+// 写しが止まったら、画面を読まず、会話を替えないコマンドも使わない（キーとフックだけで決める）
+func TestOutputScreenBroken(t *testing.T) {
+	now := time.Unix(1000, 0)
+	h := &runner{opts: Options{PromptShown: func(rows []string) bool { return true }}}
+	h.screen = newScreen(20, 5)
+	defer h.screen.close()
+	h.gate.Keeps = []string{"/model"}
+	h.gate.Screen = ScreenOther
+	h.gate.Note(EventIdle, "s")
+	h.gate.Keys([]byte("/model\r"), now.Add(-time.Minute))
+	h.screen.broken = true
+	_, _ = screenWriter{h}.Write([]byte("x"))
+	if h.gate.Screen != ScreenUnread || h.gate.Keeps != nil || h.gate.KeepOpen || h.gate.Session != "" {
+		t.Errorf("after broken: screen %q keeps %v open %v session %q", h.gate.Screen, h.gate.Keeps, h.gate.KeepOpen, h.gate.Session)
+	}
+	h.gate.Note(EventIdle, "s")
+	h.gate.Keys([]byte("ab"), now.Add(-time.Minute))
+	if got := h.gate.Check("s", now); got != VerdictWait {
+		t.Errorf("draft after broken: %v", got)
+	}
+	h.gate.Keys([]byte("\x7f\x7f"), now.Add(-time.Minute))
+	if got := h.gate.Check("s", now); got != VerdictType {
+		t.Errorf("erased after broken: %v", got)
+	}
+}

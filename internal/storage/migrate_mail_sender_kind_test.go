@@ -8,6 +8,7 @@ import (
 // senderKind を持たない郵便は "ai" にし、もう値のある物とほかの種類は変えない。
 // 種類の表と、伝えられる前の records の行の両方を直す
 func TestMailSenderKindIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 39,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:mail', '[]')`,
@@ -15,7 +16,7 @@ func TestMailSenderKindIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('p1', '{"id":"p1"}', 1, 'x'), ('p2', '{"id":"p2","senderKind":"user"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/base:mail', 'p3', '{"id":"p3"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

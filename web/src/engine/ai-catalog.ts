@@ -92,6 +92,7 @@ function aiTables(of: Assembled) {
       kind: i.kind, // shape は置く形、connector は 2 つの形をつなぐもの
       title: en(i.title),
       size: i.kind === "shape" ? i.size : null,
+      capabilities: i.capabilities, // できる事（connectable・resizable・nests と、プラグインが足した物。意味は MCP 公開ツール actions の説明）
       props: aiSchema(i.props, catalog),
     })),
     // 利用者の設定の項目（settings-set で変え、read_settings で読む）
