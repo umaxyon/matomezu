@@ -336,6 +336,6 @@ export function linesDrawnPaths(
     id: d.id,
     points: d.points,
     parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],
-    shown: d.caption ? [{ part: "caption", lines: captionLines(d.caption.text, d.caption.box) }] : [],
+    shownLines: d.caption ? [{ part: "caption", lines: captionLines(d.caption.text, d.caption.box) }] : [],
   }))
 }

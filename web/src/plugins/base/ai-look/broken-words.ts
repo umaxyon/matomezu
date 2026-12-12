@@ -1,6 +1,6 @@
 // AI に見せる、語の途中で折り返した所（read_page に添える brokenWords）: 字は全部出ているが、幅で折った所が語の途中（「ブラ／ウザ」）。
 // ページのタイプのプレゼンテーションの aiBrokenWords が決める（無ければ添えない）。置いたアイテムで描くプレゼンテーション（紙など）は itemAiBrokenWords を使う。
-// 形の定義（shownLinesOf）とつなぐものの定義（drawnPathsOf の shown）は、描いた行（検索単位の名前ごと）だけを答え、語の途中かは base が 1 か所で見分ける（text/word-break.ts）。
+// 形の定義（shownLinesOf）とつなぐものの定義（drawnPathsOf の shownLines）は、描いた行（検索単位の名前ごと）だけを答え、語の途中かは base が 1 か所で見分ける（text/word-break.ts）。
 // … で出さなくなった行との境は入れない（その分は truncated が受け持つ）。直し方は 1 つに決まらないので、直すアクションは添えない
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
@@ -59,7 +59,7 @@ export function itemAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiBroke
     return brokenWordsOf(shape.id, def.shownLinesOf(shape, size))
   })
   if (byConnector(catalog, page).length === 0) return shapes
-  return [...shapes, ...drawnOf(catalog, page).paths.flatMap(p => brokenWordsOf(p.id, p.shown))]
+  return [...shapes, ...drawnOf(catalog, page).paths.flatMap(p => brokenWordsOf(p.id, p.shownLines))]
 }
 
 // ページの slide の形の、語の途中で折り返した所（重ねの順に。拡大率を持つ形は、中身を描く大きさの形 innerOf と slideScaleOf の大きさで）
