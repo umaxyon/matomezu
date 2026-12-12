@@ -7,9 +7,17 @@ import (
 	"testing"
 )
 
-// MCP は、渡すコマンドがあるときだけ、起こす知らせの watch を、AI のプログラムのプロセス id とセッション id を付けて子のプロセスで立てる
+// MCP は、AI ごとの watch のコマンドがあれば、それに AI のプログラムのプロセス id を付けて子のプロセスで立てる（プロセス id が分からなければ立てない）。
+// 無ければ、渡すコマンドがあるときだけ、watch に AI のプログラムのプロセス id とセッション id を付けて立てる
 func TestMCPWatchArgs(t *testing.T) {
 	t.Parallel()
+	codex := &mcpCmd{Watch: []string{"codex", "watch"}, Deliver: []string{"ignored"}}
+	if got, want := codex.watchArgs("77", "S1"), []string{"codex", "watch", "--host", "77"}; !slices.Equal(got, want) {
+		t.Fatalf("the AI's watch = %q", got)
+	}
+	if got := codex.watchArgs("", "S1"); got != nil {
+		t.Fatalf("the AI's watch without the host = %q", got)
+	}
 	if got := (&mcpCmd{}).watchArgs("77", "S1"); got != nil {
 		t.Fatalf("without a deliver command = %q", got)
 	}
