@@ -6,9 +6,11 @@
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
 // - モデル（context のフック）: 会話のモデルが変わったら matomezu opencode hook model で知らせる
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
+// - 置き換えた会話（RPC のメソッド left・arrived）: TUI のプラグインが、/new と /clear で離れた会話と、そのあと開いた会話を渡す。
+//   新しい会話の最初のターンで、置き換えた前の会話を hook prompt に添える（replaced.ts）
 // - MCP: matomezu の MCP を、フォルダごとに "matomezu" の名で足す（開くフォルダが matomezu のリポジトリなら、開発の常駐を選ぶ）
 // 親を持つ会話（サブエージェントの会話）では、ターンの始まりとモデルを行わない（Claude Code はサブエージェントのターンでフックを呼ばない）
-// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない
+// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
 import { Rpc } from "@opencode/plugin/rpc"
 import { Schema } from "effect"
 import {
@@ -17,19 +19,37 @@ import {
   type McpServer,
   mcpServer,
   quietly,
+  replaced,
   type Say,
   type SessionApi,
   sendModel,
   startWatch,
   talked,
+  tellMissing,
   wokenTurn,
 } from "./matomezu"
-import { MESSAGE_EVENT, type MessageData, RPC_ID } from "./names"
+import {
+  ARRIVED_METHOD,
+  type ArrivedData,
+  LEFT_METHOD,
+  type LeftData,
+  MESSAGE_EVENT,
+  type MessageData,
+  RPC_ID,
+} from "./names"
+import { onArrived, onLeft } from "./replaced"
 
-// 利用者に見せる文を TUI に届ける RPC（メソッドは無く、知らせだけ）
+// TUI とのやり取りの RPC: 利用者に見せる文を TUI に届ける知らせと、TUI が離れた会話を受けるメソッド
+const done = Schema.Struct({})
 const notices = Rpc.define({
   id: RPC_ID,
-  methods: {},
+  methods: {
+    [LEFT_METHOD]: { input: Schema.Struct({ tui: Schema.String, from: Schema.String }), output: done },
+    [ARRIVED_METHOD]: {
+      input: Schema.Struct({ tui: Schema.String, sessionID: Schema.String, from: Schema.String }),
+      output: done,
+    },
+  },
   events: { [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) } },
 })
 
@@ -40,7 +60,10 @@ type Context = {
   rpc: {
     register(
       definition: typeof notices,
-      handlers: Record<string, never>,
+      handlers: {
+        [LEFT_METHOD]: (input: LeftData) => Promise<object>
+        [ARRIVED_METHOD]: (input: ArrivedData) => Promise<object>
+      },
     ): Promise<{ dispose(): Promise<unknown>; events: { emit(name: string, data: MessageData): Promise<unknown> } }>
   }
 }
@@ -50,8 +73,23 @@ export default {
   async setup(ctx: Context) {
     const m = await findMatomezu(ctx.location?.directory ?? process.cwd())
     if (m === undefined) return ignore
+    if ("missing" in m) {
+      await ctx.session.hook("prompt", e => quietly(() => tellMissing(ctx.session, m, e)))
+      return ignore
+    }
     await quietly(() => ctx.mcp.transform(draft => draft.set("matomezu", mcpServer(m))))
-    const rpc = await ctx.rpc.register(notices, {}).catch(() => undefined)
+    const rpc = await ctx.rpc
+      .register(notices, {
+        [LEFT_METHOD]: async input => {
+          onLeft(replaced(), input)
+          return {}
+        },
+        [ARRIVED_METHOD]: async input => {
+          onArrived(replaced(), input)
+          return {}
+        },
+      })
+      .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const stopWatch = startWatch(m)
     await ctx.session.hook("prompt", e => quietly(() => talked(ctx.session, m, say, e)))
