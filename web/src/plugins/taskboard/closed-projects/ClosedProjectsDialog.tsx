@@ -1,5 +1,5 @@
 // 閉じたプロジェクトの一覧のダイアログ: 行ごとに名前・チケットの数・［削除］。［削除］は確かめてから、利用者だけのアクション project-remove を 1 回行い、
-// 常駐の答えを待つ（常駐は、行う前にデータ全体のバックアップを取る。取れなければ断るので、ダイアログの中に出す）
+// 常駐の答えを待つ（断られたら、ダイアログの中に出す）
 import { useState } from "react"
 import { useActions, useCoreCatalog, useMessages, useRecords } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
