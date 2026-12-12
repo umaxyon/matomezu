@@ -51,7 +51,7 @@ func TestBundleHash(t *testing.T) {
 		"hooks/hooks.json":          `{"hooks":{}}`,
 		".codex-plugin/plugin.json": `{"name":"matomezu"}`,
 		"__pycache__/a.pyc":         "x",
-		"SKILL.md":                  "# skill\n",
+		"notes.md":                  "# skill\n",
 	} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -62,7 +62,7 @@ func TestBundleHash(t *testing.T) {
 		}
 	}
 	got, err := BundleHash(root)
-	if want := "sha256:dfd1d69eff9e4b806a48285248fa75fee8a5604d8d0311c759307c071b7e9d19"; err != nil || got != want {
+	if want := "sha256:d99ccc66fa1aa393333126b3a9244012a43a6d60b9929e71790c872b5339cc77"; err != nil || got != want {
 		t.Fatalf("BundleHash = %q, %v, want %q", got, err, want)
 	}
 }
