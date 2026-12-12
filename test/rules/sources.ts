@@ -88,8 +88,8 @@ export const LIBRARY_READERS: Record<string, readonly string[]> = {
 export const baseAllowed = (rel: string) => (t: string) =>
   (isView(rel) ? t === "ui" || ALLOWED.ui!(t) : t === "core" || t === "store" || t === "zod") ||
   (LIBRARY_READERS[rel]?.includes(t) ?? false)
-// base 以外のビルトインプラグインは、プラグイン API と zod だけ（見た目は plugin-api/ui と react も。react-dom は読まない: 追加プラグインが借りられる物と合わせる。
-// document.body に描くゴーストは base の GhostArea で描く）。状態は plugin-api/ui のフックで読む
+// base 以外のビルトインプラグインは、プラグイン API と zod だけ（見た目は plugin-api/ui と react も。react-dom は読まない: 重ねて描くのは base の部品で、
+// ドラッグのゴーストは GhostArea、重ねて描く先は layerOf）。状態は plugin-api/ui のフックで読む
 export const apiAllowed = (rel: string) => (t: string) =>
   t === "plugin-api" ||
   t === "plugin-api/builtin" ||

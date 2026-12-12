@@ -808,6 +808,7 @@ test("matomezu/ui が出す名前", () => {
     "inStandLayer",
     "inTextAssist",
     "inlineClass",
+    "layerOf",
     "markdownDocumentOnSkin",
     "modPressed",
     "onPressAnywhere",
