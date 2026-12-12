@@ -85,10 +85,10 @@ export function TaskboardView() {
               actions={
                 <>
                   <SettingsGear project={project.id} onOpen={() => openSettings(project.id)} />
+                  <AddTicketButton project={project} />
                   <FilterIndicator />
                 </>
               }
-              end={<AddTicketButton project={project} />}
               center={
                 <BoardSwitch
                   shown={shown}
