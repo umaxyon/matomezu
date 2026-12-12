@@ -1,0 +1,80 @@
+// 図面の見出し: 道具箱から置くとすぐ字を書き、改行で行を分け（幅では折り返さない）、角のつまみで字ごと大きさを変える
+import { expect, type Page, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { TO_TEXT_END } from "./helpers/keys"
+import { items, onPaper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
+
+const writer = (page: Page) => page.getByRole("textbox", { name: "見出し" })
+
+async function placeHeading(page: Page, text: string) {
+  await pickFooterMenuTool(page, "見出し")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  await expect(writer(page)).toBeFocused()
+  await page.keyboard.type(text)
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+}
+
+test("見出しを置くと、すぐ字を書く。Enter は改行で、Escape で書いた字のまま終え、置いた見出しを選んだまま。ダイアログは開かない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "見出し")
+  const at = await onPaper(page, 200, 150)
+  await page.mouse.click(at.x, at.y)
+  await expect(writer(page)).toBeFocused()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.keyboard.type("11 月の")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("問い合わせ")
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+  const heading = items(page)
+  await expect(heading).toHaveCount(1)
+  await expect(heading).toHaveAttribute("data-selected", "true")
+  await expect(heading).toContainText("11 月の")
+  await expect(heading).toContainText("問い合わせ")
+  const box = (await heading.boundingBox())!
+  // 2 行（字の大きさ 28 × 行の高さ 1.3 の 2 つ分）。拡大率に依らず、幅より高さで比べる
+  expect(box.height).toBeGreaterThan(box.width * 0.4)
+})
+
+test("長い字でも折り返さず、幅が字に合わせて伸びる", async ({ page }) => {
+  await openFirstBook(page)
+  await placeHeading(page, "短い")
+  const heading = items(page)
+  const short = (await heading.boundingBox())!
+  await heading.dblclick()
+  await expect(writer(page)).toBeFocused()
+  await page.keyboard.press(TO_TEXT_END)
+  await page.keyboard.type("見出しをずっと長く書き足していく")
+  await page.keyboard.press("Escape")
+  await expect(writer(page)).toBeHidden()
+  await expect.poll(async () => (await heading.boundingBox())!.width).toBeGreaterThan(short.width * 4)
+  expect(Math.abs((await heading.boundingBox())!.height - short.height)).toBeLessThan(1)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
+test("右下の角のつまみを広げると、字ごと大きくなる（高さも比で伸び、左上はそのまま）", async ({ page }) => {
+  await openFirstBook(page)
+  await placeHeading(page, "見出し")
+  const heading = items(page)
+  const before = (await heading.boundingBox())!
+  const fontOf = () => heading.evaluate(el => Number.parseFloat(getComputedStyle(el.querySelector("div")!).fontSize))
+  const fontBefore = await fontOf()
+  const grip = (await heading.locator('[data-grip="bottom-right"]').boundingBox())!
+  const x = grip.x + grip.width / 2
+  const y = grip.y + grip.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + before.width, y, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await heading.boundingBox())!.width).toBeGreaterThan(before.width * 1.8)
+  const after = (await heading.boundingBox())!
+  expect(after.height).toBeGreaterThan(before.height * 1.8)
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+  expect(await fontOf()).toBeGreaterThan(fontBefore * 1.8)
+})
