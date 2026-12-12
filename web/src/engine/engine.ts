@@ -56,7 +56,7 @@ import {
   sentToRooms,
   unexpiredOf,
 } from "./annotations"
-import { archiveScopeOf } from "./archive"
+import { archivePreviewOf, archiveScopeOf } from "./archive"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
@@ -633,6 +633,9 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuArchiveScope?: (folders: string, subject: string, id: string) => string }
 ).matomezuArchiveScope = (folders, subject, id) => archiveScopeOf(assembled, folders, subject, id)
+// 読んだプロジェクトアーカイブの、インポートの下見（core/archive-import.ts。入力は archive.ts の archivePreviewOf）
+;(globalThis as { matomezuArchivePreview?: (input: string) => string }).matomezuArchivePreview = input =>
+  archivePreviewOf(assembled, input)
 
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>

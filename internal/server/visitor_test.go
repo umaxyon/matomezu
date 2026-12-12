@@ -44,7 +44,7 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 			continue
 		}
 		headers := visitor
-		if path == "/api/assets" || path == "/api/screen-plugins/stage-zip" { // バイト列を受ける口
+		if path == "/api/assets" || path == "/api/screen-plugins/stage-zip" || path == "/api/archive/preview" { // バイト列を受ける口
 			headers = map[string]string{"Cookie": visitor["Cookie"], "Content-Type": octetStream}
 		}
 		if code, body := send(t, method, s.URL+path, body, headers); code != 403 || body != "visitor-refused" {
