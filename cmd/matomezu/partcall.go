@@ -128,7 +128,7 @@ func (c partCall) newerPart() *aiwire.PartMismatch {
 func partVersion(p aiClient) string {
 	for _, env := range p.pluginRootEnvs {
 		if root := os.Getenv(env); root != "" {
-			if v, err := pluginVersion(filepath.Join(root, p.manifest, "plugin.json")); err == nil {
+			if v, err := pluginVersion(filepath.Join(root, p.partManifest)); err == nil {
 				return v
 			}
 		}

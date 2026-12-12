@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
@@ -21,9 +22,9 @@ type aiClient struct {
 	remove  [][]string // プラグインを外すコマンド（並びは打つ順。最初の語が AI のプログラムのコマンド）
 	// packageFolder は、npm の matomezu のパッケージの中のプラグインのフォルダ（matomezu plugin-path が答える。AI のプログラムが npm から入れるなら空）
 	packageFolder string
-	// pluginRootEnvs・manifest は、AI のプログラムが部品の行に渡す部品の場所の環境変数と、その下の plugin.json のフォルダ（部品の版を読む。読めなければ空）
+	// pluginRootEnvs・partManifest は、部品の行に渡る部品の場所の環境変数（AI のプログラムか部品が入れる）と、その下の、部品の版を書いたファイル（部品の版を読む。読めなければ空）
 	pluginRootEnvs []string
-	manifest       string
+	partManifest   string
 	// splitAnswer は、部品のフックが答えを talked --format split の形で読むか（偽なら Claude Code のフックの形）
 	splitAnswer bool
 	// plugin は、matomezu plugin install・enable・disable と update が扱う、同梱のプラグイン（AI のプログラムが npm から入れるなら nil）
@@ -58,7 +59,7 @@ type desktopCLI struct {
 var aiClients = []aiClient{
 	{
 		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudeprogram.Remove, desktop: claudeDesktop, reloadsItself: true,
-		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, manifest: claudeprogram.ManifestDir,
+		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, partManifest: filepath.Join(claudeprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "claude-code", program: "claude", manifest: claudeprogram.ManifestDir,
@@ -73,7 +74,7 @@ var aiClients = []aiClient{
 	},
 	{
 		name: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun,
-		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, manifest: codexprogram.ManifestDir,
+		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "codex", program: "codex", manifest: codexprogram.ManifestDir,
@@ -87,6 +88,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
+		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 }
 

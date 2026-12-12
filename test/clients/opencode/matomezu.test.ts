@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import {
+  envOf,
+  failedText,
   type Matomezu,
   mcpServer,
   onPath,
   type Processes,
   type PromptEvent,
+  type Ran,
   type SessionApi,
   sendModel,
   startWatch,
@@ -13,14 +16,15 @@ import {
   wokenTurn,
 } from "../../../clients/opencode/matomezu"
 
-// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）には answer を返す。spawn は立てた watch を残す
-const fakeProcesses = (answer = "") => {
+// 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
+const fakeProcesses = (answer: string | Ran = "") => {
   const runs: { args: string[]; input?: string }[] = []
   const spawned: (WatchChild & { killed: number; args: string[] })[] = []
   const p: Processes = {
     run: async (_m, args, input) => {
       runs.push({ args, input })
-      return args.slice(0, 3).join(" ") === "opencode hook prompt" ? answer : ""
+      if (args.slice(0, 3).join(" ") !== "opencode hook prompt") return { out: "" }
+      return typeof answer === "string" ? { out: answer } : answer
     },
     spawn: (_m, args) => {
       const child = {
@@ -123,6 +127,28 @@ describe("ターンの始まり", () => {
     const remove = fakeSession()
     await talked(remove.session, m, say, event(), fakeProcesses("").p)
     expect(remove.calls).toEqual(["remove matomezu"])
+  })
+
+  test("matomezu が 0 でない値で終わったら（部品の行を読めない古い matomezu など）、落ちた行と訳と外し方を文脈の項目に入れる", async () => {
+    const { session, calls } = fakeSession()
+    const failed = "error: unexpected argument opencode"
+    await talked(session, m, say, event(), fakeProcesses({ out: "", failed }).p)
+    const text = failedText(m, ["opencode", "hook", "prompt"], failed)
+    expect(calls).toEqual([`put matomezu ${text}`])
+    for (const part of [
+      "`matomezu opencode hook prompt`",
+      "/x/matomezu",
+      "unexpected argument",
+      "`opencode plugin remove matomezu-opencode`",
+    ]) {
+      expect(text).toContain(part)
+    }
+    expect(failedText({ ...m, root: "/repo" }, ["opencode"], "x")).toContain("build that matomezu again")
+  })
+
+  test("matomezu を動かすときは、このプラグインのフォルダ（package.json の在る所）を環境変数で渡す", () => {
+    expect(envOf(m).MATOMEZU_OPENCODE_PLUGIN_ROOT).toMatch(/clients[\\/]opencode$/)
+    expect(envOf({ ...m, home: "/h" }).MATOMEZU_HOME).toBe("/h")
   })
 
   test("題名は会話の題名に、利用者に見せる文は会話の id を添えて渡す", async () => {
