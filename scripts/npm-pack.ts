@@ -70,7 +70,6 @@ for (const t of targets) {
   if (built !== 0) process.exit(built)
   writeJson(join(dir, "package.json"), platformPackageJson(t, version))
 }
-/** cpSync の filter: Go のパッケージのフォルダ（.go のファイルを持つ）とその中を写さない */
 const main = join(out, "matomezu")
 mkdirSync(join(main, "bin"), { recursive: true })
 writeFileSync(join(main, "bin", "matomezu.js"), binEntry)

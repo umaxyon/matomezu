@@ -28,6 +28,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | リフレッシュリクエストで会話のコンパクトをする | 作った。未確認（M-0614）。mod が turn.complete で $.session.compact。DISABLE_COMPACT なら compact を名乗らない | 作った。未確認（M-0614。matomezu run の中だけ）。run が /compact を打ち、PostCompact まで（上限 5 分）ほかの文を打たない | できない | 部品なし |
 | 会話のコンパクトのあと、参加を伝える文を渡し直す（頼んだ物も自動の物も） | 作った。未確認（M-0614）。SessionStart（source compact）のフック hook model が /api/ai/compacted を呼び、additionalContext で渡す。要約のすぐあとに来る | 作った。未確認（M-0614）。SessionStart（source compact）は要約のあと最初に打った文で来る。PostCompact の hook context-use が済んだと知らせる | できない | 部品なし |
 | 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 部品なし |
+| AI のプログラムが部品の更新で止めたフックを直す・伝える | —（フックの中身で承認し直す仕組みが無い） | 作った。未確認（M-0643）。Codex はプラグインのフォルダ全体の中身でフックの承認を覚え、変わると止める。matomezu update と plugin install が、承認したあとで変わった matomezu のフックを config/batchWrite で承認し、開いている会話の直し方（/hooks で t か起動し直し）を出す。join の答えに、その会話（制御ソケットの hooks/list の threadId）がフックを止めていれば stopped を添える。家は ~/.codex か matomezu の環境の CODEX_HOME（MCP は CODEX_HOME を受けない） | — | 部品なし |
 
 - Antigravity: リポジトリに部品が無い。対応するときは clients/ に部品を足し、この列を埋める
 - clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
@@ -39,6 +40,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
 - コマンドのあと（Codex の matomezu run）: /model で選んで閉じたあと・/theme を Esc で閉じたあと・/vim のノーマルモードで、知らせが打たれるか。/model を開いたままだと打たないか。/resume・Ctrl+X・空の CLIプロンプトの ← のあとは話しかけまで待つか。Codex を上げたら、空の CLIプロンプトの一番下の行に「? for shortcuts」が出るか
+- フックの承認（Codex）: matomezu update で版が変わったあと、開いている会話で matomezu のフックが止まるか（「Hook failed / plugin contents changed」）・/hooks で t を押すと戻るか・新しい会話は訊かれずに動くか・承認しないで起動した会話の join の答えに stopped が付くか
 - リフレッシュ: 会話のクリアは、会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
 - 会話のコンパクト: コンテキストを減らす指示で「要約して続ける」を送り、AI がリフレッシュリクエストを行ったターンの終わりに要約が始まり、済んだあと参加を伝える文が会話に届くか（自動のコンパクトのあとも届くか）。要約できなかったときは、次のターンの終わりに知らせが 1 度来るか
 - 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
