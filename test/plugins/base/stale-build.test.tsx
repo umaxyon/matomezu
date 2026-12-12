@@ -25,6 +25,7 @@ test("つなぎ直した常駐が別の版なら、版の違いと捨てた操�
     instance.setStaleBuild({
       from: { version: "0.3.0", dataVersion: 7 },
       to: { version: "0.3.1", dataVersion: 8 },
+      reason: "version",
       dropped: 2,
     }),
   )
@@ -38,6 +39,25 @@ test("つなぎ直した常駐が別の版なら、版の違いと捨てた操�
   expect(reloaded).toBe(1)
 })
 
+test("つなぎ直した常駐のデータがリストアされていれば、データがリストアされたと出す", () => {
+  const instance = createMatomezu({ plugins: BUILTIN_UI, lang: "ja", reloadWindow: () => {} })
+  render(
+    <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  act(() =>
+    instance.setStaleBuild({
+      from: { version: "1.0.0", dataVersion: 7 },
+      to: { version: "1.0.0", dataVersion: 7, restored: "r1" },
+      reason: "restored",
+      dropped: 1,
+    }),
+  )
+  const dialog = screen.getByRole("alertdialog", { name: "データがリストアされました" })
+  expect(dialog.textContent).toContain("届いていない操作 1 件")
+})
+
 test("つなぎ直した常駐が版もデータの形も同じで、配る画面だけ違えば、画面が新しくなったと出す", () => {
   const instance = createMatomezu({ plugins: BUILTIN_UI, lang: "ja", reloadWindow: () => {} })
   render(
@@ -49,6 +69,7 @@ test("つなぎ直した常駐が版もデータの形も同じで、配る画�
     instance.setStaleBuild({
       from: { version: "dev", dataVersion: 7, web: "aaa" },
       to: { version: "dev", dataVersion: 7, web: "bbb" },
+      reason: "screen",
       dropped: 0,
     }),
   )

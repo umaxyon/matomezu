@@ -1,6 +1,7 @@
 // タスクボードの文言。フォルダごとの文言の表を 1 つにする
 import { joinMessages } from "../base"
 import { BOARD_MESSAGES } from "./board/messages"
+import { CLOSED_PROJECTS_MESSAGES } from "./closed-projects/messages"
 import { COMPLETION_MESSAGES } from "./completion/messages"
 import { CURRENT_TICKET_MESSAGES } from "./current-ticket/messages"
 import { CURRENT_WORK_MESSAGES } from "./current-work/messages"
@@ -17,6 +18,7 @@ import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 export const TASKBOARD_MESSAGES = joinMessages(
   COMPLETION_MESSAGES,
   PROJECT_MESSAGES,
+  CLOSED_PROJECTS_MESSAGES,
   STORY_MESSAGES,
   TICKET_MESSAGES,
   TICKET_HISTORY_MESSAGES,

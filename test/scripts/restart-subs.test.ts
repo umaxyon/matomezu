@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { join } from "node:path"
 import {
   continuePrompt,
   launchArgs,
@@ -35,7 +36,8 @@ test("サブの名前とモデルを読む", () => {
 })
 
 test("会話の記録のフォルダは英数字以外を - にする", () => {
-  expect(projectDir("/home/u/matomezu/平行作業用", "/h")).toBe("/h/.claude/projects/-home-u-matomezu------")
+  // 区切りは動く OS のもの（Windows の Claude Code も Windows の区切りで置く）
+  expect(projectDir("/home/u/matomezu/平行作業用", "/h")).toBe(join("/h/.claude/projects/-home-u-matomezu------"))
 })
 
 const line = (o: unknown) => JSON.stringify(o)

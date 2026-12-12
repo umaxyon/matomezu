@@ -247,6 +247,8 @@ export const ERRORS = {
   E440: "this window has no server to install plugins",
   E441: "the server could not read the plugin to install: {status}",
   E442: "the server could not install the plugin {id}: {status}",
+  E443: "this window has no server to ask about backups",
+  E444: "the server could not {request} the backups: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -95,11 +95,34 @@ func (c *serveCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	store, err := storage.OpenSQLite(h.DataPath())
+	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
+	dirty, err := storage.ChangedSinceBackup(h.DataPath(), h.BackupsDir())
+	if err != nil {
+		return err
+	}
+	store, err := storage.OpenSQLiteWith(h.DataPath(), storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true})
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	if err := storage.PruneBackups(h.BackupsDir(), storage.KeepBeforeChange, storage.BackupBeforeForm); err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
+	daily, err := storage.NewDailyBackups(store, func() storage.BackupPolicy { return backupPolicy(h) }, dirty)
+	if err != nil {
+		return err
+	}
+	// 書き込みのあった日に 1 回、データのバックアップを取る（利用者が毎日の分を止めていなければ）
+	go func() {
+		for now := time.Now(); ; now = <-time.After(backupCheckEvery) {
+			if s, _ := h.ReadBackupSettings(); s.Daily == home.BackupDailyOff {
+				continue
+			}
+			if err := daily.Tick(now); err != nil {
+				fmt.Fprintln(os.Stderr, "backup:", err)
+			}
+		}
+	}()
 	eng, err := engine.New()
 	if err != nil {
 		return err
@@ -131,8 +154,37 @@ func (c *serveCmd) Run() error {
 		hub.NoteDropped(d.dir, d.err)
 	}
 	hub.SetPluginsDir(h.PluginsDir())
-	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS)})
+	restored, err := h.ReadRestored()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "restore:", err)
+	}
+	hub.SetBuild(server.Build{Version: version, DataVersion: storage.DataVersion(), Web: server.WebPrint(webFS), Restored: restored.Mark})
+	// リストアして立て直したら、参加中の AI に 1 度だけ知らせる
+	if restored.Mark != "" && !restored.Told {
+		hub.TellRestored(restored.At)
+		if err := noteRestoredDepartures(hub, restored); err != nil {
+			fmt.Fprintln(os.Stderr, "restore: could not find the AIs the restored data does not have:", err)
+		}
+		if err := h.RestoredTold(); err != nil {
+			fmt.Fprintln(os.Stderr, "restore:", err)
+		}
+	}
 	hub.SetCommand(typedName("matomezu"))
+	hub.SetBackups(server.Backups{
+		Dir:        h.BackupsDir,
+		DefaultDir: h.DefaultBackupsDir(),
+		Take:       daily.TakeNow,
+		Settings:   func() (server.BackupSettings, error) { return backupSettings(h) },
+		Configure:  func(s server.BackupSettings) error { return configureBackups(h, s) },
+		Restore: func(path string) error {
+			go func() {
+				if err := runRestore(h, path); err != nil {
+					fmt.Fprintln(os.Stderr, "restore:", err)
+				}
+			}()
+			return nil
+		},
+	})
 	// 新しい版を、立ったときと 1 日ごとに確かめる（利用者の設定が許せば。開発の版は確かめない）
 	if version == devVersion {
 		hub.SetUpdateCheck(version, nil)
@@ -487,6 +539,67 @@ func shootPage(ctx context.Context, url string, width, height int) ([]byte, erro
 		return nil, fmt.Errorf("%w: %v", server.ErrNoBrowser, err)
 	}
 	return png, err
+}
+
+// backupCheckEvery は、毎日の分のバックアップを取るかを見る間（日が変わって最初に見たときに取る）
+const backupCheckEvery = time.Hour
+
+// backupPolicy は、保管庫 h のバックアップの置き場と設定（設定のファイルが読めなければ既定で取り、訳を出す）
+func backupPolicy(h *home.Home) storage.BackupPolicy {
+	s, err := h.ReadBackupSettings()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "backup:", err)
+	}
+	return storage.BackupPolicy{Dir: h.BackupsDir(), Keep: s.Keep}
+}
+
+// backupSettings は、保管庫 h のバックアップの設定を、画面とやり取りする形で
+func backupSettings(h *home.Home) (server.BackupSettings, error) {
+	s, err := h.ReadBackupSettings()
+	daily := server.BackupDailyOn
+	if s.Daily == home.BackupDailyOff {
+		daily = server.BackupDailyOff
+	}
+	return server.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir}, err
+}
+
+// configureBackups は、画面から受けた設定 s を保管庫 h に書く。置き場（空なら既定）に書けなければ断り、何も変えない
+func configureBackups(h *home.Home, s server.BackupSettings) error {
+	dir := s.Dir
+	if dir == "" {
+		dir = h.DefaultBackupsDir()
+	}
+	if err := storage.CheckBackupsDir(dir); err != nil {
+		return err
+	}
+	daily := home.BackupDailyOn
+	if s.Daily == server.BackupDailyOff {
+		daily = home.BackupDailyOff
+	}
+	return h.WriteBackupSettings(home.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir})
+}
+
+// noteRestoredDepartures は、リストアの前のデータ（印 r の Before）の写しを開き、そのとき参加していて、リストアしたデータに無い AI を、
+// 外れた参加者として常駐に記録させる（その会話に 1 度だけ伝える）。前のデータのバックアップには書かない
+func noteRestoredDepartures(hub *server.Hub, r home.Restored) error {
+	if r.Before == "" {
+		return nil
+	}
+	dir, err := os.MkdirTemp("", "matomezu-restored-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	copied := filepath.Join(dir, "before.db")
+	if err := storage.CopyData(r.Before, copied); err != nil {
+		return err
+	}
+	before, err := storage.OpenSQLite(copied)
+	if err != nil {
+		return err
+	}
+	defer before.Close()
+	return hub.NoteRestoredDepartures(before, r.At)
 }
 
 // notBuilt は、立つときに変換できずに外した追加プラグインのフォルダと訳

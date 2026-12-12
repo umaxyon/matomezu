@@ -70,7 +70,8 @@ test("main を origin へ push し、origin の main が進む", () => {
   git(main, "remote", "add", "origin", origin)
   const sha = commit("b.txt", "b\n", "b")
   expect(pushMain(main)).toEqual({ ok: true })
-  expect(git(origin, "rev-parse", "refs/heads/main")).toBe(sha)
+  // bare のリポジトリは --git-dir で読む（safe.bareRepository=explicit の git は、cwd で見つけた bare を読まない）
+  expect(git(main, "--git-dir", origin, "rev-parse", "refs/heads/main")).toBe(sha)
 })
 
 test("push できなければ理由の 1 行を返す", () => {

@@ -39,7 +39,8 @@ export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {
   backyards: [ADMIN_BOOK.id],
   follow: (change, ctx) => {
     const key = ADMIN_BOOK_KEY
-    if (change.after === REMOVED) return { backyard: [{ backyard: ADMIN_BOOK.id, key, does: "purge" }] }
+    // 印が消えたら、そのブックは core が完全に消す
+    if (change.after === REMOVED) return {}
     const title = translate(ctx.catalog.messages, ctx.naming.lang, kit.message("Administrator"))
     const book = withBackyardPages({ id: ctx.newId(), title, lineup: [] }, ADMIN_BOOK.id, ctx)
     if ("declined" in book || pagesOf(book).length === 0) return {}

@@ -30,7 +30,7 @@
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・unrun・overdue・flaky を足す（赤い時間を測るため）
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, posix, resolve } from "node:path"
 import {
   commonDir,
   fastForward,
@@ -99,7 +99,7 @@ export function testerScripts(read: (file: string) => string | undefined, entry 
     if (text === undefined) return
     seen.add(file)
     for (const m of text.matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
-      const to = join(dirname(file), m[1] ?? "")
+      const to = posix.join(posix.dirname(file), m[1] ?? "")
       walk(to.endsWith(".ts") ? to : `${to}.ts`)
     }
   }

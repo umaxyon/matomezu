@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { decide, type FileView, hookOutput, type OpenFile, READ_OUTPUT_LIMIT_BYTES } from "../../scripts/read-guard"
 
 const LIMIT = READ_OUTPUT_LIMIT_BYTES
@@ -15,7 +15,8 @@ const binary = (size: number): FileView => {
   bytes[10] = 1
   return { size, bytes }
 }
-const files: Record<string, FileView> = {
+// decide はパスを resolve で解く（Windows では /w が C:\w になる）ので、偽のファイルの名前も resolve でそろえる
+const files: Record<string, FileView> = byResolved({
   "/w/big.ts": text("x".repeat(LIMIT + 1)),
   "/w/small.ts": text("x".repeat(LIMIT)),
   "/w/half.ts": text("x".repeat(LIMIT / 2 + 1)),
@@ -25,8 +26,11 @@ const files: Record<string, FileView> = {
   "/w/oneline.js": text("y".repeat(LIMIT * 3)),
   "/w/bin": binary(LIMIT * 3),
   "/w/noext": text(lines(LIMIT_LINES * 2)),
+})
+function byResolved(named: Record<string, FileView>): Record<string, FileView> {
+  return Object.fromEntries(Object.entries(named).map(([p, f]) => [resolve(p), f]))
 }
-const open: OpenFile = p => files[p]
+const open: OpenFile = p => files[resolve(p)]
 
 test.each([
   ["上限を超える cat", "cat big.ts", true],

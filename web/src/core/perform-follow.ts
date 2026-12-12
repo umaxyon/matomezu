@@ -18,6 +18,7 @@ import { withChanges } from "./folders-changes"
 import { shownBetween } from "./hidden-library"
 import {
   awaitingEnded,
+  backyardRemovals,
   bornHiddenIn,
   entryChangesOf,
   followChanges,
@@ -145,13 +146,29 @@ export function withFollowed(
     ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
-  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations ?? NO_BOOK_NOTES)
-  if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
+  const bookNotes = world.bookAnnotations ?? NO_BOOK_NOTES
+  const yard = followedInBackyard(world, world.annotations, followed.backyard, bookNotes)
+  // 消えたレコードのバックヤードのブックを core が消す事は、フォローステップが行った後に当てる。編集ロックでは、アクションが自分で変えた物と同じに扱う
+  // （利用者でも断る followedRows に入れない）
+  const purges = backyardRemovals(ctx.catalog, source, world, followed.records)
+  const purged =
+    yard.ok && purges.length > 0
+      ? followedInBackyard(
+          yard.changes ? withChanges(world, yard.changes) : world,
+          { ...world.annotations, ...yard.annotations },
+          purges,
+          id => yard.bookAnnotations[id] ?? bookNotes(id),
+        )
+      : undefined
+  const needs = [...(yard.ok ? [] : yard.needs), ...(purged && !purged.ok ? purged.needs : [])]
+  if (!yard.ok || (purged && !purged.ok)) return { ok: false, reason: "needs-rows", books: [...new Set(needs)] }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
   const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
   if (hiding) return { ok: false, reason: "refused", detail: `a follow step: ${hiding}` }
-  if (action && yard.changes) {
-    const kept = brokenIn(ctx, action, world, withChanges(world, yard.changes), "follow")
+  // 認可ステップは、core が消す物も、フォローステップが変えた物と同じに確かめる（followed を名乗った認可ステップが止められる）
+  const checked = purged?.changes ? joined(yard.changes, purged.changes) : yard.changes
+  if (action && checked) {
+    const kept = brokenIn(ctx, action, world, withChanges(world, checked), "follow")
     if (kept) return { ok: false, reason: "denied", ...kept }
   }
   // 隠しページで生まれるタイプの、フォローステップが作ったページは、確かめの後に土台が隠しページにして入れる
@@ -168,18 +185,25 @@ export function withFollowed(
       ...retitled(tables?.folders),
     ]),
   ]
+  const all = purged?.changes ? joined(tables, purged.changes) : tables
   return {
     ok: true,
     records: followed.records,
     followed: followed.followed,
     hostMessages: followed.hostMessages,
-    ...(tables ? { changes: tables } : {}),
+    ...(all ? { changes: all } : {}),
     aiEditTickets: followed.aiEditTickets,
-    annotations: yard.annotations,
-    bookAnnotations: yard.bookAnnotations,
+    annotations: { ...yard.annotations, ...purged?.annotations },
+    bookAnnotations: { ...yard.bookAnnotations, ...purged?.bookAnnotations },
     followedRows,
   }
 }
+
+// 書庫の変わり first に、その後に当てた変わり then を重ねた物
+const joined = (first: TableChanges | undefined, then: TableChanges): TableChanges => ({
+  pages: { ...first?.pages, ...then.pages },
+  folders: { ...first?.folders, ...then.folders },
+})
 
 // フォローステップが名指す隠しページ（無い。フォローステップは隠しページかを変えない）
 const NO_HIDING: ReadonlySet<string> = new Set()

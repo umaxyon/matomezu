@@ -3,6 +3,7 @@ import { ANSWER_SHEET_MESSAGES } from "./answer-sheet/messages"
 import { ARRANGED_MESSAGES } from "./arranged/messages"
 import { ART_MESSAGES } from "./art/messages"
 import { ASSETS_MESSAGES } from "./assets/messages"
+import { BACKUP_MESSAGES } from "./backup/messages"
 import { BIRDS_MESSAGES } from "./birds/messages"
 import { BOOK_LOOK_MESSAGES } from "./book-look/messages"
 import { BOOK_NEW_MESSAGES } from "./book-new/messages"
@@ -113,6 +114,7 @@ export const BASE_MESSAGES = joinMessages(
   STARTUP_ERROR_MESSAGES,
   STOPPED_MARK_MESSAGES,
   UPDATE_MESSAGES,
+  BACKUP_MESSAGES,
   OFFLINE_MESSAGES,
   WINDOW_IO_MESSAGES,
   WAIT_NUDGE_MESSAGES,

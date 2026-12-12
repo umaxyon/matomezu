@@ -1,0 +1,320 @@
+// バックアップ: データのバックアップを取る・並べる・古い物を消す・バックアップから戻す。
+// バックアップは 1 つのフォルダに、きっかけ・取った時刻・データの形の番号を名前に入れたファイル（BackupName）で置く
+package storage
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+)
+
+// BackupEntry はフォルダの中のバックアップ 1 つ
+type BackupEntry struct {
+	Name string    // ファイル名
+	Kind string    // きっかけ（BackupDaily など）
+	At   time.Time // 取った時刻
+	Form int       // データの形の番号
+	Size int64     // 大きさ（バイト）
+}
+
+var backupNamePattern = regexp.MustCompile(`^([a-z-]+)-(\d{8}-\d{6})-v(\d+)\.db$`)
+
+// ErrBackupsDirNotWritable は、置き場にするフォルダに書けない
+var ErrBackupsDirNotWritable = errors.New("cannot write to the folder")
+
+// CheckBackupsDir は、フォルダ dir を置き場にできるか: 絶対パスで、無ければ作れ、ファイルを書けるか
+func CheckBackupsDir(dir string) error {
+	if !filepath.IsAbs(dir) {
+		return fmt.Errorf("%w: %s is not an absolute path", ErrBackupsDirNotWritable, dir)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("%w: %v", ErrBackupsDirNotWritable, err)
+	}
+	f, err := os.CreateTemp(dir, ".check-*")
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrBackupsDirNotWritable, err)
+	}
+	name := f.Name()
+	f.Close()
+	return os.Remove(name)
+}
+
+// Path は、置き場 dir にあるこのバックアップのファイル
+func (e BackupEntry) Path(dir string) string { return filepath.Join(dir, e.Name) }
+
+// BackupTakenAt は、データのファイル path の時点: バックアップの名前の形なら取った時刻、ほかはファイルを書いた時刻
+func BackupTakenAt(path string) time.Time {
+	if m := backupNamePattern.FindStringSubmatch(filepath.Base(path)); m != nil {
+		if at, err := time.Parse("20060102-150405", m[2]); err == nil {
+			return at
+		}
+	}
+	if info, err := os.Stat(path); err == nil {
+		return info.ModTime()
+	}
+	return time.Time{}
+}
+
+// ListBackups は、フォルダ dir のバックアップを新しい順に返す（フォルダが無ければ空。名前の形の違うファイルは数えない）
+func ListBackups(dir string) ([]BackupEntry, error) {
+	files, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := []BackupEntry{}
+	for _, f := range files {
+		m := backupNamePattern.FindStringSubmatch(f.Name())
+		if m == nil || f.IsDir() {
+			continue
+		}
+		at, err := time.Parse("20060102-150405", m[2])
+		if err != nil {
+			continue
+		}
+		form, _ := strconv.Atoi(m[3])
+		info, err := f.Info()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, BackupEntry{Name: f.Name(), Kind: m[1], At: at, Form: form, Size: info.Size()})
+	}
+	slices.SortFunc(out, func(a, b BackupEntry) int { return b.At.Compare(a.At) })
+	return out, nil
+}
+
+// TakeBackup は、store の今のデータを、きっかけ kind のバックアップとして dir に取る（写し終えるまでは別の名前で書き、終えてから名前を付ける）
+func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return BackupEntry{}, err
+	}
+	name := BackupName(kind, now, DataVersion())
+	tmp := filepath.Join(dir, "."+name+".part")
+	os.Remove(tmp)
+	if err := store.BackupTo(tmp); err != nil {
+		os.Remove(tmp)
+		return BackupEntry{}, fmt.Errorf("back up the data: %w", err)
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
+		os.Remove(tmp)
+		return BackupEntry{}, err
+	}
+	info, err := os.Stat(filepath.Join(dir, name))
+	if err != nil {
+		return BackupEntry{}, err
+	}
+	return BackupEntry{Name: name, Kind: kind, At: now.UTC().Truncate(time.Second), Form: DataVersion(), Size: info.Size()}, nil
+}
+
+// PruneBackups は、dir のきっかけが kinds のどれかのバックアップを、まとめて新しい keep 個だけ残して消す
+func PruneBackups(dir string, keep int, kinds ...string) error {
+	all, err := ListBackups(dir)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, e := range all {
+		if !slices.Contains(kinds, e.Kind) {
+			continue
+		}
+		if n++; n > keep {
+			if err := os.Remove(filepath.Join(dir, e.Name)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// KeepBeforeChange は、「データの形が変わる前」「戻す前」のバックアップを、それぞれ残す数
+const KeepBeforeChange = 3
+
+// ErrNewerForm は、今の matomezu より新しい版が書いたデータのバックアップを戻そうとした
+var ErrNewerForm = errors.New("the backup was taken by a newer matomezu")
+
+// RestoreData は、止まっている常駐のデータ dataPath を、データのファイル src（dir のバックアップか、書き出したファイル）に差し替える。
+// 差し替える前に、今のデータを dir に「戻す前」のバックアップとして取る（今のデータが壊れて開けなければ、ファイルをそのまま写す）。
+// 差し替える物の版は、今のデータの一番大きな版だけ進める（AI が前に読んだ版と同じ番号で、別の中身を通さない）。
+// 返すのは「戻す前」のバックアップのパス（今のデータが無ければ空）
+func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
+	form, err := FormOf(src)
+	if err != nil {
+		return "", err
+	}
+	if form > DataVersion() {
+		return "", ErrNewerForm
+	}
+	var top int64
+	before := ""
+	if _, err := os.Stat(dataPath); err == nil {
+		top, _ = MaxVersion(dataPath)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", fmt.Errorf("back up the data before restoring: %w", err)
+		}
+		before = filepath.Join(dir, BackupName(BackupBeforeRestore, now, formOrZero(dataPath)))
+		if err := CopyData(dataPath, before); err != nil {
+			os.Remove(before)
+			if err := copyBackupFile(dataPath, before); err != nil {
+				return "", fmt.Errorf("back up the data before restoring: %w", err)
+			}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	next := dataPath + ".restoring"
+	if err := copyBackupFile(src, next); err != nil {
+		os.Remove(next)
+		return "", err
+	}
+	if err := RaiseVersions(next, top); err != nil {
+		os.Remove(next)
+		return "", err
+	}
+	for _, side := range []string{"-wal", "-shm"} {
+		if err := os.Remove(dataPath + side); err != nil && !errors.Is(err, os.ErrNotExist) {
+			os.Remove(next)
+			return "", err
+		}
+	}
+	if err := os.Rename(next, dataPath); err != nil {
+		os.Remove(next)
+		return "", err
+	}
+	return before, PruneBackups(dir, KeepBeforeChange, BackupBeforeRestore)
+}
+
+// formOrZero は、ファイル path のデータの形の番号（読めなければ 0）
+func formOrZero(path string) int {
+	form, err := FormOf(path)
+	if err != nil {
+		return 0
+	}
+	return form
+}
+
+func copyBackupFile(src, dst string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, b, 0o600)
+}
+
+// DailyBackups は、前に取ってから書き込みがあれば、日が変わって最初に見たときに 1 回取る物（離れていて書き込みの無い日は取らない）。
+// 利用者が今すぐ取る物も、毎日の分と合わせて数えるので、ここで取る
+type DailyBackups struct {
+	mu     sync.Mutex
+	Store  Storage
+	Policy func() BackupPolicy // 取るたびに読む、今の置き場と設定
+	seen   int64               // 前に見た、書いた行の数（Store.Changes）
+	dirty  bool                // 前に取ってから書き込みがあった
+}
+
+// BackupPolicy は、バックアップの置き場 Dir と、毎日の分（今すぐ取った物も数える）を残す数 Keep
+type BackupPolicy struct {
+	Dir  string
+	Keep int
+}
+
+// NewDailyBackups は、常駐が開いたデータ store の DailyBackups。dirty は、開く前のデータのファイルに、最後の毎日の分より後の書き込みがあったか
+func NewDailyBackups(store Storage, policy func() BackupPolicy, dirty bool) (*DailyBackups, error) {
+	n, err := store.Changes()
+	if err != nil {
+		return nil, err
+	}
+	return &DailyBackups{Store: store, Policy: policy, seen: n, dirty: dirty}, nil
+}
+
+// Tick は、毎日の分を取る設定で、書き込みがあり、今日（now の土地の日付）の毎日の分も今すぐ取った物も無ければ、取って古い物を消す
+func (d *DailyBackups) Tick(now time.Time) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	n, err := d.Store.Changes()
+	if err != nil {
+		return err
+	}
+	if n != d.seen {
+		d.seen, d.dirty = n, true
+	}
+	p := d.Policy()
+	if !d.dirty {
+		return nil
+	}
+	last, err := lastDailyBackup(p.Dir)
+	if err != nil {
+		return err
+	}
+	if !last.IsZero() && sameLocalDay(last.In(now.Location()), now) {
+		return nil
+	}
+	if _, err := TakeBackup(d.Store, p.Dir, BackupDaily, now); err != nil {
+		return err
+	}
+	d.dirty = false
+	return PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
+}
+
+// TakeNow は、利用者が頼んだ今すぐの分を取り、毎日の分と合わせて古い物を消す
+func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	p := d.Policy()
+	e, err := TakeBackup(d.Store, p.Dir, BackupManual, now)
+	if err != nil {
+		return BackupEntry{}, err
+	}
+	if n, err := d.Store.Changes(); err == nil {
+		d.seen, d.dirty = n, false
+	}
+	return e, PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
+}
+
+// ChangedSinceBackup は、データのファイル dataPath（WAL も）が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか。
+// 常駐がデータを開く前に見る（開くと整えるので、ファイルの時刻が変わる）
+func ChangedSinceBackup(dataPath, dir string) (bool, error) {
+	last, err := lastDailyBackup(dir)
+	if err != nil || last.IsZero() {
+		return true, err
+	}
+	for _, p := range []string{dataPath, dataPath + "-wal"} {
+		info, err := os.Stat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return true, err
+		}
+		if info.ModTime().After(last.Add(time.Second)) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// lastDailyBackup は、dir の最後の毎日の分（今すぐ取った物も）を取った時刻（無ければゼロ）
+func lastDailyBackup(dir string) (time.Time, error) {
+	all, err := ListBackups(dir)
+	if err != nil {
+		return time.Time{}, err
+	}
+	for _, e := range all {
+		if e.Kind == BackupDaily || e.Kind == BackupManual {
+			return e.At, nil
+		}
+	}
+	return time.Time{}, nil
+}
+
+func sameLocalDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
+}

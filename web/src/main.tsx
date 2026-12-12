@@ -62,6 +62,12 @@ const store = createMatomezu({
     unstage: staged => client.unstagePlugin(staged),
   },
   updateHost: { check: () => client.checkUpdate(), run: () => client.runUpdate(), log: () => client.updateLog() },
+  backupHost: {
+    list: () => client.backups(),
+    take: () => client.takeBackup(),
+    configure: settings => client.configureBackups(settings),
+    restore: name => client.restoreBackup(name),
+  },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {
     code: () => client.browserCode(),

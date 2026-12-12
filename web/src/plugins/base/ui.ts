@@ -17,6 +17,7 @@ export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
+import { BACKUP_CATEGORY } from "./backup/ui"
 import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -557,6 +558,7 @@ export const BASE_UI = definePluginUi(BASE, {
     STALE_BUILD,
     OFFLINE_MARK,
     UPDATE_CATEGORY,
+    BACKUP_CATEGORY,
     TOOL_PICKER_WIDGET,
     SEARCH_DIALOG,
     BOOK_VIEW,
@@ -669,6 +671,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:text-assists": Record<string, never> // 入力Form に出す補助（何も描かない。窓の根が開ける）
     "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
+    "@matomezu/base:trash-tools": Record<string, never> // 書庫の画面のゴミ箱の上の帯の、［ゴミ箱を空にする］の右に並べるボタン（library/trash-tools.ts）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
@@ -722,6 +725,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stale-build": typeof STALE_BUILD
     "@matomezu/base:offline-mark": typeof OFFLINE_MARK
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY
+    "@matomezu/base:settings-backup": typeof BACKUP_CATEGORY
     "@matomezu/base:tool-picker": typeof TOOL_PICKER_WIDGET
     "@matomezu/base:search-dialog": typeof SEARCH_DIALOG
     "@matomezu/base:book-view": typeof BOOK_VIEW

@@ -11,6 +11,7 @@ import {
   STORY_BOARD_SHOW,
   STORY_MAP_SHOW,
 } from "./board"
+import { CLOSED_PROJECTS_DIALOG } from "./closed-projects"
 import { TICKET_COMPLETE } from "./completion"
 import {
   CURRENT_WORK,
@@ -21,7 +22,7 @@ import {
   TICKET_START,
 } from "./current-work"
 import { kit } from "./kit"
-import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
+import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REMOVE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
 import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import {
@@ -57,6 +58,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       PROJECT_UPDATE,
       PROJECT_CLOSE,
       PROJECT_REOPEN,
+      PROJECT_REMOVE,
       STORY_ADD,
       STORY_UPDATE,
       STORY_PROMPT,
@@ -88,7 +90,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     backyards: [PROJECT_INFO],
     systemFolders: [PROJECT_INFO_FOLDER],
-    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_PROMPT_DIALOG],
+    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_PROMPT_DIALOG, CLOSED_PROJECTS_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
     pluginStates: [
@@ -117,6 +119,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
+    "@matomezu/taskboard:project-remove": typeof PROJECT_REMOVE
     "@matomezu/taskboard:story-add": typeof STORY_ADD
     "@matomezu/taskboard:story-update": typeof STORY_UPDATE
     "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT
@@ -171,6 +174,7 @@ declare module "../../core/catalog" {
   interface DialogTable {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG
     "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT_DIALOG
+    "@matomezu/taskboard:closed-projects": typeof CLOSED_PROJECTS_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
