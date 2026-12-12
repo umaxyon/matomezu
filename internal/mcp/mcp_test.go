@@ -866,3 +866,18 @@ func TestReadBackgroundTakesPageOrBinder(t *testing.T) {
 		}
 	}
 }
+
+// 本体の入れ替わりは、呼び出しのたびに見て、入れ替わったと見た呼び出しにだけ添える
+func TestExeReplacedGoesWithTheCallsAfterTheReplace(t *testing.T) {
+	api := &fakeAPI{answer: `{"ok":true}`}
+	replaced := []bool{false, true}
+	read := 0
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}` + "\n"
+	var out bytes.Buffer
+	if err := Serve(strings.NewReader(call+call), &out, api, Options{Version: "v1", Branch: func() string { return "main" }, Meta: testMeta, Replaced: func() bool { r := replaced[read]; read++; return r }}); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.headers) != 2 || api.headers[0].Get("X-Matomezu-Exe-Replaced") != "" || api.headers[1].Get("X-Matomezu-Exe-Replaced") != "1" {
+		t.Fatalf("headers = %v", api.headers)
+	}
+}

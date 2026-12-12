@@ -43,6 +43,7 @@ func (c runCmd) Run() error {
 		Watches:     true,
 		Noted:       func(_ ptyrun.Event, _, host string) { w.start(host) },
 		Notice:      run.notice,
+		Replaced:    exeReplaced(),
 	})
 	w.stop()
 	if err != nil {

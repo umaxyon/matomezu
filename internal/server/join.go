@@ -14,6 +14,7 @@ package server
 //   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
 //   - 結んだセッションのコンテキストの量（AI のフックが知らせる〈context_use.go〉。置き場所に残し、変わったら窓に知らせる）
 //   - git のブランチ（MCP が呼び出しのたびに X-Matomezu-Branch ヘッダで添える。変わったら置き場所に書いて窓に知らせる）
+//   - MCP の本体が起動したあとに入れ替わったか（MCP が呼び出しのたびに、入れ替わっていれば X-Matomezu-Exe-Replaced ヘッダで添え、届くたびに置き換える。変わったら置き場所に書いて窓に知らせる。client_update.go）
 //   - AI のプログラムのプロセス id と、それが通じる範囲の印（MCP が X-Matomezu-Host・X-Matomezu-Host-Space ヘッダで、フックが host・hostSpace で添える。置き場所に残す。
 //     セッション id が変わったときに、同じプログラム（プロセス id が等しく、範囲の印が食い違わない。aiProgram.is）の参加者へ新しいセッション id を結び直すのに使う。
 //     セッションの AI のプログラムが替わったときは、フックの添えたプロセス id へ送り先エッジを移す（join_session.go の followHost）。
@@ -70,16 +71,18 @@ type participantNote struct {
 	RefreshDue      refreshDue        `json:"dueRefresh,omitzero"`       // 受けたリフレッシュリクエスト（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
 	RefreshLent     refreshLent       `json:"lentRefresh,omitzero"`      // 部品に渡したリフレッシュリクエストと、渡したときの会話（済んだら消す。済まないままターンが終われば、できなかったと AI に 1 度伝えて消す。refresh.go）
 	ClientUpdate    *clientUpdate     `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
-	Ended           bool              `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch_lines.go の wakeStateLocked）
+	// MCPExeReplaced は、呼び出しの MCP が、自分を動かす本体が入れ替わったと添えた（aiwire.ExeReplacedHeader。MCP の呼び出しが届くたびに置き換える。起動し直さないと新しい本体が入らない）
+	MCPExeReplaced bool `json:"mcpExeReplaced,omitempty"`
+	Ended          bool `json:"ended,omitempty"` // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch_lines.go の wakeStateLocked）
 
 	// HandoffAsked は、会話のクリアの頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
 	HandoffAsked *engine.WorkKey `json:"handoffAsked,omitempty"`
 }
 
-// live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、名乗ったリフレッシュリクエストのやり方と、起動し直さないと部品の更新が入らないか。空は省く）
+// live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、名乗ったリフレッシュリクエストのやり方と、起動し直さないと部品か MCP の本体の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
 	l := participantLive{Model: n.Model, Branch: n.Branch, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
-	if n.ClientUpdate.pendingRestart() {
+	if n.ClientUpdate.pendingRestart() || n.MCPExeReplaced {
 		l.PendingUpdate = updateByRestart
 	}
 	return l
@@ -88,7 +91,7 @@ func (n participantNote) live() participantLive {
 // participantLive は、窓に知らせる参加者 1 人の様子（Wake は、起こす知らせの通り道の様子 wakeStateLocked。engine.WakeNone は省く。
 // ContextUse は、結ばれたセッションの今のコンテキストの量。分からなければ noContextUse で、省く。
 // RefreshModes は、結んだ会話の AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（名乗っていなければ省く）。
-// PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
+// PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品か MCP の本体の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
 type participantLive struct {
 	Model         string            `json:"model,omitempty"`
 	Branch        string            `json:"branch,omitempty"`

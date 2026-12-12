@@ -58,11 +58,12 @@ type CallerSays struct {
 	SessionPidSpace string // そのプロセス id が通じる範囲の印
 	Model           string // 呼び出しが運んだモデル（空なら変えない）
 	JoinedMax       int    // 呼び出しの返事に添えられる、参加を伝える文の字数の上限（MCP が名乗る。0 は上限なし）
+	ExeReplaced     bool   // MCP を動かす本体が、起動したあとに入れ替わった（aiwire.ExeReplacedHeader）
 }
 
 // callerSays は、呼び出しのヘッダから MCP が添えたものを読む
 func callerSays(header http.Header) CallerSays {
-	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader)}
+	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader), ExeReplaced: header.Get(aiwire.ExeReplacedHeader) != ""}
 	if n, err := strconv.Atoi(header.Get(aiwire.JoinedMaxHeader)); err == nil && n > 0 {
 		says.JoinedMax = n
 	}
@@ -99,7 +100,7 @@ func (h *Hub) ParticipantCalls() map[string]string {
 // 1 度だけ返す「参加しました」の知らせ（伝えたと印を付ける）を返す。参加が済んでいない（要求中か準備中）id は何も残さず、知らせも返さない。
 // 表に無い id（外された・断られた・キャンセルされた）には、その記録があれば 1 度だけ、訳を言う知らせを返す（departure.go）。
 // id が空なら何もしない。最後に呼ばれた時刻は、前に知らせてから callsAnnounceGap 以上たっていたときだけ窓に知らせる。
-// says のブランチ・AI のプログラムのプロセス id・モデルも、参加が済んだ参加者にだけ残す。ブランチかモデルが変わったら、すぐに置き場所に書いて窓に知らせる
+// says のブランチ・AI のプログラムのプロセス id・モデル・MCP の本体の入れ替わりも、参加が済んだ参加者にだけ残す。ブランチかモデルか入れ替わりが変わったら、すぐに置き場所に書いて窓に知らせる
 func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	if id == "" {
 		return ""
@@ -124,12 +125,16 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		}
 		announceCall := h.noteCalledLocked(id, now)
 		n = h.participantNotes[id]
-		moved := says.BranchSent && n.Branch != says.Branch // ブランチかモデルが変わった
+		moved := says.BranchSent && n.Branch != says.Branch // ブランチかモデルか、MCP の本体の入れ替わりが変わった
 		if moved {
 			n.Branch = says.Branch
 		}
 		if says.Model != "" && n.Model != says.Model {
 			n.Model = says.Model
+			moved = true
+		}
+		if n.MCPExeReplaced != says.ExeReplaced {
+			n.MCPExeReplaced = says.ExeReplaced
 			moved = true
 		}
 		if says.Host != "" {
