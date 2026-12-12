@@ -100,7 +100,7 @@ test("ほかのプロジェクトの物と、値を直されるだけのレコ�
   expect(out.pages).not.toContain("p3")
 })
 
-test("アーカイブの元になる種類は、boundEntry も boundRecords も書かない（書けば E448）", () => {
+test("アーカイブの元になる種類は、boundEntry も boundRecords も書かない（書けば E165）", () => {
   const root = BUILTIN_PARTS.subjects.find(s => s.archive !== undefined)
   if (!root) throw new Error("no subject with archive")
   const codesWith = (changed: SubjectDef) =>
@@ -109,13 +109,13 @@ test("アーカイブの元になる種類は、boundEntry も boundRecords も�
       subjects: BUILTIN_PARTS.subjects.map(s => (s === root ? changed : s)),
     } as never)
       .map(p => p.code)
-      .filter(c => c === "E448")
+      .filter(c => c === "E165")
   expect(codesWith(root)).toEqual([])
-  expect(codesWith({ ...root, boundRecords: [] } as unknown as SubjectDef)).toEqual(["E448"])
+  expect(codesWith({ ...root, boundRecords: [] } as unknown as SubjectDef)).toEqual(["E165"])
 })
 
-test("archive は、ビルトインプラグインだけが書ける（追加プラグインが書けば E447）", () => {
+test("archive は、ビルトインプラグインだけが書ける（追加プラグインが書けば E343）", () => {
   const root = BUILTIN_PARTS.subjects.find(s => s.archive !== undefined)
   const extra = { id: "@ex/keep", subjects: [{ ...root, id: "@ex/keep:box" }] } as unknown as Plugin
-  expect(() => assemble(BUILTIN, [extra])).toThrow("E447")
+  expect(() => assemble(BUILTIN, [extra])).toThrow("E343")
 })
