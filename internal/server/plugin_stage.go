@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -70,9 +69,6 @@ type StagedPlugin struct {
 	Broken bool               `json:"broken"`
 }
 
-// windowsPath は、Windows の形のパス（C:\… や C:/…）
-var windowsPath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
-
 // hostDir は、画面で打たれた場所のパスを常駐から読める形に直す（~ で始まれば利用者のホームの下。WSL で動く常駐なら、Windows の形のパスを wslpath で直す）
 func hostDir(p string) string {
 	p = strings.TrimSpace(p)
@@ -81,7 +77,7 @@ func hostDir(p string) string {
 			return filepath.Join(home, rest)
 		}
 	}
-	if os.Getenv("WSL_DISTRO_NAME") == "" || !windowsPath.MatchString(p) {
+	if os.Getenv("WSL_DISTRO_NAME") == "" || !plugin.WindowsPath.MatchString(p) {
 		return p
 	}
 	b, err := exec.Command("wslpath", "-u", p).Output()
@@ -91,16 +87,16 @@ func hostDir(p string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// StageText は、利用者が画面の欄に打った text（このマシンの場所・npm の名前・URL。SourceFromText で分ける）を入れる元として読む
+// StageText は、利用者が画面の入力Formに打った text（このマシンの場所・npm の名前・URL。SourceFromText で分ける）を入れる元として読む
 func (h *Hub) StageText(text string) (*StagedPlugin, error) {
-	return h.StageSource(SourceFromText(text, func(p string) bool {
+	return h.StageSource(plugin.SourceFromText(text, func(p string) bool {
 		_, err := os.Stat(hostDir(p))
 		return err == nil
 	}))
 }
 
 // StageSource は、インストール元 src から取ってきて、入れる元として読む
-func (h *Hub) StageSource(src InstallSource) (*StagedPlugin, error) {
+func (h *Hub) StageSource(src plugin.Source) (*StagedPlugin, error) {
 	f, err := h.fetch(src)
 	if err != nil {
 		return nil, err

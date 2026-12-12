@@ -131,6 +131,6 @@ func TestZipAndTgzAreUnpackedWithTheSameGuards(t *testing.T) {
 }
 
 // pathSource は、このマシンの場所 dir のインストール元
-func pathSource(dir string) InstallSource {
-	return InstallSource{Kind: plugin.OriginPath, Path: dir}
+func pathSource(dir string) plugin.Source {
+	return plugin.Source{Kind: plugin.OriginPath, Path: dir}
 }

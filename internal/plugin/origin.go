@@ -14,7 +14,9 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/Masterminds/semver/v3"
 )
@@ -28,6 +30,33 @@ const (
 	OriginURL    OriginKind = "url"    // URL の zip・tgz
 	OriginUpload OriginKind = "upload" // 画面から送った zip
 )
+
+// Source は、利用者が名指したインストール元（Kind で種類を分け、その種類のフィールドだけを持つ。upload は窓が送った zip で、ここでは名指さない）。
+// 利用者が打つ文字（コマンドの引数・画面の入力Form）は SourceFromText で分ける。種類を知っている呼び手は直に作る
+type Source struct {
+	Kind OriginKind `json:"kind"` // path・npm・url
+	Path string     `json:"path,omitempty"`
+	Spec string     `json:"spec,omitempty"` // npm の名前と版（@you/hello@1.2.0）
+	URL  string     `json:"url,omitempty"`
+}
+
+// WindowsPath は、Windows の形のパス（C:\… や C:/…）
+var WindowsPath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
+
+// SourceFromText は、利用者が打った text を分ける: http:// か https:// で始まれば URL、場所の形（/・.・~ で始まる、\ を含む、C: のような頭）か
+// 在る場所（exists）なら場所、ほかは npm の名前
+func SourceFromText(text string, exists func(string) bool) Source {
+	t := strings.TrimSpace(text)
+	lower := strings.ToLower(t)
+	switch {
+	case strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://"):
+		return Source{Kind: OriginURL, URL: t}
+	case strings.ContainsAny(t[:min(len(t), 1)], "/.~") || strings.Contains(t, `\`) || WindowsPath.MatchString(t) || exists(t):
+		return Source{Kind: OriginPath, Path: t}
+	default:
+		return Source{Kind: OriginNpm, Spec: t}
+	}
+}
 
 // Origin は、インストール元
 type Origin struct {

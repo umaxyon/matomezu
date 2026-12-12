@@ -27,30 +27,6 @@ import (
 // fetchTimeout は、npm や URL から取ってくるのを待つ長さ
 const fetchTimeout = 2 * time.Minute
 
-// InstallSource は、インストール元の名指し（Kind で種類を分け、その種類の欄だけを持つ）。
-// 利用者が打つ文字（コマンドの引数・画面の欄）は SourceFromText で分ける。種類を知っている呼び手は直に作る
-type InstallSource struct {
-	Kind plugin.OriginKind `json:"kind"` // path・npm・url（upload は窓が送った zip で、ここでは名指さない）
-	Path string            `json:"path,omitempty"`
-	Spec string            `json:"spec,omitempty"` // npm の名前と版（@you/hello@1.2.0）
-	URL  string            `json:"url,omitempty"`
-}
-
-// SourceFromText は、利用者が打った text を分ける: http:// か https:// で始まれば URL、場所の形（/・.・~ で始まる、\ を含む、C: のような頭）か
-// 在る場所（exists）なら場所、ほかは npm の名前
-func SourceFromText(text string, exists func(string) bool) InstallSource {
-	t := strings.TrimSpace(text)
-	lower := strings.ToLower(t)
-	switch {
-	case strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://"):
-		return InstallSource{Kind: plugin.OriginURL, URL: t}
-	case strings.ContainsAny(t[:min(len(t), 1)], "/.~") || strings.Contains(t, `\`) || windowsPath.MatchString(t) || exists(t):
-		return InstallSource{Kind: plugin.OriginPath, Path: t}
-	default:
-		return InstallSource{Kind: plugin.OriginNpm, Spec: t}
-	}
-}
-
 // fetched は、取ってきた入れる元: 開発者プロジェクトのフォルダ dir、消す作業用のフォルダ temp（常駐のマシンのフォルダを読んだ物は空）、インストール元
 type fetched struct {
 	dir, temp string
@@ -59,7 +35,7 @@ type fetched struct {
 }
 
 // fetch は、インストール元 src から入れる元を取ってくる
-func (h *Hub) fetch(src InstallSource) (*fetched, error) {
+func (h *Hub) fetch(src plugin.Source) (*fetched, error) {
 	switch src.Kind {
 	case plugin.OriginPath:
 		return h.fetchPath(src.Path)

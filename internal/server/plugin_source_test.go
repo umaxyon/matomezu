@@ -70,7 +70,7 @@ func TestStagesAnNpmPackage(t *testing.T) {
 			}}},
 		})
 	}))
-	t.Cleanup(srv.Close)
+	cleanup(t, srv.Close)
 	h, err := NewHub(joinStore(t), testEngine(t))
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestStagesAnNpmPackage(t *testing.T) {
 			return ""
 		}, "")
 	}
-	s, err := h.StageSource(InstallSource{Kind: plugin.OriginNpm, Spec: "ex2"})
+	s, err := h.StageSource(plugin.Source{Kind: plugin.OriginNpm, Spec: "ex2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,16 +94,16 @@ func TestStagesAnNpmPackage(t *testing.T) {
 	if err := h.InstallStaged(s.Staged, "ex2", true); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = h.StageSource(InstallSource{Kind: plugin.OriginNpm, Spec: "ex2@^1"}); err != nil || !s.SameOrigin || s.Change != plugin.VersionSame {
+	if s, err = h.StageSource(plugin.Source{Kind: plugin.OriginNpm, Spec: "ex2@^1"}); err != nil || !s.SameOrigin || s.Change != plugin.VersionSame {
 		t.Fatalf("stage it again = %+v, %v", s, err)
 	}
 	h.Unstage(s.Staged)
 	for _, name := range []string{"other", "older"} {
-		if _, err := h.StageSource(InstallSource{Kind: plugin.OriginNpm, Spec: name}); err == nil || !strings.Contains(err.Error(), "must be the same") {
+		if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginNpm, Spec: name}); err == nil || !strings.Contains(err.Error(), "must be the same") {
 			t.Fatalf("stage %s = %v", name, err)
 		}
 	}
-	if _, err := h.StageSource(InstallSource{Kind: plugin.OriginNpm, Spec: "none"}); !errors.Is(err, errSourceNotFound) {
+	if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginNpm, Spec: "none"}); !errors.Is(err, errSourceNotFound) {
 		t.Fatalf("stage a missing package = %v", err)
 	}
 }
@@ -119,13 +119,13 @@ func TestStagesAURL(t *testing.T) {
 		}
 		http.NotFound(w, r)
 	}))
-	t.Cleanup(srv.Close)
+	cleanup(t, srv.Close)
 	h, err := NewHub(joinStore(t), testEngine(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
-	s, err := h.StageSource(InstallSource{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip"})
+	s, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,37 +135,16 @@ func TestStagesAURL(t *testing.T) {
 	if err := h.InstallStaged(s.Staged, "ex2", true); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = h.StageSource(InstallSource{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip"}); err != nil || s.SameOrigin || s.InstalledOrigin == nil {
+	if s, err = h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip"}); err != nil || s.SameOrigin || s.InstalledOrigin == nil {
 		t.Fatalf("stage it again = %+v, %v", s, err)
 	}
 	h.Unstage(s.Staged)
 	for _, u := range []string{"http://example.com/ex2.zip", "https://me:secret@example.com/ex2.zip", "ftp://example.com/ex2.zip"} {
-		if _, err := h.StageSource(InstallSource{Kind: plugin.OriginURL, URL: u}); err == nil {
+		if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: u}); err == nil {
 			t.Fatalf("stage %s was not refused", u)
 		}
 	}
-	if _, err := h.StageSource(InstallSource{Kind: plugin.OriginURL, URL: srv.URL + "/none.zip"}); !errors.Is(err, errSourceNotFound) {
+	if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/none.zip"}); !errors.Is(err, errSourceNotFound) {
 		t.Fatalf("stage a missing URL = %v", err)
-	}
-}
-
-// 打った文は、http(s):// で始まれば URL、場所の形か在る場所なら場所、ほかは npm の名前
-func TestSourceFromText(t *testing.T) {
-	t.Parallel()
-	exists := func(p string) bool { return p == "here" }
-	for text, want := range map[string]InstallSource{
-		" https://example.com/a.zip ": {Kind: plugin.OriginURL, URL: "https://example.com/a.zip"},
-		"HTTP://localhost/a.tgz":      {Kind: plugin.OriginURL, URL: "HTTP://localhost/a.tgz"},
-		"/home/me/hello":              {Kind: plugin.OriginPath, Path: "/home/me/hello"},
-		"./hello":                     {Kind: plugin.OriginPath, Path: "./hello"},
-		"~/hello":                     {Kind: plugin.OriginPath, Path: "~/hello"},
-		`C:\Users\me\hello`:           {Kind: plugin.OriginPath, Path: `C:\Users\me\hello`},
-		"here":                        {Kind: plugin.OriginPath, Path: "here"},
-		"@you/hello@1.2.0":            {Kind: plugin.OriginNpm, Spec: "@you/hello@1.2.0"},
-		"hello":                       {Kind: plugin.OriginNpm, Spec: "hello"},
-	} {
-		if got := SourceFromText(text, exists); got != want {
-			t.Errorf("%q = %+v, want %+v", text, got, want)
-		}
 	}
 }

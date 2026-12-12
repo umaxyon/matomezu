@@ -1,4 +1,4 @@
-// 追加プラグインをインストールするダイアログの 1 段目: インストール元（欄に打った、このマシンの場所・npm の名前・URL。落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
+// 追加プラグインをインストールするダイアログの 1 段目: インストール元（入力Formに打った、このマシンの場所・npm の名前・URL。落としたフォルダか zip・選んだ zip）を常駐に読んでもらう。
 // 読めたら onStaged に渡し（確かめは EnabledPluginDialogs）、読めなければ理由の行を出す（場所が無い・大きすぎる・ほかは「理由は AI に聞いてください」）
 import { useId, useRef, useState } from "react"
 import type { PluginSource, StagedPlugin } from "../../../store/host-state"

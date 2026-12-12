@@ -13,7 +13,6 @@ import (
 
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/plugin"
-	"github.com/umaxyon/matomezu/internal/server"
 )
 
 type installPluginCmd struct {
@@ -27,7 +26,7 @@ type uninstallPluginCmd struct {
 
 // Run は、インストール元を常駐に渡して入れ、有効にする所を出す。場所は、打った所からの道を絶対パスにして渡す
 func (c *installPluginCmd) Run() error {
-	src := server.SourceFromText(c.Source, func(p string) bool {
+	src := plugin.SourceFromText(c.Source, func(p string) bool {
 		_, err := os.Stat(p)
 		return err == nil
 	})
