@@ -146,7 +146,6 @@ export const ERRORS = {
   E162: "presentation {id}: drawn false is only for a presentation with paper false",
   E163: "presentation {id}: it has drawn false, but its view draws the page (printSheet or scrapView)",
   E164: "presentation {id}: it has paper false and its view draws no page (no printSheet nor scrapView), so it needs drawn false",
-  E165: "action {id}: backupBefore is only for an action with userOnly",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

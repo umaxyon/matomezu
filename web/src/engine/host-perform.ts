@@ -124,7 +124,6 @@ type Output =
       refreshRequest?: RefreshRequest // リフレッシュリクエスト（常駐が、書き込みが通ったら行った参加者に覚える）
       hostMessages?: readonly OwnedHostMessage[] // 送る常駐メッセージ（常駐が、送り先に参加の確定した参加者がいて、行った参加者のワークルームでなければ送る）
       awaited?: readonly Awaited[] // 送り先の AI の応えを新しく待つようになったアノテーション（常駐が、窓のアクションなら送り先の AI を起こす）
-      backupBefore?: "deleting" // バルクのどれかのアクションが、行う前にバックアップを取ると名乗った（常駐が、書く前に取る。取れなければ書かずに断る）
     }
   | {
       ok: false
@@ -359,9 +358,6 @@ export function perform(of: Assembled, input: Input): Output {
       : {}),
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
-    ...(input.actions.some(a => catalog.actions.get(a.action)?.backupBefore)
-      ? { backupBefore: "deleting" as const }
-      : {}),
     ...(done.hostMessages ? { hostMessages: done.hostMessages } : {}),
   }
 }

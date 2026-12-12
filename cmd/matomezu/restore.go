@@ -23,7 +23,6 @@ var restoreKinds = map[string]string{
 	storage.BackupManual:        "taken by hand",
 	storage.BackupBeforeForm:    "before the data changed its form",
 	storage.BackupBeforeRestore: "before restoring",
-	storage.BackupBeforeDelete:  "before deleting",
 }
 
 // Run は、引数が無ければバックアップを新しい順に番号付きで並べる。数字ならその番号のバックアップ、ほかはそのファイルを戻す物にし、

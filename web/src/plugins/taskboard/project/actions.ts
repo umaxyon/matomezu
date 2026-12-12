@@ -213,7 +213,7 @@ export const PROJECT_CLOSE = kit.defineAction({
   },
 })
 
-// 閉じたプロジェクトを消す（利用者だけ。常駐が行う前にデータ全体のバックアップを取る）。そのチケット・ストーリー・チケットの履歴と、
+// 閉じたプロジェクトを消す（利用者だけ）。そのチケット・ストーリー・チケットの履歴と、
 // チケットとプロジェクトのバックヤードのブックは、消えた先の片付けと core が同じ書き込みで消す
 export const PROJECT_REMOVE = kit.defineAction({
   id: "project-remove",
@@ -221,7 +221,6 @@ export const PROJECT_REMOVE = kit.defineAction({
   aiDescription: "Delete the closed project named by on.record with its tickets and stories (only the user).",
   target: PROJECT.id,
   userOnly: true,
-  backupBefore: "deleting",
   args: zod.strictObject({}),
   run: now => {
     if (now === NO_RECORD) return { declined: "name the project to delete with on.record" }

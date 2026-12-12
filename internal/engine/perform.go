@@ -151,8 +151,7 @@ type Output struct {
 	Awaited           []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
-	BackupBefore   string          `json:"backupBefore,omitempty"` // バルクのどれかのアクションが、行う前にバックアップを取ると名乗った（deleting）。書く前に取り、取れなければ書かずに断る
-	Needs          []string        `json:"needs,omitempty"`        // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
+	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
 }
 
 // RefreshRequest は、行った AI の会話のクリアか会話のコンパクトを、このターンの終わりに頼む物（Mode は aiwire.RefreshClear か aiwire.RefreshCompact。
