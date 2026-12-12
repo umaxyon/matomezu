@@ -298,6 +298,9 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 		if thread != "" {
 			ask["chatThread"] = thread
 		}
+		if hook.JoinedMax > 0 {
+			ask["joinedMax"] = hook.JoinedMax
+		}
 		body, _ := json.Marshal(ask)
 		out, err := api(body)
 		var next aiwire.SessionTalk
