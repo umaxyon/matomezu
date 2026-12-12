@@ -48,7 +48,7 @@
 | パッケージ | 役割 | 読んでよいもの |
 |---|---|---|
 | `storage` | matomezu のデータ（ブック・設定など）の保存（SQLite か PostgreSQL）。ブックの中身は、ページとフォルダの行に分けるための土台のフィールド（エントリの種類・id、フォルダの役〈`folderRole`〉、バインダのバインダ背景のページ〈`background`〉）のほかは解釈しない（一度きりのデータの移し替えは除く） | なし |
-| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持つ | なし |
+| `plugin` | 追加プラグインのフォルダ（`matomezu.json`）を読み、Go に組み込んだ esbuild で変換する。プラグイン API の版と、開発者プロジェクトの雛形（`matomezu new-plugin` が書く）を持ち、ほかの人に渡す zip にまとめる（`matomezu pack-plugin`） | なし |
 | `engine` | ホストのエンジン: `engine.js` を goja で動かし、アクション・組み直し・ブックとアノテーションの確かめを行う | `plugin` |
 | `server` | ホスト: HTTP の口・知らせ（SSE）・窓・データをまとめる Hub | `aiwire`・`engine`・`firewall`・`peer`・`plugin`・`process`・`storage` |
 | `mcp` | AI に matomezu を MCP 公開ツールとして渡すサーバー。ホストのエンドポイント(MCP)（`/api/ai/...`）にだけ話す | `aiwire` |

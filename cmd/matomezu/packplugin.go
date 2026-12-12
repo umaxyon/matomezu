@@ -1,6 +1,6 @@
 package main
 
-// 追加プラグインを配る形にまとめる（matomezu pack-plugin <フォルダ>）: 常駐は使わず、ホストのエンジンから借りる名前の表を得て、zip を書く
+// 追加プラグインをほかの人に渡す zip にまとめる（matomezu pack-plugin <フォルダ>）: 常駐は使わず、ホストのエンジンから借りる名前の表を得て、zip を書く
 
 import (
 	"fmt"
