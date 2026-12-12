@@ -8,7 +8,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// databaseOf は、保管庫フォルダの database.json が指す置き場（無ければ内部の SQLite）
+// databaseOf は、保管庫フォルダの database.json が指すデータベース（無ければ内部の SQLite）
 func databaseOf(h *home.Home) (storage.Database, error) {
 	s, err := h.ReadDatabaseSettings()
 	if err != nil {
@@ -21,12 +21,12 @@ func databaseOf(h *home.Home) (storage.Database, error) {
 	return db, nil
 }
 
-// postgresOptions は、このホストの常駐が PostgreSQL の置き場を開くときに渡す物
+// postgresOptions は、このホストの常駐が PostgreSQL のデータベースを開くときに渡す物
 func postgresOptions(h *home.Home) storage.PostgresOptions {
 	return storage.PostgresOptions{SearchPath: h.SearchIndexPath(), BackupsDir: h.BackupsDir()}
 }
 
-// openStore は、常駐の置き場 db を開く。dirty は、前の毎日の分のあとに書き込みがあったか
+// openStore は、常駐のデータベース db を開く。dirty は、前の毎日の分のあとに書き込みがあったか
 func openStore(h *home.Home, db storage.Database) (store storage.Storage, dirty bool, err error) {
 	if db.IsPostgres() {
 		store, err := db.OpenPostgres(postgresOptions(h))
@@ -49,7 +49,7 @@ func openStore(h *home.Home, db storage.Database) (store storage.Storage, dirty 
 	return store, dirty, err
 }
 
-// lostOf は、置き場がつながりを失ったときに閉じる（失うことの無い置き場は nil）
+// lostOf は、データベースがつながりを失ったときに閉じる（失うことの無いデータベースは nil）
 func lostOf(store storage.Storage) <-chan struct{} {
 	if l, ok := store.(interface{ Lost() <-chan struct{} }); ok {
 		return l.Lost()

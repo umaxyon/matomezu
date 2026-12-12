@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// RestorePostgres は、止まっている常駐の PostgreSQL の置き場 url の中身を、データのファイル src（dir のバックアップか、書き出したファイル）に置き換える（RestoreData の PostgreSQL の物）。
+// RestorePostgres は、止まっている常駐の PostgreSQL のデータベース url の中身を、データのファイル src（dir のバックアップか、書き出したファイル）に置き換える（RestoreData の PostgreSQL の物）。
 // 置き換える前に、今のデータを dir に「戻す前」のバックアップ（SQLite の 1 ファイル）として取る。
 // 置き換えた物の版は、今のデータの一番大きな版だけ進める。返すのは「戻す前」のバックアップのパス
 func RestorePostgres(url string, o PostgresOptions, dir, src string, now time.Time) (string, error) {

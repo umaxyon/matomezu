@@ -7,12 +7,12 @@ import (
 	"sync/atomic"
 )
 
-// conn は、置き場の DB へのつなぎ。SQL は SQLite の書き方（置き場所は ?）で書き、PostgreSQL のときは $1, $2… に直して渡す
+// conn は、データベースへのつなぎ。SQL は SQLite の書き方（置き場所は ?）で書き、PostgreSQL のときは $1, $2… に直して渡す
 type conn struct {
 	*sql.DB
 	pg     bool
 	writes atomic.Int64 // 書けた回数（PostgreSQL の Changes。SQLite は total_changes で数える）
-	// afterWrite は、書けたあとに呼ぶ物（PostgreSQL の置き場が、バックアップのあとに書かれた印を残す。無ければ nil）
+	// afterWrite は、書けたあとに呼ぶ物（PostgreSQL のデータベースが、バックアップのあとに書かれた印を残す。無ければ nil）
 	afterWrite func()
 }
 

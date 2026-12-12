@@ -20,15 +20,15 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL のドライバ（名前 pgx）
 )
 
-// PostgreSQL の置き場の決まり:
+// PostgreSQL のデータベースの決まり:
 // - 表の形は、最新まで移し替えた SQLite の表の形から作る（pgSchema）。移し替えは SQLite の物だけを持ち、
 //   形の古い PostgreSQL は、SQLite に写して移し替え、表を作り直して戻す（upgradePG）
-// - 置き場は、つないだスキーマ（search_path の最初の物）。人ごとにスキーマを分けて、1 つの database に置ける
+// - データベースは、つないだスキーマ（search_path の最初の物）。人ごとにスキーマを分けて、1 つの database に置ける
 // - データの形の番号と、作った表の一覧は、表 matomezu_meta に持つ。スキーマにほかの表があっても、触るのは matomezu の表だけ（pgTables）
 // - 1 つのスキーマを使う常駐は 1 つ（アドバイザリーロック）
 // - 探す文字の索引は、常駐の手元の SQLite に置く（起動のたびに SyncSearch で入れ直す物なので）
 
-// metaTable は、PostgreSQL の置き場の、形の番号と作った表の一覧を持つ表
+// metaTable は、PostgreSQL のデータベースの、形の番号と作った表の一覧を持つ表
 const metaTable = "matomezu_meta"
 
 // MinPostgres は、使える PostgreSQL の版のいちばん古い物（server_version_num）
@@ -81,8 +81,8 @@ func openPG(url string) (*sql.DB, error) {
 	return db, nil
 }
 
-// InitPostgres は、接続文字列 url の置き場（database と、search_path の最初のスキーマ）に matomezu の表を作る。
-// database とスキーマが無ければ作り（作る権限が無ければ、管理者に頼む SQL を添えた ErrNoRight）、表のある置き場は断る。
+// InitPostgres は、接続文字列 url のデータベース（database と、search_path の最初のスキーマ）に matomezu の表を作る。
+// database とスキーマが無ければ作り（作る権限が無ければ、管理者に頼む SQL を添えた ErrNoRight）、表のあるデータベースは断る。
 // 表は最新の形で、書庫ホームなどの最初の行も
 func InitPostgres(dsn string) error {
 	db, err := openPG(dsn)
@@ -183,8 +183,8 @@ func ensureSearchSchema(db *sql.DB) error {
 	return checkSearchSchema(db)
 }
 
-// OpenPostgres は、接続文字列 url の PostgreSQL の置き場を開く（形が古ければ移し替える）。
-// 返す置き場は、つながりが切れたら Lost を閉じる
+// OpenPostgres は、接続文字列 url の PostgreSQL のデータベースを開く（形が古ければ移し替える）。
+// 返すデータベースは、つながりが切れたら Lost を閉じる
 func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 	db, err := openPG(url)
 	if err != nil {
@@ -250,7 +250,7 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 	return s, nil
 }
 
-// pgParts は、PostgreSQL の置き場だけが持つ物
+// pgParts は、PostgreSQL のデータベースだけが持つ物
 type pgParts struct {
 	searchStore Storage   // 探す文字の索引を置く手元の SQLite
 	lockDB      *sql.DB   // ロックを持つつなぎの元
@@ -285,7 +285,7 @@ func (s *sqlStorage) watchLock() {
 	}
 }
 
-// Lost は、PostgreSQL の置き場で、つながりが切れたときに閉じる（SQLite の置き場は nil で、閉じない）
+// Lost は、PostgreSQL のデータベースで、つながりが切れたときに閉じる（SQLite のデータベースは nil で、閉じない）
 func (s *sqlStorage) Lost() <-chan struct{} {
 	if s.pg == nil {
 		return nil
@@ -293,7 +293,7 @@ func (s *sqlStorage) Lost() <-chan struct{} {
 	return s.pg.lost
 }
 
-// closePG は、PostgreSQL の置き場だけが持つ物を閉じる（ロックも放す）
+// closePG は、PostgreSQL のデータベースだけが持つ物を閉じる（ロックも放す）
 func (s *sqlStorage) closePG() {
 	p := s.pg
 	p.closeOnce.Do(func() {
@@ -304,7 +304,7 @@ func (s *sqlStorage) closePG() {
 	})
 }
 
-// pgForm は、PostgreSQL の置き場のデータの形の番号
+// pgForm は、PostgreSQL のデータベースのデータの形の番号
 func pgForm(c *conn) (int, error) {
 	var v string
 	if err := c.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'form'`).Scan(&v); err != nil {
@@ -442,7 +442,7 @@ func isKindTable(name string) bool {
 	return err == nil
 }
 
-// freshSQLite は、作ったばかりの、形 form の SQLite の置き場（一時のファイル。cleanup で消す）
+// freshSQLite は、作ったばかりの、形 form の SQLite のデータベース（一時のファイル。cleanup で消す）
 func freshSQLite(form int) (*sqlStorage, func(), error) {
 	dir, err := os.MkdirTemp("", "matomezu-schema-")
 	if err != nil {
@@ -530,7 +530,7 @@ func rebuildPG(c *conn, src *sqlStorage) error {
 	return tx.Commit()
 }
 
-// upgradePG は、形 form の PostgreSQL の置き場を、手元の SQLite に写して最新の形に移し替え、表を作り直して戻す。
+// upgradePG は、形 form の PostgreSQL のデータベースを、手元の SQLite に写して最新の形に移し替え、表を作り直して戻す。
 // backups が空でなければ、移し替える前のデータを、そこにバックアップ（データの形が変わる前）として残す
 func upgradePG(c *conn, form int, backups string) error {
 	tmp, cleanup, err := freshSQLite(form)
@@ -554,7 +554,7 @@ func upgradePG(c *conn, form int, backups string) error {
 	return rebuildPG(c, tmp)
 }
 
-// pgSchema は、SQLite の置き場 db の表の形（探す文字の表と種類の表を除く）を、PostgreSQL の CREATE の文にした物と、表の名前。
+// pgSchema は、SQLite のデータベース db の表の形（探す文字の表と種類の表を除く）を、PostgreSQL の CREATE の文にした物と、表の名前。
 // 列の型は INTEGER・REAL・TEXT・BLOB だけを読み、ほかの型は誤りにする（移し替えで足した型を黙って読み違えない）
 func pgSchema(db *conn) ([]string, []string, error) {
 	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`)
@@ -720,7 +720,7 @@ func (s *sqlStorage) markWritten() {
 	}
 }
 
-// WrittenSinceBackup は、PostgreSQL の置き場 store が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか（ChangedSinceBackup の PostgreSQL の物）
+// WrittenSinceBackup は、PostgreSQL のデータベース store が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか（ChangedSinceBackup の PostgreSQL の物）
 func WrittenSinceBackup(store Storage, dir string) (bool, error) {
 	last, err := lastDailyBackup(dir)
 	if err != nil || last.IsZero() {

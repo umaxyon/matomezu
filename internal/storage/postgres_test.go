@@ -85,7 +85,7 @@ func TestInitPostgresOnlyIntoAnEmptyDatabase(t *testing.T) {
 	}
 }
 
-// 開くのは matomezu の表がある置き場（表が無ければ ErrNoSchema）。ほかの表があっても開け、
+// 開くのは matomezu の表があるデータベース（表が無ければ ErrNoSchema）。ほかの表があっても開け、
 // 写す・移し替える・リストアするときも、ほかの表は触らない
 func TestOpenPostgresBesideOtherTables(t *testing.T) {
 	empty := pgURL(t)
@@ -171,7 +171,7 @@ func TestOpenPostgresOneResident(t *testing.T) {
 	again.Close()
 }
 
-// 1 つの database に、人ごとのスキーマ（search_path）で置き場をいくつも置ける。init はスキーマが無ければ作る。
+// 1 つの database に、人ごとのスキーマ（search_path）でデータベースをいくつも置ける。init はスキーマが無ければ作る。
 // 開くのはスキーマごとに 1 つの常駐。search_path のスキーマが無ければ、次のスキーマに落ちずに断る
 func TestPostgresSchemaPerPerson(t *testing.T) {
 	base := pgURL(t)
@@ -273,7 +273,7 @@ func TestCopyBetweenSQLiteAndPostgres(t *testing.T) {
 	}
 }
 
-// PostgreSQL の置き場のバックアップは、SQLite の 1 ファイル（開くと同じ行がある）
+// PostgreSQL のデータベースのバックアップは、SQLite の 1 ファイル（開くと同じ行がある）
 func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 	dir := t.TempDir()
 	src := fill(t, sqliteAt(t, filepath.Join(dir, "src.db")))
@@ -309,7 +309,7 @@ func TestPostgresBackupIsAnSQLiteFile(t *testing.T) {
 	}
 }
 
-// 形の古い PostgreSQL の置き場は、開くときに最新の形に移し替わる（データは残る。前のデータはバックアップに）
+// 形の古い PostgreSQL のデータベースは、開くときに最新の形に移し替わる（データは残る。前のデータはバックアップに）
 func TestOpenPostgresUpgradesAnOldForm(t *testing.T) {
 	url := pgURL(t)
 	old, cleanup, err := freshSQLite(DataVersion() - 1)
@@ -425,7 +425,7 @@ func sqliteAt(t *testing.T, path string) Storage {
 	return s
 }
 
-// openFreshPG は、表を作った空の database を、テストのホストの置き場として開く（テストの終わりに閉じる）
+// openFreshPG は、表を作った空の database を、テストのホストのデータベースとして開く（テストの終わりに閉じる）
 func openFreshPG(t *testing.T) Storage {
 	t.Helper()
 	url := pgURL(t)

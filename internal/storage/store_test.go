@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// テストの置き場: MATOMEZU_TEST_STORE=postgres なら、open は一時の PostgreSQL のクラスタの database を開く
+// テストのデータベース: MATOMEZU_TEST_STORE=postgres なら、open は一時の PostgreSQL のクラスタの database を開く
 // （PostgreSQL のサーバーの命令 pg_ctl があればそれで、無ければ Docker のコンテナで立てる。どちらも無ければ落ちる）。
 // ほかは SQLite のファイル。SQLite の中を直に見るテストは sqliteOnly を、PostgreSQL だけのテストは pgURL を呼ぶ
 
@@ -44,7 +44,7 @@ var testPG struct {
 	box   string // Docker で立てたときのコンテナの名前
 	err   error
 	n     atomic.Int64
-	paths sync.Map // テストの置き場のパス → その database の接続文字列（同じパスを開き直すと同じ database）
+	paths sync.Map // テストのデータベースのパス → その database の接続文字列（同じパスを開き直すと同じ database）
 }
 
 // pgBin は、PostgreSQL のサーバーの命令（initdb・pg_ctl）の置き場
@@ -209,13 +209,13 @@ func pgURL(t *testing.T) string {
 	return testPG.url(name)
 }
 
-// openPGForTest は、database url を、テストのホストの置き場として開く（探す文字の索引はテストの一時のフォルダ）
+// openPGForTest は、database url を、テストのホストのデータベースとして開く（探す文字の索引はテストの一時のフォルダ）
 func openPGForTest(t *testing.T, url string) (Storage, error) {
 	t.Helper()
 	return OpenPostgres(url, PostgresOptions{SearchPath: filepath.Join(t.TempDir(), "search.db")})
 }
 
-// open は、テストの置き場を開く（無ければ作る）。PostgreSQL で流すときは、path ごとに 1 つの database
+// open は、テストのデータベースを開く（無ければ作る）。PostgreSQL で流すときは、path ごとに 1 つの database
 func open(t *testing.T, path string) Storage {
 	t.Helper()
 	var s Storage

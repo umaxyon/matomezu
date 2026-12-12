@@ -14,7 +14,7 @@ import (
 // ErrFormMismatch は、写す元と先とで、データの形の番号が違うこと
 var ErrFormMismatch = errors.New("the storages keep different data formats")
 
-// Copy は、置き場 dst のデータ全体を、src のデータ全体で、版も時刻もそのまま置き換える（1 回の書き込みで。途中で失敗すれば dst は変わらない）。
+// Copy は、データベース dst のデータ全体を、src のデータ全体で、版も時刻もそのまま置き換える（1 回の書き込みで。途中で失敗すれば dst は変わらない）。
 // 探す文字の索引は写さず、dst の索引を空にする（常駐の起動のときに SyncSearch で入れ直す）。種類の表は、種類の一覧と一緒に作り直して写す。
 // 版を上げるのはリストアの側（Copy は版を変えない）
 func Copy(dst, src Storage) error { return copyRaising(dst, src, 0) }
@@ -96,7 +96,7 @@ func copyRaising(dst, src Storage, by int64) error {
 	return d.loadKinds()
 }
 
-// snapshot は、置き場を一つの時点で読む口と、読み終えたら呼ぶ物。PostgreSQL では、常駐の書き込みのつなぎを塞がないよう、
+// snapshot は、データベースを一つの時点で読む口と、読み終えたら呼ぶ物。PostgreSQL では、常駐の書き込みのつなぎを塞がないよう、
 // ロックのつなぎの元から別のつなぎを取り、読むだけの REPEATABLE READ の書き込みを張る（写す間に常駐が書いても、表どうしが合う）。
 // SQLite はつなぎが 1 本で、写す間は常駐の書き込みが待つので、そのまま読む
 func (s *sqlStorage) snapshot() (querier, func(), error) {
@@ -111,7 +111,7 @@ func (s *sqlStorage) snapshot() (querier, func(), error) {
 	return &txn{Tx: tx, pg: true}, func() { tx.Rollback() }, nil
 }
 
-// userVersion は、置き場のデータの形の番号（SQLite は PRAGMA user_version、PostgreSQL は matomezu_meta の form）
+// userVersion は、データベースのデータの形の番号（SQLite は PRAGMA user_version、PostgreSQL は matomezu_meta の form）
 func userVersion(db *conn) (int, error) {
 	if db.pg {
 		return pgForm(db)
@@ -137,7 +137,7 @@ func copiedTables(db querier) ([]string, error) {
 	return out, nil
 }
 
-// tablesIn は、置き場の表の名前（PostgreSQL は、つないだスキーマの matomezu の表だけ）
+// tablesIn は、データベースの表の名前（PostgreSQL は、つないだスキーマの matomezu の表だけ）
 func tablesIn(db querier) ([]string, error) {
 	if isPG(db) {
 		return pgTables(db)
@@ -168,7 +168,7 @@ func copied(name string) bool {
 	return true
 }
 
-// clearAll は、置き場 d の写す表の行と、種類の一覧・種類の表と、探す文字の索引を消す
+// clearAll は、データベース d の写す表の行と、種類の一覧・種類の表と、探す文字の索引を消す
 func clearAll(tx *txn, d *sqlStorage) error {
 	tables, err := copiedTables(tx) // 写す先のつなぎは 1 本なので、書き込みの中で読む
 	if err != nil {

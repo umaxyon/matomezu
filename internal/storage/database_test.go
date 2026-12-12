@@ -37,7 +37,7 @@ func TestParseDatabase(t *testing.T) {
 	}
 }
 
-// 伏せた接続文字列にパスワードは出ない（利用者の名前や置き場は出る）
+// 伏せた接続文字列にパスワードは出ない（利用者の名前やホストは出る）
 func TestMaskDatabase(t *testing.T) {
 	for in, want := range map[string]string{
 		"postgres://u:secret@db:5432/m":         "postgres://u:****@db:5432/m",
@@ -66,7 +66,7 @@ func TestDatabaseShown(t *testing.T) {
 	}
 }
 
-// 置き場を文字にしても JSON にしても、パスワードは出ない
+// データベースを文字にしても JSON にしても、パスワードは出ない
 func TestDatabaseHidesThePassword(t *testing.T) {
 	d, err := ParseDatabase("postgres://u:secret@db/m", "")
 	if err != nil {
