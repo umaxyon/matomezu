@@ -4,6 +4,12 @@ import { defineMessages } from "../../../plugin-api"
 export const PROJECT_SETTINGS_MESSAGES = defineMessages({
   "Project settings": { en: "Project settings", ja: "プロジェクト設定" },
   General: { en: "General", ja: "全般" },
+  Export: { en: "Export", ja: "エクスポート" },
+  "Tickets, stories, histories and worker books in one file": {
+    en: "Tickets, stories, histories and worker books in one file",
+    ja: "チケット・ストーリー・履歴・ワーカーブックを 1 つのファイルに",
+  },
+  "Could not export the project": { en: "Could not export the project", ja: "エクスポートできませんでした" },
   "Ticket size": { en: "Ticket size", ja: "チケットサイズ" },
   "Show priority": { en: "Show priority", ja: "優先度を出す" },
   "Show volume": { en: "Show volume", ja: "規模を出す" },

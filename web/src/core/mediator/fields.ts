@@ -231,6 +231,7 @@ const DEF_FIELDS = {
     aiOrder: p,
     aiRow: p,
     annotations: p,
+    archive: p,
     assetsOf: p,
     boundEntry: m,
     boundRecords: m,

@@ -378,6 +378,22 @@ func (s *sqlStorage) Records() ([]Record, error) {
 	return out, rows.Err()
 }
 
+func (s *sqlStorage) GoneVersions(ids []string) (map[string]int64, error) {
+	out := map[string]int64{}
+	for _, id := range ids {
+		var v int64
+		err := s.db.QueryRow(`SELECT version FROM gone_versions WHERE id = ?`, id).Scan(&v)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = v
+	}
+	return out, nil
+}
+
 func (s *sqlStorage) Counters() ([]Counter, error) {
 	rows, err := s.db.Query(`SELECT subject, scope, next FROM counters ORDER BY subject, scope`)
 	if err != nil {
@@ -409,9 +425,19 @@ func txPutRow(tx *txn, table string, w RowWrite) error {
 	}
 	switch {
 	case w.Removed:
-		_, err = tx.Exec(`DELETE FROM `+table+` WHERE id = ?`, w.ID)
+		// 消した行の最後の版を覚える（同じ id で入れ直したら、その続きから振る）
+		if _, err = tx.Exec(`DELETE FROM `+table+` WHERE id = ?`, w.ID); err == nil {
+			_, err = tx.Exec(`INSERT INTO gone_versions (id, version) VALUES (?, ?)
+				ON CONFLICT(id) DO UPDATE SET version = excluded.version`, w.ID, version)
+		}
 	case !have:
-		_, err = tx.Exec(`INSERT INTO `+table+` (id, body, version, updated_at) VALUES (?, ?, 1, ?)`, w.ID, string(w.Body), now())
+		var gone int64
+		if err = tx.QueryRow(`SELECT version FROM gone_versions WHERE id = ?`, w.ID).Scan(&gone); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if _, err = tx.Exec(`INSERT INTO `+table+` (id, body, version, updated_at) VALUES (?, ?, ?, ?)`, w.ID, string(w.Body), gone+1, now()); err == nil {
+			_, err = tx.Exec(`DELETE FROM gone_versions WHERE id = ?`, w.ID)
+		}
 	default:
 		_, err = tx.Exec(`UPDATE `+table+` SET body = ?, version = ?, updated_at = ? WHERE id = ?`, string(w.Body), w.Base+1, now(), w.ID)
 	}
