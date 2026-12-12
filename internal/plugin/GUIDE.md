@@ -24,7 +24,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 - From matomezu, import only `matomezu`, `matomezu/ui` and `matomezu/catalog`; in tests also `matomezu/testing` (and `matomezu/testing/preload` in `bunfig.toml`).
 - Import zod from `matomezu` (`import { z } from "matomezu"`), not from `zod`.
-- Other libraries from npm: pack-plugin (see "Installing") bundles them into the zip; install-plugin with the folder refuses their imports. It never bundles `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime` or `zod`, and refuses a library that reads react-dom, zod or another part of those packages: two copies of them do not work together.
+- Other libraries from npm: pack-plugin (see "Installing") bundles them into the zip; install-plugin with the folder refuses their imports. It never bundles `matomezu`, `matomezu/ui`, `react`, `react/jsx-runtime`, `react-dom` or `zod`, and refuses a library that reads zod or another part of those packages (such as react-dom/client): two copies of them do not work together.
 
 ## Ids
 
