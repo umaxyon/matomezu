@@ -22,12 +22,21 @@ import {
   writeGuides,
 } from "./eval-drawing/resident"
 import { type ReadPage, type Score, score } from "./eval-drawing/score"
-import { applyInjections, type Cell, DRAWING, type Strategy, type Subject } from "./eval-drawing/strategy"
+import {
+  applyInjections,
+  type Cell,
+  DRAWING,
+  type Injection,
+  productOnly,
+  type Strategy,
+  type Subject,
+} from "./eval-drawing/strategy"
 
 const ROOT = resolve(import.meta.dir, "..", "eval", "drawing")
 const CACHE = join(ROOT, ".cache")
 const RUNS = join(ROOT, "results", "runs.jsonl")
 const REPORT = join(ROOT, "results", "report.md")
+const PAGES = join(ROOT, "results", "pages")
 const CELL_TIMEOUT_MS = Number(process.env.EVAL_CELL_TIMEOUT_SEC ?? 900) * 1000
 
 interface Plan {
@@ -51,21 +60,25 @@ export interface Row {
   subject: string
   set: string
   repeat: number
-  injections: string // 差し込みの中身のハッシュ（指針の文が変われば変わる）
+  injections: string // 差し込みの中身のハッシュ（指針の文が変われば変わる。済んだ組の鍵とまとめの鍵に入る）
+  productOnly: boolean // 差し込みが製品から届く所だけか
   cli: string
   status: "done" | "timeout" | "failed" | "not-joined"
   seconds: number
-  readGuide: boolean // actions で図面のタイプの全文を読んだか
+  readType: boolean // actions で図面のタイプの全文を取ったか（指針は全文にある）
   usage?: Usage
   score?: Score
   book?: string
   page?: string
+  pageFile?: string // 描いたページの read_page の答え（results/pages の下。rescore が読む）
   error?: string
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const keyOf = (c: Omit<Cell, "subject"> & { subject: string }) =>
-  [c.program, c.model, c.effort ?? "", c.mode, c.strategy, c.subject, c.repeat].join("|")
+const hashOf = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 12)
+// 済んだ組の鍵（差し込みの中身が変われば別の組）
+const keyOf = (c: Omit<Cell, "subject"> & { subject: string }, injections: string) =>
+  [c.program, c.model, c.effort ?? "", c.mode, c.strategy, injections, c.subject, c.repeat].join("|")
 
 function loadSubject(id: string): Subject {
   return JSON.parse(readFileSync(join(ROOT, "subjects", `${id}.json`), "utf8")) as Subject
@@ -88,7 +101,8 @@ function readRows(): Row[] {
   return readFileSync(RUNS, "utf8")
     .split("\n")
     .filter(l => l.trim())
-    .map(l => JSON.parse(l) as Row)
+    .map(l => JSON.parse(l) as Row & { readGuide?: boolean })
+    .map(({ readGuide, ...x }) => ({ ...x, readType: x.readType ?? readGuide ?? false }))
 }
 
 // 頼みの文
@@ -127,13 +141,34 @@ async function acceptJoin(r: Resident, room: string, until: () => boolean): Prom
   return false
 }
 
-async function runCell(r: Resident, cell: Cell, plan: string, strategy: Strategy, marker: string): Promise<Row> {
+// 差し替えの指針が actions に載ったか（載っていなければ、指針ありの回が黙って指針なしになる）
+async function guidesLive(r: Resident, guides: Record<string, { guide?: string }>): Promise<boolean> {
+  const got = await aiGet<{ pageTypes?: { id: string; drawingGuide?: string }[] }>(
+    r,
+    `/api/ai/catalog?ids=${encodeURIComponent(DRAWING)}`,
+  )
+  const drawing = got.pageTypes?.find(t => t.id === DRAWING)
+  return (drawing?.drawingGuide ?? "") === (guides[DRAWING]?.guide ?? "")
+}
+
+async function runCell(
+  r: Resident,
+  cell: Cell,
+  plan: string,
+  injections: readonly Injection[],
+  marker: string,
+): Promise<Row> {
   const program = PROGRAMS[cell.program]
   if (!program) throw new Error(`知らないプログラム ${cell.program}（programs.ts の PROGRAMS）`)
-  const injections = strategy.inject(cell)
   const applied = applyInjections(injections)
+  // 差し込まない所は空の文字で書く（製品の図面のタイプが持つ指針も消し、差し込んだ物だけを比べる）
+  const drawing = applied.guides[DRAWING]
+  applied.guides[DRAWING] = { guide: drawing?.guide ?? "", index: drawing?.index ?? "" }
   writeGuides(r, applied.guides)
-  const key = keyOf({ ...cell, subject: cell.subject.id })
+  if (!(await guidesLive(r, applied.guides)))
+    throw new Error("差し替えの指針が actions に載らなかった（試しの常駐の実行ファイルが古いなら --rebuild）")
+  const injected = hashOf(injections)
+  const key = keyOf({ ...cell, subject: cell.subject.id }, injected)
   const room = `eval-${createHash("sha256").update(`${key}|${Date.now()}`).digest("hex").slice(0, 10)}`
   const made = await userPerform<{ book: string; page: { page: string } }>(r, "@matomezu/base:book-create", {
     title: room,
@@ -151,11 +186,12 @@ async function runCell(r: Resident, cell: Cell, plan: string, strategy: Strategy
     subject: cell.subject.id,
     set: cell.subject.set,
     repeat: cell.repeat,
-    injections: createHash("sha256").update(JSON.stringify(injections)).digest("hex").slice(0, 12),
+    injections: injected,
+    productOnly: productOnly(injections),
     cli: cliVersion(cell.program),
     status: "failed",
     seconds: 0,
-    readGuide: false,
+    readType: false,
     book: made.book,
     page: made.page.page,
   }
@@ -198,13 +234,16 @@ async function runCell(r: Resident, cell: Cell, plan: string, strategy: Strategy
     ...base,
     seconds: Math.round((Date.now() - started) / 1000),
     usage,
-    readGuide: usage.actionsIds.includes(DRAWING),
+    readType: usage.actionsIds.includes(DRAWING),
     status: Date.now() - started >= CELL_TIMEOUT_MS ? "timeout" : code === 0 ? "done" : "failed",
   }
   if (!(await accepted)) return { ...row, status: "not-joined", error: `参加の頼みが来なかった（${work}/stdout.txt）` }
   try {
     const read = await aiGet<ReadPage>(r, `/api/ai/pages/${made.page.page}`)
-    return { ...row, score: score(read, cell.subject) }
+    mkdirSync(PAGES, { recursive: true })
+    const pageFile = `${hashOf(`${key}|${row.at}`)}.json`
+    writeFileSync(join(PAGES, pageFile), JSON.stringify(read))
+    return { ...row, pageFile, score: score(read, cell.subject) }
   } catch (e) {
     return { ...row, error: `数えられなかった: ${(e as Error).message}` }
   }
@@ -219,14 +258,18 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
           .filter(x => x.status === "done")
           .map(x => x.key),
   )
-  const cells: Cell[] = []
+  const strategies = new Map<string, Strategy>()
+  for (const id of plan.strategies) strategies.set(id, await loadStrategy(id))
+  const cells: { cell: Cell; injections: Injection[] }[] = []
   for (const p of plan.programs)
     for (const mode of plan.modes)
       for (const strategy of plan.strategies)
         for (const subject of plan.subjects)
-          for (let repeat = 1; repeat <= plan.repeats; repeat++)
-            cells.push({ ...p, mode, strategy, subject: loadSubject(subject), repeat })
-  const todo = cells.filter(c => !done.has(keyOf({ ...c, subject: c.subject.id })))
+          for (let repeat = 1; repeat <= plan.repeats; repeat++) {
+            const cell: Cell = { ...p, mode, strategy, subject: loadSubject(subject), repeat }
+            cells.push({ cell, injections: (strategies.get(strategy) as Strategy).inject(cell) })
+          }
+  const todo = cells.filter(c => !done.has(keyOf({ ...c.cell, subject: c.cell.subject.id }, hashOf(c.injections))))
   console.log(`${plan.title}: ${cells.length} 組のうち ${todo.length} 組を回す`)
   if (todo.length === 0) return
   const binary = await ensureBinary(CACHE, rebuild)
@@ -241,11 +284,10 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
     const marker = `eval-marker-${Date.now()}`
     await userPerform(r, "@matomezu/base:book-create", { title: marker })
     mkdirSync(join(ROOT, "results"), { recursive: true })
-    for (const [i, cell] of todo.entries()) {
-      const strategy = await loadStrategy(cell.strategy)
+    for (const [i, { cell, injections }] of todo.entries()) {
       const label = `${cell.program}/${cell.model}${cell.effort ? `/${cell.effort}` : ""} ${cell.strategy} ${cell.subject.id} #${cell.repeat}`
       console.log(`[${i + 1}/${todo.length}] ${label}`)
-      const row = await runCell(r, cell, planName, strategy, marker)
+      const row = await runCell(r, cell, planName, injections, marker)
       appendFileSync(RUNS, `${JSON.stringify(row)}\n`)
       const s = row.score
       console.log(
@@ -259,10 +301,11 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
   report()
 }
 
-// 記録の回を、試しの常駐に残った図から数え直す
+// 記録の回を数え直す。残した read_page の答え（results/pages）を読み、無い古い回だけ試しの常駐から読む
 async function rescore() {
   const rows = readRows()
-  const r = await startResident(ROOT, await ensureBinary(CACHE, false))
+  const old = rows.some(x => x.page && x.score && !x.pageFile)
+  const r = old ? await startResident(ROOT, await ensureBinary(CACHE, false)) : undefined
   try {
     const next: Row[] = []
     for (const row of rows) {
@@ -270,13 +313,16 @@ async function rescore() {
         next.push(row)
         continue
       }
-      const read = await aiGet<ReadPage>(r, `/api/ai/pages/${row.page}`)
+      const read =
+        row.pageFile || !r
+          ? (JSON.parse(readFileSync(join(PAGES, row.pageFile as string), "utf8")) as ReadPage)
+          : await aiGet<ReadPage>(r, `/api/ai/pages/${row.page}`)
       next.push({ ...row, score: score(read, loadSubject(row.subject)) })
     }
     writeFileSync(RUNS, next.map(x => `${JSON.stringify(x)}\n`).join(""))
     console.log(`${next.filter(x => x.score).length} 回を数え直した`)
   } finally {
-    await r.stop()
+    await r?.stop()
   }
   report()
 }
@@ -286,7 +332,9 @@ export function report() {
   const rows = readRows().filter(x => x.score)
   const groups = new Map<string, Row[]>()
   for (const x of rows) {
-    const k = [x.program, x.model, x.effort ?? "", x.strategy, x.set].join("|")
+    const k = [x.program, x.model, x.effort ?? "", x.mode, x.strategy, x.injections, x.productOnly ?? "", x.set].join(
+      "|",
+    )
     groups.set(k, [...(groups.get(k) ?? []), x])
   }
   const lowerBetter = ["overlaps", "truncated", "crossings", "crossesBox", "edgeRuns", "endText"] as const
@@ -296,10 +344,13 @@ export function report() {
     "プログラム",
     "モデル",
     "effort",
+    "モード",
     "ストラテジ",
+    "差し込み",
+    "製品から届く",
     "お題",
     "回数",
-    "指針を読んだ",
+    "全文を取った",
     ...lowerBetter,
     ...higherBetter,
     "呼んだ回数",
@@ -310,13 +361,13 @@ export function report() {
     "# 描き方の指針の比べ",
     "",
     `書いた時刻: ${new Date().toISOString()}。数は「平均 / 最悪」。overlaps〜endText は少ないほど、words〜paperUse は多いほど良い。`,
-    "お題 tune は指針を直すのに使った物、check は確かめるだけの物。",
+    "お題 tune は指針を直すのに使った物、check は確かめるだけの物。差し込みは中身のハッシュ（指針の文を直すと別の行）。製品から届くが × の行は、頼みの文の前後など製品が差し込めない所を使う（効き目の上限を測る物）。全文を取ったは、actions で図面のタイプの全文（指針はここ）を取った回。",
     "",
     `| ${head.join(" | ")} |`,
     `|${head.map(() => "---").join("|")}|`,
   ]
   for (const [k, list] of [...groups.entries()].sort()) {
-    const [program, model, effort, strategy, set] = k.split("|")
+    const [program, model, effort, mode, strategy, injections, product, set] = k.split("|")
     const scores = list.map(x => x.score as Score)
     const avg = (f: (s: Score) => number) => scores.reduce((n, s) => n + f(s), 0) / scores.length
     const calls = list.map(x => Object.values(x.usage?.toolCalls ?? {}).reduce((a, b) => a + b, 0))
@@ -325,10 +376,13 @@ export function report() {
         program,
         model,
         effort,
+        mode,
         strategy,
+        injections,
+        product === "true" ? "○" : product === "false" ? "×" : "",
         set,
         list.length,
-        `${list.filter(x => x.readGuide).length}/${list.length}`,
+        `${list.filter(x => x.readType).length}/${list.length}`,
         ...lowerBetter.map(f => `${fmt(avg(s => s[f]))} / ${Math.max(...scores.map(s => s[f]))}`),
         ...higherBetter.map(f => `${fmt(avg(s => s[f]))} / ${fmt(Math.min(...scores.map(s => s[f])))}`),
         fmt(calls.reduce((a, b) => a + b, 0) / calls.length),

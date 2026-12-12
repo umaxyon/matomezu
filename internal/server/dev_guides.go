@@ -20,9 +20,12 @@ type devGuide struct {
 	Index *string `json:"index"`
 }
 
-// withDevGuides は、actions が返す物 out（目次か全文）のページのタイプに、差し替えのファイルの指針を置いた物。ファイルが無い・読めないときは out のまま
-func withDevGuides(out json.RawMessage) json.RawMessage {
-	path := os.Getenv(devGuidesEnv)
+// devGuidesFile は、差し替えのファイルの場所（無ければ空）
+func devGuidesFile() string { return os.Getenv(devGuidesEnv) }
+
+// withDevGuides は、actions が返す物 out（目次か全文）のページのタイプに、差し替えのファイル path の指針を置いた物。path が空・読めないときは out のまま
+// （比べる道具は、差し込んだ文が actions に載ったかを自分で確かめる）
+func withDevGuides(out json.RawMessage, path string) json.RawMessage {
 	if path == "" {
 		return out
 	}
