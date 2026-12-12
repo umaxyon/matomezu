@@ -224,7 +224,7 @@ const goRerun = (fs: Failure[]): string[][] | undefined => {
 
 // storage を PostgreSQL のデータベースでも流す（PostgreSQL のサーバーか Docker が要る。テストが Docker のコンテナで立てる）。
 // コンテナのメモリはテストの枠の外で、テストが上限を付ける（1GB）
-export const GO_POSTGRES_MEM_GB = 2
+const GO_POSTGRES_MEM_GB = 2
 const goPostgresStep: Step = {
   step: "go-postgres",
   cmd: ["go", "test", "-json", "./internal/storage"],

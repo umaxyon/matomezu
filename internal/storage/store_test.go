@@ -16,7 +16,7 @@ import (
 )
 
 // テストのデータベース: MATOMEZU_TEST_STORE=postgres なら、open は一時の PostgreSQL のクラスタの database を開く
-// （PostgreSQL のサーバーの命令 pg_ctl があればそれで、無ければ Docker のコンテナで立てる。どちらも無ければ落ちる）。
+// （PostgreSQL のサーバーの命令 pg_ctl があればそれで、無ければ Docker のコンテナで立てる。どちらも無ければ、Docker を立てる手引きを添えて落ちる）。
 // ほかは SQLite のファイル。SQLite の中を直に見るテストは sqliteOnly を、PostgreSQL だけのテストは pgURL を呼ぶ
 
 func onPostgres() bool { return os.Getenv("MATOMEZU_TEST_STORE") == "postgres" }
