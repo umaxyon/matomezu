@@ -132,7 +132,7 @@ func listBackups(h *home.Home, all []storage.BackupEntry) error {
 	return nil
 }
 
-// restoreInto は、止めた常駐の置き場（database.json が指す物）を src に入れ替え、「戻す前」のバックアップのパスを返す
+// restoreInto は、止めた常駐のデータベース（database.json が指す物）を src に入れ替え、「戻す前」のバックアップのパスを返す
 func restoreInto(h *home.Home, src string, now time.Time) (string, error) {
 	db, err := databaseOf(h)
 	if err != nil {

@@ -17,7 +17,7 @@ type sqlStorage struct {
 	db     *conn
 	search *conn           // 探す文字の索引のある DB（SQLite なら db と同じ。PostgreSQL なら手元の SQLite）
 	kinds  map[string]kind // 種類の id → その種類の表（kinds.go）
-	pg     *pgParts        // PostgreSQL の置き場だけが持つ物（SQLite なら nil）
+	pg     *pgParts        // PostgreSQL のデータベースだけが持つ物（SQLite なら nil）
 }
 
 // OpenSQLite は path の SQLite を開き（無ければ作り）、表の形を最新にする
@@ -600,7 +600,7 @@ func (s *sqlStorage) BackupTo(path string) error {
 		_, err := s.db.Exec(`VACUUM INTO ?`, path)
 		return err
 	}
-	// PostgreSQL の置き場も、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
+	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
 	dst, err := openSQLiteAt(path, DataVersion(), "")
 	if err != nil {
 		return err

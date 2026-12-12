@@ -8,13 +8,13 @@ import (
 	"testing"
 )
 
-// filled は、写す表のどれにも行がある置き場（種類の表と、まだ種類の無いレコードも）
+// filled は、写す表のどれにも行があるデータベース（種類の表と、まだ種類の無いレコードも）
 func filled(t *testing.T, path string) Storage {
 	t.Helper()
 	return fill(t, open(t, path))
 }
 
-// fill は、置き場 s の、写す表のどれにも行を入れる（s を返す）
+// fill は、データベース s の、写す表のどれにも行を入れる（s を返す）
 func fill(t *testing.T, s Storage) Storage {
 	t.Helper()
 	if err := s.SetKinds([]KindSpec{{Subject: "x:ticket", Keys: []KeySpec{{Name: "lane", Type: "text"}, {Name: "n", Type: "number"}}}}); err != nil {
