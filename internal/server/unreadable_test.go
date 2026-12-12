@@ -690,3 +690,33 @@ func TestMovedCountsSplitByTheirOwners(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+// 起動したときに版を移し替えた数は、知らせにつないだ窓（client を添えた読み）の最初の 1 回にだけ渡す。裏窓など client の無い読みは取らない
+func TestTheStartMigrationIsToldOnceToTheFirstConnectedWindow(t *testing.T) {
+	t.Parallel()
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{}, store)
+	hub.mu.Lock()
+	hub.startMigrated = []engine.Migrated{{Plugin: "@matomezu/box", Pages: 2}}
+	hub.mu.Unlock()
+	mine := hub.Join(hashOf(strings.SplitN(testCookie(s.URL), "=", 2)[1]))
+	cleanup(t, func() { hub.Leave(mine.conn) })
+	cookie := map[string]string{"Cookie": testCookie(s.URL)}
+	read := func(path string) string {
+		_, body := send(t, "GET", s.URL+path, "", cookie)
+		return body
+	}
+	if got := read("/api/data"); strings.Contains(got, `"migrated"`) {
+		t.Fatalf("a read without a window took it: %s", got)
+	}
+	if got := read("/api/data?client=" + mine.id); !strings.Contains(got, `"migrated":[{"plugin":"@matomezu/box","pages":2}]`) {
+		t.Fatalf("the first window did not get it: %.300s", got)
+	}
+	if got := read("/api/data?client=" + mine.id); strings.Contains(got, `"migrated"`) {
+		t.Fatalf("told twice: %s", got)
+	}
+}
