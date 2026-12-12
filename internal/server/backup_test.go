@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -146,54 +145,5 @@ func TestNoteRestoredDeparturesTellsTheAIsTheDataDoesNotHave(t *testing.T) {
 	}
 	if again := h.tellDepartureHeld(h.departureOfParticipantHeld(id)); again != "" {
 		t.Fatalf("told twice: %q", again)
-	}
-}
-
-// 行う前にバックアップを取ると名乗ったアクション（プロジェクトを消す）は、書く前に「消す前」のバックアップを取る。取れなければ何も変えずに断る
-func TestRemovingAProjectBacksUpFirst(t *testing.T) {
-	t.Parallel()
-	hub, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
-	dir := filepath.Join(t.TempDir(), "backups")
-	hub.SetBackups(Backups{Dir: func() string { return dir }})
-	c := hub.Join("")
-	var seq int64
-	perform := func(action, args string, on *engine.On) Performed {
-		t.Helper()
-		seq++
-		done, err := hub.Perform(Perform{Actions: []engine.BulkAction{step(action, args, on, fmt.Sprintf("x%d", seq))}, Client: c.id, Seq: seq})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return done
-	}
-	if done := perform("@matomezu/taskboard:project-add", `{"name":"P","prefix":"P-"}`, nil); !done.OK {
-		t.Fatalf("add = %+v", done)
-	}
-	project := &engine.On{Record: "x1"}
-	if done := perform("@matomezu/taskboard:project-close", `{}`, project); !done.OK {
-		t.Fatalf("close = %+v", done)
-	}
-	// 閉じるだけでは取らない
-	if list, _ := storage.ListBackups(dir); len(list) != 0 {
-		t.Fatalf("backups after close = %+v", list)
-	}
-	// 置き場に書けなければ断り、プロジェクトは残る
-	os.WriteFile(dir, []byte("x"), 0o600)
-	if done := perform("@matomezu/taskboard:project-remove", `{}`, project); done.OK || done.Reason != reasonBackupFailed {
-		t.Fatalf("remove without a folder = %+v", done)
-	}
-	if _, ok := hub.recordTables["@matomezu/taskboard:project"]["x1"]; !ok {
-		t.Fatal("the project is gone though the backup failed")
-	}
-	os.Remove(dir)
-	if done := perform("@matomezu/taskboard:project-remove", `{}`, project); !done.OK {
-		t.Fatalf("remove = %+v", done)
-	}
-	list, err := storage.ListBackups(dir)
-	if err != nil || len(list) != 1 || list[0].Kind != storage.BackupBeforeDelete {
-		t.Fatalf("backups = %+v, %v", list, err)
-	}
-	if _, ok := hub.recordTables["@matomezu/taskboard:project"]["x1"]; ok {
-		t.Fatal("the project is still there")
 	}
 }

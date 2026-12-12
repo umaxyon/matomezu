@@ -144,7 +144,6 @@ const DEF_FIELDS = {
     args: p,
     argsShapeFor: p,
     attach: p,
-    backupBefore: p,
     bulk: p,
     cancelsJoinRequest: p,
     describeArgs: p,

@@ -327,8 +327,6 @@ export interface ActionDef<
   // ブック・ページ・アノテーションが対象のアクションの付く先。どれか 1 つに当てはまるタイプのブックで使える（無ければ、タイプの actions.add で選ばれたときだけ）
   attach?: At
   userOnly?: true // 利用者だけが行える（AI には断り、MCP 公開ツールの actions に出さない。core/inspect.ts のステップ）
-  // 行う前に常駐がデータ全体のバックアップを取る（deleting: きっかけ「消す前」で、自動では消さない）。取れなければ、バルクごと断る。userOnly のアクションだけが書ける
-  backupBefore?: "deleting"
   // ビジターの窓でも、その窓の中だけで行える（見え方だけを変えるアクション。ビジターの窓は常駐に送らず、窓を閉じるまで、常駐から読み直すたびに行い直す。
   // ほかのアクションは、ビジターには断る。core/inspect.ts のステップと store）
   visitorLocal?: true

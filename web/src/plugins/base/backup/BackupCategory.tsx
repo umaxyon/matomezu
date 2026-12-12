@@ -108,7 +108,6 @@ function Backups({
       manual: t("Manual"),
       "before-form": t("Before the data format changed"),
       "before-restore": t("Before a restore"),
-      "before-delete": t("Before a deletion"),
     })[kind] ?? kind
   return (
     <div>
@@ -201,11 +200,7 @@ function Backups({
           </tbody>
         </table>
       )}
-      <Note>
-        {t(
-          "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”, and never removes “Before a deletion”",
-        )}
-      </Note>
+      <Note>{t("Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”")}</Note>
       <div className={styles.command}>
         <span>{t("When the screen does not open, type this in a terminal to restore")}</span>
         <code>{command}</code>

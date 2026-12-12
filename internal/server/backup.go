@@ -198,19 +198,6 @@ func (h *Hub) TellRestored(at time.Time) {
 	}
 }
 
-// reasonBackupFailed は、行う前にバックアップを取るアクションで、バックアップが取れなかった断り
-const reasonBackupFailed = "backup-failed"
-
-// backUpBefore は、行う前にバックアップを取るアクションのために、きっかけ「消す前」のバックアップを取る（自動では消さない。h.mu を持って呼ぶ）
-func (h *Hub) backUpBefore() error {
-	b := h.backups.Load()
-	if b == nil {
-		return errors.New("there is no folder for the backups")
-	}
-	_, err := storage.TakeBackup(h.store, b.Dir(), storage.BackupBeforeDelete, time.Now())
-	return err
-}
-
 // NoteRestoredDepartures は、リストアの前のデータ before（読むだけ）で受け入れ済みだった参加者のうち、リストアしたデータに無い参加者を、
 // 外れた参加者として記録する（その会話に 1 度だけ伝える。at はリストアしたバックアップの時点）。今のデータの会話に結ばれたセッションは記録しない
 func (h *Hub) NoteRestoredDepartures(before storage.Storage, at time.Time) error {

@@ -220,16 +220,6 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, done)
 		return done, nil, nil
 	}
-	// 行う前にバックアップを取ると名乗ったアクションは、書く前に取る。取れなければ何も変えずに断る
-	if out.BackupBefore != "" {
-		if err := h.backUpBefore(); err != nil {
-			fmt.Fprintf(os.Stderr, "%s could not back up the data before %s: %v\n", stamp(), p.Actions[0].Action, err)
-			done = Performed{OK: false, Reason: reasonBackupFailed, Detail: err.Error()}
-			h.remember(p.Key, done)
-			h.ack(p, done)
-			return done, nil, nil
-		}
-	}
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる
 	if err := h.store.Apply(plan.batch); err != nil {
 		return Performed{}, nil, err

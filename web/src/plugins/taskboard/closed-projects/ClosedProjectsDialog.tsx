@@ -9,9 +9,6 @@ import { PROJECT, PROJECT_REMOVE, type Project } from "../project"
 import { TICKET } from "../ticket"
 import styles from "./ClosedProjects.module.css"
 
-// 常駐がバックアップを取れずに断った理由
-const BACKUP_FAILED = "backup-failed"
-
 export function ClosedProjectsDialog({ onClose }: { onClose: () => void }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
@@ -28,11 +25,7 @@ export function ClosedProjectsDialog({ onClose }: { onClose: () => void }) {
     const done = await actions.performConfirmed(PROJECT_REMOVE.id, {}, { record: project.id })
     setBusy(false)
     if (done.ok) return
-    setRefused(
-      done.reason === BACKUP_FAILED
-        ? t("Could not back up the data, so the project is not deleted")
-        : t(refusalMessage(catalog, done, kit.message("Could not delete the project"))),
-    )
+    setRefused(t(refusalMessage(catalog, done, kit.message("Could not delete the project"))))
   }
 
   return (
@@ -56,10 +49,7 @@ export function ClosedProjectsDialog({ onClose }: { onClose: () => void }) {
       {asking && (
         <Confirm
           message={t("Delete the project {name}?", { name: asking.name })}
-          detail={[
-            t("Its tickets, stories and ticket histories are deleted too"),
-            t("The whole data is backed up before the deletion"),
-          ]}
+          detail={[t("Its tickets, stories and ticket histories are deleted too")]}
           ok={t("Delete the project")}
           cancel={t("Do not delete")}
           width={440}
