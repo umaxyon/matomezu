@@ -1,4 +1,4 @@
-// ex9 の定義の関数の組（自分の物を短い名前で書き、頭 ex9: を付ける）
+// The definition functions of ex9 (name its own things short: they put the plugin id in front)
 import { pluginKit } from "matomezu"
 import { EX9_MESSAGES } from "./messages"
 

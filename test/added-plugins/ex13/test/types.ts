@@ -1,4 +1,4 @@
-// ex13 の型だけの確かめ（実行しない。typecheck が見る）: 索引キーは、宣言した名前と、その値の型だけを書ける
+// ex13 type-only checks (not run; the typecheck reads them): an index key can use only a declared name and the type of its value
 import { z } from "matomezu"
 import { MEMO } from ".."
 import { kit } from "../kit"
@@ -10,7 +10,7 @@ export const TYPE_CHECKS = [
     aiDescription: "",
     target: MEMO.id,
     args: z.strictObject({}),
-    // @ts-expect-error text は索引キーでない
+    // @ts-expect-error text is not an index key
     reads: () => [{ subject: MEMO.id, where: [{ key: "text", eq: "a" }] }],
     run: () => ({ declined: "this action only checks the types" }),
   }),
@@ -20,7 +20,7 @@ export const TYPE_CHECKS = [
     aiDescription: "",
     target: MEMO.id,
     args: z.strictObject({}),
-    // @ts-expect-error board は字の索引キー
+    // @ts-expect-error board is a string index key
     reads: () => [{ subject: MEMO.id, where: [{ key: "board", eq: 1 }] }],
     run: () => ({ declined: "this action only checks the types" }),
   }),
@@ -29,7 +29,7 @@ export const TYPE_CHECKS = [
     title: "memo",
     aiDescription: "",
     record: z.strictObject({ id: z.string(), board: z.string() }),
-    // @ts-expect-error 数の索引キーは数を返す
+    // @ts-expect-error a number index key returns a number
     keys: { board: { type: "number", of: m => m.board } },
   }),
   kit.defineSubject({
@@ -38,7 +38,7 @@ export const TYPE_CHECKS = [
     aiDescription: "",
     record: z.strictObject({ id: z.string(), board: z.string() }),
     keys: { board: { type: "text", of: m => m.board } },
-    // @ts-expect-error 並びに書けるのは宣言した索引キーだけ
+    // @ts-expect-error only declared index keys can be used in the order
     aiList: { order: { key: "text", dir: "asc" }, limit: 20 },
   }),
 ]

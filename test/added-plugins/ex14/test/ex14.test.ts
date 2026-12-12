@@ -1,11 +1,11 @@
-// ex14（ほかのプラグインの棚を、自分のアクションで 1 トランザクションに変える）: スタンプを押すと、スタンプの作成と棚の stamps が一緒に変わり、どちらかだけにはならない。
-// 持ち主（ex9）のコードは読まないので、持ち主の代わりに、ex14 に許す棚だけを持つ小さなプラグインをここで作る（持ち主との確かめは e2e/plugins）
+// ex14 (changes another plugin's shelf in one transaction with its own action): stamping creates a stamp and changes the shelf's `stamps` together, never only one of them.
+// The owner's (ex9's) code is not read, so a small plugin that has only the shelf allowed to ex14 stands in for the owner here (the check with the real owner is in e2e/plugins)
 import { expect, test } from "bun:test"
 import { definePlugin, z } from "matomezu"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import EX14 from ".."
 
-// 持ち主の代わり: 棚の種類（ex14 に許す）と、棚を足すアクションだけを持つ（型は付けない）
+// Stand-in for the owner: has only the shelf subject (allowed to ex14) and an action that adds a shelf (no types)
 const SHELF = {
   id: "ex9:shelf",
   title: "@matomezu/base:Language",
@@ -48,7 +48,7 @@ const make = () =>
     partial: true,
   })
 
-test("スタンプを押すと、スタンプが 1 件でき、同じ 1 回で棚の stamps が 1 増える。棚が無ければ断り、何も変わらない", () => {
+test("stamping creates one stamp and adds 1 to the shelf's stamps in the same transaction; with no shelf it is refused and nothing changes", () => {
   const instance = make()
   const perform = instance.actions.perform as unknown as (
     id: string,
@@ -65,7 +65,7 @@ test("スタンプを押すと、スタンプが 1 件でき、同じ 1 回で�
   expect(Object.keys(instance.state.getState().records["ex14:stamp"] ?? {})).toHaveLength(2)
 })
 
-test("棚が閉じられると、同じ 1 回で、その棚のスタンプに封がされる（ex9 のアクションに、ex14 のフォローステップが応じる）", () => {
+test("when a shelf is closed, the stamps of that shelf are sealed in the same transaction (the ex14 follow step responds to the ex9 action)", () => {
   const instance = make()
   const perform = instance.actions.perform as unknown as (
     id: string,
@@ -87,7 +87,7 @@ test("棚が閉じられると、同じ 1 回で、その棚のスタンプに�
   ])
 })
 
-test("図面のページを作る・名前を変える・完全に消すと、同じ 1 回で名前の写しが直る（ブック・ページを見るフォローステップ）", () => {
+test("creating, renaming or deleting for good a diagram page fixes the title copy in the same transaction (a follow step that watches books and pages)", () => {
   const instance = make()
   const perform = instance.actions.perform as unknown as (
     id: string,

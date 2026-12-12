@@ -1,4 +1,4 @@
-/* カードの並び（ビューの中も、印刷区画 1 つの中も同じ）。色はブックのテーマの変数で付ける */
+/* Row of cards (the same in the view and in one print section). Colors come from the book theme's variables */
 .cards {
   display: flex;
   flex-wrap: wrap;
@@ -16,7 +16,7 @@
 .card[data-picked="true"] {
   border-color: var(--theme-accent);
 }
-/* プレゼンテーションのビュー: 紙を置かないので、描く広さとスクロールを自分で持つ */
+/* Presentation view: it places no paper, so it owns the drawing size and the scrolling */
 .deck {
   height: 100%;
   overflow: auto;

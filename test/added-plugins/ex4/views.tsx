@@ -1,6 +1,6 @@
-// 関係線のビューと〇: 関係線を点線で描き、ポインタを乗せた形と関係のある形のほかを薄くするよう求める（ShapeMarks）。
-// 〇は形ごとに右上の小さな点（引く操作は持たない。ビルトインの線の〇と重なるかを見るため）。関係線の端の形の〇は data-ex4-related を持つ
-// （形の様子から、自分の形が関係線の端かだけを選んで読む。ポインタを乗せる形が変わっても描き直さない）
+// Relation line view and circle marks: draws the relation line dotted and asks (ShapeMarks) to dim all shapes except the hovered shape and those related to it.
+// The mark is a small dot at the top right of each shape (it has no drag operation; it is there to see whether it overlaps the built-in line marks). The mark of a shape at the end of a relation line has data-ex4-related
+// (it selects and reads only whether its own shape is the end of a relation line from the shape's state; it does not redraw when the hovered shape changes)
 import { connectorsOf } from "matomezu"
 import {
   KEEP_ALL,
