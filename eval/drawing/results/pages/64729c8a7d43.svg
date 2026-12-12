@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1096" height="600" viewBox="0 0 1096 600">
+<rect width="1096" height="600" fill="white"/>
+<rect x="40" y="32" width="312" height="34" fill="none" stroke="#555" stroke-width="2"/>
+<text x="43" y="43" font-size="10" fill="#555">8128</text>
+<rect x="40" y="210" width="64" height="80" fill="none" stroke="#555" stroke-width="2"/>
+<rect x="52.5" y="268" width="39" height="18" fill="#7ab" fill-opacity="0.25" stroke="none"/>
+<text x="43" y="221" font-size="10" fill="#555">b2cd</text>
+<rect x="40" y="460" width="64" height="80" fill="none" stroke="#555" stroke-width="2"/>
+<rect x="65.6885" y="518" width="12.623000000000001" height="18" fill="#7ab" fill-opacity="0.25" stroke="none"/>
+<text x="43" y="471" font-size="10" fill="#555">2591</text>
+<rect x="172" y="210" width="99" height="88" fill="none" stroke="#555" stroke-width="2"/>
+<rect x="176" y="276" width="91" height="18" fill="#7ab" fill-opacity="0.25" stroke="none"/>
+<text x="175" y="221" font-size="10" fill="#555">d420</text>
+<rect x="196" y="470" width="72" height="60" fill="none" stroke="#555" stroke-width="2"/>
+<text x="199" y="481" font-size="10" fill="#555">d669</text>
+<rect x="310" y="88" width="130" height="44" fill="none" stroke="#555" stroke-width="2"/>
+<text x="313" y="99" font-size="10" fill="#555">ea20</text>
+<rect x="480" y="160" width="450" height="420" fill="none" stroke="#555" stroke-width="2"/>
+<text x="483" y="171" font-size="10" fill="#555">9790</text>
+<rect x="510" y="210" width="100" height="340" fill="none" stroke="#555" stroke-width="1"/>
+<text x="513" y="221" font-size="10" fill="#555">1ab0</text>
+<rect x="770" y="230" width="130" height="60" fill="none" stroke="#555" stroke-width="1"/>
+<text x="773" y="241" font-size="10" fill="#555">dee1</text>
+<rect x="770" y="470" width="130" height="60" fill="none" stroke="#555" stroke-width="1"/>
+<text x="773" y="481" font-size="10" fill="#555">3d66</text>
+<rect x="990" y="470" width="86" height="88" fill="none" stroke="#555" stroke-width="2"/>
+<rect x="994" y="536" width="78" height="18" fill="#7ab" fill-opacity="0.25" stroke="none"/>
+<text x="993" y="481" font-size="10" fill="#555">5f2e</text>
+<polyline points="90,244 189.5,244.008" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="123.75000016080402" y="235.575" width="32" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="94,500.06399999999996 196,500" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="129.00001003921471" y="491.575" width="32" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="310,110 221.492,110 221.492,214" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="189" y="109.275" width="65" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="253.5,224.89600000000002 510,224.96000000000004" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="342.568" y="216.47500000000002" width="78.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="510,260.1600000000001 253.5,260.11199999999997" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="337.068" y="251.675" width="89.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="268,500 510,480.1600000000001" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="349.76800000000003" y="481.675" width="78.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="510,515.36 268,500" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="344.26800000000003" y="499.275" width="89.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="610,259.6 770,260.02" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="650.7682756245251" y="251.375" width="78.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="610,499.84000000000003 770,500.02" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="634.268050624984" y="491.47499999999997" width="111.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="900,499.98 1001,500.03999999999996" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="927.7680089108903" y="491.575" width="45.464" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+<polyline points="440,110 570.48,110 570.48,160" fill="none" stroke="#d33" stroke-width="2"/>
+<rect x="497.7" y="101.575" width="65" height="16.85" fill="#fc6" fill-opacity="0.5" stroke="none"/>
+</svg>
