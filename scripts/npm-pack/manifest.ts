@@ -60,7 +60,7 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
 })
 
 /** opencode のプラグインのパッケージに入れるファイル（clients/opencode の中。サーバーの入口 index.ts と TUI の入口 tui.ts、それらが読む物） */
-export const OPENCODE_FILES = ["index.ts", "matomezu.ts", "names.ts", "tui.ts"]
+export const OPENCODE_FILES = ["index.ts", "matomezu.ts", "names.ts", "replaced.ts", "tui.ts"]
 
 export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",

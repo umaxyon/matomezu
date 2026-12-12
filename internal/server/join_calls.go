@@ -182,11 +182,13 @@ const declinedText = "The user declined your request to join matomezu. Tell the 
 // ai は /api/ai の口を包む。合言葉を確かめたあと（auth）、呼び出しの参加者を決め（participantOf で読む）、ブランチ・AI のプログラムのプロセス id のヘッダを読んで
 // 常駐だけが持つ参加者の記録を更新し、知らせがあれば返事のヘッダに付ける。
 // 参加者は、参加の id のヘッダか、無ければ AI のプログラムが MCP を立てたときのセッション id のヘッダに結ばれた参加者（SessionParticipant。
-// MCP が起動し直されて、join で受けた参加の id を失ったとき）
+// MCP が起動し直されて、join で受けた参加の id を失ったとき）。呼び出しを運んだ会話のヘッダがあれば、その会話に結ばれた参加者に限る（CallParticipant）
 func (o Options) ai(h http.HandlerFunc) http.Handler {
 	return o.auth(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(aiwire.ParticipantHeader)
-		if id == "" {
+		if call := r.Header.Get(aiwire.CallSessionHeader); call != "" {
+			id = o.Hub.CallParticipant(id, call)
+		} else if id == "" {
 			id = o.Hub.SessionParticipant(r.Header.Get(aiwire.HostSessionHeader), aiProgram{r.Header.Get(aiwire.HostHeader), r.Header.Get(aiwire.HostSpaceHeader)})
 		}
 		r = r.WithContext(context.WithValue(r.Context(), participantKey{}, id))

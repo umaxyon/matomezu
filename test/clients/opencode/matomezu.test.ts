@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import {
   type Matomezu,
   mcpServer,
+  onPath,
   type Processes,
   type PromptEvent,
   type SessionApi,
@@ -199,4 +200,48 @@ describe("モデル", () => {
 test("the MCP is started with matomezu opencode mcp", () => {
   expect(mcpServer({ bin: "mz" }).command).toEqual(["mz", "opencode", "mcp"])
   expect(mcpServer({ bin: "mz", root: "/nowhere" }).command.slice(0, 3)).toEqual(["mz", "opencode", "mcp"])
+})
+
+describe("PATH の matomezu", () => {
+  // 偽の PATH: files にあるファイルだけが動かせる。ask は聞かれた入口を残して answer を返す
+  const look = (platform: string, files: string[], answer = "") => {
+    const asks: string[] = []
+    return {
+      asks,
+      look: {
+        platform,
+        path: "/a:/b",
+        executable: (path: string) => files.includes(path),
+        ask: async (cmd: string) => {
+          asks.push(cmd)
+          return answer
+        },
+      },
+    }
+  }
+
+  test("実行ファイルがあればそれを使い、入口には聞かない", async () => {
+    const linux = look("linux", ["/b/matomezu"])
+    expect(await onPath(linux.look)).toEqual({ bin: "/b/matomezu" })
+    const win = look("win32", ["/a/matomezu.cmd", "/b/matomezu.exe"])
+    expect(await onPath(win.look)).toEqual({ bin: "/b/matomezu.exe" })
+    expect(win.asks).toEqual([])
+  })
+
+  test("Windows で入口 matomezu.cmd だけがあれば、本体の場所を 1 度だけ聞いて直に使う", async () => {
+    // 聞いた答えはプロセスに 1 つの表に残るので、入口の場所はテストごとに変える
+    const dir = `/w${++seq}`
+    const win = look("win32", [`${dir}/matomezu.cmd`, "/npm/cli/matomezu.exe"], "/npm/cli/matomezu.exe")
+    win.look.path = `${dir}:/b`
+    expect(await onPath(win.look)).toEqual({ bin: "/npm/cli/matomezu.exe" })
+    expect(await onPath(win.look)).toEqual({ bin: "/npm/cli/matomezu.exe" })
+    expect(win.asks).toEqual([`${dir}/matomezu.cmd`])
+  })
+
+  test("入口が本体の場所を答えなければ（古い matomezu）、AI に伝える文を返す。Windows でなければ入口を探さない", async () => {
+    const win = look("win32", ["/b/matomezu.cmd"], "error: unexpected argument")
+    const found = await onPath(win.look)
+    expect(found !== undefined && "missing" in found && found.missing).toContain("/b/matomezu.cmd")
+    expect(await onPath(look("linux", ["/b/matomezu.cmd"]).look)).toBeUndefined()
+  })
 })
