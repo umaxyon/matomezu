@@ -111,6 +111,8 @@ type hookInput struct {
 	PartMismatch *aiwire.PartMismatch `json:"-"`
 	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
 	JoinedMax int `json:"-"`
+	// JoinedApart は、参加を伝える文をターンごとの文と分けて答える（--format split の joined。参加を伝える文を別に持ち続ける部品が --joined=split で名乗る）
+	JoinedApart bool `json:"-"`
 }
 
 // updateReport は、会話が読み込んだ AI ごとの部品（プラグイン）が、今入っている物より古いかの知らせ。
@@ -168,6 +170,9 @@ type talkedSplit struct {
 	Message      string `json:"message,omitempty"`      // 利用者に見せる文
 	ForAI        string `json:"forAi,omitempty"`        // AI に足す文（このターンの AI への入力に添える）
 	SessionTitle string `json:"sessionTitle,omitempty"` // 会話の題名（常駐が決めた作業名）
+	// 以下は、参加を伝える文を分けて答えるとき（hookInput.JoinedApart）だけ
+	Joined      string `json:"joined,omitempty"`      // 参加を伝える文（会話に持ち続け、ターンごとには消さない。新しい物で置き換える）
+	JoinedState string `json:"joinedState,omitempty"` // その会話に参加者が結ばれているか（aiwire.JoinedHeld か JoinedNone。none なら持ち続けた参加を伝える文を捨てる。古い常駐なら無い）
 }
 
 // talked はターンの始まりを常駐に知らせ、out に答えの形 format（formatHook か formatSplit）で書く。context は、フックが AI に添える文（annotations の出力など）。
@@ -180,13 +185,20 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	if hook.PartMismatch != nil && !reply.PartMismatchSeen {
 		context = strings.TrimSpace(context + "\n" + hook.PartMismatch.Text())
 	}
-	var say, ai []string
+	var say, ai, joined []string
 	if reply.ForAI != "" {
 		ai = append(ai, reply.ForAI)
 	}
+	if reply.Carried != "" {
+		joined = append(joined, reply.Carried)
+	}
 	for _, w := range reply.Welcomes {
 		say = append(say, w.Message)
-		ai = append(ai, w.ForAI)
+		if hook.JoinedApart {
+			joined = append(joined, w.ForAI)
+		} else {
+			ai = append(ai, w.ForAI)
+		}
 	}
 	// セッション名に書く作業名は常駐が決める（結ばれた参加者が 1 人で、利用者の設定が書き換えを止めていないときだけ。元のセッション名は常駐の参加者が持っている）
 	title := reply.WorkTitle
@@ -198,7 +210,7 @@ func talked(out io.Writer, hook hookInput, context, format string, api hookAPI) 
 	}
 	forAI := strings.TrimSpace(strings.Join(append(ai, context), "\n"))
 	if format == formatSplit {
-		split := talkedSplit{Message: strings.Join(say, "\n"), ForAI: forAI, SessionTitle: title}
+		split := talkedSplit{Message: strings.Join(say, "\n"), ForAI: forAI, SessionTitle: title, Joined: strings.Join(joined, "\n"), JoinedState: reply.Joined}
 		if split != (talkedSplit{}) {
 			_ = json.NewEncoder(out).Encode(split)
 		}
@@ -250,6 +262,9 @@ func askTalked(hook hookInput, api hookAPI) aiwire.SessionTalk {
 	}
 	if hook.JoinedMax > 0 {
 		first["joinedMax"] = hook.JoinedMax
+	}
+	if hook.JoinedApart {
+		first["joined"] = aiwire.JoinedApart
 	}
 	if hook.Update.Fix != "" {
 		first["pendingUpdate"] = hook.Update.Fix

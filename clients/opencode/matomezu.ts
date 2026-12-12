@@ -10,8 +10,10 @@ import { newReplaced, type Replaced, replacesOf } from "./replaced"
 const WAKE_KEY = "matomezu"
 const WAKE_VALUE = "wake"
 
-// AI に足す文を入れる、会話の文脈の項目の名前
+// AI に足す文を入れる、会話の文脈の項目の名前: ターンごとの文（足す文が無いターンに消す）と、参加を伝える文（ターンごとには消さず、新しい物で置き換える。
+// opencode は項目を消すと「無視せよ」と会話に足し、会話のコンパクトのあとは、そのときの項目を会話の頭に移す）
 const ENTRY_KEY = "matomezu"
+const JOINED_KEY = "matomezu-joined"
 
 // matomezu を動かすときに、このプラグインのフォルダを入れる環境変数（matomezu はその package.json の版と自分の版を比べる）と、
 // opencode からこのプラグインを外すコマンド（clients/opencode/program の PluginRootEnv・Remove と同じ。Go のテストが見張る）
@@ -203,8 +205,9 @@ export const failedText = (m: Matomezu, args: string[], failed: string) => {
   return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then restart opencode.`
 }
 
-// TalkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
-type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string }
+// TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え
+// （joined は参加を伝える文、joinedState は会話に参加者が結ばれているか: none なら持っている参加を伝える文を捨てる）
+type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string; joined?: string; joinedState?: string }
 
 const readAnswer = (out: string): TalkedAnswer => {
   try {
@@ -231,6 +234,7 @@ export type ContextEvent = {
 export type SessionApi = {
   hook(name: "prompt", fn: (e: PromptEvent) => Promise<void>): Promise<unknown>
   hook(name: "context", fn: (e: ContextEvent) => Promise<void>): Promise<unknown>
+  hook(name: "compaction", fn: (e: { sessionID: string }) => Promise<void>): Promise<unknown>
   get(input: { sessionID: string }): Promise<{ parentID?: string; tokens?: { input?: number } } | undefined>
   update(input: { sessionID: string; title: string }): Promise<unknown>
   instructions: {
@@ -270,26 +274,43 @@ const isChild = async (session: SessionApi, sessionID: string) => {
 // Turn は、matomezu に知らせるターンの始まり: 会話・始めた入力・起こす知らせで始まったか・置き換えた前の会話（replaced.ts）
 type Turn = { sessionID: string; prompt: string; woken: boolean; replaces?: string }
 
-// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、答えを返す
+// ask は、matomezu m に args を行わせ、答えを読む（失敗したら、その訳を AI に足す文にする）
+const ask = async (m: Matomezu, args: string[], input: object, p: Processes): Promise<TalkedAnswer> => {
+  const ran = await p.run(m, args, JSON.stringify(input))
+  return ran.failed === undefined ? readAnswer(ran.out) : { forAi: failedText(m, args, ran.failed) }
+}
+
+// applyEntries は、答え answer を会話 sessionID の文脈の項目に入れ、このモデルの呼び出しに足す文を返す（項目は次の段から効く）。
+// ターンの始まり（turnStart）なら、足す文が無いときにターンごとの項目を消し、前のターンの文を見せ続けない。
+// 参加を伝える文は置き換え、会話に参加者が結ばれていなければ消す
+const applyEntries = async (session: SessionApi, sessionID: string, answer: TalkedAnswer, turnStart: boolean) => {
+  const { entry } = session.instructions
+  const turn = { sessionID, key: ENTRY_KEY }
+  const joined = { sessionID, key: JOINED_KEY }
+  if (answer.forAi) await quietly(() => entry.put({ ...turn, value: answer.forAi ?? "" }))
+  else if (turnStart) await quietly(() => entry.remove(turn))
+  if (answer.joined) await quietly(() => entry.put({ ...joined, value: answer.joined ?? "" }))
+  else if (answer.joinedState === JOINED_NONE) await quietly(() => entry.remove(joined))
+  return [answer.joined, answer.forAi].filter((text): text is string => !!text)
+}
+
+// JOINED_NONE は、答えの joinedState の、会話に参加者が結ばれていない値（aiwire.JoinedNone と同じ）
+const JOINED_NONE = "none"
+
+// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文を返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
   if (turn.replaces) args.push(`--replaces=${turn.replaces}`)
-  const ran = await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt }))
-  const answer = ran.failed === undefined ? readAnswer(ran.out) : { forAi: failedText(m, args, ran.failed) }
-  const entry = { sessionID: turn.sessionID, key: ENTRY_KEY }
-  // 文脈の項目は会話に残るので、足す文が無いターンには消し、前のターンの文を見せ続けない
-  await quietly(() =>
-    answer.forAi
-      ? session.instructions.entry.put({ ...entry, value: answer.forAi })
-      : session.instructions.entry.remove(entry),
-  )
+  args.push("--joined=split")
+  const answer = await ask(m, args, { session_id: turn.sessionID, prompt: turn.prompt }, p)
+  const texts = await applyEntries(session, turn.sessionID, answer, true)
   const title = answer.sessionTitle
   if (title) await quietly(() => session.update({ sessionID: turn.sessionID, title }))
   const message = answer.message
   if (message) await quietly(() => say(turn.sessionID, message))
-  return answer
+  return texts
 }
 
 const marked = (metadata: Record<string, unknown> | undefined) => metadata?.[WAKE_KEY] === WAKE_VALUE
@@ -396,7 +417,7 @@ const wakes = shared<true>("wakes")
 
 // wokenTurn は、起こす知らせ（matomezu opencode deliver が synthetic の入力で渡す。prompt のフックは走らない）で始まったターンを、
 // そのターンの最初のモデルの呼び出し（context のフック e）で matomezu m に知らせ、答えを会話に当てる。
-// 文脈の項目は次の段から効くので、AI に足す文はこの呼び出しの system にも足す
+// 文脈の項目は次の段から効くので、AI に足す文（参加を伝える文も）はこの呼び出しの system にも足す
 export const wokenTurn = async (
   session: SessionApi,
   m: Matomezu,
@@ -409,8 +430,33 @@ export const wokenTurn = async (
   wakes().set(last.id, true)
   if (await isChild(session, e.sessionID)) return
   const prompt = (last.content ?? []).map(c => c.text ?? "").join("")
-  const answer = await answerTurn(session, m, say, { sessionID: e.sessionID, prompt, woken: true }, p)
-  if (answer.forAi) e.system?.push({ type: "text", text: answer.forAi })
+  const texts = await answerTurn(session, m, say, { sessionID: e.sessionID, prompt, woken: true }, p)
+  for (const text of texts) e.system?.push({ type: "text", text })
+}
+
+// 会話ごとの、会話のコンパクトが始まったときの会話の頭のメッセージの id（compaction のフックで付け、済んだのを見たら外す）と、最後に見た会話の頭のメッセージの id
+const compacting = shared<string>("compacting")
+const heads = shared<string>("heads")
+
+// onCompaction は、会話 sessionID のコンパクトが始まった（compaction のフック。要約するモデルの呼び出しの前）印を付ける
+export const onCompaction = (sessionID: string) => {
+  compacting().set(sessionID, heads().get(sessionID) ?? "")
+}
+
+// compactedTurn は、モデルの呼び出し（context のフック e）が、会話のコンパクトが済んだあとの最初の物なら（会話の頭が、印を付けたときと違う新しい要約。keepID を持つ）、
+// matomezu m に知らせ（matomezu opencode hook compacted）、渡し直す参加を伝える文を項目とこの呼び出しの system に入れる。
+// opencode には会話の始まりのフックが無いので、Claude Code・Codex の SessionStart（source compact）の代わりにここで見分ける
+export const compactedTurn = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
+  const head = e.messages?.[0]
+  if (head?.id !== undefined) heads().set(e.sessionID, head.id)
+  const before = compacting().get(e.sessionID)
+  if (before === undefined || head?.id === undefined || head.id === before || head.metadata?.keepID === undefined)
+    return
+  compacting().delete(e.sessionID)
+  if (await isChild(session, e.sessionID)) return
+  const answer = await ask(m, ["opencode", "hook", "compacted"], { session_id: e.sessionID }, p)
+  const texts = await applyEntries(session, e.sessionID, { joined: answer.joined, forAi: answer.forAi }, false)
+  for (const text of texts) e.system?.push({ type: "text", text })
 }
 
 // sendModel は、会話 e のモデルが前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
