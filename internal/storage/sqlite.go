@@ -81,13 +81,17 @@ func (s *sqlStorage) Touched() (map[string]string, error) {
 	// ブックごとの、フォルダを書いた時刻・その中のページとバインダを書いた時刻・バインダの中のページを書いた時刻・開いた時刻の、いちばん新しい物。
 	// 返すのはブック（library.go）と、開いた時刻だけが残る物（フォルダの行もエントリも無い id）。バインダは、入っているブックの時刻に数えるので、それ自身は返さない。
 	// 書庫ホームとフォルダは返さない（ブックの時刻は、入っているフォルダに数えない）
+	notBook, err := s.notBookFolders()
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(`SELECT id, MAX(t) FROM (
 		SELECT id, updated_at AS t FROM folders
 		UNION ALL SELECT e.folder, p.updated_at FROM pages p JOIN entries e ON e.id = p.id
 		UNION ALL SELECT e.folder, f.updated_at FROM folders f JOIN entries e ON e.id = f.id
 		UNION ALL SELECT up.folder, p.updated_at FROM pages p JOIN entries e ON e.id = p.id JOIN entries up ON up.id = e.folder
-		UNION ALL SELECT id, at FROM opened)
-		WHERE id NOT IN (` + notBookSQL + `) AND (id IN (SELECT id FROM folders) OR id NOT IN (SELECT id FROM entries)) GROUP BY id`)
+		UNION ALL SELECT id, at FROM opened) AS w
+		WHERE id IN (SELECT id FROM folders) OR id NOT IN (SELECT id FROM entries) GROUP BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +102,29 @@ func (s *sqlStorage) Touched() (map[string]string, error) {
 		if err := rows.Scan(&id, &at); err != nil {
 			return nil, err
 		}
-		out[id] = at
+		if !notBook[id] {
+			out[id] = at
+		}
+	}
+	return out, rows.Err()
+}
+
+// notBookFolders は、ブックでないフォルダの行の id（一番上のフォルダ・フォルダ・バインダ。本文が読めない行はブックに数える）
+func (s *sqlStorage) notBookFolders() (map[string]bool, error) {
+	rows, err := s.db.Query(`SELECT id, body FROM folders`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id, body string
+		if err := rows.Scan(&id, &body); err != nil {
+			return nil, err
+		}
+		if role := RoleOf(json.RawMessage(body)); role != "" && !IsBookRole(role) {
+			out[id] = true
+		}
 	}
 	return out, rows.Err()
 }
@@ -365,8 +391,8 @@ func txPutRow(tx *txn, table string, w RowWrite) error {
 
 // txPutUser は、利用者ごとの表 table（settings・participant_notes・departures）の user の行を置き換える
 func txPutUser(tx *txn, table, user string, body json.RawMessage) error {
-	_, err := tx.Exec(`INSERT INTO `+table+` (user, body, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT(user) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, string(body), now())
+	_, err := tx.Exec(`INSERT INTO `+table+` ("user", body, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT("user") DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, string(body), now())
 	return err
 }
 
@@ -471,7 +497,7 @@ func empty(body json.RawMessage) bool {
 
 func (s *sqlStorage) Settings(user string) (json.RawMessage, error) {
 	var body string
-	err := s.db.QueryRow(`SELECT body FROM settings WHERE user = ?`, user).Scan(&body)
+	err := s.db.QueryRow(`SELECT body FROM settings WHERE "user" = ?`, user).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -483,7 +509,7 @@ func (s *sqlStorage) Settings(user string) (json.RawMessage, error) {
 
 func (s *sqlStorage) ParticipantNotes(user string) (json.RawMessage, error) {
 	var body string
-	err := s.db.QueryRow(`SELECT body FROM participant_notes WHERE user = ?`, user).Scan(&body)
+	err := s.db.QueryRow(`SELECT body FROM participant_notes WHERE "user" = ?`, user).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -499,7 +525,7 @@ func (s *sqlStorage) PutParticipantNotes(user string, body json.RawMessage) erro
 
 func (s *sqlStorage) Departures(user string) (json.RawMessage, error) {
 	var body string
-	err := s.db.QueryRow(`SELECT body FROM departures WHERE user = ?`, user).Scan(&body)
+	err := s.db.QueryRow(`SELECT body FROM departures WHERE "user" = ?`, user).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -515,7 +541,7 @@ func (s *sqlStorage) PutDepartures(user string, body json.RawMessage) error {
 
 func (s *sqlStorage) ResidentRecord(user, name string) (json.RawMessage, error) {
 	var body string
-	err := s.db.QueryRow(`SELECT body FROM resident_records WHERE user = ? AND name = ?`, user, name).Scan(&body)
+	err := s.db.QueryRow(`SELECT body FROM resident_records WHERE "user" = ? AND name = ?`, user, name).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -527,8 +553,8 @@ func (s *sqlStorage) ResidentRecord(user, name string) (json.RawMessage, error) 
 
 func (s *sqlStorage) PutResidentRecord(user, name string, body json.RawMessage) error {
 	return s.apply(func(tx *txn) error {
-		_, err := tx.Exec(`INSERT INTO resident_records (user, name, body, updated_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT(user, name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, name, string(body), now())
+		_, err := tx.Exec(`INSERT INTO resident_records ("user", name, body, updated_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT("user", name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, name, string(body), now())
 		return err
 	})
 }
@@ -660,6 +686,6 @@ func (s *sqlStorage) RanOnce() (map[string]bool, error) {
 }
 
 func (s *sqlStorage) MarkRanOnce(id string) error {
-	_, err := s.db.Exec(`INSERT OR IGNORE INTO ran_once (action) VALUES (?)`, id)
+	_, err := s.db.Exec(`INSERT INTO ran_once (action) VALUES (?) ON CONFLICT DO NOTHING`, id)
 	return err
 }

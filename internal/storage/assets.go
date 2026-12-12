@@ -20,7 +20,7 @@ type Asset struct {
 }
 
 func (s *sqlStorage) PutAsset(a Asset) error {
-	_, err := s.db.Exec(`INSERT OR IGNORE INTO assets (id, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+	_, err := s.db.Exec(`INSERT INTO assets (id, mime, width, height, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 		a.ID, a.Mime, a.Width, a.Height, a.Bytes, a.CreatedAt)
 	return err
 }
