@@ -23,7 +23,7 @@ func receiverWorldOn(t *testing.T) (*Hub, string, string) {
 	t.Helper()
 	s, hub := joinWorld(t, joinStore(t))
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
-	if _, err := hub.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
+	if _, err := hub.addFromDir("../../test/added-plugins/ex16"); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := hub.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex16"]}}`), nil)); err != nil || !out.OK {

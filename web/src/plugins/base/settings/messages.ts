@@ -131,6 +131,52 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "Could not uninstall. Ask the AI for the reason",
     ja: "アンインストールできませんでした。理由は AI に聞いてください",
   },
+  // 追加プラグインのインストール（InstallSourceDialog.tsx と、確かめの EnabledPluginDialogs.tsx）
+  "Install an added plugin…": { en: "Install an added plugin…", ja: "追加プラグインをインストール…" },
+  "Install an added plugin": { en: "Install an added plugin", ja: "追加プラグインをインストール" },
+  "A place on this machine": { en: "A place on this machine", ja: "このマシンの場所" },
+  Read: { en: "Read", ja: "読む" },
+  "The plugin's folder (the one with matomezu.json), its matomezu.json, or a zip": {
+    en: "The plugin's folder (the one with matomezu.json), its matomezu.json, or a zip",
+    ja: "プラグインのフォルダ（matomezu.json のあるフォルダ）・その matomezu.json・zip のどれでもよい",
+  },
+  "Or send it from the browser": { en: "Or send it from the browser", ja: "または、ブラウザから送る" },
+  "Drop the plugin's folder or a zip here": {
+    en: "Drop the plugin's folder or a zip here",
+    ja: "プラグインのフォルダか zip をここに落とす",
+  },
+  "Choose a zip…": { en: "Choose a zip…", ja: "zip を選ぶ…" },
+  "Files starting with . and node_modules are not sent": {
+    en: "Files starting with . and node_modules are not sent",
+    ja: "送らない物: . で始まる物・node_modules",
+  },
+  "⚠ It is not found": { en: "⚠ It is not found", ja: "⚠ 見つかりません" },
+  "⚠ The zip is too large": { en: "⚠ The zip is too large", ja: "⚠ zip が大きすぎます" },
+  "⚠ Drop the plugin's folder or a zip": {
+    en: "⚠ Drop the plugin's folder or a zip",
+    ja: "⚠ プラグインのフォルダか zip を落としてください",
+  },
+  "⚠ It could not be read. Ask the AI for the reason": {
+    en: "⚠ It could not be read. Ask the AI for the reason",
+    ja: "⚠ 読めませんでした。理由は AI に聞いてください",
+  },
+  'Install "{plugin}"?': { en: 'Install "{plugin}"?', ja: "「{plugin}」をインストールしますか" },
+  "It replaces the installed {version} and is disabled again": {
+    en: "It replaces the installed {version} and is disabled again",
+    ja: "入っている {version} と入れ替えます。入れ替えると無効に戻ります",
+  },
+  "It does not run until you enable it": {
+    en: "It does not run until you enable it",
+    ja: "インストールしても、有効にするまで動きません",
+  },
+  "Installing it reloads the screen": { en: "Installing it reloads the screen", ja: "画面を読み直します" },
+  Install: { en: "Install", ja: "インストール" },
+  "Do not install": { en: "Cancel", ja: "やめる" },
+  "Installing {plugin}…": { en: "Installing {plugin}…", ja: "{plugin} をインストールしています…" },
+  "Could not install. Ask the AI for the reason": {
+    en: "Could not install. Ask the AI for the reason",
+    ja: "インストールできませんでした。理由は AI に聞いてください",
+  },
   Plugins: { en: "Plugins", ja: "プラグイン" },
   // パーツポジションの設定カテゴリ（ArrangementPane.tsx）
   Arrangement: { en: "Arrangement", ja: "パーツポジション" },

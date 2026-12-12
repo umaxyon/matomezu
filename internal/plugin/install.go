@@ -4,6 +4,8 @@ package plugin
 // 常駐が立つときに読み、開発者のフォルダを読む物と同じく Build で変換する
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -55,7 +57,7 @@ func InstalledDirs(root string) ([]string, error) {
 }
 
 // Skipped は、入れるときに写さない物（変換に要らない物: 依存のパッケージと、. で始まる物（.git など））。
-// 常駐が画面に配るファイルも、リンクした物と入れた物で揃うよう、これに当たる物は配らない
+// 常駐が画面に配るファイルも、これに当たる物は配らない
 func Skipped(name string) bool {
 	return name == "node_modules" || strings.HasPrefix(name, ".")
 }
@@ -103,4 +105,160 @@ func copyFile(from, to string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// PlaceProject は、開発者プロジェクト src を root の下の id のフォルダに写す（入れてあれば入れ替える）。写すのは . で始まる作業用のフォルダ（立つときに読まない）に写してから入れ替える。
+// putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す
+func PlaceProject(root, src, id string) (putBack, done func(), err error) {
+	dir, err := InstallDir(root, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return nil, nil, err
+	}
+	tmp, err := os.MkdirTemp(filepath.Dir(dir), ".install-")
+	if err != nil {
+		return nil, nil, err
+	}
+	copied := filepath.Join(tmp, "new")
+	if err := CopyProject(src, copied); err != nil {
+		os.RemoveAll(tmp)
+		return nil, nil, err
+	}
+	old := filepath.Join(tmp, "old")
+	hadOld := false
+	if _, err := os.Stat(dir); err == nil {
+		if err := os.Rename(dir, old); err != nil {
+			os.RemoveAll(tmp)
+			return nil, nil, err
+		}
+		hadOld = true
+	}
+	putBack = func() {
+		_ = os.RemoveAll(dir)
+		if hadOld {
+			if err := os.Rename(old, dir); err != nil {
+				fmt.Fprintln(os.Stderr, "plugin: could not put back the installed plugin", id, err)
+			}
+		}
+		os.RemoveAll(tmp)
+	}
+	if err := os.Rename(copied, dir); err != nil {
+		putBack()
+		return nil, nil, err
+	}
+	return putBack, func() { os.RemoveAll(tmp) }, nil
+}
+
+// ErrOtherID は、InstallProject に渡した want と、入れる元の名乗る id が違う
+var ErrOtherID = errors.New("the plugin names another id")
+
+// InstallProject は、開発者プロジェクト src を変換して確かめ（ビルトインプラグインを依存先に書いた物は断る。builtin はビルトインプラグインか）、
+// root の下の id のフォルダに写して入れ替え、写した物を変換し直して返す。want が空でなければ、名乗る id が want でない物を ErrOtherID で断る。
+// 写したあとにだめなら前の物に戻す。putBack は、返したあとに取りやめるとき前の物に戻す。done は、取りやめないときに前の物を消す
+func InstallProject(root, src, want string, modules Modules, builtin func(id string) bool) (b *Bundle, putBack, done func(), err error) {
+	first, err := Build(src, modules)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := BuiltinDependency(first.Manifest, builtin); err != nil {
+		return nil, nil, nil, err
+	}
+	id := first.Manifest.ID
+	if want != "" && id != want {
+		return nil, nil, nil, fmt.Errorf("%w: it names %q, not %q", ErrOtherID, id, want)
+	}
+	putBack, done, err = PlaceProject(root, src, id)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	dir, err := InstallDir(root, id)
+	if err == nil {
+		b, err = Build(dir, modules)
+	}
+	if err == nil && b.Manifest.ID != id {
+		err = fmt.Errorf("plugin %s: the copied project names %q, not %q", src, b.Manifest.ID, id)
+	}
+	if err != nil {
+		putBack()
+		done()
+		return nil, nil, nil, err
+	}
+	return b, putBack, done, nil
+}
+
+// SameProject は、開発者プロジェクト src を写すと、写した物 dir と同じ中身になるか（写す物の名前と中身を比べる。dir が無ければ偽）
+func SameProject(src, dir string) (bool, error) {
+	a, err := projectFiles(src)
+	if err != nil {
+		return false, err
+	}
+	b, err := projectFiles(dir)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if len(a) != len(b) {
+		return false, nil
+	}
+	for rel, from := range a {
+		to, ok := b[rel]
+		if !ok {
+			return false, nil
+		}
+		same, err := sameFile(from, to)
+		if err != nil || !same {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// projectFiles は、CopyProject が写す物（フォルダは "/" を末尾に付けた名前で、ファイルは場所へ）
+func projectFiles(root string) (map[string]string, error) {
+	if _, err := os.Stat(root); err != nil {
+		return nil, err
+	}
+	files := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil || rel == "." {
+			return err
+		}
+		if Skipped(d.Name()) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		switch {
+		case d.IsDir():
+			files[filepath.ToSlash(rel)+"/"] = ""
+		case d.Type().IsRegular():
+			files[filepath.ToSlash(rel)] = path
+		}
+		return nil
+	})
+	return files, err
+}
+
+func sameFile(a, b string) (bool, error) {
+	if a == "" || b == "" {
+		return a == b, nil
+	}
+	x, err := os.ReadFile(a)
+	if err != nil {
+		return false, err
+	}
+	y, err := os.ReadFile(b)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(x, y), nil
 }

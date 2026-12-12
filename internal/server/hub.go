@@ -191,6 +191,7 @@ type Hub struct {
 	failed                 map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
+	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
@@ -250,6 +251,11 @@ func (h *Hub) SetBuild(b Build) {
 
 // NewHub は置き場所から状態を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
 func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
+	return NewHubReinstalled(store, eng, nil, added...)
+}
+
+// NewHubReinstalled は NewHub。reinstalled は、added のうち立つときに入れ直した物の id（無効に戻す）
+func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []string, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {
 		return nil, err
@@ -331,7 +337,7 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	if err := h.loadRecords(); err != nil {
 		return nil, err
 	}
-	h.startPlugins(added)
+	h.startPlugins(added, reinstalled)
 	if err := h.loadRoles(); err != nil {
 		return nil, err
 	}

@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -35,7 +34,7 @@ const startWait = 10 * time.Second
 type serverFlags struct {
 	Port   *int     `help:"Port to listen on at 127.0.0.1. The vault keeps it for the next start (0 picks a free port and is not kept). Without it: the kept port, else 7230 (5300 for a development vault)."`
 	Web    string   `help:"Serve the screen from this folder instead of the one built in." type:"existingdir"`
-	Plugin []string `help:"Add the plugin in this developer project folder (with matomezu.json). Repeat for more." type:"existingdir"`
+	Plugin []string `help:"Install the plugin in this developer project folder (with matomezu.json) when starting: copy it into the vault unless the copy is the same (a new copy is turned off). Repeat for more." type:"existingdir"`
 }
 
 func (f serverFlags) args() []string {
@@ -131,32 +130,23 @@ func (c *serveCmd) Run() error {
 	// 追加プラグインは、書庫を開く前に変換して渡す（立つときの確かめから、追加プラグインの物を機能台帳に入れて行う）。
 	// 変換できないか台帳アセンブルで食い違う追加プラグインは外して立て、理由をログに残す（ほかのブックまで開けなくしない）
 	// 外した物は常駐が覚え、設定画面の追加プラグインの行と AI の actions の warning に出す
-	var added []*plugin.Bundle
-	type notBuilt struct {
-		dir string
-		err error
-	}
-	var dropped []notBuilt
-	// 開発者のフォルダを読む物（--plugin）を先に、保管庫フォルダに入れた物を後に読む（同じ id なら、先の物を足して後の物を外す）
+	// --plugin の物は、保管庫フォルダに写してから（入れる。中身が写した物と同じなら何もしない）、入れた物を読む
+	reinstalled, dropped := installFlagged(h.PluginsDir(), c.Plugin, eng.Modules(), eng.Builtin)
 	installed, err := plugin.InstalledDirs(h.PluginsDir())
 	if err != nil {
 		return err
 	}
-	for i, dir := range append(slices.Clone(c.Plugin), installed...) {
+	var added []*plugin.Bundle
+	for _, dir := range installed {
 		b, err := plugin.Build(dir, eng.Modules())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
 			dropped = append(dropped, notBuilt{dir, err})
 			continue
 		}
-		b.Installed = i >= len(c.Plugin)
-		if b.Installed && slices.ContainsFunc(added, func(l *plugin.Bundle) bool { return l.Manifest.ID == b.Manifest.ID }) {
-			fmt.Fprintf(os.Stderr, "plugin %s is not added: --plugin adds %s\n", dir, b.Manifest.ID)
-			continue
-		}
 		added = append(added, b)
 	}
-	hub, err := server.NewHub(store, eng, added...)
+	hub, err := server.NewHubReinstalled(store, eng, reinstalled, added...)
 	if err != nil {
 		return err
 	}
@@ -610,4 +600,40 @@ func noteRestoredDepartures(hub *server.Hub, r home.Restored) error {
 	}
 	defer before.Close()
 	return hub.NoteRestoredDepartures(before, r.At)
+}
+
+// notBuilt は、立つときに変換できずに外した追加プラグインのフォルダと訳
+type notBuilt struct {
+	dir string
+	err error
+}
+
+// installFlagged は、--plugin の開発者プロジェクト dirs を、保管庫フォルダ root に順に写す（インストールと同じく確かめ、だめなら前の写しを残す）。
+// 中身が写した物と同じなら何もしない。同じ id を名乗る 2 つ目からは写さない。返すのは写し直した物の id と、写せなかった物
+func installFlagged(root string, dirs []string, modules plugin.Modules, builtin func(id string) bool) (reinstalled []string, dropped []notBuilt) {
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		id := plugin.ManifestID(dir)
+		if id != "" && seen[id] {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: another --plugin adds %s\n", dir, id)
+			continue
+		}
+		seen[id] = true
+		if id != "" {
+			if to, err := plugin.InstallDir(root, id); err == nil {
+				if same, err := plugin.SameProject(dir, to); err == nil && same {
+					continue
+				}
+			}
+		}
+		b, _, done, err := plugin.InstallProject(root, dir, "", modules, builtin)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "plugin %s is not added: %v\n", dir, err)
+			dropped = append(dropped, notBuilt{dir, err})
+			continue
+		}
+		done()
+		reinstalled = append(reinstalled, b.Manifest.ID)
+	}
+	return reinstalled, dropped
 }

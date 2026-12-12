@@ -6,7 +6,7 @@
 import { fail } from "../core/errors"
 import { BROKEN } from "../core/folders"
 import { NOT_INSIDE, PURGED } from "../core/library-settle"
-import type { BackupList, BrowserCode, BrowserListed, HostRequest, UpdateStatus } from "../store/host-state"
+import type { BackupList, BrowserCode, BrowserListed, HostRequest, Staged, UpdateStatus } from "../store/host-state"
 import type { ServerRequests } from "./client"
 import { browserNet, type Net } from "./net"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"
@@ -28,6 +28,7 @@ import {
   PURGE_ANSWER,
   RUN_UPDATE_ANSWER,
   SCREEN_PLUGINS_DISABLED,
+  STAGE_ANSWER,
   UNINSTALL_ANSWER,
   UPDATE_LOG_ANSWER,
   UpdateStatusSchema,
@@ -105,22 +106,22 @@ export function serverRequests(
     },
     backups: async () => {
       const res = await net.fetch("api/backup").catch(() => null)
-      if (!res?.ok) fail("E441", { request: "list", status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E444", { request: "list", status: res ? `${res.status}` : "no answer" })
       return BackupListSchema.parse(await res.json())
     },
     takeBackup: async (): Promise<BackupList> => {
       const res = await post("api/backup/take", {})
-      if (!res?.ok) fail("E441", { request: "take", status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E444", { request: "take", status: res ? `${res.status}` : "no answer" })
       return BackupListSchema.parse(await res.json())
     },
     configureBackups: async settings => {
       const res = await post("api/backup/settings", settings)
-      if (!res?.ok) fail("E441", { request: "configure", status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E444", { request: "configure", status: res ? `${res.status}` : "no answer" })
       return BACKUP_CONFIGURED.parse(await res.json())
     },
     restoreBackup: async name => {
       const res = await post("api/backup/restore", { name })
-      if (!res?.ok) fail("E441", { request: "restore from", status: res ? `${res.status}` : "no answer" })
+      if (!res?.ok) fail("E444", { request: "restore from", status: res ? `${res.status}` : "no answer" })
       return BACKUP_RESTORING.parse(await res.json())
     },
     askHosts: async request => {
@@ -163,6 +164,26 @@ export function serverRequests(
         stops: answer.stops ?? [],
         annotations: answer.annotations,
       }
+    },
+    stagePlugin: async source => {
+      const res =
+        "path" in source
+          ? await sendWrite("api/screen-plugins/stage-path", { path: source.path })
+          : await sendWriteBody("api/screen-plugins/stage-zip", "application/octet-stream", source.zip)
+      if (!res?.ok) fail("E441", { status: res ? `${res.status}` : "no answer" })
+      const answer = STAGE_ANSWER.parse(await res.json())
+      if (!answer.ok) return { state: answer.reason } satisfies Staged
+      const { moved, broken, ...plugin } = answer.plugin
+      return { state: "staged", plugin: { ...plugin, moved: broken ? BROKEN : movedOf(moved) } }
+    },
+    installStaged: async (staged, id) => {
+      const res = await sendWrite("api/screen-plugins/install", { staged, id })
+      if (!res?.ok) fail("E442", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = UNINSTALL_ANSWER.parse(await res.json())
+      return answer.ok ? { state: "installed" } : { state: "refused", reason: answer.reason }
+    },
+    unstagePlugin: async staged => {
+      await sendWrite("api/screen-plugins/unstage", { staged })
     },
     purgeUnreadable: async id => {
       const res = await sendWrite("api/unreadable/purge", { id })

@@ -18,6 +18,9 @@ import type {
   BrowserCode,
   BrowserListed,
   HostRequest,
+  InstalledStaged,
+  PluginSource,
+  Staged,
   Uninstalled,
 } from "./host-state"
 import type { Plugin } from "./plugin"
@@ -95,7 +98,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・版を上げる・上げたときの出力を聞くのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; run(): Promise<boolean>; log(): Promise<string> }
-  // バックアップの一覧と設定を聞く・今すぐ取る・設定を変える・リストアするのをホストに頼む口。無ければ、頼むと投げる（E440）
+  // バックアップの一覧と設定を聞く・今すぐ取る・設定を変える・リストアするのをホストに頼む口。無ければ、頼むと投げる（E443）
   backupHost?: {
     list(): Promise<BackupList>
     take(): Promise<BackupList>
@@ -123,6 +126,12 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   uninstallHost?: {
     uninstall(id: string): Promise<Uninstalled>
     ifUninstalled(id: string): Promise<IfUninstalled>
+  }
+  // 追加プラグインのインストール（入れる元を読む・確かめた物を入れる・取りやめる）をホストに頼む口。無ければ、頼むと投げる（E440）
+  installHost?: {
+    stage(source: PluginSource): Promise<Staged>
+    install(staged: string, id: string): Promise<InstalledStaged>
+    unstage(staged: string): Promise<void>
   }
   // ページを使っている所をホストに引いてもらう口。無ければ、頼むと投げる（E418）
   pageUsers?: (ids: readonly string[]) => Promise<PageUsers>

@@ -14,7 +14,7 @@ func TestPluginsGivenAtTheStartAreInTheFirstChecks(t *testing.T) {
 	const dir = "../../test/added-plugins/ex13"
 	store := joinStore(t)
 	_, first := newServerOn(t, Options{}, store)
-	if _, err := first.LinkPlugin(dir); err != nil {
+	if _, err := first.addFromDir(dir); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := first.Perform(performOne("@matomezu/base:settings-set", json.RawMessage(`{"values":{"`+enabledPluginsSetting+`":["ex13"]}}`), nil)); err != nil || !out.OK {
@@ -32,7 +32,6 @@ func TestPluginsGivenAtTheStartAreInTheFirstChecks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			b.Installed = true // 立つたびに無効に戻さない物
 			added = append(added, b)
 		}
 		h, err := NewHub(store, eng, added...)

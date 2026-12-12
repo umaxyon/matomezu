@@ -99,7 +99,7 @@ func TestABuiltinDependencyIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := h.LinkPlugin(dir); err == nil || !strings.Contains(err.Error(), "built-in plugin") {
+	if _, err := h.addFromDir(dir); err == nil || !strings.Contains(err.Error(), "built-in plugin") {
 		t.Fatalf("link = %v, want a built-in dependency refused", err)
 	}
 }
@@ -180,7 +180,7 @@ func TestLinkingKeepsDependenciesFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{"../../test/added-plugins/ex14", "../../test/added-plugins/ex9"} {
-		if _, err := h.LinkPlugin(dir); err != nil {
+		if _, err := h.addFromDir(dir); err != nil {
 			t.Fatal(err)
 		}
 	}
