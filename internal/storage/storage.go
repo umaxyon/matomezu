@@ -44,7 +44,8 @@ type Counter struct {
 // ErrConflict は、書くときに添えた版が、置いてある版と違うこと
 var ErrConflict = errors.New("it was changed by someone else")
 
-// RowWrite は Batch の、ページ 1 枚かフォルダ 1 つの書き込み（base が置いてある版と違えば ErrConflict。作るときの base は 0 で、まだ無いときだけ。Removed なら消す）
+// RowWrite は Batch の、ページ 1 枚かフォルダ 1 つの書き込み（base が置いてある版と違えば ErrConflict。作るときの base は 0 で、まだ無いときだけ。Removed なら消す）。
+// 作る行の版は 1 から（前に同じ id の行を消していれば、消したときの版の続きから）
 type RowWrite struct {
 	ID      string
 	Body    json.RawMessage
@@ -185,6 +186,8 @@ type Storage interface {
 	// Records は置いてある全部のレコード（種類・id の順）、Counters は番号の表
 	Records() ([]Record, error)
 	Counters() ([]Counter, error)
+	// GoneVersions は、ページかフォルダの id ids のうち、消した物の id → 消したときの版（同じ id で入れ直すと、Apply はその続きから版を振る）
+	GoneVersions(ids []string) (map[string]int64, error)
 	// SyncSearch は、探す文字を入れ直す: 種類 keep の全部を texts にし（texts に無い参照先は消す）、keep に無い種類の文字は消す
 	SyncSearch(keep []string, texts []SearchText) error
 	// Search は言葉で探す（SearchQuery）
