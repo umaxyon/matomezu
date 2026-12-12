@@ -7,6 +7,7 @@ import (
 
 // 郵便の送り手から鳥と配色を外す。送り手の無い物・鳥の無い送り手は変えない
 func TestMailSenderBirdIsDropped(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 74,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:mail', '[]')`,
@@ -19,7 +20,7 @@ func TestMailSenderBirdIsDropped(t *testing.T) {
 		`INSERT INTO records VALUES
 			('@matomezu/base:mail', 'm5', '{"id":"m5","sender":{"bird":"inko","participant":"p1","workroom":"w1"}}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {

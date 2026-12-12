@@ -184,3 +184,83 @@ func TestGateFresh(t *testing.T) {
 		}
 	}
 }
+
+// 画面を写しているときの、会話を替えないコマンド・画面を開くキー・Vim mode
+func TestGateScreen(t *testing.T) {
+	now := time.Unix(1000, 0)
+	ago := now.Add(-time.Minute)
+	idle := func() *Gate {
+		g := &Gate{Keeps: []string{"/model", "/pwd"}, Screen: ScreenOther}
+		g.Note(EventSession, "s1")
+		g.Note(EventIdle, "s1")
+		g.Shown(ScreenPrompt)
+		return g
+	}
+	// keys は、キーを順に押し、それぞれのあとに画面が shown と書き直されたとする（"" は書き直されないまま）
+	type press struct {
+		keys  string
+		shown Screen
+	}
+	pressed := func(ps ...press) func() *Gate {
+		return func() *Gate {
+			g := idle()
+			for _, p := range ps {
+				g.Keys([]byte(p.keys), ago)
+				if p.shown != "" {
+					g.Shown(p.shown)
+				}
+			}
+			return g
+		}
+	}
+	cases := []struct {
+		name string
+		gate func() *Gate
+		want Verdict
+	}{
+		{"idle", idle, VerdictType},
+		{"a screen is open", func() *Gate { g := idle(); g.Shown(ScreenOther); return g }, VerdictWait},
+		// 会話を替えないコマンドの画面で選び、閉じたあと
+		{"picked a model", pressed(press{"/model\r", ScreenOther}, press{"\x1b[B", ScreenOther}, press{"\r", ScreenOther}, press{"\r", ScreenPrompt}), VerdictType},
+		{"closed /model with esc", pressed(press{"/model\r", ScreenOther}, press{"\x1b", ScreenPrompt}), VerdictType},
+		{"/model still open", pressed(press{"/model\r", ScreenOther}, press{"\x1b[B", ScreenOther}), VerdictWait},
+		{"ctrl+x while /model is open", pressed(press{"/model\r", ScreenOther}, press{"\x18a", ScreenOther}, press{"\r", ScreenPrompt}), VerdictWait},
+		{"kitty: picked and closed with esc", pressed(press{"/model\r", ScreenOther}, press{"\x1b[13u", ScreenOther}, press{"\x1b[27u", ScreenPrompt}), VerdictType},
+		{"kitty: ctrl+x", pressed(press{"\x1b[120;5u", ScreenOther}, press{"\r", ScreenPrompt}), VerdictWait},
+		{"pageup on the prompt", pressed(press{"\x1b[5~", ScreenPrompt}), VerdictWait},
+		{"pageup in /model", pressed(press{"/model\r", ScreenOther}, press{"\x1b[5~\r", ScreenPrompt}), VerdictType},
+		{"home and end", pressed(press{"ab\x1b[1~\x1b[4~\x7f\x7f", ScreenPrompt}), VerdictType},
+		{"/pwd prints and returns", pressed(press{"/pwd\r", ScreenPrompt}), VerdictType},
+		{"/model, before the screen is drawn", pressed(press{"/model\r", ""}), VerdictWait},
+		// 閉じたすぐあと、写しが書き直される前に、前の発言（/resume など）を呼び出して送った
+		{"esc, then history sent before redraw", pressed(press{"/model\r", ScreenOther}, press{"\x1b", ""}, press{"\x1b[A\r", ScreenPrompt}), VerdictWait},
+		{"another command", pressed(press{"/resume\r", ScreenOther}, press{"\x1b", ScreenPrompt}), VerdictWait},
+		{"completed command", pressed(press{"/mod\t\r", ScreenOther}, press{"\x1b", ScreenPrompt}), VerdictWait},
+		{"ctrl+x then a letter", pressed(press{"\x18a", ScreenOther}, press{"\r", ScreenPrompt}), VerdictWait},
+		{"ctrl+t", pressed(press{"\x14", ScreenOther}, press{"q", ScreenPrompt}), VerdictWait},
+		{"left on empty", pressed(press{"\x1b[D", ScreenPrompt}), VerdictWait},
+		{"f2", pressed(press{"\x1bOQ", ScreenOther}), VerdictWait},
+		{"editing keys keep the conversation", pressed(press{"ab\x01\x05\x1b[D\x1b[C\x7f\x7f", ScreenPrompt}), VerdictType},
+		{"alt+b keeps the conversation", pressed(press{"ab\x1bb\x03", ScreenPrompt}), VerdictType},
+		{"esc keeps nothing", pressed(press{"\x1b", ScreenPrompt}), VerdictWait},
+		{"then the prompt hook", func() *Gate { g := pressed(press{"\x1b", ScreenPrompt})(); g.Note(EventIdle, "s1"); return g }, VerdictType},
+		// Vim mode: 文字を入れないキーでも、画面が空なら打ってよい
+		{"vim normal keys", pressed(press{"jdd", ScreenPrompt}), VerdictType},
+		// 下書きは空と数えるが、画面に文字が残っている
+		{"vim put then backspace", pressed(press{"p\x7f", ScreenOther}), VerdictWait},
+		// ターンの中で /model の画面を開き、ターンが終わっても開いたまま
+		{"opened during a turn", func() *Gate {
+			g := idle()
+			g.Note(EventTurn, "s1")
+			g.Keys([]byte("/model\r"), ago)
+			g.Shown(ScreenOther)
+			g.Note(EventIdle, "s1")
+			return g
+		}, VerdictWait},
+	}
+	for _, c := range cases {
+		if got := c.gate().Check("s1", now); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

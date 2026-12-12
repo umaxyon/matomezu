@@ -8,6 +8,7 @@ import {
   e2eStep,
   GENERATED,
   runStep,
+  STEPS,
   type Step,
   type Steps,
   stoppedNote,
@@ -256,4 +257,15 @@ test("e2e の落ちに、はじめの回で止まった所を添える。表に�
 
 test("テスターの e2e は --reporter を付けず、playwright.config.ts のレポーター（止まった所を書く物）で流す", () => {
   expect(e2eStep.cmd.some(a => a.startsWith("--reporter"))).toBe(false)
+})
+
+test("テスターは storage を PostgreSQL のデータベースでも流し、落ちは go-postgres の段の物として流し直す。Docker が無ければ流しきれなかった段とする", () => {
+  const pg = STEPS.light.find(s => s.step === "go-postgres")
+  expect(pg?.env?.("").MATOMEZU_TEST_STORE).toBe("postgres")
+  const out = JSON.stringify({ Action: "fail", Package: "example/storage", Test: "TestX" })
+  const fs = pg?.failures(out, "", "") ?? []
+  expect(fs.map(f => f.step)).toEqual(["go-postgres"])
+  expect(pg?.rerun?.(fs)?.[0]).toContain("^(TestX)$")
+  expect(pg?.missing?.("Docker is not running: start Docker Desktop")).toContain("Docker Desktop")
+  expect(pg?.missing?.(out)).toBeUndefined()
 })

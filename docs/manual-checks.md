@@ -16,6 +16,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 |---|---|---|---|---|
 | 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
 | 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
+| matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 部品なし |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
 | 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use） | できない。フックが無い | 部品なし |
@@ -37,6 +38,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - 起きた後: 知らせを受けた AI が、読んだ物に沿って作業を続けるか。モデルを替えたら確かめ直す
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
+- コマンドのあと（Codex の matomezu run）: /model で選んで閉じたあと・/theme を Esc で閉じたあと・/vim のノーマルモードで、知らせが打たれるか。/model を開いたままだと打たないか。/resume・Ctrl+X・空の CLIプロンプトの ← のあとは話しかけまで待つか。Codex を上げたら、空の CLIプロンプトの一番下の行に「? for shortcuts」が出るか
 - リフレッシュ: 会話のクリアは、会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
 - 会話のコンパクト: コンテキストを減らす指示で「要約して続ける」を送り、AI がリフレッシュリクエストを行ったターンの終わりに要約が始まり、済んだあと参加を伝える文が会話に届くか（自動のコンパクトのあとも届くか）。要約できなかったときは、次のターンの終わりに知らせが 1 度来るか
 - 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
