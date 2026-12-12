@@ -15,7 +15,10 @@ var ErrFormMismatch = errors.New("the storages keep different data formats")
 // Copy は、置き場 dst のデータ全体を、src のデータ全体で、版も時刻もそのまま置き換える（1 回の書き込みで。途中で失敗すれば dst は変わらない）。
 // 探す文字の索引は写さず、dst の索引を空にする（常駐の起動のときに SyncSearch で入れ直す）。種類の表は、種類の一覧と一緒に作り直して写す。
 // 版を上げるのはリストアの側（Copy は版を変えない）
-func Copy(dst, src Storage) error {
+func Copy(dst, src Storage) error { return copyRaising(dst, src, 0) }
+
+// copyRaising は Copy に、写した物の版をどれも by だけ進めることを、同じ書き込みの中で足した物（リストアが使う）
+func copyRaising(dst, src Storage, by int64) error {
 	d, ok := dst.(*sqlStorage)
 	if !ok {
 		return fmt.Errorf("copy into %T is not supported", dst)
@@ -55,6 +58,17 @@ func Copy(dst, src Storage) error {
 	}
 	if err := copyKinds(tx, s.db); err != nil {
 		return err
+	}
+	if by > 0 {
+		vt, err := versionTablesIn(tx)
+		if err != nil {
+			return err
+		}
+		for _, t := range vt {
+			if _, err := tx.Exec(`UPDATE `+quoteIdent(t)+` SET version = version + ?`, by); err != nil {
+				return err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return err
@@ -256,3 +270,42 @@ type querier interface {
 
 // quoteIdent は、表や列の名前を SQL の名前として囲む（user のような予約語の列があるため）
 func quoteIdent(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
+
+// versionTablesIn は、版の列 version を持つ表の名前
+func versionTablesIn(db querier) ([]string, error) {
+	q := `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND c.name = 'version'`
+	if isPG(db) {
+		q = `SELECT table_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'version'`
+	}
+	rows, err := db.Query(q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// maxVersionIn は、版の一番大きな番号
+func maxVersionIn(db *conn) (int64, error) {
+	tables, err := versionTablesIn(db)
+	if err != nil {
+		return 0, err
+	}
+	var top int64
+	for _, t := range tables {
+		var v sql.NullInt64
+		if err := db.QueryRow(`SELECT MAX(version) FROM ` + quoteIdent(t)).Scan(&v); err != nil {
+			return 0, err
+		}
+		top = max(top, v.Int64)
+	}
+	return top, nil
+}

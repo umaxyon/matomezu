@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 // PostgreSQL の表の形は、最新まで移し替えた SQLite の表の形と同じ（表・列・主キー・索引の名前と列）
@@ -258,4 +259,53 @@ func TestPostgresLostWhenTheConnectionDies(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-lost
+}
+
+// PostgreSQL へのリストア: 中身はバックアップの物になり、版は前のデータのどの版よりも大きく、前のデータは「戻す前」のバックアップに残る
+func TestRestorePostgres(t *testing.T) {
+	dir := t.TempDir()
+	backups := filepath.Join(dir, "backups")
+	url := pgURL(t)
+	if err := InitPostgres(url); err != nil {
+		t.Fatal(err)
+	}
+	opts := PostgresOptions{Host: testHost, SearchPath: filepath.Join(dir, "search.db")}
+	s, err := OpenPostgres(url, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Apply(Batch{Pages: []RowWrite{row("p1", 0, `{"id":"p1","v":"old"}`)}}); err != nil {
+		t.Fatal(err)
+	}
+	e, err := TakeBackup(s, backups, BackupManual, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for base := int64(1); base <= 3; base++ {
+		if err := s.Apply(Batch{Pages: []RowWrite{row("p1", base, `{"id":"p1","v":"new"}`)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+	before, err := RestorePostgres(url, opts, backups, filepath.Join(backups, e.Name), t0.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenPostgres(url, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ps, _ := s.Pages()
+	if len(ps) != 1 || string(ps[0].Body) != `{"id":"p1","v":"old"}` || ps[0].Version <= 4 {
+		t.Fatalf("restored pages: %+v", ps)
+	}
+	b, err := OpenSQLite(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if ps, _ := b.Pages(); len(ps) != 1 || string(ps[0].Body) != `{"id":"p1","v":"new"}` {
+		t.Fatalf("before restore: %+v", ps)
+	}
 }
