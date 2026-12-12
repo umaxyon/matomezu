@@ -249,6 +249,18 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 		t.Fatal("the project info book is not in the backyard after replace")
 	}
 	// 足す: 消したプロジェクトが、チケットとプロジェクト情報のブックごと戻る
+	versions := func() map[string]int64 {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		out := map[string]int64{written.Book: hub.folders[written.Book].version}
+		for _, id := range hub.rowsUnder(written.Book) {
+			if p, ok := hub.pages[id]; ok {
+				out[id] = p.version
+			}
+		}
+		return out
+	}
+	before := versions()
 	result(`{"action":"@matomezu/taskboard:project-close","args":{},"on":{"record":"` + project.Project + `"}}`)
 	result(`{"action":"@matomezu/taskboard:project-remove","args":{},"on":{"record":"` + project.Project + `"}}`)
 	if len(tickets()) != 0 || inBackyard() {
@@ -265,6 +277,19 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	}
 	if !inBackyard() {
 		t.Fatal("the project info book is not in the backyard after add")
+	}
+	// 消してから入れ直したブックとページの版は、消したときの続きから（置き場所の版とも同じ）
+	after := versions()
+	for id, v := range before {
+		if after[id] <= v {
+			t.Fatalf("version of %s after add = %d; before the removal %d", id, after[id], v)
+		}
+	}
+	stored, _ := hub.store.Folders()
+	for _, f := range stored {
+		if f.ID == written.Book && f.Version != after[written.Book] {
+			t.Fatalf("stored version of the book = %d; the hub has %d", f.Version, after[written.Book])
+		}
 	}
 	// 番号は続きから
 	numberOf := func(id string) float64 {
