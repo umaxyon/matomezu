@@ -20,6 +20,7 @@ import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
 import { inSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
+import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
 import { argvOf, cwdOf, envOf } from "./proc"
 import { installs, rebuildsWeb } from "./rebuild-files"
@@ -34,7 +35,7 @@ export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebui
     install: paths.some(installs),
     web: paths.some(rebuildsWeb),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
-    codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
+    codexPlugin: paths.some(p => p.startsWith("clients/codex/") && !p.endsWith(".go")),
     claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
   }
 }
@@ -223,13 +224,20 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
         done.push("Codex のプラグインの入れ直しが要る（キャッシュが無い）")
         return false
       }
-      return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
-        "rsync",
-        "-ac",
-        "--delete",
-        `${source}/`,
-        `${cache}/`,
-      ])
+      // 包みと同じ物だけを写す（Go のパッケージが変わるたびに、Codex が matomezu のフックを承認待ちで止めないように）
+      const copy = mkdtempSync(join(tmpdir(), "matomezu-codex-plugin-"))
+      try {
+        cpSync(source, copy, { recursive: true, filter: notGoPackage })
+        return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
+          "rsync",
+          "-ac",
+          "--delete",
+          `${copy}/`,
+          `${cache}/`,
+        ])
+      } finally {
+        rmSync(copy, { recursive: true, force: true })
+      }
     })
   return done
 }
