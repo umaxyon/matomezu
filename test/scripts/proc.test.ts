@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { existsSync } from "node:fs"
 import { argvOf, cwdOf, envIn, splitCmdline, statOf } from "../../scripts/proc"
 
 // cmdline は \0 で区切られ、最後にも \0 が付く
@@ -14,8 +15,8 @@ test("envIn finds a variable by its whole name", () => {
   expect(envIn(environ, "C")).toBeUndefined()
 })
 
-// 自分のプロセスを読める。無いプロセスは undefined
-test("reads its own process", () => {
+// 自分のプロセスを読める。無いプロセスは undefined。/proc の無い所（Windows・macOS）では流さない
+test.skipIf(!existsSync("/proc/self"))("reads its own process", () => {
   expect(statOf(process.pid)?.ppid).toBe(process.ppid)
   expect(argvOf(process.pid)?.length).toBeGreaterThan(0)
   expect(cwdOf(process.pid)).toBe(process.cwd())

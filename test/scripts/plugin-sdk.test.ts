@@ -108,9 +108,9 @@ test("パッケージの catalog は、ビルトインの書き足しを全部�
   writeFileSync(
     join(dir, "check.ts"),
     [
-      `import type {} from "${join(src, "plugin-entry", "index")}"`,
-      `import type {} from "${join(src, "plugin-entry", "ui")}"`,
-      `import type * as Src from "${join(src, "core", "catalog")}"`,
+      `import type {} from ${JSON.stringify(join(src, "plugin-entry", "index"))}`,
+      `import type {} from ${JSON.stringify(join(src, "plugin-entry", "ui"))}`,
+      `import type * as Src from ${JSON.stringify(join(src, "core", "catalog"))}`,
       `import type * as Sdk from "matomezu/catalog"`,
       "type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false",
       ...tables.map(t => `export const ${t}: Same<keyof Src.${t}, keyof Sdk.${t}> = true`),
