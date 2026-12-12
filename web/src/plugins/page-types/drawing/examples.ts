@@ -190,6 +190,7 @@ const option = (id: string, x: number, caption: string, good: Row, worry: Row) =
     captionAlign: "left",
     checklist: false,
     zebra: false,
+    rowStyle: "card",
     addButton: false,
     checkedGray: false,
     checkedOrder: "none",

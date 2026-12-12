@@ -262,3 +262,31 @@
     0 1px 4px rgba(0, 0, 0, 0.4);
   pointer-events: none;
 }
+
+/* 行の見せ方が罫線（rules）: 台紙・外枠・影・行のカードを描かず、見出しは色の字と下の太線、行は細い線で区切る（寸法は card と同じ。size.ts） */
+.frame:has(> .list[data-row-style="rules"]) {
+  filter: none;
+}
+.list[data-row-style="rules"] {
+  border-color: transparent;
+  background: transparent;
+}
+.list[data-row-style="rules"] .head {
+  border-bottom: 3px solid var(--list-own-accent, var(--list-accent));
+  background: transparent;
+  color: var(--list-own-accent, var(--list-accent));
+}
+.list[data-row-style="rules"] .cardShadow {
+  filter: none;
+}
+.list[data-row-style="rules"] .card {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.list[data-row-style="rules"] .card::after {
+  display: none;
+}
+.list[data-row-style="rules"] .row + .row::before {
+  border-top: 1px solid var(--list-line);
+}

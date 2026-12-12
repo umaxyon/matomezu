@@ -190,6 +190,7 @@ test("見せる順: チェックリストでチェック済みを先頭か最後
       captionAlign: "center" as const,
       checklist,
       zebra: false,
+      rowStyle: "card" as const,
       addButton: true,
       checkedGray: false,
       checkedOrder,

@@ -13,7 +13,15 @@ import { SHOWN_KINDS } from "../../../plugin-api"
 import { AlignSchema, ColorSchema, captionBodyLabel, ownedPiece, richText, textProps } from "../../base"
 import { kit } from "./kit"
 import { LIST_MOUNT, listPaintVars } from "./paint"
-import { LIST_MIN, LIST_SIZE, listCaptionWidth, listTruncated, MAX_ROW_LINES, placedListWidth } from "./size"
+import {
+  LIST_MIN,
+  LIST_SIZE,
+  listCaptionWidth,
+  listFitHeight,
+  listTruncated,
+  MAX_ROW_LINES,
+  placedListWidth,
+} from "./size"
 
 // 行の項目（箱の項目と同じ並びに、チェックの印）
 export const RowPropsSchema = z.strictObject({
@@ -71,13 +79,19 @@ export const LIST = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "List",
-  capabilities: ["connectable", "resizable"],
+  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // スライドの並び（スライドと背景）にも置ける
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   toolbox: true,
   content: { children: z.array(ListRowSchema) },
   min: LIST_MIN,
-  sizeOf: list => ({ w: list.w ?? placedListWidth(list.props.caption), h: list.h ?? LIST_SIZE.h }),
+  // スライドの並びに置いたリスト（拡大率を持つ）は、高さを中身に合わせる（幅だけを変える）。紙の上のリストは w・h のまま（行が入らなければスクロール）
+  sizeOf: list => {
+    const w = list.w ?? placedListWidth(list.props.caption)
+    if (list.scale === undefined) return { w, h: list.h ?? LIST_SIZE.h }
+    return { w, h: listFitHeight(list.children ?? [], w, list.props) }
+  },
+  stretch: { slide: "width" },
   captionWidth: list => listCaptionWidth(list.props.caption),
   // 文字が全部は出ない所と、キャプションを全部出すのに要る幅（size.ts）
   truncatedOf: (list, size) => listTruncated(list, size),
@@ -114,10 +128,11 @@ export const LIST = kit.defineShape({
       zebra: z.boolean().default(false), // 1 行おきに地の色を少し変える
       checkedGray: z.boolean().default(false), // チェックリストで、チェック済みの行を薄く描く
       checkedOrder: z.enum(["none", "first", "last"]).default("none"), // チェックリストで、チェック済みの行を先頭か最後に寄せて見せる（データの順は変えない）
+      rowStyle: z.enum(["card", "rules"]).default("card"), // 行の見せ方: 台紙の上に行のカードを並べる（card）か、台紙もカードも無く行を線で区切る（rules。スライド向き）
       addButton: z.boolean().default(true), // 行の並びの下に、行を足す「＋」を出す（行が 0 のリストには切っていても出す）
     })
     .describe(
-      `A list starts empty, 240 wide at the least, and scrolls when its rows do not fit; add rows with ${kit.name("row-add")}`,
+      `A list starts empty, 240 wide at the least, and scrolls when its rows do not fit; on a slide (a page's slide or background) it is drawn enlarged, takes w only and grows down to fit its rows. Add rows with ${kit.name("row-add")}. rowStyle: card draws each row as a card on a mount, rules draws no mount nor cards and divides the rows with lines`,
     ),
   size: LIST_SIZE,
   tokens: [
@@ -172,6 +187,15 @@ export const LIST = kit.defineShape({
       shades: "one",
       themeValues: { "@matomezu/base:sticky": "88%", "@matomezu/base:simple": "3%", "@matomezu/base:matomezu": "6%" },
     }, // 台紙に混ぜる割合（行のカードとの差）
+    {
+      id: "list-accent",
+      value: "#2d5aa0",
+      themeValues: {
+        "@matomezu/base:simple": "#262626",
+        "@matomezu/base:matomezu": "#a84b28",
+        "@matomezu/base:sticky": "#8a6d1f",
+      },
+    }, // 行の見せ方が罫線（rules）のときの、見出しの字と下の太線の色（色を当てていれば、その色）
     { id: "list-head-tint", value: "#000000", themeValues: { "@matomezu/base:simple": "#262626" } }, // 見出しの帯に混ぜる色
     { id: "list-head-mix", value: "0%", shades: "one", themeValues: { "@matomezu/base:simple": "100%" } }, // 見出しの帯に混ぜる割合（0% なら帯なしで、台紙の上の文字）
     { id: "list-head-ink", value: "0%", shades: "one", themeValues: { "@matomezu/base:simple": "100%" } }, // 見出しの文字を白に寄せる割合（濃い帯の上の白い文字）

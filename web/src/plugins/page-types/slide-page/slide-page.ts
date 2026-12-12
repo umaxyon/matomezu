@@ -1,4 +1,4 @@
-// スライドのページのタイプ: ページ 1 枚がスライド 1 枚で、中身はページの slide（ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプの並び。テキストレンジとシェイプは中身ごと拡大して描く）だけで出来ている。ページの items に置く箱や線などのアイテムは置かない。
+// スライドのページのタイプ: ページ 1 枚がスライド 1 枚で、中身はページの slide（ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ・リストの並び。テキストレンジとシェイプは中身ごと拡大して描く）だけで出来ている。ページの items に置く箱や線などのアイテムは置かない。
 // 描画シェイプは押し合わず、紙をはみ出てもよい（紙は表示の範囲で、スライドとして見せるときははみ出た所が切れる）。
 // プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない。道具は自分の組（tools.ts。選択・ハンド・鳥）
 import { slideOf } from "../../../plugin-api"
@@ -43,7 +43,7 @@ const SLIDE_ITEMS = [
   "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
 ] as const
 
-// 中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときの拡大率（PLACED_SCALE）をかけて描く
+// 中身ごと拡大して描く形（テキストレンジとシェイプとリスト）。置いたときの拡大率（PLACED_SCALE）をかけて描く
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -54,6 +54,7 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
   "@matomezu/shape:shape-number-circle",
+  "@matomezu/list:shape-list", // リストは、高さを中身に合わせ、幅だけを変える
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
 

@@ -1,5 +1,5 @@
 // リストの行のコマンド: 行の追加（最後に・行の下に）・編集のダイアログを開く、行を消す（選んでいる行を Delete で消すのも）、チェックを入れ切りする、行を動かす、行の下の端をドラッグして高さを変える（リストのビューと、行の右クリックのメニューから呼ぶ）
-import { type CommandContext, type ItemPage, type Point, walkShapes } from "../../../plugin-api"
+import { type CommandContext, type ItemPage, type Point, slideOf, walkShapes } from "../../../plugin-api"
 import { hasOpenedPage, toPaperDelta } from "../../base"
 import { ROW_ADD, ROW_CHECK, ROW_LINES, ROW_MOVE, ROW_REMOVE, ROW_UPDATE } from "./actions"
 import { kit } from "./kit"
@@ -66,9 +66,9 @@ function selectedRows(ctx: CommandContext): { page: string; list: string; rows: 
   return list ? { page: page.id, list: list.id, rows: selection } : null
 }
 
-// ページのリスト（どの深さも）と、その行の id
+// ページのリスト（紙の上はどの深さも、スライドの並びも）と、その行の id
 const walkLists = (page: ItemPage) =>
-  walkShapes(page).flatMap(({ shape }) =>
+  [...walkShapes(page).map(({ shape }) => shape), ...slideOf(page)].flatMap(shape =>
     shape.item === LIST.id ? [{ id: shape.id, rows: ((shape.children ?? []) as ListRow[]).map(r => r.id) }] : [],
   )
 

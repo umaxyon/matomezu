@@ -61,7 +61,7 @@ type ListProps = ItemProps<typeof LIST.id>
 // 選んだそばからリストに見せる項目
 type Look = Pick<
   ListProps,
-  "captionAlign" | "theme" | "color" | "checklist" | "zebra" | "addButton" | "checkedGray" | "checkedOrder"
+  "captionAlign" | "theme" | "color" | "checklist" | "zebra" | "rowStyle" | "addButton" | "checkedGray" | "checkedOrder"
 >
 
 const EMPTY: ListProps = {
@@ -69,6 +69,7 @@ const EMPTY: ListProps = {
   captionAlign: "center",
   checklist: false,
   zebra: false,
+  rowStyle: "card",
   addButton: true,
   checkedGray: false,
   checkedOrder: "none",
@@ -179,6 +180,7 @@ function ListDialog({
   const [color, setColor] = useState(start.color)
   const [checklist, setChecklist] = useState(start.checklist)
   const [zebra, setZebra] = useState(start.zebra)
+  const [rowStyle, setRowStyle] = useState(start.rowStyle)
   const [addButton, setAddButton] = useState(start.addButton)
   const [checkedGray, setCheckedGray] = useState(start.checkedGray)
   const [checkedOrder, setCheckedOrder] = useState(start.checkedOrder)
@@ -193,6 +195,7 @@ function ListDialog({
     color !== start.color ||
     checklist !== start.checklist ||
     zebra !== start.zebra ||
+    rowStyle !== start.rowStyle ||
     addButton !== start.addButton ||
     checkedGray !== start.checkedGray ||
     checkedOrder !== start.checkedOrder ||
@@ -206,6 +209,7 @@ function ListDialog({
             color,
             checklist,
             zebra,
+            rowStyle,
             addButton,
             checkedGray,
             checkedOrder,
@@ -213,7 +217,20 @@ function ListDialog({
         : null,
       rowLines,
     )
-  }, [changed, captionAlign, theme, color, checklist, zebra, addButton, checkedGray, checkedOrder, rowLines, onPreview])
+  }, [
+    changed,
+    captionAlign,
+    theme,
+    color,
+    checklist,
+    zebra,
+    rowStyle,
+    addButton,
+    checkedGray,
+    checkedOrder,
+    rowLines,
+    onPreview,
+  ])
   const toggleChecklist = (on: boolean) => {
     // チェックの入った行があるリストで切るなら、切る前に確かめる（確かめている間は入ったまま）
     if (!on && start.checklist && checked) setConfirming(true)
@@ -244,6 +261,7 @@ function ListDialog({
               captionAlign,
               checklist,
               zebra,
+              rowStyle,
               addButton,
               checkedGray,
               checkedOrder,
@@ -275,6 +293,18 @@ function ListDialog({
           </span>
         </div>
         <div className={inlineClass}>
+          <label className={pairClass}>
+            <span>{t("Row style")}</span>
+            <select
+              className={controlClass}
+              value={rowStyle}
+              onChange={e => setRowStyle(e.target.value as ListProps["rowStyle"])}
+            >
+              <option value="card">{t("Cards")}</option>
+              <option value="rules">{t("Rules")}</option>
+            </select>
+          </label>
+          <span className={dividerClass} aria-hidden="true" />
           <span className={pairClass}>
             <span>{t("Add button")}</span>
             <Switch label={t("Add button")} checked={addButton} onChange={setAddButton} />
