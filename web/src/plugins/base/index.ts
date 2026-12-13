@@ -749,6 +749,7 @@ export {
   paperSize,
   passes,
   pathTangle,
+  pathTextSizes,
   pickLeastTangled,
   placeChild,
   placedAt,

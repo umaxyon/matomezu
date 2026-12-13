@@ -267,7 +267,12 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/markdown:pane-split-column",
       "@matomezu/markdown:pane-show-rendered",
     ],
-    "@matomezu/paper:paper-context": ["@matomezu/paper:paper-paste-at", "-", "@matomezu/flowchart:page-align"],
+    "@matomezu/paper:paper-context": [
+      "@matomezu/paper:paper-paste-at",
+      "-",
+      "@matomezu/flowchart:page-align",
+      "@matomezu/drawing:page-align",
+    ],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",
       "@matomezu/dir:folder-sort-asc",

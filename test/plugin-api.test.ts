@@ -403,6 +403,7 @@ test("matomezu が出す名前", () => {
     "parsedRecord",
     "passes",
     "pathTangle",
+    "pathTextSizes",
     "pickLeastTangled",
     "placeChild",
     "placeItem",
