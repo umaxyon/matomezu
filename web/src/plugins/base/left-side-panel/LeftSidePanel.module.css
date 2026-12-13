@@ -5,8 +5,7 @@
   overflow: hidden;
   border-right: 1px solid var(--skin-border);
   background: var(--skin-surface-raised);
-  /* 幅は 1 度で変え、パネルだけを滑らせる（幅を動かすと、動く間ずっと隣の画面を毎コマ並べ直して重い）。
-     閉じるときは、滑り出てから幅を 0 にする */
+  /* 隣の画面を並べ直すのを 1 度で済ませるため、幅は 1 度で変え、パネルだけを滑らせる。閉じるときは、滑り出てから幅を 0 にする */
   transition: transform var(--side-panel-slide) ease;
 }
 .panel[aria-hidden="true"] {
