@@ -42,7 +42,7 @@ import { NOT_IN_BOOK, type PermitContext, type Permitted } from "./perform-permi
 import { languageTitleTaken, type NoPage, noPage, type Refused } from "./perform-refusals"
 import { bornOf, changedBook, changedLibrary, changedPage } from "./perform-world-changes"
 import { withBoundGone, withRecordAnchorsGone, withRecordsGone, withWorkroomGone } from "./perform-world-gone"
-import { goneReferredIn } from "./perform-world-refs"
+import { goneReferredIn, pageBefore, recordBefore } from "./perform-world-refs"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { otherChanges } from "./record-changes"
@@ -192,8 +192,8 @@ export function performIn(
   if (jsonOver(args, ARGS_BYTES_MAX)) return { ok: false, reason: "refused", detail: ARGS_TOO_LARGE(id) }
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
-  const grown = grownPastLimits(world, done) ?? goneReferredIn(given.catalog, world, done)
-  if (grown) return { ok: false, reason: "refused", detail: grown }
+  const refused = grownPastLimits(world, done) ?? goneReferredIn(given.catalog, world, done)
+  if (refused) return { ok: false, reason: "refused", detail: refused }
   const bound = withRecordAnchorsGone(
     given.catalog,
     world,
@@ -217,14 +217,11 @@ function grownPastLimits(world: World, done: PerformedIn): string | undefined {
   if (!done.ok) return undefined
   for (const [id, row] of Object.entries(done.changes?.pages ?? {})) {
     if (row === REMOVED || !isHeld(row)) continue
-    const was = world.pages[id]
-    if (pageGrewPastLimits(was !== undefined && isHeld(was) ? (was as Page) : undefined, row as Page))
-      return PAGE_TOO_LARGE(id)
+    if (pageGrewPastLimits(pageBefore(world, id), row as Page)) return PAGE_TOO_LARGE(id)
   }
   for (const c of done.records ?? []) {
     if (c.record === REMOVED) continue
-    const was = world.source?.byId(c.subject, c.id) ?? world.records[c.subject]?.[c.id]
-    if (recordGrewPastLimit(was, c.record)) return RECORD_TOO_LARGE(c.subject, c.id)
+    if (recordGrewPastLimit(recordBefore(world, c.subject, c.id), c.record)) return RECORD_TOO_LARGE(c.subject, c.id)
   }
   return undefined
 }

@@ -26,14 +26,23 @@ export function jsonOver(value: unknown, max: number): boolean {
   return utf8Bytes(text) > max
 }
 
-// UTF-8 にしたバイト数（サロゲートの組は 4 バイト）
+// UTF-8 にしたバイト数（サロゲートの組は 4 バイト）。ホストのエンジン（goja）では JS の繰り返しが遅いので、組み込みの関数で数える
+// （encodeURIComponent は対にならないサロゲートで投げるので、そのときだけ 1 字ずつ数える）
 function utf8Bytes(text: string): number {
+  try {
+    return unescape(encodeURIComponent(text)).length
+  } catch {
+    return utf8BytesByChar(text)
+  }
+}
+
+function utf8BytesByChar(text: string): number {
   let n = 0
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
     if (c < 0x80) n += 1
     else if (c < 0x800) n += 2
-    else if (c >= 0xd800 && c < 0xdc00) {
+    else if (c >= 0xd800 && c < 0xdc00 && i + 1 < text.length) {
       n += 4
       i++
     } else n += 3
@@ -61,6 +70,6 @@ export function recordGrewPastLimit(before: unknown, after: unknown): boolean {
   return typeof before !== "object" || before === null || grew(before, after)
 }
 
-// 上限を超えた物が、前より大きくなったか（JSON の長さで比べる）
+// 上限を超えた物が、前より大きくなったか（上限と同じ、JSON の UTF-8 のバイト数で比べる）
 const grew = (before: unknown, after: unknown): boolean =>
-  (JSON.stringify(after)?.length ?? 0) > (JSON.stringify(before)?.length ?? 0)
+  utf8Bytes(JSON.stringify(after) ?? "") > utf8Bytes(JSON.stringify(before) ?? "")
