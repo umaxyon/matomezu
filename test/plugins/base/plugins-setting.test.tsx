@@ -398,6 +398,9 @@ test("インストールの確かめは、同じ所から来た物なら有効�
   expect(within(ask).getByText("インストール元: npm の @ex/tetris（入っている物と同じ）")).toBeTruthy()
   fireEvent.click(within(ask).getByRole("button", { name: "入れ替える", hidden: true }))
   await waitFor(() => expect(installed).toEqual([["s1", "@ex/tetris"]]))
+  expect(
+    screen.queryByText("新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）"),
+  ).toBeNull()
 
   staged = {
     state: "staged",
@@ -417,4 +420,13 @@ test("インストールの確かめは、同じ所から来た物なら有効�
       ["s2", "@ex/tetris"],
     ]),
   )
+
+  // 有効のまま古い版にするときは、新しい版で書いたページが移る事を出す（数は入れたあとの知らせで）
+  staged = { state: "staged", plugin: { ...base, staged: "s3", version: "0.2.0", change: "older", keepsOn: true } }
+  await read("@ex/tetris@0.2.0")
+  ask = (await screen.findByText("「テトリス 0.2.0」をインストールしますか")).closest("dialog") as HTMLElement
+  expect(within(ask).getByText("⚠ 入っている 0.3.0 より古い版です")).toBeTruthy()
+  expect(
+    within(ask).getByText("新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）"),
+  ).toBeTruthy()
 })
