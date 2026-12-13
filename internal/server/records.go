@@ -503,6 +503,12 @@ func (s hubSource) Record(subject, id string) (json.RawMessage, bool) {
 	return r.Body, true
 }
 
+// HasAsset は、アセット id がこのホストに在るか（引けなかったときは在るとする。確かめられない書き込みを止めない）
+func (s hubSource) HasAsset(id string) bool {
+	has, err := s.h.store.HasAsset(id)
+	return err != nil || has
+}
+
 // Page は、書庫のページ id の本文（h.mu を持って呼ばれる）
 func (s hubSource) Page(id string) (json.RawMessage, bool) {
 	r, ok := s.h.pages[id]

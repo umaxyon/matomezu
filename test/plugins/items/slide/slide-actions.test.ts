@@ -246,11 +246,13 @@ test("ロック中のページでは、描画シェイプを動かせず消せ�
 })
 
 const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
-const SCRAP = { page: "p-other", area: { x: 0, y: 0, w: 400, h: 200 }, scale: 0.5 }
+// スクラップの値（指す先は、書庫に在るページ: そのテストのスライドのページ）
+const scrapOn = (page: string) => ({ page, area: { x: 0, y: 0, w: 400, h: 200 }, scale: 0.5 })
 
 test("スクラップボックスも slide に置ける: w・h は受けず書かず（大きさは見る範囲 × 倍率）、大きさを変えると倍率に写して比を保ち、回せない", () => {
   const s = setup()
   const on = { page: s.page }
+  const SCRAP = scrapOn(s.page)
   expect(s.perform(SLIDE_PLACE.id, { item: SCRAP_BOX, at: { x: 10, y: 20 }, w: 100, props: SCRAP }, on).ok).toBe(false)
   const placed = s.perform(SLIDE_PLACE.id, { item: SCRAP_BOX, at: { x: 10, y: 20 }, props: SCRAP }, on)
   expect(placed.ok).toBe(true)

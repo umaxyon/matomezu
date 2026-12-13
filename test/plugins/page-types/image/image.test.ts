@@ -216,3 +216,24 @@ test("holdsPageType は、同じプラグインのページのタイプを名指
   expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: "@matomezu/image:none" }))).toEqual(["E436"])
   expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: IMAGE.id }))).toEqual(["E437"])
 })
+
+// 書き込みで新しく指したアセット（ページのタイプの assetsOf が答える物）は、在るかの読み口（hasAsset。常駐だけが渡す）があれば、在る物だけを通す
+test("在るかの読み口があれば、ホストに無いアセットを指す画像のページは作れない。読み口が無ければ（画面）見ない", () => {
+  const { world, images } = prepared()
+  const GONE = "b".repeat(64)
+  const make = (w: World, asset: string) =>
+    run(w, "page-create", { folder: images, type: IMAGE.id, fields: { asset, width: 40, height: 20 } })
+  const host: World = { ...world, hasAsset: id => id === ASSET }
+  expect(make(host, ASSET).ok).toBe(true)
+  const refused = make(host, GONE) as { ok: boolean; reason: string; detail: string }
+  expect([refused.ok, refused.reason]).toEqual([false, "refused"])
+  expect(refused.detail).toContain(GONE)
+  expect(refused.detail).toContain("which is not on this host")
+  expect(make(world, GONE).ok).toBe(true)
+})
+
+test("前から無いアセットを指していたページでも、ほかの書き込みは通る（新しく指したアセットだけを見る）", () => {
+  const { world, img } = prepared()
+  const host: World = { ...world, hasAsset: () => false }
+  expect(run(host, "entry-rename", { entry: img, title: "改め" }).ok).toBe(true)
+})
