@@ -10,6 +10,7 @@ import {
   added,
   apiAllowed,
   baseAllowed,
+  bundled,
   CRATES,
   crateOf,
   filesEnding,
@@ -52,7 +53,7 @@ test("web/src の直下は、決めたクレートとファイルだけ", () => 
 
 // 規則はファイルの rel を / 区切りで照合する。rel が OS の区切りのままだと、絞り込みが 0 件になって黙って通る
 test("規則が照合するファイルの rel は / 区切りで、web/src のファイルはどれもクレートかの直下のファイルに当たる", () => {
-  expect([...sources, ...added].filter(f => f.rel.includes("\\")).map(f => f.rel)).toEqual([])
+  expect([...sources, ...added, ...bundled].filter(f => f.rel.includes("\\")).map(f => f.rel)).toEqual([])
   expect(sources.filter(f => ![...CRATES, ...ROOT_FILES].includes(crateOf(f.rel))).map(f => f.rel)).toEqual([])
 })
 

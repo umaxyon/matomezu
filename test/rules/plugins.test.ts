@@ -42,7 +42,7 @@ test("画面のビルドが別に組む Web Worker のファイルは base の�
 
 test("型の書き足し（declare module）は core/catalog.ts そのもの（見本は matomezu/catalog）に向ける", () => {
   const CATALOG = join(SRC, "core/catalog")
-  const bad = [...sources, ...added].flatMap(f =>
+  const bad = [...sources, ...added, ...bundled].flatMap(f =>
     [...f.text.matchAll(/declare module\s+["']([^"']+)["']/g)]
       .map(m => m[1]!)
       .filter(target => {
@@ -56,25 +56,27 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 })
 
 // プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
+// 配る物に入れる追加プラグイン（bundled-plugins）のテストのファイルは除く
+const bundledSources = bundled.filter(f => f.rel.split("/")[1] !== "test").map(f => ({ ...f, rel: `bundled/${f.rel}` }))
 test("プラグインが機能台帳に足す定義（kit.define…）は、見た目でないファイルにだけ書く", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && (f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts")))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts"))
     .filter(f => /\bkit\.define[A-Z]/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
 
 test("プラグインの文言の表（defineMessages）は、messages.ts にだけ書く", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && !f.rel.endsWith("/messages.ts"))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => !f.rel.endsWith("/messages.ts"))
     .filter(f => /\bdefineMessages\(/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
 
 test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だけ", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && !/\/ui\.tsx?$/.test(f.rel))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => !/\/ui\.tsx?$/.test(f.rel))
     .filter(f => /\bdefinePluginUi\(/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
@@ -316,12 +318,13 @@ test("場所（ステージ・スクリーン）を id で名指すのは土台�
 })
 
 // プラグインが受け取る状態は隠しページを除いた物。隠しページ入りの状態を読む口（ui の useStateWithHidden）は、土台の行えるかを問う所・コマンドの文脈を組む所だけが使い、
-// プラグイン（base と見本も）は使わない
+// プラグイン（base と見本と配る物に入れる追加プラグインも）は使わない
 test("プラグインは、隠しページ入りの状態を読む口（useStateWithHidden）を使わない", () => {
   const reads = /\buseStateWithHidden\b/
   const files = [
     ...sources.filter(f => crateOf(f.rel) === "plugins"),
     ...added.map(f => ({ ...f, rel: `added/${f.rel}` })),
+    ...bundled.map(f => ({ ...f, rel: `bundled/${f.rel}` })),
   ]
   expect(files.filter(f => reads.test(f.text)).map(f => f.rel)).toEqual([])
 })

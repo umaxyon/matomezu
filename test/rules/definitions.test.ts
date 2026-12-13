@@ -7,6 +7,8 @@ import { ART_TOKENS } from "../../web/src/plugins/base/art"
 import {
   ADDED,
   added,
+  BUNDLED,
+  bundled,
   crateOf,
   filesEnding,
   isView,
@@ -50,7 +52,7 @@ test("ページのタイプの slide.allowed に書くのは、ケイパビリ�
 })
 
 test("アクションは同じ入力なら同じ結果: アクションと、アクションの中で動くページのフィールドの受け方と、フォローステップを定義するファイルは、時刻と乱数を直に使わない（ctx.now・ctx.today と ctx.newId を使う）", () => {
-  const defining = [...sources, ...added].filter(
+  const defining = [...sources, ...added, ...bundled].filter(
     f =>
       /\bdefineAction\s*\(|\bpageFieldsInput\b|\bpageFieldsWay\b|\bFollowStepDef\b/.test(f.text) &&
       !f.rel.endsWith("def/action.ts") &&
@@ -66,7 +68,7 @@ test("アクションは同じ入力なら同じ結果: アクションと、ア
 // ページを替えるのは土台の putPage だけ。プラグイン（ビルトインと見本）はブックを { ...book, pages } で組み直さない（新しいブックを作る create の pages: [] は除く）
 test("プラグインはブックのページを { ...book, pages } で組み直さない（putPage を使う）", () => {
   const rebuild = /\.\.\.\s*\w+\s*,\s*pages\s*(?:[,}]|:(?!\s*\[\s*\]))/
-  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...added]
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...added, ...bundled]
     .filter(f => rebuild.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
@@ -90,6 +92,9 @@ test("プラグインは自分の物を、自分の id で始まる文字列で�
     ...added
       .filter(f => f.rel.split("/")[1] !== "test" && plugins.includes(f.rel.split("/")[0]!)) // 連携ポイントは kit を持たない
       .map(f => ({ ...f, root: join(ADDED, f.rel.split("/")[0]!) })),
+    ...bundled
+      .filter(f => f.rel.split("/")[1] !== "test")
+      .map(f => ({ ...f, root: join(BUNDLED, f.rel.split("/")[0]!) })),
   ]
   // どのプラグインも kit.ts から id が読める（読めないプラグインを見張りから黙って外さない）
   expect([...new Set(files.map(f => f.root))].filter(root => kitIdOf(root) === null)).toEqual([])
@@ -144,6 +149,7 @@ test("拡張ポイントへの書き足しは、base は短い名前、ほかの
       const spec = specs.includes(folder)
       return { f, id: kitIdOf(join(ADDED, spec ? specOwner(folder) : folder)), spec }
     }),
+    ...bundled.map(f => ({ f, id: kitIdOf(join(BUNDLED, f.rel.split("/")[0]!)), spec: false })),
   ]
   const bad = owners.flatMap(({ f, id, spec }) =>
     augmented(f.text).flatMap(({ name, members }) => {
