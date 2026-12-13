@@ -3,7 +3,8 @@
 // 上級はコンテンツエリアに出す（ゲームパックの画面が MinesAreaView を描く）
 
 import { ActionButton, defineWidget, useActions, useMessages, useRecords } from "matomezu/ui"
-import { type MouseEvent, useEffect, useState } from "react"
+import type { MouseEvent } from "react"
+import { clock, useTick } from "../common/ui"
 import { kit } from "../kit"
 import { MINES_END, MINES_FLAG, MINES_GAME, MINES_HINT_ASK, MINES_OPEN, type MinesGame } from "."
 import { BOOM, FLAG, HIDDEN, minesLeft } from "./game/rules"
@@ -19,22 +20,6 @@ export function useMinesOn(place: Place): MinesGame | undefined {
     limit: 20,
   }) as readonly MinesGame[]
   return games.find(g => g.place === place && g.status !== "ended")
-}
-
-// 1 秒ごとに描き直す（遊んでいる間だけ）
-function useTick(on: boolean): number {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    if (!on) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [on])
-  return now
-}
-
-const clock = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
 // 頭の帯: 難しさ・残りの地雷・時間・［ヒント］・［×］。lane は、レーンと同じ見た目の帯（名前だけを真ん中に）と、その下の道具の行にする
