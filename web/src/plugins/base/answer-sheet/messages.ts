@@ -20,6 +20,10 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
     ja: "答えている途中のクエスチョンは、そのまま置く",
   },
   "Only an AI names a question": { en: "Only an AI names a question", ja: "クエスチョンの名前は AI だけが付ける" },
+  "A plugin opens only the answer sheets of its AI": {
+    en: "A plugin opens only the answer sheets of its AI",
+    ja: "プラグインが開けるのは、行った AI のアンサーシートだけ",
+  },
   "Mail question": { en: "Question mail", ja: "クエスチョン郵便" },
   Answered: { en: "Answered", ja: "回答済み" },
   Submitted: { en: "Submitted", ja: "サブミットした" },

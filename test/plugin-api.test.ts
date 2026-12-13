@@ -237,6 +237,8 @@ test("matomezu が出す名前", () => {
     "allowedItems",
     "amongSelected",
     "anchorsOf",
+    "answerSheetOpenReadsSubjects",
+    "answerSheetOpened",
     "apart",
     "areaOf",
     "askedPages",
