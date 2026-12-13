@@ -355,7 +355,7 @@ test("StrictMode で描いても、開いたダイアログは閉じない", asy
   expect(screen.getByRole("dialog", { name: /^新しい/ })).toBeTruthy()
 })
 
-test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下に基本設定・タイプの設定）が出て、基本設定を押すと閉じて基本設定のダイアログが開く", () => {
+test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下に自動で整列、区切り線の下に基本設定・タイプの設定）が出て、基本設定を押すと閉じて基本設定のダイアログが開く", () => {
   renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   const notCanceled = fireEvent.contextMenu(paper, { clientX: 40, clientY: 50 })
@@ -373,11 +373,12 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "初めの位置に戻すHome",
     "画面を分割",
     "貼り付けCtrl+V", // キーは貼り付けのキーのコマンドから借りる（keyLabelFrom）
+    "自動で整列…",
     "基本設定…",
     "図面設定…",
   ])
-  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下に区切り線
-  expect(within(menu).getAllByRole("separator")).toHaveLength(4)
+  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下と、自動で整列の下に区切り線
+  expect(within(menu).getAllByRole("separator")).toHaveLength(5)
   fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
   // 基本設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）
