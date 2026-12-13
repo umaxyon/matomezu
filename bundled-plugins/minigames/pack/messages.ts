@@ -7,6 +7,7 @@ export const PACK_MESSAGES = defineMessages({
   "Choose a game": { en: "Choose a game", ja: "ゲームを選ぶ" },
   "Choose how hard": { en: "Choose how hard", ja: "難しさを選ぶ" },
   Back: { en: "Back", ja: "戻る" },
+  "{level} {w}×{h}, {n} mines": { en: "{level} {w}×{h}, {n} mines", ja: "{level} {w}×{h}・💣 {n}" },
   "A game is still being played. End it and start a new one?": {
     en: "A game is still being played. End it and start a new one?",
     ja: "打っている途中の盤があります。終えて新しく始めますか？",
