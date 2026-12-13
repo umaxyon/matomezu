@@ -8,7 +8,8 @@ import { aiDrawnOfPage, joinedBriefingIn, NO_AI_DRAWN } from "../../../web/src/p
 import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
 import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/release-notes/lines"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
-import { FOLLOW_PROJECT_INFO } from "../../../web/src/plugins/taskboard/release-notes"
+import { FOLLOW_PROJECT_INFO, KEPT_RELEASE_NOTE } from "../../../web/src/plugins/taskboard/release-notes"
+import { NOTES_READS, releaseNoteLinesOf } from "../../../web/src/plugins/taskboard/release-notes/notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
@@ -308,3 +309,57 @@ test("閉じたプロジェクトを消すと、同じ書き込みでチケッ�
 })
 
 // アーカイブの範囲（core/archive.ts）は、プロジェクトを完全に消す書き込みで一緒に消える物と同じ（プロジェクトのエクスポートが書き出す物）
+
+// プロジェクトのリリースノートの行（ビューと AI が並べる物）
+const linesOf = (b: ReturnType<typeof board>) =>
+  releaseNoteLinesOf(
+    { subject: PROJECT.id, id: b.project().id },
+    readerOf(CORE_CATALOG, sourceOf(b.world().records), NOTES_READS),
+  )
+const keptOf = (b: ReturnType<typeof board>) => Object.values(b.world().records[KEPT_RELEASE_NOTE.id] ?? {})
+
+test("完了のチケットを消すとき、記入済みの行は releaseNoteLine keep で残した行になってリリースノートに残り、remove で一緒に消える。記入済みなのに指定が無ければ断る", () => {
+  const b = completed()
+  const story = b.user("story-add", { project: b.project().id, name: "s" }).result?.story as string
+  expect(b.user("ticket-update", { story }, { record: b.t }).ok).toBe(true)
+  b.user("release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
+  const before = linesOf(b)
+  expect(b.user("ticket-remove", {}, { record: b.t }).ok).toBe(false)
+  expect(b.user("ticket-remove", { releaseNoteLine: "keep" }, { record: b.t }).ok).toBe(true)
+  const kept = (keptOf(b) as { id: string }[])[0]?.id as string
+  // 番号の見せ方・時点・まとまり・文は、消す前の行と同じ。行の id と開く先は、残した行のレコード
+  expect(linesOf(b) as unknown[]).toEqual([
+    { ...before[0], id: kept, record: { subject: KEPT_RELEASE_NOTE.id, id: kept } },
+  ])
+  const t2 = b.ticket()
+  b.user("ticket-complete", {}, { record: t2 })
+  b.user("release-note-write", { ticket: t2, releaseNote: written("もう 1 つ") })
+  expect(b.user("ticket-remove", { releaseNoteLine: "remove" }, { record: t2 }).ok).toBe(true)
+  expect(keptOf(b)).toHaveLength(1)
+  expect(linesOf(b).map(l => l.text)).toEqual(["できるようになった"])
+})
+
+test("記入済みでない（未記入・記入不要）完了のチケットは、指定が無くても消え、残した行を作らない", () => {
+  const b = completed()
+  expect(b.user("ticket-remove", { releaseNoteLine: "keep" }, { record: b.t }).ok).toBe(true)
+  const t2 = b.ticket()
+  b.user("ticket-complete", {}, { record: t2 })
+  b.user("release-note-write", { ticket: t2, releaseNote: { state: "skipped" } })
+  expect(b.user("ticket-remove", {}, { record: t2 }).ok).toBe(true)
+  expect(keptOf(b)).toEqual([])
+})
+
+test("残した行は、ストーリーが消えるとまとまりが外れ、プロジェクトが消えると一緒に消える", () => {
+  const b = completed()
+  const story = b.user("story-add", { project: b.project().id, name: "s" }).result?.story as string
+  b.user("ticket-update", { story }, { record: b.t })
+  b.user("release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
+  b.user("ticket-remove", { releaseNoteLine: "keep" }, { record: b.t })
+  expect(linesOf(b)[0]?.group).toMatchObject({ id: story })
+  expect(b.user("story-remove", {}, { record: story }).ok).toBe(true)
+  expect(linesOf(b)[0]?.group).toBe("none")
+  const project = b.project().id
+  b.user("project-close", {}, { record: project })
+  expect(b.user("project-remove", {}, { record: project }).ok).toBe(true)
+  expect(keptOf(b)).toEqual([])
+})

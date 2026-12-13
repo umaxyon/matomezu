@@ -1,5 +1,5 @@
 // リリースノートの行: プロジェクト情報のブック（workKey がプロジェクト）のリリースノートのページに並べる行を、そのプロジェクトのチケットから答える
-// （バックヤードの拡張ポイント notes。リリースノートのプラグインが書き足した物）。載るのは、リリースノートの文を書いた（releaseNote written）チケット。
+// （バックヤードの拡張ポイント notes。リリースノートのプラグインが書き足した物）。載るのは、リリースノートの文を書いた（releaseNote written）チケットと、消したチケットから残した行（kept.ts）。
 // 時点はチケットの閉じた時点（completedAt）、まとまりはチケットのストーリー（同じプロジェクトの物だけ。順はストーリーの番号）
 import { NO_RECORD, parsedRecord, type RecordReader, type WorkKey } from "../../../plugin-api"
 import { recordIn } from "../../base"
@@ -7,8 +7,9 @@ import { PROJECT } from "../project"
 import { STORY } from "../story"
 import { releaseNoteLineIdOf, TICKET } from "../ticket"
 import { ticketLabel } from "../ticket/label"
+import { KEPT_RELEASE_NOTE } from "./kept"
 
-export const NOTES_READS: readonly string[] = [PROJECT.id, TICKET.id, STORY.id]
+export const NOTES_READS: readonly string[] = [PROJECT.id, TICKET.id, STORY.id, KEPT_RELEASE_NOTE.id]
 
 // 読み口 read で、ブックの workKey key のプロジェクトの、リリースノートの行
 export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
@@ -21,9 +22,29 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
       { key: "releaseNote", eq: "written" },
     ])
     .map(t => parsedRecord(TICKET, t))
-  return tickets.flatMap(t => {
+  const groupOf = (story: string | undefined) => {
+    const found = story === undefined ? NO_RECORD : recordIn(read, STORY, story)
+    return found === NO_RECORD || found.project !== project.id
+      ? ("none" as const)
+      : { id: found.id, name: found.name, order: found.number }
+  }
+  // 消したチケットから残した行（行の id はそのレコードの id。開き方が無いので、押しても開かない）
+  const kept = read.find(KEPT_RELEASE_NOTE.id, [{ key: "project", eq: project.id }]).flatMap(r => {
+    const k = parsedRecord(KEPT_RELEASE_NOTE, r)
+    if (k === NO_RECORD) return []
+    return [
+      {
+        id: k.id,
+        record: { subject: KEPT_RELEASE_NOTE.id, id: k.id },
+        at: k.at,
+        label: ticketLabel(project.prefix, k.number),
+        group: groupOf(k.story),
+        text: k.text,
+      },
+    ]
+  })
+  const ofTickets = tickets.flatMap(t => {
     if (t === NO_RECORD || t.releaseNote?.state !== "written") return []
-    const story = t.story === undefined ? NO_RECORD : recordIn(read, STORY, t.story)
     return [
       {
         id: releaseNoteLineIdOf(t.id),
@@ -31,12 +52,10 @@ export function releaseNoteLinesOf(key: WorkKey, read: RecordReader) {
         // 書いたチケットは完了しているので閉じた時点を持つ（最終更新は、型の上で要るだけ）
         at: t.completedAt ?? t.updatedAt,
         label: ticketLabel(project.prefix, t.number),
-        group:
-          story === NO_RECORD || story.project !== project.id
-            ? ("none" as const)
-            : { id: story.id, name: story.name, order: story.number },
+        group: groupOf(t.story),
         text: t.releaseNote.text,
       },
     ]
   })
+  return [...ofTickets, ...kept]
 }
