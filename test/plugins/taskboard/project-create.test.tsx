@@ -49,26 +49,36 @@ test("プロジェクトが無い間は、一覧とタスクボードに［＋ �
   expect(screen.getByRole("dialog", { name: "プロジェクトを作る" })).toBeTruthy()
 })
 
-// 参加を受け入れたときのダイアログの所を、それだけで描く
-function renderWelcome() {
-  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
+// 参加を受け入れたときのダイアログの所を、それだけで描く。taken は、主ボタンを受け持っている数
+function renderWelcome(
+  store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI }),
+) {
+  const primary = { taken: 0 }
+  const takePrimary = () => {
+    primary.taken++
+    return () => {
+      primary.taken--
+    }
+  }
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <FirstProjectWelcome />
+      <FirstProjectWelcome takePrimary={takePrimary} />
     </MatomezuProvider>,
   )
-  return store
+  return { store, primary }
 }
 
-test("ようこその所は、プロジェクトが無い間だけ出て、作ると同じ間は「作りました」とタスクボードに出ることを言う", async () => {
-  const store = renderWelcome()
+test("ようこその所は、プロジェクトが無い間だけ出て主ボタンを受け持ち、作ると同じ間は「作りました」とタスクボードに出ることを言う", async () => {
+  const { store, primary } = renderWelcome()
   expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
+  expect(primary.taken).toBe(1)
   fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
   fireEvent.click(screen.getByRole("button", { name: "作る" }))
   await act(async () => {})
   expect(projects(store).map(p => p.name)).toEqual(["はじめ"])
   expect(screen.getByText("プロジェクト「はじめ」を作りました。")).toBeTruthy()
   expect(screen.getByText("タスクボードに出ています。")).toBeTruthy()
+  expect(primary.taken).toBe(1)
 })
 
 test("ようこその所は、閉じたプロジェクトだけがある間も出さない", () => {
@@ -76,10 +86,7 @@ test("ようこその所は、閉じたプロジェクトだけがある間も�
   const done = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
   const id = done.ok ? (done.result as { project: string }).project : ""
   store.actions.perform("@matomezu/taskboard:project-close", {}, { record: id })
-  render(
-    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <FirstProjectWelcome />
-    </MatomezuProvider>,
-  )
+  const { primary } = renderWelcome(store)
   expect(screen.queryByText("matomezu へようこそ")).toBeNull()
+  expect(primary.taken).toBe(0)
 })
