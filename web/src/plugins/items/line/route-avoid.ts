@@ -5,7 +5,7 @@ import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
   type Axis,
-  blockedBy,
+  blockedByAny,
   type EndsAt,
   LOOP_DEPTH,
   type RouteInput,
@@ -31,8 +31,8 @@ export const MAX_BENDS = 4
 
 // ほかの箱を通らない折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側。route は pickCandidate）。
 // 固定の端があれば、その辺と位置から出入りする形だけ
-// minBends より折れ目の少ない形は挙げない
-export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS, minBends = 1): Candidate[] {
+// minBends より折れ目の少ない形は挙げない。fewest は candidatesWith と同じ
+export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS, minBends = 1, fewest = false): Candidate[] {
   const f = fixedPlaces(r)
   return candidatesWith(
     r,
@@ -40,10 +40,9 @@ export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS, minBends = 
     f.a ? axisOfSide(f.a.side) : null,
     f.b ? axisOfSide(f.b.side) : null,
     maxBends,
-    false,
+    fewest,
     minBends,
-  ).filter(
-    c => (!f.a || endSide(r.a, c.points, false) === f.a.side) && (!f.b || endSide(r.b, c.points, true) === f.b.side),
+    pts => (!f.a || endSide(r.a, pts, false) === f.a.side) && (!f.b || endSide(r.b, pts, true) === f.b.side),
   )
 }
 
@@ -84,6 +83,7 @@ export function scopeObstacles(r: RouteInput): Rect[] {
   return obstacles.filter(o => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0)
 }
 
+// accept を満たさない形は挙げない（fewest で探すのをやめるのも、accept を満たす候補が見つかった折れ目の数で）
 export function candidatesWith(
   r: RouteInput,
   at: EndsAt,
@@ -92,6 +92,7 @@ export function candidatesWith(
   maxBends = MAX_BENDS,
   fewest = false,
   minBends = 1,
+  accept: (pts: Point[]) => boolean = () => true,
 ): Candidate[] {
   const { a, b, margin, obstacles } = r
   // 途中の区間を置いてみる位置: 両端の箱の間の真ん中、両端の箱の外（LOOP_DEPTH）、行く手にあるほかの箱の脇（margin）
@@ -131,7 +132,7 @@ export function candidatesWith(
           ) {
             continue // 折れ目が重なるか、折れずにまっすぐ続く所がある（もっと折れ目の少ない形と同じ）
           }
-          if (!roomy(pts, margin) || obstacles.some(o => blockedBy(pts, o))) continue
+          if (!accept(pts) || !roomy(pts, margin) || blockedByAny(pts, obstacles)) continue
           out.push({ shape, points: pts, bends: k + 1, length: lengthOf(pts), clearance: clearanceOf(pts, obstacles) })
         }
       }
