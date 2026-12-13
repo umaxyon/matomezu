@@ -136,6 +136,9 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
   return runs.length > 0 ? around(runs) : null
 }
 
+// 2 本の通り道が同じ所を走るか
+export const runsTogether = (a: readonly Point[], b: readonly Point[]): boolean => runTogether(a, b) !== null
+
 // 物の中の、四角 at にかぶる文字の在る所の名前（無ければ undefined: 物そのもの）
 const partOver = (parts: readonly PartRect[], at: Rect): string | undefined =>
   parts.find(p => intersect(p.rect, at) !== null)?.part

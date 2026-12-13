@@ -764,6 +764,8 @@ export {
   replaceShapePushing,
   resizedBy,
   roomOf,
+  runsAlongEdge,
+  runsTogether,
   STRETCH_BOTH,
   segmentsCross,
   segmentThroughRect,

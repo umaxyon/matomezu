@@ -5,7 +5,7 @@
 //   exit と enter が同じ向きなら via は奇数個、違えば偶数個（0 個が L 字）。出る辺（左か右か）は via の位置から決まる。
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
+import { passes, runsAlongEdge } from "../../base"
 import { centerOf, type Rect } from "./geom"
 
 // 線の向き（横か縦）
@@ -55,6 +55,9 @@ export interface RouteInput {
   bVertex?: boolean // 終点の端を、辺の真ん中に限る
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
+
+// 線が箱 o を避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）
+export const blocks = (pts: Point[], o: Rect): boolean => passes(pts, o) || runsAlongEdge(pts, o)
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24

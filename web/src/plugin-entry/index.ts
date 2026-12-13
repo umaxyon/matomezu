@@ -358,6 +358,8 @@ export {
   richText,
   richWidth,
   roomOf,
+  runsAlongEdge,
+  runsTogether,
   SCRAP_AREA_AI,
   SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
