@@ -191,7 +191,7 @@ export function drawLines(
   const sameRects = cache?.rects === rectsKey
   if (cache) {
     cache.rects = rectsKey
-    // 覚えは前に描いたときの形の範囲で作ったので、今は描かない線の覚えは捨てる（消して戻した線や、別のページの同じ id の線に使わない）
+    // 覚えは前に描いたときの形の範囲で作ったので、この呼び出しで描かない線の覚えは捨てる（消して戻した線や、別のページの同じ id の線に使わない）
     const drawing = new Set(lines.map(l => l.id))
     for (const id of cache.lines.keys()) if (!drawing.has(id)) cache.lines.delete(id)
     for (const id of cache.untangled?.keys() ?? []) if (!drawing.has(id)) cache.untangled?.delete(id)
