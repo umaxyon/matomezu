@@ -110,7 +110,7 @@ test("常駐が知らせた版を、id のあとに v を付けて出す（知�
   expect(row()).toEqual("@ex/frame v1.2.0アンインストール")
 })
 
-test("記録のあるインストール元を版の右に札で出し、(?) を押すとどこから入れたかを出す", () => {
+test("記録のあるインストール元は版の右の (?) で、押すとどこから入れたかを吹き出しに出す", () => {
   const { store, boxes } = openPlugins()
   const row = () => boxes[0]?.parentElement as HTMLElement
   act(() =>
@@ -121,10 +121,10 @@ test("記録のあるインストール元を版の右に札で出し、(?) を�
       origins: { "@ex/frame": { kind: "npm", registry: "https://npm.example.com/", name: "@ex/frame" } },
     }),
   )
-  expect(within(row()).getByText("npm")).toBeTruthy()
-  expect(within(row()).queryByText("npm の @ex/frame（https://npm.example.com/） から入れました")).toBeNull()
+  const note = () => [...document.querySelectorAll('[role="note"]')].map(n => n.textContent)
+  expect(note()).toEqual([])
   fireEvent.click(within(row()).getByRole("button", { name: "インストール元", hidden: true }))
-  expect(within(row()).getByText("npm の @ex/frame（https://npm.example.com/） から入れました")).toBeTruthy()
+  expect(note()).toEqual(["npm の @ex/frame（https://npm.example.com/） から入れました"])
   expect(boxes[0]?.getAttribute("aria-checked")).toBe("false") // (?) はスイッチを切り替えない
 })
 

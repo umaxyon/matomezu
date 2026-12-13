@@ -139,20 +139,6 @@ export const originText = (o: InstallOrigin, t: Say): string => {
 // npm の既定のレジストリ（インストール元の文で、これなら書かない）
 const NPM_REGISTRY = "https://registry.npmjs.org/"
 
-// インストール元 o の札（種類だけ）
-export const originTag = (o: InstallOrigin, t: Say): string => {
-  switch (o.kind) {
-    case "path":
-      return t("This machine")
-    case "npm":
-      return "npm"
-    case "url":
-      return "URL"
-    case "upload":
-      return t("Browser")
-  }
-}
-
 // 確かめている事: 設定を next に変えると、moving が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
 // インストールを確かめている事: 常駐が読んだ入れる元 staged（名乗った id・出す名前 plugin・版 version・概要 description）と、
 // 入っている同じ id の物の版 installed とそこからの変わり方 change、インストール元 origin と入っている物のインストール元 installedOrigin、

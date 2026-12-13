@@ -22,6 +22,7 @@ import { ActionButton, rowClass, Section, Switch } from "../dialog-host/FormPart
 import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { movedPlacesOf } from "../library/library-rows"
+import { HelpButton } from "../utils/HelpButton"
 import { settingOr } from "../utils/setting-or"
 import { useArrangeSections } from "./arrangement-sections"
 import { ARRANGEMENT_CATEGORY } from "./categories"
@@ -35,7 +36,6 @@ import {
   hostLines,
   type Installing,
   type Moving,
-  originTag,
   originText,
   problemsOf,
   rowProblemsOf,
@@ -221,7 +221,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
             <label htmlFor={`${rowId}-${i}`}>
               {names?.[p.id] ? <strong>{names[p.id]?.title} </strong> : null}
               <small>{versionOf(p.id, versions?.[p.id])}</small>
-              <OriginTag origin={origins?.[p.id]} />
+              <OriginHelp origin={origins?.[p.id]} />
               {names?.[p.id]?.description ? (
                 <>
                   <br />
@@ -331,35 +331,19 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   )
 }
 
-// 追加プラグインの行の、インストール元の札と (?)。(?) を押すと、どこから入れたかの文を札の下に出す（もう一度押すと閉じる）
-function OriginTag({ origin }: { origin: InstallOrigin | undefined }) {
+// 追加プラグインの行の、インストール元の (?)。押すと、どこから入れたかの文を吹き出しに出す
+function OriginHelp({ origin }: { origin: InstallOrigin | undefined }) {
   const t = useMessages(kit)
-  const [open, setOpen] = useState(false)
   if (!origin) return null
   return (
     <>
       {" "}
-      <span className={styles.originTag} data-origin={origin.kind}>
-        {originTag(origin, t)}
+      <span className={styles.originHelp}>
+        <HelpButton
+          text={t("Installed from {origin}", { origin: originText(origin, t) })}
+          label={t("Where it was installed from")}
+        />
       </span>
-      <button
-        type="button"
-        className={styles.originHelp}
-        aria-expanded={open}
-        aria-label={t("Where it was installed from")}
-        onClick={e => {
-          e.preventDefault() // 行の label の中なので、スイッチを切り替えない
-          setOpen(!open)
-        }}
-      >
-        (?)
-      </button>
-      {open ? (
-        <>
-          <br />
-          <small>{t("Installed from {origin}", { origin: originText(origin, t) })}</small>
-        </>
-      ) : null}
     </>
   )
 }
