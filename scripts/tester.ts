@@ -327,7 +327,7 @@ export function beatAlive(common: string, now = new Date()): void {
   writeFileSync(aliveFile(common), now.toISOString())
 }
 
-// テスターが回っていなければ、最後に動いた時刻（印が無ければ「無い」）。回っていれば undefined。merge-request.ts が入れたあとに見る
+// テスターが回っていなければ、最後に動いた時刻（印が無ければ「無い」）。回っていれば undefined。merge-request.ts が並べたあとに見る
 export function testerStopped(common: string, now: Date): string | undefined {
   const f = aliveFile(common)
   if (!existsSync(f)) return "無い"

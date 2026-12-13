@@ -15,12 +15,10 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
 } from "node:fs"
 import { dirname, join } from "node:path"
 import { git, short } from "./git-main"
 import { capped, capResult, inSlice } from "./mem-cap"
-import { procFile } from "./proc"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 import {
   bunComplete,
@@ -40,43 +38,8 @@ export const GENERATED = { path: "internal/engine/engine.js", script: "build:eng
 // worktree で GENERATED を作り直す。log はその出力
 export type Regenerate = (queue: string) => { ok: boolean; log: string }
 
-// テストのログ・HISTORY・テスターの状態・merge-request.ts の印の置き場
+// テストのログ・HISTORY・テスターの状態・取り込みの頼みと結果（request-store.ts）の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
-// merge-request.ts が確かめている印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス
-export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string }
-
-export const requestsDir = (common: string) => join(queueDir(common), "requests")
-
-// プロセス pid のコマンドの行（無ければ空）。Linux（WSL）は /proc から、/proc の無い macOS は ps で読む
-function commandOf(pid: number): string {
-  if (existsSync("/proc")) return procFile(pid, "cmdline") ?? ""
-  const r = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" })
-  return r.status === 0 ? r.stdout : ""
-}
-
-// pid が使い回されたほかのプロセスを、確かめていると見ない
-const requesting = (r: Request) => commandOf(r.pid).includes("merge-request.ts")
-
-// 確かめている印のファイル（<pid>.json）
-const MARK = /^\d+\.json$/
-
-// 確かめている頼み。プロセスの無い印は消す
-export function queuedRequests(common: string, isAlive = requesting): Request[] {
-  const dir = requestsDir(common)
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter(f => MARK.test(f))
-    .flatMap(f => {
-      const path = join(dir, f)
-      try {
-        const r = JSON.parse(readFileSync(path, "utf8")) as Request
-        if (isAlive(r)) return [r]
-      } catch {}
-      rmSync(path, { force: true })
-      return []
-    })
-}
-
 // 全部のテストを 1 本ずつにするロック。テスターがテストを流す間と、queue-lock.ts が手で流す重いテストが取る
 export const queueLock = (common: string) => join(common, "merge-queue.lock")
 
@@ -467,7 +430,7 @@ export type Options = {
   push: boolean
 }
 
-// 出力は、流しに来た merge-request.ts が頼んだ側に出す
+// 直に流されたら、merge-request.ts で頼むよう促す
 if (import.meta.main) {
   console.log(
     "ブランチはマージ用ブランチ integration へ入れる。\n次: main を取り込み、bun scripts/merge-request.ts --ticket <M-xxxx|none> で頼む",
