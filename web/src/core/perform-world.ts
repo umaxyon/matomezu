@@ -42,8 +42,8 @@ import { NOT_IN_BOOK, type PermitContext, type Permitted } from "./perform-permi
 import { languageTitleTaken, type NoPage, noPage, type Refused } from "./perform-refusals"
 import { bornOf, changedBook, changedLibrary, changedPage } from "./perform-world-changes"
 import { withBoundGone, withRecordAnchorsGone, withRecordsGone, withWorkroomGone } from "./perform-world-gone"
+import { goneReferredIn } from "./perform-world-refs"
 import { FOLDERS, type WithFolders } from "./permission-input"
-import { type ItemPage, pagesDrawnOn } from "./placed"
 import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { otherChanges } from "./record-changes"
 import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
@@ -72,6 +72,8 @@ export interface World extends Library {
   bookAnnotations?: BookAnnotationsOf
   // アノテーションの有るブック・ブックの外のバインダの全部の読み口（id → 並び。無ければ、どれにも無い）。ワークルームが消えた書き込みでだけ引く
   allBookAnnotations?: () => Annotations
+  // アセットがこのホストに在るかの読み口（無ければ見ない。アセットを持つのは常駐だけで、画面は見ない）
+  hasAsset?: (id: string) => boolean
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -225,59 +227,6 @@ function grownPastLimits(world: World, done: PerformedIn): string | undefined {
     if (recordGrewPastLimit(was, c.record)) return RECORD_TOO_LARGE(c.subject, c.id)
   }
   return undefined
-}
-
-const PAGE_GONE = (page: string, to: string) =>
-  `${idInText(page)} would draw from ${idInText(to)}, which is not in the library`
-const RECORD_GONE = (subject: string, record: string, to: { subject: string; id: string }) =>
-  `${subject} ${idInText(record)} would refer to ${to.subject} ${idInText(to.id)}, which does not exist`
-
-// 行った結果 done で新しく入った参照（変わったページの形の drawsFrom が答えるページと、変わったレコードの refers が答えるレコードのうち、前の答えに無かった物）の先が無ければ、
-// その断りの文（無ければ undefined）。前から在る切れた参照は断らない。ページは書庫のどこか（ゴミ箱・読めない物のフォルダの中も）に在れば在るとし、
-// 同じ書き込みで足した物も在る・消した物は無いとする。レコードは、読み口も種類の表も無い（画面が持たない）種類なら見ない（常駐が見る）
-function goneReferredIn(catalog: CoreCatalog, world: World, done: PerformedIn): string | undefined {
-  if (!done.ok) return undefined
-  const pages = done.changes?.pages ?? {}
-  const pageIn = (id: string) => (id in pages ? pages[id] !== REMOVED : id in world.pages)
-  for (const [id, row] of Object.entries(pages)) {
-    if (row === REMOVED || !isHeld(row)) continue
-    const was = world.pages[id]
-    const before = new Set(was !== undefined && isHeld(was) ? pagesDrawnOn(catalog, was as ItemPage) : [])
-    const gone = pagesDrawnOn(catalog, row as ItemPage).find(to => !before.has(to) && !pageIn(to))
-    if (gone !== undefined) return PAGE_GONE(id, gone)
-  }
-  const changed = new Map((done.records ?? []).map(c => [`${c.subject}\u0000${c.id}`, c.record]))
-  const recordOf = (subject: string, id: string): unknown => {
-    const key = `${subject}\u0000${id}`
-    if (changed.has(key)) return changed.get(key)
-    if (world.source) return world.source.byId(subject, id)
-    const table = world.records[subject]
-    return table === undefined ? UNKNOWN : table[id]
-  }
-  for (const c of done.records ?? []) {
-    if (c.record === REMOVED) continue
-    const was = world.source?.byId(c.subject, c.id) ?? world.records[c.subject]?.[c.id]
-    const before = new Set(refersOf(catalog, c.subject, was).map(r => `${r.subject}\u0000${r.id}`))
-    for (const r of refersOf(catalog, c.subject, c.record)) {
-      if (before.has(`${r.subject}\u0000${r.id}`)) continue
-      const to = recordOf(r.subject, r.id)
-      if (to === undefined || to === REMOVED || to === NO_RECORD) return RECORD_GONE(c.subject, c.id, r)
-    }
-  }
-  return undefined
-}
-
-// 種類が引けず、在るかが分からないレコード
-const UNKNOWN = Symbol("unknown record")
-
-// 種類 subject のレコード record（無い・消したなら無い）が refers で答える参照（答えられなければ無い。形の確かめは先に済んでいる）
-function refersOf(catalog: CoreCatalog, subject: string, record: unknown): readonly { subject: string; id: string }[] {
-  if (record === undefined || record === null || record === REMOVED || record === NO_RECORD) return []
-  try {
-    return catalog.subjects.get(subject)?.refers?.(record as never) ?? []
-  } catch {
-    return []
-  }
 }
 
 // 行った結果 done の変わったページに、今の定義の版を記す（アクションが書いたページは、今の定義が書いたデータ。書き込みの入口で版を記すのはここ 1 か所）
