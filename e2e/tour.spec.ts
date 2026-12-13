@@ -5,7 +5,15 @@ import { aiPerform, aiView, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { bookScreen, controlCenterScreen, openFirstBook, placeUrl, stagesUrl, urlPlace } from "./helpers/url"
+import {
+  bookScreen,
+  CONTROL_CENTER_URL,
+  controlCenterScreen,
+  openFirstBook,
+  placeUrl,
+  stagesUrl,
+  urlPlace,
+} from "./helpers/url"
 
 test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
@@ -230,4 +238,38 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
   await page.goBack()
   await expect.poll(() => urlPlace(page)).toEqual(before)
   await expect(title).toBeVisible()
+})
+
+test("利用者パネルの ? で使い方のツアーの一覧を開き、コントロールセンターで始められる「画面のあらまし」を［始める］で始めると、一覧は閉じ、ボタン・中身の出る所・参加者の一覧・? を順に囲む", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
+  await expect(overview).toContainText("7 スポット")
+  await overview.getByRole("button", { name: "始める" }).click()
+  await expect(list).toHaveCount(0)
+
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const missing = tour.getByText("（指す物は今の画面に出ていません）")
+  await expect(tour.getByText("1 / 7")).toBeVisible()
+  await expect(tour.getByText(/ここはコントロールセンター/)).toBeVisible()
+  for (const [at, text] of [
+    [2, /このボタンで、右に出す物を/],
+    [3, /選んだ物がここに出ます/],
+    [4, /参加している AI の一覧です/],
+  ] as const) {
+    await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 7`)).toBeVisible()
+    await expect(tour.getByText(text)).toBeVisible()
+    await expect(missing).toHaveCount(0)
+  }
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("7 / 7")).toBeVisible()
+  await expect(tour.getByText(/このボタンからいつでも見直せ/)).toBeVisible()
+  await expect(missing).toHaveCount(0)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
 })

@@ -625,6 +625,7 @@ test("matomezu/ui が出す名前", () => {
     "GhostArea",
     "Grip",
     "HelpButton",
+    "HelpIcon",
     "IconButton",
     "ImageTextArea",
     "ImageThumbs",

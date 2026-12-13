@@ -1,5 +1,5 @@
 // 「？」の丸いボタン: 押すと、短い説明 text の吹き出しを、ボタンの下（入らなければ上。side で逆にできる）に窓の上に重ねて出す。
-// 押したボタンがモーダルのダイアログの中なら、吹き出しもその中に出す（layer.tsx の layerOf。描く所の原点を引いて置く）。もう一度押すか、外を押すか、Esc で閉じる（Esc はダイアログまで届かせない）。焦点はボタンに残す。見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）
+// 押したボタンがモーダルのダイアログの中なら、吹き出しもその中に出す（layer.tsx の layerOf。描く所の原点を引いて置く）。もう一度押すか、外を押すか、Esc で閉じる（Esc はダイアログまで届かせない）。ボタンがスクロールで隠れても閉じる。焦点はボタンに残す。見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）
 import { type RefObject, useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { belowOf } from "./ChoiceBubble"
@@ -7,6 +7,7 @@ import type { BubbleAt } from "./fit"
 import styles from "./HelpButton.module.css"
 import { onPressAnywhere } from "./iframes"
 import { layerOf, useLayerOrigin } from "./layer"
+import { useCloseWhenScrolledOut } from "./scroll-clip"
 import { usePlacedBubble } from "./use-placed-bubble"
 
 // label はボタンの読み上げの名前（「？」だけでは何の説明か分からないので、説明する物の名前を添える）。
@@ -56,6 +57,7 @@ function HelpBubble({
   const placed = usePlacedBubble(box, at)
   const layer = anchor.current ? layerOf(anchor.current) : document.body
   const origin = useLayerOrigin(layer)
+  useCloseWhenScrolledOut(anchor.current, onClose)
   useEffect(() => {
     // ボタンを押したときは、ボタンの onClick が閉じる（ここで閉じると、続く onClick がまた開く）
     const outside = (e: PointerEvent) => {
