@@ -2,7 +2,7 @@ package plugin
 
 // ほかの人に渡す zip にまとめる（matomezu pack-plugin）: 開発者プロジェクトの engine と ui の入口を、npm のライブラリを取り込んでバンドルし、
 // 入れる側がそのまま読める zip（根に matomezu.json・engine.js・ui.js・ui.css・files/・README・LICENSE）にする。npm に出すフォルダ（同じ中身と package.json）にもできる。
-// 借りる名前（plugin-modules の表の名前）は取り込まず import のまま残す。取り込むと 2 つになって動かない物（表の名前のパッケージのほかの所・react-dom・zod）は断る。
+// 借りる名前（plugin-modules の表の名前）は取り込まず import のまま残す。取り込むと 2 つになって動かない物（表の名前のパッケージのほかの所・エンジンの側の react-dom・zod）は断る。
 // まとめた物は Build（入れるときの変換）で確かめ、通らなければ zip を作らない
 
 import (
@@ -205,7 +205,7 @@ func pack(dir, entry string, platform api.Platform, borrow map[string][]string) 
 // require で読んだ借りる名前は、その名前を外から読み直すだけの中継のモジュールに向ける（ライブラリの require("react") が import に直る。直接外に出すと require のまま残り、画面で動かすまで気づけない）
 func leaving(modules map[string][]string) api.Plugin {
 	names := make([]string, 0, len(modules))
-	packages := map[string]bool{"react-dom": true, "zod": true}
+	packages := map[string]bool{"react-dom": true, "zod": true} // 画面の側は react-dom を借りるので、表の名前として先に残る
 	for n := range modules {
 		names = append(names, n)
 		packages[packageOf(n)] = true

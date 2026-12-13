@@ -28,7 +28,7 @@ func packProject(t *testing.T, extra map[string]string) string {
 		"node_modules/esm-lib/package.json": `{ "name": "esm-lib", "module": "index.mjs" }`,
 		"node_modules/esm-lib/index.mjs":    "export const shout = s => s.toUpperCase() + \"_FROM_ESM_LIB\"\n",
 		"node_modules/cjs-lib/package.json": `{ "name": "cjs-lib", "main": "index.js" }`,
-		"node_modules/cjs-lib/index.js":     "const React = require(\"react\")\nexports.badge = () => React.useState(\"FROM_CJS_LIB\")[0]\n",
+		"node_modules/cjs-lib/index.js":     "const React = require(\"react\")\nconst ReactDom = require(\"react-dom\")\nexports.badge = () => React.useState(\"FROM_CJS_LIB\")[0]\nexports.portal = ReactDom.createPortal\n",
 	}
 	for name, text := range extra {
 		files[name] = text
@@ -92,7 +92,7 @@ func TestPacksTheLibrariesAndLeavesTheBorrowedNames(t *testing.T) {
 	if !strings.Contains(engine, `import { definePlugin } from "matomezu"`) || !strings.Contains(ui, `import { definePluginUi } from "matomezu/ui"`) {
 		t.Fatalf("the imports of borrowed names are not kept:\nengine:\n%s\nui:\n%s", engine, ui)
 	}
-	if !strings.Contains(engine, `from "matomezu"`) || !strings.Contains(ui, `from "react"`) || !strings.Contains(ui, `from "react/jsx-runtime"`) {
+	if !strings.Contains(engine, `from "matomezu"`) || !strings.Contains(ui, `from "react"`) || !strings.Contains(ui, `from "react-dom"`) || !strings.Contains(ui, `from "react/jsx-runtime"`) {
 		t.Fatalf("the borrowed names are not left as imports:\nengine:\n%s\nui:\n%s", engine, ui)
 	}
 	// ライブラリの require("react") も import に直る（require のままだと画面で動かしたときに落ちる）
@@ -152,14 +152,15 @@ func TestPacksTheSameZipFromTheSameProject(t *testing.T) {
 }
 
 func TestRefusesToPackWhatWouldBeTwoCopies(t *testing.T) {
-	for _, c := range []struct{ name, lib, want string }{
-		{"react-dom", `require("react-dom")`, `reads "react-dom"`},
-		{"a path of a borrowed package", `require("react/jsx-dev-runtime")`, `reads "react/jsx-dev-runtime"`},
-		{"matomezu/testing", `require("matomezu/testing")`, `reads "matomezu/testing"`},
-		{"zod", `require("zod")`, "reads zod"},
+	ui, engine := "node_modules/cjs-lib/index.js", "node_modules/esm-lib/index.mjs"
+	for _, c := range []struct{ name, file, lib, want string }{
+		{"react-dom in the engine", engine, "import \"react-dom\"\nexport const shout = s => s", `reads "react-dom"`}, // エンジン用の表は react-dom を借りない
+		{"a path of a borrowed package", ui, "require(\"react/jsx-dev-runtime\")\nexports.badge = () => 1", `reads "react/jsx-dev-runtime"`},
+		{"matomezu/testing", ui, "require(\"matomezu/testing\")\nexports.badge = () => 1", `reads "matomezu/testing"`},
+		{"zod", ui, "require(\"zod\")\nexports.badge = () => 1", "reads zod"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := packProject(t, map[string]string{"node_modules/cjs-lib/index.js": c.lib + "\nexports.badge = () => 1\n"})
+			dir := packProject(t, map[string]string{c.file: c.lib + "\n"})
 			out := filepath.Join(t.TempDir(), "hello.zip")
 			_, err := Pack(dir, out, modules)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
