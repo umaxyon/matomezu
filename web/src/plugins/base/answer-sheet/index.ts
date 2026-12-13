@@ -132,8 +132,7 @@ const workroomName = (ctx: ActionContext, id: string): string | undefined => {
 const BOOK = idRef(z.string().min(1))
 
 // 問うた AI に相談している間に、答える・サブミットするのを断る文
-const CONSULTING =
-  "the user is asking the AI that asked about the question: the user cannot answer or submit it until that AI answers (answer-sheet-consult-answer) or the user stops asking"
+const CONSULTING = `the user is asking the AI that asked about the question: the user cannot answer or submit it until that AI answers (${kit.name("answer-sheet-consult-answer")}) or the user stops asking`
 
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
@@ -218,7 +217,7 @@ export function answerSheetOpened(
     return {
       declined:
         open.workroom === room
-          ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled (it may have been opened with the question: then the user has it already): withdraw it (answer-sheet-withdraw on that record) to ask again`
+          ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled (it may have been opened with the question: then the user has it already): withdraw it (${kit.name("answer-sheet-withdraw")} on that record) to ask again`
           : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
     }
   const binder = findBinder(book, binderId)
