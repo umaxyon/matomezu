@@ -1,8 +1,8 @@
-// ゲームパックの見た目: 利用者パネルの［ゲームパック］（押すと画面を替えずに選ぶダイアログを開く）と、コンテンツエリアのゲームパックの画面。
-// 画面は、コンテンツエリアで遊ぶゲーム（リバーシ・地雷さがしの上級・クロンダイク）のうち、いちばん新しく始めた物を描く。ゲームが無いままキーや戻るで画面に来たら、選ぶダイアログを開く。
-// ダイアログは、ゲームを選び、地雷さがしなら難しさ（出す場所）、クロンダイクならめくる枚数と、ヒントを頼む AI を選んで始める。初級・中級は、始めるまでコンテンツエリアを替えず、始めたらタスクボードを出す。
-// タスクボードで初級・中級を打っている間に押したら、ダイアログは開かず、タスクボードを出してその盤を見せる。
-// 始めるとき、同じ置き場の前の盤（クロンダイクは前の卓）のうち終わった物は黙って終え、打っている途中の物があれば終えて始めるかを先に聞く
+// Views of the game pack: [Game pack] on the user panel (pressing it opens the choosing dialog without changing the screen), and the game pack screen in the content area.
+// The screen draws the most recently started of the games played in the content area (reversi, mines expert, klondike). If the screen is reached by a key or Back with no game, it opens the choosing dialog.
+// The dialog chooses a game, then the difficulty for mines (where it goes), or the number of cards to turn for klondike, and the AI to ask hints of, and starts. Beginner and intermediate do not change the content area until started, then show the task board.
+// If pressed while beginner or intermediate is being played on the task board, it does not open the dialog but shows the task board and its board.
+// On start, finished boards of the same place (for klondike, the previous table) are ended quietly, and if one is still being played, it asks first whether to end it and start
 import { NO_OCCUPANT } from "matomezu"
 import type { PluginStateId, ScreenId, WidgetId } from "matomezu/catalog"
 import {
@@ -36,7 +36,7 @@ const PROJECTS_AREA = "@matomezu/control-center:projects-area" satisfies WidgetI
 const CONTENT_AREA = "@matomezu/control-center:content-area" satisfies PluginStateId
 const CONTROL_CENTER_SCREEN = "@matomezu/control-center:screen" satisfies ScreenId
 
-// コントロールセンターを前に出し、コンテンツエリアを area にする
+// Bring the control center to the front and set the content area to area
 function useShowArea(): (area: string) => void {
   const setById = useSetPluginStateById()
   const showCenter = useShowControlCenter()
@@ -46,7 +46,7 @@ function useShowArea(): (area: string) => void {
   }
 }
 
-// ゲームパックの画面に出すゲーム: コンテンツエリアで遊ぶ物のうち、いちばん新しく始めた物
+// The game to show on the game pack screen: the most recently started of the games played in the content area
 function useAreaGame(): "reversi" | "mines" | "klondike" | undefined {
   const games = [
     { game: "reversi" as const, startedAt: useCurrentGame()?.startedAt },
@@ -64,7 +64,7 @@ function PackAreaView() {
   const klondike = useKlondike()
   const shown = useContentAreaShown()
   const { openDialog } = useActions()
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 画面が出たときと、ゲームが無くなったときだけ見る
+  // biome-ignore lint/correctness/useExhaustiveDependencies: look only when the screen appears and when the game goes away
   useEffect(() => {
     if (shown && game === undefined) openDialog(CHOOSE_DIALOG.id)
   }, [shown, game === undefined])
@@ -86,12 +86,12 @@ function PackAreaView() {
   )
 }
 
-// フッタフレーム: リバーシの間はリバーシのフッタ（選手と手番）。ほかのゲームは盤の頭に出すので何も出さない
+// Footer frame: while reversi, the reversi footer (players and turn). Other games show it at the head of the board, so nothing here
 function PackFooterView() {
   return useAreaGame() === "reversi" ? <ReversiFooterView /> : null
 }
 
-// 難しさの札の絵: どこに出すかの小さな図（カード・レーン・コンテンツエリア）
+// Picture of the difficulty card: a small figure of where it goes (card, lane, content area)
 function PlacePicture({ level }: { level: Level }) {
   const lane = (x: number) => <rect x={x} y="6" width="16" height="44" rx="2" fill="#e7ebf0" stroke="#b8c0ca" />
   return (
@@ -117,7 +117,7 @@ function PlacePicture({ level }: { level: Level }) {
 const LEVELS: readonly Level[] = ["beginner", "intermediate", "expert"]
 const NO_HELPER = "none"
 
-// 難しさ level の盤の大きさ: 出す場所に入る数（初級はカードの幅、中級はレーンの幅で縦長、上級はコンテンツエリアの広さ）
+// Board size of difficulty level: the count that fits the place (beginner is the card's width, intermediate is the lane's width and tall, expert is the content area's size)
 function boardFor(level: Level): { w: number; h: number } {
   if (level === "beginner") return { w: Math.floor(208 / CARD_CELL), h: Math.floor(208 / CARD_CELL) }
   if (level === "intermediate")
@@ -129,7 +129,7 @@ function boardFor(level: Level): { w: number; h: number } {
   return { w: fit(window.innerWidth - 380, 60), h: fit(window.innerHeight - 300, 40) }
 }
 
-// ヒントを頼む AI の選び（AI のいるワークルームと「頼まない」。最初は AI のいる最初のワークルーム）
+// Choice of the AI to ask hints of (the workrooms with an AI, and "No hints". At first, the first workroom with an AI)
 function useHelper(): [string, (v: string) => void] {
   const rooms = useWorkroomRows().flatMap(r => (r.participant === NO_OCCUPANT ? [] : [r.room.name]))
   return useState(rooms[0] ?? NO_HELPER)
@@ -151,7 +151,7 @@ function HelperView({ helper, setHelper }: { helper: string; setHelper: (v: stri
   )
 }
 
-// 始める前の片付け: 前の盤のうち、終わった物（勝った・負けた）は黙って終える。打っている途中の物があれば、終えて始めるかを先に聞く（asking の間）
+// Clean-up before starting: of the previous boards, finished ones (won or lost) are ended quietly. If one is still being played, ask first whether to end it and start (while asking)
 type Left = { id: string; status: string }
 function useStartOver(end: (id: string) => void) {
   const [asking, setAsking] = useState<{ left: readonly Left[]; begin: () => void } | undefined>(undefined)
@@ -171,7 +171,7 @@ function useStartOver(end: (id: string) => void) {
   return { asking: asking !== undefined, startOver, confirm, cancel: () => setAsking(undefined) }
 }
 
-// 打っている途中の盤があるときの問い:［終えて始める］と［戻る］
+// The question when a board is being played: [End it and start] and [Back]
 function StartOverView({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   const t = useMessages(kit)
   return (
@@ -187,7 +187,7 @@ function StartOverView({ onConfirm, onCancel }: { onConfirm: () => void; onCance
   )
 }
 
-// 難しさごとの置き場: 初級はタスクボードのカード、中級はレーン、上級はコンテンツエリア
+// Place for each difficulty: beginner is a card of the task board, intermediate is a lane, expert is the content area
 const placeOf = (level: Level) => (level === "beginner" ? "card" : level === "intermediate" ? "lane" : "area")
 
 function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
@@ -245,7 +245,7 @@ function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () =>
   )
 }
 
-// クロンダイクの段: めくる枚数（1 枚・3 枚）の札とヒントを頼む AI。始めたらゲームパックの画面に出す
+// Klondike step: the card for the number of cards to turn (1 or 3) and the AI to ask hints of. After starting, it shows on the game pack screen
 function KlondikeStepView({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -294,8 +294,8 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
   const lane = useMinesOn("lane")
   const onBoard = [card, lane].find(g => g?.status === "playing")
   const [step, setStep] = useState<"games" | "mines" | "klondike">("games")
-  // タスクボードで初級・中級を打っていれば、選ばずにタスクボードを出す
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いたときだけ見る
+  // If beginner or intermediate is being played on the task board, show the task board without choosing
+  // biome-ignore lint/correctness/useExhaustiveDependencies: look only when opened
   useEffect(() => {
     if (!onBoard) return
     onClose()
@@ -333,7 +333,7 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
   )
 }
 
-// 利用者パネルのボタンの絵: さいころ
+// Icon of the user panel button: dice
 const PackIcon = () => (
   <svg width={15} height={15} viewBox="0 0 24 24" aria-hidden>
     <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth={1.8} />
@@ -363,7 +363,7 @@ export const PACK_AREA = defineWidget({
   view: PackAreaView,
 })
 
-// ゲームパックの見た目（根の ui.ts がほかのゲームと合わせて結ぶ）
+// Views of the game pack (the root ui.ts joins them with the other games and ties them)
 export const PACK_UI = { widgets: [PACK_AREA, PACK_FOOTER], dialogViews: { [CHOOSE_DIALOG.id]: ChooseDialogView } }
 
 declare module "matomezu/catalog" {

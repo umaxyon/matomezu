@@ -1,4 +1,4 @@
-/* クロンダイク: コンテンツエリアいっぱい。頭の帯の下に緑の卓 */
+/* Klondike: fills the content area. A green table under the head band */
 .area {
   display: flex;
   flex: 1;
@@ -60,7 +60,7 @@
   user-select: none;
   touch-action: none;
 }
-/* 札と札の置き場 */
+/* Cards and where they are placed */
 .slot,
 .card {
   position: absolute;
@@ -128,7 +128,7 @@ button.slot {
   left: 50%;
   transform: translate(-50%, -50%);
 }
-/* 勝ったときの動き: 卓の上いっぱいの画布 2 枚 */
+/* Motion on a win: 2 canvases filling the table */
 .win {
   position: absolute;
   inset: 0;
@@ -142,7 +142,7 @@ button.slot {
   inset: 0;
 }
 
-/* ゲームを選ぶ札の絵: 札を置く緑の台 */
+/* Picture of the card for choosing the game: the green felt where cards are placed */
 .picture {
   position: relative;
   width: 62px;

@@ -1,4 +1,4 @@
-// reversi の文言
+// Texts of reversi
 import { defineMessages } from "matomezu"
 
 export const REVERSI_MESSAGES = defineMessages({

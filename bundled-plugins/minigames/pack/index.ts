@@ -1,4 +1,4 @@
-// ゲームパックの定義: 利用者パネルの［ゲームパック］が開く、遊ぶゲームを選ぶダイアログ（引数を取らない）
+// Definition of the game pack: the dialog, opened by [Game pack] on the user panel, to choose a game to play (it takes no arguments)
 import { kit } from "../kit"
 
 export const CHOOSE_DIALOG = kit.defineDialogWith<undefined>()({ id: "minigames-choose", title: "choose a game" })

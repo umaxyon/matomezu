@@ -1,4 +1,4 @@
-// ミニゲームパックの見た目の入口: ゲームパックの入口（pack/ui.tsx）とゲームごとの見た目（reversi/ui.tsx・mines/ui.tsx）を合わせて、定義に結ぶ
+// Entry of the minigame pack's views: joins the game pack entry (pack/ui.tsx) and each game's views (reversi/ui.tsx, mines/ui.tsx), and ties them to the definitions
 import { definePluginUi } from "matomezu/ui"
 import { MINIGAMES } from "."
 import { MINES_UI } from "./mines/ui"

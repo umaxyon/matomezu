@@ -1,4 +1,4 @@
-/* 初級のカード: チケットカードと同じ枠 */
+/* Beginner card: the same frame as a ticket card */
 .card {
   display: flex;
   flex-direction: column;
@@ -11,7 +11,7 @@
   color: var(--skin-text);
   font-size: 12px;
 }
-/* 中級の枠: タスクボードのレーンと同じ幅・枠・頭の帯 */
+/* Intermediate frame: the same width, frame and head band as a task board lane */
 .lane {
   display: flex;
   flex: 0 0 240px;
@@ -31,7 +31,7 @@
   gap: 4px;
   padding: 6px 7px;
 }
-/* 上級: コンテンツエリアの真ん中 */
+/* Expert: the middle of the content area */
 .area {
   display: flex;
   flex-direction: column;

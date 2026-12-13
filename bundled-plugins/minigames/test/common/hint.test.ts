@@ -1,4 +1,4 @@
-// ヒントを頼む流れの共通の所: 返事を受けてよいかの守りと、届かなかった時の卓（ゲームごとの所は各ゲームのテスト）
+// The common part of the hint flow: the guard on whether to accept a reply, and the table when undelivered (each game's part is in each game's test)
 import { expect, test } from "bun:test"
 import { afterUndelivered, asking, hintLetter, replyFrom } from "../../common/hint"
 
@@ -11,7 +11,7 @@ const ai = (workroom: string, inReplyTo?: string, hostId?: string) => ({
   from: { kind: "ai", workroom, hostId },
 })
 
-test("返事は、遊んでいる間に、待っている 1 通への、頼んだこのホストのワークルームの AI からだけ受ける", () => {
+test("accept a reply only while playing, only to the waiting letter, and only from the AI of the workroom asked on this host", () => {
   expect(replyFrom(playing, ai("sub5_work", "env-1"))).toEqual({ workroom: "sub5_work" })
   expect(replyFrom(playing, ai("sub5_work", "old"))).toHaveProperty("declined")
   expect(replyFrom(playing, ai("sub5_work"))).toHaveProperty("declined")
@@ -22,7 +22,7 @@ test("返事は、遊んでいる間に、待っている 1 通への、頼ん�
   expect(replyFrom({ ...playing, status: "won" }, ai("sub5_work", "env-1"))).toHaveProperty("declined")
 })
 
-test("届かなかったのが待っている 1 通なら待つのをやめて理由を残し、古い 1 通なら卓を変えない", () => {
+test("if the undelivered letter is the waiting letter, stop waiting and keep the reason; if it is an old letter, do not change the table", () => {
   const lost = afterUndelivered(playing, { envelope: "env-1", reason: "no-ai", detail: "no AI in sub5_work" })
   expect(lost.waiting).toBeUndefined()
   expect(lost.stopped).toBe("no AI in sub5_work")
@@ -30,7 +30,7 @@ test("届かなかったのが待っている 1 通なら待つのをやめて�
   expect(afterUndelivered(playing, { envelope: "old", reason: "no-ai" })).toBe(playing)
 })
 
-test("頼む 1 通は、返事と届かなかった結果をどちらも卓へ返す", () => {
+test("the letter to send returns both the reply and the undelivered result to the table", () => {
   const letter = hintLetter("g1", "env-1", "sub5_work", "board", { receive: "r", undelivered: "u" })
   expect(letter).toEqual({
     id: "env-1",

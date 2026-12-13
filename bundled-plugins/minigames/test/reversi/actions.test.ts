@@ -1,5 +1,5 @@
-// 対局のアクションとレシーバーのつなぎ方（置く・AI の返事・古い返事・届かなかった時・続ける）を確かめる。
-// 始める・置くは matomezu の中で行い（引数の形と利用者だけの印も通る）、レシーバーは届いた 1 通の ctx を作って run を直に呼ぶ（常駐が運ぶ所は matomezu のテスト）
+// Tests how the game actions and the receiver connect (put, the AI's reply, an old reply, when undelivered, continue).
+// Start and put run inside matomezu (the argument shape and the user-only mark also pass); the receiver makes the ctx of an arrived letter and calls run directly (carrying by the resident is tested in matomezu)
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import {
@@ -30,12 +30,12 @@ const fromAI = (workroom: string, inReplyTo: string | undefined) => ({
   inReplyTo,
   plugin: "@umaxyon/minigames",
 })
-// run を直に呼んだ結果（断れば declined、変えれば next と payloads）
+// The result of calling run directly (declined if refused; next and payloads if it changes)
 type Ran = { next?: Game; payloads?: { id: string; to: object; text?: string }[]; declined?: string } | null
 const run = (def: { run: unknown }, now: Game | "none", args: object, ctx = ctxOf()) =>
   (def.run as (n: unknown, a: unknown, c: unknown) => Ran)(now, args, ctx)
 
-test("利用者どうしで始めて置くと、裏返って手番が替わり、何も送らない", () => {
+test("start between users and put: it flips, the turn changes, and nothing is sent", () => {
   const instance = make()
   const started = instance.actions.perform("@umaxyon/minigames:reversi-start", { players: [USER, USER] })
   expect(started.ok).toBe(true)
@@ -48,7 +48,7 @@ test("利用者どうしで始めて置くと、裏返って手番が替わり�
   expect(g.waiting).toBeUndefined()
 })
 
-test("置けない所と、利用者の番でない時は断る", () => {
+test("refuse a place that cannot be put, and when it is not the user's turn", () => {
   const instance = make()
   const started = instance.actions.perform("@umaxyon/minigames:reversi-start", { players: [AI, USER] })
   const id = (started as { result: { game: string } }).result.game
@@ -64,7 +64,7 @@ test("置けない所と、利用者の番でない時は断る", () => {
   })
 })
 
-test("1P が AI なら、始めるとその AI に盤と置ける所の 1 通を送り、その封筒を待つ", () => {
+test("if 1P is an AI, starting sends that AI a letter with the board and the places to put, and waits for its envelope", () => {
   const r = run(GAME_START, "none", { players: [AI, USER] })
   expect(r?.payloads?.length).toBe(1)
   const letter = r?.payloads?.[0] as { id: string; to: object; text: string }
@@ -73,7 +73,7 @@ test("1P が AI なら、始めるとその AI に盤と置ける所の 1 通を
   expect(r?.next?.waiting).toBe(letter.id)
 })
 
-test("AI の返事で置き、次が利用者なら待たない。古い返事とほかの AI は断る", () => {
+test("put by the AI's reply, and do not wait if the next is a user. Refuse an old reply and other AIs", () => {
   const started = run(GAME_START, "none", { players: [AI, USER] })
   const game = started?.next as Game
   const waiting = game.waiting as string
@@ -92,7 +92,7 @@ test("AI の返事で置き、次が利用者なら待たない。古い返事�
   expect(moved?.payloads).toEqual([])
 })
 
-test("AI どうしなら、返事で置くと相手の AI に次の 1 通を送る（同じ AI どうしなら自分に）", () => {
+test("between AIs, putting by a reply sends the next letter to the other AI (to itself if the same AI)", () => {
   const started = run(GAME_START, "none", { players: [AI, AI2] })
   const game = started?.next as Game
   const moved = run(GAME_MOVE_RECEIVE, game, { x: 3, y: 2 }, ctxOf(fromAI("sub5_work", game.waiting)))
@@ -103,7 +103,7 @@ test("AI どうしなら、返事で置くと相手の AI に次の 1 通を送�
   expect(moved?.next?.waiting).toBe(moved?.payloads?.[0]?.id)
 })
 
-test("待っている 1 通が届かなければ止まり、続けると送り直す。ほかの封筒の結果は受けない", () => {
+test("if the waiting letter is undelivered, it stops, and continuing sends it again. The result of another envelope is not accepted", () => {
   const started = run(GAME_START, "none", { players: [AI, USER] })
   const game = started?.next as Game
   expect(run(GAME_UNDELIVERED, game, { envelope: "other", reason: "rally-limit" })).toEqual({
@@ -117,14 +117,14 @@ test("待っている 1 通が届かなければ止まり、続けると送り�
   expect(resumed?.next?.waiting).toBe(resumed?.payloads?.[0]?.id)
 })
 
-test("やめたあとの返事は断る", () => {
+test("refuse a reply after quitting", () => {
   const started = run(GAME_START, "none", { players: [AI, USER] })
   const game = started?.next as Game
   const ended = run(GAME_END, game, {})?.next as Game
   expect(run(GAME_MOVE_RECEIVE, ended, { x: 3, y: 2 }, ctxOf(fromAI("sub5_work", game.waiting)))?.declined).toBeTruthy()
 })
 
-// 1P（AI）の番で、手前の 8 行の盤（行ごと 8 文字）から対局を作る
+// On the turn of 1P (AI), make a game from the board of 8 rows in front (8 characters per row)
 const at = (rows: string[], players: [Player, Player]): Game => ({
   id: "g",
   players,
@@ -136,14 +136,14 @@ const at = (rows: string[], players: [Player, Player]): Game => ({
   startedAt: "2026-11-29T00:00:00.000Z",
 })
 
-test("返事で終局すれば、勝ちを返し、次の 1 通を送らない", () => {
+test("if a reply ends the game, return the win and do not send the next letter", () => {
   const moved = run(GAME_MOVE_RECEIVE, at(["122....."], [AI, USER]), { x: 3, y: 0 }, ctxOf(fromAI("sub5_work", "w")))
   expect(moved?.next?.status).toBe("over")
   expect((moved as { result?: { winner?: number } })?.result?.winner).toBe(1)
   expect(moved?.payloads).toEqual([])
 })
 
-test("相手がパスなら、同じ AI に次の 1 通を送る", () => {
+test("if the opponent passes, send the next letter to the same AI", () => {
   const moved = run(
     GAME_MOVE_RECEIVE,
     at(["122.....", "2......."], [AI, USER]),
@@ -155,7 +155,7 @@ test("相手がパスなら、同じ AI に次の 1 通を送る", () => {
   expect(moved?.next?.waiting).toBe(moved?.payloads?.[0]?.id)
 })
 
-test("打ち直すと、前の 1 通への返事は断る", () => {
+test("after playing again, refuse the reply to the previous letter", () => {
   const game = run(GAME_START, "none", { players: [AI, USER] })?.next as Game
   const again = run(GAME_START, game, { players: [AI, USER] })?.next as Game
   expect(again.id).toBe(game.id)

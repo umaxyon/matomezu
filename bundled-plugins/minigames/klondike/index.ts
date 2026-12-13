@@ -1,5 +1,5 @@
-// クロンダイクの定義: 卓（レコードの種類 klondike-game）と、始める・めくる・動かす・元に戻す・ヒントを頼む・ヒントを受ける・届かなかった 1 通・やめるのアクション。
-// めくる・動かすは利用者も AI も同じアクションで打つ。ヒントは手を返させるだけで、打つかは利用者。ヒントと元に戻すは点数を引く
+// Klondike definitions: the table (record kind klondike-game) and the actions start, flip, move, undo, ask for a hint, receive a hint, take an undelivered letter, and quit.
+// Flip and move are played with the same actions by the user and the AI. A hint only returns a move; the user decides whether to play it. Hint and undo subtract points
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { afterUndelivered, asking, HINT_STATE, hintLetter as letter, replyFrom } from "../common/hint"
 import { kit } from "../kit"
@@ -21,11 +21,11 @@ const HISTORY_MAX = 50
 const RECORD = z.strictObject({
   id: z.string().min(1),
   draw: z.union([z.literal(1), z.literal(3)]),
-  helper: z.string().min(1).optional(), // ヒントを頼むワークルーム（始めるときに利用者が選ぶ。無ければヒントを頼まない）
+  helper: z.string().min(1).optional(), // the workroom to ask for hints (the user chooses it at start; if none, no hints are asked)
   table: TABLE,
   score: z.number().int().min(0),
   moves: z.number().int().min(0),
-  history: z.array(z.string()), // 元に戻すための前の卓と点数（JSON。新しい物が終わり。AI に見せない）
+  history: z.array(z.string()), // previous tables and scores for undo (JSON; the newest is last; not shown to the AI)
   seed: z.number().int(),
   status: STATUS,
   startedAt: z.string(),
@@ -46,7 +46,7 @@ export const KLONDIKE_GAME = kit.defineSubject({
     status: { type: "text", of: g => g.status },
   },
   aiBrief: g => `draw ${g.draw}, score ${g.score}, ${g.moves} moves, ${g.status}`,
-  // 裏の札と山札の中身・種・前の卓は見せない
+  // face-down cards, the contents of the stock, the seed and the previous tables are not shown
   aiFull: ({ table, history: _history, seed: _seed, ...rest }) => ({
     ...rest,
     table: {
@@ -94,7 +94,7 @@ export const KLONDIKE_START = kit.defineAction({
   },
 })
 
-// 打ったあとの卓: 前の卓を覚え、点数と手数を足し、ヒントを消す。台札が揃えば勝ち
+// The table after a move: remember the previous table, add to the score and moves, and clear the hint. If the foundations are complete, it is a win
 function afterPlay(g: KlondikeGame, table: Table, points: number, now: string): KlondikeGame {
   const history = [...g.history, JSON.stringify({ table: g.table, score: g.score })].slice(-HISTORY_MAX)
   const done = won(table)
@@ -169,7 +169,7 @@ export const KLONDIKE_UNDO = kit.defineAction({
   },
 })
 
-// AI にヒントを頼む 1 通（英語。卓の文と返し方）。返事は klondike-hint-receive に、届かなければ klondike-undelivered に
+// The letter that asks the AI for a hint (in English; the table text and how to reply). The reply goes to klondike-hint-receive, and if it does not arrive, to klondike-undelivered
 function hintLetter(g: KlondikeGame, id: string, workroom: string): Payload {
   const text = [
     `Klondike solitaire: the user asks you for a hint. Cards turn ${g.draw} at a time from the stock.`,
@@ -261,7 +261,7 @@ export const KLONDIKE_END = kit.defineAction({
   },
 })
 
-// クロンダイクの定義（根の index.ts がほかのゲームと合わせて 1 つのプラグインにする）
+// Klondike definitions (the root index.ts joins them with the other games into one plugin)
 export const KLONDIKE_PARTS = {
   subjects: [KLONDIKE_GAME],
   actions: [

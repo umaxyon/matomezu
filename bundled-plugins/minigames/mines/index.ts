@@ -1,12 +1,12 @@
-// 地雷さがしの定義: 盤（レコードの種類 mines-game）と、始める・開ける・旗・ヒントを頼む・ヒントを受ける・届かなかった 1 通・やめるのアクション。
-// 開ける・旗は利用者も AI も同じアクションで打つ。ヒントは手を返させるだけで、打つかは利用者
+// Mines definitions: the board (record kind mines-game) and the actions start, open, flag, ask for a hint, receive a hint, take an undelivered letter, and quit.
+// Open and flag are played with the same actions by the user and the AI. A hint only returns a move; the user decides whether to play it
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { afterUndelivered, asking, HINT_STATE, hintLetter as letter, replyFrom } from "../common/hint"
 import { kit } from "../kit"
 import { type Board, boardText, flag, minesLeft, open } from "./game/rules"
 
-const PLACE = z.enum(["card", "lane", "area"]) // 初級はレーンの中のカード、中級はレーン 1 本ぶんの枠、上級はコンテンツエリア
-const LEVEL = z.enum(["beginner", "intermediate", "expert"]) // 難しさ（地雷の割合。game/rules.ts の DENSITY）
+const PLACE = z.enum(["card", "lane", "area"]) // beginner is a card in a lane, intermediate is a frame the size of one lane, expert is the content area
+const LEVEL = z.enum(["beginner", "intermediate", "expert"]) // difficulty (the ratio of mines; DENSITY in game/rules.ts)
 const STATUS = z.enum(["playing", "won", "lost", "ended"])
 const CELL = { x: z.number().int().min(0), y: z.number().int().min(0) }
 const HINT = z.strictObject({
@@ -20,12 +20,12 @@ const RECORD = z.strictObject({
   id: z.string().min(1),
   place: PLACE,
   level: LEVEL,
-  helper: z.string().min(1).optional(), // ヒントを頼むワークルーム（始めるときに利用者が選ぶ。無ければヒントを頼まない）
+  helper: z.string().min(1).optional(), // the workroom to ask for hints (the user chooses it at start; if none, no hints are asked)
   w: z.number().int().min(5).max(60),
   h: z.number().int().min(5).max(40),
   count: z.number().int().min(1),
   cells: z.string(),
-  mines: z.array(z.number().int().min(0)).optional(), // 地雷のマス（AI に見せない。最初に開けるまで無い）
+  mines: z.array(z.number().int().min(0)).optional(), // the cells with mines (not shown to the AI; none until the first open)
   seed: z.number().int(),
   status: STATUS,
   startedAt: z.string(),
@@ -50,7 +50,7 @@ export const MINES_GAME = kit.defineSubject({
   },
   aiBrief: g =>
     `${g.w}×${g.h}, ${g.count} mines, ${g.status}${g.status === "playing" ? `, ${minesLeft(boardOf(g))} left` : ""}`,
-  aiFull: ({ mines: _mines, seed: _seed, ...rest }) => rest, // 地雷は、種と最初のマスからも出せる
+  aiFull: ({ mines: _mines, seed: _seed, ...rest }) => rest, // the mines can also be found from the seed and the first cell
   aiList: { order: { key: "startedAt", dir: "desc" }, limit: 20 },
 })
 
@@ -60,7 +60,7 @@ const NOT_PLAYING = { declined: "The game is not being played." }
 const MINES_HINT_RECEIVE_ID = kit.name("mines-hint-receive")
 const MINES_UNDELIVERED_ID = kit.name("mines-undelivered")
 
-// 始める（on を省けば盤を作る。on の盤なら、その盤を始めからやり直す）。地雷は最初に開けたときに seed から決める（最初のマスとそのまわりには置かない）
+// Start (without on, make a board; with the board on, restart that board from the beginning). The mines are decided from the seed at the first open (none at the first cell or around it)
 export const MINES_START = kit.defineAction({
   id: "mines-start",
   title: "start a mines game",
@@ -96,7 +96,7 @@ export const MINES_START = kit.defineAction({
   },
 })
 
-// 開けたあとの盤（勝ち負けが決まれば終わりの時刻も）。ヒントは打ったら消す
+// The board after opening (with the end time if the win or loss is decided). A hint is cleared once a move is played
 function afterMove(g: MinesGame, board: Board, outcome: "playing" | "won" | "lost", now: string): MinesGame {
   return {
     ...g,
@@ -140,7 +140,7 @@ export const MINES_FLAG = kit.defineAction({
   },
 })
 
-// AI にヒントを頼む 1 通（英語。盤の絵と返し方）。返事は mines-hint-receive に、届かなければ mines-undelivered に
+// The letter that asks the AI for a hint (in English; the board picture and how to reply). The reply goes to mines-hint-receive, and if it does not arrive, to mines-undelivered
 function hintLetter(g: MinesGame, id: string, workroom: string): Payload {
   const text = [
     `Minesweeper: the user asks you for a hint. The board is ${g.w} columns × ${g.h} rows with ${g.count} mines (${minesLeft(boardOf(g))} not flagged).`,
@@ -226,7 +226,7 @@ export const MINES_END = kit.defineAction({
   },
 })
 
-// 地雷さがしの定義（根の index.ts がほかのゲームと合わせて 1 つのプラグインにする）
+// Mines definitions (the root index.ts joins them with the other games into one plugin)
 export const MINES_PARTS = {
   subjects: [MINES_GAME],
   actions: [MINES_START, MINES_OPEN, MINES_FLAG, MINES_HINT_ASK, MINES_HINT_RECEIVE, MINES_UNDELIVERED, MINES_END],

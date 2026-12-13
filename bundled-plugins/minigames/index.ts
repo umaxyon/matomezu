@@ -1,5 +1,5 @@
-// ミニゲームパック: コンテンツエリアで遊ぶゲームを 1 つの追加プラグインにまとめる（外の作り手と同じ口 matomezu だけを読む）。
-// ゲームごとのフォルダ（reversi/・mines/・klondike/）と、入口のゲームパック（pack/）が定義を持ち、ここで合わせる
+// Minigame pack: puts the games played in the content area into one add-on plugin (it reads only matomezu, the same entry as outside authors).
+// Each game folder (reversi/, mines/, klondike/) and the entry game pack (pack/) hold their definitions; this file joins them.
 import { definePlugin } from "matomezu"
 import { kit } from "./kit"
 import { KLONDIKE_PARTS } from "./klondike"

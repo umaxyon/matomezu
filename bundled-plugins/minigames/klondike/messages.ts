@@ -1,4 +1,4 @@
-// クロンダイクの文言（ヒントを頼む流れ・時間・盤を閉じるなどは common/messages.ts）
+// Texts of klondike (the hint flow, time, closing a board and so on are in common/messages.ts)
 import { defineMessages } from "matomezu"
 
 export const KLONDIKE_MESSAGES = defineMessages({

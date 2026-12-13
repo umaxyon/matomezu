@@ -1,10 +1,10 @@
-// 地雷さがしの決まり（React も zod も matomezu も読まない関数）: 難しさ・種から地雷を決める・開ける・旗・勝ち負け。
-// 盤の様子は 1 マス 1 字の文字列（左上から行ごと）: . 開けていない、F 旗、0〜8 開けた（まわりの地雷の数）、* 踏んだ地雷
-// 難しさごとの地雷の割合（マスの数のうち）。盤の大きさは出す場所に入る数で画面が決め、地雷の数はこの割合から出す
+// Mines rules (functions that read neither React, zod nor matomezu): difficulty, deciding the mines from a seed, open, flag, win or loss.
+// The board is a string of 1 character per cell (row by row from the top left): . not opened, F flag, 0 to 8 opened (the number of mines around), * a mine that was hit
+// The ratio of mines for each difficulty (of the number of cells). The screen decides the board size by the count that fits the place, and the number of mines comes from this ratio
 export const DENSITY = { beginner: 10 / 81, intermediate: 40 / 256, expert: 99 / 480 } as const
 export type Level = keyof typeof DENSITY
 
-// w×h の盤の、難しさ level の地雷の数（最初に開けるマスとそのまわりの 9 マスは残す）
+// The number of mines for difficulty level on a w×h board (the first cell to open and the 9 cells around it are left free)
 export const minesFor = (level: Level, w: number, h: number): number =>
   Math.min(w * h - 9, Math.max(1, Math.round(w * h * DENSITY[level])))
 
@@ -15,16 +15,16 @@ export const BOOM = "*"
 export interface Board {
   w: number
   h: number
-  count: number // 地雷の数
-  cells: string // 見えている様子
-  mines?: readonly number[] // 地雷のマス（y * w + x）。最初に開けるまで決めない
+  count: number // the number of mines
+  cells: string // what is visible
+  mines?: readonly number[] // the cells with mines (y * w + x); not decided until the first open
 }
 
 export const newBoard = (w: number, h: number, count: number): Board => ({ w, h, count, cells: HIDDEN.repeat(w * h) })
 
 const inside = (b: Board, x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h
 
-// まわりの 8 マス（盤の中だけ）
+// The 8 cells around (only inside the board)
 export function neighbors(b: Board, i: number): number[] {
   const x = i % b.w
   const y = Math.floor(i / b.w)
@@ -35,7 +35,7 @@ export function neighbors(b: Board, i: number): number[] {
   return out
 }
 
-// 種から決まる乱数（mulberry32）。同じ種なら同じ並び
+// Random numbers decided by a seed (mulberry32). The same seed gives the same sequence
 function random(seed: number): () => number {
   let a = seed >>> 0
   return () => {
@@ -47,7 +47,7 @@ function random(seed: number): () => number {
   }
 }
 
-// 最初に開けたマスとそのまわりを除いて、種から地雷を置く（まわりに置き場が足りなければ、最初のマスだけ除く）
+// Place mines from the seed, excluding the first opened cell and its surroundings (if there is not enough room around, exclude only the first cell)
 export function placeMines(b: Board, first: number, seed: number): number[] {
   const around = new Set([first, ...neighbors(b, first)])
   const all = Array.from({ length: b.w * b.h }, (_, i) => i)
@@ -66,8 +66,8 @@ const minesAround = (b: Board, mines: ReadonlySet<number>, i: number) =>
 
 export type OpenResult = { board: Board; outcome: "playing" | "won" | "lost" } | string
 
-// 開ける。開けた数のマスで、まわりの旗の数が数と同じなら、まわりの開けていないマスを開ける。地雷を開ければ負け、地雷でないマスを全部開ければ勝ち。
-// 開けられない時は断りの文を返す
+// Open. On an opened number cell, if the number of flags around equals the number, open the unopened cells around. Opening a mine is a loss; opening all the cells without mines is a win.
+// If it cannot be opened, return a refusal text
 export function open(b: Board, x: number, y: number, seed: number): OpenResult {
   if (!inside(b, x, y)) return "That square is outside the board."
   const i = y * b.w + x
@@ -103,7 +103,7 @@ export function open(b: Board, x: number, y: number, seed: number): OpenResult {
   return { board, outcome: closed === b.count ? "won" : "playing" }
 }
 
-// 旗を立てる・取る（開けていないマスだけ）
+// Put or take a flag (only on unopened cells)
 export function flag(b: Board, x: number, y: number): Board | string {
   if (!inside(b, x, y)) return "That square is outside the board."
   const i = y * b.w + x
@@ -112,10 +112,10 @@ export function flag(b: Board, x: number, y: number): Board | string {
   return { ...b, cells: b.cells.slice(0, i) + (c === FLAG ? HIDDEN : FLAG) + b.cells.slice(i + 1) }
 }
 
-// 残りの地雷の数（地雷の数 - 旗の数。下は 0 で止めない）
+// The number of mines left (mines minus flags; it does not stop at 0)
 export const minesLeft = (b: Board) => b.count - b.cells.split("").filter(c => c === FLAG).length
 
-// AI に見せる盤の文字の絵（見えている様子だけ。地雷の位置は出さない）。上に列の番号、左に行の番号（どちらも 0 から）
+// The character picture of the board shown to the AI (only what is visible; the positions of mines are not shown). Column numbers on top and row numbers on the left (both from 0)
 export function boardText(b: Board): string {
   const col = (x: number) => String(x % 10)
   const head = `   ${Array.from({ length: b.w }, (_, x) => col(x)).join("")}`

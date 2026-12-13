@@ -1,6 +1,6 @@
-// クロンダイクの見た目: 頭の帯（時間・点数・手数・［ヒント］・［元に戻す］・［×］）と卓（山札・めくった札・台札 4 つ・場札 7 列）。
-// 山札は押すとめくる。表の札は押すと行ける所へ（台札が先）、ドラッグで置きたい所へ。AI のヒントの札と行き先に印と理由。
-// 勝ったら、台札から札が 1 枚ずつ跳ねて跡を残しながら外へ出て、鳥がたくさん飛び回る（クリックで終える）。ゲームパックの画面が KlondikeAreaView を描く
+// Klondike views: the head band (time, score, moves, [Hint], [Undo], [x]) and the table (stock, flipped cards, 4 foundations, 7 tableau piles).
+// Pressing the stock flips it. Pressing a face-up card sends it where it can go (the foundation first), and dragging puts it where you want. The AI's hint marks the card and its destination, with the reason.
+// On a win, cards leave the foundations one by one, bouncing and leaving trails, and many birds fly around (click to end). The game pack screen draws KlondikeAreaView
 import { ActionButton, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { clock, useTick } from "../common/clock"
@@ -23,12 +23,12 @@ const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const suitFile = (c: Card) => `cards/${SUIT_FILES[suitOf(c)]}.svg`
 const faceFile = (c: Card) => `cards/${RANKS[rankOf(c) - 1]}-${isRed(c) ? "red" : "black"}.svg`
 
-// 閉じていない卓（勝った卓も、終えるまで出す）
+// Tables not closed (a won table is shown until it is ended)
 export function useKlondike(): KlondikeGame | undefined {
   return useKlondikeLeft()[0]
 }
 
-// 終えていない卓（新しい順）
+// Tables not ended (newest first)
 export function useKlondikeLeft(): readonly KlondikeGame[] {
   const games = useRecords(KLONDIKE_GAME.id, {
     where: [],
@@ -38,7 +38,7 @@ export function useKlondikeLeft(): readonly KlondikeGame[] {
   return games.filter(g => g.status !== "ended")
 }
 
-// 卓の幅から札の大きさと置き場所を決める（札は 5:7）
+// Decide the card size and the places from the table width (a card is 5:7)
 type Layout = { cw: number; ch: number; gap: number; x: (i: number) => number; top: number; rows: number }
 function layoutOf(width: number): Layout {
   const cw = Math.max(44, Math.min(100, Math.floor((width - 8 * 14) / 7)))
@@ -69,7 +69,7 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   return [ref, w]
 }
 
-// 札 1 枚（表は隅の数とマーク、真ん中は絵札なら鳥の顔、ほかは大きなマーク）
+// One card (face-up has the rank and suit in the corners; the middle is a bird's face for a face card, otherwise a large suit)
 function CardFace({ card, cw }: { card: Card; cw: number }) {
   const url = usePluginFileUrl()
   const face = rankOf(card) > 10
@@ -94,7 +94,7 @@ function CardBack() {
   return <img className={styles.back} src={url(PLUGIN, "cards/back.svg")} alt="" draggable={false} />
 }
 
-// 頭の帯
+// Head band
 function HeadView({ game }: { game: KlondikeGame }) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -150,10 +150,10 @@ function NoteView({ game }: { game: KlondikeGame }) {
   return null
 }
 
-// 掴んでいる札: from の上から count 枚と、押した所からのずれ
+// The cards being held: count cards from the top of from, and the offset from where it was pressed
 type Drag = { from: Pile; count: number; x0: number; y0: number; dx: number; dy: number; moved: boolean }
 
-// 卓の上の点 (x, y) にある山（台札の段か場札の列か）
+// The pile (a foundation slot or a tableau pile) at the point (x, y) on the table
 function pileAt(l: Layout, x: number, y: number): Pile | undefined {
   const i = Math.floor((x - l.gap / 2) / (l.cw + l.gap))
   if (i < 0 || i > 6) return undefined
@@ -294,14 +294,14 @@ function TableView({ game, l }: { game: KlondikeGame; l: Layout }) {
   )
 }
 
-// 勝ったときの動き: 下の画布に跳ねる札の跡を描き足し、上の画布に飛び回る鳥を毎回描き直す。押すと終える
+// Motion on a win: add trails of bouncing cards to the lower canvas, and redraw the flying birds on the upper canvas every frame. Pressing ends it
 function WinView({ game, l }: { game: KlondikeGame; l: Layout }) {
   const { perform } = useActions()
   const t = useMessages(kit)
   const url = usePluginFileUrl()
   const trail = useRef<HTMLCanvasElement>(null)
   const birds = useRef<HTMLCanvasElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 勝った卓が出たときに 1 度だけ動かす
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start the motion only once, when the won table appears
   useEffect(() => {
     const a = trail.current
     const b = birds.current
@@ -324,7 +324,7 @@ function WinView({ game, l }: { game: KlondikeGame; l: Layout }) {
     const faces = new Map<string, HTMLImageElement>()
     for (const r of ["J", "Q", "K"])
       for (const c of ["red", "black"]) faces.set(`${r}-${c}`, load(`cards/${r}-${c}.svg`))
-    // 跳ねる札: K から順に、4 つの台札から 1 枚ずつ
+    // Bouncing cards: in order from K, one from each of the 4 foundations
     const queue: Card[] = []
     for (let r = 13; r >= 1; r--) for (let s = 0; s < 4; s++) queue.push(s * 13 + r - 1)
     let flying: { c: Card; x: number; y: number; vx: number; vy: number } | undefined
@@ -351,7 +351,7 @@ function WinView({ game, l }: { game: KlondikeGame; l: Layout }) {
       const size = Math.round(l.cw * (rankOf(c) > 10 ? 0.7 : 0.42))
       if (mid?.complete) ta.drawImage(mid, x + (l.cw - size) / 2, y + (l.ch - size) / 2, size, size)
     }
-    // 鳥: 横切りながら波打って飛ぶ。数は卓の広さから
+    // Birds: fly across in waves. The count comes from the table size
     const flock = Array.from({ length: Math.round((w * h) / 9000) }, () => ({
       s: Math.floor(Math.random() * 4),
       x: Math.random() * w,
@@ -416,7 +416,7 @@ function WinView({ game, l }: { game: KlondikeGame; l: Layout }) {
   )
 }
 
-// ゲームを選ぶ札の絵: 本物の札（表と裏）を、決まった並びで緑の台の上に小さく描く
+// Picture of the card for choosing the game: real cards (face-up and face-down) drawn small on the green felt in a fixed layout
 const PICTURE: readonly { card?: Card; x: number; y: number }[] = [
   { x: 4, y: 4 },
   { card: 19, x: 32, y: 4 },

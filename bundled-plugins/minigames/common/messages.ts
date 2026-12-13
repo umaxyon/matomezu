@@ -1,4 +1,4 @@
-// ゲームに共通の文言（ヒントを頼む流れ・届かなかった 1 通・時間・盤を閉じる・クリア）
+// Texts common to the games (the hint flow, the undelivered letter, time, closing a board, cleared)
 import { defineMessages } from "matomezu"
 
 export const COMMON_MESSAGES = defineMessages({

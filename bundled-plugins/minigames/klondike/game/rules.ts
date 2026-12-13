@@ -1,5 +1,5 @@
-// クロンダイクの決まり: 札・配る・めくる・動かせるか・動かす・点数・AI に見せる盤の文。乱数は種から作る（アクションで同じ盤を作り直せる）
-// 札は 0〜51 の数。マークは 13 ごと（0 フクロウ ♠・1 インコ ♥・2 スズメ ♣・3 ブンチョウ ♦。奇数が赤）、数は 13 で割った余り + 1
+// Klondike rules: cards, dealing, flipping, whether a move is allowed, moving, score, and the board text shown to the AI. Random numbers are made from a seed (an action can rebuild the same table)
+// A card is a number 0 to 51. The suit changes every 13 (0 owl ♠, 1 parakeet ♥, 2 sparrow ♣, 3 Java sparrow ♦; odd is red); the rank is the remainder of dividing by 13, plus 1
 
 export type Card = number
 export type Column = { down: Card[]; up: Card[] }
@@ -10,7 +10,7 @@ export const suitOf = (c: Card): number => Math.floor(c / 13)
 export const rankOf = (c: Card): number => (c % 13) + 1
 export const isRed = (c: Card): boolean => suitOf(c) % 2 === 1
 
-// 点数（動かした・めくったで足し、台札から戻す・山札を戻す・ヒント・元に戻すで引く。0 より下にはしない）
+// Score (added by moving or flipping; subtracted by taking back from a foundation, recycling the stock, a hint, and undo; never below 0)
 export const POINTS = {
   wasteToTableau: 5,
   toFoundation: 10,
@@ -21,7 +21,7 @@ export const POINTS = {
   undo: -15,
 }
 
-// 山の名前: stock 山札・waste めくった札・f0〜f3 台札・t0〜t6 場札の列
+// Pile names: stock is the stock, waste is the flipped cards, f0 to f3 are the foundations, t0 to t6 are the tableau piles
 export const PILE = /^(stock|waste|f[0-3]|t[0-6])$/
 export type Pile = string
 
@@ -36,7 +36,7 @@ function random(seed: number): () => number {
   }
 }
 
-// 配る: 列 i に裏 i 枚と表 1 枚。残りは山札（配列の終わりが上）
+// Deal: pile i gets i face-down cards and 1 face-up card. The rest is the stock (the end of the array is the top)
 export function deal(seed: number): Table {
   const next = random(seed)
   const deck = Array.from({ length: 52 }, (_, i) => i)
@@ -62,7 +62,7 @@ const copy = (t: Table): Table => ({
 })
 const last = <T>(a: T[]): T | undefined => a[a.length - 1]
 
-// 山札を押す: draw 枚めくる。山札が空なら、めくった札を裏にして山札へ戻す（点数を引く）
+// Press the stock: flip draw cards. If the stock is empty, turn the waste face down and return it to the stock (subtract points)
 export function drawStock(t: Table, draw: Draw): { table: Table; points: number } | string {
   if (t.stock.length === 0 && t.waste.length === 0) return "The stock and the waste are empty."
   const n = copy(t)
@@ -75,7 +75,7 @@ export function drawStock(t: Table, draw: Draw): { table: Table; points: number 
   return { table: n, points: 0 }
 }
 
-// 置けるか: 台札は空なら A、あれば同じマークの次の数。場札の列は空なら K、あれば色違いで 1 つ小さい数
+// Whether it can be placed: a foundation takes A if empty, otherwise the next rank of the same suit. A tableau pile takes K if empty, otherwise one rank lower of the other color
 export function canPlace(t: Table, card: Card, to: Pile): boolean {
   if (to.startsWith("f")) {
     const top = last(t.foundations[Number(to[1])] ?? [])
@@ -90,7 +90,7 @@ export function canPlace(t: Table, card: Card, to: Pile): boolean {
   return false
 }
 
-// 動かす札（from の上から count 枚）。動かせない物は理由の文
+// The cards to move (count cards from the top of from). The reason text if they cannot be moved
 function taken(t: Table, from: Pile, count: number): Card[] | string {
   if (from === "waste") {
     const c = last(t.waste)
@@ -110,7 +110,7 @@ function taken(t: Table, from: Pile, count: number): Card[] | string {
   return "Cards are not moved from the stock: draw instead."
 }
 
-// 動かす: from の上から count 枚を to へ。列の表が無くなれば、裏の一番上をめくる
+// Move: count cards from the top of from to to. If the pile has no face-up card left, flip the top face-down card
 export function move(t: Table, from: Pile, to: Pile, count = 1): { table: Table; points: number } | string {
   if (!PILE.test(from) || !PILE.test(to)) return "Name piles as stock, waste, f0-f3 or t0-t6."
   if (from === to) return "The card is there already."
@@ -142,7 +142,7 @@ export function move(t: Table, from: Pile, to: Pile, count = 1): { table: Table;
   return { table: n, points }
 }
 
-// 押した札の行き先: 1 枚なら台札が先、次に場札の列（空でない列が先）。行き先が無ければ undefined
+// Where a pressed card goes: for 1 card, the foundation first, then a tableau pile (a non-empty pile first). undefined if nowhere
 export function autoTarget(t: Table, from: Pile, count: number): Pile | undefined {
   const cards = taken(t, from, count)
   if (typeof cards === "string") return undefined
@@ -160,7 +160,7 @@ const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const SUITS = ["S", "H", "C", "D"]
 export const cardName = (c: Card): string => `${RANKS[rankOf(c) - 1]}${SUITS[suitOf(c)]}`
 
-// AI に見せる盤の文（裏の札と山札の中身は見せない）
+// The board text shown to the AI (face-down cards and the contents of the stock are not shown)
 export function tableText(t: Table): string {
   const lines = [
     `stock: ${t.stock.length} face-down cards`,

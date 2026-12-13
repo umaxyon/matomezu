@@ -1,4 +1,4 @@
-// ミニゲームパックの定義の関数の組（自分の物を短い名前で書き、頭 @umaxyon/minigames: を付ける）
+// The set of definition functions of the minigame pack (write your own with short names; the prefix @umaxyon/minigames: is added)
 import { pluginKit } from "matomezu"
 import { MINIGAMES_MESSAGES } from "./messages"
 

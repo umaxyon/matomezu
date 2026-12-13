@@ -1,4 +1,4 @@
-// 画面が使う決まり: 並べるホスト・変える設定・戻す設定
+// Rules the screen uses: the hosts to list, the settings to change, the settings to restore
 import { expect, test } from "bun:test"
 import type { Game, Player } from "../../reversi"
 import {
@@ -27,22 +27,22 @@ const peer = (o: Partial<PeerLook>): PeerLook => ({
 })
 
 test.each([
-  ["リバーシがあり許可している", {}, "ok"],
-  ["許可していない", { acceptsPluginMessages: false }, "not-allowed"],
-  ["古い版で分からない", { acceptsPluginMessages: "unknown", enabledPlugins: "unknown" }, "unknown"],
-  ["版付きの並び", { enabledPlugins: [{ id: "@umaxyon/minigames" }] }, "ok"],
-] as const)("%s ホストは並べる（%j → %s）", (_, o, can) => {
+  ["has reversi and allows it", {}, "ok"],
+  ["does not allow it", { acceptsPluginMessages: false }, "not-allowed"],
+  ["unknown because of an old version", { acceptsPluginMessages: "unknown", enabledPlugins: "unknown" }, "unknown"],
+  ["a list with versions", { enabledPlugins: [{ id: "@umaxyon/minigames" }] }, "ok"],
+] as const)("a host that %s is listed (%j → %s)", (_, o, can) => {
   expect(hostRows([peer(o as Partial<PeerLook>)])[0]?.can).toBe(can)
 })
 
 test.each([
-  ["リバーシの無い", { enabledPlugins: ["@matomezu/taskboard"] }],
-  ["つながっていない", { state: "unreachable" }],
-] as const)("%s ホストは並べない", (_, o) => {
+  ["without reversi", { enabledPlugins: ["@matomezu/taskboard"] }],
+  ["not connected", { state: "unreachable" }],
+] as const)("a host %s is not listed", (_, o) => {
   expect(hostRows([peer(o as Partial<PeerLook>)])).toEqual([])
 })
 
-test("相手の利用者と AI を並べ、応答の無い AI は印。片方が相手のホストなら、もう片方はこのホストだけ", () => {
+test("list the other side's user and AI, and mark an AI with no response. If one side is the paired host, the other side is only this host", () => {
   const rows = hostRows([peer({})])
   expect(rows[0]?.players.map(p => [p.name, p.lapsed])).toEqual([
     ["花子", false],
@@ -61,15 +61,15 @@ const aiHere: [Player, Player] = [
 ]
 
 test.each([
-  ["このホストの者どうしは変えない", [{ kind: "user" }, { kind: "user" }], host, undefined],
+  ["no change between players of this host", [{ kind: "user" }, { kind: "user" }], host, undefined],
   [
-    "このホストの利用者なら許可だけ",
+    "only the permission for a user of this host",
     vsHere,
     host,
     { pairedHost: "ph", from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } },
   ],
   [
-    "このホストの AI なら頼みの受け方とラリーも",
+    "for an AI of this host, also how requests are accepted and the rally",
     aiHere,
     host,
     {
@@ -79,7 +79,7 @@ test.each([
     },
   ],
   [
-    "足りていれば変えない",
+    "no change if already enough",
     aiHere,
     { ...host, requests: "as-user", rallyLimit: 50, receiverPayloads: "accepted" },
     undefined,
@@ -88,7 +88,7 @@ test.each([
   expect(neededSettings(players as [Player, Player], [h])).toEqual(want as never)
 })
 
-test("戻すのは、今の値が変えた値のままの項目だけ", () => {
+test("restore only the items whose current value is still the changed value", () => {
   const changed = {
     pairedHost: "ph",
     from: { receiverPayloads: "not-accepted", rallyLimit: 10 },
@@ -100,7 +100,7 @@ test("戻すのは、今の値が変えた値のままの項目だけ", () => {
   expect(settingsToRestore(changed, undefined)).toEqual({})
 })
 
-test("戻していない対局があれば、次の対局はそれを戻した後の設定と比べ、戻す役を引き継ぐ", () => {
+test("if there is a game not restored, the next game compares with the settings after restoring it and takes over the role of restoring", () => {
   const changed = { pairedHost: "ph", from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
   const now = [{ ...host, receiverPayloads: "accepted" }]
   expect(neededSettings(vsHere, now)).toBeUndefined()
@@ -116,7 +116,7 @@ test.each([
   ["peer-cancelled", true],
   ["busy", true],
   [undefined, false],
-] as const)("終わったわけ %s で札を出すか %s", (reason, want) => {
+] as const)("whether to show a card when the ending reason is %s: %s", (reason, want) => {
   expect(endedByOther(reason)).toBe(want)
 })
 
@@ -134,18 +134,18 @@ const g = (o: Partial<Game>): Game =>
   }) as Game
 
 test.each([
-  ["止まった", { status: "stopped" }, false, undefined, true],
-  ["締め切りを過ぎた", { waitUntil: "x" }, true, undefined, true],
-  ["締め切りの前", { waitUntil: "x" }, false, undefined, false],
-  ["相手が終えた", { status: "ended", endReason: "peer-ended" }, false, undefined, true],
-  ["相手が終えたのをもう見た", { status: "ended", endReason: "peer-ended" }, false, "g", false],
-  ["自分で終えた", { status: "ended", endReason: "ended" }, false, undefined, false],
-  ["このホストだけの対局", { status: "stopped", peer: undefined }, false, undefined, false],
-] as const)("%s対局に札が要るか", (_, o, passed, seen, want) => {
+  ["stopped", { status: "stopped" }, false, undefined, true],
+  ["deadline passed", { waitUntil: "x" }, true, undefined, true],
+  ["before the deadline", { waitUntil: "x" }, false, undefined, false],
+  ["ended by the other side", { status: "ended", endReason: "peer-ended" }, false, undefined, true],
+  ["ended by the other side, already seen", { status: "ended", endReason: "peer-ended" }, false, "g", false],
+  ["ended by oneself", { status: "ended", endReason: "ended" }, false, undefined, false],
+  ["a game of this host only", { status: "stopped", peer: undefined }, false, undefined, false],
+] as const)("whether a game needs a card: %s", (_, o, passed, seen, want) => {
   expect(needsCard(g(o as Partial<Game>), passed, seen)).toBe(want)
 })
 
-test("戻し方: 設定が届くまで待ち、同じホストの対局が続けば役を渡し、ほかは変えた値のままの項目を戻す", () => {
+test("how to restore: wait until the settings arrive, hand over the role if a game of the same host continues, otherwise restore the items still at the changed value", () => {
   const changed = { pairedHost: "ph", from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
   const ended = g({ id: "a", status: "ended", changed })
   const hosts = [{ ...host, receiverPayloads: "accepted" }]
