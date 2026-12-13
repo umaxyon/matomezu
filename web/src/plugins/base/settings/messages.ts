@@ -206,8 +206,6 @@ export const SETTINGS_MESSAGES = defineMessages({
   },
   "npm {name}": { en: "npm {name}", ja: "npm の {name}" },
   "npm {name} ({registry})": { en: "npm {name} ({registry})", ja: "npm の {name}（{registry}）" },
-  "This machine": { en: "This machine", ja: "このマシン" },
-  Browser: { en: "Browser", ja: "ブラウザ" },
   "Where it was installed from": { en: "Where it was installed from", ja: "インストール元" },
   "Installed from {origin}": { en: "Installed from {origin}", ja: "{origin} から入れました" },
   "a zip sent from the browser": { en: "a zip sent from the browser", ja: "ブラウザから送った zip" },
