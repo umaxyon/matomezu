@@ -7,7 +7,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point } from "../../../core/geom"
 import type { ItemPage } from "../../../core/placed"
-import { clashesIn, drawnOf, type Path } from "./clashes"
+import { type ClashKind, clashesIn, drawnOf, type Path, pathTangle } from "./clashes"
 
 // 並べ方の点数（どれも少ないほど良い）
 export interface TangleScore {
@@ -29,21 +29,8 @@ const compare = (a: TangleScore, b: TangleScore, keys: readonly Key[]): number =
   return 0
 }
 
-// 向き p→q→r の回り（左回りなら正、右回りなら負、一直線なら 0）
-const turn = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
-
-// 区間 a→b と c→d が、どちらの区間の途中でも交わる（端で触れる・T 字に触れる・重なって走るのは数えない）
-const crossesStrictly = (a: Point, b: Point, c: Point, d: Point) =>
-  turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0
-
-// 2 本の通り道が交わる所の数
-function crossingsOf(a: readonly Point[], b: readonly Point[]): number {
-  let n = 0
-  for (let i = 1; i < a.length; i++)
-    for (let j = 1; j < b.length; j++)
-      if (crossesStrictly(a[i - 1] as Point, a[i] as Point, b[j - 1] as Point, b[j] as Point)) n++
-  return n
-}
+// 点数の clashes に数えるかぶりの種類（縁を走る・両端の形の文字の上を通る・線どうしの交わりは、点数の項目に入れない。交わりは crossings で数える）
+const COUNTED: ReadonlySet<ClashKind> = new Set(["shapes", "crosses-shape", "text-over"])
 
 const lengthOf = (pts: readonly Point[]) =>
   pts.slice(1).reduce((sum, q, i) => sum + Math.hypot(q.x - (pts[i] as Point).x, q.y - (pts[i] as Point).y), 0)
@@ -55,7 +42,7 @@ export function tangleScore(catalog: CoreCatalog, page: ItemPage): TangleScore {
   const paths: readonly Path[] = drawn.paths
   let crossings = 0
   paths.forEach((p, i) => {
-    for (const q of paths.slice(i + 1)) crossings += crossingsOf(p.points, q.points)
+    for (const q of paths.slice(i + 1)) crossings += pathTangle(p.points, q.points).crossings
   })
   // 外枠: 形の四角と、線の通り道と文字の在る所を囲む四角（道筋を測り直さないよう、描いた物から）
   const xs: number[] = []
@@ -69,7 +56,7 @@ export function tangleScore(catalog: CoreCatalog, page: ItemPage): TangleScore {
     ys.push(q.y)
   }
   return {
-    clashes: clashes.filter(c => c.kind !== "same-run").length,
+    clashes: clashes.filter(c => COUNTED.has(c.kind)).length,
     crossings,
     sameRuns: clashes.filter(c => c.kind === "same-run").length,
     bends: paths.reduce((n, p) => n + Math.max(0, p.points.length - 2), 0),

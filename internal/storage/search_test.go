@@ -76,6 +76,33 @@ func TestSyncSearchDropsGoneKindsAndRefs(t *testing.T) {
 	}
 }
 
+// 入れ直しで、置いてある物と同じ文字は残り、題だけ・本文だけ変わった文字は書き直す
+func TestSyncSearchKeepsSameTextsAndWritesChanged(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "data.db"))
+	texts := []SearchText{{Kind: "a", Ref: "1", Title: "kept title", Body: "kept body"}, {Kind: "a", Ref: "2", Title: "old title", Body: "same body"}}
+	for range 2 {
+		if err := s.SyncSearch([]string{"a"}, texts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := refs(search(t, s, "kept")); !slices.Equal(got, []string{"a/1"}) {
+		t.Fatalf("the same text = %v", got)
+	}
+	texts[1].Title = "new title"
+	if err := s.SyncSearch([]string{"a"}, texts); err != nil {
+		t.Fatal(err)
+	}
+	if got := refs(search(t, s, "new title")); !slices.Equal(got, []string{"a/2"}) {
+		t.Fatalf("the changed title = %v", got)
+	}
+	if r := search(t, s, "old title"); r.Total != 0 {
+		t.Fatalf("the title before = %+v", r)
+	}
+	if got := refs(search(t, s, "kept")); !slices.Equal(got, []string{"a/1"}) {
+		t.Fatalf("the text kept = %v", got)
+	}
+}
+
 // 1〜2 字の言葉は LIKE で横断検索の当たり、3 字以上と混ぜても 1 回で探せる
 func TestShortTermsAreFoundWithLike(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "data.db"))

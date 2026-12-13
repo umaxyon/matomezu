@@ -1,11 +1,13 @@
 // 箱を数百と線を置いたときの速さ。合否は付けず、数値を端末の表と e2e/.perf/<日時>.json に出す。
-// - 描き方: 箱 100・200・300 と線のブックを置き（JSON を PUT）、開くまで・パン（ホイール）・箱のドラッグ・〇から線を引く・左右に同じブックを開いてのパンを測る。
-//   ツリー（節 100・200・300）とディレクトリ構成図（中身 100・200・300）も、開くまで・パン・左右でのパンを測る
-// - アクション: AI の入口から item-place と line-connect を 300 まで重ね、1 回の perform の時間を 100 ずつに分けて測る
+// - 描き方: 箱 100・200・250 と線のブックを置き（JSON を PUT）、開くまで・パン（ホイール）・箱のドラッグ・〇から線を引く・左右に同じブックを開いてのパンを測る。
+//   ツリー（節 100・200・250）とディレクトリ構成図（中身 100・200・250）も、開くまで・パン・左右でのパンを測る
+// - アクション: AI の入口から item-place と line-connect を 250 まで重ね、1 回の perform の時間を COUNTS の区切りごとに分けて測る
 // - 書庫から開く: 参加者の AI（用意の口が置く 1 人）と、その担当のチケット 0・200・400 枚、書庫ホームにブック 20 冊を置き、コントロールセンターの書庫でブックを 2 回押して開くまでの
 //   操作の応答（INP が見る、押してから次の絵が出るまで）と長い処理を測る（書庫の行ごとに出す作業机の計算が、担当のチケットの数で重くならないか）
 // - 書庫の大きさ: 箱 100 のページを持つブックを 0・100・200 冊と増やし、それぞれで小さなブックを開くまでと、/api/data の大きさと、開いたあとの JS ヒープ（ガベージコレクションの後）と、
 //   書庫の画面でフォルダを作って行が出るまで（書庫の操作は、窓が中身を持たない物が在れば常駐の答えを待って出る）を測る
+// - サイドパネル: 書庫ホームにブック 20 冊を置いた書庫の画面で、横断検索の左サイドパネルを開け閉めし、コマの間隔と長い処理と、並べ直しの時間（Chrome の LayoutDuration）を測る
+//   （開け閉めの動きの間に、隣の画面を何度も並べ直していないか）
 // - マークダウン: 原文 1000・3000・5000 行のページを左右に並べて開き直すまで・ソースのペインの末尾と先頭に書く・ソースのペインをホイールでスクロールする（描いた文書が付いて行く）のを測る
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -22,7 +24,7 @@ test.use({ books: [] })
 
 test.describe.configure({ mode: "serial" })
 
-const COUNTS = [100, 200, 300]
+const COUNTS = [100, 200, 250] // いちばん大きい数は、箱と線でページのアイテムの上限（500）に入る数
 const PAN_STEPS = 60 // ホイールを回す回数（行きと帰りで半分ずつ）
 const DRAG_STEPS = 60 // ドラッグでポインタを動かす回数（行きと帰りで半分ずつ）
 
@@ -58,9 +60,10 @@ const results: {
   drawing: Record<string, unknown>[]
   actions: Record<string, unknown>[]
   library: Record<string, unknown>[]
+  sidePanel: Record<string, unknown>[]
   size: Record<string, unknown>[]
   markdown: Record<string, unknown>[]
-} = { drawing: [], actions: [], library: [], size: [], markdown: [] }
+} = { drawing: [], actions: [], library: [], sidePanel: [], size: [], markdown: [] }
 
 // 開いて、図の要素が want 個そろうまでの時間（ページを開き始めてから）
 async function open(page: Page, url: string, want: number) {
@@ -193,7 +196,7 @@ for (const o of OTHERS)
     })
   }
 
-test("アクション: AI の入口から箱と線を 300 まで足す", async ({ page, request }) => {
+test("アクション: AI の入口から箱と線を 250 まで足す", async ({ page, request }) => {
   const headers = await joinedAiAuth()
   await openFirstBook(page)
   const perform = async (body: Record<string, unknown>) => {
@@ -242,8 +245,8 @@ test("アクション: AI の入口から箱と線を 300 まで足す", async (
     })
     connects.push(done.ms)
   }
-  for (const upTo of COUNTS) {
-    const from = upTo - 100
+  for (const [i, upTo] of COUNTS.entries()) {
+    const from = COUNTS[i - 1] ?? 0
     results.actions.push({
       range: `${from + 1}-${upTo}`,
       itemPlace: summary(places.slice(from, upTo)),
@@ -305,6 +308,46 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
     const opened = measured(await stopRecording(page, since))
     await page.close()
     results.library.push({ tickets, books: LIBRARY_BOOKS, open: opened })
+  }
+})
+
+const SIDE_PANEL_TIMES = 3 // 横断検索を開け閉めする回数
+
+test("サイドパネル: 書庫の画面で横断検索の左サイドパネルを開け閉めする", async ({ page, request }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  for (let i = 0; i < LIBRARY_BOOKS; i++) {
+    const id = `perf-side-${i}`
+    const put = await request.put(`/api/books-for-test/${id}`, {
+      data: { book: namedGridBook(id, `横の本 ${i + 1}`, `${id}-p`, 10), base: 0 },
+    })
+    expect(put.ok()).toBe(true)
+  }
+  await installProbe(page)
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  await expect(
+    page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "横の本 1", exact: true }),
+  ).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(500)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Performance.enable")
+  const layoutSeconds = async () =>
+    (await cdp.send("Performance.getMetrics")).metrics.find(m => m.name === "LayoutDuration")?.value ?? 0
+  const side = page.getByRole("complementary", { name: "左サイドパネル" })
+  const toggle = async (open: boolean) => {
+    const before = await layoutSeconds()
+    const since = await startRecording(page)
+    if (open) await page.getByRole("button", { name: "横断検索" }).first().click()
+    else await side.getByRole("button", { name: "左サイドパネルを閉じる" }).click()
+    await expect(side).toHaveCount(open ? 1 : 0)
+    await page.waitForTimeout(600) // 動きが終わるまで
+    const m = measured(await stopRecording(page, since))
+    return { ...m, layoutMs: Math.round(((await layoutSeconds()) - before) * 1000) }
+  }
+  for (let i = 0; i < SIDE_PANEL_TIMES; i++) {
+    results.sidePanel.push({ move: "開く", ...(await toggle(true)) })
+    results.sidePanel.push({ move: "閉じる", ...(await toggle(false)) })
   }
 })
 
@@ -486,6 +529,21 @@ test.afterAll(({ browserName }) => {
           "長い処理 回/ms": `${r.open.longTasks.count}/${r.open.longTasks.total}`,
           コミット: r.open.commits,
           描き直したコンポーネント: r.open.renders,
+        }
+      }),
+    )
+  }
+  if (results.sidePanel.length > 0) {
+    console.log(`\n横断検索の左サイドパネル（書庫の画面。書庫ホームのブック ${LIBRARY_BOOKS} 冊）`)
+    console.table(
+      results.sidePanel.map(d => {
+        const r = d as M & { move: string; layoutMs: number }
+        return {
+          動き: r.move,
+          "コマ ms avg/p50/p95/max": f(r.frame),
+          "長い処理 回/ms": `${r.longTasks.count}/${r.longTasks.total}`,
+          "並べ直し ms": r.layoutMs,
+          "操作の応答 ms": r.interactions.join(" / "),
         }
       }),
     )

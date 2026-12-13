@@ -6,7 +6,6 @@ import type { CoreCatalog, Declined } from "../../../plugin-api"
 import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
 import {
   type Block,
-  type BlockLines,
   BlockSchema,
   CANNOT_PLACE,
   mergedProps,
@@ -14,7 +13,7 @@ import {
   replaceAnywhere,
   settleChildren,
 } from "../../base"
-import { BOX, type BoxShape, NEST_BOX } from "./box"
+import { BOX, type BoxShape, linesSettled, NEST_BOX } from "./box"
 import { fitBlocks } from "./grow"
 import { kit } from "./kit"
 
@@ -69,11 +68,6 @@ export function writingDraft(
 // 足すときと変えるときに渡すブロックの項目（id は振る）
 const { id: _id, ...BLOCK_FIELDS } = BlockSchema.shape
 const BlockNewSchema = z.strictObject(BLOCK_FIELDS)
-// ブロックの項目 b の lines を 1 つの形にする: 折り返すなら lines を持たない
-function linesSettled<T extends { lines?: BlockLines | undefined }>(b: T): Omit<T, "lines"> {
-  const { lines, ...rest } = b
-  return lines === "single" ? { ...rest, lines } : rest
-}
 
 const BlockPatchSchema = z.strictObject({
   text: BLOCK_FIELDS.text.optional(),
@@ -85,7 +79,7 @@ const BlockPatchSchema = z.strictObject({
 export const BLOCK_ADD = kit.defineAction({
   id: "block-add",
   attach: ON_BOXES,
-  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there, or is cut with … when lines is "single"; a single-line block shows its newlines as spaces and keeps them), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, perform ${"@matomezu/paper:item-place"} and then this in one call, filling box with what item-place returned.`,
+  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there, or is cut with … when lines is "single"; a single-line block shows its newlines as spaces and keeps them), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, give them as blocks in content of ${"@matomezu/paper:item-place"}.`,
   title: "Add block",
   target: "page",
   args: z.strictObject({

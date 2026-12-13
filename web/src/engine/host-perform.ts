@@ -48,6 +48,8 @@ import {
   hostAllRecordAnnotations,
   hostAnnotations,
   hostBookAnnotations,
+  hostHasAsset,
+  hostHasPage,
   hostRecordAnnotations,
   hostSource,
   withKeys,
@@ -228,6 +230,8 @@ export function perform(of: Assembled, input: Input): Output {
   const allRecordAnnotations = hostAllRecordAnnotations()
   const bookAnnotations = hostBookAnnotations()
   const allBookAnnotations = hostAllBookAnnotations()
+  const hasAsset = hostHasAsset()
+  const hasPage = hostHasPage()
   const world = {
     ...tables,
     settings,
@@ -240,6 +244,8 @@ export function perform(of: Assembled, input: Input): Output {
     ...(allRecordAnnotations ? { allRecordAnnotations } : {}),
     ...(bookAnnotations ? { bookAnnotations } : {}),
     ...(allBookAnnotations ? { allBookAnnotations } : {}),
+    ...(hasAsset ? { hasAsset } : {}),
+    ...(hasPage ? { hasPage } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
@@ -593,8 +599,8 @@ function brokenWordsNotice(catalog: CoreCatalog, pages: ReturnType<typeof change
   return lines ? `Some text now wraps in the middle of a word (as read_page answers brokenWords): ${lines}.` : null
 }
 
-// 重なりの組（物とその中の所、かぶる物とその中の所）
-const overlapKey = (o: AiOverlap): string => JSON.stringify([o.id, o.part ?? "", o.over, o.overPart ?? ""])
+// 重なりの組（種類、物とその中の所、かぶる物とその中の所）
+const overlapKey = (o: AiOverlap): string => JSON.stringify([o.kind, o.id, o.part ?? "", o.over, o.overPart ?? ""])
 
 // 変えたページで、新しく重なった物（前には無かった組。read_page の overlaps と同じ形）
 function overlapsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {

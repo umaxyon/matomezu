@@ -18,11 +18,12 @@ import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
+import type { Workdesk } from "../participant/workdesks"
 import { inTextAssist } from "../text/text-target"
 import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
-import { shownRowsIn } from "./shown-row-defs"
+import { type ShownRows, shownRowsIn } from "./shown-row-defs"
 import { type LibraryShown, libraryShownFrom, NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_CHOOSING } from "./state"
 import { realOf, workdesksIn } from "./workdesk-rows"
@@ -107,20 +108,27 @@ export function useLibraryShown(): LibraryShown {
   const catalog = useCatalog().core
   const naming = useReadNaming()
   const visitor = isVisitor(useActor())
-  const kept = useRef<LibraryShown>(NOTHING_SHOWN)
   return useMatomezuState(s => {
-    const desks = workdesksIn(catalog, s)
-    const records = shownRowsIn(catalog, s, naming())
+    const desks = keptDesks(workdesksIn(catalog, s))
+    const records = keptRows(shownRowsIn(catalog, s, naming()))
     // 同じ作業机と映す行と機能台帳なら、libraryShownFrom は同じ値を返す
-    kept.current = libraryShownFrom(
-      catalog,
-      sameData(kept.current.desks, desks) ? kept.current.desks : desks,
-      sameData([...kept.current.rows], [...records]) ? kept.current.rows : records,
-      visitor,
-    )
-    return kept.current
+    return libraryShownFrom(catalog, desks, records, visitor)
   })
 }
+
+// 作り直したが中身の同じ作業机・映す行を、前に返した物にそろえる（workdesksIn・shownRowsIn は、レコードが変わるたびに作り直す）。
+// 書庫の行ごとに useLibraryShown を読むので、作り直した物 1 つにつき 1 度だけ比べる
+function keptOf<T>(same: (a: T, b: T) => boolean): (made: T) => T {
+  let last: { made: T; kept: T } | null = null
+  return made => {
+    if (last?.made === made) return last.kept
+    const kept = last && same(last.kept, made) ? last.kept : made
+    last = { made, kept }
+    return kept
+  }
+}
+const keptDesks = keptOf<readonly Workdesk[]>(sameData)
+const keptRows = keptOf<ShownRows>((a, b) => sameData([...a], [...b]))
 
 // 行 id が伝言などを付けるブックかブックの外のバインダの、実の id を引く関数（作業机の下の行は実の物の id。付けられない行は undefined）。
 // 書庫の行は、これが答えた id を名指すアンカーを付ける（鳥ツールで押すと、伝言はその本に付く）

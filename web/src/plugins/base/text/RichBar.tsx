@@ -42,11 +42,32 @@ export function RichBar({
     if (key !== fieldKey) setFieldKey(key)
   })
   // 帯はその入力Form の補助と名乗る（押して焦点が移っても、入力Form を離れたと扱わない）
+  const [isVisible, setIsVisible] = useState(true)
   const bar = useRef<HTMLDivElement>(null)
+
   useLayoutEffect(() => {
-    const el = bar.current
-    return el && fieldKey !== null ? bindAssistArea(el, fieldKey) : undefined
-  }, [fieldKey])
+    const targetEl = target.current?.element
+    if (!targetEl) return
+
+    const io = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          setIsVisible(entry.isIntersecting)
+        }
+      },
+      {
+        threshold: 0,
+      },
+    )
+
+    io.observe(targetEl)
+
+    const unbind = bar.current && fieldKey ? bindAssistArea(bar.current, fieldKey) : undefined
+    return () => {
+      io.disconnect()
+      unbind?.()
+    }
+  }, [target.current?.element, fieldKey])
   // 押しても焦点を移さない
   const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
     e.preventDefault()
@@ -64,7 +85,9 @@ export function RichBar({
       onMouseDown={keep}
     >
       <Slot name={RICH_BAR} props={{ decorate: d => target.current?.decorate(d) }} />
-      {fieldKey === null ? null : <TextAssistButtons fieldKey={fieldKey} lead={<span className={styles.gap} />} />}
+      {fieldKey === null || !isVisible ? null : (
+        <TextAssistButtons fieldKey={fieldKey} lead={<span className={styles.gap} />} />
+      )}
     </BarPlate>
   )
 }

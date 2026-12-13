@@ -188,13 +188,15 @@ export function floorsOf(catalog: CoreCatalog, page: ItemPage): Floors {
 
 // 項目を変えたあとの形 shape の整え（before は変える前の形）: 定義の settle を書いた形はそれに通す。書いていない形は、データに持つ w・h を
 // sizeOf の大きさに写す（大きさが項目から決まる形が、変えた項目に合う大きさになる。キャプションで行が増えたシェイプの高さなど）。形でないアイテムはそのまま。
-// 前もあともピクトを持つ形は、ピクトの左右の所を保つ（寄せや字の幅が変わっても、ピクトとつないだ線は動かず、枠がずれる）
-export function settledShape(catalog: CoreCatalog, shape: PlacedShape, before: PlacedShape): PlacedShape {
+// 前もあともピクトを持つ形は、ピクトの左右の所を保つ（寄せや字の幅が変わっても、ピクトとつないだ線は動かず、枠がずれる）。
+// before が無ければ、置く前の形の整え（前の形に合わせる所は無い）
+export function settledShape(catalog: CoreCatalog, shape: PlacedShape, before?: PlacedShape): PlacedShape {
   const def = shapeDefOf(catalog, shape.item)
   if (def === NO_SHAPE_DEF) return shape
   const next = def.settle
-    ? (def.settle(shape as ShapeData, before as ShapeData) as PlacedShape)
+    ? (def.settle(shape as ShapeData, before as ShapeData | undefined) as PlacedShape)
     : sizeCopied(def, shape)
+  if (!before) return next
   const was = shapeFigureOf(catalog, before)
   const now = shapeFigureOf(catalog, next)
   if (was === NO_FIGURE || now === NO_FIGURE || was.rect.x === now.rect.x) return next

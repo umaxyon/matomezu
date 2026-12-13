@@ -61,10 +61,10 @@ test("置いたチャートはデータセットを指さず、見た目は表�
 
 test("props.dataset で指したデータセットは、描くのに読むページ（drawsFrom）になる", () => {
   const store = ready()
-  expect(place(store, { dataset: "d1" }).ok).toBe(true)
+  expect(place(store, { dataset: "b2-p1" }).ok).toBe(true)
   const data = at(store, "n1") as { props: { dataset: string } }
-  expect(data.props.dataset).toBe("d1")
-  expect(CHART.drawsFrom?.(data as never)).toEqual(["d1"])
+  expect(data.props.dataset).toBe("b2-p1")
+  expect(CHART.drawsFrom?.(data as never)).toEqual(["b2-p1"])
 })
 
 test("描く表は、指すデータセットのページの表。指していない・無い・データセットでない・列が無いなら表は無い", () => {

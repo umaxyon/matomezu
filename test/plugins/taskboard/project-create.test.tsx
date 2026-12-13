@@ -1,10 +1,11 @@
 // プロジェクトを作る所: プロジェクトの一覧の帯の［＋］と、プロジェクトが無いときの［＋ プロジェクトを作る］（一覧とタスクボード）で、プロジェクトを作るダイアログを開く。
-// ダイアログは名前とチケットプレフィクス（既定は T-）で project-add を行い、作ったプロジェクトをタスクボードに出す。
+// ダイアログは名前とチケットプレフィクス（初めはほかのプロジェクトと重ならない A-・B-… の最初の物）で project-add を行い、作ったプロジェクトをタスクボードに出す。
 // 参加を受け入れたときのダイアログの所は、作成・用語集・管理者・完了のウェルカムステッパー
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { freePrefix } from "../../../web/src/plugins/taskboard/project/project"
 import { PROJECT_CREATE_DIALOG } from "../../../web/src/plugins/taskboard/project-create"
 import { FirstProjectWelcome } from "../../../web/src/plugins/taskboard/project-create/FirstProjectWelcome"
 import { FIRST_PROJECT_WELCOME } from "../../../web/src/plugins/taskboard/project-create/ui"
@@ -24,19 +25,43 @@ test("最初のプロジェクトを作る所は、既定の UI マッピング�
   expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
 })
 
-test("ダイアログは名前が空の間は作れず、名前とプレフィクス T- で作って閉じる", async () => {
+test("ダイアログは名前が空の間は作れず、名前とプレフィクス A- で作って閉じる", async () => {
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
   const dialog = screen.getByRole("dialog", { name: "プロジェクトを作る" })
   const make = within(dialog).getByRole("button", { name: "作る" }) as HTMLButtonElement
   expect(make.disabled).toBe(true)
-  expect(within(dialog).getByText("番号は T-0001 から")).toBeTruthy()
+  expect(within(dialog).getByText("番号は A-0001 から")).toBeTruthy()
   fireEvent.change(within(dialog).getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
   expect(make.disabled).toBe(false)
   fireEvent.click(make)
   await act(async () => {})
-  expect(projects(store).map(p => [p.name, p.prefix])).toEqual([["はじめ", "T-"]])
+  expect(projects(store).map(p => [p.name, p.prefix])).toEqual([["はじめ", "A-"]])
   expect(screen.queryByRole("dialog", { name: "プロジェクトを作る" })).toBeNull()
+})
+
+test("プレフィクスの初めの値は、A-・B-… のうち、ほかのプロジェクトのチケットプレフィクスにもストーリープレフィクスにも無い最初の物（大文字小文字を分けない）。Z- まで埋まれば AA-", () => {
+  const p = (prefix: string, storyPrefix = "S") => ({ prefix, storyPrefix })
+  expect(freePrefix([])).toBe("A-")
+  expect(freePrefix([p("a-"), p("T-")])).toBe("B-")
+  expect(freePrefix([p("A"), p("B-")])).toBe("A-")
+  const all = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(l => p(`${l}-`))
+  expect(freePrefix(all)).toBe("AA-")
+  expect(freePrefix([...all, p("aa-")])).toBe("AB-")
+})
+
+test("ダイアログは、A- が使われていれば B- を入れておき、開いただけでは重なりを言わない。AI が省いて作っても空いた物になる", async () => {
+  const store = renderScreen()
+  act(() => {
+    store.actions.perform("@matomezu/taskboard:project-add", { name: "P", prefix: "A-" })
+    store.actions.perform("@matomezu/taskboard:project-add", { name: "Q", prefix: "T-" })
+  })
+  act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  const dialog = screen.getByRole("dialog", { name: "プロジェクトを作る" })
+  expect(within(dialog).getByText("番号は B-0001 から")).toBeTruthy()
+  expect(within(dialog).queryByText("ほかのプロジェクトで使っています")).toBeNull()
+  const made = store.actions.perform("@matomezu/taskboard:project-add", { name: "R" })
+  expect(made.ok && (made.result as { prefix: string }).prefix).toBe("B-")
 })
 
 test("プロジェクトが無い間は、一覧とタスクボードに［＋ プロジェクトを作る］を出し、帯の［＋］はいつも出す", () => {

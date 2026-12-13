@@ -1,4 +1,5 @@
-// 折れ線が形の四角の中を通るかの判定（純粋な関数）。つなぐものの道筋の計算（形を避ける）と、AI に見せる重なり（形を横切る）が同じ上限で見る
+// 折れ線が形の四角の中を通るか・形の縁に沿って走るか・折れ線どうしが交わるかの判定（純粋な関数）。
+// つなぐものの道筋の計算（形を避ける）と、AI に見せる重なり（形を横切る・縁を走る・線どうしが交わる）と、並べ方の点数が同じ上限で見る
 import type { Point, Rect } from "../../../core/geom"
 import type { PortArea } from "./placed"
 
@@ -45,10 +46,92 @@ export function segmentPasses(p: Point, q: Point, r: Rect): boolean {
 }
 
 // 点の並びのどこかの区間が、矩形の内側を通るか（segmentPasses）
-export const passes = (pts: readonly Point[], r: Rect): boolean =>
-  pts.slice(1).some((q, i) => segmentPasses(pts[i] as Point, q, r))
+export function passes(pts: readonly Point[], r: Rect): boolean {
+  for (let i = 1; i < pts.length; i++) if (segmentPasses(pts[i - 1] as Point, pts[i] as Point, r)) return true
+  return false
+}
 
 // 形 ids と、その先祖の id（つながる範囲の ancestors）。つなぐものは、両端の形とその先祖（端の形を中に持つ形。線はその枠を越えて出る）を避けない
 export function endOwners(ids: readonly string[], areas: ReadonlyMap<string, PortArea>): Set<string> {
   return new Set(ids.flatMap(id => [id, ...(areas.get(id)?.ancestors ?? [])]))
+}
+
+// 線が形の縁から EDGE_NEAR 以内を、EDGE_RUN 以上続けて走れば、縁を走るとみなす（縁に沿う線は枠と見分けられない）
+const EDGE_NEAR = 6
+const EDGE_RUN = 24
+
+// 区間 p→q が、縦か横の線 a→b（縁）から EDGE_NEAR 以内を並んで走る長さ（平行でない区間は 0）
+function runBeside(p: Point, q: Point, a: Point, b: Point): number {
+  const horizontal = a.y === b.y
+  if (horizontal ? p.y !== q.y : p.x !== q.x) return 0
+  const off = horizontal ? Math.abs(p.y - a.y) : Math.abs(p.x - a.x)
+  if (off > EDGE_NEAR) return 0
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y)
+  const hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y)
+  const s = horizontal ? Math.min(p.x, q.x) : Math.min(p.y, q.y)
+  const t = horizontal ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
+  return Math.max(0, Math.min(hi, t) - Math.max(lo, s))
+}
+
+// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線を引くたびにページの全部の形と比べるので、縁ごとに測る前に外枠で外す）
+function farFrom(pts: readonly Point[], r: Rect): boolean {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x
+    if (p.x > x1) x1 = p.x
+    if (p.y < y0) y0 = p.y
+    if (p.y > y1) y1 = p.y
+  }
+  return r.x - EDGE_NEAR > x1 || r.x + r.w + EDGE_NEAR < x0 || r.y - EDGE_NEAR > y1 || r.y + r.h + EDGE_NEAR < y0
+}
+
+// 点の並び pts が、矩形 r の 1 つの縁に沿って走る長さの最大（縦と横の区間だけ見る。斜めの区間は縁に沿って長くは走らない）
+function edgeRunOf(pts: readonly Point[], r: Rect): number {
+  if (farFrom(pts, r)) return 0
+  const tl = { x: r.x, y: r.y }
+  const tr = { x: r.x + r.w, y: r.y }
+  const br = { x: r.x + r.w, y: r.y + r.h }
+  const bl = { x: r.x, y: r.y + r.h }
+  let best = 0
+  for (const [a, b] of [
+    [tl, tr],
+    [tr, br],
+    [bl, br],
+    [tl, bl],
+  ] as const) {
+    let run = 0
+    for (let i = 1; i < pts.length; i++) run += runBeside(pts[i - 1] as Point, pts[i] as Point, a, b)
+    best = Math.max(best, run)
+  }
+  return best
+}
+
+// 点の並び pts が、矩形 r の縁を走るか（r の中を通るときは横切りなので、呼ぶ側で先に passes を見る）
+export const runsAlongEdge = (pts: readonly Point[], r: Rect): boolean => edgeRunOf(pts, r) >= EDGE_RUN
+
+// 向き p→q→r の回り（左回りなら正、右回りなら負、一直線なら 0）
+const turn = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x))
+
+// 区間 a→b と c→d が、どちらの区間の途中でも交わるか（端で触れる・T 字に触れる・重なって走るのは数えない）
+export const segmentsCross = (a: Point, b: Point, c: Point, d: Point): boolean =>
+  turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0
+
+// 2 本の点の並びが交わる所（区間の組ごとに、交わる点）
+export function crossPointsOf(a: readonly Point[], b: readonly Point[]): Point[] {
+  const out: Point[] = []
+  for (let i = 1; i < a.length; i++)
+    for (let j = 1; j < b.length; j++) {
+      const p = a[i - 1] as Point
+      const q = a[i] as Point
+      const s = b[j - 1] as Point
+      const t = b[j] as Point
+      if (!segmentsCross(p, q, s, t)) continue
+      const den = (q.x - p.x) * (t.y - s.y) - (q.y - p.y) * (t.x - s.x)
+      const k = ((s.x - p.x) * (t.y - s.y) - (s.y - p.y) * (t.x - s.x)) / den
+      out.push({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k })
+    }
+  return out
 }
