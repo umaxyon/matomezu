@@ -49,6 +49,19 @@ export const prefixOverlaps = (
   storyTaken: others.some(o => prefixKey(o.prefix) === prefixKey(story)),
 })
 
+// 新しいプロジェクトのチケットプレフィクスの初めの値: A-・B-…・Z-、AA-・AB-…・ZZZ- の順で、ほかのプロジェクト others と重ならない（prefixOverlaps の ticketTaken でない）最初の物。
+// 全部が重なれば空（打ってもらう）
+export function freePrefix(others: readonly { prefix: string; storyPrefix: string }[]): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  let heads = [""]
+  for (let length = 1; length <= 3; length++) {
+    heads = heads.flatMap(h => [...letters].map(l => h + l))
+    const free = heads.find(h => !prefixOverlaps(`${h}-`, "", others).ticketTaken)
+    if (free !== undefined) return `${free}-`
+  }
+  return ""
+}
+
 // プロジェクト p の、自分どうしかほかのプロジェクト others と重なるプレフィクスのフィールドの名前（prefixOverlaps の決まり。重ならなければ空）
 function prefixConflicts(
   p: { prefix: string; storyPrefix: string },

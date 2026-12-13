@@ -70,7 +70,7 @@ test("プロジェクトを作ると、テンプレのレーン（未着手・�
   const { user, projects } = ready()
   expect(user("project-add", { name: "P" }).ok).toBe(true)
   const [p] = projects()
-  expect(p?.prefix).toBe("T-")
+  expect(p?.prefix).toBe("A-")
   expect(p?.lanes.map(l => l.name ?? l.kind)).toEqual(["未着手", "作業中", "完了", "unsorted"])
   expect(p?.tags.map(t => t.name)).toEqual(["タスク", "バグ"])
 })
@@ -333,7 +333,7 @@ test("ticket-add は、レーン・タグ・担当を名前でも指せ、担当
         result: { workroom: string }
       }
     ).result.workroom
-  const made = user("project-add", { name: "P" }) as Done & {
+  const made = user("project-add", { name: "P", prefix: "T-" }) as Done & {
     result: {
       project: string
       prefix: string

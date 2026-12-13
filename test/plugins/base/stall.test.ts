@@ -58,7 +58,7 @@ function board() {
       result: { workroom: string }
     }
   ).result.workroom
-  user("project-add", { name: "P" })
+  user("project-add", { name: "P", prefix: "T-" })
   const project = (Object.values(w.records[A("project")] ?? {})[0] as Project).id
   const ticket = (args: Record<string, unknown> = {}) =>
     (user("ticket-add", { project, name: "鳥", lane: "unsorted", ...args }) as Done & { result: { ticket: string } })
