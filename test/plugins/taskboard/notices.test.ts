@@ -166,7 +166,7 @@ test("今の作業がこのチケットだったワークルームを担当か�
   const b = board()
   const r = b.room("r")
   const t = b.ticket({ lane: "Doing", assignees: [r] })
-  const done = b.act(USER, "ticket-update", { assigneeRemove: r }, { record: t })
+  const done = b.act(USER, "ticket-update", { assigneesRemove: [r] }, { record: t })
   const texts = (done.hostMessages ?? []).filter(m => m.workroom === r).map(m => m.text)
   expect(texts).toHaveLength(1)
   expect(texts[0]).not.toContain("taken off the assignees")
