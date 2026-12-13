@@ -72,6 +72,8 @@ export interface World extends Library {
   bookAnnotations?: BookAnnotationsOf
   // アノテーションの有るブック・ブックの外のバインダの全部の読み口（id → 並び。無ければ、どれにも無い）。ワークルームが消えた書き込みでだけ引く
   allBookAnnotations?: () => Annotations
+  // ページが書庫のどこか（ゴミ箱・読めない物のフォルダの中も）に在るかの読み口（無ければ pages で見る。常駐の pages は、アクションが要るブックの分だけ）
+  hasPage?: (id: string) => boolean
   // アセットがこのホストに在るかの読み口（無ければ見ない。アセットを持つのは常駐だけで、画面は見ない）
   hasAsset?: (id: string) => boolean
 }

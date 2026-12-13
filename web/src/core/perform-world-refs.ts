@@ -20,7 +20,7 @@ const UNANSWERED = (where: string) =>
   `${where} cannot be written: its plugin could not tell what it would point at (its drawsFrom, refers or assetsOf threw)`
 
 // 行った結果 done で新しく入った参照（前の答えに無かった物）の先が無ければ、その断りの文（無ければ undefined）。前から在る切れた参照は断らない。
-// ページは書庫のどこか（ゴミ箱・読めない物のフォルダの中も）に在れば在るとし、同じ書き込みで足した物も在る・消した物は無いとする。
+// ページは書庫のどこか（ゴミ箱・読めない物のフォルダの中も。常駐では world.hasPage で引く）に在れば在るとし、同じ書き込みで足した物も在る・消した物は無いとする。
 // レコードは、読み口も種類の表も無い（画面が持たない）種類なら見ない（常駐が見る）。アセットは、在るかの読み口（world.hasAsset）があるときだけ見る。
 // 書き込みのあとの物で定義の関数が投げたら（答えられなければ）断る。前の物でも投げていたなら、前から壊れていた物として通す。
 // 定義が機能台帳に無い物（外したプラグインの付箋など）は数えない（ほかの物の書き込みを止めない）。消す書き込みは見ない
@@ -58,7 +58,8 @@ function answered<T>(f: () => readonly T[]): Answer<T> {
 
 function gonePagesIn(catalog: CoreCatalog, world: World, done: Done): string | undefined {
   const pages = done.changes?.pages ?? {}
-  const pageIn = (id: string) => (id in pages ? pages[id] !== REMOVED : id in world.pages)
+  const pageIn = (id: string) =>
+    id in pages ? pages[id] !== REMOVED : id in world.pages || world.hasPage?.(id) === true
   for (const [id, row] of Object.entries(pages)) {
     if (row === REMOVED || !isHeld(row)) continue
     const fresh = freshIn(drawnOn(catalog, pageBefore(world, id)), drawnOn(catalog, row as Page), same)
