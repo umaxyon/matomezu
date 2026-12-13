@@ -13,6 +13,7 @@ func TestAIReadsRecords(t *testing.T) {
 	s := newServer(t, nil)
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	const project, ticket = "@matomezu/taskboard:project", "@matomezu/taskboard:ticket"
+	projectOf(t, s.URL)
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind="+project, "", ai)
 	got = fullIDs(hubOf(s), got)
 	var list struct {
@@ -78,6 +79,7 @@ func TestAIListLeavesOutCompletedTickets(t *testing.T) {
 	s := newServer(t, nil)
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	const project, ticket = "@matomezu/taskboard:project", "@matomezu/taskboard:ticket"
+	projectOf(t, s.URL)
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind="+project, "", ai)
 	got = fullIDs(hubOf(s), got)
 	var list struct{ Records []struct{ ID string } }

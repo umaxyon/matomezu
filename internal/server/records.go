@@ -258,34 +258,6 @@ func (h *Hub) recordsOfRole(role string) []json.RawMessage {
 	return out
 }
 
-// runOnceActions は、初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）のうち、まだ行っていない物を利用者として行い、行えたら記録する
-// （利用者があとで消しても作り直さない。行えなければ記録せず、次の起動でまた行う。失敗は起動を止めず、ログに書く）
-func (h *Hub) runOnceActions() {
-	ids, err := h.engine.RunOnceActions()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "engine: could not list the actions to run once:", err)
-		return
-	}
-	done, err := h.store.RanOnce()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "could not read which actions ran once:", err)
-		return
-	}
-	for _, id := range ids {
-		if done[id] {
-			continue
-		}
-		out, err := h.Perform(performOne(id, json.RawMessage("{}"), nil))
-		if err != nil || !out.OK {
-			fmt.Fprintln(os.Stderr, "the action", id, "could not run at the first start:", err, out.Reason, out.Detail)
-			continue
-		}
-		if err := h.store.MarkRanOnce(id); err != nil {
-			fmt.Fprintln(os.Stderr, "could not record that", id, "ran:", err)
-		}
-	}
-}
-
 // syncKinds は、今のプラグインのレコードの種類と索引キーの宣言を置き場所に伝え、全部のレコードの索引キーの値を入れ直す
 // （起動したときと、プラグインが変わったとき。索引キーを返す関数はプラグインの物なので、宣言が同じでも値は変わりうる）
 func (h *Hub) syncKinds() error {

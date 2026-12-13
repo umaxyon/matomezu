@@ -1,0 +1,43 @@
+/* プロジェクトの一覧の題の行の［＋］（隣のインポートのアイコンと同じ大きさ） */
+.band {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text-muted);
+  cursor: pointer;
+}
+.band:hover {
+  background: var(--skin-hover, color-mix(in srgb, currentColor 12%, transparent));
+  color: var(--skin-text);
+}
+
+/* 参加を受け入れたときのダイアログに足す欄 */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-muted);
+  text-align: left;
+}
+.welcomeTitle {
+  margin: 0;
+  font-weight: bold;
+}
+.welcomeText {
+  margin: 0;
+}
+.welcomeButtons {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -57,6 +57,23 @@ func bulkHub(t *testing.T, more ...string) (*Hub, *refusing, *client) {
 	return hub, r, c
 }
 
+// bulkProject は、ハブにプロジェクトを 1 つ作ってその id を返す（窓 c への知らせと、書き込みの数は捨てる）
+func bulkProject(t *testing.T, hub *Hub, store *refusing, c *client) string {
+	t.Helper()
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{step("@matomezu/taskboard:project-add", `{"name":"P"}`, nil)}})
+	if err != nil || !done.OK {
+		t.Fatalf("project-add = %+v, %v", done, err)
+	}
+	records, _ := hub.Records()
+	project := ""
+	for id := range records["@matomezu/taskboard:project"] {
+		project = id
+	}
+	drained(c)
+	store.applied = 0
+	return project
+}
+
 // drained は、窓 c に届いている知らせ（touched を除く）
 func drained(c *client) []event {
 	got := []event{}
@@ -401,11 +418,7 @@ func titleOf(t *testing.T, hub *Hub, id string) string {
 func TestABulkActsOnARecordItAdded(t *testing.T) {
 	t.Parallel()
 	hub, store, c := bulkHub(t)
-	records, _ := hub.Records()
-	project := ""
-	for id := range records["@matomezu/taskboard:project"] {
-		project = id
-	}
+	project := bulkProject(t, hub, store, c)
 	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 		step("@matomezu/taskboard:ticket-complete", `{}`, &engine.On{Record: "t1"}, "h1"),
@@ -598,11 +611,7 @@ func (h *Hub) tablesForTest() ([]storage.Page, []storage.Folder) {
 func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 	t.Parallel()
 	hub, store, c := bulkHub(t)
-	records, _ := hub.Records()
-	project := ""
-	for id := range records["@matomezu/taskboard:project"] {
-		project = id
-	}
+	project := bulkProject(t, hub, store, c)
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
@@ -632,11 +641,7 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 func TestReadRecordsShowsTheAnnotationsOfARecord(t *testing.T) {
 	t.Parallel()
 	hub, store, c := bulkHub(t)
-	records, _ := hub.Records()
-	project := ""
-	for id := range records["@matomezu/taskboard:project"] {
-		project = id
-	}
+	project := bulkProject(t, hub, store, c)
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
@@ -672,11 +677,7 @@ func TestReadRecordsShowsTheAnnotationsOfARecord(t *testing.T) {
 func TestTalkAndExpiryReachTheNotesOfARecord(t *testing.T) {
 	t.Parallel()
 	hub, store, c := bulkHub(t)
-	records, _ := hub.Records()
-	project := ""
-	for id := range records["@matomezu/taskboard:project"] {
-		project = id
-	}
+	project := bulkProject(t, hub, store, c)
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
 		step("@matomezu/taskboard:ticket-add", `{"project":"`+project+`","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 1}); err != nil || !done.OK {

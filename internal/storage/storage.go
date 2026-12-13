@@ -222,9 +222,6 @@ type Storage interface {
 	// Touched は、フォルダの id ごとの、開いたか書いた時刻の新しい方（Stamp の形）。書いた時刻は、そのフォルダと、その下（バインダの中まで）のページとフォルダを書いた時刻。
 	// 開いた時刻は、置き場所に無い id にも残る
 	Touched() (map[string]string, error)
-	// RanOnce は、初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）のうち、行ったと記録した物の id、MarkRanOnce は 1 つ記録する
-	RanOnce() (map[string]bool, error)
-	MarkRanOnce(id string) error
 	// PutAsset はアセットを置く（同じ id がもう在れば何もしない。中身で決まる id なので、在れば同じ物）
 	PutAsset(a Asset) error
 	// Asset は id のアセット（中身も。無ければ nil）

@@ -460,9 +460,7 @@ func TestActionSendsPayload(t *testing.T) {
 	makeRoom(t, s.URL, "からす")
 	noticeOf(t, s.URL, a)
 	var project string // 最初からあるプロジェクト
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"unsorted"}}`, map[string]string{aiwire.ParticipantHeader: a})
 	var added struct {
 		Result struct {
@@ -655,9 +653,7 @@ func TestOneBulkWakesOnce(t *testing.T) {
 		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 		noticeOf(t, s.URL, a)
 		var project string
-		for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-			project = id
-		}
+		project = projectOf(t, s.URL)
 		got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"unsorted"}}`, map[string]string{aiwire.ParticipantHeader: a})
 		var added struct {
 			Result struct {

@@ -38,7 +38,7 @@ function setup() {
       }
     return done
   }
-  const project = (prefix: string) => act(A("project-add"), { prefix }).result?.project as string
+  const project = (prefix: string) => act(A("project-add"), { name: "P", prefix }).result?.project as string
   const [p1, p2] = [project("T-"), project("U-")]
   const t1 = act(A("ticket-add"), { project: p1, name: "a", lane: "unsorted" }).result?.ticket as string
   const t2 = act(A("ticket-add"), { project: p2, name: "b", lane: "unsorted" }).result?.ticket as string

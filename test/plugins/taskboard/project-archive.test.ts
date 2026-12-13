@@ -91,7 +91,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   expect([fresh.replaces, fresh.collisions, fresh.misfits, fresh.missingPlugins]).toEqual([false, 0, [], []])
   expect(fresh.counts[TICKET.id]).toBe(1)
   // 同じプレフィクスのプロジェクトが在れば、ぶつかる（直せば消える）
-  expect(b.user("project-add", { prefix, storyPrefix: "Z" }).ok).toBe(true)
+  expect(b.user("project-add", { name: "P", prefix, storyPrefix: "Z" }).ok).toBe(true)
   expect(preview(b.world()).conflicts).toEqual(["prefix"])
   expect(preview(b.world(), staged, { prefix: "QQ-" }).conflicts).toEqual([])
   // 範囲の外のレコードと、入っていないプラグインの物

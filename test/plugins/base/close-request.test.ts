@@ -45,7 +45,7 @@ function board() {
   const room = (name: string) =>
     (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
       .workroom
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const project = (Object.values(w.records[A("project")] ?? {})[0] as Project).id
   const projectRecord = () => w.records[A("project")]?.[project] as Project
   const lane = (working: boolean) =>

@@ -154,6 +154,47 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   await expect(room).toContainText("たった今")
 })
 
+// 参加要求を受け入れ、ようこそのダイアログを返す
+async function accept(page: Page, link: string, sessionName: string) {
+  await join(page, link, sessionName)
+  const mail = await openRequest(page)
+  await mail.getByRole("button", { name: "受け入れる" }).click()
+  const dialog = page.getByRole("dialog", { name: JOINED })
+  await dialog.getByRole("button", { name: "受け入れる" }).click()
+  await expect(dialog).toHaveCount(0)
+  return page.getByRole("dialog", { name: "ようこそ" })
+}
+
+test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る欄を出し、作るとタスクボードに出て、次の受け入れでは出さない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const welcome = await accept(page, "e2e-link-first-project", "sub4_work")
+  await expect(welcome).toContainText("matomezu へようこそ")
+  const make = welcome.getByRole("button", { name: "作る" })
+  await expect(make).toBeDisabled()
+  await expect(welcome).toContainText("番号は T-0001 から")
+  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
+  await make.click()
+  await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
+  await expect
+    .poll(async () =>
+      (
+        await storedRecords<{ id: string; name: string; prefix: string }>(page.request, "@matomezu/taskboard:project")
+      ).map(p => [p.name, p.prefix]),
+    )
+    .toEqual([["はじめての", "T-"]])
+  const [project] = await storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
+  await closeWelcome(page)
+  await pickFromMenu(page, "コントロールセンター")
+  await expect(page.locator(`[data-board="${project?.id}"]`)).toContainText("はじめての")
+
+  const next = await accept(page, "e2e-link-first-project-2", "sub5_work")
+  await expect(next).toContainText("が参加しました")
+  await expect(next).not.toContainText("matomezu へようこそ")
+})
+
 test("セッション id を join で運ぶ AI（フックの無い AI）は、受け入れた直後から準備中でなく、呼ばれると最終アクセスが出る", async ({
   page,
 }) => {

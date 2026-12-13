@@ -98,7 +98,6 @@ type Engine struct {
 	roles          func() string
 	aiRecords      func(string, string, string, string) string
 	recordBooks    func(string, string, string) string
-	once           func() string
 	sysFolders     func() string
 	settle         func(string, string, string, string) string
 	movedIfOff     func(string, string, string, string, string) string
@@ -327,7 +326,6 @@ func New() (*Engine, error) {
 		{"matomezuCheckRecords", &e.records},
 		{"matomezuMatchRecordVersions", &e.matchRecords},
 		{"matomezuMatchPageCopies", &e.matchCopies},
-		{"matomezuRunOnceActions", &e.once},
 		{"matomezuSystemFolders", &e.sysFolders},
 		{"matomezuSettleLibrary", &e.settle},
 		{"matomezuSettleFailed", &e.settleFail},
