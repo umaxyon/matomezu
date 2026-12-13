@@ -1,5 +1,5 @@
 // 変わったファイルに届く bun test のテストを選ぶ。merge-request.ts が integration に入れる前の確かめで流す物
-//   テストのファイル（test/ の下の *.test.ts・*.test.tsx）から、相対の import と、リポジトリからのパスの文字列（"test/…"・"scripts/…"）と、
+//   テストのファイル（test/ と bundled-plugins/ の下の *.test.ts・*.test.tsx）から、相対の import と、リポジトリからのパスの文字列（"test/…"・"scripts/…"）と、
 //   matomezu の名前の import（test/added-plugins/tsconfig.json の paths）を辿り、変わったファイルに届くテストを選ぶ。
 //   test/rules の下は fs でリポジトリを読むので、辿れなくてもいつも流す。
 //   bun test のどのテストも読む物（preload とそこから辿れる物・設定と依存）が変われば、全部を流す
@@ -19,7 +19,10 @@ export const ALL_TESTS_ON = [
 export const ALWAYS = "test/rules/"
 export const PRELOAD = "web/src/testing/preload.ts"
 
-const isTest = (rel: string) => /^test\/.*\.test\.tsx?$/.test(rel)
+// bun test のテストを置く所（bunfig.toml の root は test。ほかの所は bun test にパスで渡す）
+export const TEST_ROOTS = ["test", "bundled-plugins"]
+
+const isTest = (rel: string) => TEST_ROOTS.some(r => rel.startsWith(`${r}/`)) && /\.test\.tsx?$/.test(rel)
 
 // matomezu の名前の import が指す所（test/added-plugins/tsconfig.json の paths）
 function aliasesOf(root: string): Map<string, string> {
@@ -85,7 +88,7 @@ export type Selection = { kind: "all" } | { kind: "some"; tests: string[] }
 // changed（リポジトリからの相対）で流す bun test のテスト
 export function selectUnitTests(root: string, changed: string[]): Selection {
   if (changed.some(f => ALL_TESTS_ON.includes(f))) return { kind: "all" }
-  const tests = filesBelow(join(root, "test"))
+  const tests = TEST_ROOTS.flatMap(r => filesBelow(join(root, r)))
     .map(p => slashed(relative(root, p)))
     .filter(isTest)
   const graph = readGraph(root, [...tests, PRELOAD])

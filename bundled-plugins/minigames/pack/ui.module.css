@@ -1,0 +1,69 @@
+.frame {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: auto;
+}
+.empty {
+  color: var(--skin-text-muted);
+}
+.games {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 140px;
+  padding: 14px 8px;
+  border: 1px solid var(--skin-border-medium);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  font: inherit;
+  cursor: pointer;
+}
+.game:hover {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent-subtle);
+}
+.step {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+.levels {
+  display: flex;
+  gap: 10px;
+}
+.level {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--skin-border-medium);
+  border-radius: 6px;
+  background: var(--skin-surface-raised);
+}
+.where {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.helper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
