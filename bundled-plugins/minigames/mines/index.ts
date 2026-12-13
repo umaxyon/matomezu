@@ -29,6 +29,7 @@ const RECORD = z.strictObject({
   endedAt: z.string().optional(),
   hint: HINT.optional(),
   waiting: z.string().min(1).optional(),
+  asked: z.string().min(1).optional(), // waiting の 1 通を送ったワークルーム（ほかのワークルームの返事は断る）
   stopped: z.string().optional(), // ヒントを頼んだ 1 通が届かなかった理由
 })
 export type MinesGame = z.infer<typeof RECORD>
@@ -48,7 +49,7 @@ export const MINES_GAME = kit.defineSubject({
   },
   aiBrief: g =>
     `${g.w}×${g.h}, ${g.count} mines, ${g.status}${g.status === "playing" ? `, ${minesLeft(boardOf(g))} left` : ""}`,
-  aiFull: ({ mines: _hidden, ...rest }) => rest,
+  aiFull: ({ mines: _mines, seed: _seed, ...rest }) => rest, // 地雷は、種と最初のマスからも出せる
   aiList: { order: { key: "startedAt", dir: "desc" }, limit: 20 },
 })
 
@@ -169,7 +170,7 @@ export const MINES_HINT_ASK = kit.defineAction({
     if (now.status !== "playing") return NOT_PLAYING
     const id = ctx.newId()
     return {
-      next: { ...now, waiting: id, hint: undefined, stopped: undefined },
+      next: { ...now, waiting: id, asked: args.workroom, hint: undefined, stopped: undefined },
       result: {},
       payloads: [hintLetter(now, id, args.workroom)],
     }
@@ -189,7 +190,8 @@ export const MINES_HINT_RECEIVE = kit.defineAction({
     const r = ctx.received
     if (now.status !== "playing" || !r || r.inReplyTo === undefined || r.inReplyTo !== now.waiting)
       return { declined: "This letter is no longer waiting for a hint." }
-    if (r.from.kind !== "ai" || r.from.hostId !== undefined) return { declined: "Only the AI that was asked replies." }
+    if (r.from.kind !== "ai" || r.from.hostId !== undefined || r.from.workroom !== now.asked)
+      return { declined: "Only the AI that was asked replies." }
     if (args.x >= now.w || args.y >= now.h) return { declined: "That square is outside the board." }
     const c = now.cells[args.y * now.w + args.x]
     if (c !== "." && c !== "F") return { declined: "That square is open already. Choose a closed square." }
