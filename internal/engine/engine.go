@@ -232,6 +232,16 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、ページ id が書庫のどこか（ゴミ箱・読めない物のフォルダの中も）に在るかを引く口（行っていない間と、口を渡されていないときは、在ると答える）
+	if err := vm.Set("matomezuHostHasPage", func(id string) bool {
+		if e.source == nil {
+			return true
+		}
+		_, ok := e.source.Page(id)
+		return ok
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js が行っている間に、アセット id がこのホストに在るかを引く口（行っていない間と、口を渡されていないときは、在ると答える）
 	if err := vm.Set("matomezuHostAsset", func(id string) bool {
 		if e.source == nil {
