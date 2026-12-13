@@ -572,7 +572,7 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
 
 test("owner を省けば今の作業のブックに、workroom ならワークルーム自身のブックに問う。説明のページはそのブックのページを指す", () => {
   const { act, ai, room, records } = world()
-  act(USER, "@matomezu/taskboard:project-add", {})
+  act(USER, "@matomezu/taskboard:project-add", { name: "P" })
   const project = Object.values(records()["@matomezu/taskboard:project"] ?? {})[0] as {
     id: string
     lanes: { kind: string; id: string; working?: boolean }[]

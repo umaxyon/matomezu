@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test"
 import { AI, USER } from "../../../web/src/core/actor"
 import { performIn, permittedIn } from "../../../web/src/core/perform-world"
+import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
@@ -67,24 +68,46 @@ function ready() {
 
 test("プロジェクトを作ると、テンプレのレーン（未着手・作業中・完了と未分類）とタグ（タスク・バグ）が入る", () => {
   const { user, projects } = ready()
-  expect(user("project-add", {}).ok).toBe(true)
+  expect(user("project-add", { name: "P" }).ok).toBe(true)
   const [p] = projects()
   expect(p?.prefix).toBe("T-")
   expect(p?.lanes.map(l => l.name ?? l.kind)).toEqual(["未着手", "作業中", "完了", "unsorted"])
   expect(p?.tags.map(t => t.name)).toEqual(["タスク", "バグ"])
 })
 
+test("プロジェクトを作るときは名前が要る（既定の名前は無い）", () => {
+  const { user, projects } = ready()
+  expect(user("project-add", {}).ok).toBe(false)
+  expect(user("project-add", { name: " " }).ok).toBe(false)
+  expect(projects()).toHaveLength(0)
+})
+
+test("参加した AI には、プロジェクトが 1 つも無い（閉じた物も数える）間だけ、まだ無いことを添える", () => {
+  const { store, user, projects } = ready()
+  const say = () =>
+    PROJECT.aiJoinedWorkroom?.(
+      "w1",
+      readerOf(CORE_CATALOG, sourceOf(store.state.getState().records), PROJECT.aiJoinedWorkroomReads ?? []),
+    )
+  expect(say()).toContain("There is no project")
+  expect(user("project-add", { name: "P" }).ok).toBe(true)
+  expect(say()).toBeUndefined()
+  const [p] = projects()
+  expect(user("project-close", {}, { record: p?.id ?? "" }).ok).toBe(true)
+  expect(say()).toBeUndefined()
+})
+
 test("チケットプレフィクスは、大文字小文字を分けずに、プロジェクトをまたいで重ならない", () => {
   const { user, projects } = ready()
-  user("project-add", { prefix: "AB-" })
-  expect(user("project-add", { prefix: "ab-" }).ok).toBe(false)
+  user("project-add", { name: "P", prefix: "AB-" })
+  expect(user("project-add", { name: "P", prefix: "ab-" }).ok).toBe(false)
   expect(projects()).toHaveLength(1)
 })
 
 test("AI はプロジェクトを作る・閉じる・開け直す・チケットを足す・直すはできるが、プロジェクトを直す・チケットを消すはできない", () => {
   const { user, run, projects, tickets } = ready()
-  expect(run(AI, "project-add", { prefix: "X-" }).ok).toBe(true)
-  user("project-add", { prefix: "Y-" })
+  expect(run(AI, "project-add", { name: "P", prefix: "X-" }).ok).toBe(true)
+  user("project-add", { name: "P", prefix: "Y-" })
   const p = projects().find(x => x.prefix === "Y-") as Project
   const added = user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   expect(added.ok).toBe(true)
@@ -102,7 +125,7 @@ test("AI はプロジェクトを作る・閉じる・開け直す・チケッ�
 
 test("チケットの番号はプロジェクトごとに続き、消しても使い回さない。レーンに unsorted を指すと未分類、優先度は中、チケットボリュームは見積もっていない", () => {
   const { user, projects, tickets } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   user("ticket-add", { project: p.id, name: "b", lane: "unsorted" })
@@ -116,7 +139,7 @@ test("チケットの番号はプロジェクトごとに続き、消しても�
 
 test("チケットボリュームは ticket-add で選べ、ticket-update で変えられる。同じチケットボリュームなら最終更新は進まない。段に無い値は断る", () => {
   const { user, projects, tickets } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", volume: "l" }).ok).toBe(true)
   const t = tickets()[0]?.id as string
@@ -132,7 +155,7 @@ test("チケットボリュームは ticket-add で選べ、ticket-update で変
 
 test("チケットを足すとき、無いレーン・無いタグ・使わないタグは断る", () => {
   const { user, projects, tickets } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   expect(user("ticket-add", { project: p.id, name: "a", lane: "nothing" }).ok).toBe(false)
   expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", tags: ["nothing"] }).ok).toBe(false)
@@ -155,7 +178,7 @@ test("チケットを足すとき、無いレーン・無いタグ・使わな�
 
 test("閉じたプロジェクトにはチケットを足せないが、あるチケットは直せる。開け直すと足せる", () => {
   const { user, projects, tickets } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   user("project-close", {}, { record: p.id })
@@ -167,7 +190,7 @@ test("閉じたプロジェクトにはチケットを足せないが、ある�
 
 test("プロジェクトを直すと、id の無いレーン・タグは新しく入り、id のある物は残り、省いた物は消える", () => {
   const { user, projects } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   const [todo] = p.lanes
   const [task] = p.tags
@@ -200,7 +223,7 @@ test("プロジェクトを直すと、id の無いレーン・タグは新し�
 
 test("新しいプロジェクトのチケットカードは優先度とチケットボリュームを出す。cardShows の priority・volume を 1 つずつ変えられ、省けば今のまま", () => {
   const { user, projects } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   expect(p.cardShows).toEqual({ priority: true, volume: true })
   expect(user("project-update", { cardShows: { priority: false } }, { record: p.id }).ok).toBe(true)
@@ -214,7 +237,7 @@ test("新しいプロジェクトのチケットカードは優先度とチケ�
 
 test("新しいプロジェクトのレーンのタイトル帯は件数を出す。laneShows の count を変えられ、省けば今のまま", () => {
   const { user, projects } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   expect(p.laneShows).toEqual({ count: true })
   expect(user("project-update", { laneShows: { count: false } }, { record: p.id }).ok).toBe(true)
@@ -226,8 +249,8 @@ test("新しいプロジェクトのレーンのタイトル帯は件数を出�
 
 test("プロジェクトを直すとき、無い id・重なる名前（前後の空白を除いて）・未分類が 1 つでない並び・ほかのプロジェクトと重なるプレフィクス（大文字小文字を問わない）は断る", () => {
   const { user, projects } = ready()
-  user("project-add", { prefix: "AB-" })
-  user("project-add", { prefix: "C" })
+  user("project-add", { name: "P", prefix: "AB-" })
+  user("project-add", { name: "P", prefix: "C" })
   const p = projects().find(x => x.prefix === "C") as Project
   const lane = (name: string, id?: string) => ({
     kind: "lane",
@@ -261,7 +284,7 @@ test("プロジェクトを直すとき、無い id・重なる名前（前後�
 
 test("閉じたプロジェクトは直せない。開け直すと直せる", () => {
   const { user, projects } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   user("project-close", {}, { record: p.id })
   expect(user("project-update", { name: "z" }, { record: p.id }).ok).toBe(false)
@@ -271,7 +294,7 @@ test("閉じたプロジェクトは直せない。開け直すと直せる", ()
 
 test("閉じたプロジェクトは、行う前の問いでも、開け直すほかは断る（画面は歯車を出さない）", () => {
   const { user, store, projects } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   user("project-close", {}, { record: p.id })
   const s = store.state.getState()
@@ -310,7 +333,7 @@ test("ticket-add は、レーン・タグ・担当を名前でも指せ、担当
         result: { workroom: string }
       }
     ).result.workroom
-  const made = user("project-add", {}) as Done & {
+  const made = user("project-add", { name: "P" }) as Done & {
     result: {
       project: string
       prefix: string
@@ -369,7 +392,7 @@ test("ticket-update は、レーン・タグ・担当を名前でも指せ、同
         bird: "inko",
       }) as Done & { result: { workroom: string } }
     ).result.workroom
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   const room = addRoom("ひよこ")
   const t = (
@@ -393,7 +416,7 @@ test("ticket-update の assigneesAdd と assigneesRemove は担当を足し・�
         bird: "inko",
       }) as Done & { result: { workroom: string } }
     ).result.workroom
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   const a = addRoom("ひよこ")
   const b = addRoom("すずめ")
@@ -420,7 +443,7 @@ test("ticket-update の assigneesAdd と assigneesRemove は担当を足し・�
 test("ticket-update は、今の値をそのまま送れば通る（消したレーン・有効でなくなったタグのままでも。消したワークルームは担当から外れている。タグは名前でも）。ticket-add は有効でないタグを名前で指すと断る", () => {
   const { user, projects, tickets, store } = ready()
   const perform = store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   const room = (
     perform("@matomezu/base:workroom-add", { name: "ひよこ", bird: "inko" }) as Done & { result: { workroom: string } }
@@ -452,7 +475,7 @@ test("ticket-update は、今の値をそのまま送れば通る（消したレ
 
 test("ticket-update の bodyEdits は本文に 1 回だけある所を順に置き換え、bodyAppend は末尾の新しい行に足す。無い・2 回ある・body と一緒は断り、何も変えない", () => {
   const { user, projects, tickets } = ready()
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const p = projects()[0] as Project
   expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", body: "## やる事\n- 一つ\n- 二つ" }).ok).toBe(
     true,

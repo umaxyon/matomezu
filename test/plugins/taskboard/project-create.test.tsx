@@ -1,0 +1,85 @@
+// プロジェクトを作る所: プロジェクトの一覧の帯の［＋］と、プロジェクトが無いときの［＋ プロジェクトを作る］（一覧とタスクボード）で、プロジェクトを作るダイアログを開く。
+// ダイアログは名前とチケットプレフィクス（既定は T-）で project-add を行い、作ったプロジェクトをタスクボードに出す
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { PROJECT_CREATE_DIALOG } from "../../../web/src/plugins/taskboard/project-create"
+import { FirstProjectWelcome } from "../../../web/src/plugins/taskboard/project-create/FirstProjectWelcome"
+import { FIRST_PROJECT_WELCOME } from "../../../web/src/plugins/taskboard/project-create/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../web/src/store/create"
+import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { renderScreen } from "../../screen"
+
+afterEach(cleanup)
+
+const projects = (store: ReturnType<typeof renderScreen>) =>
+  Object.values(store.state.getState().records[PROJECT.id] ?? {}) as { name: string; prefix: string }[]
+
+test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに置く", () => {
+  expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
+})
+
+test("ダイアログは名前が空の間は作れず、名前とプレフィクス T- で作って閉じる", async () => {
+  const store = renderScreen()
+  act(() => store.actions.openDialog("s1", PROJECT_CREATE_DIALOG.id))
+  const dialog = screen.getByRole("dialog", { name: "プロジェクトを作る" })
+  const make = within(dialog).getByRole("button", { name: "作る" }) as HTMLButtonElement
+  expect(make.disabled).toBe(true)
+  expect(within(dialog).getByText("番号は T-0001 から")).toBeTruthy()
+  fireEvent.change(within(dialog).getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
+  expect(make.disabled).toBe(false)
+  fireEvent.click(make)
+  await act(async () => {})
+  expect(projects(store).map(p => [p.name, p.prefix])).toEqual([["はじめ", "T-"]])
+  expect(screen.queryByRole("dialog", { name: "プロジェクトを作る" })).toBeNull()
+})
+
+test("プロジェクトが無い間は、一覧とタスクボードに［＋ プロジェクトを作る］を出し、帯の［＋］はいつも出す", () => {
+  const store = renderScreen()
+  const makeButtons = () => screen.queryAllByRole("button", { name: "プロジェクトを作る" })
+  const before = makeButtons().length
+  expect(before).toBe(3) // 帯の［＋］・一覧とタスクボードの［＋ プロジェクトを作る］
+  act(() => {
+    store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
+  })
+  expect(makeButtons().length).toBe(1)
+  fireEvent.click(makeButtons()[0] as HTMLElement)
+  expect(screen.getByRole("dialog", { name: "プロジェクトを作る" })).toBeTruthy()
+})
+
+// 参加を受け入れたときのダイアログの所を、それだけで描く
+function renderWelcome() {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <FirstProjectWelcome />
+    </MatomezuProvider>,
+  )
+  return store
+}
+
+test("ようこその所は、プロジェクトが無い間だけ出て、作ると同じ間は「作りました」とタスクボードに出ることを言う", async () => {
+  const store = renderWelcome()
+  expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
+  fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
+  fireEvent.click(screen.getByRole("button", { name: "作る" }))
+  await act(async () => {})
+  expect(projects(store).map(p => p.name)).toEqual(["はじめ"])
+  expect(screen.getByText("プロジェクト「はじめ」を作りました。")).toBeTruthy()
+  expect(screen.getByText("タスクボードに出ています。")).toBeTruthy()
+})
+
+test("ようこその所は、閉じたプロジェクトだけがある間も出さない", () => {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const done = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
+  const id = done.ok ? (done.result as { project: string }).project : ""
+  store.actions.perform("@matomezu/taskboard:project-close", {}, { record: id })
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <FirstProjectWelcome />
+    </MatomezuProvider>,
+  )
+  expect(screen.queryByText("matomezu へようこそ")).toBeNull()
+})

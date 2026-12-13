@@ -17,7 +17,13 @@ test("チケットのワーカーブックは、ページが足されると参�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "W-" },
+    undefined,
+    AT_NOW,
+  )
   const added = await userPerform(
     page,
     "@matomezu/taskboard:ticket-add",
@@ -135,7 +141,13 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "S-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "S-" },
+    undefined,
+    AT_NOW,
+  )
   const added = await userPerform(
     page,
     "@matomezu/taskboard:ticket-add",
@@ -219,7 +231,13 @@ test("チケットのワーカーブックの下の行は、名前の枠の中�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "H-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "H-" },
+    undefined,
+    AT_NOW,
+  )
   const added = await userPerform(
     page,
     "@matomezu/taskboard:ticket-add",
@@ -255,7 +273,13 @@ test("チケットのワーカーブックのページの名前を、チケッ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "N-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "N-" },
+    undefined,
+    AT_NOW,
+  )
   const added = await userPerform(
     page,
     "@matomezu/taskboard:ticket-add",

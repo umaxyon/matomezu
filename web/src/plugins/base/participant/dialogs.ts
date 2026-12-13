@@ -23,6 +23,9 @@ export const PARTICIPANT_WELCOME_DIALOG = kit.defineDialogWith<{ participant: st
   content: a => ({ kind: kit.name("participant"), id: a.participant }),
 })
 
+// ようこそのダイアログの、参加者の下に、ほかのプラグインが足す物を置くスロット。受け入れた参加者の id を受け取る。出すかは置いたウィジェットが決める
+export const PARTICIPANT_WELCOME_EXTRAS = kit.name("participant-welcome-extras")
+
 // 承認待ちの AI 間メッセージの確認のダイアログ（承認・キャンセル。参加者リストの吹き出しから開く）
 export const PENDING_MESSAGE_DIALOG = kit.defineDialogWith<{ message: string }>()({
   id: "pending-message",

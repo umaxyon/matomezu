@@ -46,9 +46,7 @@ func TestWorkLinesFollowTheWorkChangeAndTheJoinedText(t *testing.T) {
 			t.Fatalf("%s: the joined text without work = %s", state, got)
 		}
 		var project string
-		for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-			project = id
-		}
+		project = projectOf(t, s.URL)
 		if _, got := postPerform(t, s.URL, `{"action":"@matomezu/project-glossary:glossary-switch","args":{"project":"`+project+`","state":"on"}}`); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("glossary-switch on = %s", got)
 		}
