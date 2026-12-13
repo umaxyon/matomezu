@@ -68,8 +68,7 @@ export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "consults">
 
 // 利用者が相談しているシートの行に足す文（相談の段ごと）
 const CONSULT_TEXT: Record<Exclude<ConsultStage, typeof NO_CONSULT>, string> = {
-  asked:
-    " (the user asks you about it with notes or marks to you on its pages: read them and answer with answer-sheet-consult-answer)",
+  asked: ` (the user asks you about it with notes or marks to you on its pages: read them and answer with ${kit.name("answer-sheet-consult-answer")})`,
   seen: ` (you read the user's notes or marks on its pages: answer them with ${kit.name("answer-sheet-consult-answer")})`,
   talking: " (you said you would go on talking with the user in your UI about it)",
 }
