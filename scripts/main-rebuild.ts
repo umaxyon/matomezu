@@ -23,7 +23,7 @@ import { type Options, run } from "./merge-queue"
 import { notGoPackage } from "./plugin-copy"
 import { stampPlugin } from "./plugin-stamp"
 import { argvOf, cwdOf, envOf } from "./proc"
-import { installs, rebuildsWeb } from "./rebuild-files"
+import { BUNDLED_DIR, installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
 
@@ -34,7 +34,9 @@ export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebui
   return {
     install: paths.some(installs),
     web: paths.some(rebuildsWeb),
-    go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
+    go: paths.some(
+      p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p) || p.startsWith(BUNDLED_DIR),
+    ),
     codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
     claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
   }

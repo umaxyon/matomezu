@@ -199,6 +199,7 @@ type Hub struct {
 	unmet                  map[string][]plugin.Unmet // 依存先が足りない追加プラグインごとの、足りない依存先（利用者が無効にした物は入れない。plugins.go）
 	failed                 map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
+	bundled                bundledPlugins            // 同梱プラグイン（plugin_bundled.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）

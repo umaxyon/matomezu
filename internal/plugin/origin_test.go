@@ -22,3 +22,17 @@ func TestSourceFromText(t *testing.T) {
 		}
 	}
 }
+
+// 同梱プラグインから入れた物どうしは同じ所から来たと見て、ほかの種類とは同じと見ない
+func TestSameBundled(t *testing.T) {
+	t.Parallel()
+	bundled := Origin{Kind: OriginBundled}
+	if !bundled.Same(Origin{Kind: OriginBundled}) {
+		t.Error("two bundled origins are not the same")
+	}
+	for _, other := range []Origin{{Kind: OriginPath, Path: "/a"}, {Kind: OriginNpm, Registry: "r/", Name: "a"}, {Kind: OriginUpload}} {
+		if bundled.Same(other) || other.Same(bundled) {
+			t.Errorf("bundled is the same as %+v", other)
+		}
+	}
+}

@@ -1,13 +1,18 @@
 // 設定カテゴリ「更新」: 今の版・新しい版（無ければ「最新です」）・確かめた時刻と［更新を確認］・自動で確かめるかのスイッチ。
+// 同梱プラグインから入れた物より同梱の版が新しければ、その行「同梱プラグイン」（名前・入っている版 → 同梱の版・［プラグインの行で見る］）。
+// 押すと設定カテゴリ「プラグイン」へ移り、その行だけに絞る（入れ替えは、その行の［更新…］からいつものインストールの確かめを通る）。
 // 新しい版があれば［更新する］（確かめのダイアログを経て、常駐が版を上げる。できれば古い版の画面のダイアログが出る）。
 // 新しい版で立ったあとも、上げる途中でできなかった事があれば、その事とログを出す。
 // 上げられなかったときと、画面から上げられないとき（入れた道具を見分けられない）は、
 // 端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
 import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
+import { useMatomezuState } from "../../../ui/store-context"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { PLUGINS_CATEGORY } from "../settings/categories"
+import { useCategoryFocus } from "../settings/category-focus"
 import { SettingLine } from "../settings/SettingLine"
 import { UserSettings } from "../settings/UserSettings"
 import { shownTime } from "../utils/shown-time"
@@ -18,6 +23,7 @@ import {
   NO_UPDATE_STATUS,
   NOT_CHECKED,
   type UpdateCheck,
+  useBundledNewer,
   useCheckUpdate,
   useRunUpdate,
   useUpdateLog,
@@ -33,7 +39,7 @@ export function UpdateCategory() {
   const status = useUpdateStatus()
   const check = useCheckUpdate()
   const [checking, setChecking] = useState<Checking>("idle")
-  if (status === NO_UPDATE_STATUS) return null
+  if (status === NO_UPDATE_STATUS) return <BundledNewerRow />
   const dev = status.state === "dev"
   const latest =
     status.state === "newer"
@@ -75,7 +81,34 @@ export function UpdateCategory() {
       {(status.state === "newer" || status.run === "failed" || status.run === "running") && (
         <UpdateRow run={status.run} newer={status.state === "newer"} />
       )}
+      <BundledNewerRow />
     </>
+  )
+}
+
+// 「同梱プラグイン」の行: 同梱の版の方が新しい同梱プラグインごとに、名前・入っている版 → 同梱の版・［プラグインの行で見る］（無ければ出さない）
+function BundledNewerRow() {
+  const t = useMessages(kit)
+  const newer = useBundledNewer()
+  const versions = useMatomezuState(s => s.hostPlugins?.versions)
+  const focus = useCategoryFocus()
+  if (newer.length === 0) return null
+  return (
+    <SettingLine label={t("Bundled plugins")}>
+      <div className={styles.update}>
+        <span>{t("New versions are available")}</span>
+        {newer.map(b => (
+          <span key={b.id} className={styles.command}>
+            <span>
+              <strong>{b.title}</strong> {t("v{from} → v{to}", { from: versions?.[b.id] ?? "", to: b.version })}
+            </span>
+            <ActionButton onClick={() => focus.open(PLUGINS_CATEGORY.id, b.id)}>
+              {t("Show in the plugin row")}
+            </ActionButton>
+          </span>
+        ))}
+      </div>
+    </SettingLine>
   )
 }
 
