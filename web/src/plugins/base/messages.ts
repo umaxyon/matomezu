@@ -50,6 +50,7 @@ import { TOOL_SWITCH_MESSAGES } from "./tool-switch/messages"
 import { TOOLBOX_MESSAGES } from "./toolbox/messages"
 import { TOUR_RUN_MESSAGES } from "./tour-run/messages"
 import { UPDATE_MESSAGES } from "./update/messages"
+import { USAGE_TOUR_MESSAGES } from "./usage-tour/messages"
 import { joinMessages } from "./utils/join-messages"
 import { UTILS_MESSAGES } from "./utils/messages"
 import { VISITOR_MESSAGES } from "./visitor/messages"
@@ -69,6 +70,7 @@ export const BASE_MESSAGES = joinMessages(
   ZOOM_MESSAGES,
   LANDMARK_MESSAGES,
   TOUR_RUN_MESSAGES,
+  USAGE_TOUR_MESSAGES,
   SEARCH_MESSAGES,
   TOOLBOX_MESSAGES,
   DIALOG_MESSAGES,
