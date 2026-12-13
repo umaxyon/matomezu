@@ -56,8 +56,22 @@ export interface RouteInput {
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
 
-// 線が箱 o を避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）
-export const blockedBy = (pts: Point[], o: Rect): boolean => passes(pts, o) || runsAlongEdge(pts, o)
+// 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
+// 候補の形ごとにページの全部の箱と比べるので、中を通るかは点の並びの外枠にかかる箱だけ測り、縁を走るかは、どの箱の中も通らないと分かってから測る
+export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x
+    if (p.x > x1) x1 = p.x
+    if (p.y < y0) y0 = p.y
+    if (p.y > y1) y1 = p.y
+  }
+  const within = (o: Rect) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0
+  return obstacles.some(o => within(o) && passes(pts, o)) || obstacles.some(o => runsAlongEdge(pts, o))
+}
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24
