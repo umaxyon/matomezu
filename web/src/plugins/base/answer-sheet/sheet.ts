@@ -70,7 +70,7 @@ export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "consults">
 const CONSULT_TEXT: Record<Exclude<ConsultStage, typeof NO_CONSULT>, string> = {
   asked:
     " (the user asks you about it with notes or marks to you on its pages: read them and answer with answer-sheet-consult-answer)",
-  seen: " (you read the user's notes or marks on its pages: answer them with answer-sheet-consult-answer)",
+  seen: ` (you read the user's notes or marks on its pages: answer them with ${kit.name("answer-sheet-consult-answer")})`,
   talking: " (you said you would go on talking with the user in your UI about it)",
 }
 
@@ -97,8 +97,7 @@ function awaitingSheetsText(workroom: string, read: RecordReader): string | unde
 export const ANSWER_SHEET = kit.defineSubject({
   id: "answer-sheet",
   title: "Answer sheet",
-  aiDescription:
-    "The user's answers to a question (a binder of question pages) while the user answers it, one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them (the sheet and its question then go, and the answers stay in an answer receipt with the same id, which you can read with read_records), and a message tells you when the user cancels it.",
+  aiDescription: `The user's answers to a question (a binder of question pages) while the user answers it, one for each time it is asked (open one with ${kit.name("answer-sheet-open")}). You cannot read it: the answers come to you as a message when the user submits them (the sheet and its question then go, and the answers stay in an answer receipt with the same id, which you can read with read_records), and a message tells you when the user cancels it.`,
   record: AnswerSheetSchema,
   // 問うたワークルーム（サブミットするときに今の名前を引く）
   refers: s => [{ subject: WORKROOM.id, id: s.workroom }],
