@@ -1,10 +1,17 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
-import { type Axis, type EndsAt, LOOP_DEPTH, type RouteInput, type RouteShape, shapePoints } from "./route-shape"
+import {
+  type Axis,
+  blocks,
+  type EndsAt,
+  LOOP_DEPTH,
+  type RouteInput,
+  type RouteShape,
+  shapePoints,
+} from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（pickCandidate）。
 // 配置の戦略が使えるよう、候補の列挙（routeCandidates）は、箱の矩形だけで動く純粋な関数にしてある。戦略は、候補の
@@ -120,7 +127,7 @@ export function candidatesWith(
           ) {
             continue // 折れ目が重なるか、折れずにまっすぐ続く所がある（もっと折れ目の少ない形と同じ）
           }
-          if (!roomy(pts, margin) || obstacles.some(o => passes(pts, o))) continue
+          if (!roomy(pts, margin) || obstacles.some(o => blocks(pts, o))) continue
           out.push({ shape, points: pts, bends: k + 1, length: lengthOf(pts), clearance: clearanceOf(pts, obstacles) })
         }
       }

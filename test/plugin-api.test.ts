@@ -438,6 +438,8 @@ test("matomezu が出す名前", () => {
     "richText",
     "richWidth",
     "roomOf",
+    "runsAlongEdge",
+    "runsTogether",
     "scrapAreaRange",
     "scrapScaleFits",
     "scrapScaleForWidth",
