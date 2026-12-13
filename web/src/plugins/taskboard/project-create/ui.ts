@@ -1,4 +1,4 @@
-// プロジェクトを作る見た目: 作るダイアログのビューと、参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras。id で名指す）に置く欄
+// プロジェクトを作る見た目: 作るダイアログのビューと、参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras。id で名指す）に置く所
 import { defineWidget } from "../../../plugin-api/ui"
 import { kit } from "../kit"
 import { FirstProjectWelcome } from "./FirstProjectWelcome"

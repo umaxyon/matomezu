@@ -1,4 +1,4 @@
-// 参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras）に足す「matomezu へようこそ」の欄: プロジェクトが 1 つも無い（閉じた物も数える）間だけ、
+// 参加を受け入れたときのダイアログ（base のスロット participant-welcome-extras）に足す「matomezu へようこそ」の所: プロジェクトが 1 つも無い（閉じた物も数える）間だけ、
 // 最初のプロジェクトを作る入力（useProjectCreate）と［作る］を出す。作れたら、同じダイアログの間は「作りました」に替える（タスクボードに出るなら、そうとも添える）。プロジェクトを作れない窓には出さない
 import { useState } from "react"
 import { PROBE_ARG, useAllowedOn, useMessages, useRecords } from "../../../plugin-api/ui"

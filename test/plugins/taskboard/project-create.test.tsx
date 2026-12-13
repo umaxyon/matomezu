@@ -17,7 +17,7 @@ afterEach(cleanup)
 const projects = (store: ReturnType<typeof renderScreen>) =>
   Object.values(store.state.getState().records[PROJECT.id] ?? {}) as { name: string; prefix: string }[]
 
-test("最初のプロジェクトを作る欄は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに置く", () => {
+test("最初のプロジェクトを作る所は、既定の UI マッピングで参加を受け入れたときのダイアログのスロットに置く", () => {
   expect(DEFAULT_LAYOUT.slots["@matomezu/base:participant-welcome-extras"]).toEqual([FIRST_PROJECT_WELCOME.id])
 })
 
@@ -49,7 +49,7 @@ test("プロジェクトが無い間は、一覧とタスクボードに［＋ �
   expect(screen.getByRole("dialog", { name: "プロジェクトを作る" })).toBeTruthy()
 })
 
-// 参加を受け入れたときのダイアログの欄を、それだけで描く
+// 参加を受け入れたときのダイアログの所を、それだけで描く
 function renderWelcome() {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
   render(
@@ -60,7 +60,7 @@ function renderWelcome() {
   return store
 }
 
-test("ようこその欄は、プロジェクトが無い間だけ出て、作ると同じ間は「作りました」とタスクボードに出ることを言う", async () => {
+test("ようこその所は、プロジェクトが無い間だけ出て、作ると同じ間は「作りました」とタスクボードに出ることを言う", async () => {
   const store = renderWelcome()
   expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
   fireEvent.change(screen.getByLabelText("プロジェクト名"), { target: { value: "はじめ" } })
@@ -71,7 +71,7 @@ test("ようこその欄は、プロジェクトが無い間だけ出て、作�
   expect(screen.getByText("タスクボードに出ています。")).toBeTruthy()
 })
 
-test("ようこその欄は、閉じたプロジェクトだけがある間も出さない", () => {
+test("ようこその所は、閉じたプロジェクトだけがある間も出さない", () => {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
   const done = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
   const id = done.ok ? (done.result as { project: string }).project : ""

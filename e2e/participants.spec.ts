@@ -165,7 +165,7 @@ async function accept(page: Page, link: string, sessionName: string) {
   return page.getByRole("dialog", { name: "ようこそ" })
 }
 
-test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る欄を出し、作るとタスクボードに出て、次の受け入れでは出さない", async ({
+test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る所を出し、作るとタスクボードに出て、次の受け入れでは出さない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })

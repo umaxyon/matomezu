@@ -18,7 +18,7 @@
   color: var(--skin-text);
 }
 
-/* 参加を受け入れたときのダイアログに足す欄 */
+/* 参加を受け入れたときのダイアログに足す所 */
 .welcome {
   display: flex;
   flex-direction: column;

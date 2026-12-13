@@ -351,7 +351,9 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     expect(less).not.toContain("w".repeat(1000))
   })
 
-  test("ワークルーム自身のブックが無く、添える物も無ければ空", () => {
-    expect(brief(notes().world(), "r9")).toBe("")
+  test("ワークルーム自身のブックが無く、添える物も無ければ空（プロジェクトがあれば、まだ無いとは添えない）", () => {
+    const n = notes()
+    expect(n.act(USER, "@matomezu/taskboard:project-add", { name: "P" }).ok).toBe(true)
+    expect(brief(n.world(), "r9")).toBe("")
   })
 })
