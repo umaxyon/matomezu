@@ -172,6 +172,7 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
   const field = target.element
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(() => placeOf(field))
+  const [isVisible, setIsVisible] = useState(true)
   useLayoutEffect(() => {
     const move = () => {
       // 置く所は、層の原点からの位置。層（ダイアログ）が transform・translate などを持つと、窓に固定して置く物はその層を基準に置かれる。
@@ -201,6 +202,25 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
       unbind?.()
     }
   }, [field, target.key])
+
+  useLayoutEffect(() => {
+    if (!field) return
+    const io = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          setIsVisible(entry.isIntersecting)
+        }
+      },
+      {
+        threshold: 0,
+      },
+    )
+    io.observe(field)
+    return () => io.disconnect()
+  }, [field])
+
+  if (!isVisible) return null
+
   return createPortal(
     <div
       ref={box}
