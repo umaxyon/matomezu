@@ -253,3 +253,60 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
   expect(head).toBe("PK")
   await expect(dialog).toBeVisible()
 })
+
+// 入力Form の補助のボタンの並びは窓の上に重ねて置くので、ダイアログの中をスクロールして入力Form が隠れたら見せない。
+// 戻すと入力Form の右の端にまた出て、押すと補助が開く。開いた補助は、入力Form が隠れたら閉じる
+test("プロジェクト設定の中をスクロールしてプロジェクト名が隠れると絵文字のボタンが見えず、戻すと押せて絵文字パネルが開き、また隠れるとパネルは閉じる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  const field = dialog.getByRole("textbox", { name: "プロジェクト名" })
+  const button = dialog.getByRole("button", { name: "絵文字", exact: true })
+  // translate のあるダイアログ（窓に重ねて置く並びは、そのダイアログを基準に置かれる）
+  await dialog.evaluate(d => {
+    ;(d as HTMLElement).style.translate = "60px 30px"
+  })
+  // 開いたときに焦点が入っていれば、一度外して入り直し、translate を足した後で並びを出す
+  await field.click()
+  await field.blur()
+  await expect(button).toHaveCount(0)
+  await field.click()
+  // 並びは入力Form の右の端の少し内側の縦の真ん中
+  const sits = async () => {
+    const f = (await field.boundingBox())!
+    const b = (await button.boundingBox())!
+    expect(b.x + b.width).toBeLessThan(f.x + f.width)
+    expect(b.x + b.width).toBeGreaterThan(f.x + f.width - 10)
+    expect(b.y + b.height / 2).toBeCloseTo(f.y + f.height / 2, 0)
+  }
+  await expect(button).toBeVisible()
+  await sits()
+  // 入力Form のスクロールする祖先を低くして、下までスクロールする（窓の大きさに依らず入力Form が隠れるように）
+  const scrollTo = (end: boolean) =>
+    field.evaluate((f, end) => {
+      let el = f.parentElement
+      while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement
+      if (!el) throw new Error("スクロールする祖先が無い")
+      el.style.maxHeight = "120px"
+      el.scrollTop = end ? el.scrollHeight : 0
+    }, end)
+  await scrollTo(true)
+  await expect(field).toBeFocused()
+  await expect(button).toBeHidden()
+  await scrollTo(false)
+  await expect(button).toBeVisible()
+  await sits()
+  await button.click()
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  await expect(panel).toBeVisible()
+  await expect(button).toBeVisible()
+  // 開いた絵文字パネルは、入力Form がスクロールで隠れたら閉じ、焦点は入力Form に戻る
+  await scrollTo(true)
+  await expect(panel).toHaveCount(0)
+  await expect(field).toBeFocused()
+})
