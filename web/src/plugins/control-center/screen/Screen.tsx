@@ -34,7 +34,17 @@ export function ControlCenterScreen() {
     const tile = w?.[CONTENT_AREA_TILE]
     if (!w || !tile) return []
     const footer = namesPlacedFooter(tile.footer, footers) ? tile.footer : undefined
-    return [{ id, title: tile.title, icon: tile.icon, command: tile.command, footer, View: w.view as () => ReactNode }]
+    return [
+      {
+        id,
+        title: tile.title,
+        icon: tile.icon,
+        command: tile.command,
+        dialog: tile.dialog,
+        footer,
+        View: w.view as () => ReactNode,
+      },
+    ]
   })
   // 替えるコマンドを出さない窓（ビジターの窓の郵便箱）では、その画面を置かれていない物として扱う（場所の値が名指しても出さない）
   const shownAreas = useCommandsShown(placed.map(a => a.command))
@@ -57,7 +67,13 @@ export function ControlCenterScreen() {
     if (to === shownId) return
     setContentArea(to)
   }
-  const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon, command: a.command }))
+  const buttons: ContentAreaButton[] = areas.map(a => ({
+    id: a.id,
+    title: a.title,
+    icon: a.icon,
+    command: a.command,
+    dialog: a.dialog,
+  }))
   return (
     <div className={styles.screen}>
       <div className={styles.layout}>

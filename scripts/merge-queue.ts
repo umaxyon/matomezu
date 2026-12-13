@@ -31,6 +31,7 @@ import {
   type StepResult,
   typecheckFailures,
 } from "./step-failures"
+import { TEST_ROOTS } from "./unit-select"
 
 // ソースから作る物。ブランチが作り直し忘れたときと、両側が変えたとき（マージした中身はどちらのソースから作った物とも違う）、重ねた物がソースと食い違うので作り直す
 export const GENERATED = { path: "internal/engine/engine.js", script: "build:engine" }
@@ -209,7 +210,7 @@ const LIGHT_STEPS: Step[] = [
   { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
   {
     step: "unit",
-    cmd: ["bun", "test"],
+    cmd: ["bun", "test", ...TEST_ROOTS.map(r => `./${r}`)],
     failures: bunFailures,
     complete: (out, _logs, failures) => bunComplete(out, failures),
     rerun: fs =>
