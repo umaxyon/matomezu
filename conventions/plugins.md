@@ -94,7 +94,7 @@
 - 設定画面に設定カテゴリを足すときは、スロット `@matomezu/base:settings-categories` に置くウィジェットにし、`defineSettingsCategory` で作る（追加プラグインは `place` で置いてほしいと書く）
 - 書庫の画面で、システムフォルダの中身の代わりに出すビューは、スロット `@matomezu/base:system-folder-view` に置くウィジェット（`defineSystemFolderView`）で名乗る。名乗れるのは `holdsNothing` のシステムフォルダだけ（違えば台帳アセンブルの error）
 - 書庫のゴミ箱の帯（［ゴミ箱を空にする］の並び）に足すボタンは、スロット `@matomezu/base:trash-tools` に置くウィジェットにする
-- 参加を受け入れたときに出すダイアログに足す物は、スロット `@matomezu/base:participant-welcome-extras` に置くウィジェットにする（受け入れた参加者の id を受ける）。出すかはウィジェットが決める
+- 参加を受け入れたときに出すダイアログに足す物は、スロット `@matomezu/base:participant-welcome-extras` に置くウィジェットにする（受け入れた参加者の id を受ける）。出すかはウィジェットが決める。ダイアログの主ボタンになるボタンを出す間は、受けた `takePrimary` を呼んで受け持ち（返す関数で手放す）、その間 base は［閉じる］を主ボタンにしない
 
 ## base のコンポーネントとフック
 

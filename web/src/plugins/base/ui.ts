@@ -692,7 +692,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:trash-tools": Record<string, never> // 書庫の画面のゴミ箱の上の帯の、［ゴミ箱を空にする］の右に並べるボタン（library/trash-tools.ts）
-    "@matomezu/base:participant-welcome-extras": { participant: string } // ようこそのダイアログの、参加者の下に足す物（受け入れた参加者の id を受け取る。participant/WelcomeDialog.tsx）
+    // ようこそのダイアログの、参加者の下に足す物（participant/WelcomeDialog.tsx）。受け入れた参加者の id と、ダイアログの主ボタンを受け持つ間に呼ぶ takePrimary
+    // （返す関数で手放す。受け持つ物がある間は［閉じる］を主ボタンにしない）
+    "@matomezu/base:participant-welcome-extras": { participant: string; takePrimary: () => () => void }
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>
