@@ -5,13 +5,21 @@
   overflow: hidden;
   border-left: 1px solid var(--skin-border);
   background: var(--skin-surface-raised);
-  transition: width var(--side-panel-slide) ease;
+  /* 幅は 1 度で変え、パネルだけを滑らせる（幅を動かすと、動く間ずっと隣の画面を毎コマ並べ直して重い）。
+     閉じるときは、滑り出てから幅を 0 にする */
+  transition: transform var(--side-panel-slide) ease;
 }
 .panel[aria-hidden="true"] {
   border-left-width: 0;
+  transform: translateX(100%);
+  transition:
+    transform var(--side-panel-slide) ease,
+    width 0s var(--side-panel-slide),
+    border-left-width 0s var(--side-panel-slide);
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel {
+  .panel,
+  .panel[aria-hidden="true"] {
     transition: none;
   }
 }
