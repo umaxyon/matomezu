@@ -266,7 +266,7 @@ test("プラグイン API のクレートは、index と builtin が core と st
 })
 
 // 追加プラグインが借りる、名前から実物を引く表（plugin-modules/）: プラグイン API の入口を読んでよいのはここだけで、ここを読んでよいのはホストのエンジンと画面の入口だけ
-const MODULES_ALLOWED = ["plugin-entry", "plugin-entry/ui", "plugin-modules", "react", "react/jsx-runtime"]
+const MODULES_ALLOWED = ["plugin-entry", "plugin-entry/ui", "plugin-modules", "react", "react/jsx-runtime", "react-dom"]
 const MODULES_READERS = ["engine/engine.ts", "main.tsx"]
 
 test("plugin-modules は入口と React だけを読み、ホストのエンジンと画面の入口だけが読む", () => {

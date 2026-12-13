@@ -28,7 +28,7 @@
 - 向きは 土台 → `plugin-api` → ビルトインプラグインと `plugin-entry` → `plugin-modules` の一方向。`plugin-api` はプラグインを読まない（base の物を出し直すのは `plugin-entry`）
 - プラグインのファイルは役割で見る。見た目（`.tsx` と `ui.ts`）は `ui` と、`ui` が読んでよいものを読んでよく、ほかは `core`・`store`・zod だけ
 - 表と上の行で読んでよい物（zod・React・zustand）のほかに読んでよい外のライブラリは次だけ: Markdown を読むライブラリ（mdast-util-from-markdown・mdast-util-gfm・micromark-extension-gfm・日本語の句読点の後でも太字などを閉じる micromark-extension-cjk-friendly と micromark-extension-cjk-friendly-gfm-strikethrough と、その型の mdast）、コードを色付けするライブラリ（refractor と、その型の hast）、HTML を読むライブラリ（parse5）、文字参照（`&copy;` など）の名前の表のライブラリ（decode-named-character-reference。base が文字参照を読む関数にして、ほかのプラグインに出す）。ライブラリごとに決めた 1 つのファイルだけが読み、その型をプラグイン API に出さない（matomezu の形に移して出す）
-- 上の 2 行は base だけ。base 以外のビルトインプラグインは、`plugin-api` と base の入口だけを読み、土台を直に読まない。見た目は `plugin-api/ui`・`plugins/base/ui`・react も読み（react-dom は読まない。追加プラグインが借りられる物と合わせる）、見た目でないファイルは `plugin-api`・`plugins/base/index`・zod だけ。状態は `plugin-api/ui` のフック（「プラグイン」の「プラグインどうしの関係」）で読む。base はプラグイン API を読まない
+- 上の 2 行は base だけ。base 以外のビルトインプラグインは、`plugin-api` と base の入口だけを読み、土台を直に読まない。見た目は `plugin-api/ui`・`plugins/base/ui`・react も読み（react-dom は読まない。窓の上に重ねる物は base の部品で描く〈「プラグイン」の「base のコンポーネントとフック」〉）、見た目でないファイルは `plugin-api`・`plugins/base/index`・zod だけ。状態は `plugin-api/ui` のフック（「プラグイン」の「プラグインどうしの関係」）で読む。base はプラグイン API を読まない
 - 見た目でないファイルは、見た目を読まない
 - `web/src` のファイルどうしも、値で読む輪を作らない（型だけ読むのは除く）
 - これらはテストが見張る
