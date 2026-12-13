@@ -1,0 +1,164 @@
+/* 比べる画面の見た目 */
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  color: #222;
+  background: #f4f5f7;
+}
+#bar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 16px;
+  background: #5f6b7d;
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#bar select {
+  max-width: 420px;
+}
+#request {
+  margin: 8px 16px;
+  white-space: pre-wrap;
+}
+#list {
+  display: flex;
+  gap: 16px;
+  padding: 0 16px 16px;
+  align-items: flex-start;
+}
+#grid {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  max-width: 1400px;
+}
+.head {
+  font-weight: bold;
+  text-align: center;
+  padding: 6px;
+  background: white;
+  border: 1px solid #ccd;
+  border-radius: 6px;
+}
+.rowhead {
+  font-weight: bold;
+  padding: 6px;
+  background: white;
+  border: 1px solid #ccd;
+  border-radius: 6px;
+}
+.cell {
+  background: white;
+  border: 1px solid #ccd;
+  border-radius: 6px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cell.empty {
+  color: #999;
+  justify-content: center;
+  align-items: center;
+}
+.shot {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 2px;
+}
+.shot.on {
+  border-color: #3b82f6;
+  background: #eef4ff;
+}
+/* 一覧の絵は高さを抑え、縦に長いページは上から見せる */
+.pic {
+  position: relative;
+  line-height: 0;
+  max-height: 260px;
+  overflow: hidden;
+}
+#side .pic {
+  max-height: none;
+}
+.pic img {
+  width: 100%;
+  border: 1px solid #ddd;
+  background: white;
+}
+.pic img.sketch {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+}
+.nopic {
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #999;
+  border: 1px dashed #ccc;
+}
+.tag {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.ok {
+  color: #15803d;
+  font-weight: bold;
+}
+.ng {
+  color: #b91c1c;
+  font-weight: bold;
+}
+#detail {
+  width: 380px;
+  background: white;
+  border: 1px solid #ccd;
+  border-radius: 6px;
+  padding: 8px 12px;
+  position: sticky;
+  top: 52px;
+  max-height: calc(100vh - 70px);
+  overflow: auto;
+}
+.hint {
+  color: #888;
+}
+section h3 {
+  font-size: 13px;
+  margin: 10px 0 4px;
+  border-bottom: 1px solid #ddd;
+}
+pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  margin: 0;
+  background: #f7f7f9;
+  padding: 6px;
+  border-radius: 4px;
+}
+#side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 0 16px 16px;
+}
+#side .col {
+  background: white;
+  border: 1px solid #ccd;
+  border-radius: 6px;
+  padding: 8px 12px;
+}

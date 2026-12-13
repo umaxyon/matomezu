@@ -295,6 +295,28 @@ test("ほかの常駐でコピーした物はトーストで断る。写しで�
   stop()
 })
 
+test("定義の版が今と違う窓で写した物は、トーストで断り、何も貼らない（写しは写した時の定義の版を持つ）", () => {
+  const from = readyClip()
+  from.actions.select("s1", [place(from as never, NEST_BOX, { at: { x: 0, y: 0 } })])
+  from.actions.pressKey("Mod+C", ["stage"])
+  const carried = transfer()
+  from.clipboardEvent("copy", carried, HOST)
+  const wrapped = JSON.parse(carried.data.get("application/x-matomezu") ?? "{}")
+  expect(Object.keys(wrapped.defVersions).length).toBeGreaterThan(0)
+  const older = Object.fromEntries(
+    Object.entries(wrapped.defVersions as Record<string, number>).map(([id, v]) => [id, v + 1]),
+  )
+  carried.data.set("application/x-matomezu", JSON.stringify({ ...wrapped, defVersions: older }))
+
+  const to = readyClip()
+  to.actions.pressKey("Mod+V", ["stage"])
+  expect(to.clipboardEvent("paste", carried, HOST)).toBe(true)
+  expect(shapesOf(page(to as never))).toHaveLength(0)
+  expect(to.state.getState().toasts.map(t => t.message)).toEqual([
+    "@matomezu/paper:The plugins were updated, so this copy cannot be pasted",
+  ])
+})
+
 test("何も選ばずにキーで貼ると、写しを紙のビューに渡す（ビューがポインタの所に paper-paste-at で貼る）。選んでいれば渡さずその隣に、受けるビューが無ければ最初の空きに貼る", () => {
   const from = readyClip()
   const a = place(from as never, BOX, { at: { x: 0, y: 0 } })

@@ -1,0 +1,14 @@
+{
+  "title": "Claude と Codex の low〜high で、指針なしと v1 を比べる",
+  "programs": [
+    { "program": "claude", "model": "haiku" },
+    { "program": "claude", "model": "sonnet" },
+    { "program": "claude", "model": "opus" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "low" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "high" }
+  ],
+  "strategies": ["none", "guide-v1", "guide-v1-prompt", "guide-v1-by-model"],
+  "subjects": ["tune-expense", "tune-web", "tune-plans"],
+  "modes": ["default"],
+  "repeats": 3
+}

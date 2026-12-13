@@ -27,6 +27,8 @@ type PluginFiles struct {
 	UI          []byte // 画面で import() する JS（ES モジュール。無効の物は nil で、画面に配らない）
 	CSS         []byte // 無ければ nil（無効の物も nil）
 	Disabled    bool   // 無効（画面も、コードを動かさず id だけで組む）
+	// Origin は、インストール元（保管庫フォルダに入れた物で、記録のある物だけ。--plugin で足した物には無い）
+	Origin *plugin.Origin
 }
 
 // startPlugins は、立つときに追加プラグイン added を、依存先が先に来る順に 1 つずつ足す。無効でも組めない物（同じ id の物など）・ビルトインプラグインを依存先に書いた物と、
@@ -186,6 +188,32 @@ func (h *Hub) addPlugin(b *plugin.Bundle) error {
 	return nil
 }
 
+// replacePluginOn は、動いている追加プラグインを b に有効のまま入れ替える。b が組めない（壊れている・依存先が足りない）ときは、前の組に戻して断る（h.mu を持って呼ぶ）
+func (h *Hub) replacePluginOn(b *plugin.Bundle) error {
+	id := b.Manifest.ID
+	next := slices.Clone(h.plugins)
+	i := slices.IndexFunc(next, func(p *plugin.Bundle) bool { return p.Manifest.ID == id })
+	if i < 0 {
+		return fmt.Errorf("%w %q added", errNoPlugin, id)
+	}
+	next[i] = b
+	a, err := h.assemblePlugins(next)
+	if err != nil {
+		return err
+	}
+	if why, bad := a.failed[id]; bad {
+		h.unassemble()
+		return fmt.Errorf("the new version of %s cannot be assembled, so the installed one stays: %s", id, why)
+	}
+	if unmet := a.unmet[id]; len(unmet) > 0 {
+		h.unassemble()
+		return fmt.Errorf("the new version of %s lacks what it depends on, so the installed one stays: %v", id, unmet)
+	}
+	delete(h.failed, id)
+	h.useAssembled(a, "")
+	return nil
+}
+
 // turnPluginsOff は、利用者の設定で追加プラグイン ids を無効に戻して書き、書いたかを返す（どれも有効でなければ何もしない。窓には、このあとの組み直しの知らせで読み直させる。
 // h.mu を持って呼ぶか、立つときに呼ぶ）
 func (h *Hub) turnPluginsOff(ids []string) (bool, error) {
@@ -335,7 +363,8 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	}
 	h.loadSystemFolders()
 	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
-	moved, returned := h.settleLibrary(true)
+	moved, returned, pages := h.settleLibrary(true)
+	migrated := h.takeRecordsMigrated(pages)
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
 	}
@@ -347,7 +376,10 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	if returned > 0 {
 		told["returned"] = returned
 	}
-	if by != "" && (len(moved) > 0 || returned > 0) {
+	if len(migrated) > 0 {
+		told["migrated"] = migrated
+	}
+	if by != "" && (len(moved) > 0 || returned > 0 || len(migrated) > 0) {
 		told["by"] = by
 	}
 	h.broadcastAll("plugins", told)
@@ -375,20 +407,26 @@ func (h *Hub) EnabledPlugins() (enabled []EnabledPlugin, ok bool) {
 	return h.enabledLocked(h.engine.Enabled(), h.build.Version), true
 }
 
-// Plugins は画面に配る追加プラグインと、変わるたびに進む版
+// Plugins は画面に配る追加プラグインと、変わるたびに進む版（インストール元の記録は、h.mu を離してから読む）
 func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	files := make([]PluginFiles, len(h.plugins))
+	dirs := make([]string, len(h.plugins))
 	for i, b := range h.plugins {
 		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description}
+		dirs[i] = b.Dir
 		if !h.servesLocked(b) {
 			files[i].Disabled = true
 		} else {
 			files[i].UI, files[i].CSS = b.UI, b.CSS
 		}
 	}
-	return files, h.pluginsVersion
+	v := h.pluginsVersion
+	h.mu.Unlock()
+	for i, dir := range dirs {
+		files[i].Origin, _ = plugin.ReadOrigin(dir) // 読めない記録は、記録が無いのと同じ（同じ所から来たとは見ない）
+	}
+	return files, v
 }
 
 // servesLocked は、追加プラグイン b のコードとファイルを画面に配るか（無効の物は配らない）。h.mu を持って呼ぶ

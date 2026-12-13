@@ -92,6 +92,13 @@ type Numbered struct {
 }
 
 // Added は、書庫を整えて足したシステムフォルダ 1 つ: 行の id と印（定義の id）
+// Migrated は、版を移し替えたページの数 Pages とレコードの数 Records（移し替えた定義のプラグイン Plugin ごと）
+type Migrated struct {
+	Plugin  string `json:"plugin"`
+	Pages   int    `json:"pages,omitempty"`
+	Records int    `json:"records,omitempty"`
+}
+
 type Added struct {
 	ID           string `json:"id"`
 	SystemFolder string `json:"systemFolder"`
@@ -108,6 +115,7 @@ type Settled struct {
 	Purged   []string    `json:"purged,omitempty"` // 戻す先のバックヤードに同じ workKey の物が在って、戻さずに完全に消した物
 	Added    []Added     `json:"added,omitempty"`
 	Numbered []Numbered  `json:"numbered,omitempty"`
+	Migrated []Migrated  `json:"migrated,omitempty"` // 版を移し替えたページの数（移し替えた定義のプラグインごと）
 	Warning  string      `json:"warning,omitempty"`
 	// 完全に消えるページ・フォルダに結び付くレコード（対象の定義の boundEntry）を消す変わり。行の変わりと同じ書き込みで書く
 	Records []RecordChange `json:"records,omitempty"`

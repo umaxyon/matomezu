@@ -328,6 +328,8 @@ var migrations = []string{
 		id TEXT PRIMARY KEY,
 		version INTEGER NOT NULL
 	);`,
+	// レコードの行に、書いた対象の定義の版を持つ（種類の表 rec_<番号> にも。Go の移し替え。migrate_record_def_versions.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -380,6 +382,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	71: dropGoneTargets,
 	72: chartsToDatasets,
 	74: dropMailSenderBird,
+	76: addRecordDefVersions,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

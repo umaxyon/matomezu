@@ -37,18 +37,18 @@ export function Confirm({
   cancel,
   others,
   content,
-  danger = false,
   width,
+  danger = false,
   onOk,
   onCancel,
 }: {
   message: string
   detail?: readonly string[] // 文の下に、1 つずつ行にして出す
   ok: string // する（ボタンの名前）
+  danger?: boolean // するのが、気を付けて選ぶ操作（するボタンを危ない色にする）
   cancel: string // やめる（ボタンの名前）
   others?: readonly ConfirmChoice[] // する・やめるのほかの選び方（やめるとするの間に並べる）
   content?: ReactNode // 行の下、ボタンの上に置く中身（するときの選び方のチェックボックスなど）
-  danger?: boolean // するのが、消すなど取り消せない操作（するボタンを危ない色にする）
   width?: number // 枠の幅（無ければ小さな枠の幅。ボタンの名前が長いときに広げる）
   onOk: () => void
   onCancel: () => void

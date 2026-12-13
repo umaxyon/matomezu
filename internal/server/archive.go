@@ -65,6 +65,8 @@ type ArchiveRecord struct {
 	Subject string          `json:"subject"`
 	ID      string          `json:"id"`
 	Body    json.RawMessage `json:"body"`
+	// DefVersion は、レコードを書いた対象の定義の版（版 1 は書かない。入れるときに今の版へ移し替える）
+	DefVersion int `json:"defVersion,omitempty"`
 }
 
 // archived は、組んだアーカイブ（zip にする前）
@@ -119,7 +121,11 @@ func (h *Hub) archive(subject, id string) (*archived, error) {
 		if r == nil {
 			return nil, fmt.Errorf("the record %s %s is not there", k.Subject, k.ID)
 		}
-		a.body.Records = append(a.body.Records, ArchiveRecord{Subject: k.Subject, ID: k.ID, Body: r.Body})
+		written := ArchiveRecord{Subject: k.Subject, ID: k.ID, Body: r.Body}
+		if v := h.kinds[k.Subject].Version; v > 1 {
+			written.DefVersion = v
+		}
+		a.body.Records = append(a.body.Records, written)
 		if records[k.Subject] == nil {
 			records[k.Subject] = map[string]json.RawMessage{}
 		}

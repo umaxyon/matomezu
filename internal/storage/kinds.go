@@ -12,8 +12,9 @@ import (
 // kind は、レコードの種類 1 つの置き場所: 種類ごとの表の名前と、索引キーの宣言（i 番目の索引キーは列 k<i> に置く）。
 // 表と列の名前は番号から作り、プラグインが決めた id や名前を SQL に入れない
 type kind struct {
-	table string
-	keys  []KeySpec
+	table   string
+	keys    []KeySpec
+	version int // 今の対象の定義の版（SetKinds で伝えられた物。伝えられる前は 1）
 }
 
 func (k kind) column(name string) (string, string, bool) {
@@ -59,7 +60,7 @@ func (s *sqlStorage) loadKinds() error {
 		if err := json.Unmarshal([]byte(spec), &keys); err != nil {
 			return err
 		}
-		kinds[subject] = kind{fmt.Sprintf("rec_%d", n), keys}
+		kinds[subject] = kind{fmt.Sprintf("rec_%d", n), keys, max(1, s.defVersions[subject])}
 	}
 	s.kinds = kinds
 	return rows.Err()
@@ -75,7 +76,7 @@ func createKind(tx *txn, table string, keys []KeySpec) error {
 	if tx.pg {
 		text, integer = textPG, "BIGINT"
 	}
-	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id ` + text + ` PRIMARY KEY, body ` + text + ` NOT NULL, version ` + integer + ` NOT NULL, updated_at ` + text + ` NOT NULL` + cols + `)`); err != nil {
+	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id ` + text + ` PRIMARY KEY, body ` + text + ` NOT NULL, version ` + integer + ` NOT NULL, def_version ` + integer + ` NOT NULL DEFAULT 1, updated_at ` + text + ` NOT NULL` + cols + `)`); err != nil {
 		return err
 	}
 	for i := range keys {
@@ -127,7 +128,7 @@ func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 			if err := createKind(tx, table, keys); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`INSERT INTO `+table+` (id, body, version, updated_at) SELECT id, body, version, updated_at FROM records WHERE subject = ?`, spec.Subject); err != nil {
+			if _, err := tx.Exec(`INSERT INTO `+table+` (id, body, version, def_version, updated_at) SELECT id, body, version, def_version, updated_at FROM records WHERE subject = ?`, spec.Subject); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DELETE FROM records WHERE subject = ?`, spec.Subject); err != nil {
@@ -147,7 +148,7 @@ func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 			if err := createKind(tx, have.table, keys); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`INSERT INTO ` + have.table + ` (id, body, version, updated_at) SELECT id, body, version, updated_at FROM ` + old); err != nil {
+			if _, err := tx.Exec(`INSERT INTO ` + have.table + ` (id, body, version, def_version, updated_at) SELECT id, body, version, def_version, updated_at FROM ` + old); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DROP TABLE ` + old); err != nil {
@@ -160,6 +161,10 @@ func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 	}
 	if err := tx.Commit(); err != nil {
 		return err
+	}
+	s.defVersions = map[string]int{}
+	for _, spec := range specs {
+		s.defVersions[spec.Subject] = max(1, spec.Version)
 	}
 	return s.loadKinds()
 }
@@ -226,7 +231,7 @@ func (s *sqlStorage) Record(subject, id string) (*Record, error) {
 	var body string
 	var err error
 	if k, ok := s.kinds[subject]; ok {
-		err = s.db.QueryRow(`SELECT body, version FROM `+k.table+` WHERE id = ?`, id).Scan(&body, &r.Version)
+		err = s.db.QueryRow(`SELECT body, version FROM `+k.table+` WHERE id = ? AND def_version = ?`, id, k.version).Scan(&body, &r.Version)
 	} else {
 		err = s.db.QueryRow(`SELECT body, version FROM records WHERE subject = ? AND id = ?`, subject, id).Scan(&body, &r.Version)
 	}
@@ -329,9 +334,13 @@ func (s *sqlStorage) Find(subject string, q Query) ([]Found, error) {
 }
 
 // condSQL は、種類 k の索引キーの条件 conds を、列への条件の文と引数にする（宣言に無いキーや、型の合わない値は ErrUnknownKey）
+// 種類の表なら、今の定義の版で書いた行だけに絞る条件が先に入る
 func condSQL(k kind, conds []Cond) ([]string, []any, error) {
 	var where []string
 	var args []any
+	if k.table != "records" {
+		where, args = []string{"def_version = ?"}, []any{k.version}
+	}
 	for _, c := range conds {
 		col, typ, has := k.column(c.Key)
 		if !has {

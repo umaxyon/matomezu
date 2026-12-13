@@ -6,7 +6,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Rules that no error tells you
 
-- An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings.
+- An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
 - Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
 - Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
@@ -40,6 +40,18 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Built-in plugins (`@matomezu/...`) are never written in `dependencies`.
 - To let other plugins answer an extension point of yours, put its types in a package of its own, which they read with `import type` (examples `ex6-spec`, `ex6`, `ex7`).
 
+## Changing the shape of your data
+
+- An item (a shape or a connector), a page type and a subject each have a definition version: `version` in the definition, a whole number. It is not the plugin's `version` in `matomezu.json` (semver) nor `pluginApi`.
+- When you change the shape or the meaning of the data a definition decides (a placed item, a page, a record), raise its `version` and write in `migrate` the function that turns the data of the previous version into the next.
+- A `migrate` function decides the next shape only from the data it is given: it reads no other data, no time and no random number, and gives the same result for the same data.
+- matomezu writes in the data the definition versions it was written with. Do not write or read them.
+- Moving data to the new version does not go through actions: no permission steps, no follow steps, nothing in the screen's history. A page that does not fit its definition after it is moved cannot be read, and a record that does not fit is kept as it is, unused, with a warning.
+- It goes one way. When the user goes back to an older version of your plugin, the pages written by the newer version cannot be read and its records are not used, until the plugin is updated again; an action that writes a record with the id of such a record is refused.
+- A page type with `answer` that changes the shape of its answers when it raises its version writes `migrate` in `answer` too, for those versions only: matomezu moves the answers kept with the copies of its pages.
+- Copies on the clipboard and change proposal mails are not moved: when their definition versions differ from now, they are not pasted or applied.
+- A subject whose records hold copies of pages writes `pageCopies`: how to take the copies out of a record and put them back. matomezu moves the copies as it moves pages; a record with a copy that cannot be moved is kept as it is, with a warning.
+
 ## Files
 
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
@@ -47,9 +59,11 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Installing
 
-- `matomezu install-plugin <folder>` copies the folder into matomezu and replaces the copy of the same id. A running matomezu takes it at once. Then the user enables it in the settings (see the first section).
+- `matomezu install-plugin <source>` copies the plugin into matomezu and replaces the copy of the same id. The source is a folder, a zip or a tgz on the machine, an npm package (`@you/hello`, `@you/hello@1.2.0`), or an https URL of a zip or a tgz (matomezu keeps it without its query, so a signed URL's key is not shown). A running matomezu takes it at once. Then the user enables it in the settings (see the first section).
+- An older version than the installed one is refused without `--downgrade`.
+- An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
-- To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings. Use install-plugin while you make it.
+- To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
 
 ## Tests
 

@@ -4,6 +4,7 @@ import type { z } from "zod"
 import type { CapabilityTable, ConnectorItemExtras, ShapeItemExtras } from "../catalog"
 import type { Size } from "../geom"
 import type { MessageKey } from "../i18n/i18n"
+import type { Migrations } from "./migrate"
 import type { TokenDef } from "./theme"
 
 // アイテムが持つケイパビリティ（core/catalog.ts の CapabilityTable の名前）。土台とプラグインの処理が、アイテムに何ができるかを見るのに使う
@@ -11,7 +12,8 @@ type Capability = keyof CapabilityTable & string
 
 interface ItemBase<Tt extends string = MessageKey> {
   id: string // 本当の id（「プラグインの id:名前」。例: @matomezu/box:shape-box）。データはこれで参照する
-  version: number // 項目の形の版
+  version?: number // 定義の版（項目の形が変わったら上げる。書かなければ 1）
+  migrate?: Migrations // 古い版のアイテムを今の版にする関数（core/def/migrate.ts）
   title: Tt
   capabilities: readonly Capability[]
   props: z.ZodType // 置いたアイテムが持つ項目の形

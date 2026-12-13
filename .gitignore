@@ -29,3 +29,9 @@ node_modules/
 # 手元の作業の出力（コミットしない。scripts/relay-log.ts の記録など）
 /tmp/
 /test-results/
+
+# 描き方の指針を比べる道具の、試しの常駐の保管庫フォルダと実行ファイル（eval/drawing/run.ts）
+/eval/drawing/.home/
+/eval/drawing/.cache/
+# 比べる画面の絵（eval/drawing/run.ts shoot で撮り直せる）
+/eval/drawing/results/images/

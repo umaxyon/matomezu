@@ -21,20 +21,20 @@ func TestTheScreenInstallsAPluginItRead(t *testing.T) {
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 	stage := func(dir string) (ok bool, reason string, p StagedPlugin) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]string{"path": dir})
-		_, got := send(t, "POST", s.URL+"/api/screen-plugins/stage-path", string(body), nil)
+		body, _ := json.Marshal(map[string]string{"text": dir})
+		_, got := send(t, "POST", s.URL+"/api/screen-plugins/stage-source", string(body), nil)
 		var res struct {
 			OK     bool         `json:"ok"`
 			Reason string       `json:"reason"`
 			Plugin StagedPlugin `json:"plugin"`
 		}
 		if err := json.Unmarshal([]byte(got), &res); err != nil {
-			t.Fatalf("stage-path = %s", got)
+			t.Fatalf("stage-source = %s", got)
 		}
 		return res.OK, res.Reason, res.Plugin
 	}
-	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/stage-path", `{"path":"`+ex2Dir+`"}`, map[string]string{"Cookie": ""}); code < 400 {
-		t.Fatalf("stage-path without the screen cookie = %d", code)
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/stage-source", `{"text":"`+ex2Dir+`"}`, map[string]string{"Cookie": ""}); code < 400 {
+		t.Fatalf("stage-source without the screen cookie = %d", code)
 	}
 	if ok, reason, _ := stage(filepath.Join(t.TempDir(), "none")); ok || reason != "not-found" {
 		t.Fatalf("stage a missing folder = %v %q", ok, reason)
