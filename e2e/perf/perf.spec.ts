@@ -1,7 +1,7 @@
 // 箱を数百と線を置いたときの速さ。合否は付けず、数値を端末の表と e2e/.perf/<日時>.json に出す。
-// - 描き方: 箱 100・200・300 と線のブックを置き（JSON を PUT）、開くまで・パン（ホイール）・箱のドラッグ・〇から線を引く・左右に同じブックを開いてのパンを測る。
-//   ツリー（節 100・200・300）とディレクトリ構成図（中身 100・200・300）も、開くまで・パン・左右でのパンを測る
-// - アクション: AI の入口から item-place と line-connect を 300 まで重ね、1 回の perform の時間を 100 ずつに分けて測る
+// - 描き方: 箱 100・200・250 と線のブックを置き（JSON を PUT）、開くまで・パン（ホイール）・箱のドラッグ・〇から線を引く・左右に同じブックを開いてのパンを測る。
+//   ツリー（節 100・200・250）とディレクトリ構成図（中身 100・200・250）も、開くまで・パン・左右でのパンを測る
+// - アクション: AI の入口から item-place と line-connect を 250 まで重ね、1 回の perform の時間を COUNTS の区切りごとに分けて測る
 // - 書庫から開く: 参加者の AI（用意の口が置く 1 人）と、その担当のチケット 0・200・400 枚、書庫ホームにブック 20 冊を置き、コントロールセンターの書庫でブックを 2 回押して開くまでの
 //   操作の応答（INP が見る、押してから次の絵が出るまで）と長い処理を測る（書庫の行ごとに出す作業机の計算が、担当のチケットの数で重くならないか）
 // - 書庫の大きさ: 箱 100 のページを持つブックを 0・100・200 冊と増やし、それぞれで小さなブックを開くまでと、/api/data の大きさと、開いたあとの JS ヒープ（ガベージコレクションの後）と、
@@ -24,7 +24,7 @@ test.use({ books: [] })
 
 test.describe.configure({ mode: "serial" })
 
-const COUNTS = [100, 200, 300]
+const COUNTS = [100, 200, 250] // いちばん大きい数は、箱と線でページのアイテムの上限（500）に入る数
 const PAN_STEPS = 60 // ホイールを回す回数（行きと帰りで半分ずつ）
 const DRAG_STEPS = 60 // ドラッグでポインタを動かす回数（行きと帰りで半分ずつ）
 
@@ -196,7 +196,7 @@ for (const o of OTHERS)
     })
   }
 
-test("アクション: AI の入口から箱と線を 300 まで足す", async ({ page, request }) => {
+test("アクション: AI の入口から箱と線を 250 まで足す", async ({ page, request }) => {
   const headers = await joinedAiAuth()
   await openFirstBook(page)
   const perform = async (body: Record<string, unknown>) => {
@@ -245,8 +245,8 @@ test("アクション: AI の入口から箱と線を 300 まで足す", async (
     })
     connects.push(done.ms)
   }
-  for (const upTo of COUNTS) {
-    const from = upTo - 100
+  for (const [i, upTo] of COUNTS.entries()) {
+    const from = COUNTS[i - 1] ?? 0
     results.actions.push({
       range: `${from + 1}-${upTo}`,
       itemPlace: summary(places.slice(from, upTo)),
