@@ -165,7 +165,7 @@ async function accept(page: Page, link: string, sessionName: string) {
   return page.getByRole("dialog", { name: "ようこそ" })
 }
 
-test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る所を出し、作るとタスクボードに出て、次の受け入れでは出さない", async ({
+test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る所を出して［作る］を主ボタンにし、作るとタスクボードに出て、次の受け入れでは出さない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -174,6 +174,9 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await expect(welcome).toContainText("matomezu へようこそ")
   const make = welcome.getByRole("button", { name: "作る" })
   await expect(make).toBeDisabled()
+  // 主ボタンは［作る］で、［閉じる］はふつうのボタン
+  await expect(make).toHaveClass(/submit/)
+  await expect(welcome.getByRole("button", { name: "閉じる" })).not.toHaveClass(/submit/)
   await expect(welcome).toContainText("番号は T-0001 から")
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
@@ -193,6 +196,7 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   const next = await accept(page, "e2e-link-first-project-2", "sub5_work")
   await expect(next).toContainText("が参加しました")
   await expect(next).not.toContainText("matomezu へようこそ")
+  await expect(next.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
 })
 
 test("セッション id を join で運ぶ AI（フックの無い AI）は、受け入れた直後から準備中でなく、呼ばれると最終アクセスが出る", async ({
