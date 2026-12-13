@@ -57,7 +57,8 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-context": { ticket: string } // タスクボードのチケットカード（右クリックしたチケットの id）
   }
   interface SlotTable {
-    "@matomezu/taskboard:plugin-frames": { project: string } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id を受け取る）
+    "@matomezu/taskboard:plugin-frames": { project: string; top: boolean } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id と、プロジェクトの画面の一番上のボードかを受け取る）
+    "@matomezu/taskboard:lane-frames": { project: string; lane: string; top: boolean } // レーンのチケットカードの並びの先頭に置く、プラグインフレーム（そのボードのプロジェクトとレーンの id と、プロジェクトの画面の一番上のボードかを受け取る）
     "@matomezu/taskboard:story-map-footer": { project: string } // ストーリーの地図の帯の、［＋ ストーリー］の右に並べるボタン（そのストーリーの地図のプロジェクトの id を受け取る）
     "@matomezu/taskboard:project-settings-general": { project: string } // プロジェクトの設定の全般のタブの末尾の行（直すプロジェクトの id を受け取る）
     "@matomezu/taskboard:first-project-steps": FirstProjectStepProps // ウェルカムステッパーの、作成のあとに続ける段（作ったプロジェクト・受け入れた参加者の id と、次の段へ進む next を受け取る）

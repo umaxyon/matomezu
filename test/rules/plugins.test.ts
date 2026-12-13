@@ -7,6 +7,9 @@ import { WEB_ENTRIES } from "../../scripts/web-build"
 import {
   ADDED,
   added,
+  BUNDLED,
+  bundled,
+  bundledFolders,
   crateOf,
   filesEnding,
   folders,
@@ -39,7 +42,7 @@ test("画面のビルドが別に組む Web Worker のファイルは base の�
 
 test("型の書き足し（declare module）は core/catalog.ts そのもの（見本は matomezu/catalog）に向ける", () => {
   const CATALOG = join(SRC, "core/catalog")
-  const bad = [...sources, ...added].flatMap(f =>
+  const bad = [...sources, ...added, ...bundled].flatMap(f =>
     [...f.text.matchAll(/declare module\s+["']([^"']+)["']/g)]
       .map(m => m[1]!)
       .filter(target => {
@@ -53,25 +56,27 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 })
 
 // プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
+// 同梱プラグイン（bundled-plugins）のテストのファイルは除く
+const bundledSources = bundled.filter(f => f.rel.split("/")[1] !== "test").map(f => ({ ...f, rel: `bundled/${f.rel}` }))
 test("プラグインが機能台帳に足す定義（kit.define…）は、見た目でないファイルにだけ書く", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && (f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts")))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => f.rel.endsWith(".tsx") || f.rel.endsWith("/ui.ts"))
     .filter(f => /\bkit\.define[A-Z]/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
 
 test("プラグインの文言の表（defineMessages）は、messages.ts にだけ書く", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && !f.rel.endsWith("/messages.ts"))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => !f.rel.endsWith("/messages.ts"))
     .filter(f => /\bdefineMessages\(/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
 
 test("見た目を結ぶ（definePluginUi）のは、プラグインの ui だけ", () => {
-  const offenders = sources
-    .filter(f => crateOf(f.rel) === "plugins" && !/\/ui\.tsx?$/.test(f.rel))
+  const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
+    .filter(f => !/\/ui\.tsx?$/.test(f.rel))
     .filter(f => /\bdefinePluginUi\(/.test(f.text))
     .map(f => f.rel)
   expect(offenders).toEqual([])
@@ -90,9 +95,10 @@ const parsesAsTs = (text: string) => {
 }
 test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。追加プラグインの見本と scaffold の雛形も）", () => {
   const builtin = sources.filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
-  const samples = added
-    .filter(f => basename(f.rel) === "ui.tsx")
-    .map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` }))
+  const samples = [
+    ...added.filter(f => basename(f.rel) === "ui.tsx").map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` })),
+    ...bundled.filter(f => basename(f.rel) === "ui.tsx").map(f => ({ ...f, rel: `bundled-plugins/${f.rel}` })),
+  ]
   const scaffold = filesEnding(SCAFFOLD, "ui.tsx.tmpl").map(path => ({
     rel: relative(ROOT, path),
     text: readFileSync(path, "utf8"),
@@ -202,6 +208,40 @@ test("追加プラグインの見本はプラグイン API と連携ポイント
   expect(bad).toEqual([])
 })
 
+// 同梱プラグイン（bundled-plugins/<名前>）: 外の作り手と同じく、プラグイン API の名前だけを読み、ほかのフォルダを読まない。
+// 見た目でないファイルは matomezu/ui も React も、自分の見た目も CSS も読まない。テスト（test/ の下）は matomezu/testing なども読む
+test("同梱プラグインはプラグイン API だけを読み、自分のフォルダの外を読まない", () => {
+  expect(bundledFolders.length).toBeGreaterThan(0)
+  const bad = bundled.flatMap(f => {
+    const own = f.rel.split("/")[0]!
+    const isTest = f.rel.split("/").includes("test")
+    const view = isView(f.rel) && !isTest
+    return readsOf(f.text)
+      .filter(({ spec: s, typeOnly }) => {
+        if (s.startsWith(".")) {
+          const target = relative(BUNDLED, resolve(dirname(f.path), s))
+          if (target.split("/")[0] !== own) return true
+          const targetIsView = isView(target) || bundled.some(a => a.rel === `${target}.tsx`)
+          return !view && !isTest && (s.endsWith(".css") || targetIsView)
+        }
+        if (s === "matomezu") return false
+        if (s === "matomezu/catalog") return !typeOnly
+        if (isTest) return !["matomezu/testing", "matomezu/ui", "bun:test", "@testing-library/react"].includes(s)
+        return !(["matomezu/ui", "react"].includes(s) && view)
+      })
+      .map(({ spec }) => `${f.rel} → ${spec}`)
+  })
+  expect(bad).toEqual([])
+})
+
+test("同梱プラグインは matomezu.json を持ち、tsconfig を package.json の typecheck で確かめる", () => {
+  const typecheck = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: { typecheck: string } })
+    .scripts.typecheck
+  const projects = [...typecheck.matchAll(/-p (\S+)/g)].map(m => m[1]!.replace(/\/tsconfig\.json$/, ""))
+  expect(bundledFolders.filter(name => !existsSync(join(BUNDLED, name, "matomezu.json")))).toEqual([])
+  expect(bundledFolders.map(name => `bundled-plugins/${name}`).filter(p => !projects.includes(p))).toEqual([])
+})
+
 test("連携ポイントは型の宣言だけを持つ（最上位は declare module・import type・export type だけ）", () => {
   const files = added.filter(f => named(specs, f.rel.split("/")[0]!))
   expect(files.length).toBeGreaterThan(0)
@@ -278,12 +318,13 @@ test("場所（ステージ・スクリーン）を id で名指すのは土台�
 })
 
 // プラグインが受け取る状態は隠しページを除いた物。隠しページ入りの状態を読む口（ui の useStateWithHidden）は、土台の行えるかを問う所・コマンドの文脈を組む所だけが使い、
-// プラグイン（base と見本も）は使わない
+// プラグイン（base と見本と同梱プラグインも）は使わない
 test("プラグインは、隠しページ入りの状態を読む口（useStateWithHidden）を使わない", () => {
   const reads = /\buseStateWithHidden\b/
   const files = [
     ...sources.filter(f => crateOf(f.rel) === "plugins"),
     ...added.map(f => ({ ...f, rel: `added/${f.rel}` })),
+    ...bundled.map(f => ({ ...f, rel: `bundled/${f.rel}` })),
   ]
   expect(files.filter(f => reads.test(f.text)).map(f => f.rel)).toEqual([])
 })
