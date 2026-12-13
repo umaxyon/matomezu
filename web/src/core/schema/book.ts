@@ -47,8 +47,8 @@ type PageData<T> = Page &
 export type AnyPage = { [K in PageTypeId]: PageData<PageTypeTable[K]> }[PageTypeId]
 export type PageOf<T extends PageTypeId> = PageData<PageTypeTable[T]>
 
-// 読めないページの理由の warning の番号（タイプが機能台帳に無い・タイプの形に合わない・タイプの決まりを守らない）
-const UNREADABLE_CODES = ["W027", "W028", "W029"] as const satisfies readonly WarningCode[]
+// 読めないページの理由の warning の番号（タイプが機能台帳に無い・タイプの形に合わない・タイプの決まりを守らない・定義より新しい版の物を持つ）
+const UNREADABLE_CODES = ["W027", "W028", "W029", "W041"] as const satisfies readonly WarningCode[]
 export type UnreadableCode = (typeof UNREADABLE_CODES)[number]
 
 // エントリ 1 つ: ページ（kind: "page"）か、1 つのタイプのページだけを入れるバインダ（kind: "binder"。中身も同じ並びで、入るのはページだけ）。

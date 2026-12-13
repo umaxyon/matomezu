@@ -108,6 +108,8 @@ type Engine struct {
 	archivePreview func(string) string
 	archiveImport  func(string) string
 	records        func(string) string
+	matchRecords   func(string) string
+	matchCopies    func(string, string) string
 	joinedMsg      func(string, string) string
 	workTitle      func(string, string, string) string
 	leftTitle      func(string, string) string
@@ -230,6 +232,15 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間に、アセット id がこのホストに在るかを引く口（行っていない間と、口を渡されていないときは、在ると答える）
+	if err := vm.Set("matomezuHostAsset", func(id string) bool {
+		if e.source == nil {
+			return true
+		}
+		return e.source.HasAsset(id)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js が行っている間に、レコード 1 件のアノテーションを引く口（並びの JSON。無ければ、行っていない間と口を渡されていないときも、空の文字）
 	if err := vm.Set("matomezuHostRecordAnnotations", func(subject, id string) string {
 		if e.source == nil {
@@ -323,6 +334,8 @@ func New() (*Engine, error) {
 		{"matomezuAssetPages", &e.assetPages},
 		{"matomezuPageUsers", &e.pageUsers},
 		{"matomezuCheckRecords", &e.records},
+		{"matomezuMatchRecordVersions", &e.matchRecords},
+		{"matomezuMatchPageCopies", &e.matchCopies},
 		{"matomezuRunOnceActions", &e.once},
 		{"matomezuSystemFolders", &e.sysFolders},
 		{"matomezuSettleLibrary", &e.settle},

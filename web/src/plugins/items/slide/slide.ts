@@ -319,7 +319,7 @@ export const RECTANGLE = kit.defineShape({
 export const PATTERN_SHAPE = kit.defineShape({
   id: "slide-pattern",
   kind: "shape",
-  version: 2,
+  version: 1,
   title: "Pattern",
   capabilities: DRAWING_CAPABILITIES,
   toolbox: true,

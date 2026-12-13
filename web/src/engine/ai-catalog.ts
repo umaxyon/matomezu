@@ -31,6 +31,7 @@ export function aiCatalog(of: Assembled) {
   const { actions, items, settings, subjects, pageTypes, examples, annotations, mails, ...whole } = tables
   return {
     ...tables,
+    pageTypes: pageTypes.map(({ indexDrawingGuide: _, ...t }) => t),
     index: {
       actions: actions.map(a => ({ id: a.id, target: a.target, title: a.title })),
       items: items.map(i => ({ id: i.id, kind: i.kind, title: i.title })),
@@ -41,6 +42,7 @@ export function aiCatalog(of: Assembled) {
         title: t.title,
         grouping: t.grouping,
         grows: t.grows,
+        ...(t.indexDrawingGuide ? { drawingGuide: t.indexDrawingGuide } : {}), // 全文の指針を取るように促す 1 行
         ...(t.examples ? { examples: t.examples } : {}),
       })),
       annotations: annotations.map(a => ({ id: a.id, title: a.title, description: a.description })),
@@ -79,6 +81,8 @@ function aiTables(of: Assembled) {
       ...(t.aiFieldsOutline ? { fieldsOutline: t.aiFieldsOutline.aiDescription } : {}), // read_page の outline で目次になるフィールドの形と引き方
       ...pageTypeShapesForAI(catalog, t.id),
       ...(t.examples?.length ? { examples: t.examples.map(e => e.id) } : {}), // そのタイプの作例（examples の表の id）
+      ...(t.aiDrawingGuide ? { drawingGuide: t.aiDrawingGuide.guide } : {}), // 描くときの見せ方の判断の基準
+      ...(t.aiDrawingGuide?.index ? { indexDrawingGuide: t.aiDrawingGuide.index } : {}), // 目次に出す 1 行（目次へ移し、全文からは外す）
     })),
     // 作例（ページのタイプが名乗る、そのタイプで書ける図の例）: いつ使うか（英語）と、英語で組んだページ（read_page と同じ見せ方）
     examples: examplesOf(catalog).map(e => ({

@@ -210,13 +210,19 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 		}
 		return base(r, via)
 	}
+	// 残す・出す URL は、クエリと # のあとを除いた物（署名付きの URL の鍵を、インストール元の記録と画面に出さない）
+	shown := *u
+	shown.RawQuery, shown.ForceQuery, shown.Fragment, shown.RawFragment = "", false, "", ""
 	res, err := client.Do(req)
 	if err != nil {
+		if ue, ok := errors.AsType[*url.Error](err); ok { // url.Error の文は、クエリの付いた URL を出す
+			ue.URL = shown.String()
+		}
 		return nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("%w: %s", errSourceNotFound, u.Redacted())
+		return nil, fmt.Errorf("%w: %s", errSourceNotFound, shown.String())
 	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s answered %s", u.Host, res.Status)
@@ -228,5 +234,5 @@ func (h *Hub) fetchURL(raw string) (*fetched, error) {
 	if len(body) > maxStagedZip {
 		return nil, fmt.Errorf("it is larger than %d bytes", maxStagedZip)
 	}
-	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: u.String()})
+	return h.unpack(body, plugin.Origin{Kind: plugin.OriginURL, URL: shown.String()})
 }

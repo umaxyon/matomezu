@@ -185,6 +185,10 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "⚠ It is older than the installed {version}",
     ja: "⚠ 入っている {version} より古い版です",
   },
+  "Pages written by a newer version move to the unreadable folder (they come back when a newer version is installed)": {
+    en: "Pages written by a newer version move to the unreadable folder (they come back when a newer version is installed)",
+    ja: "新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）",
+  },
   "⚠ It comes from another place than the installed one": {
     en: "⚠ It comes from another place than the installed one",
     ja: "⚠ 入っている物と別の所から来た物です",

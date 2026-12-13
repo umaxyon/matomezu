@@ -203,7 +203,7 @@ test("ticket-leave は抜ける: カレントワークを none に。unassign �
   expect(act(ai(b), "ticket-leave", {}, { record: t1 }).ok).toBe(false)
 })
 
-test("完了・削除すると、そのチケットを指すカレントワークは全部 none（同じトランザクション）", () => {
+test("完了すると、そのチケットを指すカレントワークは全部 none（同じトランザクション）。作業中のチケットは消せない", () => {
   const { user, room, doing, add, work } = board()
   const a = room("あ")
   const b = room("い")
@@ -213,8 +213,9 @@ test("完了・削除すると、そのチケットを指すカレントワー�
   expect([work(a), work(b)]).toEqual(["none", "none"])
   const t2 = add({ lane: doing, assignees: [a] })
   expect(work(a)).toBe(t2)
-  user("ticket-remove", {}, { record: t2 })
-  expect(work(a)).toBe("none")
+  // ticket-remove が消せるのは完了の物だけ
+  expect(user("ticket-remove", {}, { record: t2 }).ok).toBe(false)
+  expect(work(a)).toBe(t2)
 })
 
 test("ワークルームを消すと、同じ書き込みでそのカレントワークを消し、ロック中のチケットも含めて担当から外す（消えた先の片付け）", () => {
@@ -458,7 +459,7 @@ test("今の作業が替わると、管理者のワークルームにも、替�
   expect(none.hostMessages?.map(m => m.plugin)).toEqual(["@matomezu/base"])
 })
 
-test("作業が替わった知らせは、前のチケットの今を言う: 消した・完了した・担当から外れた・作業中のレーンに無い・まだカレントチケットになれる", () => {
+test("作業が替わった知らせは、前のチケットの今を言う: 完了した・担当から外れた・作業中のレーンに無い・まだカレントチケットになれる", () => {
   const { act, user, room, project, doing, todo, add, world } = board()
   const admin = room("管理")
   const a = room("あ")
@@ -487,14 +488,6 @@ test("作業が替わった知らせは、前のチケットの今を言う: 消
   expect(toAdmin(user("ticket-update", { lane: todo }, { record: t2 }))).toContain(
     `T-0002 二 is not completed: it is in lane "${todoName}" (${todo}), which is not a working lane.`,
   )
-  // 消した（名前は読めないので id で言う）
-  const t3 = add({ name: "三", lane: doing, assignees: [a] })
-  const removed = user("ticket-remove", {}, { record: t3 })
-  expect(toAdmin(removed)).toContain(`(it was ${t3}). ${t3} was removed.`)
-  // 消した作業は引継ぎ対象チケットにならないので、AI には止まって会話を空にしろと言わない
-  expect(toA(removed)).toContain(`${t3} was removed.`)
-  expect(toA(removed)).not.toContain("@matomezu/base:refresh-request")
-  expect(world().records[WORKROOM.id]?.[a]).not.toHaveProperty("handoffTarget")
 })
 
 test("会話を空にする頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文とそのチケット。無い・そのチケットを消したなら無し", () => {
@@ -506,6 +499,9 @@ test("会話を空にする頼み: 引継ぎ対象チケットがあれば refre
   act(ai(a), "ticket-start", {}, { record: add({ name: "二" }) })
   expect(due()?.text).toContain("You left T-0001 一")
   expect(due()?.text).toContain("@matomezu/base:refresh-request")
+  expect(due()?.target).toEqual({ subject: TICKET.id, id: t1 })
+  // 消せるのは完了の物だけ
+  user("ticket-complete", {}, { record: t1 })
   expect(due()?.target).toEqual({ subject: TICKET.id, id: t1 })
   user("ticket-remove", {}, { record: t1 })
   expect(due()).toBeUndefined()
@@ -610,7 +606,7 @@ test("カレントチケットが終わると、担当で作業中のレーン�
   expect(work(a)).toBe(t4)
 })
 
-test("カレントチケットの担当から外れる・作業中のレーンを出る・消すと、残る 1 枚がカレントになる", () => {
+test("カレントチケットの担当から外れる・作業中のレーンを出ると、残る 1 枚がカレントになる", () => {
   const { user, room, doing, todo, add, work } = board()
   const a = room("あ")
   const t1 = add({ lane: doing, assignees: [a] })
@@ -620,9 +616,6 @@ test("カレントチケットの担当から外れる・作業中のレーン�
   user("ticket-update", { assignees: [a] }, { record: t1 })
   user("ticket-update", { lane: todo }, { record: t2 })
   expect(work(a)).toBe(t1)
-  user("ticket-update", { lane: doing }, { record: t2 })
-  user("ticket-remove", {}, { record: t1 })
-  expect(work(a)).toBe(t2)
 })
 
 test("ticket-leave は、抜けた物を除いて残る 1 枚をカレントにし、結果で返す。2 枚以上なら none と、その並び（waiting）", () => {

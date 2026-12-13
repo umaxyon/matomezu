@@ -139,6 +139,14 @@ func TestStagesAURL(t *testing.T) {
 		t.Fatalf("stage it again = %+v, %v", s, err)
 	}
 	h.Unstage(s.Staged)
+	// 署名付きの URL: クエリのままで取りに行き、インストール元にも、見つからないときの文にも、クエリを残さない
+	if s, err = h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/ex2.zip?token=secret#x"}); err != nil || s.Origin.URL != srv.URL+"/ex2.zip" {
+		t.Fatalf("stage a signed URL = %+v, %v", s, err)
+	}
+	h.Unstage(s.Staged)
+	if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: srv.URL + "/none.zip?token=secret"}); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("stage a missing signed URL = %v", err)
+	}
 	for _, u := range []string{"http://example.com/ex2.zip", "https://me:secret@example.com/ex2.zip", "ftp://example.com/ex2.zip"} {
 		if _, err := h.StageSource(plugin.Source{Kind: plugin.OriginURL, URL: u}); err == nil {
 			t.Fatalf("stage %s was not refused", u)

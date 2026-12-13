@@ -1,0 +1,13 @@
+{
+  "title": "込み入ったお題: 指針なしと v1（Claude の haiku・sonnet と Codex の low・high、直す用 2 つと確かめ 1 つ、1 回ずつ）",
+  "programs": [
+    { "program": "claude", "model": "haiku" },
+    { "program": "claude", "model": "sonnet" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "low" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "high" }
+  ],
+  "strategies": ["none", "guide-v1"],
+  "subjects": ["tune-hard-editor", "tune-hard-order", "check-hard-hospital"],
+  "modes": ["default"],
+  "repeats": 1
+}

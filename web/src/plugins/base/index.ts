@@ -769,6 +769,7 @@ export {
   resizedBy,
   roomOf,
   STRETCH_BOTH,
+  segmentsCross,
   segmentThroughRect,
   settleChildren,
   settledShape,

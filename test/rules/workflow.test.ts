@@ -9,7 +9,7 @@ import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
 // 単体のテストの置き場: test の直下は全体を見張るテストだけ。test/<クレート> はそのクレート（かその置き場の手伝い）を、test/plugins/<置き場> はそのプラグインを、test/scripts は scripts のスクリプトを、test/clients/<AI の名前> はその AI ごとの部品を読む
-test("単体のテストは、確かめる物の置き場（クレート・test/plugins/<プラグイン>・test/scripts・test/clients/<AI の名前>）に置く", () => {
+test("単体のテストは、確かめる物の置き場（クレート・test/plugins/<プラグイン>・test/scripts・test/clients/<AI の名前>・test/eval）に置く", () => {
   const TEST = join(ROOT, "test")
   const tests = filesUnder(TEST)
     .filter(
@@ -37,6 +37,7 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
         : [`${rel}: 規約の md の名前でない`]
     if (parts[0] === "scripts")
       return reads.some(t => t.startsWith("../scripts/")) ? [] : [`${rel}: scripts のスクリプトを読まない`]
+    if (parts[0] === "eval") return reads.some(t => t.startsWith("../eval/")) ? [] : [`${rel}: eval の道具を読まない`]
     if (parts[0] === "clients") {
       const ai = parts.slice(1, -1).join("/")
       if (ai === "") return [`${rel}: test/clients の直下`]

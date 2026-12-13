@@ -39,13 +39,21 @@ export interface SourceLine {
 }
 
 export function sourceLines(text: string, starts: readonly number[]): SourceLine[] {
-  const blocks = new Set([0, ...starts.filter(s => s > 0 && s < text.length)])
+  const blocks = [...new Set([0, ...starts.filter(s => s > 0 && s < text.length)])].sort((a, b) => a - b)
   const lines: SourceLine[] = []
   let start = 0
+  let next = 0 // blocks の中の、まだ行に入れていない最初の始まり
   for (const [i, line] of text.split("\n").entries()) {
     const end = start + line.length
-    const cuts = [...new Set([start, ...[...blocks].filter(b => b > start && b < end)])].sort((a, b) => a - b)
-    const pieces = cuts.map((at, j) => ({ start: at, text: text.slice(at, cuts[j + 1] ?? end), block: blocks.has(at) }))
+    while ((blocks[next] ?? Number.POSITIVE_INFINITY) < start) next++
+    const block = blocks[next] === start
+    const cuts = [start]
+    for (let k = block ? next + 1 : next, at = blocks[k]; at !== undefined && at < end; at = blocks[++k]) cuts.push(at)
+    const pieces = cuts.map((at, j) => ({
+      start: at,
+      text: text.slice(at, cuts[j + 1] ?? end),
+      block: j > 0 || block,
+    }))
     lines.push({ n: i + 1, start, pieces })
     start = end + 1
   }

@@ -49,7 +49,18 @@ function ready() {
     perform(SEND, { from: "E51", title: "名前を直す", book: "b1", page: "p1", changes })
   const mail = (): Mail => mailboxOf(store.state.getState().records).at(-1) as Mail
   const props = () => mail().props as ProposalProps
-  const apply = () => perform(APPLY, { page: "p1", changes: props().changes, snapshot: props().snapshot }, on)
+  const apply = (extra: object = {}) =>
+    perform(
+      APPLY,
+      {
+        page: "p1",
+        changes: props().changes,
+        snapshot: props().snapshot,
+        ...(props().defVersions ? { defVersions: props().defVersions } : {}),
+        ...extra,
+      },
+      on,
+    )
   const caption = (item: string) => boxLabel(shapeOf(item))
   // 名前を変える変更が当たる物（箱の最初のブロック）
   const named = (item: string) => (shapeOf(item) as { blocks: { id: string }[] }).blocks[0]!.id
@@ -108,6 +119,18 @@ test("送ったあとに当たる物が変わっていたら反映を断り（pr
   expect(apply()).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-changed" })
   expect(caption(one)).toBe("利用者")
   expect(proposalChanged(store.state.getState().books.b1 as never, props().snapshot)).toEqual([named(one)])
+})
+
+test("送った時の、変えるページの物の定義の版を持ち、今の版と違えば反映を断る（proposal-outdated）。ページは変わらない", () => {
+  const { send, props, apply, one, rename, caption } = ready()
+  send([rename(one, "AI")])
+  const versions = props().defVersions ?? {}
+  expect(Object.values(versions).length).toBeGreaterThan(0)
+  expect(Object.values(versions).every(v => v === 1)).toBe(true)
+  const outdated = Object.fromEntries(Object.keys(versions).map(id => [id, 2]))
+  expect(apply({ defVersions: outdated })).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-outdated" })
+  expect(caption(one)).toBe("一")
+  expect(apply()).toMatchObject({ ok: true })
 })
 
 test("乗せた変更の途中が断られたら、全部取り消す（proposal-refused）", () => {

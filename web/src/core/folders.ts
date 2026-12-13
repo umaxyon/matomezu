@@ -92,8 +92,8 @@ export interface TrashFolder {
 // 読めない物のフォルダの id（決まった値。読めない物のフォルダは、この id のフォルダただ 1 つ）
 export const UNREADABLE_ID = "library-unreadable"
 // 読めない物が移った理由の warning の番号: 形が合わない W005・決まりを守らない W006（ブックとバインダ）、タイプが機能台帳に無い W027・タイプの形に合わない W028・
-// タイプの決まりを守らない W029（ページとバインダ）
-export const MOVED_CODES = ["W005", "W006", "W027", "W028", "W029"] as const satisfies readonly WarningCode[]
+// タイプの決まりを守らない W029（ページとバインダ）・定義より新しい版の物を持つ W041（ページ）
+export const MOVED_CODES = ["W005", "W006", "W027", "W028", "W029", "W041"] as const satisfies readonly WarningCode[]
 export type MovedCode = (typeof MOVED_CODES)[number]
 // 読めない物のフォルダの並びのエントリ 1 つ: 在った所の並びのエントリそのまま entry（ゴミ箱に居た物なら TrashRef のまま）と、在ったフォルダから上への id の列 from（近い順）と、
 // 在った所で直前に並んでいた物の id after（先頭なら "none"）と、理由の番号 code と、機能台帳に無いタイプの id type（W027 で、行が文字列で持つときだけ）と、移した時刻 moved

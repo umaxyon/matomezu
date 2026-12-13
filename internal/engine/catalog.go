@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// aiIndexKey は、AI の一覧（web/src/engine/ai-catalog.ts の aiCatalog）の中の、目次の名前
-const aiIndexKey = "index"
+// AIIndexKey は、AI の一覧（web/src/engine/ai-catalog.ts の aiCatalog）の中の、目次の名前
+const AIIndexKey = "index"
 
 // AICatalogIndex は MCP 公開ツールの actions が、引数なしで返す物: 一覧の版 version と、目次 index（作るのは aiCatalog。どの表も id と題名と選ぶのに要る物だけ）。
 // どの表がどの形かは知らず、JS の側が作った目次をそのまま返す
@@ -17,7 +17,7 @@ func (e *Engine) AICatalogIndex() json.RawMessage {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	fields := e.aiFields()
-	return marshalFields(map[string]json.RawMessage{"version": quote(e.aiVersion()), aiIndexKey: fields[aiIndexKey]})
+	return marshalFields(map[string]json.RawMessage{"version": quote(e.aiVersion()), AIIndexKey: fields[AIIndexKey]})
 }
 
 // aiActionsTable は、AI の一覧の中の、アクションの表の名前（頭のプラグイン名を付け忘れた名前を、名前の終わりで探す表）
@@ -39,7 +39,7 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 	tables := map[string][]json.RawMessage{}
 	for table, raw := range e.aiFields() {
 		var list []json.RawMessage
-		if table == aiIndexKey || json.Unmarshal(raw, &list) != nil {
+		if table == AIIndexKey || json.Unmarshal(raw, &list) != nil {
 			continue
 		}
 		tables[table] = list

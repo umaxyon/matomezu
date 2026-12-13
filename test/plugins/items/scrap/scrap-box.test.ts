@@ -25,7 +25,7 @@ import { placingShape } from "../../../../web/src/plugins/paper/placing/place-ta
 import { placedOf, sizedStore } from "../../../support"
 
 const BOX = SCRAP_BOX.id
-const ONE = { page: "p-other", area: { x: 10, y: 20, w: 400, h: 200 }, scale: 0.5 }
+const ONE = { page: "b2-p1", area: { x: 10, y: 20, w: 400, h: 200 }, scale: 0.5 }
 
 function pointerFor(store: ReturnType<typeof sizedStore>, at: Point): Point {
   const p = placedOf(screenOf(store.state.getState().window).stages[0]!)

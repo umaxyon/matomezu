@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // C を使わない SQLite（OS ごとの実行ファイルを 1 台から作れる）
@@ -17,6 +19,8 @@ type sqlStorage struct {
 	db     *conn
 	search *conn           // 探す文字の索引のある データベース（SQLite なら db と同じ。PostgreSQL なら手元の SQLite）
 	kinds  map[string]kind // 種類の id → その種類の表（kinds.go）
+	// defVersions は、種類の id → 今の対象の定義の版（SetKinds で伝えられた物。kinds.go）
+	defVersions map[string]int
 	pg     *pgParts        // PostgreSQL のデータベースだけが持つ物（SQLite なら nil）
 }
 
@@ -42,6 +46,9 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 			s.Close()
 			return nil, err
 		}
+	}
+	if path != ":memory:" {
+		s.db.mark = newBackupMark(fileMark{path: path + markFileSuffix})
 	}
 	return s, nil
 }
@@ -344,11 +351,14 @@ func (s *sqlStorage) txPutRecord(tx *txn, w RecordWrite) error {
 	case w.Removed:
 		_, err = tx.Exec(`DELETE FROM `+table+` WHERE `+match, args...)
 	case !have && known:
-		_, err = tx.Exec(`INSERT INTO `+table+` (id, body, version, updated_at`+cols+`) VALUES (?, ?, 1, ?`+marks+`)`, append([]any{w.ID, string(w.Body), now()}, keys...)...)
+		_, err = tx.Exec(`INSERT INTO `+table+` (id, body, version, def_version, updated_at`+cols+`) VALUES (?, ?, 1, ?, ?`+marks+`)`, append([]any{w.ID, string(w.Body), k.version, now()}, keys...)...)
 	case !have:
-		_, err = tx.Exec(`INSERT INTO records (subject, id, body, version, updated_at) VALUES (?, ?, ?, 1, ?)`, w.Subject, w.ID, string(w.Body), now())
+		_, err = tx.Exec(`INSERT INTO records (subject, id, body, version, def_version, updated_at) VALUES (?, ?, ?, 1, 1, ?)`, w.Subject, w.ID, string(w.Body), now())
+	case known:
+		// 書いた行には今の定義の版を記す（今の版と違う行は読む人に見えないので、書けるのは版を移し替えた物だけ）
+		_, err = tx.Exec(`UPDATE `+table+` SET body = ?, version = ?, def_version = ?, updated_at = ?`+sets+` WHERE `+match, append(append([]any{string(w.Body), w.Base + 1, k.version, now()}, keys...), args...)...)
 	default:
-		_, err = tx.Exec(`UPDATE `+table+` SET body = ?, version = ?, updated_at = ?`+sets+` WHERE `+match, append(append([]any{string(w.Body), w.Base + 1, now()}, keys...), args...)...)
+		_, err = tx.Exec(`UPDATE `+table+` SET body = ?, version = ?, updated_at = ? WHERE `+match, append([]any{string(w.Body), w.Base + 1, now()}, args...)...)
 	}
 	return err
 }
@@ -357,8 +367,8 @@ func (s *sqlStorage) Records() ([]Record, error) {
 	query := `SELECT subject, id, body, version FROM records`
 	var args []any
 	for subject, k := range s.kinds {
-		query += ` UNION ALL SELECT ?, id, body, version FROM ` + k.table
-		args = append(args, subject)
+		query += ` UNION ALL SELECT ?, id, body, version FROM ` + k.table + ` WHERE def_version = ?`
+		args = append(args, subject, k.version)
 	}
 	rows, err := s.db.Query(query+` ORDER BY 1, 2`, args...)
 	if err != nil {
@@ -376,6 +386,32 @@ func (s *sqlStorage) Records() ([]Record, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+func (s *sqlStorage) OtherVersions() ([]Record, error) {
+	out := []Record{}
+	for subject, k := range s.kinds {
+		rows, err := s.db.Query(`SELECT id, body, version, def_version FROM `+k.table+` WHERE def_version <> ? ORDER BY id`, k.version)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			r := Record{Subject: subject}
+			var body string
+			if err := rows.Scan(&r.ID, &body, &r.Version, &r.DefVersion); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			r.Body = json.RawMessage(body)
+			out = append(out, r)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	slices.SortFunc(out, func(a, b Record) int { return strings.Compare(a.Subject+"\x00"+a.ID, b.Subject+"\x00"+b.ID) })
+	return out, nil
 }
 
 func (s *sqlStorage) GoneVersions(ids []string) (map[string]int64, error) {
@@ -623,7 +659,7 @@ func (s *sqlStorage) Close() error {
 
 func (s *sqlStorage) BackupTo(path string) error {
 	if s.pg == nil {
-		_, err := s.db.Exec(`VACUUM INTO ?`, path)
+		_, err := s.db.DB.Exec(`VACUUM INTO ?`, path) // 書いた数にも、書いていない印にも数えない
 		return err
 	}
 	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）

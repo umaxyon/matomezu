@@ -172,3 +172,24 @@ test("ブック・バインダがブックのアノテーションを持てな�
   )
   expect(renamed.ok && renamed.bookAnnotations).toBeUndefined()
 })
+
+// 書き込みで新しく指したアセット（付箋の画像）は、在るかの読み口（常駐）があれば、在る物だけを通す。
+// 機能台帳に無い種類（外したプラグイン）のアノテーションが付いていても、ほかの付箋の書き込みは止めない
+test("ブックの付箋の画像: ホストに無い画像は断る。外したプラグインの付箋が付いていても、ほかの付箋は付けられる", () => {
+  const HERE = "a".repeat(64)
+  const GONE = "b".repeat(64)
+  const gone: Annotation = { id: "g1", annotation: "@ex/gone:pin", anchors: ["b1"], props: {} }
+  const world = { ...worldOf(library(), { b1: [gone] }), hasAsset: (id: string) => id === HERE }
+  const withImage = (asset: string) =>
+    performIn(
+      world,
+      NOTE_ADD,
+      { workroom: ROOM, anchors: ["b1"], text: "見て", removeOnRead: false, images: [asset] },
+      { book: "b1" },
+      ctxOf(),
+    )
+  expect(withImage(HERE).ok).toBe(true)
+  const refused = withImage(GONE) as { ok: boolean; detail?: string }
+  expect(refused.ok).toBe(false)
+  expect(refused.detail).toContain("which is not on this host")
+})

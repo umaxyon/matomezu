@@ -1,7 +1,7 @@
 // アセットを指す物を数える（常駐が、起動のときに指されないアセットを消すのに使う）: ページのタイプと利用者の設定の項目とレコードの種類の assetsOf が答える
 
 import { expect, test } from "bun:test"
-import { assetsInUse } from "../../web/src/core/assets"
+import { annotationAssets, assetsInUse, pageAssets, recordAssets, settingAssets } from "../../web/src/core/assets"
 import { NO_SETTINGS } from "../../web/src/core/settings"
 import { NOTE } from "../../web/src/plugins/base/note"
 import { AVATAR } from "../../web/src/plugins/base/settings"
@@ -75,4 +75,19 @@ test("アノテーションが指すアセット（伝言の画像）も数え�
   const gone = { id: "g1", annotation: "@ex/gone:pin", anchors: ["x"], props: {} }
   expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, {}, [[gone]]).sure).toBe(false)
   expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, {}, [[note({ ...base, images: ["bad"] })]]).sure).toBe(false)
+})
+
+test("1 件ずつの答え: ページ・利用者の設定の値・レコード・アノテーションの並び。定義が無い・並びでないなら答えられない", () => {
+  const ON_RECORD = "c".repeat(64)
+  expect(pageAssets(CORE_CATALOG, page)).toEqual({ ids: [ON_PAGE], sure: true })
+  expect(pageAssets(CORE_CATALOG, { id: "x", type: "@ex/gone:page" })).toEqual({ ids: [], sure: false })
+  expect(settingAssets(CORE_CATALOG, AVATAR.id, AS_AVATAR)).toEqual({ ids: [AS_AVATAR], sure: true })
+  expect(settingAssets(CORE_CATALOG, "@ex/gone:picture", AS_AVATAR)).toEqual({ ids: [], sure: true })
+  expect(recordAssets(CORE_CATALOG, PAIRED_HOST.id, { id: "h1", avatar: ON_RECORD })).toEqual({
+    ids: [ON_RECORD],
+    sure: true,
+  })
+  expect(recordAssets(CORE_CATALOG, "@ex/gone:thing", { id: "t1" })).toEqual({ ids: [], sure: false })
+  expect(annotationAssets(CORE_CATALOG, [])).toEqual({ ids: [], sure: true })
+  expect(annotationAssets(CORE_CATALOG, "not a list")).toEqual({ ids: [], sure: false })
 })

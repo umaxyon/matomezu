@@ -118,6 +118,10 @@ export const LIBRARY_MESSAGES = defineMessages({
   },
   "{reason}: {count}": { en: "{reason}: {count}", ja: "{reason}　{count} 件" },
   "{count} more": { en: "{count} more", ja: "ほか {count} 件" },
+  "Moved the data to the shape of the new versions": {
+    en: "Moved the data to the shape of the new versions",
+    ja: "データの形を、新しいバージョンに移し替えました",
+  },
   View: { en: "View", ja: "見る" },
   "Open the folder in the library": { en: "Open the folder in the library", ja: "書庫でフォルダを開く" },
   "Open a system folder in the library": {
@@ -131,6 +135,14 @@ export const LIBRARY_MESSAGES = defineMessages({
   "It breaks the rules": { en: "It breaks the rules", ja: "決まりに合いません" },
   "Its shape does not fit: {plugins}": { en: "Its shape does not fit: {plugins}", ja: "形が合いません: {plugins}" },
   "It breaks the rules: {plugins}": { en: "It breaks the rules: {plugins}", ja: "決まりに合いません: {plugins}" },
+  "The plugin is older than the data": {
+    en: "The plugin is older than the data",
+    ja: "プラグインがデータより古いバージョンです",
+  },
+  "The plugin is older than the data: {plugins}": {
+    en: "The plugin is older than the data: {plugins}",
+    ja: "プラグインがデータより古いバージョンです: {plugins}",
+  },
   "List separator": { en: ", ", ja: "、" },
   "No plugin for it": { en: "No plugin for it", ja: "プラグインがありません" },
   "The plugin is disabled: {plugin}": {

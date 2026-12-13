@@ -693,3 +693,37 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
 })
+
+test("完了のチケットだけ、帯の削除のボタンから確かめて消せる。記入済みの行は、チェックボックスを外したままならリリースノートに残り、スクリーンは閉じる", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  const remove = screen.getByRole("button", { name: "チケットを削除" })
+  // 完了でないうちは出さない
+  await expect(screen.getByRole("button", { name: "チケットをロックする" })).toBeVisible()
+  await expect(remove).toHaveCount(0)
+  expect((await userPerform(page, "@matomezu/taskboard:ticket-complete", {}, { record: ticket }, AT_NOW)).ok).toBe(true)
+  const written = await userPerform(page, "@matomezu/taskboard:release-note-write", {
+    ticket,
+    releaseNote: { state: "written", text: "消しても残る行" },
+  })
+  expect(written.ok, JSON.stringify(written)).toBe(true)
+  await expect(remove).toBeVisible()
+  // ロックの切り替えと縦の中心がそろう
+  const [a, b] = await Promise.all([
+    remove.boundingBox(),
+    screen.getByRole("button", { name: "チケットをロックする" }).boundingBox(),
+  ])
+  expect(Math.abs((a?.y ?? 0) + (a?.height ?? 0) / 2 - ((b?.y ?? 0) + (b?.height ?? 0) / 2))).toBeLessThan(1)
+  await remove.click()
+  const line = page.getByRole("checkbox", { name: /リリースノートの行も消す/ })
+  await expect(line).not.toBeChecked()
+  await page.getByRole("button", { name: "削除する" }).click()
+  await expect(page.getByRole("region", { name: "チケット" })).toHaveCount(0)
+  expect((await storedRecords<{ id: string }>(page.request, TICKET)).some(t => t.id === ticket)).toBe(false)
+  const kept = await storedRecords<{ text: string }>(page.request, "@matomezu/taskboard:kept-release-note")
+  expect(kept.map(k => k.text)).toContain("消しても残る行")
+})

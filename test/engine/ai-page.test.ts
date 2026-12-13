@@ -337,7 +337,7 @@ test("紙のページは重なった物（overlaps）も答え、物を指した
       { id: "l", item: "@matomezu/line:connector-line", from: "a", to: "b", props: { route: "straight" } },
     ],
   } as never)
-  const crossing = { id: "l", over: "m", at: { x: 200, y: 120, w: 80, h: 0 } }
+  const crossing = { kind: "crosses-shape", id: "l", over: "m", at: { x: 200, y: 120, w: 80, h: 0 } }
   const look = (within: string[] | undefined) =>
     JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", within ? JSON.stringify(within) : "")).overlaps
   expect(look(undefined)).toEqual([crossing])
