@@ -1,6 +1,6 @@
 // 描き方の指針を比べる道具の比べる表（eval/drawing/run.ts の reportText）
 import { expect, test } from "bun:test"
-import { type Row, reportText } from "../../eval/drawing/run"
+import { type Row, reportText } from "../../eval/drawing/tool/records"
 import type { Score } from "../../eval/drawing/tool/score"
 
 const zero: Score = {
