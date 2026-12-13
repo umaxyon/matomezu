@@ -180,8 +180,8 @@ export interface HostPlugins {
 }
 
 // 同梱プラグインの、入っている物と比べた様子: absent 入っていない・newer 同梱プラグインから入れた物より同梱の版が新しい・
-// held 同梱プラグインから入れた、同じか新しい版が入っている・other 同じ id をほかのインストール元から入れてある
-type BundledState = "absent" | "newer" | "held" | "other"
+// installed 同梱プラグインから入れた、同じか新しい版が入っている・elsewhere 同じ id をほかのインストール元から入れてある
+type BundledState = "absent" | "newer" | "installed" | "elsewhere"
 
 // 同梱プラグインの 1 つ: 名乗りと、入っている物と比べた様子
 export interface BundledPlugin extends PluginNaming {

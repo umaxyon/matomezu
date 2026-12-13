@@ -46,7 +46,8 @@ func TestBundledPluginsAreInstalledFromTheScreen(t *testing.T) {
 	}
 	state := func() BundledState {
 		t.Helper()
-		list := h.BundledPlugins()
+		files, _ := h.Plugins()
+		list := h.BundledPlugins(files)
 		if len(list) != 1 || list[0].ID != "ex2" || list[0].Title != "Example 2" {
 			t.Fatalf("bundled plugins = %+v", list)
 		}
@@ -79,7 +80,7 @@ func TestBundledPluginsAreInstalledFromTheScreen(t *testing.T) {
 	if on := pluginStates(h); on["ex2"] {
 		t.Fatalf("a bundled plugin was installed on: %v", on)
 	}
-	if s := state(); s != BundledHeld {
+	if s := state(); s != BundledInstalled {
 		t.Fatalf("after installing: %s", s)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -95,19 +96,19 @@ func TestBundledPluginsAreInstalledFromTheScreen(t *testing.T) {
 	if on := pluginStates(h); !on["ex2"] {
 		t.Fatalf("the newer bundled version was installed off: %v", on)
 	}
-	if s := state(); s != BundledHeld {
+	if s := state(); s != BundledInstalled {
 		t.Fatalf("after updating: %s", s)
 	}
 	if err := h.SetBundled(fstest.MapFS{"ex2-1.0.0.zip": {Data: old}}); err != nil {
 		t.Fatal(err)
 	}
-	if s := state(); s != BundledHeld {
+	if s := state(); s != BundledInstalled {
 		t.Fatalf("with an older bundled version: %s", s)
 	}
 	if _, err := h.InstallPlugin(pathSource(copyDir(t, ex2Dir, func(_, text string) string { return text })), true); err != nil {
 		t.Fatal(err)
 	}
-	if s := state(); s != BundledOther {
+	if s := state(); s != BundledElsewhere {
 		t.Fatalf("installed from a folder: %s", s)
 	}
 }
