@@ -12,6 +12,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - The ids of the things in a page (items, what is in them, and what is in the page's fields) do not repeat in that page: make them from `ctx.newId`. An action whose result repeats one is refused, and a page that repeats one cannot be read.
 - The ends of a connector point at shapes on the same page: matomezu checks it, and the connector's `holds` only adds rules beyond it.
 - A write has limits on the size of a page, the number of items in a page, the size of a record and the size of an action's arguments. An action that grows something past them is refused (one that does not grow it is not): keep large data in several pages or records.
+- Answer what your data points at in `drawsFrom` (pages a shape draws from), `refers` (records a record points at) and `assetsOf` (images): an action that newly points at one that is not on the host is refused. matomezu checks only what these answer: check other ids your data keeps in your own actions.
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
 - Draw what goes over the screen (a popover, a menu) in `layerOf(the element it comes from)` from `matomezu/ui`, and give a library that draws such things the same place. Drawn in `document.body`, it hides under an open modal dialog and cannot be pressed.
 
