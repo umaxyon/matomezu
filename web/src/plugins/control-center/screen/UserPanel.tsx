@@ -9,12 +9,14 @@ import {
   AvatarView,
   Band,
   GearIcon,
+  HelpIcon,
   IconButton,
   NO_UPDATE_STATUS,
   Panel,
   Tip,
   ToolSwitch,
   useAvatar,
+  useLandmarkRef,
   useOpenSettings,
   useUpdateStatus,
   useUserName,
@@ -24,6 +26,7 @@ import {
 import { SearchIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECTS_AREA } from "../slots"
+import { AREA_TILES_LANDMARK, USAGE_TOURS_LANDMARK } from "../usage-tour"
 import styles from "./UserPanel.module.css"
 
 // 設定画面の「更新」の設定カテゴリの id
@@ -58,6 +61,9 @@ export function UserPanel({
   const avatar = useAvatar()
   const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
+  const usageTours = useCommand("@matomezu/base:usage-tours-open")
+  const tilesLandmark = useLandmarkRef<HTMLDivElement>(AREA_TILES_LANDMARK.id)
+  const usageToursLandmark = useLandmarkRef<HTMLButtonElement>(USAGE_TOURS_LANDMARK.id)
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
@@ -99,11 +105,18 @@ export function UserPanel({
           )}
           {t("Control center")}
         </h1>
-        {settings.shown && (
-          <IconButton label={t("Global settings")} onClick={() => settings.run()}>
-            <GearIcon />
-          </IconButton>
-        )}
+        <span className={styles.titleTools}>
+          {settings.shown && (
+            <IconButton label={t("Global settings")} onClick={() => settings.run()}>
+              <GearIcon />
+            </IconButton>
+          )}
+          {usageTours.shown && (
+            <IconButton ref={usageToursLandmark} label={t("Usage tours")} onClick={() => usageTours.run()}>
+              <HelpIcon />
+            </IconButton>
+          )}
+        </span>
       </Band>
       <div className={styles.meRow}>
         <div className={styles.me}>
@@ -119,7 +132,7 @@ export function UserPanel({
         </div>
         <ToolSwitchFrame shown={shown} />
       </div>
-      <div className={styles.tiles}>
+      <div className={styles.tiles} ref={tilesLandmark}>
         {tiles.map(tile =>
           tile.command ? (
             <CommandTile key={tile.label} tile={tile} command={tile.command} />
