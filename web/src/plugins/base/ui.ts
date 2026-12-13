@@ -214,6 +214,7 @@ export {
   type RowChoice,
   type RowChoiceGroup,
   RowChoices,
+  RunDialog,
   rowClass,
   Section,
   SelectButton,

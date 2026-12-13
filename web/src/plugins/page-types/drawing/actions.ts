@@ -108,7 +108,8 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): 
     const fit: ItemPage[] = []
     for (const pack of [false, true])
       for (const edge of ["near", "center"] as const) {
-        const placed = onPaper(catalog, ends(arranged(catalog, page, captions, { ...gaps, edge, pack })), grows)
+        const laid = onPaper(catalog, ends(arranged(catalog, page, captions, { ...gaps, edge, pack })), grows)
+        const placed = laid && tidyPage(catalog, laid)
         const key = placed && JSON.stringify(walkShapes(placed).map(s => [s.at.x, s.at.y]))
         if (placed && key && !seen.has(key)) {
           seen.add(key)
@@ -116,11 +117,7 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): 
         }
       }
     const [first, ...rest] = fit
-    if (first)
-      return tidyPage(
-        catalog,
-        pickLeastTangled([first, ...rest], p => tangleScore(catalog, p)),
-      )
+    if (first) return pickLeastTangled([first, ...rest], p => tangleScore(catalog, p))
   }
   return null
 }
