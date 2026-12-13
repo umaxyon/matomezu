@@ -3,15 +3,15 @@
 // - 同じ形の同じ所に入る線が 2 本以上あれば、1 本だけ残し、ほかは空いている辺へ逃がす（separateEnds）
 // - 線の始点か終点が、ほかの線の端（出る端と入る端）と同じ所にあれば、後の線を空いている辺へ回す。始点は反時計回り、終点は時計回りの順に
 //   候補を並べ、ほかの線と交わらない・折れ目の少ない組み合わせを選ぶ（keepApart）
-// - ほかの線と交わるか同じ所を走る線は、それの少ない形があれば、折れ目を CROSS_EXTRA_BENDS 本まで増やしてその形にする（fewerCrossings）
+// - ほかの線と交わるか同じ所を走る線は、それの少ない形があれば、折れ目を UNTANGLE_EXTRA_BENDS 本まで増やしてその形にする（untangleLines）
 // どれも描くときだけ決め、データは書き換えない。端を固定した線は動かさない
 import type { Point } from "../../../plugin-api"
-import { type PortArea, passes, runsTogether, segmentsCross } from "../../base"
+import { type PortArea, passes, pathTangle } from "../../base"
 import { centerOf, type Rect } from "./geom"
 import { areaOn, type PlacedLine } from "./placed"
 import { cheaperRoute, fewestRoute, type Route, routeOnSides, sideAt } from "./route"
 import { perimeterAt, vertexAt } from "./route-ends"
-import type { RouteInput, Side } from "./route-shape"
+import { LOOP_DEPTH, type RouteInput, type Side } from "./route-shape"
 
 const VERTEX_DIR: Record<Side, Point> = { t: { x: 0, y: -1 }, r: { x: 1, y: 0 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 } }
 // 頂点を割り当てる線の数の上限（頂点は 4 つ）
@@ -149,13 +149,9 @@ const CLOCKWISE: readonly Side[] = ["t", "r", "b", "l"]
 const turning = (side: Side, dir: 1 | -1): Side[] =>
   [1, 2, 3].map(k => CLOCKWISE[(CLOCKWISE.indexOf(side) + dir * k + 4) % 4] as Side)
 
-const pieces = (pts: Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q])
-// 点の並び pts が、ほかの線 others と交わる数
+// 点の並び pts が、ほかの線 others と交わる所の数（base の pathTangle。並べ方の点数と同じ数え方）
 const crossings = (pts: Point[], others: Point[][]): number =>
-  others.reduce(
-    (n, o) => n + pieces(pts).filter(a => pieces(o).some(b => segmentsCross(a[0], a[1], b[0], b[1]))).length,
-    0,
-  )
+  others.reduce((n, o) => n + pathTangle(pts, o).crossings, 0)
 
 // 線の始点か終点が、先の線の端（出る端と入る端）と同じ所にあれば、その端を、形のどの線の端もつながっていない辺の真ん中へ回す。
 // 候補の辺は、始点は今の辺から反時計回り、終点は時計回りの順に並べ、組み合わせのうち、ほかの線と交わる数が少ない形、
@@ -216,29 +212,85 @@ export function keepApart(routed: Routed[]): void {
   })
 }
 
-// 同じ所を走る線 1 本を、交わり幾つと数えるか
-const SAME_RUN_COST = 2
-// 交わりを減らすために増やしてよい折れ目の数
-const CROSS_EXTRA_BENDS = 2
-// 1 ページで形を選び直す線の数の上限（候補を挙げるのが重いため。描くたびに選び直す）
-const CROSS_REROUTE_MAX = 16
+// もつれを減らすために増やしてよい折れ目の数
+const UNTANGLE_EXTRA_BENDS = 2
+// 1 ページで形を選び直す線の数の上限（候補を挙げるのが重いため）。もつれの多い線から選び直す
+const UNTANGLE_MAX = 16
 
-// ほかの線と交わるか同じ所を走る線を、上から順に、それの少ない形にする（route.ts の cheaperRoute。ほかの箱を通らない候補から）。
+// 四角 pts を囲む四角
+const boundsOf = (pts: Point[]) => {
+  const xs = pts.map(p => p.x),
+    ys = pts.map(p => p.y)
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+}
+
+// 線ごとの、もつれを減らす直しの覚え（線の id → 入力の鍵と選んだ形。null は選び直さなかった）
+export type UntangleMemo = Map<string, { key: string; route: Route | null }>
+
+// ほかの線と交わるか同じ所を走る線を、もつれの多い線から順に、もつれの少ない形にする（route.ts の cheaperRoute。ほかの箱を通らない候補から）。
+// もつれは、交わる所の数と同じ所を走る線の数の和（base の pathTangle）。並べ方の点数（tangle.ts）は交わりを先に比べるが、ここで交わりを先にすると
+// 交わりを 1 つ減らすために同じ所を走る線を増やす形を選び、AI の描いた図面で同じ所を走る線が倍になったので、和で比べる。
 // 端を固定した側はその位置のまま、手で直した区間のある線と直線は動かさない。動かした端は、同じ形のほかの線の端と同じ所に置かない。
-// 両端の形の文字の在る所 textsOf（ピクトの下の題など）を通る形にはしない。
-// 減らない線はそのまま。routed の route を置き換える
-export function fewerCrossings(routed: Routed[], textsOf: (shape: string) => readonly Rect[]): void {
+// 両端の形の文字の在る所 textRectsOf（ピクトの下の題など）を通る形にはしない。これは自動の道では避けない（避ける物に入れると、ピクトの下から出る線が
+// ほかの形を横切る形に落ちて悪くなった）ので、もつれの無い線が両端の題を通るのは残る。減らない線はそのまま。routed の route を置き換える
+// memo があれば、線の入力・形と、外枠の重なるほかの線の形が前と同じ線は、前に選んだ形にする（ドラッグ中は、動かした形に関わる線だけ選び直す）
+export function untangleLines(
+  routed: Routed[],
+  textRectsOf: (shape: string) => readonly Rect[],
+  memo?: UntangleMemo,
+): void {
   const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < SAME_END
-  let left = CROSS_REROUTE_MAX
-  for (const x of routed) {
-    if (left === 0) return
-    if (x.route.arrangement === "overlap") continue
-    const others = routed.filter(y => y !== x && y.route.arrangement !== "overlap")
-    const paths = others.map(y => y.route.points)
-    // 交わる数と、同じ所を走る線の数（同じ所を走る方が読み違えやすいので重く）
-    const cost = (pts: Point[]) =>
-      crossings(pts, paths) + SAME_RUN_COST * paths.filter(o => runsTogether(pts, o)).length
+  const live = routed.filter(x => x.route.arrangement !== "overlap")
+  const apart = (b: ReturnType<typeof boundsOf>, o: ReturnType<typeof boundsOf>) =>
+    o.x0 > b.x1 || o.x1 < b.x0 || o.y0 > b.y1 || o.y1 < b.y0
+  // 線 x の形 pts の、ほかの線とのもつれ（外枠の重ならない線は数えない）
+  const tangleOf = (x: Routed, pts: Point[]) => {
+    const b = boundsOf(pts)
+    let n = 0
+    for (const y of live) {
+      if (y === x) continue
+      if (apart(b, boundsOf(y.route.points))) continue
+      const t = pathTangle(pts, y.route.points)
+      n += t.crossings + t.sameRuns
+    }
+    return n
+  }
+  const order = live
+    .map(x => ({ x, n: tangleOf(x, x.route.points) }))
+    .filter(e => e.n > 0)
+    .sort((p, q) => q.n - p.n)
+    .slice(0, UNTANGLE_MAX)
+  for (const { x } of order) {
+    const cost = (pts: Point[]) => tangleOf(x, pts)
     if (cost(x.route.points) === 0) continue
+    // 候補は、両端の箱と行く手の箱の範囲（scopeObstacles）の中を通るので、その範囲に掛かるほかの線だけが選ぶ形を変える
+    const reach = boundsOf([
+      { x: x.input.a.x - 2 * LOOP_DEPTH, y: x.input.a.y - 2 * LOOP_DEPTH },
+      { x: x.input.a.x + x.input.a.w + 2 * LOOP_DEPTH, y: x.input.a.y + x.input.a.h + 2 * LOOP_DEPTH },
+      { x: x.input.b.x - 2 * LOOP_DEPTH, y: x.input.b.y - 2 * LOOP_DEPTH },
+      { x: x.input.b.x + x.input.b.w + 2 * LOOP_DEPTH, y: x.input.b.y + x.input.b.h + 2 * LOOP_DEPTH },
+      ...x.input.obstacles.flatMap(o => [
+        { x: o.x - x.input.margin, y: o.y - x.input.margin },
+        { x: o.x + o.w + x.input.margin, y: o.y + o.h + x.input.margin },
+      ]),
+    ])
+    const key = memo
+      ? JSON.stringify([
+          x.input,
+          x.route.points,
+          live
+            .filter(y => y !== x && !apart(reach, boundsOf(y.route.points)))
+            .map(y => [y.line.from, y.line.to, y.route.points]),
+          textRectsOf(x.line.from),
+          textRectsOf(x.line.to),
+        ])
+      : ""
+    const hit = memo?.get(x.line.id)
+    if (hit && hit.key === key) {
+      if (hit.route) x.route = hit.route
+      continue
+    }
+    const others = live.filter(y => y !== x)
     // 端の形のほかの線の端
     const takenAt = (box: string) =>
       others.flatMap(y => [
@@ -247,13 +299,13 @@ export function fewerCrossings(routed: Routed[], textsOf: (shape: string) => rea
       ])
     const atA = takenAt(x.line.from),
       atB = takenAt(x.line.to)
-    const texts = [...textsOf(x.line.from), ...textsOf(x.line.to)]
+    const texts = [...textRectsOf(x.line.from), ...textRectsOf(x.line.to)]
     const ok = (pts: Point[]) =>
       !atA.some(p => near(p, pts[0] as Point)) &&
       !atB.some(p => near(p, pts[pts.length - 1] as Point)) &&
       !texts.some(t => passes(pts, t))
-    left--
-    const better = cheaperRoute(x.input, x.route, cost, ok, CROSS_EXTRA_BENDS)
+    const better = cheaperRoute(x.input, x.route, cost, ok, UNTANGLE_EXTRA_BENDS)
+    memo?.set(x.line.id, { key, route: better })
     if (better) x.route = better
   }
 }

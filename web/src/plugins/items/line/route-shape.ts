@@ -57,7 +57,7 @@ export interface RouteInput {
 }
 
 // 線が箱 o を避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）
-export const blocks = (pts: Point[], o: Rect): boolean => passes(pts, o) || runsAlongEdge(pts, o)
+export const blockedBy = (pts: Point[], o: Rect): boolean => passes(pts, o) || runsAlongEdge(pts, o)
 
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24

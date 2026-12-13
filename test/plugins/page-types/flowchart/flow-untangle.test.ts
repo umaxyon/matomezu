@@ -1,7 +1,7 @@
 // フローチャートの並べ方の候補と選び方（flowchart/untangle.ts の chooseLinkOrder と、それを使う page-align）
 import { expect, test } from "bun:test"
 import { connectorsOf, shapesOf } from "../../../../web/src/core/placed"
-import { type TangleScore, tangleScore } from "../../../../web/src/plugins/base"
+import { rectsOf, type TangleScore, tangleScore } from "../../../../web/src/plugins/base"
 import { PAGE_ALIGN } from "../../../../web/src/plugins/page-types/flowchart/actions"
 import { chooseLinkOrder } from "../../../../web/src/plugins/page-types/flowchart/untangle"
 import { FLOWCHART, testPage } from "../../../lineup"
@@ -39,6 +39,36 @@ test("戻る線が枝の線と交わる並びでも、整列のあとは交わ�
   expect(tangleScore(CORE_CATALOG, next).crossings).toBe(0)
   expect(connectorsOf(next).map(c => c.id)).toEqual(connectorsOf(page).map(c => c.id))
   expect(shapesOf(next).map(s => s.id)).toEqual(shapesOf(page).map(s => s.id))
+})
+
+test("線の回り道で交わりを避けられない直線の線なら、分岐から出る線の順を入れ替えて交わらない並べ方にする（ページの線の並びは変えない）", () => {
+  const straight = (from: string, to: string) => ({ ...line(from, to), props: { route: "straight" } })
+  const items = [
+    shape("start", ROUNDED),
+    shape("a"),
+    shape("q1", DIAMOND),
+    shape("b"),
+    shape("q2", DIAMOND),
+    shape("x"),
+    shape("y"),
+    shape("end", ROUNDED),
+    straight("start", "a"),
+    straight("a", "q1"),
+    straight("q1", "b"),
+    straight("q1", "x"),
+    straight("b", "q2"),
+    straight("q2", "y"),
+    straight("q2", "end"),
+    straight("x", "q2"),
+    straight("y", "a"),
+  ]
+  const page = testPage(FLOWCHART, "p", { title: "p", items } as never) as never
+  const { next } = PAGE_ALIGN.run(page, {}, { catalog: CORE_CATALOG } as never) as unknown as { next: never }
+  // q2 の下へは end が続き、y は横の列（線の順を入れ替えなければ y が下で、戻る線が 2 本と交わる）
+  const r = rectsOf(CORE_CATALOG, next)
+  expect(r.get("end")?.x).toBe(r.get("q2")?.x)
+  expect(r.get("y")?.x).toBeGreaterThan(r.get("q2")?.x as number)
+  expect(connectorsOf(next).map(c => c.id)).toEqual(connectorsOf(page).map(c => c.id))
 })
 
 const zero: TangleScore = { clashes: 0, crossings: 0, sameRuns: 0, bends: 0, length: 0, area: 0 }

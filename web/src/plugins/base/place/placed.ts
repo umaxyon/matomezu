@@ -61,7 +61,7 @@ export interface PortArea extends Rect {
   figure?: FigureArea
   points?: Point[] // 線の端がつながる決まった点（紙の座標。つなぎ口の points）
   parts?: PortPart[] // 接点パート（y は紙の座標。形の定義の partsOf）
-  texts?: Rect[] // ほかの形を中に持つ形と、ピクトを持つ形の、文字の在る所（紙の座標。形の定義の partRectsOf）。つなぐ線は、端の形とその先祖のここを避ける
+  textRects?: Rect[] // ほかの形を中に持つ形と、ピクトを持つ形の、文字の在る所（紙の座標。形の定義の partRectsOf）。つなぐ線は、端の形とその先祖のここを避ける
 }
 
 // ピクトのつながる範囲: ピクトのつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -233,14 +233,14 @@ export function portAreasOf(
     const ancestors = ancestorsOf(id)
     const ports = item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined
     const parts = item ? partsAt(catalog, item, r) : []
-    const texts = item && (holders.has(id) || figure !== NO_FIGURE) ? textsAt(catalog, item, r) : []
+    const textRects = item && (holders.has(id) || figure !== NO_FIGURE) ? textsAt(catalog, item, r) : []
     // ピクトを持つ形は、つなぎ口（輪郭）をピクトに当て、枠はふち全体
     areas.set(id, {
       ...portArea(r, ports),
       ...(ancestors.length > 0 ? { ancestors } : {}),
       ...(ports?.points ? { points: ports.points({ w: r.w, h: r.h }).map(p => ({ x: r.x + p.x, y: r.y + p.y })) } : {}),
       ...(parts.length > 0 ? { parts } : {}),
-      ...(texts.length > 0 ? { texts } : {}),
+      ...(textRects.length > 0 ? { textRects } : {}),
       ...(figure !== NO_FIGURE
         ? {
             figure: portArea(figureAt(figure.rect, r), item ? portsOf(catalog, item) : undefined),
