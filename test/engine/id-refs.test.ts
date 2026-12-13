@@ -1,9 +1,12 @@
 // 引数の中の id の入る所（engine/id-refs.ts）: 形が値で変わる引数（選んだアイテムの項目・乗せた変更の引数・貼る写し）も、値に合う形の idRef の印で辿ること
 
 import { expect, test } from "bun:test"
+import { z } from "zod"
+import { idRef } from "../../web/src/core/id-ref"
 import { actionIdPathsOf } from "../../web/src/engine/id-refs"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { assemble } from "../../web/src/store/plugin"
+import { pluginKit } from "../../web/src/store/kit"
+import { assemble, definePlugin } from "../../web/src/store/plugin"
 
 const ASSEMBLED = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 const pathsOf = (action: string, args: unknown) => JSON.parse(actionIdPathsOf(ASSEMBLED, action, JSON.stringify(args)))
@@ -18,6 +21,33 @@ test("item-place・slide-place は、置くアイテムの項目の形で props 
     pathsOf("@matomezu/paper:item-place", { item: "@matomezu/box:shape-box", props: { title: "aaaa1111" } }),
   ).toEqual([])
   expect(pathsOf("@matomezu/paper:item-place", { item: "no-such-item", props: SCRAP })).toEqual([])
+})
+
+// 中身の行に、ページの id の入る所を持つ形
+const pins = pluginKit("pins", { Pins: { en: "Pins" } })
+const PINS = pins.defineShape({
+  id: "pins",
+  kind: "shape",
+  version: 1,
+  title: "Pins",
+  capabilities: [],
+  toolbox: false,
+  props: z.strictObject({}),
+  content: { pins: z.array(z.strictObject({ id: z.string().min(1), page: idRef(z.string().min(1)) })) },
+  size: { w: 40, h: 30 },
+  tokens: [],
+})
+
+test("item-place は、置く形の中身の形で content を辿る（中身の id は省ける）", () => {
+  const assembled = assemble(BUILTIN, [definePlugin(pins.plugin({ items: [PINS] }))], BUILTIN_CONTROL_CENTER)
+  const paths = (args: unknown) =>
+    JSON.parse(actionIdPathsOf(assembled, "@matomezu/paper:item-place", JSON.stringify(args)))
+  const content = { pins: [{ page: "aaaa1111" }, { id: "p2", page: "bbbb2222" }] }
+  expect(paths({ item: PINS.id, content })).toEqual([
+    ["content", "pins", 0, "page"],
+    ["content", "pins", 1, "page"],
+  ])
+  expect(paths({ item: "@matomezu/box:shape-box", content: { blocks: [{ text: "aaaa1111" }] } })).toEqual([])
 })
 
 // item は許可スコープが名乗る引数

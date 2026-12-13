@@ -1,6 +1,7 @@
 // id の入る所の印（idRef）: アクションの引数とページのフィールドなどの形（zod）のうち、書庫の物・レコード・アセットの id が入る所に付ける。
 // AI は id を先頭 8 文字で送ってよく、常駐は印の付いた所（と許可スコープが名乗る引数）だけを完全な id に直す。印の無い所に知っている id の先頭 8 文字が来たら断る。
-// 印は zod の globalRegistry の meta に置く（.describe・.min などで作り直しても付いてくる）。AI に見せる形（aiSchema）には出さない
+// 印は zod の globalRegistry の meta に置く（.describe・.min などで作り直しても付いてくる）。AI に見せる形（aiSchema）には出さない。
+// 形をたどって、id を持つ物の形の所のうち id を書いていない物も探す（idlessPaths。中身に id を振るのに使う）
 import { z } from "zod"
 
 // 印の meta の名前
@@ -86,6 +87,54 @@ export function markedPaths<M>(
       return [...walk(def.left as z.ZodType, value, at), ...walk(def.right as z.ZodType, value, at)]
     case "union":
       return unionMarks(def.options as z.ZodType[], value, markOf, at)
+    default:
+      return []
+  }
+}
+
+// 値 value のうち、形 schema で id のフィールドを持つ物の形（object）に当たる物で、その id の値（書いていなければ undefined）が lacks に当たる物の道（並びの中は番号。前から順に）。
+// 形に合わない値でも辿れる所まで辿る。形の決まらない所（record・unknown など）の中は辿らない。union は値に合いそうな最初の枝で、intersection は左の形で辿る
+export function idlessPaths(
+  schema: z.ZodType,
+  value: unknown,
+  lacks: (id: unknown) => boolean = id => id === undefined,
+  at: Path = [],
+): Path[] {
+  const walk = (s: z.ZodType, v: unknown, p: Path) => idlessPaths(s, v, lacks, p)
+  const def = defOf(schema)
+  switch (def.type) {
+    case "optional":
+    case "nullable":
+    case "default":
+    case "prefault":
+    case "readonly":
+    case "catch":
+    case "nonoptional":
+    case "success":
+      return walk(def.innerType as z.ZodType, value, at)
+    case "pipe":
+      return walk(def.in as z.ZodType, value, at)
+    case "lazy":
+      return walk((def.getter as () => z.ZodType)(), value, at)
+    case "object": {
+      if (!isObject(value)) return []
+      const shape = def.shape as Record<string, z.ZodType>
+      const own = "id" in shape && lacks(value.id) ? [at] : []
+      return [...own, ...Object.entries(value).flatMap(([k, v]) => (shape[k] ? walk(shape[k], v, [...at, k]) : []))]
+    }
+    case "array":
+      return Array.isArray(value) ? value.flatMap((v, i) => walk(def.element as z.ZodType, v, [...at, i])) : []
+    case "tuple": {
+      if (!Array.isArray(value)) return []
+      const items = def.items as z.ZodType[]
+      return value.flatMap((v, i) => (items[i] ? walk(items[i], v, [...at, i]) : []))
+    }
+    case "intersection":
+      return walk(def.left as z.ZodType, value, at)
+    case "union": {
+      const fit = (def.options as z.ZodType[]).find(o => fitsLoosely(o, value))
+      return fit ? walk(fit, value, at) : []
+    }
     default:
       return []
   }

@@ -96,3 +96,17 @@ test("アイテムの全文はケイパビリティを持つ: 箱と内包ボッ
   expect(capabilitiesOf("@matomezu/box:shape-box")).not.toContain("nests")
   expect(capabilitiesOf("@matomezu/box:shape-box")).toContain("resizable")
 })
+
+test("中身を持つ形の全文は、中身のフィールドの形（content）を持ち、中の物の id は要るフィールドに入れない。中身の無い形は持たない", () => {
+  const items = aiCatalog(ASSEMBLED).items
+  const content = (id: string) => (items.find(i => i.id === id) as { content?: unknown } | undefined)?.content
+  const list = content("@matomezu/list:shape-list") as {
+    properties: { children: { items: { properties: object; required: string[] } } }
+  }
+  const row = list.properties.children.items
+  expect(Object.keys(row.properties)).toContain("id")
+  expect(row.required).not.toContain("id")
+  expect(row.required).toContain("props")
+  expect(content("@matomezu/box:shape-box")).toHaveProperty("properties.blocks")
+  expect(content("@matomezu/shape:shape-star")).toBeUndefined()
+})
