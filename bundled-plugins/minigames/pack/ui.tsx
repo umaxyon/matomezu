@@ -228,7 +228,14 @@ function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () =>
           return (
             <div key={level} className={styles.level}>
               <PlacePicture level={level} />
-              <strong>{`${t(level)} ${w}×${h}・💣 ${minesFor(level, w, h)}`}</strong>
+              <strong>
+                {t("{level} {w}×{h}, {n} mines", {
+                  level: t(level),
+                  w: String(w),
+                  h: String(h),
+                  n: String(minesFor(level, w, h)),
+                })}
+              </strong>
               <span className={styles.where}>{where[level]}</span>
               <ActionButton primary onClick={() => start(level)}>
                 {t("Begin")}
