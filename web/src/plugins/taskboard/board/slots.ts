@@ -4,5 +4,8 @@ import { kit } from "../kit"
 // プロジェクトのレーンの右に並べる、プラグインフレームを置くスロット。追加プラグインが、自分の描く枠を足す（レーンではなく、プロジェクトのデータに無い）。そのボードのプロジェクトの id を受け取る
 export const PLUGIN_FRAMES = kit.name("plugin-frames")
 
+// レーンのチケットカードの並びの先頭に置く、プラグインフレームのスロット。追加プラグインが、レーンの中に自分の描く枠を足す（チケットではない）。そのボードのプロジェクトとレーンの id を受け取る
+export const LANE_FRAMES = kit.name("lane-frames")
+
 // ストーリーの地図の帯の［＋ ストーリー］の右に並べるボタンを置くスロット。そのストーリーの地図のプロジェクトの id を受け取る
 export const STORY_MAP_FOOTER = kit.name("story-map-footer")
