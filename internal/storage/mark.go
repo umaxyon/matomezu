@@ -111,8 +111,7 @@ func (m pgMark) leave(name string) error {
 }
 
 func (m pgMark) remove() error {
-	// written_at は、時刻で比べていた版の印
-	_, err := m.db.Exec(`DELETE FROM `+metaTable+` WHERE key IN ($1, 'written_at')`, markKey)
+	_, err := m.db.Exec(`DELETE FROM `+metaTable+` WHERE key = $1`, markKey)
 	return err
 }
 
