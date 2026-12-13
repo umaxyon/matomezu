@@ -19,8 +19,15 @@ export interface ProjectCreate {
   view: ReactNode // 入力と断りの文
 }
 
-// onMade は、作れたときに、作ったプロジェクトの名前と、それがタスクボードに出るか（出すプロジェクトを選んでいない間は全部出る）で呼ぶ
-export function useProjectCreate(onMade: (name: string, onBoard: boolean) => void): ProjectCreate {
+// 作ったプロジェクト: id と名前と、それがタスクボードに出るか（出すプロジェクトを選んでいない間は全部出る）
+export interface MadeProject {
+  project: string
+  name: string
+  onBoard: boolean
+}
+
+// onMade は、作れたときに、作ったプロジェクトで呼ぶ
+export function useProjectCreate(onMade: (made: MadeProject) => void): ProjectCreate {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
@@ -51,10 +58,11 @@ export function useProjectCreate(onMade: (name: string, onBoard: boolean) => voi
       return
     }
     const project = (done.result as { project?: unknown } | undefined)?.project
-    const added = typeof project === "string" && board.shown !== undefined && board.canChange
+    if (typeof project !== "string") return
+    const added = board.shown !== undefined && board.canChange
     if (added) board.setShown([...(board.shown ?? []), project])
     settle()
-    onMade(made, board.shown === undefined || added)
+    onMade({ project, name: made, onBoard: board.shown === undefined || added })
   }
 
   const view = (
