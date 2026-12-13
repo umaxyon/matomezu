@@ -32,6 +32,7 @@ import {
 } from "./folders-tree"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
+import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
 import { brokenRecipient } from "./mediator"
 import { stampVersions } from "./page-versions"
 import { type BinderOutsideBook, type PageAt, performById, permitted } from "./perform"
@@ -48,6 +49,7 @@ import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { sameData } from "./same"
 import type { Book, BookMeta } from "./schema/book"
+import type { Page } from "./schema/page"
 import { langChosen, type Settings, userSetting } from "./settings"
 
 // アクションが変えるもの全部: ページの表とフォルダの表（ゴミ箱のブックの分も。ブックは、ここから組む。core/folders.ts）と、利用者の設定と、ページごとのアノテーションと、対象の定義が足した種類のレコードと番号の表
@@ -184,8 +186,11 @@ export function performIn(
   on: ActionOn | undefined,
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
+  if (jsonOver(args, ARGS_BYTES_MAX)) return { ok: false, reason: "refused", detail: ARGS_TOO_LARGE(id) }
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
+  const grown = grownPastLimits(world, done)
+  if (grown) return { ok: false, reason: "refused", detail: grown }
   const bound = withRecordAnchorsGone(
     given.catalog,
     world,
@@ -195,6 +200,30 @@ export function performIn(
     given.catalog,
     withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound)),
   )
+}
+
+const ARGS_TOO_LARGE = (id: string) => `the arguments of ${id} are larger than an action takes`
+const PAGE_TOO_LARGE = (page: string) =>
+  `${idInText(page)} would grow past what a page holds (its data or its items); make it smaller or split it into pages`
+const RECORD_TOO_LARGE = (subject: string, record: string) =>
+  `${subject} ${idInText(record)} would grow past what a record holds`
+
+// 行った結果 done で、上限を超えて増えたページかレコードがあれば、その断りの文（無ければ undefined）。
+// 上限を超えたままでも、増やさない書き込みは通す（前から在る大きな物を直せるように）。中身を持たない行（ページメタだけ）は見ない
+function grownPastLimits(world: World, done: PerformedIn): string | undefined {
+  if (!done.ok) return undefined
+  for (const [id, row] of Object.entries(done.changes?.pages ?? {})) {
+    if (row === REMOVED || !isHeld(row)) continue
+    const was = world.pages[id]
+    if (pageGrewPastLimits(was !== undefined && isHeld(was) ? (was as Page) : undefined, row as Page))
+      return PAGE_TOO_LARGE(id)
+  }
+  for (const c of done.records ?? []) {
+    if (c.record === REMOVED) continue
+    const was = world.source?.byId(c.subject, c.id) ?? world.records[c.subject]?.[c.id]
+    if (recordGrewPastLimit(was, c.record)) return RECORD_TOO_LARGE(c.subject, c.id)
+  }
+  return undefined
 }
 
 // 行った結果 done の変わったページに、今の定義の版を記す（アクションが書いたページは、今の定義が書いたデータ。書き込みの入口で版を記すのはここ 1 か所）
