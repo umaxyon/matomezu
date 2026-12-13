@@ -14,12 +14,17 @@ type Place = MinesGame["place"]
 
 // 出す場所 place の、閉じていない盤（終わった盤も、［×］で閉じるまで出す）
 export function useMinesOn(place: Place): MinesGame | undefined {
+  return useMinesLeft(place)[0]
+}
+
+// 置き場 place の、終えていない盤（新しい順）
+export function useMinesLeft(place: Place): readonly MinesGame[] {
   const games = useRecords(MINES_GAME.id, {
     where: [],
     order: { key: "startedAt", dir: "desc" },
     limit: 20,
   }) as readonly MinesGame[]
-  return games.find(g => g.place === place && g.status !== "ended")
+  return games.filter(g => g.place === place && g.status !== "ended")
 }
 
 // 頭の帯: 難しさ・残りの地雷・時間・［ヒント］・［×］。lane は、レーンと同じ見た目の帯（名前だけを真ん中に）と、その下の道具の行にする

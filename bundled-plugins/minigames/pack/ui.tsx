@@ -1,7 +1,8 @@
 // ゲームパックの見た目: 利用者パネルの［ゲームパック］（押すと画面を替えずに選ぶダイアログを開く）と、コンテンツエリアのゲームパックの画面。
 // 画面は、コンテンツエリアで遊ぶゲーム（リバーシ・地雷さがしの上級・クロンダイク）のうち、いちばん新しく始めた物を描く。ゲームが無いままキーや戻るで画面に来たら、選ぶダイアログを開く。
 // ダイアログは、ゲームを選び、地雷さがしなら難しさ（出す場所）、クロンダイクならめくる枚数と、ヒントを頼む AI を選んで始める。初級・中級は、始めるまでコンテンツエリアを替えず、始めたらタスクボードを出す。
-// タスクボードで初級・中級が動いている間に押したら、ダイアログは開かず、タスクボードを出してその盤を見せる
+// タスクボードで初級・中級を打っている間に押したら、ダイアログは開かず、タスクボードを出してその盤を見せる。
+// 始めるとき、同じ置き場の前の盤（クロンダイクは前の卓）のうち終わった物は黙って終え、打っている途中の物があれば終えて始めるかを先に聞く
 import { NO_OCCUPANT } from "matomezu"
 import type { PluginStateId, ScreenId, WidgetId } from "matomezu/catalog"
 import {
@@ -20,11 +21,11 @@ import {
 } from "matomezu/ui"
 import { useEffect, useState } from "react"
 import { kit } from "../kit"
-import { KLONDIKE_START } from "../klondike"
-import { KlondikeAreaView, useKlondike } from "../klondike/ui"
-import { MINES_START } from "../mines"
+import { KLONDIKE_END, KLONDIKE_START } from "../klondike"
+import { KlondikeAreaView, useKlondike, useKlondikeLeft } from "../klondike/ui"
+import { MINES_END, MINES_START } from "../mines"
 import { type Level, minesFor } from "../mines/game/rules"
-import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, useMinesOn } from "../mines/ui"
+import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, useMinesLeft, useMinesOn } from "../mines/ui"
 import { START_DIALOG } from "../reversi"
 import { ReversiAreaView, ReversiFooterView, useCurrentGame } from "../reversi/ui"
 import { CHOOSE_DIALOG } from "."
@@ -193,6 +194,45 @@ function HelperView({ helper, setHelper }: { helper: string; setHelper: (v: stri
   )
 }
 
+// 始める前の片付け: 前の盤のうち、終わった物（勝った・負けた）は黙って終える。打っている途中の物があれば、終えて始めるかを先に聞く（asking の間）
+type Left = { id: string; status: string }
+function useStartOver(end: (id: string) => void) {
+  const [asking, setAsking] = useState<{ left: readonly Left[]; begin: () => void } | undefined>(undefined)
+  const endAll = (left: readonly Left[]) => {
+    for (const g of left) end(g.id)
+  }
+  const startOver = (left: readonly Left[], begin: () => void) => {
+    if (left.some(g => g.status === "playing")) return setAsking({ left, begin })
+    endAll(left)
+    begin()
+  }
+  const confirm = () => {
+    if (!asking) return
+    endAll(asking.left)
+    asking.begin()
+  }
+  return { asking: asking !== undefined, startOver, confirm, cancel: () => setAsking(undefined) }
+}
+
+// 打っている途中の盤があるときの問い:［終えて始める］と［戻る］
+function StartOverView({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  const t = useMessages(kit)
+  return (
+    <>
+      <p className={styles.step}>{t("A game is still being played. End it and start a new one?")}</p>
+      <div className={styles.buttons}>
+        <ActionButton primary onClick={onConfirm}>
+          {t("End it and start")}
+        </ActionButton>
+        <ActionButton onClick={onCancel}>{t("Back")}</ActionButton>
+      </div>
+    </>
+  )
+}
+
+// 難しさごとの置き場: 初級はタスクボードのカード、中級はレーン、上級はコンテンツエリア
+const placeOf = (level: Level) => (level === "beginner" ? "card" : level === "intermediate" ? "lane" : "area")
+
 function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -203,9 +243,13 @@ function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () =>
     intermediate: t("In a lane of the task board"),
     expert: t("Here, on the whole content area"),
   }
-  const start = (level: Level) => {
+  const left = { card: useMinesLeft("card"), lane: useMinesLeft("lane"), area: useMinesLeft("area") }
+  const over = useStartOver(id => perform(MINES_END.id, {}, { record: id }))
+  if (over.asking) return <StartOverView onConfirm={over.confirm} onCancel={over.cancel} />
+  const start = (level: Level) => over.startOver(left[placeOf(level)], () => begin(level))
+  const begin = (level: Level) => {
     const { w, h } = boardFor(level)
-    const place = level === "beginner" ? "card" : level === "intermediate" ? "lane" : "area"
+    const place = placeOf(level)
     onClose()
     perform(MINES_START.id, {
       place,
@@ -250,7 +294,11 @@ function KlondikeStepView({ onBack, onClose }: { onBack: () => void; onClose: ()
   const { perform } = useActions()
   const showArea = useShowArea()
   const [helper, setHelper] = useHelper()
-  const start = (draw: 1 | 3) => {
+  const left = useKlondikeLeft()
+  const over = useStartOver(id => perform(KLONDIKE_END.id, {}, { record: id }))
+  if (over.asking) return <StartOverView onConfirm={over.confirm} onCancel={over.cancel} />
+  const start = (draw: 1 | 3) => over.startOver(left, () => begin(draw))
+  const begin = (draw: 1 | 3) => {
     onClose()
     perform(KLONDIKE_START.id, {
       draw,
@@ -287,9 +335,9 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
   const showArea = useShowArea()
   const card = useMinesOn("card")
   const lane = useMinesOn("lane")
-  const onBoard = card ?? lane
+  const onBoard = [card, lane].find(g => g?.status === "playing")
   const [step, setStep] = useState<"games" | "mines" | "klondike">("games")
-  // タスクボードで初級・中級が動いていれば、選ばずにタスクボードを出す
+  // タスクボードで初級・中級を打っていれば、選ばずにタスクボードを出す
   // biome-ignore lint/correctness/useExhaustiveDependencies: 開いたときだけ見る
   useEffect(() => {
     if (!onBoard) return

@@ -1,6 +1,6 @@
 // ゲームパックの入口: 利用者パネルの［ゲームパック］は、コンテンツエリアを替えずに選ぶダイアログを開く。地雷さがしの初級はタスクボードのまま盤が出て、クロンダイクはゲームパックの画面に出る
 import { afterEach, expect, test } from "bun:test"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import {
   BUILTIN_CONTROL_CENTER,
   BUILTIN_UI,
@@ -64,4 +64,47 @@ test("クロンダイクを 1 枚ずつで始めると、卓ができてゲー�
   }[]
   expect(games.map(g => g.draw)).toEqual([1])
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
+})
+
+test("打っている途中の卓があるときに始めると先に聞き、［終えて始める］で前の卓を終えて新しく配る。終わった卓は黙って終える", () => {
+  const m = renderPack()
+  const games = () =>
+    Object.values(m.state.getState().records["@umaxyon/minigames:klondike-game"] ?? {}) as {
+      id: string
+      status: string
+    }[]
+  const startKlondike = () => {
+    fireEvent.click(tile("ゲームパック"))
+    fireEvent.click(screen.getByRole("button", { name: /クロンダイク/ }))
+    fireEvent.click(screen.getAllByRole("button", { name: "始める" })[0] as HTMLElement)
+  }
+  startKlondike()
+  startKlondike()
+  expect(screen.getByText("打っている途中の盤があります。終えて新しく始めますか？")).toBeDefined()
+  expect(games()).toHaveLength(1)
+  fireEvent.click(screen.getByRole("button", { name: "終えて始める" }))
+  expect(
+    games()
+      .map(g => g.status)
+      .sort(),
+  ).toEqual(["ended", "playing"])
+  // 勝った卓は聞かずに終える
+  const playing = games().find(g => g.status === "playing")
+  act(() => {
+    m.state.setState(s => ({
+      records: {
+        ...s.records,
+        "@umaxyon/minigames:klondike-game": {
+          ...s.records["@umaxyon/minigames:klondike-game"],
+          [playing?.id ?? ""]: { ...playing, status: "won" },
+        },
+      },
+    }))
+  })
+  startKlondike()
+  expect(
+    games()
+      .map(g => g.status)
+      .sort(),
+  ).toEqual(["ended", "ended", "playing"])
 })

@@ -25,12 +25,17 @@ const faceFile = (c: Card) => `cards/${RANKS[rankOf(c) - 1]}-${isRed(c) ? "red" 
 
 // 閉じていない卓（勝った卓も、終えるまで出す）
 export function useKlondike(): KlondikeGame | undefined {
+  return useKlondikeLeft()[0]
+}
+
+// 終えていない卓（新しい順）
+export function useKlondikeLeft(): readonly KlondikeGame[] {
   const games = useRecords(KLONDIKE_GAME.id, {
     where: [],
     order: { key: "startedAt", dir: "desc" },
     limit: 20,
   }) as readonly KlondikeGame[]
-  return games.find(g => g.status !== "ended")
+  return games.filter(g => g.status !== "ended")
 }
 
 // 卓の幅から札の大きさと置き場所を決める（札は 5:7）

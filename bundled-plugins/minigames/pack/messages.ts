@@ -7,6 +7,11 @@ export const PACK_MESSAGES = defineMessages({
   "Choose a game": { en: "Choose a game", ja: "ゲームを選ぶ" },
   "Choose how hard": { en: "Choose how hard", ja: "難しさを選ぶ" },
   Back: { en: "Back", ja: "戻る" },
+  "A game is still being played. End it and start a new one?": {
+    en: "A game is still being played. End it and start a new one?",
+    ja: "打っている途中の盤があります。終えて新しく始めますか？",
+  },
+  "End it and start": { en: "End it and start", ja: "終えて始める" },
   Begin: { en: "Start", ja: "始める" },
   "On a card of the task board": { en: "On a card of the task board", ja: "タスクボードのカード 1 枚で" },
   "In a lane of the task board": { en: "In a lane of the task board", ja: "タスクボードのレーン 1 本で" },
