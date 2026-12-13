@@ -1,4 +1,4 @@
-// 取り込みの頼みの結果の見張り。テスターが tester.ts と別に Claude Code のバックグラウンドで流し、書き出しの to（と host）へ text をそのまま send_message で送る（.claude/tester.md）。
+// 取り込みの頼みの結果の見張り。テスターが tester.ts と別に Claude Code のバックグラウンドで流し、書き出しの to（と host）へ text をそのまま send_message で送る（テスターの手順）。
 //   bun scripts/merge-results.ts [--ack <id>...]   （main の worktree で）
 //   --ack: 前の書き出しの結果のうち、送り終えた物の id。消してから見張る（送る前に止まった物は次の書き出しにまた出る）
 // 送っていない結果があれば、その json（{ results: Result[] }）を標準出力に書いて終わる。無ければ出るまで待つ。

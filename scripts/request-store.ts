@@ -1,5 +1,5 @@
 // 取り込みの頼みと、その結果の置き場。merge-request.ts が頼みを並べ、merge-runner.ts が古い順に入れて結果を書き、
-// merge-results.ts が結果を書き出してテスターが頼んだワークルームへ送る（.claude/tester.md）。
+// merge-results.ts が結果を書き出してテスターが頼んだワークルームへ送る（テスターの手順）。
 //   <共通 dir>/merge-queue/requests/q-<id>.json  並んでいる頼み（入れ始めたら started）
 //   <共通 dir>/merge-queue/results/<id>.json     入れた・断った結果（送り終えたと知らされたら消す）
 // 頼みのファイルは q- で始まる（ほかの名前のファイルは頼みと読まない）
