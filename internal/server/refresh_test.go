@@ -18,9 +18,7 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	for _, name := range []string{"x", "y"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
@@ -106,9 +104,7 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	for _, name := range []string{"x", "y", "z", "w"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
@@ -195,9 +191,7 @@ func TestTurnEndWithARefreshAskDoesNotNudgeToGoOn(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	for _, name := range []string{"x", "y"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
@@ -248,9 +242,7 @@ func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
 	noticeOf(t, s.URL, b)
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	for _, name := range []string{"a1", "a2", "a3", "a4", "b1", "b2"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
@@ -354,9 +346,7 @@ func TestAICallsCarryTheWorkTitle(t *testing.T) {
 		t.Fatalf("work title before = %q", got)
 	}
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	_, h = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"xyz","lane":"Doing","assignees":["ひよこ"]}}`, as)
 	if got := titleOf(h); !strings.Contains(got, "xyz") {
 		t.Fatalf("work title after ticket-add = %q", got)
@@ -410,9 +400,7 @@ func TestCompactRefreshRequest(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	for _, name := range []string{"x", "y"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)

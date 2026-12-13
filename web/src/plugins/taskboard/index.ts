@@ -23,10 +23,12 @@ import {
 } from "./current-work"
 import { kit } from "./kit"
 import { PROJECT, PROJECT_ADD, PROJECT_CLOSE, PROJECT_REMOVE, PROJECT_REOPEN, PROJECT_UPDATE } from "./project"
+import { PROJECT_CREATE_DIALOG } from "./project-create"
 import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import {
   FOLLOW_PROJECT_INFO,
+  KEPT_RELEASE_NOTE,
   NOTICE_RELEASE_NOTE,
   PROJECT_INFO,
   PROJECT_INFO_FOLDER,
@@ -52,7 +54,7 @@ import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
-    subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK],
+    subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK, KEPT_RELEASE_NOTE],
     actions: [
       PROJECT_ADD,
       PROJECT_UPDATE,
@@ -90,7 +92,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     backyards: [PROJECT_INFO],
     systemFolders: [PROJECT_INFO_FOLDER],
-    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_PROMPT_DIALOG, CLOSED_PROJECTS_DIALOG],
+    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_PROMPT_DIALOG, CLOSED_PROJECTS_DIALOG, PROJECT_CREATE_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
     pluginStates: [
@@ -113,6 +115,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket": typeof TICKET
     "@matomezu/taskboard:ticket-history": typeof HISTORY
     "@matomezu/taskboard:current-work": typeof CURRENT_WORK
+    "@matomezu/taskboard:kept-release-note": typeof KEPT_RELEASE_NOTE
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
@@ -175,6 +178,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG
     "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT_DIALOG
     "@matomezu/taskboard:closed-projects": typeof CLOSED_PROJECTS_DIALOG
+    "@matomezu/taskboard:project-create": typeof PROJECT_CREATE_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

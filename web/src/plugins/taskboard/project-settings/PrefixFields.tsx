@@ -1,5 +1,6 @@
-// チケットプレフィクスとストーリープレフィクスの 2 つの入力（プロジェクト設定とプロジェクトのインポートのダイアログ）。
-// 空・ほかのプロジェクトとの重なり（prefixOverlaps）は、名前の行の右に赤い字で出し、入力を赤くする
+// チケットプレフィクスとストーリープレフィクスの 2 つの入力（プロジェクト設定・プロジェクトのインポート・プロジェクトを作る入力）。
+// 空・ほかのプロジェクトとの重なり（prefixOverlaps）は、名前の行の右に赤い字で出し、入力を赤くする。
+// storyShown が false ならストーリープレフィクスの入力を出さない。hint はチケットプレフィクスの入力の右に添える文
 import { useMessages } from "../../../plugin-api/ui"
 import { controlClass, Field, TextField } from "../../base/ui"
 import { kit } from "../kit"
@@ -41,12 +42,16 @@ export function PrefixFields({
   others,
   onPrefix,
   onStoryPrefix,
+  storyShown = true,
+  hint,
 }: {
   prefix: string
   storyPrefix: string
   others: readonly { prefix: string; storyPrefix: string }[]
   onPrefix: (prefix: string) => void
   onStoryPrefix: (storyPrefix: string) => void
+  storyShown?: boolean
+  hint?: string
 }) {
   const t = useMessages(kit)
   const s = prefixState(prefix, storyPrefix, others)
@@ -63,37 +68,42 @@ export function PrefixFields({
         }
       >
         {id => (
-          <TextField
-            id={id}
-            className={`${controlClass} ${styles.prefixInput}`}
-            aria-invalid={s.prefixMissing || s.prefixTaken}
-            placeholder={t("Up to 3 letters and a hyphen")}
-            value={prefix}
-            onChange={e => PREFIX_TYPING.test(e.target.value) && onPrefix(e.target.value)}
-          />
+          <span className={styles.prefixRow}>
+            <TextField
+              id={id}
+              className={`${controlClass} ${styles.prefixInput}`}
+              aria-invalid={s.prefixMissing || s.prefixTaken}
+              placeholder={t("Up to 3 letters and a hyphen")}
+              value={prefix}
+              onChange={e => PREFIX_TYPING.test(e.target.value) && onPrefix(e.target.value)}
+            />
+            {hint && <span className={styles.prefixHint}>{hint}</span>}
+          </span>
         )}
       </Field>
-      <Field
-        label={t("Story prefix")}
-        aside={
-          s.storyPrefixMissing ? (
-            <Required text={t("Required")} />
-          ) : s.storyPrefixTaken ? (
-            <Required text={t("Used as a ticket prefix")} />
-          ) : null
-        }
-      >
-        {id => (
-          <TextField
-            id={id}
-            className={`${controlClass} ${styles.prefixInput}`}
-            aria-invalid={s.storyPrefixMissing || s.storyPrefixTaken}
-            placeholder={t("One letter")}
-            value={storyPrefix}
-            onChange={e => STORY_PREFIX_TYPING.test(e.target.value) && onStoryPrefix(e.target.value)}
-          />
-        )}
-      </Field>
+      {storyShown && (
+        <Field
+          label={t("Story prefix")}
+          aside={
+            s.storyPrefixMissing ? (
+              <Required text={t("Required")} />
+            ) : s.storyPrefixTaken ? (
+              <Required text={t("Used as a ticket prefix")} />
+            ) : null
+          }
+        >
+          {id => (
+            <TextField
+              id={id}
+              className={`${controlClass} ${styles.prefixInput}`}
+              aria-invalid={s.storyPrefixMissing || s.storyPrefixTaken}
+              placeholder={t("One letter")}
+              value={storyPrefix}
+              onChange={e => STORY_PREFIX_TYPING.test(e.target.value) && onStoryPrefix(e.target.value)}
+            />
+          )}
+        </Field>
+      )}
     </>
   )
 }

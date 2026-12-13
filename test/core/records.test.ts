@@ -140,6 +140,15 @@ const READS = action("card-reads", {
     result: { records: ctx.records, keys: ctx.keys },
   })) as never,
 })
+// 宛先のメモ（無ければ新しく作る）が、引数のカードを指すようにする
+const NOTE_POINT = action("note-point", {
+  target: NOTE,
+  args: z.strictObject({ card: z.string() }),
+  run: ((now: { id: string } | "none", args: { card: string }, ctx: { newId(): string }) => ({
+    next: { id: now === "none" ? ctx.newId() : now.id, card: args.card },
+    result: {},
+  })) as never,
+})
 // メモを作り、writes に書いた番号を振る種類（カード）にも番号付きのカードを 1 枚作る。of の種類の番号を受け取る（番号を振らない種類なら E136）
 const NOTE_CARD = action("note-card", {
   target: NOTE,
@@ -195,6 +204,7 @@ const EX = {
     NOTE_READ,
     NOTE_ON,
     NOTE_CARD,
+    NOTE_POINT,
   ],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD as never, NOTE as never] }],
 } as unknown as Plugin
@@ -802,4 +812,16 @@ test("別のプラグインの種類を宛先か writes にできるのは、持
   expect(build({ writableBy: ["@ex/elsewhere"] }, [writes])).toThrow(/E058/) // 別のプラグインだけ許している
   expect(build({ writableBy: [OTHER] }, [writes, target])).not.toThrow()
   expect(build({ writableBy: "any" }, [writes, target])).not.toThrow() // どのプラグインにも許す
+})
+
+test("書き込みで新しく指したレコードが無ければ断る。前から指していた無いレコードは断らず、同じ書き込みで作った物は在る", () => {
+  const world: World = {
+    ...empty,
+    records: { [CARD]: { c9: { id: "c9", label: "a" } }, [NOTE]: { n1: { id: "n1", card: "gone" } } },
+  }
+  expect(run(world, "note-point", { card: "c9" })).toMatchObject({ ok: true })
+  expect(run(world, "note-point", { card: "nope" })).toMatchObject(refusedFor("which does not exist"))
+  expect(run(world, "note-point", { card: "gone" }, { record: "n1" })).toMatchObject({ ok: true })
+  expect(run(world, "note-point", { card: "nope" }, { record: "n1" })).toMatchObject(refusedFor("which does not exist"))
+  expect(run(empty, "note-card", { label: "a", of: CARD })).toMatchObject({ ok: true })
 })

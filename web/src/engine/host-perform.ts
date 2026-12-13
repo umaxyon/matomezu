@@ -48,6 +48,8 @@ import {
   hostAllRecordAnnotations,
   hostAnnotations,
   hostBookAnnotations,
+  hostHasAsset,
+  hostHasPage,
   hostRecordAnnotations,
   hostSource,
   withKeys,
@@ -228,6 +230,8 @@ export function perform(of: Assembled, input: Input): Output {
   const allRecordAnnotations = hostAllRecordAnnotations()
   const bookAnnotations = hostBookAnnotations()
   const allBookAnnotations = hostAllBookAnnotations()
+  const hasAsset = hostHasAsset()
+  const hasPage = hostHasPage()
   const world = {
     ...tables,
     settings,
@@ -240,6 +244,8 @@ export function perform(of: Assembled, input: Input): Output {
     ...(allRecordAnnotations ? { allRecordAnnotations } : {}),
     ...(bookAnnotations ? { bookAnnotations } : {}),
     ...(allBookAnnotations ? { allBookAnnotations } : {}),
+    ...(hasAsset ? { hasAsset } : {}),
+    ...(hasPage ? { hasPage } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()

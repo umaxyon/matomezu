@@ -59,7 +59,7 @@ describe("レコードを読むフック", () => {
     expect(renderHook(() => useRecord(WORKROOM.id, "nothing"), { wrapper }).result.current).toBe(NO_RECORD)
     // 別の種類のレコードが変わっても、ワークルームの配列は変わらない
     act(() => {
-      store.actions.perform("@matomezu/taskboard:project-add", {})
+      store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
     })
     rooms.rerender()
     expect(rooms.result.current).toBe(list)

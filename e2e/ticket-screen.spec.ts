@@ -18,7 +18,13 @@ const open = (ticket: string) =>
 
 // プロジェクトを作ってチケットを足す（チケット履歴に起票の行が付く）
 async function setup(page: Page) {
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "T-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const added = await userPerform(
     page,
@@ -226,7 +232,7 @@ test("ボードのカードを押すとチケットスクリーンが開き、�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -288,7 +294,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -334,7 +340,13 @@ test("本文の、今あるチケットの番号がリンクになり、押す�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "L-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "L-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const first = (
     await userPerform(
@@ -377,7 +389,13 @@ test("番号のリンクで別のチケットへ移ると履歴に積まれ、�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "B-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "B-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const target = (
     await userPerform(
@@ -424,7 +442,13 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "W-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const ticket = (
     await userPerform(
@@ -502,9 +526,6 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
     ai,
   )
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
 
   // 分けて開ける高さの窓
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -537,9 +558,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
     },
     ai,
   )
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
@@ -613,8 +632,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
     },
     ai,
   )
-  const { binder } = asked.result as { binder: string }
-  await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
   await page
@@ -659,8 +677,7 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
     ai,
   )
   const { book, binder } = (await fullIds(page, asked.result)) as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
+  const sheet = ((await fullIds(page, asked.result)) as { sheet: string }).sheet
   // 決着させるのは問うた AI の取り下げ（利用者のキャンセルは問うた AI に知らせを送るので、窓から行わないと常駐が断る）
   await aiPerform(page, { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } }, ai)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
@@ -686,10 +703,6 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
     ai,
   )
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  expect(
-    await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai),
-  ).toMatchObject({ ok: true })
 
   await page.setViewportSize({ width: 1280, height: 900 })
   // 行の真ん中には郵便とチケットの番号のボタンがあるので、左上を押す
@@ -703,4 +716,38 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   await history.getByRole("button", { name: "「枠からの相談」 答えています" }).click()
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
+})
+
+test("完了のチケットだけ、帯の削除のボタンから確かめて消せる。記入済みの行は、チェックボックスを外したままならリリースノートに残り、スクリーンは閉じる", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  await page.goto(open(ticket))
+  const screen = page.getByRole("region", { name: "チケット" }).first()
+  const remove = screen.getByRole("button", { name: "チケットを削除" })
+  // 完了でないうちは出さない
+  await expect(screen.getByRole("button", { name: "チケットをロックする" })).toBeVisible()
+  await expect(remove).toHaveCount(0)
+  expect((await userPerform(page, "@matomezu/taskboard:ticket-complete", {}, { record: ticket }, AT_NOW)).ok).toBe(true)
+  const written = await userPerform(page, "@matomezu/taskboard:release-note-write", {
+    ticket,
+    releaseNote: { state: "written", text: "消しても残る行" },
+  })
+  expect(written.ok, JSON.stringify(written)).toBe(true)
+  await expect(remove).toBeVisible()
+  // ロックの切り替えと縦の中心がそろう
+  const [a, b] = await Promise.all([
+    remove.boundingBox(),
+    screen.getByRole("button", { name: "チケットをロックする" }).boundingBox(),
+  ])
+  expect(Math.abs((a?.y ?? 0) + (a?.height ?? 0) / 2 - ((b?.y ?? 0) + (b?.height ?? 0) / 2))).toBeLessThan(1)
+  await remove.click()
+  const line = page.getByRole("checkbox", { name: /リリースノートの行も消す/ })
+  await expect(line).not.toBeChecked()
+  await page.getByRole("button", { name: "削除する" }).click()
+  await expect(page.getByRole("region", { name: "チケット" })).toHaveCount(0)
+  expect((await storedRecords<{ id: string }>(page.request, TICKET)).some(t => t.id === ticket)).toBe(false)
+  const kept = await storedRecords<{ text: string }>(page.request, "@matomezu/taskboard:kept-release-note")
+  expect(kept.map(k => k.text)).toContain("消しても残る行")
 })

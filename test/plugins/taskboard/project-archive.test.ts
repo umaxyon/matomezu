@@ -13,6 +13,7 @@ import { importRetitles, withoutMissing } from "../../../web/src/core/mediator"
 import { sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, type RecordChange } from "../../../web/src/core/records"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { KEPT_RELEASE_NOTE } from "../../../web/src/plugins/taskboard/release-notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
@@ -24,6 +25,11 @@ test("プロジェクトのアーカイブの範囲は、project-remove で消�
   expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
   expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
   expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
+  // 消したチケットから残したリリースノートの行も、プロジェクトと一緒に消えるので範囲に入る
+  const t2 = b.ticket()
+  expect(b.user("ticket-complete", {}, { record: t2 }).ok).toBe(true)
+  expect(b.user("release-note-write", { ticket: t2, releaseNote: written("残す") }).ok).toBe(true)
+  expect(b.user("ticket-remove", { releaseNoteLine: "keep" }, { record: t2 }).ok).toBe(true)
   expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
   const before = b.world()
   const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
@@ -39,6 +45,7 @@ test("プロジェクトのアーカイブの範囲は、project-remove で消�
     .flatMap(([subject, rows]) => gone(rows, after.records[subject] ?? {}).map(r => `${subject} ${r}`))
     .sort()
   expect(scope.records.map(r => `${r.subject} ${r.id}`).sort()).toEqual(goneRecords)
+  expect(scope.records.some(r => r.subject === KEPT_RELEASE_NOTE.id)).toBe(true)
   expect([...scope.pages].sort()).toEqual(gone(before.pages, after.pages))
   expect([...scope.folders].sort()).toEqual(gone(before.folders, after.folders))
   expect(scope.books.length).toBeGreaterThan(0)
@@ -84,7 +91,7 @@ test("インポートの下見は、入れ替え・プレフィクスのぶつ�
   expect([fresh.replaces, fresh.collisions, fresh.misfits, fresh.missingPlugins]).toEqual([false, 0, [], []])
   expect(fresh.counts[TICKET.id]).toBe(1)
   // 同じプレフィクスのプロジェクトが在れば、ぶつかる（直せば消える）
-  expect(b.user("project-add", { prefix, storyPrefix: "Z" }).ok).toBe(true)
+  expect(b.user("project-add", { name: "P", prefix, storyPrefix: "Z" }).ok).toBe(true)
   expect(preview(b.world()).conflicts).toEqual(["prefix"])
   expect(preview(b.world(), staged, { prefix: "QQ-" }).conflicts).toEqual([])
   // 範囲の外のレコードと、入っていないプラグインの物

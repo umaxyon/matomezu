@@ -305,6 +305,8 @@ type Source interface {
 	BookAnnotations(id string) json.RawMessage
 	// AllBookAnnotations は、アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）。ワークルームが消えた書き込みでだけ引く
 	AllBookAnnotations() map[string]json.RawMessage
+	// HasAsset は、アセット id がこのホストに在るか。書き込みで新しく指したアセットが無ければ、その書き込みを断るのに使う
+	HasAsset(id string) bool
 }
 
 // RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え
@@ -367,13 +369,6 @@ func rowKeys(rows []json.RawMessage) []string {
 		keys[i] = hex.EncodeToString(sum[:16])
 	}
 	return keys
-}
-
-// RunOnceActions は、常駐が初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）の id の並び
-func (e *Engine) RunOnceActions() (ids []string, err error) {
-	defer e.lock(&err)()
-	err = json.Unmarshal([]byte(e.once()), &ids)
-	return ids, err
 }
 
 // ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、

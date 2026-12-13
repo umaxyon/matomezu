@@ -26,6 +26,7 @@ func TestAISearchesTickets(t *testing.T) {
 	s := newServer(t, nil)
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	const project, ticket = "@matomezu/taskboard:project", "@matomezu/taskboard:ticket"
+	projectOf(t, s.URL)
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind="+project, "", ai)
 	got = fullIDs(hubOf(s), got)
 	var list struct{ Records []struct{ ID string } }
@@ -85,6 +86,7 @@ func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	ai := map[string]string{"Authorization": "Bearer secret"}
+	projectOf(t, s.URL)
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind=@matomezu/taskboard:project", "", ai)
 	got = fullIDs(hubOf(s), got)
 	var list struct{ Records []struct{ ID string } }
@@ -187,6 +189,7 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 	}
 	s, _ := newServerOn(t, Options{}, store)
 	ai := map[string]string{"Authorization": "Bearer secret"}
+	projectOf(t, s.URL)
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind=@matomezu/taskboard:project", "", ai)
 	got = fullIDs(hubOf(s), got)
 	var list struct{ Records []struct{ ID string } }
