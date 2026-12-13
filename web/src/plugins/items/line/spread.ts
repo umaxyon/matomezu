@@ -149,9 +149,14 @@ const CLOCKWISE: readonly Side[] = ["t", "r", "b", "l"]
 const turning = (side: Side, dir: 1 | -1): Side[] =>
   [1, 2, 3].map(k => CLOCKWISE[(CLOCKWISE.indexOf(side) + dir * k + 4) % 4] as Side)
 
-// 点の並び pts が、ほかの線 others と交わる所の数（base の pathTangle。並べ方の点数と同じ数え方）
-const crossings = (pts: Point[], others: Point[][]): number =>
-  others.reduce((n, o) => n + pathTangle(pts, o).crossings, 0)
+// 点の並び pts が、ほかの線 others と交わる所の数（base の pathTangle。並べ方の点数と同じ数え方）。
+// 端を回す候補ごとにページの全部の線と比べるので、外枠の重ならない線は数えない（交わらない）
+function crossings(pts: Point[], others: Point[][]): number {
+  const b = boundsOf(pts)
+  let n = 0
+  for (const o of others) if (!boundsApart(b, boundsOf(o))) n += pathTangle(pts, o).crossings
+  return n
+}
 
 // 線の始点か終点が、先の線の端（出る端と入る端）と同じ所にあれば、その端を、形のどの線の端もつながっていない辺の真ん中へ回す。
 // 候補の辺は、始点は今の辺から反時計回り、終点は時計回りの順に並べ、組み合わせのうち、ほかの線と交わる数が少ない形、
@@ -217,12 +222,32 @@ const UNTANGLE_EXTRA_BENDS = 2
 // 1 ページで形を選び直す線の数の上限（候補を挙げるのが重いため）。もつれの多い線から選び直す
 const UNTANGLE_MAX = 16
 
-// 四角 pts を囲む四角
-const boundsOf = (pts: Point[]) => {
-  const xs = pts.map(p => p.x),
-    ys = pts.map(p => p.y)
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }
+interface Bounds {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
 }
+
+// 点の並び pts を囲む四角。線の形の点の並びは書き換えないので、線どうしを組ごとに比べるたびに測り直さないよう、並びごとに覚える
+const boundsKept = new WeakMap<readonly Point[], Bounds>()
+
+function boundsOf(pts: readonly Point[]): Bounds {
+  const hit = boundsKept.get(pts)
+  if (hit) return hit
+  const out = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+  for (const p of pts) {
+    out.x0 = Math.min(out.x0, p.x)
+    out.y0 = Math.min(out.y0, p.y)
+    out.x1 = Math.max(out.x1, p.x)
+    out.y1 = Math.max(out.y1, p.y)
+  }
+  boundsKept.set(pts, out)
+  return out
+}
+
+// 外枠 b と o が重ならないか（触れるだけなら重なる）
+const boundsApart = (b: Bounds, o: Bounds): boolean => o.x0 > b.x1 || o.x1 < b.x0 || o.y0 > b.y1 || o.y1 < b.y0
 
 // 線ごとの、もつれを減らす直しの覚え（線の id → 入力の鍵と選んだ形。null は選び直さなかった）
 export type UntangleMemo = Map<string, { key: string; route: Route | null }>
@@ -240,15 +265,13 @@ export function untangleLines(
 ): void {
   const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < SAME_END
   const live = routed.filter(x => x.route.arrangement !== "overlap")
-  const apart = (b: ReturnType<typeof boundsOf>, o: ReturnType<typeof boundsOf>) =>
-    o.x0 > b.x1 || o.x1 < b.x0 || o.y0 > b.y1 || o.y1 < b.y0
   // 線 x の形 pts の、ほかの線とのもつれ（外枠の重ならない線は数えない）
   const tangleOf = (x: Routed, pts: Point[]) => {
     const b = boundsOf(pts)
     let n = 0
     for (const y of live) {
       if (y === x) continue
-      if (apart(b, boundsOf(y.route.points))) continue
+      if (boundsApart(b, boundsOf(y.route.points))) continue
       const t = pathTangle(pts, y.route.points)
       n += t.crossings + t.sameRuns
     }
@@ -278,7 +301,7 @@ export function untangleLines(
           x.input,
           x.route.points,
           live
-            .filter(y => y !== x && !apart(reach, boundsOf(y.route.points)))
+            .filter(y => y !== x && !boundsApart(reach, boundsOf(y.route.points)))
             .map(y => [y.line.from, y.line.to, y.route.points]),
           textRectsOf(x.line.from),
           textRectsOf(x.line.to),

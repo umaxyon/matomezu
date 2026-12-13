@@ -1,7 +1,6 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
@@ -12,6 +11,7 @@ import {
   LOOP_DEPTH,
   type RouteInput,
   type RouteShape,
+  segmentBlocked,
   shapePoints,
   shapeStart,
 } from "./route-shape"
@@ -165,7 +165,7 @@ function unblockedVias(a: Rect, exit: Axis, at: EndsAt, sets: number[][], obstac
       const start = i === 0 ? shapeStart(a, exit, v, at.exitAt ?? null) : from
       if (!start) continue
       const to = axis === "horizontal" ? { x: v, y: start.y } : { x: start.x, y: v }
-      if ((to.x !== start.x || to.y !== start.y) && obstacles.some(o => passes([start, to], o))) continue
+      if ((to.x !== start.x || to.y !== start.y) && segmentBlocked(start, to, obstacles)) continue
       via.push(v)
       walk(i + 1, to, flip(axis))
       via.pop()
