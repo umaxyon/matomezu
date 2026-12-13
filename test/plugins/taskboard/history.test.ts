@@ -361,6 +361,9 @@ test("チケットを消すと、同じ書き込みでそのチケットの履�
   ).result.ticket
   expect(user(A(LOG), { ticket }).ok).toBe(true)
   expect(table(HISTORY.id).some(r => r.ticket === ticket)).toBe(true)
+  // 消せるのは完了の物だけ
+  expect(user(A("ticket-remove"), {}, { record: ticket }).ok).toBe(false)
+  expect(user(A("ticket-complete"), {}, { record: ticket }).ok).toBe(true)
   expect(user(A("ticket-remove"), {}, { record: ticket }).ok).toBe(true)
   expect(table(HISTORY.id).some(r => r.ticket === ticket)).toBe(false)
   expect(table(HISTORY.id).some(r => r.ticket === other)).toBe(true)

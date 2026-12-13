@@ -1,7 +1,7 @@
 // チケットスクリーン: コントロールセンターの画面の上に全体を覆って重なる（スクリーンの重ね場所が右から滑り込ませる）。左にチケットの枠（番号・タグ・名前・起票日時と最終更新・担当・ストーリー・優先度・ナレッジ・履歴）、
 // 右に本文（マークダウン）。本文は最初からプレビューで出ていて、ナレッジの「本文」で出し入れし、4 つの並べ方（編集・縦分割・横分割・プレビュー）を切り替える。本文の最大化で、左の枠は戻るボタンだけに畳む。
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
-// ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
+// ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。完了のチケットは、帯のロックの左の削除のボタンで消せる（TicketRemove）。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useEffect, useMemo, useState } from "react"
 import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
@@ -50,6 +50,7 @@ import { sheetBubbles, timelineOf } from "./sheets"
 import { TagPicker } from "./TagPicker"
 import { Fact, StepSlider, TicketNameField } from "./TicketFacts"
 import { TicketHistoryTimeline } from "./TicketHistoryTimeline"
+import { TicketRemoveButton } from "./TicketRemove"
 import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
@@ -156,6 +157,11 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             <BackBar folded={view.maximized} />
             {!lockHidden && (
               <span className={styles.bandEnd}>
+                <TicketRemoveButton
+                  ticket={ticket}
+                  project={project}
+                  label={`${ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)} ${ticket.name}`}
+                />
                 <LockToggle
                   locked={locked}
                   label={locked ? t("Unlock the ticket") : t("Lock the ticket")}
