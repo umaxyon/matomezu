@@ -77,3 +77,9 @@ test("ページを足す・直すアクションは、ページのタイプの�
   )
   expect(pathsOf("@matomezu/base:page-update", { fields }).filter((p: unknown[]) => p[0] === "fields")).toEqual(walked)
 })
+
+test("ノートの行を直す・消すアクションの line と、用語集を空にするアクションの project は id の入る所（参加の知らせが 8 文字で見せる行の id をそのまま受ける）", () => {
+  expect(pathsOf("@matomezu/workroom-note:note-line-update", { line: "l", text: "t" })).toEqual([["line"]])
+  expect(pathsOf("@matomezu/workroom-note:note-line-remove", { line: "l" })).toEqual([["line"]])
+  expect(pathsOf("@matomezu/project-glossary:glossary-clear", { project: "p" })).toEqual([["project"]])
+})
