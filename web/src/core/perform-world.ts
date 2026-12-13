@@ -32,6 +32,7 @@ import {
 } from "./folders-tree"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
+import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
 import { brokenRecipient } from "./mediator"
 import { stampVersions } from "./page-versions"
 import { type BinderOutsideBook, type PageAt, performById, permitted } from "./perform"
@@ -41,6 +42,7 @@ import { NOT_IN_BOOK, type PermitContext, type Permitted } from "./perform-permi
 import { languageTitleTaken, type NoPage, noPage, type Refused } from "./perform-refusals"
 import { bornOf, changedBook, changedLibrary, changedPage } from "./perform-world-changes"
 import { withBoundGone, withRecordAnchorsGone, withRecordsGone, withWorkroomGone } from "./perform-world-gone"
+import { goneReferredIn, pageBefore, recordBefore } from "./perform-world-refs"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { RecordAnnotationsChange, RecordAnnotationsOf } from "./record-annotation"
 import { otherChanges } from "./record-changes"
@@ -48,6 +50,7 @@ import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
 import { sameData } from "./same"
 import type { Book, BookMeta } from "./schema/book"
+import type { Page } from "./schema/page"
 import { langChosen, type Settings, userSetting } from "./settings"
 
 // アクションが変えるもの全部: ページの表とフォルダの表（ゴミ箱のブックの分も。ブックは、ここから組む。core/folders.ts）と、利用者の設定と、ページごとのアノテーションと、対象の定義が足した種類のレコードと番号の表
@@ -69,6 +72,10 @@ export interface World extends Library {
   bookAnnotations?: BookAnnotationsOf
   // アノテーションの有るブック・ブックの外のバインダの全部の読み口（id → 並び。無ければ、どれにも無い）。ワークルームが消えた書き込みでだけ引く
   allBookAnnotations?: () => Annotations
+  // ページが書庫のどこか（ゴミ箱・読めない物のフォルダの中も）に在るかの読み口（無ければ pages で見る。常駐の pages は、アクションが要るブックの分だけ）
+  hasPage?: (id: string) => boolean
+  // アセットがこのホストに在るかの読み口（無ければ見ない。アセットを持つのは常駐だけで、画面は見ない）
+  hasAsset?: (id: string) => boolean
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -184,8 +191,11 @@ export function performIn(
   on: ActionOn | undefined,
   given: Omit<ActionContext, "naming">,
 ): PerformedIn {
+  if (jsonOver(args, ARGS_BYTES_MAX)) return { ok: false, reason: "refused", detail: ARGS_TOO_LARGE(id) }
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
+  const refused = grownPastLimits(world, done) ?? goneReferredIn(given.catalog, world, done)
+  if (refused) return { ok: false, reason: "refused", detail: refused }
   const bound = withRecordAnchorsGone(
     given.catalog,
     world,
@@ -195,6 +205,27 @@ export function performIn(
     given.catalog,
     withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound)),
   )
+}
+
+const ARGS_TOO_LARGE = (id: string) => `the arguments of ${id} are larger than an action takes`
+const PAGE_TOO_LARGE = (page: string) =>
+  `${idInText(page)} would grow past what a page holds (its data or its items); make it smaller or split it into pages`
+const RECORD_TOO_LARGE = (subject: string, record: string) =>
+  `${subject} ${idInText(record)} would grow past what a record holds`
+
+// 行った結果 done で、上限を超えて増えたページかレコードがあれば、その断りの文（無ければ undefined）。
+// 上限を超えたままでも、増やさない書き込みは通す（前から在る大きな物を直せるように）。中身を持たない行（ページメタだけ）は見ない
+function grownPastLimits(world: World, done: PerformedIn): string | undefined {
+  if (!done.ok) return undefined
+  for (const [id, row] of Object.entries(done.changes?.pages ?? {})) {
+    if (row === REMOVED || !isHeld(row)) continue
+    if (pageGrewPastLimits(pageBefore(world, id), row as Page)) return PAGE_TOO_LARGE(id)
+  }
+  for (const c of done.records ?? []) {
+    if (c.record === REMOVED) continue
+    if (recordGrewPastLimit(recordBefore(world, c.subject, c.id), c.record)) return RECORD_TOO_LARGE(c.subject, c.id)
+  }
+  return undefined
 }
 
 // 行った結果 done の変わったページに、今の定義の版を記す（アクションが書いたページは、今の定義が書いたデータ。書き込みの入口で版を記すのはここ 1 か所）

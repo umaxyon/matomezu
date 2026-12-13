@@ -23,6 +23,7 @@ import {
   declined,
   figureResizable,
   figureResized,
+  idsFilled,
   itemNotAllowedText,
   itemPropsArgsShape,
   NO_FIGURE,
@@ -78,7 +79,7 @@ export const ITEM_PLACE = kit.defineAction({
   id: "item-place",
   attach: ON_PAPER,
   aiDescription:
-    "Place an item on a page with its top-left at at (in paper pixels). item is one of the items of the page's type (items of the page type, read with actions ids [the page type's id]). With parent (the id of a shape that can hold children: nests in its capabilities), the item becomes the parent's last child and at is from the parent's top-left; it goes in the parent's child area below its texts (moved there if at is left of or above it), and the parent grows to hold its children. Without at, it goes in the first free spot of the parent (or of the page): a grid from the top-left, left to right, then down. w and h set the size of an item that can be resized (resizable in its capabilities); without them it takes its own default size (see its props). Coming within 8 pixels of another shape (shapes joined by some connectors keep further apart; see those connectors' actions) would move it: " +
+    "Place an item on a page with its top-left at at (in paper pixels). item is one of the items of the page's type (items of the page type, read with actions ids [the page type's id]). With parent (the id of a shape that can hold children: nests in its capabilities), the item becomes the parent's last child and at is from the parent's top-left; it goes in the parent's child area below its texts (moved there if at is left of or above it), and the parent grows to hold its children. Without at, it goes in the first free spot of the parent (or of the page): a grid from the top-left, left to right, then down. w and h set the size of an item that can be resized (resizable in its capabilities); without them it takes its own default size (see its props). content gives a shape what it holds besides its props (content of the item in actions, such as a box's blocks or a list's rows) as read_book shows it, leaving out the ids in it, which are given; its size comes from them as well. Coming within 8 pixels of another shape (shapes joined by some connectors keep further apart; see those connectors' actions) would move it: " +
     CROWD_AI +
     " Pushed shapes go right, or else down, or else shrink as they are pushed; a parent that grows pushes the page's shapes the same way. It is refused if it does not fit on the paper (on a variable page, the papers it has plus a blank one each way it grows; see page-add). Returns the new item's id and its at. To see where shapes are drawn (their size as drawn), read_page. The items, their props and sizes, the themes and the colors are in actions; a theme must be one its page's type lists (themes of the page type, read with actions ids [the page type's id]).",
   title: "Place item",
@@ -91,8 +92,10 @@ export const ITEM_PLACE = kit.defineAction({
     w: z.number().optional(),
     h: z.number().optional(),
     props: z.record(z.string(), z.unknown()).optional(),
+    // 中身（形の定義の content のフィールド。read_book のデータと同じ形で、中の id は省ける）
+    content: z.record(z.string(), z.unknown()).optional(),
   }),
-  // props の中の id の入る所は、置くアイテムの項目の形で辿る
+  // props と content の中の id の入る所は、置くアイテムの項目と中身の形で辿る
   argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
   permissionScope: "page",
   run: (page, args, ctx) => {
@@ -100,15 +103,24 @@ export const ITEM_PLACE = kit.defineAction({
       return { declined: itemNotAllowedText(page.type, args.item) }
     const props = ctx.catalog.items.get(args.item)?.props.safeParse(args.props ?? {})
     if (!props?.success) return { declined: `the props do not fit ${args.item} (see actions for the item)` }
+    const def = shapeDefOf(ctx.catalog, args.item)
+    const fields = def !== NO_SHAPE_DEF ? (def.content ?? {}) : {}
+    const unknownField = Object.keys(args.content ?? {}).find(k => !Object.hasOwn(fields, k))
+    if (unknownField !== undefined)
+      return { declined: `${args.item} has no content ${unknownField} (see content in actions for the item)` }
     // 置くときの項目は、同じページの紙の形を見て整える（番号の丸の次の番号など。base の startPropsOf）
     const lineup = walkShapes(page).map(({ shape }) => shape)
     const start = startPropsOf(ctx.catalog, args.item, props.data, lineup)
-    const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: start }
+    const id = nextItemId(page, ctx.newId)
+    // 中身の id を省いた所には、ページの中と置く形の id に重ならない id を振る（中身の形は、形のデータの形で確かめる）
+    const content = args.content ? idsFilled(z.object(fields), page, args.content, ctx.newId, [id]) : undefined
+    const base = { id, item: args.item, x: 0, y: 0, props: start, ...content }
     // 大きさを w・h に持つ形か（大きさを項目に写す形〈定義の resizedTo〉は、w・h を書かない。大きさは項目から決まる）
-    const def = shapeDefOf(ctx.catalog, args.item)
     const resizable = def !== NO_SHAPE_DEF && def.capabilities.includes("resizable") && !def.resizedTo
-    const draft = placedOrDeclined(ctx.catalog, resizable && args.w !== undefined ? { ...base, w: args.w } : base)
-    if (isDeclined(draft)) return draft
+    const parsed = placedOrDeclined(ctx.catalog, resizable && args.w !== undefined ? { ...base, w: args.w } : base)
+    if (isDeclined(parsed)) return parsed
+    // 置く形の中身を、形の定義の決まりで整える（base の settledShape。前の形は無い）
+    const draft = settledShape(ctx.catalog, parsed)
     const size = placedSize(ctx.catalog, draft)
     const item =
       resizable && size !== NO_SIZE

@@ -214,19 +214,22 @@ export function SourcePane({ outermost, page, text, document, scrollRef, onScrol
         >
           {lines.map(line => (
             <div
-              key={line.start}
+              // 行の番号で区別する（前で字を書いても、後ろの行を作り直さない）
+              key={line.n}
               className={styles.line}
               data-line={line.n}
               data-line-start={line.start}
               data-current={underlined && line.n === caretLine ? true : undefined}
             >
-              {line.pieces.map(p =>
+              {line.pieces.map((p, i) =>
                 p.block ? (
-                  <span key={p.start} data-markdown-block={p.start}>
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 行の中の何番目かで区別する（原文の中の位置は前で字を書くとずれる）
+                  <span key={i} data-markdown-block={p.start}>
                     {shown(p.text)}
                   </span>
                 ) : (
-                  <Fragment key={p.start}>{shown(p.text)}</Fragment>
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 行の中の何番目かで区別する（原文の中の位置は前で字を書くとずれる）
+                  <Fragment key={i}>{shown(p.text)}</Fragment>
                 ),
               )}
               {/* 空の行も、テキストFormと同じ高さにする（幅の無い字） */}

@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import {
+  clearSteps,
   continuePrompt,
   launchArgs,
   launchCommand,
   launchedEnv,
   launchedThroughRelay,
   launchedWith,
+  manualSteps,
   NG_MARK,
   needsRelaunch,
   parseEnv,
@@ -25,6 +27,7 @@ import {
   lastModel,
   projectDir,
   toldJoinedSince,
+  turnEndedSince,
   workroomOf,
 } from "../../scripts/sessions"
 
@@ -235,4 +238,42 @@ test("clear のあとにフックが伝えたワークルームは、since よ�
     `${CARRIED}, and matomezu kept you as its participant (nothing to join again):\nYou joined matomezu. Workroom name: sub4_work`,
   )
   expect(carriedWorkroomSince([old, joined, carried].join("\n"), since)).toBe("sub4_work")
+})
+
+test("頼んだ後のターンが終わったかは、会話の記録の最後がターンの終わりの記録かで見る（バックグラウンドの作業の知らせで始まったターンは、終わるまで待つ）", () => {
+  const ended = (at: string) => line({ type: "system", subtype: "turn_duration", timestamp: at })
+  const asked = Date.parse("2026-12-13T00:00:00Z")
+  const answered = [
+    line({ type: "user", timestamp: "2026-12-13T00:00:01Z", message: { content: "準備して" } }),
+    assistant("2026-12-13T00:00:02Z", READY_MARK),
+    line({ type: "system", subtype: "stop_hook_summary", timestamp: "2026-12-13T00:00:03Z" }),
+  ]
+  // 返事は出たが、stop のフックのあとの終わりの記録がまだ
+  expect(turnEndedSince(answered.join("\n"), asked)).toBe(false)
+  const done = [
+    ...answered,
+    ended("2026-12-13T00:00:04Z"),
+    line({ type: "attachment", timestamp: "2026-12-13T00:00:05Z" }),
+  ]
+  expect(turnEndedSince(done.join("\n"), asked)).toBe(true)
+  // 頼む前に終わったターンは数えない
+  expect(turnEndedSince(ended("2026-12-12T23:59:59Z"), asked)).toBe(false)
+  // 終わったあとに、バックグラウンドの shell の知らせで次のターンが始まった
+  const woken = [...done, line({ type: "user", timestamp: "2026-12-13T00:00:06Z", message: { content: "知らせ" } })]
+  expect(turnEndedSince(woken.join("\n"), asked)).toBe(false)
+  expect(turnEndedSince([...woken, ended("2026-12-13T00:00:07Z")].join("\n"), asked)).toBe(true)
+})
+
+test("clear で出直す型で止めたときは、残りを端末へ手で送るコマンドを、送る物と同じ並びで出す（引用符は閉じて開き直す）", () => {
+  expect(clearSteps()).toEqual([
+    "/clear",
+    "/reload-plugins",
+    "/mcp reconnect plugin:matomezu:matomezu",
+    continuePrompt(),
+  ])
+  const text = manualSteps("term_1", ["/reload-plugins", "it's"], "orca-ide")
+  expect(text.split("\n").slice(1)).toEqual([
+    "  orca-ide terminal send --terminal term_1 --text '/reload-plugins' --enter",
+    "  orca-ide terminal send --terminal term_1 --text 'it'\\''s' --enter",
+  ])
 })

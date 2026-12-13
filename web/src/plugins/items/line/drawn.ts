@@ -12,7 +12,7 @@ import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
 import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
-import { keepApart, type Routed, separateEnds, splitVertices } from "./spread"
+import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"
 
 export interface DrawnLine {
   id: string
@@ -53,6 +53,7 @@ export interface DrawOptions {
 export interface LineCache {
   rects: string
   lines: Map<string, { line: string; key: string; input: RouteInput; route: Route; on: EndOns }>
+  untangled?: UntangleMemo // もつれを減らす直し（spread.ts の untangleLines）の、線ごとの覚え
 }
 export const newLineCache = (): LineCache => ({ rects: "", lines: new Map() })
 
@@ -133,8 +134,11 @@ function inputOf(
     b,
     elbow: (l.props.route ?? (elbow ? "elbow" : "straight")) === "elbow",
     via: l.props.via ?? null,
-    // 両端の形と、その先祖（端の形を中に持つ形。線はその枠を越えて出る）は避けない
-    obstacles: [...rects].filter(([id]) => !own.has(id)).map(([, r]) => r),
+    // 両端の形と、その先祖（端の形を中に持つ形。線はその枠を越えて出る）は避けない。先祖の文字の在る所（見出しなど）は避ける
+    obstacles: [
+      ...[...rects].filter(([id]) => !own.has(id)).map(([, r]) => r),
+      ...[...own].filter(id => id !== l.from && id !== l.to).flatMap(id => rects.get(id)?.textRects ?? []),
+    ],
     margin: BEND_MARGIN,
     // 接点パートにつなぐ端と、決まった点を持つ形の端は、その点に固定して引く（part-ends.ts）
     exitAt: endAtOf(a, l.props.exitPart, l.props.exitAt ?? null, b),
@@ -185,7 +189,13 @@ export function drawLines(
   const cache = options.cache
   const rectsKey = cache ? JSON.stringify([...rects]) : ""
   const sameRects = cache?.rects === rectsKey
-  if (cache) cache.rects = rectsKey
+  if (cache) {
+    cache.rects = rectsKey
+    // 覚えは前に描いたときの形の範囲で作ったので、この呼び出しで描かない線の覚えは捨てる（消して戻した線や、別のページの同じ id の線に使わない）
+    const drawing = new Set(lines.map(l => l.id))
+    for (const id of cache.lines.keys()) if (!drawing.has(id)) cache.lines.delete(id)
+    for (const id of cache.untangled?.keys() ?? []) if (!drawing.has(id)) cache.untangled?.delete(id)
+  }
   for (const l of lines) {
     const v = split.get(l.id)
     const memory = options.memory?.get(l.id) ?? null
@@ -230,6 +240,9 @@ export function drawLines(
   separateEnds(routed)
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
   keepApart(routed)
+  // ほかの線と交わるか同じ所を走る線を、もつれの少ない形にする（spread.ts。線ごとの覚えは cache に）
+  if (cache && !cache.untangled) cache.untangled = new Map()
+  untangleLines(routed, id => rects.get(id)?.textRects ?? [], cache?.untangled)
   for (const { line, route: r } of routed) {
     geos.set(line.id, {
       points: r.points,
@@ -326,13 +339,17 @@ export function linesBelongingPoints(
   return drawLines(handled, rects, elbow).flatMap(d => d.points.slice(1, -1))
 }
 
+// AI のアクションのたびに、重なりと切れた文字の知らせがページの線を全部描き直して通り道を求めるので、画面の線（LineView）と同じ覚えを持ち回す。
+// 覚えは入力が同じ線にだけ使い、描かない線の覚えは捨てるので、描く形は覚えなしと同じ
+const pathsCache = newLineCache()
+
 // ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）と、その行。引数は linesBounds と同じ
 export function linesDrawnPaths(
   lines: readonly ConnectorData[],
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
 ): DrawnPath[] {
-  return drawLines(lines as readonly PlacedLine[], rects, elbow).map(d => ({
+  return drawLines(lines as readonly PlacedLine[], rects, elbow, { cache: pathsCache }).map(d => ({
     id: d.id,
     points: d.points,
     parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],

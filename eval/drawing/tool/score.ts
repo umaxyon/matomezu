@@ -1,20 +1,16 @@
-// 描き方の指針を比べる道具の、描いた図の数え方。重なり・文字の切れは read_page と同じ答えを、線の交わりなどは製品の並べ方の点数（tangleScore）と同じ判定を使う。
-// 数え方は M-0017 のチケットの「線の数え方」と合わせる（M-0640 が製品に数える関数を入れたら、そちらに替える）
+// 描き方の指針を比べる道具の、描いた図の数え方。重なり・文字の切れは read_page と同じ答えを、線の交わり・線が箱を横切る・縁を走る・端の箱の字の上を通るは
+// 製品の判定（並べ方の点数 tangleScore と、AI に見せる重なりのかぶり clashesOf）を使う
 
 import type { Point, Rect } from "../../../web/src/core/geom"
 import type { ItemPage } from "../../../web/src/core/placed"
 import { BUILTIN } from "../../../web/src/plugins"
 import { tangleScore } from "../../../web/src/plugins/base"
-import { drawnOf } from "../../../web/src/plugins/base/place/clashes"
+import { clashesOf, drawnOf } from "../../../web/src/plugins/base/place/clashes"
 import { paperSize } from "../../../web/src/plugins/base/place/grow"
 import { assemble } from "../../../web/src/store/plugin"
 import type { Subject } from "./strategy"
 
 const CATALOG = assemble(BUILTIN).catalog.core
-
-// 線が箱の縁を走るとみなす、縁からの隔たりと、続く長さ
-const EDGE_NEAR = 6
-const EDGE_RUN = 24
 
 export interface Score {
   shapes: number
@@ -23,9 +19,9 @@ export interface Score {
   overlaps: number // read_page の overlaps の件数
   crossings: number // 線どうしの交わり
   sameRuns: number // 線どうしが同じ所を走る組
-  crossesBox: number // 線が（自分の端でない）箱を横切る組
-  edgeRuns: number // 線が（自分の端でない）箱の縁を走る組
-  endText: number // 線が自分の端の箱（とそれを含む箱）の字の上を通る組
+  crossesBox: number // 線が（自分の端でない）箱を横切る組（read_page の overlaps の crosses-shape）
+  edgeRuns: number // 線が（自分の端でない）箱の縁を走る組（edge-run）
+  endText: number // 線が自分の端の箱（とそれを含む箱）の字の上を通る組（over-end-text）
   reenters: number // 線が自分の端の箱から出たあと、また中を通る（端の箱の中を 2 度通る）組
   words: number // 答えのキーの言葉のうち、図に出た割合（0〜1）
   linesOk: number // 答えのキーの線のうち、引かれた割合（0〜1。キーが無ければ 1）
@@ -71,66 +67,8 @@ function walk(items: readonly Item[], parent: string | undefined, out: { item: I
   return out
 }
 
-// 点 p が区間 a→b から離れている長さ
-const segDist = (p: Point, a: Point, b: Point) => {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const len = dx * dx + dy * dy
-  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len))
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-}
-
 // 通り道の区間の並び
 const segmentsOf = (pts: readonly Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q])
-
-// 通り道 pts が、四角 r の縁の近くを続けて走る長さの最大（区間を 2px ずつ見る）
-function edgeRun(pts: readonly Point[], r: Rect): number {
-  const edges: [Point, Point][] = [
-    [
-      { x: r.x, y: r.y },
-      { x: r.x + r.w, y: r.y },
-    ],
-    [
-      { x: r.x + r.w, y: r.y },
-      { x: r.x + r.w, y: r.y + r.h },
-    ],
-    [
-      { x: r.x, y: r.y + r.h },
-      { x: r.x + r.w, y: r.y + r.h },
-    ],
-    [
-      { x: r.x, y: r.y },
-      { x: r.x, y: r.y + r.h },
-    ],
-  ]
-  let best = 0
-  for (const [a, b] of edges) {
-    let run = 0
-    for (const [p, q] of segmentsOf(pts)) {
-      const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 2))
-      for (let k = 0; k <= n; k++) {
-        const s = { x: p.x + ((q.x - p.x) * k) / n, y: p.y + ((q.y - p.y) * k) / n }
-        if (segDist(s, a, b) <= EDGE_NEAR) {
-          run += Math.hypot(q.x - p.x, q.y - p.y) / n
-          best = Math.max(best, run)
-        } else run = 0
-      }
-    }
-  }
-  return best
-}
-
-// 区間 p→q が四角 r の中を通るか（縁から 1 内側で見る）
-function segThrough(p: Point, q: Point, r: Rect): boolean {
-  const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 2))
-  for (let k = 0; k <= n; k++) {
-    const x = p.x + ((q.x - p.x) * k) / n
-    const y = p.y + ((q.y - p.y) * k) / n
-    if (x > r.x + 1 && x < r.x + r.w - 1 && y > r.y + 1 && y < r.y + r.h - 1) return true
-  }
-  return false
-}
-const through = (pts: readonly Point[], r: Rect) => segmentsOf(pts).some(([p, q]) => segThrough(p, q, r))
 
 // 道筋 pts が四角 r の中（縁から 1 内側）を通る、ひと続きの所の数
 export function insideRuns(pts: readonly Point[], r: Rect): number {
@@ -221,17 +159,12 @@ export function score(read: ReadPage, subject: Subject): Score {
         const b = drawn.bodies.find(x => x.id === end)
         if (b && insideRuns(p.points, b.rect) > 1) reenters++
       }
-      for (const b of drawn.bodies) {
-        if (p.ends.has(b.id)) {
-          // 自分の端の箱（とそれを含む箱）の字の上を通る
-          if (b.parts.some(part => through(p.points, part.rect))) endText++
-          continue
-        }
-        if (b.ancestors.some(a => p.ends.has(a))) continue
-        if (through(p.points, b.rect)) crossesBox++
-        else if (edgeRun(p.points, b.rect) >= EDGE_RUN) edgeRuns++
-      }
     }
+    const clashes = clashesOf(CATALOG, page)
+    const pairs = (kind: string) => new Set(clashes.filter(c => c.kind === kind).map(c => `${c.id} ${c.over}`)).size
+    crossesBox = pairs("crosses-shape")
+    edgeRuns = pairs("edge-run")
+    endText = pairs("over-end-text")
     const top = drawn.bodies.filter(b => b.ancestors.length === 0).map(b => b.rect)
     if (top.length > 0) {
       const x0 = Math.min(...top.map(r => r.x))
