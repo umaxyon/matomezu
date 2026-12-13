@@ -116,4 +116,14 @@ export const DRAWING_MESSAGES = defineMessages({
     en: "To show the tables of a database, their columns and keys, and which tables point at which",
     ja: "データベースのテーブルと、その列とキー、どのテーブルがどれを指すかを見せるとき",
   },
+  "Auto align": { en: "Auto align", ja: "自動で整列" },
+  "Auto align…": { en: "Auto align…", ja: "自動で整列…" },
+  "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
+  "Arrange the layout automatically?": {
+    en: "Arrange the layout automatically?",
+    ja: "レイアウトを自動で整えてもよいですか？",
+  },
+  "Keep the fixed ends of lines": { en: "Keep the fixed ends of lines", ja: "線の端の固定を残す" },
+  Run: { en: "Run", ja: "実行" },
+  Cancel: { en: "Cancel", ja: "キャンセル" },
 })
