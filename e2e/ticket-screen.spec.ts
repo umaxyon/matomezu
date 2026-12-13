@@ -18,7 +18,13 @@ const open = (ticket: string) =>
 
 // プロジェクトを作ってチケットを足す（チケット履歴に起票の行が付く）
 async function setup(page: Page) {
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "T-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const added = await userPerform(
     page,
@@ -226,7 +232,7 @@ test("ボードのカードを押すとチケットスクリーンが開き、�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -288,7 +294,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -334,7 +340,13 @@ test("本文の、今あるチケットの番号がリンクになり、押す�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "L-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "L-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const first = (
     await userPerform(
@@ -377,7 +389,13 @@ test("番号のリンクで別のチケットへ移ると履歴に積まれ、�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "B-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "B-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const target = (
     await userPerform(
@@ -424,7 +442,13 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "W-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const ticket = (
     await userPerform(
@@ -502,9 +526,6 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
     ai,
   )
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
 
   // 分けて開ける高さの窓
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -537,9 +558,7 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
     },
     ai,
   )
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
 
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
@@ -613,8 +632,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
     },
     ai,
   )
-  const { binder } = asked.result as { binder: string }
-  await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
   await page
@@ -659,8 +677,7 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
     ai,
   )
   const { book, binder } = (await fullIds(page, asked.result)) as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
+  const sheet = ((await fullIds(page, asked.result)) as { sheet: string }).sheet
   // 決着させるのは問うた AI の取り下げ（利用者のキャンセルは問うた AI に知らせを送るので、窓から行わないと常駐が断る）
   await aiPerform(page, { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } }, ai)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
@@ -686,10 +703,6 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
     ai,
   )
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  expect(
-    await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai),
-  ).toMatchObject({ ok: true })
 
   await page.setViewportSize({ width: 1280, height: 900 })
   // 行の真ん中には郵便とチケットの番号のボタンがあるので、左上を押す

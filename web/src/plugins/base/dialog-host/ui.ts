@@ -46,5 +46,6 @@ export {
   SwitchPanel,
 } from "./FormParts"
 export { NOT_A_NUMBER, NumberInput } from "./NumberInput"
+export { RunDialog } from "./RunDialog"
 export { useRefusalText, useToastRefused } from "./refusal-hooks"
 export { useOnUnmount } from "./useOnUnmount"

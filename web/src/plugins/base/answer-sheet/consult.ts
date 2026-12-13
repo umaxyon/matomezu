@@ -10,6 +10,7 @@ import type { AnnotatedOn, AwaitingEndedFollowStepDef, SentFollowStepDef } from 
 import { idInText } from "../../../core/id-in-text"
 import { recipientOf } from "../../../core/mediator"
 import { REMOVED } from "../../../core/records"
+import { kit } from "../kit"
 import { MARK } from "../mark"
 import { NOTE } from "../note"
 import { ANSWER_SHEET, type AnswerSheet, consultStage, type SheetConsult, sheetAwaits } from "./sheet"
@@ -55,7 +56,7 @@ function withConsults(sheet: AnswerSheet, consults: readonly SheetConsult[]): An
 
 // 問うた AI が読んで相談を「読んだ」にしたときに、その AI に返す文
 const seenText = (sheet: string): string =>
-  `You read the user's question about answer sheet ${idInText(sheet)}: the user cannot answer it until you answer with answer-sheet-consult-answer (on.record ${idInText(sheet)}), after fixing what was asked if anything.`
+  `You read the user's question about answer sheet ${idInText(sheet)}: the user cannot answer it until you answer with ${kit.name("answer-sheet-consult-answer")} (on.record ${idInText(sheet)}), after fixing what was asked if anything.`
 
 export const FOLLOW_CONSULT_ASK: SentFollowStepDef = {
   watches: { sentAnnotations: true },

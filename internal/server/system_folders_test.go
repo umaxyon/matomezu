@@ -22,7 +22,7 @@ const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 // builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
 var builtinYards = []string{"library-backyard-@matomezu/base:admin-book", ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
 
-// yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（最初のプロジェクトのプロジェクト情報のブックなど。
+// yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（プロジェクト情報のブックなど。
 // ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
 func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 	t.Helper()
@@ -101,7 +101,7 @@ var backyardRow = regexp.MustCompile(`\{"id":"[^"]+","folder":\{"folderRole":"ba
 // yardBookRef は、/api/data の folders の、バックヤードの並びのブックのエントリ 1 つ（id を取る）
 var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\{[^{}]*\}\},?`)
 
-// withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（最初のプロジェクトのプロジェクト情報のブックなど）の行と、
+// withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
 // その中のページ（中に物を持たないページ）の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
 func withoutYardBooksJSON(body string) string {
 	for _, m := range yardBookRef.FindAllStringSubmatch(body, -1) {
@@ -318,8 +318,7 @@ func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testin
 		}
 	}
 	got := hub.AIFolder(info, "")
-	// 最初のプロジェクト（Default）にも、プロジェクトの管理者ノートを入れたブックが在る
-	if info == "" || got == nil || len(got.Lineup) != 2 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
+	if info == "" || got == nil || len(got.Lineup) != 1 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
 		t.Fatalf("read_folder of the project info = %+v", got)
 	}
 	for _, b := range hub.AIBooks() {
@@ -374,7 +373,7 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 		}
 	}
 	read, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+info, "", map[string]string{aiwire.ParticipantHeader: a})
-	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 2 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
+	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 1 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
 		t.Fatalf("read_folder of the project info = %s", read)
 	}
 	var awaiting struct {
@@ -403,7 +402,7 @@ func TestReadPageGivesTheLinesOfAReleaseNotesPage(t *testing.T) {
 		return done.Result
 	}
 	var project struct{ Project string }
-	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"name":"P","prefix":"R","storyPrefix":"Q"}}`), &project)
 	var ticket struct{ Ticket string }
 	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t","lane":"unsorted"}}`), &ticket)
 	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)

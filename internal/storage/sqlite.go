@@ -47,6 +47,9 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 			return nil, err
 		}
 	}
+	if path != ":memory:" {
+		s.db.mark = newBackupMark(fileMark{path: path + markFileSuffix})
+	}
 	return s, nil
 }
 
@@ -656,7 +659,7 @@ func (s *sqlStorage) Close() error {
 
 func (s *sqlStorage) BackupTo(path string) error {
 	if s.pg == nil {
-		_, err := s.db.Exec(`VACUUM INTO ?`, path)
+		_, err := s.db.DB.Exec(`VACUUM INTO ?`, path) // 書いた数にも、書いていない印にも数えない
 		return err
 	}
 	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
@@ -775,26 +778,4 @@ func RaiseVersions(path string, by int64) error {
 		}
 	}
 	return tx.Commit()
-}
-
-func (s *sqlStorage) RanOnce() (map[string]bool, error) {
-	rows, err := s.db.Query(`SELECT action FROM ran_once`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
-}
-
-func (s *sqlStorage) MarkRanOnce(id string) error {
-	_, err := s.db.Exec(`INSERT INTO ran_once (action) VALUES (?) ON CONFLICT DO NOTHING`, id)
-	return err
 }

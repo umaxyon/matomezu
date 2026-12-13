@@ -501,9 +501,6 @@ test("AI がアンサーシートを開くとクエスチョン郵便が質問�
     args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await (await fromMenu(page, "郵便箱")).click()
   const tabs = mailboxPane(page).getByRole("tab")
   await expect(tabs).toHaveText(["質問1", "AI", "人", "送信箱"])
@@ -527,10 +524,7 @@ test("質問のタブは、答えている途中の問いの郵便を上に、�
       args: { title, questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
     })
     expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-    const { book, binder } = asked.result as { book: string; binder: string }
-    const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-    expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
-    return (opened.result as { sheet: string }).sheet
+    return (asked.result as { sheet: string }).sheet
   }
   const withdraw = async (sheet: string) => {
     const done = await aiPerform(page, {
@@ -569,10 +563,7 @@ test("参加者リストの封筒は、クエスチョンを開いても答え�
     ai,
   )
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder } = asked.result as { book: string; binder: string }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
-  const sheet = (opened.result as { sheet: string }).sheet
+  const sheet = (asked.result as { sheet: string }).sheet
 
   const bookmark = page.getByRole("button", { name: "封筒の相談", exact: true })
   const notice = page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]")
@@ -613,7 +604,7 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { name: "P", prefix: "T-" })
   const project = (made.result as { project: string }).project
   const head = page.locator("[aria-expanded]", { hasText: "プロジェクト" }).first()
   await head.click()
@@ -629,8 +620,7 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
     },
     ai,
   )
-  const { book, binder } = asked.result as { book: string; binder: string }
-  await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   await page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]").click()
   await page
     .getByRole("dialog", { name: "あなたの答えを待っています" })
@@ -671,9 +661,7 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
   // AI の答えの id は頭 8 文字なので、画面の URL には完全な id に戻して渡す
-  const { book, binder, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  const { book, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
   // 回答中と送信後の背景は、どちらも選んだスキンの面の色になる
   const next = page.getByRole("button", { name: "次へ" })
@@ -715,12 +703,7 @@ test("✓「回答済み」の［閉じる］は、ステージを分けてい�
       args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
     })
     expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-    const { book, binder, pages } = await fullIds(
-      page,
-      asked.result as { book: string; binder: string; pages: string[] },
-    )
-    const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-    expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+    const { book, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
     await page.goto(url.replace("BOOK", book).replace("PAGE", pages[0] ?? ""))
     await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
     await page.getByRole("button", { name: "次へ" }).click()

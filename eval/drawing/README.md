@@ -42,15 +42,15 @@ bun eval/drawing/run.ts stale read-image     # read_image を呼んだ前の回�
 | 差し込み・製品から届く | 差し込みの中身のハッシュと、製品から届く所だけか（× は頼みの文の前後など、比べるときだけの所） | - |
 | overlaps / truncated | read_page の重なり・文字の切れの件数 | 少ない |
 | crossings | 線どうしの交わり | 少ない |
-| crossesBox | 線が自分の端でない箱を横切る | 少ない |
-| edgeRuns | 線が自分の端でない箱の縁に沿って走る（6px 以内を 24px 以上） | 少ない |
-| endText | 線が自分の端の箱の字の上を通る | 少ない |
+| crossesBox | 線が自分の端でない箱を横切る（read_page の overlaps の crosses-shape） | 少ない |
+| edgeRuns | 線が自分の端でない箱の縁に沿って走る（edge-run） | 少ない |
+| endText | 線が自分の端の箱（とそれを含む箱）の字の上を通る（over-end-text） | 少ない |
 | reenters | 線が自分の端の箱から出たあと、また中を通る | 少ない |
 | typeOk | お題の合うタイプ（types）を選んだか。タイプを選ばせないお題はいつも 1 | 多い |
 | words / linesOk / nestOk | お題の答えのキー（言葉・線・内包）を満たした割合 | 多い |
 | paperUse | 形の外枠が紙に占める割合 | 多い |
 
-数は「平均 / 最悪」。線の数え方は M-0017 のチケットの「線の数え方」と同じ（M-0640 が製品に数える関数を入れたら、そちらに替える）。
+数は「平均 / 最悪」。crossings・sameRuns は製品の並べ方の点数、crossesBox・edgeRuns・endText は read_page の overlaps と同じ判定で、線と箱の組を数える。
 
 ## 画面で見る
 

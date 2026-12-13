@@ -53,7 +53,6 @@ func fill(t *testing.T, s Storage) Storage {
 		s.PutParticipantNotes("u1", json.RawMessage(`{"n":1}`)),
 		s.PutDepartures("u1", json.RawMessage(`[1]`)),
 		s.PutResidentRecord("u1", "r", json.RawMessage(`{"r":1}`)),
-		s.MarkRanOnce("once"),
 		s.PutAsset(Asset{ID: "as1", Mime: "image/png", Width: 1, Height: 2, Bytes: []byte{0, 1, 2, 255}, CreatedAt: "2026-12-12T00:00:00.000Z"}),
 		s.Open("b1", "2026-12-12T01:00:00.000Z"),
 	} {

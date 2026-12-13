@@ -48,7 +48,7 @@ function ready() {
     }) as unknown as Done
   }
   const table = (kind: string) => Object.values(store.state.getState().records[kind] ?? {}) as Record<string, unknown>[]
-  user(A("project-add"), {})
+  user(A("project-add"), { name: "P" })
   const project = (table(PROJECT)[0] as { id: string }).id
   const ticket = (
     user(A("ticket-add"), { project, name: "t", lane: "unsorted" }) as Done & { result: { ticket: string } }
@@ -134,7 +134,7 @@ function completing() {
   const room = (name: string) =>
     (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
       .workroom
-  user("project-add", {})
+  user("project-add", { name: "P", prefix: "T-" })
   const projectRecord = () =>
     table(PROJECT)[0] as {
       id: string

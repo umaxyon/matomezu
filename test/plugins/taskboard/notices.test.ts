@@ -39,7 +39,7 @@ function board() {
   }
   const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
   const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result.workroom as string
-  user("project-add", {})
+  user("project-add", { name: "P", prefix: "T-" })
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
     user("ticket-add", { project: project().id, name: "t", lane: "unsorted", ...args }).result.ticket as string
@@ -169,7 +169,7 @@ test("今の作業がこのチケットだったワークルームを担当か�
   const b = board()
   const r = b.room("r")
   const t = b.ticket({ lane: "Doing", assignees: [r] })
-  const done = b.act(USER, "ticket-update", { assigneeRemove: r }, { record: t })
+  const done = b.act(USER, "ticket-update", { assigneesRemove: [r] }, { record: t })
   const texts = (done.hostMessages ?? []).filter(m => m.workroom === r).map(m => m.text)
   expect(texts).toHaveLength(1)
   expect(texts[0]).not.toContain("taken off the assignees")

@@ -1,0 +1,128 @@
+/* プロジェクトの一覧の題の行の［＋］（隣のインポートのアイコンと同じ大きさ） */
+.band {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text-muted);
+  cursor: pointer;
+}
+.band:hover {
+  background: var(--skin-hover, color-mix(in srgb, currentColor 12%, transparent));
+  color: var(--skin-text);
+}
+
+/* 参加を受け入れたときのダイアログに足す所 */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-muted);
+  text-align: left;
+}
+.welcomeTitle {
+  margin: 0;
+  font-weight: bold;
+}
+.welcomeText {
+  margin: 0;
+}
+.welcomeButtons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.welcomeDoneLine {
+  margin: 0;
+  color: var(--skin-success);
+}
+.welcomeDoneLine::before {
+  content: "✓ ";
+}
+.welcomeDone {
+  margin: 4px 0 0;
+  font-size: 1.1em;
+  font-weight: bold;
+  color: var(--skin-accent);
+  text-align: center;
+}
+.welcomeSummary {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.welcomeSummary li::marker {
+  content: "✓ ";
+  color: var(--skin-success);
+}
+
+/* ウェルカムステッパーの段の並び: 丸どうしを線でつなぐ（線は丸の後ろの段の左半分と前の段の右半分に引く） */
+.stepper {
+  display: flex;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--skin-text-muted);
+  font-size: 0.85em;
+}
+.step + .step::before {
+  position: absolute;
+  top: 11px;
+  right: calc(50% + 13px);
+  left: calc(-50% + 13px);
+  height: 2px;
+  background: var(--skin-border);
+  content: "";
+}
+.step[data-state="done"] + .step::before {
+  background: var(--skin-accent);
+}
+.stepMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--skin-border);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--skin-surface);
+  font-size: 12px;
+  font-weight: bold;
+}
+.step[data-state="done"] .stepMark,
+.step[data-state="current"] .stepMark {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+}
+.step[data-state="current"] .stepTitle {
+  color: var(--skin-accent);
+  font-weight: bold;
+}
+.welcomeStepTitle {
+  margin: 4px 0 0;
+  font-weight: bold;
+}
+.welcomeNote {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 0.9em;
+}

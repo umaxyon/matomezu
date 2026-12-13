@@ -181,9 +181,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		t.Fatalf("workdesk with no current work = %s", got)
 	}
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","lane":"Doing","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
@@ -270,9 +268,7 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	as := map[string]string{aiwire.ParticipantHeader: a}
 	const ticket = "@matomezu/taskboard:ticket"
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","lane":"Doing","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}

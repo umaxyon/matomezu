@@ -97,6 +97,15 @@ func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, er
 		return BackupEntry{}, err
 	}
 	name := BackupName(kind, now, DataVersion())
+	// 毎日の分・今すぐの分は、取る間に書かなければ、書いていない印を残す（WrittenSinceBackup）
+	var mark *backupMark
+	if s, ok := store.(*sqlStorage); ok && (kind == BackupDaily || kind == BackupManual) {
+		mark = s.db.mark
+	}
+	var p markPoint
+	if mark != nil {
+		p = mark.point()
+	}
 	tmp := filepath.Join(dir, "."+name+".part")
 	os.Remove(tmp)
 	if err := store.BackupTo(tmp); err != nil {
@@ -110,6 +119,9 @@ func TakeBackup(store Storage, dir, kind string, now time.Time) (BackupEntry, er
 	info, err := os.Stat(filepath.Join(dir, name))
 	if err != nil {
 		return BackupEntry{}, err
+	}
+	if mark != nil {
+		mark.leaveAfter(name, p)
 	}
 	return BackupEntry{Name: name, Kind: kind, At: now.UTC().Truncate(time.Second), Form: DataVersion(), Size: info.Size()}, nil
 }
@@ -178,7 +190,7 @@ func RestoreData(dataPath, dir, src string, now time.Time) (string, error) {
 		os.Remove(next)
 		return "", err
 	}
-	for _, side := range []string{"-wal", "-shm"} {
+	for _, side := range []string{"-wal", "-shm", markFileSuffix} {
 		if err := os.Remove(dataPath + side); err != nil && !errors.Is(err, os.ErrNotExist) {
 			os.Remove(next)
 			return "", err
@@ -224,7 +236,7 @@ type BackupPolicy struct {
 	Keep int
 }
 
-// NewDailyBackups は、常駐が開いたデータ store の DailyBackups。dirty は、開く前のデータのファイルに、最後の毎日の分より後の書き込みがあったか
+// NewDailyBackups は、常駐が開いたデータ store の DailyBackups。dirty は、最後の毎日の分のあとに書き込みがあったか（WrittenSinceBackup）
 func NewDailyBackups(store Storage, policy func() BackupPolicy, dirty bool) (*DailyBackups, error) {
 	n, err := store.Changes()
 	if err != nil {
@@ -252,7 +264,7 @@ func (d *DailyBackups) Tick(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if !last.IsZero() && sameLocalDay(last.In(now.Location()), now) {
+	if last.Name != "" && sameLocalDay(last.At.In(now.Location()), now) {
 		return nil
 	}
 	if _, err := TakeBackup(d.Store, p.Dir, BackupDaily, now); err != nil {
@@ -277,40 +289,18 @@ func (d *DailyBackups) TakeNow(now time.Time) (BackupEntry, error) {
 	return e, PruneBackups(p.Dir, p.Keep, BackupDaily, BackupManual)
 }
 
-// ChangedSinceBackup は、データのファイル dataPath（WAL も）が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか。
-// 常駐がデータを開く前に見る（開くと整えるので、ファイルの時刻が変わる）
-func ChangedSinceBackup(dataPath, dir string) (bool, error) {
-	last, err := lastDailyBackup(dir)
-	if err != nil || last.IsZero() {
-		return true, err
-	}
-	for _, p := range []string{dataPath, dataPath + "-wal"} {
-		info, err := os.Stat(p)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return true, err
-		}
-		if info.ModTime().After(last.Add(time.Second)) {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// lastDailyBackup は、dir の最後の毎日の分（今すぐ取った物も）を取った時刻（無ければゼロ）
-func lastDailyBackup(dir string) (time.Time, error) {
+// lastDailyBackup は、dir の最後の毎日の分（今すぐ取った物も）（無ければゼロの値）
+func lastDailyBackup(dir string) (BackupEntry, error) {
 	all, err := ListBackups(dir)
 	if err != nil {
-		return time.Time{}, err
+		return BackupEntry{}, err
 	}
 	for _, e := range all {
 		if e.Kind == BackupDaily || e.Kind == BackupManual {
-			return e.At, nil
+			return e, nil
 		}
 	}
-	return time.Time{}, nil
+	return BackupEntry{}, nil
 }
 
 func sameLocalDay(a, b time.Time) bool {

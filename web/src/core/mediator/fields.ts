@@ -166,7 +166,6 @@ const DEF_FIELDS = {
     runsAtWindowStart: p,
     runsBetweenHosts: p,
     runsWhenAIWaitsLong: p,
-    runsOnceAtStart: p,
     runsWhenAIEnds: p,
     runsWhenAIJoins: p,
     unattended: p,

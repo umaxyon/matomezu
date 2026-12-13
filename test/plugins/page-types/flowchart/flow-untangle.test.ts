@@ -14,7 +14,7 @@ const LINE = "@matomezu/line:connector-line"
 const shape = (id: string, item = BOX) => ({ id, item, x: 0, y: 0, w: 120, h: 56, props: { caption: id } })
 const line = (from: string, to: string) => ({ id: `${from}-${to}`, item: LINE, from, to, props: {} })
 
-test("戻る線が枝の線と交わるなら、分岐から出る線の順を入れ替えて交わらない並べ方にする（ページの線の並びは変えない）", () => {
+test("戻る線が枝の線と交わる並びでも、整列のあとは交わらない（分岐から出る線の順の入れ替えか、線の回り道で。ページの線と形の並びは変えない）", () => {
   const items = [
     shape("start", ROUNDED),
     shape("a"),
@@ -37,12 +37,38 @@ test("戻る線が枝の線と交わるなら、分岐から出る線の順を�
   const page = testPage(FLOWCHART, "p", { title: "p", items } as never) as never
   const { next } = PAGE_ALIGN.run(page, {}, { catalog: CORE_CATALOG } as never) as unknown as { next: never }
   expect(tangleScore(CORE_CATALOG, next).crossings).toBe(0)
+  expect(connectorsOf(next).map(c => c.id)).toEqual(connectorsOf(page).map(c => c.id))
+  expect(shapesOf(next).map(s => s.id)).toEqual(shapesOf(page).map(s => s.id))
+})
+
+test("線の回り道で交わりを避けられない直線の線なら、分岐から出る線の順を入れ替えて交わらない並べ方にする（ページの線の並びは変えない）", () => {
+  const straight = (from: string, to: string) => ({ ...line(from, to), props: { route: "straight" } })
+  const items = [
+    shape("start", ROUNDED),
+    shape("a"),
+    shape("q1", DIAMOND),
+    shape("b"),
+    shape("q2", DIAMOND),
+    shape("x"),
+    shape("y"),
+    shape("end", ROUNDED),
+    straight("start", "a"),
+    straight("a", "q1"),
+    straight("q1", "b"),
+    straight("q1", "x"),
+    straight("b", "q2"),
+    straight("q2", "y"),
+    straight("q2", "end"),
+    straight("x", "q2"),
+    straight("y", "a"),
+  ]
+  const page = testPage(FLOWCHART, "p", { title: "p", items } as never) as never
+  const { next } = PAGE_ALIGN.run(page, {}, { catalog: CORE_CATALOG } as never) as unknown as { next: never }
   // q2 の下へは end が続き、y は横の列（線の順を入れ替えなければ y が下で、戻る線が 2 本と交わる）
   const r = rectsOf(CORE_CATALOG, next)
   expect(r.get("end")?.x).toBe(r.get("q2")?.x)
   expect(r.get("y")?.x).toBeGreaterThan(r.get("q2")?.x as number)
   expect(connectorsOf(next).map(c => c.id)).toEqual(connectorsOf(page).map(c => c.id))
-  expect(shapesOf(next).map(s => s.id)).toEqual(shapesOf(page).map(s => s.id))
 })
 
 const zero: TangleScore = { clashes: 0, crossings: 0, sameRuns: 0, bends: 0, length: 0, area: 0 }

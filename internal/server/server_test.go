@@ -538,10 +538,9 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 func TestBooksAreKeptWithVersions(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
-	// 常駐が初めて起動したときに、最初のプロジェクトを 1 つ作る（runsOnceAtStart）
 	// 起動したときに足したドキュメントは除いて比べる
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 ||
-		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{"@matomezu/taskboard:project":{"`) ||
+		!strings.HasPrefix(withoutDocuments(body), `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[]},"version":2},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{}`) ||
 		!strings.HasSuffix(withoutYardBooksJSON(body), `},"settings":null,"touched":{},"unreadableBooks":[]}`) {
 		t.Fatalf("empty data = %d %s", code, body)
 	}
@@ -558,7 +557,7 @@ func TestBooksAreKeptWithVersions(t *testing.T) {
 		t.Fatalf("update = %d %s", code, body)
 	}
 	// 触れた時刻（touched）は書いた時刻なので、その前までを比べる
-	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{"@matomezu/taskboard:project":`
+	want := `{"annotations":{},"bookAnnotations":{},"counters":{},"folders":[{"id":"b1","folder":{"folderRole":"book","id":"b1","lineup":[],"title":"B"},"version":2},{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"id":"b1","kind":"book"}]},"version":3},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":1},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[],"participantCalls":{},"participantLive":{},"participantReady":[],"pluginClosures":{},"pluginProblems":{"dropped":[],"owners":{},"warned":[],"unmet":{},"failed":{}},"plugins":[],"recordAnnotations":[],"records":{}`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.HasPrefix(withoutDocuments(body), want) || !strings.Contains(withoutYardBooksJSON(body), `"touched":{"b1":"`) {
 		t.Fatalf("data = %d %s", code, withoutDocuments(body))
 	}
@@ -715,7 +714,7 @@ func TestPerformTellsEveryScreen(t *testing.T) {
 	for name, lines := range map[string]<-chan string{"a": a, "b": b} {
 		got := next(t, lines)
 		// 変わったのはページ p1 だけ: pages にその 1 枚が新しい版で並び、folders は空
-		if !strings.HasPrefix(got, `changed {"act":"`) || !strings.Contains(got, `-2","actions":["@matomezu/paper:item-place"],"annotations":{},"books":["b1"],"by":"window","client":"c1","folders":[],"pages":[{"id":"p1","page":{`) ||
+		if !strings.HasPrefix(got, `changed {"act":"`) || !strings.Contains(got, `-1","actions":["@matomezu/paper:item-place"],"annotations":{},"books":["b1"],"by":"window","client":"c1","folders":[],"pages":[{"id":"p1","page":{`) ||
 			!strings.Contains(got, `"id":"k1"`) || !strings.HasSuffix(got, `},"version":2}],"records":[],"results":[{"item":"k1","at":{"x":1,"y":2}}],"seq":7,"unreadableBooks":[],"window":""}`) {
 			t.Fatalf("%s changed = %s", name, got)
 		}
@@ -892,7 +891,7 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	h, s := hubAt(t, path)
 	a := listen(t, s.URL)
 	next(t, a)
-	// 起動したときに足したドキュメントの行と、最初のプロジェクトのプロジェクト情報のブック（バックヤードの中）とそのページの行は除く
+	// 起動したときに足したドキュメントの行と、プロジェクト情報のブック（バックヤードの中）とそのページの行は除く
 	entries := func() string {
 		got, err := h.store.Entries()
 		if err != nil {
@@ -942,8 +941,8 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	if got := entries(); got != "map[b1:library-home p1:b1]" {
 		t.Fatalf("entries after page-remove = %s", got)
 	}
-	// ほかに在るのは、最初のプロジェクトのプロジェクト情報のブックのページ（プロジェクトの管理者ノートと、隠しページのプロジェクト用語集）だけ
-	if pages, _ := h.tablesForTest(); len(pages) != 3 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
+	// ほかのページは無い（初めて起動しても、プロジェクトもプロジェクト情報のブックも作らない）
+	if pages, _ := h.tablesForTest(); len(pages) != 1 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
 		t.Fatalf("pages after page-remove = %+v", pages)
 	}
 }
@@ -1059,7 +1058,7 @@ func TestTrashABook(t *testing.T) {
 	}
 	if _, data := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(data, `{"id":"library-home","folder":{"folderRole":"home","id":"library-home","lineup":[{"kind":"folder","id":"`) ||
 		!strings.Contains(data, `"}]},"version":6},{"id":"library-trash","folder":{"folderRole":"trash","id":"library-trash","lineup":[]},"version":5},{"id":"library-unreadable","folder":{"folderRole":"unreadable","id":"library-unreadable","lineup":[]},"version":1}],"pages":[`) ||
-		// 残るのは、最初のプロジェクトのプロジェクト情報のブックとそのページ（プロジェクトの管理者ノート）だけ
+		// 残るのは、プロジェクト情報のブックとそのページ（プロジェクトの管理者ノート）だけ
 		strings.Contains(data, `"id":"p1"`) || strings.Contains(data, `"b1":`) {
 		t.Fatalf("data after empty = %s", data)
 	}
@@ -2150,17 +2149,14 @@ func TestAIActionsOfTheControlCenterNeedAConfirmedParticipation(t *testing.T) {
 	}
 }
 
-// 最初のプロジェクトは 1 度だけ作る: 印が付いていれば、起動しても作らない
-func TestFirstProjectIsMadeOnce(t *testing.T) {
+// 常駐は、初めて起動してもプロジェクトを作らない（最初のプロジェクトは利用者が作る）
+func TestFirstStartMakesNoProject(t *testing.T) {
 	t.Parallel()
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { store.Close() })
-	if err := store.MarkRanOnce("@matomezu/taskboard:project-add"); err != nil {
-		t.Fatal(err)
-	}
 	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
@@ -2173,7 +2169,7 @@ func TestFirstProjectIsMadeOnce(t *testing.T) {
 	}
 	for _, r := range recs {
 		if r.Subject == "@matomezu/taskboard:project" {
-			t.Fatalf("project made again: %v", r)
+			t.Fatalf("a project was made: %v", r)
 		}
 	}
 }
