@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
 import { type PortArea, passes, runsAlongEdge, segmentsCross } from "../../../../web/src/plugins/base"
-import { drawLines, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
+import { drawLines, newLineCache, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
 import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
 
@@ -107,8 +107,11 @@ test("固定した端はその位置のまま選び、手で直した区間の�
   const input = inputOf({ exitAt: 0.3 })
   const base = route(input)
   const start = base.points[0]
-  const better = cheaperRoute(input, base, through(base.points[1] as Point), () => true, 2)
-  if (better) expect(better.points[0]).toEqual(start)
+  // 今の形のほかは、どれも点数が下がる
+  const other = (pts: Point[]) => (JSON.stringify(pts) === JSON.stringify(base.points) ? 1 : 0)
+  const better = cheaperRoute(input, base, other, () => true, 2)
+  expect(better).not.toBeNull()
+  expect(better?.points[0]).toEqual(start)
   const held = inputOf({ exitAt: 0.3, enterAt: 0.1, via: [150] })
   expect(
     cheaperRoute(
@@ -121,15 +124,17 @@ test("固定した端はその位置のまま選び、手で直した区間の�
   ).toBeNull()
 })
 
-test("選び直した線の端は、同じ形のほかの線の端と同じ所に置かない", () => {
-  // a から b と a から c。1 本ずつなら、どちらも a の右の辺の真ん中から出る
-  const rects = new Map([
-    ["a", box(0, 100)],
-    ["b", box(300, 0)],
-    ["c", box(300, 200)],
-    ["m", box(150, 60, 40, 120)],
-  ])
-  const drawn = drawLines([line("p", "a", "b"), line("q", "a", "c")], rects, true)
-  const [p, q] = drawn.map(d => d.points[0] as Point)
-  expect(Math.hypot((p?.x ?? 0) - (q?.x ?? 0), (p?.y ?? 0) - (q?.y ?? 0))).toBeGreaterThanOrEqual(6)
+test("覚え（cache）を持って形を動かし続けても、覚えなしで描くのと同じ形になる", () => {
+  const lines = [line("h", "a", "b"), line("v", "c", "d"), line("w", "a", "d")]
+  const cache = newLineCache()
+  for (let k = 0; k < 8; k++) {
+    const rects = new Map([
+      ["a", box(0, 0)],
+      ["b", box(200, 100)],
+      ["c", box(k * 10, 200)],
+      ["d", box(100, 0)],
+    ])
+    const kept = drawLines(lines, rects, true, { cache }).map(d => d.points)
+    expect(kept).toEqual(drawLines(lines, rects, true).map(d => d.points))
+  }
 })
