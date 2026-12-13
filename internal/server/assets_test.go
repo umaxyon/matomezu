@@ -293,3 +293,23 @@ func TestAssetPagesFindsThePagesThatPointToAnAsset(t *testing.T) {
 		t.Fatalf("asset pages of an unused asset = %v, %v", none, err)
 	}
 }
+
+// 書き込みで新しく指したアセットがこのホストに無ければ、その書き込みを断る（取り込んだあとは通る）
+func TestPerformRefusesAnAssetNotOnTheHost(t *testing.T) {
+	t.Parallel()
+	h, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	create := func(asset string) (Performed, error) {
+		args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "fields": map[string]any{"asset": asset, "width": 3, "height": 3}})
+		return h.Perform(performOne("@matomezu/base:page-create", args, nil))
+	}
+	if out, err := create(strings.Repeat("c", 64)); err != nil || out.OK || !strings.Contains(out.Detail, "which is not on this host") {
+		t.Fatalf("not on the host: %v %+v", err, out)
+	}
+	got, err := h.ImportAsset(rasterBytes(t, "png", 3, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := create(got.Asset); err != nil || !out.OK {
+		t.Fatalf("imported: %v %+v", err, out)
+	}
+}

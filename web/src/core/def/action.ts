@@ -357,9 +357,6 @@ export interface ActionDef<
   // AI が利用者を長く待つとき（作業中の AI が利用者を待ったまま決まった長さ動かないと常駐が確かめたとき。待ち催促）に、常駐が利用者として行う役（WAIT_LONG_ROLES）。
   // 引数は base の判定が返す。役ごとに 1 つのアクションだけが名乗る。利用者だけが行うアクション（userOnly）で、対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIWaitsLong?: T extends SubjectId ? WaitLongRole : never
-  // 常駐が初めて起動したとき（その行ったという記録がまだ無いとき）に、利用者として 1 度だけ行う（引数は {}。最初の 1 件を作るなど。行えたら記録し、
-  // 利用者があとで消しても作り直さない。行えなければ記録せず、次の起動でまた行う）
-  runsOnceAtStart?: true
   // レシーバーの印（Receives）。レシーバーは届いた 1 通からだけ行い、AI や画面が直に行うと断る。対象の定義の種類が対象のアクションだけが書ける
   receives?: T extends SubjectId ? Receives : never
   // レシーバーに送ってよいプラグイン（ReceivesFrom。省けば own）。receives を書いたアクションだけが書ける

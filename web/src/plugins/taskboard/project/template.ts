@@ -1,4 +1,4 @@
-// 初期テンプレ: プロジェクトを作るときに入れる、名前・レーン・チケットタグ（名前とプロンプト）。文は、作るときの言語の文を文言の表から写す（動いている間に訳すことは無い）。
+// 初期テンプレ: プロジェクトを作るときに入れる、レーン・チケットタグ（名前とプロンプト）。文は、作るときの言語の文を文言の表から写す（動いている間に訳すことは無い）。
 // 組は 1 つ。レーンは未着手・作業中（作業中の印つき）・完了（未分類の行は最後に、表示しないで置く）、チケットタグはタスク・バグ
 import type { z } from "zod"
 import { translate } from "../../../plugin-api"
@@ -22,8 +22,6 @@ export const sayIn =
   (messages: Parameters<typeof translate>[0], lang: Parameters<typeof translate>[1]): Say =>
   key =>
     translate(messages, lang, key)
-
-export const projectNameOf = (say: Say): string => say(kit.message("template project name"))
 
 // 新しいプロジェクトのレーンの並びとタグ。id は newId で振る
 export function templateOf(

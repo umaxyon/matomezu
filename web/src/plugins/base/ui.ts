@@ -76,7 +76,13 @@ import { OFFLINE_MARK } from "./offline/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
-import { JOIN_REQUEST_BOOKMARKS, JOIN_REQUEST_WATCH, PARTICIPANT_DIALOG_VIEWS, WORKER_BIRDS } from "./participant/ui"
+import {
+  JOIN_REQUEST_BOOKMARKS,
+  JOIN_REQUEST_WATCH,
+  PARTICIPANT_DIALOG_SLOTS,
+  PARTICIPANT_DIALOG_VIEWS,
+  WORKER_BIRDS,
+} from "./participant/ui"
 import {
   PRINT_CHECK_PANEL,
   PRINT_PREVIEW_BUTTON,
@@ -552,6 +558,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
+  dialogSlots: PARTICIPANT_DIALOG_SLOTS,
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS, ...STAGE_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
   slots: ARRANGED_SLOTS,
@@ -685,6 +692,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
     "@matomezu/base:trash-tools": Record<string, never> // 書庫の画面のゴミ箱の上の帯の、［ゴミ箱を空にする］の右に並べるボタン（library/trash-tools.ts）
+    "@matomezu/base:participant-welcome-extras": { participant: string } // ようこそのダイアログの、参加者の下に足す物（受け入れた参加者の id を受け取る。participant/WelcomeDialog.tsx）
     "@matomezu/base:stage-top": Record<string, never>
     "@matomezu/base:stage-side": Record<string, never>
     "@matomezu/base:stage-body": Record<string, never>

@@ -1,5 +1,5 @@
 // チケットのワンタッチ操作（base の quickActions に答える）: 管理者経由は、振る・担当を外す・レーンを移す・閉じる（完了のレーンに無い物だけ）を頼む伝言。
-// 個別指示は、選んだワークルームを担当にする・担当から外す（ticket-update の assigneeAdd・assigneeRemove）と、レーンを移す（lane）。
+// 個別指示は、選んだワークルームを担当にする・担当から外す（ticket-update の assigneesAdd・assigneesRemove）と、レーンを移す（lane）。
 // 作業中のレーンで最後の担当を外すときは、移すレーン（作業中でも完了でもないレーンと未分類）か、このままかを選ぶ
 
 import { NO_RECORD } from "../../../plugin-api"
@@ -50,12 +50,12 @@ export function ticketQuickActions(
         {
           label: kit.message("Assign"),
           action: UPDATE,
-          args: { assigneeAdd: w },
+          args: { assigneesAdd: [w] },
           ...(done && { refused: kit.message("A completed ticket takes no assignees") }),
         },
       ]
     const last = t.assignees.length === 1 && project !== undefined && inWorkingLane(project, t.lane)
-    if (!last) return [{ label: kit.message("Unassign"), action: UPDATE, args: { assigneeRemove: w } }]
+    if (!last) return [{ label: kit.message("Unassign"), action: UPDATE, args: { assigneesRemove: [w] } }]
     return [
       {
         label: kit.message("Unassign"),
@@ -65,9 +65,9 @@ export function ticketQuickActions(
           options: [
             ...laneOptions(project, lane => !inWorkingLane(project, lane) && !inDoneLane(project, lane)).map(o => ({
               ...o,
-              args: { ...o.args, assigneeRemove: w },
+              args: { ...o.args, assigneesRemove: [w] },
             })),
-            { label: { message: kit.message("Keep the lane") }, args: { assigneeRemove: w } },
+            { label: { message: kit.message("Keep the lane") }, args: { assigneesRemove: [w] } },
           ],
         },
       },

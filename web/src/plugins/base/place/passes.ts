@@ -46,8 +46,10 @@ export function segmentPasses(p: Point, q: Point, r: Rect): boolean {
 }
 
 // 点の並びのどこかの区間が、矩形の内側を通るか（segmentPasses）
-export const passes = (pts: readonly Point[], r: Rect): boolean =>
-  pts.slice(1).some((q, i) => segmentPasses(pts[i] as Point, q, r))
+export function passes(pts: readonly Point[], r: Rect): boolean {
+  for (let i = 1; i < pts.length; i++) if (segmentPasses(pts[i - 1] as Point, pts[i] as Point, r)) return true
+  return false
+}
 
 // 形 ids と、その先祖の id（つながる範囲の ancestors）。つなぐものは、両端の形とその先祖（端の形を中に持つ形。線はその枠を越えて出る）を避けない
 export function endOwners(ids: readonly string[], areas: ReadonlyMap<string, PortArea>): Set<string> {
@@ -64,13 +66,31 @@ function runBeside(p: Point, q: Point, a: Point, b: Point): number {
   if (horizontal ? p.y !== q.y : p.x !== q.x) return 0
   const off = horizontal ? Math.abs(p.y - a.y) : Math.abs(p.x - a.x)
   if (off > EDGE_NEAR) return 0
-  const [lo, hi] = horizontal ? [Math.min(a.x, b.x), Math.max(a.x, b.x)] : [Math.min(a.y, b.y), Math.max(a.y, b.y)]
-  const [s, t] = horizontal ? [Math.min(p.x, q.x), Math.max(p.x, q.x)] : [Math.min(p.y, q.y), Math.max(p.y, q.y)]
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y)
+  const hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y)
+  const s = horizontal ? Math.min(p.x, q.x) : Math.min(p.y, q.y)
+  const t = horizontal ? Math.max(p.x, q.x) : Math.max(p.y, q.y)
   return Math.max(0, Math.min(hi, t) - Math.max(lo, s))
+}
+
+// 点の並び pts が、矩形 r の縁から EDGE_NEAR より遠くにしか無いか（線を引くたびにページの全部の形と比べるので、縁ごとに測る前に外枠で外す）
+function farFrom(pts: readonly Point[], r: Rect): boolean {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x
+    if (p.x > x1) x1 = p.x
+    if (p.y < y0) y0 = p.y
+    if (p.y > y1) y1 = p.y
+  }
+  return r.x - EDGE_NEAR > x1 || r.x + r.w + EDGE_NEAR < x0 || r.y - EDGE_NEAR > y1 || r.y + r.h + EDGE_NEAR < y0
 }
 
 // 点の並び pts が、矩形 r の 1 つの縁に沿って走る長さの最大（縦と横の区間だけ見る。斜めの区間は縁に沿って長くは走らない）
 function edgeRunOf(pts: readonly Point[], r: Rect): number {
+  if (farFrom(pts, r)) return 0
   const tl = { x: r.x, y: r.y }
   const tr = { x: r.x + r.w, y: r.y }
   const br = { x: r.x + r.w, y: r.y + r.h }

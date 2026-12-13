@@ -83,13 +83,25 @@ function world() {
   }
   const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
   const ai: Actor = { kind: "ai", workroom: { id: room } }
+  // ワーカーブック b1 を持つワークルーム r1 も在る（問うとシートを開き、クエスチョン郵便の送り手に名前を引く）
+  const rooms = (w.records["@matomezu/base:workroom"] ?? {}) as Record<string, Record<string, unknown>>
+  w = {
+    ...w,
+    records: {
+      ...w.records,
+      "@matomezu/base:workroom": { ...rooms, r1: { ...rooms[room], id: "r1", name: "梅" } },
+    },
+  }
   const book = (id: string) => {
     const found = bookOf(w, id)
     if (!found) throw new Error(`no book ${id}`)
     return found
   }
+  // 問うとシートが開き、問うた AI もクエスチョンのページを直せないので、直す前に取り下げる
+  const withdraw = (actor: Actor, asked: { sheet: string }) =>
+    act(actor, "@matomezu/base:answer-sheet-withdraw", {}, { record: asked.sheet })
   const sheet = (id: string) => w.records[ANSWER_SHEET.id]?.[id] as AnswerSheet
-  return { act, bulk, ai, room, book, sheet, records: () => w.records, annotations: () => w.annotations }
+  return { act, bulk, ai, room, book, sheet, withdraw, records: () => w.records, annotations: () => w.annotations }
 }
 
 const ONE = {
@@ -99,7 +111,7 @@ const ONE = {
 }
 const NAME = { title: "名前", question: "この物の名前は？" }
 
-test("図のページ・question-ask・answer-sheet-open を 1 回のバルクで並べると、ワーカーブックが無ければ一緒に作り、図を映すクエスチョンにシートが開き、クエスチョン郵便が届く", () => {
+test("図のページ・question-ask を 1 回のバルクで並べると、ワーカーブックが無ければ一緒に作り、図を映すクエスチョンにシートが開き、クエスチョン郵便が届く", () => {
   const { bulk, ai, book, sheet, records } = world()
   const done = bulk(ai, [
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "図" } },
@@ -111,21 +123,13 @@ test("図のページ・question-ask・answer-sheet-open を 1 回のバルク�
       },
       fill: [{ into: "args.questions.0.scrap.page", result: 0, path: "page" }],
     },
-    {
-      action: "@matomezu/base:answer-sheet-open",
-      args: {},
-      fill: [
-        { into: "args.book", result: 1, path: "book" },
-        { into: "args.binder", result: 1, path: "binder" },
-      ],
-    },
   ])
   if (!done.ok) throw new Error(`${done.reason} at ${done.at}: ${JSON.stringify(done)}`)
-  const [figure, asked, opened] = done.results as [
+  const [figure, asked] = done.results as [
     { page: string; book: string },
-    { book: string; binder: string; pages: string[] },
-    { sheet: string },
+    { book: string; binder: string; pages: string[]; sheet: string },
   ]
+  const opened = { sheet: asked.sheet }
   expect(asked.book).toBe(figure.book)
   const b = book(asked.book)
   const binder = findBinder(b, asked.binder)
@@ -142,7 +146,7 @@ test("図のページ・question-ask・answer-sheet-open を 1 回のバルク�
     }),
   ])
   expect(sheet(opened.sheet)).toMatchObject({ book: asked.book, binder: asked.binder, state: "answering" })
-  // シートを開くと、同じ書き込みでクエスチョンの最初のページを指すクエスチョン郵便が 1 通届く
+  // 問うと、同じ書き込みでシートが開き、クエスチョンの最初のページを指すクエスチョン郵便が 1 通届く
   expect(Object.values(records()[MAIL.id] ?? {})).toEqual([
     expect.objectContaining({
       mail: "@matomezu/base:question-mail",
@@ -219,9 +223,9 @@ test("答えは選んだ選択肢の id と書いた文。消えた選択肢・�
     book: string
     binder: string
     pages: [string, string]
+    sheet: string
   }
-  const opened = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder })
-  const id = opened.result?.sheet as string
+  const id = asked.sheet
   const found = findPage(book(asked.book), asked.pages[0])
   if (found === NO_PAGE) throw new Error("no page")
   const [left, right] = (found.page as unknown as { choices: { options: { id: string }[] } }).choices.options as [
@@ -247,9 +251,9 @@ test("答えに画像（アセットの id）を 3 枚まで添えられる。4 
     book: string
     binder: string
     pages: [string]
+    sheet: string
   }
-  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
-    ?.sheet as string
+  const id = asked.sheet
   const answer = (value: unknown) =>
     act(
       USER,
@@ -269,12 +273,14 @@ test("答えに画像（アセットの id）を 3 枚まで添えられる。4 
 })
 
 test("クエスチョンのページは page-add では AI も作れず（作るのは question-ask）、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {
-  const { act, ai, book } = world()
+  const { act, ai, book, withdraw } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
     book: string
     binder: string
     pages: [string]
+    sheet: string
   }
+  withdraw(ai, asked)
   const added = act(
     ai,
     "@matomezu/base:page-add",
@@ -317,12 +323,13 @@ test("クエスチョンのページは page-add では AI も作れず（作る
 })
 
 test("スニペットは文字どおりに持つ（行頭の空白も文字どおりの \\n も保つ）。空白だけの文と 6 つ以上は断り、page-update で替え、null で外す", () => {
-  const { act, ai, book } = world()
+  const { act, ai, book, withdraw } = world()
   const line = '  console.log("a\\nb")'
   const asked = act(ai, ASK, {
     title: "相談",
     questions: [{ ...NAME, snippets: [{ text: line, label: "Console に貼る 1 行" }, { text: "ls" }] }],
-  }).result as { book: string; pages: [string] }
+  }).result as { book: string; pages: [string]; sheet: string }
+  withdraw(ai, asked)
   const page = () => {
     const found = findPage(book(asked.book), asked.pages[0])
     if (found === NO_PAGE) throw new Error("no page")
@@ -353,13 +360,15 @@ test("スニペットの文は書くときだけ字数を絞り、ページの�
 })
 
 test("コールアウトは題と種類と文を持つ。2 つまで・同じ種類は 1 つ・題と文の字数（色なしは長め）を断り、page-update で替え、null で外す", () => {
-  const { act, ai, book } = world()
+  const { act, ai, book, withdraw } = world()
   const plain = { kind: "plain", title: "id の案", text: "- プラグイン\n- アクション" } as const
   const warn = { kind: "warn", title: "変えると困る所", text: "今の id は読み直さない" } as const
   const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, callouts: [plain, warn] }] }).result as {
     book: string
     pages: [string]
+    sheet: string
   }
+  withdraw(ai, asked)
   const page = () => {
     const found = findPage(book(asked.book), asked.pages[0])
     if (found === NO_PAGE) throw new Error("no page")
@@ -377,23 +386,27 @@ test("コールアウトは題と種類と文を持つ。2 つまで・同じ種
   refused([{ ...plain, title: "a".repeat(MAX_CALLOUT_TITLE_LENGTH + 1) }])
   refused([{ ...plain, kind: "error" }])
   refused([{ ...warn, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.warn + 1) }])
-  // 色なしは種類付きより長く書ける
-  const longPlain = { ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain) }
-  expect(act(ai, ASK, { title: "長め", questions: [{ ...NAME, callouts: [longPlain] }] }).ok).toBe(true)
-  refused([{ ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain + 1) }])
   const update = (callouts: unknown) =>
     act(ai, "@matomezu/base:page-update", { fields: { callouts } }, { page: asked.pages[0] })
   expect(update([warn]).ok).toBe(true)
   expect(calloutsOf(page())).toEqual([{ id: expect.any(String), ...warn }])
   expect(update(null).ok).toBe(true)
   expect(calloutsOf(page())).toEqual([])
+  // （次に問うと取り下げた問いは消えるので、直す確かめのあとで問う）
+  // 色なしは種類付きより長く書ける
+  const longPlain = { ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain) }
+  expect(act(ai, ASK, { title: "長め", questions: [{ ...NAME, callouts: [longPlain] }] }).ok).toBe(true)
+  refused([{ ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain + 1) }])
 })
 
 test("答えている途中のクエスチョンが在るワーカーブックは、ワークルームを消しても消えず、きっかけの操作ごと断る。決着すれば消せる", () => {
   const { act, ai, room, book } = world()
-  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
-  const opened = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder })
-  const id = opened.result?.sheet as string
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
+    book: string
+    binder: string
+    sheet: string
+  }
+  const id = asked.sheet
   const removed = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
   expect(removed).toMatchObject({ ok: false, reason: "denied", permission: "@matomezu/base:answering-binder" })
   expect(book(asked.book).id).toBe(asked.book)
@@ -405,9 +418,12 @@ test("答えている途中のクエスチョンが在るワーカーブック�
 
 test("決着したシートのクエスチョンが在るワーカーブックは、ワークルームを消すとフォローステップが消し、シートも同じ書き込みで消える", () => {
   const { act, ai, room, sheet } = world()
-  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
-  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
-    ?.sheet as string
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
+    book: string
+    binder: string
+    sheet: string
+  }
+  const id = asked.sheet
   act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "cancelled" })
   expect(act(USER, "@matomezu/base:workroom-remove", {}, { record: room }).ok).toBe(true)
   expect(sheet(id)).toBeUndefined()
@@ -415,16 +431,17 @@ test("決着したシートのクエスチョンが在るワーカーブック�
 
 test("同じワークルームが次に問うと、キャンセルされた・取り下げたクエスチョンを同じ書き込みで消す。答えているシートのあるクエスチョン（取り下げて開き直した物）は残す", () => {
   const { act, ai, book, sheet } = world()
-  const ask = (title: string) => act(ai, ASK, { title, questions: [ONE] }).result as { book: string; binder: string }
+  const ask = (title: string) =>
+    act(ai, ASK, { title, questions: [ONE] }).result as { book: string; binder: string; sheet: string }
   const open = (asked: { book: string; binder: string }) =>
     act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result?.sheet as string
   const binders = (id: string) => book(id).lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))
   const cancelled = ask("キャンセルされる")
-  const cancelledSheet = open(cancelled)
+  const cancelledSheet = cancelled.sheet
   act(USER, "@matomezu/base:answer-sheet-settle", { sheet: cancelledSheet, book: cancelled.book, outcome: "cancelled" })
   const reopened = ask("開き直す")
   expect(binders(cancelled.book)).toEqual([reopened.binder])
-  act(ai, "@matomezu/base:answer-sheet-withdraw", {}, { record: open(reopened) })
+  act(ai, "@matomezu/base:answer-sheet-withdraw", {}, { record: reopened.sheet })
   const answering = open(reopened)
   const next = ask("次の問い")
   expect(binders(cancelled.book)).toEqual([reopened.binder, next.binder])
@@ -434,13 +451,12 @@ test("同じワークルームが次に問うと、キャンセルされた・�
 
 test("サブミットで消えるのは、そのシートのクエスチョンだけ。同じブックのほかの答えているクエスチョンは残る", () => {
   const { act, ai, book, sheet } = world()
-  const ask = (title: string) => act(ai, ASK, { title, questions: [NAME] }).result as { book: string; binder: string }
-  const open = (asked: { book: string; binder: string }) =>
-    act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result?.sheet as string
+  const ask = (title: string) =>
+    act(ai, ASK, { title, questions: [NAME] }).result as { book: string; binder: string; sheet: string }
   const first = ask("先の問い")
-  const firstSheet = open(first)
+  const firstSheet = first.sheet
   const second = ask("あとの問い")
-  const secondSheet = open(second)
+  const secondSheet = second.sheet
   const submitted = act(USER, "@matomezu/base:answer-sheet-settle", {
     sheet: firstSheet,
     book: first.book,
@@ -451,10 +467,10 @@ test("サブミットで消えるのは、そのシートのクエスチョン�
   expect(sheet(secondSheet)).toMatchObject({ state: "answering" })
 })
 
-test("参加した AI に、参加の文（作業机の forAi）で、利用者に問うときはいつも question-ask とアンサーシートで問うと伝える", () => {
+test("参加した AI に、参加の文（作業机の forAi）で、利用者に問うときはいつも question-ask で問うと伝える（問うとアンサーシートが開く）", () => {
   const forAi = myWorkdeskIn(CORE_CATALOG, sourceOf({}), {}, "r1").forAi
   expect(forAi).toContain(
-    `ask with ${ASK} and an answer sheet, not with your AI program's own tool for asking the user.`,
+    `ask with ${ASK} (it opens an answer sheet), not with your AI program's own tool for asking the user.`,
   )
 })
 
@@ -468,7 +484,7 @@ test("図のスクラップは、スクラップボックスの項目のうち�
 })
 
 test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば断る（問いの文は、目に見える物は図で・ほかの長い説明はワーカーブックのページにと。選択肢の説明は、問いの文で説明するようにと）。page-update も同じ", () => {
-  const { act, ai } = world()
+  const { act, ai, withdraw } = world()
   let n = 0
   const ask = (q: Record<string, unknown>) => act(ai, ASK, { title: `相談 ${n++}`, questions: [{ ...NAME, ...q }] })
   const said = (done: Done) => JSON.stringify(done)
@@ -482,7 +498,8 @@ test("AI が書く問いの文・問いの名前・選択肢の説明は、字�
     ask({ choices: { pick: "one", options: [{ label: "左", description: "説".repeat(n) }, { label: "右" }] } })
   expect(described(MAX_CHOICE_DESCRIPTION_LENGTH).ok).toBe(true)
   expect(said(described(MAX_CHOICE_DESCRIPTION_LENGTH + 1))).toContain("explain in the question")
-  const asked = ask({}).result as { pages: [string] }
+  const asked = ask({}).result as { pages: [string]; sheet: string }
+  withdraw(ai, asked)
   const update = (question: string) =>
     act(ai, "@matomezu/base:page-update", { fields: { question } }, { page: asked.pages[0] })
   expect(update("い".repeat(MAX_QUESTION_LENGTH)).ok).toBe(true)
@@ -490,9 +507,10 @@ test("AI が書く問いの文・問いの名前・選択肢の説明は、字�
 })
 
 test("問いの名前の上限は、AI が page-update・entry-rename で名前を変えるときにも効く", () => {
-  const { act, ai } = world()
+  const { act, ai, withdraw } = world()
   const long = "題".repeat(MAX_QUESTION_TITLE_LENGTH + 1)
-  const asked = act(ai, ASK, { title: "名前の相談", questions: [NAME] }).result as { pages: [string] }
+  const asked = act(ai, ASK, { title: "名前の相談", questions: [NAME] }).result as { pages: [string]; sheet: string }
+  withdraw(ai, asked)
   const rename = (who: Actor, title: string) =>
     act(who, "@matomezu/base:page-update", { title }, { page: asked.pages[0] })
   const refused = rename(ai, long)
@@ -517,7 +535,7 @@ test("上限より長い問いの文・選択肢の説明を持つクエスチ�
 })
 
 test("説明のページ（detail）は、同じワーカーブックのページを指す。無いページは断り、page-update で替え、null で外す", () => {
-  const { bulk, act, ai, book } = world()
+  const { bulk, act, ai, book, withdraw } = world()
   const done = bulk(ai, [
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/markdown:markdown", title: "前提" } },
     {
@@ -527,7 +545,10 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
     },
   ])
   expect(done.ok).toBe(true)
-  const [made, asked] = (done as unknown as { results: [{ page: string }, { book: string; pages: [string] }] }).results
+  const [made, asked] = (
+    done as unknown as { results: [{ page: string }, { book: string; pages: [string]; sheet: string }] }
+  ).results
+  withdraw(ai, asked)
   const page = () => {
     const found = findPage(book(asked.book), asked.pages[0])
     if (found === NO_PAGE) throw new Error("no page")
@@ -551,7 +572,7 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
 
 test("owner を省けば今の作業のブックに、workroom ならワークルーム自身のブックに問う。説明のページはそのブックのページを指す", () => {
   const { act, ai, room, records } = world()
-  act(USER, "@matomezu/taskboard:project-add", {})
+  act(USER, "@matomezu/taskboard:project-add", { name: "P" })
   const project = Object.values(records()["@matomezu/taskboard:project"] ?? {})[0] as {
     id: string
     lanes: { kind: string; id: string; working?: boolean }[]
@@ -584,9 +605,9 @@ test("相談されている間、問うた AI は相談を読んで「読んだ�
     book: string
     binder: string
     pages: [string, string]
+    sheet: string
   }
-  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
-    ?.sheet as string
+  const id = asked.sheet
   // 伝言は、AI が入っているワークルームにだけ送れる
   const who = act(USER, "@matomezu/base:participant-request", {
     ai: "claude",
@@ -634,7 +655,7 @@ test("相談されている間、問うた AI は相談を読んで「読んだ�
 })
 
 test("問いにツアーを付けられる。機能台帳に無いランドマークと、ページを言わずに物を指すスポットは断る。page-update で替え、null で外す", () => {
-  const { act, ai, book } = world()
+  const { act, ai, book, withdraw } = world()
   const spots = [
     { text: "ここを直します", book: "b1", page: "p1", ids: ["i1"] },
     { text: "郵便はここから", landmark: "@matomezu/base:mailbox-button" },
@@ -643,7 +664,9 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
   const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, tour: spots }] }).result as {
     book: string
     pages: [string]
+    sheet: string
   }
+  withdraw(ai, asked)
   const page = () => {
     const found = findPage(book(asked.book), asked.pages[0])
     if (found === NO_PAGE) throw new Error("no page")
@@ -671,7 +694,7 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
 })
 
 test("スニペットとコールアウトにも id を振り、直すときは同じ文（コールアウトは種類と文）の物が id を継ぐ。名前は、選択肢はラベル・スニペットは見出し（無ければ文）・コールアウトは題", () => {
-  const { act, ai, book } = world()
+  const { act, ai, book, withdraw } = world()
   const asked = act(ai, ASK, {
     title: "相談",
     questions: [
@@ -681,11 +704,13 @@ test("スニペットとコールアウトにも id を振り、直すときは�
         callouts: [{ kind: "warn", title: "注意", text: "消えます" }],
       },
     ],
-  }).result as { book: string; pages: [string] }
+  }).result as { book: string; pages: [string]; sheet: string }
+  withdraw(ai, asked)
   type Parts = {
     choices: { options: { id: string }[] }
     snippets: { id: string }[]
     callouts: { id: string }[]
+    sheet: string
   }
   const parts = () => {
     const found = findPage(book(asked.book), asked.pages[0])

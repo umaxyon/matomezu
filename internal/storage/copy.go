@@ -107,7 +107,6 @@ func (s *sqlStorage) snapshot() (querier, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	s.pg.unmarked.Store(true) // この時点のあとの書き込みは、写しに入らない
 	return &txn{Tx: tx, pg: true}, func() { tx.Rollback() }, nil
 }
 

@@ -15,9 +15,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
@@ -80,9 +78,7 @@ func TestStallAndNudgesAreForgottenOnRestart(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
@@ -147,9 +143,7 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"],"waitingAssignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
@@ -207,9 +201,7 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
@@ -286,9 +278,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	lines := func() string {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
@@ -351,9 +341,7 @@ func TestGoOnNudgeIsGivenOncePerWork(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	lines := func() string {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
@@ -437,9 +425,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	noticeOf(t, s.URL, b)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	lines := func(p string) string {
 		hub.mu.Lock()
 		defer hub.mu.Unlock()
@@ -492,9 +478,7 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}

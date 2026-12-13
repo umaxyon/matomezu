@@ -3,16 +3,12 @@
 // タグはプロジェクトの順で、入らない分は「+N」
 // 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥ツールの間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
-import { memo } from "react"
-import { NO_STATE } from "../../../plugin-api"
-import { useContextMenu, useMessages, usePluginState } from "../../../plugin-api/ui"
-import { EmojiText, OneLineText, useAnchorRef } from "../../base/ui"
-import { useWorkingOn } from "../current-ticket/useCurrentTickets"
+import { type MouseEvent, memo } from "react"
+import { useMessages } from "../../../plugin-api/ui"
+import { EmojiText, OneLineText, type useAnchorRef } from "../../base/ui"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
-import { TICKET, type Ticket } from "../ticket"
-import { useOpenTicket } from "../ticket-screen/useOpenTicket"
-import { CARD_VISIT, TICKET_CONTEXT } from "."
+import type { Ticket } from "../ticket"
 import { AssigneeStack } from "./AssigneeStack"
 import { CardTags } from "./CardTags"
 import styles from "./LaneView.module.css"
@@ -29,7 +25,15 @@ const weightSize = (volume: (typeof VOLUMES)[number]) => 4 + VOLUMES.indexOf(vol
 // 分銅の下の段の名前の字の高さ（px）。SVG の字にして、ブラウザの最小の文字サイズに掛からないようにする
 const VOLUME_TEXT = 8
 
-// ボードが描き直しても、渡す値が同じカードは描き直さない（ボードはチケットの数だけカードを持つ）
+// カードの操作（レーンが 1 つ作って全部のカードに渡す。カードごとに、開いているスクリーンやメニューの置き場を読まないため）: 開く・メニューを開く・アンカーを付ける
+export interface CardActions {
+  open(ticket: string): void
+  menu(e: MouseEvent, ticket: string): void
+  anchor(ticket: string): ReturnType<ReturnType<typeof useAnchorRef>>
+}
+
+// ボードが描き直しても、渡す値が同じカードは描き直さない（ボードはチケットの数だけカードを持つ）。
+// ストアから読む物（上下に分けて見せているか・照らしているか・カレントチケットにしているワークルーム）も、レーンが読んで値で渡す
 export const TicketCardView = memo(function TicketCardView({
   size,
   shows,
@@ -37,6 +41,10 @@ export const TicketCardView = memo(function TicketCardView({
   label,
   tags,
   assignees,
+  working,
+  open,
+  lit,
+  actions,
 }: {
   size: CardSize
   shows: CardShows
@@ -44,29 +52,27 @@ export const TicketCardView = memo(function TicketCardView({
   label: string // 番号の見せ方（ストーリーがあれば S01#P-0001）
   tags: readonly TagRecord[]
   assignees: readonly WorkroomRecord[]
+  working: ReadonlySet<string> // このチケットをカレントチケットにしているワークルームの id
+  open: boolean // このチケットを上下に分けて見せている
+  lit: boolean // ボードの案内がこのカードを照らしている
+  actions: CardActions
 }) {
-  const opener = useOpenTicket()
-  const anchor = useAnchorRef()
-  const openMenu = useContextMenu(TICKET_CONTEXT)
-  const working = useWorkingOn(ticket)
-  const visit = usePluginState(kit, CARD_VISIT)
-  const lit = visit !== NO_STATE && visit.phase === "visiting" && visit.ticket === ticket.id
-  const show = () => opener.card(ticket.id)
+  const show = () => actions.open(ticket.id)
   const volumeShown = shows.volume && ticket.volume !== "none"
   return (
     // biome-ignore lint/a11y/useSemanticElements: 中に担当の鳥など押せる物を持つので、button にはできない
     <div
-      ref={anchor(ticket.id, { subject: TICKET.id, id: ticket.id })}
+      ref={actions.anchor(ticket.id)}
       className={styles.card}
       data-card={ticket.id}
       data-size={size}
       data-lit={lit}
-      data-open={opener.shown(ticket.id)}
-      aria-pressed={opener.shown(ticket.id)}
+      data-open={open}
+      aria-pressed={open}
       role="button"
       tabIndex={0}
       onClick={show}
-      onContextMenu={e => openMenu(e, { ticket: ticket.id })}
+      onContextMenu={e => actions.menu(e, ticket.id)}
       onKeyDown={e => {
         if (e.target !== e.currentTarget) return
         // Enter はいつもチケットスクリーンを開く。Space は押す（click を起こすので、鳥ツールの間は鳥ツールのレイヤーが受けてスタンドを出す）

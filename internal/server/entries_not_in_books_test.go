@@ -151,7 +151,7 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 	}
 
 	pages, folders, annotated = inputs(step("@matomezu/base:book-create", `{"title":"N"}`, nil))
-	// 最初のプロジェクトのプロジェクト情報のブックのページと、スライドのバインダが持つバインダ背景のページ（どれも渡る）は除いて見る
+	// プロジェクト情報のブックのページと、スライドのバインダが持つバインダ背景のページ（どれも渡る）は除いて見る
 	backgrounds := yardEntriesHeld(hub)
 	for _, f := range hub.folders {
 		if f.background != "" {

@@ -1,4 +1,4 @@
-// チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
+// チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す（完了のレーンにある物だけ）・ロックを外すは利用者だけ
 import { z as zod } from "zod"
 import { idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
@@ -7,6 +7,7 @@ import { CURRENT_WORK, READS_CURRENT_WORK } from "../current-work/work"
 import { kit } from "../kit"
 import { inDoneLane, PROJECT, takesAssignees } from "../project"
 import { projectOf } from "../project/actions"
+import { KEPT_RELEASE_NOTE } from "../release-notes/kept"
 import { createRow, HISTORY_SUBJECT, moveRow } from "../ticket-history/rows"
 import { currentWorkWritesFor, laneForNewAssignees, makeCurrentFor } from "./assignment"
 import { ticketLabel } from "./label"
@@ -142,15 +143,15 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). To add one workroom at the end of the assignees, give assigneeAdd (refused when it is an assignee already), and to take one off, give assigneeRemove (refused when it is not an assignee), each by its id or name, instead of assignees: they do not overwrite a change made at the same time by someone else. Give only one of the three. story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): a workroom of this host by its id or name (not your own), or a workroom of a paired host as { workroom: its name, host: the host's alias, as in send_message }. One that has no AI in it now, or with which your messages are over the rally limit, is not told, and the answer's notice says so; the others are told. To another host, the message carries the ticket's number and name but not its id, and it is carried after the write: when it is not delivered, matomezu tells you. The change is refused, and nothing is written, when the host's alias names no paired host, or the message to another host is longer than it takes (${OTHER_HOST_TEXT_MAX} characters, with the line before what you appended). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
+  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). To add workrooms at the end of the assignees, give assigneesAdd (refused when one of them is an assignee already), and to take some off, give assigneesRemove (refused when one of them is not an assignee), each a list of workrooms by their ids or names, instead of assignees: they do not overwrite a change made at the same time by someone else. Give only one of the three. story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): a workroom of this host by its id or name (not your own), or a workroom of a paired host as { workroom: its name, host: the host's alias, as in send_message }. One that has no AI in it now, or with which your messages are over the rally limit, is not told, and the answer's notice says so; the others are told. To another host, the message carries the ticket's number and name but not its id, and it is carried after the write: when it is not delivered, matomezu tells you. The change is refused, and nothing is written, when the host's alias names no paired host, or the message to another host is longer than it takes (${OTHER_HOST_TEXT_MAX} characters, with the line before what you appended). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (args, actor) => [
     ...(args.story === undefined || args.story === STORY_UNSET_ARG ? [] : [readsStories()]),
     ...(args.assignees?.length ||
-    args.assigneeAdd ||
-    args.assigneeRemove ||
+    args.assigneesAdd?.length ||
+    args.assigneesRemove?.length ||
     args.makeCurrent ||
     args.waitingAssignees ||
     args.notify
@@ -173,8 +174,14 @@ export const TICKET_UPDATE = kit.defineAction({
     tags: zod.array(zod.string().min(1)).optional(),
     story: idRef(zod.string().min(1)).optional(),
     assignees: zod.array(idRef(zod.string().min(1))).optional(),
-    assigneeAdd: idRef(zod.string().min(1)).optional(),
-    assigneeRemove: idRef(zod.string().min(1)).optional(),
+    assigneesAdd: zod
+      .array(idRef(zod.string().min(1)))
+      .min(1)
+      .optional(),
+    assigneesRemove: zod
+      .array(idRef(zod.string().min(1)))
+      .min(1)
+      .optional(),
     makeCurrent: MAKE_CURRENT_ARG,
     waitingAssignees: WAITING_ARG,
     notify: zod
@@ -275,13 +282,30 @@ export const TICKET_REMOVE = kit.defineAction({
   id: "ticket-remove",
   title: "remove ticket",
   aiDescription:
-    "Remove the ticket named by on.record (only the user). Its number is not used again. The workrooms working on it have no current ticket any more.",
+    "Remove the completed ticket named by on.record (only the user), with its ticket history and its worker book. Its number is not used again. When its line of the release notes is written, releaseNoteLine tells whether the line stays in the release notes (keep: the line is kept as a record of its own, made in the same write) or goes with the ticket (remove); it is refused without releaseNoteLine then.",
   target: TICKET.id,
+  writes: [KEPT_RELEASE_NOTE.id],
   userOnly: true,
-  args: zod.strictObject({}),
-  run: now => {
+  args: zod.strictObject({ releaseNoteLine: zod.enum(["keep", "remove"]).optional() }),
+  run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the ticket to remove with on.record" }
-    return { next: REMOVED, result: {} }
+    const project = projectOf(ctx, now.project)
+    if (project === NO_RECORD || !inDoneLane(project, now.lane))
+      return { declined: "complete the ticket before removing it" }
+    if (now.releaseNote?.state !== "written") return { next: REMOVED, result: {} }
+    if (args.releaseNoteLine === undefined)
+      return { declined: "its line of the release notes is written: give releaseNoteLine keep or remove" }
+    if (args.releaseNoteLine === "remove") return { next: REMOVED, result: {} }
+    const id = ctx.newId()
+    const kept = {
+      id,
+      project: now.project,
+      number: now.number,
+      at: now.completedAt ?? now.updatedAt,
+      ...(now.story === undefined ? {} : { story: now.story }),
+      text: now.releaseNote.text,
+    }
+    return { next: REMOVED, others: [{ subject: KEPT_RELEASE_NOTE.id, id, record: kept }], result: {} }
   },
 })
 

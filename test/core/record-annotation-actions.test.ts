@@ -213,6 +213,12 @@ test("同じバルクで伝言を付けてからチケットを消すと、伝�
         () => "n1",
         one.now,
       ),
+      // 消せるのは完了の物だけ
+      bulkActionOf(
+        { action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: ticket }, ids: [] },
+        () => "n3",
+        one.now,
+      ),
       bulkActionOf(
         { action: "@matomezu/taskboard:ticket-remove", args: {}, on: { record: ticket }, ids: [] },
         () => "n2",
