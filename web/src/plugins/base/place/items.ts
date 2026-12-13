@@ -94,9 +94,9 @@ declare module "../../../core/catalog" {
     partRectsOf?(item: D, size: Size): readonly PartRect[]
   }
   interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
-    // 形を並べ直したとき（整列など）のつなぐもの: 前の並びに合わせて手で決めた形（端の固定など）を外す。無ければそのまま。
-    // 並べ直すアクションが unpinPage でかける
-    unpin?(lines: readonly D[]): D[]
+    // 形を並べ直したとき（整列など）のつなぐもの: 前の並びに合わせて手で決めた形を外す。ends が偽なら、形の上の位置で決めた物（端の固定など。形についていく）は残し、
+    // 紙の上の位置で決めた物（手で直した途中の区間など）だけを外す。無ければそのまま。並べ直すアクションが unpinPage でかける
+    unpin?(lines: readonly D[], ends: boolean): D[]
     // 形ごとページの中身を d だけずらしたときのつなぐもの（可変ページで、中身を印刷区画の単位でずらすとき。alignPadding がかける）。
     // 位置を自分で持つ物（手で直した点など）を一緒にずらす。areas はずらす前の形のつながる範囲。無ければそのまま
     shift?(lines: readonly D[], areas: ReadonlyMap<string, PortArea>, d: Point): D[]
@@ -197,12 +197,12 @@ export function followConnectors<P extends ItemPage>(
 }
 
 // 形を並べ直したページ（整列など）: つなぐものに、定義の固定の外し（unpin）を種類ごとにかける（前の並びに合わせて手で決めた形を外す）。
-// 変わらなければそのまま
-export function unpinPage<P extends ItemPage>(catalog: CoreCatalog, page: P): P {
+// ends が偽なら、端の固定など形についていく物は残す。変わらなければそのまま
+export function unpinPage<P extends ItemPage>(catalog: CoreCatalog, page: P, ends = true): P {
   const unpinned = new Map<string, PlacedConnector>()
   for (const [def, list] of byConnector(catalog, page)) {
     if (!def.unpin) continue
-    for (const c of def.unpin(list as ConnectorData[])) unpinned.set(c.id, c as PlacedConnector)
+    for (const c of def.unpin(list as ConnectorData[], ends)) unpinned.set(c.id, c as PlacedConnector)
   }
   if (unpinned.size === 0) return page
   return { ...page, items: pageItemsOf(page).map(i => unpinned.get(i.id) ?? i) }

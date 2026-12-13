@@ -123,7 +123,7 @@ export const DRAWING_MESSAGES = defineMessages({
     en: "Arrange the layout automatically?",
     ja: "レイアウトを自動で整えてもよいですか？",
   },
-  "Keep the fixed ends of lines": { en: "Keep the fixed ends of lines", ja: "線の端の固定を残す" },
+  "Unpin the ends of lines": { en: "Unpin the ends of lines", ja: "線の端の固定を外す" },
   Run: { en: "Run", ja: "実行" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
 })
