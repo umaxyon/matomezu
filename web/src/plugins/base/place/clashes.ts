@@ -103,6 +103,25 @@ function clipBox(p: Point, q: Point, r: Rect): Rect {
   }
 }
 
+// 点の並びの外枠
+function outlineOf(pts: readonly Point[]): Rect {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    x0 = Math.min(x0, p.x)
+    y0 = Math.min(y0, p.y)
+    x1 = Math.max(x1, p.x)
+    y1 = Math.max(y1, p.y)
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+// 四角 a と b が、隔たり gap より離れているか
+const outlinesApart = (a: Rect, b: Rect, gap: number): boolean =>
+  a.x + a.w + gap < b.x || b.x + b.w + gap < a.x || a.y + a.h + gap < b.y || b.y + b.h + gap < a.y
+
 const segments = (pts: readonly Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q])
 
 // 通り道 pts が四角 r を通る所を囲む四角（通らなければ null）
@@ -237,15 +256,18 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
       if (at) found.push(clash("shapes", a.id, partOver(a.parts, at), b.id, partOver(b.parts, at), at))
     }
   })
+  // 線ごとの外枠。ページの線と形を組ごとに比べるので、外枠が離れた組は測らない
+  const outlines = paths.map(l => outlineOf(l.points))
   // 線が形を横切る（両端の形とその先祖は、線がその枠を越えて出るので数えない）。横切らなければ、縁を走るかを見る
-  for (const l of paths) {
+  paths.forEach((l, i) => {
+    const o = outlines[i] as Rect
     for (const b of bodies) {
       if (l.ends.has(b.id)) continue
-      const at = crossing(l.points, b.rect)
+      const at = outlinesApart(o, b.rect, 0) ? null : crossing(l.points, b.rect)
       if (at) found.push(clash("crosses-shape", l.id, undefined, b.id, partCrossed(b.parts, l.points), at))
       else if (runsAlongEdge(l.points, b.rect)) found.push(clash("edge-run", l.id, undefined, b.id, undefined, b.rect))
     }
-  }
+  })
   // 線が両端の形とその先祖の、文字の在る所を通る（線は枠を越えて出るが、見出しなどの字の上は通らない）
   for (const l of paths) {
     for (const b of bodies) {
@@ -258,7 +280,8 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   }
   // 線どうしが同じ所を走る・交わる
   paths.forEach((a, i) => {
-    for (const b of paths.slice(i + 1)) {
+    paths.forEach((b, j) => {
+      if (j <= i || outlinesApart(outlines[i] as Rect, outlines[j] as Rect, SAME_LINE)) return
       const at = runTogether(a.points, b.points)
       if (at) found.push(clash("same-run", a.id, undefined, b.id, undefined, at))
       const cross = crossPointsOf(a.points, b.points)
@@ -266,7 +289,7 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
         found.push(
           clash("crosses-line", a.id, undefined, b.id, undefined, around(cross.map(c => ({ ...c, w: 0, h: 0 })))),
         )
-    }
+    })
   })
   // 線の文字の在る所が、形（両端の形も。両端の先祖は、線ごと中に在るので数えない）・ほかの線・ほかの線の文字の在る所にかぶる
   paths.forEach((l, i) => {
