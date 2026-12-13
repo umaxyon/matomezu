@@ -1,0 +1,44 @@
+[
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/drawing:drawing",
+    "text": "Use for a picture of parts and how they connect (a system's structure, who sends what to whom), with boxes inside boxes.",
+    "ja": "部品とそのつながり（システムの構成、誰が誰に何を送るか）を、箱の中の箱で描く絵に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/flowchart:flowchart",
+    "text": "Use for steps in order with branches and loops (a procedure, a decision flow).",
+    "ja": "分かれと繰り返しのある順の手順（手順、判断の流れ）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/tree:tree",
+    "text": "Use for one hierarchy where each item has one parent (an organization, a breakdown).",
+    "ja": "親が 1 つずつの 1 つの階層（組織、内訳）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/dir:dir",
+    "text": "Use for folders and files.",
+    "ja": "フォルダとファイルに"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/markdown:markdown",
+    "text": "Use for text read from top to bottom (minutes, a procedure written as prose, notes).",
+    "ja": "上から読む文（議事録、文で書いた手順、メモ）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/html:html",
+    "text": "Use for a laid-out document that needs its own look (a status report, a screen mock-up).",
+    "ja": "独自の見た目の要る文書（状況の報告、画面の下書き）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/data:dataset",
+    "text": "Use for numbers or attributes compared across rows (prices of plans, counts by month).",
+    "ja": "行をまたいで比べる数や属性（プランの値段、月ごとの件数）に"
+  }
+]
