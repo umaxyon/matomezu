@@ -112,7 +112,8 @@ test("本文のチケットの番号を押すと「開く／分割で開く」�
   const { a, b } = await twoTickets(page)
   const all = await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")
   const number = (all.find(t => t.id === b) as unknown as { number: number }).number
-  const label = `T-${String(number).padStart(4, "0")}`
+  const [project] = await storedRecords<{ prefix: string }>(page.request, "@matomezu/taskboard:project")
+  const label = `${project!.prefix}${String(number).padStart(4, "0")}`
   await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-update",
     args: { body: `${label} を見る` },
