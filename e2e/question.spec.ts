@@ -62,13 +62,11 @@ test("補足のテキストエリアに画像を貼ると添わり、［添付�
     args: { title: "見た目の相談", questions: [{ title: "見た目の問い", question: "どこが崩れていますか" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder, pages } = (await fullIds(page, asked.result)) as {
+  const { book, pages } = (await fullIds(page, asked.result)) as {
     book: string
     binder: string
     pages: string[]
   }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
   const area = page.getByRole("textbox", { name: "ほかの答え・補足" })
   await expect(area).toBeEditable()
@@ -117,13 +115,11 @@ test("ステージが狭く列が左に寄っても、［答えずに閉じる�
     args: { title: "狭い所の相談", questions: [{ title: "問い", question: "どちらにしますか" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder, pages } = (await fullIds(page, asked.result)) as {
+  const { book, pages } = (await fullIds(page, asked.result)) as {
     book: string
     binder: string
     pages: string[]
   }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0]! }]))
   const close = page.getByRole("button", { name: "答えずに閉じる" })
   const tool = page.getByRole("button", { name: "選択ツール" })

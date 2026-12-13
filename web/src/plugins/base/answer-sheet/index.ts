@@ -4,7 +4,7 @@
 // クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）。答えの形を書いたタイプは AI 書きのタイプ（pages/ai-written.ts）で、
 // 作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る（answering-binder と question-by-ai は permission.ts）
 import { z } from "zod"
-import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext, AnyRecordRead, RecordRead } from "../../../core/def/action"
@@ -17,7 +17,7 @@ import { NO_RECORD, REMOVED } from "../../../core/records"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
-import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { WORKROOM } from "../participant"
 import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
@@ -44,7 +44,7 @@ export {
   FOLLOW_CONSULT_SEEN,
   NOT_CONSULT_ANNOTATION,
 } from "./consult"
-export { ANSWERING_BINDER, CONSULT_MARK, QUESTION_BY_AI } from "./permission"
+export { ANSWERING_BINDER, CONSULT_MARK, QUESTION_BY_AI, SHEET_OPENED_BY_ASKER } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
   ANSWER_RECEIPT,
@@ -138,81 +138,129 @@ const CONSULTING =
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages, except while the user asks you about it (a note or a mark to you on its pages: answer it with answer-sheet-consult-answer, fixing the pages in the same call if needed; marking it read does not end the asking). To change the questions otherwise, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom (an action that makes a question and opens its sheet in the same write, as its description tells, needs none: use this to ask again after withdrawing a sheet): the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages, except while the user asks you about it (a note or a mark to you on its pages: answer it with answer-sheet-consult-answer, fixing the pages in the same call if needed; marking it read does not end the asking). To change the questions otherwise, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
   // 郵便の本文に出す、送り手のワークルームの今の作業の名前を引くのに読む種類も
-  reads: (args, actor, _on, catalog) =>
-    [
-      { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: args.binder }], keysOnly: true },
-      ...readsMailSender(actor),
-      ...workRecordNameReadsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })),
-    ] as readonly RecordRead[],
+  reads: (args, actor, _on, catalog) => answerSheetOpenReads(args.binder, actor, catalog),
   readsBooks: args => [args.book],
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this opens a new answer sheet: leave on out" }
-    const room = workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM)
-      return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
     const book = ctx.books?.[args.book]
     if (!book) return { declined: `there is no book ${idInText(args.book)}` }
-    const pages = questionPages(ctx.catalog, book, args.binder)
-    if (typeof pages === "string") return { declined: pages }
-    const open = indexKeyRowsIn(ctx, ANSWER_SHEET.id).find(
-      s => s.keys.binder === args.binder && s.keys.state === "answering",
-    )
-    if (open)
-      return {
-        declined:
-          open.keys.workroom === room
-            ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled: withdraw it (answer-sheet-withdraw on that record) to ask again`
-            : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
-      }
-    const binder = findBinder(book, args.binder)
-    if (binder === NO_BINDER) return { declined: `there is no binder ${idInText(args.binder)} in the book` }
-    const id = ctx.newId()
-    const next: AnswerSheet = {
-      id,
-      book: args.book,
-      binder: args.binder,
-      pageType: binder.pageType,
-      workroom: room,
-      state: "answering",
-      answers: {},
-      openedAt: ctx.now,
-    }
-    // 同じ書き込みで、クエスチョンの最初のページを指すクエスチョン郵便を足す
-    const first = pages[0]
-    const from = workroomName(ctx, room)
-    if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
-    if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
-    const read = readerIn(ctx)
-    const asker = workroomIn(read, room)
-    const work = asker === NO_RECORD ? undefined : asker.work
-    const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
-    const mail = mailAdded(mailNumbered(ctx), {
-      mail: QUESTION_MAIL.id,
-      from,
-      sentAt: ctx.now,
-      to: { book: args.book, page: first.id },
-      props: {
-        sheet: id,
-        title: binder.title,
-        ...(workName ? { workTitle: workRecordTitleOf(workName) } : {}),
-      } satisfies QuestionMailProps,
-    })
-    if ("declined" in mail) return mail
+    const opened = answerSheetOpened(ctx, book, args.binder)
+    if ("declined" in opened) return opened
+    const { subject: _, ...ticket } = opened.ticket
     return {
-      next,
-      others: [{ subject: MAIL.id, id: mail.next.id, record: mail.next }],
-      result: { sheet: id },
-      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }],
+      next: opened.sheet,
+      others: [opened.mail],
+      result: { sheet: opened.sheet.id },
+      aiEditTickets: [ticket],
     }
   },
 })
+
+// answer-sheet-open が読む物: 同じバインダのシートの索引キー（答えている物があれば断る）と、
+// クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）と、郵便の本文に出す、送り手のワークルームの今の作業の名前を引くのに読む種類
+const answerSheetOpenReads = (binder: string, actor: Actor, catalog: CoreCatalog): readonly RecordRead[] =>
+  [
+    { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: binder }], keysOnly: true },
+    ...readsMailSender(actor),
+    ...workRecordNameReadsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })),
+  ] as readonly RecordRead[]
+
+// 書庫が対象のアクションが、アンサーシートを開くのに読む種類（読む id が読んだ中身で決まるので、種類ごと）
+export const answerSheetOpenReadsSubjects = (catalog: CoreCatalog): readonly string[] => [
+  ANSWER_SHEET.id,
+  ...MAIL_SENDER_SUBJECTS,
+  ...workRecordNameReadsOf(catalog),
+]
+
+// バインダ binderId に答えている途中のシート（id と問うたワークルーム）。種類が対象のアクションは reads の索引キーから、書庫が対象のアクションは readsSubjects で読む
+function answeringSheetOf(ctx: ActionContext, binderId: string): { id: string; workroom: string } | undefined {
+  if (ctx.keys) {
+    const row = indexKeyRowsIn(ctx, ANSWER_SHEET.id).find(
+      s => s.keys.binder === binderId && s.keys.state === "answering",
+    )
+    return row && { id: row.id, workroom: String(row.keys.workroom) }
+  }
+  const found = (ctx.find?.(ANSWER_SHEET.id, [
+    { key: "binder", eq: binderId },
+    { key: "state", eq: "answering" },
+  ]) ?? []) as readonly AnswerSheet[]
+  return found[0]
+}
+
+// 開いたアンサーシート: シート、同じ書き込みで足すクエスチョン郵便（others に入れる形）、開いたと記す AI 編集チケットの変え方
+export interface OpenedSheet {
+  sheet: AnswerSheet
+  mail: { subject: typeof MAIL.id; id: string; record: Mail }
+  ticket: { subject: typeof ANSWER_SHEET.id; book: string; key: string; outcome: "open" }
+}
+
+// ブック book のクエスチョン（バインダ binder）に、行った AI のワークルームのアンサーシートを開いた物（開けなければ断りの文）。
+// answer-sheet-open と、同じ書き込みでクエスチョンを作って開くアクション（question-ask）が使う。base 以外のプラグインのアクションが書けるのは、これで作ったシートと郵便だけ（認可ステップ sheet-opened-by-asker）
+export function answerSheetOpened(
+  ctx: ActionContext,
+  book: Book,
+  binderId: string,
+): OpenedSheet | { declined: string } {
+  const room = workroomOfActor(ctx.actor)
+  if (room === NO_WORKROOM)
+    return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
+  const pages = questionPages(ctx.catalog, book, binderId)
+  if (typeof pages === "string") return { declined: pages }
+  const open = answeringSheetOf(ctx, binderId)
+  if (open)
+    return {
+      declined:
+        open.workroom === room
+          ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled (it may have been opened with the question: then the user has it already): withdraw it (answer-sheet-withdraw on that record) to ask again`
+          : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
+    }
+  const binder = findBinder(book, binderId)
+  if (binder === NO_BINDER) return { declined: `there is no binder ${idInText(binderId)} in the book` }
+  const id = ctx.newId()
+  const sheet: AnswerSheet = {
+    id,
+    book: book.id,
+    binder: binderId,
+    pageType: binder.pageType,
+    workroom: room,
+    state: "answering",
+    answers: {},
+    openedAt: ctx.now,
+  }
+  // 同じ書き込みで、クエスチョンの最初のページを指すクエスチョン郵便を足す
+  const first = pages[0]
+  const from = workroomName(ctx, room)
+  if (!first) return { declined: `the binder ${idInText(binderId)} has no question pages` }
+  if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
+  const read = readerIn(ctx)
+  const asker = workroomIn(read, room)
+  const work = asker === NO_RECORD ? undefined : asker.work
+  const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
+  const mail = mailAdded(mailNumbered(ctx), {
+    mail: QUESTION_MAIL.id,
+    from,
+    sentAt: ctx.now,
+    to: { book: book.id, page: first.id },
+    props: {
+      sheet: id,
+      title: binder.title,
+      ...(workName ? { workTitle: workRecordTitleOf(workName) } : {}),
+    } satisfies QuestionMailProps,
+  })
+  if ("declined" in mail) return mail
+  return {
+    sheet,
+    mail: { subject: MAIL.id, id: mail.next.id, record: mail.next },
+    ticket: { subject: ANSWER_SHEET.id, book: book.id, key: id, outcome: "open" },
+  }
+}
 
 // シート sheet の、ブック book の中のクエスチョンのページ（book がシートのブックでないか、ブックかバインダが無ければ理由）
 function sheetPages(

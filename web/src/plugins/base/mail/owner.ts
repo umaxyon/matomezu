@@ -5,6 +5,7 @@ import type { PermissionCheck, PermissionInput } from "../../../core/def/permiss
 import { splitId } from "../../../core/names"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { sameData } from "../../../core/same"
+import { QUESTION_MAIL } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { BASE_ID } from "../utils/plugin-id"
 import type { Mail } from "./mail"
@@ -17,7 +18,8 @@ function keepsOwnKind(c: PermissionCheck, input: PermissionInput): boolean {
   if (plugin === BASE_ID) return true
   if (c.after === REMOVED) return false
   const after = c.after as Mail
-  const own = (m: Mail) => splitId(m.mail).owner === plugin
+  // アンサーシートを開くアクションが同じ書き込みで足すクエスチョン郵便は、認可ステップ sheet-opened-by-asker が確かめる（送り手と届く順はここでも）
+  const own = (m: Mail) => splitId(m.mail).owner === plugin || (m.mail === QUESTION_MAIL.id && c.before === NO_RECORD)
   if (!own(after)) return false
   if (c.before === NO_RECORD)
     return (

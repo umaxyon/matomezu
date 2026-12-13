@@ -1,6 +1,6 @@
 // 利用者に問う question-ask（AI だけ）: 問うた AI のワーカーブック（引数 owner でワークルーム自身のブックも選べる）に、クエスチョン（クエスチョンのページのバインダ）を 1 回で作る（ワーカーブックが無ければ同じ書き込みで作る）。
 // 問いは 5 つまで。長い説明は、同じワーカーブックのほかのページに書かせ、問いごとに説明のページ（detail）で指す。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
-// 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる。
+// 同じ書き込みで、クエスチョンにアンサーシートを開き、クエスチョン郵便を利用者に届ける（base の answerSheetOpened）。
 // 同じ書き込みで、そのブックの、このワークルームがキャンセルされた・取り下げたクエスチョン（答えているシートの無い物）を消す（サブミットした物は、サブミットで消える）
 import { z } from "zod"
 import {
@@ -18,6 +18,10 @@ import {
 import {
   ANSWER_SHEET,
   type AnswerSheet,
+  answerSheetOpened,
+  answerSheetOpenReadsSubjects,
+  MAIL,
+  type OpenedSheet,
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
@@ -81,22 +85,24 @@ const ASK_ARGS = z.strictObject({
 })
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
-const JOINED_HINT = `Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with ${kit.name("question-ask")} and an answer sheet, not with your AI program's own tool for asking the user.`
+const JOINED_HINT = `Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with ${kit.name("question-ask")} (it opens an answer sheet), not with your AI program's own tool for asking the user.`
 
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). When a question is about something seen (a screen, a layout, a flow, a shape), draw it first and show it with a figure (scrap), keeping the words short; use detail for what a figure cannot show (such as reasons or history). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first (while the user asks you about it by a note or a mark to you on its pages, fix its fields instead if asked and answer with @matomezu/base:answer-sheet-consult-answer): page-update changes a question page's title and fields (question, choices, snippets, callouts, detail, tour), and changing the page a scrap shows changes the figure. It also removes, in the same write, your questions in that book whose sheets were cancelled or withdrawn (unless a sheet on it is being answered): reopen a withdrawn question before you ask another. A submitted question goes from the book when it is submitted (its answer receipt keeps a copy of its pages). Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet, and opens an answer sheet on it in the same write: the user answers there, and gets a mail pointing at the first question page with it (do not send one, and do not open another sheet). When a question is about something seen (a screen, a layout, a flow, a shape), draw it first and show it with a figure (scrap), keeping the words short; use detail for what a figure cannot show (such as reasons or history). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first (and open a new one with @matomezu/base:answer-sheet-open after changing it) (while the user asks you about it by a note or a mark to you on its pages, fix its fields instead if asked and answer with @matomezu/base:answer-sheet-consult-answer): page-update changes a question page's title and fields (question, choices, snippets, callouts, detail, tour), and changing the page a scrap shows changes the figure. It also removes, in the same write, your questions in that book whose sheets were cancelled or withdrawn (unless a sheet on it is being answered): reopen a withdrawn question before you ask another. A submitted question goes from the book when it is submitted (its answer receipt keeps a copy of its pages). Returns book, binder, pages (the question pages' ids, in order) and sheet (the answer sheet's id).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
-  readsSubjects: catalog => [...workerBookReadsOf(catalog), ANSWER_SHEET.id],
+  readsSubjects: catalog => [...new Set([...workerBookReadsOf(catalog), ...answerSheetOpenReadsSubjects(catalog)])],
+  // 同じ書き込みで、作ったクエスチョンにアンサーシートを開き、クエスチョン郵便を足す
+  writes: [ANSWER_SHEET.id, MAIL.id],
   args: ASK_ARGS,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }
     const withBook = args.owner === "workroom" ? withWorkroomBook : withWorkerBook
-    const done = withBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
+    const done = withBook<{ binder: string; pages: string[]; opened: OpenedSheet }>(library, room, ctx, book => {
       const sheets = (ctx.find?.(ANSWER_SHEET.id, [{ key: "book", eq: book.id }]) ?? []) as readonly AnswerSheet[]
       let next = withoutClosedQuestions(book, room, sheets)
       let binder: string | undefined
@@ -137,15 +143,23 @@ export const QUESTION_ASK = kit.defineAction({
           next = putPage(next, { ...found.page, items: [{ id: ctx.newId(), item: SCRAP_BOX, x: 0, y: 0, props }] })
         }
       }
-      return binder === undefined
-        ? {
-            declined:
-              "no binder was made for the questions; this is a fault of the action, not of the request: tell the user",
-          }
-        : { book: next, result: { binder, pages } }
+      if (binder === undefined)
+        return {
+          declined:
+            "no binder was made for the questions; this is a fault of the action, not of the request: tell the user",
+        }
+      const opened = answerSheetOpened(ctx, next, binder)
+      if ("declined" in opened) return opened
+      return { book: next, result: { binder, pages, opened } }
     })
     if ("declined" in done) return done
-    return { next: done.next, result: { book: done.book, ...done.result } }
+    const { binder, pages, opened } = done.result
+    return {
+      next: done.next,
+      result: { book: done.book, binder, pages, sheet: opened.sheet.id },
+      others: [{ subject: ANSWER_SHEET.id, id: opened.sheet.id, record: opened.sheet }, opened.mail],
+      aiEditTickets: [opened.ticket],
+    }
   },
 })
 
