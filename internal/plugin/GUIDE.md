@@ -47,7 +47,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Installing
 
-- `matomezu install-plugin <source>` copies the plugin into matomezu and replaces the copy of the same id. The source is a folder, a zip or a tgz on the machine, an npm package (`@you/hello`, `@you/hello@1.2.0`), or an https URL of a zip or a tgz. A running matomezu takes it at once. Then the user enables it in the settings (see the first section).
+- `matomezu install-plugin <source>` copies the plugin into matomezu and replaces the copy of the same id. The source is a folder, a zip or a tgz on the machine, an npm package (`@you/hello`, `@you/hello@1.2.0`), or an https URL of a zip or a tgz (matomezu keeps it without its query, so a signed URL's key is not shown). A running matomezu takes it at once. Then the user enables it in the settings (see the first section).
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
