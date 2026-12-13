@@ -1,7 +1,7 @@
 // コントロールセンターのプラグインの見た目: コントロールセンターがカレントスクリーンのときの画面と、コンテンツエリアに出す画面（プロジェクト・書庫・郵便箱）と、退室の確認のダイアログ。
 // 画面は横断検索の左サイドパネルを開くので、それが開けるスロットを opens に書く。フッタフレームのワークルームの詳しい所は、選んだ物の種類ごとのスロットとワークルームの枠の列を開く。郵便箱の画面は選んだ郵便の下のボタンのスロットを開き、書庫の画面（LibraryView）が開く右クリックのメニューは contextMenus に書く
 import type { ReactNode } from "react"
-import type { CommandId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
+import type { CommandId, DialogId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
@@ -114,8 +114,15 @@ const MAILBOX_AREA_WIDGET = defineWidget({
 
 // スロット content-areas に置く物の、利用者パネルのボタンの名前（文言の鍵）と絵と、フッタフレームに出すウィジェット（スロット footer-frames に置いた物の id。書かなければフッタフレームを出さず、コンテンツエリアの全部を使う）。
 // command は、その画面に替えるコマンド（書けば、ボタンの吹き出しにそのコマンドに効いているキーを添える）。
+// dialog（引数を取らないダイアログの id）を書けば、ボタンは画面を替えずにそのダイアログを開く（何をどこに出すかをダイアログで選んでから画面を替える物。画面はコマンドや戻るで出る）。
 // 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（左の列とフッタフレームが退く）
-type ContentAreaTile = { title: MessageKey; icon: ReactNode; footer?: WidgetId; command?: CommandId }
+type ContentAreaTile = {
+  title: MessageKey
+  icon: ReactNode
+  footer?: WidgetId
+  command?: CommandId
+  dialog?: DialogId
+}
 
 export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   widgets: [
