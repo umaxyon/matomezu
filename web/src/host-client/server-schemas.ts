@@ -331,7 +331,7 @@ export const DataSchema = z.object({
         version: z.string(),
         title: z.string(),
         description: z.string().optional(),
-        state: z.enum(["absent", "newer", "held", "other"]),
+        state: z.enum(["absent", "newer", "installed", "elsewhere"]),
       }),
     )
     .optional(),

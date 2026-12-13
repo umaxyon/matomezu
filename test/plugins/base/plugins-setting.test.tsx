@@ -476,7 +476,9 @@ test("入れていない同梱プラグインは小見出し「同梱プラグ�
   fireEvent.click(within(ask).getByRole("button", { name: "インストール", hidden: true }))
   await waitFor(() => expect(installed).toEqual([["s1", "@umaxyon/minigames"]]))
   // 入れた物（同じか新しい版・ほかの所から入れた物）は小見出しに並べない
-  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, bundled: [{ ...bundled, state: "held" }] }))
+  act(() =>
+    store.setHostPlugins({ enabled: [], versions: {}, names: {}, bundled: [{ ...bundled, state: "installed" }] }),
+  )
   expect(within(panel).queryByText("同梱プラグイン")).toBeNull()
 })
 
@@ -491,7 +493,7 @@ test("同梱プラグインから入れた物の行には、同梱の版が新�
     unstage: async () => {},
   })
   const frame = { id: "@ex/frame", title: "枠", version: "1.1.0" }
-  const show = (state: "newer" | "held" | "other") =>
+  const show = (state: "newer" | "installed" | "elsewhere") =>
     act(() =>
       store.setHostPlugins({
         enabled: [],
@@ -501,7 +503,7 @@ test("同梱プラグインから入れた物の行には、同梱の版が新�
       }),
     )
   const panel = screen.getByRole("tabpanel", { name: "プラグイン" })
-  for (const state of ["held", "other"] as const) {
+  for (const state of ["installed", "elsewhere"] as const) {
     show(state)
     expect(within(panel).queryByText("新しい版 v1.1.0 が matomezu に入っています")).toBeNull()
   }

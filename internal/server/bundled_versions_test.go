@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -15,8 +17,8 @@ import (
 // bundledRoot は、同梱プラグインを置くフォルダ（リポジトリの bundled-plugins）
 const bundledRoot = "../../bundled-plugins"
 
-// packMarkFile は、同梱プラグインのフォルダの中の、版と、pack が zip に入れる物の元の印（plugin.PackMark）の記録。
-// . で始まるので、pack にも印にも入らない
+// packMarkFile は、同梱プラグインのフォルダの中の、版と、pack でまとめた zip の印（sha256。pack は同じ中身なら同じ zip を書く）の記録。
+// . で始まるので、zip に入らない
 const packMarkFile = ".pack-mark"
 
 // writePackMarks は、印を書き直す（版を上げたあと）
@@ -50,10 +52,16 @@ func TestBundledPluginVersions(t *testing.T) {
 				t.Fatal(err)
 			}
 			version := b.Manifest.Version
-			mark, err := plugin.PackMark(dir, modules)
+			zipped, err := plugin.Pack(dir, filepath.Join(t.TempDir(), "pack.zip"), modules)
 			if err != nil {
 				t.Fatal(err)
 			}
+			body, err := os.ReadFile(zipped)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sum := sha256.Sum256(body)
+			mark := hex.EncodeToString(sum[:])
 			at := filepath.Join(dir, packMarkFile)
 			var kept packMark
 			text, err := os.ReadFile(at)

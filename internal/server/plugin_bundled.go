@@ -54,10 +54,10 @@ func (h *Hub) fetchBundled(id string) (*fetched, error) {
 type BundledState string
 
 const (
-	BundledAbsent BundledState = "absent" // 入っていない（設定画面の同梱プラグインの小見出しに並べる）
-	BundledNewer  BundledState = "newer"  // 同梱プラグインから入れた物より、同梱の版が新しい
-	BundledHeld   BundledState = "held"   // 同梱プラグインから入れた、同梱と同じか新しい版が入っている
-	BundledOther  BundledState = "other"  // 同じ id を、ほかのインストール元から入れてある（新しい版は出さない）
+	BundledAbsent    BundledState = "absent"    // 入っていない（設定画面の同梱プラグインの小見出しに並べる）
+	BundledNewer     BundledState = "newer"     // 同梱プラグインから入れた物より、同梱の版が新しい
+	BundledInstalled BundledState = "installed" // 同梱プラグインから入れた、同梱と同じか新しい版が入っている
+	BundledElsewhere BundledState = "elsewhere" // 同じ id を、ほかのインストール元から入れてある（新しい版は出さない）
 )
 
 // BundledPlugin は、画面に渡す同梱プラグインの 1 つ
@@ -69,15 +69,14 @@ type BundledPlugin struct {
 	State       BundledState `json:"state"`
 }
 
-// BundledPlugins は、同梱プラグインと、入っている物と比べた様子（id の順）
-func (h *Hub) BundledPlugins() []BundledPlugin {
+// BundledPlugins は、同梱プラグインと、入っている物 files（Plugins が返す物）と比べた様子（id の順）
+func (h *Hub) BundledPlugins(files []PluginFiles) []BundledPlugin {
 	h.mu.Lock()
 	list := h.bundled.list
 	h.mu.Unlock()
 	if len(list) == 0 {
 		return nil
 	}
-	files, _ := h.Plugins()
 	out := make([]BundledPlugin, len(list))
 	for i, b := range list {
 		m := b.Manifest
@@ -94,10 +93,10 @@ func (h *Hub) BundledPlugins() []BundledPlugin {
 // bundledState は、入っている物 f と、同梱の版 version を比べた様子
 func bundledState(f PluginFiles, version string) BundledState {
 	if f.Origin == nil || f.Origin.Kind != plugin.OriginBundled {
-		return BundledOther
+		return BundledElsewhere
 	}
 	if plugin.CompareVersion(f.Version, version) == plugin.VersionNewer {
 		return BundledNewer
 	}
-	return BundledHeld
+	return BundledInstalled
 }
