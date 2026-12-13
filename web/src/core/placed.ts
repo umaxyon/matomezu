@@ -107,9 +107,21 @@ export function walkShapes(page: ItemPage): ShapeOnPage[] {
 // アイテムが無いときの値（ページに id のアイテムが無い）
 export const NO_ITEM = "none"
 
-// ページの中のどの深さの形も、id で探す（無ければ NO_ITEM）
-export const findShape = (page: ItemPage, id: string): ShapeOnPage | typeof NO_ITEM =>
-  walkShapes(page).find(s => s.shape.id === id) ?? NO_ITEM
+// ページのアイテムの並びごとの、形の id → 形（線を引く・つなげる先を探すなどで、同じページの形を何度も探すため）
+const shapesById = new WeakMap<readonly PlacedItem[], ReadonlyMap<string, ShapeOnPage>>()
+
+// ページの中のどの深さの形も、id で探す（無ければ NO_ITEM）。同じ id の形が 2 つあれば、描く順で先の物
+export function findShape(page: ItemPage, id: string): ShapeOnPage | typeof NO_ITEM {
+  const items = pageItemsOf(page)
+  let byId = shapesById.get(items)
+  if (!byId) {
+    const made = new Map<string, ShapeOnPage>()
+    for (const s of walkShapes(page)) if (!made.has(s.shape.id)) made.set(s.shape.id, s)
+    byId = made
+    shapesById.set(items, byId)
+  }
+  return byId.get(id) ?? NO_ITEM
+}
 
 // id の形を f の返す形に置き換えたページ（どの深さでも。f が NO_ITEM を返せば子孫ごと除く）。形が無ければ NO_ITEM
 export function replaceShape(
