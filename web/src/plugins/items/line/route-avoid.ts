@@ -1,16 +1,19 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
+import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
 import {
   type Axis,
   blockedByAny,
   type EndsAt,
+  flip,
   LOOP_DEPTH,
   type RouteInput,
   type RouteShape,
   shapePoints,
+  shapeStart,
 } from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（pickCandidate）。
@@ -122,7 +125,7 @@ export function candidatesWith(
         if (fixedEnter && fixedEnter !== enter) continue
         if ((exit === enter) !== (k % 2 === 1)) continue
         const sets = Array.from({ length: k }, (_, i) => ((i % 2 === 0) === (exit === "horizontal") ? xs : ys))
-        for (const via of product(sets)) {
+        for (const via of unblockedVias(a, exit, at, sets, obstacles)) {
           const shape = { exit, enter, via }
           const pts = shapePoints(a, b, shape, at)
           if (
@@ -146,9 +149,30 @@ export function straightJoint(p: Point, q: Point, r: Point): boolean {
   return (p.x === q.x && q.x === r.x) || (p.y === q.y && q.y === r.y)
 }
 
-// 並びの組み合わせを全部（[[1, 2], [3]] なら [1, 3], [2, 3]）
-function product(sets: number[][]): number[][] {
-  return sets.reduce<number[][]>((acc, set) => acc.flatMap(p => set.map(v => [...p, v])), [[]])
+// 途中の区間の位置の組み合わせ（sets の i 番目から via の i 番目を選ぶ。[[1, 2], [3]] なら [1, 3], [2, 3] の順）のうち、
+// 始点の箱 a から exit の向きに出て、選んだ位置までで引ける区間が、ほかの箱 obstacles のどれの中も通らない物。
+// 区間は前の位置から順に決まるので、中を通る区間ができたら、その先の組み合わせは試さない（どれも形にしても中を通るので候補にならない）
+function unblockedVias(a: Rect, exit: Axis, at: EndsAt, sets: number[][], obstacles: readonly Rect[]): number[][] {
+  const out: number[][] = []
+  if (sets.length === 0) return [[]]
+  const via: number[] = []
+  const walk = (i: number, from: Point, axis: Axis) => {
+    if (i === sets.length) {
+      out.push([...via])
+      return
+    }
+    for (const v of sets[i] as number[]) {
+      const start = i === 0 ? shapeStart(a, exit, v, at.exitAt ?? null) : from
+      if (!start) continue
+      const to = axis === "horizontal" ? { x: v, y: start.y } : { x: start.x, y: v }
+      if ((to.x !== start.x || to.y !== start.y) && obstacles.some(o => passes([start, to], o))) continue
+      via.push(v)
+      walk(i + 1, to, flip(axis))
+      via.pop()
+    }
+  }
+  walk(0, { x: 0, y: 0 }, exit)
+  return out
 }
 
 // 最初と最後の区間（箱から出る・入る区間）が margin 以上あるか（矢印が箱の角に詰まらないように）
