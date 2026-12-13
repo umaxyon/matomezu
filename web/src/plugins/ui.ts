@@ -105,6 +105,11 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
+    "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
+    "@matomezu/taskboard:first-project-steps": [
+      "@matomezu/project-glossary:welcome-step",
+      "@matomezu/taskboard:first-project-admin-step",
+    ],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
       "@matomezu/project-glossary:story-map-button",
@@ -267,7 +272,12 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/markdown:pane-split-column",
       "@matomezu/markdown:pane-show-rendered",
     ],
-    "@matomezu/paper:paper-context": ["@matomezu/paper:paper-paste-at", "-", "@matomezu/flowchart:page-align"],
+    "@matomezu/paper:paper-context": [
+      "@matomezu/paper:paper-paste-at",
+      "-",
+      "@matomezu/flowchart:page-align",
+      "@matomezu/drawing:page-align",
+    ],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",
       "@matomezu/dir:folder-sort-asc",

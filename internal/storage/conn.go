@@ -12,15 +12,25 @@ type conn struct {
 	*sql.DB
 	pg     bool
 	writes atomic.Int64 // 書けた回数（PostgreSQL の Changes。SQLite は total_changes で数える）
-	// afterWrite は、書けたあとに呼ぶ物（PostgreSQL のデータベースが、バックアップのあとに書かれた印を残す。無ければ nil）
-	afterWrite func()
+	// mark は、毎日の分のあとに書いていないことの印（常駐が開くデータベースだけ。無ければ nil）
+	mark *backupMark
 }
 
-// wrote は、書けたことを数える
-func (c *conn) wrote() {
-	c.writes.Add(1)
-	if c.afterWrite != nil {
-		c.afterWrite()
+// writing は、書き始める前に呼ぶ
+func (c *conn) writing() error {
+	if c.mark == nil {
+		return nil
+	}
+	return c.mark.writing()
+}
+
+// written は、書き終えたら（書けなくても）呼ぶ。ok は書けたか
+func (c *conn) written(ok bool) {
+	if c.mark != nil {
+		c.mark.written()
+	}
+	if ok {
+		c.writes.Add(1)
 	}
 }
 
@@ -32,10 +42,11 @@ func (c *conn) bind(q string) string {
 }
 
 func (c *conn) Exec(q string, args ...any) (sql.Result, error) {
-	r, err := c.DB.Exec(c.bind(q), args...)
-	if err == nil {
-		c.wrote()
+	if err := c.writing(); err != nil {
+		return nil, err
 	}
+	r, err := c.DB.Exec(c.bind(q), args...)
+	c.written(err == nil)
 	return r, err
 }
 func (c *conn) Query(q string, args ...any) (*sql.Rows, error) { return c.DB.Query(c.bind(q), args...) }
@@ -43,8 +54,12 @@ func (c *conn) QueryRow(q string, args ...any) *sql.Row        { return c.DB.Que
 func (c *conn) Prepare(q string) (*sql.Stmt, error)            { return c.DB.Prepare(c.bind(q)) }
 
 func (c *conn) Begin() (*txn, error) {
+	if err := c.writing(); err != nil {
+		return nil, err
+	}
 	tx, err := c.DB.Begin()
 	if err != nil {
+		c.written(false)
 		return nil, err
 	}
 	return &txn{Tx: tx, pg: c.pg, parent: c}, nil
@@ -55,14 +70,28 @@ type txn struct {
 	*sql.Tx
 	pg     bool
 	parent *conn // 書けた回数を数える先（移し替えの中で包んだ物は nil）
+	ended  bool
 }
 
 func (t *txn) Commit() error {
 	err := t.Tx.Commit()
-	if err == nil && t.parent != nil {
-		t.parent.wrote()
-	}
+	t.end(err == nil)
 	return err
+}
+
+// Rollback は、Commit のあとに呼んでも数えない（defer で呼ぶ）
+func (t *txn) Rollback() error {
+	err := t.Tx.Rollback()
+	t.end(false)
+	return err
+}
+
+func (t *txn) end(ok bool) {
+	if t.ended || t.parent == nil {
+		return
+	}
+	t.ended = true
+	t.parent.written(ok)
 }
 
 func (t *txn) bind(q string) string {

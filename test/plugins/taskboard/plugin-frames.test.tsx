@@ -47,9 +47,11 @@ function renderBoard(added: typeof EX | ReturnType<typeof withoutUi>, boards = 1
     plugins: BUILTIN_UI,
     added: [added as typeof EX],
   })
-  const project = store.actions.perform("@matomezu/taskboard:project-add", {})
+  const project = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
   const more =
-    boards > 1 ? [store.actions.perform("@matomezu/taskboard:project-add", { prefix: "B-", storyPrefix: "C" })] : []
+    boards > 1
+      ? [store.actions.perform("@matomezu/taskboard:project-add", { name: "Q", prefix: "B-", storyPrefix: "C" })]
+      : []
   const ids = [project, ...more].map(r => (r.ok ? (r.result as { project: string }).project : ""))
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>

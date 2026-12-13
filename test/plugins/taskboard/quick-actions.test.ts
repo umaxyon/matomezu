@@ -49,10 +49,10 @@ test("レーンを移すは、今のレーンと完了のレーンを除いて�
 test("担当でなければ担当にする（完了のレーンでは理由を添えて押せない）、担当なら外す", () => {
   const actions = ticketQuickActions(ticket("todo", ["a"]), read)
   expect(actions.workroom("b")).toEqual([
-    expect.objectContaining({ action: UPDATE, args: { assigneeAdd: "b" } }),
+    expect.objectContaining({ action: UPDATE, args: { assigneesAdd: ["b"] } }),
   ] as never)
   expect(actions.workroom("a")).toEqual([
-    expect.objectContaining({ action: UPDATE, args: { assigneeRemove: "a" } }),
+    expect.objectContaining({ action: UPDATE, args: { assigneesRemove: ["a"] } }),
   ] as never)
   expect(ticketQuickActions(ticket("done", []), read).workroom("b")[0]?.refused).toBeDefined()
 })
@@ -60,11 +60,11 @@ test("担当でなければ担当にする（完了のレーンでは理由を�
 test("作業中のレーンで最後の 1 人を外すときは、作業中でも完了でもないレーンか、このままかを選ぶ。2 人いればそのまま外す", () => {
   const [last] = ticketQuickActions(ticket("doing", ["a"]), read).workroom("a")
   expect(last && "choose" in last && last.choose.options.map(o => o.args)).toEqual([
-    { lane: "todo", assigneeRemove: "a" },
-    { lane: "unsorted", assigneeRemove: "a" },
-    { assigneeRemove: "a" },
+    { lane: "todo", assigneesRemove: ["a"] },
+    { lane: "unsorted", assigneesRemove: ["a"] },
+    { assigneesRemove: ["a"] },
   ])
   expect(ticketQuickActions(ticket("doing", ["a", "b"]), read).workroom("a")).toEqual([
-    expect.objectContaining({ args: { assigneeRemove: "a" } }),
+    expect.objectContaining({ args: { assigneesRemove: ["a"] } }),
   ] as never)
 })

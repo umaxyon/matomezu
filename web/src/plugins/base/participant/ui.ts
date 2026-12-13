@@ -7,6 +7,7 @@ import {
   JOIN_REQUEST_DIALOG,
   PARTICIPANT_JOIN_DIALOG,
   PARTICIPANT_WELCOME_DIALOG,
+  PARTICIPANT_WELCOME_EXTRAS,
   PENDING_MESSAGE_DIALOG,
 } from "./dialogs"
 import { ParticipantJoinDialog } from "./JoinDialog"
@@ -35,6 +36,9 @@ export const PARTICIPANT_DIALOG_VIEWS = {
   [PARTICIPANT_WELCOME_DIALOG.id]: ParticipantWelcomeDialog,
   [PENDING_MESSAGE_DIALOG.id]: PendingMessageDialog,
 }
+
+// 参加者のダイアログのビューが描くスロット（ようこそのダイアログのスロット participant-welcome-extras）
+export const PARTICIPANT_DIALOG_SLOTS = { [PARTICIPANT_WELCOME_DIALOG.id]: [PARTICIPANT_WELCOME_EXTRAS] }
 
 export { AdminCrown, CrownIcon } from "./AdminCrown"
 export { BirdFaceView } from "./BirdFaceView"

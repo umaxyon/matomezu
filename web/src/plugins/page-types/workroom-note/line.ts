@@ -25,8 +25,7 @@ export type NoteLine = LineFields &
 export const NOTE_LINE = kit.defineSubject({
   id: "note-line",
   title: "Workroom note line",
-  aiDescription:
-    "A line of a workroom note, an operations note, the administrator's note or a project's administrator's note. Read the lines on the page itself (read_page shows them as drawn) and change them with note-line-add, note-line-update and note-line-remove.",
+  aiDescription: `A line of a workroom note, an operations note, the administrator's note or a project's administrator's note. Read the lines on the page itself (read_page shows them as drawn) and change them with ${kit.name("note-line-add")}, ${kit.name("note-line-update")} and ${kit.name("note-line-remove")}.`,
   record: NoteLineSchema,
   keys: {
     page: { type: "text", of: l => l.page },

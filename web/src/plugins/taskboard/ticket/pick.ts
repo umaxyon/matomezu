@@ -82,31 +82,40 @@ export function pickStory(ctx: Records, project: Project, ref: string, current?:
 export const pickAssignees = (ctx: Records, refs: readonly string[], current: readonly string[]) =>
   pickAll(refs, current, ref => resolve(ref, workroomsOf(ctx), "workroom"), "an assignee is there twice")
 
-// ticket-update の担当の引数（担当の並びの全部 assignees か、1 つ足す assigneeAdd か、1 つ外す assigneeRemove）を、変えたあとの担当 refs の並びにした物（変えなければ undefined）。
-// current は今の担当。足すのは並びの最後へ。外すのは今の担当の 1 つ（今の担当の id でも外せる）
+// ticket-update の担当の引数（担当の並びの全部 assignees か、足す並び assigneesAdd か、外す並び assigneesRemove）を、変えたあとの担当 refs の並びにした物（変えなければ undefined）。
+// current は今の担当。足すのは並びの最後へ、渡した順に。外すのは今の担当（今の担当の id でも外せる）。1 つでも足せない・外せない物があれば全体を断る
 export function assigneeRefs(
   ctx: Records,
   args: {
     assignees?: readonly string[] | undefined
-    assigneeAdd?: string | undefined
-    assigneeRemove?: string | undefined
+    assigneesAdd?: readonly string[] | undefined
+    assigneesRemove?: readonly string[] | undefined
   },
   current: readonly string[],
 ): readonly string[] | undefined | { declined: string } {
-  const given = [args.assignees, args.assigneeAdd, args.assigneeRemove].filter(a => a !== undefined)
-  if (given.length > 1) return { declined: "give only one of assignees, assigneeAdd and assigneeRemove" }
-  if (args.assigneeAdd !== undefined) {
-    const found = resolve(args.assigneeAdd, workroomsOf(ctx), "workroom")
-    if ("declined" in found) return found
-    if (current.includes(found.id)) return { declined: `"${args.assigneeAdd}" is already an assignee of the ticket` }
-    return [...current, found.id]
+  const given = [args.assignees, args.assigneesAdd, args.assigneesRemove].filter(a => a !== undefined)
+  if (given.length > 1) return { declined: "give only one of assignees, assigneesAdd and assigneesRemove" }
+  if (args.assigneesAdd !== undefined) {
+    const added: string[] = []
+    for (const ref of args.assigneesAdd) {
+      const found = resolve(ref, workroomsOf(ctx), "workroom")
+      if ("declined" in found) return found
+      if (current.includes(found.id)) return { declined: `"${ref}" is already an assignee of the ticket` }
+      if (added.includes(found.id)) return { declined: `"${ref}" is in assigneesAdd twice` }
+      added.push(found.id)
+    }
+    return [...current, ...added]
   }
-  if (args.assigneeRemove !== undefined) {
-    const ref = args.assigneeRemove
-    const found = current.includes(ref) ? { id: ref } : resolve(ref, workroomsOf(ctx), "workroom")
-    if ("declined" in found) return found
-    if (!current.includes(found.id)) return { declined: `"${ref}" is not an assignee of the ticket` }
-    return current.filter(w => w !== found.id)
+  if (args.assigneesRemove !== undefined) {
+    const removed: string[] = []
+    for (const ref of args.assigneesRemove) {
+      const found = current.includes(ref) ? { id: ref } : resolve(ref, workroomsOf(ctx), "workroom")
+      if ("declined" in found) return found
+      if (!current.includes(found.id)) return { declined: `"${ref}" is not an assignee of the ticket` }
+      if (removed.includes(found.id)) return { declined: `"${ref}" is in assigneesRemove twice` }
+      removed.push(found.id)
+    }
+    return current.filter(w => !removed.includes(w))
   }
   return args.assignees
 }

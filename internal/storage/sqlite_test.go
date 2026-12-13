@@ -696,23 +696,6 @@ func TestSoftBreakSettingMovesToBase(t *testing.T) {
 	}
 }
 
-// 1 度だけ行うアクションの印は、付けると読め、付け直しても変わらない
-func TestRanOnceMarksStay(t *testing.T) {
-	s := open(t, filepath.Join(t.TempDir(), "data.db"))
-	got, err := s.RanOnce()
-	if err != nil || len(got) != 0 {
-		t.Fatalf("RanOnce = %v %v", got, err)
-	}
-	for range 2 {
-		if err := s.MarkRanOnce("a:x"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got, err = s.RanOnce(); err != nil || len(got) != 1 || !got["a:x"] {
-		t.Fatalf("RanOnce = %v %v", got, err)
-	}
-}
-
 const mailSubject = "@matomezu/base:mail"
 
 // mailMigration は、郵便箱をレコードに移し替える足し方の番号

@@ -29,24 +29,19 @@ func postgresOptions(h *home.Home) storage.PostgresOptions {
 // openStore は、常駐のデータベース db を開く。dirty は、前の毎日の分のあとに書き込みがあったか
 func openStore(h *home.Home, db storage.Database) (store storage.Storage, dirty bool, err error) {
 	if db.IsPostgres() {
-		store, err := db.OpenPostgres(postgresOptions(h))
+		store, err = db.OpenPostgres(postgresOptions(h))
 		if err != nil {
 			return nil, false, fmt.Errorf("open the database %s: %w", db, err)
 		}
-		dirty, err := storage.WrittenSinceBackup(store, h.BackupsDir())
-		if err != nil {
-			store.Close()
-			return nil, false, err
-		}
-		return store, dirty, nil
-	}
-	// 毎日の分を取るかは、開く前のファイルの時刻で見る（開くと整えるので変わる）
-	dirty, err = storage.ChangedSinceBackup(db.SQLite, h.BackupsDir())
-	if err != nil {
+	} else if store, err = storage.OpenSQLiteWith(db.SQLite, storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true}); err != nil {
 		return nil, false, err
 	}
-	store, err = storage.OpenSQLiteWith(db.SQLite, storage.OpenOptions{BackupsDir: h.BackupsDir(), Tidy: true})
-	return store, dirty, err
+	dirty, err = storage.WrittenSinceBackup(store, h.BackupsDir())
+	if err != nil {
+		store.Close()
+		return nil, false, err
+	}
+	return store, dirty, nil
 }
 
 // lostOf は、データベースがつながりを失ったときに閉じる（失うことの無いデータベースは nil）

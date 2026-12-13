@@ -1,10 +1,20 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
-import { type Axis, type EndsAt, LOOP_DEPTH, type RouteInput, type RouteShape, shapePoints } from "./route-shape"
+import {
+  type Axis,
+  blockedByAny,
+  type EndsAt,
+  flip,
+  LOOP_DEPTH,
+  type RouteInput,
+  type RouteShape,
+  segmentBlocked,
+  shapePoints,
+  shapeStart,
+} from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（pickCandidate）。
 // 配置の戦略が使えるよう、候補の列挙（routeCandidates）は、箱の矩形だけで動く純粋な関数にしてある。戦略は、候補の
@@ -24,7 +34,8 @@ export const MAX_BENDS = 4
 
 // ほかの箱を通らない折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側。route は pickCandidate）。
 // 固定の端があれば、その辺と位置から出入りする形だけ
-export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS): Candidate[] {
+// minBends より折れ目の少ない形は挙げない。fewest は candidatesWith と同じ
+export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS, minBends = 1, fewest = false): Candidate[] {
   const f = fixedPlaces(r)
   return candidatesWith(
     r,
@@ -32,8 +43,9 @@ export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS): Candidate[
     f.a ? axisOfSide(f.a.side) : null,
     f.b ? axisOfSide(f.b.side) : null,
     maxBends,
-  ).filter(
-    c => (!f.a || endSide(r.a, c.points, false) === f.a.side) && (!f.b || endSide(r.b, c.points, true) === f.b.side),
+    fewest,
+    minBends,
+    pts => (!f.a || endSide(r.a, pts, false) === f.a.side) && (!f.b || endSide(r.b, pts, true) === f.b.side),
   )
 }
 
@@ -74,6 +86,7 @@ export function scopeObstacles(r: RouteInput): Rect[] {
   return obstacles.filter(o => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0)
 }
 
+// accept を満たさない形は挙げない（fewest で探すのをやめるのも、accept を満たす候補が見つかった折れ目の数で）
 export function candidatesWith(
   r: RouteInput,
   at: EndsAt,
@@ -81,6 +94,8 @@ export function candidatesWith(
   fixedEnter: Axis | null,
   maxBends = MAX_BENDS,
   fewest = false,
+  minBends = 1,
+  accept: (pts: Point[]) => boolean = () => true,
 ): Candidate[] {
   const { a, b, margin, obstacles } = r
   // 途中の区間を置いてみる位置: 両端の箱の間の真ん中、両端の箱の外（LOOP_DEPTH）、行く手にあるほかの箱の脇（margin）
@@ -102,7 +117,7 @@ export function candidatesWith(
     ys = coords("y")
   const out: Candidate[] = []
   const axes: Axis[] = ["horizontal", "vertical"]
-  for (let k = 0; k + 1 <= maxBends; k++) {
+  for (let k = minBends - 1; k + 1 <= maxBends; k++) {
     if (fewest && out.length) break
     for (const exit of axes) {
       if (fixedExit && fixedExit !== exit) continue
@@ -110,7 +125,7 @@ export function candidatesWith(
         if (fixedEnter && fixedEnter !== enter) continue
         if ((exit === enter) !== (k % 2 === 1)) continue
         const sets = Array.from({ length: k }, (_, i) => ((i % 2 === 0) === (exit === "horizontal") ? xs : ys))
-        for (const via of product(sets)) {
+        for (const via of unblockedVias(a, exit, at, sets, obstacles)) {
           const shape = { exit, enter, via }
           const pts = shapePoints(a, b, shape, at)
           if (
@@ -120,7 +135,7 @@ export function candidatesWith(
           ) {
             continue // 折れ目が重なるか、折れずにまっすぐ続く所がある（もっと折れ目の少ない形と同じ）
           }
-          if (!roomy(pts, margin) || obstacles.some(o => passes(pts, o))) continue
+          if (!accept(pts) || !roomy(pts, margin) || blockedByAny(pts, obstacles)) continue
           out.push({ shape, points: pts, bends: k + 1, length: lengthOf(pts), clearance: clearanceOf(pts, obstacles) })
         }
       }
@@ -134,9 +149,30 @@ export function straightJoint(p: Point, q: Point, r: Point): boolean {
   return (p.x === q.x && q.x === r.x) || (p.y === q.y && q.y === r.y)
 }
 
-// 並びの組み合わせを全部（[[1, 2], [3]] なら [1, 3], [2, 3]）
-function product(sets: number[][]): number[][] {
-  return sets.reduce<number[][]>((acc, set) => acc.flatMap(p => set.map(v => [...p, v])), [[]])
+// 途中の区間の位置の組み合わせ（sets の i 番目から via の i 番目を選ぶ。[[1, 2], [3]] なら [1, 3], [2, 3] の順）のうち、
+// 始点の箱 a から exit の向きに出て、選んだ位置までで引ける区間が、ほかの箱 obstacles のどれの中も通らない物。
+// 区間は前の位置から順に決まるので、中を通る区間ができたら、その先の組み合わせは試さない（どれも形にしても中を通るので候補にならない）
+function unblockedVias(a: Rect, exit: Axis, at: EndsAt, sets: number[][], obstacles: readonly Rect[]): number[][] {
+  const out: number[][] = []
+  if (sets.length === 0) return [[]]
+  const via: number[] = []
+  const walk = (i: number, from: Point, axis: Axis) => {
+    if (i === sets.length) {
+      out.push([...via])
+      return
+    }
+    for (const v of sets[i] as number[]) {
+      const start = i === 0 ? shapeStart(a, exit, v, at.exitAt ?? null) : from
+      if (!start) continue
+      const to = axis === "horizontal" ? { x: v, y: start.y } : { x: start.x, y: v }
+      if ((to.x !== start.x || to.y !== start.y) && segmentBlocked(start, to, obstacles)) continue
+      via.push(v)
+      walk(i + 1, to, flip(axis))
+      via.pop()
+    }
+  }
+  walk(0, { x: 0, y: 0 }, exit)
+  return out
 }
 
 // 最初と最後の区間（箱から出る・入る区間）が margin 以上あるか（矢印が箱の角に詰まらないように）

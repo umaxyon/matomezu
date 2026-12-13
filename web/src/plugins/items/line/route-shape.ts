@@ -5,7 +5,7 @@
 //   exit と enter が同じ向きなら via は奇数個、違えば偶数個（0 個が L 字）。出る辺（左か右か）は via の位置から決まる。
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
+import { passes, runsAlongEdge } from "../../base"
 import { centerOf, type Rect } from "./geom"
 
 // 線の向き（横か縦）
@@ -56,6 +56,42 @@ export interface RouteInput {
   memory?: EndMemory | null // 自由な端が前に描いたときの辺と位置（あれば保つ）
 }
 
+// 区間 p→q がほかの箱 obstacles のどれかの中を通るか。同じ箱の並びで、折れ目の数・出る向き・何度も引き直す線ごとに同じ区間を確かめるので、箱の並びごとに答えを覚える
+const segmentKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
+
+export function segmentBlocked(p: Point, q: Point, obstacles: readonly Rect[]): boolean {
+  const kept = segmentKept.get(obstacles) ?? new Map<string, boolean>()
+  segmentKept.set(obstacles, kept)
+  const key = `${p.x},${p.y},${q.x},${q.y}`
+  const hit = kept.get(key)
+  if (hit !== undefined) return hit
+  const out = obstacles.some(o => passes([p, q], o))
+  kept.set(key, out)
+  return out
+}
+
+// 線がほかの箱 obstacles のどれかを避けていないか: 中を通るか、縁に沿って走る（base の runsAlongEdge。AI に見せる重なりの edge-run と同じ判定）。
+// 候補の形ごとにページの全部の箱と比べるので、中を通るかは区間ごとの覚え（segmentBlocked）で測り、縁を走るかは、どの箱の中も通らないと分かってから測る
+// 1 つの線を引くあいだ、同じ箱の並びで同じ形を何度も確かめる（ほかの箱を避ける形が無い線では、いくつもの段が同じ候補を全部試す）ので、答えを箱の並びごとに覚える
+const blockedKept = new WeakMap<readonly Rect[], Map<string, boolean>>()
+
+export function blockedByAny(pts: Point[], obstacles: readonly Rect[]): boolean {
+  const kept = blockedKept.get(obstacles) ?? new Map<string, boolean>()
+  blockedKept.set(obstacles, kept)
+  let key = ""
+  for (const p of pts) key += `${p.x},${p.y};`
+  const hit = kept.get(key)
+  if (hit !== undefined) return hit
+  const out = blockedNow(pts, obstacles)
+  kept.set(key, out)
+  return out
+}
+
+function blockedNow(pts: Point[], obstacles: readonly Rect[]): boolean {
+  for (let i = 1; i < pts.length; i++) if (segmentBlocked(pts[i - 1] as Point, pts[i] as Point, obstacles)) return true
+  return obstacles.some(o => runsAlongEdge(pts, o))
+}
+
 // コの字の外を回る区間を、外側の辺からこれだけ離す（自動のとき）
 export const LOOP_DEPTH = 24
 
@@ -77,24 +113,25 @@ export const clipToward = (r: Rect, v: Point): Point => {
 
 // 形（exit / enter / via）から点の並びを作る。引けない（出る区間が始点の箱の中へ向かう、入る区間が終点の箱の中から来る、
 // 線が両端の箱の中を通る、via の数が向きと合わない）なら null
+// 形の始点: 始点の箱 a の、exit の向きの辺のうち、最初に向かう位置 first の側の点（exitAt があればその位置）。first が箱の幅（高さ）の中なら null
+export function shapeStart(a: Rect, exit: Axis, first: number, exitAt: number | null): Point | null {
+  const as = endCoord(a, exit, exitAt) // 出る辺の上の位置（出る向きが横なら y、縦なら x）
+  if (exit === "horizontal") {
+    if (first >= a.x + a.w) return { x: a.x + a.w, y: as }
+    if (first <= a.x) return { x: a.x, y: as }
+    return null
+  }
+  if (first >= a.y + a.h) return { x: as, y: a.y + a.h }
+  if (first <= a.y) return { x: as, y: a.y }
+  return null
+}
+
 export function shapePoints(a: Rect, b: Rect, s: RouteShape, at: EndsAt = NO_AT): Point[] | null {
   const { exit, enter, via } = s
   if ((exit === enter) !== (via.length % 2 === 1)) return null
-  // 出る辺・入る辺の上の位置（出る向きが横なら y、縦なら x）
-  const as = endCoord(a, exit, at.exitAt),
-    bs = endCoord(b, enter, at.enterAt)
-  // 出る辺: 最初に向かう位置が、始点の箱のどちら側にあるか
-  const first = via.length ? (via[0] as number) : bs
-  let c: Point
-  if (exit === "horizontal") {
-    if (first >= a.x + a.w) c = { x: a.x + a.w, y: as }
-    else if (first <= a.x) c = { x: a.x, y: as }
-    else return null
-  } else {
-    if (first >= a.y + a.h) c = { x: as, y: a.y + a.h }
-    else if (first <= a.y) c = { x: as, y: a.y }
-    else return null
-  }
+  const bs = endCoord(b, enter, at.enterAt) // 入る辺の上の位置
+  let c = shapeStart(a, exit, via.length ? (via[0] as number) : bs, at.exitAt)
+  if (!c) return null
   const pts: Point[] = [c]
   let axis = exit // 次に引く区間の向き
   for (const v of via) {

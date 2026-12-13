@@ -9,8 +9,7 @@ export const PROJECT_INFO_FOLDER = kit.defineSystemFolder({
   id: "project-info",
   title: "Project info",
   holdsNothing: true,
-  aiDescription:
-    "The project info folder: a book for each project, with its release notes (see release-note-write). Its books cannot be moved, renamed or removed.",
+  aiDescription: `The project info folder: a book for each project, with its release notes (see ${kit.name("release-note-write")}). Its books cannot be moved, renamed or removed.`,
 })
 
 // 中のブックのリリースノートのページの行は、そのプロジェクトのチケットから答える（notes.ts）

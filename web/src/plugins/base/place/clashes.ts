@@ -1,7 +1,8 @@
-// 描いた物どうしのかぶり（純粋な関数）: 形どうしの重なり・線が形を横切る所・線どうしが同じ所を走る所・文字の在る所（線のキャプションの札など）がほかの物にかぶる所。
+// 描いた物どうしのかぶり（純粋な関数）: 形どうしの重なり・線が形を横切る所・線が形の縁に沿って走る所・線が両端の形（とその先祖）の文字の在る所を通る所・
+// 線どうしが同じ所を走る所・線どうしが交わる所・文字の在る所（線のキャプションの札など）がほかの物にかぶる所。
 // AI に見せる重なり（ai-look/overlaps.ts）と、並べ方の点数（tangle.ts）が同じ判定を使う。
 // 形は描いた四角、形の中の文字の在る所は形の定義の partRectsOf、つなぐものの通り道と文字の在る所は定義の drawnPathsOf で見る（どれも base が拡張ポイントに書き足した物）。
-// 横切りは、つなぐものの道筋の計算が形を避けるのと同じ判定（passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
+// 横切り・縁を走る・交わるは、つなぐものの道筋の計算が形を避けるのと同じ判定（passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
@@ -10,11 +11,19 @@ import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
 import type { ShownLines } from "../text/word-break"
 import type { PartRect } from "./items"
-import { endOwners, segmentPasses } from "./passes"
+import { crossPointsOf, endOwners, runsAlongEdge, segmentPasses } from "./passes"
 import { allRectsOf, NO_SHAPE_DEF, type PortArea, portAreasOf, shapeDefOf } from "./placed"
 
-// かぶりの種類: 形どうし・線が形を横切る・線どうしが同じ所を走る・文字の在る所がほかの物にかぶる
-type ClashKind = "shapes" | "crosses-shape" | "same-run" | "text-over"
+// かぶりの種類: 形どうし・線が形を横切る・線が形の縁を走る・線が両端の形の文字の在る所を通る・線どうしが同じ所を走る・線どうしが交わる・
+// 文字の在る所がほかの物にかぶる
+export type ClashKind =
+  | "shapes"
+  | "crosses-shape"
+  | "edge-run"
+  | "over-end-text"
+  | "same-run"
+  | "crosses-line"
+  | "text-over"
 
 // かぶり 1 つ: 物の id とその中の所（検索単位の名前。物そのものなら無い）が、ほかの物 over とその中の所 overPart にかぶる。
 // at はかぶった所を囲む四角（紙の座標）
@@ -94,6 +103,25 @@ function clipBox(p: Point, q: Point, r: Rect): Rect {
   }
 }
 
+// 点の並びの外枠
+function outlineOf(pts: readonly Point[]): Rect {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (const p of pts) {
+    x0 = Math.min(x0, p.x)
+    y0 = Math.min(y0, p.y)
+    x1 = Math.max(x1, p.x)
+    y1 = Math.max(y1, p.y)
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+// 四角 a と b が、隔たり gap より離れているか
+const outlinesApart = (a: Rect, b: Rect, gap: number): boolean =>
+  a.x + a.w + gap < b.x || b.x + b.w + gap < a.x || a.y + a.h + gap < b.y || b.y + b.h + gap < a.y
+
 const segments = (pts: readonly Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q])
 
 // 通り道 pts が四角 r を通る所を囲む四角（通らなければ null）
@@ -126,6 +154,12 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
   const runs = segments(a).flatMap(sa => sb.flatMap(s => sameRun(sa, s) ?? []))
   return runs.length > 0 ? around(runs) : null
 }
+
+// 2 本の通り道のもつれ: 交わる所の数と、同じ所を走るか（1 か 0）。並べ方の点数（tangle.ts）と、線が交わりを減らす直し（line の spread.ts）が同じ数え方を使う
+export const pathTangle = (a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } => ({
+  crossings: crossPointsOf(a, b).length,
+  sameRuns: runTogether(a, b) === null ? 0 : 1,
+})
 
 // 物の中の、四角 at にかぶる文字の在る所の名前（無ければ undefined: 物そのもの）
 const partOver = (parts: readonly PartRect[], at: Rect): string | undefined =>
@@ -211,7 +245,7 @@ export function drawnOf(catalog: CoreCatalog, page: ItemPage): Drawn {
 // ページ page の、かぶり（clashesIn）
 export const clashesOf = (catalog: CoreCatalog, page: ItemPage): Clash[] => clashesIn(drawnOf(catalog, page))
 
-// 描いた物の、かぶり（形どうし → 線が形を横切る → 線どうし → 線の文字の在る所がほかの物にかぶる、の順に。それぞれ置いた順）
+// 描いた物の、かぶり（形どうし → 線が形を横切るか縁を走る → 線が両端の形の文字の在る所を通る → 線どうし → 線の文字の在る所がほかの物にかぶる、の順に。それぞれ置いた順）
 export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   const found: Clash[] = []
   // 形どうし（中に持つ形と、その中の形は数えない）
@@ -222,20 +256,40 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
       if (at) found.push(clash("shapes", a.id, partOver(a.parts, at), b.id, partOver(b.parts, at), at))
     }
   })
-  // 線が形を横切る（両端の形とその先祖は、線がその枠を越えて出るので数えない）
-  for (const l of paths) {
+  // 線ごとの外枠。ページの線と形を組ごとに比べるので、外枠が離れた組は測らない
+  const outlines = paths.map(l => outlineOf(l.points))
+  // 線が形を横切る（両端の形とその先祖は、線がその枠を越えて出るので数えない）。横切らなければ、縁を走るかを見る
+  paths.forEach((l, i) => {
+    const o = outlines[i] as Rect
     for (const b of bodies) {
       if (l.ends.has(b.id)) continue
-      const at = crossing(l.points, b.rect)
+      const at = outlinesApart(o, b.rect, 0) ? null : crossing(l.points, b.rect)
       if (at) found.push(clash("crosses-shape", l.id, undefined, b.id, partCrossed(b.parts, l.points), at))
+      else if (runsAlongEdge(l.points, b.rect)) found.push(clash("edge-run", l.id, undefined, b.id, undefined, b.rect))
+    }
+  })
+  // 線が両端の形とその先祖の、文字の在る所を通る（線は枠を越えて出るが、見出しなどの字の上は通らない）
+  for (const l of paths) {
+    for (const b of bodies) {
+      if (!l.ends.has(b.id)) continue
+      for (const p of b.parts) {
+        const at = crossing(l.points, p.rect)
+        if (at) found.push(clash("over-end-text", l.id, undefined, b.id, p.part, at))
+      }
     }
   }
-  // 線どうしが同じ所を走る
+  // 線どうしが同じ所を走る・交わる
   paths.forEach((a, i) => {
-    for (const b of paths.slice(i + 1)) {
+    paths.forEach((b, j) => {
+      if (j <= i || outlinesApart(outlines[i] as Rect, outlines[j] as Rect, SAME_LINE)) return
       const at = runTogether(a.points, b.points)
       if (at) found.push(clash("same-run", a.id, undefined, b.id, undefined, at))
-    }
+      const cross = crossPointsOf(a.points, b.points)
+      if (cross.length > 0)
+        found.push(
+          clash("crosses-line", a.id, undefined, b.id, undefined, around(cross.map(c => ({ ...c, w: 0, h: 0 })))),
+        )
+    })
   })
   // 線の文字の在る所が、形（両端の形も。両端の先祖は、線ごと中に在るので数えない）・ほかの線・ほかの線の文字の在る所にかぶる
   paths.forEach((l, i) => {
@@ -258,4 +312,14 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
     }
   })
   return found
+}
+
+// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）
+export function pathTextSizes(catalog: CoreCatalog, page: ItemPage): Map<string, { w: number; h: number }> {
+  return new Map(
+    drawnOf(catalog, page).paths.map(p => [
+      p.id,
+      { w: Math.max(0, ...p.parts.map(q => q.rect.w)), h: Math.max(0, ...p.parts.map(q => q.rect.h)) },
+    ]),
+  )
 }

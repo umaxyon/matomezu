@@ -7,6 +7,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { slideIsBackground } from "../core/def/page-type"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
+import { contentSchema } from "../core/placed"
 import { settingSchema } from "../core/settings"
 import {
   examplePage,
@@ -98,6 +99,9 @@ function aiTables(of: Assembled) {
       size: i.kind === "shape" ? i.size : null,
       capabilities: i.capabilities, // できる事（connectable・resizable・nests と、プラグインが足した物。意味は MCP 公開ツール actions の説明）
       props: aiSchema(i.props, catalog),
+      // 中身のフィールドの形（read_book のデータの、props のほかのフィールド。リストの行など）。中身を持つ形だけ。
+      // 中の物の id は書かなくてよい（item-place が振る）
+      ...(i.kind === "shape" && i.content ? { content: idsLeftOut(aiSchema(contentSchema(i), catalog)) } : {}),
     })),
     // 利用者の設定の項目（settings-set で変え、read_settings で読む）
     settings: [...catalog.userSettings.values()]
@@ -179,4 +183,15 @@ function listSentence(def: SubjectDef): string {
       ? ` With unlisted only, it lists ${by(unlistedList)}.`
       : ""
   return ` The list goes ${by(list)}.${unlisted}`
+}
+
+// JSON Schema の値 v のうち、id のフィールドを持つ物の形の、要るフィールド（required）から id を除いた物
+function idsLeftOut<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(idsLeftOut) as T
+  if (typeof v !== "object" || v === null) return v
+  const o = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, idsLeftOut(x)]))
+  const props = o.properties as Record<string, unknown> | undefined
+  if (props && typeof props === "object" && "id" in props && Array.isArray(o.required))
+    o.required = (o.required as unknown[]).filter(r => r !== "id")
+  return o as T
 }

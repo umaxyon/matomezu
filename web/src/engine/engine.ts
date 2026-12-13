@@ -286,10 +286,6 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuCheckAnnotations?: (pairs: string) => string }).matomezuCheckAnnotations = pairs =>
   checkAnnotationLines(assembled, pairs)
 
-// 常駐が初めて起動したときに 1 度だけ行うアクション（ActionDef の runsOnceAtStart）の id の並び
-;(globalThis as { matomezuRunOnceActions?: () => string }).matomezuRunOnceActions = () =>
-  JSON.stringify([...assembled.catalog.core.actions.values()].filter(a => a.runsOnceAtStart).map(a => a.id))
-
 // システムフォルダの定義の id → AI に見せる名前（英語の文言）と中に映すバックヤードの行の id。read_folder でシステムフォルダの名前と中身に使う
 ;(globalThis as { matomezuSystemFolders?: () => string }).matomezuSystemFolders = () => systemFoldersOf(assembled)
 

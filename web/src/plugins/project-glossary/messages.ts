@@ -8,6 +8,28 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
     en: "The terms of each project and the words it does not use",
     ja: "プロジェクトごとの用語と、使わない言葉",
   },
+  "Step: Glossary": { en: "Glossary", ja: "用語集" },
+  "Use the project glossary?": { en: "Use the project glossary?", ja: "プロジェクト用語集を使いますか？" },
+  "For a large development, gather the words to agree on.": {
+    en: "For a large development, we recommend gathering the words you use to agree on what you mean.",
+    ja: "大きな開発なら、認識合わせに使う言葉をまとめておくのがおすすめです。",
+  },
+  "With it, the AIs propose the terms they will need as they work.": {
+    en: "With it, the AIs propose the terms they will need as they work.",
+    ja: "使うと、AI が作業しながら、要りそうな用語を毎回提案してきます。",
+  },
+  "You can switch it later in the project settings.": {
+    en: "You can switch it later in the project settings.",
+    ja: "あとでプロジェクトの設定で切り替えられます。",
+  },
+  "Using the project glossary.": { en: "Using the project glossary.", ja: "プロジェクト用語集を使います。" },
+  "Not using the project glossary.": { en: "Not using the project glossary.", ja: "プロジェクト用語集を使いません。" },
+  "Could not turn the project glossary on": {
+    en: "Could not turn the project glossary on",
+    ja: "プロジェクト用語集を使えるようにできませんでした",
+  },
+  Use: { en: "Use", ja: "使う" },
+  "Don't use": { en: "Don't use", ja: "使わない" },
   "Use the project glossary": { en: "Use the project glossary", ja: "プロジェクト用語集を使う" },
   "Turn the project glossary off?": {
     en: "Turn the project glossary off?",

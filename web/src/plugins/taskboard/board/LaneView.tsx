@@ -1,26 +1,29 @@
 // タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、ほかのプラグインの枠（スロット lane-frames）と、並べ方のとおりに並べたチケットカード。
 // 最大化すると、このレーンだけでタスクボードの幅いっぱいに広がり、ほかのレーンは畳まれる。最大化・元に戻すで動いている間はチケットカードを隠し、動き終わってから、折り返す並びにして出す
 // （動いている間に折り返すと、高さが変わるたびにチケットカードが別の列へ移り直して、ちらつくため）
-import { useEffect, useRef, useState } from "react"
-import { Slot, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { NO_STATE } from "../../../plugin-api"
+import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
 import { useAnchorRef } from "../../base/ui"
+import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
 import { LANE_SETTLE_MS } from "../motion"
 import { PROJECT, type Project, UNSORTED } from "../project"
 import type { Story } from "../story"
-import type { Ticket } from "../ticket"
+import { TICKET, type Ticket } from "../ticket"
 import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
-import { LANE_SORTS } from "."
+import { useOpenTicket } from "../ticket-screen/useOpenTicket"
+import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
 import { SortTray } from "./SortTray"
 import { cardSizeOf, type LaneInfo, type WorkroomRecord } from "./shown"
 import { LANE_FRAMES } from "./slots"
 import { DEFAULT_SORT, type SortRules, sortActive, sortTickets } from "./sort"
-import { TicketCardView } from "./TicketCardView"
+import { type CardActions, TicketCardView } from "./TicketCardView"
 
 // レーンの入れ替えのドラッグ: レーンの枠に rowProps と markClass、タイトル帯に gripProps（useGripDrag の物）
 export interface LaneDrag {
@@ -75,6 +78,24 @@ export function LaneView({
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
+  const ticketOpener = useOpenTicket()
+  const openMenu = useContextMenu(TICKET_CONTEXT)
+  const workingOf = useWorkingOf(project)
+  const visit = usePluginState(kit, CARD_VISIT)
+  const litTicket = visit !== NO_STATE && visit.phase === "visiting" ? visit.ticket : null
+  // カードに渡す操作は、呼ぶときに今の opener と openMenu を読む（カードが、描き直しのたびに新しい関数を受けて描き直さないため）
+  const latest = useRef({ opener: ticketOpener, openMenu })
+  useLayoutEffect(() => {
+    latest.current = { opener: ticketOpener, openMenu }
+  })
+  const actions = useMemo<CardActions>(
+    () => ({
+      open: ticket => latest.current.opener.card(ticket),
+      menu: (e, ticket) => latest.current.openMenu(e, { ticket }),
+      anchor: ticket => anchor(ticket, { subject: TICKET.id, id: ticket }),
+    }),
+    [anchor],
+  )
   return (
     <div
       className={`${styles.lane} ${drag?.markClass ?? ""}`}
@@ -138,6 +159,10 @@ export function LaneView({
             label={ticketLabelWithStory(ticket, project, stories)}
             tags={tagsOf(project, ticket)}
             assignees={assigneesOf(ticket, workrooms)}
+            working={workingOf(ticket)}
+            open={ticketOpener.shown(ticket.id)}
+            lit={ticket.id === litTicket}
+            actions={actions}
           />
         ))}
       </div>

@@ -186,10 +186,15 @@ function withoutLostPart<L extends LineLike>(l: L, rects: ReadonlyMap<string, Po
   return { ...l, props }
 }
 
-// 形を並べ直したあとの線: 端の固定（exitAt・enterAt）と手で直した途中の区間（via）を外し、並べ直した位置での一番よい形で描かせる。
-// 外すものの無い線はそのまま返す
-export function unpinLines<L extends LineLike>(lines: readonly L[]): L[] {
+// 形を並べ直したあとの線: 端の固定（exitAt・enterAt・exitOn・enterOn）と手で直した途中の区間（via）を外し、並べ直した位置での一番よい形で描かせる。
+// ends が偽なら、端の固定（形の縁の上の位置なので形についていく）は残し、途中の区間（紙の上の位置）だけを外す。外すものの無い線はそのまま返す
+export function unpinLines<L extends LineLike>(lines: readonly L[], ends = true): L[] {
   return lines.map(l => {
+    if (!ends) {
+      if (l.props.via === undefined) return l
+      const { via, ...props } = l.props
+      return { ...l, props }
+    }
     const { exitAt, enterAt, exitOn, enterOn, via, ...props } = l.props
     return exitAt === undefined &&
       enterAt === undefined &&

@@ -5,11 +5,18 @@ import { isAI, workroomOfActor } from "../../../core/actor"
 import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PageChange, PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
+import { splitId } from "../../../core/names"
+import { parsedRecord } from "../../../core/record-source"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import type { BinderEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { ENTRY_REMOVE } from "../library/entry-remove"
+import type { Mail } from "../mail/mail"
+import { MAIL } from "../mail/subject"
 import { MARK_REMOVE } from "../mark"
 import { PAGE_REMOVE } from "../pages/page-remove"
+import { BASE_ID } from "../utils/plugin-id"
+import { QUESTION_MAIL, questionMailOf } from "./question-mail"
 import { ANSWER_SHEET, consultStage, NO_CONSULT } from "./sheet"
 
 // バインダ binder のページの id の並び
@@ -176,4 +183,52 @@ export const CONSULT_MARK = kit.definePermission({
     "the user asked you about the question on this page with a note or a mark you have not answered: answer it with answer-sheet-consult-answer first, then you can remove the mark",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: deniesUnansweredMark,
+})
+
+// 確かめ: base 以外のプラグインのアクションが書けるアンサーシートとクエスチョン郵便は、入口の関数 answerSheetOpened で開いた物だけ（index.ts）。
+// シートは、行った AI のワークルームの、答えのまだ無い新しいシートを足すだけ（変えない・消さない。同じバインダに答えている途中のシートが 2 つにならない）。
+// クエスチョン郵便は、同じ書き込みで足したそのシートを指す物を足すだけ（送り手・番号・届く順は、郵便の種類の持ち主の確かめ mail-kind-owner と同じに確かめる）
+function keepsOpenedSheet(c: PermissionCheck, input: PermissionInput): boolean {
+  if (c.kind !== "record" || splitId(c.action.id).owner === BASE_ID) return true
+  if (c.subject === ANSWER_SHEET.id) {
+    if (c.before !== NO_RECORD || c.after === REMOVED || !isAI(c.actor)) return false
+    const sheet = ANSWER_SHEET.record.safeParse(c.after).data
+    if (!sheet) return false
+    const answering = input.readAfter.find(ANSWER_SHEET.id, [
+      { key: "binder", eq: sheet.binder },
+      { key: "state", eq: "answering" },
+    ])
+    return (
+      sheet.workroom === workroomOfActor(c.actor) &&
+      sheet.state === "answering" &&
+      Object.keys(sheet.answers).length === 0 &&
+      sheet.consults === undefined &&
+      sheet.settledAt === undefined &&
+      answering.length === 1
+    )
+  }
+  if (c.subject !== MAIL.id || c.before !== NO_RECORD || c.after === REMOVED) return true
+  const mail = c.after as Mail
+  if (mail.mail !== QUESTION_MAIL.id) return true
+  const sheetId = questionMailOf(mail.props)?.sheet
+  if (sheetId === undefined || parsedRecord(ANSWER_SHEET, input.read.record(ANSWER_SHEET.id, sheetId)) !== NO_RECORD)
+    return false
+  const sheet = parsedRecord(ANSWER_SHEET, input.readAfter.record(ANSWER_SHEET.id, sheetId))
+  return (
+    sheet !== NO_RECORD &&
+    sheet.workroom === workroomOfActor(c.actor) &&
+    mail.to !== undefined &&
+    "book" in mail.to &&
+    mail.to.book === sheet.book
+  )
+}
+
+export const SHEET_OPENED_BY_ASKER = kit.definePermission({
+  id: "sheet-opened-by-asker",
+  title: "A plugin opens only the answer sheets of its AI",
+  aiDescription:
+    "an action of a plugin other than base only opens a new answer sheet for the workroom of the AI that does it, with no answers yet, on a question that has no other sheet being answered, and adds only the question mail of a sheet it opens in the same write; it changes and removes no answer sheet",
+  readsSubjects: () => [ANSWER_SHEET.id],
+  denies: () => false,
+  keeps: keepsOpenedSheet,
 })

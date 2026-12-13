@@ -30,7 +30,7 @@ function withProject() {
     args: unknown,
     on?: { record: string },
   ) => { ok: boolean }
-  perform("@matomezu/taskboard:project-add", {})
+  perform("@matomezu/taskboard:project-add", { name: "P" })
   const project = () => Object.values(store.state.getState().records[PROJECT.id] ?? {})[0] as Project
   return { perform, project }
 }
