@@ -108,8 +108,8 @@ func copyFile(from, to string) error {
 }
 
 // PlaceProject は、開発者プロジェクト src を root の下の id のフォルダに写す（入れてあれば入れ替える）。写すのは . で始まる作業用のフォルダ（立つときに読まない）に写してから入れ替える。
-// putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す
-func PlaceProject(root, src, id string) (putBack, done func(), err error) {
+// 写した物には、インストール元 origin の記録を足す。putBack は、入れ替えたあとに取りやめるとき、前の物に戻す（無ければ消す）。done は、取りやめないときに前の物を消す
+func PlaceProject(root, src, id string, origin Origin) (putBack, done func(), err error) {
 	dir, err := InstallDir(root, id)
 	if err != nil {
 		return nil, nil, err
@@ -122,7 +122,10 @@ func PlaceProject(root, src, id string) (putBack, done func(), err error) {
 		return nil, nil, err
 	}
 	copied := filepath.Join(tmp, "new")
-	if err := CopyProject(src, copied); err != nil {
+	if err := CopyProject(src, copied); err == nil {
+		err = writeOrigin(copied, origin)
+	}
+	if err != nil {
 		os.RemoveAll(tmp)
 		return nil, nil, err
 	}
@@ -157,7 +160,7 @@ var ErrOtherID = errors.New("the plugin names another id")
 // InstallProject は、開発者プロジェクト src を変換して確かめ（ビルトインプラグインを依存先に書いた物は断る。builtin はビルトインプラグインか）、
 // root の下の id のフォルダに写して入れ替え、写した物を変換し直して返す。want が空でなければ、名乗る id が want でない物を ErrOtherID で断る。
 // 写したあとにだめなら前の物に戻す。putBack は、返したあとに取りやめるとき前の物に戻す。done は、取りやめないときに前の物を消す
-func InstallProject(root, src, want string, modules Modules, builtin func(id string) bool) (b *Bundle, putBack, done func(), err error) {
+func InstallProject(root, src, want string, origin Origin, modules Modules, builtin func(id string) bool) (b *Bundle, putBack, done func(), err error) {
 	first, err := Build(src, modules)
 	if err != nil {
 		return nil, nil, nil, err
@@ -169,7 +172,7 @@ func InstallProject(root, src, want string, modules Modules, builtin func(id str
 	if want != "" && id != want {
 		return nil, nil, nil, fmt.Errorf("%w: it names %q, not %q", ErrOtherID, id, want)
 	}
-	putBack, done, err = PlaceProject(root, src, id)
+	putBack, done, err = PlaceProject(root, src, id, origin)
 	if err != nil {
 		return nil, nil, nil, err
 	}

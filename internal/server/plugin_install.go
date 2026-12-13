@@ -36,21 +36,38 @@ func (h *Hub) installRoot() (string, error) {
 	return h.pluginsDir, nil
 }
 
-// InstallPlugin は、開発者プロジェクトのフォルダ src を変換して確かめ、保管庫フォルダの plugins/<id> に写して足す（入れてあれば入れ替える）。
-// 無効に戻して足す（利用者が設定で有効にする）。足せなければ、前に入れた物に戻す。返すのはプラグインの id
-func (h *Hub) InstallPlugin(src string) (string, error) {
-	return h.installPlugin(src, "")
+// errOlder は、入っている物より古い版を、そうと言わずに入れようとした
+var errOlder = errors.New("it is older than the installed version")
+
+// InstallPlugin は、インストール元 src から取ってきて変換して確かめ、保管庫フォルダの plugins/<id> に写して足す（入れてあれば入れ替える。コマンドの install-plugin）。
+// 無効に戻して足す（利用者が設定で有効にする）。入っている物より古い版は、downgrade でなければ断る。足せなければ、前に入れた物に戻す。返すのはプラグインの id
+func (h *Hub) InstallPlugin(src plugin.Source, downgrade bool) (string, error) {
+	s, err := h.StageSource(src)
+	if err != nil {
+		return "", err
+	}
+	defer h.Unstage(s.Staged)
+	if s.Change == plugin.VersionOlder && !downgrade {
+		return "", fmt.Errorf("%w (%s is installed, this is %s): to install it anyway, add --downgrade", errOlder, s.Installed, s.Version)
+	}
+	return s.ID, h.installStaged(s.Staged, s.ID, false)
 }
 
-// installPlugin は InstallPlugin。want が空でなければ、src の名乗る id が want でないときに断る（画面で確かめた物だけを入れる）
-func (h *Hub) installPlugin(src, want string) (string, error) {
+// installPlugin は、開発者プロジェクトのフォルダ src を、インストール元 origin の記録と一緒に入れる。
+// want が空でなければ、src の名乗る id が want でないときに断る（確かめた物だけを入れる）。
+// keepOn（確かめに有効のまま入れ替わると見せた）なら、今も keepsOn のときだけ有効のまま入れ替える
+func (h *Hub) installPlugin(src, want string, origin plugin.Origin, keepOn bool) (string, error) {
 	h.installMu.Lock()
 	defer h.installMu.Unlock()
 	root, err := h.installRoot()
 	if err != nil {
 		return "", err
 	}
-	b, putBack, done, err := plugin.InstallProject(root, src, want, h.engine.Modules(), h.engine.Builtin)
+	var prior *plugin.Origin // 入れ替える前の物のインストール元
+	if dir, err := plugin.InstallDir(root, want); want != "" && err == nil {
+		prior, _ = plugin.ReadOrigin(dir)
+	}
+	b, putBack, done, err := plugin.InstallProject(root, src, want, origin, h.engine.Modules(), h.engine.Builtin)
 	if errors.Is(err, plugin.ErrOtherID) {
 		return "", fmt.Errorf("%w: %v", errStagedChanged, err)
 	}
@@ -60,11 +77,23 @@ func (h *Hub) installPlugin(src, want string) (string, error) {
 	defer done()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if err := h.addPlugin(b); err != nil {
+	add := h.addPlugin
+	if keepOn && h.keepsOn(b.Manifest.ID, origin, prior) {
+		add = h.replacePluginOn
+	}
+	if err := add(b); err != nil {
 		putBack()
 		return "", err
 	}
 	return b.Manifest.ID, nil
+}
+
+// keepsOn は、追加プラグイン id を、インストール元 origin の物に有効のまま入れ替えるか: 動いていて、入れ替える前の物 prior と同じ所から来た（h.mu を持って呼ぶ）
+func (h *Hub) keepsOn(id string, origin plugin.Origin, prior *plugin.Origin) bool {
+	if prior == nil || !prior.Same(origin) || slices.Contains(h.disabled, id) {
+		return false
+	}
+	return slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id })
 }
 
 // DisableFromScreen は、窓が組み込めなかった追加プラグイン id を無効に戻して組み直す
