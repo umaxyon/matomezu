@@ -19,7 +19,7 @@ import {
 import { axisOfSide, endSide, fixedPlaces, fixedPoint, placeOf, vertexOf } from "./route-ends"
 import {
   type Axis,
-  blockedBy,
+  blockedByAny,
   clipToward,
   type EndMemory,
   type EndPlace,
@@ -217,12 +217,29 @@ function memoryOf(r: RouteInput, pts: Point[]): EndMemory {
   }
 }
 
+// fewestRoute の答えの覚え（入力の JSON → 形）。答えは入力だけで決まり、返した形を誰も書き換えないので、同じ入力には同じ物を返す。
+// 線を描くたびに（AI のアクションのあとの重なりの知らせなど、描く側の覚えを持たない所でも）全部の線の候補を探し直すと、
+// ほかの箱を回り込む線の候補探しが毎回かかるため。古い物から捨てる
+const FEWEST_KEPT = 2000
+const fewestKept = new Map<string, Route>()
+
 // 折れ目の一番少ない形: 一番よい形（route）より折れ目の少ない候補があれば、その候補（斜めに並ぶ形どうしを Z 字でなく L 字で結ぶ）。
 // 折れ線でない・手で直した区間がある・重なっている箱どうしなら、一番よい形のまま
 export function fewestRoute(r: RouteInput): Route {
+  const key = JSON.stringify(r)
+  const kept = fewestKept.get(key)
+  if (kept) return kept
+  const made = fewestRouteOf(r)
+  fewestKept.set(key, made)
+  if (fewestKept.size > FEWEST_KEPT) fewestKept.delete(fewestKept.keys().next().value as string)
+  return made
+}
+
+function fewestRouteOf(r: RouteInput): Route {
   const base = route(r)
   if (!r.elbow || r.via || base.arrangement === "overlap") return base
-  const best = pickCandidate(routeCandidates(r))
+  // 採るのは折れ目が一番よい形より少ない候補だけなので、それより折れ目の多い候補は探さない
+  const best = pickCandidate(routeCandidates(r, Math.min(MAX_BENDS, base.bends - 1), 1, true))
   if (!best || best.bends >= base.bends) return base
   const out = drawn(r, base.arrangement, best.shape, best.points)
   out.fix = base.fix
@@ -314,11 +331,11 @@ function fit(
   const ok = (pts: Point[]) =>
     (!sa.side || endSide(a, pts, false) === sa.side) && (!sb.side || endSide(b, pts, true) === sb.side)
   const base = autoRoute({ ...r, obstacles }, arrangement, sa, sb)
-  if (ok(base.points) && base.bends <= maxBends && !obstacles.some(o => blockedBy(base.points, o))) return base
+  if (ok(base.points) && base.bends <= maxBends && !blockedByAny(base.points, obstacles)) return base
   const at = { exitAt: sa.at, enterAt: sb.at }
   const ax = sa.side ? axisOfSide(sa.side) : null,
     bx = sb.side ? axisOfSide(sb.side) : null
-  const best = pickCandidate(candidatesWith({ ...r, obstacles }, at, ax, bx, maxBends).filter(c => ok(c.points)))
+  const best = pickCandidate(candidatesWith({ ...r, obstacles }, at, ax, bx, maxBends, true, 1, ok))
   return best ? drawn(r, arrangement, best.shape, best.points) : null
 }
 
@@ -359,7 +376,7 @@ function autoRoute(r: RouteInput, arrangement: Arrangement, sa: EndSpec, sb: End
   let at: EndsAt = { exitAt: sa.at, enterAt: sb.at }
   // 自動の形がほかの箱を通るなら、通らない形を折れ目の少ない方から探す。見つからなければ自動の形のまま
   const avoided = (pts: Point[]): Route | null => {
-    if (!r.obstacles.some(o => blockedBy(pts, o))) return null
+    if (!blockedByAny(pts, r.obstacles)) return null
     const best = pickCandidate(candidatesWith(r, at, exit, enter, MAX_BENDS, true))
     return best ? drawn(r, arrangement, best.shape, best.points) : null
   }
@@ -530,7 +547,7 @@ function bendAt(
   if (hi < lo) return mid
   const clear = (m: number) => {
     const pts = points(m)
-    return !!pts && !obstacles.some(o => blockedBy(pts, o))
+    return !!pts && !blockedByAny(pts, obstacles)
   }
   for (let d = 0; mid - d >= lo || mid + d <= hi; d += BEND_STEP) {
     if (mid + d <= hi && clear(mid + d)) return mid + d
