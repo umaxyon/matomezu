@@ -141,12 +141,11 @@ export const LANE_CELL = 16
 export const AREA_CELL = 22
 
 // 初級: 一番上のボードの、最初の作業中のレーンの先頭に置くカード
-type ProjectLanes = { id: string; lanes: readonly { id: string; working?: true }[] }
 function MinesCardView({ project, lane, top }: { project: string; lane: string; top: boolean }) {
   const game = useMinesOn("card")
-  const projects = useRecords("@matomezu/taskboard:project", { where: [] }) as unknown as readonly ProjectLanes[]
-  const first = projects.find(p => p.id === project)?.lanes.find(l => l.working)
-  if (!game || !top || first?.id !== lane) return null
+  const projects = useRecords("@matomezu/taskboard:project", { where: [] })
+  const first = projects.find(p => p.id === project)?.lanes.find(l => l.kind === "lane" && l.working === true)
+  if (!game || !top || first?.kind !== "lane" || first.id !== lane) return null
   return (
     <div className={styles.card}>
       <HeadView game={game} />
