@@ -31,6 +31,7 @@ export interface LaneDrag {
 
 export function LaneView({
   project,
+  top,
   lane,
   tickets,
   workrooms,
@@ -41,6 +42,7 @@ export function LaneView({
   drag,
 }: {
   project: Project
+  top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）
@@ -122,7 +124,7 @@ export function LaneView({
         ) : null}
       </div>
       <div className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
-        <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id }} />
+        <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,
           rules,

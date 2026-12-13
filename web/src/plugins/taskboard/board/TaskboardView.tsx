@@ -112,6 +112,7 @@ export function TaskboardView() {
                   ) : (
                     <BoardLanes
                       project={project}
+                      top={project.id === shownIds[0]}
                       {...laneViewOf(project, board, tickets, filter)}
                       workrooms={workrooms}
                       stories={projectStories}
