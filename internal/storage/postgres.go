@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -244,8 +243,7 @@ func OpenPostgres(url string, o PostgresOptions) (Storage, error) {
 		search.Close()
 		return failLocked(err)
 	}
-	s.pg.unmarked.Store(true)
-	c.afterWrite = s.markWritten
+	c.mark = newBackupMark(pgMark{db: db})
 	go s.watchLock()
 	return s, nil
 }
@@ -255,12 +253,10 @@ type pgParts struct {
 	searchStore Storage   // 探す文字の索引を置く手元の SQLite
 	lockDB      *sql.DB   // ロックを持つつなぎの元
 	lock        *sql.Conn // アドバイザリーロックを持つつなぎ
-	// unmarked は、バックアップの時点（と開いた時）のあとに、書かれた印（matomezu_meta の written_at）をまだ残していないこと
-	unmarked  atomic.Bool
-	lost      chan struct{}
-	loseOnce  sync.Once
-	done      chan struct{}
-	closeOnce sync.Once
+	lost        chan struct{}
+	loseOnce    sync.Once
+	done        chan struct{}
+	closeOnce   sync.Once
 }
 
 // watchLock は、ロックを持つつなぎを見張り、切れたら（ロックも失う）lost を閉じる
@@ -723,39 +719,4 @@ func pgType(t string) (string, error) {
 		return "BYTEA", nil
 	}
 	return "", fmt.Errorf("type %q has no PostgreSQL type", t)
-}
-
-// markWritten は、バックアップの時点のあとの最初の書き込みで、書かれた時刻を matomezu_meta の written_at に残す
-// （常駐が立つときに、前の毎日の分のあとに書かれたかを見る。SQLite はファイルの時刻で見る）
-func (s *sqlStorage) markWritten() {
-	if !s.pg.unmarked.CompareAndSwap(true, false) {
-		return
-	}
-	at := time.Now().UTC().Format(time.RFC3339Nano)
-	if _, err := s.db.DB.Exec(`INSERT INTO `+metaTable+` (key, value) VALUES ('written_at', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, at); err != nil {
-		s.pg.unmarked.Store(true)
-	}
-}
-
-// WrittenSinceBackup は、PostgreSQL のデータベース store が、dir の最後の毎日の分（今すぐ取った物も）より後に書かれたか（ChangedSinceBackup の PostgreSQL の物）
-func WrittenSinceBackup(store Storage, dir string) (bool, error) {
-	last, err := lastDailyBackup(dir)
-	if err != nil || last.IsZero() {
-		return true, err
-	}
-	s, ok := store.(*sqlStorage)
-	if !ok || s.pg == nil {
-		return true, nil
-	}
-	var v string
-	if err := s.db.QueryRow(`SELECT value FROM ` + metaTable + ` WHERE key = 'written_at'`).Scan(&v); errors.Is(err, sql.ErrNoRows) {
-		return false, nil // 表を作ってから書いていない
-	} else if err != nil {
-		return true, err
-	}
-	at, err := time.Parse(time.RFC3339Nano, v)
-	if err != nil {
-		return true, nil
-	}
-	return at.After(last.Add(time.Second)), nil
 }
