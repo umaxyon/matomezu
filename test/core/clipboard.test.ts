@@ -85,7 +85,7 @@ test("文字は、イベントの中なら text/plain をそのまま読み、�
   expect(NO_CLIPBOARD.readText()).toBe(NO_CLIP_EVENT)
 })
 
-test("写した時と今で、両方の機能台帳に在る定義の版が違えば OTHER_VERSION。片方にしか無い定義・版の無い古い写しは比べない", () => {
+test("写した時と今で、両方の機能台帳に在る定義の版が違えば OTHER_VERSION。片方にしか無い定義・定義の版を持たない写しは比べない", () => {
   const t = carried()
   on(t, "h", "@a/p", { "@a/p:box": 1, "@a/p:gone": 1 }).write("clip", { n: 1 }, "")
   expect(on(t, "h", "@a/p", { "@a/p:box": 2 }).read("clip")).toBe(OTHER_VERSION)
