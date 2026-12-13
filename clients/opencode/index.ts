@@ -5,31 +5,63 @@
 //   AI に足す文を、その会話の文脈の項目（instructions の entry）に入れ、題名があれば会話の題名にする
 // - 起こす知らせで始まったターン（synthetic の入力。prompt のフックは走らない）: 最初のモデルの呼び出しの context のフックで、--woken を付けて同じことをする
 // - モデル（context のフック）: 会話のモデルが変わったら matomezu opencode hook model で知らせる
+// - 参加を伝える文: ターンごとの文とは別の文脈の項目に持ち続ける（ターンごとの項目は足す文が無いターンに消すので、opencode が「無視せよ」と会話に足す）。
+//   会話のコンパクト（compaction のフックで印を付ける）のあとの最初のモデルの呼び出しで、matomezu opencode hook compacted で取り直して置き換える
 // - 利用者に見せる文（hook prompt の答えの message）: プラグインの RPC の知らせで、その会話を開いている TUI に渡す（TUI のプラグイン tui.ts がトーストで出す）
+// - 置き換えた会話（RPC のメソッド left・arrived）: TUI のプラグインが、/new と /clear で離れた会話と、そのあと開いた会話を渡す。
+//   新しい会話の最初のターンで、置き換えた前の会話を hook prompt に添える（replaced.ts）
+// - 出ていない会話（RPC のメソッド shown）: TUI のプラグインが出している会話を間をおいて渡す。どの TUI にも出ていない会話の集まりを、
+//   matomezu opencode hook offscreen で matomezu に送る（offscreen.ts。ターンの始まりとモデルの呼び出しも、会話が動いた印にする）
 // - MCP: matomezu の MCP を、フォルダごとに "matomezu" の名で足す（開くフォルダが matomezu のリポジトリなら、開発の常駐を選ぶ）
 // 親を持つ会話（サブエージェントの会話）では、ターンの始まりとモデルを行わない（Claude Code はサブエージェントのターンでフックを呼ばない）
-// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない
+// どの matomezu を呼ぶかは findMatomezu が決める。見つからなければ何もしない。PATH に入口はあるが本体が分からなければ、ターンの始まりにその訳を AI に伝えるだけ（tellMissing）
 import { Rpc } from "@opencode/plugin/rpc"
 import { Schema } from "effect"
 import {
+  compactedTurn,
   findMatomezu,
   ignore,
   type McpServer,
   mcpServer,
+  onCompaction,
   quietly,
+  replaced,
   type Say,
   type SessionApi,
+  seen,
   sendModel,
+  startOffscreen,
   startWatch,
   talked,
+  tellMissing,
   wokenTurn,
 } from "./matomezu"
-import { MESSAGE_EVENT, type MessageData, RPC_ID } from "./names"
+import {
+  ARRIVED_METHOD,
+  type ArrivedData,
+  LEFT_METHOD,
+  type LeftData,
+  MESSAGE_EVENT,
+  type MessageData,
+  RPC_ID,
+  SHOWN_METHOD,
+  type ShownData,
+} from "./names"
+import { onActive, onShown } from "./offscreen"
+import { onArrived, onLeft } from "./replaced"
 
-// 利用者に見せる文を TUI に届ける RPC（メソッドは無く、知らせだけ）
+// TUI とのやり取りの RPC: 利用者に見せる文を TUI に届ける知らせと、TUI が離れた会話・出している会話を受けるメソッド
+const done = Schema.Struct({})
 const notices = Rpc.define({
   id: RPC_ID,
-  methods: {},
+  methods: {
+    [LEFT_METHOD]: { input: Schema.Struct({ tui: Schema.String, from: Schema.String }), output: done },
+    [ARRIVED_METHOD]: {
+      input: Schema.Struct({ tui: Schema.String, sessionID: Schema.String, from: Schema.String }),
+      output: done,
+    },
+    [SHOWN_METHOD]: { input: Schema.Struct({ sessionID: Schema.String }), output: done },
+  },
   events: { [MESSAGE_EVENT]: { schema: Schema.Struct({ sessionID: Schema.String, message: Schema.String }) } },
 })
 
@@ -40,7 +72,11 @@ type Context = {
   rpc: {
     register(
       definition: typeof notices,
-      handlers: Record<string, never>,
+      handlers: {
+        [LEFT_METHOD]: (input: LeftData) => Promise<object>
+        [ARRIVED_METHOD]: (input: ArrivedData) => Promise<object>
+        [SHOWN_METHOD]: (input: ShownData) => Promise<object>
+      },
     ): Promise<{ dispose(): Promise<unknown>; events: { emit(name: string, data: MessageData): Promise<unknown> } }>
   }
 }
@@ -50,18 +86,45 @@ export default {
   async setup(ctx: Context) {
     const m = await findMatomezu(ctx.location?.directory ?? process.cwd())
     if (m === undefined) return ignore
+    if ("missing" in m) {
+      await ctx.session.hook("prompt", e => quietly(() => tellMissing(ctx.session, m, e)))
+      return ignore
+    }
     await quietly(() => ctx.mcp.transform(draft => draft.set("matomezu", mcpServer(m))))
-    const rpc = await ctx.rpc.register(notices, {}).catch(() => undefined)
+    const rpc = await ctx.rpc
+      .register(notices, {
+        [LEFT_METHOD]: async input => {
+          onLeft(replaced(), input)
+          return {}
+        },
+        [ARRIVED_METHOD]: async input => {
+          onArrived(replaced(), input)
+          return {}
+        },
+        [SHOWN_METHOD]: async input => {
+          onShown(seen(), input.sessionID)
+          return {}
+        },
+      })
+      .catch(() => undefined)
     const say: Say = async (sessionID, message) => rpc?.events.emit(MESSAGE_EVENT, { sessionID, message })
     const stopWatch = startWatch(m)
-    await ctx.session.hook("prompt", e => quietly(() => talked(ctx.session, m, say, e)))
+    const stopOffscreen = startOffscreen(m)
+    await ctx.session.hook("prompt", e => {
+      onActive(seen(), e.sessionID)
+      return quietly(() => talked(ctx.session, m, say, e))
+    })
     await ctx.session.hook("context", async e => {
+      onActive(seen(), e.sessionID)
       // モデルを呼ぶたびに走るので、モデルの知らせは待たせない
       void quietly(() => sendModel(ctx.session, m, e))
+      await quietly(() => compactedTurn(ctx.session, m, e))
       await quietly(() => wokenTurn(ctx.session, m, say, e))
     })
+    await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
       stopWatch()
+      stopOffscreen()
       void quietly(() => rpc?.dispose())
     }
   },

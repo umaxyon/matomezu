@@ -3,7 +3,9 @@
 // initialize・initialized のあと、thread/loaded/list でその app-server が会話を持つかを確かめ、turn/start の toolOutput で本文を渡す。
 // 入力を待っている会話はそれで動き出し、生成中の会話には同じターンに足される。
 // 接続や会話の読み込みは少し待つ。確認できなければ Absent と答え、matomezu が次の呼び出しの返事で渡す。
-// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
+// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）。
+// 同じソケットで、フックの承認の様子を読み（ThreadHooks・Request。join の答えに、フックが止まっている事を添えるため）、
+// 承認を書く（Request。matomezu update と plugin install が、開いている会話にも承認を読み直させるため）
 package deliver
 
 import (
@@ -58,6 +60,41 @@ func Deliver(ctx context.Context, socket, thread, text, version string) (agentio
 	}
 	_ = rpc.conn.Close(websocket.StatusNormalClosure, "")
 	return agentio.Delivered, nil
+}
+
+// ThreadHooks は、ソケット socket の app-server が持つ会話 thread から見た、フックの一覧（hooks/list の答え。承認の様子は、その会話が持っている物）
+func ThreadHooks(ctx context.Context, socket, thread, version string) (json.RawMessage, error) {
+	if thread == "" {
+		return nil, errors.New("no session id of the conversation")
+	}
+	rpc, err := waitForThread(ctx, socket, thread, version)
+	if err != nil {
+		return nil, err
+	}
+	defer rpc.conn.Close(websocket.StatusNormalClosure, "")
+	return rpc.call(ctx, "hooks/list", map[string]any{"threadId": thread})
+}
+
+// Request は、ソケット socket の app-server に、名乗ってから頼み method を 1 つ送り、答えの result を返す（会話は要らない）
+func Request(ctx context.Context, socket, version, method string, params any) (json.RawMessage, error) {
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}}
+	defer client.CloseIdleConnections()
+	conn, _, err := websocket.Dial(ctx, "ws://localhost/", &websocket.DialOptions{HTTPClient: client})
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "")
+	conn.SetReadLimit(-1)
+	rpc := &session{conn: conn}
+	if _, err := rpc.call(ctx, "initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": version}}); err != nil {
+		return nil, err
+	}
+	if err := rpc.write(ctx, map[string]any{"method": "initialized"}); err != nil {
+		return nil, err
+	}
+	return rpc.call(ctx, method, params)
 }
 
 // waitForThread は、接続を確かめている間だけ試し直す。turn/start の答えを失うとターンが始まったか分からないため、その要求はここで試し直さない

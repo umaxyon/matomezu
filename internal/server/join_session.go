@@ -134,7 +134,29 @@ func (h *Hub) rebindByHost(records []participantRecord, sessionID string, p aiPr
 // セッション sessionID に移す（Claude Desktop の /clear のように、AI のプログラムごと替わるとき）。
 // join でセッション id を運んだ参加者と、今も届く起こす知らせの通り道がある参加者（前の会話がまだ動いている）は移さない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p aiProgram, thread string) bool {
-	if sessionID == "" || thread == "" {
+	if thread == "" {
+		return false
+	}
+	return h.carryToUnbound(records, sessionID, p, func(id string, n participantNote) bool {
+		return n.ChatThread == thread && n.SessionID != "" && n.BoundBy != boundByJoin && h.wakeReachLocked(id) != engine.WakeReaches
+	})
+}
+
+// rebindReplaced は、まだ誰にも結ばれていないセッション sessionID に、AI の側の部品がそれに置き換えられたと名指した前の会話 replaces に結ばれた参加（要求）中の参加者を移す
+// （opencode の /new と /clear: 1 つのプロセスがいくつもの会話を持つので、プロセス id では前の会話が分からない）。
+// join でセッション id を運んだ参加者も移す: 推し量らず、前の会話を名指されているから。移したか（置き場所には書かない。h.mu を持って呼ぶ）
+func (h *Hub) rebindReplaced(records []participantRecord, sessionID string, p aiProgram, replaces string) bool {
+	if replaces == "" || replaces == sessionID {
+		return false
+	}
+	return h.carryToUnbound(records, sessionID, p, func(_ string, n participantNote) bool {
+		return n.SessionID == replaces
+	})
+}
+
+// carryToUnbound は、セッション sessionID がまだ誰にも結ばれていなければ、moves が選ぶ参加（要求）中の参加者をそのセッションへ移す。移したか（h.mu を持って呼ぶ）
+func (h *Hub) carryToUnbound(records []participantRecord, sessionID string, p aiProgram, moves func(id string, n participantNote) bool) bool {
+	if sessionID == "" {
 		return false
 	}
 	for _, s := range records {
@@ -144,8 +166,7 @@ func (h *Hub) rebindByThread(records []participantRecord, sessionID string, p ai
 	}
 	changed := false
 	for _, s := range records {
-		n := h.participantNotes[s.ID]
-		if s.sitting() && n.ChatThread == thread && n.SessionID != "" && n.BoundBy != boundByJoin && h.wakeReachLocked(s.ID) != engine.WakeReaches {
+		if s.sitting() && moves(s.ID, h.participantNotes[s.ID]) {
 			h.carrySession(s.ID, sessionID, p)
 			changed = true
 		}
@@ -218,9 +239,9 @@ func (h *Hub) followHosts(records []participantRecord, sessionID string, p aiPro
 }
 
 // CarrySession は、ターンの始まりに、会話のセッション sessionID（AI のプログラム p、チャットスレッドの id thread）へ参加者を移す: 同じプロセスの参加者（rebindByHost）と、
-// 誰にも結ばれていなければ、同じチャットスレッドの参加者（rebindByThread）。結ばれた参加者の送り先エッジも host に移す（followHosts）。
+// 誰にも結ばれていなければ、同じチャットスレッドの参加者（rebindByThread）か、AI の側の部品が置き換えられたと名指した前の会話 replaces の参加者（rebindReplaced）。結ばれた参加者の送り先エッジも host に移す（followHosts）。
 // 利用者トリガートークの数え直し（UserTalkedIn）より前に呼ぶ（移した参加者のラリーも数え直す）
-func (h *Hub) CarrySession(sessionID string, p aiProgram, thread string) error {
+func (h *Hub) CarrySession(sessionID string, p aiProgram, thread, replaces string) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -232,6 +253,7 @@ func (h *Hub) CarrySession(sessionID string, p aiProgram, thread string) error {
 	defer h.mu.Unlock()
 	changed := h.rebindByHost(records, sessionID, p)
 	changed = h.rebindByThread(records, sessionID, p, thread) || changed
+	changed = h.rebindReplaced(records, sessionID, p, replaces) || changed
 	changed = h.followHosts(records, sessionID, p) || changed
 	if !changed {
 		return nil
@@ -298,6 +320,23 @@ func (h *Hub) settleNotes() error {
 		}
 	}
 	return h.putParticipantNotes()
+}
+
+// CallParticipant は、会話 session が運んだ呼び出しの参加者の id: 参加の id id が、ほかの会話に結ばれていなければそれ（参加の要求の前で、まだどの会話にも結ばれていなくてもそれ）。
+// ほかの会話に結ばれていれば（その会話から参加者が移った。rebindReplaced）、session に結ばれた参加者（sessionParticipantHeld）。プロセス id では引かない（1 つのプロセスがいくつもの会話を持つ）
+func (h *Hub) CallParticipant(id, session string) string {
+	records, err := h.records()
+	if err != nil {
+		return id
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if id != "" {
+		if bound := h.participantNotes[id].SessionID; bound == "" || bound == session {
+			return id
+		}
+	}
+	return h.sessionParticipantHeld(records, session)
 }
 
 // SessionParticipant は、セッション id session が結ばれた参加者の id（無ければ、AI のプログラムのプロセス id host の参加者。hostParticipantHeld）。受け入れ済みで準備中でない参加者が、ちょうど 1 人のときだけ返す（ほかは空。

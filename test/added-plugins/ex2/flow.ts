@@ -1,5 +1,5 @@
-// ex2 のページのタイプ「フロー」: 自分の形（判断のひし形）と設定の項目（流れの向き）と自分のアクションを持ち、
-// ビルトインのプレゼンテーション（紙）・箱・線・線の設定を id で選ぶ
+// Page type "flow" of ex2: it has its own shape (decision diamond), setting (flow direction) and action, and
+// selects the built-in presentation (paper), box, line and line settings by id
 
 import { type ShapeAddArgs, type ShapeEditArgs, z } from "matomezu"
 import { kit } from "./kit"
@@ -13,7 +13,7 @@ export const DIAMOND_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
 
 const DIAMOND_SIZE = { w: 96, h: 64 }
 
-// 判断のひし形: キャプションと答え（はい・いいえ・まだ）を持つ。大きさは置いたときの w・h（無ければ定義の大きさ）
+// Decision diamond: has a caption and an answer (yes, no, not yet). Its size is the w and h given when placed (or the definition size if none)
 export const DIAMOND = kit.defineShape({
   id: "diamond",
   kind: "shape",
@@ -29,10 +29,10 @@ export const DIAMOND = kit.defineShape({
   tokens: [{ id: "diamond-fill", fallback: "fill" }],
 })
 
-// 判断に答える: ページの判断のひし形の答えを変える。ほかのアイテムなら断る
+// Answer a decision: change the answer of a decision diamond on the page. Refused for any other item
 export const ANSWER = kit.defineAction({
   id: "diamond-answer",
-  attach: { items: [kit.name("diamond")] }, // 判断のひし形を置けるタイプで使える
+  attach: { items: [kit.name("diamond")] }, // usable on page types that can hold the decision diamond
   title: "answerDecision",
   aiDescription:
     "Answer a decision (an item ex2/diamond) on a page: answer is yes or no. Refused when the item is not a decision on the page.",
@@ -49,7 +49,7 @@ export const ANSWER = kit.defineAction({
 
 export const FLOW_DIRECTIONS = ["down", "right"] as const
 
-// 流れの向き（ブックに持たせる）
+// Flow direction (kept in the book)
 export const FLOW_DIRECTION = kit.defineSetting({
   id: "flow-direction",
   holder: "page",
@@ -67,7 +67,7 @@ export const FLOW = kit.definePageType({
   items: {
     allowed: [DIAMOND.id, "@matomezu/box:shape-box", "@matomezu/line:connector-line"],
   },
-  actions: {}, // 使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る（自分の判断のアクションも、ひし形について来る）
+  actions: {}, // The actions to use come with the selected items, presentation and page (its own decision action comes with the diamond)
   theme: "@matomezu/base:standard",
   themeTypes: ["@matomezu/base:diagram"],
   presentation: "@matomezu/paper:paper",

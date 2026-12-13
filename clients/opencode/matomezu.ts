@@ -2,13 +2,24 @@
 import { execFile, spawn } from "node:child_process"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import { newSeen, offscreenOf, type Seen } from "./offscreen"
+import { newReplaced, type Replaced, replacesOf } from "./replaced"
 
 // 起こす知らせの印（clients/opencode/deliver の WakeMetadata と同じ。Go のテストが見張る）
 const WAKE_KEY = "matomezu"
 const WAKE_VALUE = "wake"
 
-// AI に足す文を入れる、会話の文脈の項目の名前
+// AI に足す文を入れる、会話の文脈の項目の名前: ターンごとの文（足す文が無いターンに消す）と、参加を伝える文（ターンごとには消さず、新しい物で置き換える。
+// opencode は項目を消すと「無視せよ」と会話に足し、会話のコンパクトのあとは、そのときの項目を会話の頭に移す）
 const ENTRY_KEY = "matomezu"
+const JOINED_KEY = "matomezu-joined"
+
+// matomezu を動かすときに、このプラグインのフォルダを入れる環境変数（matomezu はその package.json の版と自分の版を比べる）と、
+// opencode からこのプラグインを外すコマンド（clients/opencode/program の PluginRootEnv・Remove と同じ。Go のテストが見張る）
+const PLUGIN_ROOT_ENV = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
+const REMOVE = "opencode plugin remove matomezu-opencode"
+const pluginRoot = dirname(fileURLToPath(import.meta.url))
 
 // matomezu のコマンドの答えを待つ上限（ターンの始まりを止め続けない）
 const COMMAND_TIMEOUT = 10_000
@@ -48,18 +59,24 @@ const executable = (path: string) => {
 // 立てた watch のうち、使う所
 export type WatchChild = { exitCode: number | null; signalCode: string | null; kill(): unknown }
 
-// matomezu を動かす口: run は引数 args・標準入力 input で動かして標準出力を返し（失敗・時間切れは空）、spawn は立てたままにする
+// Ran は、matomezu を動かした答え: 標準出力 out（失敗・時間切れは空）と、0 でない値で終わったときの訳 failed（標準エラーの最初の行。
+// 時間切れと、起動できなかったときは無い）
+export type Ran = { out: string; failed?: string }
+
+// matomezu を動かす口: run は引数 args・標準入力 input で動かして答えを返し、spawn は立てたままにする
 export type Processes = {
-  run(m: Matomezu, args: string[], input?: string): Promise<string>
+  run(m: Matomezu, args: string[], input?: string): Promise<Ran>
   spawn(m: Matomezu, args: string[]): WatchChild
 }
 
 const processes: Processes = {
   run: (m, args, input = "") =>
-    new Promise<string>(resolve => {
-      const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout) =>
-        resolve(err ? "" : String(stdout)),
-      )
+    new Promise<Ran>(resolve => {
+      const child = execFile(m.bin, args, { env: envOf(m), timeout: COMMAND_TIMEOUT }, (err, stdout, stderr) => {
+        if (!err) return resolve({ out: String(stdout) })
+        if (typeof err.code !== "number" || err.killed) return resolve({ out: "" })
+        resolve({ out: "", failed: String(stderr).trim().split("\n")[0] || `exit status ${err.code}` })
+      })
       child.stdin?.on("error", ignore)
       child.stdin?.end(input)
     }),
@@ -70,15 +87,70 @@ const processes: Processes = {
   },
 }
 
-const envOf = (m: Matomezu) => (m.home ? { ...process.env, MATOMEZU_HOME: m.home } : process.env)
+export const envOf = (m: Matomezu): NodeJS.ProcessEnv => ({
+  ...process.env,
+  [PLUGIN_ROOT_ENV]: pluginRoot,
+  ...(m.home ? { MATOMEZU_HOME: m.home } : {}),
+})
 
 // binName は、matomezu の実行ファイルの名前（Windows は .exe が付く）
-const binName = process.platform === "win32" ? "matomezu.exe" : "matomezu"
+const binName = (platform: string) => (platform === "win32" ? "matomezu.exe" : "matomezu")
+
+// Missing は、PATH に matomezu の入口はあるが、動かせる本体が分からないこと: AI に伝える文（tellMissing）
+type Missing = { missing: string }
+
+// PathLook は、PATH から matomezu を探すときに読む物（テストが差し替える）: OS、PATH、動かせるファイルか、
+// npm の Windows の入口 matomezu.cmd に本体の場所を聞く（matomezu opencode executable の答え。聞けなければ空）
+type PathLook = {
+  platform: string
+  path: string
+  executable(path: string): boolean
+  ask(cmd: string): Promise<string>
+}
+
+// askCmd は、npm の Windows の入口 cmd に、本体の実行ファイルの場所を聞く（Node は .cmd をシェル無しで動かせないので、cmd.exe を通す）
+const askCmd = (cmd: string) =>
+  new Promise<string>(resolve => {
+    execFile(
+      "cmd.exe",
+      ["/d", "/s", "/c", `""${cmd}" opencode executable"`],
+      { timeout: COMMAND_TIMEOUT, windowsVerbatimArguments: true },
+      (err, stdout) => resolve(err ? "" : String(stdout).trim()),
+    )
+  })
+
+const pathLook: PathLook = { platform: process.platform, path: process.env.PATH ?? "", executable, ask: askCmd }
+
+// 聞いた本体の場所（入口ごと。聞けなかった答えも残す。プロセスの中で 1 度だけ聞き、フォルダごとの setup で聞き直さない。matomezu を直したら opencode を起動し直す）
+const asked = shared<string>("asked")
+
+// missingText は、PATH の入口 cmd から本体の場所を聞けなかったときに AI に伝える文
+const missingText = (cmd: string) =>
+  `matomezu: the matomezu plugin of opencode found ${cmd} but could not find the matomezu program behind it (that matomezu may be older than the plugin), so matomezu's features do not work in opencode. Tell the user, in the user's language, what happened and how to fix it: update matomezu the way it was installed (with npm: npm.cmd i -g matomezu), then restart opencode.`
+
+// onPath は、PATH の matomezu。Windows で実行ファイルが無く、npm の入口 matomezu.cmd があれば、それに本体の場所を 1 度だけ聞き、以後は本体を直に呼ぶ
+// （聞けなければ Missing）。どれも無ければ undefined
+export const onPath = async (look: PathLook = pathLook): Promise<Matomezu | Missing | undefined> => {
+  const dirs = look.path.split(delimiter).filter(dir => dir !== "")
+  for (const dir of dirs) {
+    if (look.executable(join(dir, binName(look.platform)))) return { bin: join(dir, binName(look.platform)) }
+  }
+  if (look.platform !== "win32") return undefined
+  for (const dir of dirs) {
+    const cmd = join(dir, "matomezu.cmd")
+    if (!look.executable(cmd)) continue
+    const bin = asked().get(cmd) ?? (await look.ask(cmd))
+    asked().set(cmd, bin)
+    if (bin === "" || !look.executable(bin)) return { missing: missingText(cmd) }
+    return { bin }
+  }
+  return undefined
+}
 
 // findMatomezu は、フォルダ directory で呼ぶ matomezu。directory が matomezu のリポジトリ（git の共通のフォルダの隣に開発の常駐 .dev-home がある）なら、
-// その常駐（MATOMEZU_HOME も合わせる）。そうでなければ PATH の matomezu。どちらも無ければ undefined
+// その常駐（MATOMEZU_HOME も合わせる）。そうでなければ PATH の matomezu（onPath）。どちらも無ければ undefined
 export const findMatomezu = (directory: string) =>
-  new Promise<Matomezu | undefined>(resolve => {
+  new Promise<Matomezu | Missing | undefined>(resolve => {
     execFile(
       "git",
       ["-C", directory, "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -87,15 +159,19 @@ export const findMatomezu = (directory: string) =>
         const common = err ? "" : String(stdout).trim()
         if (common !== "") {
           const home = join(dirname(common), ".dev-home")
-          if (executable(join(home, binName))) return resolve({ bin: join(home, binName), root: dirname(common), home })
+          const bin = join(home, binName(process.platform))
+          if (executable(bin)) return resolve({ bin, root: dirname(common), home })
         }
-        for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-          if (dir !== "" && executable(join(dir, binName))) return resolve({ bin: join(dir, binName) })
-        }
-        resolve(undefined)
+        resolve(onPath())
       },
     )
   })
+
+// tellMissing は、利用者の発言で始まったターン e に、matomezu が動かない訳 m を AI に伝える文として、その会話の文脈の項目に入れる
+export const tellMissing = async (session: SessionApi, m: Missing, e: PromptEvent) => {
+  if (await isChild(session, e.sessionID)) return
+  await session.instructions.entry.put({ sessionID: e.sessionID, key: ENTRY_KEY, value: m.missing })
+}
 
 // startWatch は、matomezu m の watch を（無いか止まっていれば）起こし、使う数を 1 つ増やす。返す関数で 1 つ減らし、0 になったら止める
 export const startWatch = (m: Matomezu, p: Processes = processes) => {
@@ -118,8 +194,20 @@ export const startWatch = (m: Matomezu, p: Processes = processes) => {
   }
 }
 
-// TalkedAnswer は、matomezu opencode hook prompt の答え（matomezu talked --format split と同じ形）
-type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string }
+// failedText は、matomezu m が部品の行 args を、訳 failed で動かせなかったときに AI に伝える文。この部品の行を読めない matomezu は、
+// フックの失敗を 0 で終えて自分で伝える（cmd/matomezu の partFailed）。0 でない値で終わるのは、それより古い matomezu か、落ちた matomezu。
+// ほかの行（watch・model）の失敗は伝えない: 同じ matomezu で、次のターンの始まりの hook prompt が失敗して伝わる
+export const failedText = (m: Matomezu, args: string[], failed: string) => {
+  const update =
+    m.root === undefined
+      ? "update that matomezu the way it was installed"
+      : "build that matomezu again from its repository"
+  return `matomezu: the matomezu plugin of opencode could not run \`matomezu ${args.join(" ")}\` with ${m.bin} (${failed}), so matomezu does not work in this conversation (that matomezu may be older than the plugin). Tell the user, in the user's language, what happened and how to fix it: ${update}, or remove the plugin (\`${REMOVE}\`), then restart opencode.`
+}
+
+// TalkedAnswer は、matomezu opencode hook prompt --joined=split の答え（matomezu talked --format split と同じ形）と、matomezu opencode hook compacted の答え
+// （joined は参加を伝える文、joinedState は会話に参加者が結ばれているか: none なら持っている参加を伝える文を捨てる）
+type TalkedAnswer = { message?: string; forAi?: string; sessionTitle?: string; joined?: string; joinedState?: string }
 
 const readAnswer = (out: string): TalkedAnswer => {
   try {
@@ -146,7 +234,8 @@ export type ContextEvent = {
 export type SessionApi = {
   hook(name: "prompt", fn: (e: PromptEvent) => Promise<void>): Promise<unknown>
   hook(name: "context", fn: (e: ContextEvent) => Promise<void>): Promise<unknown>
-  get(input: { sessionID: string }): Promise<{ parentID?: string } | undefined>
+  hook(name: "compaction", fn: (e: { sessionID: string }) => Promise<void>): Promise<unknown>
+  get(input: { sessionID: string }): Promise<{ parentID?: string; tokens?: { input?: number } } | undefined>
   update(input: { sessionID: string; title: string }): Promise<unknown>
   instructions: {
     entry: {
@@ -182,39 +271,143 @@ const isChild = async (session: SessionApi, sessionID: string) => {
   return child
 }
 
-// Turn は、matomezu に知らせるターンの始まり: 会話・始めた入力・起こす知らせで始まったか
-type Turn = { sessionID: string; prompt: string; woken: boolean }
+// Turn は、matomezu に知らせるターンの始まり: 会話・始めた入力・起こす知らせで始まったか・置き換えた前の会話（replaced.ts）
+type Turn = { sessionID: string; prompt: string; woken: boolean; replaces?: string }
 
-// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、答えを返す
+// ask は、matomezu m に args を行わせ、答えを読む（失敗したら、その訳を AI に足す文にする）
+const ask = async (m: Matomezu, args: string[], input: object, p: Processes): Promise<TalkedAnswer> => {
+  const ran = await p.run(m, args, JSON.stringify(input))
+  return ran.failed === undefined ? readAnswer(ran.out) : { forAi: failedText(m, args, ran.failed) }
+}
+
+// applyEntries は、答え answer を会話 sessionID の文脈の項目に入れ、このモデルの呼び出しに足す文を返す（項目は次の段から効く）。
+// ターンの始まり（turnStart）なら、足す文が無いときにターンごとの項目を消し、前のターンの文を見せ続けない。
+// 参加を伝える文は置き換え、会話に参加者が結ばれていなければ消す
+const applyEntries = async (session: SessionApi, sessionID: string, answer: TalkedAnswer, turnStart: boolean) => {
+  const { entry } = session.instructions
+  const turn = { sessionID, key: ENTRY_KEY }
+  const joined = { sessionID, key: JOINED_KEY }
+  if (answer.forAi) await quietly(() => entry.put({ ...turn, value: answer.forAi ?? "" }))
+  else if (turnStart) await quietly(() => entry.remove(turn))
+  if (answer.joined) await quietly(() => entry.put({ ...joined, value: answer.joined ?? "" }))
+  else if (answer.joinedState === JOINED_NONE) await quietly(() => entry.remove(joined))
+  return [answer.joined, answer.forAi].filter((text): text is string => !!text)
+}
+
+// JOINED_NONE は、答えの joinedState の、会話に参加者が結ばれていない値（aiwire.JoinedNone と同じ）
+const JOINED_NONE = "none"
+
+// answerTurn は、ターンの始まり turn を matomezu m に知らせ、答えを会話に当てて（文脈の項目・題名・利用者に見せる文）、このモデルの呼び出しに足す文を返す
 const answerTurn = async (session: SessionApi, m: Matomezu, say: Say, turn: Turn, p: Processes) => {
   // 待つアノテーションは matomezu が添える。--host は渡さない（matomezu opencode hook prompt）
   const args = ["opencode", "hook", "prompt"]
   if (turn.woken) args.push("--woken")
-  const answer = readAnswer(await p.run(m, args, JSON.stringify({ session_id: turn.sessionID, prompt: turn.prompt })))
-  const entry = { sessionID: turn.sessionID, key: ENTRY_KEY }
-  // 文脈の項目は会話に残るので、足す文が無いターンには消し、前のターンの文を見せ続けない
-  await quietly(() =>
-    answer.forAi
-      ? session.instructions.entry.put({ ...entry, value: answer.forAi })
-      : session.instructions.entry.remove(entry),
-  )
+  if (turn.replaces) args.push(`--replaces=${turn.replaces}`)
+  args.push("--joined=split")
+  const answer = await ask(m, args, { session_id: turn.sessionID, prompt: turn.prompt }, p)
+  const texts = await applyEntries(session, turn.sessionID, answer, true)
   const title = answer.sessionTitle
   if (title) await quietly(() => session.update({ sessionID: turn.sessionID, title }))
   const message = answer.message
   if (message) await quietly(() => say(turn.sessionID, message))
-  return answer
+  return texts
 }
 
 const marked = (metadata: Record<string, unknown> | undefined) => metadata?.[WAKE_KEY] === WAKE_VALUE
 
-// talked は、利用者の発言で始まったターン e（prompt のフック）を matomezu m に知らせ、答えを会話に当てる
-export const talked = async (session: SessionApi, m: Matomezu, say: Say, e: PromptEvent, p: Processes = processes) => {
+// replaced は、サーバーのプロセスに 1 つの、TUI が離れた会話の控え（replaced.ts）
+const replacedTable = shared<Replaced>("replaced")
+export const replaced = () => {
+  const table = replacedTable()
+  const r = table.get("") ?? newReplaced()
+  table.set("", r)
+  return r
+}
+
+// seen は、サーバーのプロセスに 1 つの、会話ごとの最後に見た時刻（offscreen.ts）
+const seenTable = shared<Seen>("seen")
+export const seen = () => {
+  const table = seenTable()
+  const s = table.get("") ?? newSeen()
+  table.set("", s)
+  return s
+}
+
+// OFFSCREEN_CHECK は、出ていない会話の集まりが変わったかを見る間隔。OFFSCREEN_RESEND は、変わらなくても送り直す間隔（matomezu は 45 秒送られなければ忘れる）
+const OFFSCREEN_CHECK = 5_000
+const OFFSCREEN_RESEND = 15_000
+
+// Sender は、出ていない会話の集まりを送る matomezu ごとの控え: 使っているフォルダの数と、最後に送った集まりと時刻
+type Sender = { m: Matomezu; users: number; sent?: string; at: number }
+const senders = shared<Sender>("offscreen")
+const offscreenTimer = Symbol.for("matomezu.opencode.offscreen-timer")
+
+// sendOffscreen は、時点 now の出ていない会話の集まりを、変わったか、空でなく OFFSCREEN_RESEND を過ぎた matomezu に送る
+// （matomezu opencode hook offscreen。古い matomezu が断っても伝えない: 何もしないで済み、ターンの始まりの hook prompt が部品の食い違いを伝える）
+export const sendOffscreen = (s: Seen, p: Processes = processes, now = Date.now()) => {
+  const sessions = offscreenOf(s, now)
+  const text = JSON.stringify({ sessions })
+  for (const w of senders().values()) {
+    const changed = (w.sent ?? JSON.stringify({ sessions: [] })) !== text
+    if (!changed && (sessions.length === 0 || now - w.at < OFFSCREEN_RESEND)) continue
+    w.sent = text
+    w.at = now
+    void quietly(() => p.run(w.m, ["opencode", "hook", "offscreen", `--host=${process.pid}`], text))
+  }
+}
+
+// startOffscreen は、matomezu m に出ていない会話の集まりを送り始める（使う数を 1 つ増やす。サーバーのプロセスに 1 つのタイマーで見る）。返す関数で 1 つ減らし、0 になったら送らない
+export const startOffscreen = (m: Matomezu, p: Processes = processes) => {
+  const key = `${m.bin}\n${m.home ?? ""}`
+  const all = senders()
+  const w = all.get(key) ?? { m, users: 0, at: 0 }
+  all.set(key, w)
+  w.users++
+  const g = globalThis as { [offscreenTimer]?: ReturnType<typeof setInterval> }
+  g[offscreenTimer] ??= setInterval(() => sendOffscreen(seen(), p), OFFSCREEN_CHECK)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    w.users--
+    if (w.users > 0) return
+    all.delete(key)
+    if (all.size > 0) return
+    clearInterval(g[offscreenTimer])
+    delete g[offscreenTimer]
+  }
+}
+
+// replacesOfNew は、会話 sessionID が、まだモデルを呼んでいない（最初のターンの）会話なら、それが置き換えた前の会話（replaced.ts。無ければ undefined）。
+// 既にある会話へ切り替えただけなら、置き換えではない。見分けは、会話がモデルに送った入力の量（tokens.input が 0 か）による推し量りで、
+// opencode に「新しく作った会話」の印が無いため。外れて 0 でない新しい会話は、移さないだけ（参加は前の会話に残る）
+const replacesOfNew = async (session: SessionApi, r: Replaced, sessionID: string) => {
+  if (!r.arrivals.has(sessionID) && r.left.size === 0) return undefined
+  const info = await session.get({ sessionID }).catch(() => undefined)
+  if (info === undefined || (info.tokens?.input ?? 0) > 0) {
+    r.arrivals.delete(sessionID)
+    return undefined
+  }
+  return replacesOf(r, sessionID)
+}
+
+// talked は、利用者の発言で始まったターン e（prompt のフック）を matomezu m に知らせ、答えを会話に当てる。
+// 新しい会話の最初のターンなら、TUI がそれに置き換えた前の会話を添える（matomezu が参加者を移す）
+export const talked = async (
+  session: SessionApi,
+  m: Matomezu,
+  say: Say,
+  e: PromptEvent,
+  p: Processes = processes,
+  r: Replaced = replaced(),
+) => {
   if (await isChild(session, e.sessionID)) return
+  const replaces = await replacesOfNew(session, r, e.sessionID)
   await answerTurn(
     session,
     m,
     say,
-    { sessionID: e.sessionID, prompt: e.prompt?.text ?? "", woken: marked(e.metadata) },
+    { sessionID: e.sessionID, prompt: e.prompt?.text ?? "", woken: marked(e.metadata), replaces },
     p,
   )
 }
@@ -224,7 +417,7 @@ const wakes = shared<true>("wakes")
 
 // wokenTurn は、起こす知らせ（matomezu opencode deliver が synthetic の入力で渡す。prompt のフックは走らない）で始まったターンを、
 // そのターンの最初のモデルの呼び出し（context のフック e）で matomezu m に知らせ、答えを会話に当てる。
-// 文脈の項目は次の段から効くので、AI に足す文はこの呼び出しの system にも足す
+// 文脈の項目は次の段から効くので、AI に足す文（参加を伝える文も）はこの呼び出しの system にも足す
 export const wokenTurn = async (
   session: SessionApi,
   m: Matomezu,
@@ -237,8 +430,33 @@ export const wokenTurn = async (
   wakes().set(last.id, true)
   if (await isChild(session, e.sessionID)) return
   const prompt = (last.content ?? []).map(c => c.text ?? "").join("")
-  const answer = await answerTurn(session, m, say, { sessionID: e.sessionID, prompt, woken: true }, p)
-  if (answer.forAi) e.system?.push({ type: "text", text: answer.forAi })
+  const texts = await answerTurn(session, m, say, { sessionID: e.sessionID, prompt, woken: true }, p)
+  for (const text of texts) e.system?.push({ type: "text", text })
+}
+
+// 会話ごとの、会話のコンパクトが始まったときの会話の頭のメッセージの id（compaction のフックで付け、済んだのを見たら外す）と、最後に見た会話の頭のメッセージの id
+const compacting = shared<string>("compacting")
+const heads = shared<string>("heads")
+
+// onCompaction は、会話 sessionID のコンパクトが始まった（compaction のフック。要約するモデルの呼び出しの前）印を付ける
+export const onCompaction = (sessionID: string) => {
+  compacting().set(sessionID, heads().get(sessionID) ?? "")
+}
+
+// compactedTurn は、モデルの呼び出し（context のフック e）が、会話のコンパクトが済んだあとの最初の物なら（会話の頭が、印を付けたときと違う新しい要約。keepID を持つ）、
+// matomezu m に知らせ（matomezu opencode hook compacted）、渡し直す参加を伝える文を項目とこの呼び出しの system に入れる。
+// opencode には会話の始まりのフックが無いので、Claude Code・Codex の SessionStart（source compact）の代わりにここで見分ける
+export const compactedTurn = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
+  const head = e.messages?.[0]
+  if (head?.id !== undefined) heads().set(e.sessionID, head.id)
+  const before = compacting().get(e.sessionID)
+  if (before === undefined || head?.id === undefined || head.id === before || head.metadata?.keepID === undefined)
+    return
+  compacting().delete(e.sessionID)
+  if (await isChild(session, e.sessionID)) return
+  const answer = await ask(m, ["opencode", "hook", "compacted"], { session_id: e.sessionID }, p)
+  const texts = await applyEntries(session, e.sessionID, { joined: answer.joined, forAi: answer.forAi }, false)
+  for (const text of texts) e.system?.push({ type: "text", text })
 }
 
 // sendModel は、会話 e のモデルが前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）

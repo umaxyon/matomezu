@@ -1,4 +1,4 @@
-// ex7 の見た目を結ぶ: 木箱のビュー
+// Connects the look of ex7: the crate view
 import { definePluginUi } from "matomezu/ui"
 import { EX7 } from "."
 import { CRATE } from "./crate"

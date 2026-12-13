@@ -52,3 +52,9 @@
   padding-top: 12px;
   border-top: 1px solid var(--skin-border);
 }
+
+/* プラグインの行の、インストール元の (?)（版の右） */
+.originHelp {
+  display: inline-block;
+  vertical-align: middle;
+}

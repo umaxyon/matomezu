@@ -7,4 +7,4 @@ export const MODULES = {
 } satisfies Record<string, object>
 
 // 画面用の表（ui.ts）の名前（ui.ts の表のキーの型）
-export const UI_NAMES = ["matomezu", "matomezu/ui", "react", "react/jsx-runtime"] as const
+export const UI_NAMES = ["matomezu", "matomezu/ui", "react", "react/jsx-runtime", "react-dom"] as const

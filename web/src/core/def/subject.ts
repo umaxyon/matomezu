@@ -8,6 +8,7 @@ import type { MessageKey } from "../i18n/i18n"
 import type { Condition, Order } from "../record-keys"
 import type { REMOVED } from "../records"
 import type { Warning } from "../warnings"
+import type { Migrations } from "./migrate"
 
 // 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
 // core もワークルームの種類を role で引くが、見るのは消えたレコードの id だけ（core/mediator/bound-workroom.ts）。
@@ -97,6 +98,15 @@ export interface SubjectDef<
   title: Tt
   aiDescription: string // AI 向けの説明（英語。MCP の actions の subjects で見せる。何のレコードで、AI がどう行うか。一覧の並びと件数は actions の対象の定義に出るので書かない）
   record: R // レコード 1 件の形。id（文字）を持つ
+  version?: number // 定義の版（record の形が変わったら上げる。書かなければ 1）
+  migrate?: Migrations // 古い版のレコードを今の版にする関数（core/def/migrate.ts）
+  // このレコードが持つページの写し（アンサー控えの問いのページなど）の取り出し方 of と、移し替えた写しを入れ直した物 with（写しの並びと同じ順・同じ数。
+  // 移し替えなかった写しは of が返した物のまま。写しに合わせてほかのフィールドも直すときは catalog の定義を引く）。
+  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）
+  pageCopies?: {
+    of(record: z.output<R>): readonly unknown[]
+    with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>
+  }
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
   role?: SubjectRole // 常駐が種類で引く役（参加者・ワークルーム）
@@ -111,6 +121,14 @@ export interface SubjectDef<
   // このレコードの値が指す、ほかの種類のレコード（消えた先の片付け）。指す先（種類 subject）のレコードが消えると、消した書き込みと同じ書き込みで、
   // core が reads で引いたこの種類のレコードを without の形に直す（removed なら消す。指していなければ同じ物を返す）
   boundRecords?: readonly BoundRecord<z.output<R>, keyof Ks & string>[]
+  // この種類のレコードを元に、プロジェクトアーカイブを作れる（元のレコードと、それを完全に消すと一緒に消える物。core/archive.ts。ビルトインプラグインだけ。E343）。
+  // 元になる種類は、ほかの物と一緒に消えない（boundEntry・boundRecords を書かない。E165）。
+  // conflicts は、インポートする元のレコード root が、今のこの種類のほかのレコード others（root と同じ id の物は除く）とぶつかるフィールドの名前（ぶつからなければ空）。
+  // edits は、インポートのダイアログで、ぶつかりを直すのに書き換えてよいフィールドの名前（書き換えた root を record と conflicts で確かめ直す）
+  archive?: {
+    conflicts(root: z.output<R>, others: readonly z.output<R>[]): readonly string[]
+    edits: readonly (keyof z.output<R> & string)[]
+  }
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // read_records の全文（id・ids）で AI に返すレコードの中身: AI に見せない物を抜いた形（書かなければレコードそのまま）。

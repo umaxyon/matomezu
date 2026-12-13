@@ -5,6 +5,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"github.com/umaxyon/matomezu/clients/agentio"
 	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
 	"os"
@@ -14,10 +16,20 @@ import (
 
 // opencodeCmd は、opencode のプラグインが呼ぶコマンドの組
 type opencodeCmd struct {
-	MCP     opencodeMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`
-	Hook    opencodeHookCmd    `cmd:"" hook:"" help:"The turn hooks of opencode's plugin (the hook's JSON on stdin)."`
-	Watch   opencodeWatchCmd   `cmd:"" help:"Hand each wake notice for the conversations of an opencode server to the conversation (matomezu opencode deliver)."`
-	Deliver deliverOpencodeCmd `cmd:"" help:"Hand a wake notice to an opencode conversation through the opencode background server (opencode/service.json under XDG_STATE_HOME, ~/.local/state when unset), as an input that is not the user's (synthetic) marked as a wake notice: the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the server does not have that conversation, 1 when it failed."`
+	MCP        opencodeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for opencode."`
+	Hook       opencodeHookCmd       `cmd:"" hook:"" help:"The turn hooks of opencode's plugin (the hook's JSON on stdin)."`
+	Watch      opencodeWatchCmd      `cmd:"" help:"Hand each wake notice for the conversations of an opencode server to the conversation (matomezu opencode deliver)."`
+	Executable opencodeExecutableCmd `cmd:"" help:"Print the path of this matomezu's own program (the plugin asks it once through matomezu.cmd, which Node cannot start without a shell, and then starts the program directly)."`
+	Deliver    deliverOpencodeCmd    `cmd:"" help:"Hand a wake notice to an opencode conversation through the opencode background server (opencode/service.json under XDG_STATE_HOME, ~/.local/state when unset), as an input that is not the user's (synthetic) marked as a wake notice: the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the server does not have that conversation, 1 when it failed."`
+}
+
+// opencodeExecutableCmd は、opencode のプラグインが、npm の Windows の入口 matomezu.cmd を見つけたときに 1 度だけ聞く、本体の実行ファイルの場所
+type opencodeExecutableCmd struct{}
+
+// Run は、この matomezu の実行ファイルの場所を出す（npm の Windows の入口 matomezu.cmd の先にある物）
+func (opencodeExecutableCmd) Run() error {
+	_, err := fmt.Println(selfExecutable())
+	return err
 }
 
 // opencodeMCPCmd は、opencode の MCP。常駐の立て方は opencode のプラグインが渡す（開発の常駐かを、プラグインが見分ける）
@@ -27,7 +39,7 @@ type opencodeMCPCmd struct {
 
 // Run は、opencode の MCP を出す
 func (c opencodeMCPCmd) Run() error {
-	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName}
+	m := mcpCmd{serverFlags: c.serverFlags, MetaSession: opencodeprogram.MetaSession, AdeWorkspace: adeWorkspaceName, sessions: true}
 	return m.Run()
 }
 
@@ -43,23 +55,44 @@ func (c opencodeWatchCmd) Run() error {
 }
 
 type opencodeHookCmd struct {
-	Prompt opencodePromptCmd `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
-	Model  opencodeModelCmd  `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+	Prompt    opencodePromptCmd    `cmd:"" help:"The start of a turn ({session_id, prompt} on stdin): tell matomezu the user talked, and print what to show the user, what to add for AI (with the notes that wait for AI) and the conversation's title as one JSON (talked --format split)."`
+	Model     opencodeModelCmd     `cmd:"" help:"The conversation's model changed ({session_id, model} on stdin): tell matomezu (prints nothing)."`
+	Compacted opencodeCompactedCmd `cmd:"" help:"The conversation was compacted ({session_id} on stdin): tell matomezu, and print the text that tells the AI it joined, given again, as one JSON {joined} (the same field as hook prompt --joined=split), or nothing."`
+	Offscreen opencodeOffscreenCmd `cmd:"" help:"The conversations of the opencode server that are shown in no TUI now ({sessions} on stdin, all of them each time): tell matomezu, which wakes none of them until they are shown again (prints nothing)."`
 }
 
 // opencodePromptCmd は、ターンの始まりのフック。AI のプログラムのプロセス id は添えない（常駐は同じプロセスの新しいセッション id を同じ会話として結び直すが、opencode は 1 つのプロセスに会話がいくつもある）
 type opencodePromptCmd struct {
-	Woken bool `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
+	Woken    bool   `help:"The turn was started by a wake notice (matomezu opencode deliver), not by the user talking."`
+	Replaces string `help:"The session id of the conversation this new conversation replaces (the user left it with /new or /clear in the same TUI): matomezu moves its participant here."`
+	Joined   string `help:"With split, answer the text that tells the AI it joined (and that it was carried from the conversation it replaced) apart from the rest, as joined, with joinedState (held or none: whether a participant is in this conversation), for the plugin to keep in the conversation."`
 }
 
 // Run は、待つアノテーションを添えて、ターンの始まりを知らせる
 func (c opencodePromptCmd) Run(call partCall) error {
 	hook := stdinHook()
 	hook.Woken = c.Woken
+	hook.Replaces = c.Replaces
+	hook.JoinedApart = c.Joined == joinedSplit
 	hook.PartMismatch = call.newerPart()
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
 	talked(os.Stdout, hook, notes.String(), formatSplit, runningAPI("api/ai/talked"))
+	return nil
+}
+
+// joinedSplit は、opencode hook prompt --joined の、参加を伝える文を分けて答える値
+const joinedSplit = "split"
+
+// opencodeCompactedCmd は、会話のコンパクトのあと（opencode には会話の始まりのフックが無いので、プラグインがコンパクトを見分けて呼ぶ）
+type opencodeCompactedCmd struct{}
+
+// Run は、会話がコンパクトされたと常駐に知らせ、渡し直す参加を伝える文を、hook prompt --joined=split の答えの joined に入れて出す（無ければ何も出さない）
+func (opencodeCompactedCmd) Run() error {
+	hook := stdinHook()
+	if text := compacted(hook.SessionID, 0, runningAPI("api/ai/compacted")); text != "" {
+		_ = json.NewEncoder(os.Stdout).Encode(talkedSplit{Joined: text})
+	}
 	return nil
 }
 
@@ -68,6 +101,28 @@ type opencodeModelCmd struct{}
 // Run は、会話のモデルを知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
 	hookModel(stdinHook())
+	return nil
+}
+
+// opencodeOffscreenCmd は、opencode のサーバーのプラグインが伝える、どの TUI にも出ていない会話の集まり（決まった間隔で、まるごと送り直す）
+type opencodeOffscreenCmd struct {
+	Host string `required:"" help:"Process id of the opencode server whose conversations they are (the same as matomezu opencode watch --host)."`
+}
+
+// Run は、標準入力の出ていない会話の集まりを常駐に伝える。常駐を立てず、立っていない・答えないときは何もしない
+func (c opencodeOffscreenCmd) Run() error {
+	var in struct {
+		Sessions []string `json:"sessions"`
+	}
+	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
+		return nil
+	}
+	api := runningAPI("api/ai/offscreen")
+	if api == nil {
+		return nil
+	}
+	body, _ := json.Marshal(map[string]any{"host": c.Host, "hostSpace": hostSpace(c.Host), "sessions": append([]string{}, in.Sessions...)})
+	_, _ = api(body)
 	return nil
 }
 

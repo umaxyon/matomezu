@@ -1,0 +1,304 @@
+package server
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// エクスポートの口は、プロジェクトと、それを消すと一緒に消える物（チケット・プロジェクト情報のブックとリリースノートのページ）と、
+// プロジェクトを区切りに持つ番号を、zip の manifest.json と archive.json に入れて返す。元のレコードが無ければ 404、アーカイブの元にならない種類なら 400
+func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	result := func(step string) json.RawMessage {
+		t.Helper()
+		_, got := postPerform(t, s.URL, step)
+		var done struct {
+			OK     bool
+			Result json.RawMessage
+		}
+		if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+			t.Fatalf("perform = %s", got)
+		}
+		return done.Result
+	}
+	var project struct{ Project string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	var ticket struct{ Ticket string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t","lane":"unsorted"}}`), &ticket)
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)
+	var written struct{ Book string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+ticket.Ticket+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
+
+	getOf := func(subject, id string) (int, []byte) {
+		t.Helper()
+		req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject="+subject+"&id="+id, nil)
+		req.Header.Set("Cookie", testCookie(s.URL))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, b
+	}
+	get := func(id string) (int, []byte) { t.Helper(); return getOf("@matomezu/taskboard:project", id) }
+	if code, _ := getOf("@matomezu/taskboard:ticket", ticket.Ticket); code != http.StatusBadRequest {
+		t.Fatalf("a ticket is not an archive root: %d", code)
+	}
+	if code, _ := get("nothing"); code != http.StatusNotFound {
+		t.Fatalf("no project: %d", code)
+	}
+	code, z := get(project.Project)
+	if code != http.StatusOK {
+		t.Fatalf("export: %d %s", code, z)
+	}
+	r, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string, v any) {
+		t.Helper()
+		f, err := r.Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := json.NewDecoder(f).Decode(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var m ArchiveManifest
+	read("manifest.json", &m)
+	if m.Format != ArchiveFormat || m.Root.ID != project.Project {
+		t.Fatalf("manifest = %+v", m)
+	}
+	var a ArchiveBody
+	read("archive.json", &a)
+	has := func(subject, id string) bool {
+		return slices.ContainsFunc(a.Records, func(r ArchiveRecord) bool { return r.Subject == subject && r.ID == id })
+	}
+	if !has("@matomezu/taskboard:project", project.Project) || !has("@matomezu/taskboard:ticket", ticket.Ticket) {
+		t.Fatalf("records = %+v", a.Records)
+	}
+	if !slices.ContainsFunc(a.Books, func(b engine.ArchiveBook) bool { return b.Book == written.Book }) ||
+		!slices.ContainsFunc(a.Folders, func(f ArchiveRow) bool { return f.ID == written.Book }) || len(a.Pages) == 0 {
+		t.Fatalf("books = %+v, folders = %d, pages = %d", a.Books, len(a.Folders), len(a.Pages))
+	}
+	if !slices.ContainsFunc(a.Counters, func(c storage.Counter) bool { return c.Scope == project.Project }) {
+		t.Fatalf("counters = %+v", a.Counters)
+	}
+	// 書き出した zip は、そのまま下見に上げられる（同じプロジェクトが在るので入れ替え）
+	req, _ := http.NewRequest("POST", s.URL+"/api/archive/preview", bytes.NewReader(z))
+	req.Header.Set("Cookie", testCookie(s.URL))
+	req.Header.Set("Content-Type", octetStream)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var got struct {
+		OK      bool
+		Reason  string
+		Preview struct {
+			Replaces   bool
+			Importable bool
+			Counts     map[string]int
+		}
+	}
+	if b, _ := io.ReadAll(res.Body); json.Unmarshal(b, &got) != nil {
+		t.Fatalf("preview answered %d: %s", res.StatusCode, b)
+	}
+	if !got.OK || !got.Preview.Replaces || !got.Preview.Importable || got.Preview.Counts["@matomezu/taskboard:ticket"] != 1 {
+		t.Fatalf("preview = %+v", got)
+	}
+}
+
+// インポートの口は、書き出した zip で、同じプロジェクトを今との差で入れ替え（ファイルに無いチケットは消える）、無いプロジェクトなら足す。
+// 入れた物は索引キーで引け、プロジェクト情報のブックはバックヤードの並びに戻り、番号は今の番号と大きい方。入れ替えの在る無しが違えば断る
+func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	result := func(step string) json.RawMessage {
+		t.Helper()
+		_, got := postPerform(t, s.URL, step)
+		var done struct {
+			OK     bool
+			Result json.RawMessage
+		}
+		if json.Unmarshal([]byte(got), &done) != nil || !done.OK {
+			t.Fatalf("perform = %s", got)
+		}
+		return done.Result
+	}
+	const ticketKind = "@matomezu/taskboard:ticket"
+	var project struct{ Project string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	addTicket := func() string {
+		t.Helper()
+		var ticket struct{ Ticket string }
+		_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t","lane":"unsorted"}}`), &ticket)
+		return ticket.Ticket
+	}
+	kept := addTicket()
+	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + kept + `"}}`)
+	var written struct{ Book string }
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:release-note-write","args":{"ticket":"`+kept+`","releaseNote":{"state":"written","text":"できた"}}}`), &written)
+	req, _ := http.NewRequest("GET", s.URL+"/api/archive?subject=@matomezu/taskboard:project&id="+project.Project, nil)
+	req.Header.Set("Cookie", testCookie(s.URL))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	post := func(replace string) (bool, string) {
+		t.Helper()
+		req, _ := http.NewRequest("POST", s.URL+"/api/archive/import?replace="+replace, bytes.NewReader(z))
+		req.Header.Set("Cookie", testCookie(s.URL))
+		req.Header.Set("Content-Type", octetStream)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var got struct {
+			OK     bool
+			Reason string
+		}
+		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+			t.Fatalf("import answered %d: %v", res.StatusCode, err) // 本文は下の Decode の前に読めない
+		}
+		return got.OK, got.Reason
+	}
+	tickets := func() []string {
+		t.Helper()
+		found, err := hub.store.Find(ticketKind, storage.Query{Where: []storage.Cond{{Key: "project", Op: "eq", Value: project.Project}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, f := range found {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	inBackyard := func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		_, has := hub.folders[written.Book]
+		return has && bytes.Contains(hub.folders["library-backyard-@matomezu/taskboard:project-info"].body, []byte(written.Book))
+	}
+
+	// 入れ替え: ファイルの後で足したチケットは消える
+	dropped := addTicket()
+	if ok, reason := post("0"); ok || reason != archiveNotImportable {
+		t.Fatalf("adding a project that is here = %v %s", ok, reason)
+	}
+	// 窓が、入れ替える物を直していれば、下見は入れられないと答え、インポートは何も書かずに断る
+	screen := listen(t, s.URL)
+	next(t, screen) // hello
+	lock := func(seq, records string) {
+		t.Helper()
+		if code, _ := send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{},"editLocks":{},"recordLocks":`+records+`,"focused":true,"seq":`+seq+`}`, nil); code != 200 {
+			t.Fatalf("view = %d", code)
+		}
+	}
+	lock("1", `{"`+ticketKind+`":["`+dropped+`"]}`)
+	req, _ = http.NewRequest("POST", s.URL+"/api/archive/preview", bytes.NewReader(z))
+	req.Header.Set("Cookie", testCookie(s.URL))
+	req.Header.Set("Content-Type", octetStream)
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var previewed struct {
+		Preview struct {
+			Importable  bool
+			BeingEdited bool
+			Touched     any
+		}
+	}
+	_ = json.NewDecoder(res.Body).Decode(&previewed)
+	res.Body.Close()
+	if p := previewed.Preview; p.Importable || !p.BeingEdited || p.Touched != nil {
+		t.Fatalf("preview while a ticket is edited = %+v", p)
+	}
+	if ok, reason := post("1"); ok || reason != archiveBeingEdited {
+		t.Fatalf("replace while a ticket is edited = %v %s", ok, reason)
+	}
+	if got := tickets(); len(got) != 2 {
+		t.Fatalf("tickets after the refused replace = %v", got)
+	}
+	lock("2", `{}`)
+	if ok, reason := post("1"); !ok {
+		t.Fatalf("replace = %s", reason)
+	}
+	if got := tickets(); !slices.Equal(got, []string{kept}) {
+		t.Fatalf("tickets after replace = %v (dropped %s)", got, dropped)
+	}
+	if !inBackyard() {
+		t.Fatal("the project info book is not in the backyard after replace")
+	}
+	// 足す: 消したプロジェクトが、チケットとプロジェクト情報のブックごと戻る
+	versions := func() map[string]int64 {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		out := map[string]int64{written.Book: hub.folders[written.Book].version}
+		for _, id := range hub.rowsUnder(written.Book) {
+			if p, ok := hub.pages[id]; ok {
+				out[id] = p.version
+			}
+		}
+		return out
+	}
+	before := versions()
+	result(`{"action":"@matomezu/taskboard:project-close","args":{},"on":{"record":"` + project.Project + `"}}`)
+	result(`{"action":"@matomezu/taskboard:project-remove","args":{},"on":{"record":"` + project.Project + `"}}`)
+	if len(tickets()) != 0 || inBackyard() {
+		t.Fatal("the project is not gone")
+	}
+	if ok, reason := post("1"); ok || reason != archiveNotImportable {
+		t.Fatalf("replacing a project that is not here = %v %s", ok, reason)
+	}
+	if ok, reason := post("0"); !ok {
+		t.Fatalf("add = %s", reason)
+	}
+	if got := tickets(); !slices.Equal(got, []string{kept}) {
+		t.Fatalf("tickets after add = %v", got)
+	}
+	if !inBackyard() {
+		t.Fatal("the project info book is not in the backyard after add")
+	}
+	// 消してから入れ直したブックとページの版は、消したときの続きから（置き場所の版とも同じ）
+	after := versions()
+	for id, v := range before {
+		if after[id] <= v {
+			t.Fatalf("version of %s after add = %d; before the removal %d", id, after[id], v)
+		}
+	}
+	stored, _ := hub.store.Folders()
+	for _, f := range stored {
+		if f.ID == written.Book && f.Version != after[written.Book] {
+			t.Fatalf("stored version of the book = %d; the hub has %d", f.Version, after[written.Book])
+		}
+	}
+	// 番号は続きから
+	numberOf := func(id string) float64 {
+		r, _ := hub.store.Record(ticketKind, id)
+		var body struct{ Number float64 }
+		_ = json.Unmarshal(r.Body, &body)
+		return body.Number
+	}
+	if next := addTicket(); numberOf(next) <= numberOf(kept) {
+		t.Fatalf("the next number %v is not after %v", numberOf(next), numberOf(kept))
+	}
+}

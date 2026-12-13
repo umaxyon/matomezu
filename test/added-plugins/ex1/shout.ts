@@ -1,2 +1,2 @@
-// ex1 の純粋な関数
+// Pure functions of ex1
 export const shout = (name: string) => name.toUpperCase()

@@ -1,5 +1,5 @@
-// ex15 のたな: フォルダの直下のエントリを並べる。AI の書庫の変更は、たなが見せているフォルダの物なら見えたとして書庫の履歴に入り、
-// たたんでいる間（描いたまま隠している間）は入らない。システムフォルダ（たなのフォルダ）は、matomezu/testing の createMatomezu が組むときに書庫を整えて、書庫ホームの先頭に足す
+// ex15 shelf: lists the entries right under a folder. A library change by an AI goes into the library history as seen if it is in the folder the shelf shows,
+// and does not while folded (drawn but hidden). The system folder (the shelf folder) is added at the top of the library home when `createMatomezu` of matomezu/testing assembles and prepares the library
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { HOME_ID } from "matomezu"
@@ -31,7 +31,7 @@ const rowsOf = (m: M) => {
 }
 const libraryUndo = (m: M) => m.state.getState().history.library?.undo ?? []
 
-// この窓 here と、AI の代わりに行う there。どちらも、書庫ホームにフォルダ「箱」が在る所から始める
+// This screen `here` and `there`, which acts in place of an AI. Both start with a folder "箱" in the library home
 async function pair() {
   const here = make()
   const there = make()
@@ -39,7 +39,7 @@ async function pair() {
   await settled()
   const box = (made as { result: { folder: string } }).result.folder
   here.receive(rowsOf(there), [])
-  // AI が箱の名前を変えたと、この窓に知らせる
+  // Tell this screen that an AI renamed the folder
   const renameByAI = async (title: string, act: string) => {
     const before = there.state.getState().folders[box]
     there.actions.perform("@matomezu/base:entry-rename", { entry: box, title })
@@ -55,7 +55,7 @@ async function pair() {
   return { here, box, renameByAI }
 }
 
-test("たなのスクリーンは、書庫ホームの直下のエントリを並べ、フォルダの行を押すと中へ入る", async () => {
+test("the shelf screen lists the entries right under the library home, and pressing a folder row goes into it", async () => {
   const { here } = await pair()
   render(
     <MatomezuProvider instance={here} layout={placeAdded(DEFAULT_LAYOUT, here.plugins)}>
@@ -72,7 +72,7 @@ test("たなのスクリーンは、書庫ホームの直下のエントリを�
   expect(names()).toEqual([])
 })
 
-test("AI の書庫の変更は、たなが見せているフォルダの物なら書庫の履歴に入る。たたんでいる間は入らず、ひらくと入る", async () => {
+test("a library change by an AI goes into the library history if it is in the folder the shelf shows; not while folded, and it does once unfolded", async () => {
   const { here, renameByAI } = await pair()
   here.actions.openScreen("ex15:shelf-screen", {})
   const shelf = here.state.getState().window.screens.find(s => s.def === "ex15:shelf-screen")?.id as string
@@ -85,7 +85,7 @@ test("AI の書庫の変更は、たなが見せているフォルダの物な�
   expect(libraryUndo(here)).toHaveLength(2)
 })
 
-test("たなのフォルダは、組んだときから書庫ホームの先頭（印の順）に在り、名前は利用者の設定の言語で引く", async () => {
+test("the shelf folder is at the top of the library home (in mark order) from assembly, and its name is looked up in the language of the user's setting", async () => {
   const here = make()
   here.actions.perform("@matomezu/base:settings-set", { values: { "@matomezu/base:lang": "matomezu:ja" } })
   await settled()

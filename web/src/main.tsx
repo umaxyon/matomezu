@@ -68,6 +68,11 @@ const store = createMatomezu({
     configure: settings => client.configureBackups(settings),
     restore: name => client.restoreBackup(name),
   },
+  archiveHost: {
+    export: (subject, id) => client.exportArchive(subject, id),
+    preview: (file, edits) => client.previewArchive(file, edits),
+    import: (file, edits, replace) => client.importArchive(file, edits, replace),
+  },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {
     code: () => client.browserCode(),

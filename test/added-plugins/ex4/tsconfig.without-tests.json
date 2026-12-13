@@ -1,5 +1,5 @@
 {
-  // テストを除いたプラグインのファイルだけでも型が通るか（ビルトインの書き足しを matomezu の型がいつも含むか）
+  // Whether the types pass with only the plugin files, without the tests (whether the matomezu types always include the built-in additions)
   "extends": "../tsconfig.json",
   "include": ["../../../web/src/css.d.ts", "*.ts", "*.tsx"]
 }

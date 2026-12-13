@@ -3,7 +3,7 @@
 // 自分に戻る線は、ほかの線を描いたあとに、ほかの形とほかの線を避ける角に描く（同じ形の 2 本目からは、同じ角で輪を大きくする）
 import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea } from "../../base"
-import { captionBox, captionLabel } from "./caption"
+import { captionBox, captionLabel, captionLines } from "./caption"
 import { type Head, headDraw } from "./heads"
 import { endAtOf, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
@@ -326,7 +326,7 @@ export function linesBelongingPoints(
   return drawLines(handled, rects, elbow).flatMap(d => d.points.slice(1, -1))
 }
 
-// ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）。引数は linesBounds と同じ
+// ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）と、その行。引数は linesBounds と同じ
 export function linesDrawnPaths(
   lines: readonly ConnectorData[],
   rects: ReadonlyMap<string, PortArea>,
@@ -336,5 +336,6 @@ export function linesDrawnPaths(
     id: d.id,
     points: d.points,
     parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],
+    shownLines: d.caption ? [{ part: "caption", lines: captionLines(d.caption.text, d.caption.box) }] : [],
   }))
 }

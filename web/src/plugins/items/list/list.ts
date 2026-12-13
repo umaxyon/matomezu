@@ -18,6 +18,7 @@ import {
   LIST_SIZE,
   listCaptionWidth,
   listFitHeight,
+  listShownLines,
   listTruncated,
   MAX_ROW_LINES,
   placedListWidth,
@@ -79,7 +80,7 @@ export const LIST = kit.defineShape({
   kind: "shape",
   version: 1,
   title: "List",
-  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // スライドの並び（スライドと背景）にも置ける
+  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide", "@matomezu/slide:scales"], // スライドの並び（スライドと背景）にも置け、中身ごと拡大して描ける（高さは中身に合わせ、幅だけを変える）
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   toolbox: true,
@@ -95,6 +96,7 @@ export const LIST = kit.defineShape({
   captionWidth: list => listCaptionWidth(list.props.caption),
   // 文字が全部は出ない所と、キャプションを全部出すのに要る幅（size.ts）
   truncatedOf: (list, size) => listTruncated(list, size),
+  shownLinesOf: (list, size) => listShownLines(list, size), // AI に見せる語の途中の折り返しが見る、行の本文の描いた行
   // AI に見せる描いた色（塗りは台紙。ビューの CSS と同じ変数で、台紙の色は paint.ts）
   aiPaint: {
     roles: { fill: LIST_MOUNT, text: "var(--list-text)", line: "var(--list-frame-line)" },

@@ -8,6 +8,7 @@ import type { PageUsers } from "../core/page-users"
 import type { LiveWake } from "../core/settings"
 import { WARNINGS, type WarningCode } from "../core/warnings"
 import type {
+  ArchivePreviewAnswer,
   BackupConfigured,
   BackupList,
   BackupRestoring,
@@ -16,6 +17,7 @@ import type {
   EnabledPlugin,
   HostPeers,
   HostStatus,
+  ImportArchiveAnswer,
   PendingMessage,
   PluginProblems,
   UpdateStatus,
@@ -80,7 +82,23 @@ export const MOVED_IF_OFF_ANSWER = z.union([
   z.object({ ok: z.literal(false), reason: z.literal(BROKEN), stops: z.array(z.string()).optional() }),
 ])
 
-// POST api/screen-plugins/stage-path・stage-zip の答え（読めたら名乗りと、入れると無効に戻るので移る物・止まる物）
+// 足りない依存先 1 つ（常駐の plugin.Unmet）
+const UNMET = z.object({
+  kind: z.enum(["missing", "off", "version", "cycle"]),
+  dependency: z.string().optional(),
+  range: z.string().optional(),
+  version: z.string().optional(),
+})
+
+// インストール元（常駐の plugin.Origin）
+const INSTALL_ORIGIN = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("path"), path: z.string() }),
+  z.object({ kind: z.literal("npm"), registry: z.string(), name: z.string() }),
+  z.object({ kind: z.literal("url"), url: z.string() }),
+  z.object({ kind: z.literal("upload") }),
+])
+
+// POST api/screen-plugins/stage-source・stage-zip の答え（読めたら名乗り・版の比べ・インストール元と、入れると無効に戻るので移る物・止まる物）
 export const STAGE_ANSWER = z.union([
   z.object({
     ok: z.literal(true),
@@ -91,6 +109,12 @@ export const STAGE_ANSWER = z.union([
       version: z.string(),
       description: z.string().optional(),
       installed: z.string().optional(),
+      change: z.enum(["first", "newer", "same", "older"]),
+      origin: INSTALL_ORIGIN,
+      installedOrigin: INSTALL_ORIGIN.optional(),
+      sameOrigin: z.boolean(),
+      keepsOn: z.boolean(),
+      unmet: z.array(UNMET),
       moved: MOVED_UNITS,
       stops: z.array(z.string()),
       broken: z.boolean(),
@@ -105,6 +129,9 @@ export const IF_UNINSTALLED_ANSWER = z.intersection(MOVED_IF_OFF_ANSWER, z.objec
 export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
+  migrated: z
+    .array(z.object({ plugin: z.string(), pages: z.number().int().optional(), records: z.number().int().optional() }))
+    .optional(),
 })
 // 読めない物のフォルダへ移る物の並び moved の、無い type の鍵を外した物
 export const movedOf = <M extends { type?: string | undefined }>(moved: readonly M[]) =>
@@ -118,6 +145,7 @@ export const UnconfirmedSchema = z.object({
 export const PluginsSchema = z.object({
   moved: NoticeSchema.shape.moved.optional(),
   returned: z.number().int().optional(),
+  migrated: NoticeSchema.shape.migrated,
   by: z.string().optional(),
 })
 
@@ -289,6 +317,7 @@ export const DataSchema = z.object({
         ui: z.string().optional(), // 無効の物には無い
         css: z.string().optional(),
         disabled: z.boolean().optional(),
+        origin: INSTALL_ORIGIN.optional(), // インストール元（保管庫フォルダに入れた物で、記録のある物だけ。古い常駐は送らない）
       }),
     )
     .optional(),
@@ -297,6 +326,7 @@ export const DataSchema = z.object({
   pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
   touched: z.record(z.string(), z.string()).optional(),
   unreadableBooks: z.array(WarningSchema).optional(),
+  migrated: NoticeSchema.shape.migrated, // 起動したときに版を移し替えたページの数（最初に読んだ窓にだけ来る）
   // 設定画面の追加プラグインの行に出す問題（常駐の plugin_problems.go）。古い常駐は送らない
   pluginProblems: z
     .object({
@@ -304,19 +334,7 @@ export const DataSchema = z.object({
       owners: z.record(z.string(), z.array(z.string())),
       warned: z.array(z.string()),
       // 依存先が足りないプラグインごとの、足りない依存先（常駐の plugin.Unmet）。古い常駐は送らない
-      unmet: z
-        .record(
-          z.string(),
-          z.array(
-            z.object({
-              kind: z.enum(["missing", "off", "version", "cycle"]),
-              dependency: z.string().optional(),
-              range: z.string().optional(),
-              version: z.string().optional(),
-            }),
-          ),
-        )
-        .optional(),
+      unmet: z.record(z.string(), z.array(UNMET)).optional(),
       failed: z.record(z.string(), z.string()).optional(),
     })
     .optional() satisfies z.ZodType<PluginProblems | undefined>,
@@ -401,6 +419,7 @@ export const BookAnnotationsSchema = z.object({ bookAnnotations: z.record(z.stri
 export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
 // バックアップの一覧と設定（常駐の backup.go の BackupList）、設定を変えた答え、リストアを頼んだ答え
 export const BackupListSchema = z.object({
+  database: z.string(),
   daily: z.enum(["on", "off"]),
   keep: z.number().int(),
   dir: z.string(),
@@ -410,6 +429,36 @@ export const BackupListSchema = z.object({
   ),
   restoreFailed: z.boolean(),
 }) satisfies z.ZodType<BackupList>
+const COUNTS = z.record(z.string(), z.number())
+export const ARCHIVE_PREVIEW_ANSWER = z.union([
+  z.object({
+    ok: z.literal(true),
+    preview: z.object({
+      root: z.object({ subject: z.string(), id: z.string() }),
+      record: z.unknown(),
+      replaces: z.boolean(),
+      counts: COUNTS,
+      nowCounts: COUNTS,
+      books: z.number(),
+      pages: z.number(),
+      assets: z.number(),
+      misfits: z.array(z.object({ kind: z.string(), count: z.number() })),
+      missingPlugins: z.array(z.string()),
+      collisions: z.number(),
+      conflicts: z.array(z.string()),
+      importable: z.boolean(),
+      beingEdited: z.literal(true).optional(),
+    }),
+  }),
+  z.object({ ok: z.literal(false), reason: z.enum(["too-large", "not-archive", "newer"]) }),
+]) satisfies z.ZodType<ArchivePreviewAnswer>
+export const IMPORT_ARCHIVE_ANSWER = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum(["too-large", "not-archive", "newer", "not-importable", "being-edited"]),
+  }),
+]) satisfies z.ZodType<ImportArchiveAnswer>
 export const BACKUP_CONFIGURED = z.union([
   z.object({ ok: z.literal(true), backups: BackupListSchema }),
   z.object({ ok: z.literal(false), reason: z.literal("not-writable") }),

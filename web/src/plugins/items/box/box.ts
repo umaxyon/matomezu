@@ -8,7 +8,7 @@ import { SHOWN_KINDS } from "../../../plugin-api"
 import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
-import { BOX_MIN, BOX_SIZE, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
+import { BOX_MIN, BOX_SIZE, boxShownLines, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
 
 // 箱の塗りのテーマキー（色の見本の「なし」もこの色）
 export const BOX_FILL = {
@@ -113,6 +113,8 @@ const BOX_BASE = {
   captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
   // 文字が全部は出ないブロックと、全部を出すのに要る大きさ（size.ts）
   truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
+  // AI に見せる語の途中の折り返しが見る、ブロックごとの描いた行
+  shownLinesOf: (box: BoxShape, size: Size) => boxShownLines(box.blocks ?? [], size),
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
   labelOf: (box: BoxShape & { id: string }, id: string) => {

@@ -9,11 +9,11 @@ import { ENABLED_PLUGINS } from "../settings/enabled-plugins"
 import { useAddedPluginTitle, usePluginTitle } from "../settings/hooks"
 import { NO_TYPE } from "./library-rows"
 
-// 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）。どちらも原因の定義のプラグイン owners（core/unreadable-owners.ts。分からなければ空）を持つ。
+// 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）・プラグインがデータより古い（W041）。どれも原因の定義のプラグイン owners（core/unreadable-owners.ts。分からなければ空）を持つ。
 // 持ち主の分からないタイプ（W027）・タイプのプラグイン plugin が
 // 無効（入れてあり、有効の設定が切ってある）・動いていない（入れてあり有効だが、依存先が足りない・立つときに読めずに外した・そのタイプを持たない）・入っていない（W027）
 export type Reason =
-  | { word: "shape" | "rules"; owners: readonly string[] }
+  | { word: "shape" | "rules" | "older"; owners: readonly string[] }
   | { word: "unowned" }
   | { word: PluginWord; plugin: string }
 type PluginWord = "disabled" | "stopped" | "absent"
@@ -30,6 +30,7 @@ export function reasonOf(
 ): Reason {
   if (code === "W005" || code === "W028") return { word: "shape", owners }
   if (code === "W006" || code === "W029") return { word: "rules", owners }
+  if (code === "W041") return { word: "older", owners }
   if (type === NO_TYPE) return { word: "unowned" }
   const plugin = splitId(type).owner
   if (plugin === null) return { word: "unowned" }
@@ -89,6 +90,12 @@ export function useReasonText(): (reason: Reason) => string {
       case "rules": {
         const plugins = titles(reason.owners)
         return plugins === "" ? t("It breaks the rules") : t("It breaks the rules: {plugins}", { plugins })
+      }
+      case "older": {
+        const plugins = titles(reason.owners)
+        return plugins === ""
+          ? t("The plugin is older than the data")
+          : t("The plugin is older than the data: {plugins}", { plugins })
       }
       case "unowned":
         return t("No plugin for it")

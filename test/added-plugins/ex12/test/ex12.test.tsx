@@ -20,7 +20,7 @@ const make = () => {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open a book screen with a stage that has nothing open)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -37,14 +37,14 @@ const panel = (row: string) => document.querySelector(`[data-ex12-row="${row}"] 
 const heightOf = (id: string) =>
   (document.querySelector(`[data-ex12-row="${id}"] [data-ex12-screen]`) as HTMLElement).style.height
 
-test("縦に並べるスクリーンアレンジメントに替えると、開いているスクリーンが全部並び、下の行は出ない。1 枚ずつに戻せる", () => {
+test("switching to the vertical screen arrangement lines up all open screens and hides the bottom row. It can be switched back to one at a time", () => {
   const instance = make()
   const window = () => instance.state.getState().window
   expect(window().arrangement).toBe("@matomezu/base:one-screen")
   expect(document.querySelector("[data-ex12-stack]")).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "縦に並べる" }))
   expect(window().arrangement).toBe("ex12:stack")
-  // 最初から開いているコントロールセンターと、ブックスクリーンが並ぶ
+  // The control center and the book screen, open from the start, are lined up
   expect(rows()).toEqual(window().screens.map(s => s.id))
   expect(rows()).toHaveLength(2)
   expect(screen.queryByRole("button", { name: "コントロールセンター" })).toBeNull()
@@ -53,7 +53,7 @@ test("縦に並べるスクリーンアレンジメントに替えると、開�
   expect(document.querySelector("[data-ex12-stack]")).toBeNull()
 })
 
-test("同じ定義のスクリーンを何枚でも開いて並べ、スクリーンごとの高さを持つ。閉じると高さの値も消える", () => {
+test("any number of screens of the same definition can be opened and stacked, each with its own height. Closing one also removes its height value", () => {
   const instance = make()
   fireEvent.click(screen.getByRole("button", { name: "縦に並べる" }))
   fireEvent.click(screen.getByRole("button", { name: "パネルを足す" }))
@@ -62,20 +62,20 @@ test("同じ定義のスクリーンを何枚でも開いて並べ、スクリ�
   const [first, second] = rows().slice(2) as [string, string]
   expect(panel(first)?.textContent).toBe("パネル 1")
   expect(panel(second)?.textContent).toBe("パネル 2")
-  // 高さはスクリーンごと（既定 240px）。変えた値は、そのスクリーンの値として画面の場所に入る
+  // The height is per screen (default 240px). A changed value goes into the address as that screen's value
   expect(heightOf(first)).toBe("240px")
   fireEvent.click(document.querySelector(`[data-ex12-row="${first}"] button`) as HTMLElement)
   expect(heightOf(first)).toBe("340px")
   expect(heightOf(second)).toBe("240px")
   expect(instance.address().screens.find(s => s.id === first)?.states).toEqual({ "ex12:height": 340 })
   expect(instance.address().screens.find(s => s.id === first)?.props).toEqual({ label: "パネル 1" })
-  // 閉じる
+  // Close
   fireEvent.click(document.querySelectorAll(`[data-ex12-row="${first}"] button`)[1] as HTMLElement)
   expect(rows()).toHaveLength(3)
   expect(instance.state.getState().pluginValues.screens[first]).toBeUndefined()
 })
 
-test("並んだスクリーンのうち、押した 1 枚がカレントスクリーンになる（見えているのは全部のまま）", () => {
+test("of the stacked screens, the one pressed becomes the current screen (all stay visible)", () => {
   make()
   fireEvent.click(screen.getByRole("button", { name: "縦に並べる" }))
   fireEvent.click(screen.getByRole("button", { name: "パネルを足す" }))
@@ -89,7 +89,7 @@ test("並んだスクリーンのうち、押した 1 枚がカレントスク�
   expect(panel(second)?.getAttribute("data-shown")).toBe("true")
 })
 
-test("ブックスクリーンを 2 枚並べると、どちらもステージを描き、2 枚目のステージにも操作が届く", () => {
+test("with two book screens stacked, both draw a stage and operations reach the second stage too", () => {
   const instance = make()
   fireEvent.click(screen.getByRole("button", { name: "縦に並べる" }))
   fireEvent.click(screen.getAllByRole("button", { name: "ブックスクリーンを足す" })[0] as HTMLElement)

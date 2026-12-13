@@ -26,6 +26,7 @@ func backups(t *testing.T, dir string) []string {
 
 // 表の形を移し替えるときは、移し替える前のデータベースを、形の番号を名前に入れてバックアップのフォルダへ写す。移し替える物が無ければ写さない
 func TestTheDataIsBackedUpBeforeItsFormChanges(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	path, dst := filepath.Join(dir, "data.db"), filepath.Join(dir, "backups")
 	beforeMigration(t, path, 29)
@@ -50,6 +51,7 @@ func TestTheDataIsBackedUpBeforeItsFormChanges(t *testing.T) {
 
 // 開いたあとに整えても（索引をまとめ直し、空いた所を詰める）、探す文字の当たりは変わらない
 func TestTidyingKeepsTheSearchHits(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	s := open(t, path)
 	putTexts(t, s, SearchText{Kind: "x:card", Ref: "a", Title: "apple pie"}, SearchText{Kind: "x:card", Ref: "b", Body: "banana bread"})

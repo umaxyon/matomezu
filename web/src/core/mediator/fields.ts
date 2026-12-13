@@ -111,6 +111,7 @@ const DEF_FIELDS = {
     tokens: p,
     tools: p,
     version: p,
+    migrate: p,
   },
   controlCenters: { id: p, actions: p, subjects: p, fixedUserSettings: p },
   shapeItems: {
@@ -127,6 +128,7 @@ const DEF_FIELDS = {
     title: p,
     tokens: p,
     version: p,
+    migrate: p,
   },
   connectorItems: {
     borrowedTokens: p,
@@ -138,6 +140,7 @@ const DEF_FIELDS = {
     title: p,
     tokens: p,
     version: p,
+    migrate: p,
   },
   actions: {
     aiDescription: p,
@@ -231,6 +234,7 @@ const DEF_FIELDS = {
     aiOrder: p,
     aiRow: p,
     annotations: p,
+    archive: p,
     assetsOf: p,
     boundEntry: m,
     boundRecords: m,
@@ -239,6 +243,9 @@ const DEF_FIELDS = {
     keys: p,
     numbered: p,
     record: p,
+    version: p,
+    migrate: p,
+    pageCopies: p,
     refers: p,
     role: p,
     searchTexts: p,

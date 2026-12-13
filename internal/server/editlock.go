@@ -5,7 +5,11 @@ package server
 // AI のアクション（と、利用者でも編集ロックで断るアクション）が、どこかの窓が知らせた物を変えるか消すなら、何も変えずに断る（being-edited）。
 // 断るかはエンジンが決め（engine.Input の Watched を、どのアクションにも渡す）、ここは窓の知らせをまとめるだけ。窓が離れたら、その窓の分は消える
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+)
 
 // Locks は、窓が知らせた、利用者が直している物
 type Locks struct {
@@ -69,4 +73,21 @@ func (h *Hub) watchedRecordAnnotations() map[string]map[string][]string {
 		}
 	}
 	return all
+}
+
+// lockedIn は、どこかの窓で利用者が、ページかフォルダ entries（ブックならそのブックのアノテーションも）の中の物か、レコード records かそのアノテーションを直しているか（h.mu を持って呼ぶ）
+func (h *Hub) lockedIn(entries []string, records []engine.WorkKey) bool {
+	edit, books := h.watched(), h.watchedBookAnnotations()
+	for _, id := range entries {
+		if len(edit[id]) > 0 || len(books[id]) > 0 {
+			return true
+		}
+	}
+	held, notes := h.watchedRecords(), h.watchedRecordAnnotations()
+	for _, k := range records {
+		if slices.Contains(held[k.Subject], k.ID) || len(notes[k.Subject][k.ID]) > 0 {
+			return true
+		}
+	}
+	return false
 }

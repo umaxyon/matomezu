@@ -213,6 +213,14 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	if plan != nil {
 		keepSharedPlaces(plan, shared)
 	}
+	if k, hidden := h.writesHiddenRecord(out); plan != nil && hidden {
+		// 今の定義と違う版で書いて残したレコード（定義より新しい版の物など）と同じ id へ書く。残した物を消さないよう、何も変えずに断る
+		done = Performed{OK: false, Reason: reasonRefused, Kind: "other-version-record", Message: hiddenRecordMessage,
+			Detail: fmt.Sprintf("the record %s of %s was written by another version of its plugin and is kept unused (see the warnings in actions), so it cannot be written until that version of the plugin is back", k.id, k.subject)}
+		h.remember(p.Key, done)
+		h.ack(p, done)
+		return done, nil, nil
+	}
 	if plan == nil || h.touchesUnreadable(out) {
 		// 新しく足すページ・フォルダの id が、状態にもう在る（エンジンが受けたブックの外に）か、読めない物のフォルダの物の行を書き換える。何も変えずに断る
 		done = Performed{OK: false, Reason: reasonRefused}

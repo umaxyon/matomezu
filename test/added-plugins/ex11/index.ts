@@ -1,8 +1,8 @@
-// ex11: 自分の列挙を宣言し、ほかのプラグイン（ディレクトリ構成図）が宣言した列挙にも値を足す追加プラグイン。中身のアイコンに「レビュー」を足し、フォルダとファイルに付けられるようにする（絵は ui で結ぶ）
+// ex11: an added plugin that declares its own enum and also adds values to an enum declared by another plugin (the directory diagram). It adds "Review" to the content icons so it can be put on folders and files (the picture is bound in ui)
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 
-// 自分の列挙（宣言）と、その値を足す
+// Its own enum (declaration) and its values
 export const LEVEL = kit.defineEnum({
   id: "level",
   title: "level",
@@ -17,7 +17,7 @@ export const LEVEL_LOW = kit.defineEnumValue({
   data: { weight: 1 },
 })
 
-// ほかのプラグインの列挙に値を足す
+// Adds a value to another plugin's enum
 export const ICON_REVIEW = kit.defineEnumValue({
   id: "icon-review",
   enum: "@matomezu/dir:node-icon",

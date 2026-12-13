@@ -22,7 +22,7 @@ const make = () => {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is none, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -33,7 +33,7 @@ const make = () => {
   return instance
 }
 
-// フローのブックを作って開き、ページを 1 つ足す
+// Create and open a flow book, and add one page
 const flow = (instance: ReturnType<typeof make>) => {
   act(() => {
     expect(createBookIn(instance, "s1", { title: "フロー" })).toBe(true)
@@ -46,10 +46,10 @@ const flow = (instance: ReturnType<typeof make>) => {
   return { on: { book }, page }
 }
 
-test("フローのブックに判断のひし形とビルトインの箱を置いて線でつなぎ、追加の設定を変え、ビルトインの紙のプレゼンテーションで描く", () => {
+test("place the decision diamond and a built-in box in a flow book, connect them with a line, change the added setting, and draw with the built-in paper presentation", () => {
   const instance = make()
   const { on, page } = flow(instance)
-  // ビルトインの箱を置き、文字のブロックを 1 つ足す（足せなければその断り）
+  // Place a built-in box and add one text block (or the refusal if it cannot be added)
   const placeWithBlock = (item: "@matomezu/box:shape-box", x: number, text: string) => {
     const on = { page: page().id }
     const placed = instance.actions.perform("@matomezu/paper:item-place", { item, at: { x, y: 40 } }, on)
@@ -65,7 +65,7 @@ test("フローのブックに判断のひし形とビルトインの箱を置�
   const place = (item: "ex2:diamond" | "@matomezu/box:shape-box", x: number, caption: string) => {
     let r: ReturnType<typeof instance.actions.perform> | undefined
     act(() => {
-      // ビルトインの箱の文字はブロック、ひし形はキャプション
+      // The text of the built-in box is a block; the diamond uses a caption
       r =
         item === "ex2:diamond"
           ? instance.actions.perform(
@@ -101,7 +101,7 @@ test("フローのブックに判断のひし形とビルトインの箱を置�
   expect(document.querySelector("[data-ex2-diamond]")?.textContent).toBe("判断")
 })
 
-test("自分のアクションで判断に答える。判断のひし形でないアイテムには断る", () => {
+test("answer a decision with its own action; refuse for an item that is not a decision diamond", () => {
   const instance = make()
   const { page } = flow(instance)
   act(() => {
@@ -133,10 +133,10 @@ test("自分のアクションで判断に答える。判断のひし形でな�
   )
 })
 
-test("追加のダイアログで置き、編集のダイアログで答える（追加は開いた側が渡した置き方に項目の値を渡し、編集は usePerform でアクションを行い、useItem で今の答えを、usePageById でページの名前を読む）", () => {
+test("place with the add dialog and answer with the edit dialog (add passes the setting values to the way of placing given by the opener; edit performs the action with usePerform and reads the current answer with useItem and the page name with usePageById)", () => {
   const instance = make()
   const { page } = flow(instance)
-  // 置き方は開いた側（紙）が渡す。ここでは渡された項目の値で、そのまま置く
+  // The way of placing is given by the opener (the paper). Here it places directly with the setting values it receives
   const place = (props: object) =>
     instance.actions.perform(
       "@matomezu/paper:item-place",
@@ -162,7 +162,7 @@ test("追加のダイアログで置き、編集のダイアログで答える�
   fireEvent.click(screen.getByRole("button", { name: "いいえ" }))
   expect(page().items![0]!.props).toMatchObject({ answer: "no" })
   expect(screen.queryByRole("dialog")).toBeNull()
-  // 開き直すと、今の答えのボタンが押された見た目
+  // When reopened, the button of the current answer looks pressed
   act(() =>
     instance.actions.openDialog("s1", "ex2:diamond-edit", { page: page().id, item: item.id, update: () => WRITTEN }),
   )
@@ -170,7 +170,7 @@ test("追加のダイアログで置き、編集のダイアログで答える�
   expect(screen.getByRole("button", { name: "はい" }).getAttribute("aria-pressed")).toBe("false")
 })
 
-test("判断のひし形は、選んでいないビルトインのタイプ（図面）のブックには置けない", () => {
+test("the decision diamond cannot be placed in a book of a built-in type (drawing) that does not select it", () => {
   const instance = make()
   act(() => {
     createBookIn(instance, "s1", { title: "図面" })
@@ -188,7 +188,7 @@ test("判断のひし形は、選んでいないビルトインのタイプ（�
   expect(r).toMatchObject({ ok: false, reason: "refused" })
 })
 
-test("絵を base の部品に渡して作った凧のシェイプは、図面に置けて描け、フローチャートには置けない", () => {
+test("the kite shape built by passing art to the base helper can be placed and drawn on a drawing, but not on a flowchart", () => {
   const instance = make()
   expect(instance.catalog.core.pageTypes.get("@matomezu/drawing:drawing")?.items.allowed).toContain("ex2:shape-kite")
   expect(instance.catalog.core.pageTypes.get("@matomezu/flowchart:flowchart")?.items.allowed).not.toContain(

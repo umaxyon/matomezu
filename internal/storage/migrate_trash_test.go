@@ -15,7 +15,7 @@ func openBeforeTrash(t *testing.T, qs ...string) (folders, pages map[string]stri
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, trashMigration, qs...)
 	s = open(t, path)
-	db := s.(*sqliteStorage).db
+	db := s.(*sqlStorage).db.DB
 	entries, err := s.Entries()
 	if err != nil {
 		t.Fatal(err)
