@@ -1,7 +1,7 @@
 // 図面のアクションとコマンドとダイアログ: ページの形を、上下左右の並びを変えずに列と行にそろえ、隣り合う形の間を空ける（自動で整列。確かめてから行う）。
 // 並べ方は align.ts の alignShapes で、親が同じ形どうしごとに、入れ子の箱の中の子から先に並べる（箱は子まで入る大きさに base が広げる）。
 // そろえる端の選び方と、押すだけか詰めるかの候補を、線のもつれ（base の tangleScore）で比べて選ぶ（同じ位置になった候補は 1 つに）。
-// 並べ直したら線の端の固定と手直しを外す（つなぐものの定義の unpin。keepEnds なら外さない）。紙に収まらなければ、紙の中へずらし、
+// 並べ直したら線の手で直した途中の区間を外す（つなぐものの定義の unpin。端の固定は形についていくので残し、unpinEnds なら外す）。紙に収まらなければ、紙の中へずらし、
 // 間隔を小さくして試し、元の間より広げない形でも収まらなければ断る（可変ページは紙の外へはみ出してよく、印刷区画が増える）
 import { z } from "zod"
 import {
@@ -97,10 +97,10 @@ function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): ItemPage
   return { ...page, items: pageItemsOf(page).map(i => moved.get(i.id) ?? i) }
 }
 
-// ページ page を並べ直したページ（線の端の固定を外すかは keepEnds）。紙に収まらなければ null
-function alignedPage(catalog: CoreCatalog, page: ItemPage, keepEnds: boolean): ItemPage | null {
+// ページ page を並べ直したページ（線の手で直した途中の区間は外し、端の固定も外すかは unpinEnds）。紙に収まらなければ null
+function alignedPage(catalog: CoreCatalog, page: ItemPage, unpinEnds: boolean): ItemPage | null {
   const grows = growOf(catalog, page) !== NO_GROW
-  const ends = (p: ItemPage) => (keepEnds ? p : unpinPage(catalog, p))
+  const ends = (p: ItemPage) => unpinPage(catalog, p, unpinEnds)
   const captions = pathTextSizes(catalog, page)
   // 同じ位置になった候補は 1 つに（点数を付ける手間を減らす）
   const seen = new Set<string>()
@@ -128,13 +128,13 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, keepEnds: boolean): I
 export const PAGE_ALIGN = kit.defineAction({
   id: "page-align",
   aiDescription:
-    "Tidy the shapes of a drawing page without changing their order (which is left of, right of, above or below which): shapes nearly in a column are lined up on the edge they were nearest on (left, middle or right; rows likewise on top, middle or bottom), and shapes side by side get a gap wide enough for the caption of a line between them. Shapes inside a nest box are tidied inside it first. Of these ways (and the same packed closer), the one whose lines cross and overlap least is taken. If none fits on the paper, smaller gaps are tried, then gaps no wider than before. Lines lose their fixed ends and hand-set routes unless keepEnds is true. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) they may go beyond the paper, adding print areas.",
+    "Tidy the shapes of a drawing page without changing their order (which is left of, right of, above or below which): shapes nearly in a column are lined up on the edge they were nearest on (left, middle or right; rows likewise on top, middle or bottom), and shapes side by side get a gap wide enough for the caption of a line between them. Shapes inside a nest box are tidied inside it first. Of these ways (and the same packed closer), the one whose lines cross and overlap least is taken. If none fits on the paper, smaller gaps are tried, then gaps no wider than before. Lines lose their hand-set routes; their fixed ends stay (they move with the shapes) unless unpinEnds is true. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) they may go beyond the paper, adding print areas.",
   title: "Auto align",
   target: "page",
-  args: z.strictObject({ keepEnds: z.boolean().optional() }),
+  args: z.strictObject({ unpinEnds: z.boolean().optional() }),
   permissionScope: "page",
   run: (page, args, ctx) => {
-    const next = alignedPage(ctx.catalog, page, args.keepEnds ?? false)
+    const next = alignedPage(ctx.catalog, page, args.unpinEnds ?? false)
     if (!next) return { declined: "the shapes do not fit on the paper, even with smaller gaps" }
     return { next, result: {} }
   },

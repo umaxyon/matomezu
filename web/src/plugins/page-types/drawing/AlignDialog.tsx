@@ -1,5 +1,5 @@
 // 自動で整列の確認のダイアログ: 「レイアウトを自動で整えてもよいですか？」と聞き、実行でアクション page-align を行う。
-// ページに端を固定した線か手で直した線があるときだけ、それを残すかの切り替えを出す（最初はオフ。固定を外す）。
+// ページに端を固定した線があるときだけ、それも外すかの切り替えを出す（最初はオフ。固定は形についていくので残す）。
 // 断られたら、閉じずに理由を出す（認可ステップが止めたならそのステップの名前、ほかは紙に収まらない）
 import { useId, useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../plugin-api"
@@ -16,13 +16,13 @@ export function AlignDialog({ args, onClose }: DialogProps<{ page: string }>) {
   const found = usePageById(args.page)
   const page = found === NO_PAGE ? undefined : found
   const perform = usePerform()
-  const [keepEnds, setKeepEnds] = useState(false)
+  const [unpinEnds, setUnpinEnds] = useState(false)
   const [refused, setRefused] = useState<MessageKey | null>(null) // 断られたわけの文言
   if (!page) return null
-  const pinned = unpinPage(catalog, page) !== page
-  const label = t("Keep the fixed ends of lines")
+  const pinned = unpinPage(catalog, page) !== unpinPage(catalog, page, false)
+  const label = t("Unpin the ends of lines")
   const run = () => {
-    const done = perform(PAGE_ALIGN.id, keepEnds && pinned ? { keepEnds: true } : {}, { page: page.id })
+    const done = perform(PAGE_ALIGN.id, unpinEnds && pinned ? { unpinEnds: true } : {}, { page: page.id })
     if (done.ok) onClose()
     else setRefused(refusalMessage(catalog, done, kit.message("Does not fit on the paper")))
   }
@@ -44,7 +44,7 @@ export function AlignDialog({ args, onClose }: DialogProps<{ page: string }>) {
         {pinned && (
           <div className={rowClass}>
             <span>{label}</span>
-            <Switch label={label} checked={keepEnds} onChange={setKeepEnds} />
+            <Switch label={label} checked={unpinEnds} onChange={setUnpinEnds} />
           </div>
         )}
         {refused && <Problem>{t(refused)}</Problem>}

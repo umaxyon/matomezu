@@ -123,14 +123,16 @@ test("ページを整列すると、並びは変わらず、2 回目は動かな
   expect(rectsOf(CORE_CATALOG, twice.next as never)).toEqual(rectsOf(CORE_CATALOG, once.next as never))
 })
 
-test("線の端の固定は既定で外し、keepEnds なら残す", () => {
+test("手で直した途中の区間は外し、線の端の固定は既定で残し、unpinEnds なら外す", () => {
   const page = testPage(DRAWING, "p", {
     title: "p",
-    items: [shape("a", 40, 40), shape("b", 300, 60), line("a", "b", { exitAt: 0.3, enterAt: 0.8 })],
+    items: [shape("a", 40, 40), shape("b", 300, 60), line("a", "b", { exitAt: 0.3, enterAt: 0.8, via: [200] })],
   } as never) as never
-  const props = (p: never) => connectorsOf(p)[0]?.props as { exitAt?: number }
-  expect(props(align(page).next as never).exitAt).toBeUndefined()
-  expect(props(align(page, { keepEnds: true }).next as never).exitAt).toBe(0.3)
+  const props = (p: never) => connectorsOf(p)[0]?.props as { exitAt?: number; via?: number[] }
+  const kept = props(align(page).next as never)
+  expect(kept.exitAt).toBe(0.3)
+  expect(kept.via).toBeUndefined()
+  expect(props(align(page, { unpinEnds: true }).next as never).exitAt).toBeUndefined()
 })
 
 test("紙に収まらなければ断り、可変ページなら紙の外へ広げる", () => {
