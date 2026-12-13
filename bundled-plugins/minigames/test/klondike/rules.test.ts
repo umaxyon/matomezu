@@ -1,6 +1,16 @@
 // クロンダイクの決まり: 配る・めくる・置ける所・動かす・点数・行き先
 import { expect, test } from "bun:test"
-import { autoTarget, canPlace, deal, drawStock, move, POINTS, type Table, tableText, won } from "../game/rules"
+import {
+  autoTarget,
+  canPlace,
+  deal,
+  drawStock,
+  move,
+  POINTS,
+  type Table,
+  tableText,
+  won,
+} from "../../klondike/game/rules"
 
 const c = (rank: number, suit: number) => suit * 13 + rank - 1
 const empty = (): Table => ({

@@ -1,6 +1,15 @@
 // リバーシの決まり（置く・裏返す・パス・終局・枚数）を確かめる
 import { expect, test } from "bun:test"
-import { boardText, cellAt, counts, initialBoard, legalMoves, nextTurn, place, winnerOf } from "../game/rules"
+import {
+  boardText,
+  cellAt,
+  counts,
+  initialBoard,
+  legalMoves,
+  nextTurn,
+  place,
+  winnerOf,
+} from "../../reversi/game/rules"
 
 // 文字の絵（行ごと 8 文字、. 1 2）から盤を作る
 const boardOf = (rows: string[]) => rows.join("")

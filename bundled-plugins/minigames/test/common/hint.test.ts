@@ -1,6 +1,6 @@
 // ヒントを頼む流れの共通の所: 返事を受けてよいかの守りと、届かなかった時の卓（ゲームごとの所は各ゲームのテスト）
 import { expect, test } from "bun:test"
-import { afterUndelivered, asking, hintLetter, replyFrom } from "../hint"
+import { afterUndelivered, asking, hintLetter, replyFrom } from "../../common/hint"
 
 const playing: { status: string; waiting?: string; asked?: string; stopped?: string } = {
   status: "playing",

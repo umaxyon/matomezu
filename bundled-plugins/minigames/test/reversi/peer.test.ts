@@ -17,8 +17,8 @@ import {
   GAME_WAIT,
   type Game,
   type Player,
-} from ".."
-import { playersSeenFrom, RULES_VERSION, relayDecision } from "../game/peer"
+} from "../../reversi"
+import { playersSeenFrom, RULES_VERSION, relayDecision } from "../../reversi/game/peer"
 
 let n = 0
 const NOW = "2026-11-30T00:00:00.000Z"

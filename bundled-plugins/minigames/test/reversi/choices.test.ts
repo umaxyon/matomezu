@@ -1,6 +1,6 @@
 // 画面が使う決まり: 並べるホスト・変える設定・戻す設定
 import { expect, test } from "bun:test"
-import type { Game, Player } from ".."
+import type { Game, Player } from "../../reversi"
 import {
   endedByOther,
   hostRows,
@@ -11,7 +11,7 @@ import {
   restorePlan,
   settingsAfterRestore,
   settingsToRestore,
-} from "../game/choices"
+} from "../../reversi/game/choices"
 
 const peer = (o: Partial<PeerLook>): PeerLook => ({
   hostId: "B",

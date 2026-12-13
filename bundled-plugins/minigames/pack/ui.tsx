@@ -22,12 +22,12 @@ import {
 import { useEffect, useState } from "react"
 import { kit } from "../kit"
 import { KLONDIKE_END, KLONDIKE_START } from "../klondike"
-import { KlondikeAreaView, useKlondike, useKlondikeLeft } from "../klondike/ui"
+import { KlondikeAreaView, KlondikePictureView, useKlondike, useKlondikeLeft } from "../klondike/ui"
 import { MINES_END, MINES_START } from "../mines"
 import { type Level, minesFor } from "../mines/game/rules"
-import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, useMinesLeft, useMinesOn } from "../mines/ui"
+import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, MinesPictureView, useMinesLeft, useMinesOn } from "../mines/ui"
 import { START_DIALOG } from "../reversi"
-import { ReversiAreaView, ReversiFooterView, useCurrentGame } from "../reversi/ui"
+import { ReversiAreaView, ReversiFooterView, ReversiPictureView, useCurrentGame } from "../reversi/ui"
 import { CHOOSE_DIALOG } from "."
 import styles from "./ui.module.css"
 
@@ -90,49 +90,6 @@ function PackAreaView() {
 function PackFooterView() {
   return useAreaGame() === "reversi" ? <ReversiFooterView /> : null
 }
-
-// ゲームを選ぶ札の絵（小さな盤の絵）
-const ReversiPicture = () => (
-  <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
-    <rect width="64" height="64" rx="6" fill="#2f7d4a" />
-    <path d="M16 0V64M32 0V64M48 0V64M0 16H64M0 32H64M0 48H64" stroke="#1d5532" strokeWidth="1" />
-    <circle cx="24" cy="24" r="6" fill="#111" />
-    <circle cx="40" cy="40" r="6" fill="#111" />
-    <circle cx="40" cy="24" r="6" fill="#f5f5f5" />
-    <circle cx="24" cy="40" r="6" fill="#f5f5f5" />
-  </svg>
-)
-const MinesPicture = () => (
-  <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
-    <rect width="64" height="64" rx="6" fill="#c9d3df" />
-    <path d="M16 0V64M32 0V64M48 0V64M0 16H64M0 32H64M0 48H64" stroke="#8a99ab" strokeWidth="1" />
-    <rect x="0" y="32" width="32" height="32" fill="#eef2f6" />
-    <text x="8" y="45" fontSize="11" fontWeight="700" fill="#2b6cd6">
-      1
-    </text>
-    <text x="24" y="45" fontSize="11" fontWeight="700" fill="#2f8a3a">
-      2
-    </text>
-    <text x="38" y="28" fontSize="12">
-      🚩
-    </text>
-  </svg>
-)
-
-const KlondikePicture = () => (
-  <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
-    <rect x="6" y="10" width="26" height="36" rx="3" fill="#17294c" stroke="#f2c56b" transform="rotate(-10 19 28)" />
-    <rect x="22" y="14" width="26" height="36" rx="3" fill="#fff" stroke="#8a8f9c" />
-    <text x="26" y="26" fontSize="10" fontWeight="bold" fill="#c12542">
-      A
-    </text>
-    <circle cx="35" cy="36" r="6" fill="#c12542" />
-    <rect x="34" y="18" width="26" height="36" rx="3" fill="#fff" stroke="#8a8f9c" transform="rotate(10 47 36)" />
-    <text x="40" y="30" fontSize="10" fontWeight="bold" fill="#202337" transform="rotate(10 47 36)">
-      K
-    </text>
-  </svg>
-)
 
 // 難しさの札の絵: どこに出すかの小さな図（カード・レーン・コンテンツエリア）
 function PlacePicture({ level }: { level: Level }) {
@@ -355,15 +312,15 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
       {step === "games" ? (
         <div className={styles.games}>
           <button type="button" className={styles.game} onClick={reversi}>
-            <ReversiPicture />
+            <ReversiPictureView />
             <span>{t("reversi")}</span>
           </button>
           <button type="button" className={styles.game} onClick={() => setStep("mines")}>
-            <MinesPicture />
+            <MinesPictureView />
             <span>{t("mines")}</span>
           </button>
           <button type="button" className={styles.game} onClick={() => setStep("klondike")}>
-            <KlondikePicture />
+            <KlondikePictureView />
             <span>{t("klondike")}</span>
           </button>
         </div>

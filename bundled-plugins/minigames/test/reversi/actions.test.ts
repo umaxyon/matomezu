@@ -2,8 +2,16 @@
 // 始める・置くは matomezu の中で行い（引数の形と利用者だけの印も通る）、レシーバーは届いた 1 通の ctx を作って run を直に呼ぶ（常駐が運ぶ所は matomezu のテスト）
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
-import MINIGAMES from "../.."
-import { GAME_END, GAME_MOVE_RECEIVE, GAME_RESUME, GAME_START, GAME_UNDELIVERED, type Game, type Player } from ".."
+import {
+  GAME_END,
+  GAME_MOVE_RECEIVE,
+  GAME_RESUME,
+  GAME_START,
+  GAME_UNDELIVERED,
+  type Game,
+  type Player,
+} from "../../reversi"
+import MINIGAMES from "../../reversi/.."
 
 const make = () =>
   createMatomezu({ plugins: [...BUILTIN, MINIGAMES], controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })

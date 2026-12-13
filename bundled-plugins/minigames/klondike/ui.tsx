@@ -416,6 +416,31 @@ function WinView({ game, l }: { game: KlondikeGame; l: Layout }) {
   )
 }
 
+// ゲームを選ぶ札の絵: 本物の札（表と裏）を、決まった並びで緑の台の上に小さく描く
+const PICTURE: readonly { card?: Card; x: number; y: number }[] = [
+  { x: 4, y: 4 },
+  { card: 19, x: 26, y: 4 },
+  { card: 12, x: 4, y: 34 },
+  { x: 26, y: 34 },
+  { card: 37, x: 26, y: 42 },
+]
+export function KlondikePictureView() {
+  const cw = 20
+  return (
+    <div className={styles.picture} aria-hidden>
+      {PICTURE.map(p => (
+        <span
+          key={`${p.x}-${p.y}`}
+          className={styles.card}
+          style={{ left: p.x, top: p.y, width: cw, height: cw * 1.4 }}
+        >
+          {p.card === undefined ? <CardBack /> : <CardFace card={p.card} cw={cw} />}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export function KlondikeAreaView({ game }: { game: KlondikeGame }) {
   const [ref, width] = useWidth()
   const l = layoutOf(width)

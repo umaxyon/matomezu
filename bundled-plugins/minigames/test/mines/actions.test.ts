@@ -2,7 +2,6 @@
 // AI に見せるレコードに地雷のマスが無い事も確かめる
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
-import MINIGAMES from "../.."
 import {
   MINES_END,
   MINES_FLAG,
@@ -13,7 +12,8 @@ import {
   MINES_START,
   MINES_UNDELIVERED,
   type MinesGame,
-} from ".."
+} from "../../mines"
+import MINIGAMES from "../../mines/.."
 
 const make = () =>
   createMatomezu({ plugins: [...BUILTIN, MINIGAMES], controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
