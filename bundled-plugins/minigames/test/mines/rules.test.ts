@@ -1,4 +1,4 @@
-// 地雷さがしの決まり: 種から決まる地雷・最初のマスのまわりには置かない・広がって開く・旗・数のマスからまわりを開ける・勝ち負け
+// Mines rules: mines decided from a seed, none around the first cell, opening spreads, flags, opening around a number cell, win or loss
 import { expect, test } from "bun:test"
 import {
   BOOM,
@@ -20,7 +20,7 @@ const small = (cells: string, mines: number[], w = 5): Board => ({
   mines,
 })
 
-test("同じ種なら同じ地雷で、最初のマスとそのまわりには置かない", () => {
+test("the same seed gives the same mines, and none are placed at the first cell or around it", () => {
   const b = newBoard(9, 9, 10)
   const first = 4 * 9 + 4
   const a = placeMines(b, first, 42)
@@ -31,7 +31,7 @@ test("同じ種なら同じ地雷で、最初のマスとそのまわりには�
     expect(a).not.toContain(n)
 })
 
-test("最初に開けると地雷が決まり、0 のマスから広がって開く", () => {
+test("the first open decides the mines, and opening spreads from a 0 cell", () => {
   const r = open(newBoard(9, 9, 10), 4, 4, 7)
   if (typeof r === "string") throw new Error(r)
   expect(r.board.mines).toHaveLength(10)
@@ -39,7 +39,7 @@ test("最初に開けると地雷が決まり、0 のマスから広がって開
   expect(r.board.cells.split("").filter(c => c !== ".").length).toBeGreaterThan(9)
 })
 
-test("地雷を開ければ負け、地雷でないマスを全部開ければ勝ち", () => {
+test("opening a mine is a loss, and opening all the cells without mines is a win", () => {
   const b = small(".....".repeat(5), [0])
   const lost = open(b, 0, 0, 0)
   expect(typeof lost !== "string" && lost.outcome).toBe("lost")
@@ -48,7 +48,7 @@ test("地雷を開ければ負け、地雷でないマスを全部開ければ�
   expect(typeof won !== "string" && won.outcome).toBe("won")
 })
 
-test("旗のマスは開けず、旗は開けていないマスにだけ立て外しできる", () => {
+test("a flagged cell is not opened, and a flag can be put or taken only on unopened cells", () => {
   const b = small(".....".repeat(5), [0])
   const flagged = flag(b, 0, 0)
   if (typeof flagged === "string") throw new Error(flagged)
@@ -61,8 +61,8 @@ test("旗のマスは開けず、旗は開けていないマスにだけ立て�
   expect(flag(opened.board, 4, 4)).toBe("That square is open already.")
 })
 
-test("数のマスは、まわりの旗が数と同じなら、まわりの開けていないマスを開ける", () => {
-  // 地雷は左上。(1,1) を 1 と開け、(0,0) に旗を立てて (1,1) を開けると、まわりが開く
+test("a number cell opens the unopened cells around it when the flags around equal the number", () => {
+  // The mine is at the top left. Open (1,1) as a 1, put a flag at (0,0), and open (1,1) again, and the surroundings open
   const b = small(".....".repeat(5), [0])
   const one = { ...b, cells: `${"....."}.1...${".....".repeat(3)}` }
   expect(open(one, 1, 1, 0)).toBe("That square is open already.")
@@ -73,14 +73,14 @@ test("数のマスは、まわりの旗が数と同じなら、まわりの開�
   expect(r.outcome).toBe("won")
 })
 
-test("AI に見せる盤の絵は見えている様子だけで、列と行の番号が付く", () => {
+test("the board picture shown to the AI has only what is visible, with column and row numbers", () => {
   const text = boardText(small(".....".repeat(5), [0]))
   expect(text.split("\n")[0]).toBe("   01234")
   expect(text.split("\n")[1]).toBe(" 0 .....")
   expect(text).not.toContain("*")
 })
 
-test("地雷の数は難しさの割合から出し、最初のまわりの 9 マスは残す", () => {
+test("the number of mines comes from the difficulty ratio, and the 9 cells around the first are left free", () => {
   expect(minesFor("beginner", 9, 9)).toBe(10)
   expect(minesFor("intermediate", 16, 16)).toBe(40)
   expect(minesFor("expert", 30, 16)).toBe(99)

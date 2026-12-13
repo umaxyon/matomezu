@@ -1,5 +1,5 @@
-// 地雷さがしのアクション: 始めて開ける・旗（matomezu の中で）と、ヒントを頼む・受ける・古い返事・届かなかった時（レシーバーは ctx を作って run を直に）。
-// AI に見せるレコードに地雷のマスが無い事も確かめる
+// Mines actions: start, open, flag (inside matomezu), and ask for a hint, receive a hint, an old reply, when undelivered (the receiver makes a ctx and calls run directly).
+// Also checks that the record shown to the AI has no mine cells
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import {
@@ -47,7 +47,7 @@ const playing: MinesGame = {
   startedAt: "2026-12-13T00:00:00.000Z",
 }
 
-test("始めて開けると地雷が決まって広がり、旗を立てられる", () => {
+test("start and open: the mines are decided and it spreads, and a flag can be put", () => {
   const instance = make()
   const started = instance.actions.perform("@umaxyon/minigames:mines-start", START)
   expect(started.ok).toBe(true)
@@ -66,24 +66,24 @@ test("始めて開けると地雷が決まって広がり、旗を立てられ�
   expect(gameOf(instance, id).cells[closed]).toBe("F")
 })
 
-test("地雷が多すぎれば断る", () => {
+test("refuse if there are too many mines", () => {
   const instance = make()
   expect(instance.actions.perform("@umaxyon/minigames:mines-start", { ...START, count: 80 }).ok).toBe(false)
 })
 
-test("開ける・旗は AI も利用者と同じアクションで打て、始める・ヒントを頼む・やめるは利用者だけ", () => {
+test("the AI plays open and flag with the same actions as the user, and only the user can start, ask for a hint and quit", () => {
   for (const a of [MINES_OPEN, MINES_FLAG]) expect((a as { userOnly?: true }).userOnly).toBeUndefined()
   for (const a of [MINES_START, MINES_HINT_ASK, MINES_END]) expect((a as { userOnly?: true }).userOnly).toBe(true)
 })
 
-test("AI に見せるレコードには地雷のマスも種も無い", () => {
+test("the record shown to the AI has neither the mine cells nor the seed", () => {
   const full = (MINES_GAME as unknown as { aiFull: (r: MinesGame) => object }).aiFull(playing)
   expect(full).not.toHaveProperty("mines")
   expect(full).not.toHaveProperty("seed")
   expect(full).toHaveProperty("cells")
 })
 
-test("ヒントを頼むと盤の絵を 1 通送り、返事のマスを卓に残す（受けてよいかの守りは common のテスト）", () => {
+test("asking for a hint sends 1 letter with the board picture and keeps the replied cell on the table (the guard on whether to accept is in the common test)", () => {
   const asked = run(MINES_HINT_ASK, playing, { workroom: "sub5_work" })
   const waiting = asked?.next?.waiting
   expect(waiting).toBeDefined()
@@ -97,7 +97,7 @@ test("ヒントを頼むと盤の絵を 1 通送り、返事のマスを卓に�
   expect(ok?.next?.waiting).toBeUndefined()
 })
 
-test("開いているマスのヒントは断り、届かなければ待つのをやめて理由を残す", () => {
+test("refuse a hint for an open cell, and if undelivered, stop waiting and keep the reason", () => {
   const asked = run(MINES_HINT_ASK, { ...playing, cells: `....1${".".repeat(20)}` }, { workroom: "sub5_work" })
   const game = asked?.next as MinesGame
   const r = run(

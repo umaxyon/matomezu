@@ -1,4 +1,4 @@
-// リバーシの決まり（置く・裏返す・パス・終局・枚数）を確かめる
+// Tests reversi rules (put, flip, pass, game over, disc counts)
 import { expect, test } from "bun:test"
 import {
   boardText,
@@ -11,10 +11,10 @@ import {
   winnerOf,
 } from "../../reversi/game/rules"
 
-// 文字の絵（行ごと 8 文字、. 1 2）から盤を作る
+// Make a board from a character picture (8 characters per row; . 1 2)
 const boardOf = (rows: string[]) => rows.join("")
 
-test("始めの盤は中央に 2 つずつで、1P の置ける所は 4 つ", () => {
+test("the starting board has 2 discs each at the center, and 1P has 4 places to put", () => {
   const b = initialBoard()
   expect(counts(b)).toEqual({ 1: 2, 2: 2 })
   expect(legalMoves(b, 1)).toEqual([
@@ -25,7 +25,7 @@ test("始めの盤は中央に 2 つずつで、1P の置ける所は 4 つ", ()
   ])
 })
 
-test("置くと挟んだ石が裏返り、置けない所は null", () => {
+test("putting flips the sandwiched discs, and null for a place that cannot be put", () => {
   const b = initialBoard()
   const next = place(b, 1, 3, 2)
   expect(next).not.toBeNull()
@@ -36,14 +36,14 @@ test("置くと挟んだ石が裏返り、置けない所は null", () => {
   expect(place(b, 1, 3, 3)).toBeNull()
 })
 
-test("いくつもの向きを一度に裏返す", () => {
+test("flips in several directions at once", () => {
   const b = boardOf(["1.1.1...", ".222....", "12.21...", ".222....", "1.1.1...", "........", "........", "........"])
   const next = place(b, 1, 2, 2) as string
   expect(counts(next)).toEqual({ 1: 17, 2: 0 })
 })
 
-test("相手が置けなければ同じ側がもう一度（パス）、どちらも置けなければ終局", () => {
-  // 2 は置ける所が無く、1 は (2,0) に置ける
+test("if the opponent cannot put, the same side goes again (pass); if neither can put, the game is over", () => {
+  // 2 has no place to put, and 1 can put at (2,0)
   const pass = boardOf(["12......", "........", "........", "........", "........", "........", "........", "........"])
   expect(nextTurn(pass, 1)).toBe(1)
   const over = boardOf(["11111111", ...Array(7).fill("22222222")])
@@ -52,7 +52,7 @@ test("相手が置けなければ同じ側がもう一度（パス）、どち�
   expect(winnerOf(boardOf([...Array(4).fill("11111111"), ...Array(4).fill("22222222")]))).toBe("draw")
 })
 
-test("AI に見せる盤の絵は、上に列、左に行の名前", () => {
+test("the board picture shown to the AI has column names on top and row names on the left", () => {
   const lines = boardText(initialBoard()).split("\n")
   expect(lines[0]).toBe("  a b c d e f g h")
   expect(lines[4]).toBe("4 . . . O X . . .")

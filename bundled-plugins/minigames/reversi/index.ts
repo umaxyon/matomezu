@@ -1,6 +1,6 @@
-// reversi: コントロールセンターのコンテンツエリアで遊ぶリバーシの追加プラグイン（matomezu のリポジトリの外のプロジェクト）。
-// 対局（レコード）が盤・選手・手番を持ち、AI の番になると、その AI に盤の絵と置ける所を送って、返事（レシーバー）で置く。
-// 決まりは game/rules.ts の関数で、ここは対局の種類とアクションを定義する。描くのは ui.tsx。engine の入口なので、見た目（React）は読まない
+// reversi: an add-on plugin for reversi played in the control center's content area (a project outside the matomezu repository).
+// A game (a record) holds the board, the players and the turn. When it is an AI's turn, it sends that AI the board picture and the places it can put, and puts the disc from the reply (the receiver).
+// The rules are functions in game/rules.ts; this file defines the kind of game and the actions. ui.tsx draws. It is the engine's entry, so it does not read the views (React)
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { kit } from "../kit"
 import {
@@ -25,8 +25,8 @@ import {
   winnerOf,
 } from "./game/rules"
 
-// 選手: 利用者か、ワークルームの AI（ワークルームの名前。入っている AI が替わっても、そのワークルームの AI に送る）。
-// hostId はほかのホストの者だけが持つ、そのペアリングしたホストの id（このホストの者は省く）。相手のホストは 1 局に 1 つ
+// A player: the user, or the AI of a workroom (the workroom's name; even if the AI in it changes, it sends to the AI of that workroom).
+// hostId is held only by a player of another host: the id of that paired host (omitted for a player of this host). There is one paired host per game
 const PLAYER = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("user"), hostId: z.string().min(1).optional() }),
   z.strictObject({ kind: z.literal("ai"), workroom: z.string().min(1), hostId: z.string().min(1).optional() }),
@@ -40,20 +40,20 @@ const playerName = (p: Player) => {
   return p.hostId === undefined ? who : `${who} of the paired host ${p.hostId}`
 }
 
-// このホストの者か（ほかのホストの者でない）
+// Whether it is a player of this host (not of another host)
 export const isHere = (p: Player) => p.hostId === undefined
 
-// 対局の様子: 相手のホストの受けを待つ（awaiting-peer）・このホストの利用者の受けを待つ（awaiting-user。相手のホストから届いた対局）・
-// 打っている（playing）・届かず止まった（stopped）・終局（over）・やめた（ended）
+// The state of a game: waiting for the paired host to accept (awaiting-peer), waiting for this host's user to accept (awaiting-user; a game that arrived from the paired host),
+// being played (playing), stopped as undelivered (stopped), finished (over), quit (ended)
 const STATUS = z.enum(["awaiting-peer", "awaiting-user", "playing", "stopped", "over", "ended"])
 export type Status = z.infer<typeof STATUS>
 export const isActive = (s: Status) =>
   s === "awaiting-peer" || s === "awaiting-user" || s === "playing" || s === "stopped"
 
-// やめた・終わったわけ（相手のホストとの対局）: 相手が断った・取り消した（受け待ちでやめた）・反応が無くて終えた・相手が終えた・届かなかった（その理由）
+// Why it quit or finished (a game with the paired host): the other side refused, the other side cancelled (quit while waiting to accept), ended for no response, the other side ended, undelivered (the reason)
 const END_REASON = z.string().min(1)
 
-// 対局のために一時的に変えた、ペアリングしたホストの設定（pairedHost はそのレコードの id）。from が元の値、to が変えた値（変えた項目だけ）
+// The settings of the paired host changed temporarily for the game (pairedHost is the id of that record). from is the original value, to is the changed value (only the changed items)
 const SETTINGS = z.strictObject({
   requests: z.string().min(1).optional(),
   rallyLimit: z.number().int().optional(),
@@ -76,11 +76,11 @@ export const GAME = kit.defineSubject({
     turn: SIDE,
     status: STATUS,
     waiting: z.string().min(1).optional(),
-    stopped: z.string().optional(), // 止まった理由（届かなかった結果の reason）
+    stopped: z.string().optional(), // why it stopped (the reason of the undelivered result)
     last: MOVE.optional(),
     moves: z.array(MOVE).default([]),
     startedAt: z.string(),
-    // 相手のホスト（hostId）と、そこにある同じ対局のレコードの id（受けるまで分からない）
+    // The paired host (hostId) and the id of the record of the same game there (not known until it accepts)
     peer: z.strictObject({ hostId: z.string().min(1), game: z.string().min(1).optional() }).optional(),
     relay: z
       .strictObject({
@@ -89,18 +89,18 @@ export const GAME = kit.defineSubject({
         x: z.number().int(),
         y: z.number().int(),
       })
-      .optional(), // 相手のホストへ送った最後の手（続けるで送り直す）
-    acceptSent: z.strictObject({ envelope: z.string().min(1) }).optional(), // 受けた事を相手のホストへ送った封筒（届かなければ対局は始まらない）
-    waitUntil: z.string().optional(), // 自分の番でない時の締め切り（過ぎたら「待ちますか？」）
+      .optional(), // the last move sent to the paired host (sent again by Continue)
+    acceptSent: z.strictObject({ envelope: z.string().min(1) }).optional(), // the envelope that told the paired host it was accepted (if undelivered, the game does not start)
+    waitUntil: z.string().optional(), // the deadline when it is not one's own turn (when passed, "Wait?")
     endReason: END_REASON.optional(),
     changed: CHANGED.optional(),
-    restored: z.literal(true).optional(), // changed を戻した
+    restored: z.literal(true).optional(), // changed has been restored
   }),
   keys: {
     startedAt: { type: "text", of: g => g.startedAt },
     status: { type: "text", of: g => g.status },
   },
-  // AI に見せる 1 行: 選手・様子・枚数（新しく始めた順）
+  // The one line shown to the AI: players, state, disc counts (newest started first)
   aiBrief: g => {
     const c = counts(g.board)
     return `${playerName(g.players[0])} (X ${c[1]}) vs ${playerName(g.players[1])} (O ${c[2]}), ${g.status}${g.status === "playing" ? `, ${g.turn === 1 ? "X" : "O"} to play` : ""}`
@@ -111,12 +111,12 @@ export type Game = z.infer<typeof GAME.record>
 
 const sideName = (side: Side) => (side === 1 ? "1P (X, first)" : "2P (O, second)")
 
-// その石の選手
+// The player of that disc
 export const playerOn = (g: Game, side: Side): Player => (side === 1 ? g.players[0] : g.players[1])
 
 const onTurn = (g: Game): Player => playerOn(g, g.turn)
 
-// 手番の AI への 1 通（英語。盤の絵・置ける所・返し方）。返事は game-move-receive に、届かなければ game-undelivered に
+// The letter to the AI whose turn it is (in English; the board picture, the places it can put, how to reply). The reply goes to game-move-receive, and if it does not arrive, to game-undelivered
 function turnLetter(game: Game, id: string): Payload | null {
   const p = onTurn(game)
   if (p.kind !== "ai" || !isHere(p)) return null
@@ -141,14 +141,14 @@ function turnLetter(game: Game, id: string): Payload | null {
   }
 }
 
-// 自分の番でない時（手番がこのホストの利用者でない時）の締め切り。打っていなければ持たない
+// The deadline when it is not the turn of a user of this host. None if not playing
 const withDeadline = (g: Game, now: string): Game => {
   const p = onTurn(g)
   const mine = p.kind === "user" && isHere(p)
   return { ...g, waitUntil: g.status === "playing" && !mine ? after(now, FIRST_WAIT_MS) : undefined }
 }
 
-// 今の手番がこのホストの AI なら、その AI への 1 通を送り、待つ封筒の id をレコードに持つ（ほかの番なら何も送らない）。締め切りも付け直す
+// If the current turn is an AI of this host, send that AI a letter and keep the id of the envelope to wait for in the record (send nothing for other turns). The deadline is set again
 function withTurnLetter(game: Game, newId: () => string, now: string): { next: Game; payloads: Payload[] } {
   const p = onTurn(game)
   const timed = withDeadline(game, now)
@@ -159,7 +159,7 @@ function withTurnLetter(game: Game, newId: () => string, now: string): { next: G
   return { next: { ...timed, waiting: id }, payloads: letter ? [letter] : [] }
 }
 
-// このホストの者が打った手を、相手のホストの写しへ送る（相手のホストとの対局だけ）。届かなければ game-undelivered に
+// Send a move played by a player of this host to the copy on the paired host (only a game with the paired host). If undelivered, to game-undelivered
 function relayOf(game: Game, newId: () => string): { next: Game; payloads: Payload[] } {
   if (!game.peer?.game || !game.last) return { next: game, payloads: [] }
   const envelope = newId()
@@ -177,11 +177,11 @@ const relayMove = (hostId: string, on: string, id: string, n: number, m: Move): 
   undelivered: { receiver: GAME_UNDELIVERED_ID, on: "" },
 })
 
-// 届かなかった結果の先は、送った対局（on は送る時に決める）
+// The destination of the undelivered result is the game that was sent (on is decided when sending)
 const relayFrom = (game: Game, p: Payload): Payload =>
   "undelivered" in p && p.undelivered ? { ...p, undelivered: { ...p.undelivered, on: game.id } } : p
 
-// side が (x, y) に置いたあとの対局（置けなければ断る理由の文）
+// The game after side puts at (x, y) (the reason text of the refusal if it cannot be put)
 function moved(game: Game, x: number, y: number): Game | string {
   const board = place(game.board, game.turn, x, y)
   if (board === null) {
@@ -202,14 +202,14 @@ function moved(game: Game, x: number, y: number): Game | string {
     : { ...base, status: "playing" as const, turn }
 }
 
-// このホストの者が置いたあと: 相手のホストへ手を送り、次がこのホストの AI ならその AI に送る
+// After a player of this host puts: send the move to the paired host, and if the next is an AI of this host, send to that AI
 function afterLocalMove(after: Game, ctx: { newId(): string; now: string }): { next: Game; payloads: Payload[] } {
   const relayed = relayOf(after, () => ctx.newId())
   const { next, payloads } = withTurnLetter(relayed.next, () => ctx.newId(), ctx.now)
   return { next, payloads: [...relayed.payloads.map(p => relayFrom(next, p)), ...payloads] }
 }
 
-// 相手のホストへ終わりを送る（相手のホストとの対局で、相手の写しが分かっている時）
+// Send the end to the paired host (in a game with the paired host, when the copy on the other side is known)
 const endToPeer = (game: Game, reason: string): Payload[] =>
   game.peer?.game
     ? [
@@ -221,18 +221,18 @@ const endToPeer = (game: Game, reason: string): Payload[] =>
       ]
     : []
 
-// 利用者が置ける番か（打っている対局で、手番がこのホストの利用者）
+// Whether it is a turn the user can put (in a game being played, the turn is a user of this host)
 export const usersTurn = (g: Game) => g.status === "playing" && onTurn(g).kind === "user" && isHere(onTurn(g))
 
-// 選手のうち相手のホストの者のホスト（いなければ undefined。2 つのホストの者は選べない）
+// The host of the player who is on the paired host (undefined if none; players of two hosts cannot be chosen)
 const peerHostOf = (players: readonly [Player, Player]): string | undefined | "two" => {
   const hosts = new Set(players.flatMap(p => (p.hostId === undefined ? [] : [p.hostId])))
   return hosts.size > 1 ? "two" : [...hosts][0]
 }
 
-// 対局を始める（on を省けば対局を作る。on の対局なら、その盤を始めの盤に戻して打ち直す）。1P がこのホストの AI なら、その AI に最初の 1 通を送る。
-// 相手のホストの者がいれば、相手のホストのリバーシへ対局を送り、受けるのを待つ（changed は、そのために画面が一時的に変えた設定）
-// 対局を名指さずに頼んだ、対局のアクションの断り
+// Start a game (without on, make a game; with the game on, return that board to the starting board and play again). If 1P is an AI of this host, send that AI the first letter.
+// If there is a player of the paired host, send the game to the reversi of the paired host and wait for it to accept (changed is the settings the screen changed temporarily for it)
+// The refusal of a game action asked for without naming a game
 const NO_GAME = { declined: "Name the game with on.record." }
 
 export const GAME_START = kit.defineAction({
@@ -243,7 +243,7 @@ export const GAME_START = kit.defineAction({
   target: GAME.id,
   args: z.strictObject({ players: z.tuple([PLAYER, PLAYER]), changed: CHANGED.optional() }),
   run: (now, args, ctx) => {
-    // changed は、終わった時に画面が利用者の操作として戻す設定なので、利用者だけが渡せる
+    // changed is the settings that the screen restores as the user's operation when the game ends, so only a user can pass it
     if (args.changed && ctx.actor.kind !== "user") return { declined: "Only the user passes changed." }
     const host = peerHostOf(args.players)
     if (host === "two") return { declined: "Players of two paired hosts cannot play in one game here." }
@@ -279,7 +279,7 @@ export const GAME_START = kit.defineAction({
   },
 })
 
-// 相手のホストから届いた対局を作る（受けるのは、このホストの利用者が画面で）。このホストで対局中なら断る
+// Make a game that arrived from the paired host (this host's user accepts it on the screen). Refuse if a game is being played on this host
 export const GAME_INVITE_RECEIVE = kit.defineAction({
   id: "reversi-invite-receive",
   title: "receive a game from a paired host",
@@ -310,8 +310,8 @@ export const GAME_INVITE_RECEIVE = kit.defineAction({
   },
 })
 
-// 相手のホストから届いた対局を受ける（このホストの利用者だけ。changed は、そのために画面が一時的に変えた設定）。
-// 相手のホストへ受けたことを送り、1P がこのホストの AI なら、その AI に最初の 1 通を送る
+// Accept a game that arrived from the paired host (only this host's user; changed is the settings the screen changed temporarily for it).
+// Tell the paired host it was accepted, and if 1P is an AI of this host, send that AI the first letter
 export const GAME_ACCEPT = kit.defineAction({
   id: "reversi-accept",
   title: "accept a game",
@@ -340,7 +340,7 @@ export const GAME_ACCEPT = kit.defineAction({
   },
 })
 
-// 相手のホストから届いた対局を断る（このホストの利用者だけ）。相手のホストへ断ったことを送る
+// Refuse a game that arrived from the paired host (only this host's user). Tell the paired host it was refused
 export const GAME_DECLINE = kit.defineAction({
   id: "reversi-decline",
   title: "decline a game",
@@ -355,7 +355,7 @@ export const GAME_DECLINE = kit.defineAction({
   },
 })
 
-// 相手のホストの利用者が受けた（相手のホストのリバーシだけが送る）。打ち始め、1P がこのホストの AI なら、その AI に最初の 1 通を送る
+// The user of the paired host accepted (only the reversi of the paired host sends this). Start playing, and if 1P is an AI of this host, send that AI the first letter
 export const GAME_RELAY_ACCEPT = kit.defineAction({
   id: "reversi-relay-accept",
   title: "take that a paired host accepted",
@@ -382,8 +382,8 @@ export const GAME_RELAY_ACCEPT = kit.defineAction({
   },
 })
 
-// 相手のホストで打たれた手（相手のホストのリバーシだけが送る）。n は何手目か（1 から）: 次の手なら置き、入れ済みの同じ手なら受け済み、ほかは断る。
-// 次がこのホストの AI なら、その AI に 1 通を送る
+// A move played on the paired host (only the reversi of the paired host sends this). n is the move number (from 1): if it is the next move, put it; if it is the same move already in, it is already accepted; otherwise refuse.
+// If the next is an AI of this host, send that AI a letter
 export const GAME_RELAY_MOVE = kit.defineAction({
   id: "reversi-relay-move",
   title: "take a move from a paired host",
@@ -413,7 +413,7 @@ export const GAME_RELAY_MOVE = kit.defineAction({
   },
 })
 
-// 相手のホストが対局を終えた・断った・取り消した（相手のホストのリバーシだけが送る）
+// The paired host ended, refused or cancelled the game (only the reversi of the paired host sends this)
 export const GAME_RELAY_END = kit.defineAction({
   id: "reversi-relay-end",
   title: "take that a paired host ended the game",
@@ -439,7 +439,7 @@ export const GAME_RELAY_END = kit.defineAction({
   },
 })
 
-// 利用者が今の手番の石を置く（手番がこのホストの利用者のときだけ）。相手のホストとの対局なら手を送り、次がこのホストの AI なら、その AI に 1 通を送る
+// The user puts the disc of the current turn (only when the turn is a user of this host). In a game with the paired host, send the move; if the next is an AI of this host, send that AI a letter
 export const GAME_PLACE = kit.defineAction({
   id: "reversi-place",
   title: "place a stone",
@@ -457,7 +457,7 @@ export const GAME_PLACE = kit.defineAction({
   },
 })
 
-// AI の返事で、手番の AI の石を置く（待っている 1 通への返事だけ）。相手のホストとの対局なら手を送り、次もこのホストの AI なら、その AI に 1 通を送る
+// Put the disc of the AI whose turn it is, from the AI's reply (only a reply to the waiting letter). In a game with the paired host, send the move; if the next is also an AI of this host, send that AI a letter
 export const GAME_MOVE_RECEIVE = kit.defineAction({
   id: "reversi-move-receive",
   title: "receive a move",
@@ -496,8 +496,8 @@ export const GAME_MOVE_RECEIVE = kit.defineAction({
   },
 })
 
-// 1 通が届かなかった: 手番の AI への 1 通・相手のホストへの手・受けたことなら対局を止め（止まった理由を残す）、
-// 相手のホストへ送った対局なら終える（相手が対局中・許可していない・つながらないなど。理由を残す）
+// A letter was undelivered: if it was the letter to the AI whose turn it is, the move to the paired host, or the acceptance, stop the game (keep the reason),
+// and if it was a game sent to the paired host, end it (the other side is playing, has not allowed it, cannot be reached, and so on; keep the reason)
 export const GAME_UNDELIVERED = kit.defineAction({
   id: "reversi-undelivered",
   title: "take an undelivered letter",
@@ -520,8 +520,8 @@ export const GAME_UNDELIVERED = kit.defineAction({
       }
     if (now.status !== "playing")
       return { declined: "The game is not being played, and the letter is not the one it waits for." }
-    // 受けた事が届かなかった（送った側がもう待っていない・つながらない）なら、対局は始まらない
-    // 相手が断ったなら、相手が受け待ちをやめていた（peer-cancelled）
+    // The acceptance did not arrive (the sender is no longer waiting, or cannot be reached): the game does not start
+    // If the other side refused, the other side had stopped waiting to accept (peer-cancelled)
     if (args.envelope === now.acceptSent?.envelope) {
       const endReason = args.reason === "declined" ? "peer-cancelled" : (args.detail ?? args.reason)
       return { next: { ...now, status: "ended", endReason, waiting: undefined, waitUntil: undefined }, result: {} }
@@ -535,8 +535,8 @@ export const GAME_UNDELIVERED = kit.defineAction({
   },
 })
 
-// 止まった対局を続ける: 相手のホストへの手が届かなかったなら同じ手を送り直し、手番のこのホストの AI への 1 通なら今の盤で送り直す
-// （利用者が送り手になり、AI ラリーは数え直しになる）
+// Continue a stopped game: if the move to the paired host was undelivered, send the same move again; if the letter to this host's AI of the turn, send it again with the current board
+// (the user becomes the sender, and the AI rally count starts over)
 export const GAME_RESUME = kit.defineAction({
   id: "reversi-resume",
   title: "resume the game",
@@ -563,8 +563,8 @@ export const GAME_RESUME = kit.defineAction({
   },
 })
 
-// 対局をやめる（待っている返事は古くなる）。相手のホストとの対局なら、相手にも終わりを送る（reason: 反応が無くてやめたなら no-response、受け待ちでやめたなら cancelled）。
-// 受け待ちでは相手の写しの id をまだ知らないので送らず、相手が受けた時にこちらのレシーバーが「待っていない」と断り、相手の写しも終わる
+// Quit a game (the waiting reply becomes stale). In a game with the paired host, send the end to the other side too (reason: no-response if it quit for no response, cancelled if it quit while waiting to accept).
+// While waiting to accept, the id of the other side's copy is not yet known, so it is not sent; when the other side accepts, this side's receiver refuses with "not waiting", and the other side's copy ends too
 export const GAME_END = kit.defineAction({
   id: "reversi-end",
   title: "end the game",
@@ -590,7 +590,7 @@ export const GAME_END = kit.defineAction({
   },
 })
 
-// 反応が無い時の「待ちますか？」ではいを押した: 締め切りを 1 分延ばす（利用者だけ）
+// Pressed Yes on "Wait?" when there is no response: extend the deadline by 1 minute (only the user)
 export const GAME_WAIT = kit.defineAction({
   id: "reversi-wait",
   title: "wait longer",
@@ -605,7 +605,7 @@ export const GAME_WAIT = kit.defineAction({
   },
 })
 
-// 対局のために一時的に変えた設定を戻した（画面が設定を戻すのと同じ処理で行う。利用者だけ）
+// The settings changed temporarily for the game were restored (done by the same process as the screen restoring the settings; only the user)
 export const GAME_RESTORED = kit.defineAction({
   id: "reversi-restored",
   title: "mark the settings restored",
@@ -621,13 +621,13 @@ export const GAME_RESTORED = kit.defineAction({
   },
 })
 
-// 選手を選んで始めるダイアログ（前の選手を受け取れば、それを選んだ所から）
+// The dialog to choose the players and start (if the previous players are passed, start from where they were chosen)
 export const START_DIALOG = kit.defineDialogWith<{ players?: readonly [Player, Player] }>()({
   id: "reversi-start",
   title: "start a game",
 })
 
-// 相手のホストから届いた対局を受けるか断るダイアログ（game は届いた対局の id）
+// The dialog to accept or refuse a game that arrived from the paired host (game is the id of the arrived game)
 export const ACCEPT_DIALOG = kit.defineDialogWith<{ game: string }>()({ id: "reversi-accept", title: "A game came" })
 
 const GAME_ID = kit.name("reversi-game")
@@ -638,7 +638,7 @@ const GAME_RELAY_MOVE_ID = kit.name("reversi-relay-move")
 const GAME_RELAY_END_ID = kit.name("reversi-relay-end")
 const GAME_UNDELIVERED_ID = kit.name("reversi-undelivered")
 
-// リバーシの定義（根の index.ts がほかのゲームと合わせて 1 つのプラグインにする）
+// Reversi definitions (the root index.ts joins them with the other games into one plugin)
 export const REVERSI_PARTS = {
   subjects: [GAME],
   actions: [

@@ -1,6 +1,6 @@
-/* リバーシの見た目（盤・石・終局の札・フッタ・開始のダイアログ） */
+/* Reversi views (board, discs, game-over card, footer, start dialog) */
 
-/* 石: 黒（1P）か白（2P）の丸の中央に鳥。大きさは置く所が決める。最後に置いた石は黄の輪で囲む */
+/* Disc: a bird at the center of a black (1P) or white (2P) circle. The size is decided by where it is placed. The last disc put is ringed in yellow */
 .stone {
   display: flex;
   flex: none;
@@ -11,7 +11,7 @@
 }
 .stone[data-side="1"] {
   background: #1b1b1b;
-  color: #f4f4f4; /* 人の絵（アバターの無い利用者）の線 */
+  color: #f4f4f4; /* the line of the person icon (a user without an avatar) */
 }
 .stone[data-side="2"] {
   background: #f4f4f4;
@@ -23,7 +23,7 @@
     0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
-/* 盤: 緑の 8×8 */
+/* Board: green 8×8 */
 .board {
   display: grid;
   grid-template-columns: repeat(8, 44px);
@@ -46,7 +46,7 @@
 .cell:enabled {
   cursor: pointer;
 }
-/* 置ける所の点 */
+/* Dot for the places it can be put */
 .hint {
   width: 10px;
   height: 10px;
@@ -54,7 +54,7 @@
   background: rgba(0, 0, 0, 0.25);
 }
 
-/* メインフレーム: 枠（Panel）を画面いっぱいに、盤を中央に */
+/* Main frame: the frame (Panel) fills the screen, with the board at the center */
 .frame {
   flex: 1;
 }
@@ -78,7 +78,7 @@
   white-space: nowrap;
 }
 
-/* フッタ: 対局の前はボタンを中央に。対局中は上の段（手番とボタン）と、中央で分けた 1P VS 2P */
+/* Footer: before a game, buttons at the center. During a game, the upper row (turn and buttons) and 1P VS 2P split at the center */
 .footer {
   display: flex;
   flex: 1;
@@ -128,7 +128,7 @@
   font-weight: 700;
 }
 
-/* フッタの片側: 2P は並びを逆にして、どちらも VS の側に寄せる。手番でない側は薄く */
+/* One side of the footer: 2P reverses the order so both sit near VS. The side not on turn is faded */
 .side {
   display: flex;
   flex: 1;
@@ -166,14 +166,14 @@
   text-align: center;
 }
 
-/* 開始のダイアログ: 1P と 2P の縦の並びを左右に */
+/* Start dialog: the vertical lists of 1P and 2P side by side */
 .choices {
   display: flex;
   gap: 16px;
   align-items: flex-start;
   max-height: min(480px, 55vh);
   overflow-y: auto;
-  padding: 2px; /* 選んだ物の縁が、スクロールの箱で切れないように */
+  padding: 2px; /* so the edge of the chosen item is not cut off by the scroll box */
   scrollbar-width: thin;
 }
 .choice {
@@ -193,7 +193,7 @@
   justify-content: flex-end;
 }
 
-/* 開始のダイアログのホストごとのまとまり: 見出し（利用者名と印）と行。選べない行は薄く */
+/* Group for each host in the start dialog: the heading (user name and mark) and rows. Rows that cannot be chosen are faded */
 .mark {
   margin-left: auto;
   color: var(--skin-text-muted);
@@ -202,7 +202,7 @@
   cursor: help;
 }
 
-/* 対局のあいだ変える設定の行・受けるダイアログの選手 */
+/* Rows of settings changed during the game, and the players in the accept dialog */
 .settings {
   display: flex;
   flex-direction: column;

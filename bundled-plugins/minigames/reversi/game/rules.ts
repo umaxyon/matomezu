@@ -1,5 +1,5 @@
-// リバーシの決まり: 8×8 の盤に石を置き、挟んだ相手の石を裏返す。React も zod も matomezu も読まない関数で、同じ入力なら同じ結果
-// 盤は 64 文字の文字列（左上から行ごと。"." は空き、"1" は 1P〈先手・黒〉の石、"2" は 2P〈後手・白〉の石）
+// Reversi rules: put discs on an 8×8 board and flip the opponent's discs that are sandwiched. Functions that read none of React, zod and matomezu; the same input gives the same result
+// The board is a string of 64 characters (row by row from the top left; "." is empty, "1" is a disc of 1P (first, black), "2" is a disc of 2P (second, white))
 
 export const SIZE = 8
 export type Side = 1 | 2
@@ -22,7 +22,7 @@ const inside = (x: number, y: number) => x >= 0 && x < SIZE && y >= 0 && y < SIZ
 
 export const cellAt = (board: string, x: number, y: number): Cell => board[y * SIZE + x] as Cell
 
-// 始めの盤: 中央の 4 マスに 2 つずつ、斜めに並べる（左上と右下が 2P、右上と左下が 1P）
+// The starting board: 2 discs each in the 4 center cells, placed diagonally (2P at top left and bottom right, 1P at top right and bottom left)
 export function initialBoard(): string {
   const cells: Cell[] = Array(SIZE * SIZE).fill(".")
   const at = (x: number, y: number, c: Cell) => {
@@ -35,7 +35,7 @@ export function initialBoard(): string {
   return cells.join("")
 }
 
-// (x, y) に side が置いたときに裏返る石の位置（置けない所なら空）
+// The positions of discs flipped when side puts at (x, y) (empty if it cannot be put there)
 function flipsOf(board: string, side: Side, x: number, y: number): [number, number][] {
   if (!inside(x, y) || cellAt(board, x, y) !== ".") return []
   const own = mark(side)
@@ -55,7 +55,7 @@ function flipsOf(board: string, side: Side, x: number, y: number): [number, numb
   return flips
 }
 
-// side が置ける所（左上から行ごとの順）
+// The places side can put (in order row by row from the top left)
 export function legalMoves(board: string, side: Side): { x: number; y: number }[] {
   const moves: { x: number; y: number }[] = []
   for (let y = 0; y < SIZE; y++)
@@ -63,7 +63,7 @@ export function legalMoves(board: string, side: Side): { x: number; y: number }[
   return moves
 }
 
-// side が (x, y) に置いたあとの盤（置けない所なら null）
+// The board after side puts at (x, y) (null if it cannot be put there)
 export function place(board: string, side: Side, x: number, y: number): string | null {
   const flips = flipsOf(board, side, x, y)
   if (flips.length === 0) return null
@@ -84,23 +84,23 @@ export function counts(board: string): { 1: number; 2: number } {
   return { 1: one, 2: two }
 }
 
-// just の手のあとの番: 相手が置ければ相手、置けなければ（パス）just がもう一度、どちらも置けなければ終局（over）
+// The turn after the move just: the opponent if they can put; if not (a pass), just again; if neither can put, the game is over (over)
 export function nextTurn(board: string, just: Side): Side | "over" {
   if (legalMoves(board, opponent(just)).length > 0) return opponent(just)
   if (legalMoves(board, just).length > 0) return just
   return "over"
 }
 
-// 終局の勝ち（多い方。同じなら draw）
+// The winner of a finished game (the one with more; draw if equal)
 export function winnerOf(board: string): Side | "draw" {
   const c = counts(board)
   return c[1] === c[2] ? "draw" : c[1] > c[2] ? 1 : 2
 }
 
-// 列の名前（左から a〜h）と行の名前（上から 1〜8）で、AI に見せるマスの名前（例 d3）
+// The names of columns (a to h from the left) and rows (1 to 8 from the top), and the name of a cell shown to the AI (for example d3)
 export const squareName = (x: number, y: number) => `${"abcdefgh"[x]}${y + 1}`
 
-// AI に見せる盤の文字の絵（1P は X、2P は O、空きは .。上に列の名前、左に行の名前）
+// The character picture of the board shown to the AI (X for 1P, O for 2P, . for empty; column names on top and row names on the left)
 export function boardText(board: string): string {
   const rows = [`  ${"abcdefgh".split("").join(" ")}`]
   for (let y = 0; y < SIZE; y++) {

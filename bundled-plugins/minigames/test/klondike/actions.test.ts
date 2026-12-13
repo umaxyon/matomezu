@@ -1,5 +1,5 @@
-// クロンダイクのアクション: 始めてめくる・動かす・元に戻す（matomezu の中で）と、ヒントを頼む・受ける・古い返事・届かなかった時（レシーバーは ctx を作って run を直に）。
-// AI に見せるレコードに裏の札・山札の中身・種が無い事も確かめる
+// Klondike actions: start, flip, move, undo (inside matomezu), and ask for a hint, receive a hint, an old reply, when undelivered (the receiver makes a ctx and calls run directly).
+// Also checks that the record shown to the AI has no face-down cards, no contents of the stock, and no seed
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import {
@@ -47,7 +47,7 @@ const playing: KlondikeGame = {
   startedAt: "2026-12-13T00:00:00.000Z",
 }
 
-test("始めて山札をめくり、元に戻すと前の卓に戻って点数を引く", () => {
+test("start and flip the stock, and undo returns to the previous table and subtracts points", () => {
   const instance = make()
   const started = instance.actions.perform("@umaxyon/minigames:klondike-start", { draw: 3, seed: 9 })
   expect(started.ok).toBe(true)
@@ -64,7 +64,7 @@ test("始めて山札をめくり、元に戻すと前の卓に戻って点数�
   expect(instance.actions.perform("@umaxyon/minigames:klondike-undo", {}, { record: id }).ok).toBe(false)
 })
 
-test("動かすと点数を足し、台札が揃えば勝ち", () => {
+test("moving adds points, and if the foundations are complete it is a win", () => {
   const table = {
     stock: [],
     waste: [c(13, 3)],
@@ -78,13 +78,13 @@ test("動かすと点数を足し、台札が揃えば勝ち", () => {
   expect(run(KLONDIKE_MOVE, playing, { from: "t0", to: "t0" })?.declined).toBeDefined()
 })
 
-test("めくる・動かすは AI も利用者と同じアクションで打て、始める・元に戻す・ヒントを頼む・やめるは利用者だけ", () => {
+test("the AI plays flip and move with the same actions as the user, and only the user can start, undo, ask for a hint and quit", () => {
   for (const a of [KLONDIKE_DRAW, KLONDIKE_MOVE]) expect((a as { userOnly?: true }).userOnly).toBeUndefined()
   for (const a of [KLONDIKE_START, KLONDIKE_UNDO, KLONDIKE_HINT_ASK, KLONDIKE_END])
     expect((a as { userOnly?: true }).userOnly).toBe(true)
 })
 
-test("AI に見せるレコードには裏の札・山札の中身・種・前の卓が無い", () => {
+test("the record shown to the AI has no face-down cards, no contents of the stock, no seed, and no previous tables", () => {
   const full = (KLONDIKE_GAME as unknown as { aiFull: (r: KlondikeGame) => Record<string, unknown> }).aiFull(playing)
   expect(full).not.toHaveProperty("seed")
   expect(full).not.toHaveProperty("history")
@@ -93,7 +93,7 @@ test("AI に見せるレコードには裏の札・山札の中身・種・前�
   expect(table.tableau[6]?.down).toBe(6)
 })
 
-test("ヒントを頼むと点数を引いて卓の文を 1 通送り、打てる手の返事だけを受ける（受けてよいかの守りは common のテスト）", () => {
+test("asking for a hint subtracts points and sends 1 letter with the table text, and only a reply with a playable move is accepted (the guard on whether to accept is in the common test)", () => {
   const asked = run(KLONDIKE_HINT_ASK, playing, { workroom: "sub5_work" })
   const waiting = asked?.next?.waiting
   expect(asked?.next?.score).toBe(50 + POINTS.hint)
@@ -114,7 +114,7 @@ test("ヒントを頼むと点数を引いて卓の文を 1 通送り、打て�
   expect(ok?.next?.waiting).toBeUndefined()
 })
 
-test("届かなければ待つのをやめて理由を残す", () => {
+test("if undelivered, stop waiting and keep the reason", () => {
   const game = run(KLONDIKE_HINT_ASK, playing, { workroom: "sub5_work" })?.next as KlondikeGame
   const lost = run(KLONDIKE_UNDELIVERED, game, { envelope: game.waiting, reason: "no-ai" })
   expect(lost?.next?.waiting).toBeUndefined()

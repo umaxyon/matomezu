@@ -1,4 +1,4 @@
-// クロンダイクの決まり: 配る・めくる・置ける所・動かす・点数・行き先
+// Klondike rules: deal, flip, where a card can be placed, move, score, destination
 import { expect, test } from "bun:test"
 import {
   autoTarget,
@@ -20,7 +20,7 @@ const empty = (): Table => ({
   tableau: Array.from({ length: 7 }, () => ({ down: [], up: [] })),
 })
 
-test("配る: 列 i に裏 i 枚と表 1 枚、残り 24 枚が山札。同じ種なら同じ盤", () => {
+test("deal: pile i gets i face-down cards and 1 face-up card, and the remaining 24 are the stock. The same seed gives the same board", () => {
   const t = deal(7)
   expect(t.tableau.map(col => [col.down.length, col.up.length])).toEqual([0, 1, 2, 3, 4, 5, 6].map(i => [i, 1]))
   expect(t.stock.length).toBe(24)
@@ -30,7 +30,7 @@ test("配る: 列 i に裏 i 枚と表 1 枚、残り 24 枚が山札。同じ�
   expect(deal(8)).not.toEqual(t)
 })
 
-test("めくる: 3 枚ずつなら上から 3 枚。空になったら戻して点数を引く", () => {
+test("flip: with 3 at a time, the top 3 cards. When empty, return them and subtract points", () => {
   const t = { ...empty(), stock: [c(1, 0), c(2, 0), c(3, 0), c(4, 0)] }
   const a = drawStock(t, 3)
   if (typeof a === "string") throw new Error(a)
@@ -44,7 +44,7 @@ test("めくる: 3 枚ずつなら上から 3 枚。空になったら戻して�
   expect(typeof drawStock(empty(), 1)).toBe("string")
 })
 
-test("置ける所: 台札は A から同じマーク、列は色違いで 1 つ下、空の列は K だけ", () => {
+test("where it can be placed: a foundation takes A then the same suit, a pile takes one rank lower of the other color, an empty pile takes only K", () => {
   const t = empty()
   t.foundations[0] = [c(1, 0)]
   t.tableau[0] = { down: [], up: [c(8, 1)] }
@@ -57,7 +57,7 @@ test("置ける所: 台札は A から同じマーク、列は色違いで 1 つ
   expect(canPlace(t, c(12, 3), "t1")).toBe(false)
 })
 
-test("動かす: 列の表がなくなれば裏をめくって点数を足す。台札から戻すと引く", () => {
+test("move: when a pile has no face-up card, flip a face-down card and add points. Taking back from a foundation subtracts", () => {
   const t = empty()
   t.tableau[0] = { down: [c(5, 2)], up: [c(7, 0), c(6, 1)] }
   t.tableau[1] = { down: [], up: [c(8, 1)] }
@@ -75,7 +75,7 @@ test("動かす: 列の表がなくなれば裏をめくって点数を足す。
   expect(typeof move(t, "stock", "t1")).toBe("string")
 })
 
-test("行き先: 台札が先、次に空でない列", () => {
+test("destination: the foundation first, then a non-empty pile", () => {
   const t = empty()
   t.waste = [c(1, 2)]
   expect(autoTarget(t, "waste", 1)).toBe("f0")
@@ -86,7 +86,7 @@ test("行き先: 台札が先、次に空でない列", () => {
   expect(autoTarget(t, "waste", 1)).toBeUndefined()
 })
 
-test("勝ち: 台札が 4 つとも K まで。盤の文は裏の札を見せない", () => {
+test("win: all 4 foundations up to K. The board text does not show face-down cards", () => {
   const t = empty()
   t.foundations = [0, 1, 2, 3].map(s => Array.from({ length: 13 }, (_, r) => c(r + 1, s)))
   expect(won(t)).toBe(true)

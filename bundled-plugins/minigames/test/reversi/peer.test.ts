@@ -1,4 +1,4 @@
-// ほかのホストとの対局: 届いた手の扱いの表と、2 つのホストの写しを run を直に呼んでつなぐ流れ（常駐どうしが運ぶ所は matomezu のテスト）
+// A game with another host: the table of how an arrived move is handled, and the flow that joins the copies on two hosts by calling run directly (carrying between residents is tested in matomezu)
 import { expect, test } from "bun:test"
 import {
   GAME,
@@ -36,7 +36,7 @@ type Sent = {
   args?: Record<string, unknown>
 }
 type Ran = { next?: Game | "removed"; payloads?: Sent[]; declined?: string; result?: unknown } | null
-// 常駐と同じく、書く値はレコードの型に通す
+// As the resident does, pass the values to write through the record's type
 const run = (def: { run: unknown }, now: Game | "none", args: object, ctx = ctxOf()) => {
   const r = (def.run as (n: unknown, a: unknown, c: unknown) => Ran)(now, args, ctx)
   if (r?.next && r.next !== "removed")
@@ -51,11 +51,11 @@ test.each([
   [[{ x: 3, y: 2 }], 1, { x: 2, y: 3 }, "refuse"],
   [[{ x: 3, y: 2 }], 3, { x: 2, y: 3 }, "refuse"],
   [[{ x: 3, y: 2 }], 0, { x: 3, y: 2 }, "refuse"],
-] as const)("手の並び %j に %i 手目 %j が届くと %s", (moves, k, m, want) => {
+] as const)("for the moves %j, when move %i %j arrives, %s", (moves, k, m, want) => {
   expect(relayDecision(moves, k, m)).toBe(want)
 })
 
-test("選手のホストの見方を付け替える（送り手の者に送り手の id、受け手の者は省く）", () => {
+test("switch how the players' host is seen (the sender's player gets the sender's id, the receiver's player is omitted)", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "ai", workroom: "b_ai", hostId: "B" }]
   expect(playersSeenFrom(players, "A")).toEqual([
     { kind: "user", hostId: "A" },
@@ -63,8 +63,8 @@ test("選手のホストの見方を付け替える（送り手の者に送り�
   ])
 })
 
-// A の利用者（1P）と B の AI（2P）: A で始め、B が受け、A が置き、B の AI が返し、A に届く
-test("2 つのホストで、受けて打ち合い、同じ手の送り直しは受け済み、古い手は断る", () => {
+// A's user (1P) and B's AI (2P): start on A, B accepts, A puts, B's AI replies, and it reaches A
+test("on two hosts, accept and play in turn; sending the same move again is already accepted, and an old move is refused", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "ai", workroom: "b_ai", hostId: "B" }]
   const started = run(GAME_START, "none", { players })
   let a = game(started)
@@ -84,7 +84,7 @@ test("2 つのホストで、受けて打ち合い、同じ手の送り直しは
   expect(b.status).toBe("playing")
   const acceptLetter = accepted?.payloads?.[0] as Sent
   expect(acceptLetter.to).toMatchObject({ on: a.id, hostId: "A" })
-  expect(accepted?.payloads).toHaveLength(1) // 1P は A の利用者なので、B の AI にはまだ送らない
+  expect(accepted?.payloads).toHaveLength(1) // 1P is A's user, so nothing is sent to B's AI yet
 
   a = game(run(GAME_RELAY_ACCEPT, a, acceptLetter.args ?? {}, ctxOf(fromHost("B"))))
   expect(a.status).toBe("playing")
@@ -94,13 +94,13 @@ test("2 つのホストで、受けて打ち合い、同じ手の送り直しは
   a = game(placed)
   const relay = placed?.payloads?.[0] as Sent
   expect(relay.to).toMatchObject({ on: b.id, hostId: "B" })
-  expect(a.waitUntil).toBeDefined() // 相手の番なので締め切りを持つ
+  expect(a.waitUntil).toBeDefined() // it is the other side's turn, so it has a deadline
 
   const onB = run(GAME_RELAY_MOVE, b, relay.args ?? {}, ctxOf(fromHost("A")))
   b = game(onB)
   expect(b.board).toBe(a.board)
   const letter = onB?.payloads?.[0] as Sent
-  expect(letter.to).toMatchObject({ workroom: "b_ai" }) // B の AI への 1 通は B の中へ
+  expect(letter.to).toMatchObject({ workroom: "b_ai" }) // the letter to B's AI stays inside B
   expect(letter.to.hostId).toBeUndefined()
 
   expect(run(GAME_RELAY_MOVE, b, relay.args ?? {}, ctxOf(fromHost("A")))?.result).toEqual({ already: true })
@@ -123,10 +123,10 @@ test("2 つのホストで、受けて打ち合い、同じ手の送り直しは
   expect(back.args?.n).toBe(2)
   a = game(run(GAME_RELAY_MOVE, a, back.args ?? {}, ctxOf(fromHost("B", "ai"))))
   expect(a.board).toBe(b.board)
-  expect(a.waitUntil).toBeUndefined() // A の利用者の番
+  expect(a.waitUntil).toBeUndefined() // it is A's user's turn
 })
 
-test("対局中のホストは届いた対局を断り、別のホストの者が 2 人いる対局は始めない", () => {
+test("a host playing a game refuses an arrived game, and a game with 2 players of another host does not start", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   const invite = run(GAME_START, "none", { players })?.payloads?.[0] as Sent
   const busy = { "@umaxyon/minigames:reversi-game": { g1: { status: "playing" } } }
@@ -138,7 +138,7 @@ test("対局中のホストは届いた対局を断り、別のホストの者�
   expect(run(GAME_START, "none", { players: two })?.declined).toBeTruthy()
 })
 
-test("断る・受け待ちでやめると相手に知らせ、届かなければ受け待ちは終わる", () => {
+test("refusing or quitting while waiting to accept tells the other side, and if undelivered, the waiting ends", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   const started = run(GAME_START, "none", { players })
   const a = game(started)
@@ -153,7 +153,7 @@ test("断る・受け待ちでやめると相手に知らせ、届かなけれ�
   const cancelled = run(GAME_END, a, {})
   expect(game(cancelled).endReason).toBe("cancelled")
 
-  // 受け待ちでやめると、相手の写しの id を知らないので何も送らず、相手が受けた事は断る。相手はその届かなかった結果で終える
+  // Quitting while waiting to accept sends nothing because the id of the other side's copy is not known, and refuses the acceptance from the other side. The other side ends with that undelivered result
   expect(cancelled?.payloads).toEqual([])
   const acc = run(GAME_ACCEPT, b, {})
   const accLetter = acc?.payloads?.[0] as Sent
@@ -165,7 +165,7 @@ test("断る・受け待ちでやめると相手に知らせ、届かなけれ�
   expect(lost.endReason).toBe("not-accepted")
 })
 
-test("相手のホストへの手が届かなければ止まり、続けるで同じ手を送り直す。待つは 1 分延ばす", () => {
+test("if the move to the paired host is undelivered, it stops, and Continue sends the same move again. Wait extends by 1 minute", () => {
   const players: [Player, Player] = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   let a = game(run(GAME_START, "none", { players }))
   a = game(run(GAME_RELAY_ACCEPT, a, { game: "bg" }, ctxOf(fromHost("B"))))
@@ -181,7 +181,7 @@ test("相手のホストへの手が届かなければ止まり、続けるで�
   expect(waited.waitUntil).toBe("2026-11-30T00:01:00.000Z")
 })
 
-test("changed は利用者だけが渡せる（AI が渡すと断る）", () => {
+test("changed can be passed only by the user (refused if the AI passes it)", () => {
   const changed = { pairedHost: "ph", from: { receiverPayloads: "not-accepted" }, to: { receiverPayloads: "accepted" } }
   const players = [{ kind: "user" }, { kind: "user", hostId: "B" }]
   const ai = { ...(ctxOf() as object), actor: { kind: "ai", workroom: "w" } } as never

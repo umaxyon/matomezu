@@ -1,4 +1,4 @@
-// 地雷さがしの文言
+// Texts of mines
 import { defineMessages } from "matomezu"
 
 export const MINES_MESSAGES = defineMessages({

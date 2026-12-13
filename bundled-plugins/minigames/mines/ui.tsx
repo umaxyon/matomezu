@@ -1,6 +1,6 @@
-// 地雷さがしの見た目: 盤（クリックで開ける・右クリックで旗。AI のヒントのマスに印と理由）と頭の帯（難しさ・残りの地雷・時間・［ヒント］・［×］）。
-// 初級はタスクボードの一番上のボードの、最初の作業中のレーンの先頭にカードで（スロット lane-frames）、中級はそのボードのレーンの右に、レーンと同じ幅と見た目の枠で（スロット plugin-frames）、
-// 上級はコンテンツエリアに出す（ゲームパックの画面が MinesAreaView を描く）
+// Mines views: the board (click to open, right-click to flag; the AI's hint marks the cell with the reason) and the head band (difficulty, mines left, time, [Hint], [x]).
+// Beginner is a card at the head of the first working lane of the top board of the task board (slot lane-frames); intermediate is a frame with the same width and look as a lane, to the right of that board's lanes (slot plugin-frames);
+// expert is shown in the content area (the game pack screen draws MinesAreaView)
 
 import { ActionButton, defineWidget, useActions, useMessages, useRecords } from "matomezu/ui"
 import type { MouseEvent } from "react"
@@ -12,12 +12,12 @@ import styles from "./ui.module.css"
 
 type Place = MinesGame["place"]
 
-// 出す場所 place の、閉じていない盤（終わった盤も、［×］で閉じるまで出す）
+// The boards of place not closed (a finished board is shown until closed with [x])
 export function useMinesOn(place: Place): MinesGame | undefined {
   return useMinesLeft(place)[0]
 }
 
-// 置き場 place の、終えていない盤（新しい順）
+// The boards of place not ended (newest first)
 export function useMinesLeft(place: Place): readonly MinesGame[] {
   const games = useRecords(MINES_GAME.id, {
     where: [],
@@ -27,7 +27,7 @@ export function useMinesLeft(place: Place): readonly MinesGame[] {
   return games.filter(g => g.place === place && g.status !== "ended")
 }
 
-// 頭の帯: 難しさ・残りの地雷・時間・［ヒント］・［×］。lane は、レーンと同じ見た目の帯（名前だけを真ん中に）と、その下の道具の行にする
+// Head band: difficulty, mines left, time, [Hint], [x]. For lane, a band with the same look as a lane (only the name in the middle) and a row of tools under it
 function HeadView({ game, lane = false }: { game: MinesGame; lane?: boolean }) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -75,7 +75,7 @@ function HeadView({ game, lane = false }: { game: MinesGame; lane?: boolean }) {
   )
 }
 
-// ヒントの行（頼んでいる間・届かなかった時・届いたヒント）と、勝ち負けの行
+// The hint row (while asking, when undelivered, the hint that arrived) and the row of win or loss
 function NoteView({ game }: { game: MinesGame }) {
   const t = useMessages(kit)
   const line =
@@ -97,7 +97,7 @@ function NoteView({ game }: { game: MinesGame }) {
   ) : null
 }
 
-// 盤のマス目。size はマス 1 つの大きさ（px）
+// The cells of the board. size is the size of one cell (px)
 export function MinesBoardView({ game, size }: { game: MinesGame; size: number }) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -121,7 +121,7 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
           c === FLAG ? "🚩" : c === BOOM ? "💥" : closed && mines.has(i) ? "💣" : c === "0" || closed ? "" : c
         return (
           <button
-            // biome-ignore lint/suspicious/noArrayIndexKey: マスは位置で決まる
+            // biome-ignore lint/suspicious/noArrayIndexKey: a cell is decided by its position
             key={i}
             type="button"
             className={styles.cell}
@@ -140,7 +140,7 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
   )
 }
 
-// ゲームを選ぶ札の絵: 本物の盤を、決まった並び（開いた所・数・旗）で小さく描く（押せない）
+// Picture of the card for choosing the game: the real board drawn small in a fixed layout (opened cells, numbers, flags) (not pressable)
 const PICTURE: MinesGame = {
   id: "picture",
   place: "area",
@@ -161,12 +161,12 @@ export function MinesPictureView() {
   )
 }
 
-// 初級のカードと中級の枠のマス 1 つの大きさ（盤の大きさは、始めるダイアログがこの大きさで入る数にする）
+// The size of one cell for the beginner card and the intermediate frame (the start dialog makes the board size fit this size)
 export const CARD_CELL = 16
 export const LANE_CELL = 16
 export const AREA_CELL = 22
 
-// 初級: 一番上のボードの、最初の作業中のレーンの先頭に置くカード
+// Beginner: the card at the head of the first working lane of the top board
 function MinesCardView({ project, lane, top }: { project: string; lane: string; top: boolean }) {
   const game = useMinesOn("card")
   const projects = useRecords("@matomezu/taskboard:project", { where: [] })
@@ -181,7 +181,7 @@ function MinesCardView({ project, lane, top }: { project: string; lane: string; 
   )
 }
 
-// 中級: 一番上のボードのレーンの右に、レーンと同じ幅と見た目の枠
+// Intermediate: a frame with the same width and look as a lane, to the right of the lanes of the top board
 function MinesLaneView({ top }: { project: string; top: boolean }) {
   const game = useMinesOn("lane")
   if (!game || !top) return null
@@ -196,7 +196,7 @@ function MinesLaneView({ top }: { project: string; top: boolean }) {
   )
 }
 
-// 上級: コンテンツエリアの盤（ゲームパックの画面が描く）
+// Expert: the board in the content area (the game pack screen draws it)
 export function MinesAreaView({ game }: { game: MinesGame }) {
   return (
     <div className={styles.area}>
@@ -221,7 +221,7 @@ export const MINES_LANE = defineWidget({
   view: MinesLaneView,
 })
 
-// 地雷さがしの見た目（根の ui.ts がほかのゲームと合わせて結ぶ）
+// Mines views (the root ui.ts joins them with the other games and ties them)
 export const MINES_UI = { widgets: [MINES_CARD, MINES_LANE] }
 
 declare module "matomezu/catalog" {

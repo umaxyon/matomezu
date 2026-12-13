@@ -1,4 +1,4 @@
-// ゲームパックの入口: 利用者パネルの［ゲームパック］は、コンテンツエリアを替えずに選ぶダイアログを開く。地雷さがしの初級はタスクボードのまま盤が出て、クロンダイクはゲームパックの画面に出る
+// Entry of the game pack: [Game pack] on the user panel opens the choosing dialog without changing the content area. Mines beginner shows its board while the task board stays, and klondike shows on the game pack screen
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import {
@@ -28,14 +28,14 @@ const renderPack = () => {
   )
   return m
 }
-// 利用者パネル（全体設定の歯車のあるパネル）の中のボタン
+// A button in the user panel (the panel with the gear of the global settings)
 const tile = (name: string) => {
   const panel = screen.getByRole("button", { name: "全体設定", hidden: true }).closest("section")
   if (!(panel instanceof HTMLElement)) throw new Error("no user panel")
   return within(panel).getByRole("button", { name, hidden: true })
 }
 
-test("［ゲームパック］は画面を替えずに選ぶダイアログを開く", () => {
+test("[Game pack] opens the choosing dialog without changing the screen", () => {
   renderPack()
   expect(tile("プロジェクト").getAttribute("aria-pressed")).toBe("true")
   fireEvent.click(tile("ゲームパック"))
@@ -44,7 +44,7 @@ test("［ゲームパック］は画面を替えずに選ぶダイアログを�
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("false")
 })
 
-test("地雷さがしの初級を始めると、プロジェクトの画面のまま初級の盤ができる", () => {
+test("starting mines beginner makes a beginner board while the project screen stays", () => {
   const m = renderPack()
   fireEvent.click(tile("ゲームパック"))
   fireEvent.click(screen.getByRole("button", { name: /地雷さがし/ }))
@@ -54,7 +54,7 @@ test("地雷さがしの初級を始めると、プロジェクトの画面の�
   expect(tile("プロジェクト").getAttribute("aria-pressed")).toBe("true")
 })
 
-test("クロンダイクを 1 枚ずつで始めると、卓ができてゲームパックの画面に替わる", () => {
+test("starting klondike with 1 card at a time makes a table and switches to the game pack screen", () => {
   const m = renderPack()
   fireEvent.click(tile("ゲームパック"))
   fireEvent.click(screen.getByRole("button", { name: /クロンダイク/ }))
@@ -66,7 +66,7 @@ test("クロンダイクを 1 枚ずつで始めると、卓ができてゲー�
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
 })
 
-test("打っている途中の卓があるときに始めると先に聞き、［終えて始める］で前の卓を終えて新しく配る", () => {
+test("starting while a table is being played asks first, and [End it and start] ends the previous table and deals a new one", () => {
   const m = renderPack()
   const games = () =>
     Object.values(m.state.getState().records["@umaxyon/minigames:klondike-game"] ?? {}) as { status: string }[]
@@ -87,7 +87,7 @@ test("打っている途中の卓があるときに始めると先に聞き、�
   ).toEqual(["ended", "playing"])
 })
 
-test("負けた盤があるときに同じ置き場で始めると、聞かずに前の盤を終える", () => {
+test("starting in the same place when a lost board exists ends the previous board without asking", () => {
   const m = renderPack()
   const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean; result?: unknown }
   const started = perform("@umaxyon/minigames:mines-start", {

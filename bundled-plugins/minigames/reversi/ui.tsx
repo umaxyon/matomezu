@@ -1,6 +1,6 @@
-// reversi の見た目: ゲームパックの画面（pack/ui.tsx）に描くメインフレームとフッタフレームの中身、
-// 選手を選ぶ開始のダイアログ。画面のメインフレームに盤を描き、終局したら盤の中央に勝ちの札を出す。フッタは、対局の前は「開始」「終了」、
-// 対局中は中央で縦に分けて 1P と 2P（名前・先手と後手・今の枚数）と、中央上に今の手番を出す
+// reversi views: the contents of the main frame and the footer frame drawn on the game pack screen (pack/ui.tsx),
+// and the start dialog that chooses the players. The main frame of the screen draws the board, and when the game is over it shows a winner card at the center of the board. Before a game the footer has "Start" and "End",
+// and during a game it splits the center vertically into 1P and 2P (name, first or second, current disc count) with the current turn at the top center
 
 import { NO_NAME, NO_OCCUPANT } from "matomezu"
 import {
@@ -74,33 +74,33 @@ import { isPast } from "./game/peer"
 import { counts, legalMoves, SIZE, type Side, winnerOf } from "./game/rules"
 import styles from "./ui.module.css"
 
-// いちばん新しく始めた対局（開始は、これを打ち直す。ほかの対局は残さない）
+// The most recently started game (Start plays this again; other games are not kept)
 function useLatestGame(): Game | undefined {
   const games = useRecords(GAME.id, { where: [], order: { key: "startedAt", dir: "desc" }, limit: 1 })
   return games[0] as Game | undefined
 }
 
-// 画面に出す対局: いちばん新しい対局（やめた物なら出さない。相手のホストとの対局は、終わったわけを札で出すので出す）
+// The game shown on the screen: the newest game (not shown if it quit; a game with the paired host is shown because the reason it ended is shown on a card)
 export function useCurrentGame(): Game | undefined {
   const g = useLatestGame()
   return g && (g.status !== "ended" || (g.peer !== undefined && endedByOther(g.endReason))) ? g : undefined
 }
 
-// ペアリングしたホストの様子（常駐がまだ知らせていなければ空）
+// The state of the paired host (empty if the resident has not told it yet)
 function usePeers(): readonly PeerLook[] {
   const peers = useHostPeers()
   return useMemo(() => (peers === NO_HOST_PEERS ? [] : (peers.paired as readonly PeerLook[])), [peers])
 }
 
 const PAIRED_HOST = "@matomezu/network:paired-host"
-// ペアリングしたホストの設定（network のレコード）
+// The settings of the paired host (the record of network)
 const usePairedHostSettings = () => useRecords(PAIRED_HOST, { where: [] }) as unknown as readonly PairedHostSettings[]
 
-// 行ったアクションが通ったか（ホストで行う物は、ホストが確かめるのを待つ）
+// Whether the performed action went through (for one done on the host, wait for the host to confirm)
 type Done = { ok: boolean; confirmed?: Promise<{ ok: boolean }> }
 const settled = async (r: Done): Promise<boolean> => (r.ok && r.confirmed ? (await r.confirmed).ok : r.ok)
 
-// ペアリングしたホストの設定を、利用者の操作として変える（変える項目だけ。どれもホストが受けたら true）
+// Change the settings of the paired host as the user's operation (only the items to change; true when the host accepted all of them)
 function useSetHostSettings(): (pairedHost: string, values: Changed["from"]) => Promise<boolean> {
   const { perform } = useActions()
   const latest = useRef(perform)
@@ -129,7 +129,7 @@ function useSetHostSettings(): (pairedHost: string, values: Changed["from"]) => 
   )
 }
 
-// 対局の要る設定を決める元: 今の設定に、終わったがまだ戻していない対局の戻しを当てた物（戻す役は次の対局が引き継ぐ）
+// The base for deciding the settings a game needs: the current settings with the restore of an ended but not yet restored game applied (the next game takes over the role of restoring)
 function useSettingsBase(): readonly PairedHostSettings[] {
   const settings = usePairedHostSettings()
   const games = useRecords(GAME.id, { where: [] }) as readonly Game[]
@@ -137,7 +137,7 @@ function useSettingsBase(): readonly PairedHostSettings[] {
   return settingsAfterRestore(settings, pending)
 }
 
-// リバーシの画面が今見えているか（盤のメインフレームが、コンテンツエリアに出ていて見えている間 true にする。しおりはこれが false の時だけ出す）
+// Whether the reversi screen is visible now (true while the board's main frame is shown in the content area and visible. The bookmark is shown only when this is false)
 let areaShown = false
 const listeners = new Set<() => void>()
 const setAreaShown = (v: boolean) => {
@@ -161,7 +161,7 @@ function useTellShown(): void {
   }, [shown])
 }
 
-// 時刻 until（ISO）を過ぎたか。過ぎた時に描き直す
+// Whether the time until (ISO) has passed. Redraw when it passes
 function usePassed(until: string | undefined): boolean {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -174,7 +174,7 @@ function usePassed(until: string | undefined): boolean {
   return until !== undefined && isPast(until, Math.max(now, Date.now()))
 }
 
-// コントロールセンターを前に出し、コンテンツエリアをゲームパックの画面（リバーシの盤を出す）にする（押した処理の中で呼ぶ。ブラウザの履歴は 1 つ）
+// Bring the control center to the front and make the content area the game pack screen (showing the reversi board) (call it inside the pressed handler; the browser history gets one entry)
 function useShowReversi(): () => void {
   const setById = useSetPluginStateById()
   const showCenter = useShowControlCenter()
@@ -186,8 +186,8 @@ function useShowReversi(): () => void {
   }
 }
 
-// 選手の見え方: 名前と、石の中央に描く鳥（AI のワークルームの鳥。利用者は鳥なし）
-// 選手の見た目: 名前と、AI なら鳥、利用者ならアバター（無ければ人の絵）
+// How a player looks: the name and the bird drawn at the center of the disc (the bird of the AI's workroom; none for a user)
+// The look of a player: the name, and the bird for an AI or the avatar for a user (a person icon if none)
 type Look = {
   name: string
   bird?: { bird: Parameters<typeof BirdFaceView>[0]["bird"]; palette?: string }
@@ -212,7 +212,7 @@ function useLooks(): (p: Player) => Look {
   }
 }
 
-// 石 1 つ: 黒（1P）か白（2P）の丸の中央に、その選手の鳥かアバター。last は最後に置いた石（黄の輪で囲む）
+// One disc: the player's bird or avatar at the center of a black (1P) or white (2P) circle. last is the last disc put (ringed in yellow)
 function StoneView({ side, look, size, last = false }: { side: Side; look: Look; size: number; last?: boolean }) {
   return (
     <span className={styles.stone} data-side={side} data-last={last} style={{ width: size, height: size }}>
@@ -225,7 +225,7 @@ function StoneView({ side, look, size, last = false }: { side: Side; look: Look;
   )
 }
 
-// ゲームを選ぶ札の絵: 本物の盤のマスと石を、決まった並び（4×4 の真ん中に 4 つ）で小さく描く
+// Picture of the card for choosing the game: the real board's cells and discs drawn small in a fixed layout (4 in the middle of 4×4)
 const PICTURE = ".....21..12....."
 export function ReversiPictureView() {
   const cells: ReactNode[] = []
@@ -244,7 +244,7 @@ export function ReversiPictureView() {
   )
 }
 
-// 盤: 緑の 8×8。利用者の番なら、置ける所を押して置く
+// Board: green 8×8. On the user's turn, press a place it can be put
 function BoardView({ game }: { game: Game }) {
   const { perform } = useActions()
   const lookOf = useLooks()
@@ -281,7 +281,7 @@ function BoardView({ game }: { game: Game }) {
   return <div className={styles.board}>{cells}</div>
 }
 
-// 終わったわけ（相手のホストとの対局）の文言
+// The text for why it ended (a game with the paired host)
 const END_TEXT: Record<string, string> = {
   declined: "Declined",
   "no-response": "Ended: no response",
@@ -294,7 +294,7 @@ const END_TEXT: Record<string, string> = {
 const endText = (reason: string) =>
   END_TEXT[reason] ?? (reason.includes("busy") ? END_TEXT.busy : "Did not reach the other host")
 
-// 盤の上の札（AreaModal に渡す中身）: 終局（鳥付きの「〇〇の勝ち」と、もう一度・選手を選ぶ・やめる）・相手のホストとの対局が終わった（わけと、変えた設定を戻したか）・反応が無い（待つか終える）
+// The card on the board (the contents passed to AreaModal): game over ("X wins" with the bird, and play again, choose players, quit), a game with the paired host ended (the reason, and whether the changed settings were restored), no response (wait or end)
 function useCard(
   game: Game | undefined,
   passed: boolean,
@@ -363,7 +363,7 @@ function useCard(
   return { shown: false }
 }
 
-// コンテンツエリアの画面のメインフレーム: 緑の盤（対局が無ければ案内）。札は盤の上に重ね、出している間は盤を押せない
+// The main frame of the content area screen: the green board (a guide if there is no game). The card is laid over the board, and the board cannot be pressed while it is shown
 export function ReversiAreaView() {
   const t = useMessages(kit)
   const game = useCurrentGame()
@@ -381,7 +381,7 @@ export function ReversiAreaView() {
   )
 }
 
-// フッタの片側: 石・名前・先手か後手・今の枚数（打っている間、手番でない側は薄く）
+// One side of the footer: disc, name, first or second, current disc count (while playing, the side not on turn is faded)
 function PlayerSideView({ game, side }: { game: Game; side: Side }) {
   const t = useMessages(kit)
   const look = useLooks()(playerOn(game, side))
@@ -397,7 +397,7 @@ function PlayerSideView({ game, side }: { game: Game; side: Side }) {
   )
 }
 
-// フッタフレームの中身: 対局の前は「開始」「終了」。対局中は中央上に手番（止まったら札と「続ける」）、その下を中央で縦に分けて 1P VS 2P
+// The contents of the footer frame: before a game, "Start" and "End". During a game, the turn at the top center (when stopped, a card and "Continue"), and under it the center split vertically into 1P VS 2P
 export function ReversiFooterView() {
   const t = useMessages(kit)
   const { perform, openDialog } = useActions()
@@ -447,7 +447,7 @@ export function ReversiFooterView() {
     ) : (
       t("{name}'s turn", { name: onTurn })
     )
-  // 受け待ちの間は［やめる］だけ（相手にも取り消しが届く）
+  // While waiting to accept, only [Quit] (the cancellation reaches the other side too)
   const end =
     game.status === "awaiting-peer" ? (
       <ActionButton onClick={() => perform(GAME_END.id, {}, { record: game.id })}>{t("Cancel")}</ActionButton>
@@ -470,11 +470,11 @@ export function ReversiFooterView() {
   )
 }
 
-// 選手の選択肢 1 つ（value は選んだ値、look は名前と鳥、mark は名前の右の印、disabled は選べない）と、ホストごとのまとまり
+// One choice of player (value is the chosen value, look is the name and bird, mark is the mark to the right of the name, disabled is not choosable), and the group for each host
 type Option = { value: string; look: Look; mark?: string; hint?: string; disabled?: boolean }
 type Group = { heading: string; mark?: string; hint?: string; options: readonly Option[] }
 
-// 印（「？」など）。訳があれば、指すと吹き出しで出す
+// The mark (such as "?"). If there is a reason, show it in a bubble when pointed at
 function MarkView({ mark, hint }: { mark: string; hint?: string }) {
   const view = <span className={styles.mark}>{mark}</span>
   return hint ? (
@@ -486,7 +486,7 @@ function MarkView({ mark, hint }: { mark: string; hint?: string }) {
   )
 }
 
-// 選手を選ぶ縦の並び 1 つ（見出しと、ホストが 2 つ以上ならホストごとの見出しと、石の絵と名前の行）
+// One vertical list for choosing a player (the heading, the heading for each host if there are two or more hosts, and rows of a disc picture and a name)
 function PlayerChoicesView({
   label,
   side,
@@ -529,7 +529,7 @@ function PlayerChoicesView({
   )
 }
 
-// 対局のあいだ変える設定の行（無ければ何も描かない）
+// The rows of settings changed during the game (draw nothing if there are none)
 function SettingsRowsView({ changed, host }: { changed: Changed | undefined; host: string }) {
   const t = useMessages(kit)
   if (!changed) return null
@@ -554,8 +554,8 @@ function SettingsRowsView({ changed, host }: { changed: Changed | undefined; hos
   )
 }
 
-// 開始のダイアログ: 1P と 2P に、自分か、このホストのワークルームに入っている AI か、ペアリングしたホストの利用者か AI を選ぶ（前の選手を引き継ぐ）。
-// 片方で相手のホストの者を選ぶと、もう片方はこのホストの者だけ。足りない設定があれば下に行を出し、ボタンを「変えて始める」にする
+// Start dialog: for 1P and 2P, choose oneself, an AI in a workroom of this host, or a user or AI of the paired host (the previous players are carried over).
+// If one side chooses a player of the paired host, the other side is only a player of this host. If a setting is missing, a row is shown below and the button becomes "Change and start"
 const USER_CHOICE = "user"
 const choiceOf = (p: Player | undefined) =>
   !p ? USER_CHOICE : `${p.hostId ? `${p.hostId}/` : ""}${p.kind === "ai" ? `ai:${p.workroom}` : USER_CHOICE}`
@@ -604,7 +604,7 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
   const peer = hosts.find(h => players.some(p => p.hostId === h.hostId))
   const pick = (set: (v: string) => void, other: string, setOther: (v: string) => void) => (v: string) => {
     set(v)
-    // 両方とも相手のホストの者にはしない（片方はいつもこのホスト）
+    // Both cannot be players of the paired host (one side is always this host)
     if (playerOf(v).hostId !== undefined && playerOf(other).hostId !== undefined) setOther(USER_CHOICE)
   }
   const start = async () => {
@@ -616,7 +616,7 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
         ? perform(GAME_START.id, { players, changed }, { record: latest.id })
         : perform(GAME_START.id, { players, changed }),
     )
-    // 始められなければ、変えた設定をすぐ戻す
+    // If it cannot start, restore the changed settings at once
     if (!started && changed) await setSettings(changed.pairedHost, changed.from)
   }
   return (
@@ -648,7 +648,7 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
   )
 }
 
-// 相手のホストから届いた対局を受けるか断るダイアログ: 選手と、足りない設定の行。受けたら盤（コントロールセンターのリバーシの画面）へ
+// Dialog to accept or refuse a game that arrived from the paired host: the players and the rows of missing settings. When accepted, go to the board (the reversi screen of the control center)
 function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
   const t = useMessages(kit)
   const { perform } = useActions()
@@ -669,7 +669,7 @@ function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
   }
   const changed = neededSettings(game.players, settings)
   const from = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
-  // 盤へは押した処理の中で替える（ブラウザの履歴を 1 つに）。受けられなければ、変えた設定をすぐ戻す
+  // Switch to the board inside the pressed handler (so the browser history gets one entry). If it cannot be accepted, restore the changed settings at once
   const accept = async () => {
     onClose()
     showReversi()
@@ -705,7 +705,7 @@ function AcceptDialogView({ args, onClose }: DialogProps<{ game: string }>) {
   )
 }
 
-// しおり: 相手のホストから届いた対局（押すと受けるダイアログ）と、盤の札が要る対局（反応が無い・止まった。押すとリバーシの画面）
+// Bookmark: a game that arrived from the paired host (pressing it opens the accept dialog), and a game that needs a card on the board (no response or stopped; pressing it opens the reversi screen)
 function ReversiBookmarks() {
   const t = useMessages(kit)
   const open = useOpenDialogInRecentStage()
@@ -714,7 +714,7 @@ function ReversiBookmarks() {
   const latest = useLatestGame()
   const passed = usePassed(latest?.waitUntil)
   const shown = useAreaShown()
-  // 終わった札は、一度見たらしおりにしない
+  // A card for an ended game is not made a bookmark once seen
   const [seen, setSeen] = useState<string | undefined>()
   useEffect(() => {
     if (shown && latest?.status === "ended") setSeen(latest.id)
@@ -742,8 +742,8 @@ function ReversiBookmarks() {
   return null
 }
 
-// 窓の根の見えない部品: 対局が届いたらマーキーを流し、終わった対局のために変えた設定を、利用者の操作として戻す（今の値が変えた値のままの項目だけ）
-// 同じホストの設定を使う対局が続いていれば、戻さずに戻す役を渡す（restored だけ残す）。設定のレコードがまだ届いていなければ待つ
+// The invisible part at the root of the window: when a game arrives, run the marquee; and restore, as the user's operation, the settings changed for an ended game (only the items whose current value is still the changed value).
+// If a game that uses the same host's settings continues, do not restore but hand over the role of restoring (keep only restored). If the settings record has not arrived yet, wait
 function ReversiWatch() {
   const { perform } = useActions()
   const lookOf = useLooks()
@@ -775,7 +775,7 @@ function ReversiWatch() {
   return null
 }
 
-// しおりの絵: 白黒の石 2 つ
+// Picture of the bookmark: 2 black and white discs
 const ReversiIcon = () => (
   <svg width={15} height={15} viewBox="0 0 24 24" aria-hidden>
     <circle cx="8.5" cy="12" r="6.5" fill="currentColor" />
@@ -796,7 +796,7 @@ export const REVERSI_WATCH = defineWidget({
   view: ReversiWatch,
 })
 
-// リバーシの見た目（根の ui.tsx がほかのゲームと合わせて結ぶ）
+// Reversi views (the root ui.tsx joins them with the other games and ties them)
 export const REVERSI_UI = {
   widgets: [REVERSI_BOOKMARKS, REVERSI_WATCH],
   dialogViews: { [START_DIALOG.id]: StartDialogView, [ACCEPT_DIALOG.id]: AcceptDialogView },

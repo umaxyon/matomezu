@@ -1,7 +1,7 @@
-// ゲームに共通の見た目: 1 秒ごとに描き直すフックと、m:ss の文
+// Views common to the games: a hook that redraws every second, and the m:ss text
 import { useEffect, useState } from "react"
 
-// 1 秒ごとに描き直す（遊んでいる間だけ）
+// Redraw every second (only while playing)
 export function useTick(on: boolean): number {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {

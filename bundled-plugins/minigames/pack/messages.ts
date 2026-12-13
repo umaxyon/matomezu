@@ -1,4 +1,4 @@
-// ゲームパックの文言
+// Texts of the game pack
 import { defineMessages } from "matomezu"
 
 export const PACK_MESSAGES = defineMessages({
