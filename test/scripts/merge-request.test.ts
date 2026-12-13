@@ -1,9 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
-import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { queuedRequests, type Request, requestsDir } from "../../scripts/merge-queue"
 import { addresseeFor, goPackages, parseArgs, refusal, type Situation, withoutKnown } from "../../scripts/merge-request"
 
 const dirs: string[] = []
@@ -18,18 +16,9 @@ const ready: Situation = {
   inIntegration: false,
   mainOnIntegration: true,
   sha,
-  queued: [],
 }
-const req = (over: Partial<Request> = {}): Request => ({
-  branch: "feat/y",
-  sha: "b".repeat(40),
-  worktree: "/w/y",
-  pid: 1,
-  at: "2026-01-01T00:00:00Z",
-  ...over,
-})
 
-test("未コミット・main と integration 自身・integration に入った sha・main が integration の外・同じ sha の確かめ中は頼めない", () => {
+test("未コミット・main と integration 自身・integration に入った sha・main が integration の外は頼めない", () => {
   expect(refusal(ready)).toBeUndefined()
   expect(refusal({ ...ready, branch: undefined })).toBe("ブランチを checkout していない")
   expect(refusal({ ...ready, branch: "main" })).toBe("main 自身は頼めない")
@@ -37,8 +26,6 @@ test("未コミット・main と integration 自身・integration に入った s
   expect(refusal({ ...ready, changes: " M a.ts" })).toBe("未コミットの変更がある:\n M a.ts")
   expect(refusal({ ...ready, inIntegration: true })).toBe("この sha は integration に入っている")
   expect(refusal({ ...ready, mainOnIntegration: false })).toStartWith("main が integration の祖先でない")
-  expect(refusal({ ...ready, queued: [req({ sha, worktree: "/w/z" })] })).toBe("同じ sha を確かめている（/w/z）")
-  expect(refusal({ ...ready, queued: [req()] })).toBeUndefined()
 })
 
 test("引数は --ticket・--workroom・--host か --sync だけで、--host には --workroom が要る", () => {
@@ -110,40 +97,3 @@ test("Go は変わったファイルのうち今あるパッケージを流し�
   expect(goPackages(root, ["go.sum", "internal/a/a.go"])).toEqual(["./..."])
   expect(goPackages(root, ["docs/a.md"])).toEqual([])
 })
-
-test("確かめている印を読み、プロセスの無い印と読めない印は消す", () => {
-  const common = mkdtempSync(join(tmpdir(), "merge-request-"))
-  dirs.push(common)
-  const dir = requestsDir(common)
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, "1.json"), JSON.stringify(req({ pid: 1 })))
-  writeFileSync(join(dir, "2.json"), JSON.stringify(req({ pid: 2 })))
-  writeFileSync(join(dir, "3.json"), "{")
-  expect(queuedRequests(common, r => r.pid === 1).map(r => r.pid)).toEqual([1])
-  expect(existsSync(join(dir, "2.json"))).toBe(false)
-  expect(existsSync(join(dir, "3.json"))).toBe(false)
-})
-
-// ps -p … -o command= で確かめる。Windows（Git の ps）にはこの形が無い
-test.skipIf(process.platform === "win32")(
-  "既定の生死の確かめは、コマンドに merge-request.ts を含む生きたプロセスの印を残す（/proc の無い macOS でも）",
-  async () => {
-    const common = mkdtempSync(join(tmpdir(), "merge-request-"))
-    dirs.push(common)
-    const dir = requestsDir(common)
-    mkdirSync(dir, { recursive: true })
-    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 10000)", "merge-request.ts"], {
-      stdio: "ignore",
-    })
-    try {
-      await new Promise(res => child.once("spawn", res))
-      const pid = child.pid ?? 0
-      writeFileSync(join(dir, `${pid}.json`), JSON.stringify(req({ pid })))
-      expect(queuedRequests(common).map(r => r.pid)).toEqual([pid])
-    } finally {
-      child.kill()
-    }
-    await new Promise(res => child.once("exit", res))
-    expect(queuedRequests(common)).toEqual([])
-  },
-)
