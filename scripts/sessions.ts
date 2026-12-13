@@ -9,7 +9,7 @@ export function projectDir(cwd: string, home = homedir()): string {
   return join(home, ".claude", "projects", cwd.replace(/[^A-Za-z0-9]/g, "-"))
 }
 
-type Entry = { type?: string; timestamp?: string; message?: { model?: string; content?: unknown } }
+type Entry = { type?: string; subtype?: string; timestamp?: string; message?: { model?: string; content?: unknown } }
 
 function entries(jsonl: string): Entry[] {
   return jsonl.split("\n").flatMap(line => {
@@ -113,6 +113,20 @@ export function toldJoinedSince(jsonl: string, since: number): boolean {
 // since より後に、ターンの始まりのフックが「前の会話から移した」と伝えた参加のワークルーム名（最後の物。新しく join した知らせは読まない）
 export function carriedWorkroomSince(jsonl: string, since: number): string | undefined {
   return toldWorkrooms(jsonl, since, true).at(-1)
+}
+
+// since より後に始まったターンが終わったか: since より後の会話の記録（user・assistant・system）の最後が、ターンの終わりの記録（system の turn_duration。stop のフックのあとに書かれる）か。
+// 終わったあとにバックグラウンドの作業の知らせで次のターンが始まれば、そのターンが終わるまで終わっていないとする
+export function turnEndedSince(jsonl: string, since: number): boolean {
+  const last = entries(jsonl)
+    .filter(
+      e =>
+        (e.type === "user" || e.type === "assistant" || e.type === "system") &&
+        e.timestamp !== undefined &&
+        Date.parse(e.timestamp) > since,
+    )
+    .at(-1)
+  return last?.type === "system" && last.subtype === "turn_duration"
 }
 
 export function workroomOf(jsonl: string): string | undefined {

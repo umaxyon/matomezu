@@ -6,11 +6,13 @@
 //   --no-relay: claude-relay.sh を通さず claude を直に起動する。次に付けずに起動し直せば中継に戻る
 //   <サブ> は sub4（sub4_work の略）・sub4_work・main_manager などのワークルーム名、モデルを指定するなら sub6:claude-fable-5-2（無ければ最後の会話のモデル）
 // サブごとに並行して、次の順に進める。どこかで止まったサブは、そこで止めて理由を出す
-//   1. 出直しの準備（ノートを直し、未コミットを残さない）を頼み、手が空くのを待つ
+//   1. 出直しの準備（ノートを直し、未コミットを残さない）を頼み、返事のターンが終わるのを会話の記録で待つ
+//      （端末の tui-idle では待たない。会話がバックグラウンドの shell を持つと、手が空いても tui-idle にならない）
 //   2. 最後の返事が READY_MARK で終わり、追跡するファイルに変更が無ければ、main を進めるロック（mainLock）を取る。
 //      ロックは /reload-plugins と /mcp reconnect を送り終えるまで持つ（テスターが main を進めたあとに常駐とプラグインのキャッシュを作り直している間に出直さない）。
 //   clear で出直す型
 //   3a. /clear・/reload-plugins・/mcp reconnect を送り、ノートから続けるよう頼む（continuePrompt）。参加者は前の会話から新しい会話に移る（join し直さない）
+//       /clear のあとも、前の会話のバックグラウンドの作業（shell・Monitor）は動き続ける。止めたときは、残りを手で送るコマンドを出す
 //   4a. そのターンのフックが、前の会話から同じワークルームの参加者を移したと伝えたか（CARRIED）を BOUND_WAIT_MS まで待つ。伝えなければ止める
 //       （新しく join した知らせでは通さない。移せなかったときに join し直させない）
 //   起動し直す型
@@ -38,6 +40,7 @@ import {
   latestTranscript,
   toldJoinedSince,
   transcriptOf,
+  turnEndedSince,
   workroomOf,
 } from "./sessions"
 
@@ -81,6 +84,20 @@ export function preparePrompt(workroom: string, relaunch: boolean): string {
 // clear で出直したあとに頼む文。参加は続いているので join させない
 export function continuePrompt(): string {
   return "参加の文のノートから続けて（matomezu の参加は続いているので join しない）"
+}
+
+// clear で出直す型で、準備のあとに順に送る物（最後が続けるよう頼む文）
+export function clearSteps(): string[] {
+  return ["/clear", "/reload-plugins", `/mcp reconnect ${MCP_SERVER}`, continuePrompt()]
+}
+
+// 止めたときに出す、残りの steps を端末 handle へ手で送るコマンドの行
+export function manualSteps(handle: string, steps: readonly string[], orca: string): string {
+  const quote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
+  return [
+    "手で続けるなら、テスターが main を進めていない間に、次を 1 行ずつ、前の物が済んでから送る:",
+    ...steps.map(s => `  ${orca} terminal send --terminal ${handle} --text ${quote(s)} --enter`),
+  ].join("\n")
 }
 
 export function rejoinPrompt(workroom: string, link: string): string {
@@ -287,7 +304,14 @@ async function refresh(target: Target, opts: Options): Promise<void> {
   await until("準備の返事", opts.timeoutMs, () => answer() !== undefined)
   const state = readiness(answer())
   if (state !== "ready") throw new Error(`準備ができていない（${state}）。端末を見る`)
-  await waitIdle(term.handle, 120_000)
+  // 返事のターンが終わるのは、端末（tui-idle）でなく会話の記録で見る。会話がバックグラウンドの shell を持つと、手が空いても tui-idle にならない
+  const ended = () => {
+    const now = latestTranscript(cwd)
+    return now !== undefined && turnEndedSince(readFileSync(now, "utf8"), askedAt)
+  }
+  await until("準備の返事のターンの終わり", 120_000, ended).catch(e => {
+    throw opts.relaunch ? e : withManualSteps(e, term.handle, clearSteps())
+  })
   const changes = trackedChanges(cwd)
   if (changes) throw new Error(`未コミットの変更が残っている:\n${changes}`)
 
@@ -369,20 +393,30 @@ async function clearAndContinue(
   workroom: string,
   log: (s: string) => void,
 ): Promise<void> {
-  log("main を進めるロックを待つ")
-  const release = await holdMainLock(cwd)
-  try {
-    await send(handle, "/clear")
-    await sleep(3000)
-    await waitIdle(handle, 120_000)
-    log("/clear を送った")
-    await reloadPlugins(handle, log)
-  } finally {
-    release()
-  }
-  const askedAt = Date.now()
-  await send(handle, continuePrompt())
-  log("ノートから続けるよう頼んだ")
+  const steps = clearSteps()
+  let sent = 0
+  const askedAt = await (async () => {
+    log("main を進めるロックを待つ")
+    const release = await holdMainLock(cwd)
+    try {
+      for (const cmd of steps.slice(0, -1)) {
+        await send(handle, cmd)
+        sent++
+        await sleep(3000)
+        await waitIdle(handle, 120_000)
+        log(`${cmd} を送った`)
+      }
+    } finally {
+      release()
+    }
+    const at = Date.now()
+    await send(handle, steps.at(-1) ?? "")
+    sent++
+    log("ノートから続けるよう頼んだ")
+    return at
+  })().catch(e => {
+    throw withManualSteps(e, handle, steps.slice(sent))
+  })
   const told = () => {
     const now = latestTranscript(cwd)
     return now ? carriedWorkroomSince(readFileSync(now, "utf8"), askedAt) : undefined
@@ -390,6 +424,13 @@ async function clearAndContinue(
   await until("フックが前の会話から参加者を移したと伝える", BOUND_WAIT_MS, () => told() !== undefined)
   if (told() !== workroom) throw new Error(`clear のあと、${workroom} でなく ${told()} に参加している。端末を見る`)
   log("参加したまま出直した（clear の前の参加者が新しい会話に移った）")
+}
+
+// 止めた理由 e に、残りの steps を手で送るコマンドを足す（残りが無ければ e のまま）
+function withManualSteps(e: unknown, handle: string, steps: readonly string[]): unknown {
+  if (steps.length === 0) return e
+  const why = e instanceof Error ? e.message : String(e)
+  return new Error(`${why}\n${manualSteps(handle, steps, ORCA)}`)
 }
 
 // サブごとの結果の 1 行。done は済んだサブに付ける言葉。止めたサブは理由のはじめの行だけ（全部は止めたときに出している）
