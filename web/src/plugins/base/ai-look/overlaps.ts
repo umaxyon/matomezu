@@ -10,7 +10,7 @@ import { type ClashKind, clashesOf } from "../place/clashes"
 
 // AI に見せる重なり 1 つ: 種類 kind の、物の id とその中の所（検索単位の名前。物そのものなら無い）が、ほかの物 over とその中の所 overPart にかぶる。
 // at はかぶった所を囲む四角（紙の座標。縁を走るなら走る形の四角）
-export type AiOverlapKind = ClashKind
+type AiOverlapKind = ClashKind
 export interface AiOverlap {
   kind: AiOverlapKind
   id: string
