@@ -2,7 +2,7 @@
 // 常駐は立てない（絵は回したときと shoot で results/images に撮ってある）
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { type Plan, type Row, readRows } from "../run"
+import { latestRows, type Plan, type Row, readRows } from "../run"
 import type { ReadPage } from "../tool/score"
 import { sketch } from "../tool/sketch"
 import type { Injection, Subject } from "../tool/strategy"
@@ -11,7 +11,7 @@ import page from "./index.html"
 const ROOT = join(import.meta.dir, "..")
 const RESULTS = join(ROOT, "results")
 
-// 画面に渡す物（app.ts の Data と同じ形）
+// 画面（app.ts）に渡す物
 export interface Data {
   plans: (Plan & { id: string })[]
   subjects: Record<string, Pick<Subject, "title" | "request" | "set">>
@@ -32,9 +32,7 @@ function data(): Data {
     const s = readJson<Subject>(join(ROOT, "subjects", f))
     subjects[s.id] = { title: s.title, request: s.request, set: s.set }
   }
-  // 同じ組は最後の記録で。回し直しの印の付いた回は出さない
-  const latest = [...new Map(readRows().filter(x => !x.stale).map(x => [x.key, x])).values()]
-  const rows = latest.map(x => ({
+  const rows = latestRows(readRows()).map(x => ({
     ...x,
     image: !!x.pageFile && existsSync(join(RESULTS, "images", x.pageFile.replace(/\.json$/, ".png"))),
   }))

@@ -24,7 +24,7 @@ const short = (type: string | undefined) => (type ?? "").replace(/@matomezu\/[^:
 const imageOf = (r: Run) => (r.pageFile ? r.pageFile.replace(/\.json$/, ".png") : "")
 const groupName = (p: { program: string; model: string; effort?: string }, mode?: string) =>
   [p.program, p.model, p.effort, mode && mode !== "default" ? mode : undefined].filter(Boolean).join(" ")
-const idOf = (r: Run) => `${r.key}|${r.at}`
+const idOf = (r: Run) => r.key
 
 // 回のある比べだけを選べるようにする
 const plans = data.plans.filter(p => data.rows.some(r => r.plan === p.id))
@@ -55,7 +55,7 @@ function runsOf(p: Data["plans"][number]["programs"][number], mode: string, stra
         r.strategy === strategy &&
         r.subject === subject,
     )
-    .sort((a, b) => a.repeat - b.repeat || a.at.localeCompare(b.at))
+    .sort((a, b) => a.repeat - b.repeat)
 }
 
 function picture(r: Run): HTMLElement {
@@ -123,7 +123,13 @@ function drawGrid() {
 const section = (title: string, ...body: (Node | string)[]) => el("section", {}, el("h3", { textContent: title }), ...body)
 
 // 回の指示と結果: 頼みの文・差し込んだ指針の文・AI の動き・数えた結果・実物の開き方
+// 箱ごとに最後に頼んだ回の番号（頼みの文の読み込みが遅れて返ったとき、前の回で上書きしない）
+const asked = new WeakMap<HTMLElement, number>()
+let askCount = 0
+
 async function drawDetail(box: HTMLElement, r: Run) {
+  const ask = ++askCount
+  asked.set(box, ask)
   const english = $<HTMLInputElement>("english").checked
   let prompt = `${data.subjects[r.subject]?.request ?? ""}\n\n（この回は AI に渡した全文を残していない。上はお題の頼みだけ）`
   if (r.prompt) {
@@ -146,6 +152,7 @@ async function drawDetail(box: HTMLElement, r: Run) {
           )
   const u = r.usage
   const s = r.score
+  if (asked.get(box) !== ask) return
   box.replaceChildren(
     el("strong", { textContent: `${groupName(r, r.mode)} / ${r.strategy} / ${r.subject} #${r.repeat}` }),
     section("頼みの文", el("pre", { textContent: prompt })),
