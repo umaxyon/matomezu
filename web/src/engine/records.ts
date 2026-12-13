@@ -55,6 +55,15 @@ export function hostAnnotations(): (() => Annotations) | null {
   return all ? () => restoreAllAnnotations(parseOr(all())) : null
 }
 
+// ホストが置いた、アセットがこのホストに在るかを引く口（常駐が行う間だけ答える。行っていない間は在ると答える）
+const hostAssetOf = globalThis as { matomezuHostAsset?: (id: string) => boolean }
+
+// アセットが在るかの読み口（ホストが口を置いていなければ null）
+export function hostHasAsset(): ((id: string) => boolean) | null {
+  const one = hostAssetOf.matomezuHostAsset
+  return one ? id => one(id) : null
+}
+
 // ホストが置いた、レコード 1 件のアノテーションを引く口（常駐が行う間だけ答える。並びの JSON。無ければ空の文字）
 const hostRecordAnnotationsOf = globalThis as {
   matomezuHostRecordAnnotations?: (subject: string, id: string) => string
@@ -190,11 +199,15 @@ export function kindsOf(of: Assembled): string {
       return {
         subject: s.id,
         keys: Object.entries(s.keys ?? {}).map(([name, key]) => ({ name, type: key.type })),
+        // 対象の定義の版（この版で書いたレコードだけを置き場所が読む口に出す）
+        version: s.version ?? 1,
         // AI に見せる種類か（aiBrief を書いた種類）
         search: s.searchTexts !== undefined,
         ai: shownToAI(s),
         // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
         visitor: s.shownToVisitors === true,
+        // ページの写しを持つ種類か（pageCopies を書いた種類。常駐が種類を伝えたあとに、写しの版を合わせる）
+        ...(s.pageCopies ? { pageCopies: true } : {}),
         // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）
         ...(shownToAI(s) && s.aiListed
           ? { aiUnlisted: s.aiListed.unlisted, aiUnlistedKey: s.aiListed.unlistedKey }

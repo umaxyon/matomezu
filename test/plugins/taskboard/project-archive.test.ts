@@ -13,6 +13,7 @@ import { importRetitles, withoutMissing } from "../../../web/src/core/mediator"
 import { sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, type RecordChange } from "../../../web/src/core/records"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { KEPT_RELEASE_NOTE } from "../../../web/src/plugins/taskboard/release-notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG } from "../../support"
@@ -24,6 +25,11 @@ test("プロジェクトのアーカイブの範囲は、project-remove で消�
   expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
   expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
   expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できた") }).ok).toBe(true)
+  // 消したチケットから残したリリースノートの行も、プロジェクトと一緒に消えるので範囲に入る
+  const t2 = b.ticket()
+  expect(b.user("ticket-complete", {}, { record: t2 }).ok).toBe(true)
+  expect(b.user("release-note-write", { ticket: t2, releaseNote: written("残す") }).ok).toBe(true)
+  expect(b.user("ticket-remove", { releaseNoteLine: "keep" }, { record: t2 }).ok).toBe(true)
   expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
   const before = b.world()
   const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
@@ -39,6 +45,7 @@ test("プロジェクトのアーカイブの範囲は、project-remove で消�
     .flatMap(([subject, rows]) => gone(rows, after.records[subject] ?? {}).map(r => `${subject} ${r}`))
     .sort()
   expect(scope.records.map(r => `${r.subject} ${r.id}`).sort()).toEqual(goneRecords)
+  expect(scope.records.some(r => r.subject === KEPT_RELEASE_NOTE.id)).toBe(true)
   expect([...scope.pages].sort()).toEqual(gone(before.pages, after.pages))
   expect([...scope.folders].sort()).toEqual(gone(before.folders, after.folders))
   expect(scope.books.length).toBeGreaterThan(0)
@@ -143,6 +150,48 @@ test("インポートで書く物は、今との差で入れ替え、ここに�
   }
   expect(backyard.lineup.some(r => r.id === book)).toBe(true)
   expect(out.cleared.records.some(k => k.id === added)).toBe(true)
+})
+
+test("アーカイブのレコードは書いた定義の版を持ち、入れるときに今の版へ移し替えて書く。定義より新しい版の物があれば入れない", () => {
+  const b = completed()
+  const id = b.project().id
+  const before = b.world()
+  const scope = archiveScope(CORE_CATALOG, sourceOf(before.records), before, { subject: PROJECT.id, id })
+  if ("wrongShape" in scope) throw new Error(scope.wrongShape)
+  const ticketDef = CORE_CATALOG.subjects.get(TICKET.id)
+  if (!ticketDef) throw new Error("no ticket")
+  // チケットの定義の版 2（版 1 → 2 で名前の後ろに「 (2)」を付ける）
+  const catalog = {
+    ...CORE_CATALOG,
+    subjects: new Map(CORE_CATALOG.subjects).set(TICKET.id, {
+      ...ticketDef,
+      version: 2,
+      migrate: { 1: (d: unknown) => ({ ...(d as object), name: `${(d as { name: string }).name} (2)` }) },
+    }),
+  }
+  const stagedWith = (defVersion?: number): StagedArchive => ({
+    root: { subject: PROJECT.id, id },
+    records: scope.records.map(r => ({
+      ...r,
+      body: before.records[r.subject]?.[r.id],
+      ...(r.subject === TICKET.id && defVersion ? { defVersion } : {}),
+    })),
+    books: scope.books,
+    pages: scope.pages.map(p => ({ id: p, body: before.pages[p] })),
+    folders: scope.folders.map(f => ({ id: f, body: before.folders[f] })),
+    counters: [],
+    assets: [],
+  })
+  const w = b.world()
+  const here: ImportHere = { source: sourceOf(w.records), library: w, hasEntry: e => e in w.pages || e in w.folders }
+  const out = importWrites(catalog, here, stagedWith(), {}, true)
+  if (out === "not-importable") throw new Error("not importable")
+  const nameOf = (r: unknown) => (r as { name?: string } | undefined)?.name
+  const name = nameOf(before.records[TICKET.id]?.[b.t])
+  expect(nameOf(out.records.find(c => c.subject === TICKET.id && c.id === b.t)?.record)).toBe(`${name} (2)`)
+  expect(importPreview(catalog, here, stagedWith(2), {}).misfits).toEqual([])
+  const newer = importPreview(catalog, here, stagedWith(3), {})
+  expect([newer.misfits.map(m => m.kind), importable(newer)]).toEqual([[TICKET.id], false])
 })
 
 test("withoutMissing は、書き込みにもここにも無い物を指すのだけを外し、外すと消える物は REMOVED", () => {

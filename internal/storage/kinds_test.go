@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -48,7 +49,7 @@ func TestKindTablesFindByKeys(t *testing.T) {
 	}
 	// 種類を伝える前に書いたレコードは、伝えたときに種類の表へ移る
 	put(t, s, memo, "m0", 0, nil)
-	if err := s.SetKinds([]KindSpec{{memo, memoKeys}}); err != nil {
+	if err := s.SetKinds([]KindSpec{{Subject: memo, Keys: memoKeys}}); err != nil {
 		t.Fatal(err)
 	}
 	put(t, s, memo, "m1", 0, map[string]any{"board": "a", "order": 1.0})
@@ -111,7 +112,7 @@ func TestKindTablesFindByKeys(t *testing.T) {
 	}
 
 	// 宣言が変わると列を作り直し、値は入れ直すまで無い。入れ直すと探せる。開き直しても残る
-	if err := s.SetKinds([]KindSpec{{memo, []KeySpec{{"board", "text"}}}}); err != nil {
+	if err := s.SetKinds([]KindSpec{{Subject: memo, Keys: []KeySpec{{"board", "text"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ids(find(Query{Where: []Cond{{"board", "present", nil}}})); len(got) != 0 {
@@ -135,5 +136,62 @@ func TestKindTablesFindByKeys(t *testing.T) {
 	}
 	if r, _ := s.Record(memo, "m3"); r != nil {
 		t.Fatal("m3 is still there")
+	}
+}
+
+// 種類の定義の版が上がると、前の版で書いた行は読む口（Record・Find・Records）に出ず、OtherVersions だけが版と一緒に返す。
+// 見えない行の id へ新しく書くのは断り（ErrConflict）、その行の版を基にした書き込み（版の移し替え）は今の版を記して読めるようにする。版を戻せば、元の行がまた見える
+func TestRowsOfAnotherDefinitionVersionAreHidden(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "v.db"))
+	spec := func(v int) []KindSpec { return []KindSpec{{Subject: memo, Keys: memoKeys, Version: v}} }
+	if err := s.SetKinds(spec(1)); err != nil {
+		t.Fatal(err)
+	}
+	put(t, s, memo, "m1", 0, map[string]any{"board": "a", "order": 1.0})
+	put(t, s, memo, "m2", 0, map[string]any{"board": "a", "order": 2.0})
+	if err := s.SetKinds(spec(2)); err != nil {
+		t.Fatal(err)
+	}
+	seen := func() []string {
+		t.Helper()
+		all, err := s.Records()
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := s.Find(memo, Query{Where: []Cond{{Key: "board", Op: "eq", Value: "a"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ids(found)
+		for _, r := range all {
+			got = append(got, "all:"+r.ID)
+		}
+		return got
+	}
+	if got := seen(); len(got) != 0 {
+		t.Fatalf("rows of version 1 are seen at version 2: %v", got)
+	}
+	if r, err := s.Record(memo, "m1"); err != nil || r != nil {
+		t.Fatalf("Record = %v, %v", r, err)
+	}
+	other, err := s.OtherVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(other) != 2 || other[0].ID != "m1" || other[0].DefVersion != 1 || other[0].Version != 1 {
+		t.Fatalf("OtherVersions = %+v", other)
+	}
+	if err := s.Apply(Batch{Records: []RecordWrite{{Subject: memo, ID: "m2", Body: json.RawMessage(`{}`), Base: 0}}}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("a new write over a hidden row = %v", err)
+	}
+	put(t, s, memo, "m1", 1, map[string]any{"board": "a", "order": 1.0})
+	if got := seen(); !slices.Equal(got, []string{"m1", "all:m1"}) {
+		t.Fatalf("after migrating m1: %v", got)
+	}
+	if err := s.SetKinds(spec(1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := seen(); !slices.Equal(got, []string{"m2", "all:m2"}) {
+		t.Fatalf("back at version 1: %v", got)
 	}
 }

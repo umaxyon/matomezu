@@ -23,3 +23,7 @@
   font-size: 13px;
   font-weight: bold;
 }
+.unreadable {
+  font-weight: normal;
+  color: var(--skin-text-muted);
+}

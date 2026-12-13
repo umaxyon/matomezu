@@ -1,5 +1,5 @@
 // 確かめるモーダルと知らせるモーダル: ダイアログかスクリーンの上に重ねて出し、文（message。detail が在れば、その下に訳などの行）を見せる
-// （store のダイアログは 1 つだけなので、使う側のビューの中に置く）。Confirm は、する・やめるのボタンで答えを受ける。Notice は、閉じるのボタンだけ。Blocking は閉じず、ボタン 1 つだけ。
+// （store のダイアログは 1 つだけなので、使う側のビューの中に置く）。Confirm は、する・やめるのボタンで答えを受ける（行の下に、するときの選び方などの中身も置ける）。Notice は、閉じるのボタンだけ。Blocking は閉じず、ボタン 1 つだけ。
 // Waiting は、回る輪を出して閉じさせずに待たせる（長引いたら閉じるボタンを出す）。
 // ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。
 // 開くと「やめる」（Notice は「閉じる」）に焦点を当てる。Escape と外側を押すとやめる（閉じる）、Enter は焦点のあるボタン。出している間、どのキーも下のダイアログとスクリーンのキーバインドには渡さない
@@ -36,6 +36,7 @@ export function Confirm({
   ok,
   cancel,
   others,
+  content,
   width,
   danger = false,
   onOk,
@@ -47,12 +48,13 @@ export function Confirm({
   danger?: boolean // するのが、気を付けて選ぶ操作（するボタンを危ない色にする）
   cancel: string // やめる（ボタンの名前）
   others?: readonly ConfirmChoice[] // する・やめるのほかの選び方（やめるとするの間に並べる）
+  content?: ReactNode // 行の下、ボタンの上に置く中身（するときの選び方のチェックボックスなど）
   width?: number // 枠の幅（無ければ小さな枠の幅。ボタンの名前が長いときに広げる）
   onOk: () => void
   onCancel: () => void
 }) {
   return (
-    <Modal message={message} detail={detail} close={cancel} onClose={onCancel} width={width}>
+    <Modal message={message} detail={detail} content={content} close={cancel} onClose={onCancel} width={width}>
       {others?.map(o => (
         <button
           key={o.label}
@@ -86,10 +88,11 @@ export function Notice({
   return <Modal message={message} detail={detail} close={close} onClose={onClose} />
 }
 
-// 文と行と、焦点を当てる閉じる（やめる）のボタン close と、その後ろに並べるボタン children のモーダル
+// 文と行と中身 content と、焦点を当てる閉じる（やめる）のボタン close と、その後ろに並べるボタン children のモーダル
 function Modal({
   message,
   detail,
+  content,
   close,
   onClose,
   width,
@@ -97,6 +100,7 @@ function Modal({
 }: {
   message: string
   detail: readonly string[] | undefined
+  content?: ReactNode
   close: string
   onClose: () => void
   width?: number
@@ -109,6 +113,7 @@ function Modal({
     <ModalFrame
       message={message}
       detail={detail}
+      content={content}
       focus={keep}
       width={width}
       onEscape={onClose}

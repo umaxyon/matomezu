@@ -501,6 +501,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     receivePastedClip,
   } = createClipboardWait({
     storeCatalog: () => defs.catalog.store,
+    coreCatalog: () => defs.catalog.core,
     runCommand: (stage, id, ...args) => runCommand(stage, id, ...args),
     setWindowClip: windowClip => setState({ windowClip }),
     options,

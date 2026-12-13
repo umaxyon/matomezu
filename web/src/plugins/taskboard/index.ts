@@ -27,6 +27,7 @@ import { LIST_OPEN } from "./project-list"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import {
   FOLLOW_PROJECT_INFO,
+  KEPT_RELEASE_NOTE,
   NOTICE_RELEASE_NOTE,
   PROJECT_INFO,
   PROJECT_INFO_FOLDER,
@@ -52,7 +53,7 @@ import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
-    subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK],
+    subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK, KEPT_RELEASE_NOTE],
     actions: [
       PROJECT_ADD,
       PROJECT_UPDATE,
@@ -113,6 +114,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket": typeof TICKET
     "@matomezu/taskboard:ticket-history": typeof HISTORY
     "@matomezu/taskboard:current-work": typeof CURRENT_WORK
+    "@matomezu/taskboard:kept-release-note": typeof KEPT_RELEASE_NOTE
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD

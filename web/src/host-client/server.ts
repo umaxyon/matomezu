@@ -109,6 +109,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     heldPages === null || heldPages.has(id) || namesPageMetaRow(row) ? row : pageMetaRowOf(row as PageRow)
   let settings: unknown
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
+  let startMigrated: UnreadableNotice["migrated"] // 常駐が起動したときに版を移し替えたページの数（この窓が最初に読んだときだけ来る）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
   let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
   let bookAnnotations: Record<string, unknown> = {} // ブック・ブックの外のバインダの id → アノテーションの並び
@@ -285,6 +286,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     )
     settings = data.settings ?? undefined
     if (data.unreadableBooks) unreadableBooks = data.unreadableBooks
+    if (data.migrated) startMigrated = data.migrated
     annotations = data.annotations ?? {}
     recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
     bookAnnotations = data.bookAnnotations ?? {}
@@ -636,12 +638,17 @@ export function serverClient(net: Net = browserNet): HostClient {
       show()
     })
     on("keep", () => {}) // 待ちを始め直すためだけに受ける
-    // 機能台帳が変わった: 読めない物のフォルダへ移った・戻った物があれば、読み直したあとの窓に運ぶ（この窓が設定で無効にして移した物は、確かめたので運ばない）
+    // 機能台帳が変わった: 読めない物のフォルダへ移った・戻った物と、版を移し替えたページがあれば、読み直したあとの窓に運ぶ（この窓が設定で無効にして移した物は、確かめたので運ばない）
     on("plugins", data => {
       const told = PluginsSchema.parse(JSON.parse(data))
       const moved = told.by === client ? [] : (told.moved ?? [])
       const returned = told.returned ?? 0
-      reloadWindow(moved.length > 0 || returned > 0 ? { moved, returned } : undefined)
+      const migrated = told.migrated ?? []
+      reloadWindow(
+        moved.length > 0 || returned > 0 || migrated.length > 0
+          ? { moved, returned, ...(migrated.length > 0 ? { migrated } : {}) }
+          : undefined,
+      )
     })
     on("ack", data => {
       const ack = AckSchema.parse(JSON.parse(data))
@@ -759,7 +766,15 @@ export function serverClient(net: Net = browserNet): HostClient {
         closeEvents()
         throw e
       })
-      return withPlugins(notice, unfinished)
+      // 常駐が起動したときに版を移し替えた分は、運んだ知らせに添える（無ければ、その分だけの知らせ）
+      const migrated = startMigrated
+      startMigrated = undefined
+      return withPlugins(
+        migrated
+          ? { ...(notice ?? { moved: [], returned: 0 }), migrated: [...(notice?.migrated ?? []), ...migrated] }
+          : notice,
+        unfinished,
+      )
     },
     loadToDraw: async (): Promise<Loaded> => {
       await read()

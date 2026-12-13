@@ -1,0 +1,8 @@
+{
+  "id": "tune-choose-minutes",
+  "set": "tune",
+  "title": "定例会議の記録",
+  "request": "今日の定例会議の記録を残して。出席は田中・鈴木・佐藤。議題は 3 つ: 新しい料金の開始日は 4 月 1 日に決まった。問い合わせの窓口は鈴木が受け持つ。次回の会議は来週の水曜。宿題は、佐藤が料金表を直して金曜までに配ること。",
+  "types": ["@matomezu/markdown:markdown", "@matomezu/html:html"],
+  "keys": { "words": ["田中", "鈴木", "佐藤", "4 月 1 日", "料金表", "水曜"], "lines": [], "nest": [] }
+}

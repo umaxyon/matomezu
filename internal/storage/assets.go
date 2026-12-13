@@ -38,6 +38,15 @@ func (s *sqlStorage) Asset(id string) (*Asset, error) {
 	return &a, nil
 }
 
+func (s *sqlStorage) HasAsset(id string) (bool, error) {
+	var one int
+	err := s.db.QueryRow(`SELECT 1 FROM assets WHERE id = ?`, id).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (s *sqlStorage) AssetIDs() ([]string, error) {
 	rows, err := s.db.Query(`SELECT id FROM assets ORDER BY id`)
 	if err != nil {

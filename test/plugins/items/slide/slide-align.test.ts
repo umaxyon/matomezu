@@ -139,7 +139,7 @@ test("紙に揃える: 1 つでもよく、紙の左上・右下に寄せる", (
 
 test("スクラップの箱（大きさを項目で決める形）も、描く大きさで揃える", () => {
   const s = setup()
-  const scrap = { page: "p-other", area: { x: 0, y: 0, w: 400, h: 200 }, scale: 0.5 }
+  const scrap = { page: s.page, area: { x: 0, y: 0, w: 400, h: 200 }, scale: 0.5 }
   const placed = s.perform(SLIDE_PLACE.id, { item: SCRAP_BOX, at: { x: 0, y: 0 }, props: scrap }, { page: s.page })
   const box = (placed.result as { item: string }).item
   const other = place(s, 300, 0, 100, 40)

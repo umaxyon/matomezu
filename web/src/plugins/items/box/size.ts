@@ -7,6 +7,8 @@ import {
   blocksLayout,
   blocksPlaceWidth,
   NOT_TRUNCATED,
+  type PartRect,
+  richWidth,
   type ShownLines,
   singleBlockWidth,
   TEXT_LOOK,
@@ -72,4 +74,22 @@ export function boxTruncated(blocks: readonly Block[], size: Size): Truncated {
   const singles = blocks.filter(b => parts.includes(b.id)).map(singleBlockWidth)
   const w = Math.max(0, ...singles) + 2 * (L.border + L.padX)
   return { parts, ...(w > size.w ? { w } : {}), ...(h > size.h ? { h } : {}) }
+}
+
+// 大きさ size の箱の、ブロックごとの字の在る所（箱の左上から。ビューと同じ並べ方・縦の位置・寄せ。幅は描いた一番長い行まで。出ないブロックは入れない）。
+// AI に見せる重なりが見る
+export function boxPartRects(blocks: readonly Block[], size: Size, vAlign: VAlign): PartRect[] {
+  const { inner, least, maxH } = boxTextArea(size)
+  const laid = blocksLayout(blocks, inner, least, maxH)
+  const top = L.border + L.padY
+  const y0 = vAlign === "top" ? top : vAlign === "middle" ? top + (maxH - laid.height) / 2 : top + maxH - laid.height
+  return laid.blocks.map(b => {
+    const w = Math.min(b.column.w, Math.max(0, ...b.lines.map(line => richWidth(line, L.body))))
+    const free = b.column.w - w
+    const dx = b.align === "left" ? 0 : b.align === "right" ? free : free / 2
+    return {
+      part: b.id,
+      rect: { x: L.border + L.padX + b.column.x + dx, y: y0 + b.y, w, h: b.lines.length * L.line },
+    }
+  })
 }

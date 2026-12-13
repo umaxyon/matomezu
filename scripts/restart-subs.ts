@@ -9,7 +9,6 @@
 //   1. 出直しの準備（ノートを直し、未コミットを残さない）を頼み、手が空くのを待つ
 //   2. 最後の返事が READY_MARK で終わり、追跡するファイルに変更が無ければ、main を進めるロック（mainLock）を取る。
 //      ロックは /reload-plugins と /mcp reconnect を送り終えるまで持つ（テスターが main を進めたあとに常駐とプラグインのキャッシュを作り直している間に出直さない）。
-//      その worktree が merge-request.ts で確かめていれば（その印）、はじめとロックを取ったあとに止める（確かめの結果がサブに届かなくなる）
 //   clear で出直す型
 //   3a. /clear・/reload-plugins・/mcp reconnect を送り、ノートから続けるよう頼む（continuePrompt）。参加者は前の会話から新しい会話に移る（join し直さない）
 //   4a. そのターンのフックが、前の会話から同じワークルームの参加者を移したと伝えたか（CARRIED）を BOUND_WAIT_MS まで待つ。伝えなければ止める
@@ -30,7 +29,6 @@ import { readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { commonDir, mainLock } from "./git-main"
-import { queuedRequests } from "./merge-queue"
 import { cwdOf, envOf, procFile, procPids, splitCmdline, statOf } from "./proc"
 import {
   carriedWorkroomSince,
@@ -185,10 +183,6 @@ function claudePids(cwd: string): number[] {
   return allClaudePids().filter(pid => cwdOf(pid) === cwd)
 }
 
-function queued(cwd: string): boolean {
-  return queuedRequests(commonDir(cwd)).some(r => r.worktree === cwd)
-}
-
 // main を進めるロック（tester.ts と同じ）を取る。返す関数で外す
 async function holdMainLock(cwd: string): Promise<() => void> {
   const child = spawn("flock", [mainLock(commonDir(cwd)), "sh", "-c", "echo locked; cat >/dev/null"], {
@@ -273,7 +267,6 @@ async function refresh(target: Target, opts: Options): Promise<void> {
     `端末 ${term.handle}、${cwd}、モデル ${model ?? "不明"}、claude ${pids.join(",") || "なし"}、${opts.relaunch ? "起動し直す" : "clear で出直す"}`,
   )
   if (pids.length !== 1) throw new Error(`この worktree の claude が ${pids.length} 個`)
-  if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
   if (opts.dryRun) return
 
   const askedAt = Date.now()
@@ -314,7 +307,6 @@ async function relaunchAndRejoin(
   log("main を進めるロックを待つ")
   const release = await holdMainLock(cwd)
   try {
-    if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
     await send(handle, "/exit")
     await until("claude の終わり", 60_000, () => claudePids(cwd).length === 0)
     log("終えた")
@@ -380,7 +372,6 @@ async function clearAndContinue(
   log("main を進めるロックを待つ")
   const release = await holdMainLock(cwd)
   try {
-    if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
     await send(handle, "/clear")
     await sleep(3000)
     await waitIdle(handle, 120_000)

@@ -19,6 +19,10 @@ export const PLACING_MESSAGES = defineMessages({
     en: "It was copied in another matomezu",
     ja: "ほかの matomezu でコピーした物は貼れません",
   },
+  "The plugins were updated, so this copy cannot be pasted": {
+    en: "The plugins were updated, so this copy cannot be pasted",
+    ja: "プラグインが新しくなったので、この写しは貼れません",
+  },
   Delete: { en: "Delete", ja: "削除" },
   "Select all": { en: "Select all", ja: "すべて選択" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },

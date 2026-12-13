@@ -1,0 +1,13 @@
+{
+  "title": "最初の比べ: Claude の haiku・sonnet と Codex の low・high で、指針なしと v1（お題は直す用 3 つ、1 回ずつ）",
+  "programs": [
+    { "program": "claude", "model": "haiku" },
+    { "program": "claude", "model": "sonnet" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "low" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "high" }
+  ],
+  "strategies": ["none", "guide-v1"],
+  "subjects": ["tune-expense", "tune-web", "tune-plans"],
+  "modes": ["default"],
+  "repeats": 1
+}

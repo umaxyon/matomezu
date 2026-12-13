@@ -1,0 +1,13 @@
+{
+  "title": "確かめ: 確かめるだけのお題 3 つで、指針なしと v1（Claude の haiku・sonnet と Codex の low・high、1 回ずつ）",
+  "programs": [
+    { "program": "claude", "model": "haiku" },
+    { "program": "claude", "model": "sonnet" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "low" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "high" }
+  ],
+  "strategies": ["none", "guide-v1"],
+  "subjects": ["check-library", "check-release", "check-team"],
+  "modes": ["default"],
+  "repeats": 1
+}
