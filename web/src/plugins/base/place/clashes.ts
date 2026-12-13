@@ -313,3 +313,13 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   })
   return found
 }
+
+// ページ page のつなぐものごとの、文字の在る所（キャプションなど）の一番大きい幅と高さ（文字の無いつなぐものは 0）
+export function pathTextSizes(catalog: CoreCatalog, page: ItemPage): Map<string, { w: number; h: number }> {
+  return new Map(
+    drawnOf(catalog, page).paths.map(p => [
+      p.id,
+      { w: Math.max(0, ...p.parts.map(q => q.rect.w)), h: Math.max(0, ...p.parts.map(q => q.rect.h)) },
+    ]),
+  )
+}

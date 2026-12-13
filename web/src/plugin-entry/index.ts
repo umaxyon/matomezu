@@ -334,6 +334,7 @@ export {
   parseRich,
   passes,
   pathTangle,
+  pathTextSizes,
   pickLeastTangled,
   placeChild,
   placedAt,
