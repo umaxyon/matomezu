@@ -140,6 +140,27 @@ export function MinesBoardView({ game, size }: { game: MinesGame; size: number }
   )
 }
 
+// ゲームを選ぶ札の絵: 本物の盤を、決まった並び（開いた所・数・旗）で小さく描く（押せない）
+const PICTURE: MinesGame = {
+  id: "picture",
+  place: "area",
+  level: "beginner",
+  w: 5,
+  h: 5,
+  count: 3,
+  cells: "..F..1.1..0012.0001.00011",
+  seed: 0,
+  status: "won",
+  startedAt: "",
+}
+export function MinesPictureView() {
+  return (
+    <div aria-hidden inert>
+      <MinesBoardView game={PICTURE} size={12} />
+    </div>
+  )
+}
+
 // 初級のカードと中級の枠のマス 1 つの大きさ（盤の大きさは、始めるダイアログがこの大きさで入る数にする）
 export const CARD_CELL = 16
 export const LANE_CELL = 16

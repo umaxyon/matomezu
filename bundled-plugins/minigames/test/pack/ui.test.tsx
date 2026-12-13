@@ -66,13 +66,10 @@ test("クロンダイクを 1 枚ずつで始めると、卓ができてゲー�
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
 })
 
-test("打っている途中の卓があるときに始めると先に聞き、［終えて始める］で前の卓を終えて新しく配る。終わった卓は黙って終える", () => {
+test("打っている途中の卓があるときに始めると先に聞き、［終えて始める］で前の卓を終えて新しく配る", () => {
   const m = renderPack()
   const games = () =>
-    Object.values(m.state.getState().records["@umaxyon/minigames:klondike-game"] ?? {}) as {
-      id: string
-      status: string
-    }[]
+    Object.values(m.state.getState().records["@umaxyon/minigames:klondike-game"] ?? {}) as { status: string }[]
   const startKlondike = () => {
     fireEvent.click(tile("ゲームパック"))
     fireEvent.click(screen.getByRole("button", { name: /クロンダイク/ }))
@@ -88,23 +85,39 @@ test("打っている途中の卓があるときに始めると先に聞き、�
       .map(g => g.status)
       .sort(),
   ).toEqual(["ended", "playing"])
-  // 勝った卓は聞かずに終える
-  const playing = games().find(g => g.status === "playing")
-  act(() => {
-    m.state.setState(s => ({
-      records: {
-        ...s.records,
-        "@umaxyon/minigames:klondike-game": {
-          ...s.records["@umaxyon/minigames:klondike-game"],
-          [playing?.id ?? ""]: { ...playing, status: "won" },
-        },
-      },
-    }))
+})
+
+test("負けた盤があるときに同じ置き場で始めると、聞かずに前の盤を終える", () => {
+  const m = renderPack()
+  const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean; result?: unknown }
+  const started = perform("@umaxyon/minigames:mines-start", {
+    place: "area",
+    level: "expert",
+    w: 10,
+    h: 10,
+    count: 10,
+    seed: 1,
   })
-  startKlondike()
+  const id = (started.result as { game: string }).game
+  const on = { record: id }
+  perform("@umaxyon/minigames:mines-open", { x: 0, y: 0 }, on)
+  const games = () =>
+    Object.values(m.state.getState().records["@umaxyon/minigames:mines-game"] ?? {}) as {
+      status: string
+      mines?: number[]
+    }[]
+  const mine = games()[0]?.mines?.[0] ?? 0
+  act(() => {
+    perform("@umaxyon/minigames:mines-open", { x: mine % 10, y: Math.floor(mine / 10) }, on)
+  })
+  expect(games()[0]?.status).toBe("lost")
+  fireEvent.click(tile("ゲームパック"))
+  fireEvent.click(screen.getByRole("button", { name: /地雷さがし/ }))
+  fireEvent.click(screen.getAllByRole("button", { name: "始める" })[2] as HTMLElement)
+  expect(screen.queryByText("打っている途中の盤があります。終えて新しく始めますか？")).toBeNull()
   expect(
     games()
       .map(g => g.status)
       .sort(),
-  ).toEqual(["ended", "ended", "playing"])
+  ).toEqual(["ended", "playing"])
 })

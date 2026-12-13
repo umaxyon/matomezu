@@ -225,6 +225,25 @@ function StoneView({ side, look, size, last = false }: { side: Side; look: Look;
   )
 }
 
+// ゲームを選ぶ札の絵: 本物の盤のマスと石を、決まった並び（4×4 の真ん中に 4 つ）で小さく描く
+const PICTURE = ".....21..12....."
+export function ReversiPictureView() {
+  const cells: ReactNode[] = []
+  for (let i = 0; i < 16; i++) {
+    const c = PICTURE[i]
+    cells.push(
+      <span key={i} className={styles.cell}>
+        {c === "1" || c === "2" ? <StoneView side={c === "1" ? 1 : 2} look={{ name: "" }} size={11} /> : null}
+      </span>,
+    )
+  }
+  return (
+    <div className={styles.board} style={{ gridTemplateColumns: "repeat(4, 14px)", gridAutoRows: "14px" }} aria-hidden>
+      {cells}
+    </div>
+  )
+}
+
 // 盤: 緑の 8×8。利用者の番なら、置ける所を押して置く
 function BoardView({ game }: { game: Game }) {
   const { perform } = useActions()

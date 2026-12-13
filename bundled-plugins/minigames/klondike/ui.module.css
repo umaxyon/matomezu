@@ -52,6 +52,7 @@
   overflow: auto;
   border-radius: 8px;
   background: #2e6b46;
+  pointer-events: none;
 }
 .table {
   position: relative;
@@ -139,4 +140,14 @@ button.slot {
 .canvas {
   position: absolute;
   inset: 0;
+}
+
+/* ゲームを選ぶ札の絵: 札を置く緑の台 */
+.picture {
+  position: relative;
+  width: 50px;
+  height: 76px;
+  border-radius: 6px;
+  background: #2e6b46;
+  pointer-events: none;
 }

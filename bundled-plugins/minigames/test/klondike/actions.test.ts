@@ -2,7 +2,6 @@
 // AI に見せるレコードに裏の札・山札の中身・種が無い事も確かめる
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
-import MINIGAMES from "../.."
 import {
   KLONDIKE_DRAW,
   KLONDIKE_END,
@@ -14,8 +13,9 @@ import {
   KLONDIKE_UNDELIVERED,
   KLONDIKE_UNDO,
   type KlondikeGame,
-} from ".."
-import { deal, POINTS } from "../game/rules"
+} from "../../klondike"
+import MINIGAMES from "../../klondike/.."
+import { deal, POINTS } from "../../klondike/game/rules"
 
 const make = () =>
   createMatomezu({ plugins: [...BUILTIN, MINIGAMES], controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })

@@ -1,6 +1,16 @@
 // 地雷さがしの決まり: 種から決まる地雷・最初のマスのまわりには置かない・広がって開く・旗・数のマスからまわりを開ける・勝ち負け
 import { expect, test } from "bun:test"
-import { BOOM, type Board, boardText, flag, minesFor, minesLeft, newBoard, open, placeMines } from "../game/rules"
+import {
+  BOOM,
+  type Board,
+  boardText,
+  flag,
+  minesFor,
+  minesLeft,
+  newBoard,
+  open,
+  placeMines,
+} from "../../mines/game/rules"
 
 const small = (cells: string, mines: number[], w = 5): Board => ({
   w,
