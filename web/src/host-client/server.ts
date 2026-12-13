@@ -29,7 +29,14 @@ import {
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
-import type { HostPeers, HostPlugins, HostStatus, PendingMessage, UpdateStatus } from "../store/host-state"
+import type {
+  HostPeers,
+  HostPlugins,
+  HostStatus,
+  InstallOrigin,
+  PendingMessage,
+  UpdateStatus,
+} from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
 import type { Build, ForeignChange, ParticipantLive } from "../store/state"
 import { type Carried, carriedOf, type Unconfirmed } from "./carried"
@@ -126,6 +133,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     ui?: string
     css?: string
     disabled?: boolean
+    origin?: InstallOrigin
   }[] = []
   let closures: Record<string, string[]> = {} // 見た目を確かめる追加プラグインごとの依存先（常駐が決めた組。古い常駐は送らない）
   let client = ""
@@ -302,6 +310,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         names: Object.fromEntries(
           plugins.map(p => [p.id, { title: p.title, ...(p.description ? { description: p.description } : {}) }]),
         ),
+        origins: Object.fromEntries(plugins.flatMap(p => (p.origin ? [[p.id, p.origin]] : []))),
         ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
       }
       instance?.setHostPlugins(hostPlugins)

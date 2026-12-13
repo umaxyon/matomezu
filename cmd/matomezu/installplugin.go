@@ -1,6 +1,6 @@
 package main
 
-// 追加プラグインを入れる・外す（matomezu install-plugin <フォルダ>・uninstall-plugin <id>）: 常駐に頼み、常駐が保管庫フォルダの plugins に写す・消す。
+// 追加プラグインを入れる・外す（matomezu install-plugin <場所|npm の名前|URL>・uninstall-plugin <id>）: 常駐に頼み、常駐が取ってきて保管庫フォルダの plugins に写す・消す。
 // 入れた物は無効で足し、利用者が設定の「プラグイン」で有効にする。常駐が立っていなければ立てる
 
 import (
@@ -8,30 +8,40 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 
 	"github.com/umaxyon/matomezu/internal/home"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 type installPluginCmd struct {
-	Folder string `arg:"" help:"The developer project folder of the plugin (with matomezu.json). It is copied into the vault; installing again replaces it and turns it off." type:"existingdir"`
+	Source    string `arg:"" help:"Where to install the plugin from: a folder (with matomezu.json), a zip or a tgz on this machine, an npm package (@you/hello or @you/hello@1.2.0), or an https URL of a zip or a tgz. It is copied into the vault; installing again replaces it and turns it off."`
+	Downgrade bool   `help:"Install it even when it is older than the installed version."`
 }
 
 type uninstallPluginCmd struct {
 	ID string `arg:"" help:"The id of the installed plugin (such as @you/hello)."`
 }
 
-// Run は、フォルダを常駐に渡して入れ、有効にする所を出す
+// Run は、インストール元を常駐に渡して入れ、有効にする所を出す。場所は、打った所からの道を絶対パスにして渡す
 func (c *installPluginCmd) Run() error {
-	dir, err := filepath.Abs(c.Folder)
-	if err != nil {
-		return err
+	src := plugin.SourceFromText(c.Source, func(p string) bool {
+		_, err := os.Stat(p)
+		return err == nil
+	})
+	if src.Kind == plugin.OriginPath {
+		abs, err := filepath.Abs(src.Path)
+		if err != nil {
+			return err
+		}
+		src.Path = abs
 	}
 	s, err := pluginServer()
 	if err != nil {
 		return err
 	}
-	id, err := askPlugins(s, "api/plugins/install", map[string]string{"dir": dir})
+	id, err := askPlugins(s, "api/plugins/install", map[string]any{"source": src, "downgrade": c.Downgrade})
 	if err != nil {
 		return err
 	}
@@ -45,7 +55,7 @@ func (c *uninstallPluginCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	if _, err := askPlugins(s, "api/plugins/uninstall", map[string]string{"id": c.ID}); err != nil {
+	if _, err := askPlugins(s, "api/plugins/uninstall", map[string]any{"id": c.ID}); err != nil {
 		return err
 	}
 	fmt.Printf("Uninstalled the plugin %s.\n", c.ID)
