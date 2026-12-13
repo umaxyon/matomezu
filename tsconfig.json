@@ -23,6 +23,7 @@
     "e2e",
     "clients",
     "scripts",
+    "eval",
     "playwright.config.ts",
     "playwright.perf.config.ts",
     "playwright.webkit.config.ts"

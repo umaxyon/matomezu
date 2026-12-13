@@ -1,0 +1,44 @@
+[
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/drawing:drawing",
+    "text": "Use for parts and how they connect, with boxes inside boxes; also for numbers: put the numbers in a dataset and show them here with a data shape (a chart or a table).",
+    "ja": "部品とつながりを、箱の中の箱で。数もここ: 数はデータセットに入れ、データの図形（グラフか表）でここに見せる"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/flowchart:flowchart",
+    "text": "Use for steps in order with branches and loops.",
+    "ja": "分かれと繰り返しのある順の手順に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/tree:tree",
+    "text": "Use for one hierarchy where each item has one parent.",
+    "ja": "親が 1 つずつの 1 つの階層に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/dir:dir",
+    "text": "Use for folders and files.",
+    "ja": "フォルダとファイルに"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/markdown:markdown",
+    "text": "Use for text read from top to bottom (minutes, notes).",
+    "ja": "上から読む文（議事録、メモ）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/html:html",
+    "text": "Use for a laid-out document that needs its own look (a status report, a screen mock-up).",
+    "ja": "独自の見た目の要る文書（状況の報告、画面の下書き）に"
+  },
+  {
+    "point": "page-type-index",
+    "pageType": "@matomezu/data:dataset",
+    "text": "Not a page for a book: a dataset goes only in the datasets folder. For numbers, make one there and show it on a drawing with a data shape.",
+    "ja": "ブックのページではない: データセットはデータセットのフォルダにしか置けない。数はそこに作り、図面にデータの図形で出す"
+  }
+]

@@ -491,7 +491,7 @@ func (h *Hub) AISettings() (json.RawMessage, error) {
 // AICatalog は MCP 公開ツールの actions が返す物。ids が無ければ一覧の版と目次（今の warning を添える）、あれば ids の物の全文（engine.AICatalogIndex・AICatalogEntries）
 func (h *Hub) AICatalog(ids []string) json.RawMessage {
 	if len(ids) > 0 {
-		return h.engine.AICatalogEntries(ids)
+		return withDevGuides(h.engine.AICatalogEntries(ids), devGuidesFile())
 	}
-	return withWarnings(h.engine.AICatalogIndex(), h.Warnings())
+	return withWarnings(withDevGuides(h.engine.AICatalogIndex(), devGuidesFile()), h.Warnings())
 }

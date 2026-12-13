@@ -1,0 +1,20 @@
+{
+  "title": "タイプを選ぶ: 指針なしと、タイプごとの 1 行（choose-v1）（Claude の haiku・sonnet と Codex の low・high、直す用 3 つと確かめ 3 つ、1 回ずつ）",
+  "programs": [
+    { "program": "claude", "model": "haiku" },
+    { "program": "claude", "model": "sonnet" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "low" },
+    { "program": "codex", "model": "gpt-6.3-astra", "effort": "high" }
+  ],
+  "strategies": ["none", "choose-v1"],
+  "subjects": [
+    "tune-choose-minutes",
+    "tune-choose-plans",
+    "tune-choose-approval",
+    "check-choose-org",
+    "check-choose-monthly",
+    "check-choose-system"
+  ],
+  "modes": ["default"],
+  "repeats": 1
+}
