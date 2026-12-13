@@ -5,6 +5,7 @@ import { kit } from "../kit"
 import { type Board, boardText, flag, minesLeft, open } from "./game/rules"
 
 const PLACE = z.enum(["card", "lane", "area"]) // 初級はレーンの中のカード、中級はレーン 1 本ぶんの枠、上級はコンテンツエリア
+const LEVEL = z.enum(["beginner", "intermediate", "expert"]) // 難しさ（地雷の割合。game/rules.ts の DENSITY）
 const STATUS = z.enum(["playing", "won", "lost", "ended"])
 const CELL = { x: z.number().int().min(0), y: z.number().int().min(0) }
 const HINT = z.strictObject({
@@ -17,7 +18,8 @@ const HINT = z.strictObject({
 const RECORD = z.strictObject({
   id: z.string().min(1),
   place: PLACE,
-  project: z.string().min(1).optional(),
+  level: LEVEL,
+  helper: z.string().min(1).optional(), // ヒントを頼むワークルーム（始めるときに利用者が選ぶ。無ければヒントを頼まない）
   w: z.number().int().min(5).max(60),
   h: z.number().int().min(5).max(40),
   count: z.number().int().min(1),
@@ -40,7 +42,7 @@ export const MINES_GAME = kit.defineSubject({
   id: "mines-game",
   title: "mines game",
   aiDescription:
-    "A minesweeper game: place (card: in a lane of the task board, lane: beside its lanes, area: the content area), project (the task board's project, for card and lane), w and h (columns and rows), count (mines), cells (w×h characters, row by row from the top left: . closed, F flag, 0-8 open with the number of mines around it, * the mine that was opened), status (playing, won, lost, ended), hint (the last hint of an AI: the square, open or flag, and why) and waiting (the id of the letter asking an AI for a hint). Open and flag squares with mines-open and mines-flag, as the user does.",
+    "A minesweeper game: place (card: in the first working lane of the top task board, lane: beside its lanes, area: the content area), level (beginner, intermediate or expert), helper (the workroom the user asks for hints), w and h (columns and rows), count (mines), cells (w×h characters, row by row from the top left: . closed, F flag, 0-8 open with the number of mines around it, * the mine that was opened), status (playing, won, lost, ended), hint (the last hint of an AI: the square, open or flag, and why) and waiting (the id of the letter asking an AI for a hint). Open and flag squares with mines-open and mines-flag, as the user does.",
   record: RECORD,
   keys: {
     startedAt: { type: "text", of: g => g.startedAt },
@@ -64,24 +66,25 @@ export const MINES_START = kit.defineAction({
   id: "mines-start",
   title: "start a mines game",
   aiDescription:
-    "The user starts a minesweeper game (the user only): place, project (for card and lane), w, h, count and seed (the mines are laid from it at the first square opened, never on it or around it). On a game, start it again. Returns the game's id.",
+    "The user starts a minesweeper game (the user only): place, level (beginner, intermediate or expert), helper (the workroom asked for hints), w, h, count and seed (the mines are laid from it at the first square opened, never on it or around it). On a game, start it again. Returns the game's id.",
   target: MINES_GAME.id,
   userOnly: true,
   args: z.strictObject({
     place: PLACE,
-    project: z.string().min(1).optional(),
+    level: LEVEL,
+    helper: z.string().min(1).optional(),
     w: z.number().int().min(5).max(60),
     h: z.number().int().min(5).max(40),
     count: z.number().int().min(1),
     seed: z.number().int(),
   }),
   run: (now, args, ctx) => {
-    if (args.place !== "area" && args.project === undefined) return { declined: "Name the project of the task board." }
     if (args.count > args.w * args.h - 9) return { declined: "Too many mines for the board." }
     const game: MinesGame = {
       id: now === "none" ? ctx.newId() : now.id,
       place: args.place,
-      ...(args.project !== undefined ? { project: args.project } : {}),
+      level: args.level,
+      ...(args.helper !== undefined ? { helper: args.helper } : {}),
       w: args.w,
       h: args.h,
       count: args.count,

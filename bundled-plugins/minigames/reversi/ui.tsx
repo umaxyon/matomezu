@@ -1,4 +1,4 @@
-// reversi の見た目: コントロールセンターのコンテンツエリアの画面（スロット content-areas）と、そのフッタフレームの中身（スロット footer-frames）、
+// reversi の見た目: ゲームパックの画面（pack/ui.tsx）に描くメインフレームとフッタフレームの中身、
 // 選手を選ぶ開始のダイアログ。画面のメインフレームに盤を描き、終局したら盤の中央に勝ちの札を出す。フッタは、対局の前は「開始」「終了」、
 // 対局中は中央で縦に分けて 1P と 2P（名前・先手と後手・今の枚数）と、中央上に今の手番を出す
 
@@ -81,7 +81,7 @@ function useLatestGame(): Game | undefined {
 }
 
 // 画面に出す対局: いちばん新しい対局（やめた物なら出さない。相手のホストとの対局は、終わったわけを札で出すので出す）
-function useCurrentGame(): Game | undefined {
+export function useCurrentGame(): Game | undefined {
   const g = useLatestGame()
   return g && (g.status !== "ended" || (g.peer !== undefined && endedByOther(g.endReason))) ? g : undefined
 }
@@ -174,12 +174,12 @@ function usePassed(until: string | undefined): boolean {
   return until !== undefined && isPast(until, Math.max(now, Date.now()))
 }
 
-// コントロールセンターを前に出し、コンテンツエリアをリバーシの画面にする（押した処理の中で呼ぶ。ブラウザの履歴は 1 つ）
+// コントロールセンターを前に出し、コンテンツエリアをゲームパックの画面（リバーシの盤を出す）にする（押した処理の中で呼ぶ。ブラウザの履歴は 1 つ）
 function useShowReversi(): () => void {
   const setById = useSetPluginStateById()
   const showCenter = useShowControlCenter()
   return () => {
-    setById("@matomezu/control-center:content-area", kit.name("reversi-area"), {
+    setById("@matomezu/control-center:content-area", kit.name("minigames-area"), {
       screenDef: "@matomezu/control-center:screen",
     })
     showCenter()
@@ -345,7 +345,7 @@ function useCard(
 }
 
 // コンテンツエリアの画面のメインフレーム: 緑の盤（対局が無ければ案内）。札は盤の上に重ね、出している間は盤を押せない
-function ReversiAreaView() {
+export function ReversiAreaView() {
   const t = useMessages(kit)
   const game = useCurrentGame()
   const passed = usePassed(game?.waitUntil)
@@ -379,7 +379,7 @@ function PlayerSideView({ game, side }: { game: Game; side: Side }) {
 }
 
 // フッタフレームの中身: 対局の前は「開始」「終了」。対局中は中央上に手番（止まったら札と「続ける」）、その下を中央で縦に分けて 1P VS 2P
-function ReversiFooterView() {
+export function ReversiFooterView() {
   const t = useMessages(kit)
   const { perform, openDialog } = useActions()
   const game = useCurrentGame()
@@ -756,32 +756,13 @@ function ReversiWatch() {
   return null
 }
 
-// 利用者パネルのボタンの絵: 白黒の石 2 つ
+// しおりの絵: 白黒の石 2 つ
 const ReversiIcon = () => (
   <svg width={15} height={15} viewBox="0 0 24 24" aria-hidden>
     <circle cx="8.5" cy="12" r="6.5" fill="currentColor" />
     <circle cx="15.5" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth={1.8} />
   </svg>
 )
-
-export const REVERSI_FOOTER = defineWidget({
-  id: kit.name("reversi-footer"),
-  slots: ["@matomezu/control-center:footer-frames"],
-  place: "@matomezu/control-center:footer-frames",
-  view: ReversiFooterView,
-})
-
-export const REVERSI_AREA = defineWidget({
-  id: kit.name("reversi-area"),
-  slots: ["@matomezu/control-center:content-areas"],
-  place: "@matomezu/control-center:content-areas",
-  "@matomezu/control-center:content-area-tile": {
-    title: kit.message("reversi"),
-    icon: <ReversiIcon />,
-    footer: REVERSI_FOOTER.id,
-  },
-  view: ReversiAreaView,
-})
 
 export const REVERSI_BOOKMARKS = defineBookmarks({
   id: kit.name("reversi-bookmarks"),
@@ -798,14 +779,12 @@ export const REVERSI_WATCH = defineWidget({
 
 // リバーシの見た目（根の ui.tsx がほかのゲームと合わせて結ぶ）
 export const REVERSI_UI = {
-  widgets: [REVERSI_AREA, REVERSI_FOOTER, REVERSI_BOOKMARKS, REVERSI_WATCH],
+  widgets: [REVERSI_BOOKMARKS, REVERSI_WATCH],
   dialogViews: { [START_DIALOG.id]: StartDialogView, [ACCEPT_DIALOG.id]: AcceptDialogView },
 }
 
 declare module "matomezu/catalog" {
   interface WidgetTable {
-    "@umaxyon/minigames:reversi-area": typeof REVERSI_AREA
-    "@umaxyon/minigames:reversi-footer": typeof REVERSI_FOOTER
     "@umaxyon/minigames:reversi-bookmarks": typeof REVERSI_BOOKMARKS
     "@umaxyon/minigames:reversi-watch": typeof REVERSI_WATCH
   }

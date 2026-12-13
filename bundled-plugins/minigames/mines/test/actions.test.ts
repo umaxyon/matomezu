@@ -19,7 +19,7 @@ const make = () =>
   createMatomezu({ plugins: [...BUILTIN, MINIGAMES], controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
 const gameOf = (instance: ReturnType<typeof make>, id: string) =>
   instance.state.getState().records["@umaxyon/minigames:mines-game"]?.[id] as MinesGame
-const START = { place: "area", w: 9, h: 9, count: 10, seed: 5 } as const
+const START = { place: "area", level: "expert", w: 9, h: 9, count: 10, seed: 5 } as const
 
 let n = 0
 const ctxOf = (received?: object) => ({ newId: () => `id${++n}`, now: "2026-12-13T00:00:00.000Z", received }) as never
@@ -36,6 +36,7 @@ const run = (def: { run: unknown }, now: MinesGame | "none", args: object, ctx =
 const playing: MinesGame = {
   id: "g1",
   place: "area",
+  level: "expert",
   w: 5,
   h: 5,
   count: 1,
@@ -65,9 +66,8 @@ test("始めて開けると地雷が決まって広がり、旗を立てられ�
   expect(gameOf(instance, id).cells[closed]).toBe("F")
 })
 
-test("レーンとカードに出す盤はプロジェクトを要り、地雷が多すぎれば断る", () => {
+test("地雷が多すぎれば断る", () => {
   const instance = make()
-  expect(instance.actions.perform("@umaxyon/minigames:mines-start", { ...START, place: "card" }).ok).toBe(false)
   expect(instance.actions.perform("@umaxyon/minigames:mines-start", { ...START, count: 80 }).ok).toBe(false)
 })
 
