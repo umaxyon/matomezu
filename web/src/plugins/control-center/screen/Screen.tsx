@@ -12,17 +12,24 @@ import {
   useSlotWidgetIds,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { ControlCenterMaximizeScope, useControlCenterCovered, useControlCenterMaximized } from "../../base/ui"
+import {
+  ControlCenterMaximizeScope,
+  useControlCenterCovered,
+  useControlCenterMaximized,
+  useLandmarkRef,
+} from "../../base/ui"
 import { CONTENT_AREA, PICKED } from "../control-center"
 import { kit } from "../kit"
 import { ParticipantListView } from "../participants/ParticipantListView"
 import { BELOW_PARTICIPANTS, CONTENT_AREA_TILE, CONTENT_AREAS, FOOTER_FRAMES, PROJECTS_AREA, SIDE } from "../slots"
+import { CONTENT_AREA_LANDMARK } from "../usage-tour"
 import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "./frame"
 import styles from "./Screen.module.css"
 import { ScreenPane } from "./ScreenPane"
 import { type ContentAreaButton, UserPanel } from "./UserPanel"
 
 export function ControlCenterScreen() {
+  const contentLandmark = useLandmarkRef<HTMLDivElement>(CONTENT_AREA_LANDMARK.id)
   const shownId = usePluginState(kit, CONTENT_AREA)
   const setContentArea = useSetPluginState(kit, CONTENT_AREA)
   const chosen = usePluginState(kit, PICKED)
@@ -83,7 +90,7 @@ export function ControlCenterScreen() {
           <ParticipantListView />
           <Slot name={BELOW_PARTICIPANTS} props={{ picked: chosen }} />
         </div>
-        <div className={styles.content} data-max={retreat.left}>
+        <div className={styles.content} data-max={retreat.left} ref={contentLandmark}>
           {areas.map(({ id, footer, View }) => (
             <ScreenPane key={id} shown={id === current?.id} slideIn={switched.current}>
               <ControlCenterMaximizeScope shown={id === current?.id}>
