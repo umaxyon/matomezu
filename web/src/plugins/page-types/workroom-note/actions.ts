@@ -170,7 +170,7 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
   readsSettings: READS_SETTINGS,
   writes: [NOTE_LINE.id],
   args: z.strictObject({
-    line: z.string().min(1),
+    line: idRef(z.string().min(1)),
     text: z.string().trim().min(1).optional(),
     kind: NOTE_KIND.optional(),
   }),
@@ -220,7 +220,7 @@ export const NOTE_LINE_REMOVE = kit.defineAction({
   permissionScope: "unknown",
   readsSubjects: READS,
   writes: [NOTE_LINE.id],
-  args: z.strictObject({ line: z.string().min(1) }),
+  args: z.strictObject({ line: idRef(z.string().min(1)) }),
   run: (library, args, ctx) => {
     const line = lineOf(ctx, args.line)
     if (!line) return { declined: `no such line of a note: ${args.line}` }
