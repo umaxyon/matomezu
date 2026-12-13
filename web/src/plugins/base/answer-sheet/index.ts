@@ -8,6 +8,7 @@ import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext, AnyRecordRead, RecordRead } from "../../../core/def/action"
+import type { Migrations } from "../../../core/def/migrate"
 import type { Library } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
@@ -74,9 +75,11 @@ declare module "../../../core/catalog" {
     // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
     // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば NO_PROBLEM）。答えるときとサブミットするときに確かめる。
     // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない。
-    // assetsOf は、答えが指すアセット（添えた画像。アンサーシートと控えが数え、AI に送る答えには base が images として添えるので、aiAnswer には載せない）。形に合わない答えには投げる
+    // assetsOf は、答えが指すアセット（添えた画像。アンサーシートと控えが数え、AI に送る答えには base が images として添えるので、aiAnswer には載せない）。形に合わない答えには投げる。
+    // migrate は、ページのタイプの定義の版ごとの、前の版の答えを次の版の形にする関数（答えの形を変えない版は書かない。アンサー控えの写しを移し替えるときに、その答えにも当てる）
     answer?: {
       schema: z.ZodType
+      migrate?: Migrations
       problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | typeof NO_PROBLEM // 答えていないページには answer に NO_ANSWER を渡す
       aiAnswer?(page: ItemPage, answer: unknown): unknown
       assetsOf?(answer: unknown): readonly string[]

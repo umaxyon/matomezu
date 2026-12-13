@@ -17,13 +17,14 @@ type KeySpec struct {
 }
 
 type Kind struct {
-	Subject string    `json:"subject"`
-	Keys    []KeySpec `json:"keys"`
-	Version int       `json:"version"` // 対象の定義の版
-	Search  bool      `json:"search"`           // 横断検索できる種類か（searchTexts を書いた種類）
-	AI      bool      `json:"ai"`               // AI に見せる種類か（read_records）
-	Visitor bool      `json:"visitor"`          // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
-	AIList  *AIList   `json:"aiList,omitempty"` // 一覧の既定の並びと件数（索引キーで探す種類だけ）
+	Subject    string    `json:"subject"`
+	Keys       []KeySpec `json:"keys"`
+	Version    int       `json:"version"`              // 対象の定義の版
+	Search     bool      `json:"search"`               // 横断検索できる種類か（searchTexts を書いた種類）
+	AI         bool      `json:"ai"`                   // AI に見せる種類か（read_records）
+	Visitor    bool      `json:"visitor"`              // ビジターの窓に見せる種類か（書かない種類のレコードは、常駐がビジターの窓に渡さない）
+	PageCopies bool      `json:"pageCopies,omitempty"` // ページの写しを持つ種類か（種類を伝えたあとに、写しの中の物の定義の版を合わせる。MatchPageCopies）
+	AIList     *AIList   `json:"aiList,omitempty"`     // 一覧の既定の並びと件数（索引キーで探す種類だけ）
 	// 一覧の既定の目次に載せない物がある種類の、載せない物の説明（read_records の unlisted を受ける種類）と、載せない物を分ける索引キー（値がある物が載せない物）
 	AIUnlisted    string `json:"aiUnlisted,omitempty"`
 	AIUnlistedKey string `json:"aiUnlistedKey,omitempty"`
@@ -225,5 +226,27 @@ func (e *Engine) MatchRecordVersions(rows []OtherVersionRow) (out RecordsMatched
 	}
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.matchRecords(string(b))), &out)
+	return out, err
+}
+
+// PageCopiesMatched は、写しを今の定義の版に合わせたレコード: 書き直す物 Migrated と、移し替えられない写しを持つレコードの warning の 1 行ずつ（W043）と、移し替えた写しの数（プラグインごと）
+type PageCopiesMatched struct {
+	Migrated []struct {
+		Subject string          `json:"subject"`
+		ID      string          `json:"id"`
+		Record  json.RawMessage `json:"record"`
+	} `json:"migrated"`
+	Warnings []string   `json:"warnings"`
+	Counts   []Migrated `json:"counts"`
+}
+
+// MatchPageCopies は、ページの写しを持つ種類 subject のレコード records（id → レコード）の写しを、今の定義の版に合わせる（core/records.ts の matchPageCopies）
+func (e *Engine) MatchPageCopies(subject string, records map[string]json.RawMessage) (out PageCopiesMatched, err error) {
+	b, err := json.Marshal(records)
+	if err != nil {
+		return out, err
+	}
+	defer e.lock(&err)()
+	err = json.Unmarshal([]byte(e.matchCopies(subject, string(b))), &out)
 	return out, err
 }

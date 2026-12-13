@@ -245,6 +245,7 @@ const DEF_FIELDS = {
     record: p,
     version: p,
     migrate: p,
+    pageCopies: p,
     refers: p,
     role: p,
     searchTexts: p,
