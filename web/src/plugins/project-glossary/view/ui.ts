@@ -1,4 +1,4 @@
-// 用語集のページのビュー（GlossaryView.tsx）と、行を書くダイアログ（RowDialogs.tsx）と、プロジェクトの設定の全般のタブに置く切り替えの行（SettingsRow.tsx）と、ストーリーの地図の帯のボタン（StoryMapButton.tsx）と、
+// 用語集のページのビュー（GlossaryView.tsx）と、行を書くダイアログ（RowDialogs.tsx）と、プロジェクトの設定の全般のタブに置く切り替えの行（SettingsRow.tsx）と、ストーリーの地図の帯のボタン（StoryMapButton.tsx）と、ウェルカムステッパーの段「用語集」（WelcomeStep.tsx）と、
 // スクリーン「用語提案」（ProposalsScreen.tsx）と、用語の道具のレイヤー（TermToolLayer.tsx）と、用語提案郵便の［開く］（TermProposalMailActions.tsx）と行の印（TermProposalMailMark.tsx）
 import type { PresentationViewDef } from "../../../plugin-api/ui"
 import { defineWidget } from "../../../plugin-api/ui"
@@ -15,6 +15,7 @@ import { StoryMapButton } from "./StoryMapButton"
 import { TermProposalMailActions } from "./TermProposalMailActions"
 import { TermProposalMailMark } from "./TermProposalMailMark"
 import { TermToolLayer } from "./TermToolLayer"
+import { WelcomeStep } from "./WelcomeStep"
 
 export const GLOSSARY_VIEW = { view: GlossaryView } as const satisfies PresentationViewDef
 export const ADOPT_ALL_DIALOG_VIEW = AdoptAllDialog
@@ -26,6 +27,14 @@ export const GLOSSARY_SETTINGS_ROW = defineWidget({
   id: kit.name("project-settings-row"),
   slots: ["@matomezu/taskboard:project-settings-general"],
   view: SettingsRow,
+})
+
+// taskboard のウェルカムステッパーのスロット first-project-steps（id で名指す）に置く、ウェルカムステッパーの段「用語集」
+export const GLOSSARY_WELCOME_STEP = defineWidget({
+  id: kit.name("welcome-step"),
+  slots: ["@matomezu/taskboard:first-project-steps"],
+  title: kit.message("Step: Glossary"),
+  view: WelcomeStep,
 })
 
 // taskboard のスロット story-map-footer（id で名指す）に置く、用語集を開くボタン

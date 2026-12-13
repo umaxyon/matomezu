@@ -1,4 +1,4 @@
-// プロジェクト用語集のプラグインの見た目: 用語集のページのビューと、行を書くダイアログと、プロジェクトの設定の切り替えの行と、スクリーン「用語提案」と、タイプのアイコンと、
+// プロジェクト用語集のプラグインの見た目: 用語集のページのビューと、行を書くダイアログと、プロジェクトの設定の切り替えの行と、ウェルカムステッパーの段と、スクリーン「用語提案」と、タイプのアイコンと、
 // 用語の道具のアイコンとレイヤーと、用語提案郵便の［開く］と行の印
 import { definePluginUi } from "../../plugin-api/ui"
 import { PROJECT_GLOSSARY_PLUGIN } from "."
@@ -12,6 +12,7 @@ import {
   GLOSSARY_SETTINGS_ROW,
   GLOSSARY_STORY_MAP_BUTTON,
   GLOSSARY_VIEW,
+  GLOSSARY_WELCOME_STEP,
   TERM_DIALOG_VIEW,
   TERM_PROPOSAL_MAIL_ACTIONS,
   TERM_PROPOSAL_MAIL_MARK,
@@ -30,6 +31,7 @@ export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
   toolIcons: { [TERM_TOOL.id]: TERM_TOOL_ICON },
   widgets: [
     GLOSSARY_SETTINGS_ROW,
+    GLOSSARY_WELCOME_STEP,
     GLOSSARY_STORY_MAP_BUTTON,
     TERM_PROPOSALS_VIEW,
     TERM_TOOL_LAYER,
@@ -41,6 +43,7 @@ export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
 declare module "../../core/catalog" {
   interface WidgetTable {
     "@matomezu/project-glossary:project-settings-row": typeof GLOSSARY_SETTINGS_ROW
+    "@matomezu/project-glossary:welcome-step": typeof GLOSSARY_WELCOME_STEP
     "@matomezu/project-glossary:story-map-button": typeof GLOSSARY_STORY_MAP_BUTTON
     "@matomezu/project-glossary:term-proposals": typeof TERM_PROPOSALS_VIEW
     "@matomezu/project-glossary:term-tool-layer": typeof TERM_TOOL_LAYER
