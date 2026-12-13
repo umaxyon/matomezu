@@ -42,8 +42,8 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Changing the shape of your data
 
-- A shape, a page type and a subject each have a definition version: `version` in the definition, a whole number (1 when not written). It is not the plugin's `version` in `matomezu.json` (semver) nor `pluginApi`.
-- When you change the shape or the meaning of the data a definition decides (a placed shape, a page, a record), raise its `version` and write in `migrate` the function that turns the data of the previous version into the next. No error tells you when you forget it.
+- An item (a shape or a connector), a page type and a subject each have a definition version: `version` in the definition, a whole number. It is not the plugin's `version` in `matomezu.json` (semver) nor `pluginApi`.
+- When you change the shape or the meaning of the data a definition decides (a placed item, a page, a record), raise its `version` and write in `migrate` the function that turns the data of the previous version into the next.
 - A `migrate` function decides the next shape only from the data it is given: it reads no other data, no time and no random number, and gives the same result for the same data.
 - matomezu writes in the data the definition versions it was written with. Do not write or read them.
 - Moving data to the new version does not go through actions: no permission steps, no follow steps, nothing in the screen's history. A page that does not fit its definition after it is moved cannot be read, and a record that does not fit is kept as it is, unused, with a warning.

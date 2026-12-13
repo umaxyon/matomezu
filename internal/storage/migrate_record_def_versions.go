@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// addRecordDefVersions は、レコードの表 records と種類の表 rec_<番号> に、行を書いた対象の定義の版の列 def_version を足す（今までの行は版 1）。
+// addRecordDefVersions は、レコードの表 records と種類の表 rec_<番号> に、行を書いた対象の定義の版の列 def_version を足す（列の無かった行は版 1）。
 // 列を持つ表（移し替えの途中で今の createKind が作った物）には足さない
 func addRecordDefVersions(tx *sql.Tx) error {
 	rows, err := tx.Query(`SELECT n FROM kinds`)

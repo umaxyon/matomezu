@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// レコードの表 records と種類の表 rec_<番号> に列 def_version が足され、今までの行は版 1。足したあとは今の版の行として読める
+// レコードの表 records と種類の表 rec_<番号> に列 def_version が足され、列の無かった行は版 1。足したあとは今の版の行として読める
 func TestRecordDefVersionsAreAdded(t *testing.T) {
 	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
