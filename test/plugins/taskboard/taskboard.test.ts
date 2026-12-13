@@ -106,6 +106,8 @@ test("チケットの番号はプロジェクトごとに続き、消しても�
   const p = projects()[0] as Project
   user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   user("ticket-add", { project: p.id, name: "b", lane: "unsorted" })
+  // 消せるのは完了の物だけ
+  user("ticket-complete", {}, { record: tickets()[1]?.id as string })
   user("ticket-remove", {}, { record: tickets()[1]?.id as string })
   user("ticket-add", { project: p.id, name: "c", lane: "unsorted" })
   expect(tickets().map(t => t.number)).toEqual([1, 3])

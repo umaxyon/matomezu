@@ -132,8 +132,11 @@ test("完了で担当を外したときと、チケットを消したときは�
   const t = b.ticket({ lane: "Doing", assignees: [r] })
   const completed = b.user("ticket-complete", {}, { record: t })
   expect((completed.hostMessages ?? []).filter(m => m.text.includes("assignees"))).toEqual([])
+  // 消せるのは完了の物だけ（完了で担当は外れている）
   const t2 = b.ticket({ lane: "To do", assignees: [r] })
+  b.user("ticket-complete", {}, { record: t2 })
   const removed = b.user("ticket-remove", {}, { record: t2 })
+  expect(removed.ok).toBe(true)
   expect((removed.hostMessages ?? []).filter(m => m.text.includes("assign"))).toEqual([])
 })
 

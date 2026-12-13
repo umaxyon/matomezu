@@ -1,4 +1,4 @@
-// チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
+// チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す（完了のレーンにある物だけ）・ロックを外すは利用者だけ
 import { z as zod } from "zod"
 import { idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
@@ -7,6 +7,7 @@ import { CURRENT_WORK, READS_CURRENT_WORK } from "../current-work/work"
 import { kit } from "../kit"
 import { inDoneLane, PROJECT, takesAssignees } from "../project"
 import { projectOf } from "../project/actions"
+import { KEPT_RELEASE_NOTE } from "../release-notes/kept"
 import { createRow, HISTORY_SUBJECT, moveRow } from "../ticket-history/rows"
 import { currentWorkWritesFor, laneForNewAssignees, makeCurrentFor } from "./assignment"
 import { ticketLabel } from "./label"
@@ -275,13 +276,30 @@ export const TICKET_REMOVE = kit.defineAction({
   id: "ticket-remove",
   title: "remove ticket",
   aiDescription:
-    "Remove the ticket named by on.record (only the user). Its number is not used again. The workrooms working on it have no current ticket any more.",
+    "Remove the completed ticket named by on.record (only the user), with its ticket history and its worker book. Its number is not used again. When its line of the release notes is written, releaseNoteLine tells whether the line stays in the release notes (keep: the line is kept as a record of its own, made in the same write) or goes with the ticket (remove); it is refused without releaseNoteLine then.",
   target: TICKET.id,
+  writes: [KEPT_RELEASE_NOTE.id],
   userOnly: true,
-  args: zod.strictObject({}),
-  run: now => {
+  args: zod.strictObject({ releaseNoteLine: zod.enum(["keep", "remove"]).optional() }),
+  run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the ticket to remove with on.record" }
-    return { next: REMOVED, result: {} }
+    const project = projectOf(ctx, now.project)
+    if (project === NO_RECORD || !inDoneLane(project, now.lane))
+      return { declined: "complete the ticket before removing it" }
+    if (now.releaseNote?.state !== "written") return { next: REMOVED, result: {} }
+    if (args.releaseNoteLine === undefined)
+      return { declined: "its line of the release notes is written: give releaseNoteLine keep or remove" }
+    if (args.releaseNoteLine === "remove") return { next: REMOVED, result: {} }
+    const id = ctx.newId()
+    const kept = {
+      id,
+      project: now.project,
+      number: now.number,
+      at: now.completedAt ?? now.updatedAt,
+      ...(now.story === undefined ? {} : { story: now.story }),
+      text: now.releaseNote.text,
+    }
+    return { next: REMOVED, others: [{ subject: KEPT_RELEASE_NOTE.id, id, record: kept }], result: {} }
   },
 })
 
