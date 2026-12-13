@@ -71,7 +71,49 @@
   color: var(--skin-text-muted);
 }
 .bandEnd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
+}
+/* 帯の削除のボタン: ロックの切り替えと同じ大きさ（縦の中寄せをそろえる） */
+.remove {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+.remove svg {
+  width: 14px;
+  height: 14px;
+}
+/* 削除のボタンとロックの切り替えの間の縦の線（押し間違えないように分ける） */
+.bandDivider {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 2px;
+  background: var(--skin-border);
+}
+/* 削除の確かめの、リリースノートの行も消すかのチェックボックス */
+.removeLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.removeLine input {
+  margin: 2px 0 0;
+}
+.removeLineText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.removeLineHint {
+  color: var(--skin-text-muted);
+  font-size: 12px;
 }
 /* アンサーシートの枠のボタンの行 */
 .answerButtons {

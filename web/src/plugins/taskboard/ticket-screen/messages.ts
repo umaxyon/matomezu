@@ -56,6 +56,20 @@ export const TICKET_SCREEN_MESSAGES = defineMessages({
   Close: { en: "Close", ja: "閉じる" },
   "Lock the ticket": { en: "Lock the ticket", ja: "チケットをロックする" },
   "Unlock the ticket": { en: "Unlock the ticket", ja: "チケットのロックを外す" },
+  "Delete the ticket": { en: "Delete the ticket", ja: "チケットを削除" },
+  "Delete the ticket {label}?": { en: "Delete the ticket {label}?", ja: "チケット「{label}」を削除しますか？" },
+  "Its ticket history and worker book are deleted too, and cannot be restored": {
+    en: "Its ticket history and worker book are deleted too, and cannot be restored",
+    ja: "チケット履歴とワーカーブックも消え、戻せません",
+  },
+  "Delete its release note line too": { en: "Delete its release note line too", ja: "リリースノートの行も消す" },
+  "Unchecked, the line stays in the release notes": {
+    en: "Unchecked, the line stays in the release notes",
+    ja: "外したままなら、リリースノートに行が残ります",
+  },
+  "Delete the ticket now": { en: "Delete", ja: "削除する" },
+  "Keep the ticket": { en: "Do not delete", ja: "削除しない" },
+  "Could not delete the ticket": { en: "Could not delete the ticket", ja: "削除できませんでした" },
   "The ticket is not there": { en: "This ticket is not there", ja: "このチケットはありません" },
   User: { en: "User", ja: "利用者" },
 })

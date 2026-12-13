@@ -614,7 +614,9 @@ func TestRemovingARecordDropsItsAnnotations(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub.recordAnnotations[key] = note
+	// 消せるのは完了の物だけ
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:ticket-complete", `{}`, &engine.On{Record: "t1"}),
 		step("@matomezu/taskboard:ticket-remove", `{}`, &engine.On{Record: "t1"}),
 	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
 		t.Fatalf("remove = %+v, %v", done, err)
