@@ -28,5 +28,5 @@
     "playwright.perf.config.ts",
     "playwright.webkit.config.ts"
   ],
-  "exclude": ["test/added-plugins", "test/type-checks", "clients/claude-code/hooks"]
+  "exclude": ["test/added-plugins", "bundled-plugins", "test/type-checks", "clients/claude-code/hooks"]
 }
