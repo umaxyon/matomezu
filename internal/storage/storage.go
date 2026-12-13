@@ -229,6 +229,8 @@ type Storage interface {
 	PutAsset(a Asset) error
 	// Asset は id のアセット（中身も。無ければ nil）
 	Asset(id string) (*Asset, error)
+	// HasAsset は、id のアセットが置いてあるか（中身は読まない）
+	HasAsset(id string) (bool, error)
 	// AssetIDs は置いてある全部のアセットの id、RemoveAssets は ids のアセットを消す
 	AssetIDs() ([]string, error)
 	RemoveAssets(ids []string) error

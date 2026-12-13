@@ -231,3 +231,9 @@ test("在るかの読み口があれば、ホストに無いアセットを指�
   expect(refused.detail).toContain("which is not on this host")
   expect(make(world, GONE).ok).toBe(true)
 })
+
+test("前から無いアセットを指していたページでも、ほかの書き込みは通る（新しく指したアセットだけを見る）", () => {
+  const { world, img } = prepared()
+  const host: World = { ...world, hasAsset: () => false }
+  expect(run(host, "entry-rename", { entry: img, title: "改め" }).ok).toBe(true)
+})
