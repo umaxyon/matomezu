@@ -1,9 +1,9 @@
-// タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、並べ方のとおりに並べたチケットカード。
+// タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、ほかのプラグインの枠（スロット lane-frames）と、並べ方のとおりに並べたチケットカード。
 // 最大化すると、このレーンだけでタスクボードの幅いっぱいに広がり、ほかのレーンは畳まれる。最大化・元に戻すで動いている間はチケットカードを隠し、動き終わってから、折り返す並びにして出す
 // （動いている間に折り返すと、高さが変わるたびにチケットカードが別の列へ移り直して、ちらつくため）
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
+import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
 import { useAnchorRef } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
@@ -21,6 +21,7 @@ import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
 import { SortTray } from "./SortTray"
 import { cardSizeOf, type LaneInfo, type WorkroomRecord } from "./shown"
+import { LANE_FRAMES } from "./slots"
 import { DEFAULT_SORT, type SortRules, sortActive, sortTickets } from "./sort"
 import { type CardActions, TicketCardView } from "./TicketCardView"
 
@@ -33,6 +34,7 @@ export interface LaneDrag {
 
 export function LaneView({
   project,
+  top,
   lane,
   tickets,
   workrooms,
@@ -43,6 +45,7 @@ export function LaneView({
   drag,
 }: {
   project: Project
+  top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）
@@ -142,6 +145,7 @@ export function LaneView({
         ) : null}
       </div>
       <div className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
+        <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,
           rules,
