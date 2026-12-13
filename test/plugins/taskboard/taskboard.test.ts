@@ -382,7 +382,7 @@ test("ticket-update は、レーン・タグ・担当を名前でも指せ、同
   expect(tickets()[0]).toMatchObject({ lane: "unsorted" })
 })
 
-test("ticket-update の assigneeAdd と assigneeRemove は担当を 1 つ足し・外す（今の担当に重ねず、ほかの引数と一緒には断る）", () => {
+test("ticket-update の assigneesAdd と assigneesRemove は担当を足し・外す（1 つでも足せない・外せない物があれば全体を断り、ほかの担当の引数と一緒には断る）", () => {
   const { user, projects, tickets, store } = ready()
   const addRoom = (name: string) =>
     (
@@ -395,20 +395,23 @@ test("ticket-update の assigneeAdd と assigneeRemove は担当を 1 つ足し�
   const p = projects()[0] as Project
   const a = addRoom("ひよこ")
   const b = addRoom("すずめ")
+  const c = addRoom("つばめ")
   const t = (
     user("ticket-add", { project: p.id, name: "a", lane: "unsorted", assignees: [a] }) as Done & {
       result: { ticket: string }
     }
   ).result.ticket
-  expect(user("ticket-update", { assigneeAdd: "すずめ" }, { record: t }).ok).toBe(true)
-  expect(tickets()[0]?.assignees).toEqual([a, b])
-  expect(user("ticket-update", { assigneeAdd: b }, { record: t }).ok).toBe(false)
-  expect(user("ticket-update", { assigneeAdd: "からす" }, { record: t }).ok).toBe(false)
-  expect(user("ticket-update", { assigneeAdd: b, assignees: [a] }, { record: t }).ok).toBe(false)
-  expect(user("ticket-update", { assigneeRemove: "ひよこ" }, { record: t }).ok).toBe(true)
+  expect(user("ticket-update", { assigneesAdd: ["すずめ", c] }, { record: t }).ok).toBe(true)
+  expect(tickets()[0]?.assignees).toEqual([a, b, c])
+  expect(user("ticket-update", { assigneesAdd: ["からす"] }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneesRemove: ["ひよこ", a] }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneesAdd: [b], assignees: [a] }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneesRemove: ["ひよこ", c] }, { record: t }).ok).toBe(true)
   expect(tickets()[0]?.assignees).toEqual([b])
-  expect(user("ticket-update", { assigneeRemove: a }, { record: t }).ok).toBe(false)
-  expect(user("ticket-update", { assigneeRemove: b, lane: "unsorted" }, { record: t }).ok).toBe(true)
+  expect(user("ticket-update", { assigneesAdd: [a, b] }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneesRemove: [a, b] }, { record: t }).ok).toBe(false)
+  expect(tickets()[0]?.assignees).toEqual([b])
+  expect(user("ticket-update", { assigneesRemove: [b], lane: "unsorted" }, { record: t }).ok).toBe(true)
   expect(tickets()[0]?.assignees).toEqual([])
 })
 
