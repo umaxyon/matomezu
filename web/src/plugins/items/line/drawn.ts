@@ -12,7 +12,7 @@ import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
 import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
-import { keepApart, type Routed, separateEnds, splitVertices } from "./spread"
+import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"
 
 export interface DrawnLine {
   id: string
@@ -53,6 +53,7 @@ export interface DrawOptions {
 export interface LineCache {
   rects: string
   lines: Map<string, { line: string; key: string; input: RouteInput; route: Route; on: EndOns }>
+  untangled?: UntangleMemo // もつれを減らす直し（spread.ts の untangleLines）の、線ごとの覚え
 }
 export const newLineCache = (): LineCache => ({ rects: "", lines: new Map() })
 
@@ -133,8 +134,11 @@ function inputOf(
     b,
     elbow: (l.props.route ?? (elbow ? "elbow" : "straight")) === "elbow",
     via: l.props.via ?? null,
-    // 両端の形と、その先祖（端の形を中に持つ形。線はその枠を越えて出る）は避けない
-    obstacles: [...rects].filter(([id]) => !own.has(id)).map(([, r]) => r),
+    // 両端の形と、その先祖（端の形を中に持つ形。線はその枠を越えて出る）は避けない。先祖の文字の在る所（見出しなど）は避ける
+    obstacles: [
+      ...[...rects].filter(([id]) => !own.has(id)).map(([, r]) => r),
+      ...[...own].filter(id => id !== l.from && id !== l.to).flatMap(id => rects.get(id)?.textRects ?? []),
+    ],
     margin: BEND_MARGIN,
     // 接点パートにつなぐ端と、決まった点を持つ形の端は、その点に固定して引く（part-ends.ts）
     exitAt: endAtOf(a, l.props.exitPart, l.props.exitAt ?? null, b),
@@ -230,6 +234,9 @@ export function drawLines(
   separateEnds(routed)
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
   keepApart(routed)
+  // ほかの線と交わるか同じ所を走る線を、もつれの少ない形にする（spread.ts。線ごとの覚えは cache に）
+  if (cache && !cache.untangled) cache.untangled = new Map()
+  untangleLines(routed, id => rects.get(id)?.textRects ?? [], cache?.untangled)
   for (const { line, route: r } of routed) {
     geos.set(line.id, {
       points: r.points,
