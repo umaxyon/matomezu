@@ -6,7 +6,7 @@ import { LANDMARK } from "../landmark/landmark"
 import { enumRef } from "../utils/enum-ref"
 
 // 1 つのツアーのスポットの数の上限と、吹き出しの文の長さの上限
-const MAX_SPOTS = 20
+export const MAX_SPOTS = 20
 const MAX_SPOT_TEXT = 300
 
 const TEXT = z.string().trim().min(1).max(MAX_SPOT_TEXT)

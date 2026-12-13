@@ -137,6 +137,7 @@ import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
+import { USAGE_TOUR_DIALOG_VIEWS, USAGE_TOUR_ICONS } from "./usage-tour/ui"
 import { WAIT_NUDGE_ACTIONS } from "./wait-nudge/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
@@ -552,6 +553,7 @@ export const BASE_UI = definePluginUi(BASE, {
     [LIBRARY_RENAME_DIALOG.id]: LibraryRenameDialog,
     [LIBRARY_REMOVE_DIALOG.id]: LibraryRemoveDialog,
     ...SETTINGS_DIALOG_VIEWS,
+    ...USAGE_TOUR_DIALOG_VIEWS,
     ...PARTICIPANT_DIALOG_VIEWS,
     ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
@@ -668,6 +670,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...WINDOW_ICONS,
     ...SCRAP_ICONS,
     ...TOOL_PICKER_ICONS,
+    ...USAGE_TOUR_ICONS,
   },
   commandIconLooks: LIBRARY_COMMAND_ICON_LOOKS,
   toolIcons: { ...TOOL_ICONS, ...BIRD_TOOL_ICONS },

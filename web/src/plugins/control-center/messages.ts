@@ -4,6 +4,40 @@ import { defineMessages } from "../../plugin-api"
 export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Control center": { en: "Control center", ja: "コントロールセンター" },
   "Global settings": { en: "Global settings", ja: "全体設定" },
+  "Usage tours": { en: "Usage tours", ja: "使い方のツアー" },
+  "Control center screen buttons": { en: "Control center screen buttons", ja: "コントロールセンターの画面のボタン" },
+  "Control center content area": { en: "Control center content area", ja: "コントロールセンターのコンテンツエリア" },
+  "Participant list": { en: "Participant list", ja: "参加者リスト" },
+  "Usage tours button": { en: "Usage tours button", ja: "使い方のツアーのボタン" },
+  "Screen overview": { en: "Screen overview", ja: "画面のあらまし" },
+  "Tour: control center": {
+    en: "This is the control center, where you start in matomezu. It shows your projects, the library and the mailbox.",
+    ja: "ここはコントロールセンター。matomezu の入口で、プロジェクト・書庫・郵便箱を出します。",
+  },
+  "Tour: screen buttons": {
+    en: "These buttons choose what the right side shows: the mailbox, the library or the projects.",
+    ja: "このボタンで、右に出す物を郵便箱・書庫・プロジェクトから選びます。",
+  },
+  "Tour: content area": {
+    en: "What you chose is shown here. In the projects you handle tickets; in the library, books.",
+    ja: "選んだ物がここに出ます。プロジェクトではチケットを、書庫ではブックを扱います。",
+  },
+  "Tour: participants": {
+    en: "The AIs that joined matomezu. Each works in a workroom of its own, told apart by its bird.",
+    ja: "参加している AI の一覧です。AI はそれぞれのワークルームで働き、鳥の絵で見分けます。",
+  },
+  "Tour: right press": {
+    en: "Hold the right mouse button (or press Space) anywhere to open the right press menu: from there you can go to the mailbox, the library or the projects.",
+    ja: "どこでも右ボタンの長押し（か Space）で右プレスメニューが出ます。そこから郵便箱・書庫・プロジェクトへ移れます。",
+  },
+  "Tour: book screen": {
+    en: "Opening a book from the library shows it in a book screen, where you read and change its pages.",
+    ja: "書庫でブックを開くと、ブックスクリーンに出ます。そこでページを読んだり直したりします。",
+  },
+  "Tour: usage tours button": {
+    en: "You can watch the usage tours again any time from this button.",
+    ja: "使い方のツアーは、このボタンからいつでも見直せます。",
+  },
   "An update is available": { en: "An update is available", ja: "更新があります" },
   You: { en: "You", ja: "あなた" },
   Mailbox: { en: "Mailbox", ja: "郵便箱" },

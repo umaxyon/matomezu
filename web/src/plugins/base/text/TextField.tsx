@@ -19,6 +19,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { layerOf } from "../utils/layer"
+import { type Clip, clipOf } from "../utils/scroll-clip"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./TextField.module.css"
@@ -158,21 +159,28 @@ const placeOf = (field: HTMLElement) => {
   const r = field.getBoundingClientRect()
   if (!(field instanceof HTMLTextAreaElement))
     return {
-      right: r.right - Number.parseFloat(getComputedStyle(field).borderRightWidth) - INSET,
+      right: r.right - (Number.parseFloat(getComputedStyle(field).borderRightWidth) || 0) - INSET,
       top: r.top + (r.height - BUTTONS_HEIGHT) / 2,
     }
   return { right: r.left + field.clientLeft + field.clientWidth - INSET, top: r.top + field.clientTop + INSET }
 }
-const samePlace = (a: ReturnType<typeof placeOf>, b: ReturnType<typeof placeOf>) =>
-  a.right === b.right && a.top === b.top
+type Place = ReturnType<typeof placeOf> & { shown: boolean }
+const samePlace = (a: Place, b: Place) => a.right === b.right && a.top === b.top && a.shown === b.shown
+
+// 置く所 p の、幅 width のボタンの並びが、見える範囲 clip に収まるか（はみ出す並びは見せない）
+const fitsIn = (clip: Clip, p: ReturnType<typeof placeOf>, width: number) =>
+  p.right - width >= clip.left - 0.5 &&
+  p.right <= clip.right + 0.5 &&
+  p.top >= clip.top - 0.5 &&
+  p.top + BUTTONS_HEIGHT <= clip.bottom + 0.5
 
 // 補助を開くボタンの並び（幅 width）: 入力Form の右の端の内側（スクロールバーの左）に、窓の上に重ねて出す。その入力Form の補助と名乗る。
-// 入力Form とダイアログの大きさが変わったとき・スクロールと窓の大きさが変わったときに測り直す
+// 入力Form とダイアログの大きさが変わったとき・スクロールと窓の大きさが変わったときに測り直す。
+// 入力Form がスクロールで隠れ、並びが見える範囲からはみ出すときは見せない（描いたままにして、補助と名乗るのと原点の測りを保つ）
 function AssistButtons({ target, width, children }: { target: TextTarget; width: number; children: ReactNode }) {
   const field = target.element
   const box = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState(() => placeOf(field))
-  const [isVisible, setIsVisible] = useState(true)
+  const [at, setAt] = useState(() => ({ ...placeOf(field), shown: true }))
   useLayoutEffect(() => {
     const move = () => {
       // 置く所は、層の原点からの位置。層（ダイアログ）が transform・translate などを持つと、窓に固定して置く物はその層を基準に置かれる。
@@ -184,7 +192,7 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
           ? { x: r.left - Number.parseFloat(el.style.left), y: r.top - Number.parseFloat(el.style.top) }
           : { x: 0, y: 0 }
       const p = placeOf(field)
-      const next = { right: p.right - origin.x, top: p.top - origin.y }
+      const next = { right: p.right - origin.x, top: p.top - origin.y, shown: fitsIn(clipOf(field), p, width) }
       setAt(now => (samePlace(now, next) ? now : next))
     }
     move()
@@ -201,31 +209,19 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
       window.removeEventListener("resize", move)
       unbind?.()
     }
-  }, [field, target.key])
-
-  useLayoutEffect(() => {
-    if (!field) return
-    const io = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          setIsVisible(entry.isIntersecting)
-        }
-      },
-      {
-        threshold: 0,
-      },
-    )
-    io.observe(field)
-    return () => io.disconnect()
-  }, [field])
-
-  if (!isVisible) return null
+  }, [field, target.key, width])
 
   return createPortal(
     <div
       ref={box}
       className={styles.buttons}
-      style={{ left: at.right - width, top: at.top, width, height: BUTTONS_HEIGHT }}
+      style={{
+        left: at.right - width,
+        top: at.top,
+        width,
+        height: BUTTONS_HEIGHT,
+        visibility: at.shown ? undefined : "hidden",
+      }}
     >
       {children}
     </div>,
