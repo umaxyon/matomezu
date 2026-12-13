@@ -1,17 +1,24 @@
-/* 左サイドパネル（窓の左。上から下まで。出た分だけ、右にある画面を押し縮める。幅の動きは右サイドパネルと同じ） */
+/* 左サイドパネル（窓の左。上から下まで。出た分だけ、右にある画面を押し縮める。開け閉めの動きは右サイドパネルと同じ） */
 .panel {
   flex: none;
   position: relative;
   overflow: hidden;
   border-right: 1px solid var(--skin-border);
   background: var(--skin-surface-raised);
-  transition: width var(--side-panel-slide) ease;
+  /* 隣の画面を並べ直すのを 1 度で済ませるため、幅は 1 度で変え、パネルだけを滑らせる。閉じるときは、滑り出てから幅を 0 にする */
+  transition: transform var(--side-panel-slide) ease;
 }
 .panel[aria-hidden="true"] {
   border-right-width: 0;
+  transform: translateX(-100%);
+  transition:
+    transform var(--side-panel-slide) ease,
+    width 0s var(--side-panel-slide),
+    border-right-width 0s var(--side-panel-slide);
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel {
+  .panel,
+  .panel[aria-hidden="true"] {
     transition: none;
   }
 }
