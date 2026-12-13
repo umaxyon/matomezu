@@ -55,6 +55,15 @@ export function hostAnnotations(): (() => Annotations) | null {
   return all ? () => restoreAllAnnotations(parseOr(all())) : null
 }
 
+// ホストが置いた、ページが書庫のどこかに在るかを引く口（常駐が行う間だけ答える。行っていない間は在ると答える）
+const hostHasPageOf = globalThis as { matomezuHostHasPage?: (id: string) => boolean }
+
+// ページが書庫に在るかの読み口（ホストが口を置いていなければ null）
+export function hostHasPage(): ((id: string) => boolean) | null {
+  const one = hostHasPageOf.matomezuHostHasPage
+  return one ? id => one(id) : null
+}
+
 // ホストが置いた、アセットがこのホストに在るかを引く口（常駐が行う間だけ答える。行っていない間は在ると答える）
 const hostAssetOf = globalThis as { matomezuHostAsset?: (id: string) => boolean }
 
