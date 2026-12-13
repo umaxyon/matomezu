@@ -7,6 +7,7 @@ import type { CoreCatalog } from "./core-catalog"
 import type { ConnectorData, ConnectorItemDef, ItemDef, ShapeData, ShapeItemDef } from "./def/item"
 import { type PageTypeDef, slideScaledOf } from "./def/page-type"
 import type { Point } from "./geom"
+import { idsIn } from "./ids"
 import type { Page } from "./schema/page"
 
 // 子の形の形を渡されないときの子の形: id・item・位置だけを確かめ、ほかのフィールドはそのまま残す
@@ -163,8 +164,25 @@ export const isConnectable = (catalog: CoreCatalog, shape: PlacedShape): boolean
   return def ? def.capabilities.includes("connectable") : true
 }
 
-// ページが、つなぐものの定義の関係の決まり（holds）を全部守っているか
-export const pageHolds = (catalog: CoreCatalog, page: ItemPage): boolean => brokenConnectors(catalog, page).length === 0
+// ページが、どのタイプのページにもかかる決まりを守っているか: ページの中の物の id が重ならない・つなぐもの（機能台帳にあるもの）の端が同じページの形を指す・
+// つなぐものの定義の関係の決まり（holds）を全部守る
+export const pageHolds = (catalog: CoreCatalog, page: ItemPage): boolean =>
+  idsDistinctIn(page) && connectorEndsHold(catalog, page) && brokenConnectors(catalog, page).length === 0
+
+// ページの中の物（どの深さの形・つなぐもの・形の中身・ページのフィールドの中の物）の id が重ならないか（ページの id は数えない）
+function idsDistinctIn(page: ItemPage): boolean {
+  const { id: _page, ...content } = page
+  const ids = idsIn(content)
+  return new Set(ids).size === ids.length
+}
+
+// つなぐもの（機能台帳にあるもの）の端が、どちらも同じページのどの深さかの形を指すか（機能台帳に無いつなぐものは、端の作りが分からないので見ない）
+function connectorEndsHold(catalog: CoreCatalog, page: ItemPage): boolean {
+  const groups = byConnector(catalog, page)
+  if (groups.length === 0) return true
+  const shapes = new Set(walkShapes(page).map(s => s.shape.id))
+  return groups.every(([, list]) => list.every(c => shapes.has(c.from) && shapes.has(c.to)))
+}
 
 // ページで、関係の決まり（holds）を守っていないつなぐものの定義。つなげる形は、ページを 1 回たどって集める
 export function brokenConnectors(catalog: CoreCatalog, page: ItemPage): ConnectorItemDef[] {

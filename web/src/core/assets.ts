@@ -42,94 +42,72 @@ export function assetsInUse(
   annotations: readonly unknown[],
 ): AssetsInUse {
   const ids = new Set<string>()
-  const pagesSure = eachAssets(catalog, pages, (_, used) => {
-    for (const id of used) ids.add(id)
-  })
-  let settingsSure = true
-  for (const [id, value] of Object.entries(settings)) {
-    const def = catalog.userSettings.get(id)
-    if (!def?.assetsOf) continue
-    try {
-      for (const asset of def.assetsOf(value)) ids.add(asset)
-    } catch {
-      settingsSure = false
-    }
+  let sure = true
+  const add = (got: AssetsInUse) => {
+    for (const id of got.ids) ids.add(id)
+    sure &&= got.sure
   }
-  let recordsSure = true
+  for (const page of pages) add(pageAssets(catalog, page))
+  for (const [id, value] of Object.entries(settings)) add(settingAssets(catalog, id, value))
   for (const [subject, table] of Object.entries(records)) {
-    const def = catalog.subjects.get(subject)
-    if (!def) {
-      if (Object.keys(table).length > 0) recordsSure = false
-      continue
-    }
-    if (!def.assetsOf) continue
-    for (const record of Object.values(table)) {
-      try {
-        for (const asset of def.assetsOf(record, catalog)) ids.add(asset)
-      } catch {
-        recordsSure = false
-      }
-    }
+    for (const record of Object.values(table)) add(recordAssets(catalog, subject, record))
   }
-  const annotationsSure = eachAnnotationAssets(catalog, annotations, id => ids.add(id))
-  return { ids: [...ids].sort(), sure: pagesSure && settingsSure && recordsSure && annotationsSure }
+  for (const list of annotations) add(annotationAssets(catalog, list))
+  return { ids: [...ids].sort(), sure }
 }
 
-// アノテーションの並びの並び lists が指すアセットの id を 1 つずつ f に渡す。答えられない物（並びでない・種類が機能台帳に無い・assetsOf が投げた）があれば false
-function eachAnnotationAssets(catalog: CoreCatalog, lists: readonly unknown[], f: (id: string) => void): boolean {
-  let sure = true
-  for (const list of lists) {
-    if (!Array.isArray(list)) {
-      sure = false
-      continue
-    }
-    for (const a of list as unknown[]) {
-      const kind = (a as { annotation?: unknown } | null)?.annotation
-      const def = typeof kind === "string" ? catalog.annotations.get(kind) : undefined
-      if (!def) {
-        sure = false
-        continue
-      }
-      if (!def.assetsOf) continue
-      try {
-        for (const id of def.assetsOf((a as { props?: unknown }).props)) f(id)
-      } catch {
-        sure = false
-      }
-    }
+const NONE: AssetsInUse = { ids: [], sure: true }
+const UNSURE: AssetsInUse = { ids: [], sure: false }
+
+// 定義の assetsOf の答え（投げたら答えられない）
+function answered(f: () => Iterable<string>): AssetsInUse {
+  try {
+    return { ids: [...f()], sure: true }
+  } catch {
+    return UNSURE
   }
-  return sure
+}
+
+// ページの行 page が指すアセット（ページのタイプが答える。タイプが機能台帳に無い・形が読めないなら答えられない）
+export function pageAssets(catalog: CoreCatalog, page: unknown): AssetsInUse {
+  const type = typeof page === "object" && page !== null && "type" in page ? page.type : undefined
+  const def = typeof type === "string" ? catalog.pageTypes.get(type) : undefined
+  if (!def) return UNSURE
+  const of = def.assetsOf
+  return of ? answered(() => of(page as Page)) : NONE
+}
+
+// 利用者の設定の項目 id の値 value が指すアセット（項目が答える。機能台帳に無い項目は数えない）
+export function settingAssets(catalog: CoreCatalog, id: string, value: unknown): AssetsInUse {
+  const of = catalog.userSettings.get(id)?.assetsOf
+  return of ? answered(() => of(value as never)) : NONE
+}
+
+// 種類 subject のレコード record が指すアセット（種類が答える。種類が機能台帳に無ければ答えられない）
+export function recordAssets(catalog: CoreCatalog, subject: string, record: unknown): AssetsInUse {
+  const def = catalog.subjects.get(subject)
+  if (!def) return UNSURE
+  const of = def.assetsOf
+  return of ? answered(() => of(record as never, catalog)) : NONE
+}
+
+// アノテーションの並び list が指すアセット（種類が答える。並びでない・種類が機能台帳に無いなら答えられない）
+export function annotationAssets(catalog: CoreCatalog, list: unknown): AssetsInUse {
+  if (!Array.isArray(list)) return UNSURE
+  const ids: string[] = []
+  let sure = true
+  for (const a of list as unknown[]) {
+    const kind = (a as { annotation?: unknown } | null)?.annotation
+    const def = typeof kind === "string" ? catalog.annotations.get(kind) : undefined
+    const of = def?.assetsOf
+    const got = !def ? UNSURE : of ? answered(() => of((a as { props?: unknown }).props as never)) : NONE
+    ids.push(...got.ids)
+    sure &&= got.sure
+  }
+  return { ids, sure }
 }
 
 // ページの行の並び pages のうち、アセット asset を指すページの id（並びの順。答えられないページは入れない）
 export function pagesUsingAsset(catalog: CoreCatalog, pages: readonly unknown[], asset: string): string[] {
-  const found: string[] = []
-  eachAssets(catalog, pages, (page, used) => {
-    if (used.includes(asset)) found.push(page.id)
-  })
-  return found
-}
-
-// ページの行の並び pages のそれぞれが指すアセットの id を f に渡す（ページのタイプが答える）。全部のページで答えられたか
-function eachAssets(
-  catalog: CoreCatalog,
-  pages: readonly unknown[],
-  f: (page: Page, ids: readonly string[]) => void,
-): boolean {
-  let sure = true
-  for (const page of pages) {
-    const type = typeof page === "object" && page !== null && "type" in page ? page.type : undefined
-    const def = typeof type === "string" ? catalog.pageTypes.get(type) : undefined
-    if (!def) {
-      sure = false
-      continue
-    }
-    if (!def.assetsOf) continue
-    try {
-      f(page as Page, [...def.assetsOf(page as Page)])
-    } catch {
-      sure = false
-    }
-  }
-  return sure
+  return pages.filter(page => pageAssets(catalog, page).ids.includes(asset)).map(page => (page as Page).id)
 }
