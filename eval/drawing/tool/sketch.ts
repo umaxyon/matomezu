@@ -9,15 +9,15 @@ const CATALOG = assemble(BUILTIN).catalog.core
 
 const box = (r: Rect, style: string) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" ${style}/>`
 
-// ページ page の見取り図（SVG の文字）。字は物の id の頭
-export function sketch(page: ItemPage): string {
+// ページ page の見取り図（SVG の文字）。字は物の id の頭。clear なら下地を塗らない（ページの絵に重ねる）
+export function sketch(page: ItemPage, clear = false): string {
   const drawn = drawnOf(CATALOG, page)
   const rects = [...drawn.bodies.map(b => b.rect), ...drawn.paths.flatMap(p => p.parts.map(x => x.rect))]
   const pts = drawn.paths.flatMap(p => p.points)
   const x1 = Math.max(400, ...rects.map(r => r.x + r.w), ...pts.map(p => p.x)) + 20
   const y1 = Math.max(300, ...rects.map(r => r.y + r.h), ...pts.map(p => p.y)) + 20
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${x1}" height="${y1}" viewBox="0 0 ${x1} ${y1}">`]
-  out.push(`<rect width="${x1}" height="${y1}" fill="white"/>`)
+  if (!clear) out.push(`<rect width="${x1}" height="${y1}" fill="white"/>`)
   for (const b of drawn.bodies) {
     out.push(box(b.rect, `fill="none" stroke="#555" stroke-width="${b.ancestors.length === 0 ? 2 : 1}"`))
     for (const part of b.parts) out.push(box(part.rect, `fill="#7ab" fill-opacity="0.25" stroke="none"`))

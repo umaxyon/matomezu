@@ -15,6 +15,7 @@ const strategy: Strategy = {
           {
             point: "prompt-after" as const,
             text: "Before you finish: read_page, and fix every entry of truncated and overlaps. Do not say there are none without reading them.",
+            ja: "終える前に read_page を読み、truncated と overlaps を全部直す。読まずに無いと言わない",
           },
         ]
       : []),
