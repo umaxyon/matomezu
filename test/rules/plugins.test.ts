@@ -56,7 +56,7 @@ test("型の書き足し（declare module）は core/catalog.ts そのもの（�
 })
 
 // プラグインの中のファイルの役割: 機能台帳に足す定義（kit.define…）は見た目でないファイル、文言の表は messages.ts、見た目を結ぶのはプラグインの ui（plugins の「プラグインの中の形」）
-// 配る物に入れる追加プラグイン（bundled-plugins）のテストのファイルは除く
+// 同梱プラグイン（bundled-plugins）のテストのファイルは除く
 const bundledSources = bundled.filter(f => f.rel.split("/")[1] !== "test").map(f => ({ ...f, rel: `bundled/${f.rel}` }))
 test("プラグインが機能台帳に足す定義（kit.define…）は、見た目でないファイルにだけ書く", () => {
   const offenders = [...sources.filter(f => crateOf(f.rel) === "plugins"), ...bundledSources]
@@ -208,9 +208,9 @@ test("追加プラグインの見本はプラグイン API と連携ポイント
   expect(bad).toEqual([])
 })
 
-// 配る物に入れる追加プラグイン（bundled-plugins/<名前>）: 外の作り手と同じく、プラグイン API の名前だけを読み、ほかのフォルダを読まない。
+// 同梱プラグイン（bundled-plugins/<名前>）: 外の作り手と同じく、プラグイン API の名前だけを読み、ほかのフォルダを読まない。
 // 見た目でないファイルは matomezu/ui も React も、自分の見た目も CSS も読まない。テスト（test/ の下）は matomezu/testing なども読む
-test("配る物に入れる追加プラグインはプラグイン API だけを読み、自分のフォルダの外を読まない", () => {
+test("同梱プラグインはプラグイン API だけを読み、自分のフォルダの外を読まない", () => {
   expect(bundledFolders.length).toBeGreaterThan(0)
   const bad = bundled.flatMap(f => {
     const own = f.rel.split("/")[0]!
@@ -234,7 +234,7 @@ test("配る物に入れる追加プラグインはプラグイン API だけを
   expect(bad).toEqual([])
 })
 
-test("配る物に入れる追加プラグインは matomezu.json を持ち、tsconfig を package.json の typecheck で確かめる", () => {
+test("同梱プラグインは matomezu.json を持ち、tsconfig を package.json の typecheck で確かめる", () => {
   const typecheck = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: { typecheck: string } })
     .scripts.typecheck
   const projects = [...typecheck.matchAll(/-p (\S+)/g)].map(m => m[1]!.replace(/\/tsconfig\.json$/, ""))
@@ -318,7 +318,7 @@ test("場所（ステージ・スクリーン）を id で名指すのは土台�
 })
 
 // プラグインが受け取る状態は隠しページを除いた物。隠しページ入りの状態を読む口（ui の useStateWithHidden）は、土台の行えるかを問う所・コマンドの文脈を組む所だけが使い、
-// プラグイン（base と見本と配る物に入れる追加プラグインも）は使わない
+// プラグイン（base と見本と同梱プラグインも）は使わない
 test("プラグインは、隠しページ入りの状態を読む口（useStateWithHidden）を使わない", () => {
   const reads = /\buseStateWithHidden\b/
   const files = [

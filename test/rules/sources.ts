@@ -112,7 +112,7 @@ export const plugins = folders.filter(name => existsSync(join(ADDED, name, "mato
 const SPEC = /^(.+)-spec$/
 export const specs = folders.filter(name => !plugins.includes(name) && plugins.includes(SPEC.exec(name)?.[1] ?? ""))
 
-// 配る物に入れる追加プラグイン（bundled-plugins/<名前>。それぞれ開発者プロジェクトの形）のファイルと、そのフォルダ
+// 同梱プラグイン（bundled-plugins/<名前>。それぞれ開発者プロジェクトの形）のファイルと、そのフォルダ
 export const BUNDLED = join(ROOT, "bundled-plugins")
 export const bundled = filesUnder(BUNDLED)
   .filter(path => /\.tsx?$/.test(path))
