@@ -512,7 +512,7 @@ export {
   useToolPlace,
   WhileTool,
 } from "./tool-switch/ui"
-export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useUpdateStatus } from "./update/ui"
+export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useBundledNewer, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {

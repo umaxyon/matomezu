@@ -7,12 +7,13 @@
 // 有効で、パーツポジションに出る物を持つ行には［パーツポジションで見る］を出し、押すとパーツポジションの設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
+// 入れた物の行の下に、まだ入れていない同梱プラグインの小見出しと行（BundledPluginRows）を出し、同梱プラグインから入れた物の行には同梱の新しい版を出す。
 // 節の末尾の［追加プラグインをインストール…］は、入れる元を常駐に読んでもらうダイアログを開き、読めたら名乗り・入れ替える物・移る物を出して確かめてから入れる
 // 読めない物のフォルダの帯から、1 つのプラグインに絞って開かれたら（設定カテゴリへの絞り込み）、その行だけを出し、上の札の［すべて見る］で全部に戻す
 
 import { useId, useState } from "react"
 import { BROKEN } from "../../../core/folders"
-import type { InstallOrigin } from "../../../store/host-state"
+import type { BundledPlugin, InstallOrigin, StagedPlugin } from "../../../store/host-state"
 import { sectionsOwnedBy } from "../../../ui/arrangement"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
@@ -25,6 +26,7 @@ import { movedPlacesOf } from "../library/library-rows"
 import { HelpButton } from "../utils/HelpButton"
 import { settingOr } from "../utils/setting-or"
 import { useArrangeSections } from "./arrangement-sections"
+import { BundledNewerLine, BundledPluginRows } from "./BundledPluginRows"
 import { ARRANGEMENT_CATEGORY } from "./categories"
 import { useCategoryFocus } from "./category-focus"
 import { EnabledPluginDialogs, useWaitingFor } from "./EnabledPluginDialogs"
@@ -48,6 +50,8 @@ import { InstallSourceDialog } from "./InstallSourceDialog"
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
+// 同梱プラグインが無いとき
+const NO_BUNDLED: readonly BundledPlugin[] = []
 
 export function EnabledPluginsSetting({ label, value, onChange }: UserSettingControlProps<readonly string[]>) {
   const t = useMessages(kit)
@@ -57,6 +61,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   // 追加プラグインの名前と概要（matomezu.json から。常駐がまだ知らせていなければ id だけ）
   const names = useMatomezuState(s => s.hostPlugins?.names)
   const origins = useMatomezuState(s => s.hostPlugins?.origins)
+  const bundled = useMatomezuState(s => s.hostPlugins?.bundled) ?? NO_BUNDLED
   // プラグイン id の行に出す id と版（版を常駐がまだ知らせていなければ id だけ）
   const versionOf = (id: string, version: string | undefined) =>
     version === undefined ? id : t("{id} v{version}", { id, version })
@@ -123,6 +128,24 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       pages: list.every(m => m.kind === "page"),
     }
   }
+  // 常駐が読んだ入れる元 plugin を、インストールの確かめに出す
+  const confirmInstall = (plugin: StagedPlugin) =>
+    setInstalling({
+      staged: plugin.staged,
+      id: plugin.id,
+      plugin: plugin.title,
+      version: plugin.version,
+      ...(plugin.description ? { description: plugin.description } : {}),
+      ...(plugin.installed !== undefined ? { installed: plugin.installed } : {}),
+      change: plugin.change,
+      origin: plugin.origin,
+      ...(plugin.installedOrigin ? { installedOrigin: plugin.installedOrigin } : {}),
+      sameOrigin: plugin.sameOrigin,
+      keepsOn: plugin.keepsOn,
+      unmet: plugin.unmet,
+      stops: plugin.stops.map(labelOf),
+      moving: movingOf(plugin.moved),
+    })
   // 入れた追加プラグイン id（出す名前 plugin）のアンインストールを確かめる。止まる物・移る物・消える印をホストに数えてもらう
   const askUninstall = async (id: string, plugin: string) => {
     let ifUninstalled: Awaited<ReturnType<typeof ifUninstalledOf>>
@@ -230,6 +253,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
               ) : null}
             </label>
             {rowButtons(p.id)}
+            <BundledNewerLine bundled={bundled.find(b => b.id === p.id)} onStaged={confirmInstall} />
             <ProblemLines problems={problemsOf(p.id, problemsFrom, labelOf, t)} onOpen={openUnreadable} />
           </div>
         </div>
@@ -262,6 +286,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           </div>
         </div>
       ))}
+      {focused ? null : <BundledPluginRows bundled={bundled} onStaged={confirmInstall} />}
       <span className={styles.install}>
         <ActionButton primary onClick={() => setChoosingSource(true)}>
           {t("Install an added plugin…")}
@@ -272,22 +297,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           onCancel={() => setChoosingSource(false)}
           onStaged={plugin => {
             setChoosingSource(false)
-            setInstalling({
-              staged: plugin.staged,
-              id: plugin.id,
-              plugin: plugin.title,
-              version: plugin.version,
-              ...(plugin.description ? { description: plugin.description } : {}),
-              ...(plugin.installed !== undefined ? { installed: plugin.installed } : {}),
-              change: plugin.change,
-              origin: plugin.origin,
-              ...(plugin.installedOrigin ? { installedOrigin: plugin.installedOrigin } : {}),
-              sameOrigin: plugin.sameOrigin,
-              keepsOn: plugin.keepsOn,
-              unmet: plugin.unmet,
-              stops: plugin.stops.map(labelOf),
-              moving: movingOf(plugin.moved),
-            })
+            confirmInstall(plugin)
           }}
         />
       )}

@@ -864,6 +864,7 @@ test("matomezu/ui が出す名前", () => {
     "useBookWork",
     "useBrowserBack",
     "useBrowsersInUse",
+    "useBundledNewer",
     "useCameNear",
     "useCanImportArchive",
     "useChangeUserSettings",
