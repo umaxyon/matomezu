@@ -2,8 +2,8 @@
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import type { WidgetId } from "../../../plugin-api"
-import { type CommandId, type MessageKey, NO_NAME } from "../../../plugin-api"
-import { PluginViewBoundary, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
+import { type CommandId, type DialogId, type MessageKey, NO_NAME } from "../../../plugin-api"
+import { PluginViewBoundary, useActions, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
 import { SCREEN_TOGGLE } from "../../base"
 import {
   AvatarView,
@@ -31,8 +31,15 @@ const UPDATE_CATEGORY = "@matomezu/base:settings-update" satisfies WidgetId
 
 type Tile = { label: string; icon: ReactNode; onClick: () => void; pressed: boolean; command?: CommandId }
 
-// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵と、その画面に替えるコマンド。コマンドがあれば、吹き出しにそのキーを添える）
-export type ContentAreaButton = { id: string; title: MessageKey; icon: ReactNode; command?: CommandId }
+// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵と、その画面に替えるコマンド。コマンドがあれば、吹き出しにそのキーを添える。
+// dialog があれば、押すと画面を替えずにそのダイアログを開く）
+export type ContentAreaButton = {
+  id: string
+  title: MessageKey
+  icon: ReactNode
+  command?: CommandId
+  dialog?: DialogId
+}
 
 export function UserPanel({
   areas,
@@ -45,6 +52,8 @@ export function UserPanel({
 }) {
   const t = useMessages(kit)
   const translate = useT()
+  // content-area-tile の dialog は引数を取らないダイアログ（ui.tsx の ContentAreaTile）
+  const openDialog = useActions().openDialog as (id: DialogId) => void
   const userName = useUserName()
   const avatar = useAvatar()
   const wideSearch = useWideSearchPanel()
@@ -63,7 +72,7 @@ export function UserPanel({
           {a.icon}
         </PluginViewBoundary>
       ),
-      onClick: () => onShow(a.id),
+      onClick: () => (a.dialog ? openDialog(a.dialog) : onShow(a.id)),
       pressed: a.id === shown,
       command: a.command,
     })),
