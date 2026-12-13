@@ -42,9 +42,12 @@ const CACHE = join(ROOT, ".cache")
 const RUNS = join(ROOT, "results", "runs.jsonl")
 const REPORT = join(ROOT, "results", "report.md")
 const PAGES = join(ROOT, "results", "pages")
+const IMAGES = join(ROOT, "results", "images")
+const INJECTIONS = join(ROOT, "results", "injections")
+const PROMPTS = join(ROOT, "results", "prompts")
 const CELL_TIMEOUT_MS = Number(process.env.EVAL_CELL_TIMEOUT_SEC ?? 900) * 1000
 
-interface Plan {
+export interface Plan {
   title: string
   programs: { program: string; model: string; effort?: string }[]
   strategies: string[]
@@ -76,12 +79,33 @@ export interface Row {
   book?: string
   page?: string
   pageType?: string // 数えたページのタイプ
-  pageFile?: string // 描いたページの read_page の答え（results/pages の下。rescore が読む）
+  pageFile?: string // 描いたページの read_page の答え（results/pages の下。rescore が読む。絵は results/images の同じ名前の .png）
+  prompt?: string // AI に渡した頼みの文のハッシュ（results/prompts の下。前の回には無い）
+  stale?: true // 条件が違ったので回し直す回（数えず、済んだ組にもしない）
   error?: string
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const hashOf = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 12)
+// 差し込みのハッシュ: AI に渡す所だけで作る（日本語の版 ja は見る人のための物で、変えても別の組にしない）
+const injectionsHash = (injections: readonly Injection[]) => hashOf(injections.map(({ ja: _, ...given }) => given))
+
+// 差し込んだ文を results/injections/<ハッシュ>.json に残す（比べる画面が読む）
+function keepInjections(injections: readonly Injection[]): string {
+  const hash = injectionsHash(injections)
+  mkdirSync(INJECTIONS, { recursive: true })
+  writeFileSync(join(INJECTIONS, `${hash}.json`), JSON.stringify(injections, null, 2))
+  return hash
+}
+
+// ページの絵を試しの常駐に描かせて results/images/<pageFile の名前>.png に残す（比べる画面が読む。描けなければ理由を返す）
+async function shootPage(r: Resident, page: string, pageFile: string): Promise<string | undefined> {
+  const got = await aiGet<{ ok: boolean; reason?: string; data?: string; svg?: string }>(r, `/api/ai/pages/${page}/image`)
+  if (!got.ok || !got.data) return got.reason ?? "絵が無い"
+  mkdirSync(IMAGES, { recursive: true })
+  writeFileSync(join(IMAGES, pageFile.replace(/\.json$/, ".png")), Buffer.from(got.data, "base64"))
+  return undefined
+}
 // 済んだ組の鍵（差し込みの中身が変われば別の組）
 const keyOf = (c: Omit<Cell, "subject"> & { subject: string }, injections: string) =>
   [c.program, c.model, c.effort ?? "", c.mode, c.strategy, injections, c.subject, c.repeat].join("|")
@@ -102,7 +126,7 @@ function cliVersion(program: string): string {
   return p.stdout.toString().trim()
 }
 
-function readRows(): Row[] {
+export function readRows(): Row[] {
   if (!existsSync(RUNS)) return []
   return readFileSync(RUNS, "utf8")
     .split("\n")
@@ -176,7 +200,7 @@ async function runCell(
   writeGuides(r, applied.guides)
   if (!(await guidesLive(r, applied.guides)))
     throw new Error("差し替えの指針が actions に載らなかった（試しの常駐の実行ファイルが古いなら --rebuild）")
-  const injected = hashOf(injections)
+  const injected = keepInjections(injections)
   const key = keyOf({ ...cell, subject: cell.subject.id }, injected)
   const room = `eval-${createHash("sha256").update(`${key}|${Date.now()}`).digest("hex").slice(0, 10)}`
   const choose = cell.subject.types !== undefined
@@ -215,8 +239,12 @@ async function runCell(
   const session = randomUUID()
   const mcp = mcpWrapper(r, work, program, cellDir, session)
   if (!(await probe(mcp, marker))) return { ...base, error: "MCP が試しの常駐に届かない（回さなかった）" }
+  const prompt = promptOf(cell, room, made.page ? { page: made.page.page } : { book: made.book }, applied.before, applied.after)
+  const promptHash = hashOf(prompt)
+  mkdirSync(PROMPTS, { recursive: true })
+  writeFileSync(join(PROMPTS, `${promptHash}.json`), JSON.stringify({ text: prompt }))
   const launch = program.launch({
-    prompt: promptOf(cell, room, made.page ? { page: made.page.page } : { book: made.book }, applied.before, applied.after),
+    prompt,
     model: cell.model,
     effort: cell.effort,
     mcp,
@@ -248,6 +276,7 @@ async function runCell(
     ...base,
     seconds: Math.round((Date.now() - started) / 1000),
     usage,
+    prompt: promptHash,
     readType: false,
     status: Date.now() - started >= CELL_TIMEOUT_MS ? "timeout" : code === 0 ? "done" : "failed",
   }
@@ -268,6 +297,8 @@ async function runCell(
     const pageFile = `${hashOf(`${key}|${row.at}`)}.json`
     writeFileSync(join(PAGES, pageFile), JSON.stringify(read))
     const pageType = read.page.type ?? ""
+    const shot = await shootPage(r, page, pageFile).catch((e: Error) => e.message)
+    if (shot) console.log(`  絵を撮れなかった: ${shot}`)
     return {
       ...row,
       page,
@@ -287,7 +318,7 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
     fresh
       ? []
       : readRows()
-          .filter(x => x.status === "done")
+          .filter(x => x.status === "done" && !x.stale)
           .map(x => x.key),
   )
   const strategies = new Map<string, Strategy>()
@@ -301,11 +332,14 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
             const cell: Cell = { ...p, mode, strategy, subject: loadSubject(subject), repeat }
             cells.push({ cell, injections: (strategies.get(strategy) as Strategy).inject(cell) })
           }
-  const todo = cells.filter(c => !done.has(keyOf({ ...c.cell, subject: c.cell.subject.id }, hashOf(c.injections))))
+  const todo = cells.filter(
+    c => !done.has(keyOf({ ...c.cell, subject: c.cell.subject.id }, injectionsHash(c.injections))),
+  )
   console.log(`${plan.title}: ${cells.length} 組のうち ${todo.length} 組を回す`)
   if (todo.length === 0) return
   const binary = await ensureBinary(CACHE, rebuild)
-  const r = await startResident(ROOT, binary)
+  // 画面つきで立てる（AI の read_image と、比べる画面の絵を撮るのに、常駐が見えない窓でページを描く）
+  const r = await startResident(ROOT, binary, await ensureScreen(CACHE, rebuild))
   const stop = async () => {
     await r.stop()
     process.exit(130)
@@ -331,6 +365,49 @@ async function run(planName: string, fresh: boolean, rebuild: boolean) {
     await r.stop()
   }
   report()
+}
+
+// 前の回の分を書き足す: 差し込んだ文（今のストラテジで作り直し、ハッシュが記録と合う物だけ）と、ページの絵（.home に残るブックから撮る）
+async function shoot(rebuild: boolean) {
+  const rows = readRows()
+  const strategies = new Map<string, Strategy | undefined>()
+  let kept = 0
+  for (const row of rows) {
+    if (existsSync(join(INJECTIONS, `${row.injections}.json`))) continue
+    if (!strategies.has(row.strategy)) strategies.set(row.strategy, await loadStrategy(row.strategy).catch(() => undefined))
+    const strategy = strategies.get(row.strategy)
+    if (!strategy || !existsSync(join(ROOT, "subjects", `${row.subject}.json`))) continue
+    const injections = strategy.inject({ ...row, subject: loadSubject(row.subject) })
+    if (injectionsHash(injections) !== row.injections) continue
+    keepInjections(injections)
+    kept++
+  }
+  console.log(`差し込んだ文を ${kept} 組残した（ストラテジが変わって合わない組は残さない）`)
+  const todo = rows.filter(x => x.page && x.pageFile && !existsSync(join(IMAGES, x.pageFile.replace(/\.json$/, ".png"))))
+  if (todo.length === 0) return
+  const r = await startResident(ROOT, await ensureBinary(CACHE, rebuild), await ensureScreen(CACHE, rebuild))
+  try {
+    for (const [i, row] of todo.entries()) {
+      const why = await shootPage(r, row.page as string, row.pageFile as string).catch((e: Error) => e.message)
+      console.log(`[${i + 1}/${todo.length}] ${row.key}${why ? ` 撮れなかった: ${why}` : ""}`)
+    }
+  } finally {
+    await r.stop()
+  }
+}
+
+// 条件が違った回に、回し直しの印を付ける: read_image を呼んだ回（画面なしの常駐では絵が返らなかった）
+function staleReadImage() {
+  const rows = readRows()
+  let marked = 0
+  const out = rows.map(x => {
+    // 頼みの文（prompt）を残した回は画面つきの常駐で回した物
+    if (x.stale || x.status !== "done" || !x.usage?.toolCalls?.read_image || x.prompt) return x
+    marked++
+    return { ...x, stale: true as const }
+  })
+  writeFileSync(RUNS, out.map(x => `${JSON.stringify(x)}\n`).join(""))
+  console.log(`${marked} 回に回し直しの印を付けた（run で同じ plan を回すと、その組だけ回し直す）`)
 }
 
 // 記録の回を数え直す。残した read_page の答え（results/pages）を読み、無い古い回だけ試しの常駐から読む
@@ -396,7 +473,7 @@ export function report() {
 
 // 比べる表の中身。同じ組の記録が何行あっても最後の行で数え、途中で終わった回（使用量の上限など）は表に入れない
 export function reportText(all: readonly Row[]): string {
-  const latest = [...new Map(all.map(x => [x.key, x])).values()]
+  const latest = [...new Map(all.filter(x => !x.stale).map(x => [x.key, x])).values()]
   const rows = latest.filter(x => x.score && x.status === "done")
   const groups = new Map<string, Row[]>()
   for (const x of rows) {
@@ -504,6 +581,9 @@ if (import.meta.main) {
   const flags = new Set(process.argv.slice(2).filter(a => a.startsWith("--")))
   if (cmd === "run" && plan) await run(plan, flags.has("--fresh"), flags.has("--rebuild"))
   else if (cmd === "rescore") await rescore()
+  else if (cmd === "shoot") await shoot(flags.has("--rebuild"))
+  else if (cmd === "stale" && plan === "read-image") staleReadImage()
+  else if (cmd === "compare") await (await import("./viewer/server")).compare()
   else if (cmd === "sketch") {
     const want = process.argv[3] ?? ""
     const rows = readRows().filter(x => x.pageFile && (x.pageFile.startsWith(want) || x.key.startsWith(want)))

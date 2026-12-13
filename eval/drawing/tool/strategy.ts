@@ -2,7 +2,7 @@
 // ストラテジは、回す 1 回（セル）を受けて、どのポイントに何の文を差し込むかを返す。モデル・プログラム・お題・モードで選び分けてよい。
 // ポイントを足すときは POINTS に 1 つ足す（参加の文・matomezu run のラッパーなど）
 
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 // お題: 頼む文と、描いた図が満たすべき物（答えのキー）
@@ -49,6 +49,7 @@ export const productOnly = (injections: readonly Injection[]) => injections.ever
 export interface Injection {
   point: Point
   text: string
+  ja?: string // text の日本語の版（比べる画面で見る人のため。AI には渡さない）
   pageType?: string // page-type-* のとき（無ければ図面）
 }
 
@@ -63,6 +64,12 @@ export const DRAWING = "@matomezu/drawing:drawing"
 // 指針の文（eval/drawing/guides/<name>.en.md）
 export const guide = (root: string, name: string): string =>
   readFileSync(join(root, "guides", `${name}.en.md`), "utf8").trim()
+
+// 指針の文の日本語の版（eval/drawing/guides/<name>.ja.md。無ければ undefined）
+export const guideJa = (root: string, name: string): string | undefined => {
+  const file = join(root, "guides", `${name}.ja.md`)
+  return existsSync(file) ? readFileSync(file, "utf8").trim() : undefined
+}
 
 // 差し込みを、試しの常駐の差し替えのファイル（dev_guides.go の形）と、頼みの文の前後に分ける
 export function applyInjections(injections: readonly Injection[]): {

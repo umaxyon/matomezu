@@ -54,3 +54,12 @@ test("途中で終わった回は表に入れず、同じ組の記録は最後�
   expect(text).not.toContain("html:html（")
   expect(text).toContain("- 2026-12-13T00:00:00.000Z b: failed")
 })
+
+test("回し直しの印の付いた回は除き、同じ組のそれより前の回で数える", () => {
+  const text = reportText([
+    row("a", "done", { ...zero, typeOk: 1, chosen: "@matomezu/tree:tree" }),
+    { ...row("a", "done", { ...zero, typeOk: 0, chosen: "@matomezu/html:html" }), stale: true },
+  ])
+  expect(text).toContain("tree:tree（1）")
+  expect(text).not.toContain("html:html（")
+})
