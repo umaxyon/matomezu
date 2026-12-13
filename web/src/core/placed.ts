@@ -170,7 +170,7 @@ export const pageHolds = (catalog: CoreCatalog, page: ItemPage): boolean =>
   idsDistinctIn(page) && connectorEndsHold(catalog, page) && brokenConnectors(catalog, page).length === 0
 
 // ページの中の物（どの深さの形・つなぐもの・形の中身・ページのフィールドの中の物）の id が重ならないか（ページの id は数えない）
-export function idsDistinctIn(page: ItemPage): boolean {
+function idsDistinctIn(page: ItemPage): boolean {
   const { id: _page, ...content } = page
   const ids = idsIn(content)
   return new Set(ids).size === ids.length
