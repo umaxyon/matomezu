@@ -9,7 +9,8 @@
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
 //	GET  /api/plugins/{id}/files/{path...}  追加プラグイン id のフォルダの files/ の中のファイル（plugin_files.go。無効の物は配らない）   … 画面から
-//	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
+//	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
+//	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
@@ -24,10 +25,11 @@
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
-//	POST /api/screen-plugins/stage-path {"path"} 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip。WSL の常駐なら Windows の形も）を、インストールする前に読む（plugin_stage.go）。
-//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "moved", "stops", "broken"}}
+//	POST /api/screen-plugins/stage-source {"text"} か {"source"} インストール元（text は入力Formに打った物: このマシンの場所〈WSL の常駐なら Windows の形も〉・npm の名前・URL。
+//	                      source は plugin.Source）を、インストールする前に読む（plugin_stage.go）。
+//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "change", "origin", "installedOrigin", "sameOrigin", "unmet", "moved", "stops", "broken"}}
 //	                      か {"ok": false, "reason": "not-found" | "refused"}（断った理由はログに）  … 画面から
-//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-path と同じ答え（大きすぎれば reason "too-large"）  … 画面から
+//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-source と同じ答え（大きすぎれば reason "too-large"）  … 画面から
 //	POST /api/screen-plugins/install {"staged", "id"} 読んだ入れる元 staged を、名乗る id が id のときだけインストールする。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
@@ -147,6 +149,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // user は設定の持ち主（利用者は 1 人）
@@ -239,7 +242,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
 	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screen(o.ifUninstalled))
-	mux.Handle("POST /api/screen-plugins/stage-path", o.screen(o.stagePath))
+	mux.Handle("POST /api/screen-plugins/stage-source", o.screen(o.stageSource))
 	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
 	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
 	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
@@ -435,7 +438,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if settings == nil {
 		settings = json.RawMessage("null")
 	}
-	type plugin struct {
+	type screenPlugin struct {
 		ID          string `json:"id"`
 		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
 		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
@@ -444,11 +447,13 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		CSS         string `json:"css,omitempty"`
 		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
 		Disabled bool `json:"disabled,omitempty"`
+		// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
+		Origin *plugin.Origin `json:"origin,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
-	plugins := make([]plugin, len(files))
+	plugins := make([]screenPlugin, len(files))
 	for i, p := range files {
-		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled}
+		plugins[i] = screenPlugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled, Origin: p.Origin}
 		if p.UI != nil {
 			plugins[i].UI = fmt.Sprintf("api/plugins/%s/ui.js?v=%d", url.PathEscape(p.ID), v)
 		}
