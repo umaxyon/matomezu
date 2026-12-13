@@ -83,7 +83,7 @@ test("AI に見せるレコードには地雷のマスも種も無い", () => {
   expect(full).toHaveProperty("cells")
 })
 
-test("ヒントを頼むと盤の絵を 1 通送り、待っている 1 通への返事だけを受ける", () => {
+test("ヒントを頼むと盤の絵を 1 通送り、返事のマスを卓に残す（受けてよいかの守りは common のテスト）", () => {
   const asked = run(MINES_HINT_ASK, playing, { workroom: "sub5_work" })
   const waiting = asked?.next?.waiting
   expect(waiting).toBeDefined()
@@ -91,7 +91,6 @@ test("ヒントを頼むと盤の絵を 1 通送り、待っている 1 通へ�
   expect(asked?.payloads?.[0]?.text).toContain(" 0 .....")
   const game = asked?.next as MinesGame
   const hint = { x: 4, y: 4, action: "open", reason: "far from the mine" } as const
-  expect(run(MINES_HINT_RECEIVE, game, hint, ctxOf(fromAI("sub5_work", "old")))?.declined).toContain("no longer")
   expect(run(MINES_HINT_RECEIVE, game, hint, ctxOf(fromAI("sub6_work", waiting)))?.declined).toContain("was asked")
   const ok = run(MINES_HINT_RECEIVE, game, hint, ctxOf(fromAI("sub5_work", waiting)))
   expect(ok?.next?.hint).toEqual({ ...hint, workroom: "sub5_work" })

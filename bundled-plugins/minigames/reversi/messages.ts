@@ -7,7 +7,6 @@ export const REVERSI_MESSAGES = defineMessages({
   "start a game": { en: "Start a game", ja: "対局を始める" },
   "place a stone": { en: "Place a stone", ja: "石を置く" },
   "receive a move": { en: "Receive a move", ja: "手を受ける" },
-  "take an undelivered letter": { en: "Take an undelivered letter", ja: "届かなかった 1 通を受ける" },
   "resume the game": { en: "Resume the game", ja: "対局を続ける" },
   "end the game": { en: "End the game", ja: "対局をやめる" },
   "receive a game from a paired host": {

@@ -1,6 +1,7 @@
 // 地雷さがしの定義: 盤（レコードの種類 mines-game）と、始める・開ける・旗・ヒントを頼む・ヒントを受ける・届かなかった 1 通・やめるのアクション。
 // 開ける・旗は利用者も AI も同じアクションで打つ。ヒントは手を返させるだけで、打つかは利用者
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
+import { afterUndelivered, asking, HINT_STATE, hintLetter as letter, replyFrom } from "../common/hint"
 import { kit } from "../kit"
 import { type Board, boardText, flag, minesLeft, open } from "./game/rules"
 
@@ -30,9 +31,7 @@ const RECORD = z.strictObject({
   startedAt: z.string(),
   endedAt: z.string().optional(),
   hint: HINT.optional(),
-  waiting: z.string().min(1).optional(),
-  asked: z.string().min(1).optional(), // waiting の 1 通を送ったワークルーム（ほかのワークルームの返事は断る）
-  stopped: z.string().optional(), // ヒントを頼んだ 1 通が届かなかった理由
+  ...HINT_STATE,
 })
 export type MinesGame = z.infer<typeof RECORD>
 
@@ -151,13 +150,7 @@ function hintLetter(g: MinesGame, id: string, workroom: string): Payload {
     "",
     'Choose one closed square that is safe to open, or one that surely has a mine, and reply with send_message replyTo and args {x, y, action: "open" or "flag", reason} (reason: why, in a sentence or two, in the user\'s language). It is shown to the user, who decides whether to play it. A square that is not closed is refused; reply again.',
   ].join("\n")
-  return {
-    id,
-    to: { workroom },
-    text,
-    replyReceiver: { receiver: MINES_HINT_RECEIVE_ID, on: g.id },
-    undelivered: { receiver: MINES_UNDELIVERED_ID, on: g.id },
-  }
+  return letter(g.id, id, workroom, text, { receive: MINES_HINT_RECEIVE_ID, undelivered: MINES_UNDELIVERED_ID })
 }
 
 export const MINES_HINT_ASK = kit.defineAction({
@@ -173,7 +166,7 @@ export const MINES_HINT_ASK = kit.defineAction({
     if (now.status !== "playing") return NOT_PLAYING
     const id = ctx.newId()
     return {
-      next: { ...now, waiting: id, asked: args.workroom, hint: undefined, stopped: undefined },
+      next: { ...now, ...asking(id, args.workroom), hint: undefined },
       result: {},
       payloads: [hintLetter(now, id, args.workroom)],
     }
@@ -190,11 +183,8 @@ export const MINES_HINT_RECEIVE = kit.defineAction({
   args: z.strictObject({ ...CELL, action: z.enum(["open", "flag"]), reason: z.string().max(500) }),
   run: (now, args, ctx) => {
     if (now === "none") return NO_GAME
-    const r = ctx.received
-    if (now.status !== "playing" || !r || r.inReplyTo === undefined || r.inReplyTo !== now.waiting)
-      return { declined: "This letter is no longer waiting for a hint." }
-    if (r.from.kind !== "ai" || r.from.hostId !== undefined || r.from.workroom !== now.asked)
-      return { declined: "Only the AI that was asked replies." }
+    const from = replyFrom(now, ctx.received)
+    if ("declined" in from) return from
     if (args.x >= now.w || args.y >= now.h) return { declined: "That square is outside the board." }
     const c = now.cells[args.y * now.w + args.x]
     if (c !== "." && c !== "F") return { declined: "That square is open already. Choose a closed square." }
@@ -202,7 +192,7 @@ export const MINES_HINT_RECEIVE = kit.defineAction({
       next: {
         ...now,
         waiting: undefined,
-        hint: { x: args.x, y: args.y, action: args.action, reason: args.reason, workroom: r.from.workroom },
+        hint: { x: args.x, y: args.y, action: args.action, reason: args.reason, workroom: from.workroom },
       },
       result: {},
     }
@@ -218,8 +208,7 @@ export const MINES_UNDELIVERED = kit.defineAction({
   args: UNDELIVERED_ARGS,
   run: (now, args) => {
     if (now === "none") return NO_GAME
-    if (args.envelope !== now.waiting) return { next: now, result: {} }
-    return { next: { ...now, waiting: undefined, stopped: args.detail ?? args.reason }, result: {} }
+    return { next: afterUndelivered(now, args), result: {} }
   },
 })
 

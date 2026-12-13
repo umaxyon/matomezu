@@ -3,7 +3,7 @@
 // 勝ったら、台札から札が 1 枚ずつ跳ねて跡を残しながら外へ出て、鳥がたくさん飛び回る（クリックで終える）。ゲームパックの画面が KlondikeAreaView を描く
 import { ActionButton, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { clock, useTick } from "../common/ui"
+import { clock, useTick } from "../common/clock"
 import { kit } from "../kit"
 import {
   KLONDIKE_DRAW,
@@ -17,7 +17,7 @@ import {
 import { autoTarget, type Card, isRed, type Pile, rankOf, suitOf, type Table } from "./game/rules"
 import styles from "./ui.module.css"
 
-const PLUGIN = "@umaxyon/minigames"
+const PLUGIN = kit.id
 const SUIT_FILES = ["spade-fukurou", "heart-inko", "club-suzume", "diamond-buncho"]
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const suitFile = (c: Card) => `cards/${SUIT_FILES[suitOf(c)]}.svg`

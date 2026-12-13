@@ -1,6 +1,7 @@
 // クロンダイクの定義: 卓（レコードの種類 klondike-game）と、始める・めくる・動かす・元に戻す・ヒントを頼む・ヒントを受ける・届かなかった 1 通・やめるのアクション。
 // めくる・動かすは利用者も AI も同じアクションで打つ。ヒントは手を返させるだけで、打つかは利用者。ヒントと元に戻すは点数を引く
 import { type Payload, UNDELIVERED_ARGS, z } from "matomezu"
+import { afterUndelivered, asking, HINT_STATE, hintLetter as letter, replyFrom } from "../common/hint"
 import { kit } from "../kit"
 import { deal, drawStock, move, PILE, POINTS, type Table, tableText, won } from "./game/rules"
 
@@ -30,9 +31,7 @@ const RECORD = z.strictObject({
   startedAt: z.string(),
   endedAt: z.string().optional(),
   hint: HINT.optional(),
-  waiting: z.string().min(1).optional(),
-  asked: z.string().min(1).optional(), // waiting の 1 通を送ったワークルーム（ほかのワークルームの返事は断る）
-  stopped: z.string().optional(), // ヒントを頼んだ 1 通が届かなかった理由
+  ...HINT_STATE,
 })
 export type KlondikeGame = z.infer<typeof RECORD>
 
@@ -180,13 +179,7 @@ function hintLetter(g: KlondikeGame, id: string, workroom: string): Payload {
     "",
     'Choose the best next move and reply with send_message replyTo and args {from, to, count, reason}: from waste, f0-f3 or t0-t6, to f0-f3 or t0-t6, count the face-up cards from the top of a column (1 without it); or {from: "stock", reason} to draw. reason: why, in a sentence or two, in the user\'s language. It is shown to the user, who decides whether to play it. A move that cannot be played is refused; reply again.',
   ].join("\n")
-  return {
-    id,
-    to: { workroom },
-    text,
-    replyReceiver: { receiver: KLONDIKE_HINT_RECEIVE_ID, on: g.id },
-    undelivered: { receiver: KLONDIKE_UNDELIVERED_ID, on: g.id },
-  }
+  return letter(g.id, id, workroom, text, { receive: KLONDIKE_HINT_RECEIVE_ID, undelivered: KLONDIKE_UNDELIVERED_ID })
 }
 
 export const KLONDIKE_HINT_ASK = kit.defineAction({
@@ -205,10 +198,8 @@ export const KLONDIKE_HINT_ASK = kit.defineAction({
       next: {
         ...now,
         score: Math.max(0, now.score + POINTS.hint),
-        waiting: id,
-        asked: args.workroom,
+        ...asking(id, args.workroom),
         hint: undefined,
-        stopped: undefined,
       },
       result: {},
       payloads: [hintLetter(now, id, args.workroom)],
@@ -226,11 +217,8 @@ export const KLONDIKE_HINT_RECEIVE = kit.defineAction({
   args: z.strictObject({ ...MOVE, reason: z.string().max(500) }),
   run: (now, args, ctx) => {
     if (now === "none") return NO_GAME
-    const r = ctx.received
-    if (now.status !== "playing" || !r || r.inReplyTo === undefined || r.inReplyTo !== now.waiting)
-      return { declined: "This letter is no longer waiting for a hint." }
-    if (r.from.kind !== "ai" || r.from.hostId !== undefined || r.from.workroom !== now.asked)
-      return { declined: "Only the AI that was asked replies." }
+    const from = replyFrom(now, ctx.received)
+    if ("declined" in from) return from
     const tried =
       args.from === "stock"
         ? drawStock(now.table, now.draw)
@@ -240,7 +228,7 @@ export const KLONDIKE_HINT_RECEIVE = kit.defineAction({
     if (typeof tried === "string") return { declined: `${tried} Choose a move that can be played.` }
     const { reason, ...played } = args
     return {
-      next: { ...now, waiting: undefined, hint: { ...played, reason, workroom: r.from.workroom } },
+      next: { ...now, waiting: undefined, hint: { ...played, reason, workroom: from.workroom } },
       result: {},
     }
   },
@@ -255,8 +243,7 @@ export const KLONDIKE_UNDELIVERED = kit.defineAction({
   args: UNDELIVERED_ARGS,
   run: (now, args) => {
     if (now === "none") return NO_GAME
-    if (args.envelope !== now.waiting) return { next: now, result: {} }
-    return { next: { ...now, waiting: undefined, stopped: args.detail ?? args.reason }, result: {} }
+    return { next: afterUndelivered(now, args), result: {} }
   },
 })
 
