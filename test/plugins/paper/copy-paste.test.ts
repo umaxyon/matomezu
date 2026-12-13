@@ -302,11 +302,11 @@ test("定義の版が今と違う窓で写した物は、トーストで断り�
   const carried = transfer()
   from.clipboardEvent("copy", carried, HOST)
   const wrapped = JSON.parse(carried.data.get("application/x-matomezu") ?? "{}")
-  expect(Object.keys(wrapped.versions).length).toBeGreaterThan(0)
+  expect(Object.keys(wrapped.defVersions).length).toBeGreaterThan(0)
   const older = Object.fromEntries(
-    Object.entries(wrapped.versions as Record<string, number>).map(([id, v]) => [id, v + 1]),
+    Object.entries(wrapped.defVersions as Record<string, number>).map(([id, v]) => [id, v + 1]),
   )
-  carried.data.set("application/x-matomezu", JSON.stringify({ ...wrapped, versions: older }))
+  carried.data.set("application/x-matomezu", JSON.stringify({ ...wrapped, defVersions: older }))
 
   const to = readyClip()
   to.actions.pressKey("Mod+V", ["stage"])

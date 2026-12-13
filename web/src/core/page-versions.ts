@@ -1,4 +1,4 @@
-// ページの定義の版（データの versions）: ページのタイプと中のアイテムの定義ごとの、そのデータを書いた定義の版。版 1 は書かない（無ければ版 1）。
+// ページの定義の版（データの defVersions）: ページのタイプと中のアイテムの定義ごとの、そのデータを書いた定義の版。版 1 は書かない（無ければ版 1）。
 // 読むときに古い版の物を migrate で今の版の形にし（版の移し替え）、定義より新しい版の物は読めない物にする。版を記すのは今の定義が書いたデータだけ（stampVersions）
 import type { CoreCatalog } from "./core-catalog"
 import { migrated, type Versioned } from "./def/migrate"
@@ -48,7 +48,7 @@ function defsIn(catalog: CoreCatalog, raw: Raw): (Versioned & { version: number 
 
 // ページ raw の、定義 id の物を書いた版（無ければ版 1）
 const versionIn = (raw: Raw, id: string): number => {
-  const v = isRecord(raw.versions) ? raw.versions[id] : undefined
+  const v = isRecord(raw.defVersions) ? raw.defVersions[id] : undefined
   return typeof v === "number" ? v : 1
 }
 
@@ -61,10 +61,10 @@ function versionsOf(catalog: CoreCatalog, page: Raw): PageVersions | undefined {
 // 今の定義が書いたページ page に、今の版を記した物（記す物が変わらなければ同じ物）
 export function stampVersions<P extends Raw>(catalog: CoreCatalog, page: P): P {
   const versions = versionsOf(catalog, page)
-  const now = isRecord(page.versions) ? page.versions : undefined
+  const now = isRecord(page.defVersions) ? page.defVersions : undefined
   if (sameVersions(now, versions)) return page
-  const { versions: _, ...rest } = page
-  return (versions === undefined ? rest : { ...rest, versions }) as unknown as P
+  const { defVersions: _, ...rest } = page
+  return (versions === undefined ? rest : { ...rest, defVersions: versions }) as unknown as P
 }
 
 const sameVersions = (a: Raw | undefined, b: PageVersions | undefined): boolean => {

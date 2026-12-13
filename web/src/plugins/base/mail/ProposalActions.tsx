@@ -27,7 +27,7 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
     ...(props.page ? { page: props.page } : {}),
     changes: props.changes,
     snapshot: props.snapshot,
-    ...(props.versions ? { versions: props.versions } : {}),
+    ...(props.defVersions ? { defVersions: props.defVersions } : {}),
   }
   // 反映を行えなければ（ブックのロック中など）、反映を押せなくする
   const applicable = useAllowedOn(PROPOSAL_APPLY.id, applyArgs, { book: props.book }).ok
@@ -44,7 +44,7 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
       </p>
     )
   // 送ったあとにプラグインの定義の版が変わった提案は使えない（郵便は書き換えず、消すまで残る）
-  if (outdated(catalog, props.versions))
+  if (outdated(catalog, props.defVersions))
     return <p className={own.meta}>{t("The plugins were updated, so this proposal cannot be used")}</p>
   // 反映と「反映した」は、待たずに続けて行う（同じアクションバルクなので、常駐は両方を 1 回で書くか、両方を断る。反映への常駐の答えは「反映した」の performConfirmed で待つ）。
   // ここはまだ反映も失敗もしていない郵便のときだけ描くので、反映が画面で通れば「反映した」も画面で通る

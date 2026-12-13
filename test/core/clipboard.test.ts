@@ -27,7 +27,7 @@ const carried = (text?: string) => {
 const on = (t: ReturnType<typeof carried>, host = "h", owner = "@a/p", versions: Record<string, number> = {}) =>
   clipboardOn({ transfer: t, host }, owner, "copy", {
     toWindow: () => {},
-    versions,
+    defVersions: versions,
     passFiles: () => false,
     passClip: () => false,
   })
@@ -63,11 +63,11 @@ test("イベントの外では matomezuクリップ置き場に置くだけで�
   const kept: WindowClip[] = []
   clipboardOn(OUTSIDE_EVENT, "@a/p", "copy", {
     toWindow: c => void kept.push(c),
-    versions: { "@a/p:box": 2 },
+    defVersions: { "@a/p:box": 2 },
     passFiles: () => false,
     passClip: () => false,
   }).write("clip", 1, "箱")
-  expect(kept).toEqual([{ kind: "@a/p:clip", data: 1, versions: { "@a/p:box": 2 } }])
+  expect(kept).toEqual([{ kind: "@a/p:clip", data: 1, defVersions: { "@a/p:box": 2 } }])
 })
 
 test("文字は、イベントの中なら text/plain をそのまま読み、イベントの外と NO_CLIPBOARD では NO_CLIP_EVENT", () => {
@@ -77,7 +77,7 @@ test("文字は、イベントの中なら text/plain をそのまま読み、�
   expect(on(carried()).readText()).toBe("")
   const outside = clipboardOn(OUTSIDE_EVENT, "@a/p", "paste", {
     toWindow: () => {},
-    versions: {},
+    defVersions: {},
     passFiles: () => false,
     passClip: () => false,
   })
@@ -97,7 +97,7 @@ test("写した時と今で、両方の機能台帳に在る定義の版が違�
 })
 
 test("matomezuクリップ置き場の物も、置いた時と今で定義の版が違えば OTHER_VERSION", () => {
-  const clip: WindowClip = { kind: "@a/p:clip", data: 1, versions: { "@a/p:box": 1 } }
+  const clip: WindowClip = { kind: "@a/p:clip", data: 1, defVersions: { "@a/p:box": 1 } }
   expect(windowClipOf(clip, "@a/p", "clip", { "@a/p:box": 1 })).toBe(1)
   expect(windowClipOf(clip, "@a/p", "clip", { "@a/p:box": 2 })).toBe(OTHER_VERSION)
   expect(windowClipOf(clip, "@a/p", "other", { "@a/p:box": 1 })).toBe(NO_CLIP_DATA)

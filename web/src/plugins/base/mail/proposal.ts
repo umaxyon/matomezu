@@ -170,7 +170,7 @@ export const PROPOSAL_SEND = kit.defineAction({
     for (const t of touched) snapshot[t.within] = { ...snapshot[t.within], [t.id]: before.get(t.within)?.get(t.id) }
     // 変えるページ（変える前と後）の物の定義の、今の版
     const within = new Set(touched.map(t => t.within))
-    const versions = versionsUsed(
+    const defVersions = versionsUsed(
       ctx.catalog,
       [...pagesOf(book), ...pagesOf(carried.after)].filter(p => within.has(p.id)),
     )
@@ -192,7 +192,7 @@ export const PROPOSAL_SEND = kit.defineAction({
         ...(args.page ? { page: args.page } : {}),
         changes: args.changes,
         snapshot,
-        ...(Object.keys(versions).length > 0 ? { versions } : {}),
+        ...(Object.keys(defVersions).length > 0 ? { defVersions } : {}),
       } satisfies ProposalProps,
     })
     if ("declined" in added) return added
@@ -213,7 +213,7 @@ const ApplyArgs = z.strictObject({
   page: idRef(z.string().min(1)).optional(),
   changes: ChangesSchema,
   snapshot: SnapshotSchema,
-  versions: ProposalSchema.shape.versions,
+  defVersions: ProposalSchema.shape.defVersions,
 })
 
 export const PROPOSAL_APPLY = kit.defineAction({
@@ -231,7 +231,7 @@ export const PROPOSAL_APPLY = kit.defineAction({
     args.page ? { page: args.page, ids: Object.keys(args.snapshot[args.page] ?? {}) } : {},
   args: ApplyArgs,
   run: (book, args, ctx) => {
-    if (outdated(ctx.catalog, args.versions))
+    if (outdated(ctx.catalog, args.defVersions))
       return {
         declined: "the plugins were updated after it was sent, so this proposal cannot be used",
         kind: PROPOSAL_OUTDATED,

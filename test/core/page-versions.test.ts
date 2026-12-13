@@ -50,7 +50,7 @@ describe("版を合わせて読む", () => {
     const read = readablePage(catalog, saved, false)
     expect(read).toBeDefined()
     expect(versionsDiffer(catalog, saved)).toBe(true)
-    expect((read as unknown as { versions: unknown }).versions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
+    expect((read as unknown as { defVersions: unknown }).defVersions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
     expect((seen[0] as { props: object }[])[0]!.props).not.toHaveProperty("legacy")
     expect(saved.items?.[0]).toHaveProperty("props.legacy", 1) // 残したデータには手を付けない
   })
@@ -68,9 +68,9 @@ describe("版を合わせて読む", () => {
 
   test("定義より新しい版の物は W041、移し替えても形に合わない物は W028 で、読めない", () => {
     const { catalog } = catalogV2()
-    const newer = { ...drawingPage("p1"), versions: { [DRAWING]: 3 } }
+    const newer = { ...drawingPage("p1"), defVersions: { [DRAWING]: 3 } }
     expect(unreadableCodeOf(catalog, newer, false)).toBe("W041")
-    expect(unreadableCodeOf(CORE_CATALOG, { ...drawingPage("p2"), versions: { [DRAWING]: 2 } }, false)).toBe("W041")
+    expect(unreadableCodeOf(CORE_CATALOG, { ...drawingPage("p2"), defVersions: { [DRAWING]: 2 } }, false)).toBe("W041")
     const misfit = drawingPage("p3", { items: [{ ...oldBox(), props: { legacy: 1, nope: 2 } }] } as never)
     expect(unreadableCodeOf(catalog, misfit, false)).toBe("W028")
   })
@@ -81,7 +81,7 @@ describe("版を合わせて読む", () => {
       testBook("b1", "B", [drawingPage("p1", { items: [{ ...boxData("a", 0, 0, "A"), item: BOX }] } as never)]),
     ])
     expect(read.warnings).toEqual([])
-    expect(read.books[0]!.lineup[0]).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+    expect(read.books[0]!.lineup[0]).toHaveProperty("defVersions", { [BOX]: 2, [DRAWING]: 2 })
   })
 
   // スライドのページのタイプの版 2（版 1 → 2 で、題を「移した」にする）
@@ -104,15 +104,15 @@ describe("版を合わせて読む", () => {
     const read = checkBooks(slideV2(), [slideBook()])
     expect(read.warnings).toEqual([])
     const binder = read.books[0]!.lineup[0] as unknown as {
-      background?: { title: string; versions?: unknown }
+      background?: { title: string; defVersions?: unknown }
       lineup: { title: string }[]
     }
-    expect(binder.background).toMatchObject({ title: "移した", versions: { [SLIDE]: 2 } })
+    expect(binder.background).toMatchObject({ title: "移した", defVersions: { [SLIDE]: 2 } })
     expect(binder.lineup[0]!.title).toBe("移した")
   })
 
   test("バインダ背景のページが定義より新しい版なら、ブックは新しい版の訳（W041）で読めない", () => {
-    const read = checkBooks(slideV2(), [slideBook({ versions: { [SLIDE]: 3 } })])
+    const read = checkBooks(slideV2(), [slideBook({ defVersions: { [SLIDE]: 3 } })])
     expect(read.warnings.map(w => w.code)).toEqual(["W041"])
   })
 })
@@ -132,7 +132,7 @@ describe("版を記す", () => {
     )
     expect(done.ok).toBe(true)
     const page = done.ok ? done.changes?.pages.p1 : undefined
-    expect(page).toHaveProperty("versions", { [BOX]: 2, [DRAWING]: 2 })
+    expect(page).toHaveProperty("defVersions", { [BOX]: 2, [DRAWING]: 2 })
     const plain = performIn(
       {
         ...readLibrary(CORE_CATALOG, rows.pages, rows.folders).library,
@@ -146,7 +146,7 @@ describe("版を記す", () => {
       { page: "p1" },
       actionCtx(),
     )
-    expect(plain.ok ? plain.changes?.pages.p1 : undefined).not.toHaveProperty("versions")
+    expect(plain.ok ? plain.changes?.pages.p1 : undefined).not.toHaveProperty("defVersions")
   })
 })
 
@@ -164,8 +164,8 @@ describe("書庫を整えるときに移し替える", () => {
       newId: sequence("f"),
     })
     if (done === BROKEN) throw new Error("broken")
-    const p1 = done.writes.pages.p1 as { versions?: unknown; items: { props: object }[] }
-    expect(p1.versions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
+    const p1 = done.writes.pages.p1 as { defVersions?: unknown; items: { props: object }[] }
+    expect(p1.defVersions).toEqual({ [BOX]: 2, [DRAWING]: 2 })
     expect(p1.items[0]!.props).not.toHaveProperty("legacy")
     expect(done.migrated).toEqual([
       { plugin: "@matomezu/drawing", pages: 1 },

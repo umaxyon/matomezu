@@ -56,7 +56,7 @@ export const NO_CLIPBOARD: Clipboard = {
 export interface WindowClip {
   kind: string
   data: unknown
-  versions: ClipVersions // 置いた時の定義の版
+  defVersions: ClipVersions // 置いた時の定義の版
 }
 
 // 写した時の、機能台帳の定義の版（アイテム・ページのタイプの id → 版）
@@ -89,7 +89,7 @@ export function clipboardOn(
   use: ClipboardUse,
   give: {
     toWindow: (clip: WindowClip) => void
-    versions: ClipVersions // 今の機能台帳の定義の版
+    defVersions: ClipVersions // 今の機能台帳の定義の版
     passFiles: (files: readonly File[]) => boolean
     passClip: (data: unknown) => boolean
   },
@@ -99,11 +99,11 @@ export function clipboardOn(
   return {
     write: (kind, data, text) => {
       if (use === "paste") return
-      give.toWindow({ kind: own(kind), data, versions: give.versions })
+      give.toWindow({ kind: own(kind), data, defVersions: give.defVersions })
       if (event === OUTSIDE_EVENT) return
       event.transfer.setData(
         CLIP_FORMAT,
-        JSON.stringify({ host: event.host, kind: own(kind), data, versions: give.versions }),
+        JSON.stringify({ host: event.host, kind: own(kind), data, defVersions: give.defVersions }),
       )
       if (text !== "") event.transfer.setData(TEXT_FORMAT, text)
     },
@@ -121,11 +121,11 @@ export function clipboardOn(
         return NO_CLIP_DATA
       if (wrapped.kind !== own(kind)) return NO_CLIP_DATA
       if (wrapped.host !== event.host) return OTHER_HOST
-      if ("versions" in wrapped && versionsDiffer(wrapped.versions, give.versions)) return OTHER_VERSION
+      if ("defVersions" in wrapped && versionsDiffer(wrapped.defVersions, give.defVersions)) return OTHER_VERSION
       return "data" in wrapped ? wrapped.data : NO_CLIP_DATA
     },
     readText: () => (event === OUTSIDE_EVENT ? NO_CLIP_EVENT : event.transfer.getData(TEXT_FORMAT)),
-    keep: (kind, data) => give.toWindow({ kind: own(kind), data, versions: give.versions }),
+    keep: (kind, data) => give.toWindow({ kind: own(kind), data, defVersions: give.defVersions }),
     passFiles: () => files.length > 0 && give.passFiles(files),
     passClip: data => give.passClip(data),
   }
@@ -139,7 +139,7 @@ export const windowClipOf = (
   now: ClipVersions,
 ): unknown => {
   if (clip === NO_WINDOW_CLIP || clip.kind !== `${owner}:${kind}`) return NO_CLIP_DATA
-  return versionsDiffer(clip.versions, now) ? OTHER_VERSION : clip.data
+  return versionsDiffer(clip.defVersions, now) ? OTHER_VERSION : clip.data
 }
 
 // 機能台帳 catalog の、アイテムとページのタイプの定義の版（写しに包む）
