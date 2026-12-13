@@ -736,6 +736,7 @@ test("matomezu/ui が出す名前", () => {
     "RichString",
     "RichText",
     "RowChoices",
+    "RunDialog",
     "SCREEN_FOOTER",
     "SEARCH_CURRENT_HIGHLIGHT",
     "SEARCH_HIGHLIGHT",

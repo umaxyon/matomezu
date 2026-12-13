@@ -202,7 +202,9 @@ export function unpinPage<P extends ItemPage>(catalog: CoreCatalog, page: P, end
   const unpinned = new Map<string, PlacedConnector>()
   for (const [def, list] of byConnector(catalog, page)) {
     if (!def.unpin) continue
-    for (const c of def.unpin(list as ConnectorData[], ends)) unpinned.set(c.id, c as PlacedConnector)
+    const before = new Set<unknown>(list)
+    for (const c of def.unpin(list as ConnectorData[], ends))
+      if (!before.has(c)) unpinned.set(c.id, c as PlacedConnector)
   }
   if (unpinned.size === 0) return page
   return { ...page, items: pageItemsOf(page).map(i => unpinned.get(i.id) ?? i) }
