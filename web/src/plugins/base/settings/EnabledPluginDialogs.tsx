@@ -115,8 +115,8 @@ const replaceLines = (i: Installing, installed: string, t: Say): string[] => {
         : t("It replaces the installed {version} and stays enabled", { version: installed }),
     ]
   const elsewhere =
-    i.installedOrigin && !i.sameOrigin
-      ? checkable(i.origin) && checkable(i.installedOrigin)
+    i.installed !== undefined && !i.sameOrigin
+      ? i.installedOrigin && checkable(i.origin) && checkable(i.installedOrigin)
         ? [
             t("⚠ It comes from another place than the installed one"),
             t("Installed: {origin}", { origin: originText(i.installedOrigin, t) }),
