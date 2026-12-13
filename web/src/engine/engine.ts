@@ -12,7 +12,7 @@ import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
-import { checkRecords, matchRecordVersions, restoreRecords } from "../core/records"
+import { checkRecords, matchPageCopies, matchRecordVersions, restoreRecords } from "../core/records"
 import {
   aiSettings,
   avatarOf,
@@ -350,6 +350,16 @@ const UI_EXPORTS = uiExports()
 // 使わない物の warning の 1 行ずつ（W042・W025）と、移し替えた数（種類のプラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
 ;(globalThis as { matomezuMatchRecordVersions?: (rows: string) => string }).matomezuMatchRecordVersions = rows => {
   const done = matchRecordVersions(assembled.catalog.core, JSON.parse(rows))
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+}
+
+// ページの写しを持つ種類 subject（kinds の pageCopies）のレコード records（JSON。id → レコード）の写しを、今の定義の版に合わせた物: 書き直す物 migrated と、
+// 移し替えられない写しを持つレコードの warning の 1 行ずつ（W043）と、移し替えた写しの数（プラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
+;(globalThis as { matomezuMatchPageCopies?: (subject: string, records: string) => string }).matomezuMatchPageCopies = (
+  subject,
+  records,
+) => {
+  const done = matchPageCopies(assembled.catalog.core, subject, JSON.parse(records))
   return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
 }
 

@@ -187,6 +187,7 @@ type Hub struct {
 	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
 	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
 	versionLines           []string                  // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
+	copyLines              []string                  // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
 	hiddenRecords          map[recordKey]bool        // 今の定義と違う版で書いて使わないレコード（読む口に出ない。同じ id へ書くアクションは断る。records.go の matchRecordVersions）
 	windowWarned           map[string][]string       // 窓ごとの、その窓が見つけた定義の warning（置けなかったウィジェット）のあるプラグイン（plugin_problems.go）
 	pluginsVersion         int64                     // 追加プラグインが変わるたびに進む

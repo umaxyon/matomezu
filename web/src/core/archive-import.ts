@@ -14,7 +14,7 @@ import { boundRecordChanges, boundRemovals, importRetitles, withoutMissing } fro
 import { splitId } from "./names"
 import { type Condition, keyValuesOf } from "./record-keys"
 import { overlaid, type RecordSource } from "./record-source"
-import { matchRecordVersions, REMOVED, type RecordChange } from "./records"
+import { matchPageCopies, matchRecordVersions, REMOVED, type RecordChange } from "./records"
 import { sameData } from "./same"
 import { unreadableOwners } from "./unreadable-owners"
 
@@ -97,19 +97,19 @@ export function previewTouching(
 
 // 下見と、入れ替えるときの今の元のレコードのアーカイブの範囲（インポートの書き込みが組み直さずに使う）
 // アーカイブ staged の、今の対象の定義と違う版で書いたレコードを今の版に移し替えた物（移し替えて形に合った物だけ。
-// 定義より新しい版の物と、移し替えても合わない物は元のまま残り、下見が今の定義に合わない物にする）
+// 定義より新しい版の物と、移し替えても合わない物は元のまま残り、下見が今の定義に合わない物にする。そのあとページの写しも移し替える）
 function withRecordsMatched(catalog: CoreCatalog, staged: StagedArchive): StagedArchive {
   const versionOf = (subject: string) => catalog.subjects.get(subject)?.version ?? 1
   const other = staged.records.filter(
     r => catalog.subjects.has(r.subject) && (r.defVersion ?? 1) !== versionOf(r.subject),
   )
-  if (other.length === 0) return staged
+  if (other.length === 0) return withPageCopiesMatched(catalog, staged)
   const done = matchRecordVersions(
     catalog,
     other.map(r => ({ subject: r.subject, id: r.id, record: r.body, defVersion: r.defVersion ?? 1 })),
   )
   const moved = new Map(done.migrated.map(m => [keyOf(m), m.record]))
-  return {
+  return withPageCopiesMatched(catalog, {
     ...staged,
     records: staged.records.map(r => {
       if (!moved.has(keyOf(r))) return r
@@ -120,6 +120,21 @@ function withRecordsMatched(catalog: CoreCatalog, staged: StagedArchive): Staged
         ...(versionOf(r.subject) > 1 ? { defVersion: versionOf(r.subject) } : {}),
       }
     }),
+  })
+}
+
+// アーカイブ staged の、ページの写しを持つ種類（対象の定義の pageCopies）のレコードの写しを、今の定義の版に移し替えた物（移し替えられない写しは元のまま）
+function withPageCopiesMatched(catalog: CoreCatalog, staged: StagedArchive): StagedArchive {
+  const moved = new Map<string, unknown>()
+  for (const def of catalog.subjects.values()) {
+    if (!def.pageCopies) continue
+    const records = Object.fromEntries(staged.records.filter(r => r.subject === def.id).map(r => [r.id, r.body]))
+    for (const m of matchPageCopies(catalog, def.id, records).migrated) moved.set(keyOf(m), m.record)
+  }
+  if (moved.size === 0) return staged
+  return {
+    ...staged,
+    records: staged.records.map(r => (moved.has(keyOf(r)) ? { ...r, body: moved.get(keyOf(r)) } : r)),
   }
 }
 

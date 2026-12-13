@@ -1,8 +1,9 @@
 // アンサー控えの対象の定義（レコードの形）: サブミットすると、同じ書き込みでアンサーシートとクエスチョンが消え、同じ id でできる。問うたワークルームへ送った答えと、
-// クエスチョンの各ページの写しを残し、作ったあとは変えない。サブミットしたクエスチョンを画面が見せるのは、この写しから（クエスチョンはもう無い）。
+// クエスチョンの各ページの写しを残し、作ったあとはアクションで変えない（写しは、中の物の定義の版が上がると土台が移し替えて書き直す。pageCopies）。サブミットしたクエスチョンを画面が見せるのは、この写しから（クエスチョンはもう無い）。
 // アンサーシートは途中の答えを持つので AI に見せず、サブミットした答えはこちらで見せる（出直した AI が読み直す）
 import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { fail } from "../../../core/errors"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
@@ -38,6 +39,28 @@ const AnswerReceiptSchema = z.strictObject({
 })
 export type AnswerReceipt = z.output<typeof AnswerReceiptSchema>
 
+// 写し before を copies に移し替えた控えの答え answers: 移し替えたページの答えを、そのページのタイプの答えの migrate で、写しの元の版から今の版へ順に当てた物
+function answersMoved(
+  catalog: CoreCatalog,
+  before: readonly Readonly<Record<string, unknown>>[],
+  copies: readonly unknown[],
+  answers: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out = { ...answers }
+  before.forEach((page, i) => {
+    if (copies[i] === page || typeof page.id !== "string" || !(page.id in out)) return
+    const type = typeof page.type === "string" ? catalog.pageTypes.get(page.type) : undefined
+    const steps = type?.answer?.migrate
+    if (!type || !steps) return
+    const written = (page.defVersions as Readonly<Record<string, number>> | undefined)?.[type.id] ?? 1
+    for (let v = written; v < (type.version ?? 1); v++) {
+      const step = steps[v]
+      if (step) out[page.id] = step(out[page.id])
+    }
+  })
+  return out
+}
+
 // 控え receipt が写したクエスチョンのページ（画面がタイプのビューで描く形）
 const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
 
@@ -65,8 +88,17 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   id: "answer-receipt",
   title: "Answer receipt",
   aiDescription:
-    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then, and images: the ids of the images the user added to the answer, to see with read_image), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
+    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then, and images: the ids of the images the user added to the answer, to see with read_image), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). No action changes it (only the copied pages are moved to the current versions of the plugins). Read it to see answers again, such as when you did not keep the message they came in.",
   record: AnswerReceiptSchema,
+  // 写しを移し替えたページの答えも、そのページのタイプの答えの migrate で今の版の形にする（sent は送った時の物なので直さない）
+  pageCopies: {
+    of: r => r.pages,
+    with: ({ pages, answers, ...rest }, copies, catalog) => ({
+      pages: copies as AnswerReceipt["pages"],
+      answers: answersMoved(catalog, pages, copies, answers),
+      ...rest,
+    }),
+  },
   // 問うたワークルーム
   refers: r => [{ subject: WORKROOM.id, id: r.workroom }],
   keys: {

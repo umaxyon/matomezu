@@ -100,6 +100,13 @@ export interface SubjectDef<
   record: R // レコード 1 件の形。id（文字）を持つ
   version?: number // 定義の版（record の形が変わったら上げる。書かなければ 1）
   migrate?: Migrations // 古い版のレコードを今の版にする関数（core/def/migrate.ts）
+  // このレコードが持つページの写し（アンサー控えの問いのページなど）の取り出し方 of と、移し替えた写しを入れ直した物 with（写しの並びと同じ順・同じ数。
+  // 移し替えなかった写しは of が返した物のまま。写しに合わせてほかのフィールドも直すときは catalog の定義を引く）。
+  // 書いた種類は、ページと同じに写しの中の物の定義の版を土台が移し替えて書き直す（core/records.ts の matchPageCopies）
+  pageCopies?: {
+    of(record: z.output<R>): readonly unknown[]
+    with(record: z.output<R>, pages: readonly unknown[], catalog: CoreCatalog): z.output<R>
+  }
   // このレコードが指す、ほかのレコード（種類の id と id。レコードの中を読むのはこの定義だけ）。認可ステップが、行った後の実際のレコードの参照で守るのに使う（指す先は core が読むので、アクションの reads に書かなくてよい）。先頭は、そのレコードが属するレコード（チケット履歴ならチケット）。横断検索の当たりは、それも探せる種類のときだけ添える
   refers?(record: z.output<R>): readonly { subject: string; id: string }[]
   role?: SubjectRole // 常駐が種類で引く役（参加者・ワークルーム）

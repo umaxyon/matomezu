@@ -845,3 +845,45 @@ func TestARecordOfAnOlderDefinitionVersionIsMigratedWhenThePluginIsUpdated(t *te
 		t.Fatalf("told = %+v, left = %+v", told, left)
 	}
 }
+
+// アイテムの定義の版が上がると、アンサー控え（ページの写しを持つ種類）の中の写しも、種類を伝えたときに今の版へ移し替えて書き直す。
+// もう一度種類を伝えても書き直さない
+func TestThePageCopiesOfAnAnswerReceiptAreMigratedWhenAnItemDefinitionIsUpdated(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	const receipt = "@matomezu/base:answer-receipt"
+	body := `{"id":"r1","book":"b1","title":"Q","workroom":"w1","answers":{},"sent":[],"openedAt":"t","submittedAt":"t","pages":[` +
+		`{"kind":"page","id":"q1","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape",` +
+		`"items":[{"id":"d1","item":"ex2:diamond","x":0,"y":0,"props":{"caption":"a"}}]}]}`
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: receipt, ID: "r1", Body: json.RawMessage(body),
+		Keys: map[string]any{"book": "b1", "workroom": "w1", "submittedAt": "t"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Lock()
+	if err := hub.loadRecords(); err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Unlock()
+	moved := copyDir(t, "../../test/added-plugins/ex2", func(name, text string) string {
+		return strings.Replace(text, "  version: 1,\n  title: \"decision\",",
+			"  version: 2,\n  migrate: { 1: d => ({ ...d, props: { ...d.props, caption: \"moved\" } }) },\n  title: \"decision\",", 1)
+	})
+	if got := installAt(t, s, moved); got != `{"id":"ex2","ok":true}` {
+		t.Fatalf("install = %s", got)
+	}
+	turnOn(t, hub, "ex2")
+	hub.mu.Lock()
+	got := string(hub.recordTables[receipt]["r1"].body)
+	version := hub.recordTables[receipt]["r1"].version
+	hub.mu.Unlock()
+	if !strings.Contains(got, `"caption":"moved"`) || !strings.Contains(got, `"defVersions":{"ex2:diamond":2}`) || !strings.Contains(got, `"workroom":"w1"`) {
+		t.Fatalf("the receipt after the update = %s", got)
+	}
+	turnOn(t, hub, "ex2")
+	hub.mu.Lock()
+	again := hub.recordTables[receipt]["r1"].version
+	hub.mu.Unlock()
+	if again != version {
+		t.Fatalf("the receipt was written again: %d → %d", version, again)
+	}
+}

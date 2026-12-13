@@ -310,6 +310,9 @@ func (h *Hub) syncKinds() error {
 	if err := h.matchRecordVersions(before); err != nil {
 		return err
 	}
+	if err := h.matchPageCopies(kinds); err != nil {
+		return err
+	}
 	for _, k := range kinds {
 		if len(k.Keys) == 0 {
 			continue
@@ -397,7 +400,57 @@ func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
 	return h.loadRecords()
 }
 
-// takeRecordsMigrated は、窓への知らせ migrated（ページの数）に、版を移し替えたレコードの数を添えて返し、レコードの数を忘れる（h.mu を持って呼ぶ）
+// matchPageCopies は、ページの写しを持つ種類（kinds の PageCopies）のレコードの写しを、ページと同じに今の定義の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。
+// 移し替えた物は 1 回で書き直し、移し替えた写しの数を h.recordsMigrated に足す（窓への知らせに添える）。書けなければ移し替えずに残す（次に種類を伝えたときに確かめ直す）。
+// 移し替えられない写しを持つレコードの warning（W043）は、actions の warnings に出す
+func (h *Hub) matchPageCopies(kinds []engine.Kind) error {
+	var writes []storage.RecordWrite
+	var counts []engine.Migrated
+	var lines []string
+	for _, k := range kinds {
+		table := h.recordTables[k.Subject]
+		if !k.PageCopies || len(table) == 0 {
+			continue
+		}
+		bodies := make(map[string]json.RawMessage, len(table))
+		for id, e := range table {
+			bodies[id] = e.body
+		}
+		matched, err := h.engine.MatchPageCopies(k.Subject, bodies)
+		if err != nil {
+			return err
+		}
+		for _, m := range matched.Migrated {
+			keys, err := h.engine.KeysOf(m.Subject, map[string]json.RawMessage{m.ID: m.Record})
+			if err != nil {
+				return err
+			}
+			writes = append(writes, storage.RecordWrite{Subject: m.Subject, ID: m.ID, Body: m.Record, Base: table[m.ID].version, Keys: keys[m.ID]})
+		}
+		counts = append(counts, matched.Counts...)
+		lines = append(lines, matched.Warnings...)
+	}
+	for _, line := range lines {
+		if !slices.Contains(h.copyLines, line) {
+			fmt.Fprintln(os.Stderr, "warning:", line)
+		}
+	}
+	h.copyLines = lines
+	if len(writes) == 0 {
+		return nil
+	}
+	if err := h.store.Apply(storage.Batch{Records: writes}); err != nil {
+		fmt.Fprintln(os.Stderr, "storage: could not write the records whose page copies moved to the versions of their definitions:", err)
+		return nil
+	}
+	h.recordsMigrated = append(h.recordsMigrated, counts...)
+	for _, c := range counts {
+		fmt.Fprintf(os.Stderr, "moved %d page copy(s) to the version of the definitions of %s\n", c.Pages, c.Plugin)
+	}
+	return h.loadRecords()
+}
+
+// takeRecordsMigrated は、窓への知らせ migrated（ページの数）に、版を移し替えたレコードの数と写しの数を添えて返し、その数を忘れる（h.mu を持って呼ぶ）
 func (h *Hub) takeRecordsMigrated(migrated []engine.Migrated) []engine.Migrated {
 	out := append([]engine.Migrated{}, migrated...)
 	for _, r := range h.recordsMigrated {
@@ -407,6 +460,7 @@ func (h *Hub) takeRecordsMigrated(migrated []engine.Migrated) []engine.Migrated 
 			i = len(out) - 1
 		}
 		out[i].Records += r.Records
+		out[i].Pages += r.Pages
 	}
 	h.recordsMigrated = nil
 	return out

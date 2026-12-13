@@ -109,6 +109,7 @@ type Engine struct {
 	archiveImport  func(string) string
 	records        func(string) string
 	matchRecords   func(string) string
+	matchCopies    func(string, string) string
 	joinedMsg      func(string, string) string
 	workTitle      func(string, string, string) string
 	leftTitle      func(string, string) string
@@ -325,6 +326,7 @@ func New() (*Engine, error) {
 		{"matomezuPageUsers", &e.pageUsers},
 		{"matomezuCheckRecords", &e.records},
 		{"matomezuMatchRecordVersions", &e.matchRecords},
+		{"matomezuMatchPageCopies", &e.matchCopies},
 		{"matomezuRunOnceActions", &e.once},
 		{"matomezuSystemFolders", &e.sysFolders},
 		{"matomezuSettleLibrary", &e.settle},
