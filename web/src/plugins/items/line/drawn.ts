@@ -234,7 +234,7 @@ export function drawLines(
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
   keepApart(routed)
   // ほかの線と交わる線を、交わりの少ない形にする（spread.ts）
-  fewerCrossings(routed)
+  fewerCrossings(routed, id => rects.get(id)?.texts ?? [])
   for (const { line, route: r } of routed) {
     geos.set(line.id, {
       points: r.points,

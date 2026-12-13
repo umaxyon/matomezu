@@ -6,8 +6,8 @@
 // - ほかの線と交わるか同じ所を走る線は、それの少ない形があれば、折れ目を CROSS_EXTRA_BENDS 本まで増やしてその形にする（fewerCrossings）
 // どれも描くときだけ決め、データは書き換えない。端を固定した線は動かさない
 import type { Point } from "../../../plugin-api"
-import { type PortArea, runsTogether, segmentsCross } from "../../base"
-import { centerOf } from "./geom"
+import { type PortArea, passes, runsTogether, segmentsCross } from "../../base"
+import { centerOf, type Rect } from "./geom"
 import { areaOn, type PlacedLine } from "./placed"
 import { cheaperRoute, fewestRoute, type Route, routeOnSides, sideAt } from "./route"
 import { perimeterAt, vertexAt } from "./route-ends"
@@ -225,8 +225,9 @@ const CROSS_REROUTE_MAX = 16
 
 // ほかの線と交わるか同じ所を走る線を、上から順に、それの少ない形にする（route.ts の cheaperRoute。ほかの箱を通らない候補から）。
 // 端を固定した側はその位置のまま、手で直した区間のある線と直線は動かさない。動かした端は、同じ形のほかの線の端と同じ所に置かない。
+// 両端の形の文字の在る所 textsOf（ピクトの下の題など）を通る形にはしない。
 // 減らない線はそのまま。routed の route を置き換える
-export function fewerCrossings(routed: Routed[]): void {
+export function fewerCrossings(routed: Routed[], textsOf: (shape: string) => readonly Rect[]): void {
   const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < SAME_END
   let left = CROSS_REROUTE_MAX
   for (const x of routed) {
@@ -246,8 +247,11 @@ export function fewerCrossings(routed: Routed[]): void {
       ])
     const atA = takenAt(x.line.from),
       atB = takenAt(x.line.to)
+    const texts = [...textsOf(x.line.from), ...textsOf(x.line.to)]
     const ok = (pts: Point[]) =>
-      !atA.some(p => near(p, pts[0] as Point)) && !atB.some(p => near(p, pts[pts.length - 1] as Point))
+      !atA.some(p => near(p, pts[0] as Point)) &&
+      !atB.some(p => near(p, pts[pts.length - 1] as Point)) &&
+      !texts.some(t => passes(pts, t))
     left--
     const better = cheaperRoute(x.input, x.route, cost, ok, CROSS_EXTRA_BENDS)
     if (better) x.route = better
