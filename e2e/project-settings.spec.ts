@@ -255,8 +255,8 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
 })
 
 // 入力Form の補助のボタンの並びは窓の上に重ねて置くので、ダイアログの中をスクロールして入力Form が隠れたら見せない。
-// 戻すと入力Form の右の端にまた出て、押すと補助が開く
-test("プロジェクト設定の中をスクロールしてプロジェクト名が隠れると絵文字のボタンが見えず、戻すと押せて絵文字パネルが開く", async ({
+// 戻すと入力Form の右の端にまた出て、押すと補助が開く。開いた補助は、入力Form が隠れたら閉じる
+test("プロジェクト設定の中をスクロールしてプロジェクト名が隠れると絵文字のボタンが見えず、戻すと押せて絵文字パネルが開き、また隠れるとパネルは閉じる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -302,6 +302,11 @@ test("プロジェクト設定の中をスクロールしてプロジェクト�
   await expect(button).toBeVisible()
   await sits()
   await button.click()
-  await expect(page.getByRole("dialog", { name: "絵文字" })).toBeVisible()
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  await expect(panel).toBeVisible()
   await expect(button).toBeVisible()
+  // 開いた絵文字パネルは、入力Form がスクロールで隠れたら閉じ、焦点は入力Form に戻る
+  await scrollTo(true)
+  await expect(panel).toHaveCount(0)
+  await expect(field).toBeFocused()
 })

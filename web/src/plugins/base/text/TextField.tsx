@@ -19,6 +19,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { layerOf } from "../utils/layer"
+import { type Clip, clipOf } from "../utils/scroll-clip"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./TextField.module.css"
@@ -166,28 +167,8 @@ const placeOf = (field: HTMLElement) => {
 type Place = ReturnType<typeof placeOf> & { shown: boolean }
 const samePlace = (a: Place, b: Place) => a.right === b.right && a.top === b.top && a.shown === b.shown
 
-// 中を切る overflow の値
-const CLIPS = /^(auto|scroll|hidden|clip)$/
-// 入力Form の見える範囲（画面の上の位置）: 中を切る祖先（スクロールする物など）の、枠とスクロールバーを除いた内側を重ねた範囲
-const clipOf = (field: HTMLElement) => {
-  let clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
-  for (let el = field.parentElement; el; el = el.parentElement) {
-    const css = getComputedStyle(el)
-    if (!CLIPS.test(css.overflowX) && !CLIPS.test(css.overflowY)) continue
-    const r = el.getBoundingClientRect()
-    const left = r.left + el.clientLeft
-    const top = r.top + el.clientTop
-    clip = {
-      left: Math.max(clip.left, left),
-      top: Math.max(clip.top, top),
-      right: Math.min(clip.right, left + el.clientWidth),
-      bottom: Math.min(clip.bottom, top + el.clientHeight),
-    }
-  }
-  return clip
-}
 // 置く所 p の、幅 width のボタンの並びが、見える範囲 clip に収まるか（はみ出す並びは見せない）
-const fitsIn = (clip: ReturnType<typeof clipOf>, p: ReturnType<typeof placeOf>, width: number) =>
+const fitsIn = (clip: Clip, p: ReturnType<typeof placeOf>, width: number) =>
   p.right - width >= clip.left - 0.5 &&
   p.right <= clip.right + 0.5 &&
   p.top >= clip.top - 0.5 &&

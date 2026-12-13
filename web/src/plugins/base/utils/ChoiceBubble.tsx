@@ -8,6 +8,7 @@ import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
 import { FLOATING_WINDOW } from "./floating"
 import { onPressAnywhere } from "./iframes"
+import { useCloseWhenScrolledOut } from "./scroll-clip"
 import { usePlacedBubble } from "./use-placed-bubble"
 
 export interface Choice {
@@ -50,7 +51,7 @@ export function ChoiceBubble({
   )
 }
 
-// 窓の中の点 at に出す小さな吹き出し（ChoiceBubble の入れ物。中身は children）。外を押すか Esc で閉じる（onClose）。
+// 窓の中の点 at に出す小さな吹き出し（ChoiceBubble の入れ物。中身は children）。外を押すか Esc で閉じる（onClose）。点の所の物がスクロールで隠れても閉じる。
 // 開くと中の最初のボタンに焦点を移し、閉じると焦点を開く前の所へ戻す
 export function Bubble({
   at,
@@ -68,6 +69,11 @@ export function Bubble({
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, at)
   const [host] = useState(() => document.activeElement?.closest("dialog[open]") ?? document.body)
+  // 指す物: 開いたときに点の所にあった要素（belowOf の点は要素の左下なので、above があれば要素の縦の真ん中で引く）。スクロールで隠れたら閉じる
+  const [pointed] = useState(() =>
+    document.elementFromPoint(at.x + 1, at.above === undefined ? at.y : (at.above + at.y) / 2),
+  )
+  useCloseWhenScrolledOut(pointed, onClose)
   useEffect(() => {
     const before = document.activeElement
     const here = box.current
