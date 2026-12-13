@@ -55,8 +55,8 @@ export function endOwners(ids: readonly string[], areas: ReadonlyMap<string, Por
 }
 
 // 線が形の縁から EDGE_NEAR 以内を、EDGE_RUN 以上続けて走れば、縁を走るとみなす（縁に沿う線は枠と見分けられない）
-export const EDGE_NEAR = 6
-export const EDGE_RUN = 24
+const EDGE_NEAR = 6
+const EDGE_RUN = 24
 
 // 区間 p→q が、縦か横の線 a→b（縁）から EDGE_NEAR 以内を並んで走る長さ（平行でない区間は 0）
 function runBeside(p: Point, q: Point, a: Point, b: Point): number {
@@ -70,7 +70,7 @@ function runBeside(p: Point, q: Point, a: Point, b: Point): number {
 }
 
 // 点の並び pts が、矩形 r の 1 つの縁に沿って走る長さの最大（縦と横の区間だけ見る。斜めの区間は縁に沿って長くは走らない）
-export function edgeRunOf(pts: readonly Point[], r: Rect): number {
+function edgeRunOf(pts: readonly Point[], r: Rect): number {
   const tl = { x: r.x, y: r.y }
   const tr = { x: r.x + r.w, y: r.y }
   const br = { x: r.x + r.w, y: r.y + r.h }
