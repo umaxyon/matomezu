@@ -1,6 +1,6 @@
 // 地雷さがしの決まり: 種から決まる地雷・最初のマスのまわりには置かない・広がって開く・旗・数のマスからまわりを開ける・勝ち負け
 import { expect, test } from "bun:test"
-import { BOOM, type Board, boardText, flag, minesLeft, newBoard, open, placeMines } from "../game/rules"
+import { BOOM, type Board, boardText, flag, minesFor, minesLeft, newBoard, open, placeMines } from "../game/rules"
 
 const small = (cells: string, mines: number[], w = 5): Board => ({
   w,
@@ -11,7 +11,7 @@ const small = (cells: string, mines: number[], w = 5): Board => ({
 })
 
 test("同じ種なら同じ地雷で、最初のマスとそのまわりには置かない", () => {
-  const b = newBoard("beginner")
+  const b = newBoard(9, 9, 10)
   const first = 4 * 9 + 4
   const a = placeMines(b, first, 42)
   expect(placeMines(b, first, 42)).toEqual(a)
@@ -22,7 +22,7 @@ test("同じ種なら同じ地雷で、最初のマスとそのまわりには�
 })
 
 test("最初に開けると地雷が決まり、0 のマスから広がって開く", () => {
-  const r = open(newBoard("beginner"), 4, 4, 7)
+  const r = open(newBoard(9, 9, 10), 4, 4, 7)
   if (typeof r === "string") throw new Error(r)
   expect(r.board.mines).toHaveLength(10)
   expect(r.board.cells[4 * 9 + 4]).toBe("0")
@@ -68,4 +68,11 @@ test("AI に見せる盤の絵は見えている様子だけで、列と行の�
   expect(text.split("\n")[0]).toBe("   01234")
   expect(text.split("\n")[1]).toBe(" 0 .....")
   expect(text).not.toContain("*")
+})
+
+test("地雷の数は難しさの割合から出し、最初のまわりの 9 マスは残す", () => {
+  expect(minesFor("beginner", 9, 9)).toBe(10)
+  expect(minesFor("intermediate", 16, 16)).toBe(40)
+  expect(minesFor("expert", 30, 16)).toBe(99)
+  expect(minesFor("beginner", 5, 5)).toBe(3)
 })

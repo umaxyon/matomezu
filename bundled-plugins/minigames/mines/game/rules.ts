@@ -1,11 +1,12 @@
 // 地雷さがしの決まり（React も zod も matomezu も読まない関数）: 難しさ・種から地雷を決める・開ける・旗・勝ち負け。
 // 盤の様子は 1 マス 1 字の文字列（左上から行ごと）: . 開けていない、F 旗、0〜8 開けた（まわりの地雷の数）、* 踏んだ地雷
-export const LEVELS = {
-  beginner: { w: 9, h: 9, mines: 10 },
-  intermediate: { w: 16, h: 16, mines: 40 },
-  expert: { w: 30, h: 16, mines: 99 },
-} as const
-export type Level = keyof typeof LEVELS
+// 難しさごとの地雷の割合（マスの数のうち）。盤の大きさは出す場所に入る数で画面が決め、地雷の数はこの割合から出す
+export const DENSITY = { beginner: 10 / 81, intermediate: 40 / 256, expert: 99 / 480 } as const
+export type Level = keyof typeof DENSITY
+
+// w×h の盤の、難しさ level の地雷の数（最初に開けるマスとそのまわりの 9 マスは残す）
+export const minesFor = (level: Level, w: number, h: number): number =>
+  Math.min(w * h - 9, Math.max(1, Math.round(w * h * DENSITY[level])))
 
 export const HIDDEN = "."
 export const FLAG = "F"
@@ -19,10 +20,7 @@ export interface Board {
   mines?: readonly number[] // 地雷のマス（y * w + x）。最初に開けるまで決めない
 }
 
-export const newBoard = (level: Level): Board => {
-  const { w, h, mines } = LEVELS[level]
-  return { w, h, count: mines, cells: HIDDEN.repeat(w * h) }
-}
+export const newBoard = (w: number, h: number, count: number): Board => ({ w, h, count, cells: HIDDEN.repeat(w * h) })
 
 const inside = (b: Board, x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h
 
