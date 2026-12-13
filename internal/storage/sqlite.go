@@ -47,6 +47,9 @@ func OpenSQLiteWith(path string, o OpenOptions) (Storage, error) {
 			return nil, err
 		}
 	}
+	if path != ":memory:" {
+		s.db.mark = newBackupMark(fileMark{path: path + markFileSuffix})
+	}
 	return s, nil
 }
 
@@ -656,7 +659,7 @@ func (s *sqlStorage) Close() error {
 
 func (s *sqlStorage) BackupTo(path string) error {
 	if s.pg == nil {
-		_, err := s.db.Exec(`VACUUM INTO ?`, path)
+		_, err := s.db.DB.Exec(`VACUUM INTO ?`, path) // 書いた数にも、書いていない印にも数えない
 		return err
 	}
 	// PostgreSQL のデータベースも、SQLite の 1 ファイルとして取る（一覧・リストアは SQLite と同じ）
