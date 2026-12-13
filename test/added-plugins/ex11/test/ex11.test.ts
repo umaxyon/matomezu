@@ -1,4 +1,4 @@
-// ex11（ほかのプラグインの列挙に値を足す）で、ディレクトリ構成図の中身のアイコンに足した値が列挙に並ぶことを確かめる
+// Checks, for ex11 (adding values to another plugin's enum), that the values added to the directory diagram's content icons appear in the enum
 import { expect, test } from "bun:test"
 import { enumValuesOf } from "matomezu"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
@@ -7,7 +7,7 @@ import EX11 from ".."
 const make = (added: readonly (typeof EX11)[] = [EX11]) =>
   createMatomezu({ plugins: BUILTIN, added, controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja" })
 
-test("ほかのプラグインの列挙に足した値が、その列挙の値に並ぶ（足さなければ並ばない）", () => {
+test("a value added to another plugin's enum appears among that enum's values (and does not appear if not added)", () => {
   const ids = (added: readonly (typeof EX11)[]) =>
     enumValuesOf(make(added).catalog.core, "@matomezu/dir:node-icon").map(v => v.id)
   expect(ids([EX11])).toContain("ex11:icon-review")
@@ -19,7 +19,7 @@ test("ほかのプラグインの列挙に足した値が、その列挙の値�
   })
 })
 
-test("自分で宣言した列挙の値を引ける（宣言の value の形の data）", () => {
+test("values of its own declared enum can be looked up (data in the shape of the declaration's value)", () => {
   const { catalog } = make()
   expect(enumValuesOf(catalog.core, "ex11:level").map(v => [v.id, v.data])).toEqual([["ex11:level-low", { weight: 1 }]])
 })

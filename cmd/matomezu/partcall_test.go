@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/alecthomas/kong"
+	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
 // partLines は、testdata/part-lines.txt の、AI ごとの部品が呼んだ事のある行（matomezu の後ろを語に分けた物）
@@ -207,6 +208,28 @@ func TestPartFailed(t *testing.T) {
 		var split talkedSplit
 		if c.call.program == "opencode" && (json.Unmarshal([]byte(out.String()), &split) != nil || !strings.Contains(split.ForAI, "x-future")) {
 			t.Errorf("%s: not a split answer: %q", c.name, out.String())
+		}
+	}
+}
+
+// opencode の部品は、自分のフォルダを環境変数で渡し、その package.json の版がこの matomezu より新しければ知らせる（同じ版・開発の版は知らせない）
+func TestNewerOpencodePart(t *testing.T) {
+	was := version
+	t.Cleanup(func() { version = was })
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(`{"name":"matomezu-opencode","version":"1.2.0"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(opencodeprogram.PluginRootEnv, root)
+	call := partCall{program: "opencode", hook: true}
+	for _, c := range []struct {
+		self  string
+		newer bool
+	}{{"1.1.0", true}, {"1.2.0", false}, {devVersion, false}} {
+		version = c.self
+		m := call.newerPart()
+		if (m != nil) != c.newer || m != nil && (m.PartVersion != "1.2.0" || !strings.Contains(m.Text(), "opencode plugin remove")) {
+			t.Errorf("matomezu %s: %+v", c.self, m)
 		}
 	}
 }

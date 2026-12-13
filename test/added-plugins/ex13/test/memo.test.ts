@@ -1,9 +1,9 @@
-// ex13 のアクション: ボードごとに上限まで残し、別のボードのメモは消さない。済みにするのは 1 度だけ（索引キーの型の確かめは types.ts）
+// ex13 actions: keep up to the limit per board without deleting memos of other boards. A memo can be marked done only once (index key types are checked in types.ts)
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER, createMatomezu } from "matomezu/testing"
 import EX13 from ".."
 
-test("ボードに 100 件を超えて足すと古い物から消え、別のボードのメモは残る。済みにできるのは 1 度だけ", () => {
+test("adding over 100 memos to a board deletes the oldest, memos of other boards stay; a memo can be marked done only once", () => {
   const m = createMatomezu({
     plugins: BUILTIN,
     added: [EX13],

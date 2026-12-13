@@ -1,4 +1,4 @@
-// ex10 の定義の関数の組（自分の物を短い名前で書き、頭 ex10: を付ける）
+// The definition functions of ex10 (name its own things short: they put the plugin id in front)
 import { pluginKit } from "matomezu"
 import { EX10_MESSAGES } from "./messages"
 

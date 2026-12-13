@@ -15,6 +15,7 @@ import {
   ownedPiece,
   PLACE_LINES,
   type RichLine,
+  type ShownLines,
   TEXT_LOOK,
   type Truncated,
   wrapRich,
@@ -123,6 +124,18 @@ export function listFitHeight(
 // キャプションが PLACE_CAPTION 字まで切れずに見える幅（超えるなら、その字数と … が見える幅。一番狭くて LIST_MIN の幅）
 export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))
+}
+
+// 大きさ size で描いたリスト list の、行ごとの本文の描いた行（ビューと同じ並べ方。… で切った物はそのまま。キャプションは 1 行で折り返さない）
+export function listShownLines(
+  list: { props: { checklist: boolean }; children?: readonly ListRow[] },
+  size: Size,
+): ShownLines[] {
+  const rows = list.children ?? []
+  return listLayout(rows, size.w, list.props.checklist).flatMap((one, i) => {
+    const row = rows[i]
+    return row && one.body.length > 0 ? [{ part: ownedPiece(row.id, "body"), lines: one.body }] : []
+  })
 }
 
 // 大きさ size で描いたリスト list の、文字が全部は出ない所（ビューと同じ並べ方）と、キャプションと行のキャプションを … で切らずに出す幅。

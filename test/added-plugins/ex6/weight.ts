@@ -1,11 +1,11 @@
-// ex6 の重さ: ページの形の重さを足し合わせるアクション。形の重さは、機能台帳の形の定義オブジェクトのメソッド（kit.name("weight")）
-// （ex6 の連携ポイント ex6-spec が拡張ポイントに書き足したもの）に聞く。答えない形は 0
+// Weight in ex6: an action that adds up the weights of the shapes on a page. The weight of a shape is asked of the method (`kit.name("weight")`) on the shape's definition object in the catalog
+// (added to the extension point by the integration point ex6-spec of ex6). A shape that does not answer counts as 0
 
 import type {} from "ex6-spec"
 import { shapesOf, z } from "matomezu"
 import { kit } from "./kit"
 
-// ページの形の重さの合計
+// Total weight of the shapes on the page
 export const PAGE_WEIGHT = kit.defineAction({
   id: "page-weight",
   attach: { pages: true },

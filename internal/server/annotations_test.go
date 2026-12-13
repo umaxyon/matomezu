@@ -117,7 +117,7 @@ func TestAIReadsAnnotations(t *testing.T) {
 	if _, got := send(t, "GET", s.URL+"/api/ai/folder", "", ai); !strings.Contains(got, `{"kind":"book","id":"b1","title":"T","awaiting":1}`) {
 		t.Fatalf("read_folder = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasPrefix(got, `{"annotations":[`+waiting+`],"colors":{`) ||
+	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasPrefix(got, `{"annotations":[`+waiting+`],"brokenWords":[],"colors":{`) ||
 		!strings.Contains(got, `,"entry":{"kind":"book","id":"b1"},"folder":"b1","overlaps":[],"page":{"kind":"page","id":"p1"`) {
 		t.Fatalf("read_page = %s", got)
 	}

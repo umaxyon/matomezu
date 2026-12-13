@@ -285,6 +285,7 @@ func (h *runner) handle(conn net.Conn) {
 		h.mu.Lock()
 		got.Pending = h.settled != h.asked
 		h.mu.Unlock()
+		got.Replaced = h.opts.Replaced != nil && h.opts.Replaced()
 	case req.Compact && req.Clear != "":
 		h.mu.Lock()
 		h.asked++

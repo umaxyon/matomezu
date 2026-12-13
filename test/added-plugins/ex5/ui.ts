@@ -1,4 +1,4 @@
-// ex5 の見た目を結ぶ: タイルのビューと、仕分けの道具のアイコン
+// Connects the look of ex5: the tile view and the icon of the sort tool
 import { definePluginUi } from "matomezu/ui"
 import { EX5 } from "."
 import { SORT_TOOL, TILES } from "./tiles"

@@ -14,6 +14,9 @@ const (
 	HostSpaceHeader = "X-Matomezu-Host-Space"
 	// HostSessionHeader は、MCP が、AI のプログラムが MCP を立てたときのセッション id を添えるヘッダ（分かるときだけ。/clear では変わらず、/clear のあとに MCP を立て直すと新しいセッション id になる。送り先エッジに書く物で、参加の id が無い呼び出しでは、常駐がこれに結ばれた参加者を呼び出しの参加者にする）
 	HostSessionHeader = "X-Matomezu-Host-Session"
+	// CallSessionHeader は、1 つのプロセスがいくつもの会話を持つ AI のプログラムの MCP が、呼び出しを運んだ会話のセッション id を添えるヘッダ（_meta にあるときだけ。
+	// 常駐は、呼び出しの参加者をその会話に結ばれた参加者に限る: 参加の id がほかの会話に結ばれていれば外し、無ければその会話に結ばれた参加者を引く。opencode の /new で参加者が移ったあとのため）
+	CallSessionHeader = "X-Matomezu-Call-Session"
 	// SessionPidHeader は、MCP が、セッションと同じだけ生きるプロセスの id を名乗るヘッダ（居なくなればセッションが終わった。名乗らない MCP の参加者は、プロセスでは見ない）
 	SessionPidHeader = "X-Matomezu-Session-Pid"
 	// SessionPidSpaceHeader は、セッションのプロセスを名乗った MCP が、プロセス id が通じる範囲の印を添えるヘッダ（ホストが同じ印のときだけ、居るかを確かめる）
@@ -22,6 +25,9 @@ const (
 	ModelHeader = "X-Matomezu-Model"
 	// JoinedMaxHeader は、MCP が、呼び出しの返事に添える参加を伝える文の字数の上限を添えるヘッダ（AI のプログラムが名乗った値。0 か無ければ上限なし）
 	JoinedMaxHeader = "X-Matomezu-Joined-Max"
+	// ExeReplacedHeader は、MCP が、自分を動かす matomezu の本体（matomezu run の中なら、run の本体も）が、起動したあとに入れ替わったときに添えるヘッダ（値は 1。
+	// 入れ替わっていなければ添えない。動いている MCP は古い本体のまま動き続け、AI のプログラムは起動し直さないと新しい本体の MCP を立てない）
+	ExeReplacedHeader = "X-Matomezu-Exe-Replaced"
 	// WorkTitleHeader は、ホストが、呼び出しの参加者のセッション名に書く作業名を返すヘッダ（値は URL エンコード。書かないなら無い。
 	// 呼び出しを終えたあとの作業名。MCP は、変わったら ADE のワークスペースの表示名に書く）
 	WorkTitleHeader = "X-Matomezu-Work-Title"

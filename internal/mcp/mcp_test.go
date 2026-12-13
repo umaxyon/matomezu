@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // fakeAPI は常駐の代わり。posts に送られたものを覚え、perform には answer を返す
@@ -192,6 +194,21 @@ func TestJoinRulesAndRequest(t *testing.T) {
 	want := `api/ai/join {"adeWorkspace":"5.M-0167 作業","ai":"unknown","aiUi":"desktop","env":"wsl-linux","link":"L1","model":"gpt-6","sessionId":"S1","sessionName":""}`
 	if !slices.Equal(api.posts, []string{want}) || textOf(got[1]) != `{"participant":"p7"}` {
 		t.Fatalf("join = %v, posts = %v", got[1], api.posts)
+	}
+	// AI のプログラムがその会話の部品を止めていれば、join の答えに知らせを添える（見るのはその会話のセッション id で）
+	var asked []string
+	joining.StoppedFix = func(session string) string {
+		asked = append(asked, session)
+		if session == "S2" {
+			return "type /fix."
+		}
+		return ""
+	}
+	join := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"%s"}}}`
+	stopped := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S2"))
+	running := talkAt(t, api, func() string { return "" }, joining, fmt.Sprintf(join, "S3"))
+	if textOf(stopped[0]) != `{"participant":"p7"}`+"\n"+aiwire.PartsStopped("type /fix.") || textOf(running[0]) != `{"participant":"p7"}` || !slices.Equal(asked, []string{"S2", "S3"}) {
+		t.Fatalf("join = %v / %v, asked = %v", stopped[0], running[0], asked)
 	}
 }
 
@@ -750,6 +767,40 @@ func TestTheCallSessionGoesWhenSaid(t *testing.T) {
 	}
 }
 
+// Sessions のときは、呼び出しを運んだ会話のセッション id を CallSessionHeader で添え（無いときは添えない）、MCP を立てたときのセッション id の代わりにはしない
+func TestTheCallSessionHeaderGoesForManyConversations(t *testing.T) {
+	call := func(meta string) string {
+		return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}` + meta + `}}`
+	}
+	cases := []struct {
+		name, line string
+		sessions   bool
+		want       string
+	}{
+		{"said", call(`,"_meta":{"sessionId":"S2"}`), true, "S2"},
+		{"said, no session in the call", call(""), true, ""},
+		{"not said", call(`,"_meta":{"sessionId":"S2"}`), false, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			api := &fakeAPI{}
+			var out bytes.Buffer
+			if err := Serve(strings.NewReader(c.line+"\n"), &out, api, Options{Version: "v1", Joining: Joining{Env: "wsl-linux"}, Branch: func() string { return "" }, Host: "4242", Sessions: c.sessions}); err != nil {
+				t.Fatal(err)
+			}
+			if len(api.headers) != 1 {
+				t.Fatalf("calls = %d", len(api.headers))
+			}
+			if got := api.headers[0].Get("X-Matomezu-Call-Session"); got != c.want {
+				t.Errorf("call session = %q, want %q", got, c.want)
+			}
+			if got := api.headers[0].Get("X-Matomezu-Host-Session"); got != "" {
+				t.Errorf("host session = %q", got)
+			}
+		})
+	}
+}
+
 // errAPI は、どの呼び出しにも err で答える常駐（answer があれば答えの代わりに返す）
 type errAPI struct {
 	err    error
@@ -813,5 +864,20 @@ func TestReadBackgroundTakesPageOrBinder(t *testing.T) {
 		if text, ok := readBackground(nil, args); ok || text != "bad-args: give page or binder (one of them)" {
 			t.Fatalf("read_background %v = %q, %v", args, text, ok)
 		}
+	}
+}
+
+// 本体の入れ替わりは、呼び出しのたびに見て、入れ替わったと見た呼び出しにだけ添える
+func TestExeReplacedGoesWithTheCallsAfterTheReplace(t *testing.T) {
+	api := &fakeAPI{answer: `{"ok":true}`}
+	replaced := []bool{false, true}
+	read := 0
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"view","arguments":{}}}` + "\n"
+	var out bytes.Buffer
+	if err := Serve(strings.NewReader(call+call), &out, api, Options{Version: "v1", Branch: func() string { return "main" }, Meta: testMeta, Replaced: func() bool { r := replaced[read]; read++; return r }}); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.headers) != 2 || api.headers[0].Get("X-Matomezu-Exe-Replaced") != "" || api.headers[1].Get("X-Matomezu-Exe-Replaced") != "1" {
+		t.Fatalf("headers = %v", api.headers)
 	}
 }

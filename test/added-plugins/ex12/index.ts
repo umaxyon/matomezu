@@ -1,18 +1,18 @@
-// ex12: スクリーンアレンジメント（defineScreenArrangement）を足す追加プラグインの見本。開いているスクリーンを全部、縦に並べて見せる（入りきらなければスクロール）。
-// スクリーンごとの高さは、スクリーンの範囲のプラグイン状態で持つ（そのスクリーンを閉じると消え、画面の場所にも入る）。下の行は出さない。
-// 並べるスクリーンを id で名指すのは、スクリーンアレンジメントのウィジェットの中だけ（useArrangedScreens・ScreenView）。
-// 自分のスクリーンの定義（defineScreen。渡す値はラベル）も 1 つ持ち、同じ定義から何枚でも開く
+// ex12: a sample added plugin that adds a screen arrangement (defineScreenArrangement). It shows all open screens stacked vertically (scrolling if they do not fit).
+// The height of each screen is kept in a screen-scoped plugin state (it goes away when the screen is closed, and goes into the address). It shows no bottom row.
+// Naming the screens to stack by id is possible only inside the screen arrangement's widget (useArrangedScreens, ScreenView).
+// It also has one screen definition of its own (defineScreen; the value passed is the label), and any number of screens can be opened from it
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 
-// 開いているスクリーンを全部見せる（カレントスクリーンは、押した 1 枚）
+// Show all open screens (the current screen is the one pressed)
 export const EX12_STACK = kit.defineScreenArrangement({
   id: "stack",
   title: "stack",
   shown: screens => screens.map(s => s.id),
 })
 
-// スクリーン 1 枚の高さ（px。無ければ既定の高さ）
+// Height of one screen (px; the default height if unset)
 const EX12_DEFAULT_HEIGHT = 240
 
 export const EX12_HEIGHT = kit.definePluginState({
@@ -23,10 +23,10 @@ export const EX12_HEIGHT = kit.definePluginState({
   default: EX12_DEFAULT_HEIGHT,
 })
 
-// 足したパネルの数（窓の範囲。パネルのラベルの番号に使う）
+// Number of panels added (window scope; used for the number in a panel's label)
 export const EX12_ADDED = kit.definePluginStateOf<number>()({ id: "added", scope: "window", default: 0 })
 
-// ラベルを見せるだけのスクリーン
+// A screen that only shows a label
 export const EX12_PANEL = kit.defineScreen({
   id: "panel",
   title: "panel",

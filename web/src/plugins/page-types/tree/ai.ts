@@ -1,9 +1,17 @@
-// AI に見せる、木の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 文字が全部は出ない節と、節と線の描いた色。
+// AI に見せる、木の描いた結果（read_page に添える。base の aiTruncated・aiBrokenWords・aiColors）: 文字が全部は出ない節と、語の途中で折り返した所と、節と線の描いた色。
 // 節の大きさは w・h でなく選び方（size.ts）で決まるので、直すアクションは node-update で選び方を替える（根は node-update で替えられないので添えない）
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import { type AiColors, type AiTruncated, ownedPiece, pageContext, presentationAiColors } from "../../base"
+import {
+  type AiBrokenWord,
+  type AiColors,
+  type AiTruncated,
+  brokenWordsOf,
+  ownedPiece,
+  pageContext,
+  presentationAiColors,
+} from "../../base"
 import { kit } from "./kit"
-import { nodeCaptionTruncated } from "./layout"
+import { nodeCaptionTruncated, nodeSize, rootBox } from "./layout"
 import { type TreeNode, treeRootOf } from "./node"
 import { nodePaint } from "./paint"
 import { NODE_SHAPE, type NodeShape } from "./shape"
@@ -36,6 +44,23 @@ export function treeAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
       nodeCaptionTruncated(n.caption, n.size ?? size)
         ? [{ id: n.id, parts: [ownedPiece(n.id, "caption")], fixes: [fix(n, n.size ?? size)] }]
         : [],
+    ),
+  ]
+}
+
+// 語の途中で折り返した節のキャプションと根の本文（根は、ページの選び方で測る。深さ優先で、根に近い順）
+export function treeAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiBrokenWord[] {
+  const root = treeRootOf(page)
+  if (!root) return []
+  const size = pageContext(catalog, page).setting(NODE_SIZE) as NodeSize
+  const box = rootBox(root, size)
+  return [
+    ...brokenWordsOf(root.id, [
+      { part: ownedPiece(root.id, "caption"), lines: box.lines },
+      ...(box.body ? [{ part: ownedPiece(root.id, "body"), lines: box.body }] : []),
+    ]),
+    ...below(root).flatMap(n =>
+      brokenWordsOf(n.id, [{ part: ownedPiece(n.id, "caption"), lines: nodeSize(n.caption, n.size ?? size).lines }]),
     ),
   ]
 }

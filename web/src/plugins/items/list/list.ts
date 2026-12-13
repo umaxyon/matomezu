@@ -18,6 +18,7 @@ import {
   LIST_SIZE,
   listCaptionWidth,
   listFitHeight,
+  listShownLines,
   listTruncated,
   MAX_ROW_LINES,
   placedListWidth,
@@ -95,6 +96,7 @@ export const LIST = kit.defineShape({
   captionWidth: list => listCaptionWidth(list.props.caption),
   // 文字が全部は出ない所と、キャプションを全部出すのに要る幅（size.ts）
   truncatedOf: (list, size) => listTruncated(list, size),
+  shownLinesOf: (list, size) => listShownLines(list, size), // AI に見せる語の途中の折り返しが見る、行の本文の描いた行
   // AI に見せる描いた色（塗りは台紙。ビューの CSS と同じ変数で、台紙の色は paint.ts）
   aiPaint: {
     roles: { fill: LIST_MOUNT, text: "var(--list-text)", line: "var(--list-frame-line)" },

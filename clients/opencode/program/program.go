@@ -11,6 +11,9 @@ import (
 // Package は、opencode のプラグインの npm のパッケージの名前（opencode plugin add で入れる）
 const Package = "matomezu-opencode"
 
+// PluginRootEnv は、プラグインが matomezu を動かすときに入れる、プラグインのフォルダの環境変数（その package.json の版が、プラグインの版）
+const PluginRootEnv = "MATOMEZU_OPENCODE_PLUGIN_ROOT"
+
 // MetaSession は、opencode が MCP のツールの呼び出しの _meta に添えるセッション id の置き場所（matomezu mcp --meta-session の値。JSON Pointer）
 var MetaSession = []string{"/ai.opencode~1sessionID"}
 

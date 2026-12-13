@@ -1,4 +1,4 @@
-// ex6 の見た目を結ぶ（見た目の無いプラグイン）
+// Connects the look of ex6 (a plugin with no look)
 import { definePluginUi } from "matomezu/ui"
 import { EX6 } from "."
 

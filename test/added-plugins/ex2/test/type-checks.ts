@@ -1,4 +1,4 @@
-// 型が誤りにする場面（tsc -p でこのプロジェクトを確かめる。@ts-expect-error の行が誤りにならなければ、確かめが落ちる）
+// Cases the types reject (check this project with tsc -p; if a @ts-expect-error line is not an error, the check fails)
 
 import { BUILTIN_CONTROL_CENTER, BUILTIN_UI, createMatomezu } from "matomezu/testing"
 import { definePluginUi } from "matomezu/ui"
@@ -10,11 +10,11 @@ const instance = createMatomezu({
   added: [EX2_UI],
   controlCenter: BUILTIN_CONTROL_CENTER,
 })
-// @ts-expect-error 自分のアクションの引数の形が違う
+// @ts-expect-error wrong argument shape for its own action
 instance.actions.perform("ex2:diamond-answer", { item: "i", answer: "maybe" }, { page: "p" })
-// @ts-expect-error 型を書き足した ex2 を渡し忘れた
+// @ts-expect-error forgot to pass ex2, which adds the types
 createMatomezu({ plugins: BUILTIN_UI, controlCenter: BUILTIN_CONTROL_CENTER })
-// @ts-expect-error 判断のひし形のビューを結び忘れた
+// @ts-expect-error forgot to wire the view of the decision diamond
 definePluginUi(EX2, {
   settingViews: { "ex2:flow-direction": { control: () => null } },
   dialogViews: { "ex2:diamond-add": () => null, "ex2:diamond-edit": () => null, "ex2:kite-add": () => null },

@@ -1,4 +1,4 @@
-// ex6 だけで組む: "ex6:weight" に答える形が無ければ、ページの重さは 0（答えない形は数えない）
+// Built with ex6 alone: if no shape answers "ex6:weight", the page weight is 0 (shapes that do not answer are not counted)
 
 import { expect, test } from "bun:test"
 import { act } from "@testing-library/react"
@@ -6,14 +6,14 @@ import { addPageIn, createBookIn, pagesOf } from "matomezu"
 import { BUILTIN_CONTROL_CENTER, BUILTIN_UI, createMatomezu, openedIn } from "matomezu/testing"
 import EX6_UI from "../ui"
 
-test("答える形の無いページの重さは 0", () => {
+test("the weight of a page with no answering shape is 0", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX6_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   act(() => {

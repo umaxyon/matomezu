@@ -72,6 +72,27 @@ func TestClearCarriesTheParticipantToANewProgram(t *testing.T) {
 	}
 }
 
+// joined に apart を添えたターンの始まり: 前の会話から移した参加者を伝える文は forAi に混ぜずに carried で返り、
+// その会話に受け入れ済みの参加者が結ばれているかが joined で返る（誰も結ばれていない会話は none）
+func TestTalkedApartAnswersTheCarriedTextAndWhetherJoined(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	claudeIn(t, s.URL, "LB", "200", "S1", "すずめ")
+	out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"200","joined":"apart"}`)
+	if !strings.HasPrefix(out.Carried, carriedText) || !strings.Contains(out.Carried, "Workroom name: すずめ") || out.ForAI != "" || out.Joined != aiwire.JoinedHeld {
+		t.Fatalf("talked = %+v", out)
+	}
+	if again := talkedAs(t, s.URL, `{"sessionId":"S2","host":"200","joined":"apart"}`); again.Carried != "" || again.Joined != aiwire.JoinedHeld {
+		t.Fatalf("again = %+v", again)
+	}
+	if other := talkedAs(t, s.URL, `{"sessionId":"S9","joined":"apart"}`); other.Carried != "" || other.Joined != aiwire.JoinedNone {
+		t.Fatalf("other = %+v", other)
+	}
+	if mixed := talkedAs(t, s.URL, `{"sessionId":"S9"}`); mixed.Joined != "" {
+		t.Fatalf("answered joined without apart: %+v", mixed)
+	}
+}
+
 // 端末の /clear（同じプロセスのまま）: プロセス id で移り、AI にだけ伝わる。通り道は AI のプログラムを立てたときのセッション id で開いているので、送り先エッジは変えずに届き続ける
 func TestClearInTheSameProgramKeepsTheWakeTarget(t *testing.T) {
 	t.Parallel()
@@ -249,5 +270,62 @@ func TestTurnStartCountsAsACall(t *testing.T) {
 	talkedAs(t, s.URL, `{"sessionId":"SX","host":"999"}`)
 	if called() != old {
 		t.Fatalf("other session counted: %s", called())
+	}
+}
+
+// opencode の /new と /clear（1 つのサーバーがいくつもの会話を持つ）: 新しい会話の最初のフックが前の会話を名指すと、join でセッション id を運んだ参加者も移る。
+// 移したことは AI にだけ 1 度伝わり、起こす知らせは新しい会話に渡る。呼び出しを運んだ会話を MCP が添えると、新しい会話は参加者として通り、前の会話は通らない
+func TestReplacedConversationCarriesTheParticipant(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "900", "S1", "すずめ")
+	talkedAs(t, s.URL, `{"sessionId":"S1"}`)
+	out := talkedAs(t, s.URL, `{"sessionId":"S2","replaces":"S1"}`)
+	if n := noteOf(hub, b); n.SessionID != "S2" || n.Carried {
+		t.Fatalf("carried = %+v", n)
+	}
+	if !strings.HasPrefix(out.ForAI, carriedText) || !strings.Contains(out.ForAI, "Workroom name: すずめ") || len(out.Welcomes) != 0 {
+		t.Fatalf("talked = %+v", out)
+	}
+	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "起きて"); !sent.OK {
+		t.Fatalf("sent = %+v", sent)
+	}
+	line := hub.OpenWakesWith("900", "", "", WakeLimits{})
+	defer hub.CloseWakes(line)
+	it, ok := hub.nextWake(line, time.Now())
+	if !ok || it.Session != "S2" || !strings.Contains(it.Text, "起きて") {
+		t.Fatalf("wake = %+v, %v", it, ok)
+	}
+	asCall := func(participant, session string) string {
+		h := map[string]string{aiwire.CallSessionHeader: session}
+		if participant != "" {
+			h[aiwire.ParticipantHeader] = participant
+		}
+		got, _ := call(t, "POST", s.URL+"/api/ai/message", `{"to":"ひよこ","text":"やあ"}`, h)
+		return got
+	}
+	// 参加の id の無い呼び出し（MCP がその会話の参加者を知らない）は、呼び出しを運んだ会話で引く
+	if got := asCall("", "S2"); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("the new conversation was refused: %s", got)
+	}
+	if got := asCall(b, "S1"); strings.Contains(got, `"ok":true`) {
+		t.Fatalf("the old conversation passed: %s", got)
+	}
+	if got := asCall(b, "S2"); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("the participant id with its own conversation was refused: %s", got)
+	}
+}
+
+// 名指しでも移さないとき: 新しい会話に誰かが結ばれている・前の会話が自分と同じ・前の会話に参加者がいない
+func TestReplacedConversationCarriesOnlyIntoAnUnboundOne(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "900", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "900", "S1", "すずめ")
+	for _, body := range []string{`{"sessionId":"SA","replaces":"S1"}`, `{"sessionId":"S1","replaces":"S1"}`, `{"sessionId":"S2","replaces":"S9"}`} {
+		if out := talkedAs(t, s.URL, body); out.ForAI != "" || noteOf(hub, a).SessionID != "SA" || noteOf(hub, b).SessionID != "S1" {
+			t.Fatalf("moved by %s: %+v, a = %+v, b = %+v", body, out, noteOf(hub, a), noteOf(hub, b))
+		}
 	}
 }

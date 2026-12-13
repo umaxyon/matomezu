@@ -96,8 +96,13 @@ func join(c *conn, args map[string]any) (string, bool) {
 		return refusalText(done.Reason, done.Detail), false
 	}
 	c.participants[c.sessionID] = done.Participant
-	answer := map[string]any{"participant": done.Participant}
-	reply, _ := json.Marshal(answer)
+	reply, _ := json.Marshal(map[string]any{"participant": done.Participant})
+	// AI のプログラムがこの会話の部品を止めていれば、ほかの知らせと同じく答えの次の行に添える
+	if c.joining.StoppedFix != nil {
+		if fix := c.joining.StoppedFix(c.sessionID); fix != "" {
+			return string(reply) + "\n" + aiwire.PartsStopped(fix), false
+		}
+	}
 	return string(reply), false
 }
 

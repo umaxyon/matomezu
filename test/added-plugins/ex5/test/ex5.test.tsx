@@ -1,4 +1,4 @@
-// ex5（文字を持たず、中身のフィールドが children でない形）で、自分の意味の theme の項目・文字を持たない形の幅・children でない中身のフィールドを確かめる（themeProp の型は type-checks.ts）
+// Checks, with ex5 (a shape with no text whose content field is not `children`), the `theme` setting with its own meaning, the width of a shape without text, and a content field that is not `children` (the type of `themeProp` is in type-checks.ts)
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render } from "@testing-library/react"
@@ -29,7 +29,7 @@ const shelf = () => {
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
   })
-  // 最初のブックを窓に出す（ブックが無ければ、何も開かないステージのブックスクリーンを開く）
+  // Show the first book in the window (if there is no book, open the book screen of a stage that opens nothing)
   if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
     instance.actions.openScreen("@matomezu/base:book-screen", {})
   render(
@@ -60,7 +60,7 @@ const shelf = () => {
   return { instance, on, page, place }
 }
 
-test("タイルを置き、札を足すと中身のフィールド tiles に入る", () => {
+test("Placing a tile and adding a card puts it in the content field tiles", () => {
   const { instance, page, place } = shelf()
   const item = (place({}) as { result: { item: string } }).result.item
   act(() => {
@@ -68,11 +68,11 @@ test("タイルを置き、札を足すと中身のフィールド tiles に入�
       expect(instance.actions.perform("ex5:tile-add", { item, color }, { page: page().id })).toMatchObject({ ok: true })
   })
   expect(page().items![0]!.tiles).toHaveLength(2)
-  // プラグインが持つテーマキーも、タイルの要素で --tiles-fill として読める
+  // theme keys owned by the plugin can also be read as `--tiles-fill` on the tile element
   expect(document.querySelector<HTMLElement>("[data-item]")?.style.getPropertyValue("--tiles-fill")).not.toBe("")
 })
 
-test("自分の認可ステップ: 1 ページの札が 6 枚になると、そのページに札を足すのを止め、止めたステップの id を返す", () => {
+test("own permission step: when a page has 6 cards, adding cards to that page is refused and the id of the step that refused is returned", () => {
   const { instance, page, place } = shelf()
   const item = (place({}) as { result: { item: string } }).result.item
   const add = () => instance.actions.perform("ex5:tile-add", { item, color: "#ff0000" }, { page: page().id })
@@ -83,23 +83,23 @@ test("自分の認可ステップ: 1 ページの札が 6 枚になると、そ�
   expect(page().items![0]!.tiles).toHaveLength(6)
 })
 
-test("ビューの content に、中身のフィールド tiles の札が来る（children でなくても）", () => {
+test("the view's content receives the cards of the content field tiles (even though it is not children)", () => {
   const { instance, page, place } = shelf()
   const item = (place({}) as { result: { item: string } }).result.item
   act(() => {
     instance.actions.perform("ex5:tile-add", { item, color: "#ff0000" }, { page: page().id })
   })
   expect(document.querySelector("[data-ex5-tiles]")?.getAttribute("data-ex5-tiles")).toBe("1")
-  // 形のビューには、ステージの今の倍率も渡る
+  // the shape view also receives the stage's zoom
   expect(document.querySelector("[data-ex5-tiles]")?.getAttribute("data-ex5-zoom")).toBe("1")
 })
 
-test("自分の意味の theme の項目（札の色合い）を持つ形を置ける", () => {
+test("a shape with its own `theme` setting (color tone of the cards) can be placed", () => {
   const { place } = shelf()
   expect(place({ theme: "cool" })).toMatchObject({ ok: true })
 })
 
-test("文字を持たない形は、caption の項目を変えても幅が変わらない", () => {
+test("a shape without text keeps its width when the caption setting changes", () => {
   const { instance, page, place } = shelf()
   const item = (place({ caption: "a" }, 100) as { result: { item: string } }).result.item
   act(() => {
@@ -114,7 +114,7 @@ test("文字を持たない形は、caption の項目を変えても幅が変わ
   expect(page().items![0]!.w).toBe(100)
 })
 
-test("次に置くアイテムの id は、中身のフィールド tiles の札の id とも重ならない", () => {
+test("the id of the next item does not collide with the ids of the cards in the content field tiles", () => {
   const { instance, on, page, place } = shelf()
   const item = (place({}) as { result: { item: string } }).result.item
   let tile = ""
@@ -127,7 +127,7 @@ test("次に置くアイテムの id は、中身のフィールド tiles の札
   expect(ids.has(tile)).toBe(false)
 })
 
-test("自分の道具の組: 棚の図の道具は、選択・仕分け・ハンドの順に回り、道具の切り替えのボタンに仕分けの道具の名前とアイコンが出る", () => {
+test("own tool set: the tools of the shelf page cycle in the order select, sort, hand, and the tool switch button shows the name and icon of the sort tool", () => {
   const { instance } = shelf()
   const tools = [1, 2, 3].map(() => {
     act(() => {
