@@ -26,10 +26,17 @@ export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE, s
     h: len(def.min?.h),
     ...(scaled ? { scale: z.number().positive() } : {}),
     props: def.props,
-    ...Object.fromEntries(Object.entries(def.content ?? {}).map(([k, v]) => [k, v.optional()])),
+    ...contentFieldsOf(def),
     ...(def.capabilities.includes("nests") ? { shapes: z.array(child).min(1).optional() } : {}),
   })
 }
+
+// 形の定義 def の中身のフィールドの形（どれも書かなくてよい）
+const contentFieldsOf = (def: Pick<ShapeItemDef, "content">): Record<string, z.ZodType> =>
+  Object.fromEntries(Object.entries(def.content ?? {}).map(([k, v]) => [k, v.optional()]))
+
+// 形の定義 def の中身（content のフィールドの全部）の形
+export const contentSchema = (def: Pick<ShapeItemDef, "content">): z.ZodObject => z.strictObject(contentFieldsOf(def))
 
 // 置いたつなぐもののデータの形。フィールドの並びは id・item・from・to・props
 export function connectorSchema(def: ConnectorItemDef): z.ZodObject {

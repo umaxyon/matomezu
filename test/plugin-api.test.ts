@@ -332,6 +332,7 @@ test("matomezu が出す名前", () => {
     "headWidth",
     "idInText",
     "idRef",
+    "idsFilled",
     "inPaper",
     "inPlaceText",
     "innerOfPiece",

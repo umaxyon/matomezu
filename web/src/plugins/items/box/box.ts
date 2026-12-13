@@ -5,7 +5,7 @@
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
+import { type Block, type BlockLines, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { BOX_MIN, BOX_SIZE, boxShownLines, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
@@ -48,13 +48,22 @@ const BoxPropsSchema = z
       ),
   })
   .describe(
-    `A box starts empty; add its texts as blocks with ${kit.name("block-add")} (read_page shows them in its blocks, from the top, with a divider between each). Placed without w, it is as wide as the first line of its first block up to 20 characters (64 at the least); without h, tall enough to show all its blocks. Text that does not fit in the height is cut with …`,
+    `A box's texts are its blocks (read_page shows them in its blocks, from the top, with a divider between each): give them in content of @matomezu/paper:item-place as blocks when placing it, or add them with ${kit.name("block-add")}. Placed without w, it is as wide as the first line of its first block up to 20 characters (64 at the least); without h, tall enough to show all its blocks. Text that does not fit in the height is cut with …`,
   )
 
 // 箱の中身の、ブロックの並び（上から。間にはいつも区切り線）
 const BOX_CONTENT = { blocks: z.array(BlockSchema) }
 // 箱の形のデータ（項目とブロックの並び）
 export type BoxShape = { w?: number; h?: number; props: z.output<typeof BoxPropsSchema>; blocks?: readonly Block[] }
+
+// ブロックの項目 b の lines を 1 つの形にする: 折り返すなら lines を持たない
+export function linesSettled<T extends { lines?: BlockLines | undefined }>(b: T): Omit<T, "lines"> {
+  const { lines, ...rest } = b
+  return lines === "single" ? { ...rest, lines } : rest
+}
+// 箱の中身の整え: どのブロックの lines も 1 つの形にする
+const blocksSettled = <B extends BoxShape>(box: B): B =>
+  box.blocks ? { ...box, blocks: box.blocks.map(b => linesSettled(b)) } : box
 
 // 箱と内包ボックスで共通のテーマキー（同じ見た目。プラグインが持ち、アイテムは自分のテーマキーを持たない）
 export const BOX_TOKENS = [
@@ -105,6 +114,7 @@ const BOX_BASE = {
   "@matomezu/paper:in-place": { added: PLACED_WRITE },
   size: BOX_SIZE, // 幅の既定と、置いたときの一番低い高さ
   min: BOX_MIN,
+  settle: blocksSettled,
   sizeOf: (box: BoxShape) => {
     const blocks = box.blocks ?? []
     const w = box.w ?? placedWidth(blocks)
@@ -157,7 +167,8 @@ export const NEST_BOX = kit.defineShape({
   dialogs: { edit: BOX_EDIT_DIALOG.id },
   childOrigin: box => ({ x: NEST_PADDING, y: originY(box) }),
   childBottom: box => (below(box) ? head(box) : NEST_PADDING),
-  settle: (box, before) => {
+  settle: (settling, before) => {
+    const box = blocksSettled(settling)
     if (!before || !box.shapes || below(box) === below(before)) return box
     const dy = originY(box) - originY(before)
     return { ...box, shapes: box.shapes.map(c => ({ ...c, y: c.y + dy })) }

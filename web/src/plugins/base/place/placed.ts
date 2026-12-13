@@ -84,7 +84,7 @@ declare module "../../../core/catalog" {
     figureOf?(item: D): Figure | typeof NO_FIGURE
     // ピクトの大きさを size にした形（figureOf を書いた形が、ピクトの大きさを変えられるようにするとき書く。取れる中で一番近い大きさにする）
     resizedFigure?(item: D, size: Size): D
-    // 項目を変えたあとに形を整えるメソッド（紙とスライドの、項目を変えるアクションが通す。settledShape）。before は変える前の形。
+    // 項目を変えたあとと置くときに形を整えるメソッド（紙とスライドの、項目を変えるアクションと、紙の item-place が通す。settledShape）。before は変える前の形（置くときは無い）。
     // 無ければ、データに持つ w・h を sizeOf の大きさに写す
     settle?(item: D, before?: D): D
     // 子の形を持つ形の、子の領域の左上（形の左上から。キャプションや本文の下など）。無ければ左と上から NEST_PADDING
