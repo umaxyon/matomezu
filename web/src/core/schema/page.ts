@@ -19,7 +19,7 @@ export const PageSchema = z.strictObject({
   // 隠しページ（無い物として扱う。中身は消さない）。持てるのは、タイプの定義が hideable を名乗ったタイプのページだけ（行った後にメディエーターが確かめる）
   hidden: z.literal(true).optional(),
   // 定義の版: ページのタイプと中のアイテムの定義ごとの、このデータを書いた定義の版（版 2 以上の物だけ。無い定義は版 1。core/page-versions.ts）
-  versions: z.record(z.string(), z.number().int().min(2)).optional(),
+  defVersions: z.record(z.string(), z.number().int().min(2)).optional(),
 })
 
 export type Page = z.infer<typeof PageSchema>

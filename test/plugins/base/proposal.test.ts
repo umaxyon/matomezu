@@ -56,7 +56,7 @@ function ready() {
         page: "p1",
         changes: props().changes,
         snapshot: props().snapshot,
-        ...(props().versions ? { versions: props().versions } : {}),
+        ...(props().defVersions ? { defVersions: props().defVersions } : {}),
         ...extra,
       },
       on,
@@ -124,11 +124,11 @@ test("送ったあとに当たる物が変わっていたら反映を断り（pr
 test("送った時の、変えるページの物の定義の版を持ち、今の版と違えば反映を断る（proposal-outdated）。ページは変わらない", () => {
   const { send, props, apply, one, rename, caption } = ready()
   send([rename(one, "AI")])
-  const versions = props().versions ?? {}
+  const versions = props().defVersions ?? {}
   expect(Object.values(versions).length).toBeGreaterThan(0)
   expect(Object.values(versions).every(v => v === 1)).toBe(true)
   const outdated = Object.fromEntries(Object.keys(versions).map(id => [id, 2]))
-  expect(apply({ versions: outdated })).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-outdated" })
+  expect(apply({ defVersions: outdated })).toMatchObject({ ok: false, kind: "@matomezu/base:proposal-outdated" })
   expect(caption(one)).toBe("一")
   expect(apply()).toMatchObject({ ok: true })
 })

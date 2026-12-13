@@ -74,7 +74,7 @@ export function createClipboardWait(deps: {
     if (use === undefined) return NO_CLIPBOARD
     return clipboardOn(inEvent ?? OUTSIDE_EVENT, owner, use, {
       toWindow: setWindowClip,
-      versions: clipVersionsOf(coreCatalog()),
+      defVersions: clipVersionsOf(coreCatalog()),
       passFiles: files => passTo(fileReceivers, stage, id, files),
       passClip: data => passTo(clipReceivers, stage, id, data),
     })

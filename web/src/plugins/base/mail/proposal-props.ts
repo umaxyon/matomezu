@@ -28,17 +28,17 @@ export const ProposalSchema = z.strictObject({
   page: z.string().min(1).optional(), // 変えるページ（許可スコープ。ページを持たないブックや、いくつものページを変えるなら無い）
   changes: ChangesSchema, // 乗せたアクション（順に行う）
   snapshot: SnapshotSchema, // 当たる物の、送った時の自分の値（物のある所〈ページの id か、ブックの id〉→ 物の id → 値）
-  versions: z.record(z.string(), z.number().int().min(1)).optional(), // 変えるページの物の定義の、送った時の版（定義の id → 版。今の版と違えば、この提案は使えない）
+  defVersions: z.record(z.string(), z.number().int().min(1)).optional(), // 変えるページの物の定義の、送った時の版（定義の id → 版。今の版と違えば、この提案は使えない）
   appliedAt: z.string().optional(), // 反映した時点
   failedAt: z.string().optional(), // 反映が失敗した時点
   changed: z.array(z.string()).optional(), // 失敗したときの、変わった・無くなった物の id
 })
 export type ProposalProps = z.output<typeof ProposalSchema>
 
-// 送った時の定義の版 versions が今の定義の版と違うか（今の機能台帳に在る定義だけを比べる。無い定義は、当たる物が読めるかの確かめに任せる。
+// 送った時の定義の版 defVersions が今の定義の版と違うか（今の機能台帳に在る定義だけを比べる。無い定義は、当たる物が読めるかの確かめに任せる。
 // 版を持たない古い提案は違わない）
-export const outdated = (catalog: CoreCatalog, versions: ProposalProps["versions"]): boolean =>
-  Object.entries(versions ?? {}).some(([id, v]) => {
+export const outdated = (catalog: CoreCatalog, defVersions: ProposalProps["defVersions"]): boolean =>
+  Object.entries(defVersions ?? {}).some(([id, v]) => {
     const def = catalog.items.get(id) ?? catalog.pageTypes.get(id)
     return def !== undefined && (def.version ?? 1) !== v
   })
