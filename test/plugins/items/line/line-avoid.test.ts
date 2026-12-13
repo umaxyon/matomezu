@@ -1,9 +1,10 @@
-// 線が、ほかの形の縁・端の形を中に持つ形の文字・ほかの線を避けて通る（items/line/route.ts・spread.ts の fewerCrossings）を、線を描く形（drawLines）で確かめる
+// 線が、ほかの形の縁・端の形を中に持つ形の文字・ほかの線を避けて通る（items/line/route.ts の cheaperRoute・spread.ts の untangleLines）を確かめる
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/plugin-api"
 import { type PortArea, passes, runsAlongEdge, segmentsCross } from "../../../../web/src/plugins/base"
-import { drawLines } from "../../../../web/src/plugins/items/line/drawn"
+import { drawLines, routeInputOf } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
+import { cheaperRoute, route } from "../../../../web/src/plugins/items/line/route"
 
 const line = (id: string, from: string, to: string): PlacedLine => ({
   id,
@@ -35,7 +36,7 @@ test("ほかの形の縁から 6 以内を沿って走る形は選ばず、縁�
 test("端の形を中に持つ形の文字の在る所（見出し）は、通らずに枠を越える", () => {
   const heading = { x: 110, y: 205, w: 80, h: 20 }
   const rects = new Map([
-    ["x", { ...box(0, 200, 300, 200), texts: [heading] }],
+    ["x", { ...box(0, 200, 300, 200), textRects: [heading] }],
     ["a", { ...box(110, 280), ancestors: ["x"] }],
     ["o", box(110, 0)],
   ])
@@ -44,19 +45,91 @@ test("端の形を中に持つ形の文字の在る所（見出し）は、通�
   expect(passes(pts, heading)).toBe(false)
 })
 
-test("先の線と交わる線は、交わらない形があればその形にする（折れ目は 2 本まで増やす）", () => {
+test("交わる 2 本の線は、片方を交わらない形にする（折れ目は 2 本まで増やす）", () => {
   const rects = new Map([
     ["a", box(0, 0)],
     ["b", box(200, 100)],
-    ["c", box(100, 200)],
-    ["d", box(300, 0)],
+    ["c", box(0, 200)],
+    ["d", box(100, 0)],
   ])
-  // c から d への線は、1 本だけなら上に出て右へ折れ、a から b への線と交わる
-  const alone = pathOf([line("v", "c", "d")], rects, "v")
+  // 1 本ずつ描けば、2 本は交わる
+  const hAlone = pathOf([line("h", "a", "b")], rects, "h")
+  const vAlone = pathOf([line("v", "c", "d")], rects, "v")
   const drawn = drawLines([line("h", "a", "b"), line("v", "c", "d")], rects, true)
   const h = drawn.find(d => d.id === "h")?.points ?? []
   const v = drawn.find(d => d.id === "v")?.points ?? []
-  expect(crosses(alone, h)).toBe(true)
-  expect(crosses(v, h)).toBe(false)
-  expect(v.length - 2).toBeLessThanOrEqual(alone.length - 2 + 2)
+  expect(crosses(hAlone, vAlone)).toBe(true)
+  expect(crosses(h, v)).toBe(false)
+  expect(h.length - 2).toBeLessThanOrEqual(hAlone.length - 2 + 2)
+  expect(v.length - 2).toBeLessThanOrEqual(vAlone.length - 2 + 2)
+})
+
+// cheaperRoute（items/line/route.ts）: 点数を下げる形を、候補から選ぶ
+const RECTS = new Map([
+  ["a", box(0, 0)],
+  ["b", box(300, 200)],
+])
+const inputOf = (props: PlacedLine["props"] = {}) =>
+  routeInputOf({ ...line("l", "a", "b"), props }, RECTS, true) as NonNullable<ReturnType<typeof routeInputOf>>
+// 点 q の上を通る形を高くする点数
+const through = (q: Point) => (pts: Point[]) =>
+  pts.slice(1).some((p, i) => {
+    const s = pts[i] as Point
+    return (
+      Math.min(s.x, p.x) <= q.x && q.x <= Math.max(s.x, p.x) && Math.min(s.y, p.y) <= q.y && q.y <= Math.max(s.y, p.y)
+    )
+  })
+    ? 1
+    : 0
+
+test("点数を下げる形があれば選び、下げる形が無いか ok を満たさなければ選ばない", () => {
+  const input = inputOf()
+  const base = route(input)
+  const corner = base.points[1] as Point
+  const better = cheaperRoute(input, base, through(corner), () => true, 2)
+  expect(better).not.toBeNull()
+  expect(through(corner)(better?.points ?? [])).toBe(0)
+  // 点数が下がらない
+  expect(
+    cheaperRoute(
+      input,
+      base,
+      () => 0,
+      () => true,
+      2,
+    ),
+  ).toBeNull()
+  // どの形も ok でない
+  expect(cheaperRoute(input, base, through(corner), () => false, 2)).toBeNull()
+})
+
+test("固定した端はその位置のまま選び、手で直した区間のある線は選び直さない", () => {
+  const input = inputOf({ exitAt: 0.3 })
+  const base = route(input)
+  const start = base.points[0]
+  const better = cheaperRoute(input, base, through(base.points[1] as Point), () => true, 2)
+  if (better) expect(better.points[0]).toEqual(start)
+  const held = inputOf({ exitAt: 0.3, enterAt: 0.1, via: [150] })
+  expect(
+    cheaperRoute(
+      held,
+      route(held),
+      () => 1,
+      () => true,
+      2,
+    ),
+  ).toBeNull()
+})
+
+test("選び直した線の端は、同じ形のほかの線の端と同じ所に置かない", () => {
+  // a から b と a から c。1 本ずつなら、どちらも a の右の辺の真ん中から出る
+  const rects = new Map([
+    ["a", box(0, 100)],
+    ["b", box(300, 0)],
+    ["c", box(300, 200)],
+    ["m", box(150, 60, 40, 120)],
+  ])
+  const drawn = drawLines([line("p", "a", "b"), line("q", "a", "c")], rects, true)
+  const [p, q] = drawn.map(d => d.points[0] as Point)
+  expect(Math.hypot((p?.x ?? 0) - (q?.x ?? 0), (p?.y ?? 0) - (q?.y ?? 0))).toBeGreaterThanOrEqual(6)
 })
