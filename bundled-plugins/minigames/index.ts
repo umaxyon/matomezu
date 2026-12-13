@@ -1,14 +1,15 @@
 // ミニゲームパック: コンテンツエリアで遊ぶゲームを 1 つの追加プラグインにまとめる（外の作り手と同じ口 matomezu だけを読む）。
-// ゲームごとのフォルダ（reversi/）が定義を持ち、ここで合わせる
+// ゲームごとのフォルダ（reversi/・mines/）が定義を持ち、ここで合わせる
 import { definePlugin } from "matomezu"
 import { kit } from "./kit"
+import { MINES_PARTS } from "./mines"
 import { REVERSI_PARTS } from "./reversi"
 
 export const MINIGAMES = definePlugin(
   kit.plugin({
-    subjects: [...REVERSI_PARTS.subjects],
-    actions: [...REVERSI_PARTS.actions],
-    dialogs: [...REVERSI_PARTS.dialogs],
+    subjects: [...REVERSI_PARTS.subjects, ...MINES_PARTS.subjects],
+    actions: [...REVERSI_PARTS.actions, ...MINES_PARTS.actions],
+    dialogs: [...REVERSI_PARTS.dialogs, ...MINES_PARTS.dialogs],
   }),
 )
 
