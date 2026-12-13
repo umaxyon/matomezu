@@ -668,7 +668,7 @@ func TestOneBulkWakesOnce(t *testing.T) {
 			t.Fatalf("ticket-add = %s", got)
 		}
 		wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})) // ここまでの知らせを渡しておく
-		got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-update","args":{"assigneeAdd":"すずめ","bodyAppend":"約束","notify":["すずめ"]},"on":{"record":"`+added.Result.Ticket+`"}}`, map[string]string{aiwire.ParticipantHeader: a})
+		got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-update","args":{"assigneesAdd":["すずめ"],"bodyAppend":"約束","notify":["すずめ"]},"on":{"record":"`+added.Result.Ticket+`"}}`, map[string]string{aiwire.ParticipantHeader: a})
 		if !strings.HasPrefix(got, `{"ok":true`) {
 			t.Fatalf("ticket-update = %s", got)
 		}

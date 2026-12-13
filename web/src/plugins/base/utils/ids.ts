@@ -1,8 +1,10 @@
 // ページの中で作る物の id: アイテムとその中身・タイプがページに足したフィールドの中の物（ツリーの節など）の、どの深さの id とも重ならない値を振る。
 // 中の作りは知らずに、id を持つ物をたどって集める。見るのは渡したページの中だけ（ブックのほかのページの id と重ならないことは、core がアクションの run に渡す newId が守る。core/perform-run.ts の runAction）
 
+import type { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
+import { idlessPaths } from "../../../core/id-ref"
 import { idMaker, idsIn } from "../../../core/ids"
 import type { ItemPage } from "../../../core/placed"
 
@@ -43,6 +45,39 @@ export function renewedIds<T>(catalog: CoreCatalog, page: ItemPage, value: T, ne
     return def?.kind === "connector" ? (def.idProps ?? []) : []
   }
   return renamedIn(value, new Map(idsIn(value).map(id => [id, make()])), idProps)
+}
+
+// 形 schema の値 value のうち、id を持つ物の形の所で id を書いていない物に、id を振った写し。
+// 書いた id はそのまま。ただし、ページ page の中身か taken の id と重なる物と、value の中で前に書いた id と重なる物は振り直す（renewedIds と同じく、ページの id と重ねない）。
+// 振る id は、ページの中身のどの id とも、value に書いた id とも、taken とも、振った id どうしも重ならない。同じ newId の並びなら同じ id になる
+export function idsFilled<T>(
+  schema: z.ZodType,
+  page: ItemPage,
+  value: T,
+  newId: () => string,
+  taken: Iterable<string> = [],
+): T {
+  const { id: _page, ...content } = page
+  const used = new Set([...idsIn(content), ...taken])
+  const make = idMaker(newId, [...used, ...idsIn(value)])
+  const lacks = (id: unknown) => {
+    if (typeof id !== "string" || used.has(id)) return true
+    used.add(id)
+    return false
+  }
+  return idlessPaths(schema, value, lacks).reduce<T>((v, path) => filledAt(v, path, make()), value)
+}
+
+// 値 value の、道 path の所の物に id を書いた写し（id は物の頭に置く）
+function filledAt<T>(value: T, path: readonly (string | number)[], id: string): T {
+  if (path.length === 0) {
+    const { id: _was, ...rest } = value as { id?: unknown }
+    return { id, ...rest } as T
+  }
+  const [head, ...rest] = path
+  if (Array.isArray(value)) return value.map((v, i) => (i === head ? filledAt(v, rest, id) : v)) as T
+  const obj = value as Record<string, unknown>
+  return { ...obj, [head as string]: filledAt(obj[head as string], rest, id) } as T
 }
 
 // 短い id を 1 つ振る: newId（アクションの文脈が振る値）から作り、taken と重なれば振り直す（core の idMaker の 1 つ目）

@@ -26,14 +26,12 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
     },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder, pages } = (await fullIds(page, asked.result)) as {
+  const { book, pages } = (await fullIds(page, asked.result)) as {
     book: string
     binder: string
     pages: string[]
   }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
-  const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
+  const sheet = ((await fullIds(page, asked.result)) as { sheet: string }).sheet
   await page.goto(stagesUrl([{ book, page: pages[0]! }]))
   const right = page.getByRole("button", { name: /右/ })
   await right.click()
@@ -107,13 +105,11 @@ test("問いの文の字を鳥ツールで選ぶと伝言を付けられ、原�
     args: { title: "相談", questions: [{ title: "名前", question: "前の行\\n名前は**どれ**にしますか" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder, pages } = (await fullIds(page, asked.result)) as {
+  const { book, pages } = (await fullIds(page, asked.result)) as {
     book: string
     binder: string
     pages: string[]
   }
-  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
-  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0]! }]))
   const word = page.locator("strong", { hasText: "どれ" })
   await expect(word).toBeVisible()
