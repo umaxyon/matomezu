@@ -1,6 +1,6 @@
 // ゲームパックの見た目: 利用者パネルの［ゲームパック］（押すと画面を替えずに選ぶダイアログを開く）と、コンテンツエリアのゲームパックの画面。
-// 画面は、コンテンツエリアで遊ぶゲーム（リバーシ・地雷さがしの上級）のうち、いちばん新しく始めた物を描く。ゲームが無いままキーや戻るで画面に来たら、選ぶダイアログを開く。
-// ダイアログは、ゲームを選び、地雷さがしなら難しさ（出す場所）とヒントを頼む AI を選んで始める。初級・中級は、始めるまでコンテンツエリアを替えず、始めたらタスクボードを出す。
+// 画面は、コンテンツエリアで遊ぶゲーム（リバーシ・地雷さがしの上級・クロンダイク）のうち、いちばん新しく始めた物を描く。ゲームが無いままキーや戻るで画面に来たら、選ぶダイアログを開く。
+// ダイアログは、ゲームを選び、地雷さがしなら難しさ（出す場所）、クロンダイクならめくる枚数と、ヒントを頼む AI を選んで始める。初級・中級は、始めるまでコンテンツエリアを替えず、始めたらタスクボードを出す。
 // タスクボードで初級・中級が動いている間に押したら、ダイアログは開かず、タスクボードを出してその盤を見せる
 import { NO_OCCUPANT } from "matomezu"
 import {
@@ -19,6 +19,8 @@ import {
 } from "matomezu/ui"
 import { useEffect, useState } from "react"
 import { kit } from "../kit"
+import { KLONDIKE_START } from "../klondike"
+import { KlondikeAreaView, useKlondike } from "../klondike/ui"
 import { MINES_START } from "../mines"
 import { type Level, minesFor } from "../mines/game/rules"
 import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, useMinesOn } from "../mines/ui"
@@ -41,17 +43,21 @@ function useShowArea(): (area: string) => void {
 }
 
 // ゲームパックの画面に出すゲーム: コンテンツエリアで遊ぶ物のうち、いちばん新しく始めた物
-function useAreaGame() {
-  const reversi = useCurrentGame()
-  const mines = useMinesOn("area")
-  if (reversi && mines) return reversi.startedAt > mines.startedAt ? "reversi" : "mines"
-  return reversi ? "reversi" : mines ? "mines" : undefined
+function useAreaGame(): "reversi" | "mines" | "klondike" | undefined {
+  const games = [
+    { game: "reversi" as const, startedAt: useCurrentGame()?.startedAt },
+    { game: "mines" as const, startedAt: useMinesOn("area")?.startedAt },
+    { game: "klondike" as const, startedAt: useKlondike()?.startedAt },
+  ].flatMap(g => (g.startedAt === undefined ? [] : [{ game: g.game, startedAt: g.startedAt }]))
+  games.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
+  return games[0]?.game
 }
 
 function PackAreaView() {
   const t = useMessages(kit)
   const game = useAreaGame()
   const mines = useMinesOn("area")
+  const klondike = useKlondike()
   const shown = useContentAreaShown()
   const { openDialog } = useActions()
   // biome-ignore lint/correctness/useExhaustiveDependencies: 画面が出たときと、ゲームが無くなったときだけ見る
@@ -59,6 +65,12 @@ function PackAreaView() {
     if (shown && game === undefined) openDialog(CHOOSE_DIALOG.id)
   }, [shown, game === undefined])
   if (game === "reversi") return <ReversiAreaView />
+  if (game === "klondike" && klondike)
+    return (
+      <Panel recess className={styles.frame}>
+        <KlondikeAreaView game={klondike} />
+      </Panel>
+    )
   return (
     <Panel recess className={styles.frame}>
       {game === "mines" && mines ? (
@@ -104,6 +116,21 @@ const MinesPicture = () => (
 )
 
 // 難しさの札の絵: どこに出すかの小さな図（カード・レーン・コンテンツエリア）
+const KlondikePicture = () => (
+  <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
+    <rect x="6" y="10" width="26" height="36" rx="3" fill="#17294c" stroke="#f2c56b" transform="rotate(-10 19 28)" />
+    <rect x="22" y="14" width="26" height="36" rx="3" fill="#fff" stroke="#8a8f9c" />
+    <text x="26" y="26" fontSize="10" fontWeight="bold" fill="#c12542">
+      A
+    </text>
+    <circle cx="35" cy="36" r="6" fill="#c12542" />
+    <rect x="34" y="18" width="26" height="36" rx="3" fill="#fff" stroke="#8a8f9c" transform="rotate(10 47 36)" />
+    <text x="40" y="30" fontSize="10" fontWeight="bold" fill="#202337" transform="rotate(10 47 36)">
+      K
+    </text>
+  </svg>
+)
+
 function PlacePicture({ level }: { level: Level }) {
   const lane = (x: number) => <rect x={x} y="6" width="16" height="44" rx="2" fill="#e7ebf0" stroke="#b8c0ca" />
   return (
@@ -141,12 +168,33 @@ function boardFor(level: Level): { w: number; h: number } {
   return { w: fit(window.innerWidth - 380, 60), h: fit(window.innerHeight - 300, 40) }
 }
 
+// ヒントを頼む AI の選び（AI のいるワークルームと「頼まない」。最初は AI のいる最初のワークルーム）
+function useHelper(): [string, (v: string) => void] {
+  const rooms = useWorkroomRows().flatMap(r => (r.participant === NO_OCCUPANT ? [] : [r.room.name]))
+  return useState(rooms[0] ?? NO_HELPER)
+}
+
+function HelperView({ helper, setHelper }: { helper: string; setHelper: (v: string) => void }) {
+  const t = useMessages(kit)
+  const rooms = useWorkroomRows().flatMap(r => (r.participant === NO_OCCUPANT ? [] : [r.room.name]))
+  return (
+    <div className={styles.helper}>
+      <span>{t("Ask hints of")}</span>
+      <RowChoices
+        label={t("Ask hints of")}
+        options={[...rooms.map(r => ({ value: r, label: r })), { value: NO_HELPER, label: t("No hints") }]}
+        value={helper}
+        onChange={setHelper}
+      />
+    </div>
+  )
+}
+
 function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
   const t = useMessages(kit)
   const { perform } = useActions()
   const showArea = useShowArea()
-  const rooms = useWorkroomRows().flatMap(r => (r.participant === NO_OCCUPANT ? [] : [r.room.name]))
-  const [helper, setHelper] = useState(rooms[0] ?? NO_HELPER)
+  const [helper, setHelper] = useHelper()
   const where: Record<Level, string> = {
     beginner: t("On a card of the task board"),
     intermediate: t("In a lane of the task board"),
@@ -185,15 +233,44 @@ function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () =>
           )
         })}
       </div>
-      <div className={styles.helper}>
-        <span>{t("Ask hints of")}</span>
-        <RowChoices
-          label={t("Ask hints of")}
-          options={[...rooms.map(r => ({ value: r, label: r })), { value: NO_HELPER, label: t("No hints") }]}
-          value={helper}
-          onChange={setHelper}
-        />
+      <HelperView helper={helper} setHelper={setHelper} />
+      <div className={styles.buttons}>
+        <ActionButton onClick={onBack}>{t("Back")}</ActionButton>
       </div>
+    </>
+  )
+}
+
+// クロンダイクの段: めくる枚数（1 枚・3 枚）の札とヒントを頼む AI。始めたらゲームパックの画面に出す
+function KlondikeStepView({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
+  const t = useMessages(kit)
+  const { perform } = useActions()
+  const showArea = useShowArea()
+  const [helper, setHelper] = useHelper()
+  const start = (draw: 1 | 3) => {
+    onClose()
+    perform(KLONDIKE_START.id, {
+      draw,
+      seed: Math.floor(Math.random() * 2 ** 31),
+      ...(helper !== NO_HELPER ? { helper } : {}),
+    })
+    showArea(AREA_ID)
+  }
+  return (
+    <>
+      <p className={styles.step}>{t("Choose how many to turn")}</p>
+      <div className={styles.levels}>
+        {([1, 3] as const).map(draw => (
+          <div key={draw} className={styles.level}>
+            <strong>{t(draw === 1 ? "Draw one" : "Draw three")}</strong>
+            <span className={styles.where}>{t(draw === 1 ? "Easier" : "Harder")}</span>
+            <ActionButton primary onClick={() => start(draw)}>
+              {t("Begin")}
+            </ActionButton>
+          </div>
+        ))}
+      </div>
+      <HelperView helper={helper} setHelper={setHelper} />
       <div className={styles.buttons}>
         <ActionButton onClick={onBack}>{t("Back")}</ActionButton>
       </div>
@@ -208,7 +285,7 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
   const card = useMinesOn("card")
   const lane = useMinesOn("lane")
   const onBoard = card ?? lane
-  const [step, setStep] = useState<"games" | "mines">("games")
+  const [step, setStep] = useState<"games" | "mines" | "klondike">("games")
   // タスクボードで初級・中級が動いていれば、選ばずにタスクボードを出す
   // biome-ignore lint/correctness/useExhaustiveDependencies: 開いたときだけ見る
   useEffect(() => {
@@ -234,9 +311,15 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
             <MinesPicture />
             <span>{t("mines")}</span>
           </button>
+          <button type="button" className={styles.game} onClick={() => setStep("klondike")}>
+            <KlondikePicture />
+            <span>{t("klondike")}</span>
+          </button>
         </div>
-      ) : (
+      ) : step === "mines" ? (
         <MinesStepView onBack={() => setStep("games")} onClose={onClose} />
+      ) : (
+        <KlondikeStepView onBack={() => setStep("games")} onClose={onClose} />
       )}
     </Dialog>
   )
