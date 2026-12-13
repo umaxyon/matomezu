@@ -105,19 +105,23 @@ func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 			wanted[[2]string{t.Kind, t.Ref}] = true
 		}
 	}
-	rows, err := tx.Query(`SELECT kind, ref FROM search_docs`)
+	// 置いてある文字と同じ物は書かない
+	rows, err := tx.Query(`SELECT d.kind, d.ref, COALESCE(f.title, ''), COALESCE(f.body, '') FROM search_docs d LEFT JOIN search_fts f ON f.rowid = d.rowid`)
 	if err != nil {
 		return err
 	}
 	var gone []SearchText
+	held := map[[2]string][2]string{}
 	for rows.Next() {
-		var kind, ref string
-		if err := rows.Scan(&kind, &ref); err != nil {
+		var kind, ref, title, body string
+		if err := rows.Scan(&kind, &ref, &title, &body); err != nil {
 			rows.Close()
 			return err
 		}
 		if !alive[kind] || !wanted[[2]string{kind, ref}] {
 			gone = append(gone, SearchText{Kind: kind, Ref: ref, Removed: true})
+		} else {
+			held[[2]string{kind, ref}] = [2]string{title, body}
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -132,6 +136,9 @@ func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
 	}
 	for _, t := range texts {
 		if !alive[t.Kind] {
+			continue
+		}
+		if was, ok := held[[2]string{t.Kind, t.Ref}]; ok && !t.Removed && was == [2]string{t.Title, t.Body} {
 			continue
 		}
 		if err := txPutSearchText(tx, t); err != nil {
