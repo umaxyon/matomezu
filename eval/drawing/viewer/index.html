@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>描き方の指針の比べ</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header id="bar">
+      <label>比べ <select id="plan"></select></label>
+      <label>お題 <select id="subject"></select></label>
+      <label><input type="checkbox" id="overlay" /> 見取り図を重ねる</label>
+      <label><input type="checkbox" id="english" /> 指針を英語で</label>
+      <button id="compare" type="button" disabled>並べて比べる</button>
+      <button id="back" type="button" hidden>← 一覧へ</button>
+    </header>
+    <p id="request"></p>
+    <main id="list">
+      <div id="grid"></div>
+      <aside id="detail"><p class="hint">セルを押すと、その回の指示と結果が出る</p></aside>
+    </main>
+    <main id="side" hidden></main>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>
