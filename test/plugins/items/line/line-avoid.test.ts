@@ -138,3 +138,21 @@ test("覚え（cache）を持って形を動かし続けても、覚えなしで
     expect(kept).toEqual(drawLines(lines, rects, true).map(d => d.points))
   }
 })
+
+test("覚えを持って描く線から外した線も、形を動かして戻すと、覚えなしで描くのと同じ形になる", () => {
+  const lines = [line("h", "a", "b"), line("v", "c", "d")]
+  const cache = newLineCache()
+  const at = (cx: number) =>
+    new Map([
+      ["a", box(0, 0)],
+      ["b", box(200, 100)],
+      ["c", box(cx, 200)],
+      ["d", box(100, 0)],
+    ])
+  drawLines(lines, at(0), true, { cache })
+  // 線 v を描かないあいだに形を動かし、範囲を 2 度変える（2 度目で、前に描いた範囲は今の範囲と同じになる）
+  drawLines(lines.slice(0, 1), at(60), true, { cache })
+  drawLines(lines.slice(0, 1), at(60), true, { cache })
+  const kept = drawLines(lines, at(60), true, { cache }).map(d => d.points)
+  expect(kept).toEqual(drawLines(lines, at(60), true).map(d => d.points))
+})

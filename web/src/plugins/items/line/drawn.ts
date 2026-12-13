@@ -189,7 +189,13 @@ export function drawLines(
   const cache = options.cache
   const rectsKey = cache ? JSON.stringify([...rects]) : ""
   const sameRects = cache?.rects === rectsKey
-  if (cache) cache.rects = rectsKey
+  if (cache) {
+    cache.rects = rectsKey
+    // 覚えは前に描いたときの形の範囲で作ったので、今は描かない線の覚えは捨てる（消して戻した線や、別のページの同じ id の線に使わない）
+    const drawing = new Set(lines.map(l => l.id))
+    for (const id of cache.lines.keys()) if (!drawing.has(id)) cache.lines.delete(id)
+    for (const id of cache.untangled?.keys() ?? []) if (!drawing.has(id)) cache.untangled?.delete(id)
+  }
   for (const l of lines) {
     const v = split.get(l.id)
     const memory = options.memory?.get(l.id) ?? null
@@ -333,13 +339,17 @@ export function linesBelongingPoints(
   return drawLines(handled, rects, elbow).flatMap(d => d.points.slice(1, -1))
 }
 
+// AI のアクションのたびに、重なりと切れた文字の知らせがページの線を全部描き直して通り道を求めるので、画面の線（LineView）と同じ覚えを持ち回す。
+// 覚えは入力が同じ線にだけ使い、描かない線の覚えは捨てるので、描く形は覚えなしと同じ
+const pathsCache = newLineCache()
+
 // ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）と、その行。引数は linesBounds と同じ
 export function linesDrawnPaths(
   lines: readonly ConnectorData[],
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
 ): DrawnPath[] {
-  return drawLines(lines as readonly PlacedLine[], rects, elbow).map(d => ({
+  return drawLines(lines as readonly PlacedLine[], rects, elbow, { cache: pathsCache }).map(d => ({
     id: d.id,
     points: d.points,
     parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],
