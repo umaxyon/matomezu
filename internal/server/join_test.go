@@ -364,7 +364,7 @@ func projectOf(t *testing.T, url string) string {
 	for id := range recordsOf(t, url, "@matomezu/taskboard:project") {
 		return id
 	}
-	code, got := postPerform(t, url, `{"action":"@matomezu/taskboard:project-add","args":{"name":"P"}}`)
+	code, got := postPerform(t, url, `{"action":"@matomezu/taskboard:project-add","args":{"name":"P","prefix":"T-"}}`)
 	var done struct {
 		OK     bool `json:"ok"`
 		Result struct {

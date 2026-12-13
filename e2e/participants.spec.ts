@@ -177,7 +177,7 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   // 主ボタンは［作る］で、［閉じる］はふつうのボタン
   await expect(make).toHaveClass(/submit/)
   await expect(welcome.getByRole("button", { name: "閉じる" })).not.toHaveClass(/submit/)
-  await expect(welcome).toContainText("番号は T-0001 から")
+  await expect(welcome).toContainText("番号は A-0001 から")
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
@@ -187,7 +187,7 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
         await storedRecords<{ id: string; name: string; prefix: string }>(page.request, "@matomezu/taskboard:project")
       ).map(p => [p.name, p.prefix]),
     )
-    .toEqual([["はじめての", "T-"]])
+    .toEqual([["はじめての", "A-"]])
   const [project] = await storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
   await closeWelcome(page)
   await pickFromMenu(page, "コントロールセンター")
