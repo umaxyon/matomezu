@@ -306,8 +306,7 @@ test("［追加プラグインをインストール…］は、入れる元を�
       description: "落ち物",
       installed: "0.3.0",
       change: "newer",
-      origin: { kind: "url", url: "https://example.com/tetris.zip" },
-      installedOrigin: { kind: "path", path: "C:\\work\\tetris" },
+      origin: { kind: "path", path: "C:\\work\\tetris" }, // 入っている物にインストール元の記録が無い（記録より前に入れた物）
       sameOrigin: false,
       keepsOn: false,
       unmet: [],
@@ -322,7 +321,7 @@ test("［追加プラグインをインストール…］は、入れる元を�
     "⚠ どこから来たか確かめられません",
     "入っている 0.3.0 と入れ替えます。入れ替えると無効に戻ります",
     "注意：プラグインは信頼できる物だけ入れて下さい（追加プラグインにもブックの書き換え・削除などが可能です）",
-    "インストール元: https://example.com/tetris.zip",
+    "インストール元: C:\\work\\tetris",
     "テトリス を使う次のプラグインも動かなくなります: @ex/lane",
     "ページ 1 枚が読めない物のフォルダへ移ります",
     "画面を読み直します",

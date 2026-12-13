@@ -50,7 +50,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
-- To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin (`--dir` writes a folder to publish to npm instead). Use install-plugin with the folder while you make it.
+- To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
 
 ## Tests
 
