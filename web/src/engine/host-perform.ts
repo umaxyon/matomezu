@@ -596,8 +596,8 @@ function brokenWordsNotice(catalog: CoreCatalog, pages: ReturnType<typeof change
   return lines ? `Some text now wraps in the middle of a word (as read_page answers brokenWords): ${lines}.` : null
 }
 
-// 重なりの組（物とその中の所、かぶる物とその中の所）
-const overlapKey = (o: AiOverlap): string => JSON.stringify([o.id, o.part ?? "", o.over, o.overPart ?? ""])
+// 重なりの組（種類、物とその中の所、かぶる物とその中の所）
+const overlapKey = (o: AiOverlap): string => JSON.stringify([o.kind, o.id, o.part ?? "", o.over, o.overPart ?? ""])
 
 // 変えたページで、新しく重なった物（前には無かった組。read_page の overlaps と同じ形）
 function overlapsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
