@@ -1,8 +1,8 @@
 // 図面のアクションとコマンドとダイアログ: ページの形を、上下左右の並びを変えずに列と行にそろえ、隣り合う形の間を空ける（自動で整列。確かめてから行う）。
 // 並べ方は align.ts の alignShapes で、親が同じ形どうしごとに、入れ子の箱の中の子から先に並べる（箱は子まで入る大きさに base が広げる）。
-// そろえる端の選び方と、押すだけか詰めるかの候補を、線のもつれ（base の tangleScore）で比べて選ぶ。
+// そろえる端の選び方と、押すだけか詰めるかの候補を、線のもつれ（base の tangleScore）で比べて選ぶ（同じ位置になった候補は 1 つに）。
 // 並べ直したら線の端の固定と手直しを外す（つなぐものの定義の unpin。keepEnds なら外さない）。紙に収まらなければ、紙の中へずらし、
-// 間隔を詰めて試し、それでも収まらなければ断る（可変ページは紙の外へはみ出してよく、印刷区画が増える）
+// 間隔を小さくして試し、元の間より広げない形でも収まらなければ断る（可変ページは紙の外へはみ出してよく、印刷区画が増える）
 import { z } from "zod"
 import {
   type CoreCatalog,
@@ -13,6 +13,7 @@ import {
   SHOWN_KINDS,
   type ShapeData,
   shapesOf,
+  walkShapes,
 } from "../../../plugin-api"
 import {
   extentOf,
@@ -45,10 +46,13 @@ const ALIGN_MARGIN = 16
 // 形 shape の子孫の id
 const descendants = (shape: ShapeData): string[] => (shape.shapes ?? []).flatMap(c => [c.id, ...descendants(c)])
 
-// ページ page の形を、o の並べ方で並べたページ（線の端の固定はそのまま）
-function arranged(catalog: CoreCatalog, page: ItemPage, o: AlignOptions): ItemPage {
-  // 線ごとのキャプションの大きさ
-  const captions = pathTextSizes(catalog, page)
+// ページ page の形を、o の並べ方で並べたページ（線の端の固定はそのまま）。captions は線ごとのキャプションの大きさ（base の pathTextSizes）
+function arranged(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  captions: ReadonlyMap<string, { w: number; h: number }>,
+  o: AlignOptions,
+): ItemPage {
   const lines = connectorsOf(page)
   // 親が同じ形 shapes を並べた並び（子から先に）
   const level = (shapes: readonly ShapeData[]): ShapeData[] => {
@@ -97,12 +101,19 @@ function onPaper(catalog: CoreCatalog, page: ItemPage, grows: boolean): ItemPage
 function alignedPage(catalog: CoreCatalog, page: ItemPage, keepEnds: boolean): ItemPage | null {
   const grows = growOf(catalog, page) !== NO_GROW
   const ends = (p: ItemPage) => (keepEnds ? p : unpinPage(catalog, p))
+  const captions = pathTextSizes(catalog, page)
+  // 同じ位置になった候補は 1 つに（点数を付ける手間を減らす）
+  const seen = new Set<string>()
   for (const gaps of GAPS) {
     const fit: ItemPage[] = []
     for (const pack of [false, true])
       for (const edge of ["near", "center"] as const) {
-        const placed = onPaper(catalog, ends(arranged(catalog, page, { ...gaps, edge, pack })), grows)
-        if (placed) fit.push(placed)
+        const placed = onPaper(catalog, ends(arranged(catalog, page, captions, { ...gaps, edge, pack })), grows)
+        const key = placed && JSON.stringify(walkShapes(placed).map(s => [s.at.x, s.at.y]))
+        if (placed && key && !seen.has(key)) {
+          seen.add(key)
+          fit.push(placed)
+        }
       }
     const [first, ...rest] = fit
     if (first)
@@ -117,7 +128,7 @@ function alignedPage(catalog: CoreCatalog, page: ItemPage, keepEnds: boolean): I
 export const PAGE_ALIGN = kit.defineAction({
   id: "page-align",
   aiDescription:
-    "Tidy the shapes of a drawing page without changing their order (which is left of, right of, above or below which): shapes nearly in a column are lined up on the edge they were nearest on (left, middle or right; rows likewise on top, middle or bottom), and shapes side by side get a gap wide enough for the caption of a line between them. Shapes inside a nest box are tidied inside it first. Of these ways (and the same packed closer), the one whose lines cross and overlap least is taken. Lines lose their fixed ends and hand-set routes unless keepEnds is true. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) they may go beyond the paper, adding print areas.",
+    "Tidy the shapes of a drawing page without changing their order (which is left of, right of, above or below which): shapes nearly in a column are lined up on the edge they were nearest on (left, middle or right; rows likewise on top, middle or bottom), and shapes side by side get a gap wide enough for the caption of a line between them. Shapes inside a nest box are tidied inside it first. Of these ways (and the same packed closer), the one whose lines cross and overlap least is taken. If none fits on the paper, smaller gaps are tried, then gaps no wider than before. Lines lose their fixed ends and hand-set routes unless keepEnds is true. It is refused if the shapes do not fit on the paper even with smaller gaps; on a variable page (grows) they may go beyond the paper, adding print areas.",
   title: "Auto align",
   target: "page",
   args: z.strictObject({ keepEnds: z.boolean().optional() }),
