@@ -2,17 +2,16 @@
 // ページに合わせると変わる形（形の定義の adapt で変わる形）があるときだけ、それも合わせるかの切り替えを、変わる形の名前を並べて出す
 // （最初はオフ。置いたときのままを保つ）。
 // 断られたら、閉じずに理由を出す（認可ステップが止めたならそのステップの名前、ほかは紙に収まらない）
-import { useId, useState } from "react"
+import { useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../plugin-api"
 import { type DialogProps, useCoreCatalog, useMessages, usePageById, usePerform } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
-import { ActionButton, Dialog, Form, Problem, rowClass, Switch } from "../../base/ui"
+import { RunDialog, rowClass, Switch } from "../../base/ui"
 import { adaptedTitles, PAGE_ALIGN } from "./actions"
 import { kit } from "./kit"
 
 export function AlignDialog({ args, onClose }: DialogProps<{ page: string }>) {
   const t = useMessages(kit)
-  const form = useId()
   const catalog = useCoreCatalog()
   const found = usePageById(args.page)
   const page = found === NO_PAGE ? undefined : found
@@ -29,28 +28,21 @@ export function AlignDialog({ args, onClose }: DialogProps<{ page: string }>) {
     else setRefused(refusalMessage(catalog, done, kit.message("Does not fit on the paper")))
   }
   return (
-    <Dialog
+    <RunDialog
       title={t("Auto align")}
+      question={t("Arrange the layout automatically?")}
+      run={t("Run")}
+      cancel={t("Cancel")}
+      problem={refused && t(refused)}
+      onRun={run}
       onClose={onClose}
-      actions={
-        <>
-          <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
-          <ActionButton form={form} primary>
-            {t("Run")}
-          </ActionButton>
-        </>
-      }
     >
-      <Form id={form} ready onSubmit={run}>
-        <p>{t("Arrange the layout automatically?")}</p>
-        {adaptable && (
-          <div className={rowClass}>
-            <span>{label}</span>
-            <Switch label={label} checked={adapt} onChange={setAdapt} />
-          </div>
-        )}
-        {refused && <Problem>{t(refused)}</Problem>}
-      </Form>
-    </Dialog>
+      {adaptable && (
+        <div className={rowClass}>
+          <span>{label}</span>
+          <Switch label={label} checked={adapt} onChange={setAdapt} />
+        </div>
+      )}
+    </RunDialog>
   )
 }

@@ -57,4 +57,13 @@ export const MENU_ICONS = {
   add: icon(<path d="M12 5v14M5 12h14" />),
   // 元を開く（参照・スクラップの元）
   source: icon(<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />),
+  // 自動で整列（縦の線にそろって並ぶ 3 つの箱）
+  align: icon(
+    <>
+      <path d="M12 2v20" />
+      <rect x="7" y="3" width="10" height="4" rx="1" />
+      <rect x="5" y="10" width="14" height="4" rx="1" />
+      <rect x="8" y="17" width="8" height="4" rx="1" />
+    </>,
+  ),
 } as const
