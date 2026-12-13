@@ -1,4 +1,4 @@
-// ex13 のスクリーン: 条件で読んだメモを並べ、済みにすると消える
+// ex13 screen: lists the memos read with a condition; marking one done removes it
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import {
@@ -14,7 +14,7 @@ import EX13_UI from "../ui"
 
 afterEach(cleanup)
 
-test("メモのスクリーン: このボードの済んでいないメモを新しい順に出し、✓ で済みにすると消える", () => {
+test("memo screen: shows the undone memos of this board newest first, and ✓ marks one done and removes it", () => {
   const m = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX13_UI],
@@ -31,7 +31,7 @@ test("メモのスクリーン: このボードの済んでいないメモを新
   act(() => {
     m.actions.openScreen("ex13:memo-screen", { board: "a" })
   })
-  // メモの行は、✓ のボタンを持つ行（後ろのコントロールセンターの一覧は数えない）
+  // A memo row is a row with a ✓ button (the list in the control center behind is not counted)
   const items = () => screen.getAllByRole("button", { name: "✓" }).map(b => b.closest("li")?.firstChild?.textContent)
   expect(items()).toEqual(["a3", "a2", "a1"])
   fireEvent.click(screen.getAllByRole("button", { name: "✓" })[0] as HTMLElement)

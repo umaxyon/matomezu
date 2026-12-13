@@ -226,9 +226,9 @@ func TestReadPageTellsTheFolderOfThePage(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, entriesStore(t))
 	for path, want := range map[string]string{
-		"/api/ai/pages/p1":           `{"annotations":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
+		"/api/ai/pages/p1":           `{"annotations":[],"brokenWords":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
 		"/api/ai/pages/p1?outline=1": `{"annotations":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
-		"/api/ai/pages/s1":           `{"annotations":[],"entry":{"kind":"book","id":"b2"},"folder":"f1",`,
+		"/api/ai/pages/s1":           `{"annotations":[],"brokenWords":[],"entry":{"kind":"book","id":"b2"},"folder":"f1",`,
 	} {
 		code, body := send(t, "GET", s.URL+path, "", ai)
 		if shown, _ := withoutColors(t, body); code != 200 || !strings.HasPrefix(shown, want) {

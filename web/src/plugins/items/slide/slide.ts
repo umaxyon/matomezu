@@ -49,12 +49,19 @@ import {
   textBoxOutline,
 } from "./props"
 import { fractionIn, pointsOnPaper } from "./rect"
-import { DEFAULT_FONT_SIZE, EMPTY_TEXT_WIDTH, TEXT_LINE_HEIGHT, type TextLook, textFitSize } from "./text-fit"
+import {
+  DEFAULT_FONT_SIZE,
+  EMPTY_TEXT_WIDTH,
+  TEXT_LINE_HEIGHT,
+  type TextLook,
+  textFitSize,
+  textFrameLines,
+} from "./text-fit"
 
 // 置くと最背面に入る形の印（拡張ポイントに書き足した、自分の名前）
 export const BEHIND = kit.name("behind")
 
-// slide に置ける形・slide の上で回せる形のケイパビリティ
+// slide に置ける形・slide の上で回せる形・slide で中身ごと拡大して描ける形のケイパビリティ
 export const ON_SLIDE = kit.name("on-slide")
 export const ROTATES = kit.name("rotates")
 const DRAWING_CAPABILITIES = [ON_SLIDE, ROTATES] as const
@@ -63,6 +70,7 @@ declare module "../../../core/catalog" {
   interface CapabilityTable {
     "@matomezu/slide:on-slide": true // 形だけの並び（ページの slide）に置ける
     "@matomezu/slide:rotates": true // slide の上で回せる（項目に角度 rotation を持つ）
+    "@matomezu/slide:scales": true // slide で中身ごと拡大して描ける（タイプが slide.scaled に印で選ぶ）
   }
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     // 置くと最背面に入る形（模様など）。置くアクション slide-place が読む（写しを貼るときも slide-place を通る）
@@ -176,6 +184,10 @@ function textItemParts<P extends { text: string }>(look: (props: P) => TextLook)
       const need = textFitSize(item.props.text, look(item.props), size.w).h
       return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
     },
+    // AI に見せる語の途中の折り返しが見る、描いた行
+    shownLinesOf: (item: { props: P }, size: Size) => [
+      { part: "text", lines: textFrameLines(item.props.text, look(item.props), size.w) },
+    ],
     minimap: (item: { props: P }, r: Rect): MinimapMark[] => {
       const l = look(item.props)
       return l.box ? [outlineMinimapMark(textBoxOutline({ ...l, box: l.box }, r), r)] : []
@@ -307,7 +319,7 @@ export const RECTANGLE = kit.defineShape({
 export const PATTERN_SHAPE = kit.defineShape({
   id: "slide-pattern",
   kind: "shape",
-  version: 2,
+  version: 1,
   title: "Pattern",
   capabilities: DRAWING_CAPABILITIES,
   toolbox: true,

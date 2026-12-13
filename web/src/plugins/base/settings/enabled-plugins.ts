@@ -7,7 +7,7 @@ import { BROKEN } from "../../../core/folders"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
 import type { Params } from "../../../core/i18n/i18n"
 import type { Warning } from "../../../core/warnings"
-import type { PluginProblems, UnmetDependency } from "../../../store/host-state"
+import type { InstallOrigin, PluginProblems, UnmetDependency, VersionChange } from "../../../store/host-state"
 import type { Plugin } from "../../../store/plugin"
 import { kit } from "../kit"
 import type { MovedPlace } from "../library/library-rows"
@@ -120,9 +120,29 @@ export interface Uninstalling {
   annotations: number
 }
 
+// インストール元 o を出す文
+export const originText = (o: InstallOrigin, t: Say): string => {
+  switch (o.kind) {
+    case "path":
+      return o.path
+    case "npm":
+      return o.registry === NPM_REGISTRY
+        ? t("npm {name}", { name: o.name })
+        : t("npm {name} ({registry})", { name: o.name, registry: o.registry })
+    case "url":
+      return o.url
+    case "upload":
+      return t("a zip sent from the browser")
+  }
+}
+
+// npm の既定のレジストリ（インストール元の文で、これなら書かない）
+const NPM_REGISTRY = "https://registry.npmjs.org/"
+
 // 確かめている事: 設定を next に変えると、moving が読めない物のフォルダへ移り、プラグイン stops（出す名前）が止まる
 // インストールを確かめている事: 常駐が読んだ入れる元 staged（名乗った id・出す名前 plugin・版 version・概要 description）と、
-// 入っている同じ id の物の版 installed。入れると無効に戻るので止まる物 stops（出す名前）と移る物 moving
+// 入っている同じ id の物の版 installed とそこからの変わり方 change、インストール元 origin と入っている物のインストール元 installedOrigin、
+// 同じ所から来たか sameOrigin、有効のまま入れ替わるか keepsOn、足りない依存先 unmet。入れると無効に戻るので止まる物 stops（出す名前）と移る物 moving
 export interface Installing {
   staged: string
   id: string
@@ -130,6 +150,12 @@ export interface Installing {
   version: string
   description?: string
   installed?: string
+  change: VersionChange
+  origin: InstallOrigin
+  installedOrigin?: InstallOrigin
+  sameOrigin: boolean
+  keepsOn: boolean
+  unmet: readonly UnmetDependency[]
   stops: readonly string[]
   moving: Moving
 }

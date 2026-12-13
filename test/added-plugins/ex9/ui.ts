@@ -1,4 +1,4 @@
-// ex9 の見た目: 画面に足す物は無い（対象の種類とアクションだけを足す）
+// UI of ex9: adds nothing to the screen (it adds only a subject and actions)
 import { definePluginUi } from "matomezu/ui"
 import { EX9 } from "."
 

@@ -2,6 +2,7 @@
 // core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
 import type { CoreCatalogParts } from "../core-catalog"
 import type { AwaitingEndedFollowStepDef, EntryFollowStepDef, SentFollowStepDef } from "../def/follow-step"
+import type { Versioned } from "../def/migrate"
 import { type Problem, problem } from "../errors"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
@@ -89,6 +90,17 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.subjects)
     if (s.boundEntry !== undefined && !(s.boundEntry in (s.keys ?? {})))
       problems.push(problem("E135", { id: s.id, key: s.boundEntry }))
+  // アーカイブの元になる種類は、ほかの物と一緒に消えない
+  for (const s of parts.subjects)
+    for (const field of ["boundEntry", "boundRecords"] as const)
+      if (s.archive !== undefined && s[field] !== undefined) problems.push(problem("E165", { id: s.id, field }))
+  // 版の移し替えは、1 から一つ前の版までが揃い、ほかの版を持たない
+  for (const [kind, defs] of [
+    ["item", parts.items],
+    ["pageType", parts.pageTypes],
+    ["subject", parts.subjects],
+  ] as const)
+    for (const d of defs as readonly Versioned[]) problems.push(...migrateProblems(kind, d))
   return problems
 }
 
@@ -190,4 +202,17 @@ function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
         : []
     })
     .filter(f => f.watched.length > 0)
+}
+
+// 定義 d の版と移し替えの関数の決まり: 版は 1 以上の整数（E168）。版 2 以上は 1 から一つ前の版までの関数を持ち（E166）、それ以外の版の関数を持たない（E167）
+function migrateProblems(kind: string, d: Versioned): Problem[] {
+  const version = d.version ?? 1
+  if (!Number.isInteger(version) || version < 1) return [problem("E168", { kind, id: d.id, version: `${version}` })]
+  const steps = Object.keys(d.migrate ?? {})
+  const missing = Array.from({ length: version - 1 }, (_, i) => i + 1).filter(v => d.migrate?.[v] === undefined)
+  const stray = steps.filter(k => !(Number.isInteger(Number(k)) && Number(k) >= 1 && Number(k) < version))
+  return [
+    ...missing.map(from => problem("E166", { kind, id: d.id, version: `${version}`, from: `${from}` })),
+    ...stray.map(from => problem("E167", { kind, id: d.id, version: `${version}`, from })),
+  ]
 }

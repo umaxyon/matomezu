@@ -3,6 +3,8 @@ package server
 import (
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 自分で読み直せる分だけが古い会話には、部品が訊いたら同じ印に 1 度だけ読み直すと答える。読み直したあとも同じ印で古いと 2 度届けば、起動し直しが要ると窓に知らせる
@@ -77,5 +79,27 @@ func TestPluginUpdateRestartIsShownOnlyOnTheScreen(t *testing.T) {
 	}
 	if due, _ := call(t, "POST", s.URL+"/api/ai/reload-due", `{"sessionId":"SA"}`, nil); !strings.Contains(due, `"reload":false`) {
 		t.Fatalf("reload-due = %s", due)
+	}
+}
+
+// MCP が本体の入れ替わりを添えた参加者は、窓に起動し直しが要ると知らせる。話しかけのフックが部品は古くないと届けても消えず、
+// 入れ替わりを添えない MCP の呼び出し（起動し直した会話の新しい MCP）で消える
+func TestMCPExeReplacedAsksForARestartUntilACallWithoutIt(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	pending := func() string { return hub.ParticipantLive()[a].PendingUpdate }
+
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: a, aiwire.ExeReplacedHeader: "1"})
+	if got := pending(); got != "restart" {
+		t.Fatalf("pendingUpdate after a replaced MCP's call = %q", got)
+	}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA"}`, nil); strings.Contains(got, "restart") || pending() != "restart" {
+		t.Fatalf("talked without a stale plugin cleared it: %s, %q", got, pending())
+	}
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.ParticipantHeader: a})
+	if got := pending(); got != "" {
+		t.Fatalf("pendingUpdate after a call without it = %q", got)
 	}
 }

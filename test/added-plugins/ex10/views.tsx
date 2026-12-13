@@ -1,4 +1,4 @@
-// ex10 のステージの上の行に置くタブ（押すと、画面の場所に入るプラグイン状態 tab が変わる）
+// Tabs placed in the row above the stage in ex10 (pressing one changes the plugin state `tab`, which is kept in the address)
 import { useMessages, usePluginState, useSetPluginState } from "matomezu/ui"
 import { EX10_TAB } from "."
 import { kit } from "./kit"

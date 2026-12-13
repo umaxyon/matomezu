@@ -1,9 +1,9 @@
-// ex13: レコードとスクリーンを両方使う追加プラグインの見本（メモ）。自分のレコードの種類（メモ）を索引キー付きで持ち、
-// アクションは同じボードのメモの索引キーだけを読んで上限を守り、スクリーンはボード 1 枚分の済んでいないメモを条件で読んで並べる
+// ex13: example added plugin that uses both records and a screen (memo). It has its own subject (memo) with index keys.
+// The action reads only the index keys of the memos on the same board to keep the limit; the screen reads the undone memos of one board with a condition and lists them
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 
-// メモ: ボードの名前・本文・ボードごとの番号・済んだ時点。索引キーは、探す・並べるのに使う 3 つ
+// Memo: board name, text, number per board, time it was done. The 3 index keys are used to search and sort
 export const MEMO = kit.defineSubject({
   id: "memo",
   title: "memo",
@@ -25,10 +25,10 @@ export const MEMO = kit.defineSubject({
   aiList: { order: { key: "order", dir: "desc" }, limit: 20 },
 })
 
-// ボード 1 枚に残すメモの数
+// Number of memos kept per board
 const MEMO_MAX = 100
 
-// メモを足す。読むのは、同じボードのメモの索引キーだけ（中身は開けない）。上限を超えたら古い物から消す
+// Add a memo. It reads only the index keys of the memos on the same board (the contents cannot be opened). Over the limit, the oldest are deleted
 
 export const MEMO_ADD = kit.defineAction({
   id: "memo-add",
@@ -36,20 +36,20 @@ export const MEMO_ADD = kit.defineAction({
   aiDescription: "Add a memo to a board. The board keeps the newest 100 memos.",
   target: MEMO.id,
   args: z.strictObject({ board: z.string().min(1), text: z.string().min(1).max(2000) }),
-  // 条件に書けるのは宣言した索引キーと、その値の型だけ（宣言に無い名前や、型の違う値は型の誤り）
+  // A condition can use only the declared index keys and the types of their values (an undeclared name or a value of another type is a type error)
   reads: args => [{ subject: MEMO.id, where: [{ key: "board", eq: args.board }], keysOnly: true }],
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "this adds a new memo: leave on out" }
     if (!ctx.number) return { declined: "no memo number is given to this action" }
     const next = { id: ctx.newId(), board: args.board, text: args.text, order: ctx.number(args.board) }
-    // 索引キーの値は宣言どおりの型（order は数）
+    // Index key values have the declared types (`order` is a number)
     const old = Object.entries(ctx.keys?.[MEMO.id] ?? {}).sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
     const over = old.slice(0, Math.max(0, old.length + 1 - MEMO_MAX))
     return { next, others: over.map(([id]) => ({ id, record: "removed" as const })), result: { memo: next.id } }
   },
 })
 
-// 済みにする。読むのは宛先の 1 件だけなので、reads は書かない
+// Mark done. It reads only the one target record, so `reads` is not written
 export const MEMO_DONE = kit.defineAction({
   id: "memo-done",
   title: "done memo",
@@ -63,7 +63,7 @@ export const MEMO_DONE = kit.defineAction({
   },
 })
 
-// ボード 1 枚分のメモを見せるスクリーン（渡す値はボードの名前。同じ定義から何枚でも開ける）
+// Screen showing the memos of one board (the value passed is the board name; any number can be opened from the same definition)
 export const MEMO_SCREEN = kit.defineScreen({
   id: "memo-screen",
   title: "memos",

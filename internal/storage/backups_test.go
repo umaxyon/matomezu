@@ -60,6 +60,7 @@ var t0 = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
 // 取ったバックアップは新しい順に並び、名前からきっかけ・時刻・形の番号を読む。名前の形の違うファイルは数えない。
 // 古い物を消すときは、指したきっかけの物だけを数える
 func TestTakeListAndPrune(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	s := withMark(t, filepath.Join(dir, "data.db"), "a")
 	defer s.Close()
@@ -92,6 +93,7 @@ func TestTakeListAndPrune(t *testing.T) {
 
 // 戻すと、データはバックアップの時点になり、戻す前のデータは「戻す前」のバックアップに残る。今の matomezu より新しい形のバックアップは戻さない
 func TestRestore(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	data, dst := filepath.Join(dir, "data.db"), filepath.Join(dir, "backups")
 	s := withMark(t, data, "old")
@@ -137,6 +139,7 @@ func TestRestore(t *testing.T) {
 
 // 毎日の分は、書き込みがあり、その日にまだ取っていないときだけ取る（同じ日に 2 回は取らず、書き込みの無い日は取らない）。古い物は残す数を超えたら消す
 func TestDailyTakesOnlyOnDaysWithWrites(t *testing.T) {
+	sqliteOnly(t)
 	dir := t.TempDir()
 	s := withMark(t, filepath.Join(dir, "data.db"), "a")
 	defer s.Close()

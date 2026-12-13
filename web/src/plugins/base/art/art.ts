@@ -38,8 +38,14 @@ const ArtPropsSchema = z.strictObject({
 export type ArtProps = z.infer<typeof ArtPropsSchema>
 
 // シェイプが持つケイパビリティ（並びの型のまま持たせ、ページの型がケイパビリティの印からシェイプの id を引けるようにする。core/schema/book.ts）
-// 形だけの並び（slide）にも置ける（回せない）
-const ART_CAPABILITIES = ["connectable", "resizable", "@matomezu/slide:on-slide", kit.name("art")] as const
+// 形だけの並び（slide）にも置け（回せない）、slide で中身ごと拡大して描ける
+const ART_CAPABILITIES = [
+  "connectable",
+  "resizable",
+  "@matomezu/slide:on-slide",
+  "@matomezu/slide:scales",
+  kit.name("art"),
+] as const
 
 // シェイプか（ケイパビリティ @matomezu/base:art を持つ形。どのプラグインが作った物も）
 export const isArt = (def: Pick<ItemDef, "capabilities">): boolean => def.capabilities.includes(kit.name("art"))
@@ -108,6 +114,8 @@ export function defineArt<
       const { text, lines } = artLayout(picture, s.props, s.w)
       return lines.length > 0 ? [{ part: "caption", rect: text }] : []
     },
+    // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
+    shownLinesOf: s => [{ part: "caption", lines: artLayout(picture, s.props, s.w).lines }],
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
     // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
     aiPaint: {

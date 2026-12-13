@@ -69,6 +69,21 @@ func MarketplacePath(data []byte) (path string, found bool, err error) {
 
 // SetPluginEnabled は、Codex にプラグインの有効・無効を利用者の設定へ書かせる。
 func SetPluginEnabled(executable string, enabled bool, diagnostics io.Writer) error {
+	return withAppServer(executable, diagnostics, func(call appServerCall) error {
+		_, err := call("config/value/write", map[string]any{
+			"keyPath":       "plugins." + PluginID + ".enabled",
+			"value":         enabled,
+			"mergeStrategy": "upsert",
+		})
+		return err
+	})
+}
+
+// appServerCall は、Codex の app-server に 1 つ頼み、答えの result を返す
+type appServerCall func(method string, params any) (json.RawMessage, error)
+
+// withAppServer は、Codex の app-server を標準入出力で立て、名乗ってから use に頼ませ、終われば止める（15 秒で打ち切る）
+func withAppServer(executable string, diagnostics io.Writer, use func(appServerCall) error) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, executable, "app-server", "--listen", "stdio://")
@@ -92,42 +107,41 @@ func SetPluginEnabled(executable string, enabled bool, diagnostics io.Writer) er
 	}()
 	write := json.NewEncoder(in)
 	read := bufio.NewReader(out)
-	call := func(id int, method string, params any) error {
+	id := 0
+	call := func(method string, params any) (json.RawMessage, error) {
+		id++
 		if err := write.Encode(map[string]any{"id": id, "method": method, "params": params}); err != nil {
-			return err
+			return nil, err
 		}
 		for {
 			line, err := read.ReadBytes('\n')
 			if err != nil {
-				return fmt.Errorf("reading Codex's %s response: %w", method, err)
+				return nil, fmt.Errorf("reading Codex's %s response: %w", method, err)
 			}
 			var response struct {
-				ID    int `json:"id"`
-				Error *struct {
+				ID     int             `json:"id"`
+				Result json.RawMessage `json:"result"`
+				Error  *struct {
 					Message string `json:"message"`
 				} `json:"error"`
 			}
 			if err := json.Unmarshal(line, &response); err != nil {
-				return err
+				return nil, err
 			}
 			if response.ID != id {
 				continue
 			}
 			if response.Error != nil {
-				return errors.New(response.Error.Message)
+				return nil, errors.New(response.Error.Message)
 			}
-			return nil
+			return response.Result, nil
 		}
 	}
-	if err := call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": "1"}}); err != nil {
+	if _, err := call("initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": "1"}}); err != nil {
 		return err
 	}
 	if err := write.Encode(map[string]string{"method": "initialized"}); err != nil {
 		return err
 	}
-	return call(2, "config/value/write", map[string]any{
-		"keyPath":       "plugins." + PluginID + ".enabled",
-		"value":         enabled,
-		"mergeStrategy": "upsert",
-	})
+	return use(call)
 }

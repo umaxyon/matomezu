@@ -1,4 +1,5 @@
-// 読めない物が移った・戻ったときの知らせ（窓が読み直したあと 1 回）: 移った物の数と訳ごとの数（多い順に 3 行まで、残りは「ほか」）と、戻った物の数のダイアログ。
+// 読めない物が移った・戻ったときと、データの形を移し替えたときの知らせ（窓が読み直したあと 1 回）: 移った物の数と訳ごとの数（多い順に 3 行まで、残りは「ほか」）と、戻った物の数と、
+// 移し替えたページとレコードの数（プラグインごと）のダイアログ。
 // 移った物が在れば［閉じる］［見る］（読めない物のフォルダを開く）、戻っただけなら［閉じる］だけ。訳に無効のプラグインが在れば、間に［設定を開く］
 // （設定画面のプラグインの設定カテゴリを開く。無効のプラグインが 1 つなら、その行に絞る。ビジターの窓では出さない）。閉じたら、同じ窓では二度と出さない（閉じた印はプラグイン状態 unreadable-notice-closed）。
 // 何を知らせるかはホストクライアントが決めて運ぶ（自分の設定で無効にして移った分は除いてある）
@@ -13,6 +14,7 @@ import { useActor, useMatomezuState } from "../../../ui/store-context"
 import { Confirm, Notice } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import { PLUGINS_CATEGORY } from "../settings/categories"
+import { usePluginTitle } from "../settings/hooks"
 import { useOpenSettings } from "../settings/open-settings"
 import { usePutViewInside } from "../window/views-inside-hooks"
 import { useUnreadableNotice } from "./hooks"
@@ -32,6 +34,7 @@ function UnreadableNoticeView() {
   const reasonOf = useReasonOf()
   const reasonText = useReasonText()
   const settable = !isVisitor(useActor())
+  const pluginTitle = usePluginTitle()
   const items = (notice?.moved ?? []).map(m => ({
     reason: reasonOf(m.code, m.type ?? NO_TYPE, m.owners ?? []),
     count: m.count,
@@ -48,10 +51,31 @@ function UnreadableNoticeView() {
   }
   if (!notice || closed) return null
   const moved = notice.moved.reduce((n, m) => n + m.count, 0)
-  if (moved === 0 && notice.returned === 0) return null
+  // 移し替えたプラグインごとの数（ページとレコードを足す）。訳の行と同じく、多い順に SHOWN_REASONS 行まで、残りは「ほか」
+  const migratedCounts = (notice.migrated ?? [])
+    .map(m => ({ plugin: m.plugin, count: (m.pages ?? 0) + (m.records ?? 0) }))
+    .sort((a, b) => b.count - a.count)
+  const migratedRest = migratedCounts.slice(SHOWN_REASONS).reduce((n, m) => n + m.count, 0)
+  const migrated = [
+    ...migratedCounts
+      .slice(0, SHOWN_REASONS)
+      .map(m => t("{reason}: {count}", { reason: pluginTitle(m.plugin), count: m.count })),
+    ...(migratedRest > 0 ? [t("{count} more", { count: migratedRest })] : []),
+  ]
+  if (moved === 0 && notice.returned === 0 && migrated.length === 0) return null
   const close = () => setClosed(NOTICE_CLOSED)
   const returned = t("{count} items are readable again and went back", { count: notice.returned })
-  if (moved === 0) return <Notice message={returned} close={t("Close")} onClose={close} />
+  const migratedTitle = t("Moved the data to the shape of the new versions")
+  if (moved === 0 && migrated.length === 0) return <Notice message={returned} close={t("Close")} onClose={close} />
+  if (moved === 0)
+    return (
+      <Notice
+        message={migratedTitle}
+        detail={[...migrated, ...(notice.returned > 0 ? [returned] : [])]}
+        close={t("Close")}
+        onClose={close}
+      />
+    )
   // 訳の言葉ごとの数（同じプラグインの別のタイプは 1 行にまとめる）。多い順
   const counts = new Map<string, number>()
   for (const { reason, count } of items) {
@@ -67,6 +91,7 @@ function UnreadableNoticeView() {
         ...reasons.slice(0, SHOWN_REASONS).map(([reason, count]) => t("{reason}: {count}", { reason, count })),
         ...(rest > 0 ? [t("{count} more", { count: rest })] : []),
         ...(notice.returned > 0 ? [returned] : []),
+        ...(migrated.length > 0 ? [migratedTitle, ...migrated] : []),
       ]}
       ok={t("View")}
       cancel={t("Close")}

@@ -5,7 +5,13 @@
 // あわせて、作業のレコードの種類（workroomWorkSubjects）が workClosed と workRecordName を持つかの台帳アセンブルの確かめ
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
-import type { BackyardFollow, FollowedChange, FollowStepDef } from "../../../core/def/follow-step"
+import type {
+  BackyardFollow,
+  BackyardRetitle,
+  FollowedChange,
+  FollowStepDef,
+  ImportFollowContext,
+} from "../../../core/def/follow-step"
 import { problem } from "../../../core/errors"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
@@ -79,20 +85,25 @@ export const FOLLOW_WORK_RENAMED: FollowStepDef = {
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   reads: (change, catalog) => renamedReads(change, catalog) as readonly RecordRead[],
-  follow: (change, ctx) => {
-    if (renamedReads(change, ctx.catalog).length === 0) return {}
-    const read: RecordReader = { record: ctx.record, find: () => [] }
-    const backyard: BackyardFollow[] = []
-    for (const [subject, rows] of Object.entries(ctx.records)) {
-      if (!ctx.catalog.subjects.get(subject)?.workRecordName) continue
-      for (const id of Object.keys(rows ?? {})) {
-        const name = workRecordNameOf(ctx.catalog, read, { subject, id })
-        if (name && name.label !== "")
-          backyard.push({ backyard: TICKETS_HISTORY.id, key: { subject, id }, does: "retitle", title: name.label })
-      }
+  follow: (change, ctx) => ({ backyard: [...renamedBooks(change, ctx)] }),
+  // インポートでプレフィクスなどを直したときも、同じに直す
+  onImport: (change, ctx) => renamedBooks(change, ctx),
+}
+
+// 変わり change で名前が変わり得る作業のレコードのうち、読んだ物（ctx）のワーカーブックの名前を、今の名前に直す事
+function renamedBooks(change: FollowedChange, ctx: ImportFollowContext): readonly BackyardRetitle[] {
+  if (renamedReads(change, ctx.catalog).length === 0) return []
+  const read: RecordReader = { record: ctx.record, find: () => [] }
+  const out: BackyardRetitle[] = []
+  for (const [subject, rows] of Object.entries(ctx.records)) {
+    if (!ctx.catalog.subjects.get(subject)?.workRecordName) continue
+    for (const id of Object.keys(rows ?? {})) {
+      const name = workRecordNameOf(ctx.catalog, read, { subject, id })
+      if (name && name.label !== "")
+        out.push({ backyard: TICKETS_HISTORY.id, key: { subject, id }, does: "retitle", title: name.label })
     }
-    return { backyard }
-  },
+  }
+  return out
 }
 
 // 機能台帳 catalog で、作業のレコードが閉じているかを答えるのに読む種類（workClosed を持つ種類と、その workClosedReads）

@@ -24,6 +24,7 @@ import {
   allowedItems,
   CANNOT_PLACE,
   declined,
+  itemNotAllowedText,
   NO_SHAPE_DEF,
   NO_SIZE,
   placeChild,
@@ -116,7 +117,7 @@ function parsedTree(
     return declined(`${label} has no item: give the item's data as read_book gives it`)
   const value = raw as { item: string; shapes?: unknown; [field: string]: unknown }
   if (!allowedItems(catalog, page).includes(value.item))
-    return declined(`page type ${page.type} does not allow item ${value.item} (${label})`)
+    return declined(`${label}: ${itemNotAllowedText(page.type, value.item)}`)
   const shape = placedOrDeclined(catalog, value)
   if (isDeclined(shape)) return declined(`${label}: ${shape.declined}`)
   if (!shapeThemeFits(catalog, page.type, shape))
@@ -143,8 +144,7 @@ function parsedConnector(
   if (typeof item !== "string") return declined(`${label} has no item: give the line's data as read_book gives it`)
   const def = catalog.items.get(item)
   if (def?.kind !== "connector") return declined(`${label}: ${item} is not a connector`)
-  if (!allowedItems(catalog, page).includes(def.id))
-    return declined(`page type ${page.type} does not allow item ${item} (${label})`)
+  if (!allowedItems(catalog, page).includes(def.id)) return declined(`${label}: ${itemNotAllowedText(page.type, item)}`)
   const result = connectorSchema(def).safeParse(raw)
   if (result.success) return result.data as unknown as PlacedConnector
   const issue = result.error.issues[0]

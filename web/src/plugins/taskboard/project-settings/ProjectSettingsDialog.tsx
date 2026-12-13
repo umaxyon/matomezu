@@ -2,7 +2,7 @@
 // プロジェクト名とチケットプレフィクス・ストーリープレフィクスは必須。チケットプレフィクスは英字 1〜3 字と、最後にハイフン 1 つまでしか打てず、ほかのプロジェクトのチケットプレフィクスかストーリープレフィクスと重なれば知らせる。
 // ストーリープレフィクスは英字 1 字しか打てず、どれかのプロジェクト（自分も）のチケットプレフィクスと重なれば知らせる。
 // 名前が空か、どれかが重なっている間は保存できない。保存はプロジェクトを直すアクション 1 回で、常駐の答えを待ってから閉じる（断られたらダイアログの中に出す）。
-// 全般のタブの末尾には、ほかのプラグインがスロット project-settings-general に置いた行を出す（その行は自分ですぐ書き、保存・キャンセルには入らない）。
+// 全般のタブの末尾には、ほかのプラグインがスロット project-settings-general に置いた行と、その下にプロジェクトのエクスポート（ExportSection。保存・キャンセルには入らない）を出す。
 // プロジェクトが無いか、直せなければ（閉じたプロジェクトなど。認可ステップに聞く）、すぐ閉じる
 import { useEffect, useId, useState } from "react"
 import { NO_RECORD } from "../../../plugin-api"
@@ -30,19 +30,14 @@ import {
   TextField,
 } from "../../base/ui"
 import { kit } from "../kit"
-import {
-  NO_DONE_LANE,
-  PREFIX_PATTERN,
-  PROJECT,
-  PROJECT_NAME_MAX,
-  prefixOverlaps,
-  STORY_PREFIX_PATTERN,
-} from "../project"
+import { NO_DONE_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
 import { PROJECT_SETTINGS_GENERAL } from "."
 import { ProjectCardSizeChoices } from "./CardSizeChoices"
+import { ExportSection } from "./ExportSection"
 import { LaneSettings } from "./LaneSettings"
+import { PrefixFields, prefixState, Required } from "./PrefixFields"
 import styles from "./ProjectSettingsDialog.module.css"
 import {
   doneLaneBlocked,
@@ -60,10 +55,6 @@ import { useEditableRows } from "./useEditableRows"
 const TABS = ["general", "tags", "lanes"] as const
 type Tab = (typeof TABS)[number]
 const TAB_TITLES = { general: "General", tags: "Ticket tags", lanes: "Lanes" } as const
-
-// 打っている途中のプレフィクス（空も許す。決めるときは空を断る）
-const PREFIX_TYPING = /^([A-Za-z]{1,3}-?)?$/
-const STORY_PREFIX_TYPING = /^[A-Za-z]?$/
 
 export function ProjectSettingsDialog({ args, onClose }: DialogProps<{ project: string }>) {
   const project = useRecord(PROJECT.id, args.project)
@@ -101,21 +92,12 @@ function Settings({
   const tickets = useRecords(TICKET.id, { where: [] })
 
   const nameMissing = name.trim() === ""
-  const prefixMissing = prefix.trim() === ""
-  const storyPrefixMissing = storyPrefix.trim() === ""
-  const overlaps = prefixOverlaps(prefix, storyPrefix, others)
-  const prefixTaken = !prefixMissing && overlaps.ticketTaken
-  const storyPrefixTaken = !storyPrefixMissing && (overlaps.storyIsTicket || overlaps.storyTaken)
   const repeatedLanes = repeatedKeys(lanes.rows)
   const doneBlocked = doneLaneBlocked(project, lanes.rows, doneKey, tickets)
   const repeatedTags = repeatedKeys(tags.rows)
   const ready =
     !nameMissing &&
-    !prefixMissing &&
-    PREFIX_PATTERN.test(prefix) &&
-    !prefixTaken &&
-    STORY_PREFIX_PATTERN.test(storyPrefix) &&
-    !storyPrefixTaken &&
+    prefixState(prefix, storyPrefix, others).ready &&
     repeatedLanes.size === 0 &&
     repeatedTags.size === 0 &&
     !doneBlocked
@@ -172,48 +154,13 @@ function Settings({
                     />
                   )}
                 </Field>
-                <Field
-                  label={t("Ticket prefix")}
-                  aside={
-                    prefixMissing ? (
-                      <Required text={t("Required")} />
-                    ) : prefixTaken ? (
-                      <Required text={t("Used by another project")} />
-                    ) : null
-                  }
-                >
-                  {id => (
-                    <TextField
-                      id={id}
-                      className={`${controlClass} ${styles.prefixInput}`}
-                      aria-invalid={prefixMissing || prefixTaken}
-                      placeholder={t("Up to 3 letters and a hyphen")}
-                      value={prefix}
-                      onChange={e => PREFIX_TYPING.test(e.target.value) && setPrefix(e.target.value)}
-                    />
-                  )}
-                </Field>
-                <Field
-                  label={t("Story prefix")}
-                  aside={
-                    storyPrefixMissing ? (
-                      <Required text={t("Required")} />
-                    ) : storyPrefixTaken ? (
-                      <Required text={t("Used as a ticket prefix")} />
-                    ) : null
-                  }
-                >
-                  {id => (
-                    <TextField
-                      id={id}
-                      className={`${controlClass} ${styles.prefixInput}`}
-                      aria-invalid={storyPrefixMissing || storyPrefixTaken}
-                      placeholder={t("One letter")}
-                      value={storyPrefix}
-                      onChange={e => STORY_PREFIX_TYPING.test(e.target.value) && setStoryPrefix(e.target.value)}
-                    />
-                  )}
-                </Field>
+                <PrefixFields
+                  prefix={prefix}
+                  storyPrefix={storyPrefix}
+                  others={others}
+                  onPrefix={setPrefix}
+                  onStoryPrefix={setStoryPrefix}
+                />
                 <Field label={t("Ticket size")}>
                   {() => <ProjectCardSizeChoices value={cardSize} onChange={setCardSize} />}
                 </Field>
@@ -238,6 +185,7 @@ function Settings({
                   )}
                 </Field>
                 <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
+                <ExportSection project={project.id} name={project.name} />
               </div>
               <div className={styles.fill} hidden={tab !== "tags"}>
                 <TagSettings tags={tags} repeated={repeatedTags} />
@@ -261,8 +209,4 @@ function Settings({
       </Form>
     </Dialog>
   )
-}
-
-function Required({ text }: { text: string }) {
-  return <span className={styles.required}>{text}</span>
 }

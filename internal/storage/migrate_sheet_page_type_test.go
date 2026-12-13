@@ -7,6 +7,7 @@ import (
 
 // アンサーシートに、バインダのページのタイプを末尾に足す。持っている物は変えず、バインダの無いシートはアノテーションごと消す
 func TestSheetsHoldPageType(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 67,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,
@@ -19,7 +20,7 @@ func TestSheetsHoldPageType(t *testing.T) {
 		`INSERT INTO folders VALUES
 			('q', '{"folderRole":"binder","id":"q","title":"配置の相談","pageType":"@matomezu/question:question","lineup":[]}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(id string) string {
 		var b string
 		if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = ?`, id).Scan(&b); err != nil {

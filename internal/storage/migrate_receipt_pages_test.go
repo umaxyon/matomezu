@@ -10,6 +10,7 @@ import (
 // 答え中のシートの無いバインダは、ページ・entries の行・アノテーション・シートごと消え、入っていたフォルダの並びからも外れ、その控えのクエスチョン郵便は行き先を外す。
 // 答え中のシートの在るバインダは残り、その郵便も行き先のまま。ほかの種類の郵便は変えない
 func TestReceiptsHoldQuestionPages(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 66,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,
@@ -41,7 +42,7 @@ func TestReceiptsHoldQuestionPages(t *testing.T) {
 		`INSERT INTO entries VALUES ('p0', 'b1'), ('q', 'b1'), ('q2', 'b1'), ('p1', 'q'), ('p2', 'q'), ('p3', 'q2')`,
 		`INSERT INTO page_annotations VALUES ('p1', '[{"id":"a1"}]', 'x'), ('p3', '[{"id":"a3"}]', 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	receipt := func(id, want string) {
 		t.Helper()
 		var body string

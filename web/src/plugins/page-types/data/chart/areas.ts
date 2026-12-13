@@ -10,6 +10,7 @@ import {
   captionFullWidth,
   captionTextWidth,
   NOT_TRUNCATED,
+  type ShownLines,
   TEXT_LOOK,
   type Truncated,
 } from "../../../base"
@@ -57,6 +58,14 @@ export function areasOf(props: ChartProps, size: Size): DataAreas {
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
 const textAreaHeight = (props: ChartProps, w: number): number =>
   textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
+
+// 大きさ size のチャートの、本文の描いた行（ビューと同じ並べ方。キャプションは 1 行で折り返さない）
+export function dataShownLines(props: ChartProps, size: Size): ShownLines[] {
+  const text = areasOf(props, size).text
+  if (text === null) return []
+  const { body } = captionBodyLayout(props, text.inner, text.least, text.maxH)
+  return body.length > 0 ? [{ part: "body", lines: body }] : []
+}
 
 // 大きさ size のチャートの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ

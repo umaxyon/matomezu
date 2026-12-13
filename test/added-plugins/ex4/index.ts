@@ -1,4 +1,4 @@
-// ex4: 2 つ目のつなぐもの（関係線）を持つ追加プラグイン。ビルトインの線と同じページで使う
+// ex4: an added plugin with a second connector (relation line). Used on the same page as the built-in line
 import { definePlugin } from "matomezu"
 import { kit } from "./kit"
 import { MAP, RELATE, RELATION } from "./relation"

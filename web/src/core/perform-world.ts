@@ -18,7 +18,7 @@ import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
 import { namingOf, titleClashes, withFreeTitles } from "./entry-titles"
 import { fail } from "./errors"
-import { isHeld, type Library, type TableChanges } from "./folders"
+import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { noChanges, rowChanges } from "./folders-changes"
 import {
@@ -33,6 +33,7 @@ import {
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import { brokenRecipient } from "./mediator"
+import { stampVersions } from "./page-versions"
 import { type BinderOutsideBook, type PageAt, performById, permitted } from "./perform"
 import { isRecordTarget } from "./perform-checks"
 import { followedOut, sentIn, ticketsAfter, withFollowed, withOthersFollowed, withSentFollowed } from "./perform-follow"
@@ -190,7 +191,26 @@ export function performIn(
     world,
     withRecordsGone(given.catalog, world, withBoundGone(given.catalog, world, done)),
   )
-  return withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound))
+  return withVersionsStamped(
+    given.catalog,
+    withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound)),
+  )
+}
+
+// 行った結果 done の変わったページに、今の定義の版を記す（アクションが書いたページは、今の定義が書いたデータ。書き込みの入口で版を記すのはここ 1 か所）
+function withVersionsStamped(catalog: CoreCatalog, done: PerformedIn): PerformedIn {
+  if (!done.ok || !done.changes) return done
+  const pages = done.changes.pages
+  let stamped: Record<string, PageRow | typeof REMOVED> | undefined
+  for (const [id, row] of Object.entries(pages)) {
+    // 中身を持たない行（ページメタだけ）は、中の物が分からないので記さない（中身は変わっていない）
+    if (row === REMOVED || !isHeld(row)) continue
+    const next = stampVersions(catalog, row)
+    if (next === row) continue
+    stamped ??= { ...pages }
+    stamped[id] = next
+  }
+  return stamped ? { ...done, changes: { ...done.changes, pages: stamped } } : done
 }
 
 // 行った結果 done のうち、送り先を持つアノテーション（ページの物もレコードの物も）を足した・送り直した・送り先を変えた物ごとに、keepsRecipient の確かめをかける。

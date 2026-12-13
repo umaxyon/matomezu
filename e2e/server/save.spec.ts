@@ -44,9 +44,12 @@ test("設定画面で変えた設定は常駐に残り、読み直しても同�
 test("置いた箱は少し待って常駐に残り、読み直しても同じ所にある", async ({ page }) => {
   const book = E2E_1
   await put(page, book)
+  // 常駐はワーカーのテストをまたいで同じで、前のテストで消した同じ id のページの版の続きから振るので、置いたときの版から数える
+  const version = () => storedPageVersion(page.request, pagesIn<{ id: string }>(book)[0]!.id)
+  const placed = (await version())!
   await openFirstBook(page)
   await addBox(page, 200, 150, "残る箱")
-  await expect.poll(() => storedPageVersion(page.request, pagesIn<{ id: string }>(book)[0]!.id)).toBe(3) // 置いたのと、書いた最初のブロック
+  await expect.poll(version).toBe(placed + 2) // 置いたのと、書いた最初のブロック
   const before = (await items(page).boundingBox())!
   await page.reload()
   const item = items(page)

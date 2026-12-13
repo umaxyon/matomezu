@@ -15,12 +15,10 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
-  rmSync,
 } from "node:fs"
 import { dirname, join } from "node:path"
 import { git, short } from "./git-main"
 import { capped, capResult, inSlice } from "./mem-cap"
-import { procFile } from "./proc"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 import {
   bunComplete,
@@ -40,43 +38,8 @@ export const GENERATED = { path: "internal/engine/engine.js", script: "build:eng
 // worktree で GENERATED を作り直す。log はその出力
 export type Regenerate = (queue: string) => { ok: boolean; log: string }
 
-// テストのログ・HISTORY・テスターの状態・merge-request.ts の印の置き場
+// テストのログ・HISTORY・テスターの状態・取り込みの頼みと結果（request-store.ts）の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
-// merge-request.ts が確かめている印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス
-export type Request = { branch: string; sha: string; worktree: string; pid: number; at: string }
-
-export const requestsDir = (common: string) => join(queueDir(common), "requests")
-
-// プロセス pid のコマンドの行（無ければ空）。Linux（WSL）は /proc から、/proc の無い macOS は ps で読む
-function commandOf(pid: number): string {
-  if (existsSync("/proc")) return procFile(pid, "cmdline") ?? ""
-  const r = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" })
-  return r.status === 0 ? r.stdout : ""
-}
-
-// pid が使い回されたほかのプロセスを、確かめていると見ない
-const requesting = (r: Request) => commandOf(r.pid).includes("merge-request.ts")
-
-// 確かめている印のファイル（<pid>.json）
-const MARK = /^\d+\.json$/
-
-// 確かめている頼み。プロセスの無い印は消す
-export function queuedRequests(common: string, isAlive = requesting): Request[] {
-  const dir = requestsDir(common)
-  if (!existsSync(dir)) return []
-  return readdirSync(dir)
-    .filter(f => MARK.test(f))
-    .flatMap(f => {
-      const path = join(dir, f)
-      try {
-        const r = JSON.parse(readFileSync(path, "utf8")) as Request
-        if (isAlive(r)) return [r]
-      } catch {}
-      rmSync(path, { force: true })
-      return []
-    })
-}
-
 // 全部のテストを 1 本ずつにするロック。テスターがテストを流す間と、queue-lock.ts が手で流す重いテストが取る
 export const queueLock = (common: string) => join(common, "merge-queue.lock")
 
@@ -183,6 +146,8 @@ export type Step = {
   env?: (logs: string) => Record<string, string>
   // メモリの上限（GB）。超えたら止めて落ちとし、流し直さない（scripts/mem-cap.ts）
   memGB?: number
+  // 段を流すのに要る物がマシンに無かったときの、直し方の文（コードの落ちでないので流しきれなかった段とする）。あれば undefined でない
+  missing?: (out: string) => string | undefined
 }
 
 // 段のコマンドはテストの枠で流す。memGB のある段はその上限も付ける（scripts/mem-cap.ts）。
@@ -205,6 +170,40 @@ const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFile
 export const LINT = ["bun", "run", "lint", "--reporter=github"]
 export const TYPECHECK = ["bun", "run", "typecheck"]
 
+// 落ちた Go のテストを、パッケージごとに流し直すコマンド（テストの外の落ちがあれば流し直さない）
+const goRerun = (fs: Failure[]): string[][] | undefined => {
+  if (fs.some(f => f.title === "")) return undefined
+  const byPkg = new Map<string, Failure[]>()
+  for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
+  return [...byPkg].map(([pkg, list]) => [
+    "go",
+    "test",
+    "-json",
+    pkg,
+    "-run",
+    `^(${list.map(f => f.title).join("|")})$`,
+  ])
+}
+
+// storage を PostgreSQL のデータベースでも流す（PostgreSQL のサーバーか Docker が要る。テストが Docker のコンテナで立てる）。
+// コンテナのメモリはテストの枠の外で、テストが上限を付ける（1GB）
+const GO_POSTGRES_MEM_GB = 2
+const goPostgresStep: Step = {
+  step: "go-postgres",
+  cmd: ["go", "test", "-json", "./internal/storage"],
+  memGB: GO_POSTGRES_MEM_GB,
+  env: () => ({ MATOMEZU_TEST_STORE: "postgres" }),
+  // 文は internal/storage/store_test.go の startTestPGInDocker が出す物
+  missing: out =>
+    out.includes("Docker is not running")
+      ? "Docker Desktop が立っていない。立ててから流し直す"
+      : out.includes("the tests do not pull it")
+        ? "PostgreSQL の Docker のイメージが無い。docker pull postgres:17 を打ってから流し直す"
+        : undefined,
+  failures: out => goFailures(out).map(f => ({ ...f, step: "go-postgres" })),
+  rerun: goRerun,
+}
+
 const LIGHT_STEPS: Step[] = [
   { step: "lint", cmd: LINT, failures: (out, _logs, root) => lintFailures(out, root) },
   { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
@@ -216,6 +215,7 @@ const LIGHT_STEPS: Step[] = [
     rerun: fs =>
       fs.every(f => f.where !== "") ? [["bun", "test", ...new Set(fs.map(f => `./${f.where}`))]] : undefined,
   },
+  goPostgresStep,
 ]
 
 const goStep: Step = {
@@ -223,19 +223,7 @@ const goStep: Step = {
   cmd: ["go", "test", "-json", "./..."],
   memGB: GO_MEM_GB,
   failures: goFailures,
-  rerun: fs => {
-    if (fs.some(f => f.title === "")) return undefined
-    const byPkg = new Map<string, Failure[]>()
-    for (const f of fs) byPkg.set(f.where, [...(byPkg.get(f.where) ?? []), f])
-    return [...byPkg].map(([pkg, list]) => [
-      "go",
-      "test",
-      "-json",
-      pkg,
-      "-run",
-      `^(${list.map(f => f.title).join("|")})$`,
-    ])
-  },
+  rerun: goRerun,
 }
 
 // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す
@@ -280,7 +268,7 @@ export const UNREAD = "落ちたテストを読めない"
 export const unreadFailure = (step: string): Failure => ({ step, where: "", title: UNREAD })
 
 // 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
-// 止められたら（stoppedOf）、落ちたテストを返さずに unrun に理由を返す。普通に終わって読めなければ、段の落ち（unreadFailure）を返し、流し直さない。
+// 止められたら（stoppedOf）か、流すのに要る物が無ければ（missing）、落ちたテストを返さずに unrun に理由を返す。普通に終わって読めなければ、段の落ち（unreadFailure）を返し、流し直さない。
 // stop で止められたら、流し直さずに落ちとして返す（呼んだ側が捨てる）
 export async function runStep(s: Step, queue: string, logs: string, stop?: AbortSignal): Promise<StepResult> {
   const log = join(logs, `${s.step}.log`)
@@ -291,7 +279,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   if (ran.code === 0) return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
-  const unrun = stoppedOf(ran, out)
+  const unrun = stoppedOf(ran, out) ?? s.missing?.(out)
   if (unrun !== undefined) return result({ ok: false, failures: [], log, rerun: "none", unrun })
   const failures = s.failures(out, logs, queue)
   if (failures.length === 0) return result({ ok: false, failures: [unreadFailure(s.step)], log, rerun: "none" })
@@ -442,7 +430,7 @@ export type Options = {
   push: boolean
 }
 
-// 出力は、流しに来た merge-request.ts が頼んだ側に出す
+// 直に流されたら、merge-request.ts で頼むよう促す
 if (import.meta.main) {
   console.log(
     "ブランチはマージ用ブランチ integration へ入れる。\n次: main を取り込み、bun scripts/merge-request.ts --ticket <M-xxxx|none> で頼む",

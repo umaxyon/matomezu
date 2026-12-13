@@ -56,6 +56,7 @@ var sameTitles = []string{
 // 書庫ホームとフォルダの直下で名前が重なれば、並びの後ろに在る方を「名前 2」（在れば 3、4…）にして版を 1 上げ、変えた行を返す。
 // ページとバインダの名前も数える。ゴミ箱の直下とブックの中は重なってよい。ゴミ箱の中のフォルダの直下は重ならない。名前を読めない行は数えず、変えない
 func TestSameTitlesAreNumbered(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, titlesMigration, sameTitles...)
 	db, err := sql.Open("sqlite", path)

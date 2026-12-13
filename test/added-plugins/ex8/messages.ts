@@ -1,4 +1,4 @@
-// ex8 の文言
+// Texts of ex8
 import { defineMessages } from "matomezu"
 
 export const EX8_MESSAGES = defineMessages({

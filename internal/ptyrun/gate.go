@@ -36,16 +36,29 @@ const Quiet = time.Second
 // Gate は、頼まれた文をCLIプロンプトに打ってよいかを決める覚え
 type Gate struct {
 	Phase   Phase
-	Session string    // フックが知らせた、今の会話のセッション id
-	Fresh   bool      // 会話を空にした（次に打った文で新しい会話が始まる。フックが知らせるまで、どの会話あての頼みも打ってよい）
-	Clears  []string  // 会話を空にするコマンド（利用者がこれを送ったら Fresh）
-	Draft   Draft     // 利用者のキー入力から見た下書き
-	LastKey time.Time // 利用者が最後にキーを押した時
-	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
-	Turns   int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
+	Session string   // フックが知らせた、今の会話のセッション id
+	Fresh   bool     // 会話を空にした（次に打った文で新しい会話が始まる。フックが知らせるまで、どの会話あての頼みも打ってよい）
+	Clears  []string // 会話を空にするコマンド（利用者がこれを送ったら Fresh）
+	Keeps   []string // 会話を替えないコマンド（利用者がこれを送っても Session を忘れない。開いた画面は Screen で閉じたのを見る）
+	Screen  Screen   // 利用者の端末に出ている画面から見た、CLIプロンプトの様子
+	// KeepOpen は、会話を替えないコマンドを送ったあと、画面が CLIプロンプトに戻るまで（選ぶキーはそのコマンドが開いた画面に効くと見る）
+	KeepOpen bool
+	Draft    Draft     // 利用者のキー入力から見た下書き
+	LastKey  time.Time // 利用者が最後にキーを押した時
+	Away     bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
+	Turns    int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
 	// Compactions は、会話のコンパクトが済んだ知らせ（EventCompacted）の数（打った会話のコンパクトのコマンドが済んだかを、増えたかで見る）
 	Compactions int
 }
+
+// Screen は、利用者の端末に出ている画面から見た、CLIプロンプトの様子
+type Screen string
+
+const (
+	ScreenUnread Screen = ""       // 画面を写していない（キーとフックだけで決める）
+	ScreenPrompt Screen = "prompt" // 空の CLIプロンプトが出ていて、ほかの画面は開いていない
+	ScreenOther  Screen = "other"  // CLIプロンプトに文字がある・ほかの画面が開いている
+)
 
 // Verdict は、打ってよいかの答え
 type Verdict string
@@ -83,9 +96,19 @@ func (g *Gate) Noticed(event Event) bool {
 	return g.Away
 }
 
+// Shown は、利用者の端末に出ている画面から見た CLIプロンプトの様子 screen を覚える。
+// 空の CLIプロンプトに戻ったら、会話を替えないコマンドが開いた画面は閉じた
+func (g *Gate) Shown(screen Screen) {
+	g.Screen = screen
+	if screen != ScreenOther {
+		g.KeepOpen = false
+	}
+}
+
 // Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える。
 // 許可を求めている間のキーは、その問いへの答えなので、下書きに数えない（数字のキーで答えると、送るか消すまで下書きがあると見てしまう）。
-// 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）
+// 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）。
+// 会話を替えないコマンドが開いた画面の間は、選ぶキー（矢印・Enter・Esc・PageUp など）では会話を忘れない。Esc・Ctrl+C でその画面は閉じたと見る
 func (g *Gate) Keys(b []byte, now time.Time) {
 	if g.Phase == PhaseAsking {
 		if g.Draft.Aside(b) {
@@ -103,11 +126,34 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 	case 'O':
 		g.Away = true
 	}
-	if g.Draft.Sent() {
+	opened := g.KeepOpen
+	if g.Draft.Closed() {
+		g.KeepOpen = false
+	}
+	if g.Draft.Switched() || (g.Draft.Picked() && !opened) {
+		// 会話を替える・画面を開くかもしれないキー。次のフックが知らせるまで、どの会話かを分からないと見る
+		// （会話を替えないコマンドが開いた画面の中で選ぶ・閉じるキーは除く）
+		g.Session = ""
+		g.KeepOpen = false
+	}
+	if !g.Draft.Sent() {
+		return
+	}
+	sent := strings.TrimSpace(g.Draft.SentText())
+	switch {
+	case g.KeepOpen && sent == "":
+		// 開いた画面で選んだ Enter
+	case slices.Contains(g.Keeps, sent):
+		g.KeepOpen = true
+		if g.Screen == ScreenPrompt {
+			g.Screen = ScreenOther // 画面が書き直されるまで、CLIプロンプトに戻ったと見ない
+		}
+	default:
 		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。次のフックが知らせるまで、どの会話かを分からないと見る
 		// （ふつうの発言なら、すぐ話しかけのフックが戻す）。会話を空にするコマンドと分かれば、新しい会話に打ってよい
 		g.Session = ""
-		if slices.Contains(g.Clears, strings.TrimSpace(g.Draft.SentText())) {
+		g.KeepOpen = false
+		if slices.Contains(g.Clears, sent) {
 			g.Fresh = true
 		}
 	}
@@ -129,9 +175,16 @@ func (g *Gate) Cleared() {
 	g.Session, g.Fresh = "", true
 }
 
-// free は、時刻 now に、入力を待っていて、下書きが無く、利用者のキーが止んでいるか
+// free は、時刻 now に、入力を待っていて、CLIプロンプトが空で、利用者のキーが止んでいるか。
+// CLIプロンプトが空かは、画面を写していれば画面で（Vim mode のキーは数えられない）、写していなければ下書きで見る
 func (g *Gate) free(now time.Time) bool {
-	return g.Phase == PhaseIdle && !g.Draft.Dirty() && now.Sub(g.LastKey) >= Quiet
+	if g.Phase != PhaseIdle || now.Sub(g.LastKey) < Quiet {
+		return false
+	}
+	if g.Screen == ScreenUnread {
+		return !g.Draft.Dirty()
+	}
+	return g.Screen == ScreenPrompt
 }
 
 // pasteText は、貼り付ける文 text から、キーとして効いてしまう物を除く。

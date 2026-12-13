@@ -37,12 +37,14 @@ export function Confirm({
   cancel,
   others,
   width,
+  danger = false,
   onOk,
   onCancel,
 }: {
   message: string
   detail?: readonly string[] // 文の下に、1 つずつ行にして出す
   ok: string // する（ボタンの名前）
+  danger?: boolean // するのが、気を付けて選ぶ操作（するボタンを危ない色にする）
   cancel: string // やめる（ボタンの名前）
   others?: readonly ConfirmChoice[] // する・やめるのほかの選び方（やめるとするの間に並べる）
   width?: number // 枠の幅（無ければ小さな枠の幅。ボタンの名前が長いときに広げる）
@@ -63,7 +65,7 @@ export function Confirm({
           {o.label}
         </button>
       ))}
-      <button type="button" className={styles.submit} onClick={onOk}>
+      <button type="button" className={styles.submit} data-danger={danger || undefined} onClick={onOk}>
         {ok}
       </button>
     </Modal>
@@ -132,6 +134,7 @@ export function ModalForm({
   ok,
   cancel,
   ready,
+  danger = false,
   onOk,
   onCancel,
   width,
@@ -141,6 +144,7 @@ export function ModalForm({
   ok?: string // 決める（ボタンの名前）。無ければ決めるボタンを出さない（中身のボタンで進める）
   cancel: string // やめる（ボタンの名前）
   ready?: boolean
+  danger?: boolean // 決めるのが、消すなど取り消せない操作（決めるボタンを危ない色にする）
   onOk?: () => void
   onCancel: () => void
   width?: number // 枠の幅（無ければ小さな枠の幅。画面より広ければ画面に収める）
@@ -177,7 +181,13 @@ export function ModalForm({
         {cancel}
       </button>
       {ok !== undefined && (
-        <button type="button" className={styles.submit} disabled={!ready} onClick={onOk}>
+        <button
+          type="button"
+          className={styles.submit}
+          data-danger={danger || undefined}
+          disabled={!ready}
+          onClick={onOk}
+        >
           {ok}
         </button>
       )}

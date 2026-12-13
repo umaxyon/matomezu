@@ -190,11 +190,15 @@ export function kindsOf(of: Assembled): string {
       return {
         subject: s.id,
         keys: Object.entries(s.keys ?? {}).map(([name, key]) => ({ name, type: key.type })),
+        // 対象の定義の版（この版で書いたレコードだけを置き場所が読む口に出す）
+        version: s.version ?? 1,
         // AI に見せる種類か（aiBrief を書いた種類）
         search: s.searchTexts !== undefined,
         ai: shownToAI(s),
         // ビジターの窓に見せる種類か（shownToVisitors を書いた種類）
         visitor: s.shownToVisitors === true,
+        // ページの写しを持つ種類か（pageCopies を書いた種類。常駐が種類を伝えたあとに、写しの版を合わせる）
+        ...(s.pageCopies ? { pageCopies: true } : {}),
         // 目次に載せない物がある種類の、載せない物の説明と、載せない物を分ける索引キー（aiListed。read_records の unlisted を受ける種類）
         ...(shownToAI(s) && s.aiListed
           ? { aiUnlisted: s.aiListed.unlisted, aiUnlistedKey: s.aiListed.unlistedKey }

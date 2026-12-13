@@ -103,3 +103,11 @@ test("描くときの指針は、名乗ったタイプの全文に guide を、�
   expect(plain.pageTypes.some(t => "drawingGuide" in t)).toBe(false)
   expect(plain.index.pageTypes.some(t => "drawingGuide" in t)).toBe(false)
 })
+
+test("アイテムの全文はケイパビリティを持つ: 箱と内包ボックスは、子を持てる（nests）かで見分けられる", () => {
+  const items = aiCatalog(ASSEMBLED).items
+  const capabilitiesOf = (id: string) => items.find(i => i.id === id)?.capabilities
+  expect(capabilitiesOf("@matomezu/box:shape-nest-box")).toContain("nests")
+  expect(capabilitiesOf("@matomezu/box:shape-box")).not.toContain("nests")
+  expect(capabilitiesOf("@matomezu/box:shape-box")).toContain("resizable")
+})

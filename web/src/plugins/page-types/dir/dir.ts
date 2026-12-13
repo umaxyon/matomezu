@@ -4,7 +4,7 @@
 
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
-import { dirAiColors, dirAiTruncated } from "./ai"
+import { dirAiBrokenWords, dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
 import { dirFits } from "./fit"
@@ -16,34 +16,10 @@ import { dirPrintSheets } from "./print"
 import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
 
-// 背景で中身ごと拡大して描く形（テキストレンジとシェイプとリスト）。置いたときは等倍で、角のつまみで中身ごと拡大する
-const SCALED_ITEMS = [
-  "@matomezu/shape:shape-rounded",
-  "@matomezu/shape:shape-diamond",
-  "@matomezu/shape:shape-parallelogram",
-  "@matomezu/shape:shape-parallelogram-reversed",
-  "@matomezu/shape:shape-trapezoid",
-  "@matomezu/shape:shape-trapezoid-reversed",
-  "@matomezu/shape:shape-hexagon",
-  "@matomezu/shape:shape-circle",
-  "@matomezu/shape:shape-number-circle",
-  "@matomezu/list:shape-list", // リストは、高さを中身に合わせ、幅だけを変える
-  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
-] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ・リスト）
-const BACKGROUND_ITEMS = [
-  "@matomezu/slide:slide-text",
-  "@matomezu/slide:slide-callout",
-  "@matomezu/slide:slide-free-line",
-  "@matomezu/slide:slide-line",
-  "@matomezu/slide:slide-ellipse",
-  "@matomezu/slide:slide-rectangle",
-  "@matomezu/slide:slide-block-arrow",
-  "@matomezu/slide:slide-pattern",
-  "@matomezu/scrap:shape-scrap-box",
-  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
-  ...SCALED_ITEMS,
-] as const
+// 背景に置く形（ページの slide。背景編集モードで置く）は、ケイパビリティ on-slide を持つ形を機能台帳の順に。
+// そのうち scales を持つ形は中身ごと拡大して描く。置いたときは等倍で、角のつまみで中身ごと拡大する
+const BACKGROUND_ITEMS = [{ capability: "@matomezu/slide:on-slide" }] as const
+const SCALED_ITEMS = [{ capability: "@matomezu/slide:scales" }] as const
 
 // ディレクトリ構成図のキーの範囲（このプレゼンテーションで描いている間に探す）
 export const DIR_KEY_SCOPE = kit.defineKeyScope({ id: "dir", title: "Directory", commandsFrom: "stage" })
@@ -56,6 +32,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
   printSheets: dirPrintSheets, // 印刷区画は、行と説明が入るだけ
   search: DIR_SEARCH, // 節の文字を探して替える（search.ts）
   aiTruncated: dirAiTruncated, // AI には、説明が全部は出ない行と、行と罫線の描いた色を見せる（ai.ts）
+  aiBrokenWords: dirAiBrokenWords,
   aiColors: dirAiColors,
 })
 

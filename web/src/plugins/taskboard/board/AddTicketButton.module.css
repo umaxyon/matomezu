@@ -4,6 +4,9 @@
   padding: 1px 6px;
   font-size: 11px;
   line-height: 12px;
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+  border-color: var(--skin-accent);
 }
 .anchor {
   display: inline-flex;

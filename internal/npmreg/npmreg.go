@@ -1,0 +1,364 @@
+package npmreg
+
+// npm のレジストリから、パッケージの版の表と中身を取って確かめる。npm は起動せず、パッケージのスクリプトも走らせない。
+// レジストリと認証は npm の設定の順に決める: 環境変数 npm_config_registry（大文字でも）→ 利用者の .npmrc（NPM_CONFIG_USERCONFIG か ~/.npmrc）の
+// registry=・@<スコープ>:registry=・//<ホストと道>/:_authToken= → https://registry.npmjs.org/。トークンは、その鍵が名指すホストと道の下にだけ送る
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha512"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/Masterminds/semver/v3"
+)
+
+// Default は、npm の設定に無いときのレジストリ
+const Default = "https://registry.npmjs.org/"
+
+var (
+	// ErrNotFound は、レジストリにそのパッケージか、合う版が無い
+	ErrNotFound = errors.New("not found in the npm registry")
+	// ErrIntegrity は、落とした中身が、レジストリの書く integrity と合わない（integrity が無いのも）
+	ErrIntegrity = errors.New("the package does not match its integrity")
+	// ErrTooLarge は、落とす物が上限より大きい
+	ErrTooLarge = errors.New("too large")
+	// ErrTokenUnset は、.npmrc のトークンが ${名前} で、その環境変数が常駐に無い
+	ErrTokenUnset = errors.New("the token in .npmrc names an environment variable that is not set")
+)
+
+// Config は、npm の設定から読んだレジストリと認証
+type Config struct {
+	registry string
+	scopes   map[string]string // スコープ（@you）→ レジストリ
+	tokens   map[string]string // //ホスト/道/ → トークン（${名前} のまま）
+	getenv   func(string) string
+}
+
+// Load は、npm の設定を読む。getenv は環境変数、home はホームのフォルダ
+func Load(getenv func(string) string, home string) Config {
+	c := Config{registry: Default, scopes: map[string]string{}, tokens: map[string]string{}, getenv: getenv}
+	rc := firstEnv(getenv, "npm_config_userconfig", "NPM_CONFIG_USERCONFIG")
+	if rc == "" && home != "" {
+		rc = filepath.Join(home, ".npmrc")
+	}
+	c.readRC(rc)
+	if v := firstEnv(getenv, "npm_config_registry", "NPM_CONFIG_REGISTRY"); v != "" {
+		c.registry = withSlash(v)
+	}
+	return c
+}
+
+// FromEnv は、この常駐の環境変数とホームから読んだ npm の設定（読むたびに読み直す。利用者が .npmrc を直したら次から効く）
+func FromEnv() Config {
+	home, _ := os.UserHomeDir()
+	return Load(os.Getenv, home)
+}
+
+func firstEnv(getenv func(string) string, names ...string) string {
+	for _, n := range names {
+		if v := strings.TrimSpace(getenv(n)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// readRC は、npm の設定のファイル path の registry=・@スコープ:registry=・:_authToken= を読む（後の行が勝つ）
+func (c *Config) readRC(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	lines := bufio.NewScanner(f)
+	for lines.Scan() {
+		line := strings.TrimSpace(lines.Text())
+		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		switch {
+		case key == "registry":
+			c.registry = withSlash(value)
+		case strings.HasPrefix(key, "@") && strings.HasSuffix(key, ":registry"):
+			c.scopes[strings.TrimSuffix(key, ":registry")] = withSlash(value)
+		case strings.HasPrefix(key, "//") && strings.HasSuffix(key, ":_authToken"):
+			c.tokens[withSlash(strings.TrimSuffix(key, ":_authToken"))] = value
+		}
+	}
+}
+
+func withSlash(u string) string {
+	if strings.HasSuffix(u, "/") {
+		return u
+	}
+	return u + "/"
+}
+
+// Registry は、パッケージ name を取るレジストリ（末尾は /。スコープのレジストリがあればそれ）
+func (c Config) Registry(name string) string {
+	if scope, _, ok := strings.Cut(name, "/"); ok && strings.HasPrefix(scope, "@") {
+		if r, ok := c.scopes[scope]; ok {
+			return r
+		}
+	}
+	return c.registry
+}
+
+var envRef = regexp.MustCompile(`\$\{([^}]+)\}`)
+
+// token は、URL u に送るトークン（無ければ空）。鍵が名指すホストと道の下の URL にだけ、一番長く合う鍵の物
+func (c Config) token(u string) (string, error) {
+	p, err := url.Parse(u)
+	if err != nil {
+		return "", err
+	}
+	at := "//" + p.Host + p.Path
+	best := ""
+	for k := range c.tokens {
+		if strings.HasPrefix(withSlash(at), k) && len(k) > len(best) {
+			best = k
+		}
+	}
+	if best == "" {
+		return "", nil
+	}
+	raw := c.tokens[best]
+	var unset []string
+	out := envRef.ReplaceAllStringFunc(raw, func(m string) string {
+		name := envRef.FindStringSubmatch(m)[1]
+		v := c.getenv(name)
+		if v == "" {
+			unset = append(unset, name)
+		}
+		return v
+	})
+	if len(unset) > 0 {
+		return "", fmt.Errorf("%w: %s", ErrTokenUnset, strings.Join(unset, ", "))
+	}
+	return out, nil
+}
+
+// Client は、レジストリに話すクライアント: https から http へ移るリダイレクトを断り、ほかのホストへ移るときはトークンを外す
+func Client(base *http.Client) *http.Client {
+	c := *base
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		prev := via[len(via)-1].URL
+		if prev.Scheme == "https" && req.URL.Scheme != "https" {
+			return fmt.Errorf("refused a redirect from https to %s", req.URL.Scheme)
+		}
+		if req.URL.Host != prev.Host {
+			req.Header.Del("Authorization")
+		}
+		return nil
+	}
+	return &c
+}
+
+// get は、URL u を取る（トークンがあれば付ける）。max を超えたら ErrTooLarge
+func (c Config) get(ctx context.Context, client *http.Client, u, accept string, max int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
+	tok, err := c.token(u)
+	if err != nil {
+		return nil, err
+	}
+	if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	res, err := Client(client).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, ErrNotFound
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s answered %s", hostOf(u), res.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(body)) > max {
+		return nil, ErrTooLarge
+	}
+	return body, nil
+}
+
+func hostOf(u string) string {
+	if p, err := url.Parse(u); err == nil {
+		return p.Host
+	}
+	return u
+}
+
+// maxPackument は、版の表の大きさの上限
+const maxPackument = 32 << 20
+
+// packument は、レジストリが答えるパッケージの版の表（入れるのに要る所だけ）
+type packument struct {
+	DistTags map[string]string `json:"dist-tags"`
+	Versions map[string]struct {
+		Dist struct {
+			Tarball   string `json:"tarball"`
+			Integrity string `json:"integrity"`
+		} `json:"dist"`
+	} `json:"versions"`
+}
+
+func (c Config) packument(ctx context.Context, client *http.Client, name string) (*packument, string, error) {
+	reg := c.Registry(name)
+	body, err := c.get(ctx, client, reg+strings.Replace(name, "/", "%2f", 1), "application/vnd.npm.install-v1+json", maxPackument)
+	if err != nil {
+		return nil, reg, err
+	}
+	var p packument
+	if err := json.Unmarshal(body, &p); err != nil {
+		return nil, reg, err
+	}
+	return &p, reg, nil
+}
+
+// Latest は、パッケージ name の一番新しい版（dist-tags.latest）
+func (c Config) Latest(ctx context.Context, client *http.Client, name string) (string, error) {
+	p, reg, err := c.packument(ctx, client, name)
+	if err != nil {
+		return "", err
+	}
+	if v := p.DistTags["latest"]; v != "" {
+		return v, nil
+	}
+	return "", fmt.Errorf("%s has no latest version of %s", reg, name)
+}
+
+// ParseSpec は、npm の名前と版（@you/hello・@you/hello@1.2.0・hello@^1・hello@next）を、名前と版の指定に分ける
+func ParseSpec(spec string) (name, want string, err error) {
+	at := strings.LastIndex(spec, "@")
+	if at > 0 {
+		name, want = spec[:at], spec[at+1:]
+	} else {
+		name = spec
+	}
+	if !validName(name) {
+		return "", "", fmt.Errorf("%q is not an npm package name", spec)
+	}
+	return name, want, nil
+}
+
+var nameShape = regexp.MustCompile(`^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$`)
+
+func validName(n string) bool {
+	return len(n) <= 214 && nameShape.MatchString(n)
+}
+
+// pick は、版の指定 want（空なら latest。dist-tag・版・範囲）に合う版
+func pick(p *packument, want string) (string, bool) {
+	if want == "" {
+		want = "latest"
+	}
+	if v, ok := p.DistTags[want]; ok {
+		_, has := p.Versions[v]
+		return v, has
+	}
+	if _, ok := p.Versions[want]; ok {
+		return want, true
+	}
+	r, err := semver.NewConstraint(want)
+	if err != nil {
+		return "", false
+	}
+	var best *semver.Version
+	for s := range p.Versions {
+		v, err := semver.NewVersion(s)
+		if err != nil || !r.Check(v) {
+			continue
+		}
+		if best == nil || v.GreaterThan(best) {
+			best = v
+		}
+	}
+	if best == nil {
+		return "", false
+	}
+	return best.Original(), true
+}
+
+// Package は、取ってきて確かめたパッケージ
+type Package struct {
+	Name     string
+	Version  string
+	Registry string // 取ったレジストリ（末尾は /）
+	Tarball  []byte // tgz
+}
+
+// Fetch は、npm の名前と版 spec のパッケージを取り、integrity を確かめる。中身の tgz は max まで
+func (c Config) Fetch(ctx context.Context, client *http.Client, spec string, max int64) (*Package, error) {
+	name, want, err := ParseSpec(spec)
+	if err != nil {
+		return nil, err
+	}
+	p, reg, err := c.packument(ctx, client, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("%s: %w", name, ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	v, ok := pick(p, want)
+	if !ok {
+		return nil, fmt.Errorf("%s@%s: %w", name, want, ErrNotFound)
+	}
+	dist := p.Versions[v].Dist
+	sum, err := sha512Of(dist.Integrity)
+	if err != nil {
+		return nil, fmt.Errorf("%s@%s: %w", name, v, err)
+	}
+	body, err := c.get(ctx, client, dist.Tarball, "", max)
+	if err != nil {
+		return nil, err
+	}
+	got := sha512.Sum512(body)
+	if !bytes.Equal(got[:], sum) {
+		return nil, fmt.Errorf("%s@%s: %w", name, v, ErrIntegrity)
+	}
+	return &Package{Name: name, Version: v, Registry: reg, Tarball: body}, nil
+}
+
+// sha512Of は、integrity（SRI。空白で区切って並ぶ）の sha512 の値。無ければ ErrIntegrity
+func sha512Of(integrity string) ([]byte, error) {
+	for _, f := range strings.Fields(integrity) {
+		if b64, ok := strings.CutPrefix(f, "sha512-"); ok {
+			if sum, err := base64.StdEncoding.DecodeString(b64); err == nil && len(sum) == sha512.Size {
+				return sum, nil
+			}
+		}
+	}
+	return nil, ErrIntegrity
+}

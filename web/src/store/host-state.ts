@@ -1,15 +1,17 @@
 // 常駐だけが持つホストの様子の形: 新しい版の確かめ・ホストどうしの入口（ファイアウォール・WSLプロキシ・LAN の画面の入口）・画面 cookie を持つブラウザ・ペアリングしたホストと見つけたホスト・プラグインの版・承認待ちの AI 間メッセージと、ほかのホストについてホストに頼む事
 
+import type { ImportPreview } from "../core/archive-import"
 import type { IfOff } from "../core/library-settle"
 
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
-// バックアップの一覧と設定（常駐の backup.go の BackupList）: daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
+// バックアップの一覧と設定（常駐の backup.go の BackupList）: database は常駐が使う データベースの接続文字列（パスワードは伏せた物）、daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
 // defaultDir は既定の置き場。entries は今の置き場のバックアップ（新しい順）: name は常駐がリストアする物を見分ける名前、kind は取ったきっかけ、
 // at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）。
 // restoreFailed は、画面から頼んだリストアが入れ替えられずに終わり、常駐が元のデータのまま立ち直った（次にリストアを頼むまで）
 export interface BackupList {
+  database: string
   daily: "on" | "off"
   keep: number
   dir: string
@@ -32,6 +34,18 @@ export interface BackupSettings {
 }
 // 設定を変えた答え: 変えた（今の一覧）か、置き場に書けなかった
 export type BackupConfigured = { ok: true; backups: BackupList } | { ok: false; reason: "not-writable" }
+// プロジェクトアーカイブの、インポートの下見の答え（常駐の archive_import.go）: 下見（core/archive-import.ts の ImportPreview と、入れてよいか importable と、
+// 入れる物か入れ替える物をどこかの窓で利用者が直しているか beingEdited）か、
+// 受けなかった訳（大きすぎる・プロジェクトアーカイブでない・この版より新しい版が書き出した）
+export type ArchivePreviewAnswer =
+  | { ok: true; preview: ArchivePreview }
+  | { ok: false; reason: "too-large" | "not-archive" | "newer" }
+export type ArchivePreview = ImportPreview & { importable: boolean; beingEdited?: true }
+// プロジェクトアーカイブのインポートの答え: 入れた（ok）か、受けなかった訳（下見と同じ訳と、書く前に確かめ直して入れられなかった not-importable と、
+// 入れる物か入れ替える物をどこかの窓で利用者が直している being-edited）
+export type ImportArchiveAnswer =
+  | { ok: true }
+  | { ok: false; reason: "too-large" | "not-archive" | "newer" | "not-importable" | "being-edited" }
 // リストアを頼んだ答え: 始めた（常駐は止まって立ち直る）か、一覧に無い・この版より新しい版のデータの形
 export type BackupRestoring = { ok: true } | { ok: false; reason: "unknown" | "newer" }
 
@@ -160,17 +174,30 @@ export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
+  origins?: Readonly<Record<string, InstallOrigin>> // 追加プラグインごとのインストール元（記録のある物だけ）
   problems?: PluginProblems
 }
 
 // アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
-// インストールする追加プラグインの入れる元: 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip）か、窓が送る zip
-export type PluginSource = { path: string } | { zip: Blob }
+// 画面からの入れる元: text は入力Formに打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip
+export type PluginSource = { text: string } | { zip: Blob }
 
-// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed と、
-// 入れると無効に戻るので読めない物のフォルダへ移る物と止まる物（同じ id の物が足してなければ、どれも無い）。staged はインストールを頼む印
+// インストール元: path このマシンの場所・npm npm のレジストリ registry と名前 name・url URL・upload 窓から送った zip
+export type InstallOrigin =
+  | { kind: "path"; path: string }
+  | { kind: "npm"; registry: string; name: string }
+  | { kind: "url"; url: string }
+  | { kind: "upload" }
+
+// 入っている版からの変わり方（first は入っていない）
+export type VersionChange = "first" | "newer" | "same" | "older"
+
+// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed とそこからの変わり方 change、
+// インストール元 origin と入っている物のインストール元 installedOrigin（記録が無ければ無い）、同じ所から来たか sameOrigin、
+// 有効のまま入れ替わるか keepsOn、足りない依存先 unmet と、入れると無効に戻るので読めない物のフォルダへ移る物と止まる物
+// （同じ id の物が足してないか keepsOn なら、どれも無い）。staged はインストールを頼む印
 export interface StagedPlugin extends IfOff {
   staged: string
   id: string
@@ -178,6 +205,12 @@ export interface StagedPlugin extends IfOff {
   version: string
   description?: string
   installed?: string
+  change: VersionChange
+  origin: InstallOrigin
+  installedOrigin?: InstallOrigin
+  sameOrigin: boolean
+  keepsOn: boolean
+  unmet: readonly UnmetDependency[]
 }
 
 // 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）

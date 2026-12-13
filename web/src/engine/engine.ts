@@ -12,7 +12,7 @@ import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
-import { checkRecords, restoreRecords } from "../core/records"
+import { checkRecords, matchPageCopies, matchRecordVersions, restoreRecords } from "../core/records"
 import {
   aiSettings,
   avatarOf,
@@ -56,6 +56,7 @@ import {
   sentToRooms,
   unexpiredOf,
 } from "./annotations"
+import { archiveImportOf, archivePreviewOf, archiveScopeOf } from "./archive"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
@@ -345,6 +346,23 @@ const UI_EXPORTS = uiExports()
 // 常駐と core が種類で引く役（参加者・ワークルーム。core/def/subject.ts の SUBJECT_ROLE_FIELDS）ごとの、対象の定義の id（役を名乗る定義が無ければ入れない）
 ;(globalThis as { matomezuSubjectRoles?: () => string }).matomezuSubjectRoles = () => subjectRolesOf(assembled)
 
+// 今の対象の定義と違う版で書いたレコードの行 rows（JSON。[{subject, id, record, defVersion}]）を今の版に合わせた物: 書き直す物 migrated と、
+// 使わない物の warning の 1 行ずつ（W042・W025）と、移し替えた数（種類のプラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
+;(globalThis as { matomezuMatchRecordVersions?: (rows: string) => string }).matomezuMatchRecordVersions = rows => {
+  const done = matchRecordVersions(assembled.catalog.core, JSON.parse(rows))
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+}
+
+// ページの写しを持つ種類 subject（kinds の pageCopies）のレコード records（JSON。id → レコード）の写しを、今の定義の版に合わせた物: 書き直す物 migrated と、
+// 移し替えられない写しを持つレコードの warning の 1 行ずつ（W043）と、移し替えた写しの数（プラグインごと）。常駐が種類を伝えたあとに引き、migrated を 1 回で書く
+;(globalThis as { matomezuMatchPageCopies?: (subject: string, records: string) => string }).matomezuMatchPageCopies = (
+  subject,
+  records,
+) => {
+  const done = matchPageCopies(assembled.catalog.core, subject, JSON.parse(records))
+  return JSON.stringify({ ...done, warnings: done.warnings.map(warningText) })
+}
+
 // 残したレコードを今の機能台帳で確かめ、効かないレコード（種類が無い W024・形が合わない W025。形のほかの確かめを書いた種類はその warning。郵便なら、郵便の種類が無い W022・形が合わない W023）の warning の 1 行ずつを返す（常駐がログに書く）
 ;(globalThis as { matomezuCheckRecords?: (records: string) => string }).matomezuCheckRecords = records =>
   JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningText))
@@ -627,6 +645,17 @@ const UI_EXPORTS = uiExports()
   folders,
   id,
 ) => purgedRowsOf(assembled, pages, folders, id)
+
+// 種類 subject の id のレコードのアーカイブの範囲（core/archive.ts の archiveScope。フォルダの行の全部 folders から。レコードは常駐から引く）。元のレコードが無ければ none
+;(
+  globalThis as { matomezuArchiveScope?: (folders: string, subject: string, id: string) => string }
+).matomezuArchiveScope = (folders, subject, id) => archiveScopeOf(assembled, folders, subject, id)
+// 読んだプロジェクトアーカイブの、インポートの下見（core/archive-import.ts。入力は archive.ts の archivePreviewOf）
+;(globalThis as { matomezuArchivePreview?: (input: string) => string }).matomezuArchivePreview = input =>
+  archivePreviewOf(assembled, input)
+// 読んだプロジェクトアーカイブの、インポートで書く物（core/archive-import.ts の importWrites。入力は archive.ts の archiveImportOf）
+;(globalThis as { matomezuArchiveImport?: (input: string) => string }).matomezuArchiveImport = input =>
+  archiveImportOf(assembled, input)
 
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>

@@ -22,6 +22,7 @@ import {
 } from "../../../core/placed"
 import { themeFits } from "../book-look/theme-types"
 import { type PageContext, type SettingReader, tidyPage } from "../book-settings"
+import type { ShownLines } from "../text/word-break"
 import { contentIdMaker } from "../utils/ids"
 import { roomOf, shiftedConnectors } from "./grow"
 import { connectorGaps, NO_SHAPE_DEF, NO_SIZE, type PortArea, placedSize, rectsOf, shapeDefOf } from "./placed"
@@ -58,11 +59,12 @@ export interface PartRect {
   rect: Rect
 }
 
-// 描いたつなぐもの 1 つ: id と、通り道の点の並びと、文字の在る所の四角（紙の座標）
+// 描いたつなぐもの 1 つ: id と、通り道の点の並びと、文字の在る所の四角（紙の座標）と、字を折り返して描く所ごとの描いた行（無ければ字を折り返さない）
 export interface DrawnPath {
   id: string
   points: readonly Point[]
   parts: readonly PartRect[]
+  shownLines?: readonly ShownLines[]
 }
 
 // 置く・広げる・並べ直すときに base が読む、定義オブジェクトのメソッド（定義オブジェクトの拡張ポイントに書き足す）
@@ -105,8 +107,8 @@ declare module "../../../core/catalog" {
     // 利用者が手で決めた所を表す点で、線では、手で直した区間の折れ目がこれに当たる（手で直していない線は返さない）。両端は形が持つので入れない
     // （print-preview/filled.ts）。引数は bounds と同じ。無ければ、つなぐものはどの印刷区画にも載らない（形の印刷区画だけで決まる）
     printBelongingPoints?(lines: readonly D[], areas: ReadonlyMap<string, PortArea>, setting: SettingReader): Point[]
-    // 描いたつなぐもの 1 つずつの、通り道の点の並びと、文字の在る所の四角（紙の座標。名前は検索単位の名前）。引数は bounds と同じ。
-    // 描くときにだけある状態（前に描いた辺など）は使わない。ミニマップの絵と、AI に見せる重なりが使う。描かないつなぐものは入れない
+    // 描いたつなぐもの 1 つずつの、通り道の点の並びと、文字の在る所の四角（紙の座標。名前は検索単位の名前）と、字を折り返して描く所ごとの描いた行。引数は bounds と同じ。
+    // 描くときにだけある状態（前に描いた辺など）は使わない。ミニマップの絵と、AI に見せる重なりと語の途中の折り返しが使う。描かないつなぐものは入れない
     drawnPathsOf?(
       lines: readonly D[],
       areas: ReadonlyMap<string, PortArea>,

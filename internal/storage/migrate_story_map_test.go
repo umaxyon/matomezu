@@ -10,6 +10,7 @@ import (
 // もう値のある物とほかの種類は変えない。種類の表と、伝えられる前の records の行の両方を直す
 // （あとの addStoryPrompt が、どのストーリーにも空の prompt を足す）
 func TestStoryMapPlacesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 56,
@@ -22,7 +23,7 @@ func TestStoryMapPlacesAreAdded(t *testing.T) {
 			('b1', '{"id":"b1","project":"q","number":1}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 'c1', '{"id":"c1","project":"r","number":1}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q string) string {
 		var b string
 		if err := db.QueryRow(q).Scan(&b); err != nil {
@@ -47,6 +48,7 @@ func TestStoryMapPlacesAreAdded(t *testing.T) {
 
 // 13 本目は 2 行目の左端（格子の列の数は 12）
 func TestStoryMapPlacesWrapRows(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	stmts := []string{
@@ -57,7 +59,7 @@ func TestStoryMapPlacesWrapRows(t *testing.T) {
 		stmts = append(stmts, `INSERT INTO rec_2 VALUES ('s`+strconv.Itoa(i)+`', '{"id":"s`+strconv.Itoa(i)+`","project":"p","number":`+strconv.Itoa(i)+`}', 1, 'x')`)
 	}
 	beforeMigration(t, path, 56, stmts...)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	var b string
 	if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = 's13'`).Scan(&b); err != nil {
 		t.Fatal(err)

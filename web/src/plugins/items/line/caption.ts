@@ -4,7 +4,7 @@
 // ただし、その所の区間が縦向きの線と、自分に戻る線は狭めない（縦の線で箱とぶつかるのは札の高さなので、狭めると行が増えてかえってぶつかる）。
 // 札の枠は、幅を折り返しの幅にし、高さは CAPTION_BOX_H と十分に取る（描く側は枠の中で札を真ん中にそろえ、札の大きさを測らずに済む）
 import type { Point, Rect } from "../../../plugin-api"
-import { richWidth, wrapRich } from "../../base"
+import { type RichLine, richWidth, wrapRich } from "../../base"
 import { leftNormalAt, pointAt, polylineLength } from "./geom"
 
 const CAPTION_MAX_W = 160
@@ -45,10 +45,14 @@ export function captionBox(
 // 札の字の寸法（px）。DrawnLinesView.module.css の .labelBox > span と同じ値にする（字 11px・行の高さ 1.35・上下 1px と左右 5px の余白）
 const LABEL_LOOK = { font: { size: 11, weight: 400 }, line: 11 * 1.35, padX: 5, padY: 1 } as const
 
+// 枠 box の幅で折り返したキャプション text（文字の装飾を読む）の行
+export const captionLines = (text: string, box: Rect): RichLine[] =>
+  wrapRich(text, Math.max(box.w - 2 * LABEL_LOOK.padX, 1), LABEL_LOOK.font, "rich")
+
 // 札そのものの四角（紙の座標）: 枠 box の幅で折り返したキャプション text（文字の装飾を読む）を、枠の真ん中にそろえた所
 export function captionLabel(text: string, box: Rect): Rect {
   const L = LABEL_LOOK
-  const lines = wrapRich(text, Math.max(box.w - 2 * L.padX, 1), L.font, "rich")
+  const lines = captionLines(text, box)
   const w = Math.min(box.w, Math.max(0, ...lines.map(l => richWidth(l, L.font))) + 2 * L.padX)
   const h = lines.length * L.line + 2 * L.padY
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h }

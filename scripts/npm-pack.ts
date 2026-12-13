@@ -5,17 +5,7 @@
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
-import {
-  chmodSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs"
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { goBuild } from "./go-build"
@@ -35,6 +25,7 @@ import {
   TARGETS,
   withPluginVersion,
 } from "./npm-pack/manifest"
+import { notGoPackage } from "./plugin-copy"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { stampPlugin } from "./plugin-stamp"
 
@@ -79,9 +70,6 @@ for (const t of targets) {
   if (built !== 0) process.exit(built)
   writeJson(join(dir, "package.json"), platformPackageJson(t, version))
 }
-/** cpSync の filter: Go のパッケージのフォルダ（.go のファイルを持つ）とその中を写さない */
-const notGoPackage = (src: string) =>
-  !statSync(src).isDirectory() || !readdirSync(src).some(name => name.endsWith(".go"))
 const main = join(out, "matomezu")
 mkdirSync(join(main, "bin"), { recursive: true })
 writeFileSync(join(main, "bin", "matomezu.js"), binEntry)

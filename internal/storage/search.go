@@ -2,6 +2,7 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ type SearchResult struct {
 }
 
 // txPutSearchText は、探す文字 1 件を置き換える（rowid は同じ種類・参照先で変えない。消すか、題も本文も空なら消す）
-func txPutSearchText(tx *sql.Tx, t SearchText) error {
+func txPutSearchText(tx *txn, t SearchText) error {
 	var rowid int64
 	err := tx.QueryRow(`SELECT rowid FROM search_docs WHERE kind = ? AND ref = ?`, t.Kind, t.Ref).Scan(&rowid)
 	have := err == nil
@@ -88,8 +89,8 @@ func txPutSearchText(tx *sql.Tx, t SearchText) error {
 	return err
 }
 
-func (s *sqliteStorage) SyncSearch(keep []string, texts []SearchText) error {
-	tx, err := s.db.Begin()
+func (s *sqlStorage) SyncSearch(keep []string, texts []SearchText) error {
+	tx, err := s.search.Begin()
 	if err != nil {
 		return err
 	}
@@ -175,7 +176,7 @@ type searchRow struct {
 }
 
 // kindFilterSQL は、探す種類の絞りを、search_docs（別名 d）への条件にする（絞りが無ければ空）
-func (s *sqliteStorage) kindFilterSQL(filters []KindFilter) (string, []any, error) {
+func (s *sqlStorage) kindFilterSQL(filters []KindFilter) (string, []any, error) {
 	if len(filters) == 0 {
 		return "", nil, nil
 	}
@@ -195,14 +196,46 @@ func (s *sqliteStorage) kindFilterSQL(filters []KindFilter) (string, []any, erro
 		if err != nil {
 			return "", nil, err
 		}
-		parts = append(parts, `(d.kind = ? AND d.ref IN (SELECT id FROM `+k.table+` WHERE `+strings.Join(conds, " AND ")+`))`)
-		args = append(args, f.Kind)
-		args = append(args, condArgs...)
+		if s.search == s.db {
+			parts = append(parts, `(d.kind = ? AND d.ref IN (SELECT id FROM `+k.table+` WHERE `+strings.Join(conds, " AND ")+`))`)
+			args = append(args, f.Kind)
+			args = append(args, condArgs...)
+			continue
+		}
+		// 索引が種類の表と別の データベースにあるとき: 条件に合う id を種類の表から読み、その並びで絞る
+		ids, err := s.idsWhere(k, conds, condArgs)
+		if err != nil {
+			return "", nil, err
+		}
+		parts = append(parts, `(d.kind = ? AND d.ref IN (SELECT value FROM json_each(?)))`)
+		args = append(args, f.Kind, ids)
 	}
 	return "(" + strings.Join(parts, " OR ") + ")", args, nil
 }
 
-func (s *sqliteStorage) Search(q SearchQuery) (SearchResult, error) {
+// idsWhere は、種類 k の表の、条件 conds に合うレコードの id の並び（JSON の配列の文字）
+func (s *sqlStorage) idsWhere(k kind, conds []string, args []any) (string, error) {
+	rows, err := s.db.Query(`SELECT id FROM `+k.table+` WHERE `+strings.Join(conds, " AND "), args...)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return "", err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(ids)
+	return string(b), err
+}
+
+func (s *sqlStorage) Search(q SearchQuery) (SearchResult, error) {
 	var long, short, terms []string
 	seen := map[string]bool{}
 	for _, t := range q.Terms {
@@ -231,7 +264,7 @@ func (s *sqliteStorage) Search(q SearchQuery) (SearchResult, error) {
 
 	rows := map[int64]*searchRow{}
 	collect := func(query string, args []any, ranked bool) error {
-		res, err := s.db.Query(query, args...)
+		res, err := s.search.Query(query, args...)
 		if err != nil {
 			return err
 		}
@@ -269,7 +302,7 @@ func (s *sqliteStorage) Search(q SearchQuery) (SearchResult, error) {
 	}
 	// 題に当たった物（当たった全部から、題の列だけで当たる物を選ぶ）
 	titled := func(query string, args []any) error {
-		res, err := s.db.Query(query, args...)
+		res, err := s.search.Query(query, args...)
 		if err != nil {
 			return err
 		}
@@ -335,7 +368,7 @@ func (s *sqliteStorage) Search(q SearchQuery) (SearchResult, error) {
 	}
 	for _, r := range all[from:to] {
 		var title, body string
-		if err := s.db.QueryRow(`SELECT title, body FROM search_fts WHERE rowid = ?`, r.rowid).Scan(&title, &body); err != nil {
+		if err := s.search.QueryRow(`SELECT title, body FROM search_fts WHERE rowid = ?`, r.rowid).Scan(&title, &body); err != nil {
 			return SearchResult{}, err
 		}
 		part, text := partBody, body

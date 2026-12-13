@@ -1,6 +1,6 @@
 # テスターと直し役の手順
 
-integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して integration に入れた物。
+integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して並べた物（workflow.md の「コミット」）。テスターが見るのは integration に入った頼み。
 
 - テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ・チケットを動かし、落ちたら直す
 - 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
@@ -15,6 +15,14 @@ integration（main から生やした、取り込み用のブランチ）に入�
 2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
 3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
 
+取り込みの頼みの結果の見張り（tester.ts と並べて、いつも流しておく）:
+
+1. main の worktree で `bun scripts/merge-results.ts` を Claude Code のバックグラウンドで流す（`cd <main の worktree> && bun scripts/merge-results.ts`）。結果が出るまで待ち、出たら json を書き出して終わる
+2. 書き出しの `results` の各物の `text` を、そのまま `to` へ send_message で送る（`host` があれば host も渡す）。文は読み替えず、足さない。`to` が自分（qa1_haiku）なら送らずに読み、自分の直しの結果として扱う
+3. 送り終えた物の `id` を付けて流し直す（`bun scripts/merge-results.ts --ack <id> <id> ...`）。送れなかった物は付けない（次の書き出しにまた出る）
+
+見張りが止まると結果が届かない。merge-request.ts は、見張りの印が古いと頼んだ側に出す。
+
 同じ書き出しは `<git の共通 dir>/merge-queue/tester/last.json` にも残る。会話が縮められて続きが分からなくなったら、last.json と、毎回の書き出しの `red`（前から落ちたままの頼み。期限つき）を読んで、直している途中の物を思い出す。
 
 | kind | する事 |
@@ -24,7 +32,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
-| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る） |
+| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る）。go-postgres の段（storage を PostgreSQL で流す。Docker Desktop の postgres:17 で立てる）の `unrun` に「Docker Desktop が立っていない」とあれば、加えてユーザーに郵便で「Docker Desktop を立ててほしい（テスターの PostgreSQL のテストに要る）」と知らせる（ユーザーは手で立てている。ログインで自動では立たない） |
 | overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
 
 どの kind でも、次も見る。
@@ -49,11 +57,11 @@ tester.ts が json を出さずに終わったら（例外で落ちた・止め�
    - 自分の worktree で、ローカルの integration からブランチを切る（`git switch -c fix/<チケット>-<短い名前> integration`）
    - 答えのとおり直し、落ちたテストだけを流して通るのを確かめる
    - 変更をコミットし、conventions-review に見せる（省いてよいときは workflow.md の「コミット」のとおり）
-   - `bun scripts/merge-request.ts --ticket <同じチケット>` で入れる（元の頼みが `done` なら `--done` も付ける）
+   - `bun scripts/merge-request.ts --ticket <同じチケット>` で並べる（元の頼みが `done` なら `--done` も付ける）。結果は見張りの書き出しに自分宛てで出る
 4. 次のときは直し役（qa2_sonnet）に回す。落ちたテスト・ログ・担当の答え・試した事を付けて送る
    - 答えのとおり直しても通らない
    - 直す所が答えの中で決まらない、いくつものパッケージにまたがる
-   - `git switch` か merge-request.ts で衝突した
+   - `git switch` で衝突したか、見張りの書き出しに自分宛ての衝突（conflict）が出た
    - `to` が自分（qa1_haiku）のとき（落としたのが自分の直し）
 
 ## 直し役
@@ -69,7 +77,7 @@ tester.ts が json を出さずに終わったら（例外で落ちた・止め�
 
 テスターから overdue を受けたら、ユーザーに郵便で知らせ、ユーザーの返事を待たずに手当てに着手する（`mainSide` と `unrun` の `log` を読む）。待つのは、深刻な判断（データを消す・規約を変えるなど）が要るときだけ。
 
-サブから「テスターが回っていない」（merge-request.ts が、テスターの動いた時刻の印が 15 分より古いと出す）と受けたら、テスターに回し直してもらう。テスターの AI が答えなければ、出直させる。
+サブから「テスターが回っていない」（merge-request.ts が、テスターの動いた時刻の印が 15 分より古いと出す）か「結果を送る見張りが回っていない」（見張りの印が 2 分より古い）と受けたら、テスターに回し直してもらう。テスターの AI が答えなければ、出直させる。
 
 `overdue.testerScripts` があれば、テスターのスクリプトの直しが integration にあり、main に入るまで効かない（tester.ts は main の worktree のコードで動く）。直しで抜けられるなら、テスターに回を止めてもらい、integration を checkout した worktree で次を 1 回流してから、テスターに回し直してもらう。
 

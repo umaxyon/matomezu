@@ -10,6 +10,7 @@ import (
 // プロジェクト情報のブックのうち、用語集のページ（隠しページも、バインダの中も数える）の無い物にだけ、隠しページで 1 枚を、
 // プロジェクトの管理者ノートのすぐ後ろ（無ければ先頭）に足し、ブックの版を上げる
 func TestProjectGlossariesAreAdded(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	info := "library-backyard-" + projectInfoYard
 	book := func(id string) string {
@@ -34,7 +35,7 @@ func TestProjectGlossariesAreAdded(t *testing.T) {
 		`INSERT INTO entries (id, folder) VALUES ('b1', '`+info+`'), ('b2', '`+info+`'), ('b3', '`+info+`'), ('b4', '`+info+`'),
 			('n1', 'b1'), ('r1', 'b1'), ('n2', 'b2'), ('g2', 'b2'), ('d3', 'b3'), ('g3', 'd3'), ('r4', 'b4')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	lineup := func(id string) (ids []string, version int) {
 		var body string
 		if err := db.QueryRow(`SELECT body, version FROM folders WHERE id = ?`, id).Scan(&body, &version); err != nil {

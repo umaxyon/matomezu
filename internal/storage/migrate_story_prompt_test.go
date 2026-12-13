@@ -8,6 +8,7 @@ import (
 // ストーリーの prompt を外し、ほかの種類は変えない。種類の表と、伝えられる前の records の行の両方を直す
 // （あとの addStoryPrompt が空の prompt を戻すので、書いてあった prompt が空になる）
 func TestStoryPromptIsDropped(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 57,
@@ -16,7 +17,7 @@ func TestStoryPromptIsDropped(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('s1', '{"id":"s1","name":"a","prompt":"p"}', 1, 'x'), ('s2', '{"id":"s2","name":"b"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 's3', '{"id":"s3","prompt":""}', 1, 'x'), ('other', 'o1', '{"id":"o1","prompt":"q"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 's1'`:   `{"id":"s1","name":"a","prompt":""}`,
 		`SELECT body FROM rec_2 WHERE id = 's2'`:   `{"id":"s2","name":"b","prompt":""}`,
@@ -36,6 +37,7 @@ func TestStoryPromptIsDropped(t *testing.T) {
 
 // ストーリーに prompt を空で戻し、持っている物とほかの種類は変えない
 func TestStoryPromptIsAdded(t *testing.T) {
+	sqliteOnly(t)
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 69,
@@ -44,7 +46,7 @@ func TestStoryPromptIsAdded(t *testing.T) {
 		`INSERT INTO rec_2 VALUES ('s1', '{"id":"s1","name":"a"}', 1, 'x'), ('s2', '{"id":"s2","prompt":"p"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/taskboard:story', 's3', '{"id":"s3"}', 1, 'x'), ('other', 'o1', '{"id":"o1"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	want := map[string]string{
 		`SELECT body FROM rec_2 WHERE id = 's1'`:   `{"id":"s1","name":"a","prompt":""}`,
 		`SELECT body FROM rec_2 WHERE id = 's2'`:   `{"id":"s2","prompt":"p"}`,

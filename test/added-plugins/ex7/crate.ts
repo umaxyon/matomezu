@@ -1,5 +1,5 @@
-// ex7 の形「木箱」: 積んだ荷の重さ（load）を持ち、ex6 の重さのメソッド "ex6:weight" に答える。
-// ex6-spec を型だけ読むと（index.ts）、形の定義オブジェクトに "ex6:weight" が書ける（ex6-spec が拡張ポイントに書き足したもの）
+// The ex7 shape "crate": it has the weight of its load (`load`) and answers the weight method "ex6:weight" of ex6.
+// Once ex6-spec is read for types only (index.ts), "ex6:weight" can be written on the shape's definition object (added to the extension point by ex6-spec)
 
 import { z } from "matomezu"
 import { kit } from "./kit"
@@ -17,7 +17,7 @@ export const CRATE = kit.defineShape({
   "ex6:weight": item => item.props.load,
 })
 
-// 置き場: 木箱を置くタイプ
+// Yard: a page type that places crates
 export const YARD = kit.definePageType({
   id: "yard",
   version: 1,

@@ -12,8 +12,9 @@ import (
 // kind は、レコードの種類 1 つの置き場所: 種類ごとの表の名前と、索引キーの宣言（i 番目の索引キーは列 k<i> に置く）。
 // 表と列の名前は番号から作り、プラグインが決めた id や名前を SQL に入れない
 type kind struct {
-	table string
-	keys  []KeySpec
+	table   string
+	keys    []KeySpec
+	version int // 今の対象の定義の版（SetKinds で伝えられた物。伝えられる前は 1）
 }
 
 func (k kind) column(name string) (string, string, bool) {
@@ -25,15 +26,24 @@ func (k kind) column(name string) (string, string, bool) {
 	return "", "", false
 }
 
-func columnType(t string) string {
-	if t == "number" {
+// columnType は、索引キーの型 t の列の型（PostgreSQL の文字は、SQLite と同じ並びになるよう、バイトの順で比べる）
+func columnType(t string, pg bool) string {
+	switch {
+	case t == "number" && pg:
+		return "DOUBLE PRECISION"
+	case t == "number":
 		return "REAL"
+	case pg:
+		return textPG
 	}
 	return "TEXT"
 }
 
+// textPG は、PostgreSQL の文字の列の型（並びと比べ方を SQLite と同じバイトの順にする）
+const textPG = `TEXT COLLATE "C"`
+
 // loadKinds は、種類の表の一覧を読む（開いたときと、SetKinds のあと）
-func (s *sqliteStorage) loadKinds() error {
+func (s *sqlStorage) loadKinds() error {
 	rows, err := s.db.Query(`SELECT n, subject, spec FROM kinds`)
 	if err != nil {
 		return err
@@ -50,19 +60,23 @@ func (s *sqliteStorage) loadKinds() error {
 		if err := json.Unmarshal([]byte(spec), &keys); err != nil {
 			return err
 		}
-		kinds[subject] = kind{fmt.Sprintf("rec_%d", n), keys}
+		kinds[subject] = kind{fmt.Sprintf("rec_%d", n), keys, max(1, s.defVersions[subject])}
 	}
 	s.kinds = kinds
 	return rows.Err()
 }
 
 // createKind は、種類の表 table を作る（索引キーの列と、列ごとの索引も）
-func createKind(tx *sql.Tx, table string, keys []KeySpec) error {
+func createKind(tx *txn, table string, keys []KeySpec) error {
 	cols := ""
 	for i, k := range keys {
-		cols += fmt.Sprintf(", k%d %s", i, columnType(k.Type))
+		cols += fmt.Sprintf(", k%d %s", i, columnType(k.Type, tx.pg))
 	}
-	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL` + cols + `)`); err != nil {
+	text, integer := "TEXT", "INTEGER"
+	if tx.pg {
+		text, integer = textPG, "BIGINT"
+	}
+	if _, err := tx.Exec(`CREATE TABLE ` + table + ` (id ` + text + ` PRIMARY KEY, body ` + text + ` NOT NULL, version ` + integer + ` NOT NULL, def_version ` + integer + ` NOT NULL DEFAULT 1, updated_at ` + text + ` NOT NULL` + cols + `)`); err != nil {
 		return err
 	}
 	for i := range keys {
@@ -73,7 +87,21 @@ func createKind(tx *sql.Tx, table string, keys []KeySpec) error {
 	return nil
 }
 
-func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
+// insertKind は、種類の一覧に種類を足し、その番号を返す（PostgreSQL では、番号は今の最大の次）
+func insertKind(tx *txn, subject, spec string) (int64, error) {
+	if tx.pg {
+		var n int64
+		err := tx.QueryRow(`INSERT INTO kinds (n, subject, spec) VALUES ((SELECT COALESCE(MAX(n), 0) + 1 FROM kinds), ?, ?) RETURNING n`, subject, spec).Scan(&n)
+		return n, err
+	}
+	res, err := tx.Exec(`INSERT INTO kinds (subject, spec) VALUES (?, ?)`, subject, spec)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *sqlStorage) SetKinds(specs []KindSpec) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -92,11 +120,7 @@ func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
 		switch {
 		case !known:
 			// 初めて伝えられた種類: 表を作り、中を解釈せずに置いていたレコードを移す
-			res, err := tx.Exec(`INSERT INTO kinds (subject, spec) VALUES (?, ?)`, spec.Subject, string(body))
-			if err != nil {
-				return err
-			}
-			n, err := res.LastInsertId()
+			n, err := insertKind(tx, spec.Subject, string(body))
 			if err != nil {
 				return err
 			}
@@ -104,7 +128,7 @@ func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
 			if err := createKind(tx, table, keys); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`INSERT INTO `+table+` (id, body, version, updated_at) SELECT id, body, version, updated_at FROM records WHERE subject = ?`, spec.Subject); err != nil {
+			if _, err := tx.Exec(`INSERT INTO `+table+` (id, body, version, def_version, updated_at) SELECT id, body, version, def_version, updated_at FROM records WHERE subject = ?`, spec.Subject); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DELETE FROM records WHERE subject = ?`, spec.Subject); err != nil {
@@ -124,7 +148,7 @@ func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
 			if err := createKind(tx, have.table, keys); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`INSERT INTO ` + have.table + ` (id, body, version, updated_at) SELECT id, body, version, updated_at FROM ` + old); err != nil {
+			if _, err := tx.Exec(`INSERT INTO ` + have.table + ` (id, body, version, def_version, updated_at) SELECT id, body, version, def_version, updated_at FROM ` + old); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DROP TABLE ` + old); err != nil {
@@ -137,6 +161,10 @@ func (s *sqliteStorage) SetKinds(specs []KindSpec) error {
 	}
 	if err := tx.Commit(); err != nil {
 		return err
+	}
+	s.defVersions = map[string]int{}
+	for _, spec := range specs {
+		s.defVersions[spec.Subject] = max(1, spec.Version)
 	}
 	return s.loadKinds()
 }
@@ -167,7 +195,7 @@ func keyArgs(k kind, values map[string]any) []any {
 	return out
 }
 
-func (s *sqliteStorage) FillKeys(subject string, keys map[string]map[string]any) error {
+func (s *sqlStorage) FillKeys(subject string, keys map[string]map[string]any) error {
 	k, ok := s.kinds[subject]
 	if !ok || len(k.keys) == 0 {
 		return nil
@@ -198,12 +226,12 @@ func (s *sqliteStorage) FillKeys(subject string, keys map[string]map[string]any)
 	return tx.Commit()
 }
 
-func (s *sqliteStorage) Record(subject, id string) (*Record, error) {
+func (s *sqlStorage) Record(subject, id string) (*Record, error) {
 	r := Record{Subject: subject, ID: id}
 	var body string
 	var err error
 	if k, ok := s.kinds[subject]; ok {
-		err = s.db.QueryRow(`SELECT body, version FROM `+k.table+` WHERE id = ?`, id).Scan(&body, &r.Version)
+		err = s.db.QueryRow(`SELECT body, version FROM `+k.table+` WHERE id = ? AND def_version = ?`, id, k.version).Scan(&body, &r.Version)
 	} else {
 		err = s.db.QueryRow(`SELECT body, version FROM records WHERE subject = ? AND id = ?`, subject, id).Scan(&body, &r.Version)
 	}
@@ -217,7 +245,7 @@ func (s *sqliteStorage) Record(subject, id string) (*Record, error) {
 	return &r, nil
 }
 
-func (s *sqliteStorage) Find(subject string, q Query) ([]Found, error) {
+func (s *sqlStorage) Find(subject string, q Query) ([]Found, error) {
 	k, ok := s.kinds[subject]
 	if !ok {
 		// 伝えられたことの無い種類は索引キーを持たない
@@ -306,9 +334,13 @@ func (s *sqliteStorage) Find(subject string, q Query) ([]Found, error) {
 }
 
 // condSQL は、種類 k の索引キーの条件 conds を、列への条件の文と引数にする（宣言に無いキーや、型の合わない値は ErrUnknownKey）
+// 種類の表なら、今の定義の版で書いた行だけに絞る条件が先に入る
 func condSQL(k kind, conds []Cond) ([]string, []any, error) {
 	var where []string
 	var args []any
+	if k.table != "records" {
+		where, args = []string{"def_version = ?"}, []any{k.version}
+	}
 	for _, c := range conds {
 		col, typ, has := k.column(c.Key)
 		if !has {

@@ -2,7 +2,14 @@
 // OS のクリップボードに置く（ほかのツリーのページにも貼れる）。貼るのは、選んでいる節の最後の子（Tab で子を足すのと同じ所。中央の木の根なら子の少ない側）で、貼った節を選ぶ。
 // 右クリックのメニューの貼り付けは matomezuクリップ置き場の物を、キーの貼り付けは OS のクリップボードの物を貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
 // ほかの常駐の写しはトーストで断る。編集の道具の間で、その場の編集中でないときだけ（その場の編集中は、入力Form のコピーと貼り付けを塞がない）
-import { type CommandContext, NO_CLIP_DATA, NO_CLIP_EVENT, NOT_EDITING, OTHER_HOST } from "../../../plugin-api"
+import {
+  type CommandContext,
+  NO_CLIP_DATA,
+  NO_CLIP_EVENT,
+  NOT_EDITING,
+  OTHER_HOST,
+  OTHER_VERSION,
+} from "../../../plugin-api"
 import { NODE_ADD, NODE_REMOVE } from "./actions"
 import { clipOfData, clipText, nodeClipOf } from "./clip"
 import { addNodesTo, childSelected, editingTree, removeSelected, treeAt } from "./commands"
@@ -96,6 +103,10 @@ export const NODE_PASTE_CLIPBOARD = kit.defineCommand({
     const data = a.clipboard.read(CLIP_KIND)
     if (data === OTHER_HOST) {
       a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
+      return
+    }
+    if (data === OTHER_VERSION) {
+      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
       return
     }
     if (data === NO_CLIP_EVENT) {

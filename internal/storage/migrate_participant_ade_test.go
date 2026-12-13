@@ -7,6 +7,7 @@ import (
 
 // 要求中の参加者の orcaWorkspace は adeWorkspace に名前を替え、持たない参加者は変えない
 func TestParticipantAdeWorkspaces(t *testing.T) {
+	sqliteOnly(t)
 	path := filepath.Join(t.TempDir(), "data.db")
 	beforeMigration(t, path, 35,
 		`INSERT INTO kinds (n, subject, spec) VALUES (1, '@matomezu/base:participant', '[]')`,
@@ -16,7 +17,7 @@ func TestParticipantAdeWorkspaces(t *testing.T) {
 			('p2', '{"id":"p2","state":"joined"}', 1, 'x')`,
 		`INSERT INTO records VALUES ('@matomezu/base:participant', 'p3', '{"id":"p3","orcaWorkspace":"w"}', 1, 'x')`,
 	)
-	db := open(t, path).(*sqliteStorage).db
+	db := open(t, path).(*sqlStorage).db.DB
 	body := func(q, id string) string {
 		var b string
 		if err := db.QueryRow(q, id).Scan(&b); err != nil {

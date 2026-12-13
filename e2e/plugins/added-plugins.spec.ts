@@ -58,13 +58,16 @@ test.afterEach(async ({ context }) => {
       })
 })
 
-test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
+test("常駐が結んだ追加プラグインを、インストール元と一緒に画面に渡し、画面はその見た目の JS を読む", async ({
+  page,
+}) => {
   expect((await data(page)).plugins).toEqual([
     {
       id: "ex2",
       version: "1.0.0",
       title: "Example 2",
       ui: expect.stringMatching(/^api\/plugins\/ex2\/ui\.js\?v=\d+$/),
+      origin: { kind: "path", path: expect.stringMatching(/test[\\/]added-plugins[\\/]ex2$/) }, // --plugin で写した所
     },
   ])
   await openFirstBook(page)
@@ -81,6 +84,9 @@ test("常駐が結んだ追加プラグインを画面に渡し、画面はそ�
 test("追加プラグインの形を動かすと、常駐のエンジンも同じアクションを行って残し、読み直しても同じ所にある", async ({
   page,
 }) => {
+  // 常駐はワーカーのテストをまたいで同じで、前のテストで消した同じ id のページの版の続きから振るので、開いたときの版から数える
+  const version = () => storedPageVersion(page.request, "flow-p1")
+  const opened = (await version())!
   await openFirstBook(page)
   const diamond = items(page)
   const before = (await diamond.boundingBox())!
@@ -88,7 +94,7 @@ test("追加プラグインの形を動かすと、常駐のエンジンも同�
   await page.mouse.down()
   await page.mouse.move(before.x + before.width / 2 + 120, before.y + before.height / 2 + 80, { steps: 8 })
   await page.mouse.up()
-  await expect.poll(() => storedPageVersion(page.request, "flow-p1")).toBe(2)
+  await expect.poll(version).toBe(opened + 1)
   const moved = (await diamond.boundingBox())!
   expect(moved.x).toBeGreaterThan(before.x)
   await page.reload()
@@ -120,7 +126,7 @@ test("動いている常駐にプラグインをインストールすると、�
   await untilReloaded(page, async () => {
     const answer = await page.request.post("/api/plugins/install", {
       headers: aiAuth(),
-      data: { dir: resolve("test/added-plugins/ex3") },
+      data: { source: { kind: "path", path: resolve("test/added-plugins/ex3") } },
     })
     expect(await answer.json()).toEqual({ ok: true, id: "ex3" })
   })
@@ -232,7 +238,7 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
   await untilReloaded(page, async () => {
     const answer = await page.request.post("/api/plugins/install", {
       headers: aiAuth(),
-      data: { dir: resolve("test/added-plugins/ex1") },
+      data: { source: { kind: "path", path: resolve("test/added-plugins/ex1") } },
     })
     expect(await answer.json()).toEqual({ ok: true, id: "ex1" })
   })
@@ -250,7 +256,10 @@ test("取り込んだプラグインが置いてほしいと書いたウィジ�
 const installAll = async (page: Page, ...dirs: string[]): Promise<string[]> => {
   const ids: string[] = []
   for (const dir of dirs) {
-    const answer = await page.request.post("/api/plugins/install", { headers: aiAuth(), data: { dir: resolve(dir) } })
+    const answer = await page.request.post("/api/plugins/install", {
+      headers: aiAuth(),
+      data: { source: { kind: "path", path: resolve(dir) } },
+    })
     const body = await answer.json()
     expect(body.ok).toBe(true)
     ids.push(body.id)
@@ -262,7 +271,10 @@ const installAll = async (page: Page, ...dirs: string[]): Promise<string[]> => {
 // 足すだけ（有効にしない）
 const installOnly = async (page: Page, ...dirs: string[]) => {
   for (const dir of dirs) {
-    const answer = await page.request.post("/api/plugins/install", { headers: aiAuth(), data: { dir: resolve(dir) } })
+    const answer = await page.request.post("/api/plugins/install", {
+      headers: aiAuth(),
+      data: { source: { kind: "path", path: resolve(dir) } },
+    })
     expect((await answer.json()).ok).toBe(true)
   }
 }
@@ -512,7 +524,7 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
 }) => {
   const installed = await page.request.post("/api/plugins/install", {
     headers: aiAuth(),
-    data: { dir: resolve("test/added-plugins/ex3") },
+    data: { source: { kind: "path", path: resolve("test/added-plugins/ex3") } },
   })
   expect(await installed.json()).toEqual({ ok: true, id: "ex3" })
   await openFirstBook(page)

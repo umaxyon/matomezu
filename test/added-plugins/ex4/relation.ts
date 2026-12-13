@@ -1,5 +1,5 @@
-// ex4 の 2 つ目のつなぐもの「関係線」: 形どうしを点線で結ぶ。ビルトインの線と同じページに引ける。
-// 整え（tidy）と関係の決まり（holds）を持たない（端の形を消したときに何が起きるかを見るため）
+// Second connector of ex4, "relation": joins shapes with a dotted line. It can be drawn on the same page as the built-in line.
+// It has neither tidy nor holds (to see what happens when an end shape is deleted)
 
 import { shapesOf, z } from "matomezu"
 import { kit } from "./kit"
@@ -15,7 +15,7 @@ export const RELATION = kit.defineConnector({
   tokens: [{ id: "relation-stroke", fallback: "text" }],
 })
 
-// 形 from と to を関係線で結ぶ。両端は同じページの形
+// Join shapes `from` and `to` with a relation line. Both ends are shapes on the same page
 export const RELATE = kit.defineAction({
   id: "relate",
   attach: { items: [kit.name("relation")] },
@@ -34,7 +34,7 @@ export const RELATE = kit.defineAction({
   },
 })
 
-// 関係図: ビルトインの箱と線に、関係線を足したタイプ。関係線を先に選ぶ（つなぐもののビューの外側になる）
+// Map: a type that adds the relation line to the built-in box and line. The relation line is selected first (so it becomes the outside of the connector views)
 export const MAP = kit.definePageType({
   id: "map",
   version: 1,

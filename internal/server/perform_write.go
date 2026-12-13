@@ -53,11 +53,30 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 		}
 	}
 	plan := &writePlan{}
+	// 前に消した id で作る行は、消したときの版の続きから（置き場所も同じに振る）
+	made := []string{}
+	for _, c := range out.Pages {
+		if _, ok := h.pages[c.ID]; !ok && !c.Removed {
+			made = append(made, c.ID)
+		}
+	}
+	for _, c := range out.Folders {
+		if _, ok := h.folders[c.ID]; !ok && !c.Removed {
+			made = append(made, c.ID)
+		}
+	}
+	reborn := map[string]int64{}
+	if len(made) > 0 {
+		var err error
+		if reborn, err = h.store.GoneVersions(made); err != nil {
+			return nil, err
+		}
+	}
 	gone := []string{}
 	for _, c := range out.Pages {
 		base := h.pages[c.ID].version
 		plan.batch.Pages = append(plan.batch.Pages, storage.RowWrite{ID: c.ID, Body: c.Row, Base: base, Removed: c.Removed})
-		plan.pages = append(plan.pages, rowPut{c.ID, c.Row, base + 1, c.Removed})
+		plan.pages = append(plan.pages, rowPut{c.ID, c.Row, base + reborn[c.ID] + 1, c.Removed})
 		if c.Removed {
 			gone = append(gone, c.ID)
 		}
@@ -66,7 +85,7 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 	for _, c := range out.Folders {
 		base := h.folders[c.ID].version
 		plan.batch.Folders = append(plan.batch.Folders, storage.RowWrite{ID: c.ID, Body: c.Row, Base: base, Removed: c.Removed})
-		plan.folders = append(plan.folders, rowPut{c.ID, c.Row, base + 1, c.Removed})
+		plan.folders = append(plan.folders, rowPut{c.ID, c.Row, base + reborn[c.ID] + 1, c.Removed})
 		if c.Removed {
 			changed[c.ID] = nil
 		} else {

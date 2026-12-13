@@ -139,7 +139,7 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.InstallPlugin(ex2Dir); !errors.Is(err, errCannotInstall) {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); !errors.Is(err, errCannotInstall) {
 		t.Fatalf("install without a vault = %v", err)
 	}
 	root := filepath.Join(t.TempDir(), "plugins")
@@ -153,7 +153,7 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	if err := os.Symlink(os.TempDir(), filepath.Join(src, "outside")); err != nil {
 		t.Fatal(err)
 	}
-	id, err := h.InstallPlugin(src)
+	id, err := h.InstallPlugin(pathSource(src), false)
 	if err != nil || id != "ex2" {
 		t.Fatalf("install = %q, %v", id, err)
 	}
@@ -170,7 +170,7 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 		t.Fatalf("after installing: %v", on)
 	}
 	enablePlugins(t, h, `["ex2"]`)
-	if _, err := h.InstallPlugin(src); err != nil {
+	if _, err := h.InstallPlugin(pathSource(src), false); err != nil {
 		t.Fatal(err)
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); on["ex2"] || len(ids) != 0 {
@@ -230,7 +230,7 @@ func TestUninstallChangesNothingWhenTheWriteIsRefused(t *testing.T) {
 	}
 	root := filepath.Join(t.TempDir(), "plugins")
 	h.SetPluginsDir(root)
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -274,7 +274,7 @@ func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 	}
 	root := filepath.Join(t.TempDir(), "plugins")
 	h.SetPluginsDir(root)
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	newer := copyDir(t, ex2Dir, func(name, text string) string {
@@ -283,7 +283,7 @@ func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 		}
 		return text
 	})
-	if _, err := h.InstallPlugin(newer); err == nil || !strings.Contains(err.Error(), "does not fit the plugin API") {
+	if _, err := h.InstallPlugin(pathSource(newer), false); err == nil || !strings.Contains(err.Error(), "does not fit the plugin API") {
 		t.Fatalf("install a plugin that does not fit = %v", err)
 	}
 	entries, err := os.ReadDir(root)
@@ -353,7 +353,7 @@ func TestTheScreenDisablesAnInstalledPlugin(t *testing.T) {
 	}
 	root := filepath.Join(t.TempDir(), "plugins")
 	h.SetPluginsDir(root)
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -377,7 +377,7 @@ func TestTheScreenUninstallsAnInstalledPlugin(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	s, h := serveStore(t, path)
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	if files, _ := h.Plugins(); len(files) != 1 {
@@ -412,7 +412,7 @@ func TestTheScreenAsksWhatUninstallingChanges(t *testing.T) {
 	s, h := serveStore(t, path)
 	root := filepath.Join(t.TempDir(), "plugins")
 	h.SetPluginsDir(root)
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
@@ -482,7 +482,7 @@ func TestUninstallRemovesTheAnnotationsOnPagesRecordsAndBooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
-	if _, err := h.InstallPlugin(ex2Dir); err != nil {
+	if _, err := h.InstallPlugin(pathSource(ex2Dir), false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, annotations, err := h.IfUninstalled("ex2"); err != nil || annotations != 3 {
@@ -502,5 +502,86 @@ func TestUninstallRemovesTheAnnotationsOnPagesRecordsAndBooks(t *testing.T) {
 	}
 	if len(h.recordAnnotations[ticket]) != 0 && string(h.recordAnnotations[ticket]) != `[]` || len(h.bookAnnotations["b1"]) != 0 && string(h.bookAnnotations["b1"]) != `[]` {
 		t.Fatalf("held = %s %s", h.recordAnnotations[ticket], h.bookAnnotations["b1"])
+	}
+}
+
+// 画面で確かめて入れ直すと: 動いている物を同じ場所から来た物に入れ替えるときは有効のまま。新しい物が組めなければ前の物に戻して断る。
+// 読んでから中身が変われば断る。コマンドの入れ直しと、確かめで無効に戻ると見せた物の入れ直しは無効のまま
+func TestTheScreenKeepsAPluginOnWhenItComesFromTheSamePlace(t *testing.T) {
+	t.Parallel()
+	h, err := NewHub(joinStore(t), testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	src := copyDir(t, ex2Dir, func(_, text string) string { return text })
+	if _, err := h.InstallPlugin(pathSource(src), false); err != nil {
+		t.Fatal(err)
+	}
+	stage := func(src plugin.Source) StagedPlugin {
+		t.Helper()
+		s, err := h.StageSource(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *s
+	}
+	off := stage(pathSource(src))
+	if off.KeepsOn || !off.SameOrigin {
+		t.Fatalf("stage while off = %+v", off)
+	}
+	// 確かめで無効に戻ると見せた物は、そのあと有効にされても、入れると無効に戻る
+	enablePlugins(t, h, `["ex2"]`)
+	if err := h.InstallStaged(off.Staged, "ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); on["ex2"] {
+		t.Fatalf("after installing what was shown to turn off: %v", on)
+	}
+	enablePlugins(t, h, `["ex2"]`)
+	other := copyDir(t, ex2Dir, func(_, text string) string { return text })
+	if s := stage(pathSource(other)); s.KeepsOn || s.SameOrigin {
+		t.Fatalf("stage from another place = %+v", s)
+	}
+	h.Unstage(stage(pathSource(other)).Staged)
+
+	s := stage(pathSource(src))
+	if !s.KeepsOn || len(s.Moved) != 0 || len(s.Stops) != 0 {
+		t.Fatalf("stage from the same place = %+v", s)
+	}
+	if err := h.InstallStaged(s.Staged, "ex2"); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); !on["ex2"] {
+		t.Fatalf("after installing it again from the screen: %v", on)
+	}
+
+	s = stage(pathSource(src))
+	index := filepath.Join(src, "index.ts")
+	text, err := os.ReadFile(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(index, append([]byte(`throw new Error("the new code ran")`+"\n"), text...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.InstallStaged(s.Staged, "ex2"); !errors.Is(err, errStagedChanged) {
+		t.Fatalf("install what changed after reading = %v", err)
+	}
+	s = stage(pathSource(src))
+	if err := h.InstallStaged(s.Staged, "ex2"); err == nil {
+		t.Fatal("installed what cannot be assembled")
+	}
+	if on, failed := pluginStates(h), h.PluginProblems().Failed; !on["ex2"] || len(failed) != 0 {
+		t.Fatalf("after refusing what cannot be assembled: on = %v, failed = %v", on, failed)
+	}
+	if err := os.WriteFile(index, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.InstallPlugin(pathSource(src), false); err != nil {
+		t.Fatal(err)
+	}
+	if on := pluginStates(h); on["ex2"] {
+		t.Fatalf("after installing it again with the command: %v", on)
 	}
 }
