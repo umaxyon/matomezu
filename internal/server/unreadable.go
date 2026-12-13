@@ -73,22 +73,22 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // 名前の重なりに番号を付ける（core/library-settle.ts の settleLibrary が決める。1 回の書き込みで。触れた時刻は残さない）。
 // quiet なら窓に知らせない（起動の途中・窓が読み直す所）。そうでなければ、変えた行を changed で知らせる。
 // 移した・戻した物、足したシステムフォルダ、名前に番号を付けた物と、読めない物の warning（W032）が変わったときは、常駐のログに書く。失敗は止めず、失敗している間は warning（W033）を持つ
-// 返すのは、移した物を訳（番号と無いタイプと原因の定義のプラグイン）ごとに数えた物と、戻した物の数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
+// 返すのは、移した物を訳（番号と無いタイプと原因の定義のプラグイン）ごとに数えた物と、戻した物の数と、版を移し替えたページの数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
-func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
+func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int, migrated []engine.Migrated) {
 	pages, folders := h.allRows()
 	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), hubSource{h})
 	if err != nil {
 		h.holdSettleFailure("engine", err)
-		return nil, 0
+		return nil, 0, nil
 	}
 	if done.Broken {
 		h.holdSettleFailure("broken", nil)
-		return nil, 0
+		return nil, 0, nil
 	}
 	if err := h.writeUnreadable(done.Pages, done.Folders, done.Records, quiet); err != nil {
 		h.holdSettleFailure("write", err)
-		return nil, 0
+		return nil, 0, nil
 	}
 	h.settleWarning = ""
 	h.unreadableOwners = done.Owners
@@ -107,8 +107,24 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 	for _, n := range done.Numbered {
 		fmt.Fprintf(os.Stderr, "the title of %s was taken in its folder; it is now %q\n", n.ID, n.Title)
 	}
+	for _, m := range done.Migrated {
+		fmt.Fprintf(os.Stderr, "moved %d page(s) to the version of the definitions of %s\n", m.Pages, m.Plugin)
+	}
 	holdLine(&h.unreadableWarning, done.Warning)
-	return movedCounts(done.Moved, done.Owners), len(done.Returned)
+	return movedCounts(done.Moved, done.Owners), len(done.Returned), done.Migrated
+}
+
+// TakeStartMigrated は、起動したときに版を移し替えたページの数を返し、忘れる（最初にデータを読んだ窓だけが知らせる）。
+// 窓の id client が無い読み（裏窓・つながる前の確かめ）には返さず、取っておく
+func (h *Hub) TakeStartMigrated(client string) []engine.Migrated {
+	if client == "" {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m := h.startMigrated
+	h.startMigrated = nil
+	return m
 }
 
 // MovedCount は、読めない物のフォルダへ移した物の、訳ごとの数（訳は番号 Code と、W027 なら無いタイプ Type と、原因の定義のプラグイン Owners）

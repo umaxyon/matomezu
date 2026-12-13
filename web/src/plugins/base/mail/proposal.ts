@@ -8,10 +8,12 @@
 
 import { z } from "zod"
 import { USER } from "../../../core/actor"
+import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { type ActionContext, actionIdShape, type RunContext } from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
+import { versionsUsed } from "../../../core/page-versions"
 import { performById } from "../../../core/perform"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { sameData } from "../../../core/same"
@@ -22,6 +24,7 @@ import { ownChangedIn, ownValuesIn } from "./own-values"
 import {
   type Change,
   ChangesSchema,
+  outdated,
   PROPOSAL_KIND,
   type ProposalProps,
   ProposalSchema,
@@ -165,6 +168,12 @@ export const PROPOSAL_SEND = kit.defineAction({
     const before = ownValuesIn(book)
     const snapshot: Record<string, Record<string, unknown>> = {}
     for (const t of touched) snapshot[t.within] = { ...snapshot[t.within], [t.id]: before.get(t.within)?.get(t.id) }
+    // 変えるページ（変える前と後）の物の定義の、今の版
+    const within = new Set(touched.map(t => t.within))
+    const defVersions = versionsUsed(
+      ctx.catalog,
+      [...pagesOf(book), ...pagesOf(carried.after)].filter(p => within.has(p.id)),
+    )
     // 郵便の行き先に添える物: 変えるページの中の、当たる物（ページそのものは除く）
     const things = touched.filter(t => t.within === args.page && t.id !== args.page).map(t => t.id)
     const added = mailAdded(ctx, {
@@ -183,6 +192,7 @@ export const PROPOSAL_SEND = kit.defineAction({
         ...(args.page ? { page: args.page } : {}),
         changes: args.changes,
         snapshot,
+        ...(Object.keys(defVersions).length > 0 ? { defVersions } : {}),
       } satisfies ProposalProps,
     })
     if ("declined" in added) return added
@@ -196,12 +206,14 @@ export const PROPOSAL_SEND = kit.defineAction({
 
 // 反映の断りの種類: 送ったあとに当たる物が変わった・無くなった（changed）、乗せた変更が断られた（refused）
 const PROPOSAL_CHANGED = kit.name("proposal-changed")
+const PROPOSAL_OUTDATED = kit.name("proposal-outdated")
 const PROPOSAL_REFUSED = kit.name("proposal-refused")
 
 const ApplyArgs = z.strictObject({
   page: idRef(z.string().min(1)).optional(),
   changes: ChangesSchema,
   snapshot: SnapshotSchema,
+  defVersions: ProposalSchema.shape.defVersions,
 })
 
 export const PROPOSAL_APPLY = kit.defineAction({
@@ -219,6 +231,11 @@ export const PROPOSAL_APPLY = kit.defineAction({
     args.page ? { page: args.page, ids: Object.keys(args.snapshot[args.page] ?? {}) } : {},
   args: ApplyArgs,
   run: (book, args, ctx) => {
+    if (outdated(ctx.catalog, args.defVersions))
+      return {
+        declined: "the plugins were updated after it was sent, so this proposal cannot be used",
+        kind: PROPOSAL_OUTDATED,
+      }
     const changed = proposalChanged(book, args.snapshot)
     if (changed.length > 0)
       return { declined: `changed after it was sent: ${changed.join(", ")}`, kind: PROPOSAL_CHANGED }

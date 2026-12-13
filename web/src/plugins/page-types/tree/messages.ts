@@ -88,6 +88,10 @@ export const TREE_MESSAGES = defineMessages({
     en: "It was copied in another matomezu",
     ja: "ほかの matomezu でコピーした物は貼れません",
   },
+  "The plugins were updated, so this copy cannot be pasted": {
+    en: "The plugins were updated, so this copy cannot be pasted",
+    ja: "プラグインが新しくなったので、この写しは貼れません",
+  },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に入りません" },
   "Node size": { en: "Node size", ja: "節の大きさ" },
   "Node size help": {

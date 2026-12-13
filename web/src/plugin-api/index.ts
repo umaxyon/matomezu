@@ -48,6 +48,7 @@ export {
   NO_CLIP_EVENT,
   NO_CLIPBOARD,
   OTHER_HOST,
+  OTHER_VERSION,
 } from "../core/clipboard"
 export { HEX, isLight, PALETTE } from "../core/color"
 export type { CoreCatalog, ItemProps } from "../core/core-catalog"
