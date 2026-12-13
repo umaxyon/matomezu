@@ -5,7 +5,7 @@
 //   候補を並べ、ほかの線と交わらない・折れ目の少ない組み合わせを選ぶ（keepApart）
 // どれも描くときだけ決め、データは書き換えない。端を固定した線は動かさない
 import type { Point } from "../../../plugin-api"
-import type { PortArea } from "../../base"
+import { type PortArea, segmentsCross } from "../../base"
 import { centerOf } from "./geom"
 import { areaOn, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, routeOnSides, sideAt } from "./route"
@@ -148,19 +148,13 @@ const CLOCKWISE: readonly Side[] = ["t", "r", "b", "l"]
 const turning = (side: Side, dir: 1 | -1): Side[] =>
   [1, 2, 3].map(k => CLOCKWISE[(CLOCKWISE.indexOf(side) + dir * k + 4) % 4] as Side)
 
-// 2 つの線分が、端以外の所で交わるか（触れるだけ・重なって続くものは数えない）
-function crossing([p1, p2]: [Point, Point], [q1, q2]: [Point, Point]): boolean {
-  const turn = (a: Point, b: Point, c: Point) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x))
-  const d1 = turn(q1, q2, p1),
-    d2 = turn(q1, q2, p2),
-    d3 = turn(p1, p2, q1),
-    d4 = turn(p1, p2, q2)
-  return d1 * d2 < 0 && d3 * d4 < 0
-}
 const pieces = (pts: Point[]): [Point, Point][] => pts.slice(1).map((q, i) => [pts[i] as Point, q])
 // 点の並び pts が、ほかの線 others と交わる数
 const crossings = (pts: Point[], others: Point[][]): number =>
-  others.reduce((n, o) => n + pieces(pts).filter(a => pieces(o).some(b => crossing(a, b))).length, 0)
+  others.reduce(
+    (n, o) => n + pieces(pts).filter(a => pieces(o).some(b => segmentsCross(a[0], a[1], b[0], b[1]))).length,
+    0,
+  )
 
 // 線の始点か終点が、先の線の端（出る端と入る端）と同じ所にあれば、その端を、形のどの線の端もつながっていない辺の真ん中へ回す。
 // 候補の辺は、始点は今の辺から反時計回り、終点は時計回りの順に並べ、組み合わせのうち、ほかの線と交わる数が少ない形、

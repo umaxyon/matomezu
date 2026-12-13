@@ -151,7 +151,7 @@ test("AI の操作で新しく重なった物を、read_page の overlaps と同
   ]
   const versions = { x1: { read: 1, now: 1 } } // AI は読んだ版を添えて動かす
   expect(unmarked(performOn(move, { actor: AI, versions }, [page]).notice ?? "")).toBe(
-    'Some things now overlap (as read_page answers overlaps): page x1: [{"id":"l","over":"m","at":{"x":260,"y":120,"w":80,"h":0}}].',
+    'Some things now overlap (as read_page answers overlaps): page x1: [{"kind":"crosses-shape","id":"l","over":"m","at":{"x":260,"y":120,"w":80,"h":0}}].',
   )
   expect(performOn(move, {}, [page]).notice).toBeUndefined()
 })
