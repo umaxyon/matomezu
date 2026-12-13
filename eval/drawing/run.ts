@@ -472,8 +472,13 @@ export function report() {
 }
 
 // 比べる表の中身。同じ組の記録が何行あっても最後の行で数え、途中で終わった回（使用量の上限など）は表に入れない
+// 数える回: 同じ組は最後の記録で。回し直しの印の付いた回は除く
+export const latestRows = (all: readonly Row[]): Row[] => [
+  ...new Map(all.filter(x => !x.stale).map(x => [x.key, x])).values(),
+]
+
 export function reportText(all: readonly Row[]): string {
-  const latest = [...new Map(all.filter(x => !x.stale).map(x => [x.key, x])).values()]
+  const latest = latestRows(all)
   const rows = latest.filter(x => x.score && x.status === "done")
   const groups = new Map<string, Row[]>()
   for (const x of rows) {
