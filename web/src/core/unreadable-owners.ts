@@ -7,6 +7,7 @@ import { type CoreCatalog, outermostIds } from "./core-catalog"
 import type { PageTypeDef } from "./def/page-type"
 import { type MovedCode, rawContainedOf } from "./folders"
 import { splitId } from "./names"
+import { newerIn } from "./page-versions"
 import { brokenConnectors, connectorSchema, type ItemPage, shapeSchema, slideShapeSchema } from "./placed"
 
 type Row = Readonly<Record<string, unknown>>
@@ -58,6 +59,7 @@ export function unreadableOwners(
 function pageOwners(catalog: CoreCatalog, code: MovedCode, row: Row, stageIds: readonly string[]): string[] {
   const type = ownerOf(row.type)
   if (code === "W027") return type
+  if (code === "W041") return [...new Set(newerIn(catalog, row).flatMap(ownerOf))]
   const def = typeof row.type === "string" ? catalog.pageTypes.get(row.type) : undefined
   if (!def) return type
   if (code === "W028") {

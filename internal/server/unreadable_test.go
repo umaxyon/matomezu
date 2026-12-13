@@ -690,3 +690,200 @@ func TestMovedCountsSplitByTheirOwners(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+// 起動したときに版を移し替えた数は、知らせにつないだ窓（client を添えた読み）の最初の 1 回にだけ渡す。裏窓など client の無い読みは取らない
+func TestTheStartMigrationIsToldOnceToTheFirstConnectedWindow(t *testing.T) {
+	t.Parallel()
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	s, hub := newServerOn(t, Options{}, store)
+	hub.mu.Lock()
+	hub.startMigrated = []engine.Migrated{{Plugin: "@matomezu/box", Pages: 2}}
+	hub.mu.Unlock()
+	mine := hub.Join(hashOf(strings.SplitN(testCookie(s.URL), "=", 2)[1]))
+	cleanup(t, func() { hub.Leave(mine.conn) })
+	cookie := map[string]string{"Cookie": testCookie(s.URL)}
+	read := func(path string) string {
+		_, body := send(t, "GET", s.URL+path, "", cookie)
+		return body
+	}
+	if got := read("/api/data"); strings.Contains(got, `"migrated"`) {
+		t.Fatalf("a read without a window took it: %s", got)
+	}
+	if got := read("/api/data?client=" + mine.id); !strings.Contains(got, `"migrated":[{"plugin":"@matomezu/box","pages":2}]`) {
+		t.Fatalf("the first window did not get it: %.300s", got)
+	}
+	if got := read("/api/data?client=" + mine.id); strings.Contains(got, `"migrated"`) {
+		t.Fatalf("told twice: %s", got)
+	}
+}
+
+// 定義より新しい版で書いたレコード（プラグインを前の版に戻したあとの物）は、残して使わない: 窓にもアクションにも出さず、warning W042 を持ち、上書きしない。
+// 定義の版が戻れば、また出る
+func TestARecordOfANewerDefinitionVersionIsKeptButNotUsed(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := func(v int) {
+		t.Helper()
+		if err := store.SetKinds([]storage.KindSpec{{Subject: mailKind, Version: v}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newer(2)
+	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: mailKind, ID: "m-new", Body: json.RawMessage(`{"written":"by version 2"}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	s, hub := serveStore(t, path)
+	if _, data := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(data, "m-new") {
+		t.Fatalf("the newer record is given to the window: %.300s", data)
+	}
+	if _, body := get(t, s.URL+"/api/ai/catalog", "secret"); !strings.Contains(body, "W042") || !strings.Contains(body, "m-new") {
+		t.Fatalf("no W042 in the warnings: %.500s", body)
+	}
+	hub.mu.Lock()
+	_, held := hub.recordTables[mailKind]["m-new"]
+	hub.mu.Unlock()
+	if held {
+		t.Fatal("the hub holds the newer record")
+	}
+	if r, err := hub.store.Record(mailKind, "m-new"); err != nil || r != nil {
+		t.Fatalf("Record = %v, %v", r, err)
+	}
+	other, err := hub.store.OtherVersions()
+	if err != nil || len(other) != 1 || other[0].DefVersion != 2 || string(other[0].Body) != `{"written":"by version 2"}` {
+		t.Fatalf("the row is not kept as it was: %+v, %v", other, err)
+	}
+}
+
+// memoPlugin は、レコードの種類 memo:memo を足す追加プラグイン（版 v。版 2 は、版 1 の行に b を足して移し替える）
+func memoPlugin(v int) string {
+	if v == 1 {
+		return `import { z } from "matomezu"
+export default { id: "memo", subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", record: z.strictObject({ id: z.string(), a: z.string() }) }] }`
+	}
+	return `import { z } from "matomezu"
+export default { id: "memo", subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", version: 2,
+  migrate: { 1: d => ({ ...d, b: 1 }) },
+  record: z.strictObject({ id: z.string(), a: z.string(), b: z.number() }) }] }`
+}
+
+// memoPutPlugin は、版 1 の memo:memo と、id を名指してレコードを書くアクション memo:memo-put を持つ追加プラグイン
+const memoPutPlugin = `import { z } from "matomezu"
+export default { id: "memo",
+  subjects: [{ id: "memo:memo", title: "@matomezu/base:Language", record: z.strictObject({ id: z.string(), a: z.string() }) }],
+  actions: [{ id: "memo:memo-put", title: "@matomezu/base:Language", aiDescription: "put", target: "memo:memo",
+    args: z.strictObject({ id: z.string(), a: z.string() }),
+    run: (now, args) => ({ next: { id: args.id, a: args.a }, result: {} }) }] }`
+
+// 定義より新しい版で書いて残したレコード（W042）と同じ id へ書くアクションは、残した物を消さないよう、理由（other-version-record）を付けて断る。ほかの id へは書ける
+func TestAnActionWritingTheIdOfAKeptRecordIsRefused(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	install := func(code string) {
+		t.Helper()
+		if got := installAt(t, s, pluginDir(t, "memo", map[string]string{"index.ts": code, "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("install = %s", got)
+		}
+		turnOn(t, hub, "memo")
+	}
+	install(memoPlugin(2))
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: "memo:memo", ID: "m1", Body: json.RawMessage(`{"id":"m1","a":"x","b":1}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	install(memoPutPlugin)
+	done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "memo:memo-put", Args: json.RawMessage(`{"id":"m1","a":"y"}`)}}})
+	if err != nil || done.OK || done.Kind != "other-version-record" || done.Message != hiddenRecordMessage || !strings.Contains(done.Detail, "m1") {
+		t.Fatalf("put m1 = %+v, %v", done, err)
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "memo:memo-put", Args: json.RawMessage(`{"id":"m2","a":"y"}`)}}}); err != nil || !done.OK {
+		t.Fatalf("put m2 = %+v, %v", done, err)
+	}
+}
+
+// プラグインを上げて対象の定義の版が上がると、前の版で書いたレコードは種類を伝えたときに今の版へ移し替えて書かれ、読む口に今の形で出る。
+// 移し替えた数は、ページの数と合わせてプラグインごとの知らせになる（takeRecordsMigrated。足したら忘れる）
+func TestARecordOfAnOlderDefinitionVersionIsMigratedWhenThePluginIsUpdated(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	hub.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
+	install := func(v int) {
+		t.Helper()
+		if got := installAt(t, s, pluginDir(t, "memo", map[string]string{"index.ts": memoPlugin(v), "ui.tsx": "export default 1"})); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("install %d = %s", v, got)
+		}
+		turnOn(t, hub, "memo")
+	}
+	install(1)
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: "memo:memo", ID: "m1", Body: json.RawMessage(`{"id":"m1","a":"x"}`)}}}); err != nil {
+		t.Fatal(err)
+	}
+	install(2)
+	hub.mu.Lock()
+	got := string(hub.recordTables["memo:memo"]["m1"].body)
+	hub.mu.Unlock()
+	if got != `{"a":"x","b":1,"id":"m1"}` && got != `{"id":"m1","a":"x","b":1}` {
+		t.Fatalf("the record after the update = %s", got)
+	}
+	if other, err := hub.store.OtherVersions(); err != nil || len(other) != 0 {
+		t.Fatalf("rows left at another version: %+v, %v", other, err)
+	}
+	hub.mu.Lock()
+	hub.recordsMigrated = []engine.Migrated{{Plugin: "memo", Records: 1}}
+	told := hub.takeRecordsMigrated([]engine.Migrated{{Plugin: "box", Pages: 2}, {Plugin: "memo", Pages: 1}})
+	left := hub.recordsMigrated
+	hub.mu.Unlock()
+	if !reflect.DeepEqual(told, []engine.Migrated{{Plugin: "box", Pages: 2}, {Plugin: "memo", Pages: 1, Records: 1}}) || left != nil {
+		t.Fatalf("told = %+v, left = %+v", told, left)
+	}
+}
+
+// アイテムの定義の版が上がると、アンサー控え（ページの写しを持つ種類）の中の写しも、種類を伝えたときに今の版へ移し替えて書き直す。
+// もう一度種類を伝えても書き直さない
+func TestThePageCopiesOfAnAnswerReceiptAreMigratedWhenAnItemDefinitionIsUpdated(t *testing.T) {
+	t.Parallel()
+	s, hub := serveStore(t, filepath.Join(t.TempDir(), "data.db"))
+	const receipt = "@matomezu/base:answer-receipt"
+	body := `{"id":"r1","book":"b1","title":"Q","workroom":"w1","answers":{},"sent":[],"openedAt":"t","submittedAt":"t","pages":[` +
+		`{"kind":"page","id":"q1","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape",` +
+		`"items":[{"id":"d1","item":"ex2:diamond","x":0,"y":0,"props":{"caption":"a"}}]}]}`
+	if err := hub.store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: receipt, ID: "r1", Body: json.RawMessage(body),
+		Keys: map[string]any{"book": "b1", "workroom": "w1", "submittedAt": "t"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Lock()
+	if err := hub.loadRecords(); err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Unlock()
+	moved := copyDir(t, "../../test/added-plugins/ex2", func(name, text string) string {
+		return strings.Replace(text, "  version: 1,\n  title: \"decision\",",
+			"  version: 2,\n  migrate: { 1: d => ({ ...d, props: { ...d.props, caption: \"moved\" } }) },\n  title: \"decision\",", 1)
+	})
+	if got := installAt(t, s, moved); got != `{"id":"ex2","ok":true}` {
+		t.Fatalf("install = %s", got)
+	}
+	turnOn(t, hub, "ex2")
+	hub.mu.Lock()
+	got := string(hub.recordTables[receipt]["r1"].body)
+	version := hub.recordTables[receipt]["r1"].version
+	hub.mu.Unlock()
+	if !strings.Contains(got, `"caption":"moved"`) || !strings.Contains(got, `"defVersions":{"ex2:diamond":2}`) || !strings.Contains(got, `"workroom":"w1"`) {
+		t.Fatalf("the receipt after the update = %s", got)
+	}
+	turnOn(t, hub, "ex2")
+	hub.mu.Lock()
+	again := hub.recordTables[receipt]["r1"].version
+	hub.mu.Unlock()
+	if again != version {
+		t.Fatalf("the receipt was written again: %d → %d", version, again)
+	}
+}

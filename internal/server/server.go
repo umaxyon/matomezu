@@ -4,12 +4,13 @@
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
-//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
+//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）, "migrated": [{"plugin", "pages"}]（起動したときに版を移し替えたページの数。client を添えて最初に読んだ窓にだけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
 //	GET  /api/plugins/{id}/files/{path...}  追加プラグイン id のフォルダの files/ の中のファイル（plugin_files.go。無効の物は配らない）   … 画面から
-//	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
+//	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
+//	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
@@ -24,10 +25,11 @@
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
-//	POST /api/screen-plugins/stage-path {"path"} 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip。WSL の常駐なら Windows の形も）を、インストールする前に読む（plugin_stage.go）。
-//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "moved", "stops", "broken"}}
+//	POST /api/screen-plugins/stage-source {"text"} か {"source"} インストール元（text は入力Formに打った物: このマシンの場所〈WSL の常駐なら Windows の形も〉・npm の名前・URL。
+//	                      source は plugin.Source）を、インストールする前に読む（plugin_stage.go）。
+//	                      {"ok", "plugin": {"staged", "id", "title", "version", "description", "installed", "change", "origin", "installedOrigin", "sameOrigin", "unmet", "moved", "stops", "broken"}}
 //	                      か {"ok": false, "reason": "not-found" | "refused"}（断った理由はログに）  … 画面から
-//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-path と同じ答え（大きすぎれば reason "too-large"）  … 画面から
+//	POST /api/screen-plugins/stage-zip 本文は開発者プロジェクトを包んだ zip（application/octet-stream、50MB まで）。stage-source と同じ答え（大きすぎれば reason "too-large"）  … 画面から
 //	POST /api/screen-plugins/install {"staged", "id"} 読んだ入れる元 staged を、名乗る id が id のときだけインストールする。{"ok"} か {"ok": false, "reason"}  … 画面から
 //	POST /api/screen-plugins/unstage {"staged"} 読んだ入れる元 staged を捨てる。{"ok"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
@@ -147,6 +149,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
 // user は設定の持ち主（利用者は 1 人）
@@ -239,7 +242,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/screen-plugins/disable", o.screen(o.disablePluginsFromScreen))
 	mux.Handle("POST /api/screen-plugins/uninstall", o.screen(o.uninstallPlugin))
 	mux.Handle("POST /api/screen-plugins/if-uninstalled", o.screen(o.ifUninstalled))
-	mux.Handle("POST /api/screen-plugins/stage-path", o.screen(o.stagePath))
+	mux.Handle("POST /api/screen-plugins/stage-source", o.screen(o.stageSource))
 	mux.Handle("POST /api/screen-plugins/stage-zip", o.screen(o.stageZip, octetStream))
 	mux.Handle("POST /api/screen-plugins/install", o.screen(o.installStaged))
 	mux.Handle("POST /api/screen-plugins/unstage", o.screen(o.unstage))
@@ -435,7 +438,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if settings == nil {
 		settings = json.RawMessage("null")
 	}
-	type plugin struct {
+	type screenPlugin struct {
 		ID          string `json:"id"`
 		Version     string `json:"version"`               // プラグインの版（matomezu.json の version）
 		Title       string `json:"title"`                 // プラグインの名前（matomezu.json の title）
@@ -444,11 +447,13 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		CSS         string `json:"css,omitempty"`
 		// 無効の追加プラグイン（画面も、コードを動かさず id だけで組む）
 		Disabled bool `json:"disabled,omitempty"`
+		// インストール元（保管庫フォルダに入れた物で、記録のある物だけ）
+		Origin *plugin.Origin `json:"origin,omitempty"`
 	}
 	files, v := o.Hub.Plugins()
-	plugins := make([]plugin, len(files))
+	plugins := make([]screenPlugin, len(files))
 	for i, p := range files {
-		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled}
+		plugins[i] = screenPlugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled, Origin: p.Origin}
 		if p.UI != nil {
 			plugins[i].UI = fmt.Sprintf("api/plugins/%s/ui.js?v=%d", url.PathEscape(p.ID), v)
 		}
@@ -458,6 +463,10 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	}
 	records, counters := o.Hub.Records()
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
+	// 起動したときの移し替えは、知らせにつないだ窓（client を添えた読み）にだけ渡す（裏窓や、つながる前の確かめの読みには渡さず、取っておく）
+	if m := o.Hub.TakeStartMigrated(client); len(m) > 0 {
+		data["migrated"] = m
+	}
 	data["recordAnnotations"] = o.Hub.RecordAnnotations()
 	data["bookAnnotations"] = o.Hub.BookAnnotations()
 	if u := o.Hub.UpdateStatus(); u.State != "" {

@@ -174,17 +174,30 @@ export interface HostPlugins {
   enabled: readonly EnabledPlugin[]
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
+  origins?: Readonly<Record<string, InstallOrigin>> // 追加プラグインごとのインストール元（記録のある物だけ）
   problems?: PluginProblems
 }
 
 // アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
-// インストールする追加プラグインの入れる元: 常駐のマシンの場所 path（フォルダ・その中の matomezu.json・zip）か、窓が送る zip
-export type PluginSource = { path: string } | { zip: Blob }
+// 画面からの入れる元: text は入力Formに打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip
+export type PluginSource = { text: string } | { zip: Blob }
 
-// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed と、
-// 入れると無効に戻るので読めない物のフォルダへ移る物と止まる物（同じ id の物が足してなければ、どれも無い）。staged はインストールを頼む印
+// インストール元: path このマシンの場所・npm npm のレジストリ registry と名前 name・url URL・upload 窓から送った zip
+export type InstallOrigin =
+  | { kind: "path"; path: string }
+  | { kind: "npm"; registry: string; name: string }
+  | { kind: "url"; url: string }
+  | { kind: "upload" }
+
+// 入っている版からの変わり方（first は入っていない）
+export type VersionChange = "first" | "newer" | "same" | "older"
+
+// 常駐が読んだ入れる元（インストールの確かめに出す）: 名乗り、入っている同じ id の物の版 installed とそこからの変わり方 change、
+// インストール元 origin と入っている物のインストール元 installedOrigin（記録が無ければ無い）、同じ所から来たか sameOrigin、
+// 有効のまま入れ替わるか keepsOn、足りない依存先 unmet と、入れると無効に戻るので読めない物のフォルダへ移る物と止まる物
+// （同じ id の物が足してないか keepsOn なら、どれも無い）。staged はインストールを頼む印
 export interface StagedPlugin extends IfOff {
   staged: string
   id: string
@@ -192,6 +205,12 @@ export interface StagedPlugin extends IfOff {
   version: string
   description?: string
   installed?: string
+  change: VersionChange
+  origin: InstallOrigin
+  installedOrigin?: InstallOrigin
+  sameOrigin: boolean
+  keepsOn: boolean
+  unmet: readonly UnmetDependency[]
 }
 
 // 入れる元を読んでもらった答え: staged は読めた、not-found は場所が無い、too-large は送った zip が大きすぎる、refused はほかの理由で読めない（理由は常駐のログに）

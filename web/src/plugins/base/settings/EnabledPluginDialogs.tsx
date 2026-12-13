@@ -1,11 +1,12 @@
 // 追加プラグインの有効にするとき・インストール・アンインストール・無効にするときの確かめ（Confirm）と、画面が読み直されるまで待たせるモーダル（Waiting）。値は props で受けて描くだけ
 // 無効にするとき・アンインストールするときは、移る物の件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）と、止まる物も出す。待ちは、長引いたら閉じて戻れる
 import { useEffect, useState } from "react"
+import type { InstallOrigin, UnmetDependency } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { Confirm, shownPlaces, Waiting } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import type { MovedPlace } from "../library/library-rows"
-import type { Asking, Installing, Moving, Say, Uninstalling } from "./enabled-plugins"
+import { type Asking, type Installing, type Moving, originText, type Say, type Uninstalling } from "./enabled-plugins"
 
 // 変えてから画面が読み直されるまでを待つ長さ（超えたら、待つモーダルに閉じるボタンを出す）
 const WAIT_MS = 20_000
@@ -82,12 +83,71 @@ const uninstallLines = (u: Uninstalling, nameOf: (place: MovedPlace) => string, 
   t("Uninstalling it reloads the screen"), // 有効でなくても、ホストは外したプラグインの組を窓に知らせ、窓は読み直す
 ]
 
-// インストールの確かめの行（概要・入れ替える物か、有効にするまで動かないこと・止まる物・移る物・読み直すこと）
+// 確かめられるインストール元か（ホストが自分で名指して取った物。URL と窓から送った zip は、同じ所から来たと確かめられない）
+const checkable = (o: InstallOrigin) => o.kind === "path" || o.kind === "npm"
+
+// 入れる物の足りない依存先 u 1 つの行（依存先は入っていないことがあるので id で出す）
+const unmetInstallLine = (u: UnmetDependency, t: Say): string => {
+  const plugin = u.dependency ?? ""
+  switch (u.kind) {
+    case "missing":
+    case "off":
+      return t("⚠ Its dependency {plugin} is not added. Install it too", { plugin })
+    case "version":
+      return t("⚠ Its dependency {plugin} is v{version}, which does not fit {range}", {
+        plugin,
+        version: u.version ?? "",
+        range: u.range ?? "",
+      })
+    case "cycle":
+      return t("⚠ Its dependencies form a loop")
+  }
+}
+
+const NEWER_PAGES_MOVE =
+  "Pages written by a newer version move to the unreadable folder (they come back when a newer version is installed)"
+
+// 入っている物と入れ替えるときの行（版の比べ・有効のまま入れ替わるか・別の所から来た物か）
+const replaceLines = (i: Installing, installed: string, t: Say): string[] => {
+  const older = i.change === "older" ? [t("⚠ It is older than the installed {version}", { version: installed })] : []
+  // 有効のまま古い版にすると、新しい版で書いたページが読めない物になる（数えるには確かめの前にコードを組むことになるので、数えない）
+  if (i.keepsOn)
+    return [
+      ...older,
+      ...(i.change === "older" ? [t(NEWER_PAGES_MOVE)] : []),
+      i.change === "same"
+        ? t("It installs the same version again and stays enabled")
+        : t("It replaces the installed {version} and stays enabled", { version: installed }),
+    ]
+  const elsewhere =
+    i.installed !== undefined && !i.sameOrigin
+      ? i.installedOrigin && checkable(i.origin) && checkable(i.installedOrigin)
+        ? [
+            t("⚠ It comes from another place than the installed one"),
+            t("Installed: {origin}", { origin: originText(i.installedOrigin, t) }),
+            t("This: {origin}", { origin: originText(i.origin, t) }),
+            t("It may be another person's plugin with the same id"),
+          ]
+        : [t("⚠ Where it comes from cannot be checked")]
+      : []
+  return [
+    ...older,
+    ...elsewhere,
+    i.change === "same"
+      ? t("It installs the same version again and is disabled again")
+      : t("It replaces the installed {version} and is disabled again", { version: installed }),
+  ]
+}
+
+// インストールの確かめの行（概要・入れ替える物か、有効にするまで動かないこと・足りない依存先・信頼・インストール元・止まる物・移る物・読み直すこと）
 const installLines = (i: Installing, nameOf: (place: MovedPlace) => string, t: Say): string[] => [
   ...(i.description ? [i.description] : []),
-  i.installed !== undefined
-    ? t("It replaces the installed {version} and is disabled again", { version: i.installed })
-    : t("It does not run until you enable it"),
+  ...(i.installed !== undefined ? replaceLines(i, i.installed, t) : [t("It does not run until you enable it")]),
+  ...i.unmet.map(u => unmetInstallLine(u, t)),
+  t(TRUST),
+  i.installed !== undefined && i.sameOrigin
+    ? t("Installation source: {origin} (the same as the installed one)", { origin: originText(i.origin, t) })
+    : t("Installation source: {origin}", { origin: originText(i.origin, t) }),
   ...(i.stops.length > 0
     ? [t("Plugins that use {plugin} stop working too: {plugins}", { plugin: i.plugin, plugins: i.stops.join(", ") })]
     : []),
@@ -105,6 +165,9 @@ const installLines = (i: Installing, nameOf: (place: MovedPlace) => string, t: S
     : []),
   t("Installing it reloads the screen"),
 ]
+
+// 追加プラグインを入れる・有効にするときの、信頼の行
+const TRUST = "Caution: install only plugins you trust (added plugins too can rewrite and delete books, and more)"
 
 export function EnabledPluginDialogs(p: {
   enabling: { plugin: string; version: string; description: string | undefined } | null // 有効にするのを確かめているプラグインの、出す名前・id と版・概要
@@ -133,7 +196,7 @@ export function EnabledPluginDialogs(p: {
           detail={[
             enabling.version,
             ...(enabling.description ? [enabling.description] : []),
-            t("This plugin runs with the same power as the matomezu screen. Enable only plugins you trust"),
+            t(TRUST),
             t("Enabling it reloads the screen"),
           ]}
           ok={t("Enable")}
@@ -156,7 +219,14 @@ export function EnabledPluginDialogs(p: {
         <Confirm
           message={t('Install "{plugin}"?', { plugin: `${installing.plugin} ${installing.version}` })}
           detail={installLines(installing, p.nameOf, t)}
-          ok={t("Install")}
+          ok={
+            installing.change === "older"
+              ? t("Install the older version")
+              : installing.keepsOn
+                ? t("Replace the plugin")
+                : t("Install")
+          }
+          danger={installing.change === "older"}
           cancel={t("Do not install")}
           onOk={() => p.onInstall(installing)}
           onCancel={() => p.onCancelInstall(installing)}

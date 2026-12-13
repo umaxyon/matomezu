@@ -1,0 +1,8 @@
+{
+  "title": "道具が動くかの確かめ（1 回だけ）",
+  "programs": [{ "program": "claude", "model": "haiku" }],
+  "strategies": ["none"],
+  "subjects": ["tune-expense"],
+  "modes": ["default"],
+  "repeats": 1
+}

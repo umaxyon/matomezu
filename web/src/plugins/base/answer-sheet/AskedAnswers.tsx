@@ -2,7 +2,9 @@
 // （書いていないタイプのページは名前だけ）。チケットスクリーンの右の枠と、控えのダイアログが使う
 import type { ComponentType } from "react"
 import { pageType } from "../../../core/core-catalog"
+import { versionsDiffer } from "../../../core/page-versions"
 import type { ItemPage } from "../../../core/placed"
+import { useMessages } from "../../../ui/i18n"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
@@ -38,10 +40,18 @@ export function AskedAnswers({
   )
 }
 
-// クエスチョンのページ 1 枚と答え（そのタイプの answerView が無ければページの名前だけ）
+// クエスチョンのページ 1 枚と答え（そのタイプの answerView が無ければページの名前だけ）。
+// 今の定義と版の違う写し（アンサー控えの、移し替えられなかった写し）は、ビューに渡さず、名前と読めない旨だけ
 function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
   const catalog = useCoreCatalog()
   const ui = useUiCatalog()
+  const t = useMessages(kit)
+  if (versionsDiffer(catalog, page as unknown as Readonly<Record<string, unknown>>))
+    return (
+      <span className={styles.answerTitle}>
+        <EmojiText text={page.title} /> <span className={styles.unreadable}>{t("This page cannot be read")}</span>
+      </span>
+    )
   const presentation = pageType(catalog, page.type).presentation
   const View = ui.presentationViews.get(presentation)?.answerView
   if (!View)

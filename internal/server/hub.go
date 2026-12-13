@@ -50,6 +50,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/npmreg"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -187,6 +188,11 @@ type Hub struct {
 	plugins                []*plugin.Bundle          // 足した追加プラグイン（plugins.go）
 	dropped                []droppedPlugin           // 立つときに読めずに外した追加プラグイン（plugin_problems.go）
 	unreadableOwners       map[string][]string       // 読めない物のフォルダの直下の物ごとの、読めない原因の定義のプラグイン（書庫を整えるたびに組む。plugin_problems.go）
+	startMigrated          []engine.Migrated         // 起動したときに版を移し替えたページとレコードの数（最初にデータを読んだ窓に 1 回だけ知らせる。TakeStartMigrated）
+	recordsMigrated        []engine.Migrated         // 種類を伝えたときに版を移し替えたレコードの数（まだ窓への知らせに添えていない物。records.go の matchRecordVersions）
+	versionLines           []string                  // 今の定義と違う版で書いて使わないレコードの warning の 1 行ずつ（W042・W025。records.go の matchRecordVersions）
+	copyLines              []string                  // 移し替えられないページの写しを持つレコードの warning の 1 行ずつ（W043。records.go の matchPageCopies）
+	hiddenRecords          map[recordKey]bool        // 今の定義と違う版で書いて使わないレコード（読む口に出ない。同じ id へ書くアクションは断る。records.go の matchRecordVersions）
 	windowWarned           map[string][]string       // 窓ごとの、その窓が見つけた定義の warning（置けなかったウィジェット）のあるプラグイン（plugin_problems.go）
 	pluginsVersion         int64                     // 追加プラグインが変わるたびに進む
 	disabled               []string                  // 無効で組んだ追加プラグインの id: 利用者が有効にしていない物と、依存先が足りない物（エンジンが無効で組んだ物）
@@ -195,6 +201,7 @@ type Hub struct {
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
+	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
@@ -352,7 +359,8 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	}
 	h.loadSystemFolders()
 	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）。初めての起動のアクションは、整えた書庫で行う
-	h.settleLibrary(true)
+	_, _, pages := h.settleLibrary(true)
+	h.startMigrated = h.takeRecordsMigrated(pages)
 	h.runOnceActions()
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		return nil, err
@@ -483,7 +491,7 @@ func (h *Hub) AISettings() (json.RawMessage, error) {
 // AICatalog は MCP 公開ツールの actions が返す物。ids が無ければ一覧の版と目次（今の warning を添える）、あれば ids の物の全文（engine.AICatalogIndex・AICatalogEntries）
 func (h *Hub) AICatalog(ids []string) json.RawMessage {
 	if len(ids) > 0 {
-		return h.engine.AICatalogEntries(ids)
+		return withDevGuides(h.engine.AICatalogEntries(ids), devGuidesFile())
 	}
-	return withWarnings(h.engine.AICatalogIndex(), h.Warnings())
+	return withWarnings(withDevGuides(h.engine.AICatalogIndex(), devGuidesFile()), h.Warnings())
 }

@@ -39,7 +39,7 @@ test("ページのタイプの全文は、そのタイプの settings と fields
   for (const row of CATALOG.index.pageTypes)
     expect(
       Object.keys(row)
-        .filter(k => k !== "examples")
+        .filter(k => k !== "examples" && k !== "drawingGuide")
         .sort(),
     ).toEqual(["grouping", "grows", "id", "title"])
 })
@@ -87,6 +87,21 @@ test("物を置かせないシステムフォルダは、目次の行に holdsNo
   expect(of("@matomezu/base:scrap-tray")).toMatchObject({ holdsNothing: true })
   expect(of("@matomezu/base:examples")).toMatchObject({ holdsNothing: true })
   expect(of("@matomezu/base:documents")).not.toHaveProperty("holdsNothing")
+})
+
+test("描くときの指針は、名乗ったタイプの全文に guide を、目次に index の 1 行を出す（名乗らないタイプには出ない）", () => {
+  const drawing = "@matomezu/drawing:drawing"
+  const core = ASSEMBLED.catalog.core
+  const type = core.pageTypes.get(drawing)!
+  const pageTypes = new Map(core.pageTypes)
+  pageTypes.set(drawing, { ...type, aiDrawingGuide: { guide: "Leave room.", index: "Read the guide." } })
+  const catalog = aiCatalog({ ...ASSEMBLED, catalog: { ...ASSEMBLED.catalog, core: { ...core, pageTypes } } })
+  expect(catalog.pageTypes.find(t => t.id === drawing)).toMatchObject({ drawingGuide: "Leave room." })
+  expect(Object.keys(catalog.pageTypes.find(t => t.id === drawing)!)).not.toContain("indexDrawingGuide")
+  expect(catalog.index.pageTypes.find(t => t.id === drawing)).toMatchObject({ drawingGuide: "Read the guide." })
+  const plain = aiCatalog(ASSEMBLED)
+  expect(plain.pageTypes.some(t => "drawingGuide" in t)).toBe(false)
+  expect(plain.index.pageTypes.some(t => "drawingGuide" in t)).toBe(false)
 })
 
 test("アイテムの全文はケイパビリティを持つ: 箱と内包ボックスは、子を持てる（nests）かで見分けられる", () => {

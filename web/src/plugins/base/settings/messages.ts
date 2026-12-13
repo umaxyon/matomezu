@@ -87,9 +87,9 @@ export const SETTINGS_MESSAGES = defineMessages({
   "{count} more places": { en: "{count} more places", ja: "・ほか {count} か所" },
   Disable: { en: "Disable", ja: "無効にする" },
   "Enable {plugin}?": { en: "Enable {plugin}?", ja: "{plugin} を有効にしますか" },
-  "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust": {
-    en: "This plugin runs with the same power as the matomezu screen. Enable only plugins you trust",
-    ja: "このプラグインは matomezu の画面と同じ力で動きます。信頼できる物だけ有効にしてください",
+  "Caution: install only plugins you trust (added plugins too can rewrite and delete books, and more)": {
+    en: "Caution: install only plugins you trust (added plugins too can rewrite and delete books, and more)",
+    ja: "注意：プラグインは信頼できる物だけ入れて下さい（追加プラグインにもブックの書き換え・削除などが可能です）",
   },
   "Enabling it reloads the screen": { en: "Enabling it reloads the screen", ja: "有効にすると画面を読み直します" },
   Enable: { en: "Enable", ja: "有効にする" },
@@ -134,12 +134,16 @@ export const SETTINGS_MESSAGES = defineMessages({
   // 追加プラグインのインストール（InstallSourceDialog.tsx と、確かめの EnabledPluginDialogs.tsx）
   "Install an added plugin…": { en: "Install an added plugin…", ja: "追加プラグインをインストール…" },
   "Install an added plugin": { en: "Install an added plugin", ja: "追加プラグインをインストール" },
-  "A place on this machine": { en: "A place on this machine", ja: "このマシンの場所" },
-  Read: { en: "Read", ja: "読む" },
-  "The plugin's folder (the one with matomezu.json), its matomezu.json, or a zip": {
-    en: "The plugin's folder (the one with matomezu.json), its matomezu.json, or a zip",
-    ja: "プラグインのフォルダ（matomezu.json のあるフォルダ）・その matomezu.json・zip のどれでもよい",
+  "A place on this machine, an npm name or a URL": {
+    en: "A place on this machine, an npm name or a URL",
+    ja: "このマシンの場所・npm の名前・URL",
   },
+  Read: { en: "Read", ja: "読む" },
+  "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL":
+    {
+      en: "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL",
+      ja: "プラグインのフォルダ（matomezu.json のあるフォルダ）・zip・tgz、npm の名前（@you/hello@1.2.0 のように版も）、https の URL のどれでもよい",
+    },
   "Or send it from the browser": { en: "Or send it from the browser", ja: "または、ブラウザから送る" },
   "Drop the plugin's folder or a zip here": {
     en: "Drop the plugin's folder or a zip here",
@@ -165,6 +169,61 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "It replaces the installed {version} and is disabled again",
     ja: "入っている {version} と入れ替えます。入れ替えると無効に戻ります",
   },
+  "It replaces the installed {version} and stays enabled": {
+    en: "It replaces the installed {version} and stays enabled",
+    ja: "入っている {version} と入れ替えます。有効のまま入れ替わります",
+  },
+  "It installs the same version again and is disabled again": {
+    en: "It installs the same version again and is disabled again",
+    ja: "同じ版を入れ直します。入れ直すと無効に戻ります",
+  },
+  "It installs the same version again and stays enabled": {
+    en: "It installs the same version again and stays enabled",
+    ja: "同じ版を入れ直します。有効のまま入れ替わります",
+  },
+  "⚠ It is older than the installed {version}": {
+    en: "⚠ It is older than the installed {version}",
+    ja: "⚠ 入っている {version} より古い版です",
+  },
+  "Pages written by a newer version move to the unreadable folder (they come back when a newer version is installed)": {
+    en: "Pages written by a newer version move to the unreadable folder (they come back when a newer version is installed)",
+    ja: "新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）",
+  },
+  "⚠ It comes from another place than the installed one": {
+    en: "⚠ It comes from another place than the installed one",
+    ja: "⚠ 入っている物と別の所から来た物です",
+  },
+  "⚠ Where it comes from cannot be checked": {
+    en: "⚠ Where it comes from cannot be checked",
+    ja: "⚠ どこから来たか確かめられません",
+  },
+  "Installed: {origin}": { en: "Installed: {origin}", ja: "入っている物: {origin}" },
+  "This: {origin}": { en: "This: {origin}", ja: "これ: {origin}" },
+  "It may be another person's plugin with the same id": {
+    en: "It may be another person's plugin with the same id",
+    ja: "同じ id の別の人の物かもしれません",
+  },
+  "Installation source: {origin}": { en: "Installation source: {origin}", ja: "インストール元: {origin}" },
+  "Installation source: {origin} (the same as the installed one)": {
+    en: "Installation source: {origin} (the same as the installed one)",
+    ja: "インストール元: {origin}（入っている物と同じ）",
+  },
+  "npm {name}": { en: "npm {name}", ja: "npm の {name}" },
+  "npm {name} ({registry})": { en: "npm {name} ({registry})", ja: "npm の {name}（{registry}）" },
+  "Where it was installed from": { en: "Where it was installed from", ja: "インストール元" },
+  "Installed from {origin}": { en: "Installed from {origin}", ja: "{origin} から入れました" },
+  "a zip sent from the browser": { en: "a zip sent from the browser", ja: "ブラウザから送った zip" },
+  "⚠ Its dependency {plugin} is not added. Install it too": {
+    en: "⚠ Its dependency {plugin} is not added. Install it too",
+    ja: "⚠ 依存先の {plugin} が入っていません。それもインストールしてください",
+  },
+  "⚠ Its dependency {plugin} is v{version}, which does not fit {range}": {
+    en: "⚠ Its dependency {plugin} is v{version}, which does not fit {range}",
+    ja: "⚠ 依存先の {plugin} は v{version} で、{range} に合いません",
+  },
+  "⚠ Its dependencies form a loop": { en: "⚠ Its dependencies form a loop", ja: "⚠ 依存先が輪になっています" },
+  "Install the older version": { en: "Install the older version", ja: "古い版に戻す" },
+  "Replace the plugin": { en: "Replace", ja: "入れ替える" },
   "It does not run until you enable it": {
     en: "It does not run until you enable it",
     ja: "インストールしても、有効にするまで動きません",

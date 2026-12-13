@@ -61,11 +61,11 @@ test("設定の「プラグイン」に、足した追加プラグインがス�
   expect(boxes.map(b => b.parentElement?.textContent)).toEqual(["@ex/frame"])
   expect(boxes[0]?.getAttribute("aria-checked")).toBe("false") // 足したときは無効
   expect(enabled()).toEqual([])
-  // 有効にする前に、画面と同じ力で動くことを出して確かめる。やめれば無効のまま
+  // 有効にする前に、信頼できる物だけ入れる注意を出して確かめる。やめれば無効のまま
   fireEvent.click(boxes[0] as HTMLElement)
   const ask = screen.getByText("@ex/frame を有効にしますか").closest("dialog") as HTMLElement
   expect(ask.textContent).toContain(
-    "このプラグインは matomezu の画面と同じ力で動きます。信頼できる物だけ有効にしてください",
+    "注意：プラグインは信頼できる物だけ入れて下さい（追加プラグインにもブックの書き換え・削除などが可能です）",
   )
   fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
   expect(enabled()).toEqual([])
@@ -108,6 +108,24 @@ test("常駐が知らせた版を、id のあとに v を付けて出す（知�
   expect(row()).toEqual("@ex/frame")
   act(() => store.setHostPlugins({ enabled: [], versions: { "@ex/frame": "1.2.0" }, names: {} }))
   expect(row()).toEqual("@ex/frame v1.2.0アンインストール")
+})
+
+test("記録のあるインストール元は版の右の (?) で、押すとどこから入れたかを吹き出しに出す", () => {
+  const { store, boxes } = openPlugins()
+  const row = () => boxes[0]?.parentElement as HTMLElement
+  act(() =>
+    store.setHostPlugins({
+      enabled: [],
+      versions: { "@ex/frame": "1.2.0" },
+      names: {},
+      origins: { "@ex/frame": { kind: "npm", registry: "https://npm.example.com/", name: "@ex/frame" } },
+    }),
+  )
+  const note = () => [...document.querySelectorAll('[role="note"]')].map(n => n.textContent)
+  expect(note()).toEqual([])
+  fireEvent.click(within(row()).getByRole("button", { name: "インストール元", hidden: true }))
+  expect(note()).toEqual(["npm の @ex/frame（https://npm.example.com/） から入れました"])
+  expect(boxes[0]?.getAttribute("aria-checked")).toBe("false") // (?) はスイッチを切り替えない
 })
 
 test("無効にすると読めなくなる物が在れば、件数と在る所を出して確かめ、やめれば有効のまま、無効にするを押すと無効になる", async () => {
@@ -270,13 +288,13 @@ test("［追加プラグインをインストール…］は、入れる元を�
     return screen.getByText("追加プラグインをインストール").closest("dialog") as HTMLElement
   }
   let dialog = open()
-  const path = within(dialog).getByLabelText("このマシンの場所")
+  const path = within(dialog).getByLabelText("このマシンの場所・npm の名前・URL")
   const readButton = within(dialog).getByRole("button", { name: "読む", hidden: true })
   expect(readButton.hasAttribute("disabled")).toBe(true) // 打つまで読めない
   fireEvent.change(path, { target: { value: "C:\\work\\tetris" } })
   fireEvent.click(readButton)
   expect(await within(dialog).findByText("⚠ 見つかりません")).toBeTruthy()
-  expect(read).toEqual([{ path: "C:\\work\\tetris" }])
+  expect(read).toEqual([{ text: "C:\\work\\tetris" }])
   // 入っている物の入れ直し: 入れ替える版・止まる物・移る物を出す
   staged = {
     state: "staged",
@@ -287,6 +305,11 @@ test("［追加プラグインをインストール…］は、入れる元を�
       version: "0.4.0",
       description: "落ち物",
       installed: "0.3.0",
+      change: "newer",
+      origin: { kind: "path", path: "C:\\work\\tetris" }, // 入っている物にインストール元の記録が無い（記録より前に入れた物）
+      sameOrigin: false,
+      keepsOn: false,
+      unmet: [],
       moved: [{ id: "p1", kind: "page", holder: "b1", code: "W027", type: "@ex/tetris:board" }],
       stops: ["@ex/lane"],
     },
@@ -295,7 +318,10 @@ test("［追加プラグインをインストール…］は、入れる元を�
   const ask = (await screen.findByText("「テトリス 0.4.0」をインストールしますか")).closest("dialog") as HTMLElement
   for (const line of [
     "落ち物",
+    "⚠ どこから来たか確かめられません",
     "入っている 0.3.0 と入れ替えます。入れ替えると無効に戻ります",
+    "注意：プラグインは信頼できる物だけ入れて下さい（追加プラグインにもブックの書き換え・削除などが可能です）",
+    "インストール元: C:\\work\\tetris",
     "テトリス を使う次のプラグインも動かなくなります: @ex/lane",
     "ページ 1 枚が読めない物のフォルダへ移ります",
     "画面を読み直します",
@@ -308,15 +334,99 @@ test("［追加プラグインをインストール…］は、入れる元を�
   // 初めて入れる物: 有効にするまで動かないことを出し、確かめた id で入れる。断られたらトースト
   staged = {
     state: "staged",
-    plugin: { staged: "s2", id: "@ex/new", title: "新", version: "1.0.0", moved: [], stops: [] },
+    plugin: {
+      staged: "s2",
+      id: "@ex/new",
+      title: "新",
+      version: "1.0.0",
+      change: "first",
+      origin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "@ex/new" },
+      sameOrigin: false,
+      keepsOn: false,
+      unmet: [{ kind: "missing", dependency: "@ex/base" }],
+      moved: [],
+      stops: [],
+    },
   }
   answer = { state: "refused", reason: "changed" }
   dialog = open()
-  fireEvent.change(within(dialog).getByLabelText("このマシンの場所"), { target: { value: "/work/new" } })
+  fireEvent.change(within(dialog).getByLabelText("このマシンの場所・npm の名前・URL"), { target: { value: "@ex/new" } })
   fireEvent.click(within(dialog).getByRole("button", { name: "読む", hidden: true }))
   expect(await screen.findByText("インストールしても、有効にするまで動きません")).toBeTruthy()
+  expect(screen.getByText("⚠ 依存先の @ex/base が入っていません。それもインストールしてください")).toBeTruthy()
+  expect(screen.getByText("インストール元: npm の @ex/new")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "インストール", hidden: true }))
   await waitFor(() => expect(installed).toEqual([["s2", "@ex/new"]]))
   expect(await screen.findByText("インストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
   expect(screen.queryByText("新 をインストールしています…")).toBeNull() // 断られたら待たせない
+})
+
+test("インストールの確かめは、同じ所から来た物なら有効のまま入れ替わると出し、古い版なら目立たせて「古い版に戻す」で入れる", async () => {
+  const installed: [string, string][] = []
+  const base = {
+    id: "@ex/tetris",
+    title: "テトリス",
+    installed: "0.3.0",
+    origin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "@ex/tetris" },
+    installedOrigin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "@ex/tetris" },
+    sameOrigin: true,
+    unmet: [],
+    moved: [],
+    stops: [],
+  } as const
+  let staged: Staged = {
+    state: "staged",
+    plugin: { ...base, staged: "s1", version: "0.4.0", change: "newer", keepsOn: true },
+  }
+  openPlugins([], [], undefined, {
+    stage: async () => staged,
+    install: async (token, id) => {
+      installed.push([token, id])
+      return { state: "refused", reason: "x" }
+    },
+    unstage: async () => {},
+  })
+  const read = async (text: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "追加プラグインをインストール…", hidden: true }))
+    const dialog = screen.getByText("追加プラグインをインストール").closest("dialog") as HTMLElement
+    fireEvent.change(within(dialog).getByLabelText("このマシンの場所・npm の名前・URL"), { target: { value: text } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "読む", hidden: true }))
+  }
+  await read("@ex/tetris")
+  let ask = (await screen.findByText("「テトリス 0.4.0」をインストールしますか")).closest("dialog") as HTMLElement
+  expect(within(ask).getByText("入っている 0.3.0 と入れ替えます。有効のまま入れ替わります")).toBeTruthy()
+  expect(within(ask).getByText("インストール元: npm の @ex/tetris（入っている物と同じ）")).toBeTruthy()
+  fireEvent.click(within(ask).getByRole("button", { name: "入れ替える", hidden: true }))
+  await waitFor(() => expect(installed).toEqual([["s1", "@ex/tetris"]]))
+  expect(
+    screen.queryByText("新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）"),
+  ).toBeNull()
+
+  staged = {
+    state: "staged",
+    plugin: { ...base, staged: "s2", version: "0.2.0", change: "older", keepsOn: false, sameOrigin: false },
+  }
+  await read("@ex/tetris@0.2.0")
+  ask = (await screen.findByText("「テトリス 0.2.0」をインストールしますか")).closest("dialog") as HTMLElement
+  expect(within(ask).getByText("⚠ 入っている 0.3.0 より古い版です")).toBeTruthy()
+  expect(within(ask).getByText("⚠ 入っている物と別の所から来た物です")).toBeTruthy()
+  expect(within(ask).getByText("同じ id の別の人の物かもしれません")).toBeTruthy()
+  const older = within(ask).getByRole("button", { name: "古い版に戻す", hidden: true })
+  expect(older.hasAttribute("data-danger")).toBe(true)
+  fireEvent.click(older)
+  await waitFor(() =>
+    expect(installed).toEqual([
+      ["s1", "@ex/tetris"],
+      ["s2", "@ex/tetris"],
+    ]),
+  )
+
+  // 有効のまま古い版にするときは、新しい版で書いたページが移る事を出す（数は入れたあとの知らせで）
+  staged = { state: "staged", plugin: { ...base, staged: "s3", version: "0.2.0", change: "older", keepsOn: true } }
+  await read("@ex/tetris@0.2.0")
+  ask = (await screen.findByText("「テトリス 0.2.0」をインストールしますか")).closest("dialog") as HTMLElement
+  expect(within(ask).getByText("⚠ 入っている 0.3.0 より古い版です")).toBeTruthy()
+  expect(
+    within(ask).getByText("新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）"),
+  ).toBeTruthy()
 })
