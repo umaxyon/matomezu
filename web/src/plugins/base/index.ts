@@ -20,6 +20,7 @@ import {
   QUESTION_MAIL,
   QUESTION_TYPES,
   RECEIPT_DIALOG,
+  SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
 } from "./answer-sheet"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
@@ -468,6 +469,8 @@ export {
   type AnswerReceipt,
   type AnswerSheet,
   type AskedState,
+  answerSheetOpened,
+  answerSheetOpenReadsSubjects,
   askedPages,
   askedStateOf,
   type ConsultCopy,
@@ -482,6 +485,7 @@ export {
   NO_CONSULT,
   NO_PROBLEM,
   NOT_CONSULT_ANNOTATION,
+  type OpenedSheet,
   type SheetConsult,
   type SheetOrReceipt,
   type SheetReply,
@@ -1080,6 +1084,7 @@ export const BASE = defineBuiltin(
       ANSWERING_BINDER,
       QUESTION_BY_AI,
       CONSULT_MARK,
+      SHEET_OPENED_BY_ASKER,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
@@ -1504,6 +1509,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
     "@matomezu/base:consult-mark": typeof CONSULT_MARK
+    "@matomezu/base:sheet-opened-by-asker": typeof SHEET_OPENED_BY_ASKER
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING

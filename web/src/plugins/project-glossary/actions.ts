@@ -11,6 +11,7 @@ import {
   type Declined,
   type ItemPage,
   idInText,
+  idRef,
   isUser,
   NO_RECORD,
   parsedRecord,
@@ -118,7 +119,7 @@ export const GLOSSARY_CLEAR = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
-  args: z.strictObject({ project: z.string().min(1) }),
+  args: z.strictObject({ project: idRef(z.string().min(1)) }),
   run: (library, args) => {
     const glossary = glossaryIn(library, args.project)
     if (!glossary) return { declined: "the project does not use a project glossary" }

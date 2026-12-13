@@ -10,8 +10,7 @@ import { KINDS, type Kind } from "./node"
 export const NODE_ICON = kit.defineEnum({
   id: "node-icon",
   title: "node icon",
-  aiDescription:
-    "The icons a folder or a file of a directory page can wear at the head of its row. node-add, node-update and page-add take the id of one of them as icon (the values are listed in the arguments).",
+  aiDescription: `The icons a folder or a file of a directory page can wear at the head of its row. ${kit.name("node-add")}, ${kit.name("node-update")} and @matomezu/base:page-add take the id of one of them as icon (the values are listed in the arguments).`,
   value: z.strictObject({ kinds: z.array(z.enum(KINDS)).min(1) }), // 使える種類
 })
 
