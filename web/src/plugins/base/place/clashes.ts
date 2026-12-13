@@ -136,6 +136,12 @@ function runTogether(a: readonly Point[], b: readonly Point[]): Rect | null {
   return runs.length > 0 ? around(runs) : null
 }
 
+// 2 本の通り道のもつれ: 交わる所の数と、同じ所を走るか（1 か 0）。並べ方の点数（tangle.ts）と、線が交わりを減らす直し（line の spread.ts）が同じ数え方を使う
+export const pathTangle = (a: readonly Point[], b: readonly Point[]): { crossings: number; sameRuns: number } => ({
+  crossings: crossPointsOf(a, b).length,
+  sameRuns: runTogether(a, b) === null ? 0 : 1,
+})
+
 // 物の中の、四角 at にかぶる文字の在る所の名前（無ければ undefined: 物そのもの）
 const partOver = (parts: readonly PartRect[], at: Rect): string | undefined =>
   parts.find(p => intersect(p.rect, at) !== null)?.part

@@ -61,6 +61,7 @@ export interface PortArea extends Rect {
   figure?: FigureArea
   points?: Point[] // 線の端がつながる決まった点（紙の座標。つなぎ口の points）
   parts?: PortPart[] // 接点パート（y は紙の座標。形の定義の partsOf）
+  textRects?: Rect[] // ほかの形を中に持つ形と、ピクトを持つ形の、文字の在る所（紙の座標。形の定義の partRectsOf）。つなぐ線は、端の形とその先祖のここを避ける
 }
 
 // ピクトのつながる範囲: ピクトのつなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -224,6 +225,7 @@ export function portAreasOf(
     const parent = parents.get(id)
     return parent !== undefined && parent !== PAGE_ITSELF ? [parent, ...ancestorsOf(parent)] : []
   }
+  const holders = new Set([...parents.values()].filter((p): p is string => p !== PAGE_ITSELF))
   const areas = new Map<string, PortArea>()
   for (const [id, r] of rects) {
     const item = items.get(id)
@@ -231,12 +233,14 @@ export function portAreasOf(
     const ancestors = ancestorsOf(id)
     const ports = item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined
     const parts = item ? partsAt(catalog, item, r) : []
+    const textRects = item && (holders.has(id) || figure !== NO_FIGURE) ? textsAt(catalog, item, r) : []
     // ピクトを持つ形は、つなぎ口（輪郭）をピクトに当て、枠はふち全体
     areas.set(id, {
       ...portArea(r, ports),
       ...(ancestors.length > 0 ? { ancestors } : {}),
       ...(ports?.points ? { points: ports.points({ w: r.w, h: r.h }).map(p => ({ x: r.x + p.x, y: r.y + p.y })) } : {}),
       ...(parts.length > 0 ? { parts } : {}),
+      ...(textRects.length > 0 ? { textRects } : {}),
       ...(figure !== NO_FIGURE
         ? {
             figure: portArea(figureAt(figure.rect, r), item ? portsOf(catalog, item) : undefined),
@@ -252,6 +256,15 @@ function partsAt(catalog: CoreCatalog, item: PlacedShape, r: Rect): PortPart[] {
   const def = shapeDefOf(catalog, item.item)
   if (def === NO_SHAPE_DEF || !def.partsOf) return []
   return def.partsOf(item as ShapeData, { w: r.w, h: r.h }).map(p => ({ ...p, y: r.y + p.y }))
+}
+
+// 四角 r（紙の座標）に置いた形 item の、文字の在る所（紙の座標）
+function textsAt(catalog: CoreCatalog, item: PlacedShape, r: Rect): Rect[] {
+  const def = shapeDefOf(catalog, item.item)
+  if (def === NO_SHAPE_DEF || !def.partRectsOf) return []
+  return def
+    .partRectsOf(item as ShapeData, { w: r.w, h: r.h })
+    .map(p => ({ ...p.rect, x: r.x + p.rect.x, y: r.y + p.rect.y }))
 }
 
 // 四角 r（紙の座標）を、つなぎ口 ports で縮めたつながる範囲

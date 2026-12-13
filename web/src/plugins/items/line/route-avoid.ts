@@ -1,10 +1,17 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
-import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
-import { type Axis, type EndsAt, LOOP_DEPTH, type RouteInput, type RouteShape, shapePoints } from "./route-shape"
+import {
+  type Axis,
+  blockedBy,
+  type EndsAt,
+  LOOP_DEPTH,
+  type RouteInput,
+  type RouteShape,
+  shapePoints,
+} from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（pickCandidate）。
 // 配置の戦略が使えるよう、候補の列挙（routeCandidates）は、箱の矩形だけで動く純粋な関数にしてある。戦略は、候補の
@@ -24,7 +31,8 @@ export const MAX_BENDS = 4
 
 // ほかの箱を通らない折れ線の候補を、全部挙げる（順番は決まっているが、選ぶのは呼ぶ側。route は pickCandidate）。
 // 固定の端があれば、その辺と位置から出入りする形だけ
-export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS): Candidate[] {
+// minBends より折れ目の少ない形は挙げない
+export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS, minBends = 1): Candidate[] {
   const f = fixedPlaces(r)
   return candidatesWith(
     r,
@@ -32,6 +40,8 @@ export function routeCandidates(r: RouteInput, maxBends = MAX_BENDS): Candidate[
     f.a ? axisOfSide(f.a.side) : null,
     f.b ? axisOfSide(f.b.side) : null,
     maxBends,
+    false,
+    minBends,
   ).filter(
     c => (!f.a || endSide(r.a, c.points, false) === f.a.side) && (!f.b || endSide(r.b, c.points, true) === f.b.side),
   )
@@ -81,6 +91,7 @@ export function candidatesWith(
   fixedEnter: Axis | null,
   maxBends = MAX_BENDS,
   fewest = false,
+  minBends = 1,
 ): Candidate[] {
   const { a, b, margin, obstacles } = r
   // 途中の区間を置いてみる位置: 両端の箱の間の真ん中、両端の箱の外（LOOP_DEPTH）、行く手にあるほかの箱の脇（margin）
@@ -102,7 +113,7 @@ export function candidatesWith(
     ys = coords("y")
   const out: Candidate[] = []
   const axes: Axis[] = ["horizontal", "vertical"]
-  for (let k = 0; k + 1 <= maxBends; k++) {
+  for (let k = minBends - 1; k + 1 <= maxBends; k++) {
     if (fewest && out.length) break
     for (const exit of axes) {
       if (fixedExit && fixedExit !== exit) continue
@@ -120,7 +131,7 @@ export function candidatesWith(
           ) {
             continue // 折れ目が重なるか、折れずにまっすぐ続く所がある（もっと折れ目の少ない形と同じ）
           }
-          if (!roomy(pts, margin) || obstacles.some(o => passes(pts, o))) continue
+          if (!roomy(pts, margin) || obstacles.some(o => blockedBy(pts, o))) continue
           out.push({ shape, points: pts, bends: k + 1, length: lengthOf(pts), clearance: clearanceOf(pts, obstacles) })
         }
       }

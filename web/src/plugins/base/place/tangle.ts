@@ -7,8 +7,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Point } from "../../../core/geom"
 import type { ItemPage } from "../../../core/placed"
-import { type ClashKind, clashesIn, drawnOf, type Path } from "./clashes"
-import { crossPointsOf } from "./passes"
+import { type ClashKind, clashesIn, drawnOf, type Path, pathTangle } from "./clashes"
 
 // 並べ方の点数（どれも少ないほど良い）
 export interface TangleScore {
@@ -30,9 +29,6 @@ const compare = (a: TangleScore, b: TangleScore, keys: readonly Key[]): number =
   return 0
 }
 
-// 2 本の通り道が交わる所の数
-const crossingsOf = (a: readonly Point[], b: readonly Point[]): number => crossPointsOf(a, b).length
-
 // 点数の clashes に数えるかぶりの種類（縁を走る・両端の形の文字の上を通る・線どうしの交わりは、点数の項目に入れない。交わりは crossings で数える）
 const COUNTED: ReadonlySet<ClashKind> = new Set(["shapes", "crosses-shape", "text-over"])
 
@@ -46,7 +42,7 @@ export function tangleScore(catalog: CoreCatalog, page: ItemPage): TangleScore {
   const paths: readonly Path[] = drawn.paths
   let crossings = 0
   paths.forEach((p, i) => {
-    for (const q of paths.slice(i + 1)) crossings += crossingsOf(p.points, q.points)
+    for (const q of paths.slice(i + 1)) crossings += pathTangle(p.points, q.points).crossings
   })
   // 外枠: 形の四角と、線の通り道と文字の在る所を囲む四角（道筋を測り直さないよう、描いた物から）
   const xs: number[] = []

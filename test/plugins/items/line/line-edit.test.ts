@@ -67,17 +67,19 @@ test("端のドラッグ: ポインタに一番近いふちの位置に固定す
     [400, 100],
     [400, 300],
   ])
-  connect(store, "n1", "n2") // n1 の右の辺の真ん中から
-  connect(store, "n1", "n3", { exitAt: 132 / 328 }) // n1 の右の辺の真ん中（y = 132）から
+  // n1 の右の辺の真ん中（y = 132）から出る n3 への線と同じ所を走らないよう、n2 への線は上の辺の真ん中（x = 150）から
+  connect(store, "n1", "n2")
+  connect(store, "n1", "n3", { exitAt: 132 / 328 })
   const { lines, rects, drawn } = scene(store)
   const l = lines.find(x => x.to === "n3")!
   // n1 の下の辺の x = 150 の近く（ふち一周 328 の上で、下の辺は右から左へ 164〜264）
   const down = endDragged(l, "exit", lines, drawn, rects, { x: 150, y: 175 })!
   expect(down.snap).toBeNull()
   expect(down.props.exitAt).toBeCloseTo(214 / 328, 3)
-  // n1 の右の辺の、もう 1 本の線の端（y = 132）の 5px 上
+  // n1 の上の辺の、もう 1 本の線の端（x = 150）の 5px 右
   const n2line = drawn.find(x => x.id === lines.find(y => y.to === "n2")!.id)!
-  const near = endDragged(l, "exit", lines, drawn, rects, { x: 205, y: n2line.points[0]!.y - 5 })!
+  expect(n2line.points[0]).toEqual({ x: 150, y: 100 })
+  const near = endDragged(l, "exit", lines, drawn, rects, { x: 155, y: 95 })!
   expect(near.snap).toEqual(n2line.points[0]!)
 })
 
