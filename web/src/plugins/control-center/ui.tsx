@@ -1,7 +1,7 @@
 // コントロールセンターのプラグインの見た目: コントロールセンターがカレントスクリーンのときの画面と、コンテンツエリアに出す画面（プロジェクト・書庫・郵便箱）と、退室の確認のダイアログ。
 // 画面は横断検索の左サイドパネルを開くので、それが開けるスロットを opens に書く。フッタフレームのワークルームの詳しい所は、選んだ物の種類ごとのスロットとワークルームの枠の列を開く。郵便箱の画面は選んだ郵便の下のボタンのスロットを開き、書庫の画面（LibraryView）が開く右クリックのメニューは contextMenus に書く
 import type { ReactNode } from "react"
-import type { CommandId, DialogId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
+import type { CommandId, DialogTaking, MessageKey, NO_STATE, WidgetId } from "../../plugin-api"
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
@@ -121,7 +121,7 @@ type ContentAreaTile = {
   icon: ReactNode
   footer?: WidgetId
   command?: CommandId
-  dialog?: DialogId
+  dialog?: DialogTaking<undefined>
 }
 
 export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {

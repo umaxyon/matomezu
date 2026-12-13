@@ -4,7 +4,7 @@
 
 import { ActionButton, defineWidget, useActions, useMessages, useRecords } from "matomezu/ui"
 import type { MouseEvent } from "react"
-import { clock, useTick } from "../common/ui"
+import { clock, useTick } from "../common/clock"
 import { kit } from "../kit"
 import { MINES_END, MINES_FLAG, MINES_GAME, MINES_HINT_ASK, MINES_OPEN, type MinesGame } from "."
 import { BOOM, FLAG, HIDDEN, minesLeft } from "./game/rules"

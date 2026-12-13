@@ -3,6 +3,7 @@
 // ダイアログは、ゲームを選び、地雷さがしなら難しさ（出す場所）、クロンダイクならめくる枚数と、ヒントを頼む AI を選んで始める。初級・中級は、始めるまでコンテンツエリアを替えず、始めたらタスクボードを出す。
 // タスクボードで初級・中級が動いている間に押したら、ダイアログは開かず、タスクボードを出してその盤を見せる
 import { NO_OCCUPANT } from "matomezu"
+import type { PluginStateId, ScreenId, WidgetId } from "matomezu/catalog"
 import {
   ActionButton,
   Dialog,
@@ -30,14 +31,16 @@ import { CHOOSE_DIALOG } from "."
 import styles from "./ui.module.css"
 
 const AREA_ID = kit.name("minigames-area")
-const PROJECTS_AREA = "@matomezu/control-center:projects-area"
+const PROJECTS_AREA = "@matomezu/control-center:projects-area" satisfies WidgetId
+const CONTENT_AREA = "@matomezu/control-center:content-area" satisfies PluginStateId
+const CONTROL_CENTER_SCREEN = "@matomezu/control-center:screen" satisfies ScreenId
 
 // コントロールセンターを前に出し、コンテンツエリアを area にする
 function useShowArea(): (area: string) => void {
   const setById = useSetPluginStateById()
   const showCenter = useShowControlCenter()
   return area => {
-    setById("@matomezu/control-center:content-area", area, { screenDef: "@matomezu/control-center:screen" })
+    setById(CONTENT_AREA, area, { screenDef: CONTROL_CENTER_SCREEN })
     showCenter()
   }
 }
@@ -115,7 +118,6 @@ const MinesPicture = () => (
   </svg>
 )
 
-// 難しさの札の絵: どこに出すかの小さな図（カード・レーン・コンテンツエリア）
 const KlondikePicture = () => (
   <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden>
     <rect x="6" y="10" width="26" height="36" rx="3" fill="#17294c" stroke="#f2c56b" transform="rotate(-10 19 28)" />
@@ -131,6 +133,7 @@ const KlondikePicture = () => (
   </svg>
 )
 
+// 難しさの札の絵: どこに出すかの小さな図（カード・レーン・コンテンツエリア）
 function PlacePicture({ level }: { level: Level }) {
   const lane = (x: number) => <rect x={x} y="6" width="16" height="44" rx="2" fill="#e7ebf0" stroke="#b8c0ca" />
   return (

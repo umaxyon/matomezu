@@ -2,7 +2,7 @@
 // 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import type { WidgetId } from "../../../plugin-api"
-import { type CommandId, type DialogId, type MessageKey, NO_NAME } from "../../../plugin-api"
+import { type CommandId, type DialogTaking, type MessageKey, NO_NAME } from "../../../plugin-api"
 import { PluginViewBoundary, useActions, useCommand, useMessages, useT, useUiCatalog } from "../../../plugin-api/ui"
 import { SCREEN_TOGGLE } from "../../base"
 import {
@@ -38,7 +38,7 @@ export type ContentAreaButton = {
   title: MessageKey
   icon: ReactNode
   command?: CommandId
-  dialog?: DialogId
+  dialog?: DialogTaking<undefined>
 }
 
 export function UserPanel({
@@ -53,7 +53,7 @@ export function UserPanel({
   const t = useMessages(kit)
   const translate = useT()
   // content-area-tile の dialog は引数を取らないダイアログ（ui.tsx の ContentAreaTile）
-  const openDialog = useActions().openDialog as (id: DialogId) => void
+  const { openDialog } = useActions()
   const userName = useUserName()
   const avatar = useAvatar()
   const wideSearch = useWideSearchPanel()

@@ -93,7 +93,7 @@ test("AI に見せるレコードには裏の札・山札の中身・種・前�
   expect(table.tableau[6]?.down).toBe(6)
 })
 
-test("ヒントを頼むと点数を引いて卓の文を 1 通送り、待っている 1 通への打てる手の返事だけを受ける", () => {
+test("ヒントを頼むと点数を引いて卓の文を 1 通送り、打てる手の返事だけを受ける（受けてよいかの守りは common のテスト）", () => {
   const asked = run(KLONDIKE_HINT_ASK, playing, { workroom: "sub5_work" })
   const waiting = asked?.next?.waiting
   expect(asked?.next?.score).toBe(50 + POINTS.hint)
@@ -101,7 +101,6 @@ test("ヒントを頼むと点数を引いて卓の文を 1 通送り、待っ�
   expect(asked?.payloads?.[0]?.text).toContain("stock: 24 face-down cards")
   const game = asked?.next as KlondikeGame
   const hint = { from: "stock", reason: "nothing else moves" }
-  expect(run(KLONDIKE_HINT_RECEIVE, game, hint, ctxOf(fromAI("sub5_work", "old")))?.declined).toContain("no longer")
   expect(run(KLONDIKE_HINT_RECEIVE, game, hint, ctxOf(fromAI("sub6_work", waiting)))?.declined).toContain("was asked")
   const bad = run(
     KLONDIKE_HINT_RECEIVE,

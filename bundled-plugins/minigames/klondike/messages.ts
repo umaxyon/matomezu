@@ -1,4 +1,4 @@
-// クロンダイクの文言（ヒントを頼む・受ける・届かなかった 1 通・やめる・時間などは地雷さがしの文言を使う）
+// クロンダイクの文言（ヒントを頼む流れ・時間・盤を閉じるなどは common/messages.ts）
 import { defineMessages } from "matomezu"
 
 export const KLONDIKE_MESSAGES = defineMessages({
