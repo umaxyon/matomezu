@@ -92,7 +92,7 @@ func TestDoesNotServeTheFilesOfAnOffPlugin(t *testing.T) {
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 	dir := pluginDir(t, "off", map[string]string{"index.ts": `export default { id: "off" }`, "ui.tsx": "export default 1"})
 	writeUnder(t, dir, "files/a.svg", "<svg/>")
-	body, _ := json.Marshal(map[string]string{"dir": dir})
+	body, _ := json.Marshal(map[string]any{"source": pathSource(dir)})
 	if _, got := send(t, "POST", s.URL+"/api/plugins/install", string(body), ai); got != `{"id":"off","ok":true}` {
 		t.Fatalf("link = %s", got)
 	}
