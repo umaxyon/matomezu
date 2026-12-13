@@ -40,6 +40,18 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Built-in plugins (`@matomezu/...`) are never written in `dependencies`.
 - To let other plugins answer an extension point of yours, put its types in a package of its own, which they read with `import type` (examples `ex6-spec`, `ex6`, `ex7`).
 
+## Changing the shape of your data
+
+- An item (a shape or a connector), a page type and a subject each have a definition version: `version` in the definition, a whole number. It is not the plugin's `version` in `matomezu.json` (semver) nor `pluginApi`.
+- When you change the shape or the meaning of the data a definition decides (a placed item, a page, a record), raise its `version` and write in `migrate` the function that turns the data of the previous version into the next.
+- A `migrate` function decides the next shape only from the data it is given: it reads no other data, no time and no random number, and gives the same result for the same data.
+- matomezu writes in the data the definition versions it was written with. Do not write or read them.
+- Moving data to the new version does not go through actions: no permission steps, no follow steps, nothing in the screen's history. A page that does not fit its definition after it is moved cannot be read, and a record that does not fit is kept as it is, unused, with a warning.
+- It goes one way. When the user goes back to an older version of your plugin, the pages written by the newer version cannot be read and its records are not used, until the plugin is updated again; an action that writes a record with the id of such a record is refused.
+- A page type with `answer` that changes the shape of its answers when it raises its version writes `migrate` in `answer` too, for those versions only: matomezu moves the answers kept with the copies of its pages.
+- Copies on the clipboard and change proposal mails are not moved: when their definition versions differ from now, they are not pasted or applied.
+- A subject whose records hold copies of pages writes `pageCopies`: how to take the copies out of a record and put them back. matomezu moves the copies as it moves pages; a record with a copy that cannot be moved is kept as it is, with a warning.
+
 ## Files
 
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.

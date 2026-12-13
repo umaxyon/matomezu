@@ -38,6 +38,10 @@ export const LANGUAGES: readonly LanguagePackDef[] = [
 // 土台（core・store・ui）が使う文言
 export const MESSAGES = defineMessages({
   "An edit could not be saved": { ja: "編集を反映できませんでした" },
+  // 常駐が、定義と違う版で書いて残したレコードと同じ id へ書くアクションを断ったとき（internal/server/records.go の hiddenRecordMessage）
+  "The data written by another version of the plugin is kept, so this cannot be written": {
+    ja: "別のバージョンのプラグインで書いたデータがあるので、書けません",
+  },
   // 土台のキーの範囲の題名（store/keys.ts）
   "Whole screen": { ja: "画面全体" },
   "Screens without stages": { ja: "ブックスクリーン以外の画面" },

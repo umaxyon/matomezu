@@ -294,6 +294,7 @@ func (h *Hub) syncKinds() error {
 		return err
 	}
 	specs := make([]storage.KindSpec, 0, len(kinds))
+	before := h.kinds
 	h.kinds = map[string]engine.Kind{}
 	for _, k := range kinds {
 		h.kinds[k.Subject] = k
@@ -301,9 +302,15 @@ func (h *Hub) syncKinds() error {
 		for _, key := range k.Keys {
 			keys = append(keys, storage.KeySpec{Name: key.Name, Type: key.Type})
 		}
-		specs = append(specs, storage.KindSpec{Subject: k.Subject, Keys: keys})
+		specs = append(specs, storage.KindSpec{Subject: k.Subject, Keys: keys, Version: k.Version})
 	}
 	if err := h.store.SetKinds(specs); err != nil {
+		return err
+	}
+	if err := h.matchRecordVersions(before); err != nil {
+		return err
+	}
+	if err := h.matchPageCopies(kinds); err != nil {
 		return err
 	}
 	for _, k := range kinds {
@@ -323,6 +330,140 @@ func (h *Hub) syncKinds() error {
 		}
 	}
 	return h.syncSearch(kinds)
+}
+
+// matchRecordVersions は、今の対象の定義と違う版で書いたレコードの行（置き場所が読む口から外した物）を今の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。
+// 移し替えて形に合った物は 1 回で今の版で書き直し、移し替えた数を h.recordsMigrated に足す（窓への知らせに添える）。合わせられない物は残して使わず、warning を持つ。
+// 種類の版が前と変わったか書き直したら、読む口に出る物が変わるので、レコードを読み直す
+func (h *Hub) matchRecordVersions(before map[string]engine.Kind) error {
+	changed := false
+	for subject, k := range h.kinds {
+		if b, ok := before[subject]; !ok || b.Version != k.Version {
+			changed = changed || ok || k.Version != 1
+		}
+	}
+	other, err := h.store.OtherVersions()
+	if err != nil {
+		return err
+	}
+	lines := []string{}
+	hidden := map[recordKey]bool{}
+	for _, r := range other {
+		hidden[recordKey{r.Subject, r.ID}] = true
+	}
+	if len(other) > 0 {
+		rows := make([]engine.OtherVersionRow, len(other))
+		versions := map[recordKey]int64{}
+		for i, r := range other {
+			rows[i] = engine.OtherVersionRow{Subject: r.Subject, ID: r.ID, Record: r.Body, DefVersion: r.DefVersion}
+			versions[recordKey{r.Subject, r.ID}] = r.Version
+		}
+		matched, err := h.engine.MatchRecordVersions(rows)
+		if err != nil {
+			return err
+		}
+		var writes []storage.RecordWrite
+		for _, m := range matched.Migrated {
+			keys, err := h.engine.KeysOf(m.Subject, map[string]json.RawMessage{m.ID: m.Record})
+			if err != nil {
+				return err
+			}
+			writes = append(writes, storage.RecordWrite{Subject: m.Subject, ID: m.ID, Body: m.Record, Base: versions[recordKey{m.Subject, m.ID}], Keys: keys[m.ID]})
+		}
+		if len(writes) > 0 {
+			if err := h.store.Apply(storage.Batch{Records: writes}); err != nil {
+				// 書けなければ移し替えずに残す（読む口に出ないまま。次に種類を伝えたときに確かめ直す）
+				fmt.Fprintln(os.Stderr, "storage: could not write the records moved to the versions of their definitions:", err)
+			} else {
+				changed = true
+				for _, w := range writes {
+					delete(hidden, recordKey{w.Subject, w.ID})
+				}
+				h.recordsMigrated = append(h.recordsMigrated, matched.Counts...)
+				for _, c := range matched.Counts {
+					fmt.Fprintf(os.Stderr, "moved %d record(s) to the version of the definitions of %s\n", c.Records, c.Plugin)
+				}
+			}
+		}
+		lines = matched.Warnings
+	}
+	for _, line := range lines {
+		if !slices.Contains(h.versionLines, line) {
+			fmt.Fprintln(os.Stderr, "warning:", line)
+		}
+	}
+	h.versionLines = lines
+	h.hiddenRecords = hidden
+	if !changed {
+		return nil
+	}
+	return h.loadRecords()
+}
+
+// matchPageCopies は、ページの写しを持つ種類（kinds の PageCopies）のレコードの写しを、ページと同じに今の定義の版に合わせる（syncKinds から。h.mu を持って呼ぶ）。
+// 移し替えた物は 1 回で書き直し、移し替えた写しの数を h.recordsMigrated に足す（窓への知らせに添える）。書けなければ移し替えずに残す（次に種類を伝えたときに確かめ直す）。
+// 移し替えられない写しを持つレコードの warning（W043）は、actions の warnings に出す
+func (h *Hub) matchPageCopies(kinds []engine.Kind) error {
+	var writes []storage.RecordWrite
+	var counts []engine.Migrated
+	var lines []string
+	for _, k := range kinds {
+		table := h.recordTables[k.Subject]
+		if !k.PageCopies || len(table) == 0 {
+			continue
+		}
+		bodies := make(map[string]json.RawMessage, len(table))
+		for id, e := range table {
+			bodies[id] = e.body
+		}
+		matched, err := h.engine.MatchPageCopies(k.Subject, bodies)
+		if err != nil {
+			return err
+		}
+		for _, m := range matched.Migrated {
+			keys, err := h.engine.KeysOf(m.Subject, map[string]json.RawMessage{m.ID: m.Record})
+			if err != nil {
+				return err
+			}
+			writes = append(writes, storage.RecordWrite{Subject: m.Subject, ID: m.ID, Body: m.Record, Base: table[m.ID].version, Keys: keys[m.ID]})
+		}
+		counts = append(counts, matched.Counts...)
+		lines = append(lines, matched.Warnings...)
+	}
+	for _, line := range lines {
+		if !slices.Contains(h.copyLines, line) {
+			fmt.Fprintln(os.Stderr, "warning:", line)
+		}
+	}
+	h.copyLines = lines
+	if len(writes) == 0 {
+		return nil
+	}
+	if err := h.store.Apply(storage.Batch{Records: writes}); err != nil {
+		fmt.Fprintln(os.Stderr, "storage: could not write the records whose page copies moved to the versions of their definitions:", err)
+		return nil
+	}
+	h.recordsMigrated = append(h.recordsMigrated, counts...)
+	for _, c := range counts {
+		fmt.Fprintf(os.Stderr, "moved %d page copy(s) to the version of the definitions of %s\n", c.Pages, c.Plugin)
+	}
+	return h.loadRecords()
+}
+
+// takeRecordsMigrated は、窓への知らせ migrated（ページの数）に、版を移し替えたレコードの数と写しの数を添えて返し、その数を忘れる（h.mu を持って呼ぶ）
+func (h *Hub) takeRecordsMigrated(migrated []engine.Migrated) []engine.Migrated {
+	out := append([]engine.Migrated{}, migrated...)
+	for _, r := range h.recordsMigrated {
+		i := slices.IndexFunc(out, func(m engine.Migrated) bool { return m.Plugin == r.Plugin })
+		if i < 0 {
+			out = append(out, engine.Migrated{Plugin: r.Plugin})
+			i = len(out) - 1
+		}
+		out[i].Records += r.Records
+		out[i].Pages += r.Pages
+	}
+	h.recordsMigrated = nil
+	return out
 }
 
 // syncSearch は、横断検索に使う文字（searchTexts を書いた種類の全部のレコード）を入れ直す。
@@ -436,4 +577,18 @@ func (s hubSource) Find(subject string, where json.RawMessage, keysOnly bool) ma
 		out[f.ID] = engine.SourceFound{Record: f.Body, Keys: f.Keys}
 	}
 	return out
+}
+
+// hiddenRecordMessage は、使わないレコード（hiddenRecords）と同じ id へ書くアクションの断りの、画面に出す文言の鍵（core/i18n/messages.ts）
+const hiddenRecordMessage = "The data written by another version of the plugin is kept, so this cannot be written"
+
+// writesHiddenRecord は、out が、今の定義と違う版で書いて使わないレコードと同じ id へ書くか。書くなら、その種類と id（h.mu を持って呼ぶ）。
+// 書けば、残したデータが置き場所の版の違いで書けないか、上書きで消える（プラグインを上げ直せば戻るはずの物）
+func (h *Hub) writesHiddenRecord(out engine.Output) (recordKey, bool) {
+	for _, c := range out.Records {
+		if k := (recordKey{c.Subject, c.ID}); h.hiddenRecords[k] {
+			return k, true
+		}
+	}
+	return recordKey{}, false
 }

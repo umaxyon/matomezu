@@ -194,6 +194,17 @@ test("常駐が 5xx を返したアクションは、しばらくして送り直
   expect(s.store.state.getState().toasts).toMatchObject([{ kind: "warn", message: "An edit could not be saved" }])
 })
 
+test("常駐が断りの文言を添えて断ったら、画面から消し、トーストはその文言で出す", async () => {
+  const s = await connected()
+  place(s.store)
+  await flush()
+  const message = "The data written by another version of the plugin is kept, so this cannot be written"
+  s.emit("ack", { seq: 1, ok: false, reason: "refused", kind: "other-version-record", message })
+  await flush()
+  expect(itemsOf(s.store)).toEqual([])
+  expect(s.store.state.getState().toasts.map(t => t.message)).toEqual([message])
+})
+
 test("切れている間の編集を、つなぎ直して常駐が続けて断ったら、画面から消し、トーストを 1 つだけ出す", async () => {
   const s = await connected()
   s.fail()

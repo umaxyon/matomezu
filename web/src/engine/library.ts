@@ -97,6 +97,7 @@ export function settleLibraryOf(of: Assembled, pages: string, folders: string, s
     purged: done.purged,
     added: done.added,
     numbered: done.numbered.map(n => ({ id: n.id, title: n.title })),
+    migrated: done.migrated,
     warning: warningLineOf(writes.folders[UNREADABLE_ID], JSON.parse(folders) as unknown[]),
     owners: unreadableOwnersOf(
       catalog,

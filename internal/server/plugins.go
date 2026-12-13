@@ -363,7 +363,8 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	}
 	h.loadSystemFolders()
 	// 読めない物を移し、読めるようになった物を戻す（窓は plugins の知らせで読み直すので、窓には知らせない）。そのあとのブックを確かめ直す
-	moved, returned := h.settleLibrary(true)
+	moved, returned, pages := h.settleLibrary(true)
+	migrated := h.takeRecordsMigrated(pages)
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
 	}
@@ -375,7 +376,10 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	if returned > 0 {
 		told["returned"] = returned
 	}
-	if by != "" && (len(moved) > 0 || returned > 0) {
+	if len(migrated) > 0 {
+		told["migrated"] = migrated
+	}
+	if by != "" && (len(moved) > 0 || returned > 0 || len(migrated) > 0) {
 		told["by"] = by
 	}
 	h.broadcastAll("plugins", told)
