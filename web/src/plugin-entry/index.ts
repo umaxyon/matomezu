@@ -377,6 +377,7 @@ export {
   scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
+  segmentsCross,
   segmentThroughRect,
   settingValue,
   settleChildren,

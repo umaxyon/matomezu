@@ -1,7 +1,8 @@
-// 描いた物どうしのかぶり（純粋な関数）: 形どうしの重なり・線が形を横切る所・線どうしが同じ所を走る所・文字の在る所（線のキャプションの札など）がほかの物にかぶる所。
+// 描いた物どうしのかぶり（純粋な関数）: 形どうしの重なり・線が形を横切る所・線が形の縁に沿って走る所・線が両端の形（とその先祖）の文字の在る所を通る所・
+// 線どうしが同じ所を走る所・線どうしが交わる所・文字の在る所（線のキャプションの札など）がほかの物にかぶる所。
 // AI に見せる重なり（ai-look/overlaps.ts）と、並べ方の点数（tangle.ts）が同じ判定を使う。
 // 形は描いた四角、形の中の文字の在る所は形の定義の partRectsOf、つなぐものの通り道と文字の在る所は定義の drawnPathsOf で見る（どれも base が拡張ポイントに書き足した物）。
-// 横切りは、つなぐものの道筋の計算が形を避けるのと同じ判定（passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
+// 横切り・縁を走る・交わるは、つなぐものの道筋の計算が形を避けるのと同じ判定（passes.ts）で見る。2 つの物の組は 1 件にし、ページに置いた順で先の物を id にする
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
@@ -10,11 +11,19 @@ import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
 import type { ShownLines } from "../text/word-break"
 import type { PartRect } from "./items"
-import { endOwners, segmentPasses } from "./passes"
+import { crossPointsOf, endOwners, runsAlongEdge, segmentPasses } from "./passes"
 import { allRectsOf, NO_SHAPE_DEF, type PortArea, portAreasOf, shapeDefOf } from "./placed"
 
-// かぶりの種類: 形どうし・線が形を横切る・線どうしが同じ所を走る・文字の在る所がほかの物にかぶる
-type ClashKind = "shapes" | "crosses-shape" | "same-run" | "text-over"
+// かぶりの種類: 形どうし・線が形を横切る・線が形の縁を走る・線が両端の形の文字の在る所を通る・線どうしが同じ所を走る・線どうしが交わる・
+// 文字の在る所がほかの物にかぶる
+export type ClashKind =
+  | "shapes"
+  | "crosses-shape"
+  | "edge-run"
+  | "over-end-text"
+  | "same-run"
+  | "crosses-line"
+  | "text-over"
 
 // かぶり 1 つ: 物の id とその中の所（検索単位の名前。物そのものなら無い）が、ほかの物 over とその中の所 overPart にかぶる。
 // at はかぶった所を囲む四角（紙の座標）
@@ -211,7 +220,7 @@ export function drawnOf(catalog: CoreCatalog, page: ItemPage): Drawn {
 // ページ page の、かぶり（clashesIn）
 export const clashesOf = (catalog: CoreCatalog, page: ItemPage): Clash[] => clashesIn(drawnOf(catalog, page))
 
-// 描いた物の、かぶり（形どうし → 線が形を横切る → 線どうし → 線の文字の在る所がほかの物にかぶる、の順に。それぞれ置いた順）
+// 描いた物の、かぶり（形どうし → 線が形を横切るか縁を走る → 線が両端の形の文字の在る所を通る → 線どうし → 線の文字の在る所がほかの物にかぶる、の順に。それぞれ置いた順）
 export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   const found: Clash[] = []
   // 形どうし（中に持つ形と、その中の形は数えない）
@@ -222,19 +231,35 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
       if (at) found.push(clash("shapes", a.id, partOver(a.parts, at), b.id, partOver(b.parts, at), at))
     }
   })
-  // 線が形を横切る（両端の形とその先祖は、線がその枠を越えて出るので数えない）
+  // 線が形を横切る（両端の形とその先祖は、線がその枠を越えて出るので数えない）。横切らなければ、縁を走るかを見る
   for (const l of paths) {
     for (const b of bodies) {
       if (l.ends.has(b.id)) continue
       const at = crossing(l.points, b.rect)
       if (at) found.push(clash("crosses-shape", l.id, undefined, b.id, partCrossed(b.parts, l.points), at))
+      else if (runsAlongEdge(l.points, b.rect)) found.push(clash("edge-run", l.id, undefined, b.id, undefined, b.rect))
     }
   }
-  // 線どうしが同じ所を走る
+  // 線が両端の形とその先祖の、文字の在る所を通る（線は枠を越えて出るが、見出しなどの字の上は通らない）
+  for (const l of paths) {
+    for (const b of bodies) {
+      if (!l.ends.has(b.id)) continue
+      for (const p of b.parts) {
+        const at = crossing(l.points, p.rect)
+        if (at) found.push(clash("over-end-text", l.id, undefined, b.id, p.part, at))
+      }
+    }
+  }
+  // 線どうしが同じ所を走る・交わる
   paths.forEach((a, i) => {
     for (const b of paths.slice(i + 1)) {
       const at = runTogether(a.points, b.points)
       if (at) found.push(clash("same-run", a.id, undefined, b.id, undefined, at))
+      const cross = crossPointsOf(a.points, b.points)
+      if (cross.length > 0)
+        found.push(
+          clash("crosses-line", a.id, undefined, b.id, undefined, around(cross.map(c => ({ ...c, w: 0, h: 0 })))),
+        )
     }
   })
   // 線の文字の在る所が、形（両端の形も。両端の先祖は、線ごと中に在るので数えない）・ほかの線・ほかの線の文字の在る所にかぶる

@@ -445,6 +445,7 @@ test("matomezu が出す名前", () => {
     "scrapSize",
     "sectorPath",
     "segmentThroughRect",
+    "segmentsCross",
     "settingOr",
     "settingValue",
     "settleChildren",
