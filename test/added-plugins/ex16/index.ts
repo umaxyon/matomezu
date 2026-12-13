@@ -1,5 +1,5 @@
-// ex16: matomezu ペイロードを送り、レシーバーで受ける追加プラグイン（常駐のテストが使う）。かぞえ（レコード）が、送る物を引数のまま返し、
-// 受けた数を足して、受けた 1 通（送り手・封筒の id・返事の元）を記録に残す。受けた引数の next を、そのまま次に送る
+// ex16: added plugin that sends a matomezu payload and receives it with a receiver (used by the host's tests). The tally (record) returns what to send as the args are,
+// adds the received count, and records the received one (sender, envelope id, what to reply to). It sends the `next` of the received args onward as is
 import { definePlugin, type Payload, UNDELIVERED_ARGS, z } from "matomezu"
 import { kit } from "./kit"
 
@@ -12,7 +12,7 @@ export const TALLY = kit.defineSubject({
 
 const fresh = (id: string) => ({ id, count: 0, log: [] as string[] })
 
-// 引数の payloads をそのまま送る（on を省けば、かぞえを作って送る）
+// Send the `payloads` of the args as they are (if `on` is omitted, create a tally and send)
 export const TALLY_SEND = kit.defineAction({
   id: "tally-send",
   title: "send from tally",
@@ -26,7 +26,7 @@ export const TALLY_SEND = kit.defineAction({
   },
 })
 
-// 受けた数 n を足し、受けた 1 通を記録して、next を送る（n が負なら断る）
+// Add the received count n, record the received one, and send `next` (refuse if n is negative)
 export const TALLY_RECEIVE = kit.defineAction({
   id: "tally-receive",
   title: "receive into tally",
@@ -46,7 +46,7 @@ export const TALLY_RECEIVE = kit.defineAction({
   },
 })
 
-// 届かなかった結果を記録する
+// Record an undelivered result
 export const TALLY_UNDELIVERED = kit.defineAction({
   id: "tally-undelivered",
   title: "tally undelivered",

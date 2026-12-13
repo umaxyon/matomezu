@@ -17,6 +17,7 @@ import { slideScaledOf } from "../../../plugin-api/builtin"
 import {
   CANNOT_RESIZE,
   figureResizable,
+  itemNotAllowedText,
   itemPropsArgsShape,
   mergedProps,
   NO_FIGURE,
@@ -167,7 +168,7 @@ function slidePlaced(
     return refused(
       def?.kind !== "shape"
         ? `${args.item} is not an item drawn on a slide`
-        : `page type ${page.type} does not allow ${args.item} on its slide`,
+        : itemNotAllowedText(page.type, args.item, "slide"),
     )
   // 大きさが項目で決まる形（大きさを項目に写す形）は、w・h を受けず、書かない
   const writes = writesSize(catalog, args.item)

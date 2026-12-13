@@ -183,6 +183,10 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "test/scripts/main-rebuild.test.ts concept.md",
       // 会話の記録の文字の形
       "test/scripts/relay-log-claude.test.ts CLAUDE.md",
+      // 開発者プロジェクトの雛形が書くファイルの名前
+      "internal/plugin/scaffold_test.go CLAUDE.md",
+      // 開発者プロジェクトをまとめた zip に入れるファイルの名前
+      "internal/plugin/pack_test.go README.md",
       // 規約の md の名前を、コメントで指すだけ
       "test/rules/architecture.test.ts architecture.md",
       "test/rules/definitions.test.ts definitions.md",

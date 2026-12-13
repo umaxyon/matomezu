@@ -6,9 +6,12 @@ package server
 //
 // host があれば、会話の記録に link が無くても、同じ AI のプログラムのプロセス id で参加者を新しいセッションに結び直せる。
 //
-//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "joinedMax"}
+//	POST /api/ai/talked  {"sessionId", "host", "candidates", "woken", "prompt", "chatThread", "replaces", "joinedMax", "joined"}
 //	  joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。無ければ上限なし。joinedTextHeld）
+//	  joined が aiwire.JoinedApart なら、前の会話から移した参加者を伝える文を forAi に混ぜずに carried で返し、
+//	  その会話に受け入れ済みの参加者が結ばれているかを joined で返す（参加を伝える文を持ち続ける部品が、持つのをやめる時を知る）
 //	  chatThread は、この会話を動かすチャットスレッドの id（分かる AI だけ。どちらの形でも、結ばれた参加者に覚える。NoteChatThread）
+//	  replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（分かる AI だけ。CarrySession）
 //	  candidates が無い: ターンが始まった。先に参加者をこのセッションへ移し（CarrySession）、
 //	  woken でなければ利用者トリガートークのときに行うアクションを行い、{"welcomes", "unbound", "forAi", "workTitle"} を返す（workTitle は作業名。WorkTitle）
 //	  （forAi は、前の会話から移した参加者を伝える文（carriedText）と、prompt が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）のときの wokenText）
@@ -103,7 +106,7 @@ func (h *Hub) userJoinedText(w aiwire.Welcome) string {
 
 // TalkedBy は、セッション sessionID のターンの始まりについての答え。先にAI のプログラムのプロセス id host の参加者に結び直し、candidates があれば、link が合う参加者にセッション id を結ぶ。
 // sessionID が空なら、結びつけも知らせもしない
-func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joinedMax int) (aiwire.SessionTalk, error) {
+func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joinedMax int, apart bool) (aiwire.SessionTalk, error) {
 	if sessionID == "" {
 		return aiwire.SessionTalk{Welcomes: []aiwire.Welcome{}}, nil
 	}
@@ -125,6 +128,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 	h.mu.Lock()
 	changed := h.rebindByHost(records, sessionID, p)
 	bound := false
+	held := false // 受け入れ済みの参加者が結ばれている
 	var told []aiwire.Welcome
 	var toldIDs []string
 	var carried, carriedIDs []string // 前の会話から移したことを伝える文と、その参加者
@@ -137,6 +141,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 		}
 		if n.SessionID == sessionID {
 			bound = true
+			held = held || s.accepted()
 			if s.accepted() && n.Told && n.Carried {
 				n.Carried = false
 				h.participantNotes[s.ID] = n
@@ -220,10 +225,20 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 	if told == nil {
 		told = []aiwire.Welcome{}
 	}
+	talk := aiwire.SessionTalk{Welcomes: told, Unbound: unbound, WorkTitle: h.WorkTitle(sessionID), LeftTitle: leftTitle}
+	if apart {
+		talk.Carried = strings.Join(carried, "\n")
+		talk.Joined = aiwire.JoinedNone
+		if held {
+			talk.Joined = aiwire.JoinedHeld
+		}
+		carried = nil
+	}
 	if departed != "" {
 		carried = append(carried, departed)
 	}
-	return aiwire.SessionTalk{Welcomes: told, Unbound: unbound, ForAI: strings.Join(carried, "\n"), WorkTitle: h.WorkTitle(sessionID), LeftTitle: leftTitle}, nil
+	talk.ForAI = strings.Join(carried, "\n")
+	return talk, nil
 }
 
 // soleWorkerHeld は、セッション sessionID に結ばれた、受け入れ済みでワークルームに入っている参加者がちょうど 1 人なら、その参加者の id とワークルームの id と名前（h.mu を持って呼ぶ）
@@ -318,6 +333,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		Prompt     string   `json:"prompt"` // ターンの入力
 		// ChatThread は、この会話を動かすチャットスレッドの id（AI の側の部品が読む。分からなければ空）
 		ChatThread string `json:"chatThread"`
+		// Replaces は、AI の側の部品が、この会話に置き換えられたと名指した前の会話のセッション id（opencode の /new と /clear。分からなければ空。rebindReplaced）
+		Replaces string `json:"replaces"`
 		// RefreshModes は、AI のプログラムが名乗った、できるリフレッシュリクエストのやり方（その部品が受けて、会話のクリアか会話のコンパクトをする。refresh.go）。
 		// Refreshable は、それを名乗らない古い部品が、会話のクリアができると名乗った印
 		RefreshModes []string `json:"refreshModes"`
@@ -329,6 +346,8 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 		PartMismatch *aiwire.PartMismatch `json:"partMismatch"`
 		// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（AI のプログラムが名乗る。0 か無ければ上限なし）
 		JoinedMax int `json:"joinedMax"`
+		// Joined は、参加を伝える文を分けて答えさせる印（aiwire.JoinedApart。無ければ混ぜる）
+		Joined string `json:"joined"`
 	}
 	if r.ContentLength != 0 && !readJSON(w, r, &req) {
 		return
@@ -337,7 +356,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	lent := false
 	if len(req.Candidates) == 0 {
-		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread); err != nil {
+		if err := o.Hub.CarrySession(req.SessionID, p, req.ChatThread, req.Replaces); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -354,7 +373,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates, req.JoinedMax)
+	done, err := o.Hub.TalkedBy(req.SessionID, p, req.Candidates, req.JoinedMax, req.Joined == aiwire.JoinedApart)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

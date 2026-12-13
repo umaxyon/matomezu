@@ -58,11 +58,12 @@ type CallerSays struct {
 	SessionPidSpace string // そのプロセス id が通じる範囲の印
 	Model           string // 呼び出しが運んだモデル（空なら変えない）
 	JoinedMax       int    // 呼び出しの返事に添えられる、参加を伝える文の字数の上限（MCP が名乗る。0 は上限なし）
+	ExeReplaced     bool   // MCP を動かす本体が、起動したあとに入れ替わった（aiwire.ExeReplacedHeader）
 }
 
 // callerSays は、呼び出しのヘッダから MCP が添えたものを読む
 func callerSays(header http.Header) CallerSays {
-	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader)}
+	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader), ExeReplaced: header.Get(aiwire.ExeReplacedHeader) != ""}
 	if n, err := strconv.Atoi(header.Get(aiwire.JoinedMaxHeader)); err == nil && n > 0 {
 		says.JoinedMax = n
 	}
@@ -99,7 +100,7 @@ func (h *Hub) ParticipantCalls() map[string]string {
 // 1 度だけ返す「参加しました」の知らせ（伝えたと印を付ける）を返す。参加が済んでいない（要求中か準備中）id は何も残さず、知らせも返さない。
 // 表に無い id（外された・断られた・キャンセルされた）には、その記録があれば 1 度だけ、訳を言う知らせを返す（departure.go）。
 // id が空なら何もしない。最後に呼ばれた時刻は、前に知らせてから callsAnnounceGap 以上たっていたときだけ窓に知らせる。
-// says のブランチ・AI のプログラムのプロセス id・モデルも、参加が済んだ参加者にだけ残す。ブランチかモデルが変わったら、すぐに置き場所に書いて窓に知らせる
+// says のブランチ・AI のプログラムのプロセス id・モデル・MCP の本体の入れ替わりも、参加が済んだ参加者にだけ残す。ブランチかモデルか入れ替わりが変わったら、すぐに置き場所に書いて窓に知らせる
 func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	if id == "" {
 		return ""
@@ -124,12 +125,16 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		}
 		announceCall := h.noteCalledLocked(id, now)
 		n = h.participantNotes[id]
-		moved := says.BranchSent && n.Branch != says.Branch // ブランチかモデルが変わった
+		moved := says.BranchSent && n.Branch != says.Branch // ブランチかモデルか、MCP の本体の入れ替わりが変わった
 		if moved {
 			n.Branch = says.Branch
 		}
 		if says.Model != "" && n.Model != says.Model {
 			n.Model = says.Model
+			moved = true
+		}
+		if n.MCPExeReplaced != says.ExeReplaced {
+			n.MCPExeReplaced = says.ExeReplaced
 			moved = true
 		}
 		if says.Host != "" {
@@ -182,12 +187,20 @@ const declinedText = "The user declined your request to join matomezu. Tell the 
 // ai は /api/ai の口を包む。合言葉を確かめたあと（auth）、呼び出しの参加者を決め（participantOf で読む）、ブランチ・AI のプログラムのプロセス id のヘッダを読んで
 // 常駐だけが持つ参加者の記録を更新し、知らせがあれば返事のヘッダに付ける。
 // 参加者は、参加の id のヘッダか、無ければ AI のプログラムが MCP を立てたときのセッション id のヘッダに結ばれた参加者（SessionParticipant。
-// MCP が起動し直されて、join で受けた参加の id を失ったとき）
+// MCP が起動し直されて、join で受けた参加の id を失ったとき）。呼び出しを運んだ会話のヘッダと参加の id があれば、その id がほかの会話に結ばれていれば外す（CallParticipant。参加を新しい会話へ移したあとの、前の会話の呼び出し）。
+// 参加の id が無い呼び出し（MCP がその会話の参加者を知らない。サブエージェントの会話など）は、SessionParticipant で引く（MCP を立てたときのセッション id が無ければ、呼び出しを運んだ会話で）
 func (o Options) ai(h http.HandlerFunc) http.Handler {
 	return o.auth(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get(aiwire.ParticipantHeader)
-		if id == "" {
-			id = o.Hub.SessionParticipant(r.Header.Get(aiwire.HostSessionHeader), aiProgram{r.Header.Get(aiwire.HostHeader), r.Header.Get(aiwire.HostSpaceHeader)})
+		call := r.Header.Get(aiwire.CallSessionHeader)
+		if call != "" && id != "" {
+			id = o.Hub.CallParticipant(id, call)
+		} else if id == "" {
+			session := r.Header.Get(aiwire.HostSessionHeader)
+			if session == "" {
+				session = call
+			}
+			id = o.Hub.SessionParticipant(session, aiProgram{r.Header.Get(aiwire.HostHeader), r.Header.Get(aiwire.HostSpaceHeader)})
 		}
 		r = r.WithContext(context.WithValue(r.Context(), participantKey{}, id))
 		notice := o.Hub.Called(id, callerSays(r.Header), time.Now())

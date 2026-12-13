@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { PLUGIN_SDK_DEPENDENCIES, PLUGIN_SDK_ENTRIES, PLUGIN_SDK_PEERS } from "../../scripts/npm-pack/manifest"
 import { buildPluginSdk, catalogAugmenters, sdkDifferences } from "../../scripts/plugin-sdk"
+import * as ENTRY from "../../web/src/plugin-entry/index"
+import * as UI_ENTRY from "../../web/src/plugin-entry/ui"
+import { UI_NAMES } from "../../web/src/plugin-modules"
+import { pluginKit } from "../../web/src/store/kit"
 
 const ROOT = join(import.meta.dir, "..", "..")
 
@@ -33,16 +37,7 @@ test("core/catalog への書き足しは、指定子の書き方によらず、�
   ])
 })
 
-test("パッケージが出す名前は、見本（test/added-plugins）が読む名前と同じ", () => {
-  const tsconfig = JSON.parse(readFileSync(join(ROOT, "test", "added-plugins", "tsconfig.json"), "utf8")) as {
-    compilerOptions: { paths: Record<string, string[]> }
-  }
-  const sample = Object.keys(tsconfig.compilerOptions.paths).filter(n => n === "matomezu" || n.startsWith("matomezu/"))
-  const sdk = Object.keys(PLUGIN_SDK_ENTRIES).map(n => (n === "." ? "matomezu" : `matomezu/${n.slice(2)}`))
-  expect(sample.sort()).toEqual(sdk.sort())
-})
-
-test("2 つのパッケージの違いは、型のファイル（増えた・消えた・中身・コメント）と、版を除いた package.json（依存の版を含む）で、実物の JS は見ない", () => {
+test("2 つのパッケージの違いは、型のファイル（増えた・消えた・中身・コメント）と、版と files を除いた package.json（依存の版を含む）で、実物の JS と手引きと見本は見ない", () => {
   const root = mkdtempSync(join(tmpdir(), "sdk-diff-"))
   const pack = (name: string, files: Record<string, string>, pkg: Record<string, unknown>) => {
     for (const [f, text] of Object.entries(files)) {
@@ -57,7 +52,11 @@ test("2 つのパッケージの違いは、型のファイル（増えた・消
     "types/core/b.d.ts": "/** b */\nexport type B = 2;",
     "js/a.js": "1",
   }
-  pack("same", { ...base, "js/a.js": "2" }, { ...pkg, version: "0.1.9" })
+  pack(
+    "same",
+    { ...base, "js/a.js": "2", "GUIDE.md": "other", "examples/ex1/index.ts": "" },
+    { ...pkg, version: "0.1.9", files: ["types", "js", "GUIDE.md", "examples"] },
+  )
   pack("base", base, pkg)
   pack("changed", { ...base, "types/core/b.d.ts": "/** bb */\nexport type B = 2;", "types/c.d.ts": "" }, pkg)
   pack("removed", { "types/a.d.ts": base["types/a.d.ts"] }, pkg)
@@ -80,7 +79,15 @@ beforeAll(async () => {
   const sdk = join(work, "sdk")
   await buildPluginSdk(sdk, "0.1.0")
   // パッケージの依存は、作り手の手元と同じく隣の node_modules から解く（このリポジトリが入れている物）
-  for (const name of [...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS, "happy-dom", "@types/bun", "bun-types"]) {
+  // 雛形の開発用の依存（画面のテストの @testing-library など）も同じ
+  const dev = Object.keys(
+    (
+      JSON.parse(readFileSync(join(ROOT, "internal", "plugin", "scaffold", "package.json.tmpl"), "utf8")) as {
+        devDependencies: Record<string, string>
+      }
+    ).devDependencies,
+  ).filter(n => n !== "matomezu")
+  for (const name of [...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS, ...dev, "happy-dom", "bun-types"]) {
     const to = join(work, "node_modules", name)
     mkdirSync(join(to, ".."), { recursive: true })
     try {
@@ -172,4 +179,68 @@ test("雛形の package.json の開発用の依存は、このリポジトリが
     ).version
     expect(`${name}@${range}`).toBe(`${name}@^${installed}`)
   }
+})
+
+test("SDK の見本は、どれも SDK だけで型が通り、bun test が通る（雛形と同じ tsconfig と bunfig）", () => {
+  // 作り手の node_modules の隣に写す（見本どうしの paths は隣のフォルダを指す）
+  const examples = join(work, "examples")
+  cpSync(join(work, "sdk", "examples"), examples, { recursive: true })
+  const names = readdirSync(examples)
+  expect(names.filter(n => /^ex\d+$/.test(n)).length).toBeGreaterThan(0)
+  const failed: string[] = []
+  for (const name of names) {
+    const dir = join(examples, name)
+    const r = tsc(dir)
+    if (r.code !== 0) failed.push(`${name} tsc:\n${r.out}`)
+    if (name.endsWith("-spec")) continue
+    const t = Bun.spawnSync([process.execPath, "test"], { cwd: dir })
+    if (t.exitCode !== 0) failed.push(`${name} bun test:\n${t.stdout.toString()}${t.stderr.toString()}`)
+  }
+  expect(failed.join("\n")).toBe("")
+}, 300_000)
+
+// プラグインの手引きのうち、数えられる所を、決まりを持つコードと突き合わせる
+const guide = readFileSync(join(ROOT, "internal", "plugin", "GUIDE.md"), "utf8")
+const guideSection = (title: string) => {
+  const start = guide.indexOf(`## ${title}\n`)
+  if (start < 0) throw new Error(`no section ${title} in GUIDE.md`)
+  const end = guide.indexOf("\n## ", start + 1)
+  return guide.slice(start, end < 0 ? undefined : end)
+}
+const ticked = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map(m => m[1] as string)
+
+test("手引きの見本の表は、SDK の見本を全部挙げ、無い見本を挙げない", () => {
+  const table = guideSection("Kinds of definitions, by example")
+  const named = new Set([...table.matchAll(/\bex\d+(-spec)?\b/g)].map(m => m[0]))
+  expect([...named].sort()).toEqual(readdirSync(join(work, "sdk", "examples")).sort())
+})
+
+test("手引きに書いた define の名前は、どれもプラグイン API に在る（pluginKit が返す物か、入口が出す名前）", () => {
+  const api = new Set([...Object.keys(pluginKit("@x/y", {})), ...Object.keys(ENTRY), ...Object.keys(UI_ENTRY)])
+  const named = [...new Set([...guide.matchAll(/`(define[A-Z]\w*)`/g)].map(m => m[1] as string))]
+  expect(named.filter(n => !api.has(n))).toEqual([])
+})
+
+test("手引きの matomezu.json のフィールドは、ホストが読むフィールドと同じ", () => {
+  const go = readFileSync(join(ROOT, "internal", "plugin", "plugin.go"), "utf8")
+  const struct = go.slice(go.indexOf("type Manifest struct"), go.indexOf("\n}", go.indexOf("type Manifest struct")))
+  const fields = [...struct.matchAll(/json:"([^",]+)/g)].map(m => m[1] as string)
+  const line =
+    guideSection("The project")
+      .split("\n")
+      .find(l => l.startsWith("- `matomezu.json`")) ?? ""
+  const named = ticked(line).filter(
+    n => n !== "matomezu.json" && !n.includes(" ") && !n.startsWith("^") && !n.startsWith("@"),
+  )
+  expect(named.sort()).toEqual(fields.sort())
+})
+
+test("手引きの読める import とバンドルしない名前は、SDK の入口とホストが渡す名前（と zod）と同じ", () => {
+  const imports = guideSection("Imports")
+  const lines = imports.split("\n")
+  const readable = ticked(lines.find(l => l.startsWith("- From matomezu")) ?? "").filter(n => n.startsWith("matomezu"))
+  const sdk = Object.keys(PLUGIN_SDK_ENTRIES).map(n => (n === "." ? "matomezu" : `matomezu/${n.slice(2)}`))
+  expect(readable.sort()).toEqual(sdk.sort())
+  const kept = ticked(lines.find(l => l.startsWith("- Other libraries")) ?? "")
+  expect(kept.sort()).toEqual([...UI_NAMES, "zod"].sort())
 })

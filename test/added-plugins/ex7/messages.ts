@@ -1,4 +1,4 @@
-// ex7 の文言
+// Texts of ex7
 import { defineMessages } from "matomezu"
 
 export const EX7_MESSAGES = defineMessages({

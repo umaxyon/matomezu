@@ -37,6 +37,8 @@ type Options struct {
 	// nil なら知らせは素通しする。nil でなければ、知らせは利用者の端末からフォーカスが外れているときだけ書く
 	// （AI のプログラムは、フォーカスによらず OSC 9 で知らせを書くように起動する）
 	Notice func(body string) Event
+	// Replaced は、matomezu run を動かす本体が、起動したあとに入れ替わったか（Hello で答える。中の MCP が、自分の本体と合わせて常駐に添える。nil なら答えない）
+	Replaced func() bool
 }
 
 // request は、matomezu run に送る 1 行。Event・Text・Hello のどれか
@@ -58,15 +60,18 @@ type request struct {
 
 // reply は、matomezu run の答え
 type reply struct {
-	Result  Result `json:"result,omitempty"`
-	Can     []Can  `json:"can,omitempty"`      // Hello への答え
-	Pending bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
+	Result   Result `json:"result,omitempty"`
+	Can      []Can  `json:"can,omitempty"`      // Hello への答え
+	Pending  bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
+	Replaced bool   `json:"replaced,omitempty"` // Hello への答え: matomezu run の本体が、起動したあとに入れ替わった
 }
 
 // HelloReply は、Hello の答え
 type HelloReply struct {
 	Can     []Can // できる事
 	Pending bool  // 会話のクリアかコンパクトの頼み（TypeAfterClear・TypeCompact）を受けて、まだ済んでいない（下書きが消えるのを待っている・会話のコンパクトが済むのを待っているなど）
+	// Replaced は、matomezu run の本体が、起動したあとに入れ替わった（matomezu run は長く動くので、古い本体のまま残る。この答えを知らない古い run は答えない）
+	Replaced bool
 }
 
 // Can は、matomezu run ができる事（Hello で訊く。matomezu run は長く動くので、中のフックや MCP より古い版のことがある）
@@ -107,7 +112,7 @@ func Notify(ctx context.Context, socket string, event Event, session, host strin
 // Hello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか
 func Hello(ctx context.Context, socket string) (HelloReply, error) {
 	got, err := roundTrip(ctx, socket, request{Hello: true})
-	return HelloReply{Can: got.Can, Pending: got.Pending}, err
+	return HelloReply{Can: got.Can, Pending: got.Pending, Replaced: got.Replaced}, err
 }
 
 // Command は、会話のクリアかコンパクトのコマンドの打ち方

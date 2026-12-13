@@ -1,5 +1,5 @@
-// ex8: 自分のプレゼンテーション（definePresentation）と、自分のテーマタイプ（単語帳）とそのテーマ（黒板）を持つ追加プラグイン。プレゼンテーションのビューと、印刷プレビューで印刷区画 1 つを描くビュー（printSheet）を結ぶ（ui.tsx）。
-// ビューの並べ方を、画面の場所に入れるプラグイン状態として宣言し（definePluginState）、画面の場所に入れて、読み直しても戻す
+// ex8: an added plugin with its own presentation (`definePresentation`), its own theme type (deck) and its theme (chalkboard). It connects the presentation view and the view that draws one print section in the print preview (`printSheet`) (ui.tsx).
+// The order of the view is declared as a plugin state kept in the screen location (`definePluginState`), so it is restored after a reload
 import { definePlugin } from "matomezu"
 import { CARDS, CHALK, DECK, DECK_ORDER, DECK_PICKED } from "./deck"
 import { kit } from "./kit"
@@ -25,7 +25,7 @@ declare module "matomezu/catalog" {
     "ex8:chalk": typeof CHALK
   }
   interface ThemeTypeTable {
-    "ex8:cards": true // 単語帳のテーマタイプ（自分で足す）
+    "ex8:cards": true // theme type of the deck (added by this plugin)
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

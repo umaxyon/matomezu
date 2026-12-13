@@ -1,4 +1,4 @@
-// ex5: 文字を持たず、中身のフィールドの名前が children でない形（タイル）と、自分の道具と道具の組と、自分の認可ステップ（札の数の上限）を持つ追加プラグイン
+// ex5: an added plugin with a shape that has no text and whose content field is not named `children` (tile), its own tool, tool set, and permission step (limit on the number of cards)
 import { definePlugin } from "matomezu"
 import { kit } from "./kit"
 import { SHELF, SHELF_TOOLS, SORT_TOOL, TILE_ADD, TILE_LIMIT_PERMISSION, TILES, TILES_TOKENS } from "./tiles"
@@ -19,7 +19,7 @@ export default EX5
 
 declare module "matomezu/catalog" {
   interface CapabilityTable {
-    "ex5:stackable": true // 札を積める（ex5 だけが読むケイパビリティの見本）
+    "ex5:stackable": true // cards can be stacked (an example of a capability only ex5 reads)
   }
   interface PageTypeTable {
     "ex5:shelf": typeof SHELF

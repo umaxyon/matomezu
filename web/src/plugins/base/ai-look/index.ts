@@ -1,6 +1,15 @@
-// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）と、重なった物（overlaps）と、データと違って描いた項目（drawnProps）。エンジンの matomezuAiPageLook が read_page に渡す。
+// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）と、語の途中で折り返した所（brokenWords）と、重なった物（overlaps）と、データと違って描いた項目（drawnProps）。エンジンの matomezuAiPageLook が read_page に渡す。
 // AI に見せるページの形（page-shown.ts。背景の形は名前だけ）は、read_page と、ページの写しを持つレコードの全文で使う
 
+export {
+  type AiBrokenWord,
+  aiBrokenWordsOfPage,
+  brokenWordsOf,
+  itemAiBrokenWords,
+  NO_AI_BROKEN_WORDS,
+  type ShownLines,
+  slideAiBrokenWords,
+} from "./broken-words"
 export {
   AI_COLORS_CHECK,
   type AiColors,

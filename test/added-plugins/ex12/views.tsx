@@ -1,4 +1,4 @@
-// ex12 のビュー: 縦に並べるスクリーンアレンジメント、ラベルを見せるスクリーン、切り替えのボタン
+// Views of ex12: a screen arrangement that stacks screens vertically, a screen that shows a label, and the switch buttons
 import {
   ScreenView,
   useActions,
@@ -15,8 +15,8 @@ import { kit } from "./kit"
 const ONE_SCREEN = "@matomezu/base:one-screen"
 const BOOK_SCREEN = "@matomezu/base:book-screen"
 
-// 開いているスクリーンを、開いた順に上から並べる。高さはスクリーンごとの値で、入りきらなければこの中でスクロールする。
-// スクリーンアレンジメントのウィジェットなので、並べるスクリーンを id で名指せる（useArrangedScreens）
+// Stacks the open screens from the top, in the order they were opened. The height is a per-screen value; content that does not fit scrolls inside.
+// This is a screen arrangement widget, so it can name the screens to stack by id (useArrangedScreens)
 export function Ex12Stack() {
   const { screens } = useArrangedScreens()
   return (
@@ -28,7 +28,7 @@ export function Ex12Stack() {
   )
 }
 
-// 並べたスクリーン 1 枚: 高さを当てた枠の中に、そのスクリーンを描く
+// One stacked screen: draws the screen inside a frame of the given height
 function Ex12Row({ screen, current, closable }: { screen: string; current: boolean; closable: boolean }) {
   const t = useMessages(kit)
   const height = usePluginState(kit, EX12_HEIGHT, screen)
@@ -46,7 +46,7 @@ function Ex12Row({ screen, current, closable }: { screen: string; current: boole
           </button>
         )}
       </div>
-      {/* どのスクリーンも、決まった高さの枠の中に描く（はみ出す中身は、枠の中でスクロールする。ステージを並べるスクリーンは、中身の高さまかせにできない） */}
+      {/* Every screen is drawn in a frame of fixed height (overflowing content scrolls inside the frame). A screen that holds a stage cannot take its height from its content */}
       <div
         data-ex12-screen
         style={{ position: "relative", height, display: "flex", flexDirection: "column", overflow: "auto" }}
@@ -57,7 +57,7 @@ function Ex12Row({ screen, current, closable }: { screen: string; current: boole
   )
 }
 
-// ラベルを見せるスクリーン（自分に渡された値と、カレントスクリーンかを読む）
+// A screen that shows a label (reads the value passed to it and whether it is the current screen)
 export function Ex12Panel() {
   const me = useScreen(EX12_PANEL)
   return (
@@ -67,7 +67,7 @@ export function Ex12Panel() {
   )
 }
 
-// ステージの上の行に置く切り替え: 縦に並べる・1 枚ずつ・パネルを足す・ブックスクリーンを足す
+// Switches placed in the row above the stage: stack vertically, one at a time, add a panel, add a book screen
 export function Ex12Switch() {
   const t = useMessages(kit)
   const { setScreenArrangement, openScreen } = useActions()

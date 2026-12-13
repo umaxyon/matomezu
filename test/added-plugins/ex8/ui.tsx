@@ -1,5 +1,5 @@
-// ex8 の見た目を結ぶ: カードのプレゼンテーションのビュー（開いたページのカードを並べ、自分でスクロールする。並べ替えるボタンと、押したカードを選ぶ。
-// 右クリックで、ページのメニューを名乗った自分のメニューを開く）と、印刷区画 1 つのビュー（ページのカードを紙に並べる）
+// Connects the look of ex8: the view of the card presentation (it lays out the cards of the opened page and scrolls by itself; it has a sort button and selects a card when pressed.
+// A right-click opens its own menu that declares itself as the page menu), and the view of one print section (it lays out the cards of the page on paper)
 import { NO_PAGE, NO_STATE } from "matomezu"
 import {
   definePluginUi,
@@ -15,10 +15,10 @@ import { CARDS, DECK_ORDER, DECK_PICKED } from "./deck"
 import { kit } from "./kit"
 import styles from "./views.module.css"
 
-// 単語帳の右クリックのメニュー: ページのメニューを名乗り、土台の共通の行（画面を分割・設定… など）を並べてもらう
+// Right-click menu of the deck: it declares itself as the page menu and has the base's common rows (split screen, settings..., and so on) laid out
 const DECK_CONTEXT = kit.name("deck-context")
 
-// ページのフィールド cards（ページの型にはタイプのフィールドが無いので、在るかを確かめて読む）
+// The page field `cards` (the page type has no field of the page type, so check that it exists before reading)
 const cardsOf = (page: object | typeof NO_PAGE): readonly string[] =>
   page !== NO_PAGE && "cards" in page && Array.isArray(page.cards) ? page.cards : []
 
@@ -34,7 +34,7 @@ function Cards({
   return (
     <ul className={styles.cards}>
       {cards.map((word, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: 同じ言葉のカードもあり、並びの位置で区別する
+        // biome-ignore lint/suspicious/noArrayIndexKey: cards can have the same word, so they are told apart by position in the row
         <li key={i} className={styles.card} data-ex8-card data-picked={picked === i} onPointerDown={() => onPick?.(i)}>
           {word}
         </li>
@@ -54,7 +54,7 @@ function CardsView() {
   const cards = order === "sorted" ? [...written].sort() : written
   const openMenu = useContextMenu(DECK_CONTEXT)
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
+    // biome-ignore lint/a11y/noStaticElementInteractions: the right-click menu is a pointer operation; key operations are handled by the menu and commands
     <div className={styles.deck} data-ex8-deck onContextMenu={e => openMenu(e, {})}>
       <button
         type="button"
@@ -72,7 +72,7 @@ function CardsView() {
   )
 }
 
-// 可変ページでないので、ページ 1 つが印刷区画 1 つ（column・row は 0）
+// Not a variable page, so one page is one print section (`column` and `row` are 0)
 function CardsSheet({ page }: PrintSheetProps) {
   return <Cards cards={cardsOf(page)} />
 }
@@ -86,6 +86,6 @@ export default EX8_UI
 
 declare module "matomezu/catalog" {
   interface ContextMenuTable {
-    "ex8:deck-context": Record<string, never> // 単語帳の上（何も受け取らない）
+    "ex8:deck-context": Record<string, never> // on the deck (receives nothing)
   }
 }

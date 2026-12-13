@@ -8,6 +8,7 @@ import type { ConnectorData, ShapeData } from "../../../core/def/item"
 import type { Point, Rect } from "../../../core/geom"
 import { byConnector, type ItemPage, walkShapes } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
+import type { ShownLines } from "../text/word-break"
 import type { PartRect } from "./items"
 import { endOwners, segmentPasses } from "./passes"
 import { allRectsOf, NO_SHAPE_DEF, type PortArea, portAreasOf, shapeDefOf } from "./placed"
@@ -41,11 +42,12 @@ interface Body {
   ancestors: readonly string[]
 }
 
-// 描いたつなぐもの 1 つ: 通り道と文字の在る所（紙の座標）と、外す形（両端の形とその先祖）と、両端の先祖（文字の在る所が重なっても数えない）
+// 描いたつなぐもの 1 つ: 通り道と文字の在る所（紙の座標）と描いた行と、外す形（両端の形とその先祖）と、両端の先祖（文字の在る所が重なっても数えない）
 export interface Path {
   id: string
   points: readonly Point[]
   parts: readonly PartRect[]
+  shownLines: readonly ShownLines[]
   ends: ReadonlySet<string>
   enclosing: ReadonlySet<string>
 }
@@ -172,7 +174,14 @@ function pathsOf(catalog: CoreCatalog, page: ItemPage, areas: ReadonlyMap<string
       if (!c) return []
       const own = [c.from, c.to]
       const owners = endOwners(own, areas)
-      return [{ ...d, ends: owners, enclosing: new Set([...owners].filter(id => !own.includes(id))) }]
+      return [
+        {
+          ...d,
+          shownLines: d.shownLines ?? [],
+          ends: owners,
+          enclosing: new Set([...owners].filter(id => !own.includes(id))),
+        },
+      ]
     })
   })
 }
@@ -183,10 +192,20 @@ export interface Drawn {
   paths: readonly Path[]
 }
 
+// 前に測ったページの描いた物（台帳ごと、ページのオブジェクトごと。ページのデータは書き換えないので、同じオブジェクトなら同じ答え）。
+// AI に見せる重なりと語の途中の折り返しが、同じページの線の道筋の計算を 1 回で済ませる
+const drawnKept = new WeakMap<CoreCatalog, WeakMap<ItemPage, Drawn>>()
+
 // ページ page に描いた物
 export function drawnOf(catalog: CoreCatalog, page: ItemPage): Drawn {
+  const kept = drawnKept.get(catalog) ?? new WeakMap<ItemPage, Drawn>()
+  drawnKept.set(catalog, kept)
+  const have = kept.get(page)
+  if (have) return have
   const areas = portAreasOf(catalog, page, allRectsOf(catalog, page))
-  return { bodies: bodiesOf(catalog, page, areas), paths: pathsOf(catalog, page, areas) }
+  const drawn = { bodies: bodiesOf(catalog, page, areas), paths: pathsOf(catalog, page, areas) }
+  kept.set(page, drawn)
+  return drawn
 }
 
 // ページ page の、かぶり（clashesIn）

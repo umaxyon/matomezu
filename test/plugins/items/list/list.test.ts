@@ -4,10 +4,11 @@ import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { plainOf } from "../../../../web/src/plugins/base/text/rich"
 import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
+import { brokenWordsIn } from "../../../../web/src/plugins/base/text/word-break"
 import { BOX_LOOK } from "../../../../web/src/plugins/items/box/size"
 import type { ListRow } from "../../../../web/src/plugins/items/list/list"
 import { canCarry, dropPlace, shownOrder } from "../../../../web/src/plugins/items/list/rows"
-import { LIST_SIZE, linesFor, listLayout, rowHeight } from "../../../../web/src/plugins/items/list/size"
+import { LIST_SIZE, linesFor, listLayout, listShownLines, rowHeight } from "../../../../web/src/plugins/items/list/size"
 import { type newStore, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
 
 const ready = () => sizedStore()
@@ -265,4 +266,14 @@ test("リストの文字は、キャプションと、行ごとのキャプシ�
     children: [row("r1", "sub1", ""), row("r2", "sub3", "**スライド**")],
   }
   expect(shapesText(TEXT_CATALOG, [list])).toBe("担当\nsub1\nsub3\nスライド")
+})
+
+test("行の本文の描いた行は、行の本文ごとに <行の id>/body の名前で答える（AI に見せる語の途中の折り返しが見る）", () => {
+  const rows = [
+    { ...row("短い", ""), id: "r1" },
+    { ...row("長い", "コンピューターネットワークのプロトコルスタック", 3), id: "r2" },
+  ]
+  const shown = listShownLines({ props: { checklist: false }, children: rows }, { w: 160, h: 400 })
+  expect(shown.map(s => s.part)).toEqual(["r2/body"])
+  expect(brokenWordsIn(shown[0]?.lines ?? []).length).toBeGreaterThan(0)
 })

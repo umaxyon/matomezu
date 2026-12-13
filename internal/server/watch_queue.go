@@ -14,7 +14,7 @@ import (
 func (h *Hub) signalWakes(participant string) {
 	n := h.participantNotes[participant]
 	for l := range h.wakeLines {
-		if l.reaches(n) {
+		if h.lendsTo(l, n) {
 			select {
 			case l.ready <- struct{}{}:
 			default:
@@ -43,7 +43,7 @@ func (h *Hub) enqueueWake(it wakeItem) {
 	n := h.participantNotes[it.participant]
 	var lines []int64
 	for l := range h.wakeLines {
-		if l.reaches(n) {
+		if h.lendsTo(l, n) {
 			lines = append(lines, l.id)
 		}
 	}
@@ -81,7 +81,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 	}
 	var pick *wakeItem
 	for id, q := range h.wakeQueue {
-		if !l.reaches(h.participantNotes[id]) {
+		if !h.lendsTo(l, h.participantNotes[id]) {
 			continue
 		}
 		kept := q[:0]

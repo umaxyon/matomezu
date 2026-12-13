@@ -1,4 +1,4 @@
-// ex11 の見た目: ディレクトリ構成図の中身のアイコンに足した値の絵を結ぶ
+// UI of ex11: binds pictures for the values added to the directory diagram's content icons
 import { definePluginUi } from "matomezu/ui"
 import { EX11, ICON_REVIEW } from "."
 
