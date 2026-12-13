@@ -96,6 +96,7 @@ const INSTALL_ORIGIN = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("npm"), registry: z.string(), name: z.string() }),
   z.object({ kind: z.literal("url"), url: z.string() }),
   z.object({ kind: z.literal("upload") }),
+  z.object({ kind: z.literal("bundled") }),
 ])
 
 // POST api/screen-plugins/stage-source・stage-zip の答え（読めたら名乗り・版の比べ・インストール元と、入れると無効に戻るので移る物・止まる物）
@@ -322,6 +323,18 @@ export const DataSchema = z.object({
     )
     .optional(),
   enabledPlugins: z.array(EnabledPluginSchema).optional(),
+  // 同梱プラグインと、入っている物と比べた様子（常駐の plugin_bundled.go。無ければ送らない）
+  bundledPlugins: z
+    .array(
+      z.object({
+        id: z.string(),
+        version: z.string(),
+        title: z.string(),
+        description: z.string().optional(),
+        state: z.enum(["absent", "newer", "held", "other"]),
+      }),
+    )
+    .optional(),
   // 見た目を確かめる追加プラグインごとの依存先（常駐の plugin.Closures）。古い常駐は送らない
   pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
   touched: z.record(z.string(), z.string()).optional(),

@@ -1,6 +1,6 @@
 // 版の更新のフック
 import { useMemo } from "react"
-import type { UpdateStatus } from "../../../store/host-state"
+import type { BundledPlugin, UpdateStatus } from "../../../store/host-state"
 import type { StaleBuild } from "../../../store/state"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 
@@ -52,3 +52,10 @@ export const useRunUpdate = (): (() => Promise<boolean>) => useInstance().runUpd
 
 // 最後に版を上げたときの出力をホストに聞く。聞けなければ投げる
 export const useUpdateLog = (): (() => Promise<string>) => useInstance().updateLog
+
+// 同梱プラグインから入れた物より同梱の版が新しい同梱プラグイン（無ければ空）
+const NO_BUNDLED: readonly BundledPlugin[] = []
+export const useBundledNewer = (): readonly BundledPlugin[] => {
+  const bundled = useMatomezuState(s => s.hostPlugins?.bundled)
+  return useMemo(() => bundled?.filter(b => b.state === "newer") ?? NO_BUNDLED, [bundled])
+}

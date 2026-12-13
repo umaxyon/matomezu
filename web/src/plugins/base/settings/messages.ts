@@ -213,6 +213,22 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Where it was installed from": { en: "Where it was installed from", ja: "インストール元" },
   "Installed from {origin}": { en: "Installed from {origin}", ja: "{origin} から入れました" },
   "a zip sent from the browser": { en: "a zip sent from the browser", ja: "ブラウザから送った zip" },
+  "the plugins distributed bundled with matomezu itself": {
+    en: "the plugins distributed bundled with matomezu itself",
+    ja: "matomezu本体に同梱で配布されているプラグイン",
+  },
+  "Bundled plugins": { en: "Bundled plugins", ja: "同梱プラグイン" },
+  "Plugins distributed bundled with matomezu itself": {
+    en: "Plugins distributed bundled with matomezu itself",
+    ja: "matomezu本体に同梱で配布されているプラグイン",
+  },
+  "What bundled plugins are": { en: "What bundled plugins are", ja: "同梱プラグインとは" },
+  "Install a bundled plugin…": { en: "Install…", ja: "インストール…" },
+  "A new version v{version} is bundled with matomezu": {
+    en: "A new version v{version} is bundled with matomezu",
+    ja: "新しい版 v{version} が matomezu に入っています",
+  },
+  "Update a bundled plugin…": { en: "Update…", ja: "更新…" },
   "⚠ Its dependency {plugin} is not added. Install it too": {
     en: "⚠ Its dependency {plugin} is not added. Install it too",
     ja: "⚠ 依存先の {plugin} が入っていません。それもインストールしてください",

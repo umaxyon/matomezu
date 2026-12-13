@@ -175,21 +175,34 @@ export interface HostPlugins {
   versions: Readonly<Record<string, string>>
   names: Readonly<Record<string, PluginNaming>>
   origins?: Readonly<Record<string, InstallOrigin>> // 追加プラグインごとのインストール元（記録のある物だけ）
+  bundled?: readonly BundledPlugin[] // 同梱プラグイン（無ければ無い）
   problems?: PluginProblems
+}
+
+// 同梱プラグインの、入っている物と比べた様子: absent 入っていない・newer 同梱プラグインから入れた物より同梱の版が新しい・
+// held 同梱プラグインから入れた、同じか新しい版が入っている・other 同じ id をほかのインストール元から入れてある
+type BundledState = "absent" | "newer" | "held" | "other"
+
+// 同梱プラグインの 1 つ: 名乗りと、入っている物と比べた様子
+export interface BundledPlugin extends PluginNaming {
+  id: string
+  version: string
+  state: BundledState
 }
 
 // アンインストールを頼んだ答え: uninstalled は外せた（窓はホストの知らせで読み直す）、refused は断られた理由の文
 export type Uninstalled = { state: "uninstalled" } | { state: "refused"; reason: string }
 
-// 画面からの入れる元: text は入力Formに打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip
-export type PluginSource = { text: string } | { zip: Blob }
+// 画面からの入れる元: text は入力Formに打った物（このマシンの場所・npm の名前・URL。常駐が見分ける）、zip は窓から送る zip、bundled は同梱プラグインの id
+export type PluginSource = { text: string } | { zip: Blob } | { bundled: string }
 
-// インストール元: path このマシンの場所・npm npm のレジストリ registry と名前 name・url URL・upload 窓から送った zip
+// インストール元: path このマシンの場所・npm npm のレジストリ registry と名前 name・url URL・upload 窓から送った zip・bundled 同梱プラグイン
 export type InstallOrigin =
   | { kind: "path"; path: string }
   | { kind: "npm"; registry: string; name: string }
   | { kind: "url"; url: string }
   | { kind: "upload" }
+  | { kind: "bundled" }
 
 // 入っている版からの変わり方（first は入っていない）
 export type VersionChange = "first" | "newer" | "same" | "older"
