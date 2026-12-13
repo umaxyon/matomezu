@@ -8,7 +8,18 @@ import { SHOWN_KINDS } from "../../../plugin-api"
 import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
-import { BOX_MIN, BOX_SIZE, boxShownLines, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
+import {
+  BOX_MIN,
+  BOX_SIZE,
+  boxPartRects,
+  boxShownLines,
+  boxTruncated,
+  headHeight,
+  placedHeight,
+  placedWidth,
+  VALIGNS,
+  vAlignOf,
+} from "./size"
 
 // 箱の塗りのテーマキー（色の見本の「なし」もこの色）
 export const BOX_FILL = {
@@ -115,6 +126,11 @@ const BOX_BASE = {
   truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
   // AI に見せる語の途中の折り返しが見る、ブロックごとの描いた行
   shownLinesOf: (box: BoxShape, size: Size) => boxShownLines(box.blocks ?? [], size),
+  // AI に見せる重なりが見る、ブロックごとの字の在る所（子があれば並びは上）
+  partRectsOf: (box: BoxShape & { shapes?: readonly unknown[] }, size: Size) => {
+    const blocks = box.blocks ?? []
+    return boxPartRects(blocks, size, vAlignOf(box.props.vAlign, blocks, (box.shapes ?? []).length > 0))
+  },
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
   labelOf: (box: BoxShape & { id: string }, id: string) => {
