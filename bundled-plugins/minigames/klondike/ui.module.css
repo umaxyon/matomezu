@@ -145,8 +145,8 @@ button.slot {
 /* ゲームを選ぶ札の絵: 札を置く緑の台 */
 .picture {
   position: relative;
-  width: 50px;
-  height: 76px;
+  width: 62px;
+  height: 86px;
   border-radius: 6px;
   background: #2e6b46;
   pointer-events: none;
