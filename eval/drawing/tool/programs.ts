@@ -4,7 +4,17 @@
 
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import type { Resident } from "./resident"
+
+// 試しの常駐（resident.ts が立てる。ここに置くのは、テストの読むこのファイルから常駐を作る scripts へ届かないように）
+export interface Resident {
+  url: string
+  token: string
+  home: string
+  guidesFile: string
+  binary: string
+  cookie: string
+  stop(): Promise<void>
+}
 
 export interface Launch {
   cmd: string[]

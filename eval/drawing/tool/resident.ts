@@ -4,18 +4,10 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
 import { webBuild } from "../../../scripts/web-build"
 
-export interface Resident {
-  url: string
-  token: string
-  home: string
-  guidesFile: string
-  binary: string
-  cookie: string
-  stop(): Promise<void>
-}
 
 // 実行ファイルを作る（rebuild で作り直す）
 export async function ensureBinary(cache: string, rebuild: boolean): Promise<string> {

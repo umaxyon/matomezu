@@ -2,7 +2,7 @@
 // 常駐は立てない（絵は回したときと shoot で results/images に撮ってある）
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { latestRows, type Plan, type Row, readRows } from "../run"
+import { latestRows, type Plan, type Row, readRows } from "../tool/records"
 import type { ReadPage } from "../tool/score"
 import { sketch } from "../tool/sketch"
 import type { Injection, Subject } from "../tool/strategy"

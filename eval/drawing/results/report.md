@@ -1,6 +1,6 @@
 # 描き方の指針の比べ
 
-書いた時刻: 2026-12-13T04:35:49.677Z。数は「平均 / 最悪」。overlaps〜reenters は少ないほど、typeOk〜paperUse は多いほど良い。
+書いた時刻: 2026-12-13T05:24:32.446Z。数は「平均 / 最悪」。overlaps〜reenters は少ないほど、typeOk〜paperUse は多いほど良い。
 お題 tune は指針を直すのに使った物、check は確かめるだけの物。差し込みは中身のハッシュ（指針の文を直すと別の行）。製品から届くが × の行は、頼みの文の前後など製品が差し込めない所を使う（効き目の上限を測る物）。全文を取ったは、actions で図面のタイプの全文（指針はここ）を取った回。
 
 | プログラム | モデル | effort | モード | ストラテジ | 差し込み | 製品から届く | お題 | 回数 | 全文を取った | overlaps | truncated | crossings | crossesBox | edgeRuns | endText | reenters | typeOk | words | linesOk | nestOk | paperUse | 呼んだ回数 | 秒 | USD |
