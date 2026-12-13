@@ -7,6 +7,9 @@ import { WEB_ENTRIES } from "../../scripts/web-build"
 import {
   ADDED,
   added,
+  BUNDLED,
+  bundled,
+  bundledFolders,
   crateOf,
   filesEnding,
   folders,
@@ -90,9 +93,10 @@ const parsesAsTs = (text: string) => {
 }
 test("プラグインの ui.tsx は JSX を持つ（JSX が無ければ ui.ts。追加プラグインの見本と scaffold の雛形も）", () => {
   const builtin = sources.filter(f => crateOf(f.rel) === "plugins" && f.rel.endsWith("/ui.tsx"))
-  const samples = added
-    .filter(f => basename(f.rel) === "ui.tsx")
-    .map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` }))
+  const samples = [
+    ...added.filter(f => basename(f.rel) === "ui.tsx").map(f => ({ ...f, rel: `test/added-plugins/${f.rel}` })),
+    ...bundled.filter(f => basename(f.rel) === "ui.tsx").map(f => ({ ...f, rel: `bundled-plugins/${f.rel}` })),
+  ]
   const scaffold = filesEnding(SCAFFOLD, "ui.tsx.tmpl").map(path => ({
     rel: relative(ROOT, path),
     text: readFileSync(path, "utf8"),
@@ -200,6 +204,40 @@ test("追加プラグインの見本はプラグイン API と連携ポイント
       .map(({ spec }) => `${f.rel} → ${spec}`)
   })
   expect(bad).toEqual([])
+})
+
+// 配る物に入れる追加プラグイン（bundled-plugins/<名前>）: 外の作り手と同じく、プラグイン API の名前だけを読み、ほかのフォルダを読まない。
+// 見た目でないファイルは matomezu/ui も React も、自分の見た目も CSS も読まない。テスト（test/ の下）は matomezu/testing なども読む
+test("配る物に入れる追加プラグインはプラグイン API だけを読み、自分のフォルダの外を読まない", () => {
+  expect(bundledFolders.length).toBeGreaterThan(0)
+  const bad = bundled.flatMap(f => {
+    const own = f.rel.split("/")[0]!
+    const isTest = f.rel.split("/").includes("test")
+    const view = isView(f.rel) && !isTest
+    return readsOf(f.text)
+      .filter(({ spec: s, typeOnly }) => {
+        if (s.startsWith(".")) {
+          const target = relative(BUNDLED, resolve(dirname(f.path), s))
+          if (target.split("/")[0] !== own) return true
+          const targetIsView = isView(target) || bundled.some(a => a.rel === `${target}.tsx`)
+          return !view && !isTest && (s.endsWith(".css") || targetIsView)
+        }
+        if (s === "matomezu") return false
+        if (s === "matomezu/catalog") return !typeOnly
+        if (isTest) return !["matomezu/testing", "matomezu/ui", "bun:test", "@testing-library/react"].includes(s)
+        return !(["matomezu/ui", "react"].includes(s) && view)
+      })
+      .map(({ spec }) => `${f.rel} → ${spec}`)
+  })
+  expect(bad).toEqual([])
+})
+
+test("配る物に入れる追加プラグインは matomezu.json を持ち、tsconfig を package.json の typecheck で確かめる", () => {
+  const typecheck = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: { typecheck: string } })
+    .scripts.typecheck
+  const projects = [...typecheck.matchAll(/-p (\S+)/g)].map(m => m[1]!.replace(/\/tsconfig\.json$/, ""))
+  expect(bundledFolders.filter(name => !existsSync(join(BUNDLED, name, "matomezu.json")))).toEqual([])
+  expect(bundledFolders.map(name => `bundled-plugins/${name}`).filter(p => !projects.includes(p))).toEqual([])
 })
 
 test("連携ポイントは型の宣言だけを持つ（最上位は declare module・import type・export type だけ）", () => {
