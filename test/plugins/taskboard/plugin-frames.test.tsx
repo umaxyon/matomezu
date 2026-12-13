@@ -32,7 +32,7 @@ function renderBoard(added: typeof EX | ReturnType<typeof withoutUi>) {
     plugins: BUILTIN_UI,
     added: [added as typeof EX],
   })
-  const project = store.actions.perform("@matomezu/taskboard:project-add", {})
+  const project = store.actions.perform("@matomezu/taskboard:project-add", { name: "P" })
   render(
     <MatomezuProvider instance={store} layout={placeAdded(DEFAULT_LAYOUT, store.plugins)}>
       <WindowRoot />

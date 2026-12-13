@@ -604,7 +604,7 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" })
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { name: "P", prefix: "T-" })
   const project = (made.result as { project: string }).project
   const head = page.locator("[aria-expanded]", { hasText: "プロジェクト" }).first()
   await head.click()

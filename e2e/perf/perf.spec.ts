@@ -281,7 +281,7 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
   }
   type Project = { id: string; lanes: { kind: string; id?: string; working?: true }[] }
   if ((await storedRecords<Project>(setup.request, "@matomezu/taskboard:project")).length === 0)
-    await perform({ action: "@matomezu/taskboard:project-add", args: {} })
+    await perform({ action: "@matomezu/taskboard:project-add", args: { name: "P" } })
   const project = (await storedRecords<Project>(setup.request, "@matomezu/taskboard:project"))[0]!
   // 作業中でないレーンに置く（担当のワークルームは空きのまま）
   const lane = project.lanes.find(l => l.kind === "lane" && l.working !== true)!.id!

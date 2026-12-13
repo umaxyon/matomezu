@@ -81,7 +81,7 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	_, hub := newServerOn(t, Options{}, libraryStore(t, true))
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
-	// 最初のプロジェクトのプロジェクト情報のブックは除いて見る
+	// プロジェクト情報のブックは除いて見る
 	yard := yardBooksHeld(hub)
 	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) {
 		t.Fatalf("order = %v, books %v", hub.order, slices.Sorted(maps.Keys(hub.books)))
@@ -149,7 +149,7 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 	}
 	settings := step("@matomezu/base:settings-set", `{"values":{"@matomezu/base:lang":"matomezu:ja"},"only":"unset"}`, nil)
 	names := inputs(settings)
-	// 最初のプロジェクトのプロジェクト情報のブックとそのページは除いて見る
+	// プロジェクト情報のブックとそのページは除いて見る
 	yard := yardEntriesHeld(hub)
 	if len(names.Pages) != 0 || len(names.Annotations) != 0 || !slices.Equal(withoutYardBooks(yard, ids(names.MetaPages)), []string{"p1", "s1", hub.folders["f1"].background}) || !slices.Equal(withoutYardBooks(yard, ids(names.MetaFolders)), []string{"b1", "b2", "f1"}) {
 		t.Fatalf("a settings bulk = pages %v, meta pages %v, meta folders %v, annotations %v", ids(names.Pages), ids(names.MetaPages), ids(names.MetaFolders), names.Annotations)

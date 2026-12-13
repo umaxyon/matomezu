@@ -1,5 +1,4 @@
-// プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ。
-// プロジェクトを作るのは、最初の 1 度は常駐が初めて起動したときに行う（project-add の引数は省いてよい）
+// プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ
 import { z as zod } from "zod"
 import { NO_RECORD, REMOVED } from "../../../plugin-api"
 import { type Records, readRecord } from "../by"
@@ -25,7 +24,7 @@ import {
   TAG_NAME_MAX,
   TAGS,
 } from "./project"
-import { projectNameOf, sayIn, templateOf } from "./template"
+import { sayIn, templateOf } from "./template"
 
 // アクションが読んだプロジェクト（reads が id で答えた物か、宛先のチケットが指す先）
 export const projectOf = (ctx: Records, id: string) => readRecord(ctx, PROJECT, id)
@@ -52,21 +51,20 @@ function prefixesTaken(ctx: Records, prefix: string, story: string, except?: str
   return undefined
 }
 
-const PREFIX_DEFAULT = "T-"
+export const PREFIX_DEFAULT = "T-"
 
 export const PROJECT_ADD = kit.defineAction({
   id: "project-add",
   title: "add project",
   aiDescription:
-    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name (up to 30 characters) and prefix (the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC; not the same as another project's ticket prefix or story prefix, whatever the case) are optional when it is the first project. storyPrefix (one letter, the head of the story numbers such as S01; S when left out) is not the same as a project's ticket prefix, whatever the case. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id).",
+    "Add a project (a task board) with the lanes and the ticket tags of the template: to do, in progress and done, the tags task and bug, each with a prompt. name is up to 30 characters. prefix is the head of the ticket numbers: 1 to 3 letters and at most one hyphen at the end, such as T- or ABC (T- when left out); not the same as another project's ticket prefix or story prefix, whatever the case. storyPrefix (one letter, the head of the story numbers such as S01; S when left out) is not the same as a project's ticket prefix, whatever the case. Returns the project's id, its prefix, and its lanes and tags as {id, name} (point at a lane or tag by its id or name; a lane named like the reserved unsorted is pointed at by its id).",
   target: PROJECT.id,
   reads: args => [
     ...readsPrefix(args.prefix ?? PREFIX_DEFAULT),
     ...readsPrefix(args.storyPrefix ?? STORY_PREFIX_DEFAULT),
   ],
-  runsOnceAtStart: true,
   args: zod.strictObject({
-    name: zod.string().trim().min(1).max(PROJECT_NAME_MAX).optional(),
+    name: zod.string().trim().min(1).max(PROJECT_NAME_MAX),
     prefix: PREFIX.optional(),
     storyPrefix: STORY_PREFIX.optional(),
   }),
@@ -79,7 +77,7 @@ export const PROJECT_ADD = kit.defineAction({
     const say = sayIn(ctx.catalog.messages, ctx.lang)
     const project: Project = {
       id: ctx.newId(),
-      name: args.name ?? projectNameOf(say),
+      name: args.name,
       prefix,
       closed: false,
       ...templateOf(say, ctx.newId),

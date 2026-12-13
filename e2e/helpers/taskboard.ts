@@ -4,9 +4,9 @@ import { aiPerform } from "./ai"
 import { afterFrames } from "./frames"
 import { stillBox } from "./motion"
 
-// 参加が確定した AI として、プロジェクトを 1 つ足す（足せたことを確かめる）。足した物の答えの result を返す
+// 参加が確定した AI として、プロジェクトを 1 つ足す（足せたことを確かめる。名前を省けば P）。足した物の答えの result を返す
 export async function addProject(page: Page, args: object = {}) {
-  const added = await aiPerform(page, { action: "@matomezu/taskboard:project-add", args })
+  const added = await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: { name: "P", ...args } })
   expect(added.ok, JSON.stringify(added)).toBe(true)
   return added.result
 }

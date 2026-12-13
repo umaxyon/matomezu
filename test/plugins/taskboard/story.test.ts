@@ -56,7 +56,7 @@ function ready() {
   const projects = () => all<Project>(PROJECT.id)
   const stories = () => all<Story>(STORY.id)
   const tickets = () => all<Ticket>(TICKET.id)
-  user("project-add", {})
+  user("project-add", { name: "P" })
   const project = projects()[0] as Project
   return { ai, user, project, projects, stories, tickets }
 }
@@ -84,10 +84,10 @@ test("ストーリーを消すと、同じ書き込みでそれを指すチケ�
 
 test("ストーリープレフィクスは、どのプロジェクトのチケットプレフィクスとも重ならない（大文字小文字を分けない）", () => {
   const { user, project, projects } = ready()
-  expect(user("project-add", { prefix: "s" }).ok).toBe(false) // ほかのプロジェクトのストーリープレフィクス S と重なる
-  expect(user("project-add", { prefix: "Q", storyPrefix: "q" }).ok).toBe(false) // 自分のチケットプレフィクスと重なる
-  expect(user("project-add", { prefix: "Q", storyPrefix: "S" }).ok).toBe(true) // ストーリープレフィクスどうしは重なってよい
-  expect(user("project-add", { prefix: "R-", storyPrefix: "q" }).ok).toBe(false) // ほかのプロジェクトのチケットプレフィクスと重なる
+  expect(user("project-add", { name: "P", prefix: "s" }).ok).toBe(false) // ほかのプロジェクトのストーリープレフィクス S と重なる
+  expect(user("project-add", { name: "P", prefix: "Q", storyPrefix: "q" }).ok).toBe(false) // 自分のチケットプレフィクスと重なる
+  expect(user("project-add", { name: "P", prefix: "Q", storyPrefix: "S" }).ok).toBe(true) // ストーリープレフィクスどうしは重なってよい
+  expect(user("project-add", { name: "P", prefix: "R-", storyPrefix: "q" }).ok).toBe(false) // ほかのプロジェクトのチケットプレフィクスと重なる
   expect(user("project-update", { prefix: "S" }, { record: project.id }).ok).toBe(false)
   expect(user("project-update", { prefix: "S", storyPrefix: "X" }, { record: project.id }).ok).toBe(false) // Q のプロジェクトのストーリープレフィクス S と重なる
   expect(user("project-update", { storyPrefix: "X" }, { record: project.id }).ok).toBe(true)
@@ -150,7 +150,7 @@ test("チケットはストーリーを id・番号・名前で指せる。閉�
 
 test("ほかのプロジェクトのストーリーには入れられない", () => {
   const { user, project, projects, stories } = ready()
-  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  user("project-add", { name: "P", prefix: "B-", storyPrefix: "R" })
   const other = projects().find(p => p.prefix === "B-") as Project
   user("story-add", { project: other.id, name: "x" })
   const s = stories()[0] as Story
@@ -182,7 +182,7 @@ test("位置を渡さずに足すと、プロジェクトの空いた目に左�
   expect(user("story-update", { pos: { x: 1, y: 0 } }, { record: a.id }).ok).toBe(true) // 自分の目のまま
   expect(user("story-update", { pos: { x: 11, y: 8 } }, { record: a.id }).ok).toBe(true)
   // ほかのプロジェクトの目とは重なってよい
-  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  user("project-add", { name: "P", prefix: "B-", storyPrefix: "R" })
   const other = projects().find(p => p.prefix === "B-") as Project
   expect(user("story-add", { project: other.id, name: "x", pos: { x: 0, y: 0 } }).ok).toBe(true)
 })
@@ -191,7 +191,7 @@ test("矢印は同じプロジェクトのほかのストーリーへ 1 本だ�
   const { ai, user, project, projects, stories } = ready()
   for (const name of ["a", "b", "c"]) user("story-add", { project: project.id, name })
   const [a, b, c] = stories() as [Story, Story, Story]
-  user("project-add", { prefix: "B-", storyPrefix: "R" })
+  user("project-add", { name: "P", prefix: "B-", storyPrefix: "R" })
   const other = projects().find(p => p.prefix === "B-") as Project
   user("story-add", { project: other.id, name: "x" })
   const x = stories().find(s => s.name === "x") as Story

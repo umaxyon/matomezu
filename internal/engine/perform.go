@@ -371,13 +371,6 @@ func rowKeys(rows []json.RawMessage) []string {
 	return keys
 }
 
-// RunOnceActions は、常駐が初めて起動したときに 1 度だけ行うアクション（runsOnceAtStart）の id の並び
-func (e *Engine) RunOnceActions() (ids []string, err error) {
-	defer e.lock(&err)()
-	err = json.Unmarshal([]byte(e.once()), &ids)
-	return ids, err
-}
-
 // ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
 // 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
 func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {

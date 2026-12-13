@@ -18,7 +18,13 @@ const open = (ticket: string) =>
 
 // プロジェクトを作ってチケットを足す（チケット履歴に起票の行が付く）
 async function setup(page: Page) {
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "T-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const added = await userPerform(
     page,
@@ -226,7 +232,7 @@ test("ボードのカードを押すとチケットスクリーンが開き、�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -288,7 +294,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     await userPerform<{ project: string; lanes: { id: string }[] }>(
       page,
       "@matomezu/taskboard:project-add",
-      { prefix: "T-" },
+      { name: "P", prefix: "T-" },
       undefined,
       AT_NOW,
     )
@@ -334,7 +340,13 @@ test("本文の、今あるチケットの番号がリンクになり、押す�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "L-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "L-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const first = (
     await userPerform(
@@ -377,7 +389,13 @@ test("番号のリンクで別のチケットへ移ると履歴に積まれ、�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "B-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "B-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const target = (
     await userPerform(
@@ -424,7 +442,13 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "W-" }, undefined, AT_NOW)
+  const made = await userPerform(
+    page,
+    "@matomezu/taskboard:project-add",
+    { name: "P", prefix: "W-" },
+    undefined,
+    AT_NOW,
+  )
   const project = made.result?.project ?? ""
   const ticket = (
     await userPerform(

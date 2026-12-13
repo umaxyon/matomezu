@@ -242,6 +242,7 @@ describe("UI マッピング", () => {
     const without = { ...ui, dialogSlots: new Map() }
     expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
       "E211 layout default: slot @matomezu/taskboard:project-settings-general is not opened by any placed widget",
+      "E211 layout default: slot @matomezu/base:participant-welcome-extras is not opened by any placed widget",
     ])
   })
 
