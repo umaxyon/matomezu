@@ -1,0 +1,18 @@
+/* ウェルカムステッパーの段「用語集」（taskboard のウェルカムステッパーの段とそろえる） */
+.title {
+  margin: 4px 0 0;
+  font-weight: bold;
+}
+.text {
+  margin: 0;
+}
+.note {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 0.9em;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

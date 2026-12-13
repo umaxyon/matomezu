@@ -165,7 +165,7 @@ async function accept(page: Page, link: string, sessionName: string) {
   return page.getByRole("dialog", { name: "ようこそ" })
 }
 
-test("プロジェクトが 1 つも無い間は、ようこそのダイアログに最初のプロジェクトを作る所を出して［作る］を主ボタンにし、作るとタスクボードに出て、次の受け入れでは出さない", async ({
+test("プロジェクトが 1 つも無い間は、ようこそのダイアログにウェルカムステッパーを出して段の決めるボタンを主ボタンにし、作るとタスクボードに出て、用語集を使う・管理者を知らせる段を経て、完了で［閉じる］が主ボタンになり、次の受け入れでは出さない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -181,6 +181,16 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
+  // 用語集の段: ［使う］で用語集を On にして、管理者の段へ
+  const use = welcome.getByRole("button", { name: "使う", exact: true })
+  await expect(use).toHaveClass(/submit/)
+  await use.click()
+  await expect(welcome).toContainText("プロジェクト用語集を使います。")
+  // 管理者の段: 参加で管理者になった事を知らせ、［次へ］で完了の段へ
+  await expect(welcome).toContainText("sub4_work が管理者になりました。")
+  await welcome.getByRole("button", { name: "次へ" }).click()
+  await expect(welcome).toContainText("準備ができました！")
+  await expect(welcome.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
   await expect
     .poll(async () =>
       (
