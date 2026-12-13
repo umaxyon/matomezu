@@ -285,7 +285,7 @@ test("版を上げる頼みは JSON の本文で送り、始めたかを返す�
   await expect(refused.host.runUpdate()).rejects.toThrow("E429")
 })
 
-test("常駐が組んだこのホストの有効のプラグインと追加プラグインの版を、つないだ store に入れる（常駐が組まなければ入れない）", async () => {
+test("常駐が組んだこのホストの有効のプラグインと追加プラグインの版・インストール元を、つないだ store に入れる（常駐が組まなければ入れない）", async () => {
   const enabled = [
     { id: "@matomezu/base", version: "1.4.0" },
     { id: "ex1", version: "0.2.0" },
@@ -295,7 +295,13 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     settings: null,
     plugins: [
       { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/ex1/ui.js" },
-      { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true },
+      {
+        id: "ex2",
+        version: "1.0.0-beta.1",
+        title: "Example 2",
+        disabled: true,
+        origin: { kind: "npm", registry: "https://registry.npmjs.org/", name: "ex2" },
+      },
     ],
     enabledPlugins: enabled,
   }
@@ -304,6 +310,7 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     enabled,
     versions: { ex1: "0.2.0", ex2: "1.0.0-beta.1" },
     names: { ex1: { title: "Example 1", description: "Says hello" }, ex2: { title: "Example 2" } },
+    origins: { ex2: { kind: "npm", registry: "https://registry.npmjs.org/", name: "ex2" } },
   })
   const none = await connected()
   expect(none.store.state.getState().hostPlugins).toBeNull()

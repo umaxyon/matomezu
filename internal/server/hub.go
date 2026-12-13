@@ -50,6 +50,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/npmreg"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -200,6 +201,7 @@ type Hub struct {
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
+	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
