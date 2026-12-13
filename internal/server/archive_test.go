@@ -31,7 +31,7 @@ func TestExportArchiveHasTheProjectAndWhatGoesWithIt(t *testing.T) {
 		return done.Result
 	}
 	var project struct{ Project string }
-	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"name":"P","prefix":"R","storyPrefix":"Q"}}`), &project)
 	var ticket struct{ Ticket string }
 	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project.Project+`","name":"t","lane":"unsorted"}}`), &ticket)
 	result(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"` + ticket.Ticket + `"}}`)
@@ -141,7 +141,7 @@ func TestImportArchiveReplacesAndAddsTheProject(t *testing.T) {
 	}
 	const ticketKind = "@matomezu/taskboard:ticket"
 	var project struct{ Project string }
-	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"prefix":"R","storyPrefix":"Q"}}`), &project)
+	_ = json.Unmarshal(result(`{"action":"@matomezu/taskboard:project-add","args":{"name":"P","prefix":"R","storyPrefix":"Q"}}`), &project)
 	addTicket := func() string {
 		t.Helper()
 		var ticket struct{ Ticket string }

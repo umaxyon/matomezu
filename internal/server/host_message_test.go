@@ -17,9 +17,7 @@ func TestHostMessageWakesTheAssignedAI(t *testing.T) {
 	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	noticeOf(t, s.URL, a)
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["すずめ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
@@ -47,9 +45,7 @@ func TestARefusedBulkSendsNoHostMessage(t *testing.T) {
 	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	_, got := postPerform(t, s.URL,
 		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["すずめ"]}}`,
 		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"no-such-project","name":"y","lane":"Doing"}}`)
@@ -68,9 +64,7 @@ func TestHostMessageToAnEmptyWorkroomIsNotSent(t *testing.T) {
 	s, hub := joinWorld(t, joinStore(t))
 	newRoom(t, s.URL, "からす")
 	var project string
-	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
-		project = id
-	}
+	project = projectOf(t, s.URL)
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["からす"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}

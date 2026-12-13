@@ -79,7 +79,7 @@ export function world() {
   const a = room("a")
   const b = room("b")
   expect(act(USER, "@matomezu/base:admin-set", { workroom: a }).ok).toBe(true)
-  const project = act(USER, "@matomezu/taskboard:project-add", {}).result?.project as string
+  const project = act(USER, "@matomezu/taskboard:project-add", { name: "P" }).result?.project as string
   // プロジェクト情報のブックの、用語集のページの行（隠しページも。expect が書き換えないよう写す）
   const glossaries = () => {
     const yard = w.folders[backyardIdOf(PROJECT_INFO)] as { lineup: readonly { id: string }[] }

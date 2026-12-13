@@ -1,7 +1,8 @@
 // ようこそのダイアログ: 受け入れた参加者を知らせる（受け入れたら、受け入れのダイアログに替えて出す）。
-// 鳥（ワークルームの。管理者は王冠を重ねる）、「〇〇が参加しました」、モデルを出す
+// 鳥（ワークルームの。管理者は王冠を重ねる）、「〇〇が参加しました」、モデルを出し、その下にほかのプラグインがスロット participant-welcome-extras に置いた物
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
+import { Slot } from "../../../ui/Slot"
 import { asBird } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
@@ -9,6 +10,7 @@ import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { AdminCrown } from "./AdminCrown"
 import { BirdFaceView } from "./BirdFaceView"
+import { PARTICIPANT_WELCOME_EXTRAS } from "./dialogs"
 import { useAdminRoom, useParticipantLive, useParticipants, useWorkrooms } from "./hooks"
 import { shownModel } from "./live"
 import styles from "./Participant.module.css"
@@ -38,6 +40,7 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
             <dt>{t("Model")}</dt>
             <dd>{shownModel(who, live[who.id])}</dd>
           </dl>
+          <Slot name={PARTICIPANT_WELCOME_EXTRAS} props={{ participant: who.id }} />
         </div>
       ) : (
         <p>{t("The participant is not here any more")}</p>

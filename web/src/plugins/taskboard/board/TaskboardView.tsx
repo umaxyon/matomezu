@@ -2,7 +2,8 @@
 // 中身は、はじめはプロジェクトボード。題の帯の中ほどの切り替えのバッジで、ストーリーの地図とプロジェクトボード（全部のチケット）を替え、
 // ストーリーの地図からはストーリーのボード（そのストーリーのチケットだけ）にも入る。替えるときは中身を上下に滑らせる（BoardSlide）。
 // どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
-// タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）
+// タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）。
+// 出すプロジェクトが無いときは、その文と、プロジェクトを作るボタン
 
 import { useEffect, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
@@ -12,6 +13,7 @@ import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
+import { ProjectCreateButton } from "../project-create/ui"
 import { useOpenProjectSettings } from "../project-settings/useOpenProjectSettings"
 import { STORY } from "../story"
 import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
@@ -61,7 +63,13 @@ export function TaskboardView() {
       updateMaximized(now => withoutGoneLane(now, maximized.board, maxBoardLanes))
   }, [maximizedBoard(maximized), maxBoardLanes?.join("|")])
 
-  if (ordered.length === 0) return <p className={styles.empty}>{t("No projects")}</p>
+  if (ordered.length === 0)
+    return (
+      <div className={styles.empty}>
+        <p className={styles.emptyNote}>{t("No projects")}</p>
+        <ProjectCreateButton look="empty" />
+      </div>
+    )
   return (
     <div ref={setRoot} className={styles.root}>
       {rendered.map(project => {

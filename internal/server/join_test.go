@@ -358,6 +358,25 @@ func recordsOf(t *testing.T, url, subject string) map[string]map[string]any {
 	return data.Records[subject]
 }
 
+// テストで使うプロジェクトの id: あればその 1 つ、無ければ利用者として project-add で作る（初めて起動しても、プロジェクトは作らない）
+func projectOf(t *testing.T, url string) string {
+	t.Helper()
+	for id := range recordsOf(t, url, "@matomezu/taskboard:project") {
+		return id
+	}
+	code, got := postPerform(t, url, `{"action":"@matomezu/taskboard:project-add","args":{"name":"P"}}`)
+	var done struct {
+		OK     bool `json:"ok"`
+		Result struct {
+			Project string `json:"project"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(got), &done); code != 200 || err != nil || !done.OK {
+		t.Fatalf("project-add = %d %s", code, got)
+	}
+	return done.Result.Project
+}
+
 const (
 	participantKind = "@matomezu/base:participant"
 	workroomKind    = "@matomezu/base:workroom"

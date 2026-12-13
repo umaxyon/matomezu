@@ -81,7 +81,7 @@ function world() {
   const line = (id: string) => w.records[NOTE_LINE.id]?.[id] as NoteLine | undefined
   const a = room("a")
   const b = room("b")
-  act(USER, "@matomezu/taskboard:project-add", {})
+  act(USER, "@matomezu/taskboard:project-add", { name: "P" })
   return { act, books, line, a, b, world: () => w }
 }
 

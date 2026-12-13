@@ -358,10 +358,9 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 		return nil, err
 	}
 	h.loadSystemFolders()
-	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）。初めての起動のアクションは、整えた書庫で行う
+	// 書庫を整える（読めない物を移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）
 	_, _, pages := h.settleLibrary(true)
 	h.startMigrated = h.takeRecordsMigrated(pages)
-	h.runOnceActions()
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		return nil, err
 	}

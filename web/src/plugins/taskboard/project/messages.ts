@@ -1,4 +1,4 @@
-// プロジェクトの文言。初期テンプレ（最初のプロジェクトの名前・レーン・チケットタグとそれぞれのプロンプト）は、プロジェクトを作るときの言語で写す
+// プロジェクトの文言。初期テンプレ（レーン・チケットタグとそれぞれのプロンプト）は、プロジェクトを作るときの言語で写す
 import { defineMessages } from "../../../plugin-api"
 
 export const PROJECT_MESSAGES = defineMessages({
@@ -12,7 +12,6 @@ export const PROJECT_MESSAGES = defineMessages({
   "Request lane": { en: "Lane", ja: "レーン" },
   "Request story": { en: "Story", ja: "ストーリー" },
   "Request tags": { en: "Tags", ja: "タグ" },
-  "template project name": { en: "Default", ja: "標準" },
   "template lane todo": { en: "To do", ja: "未着手" },
   "template lane todo prompt": {
     en: "When told to add a task, add the ticket here and set a fitting tag",

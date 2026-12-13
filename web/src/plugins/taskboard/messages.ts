@@ -6,6 +6,7 @@ import { COMPLETION_MESSAGES } from "./completion/messages"
 import { CURRENT_TICKET_MESSAGES } from "./current-ticket/messages"
 import { CURRENT_WORK_MESSAGES } from "./current-work/messages"
 import { PROJECT_MESSAGES } from "./project/messages"
+import { PROJECT_CREATE_MESSAGES } from "./project-create/messages"
 import { PROJECT_IMPORT_MESSAGES } from "./project-import/messages"
 import { PROJECT_LIST_MESSAGES } from "./project-list/messages"
 import { PROJECT_SETTINGS_MESSAGES } from "./project-settings/messages"
@@ -28,6 +29,7 @@ export const TASKBOARD_MESSAGES = joinMessages(
   BOARD_MESSAGES,
   PROJECT_LIST_MESSAGES,
   PROJECT_IMPORT_MESSAGES,
+  PROJECT_CREATE_MESSAGES,
   PROJECT_SETTINGS_MESSAGES,
   RELEASE_NOTE_MESSAGES,
   TICKET_SCREEN_MESSAGES,

@@ -26,7 +26,7 @@ test("用語集が Off の間は押せず、On にすると用語の道具で本
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  const project = (await userPerform(page, "@matomezu/taskboard:project-add", {})).result?.project ?? ""
+  const project = (await userPerform(page, "@matomezu/taskboard:project-add", { name: "P" })).result?.project ?? ""
   const body = "郵便箱に届いた手紙を読む。\n\nもう一度 郵便箱 を開く。\n\n**郵便**箱 は太字で分かれる。"
   const added = await userPerform(page, "@matomezu/taskboard:ticket-add", {
     project,
