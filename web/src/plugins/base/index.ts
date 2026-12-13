@@ -209,6 +209,7 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import { USAGE_TOUR, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
@@ -1070,7 +1071,7 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
+    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, USAGE_TOUR],
     // 受信トレイの区分は、この並びでタブに出る
     enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
     papers: PAPERS,
@@ -1234,6 +1235,7 @@ export const BASE = defineBuiltin(
       MAILBOX_PICK_MOVE,
       TOUR_MOVE,
       TOUR_END_ASK,
+      USAGE_TOURS_OPEN,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1281,6 +1283,7 @@ export const BASE = defineBuiltin(
       LIBRARY_RENAME_DIALOG,
       LIBRARY_REMOVE_DIALOG,
       SETTINGS_DIALOG,
+      USAGE_TOURS_DIALOG,
       JOIN_REQUEST_DIALOG,
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
@@ -1400,6 +1403,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
+    "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }
   interface EnumValueTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
@@ -1615,6 +1619,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-pick-move": typeof MAILBOX_PICK_MOVE
     "@matomezu/base:tour-move": typeof TOUR_MOVE
     "@matomezu/base:tour-end-ask": typeof TOUR_END_ASK
+    "@matomezu/base:usage-tours-open": typeof USAGE_TOURS_OPEN
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
@@ -1790,5 +1795,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
     "@matomezu/base:type-settings-dialog": typeof TYPE_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
+    "@matomezu/base:usage-tours": typeof USAGE_TOURS_DIALOG
   }
 }
