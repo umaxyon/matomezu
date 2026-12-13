@@ -1,6 +1,6 @@
-// 描いた物どうしのかぶり（base/place/clashes.ts の clashesOf）のうち、線の通り方の物: 線が形の縁を走る・線が両端の形の文字の在る所を通る・線どうしが交わる
+// 描いた物どうしのかぶり（base/place/clashes.ts の clashesOf）のうち、線の通り方の物: 線が形の縁を走る・線が両端の形の文字の在る所を通る・線どうしが同じ所を走る・交わる
 import { expect, test } from "bun:test"
-import { clashesOf } from "../../../web/src/plugins/base/place/clashes"
+import { clashesIn, clashesOf } from "../../../web/src/plugins/base/place/clashes"
 import { NEST_BOX } from "../../boxes"
 import { DRAWING, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
@@ -48,6 +48,23 @@ test("線が、端の形を中に持つ箱の見出しの上を通れば、そ�
   expect(
     kindsOf([nest([shape("a", 110, 80)]), shape("o", 500, 280), line("l", "o", "a", { route: "straight" })]),
   ).toEqual([])
+})
+
+test("並ぶ 2 本の線は、隔たりが 2 までなら同じ所を走ると数え、3 なら数えない", () => {
+  const path = (id: string, y: number) => ({
+    id,
+    points: [
+      { x: 0, y },
+      { x: 100, y },
+    ],
+    parts: [],
+    shownLines: [],
+    ends: new Set<string>(),
+    enclosing: new Set<string>(),
+  })
+  const kinds = (gap: number) => clashesIn({ bodies: [], paths: [path("l", 0), path("k", gap)] }).map(c => c.kind)
+  expect(kinds(2)).toEqual(["same-run"])
+  expect(kinds(3)).toEqual([])
 })
 
 test("2 本の線が途中で交われば 1 組を 1 件にし、端で触れるだけなら数えない", () => {
