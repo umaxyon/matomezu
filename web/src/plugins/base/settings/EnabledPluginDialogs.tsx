@@ -110,7 +110,7 @@ const NEWER_PAGES_MOVE =
 // 入っている物と入れ替えるときの行（版の比べ・有効のまま入れ替わるか・別の所から来た物か）
 const replaceLines = (i: Installing, installed: string, t: Say): string[] => {
   const older = i.change === "older" ? [t("⚠ It is older than the installed {version}", { version: installed })] : []
-  // 有効のまま古い版にすると、新しい版で書いたページが読めない物になる（数は入れる前に組まないと分からないので、入れたあとの知らせで出す）
+  // 有効のまま古い版にすると、新しい版で書いたページが読めない物になる（数えるには確かめの前にコードを組むことになるので、数えない）
   if (i.keepsOn)
     return [
       ...older,
