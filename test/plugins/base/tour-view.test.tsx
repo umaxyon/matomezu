@@ -67,3 +67,24 @@ test("ツアーの途中で利用者が中の画面を替えていれば、終�
   fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "終わる" }))
   expect(area(store)).toBe(MAILBOX_AREA)
 })
+
+test("書庫のスクリーンが別に開いていても、書庫の画面を見せるスポットはコントロールセンターの中に書庫を出す（ランドマークはコントロールセンターの物を指す）", () => {
+  const store = renderScreen()
+  const book = currentScreen(store.state.getState().window).id
+  act(() => {
+    expect(store.actions.openScreen(LIBRARY_SCREEN.id, {})).toBe(true)
+    store.actions.makeScreenCurrent(book)
+  })
+  startOn(store, [{ text: "書庫です", view: LIBRARY_SCREEN.id }])
+  expect(current(store)).toBe(CONTROL_CENTER_SCREEN.id)
+  expect(area(store)).toBe(LIBRARY_AREA)
+})
+
+test("カレントスクリーンが見せる画面の定義の物なら、窓を替えない", () => {
+  const store = renderScreen()
+  act(() => {
+    store.actions.openScreen(LIBRARY_SCREEN.id, {})
+  })
+  startOn(store, [{ text: "書庫です", view: LIBRARY_SCREEN.id }])
+  expect(current(store)).toBe(LIBRARY_SCREEN.id)
+})
