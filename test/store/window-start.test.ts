@@ -37,7 +37,7 @@ test("settings-set は、窓の言語の言語パックを言語の項目に、�
     values: { [LANG]: "matomezu:ja" },
     only: "unset",
   })
-  expect(SETTINGS_SET.runsAtWindowStart?.({ lang: "fr" as "ja" }, CORE_CATALOG)).toBeNull()
+  expect(SETTINGS_SET.runsAtWindowStart?.({ lang: "nl" as "ja" }, CORE_CATALOG)).toBeNull()
 })
 
 test("settings-set の only unset は、値の無い項目だけを書き、在る値（機能台帳に無い言語パックを選んだ値も）は変えず、形の合わない値は断る", () => {
