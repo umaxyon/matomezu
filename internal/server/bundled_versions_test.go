@@ -8,7 +8,9 @@ import (
 	"flag"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/plugin"
@@ -89,6 +91,78 @@ func TestBundledPluginVersions(t *testing.T) {
 			}
 			if err := os.WriteFile(at, append(out, '\n'), 0o644); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// previousCommit は、同梱プラグイン name の 1 つ前の版（.pack-mark の版が今の now と違う、いちばん新しいコミット）。無ければ ""
+func previousCommit(t *testing.T, name, now string) string {
+	t.Helper()
+	mark := "bundled-plugins/" + name + "/" + packMarkFile
+	out, err := exec.Command("git", "-C", bundledRoot, "log", "--format=%H", "--", name+"/"+packMarkFile).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range strings.Fields(string(out)) {
+		text, err := exec.Command("git", "-C", bundledRoot, "show", c+":"+mark).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kept packMark
+		if err := json.Unmarshal(text, &kept); err != nil {
+			t.Fatalf("%s at %s: %v", mark, c, err)
+		}
+		if kept.Version != now {
+			return c
+		}
+	}
+	return ""
+}
+
+// 同梱プラグインの 1 つ前の版を、今の matomezu で変換できる（matomezu.json の読み取り・プラグイン API の版の比べ・変換）。
+// 前に入れた追加プラグインが、matomezu の版を上げただけで開けなくなる変更に、取り込む前に気づく（台帳アセンブルは test/ui/bundled-previous.test.ts）
+func TestBundledPluginsPreviousVersionsBuild(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir(bundledRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modules := testEngine(t).Modules()
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		t.Run(e.Name(), func(t *testing.T) {
+			now, err := plugin.Build(filepath.Join(bundledRoot, e.Name()), modules)
+			if err != nil {
+				t.Fatal(err)
+			}
+			commit := previousCommit(t, e.Name(), now.Manifest.Version)
+			if commit == "" {
+				return
+			}
+			dir := t.TempDir()
+			// commit:<道> の道は、リポジトリの根から呼んだときだけ根からの道になる
+			archive := exec.Command("git", "archive", commit+":bundled-plugins/"+e.Name())
+			archive.Dir = filepath.Join(bundledRoot, "..")
+			tar := exec.Command("tar", "-x", "-C", dir)
+			pipe, err := archive.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tar.Stdin = pipe
+			if err := tar.Start(); err != nil {
+				t.Fatal(err)
+			}
+			if err := archive.Run(); err != nil {
+				t.Fatal(err)
+			}
+			if err := tar.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := plugin.Build(dir, modules); err != nil {
+				t.Fatalf("bundled-plugins/%s at %s (the previous version) cannot be built by this matomezu: %v", e.Name(), commit, err)
 			}
 		})
 	}
