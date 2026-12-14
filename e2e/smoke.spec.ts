@@ -286,6 +286,15 @@ test.describe("ブラウザの言語が英語のとき", () => {
   })
 })
 
+test.describe("ブラウザの言語がカナダのフランス語のとき", () => {
+  test.use({ locale: "fr-CA" })
+  test("画面の文言がフランス語になる", async ({ page }) => {
+    await openFirstBook(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr")
+    await expect(await fromMenu(page, "Ouvrir la bibliothèque")).toBeVisible()
+  })
+})
+
 test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
   test.use({ locale: "zh-SG" })
   test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {
