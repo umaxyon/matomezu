@@ -70,6 +70,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_FAVORITES,
   [kit.message("German")]: "Deutsch",
   [kit.message("Shows the screen in German")]: "Zeigt den Bildschirm auf Deutsch",
+  "@matomezu/language-ko:Korean": "Koreanisch",
+  "@matomezu/language-ko:Shows the screen in Korean": "Zeigt den Bildschirm auf Koreanisch",
 }
 
 // ドイツ語の言語パック
