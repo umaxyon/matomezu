@@ -24,6 +24,7 @@ const landmarks = new Set(enumValuesOf(CORE_CATALOG, LANDMARK.id).map(v => v.id)
 test("組み込みのプラグインは使い方のツアーを足している", () => {
   expect(tours.map(v => v.id)).toContain("@matomezu/control-center:overview-tour")
   expect(tours.map(v => v.id)).toContain("@matomezu/base:mail-tour")
+  expect(tours.map(v => v.id)).toContain("@matomezu/taskboard:taskboard-tour")
 })
 
 for (const tour of tours) {

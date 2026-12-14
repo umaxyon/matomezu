@@ -5,7 +5,7 @@
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）。
 // 出すプロジェクトが無いときは、その文と、プロジェクトを作るボタン
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useAllowedOn, useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
 import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
@@ -19,6 +19,7 @@ import { STORY } from "../story"
 import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
+import { useTaskboardTourRefs } from "../tour/tour-refs"
 import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
 import { useTicketFilter } from "../wide-search/useTicketFilter"
@@ -55,6 +56,15 @@ export function TaskboardView() {
   useControlCenterMaximize(maximized !== NO_STATE)
   const rendered = ordered.filter(p => p.id in phases)
   const openSettings = useOpenProjectSettings()
+  const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
+  const whole = tour.whole
+  const tourRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      setRoot(el)
+      whole(el)
+    },
+    [whole],
+  )
   // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
   const maxBoardLanes = lanesOfMaxBoard(maximized, rendered, shownBoards, stories, tickets, filter)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 出ているレーンが変わったときだけ見る
@@ -65,13 +75,13 @@ export function TaskboardView() {
 
   if (ordered.length === 0)
     return (
-      <div className={styles.empty}>
+      <div ref={tour.whole} className={styles.empty}>
         <p className={styles.emptyNote}>{t("No projects")}</p>
         <ProjectCreateButton look="empty" />
       </div>
     )
   return (
-    <div ref={setRoot} className={styles.root}>
+    <div ref={tourRoot} className={styles.root}>
       {rendered.map(project => {
         const phase = phases[project.id] ?? "idle"
         const hidden = maximized !== NO_STATE && maximized.board !== project.id
@@ -79,10 +89,12 @@ export function TaskboardView() {
         const shown = shownBoardOf(shownBoards[project.id], projectStories)
         const show = (board: ShownBoard) => updateShownBoards(now => withShownBoard(now, project.id, board))
         const shownStory = shown.kind === "story" ? projectStories.find(s => s.id === shown.story) : undefined
+        const first = project.id === shownIds[0]
         const laneMax = maximized !== NO_STATE && maximized.board === project.id ? maximized.lane : undefined
         return (
           <div
             key={project.id}
+            ref={first ? tour.slot : undefined}
             className={styles.slot}
             data-state={hidden && phase === "idle" ? "hidden" : phase}
             data-board={project.id}
@@ -99,6 +111,7 @@ export function TaskboardView() {
               }
               center={
                 <BoardSwitch
+                  ref={first ? tour.switch : undefined}
                   shown={shown}
                   storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
                   onShow={show}
@@ -112,6 +125,7 @@ export function TaskboardView() {
                 render={board =>
                   board.kind === "map" ? (
                     <StoryMap
+                      ref={first ? tour.map : undefined}
                       project={project}
                       stories={projectStories}
                       tickets={allTickets.filter(x => x.project === project.id)}
@@ -119,8 +133,9 @@ export function TaskboardView() {
                     />
                   ) : (
                     <BoardLanes
+                      ref={first ? tour.lanes : undefined}
                       project={project}
-                      top={project.id === shownIds[0]}
+                      top={first}
                       {...laneViewOf(project, board, tickets, filter)}
                       workrooms={workrooms}
                       stories={projectStories}

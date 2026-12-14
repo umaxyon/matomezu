@@ -1,5 +1,6 @@
 // 題の帯の中ほどの、見せる物の切り替えのバッジ: 左からプロジェクトボード・（ストーリーのボードを見ている間だけ）そのストーリーの名前・ストーリーの地図。
 // 今見ている物を色で目立たせ、ほかは押すとそれに移る
+import type { Ref } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { OneLineText } from "../../base/ui"
 import { kit } from "../kit"
@@ -10,14 +11,16 @@ export function BoardSwitch({
   shown,
   storyName,
   onShow,
+  ref,
 }: {
   shown: ShownBoard
   storyName: string // ストーリーのボードを見ている間の、真ん中のバッジの名前
   onShow: (board: ShownBoard) => void
+  ref?: Ref<HTMLSpanElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
   return (
-    <span className={styles.switch} data-board-switch>
+    <span ref={ref} className={styles.switch} data-board-switch>
       <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
       {shown.kind === "story" ? <Current text={storyName} /> : null}
       <Part text={t("Story map (switch)")} current={shown.kind === "map"} onShow={() => onShow(STORY_MAP_SHOWN)} />
