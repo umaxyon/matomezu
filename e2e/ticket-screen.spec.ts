@@ -1,7 +1,6 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
 
-import { FIGURE_BOTTOM_MARGIN } from "../web/src/plugins/page-types/question/question"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
@@ -645,12 +644,12 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await page.getByRole("region", { name: "クエスチョン" }).getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await expect(page.getByText("「画面の配置」から")).toBeVisible()
-  // 列より広い図は、列の幅に縮めて、切らずに描く（図の比のまま。範囲の下に余白を足した比）
+  // 列より広い図は、列の幅に縮めて、切らずに描く（図の比のまま。範囲の下に余白 16px を足した比）
   const fig = await page.getByRole("figure", { name: /「画面の配置」から/ }).boundingBox()
   const shown = page.locator('figure [data-scrap="shown"]')
   const box = await shown.boundingBox()
   expect(fig && box && box.width <= fig.width && box.width < 780).toBe(true)
-  expect(box && Math.abs(box.width / box.height - 780 / (390 + FIGURE_BOTTOM_MARGIN))).toBeLessThan(0.02)
+  expect(box && Math.abs(box.width / box.height - 780 / (390 + 16))).toBeLessThan(0.02)
   await page.getByRole("button", { name: /元のページを開く/ }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   // 左のステージにクエスチョンが残り、右のステージに元のページが開く
