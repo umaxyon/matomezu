@@ -150,6 +150,8 @@ export const ERRORS = {
   E166: "{kind} {id}: version {version} needs migrate from version {from} (each older version moves to the next)",
   E167: "{kind} {id}: migrate has {from}, which is not an older version (1 to {version} - 1)",
   E168: "{kind} {id}: version {version} is not a whole number from 1",
+  E169: "there is no print output to export as HTML",
+  E170: "{put} of {printed} sheets of the print output went into a page tab",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -258,6 +260,9 @@ export const ERRORS = {
   E446: "the server could not export the archive: {status}",
   E447: "the server could not preview the archive to import: {status}",
   E448: "the server could not import the archive: {status}",
+  E449: "this window cannot read files",
+  E450: "could not read the file {url}: {status}",
+  E451: "the file {url} is not in the place of this window",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

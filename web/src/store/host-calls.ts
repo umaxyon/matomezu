@@ -22,6 +22,7 @@ export function hostCallsOf(
     copyText: async text => await need(options.copyText, "E404")(text),
     downloadText: (name, text) => need(options.downloadText, "E431")(name, text),
     downloadFile: (name, file) => need(options.downloadFile, "E431")(name, file),
+    readFile: async url => await need(options.readFile, "E449")(url),
     putAsset: async bytes => await need(options.assetsHost, "E416").put(bytes),
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
     pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
