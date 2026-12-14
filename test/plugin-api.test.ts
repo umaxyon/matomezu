@@ -830,6 +830,7 @@ test("matomezu/ui が出す名前", () => {
     "renderedRanges",
     "renderedSpan",
     "rowClass",
+    "safeFileName",
     "screenRect",
     "tabEntry",
     "themeVars",

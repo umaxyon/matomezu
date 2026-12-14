@@ -397,6 +397,7 @@ export {
 } from "./wide-search/ui"
 export {
   CopyButton,
+  safeFileName,
   useCopied,
   useCopyText,
   useDownloadText,

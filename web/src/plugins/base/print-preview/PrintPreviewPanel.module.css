@@ -10,13 +10,12 @@
 .head {
   font-weight: bold;
 }
-/* 印刷のボタン（見出しの下に横いっぱいの幅で。下の拡大縮小の帯との間は広めに空ける） */
+/* 印刷のボタン（見出しの下に横いっぱいの幅で） */
 .print {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-bottom: 8px;
   padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -26,6 +25,21 @@
   cursor: pointer;
 }
 .print:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* HTML の書き出しのボタン（印刷のボタンの下に、横いっぱいの幅で。印刷より控えめに枠だけ。下の拡大縮小の帯との間は広めに空ける） */
+.exportHtml {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--skin-accent);
+  border-radius: 4px;
+  background: none;
+  color: var(--skin-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.exportHtml:disabled {
   opacity: 0.4;
   cursor: default;
 }
