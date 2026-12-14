@@ -33,6 +33,7 @@ import {
   OVERVIEW_TOUR,
   type PARTICIPANTS_LANDMARK,
   type PROJECTS_BUTTON_LANDMARK,
+  RIGHT_PRESS_PICTURE,
   type TITLE_TOOLS_LANDMARK,
   type USAGE_TOURS_LANDMARK,
   type WIDE_SEARCH_LANDMARK,
@@ -54,7 +55,7 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
     dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG, ADMIN_SET_DIALOG, WORKROOM_PALETTE_DIALOG],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
-    enumValues: [...CONTROL_CENTER_LANDMARKS, OVERVIEW_TOUR],
+    enumValues: [...CONTROL_CENTER_LANDMARKS, RIGHT_PRESS_PICTURE, OVERVIEW_TOUR],
   }),
 )
 
@@ -98,6 +99,7 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:workroom-frame": typeof WORKROOM_FRAME_LANDMARK
     "@matomezu/control-center:workroom-buttons": typeof WORKROOM_BUTTONS_LANDMARK
     "@matomezu/control-center:overview-tour": typeof OVERVIEW_TOUR
+    "@matomezu/control-center:right-press-picture": typeof RIGHT_PRESS_PICTURE
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

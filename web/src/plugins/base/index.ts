@@ -209,7 +209,7 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
-import { USAGE_TOUR, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
+import { TOUR_PICTURE, USAGE_TOUR, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
@@ -1071,7 +1071,7 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, USAGE_TOUR],
+    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
     // 受信トレイの区分は、この並びでタブに出る
     enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
     papers: PAPERS,
@@ -1403,6 +1403,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
+    "@matomezu/base:tour-picture": typeof TOUR_PICTURE
     "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }
   interface EnumValueTable {

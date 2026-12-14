@@ -85,3 +85,19 @@ export function foundWorkerBookOf(folders: Folders, key: WorkKey): FoundWorkerBo
   const book = backyardBookOf({ folders }, TICKETS_HISTORY.id, key)
   return book === undefined ? NO_WORKER_BOOK : { book, pages: rowsWithin(folders, book).pages }
 }
+
+// ワークルーム room のワーカーブックで、ページの在る物（今の作業の物、そこにページが無ければワークルーム自身の物。どちらにも無ければ NO_WORKER_BOOK）。
+// 書庫の表 folders と、レコードを読む read（workerBookReadsOf の種類）で引く
+export function workerBookWithPagesOf(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  folders: Folders,
+  room: string,
+): FoundWorkerBook | typeof NO_WORKER_BOOK {
+  const keys = [workerBookOf(catalog, read, room).workKey, { subject: WORKROOM.id, id: room }]
+  for (const key of keys) {
+    const found = foundWorkerBookOf(folders, key)
+    if (found !== NO_WORKER_BOOK && found.pages.length > 0) return found
+  }
+  return NO_WORKER_BOOK
+}

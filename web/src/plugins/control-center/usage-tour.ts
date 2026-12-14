@@ -109,6 +109,16 @@ export const WORKROOM_BUTTONS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// 開いた右プレスメニューの絵（ポインタが離れると閉じるので、ツアーでは絵で見せる。絵は ui.tsx で結ぶ）
+export const RIGHT_PRESS_PICTURE = kit.defineEnumValue({
+  id: "right-press-picture",
+  enum: "@matomezu/base:tour-picture",
+  title: "Tour: right press picture",
+  aiDescription:
+    "A picture of the right press menu opened on a book screen: a small map of the page and the tools in a ring.",
+  data: {},
+})
+
 export const OVERVIEW_TOUR = kit.defineEnumValue({
   id: "overview-tour",
   enum: "@matomezu/base:usage-tour",
@@ -133,8 +143,14 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
         landmark: WORKROOM_BUTTONS_LANDMARK.id,
         view: CONTROL_CENTER_SCREEN.id,
       },
-      { text: kit.message("Tour: book screen"), view: BOOK_SCREEN },
-      { text: kit.message("Tour: right press"), view: BOOK_SCREEN },
+      // AI のいる最初のワークルームのワーカーブックを開いて見せる
+      { text: kit.message("Tour: book screen"), open: "worker-book" },
+      // 右プレスメニューは、ポインタが離れると閉じるので、開いた所の絵で見せる
+      {
+        text: kit.message("Tour: right press"),
+        view: BOOK_SCREEN,
+        picture: RIGHT_PRESS_PICTURE.id,
+      },
       {
         text: kit.message("Tour: settings and usage tours"),
         landmark: TITLE_TOOLS_LANDMARK.id,
