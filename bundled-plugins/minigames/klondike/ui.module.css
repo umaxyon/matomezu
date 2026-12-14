@@ -52,7 +52,6 @@
   overflow: auto;
   border-radius: 8px;
   background: #2e6b46;
-  pointer-events: none;
 }
 .table {
   position: relative;

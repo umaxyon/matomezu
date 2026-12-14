@@ -167,6 +167,7 @@ function TableView({ game, l }: { game: KlondikeGame; l: Layout }) {
   const on = { record: game.id }
   const table: Table = game.table
   const [drag, setDrag] = useState<Drag>()
+  const ref = useRef<HTMLDivElement>(null)
   const playing = game.status === "playing"
   const hint = game.hint
   const hintTo = hint?.to
@@ -190,7 +191,7 @@ function TableView({ game, l }: { game: KlondikeGame; l: Layout }) {
     if (!drag) return
     setDrag(undefined)
     if (!drag.moved) return tap(drag.from, drag.count)
-    const box = (e.currentTarget as HTMLElement).closest(`.${styles.table}`)?.getBoundingClientRect()
+    const box = ref.current?.getBoundingClientRect()
     if (!box) return
     const to = pileAt(l, e.clientX - box.left, e.clientY - box.top)
     if (to && to !== drag.from) perform(KLONDIKE_MOVE.id, { from: drag.from, to, count: drag.count }, on)
@@ -216,7 +217,7 @@ function TableView({ game, l }: { game: KlondikeGame; l: Layout }) {
     l.gap
 
   return (
-    <div className={styles.table} style={{ height }}>
+    <div ref={ref} className={styles.table} style={{ height }}>
       <button
         type="button"
         className={styles.slot}
