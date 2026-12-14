@@ -15,6 +15,7 @@ import styles from "./TaskboardView.module.css"
 
 export function BoardLanes({
   project,
+  top,
   lanes,
   byLane,
   workrooms,
@@ -23,6 +24,7 @@ export function BoardLanes({
   onToggleMaximize,
 }: {
   project: Project
+  top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
   lanes: readonly LaneInfo[] // 出すレーン（shown.ts の lanesOf）
   byLane: Readonly<Record<string, Ticket[]>>
   workrooms: readonly WorkroomRecord[]
@@ -51,6 +53,7 @@ export function BoardLanes({
         <LaneView
           key={lane.id}
           project={project}
+          top={top}
           lane={lane}
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}
@@ -61,7 +64,7 @@ export function BoardLanes({
           drag={canMove ? { rowProps: dragRowProps(lane.id), gripProps: gripProps(lane.id), markClass } : undefined}
         />
       ))}
-      <Slot name={PLUGIN_FRAMES} props={{ project: project.id }} />
+      <Slot name={PLUGIN_FRAMES} props={{ project: project.id, top }} />
       {ghost}
     </div>
   )

@@ -35,3 +35,6 @@ node_modules/
 /eval/drawing/.cache/
 # 比べる画面の絵（eval/drawing/run.ts shoot で撮り直せる）
 /eval/drawing/results/images/
+
+# 同梱プラグインの zip（ビルドの前に作る。置き石の .keep だけコミットする）
+/internal/bundled/zips/*.zip

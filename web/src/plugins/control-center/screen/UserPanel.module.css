@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
@@ -118,4 +119,9 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent-subtle);
   color: var(--skin-accent);
+}
+/* 題の行の右: 全体設定の歯車と、使い方のツアーの一覧を開く ? */
+.titleTools {
+  display: flex;
+  align-items: center;
 }

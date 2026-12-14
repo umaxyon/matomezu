@@ -29,6 +29,8 @@ import {
 import {
   calloutsOf,
   detailOf,
+  FIGURE_BOTTOM_MARGIN,
+  figureScrapOf,
   QUESTION as QUESTION_TYPE,
   SCRAP_BOX,
   scrapOf,
@@ -481,6 +483,13 @@ test("図のスクラップは、スクラップボックスの項目のうち�
   expect(scrapOf(page({ ...scrap, line: "#ff0000" }))).toEqual(scrap)
   expect(scrapOf(page({ ...scrap, scale: -1 }))).toBeUndefined()
   expect(scrapOf({ id: "p", type: QUESTION } as unknown as ItemPage)).toBeUndefined()
+})
+
+test("問いの図は、AI の渡した範囲の下に余白を足して描く（範囲の下の端が字にかかっても切れない。余白は拡げた図の px で一定）", () => {
+  const scrap = { page: "x", area: { x: 10, y: 600, w: 794, h: 240 }, scale: 1 }
+  expect(figureScrapOf(scrap)).toEqual({ ...scrap, area: { x: 10, y: 600, w: 794, h: 240 + FIGURE_BOTTOM_MARGIN } })
+  const twice = { ...scrap, scale: 2 }
+  expect(figureScrapOf(twice).area.h * 2).toBe(240 * 2 + FIGURE_BOTTOM_MARGIN)
 })
 
 test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば断る（問いの文は、目に見える物は図で・ほかの長い説明はワーカーブックのページにと。選択肢の説明は、問いの文で説明するようにと）。page-update も同じ", () => {
