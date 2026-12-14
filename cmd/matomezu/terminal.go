@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"golang.org/x/term"
@@ -20,30 +21,35 @@ type terminalIO struct {
 	out io.Writer
 }
 
-// userTerminal は、利用者だけが打てるコマンドの口: 端末で、AI のプログラムから起動されていないときだけ通す。
-// 起動のときに組むと aiClients と輪になるので、使うときに組む
+// userTerminal は、利用者だけが打てるコマンドの口: 端末で、AI のプログラムから起動されていないときだけ通す
 func userTerminal() terminalIO {
-	return terminalIO{on: func() bool { return onTerminal() && !fromAIProgram() }, in: os.Stdin, out: os.Stdout}
+	return terminalIO{on: byUser, in: os.Stdin, out: os.Stdout}
 }
 
-// onTerminal は、標準入力と標準出力がどちらも端末か
-func onTerminal() bool {
-	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
-}
-
-// fromAIProgram は、親をたどって AI のプログラム（aiClients）に当たるか
-func fromAIProgram() bool {
+// byUser は、利用者が端末で打ったか: 標準入力と標準出力がどちらも端末で、親をたどって AI のプログラムに当たらない
+func byUser() bool {
+	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return false
+	}
 	_, name := hostProgram()
-	_, ok := aiClientOfProgram(name)
-	return ok
+	return !slices.Contains(aiProgramNames, name)
+}
+
+// aiProgramNames は、AI のプログラムのコマンドの名前（aiClients から init で写す。aiClients が askYes を名指すので、直に読むと初期化が輪になる）
+var aiProgramNames []string
+
+func init() {
+	for _, c := range aiClients {
+		aiProgramNames = append(aiProgramNames, c.command())
+	}
 }
 
 // errNotTerminal は、利用者だけが打てるコマンドを、端末でない所（AI のプログラムなど）から打った
 var errNotTerminal = errors.New("only you can run this command: run it yourself in a terminal")
 
-// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。端末でなければ訊かずにいいえ）
+// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。利用者が端末で打ったのでなければ訊かずにいいえ）
 func askYes(question string) bool {
-	return terminalIO{on: onTerminal, in: os.Stdin, out: os.Stdout}.askYes(question)
+	return userTerminal().askYes(question)
 }
 
 func (t terminalIO) askYes(question string) bool {
