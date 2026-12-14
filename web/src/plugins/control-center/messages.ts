@@ -60,6 +60,10 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     en: "In a book screen, hold the right mouse button (or press Space) to open the **right press menu** where the pointer is. Choose a tool or zoom the page there.",
     ja: "ブックスクリーンで右ボタンを長押しする（か Space を押す）と、ポインタの所に **右プレスメニュー** が出ます。道具を選んだり、ページを拡大縮小したりします。",
   },
+  "Tour: right press picture": {
+    en: "The right press menu, opened: a small map of the page above, and the tools in a ring below",
+    ja: "開いた右プレスメニュー。上にページの小さな地図、下に道具の輪",
+  },
   "Tour: settings and usage tours": {
     en: "The **gear** opens the global settings. From **?** you can take the usage tours again any time.",
     ja: "**歯車** で全体設定を開きます。**?** からは、使い方のツアーをいつでも見直せます。",

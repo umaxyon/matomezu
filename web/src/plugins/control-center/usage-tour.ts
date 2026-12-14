@@ -1,5 +1,7 @@
 // コントロールセンターの使い方のツアー「画面のあらまし」と、そのスポットが指すランドマーク（コントロールセンターが描く物に付ける名前）
 import { CONTROL_CENTER_SCREEN } from "./control-center"
+import rightPressDark from "./images/tour-right-press-dark.png"
+import rightPressLight from "./images/tour-right-press-light.png"
 import { kit } from "./kit"
 
 // ブックスクリーンの定義（base の物。ほかのプラグインの定義は id で名指す）
@@ -133,8 +135,14 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
         landmark: WORKROOM_BUTTONS_LANDMARK.id,
         view: CONTROL_CENTER_SCREEN.id,
       },
-      { text: kit.message("Tour: book screen"), view: BOOK_SCREEN },
-      { text: kit.message("Tour: right press"), view: BOOK_SCREEN },
+      // AI のいる最初のワークルームのワーカーブックを開いて見せる
+      { text: kit.message("Tour: book screen"), open: "worker-book" },
+      // 右プレスメニューは、ポインタが離れると閉じるので、開いた所の絵で見せる
+      {
+        text: kit.message("Tour: right press"),
+        view: BOOK_SCREEN,
+        image: { light: rightPressLight, dark: rightPressDark, alt: kit.message("Tour: right press picture") },
+      },
       {
         text: kit.message("Tour: settings and usage tours"),
         landmark: TITLE_TOOLS_LANDMARK.id,
