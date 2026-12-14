@@ -47,9 +47,8 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
   title: "Screen overview",
   aiDescription: "A usage tour of the control center: its screen buttons, content area and participant list.",
   data: {
-    screen: CONTROL_CENTER_SCREEN.id,
     spots: [
-      { text: kit.message("Tour: control center") },
+      { text: kit.message("Tour: control center"), view: CONTROL_CENTER_SCREEN.id },
       { text: kit.message("Tour: screen buttons"), landmark: AREA_TILES_LANDMARK.id },
       { text: kit.message("Tour: content area"), landmark: CONTENT_AREA_LANDMARK.id },
       { text: kit.message("Tour: participants"), landmark: PARTICIPANTS_LANDMARK.id },
