@@ -1,12 +1,20 @@
-// 鳥の色の塗り（base/birds/recolor.ts）と、鳥の配色の定数（colors.ts）
+// 鳥の色の塗り（base/birds/recolor.ts）と、鳥の配色（列挙 bird-palette の値。colors.ts）
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { inflateSync } from "node:zlib"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { BIRD_IDS } from "../../../web/src/plugins/base/birds"
-import { BIRD_ORIGINAL, BIRD_PALETTES, birdColors } from "../../../web/src/plugins/base/birds/colors"
+import {
+  BIRD_PALETTE_VALUES,
+  birdColors,
+  birdPalettesOf,
+  originalPalette,
+} from "../../../web/src/plugins/base/birds/colors"
 import { closeEyes, parseHex, recolor, recolorFace } from "../../../web/src/plugins/base/birds/recolor"
 import { FACE_SIZE } from "../../../web/src/plugins/base/birds/sheets"
+import { BUILTIN_UI } from "../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../web/src/store/create"
 
 const COLORS = { feather: "#FF0000", inner: "#00FF00", flag: "#0000FF" }
 const px = (a: Uint8ClampedArray, i: number) => [...a.slice(i * 4, i * 4 + 4)]
@@ -52,16 +60,21 @@ test("色は #RRGGBB から 3 つの値にする", () => {
   expect(parseHex("#0a1B2c")).toEqual([10, 27, 44])
 })
 
-test("鳥の配色: 32 個、id は重ならない。5 羽それぞれに元の配色があり、指定が無いか知らない id ではそれになる", () => {
-  expect(BIRD_PALETTES).toHaveLength(32)
-  expect(new Set(BIRD_PALETTES.map(p => p.id)).size).toBe(BIRD_PALETTES.length)
+const catalog = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
+  .catalog.core
+const NAVY = "@matomezu/base:bird-palette-navy"
+
+test("鳥の配色: base の 32 個が機能台帳に入った順に並び、形に合う。5 羽それぞれに元の配色があり、指定が無いか機能台帳に無い id ではそれになる", () => {
+  const palettes = birdPalettesOf(catalog)
+  expect(palettes.map(p => p.id)).toEqual(BIRD_PALETTE_VALUES.map(v => v.id))
+  expect(palettes).toHaveLength(32)
   for (const bird of BIRD_IDS) {
-    expect(birdColors(bird)).toEqual(BIRD_ORIGINAL[bird])
-    expect(birdColors(bird, "nothing")).toEqual(BIRD_ORIGINAL[bird])
-    expect(birdColors(bird, "navy")).toEqual(BIRD_PALETTES.find(p => p.id === "navy")?.colors as never)
-    for (const c of Object.values(BIRD_ORIGINAL[bird])) parseHex(c)
+    const original = palettes.find(p => p.id === originalPalette(bird))?.colors
+    expect(original).toBeDefined()
+    expect(birdColors(catalog, bird)).toEqual(original as never)
+    expect(birdColors(catalog, bird, "@someone/gone:bird-palette-x")).toEqual(original as never)
+    expect(birdColors(catalog, bird, NAVY)).toEqual({ feather: "#283D70", inner: "#C6DEFA", flag: "#304A8D" })
   }
-  for (const p of BIRD_PALETTES) for (const c of Object.values(p.colors)) parseHex(c)
 })
 
 describe("closeEyes", () => {
@@ -137,7 +150,7 @@ test("closeEyes は、5 羽の顔の絵のどれでも、左右両方の目を�
   for (const bird of BIRD_IDS) {
     const fixed = facePixels(join(dir, `${bird}.png`))
     const mask = facePixels(join(dir, `${bird}-mask.png`))
-    const face = recolorFace(fixed, mask, birdColors(bird))
+    const face = recolorFace(fixed, mask, birdColors(catalog, bird))
     const closed = closeEyes(face, fixed, FACE_SIZE)
     let left = 0
     let right = 0

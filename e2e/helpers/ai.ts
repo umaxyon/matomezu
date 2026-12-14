@@ -77,7 +77,7 @@ export async function joinInNewWorkroom(
 
 // AI を 1 人参加させ、利用者として名前 name・鳥 bird の新しいワークルームに受け入れる。その AI として行うときのヘッダを返す
 export const joinedAiIn = async (page: Page, name: string, bird = "inko"): Promise<Record<string, string>> =>
-  (await joinInNewWorkroom(page, { name, bird, palette: "orange" })).headers
+  (await joinInNewWorkroom(page, { name, bird, palette: "@matomezu/base:bird-palette-orange" })).headers
 
 // 利用者の入口（/api/perform）でアクション action を 1 つ行い、答え（JSON。result の形は R）を返す。options の lang・now（行う時刻）・ids（作る物に付ける id の並び）は、渡したときだけ添える
 export async function userPerform<R = Record<string, string>>(
