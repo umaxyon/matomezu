@@ -27,7 +27,6 @@ export const REVERSI_MESSAGES = defineMessages({
   Start: { en: "Start", ja: "開始" },
   End: { en: "End", ja: "終了" },
   Cancel: { en: "Cancel", ja: "やめる" },
-  Again: { en: "Again", ja: "もう一度" },
   "Choose players": { en: "Choose players", ja: "選手を選ぶ" },
   Quit: { en: "Quit", ja: "やめる" },
   "Game over": { en: "Game over", ja: "終局" },

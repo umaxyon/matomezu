@@ -84,9 +84,16 @@
   font: inherit;
   cursor: pointer;
 }
+/* The board and the result over it */
+.play {
+  position: relative;
+  align-self: center;
+}
+.play[data-shake="true"] {
+  animation: shake 0.4s ease-in-out;
+}
 .board {
   display: grid;
-  align-self: center;
   border: 1px solid var(--skin-border-medium);
   user-select: none;
 }
@@ -150,7 +157,179 @@
   color: var(--skin-text-muted);
   font-size: 12px;
 }
-.note[data-status="won"] {
-  color: var(--skin-accent);
+
+/* The result over the board: the board a little darker, the picture in the middle. Sizes are in em of the font size from the board's shorter side */
+.result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  overflow: hidden;
+  background: radial-gradient(closest-side, rgb(32 35 55 / 45%), transparent), rgb(32 35 55 / 30%);
+  cursor: pointer;
+}
+.result[data-status="lost"] {
+  background: radial-gradient(closest-side, rgb(32 35 55 / 45%), transparent), rgb(32 35 55 / 40%);
+}
+.birds {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3em;
+}
+.bird {
+  width: 2.2em;
+  height: 2.2em;
+  animation: hop 1.2s ease-out both;
+}
+.bird:nth-child(even) {
+  margin-bottom: 0.4em;
+}
+.title {
+  color: #fff;
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  --edge: #202337;
+  text-shadow:
+    0.05em 0 0 var(--edge),
+    -0.05em 0 0 var(--edge),
+    0 0.05em 0 var(--edge),
+    0 -0.05em 0 var(--edge),
+    0.04em 0.04em 0 var(--edge),
+    -0.04em 0.04em 0 var(--edge),
+    0.04em -0.04em 0 var(--edge),
+    -0.04em -0.04em 0 var(--edge);
+  animation: swell 0.5s ease-out 0.4s both;
+}
+.result[data-status="lost"] .title {
+  margin-top: -0.5em;
+  --edge: #c12542;
+  animation-delay: 0.2s;
+}
+.time {
+  color: #fff;
   font-weight: 700;
+  font-size: 0.75em;
+}
+.again {
+  margin-top: 0.2em;
+  font-size: 12px;
+}
+.confetti {
+  position: absolute;
+  top: -0.5em;
+  width: 0.3em;
+  height: 0.45em;
+  border-radius: 1px;
+  background: #ffd966;
+  animation: fall 1.6s ease-in both;
+}
+.confetti[data-n="1"] {
+  background: #fff;
+}
+.burst {
+  width: 6em;
+  height: 6em;
+  animation: swell 0.45s ease-out both;
+}
+.smoke {
+  position: absolute;
+  top: 55%;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: #e6e8ee;
+  opacity: 0;
+  animation: smoke 1.4s ease-out 0.2s both;
+}
+.smoke[data-side="left"] {
+  left: 18%;
+}
+.smoke[data-side="right"] {
+  right: 18%;
+}
+@keyframes hop {
+  0% {
+    opacity: 0;
+    transform: translateY(1.5em);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.5em);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-0.35em);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes swell {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12em) rotate(300deg);
+  }
+}
+@keyframes smoke {
+  0% {
+    opacity: 0.9;
+    transform: translateY(0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3em) scale(1.4);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play[data-shake="true"],
+  .bird,
+  .title,
+  .burst {
+    animation: none;
+  }
+  .confetti,
+  .smoke {
+    display: none;
+  }
 }
