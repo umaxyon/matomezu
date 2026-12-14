@@ -7,6 +7,7 @@ import type { MessageKey } from "../../../plugin-api"
 import {
   PROBE_ARG,
   useAllowedOn,
+  useCommand,
   useMessages,
   useRecords,
   useSlotWidgetIds,
@@ -50,6 +51,8 @@ export function FirstProjectWelcome({
   })
   const shown = !(!making.ok && making.hidden) && (made !== null || projects.length === 0)
   const at = done.length
+  // 完了の段から、使い方のツアーの一覧を開く（ようこそのダイアログは一覧に替わって閉じる）
+  const usageTours = useCommand("@matomezu/base:usage-tours-open")
   const finished = at > steps.length
   // 完了の段の前は、ダイアログの主ボタンを受け持つ（段の決めるボタンを主ボタンにし、［閉じる］はふつうのボタン）
   useEffect(() => (shown && !finished ? takePrimary() : undefined), [shown, finished, takePrimary])
@@ -93,6 +96,11 @@ export function FirstProjectWelcome({
               </li>
             ))}
           </ul>
+          {usageTours.shown && (
+            <div className={styles.welcomeButtons}>
+              <ActionButton onClick={() => usageTours.run()}>{t("Usage tours…")}</ActionButton>
+            </div>
+          )}
         </>
       ) : (
         <>

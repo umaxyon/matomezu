@@ -201,7 +201,9 @@ export function serverRequests(
       const res =
         "text" in source
           ? await sendWrite("api/screen-plugins/stage-source", { text: source.text })
-          : await sendWriteBody("api/screen-plugins/stage-zip", "application/octet-stream", source.zip)
+          : "bundled" in source
+            ? await sendWrite("api/screen-plugins/stage-source", { source: { kind: "bundled", id: source.bundled } })
+            : await sendWriteBody("api/screen-plugins/stage-zip", "application/octet-stream", source.zip)
       if (!res?.ok) fail("E441", { status: res ? `${res.status}` : "no answer" })
       const answer = STAGE_ANSWER.parse(await res.json())
       if (!answer.ok) return { state: answer.reason } satisfies Staged

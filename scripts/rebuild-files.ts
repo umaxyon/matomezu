@@ -13,6 +13,9 @@ export const WEB_ASSET_DIRS = ["third_party/noto-emoji/"]
 export const WEB_SOURCE_DIR = "web/"
 export const WEB_OUT_DIR = "web/dist/"
 
+// BUNDLED_DIR は、同梱プラグインのフォルダ（変われば、zip にまとめ直して Go の実行ファイルを作り直す。scripts/go-build.ts の packBundled）
+export const BUNDLED_DIR = "bundled-plugins/"
+
 // installs は、リポジトリからの相対のパス p が変われば bun install が要るか
 export const installs = (p: string) => INSTALL_FILES.includes(p)
 

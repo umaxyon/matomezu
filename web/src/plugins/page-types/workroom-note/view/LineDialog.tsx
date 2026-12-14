@@ -2,8 +2,15 @@
 // 管理者ノートとプロジェクトの管理者ノートは、置き場を選ばない）。
 // 書いたあとの置き場のノートが上限を超えて前より増えるなら、保存を押せなくし、何字超えるかを出す（アクションも同じ数え方で断る）
 import { useState } from "react"
-import { type DialogProps, useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
-import { refusalMessage } from "../../../base"
+import {
+  type DialogProps,
+  useActions,
+  useCoreCatalog,
+  useMessages,
+  useSettings,
+  useUnfinishedText,
+} from "../../../../plugin-api/ui"
+import { numberText, refusalMessage } from "../../../base"
 import { ActionButton, Dialog, TextArea } from "../../../base/ui"
 import { NOTE_LINE_ADD, NOTE_LINE_UPDATE } from "../actions"
 import type { LineDialogArgs } from "../dialogs"
@@ -22,6 +29,7 @@ const KIND_TITLES = {
 } as const
 
 export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, showToast } = useActions()
@@ -71,8 +79,8 @@ export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
         <p className={styles.error}>
           {t("Over the limit of the {note} ({limit} characters) by {over}", {
             note: t(KIND_TITLES[kind]),
-            limit: limit.toLocaleString(),
-            over: over.toLocaleString(),
+            limit: numberText(limit, lang),
+            over: numberText(over, lang),
           })}
         </p>
       ) : null}

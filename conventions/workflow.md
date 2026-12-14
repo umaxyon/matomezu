@@ -50,6 +50,7 @@
 ## ビルドと常駐
 
 - ホストのエンジン（`web/src/engine`）か、それが読む物（「構造とクレート」の「クレート」の表の `engine` の行）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
+- 同梱プラグインを直したら、`matomezu.json` の `version` を上げる（テストが見張る）
 - 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、その worktree の HEAD が動けば作り直す。main の worktree では回さない（5300 はテスターが作り直す）。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
 - Go の実行ファイルは `scripts/go-build.ts` で組み、`go build` を直に流さない（Mac の署名の識別子を付け直すため。「構造とクレート」の「常駐の入口とホストどうしのやり取り」）。テストが見張る
 - 配る実行ファイルは、ビルドタグ `embed` で組む。開発のときだけ使う Go の物は、ビルドタグ `!embed` のファイルに置く。本番のコードから呼ぶ所が要るときは、同じフォルダのビルドタグ `embed` のファイルに、同じ名前の中身の無い物を置く。`embed` のファイルの物が `!embed` のファイルにもあることは、テストが見張る
