@@ -2,7 +2,9 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
+import { userSetting } from "../../../web/src/core/settings"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { UI_MAPPING_CHANGES } from "../../../web/src/plugins/base/settings/ui-mapping-changes"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { pluginKit } from "../../../web/src/store/kit"
@@ -25,7 +27,7 @@ const TILE = definePluginUi(kit.plugin({}), {
   ],
 })
 
-test("名前の無い追加プラグインのウィジェットの行は、ウィジェットの id でなくプラグインの名前で出る", () => {
+test("名前の無い追加プラグインのウィジェットの行は、ウィジェットの id でなくプラグインの名前で出て、隠せる", () => {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
@@ -43,4 +45,8 @@ test("名前の無い追加プラグインのウィジェットの行は、ウ�
   fireEvent.click(within(panel).getByRole("switch"))
   expect(panel.textContent).toContain("@ex/tile")
   expect(panel.textContent).not.toContain("@ex/tile:w")
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "@ex/tileを出す" }))
+  expect(
+    JSON.stringify(userSetting(store.catalog.core, store.state.getState().settings, UI_MAPPING_CHANGES.id)),
+  ).toContain("@ex/tile:w")
 })
