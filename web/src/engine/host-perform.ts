@@ -206,8 +206,7 @@ export function perform(of: Assembled, input: Input): Output {
   const { controlCenter } = of
   const catalog = of.catalog.core
   const settings = restoreSettings(input.settings)
-  const langFor = (l: string | undefined) =>
-    l ? detectLang([l], [...catalog.languages.keys()]) : langOf(catalog, settings, "en")
+  const langFor = (l: string | undefined) => (l ? detectLang([l], catalog.langTags) : langOf(catalog, settings, "en"))
   const metaGiven = (input.metaPages?.length ?? 0) + (input.metaFolders?.length ?? 0) > 0
   const read = readLibrary(
     catalog,

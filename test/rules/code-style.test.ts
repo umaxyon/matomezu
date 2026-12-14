@@ -47,12 +47,13 @@ test("ソースのコメントに開発の課題番号を書かない", () => {
   expect(offenders.map(f => f.rel)).toEqual([])
 })
 
-// 用語集の「使わない言葉」のうち、ふつうの文には出てこない物だけを見る
+// 用語集の「使わない言葉」のうち、ふつうの文には出てこない物だけを見る。用語集は日本語の言葉なので、言語パックの訳す先ごとの表（繁体字の「欄」など、ほかの言語の訳）は見ない
+const LANGUAGE_PACK_TABLE = /plugins\/language-[^/]+\/(?!(index|kit|messages|ui)\.ts$)[^/]+\.ts$/
 test("ソースに、用語集で使わないと決めた言葉を書かない", () => {
   const words = /キーの割り当て|型の表|登録表|欄|目録|見る人/
   expect(
     wordedFiles()
-      .filter(f => words.test(f.text))
+      .filter(f => !LANGUAGE_PACK_TABLE.test(f.rel) && words.test(f.text))
       .map(f => f.rel),
   ).toEqual([])
 })
