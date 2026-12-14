@@ -2,7 +2,8 @@
 // The screen draws the most recently started of the games played in the content area (reversi, mines expert, klondike). If the screen is reached by a key or Back with no game, it opens the choosing dialog.
 // The dialog chooses a game, then the difficulty for mines (where it goes), or the number of cards to turn for klondike, and the AI to ask hints of, and starts. Beginner and intermediate do not change the content area until started, then show the task board.
 // If pressed while beginner or intermediate is being played on the task board, it does not open the dialog but shows the task board and its board.
-// On start, finished boards of the same place (for klondike, the previous table) are ended quietly, and if one is still being played, it asks first whether to end it and start
+// Otherwise, if a game is left on the game pack screen (one being played, or a finished one not ended yet), it does not open the dialog but shows that screen: end the game there to choose another.
+// On start, finished boards of the same place are ended quietly
 import { NO_OCCUPANT } from "matomezu"
 import type { PluginStateId, ScreenId, WidgetId } from "matomezu/catalog"
 import {
@@ -21,8 +22,8 @@ import {
 } from "matomezu/ui"
 import { useEffect, useState } from "react"
 import { kit } from "../kit"
-import { KLONDIKE_END, KLONDIKE_START } from "../klondike"
-import { KlondikeAreaView, KlondikePictureView, useKlondike, useKlondikeLeft } from "../klondike/ui"
+import { KLONDIKE_START } from "../klondike"
+import { KlondikeAreaView, KlondikePictureView, useKlondike } from "../klondike/ui"
 import { MINES_END, MINES_START } from "../mines"
 import { type Level, minesFor } from "../mines/game/rules"
 import { AREA_CELL, CARD_CELL, LANE_CELL, MinesAreaView, MinesPictureView, useMinesLeft, useMinesOn } from "../mines/ui"
@@ -151,42 +152,6 @@ function HelperView({ helper, setHelper }: { helper: string; setHelper: (v: stri
   )
 }
 
-// Clean-up before starting: of the previous boards, finished ones (won or lost) are ended quietly. If one is still being played, ask first whether to end it and start (while asking)
-type Left = { id: string; status: string }
-function useStartOver(end: (id: string) => void) {
-  const [asking, setAsking] = useState<{ left: readonly Left[]; begin: () => void } | undefined>(undefined)
-  const endAll = (left: readonly Left[]) => {
-    for (const g of left) end(g.id)
-  }
-  const startOver = (left: readonly Left[], begin: () => void) => {
-    if (left.some(g => g.status === "playing")) return setAsking({ left, begin })
-    endAll(left)
-    begin()
-  }
-  const confirm = () => {
-    if (!asking) return
-    endAll(asking.left)
-    asking.begin()
-  }
-  return { asking: asking !== undefined, startOver, confirm, cancel: () => setAsking(undefined) }
-}
-
-// The question when a board is being played: [End it and start] and [Back]
-function StartOverView({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
-  const t = useMessages(kit)
-  return (
-    <>
-      <p className={styles.step}>{t("A game is still being played. End it and start a new one?")}</p>
-      <div className={styles.buttons}>
-        <ActionButton primary onClick={onConfirm}>
-          {t("End it and start")}
-        </ActionButton>
-        <ActionButton onClick={onCancel}>{t("Back")}</ActionButton>
-      </div>
-    </>
-  )
-}
-
 // Place for each difficulty: beginner is a card of the task board, intermediate is a lane, expert is the content area
 const placeOf = (level: Level) => (level === "beginner" ? "card" : level === "intermediate" ? "lane" : "area")
 
@@ -201,9 +166,11 @@ function MinesStepView({ onBack, onClose }: { onBack: () => void; onClose: () =>
     expert: t("Here, on the whole content area"),
   }
   const left = { card: useMinesLeft("card"), lane: useMinesLeft("lane"), area: useMinesLeft("area") }
-  const over = useStartOver(id => perform(MINES_END.id, {}, { record: id }))
-  if (over.asking) return <StartOverView onConfirm={over.confirm} onCancel={over.cancel} />
-  const start = (level: Level) => over.startOver(left[placeOf(level)], () => begin(level))
+  // The boards left in the same place are finished ones (the dialog does not open while one is being played): end them quietly
+  const start = (level: Level) => {
+    for (const g of left[placeOf(level)]) perform(MINES_END.id, {}, { record: g.id })
+    begin(level)
+  }
   const begin = (level: Level) => {
     const { w, h } = boardFor(level)
     const place = placeOf(level)
@@ -258,11 +225,8 @@ function KlondikeStepView({ onBack, onClose }: { onBack: () => void; onClose: ()
   const { perform } = useActions()
   const showArea = useShowArea()
   const [helper, setHelper] = useHelper()
-  const left = useKlondikeLeft()
-  const over = useStartOver(id => perform(KLONDIKE_END.id, {}, { record: id }))
-  if (over.asking) return <StartOverView onConfirm={over.confirm} onCancel={over.cancel} />
-  const start = (draw: 1 | 3) => over.startOver(left, () => begin(draw))
-  const begin = (draw: 1 | 3) => {
+  // No table is left here (the dialog does not open while one is left on the game pack screen)
+  const start = (draw: 1 | 3) => {
     onClose()
     perform(KLONDIKE_START.id, {
       draw,
@@ -300,15 +264,17 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
   const card = useMinesOn("card")
   const lane = useMinesOn("lane")
   const onBoard = [card, lane].find(g => g?.status === "playing")
+  const onArea = useAreaGame() !== undefined
   const [step, setStep] = useState<"games" | "mines" | "klondike">("games")
-  // If beginner or intermediate is being played on the task board, show the task board without choosing
+  // If beginner or intermediate is being played on the task board, show the task board without choosing.
+  // Otherwise, if a game is left on the game pack screen, show that screen without choosing (end the game there to choose another)
   // biome-ignore lint/correctness/useExhaustiveDependencies: look only when opened
   useEffect(() => {
-    if (!onBoard) return
+    if (!onBoard && !onArea) return
     onClose()
-    showArea(PROJECTS_AREA)
+    showArea(onBoard ? PROJECTS_AREA : AREA_ID)
   }, [])
-  if (onBoard) return null
+  if (onBoard || onArea) return null
   const reversi = () => {
     onClose()
     showArea(AREA_ID)
