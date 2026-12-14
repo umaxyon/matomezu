@@ -5,7 +5,15 @@ import { aiPerform, aiView, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { bookScreen, controlCenterScreen, openFirstBook, placeUrl, stagesUrl, urlPlace } from "./helpers/url"
+import {
+  bookScreen,
+  CONTROL_CENTER_URL,
+  controlCenterScreen,
+  openFirstBook,
+  placeUrl,
+  stagesUrl,
+  urlPlace,
+} from "./helpers/url"
 
 test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
@@ -230,4 +238,50 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
   await page.goBack()
   await expect.poll(() => urlPlace(page)).toEqual(before)
   await expect(title).toBeVisible()
+})
+
+test("利用者パネルの ? で使い方のツアーの一覧を開き、「画面のあらまし」を［始める］で始めると、一覧は閉じ、画面のボタンを 1 つずつ囲んでその画面を出し、前へで戻っても出し直し、終わると元の画面に戻す", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
+  await expect(overview).toContainText("12 スポット")
+  await overview.getByRole("button", { name: "始める" }).click()
+  await expect(list).toHaveCount(0)
+
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const missing = tour.getByText("（指す物は今の画面に出ていません）")
+  const tile = (name: string) => page.getByRole("button", { name, exact: true, pressed: true })
+  await expect(tour.getByText("1 / 12")).toBeVisible()
+  await expect(tour.getByText(/コントロールセンター/)).toBeVisible()
+  for (const [at, text, shown] of [
+    [2, /AI に頼む作業をチケットに/, "プロジェクト"],
+    [3, /AI からの郵便/, "郵便箱"],
+    [4, /ブック（図や文書）/, "書庫"],
+  ] as const) {
+    await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 12`)).toBeVisible()
+    await expect(tour.getByText(text)).toBeVisible()
+    await expect(missing).toHaveCount(0)
+    await expect(tile(shown)).toBeVisible()
+  }
+  // 前へで来ても、そのスポットが自分で画面を出す
+  await page.keyboard.press("ArrowLeft")
+  await expect(tour.getByText("3 / 12")).toBeVisible()
+  await expect(tile("郵便箱")).toBeVisible()
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("7 / 12")).toBeVisible()
+  await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
+  await expect(missing).toHaveCount(0)
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("11 / 12")).toBeVisible()
+  await expect(tour.getByText(/全体設定を開きます/)).toBeVisible()
+  await expect(missing).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(tile("プロジェクト")).toBeVisible()
 })

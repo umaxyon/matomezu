@@ -1,0 +1,9 @@
+{
+  "id": "@umaxyon/minigames",
+  "version": "0.1.0",
+  "title": "ミニゲームパック",
+  "description": "コンテンツエリアで、リバーシ・地雷さがし・ソリティアを遊ぶ。AI と対局し、AI にヒントをもらう",
+  "engine": "index.ts",
+  "ui": "ui.ts",
+  "pluginApi": "0.1.0"
+}

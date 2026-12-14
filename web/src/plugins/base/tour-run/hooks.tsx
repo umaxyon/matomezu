@@ -1,5 +1,5 @@
 // ツアーを始めるフック。始めると窓に 1 つだけ出す（見せている間に始めれば、前のツアーは見たところまでで、途中でやめたとして終わり、
-// そのスクリーンを閉じる。戻る先は前のツアーのを継ぐ）
+// そのスクリーンを閉じる。戻る先と、戻すときに戻す値は前のツアーのを継ぐ）
 import { useCallback } from "react"
 import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useReadState } from "../../../ui/store-context"
@@ -42,6 +42,7 @@ export function useStartTour(): (key: string, spots: readonly TourSpot[], report
         asking: false,
         tourScreen: NO_TOUR_SCREEN,
         from: was ? was.from : startPlaceOf(read().window),
+        ...(was?.restores ? { restores: was.restores } : {}),
         ...(report ? { report } : {}),
       })
     },

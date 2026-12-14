@@ -1,7 +1,7 @@
-// 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（文・前へ・n / m・次へか終わる・×）を出す。
+// 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（Markdown の文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
-// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンを残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える
+// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -11,15 +11,15 @@ import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
 import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
-import { holdLandmarkOpen, landmarkElement } from "../landmark/landmarks"
+import { landmarkElement, presentLandmark } from "../landmark/landmarks"
+import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
-import { EmojiText } from "../text/EmojiText"
 import { TOUR_SCOPE } from "./commands"
 import { useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type TourSpot } from "./spot"
 import { steppedBy, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
 import styles from "./Tour.module.css"
-import { useLeaveTourScreen, useShowTourSpot } from "./tour-screen"
+import { useLeaveTourScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
 const END_WIDTH = 440
@@ -34,6 +34,7 @@ function TourView({ run }: { run: TourRun }) {
   const update = useUpdatePluginState(kit, TOUR_RUN)
   const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowTourSpot()
+  const showView = useShowTourView()
   const leave = useLeaveTourScreen()
   const reportEnd = useReportTourEnd()
   const asking = run.asking
@@ -48,15 +49,21 @@ function TourView({ run }: { run: TourRun }) {
   useEffect(() => {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
-  }, [spot, showSpot])
+    else if (spot.view !== undefined) showView(spot.view)
+  }, [spot, showSpot, showView])
   // キーはツアーの中に焦点があるときだけツアーが引くので、焦点を外へ落とさない（［前へ］が押せなくなった・確かめを閉じたときは［次へ］へ）
   useEffect(() => {
     if (asking) return
     const at = document.activeElement
     if (!at || at === document.body || (at === previous.current && run.at === 0)) next.current?.focus()
   }, [run.at, asking])
-  // 入れ物（メニューなど）の中のランドマークを指す間は、入れ物に見せたまま持ってもらう（スポットを離れたら離す）
-  useEffect(() => (isLandmarkSpot(spot) ? holdLandmarkOpen(spot.landmark) : undefined), [spot])
+  // ランドマークを指す間は、その準備を呼び、入れ物（メニューなど）の中の物なら見せたまま持ってもらう（スポットを離れたら離して戻す。ここに留まって終えるなら、準備は残す）
+  const staying = useRef(false)
+  useEffect(() => {
+    if (!isLandmarkSpot(spot)) return
+    const release = presentLandmark(spot.landmark)
+    return () => release(staying.current)
+  }, [spot])
 
   const target = useCallback((): WindowBox | null => {
     if (isLandmarkSpot(spot)) {
@@ -72,6 +79,7 @@ function TourView({ run }: { run: TourRun }) {
 
   const step = (by: -1 | 1) => update(now => (now && now.key === run.key ? steppedBy(now, by) : now))
   const end = (back: boolean, outcome: TourOutcome) => {
+    staying.current = !back
     reset()
     reportEnd(run, outcome)
     leave(run, back)
@@ -87,9 +95,7 @@ function TourView({ run }: { run: TourRun }) {
             <button type="button" className={styles.close} aria-label={t("End tour")} onClick={() => setAsking(true)}>
               ×
             </button>
-            <p className={styles.text}>
-              <EmojiText text={spot.text} />
-            </p>
+            <CompactMarkdown className={styles.text} text={spot.text} of={`${run.key}:${run.at}`} onSkin inheritSize />
             {pointing && !pointed && (
               <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
             )}

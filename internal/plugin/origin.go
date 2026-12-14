@@ -29,15 +29,18 @@ const (
 	OriginNpm    OriginKind = "npm"    // npm のパッケージ
 	OriginURL    OriginKind = "url"    // URL の zip・tgz
 	OriginUpload OriginKind = "upload" // 画面から送った zip
+	// OriginBundled は、同梱プラグイン（実行ファイルに埋め込んだ zip）。画面の設定画面からだけ名指す（利用者が打つ文字からは作らない）
+	OriginBundled OriginKind = "bundled"
 )
 
-// Source は、利用者が名指したインストール元（Kind で種類を分け、その種類のフィールドだけを持つ。upload は窓が送った zip で、ここでは名指さない）。
+// Source は、利用者が名指したインストール元（Kind で種類を分け、その種類のフィールドだけを持つ。upload は窓が送った zip で、ここでは名指さない。bundled は同梱プラグインの id）。
 // 利用者が打つ文字（コマンドの引数・画面の入力Form）は SourceFromText で分ける。種類を知っている呼び手は直に作る
 type Source struct {
 	Kind OriginKind `json:"kind"` // path・npm・url
 	Path string     `json:"path,omitempty"`
 	Spec string     `json:"spec,omitempty"` // npm の名前と版（@you/hello@1.2.0）
 	URL  string     `json:"url,omitempty"`
+	ID   string     `json:"id,omitempty"` // bundled: 同梱プラグインの id
 }
 
 // WindowsPath は、Windows の形のパス（C:\… や C:/…）
@@ -70,7 +73,7 @@ type Origin struct {
 // originFile は、写した物のフォルダの中の、インストール元の記録
 const originFile = ".origin.json"
 
-// Same は、o と p が同じ所から来たと言えるか。URL と画面から送った物は、いつも言えない
+// Same は、o と p が同じ所から来たと言えるか。同梱プラグインどうしは言える（入れ替える物は同じ id のフォルダの物なので、id は比べない）。URL と画面から送った物は、いつも言えない
 func (o Origin) Same(p Origin) bool {
 	if o.Kind != p.Kind {
 		return false
@@ -80,6 +83,8 @@ func (o Origin) Same(p Origin) bool {
 		return o.Path != "" && o.Path == p.Path
 	case OriginNpm:
 		return o.Name != "" && o.Registry == p.Registry && o.Name == p.Name
+	case OriginBundled:
+		return true
 	default:
 		return false
 	}

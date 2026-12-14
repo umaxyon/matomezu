@@ -10,6 +10,7 @@ import {
   added,
   apiAllowed,
   baseAllowed,
+  bundled,
   CRATES,
   crateOf,
   filesEnding,
@@ -52,7 +53,7 @@ test("web/src の直下は、決めたクレートとファイルだけ", () => 
 
 // 規則はファイルの rel を / 区切りで照合する。rel が OS の区切りのままだと、絞り込みが 0 件になって黙って通る
 test("規則が照合するファイルの rel は / 区切りで、web/src のファイルはどれもクレートかの直下のファイルに当たる", () => {
-  expect([...sources, ...added].filter(f => f.rel.includes("\\")).map(f => f.rel)).toEqual([])
+  expect([...sources, ...added, ...bundled].filter(f => f.rel.includes("\\")).map(f => f.rel)).toEqual([])
   expect(sources.filter(f => ![...CRATES, ...ROOT_FILES].includes(crateOf(f.rel))).map(f => f.rel)).toEqual([])
 })
 
@@ -462,6 +463,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   firewall: [],
   npmreg: [],
   ptyrun: [],
+  bundled: [],
 }
 
 test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {

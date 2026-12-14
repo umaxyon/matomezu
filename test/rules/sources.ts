@@ -111,6 +111,13 @@ export const plugins = folders.filter(name => existsSync(join(ADDED, name, "mato
 // 連携ポイント: 名前が「<見本>-spec」で、matomezu.json を持たず、対になる見本（その連携ポイントの持ち主）がある
 const SPEC = /^(.+)-spec$/
 export const specs = folders.filter(name => !plugins.includes(name) && plugins.includes(SPEC.exec(name)?.[1] ?? ""))
+
+// 同梱プラグイン（bundled-plugins/<名前>。それぞれ開発者プロジェクトの形）のファイルと、そのフォルダ
+export const BUNDLED = join(ROOT, "bundled-plugins")
+export const bundled = filesUnder(BUNDLED)
+  .filter(path => /\.tsx?$/.test(path))
+  .map(path => ({ path, rel: relative(BUNDLED, path), text: readFileSync(path, "utf8") }))
+export const bundledFolders = readdirSync(BUNDLED).filter(name => statSync(join(BUNDLED, name)).isDirectory())
 export const specOwner = (spec: string) => SPEC.exec(spec)![1]!
 export const named = (names: readonly string[], s: string) => names.some(n => s === n || s.startsWith(`${n}/`))
 // 読み込みの名前と、型だけ（import type・export type）か

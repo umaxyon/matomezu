@@ -18,12 +18,12 @@
 
 ## テスト
 
-- 単体のテストは `test/` の下に、確かめる物の置き場で分けて置く。クレートの物は `test/<クレート>/`、プラグインの物は `test/plugins/<プラグインの置き場>/`（`web/src/plugins` と同じ並び。`base`・`items/line` など）、`scripts/` のスクリプトの物は `test/scripts/`。AI ごとの部品（`clients/<AI の名前>/`）の TS の物は `test/clients/<AI の名前>/`。`test/` の直下には全体を見張るテストだけを置き、規約を見張るテストは `test/rules/<規約の md の名前>.test.ts` に置く（テストが見張る）。単体のテストの手伝いのファイルは、使うテストの置き場に置く（いくつもの置き場で使う物は `test/` の直下。テストが見張る）
+- 単体のテストは `test/` の下に、確かめる物の置き場で分けて置く。クレートの物は `test/<クレート>/`、プラグインの物は `test/plugins/<プラグインの置き場>/`（`web/src/plugins` と同じ並び。`base`・`items/line` など）、`scripts/` のスクリプトの物は `test/scripts/`。AI ごとの部品（`clients/<AI の名前>/`）の TS の物は `test/clients/<AI の名前>/`。`test/` の直下には全体を見張るテストだけを置き、規約を見張るテストは `test/rules/<規約の md の名前>.test.ts` に置く（テストが見張る）。単体のテストの手伝いのファイルは、使うテストの置き場に置く（いくつもの置き場で使う物は `test/` の直下。テストが見張る）。見本と同梱プラグインのテストは、「プラグイン」の「何をどこに置くか」「見本」のとおりそのプロジェクトの中に置く
 - `eval/` の下（描き方の指針を比べる道具など、実験の道具）は規約の外。そのコードの単体のテストは `test/eval/` に置く（テストが見張る）
-- 作業中と、integration（「コミット」）に入れる前は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）。全部のテストは流さない（引数なしの `bun test`・`bun run test:go`・`bun run e2e` など）。テストを流すメモリの枠や上限を、手で（`systemd-run` などで）選んで流さない。枠と上限は scripts のスクリプトが選ぶ（どちらも Claude Code ではフックが断る）。型の確かめ（`bun run typecheck`）は、手で流してよい
+- 作業中と、integration（「コミット」）に入れる前は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）。全部のテストは流さない（引数なしの `bun test`・`bun run test`・`bun run test:go`・`bun run e2e` など）。テストを流すメモリの枠や上限を、手で（`systemd-run` などで）選んで流さない。枠と上限は scripts のスクリプトが選ぶ（どちらも Claude Code ではフックが断る）。型の確かめ（`bun run typecheck`）は、手で流してよい
 - `internal/storage` を直したときは、`MATOMEZU_TEST_STORE=postgres` を付けても流す
 - 全部のテストは、テスター（integration に入った物の全部のテストを見るワークルーム。手順は `.claude/tester.md`）が `scripts/tester.ts` で流す（「コミット」）
-  - 単体: `bun test`
+  - 単体: `bun run test`（`bun test ./test ./bundled-plugins`）
   - Go: `bun run test:go`（`go test ./...`）
   - Go（PostgreSQL）: `MATOMEZU_TEST_STORE=postgres go test ./internal/storage`（流すマシンに PostgreSQL のサーバーか Docker が要る。無ければ流しきれなかった段になる）
   - 型: `bun run typecheck`
@@ -50,6 +50,7 @@
 ## ビルドと常駐
 
 - ホストのエンジン（`web/src/engine`）か、それが読む物（「構造とクレート」の「クレート」の表の `engine` の行）を直したら `bun run build:engine` で `internal/engine/engine.js` を作り直す（テストが見張る）
+- 同梱プラグインを直したら、`matomezu.json` の `version` を上げる（テストが見張る）
 - 開発は `bun run dev`。Go の常駐を `.dev-home` で立て、`web/dist` を配る。ポートは `bun run dev --port <番号>` で選び、`.dev-home` が覚える。`bun run dev` は、その worktree の HEAD が動けば作り直す。main の worktree では回さない（5300 はテスターが作り直す）。コミットする前の Go の直しは起動し直して試す。開いているタブは読み直す
 - Go の実行ファイルは `scripts/go-build.ts` で組み、`go build` を直に流さない（Mac の署名の識別子を付け直すため。「構造とクレート」の「常駐の入口とホストどうしのやり取り」）。テストが見張る
 - 配る実行ファイルは、ビルドタグ `embed` で組む。開発のときだけ使う Go の物は、ビルドタグ `!embed` のファイルに置く。本番のコードから呼ぶ所が要るときは、同じフォルダのビルドタグ `embed` のファイルに、同じ名前の中身の無い物を置く。`embed` のファイルの物が `!embed` のファイルにもあることは、テストが見張る
