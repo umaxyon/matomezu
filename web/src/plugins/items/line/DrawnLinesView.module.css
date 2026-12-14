@@ -57,7 +57,8 @@
   box-sizing: border-box;
   max-width: 100%;
   padding: 1px 5px;
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
+  font-feature-settings: var(--page-font-features);
   font-size: 11px;
   line-height: 1.35;
   color: var(--line-text);

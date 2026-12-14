@@ -370,18 +370,28 @@ test("internal/engine/engine.js は web/src/engine/engine.ts から作り直し�
 })
 
 // ビルドと常駐: 字の幅の表が、配るフォントから作り直したものと同じか（フォントの版を変えたら bun scripts/fonts.ts widths）。画面が先に読む字の範囲が、範囲の分け方に合っているか
-test("web/src/plugins/base/text/noto-sans-jp.ts は配るフォントから作り直したものと同じ", async () => {
-  const out = join(mkdtempSync(join(tmpdir(), "fonts-")), "noto-sans-jp.ts")
+test("web/src/plugins/base/text/page-font-widths.ts は配るフォントから作り直したものと同じ", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "fonts-")), "page-font-widths.ts")
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "widths", out], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
-  expect(readFileSync(join(ROOT, "web/src/plugins/base/text/noto-sans-jp.ts"), "utf8")).toBe(readFileSync(out, "utf8"))
+  expect(readFileSync(join(ROOT, "web/src/plugins/base/text/page-font-widths.ts"), "utf8")).toBe(
+    readFileSync(out, "utf8"),
+  )
+})
+
+test("配る @font-face のどれで描いても、字の幅は表と同じ（字体の間で幅の違う字は、後ろの字体が受け持たない）", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fonts-"))
+  const copy = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await copy.exited).toBe(0)
+  const check = Bun.spawn(["bun", "scripts/fonts.ts", "check", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await check.exited).toBe(0)
 })
 
 test("先に読む字（first.txt）は、1 字ずつ別の字の範囲に当たり、よく使う範囲（かなと latin）を含む", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
-  const css = readFileSync(join(dir, "noto-sans-jp.css"), "utf8")
+  const css = readFileSync(join(dir, "page-fonts.css"), "utf8")
   const faces = [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-400-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(
     m => ({
       name: m[1],
