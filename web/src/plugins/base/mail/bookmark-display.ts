@@ -1,3 +1,4 @@
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { paletteInk } from "../../../core/skin"
 import { birdColors } from "../birds/colors"
 import { BOOKMARK_TONES } from "../bookmarks/tones"
@@ -23,6 +24,7 @@ export type MailSenderBird = NonNullable<ReturnType<typeof mailSenderBird>>
 
 // 1 通ごとのしおりは送り手のワークルームの今の色を使い、ワークルームが空室になったら絵だけ封筒の絵に替える
 export function mailBookmarksOf(
+  catalog: Pick<CoreCatalog, "enumValues" | "enums">,
   unread: readonly Mail[],
   participants: readonly Participant[],
   workrooms: readonly Workroom[],
@@ -30,7 +32,7 @@ export function mailBookmarksOf(
   return unread.map(mail => {
     const room = senderRoomOf(mail, workrooms)
     const bird = mailSenderBird(mail, participants, workrooms)
-    const color = room ? birdColors(room.bird, room.palette).flag : undefined
+    const color = room ? birdColors(catalog, room.bird, room.palette).flag : undefined
     return {
       mail,
       bird,

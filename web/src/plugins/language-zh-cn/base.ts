@@ -743,6 +743,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Black Sesame": "黑芝麻",
   "@matomezu/base:Wisteria": "紫藤",
   "@matomezu/base:Mint Chocolate": "薄荷巧克力",
+  "@matomezu/base:Bird palette": "鸟的配色",
+  "@matomezu/base:Unknown palette {id}": "未知的配色 {id}",
   "@matomezu/base:Line breaks in a paragraph": "段落中的换行",
   "@matomezu/base:Line break": "换行",
   "@matomezu/base:Space (GFM)": "空格（GFM）",
