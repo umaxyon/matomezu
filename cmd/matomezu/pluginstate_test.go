@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/home"
 )
 
 // matomezu list-plugins の行: 列をそろえ、様子は短い英語で。外した物の版は -
@@ -36,5 +39,33 @@ func TestWritePluginStates(t *testing.T) {
 	writePluginStates(&b, nil)
 	if b.String() != "No plugins are installed.\n" {
 		t.Fatalf("none = %q", b.String())
+	}
+}
+
+// 利用者だけが打てる: 端末でなければ常駐に頼まずに断り、訊かれていいえなら頼まない
+func TestPluginCommandsAreTheUsers(t *testing.T) {
+	t.Parallel()
+	noServer := func() (*home.Server, error) {
+		t.Helper()
+		t.Fatal("asked the server")
+		return nil, nil
+	}
+	runs := map[string]func(terminalIO) error{
+		"list-plugins":     func(io terminalIO) error { return (&listPluginsCmd{}).run(io, noServer) },
+		"disable-plugin":   func(io terminalIO) error { return (&disablePluginCmd{ID: "@you/hello"}).run(io, noServer) },
+		"reset-ui-mapping": func(io terminalIO) error { return (&resetUiMappingCmd{}).run(io, noServer) },
+	}
+	for name, run := range runs {
+		var out strings.Builder
+		if err := run(terminalIO{on: func() bool { return false }, in: strings.NewReader(""), out: &out}); !errors.Is(err, errNotTerminal) {
+			t.Fatalf("%s from an AI = %v", name, err)
+		}
+		if name == "list-plugins" {
+			continue
+		}
+		out.Reset()
+		if err := run(terminalIO{on: func() bool { return true }, in: strings.NewReader("n\n"), out: &out}); err != nil || !strings.HasSuffix(out.String(), "[Y/n] Nothing was changed.\n") {
+			t.Fatalf("%s answered no = %v %q", name, err, out.String())
+		}
 	}
 }
