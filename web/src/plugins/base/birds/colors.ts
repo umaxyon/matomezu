@@ -129,8 +129,8 @@ export const originalPalette = (bird: Bird): string => BIRD_ORIGINAL_PALETTE[bir
 // 機能台帳の配色（並びは機能台帳に入った順。形に合わない値は外す）。title は値を足したプラグインの文言の鍵
 export const birdPalettesOf = (catalog: Catalog) =>
   enumValuesOf(catalog, BIRD_PALETTE.id).flatMap(v => {
-    const colors = paletteColorsOf(catalog, v.id)
-    return colors ? [{ id: v.id, title: v.title, colors }] : []
+    const colors = BIRD_PALETTE.value.safeParse(v.data)
+    return colors.success ? [{ id: v.id, title: v.title, colors: colors.data }] : []
   })
 
 // 版 1 のワークルームの配色（頭の無い名前）を今の値 id にする。版の移し替えが使うので、値を足し替えても、この並びは変えない

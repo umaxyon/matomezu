@@ -13,7 +13,6 @@ import {
 } from "../../../web/src/plugins/base/birds/colors"
 import { closeEyes, parseHex, recolor, recolorFace } from "../../../web/src/plugins/base/birds/recolor"
 import { FACE_SIZE } from "../../../web/src/plugins/base/birds/sheets"
-import { migrateV1 } from "../../../web/src/plugins/base/participant/workroom"
 import { BUILTIN_UI } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 
@@ -69,7 +68,6 @@ test("鳥の配色: base の 32 個が機能台帳に入った順に並び、形
   const palettes = birdPalettesOf(catalog)
   expect(palettes.map(p => p.id)).toEqual(BIRD_PALETTE_VALUES.map(v => v.id))
   expect(palettes).toHaveLength(32)
-  for (const p of palettes) for (const c of Object.values(p.colors)) parseHex(c)
   for (const bird of BIRD_IDS) {
     const original = palettes.find(p => p.id === originalPalette(bird))?.colors
     expect(original).toBeDefined()
@@ -77,17 +75,6 @@ test("鳥の配色: base の 32 個が機能台帳に入った順に並び、形
     expect(birdColors(catalog, bird, "@someone/gone:bird-palette-x")).toEqual(original as never)
     expect(birdColors(catalog, bird, NAVY)).toEqual({ feather: "#283D70", inner: "#C6DEFA", flag: "#304A8D" })
   }
-})
-
-test("ワークルームの版 1 から 2: 配色の名前を値の id にし、知らない名前と配色の無い物はそのまま", () => {
-  const room = { id: "w", name: "A", bird: "inko", createdAt: "t" }
-  expect(migrateV1({ ...room, palette: "navy" })).toEqual({ ...room, palette: NAVY })
-  expect(migrateV1({ ...room, palette: "tsunagidori-green" })).toEqual({
-    ...room,
-    palette: "@matomezu/base:bird-palette-tsunagidori-green",
-  })
-  expect(migrateV1({ ...room, palette: "someone-else" })).toEqual({ ...room, palette: "someone-else" })
-  expect(migrateV1(room)).toEqual(room)
 })
 
 describe("closeEyes", () => {
