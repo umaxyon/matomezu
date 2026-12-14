@@ -2,7 +2,7 @@
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
 // 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える。
-// スポットが絵（列挙 tour-picture の値）を名指せば、文の下に、値を足したプラグインが結んだ絵を出す。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
+// スポットが絵（列挙 tour-picture の値）を名指せば、左に文、右に、値を足したプラグインが結んだ絵を出す（吹き出しを広く）。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
 // 終えると最後の吹き出しの上の辺から飛び去る
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
@@ -159,7 +159,14 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
 
   return (
     <>
-      <CutoutModal label={t("Tour")} target={target} also={also} focus={next} keyScope={TOUR_SCOPE}>
+      <CutoutModal
+        label={t("Tour")}
+        target={target}
+        also={also}
+        focus={next}
+        keyScope={TOUR_SCOPE}
+        wide={picture !== undefined}
+      >
         {pointed => (
           <div className={styles.bubble}>
             <button type="button" className={styles.close} aria-label={t("End tour")} onClick={() => setAsking(true)}>
@@ -172,8 +179,26 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
                 </BirdWalk>
               )}
             </div>
-            <CompactMarkdown className={styles.text} text={spot.text} of={`${run.key}:${run.at}`} onSkin inheritSize />
-            {picture !== undefined && <div className={styles.picture}>{picture}</div>}
+            {picture === undefined ? (
+              <CompactMarkdown
+                className={styles.text}
+                text={spot.text}
+                of={`${run.key}:${run.at}`}
+                onSkin
+                inheritSize
+              />
+            ) : (
+              <div className={styles.withPicture}>
+                <CompactMarkdown
+                  className={styles.text}
+                  text={spot.text}
+                  of={`${run.key}:${run.at}`}
+                  onSkin
+                  inheritSize
+                />
+                <div className={styles.picture}>{picture}</div>
+              </div>
+            )}
             {pointing && !pointed && (
               <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
             )}
