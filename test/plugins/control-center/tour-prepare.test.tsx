@@ -2,7 +2,6 @@
 // ツアーを「ここに留まる」で終えれば、出した画面のまま
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { LEFT_SIDE_PANEL_STATE } from "../../../web/src/plugins/base/left-side-panel/state"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
@@ -60,6 +59,13 @@ test("プロジェクトのボタンを指すスポットはプロジェクト�
   expect(area(store)).toBe(LIBRARY_AREA)
 })
 
+test("プロジェクトのボタンを指すスポットは、ボタンと出したプロジェクトの画面の両方を枠で囲む", async () => {
+  const store = renderScreen()
+  await startWithLibrary(store)
+  await frames()
+  expect(document.querySelectorAll("[data-cutout-frame]").length).toBe(2)
+})
+
 test("ここに留まって終えると、プロジェクトを出したまま", async () => {
   const store = renderScreen()
   await startWithLibrary(store)
@@ -68,17 +74,17 @@ test("ここに留まって終えると、プロジェクトを出したまま",
   expect(area(store)).toBe(PROJECTS_AREA)
 })
 
-// 左サイドパネルが開いているか（閉じていれば値が無いか NO_STATE）
-const sidePanelOpen = (store: Store) => {
-  const v = pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, LEFT_SIDE_PANEL_STATE)
-  return v !== undefined && v !== NO_STATE
-}
+// 左サイドパネルが開いているか（閉じていれば値が無い）
+const sidePanelOpen = (store: Store) =>
+  pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, LEFT_SIDE_PANEL_STATE) !== undefined
 
 test("横断検索のボタンを指すスポットは横断検索のサイドパネルを開き、次のスポットへ進むと閉じる", async () => {
   const store = renderScreen()
   expect(sidePanelOpen(store)).toBe(false)
   await startWithLibrary(store, WIDE_SEARCH_LANDMARK.id)
   expect(sidePanelOpen(store)).toBe(true)
+  await frames()
+  expect(document.querySelectorAll("[data-cutout-frame]").length).toBe(2)
   fireEvent.click(tour().getByRole("button", { name: "次へ" }))
   expect(sidePanelOpen(store)).toBe(false)
 })

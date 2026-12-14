@@ -657,6 +657,19 @@ textarea.control {
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
 }
+svg.cutoutCurtain {
+  background: none;
+  pointer-events: none;
+}
+.cutoutShade {
+  fill: rgba(0, 0, 0, 0.55);
+}
+.cutoutFrame {
+  position: absolute;
+  border: 3px solid var(--skin-accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
 .cutoutBubble {
   position: absolute;
   width: min(320px, calc(100vw - 24px));

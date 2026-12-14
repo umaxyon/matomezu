@@ -41,6 +41,7 @@ import { kit } from "../kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../slots"
 import {
   AREA_TILES_LANDMARK,
+  CONTENT_AREA_LANDMARK,
   LIBRARY_BUTTON_LANDMARK,
   MAILBOX_BUTTON_LANDMARK,
   PROJECTS_BUTTON_LANDMARK,
@@ -48,6 +49,10 @@ import {
   USAGE_TOURS_LANDMARK,
   WIDE_SEARCH_LANDMARK,
 } from "../usage-tour"
+
+// base のランドマーク: 開いている左サイドパネル（横断検索のボタンが出す物）
+const LEFT_SIDE_PANEL_LANDMARK_ID = "@matomezu/base:left-side-panel"
+
 import styles from "./UserPanel.module.css"
 
 // 設定画面の「更新」の設定カテゴリの id
@@ -62,6 +67,7 @@ type Tile = {
   command?: CommandId
   landmark?: string
   prepare?: () => () => void
+  shows?: string // 準備が出す物のランドマーク（ツアーは、ボタンと一緒に抜いて見せる）
 }
 
 // コントロールセンターが置く画面のボタンのランドマーク（画面のウィジェットの id ごと）
@@ -136,6 +142,7 @@ export function UserPanel({
       command: a.command,
       landmark: AREA_LANDMARKS.get(a.id),
       prepare: a.dialog ? undefined : showFor(a.id),
+      shows: a.dialog ? undefined : CONTENT_AREA_LANDMARK.id,
     })),
     {
       label: t("Wide search"),
@@ -144,6 +151,7 @@ export function UserPanel({
       pressed: wideSearch.open,
       landmark: WIDE_SEARCH_LANDMARK.id,
       prepare: openSearch,
+      shows: LEFT_SIDE_PANEL_LANDMARK_ID,
     },
   ]
   return (
@@ -219,7 +227,7 @@ function TileButton({ tile }: { tile: Tile }) {
 
 function LandmarkTile({ tile, landmark }: { tile: Tile; landmark: string }) {
   const named = useLandmarkRef<HTMLButtonElement>(landmark)
-  const prepared = useLandmarkPrepare<HTMLButtonElement>(landmark, tile.prepare ?? (() => () => {}))
+  const prepared = useLandmarkPrepare<HTMLButtonElement>(landmark, tile.prepare ?? (() => () => {}), tile.shows)
   const ref = useCallback(
     (el: HTMLButtonElement | null) => {
       named(el)
