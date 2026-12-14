@@ -1,6 +1,7 @@
 // 書き出した HTML のスクリプト: ページタブで見せるページを替え、紙をドラッグ（指 1 本）で動かし、ホイールとつまむ（指 2 本）と拡大縮小の帯で拡大縮小する。
 // 書き出した HTML に、この関数の文をそのまま入れて動かす（外の物を何も指さない。document と Math と window だけを使う）。
-// はじめとタブを替えたときは、幅に合わせる（100% より大きくしない）。拡大縮小の帯: －・倍率・＋・幅に合わせる・全体（全体は紙が全部入る大きさ）
+// はじめとタブを替えたときは、幅に合わせる（100% より大きくしない）。拡大縮小の帯: －・倍率・＋・幅に合わせる・全体（全体は紙が全部入る大きさ）。
+// 動かさずに離した所が外へのリンク（http・https・mailto。HTML のページの枠の中のリンクも）なら、新しいタブで開く（ドラッグで動かすので、紙の上の物は押しを受けない）
 
 export function exportViewer(): void {
   const view = document.querySelector<HTMLElement>(".mz-view")
@@ -79,7 +80,22 @@ export function exportViewer(): void {
     },
     { passive: false },
   )
-  // 押している指（ポインタ）: 1 本なら動かし、2 本ならつまむ
+  // 窓の中の点 (cx, cy) の下の、外へのリンクの行き先（無ければ空）。枠は押しを受けないので、枠の中は枠の文書で探す
+  const linkAt = (cx: number, cy: number): string => {
+    let found = document.elementFromPoint(cx, cy)
+    for (const frame of Array.from(tabs[current]?.querySelectorAll("iframe") ?? [])) {
+      const r = frame.getBoundingClientRect()
+      const inner = frame.contentDocument
+      if (!inner || frame.offsetWidth === 0 || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) continue
+      const scale = r.width / frame.offsetWidth
+      found = inner.elementFromPoint((cx - r.left) / scale, (cy - r.top) / scale)
+    }
+    const href = found?.closest("a[href]")?.getAttribute("href") ?? ""
+    return /^(https?:|mailto:)/i.test(href) ? href : ""
+  }
+  // 押している指（ポインタ）: 1 本なら動かし、2 本ならつまむ。moved は、押してから動かした長さ（リンクを押したかを見る）
+  const CLICK_PX = 5
+  let moved = 0
   const pointers = new Map<number, { x: number; y: number }>()
   let pinch: { distance: number; zoom: number } | null = null
   const spread = () => {
@@ -89,6 +105,7 @@ export function exportViewer(): void {
   }
   view.addEventListener("pointerdown", e => {
     view.setPointerCapture(e.pointerId)
+    if (pointers.size === 0) moved = 0
     pointers.set(e.pointerId, local(e))
     view.classList.add("mz-grabbing")
     const s = spread()
@@ -96,8 +113,12 @@ export function exportViewer(): void {
   })
   view.addEventListener("pointermove", e => {
     const before = pointers.get(e.pointerId)
-    if (!before) return
+    if (!before) {
+      if (e.pointerType === "mouse") view.classList.toggle("mz-link", linkAt(e.clientX, e.clientY) !== "")
+      return
+    }
     const at = local(e)
+    moved += Math.hypot(at.x - before.x, at.y - before.y)
     if (pinch) {
       const was = spread()
       pointers.set(e.pointerId, at)
@@ -114,7 +135,12 @@ export function exportViewer(): void {
     apply()
   })
   const release = (e: PointerEvent) => {
+    const alone = pointers.size === 1 && pinch === null
     pointers.delete(e.pointerId)
+    if (e.type === "pointerup" && alone && moved < CLICK_PX) {
+      const href = linkAt(e.clientX, e.clientY)
+      if (href !== "") window.open(href, "_blank", "noopener")
+    }
     const s = spread()
     pinch = s ? { distance: s.distance, zoom } : null
     if (pointers.size === 0) view.classList.remove("mz-grabbing")

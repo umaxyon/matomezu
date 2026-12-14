@@ -1,7 +1,8 @@
 // HTML の書き出し: 印刷プレビューの［HTML で書き出す］で、並べた紙を読むだけの HTML のファイル 1 つにして落とす。
-// 落としたファイルは、外への要求を全部断っても、ページタブで替えられ、画像（data: の物も、アセットの物も）と字（Noto Sans JP）が出て、何も読みに行かない
+// 落としたファイルは、外への要求を全部断っても、ページタブで替えられ、画像（data: の物も、アセットの物も）と字（Noto Sans JP）が出て、何も読みに行かない。外へのリンクは、動かさずに押すと新しいタブで開く
 import { testBook, testPage } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
+import { afterFrames } from "./helpers/frames"
 import { openLibraryScreen } from "./helpers/library"
 import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -17,16 +18,15 @@ test.use({
       testPage("@matomezu/markdown:markdown", "m1", { title: "概要", text: "# 概要の見出し\n\n説明の文" }),
       testPage("@matomezu/html:html", "h1", {
         title: "手順",
-        html: `<html><body><p>手順の文</p><img alt="印" src="${PNG}" width="40" height="40"></body></html>`,
+        html: `<html><body><p>手順の文</p><p><a href="https://example.com/doc">外の資料</a></p><img alt="印" src="${PNG}" width="40" height="40"></body></html>`,
       }),
     ]),
   ],
 })
 
-test("書き出した HTML は、外を読まずに開け、ページタブで替えられ、画像と字が出る", { tag: "@chromium" }, async ({
-  page,
-  context,
-}) => {
+test("書き出した HTML は、外を読まずに開け、ページタブで替えられ、画像と字が出て、外へのリンクは押すと新しいタブで開く", {
+  tag: "@chromium",
+}, async ({ page, context }) => {
   await openFirstBook(page)
   await pickFromMenu(page, "印刷プレビュー")
   const panel = rightSidePanel(page)
@@ -46,8 +46,27 @@ test("書き出した HTML は、外を読まずに開け、ページタブで�
   await tabs.nth(1).click()
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
   const frame = viewer.frameLocator(".mz-tab:not([hidden]) iframe")
-  await expect(frame.locator("p")).toHaveText("手順の文")
+  await expect(frame.locator("p").first()).toHaveText("手順の文")
   await expect.poll(() => frame.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1)
+
+  // 枠の中の外へのリンクは、動かさずに押すと新しいタブで開き、ドラッグでは開かない
+  await context.route("https://example.com/**", route => route.fulfill({ contentType: "text/html", body: "<p>外</p>" }))
+  const link = await frame.locator("a").boundingBox()
+  if (!link) throw new Error("no link")
+  const [opened] = await Promise.all([
+    context.waitForEvent("page"),
+    viewer.mouse.click(link.x + link.width / 2, link.y + link.height / 2),
+  ])
+  await expect.poll(() => opened.url()).toContain("https://example.com/doc")
+  await opened.close()
+  let more = 0
+  context.on("page", () => more++)
+  await viewer.mouse.move(link.x + link.width / 2, link.y + link.height / 2)
+  await viewer.mouse.down()
+  await viewer.mouse.move(link.x + link.width / 2 + 40, link.y + link.height / 2 + 40, { steps: 4 })
+  await viewer.mouse.up()
+  await afterFrames(viewer)
+  expect(more).toBe(0)
 
   // 拡大縮小の帯の＋で倍率が上がる
   const shown = viewer.locator(".mz-zoom output")
