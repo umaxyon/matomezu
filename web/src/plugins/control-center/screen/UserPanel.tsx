@@ -1,8 +1,9 @@
-// 左の列の最上段: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
+// 利用者パネル（サイドカラムに置く）: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・ボタンの並び（スロット content-areas の並び。郵便箱・書庫・プロジェクト・横断検索など。入らなければ折り返す）。
+// 画面のボタンはコンテンツエリアをその画面に替え、左サイドパネルのボタンはそのタブを開け閉めし、全体設定は設定画面を開く。
 // 新しい版（matomezu の、または同梱プラグインの）があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import { type ReactNode, useCallback, useRef } from "react"
 import type { WidgetId } from "../../../plugin-api"
-import { type CommandId, type DialogTaking, type MessageKey, NO_NAME } from "../../../plugin-api"
+import { type CommandId, NO_NAME } from "../../../plugin-api"
 import {
   PluginViewBoundary,
   useActions,
@@ -32,17 +33,17 @@ import {
   useLandmarkPrepare,
   useLandmarkRef,
   useLeftSidePanel,
+  useLeftSidePanelShows,
   useOpenLeftSidePanel,
   useOpenSettings,
+  useToggleLeftSidePanel,
   useUpdateStatus,
   useUserName,
-  useWideSearchPanel,
   YouOrVisitor,
 } from "../../base/ui"
 import { CONTENT_AREA } from "../control-center"
-import { SearchIcon } from "../icons"
 import { kit } from "../kit"
-import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../slots"
+import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA, WIDE_SEARCH_TILE } from "../slots"
 import {
   AREA_TILES_LANDMARK,
   CONTENT_AREA_LANDMARK,
@@ -53,9 +54,10 @@ import {
   USAGE_TOURS_LANDMARK,
   WIDE_SEARCH_LANDMARK,
 } from "../usage-tour"
+import { type PanelTile, type ScreenTile, useContentAreas } from "./areas"
 import styles from "./UserPanel.module.css"
 
-// base のランドマーク: 開いている左サイドパネル（横断検索のボタンが出す物）
+// base のランドマーク: 開いている左サイドパネル（左サイドパネルを開け閉めするボタンが出す物）
 const LEFT_SIDE_PANEL_LANDMARK_ID = "@matomezu/base:left-side-panel"
 
 // 設定画面の「更新」の設定カテゴリの id
@@ -73,97 +75,31 @@ type Tile = {
   shows?: string // 準備が出す物のランドマーク（ツアーは、ボタンと一緒に抜いて見せる）
 }
 
-// コントロールセンターが置く画面のボタンのランドマーク（画面のウィジェットの id ごと）
-const AREA_LANDMARKS = new Map<string, string>([
+// コントロールセンターが置くボタンのランドマーク（スロット content-areas のウィジェットの id ごと）
+const TILE_LANDMARKS = new Map<string, string>([
   [PROJECTS_AREA, PROJECTS_BUTTON_LANDMARK.id],
   [MAILBOX_AREA, MAILBOX_BUTTON_LANDMARK.id],
   [LIBRARY_AREA, LIBRARY_BUTTON_LANDMARK.id],
+  [WIDE_SEARCH_TILE, WIDE_SEARCH_LANDMARK.id],
 ])
 
-// コンテンツエリアの画面のボタン 1 つ（ウィジェットの id と、定義の content-area-tile の名前と絵と、その画面に替えるコマンド。コマンドがあれば、吹き出しにそのキーを添える。
-// dialog があれば、押すと画面を替えずにそのダイアログを開く）
-export type ContentAreaButton = {
-  id: string
-  title: MessageKey
-  icon: ReactNode
-  command?: CommandId
-  dialog?: DialogTaking<undefined>
-}
-
-export function UserPanel({
-  areas,
-  shown,
-  onShow,
-}: {
-  areas: readonly ContentAreaButton[]
-  shown: string | undefined
-  onShow: (to: string) => void
-}) {
+// サイドカラムの利用者パネル（スロット side-column に置くウィジェット user-panel のビュー）
+export function UserPanel() {
   const t = useMessages(kit)
-  const translate = useT()
-  // content-area-tile の dialog は引数を取らないダイアログ（ui.tsx の ContentAreaTile）
-  const { openDialog } = useActions()
   const userName = useUserName()
   const avatar = useAvatar()
-  const wideSearch = useWideSearchPanel()
   const settings = useCommand("@matomezu/base:settings-open")
   const usageTours = useCommand("@matomezu/base:usage-tours-open")
   const tilesLandmark = useLandmarkRef<HTMLDivElement>(AREA_TILES_LANDMARK.id)
   const usageToursLandmark = useLandmarkRef<HTMLButtonElement>(USAGE_TOURS_LANDMARK.id)
   const titleToolsLandmark = useLandmarkRef<HTMLSpanElement>(TITLE_TOOLS_LANDMARK.id)
-  // 画面のボタンのランドマークの準備: コンテンツエリアにその画面を出す（スポットを離れると、出した画面のままなら戻す）
-  const readArea = useReadPluginState(kit, CONTENT_AREA)
-  const setArea = useSetPluginState(kit, CONTENT_AREA)
-  const showFor = useCallback((to: string) => () => putForLandmark(() => readArea(), setArea, to), [readArea, setArea])
-  // 横断検索のボタンのランドマークの準備: 横断検索のサイドパネルを開く（スポットを離れると、横断検索のままなら前の様子に戻す。
-  // 前に閉じていれば閉じ、ほかのタブの組で開いていれば、その組とタブで開き直す）
-  const panel = useLeftSidePanel()
-  const openPanel = useOpenLeftSidePanel()
-  const closePanel = useCloseLeftSidePanel()
-  const searchNow = useRef({ wideSearch, panel })
-  searchNow.current = { wideSearch, panel }
-  const openSearch = useCallback(() => {
-    if (searchNow.current.wideSearch.open) return () => {}
-    const before = searchNow.current.panel
-    searchNow.current.wideSearch.toggle()
-    return () => {
-      if (!searchNow.current.wideSearch.open) return
-      if (before === NO_LEFT_SIDE_PANEL) closePanel()
-      else openPanel(before.entries, before.tab)
-    }
-  }, [openPanel, closePanel])
+  const { tiles, current, show } = useContentAreas()
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
   const bundledNewer = useBundledNewer()
   const newer = (update !== NO_UPDATE_STATUS && update.state === "newer") || bundledNewer.length > 0
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
-  const tiles: Tile[] = [
-    ...areas.map(a => ({
-      label: translate(a.title),
-      // コンテンツエリアを置くプラグインの絵が投げたら、絵を出さない（名前は tip と aria-label に残る）
-      icon: (
-        <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id: a.id }} fallback={null}>
-          {a.icon}
-        </PluginViewBoundary>
-      ),
-      onClick: () => (a.dialog ? openDialog(a.dialog) : onShow(a.id)),
-      pressed: a.id === shown,
-      command: a.command,
-      landmark: AREA_LANDMARKS.get(a.id),
-      prepare: a.dialog ? undefined : showFor(a.id),
-      shows: a.dialog ? undefined : CONTENT_AREA_LANDMARK.id,
-    })),
-    {
-      label: t("Wide search"),
-      icon: <SearchIcon />,
-      onClick: wideSearch.toggle,
-      pressed: wideSearch.open,
-      landmark: WIDE_SEARCH_LANDMARK.id,
-      prepare: openSearch,
-      shows: LEFT_SIDE_PANEL_LANDMARK_ID,
-    },
-  ]
   return (
     <Panel>
       <Band spread>
@@ -210,14 +146,14 @@ export function UserPanel({
             }
           />
         </div>
-        <ToolSwitchFrame shown={shown} />
+        <ToolSwitchFrame shown={current?.id} />
       </div>
       <div className={styles.tiles} ref={tilesLandmark}>
         {tiles.map(tile =>
-          tile.command ? (
-            <CommandTile key={tile.label} tile={tile} command={tile.command} />
+          tile.kind === "panel" ? (
+            <PanelTileButton key={tile.id} tile={tile} />
           ) : (
-            <TileButton key={tile.label} tile={tile} />
+            <ScreenTileButton key={tile.id} tile={tile} shown={tile.id === current?.id} onShow={show} />
           ),
         )}
       </div>
@@ -225,9 +161,79 @@ export function UserPanel({
   )
 }
 
-// 替えるコマンドのある画面のボタン（そのコマンドを出さない窓では描かない）
-function CommandTile({ tile, command }: { tile: Tile; command: CommandId }) {
-  return useCommand(command).shown ? <TileButton tile={tile} /> : null
+// コンテンツエリアに画面を出すボタン（dialog があれば、画面を替えずにそのダイアログを開く）。
+// ランドマークの準備: コンテンツエリアにその画面を出す（スポットを離れると、出した画面のままなら戻す）
+function ScreenTileButton({ tile, shown, onShow }: { tile: ScreenTile; shown: boolean; onShow: (to: string) => void }) {
+  const translate = useT()
+  // content-area-tile の dialog は引数を取らないダイアログ（ui.tsx の ContentAreaTile）
+  const { openDialog } = useActions()
+  const readArea = useReadPluginState(kit, CONTENT_AREA)
+  const setArea = useSetPluginState(kit, CONTENT_AREA)
+  const id = tile.id
+  const prepare = useCallback(() => putForLandmark(() => readArea(), setArea, id), [readArea, setArea, id])
+  const { dialog } = tile
+  return (
+    <TileButton
+      tile={{
+        label: translate(tile.title),
+        icon: <TileIcon id={id} icon={tile.icon} />,
+        onClick: () => (dialog ? openDialog(dialog) : onShow(id)),
+        pressed: shown,
+        command: tile.command,
+        landmark: TILE_LANDMARKS.get(id),
+        prepare: dialog ? undefined : prepare,
+        shows: dialog ? undefined : CONTENT_AREA_LANDMARK.id,
+      }}
+    />
+  )
+}
+
+// 左サイドパネルのエントリを開け閉めするボタン（横断検索など）。
+// ランドマークの準備: そのエントリで左サイドパネルを開く（スポットを離れると、そのエントリのままなら前の様子に戻す。
+// 前に閉じていれば閉じ、ほかのタブの組で開いていれば、その組とタブで開き直す）
+function PanelTileButton({ tile }: { tile: PanelTile }) {
+  const translate = useT()
+  const toggle = useToggleLeftSidePanel()
+  const open = useLeftSidePanelShows(tile.entries)
+  const panel = useLeftSidePanel()
+  const openPanel = useOpenLeftSidePanel()
+  const closePanel = useCloseLeftSidePanel()
+  const now = useRef({ open, panel })
+  now.current = { open, panel }
+  const { entries } = tile
+  const prepare = useCallback(() => {
+    if (now.current.open) return () => {}
+    const before = now.current.panel
+    toggle(entries)
+    return () => {
+      if (!now.current.open) return
+      if (before === NO_LEFT_SIDE_PANEL) closePanel()
+      else openPanel(before.entries, before.tab)
+    }
+  }, [toggle, entries, openPanel, closePanel])
+  return (
+    <TileButton
+      tile={{
+        label: translate(tile.title),
+        icon: <TileIcon id={tile.id} icon={tile.icon} />,
+        onClick: () => toggle(entries),
+        pressed: open,
+        command: tile.command,
+        landmark: TILE_LANDMARKS.get(tile.id),
+        prepare,
+        shows: LEFT_SIDE_PANEL_LANDMARK_ID,
+      }}
+    />
+  )
+}
+
+// ボタンの絵（ボタンを置くプラグインの絵が投げたら、絵を出さない。名前は tip と aria-label に残る）
+function TileIcon({ id, icon }: { id: string; icon: ReactNode }) {
+  return (
+    <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id }} fallback={null}>
+      {icon}
+    </PluginViewBoundary>
+  )
 }
 
 // 画面のボタン 1 つ（ランドマークがあれば、それと準備を付ける）
