@@ -76,6 +76,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-de:Shows the screen in German": "以德語顯示畫面",
   "@matomezu/language-ko:Shows the screen in Korean": "以韓語顯示畫面",
   "@matomezu/language-zh-cn:Shows the screen in Simplified Chinese": "以簡體中文顯示畫面",
+  "@matomezu/language-fr:French": "法語",
+  "@matomezu/language-fr:Shows the screen in French": "以法語顯示畫面",
 }
 
 // 中国語（繁体字）の言語パック

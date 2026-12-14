@@ -1,0 +1,55 @@
+// line の文言のフランス語の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const FR_LINE = {
+  "@matomezu/line:Line": "Ligne",
+  "@matomezu/line:Connect items": "Relier des éléments",
+  "@matomezu/line:Update line": "Mettre à jour la ligne",
+  "@matomezu/line:Reconnect line": "Reconnecter la ligne",
+  "@matomezu/line:Edit line": "Modifier la ligne",
+  "@matomezu/line:Settings…": "Paramètres…",
+  "@matomezu/line:Route": "Tracé",
+  "@matomezu/line:Elbow": "Coudé",
+  "@matomezu/line:Straight": "Droit",
+  "@matomezu/line:Line route": "Tracé des lignes",
+  "@matomezu/line:Line route help":
+    "Comment les lignes sont tracées quand aucun tracé n'est choisi pour la ligne elle-même",
+  "@matomezu/line:Line style": "Style de ligne",
+  "@matomezu/line:Solid": "Continu",
+  "@matomezu/line:Dashed": "Tirets",
+  "@matomezu/line:Start": "Début",
+  "@matomezu/line:End": "Fin",
+  "@matomezu/line:Start head": "Tête de début",
+  "@matomezu/line:End head": "Tête de fin",
+  "@matomezu/line:▶ Filled triangle": "▶ Triangle plein",
+  "@matomezu/line:> Open arrowhead": "> Pointe ouverte",
+  "@matomezu/line:▷ Hollow triangle": "▷ Triangle creux",
+  "@matomezu/line:◆ Filled diamond": "◆ Losange plein",
+  "@matomezu/line:◇ Hollow diamond": "◇ Losange creux",
+  "@matomezu/line:ER: one": "ER : un",
+  "@matomezu/line:ER: many": "ER : plusieurs",
+  "@matomezu/line:ER: zero or one": "ER : zéro ou un",
+  "@matomezu/line:ER: zero or more": "ER : zéro ou plusieurs",
+  "@matomezu/line:ER: one or more": "ER : un ou plusieurs",
+  "@matomezu/line:Ends": "Extrémités",
+  "@matomezu/line:Align ends": "Aligner les extrémités",
+  "@matomezu/line:Keeps the shape and fixes both ends at the middle of their sides, or straight across where the facing sides overlap":
+    "Garde la forme et fixe les deux extrémités au milieu de leurs côtés, ou en ligne droite là où les côtés en vis-à-vis se recouvrent",
+  "@matomezu/line:Free ends": "Extrémités libres",
+  "@matomezu/line:Stops fixing the ends: the sides and places are chosen from the items' positions":
+    "Ne fixe plus les extrémités : les côtés et les places sont choisis d'après la position des éléments",
+  "@matomezu/line:Auto bends": "Coudes automatiques",
+  "@matomezu/line:Drops the moved middle segments and draws the bends automatically":
+    "Supprime les segments intermédiaires déplacés et trace les coudes automatiquement",
+  "@matomezu/line:Auto caption place": "Place automatique de la légende",
+  "@matomezu/line:Puts the caption back at its automatic place on the line":
+    "Remet la légende à sa place automatique sur la ligne",
+  "@matomezu/line:Delete line": "Supprimer la ligne",
+  "@matomezu/line:None": "Aucun",
+  "@matomezu/line:Cancel": "Annuler",
+  "@matomezu/line:OK": "OK",
+  "@matomezu/line:Caption": "Légende",
+  "@matomezu/line:Suggestions": "Suggestions",
+  "@matomezu/line:Does not fit on the paper": "Ne tient pas sur le papier",
+  "@matomezu/line:Right-click: line": "Clic droit : ligne",
+} as const satisfies Partial<Record<MessageKey, string>>

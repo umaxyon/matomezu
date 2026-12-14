@@ -34,12 +34,20 @@ func runUpdate(h *home.Home) error {
 
 // runRestore は、画面で利用者が選んだバックアップのファイル path に、保管庫 h の常駐のデータを戻す: 自分の実行ファイルの matomezu restore を切り離して流す
 // （restore がこの常駐を止め、戻す前のデータを取ってから差し替え、立て直す）
+// 画面から頼まれた事を伝えるため、常駐の合言葉を restoreFromServerEnv に入れて渡す（端末でなくても restore が断らない）
 func runRestore(h *home.Home, path string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return runLogged(h.RestoreLogPath(), exe, "restore", path)
+	s, err := running(h)
+	if err != nil {
+		return err
+	}
+	if s == nil {
+		return errors.New("the server is not running")
+	}
+	return runLoggedWith(h.RestoreLogPath(), []string{restoreFromServerEnv + "=" + s.Token}, exe, "restore", path)
 }
 
 // tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、もう一方の OS の常駐を使っているか、伝えられなければ何もしない
@@ -63,12 +71,20 @@ func updateLog(h *home.Home) (string, error) {
 
 // runLogged は、プログラムを切り離して起動し、出力をファイル path に書かせて（前の中身は消す）、終わりを待つ。起動できなければ、その訳を書く
 func runLogged(path, name string, args ...string) error {
+	return runLoggedWith(path, nil, name, args...)
+}
+
+// runLoggedWith は、runLogged に環境変数 env を足して流す
+func runLoggedWith(path string, env []string, name string, args ...string) error {
 	log, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
 	defer log.Close()
 	cmd := exec.Command(name, args...)
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = detachedHidden()
 	if err := cmd.Start(); err != nil {
