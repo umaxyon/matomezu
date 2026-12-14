@@ -1,7 +1,7 @@
 // ツアー: AI が問いに付けたツアーを、問いの下のボタンから見る。スポットごとに、指す物の所だけ幕を抜いて枠で囲み、そばに吹き出しを出す。
 // ブックの中の場所を指すスポットは、そのページを開いて見せる。× と Escape は「ツアーを終えますか？」と聞き、開始前の場所に戻れる
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, aiView, fullIds, joinParticipant } from "./helpers/ai"
+import { aiPerform, aiView, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -245,14 +245,6 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  // ブックスクリーンのスポットが開く、AI のワーカーブック
-  const { headers: ai } = await joinParticipant(page, "しらべ", { now: "2026-11-23T00:00:00.000Z" })
-  const added = await aiPerform(
-    page,
-    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "作業のメモ" } },
-    ai,
-  )
-  expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
   await page.getByRole("button", { name: "使い方のツアー" }).click()
   const list = page.getByRole("dialog", { name: "使い方のツアー" })
   const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
@@ -301,9 +293,10 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
   await expect(missing).toHaveCount(0)
   for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight")
-  // ブックスクリーンのスポットは、AI のワーカーブックを開いて見せる
+  // ブックスクリーンのスポットは、ページの例として、書庫のサンプルの最初の図を大きく出して囲む
   await expect(tour.getByText("9 / 12")).toBeVisible()
-  await expect(page.getByText("作業のメモ").locator("visible=true").first()).toBeVisible()
+  await expect(page.locator("[data-example-look]")).toBeVisible()
+  await expect(missing).toHaveCount(0)
   // 右プレスメニューは、開いた所の絵を文の下に
   await page.keyboard.press("ArrowRight")
   await expect(tour.getByText("10 / 12")).toBeVisible()

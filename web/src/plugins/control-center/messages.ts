@@ -53,8 +53,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "ここから AI を退室させたり、コンテキストクリアしたりします。",
   },
   "Tour: book screen": {
-    en: "This is a **book screen**. Here you read and change the pages of a book opened from the library.",
-    ja: "ここは **ブックスクリーン** です。書庫で開いたブックのページを、見たり直したりします。",
+    en: "A book opened from the library shows its pages, like this sample diagram, on a **book screen**, where you read and change them.",
+    ja: "書庫で開いたブックのページは、このサンプルの図のように **ブックスクリーン** に出て、見たり直したりします。",
   },
   "Tour: right press": {
     en: "In a book screen, hold the right mouse button (or press Space) to open the **right press menu** where the pointer is. Choose a tool or zoom the page there.",
