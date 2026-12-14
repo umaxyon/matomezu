@@ -764,6 +764,8 @@ export const DE_BASE = {
   "@matomezu/base:Black Sesame": "Schwarzer Sesam",
   "@matomezu/base:Wisteria": "Glyzinie",
   "@matomezu/base:Mint Chocolate": "Minzschokolade",
+  "@matomezu/base:Bird palette": "Vogelfarben",
+  "@matomezu/base:Unknown palette {id}": "Unbekannte Vogelfarben {id}",
   "@matomezu/base:Line breaks in a paragraph": "Zeilenumbrüche in einem Absatz",
   "@matomezu/base:Line break": "Zeilenumbruch",
   "@matomezu/base:Space (GFM)": "Leerzeichen (GFM)",
