@@ -10,7 +10,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { NO_WORKER_BOOK } from "../participant"
 import { useReadFirstAiWorkerBook } from "../participant/hooks"
-import { useStartTour } from "../tour-run/hooks"
+import { useStartUsageTour } from "../tour-run/hooks"
 import type { ShownSpot } from "../tour-run/spot"
 import { BOOK_SCREEN } from "../window/slots"
 import styles from "./UsageTours.module.css"
@@ -19,7 +19,7 @@ import { OPEN_WORKER_BOOK, USAGE_TOUR, type UsageSpot, type UsageTourData } from
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const startTour = useStartTour()
+  const startTour = useStartUsageTour()
   const readWorkerBook = useReadFirstAiWorkerBook()
   const tours = enumValuesOf(catalog, USAGE_TOUR.id).map(v => ({
     id: v.id,

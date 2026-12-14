@@ -35,8 +35,8 @@ const TourSpotSchema = z.union([BOOK_SPOT, LANDMARK_SPOT, TEXT_SPOT])
 export const TourSpotsSchema = z.array(TourSpotSchema).min(1).max(MAX_SPOTS)
 export type TourSpot = z.output<typeof TourSpotSchema>
 
-// 見せるスポット: ツアースポットに、文の下に出す絵 picture（列挙 tour-picture の値の id）を足せる物。
-// 使い方のツアーだけが持つ（AI が始めるツアーのスポットは絵を持たない）
+// 使い方のツアーのスポット: ツアースポットに、文の下に出す絵 picture（列挙 tour-picture の値の id）を足せる物。
+// 使い方のツアーだけが持つ（AI やほかのプラグインが始めるツアーのスポットは絵を持たない。useStartTour は TourSpot だけを受ける）
 export type ShownSpot = TourSpot & { picture?: string }
 
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
