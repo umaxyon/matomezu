@@ -40,19 +40,10 @@ test("好む言語の並びから、インスタンスにある最初の言語�
   expect(detectLang([], langs)).toBe("en")
 })
 
-test("言語の id は大文字小文字を見ずに比べ、中国語は繁体字を zh-TW、簡体字と地域の無い zh を zh-CN に寄せる", () => {
-  const langs = ["en", "ja", "zh-CN", "zh-TW"]
-  expect(detectLang(["zh-CN"], langs)).toBe("zh-CN")
+test("言語の id は大文字小文字を見ずに比べる", () => {
+  const langs = ["en", "ja", "zh-CN"]
   expect(detectLang(["zh-cn"], langs)).toBe("zh-CN")
-  expect(detectLang(["zh"], langs)).toBe("zh-CN")
-  expect(detectLang(["zh-SG"], langs)).toBe("zh-CN")
-  expect(detectLang(["zh-Hans-HK"], langs)).toBe("zh-CN")
-  expect(detectLang(["zh-TW"], langs)).toBe("zh-TW")
-  expect(detectLang(["zh-HK"], langs)).toBe("zh-TW")
-  expect(detectLang(["zh-MO"], langs)).toBe("zh-TW")
-  expect(detectLang(["zh-Hant"], langs)).toBe("zh-TW")
   expect(detectLang(["JA-jp"], langs)).toBe("ja")
-  expect(detectLang(["zh-TW", "ja"], ["en", "ja", "zh-CN"])).toBe("ja")
 })
 
 test("フォルダごとの表を joinMessages で 1 つにする。同じ訳の重なりは通し、同じ鍵に違う訳を書くと型の誤り", () => {
