@@ -1,7 +1,7 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（Markdown の文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
-// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンを残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える
+// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -11,7 +11,7 @@ import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
 import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
-import { holdLandmarkOpen, landmarkElement } from "../landmark/landmarks"
+import { landmarkElement, presentLandmark } from "../landmark/landmarks"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { TOUR_SCOPE } from "./commands"
@@ -57,8 +57,13 @@ function TourView({ run }: { run: TourRun }) {
     const at = document.activeElement
     if (!at || at === document.body || (at === previous.current && run.at === 0)) next.current?.focus()
   }, [run.at, asking])
-  // 入れ物（メニューなど）の中のランドマークを指す間は、入れ物に見せたまま持ってもらう（スポットを離れたら離す）
-  useEffect(() => (isLandmarkSpot(spot) ? holdLandmarkOpen(spot.landmark) : undefined), [spot])
+  // ランドマークを指す間は、その準備を呼び、入れ物（メニューなど）の中の物なら見せたまま持ってもらう（スポットを離れたら離して戻す。ここに留まって終えるなら、準備は残す）
+  const staying = useRef(false)
+  useEffect(() => {
+    if (!isLandmarkSpot(spot)) return
+    const release = presentLandmark(spot.landmark)
+    return () => release(staying.current)
+  }, [spot])
 
   const target = useCallback((): WindowBox | null => {
     if (isLandmarkSpot(spot)) {
@@ -74,6 +79,7 @@ function TourView({ run }: { run: TourRun }) {
 
   const step = (by: -1 | 1) => update(now => (now && now.key === run.key ? steppedBy(now, by) : now))
   const end = (back: boolean, outcome: TourOutcome) => {
+    staying.current = !back
     reset()
     reportEnd(run, outcome)
     leave(run, back)
