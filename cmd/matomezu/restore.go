@@ -45,6 +45,11 @@ func (c *restoreCmd) Run() error {
 	if c.Which == "" {
 		return listBackups(h, all)
 	}
+	if !restoreFromServer(h) {
+		if _, err := userTerminal().userOnly(""); err != nil {
+			return err
+		}
+	}
 	src, err := restoreSource(c.Which, h.BackupsDir(), all)
 	if err != nil {
 		return err
@@ -142,4 +147,17 @@ func restoreInto(h *home.Home, src string, now time.Time) (string, error) {
 		return storage.RestoreData(db.SQLite, h.BackupsDir(), src, now)
 	}
 	return db.RestorePostgres(postgresOptions(h), h.BackupsDir(), src, now)
+}
+
+// restoreFromServerEnv は、画面で利用者が［リストア］を押して常駐が起動した restore に、常駐が合言葉を渡す環境変数
+const restoreFromServerEnv = "MATOMEZU_RESTORE_FROM_SERVER"
+
+// restoreFromServer は、この restore を、保管庫 h の今の常駐が画面の頼みで起動したか（渡された合言葉が常駐の物と同じか）
+func restoreFromServer(h *home.Home) bool {
+	token := os.Getenv(restoreFromServerEnv)
+	if token == "" {
+		return false
+	}
+	s, err := running(h)
+	return err == nil && s != nil && s.Token == token
 }
