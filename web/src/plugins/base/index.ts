@@ -23,6 +23,7 @@ import {
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
 } from "./answer-sheet"
+import { BIRD_PALETTE, BIRD_PALETTE_VALUES, type BirdPaletteTable } from "./birds"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
@@ -1071,9 +1072,10 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
-    // 受信トレイの区分は、この並びでタブに出る
+    enums: [BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
+    // 受信トレイの区分は、この並びでタブに出る。鳥の配色は、この並びで選ぶ所に出る
     enumValues: [
+      ...BIRD_PALETTE_VALUES,
       EMOJI_SET_NOTO,
       INBOX_QUESTION,
       INBOX_AI,
@@ -1408,13 +1410,14 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
   }
   interface EnumTable {
+    "@matomezu/base:bird-palette": typeof BIRD_PALETTE
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
     "@matomezu/base:tour-picture": typeof TOUR_PICTURE
     "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }
-  interface EnumValueTable {
+  interface EnumValueTable extends BirdPaletteTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
