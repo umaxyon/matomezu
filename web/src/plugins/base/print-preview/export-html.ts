@@ -85,6 +85,7 @@ body.mz-export { display: flex; flex-direction: column; font-family: 'Noto Sans 
 .mz-tabs button[aria-selected="true"] { color: var(--skin-text, #222); background: var(--skin-surface, #fff); border-color: var(--skin-border-strong, #888); }
 .mz-view { position: relative; flex: 1; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .mz-view.mz-grabbing { cursor: grabbing; }
+.mz-view.mz-link { cursor: pointer; }
 .mz-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .mz-world * { -webkit-user-drag: none; }
 .mz-world iframe { pointer-events: none; }
