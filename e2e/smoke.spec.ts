@@ -286,8 +286,8 @@ test.describe("ブラウザの言語が英語のとき", () => {
   })
 })
 
-test.describe("ブラウザの言語が繁体字の中国語のとき（繁体字の言語パックが無い）", () => {
-  test.use({ locale: "zh-HK" })
+test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
+  test.use({ locale: "zh-SG" })
   test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
