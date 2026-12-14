@@ -34,3 +34,12 @@ export function publishedSdk(npm: Npm, version: string): string | undefined {
   if (!tgz || Bun.spawnSync(["tar", "xzf", tgz], { cwd: dir }).exitCode !== 0) throw new Error(`could not open ${spec}`)
   return join(dir, "package")
 }
+
+/** レジストリに出ているプラグインSDK の版の一覧（1 つも無ければ空。ほかの失敗では止まる） */
+export function publishedSdkVersions(npm: Npm): string[] {
+  const view = npm(["view", PLUGIN_SDK_NAME, "versions", "--json"])
+  if (!view.ok && view.err.includes("E404")) return []
+  if (!view.ok) throw new Error(`npm view ${PLUGIN_SDK_NAME} versions failed:\n${view.err}`)
+  const versions = JSON.parse(view.out) as string | string[]
+  return typeof versions === "string" ? [versions] : versions
+}

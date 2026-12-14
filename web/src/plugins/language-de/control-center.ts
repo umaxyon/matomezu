@@ -108,7 +108,7 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Tour: workroom buttons":
     "Von hier aus lassen Sie die KI den Arbeitsraum verlassen oder ihren Kontext leeren.",
   "@matomezu/control-center:Tour: book screen":
-    "Das ist ein **Buchbildschirm**. Hier lesen und ändern Sie die Seiten eines Buchs, das Sie aus der Bibliothek geöffnet haben.",
+    "Ein Buch aus der Bibliothek zeigt seine Seiten, wie dieses Beispieldiagramm, auf einem **Buchbildschirm**, wo Sie sie lesen und ändern.",
   "@matomezu/control-center:Tour: right press":
     "Halten Sie in einem Buchbildschirm die rechte Maustaste gedrückt (oder drücken Sie die Leertaste), um an der Stelle des Zeigers das **Rechtsdruck-Menü** zu öffnen. Dort wählen Sie ein Werkzeug oder zoomen die Seite.",
   "@matomezu/control-center:Tour: right press picture":

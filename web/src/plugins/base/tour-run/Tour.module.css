@@ -48,7 +48,21 @@
   pointer-events: none;
 }
 /* スポットの絵: 真ん中に */
+/* 絵のあるスポット: 左に文、右に絵（吹き出しが狭ければ、絵は文の下へ回る） */
+.withPicture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.withPicture > .text {
+  flex: 1 1 240px;
+}
 .picture {
-  align-self: center;
+  flex: 0 0 auto;
   max-width: 100%;
+}
+/* 右上の閉じるボタンに絵が重ならないよう、絵は少し下げる */
+.withPicture > .picture {
+  margin-top: 20px;
 }

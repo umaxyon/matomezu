@@ -18,11 +18,12 @@ export function translate(messages: Messages, lang: Lang, key: MessageKey, param
   })
 }
 
-// 好む言語の並び（ブラウザの言語など。好む順）から、インスタンスにある最初の言語を選ぶ。地域の付いた id（ja-JP）は言語の部分で見る。無ければ英語
+// 好む言語の並び（ブラウザの言語など。好む順）から、インスタンスにある最初の言語を選ぶ。大文字小文字は見ない。地域の付いた id（ja-JP）は言語の部分で見る。無ければ英語
 export function detectLang(preferred: readonly string[], langs: readonly Lang[]): Lang {
   for (const p of preferred) {
     const id = p.toLowerCase()
-    const hit = langs.find(l => l === id) ?? langs.find(l => l === id.split("-")[0])
+    const same = (want: string | undefined) => langs.find(l => l.toLowerCase() === want)
+    const hit = same(id) ?? same(id.split("-")[0])
     if (hit) return hit
   }
   return "en"
