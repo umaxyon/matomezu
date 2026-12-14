@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
-import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import { TRASH } from "../library/icons"
@@ -41,6 +41,7 @@ export function Row(p: {
   onPick: () => void
   onCheck: () => void
 }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const m = p.mail
@@ -73,7 +74,7 @@ export function Row(p: {
           {person && <AvatarView asset={person.avatar} size={ROW_BIRD} />}
           {m.senderKind === "matomezu" && <MatomezuMark size={ROW_BIRD} />}
           <OneLineText className={styles.from} text={person?.label ?? m.from} />
-          <time className={styles.time}>{shownTime(m.sentAt, p.now)}</time>
+          <time className={styles.time}>{shownTime(m.sentAt, p.now, lang)}</time>
         </span>
         <span className={styles.line}>
           <OneLineText className={styles.title} text={title} />
