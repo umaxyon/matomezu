@@ -69,7 +69,7 @@ export function ControlCenterScreen() {
   const first = useRef(current?.id)
   const switched = useRef(false)
   if (current?.id !== first.current) switched.current = true
-  // 前に出していた画面（滑り込む間、その裏に見せる。出した画面が替わったら、それまで出していた物になる）
+  // それまで出していた画面（滑り込む間、その裏に見せる。出した画面が替わったら、それまで出していた物になる）
   const last = useRef(current?.id)
   const previous = useRef<string>(undefined)
   if (current?.id !== last.current) {

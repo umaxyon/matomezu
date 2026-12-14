@@ -222,7 +222,7 @@ test("「画面を分割」では、下の段のスクリーンの上の縁に�
   expect(await borderTop(BOOK)).toBe("0px")
 })
 
-test("コントロールセンターで画面を替えると、滑り込む画面の裏には前に出していた画面が見える", async ({ page }) => {
+test("コントロールセンターで画面を替えると、滑り込む画面の裏にはそれまで出していた画面が見える", async ({ page }) => {
   await page.goto(CONTROL_CENTER_URL)
   await openLibraryScreen(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).click()
