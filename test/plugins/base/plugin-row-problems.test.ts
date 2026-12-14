@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import type { UnreadableItem } from "../../../web/src/core/folders-unreadable"
-import { droppedRowsOf, rowProblemsOf } from "../../../web/src/plugins/base/settings/enabled-plugins"
+import { droppedRowsOf, problemsOf, rowProblemsOf } from "../../../web/src/plugins/base/settings/enabled-plugins"
 import type { PluginProblems } from "../../../web/src/store/host-state"
 
 const item = (id: string, kind: string): UnreadableItem =>
@@ -63,4 +63,14 @@ test("有効にしたのに組めなかった物は、常駐が組んだ訳が�
   const problems: PluginProblems = { ...PROBLEMS, failed: { "@foo/art": "E326 ..." } }
   expect(rowProblemsOf("@foo/art", problems, [], []).failed).toBe(true)
   expect(rowProblemsOf("@foo/stamps", problems, [], []).failed).toBe(false)
+})
+
+test("組めずに無効に戻された物は、無効の行にもそう出す（ほかの常駐の問題は、有効の行にだけ出す）", () => {
+  const problems: PluginProblems = { ...PROBLEMS, failed: { "@foo/art": "E204 ..." } }
+  const from = { stopped: new Set<string>(), enabled: [], problems, unreadable: [], own: [] }
+  const t = (key: string) => key
+  expect(problemsOf("@foo/art", from, id => id, t)).toEqual([
+    { text: "⚠ It could not be turned on. Tell its maker. Ask the AI for the reason" },
+  ])
+  expect(problemsOf("@foo/stamps", { ...from, unreadable: [item("p1", "page")] }, id => id, t)).toEqual([])
 })

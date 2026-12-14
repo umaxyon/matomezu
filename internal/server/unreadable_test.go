@@ -487,8 +487,8 @@ func TestAFailedSettleWithAnUnreadableBookLeftRefusesActionsOnTheLibrary(t *test
 	}
 }
 
-// 止めた窓の［無効にして開く］が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に無効に戻す（そのタイプのページは読めない物のフォルダへ移る）。
-// もう足していない id は飛ばして成功にする（ほかの窓や AI が先に外していても開ける）
+// 組めなかった窓が呼ぶ口: 画面 cookie の無い頼みは断り、ある頼みは追加プラグインを並びの順に無効に戻す（そのタイプのページは読めない物のフォルダへ移る）。
+// 窓が渡した理由は、常駐が自分で組めなかった物と同じく W037 に残す。もう足していない id は飛ばして成功にする（ほかの窓や AI が先に外していても開ける）
 func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -508,14 +508,20 @@ func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 		t.Fatalf("link = %s", got)
 	}
 	enablePlugins(t, h, `["ex2"]`)
-	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2"]}`, map[string]string{"Cookie": ""}); code < 400 {
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"plugins":[{"id":"ex2","reason":"E331 x"}]}`, map[string]string{"Cookie": ""}); code < 400 {
 		t.Fatalf("disable without the screen cookie = %d", code)
 	}
 	if got := unreadableRefs(t, h); len(got) != 0 {
 		t.Fatalf("the unreadable folder before disabling = %v", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2"]}`, nil); got != `{"ok":true}` {
+	if code, _ := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"plugins":[{"id":"ex2"}]}`, nil); code != 400 {
+		t.Fatalf("disable without a reason = %d", code)
+	}
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"plugins":[{"id":"ex2","reason":"E331 x"}]}`, nil); got != `{"ok":true}` {
 		t.Fatalf("disable = %s", got)
+	}
+	if got := strings.Join(h.Warnings(), "\n"); !strings.Contains(got, "W037 ex2: added plugin: the user turned it on, but it could not be assembled, so matomezu turned it off (E331 x)") {
+		t.Fatalf("warnings after disabling ex2 = %s", got)
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {
 		t.Fatalf("after disabling ex2: on = %v, enabled = %v", on, ids)
@@ -524,7 +530,7 @@ func TestTheScreenDisablesThePluginsItCouldNotAdd(t *testing.T) {
 		t.Fatalf("after disabling ex2: unreadable %v", got)
 	}
 	// もう無効の物も、足していない id も飛ばして成功にする（ほかの窓や AI が先に外した）
-	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"ids":["ex2","ex9"]}`, nil); got != `{"ok":true}` {
+	if _, got := send(t, "POST", s.URL+"/api/screen-plugins/disable", `{"plugins":[{"id":"ex2","reason":"E331 x"},{"id":"ex9","reason":"E331 y"}]}`, nil); got != `{"ok":true}` {
 		t.Fatalf("disable plugins that are off or not there from a screen = %s", got)
 	}
 }

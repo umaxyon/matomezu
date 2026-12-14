@@ -89,9 +89,14 @@ const notAdded = addPlugins(store, loaded)
 if (notAdded.length > 0) {
   for (const { name, reason } of notAdded) console.error(`plugin ${name} is not added:`, reason)
   client.closeEvents()
+  const startupError = pluginsNotAddedError(notAdded, plugins => client.disableScreenPlugins(plugins))
+  // 利用者の窓は、組めない追加プラグインをホストで無効に戻して読み直す（ホストは理由を W037 に残し、設定の「プラグイン」の行に出る）。
+  // 無効にできなかったときと、ビジターの窓（書けない）は、起動エラーの画面で止める
+  if (client.role() === "user" && (await startupError.fix(notAdded)).state === "fixed")
+    await new Promise<never>(() => {})
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
-    startupError: pluginsNotAddedError(notAdded, ids => client.disableScreenPlugins(ids)),
+    startupError,
     reloadWindow: () => client.reload(),
   })
 }

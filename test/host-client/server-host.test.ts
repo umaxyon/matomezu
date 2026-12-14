@@ -104,23 +104,44 @@ function askingScreen(answer: { status: number; body: unknown } | null, path = "
   return { host, sent, reloads: () => reloads }
 }
 
-test("組み込めなかった追加プラグインを無効にすると頼み、全部できたら窓を読み直して disabled", async () => {
+test("組み込めなかった追加プラグインを、理由と一緒に無効にすると頼み、全部できたら窓を読み直して disabled", async () => {
   const { host, sent, reloads } = askingScreen({ status: 200, body: { ok: true } })
-  expect(await host.disableScreenPlugins(["ex2", "ex3"])).toEqual({ state: "disabled" })
-  expect(sent).toEqual([{ ids: ["ex2", "ex3"] }])
+  expect(
+    await host.disableScreenPlugins([
+      { name: "ex2", reason: "a" },
+      { name: "ex3", reason: "b" },
+    ]),
+  ).toEqual({ state: "disabled" })
+  expect(sent).toEqual([
+    {
+      plugins: [
+        { id: "ex2", reason: "a" },
+        { id: "ex3", reason: "b" },
+      ],
+    },
+  ])
   expect(reloads()).toBe(1)
 })
 
 test("無効にできなかった物があれば、その id と理由で refused（読み直さない）。つながらなければ unreachable、常駐が断れば E405", async () => {
   const refused = askingScreen({ status: 200, body: { ok: false, id: "ex3", reason: "busy" } })
-  expect(await refused.host.disableScreenPlugins(["ex2", "ex3"])).toEqual({
+  expect(
+    await refused.host.disableScreenPlugins([
+      { name: "ex2", reason: "a" },
+      { name: "ex3", reason: "b" },
+    ]),
+  ).toEqual({
     state: "refused",
     id: "ex3",
     reason: "busy",
   })
   expect(refused.reloads()).toBe(0)
-  expect(await askingScreen(null).host.disableScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
-  await expect(askingScreen({ status: 403, body: {} }).host.disableScreenPlugins(["ex2"])).rejects.toMatchObject({
+  expect(await askingScreen(null).host.disableScreenPlugins([{ name: "ex2", reason: "a" }])).toEqual({
+    state: "unreachable",
+  })
+  await expect(
+    askingScreen({ status: 403, body: {} }).host.disableScreenPlugins([{ name: "ex2", reason: "a" }]),
+  ).rejects.toMatchObject({
     code: "E405",
   })
 })
@@ -219,7 +240,7 @@ test("つなぎ直した常駐がデータの形も違えば、確かめられ�
   expect(s.performs().map(p => p.client)).toEqual(["c1"])
   // 読み込み直すまで、新しいアクションは断り、アクションでない書き込みの頼みも送らない
   expect(place(s.store)).toMatchObject({ ok: false, kind: "stale-build" })
-  expect(await s.host.disableScreenPlugins(["ex2"])).toEqual({ state: "unreachable" })
+  expect(await s.host.disableScreenPlugins([{ name: "ex2", reason: "a" }])).toEqual({ state: "unreachable" })
   // 参加の頼みへの答えと画像を置く頼みも、ブックのデータを変えるので送らない（届かなかったのと同じに断る）
   await expect(s.host.answerMessage("m1", "approve")).rejects.toMatchObject({ code: "E415" })
   await expect(s.host.putAsset(new Blob([new Uint8Array([1])]))).rejects.toMatchObject({ code: "E417" })
