@@ -609,6 +609,7 @@ export const KO_BASE = {
   "@matomezu/base:Drag it onto the page": "페이지로 드래그",
   "@matomezu/base:Shown at {percent}% of its size on the page": "페이지에 원래 크기의 {percent}%로 표시",
   "@matomezu/base:Does not fit on the paper at this size": "용지에 비해 너무 큼",
+  "@matomezu/base:Sample shown large": "크게 표시한 샘플",
   "@matomezu/base:Samples": "샘플",
   "@matomezu/base:Copy example": "예시 복사",
   "@matomezu/base:Copy to library": "서재로 복사",

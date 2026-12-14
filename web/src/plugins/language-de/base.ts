@@ -61,6 +61,7 @@ export const DE_BASE = {
   "@matomezu/base:Fit the page": "Seite einpassen",
   "@matomezu/base:Landmark": "Orientierungspunkt",
   "@matomezu/base:Mailbox button": "Postfach-Knopf",
+  "@matomezu/base:Sample shown large": "Groß gezeigtes Beispiel",
   "@matomezu/base:Tour": "Rundgang",
   "@matomezu/base:Previous spot": "Zurück",
   "@matomezu/base:Next spot": "Weiter",
