@@ -18,12 +18,24 @@ export function translate(messages: Messages, lang: Lang, key: MessageKey, param
   })
 }
 
-// 好む言語の並び（ブラウザの言語など。好む順）から、インスタンスにある最初の言語を選ぶ。地域の付いた id（ja-JP）は言語の部分で見る。無ければ英語
+// 好む言語の並び（ブラウザの言語など。好む順）から、インスタンスにある最初の言語を選ぶ。大文字小文字は見ない。地域の付いた id（ja-JP）は言語の部分で見る。中国語は字で分け、繁体字（zh-Hant と、字の書かれない台湾・香港・マカオ）は zh-TW、簡体字（zh-Hans・中国・シンガポール・地域の無い zh）は zh-CN に寄せる。無ければ英語
 export function detectLang(preferred: readonly string[], langs: readonly Lang[]): Lang {
   for (const p of preferred) {
-    const id = p.toLowerCase()
-    const hit = langs.find(l => l === id) ?? langs.find(l => l === id.split("-")[0])
-    if (hit) return hit
+    for (const id of candidates(p.toLowerCase())) {
+      const hit = langs.find(l => l.toLowerCase() === id)
+      if (hit) return hit
+    }
   }
   return "en"
+}
+
+// 好む言語の 1 つを、インスタンスの言語の id と比べる順に並べる（小文字）
+function candidates(id: string): readonly string[] {
+  const parts = id.split("-")
+  const base = parts[0]
+  if (base !== "zh") return [id, base]
+  const rest = parts.slice(1)
+  const traditional =
+    rest.includes("hant") || (!rest.includes("hans") && rest.some(r => r === "tw" || r === "hk" || r === "mo"))
+  return [id, traditional ? "zh-tw" : "zh-cn", base]
 }
