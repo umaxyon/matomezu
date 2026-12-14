@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { detectLang, type Params, translate } from "../../web/src/core/i18n/i18n"
-import { defineMessages } from "../../web/src/core/i18n/messages"
+import { detectLang, langTagsOf, type Params, translate } from "../../web/src/core/i18n/i18n"
+import { defineMessages, type LanguagePackDef } from "../../web/src/core/i18n/messages"
 import { joinMessages } from "../../web/src/plugins/base/utils/join-messages"
 import { CORE_CATALOG } from "../support"
 
@@ -30,20 +30,53 @@ test("訳の無い言語と表に無い鍵は、英語の鍵をそのまま出�
   expect(translate(new Map(), "ja", "@matomezu/base:Page {n}", { n: 2 })).toBe("@matomezu/base:Page 2")
 })
 
-test("好む言語の並びから、インスタンスにある最初の言語を選ぶ。無ければ英語", () => {
-  const langs = ["en", "ja"]
-  expect(detectLang(["ja-JP", "en"], langs)).toBe("ja")
-  expect(detectLang(["ja"], langs)).toBe("ja")
-  expect(detectLang(["en-US", "ja"], langs)).toBe("en")
-  expect(detectLang(["fr", "ja"], langs)).toBe("ja")
-  expect(detectLang(["fr"], langs)).toBe("en")
-  expect(detectLang([], langs)).toBe("en")
+const pack = (lang: string, alsoFor?: string[]): LanguagePackDef => ({
+  id: `p:${lang}`,
+  lang,
+  name: lang,
+  messages: {},
+  alsoFor,
 })
 
-test("言語の id は大文字小文字を見ずに比べる", () => {
-  const langs = ["en", "ja", "zh-CN"]
-  expect(detectLang(["zh-cn"], langs)).toBe("zh-CN")
-  expect(detectLang(["JA-jp"], langs)).toBe("ja")
+test("好む言語の並びから、言語タグを長い方から短くして、受け持つ言語のある最初の物を選ぶ。大文字小文字は見ない。無ければ英語", () => {
+  const base = [pack("en"), pack("ja"), pack("de"), pack("ko")]
+  const cn = pack("zh-CN", ["zh", "zh-Hans", "zh-SG"])
+  const tw = pack("zh-TW", ["zh-Hant", "zh-HK", "zh-MO"])
+  const cases: [string[], LanguagePackDef[], string][] = [
+    [["ja-JP", "en"], base, "ja"],
+    [["en-US", "ja"], base, "en"],
+    [["fr", "ja"], base, "ja"],
+    [["fr"], base, "en"],
+    [[], base, "en"],
+    [["JA-jp"], base, "ja"],
+    [["ko-KR"], base, "ko"],
+    [["zh-cn"], [...base, cn], "zh-CN"],
+    [["zh"], [...base, cn], "zh-CN"],
+    [["zh-SG"], [...base, cn], "zh-CN"],
+    [["zh-Hans-CN"], [...base, cn], "zh-CN"],
+    [["zh-Hant-TW"], [...base, cn], "zh-CN"],
+    [["zh-HK"], [...base, cn], "zh-CN"],
+    [["zh-Hant-TW"], [...base, cn, tw], "zh-TW"],
+    [["zh-HK"], [...base, cn, tw], "zh-TW"],
+    [["zh-TW"], [...base, cn, tw], "zh-TW"],
+    [["zh"], [...base, cn, tw], "zh-CN"],
+    [["zh-TW", "ja"], base, "ja"],
+  ]
+  for (const [preferred, packs, want] of cases)
+    expect([preferred, detectLang(preferred, langTagsOf(packs).tags)]).toEqual([preferred, want])
+})
+
+test("ほかのパックの言語でもある alsoFor と、2 つの言語が alsoFor に書いた言語タグは、どちらにも寄せない", () => {
+  const { tags, shadowed, shared } = langTagsOf([
+    pack("en"),
+    pack("zh-CN", ["zh", "zh-TW"]),
+    pack("zh-SG", ["zh"]),
+    pack("zh-TW"),
+  ])
+  expect(tags.get("zh")).toBeUndefined()
+  expect(tags.get("zh-tw")).toBe("zh-TW")
+  expect(shadowed.map(s => [s.pack.lang, s.tag, s.other])).toEqual([["zh-CN", "zh-TW", "zh-TW"]])
+  expect(shared.map(s => [s.pack.lang, s.tag, s.other])).toEqual([["zh-SG", "zh", "zh-CN"]])
 })
 
 test("フォルダごとの表を joinMessages で 1 つにする。同じ訳の重なりは通し、同じ鍵に違う訳を書くと型の誤り", () => {

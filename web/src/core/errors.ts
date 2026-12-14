@@ -212,6 +212,8 @@ export const ERRORS = {
   E341: "plugin {plugin}: newPagePanes has {id}, which is not its own page type",
   E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
   E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
+  E344: "language {lang} has different screenFonts",
+  E345: "{id}: {tag} is not a BCP 47 language tag (such as en, ja or zh-CN)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
