@@ -31,10 +31,8 @@ export function detectLang(preferred: readonly string[], langs: readonly Lang[])
 
 // 好む言語の 1 つを、インスタンスの言語の id と比べる順に並べる（小文字）
 function candidates(id: string): readonly string[] {
-  const parts = id.split("-")
-  const base = parts[0]
+  const [base = id, ...rest] = id.split("-")
   if (base !== "zh") return [id, base]
-  const rest = parts.slice(1)
   const traditional =
     rest.includes("hant") || (!rest.includes("hans") && rest.some(r => r === "tw" || r === "hk" || r === "mo"))
   return [id, traditional ? "zh-tw" : "zh-cn", base]
