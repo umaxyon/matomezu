@@ -1,16 +1,19 @@
 // クローズリクエスト郵便の、郵便箱の画面の選んだ郵便の下の行（参加者リストの行の封筒の吹き出しにも同じ物を出す）:
 // 尋ねている間は［閉じて OK］（作業の種類が名乗る閉じるアクションを、作業のレコードに行う。確かめは挟まない）。終わった物は、閉じた・取り下げたと時刻を出す
+
 import type { ActionId } from "../../../core/catalog"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import own from "../mail/Mail.module.css"
 import type { MailActionsProps } from "../mail/slots"
+import { dateTimeText } from "../utils/shown-time"
 import { CLOSE_REQUEST, closeRequestMailOf, closeWorkActionOf } from "."
 
 export function CloseRequestActions({ mail }: MailActionsProps) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const id = closeRequestMailOf(mail.props)?.request
@@ -24,7 +27,7 @@ export function CloseRequestActions({ mail }: MailActionsProps) {
         {request.settledAt ? (
           <>
             {" · "}
-            <time>{new Date(request.settledAt).toLocaleString()}</time>
+            <time>{dateTimeText(request.settledAt, lang)}</time>
           </>
         ) : null}
       </p>

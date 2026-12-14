@@ -65,14 +65,21 @@
 
 - main に入る道は 1 本で、どのコミットも integration（main から生やした、取り込み用のブランチ。テスターが全部のテストを通した地点まで main を進める）を通る。規約や md だけの直しも同じ。main のブランチにはコミットしない（フック `.githooks/pre-commit` が断る）。main_manager も、自分の worktree のブランチから merge-request.ts で入れる
 - 作業は平行作業の worktree のブランチに積み、`bun scripts/merge-request.ts --ticket <チケット> [--done]` を流して integration へ入れる（1 回流して並べる物を取り込みの頼みと呼ぶ）。merge-request.ts は取り込みの頼みを並べたらすぐ終わり、並べた取り込みの頼みはあとで integration へ入る。入った・落ちたなどの結果は、頼んだワークルームへ、テスターが send_message で送る。チケットは 1 つの取り込みの頼みに 1 つで、無ければ `none`。そのチケットの最後の取り込みの頼みには `--done` を付ける（テスターがチケットをテスト中のレーンへ移し、main に入ったら完了にするので、クローズリクエストは出さない）
-- 並べた取り込みの頼みは、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ全部のテストを待たずに integration へ入る（テストの読まない md だけの差分は確かめを省く）。並べたら、結果を待たずに次の作業へ進んでよい。確かめで落ちたか衝突したと届いたら、そのブランチに戻り、`--sync` で integration を取り込み、直して流し直す。merge-request.ts が数えなかった落ち（テスターが受け持つ）は直さなくてよい。ほかの落ちは、自分の変更に関わらない揺れでも、原因を調べて直す。integration へ入れるのは、merge-request.ts で並べた取り込みの頼みと、テスターのスクリプト（revert と用語集の書き出し）だけで、手で fast-forward・マージ・push をしない。main を進める・push・開発の常駐（5300）の作り直しはテスターのスクリプトが行う
+- 並べた取り込みの頼みは、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ全部のテストを待たずに integration へ入る（テストの読まない md だけの差分は確かめを省く）。並べたら、結果を待たずに次の作業へ進んでよい。確かめで落ちたか衝突したと届いたら、そのブランチに戻り、`--sync` で integration を取り込み、直して流し直す。merge-request.ts が数えなかった落ち（テスターが受け持つ）は直さなくてよい。ほかの落ちは、自分の変更に関わらない揺れでも、原因を調べて直す。integration へ入れるのは、merge-request.ts で並べた取り込みの頼みと、テスターのスクリプト（revert と用語集の書き出し）だけで、手で fast-forward・マージ・push をしない。main のブランチを進める・push・開発の常駐（5300）の作り直しはテスターのスクリプトが行う
 - テスターが、自分の取り込みの頼みで全部のテストが落ちたと知らせてきたら、直し方を答える。直すのはテスターで、難しければ直し役（テスターから受けて直すワークルーム）が直す。それでも無理なら担当が直す。そのとき取り込みの頼みは integration に入ったままで、期限も続くので、`--sync` で取り込み、直して同じチケットで頼む。落ちてから 2 時間か、上にほかのチケットの取り込みの頼みが 6 件積まれるまでに直らなければ、テスターが integration でそのチケットの取り込みの頼みを revert する。revert されたら、`--sync` で取り込む（戻された変更は、`--sync` が自分のブランチに戻し直す）。直してから頼み直す
 - ほかのホストの AI と組んで作業するとき、integration へ入れるのは integration を持つホストだけで、そのホストの中は上の項目のとおりにする。どのホストが integration を持つか・ブランチの渡し方・push を誰がするかは、各ホストの管理者が send_message で決め、`.claude/cross-host-merge.md` に書く。integration を持たないホストの AI は、integration へ入れる merge-request.ts を流さず（`git fetch origin integration:integration` のあとの `--sync` は流す）、worktree のブランチにコミットしてそこに書かれたとおりに渡す（渡す前は、次の項目の流す前の確かめと同じ順に確かめる）。どのホストの AI も、merge-request.ts を流す前にこの md を読み、自分のホストが integration を持つかを確かめる。md に自分のホストが無いときは流さず、自分のホストの管理者に聞く
 - merge-request.ts を流す前は、次の順に確かめる。1 変更を全部コミットする 2 `bun scripts/merge-request.ts --sync` で integration の最新を取り込む 3 テストを流す（「テスト」の作業中の決まり。差分がテストの読まない md だけなら省く） 4 conventions-review に見せる。3・4 のあとに直したら、直した分を流し直し、見せ直す
   - サブエージェント conventions-review（`.claude/agents/conventions-review.md`）で、変更が規約に違反していないかを確かめる。違反があれば直す。見せる物は、merge-request.ts を流す前の integration との差分
   - 見せる差分が md だけで、規約の md・AGENT.md・CLAUDE.md・`.claude/agents/` の定義・プラグインの手引き（`internal/plugin/GUIDE.md`）のどれも含まないときは、conventions-review を省く
-- 区切りのコミットは頼まれなくてよい。push は頼まれたときだけ（merge-request.ts とテスターが入れた物は除く。ほかのホストの AI と組んでいるときは `.claude/cross-host-merge.md` に従う）。捨てるかもしれない試みの戻る目印はタグ
+- 区切りのコミットは頼まれなくてよい。push は頼まれたときだけ（merge-request.ts とテスターが入れた物は除く。ほかのホストの AI と組んでいるときは `.claude/cross-host-merge.md` に従う。リリースの git のタグは「リリース」）。捨てるかもしれない試みの戻る目印はタグ
 - コミットのたびに、フック（`.githooks/pre-commit`）が、ステージした物に format を当ててから lint を流し、誤りがあればコミットを止める。format と lint は自分では流さず、止められたら lint の誤りだけを直す。フックは `git config core.hooksPath .githooks` で入れる（リポジトリに 1 回。全部の worktree に効く）
 - AGENT.md の「利用者向けマニュアル」のとおりサブエージェント manual-creator（`.claude/agents/manual-creator.md`）が書き足した下書きは、書き足しを終えたらコミットする。返ってきた問いには答えるかユーザーに聞き、使い方の不備はユーザーに伝える
 - メッセージは英語で、何をどう変えたかを書く。Co-Authored-By を付けない
 - `docs/`（`docs/concept.md`・`docs/usecase.md` のほか）・`_old_docs/`・`tmp/` はコミットしない
+
+## リリース
+
+- リリースは、git のタグ `vX.Y.Z` で始まる。タグは、ユーザーに「出して」と言われた main_manager が `scripts/release.ts` で付けて push する。公開の npm への publish・GitHub Releases の作成・リリースの git のタグの push を手でしない。npm に出す前の GitHub の承認（environment `release`）はユーザーがし、AI はしない
+- matomezu の版は、ユーザーが 1.0.0 にすると決めるまで `0.Y.Z` で、npm の dist-tag `latest` に出す。版の後ろに `-rc` などを付けない。版の数はユーザーが言い、言われなければ Z を 1 上げる。公開の npm に初めて出すのは、ユーザーが決めた初めての版からで、それまでは内部のレジストリ（Verdaccio）で試す
+- リリースの本文は、版ごとに main_manager が書き、ユーザーが確かめた物だけを出す。版に入るチケット（`release.ts --draft`）のリリースノートの行を材料に、英語の段と日本語の段の下書きを自分のワーカーブックのマークダウンのページに書く。未記入のリリースノートの行があれば先に記入する。下書きへの OK と「出して」は別で、OK だけでは git のタグを付けない。初めての版の本文は、初めての版の紹介だけにする
+- チケットのリリースノートの行はプロジェクトの言葉だけで書き、ほかの言語の訳を持たせない（英語はリリースの本文の下書きで書く）

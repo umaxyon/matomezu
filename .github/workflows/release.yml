@@ -1,0 +1,139 @@
+# リリース: git のタグ vX.Y.Z（scripts/release.ts が付けて push する）で、全部の OS の実行ファイルを作り、Windows・macOS・Linux で起動を確かめ、
+# npm に出し（environment release の承認を待つ）、タグの文を本文にして GitHub Releases を作る。
+# 手で起こす回（workflow_dispatch）は試し: 作って起動を確かめるだけで、npm にも Releases にも出さない。
+# pull_request では起こさない（フォークの PR に秘密と id-token を渡さない）。全部のテストは流し直さない（main にはテスターが通した物しか入らない）
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "試しに作る版（X.Y.Z）"
+        required: true
+        default: "0.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - id: version
+        name: 版の確かめ
+        env:
+          DISPATCHED: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            git fetch --force --tags origin
+            bun scripts/release.ts --check "$GITHUB_REF_NAME" --main origin/main
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            bun scripts/release.ts --check-form "v$DISPATCHED"
+            echo "version=$DISPATCHED" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - run: bun install --frozen-lockfile
+      - name: 作る
+        run: bun scripts/npm-pack.ts --out out --version "${{ needs.check.outputs.version }}"
+      # 実行の印（chmod）を残すため tar にまとめて渡す
+      - run: tar -cf packages.tar out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: packages.tar
+          retention-days: 7
+
+  smoke:
+    needs: [check, build]
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, pkg: cli-linux-x64, exe: matomezu }
+          - { os: macos-latest, pkg: cli-darwin-arm64, exe: matomezu }
+          - { os: windows-latest, pkg: cli-win32-x64, exe: matomezu.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+      - run: tar -xf packages.tar
+        shell: bash
+      - name: 起動を確かめる
+        shell: bash
+        env:
+          WANT: ${{ needs.check.outputs.version }}
+        run: |
+          got="$(out/${{ matrix.pkg }}/bin/${{ matrix.exe }} --version)"
+          echo "$got"
+          case "$got" in *"$WANT"*) ;; *) echo "want $WANT"; exit 1 ;; esac
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, smoke]
+    runs-on: ubuntu-latest
+    # 承認者（ユーザー）が GitHub で承認するまで待つ。npm に出した版は消せない
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm の Trusted Publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+      - run: tar -xf packages.tar
+      - name: npm に出す
+        run: |
+          printf 'registry=https://registry.npmjs.org/\n' > "$RUNNER_TEMP/publish.npmrc"
+          bun scripts/npm-pack.ts --out out --version "${{ needs.check.outputs.version }}" --built --publish "$RUNNER_TEMP/publish.npmrc"
+
+  release:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: GitHub Releases を作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "$GITHUB_REF_NAME"

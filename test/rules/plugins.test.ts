@@ -364,10 +364,13 @@ test("プラグインの、画面の要素を読むファイルは見た目の�
 // ホストクライアントがインスタンスに渡した口を、base のフック（useOpenInNewTab・useFontsCss）で使う（「構造とクレート」の「ホストとブラウザとのやり取り」）
 const BROWSER_PLACES =
   /\bwindow\.open\(|\bnavigator\.languages?\b|\bdocument\.baseURI\b|\blocation\.(href|origin|pathname|search|hash|assign|replace|reload)\b/
+// 書き出した HTML のファイルの中で動かす文（matomezu の窓では動かさない）
+const BROWSER_PLACES_EXCEPT = ["plugins/base/print-preview/export-html-viewer.tsx"]
 
 test("プラグインは、外を開く物と場所を読む物のブラウザの口を直に使わない", () => {
   const offenders = sources
-    .filter(f => f.rel.startsWith("plugins/") && BROWSER_PLACES.test(f.text.replace(/\/\/.*$/gm, "")))
+    .filter(f => f.rel.startsWith("plugins/") && !BROWSER_PLACES_EXCEPT.includes(f.rel))
+    .filter(f => BROWSER_PLACES.test(f.text.replace(/\/\/.*$/gm, "")))
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
