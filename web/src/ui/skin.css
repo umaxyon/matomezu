@@ -17,6 +17,10 @@ body {
   color: var(--skin-text);
   font-family: var(--skin-font);
 }
+/* 画面の言語の字を持つ字体を、スキンの字体（日本語の字体を含む）より前に置く。<html lang> は LangSync が今の言語に合わせる */
+html:lang(ko) body {
+  font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", var(--skin-font);
+}
 /* 押す物の字は、ドラッグで選ばせない（文の一部として押せる字は、その部品が選べるように戻す） */
 button {
   font: inherit;
