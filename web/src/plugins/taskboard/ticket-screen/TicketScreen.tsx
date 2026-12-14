@@ -14,9 +14,10 @@ import {
   useRecords,
   useResetPluginState,
   useScreen,
+  useSettings,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { askedPages, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
+import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -55,7 +56,7 @@ import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
 import { useWorkroomNames } from "./useWorkroomNames"
-import { historyRows, laneNamesOf, whenOf } from "./view"
+import { historyRows, laneNamesOf } from "./view"
 
 // ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
 
@@ -79,6 +80,7 @@ export function TicketScreen() {
 
 // あるチケット ticket の画面
 function TicketBody({ ticket }: { ticket: Ticket }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const id = ticket.id
   const project = useRecord(PROJECT.id, ticket.project)
@@ -184,8 +186,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               onRename={name => edit({ name })}
             />
             <div className={styles.dates}>
-              <Fact name={t("Filed at")}>{whenOf(ticket.createdAt)}</Fact>
-              <Fact name={t("Last changed")}>{whenOf(ticket.updatedAt)}</Fact>
+              <Fact name={t("Filed at")}>{dateTimeText(ticket.createdAt, lang)}</Fact>
+              <Fact name={t("Last changed")}>{dateTimeText(ticket.updatedAt, lang)}</Fact>
             </div>
             <div className={styles.assignees}>
               <span className={styles.factName}>{t("Assignees")}</span>

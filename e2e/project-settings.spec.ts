@@ -197,6 +197,31 @@ test("プロジェクト設定で追加した行の名前は、1 文字ずつ打
   }
 })
 
+test("プロジェクト設定のタグ・レーンの名前は、幅の上限（全角の字は 1.6、ほかは 1 で 16）を超えて打てない", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  for (const [tab, add, field] of [
+    ["チケットタグ", "タグ追加", "タグ名"],
+    ["レーン", "レーン追加", "レーン名"],
+  ] as const) {
+    await dialog.getByRole("tab", { name: tab }).click()
+    await dialog.getByRole("button", { name: add }).click()
+    const input = dialog.getByRole("textbox", { name: field })
+    await input.fill("あいうえおかきくけこさ")
+    await expect(input).toHaveValue("あいうえおかきくけこ")
+    await input.fill("abcdefghijklmnopq")
+    await expect(input).toHaveValue("abcdefghijklmnop")
+    await input.fill("abcdあいうえおかきく")
+    await expect(input).toHaveValue("abcdあいうえおかき")
+    await input.press("Escape")
+  }
+})
+
 test("全般の「優先度を出す」「規模を出す」を切って保存すると、チケットカードの右下に優先度もチケットボリュームも出ない", async ({
   page,
 }) => {
