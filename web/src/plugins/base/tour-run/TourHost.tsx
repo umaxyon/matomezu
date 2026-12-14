@@ -15,7 +15,7 @@ import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
 import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
-import { landmarkElement, presentLandmark } from "../landmark/landmarks"
+import { landmarkElement, landmarkShownWith, presentLandmark } from "../landmark/landmarks"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { TOUR_SCOPE } from "./commands"
@@ -136,6 +136,13 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
     const els = spot.ids.flatMap(id => anchorElementIn(stage, id)?.el ?? [])
     return boxAround(els)
   }, [spot, stage])
+  // ランドマークの準備が出した物（ボタンが出した画面など）も、一緒に抜いて見せる
+  const also = useCallback((): readonly WindowBox[] => {
+    if (!isLandmarkSpot(spot)) return []
+    const el = landmarkShownWith(spot.landmark)
+    const box = el && el !== landmarkElement(spot.landmark) ? boxAround([el]) : null
+    return box ? [box] : []
+  }, [spot])
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
@@ -152,7 +159,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
 
   return (
     <>
-      <CutoutModal label={t("Tour")} target={target} focus={next} keyScope={TOUR_SCOPE}>
+      <CutoutModal label={t("Tour")} target={target} also={also} focus={next} keyScope={TOUR_SCOPE}>
         {pointed => (
           <div className={styles.bubble}>
             <button type="button" className={styles.close} aria-label={t("End tour")} onClick={() => setAsking(true)}>

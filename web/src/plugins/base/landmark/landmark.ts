@@ -19,3 +19,11 @@ export const MAILBOX_LANDMARK = kit.defineEnumValue({
   aiDescription: "The envelope button in the footer of a book screen: it opens the mailbox.",
   data: {},
 })
+
+export const LEFT_SIDE_PANEL_LANDMARK = kit.defineEnumValue({
+  id: "left-side-panel",
+  enum: LANDMARK.id,
+  title: "Left side panel",
+  aiDescription: "The panel at the left of the window, while it is open (such as the wide search).",
+  data: {},
+})

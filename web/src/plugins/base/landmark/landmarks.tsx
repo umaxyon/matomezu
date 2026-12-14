@@ -2,14 +2,15 @@
 // 同じ名前の物はいくつも描かれる（分けて並べたスクリーン・描いたまま隠したスクリーン）ので、引くときに、窓の中で今見えている 1 つを選ぶ。
 // メニューなどの入れ物の中で隠れている物は、入れ物が Revealable の hold を実装していれば、presentLandmark で開いたままにして見せられる。
 // ランドマークの準備: 描くプラグインは、そのランドマークを指して意味の通る様子にする関数（その画面を出す・物を選ぶ・メニューを開く。戻す関数を返す）を、
-// いつも描かれている入れ物の要素に結んで登録できる（useLandmarkPrepare）。presentLandmark は、窓の中で入れ物が見えている 1 つの準備を呼ぶ
+// いつも描かれている入れ物の要素に結んで登録できる（useLandmarkPrepare）。presentLandmark は、窓の中で入れ物が見えている 1 つの準備を呼ぶ。
+// 準備が出す物（そのボタンが出す画面など）にもランドマークがあれば、その名前を準備に添えられる（landmarkShownWith で引き、ツアーはどちらも抜いて見せる）
 import { useCallback, useRef } from "react"
 import { holdAround } from "../stand/revealable"
 
 const table = new Map<string, Set<HTMLElement>>()
 
 // 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
-type Preparer = { el: HTMLElement; prepare: { current: () => () => void } }
+type Preparer = { el: HTMLElement; prepare: { current: () => () => void }; shows: string | undefined }
 const preparers = new Map<string, Set<Preparer>>()
 // 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた直後は、まだ描かれていない）
 const WAIT_FRAMES = 30
@@ -35,6 +36,7 @@ export function useLandmarkRef<E extends HTMLElement>(name: string): (el: E | nu
 export function useLandmarkPrepare<E extends HTMLElement>(
   name: string,
   prepare: () => () => void,
+  shows?: string,
 ): (el: E | null) => void {
   const latest = useRef(prepare)
   latest.current = prepare
@@ -44,13 +46,13 @@ export function useLandmarkPrepare<E extends HTMLElement>(
       if (held.current) preparers.get(name)?.delete(held.current)
       held.current = null
       if (!el) return
-      const entry = { el, prepare: latest }
+      const entry = { el, prepare: latest, shows }
       const set = preparers.get(name) ?? new Set<Preparer>()
       set.add(entry)
       preparers.set(name, set)
       held.current = entry
     },
-    [name],
+    [name, shows],
   )
 }
 
@@ -76,6 +78,12 @@ export function presentLandmark(name: string): (keep: boolean) => void {
     for (const release of holds) release()
     if (!keep) for (const restore of restores) restore()
   }
+}
+
+// ランドマーク name の準備が出す物の、窓の中で今見えている要素（入れ物が見えている準備が、出す物のランドマークを添えていなければ null）
+export function landmarkShownWith(name: string): HTMLElement | null {
+  const shows = [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))?.shows
+  return shows === undefined ? null : landmarkElement(shows)
 }
 
 // ランドマーク name の、窓の中で今見えている要素（隠れている・大きさが無い・窓の外の物は選ばない。無ければ null）

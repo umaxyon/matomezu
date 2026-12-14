@@ -1,6 +1,6 @@
 // 左の列の最上段: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
 // 新しい版（matomezu の、または同梱プラグインの）があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
-import { type ReactNode, useCallback } from "react"
+import { type ReactNode, useCallback, useRef } from "react"
 import type { WidgetId } from "../../../plugin-api"
 import { type CommandId, type DialogTaking, type MessageKey, NO_NAME } from "../../../plugin-api"
 import {
@@ -20,6 +20,7 @@ import {
   GearIcon,
   HelpIcon,
   IconButton,
+  NO_LEFT_SIDE_PANEL,
   NO_UPDATE_STATUS,
   Panel,
   putForLandmark,
@@ -27,8 +28,11 @@ import {
   ToolSwitch,
   useAvatar,
   useBundledNewer,
+  useCloseLeftSidePanel,
   useLandmarkPrepare,
   useLandmarkRef,
+  useLeftSidePanel,
+  useOpenLeftSidePanel,
   useOpenSettings,
   useUpdateStatus,
   useUserName,
@@ -41,6 +45,7 @@ import { kit } from "../kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../slots"
 import {
   AREA_TILES_LANDMARK,
+  CONTENT_AREA_LANDMARK,
   LIBRARY_BUTTON_LANDMARK,
   MAILBOX_BUTTON_LANDMARK,
   PROJECTS_BUTTON_LANDMARK,
@@ -49,6 +54,9 @@ import {
   WIDE_SEARCH_LANDMARK,
 } from "../usage-tour"
 import styles from "./UserPanel.module.css"
+
+// base のランドマーク: 開いている左サイドパネル（横断検索のボタンが出す物）
+const LEFT_SIDE_PANEL_LANDMARK_ID = "@matomezu/base:left-side-panel"
 
 // 設定画面の「更新」の設定カテゴリの id
 const UPDATE_CATEGORY = "@matomezu/base:settings-update" satisfies WidgetId
@@ -62,6 +70,7 @@ type Tile = {
   command?: CommandId
   landmark?: string
   prepare?: () => () => void
+  shows?: string // 準備が出す物のランドマーク（ツアーは、ボタンと一緒に抜いて見せる）
 }
 
 // コントロールセンターが置く画面のボタンのランドマーク（画面のウィジェットの id ごと）
@@ -106,6 +115,23 @@ export function UserPanel({
   const readArea = useReadPluginState(kit, CONTENT_AREA)
   const setArea = useSetPluginState(kit, CONTENT_AREA)
   const showFor = useCallback((to: string) => () => putForLandmark(() => readArea(), setArea, to), [readArea, setArea])
+  // 横断検索のボタンのランドマークの準備: 横断検索のサイドパネルを開く（スポットを離れると、横断検索のままなら前の様子に戻す。
+  // 前に閉じていれば閉じ、ほかのタブの組で開いていれば、その組とタブで開き直す）
+  const panel = useLeftSidePanel()
+  const openPanel = useOpenLeftSidePanel()
+  const closePanel = useCloseLeftSidePanel()
+  const searchNow = useRef({ wideSearch, panel })
+  searchNow.current = { wideSearch, panel }
+  const openSearch = useCallback(() => {
+    if (searchNow.current.wideSearch.open) return () => {}
+    const before = searchNow.current.panel
+    searchNow.current.wideSearch.toggle()
+    return () => {
+      if (!searchNow.current.wideSearch.open) return
+      if (before === NO_LEFT_SIDE_PANEL) closePanel()
+      else openPanel(before.entries, before.tab)
+    }
+  }, [openPanel, closePanel])
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
@@ -126,6 +152,7 @@ export function UserPanel({
       command: a.command,
       landmark: AREA_LANDMARKS.get(a.id),
       prepare: a.dialog ? undefined : showFor(a.id),
+      shows: a.dialog ? undefined : CONTENT_AREA_LANDMARK.id,
     })),
     {
       label: t("Wide search"),
@@ -133,6 +160,8 @@ export function UserPanel({
       onClick: wideSearch.toggle,
       pressed: wideSearch.open,
       landmark: WIDE_SEARCH_LANDMARK.id,
+      prepare: openSearch,
+      shows: LEFT_SIDE_PANEL_LANDMARK_ID,
     },
   ]
   return (
@@ -208,7 +237,7 @@ function TileButton({ tile }: { tile: Tile }) {
 
 function LandmarkTile({ tile, landmark }: { tile: Tile; landmark: string }) {
   const named = useLandmarkRef<HTMLButtonElement>(landmark)
-  const prepared = useLandmarkPrepare<HTMLButtonElement>(landmark, tile.prepare ?? (() => () => {}))
+  const prepared = useLandmarkPrepare<HTMLButtonElement>(landmark, tile.prepare ?? (() => () => {}), tile.shows)
   const ref = useCallback(
     (el: HTMLButtonElement | null) => {
       named(el)
