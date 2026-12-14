@@ -1,7 +1,7 @@
 // slide-page の文言のフランス語の訳（文言の鍵 → 訳）
 import type { MessageKey } from "../../plugin-api"
 
-export const FR_SLIFR_PAGE = {
+export const FR_SLIDE_PAGE = {
   "@matomezu/slide-page:Three points": "Trois points",
   "@matomezu/slide-page:To put a few key points side by side on one slide":
     "Pour placer quelques points clés côte à côte sur une diapositive",

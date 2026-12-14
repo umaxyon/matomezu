@@ -29,7 +29,7 @@ import { FR_RELEASE_NOTES } from "./release-notes"
 import { FR_SCRAP } from "./scrap"
 import { FR_SHAPE } from "./shape"
 import { FR_SLIDE } from "./slide"
-import { FR_SLIFR_PAGE } from "./slide-page"
+import { FR_SLIDE_PAGE } from "./slide-page"
 import { FR_TASKBOARD } from "./taskboard"
 import { FR_TOUR } from "./tour"
 import { FR_TREE } from "./tree"
@@ -57,7 +57,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_MARKDOWN,
   ...FR_HTML,
   ...FR_QUESTION,
-  ...FR_SLIFR_PAGE,
+  ...FR_SLIDE_PAGE,
   ...FR_IMAGE,
   ...FR_DATA,
   ...FR_RELEASE_NOTES,
