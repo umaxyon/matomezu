@@ -28,9 +28,16 @@ import {
   type AREA_TILES_LANDMARK,
   type CONTENT_AREA_LANDMARK,
   CONTROL_CENTER_LANDMARKS,
+  type LIBRARY_BUTTON_LANDMARK,
+  type MAILBOX_BUTTON_LANDMARK,
   OVERVIEW_TOUR,
   type PARTICIPANTS_LANDMARK,
+  type PROJECTS_BUTTON_LANDMARK,
+  type TITLE_TOOLS_LANDMARK,
   type USAGE_TOURS_LANDMARK,
+  type WIDE_SEARCH_LANDMARK,
+  type WORKROOM_BUTTONS_LANDMARK,
+  type WORKROOM_FRAME_LANDMARK,
 } from "./usage-tour"
 
 export {
@@ -83,6 +90,13 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:content-area-view": typeof CONTENT_AREA_LANDMARK
     "@matomezu/control-center:participants": typeof PARTICIPANTS_LANDMARK
     "@matomezu/control-center:usage-tours-button": typeof USAGE_TOURS_LANDMARK
+    "@matomezu/control-center:title-tools": typeof TITLE_TOOLS_LANDMARK
+    "@matomezu/control-center:projects-button": typeof PROJECTS_BUTTON_LANDMARK
+    "@matomezu/control-center:mailbox-button": typeof MAILBOX_BUTTON_LANDMARK
+    "@matomezu/control-center:library-button": typeof LIBRARY_BUTTON_LANDMARK
+    "@matomezu/control-center:wide-search-button": typeof WIDE_SEARCH_LANDMARK
+    "@matomezu/control-center:workroom-frame": typeof WORKROOM_FRAME_LANDMARK
+    "@matomezu/control-center:workroom-buttons": typeof WORKROOM_BUTTONS_LANDMARK
     "@matomezu/control-center:overview-tour": typeof OVERVIEW_TOUR
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
