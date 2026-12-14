@@ -944,6 +944,7 @@ test("matomezu/ui が出す名前", () => {
     "useOutsideBinder",
     "usePage",
     "usePageById",
+    "usePageFont",
     "usePageTheme",
     "usePageThemes",
     "usePairedHosts",
