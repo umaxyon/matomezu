@@ -13,6 +13,7 @@ import { SCRAP_BOX_PLUGIN } from "./items/scrap"
 import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
 import { LANGUAGE_DE_PLUGIN } from "./language-de"
+import { LANGUAGE_FR_PLUGIN } from "./language-fr"
 import { LANGUAGE_KO_PLUGIN } from "./language-ko"
 import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
@@ -69,6 +70,7 @@ export const BUILTIN = [
   LANGUAGE_KO_PLUGIN,
   LANGUAGE_ZH_CN_PLUGIN,
   LANGUAGE_ZH_TW_PLUGIN,
+  LANGUAGE_FR_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
