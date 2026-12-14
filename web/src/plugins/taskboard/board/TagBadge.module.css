@@ -47,10 +47,8 @@
 .fit[data-one="true"] {
   flex-wrap: nowrap;
 }
-.fit > .more {
-  flex: none;
-}
 .more {
+  flex: none;
   padding: 0 4px;
   border-radius: 999px;
   font-size: 10px;
