@@ -1,4 +1,6 @@
-// 文字の見た目: 装飾した本文を描くコンポーネント・装飾のボックス・本文の入力Form
+// 文字の見た目: 装飾した本文を描くコンポーネント・装飾のボックス・本文の入力Form。
+// ページの字の字体の並びの既定と、測る字の字の機能の止め方（--page-font・--page-font-features）を窓の全体に置く（全体に効く指定）
+import "./page-font.module.css"
 
 export {
   defineTextAssist,
@@ -23,6 +25,7 @@ export { RichLineInput } from "./RichLineInput"
 export { RichString, RichText } from "./RichText"
 export { TextArea, TextField } from "./TextField"
 export { inTextAssist } from "./text-target"
+export { usePageFont } from "./use-page-font"
 export { useTextColorHex } from "./use-text-colors"
 export { useBodyGrips } from "./useBodyGrips"
 export { NO_WRITING, NOT_COMPOSING, useEndWhenBlocked, useInPlaceInput } from "./useInPlaceInput"

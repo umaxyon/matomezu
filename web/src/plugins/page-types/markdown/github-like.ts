@@ -44,7 +44,8 @@ export const GITHUB_LIKE = kit.defineTheme({
     [md("code-color-meta")]: { light: "#cf222e", dark: "#ff7b72" },
     [md("code-color-added")]: { light: "#116329", dark: "#7ee787" },
     [md("code-color-removed")]: { light: "#82071e", dark: "#ffa198" },
-    [md("font-family")]: '-apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, "Noto Sans JP", sans-serif',
+    [md("font-family")]:
+      '-apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, var(--page-font, "Noto Sans JP", sans-serif)',
     [md("font-size")]: "16px",
     [md("line-height")]: "1.5",
     [md("h1-size")]: "2em",

@@ -4,6 +4,8 @@ import { exportDocumentHtml, viewerScript } from "../../../web/src/plugins/base/
 import { captureOutput } from "../../../web/src/plugins/base/print-preview/export-html-capture"
 import {
   codePointsOf,
+  facesToCopy,
+  familyOrder,
   parseUnicodeRange,
   rangesHit,
 } from "../../../web/src/plugins/base/print-preview/export-html-fonts"
@@ -102,6 +104,28 @@ test("見た目の明暗の @media は今当たる物だけ中身を残し、印
   expect(captured.fonts).toMatch(/u\+3040-309f/i)
   expect(captured.fonts).not.toMatch(/u\+4e00/i)
   expect(asked).toEqual(["/kana.woff2"])
+})
+
+test("字体の並びに入る字体は、字ごとに並びの最初の受け持つ字体の @font-face だけを入れ、並びに無い字体は字に当たる物を入れる", () => {
+  const face = (family: string, from: number, to: number, weight = "400") => ({
+    family,
+    weight,
+    style: "normal",
+    ranges: [{ from, to }],
+  })
+  const faces = [
+    face("Noto Sans JP", 0x3040, 0x30ff), // 0: かな
+    face("Noto Sans JP", 0x4e00, 0x4fff), // 1: 漢字
+    face("Noto Sans KR", 0xac00, 0xd7a3), // 2: ハングル
+    face("Noto Sans KR", 0x4e00, 0x4fff), // 3: 漢字（KR にもある）
+    face("Noto Sans KR", 0x3040, 0x30ff, "700"), // 4: 太字のかな（太字の JP は無い）
+    face("Other", 0x4e00, 0x4fff), // 5: 並びに無い字体
+  ]
+  const used = codePointsOf("あ一가")
+  const jpFirst = familyOrder('"Noto Sans JP", "Noto Sans KR", sans-serif')
+  expect(facesToCopy(faces, used, jpFirst)).toEqual([true, true, true, false, true, true])
+  const krFirst = familyOrder("'Noto Sans KR', 'Noto Sans JP', sans-serif")
+  expect(facesToCopy(faces, used, krFirst)).toEqual([true, false, true, true, true, true])
 })
 
 test("組んだ文書は、外を読まない CSP にスクリプトのハッシュを入れ、タブが 2 つ以上のときだけタブを出す", () => {

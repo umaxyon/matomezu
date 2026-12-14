@@ -19,9 +19,10 @@
   border: 1px solid var(--er-line);
   background: var(--er-fill);
   color: var(--er-text);
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
   letter-spacing: 0;
   font-kerning: none;
+  font-feature-settings: var(--page-font-features);
   font-variant-ligatures: none;
 }
 /* 見出し（ステレオタイプと名前）。簡略表示でも高さは変えず、名前を真ん中に置く */
