@@ -250,6 +250,7 @@ export {
   ThemeSelect,
   type ThreadConsult,
   ToolSwitch,
+  TourPicture,
   tabEntry,
   UserSettings,
   unfixable,

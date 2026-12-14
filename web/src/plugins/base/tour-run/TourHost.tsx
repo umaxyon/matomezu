@@ -2,13 +2,13 @@
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
 // 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える。
-// スポットが絵を持てば、文の下に、画面のスキンの明暗に合う方を出す。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
+// スポットが絵（列挙 tour-picture の値）を名指せば、文の下に、値を足したプラグインが結んだ絵を出す。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
 // 終えると最後の吹き出しの上の辺から飛び去る
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
-import { useSkinScheme } from "../../../ui/skins/scheme"
+import { useUiCatalog } from "../../../ui/store-context"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { Confirm } from "../dialog-host/Confirm"
 import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
@@ -61,7 +61,7 @@ const BIRD_ROOM = 48
 
 function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) => void }) {
   const t = useMessages(kit)
-  const scheme = useSkinScheme()
+  const pictures = useUiCatalog().enumValueIcons
   const update = useUpdatePluginState(kit, TOUR_RUN)
   const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowTourSpot()
@@ -75,22 +75,38 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   const next = useRef<HTMLButtonElement>(null)
   const previous = useRef<HTMLButtonElement>(null)
   const spot = run.spots[run.at] as ShownSpot
-  // 鳥の止まる所（吹き出しの上の辺）を毎こま測っておき、スポットが替わったら、前のこまの所から鳥を飛び移らせる
+  // 鳥の止まる所（吹き出しの上の辺）を毎こま測る。スポットが替わったら、吹き出しが動き終える（2 こま同じ所にいる）まで待ってから、
+  // 前のスポットで止まっていた所から鳥を飛び移らせる（動く前に飛ばすと、飛び移る道のりを測れない）
   const perch = useRef<HTMLDivElement>(null)
   const perchAt = useRef<Perch | null>(null)
+  const [birdAt, setBirdAt] = useState(run.at)
+  const shownAt = useRef(run.at)
+  shownAt.current = run.at
+  const landedAt = useRef(birdAt)
+  landedAt.current = birdAt
   useEffect(() => {
     let frame = 0
+    let was: Perch | null = null
+    let still = 0
     const measure = () => {
       const r = perch.current?.getBoundingClientRect()
-      if (r && r.width > 0) perchAt.current = { left: r.left, top: r.bottom, width: r.width }
+      const now = r && r.width > 0 ? { left: r.left, top: r.bottom, width: r.width } : null
+      still = now && was && now.left === was.left && now.top === was.top && now.width === was.width ? still + 1 : 0
+      was = now
+      if (landedAt.current === shownAt.current) {
+        if (now) perchAt.current = now
+      } else if (still >= 2) setBirdAt(shownAt.current)
       frame = requestAnimationFrame(measure)
     }
     measure()
     return () => cancelAnimationFrame(frame)
   }, [])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: スポットが替わったときの、前の止まる所
-  const hopFrom = useMemo(() => perchAt.current, [run.at])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 飛び移るときの、前のスポットで止まっていた所
+  const hopFrom = useMemo(() => perchAt.current, [birdAt])
   const last = run.at === run.spots.length - 1
+  // 文の下の絵（絵を描くプラグインが結んだ物。結んでいなければ出さない）
+  const bound = spot.picture === undefined ? undefined : pictures.get(spot.picture)
+  const picture = isValidElement(bound) ? bound : undefined
 
   useEffect(() => {
     setStage(NO_STAGE)
@@ -143,18 +159,14 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
               ×
             </button>
             <div ref={perch} className={styles.perch} data-tour-bird>
-              <BirdWalk key={run.at} bird={TOUR_BIRD} arrival="fly" origin={hopFrom} awayLabel={t("Tour")}>
-                {style => <span className={birdClass} style={style} aria-hidden />}
-              </BirdWalk>
+              {birdAt === run.at && (
+                <BirdWalk key={birdAt} bird={TOUR_BIRD} arrival="fly" origin={hopFrom} awayLabel={t("Tour")}>
+                  {style => <span className={birdClass} style={style} aria-hidden />}
+                </BirdWalk>
+              )}
             </div>
             <CompactMarkdown className={styles.text} text={spot.text} of={`${run.key}:${run.at}`} onSkin inheritSize />
-            {spot.image && (
-              <img
-                className={styles.image}
-                src={scheme === "dark" ? spot.image.dark : spot.image.light}
-                alt={spot.image.alt}
-              />
-            )}
+            {picture !== undefined && <div className={styles.picture}>{picture}</div>}
             {pointing && !pointed && (
               <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
             )}
