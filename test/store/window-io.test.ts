@@ -1,4 +1,4 @@
-// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・ファイルをダウンロードする・窓のタイトルを替える・新しいタブで開く・字の @font-face のファイルの URL・利用者が端末で打つ matomezu の名前）
+// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・ファイルをダウンロードする・画面と同じ所のファイルを読む・窓のタイトルを替える・新しいタブで開く・字の @font-face のファイルの URL・利用者が端末で打つ matomezu の名前）
 import { expect, test } from "bun:test"
 import { BUILTIN } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
@@ -56,4 +56,18 @@ test("openInNewTab は渡した口に URL を渡し、口が無ければ何も�
   const bare = createMatomezu({ plugins: BUILTIN })
   expect(() => bare.openInNewTab("https://example.com/")).not.toThrow()
   expect(bare.fontsCss).toBe("")
+})
+
+test("readFile は渡した口に url を渡して中身を返し、口が無ければ E449 で断る", async () => {
+  const asked: string[] = []
+  const store = createMatomezu({
+    plugins: BUILTIN,
+    readFile: async url => {
+      asked.push(url)
+      return new Blob(["a"])
+    },
+  })
+  expect(await (await store.readFile("api/assets/x")).text()).toBe("a")
+  expect(asked).toEqual(["api/assets/x"])
+  await expect(createMatomezu({ plugins: BUILTIN }).readFile("x")).rejects.toMatchObject({ code: "E449" })
 })

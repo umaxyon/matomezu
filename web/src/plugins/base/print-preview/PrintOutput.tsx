@@ -27,6 +27,7 @@ export function PrintOutput({ sheets }: { sheets: readonly OutputSheet[] }) {
           className={styles.sheet}
           style={{ width: s.w, height: s.h, page: pageNameOf(s) }}
           data-print-sheet={pageNameOf(s)}
+          data-sheet-page={s.page?.id}
         >
           <SheetFrame zoom={1} entry={s.entry} page={s.page} sheet={s} measured={s.measured} labels={s.labels} />
         </div>

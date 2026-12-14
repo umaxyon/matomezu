@@ -240,6 +240,7 @@ export {
   type Swatches,
   Switch,
   SwitchPanel,
+  safeFileName,
   TextArea,
   type TextAssistPanelProps,
   type TextDraft,
