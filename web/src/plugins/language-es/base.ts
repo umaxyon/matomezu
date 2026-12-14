@@ -667,6 +667,8 @@ export const ES_BASE = {
   "@matomezu/base:Workroom name": "Nombre de la sala de trabajo",
   "@matomezu/base:This name is in use": "Este nombre está en uso",
   "@matomezu/base:Bird": "Pájaro",
+  "@matomezu/base:Bird palette": "Paleta del pájaro",
+  "@matomezu/base:Unknown palette {id}": "Paleta desconocida {id}",
   "@matomezu/base:Palette": "Paleta",
   "@matomezu/base:Accept": "Aceptar",
   "@matomezu/base:Decline": "Rechazar",

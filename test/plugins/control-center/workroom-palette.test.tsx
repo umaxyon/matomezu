@@ -1,4 +1,4 @@
-// 鳥の配色を変える口（参加者リストの鳥のボタンと、鳥の配色を変えるダイアログ）の、e2e が通らない分かれ目:
+// 鳥の配色を変える口（参加者リストの鳥のボタンと、鳥の配色を変えるダイアログ）の、e2e が通らない分かれ目:。台帳に無い配色のときの見せ方
 // 空室とビジターの窓には鳥のボタンが無い、キャンセルでは書かない、ワークルームが消えたらダイアログを閉じる
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -109,4 +109,26 @@ test("ワークルームが消えたら、ダイアログはすぐ閉じる", ()
     store.receive({ pages: [], folders: [], settings: {}, records: { [WORKROOM.id]: {}, [PARTICIPANT.id]: {} } }, []),
   )
   expect(closed).toBe(1)
+})
+
+test("機能台帳に無い配色（足したプラグインを外した）のワークルームでは、どの見本も選ばれず、名前の所に「知らない配色」と値の id が出る", () => {
+  const store = setup()
+  const gone = "@someone/gone:bird-palette-x"
+  act(() =>
+    store.receive(
+      {
+        pages: [],
+        folders: [],
+        settings: {},
+        records: {
+          [WORKROOM.id]: { r1: { ...room("r1", "あいう"), palette: gone } },
+          [PARTICIPANT.id]: { p1: person("p1", "r1") },
+        },
+      },
+      [],
+    ),
+  )
+  renderDialog(store, () => {})
+  expect(screen.getByText(`知らない配色 ${gone}`)).toBeTruthy()
+  expect(screen.getAllByRole("radio", { hidden: true }).some(r => (r as HTMLInputElement).checked)).toBe(false)
 })
