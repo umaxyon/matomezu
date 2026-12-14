@@ -75,6 +75,9 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-zh-cn:Chinese (Simplified)": "Chinesisch (vereinfacht)",
   "@matomezu/language-zh-cn:Shows the screen in Simplified Chinese":
     "Zeigt den Bildschirm auf vereinfachtem Chinesisch",
+  "@matomezu/language-zh-tw:Chinese (Traditional)": "Chinesisch (traditionell)",
+  "@matomezu/language-zh-tw:Shows the screen in Traditional Chinese":
+    "Zeigt den Bildschirm auf traditionellem Chinesisch",
 }
 
 // ドイツ語の言語パック
