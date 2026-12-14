@@ -1,5 +1,5 @@
 // 左の列の最上段: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・コンテンツエリアの画面のボタン（スロット content-areas の並び。郵便箱・書庫・プロジェクトなど）と横断検索のボタン。画面のボタンはコンテンツエリアをその画面に替え、全体設定は設定画面を開く。
-// 新しい版があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
+// 新しい版（matomezu の、または同梱プラグインの）があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import type { ReactNode } from "react"
 import type { WidgetId } from "../../../plugin-api"
 import { type CommandId, type DialogTaking, type MessageKey, NO_NAME } from "../../../plugin-api"
@@ -16,6 +16,7 @@ import {
   Tip,
   ToolSwitch,
   useAvatar,
+  useBundledNewer,
   useLandmarkRef,
   useOpenSettings,
   useUpdateStatus,
@@ -67,7 +68,8 @@ export function UserPanel({
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
-  const newer = update !== NO_UPDATE_STATUS && update.state === "newer"
+  const bundledNewer = useBundledNewer()
+  const newer = (update !== NO_UPDATE_STATUS && update.state === "newer") || bundledNewer.length > 0
   const openUpdates = useOpenSettings(UPDATE_CATEGORY)
   const tiles: Tile[] = [
     ...areas.map(a => ({

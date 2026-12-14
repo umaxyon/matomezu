@@ -43,6 +43,8 @@ func (h *Hub) fetch(src plugin.Source) (*fetched, error) {
 		return h.fetchNpm(src.Spec)
 	case plugin.OriginURL:
 		return h.fetchURL(src.URL)
+	case plugin.OriginBundled:
+		return h.fetchBundled(src.ID)
 	default:
 		return nil, fmt.Errorf("unknown kind of install source %q", src.Kind)
 	}

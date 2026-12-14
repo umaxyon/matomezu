@@ -26,6 +26,7 @@ import { kit } from "../kit"
 import { FLOATING_WINDOW } from "../utils/floating"
 import { layerOf, useLayerOrigin } from "../utils/layer"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
+import { useCloseWhenScrolledOut } from "../utils/scroll-clip"
 import { usePlacedBubble } from "../utils/use-placed-bubble"
 import styles from "./assist.module.css"
 import { TEXT_ASSISTS, TEXT_SUGGESTERS } from "./assist-slots"
@@ -258,6 +259,7 @@ export function useTextAssist<E extends Element>(
           shown={shown}
           onPick={item => choose(shown, item)}
           onPoint={index => setShown({ ...shown, index })}
+          onClose={() => setShown(null)}
         />
       ) : null}
     </>
@@ -351,7 +353,7 @@ function SuggesterHook({
 // ポップオーバーは portal で描くので、中を押したイベントが React の木で入力Form の側（箱・ステージなど）へ伝わらないように止める
 const stopInPortal = (e: SyntheticEvent) => e.stopPropagation()
 
-// 開いた補助: 入力Form の下（入らなければ上）に出す。Escape で閉じて入力Form に焦点を戻す（中の物が Escape を受けたら閉じない）。
+// 開いた補助: 入力Form の下（入らなければ上）に出す。入力Form がスクロールで隠れたら閉じる。Escape で閉じて入力Form に焦点を戻す（中の物が Escape を受けたら閉じない）。
 // 中に焦点があるまま消えるときは、入力Form に焦点を戻す
 function AssistPopover({
   label,
@@ -372,6 +374,7 @@ function AssistPopover({
   const origin = useLayerOrigin(layerOf(target.element))
   const close = useRef(onClose)
   close.current = onClose
+  useCloseWhenScrolledOut(target.element, onClose)
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -407,21 +410,24 @@ function AssistPopover({
   )
 }
 
-// 入力サジェスト: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない（焦点が外れたら閉じる）
+// 入力サジェスト: 書いている所のすぐ下（入らなければ上）。押しても入力Form から焦点を外さない（焦点が外れたら閉じる。入力Form がスクロールで隠れても閉じる）
 function SuggestionList({
   target,
   shown,
   onPick,
   onPoint,
+  onClose,
 }: {
   target: TextTarget
   shown: Shown
   onPick: (item: Suggestion) => void
   onPoint: (index: number) => void
+  onClose: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const placed = usePlacedBubble(box, { x: shown.at.left, y: shown.at.bottom, above: shown.at.top })
   const origin = useLayerOrigin(layerOf(target.element))
+  useCloseWhenScrolledOut(target.element, onClose)
   useLayoutEffect(() => {
     const el = box.current
     return el ? bindAssistArea(el, target.key) : undefined

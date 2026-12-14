@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -136,13 +137,18 @@ func APIFits(made, host string) error {
 
 // readManifest は dir の matomezu.json を読む。フィールドが足りない・知らないフィールドがある・入口がフォルダの外を指すなら error
 func readManifest(dir string) (Manifest, error) {
-	var m Manifest
 	f, err := os.Open(filepath.Join(dir, ManifestFile))
 	if err != nil {
-		return m, fmt.Errorf("plugin %s: no %s", dir, ManifestFile)
+		return Manifest{}, fmt.Errorf("plugin %s: no %s", dir, ManifestFile)
 	}
 	defer f.Close()
-	dec := json.NewDecoder(f)
+	return decodeManifest(f, dir)
+}
+
+// decodeManifest は、dir（error の文に出す在りか）の matomezu.json の中身 r を読んで確かめる（readManifest）
+func decodeManifest(r io.Reader, dir string) (Manifest, error) {
+	var m Manifest
+	dec := json.NewDecoder(r)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
 		return m, fmt.Errorf("plugin %s: %s: %w", dir, ManifestFile, err)
