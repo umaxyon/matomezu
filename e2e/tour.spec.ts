@@ -263,6 +263,7 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   const tour = page.getByRole("dialog", { name: "ツアー" })
   const missing = tour.getByText("（指す物は今の画面に出ていません）")
   const tile = (name: string) => page.getByRole("button", { name, exact: true, pressed: true })
+  const frames = page.locator("[data-cutout-frame]")
   await expect(tour.getByText("1 / 12")).toBeVisible()
   await expect(tour.getByText(/コントロールセンター/)).toBeVisible()
   // 吹き出しの上の辺に鳥が 1 羽
@@ -278,12 +279,24 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
     await expect(tour.getByText(text)).toBeVisible()
     await expect(missing).toHaveCount(0)
     await expect(tile(shown)).toBeVisible()
+    // ボタンと、出した画面の両方を枠で囲む
+    await expect(frames).toHaveCount(2)
   }
   // 前へで来ても、そのスポットが自分で画面を出す
   await page.keyboard.press("ArrowLeft")
   await expect(tour.getByText("3 / 12")).toBeVisible()
   await expect(tile("郵便箱")).toBeVisible()
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowRight")
+  // 横断検索は、サイドパネルを開いて、ボタンと一緒に囲む。次へ進むと閉じる
+  await expect(tour.getByText("5 / 12")).toBeVisible()
+  const sidePanel = page.getByRole("complementary", { name: "左サイドパネル" })
+  await expect(sidePanel.getByRole("tabpanel")).toBeVisible()
+  await expect(frames).toHaveCount(2)
+  await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("6 / 12")).toBeVisible()
+  await expect(sidePanel.getByRole("tabpanel")).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
   await expect(tour.getByText("7 / 12")).toBeVisible()
   await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
   await expect(missing).toHaveCount(0)

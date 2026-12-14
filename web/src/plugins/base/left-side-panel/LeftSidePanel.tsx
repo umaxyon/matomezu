@@ -2,7 +2,7 @@
 // 上にタブの行と閉じるボタンを置き、中身は、開く側が渡したタブの組のうち開いているタブの 1 つだけを、渡された物のまま描く。タブの名前はウィジェットの定義の leftSidePanel.title。
 // 開いたら中にフォーカスを入れ、Esc は左サイドパネルのキーの範囲で閉じる。外を押しても閉じない（閉じるのは、閉じるボタン・Esc・開くボタン）
 
-import { type ReactNode, useEffect, useRef } from "react"
+import { type ReactNode, useCallback, useEffect, useRef } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
@@ -10,6 +10,8 @@ import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { StageScope } from "../../../ui/scope"
 import { useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { LEFT_SIDE_PANEL_LANDMARK } from "../landmark/landmark"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { useCloseLeftSidePanel, useSetLeftSidePanelTab } from "./hooks"
 import styles from "./LeftSidePanel.module.css"
 import { LEFT_SIDE_PANEL } from "./slots"
@@ -40,6 +42,14 @@ function Opened({ open, width }: { open: LeftSidePanelHeld; width: string | numb
   const t = useMessages(kit)
   const tr = useT()
   const ref = useRef<HTMLDivElement>(null)
+  const landmark = useLandmarkRef<HTMLDivElement>(LEFT_SIDE_PANEL_LANDMARK.id)
+  const refs = useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el
+      landmark(el)
+    },
+    [landmark],
+  )
   const close = useCloseLeftSidePanel()
   const setTab = useSetLeftSidePanelTab()
   const widgets = useUiCatalog().widgets
@@ -49,7 +59,7 @@ function Opened({ open, width }: { open: LeftSidePanelHeld; width: string | numb
   }, [])
   const current = open.entries.find(e => e.tab === open.tab)
   return (
-    <div ref={ref} className={styles.opened} style={{ width }} tabIndex={-1} data-key-scope={LEFT_SIDE_PANEL}>
+    <div ref={refs} className={styles.opened} style={{ width }} tabIndex={-1} data-key-scope={LEFT_SIDE_PANEL}>
       <div className={styles.head}>
         <div className={styles.tabs} role="tablist">
           {open.entries.map(({ tab: id }) => {
