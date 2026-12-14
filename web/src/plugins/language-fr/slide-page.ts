@@ -1,0 +1,67 @@
+// slide-page の文言のフランス語の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const FR_SLIDE_PAGE = {
+  "@matomezu/slide-page:Three points": "Trois points",
+  "@matomezu/slide-page:To put a few key points side by side on one slide":
+    "Pour placer quelques points clés côte à côte sur une diapositive",
+  "@matomezu/slide-page:Three reasons to move to the new tool": "Trois raisons de passer au nouvel outil",
+  "@matomezu/slide-page:Faster": "Plus rapide",
+  "@matomezu/slide-page:1 day → 10 minutes": "1 jour → 10 minutes",
+  "@matomezu/slide-page:Time it takes to make a report": "Temps pour faire un rapport",
+  "@matomezu/slide-page:1 plan": "1 formule",
+  "@matomezu/slide-page:All kept": "Tout conservé",
+  "@matomezu/slide-page:Changing our tools": "Changer nos outils",
+  "@matomezu/slide-page:Everyone uses it from January": "Tout le monde l'utilise dès janvier",
+  "@matomezu/slide-page:Cheaper": "Moins cher",
+  "@matomezu/slide-page:One plan for the whole team": "Une formule pour toute l'équipe",
+  "@matomezu/slide-page:Safer": "Plus sûr",
+  "@matomezu/slide-page:Every change is kept and can be undone":
+    "Chaque modification est conservée et peut être annulée",
+  "@matomezu/slide-page:Steps": "Étapes",
+  "@matomezu/slide-page:To show a few steps in order on one slide":
+    "Pour montrer quelques étapes dans l'ordre sur une diapositive",
+  "@matomezu/slide-page:How we roll it out": "Comment nous le déployons",
+  "@matomezu/slide-page:Try": "Essayer",
+  "@matomezu/slide-page:One team uses it for a week": "Une équipe l'utilise pendant une semaine",
+  "@matomezu/slide-page:Share": "Partager",
+  "@matomezu/slide-page:Show the results to everyone": "Montrer les résultats à tout le monde",
+  "@matomezu/slide-page:Switch": "Basculer",
+  "@matomezu/slide-page:Move the whole team over": "Faire passer toute l'équipe",
+  "@matomezu/slide-page:1 week": "1 semaine",
+  "@matomezu/slide-page:1 day": "1 jour",
+  "@matomezu/slide-page:2 weeks": "2 semaines",
+  "@matomezu/slide-page:In 3 weeks, the whole team is on the new tool":
+    "En 3 semaines, toute l'équipe utilise le nouvel outil",
+  "@matomezu/slide-page:Paper": "Papier",
+  "@matomezu/slide-page:Slide": "Diapositive",
+  "@matomezu/slide-page:Print slides": "Imprimer les diapositives",
+  "@matomezu/slide-page:Print if filled": "Si remplie",
+  "@matomezu/slide-page:Always print": "Toujours",
+  "@matomezu/slide-page:Never print": "Jamais",
+  "@matomezu/slide-page:Print slides help":
+    "Si la diapositive figure sur les feuilles imprimées. Si remplie : seulement quand elle contient quelque chose",
+  "@matomezu/slide-page:Cover": "Couverture",
+  "@matomezu/slide-page:To open a set of slides with its title": "Pour ouvrir une série de diapositives par son titre",
+  "@matomezu/slide-page:Change how we take inquiries": "Changer notre façon de recevoir les demandes",
+  "@matomezu/slide-page:Support team meeting": "Réunion de l'équipe d'assistance",
+  "@matomezu/slide-page:December 18, 2026": "18 décembre 2026",
+  "@matomezu/slide-page:Before and after": "Avant et après",
+  "@matomezu/slide-page:To show what changes, side by side with how it is now":
+    "Pour montrer ce qui change, à côté de la situation actuelle",
+  "@matomezu/slide-page:Reviewing the inquiry desk": "Revue du guichet des demandes",
+  "@matomezu/slide-page:Halve the time until the answer": "Diviser par deux le délai de réponse",
+  "@matomezu/slide-page:Hours until the answer": "Heures avant la réponse",
+  "@matomezu/slide-page:Now": "Maintenant",
+  "@matomezu/slide-page:5 hours": "5 heures",
+  "@matomezu/slide-page:Take them by mail": "Les recevoir par courrier",
+  "@matomezu/slide-page:Choose who handles each by hand": "Choisir à la main qui traite chaque demande",
+  "@matomezu/slide-page:Change": "Changement",
+  "@matomezu/slide-page:From now on": "À partir de maintenant",
+  "@matomezu/slide-page:2 hours": "2 heures",
+  "@matomezu/slide-page:Take them by a form": "Les recevoir par formulaire",
+  "@matomezu/slide-page:Choose who handles each automatically": "Choisir automatiquement qui traite chaque demande",
+  "@matomezu/slide-page:Less than half": "Moins de la moitié",
+  "@matomezu/slide-page:One team tries it in December, and everyone uses it from January":
+    "Une équipe l'essaie en décembre, et tout le monde l'utilise dès janvier",
+} as const satisfies Partial<Record<MessageKey, string>>
