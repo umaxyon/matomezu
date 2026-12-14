@@ -6,7 +6,7 @@ import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
 import { currentScreen, currentStageOf, stageIn, type WindowState } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
-import type { TourSpot } from "./spot"
+import type { ShownSpot } from "./spot"
 
 // 始める前のステージが何も開いていなかった（ステージが無かった）
 export const NOTHING_TO_REOPEN = "nothing"
@@ -56,7 +56,7 @@ export interface ViewRestore {
 // スポットが画面を出すために値を入れた宣言の前の値 restores（無ければ入れていない）
 export interface TourRun {
   key: string
-  spots: readonly TourSpot[]
+  spots: readonly ShownSpot[]
   at: number
   seen: number
   from: StartPlace

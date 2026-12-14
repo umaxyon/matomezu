@@ -1151,6 +1151,7 @@ export const DE_BASE = {
   "@matomezu/base:{room} has waited {minutes} minutes": "{room} wartet seit {minutes} Minuten",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room} hat sich seit {minutes} Minuten in {work} nicht bewegt und wartet auf Ihre Antwort. Es wartet auf:",
+  "@matomezu/base:Tour picture": "Bild für den Rundgang",
   "@matomezu/base:Usage tour": "Bedienungsrundgang",
   "@matomezu/base:Usage tours": "Bedienungsrundgänge",
   "@matomezu/base:{count} spots": "{count} Stationen",

@@ -5,7 +5,7 @@ import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-
 import { useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import type { TourSpot } from "./spot"
+import type { ShownSpot, TourSpot } from "./spot"
 import {
   NO_TOUR_SCREEN,
   startPlaceOf,
@@ -21,6 +21,11 @@ import { useCloseTourScreen } from "./tour-screen"
 // ツアーを始める関数: 名 key（見せているツアーを見分ける）と、スポットの並び spots と、終わりを知らせるアクション report（無ければ知らせない）。
 // 今の場所を、戻る先として覚える
 export function useStartTour(): (key: string, spots: readonly TourSpot[], report?: TourReport) => void {
+  return useStartUsageTour()
+}
+
+// 使い方のツアーを始める関数（useStartTour と同じ。スポットは絵を持てる。base の中だけで使う）
+export function useStartUsageTour(): (key: string, spots: readonly ShownSpot[], report?: TourReport) => void {
   const read = useReadState()
   const closeTourScreen = useCloseTourScreen()
   const set = useSetPluginState(kit, TOUR_RUN)

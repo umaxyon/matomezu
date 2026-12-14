@@ -1,7 +1,7 @@
 // ツアー: AI が問いに付けたツアーを、問いの下のボタンから見る。スポットごとに、指す物の所だけ幕を抜いて枠で囲み、そばに吹き出しを出す。
 // ブックの中の場所を指すスポットは、そのページを開いて見せる。× と Escape は「ツアーを終えますか？」と聞き、開始前の場所に戻れる
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, aiView, fullIds } from "./helpers/ai"
+import { aiPerform, aiView, fullIds, joinParticipant } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -245,6 +245,14 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
+  // ブックスクリーンのスポットが開く、AI のワーカーブック
+  const { headers: ai } = await joinParticipant(page, "しらべ", { now: "2026-11-23T00:00:00.000Z" })
+  const added = await aiPerform(
+    page,
+    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "作業のメモ" } },
+    ai,
+  )
+  expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
   await page.getByRole("button", { name: "使い方のツアー" }).click()
   const list = page.getByRole("dialog", { name: "使い方のツアー" })
   const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
@@ -257,6 +265,9 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   const tile = (name: string) => page.getByRole("button", { name, exact: true, pressed: true })
   await expect(tour.getByText("1 / 12")).toBeVisible()
   await expect(tour.getByText(/コントロールセンター/)).toBeVisible()
+  // 吹き出しの上の辺に鳥が 1 羽
+  const bird = page.locator("[data-tour-bird] [data-bird-walk]")
+  await expect(bird).toHaveCount(1)
   for (const [at, text, shown] of [
     [2, /AI に頼む作業をチケットに/, "プロジェクト"],
     [3, /AI からの郵便/, "郵便箱"],
@@ -276,7 +287,16 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(tour.getByText("7 / 12")).toBeVisible()
   await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
   await expect(missing).toHaveCount(0)
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight")
+  // ブックスクリーンのスポットは、AI のワーカーブックを開いて見せる
+  await expect(tour.getByText("9 / 12")).toBeVisible()
+  await expect(page.getByText("作業のメモ").locator("visible=true").first()).toBeVisible()
+  // 右プレスメニューは、開いた所の絵を文の下に
+  await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("10 / 12")).toBeVisible()
+  await expect(tour.getByRole("img", { name: /開いた右プレスメニュー/ })).toBeVisible()
+  await expect(bird).toHaveCount(1)
+  await page.keyboard.press("ArrowRight")
   await expect(tour.getByText("11 / 12")).toBeVisible()
   await expect(tour.getByText(/全体設定を開きます/)).toBeVisible()
   await expect(missing).toHaveCount(0)
@@ -284,4 +304,6 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
   await expect(tile("プロジェクト")).toBeVisible()
+  // 鳥は飛び去る（動きを減らす設定では、すぐ消える）
+  await expect(page.locator("[data-tour-bird]")).toHaveCount(0)
 })
