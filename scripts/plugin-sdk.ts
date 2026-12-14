@@ -128,7 +128,9 @@ const run = async (cmd: string[], cwd = ROOT) => {
 const installedVersion = (name: string) =>
   (JSON.parse(readFileSync(join(ROOT, "node_modules", name, "package.json"), "utf8")) as { version: string }).version
 
-export async function buildPluginSdk(out: string, version: string) {
+export async function buildPluginSdk(to: string, version: string) {
+  // tsconfig の outDir は tsconfig の在る所から読まれるので、根からの道にする
+  const out = resolve(to)
   rmSync(out, { recursive: true, force: true })
   const types = join(out, "types")
   const js = join(out, "js")
