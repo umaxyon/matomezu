@@ -255,7 +255,9 @@ export {
   tabEntry,
   useCloseLeftSidePanel,
   useLeftSidePanel,
+  useLeftSidePanelShows,
   useOpenLeftSidePanel,
+  useToggleLeftSidePanel,
 } from "./left-side-panel/ui"
 export {
   defineSystemFolderView,
@@ -396,6 +398,7 @@ export {
   WIDE_SEARCH_LIMIT_MAX,
   WIDE_SEARCH_MODES,
   WIDE_SEARCH_OPENS,
+  WIDE_SEARCH_TAB,
   type WideSearchModeProps,
 } from "./wide-search/ui"
 export {
