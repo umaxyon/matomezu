@@ -41,6 +41,7 @@ import {
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
 } from "./slots"
+import { TOUR_PICTURES } from "./tour-pictures/ui"
 import {
   AdminSetDialog,
   RefreshAskDialog,
@@ -144,6 +145,8 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     [LIBRARY_AREA_GO.id]: <LibraryIcon />,
     [PROJECTS_AREA_GO.id]: <ProjectIcon />,
   },
+  // 使い方のツアーの絵（開いた右プレスメニューのスクリーンショット。スキンの明暗で描き分ける）
+  enumValueIcons: TOUR_PICTURES,
 })
 
 declare module "../../core/catalog" {

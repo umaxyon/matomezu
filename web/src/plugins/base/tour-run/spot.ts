@@ -35,15 +35,9 @@ const TourSpotSchema = z.union([BOOK_SPOT, LANDMARK_SPOT, TEXT_SPOT])
 export const TourSpotsSchema = z.array(TourSpotSchema).min(1).max(MAX_SPOTS)
 export type TourSpot = z.output<typeof TourSpotSchema>
 
-// 吹き出しの文の下に出す絵: 明るいスキンの絵 light と暗いスキンの絵 dark（どちらも絵の URL）と、絵の代わりの文 alt。
-// 使い方のツアーだけが持つ（AI が始めるツアーのスポットは絵を持たない。AI には絵の URL が無い）
-export interface SpotImage {
-  light: string
-  dark: string
-  alt: string
-}
-// 見せるスポット: ツアースポットに、絵 image を足せる物
-export type ShownSpot = TourSpot & { image?: SpotImage }
+// 見せるスポット: ツアースポットに、文の下に出す絵 picture（列挙 tour-picture の値の id）を足せる物。
+// 使い方のツアーだけが持つ（AI が始めるツアーのスポットは絵を持たない）
+export type ShownSpot = TourSpot & { picture?: string }
 
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
 export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "book" in s

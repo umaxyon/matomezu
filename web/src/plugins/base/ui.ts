@@ -387,6 +387,8 @@ export {
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
 export { useStartTour } from "./tour-run/ui"
+// 使い方のツアーの絵: 列挙 tour-picture の値に結ぶ、スキンの明暗で描き分ける絵
+export { TourPicture } from "./usage-tour/ui"
 export {
   defineWideSearchMode,
   useWideSearch,

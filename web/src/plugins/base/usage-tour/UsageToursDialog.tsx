@@ -27,7 +27,7 @@ export function UsageToursDialog({ onClose }: DialogProps) {
     data: v.data as UsageTourData,
   }))
   const start = (id: string, data: UsageTourData) => {
-    // 文と絵の代わりの文は、値を足したプラグインの文言の鍵
+    // 文は、値を足したプラグインの文言の鍵
     const say = (key: string) => t(key as MessageKey)
     const shown = (s: UsageSpot): ShownSpot => {
       if ("open" in s) {
@@ -40,7 +40,7 @@ export function UsageToursDialog({ onClose }: DialogProps) {
         text: say(s.text),
         ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
         ...(s.view !== undefined ? { view: s.view } : {}),
-        ...(s.image !== undefined ? { image: { ...s.image, alt: say(s.image.alt) } } : {}),
+        ...(s.picture !== undefined ? { picture: s.picture } : {}),
       }
     }
     const spots = data.spots.map(shown)

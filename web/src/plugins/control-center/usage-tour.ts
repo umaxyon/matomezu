@@ -1,7 +1,5 @@
 // コントロールセンターの使い方のツアー「画面のあらまし」と、そのスポットが指すランドマーク（コントロールセンターが描く物に付ける名前）
 import { CONTROL_CENTER_SCREEN } from "./control-center"
-import rightPressDark from "./images/tour-right-press-dark.png"
-import rightPressLight from "./images/tour-right-press-light.png"
 import { kit } from "./kit"
 
 // ブックスクリーンの定義（base の物。ほかのプラグインの定義は id で名指す）
@@ -111,6 +109,16 @@ export const WORKROOM_BUTTONS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// 開いた右プレスメニューの絵（ポインタが離れると閉じるので、ツアーでは絵で見せる。絵は ui.tsx で結ぶ）
+export const RIGHT_PRESS_PICTURE = kit.defineEnumValue({
+  id: "right-press-picture",
+  enum: "@matomezu/base:tour-picture",
+  title: "Tour: right press picture",
+  aiDescription:
+    "A picture of the right press menu opened on a book screen: a small map of the page and the tools in a ring.",
+  data: {},
+})
+
 export const OVERVIEW_TOUR = kit.defineEnumValue({
   id: "overview-tour",
   enum: "@matomezu/base:usage-tour",
@@ -141,7 +149,7 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
       {
         text: kit.message("Tour: right press"),
         view: BOOK_SCREEN,
-        image: { light: rightPressLight, dark: rightPressDark, alt: kit.message("Tour: right press picture") },
+        picture: RIGHT_PRESS_PICTURE.id,
       },
       {
         text: kit.message("Tour: settings and usage tours"),

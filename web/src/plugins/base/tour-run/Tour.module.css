@@ -47,9 +47,8 @@
   z-index: 1000;
   pointer-events: none;
 }
-/* スポットの絵: 縮めずに真ん中に */
-.image {
+/* スポットの絵: 真ん中に */
+.picture {
   align-self: center;
   max-width: 100%;
-  border-radius: 6px;
 }

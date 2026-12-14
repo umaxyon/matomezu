@@ -16,3 +16,9 @@
   color: var(--skin-text-muted);
   font-size: 12px;
 }
+/* ツアーの絵 */
+.picture {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+}

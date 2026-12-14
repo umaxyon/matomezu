@@ -108,6 +108,8 @@ export const DE_CONTROL_CENTER = {
     "Das ist ein **Buchbildschirm**. Hier lesen und ändern Sie die Seiten eines Buchs, das Sie aus der Bibliothek geöffnet haben.",
   "@matomezu/control-center:Tour: right press":
     "Halten Sie in einem Buchbildschirm die rechte Maustaste gedrückt (oder drücken Sie die Leertaste), um an der Stelle des Zeigers das **Rechtsdruck-Menü** zu öffnen. Dort wählen Sie ein Werkzeug oder zoomen die Seite.",
+  "@matomezu/control-center:Tour: right press picture":
+    "Das geöffnete Rechtsdruck-Menü: oben eine kleine Karte der Seite, unten die Werkzeuge im Ring",
   "@matomezu/control-center:Tour: settings and usage tours":
     "Das **Zahnrad** öffnet die globalen Einstellungen. Über **?** können Sie die Bedienungsrundgänge jederzeit wiederholen.",
   "@matomezu/control-center:Tour: end":

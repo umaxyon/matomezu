@@ -779,6 +779,7 @@ test("matomezu/ui が出す名前", () => {
     "TitledArea",
     "TokenScope",
     "ToolSwitch",
+    "TourPicture",
     "TrashIcon",
     "UserSettings",
     "WIDE_SEARCH_LIMIT_MAX",
