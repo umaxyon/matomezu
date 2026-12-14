@@ -16,6 +16,7 @@ import { SLIDE_UI } from "./items/slide/ui"
 import { LANGUAGE_DE_UI } from "./language-de/ui"
 import { LANGUAGE_KO_UI } from "./language-ko/ui"
 import { LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
+import { LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -68,6 +69,7 @@ export const BUILTIN_UI = [
   LANGUAGE_DE_UI,
   LANGUAGE_KO_UI,
   LANGUAGE_ZH_CN_UI,
+  LANGUAGE_ZH_TW_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）

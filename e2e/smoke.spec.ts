@@ -296,6 +296,16 @@ test.describe("ブラウザの言語がシンガポールの中国語のとき",
   })
 })
 
+test.describe("ブラウザの言語が香港の中国語のとき", () => {
+  test.use({ locale: "zh-HK" })
+  test("繁体字の画面になり、matomezu 外観枠の字体の頭に繁体字の字体が来る", async ({ page }) => {
+    await openFirstBook(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW")
+    const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+    expect(font.startsWith('"Microsoft JhengHei UI", "PingFang TC"')).toBe(true)
+  })
+})
+
 test("図面の画面を右クリックすると押した位置にメニューが出て、設定を押すと基本設定のダイアログが開く。外を押すと閉じる", async ({
   page,
 }) => {
