@@ -1,5 +1,5 @@
-// ランドマークの支度: presentLandmark は、入れ物が窓の中で見えている 1 つの支度だけを呼び、離すときに戻す（keep なら残す）。
-// putForLandmark は、入れた値のままのときだけ前の値に戻す。入れ物が外れた支度は呼ばない
+// ランドマークの準備: presentLandmark は、入れ物が窓の中で見えている 1 つの準備だけを呼び、離すときに戻す（keep なら残す）。
+// putForLandmark は、入れた値のままのときだけ前の値に戻す。入れ物が外れた準備は呼ばない
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import { presentLandmark, useLandmarkPrepare } from "../../../web/src/plugins/base/landmark/landmarks"
@@ -25,7 +25,7 @@ function Holder({ shown, calls }: { shown: boolean; calls: string[] }) {
   )
 }
 
-test("見えている入れ物の支度だけを呼び、離すと戻す。keep なら戻さない", () => {
+test("見えている入れ物の準備だけを呼び、離すと戻す。keep なら戻さない", () => {
   const calls: string[] = []
   render(
     <>
@@ -38,7 +38,7 @@ test("見えている入れ物の支度だけを呼び、離すと戻す。keep 
   expect(calls).toEqual(["shown", "shown back", "shown"])
 })
 
-test("入れ物が外れた支度は呼ばない", () => {
+test("入れ物が外れた準備は呼ばない", () => {
   const calls: string[] = []
   const { unmount } = render(<Holder shown calls={calls} />)
   unmount()

@@ -25,7 +25,7 @@ import text from "../text.module.css"
 import { WORKROOM_BUTTONS_LANDMARK } from "../usage-tour"
 import styles from "./WorkroomView.module.css"
 
-// frameRef は枠に付ける ref（ランドマークと支度。WorkroomFooter）
+// frameRef は枠に付ける ref（ランドマークと準備。WorkroomFooter）
 export function WorkroomView({
   row,
   detail,

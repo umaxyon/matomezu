@@ -32,7 +32,7 @@ export function WorkroomFooter() {
   return <OtherPicked row={picked} other={chosen} frameRef={frameRef} />
 }
 
-// ワークルームの枠に付ける ref: 枠のランドマークと、枠と枠のボタンのランドマークの支度（AI のいるワークルームを選んでいなければ、AI のいる最初の 1 つを選ぶ。
+// ワークルームの枠に付ける ref: 枠のランドマークと、枠と枠のボタンのランドマークの準備（AI のいるワークルームを選んでいなければ、AI のいる最初の 1 つを選ぶ。
 // スポットを離れると、選んだままなら前の選びに戻す。AI のいるワークルームが無ければ何もしない）
 function useWorkroomFrameRef(rows: ReturnType<typeof useWorkroomRows>): (el: HTMLElement | null) => void {
   const read = useReadPluginState(kit, PICKED)
