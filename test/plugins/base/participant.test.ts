@@ -10,7 +10,7 @@ import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PARTICIPANT_CANCEL } from "../../../web/src/plugins/base/participant"
 import { leftTitleIn } from "../../../web/src/plugins/base/participant/work-title"
-import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { migrateV1, WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { BUILTIN_PARTS, CORE_CATALOG, newStore } from "../../support"
 
 const PARTICIPANT = "@matomezu/base:participant"
@@ -466,4 +466,15 @@ test("外れた会話の名前: ワークルームの名前に外れた印を付
   expect(leftTitleIn(CORE_CATALOG, { ...ja, "@matomezu/base:session-rename": false }, "ひよこ")).toEqual({
     kind: "off",
   })
+})
+
+test("ワークルームの版 1 から 2: 配色の名前を値の id にし、知らない名前と配色の無い物はそのまま", () => {
+  const room = { id: "w", name: "A", bird: "inko", createdAt: "t" }
+  expect(migrateV1({ ...room, palette: "navy" })).toEqual({ ...room, palette: "@matomezu/base:bird-palette-navy" })
+  expect(migrateV1({ ...room, palette: "tsunagidori-green" })).toEqual({
+    ...room,
+    palette: "@matomezu/base:bird-palette-tsunagidori-green",
+  })
+  expect(migrateV1({ ...room, palette: "someone-else" })).toEqual({ ...room, palette: "someone-else" })
+  expect(migrateV1(room)).toEqual(room)
 })
