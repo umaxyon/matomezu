@@ -139,11 +139,11 @@ export const SETTINGS_MESSAGES = defineMessages({
     ja: "このマシンの場所・npm の名前・URL",
   },
   Read: { en: "Read", ja: "読む" },
-  "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL":
-    {
-      en: "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL",
-      ja: "プラグインのフォルダ（matomezu.json のあるフォルダ）・zip・tgz、npm の名前（@you/hello@1.2.0 のように版も）、https の URL のどれでもよい",
-    },
+  "A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL": {
+    en: "A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL",
+    ja: "プラグインのフォルダ・zip・tgz、npm の名前（@you/hello@1.2.0）、https の URL",
+  },
+  "What can be given here": { en: "What can be given here", ja: "入れられる物" },
   "Or send it from the browser": { en: "Or send it from the browser", ja: "または、ブラウザから送る" },
   "Drop the plugin's folder or a zip here": {
     en: "Drop the plugin's folder or a zip here",
