@@ -2,8 +2,10 @@
 import { CONTROL_CENTER_SCREEN } from "./control-center"
 import { kit } from "./kit"
 
-// ブックスクリーンの定義（base の物。ほかのプラグインの定義は id で名指す）
+// base の物（ほかのプラグインの定義は id で名指す）: ブックスクリーンと書庫の画面の定義、サンプルのフォルダで大きく出す作例のランドマーク
 const BOOK_SCREEN = "@matomezu/base:book-screen"
+const LIBRARY_SCREEN = "@matomezu/base:library-screen"
+const SAMPLE_LOOK_LANDMARK = "@matomezu/base:sample-look"
 
 // 利用者パネルの、郵便箱・書庫・プロジェクトなどの画面のボタンの並び
 export const AREA_TILES_LANDMARK = kit.defineEnumValue({
@@ -143,8 +145,8 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
         landmark: WORKROOM_BUTTONS_LANDMARK.id,
         view: CONTROL_CENTER_SCREEN.id,
       },
-      // AI のいる最初のワークルームのワーカーブックを開いて見せる
-      { text: kit.message("Tour: book screen"), open: "worker-book" },
+      // ブックのページの例として、書庫のサンプルの図を大きく出して見せる
+      { text: kit.message("Tour: book screen"), landmark: SAMPLE_LOOK_LANDMARK, view: LIBRARY_SCREEN },
       // 右プレスメニューは、ポインタが離れると閉じるので、開いた所の絵で見せる
       {
         text: kit.message("Tour: right press"),

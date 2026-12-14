@@ -36,7 +36,7 @@ import {
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
-import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER } from "./examples"
+import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER, SAMPLE_LOOK_LANDMARK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
@@ -1073,7 +1073,15 @@ export const BASE = defineBuiltin(
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
     enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
     // 受信トレイの区分は、この並びでタブに出る
-    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK, LEFT_SIDE_PANEL_LANDMARK],
+    enumValues: [
+      EMOJI_SET_NOTO,
+      INBOX_QUESTION,
+      INBOX_AI,
+      INBOX_USER,
+      MAILBOX_LANDMARK,
+      LEFT_SIDE_PANEL_LANDMARK,
+      SAMPLE_LOOK_LANDMARK,
+    ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -1412,6 +1420,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:inbox-ai": typeof INBOX_AI
     "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
+    "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
