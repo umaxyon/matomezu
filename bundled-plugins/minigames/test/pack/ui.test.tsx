@@ -82,7 +82,7 @@ test("while a table is left on the game pack screen, [Game pack] goes back to it
   expect(screen.getByText("ゲームを選ぶ")).toBeTruthy()
 })
 
-test("starting in the same place when a lost board exists ends the previous board without asking", () => {
+test("starting in the same place when a lost board exists ends the previous board", () => {
   const m = renderPack()
   const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean; result?: unknown }
   const started = perform("@umaxyon/minigames:mines-start", {
