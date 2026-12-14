@@ -1,5 +1,5 @@
 // 指す物を抜いて重ねるモーダル: 窓の全体を幕で暗くし、指す物（target が返す窓の中の四角。要素からは boxAround で測る）の所だけ幕を抜いて枠で囲み、そばに吹き出し（children）を出す。
-// 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
+// 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に、指すときより大きく出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -65,7 +65,12 @@ export function CutoutModal({
       onClick={e => e.stopPropagation()}
     >
       {hole ? <div className={styles.cutoutHole} style={{ ...hole }} /> : <div className={styles.cutoutCurtain} />}
-      <div ref={bubble} className={styles.cutoutBubble} style={{ left: at.left, top: at.top }}>
+      <div
+        ref={bubble}
+        className={styles.cutoutBubble}
+        data-centered={hole ? undefined : ""}
+        style={{ left: at.left, top: at.top }}
+      >
         {children(hole !== null)}
       </div>
     </dialog>

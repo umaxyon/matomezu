@@ -1,4 +1,4 @@
-/* 使い方のツアーの一覧: 1 行に題とスポットの数、右に［始める］。始められない行は薄くし、どこで始められるかを題の下に */
+/* 使い方のツアーのダイアログ: 1 行に題とスポットの数、右に［始める］ */
 .list {
   list-style: none;
   margin: 0;
@@ -12,16 +12,7 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--skin-border);
 }
-.name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.row[data-startable="false"] .name {
-  opacity: 0.55;
-}
-.count,
-.where {
+.count {
   color: var(--skin-text-muted);
   font-size: 12px;
 }
