@@ -1,5 +1,6 @@
 // ドイツ語のプラグイン: 言語パック 1 つ。土台とビルトインプラグインの文言を、訳す先ごとのファイル（土台は core.ts）で訳す。
 // 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
+import type { MessageKey } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { DE_ART } from "./art"
 import { DE_BASE } from "./base"
@@ -34,46 +35,45 @@ import { DE_TOUR } from "./tour"
 import { DE_TREE } from "./tree"
 import { DE_WORKROOM_NOTE } from "./workroom-note"
 
+// ドイツ語の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
+const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
+  ...DE_CORE,
+  ...DE_BASE,
+  ...DE_CONTROL_CENTER,
+  ...DE_PAPER,
+  ...DE_BOX,
+  ...DE_LIST,
+  ...DE_LINE,
+  ...DE_CLASS_ER,
+  ...DE_SHAPE,
+  ...DE_ART,
+  ...DE_RATING,
+  ...DE_SCRAP,
+  ...DE_SLIDE,
+  ...DE_DRAWING,
+  ...DE_FLOWCHART,
+  ...DE_TREE,
+  ...DE_DIR,
+  ...DE_MARKDOWN,
+  ...DE_HTML,
+  ...DE_QUESTION,
+  ...DE_SLIDE_PAGE,
+  ...DE_IMAGE,
+  ...DE_DATA,
+  ...DE_RELEASE_NOTES,
+  ...DE_WORKROOM_NOTE,
+  ...DE_PROJECT_GLOSSARY,
+  ...DE_TASKBOARD,
+  ...DE_NETWORK,
+  ...DE_EMOJI,
+  ...DE_TOUR,
+  ...DE_FAVORITES,
+  [kit.message("German")]: "Deutsch",
+  [kit.message("Shows the screen in German")]: "Zeigt den Bildschirm auf Deutsch",
+}
+
 // ドイツ語の言語パック
-const GERMAN = kit.defineLanguagePack({
-  lang: "de",
-  name: "Deutsch",
-  messages: {
-    ...DE_CORE,
-    ...DE_BASE,
-    ...DE_CONTROL_CENTER,
-    ...DE_PAPER,
-    ...DE_BOX,
-    ...DE_LIST,
-    ...DE_LINE,
-    ...DE_CLASS_ER,
-    ...DE_SHAPE,
-    ...DE_ART,
-    ...DE_RATING,
-    ...DE_SCRAP,
-    ...DE_SLIDE,
-    ...DE_DRAWING,
-    ...DE_FLOWCHART,
-    ...DE_TREE,
-    ...DE_DIR,
-    ...DE_MARKDOWN,
-    ...DE_HTML,
-    ...DE_QUESTION,
-    ...DE_SLIDE_PAGE,
-    ...DE_IMAGE,
-    ...DE_DATA,
-    ...DE_RELEASE_NOTES,
-    ...DE_WORKROOM_NOTE,
-    ...DE_PROJECT_GLOSSARY,
-    ...DE_TASKBOARD,
-    ...DE_NETWORK,
-    ...DE_EMOJI,
-    ...DE_TOUR,
-    ...DE_FAVORITES,
-    [kit.message("German")]: "Deutsch",
-    [kit.message("Shows the screen in German")]: "Zeigt den Bildschirm auf Deutsch",
-  },
-})
+const GERMAN = kit.defineLanguagePack({ lang: "de", name: "Deutsch", messages: MESSAGES })
 
 export const LANGUAGE_DE_PLUGIN = defineBuiltin(
   kit.plugin({ title: "German", description: "Shows the screen in German", languages: [GERMAN] }),
