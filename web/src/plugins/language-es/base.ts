@@ -1165,4 +1165,22 @@ export const ES_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "Hay versiones nuevas disponibles",
   "@matomezu/base:Show in the plugin row": "Mostrar en la fila del plugin",
+  "@matomezu/base:Mailbox screen": "Pantalla del buzón",
+  "@matomezu/base:Mailbox tabs": "Pestañas del buzón",
+  "@matomezu/base:Inbox list": "Lista de la bandeja de entrada",
+  "@matomezu/base:Opened mail": "Correo abierto",
+  "@matomezu/base:Questions tab": "Pestaña de preguntas",
+  "@matomezu/base:Write button": "Botón Escribir",
+  "@matomezu/base:Reading mail": "Leer el correo",
+  "@matomezu/base:Mail tour: mailbox": "El correo de las IA y de las personas llega aquí.",
+  "@matomezu/base:Mail tour: tabs":
+    "El correo se separa en: de las IA, de las personas y preguntas. Los números son el correo sin leer.",
+  "@matomezu/base:Mail tour: list":
+    "El correo recibido aparece aquí: el pájaro del remitente, el asunto y la hora. Un punto indica que no se ha leído.",
+  "@matomezu/base:Mail tour: opened":
+    "El cuerpo y los botones que abren lo que señala el correo. Los botones de cada tipo de correo (como **Cierre aceptado** en una solicitud de cierre) también están aquí.",
+  "@matomezu/base:Mail tour: questions":
+    "Las preguntas de las IA están aquí. Las que esperan su respuesta van primero, y las responde en una hoja de respuestas.",
+  "@matomezu/base:Mail tour: write":
+    "**Escribir** una carta a una persona. Las cartas que escribe aparecen en la bandeja de salida.",
 } as const satisfies Partial<Record<MessageKey, string>>
