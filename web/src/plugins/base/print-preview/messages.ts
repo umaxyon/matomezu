@@ -4,6 +4,10 @@ import { defineMessages } from "../../../core/i18n/messages"
 export const PRINT_PREVIEW_MESSAGES = defineMessages({
   "Print preview": { en: "Print preview", ja: "印刷プレビュー" },
   Print: { en: "Print", ja: "印刷" },
+  "Export as HTML": { en: "Export as HTML", ja: "HTML で書き出す" },
+  "Could not export as HTML": { en: "Could not export as HTML", ja: "HTML で書き出せませんでした" },
+  "Fit all": { en: "Fit all", ja: "全体" },
+  Pages: { en: "Pages", ja: "ページ" },
   "Fit to width": { en: "Fit to width", ja: "幅に合わせる" },
   "Nothing to print": { en: "Nothing to print", ja: "印刷できるものはありません" },
   "Fix the boxes that cross print areas": {
