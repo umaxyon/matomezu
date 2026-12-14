@@ -5,8 +5,9 @@ import type { RecordReader } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import type { WakeReach } from "../../../core/settings"
 import { BIRD_IDS } from "../birds"
-import { BIRD_PALETTE_IDS } from "../birds/colors"
+import { BIRD_PALETTE, v1PaletteId } from "../birds/colors"
 import { kit } from "../kit"
+import { enumRef } from "../utils/enum-ref"
 import { recordIn } from "../utils/record-in"
 import type { Participant, Workroom } from "."
 import { AFTER_SWITCH } from "./activity"
@@ -16,17 +17,27 @@ export const WORK_KEY = z.strictObject({ subject: z.string().min(1), id: z.strin
 
 export const WORKROOM_NAME_MAX = 20 // ワークルームの名前の長さの上限（字。常駐がホストをまたぐ封筒で確かめる workroomNameMax と同じ）
 
+// 版 1 のワークルーム 1 件を版 2 にする: 配色の名前を値の id にする（知らない名前と、形の違う物はそのまま）
+export function migrateV1(room: unknown): unknown {
+  if (typeof room !== "object" || room === null) return room
+  const palette = (room as { palette?: unknown }).palette
+  return typeof palette === "string" ? { ...room, palette: v1PaletteId(palette) } : room
+}
+
 export const WORKROOM = kit.defineSubject({
   id: "workroom",
   shownToVisitors: true,
   title: "workroom",
   aiDescription: `A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (when there comes a handoffTarget, an AI that can have its conversation cleared is asked right after it is told that its work changed, and, until it does, at the end of each turn, to write what belongs to that work in its record and to have its conversation cleared with ${kit.name("refresh-request")}; handoffTarget is cleared by ${kit.name("refresh-request")} and when another participant enters the workroom); afterSwitch, kept with handoffTarget while the workroom has current work, tells what the AI does after its conversation is cleared, as its current work answers: start (read the current work and start it) or wait (wait for the user's instructions). waitAllowedAt is when its AI told matomezu (wait-allow) that the user allowed it to keep waiting for another AI's reply in its current work; it is cleared when its work changes. nudgedWaits are the keys of the waits matomezu has already sent the user a wait nudge mail for.`,
   role: "workrooms",
+  // 版 2: 配色を頭の無い名前（forest）から値の id（@matomezu/base:bird-palette-forest）にした
+  version: 2,
+  migrate: { 1: migrateV1 },
   record: z.strictObject({
     id: z.string().min(1),
     name: z.string().trim().min(1).max(WORKROOM_NAME_MAX),
     bird: z.enum(BIRD_IDS),
-    palette: z.enum(BIRD_PALETTE_IDS).optional(),
+    palette: enumRef(BIRD_PALETTE.id).optional(), // 配色の値の id（機能台帳に無い値も残す。描くときは鳥の元の配色）
     createdAt: z.string(),
     // 今の作業の写し（作業のレコード。空きなら無い）と、引継ぎ対象チケット（その前の作業のレコード。AI が refresh-request で会話を空にしたら外し、ほかの参加者が入っても外す）。
     // どちらも base のフォローステップ（work-change.ts）が、作業が替わった書き込みの中で書く（引継ぎ対象チケットを外すのは、refresh-request と参加者の受け入れ）
