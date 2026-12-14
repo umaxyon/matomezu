@@ -1,4 +1,5 @@
 // 指す物を抜いて重ねるモーダル: 窓の全体を幕で暗くし、指す物（target が返す窓の中の四角。要素からは boxAround で測る）の所だけ幕を抜いて枠で囲み、そばに吹き出し（children）を出す。
+// 指す物と一緒に見せる物（also が返す四角。指す物のボタンが出した画面など）があれば、そこも幕を抜いて枠で囲む（吹き出しは指す物のそばのまま）。
 // 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に、指すときより大きく出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
@@ -12,12 +13,14 @@ const HOLE_GAP = 6
 export function CutoutModal({
   label,
   target,
+  also,
   focus,
   keyScope,
   children,
 }: {
   label: string
   target: () => WindowBox | null
+  also?: () => readonly WindowBox[] // 一緒に見せる物（指す物が無いときは見せない）
   focus: RefObject<HTMLElement | null>
   keyScope: string
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
@@ -25,6 +28,7 @@ export function CutoutModal({
   const ref = useRef<HTMLDialogElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const [hole, setHole] = useState<WindowBox | null>(null)
+  const [extra, setExtra] = useState<readonly WindowBox[]>([])
   const [size, setSize] = useState({ width: 0, height: 0 })
   useLayoutEffect(() => {
     const d = ref.current
@@ -40,6 +44,8 @@ export function CutoutModal({
       const box = target()
       const next = box ? holeOf(box) : null
       setHole(prev => (sameBox(prev, next) ? prev : next))
+      const more = next && also ? also().map(holeOf) : []
+      setExtra(prev => (prev.length === more.length && prev.every((b, i) => sameBox(b, more[i] ?? null)) ? prev : more))
       const b = bubble.current
       if (b)
         setSize(prev =>
@@ -51,7 +57,7 @@ export function CutoutModal({
     }
     measure()
     return () => cancelAnimationFrame(frame)
-  }, [target])
+  }, [target, also])
   const at = bubbleAt(hole, size, { width: innerWidth, height: innerHeight })
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
@@ -64,7 +70,13 @@ export function CutoutModal({
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
       onClick={e => e.stopPropagation()}
     >
-      {hole ? <div className={styles.cutoutHole} style={{ ...hole }} /> : <div className={styles.cutoutCurtain} />}
+      {hole && extra.length > 0 ? (
+        <Holes holes={[hole, ...extra]} />
+      ) : hole ? (
+        <div className={styles.cutoutHole} style={{ ...hole }} />
+      ) : (
+        <div className={styles.cutoutCurtain} />
+      )}
       <div
         ref={bubble}
         className={styles.cutoutBubble}
@@ -74,6 +86,21 @@ export function CutoutModal({
         {children(hole !== null)}
       </div>
     </dialog>
+  )
+}
+
+// 抜く所がいくつもあるときの幕: 窓の全体から四角を抜いた形を幕の色で塗り、抜いた所をそれぞれ枠で囲む
+function Holes({ holes }: { holes: readonly WindowBox[] }) {
+  const cut = holes.map(h => `M${h.left} ${h.top}h${h.width}v${h.height}h${-h.width}Z`).join("")
+  return (
+    <>
+      <svg className={styles.cutoutCurtain} aria-hidden="true" width="100%" height="100%">
+        <path className={styles.cutoutShade} fillRule="evenodd" d={`M0 0H${innerWidth}V${innerHeight}H0Z${cut}`} />
+      </svg>
+      {holes.map(h => (
+        <div key={`${h.left},${h.top}`} className={styles.cutoutFrame} style={{ ...h }} data-cutout-frame />
+      ))}
+    </>
   )
 }
 
