@@ -1,5 +1,6 @@
 // ツアー: AI が問いに付けたツアーを、問いの下のボタンから見る。スポットごとに、指す物の所だけ幕を抜いて枠で囲み、そばに吹き出しを出す。
 // ブックの中の場所を指すスポットは、そのページを開いて見せる。× と Escape は「ツアーを終えますか？」と聞き、開始前の場所に戻れる
+import type { Page } from "@playwright/test"
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, aiView, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
@@ -312,4 +313,46 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(tile("プロジェクト")).toBeVisible()
   // 鳥は飛び去る（動きを減らす設定では、すぐ消える）
   await expect(page.locator("[data-tour-bird]")).toHaveCount(0)
+})
+
+// 「郵便の読み方」を一覧から始め、全部のスポットを進める。どのスポットも指す物を囲む（指す物が無く真ん中に出ることは無い）
+async function takeMailTour(page: Page) {
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const mailTour = list.getByRole("listitem").filter({ hasText: "郵便の読み方" })
+  await expect(mailTour).toContainText("6 スポット")
+  await mailTour.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const missing = tour.getByText("（指す物は今の画面に出ていません）")
+  // 吹き出しは、抜く所が無いときだけ真ん中に出る（data-centered）
+  const centered = tour.locator("[data-centered]")
+  for (let at = 1; at <= 6; at++) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 6`)).toBeVisible()
+    await expect(missing).toHaveCount(0)
+    await expect(centered).toHaveCount(0)
+    await page.screenshot({ path: `test-results/tour-mail-guide-${at}.png` })
+  }
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+}
+
+test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれば郵便箱の画面の物を順に囲み、選んだ郵便を読んだことにしない。郵便が無くても同じ並びで最後まで進む", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await takeMailTour(page)
+  const sent = await aiPerform(page, {
+    action: "@matomezu/base:mail-send",
+    args: { from: "D64", title: "知らせ", body: "読んでください" },
+  })
+  expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
+  // 郵便箱を出してから始める（ツアーを終えると、郵便箱を出したまま）
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  const aiTab = mailboxPane(page).getByRole("tab", { name: /^AI/ })
+  await expect(aiTab).toContainText("1")
+  await takeMailTour(page)
+  // ツアーが選んだ郵便は、見たことにしない（AI の区分の未読の数は 1 のまま）
+  await expect(aiTab).toContainText("1")
 })

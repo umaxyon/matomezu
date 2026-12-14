@@ -153,19 +153,25 @@ import type {} from "./mail"
 import {
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
+  type INBOX_LIST_LANDMARK,
+  type INBOX_QUESTION_TAB_LANDMARK,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
+  type INBOX_TABS_LANDMARK,
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_KIND_OWNER,
+  MAIL_LANDMARKS,
   MAIL_LETTER,
+  type MAIL_OPENED_LANDMARK,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
   MAIL_REMOVE,
   MAIL_SEEN,
   MAIL_SEND,
   MAIL_STATES,
+  MAIL_TOUR,
   MAIL_VISITED,
   MAILBOX_KEY_SCOPE,
   MAILBOX_KEYS,
@@ -177,12 +183,14 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  type MAILBOX_WHOLE_LANDMARK,
   OUTBOX_LETTER,
   OUTBOX_LETTER_KEEP,
   OUTBOX_LETTER_REMOVE,
   OUTBOX_LETTER_SEND,
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
+  type OUTBOX_WRITE_LANDMARK,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -1081,6 +1089,8 @@ export const BASE = defineBuiltin(
       MAILBOX_LANDMARK,
       LEFT_SIDE_PANEL_LANDMARK,
       SAMPLE_LOOK_LANDMARK,
+      ...MAIL_LANDMARKS,
+      MAIL_TOUR,
     ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
@@ -1421,6 +1431,13 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
     "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
+    "@matomezu/base:mailbox-whole": typeof MAILBOX_WHOLE_LANDMARK
+    "@matomezu/base:inbox-tabs": typeof INBOX_TABS_LANDMARK
+    "@matomezu/base:inbox-list": typeof INBOX_LIST_LANDMARK
+    "@matomezu/base:mail-opened": typeof MAIL_OPENED_LANDMARK
+    "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
+    "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
+    "@matomezu/base:mail-tour": typeof MAIL_TOUR
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
