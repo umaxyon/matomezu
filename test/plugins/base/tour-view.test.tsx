@@ -1,12 +1,13 @@
 // ツアーのスポットが見せる画面（view）: 見せる前に、その画面を中に描くスクリーン（コントロールセンター）をカレントにして中の画面を替え、
-// 終えて始める前の場所に戻るときに、替えた値を戻す（途中で利用者が替えていれば戻さない）。ここに留まって終えれば、替えたまま
+// 終えて始める前の場所に戻るときに、替えた値を戻す（途中で利用者が替えていれば戻さない）。ここに留まって終えれば、替えたまま。
+// view は、スクリーンの定義の id か、スクリーンが中に描くと名乗った画面の id（コントロールセンターのプロジェクトの画面）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { currentScreen } from "../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
-import { LIBRARY_AREA, MAILBOX_AREA } from "../../../web/src/plugins/control-center/slots"
+import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
 
@@ -39,6 +40,18 @@ test("書庫の画面を見せるスポットは、コントロールセンタ�
   expect(area(store)).toBe(LIBRARY_AREA)
   fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "終わる" }))
   expect({ screen: current(store), area: area(store) }).toEqual(before)
+})
+
+test("スクリーンの定義の無い、スクリーンが中に描くと名乗った画面（プロジェクトの画面）を見せるスポットは、中の画面をそれに替え、最後まで見て終えると戻す", () => {
+  const store = renderScreen()
+  act(() => store.setPluginState(CONTENT_AREA.id, controlCenter(store), MAILBOX_AREA))
+  const before = { screen: current(store), area: area(store) }
+  startOn(store, [{ text: "プロジェクトです", view: PROJECTS_AREA }])
+  expect(current(store)).toBe(CONTROL_CENTER_SCREEN.id)
+  expect(area(store)).toBe(PROJECTS_AREA)
+  fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "終わる" }))
+  expect({ screen: current(store), area: area(store) }).toEqual(before)
+  expect(before.area).toBe(MAILBOX_AREA)
 })
 
 test("ここに留まって終えると、出した画面のまま残す", () => {

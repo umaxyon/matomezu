@@ -379,7 +379,7 @@ async function takeTaskboardTour(page: Page, framed: readonly number[]) {
   await expect(tour).toHaveCount(0)
 }
 
-test("使い方のツアー「タスクボード」は、郵便箱を出していてもプロジェクトの画面を出し、一覧・切り替え・レーン・ストーリーの地図を順に囲む。ボードを替えるのはブラウザの履歴に積まない。プロジェクトが無くても最後まで進む", async ({
+test("使い方のツアー「タスクボード」は、郵便箱を出していてもプロジェクトの画面を出し、一覧・切り替え・レーン・ストーリーの地図を順に囲み、終えると郵便箱に戻す。ボードを替えるのはブラウザの履歴に積まない。プロジェクトが無くても最後まで進む", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -406,14 +406,17 @@ test("使い方のツアー「タスクボード」は、郵便箱を出して�
   await expect(mailboxPane(page)).toBeVisible()
   const length = await page.evaluate(() => history.length)
   await takeTaskboardTour(page, [1, 2, 3, 4, 5])
-  // 履歴に積むのは、プロジェクトの画面を出した 1 つだけ（ボードを替える・戻すのは積まない）
-  expect(await page.evaluate(() => history.length)).toBe(length + 1)
-  // 一覧は閉じ、ボードはプロジェクトボードに戻っている
+  // 終えて始める前の場所に戻るので、郵便箱に戻る。一覧は閉じている
+  await expect(mailboxPane(page)).toBeVisible()
+  await expect(page.getByRole("button", { name: "プロジェクト", exact: true, expanded: false })).toBeVisible()
+  // 履歴に積むのは、スポットの view がプロジェクトの画面を出したのと、終えて郵便箱に戻したのの 2 つ（ボードを替える・戻すのは積まない）
+  expect(await page.evaluate(() => history.length)).toBe(length + 2)
+  // ブラウザの戻るで、ツアーが出したプロジェクトの画面になる。ボードはプロジェクトボードに戻っていて、ストーリーの地図にならない
+  await page.goBack()
+  await expect(mailboxPane(page)).toBeHidden()
   const board = page.locator("[data-board-switch]")
   await expect(board.locator("[aria-current]")).toHaveText("プロジェクトボード")
-  await expect(page.getByRole("button", { name: "プロジェクト", exact: true, expanded: false })).toBeVisible()
-  // ブラウザの戻るで、ツアーの前の郵便箱に戻る。ボードはストーリーの地図にならない
+  // もう一度戻ると、ツアーの前の郵便箱
   await page.goBack()
   await expect(mailboxPane(page)).toBeVisible()
-  await expect(board.locator("[aria-current]")).toHaveText("プロジェクトボード")
 })
