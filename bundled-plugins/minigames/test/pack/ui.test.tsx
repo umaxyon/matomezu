@@ -66,33 +66,28 @@ test("starting klondike with 1 card at a time makes a table and switches to the 
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
 })
 
-test("starting while a table is being played asks first, and [End it and start] ends the previous table and deals a new one", () => {
-  const m = renderPack()
-  const games = () =>
-    Object.values(m.state.getState().records["@umaxyon/minigames:klondike-game"] ?? {}) as { status: string }[]
-  const startKlondike = () => {
-    fireEvent.click(tile("ゲームパック"))
-    fireEvent.click(screen.getByRole("button", { name: /クロンダイク/ }))
-    fireEvent.click(screen.getAllByRole("button", { name: "始める" })[0] as HTMLElement)
-  }
-  startKlondike()
-  startKlondike()
-  expect(screen.getByText("打っている途中の盤があります。終えて新しく始めますか？")).toBeDefined()
-  expect(games()).toHaveLength(1)
-  fireEvent.click(screen.getByRole("button", { name: "終えて始める" }))
-  expect(
-    games()
-      .map(g => g.status)
-      .sort(),
-  ).toEqual(["ended", "playing"])
+test("while a table is left on the game pack screen, [Game pack] goes back to it without the dialog, and after ending it the dialog opens", () => {
+  renderPack()
+  fireEvent.click(tile("ゲームパック"))
+  fireEvent.click(screen.getByRole("button", { name: /クロンダイク/ }))
+  fireEvent.click(screen.getAllByRole("button", { name: "始める" })[0] as HTMLElement)
+  fireEvent.click(tile("書庫"))
+  expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("false")
+  fireEvent.click(tile("ゲームパック"))
+  expect(screen.queryByText("ゲームを選ぶ")).toBeNull()
+  expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "この盤を閉じる" }))
+  fireEvent.click(tile("書庫"))
+  fireEvent.click(tile("ゲームパック"))
+  expect(screen.getByText("ゲームを選ぶ")).toBeTruthy()
 })
 
 test("starting in the same place when a lost board exists ends the previous board without asking", () => {
   const m = renderPack()
   const perform = m.actions.perform as (id: string, args: object, on?: object) => { ok: boolean; result?: unknown }
   const started = perform("@umaxyon/minigames:mines-start", {
-    place: "area",
-    level: "expert",
+    place: "card",
+    level: "beginner",
     w: 10,
     h: 10,
     count: 10,
@@ -113,8 +108,7 @@ test("starting in the same place when a lost board exists ends the previous boar
   expect(games()[0]?.status).toBe("lost")
   fireEvent.click(tile("ゲームパック"))
   fireEvent.click(screen.getByRole("button", { name: /地雷さがし/ }))
-  fireEvent.click(screen.getAllByRole("button", { name: "始める" })[2] as HTMLElement)
-  expect(screen.queryByText("打っている途中の盤があります。終えて新しく始めますか？")).toBeNull()
+  fireEvent.click(screen.getAllByRole("button", { name: "始める" })[0] as HTMLElement)
   expect(
     games()
       .map(g => g.status)
