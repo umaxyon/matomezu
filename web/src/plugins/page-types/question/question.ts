@@ -79,6 +79,15 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
+// 問いの図の範囲の下に足す余白（縮める前の図の px）。AI の渡す範囲は、下の端が字にかかりやすい
+export const FIGURE_BOTTOM_MARGIN = 16
+
+// 問いの図に描くスクラップ: AI の渡したスクラップ scrap の範囲の下を FIGURE_BOTTOM_MARGIN だけ広げた物（元のページの外に出た所は、図の地のまま）
+export const figureScrapOf = (scrap: Scrap): Scrap => ({
+  ...scrap,
+  area: { ...scrap.area, h: scrap.area.h + FIGURE_BOTTOM_MARGIN / scrap.scale },
+})
+
 // ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥ツールで図に付けるアンカー）
 export const scrapBoxIdOf = (page: ItemPage): string | undefined =>
   (page.items ?? []).find(i => i.item === SCRAP_BOX)?.id
