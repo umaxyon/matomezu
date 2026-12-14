@@ -1,5 +1,5 @@
 // プラグインSDK（プラグイン API の版）の上げ方の確かめ。scripts/release.ts が git のタグを付ける前に、公開の npm に出ている一番新しい版と比べる。
-// 版の上げ方は規約の「プラグイン」の「プラグインどうしの関係」: 前に出した物から変わっていれば 1 つだけ上げる（0.x の間は壊す変更で minor・足すだけで patch、1.0 からは壊す変更で major・足すだけで minor）。
+// 版の上げ方は規約の「プラグイン」の「プラグインどうしの関係」。
 // 壊す変更か足す変更かは型からは見分けない（意味だけの変更は型に出ない）ので、上げた先が 1 つだけ上げた版のどれかであるかだけを見る
 import { compareVersions, parseReleaseTag, type Version } from "./version"
 
@@ -18,12 +18,12 @@ export function latestVersion(versions: readonly string[]): string | undefined {
   return best && text(best)
 }
 
-/** latest から 1 つだけ上げた版（patch・minor・major。0.x からの major の 1.0.0 は、ユーザーが 1.0 にすると決めたときだけ） */
+/** latest から 1 つだけ上げた版（0.x からは patch・minor と、ユーザーが 1.0 にすると決めたときの 1.0.0。1.0 からは minor・major） */
 export function nextSdkVersions(latest: string): string[] {
   const v = parseVersion(latest)
   if (!v) throw new Error(`${latest} is not a version`)
   const next = [
-    { ...v, patch: v.patch + 1 },
+    ...(v.major === 0 ? [{ ...v, patch: v.patch + 1 }] : []),
     { ...v, minor: v.minor + 1, patch: 0 },
     { major: v.major + 1, minor: 0, patch: 0 },
   ]

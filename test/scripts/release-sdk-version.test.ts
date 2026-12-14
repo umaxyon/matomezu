@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test"
 import { latestVersion, nextSdkVersions, sdkVersionProblem } from "../../scripts/release/sdk-version"
 
-test("一番新しい版は X.Y.Z の形で数の順に一番大きい物（-rc などや試しの版の形でない物は数えない）", () => {
+test("一番新しい版は X.Y.Z の形で数の順に一番大きい物（-rc などの付いた版は数えない）", () => {
   expect(latestVersion(["0.1.9", "0.1.10", "0.2.0-rc.1", "0.1.3"])).toBe("0.1.10")
   expect(latestVersion([])).toBeUndefined()
 })
 
-test("1 つだけ上げた版は patch・minor・major（0.x からの 1.0.0 はユーザーが決めたとき）", () => {
+test("1 つだけ上げた版は、0.x からは patch・minor・1.0.0（ユーザーが決めたとき）、1.0 からは minor・major", () => {
   expect(nextSdkVersions("0.1.3")).toEqual(["0.1.4", "0.2.0", "1.0.0"])
-  expect(nextSdkVersions("1.2.3")).toEqual(["1.2.4", "1.3.0", "2.0.0"])
+  expect(nextSdkVersions("1.2.3")).toEqual(["1.3.0", "2.0.0"])
 })
 
 const check = (current: string, differ: string[], raiseReason?: string) =>
