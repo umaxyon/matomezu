@@ -96,7 +96,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:library-screen is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:screen is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/taskboard:ticket-screen is not opened by any placed widget",
-      "E211 layout no-stages: slot @matomezu/control-center:left-column is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/control-center:side-column is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:content-areas is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:footer-frames is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:projects is not opened by any placed widget",

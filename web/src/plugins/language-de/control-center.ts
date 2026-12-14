@@ -13,7 +13,7 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:User panel": "Benutzerbereich",
   "@matomezu/control-center:Participant list": "Teilnehmerliste",
   "@matomezu/control-center:User panel buttons": "Knöpfe des Benutzerbereichs",
-  "@matomezu/control-center:Control center left column": "Linke Spalte des Kontrollzentrums",
+  "@matomezu/control-center:Control center side column": "Seitenspalte des Kontrollzentrums",
   "@matomezu/control-center:Show mailbox": "Postfach anzeigen",
   "@matomezu/control-center:Show library": "Bibliothek anzeigen",
   "@matomezu/control-center:Show projects": "Projekte anzeigen",

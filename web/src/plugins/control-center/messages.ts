@@ -80,7 +80,7 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Wide search": { en: "Wide search", ja: "横断検索" },
   "User panel": { en: "User panel", ja: "利用者パネル" },
   "User panel buttons": { en: "User panel buttons", ja: "利用者パネルのボタン" },
-  "Control center left column": { en: "Control center left column", ja: "コントロールセンターの左の列" },
+  "Control center side column": { en: "Control center side column", ja: "コントロールセンターのサイドカラム" },
   "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
   "Show library": { en: "Show library", ja: "書庫を出す" },
   "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },

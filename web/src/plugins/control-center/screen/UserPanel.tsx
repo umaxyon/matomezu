@@ -1,4 +1,4 @@
-// 利用者パネル（左の列に置く）: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・ボタンの並び（スロット content-areas の並び。郵便箱・書庫・プロジェクト・横断検索など。入らなければ折り返す）。
+// 利用者パネル（サイドカラムに置く）: 題（全体設定の歯車）・あなたとその横の道具の切り替え（プロジェクトの画面の間だけ）・ボタンの並び（スロット content-areas の並び。郵便箱・書庫・プロジェクト・横断検索など。入らなければ折り返す）。
 // 画面のボタンはコンテンツエリアをその画面に替え、左サイドパネルのボタンはそのタブを開け閉めし、全体設定は設定画面を開く。
 // 新しい版（matomezu の、または同梱プラグインの）があれば、題の左の巣箱が金色と元の色を行き来し、押すと設定画面の「更新」を開く
 import { type ReactNode, useCallback, useRef } from "react"
@@ -83,7 +83,7 @@ const TILE_LANDMARKS = new Map<string, string>([
   [WIDE_SEARCH_TILE, WIDE_SEARCH_LANDMARK.id],
 ])
 
-// 左の列の利用者パネル（スロット left-column に置くウィジェット user-panel のビュー）
+// サイドカラムの利用者パネル（スロット side-column に置くウィジェット user-panel のビュー）
 export function UserPanel() {
   const t = useMessages(kit)
   const userName = useUserName()

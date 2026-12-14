@@ -2,9 +2,9 @@
 // ほかのプラグインは、ここを読まず id で選ぶ
 import { kit } from "./kit"
 
-// 左の列に並べるウィジェットを置くスロット（利用者パネル・プロジェクトの一覧・参加者リスト・ほかのホストなど）。利用者が並べ替え・隠せる。選んでいる物（PICKED。無ければ NO_STATE）を受け取る
-export const LEFT_COLUMN = kit.name("left-column")
-// コントロールセンターがスロット left-column に置く、利用者パネルと参加者リストのウィジェットの id
+// サイドカラムに並べるウィジェットを置くスロット（利用者パネル・プロジェクトの一覧・参加者リスト・ほかのホストなど）。利用者が並べ替え・隠せる。選んでいる物（PICKED。無ければ NO_STATE）を受け取る
+export const SIDE_COLUMN = kit.name("side-column")
+// コントロールセンターがスロット side-column に置く、利用者パネルと参加者リストのウィジェットの id
 export const USER_PANEL = kit.name("user-panel")
 export const PARTICIPANT_LIST = kit.name("participant-list")
 // フッタフレームのワークルームの詳しい所（workroom-footer）に、選んでいる物を描くウィジェットを置くスロット。ワークルームのほかの種類のうち、選んだ物の種類を名乗る（forKind）1 つだけを描く。そのレコードの id を受け取る
