@@ -89,14 +89,19 @@ const notAdded = addPlugins(store, loaded)
 if (notAdded.length > 0) {
   for (const { name, reason } of notAdded) console.error(`plugin ${name} is not added:`, reason)
   client.closeEvents()
-  const startupError = pluginsNotAddedError(notAdded, plugins => client.disableScreenPlugins(plugins))
+  const disable = (plugins: readonly StartupCause[]) => client.disableScreenPlugins(plugins)
   // 利用者の窓は、組めない追加プラグインをホストで無効に戻して読み直す（ホストは理由を W037 に残し、設定の「プラグイン」の行に出る）。
-  // 無効にできなかったときと、ビジターの窓（書けない）は、起動エラーの画面で止める
-  if (client.role() === "user" && (await startupError.fix(notAdded)).state === "fixed")
-    await new Promise<never>(() => {})
+  // 無効にできなかったときと、ビジターの窓（書けない）は、起動エラーの画面で止める（途中で断られたら、断られた物から後ろを出す）
+  let causes: readonly StartupCause[] = notAdded
+  if (client.role() === "user") {
+    const outcome = await pluginsNotAddedError(notAdded, disable).fix(notAdded)
+    // fixed はホストクライアントが窓を読み直したあとに返るので、読み直すまで待つ
+    if (outcome.state === "fixed") await new Promise<never>(() => {})
+    if (outcome.state === "refused") causes = outcome.causes
+  }
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
-    startupError,
+    startupError: pluginsNotAddedError(causes, disable),
     reloadWindow: () => client.reload(),
   })
 }
