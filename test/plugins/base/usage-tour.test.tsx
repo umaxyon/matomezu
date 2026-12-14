@@ -31,16 +31,14 @@ for (const tour of tours) {
     for (const spot of data.spots) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })
-      if ("open" in spot) continue
       if (spot.landmark !== undefined) expect(landmarks.has(spot.landmark)).toBe(true)
       if (spot.view !== undefined) expect(CORE_CATALOG.screens.has(spot.view)).toBe(true)
       if (spot.picture !== undefined) expect(CORE_CATALOG.enumValues.get(spot.picture)?.enum).toBe(TOUR_PICTURE.id)
     }
     for (const lang of ["en", "ja"] as const) {
-      // 絵とワーカーブックは使い方のツアーだけが持つ（AI のスポットの形には無い）
+      // 絵は使い方のツアーだけが持つ（AI のスポットの形には無い）
       const spots = data.spots.map(spot => {
         const text = CORE_CATALOG.messages.get(spot.text)?.[lang] ?? ""
-        if ("open" in spot) return { text }
         const { picture: _, ...place } = spot
         return { ...place, text }
       })

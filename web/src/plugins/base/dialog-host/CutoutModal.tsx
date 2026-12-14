@@ -16,6 +16,7 @@ export function CutoutModal({
   also,
   focus,
   keyScope,
+  wide = false,
   children,
 }: {
   label: string
@@ -23,6 +24,7 @@ export function CutoutModal({
   also?: () => readonly WindowBox[] // 一緒に見せる物（指す物が無いときは見せない）
   focus: RefObject<HTMLElement | null>
   keyScope: string
+  wide?: boolean // 吹き出しを広く出す（中身に絵などを横に並べるとき）
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -81,6 +83,7 @@ export function CutoutModal({
         ref={bubble}
         className={styles.cutoutBubble}
         data-centered={hole ? undefined : ""}
+        data-wide={wide ? "" : undefined}
         style={{ left: at.left, top: at.top }}
       >
         {children(hole !== null)}
