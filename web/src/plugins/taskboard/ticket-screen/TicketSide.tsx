@@ -1,8 +1,8 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
 import { useMemo, useState } from "react"
 import type { ItemPage } from "../../../plugin-api"
-import { useMessages, useUserSetting } from "../../../plugin-api/ui"
-import { wordLinksOf } from "../../base"
+import { useMessages, useSettings, useUserSetting } from "../../../plugin-api/ui"
+import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
   AskedAnswers,
@@ -21,7 +21,6 @@ import type { TicketScreenState } from "."
 import { SHEET_STATES, type SheetBubble } from "./sheets"
 import styles from "./TicketScreen.module.css"
 import { useTicketRefs } from "./useTicketRefs"
-import { whenOf } from "./view"
 import { WriterBird } from "./WriterBird"
 
 const MODES = [
@@ -152,6 +151,7 @@ export function AnswerSheetSide({
   by: By | undefined
   onClose: () => void
 }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
   // ［答える］: 作業ブックのページ一覧と同じく、「開く／分割で開く」でクエスチョンの最初のページを開く（チケットスクリーンを残す）
@@ -164,7 +164,7 @@ export function AnswerSheetSide({
         </span>
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
-          {whenOf(sheet.openedAt)} {t(SHEET_STATES[state])}
+          {dateTimeText(sheet.openedAt, lang)} {t(SHEET_STATES[state])}
         </span>
         <span className={styles.bandEnd}>
           <button type="button" className={styles.close} onClick={onClose}>

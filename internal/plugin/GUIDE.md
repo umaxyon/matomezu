@@ -15,6 +15,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Answer what your data points at in `drawsFrom` (pages a shape draws from), `refers` (records a record points at) and `assetsOf` (images): an action that newly points at one that is not on the host is refused. matomezu checks only what these answer.
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
 - Draw what goes over the screen (a popover, a menu) in `layerOf(the element it comes from)` from `matomezu/ui`, and give a library that draws such things the same place. Drawn in `document.body`, it hides under an open modal dialog and cannot be pressed.
+- Write dates and numbers shown on the screen in the user's language: pass `lang` (from `useSettings()` in views, `ctx.lang` in actions) to `toLocale…String` and `Intl`; never leave it out.
 
 ## The project
 

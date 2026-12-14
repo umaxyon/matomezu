@@ -5,10 +5,11 @@
 // 同じ名前のワークルームに、生きている参加者がいる間は決められない。名前が引き継げるワークルームと同じなら、最後に引き継ぐか、前のワークルームを消して新しく始めるかを確かめる。
 // ワークルームを作る・いる参加者を外す・前のワークルームを消す・入れるは、1 つのアクション（participant-accept）で行う。
 // ［キャンセル］は要求を終える（アクション participant-cancel。AI には、言われたら頼み直してよいと伝わる）。閉じる（Esc・×）だけなら要求は残る
+
 import { useId, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
-import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { asBird, BIRD_IDS, BIRD_TITLES, type Bird } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
@@ -16,6 +17,7 @@ import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
+import { dateTimeText } from "../utils/shown-time"
 import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
 import { BirdFaceView } from "./BirdFaceView"
@@ -39,6 +41,7 @@ export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participa
 }
 
 function JoinForm({ participant, onClose }: { participant: string; onClose: () => void }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, showToast, openDialog } = useActions()
@@ -174,7 +177,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
                       {who ? [who.ai, shownModel(who, live[who.id]), who.env].join(" / ") : t("Empty room")}
                     </span>
                     <span className={styles.detail}>
-                      {who?.joinedAt ? t("Joined {time}", { time: new Date(who.joinedAt).toLocaleString() }) : ""}
+                      {who?.joinedAt ? t("Joined {time}", { time: dateTimeText(who.joinedAt, lang) }) : ""}
                     </span>
                   </label>
                 )
