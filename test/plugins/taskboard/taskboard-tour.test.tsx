@@ -1,5 +1,6 @@
-// 使い方のツアー「タスクボード」のランドマークの準備（taskboard/tour/tour-refs.tsx）: プロジェクトの画面を指すスポットはコンテンツエリアにプロジェクトの画面を出し、
-// 一覧を指すスポットは一覧を開き、レーン・ストーリーの地図を指すスポットは最初に出ているタスクボードのボードを替える。離れると、一覧とボードは前に戻す。設定は変えない
+// 使い方のツアー「タスクボード」: スポットの view（コントロールセンターが viewsInside に名乗るプロジェクトの画面）で、コンテンツエリアにプロジェクトの画面を出す。
+// ランドマークの準備（taskboard/tour/tour-refs.tsx）は、一覧を指すスポットで一覧を開き、レーン・ストーリーの地図を指すスポットで最初に出ているタスクボードのボードを替える。
+// 離れると、一覧とボードは前に戻す。設定は変えない
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { MOTION_MS } from "../../../web/src/plugins/base"
@@ -87,7 +88,7 @@ const next = async () => {
 }
 const missing = () => screen.queryByText("（指す物は今の画面に出ていません）")
 
-test("プロジェクトの画面を指すスポットは、郵便箱を出していてもプロジェクトの画面にする。一覧を指すスポットは一覧を開き、離れると閉じる", async () => {
+test("スポットはプロジェクトの画面を見せるので、郵便箱を出していてもプロジェクトの画面にする。一覧を指すスポットは一覧を開き、離れると閉じる", async () => {
   const { store } = await start()
   expect(area(store)).toBe(PROJECTS_AREA)
   expect(missing()).toBeNull()
@@ -127,7 +128,7 @@ test("はじめのプロジェクトボードのままなら、レーンを指�
   expect(shownBoard(store)).toEqual({})
 })
 
-test("プロジェクトが無くても、プロジェクトの画面と一覧を指すスポットは指す物を出す", async () => {
+test("プロジェクトが無くても、プロジェクトの画面を出し、一覧を指すスポットは指す物を出す", async () => {
   const { store } = await start({ projects: false })
   expect(area(store)).toBe(PROJECTS_AREA)
   expect(missing()).toBeNull()

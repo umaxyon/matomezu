@@ -1,19 +1,20 @@
 // タスクボードの使い方のツアー「タスクボード」と、そのスポットが指すランドマーク（タスクボードが描く物に付ける名前）。
-// スポットはコントロールセンターを窓に出して見せる。プロジェクトの画面を出すのと、一覧を開く・ボードを替えるのは、ランドマークの準備（tour-refs.tsx）
+// スポットは、コントロールセンターのプロジェクトの画面（コントロールセンターがスクリーンの定義の viewsInside に名乗る画面）を窓に出して見せる。
+// 一覧を開く・ボードを替えるのは、ランドマークの準備（tour-refs.tsx）
 import { kit } from "../kit"
 
-// ほかのプラグインの定義は id で名指す: base の列挙と、コントロールセンターのスクリーン（定義の表に無くても読めるよう、型を付けない）
+// ほかのプラグインの定義は id で名指す: base の列挙と、コントロールセンターがスクリーンの定義の viewsInside に名乗るプロジェクトの画面
+// （定義の表に無くても読めるよう、型を付けない）
 const LANDMARK = "@matomezu/base:landmark"
 const USAGE_TOUR = "@matomezu/base:usage-tour"
-const CONTROL_CENTER_SCREEN = "@matomezu/control-center:screen"
+const PROJECTS_VIEW = "@matomezu/control-center:projects-area"
 
-// プロジェクトの画面のタスクボードの全体（プロジェクトが無ければ、その文と作るボタン）。指すと、コントロールセンターのコンテンツエリアにプロジェクトの画面を出す
+// プロジェクトの画面のタスクボードの全体（プロジェクトが無ければ、その文と作るボタン）
 export const TASKBOARD_WHOLE_LANDMARK = kit.defineEnumValue({
   id: "taskboard-whole",
   enum: LANDMARK,
   title: "Projects screen",
-  aiDescription:
-    "The task boards of the projects screen in the control center, one for each shown project. Pointing at it shows the projects in the content area.",
+  aiDescription: "The task boards of the projects screen in the control center, one for each shown project.",
   data: {},
 })
 
@@ -56,7 +57,7 @@ export const STORY_MAP_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
-const view = CONTROL_CENTER_SCREEN
+const view = PROJECTS_VIEW
 
 export const TASKBOARD_TOUR = kit.defineEnumValue({
   id: "taskboard-tour",

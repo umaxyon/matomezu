@@ -1,7 +1,7 @@
 // タスクボードが描く物に、使い方のツアー「タスクボード」のランドマーク（index.ts）を付ける ref と、その準備。
-// 準備は、コンテンツエリアにプロジェクトの画面を出す・一覧を開く・最初に出ているタスクボードのボードを替えるだけで、設定（出すプロジェクトのチェックなど）は変えない。
-// 一覧を開くのとボードを替えるのは、スポットを離れると、入れた値のままなら前に戻す。ボードを替える・戻すのはブラウザの履歴に積まずに書き換える。
-// プロジェクトの画面を出すのは、ほかの画面を出すのと同じく履歴に積む（戻さないので、ブラウザの戻るで前の画面に戻れるように）
+// 準備は、一覧を開く・最初に出ているタスクボードのボードを替えるだけで、設定（出すプロジェクトのチェックなど）は変えない。
+// スポットを離れると、入れた値のままなら前に戻す。ボードを替える・戻すのはブラウザの履歴に積まずに書き換える。
+// コンテンツエリアにプロジェクトの画面を出すのは、スポットの view（tour/index.ts）
 import { useMemo } from "react"
 import { useReadPluginState, useReplaceHistory, useSetPluginState } from "../../../plugin-api/ui"
 import { putForLandmark, useLandmarkPrepare, useLandmarkRef } from "../../base/ui"
@@ -10,7 +10,6 @@ import { kit } from "../kit"
 import { LIST_OPEN } from "../project-list"
 import type { Story } from "../story"
 import { PROJECT_BOARD_SHOWN, type ShownBoard, STORY_MAP_SHOWN, shownBoardOf, withShownBoard } from "../story/shown"
-import { useShowProjectsArea } from "../useShowProjectsArea"
 import {
   BOARD_LANES_LANDMARK,
   BOARD_SWITCH_LANDMARK,
@@ -27,21 +26,15 @@ function all<E>(...refs: readonly Ref<E>[]): Ref<E> {
   }
 }
 
-// プロジェクトの一覧の根に付ける ref: 一覧のランドマークと、一覧を開く準備と、プロジェクトの画面を出す準備（一覧は、コンテンツエリアが何を出していても見えている）。
-// プロジェクトの画面を出す準備は戻さない（あとのスポットがプロジェクトの画面を指すため。コンテンツエリアの前の画面は読めない）
+// プロジェクトの一覧の根に付ける ref: 一覧のランドマークと、一覧を開く準備
 export function useProjectListTourRef(): Ref<HTMLElement> {
   const readOpen = useReadPluginState(kit, LIST_OPEN)
   const setOpen = useSetPluginState(kit, LIST_OPEN)
-  const showProjects = useShowProjectsArea()
   const landmark = useLandmarkRef<HTMLElement>(PROJECT_LIST_LANDMARK.id)
   const open = useLandmarkPrepare<HTMLElement>(PROJECT_LIST_LANDMARK.id, () =>
     putForLandmark(() => readOpen(), setOpen, true),
   )
-  const projects = useLandmarkPrepare<HTMLElement>(TASKBOARD_WHOLE_LANDMARK.id, () => {
-    showProjects()
-    return () => {}
-  })
-  return useMemo(() => all(landmark, open, projects), [landmark, open, projects])
+  return useMemo(() => all(landmark, open), [landmark, open])
 }
 
 // プロジェクトの画面の ref: whole はタスクボードの並びの根（プロジェクトが無ければ、その文の箱）、
