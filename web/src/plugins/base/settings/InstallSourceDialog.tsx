@@ -7,6 +7,7 @@ import { ModalForm } from "../dialog-host/Confirm"
 import { ActionButton, Note, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
+import { HelpButton } from "../utils/HelpButton"
 import { useInstallPlugin } from "./hooks"
 import styles from "./InstallSourceDialog.module.css"
 import { type ZipEntry, zipStored } from "./zip"
@@ -100,9 +101,15 @@ export function InstallSourceDialog({
   }
   return (
     <ModalForm title={t("Install an added plugin")} cancel={t("Cancel")} onCancel={onCancel} width={560}>
-      <label className={styles.label} htmlFor={pathId}>
-        {t("A place on this machine, an npm name or a URL")}
-      </label>
+      <div className={styles.labelRow}>
+        <label className={styles.label} htmlFor={pathId}>
+          {t("A place on this machine, an npm name or a URL")}
+        </label>
+        <HelpButton
+          text={t("A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL")}
+          label={t("What can be given here")}
+        />
+      </div>
       <div className={styles.pathRow}>
         <TextField
           id={pathId}
@@ -117,11 +124,6 @@ export function InstallSourceDialog({
           {t("Read")}
         </ActionButton>
       </div>
-      <Note>
-        {t(
-          "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL",
-        )}
-      </Note>
       <span className={styles.label}>{t("Or send it from the browser")}</span>
       <DropZone busy={busy} onZip={zip => void read({ zip })} onNotDropped={() => setRefused("not-dropped")} />
       <Note>{t("Files starting with . and node_modules are not sent")}</Note>
