@@ -289,8 +289,8 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 		schemas[s.ID] = string(s.Schema)
 	}
 	if !found || len(c.Items) == 0 || !strings.Contains(string(c.Items[0].Props), `"vAlign"`) ||
-		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja,@matomezu/language-de:de=de,@matomezu/language-ko:ko=ko" ||
-		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja","@matomezu/language-de:de","@matomezu/language-ko:ko"]`) ||
+		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja,@matomezu/language-de:de=de,@matomezu/language-ko:ko=ko,@matomezu/language-zh-cn:zh-cn=zh-CN" ||
+		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja","@matomezu/language-de:de","@matomezu/language-ko:ko","@matomezu/language-zh-cn:zh-cn"]`) ||
 		!strings.Contains(schemas["@matomezu/base:skin"], `"enum":["auto","@matomezu/base:dark","@matomezu/base:light","@matomezu/base:matomezu-light","@matomezu/base:matomezu-dark"]`) {
 		t.Fatalf("ai catalog = %s", newEngine(t).AICatalogForTest())
 	}

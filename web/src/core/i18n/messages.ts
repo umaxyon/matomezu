@@ -4,7 +4,7 @@
 // 土台の文言と言語の id の頭は matomezu（id が matomezu のプラグインを入れると、同じ id の重なり E001 で止まる）
 import type { LanguagePackExtras, MessageKey, MessageSetExtras } from "../catalog"
 
-export type Lang = string // 言語の id（BCP 47 の言語の部分。"en"・"ja"・"fr" など）
+export type Lang = string // 言語の id（BCP 47 の言語タグ。言語と、要るときだけ地域: "en"・"ja"・"zh-CN" など）
 
 // 1 つの文言の言語ごとの訳。指定した言語の訳が無ければ en の文、それも無ければ鍵を使う
 export type Translations = Readonly<Record<Lang, string>>
@@ -23,11 +23,18 @@ export const defineMessages = <const M extends Record<string, Translations>>(mes
 // 言語パック: 言語 1 つの名前（その言語自身の書き方）と、文言の鍵 → 訳。
 // プラグインが自分の文言に持つ訳より、パックの訳が勝つ。インスタンスに無い鍵の訳は使わない
 export interface LanguagePackDef extends LanguagePackExtras {
-  id: string // 「プラグインの id:言語」（kit.defineLanguagePack が付ける。1 つのプラグインは同じ言語を 2 組持たない）
-  lang: Lang
+  id: string // 「プラグインの id:言語を小文字にした物」（kit.defineLanguagePack が付ける。1 つのプラグインは同じ言語を 2 組持たない）
+  lang: Lang // BCP 47 の書き方（言語は小文字、地域は大文字: "zh-CN"）
   name: string
   messages: Readonly<Partial<Record<MessageKey, string>>>
+  // この言語が今の言語のとき、matomezu 外観枠（スキンの字体で描く所）でスキンの字体より前に置く字体の名前（好む順）。ブックの中身には効かない
+  screenFonts?: readonly string[]
+  // この言語で受け持つ、ほかの言語タグ（ブラウザの言語などから選ぶとき: zh-CN のパックの "zh"・"zh-Hans"）。好む言語は長い方から短くして、lang とこれに合わせる
+  alsoFor?: readonly Lang[]
 }
+
+// 言語タグの書き方（言語は小文字 2〜3 字、続く字の部分は、4 字の文字の種類は頭だけ大文字・地域は大文字か数字 3 字）
+export const LANG_TAG = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/
 
 // 土台が持つ言語（英語は鍵そのもの。日本語の訳は、どの文言も自分の表に持つ）
 export const LANGUAGES: readonly LanguagePackDef[] = [
