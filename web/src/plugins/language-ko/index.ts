@@ -80,6 +80,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-fr:Shows the screen in French": "화면을 프랑스어로 표시",
   "@matomezu/language-es:Spanish": "스페인어",
   "@matomezu/language-es:Shows the screen in Spanish": "화면을 스페인어로 표시",
+  "@matomezu/language-pt-br:Portuguese (Brazil)": "포르투갈어(브라질)",
+  "@matomezu/language-pt-br:Shows the screen in Brazilian Portuguese": "화면을 브라질 포르투갈어로 표시",
 }
 
 // 韓国語の言語パック
