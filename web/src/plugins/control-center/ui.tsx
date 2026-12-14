@@ -39,13 +39,13 @@ import {
   CONTENT_AREA_TILE,
   CONTENT_AREAS,
   FOOTER_FRAMES,
-  LEFT_COLUMN,
   LIBRARY_AREA,
   MAILBOX_AREA,
   PARTICIPANT_LIST,
   PICKED_DETAIL,
   PROJECTS,
   PROJECTS_AREA,
+  SIDE_COLUMN,
   USER_PANEL,
   WIDE_SEARCH_TILE,
   WORKROOM_COLUMNS,
@@ -64,15 +64,15 @@ import {
 const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
   slots: [CONTROL_CENTER_SCREEN.id],
-  opens: [LEFT_COLUMN, CONTENT_AREAS, FOOTER_FRAMES, MAIL_ACTIONS],
+  opens: [SIDE_COLUMN, CONTENT_AREAS, FOOTER_FRAMES, MAIL_ACTIONS],
   view: ControlCenterScreen,
 })
 
-// 左の列に置く物（スロット left-column。並びは既定の UI マッピングで、利用者パネル・プロジェクトの一覧・参加者リスト・ほかのホスト）
+// サイドカラムに置く物（スロット side-column。並びは既定の UI マッピングで、利用者パネル・プロジェクトの一覧・参加者リスト・ほかのホスト）
 const USER_PANEL_WIDGET = defineWidget({
   id: USER_PANEL,
   title: kit.message("User panel"),
-  slots: [LEFT_COLUMN],
+  slots: [SIDE_COLUMN],
   opens: [CONTENT_AREAS],
   view: UserPanel,
 })
@@ -80,7 +80,7 @@ const USER_PANEL_WIDGET = defineWidget({
 const PARTICIPANT_LIST_WIDGET = defineWidget({
   id: PARTICIPANT_LIST,
   title: kit.message("Participant list"),
-  slots: [LEFT_COLUMN],
+  slots: [SIDE_COLUMN],
   opens: [WORKROOM_ROW_LINE],
   view: ParticipantListView,
 })
@@ -156,7 +156,7 @@ const MAILBOX_AREA_WIDGET = defineWidget({
 //   dialog（引数を取らないダイアログの id）を書けば、ボタンは画面を替えずにそのダイアログを開く（何をどこに出すかをダイアログで選んでから画面を替える物。画面はコマンドや戻るで出る）
 // - leftSidePanel: 左サイドパネルをそのエントリで開け閉めする（画面は出さず、ビューは描かない。そのタブが開けるスロットを opens に書く）
 // command は、そのボタンと同じ事をするコマンド（書けば、ボタンの吹き出しにそのコマンドに効いているキーを添える）。
-// 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（左の列とフッタフレームが退く）
+// 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（サイドカラムとフッタフレームが退く）
 type ContentAreaTile = {
   title: MessageKey
   icon: ReactNode
@@ -180,7 +180,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   // 利用者がパーツポジションで並べ替え・隠せるスロット
   slots: [
     { id: CONTENT_AREAS, title: kit.message("User panel buttons"), arrange: "both" },
-    { id: LEFT_COLUMN, title: kit.message("Control center left column"), arrange: "both" },
+    { id: SIDE_COLUMN, title: kit.message("Control center side column"), arrange: "both" },
   ],
   dialogViews: {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
@@ -200,7 +200,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
 
 declare module "../../core/catalog" {
   interface SlotTable {
-    "@matomezu/control-center:left-column": { picked: Picked | typeof NO_STATE } // 左の列（選んでいる物を受け取る。選んでいなければ NO_STATE）
+    "@matomezu/control-center:side-column": { picked: Picked | typeof NO_STATE } // サイドカラム（選んでいる物を受け取る。選んでいなければ NO_STATE）
     "@matomezu/control-center:picked-detail": { id: string } // フッタフレームのワークルームの詳しい所（選んでいる物の種類を名乗る 1 つだけ。そのレコードの id を受け取る）
     "@matomezu/control-center:projects": Record<string, never> // プロジェクトの画面の上の領域（何も受け取らない）
     "@matomezu/control-center:content-areas": Record<string, never> // 利用者パネルのボタンの並び（画面を出す物・ダイアログを開く物・左サイドパネルを開け閉めする物。何も受け取らない。画面は出している 1 つのほかは描いたまま隠す）

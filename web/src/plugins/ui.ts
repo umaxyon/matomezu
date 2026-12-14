@@ -98,7 +98,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:library-screen": ["@matomezu/base:library-screen-view"],
     "@matomezu/control-center:screen": ["@matomezu/control-center:screen"],
     "@matomezu/taskboard:ticket-screen": ["@matomezu/taskboard:ticket-screen-view"],
-    "@matomezu/control-center:left-column": [
+    "@matomezu/control-center:side-column": [
       "@matomezu/control-center:user-panel",
       "@matomezu/taskboard:project-list",
       "@matomezu/control-center:participant-list",

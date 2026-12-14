@@ -12,7 +12,7 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Wide search": "통합 검색",
   "@matomezu/control-center:User panel": "사용자 패널",
   "@matomezu/control-center:User panel buttons": "사용자 패널의 버튼",
-  "@matomezu/control-center:Control center left column": "컨트롤 센터의 왼쪽 열",
+  "@matomezu/control-center:Control center side column": "컨트롤 센터의 사이드 칼럼",
   "@matomezu/control-center:Show mailbox": "우편함 표시",
   "@matomezu/control-center:Show library": "서재 표시",
   "@matomezu/control-center:Show projects": "프로젝트 표시",
