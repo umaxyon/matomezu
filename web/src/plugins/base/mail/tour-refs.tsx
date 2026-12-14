@@ -7,7 +7,8 @@ import { INBOX_QUESTION } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { putForLandmark } from "../landmark/prepared-value"
-import { type MailboxTab, OUTBOX_LETTER_TAB } from "./inbox"
+import { useInboxRows } from "./hooks"
+import { FIRST_TAB, isOutboxTab, type MailboxTab, OUTBOX_LETTER_TAB } from "./inbox"
 import type { Mail } from "./mail"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
 import {
@@ -36,16 +37,24 @@ export function useMailTourRefs(rows: readonly Mail[]) {
   const resetPicked = useResetPluginState(kit, MAILBOX_PICKED)
   const readTab = useReadPluginState(kit, MAILBOX_TAB)
   const setTab = useSetPluginState(kit, MAILBOX_TAB)
-  // 今のタブで何も選んでいなければ、最初の郵便を選ぶ（郵便が無ければ何もしない）
+  const firstTabRows = useInboxRows(FIRST_TAB)
+  // 今のタブで何も選んでいなければ、最初の郵便を選ぶ（郵便が無ければ何もしない）。送信箱のタブなら、初めのタブの受信トレイにしてから選ぶ
   const pickFirst = () => {
-    const first = rows[0]
+    const toInbox = isOutboxTab(readTab())
+    const shown = toInbox ? firstTabRows : rows
+    const back = toInbox ? putForLandmark(() => readTab(), setTab, FIRST_TAB) : () => {}
+    const first = shown[0]
     const was = readPicked()
-    if (!first || rows.some(m => m.id === was)) return () => {}
-    return putForLandmark<string | typeof NO_STATE>(
+    if (!first || shown.some(m => m.id === was)) return back
+    const unpick = putForLandmark<string | typeof NO_STATE>(
       () => readPicked(),
       v => (v === NO_STATE ? resetPicked() : setPicked(v)),
       first.id,
     )
+    return () => {
+      unpick()
+      back()
+    }
   }
   const showTab = (tab: MailboxTab) => () => putForLandmark(() => readTab(), setTab, tab)
   const list = useLandmarkRef<HTMLDivElement>(INBOX_LIST_LANDMARK.id)
