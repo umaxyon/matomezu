@@ -33,7 +33,7 @@ import {
 import { LibraryIcon, MailIcon, ProjectIcon, SearchIcon } from "./icons"
 import { kit } from "./kit"
 import type { RowOccupancy } from "./participants"
-import { ParticipantListView } from "./participants/ParticipantListView"
+import { ParticipantListView } from "./participants/ui"
 import { ControlCenterScreen, UserPanel } from "./screen/ui"
 import {
   CONTENT_AREA_TILE,
