@@ -11,10 +11,10 @@ export function frameSrcdoc(fonts: string): string {
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${csp}"></head><body></body></html>`
 }
 
-// 枠の文書の土台の見た目: matomezu の字。背景は透かし、紙の色は親が塗る（AI の CSS が後ろで変えられる）。
+// 枠の文書の土台の見た目: matomezu の字（ページの字の字体の並び family）。背景は透かし、紙の色は親が塗る（AI の CSS が後ろで変えられる）。
 // リンク・画像を引いても、HTML のドラッグを始めない（AI の CSS では変えられない）
-const BASE_STYLE =
-  "html { font-family: 'Noto Sans JP', sans-serif; background: transparent; color: #222 } * { -webkit-user-drag: none !important }"
+const baseStyle = (family: string): string =>
+  `html { font-family: ${family}; background: transparent; color: #222 } * { -webkit-user-drag: none !important }`
 
 const NAMESPACE_URI = {
   html: "http://www.w3.org/1999/xhtml",
@@ -32,8 +32,8 @@ export interface DrawnText {
 // 文書ごとの、前に head に組んだ物（組み直すときに外す。CSP の meta と、ほかの物が入れた物は残す）
 const headDrawn = new WeakMap<Document, readonly Node[]>()
 
-// 枠の文書 doc に、読んだ木 tree を組む（前に組んだ物は替える。字は fonts の @font-face から読む）。描いた字のノードを文書の順に返す
-export function drawInto(doc: Document, tree: HtmlDocument, fonts: string): DrawnText[] {
+// 枠の文書 doc に、読んだ木 tree を組む（前に組んだ物は替える。字は fonts の @font-face から、字体の並び family で読む）。描いた字のノードを文書の順に返す
+export function drawInto(doc: Document, tree: HtmlDocument, fonts: string, family: string): DrawnText[] {
   const texts: DrawnText[] = []
   const html = doc.documentElement
   const head = doc.head
@@ -42,7 +42,7 @@ export function drawInto(doc: Document, tree: HtmlDocument, fonts: string): Draw
   for (const n of headDrawn.get(doc) ?? []) n.parentNode?.removeChild(n)
   body.replaceChildren()
   const style = doc.createElement("style")
-  style.textContent = BASE_STYLE
+  style.textContent = baseStyle(family)
   const link = doc.createElement("link")
   link.rel = "stylesheet"
   link.href = fonts

@@ -25,6 +25,13 @@
   border-radius: var(--tree-node-radius);
   background: var(--tree-node-fill);
   color: var(--tree-node-text);
+  font-family: var(--page-font);
+  letter-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: var(--page-font-features);
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
@@ -77,6 +84,13 @@
   background: var(--tree-node-fill);
   color: var(--tree-node-text);
   font: inherit;
+  font-family: var(--page-font);
+  letter-spacing: 0;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: var(--page-font-features);
+  text-spacing-trim: space-all;
+  text-autospace: no-autospace;
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
