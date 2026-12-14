@@ -6,7 +6,7 @@
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
-import { type KeyboardEvent, useRef, useState } from "react"
+import { type KeyboardEvent, type Ref, useRef, useState } from "react"
 import { PROBE_ARG, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
 import { NOT_DRAGGING, type PointerDrag, Problem, SplitHandle, usePointerDrag } from "../../base/ui"
 import { kit } from "../kit"
@@ -38,11 +38,13 @@ export function StoryMap({
   stories,
   tickets,
   onShowStory,
+  ref,
 }: {
   project: Project
   stories: readonly Story[] // プロジェクトのストーリー（番号の順）
   tickets: readonly Ticket[] // プロジェクトのチケット（ストーリーの枠の数に使う）
   onShowStory: (story: string) => void
+  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -128,7 +130,7 @@ export function StoryMap({
       : undefined
 
   return (
-    <div className={styles.root} data-story-map={project.id}>
+    <div ref={ref} className={styles.root} data-story-map={project.id}>
       <div ref={main} className={styles.main}>
         <div
           ref={viewport}

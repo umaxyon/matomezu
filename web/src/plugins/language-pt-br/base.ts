@@ -1160,4 +1160,22 @@ export const PT_BR_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "Há novas versões disponíveis",
   "@matomezu/base:Show in the plugin row": "Mostrar na linha do plugin",
+  "@matomezu/base:Mailbox screen": "Tela da caixa de correio",
+  "@matomezu/base:Mailbox tabs": "Abas da caixa de correio",
+  "@matomezu/base:Inbox list": "Lista da caixa de entrada",
+  "@matomezu/base:Opened mail": "Correio aberto",
+  "@matomezu/base:Questions tab": "Aba de perguntas",
+  "@matomezu/base:Write button": "Botão Escrever",
+  "@matomezu/base:Reading mail": "Ler o correio",
+  "@matomezu/base:Mail tour: mailbox": "O correio das IAs e das pessoas chega aqui.",
+  "@matomezu/base:Mail tour: tabs":
+    "O correio é separado em: das IAs, das pessoas e perguntas. Os números são o correio não lido.",
+  "@matomezu/base:Mail tour: list":
+    "O correio recebido aparece aqui: o pássaro do remetente, o assunto e a hora. Um ponto indica não lido.",
+  "@matomezu/base:Mail tour: opened":
+    "O corpo e os botões que abrem o que o correio aponta. Os botões de cada tipo de correio (como **Encerrar OK** em um pedido de encerramento) também ficam aqui.",
+  "@matomezu/base:Mail tour: questions":
+    "As perguntas das IAs ficam aqui. As que aguardam sua resposta vêm primeiro, e você responde em uma folha de respostas.",
+  "@matomezu/base:Mail tour: write":
+    "**Escrever** uma carta para uma pessoa. As cartas que você escreve aparecem na caixa de saída.",
 } as const satisfies Partial<Record<MessageKey, string>>
