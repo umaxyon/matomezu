@@ -6,8 +6,7 @@
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { goBuild } from "./go-build"
 import {
@@ -26,6 +25,7 @@ import {
   TARGETS,
   withPluginVersion,
 } from "./npm-pack/manifest"
+import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
 import { notGoPackage } from "./plugin-copy"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
 import { stampPlugin } from "./plugin-stamp"
@@ -103,32 +103,6 @@ if (!process.argv.includes("--built")) {
   console.log(`built ${version} in ${out} (${PLUGIN_SDK_NAME} ${sdkVersion})`)
 }
 
-/** レジストリ registry に userconfig で npm を流した結果 */
-const npmAt = (registry: string, userconfig: string) => (cmd: string[], cwd?: string) => {
-  const r = Bun.spawnSync(["npm", ...cmd, "--userconfig", userconfig, "--registry", registry], { cwd })
-  return { ok: r.exitCode === 0, out: r.stdout.toString().trim(), err: r.stderr.toString() }
-}
-
-/** レジストリにもう spec（名前@版）があるか（ほかの失敗では止まる） */
-function isPublished(npm: ReturnType<typeof npmAt>, spec: string): boolean {
-  const view = npm(["view", spec, "version"])
-  if (!view.ok && view.err.includes("E404")) return false
-  if (!view.ok) throw new Error(`npm view ${spec} failed:\n${view.err}`)
-  return view.out !== ""
-}
-
-/** レジストリにある、この版のプラグインSDK を取って開いたフォルダ（無ければ undefined。ほかの失敗では止まる） */
-function publishedSdk(npm: ReturnType<typeof npmAt>): string | undefined {
-  const spec = `${PLUGIN_SDK_NAME}@${sdkVersion}`
-  if (!isPublished(npm, spec)) return undefined
-  const dir = mkdtempSync(join(tmpdir(), "plugin-sdk-published-"))
-  const pack = npm(["pack", spec, "--pack-destination", dir])
-  if (!pack.ok) throw new Error(`npm pack ${spec} failed:\n${pack.err}`)
-  const tgz = readdirSync(dir).find(f => f.endsWith(".tgz"))
-  if (!tgz || Bun.spawnSync(["tar", "xzf", tgz], { cwd: dir }).exitCode !== 0) throw new Error(`could not open ${spec}`)
-  return join(dir, "package")
-}
-
 if (npmrc) {
   const registry = readFileSync(npmrc, "utf8").match(/^registry=(.+)$/m)?.[1]
   if (!registry) throw new Error(`${npmrc} has no registry=`)
@@ -155,7 +129,7 @@ if (npmrc) {
     ])
   }
   // プラグインSDK を先に出す。同じ版がもうあれば、型が同じなら出さずに進み、違えば何も出さずに止める
-  const published = publishedSdk(npm)
+  const published = publishedSdk(npm, sdkVersion)
   if (!published) await publish(sdk, PLUGIN_SDK_NAME, sdkVersion)
   else {
     const differ = sdkDifferences(published, sdk)
