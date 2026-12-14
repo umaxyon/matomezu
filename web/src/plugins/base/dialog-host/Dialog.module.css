@@ -668,6 +668,11 @@ textarea.control {
   box-shadow: var(--skin-shadow-3);
   font-size: 13px;
 }
+/* 指す物が無く、窓の真ん中に出す吹き出し: 説明を読ませるので大きく */
+.cutoutBubble[data-centered] {
+  width: min(480px, calc(100vw - 24px));
+  font-size: 16px;
+}
 /* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
    中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */
 .lines {
