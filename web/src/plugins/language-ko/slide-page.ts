@@ -1,7 +1,7 @@
 // slide-page の文言の韓国語の訳（文言の鍵 → 訳）
 import type { MessageKey } from "../../plugin-api"
 
-export const KO_SLIKO_PAGE = {
+export const KO_SLIDE_PAGE = {
   "@matomezu/slide-page:Three points": "세 가지 요점",
   "@matomezu/slide-page:To put a few key points side by side on one slide":
     "슬라이드 한 장에 핵심 몇 가지를 나란히 표시",

@@ -29,7 +29,7 @@ import { KO_RELEASE_NOTES } from "./release-notes"
 import { KO_SCRAP } from "./scrap"
 import { KO_SHAPE } from "./shape"
 import { KO_SLIDE } from "./slide"
-import { KO_SLIKO_PAGE } from "./slide-page"
+import { KO_SLIDE_PAGE } from "./slide-page"
 import { KO_TASKBOARD } from "./taskboard"
 import { KO_TOUR } from "./tour"
 import { KO_TREE } from "./tree"
@@ -57,7 +57,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_MARKDOWN,
   ...KO_HTML,
   ...KO_QUESTION,
-  ...KO_SLIKO_PAGE,
+  ...KO_SLIDE_PAGE,
   ...KO_IMAGE,
   ...KO_DATA,
   ...KO_RELEASE_NOTES,
