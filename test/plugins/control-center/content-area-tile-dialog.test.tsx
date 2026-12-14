@@ -19,6 +19,7 @@ const kit = pluginKit("@ex/tile", defineMessages({ Picker: { en: "Picker", ja: "
 const PICK = kit.defineDialogWith<undefined>()({ id: "pick", title: "Picker" })
 const AREA = defineWidget({
   id: kit.name("area"),
+  title: kit.message("Picker") as never,
   slots: ["@matomezu/control-center:content-areas"],
   place: "@matomezu/control-center:content-areas",
   "@matomezu/control-center:content-area-tile": {

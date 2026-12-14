@@ -42,7 +42,7 @@ export const WIDE_SEARCH_TAB = defineLeftSidePanelTab<typeof WIDE_SEARCH_TAB_ID>
   view: WideSearchPanel,
 })
 
-// 横断検索のタブを開く側（コントロールセンターの虫メガネ）が名乗る opens
+// 横断検索のタブを開く側（コントロールセンターの横断検索のボタン wide-search-tile）が名乗る opens
 export const WIDE_SEARCH_OPENS = opensOf(WIDE_SEARCH_TAB)
 
 export { useWideSearch, useWideSearchPanel, WIDE_SEARCH_LIMIT_MAX } from "./hooks"
