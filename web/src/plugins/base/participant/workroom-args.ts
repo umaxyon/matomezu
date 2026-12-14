@@ -3,12 +3,13 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { idRef } from "../../../core/id-ref"
 import { BIRD_IDS } from "../birds"
-import { BIRD_PALETTE_IDS } from "../birds/colors"
+import { BIRD_PALETTE } from "../birds/colors"
+import { enumRef } from "../utils/enum-ref"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { PARTICIPANT } from "./participant-subject"
 import { WORKROOM_NAME_MAX } from "./workroom"
 
-export const BIRD_ARGS = { bird: z.enum(BIRD_IDS), palette: z.enum(BIRD_PALETTE_IDS).optional() }
+export const BIRD_ARGS = { bird: z.enum(BIRD_IDS), palette: enumRef(BIRD_PALETTE.id).optional() } // 配色は機能台帳の値だけ（perform が断る）
 export const NAME = z.string().trim().min(1).max(WORKROOM_NAME_MAX)
 
 export const NEW_WORKROOM = z.strictObject({ name: NAME, ...BIRD_ARGS })
