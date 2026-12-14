@@ -93,6 +93,9 @@ Die Übersetzung folgt dem englischen Text (dem Schlüssel), nicht dem japanisch
 | scrap tray | Ausschnittablage |
 | control center | Kontrollzentrum |
 | tour | Rundgang |
+| usage tour | Bedienungsrundgang |
+| spot (of a tour) | Station |
+| bundled plugin | mitgeliefertes Plugin |
 | favorites | Favoriten |
 | image | Bild |
 | asset | Asset |

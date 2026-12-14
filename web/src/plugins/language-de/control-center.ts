@@ -76,4 +76,40 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Don't send": "Nicht senden",
   "@matomezu/control-center:Could not send the instruction": "Die Anweisung konnte nicht gesendet werden",
   "@matomezu/control-center:Delete the room": "Raum löschen",
+  "@matomezu/control-center:Usage tours": "Bedienungsrundgänge",
+  "@matomezu/control-center:Control center screen buttons": "Bildschirmknöpfe des Kontrollzentrums",
+  "@matomezu/control-center:Control center content area": "Inhaltsbereich des Kontrollzentrums",
+  "@matomezu/control-center:Participant list": "Teilnehmerliste",
+  "@matomezu/control-center:Usage tours button": "Knopf für Bedienungsrundgänge",
+  "@matomezu/control-center:Global settings and usage tours buttons":
+    "Knöpfe für globale Einstellungen und Bedienungsrundgänge",
+  "@matomezu/control-center:Projects button": "Knopf „Projekte“",
+  "@matomezu/control-center:Mailbox button": "Knopf „Postfach“",
+  "@matomezu/control-center:Library button": "Knopf „Bibliothek“",
+  "@matomezu/control-center:Wide search button": "Knopf „Breite Suche“",
+  "@matomezu/control-center:Workroom frame": "Arbeitsraumrahmen",
+  "@matomezu/control-center:Workroom frame buttons": "Knöpfe des Arbeitsraumrahmens",
+  "@matomezu/control-center:Screen overview": "Bildschirmüberblick",
+  "@matomezu/control-center:Tour: control center":
+    "Das ist das **Kontrollzentrum**.\nVon hier aus erreichen Sie alle Informationen und Funktionen.\nDrei davon stehen im Mittelpunkt:\n\n* Projekte\n* Post\n* Bibliothek\n\nSehen wir sie uns der Reihe nach an.",
+  "@matomezu/control-center:Tour: projects":
+    "In **Projekte** wird die Arbeit, um die Sie die KIs bitten, als Tickets geführt; die Aufgabentafel zeigt, wie sie vorangeht.",
+  "@matomezu/control-center:Tour: mailbox":
+    "Ins **Postfach** kommt die Post, die Ihnen die KIs schicken, etwa Nachrichten und Fragen. Hier lesen und beantworten Sie sie.",
+  "@matomezu/control-center:Tour: library":
+    "Die **Bibliothek** enthält die Bücher (Diagramme und Dokumente). Sie und die KIs sehen dieselben Bücher an und ändern sie.",
+  "@matomezu/control-center:Tour: wide search": "Die **breite Suche** findet Wörter in Büchern, Tickets und mehr.",
+  "@matomezu/control-center:Tour: participants":
+    "Das ist die Liste der KIs, die teilnehmen. Wählen Sie eine aus, um sie im Rahmen darunter zu sehen.",
+  "@matomezu/control-center:Tour: workroom frame": "Hier erscheinen die Informationen der KI.",
+  "@matomezu/control-center:Tour: workroom buttons":
+    "Von hier aus lassen Sie die KI den Arbeitsraum verlassen oder ihren Kontext leeren.",
+  "@matomezu/control-center:Tour: book screen":
+    "Das ist ein **Buchbildschirm**. Hier lesen und ändern Sie die Seiten eines Buchs, das Sie aus der Bibliothek geöffnet haben.",
+  "@matomezu/control-center:Tour: right press":
+    "Halten Sie in einem Buchbildschirm die rechte Maustaste gedrückt (oder drücken Sie die Leertaste), um an der Stelle des Zeigers das **Rechtsdruck-Menü** zu öffnen. Dort wählen Sie ein Werkzeug oder zoomen die Seite.",
+  "@matomezu/control-center:Tour: settings and usage tours":
+    "Das **Zahnrad** öffnet die globalen Einstellungen. Über **?** können Sie die Bedienungsrundgänge jederzeit wiederholen.",
+  "@matomezu/control-center:Tour: end":
+    "Das war der Bildschirmüberblick.\n\nDie anderen Bedienungsrundgänge starten ebenfalls über **?**.",
 } as const satisfies Partial<Record<MessageKey, string>>
