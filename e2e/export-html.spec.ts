@@ -1,0 +1,104 @@
+// HTML の書き出し: 印刷プレビューの［HTML で書き出す］で、並べた紙を読むだけの HTML のファイル 1 つにして落とす。
+// 落としたファイルは、外への要求を全部断っても、ページタブで替えられ、画像（data: の物も、アセットの物も）と字（Noto Sans JP）が出て、何も読みに行かない
+import { testBook, testPage } from "../test/lineup"
+import { expect, type Page, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
+import { rightSidePanel } from "./helpers/side-panel"
+import { pickFromMenu } from "./helpers/stage-menu"
+import { openFirstBook } from "./helpers/url"
+
+// 赤い 1px の PNG
+const PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+
+test.use({
+  books: [
+    testBook("b1", "見本の本", [
+      testPage("@matomezu/markdown:markdown", "m1", { title: "概要", text: "# 概要の見出し\n\n説明の文" }),
+      testPage("@matomezu/html:html", "h1", {
+        title: "手順",
+        html: `<html><body><p>手順の文</p><img alt="印" src="${PNG}" width="40" height="40"></body></html>`,
+      }),
+    ]),
+  ],
+})
+
+test("書き出した HTML は、外を読まずに開け、ページタブで替えられ、画像と字が出る", { tag: "@chromium" }, async ({
+  page,
+  context,
+}) => {
+  await openFirstBook(page)
+  await pickFromMenu(page, "印刷プレビュー")
+  const panel = rightSidePanel(page)
+  const button = panel.getByRole("button", { name: "HTML で書き出す" })
+  await expect(button).toBeEnabled()
+  const [download] = await Promise.all([page.waitForEvent("download"), button.click()])
+  expect(download.suggestedFilename()).toBe("見本の本.html")
+  const file = test.info().outputPath("export.html")
+  await download.saveAs(file)
+
+  const { viewer, asked } = await openBlocked(await context.newPage(), file)
+  const tabs = viewer.getByRole("tab")
+  await expect(tabs).toHaveText(["概要", "手順"])
+  await expect(viewer.locator(".mz-tab:not([hidden])")).toContainText("概要の見出し")
+  await expect.poll(() => viewer.evaluate(() => document.fonts.check("16px 'Noto Sans JP'", "概要の見出し"))).toBe(true)
+
+  await tabs.nth(1).click()
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
+  const frame = viewer.frameLocator(".mz-tab:not([hidden]) iframe")
+  await expect(frame.locator("p")).toHaveText("手順の文")
+  await expect.poll(() => frame.locator("img").evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(1)
+
+  // 拡大縮小の帯の＋で倍率が上がる
+  const shown = viewer.locator(".mz-zoom output")
+  const before = await shown.textContent()
+  await viewer.getByRole("button", { name: "拡大" }).click()
+  await expect(shown).not.toHaveText(before ?? "")
+  expect(asked).toEqual([])
+})
+
+test("画像のページを書き出すと、アセットの画像を中に入れ、タブは出さない", { tag: "@chromium" }, async ({
+  page,
+  context,
+}) => {
+  await page.goto("/")
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  const home = page.getByRole("list", { name: "書庫 の中身" })
+  await home.getByRole("button", { name: "画像", exact: true }).click({ button: "right" })
+  const picked = page.waitForEvent("filechooser")
+  await page.getByRole("menu").getByRole("menuitem", { name: "画像を取り込む…" }).click()
+  await (await picked).setFiles([
+    { name: "写真.png", mimeType: "image/png", buffer: Buffer.from(PNG.split(",")[1] ?? "", "base64") },
+  ])
+  await home.getByRole("button", { name: "画像", exact: true }).dblclick()
+  await page.getByRole("list", { name: "画像 の中身" }).getByRole("button", { name: "写真", exact: true }).dblclick()
+  await pickFromMenu(page, "印刷プレビュー")
+  const button = rightSidePanel(page).getByRole("button", { name: "HTML で書き出す" })
+  await expect(button).toBeEnabled()
+  const [download] = await Promise.all([page.waitForEvent("download"), button.click()])
+  expect(download.suggestedFilename()).toBe("写真.html")
+  const file = test.info().outputPath("image.html")
+  await download.saveAs(file)
+
+  const { viewer, asked } = await openBlocked(await context.newPage(), file)
+  await expect(viewer.locator(".mz-world")).toBeVisible()
+  await expect(viewer.getByRole("tab")).toHaveCount(0)
+  const img = viewer.locator(".mz-tab img")
+  await expect(img).toHaveAttribute("src", /^data:image\/png;base64,/)
+  await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(1)
+  expect(asked).toEqual([])
+})
+
+// 落としたファイル file を、外への要求を全部断って開く（拡張子 .html の名前に置いた物。無いとブラウザは HTML として開かない）。
+// asked は、ファイルのほかに求めた url
+async function openBlocked(viewer: Page, file: string): Promise<{ viewer: Page; asked: string[] }> {
+  const asked: string[] = []
+  await viewer.route("**/*", route => {
+    if (route.request().url().startsWith("file:")) return route.fallback()
+    asked.push(route.request().url())
+    return route.abort()
+  })
+  await viewer.goto(`file://${file}`)
+  return { viewer, asked }
+}
