@@ -240,7 +240,7 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
   await expect(title).toBeVisible()
 })
 
-test("利用者パネルの ? で使い方のツアーの一覧を開き、コントロールセンターで始められる「画面のあらまし」を［始める］で始めると、一覧は閉じ、ボタン・中身の出る所・参加者の一覧・? を順に囲む", async ({
+test("利用者パネルの ? で使い方のツアーの一覧を開き、「画面のあらまし」を［始める］で始めると、一覧は閉じ、画面のボタンを 1 つずつ囲んでその画面を出し、前へで戻っても出し直し、終わると元の画面に戻す", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -248,28 +248,40 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、コ�
   await page.getByRole("button", { name: "使い方のツアー" }).click()
   const list = page.getByRole("dialog", { name: "使い方のツアー" })
   const overview = list.getByRole("listitem").filter({ hasText: "画面のあらまし" })
-  await expect(overview).toContainText("7 スポット")
+  await expect(overview).toContainText("12 スポット")
   await overview.getByRole("button", { name: "始める" }).click()
   await expect(list).toHaveCount(0)
 
   const tour = page.getByRole("dialog", { name: "ツアー" })
   const missing = tour.getByText("（指す物は今の画面に出ていません）")
-  await expect(tour.getByText("1 / 7")).toBeVisible()
-  await expect(tour.getByText(/ここはコントロールセンター/)).toBeVisible()
-  for (const [at, text] of [
-    [2, /このボタンで、右に出す物を/],
-    [3, /選んだ物がここに出ます/],
-    [4, /参加している AI の一覧です/],
+  const tile = (name: string) => page.getByRole("button", { name, exact: true, pressed: true })
+  await expect(tour.getByText("1 / 12")).toBeVisible()
+  await expect(tour.getByText(/コントロールセンター/)).toBeVisible()
+  for (const [at, text, shown] of [
+    [2, /AI に頼む作業をチケットに/, "プロジェクト"],
+    [3, /AI からの郵便/, "郵便箱"],
+    [4, /ブック（図や文書）/, "書庫"],
   ] as const) {
     await page.keyboard.press("ArrowRight")
-    await expect(tour.getByText(`${at} / 7`)).toBeVisible()
+    await expect(tour.getByText(`${at} / 12`)).toBeVisible()
     await expect(tour.getByText(text)).toBeVisible()
     await expect(missing).toHaveCount(0)
+    await expect(tile(shown)).toBeVisible()
   }
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight")
-  await expect(tour.getByText("7 / 7")).toBeVisible()
-  await expect(tour.getByText(/このボタンからいつでも見直せ/)).toBeVisible()
+  // 前へで来ても、そのスポットが自分で画面を出す
+  await page.keyboard.press("ArrowLeft")
+  await expect(tour.getByText("3 / 12")).toBeVisible()
+  await expect(tile("郵便箱")).toBeVisible()
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("7 / 12")).toBeVisible()
+  await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
   await expect(missing).toHaveCount(0)
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("11 / 12")).toBeVisible()
+  await expect(tour.getByText(/全体設定を開きます/)).toBeVisible()
+  await expect(missing).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
+  await expect(tile("プロジェクト")).toBeVisible()
 })

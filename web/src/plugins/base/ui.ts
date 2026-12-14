@@ -243,8 +243,8 @@ export {
   useSwatches,
   useThemeVars,
 } from "./item-parts/ui"
-// ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref
-export { useLandmarkRef } from "./landmark/ui"
+// ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref と、そのランドマークの支度
+export { putForLandmark, useLandmarkPrepare, useLandmarkRef } from "./landmark/ui"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./left-side-panel/ui"
 export {
   defineLeftSidePanelTab,
