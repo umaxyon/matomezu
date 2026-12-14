@@ -19,7 +19,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## The project
 
-- `matomezu.json`: `id` (the plugin's id, an npm package name; not starting with `@matomezu/`), `version` (the plugin's version, semver), `title` (its name, the same in every language), `description` (optional), `engine` and `ui` (the two entries, paths in the folder), `pluginApi` (the plugin API version it was made with; the host reads it only when its own version satisfies `^pluginApi`), `dependencies` (optional). Unknown fields are an error.
+- `matomezu.json`: `id` (the plugin's id, an npm package name; not starting with `@matomezu/`), `version` (the plugin's version, semver), `title` (its name, the same in every language), `description` (optional), `engine` and `ui` (the two entries, paths in the folder), `pluginApi` (the plugin API version it was made with; the host reads it only when its own version satisfies `^pluginApi`: while the plugin API version is 0.x, a host with another minor does not read it), `dependencies` (optional). Unknown fields are an error.
 - `index.ts` (the `engine` entry) exports the plugin with `export default definePlugin(...)`. It runs in the host's engine: it does not import React or `matomezu/ui`.
 - `ui.ts` (the `ui` entry; `ui.tsx` when it has JSX) exports `definePluginUi(PLUGIN, {...})`, which binds views to the definitions.
 - `messages.ts` holds the texts (`defineMessages`), each with `en`. Definitions name texts by their keys.
