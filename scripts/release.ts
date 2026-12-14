@@ -8,7 +8,7 @@
 //   bun scripts/release.ts --check <タグ> --main <ref> / --check-form <タグ>
 //     release.yml の初めの段が流す（形・前の版より大きいか・main に入っているか / 形だけ）
 import { join } from "node:path"
-import { git, mainWorktree } from "./git-main"
+import { git, gitOk, mainWorktree } from "./git-main"
 import { PLUGIN_SDK_NAME } from "./npm-pack/manifest"
 import { npmAt, publishedSdk } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
@@ -88,6 +88,10 @@ if (git(repo, "ls-remote", "--tags", "origin", `refs/tags/${tag}`) !== "") fail(
 
 const main = mainWorktree(repo) ?? fail("main の worktree が無い（リリースの本文のページは main の開発の常駐から読む）")
 const text = readNotesPage(join(main as string, ".dev-home"), page as string)
+
+// 下で組むプラグインSDK はこの worktree の中身から作るので、タグを付ける origin/main の先頭と git が追うファイルが違えば止める（追わないファイルは見ない）
+if (!gitOk(repo, "diff", "--quiet", tip))
+  fail(`this worktree differs from ${MAIN} (${tip.slice(0, 8)}): check it out here first`)
 
 // プラグインSDK は npm で同じ版を出し直せないので、同じ版で型が違えば、git のタグを付ける前に止める（版の上げ方は規約の「プラグイン」の「プラグインどうしの関係」）
 const sdkVersion = pluginApiVersion()
