@@ -12,6 +12,7 @@ import { RATING_PLUGIN } from "./items/rating"
 import { SCRAP_BOX_PLUGIN } from "./items/scrap"
 import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
+import { LANGUAGE_DE_PLUGIN } from "./language-de"
 import { NETWORK_PLUGIN } from "./network"
 import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
@@ -61,6 +62,7 @@ export const BUILTIN = [
   EMOJI_PLUGIN,
   TOUR_PLUGIN,
   FAVORITES_PLUGIN,
+  LANGUAGE_DE_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）

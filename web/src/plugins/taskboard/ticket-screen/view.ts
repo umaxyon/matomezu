@@ -97,15 +97,9 @@ export function rowText(row: HistoryRow, look: RowLook): { text: string; linked:
 const parts = (at: string, timeZone: string | undefined, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-CA", { timeZone, ...options }).format(new Date(at))
 
-// 日の区切り（YYYY-MM-DD）と時刻（HH:MM）
+// 日の区切り（YYYY-MM-DD）
 const dayKey = (at: string, timeZone?: string): string =>
   parts(at, timeZone, { year: "numeric", month: "2-digit", day: "2-digit" })
-export const timeOf = (at: string, timeZone?: string): string =>
-  parts(at, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-
-// 見せる日時（YYYY/MM/DD HH:MM）
-export const whenOf = (at: string, timeZone?: string): string =>
-  `${dayKey(at, timeZone).replaceAll("-", "/")} ${timeOf(at, timeZone)}`
 
 // 日の見出し（11/12（木）など。言語 lang で整える）
 export const dayHeading = (key: string, lang: string): string => {

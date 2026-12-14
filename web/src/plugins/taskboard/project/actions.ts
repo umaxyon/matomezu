@@ -13,6 +13,7 @@ import {
   LANE_SHOWS,
   LANES,
   NO_DONE_LANE,
+  nameWithin,
   PREFIX,
   PROJECT,
   PROJECT_NAME_MAX,
@@ -96,14 +97,14 @@ const LANE_INPUT = zod.union([
   zod.strictObject({
     kind: zod.literal("lane"),
     id: zod.string().min(1).optional(),
-    name: zod.string().trim().min(1).max(LANE_NAME_MAX),
+    name: nameWithin(LANE_NAME_MAX),
     prompt: zod.string(),
     cardSize: zod.enum([INHERIT_CARD_SIZE, ...CARD_SIZES]),
     working: zod.literal(true).optional(),
   }),
   zod.strictObject({ kind: zod.literal("unsorted"), shown: zod.boolean() }),
 ])
-const TAG_INPUT = TAG.extend({ id: zod.string().min(1).optional(), name: zod.string().trim().min(1).max(TAG_NAME_MAX) })
+const TAG_INPUT = TAG.extend({ id: zod.string().min(1).optional(), name: nameWithin(TAG_NAME_MAX) })
 
 const TICKET_ID = kit.name("ticket")
 
@@ -127,8 +128,7 @@ function resolveDoneLane(
 export const PROJECT_UPDATE = kit.defineAction({
   id: "project-update",
   title: "update project",
-  aiDescription:
-    "Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag.",
+  aiDescription: `Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag. The names of lanes and tags are up to ${LANE_NAME_MAX} wide: a full-width character (such as a kanji or a kana) counts 1.6, any other 1.`,
   target: PROJECT.id,
   // 完了のレーンが変わりうるとき（doneLane か lanes があるとき）は、前と後の完了のレーンにチケットがいないかを確かめるために、プロジェクトのチケットの索引キーを読む
   // （project は ticket を読まない向きなので、id だけを書く）

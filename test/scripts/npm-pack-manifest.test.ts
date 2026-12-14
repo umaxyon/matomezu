@@ -77,10 +77,16 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
 })
 
 test("全部の OS を出すときだけ latest を動かし、一部の OS だけのときは partial で出して latest を動かさない", () => {
-  expect(publishTags(TARGETS)).toEqual({ tag: "lab", latest: true })
-  expect(publishTags([...TARGETS].reverse())).toEqual({ tag: "lab", latest: true })
-  expect(publishTags(TARGETS.filter(t => t.os === "darwin"))).toEqual({ tag: "partial", latest: false })
-  expect(publishTags(TARGETS.slice(1))).toEqual({ tag: "partial", latest: false })
+  expect(publishTags(TARGETS, false)).toEqual({ tag: "lab", latest: true })
+  expect(publishTags([...TARGETS].reverse(), false)).toEqual({ tag: "lab", latest: true })
+  expect(publishTags(TARGETS, true)).toEqual({ tag: "next", latest: true })
+  expect(
+    publishTags(
+      TARGETS.filter(t => t.os === "darwin"),
+      false,
+    ),
+  ).toEqual({ tag: "partial", latest: false })
+  expect(publishTags(TARGETS.slice(1), true)).toEqual({ tag: "partial", latest: false })
 })
 
 test("開発者プロジェクトに配るパッケージは、入口ごとに型と実物を出し、依存は入っている版に固定し、react などは peer にする", () => {

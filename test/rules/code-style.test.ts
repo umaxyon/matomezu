@@ -3,6 +3,8 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { basename, join } from "node:path"
 import { parseSync } from "oxc-parser"
+import { CORE_MESSAGES, type LanguagePackDef, type MessageMap } from "../../web/src/core/i18n/messages"
+import { BUILTIN } from "../../web/src/plugins"
 import { crateOf, filesEnding, filesUnder, ROOT, relative, SRC, sources } from "./sources"
 
 // コメントの言葉を見張るファイル（ソース・テスト・e2e・スクリプト・AI の側に置く物・CSS・Go。このファイルは除く）
@@ -165,4 +167,51 @@ test("… で切る CSS は OneLineText と、並びの容器ごと切る所だ�
     .filter(f => /text-overflow:\s*ellipsis/.test(f.text))
     .map(f => f.rel)
   expect(cut.filter(rel => containers[rel] === undefined)).toEqual([])
+})
+
+// 画面に出す日時と数は利用者の言語の書き方で書くので、言語を省いて書かない（省くとブラウザの言語で出る。画面に出さない鍵は言語を決め打ちしてよい）
+test("日時と数を、言語を渡さずに書かない（toLocale…String・Intl の書き方）", () => {
+  const bare =
+    /\.toLocale(?:Date|Time)?String\(\s*(?:\)|undefined\b|\[\s*\])|\bIntl\.(?:DateTimeFormat|NumberFormat)\(\s*(?:\)|undefined\b|\[\s*\])/
+  const found = [...filesEnding(SRC, ".ts"), ...filesEnding(SRC, ".tsx")]
+    .map(f => ({ rel: relative(SRC, f), text: readFileSync(f, "utf8") }))
+    .filter(f => bare.test(f.text))
+    .map(f => f.rel)
+  expect(found).toEqual([])
+})
+
+// 土台とビルトインプラグインの文言（鍵 → 言語ごとの訳）
+const builtinMessages: MessageMap = Object.assign(
+  {},
+  CORE_MESSAGES.messages,
+  ...BUILTIN.map(p => p.messages?.messages ?? {}),
+)
+// 文言の英語の文（en が無ければ鍵。translate と同じ）
+const englishOf = (key: string) => builtinMessages[key]?.en ?? key
+const marksOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort()
+// ビルトインプラグインが足す言語パック
+const builtinPacks = (BUILTIN as readonly { languages?: readonly LanguagePackDef[] }[]).flatMap(p => p.languages ?? [])
+
+test("ビルトインプラグインは、どの文言にも日本語の訳を持つ", () => {
+  expect(Object.keys(builtinMessages).filter(k => !builtinMessages[k]?.ja)).toEqual([])
+})
+
+// 訳の無い文言は英語で出るが、日本語と同じく、文言を足した課題でビルトインの言語パックにも訳を足す
+test("ビルトインプラグインが足す言語パックは、土台とビルトインプラグインの文言をすべて訳す", () => {
+  const missing = builtinPacks.flatMap(pack =>
+    Object.keys(builtinMessages)
+      .filter(k => !(k in pack.messages))
+      .map(k => `${pack.id}: ${k}`),
+  )
+  expect(missing).toEqual([])
+})
+
+test("言語パックの訳は、英語の文と同じ {name} の印を持つ", () => {
+  expect(
+    builtinPacks.flatMap(pack =>
+      Object.entries(pack.messages)
+        .filter(([k, text]) => marksOf(String(text)).join() !== marksOf(englishOf(k)).join())
+        .map(([k]) => `${pack.id}: ${k}`),
+    ),
+  ).toEqual([])
 })
