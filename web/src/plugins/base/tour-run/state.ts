@@ -41,9 +41,19 @@ export interface TourReport {
   record: string
 }
 
+// ツアーのスポットが画面を出すために値を入れた宣言の、前の値: スクリーン screen の、宣言 state の値 value（無かったなら undefined）と、ツアーが最後に入れた値 put。
+// 終えて戻るときに、今の値が put のままなら value に戻す（tour-screen.tsx）
+export interface ViewRestore {
+  screen: string
+  state: string
+  value: unknown
+  put: unknown
+}
+
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
 // 終わりを知らせるアクション report（無ければ知らせない）、「ツアーを終えますか？」と聞いている最中か asking、
-// ブックの中の場所を見せる一時スクリーン tourScreen（最初にブックの中の場所を見せるときに開く。それまでは NO_TOUR_SCREEN）
+// ブックの中の場所を見せる一時スクリーン tourScreen（最初にブックの中の場所を見せるときに開く。それまでは NO_TOUR_SCREEN）、
+// スポットが画面を出すために値を入れた宣言の前の値 restores（無ければ入れていない）
 export interface TourRun {
   key: string
   spots: readonly TourSpot[]
@@ -53,6 +63,7 @@ export interface TourRun {
   report?: TourReport
   asking: boolean
   tourScreen: string
+  restores?: readonly ViewRestore[]
 }
 
 export const NO_TOUR = null

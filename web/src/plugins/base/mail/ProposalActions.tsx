@@ -4,9 +4,10 @@
 
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { dateTimeText } from "../utils/shown-time"
 import own from "./Mail.module.css"
 import { PROPOSAL_APPLY, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
 import { outdated, type ProposalProps, proposalOf } from "./proposal-props"
@@ -19,6 +20,7 @@ export function ProposalActions(at: MailActionsProps) {
 }
 
 function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const actions = useActions()
   const read = useReadState()
@@ -34,13 +36,13 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
   if (props.appliedAt)
     return (
       <p className={own.meta}>
-        {t("Applied")} · <time>{new Date(props.appliedAt).toLocaleString()}</time>
+        {t("Applied")} · <time>{dateTimeText(props.appliedAt, lang)}</time>
       </p>
     )
   if (props.failedAt)
     return (
       <p className={own.meta}>
-        {t("Could not apply")} · <time>{new Date(props.failedAt).toLocaleString()}</time>
+        {t("Could not apply")} · <time>{dateTimeText(props.failedAt, lang)}</time>
       </p>
     )
   // 送ったあとにプラグインの定義の版が変わった提案は使えない（郵便は書き換えず、消すまで残る）

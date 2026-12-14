@@ -1,6 +1,7 @@
 // 郵便箱の画面の右の、選んだ郵便の読み物: 送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）・添えた画像と［保存］・行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
 // 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない。送信箱のレターは OutboxLetterView。
+
 import { useShallow } from "zustand/react/shallow"
 import { screenOfStage } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
@@ -8,13 +9,14 @@ import { useMessages } from "../../../ui/i18n"
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
 import { OneLineText } from "../text/OneLineText"
+import { dateTimeText } from "../utils/shown-time"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
@@ -46,6 +48,7 @@ const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 // 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
 // 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）
 export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | null }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const shown = shownOf(catalog, mail, t)
@@ -65,7 +68,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
         {mail.senderKind === "matomezu" && <MatomezuMark size={READER_BIRD} />}
         <OneLineText className={styles.senderName} text={person?.label ?? mail.from} />
-        <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
+        <time className={styles.sentAt}>{dateTimeText(mail.sentAt, lang)}</time>
         {person && (
           <span className={own.reply}>
             <ActionButton

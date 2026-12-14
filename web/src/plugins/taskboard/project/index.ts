@@ -5,6 +5,7 @@ export {
   CARD_SIZES,
   type CardShows,
   type CardSize,
+  clipName,
   DONE_LANE_CARD_SIZE,
   firstWorkingLane,
   INHERIT_CARD_SIZE,

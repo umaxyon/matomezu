@@ -17,6 +17,8 @@ const SMALL_HEADINGS = {
   "--markdown-h3-size": "1.05em",
 } as CSSProperties
 
+const INHERITED_SIZE = { "--markdown-font-size": "1em" } as CSSProperties
+
 // 描いた字を、開いているページのフィールド field の字のアンカーにする（鳥ツールで字を選び、スタンドはその字のそばに立つ）。
 // source はフィールドの字で、描く原文 text は source を直した物。toSource は text の位置 → source の位置、toText はその逆
 export interface CompactAnchor {
@@ -26,23 +28,27 @@ export interface CompactAnchor {
   toText(at: number): number
 }
 
-// text: 原文。of: 読む物（郵便・ページなど）の id（替わったらその場で読み直す）。anchor を渡せば字のアンカーにする
+// text: 原文。of: 読む物（郵便・ページなど）の id（替わったらその場で読み直す）。anchor を渡せば字のアンカーにする。
+// inheritSize なら、本文の字の大きさを決めず、まわりの字の大きさで描く
 export function CompactMarkdown({
   text,
   of,
   onSkin,
   className,
   anchor,
+  inheritSize,
 }: {
   text: string
   of: string
   onSkin?: boolean | "colors"
   className?: string
   anchor?: CompactAnchor
+  inheritSize?: boolean
 }) {
   const document = useMarkdownDocument(text, of)
   const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
-  const style = onSkin ? { ...markdownDocumentOnSkin(onSkin === "colors"), ...SMALL_HEADINGS } : SMALL_HEADINGS
+  const headings = inheritSize ? { ...SMALL_HEADINGS, ...INHERITED_SIZE } : SMALL_HEADINGS
+  const style = onSkin ? { ...markdownDocumentOnSkin(onSkin === "colors"), ...headings } : headings
   if (anchor) return <Anchored className={className} style={style} document={document} anchor={anchor} />
   return (
     <div className={className} style={style}>
