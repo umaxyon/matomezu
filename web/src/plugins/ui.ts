@@ -13,6 +13,7 @@ import { RATING_UI } from "./items/rating/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
+import { LANGUAGE_DE_UI } from "./language-de/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -62,6 +63,7 @@ export const BUILTIN_UI = [
   EMOJI_UI,
   TOUR_UI,
   FAVORITES_UI,
+  LANGUAGE_DE_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）

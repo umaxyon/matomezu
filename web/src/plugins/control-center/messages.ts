@@ -9,34 +9,64 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Control center content area": { en: "Control center content area", ja: "コントロールセンターのコンテンツエリア" },
   "Participant list": { en: "Participant list", ja: "参加者リスト" },
   "Usage tours button": { en: "Usage tours button", ja: "使い方のツアーのボタン" },
+  "Global settings and usage tours buttons": {
+    en: "Global settings and usage tours buttons",
+    ja: "全体設定と使い方のツアーのボタン",
+  },
+  "Projects button": { en: "Projects button", ja: "プロジェクトのボタン" },
+  "Mailbox button": { en: "Mailbox button", ja: "郵便箱のボタン" },
+  "Library button": { en: "Library button", ja: "書庫のボタン" },
+  "Wide search button": { en: "Wide search button", ja: "横断検索のボタン" },
+  "Workroom frame": { en: "Workroom frame", ja: "ワークルームの枠" },
+  "Workroom frame buttons": { en: "Workroom frame buttons", ja: "ワークルームの枠のボタン" },
   "Screen overview": { en: "Screen overview", ja: "画面のあらまし" },
   "Tour: control center": {
-    en: "This is the control center, where you start in matomezu. It shows your projects, the library and the mailbox.",
-    ja: "ここはコントロールセンター。matomezu の入口で、プロジェクト・書庫・郵便箱を出します。",
+    en: "This is the **control center**.\nFrom this screen you reach all kinds of information and features.\nThree of them are at the center:\n\n* Projects\n* Mail\n* Library\n\nLet's look at them in turn.",
+    ja: "ここは **コントロールセンター** です。\nこの画面から様々な情報や機能にアクセスできます。\n以下の3つの機能が中心です。\n\n* プロジェクト\n* 郵便\n* 書庫\n\n順番に見ていきましょう。",
   },
-  "Tour: screen buttons": {
-    en: "These buttons choose what the right side shows: the mailbox, the library or the projects.",
-    ja: "このボタンで、右に出す物を郵便箱・書庫・プロジェクトから選びます。",
+  "Tour: projects": {
+    en: "In **Projects**, the work you ask the AIs to do is kept as tickets, and the task board shows how it goes.",
+    ja: "**プロジェクト** では、AI に頼む作業をチケットにして、タスクボードで進み具合を見ます。",
   },
-  "Tour: content area": {
-    en: "What you chose is shown here. In the projects you handle tickets; in the library, books.",
-    ja: "選んだ物がここに出ます。プロジェクトではチケットを、書庫ではブックを扱います。",
+  "Tour: mailbox": {
+    en: "The **mailbox** gets the mail the AIs send you, such as news and questions. Read and answer them here.",
+    ja: "**郵便箱** には、AI からの郵便（知らせや問い）が届きます。ここで読み、答えます。",
+  },
+  "Tour: library": {
+    en: "The **library** holds the books (diagrams and documents). You and the AIs look at the same books and change them.",
+    ja: "**書庫** には、ブック（図や文書）が入っています。AI とあなたは、同じブックを見て直し合います。",
+  },
+  "Tour: wide search": {
+    en: "**Wide search** finds words across books, tickets and more.",
+    ja: "**横断検索** で、ブックやチケットなどをまとめて言葉で探せます。",
   },
   "Tour: participants": {
-    en: "The AIs that joined matomezu. Each works in a workroom of its own, told apart by its bird.",
-    ja: "参加している AI の一覧です。AI はそれぞれのワークルームで働き、鳥の絵で見分けます。",
+    en: "This is the list of the AIs that joined. Choose one to see it in the frame below.",
+    ja: "ここは参加している AI の一覧です。ここを選択すると、下の枠にその AI の情報が出ます。",
   },
-  "Tour: right press": {
-    en: "Hold the right mouse button (or press Space) anywhere to open the right press menu: from there you can go to the mailbox, the library or the projects.",
-    ja: "どこでも右ボタンの長押し（か Space）で右プレスメニューが出ます。そこから郵便箱・書庫・プロジェクトへ移れます。",
+  "Tour: workroom frame": {
+    en: "The AI's information shows here.",
+    ja: "ここに AI の情報が出ます。",
+  },
+  "Tour: workroom buttons": {
+    en: "From here you make the AI leave, or have its context cleared.",
+    ja: "ここから AI を退室させたり、コンテキストクリアしたりします。",
   },
   "Tour: book screen": {
-    en: "Opening a book from the library shows it in a book screen, where you read and change its pages.",
-    ja: "書庫でブックを開くと、ブックスクリーンに出ます。そこでページを読んだり直したりします。",
+    en: "This is a **book screen**. Here you read and change the pages of a book opened from the library.",
+    ja: "ここは **ブックスクリーン** です。書庫で開いたブックのページを、見たり直したりします。",
   },
-  "Tour: usage tours button": {
-    en: "You can watch the usage tours again any time from this button.",
-    ja: "使い方のツアーは、このボタンからいつでも見直せます。",
+  "Tour: right press": {
+    en: "In a book screen, hold the right mouse button (or press Space) to open the **right press menu** where the pointer is. Choose a tool or zoom the page there.",
+    ja: "ブックスクリーンで右ボタンを長押しする（か Space を押す）と、ポインタの所に **右プレスメニュー** が出ます。道具を選んだり、ページを拡大縮小したりします。",
+  },
+  "Tour: settings and usage tours": {
+    en: "The **gear** opens the global settings. From **?** you can take the usage tours again any time.",
+    ja: "**歯車** で全体設定を開きます。**?** からは、使い方のツアーをいつでも見直せます。",
+  },
+  "Tour: end": {
+    en: "That is the screen overview.\n\nThe other usage tours start from **?** too.",
+    ja: "画面のあらましは以上です。\n\nほかの使い方のツアーも **?** から始められます。",
   },
   "An update is available": { en: "An update is available", ja: "更新があります" },
   You: { en: "You", ja: "あなた" },

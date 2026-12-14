@@ -4,7 +4,17 @@
 // 空室なら、名前と（空室）と、管理者の部屋なら王冠と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../../base"
-import { CrownIcon, Elapsed, EmojiText, IconButton, OneLineText, Panel, Tip, TrashIcon } from "../../base/ui"
+import {
+  CrownIcon,
+  Elapsed,
+  EmojiText,
+  IconButton,
+  OneLineText,
+  Panel,
+  Tip,
+  TrashIcon,
+  useLandmarkRef,
+} from "../../base/ui"
 import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
 import { ClearIcon, LeaveIcon } from "../icons"
 import { kit } from "../kit"
@@ -12,12 +22,22 @@ import { Bird } from "../participants/Bird"
 import { lastAccessOf } from "../participants/rows"
 import { PICKED_DETAIL, WORKROOM_COLUMNS } from "../slots"
 import text from "../text.module.css"
+import { WORKROOM_BUTTONS_LANDMARK } from "../usage-tour"
 import styles from "./WorkroomView.module.css"
 
-export function WorkroomView({ row, detail }: { row: WorkroomRow | undefined; detail: Picked | undefined }) {
+// frameRef は枠に付ける ref（ランドマークと準備。WorkroomFooter）
+export function WorkroomView({
+  row,
+  detail,
+  frameRef,
+}: {
+  row: WorkroomRow | undefined
+  detail: Picked | undefined
+  frameRef?: (el: HTMLElement | null) => void
+}) {
   const t = useMessages(kit)
   return (
-    <Panel className={styles.room} data-workroom-panel>
+    <Panel className={styles.room} data-workroom-panel ref={frameRef}>
       {detail ? (
         <KindSlot name={PICKED_DETAIL} kind={detail.kind} props={{ id: detail.id }} />
       ) : row && row.state === "unknown" ? (
@@ -109,6 +129,7 @@ function CrownButton({ row }: { row: WorkroomRow }) {
 
 function Occupied({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
+  const buttonsLandmark = useLandmarkRef<HTMLSpanElement>(WORKROOM_BUTTONS_LANDMARK.id)
   const participant = row.participant
   const access = lastAccessOf(row)
   return (
@@ -144,7 +165,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <dd>{participant !== NO_OCCUPANT ? participant.env : ""}</dd>
           <AiUiFact aiUi={row.aiUi} />
         </dl>
-        <span className={styles.leave}>
+        <span className={styles.leave} ref={buttonsLandmark}>
           {participant !== NO_OCCUPANT ? (
             <>
               <RefreshAskButton workroom={row.room.id} participant={participant.id} />

@@ -5,9 +5,11 @@
 // 新しい版で立ったあとも、上げる途中でできなかった事があれば、その事とログを出す。
 // 上げられなかったときと、画面から上げられないとき（入れた道具を見分けられない）は、
 // 端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
+
 import { useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
+import { useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -35,6 +37,7 @@ import styles from "./UpdateCategory.module.css"
 type Checking = "idle" | "checking" | "failed"
 
 export function UpdateCategory() {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const status = useUpdateStatus()
   const check = useCheckUpdate()
@@ -70,7 +73,7 @@ export function UpdateCategory() {
       </SettingLine>
       <SettingLine label={t("Checked")}>
         <span className={styles.value}>
-          {status.checkedAt !== NOT_CHECKED ? shownTime(status.checkedAt, new Date()) : "—"}
+          {status.checkedAt !== NOT_CHECKED ? shownTime(status.checkedAt, new Date(), lang) : "—"}
         </span>
         <ActionButton disabled={dev || checking === "checking"} onClick={onCheck}>
           {checking === "checking" ? t("Checking…") : t("Check for updates")}

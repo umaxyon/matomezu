@@ -1,11 +1,13 @@
-// 使い方のツアーの値の表: 組み込みのプラグインが足した値ごとに、始める画面が機能台帳に在り、スポットの文の鍵が英語と日本語の訳を持ち（どちらもスポットの文の長さに収まる）、指すランドマークが機能台帳に在る。
-// 使い方のツアーの一覧: 今の画面で始められないツアーは、始められる画面を言い、［始める］を押せない
+// 使い方のツアーの値の表: 組み込みのプラグインが足した値ごとに、スポットの文の鍵が英語と日本語の訳を持ち（どちらもスポットの文の長さに収まる）、指すランドマークと見せる画面が機能台帳に在る。
+// 使い方のツアーのダイアログ: どこからでも始められ、案内する画面はスポットが窓に出す
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { enumValuesOf } from "../../../web/src/core/enum"
+import { currentScreen } from "../../../web/src/core/window"
 import { LANDMARK } from "../../../web/src/plugins/base/landmark/landmark"
 import { TourSpotsSchema } from "../../../web/src/plugins/base/tour-run/spot"
 import { USAGE_TOUR, USAGE_TOURS_DIALOG, type UsageTourData } from "../../../web/src/plugins/base/usage-tour/usage-tour"
+import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { renderScreen } from "../../screen"
 import { CORE_CATALOG } from "../../support"
 
@@ -19,13 +21,13 @@ test("組み込みのプラグインは使い方のツアーを足している",
 })
 
 for (const tour of tours) {
-  test(`${tour.id}: 始める画面・スポットの文の訳・指すランドマークが在る`, () => {
+  test(`${tour.id}: スポットの文の訳・指すランドマーク・見せる画面が在る`, () => {
     const data = USAGE_TOUR.value.parse(tour.data) as UsageTourData
-    expect(CORE_CATALOG.screens.has(data.screen)).toBe(true)
     for (const spot of data.spots) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })
       if (spot.landmark !== undefined) expect(landmarks.has(spot.landmark)).toBe(true)
+      if (spot.view !== undefined) expect(CORE_CATALOG.screens.has(spot.view)).toBe(true)
     }
     for (const lang of ["en", "ja"] as const) {
       const spots = data.spots.map(spot => ({ ...spot, text: CORE_CATALOG.messages.get(spot.text)?.[lang] ?? "" }))
@@ -34,12 +36,24 @@ for (const tour of tours) {
   })
 }
 
-test("ブックスクリーンで開いた一覧では、画面のあらましは始められる画面を言い、［始める］を押せない", () => {
+test("ブックスクリーンで画面のあらましを始めると、最初のスポットでコントロールセンターに替わり、最後まで見て終えるとブックスクリーンに戻る", () => {
   const store = renderScreen()
+  const current = () => currentScreen(store.state.getState().window).def
+  const bookScreen = current()
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
   const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
     .getAllByRole("listitem")
     .find(li => li.textContent?.includes("画面のあらまし"))!
-  expect(row.textContent).toContain("コントロールセンターで始められます")
-  expect((within(row).getByRole("button", { name: "始める" }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(within(row).getByRole("button", { name: "始める" }))
+  expect(current()).toBe(CONTROL_CENTER_SCREEN.id)
+  const tour = screen.getByRole("dialog", { name: "ツアー" })
+  for (;;) {
+    const end = within(tour).queryByRole("button", { name: "終わる" })
+    if (end) {
+      fireEvent.click(end)
+      break
+    }
+    fireEvent.click(within(tour).getByRole("button", { name: "次へ" }))
+  }
+  expect(current()).toBe(bookScreen)
 })

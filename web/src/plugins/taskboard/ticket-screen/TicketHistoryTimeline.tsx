@@ -5,6 +5,7 @@
 // ワークルームの枠では、チケットをまたいで並べるので、行ごとに時刻のあとへチケットの番号（labelOf が描く）を添える
 import { type ReactNode, useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
+import { timeText } from "../../base"
 import { EmojiText, OneLineText } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
@@ -14,7 +15,7 @@ import styles from "./TicketHistoryTimeline.module.css"
 import { QuestionBadge, TopicBadge, useTopicName } from "./TopicBadge"
 import { useClipped } from "./useClipped"
 import { useTicketRefs } from "./useTicketRefs"
-import { dayHeading, groupByDay, type HistoryRow, rowText, timeOf } from "./view"
+import { dayHeading, groupByDay, type HistoryRow, rowText } from "./view"
 import { WriterBird } from "./WriterBird"
 
 export function TicketHistoryTimeline({
@@ -86,11 +87,12 @@ function SheetRow({
   by: By | undefined
   label?: ReactNode
 }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
   return (
     <li className={styles.item}>
-      <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
+      <span className={styles.time}>{timeText(sheet.openedAt, lang)}</span>
       {label}
       <QuestionBadge />
       <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
@@ -114,11 +116,12 @@ function Row({
   refs: ReturnType<typeof useTicketRefs>
   label?: ReactNode
 }) {
+  const { lang } = useSettings()
   const [expanded, setExpanded] = useState(false)
   const { text, linked } = useRowText(row, workroomNames, laneNames)
   return (
     <li className={styles.item} data-expanded={expanded || undefined}>
-      <span className={styles.time}>{timeOf(row.at)}</span>
+      <span className={styles.time}>{timeText(row.at, lang)}</span>
       {label}
       <TopicBadge topic={row.topic} />
       <RowText
