@@ -38,18 +38,19 @@ function useKlondikeLeft(): readonly KlondikeGame[] {
   return games.filter(g => g.status !== "ended")
 }
 
-// Decide the card size and the places from the table width (a card is 5:7)
+// Decide the card size and the places from the table width (a card is 5:7). The gap up and down stays small on a wide table, so the cards sit at the top
 type Layout = { cw: number; ch: number; gap: number; x: (i: number) => number; top: number; rows: number }
 function layoutOf(width: number): Layout {
   const cw = Math.max(44, Math.min(100, Math.floor((width - 8 * 14) / 7)))
   const gap = Math.max(8, Math.floor((width - 7 * cw) / 8))
+  const top = Math.min(gap, Math.max(8, Math.round(cw * 0.16)))
   return {
     cw,
     ch: Math.round(cw * 1.4),
     gap,
     x: i => gap + i * (cw + gap),
-    top: gap,
-    rows: gap * 2 + Math.round(cw * 1.4),
+    top,
+    rows: top * 2 + Math.round(cw * 1.4),
   }
 }
 const downStep = (l: Layout) => Math.round(l.cw * 0.12)
@@ -214,7 +215,7 @@ function TableView({ game, l }: { game: KlondikeGame; l: Layout }) {
   const height =
     l.rows +
     Math.max(...table.tableau.map(c => c.down.length * downStep(l) + Math.max(0, c.up.length - 1) * upStep(l) + l.ch)) +
-    l.gap
+    l.top
 
   return (
     <div ref={ref} className={styles.table} style={{ height }}>
