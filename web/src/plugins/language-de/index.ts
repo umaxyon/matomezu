@@ -72,6 +72,9 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   [kit.message("Shows the screen in German")]: "Zeigt den Bildschirm auf Deutsch",
   "@matomezu/language-ko:Korean": "Koreanisch",
   "@matomezu/language-ko:Shows the screen in Korean": "Zeigt den Bildschirm auf Koreanisch",
+  "@matomezu/language-zh-cn:Chinese (Simplified)": "Chinesisch (vereinfacht)",
+  "@matomezu/language-zh-cn:Shows the screen in Simplified Chinese":
+    "Zeigt den Bildschirm auf vereinfachtem Chinesisch",
 }
 
 // ドイツ語の言語パック

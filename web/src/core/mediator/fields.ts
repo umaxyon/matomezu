@@ -272,7 +272,7 @@ const DEF_FIELDS = {
   enumValues: { id: p, enum: p, title: p, aiDescription: p, data: p },
   tokens: { id: p, themeValues: p },
   messages: { id: p, messages: p },
-  languages: { id: p, lang: p, name: p, messages: p },
+  languages: { id: p, lang: p, name: p, messages: p, screenFonts: p, alsoFor: p },
 } as const satisfies { readonly [K in keyof Kinds]: { readonly [F in Kinds[K]]: Mediation } }
 
 // またぐ決まりのフィールド（種類と名前）
