@@ -101,6 +101,17 @@ export function settingsWithPluginsOff(
   return out === settings ? undefined : out
 }
 
+// UI マッピングの差分を消した設定: role が ui-mapping-changes の項目を除く（既定の UI マッピングに戻る）。項目が無いか空なら undefined。
+// 利用者がこのマシンのコマンド（matomezu reset-ui-mapping）で頼み、常駐が書く
+export function settingsWithMappingChangesCleared(catalog: CoreCatalog, settings: Settings): Settings | undefined {
+  const mapping = catalog.roles.get("ui-mapping-changes")
+  if (!mapping || !(mapping.id in settings)) return undefined
+  const value = settings[mapping.id]
+  if (value !== null && typeof value === "object" && Object.keys(value).length === 0) return undefined
+  const { [mapping.id]: _, ...rest } = settings
+  return rest
+}
+
 // ほかのホストとつなぐか: role が connect-hosts の項目の値が true（項目が無ければつながない）
 export function connectHostsOn(catalog: CoreCatalog, settings: Settings): boolean {
   return byRole(catalog, settings, "connect-hosts") === true
