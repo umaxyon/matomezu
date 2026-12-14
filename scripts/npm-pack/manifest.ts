@@ -30,11 +30,13 @@ export const labPluginSdkVersion = (apiVersion: string, now: Date) => {
   return `${major}.${minor}.${labStamp(now)}`
 }
 
-/** publish するときの dist-tag。全部の OS と CPU を出すときだけ lab で出して latest をその版にする。
+/** publish するときの dist-tag。全部の OS と CPU を出すときだけ、別の dist-tag（試しの回は lab、版を決めて出す回は next）で全部を出してから latest をその版にする
+ * （latest は全部のパッケージで揃って動く。install.ps1 と matomezu update は latest を見る）。
  * 一部だけ（--target で絞った）のときは partial で出して latest を動かさない（動かすと、出していない OS では latest が入らなくなる） */
-export const publishTags = (targets: Target[]) => {
+export const publishTags = (targets: Target[], release: boolean) => {
   const all = TARGETS.every(t => targets.some(x => x.os === t.os && x.cpu === t.cpu))
-  return all ? { tag: "lab", latest: true } : { tag: "partial", latest: false }
+  if (!all) return { tag: "partial", latest: false }
+  return { tag: release ? "next" : "lab", latest: true }
 }
 
 /** 本体のパッケージに入れる、AI のプラグインのフォルダ。Windows の実行ファイルのパッケージにも入れる（install.ps1 は npm を使わず、そのパッケージだけを取る。Go の側の aiClients の packageFolder と同じ） */

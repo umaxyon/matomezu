@@ -1,6 +1,7 @@
 // 利用者に配る npm のパッケージを作り、あれば内部の npm レジストリ（Verdaccio）に出す。
-// bun scripts/npm-pack.ts --out <作る先のフォルダ> [--version <版>] [--publish <publish 用の .npmrc>] [--target linux-x64]...
-// 版は、無ければ時刻から決める（内部のレジストリで試す版）。--publish を付けると、publish してから latest をその版にする。
+// bun scripts/npm-pack.ts --out <作る先のフォルダ> [--version <版>] [--publish <publish 用の .npmrc>] [--built] [--target linux-x64]...
+// 版は、無ければ時刻から決める（内部のレジストリで試す版）。--publish を付けると、全部を dist-tag lab（版を決めた回は next）で publish してから latest をその版にする。
+// 同じ版がもうあるパッケージは出さずに進むので、途中で落ちた回は同じ版で流し直せる。
 // ただし --target で一部の OS だけを出すときは、dist-tag partial で出して latest を動かさない（入れるときは版を書く: npm install -g matomezu@<版>）。
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
@@ -40,6 +41,10 @@ if (!out) {
   console.error("--out <folder> is needed")
   process.exit(2)
 }
+if (process.argv.includes("--built") && !arg("--version")) {
+  console.error("--built needs --version (the version the packages in --out were made with)")
+  process.exit(2)
+}
 const now = new Date()
 const version = arg("--version") ?? labVersion(now)
 // 開発者プロジェクトに配るパッケージの版: 版を決めて出す回は API の版、試しの回は時刻入り
@@ -54,58 +59,68 @@ const run = async (cmd: string[], env: Record<string, string> = {}) => {
 }
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 
-rmSync(out, { recursive: true, force: true })
-await run(["bun", "run", "build"])
-for (const t of targets) {
-  const dir = join(out, `cli-${t.os}-${t.cpu}`)
-  mkdirSync(join(dir, "bin"), { recursive: true })
-  const built = await goBuild({
-    out: join(dir, "bin", exeName(t)),
-    trimpath: true,
-    tags: ["embed"],
-    ldflags: `-s -w -X main.version=${version}`,
-    goos: t.goos,
-    goarch: t.goarch,
-  })
-  if (built !== 0) process.exit(built)
-  writeJson(join(dir, "package.json"), platformPackageJson(t, version))
-}
 const main = join(out, "matomezu")
-mkdirSync(join(main, "bin"), { recursive: true })
-writeFileSync(join(main, "bin", "matomezu.js"), binEntry)
-chmodSync(join(main, "bin", "matomezu.js"), 0o755)
-// プラグイン。中の Go のパッケージ（.go のあるフォルダ）は本体の実行ファイルに組み込むので入れない
-cpSync("clients/claude-code", join(main, "plugin"), { recursive: true, filter: notGoPackage })
-// 会話が読み込んだプラグインの古さを見る印（本体の印は版）
-stampPlugin(join(main, "plugin"), version)
-cpSync("clients/codex", join(main, "codex-plugin"), { recursive: true, filter: notGoPackage })
-for (const pluginJson of [
-  join(main, "plugin", ".claude-plugin", "plugin.json"),
-  join(main, "codex-plugin", ".codex-plugin", "plugin.json"),
-])
-  writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
-writeJson(join(main, "package.json"), mainPackageJson(version, targets))
-for (const t of targets.filter(t => t.os === "win32"))
-  for (const d of PLUGIN_DIRS) cpSync(join(main, d), join(out, `cli-${t.os}-${t.cpu}`, d), { recursive: true })
 const opencode = join(out, "opencode")
-mkdirSync(opencode, { recursive: true })
-for (const f of OPENCODE_FILES) cpSync(join("clients/opencode", f), join(opencode, f))
-writeJson(join(opencode, "package.json"), opencodePackageJson(version))
 const sdk = join(out, "plugin-sdk")
-await buildPluginSdk(sdk, sdkVersion)
-console.log(`built ${version} in ${out} (${PLUGIN_SDK_NAME} ${sdkVersion})`)
+// --built: out に同じ版で作ってある物を作り直さずに出す（GitHub Actions で、作って確かめた物をそのまま出す）
+if (!process.argv.includes("--built")) {
+  rmSync(out, { recursive: true, force: true })
+  await run(["bun", "run", "build"])
+  for (const t of targets) {
+    const dir = join(out, `cli-${t.os}-${t.cpu}`)
+    mkdirSync(join(dir, "bin"), { recursive: true })
+    const built = await goBuild({
+      out: join(dir, "bin", exeName(t)),
+      trimpath: true,
+      tags: ["embed"],
+      ldflags: `-s -w -X main.version=${version}`,
+      goos: t.goos,
+      goarch: t.goarch,
+    })
+    if (built !== 0) process.exit(built)
+    writeJson(join(dir, "package.json"), platformPackageJson(t, version))
+  }
+  mkdirSync(join(main, "bin"), { recursive: true })
+  writeFileSync(join(main, "bin", "matomezu.js"), binEntry)
+  chmodSync(join(main, "bin", "matomezu.js"), 0o755)
+  // プラグイン。中の Go のパッケージ（.go のあるフォルダ）は本体の実行ファイルに組み込むので入れない
+  cpSync("clients/claude-code", join(main, "plugin"), { recursive: true, filter: notGoPackage })
+  // 会話が読み込んだプラグインの古さを見る印（本体の印は版）
+  stampPlugin(join(main, "plugin"), version)
+  cpSync("clients/codex", join(main, "codex-plugin"), { recursive: true, filter: notGoPackage })
+  for (const pluginJson of [
+    join(main, "plugin", ".claude-plugin", "plugin.json"),
+    join(main, "codex-plugin", ".codex-plugin", "plugin.json"),
+  ])
+    writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
+  writeJson(join(main, "package.json"), mainPackageJson(version, targets))
+  for (const t of targets.filter(t => t.os === "win32"))
+    for (const d of PLUGIN_DIRS) cpSync(join(main, d), join(out, `cli-${t.os}-${t.cpu}`, d), { recursive: true })
+  mkdirSync(opencode, { recursive: true })
+  for (const f of OPENCODE_FILES) cpSync(join("clients/opencode", f), join(opencode, f))
+  writeJson(join(opencode, "package.json"), opencodePackageJson(version))
+  await buildPluginSdk(sdk, sdkVersion)
+  console.log(`built ${version} in ${out} (${PLUGIN_SDK_NAME} ${sdkVersion})`)
+}
+
+/** レジストリ registry に userconfig で npm を流した結果 */
+const npmAt = (registry: string, userconfig: string) => (cmd: string[], cwd?: string) => {
+  const r = Bun.spawnSync(["npm", ...cmd, "--userconfig", userconfig, "--registry", registry], { cwd })
+  return { ok: r.exitCode === 0, out: r.stdout.toString().trim(), err: r.stderr.toString() }
+}
+
+/** レジストリにもう spec（名前@版）があるか（ほかの失敗では止まる） */
+function isPublished(npm: ReturnType<typeof npmAt>, spec: string): boolean {
+  const view = npm(["view", spec, "version"])
+  if (!view.ok && view.err.includes("E404")) return false
+  if (!view.ok) throw new Error(`npm view ${spec} failed:\n${view.err}`)
+  return view.out !== ""
+}
 
 /** レジストリにある、この版のプラグインSDK を取って開いたフォルダ（無ければ undefined。ほかの失敗では止まる） */
-function publishedSdk(registry: string, userconfig: string): string | undefined {
-  const npm = (cmd: string[], cwd?: string) => {
-    const r = Bun.spawnSync(["npm", ...cmd, "--userconfig", userconfig, "--registry", registry], { cwd })
-    return { ok: r.exitCode === 0, out: r.stdout.toString().trim(), err: r.stderr.toString() }
-  }
+function publishedSdk(npm: ReturnType<typeof npmAt>): string | undefined {
   const spec = `${PLUGIN_SDK_NAME}@${sdkVersion}`
-  const view = npm(["view", spec, "version"])
-  if (!view.ok && view.err.includes("E404")) return undefined
-  if (!view.ok) throw new Error(`npm view ${spec} failed:\n${view.err}`)
-  if (view.out === "") return undefined
+  if (!isPublished(npm, spec)) return undefined
   const dir = mkdtempSync(join(tmpdir(), "plugin-sdk-published-"))
   const pack = npm(["pack", spec, "--pack-destination", dir])
   if (!pack.ok) throw new Error(`npm pack ${spec} failed:\n${pack.err}`)
@@ -117,12 +132,31 @@ function publishedSdk(registry: string, userconfig: string): string | undefined 
 if (npmrc) {
   const registry = readFileSync(npmrc, "utf8").match(/^registry=(.+)$/m)?.[1]
   if (!registry) throw new Error(`${npmrc} has no registry=`)
-  const { tag, latest } = publishTags(targets)
-  const publish = (dir: string) =>
-    run(["npm", "publish", dir, "--userconfig", npmrc, "--registry", registry, "--tag", tag, "--access", "public"])
+  const { tag, latest } = publishTags(targets, arg("--version") !== undefined)
+  const npm = npmAt(registry, npmrc)
+  // 同じ版がもうある物は出さずに進む（npm は同じ版を出し直せない。途中で落ちた回を、同じ版で流し直せる）
+  const publish = async (dir: string, name: string, v: string) => {
+    if (isPublished(npm, `${name}@${v}`)) {
+      console.log(`${name}@${v} is already published, so it is not published again`)
+      return
+    }
+    await run([
+      "npm",
+      "publish",
+      dir,
+      "--userconfig",
+      npmrc,
+      "--registry",
+      registry,
+      "--tag",
+      tag,
+      "--access",
+      "public",
+    ])
+  }
   // プラグインSDK を先に出す。同じ版がもうあれば、型が同じなら出さずに進み、違えば何も出さずに止める
-  const published = publishedSdk(registry, npmrc)
-  if (!published) await publish(sdk)
+  const published = publishedSdk(npm)
+  if (!published) await publish(sdk, PLUGIN_SDK_NAME, sdkVersion)
   else {
     const differ = sdkDifferences(published, sdk)
     if (differ.length > 0) {
@@ -135,9 +169,9 @@ if (npmrc) {
       `${PLUGIN_SDK_NAME} ${sdkVersion} is already published with the same types, so it is not published again`,
     )
   }
-  for (const t of targets) await publish(join(out, `cli-${t.os}-${t.cpu}`))
-  await publish(main)
-  await publish(opencode)
+  for (const t of targets) await publish(join(out, `cli-${t.os}-${t.cpu}`), platformPackageName(t), version)
+  await publish(main, "matomezu", version)
+  await publish(opencode, "matomezu-opencode", version)
   if (latest) {
     for (const [name, v] of [
       ["matomezu", version],
