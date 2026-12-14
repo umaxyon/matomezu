@@ -1,4 +1,4 @@
-// Texts common to the games (the hint flow, the undelivered letter, time, closing a board, cleared)
+// Texts common to the games (the hint flow, the undelivered letter, time, closing a board, cleared, playing again)
 import { defineMessages } from "matomezu"
 
 export const COMMON_MESSAGES = defineMessages({
@@ -13,5 +13,6 @@ export const COMMON_MESSAGES = defineMessages({
   "End this game": { en: "End this game", ja: "この盤を閉じる" },
   Time: { en: "Time", ja: "時間" },
   "Cleared!": { en: "Cleared!", ja: "クリア！" },
+  Again: { en: "Again", ja: "もう一度" },
   "take an undelivered letter": { en: "Take an undelivered letter", ja: "届かなかった 1 通を受ける" },
 })
