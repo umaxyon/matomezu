@@ -96,19 +96,20 @@ func (h *Hub) keepsOn(id string, origin plugin.Origin, prior *plugin.Origin) boo
 	return slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id })
 }
 
-// DisableFromScreen は、窓が組み込めなかった追加プラグイン id を無効に戻して組み直す
-// （アノテーションは残す。利用者や開発者は直してから有効にし直す）。もう足していない id は errNoPlugin
-func (h *Hub) DisableFromScreen(id string) error {
+// DisablePlugin は、追加プラグイン id を無効に戻して組み直し、変わったかを返す（もう無効なら何もせず false）。
+// アノテーションと UI マッピングの差分は残す（利用者や開発者は直してから有効にし直す）。足していない id は errNoPlugin
+// （起動エラーの画面の［無効にして開く］と matomezu disable-plugin）
+func (h *Hub) DisablePlugin(id string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id }) {
-		return fmt.Errorf("%w %q", errNoPlugin, id)
+		return false, fmt.Errorf("%w %q", errNoPlugin, id)
 	}
 	off, err := h.turnPluginsOff([]string{id})
 	if err != nil || !off {
-		return err
+		return false, err
 	}
-	return h.usePlugins(h.plugins, "")
+	return true, h.usePlugins(h.plugins, "")
 }
 
 // UninstallPlugin は、入れた追加プラグイン id を外す（立つときに読めずに外した物も外せる）。

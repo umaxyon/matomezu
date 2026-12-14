@@ -79,6 +79,7 @@ type Engine struct {
 	notes          func(string) string
 	without        func(string, string) string
 	pluginsOff     func(string, string, bool) string
+	mappingCleared func(string) string
 	talk           func() string
 	metaRow        func(string) string
 	join           func() string
@@ -317,6 +318,7 @@ func New() (*Engine, error) {
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuSettingsWithPluginsOff", &e.pluginsOff},
+		{"matomezuSettingsWithMappingChangesCleared", &e.mappingCleared},
 		{"matomezuAiAnnotations", &e.forAI},
 		{"matomezuAiRecordAnnotations", &e.forAIRecords},
 		{"matomezuAiBookAnnotations", &e.forAIBooks},
@@ -605,6 +607,19 @@ func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string, 
 	}
 	defer e.lock(&err)()
 	res := e.pluginsOff(string(settings), string(b), uninstalled)
+	if res == "null" {
+		return nil, nil
+	}
+	return json.RawMessage(res), nil
+}
+
+// SettingsWithMappingChangesCleared は、利用者の設定 settings から UI マッピングの差分を消した設定（もう無ければ nil。書くのは常駐）
+func (e *Engine) SettingsWithMappingChangesCleared(settings json.RawMessage) (out json.RawMessage, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage("{}")
+	}
+	defer e.lock(&err)()
+	res := e.mappingCleared(string(settings))
 	if res == "null" {
 		return nil, nil
 	}
