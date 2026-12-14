@@ -9,13 +9,18 @@ import { PROJECTS_BUTTON_LANDMARK } from "../../../web/src/plugins/control-cente
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
 
-// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる
+// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる。
+// 吹き出しの鳥がこまごとに描き直すと描画を待ちきれないので、動きを減らす設定にする（鳥は止まって描かれる）
 const rect = HTMLElement.prototype.getBoundingClientRect
+const media = globalThis.matchMedia
 beforeAll(() => {
   HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
+  globalThis.matchMedia = (query: string) =>
+    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
 })
 afterAll(() => {
   HTMLElement.prototype.getBoundingClientRect = rect
+  globalThis.matchMedia = media
 })
 afterEach(cleanup)
 

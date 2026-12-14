@@ -51,10 +51,13 @@ export function BirdWalk(props: WalkProps) {
   return <Walker {...props} sheet={sheet} />
 }
 
+// 飛んでくる元: 要素（その上の辺の真ん中から）か、画面の上の辺（左の端 left・高さ top・幅 width。もう動いた物の、前の上の辺）
+type BirdOrigin = Element | { left: number; top: number; width: number }
+
 type WalkProps = Motion & {
   bird: Bird
   palette?: string
-  origin?: Element | null
+  origin?: BirdOrigin | null
   paused?: boolean
   leaving?: boolean
   onGone?: () => void
@@ -231,11 +234,11 @@ function frameStyle(sheet: string, index: number, size: number, flip = false): C
   }
 }
 
-// 歩く所の右端の足元から見た、要素 origin の上の辺の真ん中（別の物から飛んで移ってくるとき）
+// 歩く所の右端の足元から見た、origin の上の辺の真ん中（別の物から飛んで移ってくるとき）
 // （降りる足元 foot が画面での位置で分かっていれば、右端の代わりにそれを使う）
-function fromElement(el: HTMLElement, origin: Element, foot: Point | null): Point {
+function fromElement(el: HTMLElement, origin: BirdOrigin, foot: Point | null): Point {
   const at = el.getBoundingClientRect()
-  const o = origin.getBoundingClientRect()
+  const o = origin instanceof Element ? origin.getBoundingClientRect() : origin
   const land = foot ?? { x: at.right, y: at.bottom }
   return { x: o.left + o.width / 2 - land.x, y: o.top - land.y }
 }

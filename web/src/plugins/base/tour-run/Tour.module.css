@@ -34,3 +34,22 @@
   color: var(--skin-text-muted);
   font-variant-numeric: tabular-nums;
 }
+/* 鳥の止まる所: 吹き出しの枠の上の辺（吹き出しの内側の余白と枠の分だけ外へ） */
+.perch {
+  position: absolute;
+  left: -18px;
+  right: -18px;
+  bottom: calc(100% + 16px);
+}
+/* 終えたツアーの鳥が飛び去る所（吹き出しはもう無いので、窓の上に置く） */
+.leaving {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+}
+/* スポットの絵: 縮めずに真ん中に */
+.image {
+  align-self: center;
+  max-width: 100%;
+  border-radius: 6px;
+}
