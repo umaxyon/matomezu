@@ -88,7 +88,7 @@ test("横断検索のボタンは左サイドパネルを開け閉めし、出�
   expect(search().getAttribute("aria-pressed")).toBe("false")
 })
 
-test("左の列の参加者の一覧と利用者パネルを隠しても、画面は描ける", () => {
+test("左の列の参加者リストと利用者パネルを隠しても、画面は描ける", () => {
   const store = renderCenter()
   act(() => {
     store.actions.perform("@matomezu/base:settings-set", {

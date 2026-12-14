@@ -138,6 +138,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Add ticket by AI": "티켓 추가",
   "@matomezu/taskboard:project order": "프로젝트 순서",
   "@matomezu/taskboard:No projects": "프로젝트 없음",
+  "@matomezu/taskboard:Project list": "프로젝트 목록",
   "@matomezu/taskboard:Show project board": "프로젝트 보드 보기",
   "@matomezu/taskboard:Show story board": "스토리 보드 보기",
   "@matomezu/taskboard:Show story map": "스토리 맵 보기",
