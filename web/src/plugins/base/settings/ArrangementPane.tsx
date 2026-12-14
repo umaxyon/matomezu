@@ -49,10 +49,12 @@ export function ArrangementPane() {
   const write = (next: MappingChanges) => set.run({ [UI_MAPPING_CHANGES.id]: next })
   const switchId = useId()
   const [editing, setEditing] = useState(() => plugin !== null || Object.keys(changes).length > 0)
-  // 行の名前: スロットならウィジェットの名前、メニューならコマンドの名前
+  // 行の名前: スロットならウィジェットの名前（名乗らない追加プラグインのウィジェットは、そのプラグインの名前。W046）、メニューならコマンドの名前
   const rowTitle = (section: ArrangeSection, id: string) => {
     const key = section.entry.kind === "slot" ? ui.widgets.get(id)?.title : catalog.store.commands.get(id)?.title
-    return key ? t(key as MessageKey) : id
+    if (key) return t(key as MessageKey)
+    const owner = rowOwner(id)
+    return section.entry.kind === "slot" && owner !== null && added.some(p => p.id === owner) ? pluginName(owner) : id
   }
   // 持ち主の名前: 追加プラグインはその名前、ビルトインプラグインは matomezu
   const ownerOf = (id: string) => {
