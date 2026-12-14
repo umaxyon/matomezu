@@ -8,3 +8,4 @@ export {
   examplesOf,
 } from "./examples"
 export { EXAMPLES_FOLDER } from "./examples-folder"
+export { SAMPLE_LOOK_LANDMARK } from "./landmark"

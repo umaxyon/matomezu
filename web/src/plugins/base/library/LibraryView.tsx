@@ -21,6 +21,7 @@ import { NO_KIND, NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
+import { useSampleLookPrepare } from "../examples/hooks"
 import { kit } from "../kit"
 import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
@@ -136,9 +137,18 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥ツールで囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
   const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
-  const screenRef = useScreenRootRegionRef(
+  const screenRegion = useScreenRootRegionRef(
     { kind: "screen", id: LIBRARY_SCREEN.id },
     { name: kit.name("library-view"), content: openedShown },
+  )
+  // ツアーがサンプルのフォルダの作例を指すときの準備（書庫の画面の根に結ぶ）
+  const sampleLook = useSampleLookPrepare<HTMLDivElement>()
+  const screenRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      screenRegion(el)
+      sampleLook(el)
+    },
+    [screenRegion, sampleLook],
   )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))

@@ -110,7 +110,3 @@ export function workroomRows(input: {
 // 管理者か: 管理者の印が指すワークルームに入っているワーカー（admin は adminRoomOf が答えるワークルームの id）
 export const isAdminParticipant = (p: Participant, admin: string | undefined): boolean =>
   p.state === "joined" && admin !== undefined && p.workroom === admin
-
-// AI のいる最初のワークルームの行（並び rows の順。どこにもいなければ undefined）。ツアーが見せるワークルームとワーカーブックを選ぶ
-export const firstOccupiedRow = (rows: readonly WorkroomRow[]): WorkroomRow | undefined =>
-  rows.find(r => r.participant !== NO_OCCUPANT)

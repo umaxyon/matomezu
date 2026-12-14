@@ -9,7 +9,7 @@ import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type { PendingMessage } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
-import { useActor, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
+import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
@@ -32,14 +32,13 @@ import { workroomActivityOf } from "./activity"
 import { adminBookIn, NO_ADMIN_BOOK } from "./admin-book"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
-import { adminRoomOf, firstOccupiedRow, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
+import { adminRoomOf, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
 import {
   type FoundWorkerBook,
   foundWorkerBookOf,
   NO_WORKER_BOOK,
   workerBookOf,
   workerBookReadsOf,
-  workerBookWithPagesOf,
   workerBookWorkOf,
 } from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
@@ -262,20 +261,6 @@ export function useWorkroomWorkerBook(room: string): FoundWorkerBook | typeof NO
     }),
   )
   return useWorkerBook(useMemo(() => ({ subject: key[0], id: key[1] }), [key[0], key[1]]))
-}
-
-// AI のいる最初のワークルームの、ページの在るワーカーブックを、呼んだときに引く関数（AI がいないか、ページの在る物が無ければ NO_WORKER_BOOK）
-export function useReadFirstAiWorkerBook(): () => FoundWorkerBook | typeof NO_WORKER_BOOK {
-  const catalog = useCoreCatalog()
-  const rows = useWorkroomRows()
-  const readState = useReadState()
-  return useCallback(() => {
-    const row = firstOccupiedRow(rows)
-    if (!row) return NO_WORKER_BOOK
-    const s = readState()
-    const read = readerOf(catalog, sourceOf(s.records as Records), workerBookReadsOf(catalog))
-    return workerBookWithPagesOf(catalog, read, s.folders, row.room.id)
-  }, [catalog, rows, readState])
 }
 
 // 参加者の会話の今のコンテキストの量 use を、利用者の設定の上限（context-scale）で見せる形（棒を出さないなら NO_CONTEXT_USE）

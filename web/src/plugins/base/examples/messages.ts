@@ -3,6 +3,7 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const EXAMPLES_MESSAGES = defineMessages({
   Samples: { en: "Samples", ja: "サンプル" },
+  "Sample shown large": { en: "Sample shown large", ja: "大きく出したサンプル" },
   "Copy example": { en: "Copy example", ja: "サンプルを写す" },
   "Copy to library": { en: "Copy to library", ja: "書庫に写す" },
   "Sample diagrams that an AI refers to when it draws": {

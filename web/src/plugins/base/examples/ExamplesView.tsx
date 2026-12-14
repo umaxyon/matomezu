@@ -14,6 +14,7 @@ import { useMessages } from "../../../ui/i18n"
 import { GivenPageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { useSystemFolderPicked } from "../library/folder-view"
 import { LIBRARY_ENTRY_OPEN } from "../library/open-commands"
 import { ScrapSheet } from "../scrap/ScrapView"
@@ -24,6 +25,7 @@ import { EXAMPLE_COPY_OPEN } from "./commands"
 import styles from "./ExamplesView.module.css"
 import { type Example, examplePage, examplesOf } from "./examples"
 import { typeOfRow } from "./examples-folder"
+import { SAMPLE_LOOK_LANDMARK } from "./landmark"
 
 // サムネイルの大きさ（px）
 const THUMB_W = 240
@@ -108,9 +110,10 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const page = examplePage(catalog, example, lang)
   const area = useRef<HTMLDivElement>(null)
   const room = useRoom(area)
+  const landmark = useLandmarkRef<HTMLDivElement>(SAMPLE_LOOK_LANDMARK.id)
   const type = catalog.pageTypes.get(example.type)
   return (
-    <div className={styles.look} data-example-look={example.def.id}>
+    <div ref={landmark} className={styles.look} data-example-look={example.def.id}>
       <div className={styles.lookHead}>
         <span className={styles.lookName}>{page.title}</span>
         <span className={styles.lookType}>{type ? t(type.title) : ""}</span>
