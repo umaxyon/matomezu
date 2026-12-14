@@ -206,9 +206,12 @@
   align-items: center;
   gap: 8px;
 }
+/* チケット番号は折らない（タグが多くても、番号でなくタグの並びが折り返す） */
 .id {
+  flex: none;
   font-size: 13px;
   color: var(--skin-text-muted);
+  white-space: nowrap;
 }
 .titleRow {
   display: flex;
@@ -283,21 +286,50 @@
   margin: 0;
   accent-color: var(--skin-accent);
 }
-/* 目盛りの名前: つまみの 5 つの止まる所の下に置く */
+/* 目盛りの点: つまみの止まる所の下に置く（選んでいる段までは強調の色） */
 .ticks {
   display: flex;
   justify-content: space-between;
   margin: 0 -6px;
-  font-size: 10px;
-  color: var(--skin-text-muted);
 }
 .ticks > span {
+  display: flex;
+  justify-content: center;
   width: 24px;
-  text-align: center;
 }
-.ticks > span[data-on="true"] {
+.ticks > span::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--skin-border);
+}
+.ticks > span[data-on="true"]::before {
+  background: var(--skin-accent);
+}
+/* 選んでいる段の名前: その点の真下に置き、両端の段では幅の中へ寄せる（点の中心は、縁から 12px の所から、幅から 24px を引いた分を段の数で割った間隔） */
+.stepName {
+  position: relative;
+  height: 13px;
+  margin: 0 -6px;
+  font-size: 10px;
   font-weight: 600;
   color: var(--skin-accent);
+  white-space: nowrap;
+}
+.stepName > span {
+  position: absolute;
+  left: calc(12px + var(--at) * (100% - 24px));
+  transform: translateX(-50%);
+}
+.stepName > span[data-edge="start"] {
+  left: 0;
+  transform: none;
+}
+.stepName > span[data-edge="end"] {
+  right: 0;
+  left: auto;
+  transform: none;
 }
 .knowledge {
   display: flex;

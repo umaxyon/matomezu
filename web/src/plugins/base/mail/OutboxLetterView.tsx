@@ -7,7 +7,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
-import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -15,7 +15,7 @@ import { kit } from "../kit"
 import { NO_AVATAR } from "../settings"
 import { AvatarView } from "../settings/AvatarView"
 import { refusalMessage } from "../utils/refusal"
-import { shownTime } from "../utils/shown-time"
+import { dateTimeText, shownTime } from "../utils/shown-time"
 import { type Addressee, addresseeOf, useAddressees } from "./addressees"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import own from "./Mail.module.css"
@@ -52,6 +52,7 @@ const shownAddressee = (addressees: readonly Addressee[], hostId: string | undef
   hostId === undefined ? undefined : addresseeOf(addressees, hostId)
 
 export function OutboxLetterRows() {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const letters = useMatomezuState(useShallow(s => outboxOf(s.records)))
   const addressees = useAddressees()
@@ -74,7 +75,7 @@ export function OutboxLetterRows() {
               <span className={styles.line}>
                 <AvatarView asset={to?.avatar ?? NO_AVATAR} size={AVATAR} />
                 <span className={styles.from}>{to ? t("To {name}", { name: to.label }) : t("No addressee yet")}</span>
-                <time className={styles.time}>{shownTime(l.writtenAt, now)}</time>
+                <time className={styles.time}>{shownTime(l.writtenAt, now, lang)}</time>
               </span>
               <span className={styles.line}>
                 <span className={styles.title}>{l.title || t("No title")}</span>
@@ -100,6 +101,7 @@ export function OutboxLetterReader() {
 }
 
 function LetterReader({ letter }: { letter: OutboxLetter }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, openDialog, showToast } = useActions()
@@ -120,7 +122,7 @@ function LetterReader({ letter }: { letter: OutboxLetter }) {
       <p className={styles.sender}>
         <AvatarView asset={to?.avatar ?? NO_AVATAR} size={READER_AVATAR} />
         <span className={styles.senderName}>{to ? t("To {name}", { name: to.label }) : t("No addressee yet")}</span>
-        <time className={styles.sentAt}>{new Date(letter.writtenAt).toLocaleString()}</time>
+        <time className={styles.sentAt}>{dateTimeText(letter.writtenAt, lang)}</time>
       </p>
       <h3 className={styles.subject}>{letter.title || t("No title")}</h3>
       {letter.body && <MailBody text={letter.body} of={letter.id} />}

@@ -344,12 +344,13 @@
   font: inherit;
   cursor: pointer;
 }
-/* 中身の一覧の行の名前は 2 行まで（収まらない分は … で切る） */
+/* 中身の一覧の行の名前は 2 行まで（収まらない分は … で切る）。長い語は、ブラウザの辞書の切れ目でハイフンを入れて折る（html の lang は画面の言語） */
 .caption {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

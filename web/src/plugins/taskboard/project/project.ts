@@ -9,8 +9,42 @@ import { kit } from "../kit"
 import { NOTE_REQUESTS_READS, projectNoteRequests } from "./note-requests"
 
 export const PROJECT_NAME_MAX = 30
-export const LANE_NAME_MAX = 10
-export const TAG_NAME_MAX = 10
+// レーンとチケットタグの名前の上限は、字の数でなく幅で数える（全角の字は 1.6、ほかは 1）。
+// レーンの題（幅 240px、件数 4 桁と並べて）とチケットカードのタグに、日本語で 10 字・ドイツ語で 16 字ほどが切らずに入る
+export const LANE_NAME_MAX = 16
+export const TAG_NAME_MAX = 16
+const WIDE_WEIGHT = 1.6
+// 全角の字（漢字・かな・ハングル・全角の記号など。East Asian Width の W と F のおよそ）
+const WIDE =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{20000}-\u{3fffd}]/u
+
+// 名前の幅（全角の字は 1.6、ほかの字は 1。結合する字も 1 と数える）
+export function nameWidth(name: string): number {
+  let width = 0
+  for (const ch of name) width += WIDE.test(ch) ? WIDE_WEIGHT : 1
+  return Math.round(width * 10) / 10
+}
+
+// 幅が max を超えない所まで、名前の後ろを削る（打っている名前を上限で止める）
+export function clipName(name: string, max: number): string {
+  let out = ""
+  for (const ch of name) {
+    if (nameWidth(out + ch) > max) break
+    out += ch
+  }
+  return out
+}
+
+// 幅の上限のある名前（前後の空白は除いて数える）
+export const nameWithin = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      name => nameWidth(name) <= max,
+      `up to ${max} wide (a full-width character such as a kanji counts as ${WIDE_WEIGHT})`,
+    )
 
 // チケットプレフィクス: 英字 1〜3 字と、最後にハイフン 1 つまで（ハイフンまで含めて持つ。例 T-）
 export const PREFIX_PATTERN = /^[A-Za-z]{1,3}-?$/
@@ -136,7 +170,7 @@ export const NO_DONE_LANE = "none" // 完了のレーンを無しにするとき
 const LANE = z.strictObject({
   kind: z.literal("lane"),
   id: z.string().min(1),
-  name: z.string().trim().min(1).max(LANE_NAME_MAX),
+  name: nameWithin(LANE_NAME_MAX),
   prompt: z.string(), // AI がそのレーンでチケットをどう扱うかの指示
   cardSize: z.enum([INHERIT_CARD_SIZE, ...CARD_SIZES]), // このレーンのチケットカードの大きさ（inherit はプロジェクトの大きさ）
   working: z.literal(true).optional(), // 作業中の印（このレーンにあるチケットだけが、担当のワークルームのカレントチケットになれる。いくつのレーンにも付けられ、完了のレーンには付けない）
@@ -144,7 +178,7 @@ const LANE = z.strictObject({
 const UNSORTED_ROW = z.strictObject({ kind: z.literal("unsorted"), shown: z.boolean() })
 const TAG = z.strictObject({
   id: z.string().min(1),
-  name: z.string().trim().min(1).max(TAG_NAME_MAX),
+  name: nameWithin(TAG_NAME_MAX),
   color: z.enum(PALETTE), // 色の役割（なしは無い）
   enabled: z.boolean(), // 外すと、新しくは付けられない（もう付いている物はそのまま）
   prompt: z.string(), // AI がそのタグのチケットをどう扱うかの指示

@@ -3,6 +3,7 @@
 import { type ReactNode, type RefObject, useState } from "react"
 import { ActionButton, controlClass, IconButton, OneLineText, TextArea, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
+import { clipName } from "../project"
 import { useNameKeys } from "../useNameKeys"
 import styles from "./PromptSplit.module.css"
 
@@ -11,7 +12,8 @@ export function rowProps(key: string, selected: string | null, onSelect: (key: s
 }
 
 // 一覧の行の名前: ふだんはラベルと鉛筆のボタンで、鉛筆を押すと入力Formになる（チケットの題と同じ形）。名前が空の行（足したばかりの行）は、最初から入力Form。
-// Enter か入力Formを離れると編集を終えて、使う側が片付ける（onLeave）。Esc は直す前の名前に戻して終える。重なっている間は赤い枠（ラベルは赤い字）
+// Enter か入力Formを離れると編集を終えて、使う側が片付ける（onLeave）。Esc は直す前の名前に戻して終える。重なっている間は赤い枠（ラベルは赤い字）。
+// 名前は幅の上限 max まで（clipName で削る。変換の途中は削らず、変換を終えたときに削る）
 export function RowNameField({
   label,
   editLabel,
@@ -26,7 +28,7 @@ export function RowNameField({
   label: string
   editLabel: string
   value: string
-  max: number
+  max: number // 名前の幅の上限（nameWidth で数える）
   repeated: boolean
   inputRef?: RefObject<HTMLInputElement | null>
   onFocus: () => void
@@ -65,7 +67,10 @@ export function RowNameField({
       maxLength={max}
       value={value}
       onFocus={onFocus}
-      onChange={e => onChange(e.target.value)}
+      onChange={e =>
+        onChange((e.nativeEvent as InputEvent).isComposing ? e.target.value : clipName(e.target.value, max))
+      }
+      onCompositionEnd={e => onChange(clipName(e.currentTarget.value, max))}
       onBlur={finish}
       onKeyDown={onKeyDown}
     />

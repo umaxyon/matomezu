@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
-import { useAnchorRef } from "../../base/ui"
+import { OneLineText, useAnchorRef } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
@@ -127,7 +127,7 @@ export function LaneView({
         >
           <SortIcon />
         </button>
-        <span>{name}</span>
+        <OneLineText className={styles.laneName} title={name} text={name} />
         {project.laneShows.count ? (
           <span className={styles.count} data-lane-count>{` / ${tickets.length}`}</span>
         ) : null}

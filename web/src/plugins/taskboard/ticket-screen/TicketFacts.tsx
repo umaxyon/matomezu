@@ -1,5 +1,5 @@
 // チケットスクリーンの左の枠の項目: 題と値の組・チケットの名前（鉛筆で直す）・段を選ぶスライダー（優先度・チケットボリューム）
-import { useState } from "react"
+import { type CSSProperties, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { EmojiText, IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
@@ -74,7 +74,7 @@ export function TicketNameField({
   )
 }
 
-// 段を選ぶスライダー（優先度・チケットボリューム）: 段の数だけ止まる所があり、下に段の名前。つまみを動かしている間は値を持ち、離したとき（キーなら 1 段ごと）に送る
+// 段を選ぶスライダー（優先度・チケットボリューム）: 段の数だけ止まる所があり、その下に点。選んでいる段の名前だけを、その点の下に出す（両端の段では幅の中へ寄せる）。つまみを動かしている間は値を持ち、離したとき（キーなら 1 段ごと）に送る
 export function StepSlider<T extends string>({
   title,
   steps,
@@ -117,10 +117,16 @@ export function StepSlider<T extends string>({
         />
         <span className={styles.ticks} aria-hidden="true">
           {steps.map((step, i) => (
-            <span key={step} data-on={i === index}>
-              {nameOf(step)}
-            </span>
+            <span key={step} data-on={i <= index} />
           ))}
+        </span>
+        <span className={styles.stepName} aria-hidden="true">
+          <span
+            data-edge={index === 0 ? "start" : index === steps.length - 1 ? "end" : undefined}
+            style={{ "--at": index / Math.max(steps.length - 1, 1) } as CSSProperties}
+          >
+            {nameOf(shown)}
+          </span>
         </span>
       </span>
     </label>
