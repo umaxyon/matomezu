@@ -14,6 +14,7 @@ import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
 import { LANGUAGE_DE_PLUGIN } from "./language-de"
 import { LANGUAGE_KO_PLUGIN } from "./language-ko"
+import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { NETWORK_PLUGIN } from "./network"
 import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
@@ -65,6 +66,7 @@ export const BUILTIN = [
   FAVORITES_PLUGIN,
   LANGUAGE_DE_PLUGIN,
   LANGUAGE_KO_PLUGIN,
+  LANGUAGE_ZH_CN_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
