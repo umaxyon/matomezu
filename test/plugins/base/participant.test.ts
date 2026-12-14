@@ -161,8 +161,23 @@ test("ワークルームの名前は重ならない（作るときも、名前�
   const b = addRoom("B", "suzume").result.workroom
   expect(perform(ROOM_ADD, { name: "A", bird: "inko" }).ok).toBe(false)
   expect(perform(ROOM_UPDATE, { name: "A" }, { record: b }).ok).toBe(false)
-  expect(perform(ROOM_UPDATE, { name: "A", bird: "buncho", palette: "forest" }, { record: a }).ok).toBe(true)
-  expect(rooms().find(r => r.id === a)).toMatchObject({ name: "A", bird: "buncho", palette: "forest" })
+  expect(
+    perform(ROOM_UPDATE, { name: "A", bird: "buncho", palette: "@matomezu/base:bird-palette-forest" }, { record: a })
+      .ok,
+  ).toBe(true)
+  expect(rooms().find(r => r.id === a)).toMatchObject({
+    name: "A",
+    bird: "buncho",
+    palette: "@matomezu/base:bird-palette-forest",
+  })
+})
+
+test("機能台帳に無い配色には変えられない（ワークルームの配色はそのまま）", () => {
+  const { rooms, addRoom, perform } = ready()
+  const a = addRoom("A", "inko").result.workroom
+  expect(perform(ROOM_UPDATE, { palette: "@someone/gone:bird-palette-x" }, { record: a }).ok).toBe(false)
+  expect(perform(ROOM_UPDATE, { palette: "forest" }, { record: a }).ok).toBe(false)
+  expect(rooms().find(r => r.id === a)?.palette).toBeUndefined()
 })
 
 test("人のいるワークルームは消せず、外してから消せる。消したワークルームの id は戻らない", () => {

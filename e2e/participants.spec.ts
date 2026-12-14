@@ -133,7 +133,13 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   await expect
     .poll(() => participants(page))
     .toMatchObject([
-      { id: made.participant, state: "joined", workroom: "ひよこ", bird: "buncho", palette: "mint-chocolate" },
+      {
+        id: made.participant,
+        state: "joined",
+        workroom: "ひよこ",
+        bird: "buncho",
+        palette: "@matomezu/base:bird-palette-mint-chocolate",
+      },
     ])
   // センターの参加者の一覧に出る（フックが参加を伝えるまでは準備中。鳥も薄くなる）
   await pickFromMenu(page, "コントロールセンター")
@@ -574,7 +580,7 @@ test("参加者リストの鳥を押すと、行を選ばずに鳥の配色を�
     Object.values(
       await storedRecordTable<{ name: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
     ).find(r => r.name === "あいう")?.palette
-  await expect.poll(palette).toBe("ramune")
+  await expect.poll(palette).toBe("@matomezu/base:bird-palette-ramune")
 })
 
 test("起こす通り道の無い AI に知らせが溜まると、鳥の右下に数の丸が出て、乗せると最後の行でも窓の中に吹き出しが出る。AI が呼ぶと渡って消える", async ({
