@@ -1,8 +1,9 @@
 // ツアーのスクリーン: ツアーのブックの中の場所は、始めたスクリーンに触らず、ツアーが開く一時スクリーンで見せる（開いたままにする枚数で数えず、裏のスクリーンを閉じない）。
 // 終えて始めた場所に戻るなら閉じ、ここに留まるなら一時の印を外してふつうのスクリーンにする
 // スポットが見せる画面（スポットの view: スクリーンの定義の id）: スポットを見せる前に、窓をその画面にする。
-// その定義のスクリーンが窓に開いていれば、それ（複数なら最後にカレントにした 1 枚）をカレントスクリーンにする。
-// 無ければ、その画面を中に描くスクリーン（定義の viewsInside。カレントスクリーンを先に探す）をカレントにし、中の画面を出す宣言に値を入れる。
+// カレントスクリーンがその定義の物なら、そのまま。でなければ、その画面を中に描くスクリーン（定義の viewsInside。カレントスクリーンを先に探す）をカレントにし、中の画面を出す宣言に値を入れる
+// （その定義のスクリーンが別に開いていても、中に描くほう。ランドマークは中に描くスクリーンの物を指すことが多いため）。
+// 中に描くスクリーンが無ければ、その定義のスクリーン（複数なら最後にカレントにした 1 枚）をカレントスクリーンにする。
 // 入れた宣言の前の値は、ツアー（TourRun の restores）に覚え、終えて始める前の場所に戻るときに戻す。どこにも出せなければ何もしない（吹き出しは指す物が無いときと同じ）
 import { useCallback } from "react"
 import type { ScreenId } from "../../../core/catalog"
@@ -145,11 +146,7 @@ export function useShowTourView(): (view: string) => void {
   return useCallback(
     view => {
       const { window: win, pluginValues } = read()
-      const opened = latestScreenOf(win, view)
-      if (opened !== null) {
-        actions.makeScreenCurrent(opened)
-        return
-      }
+      if (currentScreen(win).def === view) return
       for (const screen of screensCurrentFirst(win)) {
         const inside = viewInsideOf(catalog, screen.def, view as ScreenId)
         if (!inside) continue
@@ -173,6 +170,8 @@ export function useShowTourView(): (view: string) => void {
         actions.makeScreenCurrent(screen.id)
         return
       }
+      const opened = latestScreenOf(win, view)
+      if (opened !== null) actions.makeScreenCurrent(opened)
     },
     [catalog, actions, instance, read, readRun, update],
   )
