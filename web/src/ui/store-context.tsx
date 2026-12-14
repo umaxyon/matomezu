@@ -16,6 +16,7 @@ import { stateWithoutHiddenOf } from "../store/without-hidden"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
 import {
   type LayoutDef,
+  onlyOpened,
   type PickerMenuCommandId,
   STOPPED_SLOT,
   shownLayout,
@@ -64,7 +65,14 @@ export function MatomezuProvider({
   const places = useMemo(() => addedPlaces(instance.added, ui), [instance, ui])
   const changes = useMemo(() => uiMappingChangesOf(instance.catalog.core, settings), [instance, settings])
   const value = useMemo(() => {
-    const arranged = withMappingChanges(layout, changes, ui.arrangeable, guarded, places)
+    // 食い違いは、利用者の差分を重ねる前の UI マッピングで確かめる（差分のせいでは投げない）。差分で隠した物だけが開いていたスロットとメニューは、
+    // 届かなくなった物として落とす（隠した画面の右クリックのメニュー・隠した参加者の一覧が開く行など）
+    shownLayout(layout, instance.plugins, ui)
+    const arranged = onlyOpened(
+      withMappingChanges(layout, changes, ui.arrangeable, guarded, places),
+      instance.plugins,
+      ui,
+    )
     const shown = shownLayout(arranged, instance.plugins, ui)
     const placed = skipAbsent(layout, new Set(instance.plugins.map(p => p.id))).layout
     return {

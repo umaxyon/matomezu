@@ -1,11 +1,12 @@
-// プロジェクトの一覧のウィジェット: コントロールセンターの左の列
+// プロジェクトの一覧のウィジェット: コントロールセンターのサイドカラム
 import { defineWidget } from "../../../plugin-api/ui"
-import { CONTROL_CENTER_SIDE } from "../control-center-ids"
+import { SIDE_COLUMN } from "../control-center-ids"
 import { kit } from "../kit"
 import { ProjectListView } from "./ProjectListView"
 
 export const PROJECT_LIST = defineWidget({
   id: kit.name("project-list"),
-  slots: [CONTROL_CENTER_SIDE],
+  title: kit.message("Project list"),
+  slots: [SIDE_COLUMN],
   view: ProjectListView,
 })

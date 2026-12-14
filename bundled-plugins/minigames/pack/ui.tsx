@@ -325,6 +325,7 @@ export const PACK_FOOTER = defineWidget({
 
 export const PACK_AREA = defineWidget({
   id: AREA_ID,
+  title: kit.message("Game pack"),
   slots: ["@matomezu/control-center:content-areas"],
   place: "@matomezu/control-center:content-areas",
   "@matomezu/control-center:content-area-tile": {
