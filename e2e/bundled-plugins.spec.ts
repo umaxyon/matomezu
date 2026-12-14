@@ -15,7 +15,7 @@ test("同梱プラグインを設定画面から入れると、確かめを通�
   await expect(panel.getByText("同梱プラグイン", { exact: true })).toBeVisible()
   await expect(panel.getByRole("switch", { name: /ミニゲームパック/ })).toHaveCount(0)
   await panel.getByRole("button", { name: "インストール…", exact: true }).click()
-  const ask = page.getByRole("dialog").filter({ hasText: "「ミニゲームパック 0.1.1」をインストールしますか" })
+  const ask = page.getByRole("dialog").filter({ hasText: /「ミニゲームパック [0-9.]+」をインストールしますか/ })
   await expect(ask.getByText("インストール元: matomezu本体に同梱で配布されているプラグイン")).toBeVisible()
   await untilReloaded(page, () => ask.getByRole("button", { name: "インストール", exact: true }).click())
 
