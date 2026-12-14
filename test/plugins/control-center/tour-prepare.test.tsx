@@ -1,4 +1,4 @@
-// コントロールセンターのランドマークの支度: 画面のボタンを指すスポットは、コンテンツエリアにその画面を出し、スポットを離れると前の画面に戻す。
+// コントロールセンターのランドマークの準備: 画面のボタンを指すスポットは、コンテンツエリアにその画面を出し、スポットを離れると前の画面に戻す。
 // ツアーを「ここに留まる」で終えれば、出した画面のまま
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
@@ -24,7 +24,7 @@ const controlCenter = (store: Store) =>
   store.state.getState().window.screens.find(s => s.def === CONTROL_CENTER_SCREEN.id)!.id
 const area = (store: Store) => pluginValueOf(store.state.getState().pluginValues, controlCenter(store), CONTENT_AREA)
 
-// 支度は、ツアーが替えた画面が描かれてから呼ばれる（描画を数回待つ）
+// 準備は、ツアーが替えた画面が描かれてから呼ばれる（描画を数回待つ）
 async function frames() {
   for (let i = 0; i < 3; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
 }

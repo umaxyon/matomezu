@@ -53,7 +53,7 @@ import styles from "./UserPanel.module.css"
 // 設定画面の「更新」の設定カテゴリの id
 const UPDATE_CATEGORY = "@matomezu/base:settings-update" satisfies WidgetId
 
-// landmark はボタンに付けるランドマークの名前、prepare はその支度（無ければ付けない）
+// landmark はボタンに付けるランドマークの名前、prepare はその準備（無ければ付けない）
 type Tile = {
   label: string
   icon: ReactNode
@@ -102,7 +102,7 @@ export function UserPanel({
   const tilesLandmark = useLandmarkRef<HTMLDivElement>(AREA_TILES_LANDMARK.id)
   const usageToursLandmark = useLandmarkRef<HTMLButtonElement>(USAGE_TOURS_LANDMARK.id)
   const titleToolsLandmark = useLandmarkRef<HTMLSpanElement>(TITLE_TOOLS_LANDMARK.id)
-  // 画面のボタンのランドマークの支度: コンテンツエリアにその画面を出す（スポットを離れると、出した画面のままなら戻す）
+  // 画面のボタンのランドマークの準備: コンテンツエリアにその画面を出す（スポットを離れると、出した画面のままなら戻す）
   const readArea = useReadPluginState(kit, CONTENT_AREA)
   const setArea = useSetPluginState(kit, CONTENT_AREA)
   const showFor = useCallback((to: string) => () => putForLandmark(() => readArea(), setArea, to), [readArea, setArea])
@@ -201,7 +201,7 @@ function CommandTile({ tile, command }: { tile: Tile; command: CommandId }) {
   return useCommand(command).shown ? <TileButton tile={tile} /> : null
 }
 
-// 画面のボタン 1 つ（ランドマークがあれば、それと支度を付ける）
+// 画面のボタン 1 つ（ランドマークがあれば、それと準備を付ける）
 function TileButton({ tile }: { tile: Tile }) {
   return tile.landmark ? <LandmarkTile tile={tile} landmark={tile.landmark} /> : <TileView tile={tile} />
 }
