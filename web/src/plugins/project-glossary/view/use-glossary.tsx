@@ -11,7 +11,7 @@ import {
   useRecords,
   useScreens,
 } from "../../../plugin-api/ui"
-import { useDownloadText } from "../../base/ui"
+import { safeFileName, useDownloadText } from "../../base/ui"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, termsOf } from "../glossary"
 import { glossaryMd } from "../glossary-md"
 import { kit } from "../kit"
@@ -56,7 +56,7 @@ export function useExportGlossary(project: string, page: Readonly<Record<string,
   const download = useDownloadText()
   const record = useRecord(PROJECT_SUBJECT, project)
   // プロジェクトが読めなければ、名前を付けない
-  const name = record === NO_RECORD ? undefined : record.name.replace(/[\\/:*?"<>|]/g, "_")
+  const name = record === NO_RECORD ? undefined : safeFileName(record.name)
   return () => {
     if (!page) return
     const words = {
