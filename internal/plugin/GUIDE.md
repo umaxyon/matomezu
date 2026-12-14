@@ -7,6 +7,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 ## Rules that no error tells you
 
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
+- A widget that can be put in a slot the user arranges or hides names itself with `title`. Without it, it is still put, with the warning W046, and the arrangement screen names its row with the plugin's name.
 - Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
 - Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
 - The ids of the things in a page (items, what is in them, and what is in the page's fields) do not repeat in that page: make them from `ctx.newId`. An action whose result repeats one is refused, and a page that repeats one cannot be read.
@@ -68,6 +69,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
+- If the screen cannot assemble an enabled plugin, the user's window turns it off and opens again, and the plugin's row in the settings tells that it could not be turned on (the reason is in the warnings the AI reads). A visitor's window stops on the startup error screen instead.
 - If a plugin breaks the screen, `matomezu list-plugins` lists the installed plugins, `matomezu disable-plugin <id>` turns one off (turn it on again in the settings), and `matomezu reset-ui-mapping` puts the screen's parts back to the default arrangement (the parts you moved or hid are put back too). Run them yourself in a terminal: they refuse when an AI program runs them.
 - To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
 
