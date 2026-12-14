@@ -12,6 +12,9 @@
 //	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
 //	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
+//	GET  /api/plugins     入れた追加プラグインの様子（PluginState の並び。足した順、そのあとに立つときに読めずに外した物）。{"ok", "plugins"}  … 要合言葉
+//	POST /api/plugins/disable {"id"} 入れた追加プラグインを無効に戻す（アノテーションと UI マッピングの差分は残す）。{"ok", "changed"}（もう無効なら changed が偽）か {"ok": false, "reason"}  … 要合言葉
+//	POST /api/settings/reset-ui-mapping 利用者の設定の UI マッピングの差分を消す。{"ok", "changed"}（もう既定なら changed が偽）  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
@@ -230,6 +233,9 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/open", o.auth(o.openAPI))
 	mux.Handle("POST /api/plugins/install", o.auth(o.installPlugin))
 	mux.Handle("POST /api/plugins/uninstall", o.auth(o.uninstallPlugin))
+	mux.Handle("GET /api/plugins", o.auth(o.listPlugins))
+	mux.Handle("POST /api/plugins/disable", o.auth(o.disablePlugin))
+	mux.Handle("POST /api/settings/reset-ui-mapping", o.auth(o.resetUiMapping))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))

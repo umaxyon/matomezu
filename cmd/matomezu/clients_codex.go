@@ -3,7 +3,6 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -12,13 +11,11 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
-	"strings"
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
-	"golang.org/x/term"
 )
 
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
@@ -101,17 +98,6 @@ func codexHooksRequest(executable string) func(method string, params any) ([]byt
 		}
 		return codexprogram.Request(executable, os.Stderr, method, params)
 	}
-}
-
-// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。端末でなければ訊かずにいいえ）
-func askYes(question string) bool {
-	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return false
-	}
-	fmt.Print(question)
-	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	answer = strings.ToLower(strings.TrimSpace(answer))
-	return answer == "" || answer == "y" || answer == "yes"
 }
 
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
