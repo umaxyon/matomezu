@@ -97,9 +97,9 @@ if (notAdded.length > 0) {
 }
 const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)
 const layout = placed.layout
-// 画面が見つけた warning をホストに知らせる（ホストが集めてログと AI に出す）: 置く所が並びに無くて置かなかったウィジェット（W016）と、UI マッピングで飛ばした物（W010）
-const screenWarnings = placed.warnings
+// 画面が見つけた warning をホストに知らせる（ホストが集めてログと AI に出す）: 置く所が並びに無くて置かなかったウィジェット（W016）と、見た目の台帳アセンブルが見つけた物（W046）と、UI マッピングで飛ばした物（W010）
 const ui = assembleUiOf(store)
+const screenWarnings = [...placed.warnings, ...ui.warnings]
 client.reportWarnings([
   ...screenWarnings,
   ...shownLayout(withPageMenus(layout, ui.pageMenus), store.plugins, ui).warnings,
