@@ -50,6 +50,15 @@ import {
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
 import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_BODY_UPDATED } from "./ticket-history"
 import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
+import {
+  type BOARD_LANES_LANDMARK,
+  type BOARD_SWITCH_LANDMARK,
+  type PROJECT_LIST_LANDMARK,
+  type STORY_MAP_LANDMARK,
+  TASKBOARD_LANDMARKS,
+  TASKBOARD_TOUR,
+  type TASKBOARD_WHOLE_LANDMARK,
+} from "./tour"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
@@ -105,6 +114,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       SHEET_TO_OPEN,
       TICKET_FILTER,
     ],
+    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR],
   }),
 )
 
@@ -179,6 +189,14 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT_DIALOG
     "@matomezu/taskboard:closed-projects": typeof CLOSED_PROJECTS_DIALOG
     "@matomezu/taskboard:project-create": typeof PROJECT_CREATE_DIALOG
+  }
+  interface EnumValueTable {
+    "@matomezu/taskboard:taskboard-whole": typeof TASKBOARD_WHOLE_LANDMARK
+    "@matomezu/taskboard:project-list": typeof PROJECT_LIST_LANDMARK
+    "@matomezu/taskboard:board-switch": typeof BOARD_SWITCH_LANDMARK
+    "@matomezu/taskboard:board-lanes": typeof BOARD_LANES_LANDMARK
+    "@matomezu/taskboard:story-map": typeof STORY_MAP_LANDMARK
+    "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

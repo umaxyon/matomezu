@@ -15,6 +15,7 @@ import { STORY_MESSAGES } from "./story/messages"
 import { TICKET_MESSAGES } from "./ticket/messages"
 import { TICKET_HISTORY_MESSAGES } from "./ticket-history/messages"
 import { TICKET_SCREEN_MESSAGES } from "./ticket-screen/messages"
+import { TOUR_MESSAGES } from "./tour/messages"
 import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 
 export const TASKBOARD_MESSAGES = joinMessages(
@@ -34,4 +35,5 @@ export const TASKBOARD_MESSAGES = joinMessages(
   RELEASE_NOTE_MESSAGES,
   TICKET_SCREEN_MESSAGES,
   WIDE_SEARCH_MESSAGES,
+  TOUR_MESSAGES,
 )
