@@ -16,7 +16,7 @@ export function parseReleaseTag(tag: string): Version | undefined {
 const tagOf = (v: Version) => `v${v.major}.${v.minor}.${v.patch}`
 
 /** a が b より大きければ正、同じなら 0、小さければ負 */
-const compareVersions = (a: Version, b: Version) => a.major - b.major || a.minor - b.minor || a.patch - b.patch
+export const compareVersions = (a: Version, b: Version) => a.major - b.major || a.minor - b.minor || a.patch - b.patch
 
 /** タグの一覧 tags のうち、版の形の物で一番大きい物（無ければ undefined） */
 export function latestReleaseTag(tags: readonly string[]): string | undefined {
