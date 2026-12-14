@@ -74,6 +74,10 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-ko:Korean": "韩语",
   "@matomezu/language-de:Shows the screen in German": "以德语显示界面",
   "@matomezu/language-ko:Shows the screen in Korean": "以韩语显示界面",
+  "@matomezu/language-zh-tw:Chinese (Traditional)": "繁体中文",
+  "@matomezu/language-zh-tw:Shows the screen in Traditional Chinese": "以繁体中文显示界面",
+  "@matomezu/language-fr:French": "法语",
+  "@matomezu/language-fr:Shows the screen in French": "以法语显示界面",
 }
 
 // 中国語（簡体字）の言語パック

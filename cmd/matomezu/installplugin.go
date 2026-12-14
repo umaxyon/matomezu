@@ -78,24 +78,38 @@ func pluginServer() (*home.Server, error) {
 
 // askPlugins は、常駐の追加プラグインの口に body を送り、プラグインの id を返す（断られたら、その訳の error）
 func askPlugins(s *home.Server, path string, body any) (string, error) {
-	b, err := json.Marshal(body)
-	if err != nil {
-		return "", err
+	var done struct {
+		ID string `json:"id"`
 	}
-	out, _, _, err := send(s, http.MethodPost, path, b, nil)
+	err := askServer(s, http.MethodPost, path, body, &done)
+	return done.ID, err
+}
+
+// askServer は、常駐の口 path に body（nil なら送らない）を送り、{"ok", "reason"} の答えを読む。断られたら、その訳の error。ほかの項目は out に読む
+func askServer(s *home.Server, method, path string, body, out any) error {
+	var b []byte
+	if body != nil {
+		var err error
+		if b, err = json.Marshal(body); err != nil {
+			return err
+		}
+	}
+	got, _, _, err := send(s, method, path, b, nil)
 	if err != nil {
-		return "", err
+		return err
 	}
 	var done struct {
 		OK     bool   `json:"ok"`
-		ID     string `json:"id"`
 		Reason string `json:"reason"`
 	}
-	if err := json.Unmarshal(out, &done); err != nil {
-		return "", err
+	if err := json.Unmarshal(got, &done); err != nil {
+		return err
 	}
 	if !done.OK {
-		return "", errors.New(done.Reason)
+		return errors.New(done.Reason)
 	}
-	return done.ID, nil
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal(got, out)
 }

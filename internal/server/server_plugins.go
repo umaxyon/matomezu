@@ -74,6 +74,41 @@ func (o Options) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true})
 }
 
+// listPlugins は、入れた追加プラグインの様子（matomezu list-plugins）
+func (o Options) listPlugins(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"ok": true, "plugins": o.Hub.PluginStates()})
+}
+
+// disablePlugin は、入れた追加プラグイン id を無効に戻す（matomezu disable-plugin）。立つときに読めずに外した物は、アンインストールするよう断る
+func (o Options) disablePlugin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
+		return
+	}
+	changed, err := o.Hub.DisablePlugin(req.ID)
+	if errors.Is(err, errNoPlugin) && o.Hub.Dropped(req.ID) {
+		err = fmt.Errorf("%s could not be read when matomezu started: uninstall it with matomezu uninstall-plugin %s", req.ID, req.ID)
+	}
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "changed": changed})
+}
+
+// resetUiMapping は、利用者の設定の UI マッピングの差分を消す（matomezu reset-ui-mapping）
+func (o Options) resetUiMapping(w http.ResponseWriter, r *http.Request) {
+	changed, err := o.Hub.ResetUiMapping()
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "changed": changed})
+}
+
 // disablePluginsFromScreen は、画面の口: 起動エラーの画面の［無効にして開く］
 func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -84,7 +119,7 @@ func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request
 		return
 	}
 	for _, id := range req.IDs {
-		if err := o.Hub.DisableFromScreen(id); err != nil && !errors.Is(err, errNoPlugin) {
+		if _, err := o.Hub.DisablePlugin(id); err != nil && !errors.Is(err, errNoPlugin) {
 			writeJSON(w, map[string]any{"ok": false, "id": id, "reason": err.Error()})
 			return
 		}
