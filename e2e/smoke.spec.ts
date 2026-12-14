@@ -304,6 +304,15 @@ test.describe("ブラウザの言語がメキシコのスペイン語のとき",
   })
 })
 
+test.describe("ブラウザの言語がポルトガルのポルトガル語のとき", () => {
+  test.use({ locale: "pt-PT" })
+  test("画面の文言がブラジルのポルトガル語になる", async ({ page }) => {
+    await openFirstBook(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR")
+    await expect(await fromMenu(page, "Abrir biblioteca")).toBeVisible()
+  })
+})
+
 test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
   test.use({ locale: "zh-SG" })
   test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {

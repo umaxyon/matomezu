@@ -16,6 +16,7 @@ import { LANGUAGE_DE_PLUGIN } from "./language-de"
 import { LANGUAGE_ES_PLUGIN } from "./language-es"
 import { LANGUAGE_FR_PLUGIN } from "./language-fr"
 import { LANGUAGE_KO_PLUGIN } from "./language-ko"
+import { LANGUAGE_PT_BR_PLUGIN } from "./language-pt-br"
 import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
 import { NETWORK_PLUGIN } from "./network"
@@ -73,6 +74,7 @@ export const BUILTIN = [
   LANGUAGE_ZH_TW_PLUGIN,
   LANGUAGE_FR_PLUGIN,
   LANGUAGE_ES_PLUGIN,
+  LANGUAGE_PT_BR_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
