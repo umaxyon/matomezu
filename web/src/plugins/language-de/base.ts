@@ -565,6 +565,24 @@ export const DE_BASE = {
   "@matomezu/base:Remove {count} mail?": "{count} Post entfernen?",
   "@matomezu/base:Could not remove the mail": "Die Post konnte nicht entfernt werden",
   "@matomezu/base:Mail arrived: {title}": "Post eingetroffen: {title}",
+  "@matomezu/base:Mailbox screen": "Postfachbildschirm",
+  "@matomezu/base:Mailbox tabs": "Reiter des Postfachs",
+  "@matomezu/base:Inbox list": "Liste des Posteingangs",
+  "@matomezu/base:Opened mail": "Geöffnete Post",
+  "@matomezu/base:Questions tab": "Reiter Fragen",
+  "@matomezu/base:Write button": "Knopf Schreiben",
+  "@matomezu/base:Reading mail": "Post lesen",
+  "@matomezu/base:Mail tour: mailbox": "Hierher kommt die Post von KIs und Menschen.",
+  "@matomezu/base:Mail tour: tabs":
+    "Die Post ist aufgeteilt in von KIs, von Menschen und Fragen. Die Zahlen sind die ungelesene Post.",
+  "@matomezu/base:Mail tour: list":
+    "Hier steht die eingetroffene Post: der Vogel des Absenders, der Titel und die Zeit. Ein Punkt heißt ungelesen.",
+  "@matomezu/base:Mail tour: opened":
+    "Der Text und die Knöpfe, die öffnen, worauf die Post zeigt. Knöpfe für jede Art von Post (etwa **Abschluss OK** bei einer Abschlussanfrage) sind auch hier.",
+  "@matomezu/base:Mail tour: questions":
+    "Hier sind die Fragen der KIs. Die auf Ihre Antwort warten, stehen oben; Sie beantworten sie auf einem Antwortbogen.",
+  "@matomezu/base:Mail tour: write":
+    "**Schreiben** Sie einem Menschen einen Letter. Die Letter, die Sie schreiben, stehen im Postausgang.",
   "@matomezu/base:Answer sheet": "Antwortbogen",
   "@matomezu/base:Answer receipt": "Antwortbeleg",
   "@matomezu/base:This page cannot be read": "Diese Seite ist nicht lesbar",

@@ -556,6 +556,22 @@ export const KO_BASE = {
   "@matomezu/base:Remove {count} mail?": "우편 {count}개를 제거하시겠습니까?",
   "@matomezu/base:Could not remove the mail": "우편을 제거하지 못했습니다",
   "@matomezu/base:Mail arrived: {title}": "우편이 도착했습니다: {title}",
+  "@matomezu/base:Mailbox screen": "우편함 화면",
+  "@matomezu/base:Mailbox tabs": "우편함 탭",
+  "@matomezu/base:Inbox list": "받은 우편 목록",
+  "@matomezu/base:Opened mail": "연 우편",
+  "@matomezu/base:Questions tab": "질문 탭",
+  "@matomezu/base:Write button": "쓰기 버튼",
+  "@matomezu/base:Reading mail": "우편 읽는 법",
+  "@matomezu/base:Mail tour: mailbox": "AI와 사람이 보낸 우편은 여기에 도착합니다.",
+  "@matomezu/base:Mail tour: tabs": "AI에게서, 사람에게서, 질문으로 나뉩니다. 숫자는 읽지 않은 우편의 수입니다.",
+  "@matomezu/base:Mail tour: list":
+    "도착한 우편이 여기에 늘어섭니다. 보낸 이의 새, 제목, 시각이 나옵니다. 점은 읽지 않았다는 뜻입니다.",
+  "@matomezu/base:Mail tour: opened":
+    "본문과, 우편이 가리키는 곳을 여는 버튼입니다. 우편의 종류마다의 버튼(종료 요청의 **종료 승인** 등)도 여기에 있습니다.",
+  "@matomezu/base:Mail tour: questions":
+    "AI의 질문은 여기에 있습니다. 답을 기다리는 것이 위에 늘어서고, 답안지로 답합니다.",
+  "@matomezu/base:Mail tour: write": "**쓰기**로 사람에게 레터를 씁니다. 쓴 레터는 보낸 우편에 늘어섭니다.",
   "@matomezu/base:Answer sheet": "답안지",
   "@matomezu/base:Answer receipt": "답변 접수증",
   "@matomezu/base:This page cannot be read": "이 페이지를 읽을 수 없습니다",
