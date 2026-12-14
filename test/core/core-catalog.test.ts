@@ -180,11 +180,17 @@ describe("機能台帳", () => {
       "E345 c:zh-cn: zh-cn is not a BCP 47 language tag (such as en, ja or zh-CN)",
       "E345 c:zh-cn: ZH is not a BCP 47 language tag (such as en, ja or zh-CN)",
     ])
-    const d: LanguagePackDef = { id: "d:zh-mo", lang: "zh-MO", name: "中文", messages: {}, alsoFor: ["zh-Hant", "ja"] }
-    const e: LanguagePackDef = { id: "e:zh-hk", lang: "zh-HK", name: "中文", messages: {}, alsoFor: ["zh-Hant"] }
+    const d: LanguagePackDef = {
+      id: "d:sr-rs",
+      lang: "sr-RS",
+      name: "Srpski",
+      messages: {},
+      alsoFor: ["sr-Latn", "ja"],
+    }
+    const e: LanguagePackDef = { id: "e:sr-me", lang: "sr-ME", name: "Srpski", messages: {}, alsoFor: ["sr-Latn"] }
     expect(coreWarnings({ ...BUILTIN_PARTS, languages: [...BUILTIN_PARTS.languages, d, e] }).map(warningText)).toEqual([
-      "W044 d: language pack d:zh-mo: alsoFor ja is the language ja itself (not used for choosing zh-MO)",
-      "W045 e: language pack e:zh-hk: alsoFor zh-Hant is in the alsoFor of zh-MO too (neither is chosen from zh-Hant)",
+      "W044 d: language pack d:sr-rs: alsoFor ja is the language ja itself (not used for choosing sr-RS)",
+      "W045 e: language pack e:sr-me: alsoFor sr-Latn is in the alsoFor of sr-RS too (neither is chosen from sr-Latn)",
     ])
   })
 

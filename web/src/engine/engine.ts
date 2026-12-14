@@ -24,6 +24,7 @@ import {
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
+  settingsWithMappingChangesCleared,
   settingsWithPluginsOff,
   updateCheckOn,
   userNameOf,
@@ -193,6 +194,14 @@ let lastAdded: readonly Plugin[] = []
       JSON.parse(ids) as string[],
       uninstalled,
     ) ?? null,
+  )
+
+// 設定 settings から UI マッピングの差分を消した設定（もう無ければ null）。常駐が書く（matomezu reset-ui-mapping）
+;(
+  globalThis as { matomezuSettingsWithMappingChangesCleared?: (settings: string) => string }
+).matomezuSettingsWithMappingChangesCleared = settings =>
+  JSON.stringify(
+    settingsWithMappingChangesCleared(assembled.catalog.core, restoreSettings(JSON.parse(settings))) ?? null,
   )
 
 // ビルトインプラグインの id（追加プラグインの依存先に書けない物）
