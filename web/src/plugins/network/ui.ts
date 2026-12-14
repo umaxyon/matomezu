@@ -4,7 +4,7 @@
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { defineBookmarks, defineSettingsCategory } from "../base/ui"
 import { NETWORK_PLUGIN } from "."
-import { BELOW_PARTICIPANTS, PICKED_DETAIL } from "./control-center-ids"
+import { PICKED_DETAIL, SIDE_COLUMN } from "./control-center-ids"
 import {
   ACCEPT_RECEIVER_PAYLOADS_DIALOG,
   AS_USER_DIALOG,
@@ -47,7 +47,12 @@ const NETWORK_CATEGORY = defineSettingsCategory({
   view: NetworkCategory,
 })
 
-const OTHER_HOSTS = defineWidget({ id: kit.name("other-hosts"), slots: [BELOW_PARTICIPANTS], view: OtherHosts })
+const OTHER_HOSTS = defineWidget({
+  id: kit.name("other-hosts"),
+  title: kit.message("Other hosts"),
+  slots: [SIDE_COLUMN],
+  view: OtherHosts,
+})
 
 const PAIRED_HOST_DETAIL = defineWidget({
   id: kit.name("paired-host-detail"),

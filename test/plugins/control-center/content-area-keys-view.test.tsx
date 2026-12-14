@@ -1,4 +1,4 @@
-// 利用者パネルの画面のボタン: 吹き出しに、その画面に替えるキー（郵便箱 M・書庫 B・プロジェクト P）が出て、画面で m・b・p を押すと替わる。テキストFormの中で打っても替わらない
+// 利用者パネルのボタン: 吹き出しに、その画面に替えるキー（郵便箱 M・書庫 B・プロジェクト P）と横断検索のキーが出て、画面で m・b・p を押すと替わる。テキストFormの中で打っても替わらない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { currentScreen } from "../../../web/src/core/window"
@@ -29,12 +29,12 @@ const keyOf = (name: string) => {
   return key
 }
 
-test("郵便箱・書庫・プロジェクトのボタンの吹き出しに M・B・P が出る（横断検索には足さない）", () => {
+test("郵便箱・書庫・プロジェクトのボタンの吹き出しに M・B・P が出て、横断検索のボタンにもそのキーが出る", () => {
   renderCenter()
   expect(keyOf(CONTROL_CENTER_MESSAGES.Mailbox.ja)).toBe("M")
   expect(keyOf(CONTROL_CENTER_MESSAGES.Library.ja)).toBe("B")
   expect(keyOf(CONTROL_CENTER_MESSAGES.Projects.ja)).toBe("P")
-  expect(keyOf("横断検索")).toBeUndefined()
+  expect(keyOf("横断検索")).toBeTruthy()
 })
 
 test("m・b・p を押すと、その画面のボタンが押された状態になる。テキストFormの中で打っても替わらない", () => {

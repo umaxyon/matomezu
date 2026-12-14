@@ -142,6 +142,7 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Add ticket by AI": "Ticket hinzufügen",
   "@matomezu/taskboard:project order": "Projektreihenfolge",
   "@matomezu/taskboard:No projects": "Keine Projekte",
+  "@matomezu/taskboard:Project list": "Projektliste",
   "@matomezu/taskboard:Show project board": "Projekttafel anzeigen",
   "@matomezu/taskboard:Show story board": "Story-Tafel anzeigen",
   "@matomezu/taskboard:Show story map": "Story-Karte anzeigen",
