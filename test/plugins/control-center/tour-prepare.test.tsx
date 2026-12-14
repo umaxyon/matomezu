@@ -2,10 +2,12 @@
 // ツアーを「ここに留まる」で終えれば、出した画面のまま
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { NO_STATE } from "../../../web/src/core/def/plugin-state"
+import { LEFT_SIDE_PANEL_STATE } from "../../../web/src/plugins/base/left-side-panel/state"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { LIBRARY_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
-import { PROJECTS_BUTTON_LANDMARK } from "../../../web/src/plugins/control-center/usage-tour"
+import { PROJECTS_BUTTON_LANDMARK, WIDE_SEARCH_LANDMARK } from "../../../web/src/plugins/control-center/usage-tour"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { renderScreen } from "../../screen"
 
@@ -34,14 +36,11 @@ async function frames() {
   for (let i = 0; i < 3; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
 }
 
-async function startWithLibrary(store: Store) {
+async function startWithLibrary(store: Store, landmark: string = PROJECTS_BUTTON_LANDMARK.id) {
   act(() => store.setPluginState(CONTENT_AREA.id, controlCenter(store), LIBRARY_AREA))
   const run: TourRun = {
     key: "k",
-    spots: [
-      { text: "プロジェクトです", landmark: PROJECTS_BUTTON_LANDMARK.id, view: CONTROL_CENTER_SCREEN.id },
-      { text: "おしまい" },
-    ],
+    spots: [{ text: "プロジェクトです", landmark, view: CONTROL_CENTER_SCREEN.id }, { text: "おしまい" }],
     at: 0,
     seen: 1,
     asking: false,
@@ -67,4 +66,19 @@ test("ここに留まって終えると、プロジェクトを出したまま",
   fireEvent.click(tour().getByRole("button", { name: "ツアーを終える" }))
   fireEvent.click(screen.getByRole("button", { name: "ここに留まる" }))
   expect(area(store)).toBe(PROJECTS_AREA)
+})
+
+// 左サイドパネルが開いているか（閉じていれば値が無いか NO_STATE）
+const sidePanelOpen = (store: Store) => {
+  const v = pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, LEFT_SIDE_PANEL_STATE)
+  return v !== undefined && v !== NO_STATE
+}
+
+test("横断検索のボタンを指すスポットは横断検索のサイドパネルを開き、次のスポットへ進むと閉じる", async () => {
+  const store = renderScreen()
+  expect(sidePanelOpen(store)).toBe(false)
+  await startWithLibrary(store, WIDE_SEARCH_LANDMARK.id)
+  expect(sidePanelOpen(store)).toBe(true)
+  fireEvent.click(tour().getByRole("button", { name: "次へ" }))
+  expect(sidePanelOpen(store)).toBe(false)
 })
