@@ -42,4 +42,14 @@ export {
   MAILBOX_SCREEN_EXPAND,
 } from "./screen"
 export { type MAIL_BIRD_VISIT, MAIL_STATES, type MAILBOX_PICKED, type MAILBOX_TAB } from "./states"
+export {
+  INBOX_LIST_LANDMARK,
+  INBOX_QUESTION_TAB_LANDMARK,
+  INBOX_TABS_LANDMARK,
+  MAIL_LANDMARKS,
+  MAIL_OPENED_LANDMARK,
+  MAIL_TOUR,
+  MAILBOX_WHOLE_LANDMARK,
+  OUTBOX_WRITE_LANDMARK,
+} from "./tour"
 export { MAILBOX_UNREAD } from "./unread-setting"

@@ -9,6 +9,7 @@ import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { ProjectCreateButton } from "../project-create/ui"
 import { ImportProjectButton } from "../project-import/ImportProjectButton"
+import { useProjectListTourRef } from "../tour/tour-refs"
 import { LIST_OPEN } from "."
 import styles from "./ProjectListView.module.css"
 
@@ -18,6 +19,7 @@ export function ProjectListView() {
   const updateOpen = useUpdatePluginState(kit, LIST_OPEN)
   const projects = useRecords(PROJECT.id, { where: [] })
   const settings = useBoardSettings()
+  const tourRef = useProjectListTourRef()
   const ordered = orderedProjects(projects, settings.order)
   const ids = ordered.map(p => p.id)
   const shown = shownProjects(ordered, settings.shown).map(p => p.id)
@@ -36,7 +38,7 @@ export function ProjectListView() {
     settings.setShown(shown.includes(id) ? shown.filter(s => s !== id) : [...shown, id])
   }
   return (
-    <Panel className={styles.accordion}>
+    <Panel ref={tourRef} className={styles.accordion}>
       <Band folded={!open}>
         <button type="button" className={styles.head} aria-expanded={open} onClick={() => updateOpen(now => !now)}>
           <span className={styles.chevron}>
