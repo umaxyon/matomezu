@@ -359,4 +359,5 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:{n} stories": "{n} Storys",
   "@matomezu/taskboard:{n} priorities": "{n} Prioritäten",
   "@matomezu/taskboard:{n} volumes": "{n} Umfänge",
+  "@matomezu/taskboard:Usage tours…": "Bedienungsrundgänge…",
 } as const satisfies Partial<Record<MessageKey, string>>

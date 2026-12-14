@@ -849,8 +849,6 @@ export const DE_BASE = {
   "@matomezu/base:A place on this machine, an npm name or a URL":
     "Ein Ort auf diesem Rechner, ein npm-Name oder eine URL",
   "@matomezu/base:Read": "Lesen",
-  "@matomezu/base:The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL":
-    "Der Ordner des Plugins (der mit matomezu.json), eine zip- oder tgz-Datei, ein npm-Name (mit Version, z. B. @you/hello@1.2.0) oder eine https-URL",
   "@matomezu/base:Or send it from the browser": "Oder aus dem Browser senden",
   "@matomezu/base:Drop the plugin's folder or a zip here": "Ordner des Plugins oder eine zip-Datei hier ablegen",
   "@matomezu/base:Choose a zip…": "zip-Datei wählen…",
@@ -1149,4 +1147,25 @@ export const DE_BASE = {
   "@matomezu/base:{room} has waited {minutes} minutes": "{room} wartet seit {minutes} Minuten",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room} hat sich seit {minutes} Minuten in {work} nicht bewegt und wartet auf Ihre Antwort. Es wartet auf:",
+  "@matomezu/base:Usage tour": "Bedienungsrundgang",
+  "@matomezu/base:Usage tours": "Bedienungsrundgänge",
+  "@matomezu/base:{count} spots": "{count} Stationen",
+  "@matomezu/base:Start the tour": "Starten",
+  "@matomezu/base:No usage tours": "Keine Bedienungsrundgänge",
+  "@matomezu/base:A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL":
+    "Ordner eines Plugins, zip, tgz, npm-Name (@you/hello@1.2.0) oder https-URL",
+  "@matomezu/base:What can be given here": "Was hier angegeben werden kann",
+  "@matomezu/base:the plugins distributed bundled with matomezu itself":
+    "die Plugins, die mit matomezu selbst ausgeliefert werden",
+  "@matomezu/base:Bundled plugins": "Mitgelieferte Plugins",
+  "@matomezu/base:Plugins distributed bundled with matomezu itself":
+    "Plugins, die mit matomezu selbst ausgeliefert werden",
+  "@matomezu/base:What bundled plugins are": "Was mitgelieferte Plugins sind",
+  "@matomezu/base:Install a bundled plugin…": "Installieren…",
+  "@matomezu/base:A new version v{version} is bundled with matomezu":
+    "Eine neue Version v{version} ist in matomezu enthalten",
+  "@matomezu/base:Update a bundled plugin…": "Aktualisieren…",
+  "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
+  "@matomezu/base:New versions are available": "Neue Versionen verfügbar",
+  "@matomezu/base:Show in the plugin row": "In der Plugin-Zeile zeigen",
 } as const satisfies Partial<Record<MessageKey, string>>
