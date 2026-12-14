@@ -88,3 +88,21 @@ test("横断検索のボタンを指すスポットは横断検索のサイド�
   fireEvent.click(tour().getByRole("button", { name: "次へ" }))
   expect(sidePanelOpen(store)).toBe(false)
 })
+
+test("横断検索のスポットの前にほかのタブで左サイドパネルが開いていれば、離れるとそのタブで開き直す", async () => {
+  const store = renderScreen()
+  const other = {
+    entries: [{ tab: "@matomezu/test:other-tab", props: {} }],
+    tab: "@matomezu/test:other-tab",
+    stage: null,
+  }
+  act(() => store.setPluginState(LEFT_SIDE_PANEL_STATE.id, WINDOW_PLACE, other))
+  await startWithLibrary(store, WIDE_SEARCH_LANDMARK.id)
+  expect(pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, LEFT_SIDE_PANEL_STATE)?.entries).not.toEqual(
+    other.entries,
+  )
+  fireEvent.click(tour().getByRole("button", { name: "次へ" }))
+  expect(pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, LEFT_SIDE_PANEL_STATE)?.entries).toEqual(
+    other.entries,
+  )
+})

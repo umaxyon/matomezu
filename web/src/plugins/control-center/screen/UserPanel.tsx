@@ -20,6 +20,7 @@ import {
   GearIcon,
   HelpIcon,
   IconButton,
+  NO_LEFT_SIDE_PANEL,
   NO_UPDATE_STATUS,
   Panel,
   putForLandmark,
@@ -27,8 +28,11 @@ import {
   ToolSwitch,
   useAvatar,
   useBundledNewer,
+  useCloseLeftSidePanel,
   useLandmarkPrepare,
   useLandmarkRef,
+  useLeftSidePanel,
+  useOpenLeftSidePanel,
   useOpenSettings,
   useUpdateStatus,
   useUserName,
@@ -49,11 +53,10 @@ import {
   USAGE_TOURS_LANDMARK,
   WIDE_SEARCH_LANDMARK,
 } from "../usage-tour"
+import styles from "./UserPanel.module.css"
 
 // base のランドマーク: 開いている左サイドパネル（横断検索のボタンが出す物）
 const LEFT_SIDE_PANEL_LANDMARK_ID = "@matomezu/base:left-side-panel"
-
-import styles from "./UserPanel.module.css"
 
 // 設定画面の「更新」の設定カテゴリの id
 const UPDATE_CATEGORY = "@matomezu/base:settings-update" satisfies WidgetId
@@ -112,16 +115,23 @@ export function UserPanel({
   const readArea = useReadPluginState(kit, CONTENT_AREA)
   const setArea = useSetPluginState(kit, CONTENT_AREA)
   const showFor = useCallback((to: string) => () => putForLandmark(() => readArea(), setArea, to), [readArea, setArea])
-  // 横断検索のボタンのランドマークの準備: 横断検索のサイドパネルを開く（スポットを離れると、開いたままなら閉じる）
-  const searchNow = useRef(wideSearch)
-  searchNow.current = wideSearch
+  // 横断検索のボタンのランドマークの準備: 横断検索のサイドパネルを開く（スポットを離れると、横断検索のままなら前の様子に戻す。
+  // 前に閉じていれば閉じ、ほかのタブの組で開いていれば、その組とタブで開き直す）
+  const panel = useLeftSidePanel()
+  const openPanel = useOpenLeftSidePanel()
+  const closePanel = useCloseLeftSidePanel()
+  const searchNow = useRef({ wideSearch, panel })
+  searchNow.current = { wideSearch, panel }
   const openSearch = useCallback(() => {
-    if (searchNow.current.open) return () => {}
-    searchNow.current.toggle()
+    if (searchNow.current.wideSearch.open) return () => {}
+    const before = searchNow.current.panel
+    searchNow.current.wideSearch.toggle()
     return () => {
-      if (searchNow.current.open) searchNow.current.toggle()
+      if (!searchNow.current.wideSearch.open) return
+      if (before === NO_LEFT_SIDE_PANEL) closePanel()
+      else openPanel(before.entries, before.tab)
     }
-  }, [])
+  }, [openPanel, closePanel])
   // 題の左の巣箱の絵（見た目だけ。チケットの帯の巣箱のボタンと同じ絵を、そのコマンドの id で引く）
   const birdhouse = useUiCatalog().commandIcons.get(SCREEN_TOGGLE.id)
   const update = useUpdateStatus()
