@@ -1,8 +1,8 @@
-// 文字の幅と折り返し: 幅はフォントのデータの表（noto-sans-jp.ts）を足し合わせて出し、ブラウザには測らせない。
+// 文字の幅と折り返し: 幅はフォントのデータの表（page-font-widths.ts）を足し合わせて出し、ブラウザには測らせない。
 // 折り返しもここで決め、画面は行ごとに分けて描く（ブラウザには折り返させない）。どこで計算しても同じ行になる
 
 import { emojiGlyph, graphemes } from "./graphemes"
-import { NOTO_SANS_JP } from "./noto-sans-jp"
+import { PAGE_FONT_WIDTHS } from "./page-font-widths"
 
 export type Weight = 400 | 700
 
@@ -21,7 +21,7 @@ const opened = new Map<Weight, { start: Int32Array; end: Int32Array; width: Int3
 function tableOf(weight: Weight) {
   const have = opened.get(weight)
   if (have) return have
-  const runs = NOTO_SANS_JP[weight]
+  const runs = PAGE_FONT_WIDTHS[weight]
   const n = runs.length / 3
   const t = { start: new Int32Array(n), end: new Int32Array(n), width: new Int32Array(n) }
   for (let i = 0; i < n; i++) {
