@@ -10,6 +10,10 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Library": "Bibliothek",
   "@matomezu/control-center:Projects": "Projekte",
   "@matomezu/control-center:Wide search": "Breite Suche",
+  "@matomezu/control-center:User panel": "Benutzerbereich",
+  "@matomezu/control-center:Participant list": "Teilnehmerliste",
+  "@matomezu/control-center:User panel buttons": "Knöpfe des Benutzerbereichs",
+  "@matomezu/control-center:Control center left column": "Linke Spalte des Kontrollzentrums",
   "@matomezu/control-center:Show mailbox": "Postfach anzeigen",
   "@matomezu/control-center:Show library": "Bibliothek anzeigen",
   "@matomezu/control-center:Show projects": "Projekte anzeigen",
@@ -79,7 +83,6 @@ export const DE_CONTROL_CENTER = {
   "@matomezu/control-center:Usage tours": "Bedienungsrundgänge",
   "@matomezu/control-center:Control center screen buttons": "Bildschirmknöpfe des Kontrollzentrums",
   "@matomezu/control-center:Control center content area": "Inhaltsbereich des Kontrollzentrums",
-  "@matomezu/control-center:Participant list": "Teilnehmerliste",
   "@matomezu/control-center:Usage tours button": "Knopf für Bedienungsrundgänge",
   "@matomezu/control-center:Global settings and usage tours buttons":
     "Knöpfe für globale Einstellungen und Bedienungsrundgänge",

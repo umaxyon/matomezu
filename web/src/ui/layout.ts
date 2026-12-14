@@ -313,13 +313,17 @@ export function shownLayout(
   return skipped
 }
 
-// UI マッピングのうち、置いたウィジェットとダイアログのビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングから、届かなくなった物を落とす）
+// UI マッピングのうち、置いたウィジェットとビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングや、利用者が隠した物を重ねた UI マッピングから、届かなくなった物を落とす）
 export function onlyOpened(layout: LayoutDef, plugins: readonly Plugin[], ui: UiCatalog): LayoutDef {
   const named = {
     screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
     screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
   }
   const open = opened(layout, ui.widgets, named, [...ui.dialogSlots.values()].flat())
+  // 右クリックのメニューは、ビュー（プレゼンテーション・線・アイテム・ダイアログ）が開く物も数える（checkLayout と同じ）
+  for (const view of [...ui.presentationViews.values(), ...ui.connectors.values(), ...ui.items.values()])
+    for (const m of view.contextMenus ?? []) open.contextMenus.add(m)
+  for (const menus of ui.dialogContextMenus.values()) for (const m of menus) open.contextMenus.add(m)
   const keep = <T>(of: Record<string, T> | undefined, by: ReadonlySet<string>) =>
     Object.fromEntries(Object.entries(of ?? {}).filter(([k]) => by.has(k)))
   return {
