@@ -430,3 +430,94 @@ test("インストールの確かめは、同じ所から来た物なら有効�
     within(ask).getByText("新しい版で書いたページは読めない物のフォルダへ移ります（新しい版を入れると戻ります）"),
   ).toBeTruthy()
 })
+
+test("入れていない同梱プラグインは小見出し「同梱プラグイン」の下に並び、［インストール…］で常駐に読んでもらって、いつもの確かめから入れる", async () => {
+  const read: PluginSource[] = []
+  const installed: [string, string][] = []
+  const { store } = openPlugins([], [], undefined, {
+    stage: async source => {
+      read.push(source)
+      return {
+        state: "staged",
+        plugin: {
+          staged: "s1",
+          id: "@umaxyon/minigames",
+          title: "ミニゲームパック",
+          version: "0.1.0",
+          change: "first",
+          origin: { kind: "bundled" },
+          sameOrigin: false,
+          keepsOn: false,
+          unmet: [],
+          moved: [],
+          stops: [],
+        },
+      }
+    },
+    install: async (token, id) => {
+      installed.push([token, id])
+      return { state: "installed" }
+    },
+    unstage: async () => {},
+  })
+  const bundled = { id: "@umaxyon/minigames", title: "ミニゲームパック", version: "0.1.0", description: "遊ぶ" }
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, bundled: [{ ...bundled, state: "absent" }] }))
+  const panel = screen.getByRole("tabpanel", { name: "プラグイン" })
+  expect(within(panel).getByText("同梱プラグイン")).toBeTruthy()
+  fireEvent.click(within(panel).getByRole("button", { name: "同梱プラグインとは", hidden: true }))
+  expect(screen.getByText("matomezu本体に同梱で配布されているプラグイン")).toBeTruthy()
+  expect(within(panel).getByText("@umaxyon/minigames v0.1.0")).toBeTruthy()
+  fireEvent.click(within(panel).getByRole("button", { name: "インストール…", hidden: true }))
+  await waitFor(() => expect(read).toEqual([{ bundled: "@umaxyon/minigames" }]))
+  const ask = (await screen.findByText("「ミニゲームパック 0.1.0」をインストールしますか")).closest(
+    "dialog",
+  ) as HTMLElement
+  expect(within(ask).getByText("インストール元: matomezu本体に同梱で配布されているプラグイン")).toBeTruthy()
+  fireEvent.click(within(ask).getByRole("button", { name: "インストール", hidden: true }))
+  await waitFor(() => expect(installed).toEqual([["s1", "@umaxyon/minigames"]]))
+  // 入れた物（同じか新しい版・ほかの所から入れた物）は小見出しに並べない
+  act(() =>
+    store.setHostPlugins({ enabled: [], versions: {}, names: {}, bundled: [{ ...bundled, state: "installed" }] }),
+  )
+  expect(within(panel).queryByText("同梱プラグイン")).toBeNull()
+})
+
+test("同梱プラグインから入れた物の行には、同梱の版が新しいときだけ新しい版と［更新…］を出し、「更新」の設定カテゴリにも出して、押すとその行に絞る", async () => {
+  const read: PluginSource[] = []
+  const { store } = openPlugins([], [], undefined, {
+    stage: async source => {
+      read.push(source)
+      return { state: "refused" }
+    },
+    install: async () => ({ state: "installed" }),
+    unstage: async () => {},
+  })
+  const frame = { id: "@ex/frame", title: "枠", version: "1.1.0" }
+  const show = (state: "newer" | "installed" | "elsewhere") =>
+    act(() =>
+      store.setHostPlugins({
+        enabled: [],
+        versions: { "@ex/frame": "1.0.0" },
+        names: {},
+        bundled: [{ ...frame, state }],
+      }),
+    )
+  const panel = screen.getByRole("tabpanel", { name: "プラグイン" })
+  for (const state of ["installed", "elsewhere"] as const) {
+    show(state)
+    expect(within(panel).queryByText("新しい版 v1.1.0 が matomezu に入っています")).toBeNull()
+  }
+  show("newer")
+  expect(within(panel).getByText("新しい版 v1.1.0 が matomezu に入っています")).toBeTruthy()
+  expect(within(panel).queryByText("同梱プラグイン")).toBeNull()
+  fireEvent.click(within(panel).getByRole("button", { name: "更新…", hidden: true }))
+  await waitFor(() => expect(read).toEqual([{ bundled: "@ex/frame" }]))
+  expect(await screen.findByText("インストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
+  fireEvent.click(screen.getByRole("tab", { name: "更新" }))
+  const updates = screen.getByRole("tabpanel", { name: "更新" })
+  expect(within(updates).getByText("新しい版があります")).toBeTruthy()
+  expect(within(updates).getByText("v1.0.0 → v1.1.0")).toBeTruthy()
+  fireEvent.click(within(updates).getByRole("button", { name: "プラグインの行で見る", hidden: true }))
+  expect(screen.getByRole("tabpanel", { name: "プラグイン" })).toBeTruthy()
+  expect(screen.getByText(/だけを出しています/)).toBeTruthy()
+})

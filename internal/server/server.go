@@ -475,6 +475,9 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	if enabled, ok := o.Hub.EnabledPlugins(); ok {
 		data["enabledPlugins"] = enabled
 	}
+	if bundled := o.Hub.BundledPlugins(files); len(bundled) > 0 {
+		data["bundledPlugins"] = bundled
+	}
 	if s := o.Hub.HostStatus(); s.HostID != "" {
 		data["host"] = s
 		data["hostPeers"] = o.Hub.HostPeers()

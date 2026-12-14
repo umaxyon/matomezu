@@ -311,6 +311,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           plugins.map(p => [p.id, { title: p.title, ...(p.description ? { description: p.description } : {}) }]),
         ),
         origins: Object.fromEntries(plugins.flatMap(p => (p.origin ? [[p.id, p.origin]] : []))),
+        ...(data.bundledPlugins ? { bundled: data.bundledPlugins } : {}),
         ...(data.pluginProblems ? { problems: data.pluginProblems } : {}),
       }
       instance?.setHostPlugins(hostPlugins)

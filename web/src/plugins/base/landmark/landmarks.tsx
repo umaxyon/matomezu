@@ -1,10 +1,18 @@
 // ランドマークの表: matomezu 外観枠の物の要素を、ランドマークの名前（列挙 landmark の値の id）で引く。表はビューの中だけの物で、データに残さない。
 // 同じ名前の物はいくつも描かれる（分けて並べたスクリーン・描いたまま隠したスクリーン）ので、引くときに、窓の中で今見えている 1 つを選ぶ。
-// メニューなどの入れ物の中で隠れている物は、入れ物が Revealable の hold を実装していれば、holdLandmarkOpen で開いたままにして見せられる
+// メニューなどの入れ物の中で隠れている物は、入れ物が Revealable の hold を実装していれば、presentLandmark で開いたままにして見せられる。
+// ランドマークの準備: 描くプラグインは、そのランドマークを指して意味の通る様子にする関数（その画面を出す・物を選ぶ・メニューを開く。戻す関数を返す）を、
+// いつも描かれている入れ物の要素に結んで登録できる（useLandmarkPrepare）。presentLandmark は、窓の中で入れ物が見えている 1 つの準備を呼ぶ
 import { useCallback, useRef } from "react"
 import { holdAround } from "../stand/revealable"
 
 const table = new Map<string, Set<HTMLElement>>()
+
+// 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
+type Preparer = { el: HTMLElement; prepare: { current: () => () => void } }
+const preparers = new Map<string, Set<Preparer>>()
+// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた直後は、まだ描かれていない）
+const WAIT_FRAMES = 30
 
 // 自分の要素にランドマーク name を付ける ref（要素が外れたら表から除く）
 export function useLandmarkRef<E extends HTMLElement>(name: string): (el: E | null) => void {
@@ -22,13 +30,51 @@ export function useLandmarkRef<E extends HTMLElement>(name: string): (el: E | nu
   )
 }
 
-// ランドマーク name が今見えていなければ、それを囲む入れ物（どれが見える所にあるかは入れ物が決めるので、描かれた全部）に見せたまま持つよう頼み、
-// 離す関数を返す（見えていれば何もしない）
-export function holdLandmarkOpen(name: string): () => void {
-  if (landmarkElement(name)) return () => {}
-  const releases = [...(table.get(name) ?? [])].filter(el => el.isConnected).map(holdAround)
-  return () => {
-    for (const release of releases) release()
+// ランドマーク name の準備 prepare を、ref を付けた要素（いつも描かれている入れ物）に結ぶ ref（要素が外れたら表から除く）。
+// prepare は、そのランドマークを指して意味の通る様子にし、戻す関数を返す（データは変えない。戻すのは自分が入れた値のままのときだけ）
+export function useLandmarkPrepare<E extends HTMLElement>(
+  name: string,
+  prepare: () => () => void,
+): (el: E | null) => void {
+  const latest = useRef(prepare)
+  latest.current = prepare
+  const held = useRef<Preparer | null>(null)
+  return useCallback(
+    (el: E | null) => {
+      if (held.current) preparers.get(name)?.delete(held.current)
+      held.current = null
+      if (!el) return
+      const entry = { el, prepare: latest }
+      const set = preparers.get(name) ?? new Set<Preparer>()
+      set.add(entry)
+      preparers.set(name, set)
+      held.current = entry
+    },
+    [name],
+  )
+}
+
+// ランドマーク name を見せる: 準備があれば、入れ物が窓の中で見えている 1 つの準備を呼ぶ（見えるまで少し待つ）。
+// ランドマークが今見えていなければ、それを囲む入れ物（どれが見える所にあるかは入れ物が決めるので、描かれた全部）に見せたまま持つよう頼む。
+// 離す関数を返す（keep なら、準備は戻さずに残す）
+export function presentLandmark(name: string): (keep: boolean) => void {
+  const holds = landmarkElement(name) ? [] : [...(table.get(name) ?? [])].filter(el => el.isConnected).map(holdAround)
+  const restores: (() => void)[] = []
+  let frame = 0
+  const attempt = (left: number) => {
+    const all = [...(preparers.get(name) ?? [])]
+    const shown = all.find(p => shownInWindow(p.el))
+    if (shown) restores.push(shown.prepare.current())
+    else if (all.length > 0 && left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
+  }
+  attempt(WAIT_FRAMES)
+  let released = false
+  return keep => {
+    if (released) return
+    released = true
+    cancelAnimationFrame(frame)
+    for (const release of holds) release()
+    if (!keep) for (const restore of restores) restore()
   }
 }
 
