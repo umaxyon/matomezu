@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { INBOX_QUESTION } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
-import { FIRST_TAB, OUTBOX_LETTER_TAB } from "../../../web/src/plugins/base/mail/inbox"
+import { FIRST_TAB, type MailboxTab, OUTBOX_LETTER_TAB } from "../../../web/src/plugins/base/mail/inbox"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAILBOX_SCREEN } from "../../../web/src/plugins/base/mail/screen"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "../../../web/src/plugins/base/mail/states"
@@ -59,7 +59,7 @@ async function frames() {
   for (let i = 0; i < 3; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
 }
 
-async function start(mails: readonly Mail[]) {
+async function start(mails: readonly Mail[], startTab?: MailboxTab) {
   const store = renderScreen()
   act(() =>
     store.receive(
@@ -71,6 +71,7 @@ async function start(mails: readonly Mail[]) {
       [],
     ),
   )
+  if (startTab) act(() => store.setPluginState(MAILBOX_TAB.id, controlCenter(store), startTab))
   const view = MAILBOX_SCREEN.id
   const run: TourRun = {
     key: "k",
@@ -123,4 +124,17 @@ test("郵便が無ければ、一覧を指すスポットは何も選ばない",
   const store = await start([])
   expect(picked(store)).toBe(NO_STATE)
   expect(screen.queryByText("（指す物は今の画面に出ていません）")).toBeNull()
+})
+
+test("送信箱のタブから始めると、一覧を指すスポットは初めのタブにして最初の郵便を選び、離れると送信箱に戻す", async () => {
+  const store = await start([letter], OUTBOX_LETTER_TAB)
+  expect(tab(store)).toEqual(FIRST_TAB)
+  expect(picked(store)).toBe(letter.id)
+  expect(seen(store)).toBe(false)
+  await next()
+  await next()
+  expect(picked(store)).toBe(NO_STATE)
+  await next()
+  await next()
+  expect(tab(store)).toEqual(OUTBOX_LETTER_TAB)
 })
