@@ -69,6 +69,13 @@ export function ControlCenterScreen() {
   const first = useRef(current?.id)
   const switched = useRef(false)
   if (current?.id !== first.current) switched.current = true
+  // それまで出していた画面（滑り込む間、その裏に見せる。出した画面が替わったら、それまで出していた物になる）
+  const last = useRef(current?.id)
+  const previous = useRef<string>(undefined)
+  if (current?.id !== last.current) {
+    previous.current = last.current
+    last.current = current?.id
+  }
   // 場所の値と比べる（置かれていない画面を指してプロジェクトに落ちている間に［プロジェクト］を押せば、値もプロジェクトに直す）
   const show = (to: string) => {
     if (to === shownId) return
@@ -92,7 +99,12 @@ export function ControlCenterScreen() {
         </div>
         <div className={styles.content} data-max={retreat.left} ref={contentLandmark}>
           {areas.map(({ id, footer, View }) => (
-            <ScreenPane key={id} shown={id === current?.id} slideIn={switched.current}>
+            <ScreenPane
+              key={id}
+              shown={id === current?.id}
+              previous={id === previous.current}
+              slideIn={switched.current}
+            >
               <ControlCenterMaximizeScope shown={id === current?.id}>
                 {footer !== undefined ? (
                   <div className={styles.overRoom}>

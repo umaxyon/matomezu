@@ -29,7 +29,7 @@ export function useKlondike(): KlondikeGame | undefined {
 }
 
 // Tables not ended (newest first)
-export function useKlondikeLeft(): readonly KlondikeGame[] {
+function useKlondikeLeft(): readonly KlondikeGame[] {
   const games = useRecords(KLONDIKE_GAME.id, {
     where: [],
     order: { key: "startedAt", dir: "desc" },

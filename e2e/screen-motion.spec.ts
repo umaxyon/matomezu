@@ -1,5 +1,6 @@
 // スクリーンの動き: 窓いっぱいに開くブックスクリーンは、ほかのスクリーンの上を右から滑り込む（後ろの物は動かない）。
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
+import type { Locator } from "@playwright/test"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
@@ -219,4 +220,20 @@ test("「画面を分割」では、下の段のスクリーンの上の縁に�
   const borderTop = (sel: string) => page.locator(sel).evaluate(e => getComputedStyle(e).borderTopWidth)
   expect(await borderTop('section [data-row="true"]')).toBe("1px")
   expect(await borderTop(BOOK)).toBe("0px")
+})
+
+test("コントロールセンターで画面を替えると、滑り込む画面の裏にはそれまで出していた画面が見える", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  // コンテンツエリアに重ねた画面の 1 枚ずつ（書庫の物はフォルダのツリーを持つ）
+  const panes = page.locator("[data-slide-in]")
+  const library = panes.filter({ has: page.getByRole("navigation", { name: "フォルダ", includeHidden: true }) })
+  const z = (pane: Locator) => pane.evaluate(e => Number(getComputedStyle(e).zIndex))
+  const others = panes.filter({ hasNot: page.getByRole("region", { name: "郵便箱" }) })
+  const behind = await Promise.all((await others.all()).map(z))
+  expect(behind.length).toBeGreaterThan(1)
+  expect(await z(library)).toBe(Math.max(...behind))
+  expect(behind.filter(v => v === Math.max(...behind))).toHaveLength(1)
 })
