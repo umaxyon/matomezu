@@ -1,6 +1,7 @@
 // タスクボードが描く物に、使い方のツアー「タスクボード」のランドマーク（index.ts）を付ける ref と、その準備。
 // 準備は、コンテンツエリアにプロジェクトの画面を出す・一覧を開く・最初に出ているタスクボードのボードを替えるだけで、設定（出すプロジェクトのチェックなど）は変えない。
-// 一覧を開くのとボードを替えるのは、スポットを離れると、入れた値のままなら前に戻す。どれもブラウザの履歴に積まずに書き換える
+// 一覧を開くのとボードを替えるのは、スポットを離れると、入れた値のままなら前に戻す。ボードを替える・戻すのはブラウザの履歴に積まずに書き換える。
+// プロジェクトの画面を出すのは、ほかの画面を出すのと同じく履歴に積む（戻さないので、ブラウザの戻るで前の画面に戻れるように）
 import { useMemo } from "react"
 import { useReadPluginState, useReplaceHistory, useSetPluginState } from "../../../plugin-api/ui"
 import { putForLandmark, useLandmarkPrepare, useLandmarkRef } from "../../base/ui"
@@ -31,21 +32,12 @@ function all<E>(...refs: readonly Ref<E>[]): Ref<E> {
 export function useProjectListTourRef(): Ref<HTMLElement> {
   const readOpen = useReadPluginState(kit, LIST_OPEN)
   const setOpen = useSetPluginState(kit, LIST_OPEN)
-  const replaceHistory = useReplaceHistory()
   const showProjects = useShowProjectsArea()
   const landmark = useLandmarkRef<HTMLElement>(PROJECT_LIST_LANDMARK.id)
   const open = useLandmarkPrepare<HTMLElement>(PROJECT_LIST_LANDMARK.id, () =>
-    putForLandmark(
-      () => readOpen(),
-      v => {
-        replaceHistory()
-        setOpen(v)
-      },
-      true,
-    ),
+    putForLandmark(() => readOpen(), setOpen, true),
   )
   const projects = useLandmarkPrepare<HTMLElement>(TASKBOARD_WHOLE_LANDMARK.id, () => {
-    replaceHistory()
     showProjects()
     return () => {}
   })

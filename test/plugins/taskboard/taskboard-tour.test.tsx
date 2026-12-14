@@ -2,31 +2,38 @@
 // 一覧を指すスポットは一覧を開き、レーン・ストーリーの地図を指すスポットは最初に出ているタスクボードのボードを替える。離れると、一覧とボードは前に戻す。設定は変えない
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { MOTION_MS } from "../../../web/src/plugins/base"
+import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
 import type { UsageTourData } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { SHOWN_BOARD } from "../../../web/src/plugins/taskboard/board"
 import { LIST_OPEN } from "../../../web/src/plugins/taskboard/project-list"
-import { TASKBOARD_TOUR } from "../../../web/src/plugins/taskboard/tour"
+import { BOARD_LANES_LANDMARK, TASKBOARD_TOUR } from "../../../web/src/plugins/taskboard/tour"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
 import { worldRows } from "../../support"
 
 // 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる。鳥が描き直し続けないよう、動きを減らす設定にする
+// （motion を true にしたテストだけ、ボードを替えるときに中身を滑らせる）
 const rect = HTMLElement.prototype.getBoundingClientRect
 const media = globalThis.matchMedia
+let motion = false
 beforeAll(() => {
   HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
   globalThis.matchMedia = (query: string) =>
-    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
+    Object.defineProperty(media(query), "matches", { value: !motion && query.includes("reduced-motion") })
 })
 afterAll(() => {
   HTMLElement.prototype.getBoundingClientRect = rect
   globalThis.matchMedia = media
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  motion = false
+})
 
 type Store = ReturnType<typeof renderScreen>
 
@@ -42,7 +49,7 @@ async function frames() {
 }
 
 // プロジェクトを 1 つ作り（projects が false なら作らない）、コンテンツエリアに郵便箱を出してから、ツアーのスポットを文だけ替えて始める
-async function start({ projects = true, board }: { projects?: boolean; board?: "map" } = {}) {
+async function start({ projects = true, board }: { projects?: boolean; board?: "map" | "story" } = {}) {
   const store = renderScreen()
   act(() => store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {} }, []))
   let project = ""
@@ -52,7 +59,13 @@ async function start({ projects = true, board }: { projects?: boolean; board?: "
       project = done.ok ? (done.result as { project: string }).project : ""
     })
   }
-  if (board) act(() => store.setPluginState(SHOWN_BOARD.id, WINDOW_PLACE, { [project]: { kind: board } }))
+  if (board === "map") act(() => store.setPluginState(SHOWN_BOARD.id, WINDOW_PLACE, { [project]: { kind: board } }))
+  if (board === "story")
+    act(() => {
+      const done = store.actions.perform("@matomezu/taskboard:story-add", { project, name: "ログイン" })
+      const story = done.ok ? (done.result as { story: string }).story : ""
+      store.setPluginState(SHOWN_BOARD.id, WINDOW_PLACE, { [project]: { kind: "story", story } })
+    })
   act(() => store.setPluginState(CONTENT_AREA.id, controlCenter(store), MAILBOX_AREA))
   const settings = store.state.getState().settings
   const run: TourRun = {
@@ -121,4 +134,20 @@ test("プロジェクトが無くても、プロジェクトの画面と一覧�
   await next()
   expect(listOpen(store)).toBe(true)
   expect(missing()).toBeNull()
+})
+
+test("ストーリーのボードから滑らせてプロジェクトボードにしても、前の中身が外れたあと、レーンのランドマークは今の中身に残る", async () => {
+  const { store, project } = await start({ board: "story" })
+  await next()
+  await next()
+  // レーンを指すスポットへ移るときだけ、中身を滑らせる
+  motion = true
+  fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "次へ" }))
+  motion = false
+  await frames()
+  expect(shownBoard(store)[project]).toEqual({ kind: "project" })
+  expect(document.querySelectorAll("[data-pane]").length).toBe(2)
+  await act(() => new Promise<void>(done => setTimeout(done, MOTION_MS + 50)))
+  expect(document.querySelectorAll("[data-pane]").length).toBe(1)
+  expect(landmarkElement(BOARD_LANES_LANDMARK.id)).not.toBeNull()
 })

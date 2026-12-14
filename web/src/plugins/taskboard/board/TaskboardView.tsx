@@ -122,10 +122,11 @@ export function TaskboardView() {
             >
               <BoardSlide
                 shown={shown}
+                // ランドマークは今の中身にだけ付ける（滑らせる間の前の中身には付けない）
                 render={board =>
                   board.kind === "map" ? (
                     <StoryMap
-                      ref={first ? tour.map : undefined}
+                      ref={first && board === shown ? tour.map : undefined}
                       project={project}
                       stories={projectStories}
                       tickets={allTickets.filter(x => x.project === project.id)}
@@ -133,7 +134,7 @@ export function TaskboardView() {
                     />
                   ) : (
                     <BoardLanes
-                      ref={first ? tour.lanes : undefined}
+                      ref={first && board === shown ? tour.lanes : undefined}
                       project={project}
                       top={first}
                       {...laneViewOf(project, board, tickets, filter)}
