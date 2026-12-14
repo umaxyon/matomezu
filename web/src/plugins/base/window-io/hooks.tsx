@@ -20,7 +20,7 @@ export function useOpenInNewTab(): (url: string) => void {
   return useInstance().openInNewTab
 }
 
-// 字（Noto Sans JP）の @font-face のファイルの URL（画面の外の文書に、同じ字を読ませるときに使う）
+// ページの字（Noto Sans JP・KR・SC・TC）の @font-face のファイルの URL（画面の外の文書に、同じ字を読ませるときに使う）
 export function useFontsCss(): string {
   return useInstance().fontsCss
 }

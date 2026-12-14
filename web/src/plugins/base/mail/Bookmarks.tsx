@@ -23,6 +23,7 @@ export function MailBookmarks() {
   const bookmarks = useMemo(
     (): Bookmark[] =>
       mailBookmarksOf(
+        catalog,
         mailbox.filter(m => !m.seenAt),
         participants,
         workrooms,

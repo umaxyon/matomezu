@@ -170,6 +170,32 @@ test("… で切る CSS は OneLineText と、並びの容器ごと切る所だ�
   expect(cut.filter(rel => containers[rel] === undefined)).toEqual([])
 })
 
+// ページの字（幅を base の文字の幅で測る字）の字体と字の機能は、base が窓の全体に置く --page-font・--page-font-features を読み、定義し直さない。
+// 字体の名前と、字詰めなどの字の機能を CSS に書くのは base の page-font.module.css だけ。字体を読む規則は、字の機能も読む（言語ごとの置き換えで幅が変わらないように）
+test("ページの字の字体と字の機能は --page-font・--page-font-features を読む", () => {
+  const own = "plugins/base/text/page-font.module.css"
+  const css = filesEnding(SRC, ".css").map(f => ({ rel: relative(SRC, f), text: readFileSync(f, "utf8") }))
+  expect(
+    css
+      .filter(f => f.rel !== own && /Noto Sans|"palt"|"locl"/.test(f.text.replace(/\/\*[\s\S]*?\*\//g, "")))
+      .map(f => f.rel),
+  ).toEqual([])
+  const rules = css.flatMap(f =>
+    [...f.text.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(m => ({
+      rel: f.rel,
+      sel: (m[1] ?? "").trim(),
+      body: m[2] ?? "",
+    })),
+  )
+  const lacking = rules.filter(
+    r =>
+      /font-family:\s*var\(--page-font\)/.test(r.body) &&
+      !/font-feature-settings:\s*var\(--page-font-features\)/.test(r.body),
+  )
+  expect(lacking.map(r => `${r.rel} ${r.sel}`)).toEqual([])
+  expect(css.filter(f => /var\(--page-font/.test(f.text)).length).toBeGreaterThan(10)
+})
+
 // 画面に出す日時と数は利用者の言語の書き方で書くので、言語を省いて書かない（省くとブラウザの言語で出る。画面に出さない鍵は言語を決め打ちしてよい）
 test("日時と数を、言語を渡さずに書かない（toLocale…String・Intl の書き方）", () => {
   const bare =

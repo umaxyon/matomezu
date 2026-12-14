@@ -3,7 +3,7 @@
 // 伸び続けないように）。中の大きさが変わったら（画像を読み終えたなど）と、字を読み終えたら測り直す。組んだら onDrawn、高さを決めたら onHeight で知らせる
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { HtmlDocument } from "../../../base"
-import { useFontsCss } from "../../../base/ui"
+import { useFontsCss, usePageFont } from "../../../base/ui"
 import { type DrawnText, drawInto, frameSrcdoc } from "./frame"
 
 // 組んだ文書: 枠の文書と、描いた字のノード
@@ -30,6 +30,7 @@ export function HtmlFrame({
   onHeight(height: number): void
 }) {
   const fontsCss = useFontsCss()
+  const family = usePageFont()
   const frame = useRef<HTMLIFrameElement | null>(null)
   const [loaded, setLoaded] = useState<Document | null>(null)
   const latest = useRef({ onDrawn, onHeight, minHeight })
@@ -46,7 +47,7 @@ export function HtmlFrame({
   })
   useLayoutEffect(() => {
     if (!loaded) return
-    latest.current.onDrawn({ doc: loaded, texts: drawInto(loaded, tree, fontsCss) })
+    latest.current.onDrawn({ doc: loaded, texts: drawInto(loaded, tree, fontsCss, family) })
     measure.current()
     // 字のファイルを読み、字を読み終えたら測り直す（読む前は代わりの字で描いている）
     const fonts = loaded.querySelector<HTMLLinkElement>("head > link[rel=stylesheet]")
@@ -61,7 +62,7 @@ export function HtmlFrame({
       live = false
       fonts?.removeEventListener("load", afterFonts)
     }
-  }, [loaded, tree, fontsCss])
+  }, [loaded, tree, fontsCss, family])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 短くしない高さが替われば測り直す
   useLayoutEffect(() => measure.current(), [minHeight])
   useEffect(() => {

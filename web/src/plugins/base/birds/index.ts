@@ -14,3 +14,4 @@ export const BIRD_TITLES = {
   suzume: "Sparrow",
   fukurou: "Barn owl",
 } as const satisfies Record<Bird, string>
+export { BIRD_PALETTE, BIRD_PALETTE_VALUES, type BirdPaletteTable } from "./colors"

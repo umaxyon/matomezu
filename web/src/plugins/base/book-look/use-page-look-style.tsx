@@ -1,13 +1,14 @@
 // ページを描く所に付ける CSS 変数: 描いているページ（ui/scope.tsx の描いている場所）のテーマの値と文字の色の値（どちらもダイアログの下書きを重ねる）と、
-// ページのタイプのプラグインのテーマキー（--<名前>）。テーマはページごとなので、ページを描く所ごとに置く:
+// ページのタイプのプラグインのテーマキー（--<名前>）と、今の言語のページの字の字体の並び（--page-font）。テーマはページごとなので、ページを描く所ごとに置く:
 // ステージは開いているページ、ステージの外で見るだけに描くページ（印刷区画・サムネイル・スクラップ）は、そのページ（PageLook で包む）
 
 import { type CSSProperties, type ReactNode, useMemo } from "react"
 import { NO_PAGE } from "../../../core/stage"
-import { useCatalog } from "../../../ui/store-context"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { tokenScopeOf } from "../../../ui/theme-vars"
 import { useShownPage } from "../../../ui/view-hooks"
 import { markerColorOf, markerVars, textColorVars } from "../text"
+import { pageFontFamily } from "../text/page-font"
 import { useTextColors } from "../text/use-text-colors"
 import { usePageThemeVars } from "./use-page-theme-vars"
 
@@ -24,15 +25,17 @@ export function usePageLookStyle(): CSSProperties {
   const page = useShownPage()
   const type = page === NO_PAGE ? undefined : page.type
   const catalog = useCatalog().core
+  const lang = useMatomezuState(s => s.lang)
   return useMemo(
     () =>
       ({
+        "--page-font": pageFontFamily(lang),
         ...(colors ? { ...theme, ...textColorVars(colors), ...SEARCH_LOOK } : {}),
         ...(type === undefined
           ? {}
           : { ...markerVars(markerColorOf(catalog, { type })), ...tokenScopeOf(catalog, type) }),
       }) as CSSProperties,
-    [theme, colors, catalog, type],
+    [theme, colors, catalog, type, lang],
   )
 }
 
