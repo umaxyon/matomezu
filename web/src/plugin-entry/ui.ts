@@ -267,6 +267,7 @@ export {
   useBookOpenChoice,
   useBookWork,
   useBrowsersInUse,
+  useBundledNewer,
   useCanImportArchive,
   useChangeUserSettings,
   useClipPasteAt,

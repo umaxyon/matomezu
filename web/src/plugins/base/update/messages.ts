@@ -4,6 +4,9 @@ import { defineMessages } from "../../../core/i18n/messages"
 export const UPDATE_MESSAGES = defineMessages({
   "matomezu was updated": { en: "matomezu was updated", ja: "matomezu が更新されました" },
   "{from} → {to}": { en: "{from} → {to}", ja: "{from} → {to}" },
+  "v{from} → v{to}": { en: "v{from} → v{to}", ja: "v{from} → v{to}" },
+  "New versions are available": { en: "New versions are available", ja: "新しい版があります" },
+  "Show in the plugin row": { en: "Show in the plugin row", ja: "プラグインの行で見る" },
   "The data format changed": { en: "The data format changed", ja: "データの形が変わりました" },
   "The screen was updated": { en: "The screen was updated", ja: "画面が新しくなりました" },
   "The data was restored": { en: "The data was restored", ja: "データがリストアされました" },

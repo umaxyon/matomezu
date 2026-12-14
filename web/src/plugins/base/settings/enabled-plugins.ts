@@ -133,6 +133,8 @@ export const originText = (o: InstallOrigin, t: Say): string => {
       return o.url
     case "upload":
       return t("a zip sent from the browser")
+    case "bundled":
+      return t("the plugins distributed bundled with matomezu itself")
   }
 }
 
