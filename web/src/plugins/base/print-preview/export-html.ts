@@ -2,6 +2,7 @@
 // 読むだけの HTML のファイル 1 つにする。外の物は何も読まない（CSP で止める。画像と字は data: で中に入れる）。スクリプトはそれだけ（ハッシュで許す）。
 // 紙の並びは、印刷プレビューの並べ方（縦・横）。狭い画面（スマホ）では縦。刷ると、全部のタブの紙を 1 枚ずつ刷る
 
+import { pageFontFamily } from "../text/page-font"
 import type { SheetFlow } from "./settings"
 
 // 書き出す物
@@ -55,7 +56,7 @@ export function exportDocumentHtml(d: ExportDocument): string {
     `<meta http-equiv="Content-Security-Policy" content="${attr(csp)}">`,
     `<title>${text(d.title)}</title>`,
     `<style>${styleText(d.fonts)}</style><style>${styleText(d.css)}</style><style>${VIEWER_CSS}</style></head>`,
-    `<body class="mz-export"><header class="mz-head"><div class="mz-title">${text(d.title)}</div>${tabs}</header>`,
+    `<body class="mz-export" style="${attr(`--page-font: ${pageFontFamily(d.lang)}`)}"><header class="mz-head"><div class="mz-title">${text(d.title)}</div>${tabs}</header>`,
     `<main class="mz-view"><div class="mz-world" style="${attr(d.worldStyle)}">${sheets}</div></main>`,
     `<div class="mz-zoom">${zoom}</div>`,
     `<script>${d.script}</script></body></html>`,
@@ -77,7 +78,7 @@ export const attributesText = (attrs: readonly (readonly [string, string])[]): s
 // 色は写した画面のスキンの CSS 変数で、無いときの色を添える
 const VIEWER_CSS = `
 html, body { margin: 0 !important; height: 100% !important; overflow: hidden !important; background: var(--skin-stage, #e6e8ec) !important; }
-body.mz-export { display: flex; flex-direction: column; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: var(--skin-text, #222); }
+body.mz-export { display: flex; flex-direction: column; font-family: var(--page-font); font-size: 14px; color: var(--skin-text, #222); }
 .mz-head { flex: none; display: flex; align-items: flex-end; gap: 16px; min-height: 40px; padding: 0 12px; background: var(--skin-surface-raised, #fafafa); border-bottom: 1px solid var(--skin-border, #ccc); }
 .mz-title { align-self: center; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30%; }
 .mz-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; min-width: 0; }
