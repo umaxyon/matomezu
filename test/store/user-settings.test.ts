@@ -16,6 +16,7 @@ import {
   langOf,
   participantAliveMs,
   participantLapsesAt,
+  settingsWithMappingChangesCleared,
   skinOf,
   userSetting,
   type WakeReach,
@@ -197,4 +198,17 @@ test("残した設定は捨てずに持ち、このインスタンスで使え�
   expect(skinOf(CORE_CATALOG, kept.settings)).toBe("auto")
   expect(keyChangesOf(CORE_CATALOG, kept.settings)).toEqual(NO_KEY_CHANGES)
   expect(pick("broken").settings).toEqual({})
+})
+
+test("UI マッピングの差分を消した設定は、その項目だけを除く。項目が無いか空なら変えない", () => {
+  const mapping = "@matomezu/base:ui-mapping-changes"
+  const other = { "@matomezu/base:language": "ja" }
+  expect(
+    settingsWithMappingChangesCleared(CORE_CATALOG, {
+      ...other,
+      [mapping]: { "@matomezu/base:top": { hidden: ["a"] } },
+    }),
+  ).toEqual(other)
+  expect(settingsWithMappingChangesCleared(CORE_CATALOG, other)).toBeUndefined()
+  expect(settingsWithMappingChangesCleared(CORE_CATALOG, { ...other, [mapping]: {} })).toBeUndefined()
 })

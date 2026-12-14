@@ -42,6 +42,8 @@ export const WARNINGS = {
   W041: "book {book} ({title}): {pages} page(s) were written by a newer version of a plugin than the one added (kept as they are, not readable; they come back when the plugin is updated)",
   W042: "record {id} of {subject} was written by a newer version of its plugin than the one added (kept as it is, not used; it comes back when the plugin is updated)",
   W043: "record {id} of {subject}: {pages} page copy(s) could not be moved to the versions of their definitions (kept as they are, shown as unreadable)",
+  W044: "language pack {id}: alsoFor {tag} is the language {other} itself (not used for choosing {lang})",
+  W045: "language pack {id}: alsoFor {tag} is in the alsoFor of {other} too (neither is chosen from {tag})",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

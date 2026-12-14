@@ -312,8 +312,8 @@ export interface PluginKit<P extends string, M extends MessageMap> {
   // キーの既定のキーバインド 1 つ（command はコマンドの本当の id。args はそのコマンドの引数の型。title は自分の文言の短い鍵）
   defineKey<const K extends KeyDef>(def: K & { title?: keyof M & string }): Omit<K, "id"> & { id: Owned<P, K["id"]> }
 
-  // 言語パック: id は言語から付ける（「プラグインの id:言語」）
-  defineLanguagePack<const L extends Omit<LanguagePackDef, "id">>(def: L): L & { id: Owned<P, L["lang"]> }
+  // 言語パック: id は言語から付ける（「プラグインの id:言語を小文字にした物」）
+  defineLanguagePack<const L extends Omit<LanguagePackDef, "id">>(def: L): L & { id: Owned<P, Lowercase<L["lang"]>> }
 
   // 開くときに A の値を渡すダイアログ（kit.defineDialogWith<渡す値の型>()({ id, title })。title は自分の文言の短い鍵）
   defineDialogWith<A>(): <const Id extends string, const T extends keyof M & string>(
@@ -413,7 +413,7 @@ export function pluginKit<const P extends string, const M extends MessageMap = R
     defineLibraryAppearance: place,
     definePluginStateOf: () => (def: { id: string }) => ({ ...place(def), address: "none" as const }),
     defineKey: place,
-    defineLanguagePack: (def: { lang: string }) => ({ ...def, id: owned(plugin, def.lang) }),
+    defineLanguagePack: (def: { lang: string }) => ({ ...def, id: owned(plugin, def.lang.toLowerCase()) }),
   }
   return kit as unknown as PluginKit<P, M>
 }

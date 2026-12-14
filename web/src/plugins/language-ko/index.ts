@@ -72,6 +72,12 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   [kit.message("Shows the screen in Korean")]: "화면을 한국어로 표시",
   "@matomezu/language-de:German": "독일어",
   "@matomezu/language-de:Shows the screen in German": "화면을 독일어로 표시",
+  "@matomezu/language-zh-cn:Chinese (Simplified)": "중국어(간체)",
+  "@matomezu/language-zh-cn:Shows the screen in Simplified Chinese": "화면을 중국어 간체로 표시",
+  "@matomezu/language-zh-tw:Chinese (Traditional)": "중국어(번체)",
+  "@matomezu/language-zh-tw:Shows the screen in Traditional Chinese": "화면을 중국어 번체로 표시",
+  "@matomezu/language-fr:French": "프랑스어",
+  "@matomezu/language-fr:Shows the screen in French": "화면을 프랑스어로 표시",
 }
 
 // 韓国語の言語パック

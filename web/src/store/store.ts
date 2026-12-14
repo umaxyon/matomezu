@@ -102,7 +102,7 @@ const hostRefused = (a: { reason: string; kind?: string; message?: string; permi
 })
 
 function startLang(catalog: CoreCatalog, lang: Lang | readonly string[] = []): Lang {
-  return detectLang(typeof lang === "string" ? [lang] : lang, [...catalog.languages.keys()])
+  return detectLang(typeof lang === "string" ? [lang] : lang, catalog.langTags)
 }
 
 export function createMatomezuInstance<const Ps extends readonly Plugin[]>(

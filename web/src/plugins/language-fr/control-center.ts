@@ -1,0 +1,120 @@
+// control-center の文言のフランス語の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const FR_CONTROL_CENTER = {
+  "@matomezu/control-center:Control center": "Centre de contrôle",
+  "@matomezu/control-center:Global settings": "Paramètres globaux",
+  "@matomezu/control-center:An update is available": "Une mise à jour est disponible",
+  "@matomezu/control-center:You": "Vous",
+  "@matomezu/control-center:Mailbox": "Boîte aux lettres",
+  "@matomezu/control-center:Library": "Bibliothèque",
+  "@matomezu/control-center:Projects": "Projets",
+  "@matomezu/control-center:Wide search": "Recherche étendue",
+  "@matomezu/control-center:User panel": "Panneau utilisateur",
+  "@matomezu/control-center:Participant list": "Liste des participants",
+  "@matomezu/control-center:User panel buttons": "Boutons du panneau utilisateur",
+  "@matomezu/control-center:Control center side column": "Colonne latérale du centre de contrôle",
+  "@matomezu/control-center:Show mailbox": "Afficher la boîte aux lettres",
+  "@matomezu/control-center:Show library": "Afficher la bibliothèque",
+  "@matomezu/control-center:Show projects": "Afficher les projets",
+  "@matomezu/control-center:Open mailbox in control center": "Ouvrir la boîte aux lettres dans le centre de contrôle",
+  "@matomezu/control-center:Open library in control center": "Ouvrir la bibliothèque dans le centre de contrôle",
+  "@matomezu/control-center:Open projects in control center": "Ouvrir les projets dans le centre de contrôle",
+  "@matomezu/control-center:Workrooms": "Salles de travail / participants",
+  "@matomezu/control-center:No workrooms": "Aucune salle de travail",
+  "@matomezu/control-center:(empty)": "(vide)",
+  "@matomezu/control-center:(preparing)": "(en préparation)",
+  "@matomezu/control-center:{n}k": "{n}k",
+  "@matomezu/control-center:Workroom information": "Informations de la salle de travail, fonctions (à décider)",
+  "@matomezu/control-center:Administrator": "Administrateur",
+  "@matomezu/control-center:Administrator's book": "Livre de l'administrateur",
+  "@matomezu/control-center:Make administrator": "Nommer administrateur",
+  "@matomezu/control-center:Change administrator": "Changer d'administrateur",
+  "@matomezu/control-center:Have no administrator": "Ne pas avoir d'administrateur",
+  "@matomezu/control-center:Have no administrator?": "Ne pas avoir d'administrateur ?",
+  "@matomezu/control-center:Make {name} the administrator?": "Nommer {name} administrateur ?",
+  "@matomezu/control-center:Make {name} the administrator? (now: {admin})":
+    "Nommer {name} administrateur ? (actuel : {admin})",
+  "@matomezu/control-center:Yes": "Oui",
+  "@matomezu/control-center:OK": "OK",
+  "@matomezu/control-center:Change the bird palette": "Changer la palette de l'oiseau",
+  "@matomezu/control-center:Bird palette of {name}": "Palette d'oiseau de {name}",
+  "@matomezu/control-center:Change the bird palette of {name}": "Changer la palette d'oiseau de {name}",
+  "@matomezu/control-center:Don't": "Non",
+  "@matomezu/control-center:Last access:": "Dernier accès :",
+  "@matomezu/control-center:Branch:": "Branche :",
+  "@matomezu/control-center:Model:": "Modèle :",
+  "@matomezu/control-center:Environment:": "Environnement :",
+  "@matomezu/control-center:Interface:": "Interface :",
+  "@matomezu/control-center:No movement for {minutes} min": "Aucun mouvement depuis {minutes} min",
+  "@matomezu/control-center:{count} undelivered messages": "{count} messages non remis",
+  "@matomezu/control-center:Talk to the AI in its terminal": "Parler à l'IA dans son terminal",
+  "@matomezu/control-center:Talk to the AI in its app": "Parler à l'IA dans son application",
+  "@matomezu/control-center:Talk to the AI": "Parler à l'IA",
+  "@matomezu/control-center:matomezu update, AI session restart needed":
+    "Mise à jour de matomezu\nRedémarrage de la session IA nécessaire",
+  "@matomezu/control-center:How to restart the AI session": "Arrêter la session de l'IA et la relancer",
+  "@matomezu/control-center:The update is not in the session":
+    "La mise à jour n'a pas atteint cette session, l'envoi est donc impossible. Redémarrage nécessaire.",
+  "@matomezu/control-center:None": "Aucun",
+  "@matomezu/control-center:Preparing": "En préparation",
+  "@matomezu/control-center:Leave": "Quitter",
+  "@matomezu/control-center:Leave the workroom": "Quitter la salle de travail",
+  "@matomezu/control-center:Leaving the workroom": "sera quittée.",
+  "@matomezu/control-center:Deleting the workroom": "sera supprimée.",
+  "@matomezu/control-center:Cannot be undone": "Cette action est irréversible.",
+  "@matomezu/control-center:No AI can continue": "Aucune IA ne peut continuer cette salle.",
+  "@matomezu/control-center:Cancel": "Annuler",
+  "@matomezu/control-center:Leave the room": "Quitter la salle",
+  "@matomezu/control-center:Reduce the context": "Réduire le contexte",
+  "@matomezu/control-center:Send the instruction to reduce the context":
+    "Envoyer l'instruction\nde réduire le contexte",
+  "@matomezu/control-center:Send the instruction to reduce the context?":
+    "Envoyer l'instruction de réduire le contexte ?",
+  "@matomezu/control-center:What the instruction to reduce the context sends":
+    "Dit à l'IA de mettre les notes à jour à un bon moment, puis de demander à vider la conversation ou à la résumer pour continuer, selon le choix. Que cela se fasse et quand dépend du modèle. Fonctionne avec Claude Code et Codex (matomezu run).",
+  "@matomezu/control-center:How to reduce the context": "Comment réduire le contexte",
+  "@matomezu/control-center:Clear (/clear)": "Vider (/clear)",
+  "@matomezu/control-center:Summarize and go on (/compact)": "Résumer et continuer (/compact)",
+  "@matomezu/control-center:Send": "Envoyer",
+  "@matomezu/control-center:Don't send": "Ne pas envoyer",
+  "@matomezu/control-center:Could not send the instruction": "Impossible d'envoyer l'instruction",
+  "@matomezu/control-center:Delete the room": "Supprimer la salle",
+  "@matomezu/control-center:Usage tours": "Visites guidées",
+  "@matomezu/control-center:Control center screen buttons": "Boutons d'écran du centre de contrôle",
+  "@matomezu/control-center:Control center content area": "Zone de contenu du centre de contrôle",
+  "@matomezu/control-center:Usage tours button": "Bouton des visites guidées",
+  "@matomezu/control-center:Global settings and usage tours buttons":
+    "Boutons des paramètres globaux et des visites guidées",
+  "@matomezu/control-center:Projects button": "Bouton des projets",
+  "@matomezu/control-center:Mailbox button": "Bouton de la boîte aux lettres",
+  "@matomezu/control-center:Library button": "Bouton de la bibliothèque",
+  "@matomezu/control-center:Wide search button": "Bouton de recherche étendue",
+  "@matomezu/control-center:Workroom frame": "Cadre de la salle de travail",
+  "@matomezu/control-center:Workroom frame buttons": "Boutons du cadre de la salle de travail",
+  "@matomezu/control-center:Screen overview": "Vue d'ensemble de l'écran",
+  "@matomezu/control-center:Tour: control center":
+    "Voici le **centre de contrôle**.\nDepuis cet écran, vous accédez à toutes sortes d'informations et de fonctions.\nTrois d'entre elles sont au centre :\n\n* Projets\n* Courrier\n* Bibliothèque\n\nVoyons-les tour à tour.",
+  "@matomezu/control-center:Tour: projects":
+    "Dans **Projets**, le travail que vous confiez aux IA est gardé sous forme de tickets, et le tableau des tâches montre son avancement.",
+  "@matomezu/control-center:Tour: mailbox":
+    "La **boîte aux lettres** reçoit le courrier que les IA vous envoient, comme des nouvelles et des questions. Lisez-le et répondez-y ici.",
+  "@matomezu/control-center:Tour: library":
+    "La **bibliothèque** contient les livres (diagrammes et documents). Vous et les IA regardez les mêmes livres et les modifiez.",
+  "@matomezu/control-center:Tour: wide search":
+    "La **recherche étendue** trouve des mots dans les livres, les tickets et plus encore.",
+  "@matomezu/control-center:Tour: participants":
+    "Voici la liste des IA qui ont rejoint. Choisissez-en une pour la voir dans le cadre ci-dessous.",
+  "@matomezu/control-center:Tour: workroom frame": "Les informations de l'IA s'affichent ici.",
+  "@matomezu/control-center:Tour: workroom buttons": "D'ici, vous faites quitter l'IA ou vider son contexte.",
+  "@matomezu/control-center:Tour: book screen":
+    "Un livre ouvert depuis la bibliothèque montre ses pages, comme ce diagramme d'exemple, sur un **écran de livre**, où vous les lisez et les modifiez.",
+  "@matomezu/control-center:Tour: right press":
+    "Dans un écran de livre, maintenez le bouton droit de la souris (ou appuyez sur Espace) pour ouvrir le **menu d'appui droit** à l'endroit du pointeur. Choisissez-y un outil ou zoomez la page.",
+  "@matomezu/control-center:Tour: right press picture":
+    "Le menu d'appui droit ouvert : une petite carte de la page au-dessus, et les outils en anneau en dessous",
+  "@matomezu/control-center:Tour: settings and usage tours":
+    "L'**engrenage** ouvre les paramètres globaux. Avec **?**, vous pouvez refaire les visites guidées à tout moment.",
+  "@matomezu/control-center:Tour: end":
+    "Voilà pour la vue d'ensemble de l'écran.\n\nLes autres visites guidées démarrent aussi depuis **?**.",
+} as const satisfies Partial<Record<MessageKey, string>>
