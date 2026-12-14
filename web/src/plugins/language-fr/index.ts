@@ -78,6 +78,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-zh-cn:Shows the screen in Simplified Chinese": "Affiche l'écran en chinois simplifié",
   "@matomezu/language-zh-tw:Chinese (Traditional)": "Chinois (traditionnel)",
   "@matomezu/language-zh-tw:Shows the screen in Traditional Chinese": "Affiche l'écran en chinois traditionnel",
+  "@matomezu/language-es:Spanish": "Espagnol",
+  "@matomezu/language-es:Shows the screen in Spanish": "Affiche l'écran en espagnol",
 }
 
 // フランス語の言語パック
