@@ -67,14 +67,14 @@ export type UsageScene = z.output<typeof USAGE_SCENE>
 
 // ツアー用データを作るアクションの id の並び（ツアーを始めるとき、並びの順に引数 TourDataArgs で行う）
 const TOUR_DATA = z.array(TEXT).min(1)
-// ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無ければ出さない
+// ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、一覧に出さない（スポットのツアーが visitors で、ツアー用データを作らずに出せると名乗っていれば、そのように出す）
 const NEEDS_EXAMPLES = z.literal(true).optional()
 
 // スポットの並びを見せるツアー
 const SPOT_TOUR = z.strictObject({
   spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
   tourData: TOUR_DATA.optional(),
-  // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
+  // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す（要る作例の無い組み立てでも、同じように出す）。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
   visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
   needsExamples: NEEDS_EXAMPLES,
 })

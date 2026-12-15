@@ -119,7 +119,18 @@ export const OPENED_MENU_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// ブックスクリーンの真ん中に開いた右プレスメニュー（道具の輪とミニマップ）。指すと開き、離れると閉じる
+export const RIGHT_PRESS_MENU_LANDMARK = kit.defineEnumValue({
+  id: "right-press-menu",
+  enum: LANDMARK.id,
+  title: "Right-press menu",
+  aiDescription:
+    "The right press menu opened on the stage of a book screen: the tools in a ring and the minimap. Pointing at it opens the menu in the middle of the stage; it closes when the tour leaves it.",
+  data: {},
+})
+
 export const PAGE_TOUR_LANDMARKS = [
+  RIGHT_PRESS_MENU_LANDMARK,
   LIBRARY_NEW_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TOOL_SWITCH_LANDMARK,

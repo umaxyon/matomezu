@@ -18,26 +18,31 @@ import { suppressContextMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import type { PickerMenuCommandId } from "../../../ui/layout"
 import { usePickerButtons } from "../../../ui/menu"
+import { useReadPluginState } from "../../../ui/plugin-state-hooks"
 import {
   useActor,
   useCatalog,
   useControlCenter,
   useInstance,
   useMatomezuState,
+  useReadState,
   useStoreActions,
   useUiCatalog,
 } from "../../../ui/store-context"
 import { useShownToolsAt } from "../../../ui/tool-place"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
 import { minimapShown } from "../minimap/shown"
 import { BIRD_TOOL } from "../note"
 import { useSurfaceTold } from "../scroll-surface/surface"
+import { RIGHT_PRESS_MENU_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
-import { ICON, leftPicker, NO_MAP, pickerLayout, tipPlace, tipSide } from "./layout"
+import { HELD_PICKER } from "./held"
+import { ICON, leftPicker, NO_MAP, pickerBox, pickerLayout, tipPlace, tipSide } from "./layout"
 import { PickerButton } from "./PickerButton"
 import styles from "./ToolPickerView.module.css"
 
@@ -83,7 +88,7 @@ export function Picker({ last }: { last: { current: Point | null } }) {
   const faces = useRef<(HTMLSpanElement | null)[]>([])
   const mapRef = useRef<HTMLDivElement>(null)
   const stage = opened?.id
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 出す所と並べ方は、開いたときに 1 度だけ決める
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 出す所と並べ方は、開いたとき（開き直して所が変わったときも）に 1 度だけ決める
   const placed = useMemo(() => {
     if (!place) return null
     let at = asked
@@ -99,26 +104,38 @@ export function Picker({ last }: { last: { current: Point | null } }) {
     const view = { w: window.innerWidth, h: window.innerHeight }
     const tools = { n: picks.length, own: shownTools.own }
     return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }
-  }, [place])
+  }, [place, asked])
+
+  const state = useReadState()
+  const heldAt = useReadPluginState(kit, HELD_PICKER)
+  const landmark = useLandmarkRef<HTMLDivElement>(RIGHT_PRESS_MENU_LANDMARK.id)
 
   useEffect(() => {
     if (!placed) return
+    // ランドマークの準備が持っている間は、自分から閉じない。持つ側が開き直すと、描き直す前に所が変わるので、描いた所でなく今の状態と比べる
+    const held = () => {
+      const at = heldAt()
+      return at !== undefined && at === state().picker?.at
+    }
     const onMove = (e: PointerEvent) => {
-      if (e.buttons !== 0) return
+      if (e.buttons !== 0 || held()) return
       if (leftPicker(placed.layout, { x: e.clientX, y: e.clientY })) closePicker()
     }
     const onWheel = (e: WheelEvent) => e.preventDefault()
+    const leave = () => {
+      if (!held()) closePicker()
+    }
     window.addEventListener("pointermove", onMove)
     window.addEventListener("wheel", onWheel, { capture: true, passive: false })
-    window.addEventListener("resize", closePicker)
-    window.addEventListener("blur", closePicker)
+    window.addEventListener("resize", leave)
+    window.addEventListener("blur", leave)
     return () => {
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("wheel", onWheel, { capture: true })
-      window.removeEventListener("resize", closePicker)
-      window.removeEventListener("blur", closePicker)
+      window.removeEventListener("resize", leave)
+      window.removeEventListener("blur", leave)
     }
-  }, [placed, closePicker])
+  }, [placed, closePicker, heldAt, state])
 
   // アイコンの見た目はポインタの位置から、回りながら定位置へ広がる。押せる所は初めから定位置のまま動かない
   // （広がる前に押しても、ポインタの所なら外を押したことになる）。ミニマップは、アイコンが広がり終わる頃に浮かび上がる
@@ -156,6 +173,7 @@ export function Picker({ last }: { last: { current: Point | null } }) {
 
   if (!place || !placed) return null
   const { layout } = placed
+  const box = pickerBox(layout)
   const pick = (tool: ToolId) => {
     closePicker()
     if (tool !== current) setTool.run(tool)
@@ -242,6 +260,14 @@ export function Picker({ last }: { last: { current: Point | null } }) {
           />
         )
       })}
+      {box && (
+        <div
+          ref={landmark}
+          className={styles.whole}
+          style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+          aria-hidden
+        />
+      )}
       {tip && hoveredTitle !== undefined && (
         <div
           className={styles.tip}
