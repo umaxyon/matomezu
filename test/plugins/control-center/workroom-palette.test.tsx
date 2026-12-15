@@ -14,7 +14,12 @@ import { MatomezuProvider } from "../../../web/src/ui/store-context"
 
 afterEach(cleanup)
 
-const room = (id: string, name: string): Workroom => ({ id, name, bird: "inko", createdAt: "t" })
+const room = (id: string, name: string): Workroom => ({
+  id,
+  name,
+  bird: "@matomezu/base:bird-kind-inko",
+  createdAt: "t",
+})
 const person = (id: string, workroom: string): Participant => ({
   id,
   state: "joined",

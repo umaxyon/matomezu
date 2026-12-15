@@ -767,6 +767,7 @@ export const KO_BASE = {
   "@matomezu/base:Black Sesame": "검은깨",
   "@matomezu/base:Wisteria": "등나무",
   "@matomezu/base:Mint Chocolate": "민트 초콜릿",
+  "@matomezu/base:Bird kind": "새의 종류",
   "@matomezu/base:Bird palette": "새의 배색",
   "@matomezu/base:Unknown palette {id}": "알 수 없는 배색 {id}",
   "@matomezu/base:Line breaks in a paragraph": "문단 안의 줄바꿈",

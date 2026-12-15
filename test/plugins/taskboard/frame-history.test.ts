@@ -5,7 +5,7 @@ import { FRAME_LIMIT, workroomTimeline } from "../../../web/src/plugins/taskboar
 import type { HistoryRecord } from "../../../web/src/plugins/taskboard/ticket-history"
 import type { SheetBubble } from "../../../web/src/plugins/taskboard/ticket-screen/sheets"
 
-const ai = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
+const ai = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "@matomezu/base:bird-kind-inko" } })
 const row = (id: string, at: string, more: Partial<HistoryRecord> = {}): HistoryRecord => ({
   id,
   ticket: "t1",

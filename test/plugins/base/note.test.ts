@@ -168,7 +168,7 @@ test("空室か無いワークルームへは、伝言もマークも付けら�
   const { store, a, b, notes, room } = ready()
   const vacant = (
     store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
-  )("@matomezu/base:workroom-add", { name: "空き", bird: "inko" }).result.workroom!
+  )("@matomezu/base:workroom-add", { name: "空き", bird: "@matomezu/base:bird-kind-inko" }).result.workroom!
   const refused = { ok: false, reason: "denied", permission: "@matomezu/base:recipient-present" }
   for (const to of [vacant, "nowhere"]) {
     expect(

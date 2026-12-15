@@ -25,7 +25,7 @@ afterEach(() => {
 
 const NOW = "2026-11-25T12:00:00.000Z"
 const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
-  room: { id: "r", name: "r", bird: "inko", createdAt: "t" },
+  room: { id: "r", name: "r", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
   state: "ready",
   admin: false,
   participant: NO_OCCUPANT,

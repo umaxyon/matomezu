@@ -25,8 +25,11 @@ function ready() {
   const user = (action: string, args: unknown, on?: On) =>
     (store.actions.perform as unknown as (id: string, a: unknown, o?: On) => Done)(action, args, on)
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   const as = (actor: Actor, action: string, args: unknown, on?: On) => {
     const s = store.state.getState()
     const world = {
@@ -132,8 +135,11 @@ function completing() {
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
   const table = (kind: string) => Object.values(w.records[kind] ?? {}) as Record<string, unknown>[]
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
   const projectRecord = () =>
     table(PROJECT)[0] as {
@@ -274,7 +280,10 @@ test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く�
   expect(asked()).toHaveLength(2)
 })
 
-const byAi = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
+const byAi = (id: string) => ({
+  kind: "ai" as const,
+  workroom: { id, name: id, bird: "@matomezu/base:bird-kind-inko" },
+})
 const line = (more: Partial<HistoryRecord> = {}): HistoryRecord => ({
   id: "r",
   ticket: "t1",

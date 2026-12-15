@@ -465,7 +465,7 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   for (let i = 0; i < 8; i++) {
     const made = await userPerform(page, "@matomezu/base:workroom-add", {
       name: `長い名前のワークルーム${i}番目の部屋`,
-      bird: "inko",
+      bird: "@matomezu/base:bird-kind-inko",
     })
     rooms.push(made.result?.workroom ?? "")
   }
