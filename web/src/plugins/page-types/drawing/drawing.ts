@@ -1,5 +1,5 @@
 // 図面のページのタイプ: ページを持ち、ページごとに紙を置き、紙の上にアイテム（形と、形どうしを結ぶ線）を置く。見た目（テーマと紙の色）は base の設定の項目で変えられる
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { COMPARE_OPTIONS_EXAMPLE, SYSTEM_EXAMPLE, TALK_WITH_NUMBERS_EXAMPLE, USECASE_EXAMPLE } from "./examples"
 import { CLASS_EXAMPLE, ER_EXAMPLE } from "./examples-class-er"
 import { kit } from "./kit"
@@ -67,8 +67,8 @@ export const DRAWING = kit.definePageType({
   presentation: "@matomezu/paper:paper",
   tokens: [],
   tools: "@matomezu/paper:paper",
-  // ページの設定の項目: テーマ・紙の色・線の既定の通り方・背景の印刷（ページが値を持たなければ項目の既定）
+  // ページの設定の項目: テーマ・紙の色・線の既定の通り方（ページが値を持たなければ項目の既定）
   printCrossing: "ask", // 形は利用者が手で置くので、印刷区画をまたいだ形は印刷プレビューの前に直してもらう
-  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, "@matomezu/line:line-route", BACKGROUND_PRINT.id],
+  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, "@matomezu/line:line-route"],
   typeSettingLines: [{ label: kit.message("Lines row"), settings: ["@matomezu/line:line-route"] }],
 })

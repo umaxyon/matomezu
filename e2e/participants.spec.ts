@@ -3,6 +3,7 @@
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
 import { joinParticipant, userPerform } from "./helpers/ai"
+import { openMailboxRow } from "./helpers/mail-row"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
@@ -303,7 +304,7 @@ test("参加要求のしおりは封筒で、郵便箱には出ず、受け入�
   await openFirstBook(page)
   await join(page, "e2e-link-4", "a")
   await expect(page.getByRole("button", { name: REQUEST }).locator("svg")).toBeVisible()
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   const pane = page.getByRole("region", { name: "郵便箱" })
   await expect(pane).toBeVisible()
   await expect(pane.getByRole("listitem")).toHaveCount(0)

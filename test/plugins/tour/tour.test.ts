@@ -16,7 +16,7 @@ import { TOUR_MAIL, type TourMailProps } from "../../../web/src/plugins/tour/mai
 import { CORE_CATALOG } from "../../support"
 
 type Done = PerformedIn & { result?: Record<string, unknown>; payloads?: readonly { text: string; to: unknown }[] }
-const SPOTS = [{ text: "ここが郵便箱です", landmark: "@matomezu/base:mailbox-button" }, { text: "おわり" }]
+const SPOTS = [{ text: "ここが郵便箱です", landmark: "@matomezu/control-center:mailbox-button" }, { text: "おわり" }]
 
 function world() {
   let w: World = { pages: {}, folders: {}, settings: {}, annotations: {}, records: {}, counters: {} }
