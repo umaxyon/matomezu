@@ -4,7 +4,7 @@
 // 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
 // 見せる物を持たない利用者のために、値はツアー用データ（tourData）を名指せる: ツアーを始めるとき、値を足したプラグインのアクション（利用者だけが行い、コマンドに結ばない物）が、
 // 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える。
-// スポットの並びの代わりに、場面の並び（scenes）を持つツアーは、ツアー用データの上で、本物の画面の決まった所だけを利用者に押させて進む
+// スポットの並びの代わりに、ツアーの場面の並び（scenes）を持つツアーは、ツアー用データの上で、本物の画面の決まった所だけを利用者に押させて進む
 import { z } from "zod"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
@@ -45,10 +45,10 @@ const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.m
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
-// 場面 1 つ: 中央の説明（題 title・文 text・絵 picture）→ 利用者が押す（presses）→ 結果 result。文はどれも、足したプラグインの文言の鍵。
+// ツアーの場面 1 つ: 中央の説明（題 title・文 text・絵 picture）→ 利用者が押す（presses）→ 結果 result。文はどれも、足したプラグインの文言の鍵。
 // step は窓の右下の一覧に出す短い名前、view は押す所を見せる前に窓に出す画面。
 // presses は、あとに書いた物の landmarks のどれかが見えていれば、そちらを押させる（並びは押す順の番号ではない）。
-// ends は、利用者が行うと場面が終わるアクション（どれか 1 つ）、after は、場面が終わったあとに base が行う、ツアー用データを作るアクション（tourData と同じ決まり）
+// ends は、利用者が行うとツアーの場面が終わるアクション（どれか 1 つ）、after は、ツアーの場面が終わったあとに base が行う、ツアー用データを作るアクション（tourData と同じ決まり）
 const PICTURE = enumRef(TOUR_PICTURE.id).optional()
 const VIEW = TEXT.optional()
 const LANDMARK_NAME = enumRef(LANDMARK.id)
@@ -78,7 +78,7 @@ const SPOT_TOUR = z.strictObject({
   visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
   needsExamples: NEEDS_EXAMPLES,
 })
-// 場面の並び scenes を、ツアー用データの上で利用者に押させて見せるツアー（ビジターの窓には出さない）。ending は最後の場面のあとの説明
+// ツアーの場面の並び scenes を、ツアー用データの上で利用者に押させて見せるツアー（ビジターの窓には出さない）。ending は最後のツアーの場面のあとの説明
 const SCENE_TOUR = z.strictObject({
   scenes: z.array(USAGE_SCENE).min(1).max(MAX_SCENES),
   ending: z.strictObject({ title: TEXT, text: TEXT, picture: PICTURE }),
@@ -97,7 +97,7 @@ export type SpotTourData = z.output<typeof SPOT_TOUR>
 export type SceneTourData = z.output<typeof SCENE_TOUR>
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
 
-// 場面の並びを見せるツアーか
+// ツアーの場面の並びを見せるツアーか
 export const isSceneTour = (data: UsageTourData): data is SceneTourData => "scenes" in data
 
 // ツアー用データを作るアクションが受ける引数（base が決める形）: 始めるツアー tour（使い方のツアーの値の id。作る物の名前に、ツアーの題を使うときなど）
@@ -129,9 +129,9 @@ export const MadeScreenSchema = z.object({ screen: z.string().min(1), props: z.u
 // 郵便を届けるツアー用データのアクションが返す物のうち、届けた郵便の id
 export const MadeMailSchema = z.object({ mail: z.string().min(1) })
 
-// 使い方のツアーの決まり: ツアー用データのアクション（tourData と場面の after）は在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行う物で（userOnly と windowOnly。E453）、
+// 使い方のツアーの決まり: ツアー用データのアクション（tourData とツアーの場面の after）は在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行う物で（userOnly と windowOnly。E453）、
 // 書庫が対象なら readsPages: "meta" を書く（窓は全部のブックの中身を持たない。E456）。スポットの madeBook・madeScreen は、その値の tourData にある（E454）。
-// 場面のツアーは、場面が終わるアクション（ends）も在り（E452）、追加プラグインの値は自分のプラグインのアクションだけを名指し（E457）、
+// ツアーの場面を持つツアーは、ツアーの場面が終わるアクション（ends）も在り（E452）、追加プラグインの値は自分のプラグインのアクションだけを名指し（E457）、
 // ツアー用データのアクションを 2 度書かない（作った物はアクションの id で持つ。E458）
 export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
   enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {

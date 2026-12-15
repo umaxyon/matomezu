@@ -1,4 +1,4 @@
-// 使い方のツアー「チュートリアル」: 4 つの場面を、明るくした所だけを押して通す。
+// 使い方のツアー「チュートリアル」: 4 つのツアーの場面を、明るくした所だけを押して通す。
 // 練習で作った物は窓の中だけにあり、終えても途中でやめても、すべて消えて開始前の場所に戻る
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
@@ -88,7 +88,7 @@ async function askAI() {
   await press(`${BASE}note-send`, "［伝言］を押します")
 }
 
-test("4 つの場面を通すと、練習用のチケットが完了し、終えるとすべて消えて始める前に戻る", async () => {
+test("4 つのツアーの場面を通すと、練習用のチケットが完了し、終えるとすべて消えて始める前に戻る", async () => {
   const { store, before } = await started()
   expect(screen.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeTruthy()
   expect(screen.getByRole("img", { name: "AI への 2 つの頼み方" })).toBeTruthy()
@@ -131,7 +131,7 @@ test("4 つの場面を通すと、練習用のチケットが完了し、終え
   await clickButton("次の場面へ")
   await clickButton("やってみる")
   await press("@matomezu/control-center:mailbox-button", "郵便箱を押します")
-  // 前の場面の郵便は指さない
+  // 前のツアーの場面の郵便は指さない
   await press(`${BASE}inbox-ai-tab-to-open`, "「AI」のタブを押します")
   expect(landmarkElements(`${BASE}tour-mail-row`)).toHaveLength(1)
   await press(`${BASE}tour-mail-row`, "届いた郵便を押します")
@@ -146,7 +146,7 @@ test("4 つの場面を通すと、練習用のチケットが完了し、終え
   expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
 })
 
-test("［代わりに進める］だけでも場面が終わり、［やめる］で確かめてから、すべて消える", async () => {
+test("［代わりに進める］だけでもツアーの場面が終わり、［やめる］で確かめてから、すべて消える", async () => {
   const { store, before } = await started()
   await clickButton("やってみる")
   for (let i = 0; i < 6 && !document.body.textContent?.includes("チケットが出来ました"); i++)
@@ -159,7 +159,7 @@ test("［代わりに進める］だけでも場面が終わり、［やめる�
   expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
 })
 
-test("場面 2 は、管理者に［振ってください］と頼んでも、練習用の AI が担当になって終わる", async () => {
+test("ツアーの場面 2 は、管理者に［振ってください］と頼んでも、練習用の AI が担当になって終わる", async () => {
   const { store } = await started()
   await askAI()
   await waitFor("チケットが出来ました")
@@ -177,7 +177,7 @@ test("場面 2 は、管理者に［振ってください］と頼んでも、�
   expect((rows(store, TICKET)[0] as { assignees: string[] }).assignees).toHaveLength(1)
 })
 
-test("場面の after・ends が、無いアクション・ほかのプラグインの物を名指す、同じアクションで 2 度作るときは error", () => {
+test("ツアーの場面の after・ends が、無いアクション・ほかのプラグインの物を名指す、同じアクションで 2 度作るときは error", () => {
   const data = TUTORIAL.data as unknown as { tourData: string[]; scenes: Record<string, unknown>[] }
   const codes = (scene: object, id: string = TUTORIAL.id) => {
     const value = { ...TUTORIAL, id, data: { ...data, scenes: [{ ...data.scenes[0], ...scene }] } }

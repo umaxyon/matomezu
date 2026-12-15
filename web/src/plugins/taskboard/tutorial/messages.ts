@@ -1,4 +1,4 @@
-// チュートリアル（index.ts）の文と、絵（pictures.tsx）の中の文。文言の規則は ui/i18n.ts
+// チュートリアル（index.ts）の文と、絵（ui.tsx）の中の文。文言の規則は ui/i18n.ts
 import { defineMessages } from "../../../plugin-api"
 
 export const TUTORIAL_MESSAGES = defineMessages({

@@ -53,7 +53,7 @@ export interface ViewRestore {
   put: unknown
 }
 
-// 場面のツアーの間に利用者が押して変わる、窓の物の始める前の様子（kept-window.tsx が覚え、終えたら戻す）:
+// ツアーの場面を持つツアーの間に利用者が押して変わる、窓の物の始める前の様子（kept-window.tsx が覚え、終えたら戻す）:
 // 開いていたスクリーン screens と、そこで開いていた物、道具 tools、プラグイン状態 states（場所 at の、宣言 id の値 value。無かったなら undefined）
 export interface KeptWindow {
   screens: readonly { id: string; to: OpenTo | typeof NOTHING_TO_REOPEN }[]
@@ -83,8 +83,8 @@ export interface SpotRun extends RunBase {
   report?: TourReport
 }
 
-// 場面の並びを見せているツアー: 使い方のツアーの値の id tour と題 title、場面の並び scenes と最後の説明 ending、見せている場面 at（場面の数と同じなら最後の説明）と
-// その段 phase、押す段を始めたときまでに行ったアクションの数 doneFrom（それよりあとの物だけで、場面が終わったかを見る）、始める前の窓 kept
+// ツアーの場面の並びを見せているツアー: 使い方のツアーの値の id tour と題 title、ツアーの場面の並び scenes と最後の説明 ending、見せているツアーの場面 at（ツアーの場面の数と同じなら最後の説明）と
+// その段 phase、押す段を始めたときまでに行ったアクションの数 doneFrom（それよりあとの物だけで、ツアーの場面が終わったかを見る）、始める前の窓 kept
 export interface SceneRun extends RunBase {
   tour: string
   title: string

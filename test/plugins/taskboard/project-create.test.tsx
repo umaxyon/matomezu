@@ -175,7 +175,7 @@ test("ようこそのダイアログの見出しの ? は、ウェルカムス�
   expect(screen.getByRole("dialog", { name: "使い方のツアー" })).toBeTruthy()
 })
 
-test("完了の段の［チュートリアルを始める］で、ようこそのダイアログを閉じて、最初の場面の説明を出す", async () => {
+test("完了の段の［チュートリアルを始める］で、ようこそのダイアログを閉じて、最初のツアーの場面の説明を出す", async () => {
   const store = renderScreen({ books: [] })
   const room = joinedWorkroom(store)
   const participant =

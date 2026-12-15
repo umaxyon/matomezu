@@ -1,4 +1,4 @@
-// 使い方のツアーを、値の id で始めるフック: 値の文の鍵を利用者の言語の文にし、スポットの並びか場面の並びとして見せる。
+// 使い方のツアーを、値の id で始めるフック: 値の文の鍵を利用者の言語の文にし、スポットの並びかツアーの場面の並びとして見せる。
 // 使い方のツアーのダイアログと、ようこそのダイアログが使う
 import { useCallback } from "react"
 import { isVisitor } from "../../../core/actor"
@@ -43,6 +43,7 @@ export function useStartTourValue(): (id: string) => void {
       // 文は、値を足したプラグインの文言の鍵
       const say = (key: string) => t(key as MessageKey)
       if (isSceneTour(data)) {
+        if (visitor) return // ビジターの窓は、窓の中だけの書き込みを始めない
         const { title, text, ...rest } = data.ending
         startScenes(
           {
@@ -77,7 +78,7 @@ export function useStartTourValue(): (id: string) => void {
   )
 }
 
-// 場面 s の文の鍵を、say で利用者の言語の文にした物
+// ツアーの場面 s の文の鍵を、say で利用者の言語の文にした物
 const shownScene = (s: UsageScene, say: (key: string) => string): ShownScene => ({
   ...s,
   step: say(s.step),

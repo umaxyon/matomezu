@@ -1,4 +1,4 @@
-// チュートリアルの場面の絵（列挙 tour-picture の値に結ぶ）: 画面をまねた小さな枠の並び。文は利用者の言語で出す。押す所は縁を濃くする
+// チュートリアルのツアーの場面の絵（列挙 tour-picture の値に結ぶ）: 画面をまねた小さな枠の並び。文は利用者の言語で出す。押す所は縁を濃くする
 import { Fragment, type ReactNode } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { BirdFaceView } from "../../base/ui"

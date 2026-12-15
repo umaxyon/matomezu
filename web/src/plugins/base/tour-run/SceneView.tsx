@@ -1,7 +1,7 @@
-// 場面のツアーを描く: 中央の説明（題・文・絵・［やってみる］）→ 押す所だけを明るくして押させる → 結果（［次の場面へ］）を場面ごとに繰り返し、
-// 最後に「おわり」の説明を出す。押させる間と結果の間は、窓の右下に場面の一覧と［代わりに進める］［やめる］を出す。
-// 場面が終わったかは、窓の中だけの書き込みを始めてから行ったアクション（store の windowOnlyDone）で見る。
-// 終わったら、続くツアー用データ（場面の after）を作ってから結果を出す。作れなければ、ツアーを終えてトーストで知らせる
+// ツアーの場面を持つツアーを描く: 中央の説明（題・文・絵・［やってみる］）→ 押す所だけを明るくして押させる → 結果（［次のツアーの場面へ］）をツアーの場面ごとに繰り返し、
+// 最後に「おわり」の説明を出す。押させる間と結果の間は、窓の右下にツアーの場面の一覧と［代わりに進める］［やめる］を出す。
+// ツアーの場面が終わったかは、窓の中だけの書き込みを始めてから行ったアクション（store の windowOnlyDone）で見る。
+// 終わったら、続くツアー用データ（ツアーの場面の after）を作ってから結果を出す。作れなければ、ツアーを終えてトーストで知らせる
 import { isValidElement, useCallback, useEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { useReadPluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
@@ -26,7 +26,7 @@ import { makeTourData, NOT_PREPARED } from "./tour-data"
 import { useShowTourView } from "./tour-screen"
 
 const END_WIDTH = 440
-// 押す所が画面に無いまま、これだけ経ったら場面の画面を出し直す（ミリ秒）
+// 押す所が画面に無いまま、これだけ経ったらツアーの場面の画面を出し直す（ミリ秒）
 const LOST_AFTER = 3000
 
 // 今、押してよい所が画面に無い
@@ -92,7 +92,7 @@ interface PartProps {
   onClose: () => void
 }
 
-// 見せているツアーが、名 key の場面のツアーのときだけ変える関数
+// 見せているツアーが、名 key のツアーの場面を持つツアーのときだけ変える関数
 function useUpdateScene(key: string): (next: (now: SceneRun) => SceneRun) => void {
   const update = useUpdatePluginState(kit, TOUR_RUN)
   return useCallback(
@@ -231,7 +231,7 @@ function usePressedAt(scene: ShownScene, onLost: () => void): number | typeof NO
   return at
 }
 
-// 場面が終わるアクションを利用者が行ったら、続くツアー用データを作って結果の段へ進める（1 度だけ）
+// ツアーの場面が終わるアクションを利用者が行ったら、続くツアー用データを作って結果の段へ進める（1 度だけ）
 function useFinishScene(run: SceneRun, scene: ShownScene) {
   const instance = useInstance()
   const { showToast } = useActions()
@@ -294,7 +294,7 @@ function Result({ run, scene, onClose }: PartProps) {
   )
 }
 
-// 窓の右下の一覧: ツアーの題・場面の並び（済んだ・今・まだ）と、［代わりに進める］（押している間だけ）・［やめる］
+// 窓の右下の一覧: ツアーの題・ツアーの場面の並び（済んだ・今・まだ）と、［代わりに進める］（押している間だけ）・［やめる］
 function Panel({
   run,
   onClose,
