@@ -5,7 +5,7 @@
   filter: var(--box-shadow);
 }
 /* 箱。キャプションと本文の塊を、縦の位置（data-valign）に置く。寸法は size.ts の BOX_LOOK と同じ値にする。
-   字は同梱の Noto Sans JP で描き、字詰め・合字・字の形の切り替え・約物の詰め・和欧の間の空きを止める（幅は base の文字の幅が計算した値のとおりにする） */
+   字はページの字の字体（--page-font）で描き、字詰め・合字・字の形の切り替え（言語ごとの置き換えも）・約物の詰め・和欧の間の空きを止める（幅は base の文字の幅が計算した値のとおりにする） */
 .box {
   display: flex;
   flex-direction: column;
@@ -19,17 +19,14 @@
   border-radius: var(--box-radius);
   background: var(--box-fill);
   color: var(--box-text);
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   letter-spacing: 0;
   font-kerning: none;
   font-variant-ligatures: none;
-  font-feature-settings:
-    "kern" 0,
-    "liga" 0,
-    "palt" 0;
+  font-feature-settings: var(--page-font-features);
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }

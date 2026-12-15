@@ -1,5 +1,5 @@
 /* チャートの枠（寸法は areas.ts の AREA_LOOK と同じ値にする）: 文字の領域と、表やグラフを描く所を上下に並べる。
-   字は箱と同じく同梱の Noto Sans JP で、字詰めなどを止める */
+   字は箱と同じくページの字の字体 で、字詰めなどを止める */
 .frame {
   display: flex;
   flex-direction: column;
@@ -12,17 +12,14 @@
   background: var(--data-fill);
   filter: var(--data-shadow);
   color: var(--data-text);
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
   font-size: 13px;
   font-weight: 400;
   line-height: 18px;
   letter-spacing: 0;
   font-kerning: none;
   font-variant-ligatures: none;
-  font-feature-settings:
-    "kern" 0,
-    "liga" 0,
-    "palt" 0;
+  font-feature-settings: var(--page-font-features);
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }

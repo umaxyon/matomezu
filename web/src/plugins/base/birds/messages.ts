@@ -39,4 +39,6 @@ export const BIRDS_MESSAGES = defineMessages({
   "Black Sesame": { en: "Black Sesame", ja: "黒ごま" },
   Wisteria: { en: "Wisteria", ja: "藤むらさき" },
   "Mint Chocolate": { en: "Mint Chocolate", ja: "チョコミント" },
+  "Bird palette": { en: "Bird palette", ja: "鳥の配色" },
+  "Unknown palette {id}": { en: "Unknown palette {id}", ja: "知らない配色 {id}" },
 })

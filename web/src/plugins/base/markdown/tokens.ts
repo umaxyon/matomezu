@@ -13,7 +13,7 @@ const DOCUMENT_TOKENS = [
   { id: "markdown-code-fill", fallback: "surface" }, // コードの塊の地
   { id: "markdown-inline-code-fill", fallback: "surface" }, // 文中のコードの地
   { id: "markdown-table-stripe", value: "transparent" }, // 表の偶数の行の地
-  { id: "markdown-font-family", value: '"Noto Sans JP", sans-serif', shades: "one" }, // 本文の字体
+  { id: "markdown-font-family", value: 'var(--page-font, "Noto Sans JP", sans-serif)', shades: "one" }, // 本文の字体（既定はページの字の字体の並び）
   { id: "markdown-font-size", value: "14px", shades: "one" },
   { id: "markdown-line-height", value: "1.7", shades: "one" },
   { id: "markdown-h1-size", value: "1.8em", shades: "one" },

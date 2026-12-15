@@ -318,6 +318,7 @@ export {
   useOpenSettings,
   useOutboxLetterWritable,
   useOutermostOf,
+  usePageFont,
   usePageTheme,
   usePageThemes,
   usePairedHosts,

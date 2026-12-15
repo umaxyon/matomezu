@@ -23,6 +23,7 @@ import {
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
 } from "./answer-sheet"
+import { BIRD_PALETTE, BIRD_PALETTE_VALUES, type BirdPaletteTable } from "./birds"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
@@ -153,19 +154,25 @@ import type {} from "./mail"
 import {
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
+  type INBOX_LIST_LANDMARK,
+  type INBOX_QUESTION_TAB_LANDMARK,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
+  type INBOX_TABS_LANDMARK,
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
   MAIL_KIND_OWNER,
+  MAIL_LANDMARKS,
   MAIL_LETTER,
+  type MAIL_OPENED_LANDMARK,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
   MAIL_REMOVE,
   MAIL_SEEN,
   MAIL_SEND,
   MAIL_STATES,
+  MAIL_TOUR,
   MAIL_VISITED,
   MAILBOX_KEY_SCOPE,
   MAILBOX_KEYS,
@@ -177,12 +184,14 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  type MAILBOX_WHOLE_LANDMARK,
   OUTBOX_LETTER,
   OUTBOX_LETTER_KEEP,
   OUTBOX_LETTER_REMOVE,
   OUTBOX_LETTER_SEND,
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
+  type OUTBOX_WRITE_LANDMARK,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -1071,9 +1080,10 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
-    // 受信トレイの区分は、この並びでタブに出る
+    enums: [BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
+    // 受信トレイの区分は、この並びでタブに出る。鳥の配色は、この並びで選ぶ所に出る
     enumValues: [
+      ...BIRD_PALETTE_VALUES,
       EMOJI_SET_NOTO,
       INBOX_QUESTION,
       INBOX_AI,
@@ -1081,6 +1091,8 @@ export const BASE = defineBuiltin(
       MAILBOX_LANDMARK,
       LEFT_SIDE_PANEL_LANDMARK,
       SAMPLE_LOOK_LANDMARK,
+      ...MAIL_LANDMARKS,
+      MAIL_TOUR,
     ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
@@ -1408,19 +1420,27 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
   }
   interface EnumTable {
+    "@matomezu/base:bird-palette": typeof BIRD_PALETTE
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
     "@matomezu/base:tour-picture": typeof TOUR_PICTURE
     "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }
-  interface EnumValueTable {
+  interface EnumValueTable extends BirdPaletteTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
     "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
     "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
+    "@matomezu/base:mailbox-whole": typeof MAILBOX_WHOLE_LANDMARK
+    "@matomezu/base:inbox-tabs": typeof INBOX_TABS_LANDMARK
+    "@matomezu/base:inbox-list": typeof INBOX_LIST_LANDMARK
+    "@matomezu/base:mail-opened": typeof MAIL_OPENED_LANDMARK
+    "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
+    "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
+    "@matomezu/base:mail-tour": typeof MAIL_TOUR
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {

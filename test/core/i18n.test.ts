@@ -26,7 +26,7 @@ test("訳の中の {name} は、英語の鍵と同じものを使う", () => {
 })
 
 test("訳の無い言語と表に無い鍵は、英語の鍵をそのまま出す", () => {
-  expect(translate(CORE_CATALOG.messages, "fr", "@matomezu/base:Page {n}", { n: 2 })).toBe("Page 2")
+  expect(translate(CORE_CATALOG.messages, "nl", "@matomezu/base:Page {n}", { n: 2 })).toBe("Page 2")
   expect(translate(new Map(), "ja", "@matomezu/base:Page {n}", { n: 2 })).toBe("@matomezu/base:Page 2")
 })
 

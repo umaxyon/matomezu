@@ -354,4 +354,16 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:{n} priorities": "우선순위 {n}개",
   "@matomezu/taskboard:{n} volumes": "규모 {n}개",
   "@matomezu/taskboard:Usage tours…": "사용법 투어…",
+  "@matomezu/taskboard:Projects screen": "프로젝트 화면",
+  "@matomezu/taskboard:Board switch": "보드 전환",
+  "@matomezu/taskboard:Task board": "작업 보드",
+  "@matomezu/taskboard:Taskboard tour: projects":
+    "AI에게 맡기는 작업은 티켓으로 만들어, 프로젝트별로 여기에 늘어놓습니다.",
+  "@matomezu/taskboard:Taskboard tour: list":
+    "여기에 보일 프로젝트를 고릅니다. 프로젝트를 만들거나 가져오는 것도 여기서 합니다.",
+  "@matomezu/taskboard:Taskboard tour: switch": "스토리 맵과 프로젝트 보드를 전환합니다.",
+  "@matomezu/taskboard:Taskboard tour: lanes":
+    "작업의 단계마다 있는 열입니다. 티켓 카드가 늘어서고, 누르면 티켓이 열립니다.",
+  "@matomezu/taskboard:Taskboard tour: story map": "티켓의 묶음(스토리)을 지도 위에 늘어놓습니다.",
+  "@matomezu/taskboard:Taskboard tour: assignee": "티켓의 담당자로 AI의 작업실을 고르면, 그 AI가 맡습니다.",
 } as const satisfies Partial<Record<MessageKey, string>>
