@@ -1,6 +1,6 @@
-// 使い方のツアー「タスクボード」: ツアー用のプロジェクトだけを出し、スポットの view（コントロールセンターのプロジェクトの画面）で順に指す。
+// 使い方のツアー「タスクボード」「ストーリーマップ」: ツアー用のプロジェクトだけを出し、スポットの view（コントロールセンターのプロジェクトの画面）で順に指す。
 // ランドマークの準備（taskboard/tour/tour-refs.tsx）は、一覧の物を指すと一覧を開き、レーンの物・ストーリーの地図を指すとそのボードを出す。
-// 離れると、一覧とボードは前に戻す。設定は変えない
+// 「ストーリーマップ」の矢印と右の枠の物を指すと、そのストーリーを選ぶ。離れると、一覧とボードと選びは前に戻す。設定は変えない
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { MOTION_MS } from "../../../web/src/plugins/base"
@@ -20,9 +20,11 @@ import {
   PROJECT_GRIP_LANDMARK,
   PROJECT_LIST_LANDMARK,
   STORY_MAP_LANDMARK,
+  STORY_MAP_TOUR,
   TASKBOARD_TOUR,
   TICKET_ADD_LANDMARK,
   TICKET_CARD_LANDMARK,
+  TOUR_STORY,
 } from "../../../web/src/plugins/taskboard/tour"
 import { TOUR_PROJECT_MAKE, TourProjectSchema } from "../../../web/src/plugins/taskboard/tour/data"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
@@ -133,6 +135,25 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
     expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
     expect([spot.landmark, listOpen(store)]).toEqual([spot.landmark, inList.includes(spot.landmark ?? "")])
   }
+  expect(store.state.getState().settings).toEqual(settings)
+})
+
+test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
+  const spots = (STORY_MAP_TOUR.data as UsageTourData).spots
+  const { store, project, settings } = await start({
+    spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],
+  })
+  const picked = () => pluginValueOf(values(store), WINDOW_PLACE, TOUR_STORY)
+  for (const [i, spot] of spots.entries()) {
+    if (i > 0) await next()
+    expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
+    expect(shownBoard(store)).toEqual({ [project]: { kind: "map" } })
+    const selects = /story-(arrow|progress|finish)$/.test(spot.landmark ?? "")
+    expect([spot.landmark, typeof picked() === "string"]).toEqual([spot.landmark, selects])
+    expect(document.querySelectorAll('[data-story-card][data-selected="true"]').length).toBe(selects ? 1 : 0)
+  }
+  await next()
+  expect(shownBoard(store)).toEqual({})
   expect(store.state.getState().settings).toEqual(settings)
 })
 

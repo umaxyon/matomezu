@@ -28,6 +28,7 @@ const InnerTipShown = createContext<((shown: boolean) => void) | null>(null)
 // side は吹き出しを出す側（既定は下。画面の下の端に近い物は上に出す）。align はそろえる端（既定は右端。画面の左の端に近い物は左端）。command を渡すと、そのコマンドに効いているキー（右クリックのメニューと同じ名前）を題の右に添える。
 // fill なら、包む箱を置いたフレックスボックスいっぱいに広げる（中の押す物も広がる物のとき）。
 // whole なら、長い行を省かずに出す（既定は決まった幅で省く）。
+// off なら出さない（押して開いた物と重なる間）。
 // lineView は行 1 つの描き方（既定は字のまま。データの文字（ワークルームの名前など）の行は、呼ぶ側が EmojiText で描かせる）
 export function Tip({
   text,
@@ -36,6 +37,7 @@ export function Tip({
   command,
   fill = false,
   whole = false,
+  off = false,
   lineView = line => line,
   children,
 }: {
@@ -45,6 +47,7 @@ export function Tip({
   command?: CommandId
   fill?: boolean
   whole?: boolean
+  off?: boolean
   lineView?: (line: string) => ReactNode
   children: ReactNode
 }) {
@@ -72,7 +75,7 @@ export function Tip({
       onBlur={() => setShown(false)}
     >
       <InnerTipShown.Provider value={setInnerShown}>{children}</InnerTipShown.Provider>
-      {shown && !innerShown && box.current ? (
+      {shown && !off && !innerShown && box.current ? (
         <TipBubble anchor={box.current} side={side} align={align} whole={whole}>
           <span className={styles.text}>
             {text.split("\n").map((line, i) => (

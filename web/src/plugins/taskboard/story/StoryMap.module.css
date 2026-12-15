@@ -443,6 +443,16 @@
   background: var(--skin-surface-muted);
   font-size: 12px;
 }
+.zoomButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 使い方のツアーが指す所（何も描かず、押すのも受けない） */
+.tourSpot {
+  position: absolute;
+  pointer-events: none;
+}
 .spacer {
   flex: 1;
 }

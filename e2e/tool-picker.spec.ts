@@ -2,8 +2,7 @@ import { expect, type Page, test } from "./fixtures"
 import { stillBox } from "./helpers/motion"
 import { onPaper } from "./helpers/paper"
 import { backToBook, openSettings } from "./helpers/settings"
-import { lowerLibrary, openWith, splitWith } from "./helpers/split"
-import { pickFromMenu } from "./helpers/stage-menu"
+import { lowerLibrary, openLibraryRow, openWith, splitWith } from "./helpers/split"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
@@ -221,7 +220,7 @@ test("ブックの横に開いた書庫のスクリーンでは右の長押し�
 }) => {
   await openFirstBook(page)
   // ブックの横に開いた書庫のスクリーン（道具の切り替えは無いが、右プレスメニューから鳥ツールを選べる）で右の長押し
-  await pickFromMenu(page, "書庫を開く", 0)
+  await openLibraryRow(page)
   const lower = lowerLibrary(page).first()
   await stillBox(lower)
   const shelf = (await lower.boundingBox())!

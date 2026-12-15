@@ -79,11 +79,12 @@
   visibility: visible;
   transition: none;
 }
-/* 閉じている間は、行の上へはみ出す物（地図の台）ごと下の行の後ろへ隠す */
+/* 左の組と右端の組が 1 行に入り切らない幅では、折り返して全部を出す（道具は先に自分で畳む。toolbox/ToolboxView.tsx）。
+   閉じている間は、行の上へはみ出す物（地図の台）ごと下の行の後ろへ隠す */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  height: 39px;
   border-top: 1px solid var(--skin-border);
   background: var(--skin-surface-raised);
   box-shadow: var(--skin-shadow-1);
@@ -98,6 +99,7 @@
   flex: none;
   display: flex;
   align-items: center;
+  height: 39px;
   padding: 0 6px;
 }
 .part:empty {
@@ -106,6 +108,42 @@
 /* 仕切りの線（前に描かれたスロットがあるときだけ） */
 .part:not(:empty) ~ .part:not(:empty) {
   border-left: 1px solid var(--skin-border);
+}
+/* 残りの幅: 真ん中に道具の台を置く。広さは畳んだ道具（^ とスクラップトレイ）が入るだけを先に取り、余りを全部もらう */
+.middle {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  height: 39px;
+  padding: 0 4px;
+}
+.middle:has(> .tray:not(:empty)) {
+  flex-basis: 100px;
+}
+/* 道具の台: 行の上へ持ち上げた、色の付いた台 */
+.tray {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 46px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--skin-accent) 55%, var(--skin-surface-raised));
+  border-bottom: 0;
+  border-radius: 11px 11px 0 0;
+  background: color-mix(in srgb, var(--skin-accent) 16%, var(--skin-surface-raised));
+  box-shadow: var(--skin-shadow-1);
+}
+.tray:empty {
+  display: none;
+}
+/* 右端の組: 真ん中が空でも右に寄せる */
+.end {
+  margin-left: auto;
 }
 @media (prefers-reduced-motion: reduce) {
   .footerMenu,

@@ -11,14 +11,15 @@ import { slideScaleOf } from "../place/slide-scale"
 import type { PrintSheets, SheetPurpose } from "."
 import { crossingShapes, filledSheets, sheetKey } from "./filled"
 import type { PreviewedEntry } from "./previewed"
-import { BACKGROUND_PRINT, PRINT_PREVIEW_FLOW, PRINT_PREVIEW_ORDER } from "./settings"
+import { type BackgroundPrint, PRINT_PREVIEW_BACKGROUND, PRINT_PREVIEW_FLOW, PRINT_PREVIEW_ORDER } from "./settings"
 import { arrangeSheets, type PageSheets, type SheetLayout } from "./sheets"
 
-// ページ page の印刷区画（purpose は数える物。印刷に並べる並べ方か、ステージに描く並べ方か）: プレゼンテーションの printSheets があればそれ、無ければ形の位置から（中身が入るだけ並べた数。base の pageArea と filledSheets。
+// 背景の印刷の設定が background のときの、ページ page の印刷区画（purpose は数える物。印刷に並べる並べ方か、ステージに描く並べ方か）: プレゼンテーションの printSheets があればそれ、無ければ形の位置から（中身が入るだけ並べた数。base の pageArea と filledSheets。
 // 載っている印刷区画を判定できないタイプは filled が null で、どの印刷区画も載っているとして扱う）
 export function sheetsOfPage(
   catalog: CoreCatalog,
   page: ItemPage,
+  background: BackgroundPrint,
   purpose: SheetPurpose = "print",
 ): (Omit<PrintSheets, "filled"> & { filled: ReadonlySet<string> | null }) | null {
   const type = pageType(catalog, page.type)
@@ -29,9 +30,9 @@ export function sheetsOfPage(
         const area = pageArea(catalog, page)
         return { columns: area.columns, rows: area.rows, filled: filledSheets(catalog, page) }
       })()
-  // 背景を「必ず」印刷するページは、中身が無くても、どの印刷区画も載っているとする（背景は、載っている印刷区画に敷く）。
+  // 背景を「必ず」印刷するなら、背景を持つタイプのページは、中身が無くても、どの印刷区画も載っているとする（背景は、載っている印刷区画に敷く）。
   // 可変ページは、中身の外枠の外にある背景も入るだけ、右・下へ印刷区画を増やして数える
-  if (sheets && slideIsBackground(type) && settingValue(catalog, page, BACKGROUND_PRINT) === "always")
+  if (sheets && slideIsBackground(type) && background === "always")
     return { ...backgroundCovered(catalog, page, sheets), filled: null }
   return sheets
 }
@@ -58,13 +59,18 @@ function backgroundCovered<S extends Omit<PrintSheets, "filled">>(catalog: CoreC
 export type MeasuredSheets = ReadonlyMap<string, number | "pending">
 
 // ステージエントリの並び entry の各ページの印刷区画。measured にあるページは、測った数（1 列）
-function pageSheetsOf(catalog: CoreCatalog, entry: StageLineup, measured: MeasuredSheets = new Map()): PageSheets[] {
+function pageSheetsOf(
+  catalog: CoreCatalog,
+  entry: StageLineup,
+  background: BackgroundPrint,
+  measured: MeasuredSheets,
+): PageSheets[] {
   return pagesOf(entry).flatMap(page => {
     const paper = paperSize(catalog, page)
     // 測るページは測った数（測っている途中と、測って何も無ければ並べない）
     const rows = measured.get(page.id)
     if (rows !== undefined) return rows === "pending" || rows === 0 ? [] : [{ page: page.id, paper, columns: 1, rows }]
-    const sheets = sheetsOfPage(catalog, page)
+    const sheets = sheetsOfPage(catalog, page, background)
     return sheets ? [{ page: page.id, paper, columns: sheets.columns, rows: sheets.rows }] : []
   })
 }
@@ -94,10 +100,11 @@ export function entrySheets(
   measured: MeasuredSheets = new Map(),
 ): SheetLayout {
   const pages = pagesOf(previewed)
+  const background = settingValue(catalog, previewed.holder, PRINT_PREVIEW_BACKGROUND)
   const filled = new Map(
-    pages.filter(p => !measured.has(p.id)).map(p => [p.id, sheetsOfPage(catalog, p)?.filled ?? null]),
+    pages.filter(p => !measured.has(p.id)).map(p => [p.id, sheetsOfPage(catalog, p, background)?.filled ?? null]),
   )
-  return arrangeSheets(pageSheetsOf(catalog, previewed, measured), {
+  return arrangeSheets(pageSheetsOf(catalog, previewed, background, measured), {
     flow: settingValue(catalog, previewed.holder, PRINT_PREVIEW_FLOW),
     order: settingValue(catalog, previewed.holder, PRINT_PREVIEW_ORDER),
     shown: (page, column, row) => measured.has(page) || (filled.get(page)?.has(sheetKey(column, row)) ?? true),
@@ -109,10 +116,11 @@ export function entrySheets(
 export function unprintedSheets(
   catalog: CoreCatalog,
   page: ItemPage,
+  background: BackgroundPrint,
   columns: number,
   rows: number,
 ): { column: number; row: number }[] {
-  const filled = sheetsOfPage(catalog, page, "screen")?.filled
+  const filled = sheetsOfPage(catalog, page, background, "screen")?.filled
   if (!filled) return []
   return Array.from({ length: columns * rows }, (_, i) => ({
     column: i % columns,
@@ -122,9 +130,9 @@ export function unprintedSheets(
 
 // ページ page の初めの位置で、表示領域の左上に置く紙の点: ステージに描く並べ方で何か載っている印刷区画の、いちばん左の列と
 // いちばん上の行の左上（unprintedSheets が暗くしない所）。載っている印刷区画を判定できないタイプ・何も載っていないページなら紙の左上
-export function startOf(catalog: CoreCatalog, page: ItemPage): Point {
+export function startOf(catalog: CoreCatalog, page: ItemPage, background: BackgroundPrint): Point {
   const paper = paperSize(catalog, page)
-  const sheets = sheetsOfPage(catalog, page, "screen")
+  const sheets = sheetsOfPage(catalog, page, background, "screen")
   const filled = sheets?.filled
   if (!paper || !sheets || !filled || filled.size === 0) return { x: 0, y: 0 }
   let column = sheets.columns

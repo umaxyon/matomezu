@@ -131,3 +131,13 @@ export function nearRoute(points: readonly Point[], p: Point, tol: number): bool
     return Math.hypot(p.x - x, p.y - y) <= tol
   })
 }
+
+// 矢印の折れ線 points を、まわりに少し空けて囲む四角
+const ROUTE_MARGIN = 12
+export function boxOfRoute(points: readonly Point[]): Rect {
+  const xs = points.map(p => p.x)
+  const ys = points.map(p => p.y)
+  const x = Math.min(...xs) - ROUTE_MARGIN
+  const y = Math.min(...ys) - ROUTE_MARGIN
+  return { x, y, w: Math.max(...xs) + ROUTE_MARGIN - x, h: Math.max(...ys) + ROUTE_MARGIN - y }
+}

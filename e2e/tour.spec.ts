@@ -5,8 +5,8 @@ import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, userPerform } from "./helpers/ai"
 import { afterFrames } from "./helpers/frames"
 import { letter, mailboxPane } from "./helpers/mail"
+import { openMailboxRow } from "./helpers/mail-row"
 import { addBox, items } from "./helpers/paper"
-import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import {
   bookScreen,
@@ -19,7 +19,7 @@ import {
   urlStages,
 } from "./helpers/url"
 
-test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
+test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・元に戻すのボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -42,7 +42,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
           question: "この箱で良いですか",
           tour: [
             { text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box] },
-            { text: "郵便はここから開きます", landmark: "@matomezu/base:mailbox-button" },
+            { text: "ここから元に戻せます", landmark: "@matomezu/base:undo-redo" },
             { text: "最後のひとことです" },
           ],
         },
@@ -81,14 +81,14 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(items(page).filter({ hasText: "見どころ" })).toBeVisible()
 
   await page.keyboard.press("ArrowRight")
-  await expect(tour.getByText("郵便はここから開きます")).toBeVisible()
+  await expect(tour.getByText("ここから元に戻せます")).toBeVisible()
   await expect(tour.getByText("2 / 3")).toBeVisible()
-  // 郵便箱のボタンはフッタメニューの中にあるので、その間はメニューを開いたままにして指す
+  // 元に戻すのボタンはフッタメニューの中にあるので、その間はメニューを開いたままにして指す
   await expect(missing).toHaveCount(0)
-  const mailbox = page.getByRole("button", { name: "郵便箱", exact: true })
+  const undo = page.getByRole("button", { name: "元に戻す", exact: true })
   await expect
     .poll(async () => {
-      const [b, h] = [(await mailbox.boundingBox())!, await holeRect()]
+      const [b, h] = [(await undo.boundingBox())!, await holeRect()]
       return h.x <= b.x && h.y <= b.y && h.x + h.width >= b.x + b.width && h.y + h.height >= b.y + b.height
     })
     .toBe(true)
@@ -97,7 +97,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await tour.getByRole("button", { name: "次へ" }).click()
   await expect(tour.getByText("最後のひとことです")).toBeVisible()
   await expect(tour.getByRole("button", { name: "終わる" })).toBeVisible()
-  await expect(mailbox).toBeHidden()
+  await expect(undo).toBeHidden()
   await page.keyboard.press("ArrowLeft")
   await expect(tour.getByText("2 / 3")).toBeVisible()
   // ［前へ］で最初に戻り、［前へ］が押せなくなっても、キーはツアーが引く（→ で次へ）
@@ -155,7 +155,7 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
     },
   })
   expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await mailboxPane(page).getByRole("listitem").first().getByRole("button").click()
   await expect(letter(page).getByRole("heading", { name: "見どころの案内" })).toBeVisible()
   const take = mailboxPane(page).getByRole("button", { name: "ツアーで見る（2 スポット）" })
@@ -362,6 +362,17 @@ test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれ�
 
 const TASKBOARD_SPOTS = 12
 
+// 「ストーリーマップ」のスポットが順に指す物（切り替え・カード・矢印・進捗・［終了させる］・［＋ ストーリー］・倍率のボタン）
+const STORY_MAP_POINTS = [
+  "[data-board-switch] > :last-child",
+  "[data-story-card]",
+  "[data-story-arrow]",
+  "[data-story-progress]",
+  'aside button:has-text("終了")',
+  '[data-story-map] button:has-text("ストーリー")',
+  'span:has(> button[aria-label="全体を見せる"])',
+]
+
 test("使い方のツアー「タスクボード」は、プロジェクトが無くても、ツアー用のプロジェクトの物を順に囲み、終えるとプロジェクトは残らず始めた郵便箱に戻る", async ({
   page,
 }) => {
@@ -401,6 +412,87 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
   await expect(page.getByText("ツアーのプロジェクト")).toHaveCount(0)
   expect(sent.filter(r => r.method === "POST" && r.path === "/api/perform")).toEqual([])
   expect(failed).toEqual([])
+})
+
+test("使い方のツアー「ストーリーマップ」は、スポットごとにストーリーの地図の物を囲み、ボードを替えてもブラウザの履歴を増やさない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const projects = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
+  const before = await projects()
+  const { sent, failed } = watchRequests(page)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const row = page
+    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("listitem")
+    .filter({ hasText: /^ストーリーマップ/ })
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  await expect(tour.getByText(`1 / ${STORY_MAP_POINTS.length}`)).toBeVisible()
+  const history = await page.evaluate(() => window.history.length)
+  for (const [i, points] of STORY_MAP_POINTS.entries()) {
+    const at = i + 1
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${STORY_MAP_POINTS.length}`)).toBeVisible()
+    await expect(page.locator("[data-story-map]")).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
+    await page.screenshot({ path: `test-results/tour-map-${at}.png` })
+    await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
+  }
+  expect(await page.evaluate(() => window.history.length)).toBe(history)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  expect(await projects()).toEqual(before)
+  // 言語の設定は、窓の始まりに窓が 1 回だけ書く（ツアーの書き込みではない）
+  const written = sent.filter(r => r.method === "POST" && r.path === "/api/perform")
+  expect(written.filter(r => !r.text.includes('"only":"unset"'))).toEqual([])
+  expect(failed).toEqual([])
+})
+
+// 「チケット」のスポットが順に指す、チケットスクリーンの物
+const TICKET_POINTS = [
+  'section[aria-label="チケット"]',
+  'button[aria-label="名前を編集"]',
+  'section[aria-label="チケット"] div:has(> span:text-is("担当"))',
+  'section[aria-label="チケット"] div:has(> label input[type="range"])',
+  'section[aria-label="チケット"] span:has(> span > button[aria-label="タグを付ける"])',
+  'section[aria-label="チケット"] div:has(> select)',
+  'section[aria-label="チケット"] div:has(> section[aria-label="本文"])',
+  'section[aria-label="チケット"] [class*="historyScroll"]',
+  'section[aria-label="チケット"] span:has(> button[aria-label="チケットをロックする"])',
+]
+
+test("使い方のツアー「チケット」は、ツアー用のチケットを開いて画面の物を順に囲み、終えるとチケットは残らず始めた所に戻る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const tickets = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:ticket")
+  const before = await tickets()
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const row = page
+    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("listitem")
+    .filter({ hasText: /^チケット/ })
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  for (const [i, points] of TICKET_POINTS.entries()) {
+    const at = i + 1
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${TICKET_POINTS.length}`)).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
+    await page.screenshot({ path: `test-results/tour-ticket-${at}.png` })
+    await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
+  }
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(page.locator('section[aria-label="チケット"]')).toHaveCount(0)
+  // ツアーのチケットスクリーンは、画面の場所（URL）に残らない
+  expect(page.url()).not.toContain("ticket-screen")
+  expect(await tickets()).toEqual(before)
 })
 
 // 窓 page が常駐に送った要求と、4xx・5xx の答えを集める
