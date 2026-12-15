@@ -165,14 +165,15 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		// キューの AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
 		notices := h.takeCallLines(id)
 		if !n.Told {
-			n.Told = true
+			joined := h.shortMarkedHeld(h.joinedTextHeld(s, rooms, says.JoinedMax))
+			n.Told, n.JoinedReply = true, h.joinedReplyHeld(id, joined, now)
 			h.participantNotes[id] = n
 			if err := h.putParticipantNotes(); err != nil {
-				n.Told = false
+				n.Told, n.JoinedReply = false, nil
 				h.participantNotes[id] = n
 				return strings.Join(notices, "\n")
 			}
-			notices = append([]string{h.joinedTextHeld(s, rooms, says.JoinedMax)}, notices...)
+			notices = append([]string{joined}, notices...)
 		}
 		h.participantNotes[id] = n
 		return strings.Join(notices, "\n")

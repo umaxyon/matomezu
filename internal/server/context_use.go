@@ -189,9 +189,10 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string             `json:"host"`
 		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage    `json:"contextUse"`
-		Tool       string             `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
-		Event      string             `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
-		Branch     *aiwire.TurnBranch `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
+		Tool       string             `json:"tool"`          // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
+		Event      string             `json:"event"`         // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Checks     bool               `json:"checksReplies"` // このセッションのフックは、呼び出しの返事に載せた知らせが AI に渡ったかを、ターンの終わりに確かめる（replied.go）
+		Branch     *aiwire.TurnBranch `json:"branch"`        // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -222,6 +223,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, req.Tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if req.Checks {
+		o.Hub.HeardChecksReplies(req.SessionID)
 	}
 	if req.Event == aiwire.EventTurnEnded && req.Branch != nil {
 		if err := o.Hub.HeardTurnBranch(req.SessionID, p, *req.Branch); err != nil {
