@@ -204,7 +204,7 @@ test("食い違う追加プラグインで開けない窓が 2 枚あっても�
   await other.context().close()
 })
 
-test("ビジターの窓は、食い違う追加プラグインを無効に戻さず、起動エラーの画面で止まって id と理由を出す（AI の view の向け先に数えない）", async ({
+test("ビジターの窓は、食い違う追加プラグインを無効に戻さず、起動エラーの画面で止まって id と理由を出し（AI の view の向け先に数えない）、無効にするボタンの代わりに利用者の画面で開けば直ると出す", async ({
   page,
   newVisitorPage,
 }) => {
@@ -217,6 +217,8 @@ test("ビジターの窓は、食い違う追加プラグインを無効に戻�
   await expect(v).toHaveTitle("matomezu を開けません")
   await expect(v.getByText("ex3", { exact: true })).toBeVisible()
   await expect(v.getByText("E204 plugin ex3: item ex3:star has no view")).toBeVisible()
+  await expect(v.getByRole("button", { name: "無効にして開く" })).toHaveCount(0)
+  await expect(v.getByText("利用者の画面で matomezu を開くと、これらのプラグインは無効になります")).toBeVisible()
   // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
   const ai = await joinedAiAuth()
   await expect.poll(async () => (await v.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()

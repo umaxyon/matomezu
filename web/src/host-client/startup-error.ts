@@ -19,11 +19,11 @@ export function pluginsNotAdded(loadFailed: Loaded["failed"], use: () => void): 
   return causes
 }
 
-// 原因 causes の起動エラーの画面に出す物。直す手は disable でホストで無効に戻す（利用者の窓は、画面を出す前に一度 fix を行い、直せなかったときだけ画面を出す）
+// 原因 causes の起動エラーの画面に出す物（直す手のある物。直せない窓には、原因 causes だけの { kind: "plugins-not-added", causes } を渡す）。直す手は disable でホストで無効に戻す（利用者の窓は、画面を出す前に一度 fix を行い、直せなかったときだけ画面を出す）
 export function pluginsNotAddedError(
   causes: readonly StartupCause[],
   disable: HostClient["disableScreenPlugins"],
-): StartupError {
+): Required<StartupError> {
   const fix = async (shown: readonly StartupCause[]): Promise<StartupFixOutcome> => {
     try {
       const answer = await disable(shown)

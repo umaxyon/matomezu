@@ -1046,6 +1046,8 @@ export const ES_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "No se puede contactar con el servidor de matomezu",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     'Las páginas de los plugins desactivados pasan a la carpeta "Ilegible" y vuelven cuando se activan de nuevo los plugins',
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "Al abrir matomezu en la pantalla del usuario, estos plugins se desactivan. Después, vuelva a cargar esta ventana",
   "@matomezu/base:⚠ Cannot be shown": "⚠ No se puede mostrar",
   "@matomezu/base:An error occurred in {plugin}": "Ocurrió un error en {plugin}",
   "@matomezu/base:matomezu was updated": "matomezu se actualizó",
