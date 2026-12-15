@@ -15,6 +15,7 @@ export interface FollowProgram {
   model: string
   effort: string
   version(): string
+  codexConfig?: string // Codex の家の config.toml の頭（Codex だけ）
   command(lab: Lab): string[]
   ready: RegExp // 起動し切って、文を打てる画面の印
   transcripts(lab: Lab): string[] // 古い順
@@ -139,11 +140,19 @@ const codex: FollowProgram = {
     }),
 }
 
-export const CODEX_CONFIG = [
-  `model = "${codex.model}"`,
-  `model_reasoning_effort = "${codex.effort}"`,
-  '[plugins."matomezu@matomezu".mcp_servers.matomezu]',
-  'default_tools_approval_mode = "approve"',
-].join("\n")
+const codexConfig = (extra: string[]) =>
+  [
+    `model = "${codex.model}"`,
+    `model_reasoning_effort = "${codex.effort}"`,
+    ...extra,
+    '[plugins."matomezu@matomezu".mcp_servers.matomezu]',
+    'default_tools_approval_mode = "approve"',
+  ].join("\n")
 
-export const PROGRAMS: Record<string, FollowProgram> = { claude, codex }
+export const PROGRAMS: Record<string, FollowProgram> = {
+  claude,
+  // 利用者のふだんの設定と同じ（サンドボックスの外に出るコマンドは、利用者が許可する）
+  codex: { ...codex, codexConfig: codexConfig([]) },
+  // 許可の問いを Codex の自動の判定に回す（Claude Code の auto モードと同じ役）
+  "codex-auto": { ...codex, name: "codex-auto", codexConfig: codexConfig(['approvals_reviewer = "auto_review"']) },
+}
