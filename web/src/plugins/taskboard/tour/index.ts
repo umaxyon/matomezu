@@ -2,6 +2,7 @@
 // スポットは、コントロールセンターのプロジェクトの画面（コントロールセンターがスクリーンの定義の viewsInside に名乗る画面）を窓に出して見せる。
 // 一覧を開く・ボードを替えるのは、ランドマークの準備（tour-refs.tsx）
 import { kit } from "../kit"
+import { TOUR_PROJECT_MAKE } from "./data"
 
 // ほかのプラグインの定義は id で名指す: base の列挙と、コントロールセンターがスクリーンの定義の viewsInside に名乗るプロジェクトの画面
 // （定義の表に無くても読めるよう、型を付けない）
@@ -57,6 +58,95 @@ export const STORY_MAP_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// プロジェクトの一覧の物（指すと、一覧を開く）・題の帯のボタン・最初のレーンの物（指すと、プロジェクトボードを出す）
+export const PROJECT_CHECK_LANDMARK = kit.defineEnumValue({
+  id: "project-check",
+  enum: LANDMARK,
+  title: "Show a project",
+  aiDescription:
+    "The check box of the tour's project in the project list: it shows or hides its task board. Pointing at it opens the list. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const PROJECT_GRIP_LANDMARK = kit.defineEnumValue({
+  id: "project-grip",
+  enum: LANDMARK,
+  title: "Project grip",
+  aiDescription:
+    "The grip of the tour's project in the project list: dragging it changes the order of the projects. Pointing at it opens the list. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const PROJECT_CREATE_LANDMARK = kit.defineEnumValue({
+  id: "project-create",
+  enum: LANDMARK,
+  title: "Make a project button",
+  aiDescription: "The + button of the project list, which makes a project.",
+  data: {},
+})
+
+export const PROJECT_IMPORT_LANDMARK = kit.defineEnumValue({
+  id: "project-import",
+  enum: LANDMARK,
+  title: "Import a project button",
+  aiDescription: "The button of the project list that imports a project from a file.",
+  data: {},
+})
+
+export const PROJECT_SETTINGS_LANDMARK = kit.defineEnumValue({
+  id: "project-settings",
+  enum: LANDMARK,
+  title: "Project settings button",
+  aiDescription:
+    "The gear in the title band of the tour's task board, which opens the project's settings (lanes, tags and how cards look). It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const TICKET_ADD_LANDMARK = kit.defineEnumValue({
+  id: "ticket-add",
+  enum: LANDMARK,
+  title: "Add ticket button",
+  aiDescription:
+    "The + ticket button in the title band of the tour's task board, which asks an AI to make a ticket. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const LANE_TITLE_LANDMARK = kit.defineEnumValue({
+  id: "lane-title",
+  enum: LANDMARK,
+  title: "Lane title",
+  aiDescription:
+    "The title of the first lane of the tour's task board, with how many tickets it has. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const LANE_SORT_LANDMARK = kit.defineEnumValue({
+  id: "lane-sort",
+  enum: LANDMARK,
+  title: "Sort button of a lane",
+  aiDescription:
+    "The button that sorts the cards of the first lane of the tour's task board. Pointing at it shows the project board, with the button that maximizes the lane. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const LANE_MAXIMIZE_LANDMARK = kit.defineEnumValue({
+  id: "lane-maximize",
+  enum: LANDMARK,
+  title: "Maximize button of a lane",
+  aiDescription:
+    "The button that maximizes the first lane of the tour's task board. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
+export const TICKET_CARD_LANDMARK = kit.defineEnumValue({
+  id: "ticket-card",
+  enum: LANDMARK,
+  title: "Ticket card",
+  aiDescription:
+    "The first ticket card in the first lane of the tour's task board. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
+  data: {},
+})
+
 const view = PROJECTS_VIEW
 
 export const TASKBOARD_TOUR = kit.defineEnumValue({
@@ -64,15 +154,22 @@ export const TASKBOARD_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR,
   title: "Task board",
   aiDescription:
-    "A usage tour of the task board: the projects screen, the project list, the board switch, the lanes, the story map, and assigning tickets to AIs.",
+    "A usage tour of the task board, on a project made for the tour: the project list and its buttons, the title band of a task board, the lanes and the ticket cards.",
   data: {
+    tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Taskboard tour: projects"), landmark: TASKBOARD_WHOLE_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: list"), landmark: PROJECT_LIST_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: check"), landmark: PROJECT_CHECK_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: grip"), landmark: PROJECT_GRIP_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: create"), landmark: PROJECT_CREATE_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: import"), landmark: PROJECT_IMPORT_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: settings"), landmark: PROJECT_SETTINGS_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: add ticket"), landmark: TICKET_ADD_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: switch"), landmark: BOARD_SWITCH_LANDMARK.id, view },
-      { text: kit.message("Taskboard tour: lanes"), landmark: BOARD_LANES_LANDMARK.id, view },
-      { text: kit.message("Taskboard tour: story map"), landmark: STORY_MAP_LANDMARK.id, view },
-      { text: kit.message("Taskboard tour: assignee"), view },
+      { text: kit.message("Taskboard tour: lane"), landmark: LANE_TITLE_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: lane tools"), landmark: LANE_SORT_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: card"), landmark: TICKET_CARD_LANDMARK.id, view },
     ],
   },
 })
@@ -83,4 +180,16 @@ export const TASKBOARD_LANDMARKS = [
   BOARD_SWITCH_LANDMARK,
   BOARD_LANES_LANDMARK,
   STORY_MAP_LANDMARK,
+  PROJECT_CHECK_LANDMARK,
+  PROJECT_GRIP_LANDMARK,
+  PROJECT_CREATE_LANDMARK,
+  PROJECT_IMPORT_LANDMARK,
+  PROJECT_SETTINGS_LANDMARK,
+  TICKET_ADD_LANDMARK,
+  LANE_TITLE_LANDMARK,
+  LANE_SORT_LANDMARK,
+  LANE_MAXIMIZE_LANDMARK,
+  TICKET_CARD_LANDMARK,
 ]
+
+export { TOUR_PROJECT_MAKE }

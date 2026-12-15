@@ -1167,6 +1167,10 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Page tour: footer row": "页脚显示**册名称**，旁边以标签页列出册中的各个**页面**。",
   "@matomezu/base:Page tour: add page": "点击这里，可以选择类型并添加页面。",
   "@matomezu/base:Page tour: undo": "撤销和重做您的更改。\n\n也可以使用 **Ctrl+Z**（Mac 上为 **⌘Z**）。",
-  "@matomezu/base:Page tour: bird tool": "使用**鸟工具**按页面上的内容，即可给 AI 留下便签。\n\n有 AI 加入时可以使用。",
+  "@matomezu/base:Page tour: bird tool": "在这里切换到**鸟工具**。\n\n有 AI 加入时可以使用。",
   "@matomezu/base:Open menu": "打开的菜单",
+  "@matomezu/base:Thing picked with the bird tool": "用鸟工具选中的内容",
+  "@matomezu/base:Box to tell an AI": "告诉 AI 的框",
+  "@matomezu/base:Page tour: bird told":
+    "用**鸟工具**选择图形或线条，就可以指着它给 AI 留下便签。\n\nAI 能识别鸟停在哪里，因此可以一边指着图一边与 AI 对话。",
 } as const satisfies Partial<Record<MessageKey, string>>

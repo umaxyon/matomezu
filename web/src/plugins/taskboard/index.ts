@@ -53,11 +53,22 @@ import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-scre
 import {
   type BOARD_LANES_LANDMARK,
   type BOARD_SWITCH_LANDMARK,
+  type LANE_MAXIMIZE_LANDMARK,
+  type LANE_SORT_LANDMARK,
+  type LANE_TITLE_LANDMARK,
+  type PROJECT_CHECK_LANDMARK,
+  type PROJECT_CREATE_LANDMARK,
+  type PROJECT_GRIP_LANDMARK,
+  type PROJECT_IMPORT_LANDMARK,
   type PROJECT_LIST_LANDMARK,
+  type PROJECT_SETTINGS_LANDMARK,
   type STORY_MAP_LANDMARK,
   TASKBOARD_LANDMARKS,
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
+  type TICKET_ADD_LANDMARK,
+  type TICKET_CARD_LANDMARK,
+  TOUR_PROJECT_MAKE,
 } from "./tour"
 import { TICKET_FILTER } from "./wide-search"
 
@@ -88,6 +99,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_START,
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
+      TOUR_PROJECT_MAKE,
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
@@ -129,6 +141,7 @@ declare module "../../core/catalog" {
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
+    "@matomezu/taskboard:tour-project-make": typeof TOUR_PROJECT_MAKE
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
@@ -194,6 +207,16 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:taskboard-whole": typeof TASKBOARD_WHOLE_LANDMARK
     "@matomezu/taskboard:project-list": typeof PROJECT_LIST_LANDMARK
     "@matomezu/taskboard:board-switch": typeof BOARD_SWITCH_LANDMARK
+    "@matomezu/taskboard:project-check": typeof PROJECT_CHECK_LANDMARK
+    "@matomezu/taskboard:project-grip": typeof PROJECT_GRIP_LANDMARK
+    "@matomezu/taskboard:project-create": typeof PROJECT_CREATE_LANDMARK
+    "@matomezu/taskboard:project-import": typeof PROJECT_IMPORT_LANDMARK
+    "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_LANDMARK
+    "@matomezu/taskboard:ticket-add": typeof TICKET_ADD_LANDMARK
+    "@matomezu/taskboard:lane-title": typeof LANE_TITLE_LANDMARK
+    "@matomezu/taskboard:lane-sort": typeof LANE_SORT_LANDMARK
+    "@matomezu/taskboard:lane-maximize": typeof LANE_MAXIMIZE_LANDMARK
+    "@matomezu/taskboard:ticket-card": typeof TICKET_CARD_LANDMARK
     "@matomezu/taskboard:board-lanes": typeof BOARD_LANES_LANDMARK
     "@matomezu/taskboard:story-map": typeof STORY_MAP_LANDMARK
     "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR

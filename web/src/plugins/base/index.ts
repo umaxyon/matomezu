@@ -230,6 +230,7 @@ import {
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 import type {
   ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
   BIRD_TOOL_LANDMARK,
   BOOK_NAME_LANDMARK,
   FOOTER_ROW_LANDMARK,
@@ -237,6 +238,7 @@ import type {
   OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
   STAGE_PAGE_LANDMARK,
+  TELL_STAND_LANDMARK,
   TOOL_SWITCH_LANDMARK,
   TOOLBOX_LANDMARK,
   UNDO_REDO_LANDMARK,
@@ -1500,6 +1502,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
     "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
     "@matomezu/base:bird-tool": typeof BIRD_TOOL_LANDMARK
+    "@matomezu/base:bird-told": typeof BIRD_TOLD_LANDMARK
+    "@matomezu/base:tell-stand": typeof TELL_STAND_LANDMARK
     "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
     "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
     "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK

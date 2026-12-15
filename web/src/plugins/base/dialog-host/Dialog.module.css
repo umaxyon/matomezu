@@ -645,6 +645,10 @@ textarea.control {
 .cutout::backdrop {
   background: transparent;
 }
+/* 幕を押すと幕そのものに焦点が当たる。窓の縁に枠は出さない */
+.cutout:focus {
+  outline: none;
+}
 .cutoutHole {
   position: absolute;
   border: 3px solid var(--skin-accent);
@@ -665,10 +669,7 @@ svg.cutoutCurtain {
   fill: rgba(0, 0, 0, 0.55);
 }
 .cutoutFrame {
-  position: absolute;
-  border: 3px solid var(--skin-accent);
-  border-radius: 8px;
-  pointer-events: none;
+  fill: var(--skin-accent);
 }
 /* 字は、言葉の途中で折り返さない（日本語は文節で。読めないブラウザでは普通に折り返す） */
 .cutoutBubble {

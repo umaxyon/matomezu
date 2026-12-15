@@ -53,18 +53,24 @@ export function StandLayer() {
 }
 
 // 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。描かれていなければ出さない
-export function AnchorFrame({ anchor, className }: { anchor: StandOn; className: string | undefined }) {
+export function AnchorFrame({
+  anchor,
+  className,
+  children,
+}: {
+  anchor: StandOn
+  className: string | undefined
+  children?: ReactNode // 枠の中に描く物
+}) {
   const ctx = useStandContext()
   const anchors = useAnchorList(anchor)
   const measured = useAnchorRect(ctx, anchors, false)
   if (!ctx?.layer || !measured) return null
   const { rect } = measured
   return createPortal(
-    <div
-      className={className}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
-      data-anchor-frame
-    />,
+    <div className={className} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} data-anchor-frame>
+      {children}
+    </div>,
     ctx.layer,
   )
 }

@@ -1,0 +1,68 @@
+// ツアー用のプロジェクトを作るアクション: ストーリー 2 つ（矢印でつなぐ）とチケット 5 枚を、番号を振って一緒に作る。AI には行えない
+import { expect, test } from "bun:test"
+import { USER } from "../../../web/src/core/actor"
+import { performIn } from "../../../web/src/core/perform-world"
+import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
+import { STORY } from "../../../web/src/plugins/taskboard/story"
+import type { Story } from "../../../web/src/plugins/taskboard/story/story"
+import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
+import type { Ticket } from "../../../web/src/plugins/taskboard/ticket/ticket"
+import { TASKBOARD_TOUR } from "../../../web/src/plugins/taskboard/tour"
+import { TOUR_PROJECT_MAKE, TourProjectSchema } from "../../../web/src/plugins/taskboard/tour/data"
+import { CORE_CATALOG, newStore } from "../../support"
+import { ai } from "./board-world"
+
+const ARGS = { tour: TASKBOARD_TOUR.id }
+
+test("プロジェクトと、ストーリー 2 つ・チケット 5 枚を一緒に作る（担当は無い）", () => {
+  const store = newStore()
+  // ほかのプロジェクトが使っているプレフィクスは避ける
+  store.actions.perform("@matomezu/taskboard:project-add", { name: "今の物", prefix: "A-" })
+  // 窓の中だけの書き込みの間でなければ作れない
+  expect(store.actions.perform(TOUR_PROJECT_MAKE.id, ARGS)).toMatchObject({ ok: false })
+  store.startWindowOnly()
+  const done = store.actions.perform(TOUR_PROJECT_MAKE.id, ARGS)
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  const made = TourProjectSchema.parse(done.result)
+  const { records } = store.state.getState()
+  const project = records[PROJECT.id]?.[made.project] as Project
+  expect(project).toMatchObject({ name: "ツアーのプロジェクト" })
+  expect(project.prefix).not.toBe("A-")
+  const stories = (Object.values(records[STORY.id] ?? {}) as Story[]).sort((a, b) => a.number - b.number)
+  expect(stories.map(s => [s.number, s.name, s.project])).toEqual([
+    [1, "ログイン画面を作る", project.id],
+    [2, "設定画面を作る", project.id],
+  ])
+  expect(stories.map(s => s.links)).toEqual([[stories[1]!.id], []])
+  const tickets = (Object.values(records[TICKET.id] ?? {}) as Ticket[]).sort((a, b) => a.number - b.number)
+  expect(tickets.map(t => t.number)).toEqual([1, 2, 3, 4, 5])
+  expect(tickets.every(t => t.project === project.id && t.assignees.length === 0)).toBe(true)
+  // どのレーンにもカードがある
+  expect(new Set(tickets.map(t => t.lane)).size).toBe(3)
+})
+
+test("AI には行えない", () => {
+  const s = newStore().state.getState()
+  const world = {
+    pages: {},
+    folders: {},
+    settings: s.settings,
+    annotations: {},
+    records: s.records,
+    counters: s.counters,
+  }
+  const ctx = {
+    catalog: CORE_CATALOG,
+    controlCenter: BUILTIN_CONTROL_CENTER as never,
+    lang: "ja" as const,
+    newId: () => `n${Math.random()}`,
+    now: "2026-12-02T00:00:00.000Z",
+    today: "2026-12-02",
+    inWindowOnly: true,
+  }
+  const run = (actor: typeof USER | ReturnType<typeof ai>) =>
+    performIn(world as never, TOUR_PROJECT_MAKE.id, ARGS, undefined, { ...ctx, actor } as never)
+  expect(run(ai("w1"))).toMatchObject({ ok: false })
+  expect(run(USER)).toMatchObject({ ok: true })
+})
