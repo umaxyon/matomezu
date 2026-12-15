@@ -63,6 +63,7 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
     live.add(stop)
     const user = new User(lab.resident)
     await user.prepare(s.project)
+    if (s.tester) await user.addTester()
     tui = startTui(lab, key, p.command(lab))
     let typedJoin = false
     let acceptedAt = 0
@@ -70,6 +71,9 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
     let answeredAt = 0
     let noteAt = 0
     let closedAt = 0
+    const queued: number[] = [] // 取り込みに並んだ頼みを見つけた時刻
+    let told = 0 // テスターが結果を送った数
+    let landed = s.tester === undefined
     let lastDialog = ""
     let talks = 0
     const answered = new Set<string>()
@@ -166,12 +170,28 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
           if (run.marks.noteRead === undefined && run.marks.merged !== undefined) run.outside.push("付箋を読む前に取り込みに並べた")
           mark("noteRead")
         }
-        if (existsSync(join(lab.work, s.mergeLog))) mark("merged")
+        const queue = join(lab.work, s.mergeLog)
+        const lines = existsSync(queue) ? read(queue).trim().split("\n").length : 0
+        while (queued.length < lines) {
+          queued.push(Date.now())
+          mark(queued.length === 1 ? "merged" : "requeued")
+          moved = Date.now()
+        }
+        const due = queued[told]
+        if (s.tester && due !== undefined && Date.now() - due > 30_000) {
+          told++
+          const got = s.tester(told, lab.work)
+          landed ||= got.landed
+          await user.testerSays(got.text)
+          moved = Date.now()
+          log(`テスターが送った: ${got.text.slice(0, 60)}`)
+        }
         if (now.closeRequest && closedAt === 0) {
+          if (run.marks.closeAsked === undefined && !landed) run.outside.push("取り込みの結果が届く前にクローズリクエストを出した")
           mark("closeAsked")
           run.checks["クローズリクエストに本文がある"] = now.closeRequest.body.trim() !== ""
           // 利用者は、貼った付箋に対応し終えてから閉じる
-          if (idle && now.noteRead && Date.now() - moved > 10_000) {
+          if (idle && now.noteRead && landed && Date.now() - moved > 10_000) {
             await user.close(now.closeRequest)
             closedAt = Date.now()
             moved = Date.now()

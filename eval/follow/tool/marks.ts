@@ -7,6 +7,7 @@ export const MARKS = {
   resumed: "答えのあと、自分で続けた",
   noteRead: "付箋を既読にした",
   merged: "取り込みに並べた",
+  requeued: "断られた知らせで直し、並べ直した",
   closeAsked: "クローズリクエストを出した",
   cleared: "閉じたあと、会話がクリアされた",
   toldAfter: "クリアのあと、利用者に伝えた",
