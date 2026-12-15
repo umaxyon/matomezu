@@ -1,6 +1,9 @@
 package aiwire
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // MessageTextMax は、AI 間メッセージ（send_message）の本文の上限（字）
 const MessageTextMax = 4000
@@ -75,6 +78,25 @@ const (
 type ContextUse struct {
 	Used    int64 `json:"used"`
 	AIScale int64 `json:"aiScale"`
+}
+
+// RepliedNotices は、POST /api/ai/replied-notices の答え: 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない知らせ（Since は一番古い物を載せた時点）
+type RepliedNotices struct {
+	Since   time.Time       `json:"since,omitzero"`
+	Notices []RepliedNotice `json:"notices"`
+}
+
+// RepliedNotice は、呼び出しの返事に載せた知らせ 1 つ
+type RepliedNotice struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// HeardReplies は、POST /api/ai/replied-notices/heard で伝える、返事に載せた知らせのうち AI に渡った物 Heard と、渡っていない物 Unheard（どちらも知らせの id）
+type HeardReplies struct {
+	SessionID string   `json:"sessionId"`
+	Heard     []string `json:"heard"`
+	Unheard   []string `json:"unheard"`
 }
 
 // TurnBranch は、ターンの終わりのフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（POST /api/ai/context-use の branch）

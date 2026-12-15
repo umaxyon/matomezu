@@ -44,6 +44,8 @@ type keptWake struct {
 	Undelivered    bool           `json:"undelivered,omitempty"`
 	CancelEnvelope string         `json:"cancelEnvelope,omitempty"`
 	Handoff        engine.WorkKey `json:"handoff,omitzero"`
+	Replied        time.Time      `json:"replied,omitzero"`
+	Unheard        int            `json:"unheard,omitempty"`
 }
 
 // keptAwaited は、残す知らせの、知らせた時のアノテーション 1 つ（awaitedRef）
@@ -57,7 +59,7 @@ type keptAwaited struct {
 func keepWake(it wakeItem) keptWake {
 	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
-		Pinned: it.pinned, Undelivered: it.undelivered, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff}
+		Pinned: it.pinned, Undelivered: it.undelivered, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard}
 	for _, a := range it.awaited {
 		ka := keptAwaited{Page: a.page, Body: a.body}
 		if a.record != nil {
@@ -71,7 +73,7 @@ func keepWake(it wakeItem) keptWake {
 func (k keptWake) item() wakeItem {
 	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
-		pinned: k.Pinned, undelivered: k.Undelivered, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff}
+		pinned: k.Pinned, undelivered: k.Undelivered, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard}
 	for _, a := range k.Awaited {
 		ref := awaitedRef{page: a.Page, body: a.Body}
 		if a.Record != "" {
