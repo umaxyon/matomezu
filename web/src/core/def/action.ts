@@ -119,6 +119,8 @@ export interface ActionContext {
   // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
   // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
   setting?(id: string): unknown
+  // 窓の中だけの書き込みの間に、その窓で行っているか（store だけが入れる。常駐は入れない）
+  inWindowOnly?: true
   actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
@@ -330,6 +332,8 @@ export interface ActionDef<
   // ビジターの窓でも、その窓の中だけで行える（見え方だけを変えるアクション。ビジターの窓は常駐に送らず、窓を閉じるまで、常駐から読み直すたびに行い直す。
   // ほかのアクションは、ビジターには断る。core/inspect.ts のステップと store）
   visitorLocal?: true
+  // 窓の中だけの書き込みの間だけ行える（ツアー用データを作るアクションなど）。ほかの間の窓と常駐は、いつも断る（core/perform-world.ts）
+  windowOnly?: true
   history?: false // 画面の履歴（Undo）に入れない（図の内容でなくブックの扱いを変えるアクション。ロックの掛け外しや、戻す・やり直すの置き直しなど）
   // 画面の履歴の戻す・やり直すの置き直し（書庫が対象）。消した物を在るように戻すので、足すページが隠しページでもよい（隠す・戻すの切り替えではない。perform-checks.ts の hidingDeclined）。
   // ビルトインプラグインだけが書ける（追加プラグインが書けば台帳アセンブルの error。E337）
@@ -380,7 +384,8 @@ export interface ActionDef<
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
   // 書庫が対象のアクションが、今あるページの中身を読まず変えもしない（ページメタと並びだけを見る）と名乗る値。名乗れば、窓が中身を持っていないページが在っても窓で行う。
   // 無ければ、書庫の全部のページの中身が要る
-  readsPages?: T extends "library" ? "meta" : never
+  // 決まったブックの中身だけを読むか変えるなら、引数からそのブックの id の並びを答える関数を書く。そのブックの中身が在れば窓で行い、ほかのページは中身が無いことがある
+  readsPages?: T extends "library" ? "meta" | BooksOfArgs<A> : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
   readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
