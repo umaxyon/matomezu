@@ -110,6 +110,7 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 				continue
 			}
 			logWake("%d (%s) on a reply did not enter the conversation of participant %s", it.seq, it.kind, id)
+			// 「届いた」だけを渡し済みの物（pointed）は、そのままにして次の呼び出しの返事に載せる（「届いた」で何度も起こさない）
 			it.replied, it.unheard = time.Time{}, true
 			kept = append(kept, it)
 		}
