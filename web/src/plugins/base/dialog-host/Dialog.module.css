@@ -718,6 +718,11 @@ svg.cutoutCurtain {
   position: absolute;
   right: 16px;
   bottom: 16px;
+  width: 220px;
+}
+.pressPanel > .cutoutBubble {
+  position: static;
+  width: auto;
 }
 /* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
    中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */
