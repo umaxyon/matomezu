@@ -1,5 +1,6 @@
 // 練習用の AI: チュートリアルなど、使い方のツアーの間だけ、利用者の相手をする参加者とそのワークルーム。本物の AI のプログラムはつながっていない
 
+import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
@@ -43,6 +44,9 @@ function newTourAI(ctx: ActionContext) {
   ]
   return { participant, workroom, others }
 }
+
+// 練習用の AI を作ったアクションが返す物（郵便の送り手の印と同じ形）
+export const TourAISchema = z.object({ participant: z.string().min(1), workroom: z.string().min(1) })
 
 export const TOUR_AI_MAKE = kit.defineAction({
   id: "tour-ai-make",

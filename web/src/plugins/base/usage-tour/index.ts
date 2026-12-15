@@ -17,6 +17,8 @@ export {
   type UNDO_REDO_LANDMARK,
 } from "./page-tour-landmarks"
 export {
+  lastMade,
+  NOT_MADE,
   TOUR_PICTURE,
   TourDataArgsSchema,
   USAGE_TOUR,

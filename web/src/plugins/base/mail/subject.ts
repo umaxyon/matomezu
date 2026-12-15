@@ -178,7 +178,7 @@ export function matomezuMailAdded(ctx: ActionContext, mail: NewMail): { next: Ma
   return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })
 }
 
-// 使い方のツアーのために、ワークルームに入っている AI sender から届いた郵便を 1 通足す（ツアー用データを作る base のアクションだけが使う。行うのは利用者なので、
+// 使い方のツアーのために、練習用の AI sender（participant/tour-ai.ts が作った参加者とワークルーム）から届いた郵便を 1 通足す（ツアー用データを作る base のアクションだけが使う。行うのは利用者なので、
 // 送り手をアクターからは決められない）。窓の中だけの書き込みの間でなければ断る
 export function tourMailAdded(
   ctx: ActionContext,

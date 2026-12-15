@@ -54,7 +54,24 @@ export const USAGE_TOUR = kit.defineEnum({
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
 
 // ツアー用データを作るアクションが受ける引数（base が決める形）: 始めるツアー tour（使い方のツアーの値の id。作る物の名前に、ツアーの題を使うときなど）
-export const TourDataArgsSchema = z.strictObject({ tour: z.string().min(1) })
+// made は、同じツアーで前に行ったツアー用データのアクションの id → そのアクションが返した物（行った順。省けば空）
+export const TourDataArgsSchema = z.strictObject({
+  tour: z.string().min(1),
+  made: z.record(z.string(), z.unknown()).default({}),
+})
+
+// 前に作った物 made のうち、形 schema に合う一番あとの物（無ければ NOT_MADE）。作ったアクションのプラグインを名指さずに、前に作った物を受け取るのに使う
+export const NOT_MADE: unique symbol = Symbol("not made")
+export function lastMade<S extends z.ZodType>(
+  made: z.output<typeof TourDataArgsSchema>["made"],
+  schema: S,
+): z.output<S> | typeof NOT_MADE {
+  for (const value of Object.values(made).reverse()) {
+    const read = schema.safeParse(value)
+    if (read.success) return read.data
+  }
+  return NOT_MADE
+}
 
 // スポットの madeBook が名指すアクションが返す物のうち、開くブックと、そのページ（無ければ最初のページ）
 export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string().min(1).optional() })
