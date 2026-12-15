@@ -14,7 +14,18 @@ import type { Project } from "../project"
 import type { Ticket } from "../ticket"
 import { useStoryMapTour } from "../tour/map-refs"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
-import { CARD_H, CARD_W, cardRect, cellAt, edgeToward, FACE_H, FACE_W, SIDE_W, sideWidthAt } from "./map-geometry"
+import {
+  boxOfRoute,
+  CARD_H,
+  CARD_W,
+  cardRect,
+  cellAt,
+  edgeToward,
+  FACE_H,
+  FACE_W,
+  SIDE_W,
+  sideWidthAt,
+} from "./map-geometry"
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { StoryMapFooter } from "./StoryMapFooter"
@@ -234,7 +245,7 @@ export function StoryMap({
                 <div ref={tour?.card} className={styles.tourSpot} style={rectStyle(cardRect(tourStory.pos))} />
               ) : null}
               {tourArrow ? (
-                <div ref={tour?.arrow} className={styles.tourSpot} style={rectStyle(boxOf(tourArrow.points))} />
+                <div ref={tour?.arrow} className={styles.tourSpot} style={rectStyle(boxOfRoute(tourArrow.points))} />
               ) : null}
               {unregisteredCard ? (
                 <div
@@ -305,14 +316,5 @@ const rectStyle = (r: { x: number; y: number; w: number; h: number }) => ({
   width: r.w,
   height: r.h,
 })
-// 矢印の折れ線 points を、まわりに少し空けて囲む四角
-const ARROW_MARGIN = 12
-const boxOf = (points: readonly { x: number; y: number }[]) => {
-  const xs = points.map(p => p.x)
-  const ys = points.map(p => p.y)
-  const x = Math.min(...xs) - ARROW_MARGIN
-  const y = Math.min(...ys) - ARROW_MARGIN
-  return { x, y, w: Math.max(...xs) + ARROW_MARGIN - x, h: Math.max(...ys) + ARROW_MARGIN - y }
-}
 const ghostRect = (p: { x: number; y: number }) => ({ x: p.x, y: p.y, w: CARD_W, h: CARD_H })
 const lineTo = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })

@@ -1,6 +1,6 @@
-// 使い方のツアー「タスクボード」: ツアー用のプロジェクトだけを出し、スポットの view（コントロールセンターのプロジェクトの画面）で順に指す。
+// 使い方のツアー「タスクボード」「ストーリーマップ」: ツアー用のプロジェクトだけを出し、スポットの view（コントロールセンターのプロジェクトの画面）で順に指す。
 // ランドマークの準備（taskboard/tour/tour-refs.tsx）は、一覧の物を指すと一覧を開き、レーンの物・ストーリーの地図を指すとそのボードを出す。
-// 離れると、一覧とボードは前に戻す。設定は変えない
+// 「ストーリーマップ」の矢印と右の枠の物を指すと、そのストーリーを選ぶ。離れると、一覧とボードと選びは前に戻す。設定は変えない
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { MOTION_MS } from "../../../web/src/plugins/base"
@@ -138,7 +138,7 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
   expect(store.state.getState().settings).toEqual(settings)
 })
 
-test("ツアー「ストーリーマップ」のどのスポットも地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
+test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
   const spots = (STORY_MAP_TOUR.data as UsageTourData).spots
   const { store, project, settings } = await start({
     spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],

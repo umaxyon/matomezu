@@ -1,4 +1,4 @@
-// 使い方のツアー「タスクボード」（index.ts）と、そのスポットが指すランドマークの文言
+// 使い方のツアー「タスクボード」「ストーリーマップ」（index.ts）と、そのスポットが指すランドマーク・ツアー用データの文言
 import { defineMessages } from "../../../plugin-api"
 
 export const TOUR_MESSAGES = defineMessages({
@@ -113,6 +113,6 @@ export const TOUR_MESSAGES = defineMessages({
   },
   "Story map tour: zoom": {
     en: "**Zoom** the map in and out.\n\nThe button at the right end fits all the cards.",
-    ja: "マップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
+    ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
   },
 })

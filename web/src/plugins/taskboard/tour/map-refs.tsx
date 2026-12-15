@@ -1,6 +1,5 @@
 // ストーリーの地図の物に、使い方のツアー「ストーリーマップ」のランドマーク（map-landmarks.ts）を付ける ref。
-// ツアー用のプロジェクトの地図でだけ付け、ほかの地図では undefined。地図を出す・ストーリーを選ぶ準備は tour-refs.tsx
-import { NO_STATE } from "../../../plugin-api"
+// ツアー用のプロジェクトのストーリーの地図でだけ付け、ほかのプロジェクトの物では undefined。ストーリーの地図を出す・ストーリーを選ぶ準備は tour-refs.tsx
 import { usePluginState } from "../../../plugin-api/ui"
 import { NO_TOUR_DATA, useLandmarkRef } from "../../base/ui"
 import { kit } from "../kit"
@@ -28,5 +27,7 @@ export function useStoryMapTour(project: string) {
     zoom: useLandmarkRef<HTMLSpanElement>(STORY_MAP_ZOOM_LANDMARK.id),
   }
   if (made === NO_TOUR_DATA || made.project !== project) return undefined
-  return { ...refs, story: made.story, selected: picked === NO_STATE ? undefined : picked }
+  // ここに留まって終えたツアーの値が残っていることがあるので、今のツアーのストーリーのときだけ
+  const selected = [made.story, made.finished].find(id => id === picked)
+  return { ...refs, story: made.story, selected }
 }

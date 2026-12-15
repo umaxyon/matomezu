@@ -414,7 +414,7 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
   expect(failed).toEqual([])
 })
 
-test("使い方のツアー「ストーリーマップ」は、スポットごとに地図の物を囲み、ボードを替えてもブラウザの履歴を増やさない", async ({
+test("使い方のツアー「ストーリーマップ」は、スポットごとにストーリーの地図の物を囲み、ボードを替えてもブラウザの履歴を増やさない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })

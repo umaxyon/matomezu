@@ -411,7 +411,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Story map button": "Botón del mapa de historias",
   "@matomezu/taskboard:Story card": "Tarjeta de historia",
   "@matomezu/taskboard:Arrow between stories": "Flecha entre historias",
-  "@matomezu/taskboard:Progress of a story": "Progreso de una historia",
+  "@matomezu/taskboard:Progress of a story": "Avance de una historia",
   "@matomezu/taskboard:Finish button of a story": "Botón para terminar una historia",
   "@matomezu/taskboard:Add story button": "Botón para añadir una historia",
   "@matomezu/taskboard:Zoom of the story map": "Zoom del mapa de historias",
@@ -422,7 +422,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Story map tour: arrow":
     "Las **flechas** muestran el orden del trabajo.\n\nSeleccione una tarjeta y arrastre desde el punto de su borde derecho hasta la siguiente.",
   "@matomezu/taskboard:Story map tour: progress":
-    "El **progreso** de la historia.\n\nEl gráfico muestra cuántos tickets hay en cada carril.",
+    "El **avance** de la historia.\n\nEl gráfico muestra cuántos tickets hay en cada carril.",
   "@matomezu/taskboard:Story map tour: finish":
     "Cuando todos sus tickets están hechos, puede **terminar** la historia aquí.",
   "@matomezu/taskboard:Story map tour: add":
