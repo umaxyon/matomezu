@@ -84,10 +84,10 @@ test("管理者経由で文言を含めて上限を超えると書きかけが�
   const label = "振ってください"
   const assign = stand.getByRole("button", { name: label })
   const limit = "あ".repeat(2000 - label.length - 1)
-  await text.fill(limit + "い")
+  await text.fill(`${limit}い`)
   await pasteNoteImage(stand)
   await expect(assign).toBeDisabled()
-  await expect(text).toHaveValue(limit + "い")
+  await expect(text).toHaveValue(`${limit}い`)
   await text.fill(limit)
   await expect(assign).toBeEnabled()
   await expect(stand.getByRole("button", { name: "レーンを移してください" })).toBeDisabled()
