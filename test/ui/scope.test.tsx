@@ -100,7 +100,7 @@ function Sheet({ book }: { book: ReturnType<ReturnType<typeof setup>["bookOf"]> 
   return (
     <div data-sheet style={look}>
       <Printing>
-        <SheetLayers page={pagesOf(book)[0]!} column={0} row={0} paper={SIZE} measured={NOT_MEASURED} />
+        <SheetLayers page={pagesOf(book)[0]!} column={0} row={0} paper={SIZE} background measured={NOT_MEASURED} />
       </Printing>
     </div>
   )

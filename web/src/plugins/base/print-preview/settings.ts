@@ -1,5 +1,5 @@
 // 印刷プレビューの見せ方の設定の項目（ステージエントリが持つ設定の項目で printPreview を書く。変えるのは print-preview-update だけ）:
-// 印刷区画を並べる向き・可変ページの印刷区画を数える順・紙に印刷区画の番号とブック名（バインダ名）とページ名を入れるか
+// 印刷区画を並べる向き・可変ページの印刷区画を数える順・紙に印刷区画の番号とブック名（バインダ名）とページ名を入れるか・背景を出すか
 import { z } from "zod"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import { problem } from "../../../core/errors"
@@ -79,17 +79,17 @@ export const PRINT_PREVIEW_PAGE_NAME = kit.defineSetting({
   default: "hidden",
 })
 
-// 背景（ページの slide。背景を持つタイプのページ）を印刷に出すか（ページの設定の項目）。
+// 背景（ページの slide。背景を持つタイプのページ）を印刷に出すか。並べるページの全部に同じに効く（参照エントリの指す先のページも、並べている側の値）。
 // auto は、中身の載った印刷区画にだけ背景を敷き（背景だけの印刷区画は並べない）、always は中身が無くてもそのページの全部の印刷区画に出し、never は背景を出さない
 const BackgroundPrintSchema = z.enum(["auto", "always", "never"])
 export type BackgroundPrint = z.infer<typeof BackgroundPrintSchema>
 
-export const BACKGROUND_PRINT = kit.defineSetting({
-  id: "background-print",
-  holder: "page",
+export const PRINT_PREVIEW_BACKGROUND = kit.defineSetting({
+  id: "print-preview-background",
+  holder: "outermost",
+  printPreview: true,
   title: "Print background",
   schema: BackgroundPrintSchema,
   default: "auto",
-  print: true,
   help: kit.message("Print background help"),
 })

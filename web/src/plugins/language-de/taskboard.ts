@@ -397,10 +397,19 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: check":
     "Haken Sie ein Projekt an, um seine Aufgabentafel rechts anzuzeigen.\n\nSie können mehrere anzeigen.",
   "@matomezu/taskboard:Taskboard tour: grip": "Ziehen Sie am Griff, um die Reihenfolge der Projekte zu ändern.",
-  "@matomezu/taskboard:Taskboard tour: create": "Hier legen Sie ein neues **Projekt** an.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "Hier legen Sie ein neues **Projekt** an.\n\nOder sagen Sie einer KI „Lege ein Projekt an“, dann legt sie es für Sie an.",
   "@matomezu/taskboard:Taskboard tour: import": "Hier importieren Sie ein Projekt aus einer exportierten Datei.",
   "@matomezu/taskboard:Taskboard tour: settings":
     "**Projekteinstellungen**.\n\nÄndern Sie hier:\n\n- Bahnen\n- Tags\n- Aussehen der Karten",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**Allgemein**.\n\nÄndern Sie den Projektnamen, das Präfix der Ticketnummern und weitere Einstellungen für die Tickets des Projekts.\n\nSie können das Projekt auch exportieren.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**Projektglossar**.\n\nBei der Arbeit an Tickets schlägt die KI Ihnen per Post Definitionen für Begriffe vor, die im Projekt einheitlich verwendet werden sollten.\n\nSie sehen sie auf der Glossarseite.\n\n(Wie oft und wie treffend, hängt vom Modell ab.)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**Ticket-Tags**.\n\nLegen Sie Tags fest, mit denen Sie Tickets einordnen.\n\nSchreiben Sie in den **Tag-Prompt**, für welche Tickets der Tag gedacht ist. Die KI berücksichtigt das, wenn sie ein Ticket anlegt.\n\n(Wie gut, hängt vom Modell ab.)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**Bahnen**.\n\nSie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:\n\n- **Arbeitsbahn**: Eine KI, die ein Ticket übernimmt, verschiebt es hierher\n- **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher\n\nNur eine Bahn im Projekt kann die Erledigt-Bahn sein.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Bitten Sie eine KI, ein **Ticket** zu erstellen.\n\nDer Knopf erscheint, sobald eine KI beigetreten ist.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -445,6 +454,10 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "Story eines Tickets",
   "@matomezu/taskboard:Body of a ticket": "Text eines Tickets",
   "@matomezu/taskboard:History of a ticket": "Verlauf eines Tickets",
+  "@matomezu/taskboard:General tab of the project settings": "Projekteinstellungen: Allgemein",
+  "@matomezu/taskboard:Rows other plugins add to the project settings": "Projekteinstellungen: Zeilen anderer Plugins",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "Projekteinstellungen: Ticket-Tags",
+  "@matomezu/taskboard:Lanes tab of the project settings": "Projekteinstellungen: Bahnen",
   "@matomezu/taskboard:Lock button of a ticket": "Schaltfläche zum Sperren eines Tickets",
   "@matomezu/taskboard:Ticket tour: whole":
     "Das **Ticket** im Ganzen.\n\nHier sehen und bearbeiten Sie ein einzelnes Ticket.",

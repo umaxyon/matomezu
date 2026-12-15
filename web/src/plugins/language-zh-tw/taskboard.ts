@@ -379,9 +379,18 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: list": "**專案清單**。\n\n按標題可以開啟和關閉。",
   "@matomezu/taskboard:Taskboard tour: check": "勾選後，該專案的任務看板會顯示在右側。\n\n可以同時顯示多個。",
   "@matomezu/taskboard:Taskboard tour: grip": "拖曳把手可以變更專案的順序。",
-  "@matomezu/taskboard:Taskboard tour: create": "在這裡建立新**專案**。",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "在這裡新增**專案**。\n\n也可以對 AI 說「建立一個專案」，它會為您建立。",
   "@matomezu/taskboard:Taskboard tour: import": "在這裡匯入已匯出的專案檔案。",
   "@matomezu/taskboard:Taskboard tour: settings": "**專案設定**。\n\n可以變更：\n\n- 泳道\n- 標籤\n- 卡片的顯示方式",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**一般**。\n\n可以變更專案名稱、工單編號的前綴等專案內工單的設定。\n\n也可以按專案匯出。",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**專案術語表**。\n\n在處理工單的過程中，AI 會透過郵件提議那些最好在專案內統一含義的術語的定義。\n\n可以在術語表頁面查看。\n\n（提議的頻率和準確度取決於模型的能力）",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**工單標籤**。\n\n可以定義用來分類工單的標籤。\n\n在**標籤提示**中寫明「此標籤用於哪些工單」，AI 建立工單時會據此加上標籤。\n\n（效果取決於模型的能力）",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**泳道**。\n\n可以自由新增泳道。建議設定以下兩種角色：\n\n- **作業泳道**：AI 接到工單後，會自動把工單移到這裡\n- **完成泳道**：作業結束後，AI 會透過郵件請您確認完成。您同意後，工單會移到這裡\n\n每個專案只能有一個完成泳道。",
   "@matomezu/taskboard:Taskboard tour: add ticket": "請 AI 建立**工單**。\n\n有 AI 加入後會出現此按鈕。",
   "@matomezu/taskboard:Taskboard tour: switch":
     "切換任務看板顯示的內容：\n\n- **專案看板**：依工作階段排列的工單\n- **故事地圖**：工單的分組",
@@ -416,6 +425,10 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "工單的故事",
   "@matomezu/taskboard:Body of a ticket": "工單的內文",
   "@matomezu/taskboard:History of a ticket": "工單的歷程",
+  "@matomezu/taskboard:General tab of the project settings": "專案設定的「一般」",
+  "@matomezu/taskboard:Rows other plugins add to the project settings": "專案設定中其他外掛新增的列",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "專案設定的「工單標籤」",
+  "@matomezu/taskboard:Lanes tab of the project settings": "專案設定的「泳道」",
   "@matomezu/taskboard:Lock button of a ticket": "鎖定工單的按鈕",
   "@matomezu/taskboard:Ticket tour: whole": "這是**工單**畫面。\n\n在這裡檢視和編輯一張工單。",
   "@matomezu/taskboard:Ticket tour: name": "用鉛筆編輯**名稱**。",

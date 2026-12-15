@@ -6,12 +6,13 @@ export interface WindowBox {
   top: number
   width: number
   height: number
+  snug?: true // 周りに空けずに、縁のとおりに囲むか
 }
 
 // 吹き出しと抜いた所の間、吹き出しと窓の端の間
 const BUBBLE_GAP = 12
 
-// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、それも無理なら窓の真ん中。
+// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、少しだけ重なれば入るなら右か左の窓の端、それも無理なら窓の真ん中。
 // 横（上下に出すとき）と縦（左右に出すとき）は抜いた所の真ん中に合わせ、窓の端からはみ出さないよう寄せる。hole が無ければ窓の真ん中。
 // 一緒に抜く所 also があれば、まずどれも隠さない所を同じ順に探し、無ければ hole だけを避ける
 export function bubbleAt(
@@ -22,7 +23,29 @@ export function bubbleAt(
 ): { left: number; top: number } {
   const center = { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
   if (!hole) return center
-  return (also.length > 0 ? beside(around([hole, ...also]), size, view) : null) ?? beside(hole, size, view) ?? center
+  return (
+    (also.length > 0 ? beside(around([hole, ...also]), size, view) : null) ??
+    beside(hole, size, view) ??
+    atEdge(hole, size, view) ??
+    center
+  )
+}
+
+// 右か左の窓の端に寄せれば、hole に重なるのが幅の 4 分の 1 までの所（重なりの少ない側。どちらも超えれば null）
+function atEdge(
+  hole: WindowBox,
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number } | null {
+  const right = view.width - size.width - BUBBLE_GAP
+  const overRight = hole.left + hole.width - right
+  const overLeft = BUBBLE_GAP + size.width - hole.left
+  if (Math.min(overRight, overLeft) > size.width / 4) return null
+  const top = Math.max(
+    BUBBLE_GAP,
+    Math.min(hole.top + (hole.height - size.height) / 2, view.height - size.height - BUBBLE_GAP),
+  )
+  return { left: overRight <= overLeft ? right : BUBBLE_GAP, top }
 }
 
 // 四角の並びを囲む四角（並びは空でない）

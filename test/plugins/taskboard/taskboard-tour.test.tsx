@@ -11,6 +11,7 @@ import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/co
 import { MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { SHOWN_BOARD } from "../../../web/src/plugins/taskboard/board"
 import { LIST_OPEN } from "../../../web/src/plugins/taskboard/project-list"
+import { PROJECT_SETTINGS_DIALOG } from "../../../web/src/plugins/taskboard/project-settings"
 import { STORY } from "../../../web/src/plugins/taskboard/story"
 import {
   BOARD_LANES_LANDMARK,
@@ -19,6 +20,7 @@ import {
   PROJECT_CHECK_LANDMARK,
   PROJECT_GRIP_LANDMARK,
   PROJECT_LIST_LANDMARK,
+  PROJECT_SETTINGS_LANDMARK,
   STORY_MAP_LANDMARK,
   STORY_MAP_TOUR,
   TASKBOARD_TOUR,
@@ -136,6 +138,33 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
     expect([spot.landmark, listOpen(store)]).toEqual([spot.landmark, inList.includes(spot.landmark ?? "")])
   }
   expect(store.state.getState().settings).toEqual(settings)
+})
+
+test("プロジェクト設定の中を指すスポットの間だけ、ツアー用のプロジェクトの設定を開いてタブを替え、幕をその上に出す。離れると閉じる", async () => {
+  const { store, project } = await start({
+    spots: [
+      PROJECT_SETTINGS_LANDMARK.id,
+      "@matomezu/taskboard:settings-general",
+      "@matomezu/taskboard:settings-plugin-rows",
+      "@matomezu/taskboard:settings-tags",
+      "@matomezu/taskboard:settings-lanes",
+      TICKET_ADD_LANDMARK.id,
+    ],
+  })
+  const tab = () => document.querySelector('dialog[data-dialog-frame] [role="tab"][aria-selected="true"]')?.textContent
+  const opened = () => store.state.getState().dialog
+  expect(opened()).toBeNull()
+  for (const title of ["全般", "全般", "チケットタグ", "レーン"]) {
+    await next()
+    expect(opened()).toMatchObject({ id: PROJECT_SETTINGS_DIALOG.id, args: { project } })
+    expect([tab(), missing()]).toEqual([title, null])
+    expect(document.activeElement?.closest("[data-cutout]")).not.toBeNull()
+  }
+  await next()
+  expect(opened()).toBeNull()
+  fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "前へ" }))
+  await frames()
+  expect(tab()).toBe("レーン")
 })
 
 test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
