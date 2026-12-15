@@ -62,7 +62,7 @@ const library = (): Library => {
 const desk = (room: string, book: string | undefined, title = room, own?: string, admin?: string): Workdesk => ({
   room,
   title,
-  bird: "suzume",
+  bird: "@matomezu/base:bird-kind-suzume",
   palette: "p",
   bookTitle: `${title} の机`,
   book,
@@ -77,9 +77,9 @@ const folders = () => library().folders
 test("ワークルームのフォルダの下に作業机、その下にワーカーブック（まだ無ければ、中の無い行）、その下に中の物を、作業机ごとの id で出す", () => {
   const l = library()
   expect(rowsIn(l, "wr", NAMING, shownWith(DESKS)).map(r => [r.id, r.title, r.desk?.bird])).toEqual([
-    [deskRowId("r1"), "r1", "suzume"],
-    [deskRowId("r2"), "r2", "suzume"],
-    [deskRowId("r3"), "r3", "suzume"],
+    [deskRowId("r1"), "r1", "@matomezu/base:bird-kind-suzume"],
+    [deskRowId("r2"), "r2", "@matomezu/base:bird-kind-suzume"],
+    [deskRowId("r3"), "r3", "@matomezu/base:bird-kind-suzume"],
   ])
   expect(rowsIn(l, deskRowId("r1"), NAMING, shownWith(DESKS))).toMatchObject([
     { id: deskBookRowId("r1"), kind: "book", title: "M-0133" },

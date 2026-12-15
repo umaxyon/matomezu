@@ -53,7 +53,7 @@ export {
   withWorkroomBook,
 } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
-export { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
+export { birdCopyNow, READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
 export { WORKROOM_ADD, WORKROOM_REMOVE, WORKROOM_UPDATE } from "./workroom-actions"
 export { isWorkroomPage, type WorkroomPage, withBackyardPages } from "./workroom-pages"
 

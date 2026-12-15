@@ -1,6 +1,6 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { paletteInk } from "../../../core/skin"
-import { birdColors } from "../birds/colors"
+import { birdColors } from "../birds"
 import { BOOKMARK_TONES } from "../bookmarks/tones"
 import type { Participant, Workroom } from "../participant"
 import { type Mail, MailSchema } from "./mail"

@@ -39,7 +39,7 @@ function readers(before: readonly Record<string, unknown>[], added: readonly Rec
     record: (subject: string, id: string) =>
       subject === ANSWER_SHEET.id
         ? sheets.find(s => s.id === id)
-        : { id: "r1", name: "r1", bird: "inko", createdAt: "t" },
+        : { id: "r1", name: "r1", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
     find: (subject: string, where: readonly { key: string; eq: string }[]) =>
       subject === ANSWER_SHEET.id
         ? sheets.filter(s => where.every(w => s[w.key] === w.eq))

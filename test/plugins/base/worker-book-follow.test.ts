@@ -84,7 +84,7 @@ function yardWorld(): World {
     annotations: { "own-p": [note], "jb-p": [note] } as never,
     bookAnnotations: (id: string) => (id === "jb" || id === "own" ? [note] : []) as never,
     records: {
-      [WORKROOM.id]: { r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" } },
+      [WORKROOM.id]: { r1: { id: "r1", name: "r1", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" } },
       [JOB]: { j1: { id: "j1", done: false } },
       [CODE]: { c1: { id: "c1", code: "Q-" } },
       [SWITCH]: { s1: { id: "s1" } },

@@ -182,7 +182,7 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
 }) => {
   await openFirstBook(page)
   const east = await joinedAiIn(page, "東の部屋")
-  const west = await joinedAiIn(page, "西の部屋", "suzume")
+  const west = await joinedAiIn(page, "西の部屋", "@matomezu/base:bird-kind-suzume")
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
@@ -218,7 +218,7 @@ test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せ�
 }) => {
   await openFirstBook(page)
   await joinedAiIn(page, "東の部屋")
-  await joinedAiIn(page, "西の部屋", "suzume")
+  await joinedAiIn(page, "西の部屋", "@matomezu/base:bird-kind-suzume")
   await addBox(page, 200, 150, "一")
   await addBox(page, 200, 400, "二")
   const one = items(page).filter({ hasText: "一" })
@@ -259,7 +259,7 @@ test("スタンドで選んでいる送り先の鳥が付ける先の上の辺�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await openFirstBook(page)
   await joinedAiIn(page, "東の部屋")
-  await joinedAiIn(page, "西の部屋", "suzume")
+  await joinedAiIn(page, "西の部屋", "@matomezu/base:bird-kind-suzume")
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   const birdFor = (name: string) =>

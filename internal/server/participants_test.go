@@ -32,7 +32,7 @@ func TestParticipantsAreKeptAndTold(t *testing.T) {
 	if strings.Count(data, `"link":"L1"`) != 1 {
 		t.Fatalf("data = %s", data)
 	}
-	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"A","bird":"inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
+	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"A","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
 	var room struct{ Result struct{ Workroom string } }
 	if json.Unmarshal([]byte(made), &room) != nil || room.Result.Workroom == "" {
 		t.Fatalf("workroom-add = %s", made)

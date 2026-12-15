@@ -54,7 +54,7 @@ function board() {
   }
   const user = (action: string, args: unknown) => act(USER, action, args)
   const room = (
-    user("@matomezu/base:workroom-add", { name: "あ", bird: "inko" }) as Done & {
+    user("@matomezu/base:workroom-add", { name: "あ", bird: "@matomezu/base:bird-kind-inko" }) as Done & {
       result: { workroom: string }
     }
   ).result.workroom

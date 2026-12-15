@@ -302,7 +302,7 @@ test("ロックしたブックの外のページは、ページが対象のア�
   expect(permittedIn(w, UPDATE, { title: "改" }, { page: "x2" }, libraryCtx())).toEqual(denied)
   // 送り先のワークルームと、そこに参加した AI
   const records = {
-    [WORKROOM.id]: { r1: { id: "r1", name: "R", bird: "inko", createdAt: "t" } },
+    [WORKROOM.id]: { r1: { id: "r1", name: "R", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" } },
     "@matomezu/base:participant": { q1: { id: "q1", state: "joined", workroom: "r1" } },
   }
   const noted = performIn(

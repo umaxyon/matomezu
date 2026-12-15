@@ -93,7 +93,10 @@ describe("行を足す（note-line-add）", () => {
 
   test("ワークルームを作ると、同じ書き込みでそのワークルーム自身のブックとノートのページ 2 枚が現れる（利用者の言語の名前で）", () => {
     const n = notes({ "@matomezu/base:lang": "matomezu:ja" })
-    const done = n.act(USER, "@matomezu/base:workroom-add", { name: "新しい部屋", bird: "inko" })
+    const done = n.act(USER, "@matomezu/base:workroom-add", {
+      name: "新しい部屋",
+      bird: "@matomezu/base:bird-kind-inko",
+    })
     expect(done.ok).toBe(true)
     const room = done.result?.workroom as string
     const made = (n.world().folders[YARD] as { lineup: readonly { id: string; workKey: { id: string } }[] }).lineup
@@ -112,8 +115,8 @@ describe("行を足す（note-line-add）", () => {
       ...yardWorld(),
       records: {
         [WORKROOM.id]: {
-          r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" },
-          r2: { id: "r2", name: "r2", bird: "inko", createdAt: "t" },
+          r1: { id: "r1", name: "r1", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
+          r2: { id: "r2", name: "r2", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
         },
       },
     }
@@ -121,7 +124,7 @@ describe("行を足す（note-line-add）", () => {
       performIn(
         w,
         "@matomezu/base:workroom-update",
-        { name: `${room}x`, bird: "inko" },
+        { name: `${room}x`, bird: "@matomezu/base:bird-kind-inko" },
         { record: room },
         {
           ...yardCtx(USER),
@@ -294,7 +297,7 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "abc" })
     const w = n.world()
     const rooms = {
-      r1: { id: "r1", name: "sub1", bird: "suzume", createdAt: "2026-12-01T00:00:00.000Z" },
+      r1: { id: "r1", name: "sub1", bird: "@matomezu/base:bird-kind-suzume", createdAt: "2026-12-01T00:00:00.000Z" },
     }
     const withRooms: World = { ...w, records: { ...w.records, [WORKROOM.id]: rooms } }
     const ids = n.pagesIn("b1")
@@ -334,7 +337,12 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     const rooms = Object.fromEntries(
       Array.from({ length: 20 }, (_, i) => [
         `r${i + 1}`,
-        { id: `r${i + 1}`, name: `sub${i + 1}`, bird: "suzume", createdAt: "2026-12-01T00:00:00.000Z" },
+        {
+          id: `r${i + 1}`,
+          name: `sub${i + 1}`,
+          bird: "@matomezu/base:bird-kind-suzume",
+          createdAt: "2026-12-01T00:00:00.000Z",
+        },
       ]),
     )
     const withRooms: World = { ...w, records: { ...w.records, [WORKROOM.id]: rooms } }

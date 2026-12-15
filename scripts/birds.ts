@@ -1,17 +1,20 @@
 // 鳥の素材（色を変えられるマスク付きのスプライト）を、画面に配る大きさに縮めて書き出す。
 // 使い方: bun scripts/birds.ts <素材のフォルダ>（sprites/ と marks/ がある所）
 // 歩く鳥（sprites/）: 素材は鳥ごとに 4 枚（陰影の neutral と、外羽・内羽・旗のマスク）で、1 コマ 448 四角が 4x4。
-// これを 1/3 に縮め（コマ 150 四角、シート 600 四角）、次の 2 枚にして web/src/plugins/base/birds/images/sheets/ に置く。
-//   {id}.png      陰影と固定色（RGBA。縮めるときは透明度で重みを付けて混ぜる）
-//   {id}-mask.png 外羽・内羽・旗の割合（R・G・B。0〜255 が 0〜1。3 つは重ならず、足して 1 以下）
+// 書き出す先は、鳥の種類ごとの絵の組のフォルダ（base が配るファイルの web/src/plugins/base/files/birds/{id}/）。
+// 鳥の種類を足すプラグインも、同じ 4 枚を自分の files/ の中の 1 つのフォルダに置く（決まりは birds/kinds.ts の BIRD_KIND）
+// これを 1/3 に縮め（コマ 150 四角、シート 600 四角）、次の 2 枚にする。
+//   sheet.png      陰影と固定色（RGBA。縮めるときは透明度で重みを付けて混ぜる）
+//   sheet-mask.png 外羽・内羽・旗の割合（R・G・B。0〜255 が 0〜1。3 つは重ならず、足して 1 以下）
 // 足元を縮小後の整数の位置に置くため、元の絵を右と下に 1px ずらして 450 四角にしてから縮める（anchorX は 75、groundY は 127）
-// 丸い顔（marks/）: 48px の絵を、images/faces/ に次の 2 枚にして置く（鳥の顔の丸い絵。ポインタなど）
-//   {id}.png      固定色の部分（RGBA）
-//   {id}-mask.png 外羽・内羽・旗の部分の透明度（R・G・B）。固定色と 3 つを足して 255 以下
+// 丸い顔（marks/）: 48px の絵を、同じフォルダに次の 2 枚にして置く（鳥の顔の丸い絵。ポインタなど）
+//   face.png      固定色の部分（RGBA）
+//   face-mask.png 外羽・内羽・旗の部分の透明度（R・G・B）。固定色と 3 つを足して 255 以下
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { deflateSync, inflateSync } from "node:zlib"
+import { BIRD_PICTURE_FILES } from "../web/src/plugins/base/birds/kinds"
 
 const SOURCE_CELL = 448
 const PADDED = 450
@@ -128,8 +131,12 @@ if (!process.argv[2]) throw new Error("使い方: bun scripts/birds.ts <素材�
 const showcase = resolve(process.argv[2])
 const root = join(showcase, "sprites")
 const sprites = JSON.parse(readFileSync(join(root, "sprites.json"), "utf8")) as { sheets: SheetInfo[] }
-const outDir = resolve(import.meta.dir, "../web/src/plugins/base/birds/images/sheets")
-mkdirSync(outDir, { recursive: true })
+// 鳥の種類 id の絵の組のフォルダ（無ければ作る）
+const kindDir = (id: string) => {
+  const dir = resolve(import.meta.dir, "../web/src/plugins/base/files/birds", id)
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
 
 for (const sheet of sprites.sheets) {
   const neutral = decode(join(root, sheet.image))
@@ -165,15 +172,13 @@ for (const sheet of sprites.sheets) {
       }
     }
   }
-  writeFileSync(join(outDir, `${sheet.id}.png`), encode(SIZE, SIZE, 4, body))
-  writeFileSync(join(outDir, `${sheet.id}-mask.png`), encode(SIZE, SIZE, 3, weight))
+  writeFileSync(join(kindDir(sheet.id), BIRD_PICTURE_FILES.sheet), encode(SIZE, SIZE, 4, body))
+  writeFileSync(join(kindDir(sheet.id), BIRD_PICTURE_FILES.sheetMask), encode(SIZE, SIZE, 3, weight))
   const walk = sheet.frames.filter(f => f.index >= 8 && f.index <= 11).map(f => f.bounds.w / FACTOR)
   console.log(sheet.id, "歩くコマの鳥の幅（旗まで）", Math.max(...walk).toFixed(2))
 }
 
 const FACE = 48
-const facesDir = resolve(import.meta.dir, "../web/src/plugins/base/birds/images/faces")
-mkdirSync(facesDir, { recursive: true })
 for (const { id } of sprites.sheets) {
   const layer = (name: string) => decode(join(showcase, "marks/img", String(FACE), `${id}-${name}.png`))
   const fixed = layer("fixed")
@@ -181,7 +186,7 @@ for (const { id } of sprites.sheets) {
   const weight = new Uint8Array(FACE * FACE * 3)
   for (let p = 0; p < FACE * FACE; p++)
     for (let m = 0; m < 3; m++) weight[p * 3 + m] = (parts[m] as Raster).data[p * 4 + 3] as number
-  writeFileSync(join(facesDir, `${id}.png`), encode(FACE, FACE, 4, fixed.data))
-  writeFileSync(join(facesDir, `${id}-mask.png`), encode(FACE, FACE, 3, weight))
+  writeFileSync(join(kindDir(id), BIRD_PICTURE_FILES.face), encode(FACE, FACE, 4, fixed.data))
+  writeFileSync(join(kindDir(id), BIRD_PICTURE_FILES.faceMask), encode(FACE, FACE, 3, weight))
   console.log(id, "丸い顔", FACE)
 }

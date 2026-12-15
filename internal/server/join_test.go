@@ -330,7 +330,7 @@ func TestCallsAreNotAnnouncedEveryTime(t *testing.T) {
 // acceptRoom は、利用者が要求中の参加者 participant を、名前 room の新しいワークルームに受け入れる（ワークルームを作って入れる）。入れるアクションの答えを返す
 func acceptRoom(t *testing.T, url, participant, room string) string {
 	t.Helper()
-	_, made := postPerform(t, url, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+room+`","bird":"inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
+	_, made := postPerform(t, url, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+room+`","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
 	var out struct{ Result struct{ Workroom string } }
 	if json.Unmarshal([]byte(made), &out) != nil || out.Result.Workroom == "" {
 		return made
@@ -634,7 +634,7 @@ func TestJoinWithAWorkroomOfAQuietParticipantCanBeAcceptedByTakingOver(t *testin
 		t.Fatalf("take over = %s", out)
 	}
 	rows = table(t, s.URL)
-	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Room != "ひよこ" || rows[0].Bird != "inko" {
+	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Room != "ひよこ" || rows[0].Bird != "@matomezu/base:bird-kind-inko" {
 		t.Fatalf("after: %+v", rows)
 	}
 	// 新しい持ち主には MCP の返事で伝わる。元の持ち主の id は表に無いので、利用者が外した知らせ（departure.go）
