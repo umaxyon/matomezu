@@ -79,7 +79,7 @@ export function Asked({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const inTour = useWindowOnlyWrites()
+  const windowOnly = useWindowOnlyWrites()
   const openPage = useCommand(PAGE_OPEN)
   const answering = sheet
   // 答えを書けるか（行えなければ、押す・書くを始めない）
@@ -204,7 +204,7 @@ export function Asked({
         <footer className={styles.buttons}>
           <ActionButton
             danger
-            disabled={inTour}
+            disabled={windowOnly}
             onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
           >
             {t("Close without answering")}
