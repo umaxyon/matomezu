@@ -531,6 +531,10 @@ function NoteEditor({
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   // 送り先が空室なら、送り直せない（理由を出す）
   const vacant = !useWorkroomRows().some(r => r.room.id === props.workroom && r.participant !== NO_OCCUPANT)
+  const toggleBubble = () => {
+    const bubble = !props.bubble
+    if (run(NOTE_UPDATE.id, { note: id, bubble }, to) && !bubble) reset()
+  }
   const remove = () => {
     if (run(NOTE_REMOVE.id, { note: id }, to)) reset()
   }
@@ -579,12 +583,7 @@ function NoteEditor({
                   {t("Resend")}
                 </button>
                 {props.readAt === undefined && (
-                  <button
-                    type="button"
-                    className={form.button}
-                    disabled={!updatable}
-                    onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
-                  >
+                  <button type="button" className={form.button} disabled={!updatable} onClick={toggleBubble}>
                     {t(props.bubble ? "Hide" : "Show")}
                   </button>
                 )}
