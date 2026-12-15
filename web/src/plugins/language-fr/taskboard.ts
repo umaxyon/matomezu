@@ -402,4 +402,52 @@ export const FR_TASKBOARD = {
     "Le bouton de gauche **trie** les cartes.\n\nCelui de droite **agrandit** le couloir.",
   "@matomezu/taskboard:Taskboard tour: card":
     "Un **ticket** s'affiche sous forme de carte.\n\nAppuyez dessus pour ouvrir le ticket.",
+  "@matomezu/taskboard:Tour story: sign up": "Créer l'écran d'inscription",
+  "@matomezu/taskboard:Tour ticket: sign up form": "Disposer le formulaire",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "Rédiger le mail de bienvenue",
+  "@matomezu/taskboard:Story map tour": "Carte des stories",
+  "@matomezu/taskboard:Story map button": "Bouton de la carte des stories",
+  "@matomezu/taskboard:Story card": "Carte de story",
+  "@matomezu/taskboard:Arrow between stories": "Flèche entre stories",
+  "@matomezu/taskboard:Progress of a story": "Avancement d'une story",
+  "@matomezu/taskboard:Finish button of a story": "Bouton pour terminer une story",
+  "@matomezu/taskboard:Add story button": "Bouton d'ajout de story",
+  "@matomezu/taskboard:Zoom of the story map": "Zoom de la carte des stories",
+  "@matomezu/taskboard:Story map tour: switch":
+    "Passez ici à la **carte des stories**.\n\nUne **story** est un groupe de tickets.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Chaque **story** est une carte.\n\n- **Clic** : la voir à droite\n- **Double-clic** : ouvrir un tableau avec ses seuls tickets\n- **Glisser** : la déplacer",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "Les **flèches** montrent l'ordre du travail.\n\nSélectionnez une carte, puis faites glisser le point de son bord droit vers la carte suivante.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "L'**avancement** de la story.\n\nLe graphique montre le nombre de tickets par couloir.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "Quand tous ses tickets sont faits, vous pouvez **terminer** la story ici.",
+  "@matomezu/taskboard:Story map tour: add":
+    "Ajoutez ici une nouvelle **story**.\n\nUne carte apparaît à un endroit libre. Écrivez son nom à droite.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**Agrandissez ou réduisez** la carte.\n\nLe bouton à l'extrémité droite montre toutes les cartes.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Écran du ticket de la visite",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Bouton pour modifier le nom d'un ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsables d'un ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Priorité et volume d'un ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Étiquettes d'un ticket",
+  "@matomezu/taskboard:Story of a ticket": "Story d'un ticket",
+  "@matomezu/taskboard:Body of a ticket": "Corps d'un ticket",
+  "@matomezu/taskboard:History of a ticket": "Historique d'un ticket",
+  "@matomezu/taskboard:Lock button of a ticket": "Bouton pour verrouiller un ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "L'écran du **ticket**.\n\nConsultez et modifiez ici un seul ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Modifiez le **nom** avec le crayon.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Les **responsables** sont les IA qui prennent ce ticket.\n\nAppuyez sur le ticket avec l'**outil oiseau**, choisissez une IA, puis appuyez sur **Assigner**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Réglez la **priorité** et le **volume** avec les curseurs.\n\nLe volume est la taille du travail.",
+  "@matomezu/taskboard:Ticket tour: tags": "Les **étiquettes** du ticket.\n\nAttachez-en une avec **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Choisissez la **story** de ce ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Écrivez dans le **corps** ce que vous demandez à une IA.",
+  "@matomezu/taskboard:Ticket tour: history":
+    "L'**historique** du ticket, comme les changements de couloir et les comptes rendus de l'IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Verrouillez** le ticket pour qu'il ne puisse plus être modifié.\n\nUne fois le ticket terminé, un bouton pour le **supprimer** apparaît à gauche.",
 } as const satisfies Partial<Record<MessageKey, string>>

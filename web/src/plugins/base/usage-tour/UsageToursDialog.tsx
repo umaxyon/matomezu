@@ -13,7 +13,21 @@ import { kit } from "../kit"
 import { type TourMade, useStartUsageTour } from "../tour-run/hooks"
 import type { ShownSpot } from "../tour-run/spot"
 import styles from "./UsageTours.module.css"
-import { MadeBookSchema, USAGE_TOUR, type UsageSpot, type UsageTourData, WITHOUT_TOUR_DATA } from "./usage-tour"
+import {
+  MadeBookSchema,
+  MadeScreenSchema,
+  USAGE_TOUR,
+  type UsageSpot,
+  type UsageTourData,
+  WITHOUT_TOUR_DATA,
+} from "./usage-tour"
+
+// スポット s を見せる前に開く、ツアー用データのアクションが返した物 made の中のブックかスクリーン（無ければ undefined）
+function openedOf(s: UsageSpot, made: TourMade): ShownSpot["opens"] {
+  if (s.madeScreen !== undefined) return MadeScreenSchema.safeParse(made[s.madeScreen]).data
+  const book = s.madeBook === undefined ? undefined : MadeBookSchema.safeParse(made[s.madeBook]).data
+  return book && { book: book.book, ...(book.page === undefined ? {} : { page: book.page }) }
+}
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -33,12 +47,12 @@ export function UsageToursDialog({ onClose }: DialogProps) {
     // 文は、値を足したプラグインの文言の鍵
     const say = (key: string) => t(key as MessageKey)
     const shown = (s: UsageSpot, made: TourMade): ShownSpot => {
-      const opens = s.madeBook === undefined ? undefined : MadeBookSchema.safeParse(made[s.madeBook]).data
+      const opens = openedOf(s, made)
       return {
         text: say(s.text),
         ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
         ...(s.view !== undefined ? { view: s.view } : {}),
-        ...(opens ? { opens: { book: opens.book, ...(opens.page === undefined ? {} : { page: opens.page }) } } : {}),
+        ...(opens ? { opens } : {}),
         ...(s.picture !== undefined && !opens ? { picture: s.picture } : {}),
       }
     }

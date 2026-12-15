@@ -402,4 +402,51 @@ export const PT_BR_TASKBOARD = {
     "O botão da esquerda **ordena** os cartões.\n\nO da direita **maximiza** a raia.",
   "@matomezu/taskboard:Taskboard tour: card":
     "Um **ticket** aparece como um cartão.\n\nPressione-o para abrir o ticket.",
+  "@matomezu/taskboard:Tour story: sign up": "Criar a tela de cadastro",
+  "@matomezu/taskboard:Tour ticket: sign up form": "Montar o formulário",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "Escrever o e-mail de boas-vindas",
+  "@matomezu/taskboard:Story map tour": "Mapa de histórias",
+  "@matomezu/taskboard:Story map button": "Botão do mapa de histórias",
+  "@matomezu/taskboard:Story card": "Cartão de história",
+  "@matomezu/taskboard:Arrow between stories": "Seta entre histórias",
+  "@matomezu/taskboard:Progress of a story": "Andamento de uma história",
+  "@matomezu/taskboard:Finish button of a story": "Botão para concluir uma história",
+  "@matomezu/taskboard:Add story button": "Botão para adicionar história",
+  "@matomezu/taskboard:Zoom of the story map": "Zoom do mapa de histórias",
+  "@matomezu/taskboard:Story map tour: switch":
+    "Mude aqui para o **mapa de histórias**.\n\nUma **história** é um grupo de tickets.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Cada **história** é um cartão.\n\n- **Clique**: vê-la à direita\n- **Clique duplo**: abrir um quadro só com os tickets dela\n- **Arrastar**: movê-la",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "As **setas** mostram a ordem do trabalho.\n\nSelecione um cartão e arraste do ponto na borda direita até o próximo.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "O **andamento** da história.\n\nO gráfico mostra quantos tickets há em cada raia.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "Quando todos os tickets estiverem prontos, você pode **concluir** a história aqui.",
+  "@matomezu/taskboard:Story map tour: add":
+    "Adicione aqui uma nova **história**.\n\nUm cartão aparece em um lugar livre. Escreva o nome à direita.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**Amplie ou reduza** o mapa.\n\nO botão na ponta direita mostra todos os cartões.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Tela do ticket do tour",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Botão para editar o nome de um ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsáveis por um ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Prioridade e volume de um ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Etiquetas de um ticket",
+  "@matomezu/taskboard:Story of a ticket": "História de um ticket",
+  "@matomezu/taskboard:Body of a ticket": "Corpo de um ticket",
+  "@matomezu/taskboard:History of a ticket": "Histórico de um ticket",
+  "@matomezu/taskboard:Lock button of a ticket": "Botão para bloquear um ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "A tela do **ticket**.\n\nVeja e edite aqui um único ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Edite o **nome** com o lápis.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Os **responsáveis** são as IAs que assumem este ticket.\n\nPressione o ticket com a **ferramenta pássaro**, escolha uma IA e pressione **Atribuir**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Ajuste a **prioridade** e o **volume** com os controles deslizantes.\n\nO volume é o tamanho do trabalho.",
+  "@matomezu/taskboard:Ticket tour: tags": "As **etiquetas** do ticket.\n\nAnexe uma com **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Escolha a **história** deste ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Escreva no **corpo** o que você pede a uma IA.",
+  "@matomezu/taskboard:Ticket tour: history": "O **histórico** do ticket, como as mudanças de raia e os relatos da IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Bloqueie** o ticket para que não possa ser editado.\n\nQuando o ticket é concluído, um botão para **excluí-lo** aparece à esquerda.",
 } as const satisfies Partial<Record<MessageKey, string>>
