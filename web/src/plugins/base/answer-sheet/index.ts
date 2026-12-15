@@ -493,13 +493,14 @@ export const TOUR_ANSWER_SHEET_SUBMIT = kit.defineAction({
   permissionScope: { book: "book" },
   readsSubjects: () => [ANSWER_SHEET.id, WORKROOM.id, MAIL.id],
   writes: [ANSWER_SHEET.id, ANSWER_RECEIPT.id, MAIL.id],
-  args: z.strictObject({ sheet: z.string().min(1), book: BOOK }),
+  args: z.strictObject({ sheet: idRef(z.string().min(1)), book: BOOK }),
   run: (library, args, ctx) => {
     const sheet = answering(recordIn({ record: ctx.record ?? (() => NO_RECORD) }, ANSWER_SHEET, args.sheet))
     if (!sheet || sheet.book !== args.book)
       return {
         declined: `${idInText(args.sheet)} is not an answer sheet being answered in book ${idInText(args.book)}`,
       }
+    if (!sheetTakesAnswers(sheet)) return { declined: CONSULTING }
     const submitted = submittedSheet(ctx, library, sheet)
     if ("declined" in submitted) return submitted
     const { next, others } = submitted

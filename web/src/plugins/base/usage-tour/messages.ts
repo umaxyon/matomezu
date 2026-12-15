@@ -15,17 +15,6 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   "Add page button": { en: "Add page button", ja: "ページを足すボタン" },
   "Page on the stage": { en: "Page on the stage", ja: "ステージのページ" },
   "Make the book of the page tour": { en: "Make the book of the page tour", ja: "ページのツアーのブックを作る" },
-  "Open the answer sheet of a tour": { en: "Open the answer sheet of a tour", ja: "ツアーのアンサーシートを開く" },
-  "Submit an answer sheet of a tour": {
-    en: "Submit an answer sheet of a tour",
-    ja: "ツアーのアンサーシートをサブミットする",
-  },
-  "Ask to close the work of a tour": { en: "Ask to close the work of a tour", ja: "ツアーの作業を閉じてよいか尋ねる" },
-  "Tour close request": { en: "The study session is ready", ja: "勉強会の準備ができました" },
-  "Tour close request body": {
-    en: "I put the plan together, to meet as you answered.",
-    ja: "答えてもらった集まり方で、予定をまとめました。",
-  },
   "Editing pages": { en: "Editing pages", ja: "ページの直し方" },
   "Page tour: new": {
     en: "Make a new **book**, **folder** or **page** here.\n\nLet's open a sample book and see how to edit its pages.",

@@ -29,12 +29,12 @@ export function Review({
   const submit = useSubmitAnswers()
   // 問うた AI に相談している間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
   const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
-  const inTour = useWindowOnlyWrites()
+  const windowOnly = useWindowOnlyWrites()
   const settles = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
-  const submitsInTour = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
-  const canSubmit = (inTour ? submitsInTour : settles) && sheetTakesAnswers(sheet) && !again
+  const submitsInWindow = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
+  const canSubmit = (windowOnly ? submitsInWindow : settles) && sheetTakesAnswers(sheet) && !again
   // 使い方のツアーの間は、答えずに閉じられない（ツアーを終えれば、シートごと消える）
-  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok && !inTour
+  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok && !windowOnly
   return (
     <>
       <div className={styles.main}>

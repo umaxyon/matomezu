@@ -1206,7 +1206,7 @@ export const FR_BASE = {
   "@matomezu/base:Submit an answer sheet of a tour": "Envoyer une feuille de réponses d’une visite",
   "@matomezu/base:Ask to close the work of a tour": "Demander si le travail d’une visite peut être clos",
   "@matomezu/base:Tour close request": "La séance d’étude est prête",
-  "@matomezu/base:Tour close request body": "J’ai préparé le programme selon ta réponse.",
+  "@matomezu/base:Tour close request body": "J’ai préparé le programme selon votre réponse.",
   "@matomezu/base:Editing pages": "Modifier les pages",
   "@matomezu/base:Page tour: toolbox": "Appuyez ici sur une forme, puis sur la page pour la placer.",
   "@matomezu/base:Footer row": "Pied de page",

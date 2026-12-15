@@ -1207,7 +1207,7 @@ export const DE_BASE = {
   "@matomezu/base:Submit an answer sheet of a tour": "Antwortbogen eines Rundgangs absenden",
   "@matomezu/base:Ask to close the work of a tour": "Fragen, ob die Arbeit eines Rundgangs abgeschlossen werden kann",
   "@matomezu/base:Tour close request": "Das Lerntreffen ist vorbereitet",
-  "@matomezu/base:Tour close request body": "Ich habe den Plan so erstellt, wie du geantwortet hast.",
+  "@matomezu/base:Tour close request body": "Ich habe den Plan so erstellt, wie Sie geantwortet haben.",
   "@matomezu/base:Editing pages": "Seiten bearbeiten",
   "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
   "@matomezu/base:Footer row": "Fußzeile",
