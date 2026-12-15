@@ -81,7 +81,7 @@ export const MAILBOX_BUTTON = defineWidget({
   view: MailboxButton,
 })
 
-export { useMailboxScreen, useOutboxLetterWritable } from "./hooks"
+export { useMailboxScreen, useMailboxUnread, useOutboxLetterWritable } from "./hooks"
 export { MailboxView } from "./MailboxView"
 export { MailMarkLabel, type MailMarkTone, MailStateMark } from "./MailMark"
 export { MailNotice } from "./MailNotice"

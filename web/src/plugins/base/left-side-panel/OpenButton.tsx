@@ -54,7 +54,7 @@ function Count({ counters }: { counters: readonly (() => number)[] }) {
   return <CornerCount total={counters.map(use => use()).reduce((a, b) => a + b, 0)} />
 }
 
-// フッタのボタンの角に出す未読の数（0 なら出さない）。置くボタンは position: relative にする（opener の class）
+// ボタンの角に出す未読の数（0 なら出さない）。置くボタンは position: relative にする
 export function CornerCount({ total }: { total: number }) {
   const t = useMessages(kit)
   if (total === 0) return null
