@@ -6,12 +6,13 @@ import type { Rect } from "../../../web/src/core/geom"
 import { type ItemPage, PAGE_ITSELF, walkShapes } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
+import { targetsFrom } from "../../../web/src/plugins/base/connect/connectors"
 import { childOrigin, type Frame, frameOf, freeSpotIn, NO_SPOT } from "../../../web/src/plugins/base/place/frame"
 import { roomOf } from "../../../web/src/plugins/base/place/grow"
 import { allRectsOf, NEST_PADDING, placedSize, portAreasOf } from "../../../web/src/plugins/base/place/placed"
 import { floorsOf, resizedBy } from "../../../web/src/plugins/base/place/size"
-import { targetsFrom } from "../../../web/src/plugins/items/line/connect"
 import { routeInputOf } from "../../../web/src/plugins/items/line/drawn"
+import { LINE } from "../../../web/src/plugins/items/line/line"
 import { nearestMove } from "../../../web/src/plugins/paper/placing/items"
 import { placeTarget, placingShape } from "../../../web/src/plugins/paper/placing/place-target"
 import { dropTarget, nearestReparent } from "../../../web/src/plugins/paper/placing/reparent"
@@ -268,7 +269,7 @@ test("子に付いた線は、端の形の先祖を避けずに通り、別の�
   const b = place(store, { at: { x: 500, y: 0 }, w: 300, h: 300 })!
   const e = place(store, { at: { x: 20, y: 60 }, parent: b, w: 80, h: 40 })!
   const d = place(store, { at: { x: 900, y: 0 }, w: 80, h: 40 })!
-  expect(targetsFrom(CORE_CATALOG, page(store), d).has(c)).toBe(true)
+  expect(targetsFrom(CORE_CATALOG, page(store), [LINE], d).has(c)).toBe(true)
   expect(run(store, "@matomezu/line:line-connect", { from: d, to: c }).ok).toBe(true)
   const areas = portAreasOf(CORE_CATALOG, page(store))
   expect(areas.get(c)?.ancestors).toEqual([a])

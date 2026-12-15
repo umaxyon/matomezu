@@ -261,6 +261,7 @@ export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } 
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
+import { DRAWS_CONNECTOR_CHECK, LAST_CONNECTOR } from "./connect"
 import {
   AI_DRAWN_CHECK,
   AI_FIELDS_OUTLINE_CHECK,
@@ -344,6 +345,9 @@ import {
   WORKROOM_UPDATE,
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+
+export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+
 import {
   BACKGROUND_PRINT,
   DRAWN_CHECK,
@@ -1198,6 +1202,7 @@ export const BASE = defineBuiltin(
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
       CHOOSES_PAGE_CHECK,
+      DRAWS_CONNECTOR_CHECK,
       PROP_NAMES_CHECK,
       SCRAP_FRAME_CHECK,
       FAMILY_TITLE_CHECK,
@@ -1367,6 +1372,7 @@ export const BASE = defineBuiltin(
       TOOL_BEFORE_BIRD,
       SUBMITTED_SHOWN,
       ...SEARCH_STATES,
+      LAST_CONNECTOR,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
@@ -1818,6 +1824,7 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
+    "@matomezu/base:last-connector": typeof LAST_CONNECTOR
     "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
     "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE

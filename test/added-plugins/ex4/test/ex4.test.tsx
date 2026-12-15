@@ -133,6 +133,42 @@ test("the circle mark redraws only when the part selected from the shape state (
   expect(el(c).querySelector("[data-ex4-related]")).not.toBeNull()
 })
 
+test("a shape gets one set of connect handles, however many connectors can be drawn from it", () => {
+  const { a, el } = map()
+  fireEvent.pointerEnter(el(a))
+  expect([...el(a).querySelectorAll("[data-port]")].map(e => e.getAttribute("data-port"))).toEqual(["t", "r", "b", "l"])
+})
+
+test("a relation line between shapes its connects does not join is refused wherever it comes from (its action, pasting)", () => {
+  const { instance, page, a, b } = map()
+  let heading = ""
+  act(() => {
+    const r = instance.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: "@matomezu/box:shape-heading", at: { x: 40, y: 300 } },
+      { page: page().id },
+    )
+    heading = (r as { result: { item: string } }).result.item
+  })
+  expect(instance.actions.perform("ex4:relate", { from: a, to: heading }, { page: page().id })).toMatchObject({
+    ok: false,
+  })
+  const items = page().items!
+  const paste = (to: string) =>
+    instance.actions.perform(
+      "@matomezu/paper:item-paste",
+      {
+        shapes: items.filter(i => i.id === a || i.id === to) as never,
+        connectors: [{ id: "r", item: "ex4:relation", from: a, to, props: {} }],
+      },
+      { page: page().id },
+    )
+  act(() => {
+    expect(paste(heading)).toMatchObject({ ok: false })
+    expect(paste(b)).toMatchObject({ ok: true })
+  })
+})
+
 test("deleting an end shape also deletes the relation line that lost its end (even if the connector does not write tidy)", () => {
   const { instance, page, a } = map()
   act(() => {
