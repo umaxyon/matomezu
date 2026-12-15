@@ -58,8 +58,8 @@ export const TOUR_MESSAGES = defineMessages({
     ja: "つまみをドラッグすると、プロジェクトの並びを変えられます。",
   },
   "Taskboard tour: create": {
-    en: "Make a new **project** here.",
-    ja: "新しい**プロジェクト**は、ここから作ります。",
+    en: 'Add a new **project** here.\n\nOr tell an AI "make a project", and it makes one for you.',
+    ja: "新しい**プロジェクト**は、ここから追加します。\n\nAI に「プロジェクト作って」と言っても、作ってくれます。",
   },
   "Taskboard tour: import": {
     en: "Import a project from a file someone exported.",
@@ -68,6 +68,22 @@ export const TOUR_MESSAGES = defineMessages({
   "Taskboard tour: settings": {
     en: "**Project settings**.\n\nChange the:\n\n- lanes\n- tags\n- look of the cards",
     ja: "**プロジェクト設定**です。\n\n次の物を変えられます。\n\n- レーン\n- タグ\n- カードの見せ方",
+  },
+  "Taskboard tour: settings general": {
+    en: "**General**.\n\nChange the project's name, the prefix of its ticket numbers, and other settings of its tickets.\n\nYou can also export the project to a file.",
+    ja: "**全般**です。\n\nプロジェクト名や、チケット番号のプレフィクスなど、プロジェクトの中のチケットの設定を変えられます。\n\nプロジェクト単位で、情報をエクスポートすることもできます。",
+  },
+  "Taskboard tour: settings glossary": {
+    en: "**Project glossary**.\n\nWhile working on tickets, the AI finds terms that should mean the same thing across the project, and proposes definitions by mail.\n\nSee them on the glossary page.\n\n(How often and how well it proposes depends on how capable the model is.)",
+    ja: "**プロジェクト用語集**です。\n\nチケットの作業の中で、プロジェクト内で意味を統一した方がよさそうな用語の定義を、AI が郵便で提案してきます。\n\n用語集の画面で確認できます。\n\n（提案の頻度や精度は、モデルの賢さによります）",
+  },
+  "Taskboard tour: settings tags": {
+    en: "**Ticket tags**.\n\nDefine the tags that sort your tickets.\n\nWrite in the **tag prompt** which tickets a tag is for, and the AI takes it into account when it makes a ticket.\n\n(How well depends on how capable the model is.)",
+    ja: "**チケットタグ**です。\n\nチケットの分類に使うタグを定義できます。\n\n**タグプロンプト**に「どんなチケットに付けるタグか」を書いておくと、AI がチケットを作るときに考慮して付けてくれます。\n\n（モデルの賢さによります）",
+  },
+  "Taskboard tour: settings lanes": {
+    en: "**Lanes**.\n\nAdd as many lanes as you like. Two roles are worth setting:\n\n- **Working lane**: an AI that takes a ticket moves it here\n- **Done lane**: when the work is finished, the AI asks you by mail whether to close the ticket. Say OK, and it moves here\n\nOne lane can be the done lane.",
+    ja: "**レーン**です。\n\nレーンは自由に追加できます。次の 2 つの役割を持たせておくのがお勧めです。\n\n- **作業中レーン**: チケットを受け取った AI が、チケットをこのレーンに自動で移します\n- **完了レーン**: 作業が終わると、AI が完了の確認を郵便で送ってきます。OK すると、チケットがこのレーンに移ります\n\n完了レーンにできるのは、プロジェクトに 1 つです。",
   },
   "Taskboard tour: add ticket": {
     en: "Ask an AI to make a **ticket**.\n\nThe button appears once an AI has joined.",
@@ -137,6 +153,19 @@ export const TOUR_MESSAGES = defineMessages({
   "Story of a ticket": { en: "Story of a ticket", ja: "チケットのストーリー" },
   "Body of a ticket": { en: "Body of a ticket", ja: "チケットの本文" },
   "History of a ticket": { en: "History of a ticket", ja: "チケットの履歴" },
+  "General tab of the project settings": {
+    en: "General tab of the project settings",
+    ja: "プロジェクト設定の「全般」",
+  },
+  "Rows other plugins add to the project settings": {
+    en: "Rows other plugins add to the project settings",
+    ja: "プロジェクト設定の、ほかのプラグインの行",
+  },
+  "Ticket tags tab of the project settings": {
+    en: "Ticket tags tab of the project settings",
+    ja: "プロジェクト設定の「チケットタグ」",
+  },
+  "Lanes tab of the project settings": { en: "Lanes tab of the project settings", ja: "プロジェクト設定の「レーン」" },
   "Lock button of a ticket": { en: "Lock button of a ticket", ja: "チケットのロックのボタン" },
   "Ticket tour: whole": {
     en: "The **ticket screen**.\n\nSee and edit one ticket here.",

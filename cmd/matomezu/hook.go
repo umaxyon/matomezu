@@ -111,6 +111,8 @@ type hookInput struct {
 	PartMismatch *aiwire.PartMismatch `json:"-"`
 	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
 	JoinedMax int `json:"-"`
+	// ChecksReplies は、AI ごとの部品が、呼び出しの返事に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
+	ChecksReplies bool `json:"-"`
 	// JoinedApart は、参加を伝える文をターンごとの文と分けて答える（--format split の joined。参加を伝える文を別に持ち続ける部品が --joined=split で名乗る）
 	JoinedApart bool `json:"-"`
 }

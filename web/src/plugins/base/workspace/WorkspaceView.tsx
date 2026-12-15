@@ -26,6 +26,7 @@ import { columnGrow } from "../right-side-panel/state"
 import { shownWideStage, WIDE_STAGE } from "../stage/states"
 import { FOOTER_ROW_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import footerRow from "../utils/FooterRow.module.css"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { SplitHandle } from "../utils/SplitHandle"
 import { SLIDE_MS } from "../window/slide"
 import { BottomHoverContext } from "./bottom-hover"
@@ -151,6 +152,7 @@ function Bottom() {
     <div
       ref={landmark}
       className={`${footerRow.row} ${styles.bottom}`}
+      {...{ [CUTOUT_SNUG_MARK]: "" }}
       onPointerOver={() => setHover(n => n + 1)}
       onPointerLeave={() => setHover(0)}
     >

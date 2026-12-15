@@ -1,5 +1,6 @@
 // 幕から抜く所を測って描く部品: 指す物を抜いて重ねるモーダル（CutoutModal.tsx）と、抜いた所だけを押せる幕（PressCurtain.tsx）が使う
 import { type RefObject, useEffect, useId, useState } from "react"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { bubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
@@ -89,12 +90,13 @@ export function Holes({ holes }: { holes: readonly WindowBox[] }) {
   )
 }
 
-// 四角 r を抜く所: 周りに少し空ける。窓の端では、枠が見えるよう窓の中に収める（窓の外にある物はそのまま）
+// 四角 r を抜く所: 周りに少し空ける（snug なら空けない）。窓の端では、枠が見えるよう窓の中に収める（窓の外にある物はそのまま）
 function holeOf(r: WindowBox): WindowBox {
-  const left = r.left - HOLE_GAP
-  const top = r.top - HOLE_GAP
-  const right = r.left + r.width + HOLE_GAP
-  const bottom = r.top + r.height + HOLE_GAP
+  const gap = r.snug ? 0 : HOLE_GAP
+  const left = r.left - gap
+  const top = r.top - gap
+  const right = r.left + r.width + gap
+  const bottom = r.top + r.height + gap
   const inside = { left: Math.max(0, left), top: Math.max(0, top) }
   const width = Math.min(innerWidth, right) - inside.left
   const height = Math.min(innerHeight, bottom) - inside.top
@@ -103,7 +105,7 @@ function holeOf(r: WindowBox): WindowBox {
     : { left, top, width: right - left, height: bottom - top }
 }
 
-// 要素 els を囲む窓の中の四角（大きさの無い要素は除く。どれも無ければ null）
+// 要素 els を囲む窓の中の四角（大きさの無い要素は除く。どれも無ければ null）。縁のとおりに囲む印のある要素 1 つなら snug
 export function boxAround(els: readonly Element[]): WindowBox | null {
   const rs = els.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 || r.height > 0)
   if (rs.length === 0) return null
@@ -111,7 +113,8 @@ export function boxAround(els: readonly Element[]): WindowBox | null {
   const top = Math.min(...rs.map(r => r.top))
   const right = Math.max(...rs.map(r => r.right))
   const bottom = Math.max(...rs.map(r => r.bottom))
-  return { left, top, width: right - left, height: bottom - top }
+  const snug = els.length === 1 && els[0]?.hasAttribute(CUTOUT_SNUG_MARK) === true
+  return { left, top, width: right - left, height: bottom - top, ...(snug ? { snug } : {}) }
 }
 
 const sameBox = (a: WindowBox | null, b: WindowBox | null): boolean =>

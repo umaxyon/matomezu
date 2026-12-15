@@ -668,7 +668,7 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
   const { act, ai, book, withdraw } = world()
   const spots = [
     { text: "ここを直します", book: "b1", page: "p1", ids: ["i1"] },
-    { text: "郵便はここから", landmark: "@matomezu/base:mailbox-button" },
+    { text: "郵便はここから", landmark: "@matomezu/control-center:mailbox-button" },
     { text: "おしまい" },
   ]
   const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, tour: spots }] }).result as {

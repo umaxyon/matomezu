@@ -1,4 +1,4 @@
-// ツリーとディレクトリ構成図の背景の印刷: ブックの設定に「背景の印刷」が出て、「必ず」にすると背景だけの印刷区画も印刷プレビューに並ぶ
+// ツリーとディレクトリ構成図の背景の印刷: 印刷プレビューの設定の「背景の印刷」を「いつも」にすると背景だけの印刷区画も印刷プレビューに並ぶ
 import { DIR, TREE, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -14,33 +14,41 @@ const farEllipse = {
   props: { fill: "#f6c177", stroke: "#286983", width: 3 },
 }
 
-const SETTING = "@matomezu/base:background-print"
+const SETTING = "@matomezu/base:print-preview-background"
 
 // 背景の印刷 print を選んだ（書かなければ選ばない）ブック
 const treeBook = (print?: "always") =>
-  testBook("t1", "木", [
-    withSlide(
-      testPage(TREE, "p1", {
-        grows: "right-down",
-        root: { id: "root", caption: "根", children: [] },
-        ...(print ? { settings: { [SETTING]: print } } : {}),
-      }),
-      [farEllipse],
-    ),
-  ])
+  testBook(
+    "t1",
+    "木",
+    [
+      withSlide(
+        testPage(TREE, "p1", {
+          grows: "right-down",
+          root: { id: "root", caption: "根", children: [] },
+        }),
+        [farEllipse],
+      ),
+    ],
+    print ? { settings: { [SETTING]: print } } : {},
+  )
 
 const dirBook = (print?: "always") =>
-  testBook("d1", "構成", [
-    withSlide(
-      testPage(DIR, "p1", {
-        orientation: "portrait",
-        grows: "down",
-        root: { id: "root", kind: "folder", name: "proj", children: [] },
-        ...(print ? { settings: { [SETTING]: print } } : {}),
-      }),
-      [{ ...farEllipse, x: 200, y: 1500 }],
-    ),
-  ])
+  testBook(
+    "d1",
+    "構成",
+    [
+      withSlide(
+        testPage(DIR, "p1", {
+          orientation: "portrait",
+          grows: "down",
+          root: { id: "root", kind: "folder", name: "proj", children: [] },
+        }),
+        [{ ...farEllipse, x: 200, y: 1500 }],
+      ),
+    ],
+    print ? { settings: { [SETTING]: print } } : {},
+  )
 
 for (const [name, make] of [
   ["ツリー", treeBook],

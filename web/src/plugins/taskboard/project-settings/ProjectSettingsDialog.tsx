@@ -33,6 +33,7 @@ import { kit } from "../kit"
 import { NO_DONE_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
+import { useSettingsTour } from "../tour/settings-refs"
 import { PROJECT_SETTINGS_GENERAL } from "."
 import { ProjectCardSizeChoices } from "./CardSizeChoices"
 import { ExportSection } from "./ExportSection"
@@ -77,7 +78,9 @@ function Settings({
   const catalog = useCoreCatalog()
   const actions = useActions()
   const form = useId()
-  const [tab, setTab] = useState<Tab>("general")
+  const [picked, setTab] = useState<Tab>("general")
+  const tour = useSettingsTour(project.id, onClose)
+  const tab: Tab = tour.at === undefined ? picked : tour.at === "rows" ? "general" : tour.at
   const [name, setName] = useState(project.name)
   const [prefix, setPrefix] = useState(project.prefix)
   const [storyPrefix, setStoryPrefix] = useState(project.storyPrefix)
@@ -133,7 +136,7 @@ function Settings({
       }
     >
       <Form id={form} ready={ready} onSubmit={() => void save()}>
-        <div className={styles.body}>
+        <div ref={tour.whole} className={styles.body}>
           <SideTabs
             tabs={TABS.map(id => ({ id, title: t(TAB_TITLES[id]) }))}
             selected={tab}
@@ -184,14 +187,21 @@ function Settings({
                     />
                   )}
                 </Field>
-                <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
+                <div ref={tour.rows} className={styles.addedRows}>
+                  <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
+                </div>
                 <ExportSection project={project.id} name={project.name} />
               </div>
               <div className={styles.fill} hidden={tab !== "tags"}>
-                <TagSettings tags={tags} repeated={repeatedTags} />
+                <TagSettings
+                  preset={tour.at === "tags" ? tags.rows[0]?.key : undefined}
+                  tags={tags}
+                  repeated={repeatedTags}
+                />
               </div>
               <div className={styles.fill} hidden={tab !== "lanes"}>
                 <LaneSettings
+                  preset={tour.at === "lanes" ? lanes.rows.find(r => r.kind === "lane" && r.working)?.key : undefined}
                   lanes={lanes}
                   repeated={repeatedLanes}
                   hides={hidesTickets(project, lanes.rows, tickets)}

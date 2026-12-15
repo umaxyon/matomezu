@@ -57,8 +57,8 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
     ja: "ここをクリックすると、タイプを選んでページを追加できます。",
   },
   "Page tour: toolbox": {
-    en: "Press a shape here, then press the page to place it.",
-    ja: "ここで図形を選び、ページを押すと置けます。",
+    en: "Point at the footer to open the **footer menu**.\n\nIts middle has the tools for this page type.\n\nPress a shape here, then press the page to place it.",
+    ja: "フッタにマウスを乗せると、**フッタメニュー**が開きます。\n\n真ん中に、このページタイプで使える道具が並んでいます。\n\n図形を選び、ページを押すと置けます。",
   },
   "Page tour: undo": {
     en: "Undo and redo your changes.\n\n**Ctrl+Z** works too (**⌘Z** on a Mac).",

@@ -394,10 +394,19 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: check":
     "Cochez un projet pour afficher son tableau des tâches à droite.\n\nVous pouvez en afficher plusieurs.",
   "@matomezu/taskboard:Taskboard tour: grip": "Faites glisser la poignée pour changer l'ordre des projets.",
-  "@matomezu/taskboard:Taskboard tour: create": "Créez ici un nouveau **projet**.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "Ajoutez ici un nouveau **projet**.\n\nVous pouvez aussi dire à une IA « crée un projet » : elle le crée pour vous.",
   "@matomezu/taskboard:Taskboard tour: import": "Importez ici un projet depuis un fichier exporté.",
   "@matomezu/taskboard:Taskboard tour: settings":
     "**Paramètres du projet**.\n\nModifiez ici :\n\n- les couloirs\n- les étiquettes\n- l'apparence des cartes",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**Général**.\n\nModifiez le nom du projet, le préfixe des numéros de ticket et d'autres réglages des tickets du projet.\n\nVous pouvez aussi exporter le projet.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**Glossaire du projet**.\n\nAu fil du travail sur les tickets, l'IA vous propose par courrier la définition des termes dont le sens devrait être le même dans tout le projet.\n\nConsultez-les sur la page du glossaire.\n\n(La fréquence et la pertinence dépendent du modèle.)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**Étiquettes des tickets**.\n\nDéfinissez les étiquettes qui classent vos tickets.\n\nÉcrivez dans le **prompt de l'étiquette** à quels tickets elle est destinée : l'IA en tient compte quand elle crée un ticket.\n\n(Le résultat dépend du modèle.)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**Couloirs**.\n\nAjoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :\n\n- **Couloir de travail** : l'IA qui reçoit un ticket l'y déplace\n- **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé\n\nUn projet n'a qu'un seul couloir terminé.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Demandez à une IA de créer un **ticket**.\n\nLe bouton apparaît dès qu'une IA a rejoint matomezu.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -442,6 +451,11 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "Story d'un ticket",
   "@matomezu/taskboard:Body of a ticket": "Corps d'un ticket",
   "@matomezu/taskboard:History of a ticket": "Historique d'un ticket",
+  "@matomezu/taskboard:General tab of the project settings": "Paramètres du projet : Général",
+  "@matomezu/taskboard:Rows other plugins add to the project settings":
+    "Paramètres du projet : lignes des autres plugins",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "Paramètres du projet : Étiquettes des tickets",
+  "@matomezu/taskboard:Lanes tab of the project settings": "Paramètres du projet : Couloirs",
   "@matomezu/taskboard:Lock button of a ticket": "Bouton pour verrouiller un ticket",
   "@matomezu/taskboard:Ticket tour: whole": "L'écran du **ticket**.\n\nConsultez et modifiez ici un seul ticket.",
   "@matomezu/taskboard:Ticket tour: name": "Modifiez le **nom** avec le crayon.",

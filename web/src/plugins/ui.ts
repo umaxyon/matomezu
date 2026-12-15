@@ -182,17 +182,16 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
+    "@matomezu/base:footer-menu-split": ["@matomezu/base:stage-split-button"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
     "@matomezu/base:footer-menu-basics": [
       "@matomezu/base:stage-menu-buttons",
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
-      "@matomezu/base:background-print-control",
-      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
-      "@matomezu/base:mailbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
+    "@matomezu/base:footer-menu-end": ["@matomezu/base:control-center-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
       "@matomezu/base:settings-general",
@@ -251,9 +250,6 @@ export const DEFAULT_LAYOUT = defineLayout({
   },
   menus: {
     "@matomezu/base:stage-menu": [
-      "@matomezu/base:screen-toggle",
-      { either: ["@matomezu/base:stage-split", "@matomezu/base:stage-unsplit"] },
-      "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
   },
@@ -284,6 +280,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/flowchart:flowchart-settings",
       "@matomezu/tree:tree-settings",
       "@matomezu/dir:dir-settings",
+      "-",
+      "@matomezu/base:library-open",
     ],
   },
   contextMenus: {
@@ -306,7 +304,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/dir:node-delete",
     ],
-    "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
+    "@matomezu/question:question-context": [
+      "@matomezu/base:book-screen-close",
+      "-",
+      ...SPLIT_ROWS,
+      "-",
+      "@matomezu/base:library-open",
+    ],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",

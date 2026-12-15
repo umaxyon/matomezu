@@ -388,10 +388,19 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: check":
     "체크하면 그 프로젝트의 작업 보드가 오른쪽에 나옵니다.\n\n여러 개를 함께 표시할 수 있습니다.",
   "@matomezu/taskboard:Taskboard tour: grip": "손잡이를 드래그하면 프로젝트의 순서를 바꿀 수 있습니다.",
-  "@matomezu/taskboard:Taskboard tour: create": "새 **프로젝트**는 여기에서 만듭니다.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "새 **프로젝트**는 여기에서 추가합니다.\n\nAI에게 “프로젝트 만들어 줘”라고 말해도 만들어 줍니다.",
   "@matomezu/taskboard:Taskboard tour: import": "내보낸 프로젝트 파일을 여기에서 가져올 수 있습니다.",
   "@matomezu/taskboard:Taskboard tour: settings":
     "**프로젝트 설정**입니다.\n\n다음을 바꿀 수 있습니다.\n\n- 레인\n- 태그\n- 카드의 모양",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**일반**입니다.\n\n프로젝트 이름이나 티켓 번호의 접두사 등 프로젝트 안의 티켓 설정을 바꿀 수 있습니다.\n\n프로젝트 단위로 내보낼 수도 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**프로젝트 용어집**입니다.\n\n티켓 작업을 하면서 프로젝트 안에서 뜻을 통일하는 편이 좋은 용어의 정의를 AI가 우편으로 제안합니다.\n\n용어집 화면에서 확인할 수 있습니다.\n\n(제안의 빈도와 정확도는 모델의 성능에 따라 다릅니다)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**티켓 태그**입니다.\n\n티켓 분류에 쓰는 태그를 정의할 수 있습니다.\n\n**태그 프롬프트**에 “어떤 티켓에 붙이는 태그인지”를 써 두면 AI가 티켓을 만들 때 고려해서 붙여 줍니다.\n\n(모델의 성능에 따라 다릅니다)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**레인**입니다.\n\n레인은 자유롭게 추가할 수 있습니다. 다음 두 역할을 정해 두기를 권합니다.\n\n- **작업 레인**: 티켓을 받은 AI가 티켓을 이 레인으로 자동으로 옮깁니다\n- **완료 레인**: 작업이 끝나면 AI가 우편으로 완료 확인을 요청합니다. 승인하면 티켓이 이 레인으로 옮겨집니다\n\n완료 레인은 프로젝트에 하나만 지정할 수 있습니다.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "AI에게 **티켓**을 만들어 달라고 부탁합니다.\n\nAI가 참가하면 나오는 버튼입니다.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -433,6 +442,10 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "티켓의 스토리",
   "@matomezu/taskboard:Body of a ticket": "티켓의 본문",
   "@matomezu/taskboard:History of a ticket": "티켓의 이력",
+  "@matomezu/taskboard:General tab of the project settings": "프로젝트 설정의 일반",
+  "@matomezu/taskboard:Rows other plugins add to the project settings": "프로젝트 설정에 다른 플러그인이 추가한 행",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "프로젝트 설정의 티켓 태그",
+  "@matomezu/taskboard:Lanes tab of the project settings": "프로젝트 설정의 레인",
   "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
   "@matomezu/taskboard:Ticket tour: whole": "**티켓** 화면입니다.\n\n티켓 한 장을 여기서 보고 고칩니다.",
   "@matomezu/taskboard:Ticket tour: name": "**이름**은 연필로 고칩니다.",

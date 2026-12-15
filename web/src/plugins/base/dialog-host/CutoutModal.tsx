@@ -3,7 +3,7 @@
 // 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に、指すときより大きく出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react"
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react"
 import { CUTOUT_MARK } from "../utils/layer"
 import { Holes, useHoles } from "./cutout-holes"
 import type { WindowBox } from "./cutout-place"
@@ -16,6 +16,7 @@ export function CutoutModal({
   focus,
   keyScope,
   wide = false,
+  above,
   children,
 }: {
   label: string
@@ -24,6 +25,7 @@ export function CutoutModal({
   focus: RefObject<HTMLElement | null>
   keyScope: string
   wide?: boolean // 吹き出しを広く出す（中身に絵などを横に並べるとき）
+  above?: string | undefined // 出している間に開くことのあるダイアログの id（替わったら、幕をその上に開き直す。あとから開いたモーダルが上に重なるため）
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -36,6 +38,16 @@ export function CutoutModal({
     focus.current?.focus()
     return () => d.close()
   }, [focus])
+  // ダイアログが開いたあと（どの useLayoutEffect よりもあと）に、幕を閉じずに重ね直す
+  const raised = useRef(above)
+  useEffect(() => {
+    const d = ref.current
+    if (!d || raised.current === above) return
+    raised.current = above
+    d.close()
+    d.showModal()
+    focus.current?.focus()
+  }, [above, focus])
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
     <dialog

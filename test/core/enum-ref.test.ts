@@ -61,7 +61,7 @@ describe("AI に見せる形", () => {
   test("ツアーのランドマークと、絵文字セットの設定に、値が並ぶ", () => {
     const ai = aiCatalog(ASSEMBLED)
     const tour = ai.actions.find(a => a.id === "@matomezu/tour:tour-offer")
-    expect(JSON.stringify(tour?.args)).toContain("@matomezu/base:mailbox-button: ")
+    expect(JSON.stringify(tour?.args)).toContain("@matomezu/control-center:mailbox-button: ")
     const emoji = ai.settings.find(s => s.id === "@matomezu/base:emoji-set")
     expect(JSON.stringify(emoji?.schema)).toContain(`${EMOJI_SET_NOTO.id}: `)
     expect(LANDMARK.id).toBe("@matomezu/base:landmark")
