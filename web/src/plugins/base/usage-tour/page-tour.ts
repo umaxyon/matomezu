@@ -1,4 +1,4 @@
-// 使い方のツアー「ページの直し方」: 書庫の［新規作成］を見せてから、ツアー用のブック（図の作例を写したページ 2 枚）を一時スクリーンに開き、道具・フッタメニュー・ツールボックスなどを 1 つずつ指す。
+// 使い方のツアー「ページの直し方」: 書庫の［新規作成］を見せてから、ツアー用のブック（このツアーを名乗った作例を写したページ）を一時スクリーンに開き、道具・フッタメニュー・ツールボックスなどを 1 つずつ指す。
 // ツアー用のブックは、base のバックヤード tour-book に、ツアーの値を workKey にして作る（書庫の画面に出さない）。窓の中だけの書き込みで作るので、終えると消える
 import type { MessageKey } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
@@ -8,7 +8,7 @@ import { translate } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import type { AnyPage } from "../../../core/schema/book"
 import { renewedExample } from "../examples/example-copy"
-import { type Example, examplesOf, examplesWith } from "../examples/examples"
+import { type Example, examplesOf, examplesWith, tourExamplesOf } from "../examples/examples"
 import { kit } from "../kit"
 import { withBackyardBook } from "../library/backyard-book"
 import { LIBRARY_SCREEN } from "../library/screen"
@@ -22,21 +22,16 @@ import {
   TOOLBOX_LANDMARK,
   UNDO_REDO_LANDMARK,
 } from "./page-tour-landmarks"
-import { TourDataArgsSchema, USAGE_TOUR } from "./usage-tour"
+import { EXAMPLES_REQUIRED, TourDataArgsSchema, USAGE_TOUR } from "./usage-tour"
 
 // ツアー用のブックを置くバックヤード（ビジターの窓には見せない。ビジターの窓では、ツアー用データを作らないため）
 export const TOUR_BOOK = kit.defineBackyard({ id: "tour-book" })
 
-// ツアー用のブックに写す図の作例（1 枚目を開く）
-const PAGE_TOUR_EXAMPLES = ["@matomezu/drawing:system", "@matomezu/drawing:usecase"] as const
+// 作例 example をブックの中に 1 枚で写せるか（バインダに入るタイプでなく、ほかの作例から描かない）
+const fitsBook = (catalog: CoreCatalog, example: Example): boolean =>
+  catalog.pageTypes.get(example.type)?.grouping === "none" && examplesWith(catalog, example).length === 1
 
-// 作例 id が在り、ブックの中に 1 枚で写せる（バインダに入るタイプでなく、ほかの作例から描かない）なら、その作例
-function bookExampleOf(catalog: CoreCatalog, id: string): Example | undefined {
-  const example = examplesOf(catalog).find(e => e.def.id === id)
-  if (!example || catalog.pageTypes.get(example.type)?.grouping !== "none") return undefined
-  return examplesWith(catalog, example).length === 1 ? example : undefined
-}
-
+// ツアー用のブックに、引数のツアーを名乗った作例を写す（1 枚目を開く）
 export const PAGE_TOUR_BOOK_MAKE = kit.defineAction({
   id: "page-tour-book-make",
   title: "Make the book of the page tour",
@@ -50,11 +45,9 @@ export const PAGE_TOUR_BOOK_MAKE = kit.defineAction({
   run: (library, { tour }, ctx) => {
     const value = enumValuesOf(ctx.catalog, USAGE_TOUR.id).find(v => v.id === tour)
     if (!value) return { declined: `tour: there is no usage tour ${idInText(tour)}` }
-    const pages = PAGE_TOUR_EXAMPLES.flatMap(id => {
-      const example = bookExampleOf(ctx.catalog, id)
-      if (!example) return []
+    const pages = tourExamplesOf(ctx.catalog, tour).map(example => {
       const page = { ...renewedExample(ctx.catalog, example, ctx.lang, ctx.newId), id: ctx.newId() }
-      return [page as unknown as AnyPage]
+      return page as unknown as AnyPage
     })
     const first = pages[0]
     if (!first) return { declined: "there is no example to put in the tour book" }
@@ -78,6 +71,7 @@ export const PAGE_TOUR = kit.defineEnumValue({
     "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the book's menu, placing shapes, undo, the bird tool and the page tabs.",
   data: {
     tourData: [PAGE_TOUR_BOOK_MAKE.id],
+    examples: EXAMPLES_REQUIRED,
     spots: [
       { text: kit.message("Page tour: new"), landmark: LIBRARY_NEW_LANDMARK.id, view: LIBRARY_SCREEN.id },
       { text: kit.message("Page tour: page"), landmark: STAGE_PAGE_LANDMARK.id, ...inBook },
@@ -91,8 +85,10 @@ export const PAGE_TOUR = kit.defineEnumValue({
   },
 })
 
-// ツアー用のブックに写す作例が、どれもブックの中に写せる（E455）
-export const PAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
-  PAGE_TOUR_EXAMPLES.filter(id => bookExampleOf(catalog, id) === undefined).map(example =>
-    problem("E455", { action: PAGE_TOUR_BOOK_MAKE.id, example }),
+// 使い方のツアーのツアー用データに写すと名乗った作例は、どれもブックの中に写せる（E455）
+export const TOUR_EXAMPLES_CHECK: CatalogCheckDef = catalog =>
+  examplesOf(catalog).flatMap(e =>
+    e.def.usageTour === undefined || fitsBook(catalog, e)
+      ? []
+      : [problem("E455", { example: e.def.id, tour: e.def.usageTour })],
   )

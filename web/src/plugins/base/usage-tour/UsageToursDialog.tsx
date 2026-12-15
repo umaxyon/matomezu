@@ -8,21 +8,34 @@ import type { DialogProps } from "../../../ui/plugin"
 import { useActor, useCatalog } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
+import { tourExamplesOf } from "../examples/examples"
 import { kit } from "../kit"
 import { type TourMade, useStartUsageTour } from "../tour-run/hooks"
 import type { ShownSpot } from "../tour-run/spot"
 import styles from "./UsageTours.module.css"
-import { MadeBookSchema, USAGE_TOUR, type UsageSpot, type UsageTourData, WITHOUT_TOUR_DATA } from "./usage-tour"
+import {
+  EXAMPLES_REQUIRED,
+  MadeBookSchema,
+  USAGE_TOUR,
+  type UsageSpot,
+  type UsageTourData,
+  WITHOUT_TOUR_DATA,
+} from "./usage-tour"
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const startTour = useStartUsageTour()
   const visitor = isVisitor(useActor())
-  // ビジターの窓ではツアー用データを作らない。作らずに出せると名乗ったツアーだけを、そのまま出す
+  // ビジターの窓ではツアー用データを作らない。作らずに出せると名乗ったツアーだけを、そのまま出す。
+  // 利用者の窓では、ツアー用データに作例が要るツアーは、そのツアーを名乗った作例があるときだけ出す
   const tours = enumValuesOf(catalog, USAGE_TOUR.id)
     .map(v => ({ id: v.id, title: v.title, data: v.data as UsageTourData }))
-    .filter(tour => !visitor || tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA)
+    .filter(tour =>
+      visitor
+        ? tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA
+        : tour.data.examples !== EXAMPLES_REQUIRED || tourExamplesOf(catalog, tour.id).length > 0,
+    )
   const start = (id: string, data: UsageTourData) => {
     // 文は、値を足したプラグインの文言の鍵
     const say = (key: string) => t(key as MessageKey)
