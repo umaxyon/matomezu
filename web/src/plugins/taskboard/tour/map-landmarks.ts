@@ -1,5 +1,5 @@
 // ストーリーの地図の使い方のツアーのスポットが指すランドマーク。どれもツアー用のプロジェクトの物だけで、指すと、ストーリーの地図を出す
-// （右の枠の物は、そのストーリーを選ぶ）。ref と準備は map-refs.tsx と tour-refs.tsx
+// （矢印と右の枠の物は、そのストーリーを選ぶ）。ref と準備は map-refs.tsx と tour-refs.tsx
 import { kit } from "../kit"
 
 const LANDMARK = "@matomezu/base:landmark"
@@ -27,7 +27,7 @@ export const STORY_ARROW_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Arrow between stories",
   aiDescription:
-    "An arrow between two story cards on the story map of the tour's task board. Pointing at it shows the story map. It is there only during the usage tour that makes that project.",
+    "An arrow between two story cards on the story map of the tour's task board. Pointing at it shows the story map and selects the story it starts from. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -36,7 +36,7 @@ export const STORY_PROGRESS_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Progress of a story",
   aiDescription:
-    "The progress of a story, in the panel at the right of the story map of the tour's task board. Pointing at it selects the story. Pointing at it shows the story map. It is there only during the usage tour that makes that project.",
+    "The progress of a story, in the panel at the right of the story map of the tour's task board. Pointing at it shows the story map and selects the story. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -45,7 +45,7 @@ export const STORY_FINISH_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Finish button of a story",
   aiDescription:
-    "The button that finishes a story whose tickets are all done, in the panel at the right of the story map of the tour's task board. Pointing at it selects the story. Pointing at it shows the story map. It is there only during the usage tour that makes that project.",
+    "The button that finishes a story whose tickets are all done, in the panel at the right of the story map of the tour's task board. Pointing at it shows the story map and selects the story. It is there only during the usage tour that makes that project.",
   data: {},
 })
 

@@ -445,7 +445,9 @@ test("使い方のツアー「ストーリーマップ」は、スポットご�
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
   expect(await projects()).toEqual(before)
-  expect(sent.filter(r => r.method === "POST" && r.path === "/api/perform")).toEqual([])
+  // 言語の設定は、窓の始まりに窓が 1 回だけ書く（ツアーの書き込みではない）
+  const written = sent.filter(r => r.method === "POST" && r.path === "/api/perform")
+  expect(written.filter(r => !r.text.includes('"only":"unset"'))).toEqual([])
   expect(failed).toEqual([])
 })
 
