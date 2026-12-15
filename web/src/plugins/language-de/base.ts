@@ -571,18 +571,49 @@ export const DE_BASE = {
   "@matomezu/base:Opened mail": "Geöffnete Post",
   "@matomezu/base:Questions tab": "Reiter Fragen",
   "@matomezu/base:Write button": "Knopf Schreiben",
-  "@matomezu/base:Reading mail": "Post lesen",
-  "@matomezu/base:Mail tour: mailbox": "Hierher kommt die Post von KIs und Menschen.",
-  "@matomezu/base:Mail tour: tabs":
-    "Die Post ist aufgeteilt in von KIs, von Menschen und Fragen. Die Zahlen sind die ungelesene Post.",
-  "@matomezu/base:Mail tour: list":
-    "Hier steht die eingetroffene Post: der Vogel des Absenders, der Titel und die Zeit. Ein Punkt heißt ungelesen.",
-  "@matomezu/base:Mail tour: opened":
-    "Der Text und die Knöpfe, die öffnen, worauf die Post zeigt. Knöpfe für jede Art von Post (etwa **Abschluss OK** bei einer Abschlussanfrage) sind auch hier.",
+  "@matomezu/base:AI tab": "Reiter KI",
+  "@matomezu/base:People tab": "Reiter Menschen",
+  "@matomezu/base:Mail in the list": "Post in der Liste",
+  "@matomezu/base:Check of a mail": "Haken einer Post",
+  "@matomezu/base:Check of all mail": "Haken für die ganze Post",
+  "@matomezu/base:Remove button of the checked mail": "Knopf zum Entfernen der angehakten Post",
+  "@matomezu/base:Sender of the opened mail": "Absender der geöffneten Post",
+  "@matomezu/base:Text of the opened mail": "Text der geöffneten Post",
+  "@matomezu/base:Open button of the opened mail": "Öffnen-Knopf der geöffneten Post",
+  "@matomezu/base:Open button of the question mail": "Öffnen-Knopf der Fragepost",
+  "@matomezu/base:Make the mail of the mail tour": "Die Post des Postrundgangs anlegen",
+  "@matomezu/base:Tour mail: fixed": "Ich habe das Diagramm korrigiert",
+  "@matomezu/base:Tour mail: fixed body": "Bitte sehen Sie sich die Korrekturen an. **Öffnen** zeigt die Seite.",
+  "@matomezu/base:Tour mail: checked": "Die Prüfung ist fertig",
+  "@matomezu/base:Tour mail: checked body": "Der Besprechungsraum ist nächste Woche am Mittwochnachmittag frei.",
+  "@matomezu/base:Tour mail: person": "Alex",
+  "@matomezu/base:Tour mail: meeting": "Besprechung nächste Woche",
+  "@matomezu/base:Tour mail: meeting body": "Passt Ihnen Mittwoch um 14 Uhr?",
+  "@matomezu/base:Tour mail: draft": "Unterlagen für die Besprechung",
+  "@matomezu/base:Tour mail: draft body": "Das ist der Entwurf der Unterlagen.",
+  "@matomezu/base:Mail tour: mailbox":
+    "Das ist der **Postfachbildschirm**.\n\nHierher kommt die Post von KIs und Menschen. Die Übungspost, die Sie gerade sehen, verschwindet, wenn der Rundgang endet.",
+  "@matomezu/base:Mail tour: AI tab":
+    "Der Reiter **KI** zeigt die Post von KIs.\n\nDie Zahl ist die Post, die Sie noch nicht gelesen haben.",
+  "@matomezu/base:Mail tour: row":
+    "Jede Zeile ist eine Post.\n\n- Absender und Zeit\n- Der Titel\n- Ein Punkt, solange Sie sie nicht gelesen haben\n\nDrücken Sie darauf, um sie rechts zu lesen.",
+  "@matomezu/base:Mail tour: check": "Haken Sie die Post an, die Sie entfernen möchten.",
+  "@matomezu/base:Mail tour: check all": "Hakt die ganze Post in dieser Liste an oder ab.",
+  "@matomezu/base:Mail tour: remove": "Entfernt die angehakte Post.\n\nVor dem Entfernen werden Sie gefragt.",
+  "@matomezu/base:Mail tour: sender": "Das sind der Absender und die Zeit, zu der die Post kam.",
+  "@matomezu/base:Mail tour: text":
+    "Der Titel und der Text.\n\nKIs schreiben hier, was fertig ist und was Sie ansehen sollen.",
+  "@matomezu/base:Mail tour: open":
+    "Öffnet die Seite, auf die die Post zeigt.\n\nPost, die auf nichts zeigt, hat kein **Öffnen**.",
   "@matomezu/base:Mail tour: questions":
-    "Hier sind die Fragen der KIs. Die auf Ihre Antwort warten, stehen oben; Sie beantworten sie auf einem Antwortbogen.",
+    "Der Reiter **Fragen** zeigt, was KIs Sie fragen.\n\nDas Zeichen neben dem Titel zeigt den Stand: **Ungeöffnet**, **Wird beantwortet** oder **Erledigt**.",
+  "@matomezu/base:Mail tour: answer":
+    "**Öffnen** zeigt die Frage mit ihrem **Antwortbogen**.\n\nWählen Sie dort eine Antwort und senden Sie sie ab; sie geht an die KI, die gefragt hat.",
+  "@matomezu/base:Mail tour: people":
+    "Der Reiter **Menschen** zeigt die Post von Menschen.\n\nSie kommt von denen, deren matomezu mit Ihrem gekoppelt ist.",
   "@matomezu/base:Mail tour: write":
-    "**Schreiben** Sie einem Menschen einen Letter. Die Letter, die Sie schreiben, stehen im Postausgang.",
+    "Mit **Schreiben** schreiben Sie einem Menschen einen Brief.\n\nIhre Briefe stehen im **Postausgang**. Was Sie noch nicht gesendet haben, bleibt dort als Entwurf.",
+  "@matomezu/base:Reading mail": "Post lesen",
   "@matomezu/base:Answer sheet": "Antwortbogen",
   "@matomezu/base:Answer receipt": "Antwortbeleg",
   "@matomezu/base:This page cannot be read": "Diese Seite ist nicht lesbar",

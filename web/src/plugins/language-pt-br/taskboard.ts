@@ -400,7 +400,7 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Etiquetas de tickets**.\n\nDefina as etiquetas que classificam os tickets.\n\nEscreva no **prompt da etiqueta** para quais tickets ela serve, e a IA leva isso em conta ao criar um ticket.\n\n(O resultado depende do modelo.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: a IA que recebe um ticket o move para cá\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de concluídos.",
+    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: ao atribuir um ticket, ele vem para cá automaticamente\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de concluídos.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Peça a uma IA para criar um **ticket**.\n\nO botão aparece quando uma IA entra.",
   "@matomezu/taskboard:Taskboard tour: switch":

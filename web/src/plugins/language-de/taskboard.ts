@@ -403,7 +403,7 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Ticket-Tags**.\n\nLegen Sie Tags fest, mit denen Sie Tickets einordnen.\n\nSchreiben Sie in den **Tag-Prompt**, für welche Tickets der Tag gedacht ist. Die KI berücksichtigt das, wenn sie ein Ticket anlegt.\n\n(Wie gut, hängt vom Modell ab.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Bahnen**.\n\nSie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:\n\n- **Arbeitsbahn**: Eine KI, die ein Ticket übernimmt, verschiebt es hierher\n- **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher\n\nNur eine Bahn im Projekt kann die Erledigt-Bahn sein.",
+    "**Bahnen**.\n\nSie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:\n\n- **Arbeitsbahn**: Weisen Sie ein Ticket zu, kommt es von selbst hierher\n- **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher\n\nNur eine Bahn im Projekt kann die Erledigt-Bahn sein.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Bitten Sie eine KI, ein **Ticket** zu erstellen.\n\nDer Knopf erscheint, sobald eine KI beigetreten ist.",
   "@matomezu/taskboard:Taskboard tour: switch":
