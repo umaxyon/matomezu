@@ -7,7 +7,7 @@ import { currentScreen, recentBookScreen, shownScreens } from "../../../core/win
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
-import { PROBE_ARG, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
+import { PROBE_ARG, useAllowedOn, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { useShowSpotAt } from "../stand/show-place"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
@@ -15,14 +15,18 @@ import { mailboxOf } from "."
 import { MAIL_VISITED } from "./actions"
 import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
 import { useSetBirdVisitAt } from "./bird-visit"
-import { isOutboxTab, type MailboxTab, shownSection } from "./inbox"
+import { isOutboxTab, type MailboxTab, shownSection, unreadOf } from "./inbox"
 import { isRecordPlace, type Mail } from "./mail"
 import { OUTBOX_LETTER_KEEP } from "./outbox-letter"
 import { placeNow } from "./place"
 import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
+import { MAILBOX_UNREAD, unreadChoiceOf } from "./unread-setting"
 
 // 利用者の郵便箱（郵便のレコードを届いた順に並べた物）
 export const useMailbox = (): readonly Mail[] => useMatomezuState(useShallow(s => mailboxOf(s.records)))
+
+// 郵便箱を開くボタンの角に出す未読の数（利用者の設定 mailbox-unread の送り手で数える。AI と人の合計・AI から・人から）
+export const useMailboxUnread = (): number => unreadOf(useMailbox(), unreadChoiceOf(useUserSetting(MAILBOX_UNREAD.id)))
 
 // 郵便箱の画面のタブ tab の受信トレイの行（inboxRowsOf。送信箱のタブなら無い）。答えを待つかが変われば（シートの状態など）並びも替わる
 export function useInboxRows(tab: MailboxTab): readonly Mail[] {
