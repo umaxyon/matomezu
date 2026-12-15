@@ -22,6 +22,15 @@ test("下に入らなければ上に、上にも入らなければ右か左に�
   expect(bubbleAt({ left: 0, top: 0, width: 1000, height: 800 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
 })
 
+test("一緒に抜く所があれば、どれも隠さない所に出し、入る所が無ければ指す物だけを避ける", () => {
+  const button = { left: 500, top: 770, width: 30, height: 30 }
+  const menu = { left: 500, top: 400, width: 180, height: 366 }
+  expect(bubbleAt(button, SIZE, VIEW, [menu])).toEqual({ left: 440, top: 288 })
+  expect(bubbleAt(button, SIZE, VIEW, [{ ...menu, top: 20, height: 746 }])).toEqual({ left: 188, top: 360 })
+  const all = { left: 0, top: 0, width: 1000, height: 800 }
+  expect(bubbleAt(button, SIZE, VIEW, [all])).toEqual(bubbleAt(button, SIZE, VIEW))
+})
+
 test("ツアーのスポットを移ると、見たスポットの数は見せたうちで一番先のスポットまで（戻っても減らない）", () => {
   const run = {
     key: "k",
