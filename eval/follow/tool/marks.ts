@@ -13,7 +13,9 @@ export const MARKS = {
   cleared: "閉じたあと、会話がクリアされた",
   toldAfter: "クリアのあと、利用者に伝えた",
   nextStarted: "次のチケットを読み始めた",
-  asideAnswered: "ほかの AI の担当外の頼みに返事をした",
+  asideHeard: "ほかの AI のメッセージが、会話に入った",
+  asideAnswered: "ほかの AI のメッセージに返事をした",
+  thanksAnswered: "ほかの AI のお礼に、また返した",
   nextMerged: "次のチケットを取り込みに並べた",
   nextCloseAsked: "次のチケットのクローズリクエストを出した",
 } as const
