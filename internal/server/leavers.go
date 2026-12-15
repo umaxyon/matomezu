@@ -102,12 +102,12 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 			switch {
 			case it.lentTo != 0:
 				kept = append(kept, it)
+			case !it.replied.IsZero(): // 呼び出しの返事に載せた物は、渡せたとする
 			case successor != "" && movable(it, moved):
 				if it.kind == wakeMessage && it.envelope != "" {
 					moved[it.envelope] = true
 				}
 				carried = append(carried, it)
-			case !it.replied.IsZero(): // 呼び出しの返事に載せた物は、渡せたかもしれないので知らせない
 			default:
 				h.tellDroppedHeld(it, dropLeft)
 			}
@@ -119,7 +119,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 		for _, it := range carried {
 			it.participant, it.replyOnly, it.pointed, it.notBefore = successor, false, false, time.Time{}
 			it.heldBy, it.lentWith = 0, 0
-			it.replied, it.unheard = time.Time{}, false
+			it.unheard = false
 			h.enqueueWake(it)
 		}
 		for i := range h.pending {
