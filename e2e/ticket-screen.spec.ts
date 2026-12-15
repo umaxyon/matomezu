@@ -290,7 +290,7 @@ test("タグは「＋」の一覧から付け、バッヂの × で外す。付�
   await expect(add).toHaveCount(0)
 })
 
-test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並び、入らない分は「+N」になる。優先度とチケットボリュームの印には重ならない", async ({
+test("カードのタグは、M でも L でも 2 行に入るだけ並び、入らない分は「+N」になる。優先度とチケットボリュームの印には重ならない。名前は M なら 1 行、L なら全部を折り返して出す", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -305,6 +305,7 @@ test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並�
   ).result!
   const names = ["調べ物", "見直し", "画面", "サーバー", "急ぎ", "あとで", "相談", "文書"]
   const tags = names.map(name => ({ name, color: "primary", enabled: true, prompt: "" }))
+  const name = "タグの多いチケット".repeat(5)
   expect(
     (await userPerform(page, "@matomezu/taskboard:project-update", { tags }, { record: result.project }, AT_NOW)).ok,
   ).toBe(true)
@@ -313,7 +314,7 @@ test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並�
     "@matomezu/taskboard:ticket-add",
     {
       project: result.project,
-      name: "タグの多いチケット",
+      name,
       lane: result.lanes[0]?.id ?? "",
       tags: names,
       priority: "highest",
@@ -339,14 +340,17 @@ test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並�
     for (const tag of await boxes(card.locator("[data-tag], [data-more]")))
       for (const mark of marks) expect(over(tag, mark)).toBe(false)
   }
-  // M: 1 行に入るだけ。残りは +N で、並べた数と足すと全部
-  await expect(more).toBeVisible()
-  const inOne = await shown.count()
-  expect(inOne).toBeGreaterThan(0)
-  await expect(more).toHaveText(`+${names.length - inOne}`)
-  expect(await rows()).toBe(1)
-  await apart()
-  // L: 2 行まで並ぶので、M より多く並ぶ
+  // 2 行に並び、残りは +N で、並べた数と足すと全部
+  const fits = async () => {
+    await expect(more).toBeVisible()
+    await expect.poll(rows).toBe(2)
+    await expect(more).toHaveText(`+${names.length - (await shown.count())}`)
+    await apart()
+  }
+  const title = card.getByText(name)
+  await expect(card).toHaveAttribute("data-size", "medium")
+  await fits()
+  const oneLine = (await title.boundingBox())!.height
   await userPerform(
     page,
     "@matomezu/taskboard:project-update",
@@ -355,10 +359,9 @@ test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並�
     AT_NOW,
   )
   await expect(card).toHaveAttribute("data-size", "large")
-  await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
-  await expect.poll(rows).toBe(2)
-  await expect(more).toHaveText(`+${names.length - (await shown.count())}`)
-  await apart()
+  await fits()
+  // 45 字の名前は、L のカードの幅では 3 行になる
+  expect((await title.boundingBox())!.height).toBeCloseTo(oneLine * 3, 0)
 })
 
 test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま。エスケープを含む字の中の番号もリンク", async ({
