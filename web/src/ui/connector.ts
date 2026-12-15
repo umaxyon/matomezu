@@ -105,7 +105,7 @@ export function useShapeScene<T>(pick: (scene: ShapeScene | typeof NO_SCENE) => 
 export interface ConnectorUi {
   // ページのつなぐものを描くビュー。形の並び（children）を包み、overlay と同じ状態を持てる
   view: ComponentType<{ scene: ShapeScene; children: ReactNode }>
-  // 形 1 つの上に重ねるコンポーネント（線を引く〇など）。id は形の id。形の様子は useShapeScene で要る分だけを選んで読む
+  // 形 1 つの上に重ねるコンポーネント（押して使う印など。つなぐものを引く接点ハンドルは base が出す）。id は形の id。形の様子は useShapeScene で要る分だけを選んで読む
   overlay?: ComponentType<{ id: string }>
   contextMenus?: readonly ContextMenuId[] // view が開く右クリックのメニュー
 }
