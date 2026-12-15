@@ -101,7 +101,9 @@ if (notAdded.length > 0) {
   }
   await stopWith(root, STARTUP_ERROR_LAYOUT, {
     settings: loaded.settings,
-    startupError: pluginsNotAddedError(causes, disable),
+    // ビジターの窓は書けないので、直す手を渡さない（ボタンを出さず、利用者の画面で開けば直ると出す）
+    startupError:
+      client.role() === "user" ? pluginsNotAddedError(causes, disable) : { kind: "plugins-not-added", causes },
     reloadWindow: () => client.reload(),
   })
 }
