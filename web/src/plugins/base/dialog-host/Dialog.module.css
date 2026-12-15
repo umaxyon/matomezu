@@ -720,6 +720,14 @@ svg.cutoutCurtain {
   bottom: 16px;
   width: 220px;
 }
+.pressPanel[data-corner$="left"] {
+  right: auto;
+  left: 16px;
+}
+.pressPanel[data-corner^="top"] {
+  top: 16px;
+  bottom: auto;
+}
 .pressPanel > .cutoutBubble {
   position: static;
   width: auto;

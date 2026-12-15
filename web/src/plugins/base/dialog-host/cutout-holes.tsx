@@ -7,7 +7,7 @@ import styles from "./Dialog.module.css"
 // 抜いた所の、指す物からのゆとり
 const HOLE_GAP = 6
 
-// 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の左上 at を、描くたびに測り直す（変わったときだけ描き直す）
+// 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）
 export function useHoles(
   target: () => WindowBox | null,
   also: (() => readonly WindowBox[]) | undefined,
@@ -36,7 +36,7 @@ export function useHoles(
     measure()
     return () => cancelAnimationFrame(frame)
   }, [target, also, bubble])
-  return { hole, extra, at: bubbleAt(hole, size, { width: innerWidth, height: innerHeight }, extra) }
+  return { hole, extra, size, at: bubbleAt(hole, size, { width: innerWidth, height: innerHeight }, extra) }
 }
 
 // 抜いた所の角の丸みと枠の太さ（Dialog.module.css の cutoutHole と同じ）
