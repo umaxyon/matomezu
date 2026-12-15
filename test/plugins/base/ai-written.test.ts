@@ -20,20 +20,21 @@ const CATALOG: CoreCatalog = {
 const AI: Actor = { kind: "ai", workroom: { id: "r" } }
 
 // systemFolders: システムフォルダ（ドキュメントなど）も足す
-function world(systemFolders = false) {
+function world(systemFolders = false, catalog = CATALOG, inWindowOnly = false) {
   const library = libraryWith([testBook("b1", "B", [testPage(MARKDOWN, "m1", { title: "M", text: "# AI" })])])
   let w: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
   if (systemFolders) w = { ...w, folders: withSystemFolders(w, CATALOG, sequence("sf"))!.next.folders }
   let n = 0
   const act = (actor: Actor, action: string, args: unknown, on?: { book: string } | { page: string }) => {
     const done = performIn(w, `@matomezu/base:${action}`, args, on, {
-      catalog: CATALOG,
+      catalog,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
       lang: "ja",
       newId: () => `n${++n}`,
       now: "2026-12-02T00:00:00.000Z",
       today: "2026-12-02",
       actor,
+      ...(inWindowOnly ? { inWindowOnly } : {}),
     }) as PerformedIn
     if (done.ok && done.changes) w = { ...w, ...withChanges(w, done.changes) }
     return done
@@ -48,6 +49,18 @@ test("AI でない者は AI 書きのタイプのページを作れない（ブ�
   expect(act(USER, "page-add", { type: MARKDOWN, title: "足す" }, { book: "b1" })).toMatchObject(denied)
   expect(act(USER, "page-create", { type: MARKDOWN, title: "外", folder: "library-home" })).toMatchObject(denied)
   expect(act(AI, "page-add", { type: MARKDOWN, title: "足す" }, { book: "b1" }).ok).toBe(true)
+})
+
+test("windowOnly のアクションは、利用者が行っても AI 書きのタイプの新しいページを作れる。今あるページの中身は変えられない", () => {
+  const actions = new Map(CATALOG.actions)
+  for (const id of ["@matomezu/base:page-add", "@matomezu/base:page-update"]) {
+    const def = actions.get(id)
+    if (!def) throw new Error(`no ${id}`)
+    actions.set(id, { ...def, windowOnly: true })
+  }
+  const { act } = world(false, { ...CATALOG, actions }, true)
+  expect(act(USER, "page-add", { type: MARKDOWN, title: "足す" }, { book: "b1" }).ok).toBe(true)
+  expect(act(USER, "page-update", { fields: { text: "利用者" } }, { page: "m1" })).toMatchObject(denied)
 })
 
 test("AI でない者は中身を変えられない。名前・紙の色・写すはできる。AI は中身を変えられる", () => {
