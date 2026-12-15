@@ -4,6 +4,7 @@ import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { boxesAround } from "../../../web/src/plugins/base/dialog-host/cutout-place"
 import { PressCurtain } from "../../../web/src/plugins/base/dialog-host/PressCurtain"
+import { CUTOUT_MARK } from "../../../web/src/plugins/base/utils/layer"
 
 // 幕を通ったキーを受ける、画面のいちばん外
 let passed: ((e: KeyboardEvent) => void) | undefined
@@ -62,6 +63,21 @@ test("Tab は、抜いた所とパネルの中だけを回る", () => {
   }
   screen.getByRole("textbox").focus()
   expect([tab(), tab(), tab(), tab(true)]).toEqual(["送る", "やめる", "頼み", "やめる"])
+})
+
+test("抜いた物そのものの Enter は、押したのと同じになり、その物の Enter の働きは起きない。中の物の Enter はそのまま通す", () => {
+  const { log } = shown()
+  const lit = document.querySelector<HTMLElement>("[data-lit]") as HTMLElement
+  lit.addEventListener("click", () => log.push("pressed"))
+  expect(fireEvent.keyDown(lit, { key: "Enter" })).toBe(false)
+  expect(log).toEqual(["pressed"])
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" })
+  expect(log).toEqual(["pressed", "key Enter"])
+})
+
+test("幕とパネルには、押しても後ろのスタンドを閉じない印がある", () => {
+  shown()
+  expect(screen.getByRole("button", { name: "やめる" }).closest(`[${CUTOUT_MARK}]`)).not.toBeNull()
 })
 
 test("抜いた所には、キーを外の範囲へ渡さない印を付け、幕が消えれば外す", () => {
