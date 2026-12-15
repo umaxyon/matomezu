@@ -116,6 +116,7 @@ export function TaskboardView() {
               center={
                 <BoardSwitch
                   ref={first ? tour.switch : undefined}
+                  mapRef={first ? tour.mapSwitch : undefined}
                   shown={shown}
                   storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
                   onShow={show}

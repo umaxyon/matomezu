@@ -1,10 +1,11 @@
-// ツアー用のプロジェクトを作るアクション: ストーリー 2 つ（矢印でつなぐ）とチケット 5 枚を、番号を振って一緒に作る。AI には行えない
+// ツアー用のプロジェクトを作るアクション: ストーリー 3 つ（矢印でつなぐ）とチケット 7 枚を、番号を振って一緒に作る。AI には行えない
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { STORY } from "../../../web/src/plugins/taskboard/story"
+import { finishable } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import type { Ticket } from "../../../web/src/plugins/taskboard/ticket/ticket"
@@ -15,7 +16,7 @@ import { ai } from "./board-world"
 
 const ARGS = { tour: TASKBOARD_TOUR.id }
 
-test("プロジェクトと、ストーリー 2 つ・チケット 5 枚を一緒に作る（担当は無い）", () => {
+test("プロジェクトと、ストーリー 3 つ・チケット 7 枚を一緒に作る（担当は無い）", () => {
   const store = newStore()
   // ほかのプロジェクトが使っているプレフィクスは避ける
   store.actions.perform("@matomezu/taskboard:project-add", { name: "今の物", prefix: "A-" })
@@ -31,13 +32,19 @@ test("プロジェクトと、ストーリー 2 つ・チケット 5 枚を一�
   expect(project.prefix).not.toBe("A-")
   const stories = (Object.values(records[STORY.id] ?? {}) as Story[]).sort((a, b) => a.number - b.number)
   expect(stories.map(s => [s.number, s.name, s.project])).toEqual([
-    [1, "ログイン画面を作る", project.id],
-    [2, "設定画面を作る", project.id],
+    [1, "登録画面を作る", project.id],
+    [2, "ログイン画面を作る", project.id],
+    [3, "設定画面を作る", project.id],
   ])
-  expect(stories.map(s => s.links)).toEqual([[stories[1]!.id], []])
+  expect(stories.map(s => s.links)).toEqual([[stories[1]!.id], [stories[2]!.id], []])
   const tickets = (Object.values(records[TICKET.id] ?? {}) as Ticket[]).sort((a, b) => a.number - b.number)
-  expect(tickets.map(t => t.number)).toEqual([1, 2, 3, 4, 5])
+  expect(tickets.map(t => t.number)).toEqual([1, 2, 3, 4, 5, 6, 7])
   expect(tickets.every(t => t.project === project.id && t.assignees.length === 0)).toBe(true)
+  // ストーリーマップのツアーが見せるのは、進めている途中の物と、終了させられる物
+  expect([made.finished, made.story]).toEqual([stories[0]!.id, stories[1]!.id])
+  const ticketsOf = (story: string) => tickets.filter(t => t.story === story)
+  expect(finishable(stories[0]!, ticketsOf(made.finished), project)).toBe(true)
+  expect(finishable(stories[1]!, ticketsOf(made.story), project)).toBe(false)
   // どのレーンにもカードがある
   expect(new Set(tickets.map(t => t.lane)).size).toBe(3)
 })

@@ -1,5 +1,6 @@
 // チュートリアルのツアー用データ: 空のプロジェクトと、練習用の AI が利用者の頼みから作ったことにするチケット 1 枚。
 // base がツアーの間に、窓の中だけの書き込みで行う
+import { z } from "zod"
 import { NO_RECORD, type RecordRead } from "../../../plugin-api"
 import { lastMade, NOT_MADE, TourAISchema, TourDataArgsSchema, WORKROOM } from "../../base"
 import { byRoom, readRecord, WORKROOM_SUBJECT } from "../by"
@@ -10,7 +11,10 @@ import { sayIn } from "../project/template"
 import { newTicket } from "../ticket/actions"
 import { TICKET } from "../ticket/ticket"
 import { HISTORY_SUBJECT } from "../ticket-history/rows"
-import { newTourProject, READS_TOUR_PROJECT, TourProjectSchema } from "./data"
+import { newTourProject, READS_TOUR_PROJECT } from "./data"
+
+// 練習用のプロジェクトを作ったアクションが返す物
+export const PracticeProjectSchema = z.object({ project: z.string().min(1) })
 
 export const TOUR_PRACTICE_PROJECT_MAKE = kit.defineAction({
   id: "tour-practice-project-make",
@@ -41,7 +45,7 @@ export const TOUR_PRACTICE_TICKET_MAKE = kit.defineAction({
   writes: [HISTORY_SUBJECT],
   reads: ({ made }): RecordRead[] => {
     const ai = lastMade(made, TourAISchema)
-    const its = lastMade(made, TourProjectSchema)
+    const its = lastMade(made, PracticeProjectSchema)
     const reads: RecordRead[] = []
     if (ai !== NOT_MADE) reads.push({ subject: WORKROOM_SUBJECT, id: ai.workroom })
     if (its !== NOT_MADE) reads.push({ subject: PROJECT.id, id: its.project })
@@ -51,7 +55,7 @@ export const TOUR_PRACTICE_TICKET_MAKE = kit.defineAction({
   run: (now, { made }, ctx) => {
     if (now !== NO_RECORD) return { declined: "this makes a new ticket: leave on out" }
     const ai = lastMade(made, TourAISchema)
-    const its = lastMade(made, TourProjectSchema)
+    const its = lastMade(made, PracticeProjectSchema)
     if (ai === NOT_MADE || its === NOT_MADE) return { declined: "the tour has made no practice AI or no project yet" }
     const room = readRecord(ctx, WORKROOM, ai.workroom)
     const project = readRecord(ctx, PROJECT, its.project)
