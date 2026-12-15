@@ -91,7 +91,7 @@ test("管理者経由で文言を含めて上限を超えると書きかけが�
   await text.fill(limit)
   await expect(assign).toBeEnabled()
   await expect(stand.getByRole("button", { name: "レーンを移してください" })).toBeDisabled()
-  const body = "この画面を見てください\n右上の欄です"
+  const body = "この画面を見てください\n右上のボタンです"
   await text.fill(body)
   await assign.click()
   await expect(stand).toHaveCount(0)
