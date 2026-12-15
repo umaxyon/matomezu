@@ -101,11 +101,11 @@ export function QuickPerformButtons({
   buttons: readonly QuickPerform[]
   record: string
   noteFor: ((label: string) => ReturnType<typeof quickNoteOf>) | undefined
-  onDone: () => void
+  onDone: (note: ReturnType<typeof quickNoteOf> | undefined) => void
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
-  const { perform, runBulk, showToast } = useActions()
+  const { performById, showToast } = useActions()
   const [choosing, setChoosing] = useState<string | null>(null)
   const on = { record }
   // 押せるかを、選ぶ物のあるボタンは選ぶ物ごとに問う（どれか 1 つでも行えれば押せる）
@@ -122,17 +122,7 @@ export function QuickPerformButtons({
     const note = notes[i]
     const refused = kit.message("The action was refused")
     setChoosing(null)
-    // 本文や画像があれば、操作と伝言の両方が通ることを確かめてまとめて行う
-    if (note) {
-      const done = runBulk([
-        { action, args, on, fill: [] },
-        { ...note, fill: [] },
-      ])
-      if (done.ok) onDone()
-      else showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
-      return
-    }
-    const done = (perform as (id: string, a: unknown, o: unknown) => ReturnType<typeof perform>)(action, args, on)
+    const done = performById(action, args, on)
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
       return
@@ -141,7 +131,8 @@ export function QuickPerformButtons({
       void done.confirmed.then(d => {
         if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
       })
-    onDone()
+    // 同じアクションバルクに伝言も入れるため、操作の確定を待たずに呼ぶ
+    onDone(note)
   }
   // 押せないわけ: 種類が添えた理由か、行えない物を止めた認可ステップの名前（無ければ「今は行えません」）。押せれば undefined
   const whyNot = (b: QuickPerform, each: readonly Allowed[]): MessageKey | undefined => {
@@ -152,19 +143,19 @@ export function QuickPerformButtons({
   }
   let at = 0
   let noteAt = 0
-  const reasons = buttons.map((b, i) => {
+  const checks = buttons.map((b, i) => {
     const n = "choose" in b ? b.choose.options.length : 1
     const each = allowed.slice(at, at + n)
     at += n
     const note = notes[i]
     const canSend = note === undefined || (note && permitted[noteAt++]?.ok)
-    return whyNot(b, each) ?? (canSend ? undefined : kit.message("Not allowed now"))
+    return { each, reason: whyNot(b, each) ?? (canSend ? undefined : kit.message("Not allowed now")) }
   })
   return (
     <div className={styles.quickGroup}>
       <div className={styles.quick}>
         {buttons.map((b, i) => {
-          const usable = reasons[i] === undefined
+          const usable = checks[i]?.reason === undefined
           return (
             <button
               key={b.label}
@@ -183,7 +174,7 @@ export function QuickPerformButtons({
         })}
       </div>
       {buttons.map((b, i) => {
-        const reason = reasons[i]
+        const reason = checks[i]?.reason
         return reason === undefined ? null : (
           <p key={b.label} className={styles.reason}>
             {t("{action}: {reason}", { action: { message: b.label }, reason: { message: reason } })}
@@ -194,12 +185,12 @@ export function QuickPerformButtons({
         "choose" in b && choosing === b.label ? (
           <fieldset key={b.label} className={styles.choose} aria-label={t(b.choose.title)}>
             <span className={styles.chooseTitle}>{t(b.choose.title)}</span>
-            {b.choose.options.map(o => (
+            {b.choose.options.map((o, j) => (
               <button
                 key={JSON.stringify(o.args)}
                 type="button"
                 className={form.button}
-                disabled={reasons[i] !== undefined}
+                disabled={checks[i]?.reason !== undefined || !checks[i]?.each[j]?.ok}
                 onClick={() => run(i, b.action, o.args)}
               >
                 {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}

@@ -31,7 +31,7 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
-import { useActions, useCoreCatalog, usePage, usePerform, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -281,22 +281,21 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     reset()
   }
   // ボタンの文言を先頭に置き、本文と画像も通常の伝言と同じように送る
-  const perform = usePerform()
   const catalog = useCoreCatalog()
-  const { showToast } = useActions()
+  const { performConfirmed, showToast } = useActions()
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [sending, setSending] = useState(false)
-  const sendAdmin = async (note: NonNullable<ReturnType<typeof quickNoteOf>>) => {
+  const sendQuick = async (note: NonNullable<ReturnType<typeof quickNoteOf>>) => {
     setSending(true)
-    const result = perform(note.action, note.args, note.on)
-    const done = result.ok && "confirmed" in result ? await result.confirmed : result
+    const done = await performConfirmed(note.action, note.args, note.on)
     setSending(false)
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
       return
     }
     // 返事を待つ間に書き足した文や別のスタンドは閉じない
-    update(current => (current === stand ? NO_STATE : current))
+    if (tab === "direct" && bird && latest.current === stand) setLeaving(true)
+    else update(current => (current === stand ? NO_STATE : current))
   }
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
@@ -312,9 +311,11 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const adminRow = rows.find(r => r.room.id === admin)
   const bird = room && !vacant && !stand.noBird ? room : undefined
   // 空室でもチケットの操作は行える。伝言を送れないときは書きかけを残す
-  const directNote = written && !vacant ? (label: string) => quickNoteOf(stand, recipient, label) : undefined
-  const done = () => {
-    if (written && vacant) return
+  const directNote =
+    written && !vacant ? (label: string) => (sending ? null : quickNoteOf(stand, recipient, label)) : undefined
+  const done = (note: ReturnType<typeof quickNoteOf> | undefined) => {
+    if (note) return sendQuick(note)
+    if (written) return
     if (bird) setLeaving(true)
     else reset()
   }
@@ -366,7 +367,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 noteFor={label =>
                   sending || vacancy !== undefined || admin === undefined ? null : quickNoteOf(stand, admin, label)
                 }
-                onNote={sendAdmin}
+                onNote={sendQuick}
               />
             </>
           ) : (
