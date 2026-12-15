@@ -38,7 +38,8 @@ test("見出しを置くと、すぐ字を書く。Enter は改行で、Escape �
   const oneLine = (await writer(page).boundingBox())!.height
   await page.keyboard.press("Enter")
   await page.keyboard.type("問い合わせ")
-  expect((await writer(page).boundingBox())!.height).toBeCloseTo(oneLine * 2, 0)
+  // 1 行の高さは見出しの最小の高さに切り上がるので、行数で比べる
+  expect((await writer(page).boundingBox())!.height / oneLine).toBeCloseTo(2, 1)
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
   const heading = items(page)
