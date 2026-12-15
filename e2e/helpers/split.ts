@@ -23,9 +23,18 @@ export async function splitWith(page: Page, title: string, i = 0) {
   await expect(shownLibraries(page)).toHaveCount(0)
 }
 
+// i 番目のステージの紙の右クリックのメニューのいちばん下の「書庫を開く」を押す（下の段に書庫のスクリーンが出る）
+export async function openLibraryRow(page: Page, i = 0) {
+  const stage = page.getByRole("region", { name: "ステージ" }).nth(i)
+  const paper = stage.getByRole("img", { name: "紙" })
+  await stillBox(paper)
+  await paper.click({ button: "right", position: { x: 4, y: 4 }, force: true })
+  await page.getByRole("menuitem", { name: "書庫を開く" }).click()
+}
+
 // i 番目のステージで「書庫を開く」し、下に出た書庫のスクリーンで名前 title のブックを 2 回押して、そのステージのブックを替える
 export async function openWith(page: Page, title: string, i = 0) {
-  await pickFromMenu(page, "書庫を開く", i)
+  await openLibraryRow(page, i)
   await openInLower(page, title)
   await expect(shownLibraries(page)).toHaveCount(0)
 }

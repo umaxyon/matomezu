@@ -3,6 +3,11 @@ import { defineMessages } from "../../../plugin-api"
 
 export const QUESTION_MESSAGES = defineMessages({
   Question: { en: "Question", ja: "クエスチョン" },
+  "Make the question of a tour": { en: "Make the question of a tour", ja: "ツアーのクエスチョンを作る" },
+  "Tour question": { en: "How to meet", ja: "集まり方" },
+  "Tour question text": { en: "How should we hold the study session?", ja: "勉強会は、どの形で開きますか？" },
+  "Tour choice: online": { en: "Online", ja: "オンライン" },
+  "Tour choice: room": { en: "In a meeting room", ja: "会議室に集まる" },
   "Ask the user": { en: "Ask the user", ja: "利用者に問う" },
   "Not asked yet": { en: "Not asked yet", ja: "まだ問われていません" },
   "Closed without answering": { en: "Closed without answering", ja: "答えずに閉じました" },

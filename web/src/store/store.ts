@@ -229,7 +229,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
-    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor }
+    const { lang, windowOnly } = getState()
+    const inWindowOnly = windowOnly ? { inWindowOnly: true as const } : {}
+    return { catalog, controlCenter, lang, newId, now, today: localDateOf(now), actor, ...inWindowOnly }
   }
   // キーバインドの表（利用者の変更が変わったときだけ作り直す）
   let keyCache: { settings: Settings; table: KeyTable } | null = null
@@ -893,7 +895,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       let data = real.data
       if (getState().windowOnly) {
         windowWrites.base = real.data
-        data = replayedOn(real.data, windowWrites.bulks, now, replayDeps).data
+        data = replayedOn(real.data, windowWrites.bulks, now, { ...replayDeps, inWindowOnly: true }).data
       }
       commitData(data, {
         warnings: found.warnings,
@@ -921,7 +923,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       // 始めていない値と、捨てた値を、1 回で知らせる
       together(() => {
         setState({ windowOnly: false })
-        commitData({ ...base, ...settledOn(base, getState()) }, {})
+        // settledOn は、表が変わらなければ今の状態を丸ごと返すので、表だけを取る
+        const { pages, folders } = settledOn(base, getState())
+        commitData({ ...base, pages, folders }, {})
         return true
       })
     },

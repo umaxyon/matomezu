@@ -82,7 +82,7 @@ test("いつも出す物を開く物（置いたスロットを開く・並べ�
   expect([...withOpeners(l, widgets, new Set(["k4"]))].sort()).toEqual(["a", "inner-w", "k4"])
 })
 
-test("ビルトインの UI マッピングで、隠せる物を全部隠しても、設定へ行く道（ブック名 → ステージメニューのボタン → 画面の切り替え）と広げるボタンは残る", () => {
+test("ビルトインの UI マッピングで、隠せる物を全部隠しても、設定へ行く道（ブック名 → フッタメニューの右端のコントロールセンター）と広げるボタンは残る", () => {
   const ui = assembleUi(BUILTIN_UI)
   const all = (ids: readonly unknown[]): string[] =>
     ids.flatMap(i => (typeof i === "string" ? [i] : [...menuCommands(i as never)]))
@@ -102,8 +102,7 @@ test("ビルトインの UI マッピングで、隠せる物を全部隠して�
     "@matomezu/base:book-name",
     "@matomezu/base:footer-widen-button",
   ])
-  expect(slots["@matomezu/base:footer-menu-basics"]).toEqual(["@matomezu/base:stage-menu-buttons"])
-  expect(hidden.menus["@matomezu/base:stage-menu"]).toEqual(["@matomezu/base:screen-toggle"] as never)
+  expect(slots["@matomezu/base:footer-menu-end"]).toEqual(["@matomezu/base:control-center-button"])
   // コーナーステータスは並べ替えだけなので、隠す差分は使わない
   expect(slots["@matomezu/base:corner-statuses"]).toEqual(
     DEFAULT_LAYOUT.slots["@matomezu/base:corner-statuses"] as never,
