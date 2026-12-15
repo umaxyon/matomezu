@@ -70,6 +70,25 @@ export const PAGE_TABS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// ブックスクリーンの下のフッタ行（ブック名とページのタブの並び）
+export const FOOTER_ROW_LANDMARK = kit.defineEnumValue({
+  id: "footer-row",
+  enum: LANDMARK.id,
+  title: "Footer row",
+  aiDescription: "The row at the bottom of a book screen: the book's name, and the tabs of its pages.",
+  data: {},
+})
+
+// フッタ行の＋。指すと、タイプを選ぶメニューを開く
+export const ADD_PAGE_LANDMARK = kit.defineEnumValue({
+  id: "add-page",
+  enum: LANDMARK.id,
+  title: "Add page button",
+  aiDescription:
+    "The + button after the page tabs of a book screen. Pointing at it opens its menu, where the type of the new page is chosen.",
+  data: {},
+})
+
 export const PAGE_TOUR_LANDMARKS = [
   LIBRARY_NEW_LANDMARK,
   STAGE_PAGE_LANDMARK,
@@ -79,4 +98,6 @@ export const PAGE_TOUR_LANDMARKS = [
   UNDO_REDO_LANDMARK,
   BIRD_TOOL_LANDMARK,
   PAGE_TABS_LANDMARK,
+  FOOTER_ROW_LANDMARK,
+  ADD_PAGE_LANDMARK,
 ]

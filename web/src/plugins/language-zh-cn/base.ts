@@ -1148,12 +1148,17 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Page on the stage": "舞台上的页面",
   "@matomezu/base:Make the book of the page tour": "创建页面导览的册",
   "@matomezu/base:Editing pages": "编辑页面",
-  "@matomezu/base:Page tour: new": "在这里新建册、文件夹或页面。我们打开一个示例册，看看如何编辑其中的页面。",
-  "@matomezu/base:Page tour: page": "这是页面。按一下图形即可选中，拖动可移动，双击可在其中输入文字。",
-  "@matomezu/base:Page tour: tools": "切换工具：选择工具用于编辑，手形工具用于移动视图。右键长按可从所有工具中选择。",
-  "@matomezu/base:Page tour: book menu": "册的名称。按一下可打开册菜单：撤销、册设置、打印等。",
   "@matomezu/base:Page tour: toolbox": "在这里按一下图形，再按页面即可放置。",
-  "@matomezu/base:Page tour: undo": "撤销和重做您的更改。也可以使用 Ctrl+Z（Mac 上为 ⌘Z）。",
-  "@matomezu/base:Page tour: bird tool": "使用鸟工具按页面上的内容，即可给 AI 留下便签。有 AI 加入时可以使用。",
-  "@matomezu/base:Page tour: tabs": "册中的页面。按标签可打开对应页面，按 + 可添加页面。",
+  "@matomezu/base:Footer row": "页脚行",
+  "@matomezu/base:Add page button": "添加页面按钮",
+  "@matomezu/base:Page tour: new":
+    "在这里新建**册**、**文件夹**或**页面**。\n\n我们打开一个示例册，看看如何编辑其中的页面。",
+  "@matomezu/base:Page tour: page":
+    "这是**图纸**类型的页面。\n\n您可以自由放置和移动图形，从零开始绘制，也可以请 AI 来画，例如“请制作关于〇〇的图纸页面”。",
+  "@matomezu/base:Page tour: tools":
+    "在这里切换工具。\n\n每次点击切换到下一个：\n\n- **选择工具**\n- **手形工具**\n- **鸟工具**\n\n也可以长按鼠标右键，在**右键长按菜单**中选择。",
+  "@matomezu/base:Page tour: footer row": "页脚显示**册名称**，旁边以标签页列出册中的各个**页面**。",
+  "@matomezu/base:Page tour: add page": "点击这里，可以选择类型并添加页面。",
+  "@matomezu/base:Page tour: undo": "撤销和重做您的更改。\n\n也可以使用 **Ctrl+Z**（Mac 上为 **⌘Z**）。",
+  "@matomezu/base:Page tour: bird tool": "使用**鸟工具**按页面上的内容，即可给 AI 留下便签。\n\n有 AI 加入时可以使用。",
 } as const satisfies Partial<Record<MessageKey, string>>
