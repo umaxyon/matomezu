@@ -10,6 +10,8 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   "No usage tours": { en: "No usage tours", ja: "使い方のツアーはありません" },
   "Could not prepare the tour": { en: "Could not prepare the tour", ja: "ツアーを準備できませんでした" },
   "New buttons": { en: "New buttons", ja: "新規作成のボタン" },
+  "Thing picked with the bird tool": { en: "Thing picked with the bird tool", ja: "鳥ツールで選んだ物" },
+  "Box to tell an AI": { en: "Box to tell an AI", ja: "AI に伝える箱" },
   "Footer row": { en: "Footer row", ja: "フッタ行" },
   "Open menu": { en: "Open menu", ja: "開いているメニュー" },
   "Add page button": { en: "Add page button", ja: "ページを足すボタン" },
@@ -47,7 +49,11 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
     ja: "変更を元に戻す・やり直すボタンです。\n\n**Ctrl+Z**（Mac は **⌘Z**）でも戻せます。",
   },
   "Page tour: bird tool": {
-    en: "With the **bird tool**, press something on the page to leave a note for an AI.\n\nYou can use it while an AI has joined.",
-    ja: "**鳥ツール**に替えて、ページの物を押すと、AI への伝言を付けられます。\n\n参加した AI があるときに使えます。",
+    en: "Switch to the **bird tool** here.\n\nYou can use it while an AI has joined.",
+    ja: "ここで**鳥ツール**に替えます。\n\n参加した AI があるときに使えます。",
+  },
+  "Page tour: bird told": {
+    en: "Pick a shape or a line with the **bird tool** to leave a note for an AI, pointing at it.\n\nThe AI knows what the bird is on, so you can keep talking with it while pointing at the figure.",
+    ja: "**鳥ツール**で図形や線を選択すると、それを指して AI に伝言できます。\n\n図に鳥を付けた状態を AI は認識するので、図を指し示しながら AI と会話を進めることができます。",
   },
 })

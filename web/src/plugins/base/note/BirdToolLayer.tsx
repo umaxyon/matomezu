@@ -11,9 +11,13 @@
 // レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
 // （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import { useCommand } from "../../../ui/commands"
 import { useT } from "../../../ui/i18n"
+import { useReadPluginState, useResetPluginState } from "../../../ui/plugin-state-hooks"
 import { useCatalog } from "../../../ui/store-context"
+import { kit } from "../kit"
+import { useLandmarkPrepare } from "../landmark/landmarks"
 import type { ScreenAbout } from "../screen-record"
 import {
   inAnchorText,
@@ -23,22 +27,74 @@ import {
   useSpanOfRange,
 } from "../stand/anchor-context"
 import { anchorAroundBox, anchorOf, anchorsInBox, isAnchored, screenRangeIn } from "../stand/anchor-find"
+import { ANCHOR_ATTR } from "../stand/anchor-table"
 import { AnchorFrame } from "../stand/anchors"
 import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
-import { onToolView, pressesControl, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
+import { TOOL_SET } from "../tool-picker"
+import { BIRD_BACK } from "../tool-switch/bird-back"
+import { onToolView, pressesControl, TOOL_VIEW, useReadTool, WhileTool } from "../tool-switch/tool-layer"
+import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf } from "../utils/iframes"
-import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
+import { BIRD_TOOL, isNewNote, NOTE_STAND, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 import { quoteOf, textInBox } from "./box-text"
 
 export function BirdToolLayer() {
   return (
-    <WhileTool tool={BIRD_TOOL.id}>
-      <Catcher />
-    </WhileTool>
+    <>
+      <TellPrepare />
+      <WhileTool tool={BIRD_TOOL.id}>
+        <Catcher />
+      </WhileTool>
+    </>
   )
+}
+
+// ビュー view の中で見えている物のうち、ほかの物を囲んでいない最初の物の id（無ければ undefined）
+function firstThingIn(view: Element): string | undefined {
+  return anchorsInBox(view, view.getBoundingClientRect()).find(id => {
+    const el = view.querySelector(`[${ANCHOR_ATTR}="${CSS.escape(id)}"]`)
+    return el !== null && anchorsInBox(view, el.getBoundingClientRect()).every(inside => inside === id)
+  })
+}
+
+// ランドマーク bird-told の準備: 鳥ツールに替えて、ビューの中の物 1 つに、AI に伝えるスタンドを開く（何も送らない）。
+// 道具とスタンドは、離れると戻す。伝言を付けられない（参加した AI がいないなど）・見えている物が無い・もうスタンドが開いているなら、何もしない
+function TellPrepare() {
+  const marker = useRef<HTMLSpanElement>(null)
+  const tell = useCommand(TELL_AI.id)
+  const toBird = useCommand(TOOL_SET.id)
+  const fromBird = useCommand(BIRD_BACK.id)
+  const back = useRef(fromBird)
+  back.current = fromBird
+  const readTool = useReadTool()
+  const readStand = useReadPluginState(kit, NOTE_STAND)
+  const resetStand = useResetPluginState(kit, NOTE_STAND)
+  const prepare = useLandmarkPrepare<HTMLElement>(
+    BIRD_TOLD_LANDMARK.id,
+    () => {
+      const view = marker.current?.closest(TOOL_VIEW)
+      if (!view || !tell.enabled || readStand() !== NO_STATE) return () => {}
+      const thing = firstThingIn(view)
+      if (thing === undefined) return () => {}
+      const wasBird = readTool() === BIRD_TOOL.id
+      if (!wasBird) toBird.run(BIRD_TOOL.id)
+      tell.run(thing)
+      return () => {
+        const stand = readStand()
+        if (stand !== NO_STATE && isNewNote(stand)) resetStand()
+        if (!wasBird && readTool() === BIRD_TOOL.id) back.current.run()
+      }
+    },
+    TELL_STAND_LANDMARK.id,
+  )
+  useEffect(() => {
+    prepare(marker.current?.closest<HTMLElement>(TOOL_VIEW) ?? null)
+    return () => prepare(null)
+  }, [prepare])
+  return <span ref={marker} hidden />
 }
 
 // 押した要素 target が、鳥ツールの受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined

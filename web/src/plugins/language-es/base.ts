@@ -1207,6 +1207,10 @@ export const ES_BASE = {
   "@matomezu/base:Page tour: add page": "Haga clic aquí para elegir un tipo y añadir una página.",
   "@matomezu/base:Page tour: undo": "Deshace y rehace sus cambios.\n\n**Ctrl+Z** también funciona (**⌘Z** en Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Con la **herramienta pájaro**, pulse algo en la página para dejar una nota a una IA.\n\nPuede usarla mientras haya una IA unida.",
+    "Cambie aquí a la **herramienta pájaro**.\n\nPuede usarla mientras haya una IA unida.",
   "@matomezu/base:Open menu": "Menú abierto",
+  "@matomezu/base:Thing picked with the bird tool": "Elemento elegido con la herramienta pájaro",
+  "@matomezu/base:Box to tell an AI": "Cuadro para avisar a una IA",
+  "@matomezu/base:Page tour: bird told":
+    "Elija una forma o una línea con la **herramienta pájaro** para dejar un mensaje a una IA señalándola.\n\nLa IA sabe sobre qué está el pájaro, así que puede seguir la conversación señalando el dibujo.",
 } as const satisfies Partial<Record<MessageKey, string>>
