@@ -116,7 +116,7 @@ export const TOUR_MESSAGES = defineMessages({
     ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
   },
   "Ticket tour": { en: "Ticket", ja: "チケット" },
-  "Ticket screen of the tour": { en: "Ticket screen of the tour", ja: "ツアーのチケットスクリーン" },
+  "Ticket screen of the tour": { en: "Ticket screen of the tour", ja: "ツアーのチケットの画面" },
   "Edit button of a ticket's name": { en: "Edit button of a ticket's name", ja: "チケットの名前を直すボタン" },
   "Assignees of a ticket": { en: "Assignees of a ticket", ja: "チケットの担当" },
   "Priority and volume of a ticket": { en: "Priority and volume of a ticket", ja: "チケットの優先度と規模" },
@@ -127,7 +127,7 @@ export const TOUR_MESSAGES = defineMessages({
   "Lock button of a ticket": { en: "Lock button of a ticket", ja: "チケットのロックのボタン" },
   "Ticket tour: whole": {
     en: "The **ticket screen**.\n\nSee and edit one ticket here.",
-    ja: "**チケットスクリーン**です。\n\nチケット 1 枚を、ここで見て直します。",
+    ja: "**チケットの画面**です。\n\nチケット 1 枚を、ここで見て直します。",
   },
   "Ticket tour: name": { en: "Edit the **name** with the pencil.", ja: "**名前**は、鉛筆で直します。" },
   "Ticket tour: assignees": {
