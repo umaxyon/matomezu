@@ -2,17 +2,19 @@
 // 練習で作った物は窓の中だけにあり、終えても途中でやめても、すべて消えて開始前の場所に戻る
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { buildCoreCatalog } from "../../../web/src/core/core-catalog"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { currentScreen } from "../../../web/src/core/window"
 import { landmarkElements } from "../../../web/src/plugins/base/landmark/landmarks"
 import { TOUR_RUN } from "../../../web/src/plugins/base/tour-run/state"
-import { USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
+import { USAGE_TOUR_CHECK, USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { TICKET as TICKET_SUBJECT } from "../../../web/src/plugins/taskboard/ticket"
 import { TICKET_ADD_LANDMARK } from "../../../web/src/plugins/taskboard/tour"
+import { TUTORIAL } from "../../../web/src/plugins/taskboard/tutorial"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
-import { worldRows } from "../../support"
+import { BUILTIN_PARTS, worldRows } from "../../support"
 
 // 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる
 const rect = HTMLElement.prototype.getBoundingClientRect
@@ -155,4 +157,39 @@ test("［代わりに進める］だけでも場面が終わり、［やめる�
   expect(runOf(store)).toBeUndefined()
   expect(store.state.getState().records).toEqual(before.records)
   expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
+})
+
+test("場面 2 は、管理者に［振ってください］と頼んでも、練習用の AI が担当になって終わる", async () => {
+  const { store } = await started()
+  await askAI()
+  await waitFor("チケットが出来ました")
+  await clickButton("次の場面へ")
+  await clickButton("やってみる")
+  await press(`${BASE}tool-switch-to-bird`, "鳥ツールを押します")
+  const ticket = rows(store, TICKET)[0]?.id as string
+  const screenId = currentScreen(store.state.getState().window).id
+  act(() => {
+    store.actions.command(screenId, `${BASE}tell-ai`, { anchors: [ticket], record: { subject: TICKET, id: ticket } })
+  })
+  await frames()
+  await press(`${BASE}note-hand-by-admin`, "どちらかを押します")
+  await waitFor("AI が作業を始めました")
+  expect((rows(store, TICKET)[0] as { assignees: string[] }).assignees).toHaveLength(1)
+})
+
+test("場面の after・ends が、無いアクション・ほかのプラグインの物を名指す、同じアクションで 2 度作るときは error", () => {
+  const data = TUTORIAL.data as unknown as { tourData: string[]; scenes: Record<string, unknown>[] }
+  const codes = (scene: object, id: string = TUTORIAL.id) => {
+    const value = { ...TUTORIAL, id, data: { ...data, scenes: [{ ...data.scenes[0], ...scene }] } }
+    const enumValues = [...BUILTIN_PARTS.enumValues.filter(v => v.id !== TUTORIAL.id), value]
+    const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, enumValues } as typeof BUILTIN_PARTS)
+    return USAGE_TOUR_CHECK(catalog).map(p => p.code)
+  }
+  expect(codes({})).toEqual([])
+  expect(codes({ after: [`${BASE}nothing`] })).toEqual(["E452"])
+  expect(codes({ ends: [`${BASE}nothing`] })).toEqual(["E452"])
+  expect(codes({ after: [`${BASE}mail-send`] })).toContain("E453")
+  expect(codes({ after: [data.tourData[0]] })).toEqual(["E458"])
+  // 追加プラグインの値は、ビルトインの物を名指せない（tourData の 2 つ・after・ends）
+  expect(codes({}, "@someone/tours:tutorial")).toEqual(["E457", "E457", "E457", "E457"])
 })
