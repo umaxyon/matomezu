@@ -367,6 +367,7 @@ test("伝言の吹き出しと、たたんだ伝言の角の絵の右クリッ�
   await expect(page.getByRole("menu")).toHaveCount(0)
   await bubble.click()
   await noteStand(page).getByRole("button", { name: "隠す" }).click()
+  await expect(noteStand(page)).toHaveCount(0)
   const folded = page.locator("button[data-note]")
   await expect(folded).toHaveCount(1)
   expect(await browserMenuStopped(folded)).toBe(true)
@@ -640,7 +641,6 @@ async function foldNote(page: Page, target: ReturnType<typeof items>, text: stri
   await writeNote(page, target, text, undefined, true)
   await page.getByRole("button", { name: "伝言を開く" }).filter({ hasText: text }).click()
   await noteStand(page).getByRole("button", { name: "隠す" }).click()
-  await page.keyboard.press("Escape")
   await expect(noteStand(page)).toHaveCount(0)
 }
 
