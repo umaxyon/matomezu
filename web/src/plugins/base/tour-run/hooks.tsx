@@ -72,7 +72,7 @@ export function useStartUsageTour(): (
   )
 }
 
-// 場面の並びを見せるツアーを始める関数: ツアー用データを作るアクション actions を行い、最初の場面の説明から見せる。断られたら始めない
+// ツアーの場面の並びを見せるツアーを始める関数: ツアー用データを作るアクション actions を行い、最初のツアーの場面の説明から見せる。断られたら始めない
 export function useStartSceneTour(): (
   show: Pick<SceneRun, "key" | "tour" | "title" | "scenes" | "ending">,
   actions: readonly string[],
@@ -142,7 +142,7 @@ function usePrepareTour(): (tour: string, actions: readonly string[]) => TourMad
 }
 
 // 見せているツアー run を終える関数: back なら始める前の場所に戻り、そうでなければここに留まる。終わり方 outcome を知らせるアクションは、
-// ツアー用データを捨てたあとに、本物として行う。場面のツアーは、利用者が押して変わった窓の物も戻す
+// ツアー用データを捨てたあとに、本物として行う。ツアーの場面を持つツアーは、利用者が押して変わった窓の物も戻す
 export function useEndTour(): (run: TourRun, back: boolean, outcome: TourOutcome) => void {
   const reset = useResetPluginState(kit, TOUR_RUN)
   const leave = useLeaveTourScreen()
@@ -180,7 +180,7 @@ function useDropTourData(): (run: TourRun) => void {
 // ツアー用データを作っていないこと（useTourMade が返す）
 export const NO_TOUR_DATA: unique symbol = Symbol("no tour data")
 
-// 見せているツアーが始めるとき（場面のツアーなら、場面のあとにも）に行った、ツアー用データを作るアクション action が返した物（作っていなければ NO_TOUR_DATA）。
+// 見せているツアーが始めるとき（ツアーの場面を持つツアーなら、ツアーの場面のあとにも）に行った、ツアー用データを作るアクション action が返した物（作っていなければ NO_TOUR_DATA）。
 // ランドマークの準備が、ツアー用に作った物（チケットなど）を選んで見せるときに使う
 export function useTourMade(action: string): unknown {
   const made = usePluginState(kit, TOUR_RUN)?.made

@@ -6,7 +6,7 @@ import { isSceneRun, NO_TOUR, steppedBy, TOUR_RUN } from "./state"
 export const TOUR_SCOPE = kit.name("tour")
 export const TOUR_KEY_SCOPE = kit.defineKeyScope({ id: "tour", title: "Tour", commandsFrom: "screen" })
 
-// 見せているスポットを、前か次のスポットにする（最初より前・最後より後へは動かない。終えるのは吹き出しの［終わる］。場面のツアーは、押して進めるので移らない）
+// 見せているスポットを、前か次のスポットにする（最初より前・最後より後へは動かない。終えるのは吹き出しの［終わる］。ツアーの場面を持つツアーは、押して進めるので移らない）
 export const TOUR_MOVE = kit.defineScreenCommand({
   id: "tour-move",
   title: "Move through the tour",

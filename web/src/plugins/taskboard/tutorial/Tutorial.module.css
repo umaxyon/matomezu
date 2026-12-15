@@ -1,4 +1,4 @@
-/* チュートリアルの場面の絵: 画面をまねた小さな枠の並び */
+/* チュートリアルのツアーの場面の絵: 画面をまねた小さな枠の並び */
 .flow {
   display: grid;
   grid-template-columns: 1fr auto 1fr auto 1fr;

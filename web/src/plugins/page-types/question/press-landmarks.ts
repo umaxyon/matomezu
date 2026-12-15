@@ -1,4 +1,4 @@
-// 場面のツアーが利用者に押させる、アンサーシートの物のランドマーク。描くビューが、押してよい間だけ付ける（付くときは aiDescription）
+// ツアーの場面を持つツアーが利用者に押させる、アンサーシートの物のランドマーク。描くビューが、押してよい間だけ付ける（付くときは aiDescription）
 import { kit } from "./kit"
 
 const LANDMARK = "@matomezu/base:landmark"
