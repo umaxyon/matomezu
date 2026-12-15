@@ -3,7 +3,7 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { treeAiBrokenWords, treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
@@ -114,7 +114,6 @@ export const TREE = kit.definePageType({
     kit.name("node-size"),
     kit.name("node-shape"),
     kit.name("line-shape"),
-    BACKGROUND_PRINT.id,
   ],
   typeSettingLines: [
     {

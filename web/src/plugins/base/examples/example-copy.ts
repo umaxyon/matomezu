@@ -22,6 +22,13 @@ import { renewedIds } from "../utils/ids"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { type Example, examplePage, examplesOf, examplesWith, renamedRefs } from "./examples"
 
+// 作例 example を言語 lang で組み、中の id を newId で振り直したページの中身（ページの id は持たない。ツアー用のブックのページも、これで作る）
+export function renewedExample(catalog: CoreCatalog, example: Example, lang: Lang, newId: () => string) {
+  const page = examplePage(catalog, example, lang)
+  const { id: _id, ...content } = page
+  return renewedIds(catalog, page, content, newId)
+}
+
 const ARGS = z.strictObject({ example: z.string().min(1) })
 
 export const EXAMPLE_COPY = kit.defineAction({
@@ -43,9 +50,8 @@ export const EXAMPLE_COPY = kit.defineAction({
     // 写す作例ごとに、中身と、ページ・バインダ・置くフォルダの id（振る順は、作例ごとにページ・バインダ・フォルダ）。
     // 中の id を振り直すのは名指した作例だけ。描くのに使う作例は中の id をそのまま写す（グラフの列のように、形が指す先の中の id を素の文字で持つことがある）
     const copies = examplesWith(ctx.catalog, example).map(e => {
-      const page = examplePage(ctx.catalog, e, ctx.lang)
-      const { id: _id, ...content } = page
-      const renewed = e === example ? renewedIds(ctx.catalog, page, content, ctx.newId) : content
+      const { id: _id, ...content } = examplePage(ctx.catalog, e, ctx.lang)
+      const renewed = e === example ? renewedExample(ctx.catalog, e, ctx.lang, ctx.newId) : content
       const id = ctx.newId()
       const binder = ctx.catalog.pageTypes.get(e.type)?.grouping === "binder" ? ctx.newId() : undefined
       return { example: e, renewed, id, binder, folder: ctx.newId() }

@@ -14,7 +14,7 @@ import { PRINT_CHECK_PANEL_ID, PRINT_PREVIEW_PANEL_ID } from "./panel-id"
 import { SheetContent } from "./SheetLayers"
 import { ShownSetting } from "./ShownSetting"
 import {
-  BACKGROUND_PRINT,
+  PRINT_PREVIEW_BACKGROUND,
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FLOW,
   PRINT_PREVIEW_ORDER,
@@ -24,12 +24,12 @@ import {
 import { SHEET_LAYERS } from "./slots"
 
 export const PRINT_PREVIEW_SETTING_VIEWS = {
-  [BACKGROUND_PRINT.id]: { control: BackgroundPrintSetting },
   [PRINT_PREVIEW_FLOW.id]: { control: FlowSetting },
   [PRINT_PREVIEW_ORDER.id]: { control: OrderSetting },
   [PRINT_PREVIEW_SHEET_NUMBERS.id]: { control: ShownSetting },
   [PRINT_PREVIEW_BOOK_NAME.id]: { control: ShownSetting },
   [PRINT_PREVIEW_PAGE_NAME.id]: { control: ShownSetting },
+  [PRINT_PREVIEW_BACKGROUND.id]: { control: BackgroundPrintSetting },
 }
 
 export const PRINT_PREVIEW_BUTTON = defineWidget({

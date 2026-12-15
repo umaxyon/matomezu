@@ -52,8 +52,10 @@ export interface ViewRestore {
 
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
 // 終わりを知らせるアクション report（無ければ知らせない）、「ツアーを終えますか？」と聞いている最中か asking、
-// ブックの中の場所を見せる一時スクリーン tourScreen（最初にブックの中の場所を見せるときに開く。それまでは NO_TOUR_SCREEN）、
-// スポットが画面を出すために値を入れた宣言の前の値 restores（無ければ入れていない）
+// ブックの中の場所か、ツアー用データを見せるスクリーンを見せる一時スクリーン tourScreen（最初にそれを見せるときに開く。それまでは NO_TOUR_SCREEN）、
+// スポットが画面を出すために値を入れた宣言の前の値 restores（無ければ入れていない）、
+// ツアー用データを作ったアクションの id → そのアクションが返した物 made（ツアー用データを作ったツアーだけが持つ。窓の中だけの書き込みで作り、終えると捨てる。
+// 持つツアーは、ここに留まって終えられない）
 export interface TourRun {
   key: string
   spots: readonly ShownSpot[]
@@ -64,6 +66,7 @@ export interface TourRun {
   asking: boolean
   tourScreen: string
   restores?: readonly ViewRestore[]
+  made?: Readonly<Record<string, unknown>>
 }
 
 export const NO_TOUR = null

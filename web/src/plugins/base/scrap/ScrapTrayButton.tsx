@@ -6,7 +6,7 @@ import { useInstance } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { LIBRARY_SYSTEM_FOLDER_OPEN } from "../library/screen"
 import { placesHere } from "../toolbox/toolbox"
-import footer from "../utils/FooterMenuButtons.module.css"
+import { FooterMenuButton } from "../utils/FooterMenuButton"
 import { useScrapFrame } from "./frame"
 import { SCRAP_TRAY } from "./scrap"
 
@@ -17,11 +17,8 @@ export function ScrapTrayButton() {
   const open = useCommand(LIBRARY_SYSTEM_FOLDER_OPEN.id, { systemFolder: SCRAP_TRAY.id })
   if (!placeable) return null
   return (
-    <button
-      type="button"
-      className={footer.item}
-      aria-label={t("Open the scrap tray")}
-      title={t("Open the scrap tray")}
+    <FooterMenuButton
+      label={t("Open the scrap tray")}
       data-scrap-tray-opener
       disabled={!open.enabled}
       onClick={() => open.run({ systemFolder: SCRAP_TRAY.id })}
@@ -39,6 +36,6 @@ export function ScrapTrayButton() {
           strokeDasharray="2.5 1.5"
         />
       </svg>
-    </button>
+    </FooterMenuButton>
   )
 }

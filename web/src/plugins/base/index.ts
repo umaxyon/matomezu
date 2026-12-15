@@ -22,6 +22,8 @@ import {
   RECEIPT_DIALOG,
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
+  TOUR_ANSWER_SHEET_OPEN,
+  TOUR_ANSWER_SHEET_SUBMIT,
 } from "./answer-sheet"
 import {
   BIRD_KIND,
@@ -41,6 +43,7 @@ import {
   CLOSE_REQUEST_WITHDRAW,
   CLOSE_WORK_CHECK,
   FOLLOW_CLOSE_REQUEST_SETTLED,
+  TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
@@ -50,7 +53,7 @@ import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
-import { LANDMARK, LEFT_SIDE_PANEL_LANDMARK, MAILBOX_LANDMARK } from "./landmark"
+import { LANDMARK, LEFT_SIDE_PANEL_LANDMARK } from "./landmark"
 import {
   LEFT_SIDE_PANEL_CLOSE,
   LEFT_SIDE_PANEL_KEY_SCOPE,
@@ -225,13 +228,40 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
-import { TOUR_PICTURE, USAGE_TOUR, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
+import type {
+  ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
+  BIRD_TOOL_LANDMARK,
+  BOOK_NAME_LANDMARK,
+  FOOTER_ROW_LANDMARK,
+  LIBRARY_NEW_LANDMARK,
+  OPENED_MENU_LANDMARK,
+  PAGE_TABS_LANDMARK,
+  STAGE_PAGE_LANDMARK,
+  TELL_STAND_LANDMARK,
+  TOOL_SWITCH_LANDMARK,
+  TOOLBOX_LANDMARK,
+  UNDO_REDO_LANDMARK,
+} from "./usage-tour"
+import {
+  PAGE_TOUR,
+  PAGE_TOUR_BOOK_MAKE,
+  PAGE_TOUR_LANDMARKS,
+  TOUR_BOOK,
+  TOUR_EXAMPLES_CHECK,
+  TOUR_PICTURE,
+  USAGE_TOUR,
+  USAGE_TOUR_CHECK,
+  USAGE_TOURS_DIALOG,
+  USAGE_TOURS_OPEN,
+} from "./usage-tour"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
+import { DRAWS_CONNECTOR_CHECK, LAST_CONNECTOR } from "./connect"
 import {
   AI_DRAWN_CHECK,
   AI_FIELDS_OUTLINE_CHECK,
@@ -303,6 +333,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  TOUR_AI_MAKE,
   WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
@@ -314,13 +345,16 @@ import {
   WORKROOM_UPDATE,
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+
+export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+
 import {
-  BACKGROUND_PRINT,
   DRAWN_CHECK,
   MEASURES_STATES,
   PRINT,
   PRINT_KEYS,
   type PRINT_MEASURES,
+  PRINT_PREVIEW_BACKGROUND,
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
@@ -396,7 +430,6 @@ import {
   BACKGROUND_EDIT,
   BACKGROUND_END,
   BACKGROUND_HIDE_CONTENT,
-  BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
   BINDER_BACKGROUND_LAID,
   BINDER_BACKGROUND_LAY_SET,
@@ -690,6 +723,7 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  TourAISchema,
   WORKER_BOOK_OWNER,
   WORKROOM,
   type WorkerBookEdit,
@@ -828,7 +862,6 @@ export {
 } from "./place"
 export type { PrintSheets, SheetPurpose } from "./print-preview"
 export {
-  BACKGROUND_PRINT,
   breakShift,
   printSheetsOf,
   sheetShapes,
@@ -956,6 +989,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
+export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
@@ -1001,6 +1035,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_REMOVE,
       PAGE_CREATE,
       EXAMPLE_COPY,
+      PAGE_TOUR_BOOK_MAKE,
       PAGE_CREATE_OVER,
       ENTRY_TRASH,
       ENTRY_RESTORE,
@@ -1029,12 +1064,15 @@ export const BASE = defineBuiltin(
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_SUBMIT,
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
       ANSWER_SHEET_CONSULT_ANSWER,
       ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
+      TOUR_CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
       WAIT_NUDGE,
@@ -1045,6 +1083,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_UPDATE,
       PARTICIPANT_REQUEST,
       PARTICIPANT_REJOIN,
+      TOUR_AI_MAKE,
       PARTICIPANT_ACCEPT,
       PARTICIPANT_DECLINE,
       PARTICIPANT_CANCEL,
@@ -1063,7 +1102,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_SHEET_NUMBERS,
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
-      BACKGROUND_PRINT,
+      PRINT_PREVIEW_BACKGROUND,
       BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
@@ -1099,11 +1138,12 @@ export const BASE = defineBuiltin(
       INBOX_QUESTION,
       INBOX_AI,
       INBOX_USER,
-      MAILBOX_LANDMARK,
       LEFT_SIDE_PANEL_LANDMARK,
       SAMPLE_LOOK_LANDMARK,
       ...MAIL_LANDMARKS,
       MAIL_TOUR,
+      ...PAGE_TOUR_LANDMARKS,
+      PAGE_TOUR,
     ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
@@ -1128,7 +1168,7 @@ export const BASE = defineBuiltin(
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
-    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK, TOUR_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
       FOLLOW_ADMIN_BOOK,
@@ -1159,6 +1199,7 @@ export const BASE = defineBuiltin(
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
       CHOOSES_PAGE_CHECK,
+      DRAWS_CONNECTOR_CHECK,
       PROP_NAMES_CHECK,
       SCRAP_FRAME_CHECK,
       FAMILY_TITLE_CHECK,
@@ -1179,6 +1220,8 @@ export const BASE = defineBuiltin(
       SHOWN_ROWS_CHECK,
       SHOWN_ROWS_COMMANDS_CHECK,
       EXAMPLES_CHECK,
+      USAGE_TOUR_CHECK,
+      TOUR_EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
@@ -1205,7 +1248,6 @@ export const BASE = defineBuiltin(
       BACKGROUND_EDIT,
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
-      BACKGROUND_PRINT_SET,
       BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
@@ -1326,6 +1368,7 @@ export const BASE = defineBuiltin(
       TOOL_BEFORE_BIRD,
       SUBMITTED_SHOWN,
       ...SEARCH_STATES,
+      LAST_CONNECTOR,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
@@ -1402,12 +1445,12 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-theme": typeof PAGE_THEME
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
-    "@matomezu/base:background-print": typeof BACKGROUND_PRINT
     "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME
     "@matomezu/base:print-preview-page-name": typeof PRINT_PREVIEW_PAGE_NAME
+    "@matomezu/base:print-preview-background": typeof PRINT_PREVIEW_BACKGROUND
   }
   interface UserSettingTable {
     "@matomezu/base:lang": typeof LANG
@@ -1443,7 +1486,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
-    "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
     "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
     "@matomezu/base:mailbox-whole": typeof MAILBOX_WHOLE_LANDMARK
@@ -1453,6 +1495,20 @@ declare module "../../core/catalog" {
     "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
     "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
     "@matomezu/base:mail-tour": typeof MAIL_TOUR
+    "@matomezu/base:page-tour": typeof PAGE_TOUR
+    "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
+    "@matomezu/base:stage-page": typeof STAGE_PAGE_LANDMARK
+    "@matomezu/base:tool-switch": typeof TOOL_SWITCH_LANDMARK
+    "@matomezu/base:book-name": typeof BOOK_NAME_LANDMARK
+    "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
+    "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
+    "@matomezu/base:bird-tool": typeof BIRD_TOOL_LANDMARK
+    "@matomezu/base:bird-told": typeof BIRD_TOLD_LANDMARK
+    "@matomezu/base:tell-stand": typeof TELL_STAND_LANDMARK
+    "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
+    "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
+    "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
+    "@matomezu/base:opened-menu": typeof OPENED_MENU_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1491,6 +1547,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-remove": typeof LIBRARY_REFERENCE_REMOVE
     "@matomezu/base:page-create": typeof PAGE_CREATE
     "@matomezu/base:example-copy": typeof EXAMPLE_COPY
+    "@matomezu/base:page-tour-book-make": typeof PAGE_TOUR_BOOK_MAKE
     "@matomezu/base:page-create-over": typeof PAGE_CREATE_OVER
     "@matomezu/base:entry-trash": typeof ENTRY_TRASH
     "@matomezu/base:entry-restore": typeof ENTRY_RESTORE
@@ -1519,12 +1576,15 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-submit": typeof TOUR_ANSWER_SHEET_SUBMIT
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
     "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
     "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
+    "@matomezu/base:tour-close-request-open": typeof TOUR_CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
@@ -1535,6 +1595,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-preview-update": typeof PRINT_PREVIEW_UPDATE
     "@matomezu/base:participant-request": typeof PARTICIPANT_REQUEST
     "@matomezu/base:participant-rejoin": typeof PARTICIPANT_REJOIN
+    "@matomezu/base:tour-ai-make": typeof TOUR_AI_MAKE
     "@matomezu/base:participant-accept": typeof PARTICIPANT_ACCEPT
     "@matomezu/base:participant-decline": typeof PARTICIPANT_DECLINE
     "@matomezu/base:participant-cancel": typeof PARTICIPANT_CANCEL
@@ -1580,6 +1641,7 @@ declare module "../../core/catalog" {
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
     "@matomezu/base:admin-book": typeof ADMIN_BOOK
+    "@matomezu/base:tour-book": typeof TOUR_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF
@@ -1698,7 +1760,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-edit": typeof BACKGROUND_EDIT
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
-    "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
     "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
@@ -1757,6 +1818,7 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
+    "@matomezu/base:last-connector": typeof LAST_CONNECTOR
     "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
     "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE

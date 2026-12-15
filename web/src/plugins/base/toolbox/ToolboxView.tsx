@@ -3,10 +3,11 @@
 // シェイプパネルに並べるアイテムがあれば、最後に「形」のボタンを 1 つ出す。押すと、その上に形のアイコンの格子（パネル）を開き、
 // パネルが切られて見えなくなる所（窓の端など）にはみ出すなら、はみ出す分だけ左右にずらして開く。
 // 形を押すとその形を置こうとして、パネルを閉じる（フッタメニューの中ならフッタメニューも下げる）。パネルの外を押すか Escape でも閉じる。
-// シェイプパネルのどれかを置こうとしている間は、「形」のボタンを押されている見た目にする。
+// 置いた所が狭くて入り切らなければ、入るだけを並べ、残りのツールとシェイプパネルの物を「その他のツール」の 1 つのパネルにまとめる。
+// シェイプパネルのどれかを置こうとしている間は、「形」（まとめたときは「その他のツール」）のボタンを押されている見た目にする。
 // 置くコマンドを認可ステップが止める間（ロック中など）は、ボタンを押せなくする（置こうとしているボタンは、取り消せるように押せるまま。「形」のボタンも同じ）
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { ItemId } from "../../../core/core-catalog"
 import { NO_PAGE_TYPE, NO_PLACING, NO_STAGE, NOTHING_OPENED, shownType } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -15,9 +16,12 @@ import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { seenBoxIn } from "../stand/seen-box"
+import { TOOLBOX_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { fitInside } from "../utils/fit"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
+import { Tip } from "../utils/Tip"
 import styles from "./ToolboxView.module.css"
 import { panelOf, placesHere, toolboxOf } from "./toolbox"
 import { useCanPlace } from "./use-can-place"
@@ -28,16 +32,35 @@ export function ToolboxView() {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const canPlace = useCanPlace()
+  const landmark = useLandmarkRef<HTMLDivElement>(TOOLBOX_LANDMARK.id)
   const stage = useStage()
   const shows = placesHere(useInstance())
   const edits = stage === NO_STAGE ? "items" : stage.edits
   const type = shownType(stage === NO_STAGE ? NOTHING_OPENED : stage.opened) // 開いているページのタイプ（ページを開いていなければ、何も出さない）
   const tools = type !== NO_PAGE_TYPE ? toolboxOf(catalog, type, edits) : []
   const panel = type !== NO_PAGE_TYPE ? panelOf(catalog, type, edits) : []
+  const box = useRef<HTMLDivElement>(null)
+  const room = useToolRoom(box, shows && tools.length + panel.length > 0)
   if (!shows || (tools.length === 0 && panel.length === 0)) return null
+  const full = tools.length + (panel.length > 0 ? 1 : 0)
+  const folds = room < full
+  // 畳むときは、最後の 1 つを畳んだ物のボタンに使う
+  const shown = folds ? tools.slice(0, Math.max(0, room - 1)) : tools
+  const pick = (id: ItemId) => {
+    if (placing !== id) togglePlacing(id)
+  }
   return (
-    <div className={styles.toolbox} role="toolbar" aria-label={t("Tools")}>
-      {tools.map(id => (
+    <div
+      ref={el => {
+        box.current = el
+        landmark(el)
+      }}
+      className={styles.toolbox}
+      style={{ width: full * TOOL_STEP - TOOL_GAP }}
+      role="toolbar"
+      aria-label={t("Tools")}
+    >
+      {shown.map(id => (
         <ToolButton
           key={id}
           id={id}
@@ -47,18 +70,52 @@ export function ToolboxView() {
           onClick={() => togglePlacing(id)}
         />
       ))}
-      {panel.length > 0 && (
-        <ShapePanel
-          items={panel}
+      {folds ? (
+        <ToolPanel
+          label={t("More tools")}
+          icon={<MoreIcon />}
+          items={[...tools.slice(shown.length), ...panel]}
           placing={placing}
           canPlace={canPlace}
-          onPick={id => {
-            if (placing !== id) togglePlacing(id)
-          }}
+          onPick={pick}
         />
+      ) : (
+        panel.length > 0 && (
+          <ToolPanel
+            label={t("Shapes")}
+            icon={<ShapesIcon />}
+            items={panel}
+            placing={placing}
+            canPlace={canPlace}
+            onPick={pick}
+          />
+        )
       )}
     </div>
   )
+}
+
+// ボタン 1 つの幅と、ボタンの間（ToolboxView.module.css の .tool と .toolbox に合わせる）
+const TOOL_GAP = 2
+const TOOL_STEP = 32 + TOOL_GAP
+
+// ツールボックス box に、ボタンをいくつ並べられるか。box は全部を並べる幅を望み、置いた所が狭ければ縮むので、縮んだ幅から数える
+// （測れない所では、いくつでも並べられるとする）。shown は、ツールボックスを描いているか
+function useToolRoom(box: RefObject<HTMLDivElement | null>, shown: boolean): number {
+  const [room, setRoom] = useState(Number.POSITIVE_INFINITY)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!shown || !el || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      const width = el.clientWidth
+      if (width > 0) setRoom(Math.max(1, Math.floor((width + TOOL_GAP) / TOOL_STEP)))
+    }
+    measure()
+    const seen = new ResizeObserver(measure)
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [box, shown])
+  return room
 }
 
 // アイテム 1 つのボタン（アイコンと、名前の読み上げと吹き出し）
@@ -80,33 +137,37 @@ function ToolButton({
   const icon = useUiCatalog().items.get(id)?.icon
   const title = def ? t(def.title) : id
   return (
-    <button
-      type="button"
-      className={className}
-      aria-label={title}
-      title={title}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {icon}
-    </button>
+    <Tip text={title} side="above" align="start" whole>
+      <button
+        type="button"
+        className={className}
+        aria-label={title}
+        aria-pressed={pressed}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {icon}
+      </button>
+    </Tip>
   )
 }
 
-// 「形」のボタンと、その上に開くパネル
-function ShapePanel({
+// 押すと、その上にアイテム items のアイコンの格子を開くボタン（「形」と、入り切らない物をまとめた「その他のツール」）
+function ToolPanel({
+  label,
+  icon,
   items,
   placing,
   canPlace,
   onPick,
 }: {
+  label: string
+  icon: ReactNode
   items: readonly ItemId[]
   placing: string | null
   canPlace: boolean
   onPick: (id: ItemId) => void
 }) {
-  const t = useMessages(kit)
   const close = useCloseFooterMenu()
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useOpenUntilPressOutside(ref)
@@ -130,21 +191,22 @@ function ShapePanel({
   const placingHere = placing !== null && items.includes(placing as ItemId)
   return (
     <div ref={ref} className={styles.panelHost}>
-      <button
-        type="button"
-        className={styles.tool}
-        aria-label={t("Shapes")}
-        title={t("Shapes")}
-        aria-haspopup="true"
-        aria-expanded={open}
-        aria-pressed={placingHere}
-        disabled={!canPlace && !placingHere}
-        onClick={() => setOpen(o => !o)}
-      >
-        <ShapesIcon />
-      </button>
+      <Tip text={label} side="above" align="start" whole off={open}>
+        <button
+          type="button"
+          className={styles.tool}
+          aria-label={label}
+          aria-haspopup="true"
+          aria-expanded={open}
+          aria-pressed={placingHere}
+          disabled={!canPlace && !placingHere}
+          onClick={() => setOpen(o => !o)}
+        >
+          {icon}
+        </button>
+      </Tip>
       {open && (
-        <fieldset ref={panel} className={styles.panel} style={{ left: shift }} aria-label={t("Shapes")}>
+        <fieldset ref={panel} className={styles.panel} style={{ left: shift }} aria-label={label}>
           {items.map(id => (
             <ToolButton
               key={id}
@@ -175,6 +237,15 @@ function shiftInto(el: HTMLElement | null): number {
   if (!seen) return 0
   const at = fitInside({ x: r.left - seen.left, y: 0 }, { w: r.width, h: 0 }, { w: seen.right - seen.left, h: 0 })
   return at.x + seen.left - r.left
+}
+
+// 「その他のツール」のアイコン: 上向きの山
+function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 15l6-6 6 6" />
+    </svg>
+  )
 }
 
 // 「形」のアイコン: 四角と円を重ねた印

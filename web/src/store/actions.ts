@@ -9,6 +9,7 @@ import type { Point, Size } from "../core/geom"
 import type { ArgsOf, ResultOf, TargetOf } from "../core/perform"
 import type { Refused } from "../core/perform-refusals"
 import type { ItemPage } from "../core/placed"
+import type { RecordOn } from "../core/record-annotation"
 import type { ShownDraft } from "../core/shown-draft"
 import type { Editing, NO_EDITING_DRAFT } from "../core/stage"
 import type { CommandArgs, CommandId } from "./commands"
@@ -81,7 +82,11 @@ export interface WindowActions {
   performById(id: string, args: unknown, on?: ActionOn): Performed<ActionId>
   // perform と同じく行い、ホストが確かめた答えを待って返す（ホストが断ったら、その reason。ホストが無ければ行った結果をそのまま返す。
   // 先に行わずに送ったアクションなら、常駐が行った結果）。ほかの窓だけが知る事（ほかの窓の編集ロックなど）で断られたことを、利用者に知らせたいときに使う
-  performConfirmed<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Promise<Finished<Id> | HostRefused>
+  // レコードのアノテーションも常駐の答えを待てる
+  performConfirmed<Id extends ActionId>(
+    id: Id,
+    ...args: TargetOf<Id> extends "annotations" ? [args: ArgsOf<Id>, on: { page: string } | RecordOn] : PerformArgs<Id>
+  ): Promise<Finished<Id> | HostRefused>
   // アクションの並び steps を 1 つのアクションバルクとして行う: 前のアクションの結果を fill で、あとのアクションの引数か宛先に入れ（core/bulk.ts の BulkFill）、
   // 全部通るか全部断られる（画面で 1 つでも断られれば、どれも行わず送らない。常駐が断れば、perform と同じに知らせる）。通れば、アクションごとの結果
   runBulk(steps: readonly BulkStep[]): RanBulk
@@ -142,6 +147,8 @@ export type OpenTo =
 interface FrameActions {
   // スクリーンを 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。ほかは openScreen と同じ
   openScreenId(def: string, props: unknown): string
+  // スクリーンを一時スクリーンとして 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。枚数と閉じ方は openTransientStage と同じ
+  openTransientScreen(def: string, props: unknown): string
   // 一時スクリーンのブックスクリーン（何も開いていないステージ 1 つ）を 1 枚開いてカレントにし、そのステージの id を返す（開けなければ NO_STAGE）。
   // 開いたままにする枚数を超えても、ほかのスクリーンを閉じない。閉じるのは closeTransientScreen、ふつうのスクリーンにするのは keepTransientScreen
   openTransientStage(): string

@@ -4,7 +4,8 @@
 // ブックの外のバインダはロックを持たないので、鍵を出さない（ロックしたページは、ページ一覧に鍵を出す）。
 // 乗せるか押すと、下の行の真上に、行の幅いっぱいのフッタメニューが下から上がり、離れると下がる。下の行に置かれていれば、下の行のどこに乗せても出し、
 // 下の行から離れると下がる（フッタメニューは下の行の中に描くので、フッタメニューに乗っている間も下の行に乗っている）。
-// フッタメニューには、左から地図・履歴・基本・ブックの道具の 4 つのスロット（footer-menu.ts の FOOTER_MENU_SLOTS）を、仕切りの線で分けて並べる（何も描かれないスロットは詰める）。
+// フッタメニューには、左に地図・分割・履歴・基本のスロットを仕切りの線で分けて並べ、残りの幅の真ん中にブックの道具のスロットを色の付いた台に載せて置き、
+// 右端に footer-menu-end のスロットを置く（footer-menu.ts。何も描かないスロットは出さない。道具が無ければ真ん中は空ける）。
 // 中のウィジェットは、項目を選んだらフッタメニューを下げられる（footer-menu-context.tsx）。
 // ツアーが中のランドマークを指す間は、開いたままにする
 
@@ -18,12 +19,14 @@ import { useStageHere } from "../../../ui/scope"
 import { NO_SCREEN } from "../../../ui/screen-context"
 import { useScreenHere } from "../../../ui/screen-hooks"
 import { useBook, useOutsideBinder, usePage } from "../../../ui/view-hooks"
-import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
+import { FOOTER_MENU_BOOK_TOOLS, FOOTER_MENU_END, FOOTER_MENU_LEFT_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { LockIcon } from "../lock/LockIcon"
 import { useRevealable } from "../stand/revealable"
 import { OneLineText } from "../text/OneLineText"
+import { BOOK_NAME_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
 import { BOOK_NAME_HEAD, BOOK_NAME_TAIL } from "./head"
@@ -32,6 +35,7 @@ import { BOOK_NAME_HEAD, BOOK_NAME_TAIL } from "./head"
 const LEAVE_MS = 250
 
 export function BookName() {
+  const landmark = useLandmarkRef<HTMLButtonElement>(BOOK_NAME_LANDMARK.id)
   const shownBook = useBook()
   const book = shownBook === NO_BOOK ? undefined : shownBook
   const shownBinder = useOutsideBinder()
@@ -96,6 +100,7 @@ export function BookName() {
         )}
         <Slot name={BOOK_NAME_HEAD} props={{}} />
         <button
+          ref={landmark}
           type="button"
           className={styles.trigger}
           aria-label={title || t("Book menu")}
@@ -146,11 +151,19 @@ function FooterMenu({
     <div ref={revealable} className={styles.footerMenu} data-open={open} aria-hidden={!open} inert={!open} {...own}>
       <FooterMenuContext.Provider value={onPick}>
         <div className={styles.row}>
-          {FOOTER_MENU_SLOTS.map(name => (
+          {FOOTER_MENU_LEFT_SLOTS.map(name => (
             <div key={name} className={styles.part}>
               <Slot name={name} props={{}} />
             </div>
           ))}
+          <div className={styles.middle}>
+            <div className={styles.tray} data-footer-tools>
+              <Slot name={FOOTER_MENU_BOOK_TOOLS} props={{}} />
+            </div>
+          </div>
+          <div className={`${styles.part} ${styles.end}`}>
+            <Slot name={FOOTER_MENU_END} props={{}} />
+          </div>
         </div>
       </FooterMenuContext.Provider>
     </div>

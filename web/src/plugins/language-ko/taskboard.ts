@@ -357,13 +357,101 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Projects screen": "프로젝트 화면",
   "@matomezu/taskboard:Board switch": "보드 전환",
   "@matomezu/taskboard:Task board": "작업 보드",
+  "@matomezu/taskboard:Show a project": "프로젝트 표시",
+  "@matomezu/taskboard:Project grip": "프로젝트 손잡이",
+  "@matomezu/taskboard:Make a project button": "프로젝트 만들기 버튼",
+  "@matomezu/taskboard:Import a project button": "프로젝트 가져오기 버튼",
+  "@matomezu/taskboard:Project settings button": "프로젝트 설정 버튼",
+  "@matomezu/taskboard:Add ticket button": "티켓 추가 버튼",
+  "@matomezu/taskboard:Lane title": "레인 제목",
+  "@matomezu/taskboard:Sort button of a lane": "레인 정렬 버튼",
+  "@matomezu/taskboard:Maximize button of a lane": "레인 최대화 버튼",
+  "@matomezu/taskboard:Ticket card": "티켓 카드",
+  "@matomezu/taskboard:Make the project of the task board tours": "작업 보드 투어의 프로젝트 만들기",
+  "@matomezu/taskboard:Tour project": "투어 프로젝트",
+  "@matomezu/taskboard:Tour story: login": "로그인 화면 만들기",
+  "@matomezu/taskboard:Tour story: settings": "설정 화면 만들기",
+  "@matomezu/taskboard:Tour ticket: screen": "화면 그리기",
+  "@matomezu/taskboard:Tour ticket: fields": "입력란 배치하기",
+  "@matomezu/taskboard:Tour ticket: errors": "오류 문구 정하기",
+  "@matomezu/taskboard:Tour ticket: settings": "설정 항목 배치하기",
+  "@matomezu/taskboard:Tour ticket: save": "저장 버튼 놓기",
+  "@matomezu/taskboard:Tour ticket body": "AI에게 부탁할 일을 여기에 씁니다.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "AI에게 맡기는 작업은 티켓으로 만들어, 프로젝트별로 여기에 늘어놓습니다.",
-  "@matomezu/taskboard:Taskboard tour: list":
-    "여기에 보일 프로젝트를 고릅니다. 프로젝트를 만들거나 가져오는 것도 여기서 합니다.",
-  "@matomezu/taskboard:Taskboard tour: switch": "스토리 맵과 프로젝트 보드를 전환합니다.",
-  "@matomezu/taskboard:Taskboard tour: lanes":
-    "작업의 단계마다 있는 열입니다. 티켓 카드가 늘어서고, 누르면 티켓이 열립니다.",
-  "@matomezu/taskboard:Taskboard tour: story map": "티켓의 묶음(스토리)을 지도 위에 늘어놓습니다.",
-  "@matomezu/taskboard:Taskboard tour: assignee": "티켓의 담당자로 AI의 작업실을 고르면, 그 AI가 맡습니다.",
+    "AI에게 부탁하는 작업은 **티켓**으로 만들어 **프로젝트**별로 늘어놓습니다.\n\n이것은 투어를 위해 만든 프로젝트입니다.",
+  "@matomezu/taskboard:Taskboard tour: list": "**프로젝트 목록**입니다.\n\n제목을 누르면 열리고 닫힙니다.",
+  "@matomezu/taskboard:Taskboard tour: check":
+    "체크하면 그 프로젝트의 작업 보드가 오른쪽에 나옵니다.\n\n여러 개를 함께 표시할 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: grip": "손잡이를 드래그하면 프로젝트의 순서를 바꿀 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "새 **프로젝트**는 여기에서 추가합니다.\n\nAI에게 “프로젝트 만들어 줘”라고 말해도 만들어 줍니다.",
+  "@matomezu/taskboard:Taskboard tour: import": "내보낸 프로젝트 파일을 여기에서 가져올 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: settings":
+    "**프로젝트 설정**입니다.\n\n다음을 바꿀 수 있습니다.\n\n- 레인\n- 태그\n- 카드의 모양",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**일반**입니다.\n\n프로젝트 이름이나 티켓 번호의 접두사 등 프로젝트 안의 티켓 설정을 바꿀 수 있습니다.\n\n프로젝트 단위로 내보낼 수도 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**프로젝트 용어집**입니다.\n\n티켓 작업을 하면서 프로젝트 안에서 뜻을 통일하는 편이 좋은 용어의 정의를 AI가 우편으로 제안합니다.\n\n용어집 화면에서 확인할 수 있습니다.\n\n(제안의 빈도와 정확도는 모델의 성능에 따라 다릅니다)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**티켓 태그**입니다.\n\n티켓 분류에 쓰는 태그를 정의할 수 있습니다.\n\n**태그 프롬프트**에 “어떤 티켓에 붙이는 태그인지”를 써 두면 AI가 티켓을 만들 때 고려해서 붙여 줍니다.\n\n(모델의 성능에 따라 다릅니다)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**레인**입니다.\n\n레인은 자유롭게 추가할 수 있습니다. 다음 두 역할을 정해 두기를 권합니다.\n\n- **작업 레인**: 티켓을 받은 AI가 티켓을 이 레인으로 자동으로 옮깁니다\n- **완료 레인**: 작업이 끝나면 AI가 우편으로 완료 확인을 요청합니다. 승인하면 티켓이 이 레인으로 옮겨집니다\n\n완료 레인은 프로젝트에 하나만 지정할 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: add ticket":
+    "AI에게 **티켓**을 만들어 달라고 부탁합니다.\n\nAI가 참가하면 나오는 버튼입니다.",
+  "@matomezu/taskboard:Taskboard tour: switch":
+    "작업 보드에 보여 줄 것을 바꿉니다.\n\n- **프로젝트 보드**: 작업 단계별 티켓\n- **스토리 맵**: 티켓 묶음",
+  "@matomezu/taskboard:Taskboard tour: lane": "**레인**은 작업 단계별 열입니다.\n\n여기에 이름과 티켓 수가 나옵니다.",
+  "@matomezu/taskboard:Taskboard tour: lane tools":
+    "왼쪽 버튼으로 카드를 **정렬**합니다.\n\n오른쪽 버튼으로 레인을 **최대화**합니다.",
+  "@matomezu/taskboard:Taskboard tour: card": "**티켓**은 카드로 표시됩니다.\n\n누르면 티켓이 열립니다.",
+  "@matomezu/taskboard:Tour story: sign up": "가입 화면 만들기",
+  "@matomezu/taskboard:Tour ticket: sign up form": "가입 항목 배치하기",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "환영 메일 문구 정하기",
+  "@matomezu/taskboard:Story map tour": "스토리 맵",
+  "@matomezu/taskboard:Story map button": "스토리 맵 버튼",
+  "@matomezu/taskboard:Story card": "스토리 카드",
+  "@matomezu/taskboard:Arrow between stories": "스토리 화살표",
+  "@matomezu/taskboard:Progress of a story": "스토리 진행 상황",
+  "@matomezu/taskboard:Finish button of a story": "스토리 완료 버튼",
+  "@matomezu/taskboard:Add story button": "스토리 추가 버튼",
+  "@matomezu/taskboard:Zoom of the story map": "스토리 맵 확대·축소",
+  "@matomezu/taskboard:Story map tour: switch":
+    "여기서 **스토리 맵**으로 전환합니다.\n\n**스토리**는 티켓의 묶음입니다.",
+  "@matomezu/taskboard:Story map tour: card":
+    "**스토리**는 카드로 놓입니다.\n\n- **클릭**: 오른쪽에 내용 표시\n- **더블 클릭**: 그 스토리의 티켓만 있는 보드 열기\n- **드래그**: 원하는 곳으로 이동",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "**화살표**로 진행 순서를 잇습니다.\n\n카드를 선택하고 오른쪽 가장자리의 점에서 다음 카드까지 드래그합니다.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "스토리의 **진행 상황**입니다.\n\n레인별 티켓 수를 원그래프로 보여 줍니다.",
+  "@matomezu/taskboard:Story map tour: finish": "티켓이 모두 끝나면 여기서 스토리를 **완료**할 수 있습니다.",
+  "@matomezu/taskboard:Story map tour: add":
+    "새 **스토리**는 여기서 추가합니다.\n\n빈 곳에 카드가 나타나면 오른쪽에서 이름을 씁니다.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
+  "@matomezu/taskboard:Ticket tour": "티켓",
+  "@matomezu/taskboard:Ticket screen of the tour": "투어의 티켓 화면",
+  "@matomezu/taskboard:Edit button of a ticket's name": "티켓 이름 편집 버튼",
+  "@matomezu/taskboard:Assignees of a ticket": "티켓의 담당자",
+  "@matomezu/taskboard:Priority and volume of a ticket": "티켓의 우선순위와 규모",
+  "@matomezu/taskboard:Tags of a ticket": "티켓의 태그",
+  "@matomezu/taskboard:Story of a ticket": "티켓의 스토리",
+  "@matomezu/taskboard:Body of a ticket": "티켓의 본문",
+  "@matomezu/taskboard:History of a ticket": "티켓의 이력",
+  "@matomezu/taskboard:General tab of the project settings": "프로젝트 설정의 일반",
+  "@matomezu/taskboard:Rows other plugins add to the project settings": "프로젝트 설정에 다른 플러그인이 추가한 행",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "프로젝트 설정의 티켓 태그",
+  "@matomezu/taskboard:Lanes tab of the project settings": "프로젝트 설정의 레인",
+  "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
+  "@matomezu/taskboard:Ticket tour: whole": "**티켓** 화면입니다.\n\n티켓 한 장을 여기서 보고 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: name": "**이름**은 연필로 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "**담당자**는 이 티켓을 맡는 AI입니다.\n\n**새 도구**로 티켓을 누르고 AI를 고른 다음 **담당자 지정**을 누릅니다.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "**우선순위**와 **규모**는 슬라이더로 정합니다.\n\n규모는 작업의 크기입니다.",
+  "@matomezu/taskboard:Ticket tour: tags": "티켓의 **태그**입니다.\n\n**+** 로 붙입니다.",
+  "@matomezu/taskboard:Ticket tour: story": "이 티켓을 넣을 **스토리**를 고릅니다.",
+  "@matomezu/taskboard:Ticket tour: body": "AI에게 부탁할 일은 **본문**에 씁니다.",
+  "@matomezu/taskboard:Ticket tour: history": "티켓의 **이력**입니다.\n\n레인 이동과 AI의 보고가 표시됩니다.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**잠그면** 티켓을 고칠 수 없습니다.\n\n티켓이 완료되면 왼쪽에 **삭제** 버튼이 나타납니다.",
 } as const satisfies Partial<Record<MessageKey, string>>

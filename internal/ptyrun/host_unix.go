@@ -36,7 +36,9 @@ type runner struct {
 	wait time.Duration // 打てるようになるのを待つ上限（TypeWait）
 	// startWait は、打ってから話しかけのフックを待つ上限（StartWait）
 	startWait time.Duration
-	opts      Options
+	// busyWait は、ターンが動いている間に、打てるようになるのを待つ上限（BusyWait）
+	busyWait time.Duration
+	opts     Options
 	// asked は、会話のクリアかコンパクトの頼みを受けた数（mu を持って読み書きする）。待っている頼みは、次の頼みが来たら降りる
 	asked int
 	// settled は、済んだか降りた、最後の頼みの番号（asked と同じなら、待っている頼みは無い。mu を持って読み書きする）
@@ -75,7 +77,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 		return 1, err
 	}
 	defer ptmx.Close()
-	h := &runner{ptmx: ptmx, wait: TypeWait, startWait: StartWait, opts: opts}
+	h := &runner{ptmx: ptmx, wait: TypeWait, startWait: StartWait, busyWait: BusyWait, opts: opts}
 	h.gate.Clears = opts.Clears
 	if opts.PromptShown != nil {
 		cols, rows := 0, 0
@@ -320,16 +322,29 @@ func (h *runner) handle(conn net.Conn) {
 	_, _ = conn.Write(append(b, '\n'))
 }
 
-// typeText は、打てるようになるまで h.wait まで待ち、CLIプロンプトに text を貼り付けて送る。
+// typeText は、打てるようになるまで h.wait まで（ターンが動いている間は、続けて h.busyWait まで）待ち、CLIプロンプトに text を貼り付けて送る。
 // 会話のクリアかコンパクトの頼みが残っている間は待つ（空にした新しい会話が、その頼みの文で始まるように。会話のコンパクトの要約に、文が割り込まないように）。
 // 送ったあと h.startWait のうちに話しかけのフックが来なければ、Unstarted と答える（送った Enter が文でなく、フックの来ない画面の選択を押した見込み）
 func (h *runner) typeText(session, text string) Result {
 	turns := 0
+	var busySince time.Time // ターンが動いていると続けて見ている初めの時点（動いていなければ 0）
 	got := h.typeWhen(h.wait, func(now time.Time) Verdict {
 		if h.settled != h.asked {
+			busySince = time.Time{}
 			return VerdictWait
 		}
-		return h.gate.Check(session, now)
+		v := h.gate.Check(session, now)
+		if v != VerdictWait || (h.gate.Phase != PhaseBusy && h.gate.Phase != PhaseAsking) {
+			busySince = time.Time{}
+			return v
+		}
+		if busySince.IsZero() {
+			busySince = now
+		}
+		if now.Sub(busySince) >= h.busyWait {
+			return VerdictGiveUp
+		}
+		return v
 	}, func() error {
 		turns = h.gate.Turns
 		return h.send(text)
@@ -460,6 +475,9 @@ func (h *runner) typeWhen(wait time.Duration, verdict func(now time.Time) Verdic
 		case VerdictAbsent:
 			h.mu.Unlock()
 			return Absent
+		case VerdictGiveUp:
+			h.mu.Unlock()
+			return Held
 		case VerdictType:
 			err := type_()
 			h.mu.Unlock()

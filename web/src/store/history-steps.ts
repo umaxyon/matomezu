@@ -55,12 +55,12 @@ export function createHistorySteps(deps: {
   getState: () => MatomezuState
   setState: (next: Partial<MatomezuState>) => void
   catalog: () => CoreCatalog
-  observe: StoreOptions["observe"] // 閉じたアクションバルクを送る所（ビジターの窓は、窓の中に溜める）
+  observe: StoreOptions["observe"] // 閉じたアクションバルクを送る所（ビジターの窓と窓の中だけの書き込みの間は、窓の中に溜める）
   nextSeq: () => number // 画面の履歴の段に、この窓で始めた順の番号を振る（HistoryStep.seq）
   dropHeld: () => void // 答えを待つ間に並べたコマンドを捨てる（利用者の操作が画面の履歴に入ったとき）
-  visitorWindow: boolean // ビジターの窓か（画面の履歴に入れない）
+  localOnly: () => boolean // 行ったアクションを窓の中だけで行っているか（ビジターの窓と、窓の中だけの書き込みの間。画面の履歴に入れない）
 }) {
-  const { getState, setState, catalog, observe, nextSeq, dropHeld, visitorWindow } = deps
+  const { getState, setState, catalog, observe, nextSeq, dropHeld, localOnly } = deps
   // 開いている画面の履歴の段: 同じ処理（同期の 1 回の流れ。コマンド・ダイアログの確定・ドラッグの離しなど）の中で行ったアクションを 1 つの画面の履歴の段にまとめ、処理が終わったら
   // 画面の履歴に入れる（入れた画面の履歴の段が変えたステージエントリの、やり直せる画面の履歴の段は消す）。コマンドを行う前にも入れる（戻すコマンドが、すぐ前の操作を見られるように）
   let open: OpenStep | null = null
@@ -127,7 +127,7 @@ export function createHistorySteps(deps: {
   }
   // 閉じた画面の履歴の段を画面の履歴に入れる
   const putStep = (was: OpenStep) => {
-    if (visitorWindow) return
+    if (localOnly()) return
     putLibraryStep(was)
     if (was.outermosts.length === 0 && !was.continued) return
     // 戻せないタイプの物を変えたアクションバルクは、画面の履歴の段ごと入れない（続けた画面の履歴の段なら、続ける前の画面の履歴の段に戻す）

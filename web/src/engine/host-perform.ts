@@ -54,6 +54,7 @@ import {
   hostSource,
   withKeys,
 } from "./records"
+import { userLangIn } from "./texts"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -64,7 +65,7 @@ interface WireBulkAction {
   args: unknown
   on?: ActionOn
   fill?: BulkFill[] // 前の結果を入れる fill（AI が並べたときだけ）
-  lang?: string // 画面で先に行ったときの言語。無ければ（AI が頼んだときなど）設定の言語の項目で決める
+  lang?: string // 画面で先に行ったときの言語。無ければ（AI が頼んだときなど）設定の言語の項目で決める（選んでいなければ userLang）
   ids?: string[]
   now?: string // 画面で先に行った時点。無ければ（AI が頼んだときなど）ホストが決めて渡す。それも無ければここで決める
   today?: string // now と同じ所が決めた日付（YYYY-MM-DD）。無ければ now の時点のここの暦の日付
@@ -81,6 +82,7 @@ export interface Input {
   metaPages?: readonly unknown[]
   metaFolders?: readonly unknown[]
   settings: unknown
+  userLang?: string // 利用者の窓の今の言語（常駐が覚えた物）。設定で言語を選んでいないときの、画面で先に行っていないアクションの言語（無ければ英語）
   annotations?: Readonly<Record<string, unknown>> // 要るブックのページのアノテーション（ページの id → 並び）
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類か、writes にその種類を書いたアクションのとき）
   records?: unknown // 対象の定義が足した種類のレコード（種類の id → id → レコード。レコードが対象のアクションのとき、宛先と読むだけの種類）
@@ -206,7 +208,9 @@ export function perform(of: Assembled, input: Input): Output {
   const { controlCenter } = of
   const catalog = of.catalog.core
   const settings = restoreSettings(input.settings)
-  const langFor = (l: string | undefined) => (l ? detectLang([l], catalog.langTags) : langOf(catalog, settings, "en"))
+  const fallback = userLangIn(catalog, input.userLang)
+  const langFor = (l: string | undefined) =>
+    l ? detectLang([l], catalog.langTags) : langOf(catalog, settings, fallback)
   const metaGiven = (input.metaPages?.length ?? 0) + (input.metaFolders?.length ?? 0) > 0
   const read = readLibrary(
     catalog,

@@ -1,22 +1,17 @@
-// 形の〇から線を引くときの決まり（純粋な関数）: 引ける相手、〇の位置、引いた線の端の位置。
-// 〇は形の四辺の真ん中（の少し外）。引いた線の始点は〇の辺の真ん中、終点は離した所に一番近いふちの点に固定し、終点に矢印を付ける。
+// 接点ハンドルから線を引くときの決まり（純粋な関数）: もう 1 本引けるか、引いた線の端の位置。
+// 引いた線の始点は接点ハンドルの辺の真ん中、終点は離した所に一番近いふちの点に固定し、終点に矢印を付ける。
 // 同じ形で離せば自分に戻る線で、離した所に一番近い角が、自動で選ぶ角と違い、空いていれば、端をその角に固定する（同じなら自動のまま）
 
 import { type CoreCatalog, findShape, type ItemPage, NO_ITEM, type Point, walkShapes } from "../../../plugin-api"
 import { isConnectable } from "../../../plugin-api/builtin"
-import { NO_SHAPE_DEF, type PortArea, shapeDefOf } from "../../base"
+import { NO_SHAPE_DEF, type PortArea, type Side, shapeDefOf, sideVertex } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
-import { dropPart, sideVertex } from "./part-ends"
+import { dropPart } from "./part-ends"
 import { areaOn, canConnect, dropOn, type EndOn, endOnProps, holdsFigure, linesOf, type PlacedLine } from "./placed"
 import { perimeterAt } from "./route-ends"
-import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
-
-export const SIDES: readonly Side[] = ["t", "r", "b", "l"]
-export const PORT_OUT = 10 // 〇の中心を、辺の真ん中からこれだけ外に置く（画面の px）
-const OUTWARD: Record<Side, Point> = { t: { x: 0, y: -1 }, r: { x: 1, y: 0 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 } }
 
 // ページの形 id（どの深さの形でも）が、線をつなげる形（connectable の形）か
 export function connectable(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
@@ -32,27 +27,9 @@ function hasParts(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
   return def !== NO_SHAPE_DEF && def.partsOf !== undefined
 }
 
-// 形 from から線を引ける相手（どの深さの子の形も。from 自身は自分に戻る線として入る）。from がつなげる形でなければ無い
-export function targetsFrom(catalog: CoreCatalog, page: ItemPage, from: string): Set<string> {
-  if (!connectable(catalog, page, from)) return new Set()
-  const lines = linesOf(page)
-  return new Set(
-    walkShapes(page)
-      .map(s => s.shape.id)
-      .filter(
-        id =>
-          connectable(catalog, page, id) &&
-          (canConnect(lines, from, id) || hasParts(catalog, page, from) || hasParts(catalog, page, id)),
-      ),
-  )
-}
-
-// 形 r の side の辺の〇の中心（辺の真ん中から out だけ外）
-export function portAt(r: Rect & { points?: readonly Point[] }, side: Side, out: number): Point {
-  const v = sideVertex(r, side)
-  const d = OUTWARD[side]
-  return { x: v.x + d.x * out, y: v.y + d.y * out }
-}
+// 形 from から to へ、もう 1 本線を引けるか（定義の canDraw。行を持つ形なら、どの行に落とすかで決まるので引けるとする）
+export const canDrawLine = (catalog: CoreCatalog, page: ItemPage, from: string, to: string): boolean =>
+  canConnect(linesOf(page), from, to) || hasParts(catalog, page, from) || hasParts(catalog, page, to)
 
 // 形 r のふちの、点 p に一番近い点の、ふち一周の割合
 export function nearestEnd(r: Rect, p: Point): number {
@@ -89,8 +66,8 @@ export function loopEndsNear(
   return ends ? { exitAt: round(ends.exit), enterAt: round(ends.enter), ...onProps } : onProps
 }
 
-// 〇から引いた線の項目: 始点は from の side の辺の真ん中、終点は to の、離した所 drop に一番近いふちの点（どちらもふち一周の割合）。終点に矢印。
-// ピクトを持つ形では、始点はピクト（〇はピクトの周りに出る）、終点は drop で決めたピクトか形の全体につなぎ、それも書く。
+// 接点ハンドルから引いた線の項目: 始点は from の side の辺の真ん中、終点は to の、離した所 drop に一番近いふちの点（どちらもふち一周の割合）。終点に矢印。
+// ピクトを持つ形では、始点はピクト（接点ハンドルはピクトの周りに出る）、終点は drop で決めたピクトか形の全体につなぎ、それも書く。
 // 自分に戻る線は、drop に一番近い角が自動の角と違い、空いていればその角の端の位置（同じ角・ふさがっていれば端は自由）。
 // rects は形のつながる範囲、elbow はページの既定が折れ線か
 export function drawnLineProps(

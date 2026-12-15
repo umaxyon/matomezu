@@ -53,11 +53,46 @@ import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-scre
 import {
   type BOARD_LANES_LANDMARK,
   type BOARD_SWITCH_LANDMARK,
+  type LANE_MAXIMIZE_LANDMARK,
+  type LANE_SORT_LANDMARK,
+  type LANE_TITLE_LANDMARK,
+  type PROJECT_CHECK_LANDMARK,
+  type PROJECT_CREATE_LANDMARK,
+  type PROJECT_GRIP_LANDMARK,
+  type PROJECT_IMPORT_LANDMARK,
   type PROJECT_LIST_LANDMARK,
+  type PROJECT_SETTINGS_LANDMARK,
+  type SETTINGS_GENERAL_LANDMARK,
+  type SETTINGS_LANES_LANDMARK,
+  type SETTINGS_ROWS_LANDMARK,
+  type SETTINGS_TAGS_LANDMARK,
+  type STORY_ARROW_LANDMARK,
+  type STORY_CARD_LANDMARK,
+  type STORY_FINISH_LANDMARK,
   type STORY_MAP_LANDMARK,
+  type STORY_MAP_SWITCH_LANDMARK,
+  STORY_MAP_TOUR,
+  type STORY_MAP_ZOOM_LANDMARK,
+  type STORY_NEW_LANDMARK,
+  type STORY_PROGRESS_LANDMARK,
   TASKBOARD_LANDMARKS,
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
+  type TICKET_ADD_LANDMARK,
+  type TICKET_ASSIGNEES_LANDMARK,
+  type TICKET_BODY_LANDMARK,
+  type TICKET_CARD_LANDMARK,
+  type TICKET_HISTORY_LANDMARK,
+  type TICKET_LOCK_LANDMARK,
+  type TICKET_NAME_LANDMARK,
+  type TICKET_STEPS_LANDMARK,
+  type TICKET_STORY_LANDMARK,
+  type TICKET_TAGS_LANDMARK,
+  TICKET_TOUR,
+  type TICKET_WHOLE_LANDMARK,
+  TOUR_PROJECT_MAKE,
+  TOUR_SETTINGS,
+  TOUR_STORY,
 } from "./tour"
 import { TICKET_FILTER } from "./wide-search"
 
@@ -88,6 +123,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_START,
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
+      TOUR_PROJECT_MAKE,
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
@@ -113,8 +149,10 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_SCREEN_STATE,
       SHEET_TO_OPEN,
       TICKET_FILTER,
+      TOUR_STORY,
+      TOUR_SETTINGS,
     ],
-    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR],
+    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR],
   }),
 )
 
@@ -129,6 +167,7 @@ declare module "../../core/catalog" {
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
+    "@matomezu/taskboard:tour-project-make": typeof TOUR_PROJECT_MAKE
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
@@ -167,6 +206,8 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:maximized": typeof MAXIMIZED
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
     "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
+    "@matomezu/taskboard:tour-story": typeof TOUR_STORY
+    "@matomezu/taskboard:tour-settings": typeof TOUR_SETTINGS
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
     "@matomezu/taskboard:ticket-sheet-to-open": typeof SHEET_TO_OPEN
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
@@ -194,9 +235,41 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:taskboard-whole": typeof TASKBOARD_WHOLE_LANDMARK
     "@matomezu/taskboard:project-list": typeof PROJECT_LIST_LANDMARK
     "@matomezu/taskboard:board-switch": typeof BOARD_SWITCH_LANDMARK
+    "@matomezu/taskboard:project-check": typeof PROJECT_CHECK_LANDMARK
+    "@matomezu/taskboard:project-grip": typeof PROJECT_GRIP_LANDMARK
+    "@matomezu/taskboard:project-create": typeof PROJECT_CREATE_LANDMARK
+    "@matomezu/taskboard:project-import": typeof PROJECT_IMPORT_LANDMARK
+    "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_LANDMARK
+    "@matomezu/taskboard:settings-general": typeof SETTINGS_GENERAL_LANDMARK
+    "@matomezu/taskboard:settings-lanes": typeof SETTINGS_LANES_LANDMARK
+    "@matomezu/taskboard:settings-plugin-rows": typeof SETTINGS_ROWS_LANDMARK
+    "@matomezu/taskboard:settings-tags": typeof SETTINGS_TAGS_LANDMARK
+    "@matomezu/taskboard:ticket-add": typeof TICKET_ADD_LANDMARK
+    "@matomezu/taskboard:lane-title": typeof LANE_TITLE_LANDMARK
+    "@matomezu/taskboard:lane-sort": typeof LANE_SORT_LANDMARK
+    "@matomezu/taskboard:lane-maximize": typeof LANE_MAXIMIZE_LANDMARK
+    "@matomezu/taskboard:ticket-card": typeof TICKET_CARD_LANDMARK
     "@matomezu/taskboard:board-lanes": typeof BOARD_LANES_LANDMARK
     "@matomezu/taskboard:story-map": typeof STORY_MAP_LANDMARK
+    "@matomezu/taskboard:story-map-switch": typeof STORY_MAP_SWITCH_LANDMARK
+    "@matomezu/taskboard:story-card": typeof STORY_CARD_LANDMARK
+    "@matomezu/taskboard:story-arrow": typeof STORY_ARROW_LANDMARK
+    "@matomezu/taskboard:story-progress": typeof STORY_PROGRESS_LANDMARK
+    "@matomezu/taskboard:story-finish": typeof STORY_FINISH_LANDMARK
+    "@matomezu/taskboard:story-new": typeof STORY_NEW_LANDMARK
+    "@matomezu/taskboard:story-map-zoom": typeof STORY_MAP_ZOOM_LANDMARK
     "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR
+    "@matomezu/taskboard:story-map-tour": typeof STORY_MAP_TOUR
+    "@matomezu/taskboard:ticket-whole": typeof TICKET_WHOLE_LANDMARK
+    "@matomezu/taskboard:ticket-name": typeof TICKET_NAME_LANDMARK
+    "@matomezu/taskboard:ticket-assignees": typeof TICKET_ASSIGNEES_LANDMARK
+    "@matomezu/taskboard:ticket-steps": typeof TICKET_STEPS_LANDMARK
+    "@matomezu/taskboard:ticket-tags": typeof TICKET_TAGS_LANDMARK
+    "@matomezu/taskboard:ticket-story": typeof TICKET_STORY_LANDMARK
+    "@matomezu/taskboard:ticket-body": typeof TICKET_BODY_LANDMARK
+    "@matomezu/taskboard:ticket-history": typeof TICKET_HISTORY_LANDMARK
+    "@matomezu/taskboard:ticket-lock": typeof TICKET_LOCK_LANDMARK
+    "@matomezu/taskboard:ticket-tour": typeof TICKET_TOUR
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

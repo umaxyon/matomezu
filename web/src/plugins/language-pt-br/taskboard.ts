@@ -362,14 +362,105 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Projects screen": "Tela de projetos",
   "@matomezu/taskboard:Board switch": "Troca de quadro",
   "@matomezu/taskboard:Task board": "Quadro de tarefas",
+  "@matomezu/taskboard:Show a project": "Mostrar um projeto",
+  "@matomezu/taskboard:Project grip": "Alça do projeto",
+  "@matomezu/taskboard:Make a project button": "Botão de criar projeto",
+  "@matomezu/taskboard:Import a project button": "Botão de importar projeto",
+  "@matomezu/taskboard:Project settings button": "Botão de configurações do projeto",
+  "@matomezu/taskboard:Add ticket button": "Botão de adicionar ticket",
+  "@matomezu/taskboard:Lane title": "Título da raia",
+  "@matomezu/taskboard:Sort button of a lane": "Botão de ordenar uma raia",
+  "@matomezu/taskboard:Maximize button of a lane": "Botão de maximizar uma raia",
+  "@matomezu/taskboard:Ticket card": "Cartão de ticket",
+  "@matomezu/taskboard:Make the project of the task board tours": "Criar o projeto dos tours do quadro de tarefas",
+  "@matomezu/taskboard:Tour project": "Projeto do tour",
+  "@matomezu/taskboard:Tour story: login": "Criar a tela de login",
+  "@matomezu/taskboard:Tour story: settings": "Criar a tela de configurações",
+  "@matomezu/taskboard:Tour ticket: screen": "Desenhar a tela",
+  "@matomezu/taskboard:Tour ticket: fields": "Dispor os campos de entrada",
+  "@matomezu/taskboard:Tour ticket: errors": "Escrever as mensagens de erro",
+  "@matomezu/taskboard:Tour ticket: settings": "Dispor as configurações",
+  "@matomezu/taskboard:Tour ticket: save": "Adicionar o botão de salvar",
+  "@matomezu/taskboard:Tour ticket body": "Escreva aqui o que você pede a uma IA.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "O trabalho que você pede às IAs fica guardado como tickets, listados aqui por projeto.",
-  "@matomezu/taskboard:Taskboard tour: list":
-    "Escolha os projetos mostrados aqui. Também é aqui que você cria e importa projetos.",
-  "@matomezu/taskboard:Taskboard tour: switch": "Alterne entre o mapa de histórias e o quadro do projeto.",
-  "@matomezu/taskboard:Taskboard tour: lanes":
-    "Uma coluna para cada etapa do trabalho. Os cartões dos tickets ficam nela; toque em um para abrir o ticket.",
-  "@matomezu/taskboard:Taskboard tour: story map": "Os grupos de tickets (histórias) são dispostos em um mapa.",
-  "@matomezu/taskboard:Taskboard tour: assignee":
-    "Escolha a sala de trabalho de uma IA como responsável por um ticket, e essa IA assume o trabalho.",
+    "O trabalho que você pede às IAs é guardado como **tickets**, por **projeto**.\n\nEste é um projeto criado para o tour.",
+  "@matomezu/taskboard:Taskboard tour: list": "A **lista de projetos**.\n\nPressione o título para abrir e fechar.",
+  "@matomezu/taskboard:Taskboard tour: check":
+    "Marque um projeto para mostrar seu quadro de tarefas à direita.\n\nVocê pode mostrar vários.",
+  "@matomezu/taskboard:Taskboard tour: grip": "Arraste a alça para mudar a ordem dos projetos.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "Adicione aqui um novo **projeto**.\n\nVocê também pode dizer a uma IA “crie um projeto”, e ela cria para você.",
+  "@matomezu/taskboard:Taskboard tour: import": "Importe aqui um projeto de um arquivo exportado.",
+  "@matomezu/taskboard:Taskboard tour: settings":
+    "**Configurações do projeto**.\n\nAltere aqui:\n\n- as raias\n- as tags\n- a aparência dos cartões",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**Geral**.\n\nAltere o nome do projeto, o prefixo dos números dos tickets e outras configurações dos tickets do projeto.\n\nVocê também pode exportar o projeto.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**Glossário do projeto**.\n\nDurante o trabalho nos tickets, a IA propõe por correio a definição dos termos que convém usar com o mesmo sentido em todo o projeto.\n\nVeja-os na página do glossário.\n\n(A frequência e a precisão dependem do modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**Etiquetas de tickets**.\n\nDefina as etiquetas que classificam os tickets.\n\nEscreva no **prompt da etiqueta** para quais tickets ela serve, e a IA leva isso em conta ao criar um ticket.\n\n(O resultado depende do modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: a IA que recebe um ticket o move para cá\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de concluídos.",
+  "@matomezu/taskboard:Taskboard tour: add ticket":
+    "Peça a uma IA para criar um **ticket**.\n\nO botão aparece quando uma IA entra.",
+  "@matomezu/taskboard:Taskboard tour: switch":
+    "Troque o que o quadro de tarefas mostra:\n\n- **Quadro do projeto**: tickets por etapa\n- **Mapa de histórias**: grupos de tickets",
+  "@matomezu/taskboard:Taskboard tour: lane":
+    "Uma **raia** é uma etapa do trabalho.\n\nO nome e o número de tickets aparecem aqui.",
+  "@matomezu/taskboard:Taskboard tour: lane tools":
+    "O botão da esquerda **ordena** os cartões.\n\nO da direita **maximiza** a raia.",
+  "@matomezu/taskboard:Taskboard tour: card":
+    "Um **ticket** aparece como um cartão.\n\nPressione-o para abrir o ticket.",
+  "@matomezu/taskboard:Tour story: sign up": "Criar a tela de cadastro",
+  "@matomezu/taskboard:Tour ticket: sign up form": "Montar o formulário",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "Escrever o e-mail de boas-vindas",
+  "@matomezu/taskboard:Story map tour": "Mapa de histórias",
+  "@matomezu/taskboard:Story map button": "Botão do mapa de histórias",
+  "@matomezu/taskboard:Story card": "Cartão de história",
+  "@matomezu/taskboard:Arrow between stories": "Seta entre histórias",
+  "@matomezu/taskboard:Progress of a story": "Andamento de uma história",
+  "@matomezu/taskboard:Finish button of a story": "Botão para concluir uma história",
+  "@matomezu/taskboard:Add story button": "Botão para adicionar história",
+  "@matomezu/taskboard:Zoom of the story map": "Zoom do mapa de histórias",
+  "@matomezu/taskboard:Story map tour: switch":
+    "Mude aqui para o **mapa de histórias**.\n\nUma **história** é um grupo de tickets.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Cada **história** é um cartão.\n\n- **Clique**: vê-la à direita\n- **Clique duplo**: abrir um quadro só com os tickets dela\n- **Arrastar**: movê-la",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "As **setas** mostram a ordem do trabalho.\n\nSelecione um cartão e arraste do ponto na borda direita até o próximo.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "O **andamento** da história.\n\nO gráfico mostra quantos tickets há em cada raia.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "Quando todos os tickets estiverem prontos, você pode **concluir** a história aqui.",
+  "@matomezu/taskboard:Story map tour: add":
+    "Adicione aqui uma nova **história**.\n\nUm cartão aparece em um lugar livre. Escreva o nome à direita.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**Amplie ou reduza** o mapa.\n\nO botão na ponta direita mostra todos os cartões.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Tela do ticket do tour",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Botão para editar o nome de um ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsáveis por um ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Prioridade e volume de um ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Etiquetas de um ticket",
+  "@matomezu/taskboard:Story of a ticket": "História de um ticket",
+  "@matomezu/taskboard:Body of a ticket": "Corpo de um ticket",
+  "@matomezu/taskboard:History of a ticket": "Histórico de um ticket",
+  "@matomezu/taskboard:General tab of the project settings": "Configurações do projeto: Geral",
+  "@matomezu/taskboard:Rows other plugins add to the project settings":
+    "Configurações do projeto: linhas de outros plugins",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "Configurações do projeto: Etiquetas de tickets",
+  "@matomezu/taskboard:Lanes tab of the project settings": "Configurações do projeto: Raias",
+  "@matomezu/taskboard:Lock button of a ticket": "Botão para bloquear um ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "A tela do **ticket**.\n\nVeja e edite aqui um único ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Edite o **nome** com o lápis.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Os **responsáveis** são as IAs que assumem este ticket.\n\nPressione o ticket com a **ferramenta pássaro**, escolha uma IA e pressione **Atribuir**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Ajuste a **prioridade** e o **volume** com os controles deslizantes.\n\nO volume é o tamanho do trabalho.",
+  "@matomezu/taskboard:Ticket tour: tags": "As **etiquetas** do ticket.\n\nAnexe uma com **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Escolha a **história** deste ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Escreva no **corpo** o que você pede a uma IA.",
+  "@matomezu/taskboard:Ticket tour: history": "O **histórico** do ticket, como as mudanças de raia e os relatos da IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Bloqueie** o ticket para que não possa ser editado.\n\nQuando o ticket é concluído, um botão para **excluí-lo** aparece à esquerda.",
 } as const satisfies Partial<Record<MessageKey, string>>

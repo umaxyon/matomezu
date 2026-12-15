@@ -1,14 +1,12 @@
-// 郵便の見た目のウィジェット: 郵便箱のスクリーンと、それを開くフッタのボタン、しおり（スロット bookmarks に置く）と見張り（根に置く）、行き先の物のレイヤー（ブックのレイヤー）、郵便の種類の下の行（スロット mail-actions）と受信トレイの行の印（スロット mail-mark）
+// 郵便の見た目のウィジェット: 郵便箱のスクリーンと、しおり（スロット bookmarks に置く）と見張り（根に置く）、行き先の物のレイヤー（ブックのレイヤー）、郵便の種類の下の行（スロット mail-actions）と受信トレイの行の印（スロット mail-mark）
 import type { ReactNode } from "react"
 import { defineWidget } from "../../../ui/layout"
 import { defineBookmarks } from "../bookmarks/ui"
 import { kit } from "../kit"
 import { BOOK_LAYERS } from "../stage/slots"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
-import { STAGE_SLOTS } from "../workspace/ui"
 import { MailBookmarks } from "./Bookmarks"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
-import { MailboxButton } from "./MailboxButton"
 import { MailLayer } from "./MailLayer"
 import { MailWatch } from "./MailWatch"
 import { OutboxLetterWriteDialog } from "./OutboxLetterWriteDialog"
@@ -73,15 +71,7 @@ export const PROPOSAL_MARK = defineMailMark({
   view: ProposalMark,
 })
 
-// 郵便箱のボタン（フッタメニューに置く封筒）: 郵便箱のスクリーンを開け閉めする
-export const MAILBOX_BUTTON = defineWidget({
-  id: kit.name("mailbox-button"),
-  title: kit.message("Mailbox"),
-  slots: STAGE_SLOTS,
-  view: MailboxButton,
-})
-
-export { useMailboxScreen, useOutboxLetterWritable } from "./hooks"
+export { useMailboxScreen, useMailboxUnread, useOutboxLetterWritable } from "./hooks"
 export { MailboxView } from "./MailboxView"
 export { MailMarkLabel, type MailMarkTone, MailStateMark } from "./MailMark"
 export { MailNotice } from "./MailNotice"

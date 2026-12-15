@@ -156,6 +156,18 @@ test("組んだ文書は、外を読まない CSP にスクリプトのハッシ
   expect(two).toContain('<section class="mz-tab mz-flow-column" data-tab="1" hidden>')
   const one = exportDocumentHtml({ ...base, tabs: [{ title: "概要", sheets: ["<div>1</div>"] }] })
   expect(one).not.toContain('class="mz-tabs"')
+  // 窓の html の言語と字体の並びは写さず、ほかの style は写す
+  const html = (htmlAttributes: readonly (readonly [string, string])[]) =>
+    /<html[^>]*>/.exec(exportDocumentHtml({ ...base, htmlAttributes, tabs: [{ title: "概要", sheets: [] }] }))?.[0] ??
+    ""
+  expect(html([["style", '--page-font: "Noto Sans KR", sans-serif;']])).not.toContain("style=")
+  const kept = html([
+    ["style", '--page-font: "Noto Sans KR"; --skin-lang-font: "A"'],
+    ["lang", "ko"],
+  ])
+  expect(kept).toContain("--skin-lang-font")
+  expect(kept).not.toContain("--page-font")
+  expect(kept).toContain('lang="ja"')
 })
 
 const binder = (id: string, title: string, pages: string[]) =>

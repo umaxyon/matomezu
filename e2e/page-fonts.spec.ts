@@ -4,12 +4,9 @@ import { expect, test } from "./fixtures"
 import { openFirstBook } from "./helpers/url"
 import { coreWidthOf, PAGE_FONT_SAMPLES, PAGE_FONT_SIZE, PAGE_FONT_WEIGHTS, pageFontKey } from "./text-widths"
 
-// ページを描く所（--page-font を置いた要素）の字体の並び
+// 窓の全体（page-font のウィジェットが置く）の字体の並び
 const pageFontOf = (page: Page) =>
-  page
-    .locator('[style*="--page-font"]')
-    .first()
-    .evaluate(el => getComputedStyle(el).getPropertyValue("--page-font").trim())
+  page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--page-font").trim())
 
 // 測る字の CSS（箱の本文と同じ）で字を置き、字の幅を測る（字体の並びは order）。置くのは拡大縮小の外（body）。
 // html の lang を lang に替えて測る（字体の言語ごとの置き換えを止めているか。null は lang を外す）

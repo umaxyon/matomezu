@@ -69,6 +69,7 @@ export interface MatomezuState {
   history: Readonly<Record<string, History>>
   // プラグイン状態の宣言（core/def/plugin-state.ts）の値: ステージに結ばない物は宣言の id → 値、ステージごとの物は ステージの id → 宣言の id → 値。画面の場所に入れる宣言の値は画面の場所に入る（アクションのデータとは別で、アクションでは変えない）
   pluginValues: PluginValues
+  windowOnly: boolean // 窓の中だけの書き込みを始めているか（startWindowOnly から dropWindowOnly まで）
   // 編集ロック: 掛けた所の鍵 → 利用者が直している物（ブックの id と物の id）。ホストクライアントが常駐に知らせ、常駐はそれを変える AI のアクションを断る
   editLocks: Readonly<Record<string, EditLock>>
   // 印刷を頼んだ回数（requestPrint で増える。ホストクライアントが、増えたら画面を刷る）
@@ -261,6 +262,7 @@ export function initialState(
     lastWindow: false,
     history: {},
     pluginValues: NO_PLUGIN_STATES,
+    windowOnly: false,
     editLocks: {},
     printRequests: 0,
     backRequests: 0,
