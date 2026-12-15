@@ -6,6 +6,7 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   "Tour picture": { en: "Tour picture", ja: "ツアーの絵" },
   "Usage tours": { en: "Usage tours", ja: "使い方のツアー" },
   "{count} spots": { en: "{count} spots", ja: "{count} スポット" },
+  "{count} scenes": { en: "{count} scenes", ja: "{count} 場面" },
   "Start the tour": { en: "Start", ja: "始める" },
   "No usage tours": { en: "No usage tours", ja: "使い方のツアーはありません" },
   "Could not prepare the tour": { en: "Could not prepare the tour", ja: "ツアーを準備できませんでした" },

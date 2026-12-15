@@ -16,12 +16,14 @@ const FOCUSABLE = "button, a[href], input, textarea, select, summary, [contented
 export function PressCurtain({
   label,
   targets,
+  showOnly = false,
   onEscape,
   panel,
   children,
 }: {
   label: string
   targets: () => readonly HTMLElement[] // 押してよい要素（今の画面に無ければ空。先頭のそばに吹き出しを出す）
+  showOnly?: boolean // 抜いた所を見せるだけで、押させず、焦点も当てない（押したあとの結果を見せるとき）
   onEscape: () => void
   panel: ReactNode
   children: ReactNode
@@ -41,7 +43,7 @@ export function PressCurtain({
   const escaped = useRef(onEscape)
   escaped.current = onEscape
   useEffect(() => {
-    const allowed = () => [...targets(), ...(root.current ? [root.current] : [])]
+    const allowed = () => [...(showOnly ? [] : targets()), ...(root.current ? [root.current] : [])]
     const inside = (at: EventTarget | null) => at instanceof Node && allowed().some(el => el.contains(at))
     const stop = (e: Event) => {
       e.preventDefault()
@@ -73,7 +75,7 @@ export function PressCurtain({
       window.removeEventListener("keydown", onKey, true)
       window.removeEventListener("contextmenu", onMenu, true)
     }
-  }, [targets])
+  }, [targets, showOnly])
 
   // 押してよい要素が替わるたびに、キーを外の範囲へ渡さない印を付け替え、焦点が外にあれば中へ移す
   useEffect(() => {
@@ -90,7 +92,7 @@ export function PressCurtain({
         marked = now
         if (now[0]) now[0].scrollIntoView({ block: "nearest", inline: "nearest" })
         const at = document.activeElement
-        if (!topModal() && ![...now, root.current].some(el => el?.contains(at)))
+        if (!showOnly && !topModal() && ![...now, root.current].some(el => el?.contains(at)))
           (focusablesIn(now)[0] ?? root.current)?.focus()
       }
       frame = requestAnimationFrame(follow)
@@ -100,7 +102,7 @@ export function PressCurtain({
       cancelAnimationFrame(frame)
       unmark()
     }
-  }, [targets])
+  }, [targets, showOnly])
 
   return (
     <section
@@ -111,7 +113,7 @@ export function PressCurtain({
       data-key-stop=""
       {...{ [CUTOUT_MARK]: "" }}
     >
-      <div className={styles.pressBlock} style={{ clipPath: outsideOf(holes) }} data-press-block />
+      <div className={styles.pressBlock} style={{ clipPath: outsideOf(showOnly ? [] : holes) }} data-press-block />
       <Holes holes={holes} />
       <div
         ref={bubble}
