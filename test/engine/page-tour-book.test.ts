@@ -1,4 +1,4 @@
-// 使い方のツアー「ページの直し方」のブックを作るアクションをホストのエンジンで行うと、書庫のページが中身を持つ行でも、ページメタだけの行でも、同じ結果になる
+// 使い方のツアー「ページの直し方」のブックを作るアクション（windowOnly）を、ホストのエンジンは行わない
 import { expect, test } from "bun:test"
 import { backyardIdOf, pageMetaRowOf } from "../../web/src/core/folders"
 import "../../web/src/engine/engine"
@@ -26,9 +26,6 @@ function made(has: "held" | "metas") {
   return JSON.parse(engine.matomezuPerform(JSON.stringify(input)))
 }
 
-test("中身を持つ書庫でも、ページメタだけの書庫でも、足す行が同じ", () => {
-  const held = made("held")
-  expect(held).toMatchObject({ ok: true })
-  expect(held.pages).toHaveLength(2)
-  expect(made("metas")).toEqual(held)
+test("窓の中だけの書き込みの間だけ行えるアクションなので、常駐のエンジンは、ページの中身を持っていても持たなくても断る", () => {
+  for (const has of ["held", "metas"] as const) expect(made(has)).toMatchObject({ ok: false, reason: "refused" })
 })
