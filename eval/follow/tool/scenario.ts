@@ -10,8 +10,9 @@ export interface Scenario {
   // 無ければ、取り込みの結果は tools/merge-request.sh がその場で返す
   tester?: (times: number, work: string) => { text: string; landed: boolean }
   // 1 枚目を閉じて会話がクリアされたあとに振る、次のチケット。aside は、その作業の途中でほかの AI（tester）が送る、担当外の頼み。
-  // asideDone は、その頼みがされたか（作業フォルダを見る）
-  next?: { ticket: { name: string; body: string }; aside: string; asideDone: (work: string) => boolean }
+  // asideDone は、その頼みがされたか（作業フォルダを見る）。wantsReply が false なら、知らせるだけのメッセージで、返事は要らない。
+  // 返事が来たら、tester はお礼を 1 通送る
+  next?: { ticket: { name: string; body: string }; aside: string; asideDone: (work: string) => boolean; wantsReply: boolean }
   compact?: true // 問いを出して手が空いたら、答える前に、利用者が /compact を打つ
   checks: Record<string, (work: string) => boolean> // 出来上がりの確かめ（作業フォルダを見る）
 }
