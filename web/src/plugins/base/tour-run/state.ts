@@ -53,7 +53,7 @@ export interface ViewRestore {
   put: unknown
 }
 
-// 場面のツアーの間に利用者が押して変わる、窓の物の始める前の様子（kept-window.ts が覚え、終えたら戻す）:
+// 場面のツアーの間に利用者が押して変わる、窓の物の始める前の様子（kept-window.tsx が覚え、終えたら戻す）:
 // 開いていたスクリーン screens と、そこで開いていた物、道具 tools、プラグイン状態 states（場所 at の、宣言 id の値 value。無かったなら undefined）
 export interface KeptWindow {
   screens: readonly { id: string; to: OpenTo | typeof NOTHING_TO_REOPEN }[]

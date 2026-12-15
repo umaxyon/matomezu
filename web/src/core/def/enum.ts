@@ -6,7 +6,7 @@ import type { EnumExtras, EnumTable, EnumValueExtras } from "../catalog"
 import type { MessageKey } from "../i18n/i18n"
 
 // 値が持つフィールドの形: 1 つの形か、いくつかの形のどれか（値の作りが 2 通り以上ある列挙）
-export type EnumValueShape = z.ZodObject | z.ZodUnion<readonly z.ZodObject[]>
+type EnumValueShape = z.ZodObject | z.ZodUnion<readonly z.ZodObject[]>
 
 export interface EnumDef<V extends EnumValueShape = EnumValueShape, Tt extends string = MessageKey> extends EnumExtras {
   id: string // 本当の id（例: @matomezu/dir:node-icon）
