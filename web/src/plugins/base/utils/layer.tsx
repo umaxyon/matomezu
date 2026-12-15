@@ -8,6 +8,9 @@ export const layerOf = (el: Element): Element => el.closest("dialog") ?? documen
 // 幕（dialog-host/CutoutModal）の印。幕は後ろの物を見せるだけなので、その中に重ねて描く先に選ばない
 export const CUTOUT_MARK = "data-cutout"
 
+// 幕が、周りに空けずに縁のとおりに囲む要素の印（窓を分ける区画。空けると、枠が隣の区画にはみ出す）
+export const CUTOUT_SNUG_MARK = "data-cutout-snug"
+
 // 開いているモーダルのダイアログのうち、いちばん上の物（幕は除く。文書の並びで最後の物。無ければ null）。モーダルの間は外を押せないので、そこで開く物はその中に描く
 export function topModal(): HTMLDialogElement | null {
   const modals = [...document.querySelectorAll("dialog")].filter(

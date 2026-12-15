@@ -9,6 +9,15 @@
   flex-direction: column;
   gap: 10px;
 }
+/* ほかのプラグインがスロットに置いた行（1 つも無ければ、行の間も空けない） */
+.addedRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.addedRows:empty {
+  display: none;
+}
 .fill {
   display: flex;
   flex: 1;

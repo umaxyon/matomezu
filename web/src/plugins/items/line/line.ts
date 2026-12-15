@@ -8,6 +8,7 @@ import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { allowedItems, richText, settingValue } from "../../base"
 import { CAPTION_OFFSET_MAX } from "./caption"
+import { canDrawLine } from "./connect"
 import { linesBelongingPoints, linesBounds, linesDrawnPaths } from "./drawn"
 import { HEADS } from "./heads"
 import { kit } from "./kit"
@@ -98,6 +99,7 @@ export const LINE = kit.defineConnector({
   bounds: (lines, areas, setting) => linesBounds(lines, areas, setting(LINE_ROUTE) === "elbow"),
   printBelongingPoints: (lines, areas, setting) => linesBelongingPoints(lines, areas, setting(LINE_ROUTE) === "elbow"),
   holds: linesHold,
+  canDraw: (page, from, to, catalog) => canDrawLine(catalog, page, from, to),
   idProps: ["exitPart", "enterPart"], // 接点パートは端の形の中身の id（写しが付け替える）
   drawnPathsOf: (lines, areas, setting) => linesDrawnPaths(lines, areas, setting(LINE_ROUTE) === "elbow"),
   // AI に見せる描いた色（ビューの CSS と同じ変数）

@@ -56,3 +56,21 @@ export function useCommandsShown(ids: readonly (CommandId | undefined)[]): boole
   )
   return [...marks].map(m => m === "1")
 }
+
+// どのコマンドを呼ぶかが描くときに決まる所（接点ハンドルなど）の口: コマンド ids のうち描いている場所で押せる物 enabled と、そこで呼ぶ run。押せる物が変わったときだけ描き直す
+export function useCommandsHere<Id extends CommandId>(
+  ids: readonly Id[],
+): { enabled: ReadonlySet<Id>; run(id: Id, ...args: CommandArgs<Id>): void } {
+  const defs = useInstance()
+  const at = useAt()
+  const marks = useStateWithHidden(s =>
+    ids.map(id => (at !== null && (commandLook(defs, s, at, id) & LOOK_ENABLED) !== 0 ? "1" : "0")).join(""),
+  )
+  const { command } = useStoreActions()
+  return {
+    enabled: new Set(ids.filter((_, i) => marks[i] === "1")),
+    run: (id, ...args) => {
+      if (at !== null) command(at, id, ...args)
+    },
+  }
+}

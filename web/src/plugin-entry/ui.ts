@@ -48,6 +48,8 @@ export {
   type CompactAnchor,
   CompactMarkdown,
   Confirm,
+  ConnectHandles,
+  ConnectLayer,
   ConsultThread,
   ControlCenterMaximizeScope,
   CopyButton,
