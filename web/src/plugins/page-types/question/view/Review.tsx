@@ -2,8 +2,9 @@
 
 import { useActions, useAllowedOn, useCommand, useMessages } from "../../../../plugin-api/ui"
 import { type AnswerSheet, consultStage, NO_CONSULT, sheetTakesAnswers } from "../../../base"
-import { ActionButton, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
+import { ActionButton, useLandmarkRef, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
 import { kit } from "../kit"
+import { QUESTION_SUBMIT_LANDMARK } from "../press-landmarks"
 import { answerIn, choicesOf } from "../question"
 import type { QuestionBinder } from "./Asked"
 import { answered, pickAgain } from "./answered"
@@ -33,6 +34,7 @@ export function Review({
   const settles = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
   const submitsInWindow = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
   const canSubmit = (windowOnly ? submitsInWindow : settles) && sheetTakesAnswers(sheet) && !again
+  const toSubmit = useLandmarkRef<HTMLButtonElement>(QUESTION_SUBMIT_LANDMARK.id)
   // 使い方のツアーの間は、答えずに閉じられない（ツアーを終えれば、シートごと消える）
   const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok && !windowOnly
   return (
@@ -92,6 +94,7 @@ export function Review({
         <span className={styles.gap} />
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
         <ActionButton
+          ref={toSubmit}
           primary
           disabled={!canSubmit}
           onClick={() =>

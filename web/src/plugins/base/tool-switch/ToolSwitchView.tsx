@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
 import { toolDef } from "../../../core/tools"
+import { stageIn } from "../../../core/window"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
@@ -27,6 +28,7 @@ import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { putForLandmark } from "../landmark/prepared-value"
 import { BIRD_TOOL } from "../note"
 import { BIRD_TOOL_LANDMARK, TOOL_SWITCH_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import { TOOL_SWITCH_TO_BIRD_LANDMARK } from "../usage-tour/press-landmarks"
 import { Tip } from "../utils/Tip"
 import { TOOL_NEXT } from "."
 import styles from "./ToolSwitchView.module.css"
@@ -89,6 +91,10 @@ export function ToolSwitch({
   const birdUsable = order.includes(BIRD_TOOL.id) && !unusable.includes(BIRD_TOOL.id)
   const read = useReadState()
   const { setTool } = useStoreActions()
+  // スクリーンの道具の切り替え（ステージの物でない）は、今の道具が鳥ツールでない間だけ、鳥ツールに替えさせる所になる
+  const toBird = useLandmarkRef<HTMLButtonElement>(TOOL_SWITCH_TO_BIRD_LANDMARK.id)
+  const onStage = useMatomezuState(s => at !== null && stageIn(s.window, at) !== undefined)
+  const leadsToBird = birdUsable && !onStage && tool !== BIRD_TOOL.id
   // 鳥ツールを指す間は、鳥ツールに替えて、その絵を前に出す（使えなければ替えない）
   const birdPrepare = useLandmarkPrepare<HTMLButtonElement>(BIRD_TOOL_LANDMARK.id, () => {
     if (at === null || !birdUsable) return () => {}
@@ -105,8 +111,9 @@ export function ToolSwitch({
       landmark(el)
       birdPrepare(el)
       birdButton(birdUsable ? null : el)
+      toBird(leadsToBird ? el : null)
     },
-    [landmark, birdPrepare, birdButton, birdUsable],
+    [landmark, birdPrepare, birdButton, birdUsable, toBird, leadsToBird],
   )
 
   useEffect(() => {

@@ -12,7 +12,7 @@ import { CutoutModal } from "../dialog-host/CutoutModal"
 import dialog from "../dialog-host/Dialog.module.css"
 import { PressCurtain } from "../dialog-host/PressCurtain"
 import { kit } from "../kit"
-import { landmarkElement } from "../landmark/landmarks"
+import { landmarkElement, landmarkElements } from "../landmark/landmarks"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { NOTE_STAND } from "../note"
 import { TOUR_SCOPE } from "./commands"
@@ -40,10 +40,7 @@ function pressNow(
   presses: readonly ShownPress[],
 ): { at: number; els: readonly HTMLElement[] } | typeof NOTHING_TO_PRESS {
   for (let at = presses.length - 1; at >= 0; at--) {
-    const els = (presses[at]?.landmarks ?? []).flatMap(name => {
-      const el = landmarkElement(name)
-      return el && pressable(el) ? [el] : []
-    })
+    const els = (presses[at]?.landmarks ?? []).flatMap(name => landmarkElements(name).filter(pressable))
     if (els.length > 0) return { at, els }
   }
   return NOTHING_TO_PRESS

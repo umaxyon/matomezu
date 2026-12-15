@@ -13,9 +13,12 @@ import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
 import { OneLineText } from "../text/OneLineText"
+import { useIsTourMail } from "../usage-tour/last-made"
+import { TOUR_MAIL_OPEN_LANDMARK } from "../usage-tour/press-landmarks"
 import { dateTimeText } from "../utils/shown-time"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_VISITED } from "./actions"
@@ -61,6 +64,8 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
   const writable = useOutboxLetterWritable()
   const person = usePersonSender(mail)
   const images = shown?.images ?? []
+  const isTourMail = useIsTourMail()
+  const tourOpen = useLandmarkRef<HTMLButtonElement>(TOUR_MAIL_OPEN_LANDMARK.id)
   return (
     <article className={styles.letter}>
       <p className={styles.sender}>
@@ -95,8 +100,13 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
             (isRecordPlace(to) ? (
               <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
             ) : (
-              open.choices.opens.map(c => (
-                <ActionButton key={c} primary={!Actions && c === open.choices.primary} onClick={() => open.run(c)}>
+              open.choices.opens.map((c, i) => (
+                <ActionButton
+                  key={c}
+                  ref={i === 0 && isTourMail(mail.id) ? tourOpen : undefined}
+                  primary={!Actions && c === open.choices.primary}
+                  onClick={() => open.run(c)}
+                >
                   {t(CHOICE_TITLES[c])}
                 </ActionButton>
               ))

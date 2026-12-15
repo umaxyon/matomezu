@@ -58,7 +58,7 @@ export const TicketCardView = memo(function TicketCardView({
   open: boolean // このチケットを上下に分けて見せている
   lit: boolean // ボードの案内がこのカードを照らしている
   actions: CardActions
-  tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ）
+  tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ。練習用のプロジェクトでは、どのレーンでも最初のカード）
 }) {
   const anchor = actions.anchor(ticket.id)
   const attach = useMemo(() => (tour ? all(anchor, tour) : anchor), [anchor, tour])

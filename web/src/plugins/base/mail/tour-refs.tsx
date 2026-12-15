@@ -7,6 +7,7 @@ import { INBOX_QUESTION } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { putForLandmark } from "../landmark/prepared-value"
+import { INBOX_AI_TAB_TO_OPEN_LANDMARK, INBOX_QUESTION_TAB_TO_OPEN_LANDMARK } from "../usage-tour/press-landmarks"
 import { useInboxRows } from "./hooks"
 import { FIRST_TAB, isOutboxTab, type MailboxTab, OUTBOX_LETTER_TAB } from "./inbox"
 import type { Mail } from "./mail"
@@ -30,6 +31,7 @@ function both<E>(a: Ref<E>, b: Ref<E>): Ref<E> {
 }
 
 // ランドマークごとの ref: whole は郵便箱の画面の根、tabs はタブの並び、list は一覧を包む箱、opened は右の郵便、question は区分「質問」のタブ、write は［書く］。
+// toQuestion・toAI は、ほかのタブを出している間の区分「質問」「AI」のタブ。
 // rows は今のタブの受信トレイの行（送信箱のタブでは空）
 export function useMailTourRefs(rows: readonly Mail[]) {
   const readPicked = useReadPluginState(kit, MAILBOX_PICKED)
@@ -67,6 +69,7 @@ export function useMailTourRefs(rows: readonly Mail[]) {
     showTab({ section: INBOX_QUESTION.id }),
     INBOX_LIST_LANDMARK.id,
   )
+  const toQuestion = useLandmarkRef<HTMLButtonElement>(INBOX_QUESTION_TAB_TO_OPEN_LANDMARK.id)
   const write = useLandmarkRef<HTMLButtonElement>(OUTBOX_WRITE_LANDMARK.id)
   const writePrepare = useLandmarkPrepare<HTMLButtonElement>(
     OUTBOX_WRITE_LANDMARK.id,
@@ -79,6 +82,11 @@ export function useMailTourRefs(rows: readonly Mail[]) {
     list: useMemo(() => both(list, listPrepare), [list, listPrepare]),
     opened: useMemo(() => both(opened, openedPrepare), [opened, openedPrepare]),
     question: useMemo(() => both(question, questionPrepare), [question, questionPrepare]),
+    toQuestion: useMemo(
+      () => both(both(question, questionPrepare), toQuestion),
+      [question, questionPrepare, toQuestion],
+    ),
+    toAI: useLandmarkRef<HTMLButtonElement>(INBOX_AI_TAB_TO_OPEN_LANDMARK.id),
     write: useMemo(() => both(write, writePrepare), [write, writePrepare]),
   }
 }

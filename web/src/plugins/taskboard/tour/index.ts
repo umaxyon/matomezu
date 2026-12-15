@@ -262,6 +262,6 @@ export const TASKBOARD_LANDMARKS = [
 ]
 
 export type * from "./map-landmarks"
-export { TOUR_PRACTICE_PROJECT_MAKE, TOUR_PRACTICE_TICKET_MAKE } from "./practice"
+export { TOUR_PRACTICE_PROJECT_MAKE, TOUR_PRACTICE_TICKET_ASSIGN, TOUR_PRACTICE_TICKET_MAKE } from "./practice"
 export type * from "./ticket-landmarks"
 export { TOUR_PROJECT_MAKE, TOUR_STORY }

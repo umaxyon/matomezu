@@ -1238,4 +1238,15 @@ export const FR_BASE = {
   "@matomezu/base:Box to tell an AI": "Cadre de note pour une IA",
   "@matomezu/base:Page tour: bird told":
     "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser une note à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
+  "@matomezu/base:Change to the bird tool": "Passer à l’outil oiseau",
+  "@matomezu/base:Send the note": "Envoyer la note",
+  "@matomezu/base:Direct orders tab": "Onglet « Ordres directs »",
+  "@matomezu/base:Ask the administrator to hand the work": "Demander à l’administrateur de confier le travail",
+  "@matomezu/base:Practice AI in the recipients": "IA d’entraînement parmi les destinataires",
+  "@matomezu/base:Hand the work to the practice AI": "Confier le travail à l’IA d’entraînement",
+  "@matomezu/base:Open the questions tab": "Ouvrir l’onglet « Questions »",
+  "@matomezu/base:Open the AI tab": "Ouvrir l’onglet « IA »",
+  "@matomezu/base:Last mail of the tour": "Dernier courrier de la visite",
+  "@matomezu/base:Open what the mail of the tour points at": "Ouvrir ce que désigne le courrier de la visite",
+  "@matomezu/base:Close the work of the tour": "Clôturer le travail de la visite",
 } as const satisfies Partial<Record<MessageKey, string>>

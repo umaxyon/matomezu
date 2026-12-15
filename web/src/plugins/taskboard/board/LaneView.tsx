@@ -18,6 +18,7 @@ import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
 import { all, useLaneTourRefs } from "../tour/tour-refs"
+import { usePracticeProject } from "../tour/useTourProject"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
 import { SortTray } from "./SortTray"
@@ -65,6 +66,8 @@ export function LaneView({
   const setRules = (next: SortRules) =>
     updateSorts(now => ({ ...now, [project.id]: { ...now[project.id], [lane.id]: next } }))
   const tourRefs = useLaneTourRefs()
+  // 練習用のプロジェクトでは、チケットがどのレーンへ動いても、カードを指せる
+  const practicing = usePracticeProject() === project.id
   const [trayOpen, setTrayOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
   const [settling, setSettling] = useState(false)
@@ -164,7 +167,7 @@ export function LaneView({
           project.tags.map(tag => tag.id),
         ).map((ticket, i) => (
           <TicketCardView
-            tour={tour && i === 0 ? tourRefs.card : undefined}
+            tour={(tour || practicing) && i === 0 ? tourRefs.card : undefined}
             key={ticket.id}
             size={size}
             shows={project.cardShows}
