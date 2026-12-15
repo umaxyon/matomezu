@@ -879,7 +879,7 @@ A card appears in an empty place. Write its name on the right.`,ja:`新しい**�
 
 The button at the right end fits all the cards.`,ja:`ストーリーマップを**拡大・縮小**します。
 
-右端のボタンは、全部のカードが収まる大きさにします。`},"Ticket tour":{en:"Ticket",ja:"チケット"},"Ticket screen of the tour":{en:"Ticket screen of the tour",ja:"ツアーのチケットスクリーン"},"Edit button of a ticket's name":{en:"Edit button of a ticket's name",ja:"チケットの名前を直すボタン"},"Assignees of a ticket":{en:"Assignees of a ticket",ja:"チケットの担当"},"Priority and volume of a ticket":{en:"Priority and volume of a ticket",ja:"チケットの優先度と量"},"Tags of a ticket":{en:"Tags of a ticket",ja:"チケットのタグ"},"Story of a ticket":{en:"Story of a ticket",ja:"チケットのストーリー"},"Body of a ticket":{en:"Body of a ticket",ja:"チケットの本文"},"History of a ticket":{en:"History of a ticket",ja:"チケットの履歴"},"Lock button of a ticket":{en:"Lock button of a ticket",ja:"チケットのロックのボタン"},"Ticket tour: whole":{en:`The **ticket screen**.
+右端のボタンは、全部のカードが収まる大きさにします。`},"Ticket tour":{en:"Ticket",ja:"チケット"},"Ticket screen of the tour":{en:"Ticket screen of the tour",ja:"ツアーのチケットスクリーン"},"Edit button of a ticket's name":{en:"Edit button of a ticket's name",ja:"チケットの名前を直すボタン"},"Assignees of a ticket":{en:"Assignees of a ticket",ja:"チケットの担当"},"Priority and volume of a ticket":{en:"Priority and volume of a ticket",ja:"チケットの優先度と規模"},"Tags of a ticket":{en:"Tags of a ticket",ja:"チケットのタグ"},"Story of a ticket":{en:"Story of a ticket",ja:"チケットのストーリー"},"Body of a ticket":{en:"Body of a ticket",ja:"チケットの本文"},"History of a ticket":{en:"History of a ticket",ja:"チケットの履歴"},"Lock button of a ticket":{en:"Lock button of a ticket",ja:"チケットのロックのボタン"},"Ticket tour: whole":{en:`The **ticket screen**.
 
 See and edit one ticket here.`,ja:`**チケットスクリーン**です。
 
@@ -889,9 +889,9 @@ Pick the ticket with the **bird tool**, choose an AI, and press **Assign**.`,ja:
 
 **鳥ツール**でチケットを押し、AI を選んで［担当にする］を押します。`},"Ticket tour: steps":{en:`Set the **priority** and the **volume** with the sliders.
 
-The volume is the size of the work.`,ja:`**優先度**と**量**は、つまみで決めます。
+The volume is the size of the work.`,ja:`**優先度**と**規模**は、つまみで決めます。
 
-量は、作業の大きさです。`},"Ticket tour: tags":{en:`The **tags** of the ticket.
+規模は、作業の大きさです。`},"Ticket tour: tags":{en:`The **tags** of the ticket.
 
 Attach one with the **+** button.`,ja:`チケットの**タグ**です。
 

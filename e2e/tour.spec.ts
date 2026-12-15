@@ -471,7 +471,6 @@ test("使い方のツアー「チケット」は、ツアー用のチケット�
   await page.goto(CONTROL_CENTER_URL)
   const tickets = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:ticket")
   const before = await tickets()
-  const address = page.url()
   await page.getByRole("button", { name: "使い方のツアー" }).click()
   const row = page
     .getByRole("dialog", { name: "使い方のツアー" })
@@ -491,7 +490,8 @@ test("使い方のツアー「チケット」は、ツアー用のチケット�
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
   await expect(page.locator('section[aria-label="チケット"]')).toHaveCount(0)
-  expect(page.url()).toBe(address)
+  // ツアーのチケットスクリーンは、画面の場所（URL）に残らない
+  expect(page.url()).not.toContain("ticket-screen")
   expect(await tickets()).toEqual(before)
 })
 

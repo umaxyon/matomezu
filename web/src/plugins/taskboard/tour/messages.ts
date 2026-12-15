@@ -119,7 +119,7 @@ export const TOUR_MESSAGES = defineMessages({
   "Ticket screen of the tour": { en: "Ticket screen of the tour", ja: "ツアーのチケットスクリーン" },
   "Edit button of a ticket's name": { en: "Edit button of a ticket's name", ja: "チケットの名前を直すボタン" },
   "Assignees of a ticket": { en: "Assignees of a ticket", ja: "チケットの担当" },
-  "Priority and volume of a ticket": { en: "Priority and volume of a ticket", ja: "チケットの優先度と量" },
+  "Priority and volume of a ticket": { en: "Priority and volume of a ticket", ja: "チケットの優先度と規模" },
   "Tags of a ticket": { en: "Tags of a ticket", ja: "チケットのタグ" },
   "Story of a ticket": { en: "Story of a ticket", ja: "チケットのストーリー" },
   "Body of a ticket": { en: "Body of a ticket", ja: "チケットの本文" },
@@ -136,7 +136,7 @@ export const TOUR_MESSAGES = defineMessages({
   },
   "Ticket tour: steps": {
     en: "Set the **priority** and the **volume** with the sliders.\n\nThe volume is the size of the work.",
-    ja: "**優先度**と**量**は、つまみで決めます。\n\n量は、作業の大きさです。",
+    ja: "**優先度**と**規模**は、つまみで決めます。\n\n規模は、作業の大きさです。",
   },
   "Ticket tour: tags": {
     en: "The **tags** of the ticket.\n\nAttach one with the **+** button.",
