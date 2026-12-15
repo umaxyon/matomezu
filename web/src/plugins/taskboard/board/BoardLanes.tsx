@@ -52,11 +52,12 @@ export function BoardLanes({
   )
   return (
     <div ref={ref} className={styles.lanes} data-lane-max={maxLane !== undefined}>
-      {lanes.map(lane => (
+      {lanes.map((lane, i) => (
         <LaneView
           key={lane.id}
           project={project}
           top={top}
+          tour={ref !== undefined && i === 0}
           lane={lane}
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}

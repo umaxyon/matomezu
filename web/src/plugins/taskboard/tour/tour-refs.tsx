@@ -13,32 +13,50 @@ import { PROJECT_BOARD_SHOWN, type ShownBoard, STORY_MAP_SHOWN, shownBoardOf, wi
 import {
   BOARD_LANES_LANDMARK,
   BOARD_SWITCH_LANDMARK,
+  LANE_MAXIMIZE_LANDMARK,
+  LANE_SORT_LANDMARK,
+  LANE_TITLE_LANDMARK,
+  PROJECT_CHECK_LANDMARK,
+  PROJECT_GRIP_LANDMARK,
   PROJECT_LIST_LANDMARK,
+  PROJECT_SETTINGS_LANDMARK,
   STORY_MAP_LANDMARK,
   TASKBOARD_WHOLE_LANDMARK,
+  TICKET_ADD_LANDMARK,
+  TICKET_CARD_LANDMARK,
 } from "."
 
-type Ref<E> = (el: E | null) => void
+// biome-ignore lint/suspicious/noConfusingVoidType: 何も返さない ref と、片付けの関数を返す ref の両方を受ける
+type Ref<E> = (el: E | null) => (() => void) | undefined | void
 
-function all<E>(...refs: readonly Ref<E>[]): Ref<E> {
+// 同じ要素に付ける ref をまとめた物。片付けの関数を返す ref はそれで、返さない ref は null を渡して外す
+export function all<E>(...refs: readonly Ref<E>[]): (el: E) => () => void {
   return el => {
-    for (const ref of refs) ref(el)
+    const ends = refs.map(ref => ref(el) ?? (() => ref(null)))
+    return () => {
+      for (const end of ends) end()
+    }
   }
 }
 
-// プロジェクトの一覧の根に付ける ref: 一覧のランドマークと、一覧を開く準備
-export function useProjectListTourRef(): Ref<HTMLElement> {
+// プロジェクトの一覧の ref: whole は一覧の根（一覧のランドマークと、一覧を開く準備）、check・grip は最初に出ているプロジェクトの行のチェックとつまみ
+export function useProjectListTourRefs() {
   const readOpen = useReadPluginState(kit, LIST_OPEN)
   const setOpen = useSetPluginState(kit, LIST_OPEN)
   const landmark = useLandmarkRef<HTMLElement>(PROJECT_LIST_LANDMARK.id)
-  const open = useLandmarkPrepare<HTMLElement>(PROJECT_LIST_LANDMARK.id, () =>
-    putForLandmark(() => readOpen(), setOpen, true),
-  )
-  return useMemo(() => all(landmark, open), [landmark, open])
+  const show = () => putForLandmark(() => readOpen(), setOpen, true)
+  const open = useLandmarkPrepare<HTMLElement>(PROJECT_LIST_LANDMARK.id, show)
+  const openCheck = useLandmarkPrepare<HTMLElement>(PROJECT_CHECK_LANDMARK.id, show)
+  const openGrip = useLandmarkPrepare<HTMLElement>(PROJECT_GRIP_LANDMARK.id, show)
+  return {
+    whole: useMemo(() => all(landmark, open, openCheck, openGrip), [landmark, open, openCheck, openGrip]),
+    check: useLandmarkRef<HTMLInputElement>(PROJECT_CHECK_LANDMARK.id),
+    grip: useLandmarkRef<HTMLSpanElement>(PROJECT_GRIP_LANDMARK.id),
+  }
 }
 
 // プロジェクトの画面の ref: whole はタスクボードの並びの根（プロジェクトが無ければ、その文の箱）、
-// 最初に出ているタスクボード（first。無ければ undefined）の slot はその 1 枚の入れ物（ボードを替える準備を結ぶ）、switch は切り替え、lanes はレーンの並び、map はストーリーの地図。
+// 最初に出ているタスクボード（first。無ければ undefined）の slot はその 1 枚の入れ物（ボードを替える準備を結ぶ）、settings・addTicket は題の帯の歯車と［＋ チケット］、switch は切り替え、lanes はレーンの並び、map はストーリーの地図。
 // stories は first のストーリー
 export function useTaskboardTourRefs(first: string | undefined, stories: readonly Story[]) {
   const readShown = useReadPluginState(kit, SHOWN_BOARD)
@@ -59,12 +77,35 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
     )
   }
   const lanesPrepare = useLandmarkPrepare<HTMLDivElement>(BOARD_LANES_LANDMARK.id, show(PROJECT_BOARD_SHOWN))
+  const titlePrepare = useLandmarkPrepare<HTMLDivElement>(LANE_TITLE_LANDMARK.id, show(PROJECT_BOARD_SHOWN))
+  const sortPrepare = useLandmarkPrepare<HTMLDivElement>(
+    LANE_SORT_LANDMARK.id,
+    show(PROJECT_BOARD_SHOWN),
+    LANE_MAXIMIZE_LANDMARK.id,
+  )
+  const maximizePrepare = useLandmarkPrepare<HTMLDivElement>(LANE_MAXIMIZE_LANDMARK.id, show(PROJECT_BOARD_SHOWN))
+  const cardPrepare = useLandmarkPrepare<HTMLDivElement>(TICKET_CARD_LANDMARK.id, show(PROJECT_BOARD_SHOWN))
   const mapPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_LANDMARK.id, show(STORY_MAP_SHOWN))
   return {
     whole: useLandmarkRef<HTMLDivElement>(TASKBOARD_WHOLE_LANDMARK.id),
-    slot: useMemo(() => all(lanesPrepare, mapPrepare), [lanesPrepare, mapPrepare]),
+    slot: useMemo(
+      () => all(lanesPrepare, titlePrepare, sortPrepare, maximizePrepare, cardPrepare, mapPrepare),
+      [lanesPrepare, titlePrepare, sortPrepare, maximizePrepare, cardPrepare, mapPrepare],
+    ),
+    settings: useLandmarkRef<HTMLButtonElement>(PROJECT_SETTINGS_LANDMARK.id),
+    addTicket: useLandmarkRef<HTMLButtonElement>(TICKET_ADD_LANDMARK.id),
     switch: useLandmarkRef<HTMLSpanElement>(BOARD_SWITCH_LANDMARK.id),
     lanes: useLandmarkRef<HTMLDivElement>(BOARD_LANES_LANDMARK.id),
     map: useLandmarkRef<HTMLDivElement>(STORY_MAP_LANDMARK.id),
+  }
+}
+
+// 最初に出ているタスクボードの最初のレーンの ref（title はタイトル帯、sort・maximize はそのボタン、card は最初のチケットカード）
+export function useLaneTourRefs() {
+  return {
+    title: useLandmarkRef<HTMLDivElement>(LANE_TITLE_LANDMARK.id),
+    sort: useLandmarkRef<HTMLButtonElement>(LANE_SORT_LANDMARK.id),
+    maximize: useLandmarkRef<HTMLButtonElement>(LANE_MAXIMIZE_LANDMARK.id),
+    card: useLandmarkRef<HTMLDivElement>(TICKET_CARD_LANDMARK.id),
   }
 }

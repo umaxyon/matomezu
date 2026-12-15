@@ -17,6 +17,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
+import { all, useLaneTourRefs } from "../tour/tour-refs"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
 import { SortTray } from "./SortTray"
@@ -35,6 +36,7 @@ export interface LaneDrag {
 export function LaneView({
   project,
   top,
+  tour,
   lane,
   tickets,
   workrooms,
@@ -46,6 +48,7 @@ export function LaneView({
 }: {
   project: Project
   top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
+  tour: boolean // 使い方のツアーのランドマークを付けるレーンか（最初に出ているタスクボードの、最初のレーンだけ）
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）
@@ -61,6 +64,7 @@ export function LaneView({
   const rules: SortRules = sorts[project.id]?.[lane.id] ?? DEFAULT_SORT
   const setRules = (next: SortRules) =>
     updateSorts(now => ({ ...now, [project.id]: { ...now[project.id], [lane.id]: next } }))
+  const tourRefs = useLaneTourRefs()
   const [trayOpen, setTrayOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
   const [settling, setSettling] = useState(false)
@@ -78,6 +82,13 @@ export function LaneView({
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
+  const laneAnchor = lane.id !== UNSORTED ? anchor(lane.id, { subject: PROJECT.id, id: project.id }) : undefined
+  const { title: titleLandmark, sort: sortLandmark } = tourRefs
+  const titleRef = useMemo(() => {
+    if (!tour) return laneAnchor
+    return laneAnchor ? all<HTMLDivElement>(laneAnchor, titleLandmark) : titleLandmark
+  }, [tour, laneAnchor, titleLandmark])
+  const sortRef = useMemo(() => (tour ? all(setOpener, sortLandmark) : setOpener), [tour, sortLandmark])
   const ticketOpener = useOpenTicket()
   const openMenu = useContextMenu(TICKET_CONTEXT)
   const workingOf = useWorkingOf(project)
@@ -106,7 +117,7 @@ export function LaneView({
       {...drag?.rowProps}
     >
       <div
-        ref={lane.id !== UNSORTED ? anchor(lane.id, { subject: PROJECT.id, id: project.id }) : undefined}
+        ref={titleRef}
         className={styles.title}
         data-draggable={drag !== undefined}
         {...drag?.gripProps}
@@ -116,7 +127,7 @@ export function LaneView({
         }}
       >
         <button
-          ref={setOpener}
+          ref={sortRef}
           type="button"
           className={styles.sort}
           aria-label={t("Sort cards")}
@@ -132,6 +143,7 @@ export function LaneView({
           <span className={styles.count} data-lane-count>{` / ${tickets.length}`}</span>
         ) : null}
         <button
+          ref={tour ? tourRefs.maximize : undefined}
           type="button"
           className={styles.max}
           aria-label={maximized ? t("Restore size") : t("Maximize")}
@@ -150,8 +162,9 @@ export function LaneView({
           tickets,
           rules,
           project.tags.map(tag => tag.id),
-        ).map(ticket => (
+        ).map((ticket, i) => (
           <TicketCardView
+            tour={tour && i === 0 ? tourRefs.card : undefined}
             key={ticket.id}
             size={size}
             shows={project.cardShows}

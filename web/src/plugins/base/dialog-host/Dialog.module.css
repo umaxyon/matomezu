@@ -664,6 +664,7 @@ svg.cutoutCurtain {
 .cutoutShade {
   fill: rgba(0, 0, 0, 0.55);
 }
+/* 角の丸みは、CutoutModal.tsx の HOLE_RADIUS とそろえる */
 .cutoutFrame {
   position: absolute;
   border: 3px solid var(--skin-accent);

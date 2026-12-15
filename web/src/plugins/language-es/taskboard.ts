@@ -362,14 +362,46 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Projects screen": "Pantalla de proyectos",
   "@matomezu/taskboard:Board switch": "Cambio de tablero",
   "@matomezu/taskboard:Task board": "Tablero de tareas",
+  "@matomezu/taskboard:Show a project": "Mostrar un proyecto",
+  "@matomezu/taskboard:Project grip": "Tirador del proyecto",
+  "@matomezu/taskboard:Make a project button": "Botón para crear un proyecto",
+  "@matomezu/taskboard:Import a project button": "Botón para importar un proyecto",
+  "@matomezu/taskboard:Project settings button": "Botón de configuración del proyecto",
+  "@matomezu/taskboard:Add ticket button": "Botón para añadir un ticket",
+  "@matomezu/taskboard:Lane title": "Título del carril",
+  "@matomezu/taskboard:Sort button of a lane": "Botón para ordenar un carril",
+  "@matomezu/taskboard:Maximize button of a lane": "Botón para maximizar un carril",
+  "@matomezu/taskboard:Ticket card": "Tarjeta de ticket",
+  "@matomezu/taskboard:Make the project of the task board tours":
+    "Crear el proyecto de los recorridos del tablero de tareas",
+  "@matomezu/taskboard:Tour project": "Proyecto del recorrido",
+  "@matomezu/taskboard:Tour story: login": "Crear la pantalla de inicio de sesión",
+  "@matomezu/taskboard:Tour story: settings": "Crear la pantalla de configuración",
+  "@matomezu/taskboard:Tour ticket: screen": "Dibujar la pantalla",
+  "@matomezu/taskboard:Tour ticket: fields": "Colocar los campos de entrada",
+  "@matomezu/taskboard:Tour ticket: errors": "Escribir los mensajes de error",
+  "@matomezu/taskboard:Tour ticket: settings": "Colocar los ajustes",
+  "@matomezu/taskboard:Tour ticket: save": "Añadir el botón de guardar",
+  "@matomezu/taskboard:Tour ticket body": "Escriba aquí lo que le pide a una IA.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "El trabajo que encarga a las IA se guarda como tickets, ordenados aquí por proyecto.",
+    "El trabajo que pide a las IA se guarda como **tickets**, por **proyecto**.\n\nEste es un proyecto de muestra creado para el recorrido.",
   "@matomezu/taskboard:Taskboard tour: list":
-    "Elija los proyectos que se muestran aquí. También aquí se crean e importan proyectos.",
-  "@matomezu/taskboard:Taskboard tour: switch": "Cambie entre el mapa de historias y el tablero del proyecto.",
-  "@matomezu/taskboard:Taskboard tour: lanes":
-    "Una columna por cada etapa del trabajo. Las tarjetas de los tickets se alinean en ella; pulse una para abrir el ticket.",
-  "@matomezu/taskboard:Taskboard tour: story map": "Los grupos de tickets (historias) se disponen en un mapa.",
-  "@matomezu/taskboard:Taskboard tour: assignee":
-    "Elija la sala de trabajo de una IA como responsable de un ticket, y esa IA se encarga de él.",
+    "La **lista de proyectos**.\n\nPulse el encabezado para abrirla y cerrarla.",
+  "@matomezu/taskboard:Taskboard tour: check":
+    "Marque un proyecto para mostrar su tablero de tareas a la derecha.\n\nPuede mostrar varios.",
+  "@matomezu/taskboard:Taskboard tour: grip": "Arrastre el tirador para cambiar el orden de los proyectos.",
+  "@matomezu/taskboard:Taskboard tour: create": "Cree aquí un **proyecto** nuevo.",
+  "@matomezu/taskboard:Taskboard tour: import": "Importe aquí un proyecto desde un archivo exportado.",
+  "@matomezu/taskboard:Taskboard tour: settings":
+    "**Configuración del proyecto**.\n\nCambie aquí:\n\n- los carriles\n- las etiquetas\n- el aspecto de las tarjetas",
+  "@matomezu/taskboard:Taskboard tour: add ticket":
+    "Pida a una IA que cree un **ticket**.\n\nEl botón aparece cuando se ha unido una IA.",
+  "@matomezu/taskboard:Taskboard tour: switch":
+    "Cambie lo que muestra el tablero de tareas:\n\n- **Tablero del proyecto**: tickets por etapa\n- **Mapa de historias**: grupos de tickets",
+  "@matomezu/taskboard:Taskboard tour: lane":
+    "Un **carril** es una etapa del trabajo.\n\nAquí aparecen su nombre y el número de tickets.",
+  "@matomezu/taskboard:Taskboard tour: lane tools":
+    "El botón izquierdo **ordena** las tarjetas.\n\nEl derecho **maximiza** el carril.",
+  "@matomezu/taskboard:Taskboard tour: card":
+    "Un **ticket** se muestra como una tarjeta.\n\nPúlsela para abrir el ticket.",
 } as const satisfies Partial<Record<MessageKey, string>>

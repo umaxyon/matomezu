@@ -2,20 +2,23 @@
 // インポートできない窓（ビジターの窓）には出さない
 import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { LineIcon, useCanImportArchive } from "../../base/ui"
+import { LineIcon, useCanImportArchive, useLandmarkRef } from "../../base/ui"
 import { kit } from "../kit"
+import { PROJECT_IMPORT_LANDMARK } from "../tour"
 import { ImportProjectDialog } from "./ImportProjectDialog"
 import styles from "./ImportProjectDialog.module.css"
 
 export function ImportProjectButton() {
   const t = useMessages(kit)
   const can = useCanImportArchive()
+  const landmark = useLandmarkRef<HTMLButtonElement>(PROJECT_IMPORT_LANDMARK.id)
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   if (!can) return null
   return (
     <>
       <button
+        ref={landmark}
         type="button"
         className={styles.import}
         title={t("Import a project")}
