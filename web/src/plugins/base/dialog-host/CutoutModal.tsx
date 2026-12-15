@@ -1,11 +1,12 @@
 // 指す物を抜いて重ねるモーダル: 窓の全体を幕で暗くし、指す物（target が返す窓の中の四角。要素からは boxAround で測る）の所だけ幕を抜いて枠で囲み、そばに吹き出し（children）を出す。
-// 指す物と一緒に見せる物（also が返す四角。指す物のボタンが出した画面など）があれば、そこも幕を抜いて枠で囲む（吹き出しは、どれも隠さない所に出す。入る所が無ければ、指す物だけを避ける）。
+// 指す物と一緒に見せる物（also が返す四角。指す物のボタンが出した画面など）があれば、そこも幕を抜いて枠で囲む（吹き出しは、どれも隠さない所に出す。入る所が無ければ、指す物だけを避ける。どこに出しても指す物を隠すなら、横長で低くして窓の端に寄せる）。
 // 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に、指すときより大きく出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { sameData } from "../../../core/same"
 import { CUTOUT_MARK, CUTOUT_SNUG_MARK } from "../utils/layer"
-import { bubbleAt, type WindowBox } from "./cutout-place"
+import { bubbleAt, lowBubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
 // 抜いた所の、指す物からのゆとり
@@ -34,7 +35,9 @@ export function CutoutModal({
   const bubble = useRef<HTMLDivElement>(null)
   const [hole, setHole] = useState<WindowBox | null>(null)
   const [extra, setExtra] = useState<readonly WindowBox[]>([])
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [size, setSize] = useState({ width: 0, height: 0, low: false })
+  const [view, setView] = useState(viewNow)
+  const [lowFor, setLowFor] = useState<string | null>(null) // 吹き出しを横長で低くして出す、抜いた所と窓の大きさ（placeKey）
   useLayoutEffect(() => {
     const d = ref.current
     if (!d) return
@@ -65,7 +68,7 @@ export function CutoutModal({
     document.addEventListener("toggle", onToggle, { capture: true }) // toggle は泡立たない
     return () => document.removeEventListener("toggle", onToggle, { capture: true })
   }, [focus])
-  // 指す物と吹き出しの大きさを、描くたびに測り直す（変わったときだけ描き直す）
+  // 指す物と吹き出しと窓の大きさを、描くたびに測り直す（変わったときだけ描き直す）
   useEffect(() => {
     let frame = 0
     const measure = () => {
@@ -74,19 +77,26 @@ export function CutoutModal({
       setHole(prev => (sameBox(prev, next) ? prev : next))
       const more = next && also ? also().map(holeOf) : []
       setExtra(prev => (prev.length === more.length && prev.every((b, i) => sameBox(b, more[i] ?? null)) ? prev : more))
+      setView(prev => (sameData(prev, viewNow()) ? prev : viewNow()))
       const b = bubble.current
-      if (b)
-        setSize(prev =>
-          prev.width === b.offsetWidth && prev.height === b.offsetHeight
-            ? prev
-            : { width: b.offsetWidth, height: b.offsetHeight },
-        )
+      if (b) {
+        const now = { width: b.offsetWidth, height: b.offsetHeight, low: b.dataset.low !== undefined }
+        setSize(prev => (sameData(prev, now) ? prev : now))
+      }
       frame = requestAnimationFrame(measure)
     }
     measure()
     return () => cancelAnimationFrame(frame)
   }, [target, also])
-  const at = bubbleAt(hole, size, { width: innerWidth, height: innerHeight }, extra)
+  // いつもの形で測って、どこに出しても指す物を隠すなら、抜いた所か窓の大きさが変わるまで、横長で低い形にする
+  const placeKey = JSON.stringify([hole, extra, view])
+  const low = lowFor === placeKey
+  const beside = low ? null : bubbleAt(hole, size, view, extra)
+  const covers = !low && !size.low && beside === null
+  useLayoutEffect(() => {
+    if (covers) setLowFor(placeKey)
+  }, [covers, placeKey])
+  const at = beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view)
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
     <dialog
@@ -111,6 +121,7 @@ export function CutoutModal({
         className={styles.cutoutBubble}
         data-centered={hole ? undefined : ""}
         data-wide={wide ? "" : undefined}
+        data-low={low ? "" : undefined}
         style={{ left: at.left, top: at.top }}
       >
         {children(hole !== null)}
@@ -118,6 +129,9 @@ export function CutoutModal({
     </dialog>
   )
 }
+
+// 今の窓の大きさ
+const viewNow = () => ({ width: innerWidth, height: innerHeight })
 
 // 抜いた所の角の丸みと枠の太さ（Dialog.module.css の cutoutHole と同じ）
 const HOLE_RADIUS = 8

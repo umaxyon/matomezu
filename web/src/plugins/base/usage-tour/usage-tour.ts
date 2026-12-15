@@ -51,9 +51,9 @@ export const USAGE_TOUR = kit.defineEnum({
     spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
     // ツアー用データを作るアクションの id の並び（ツアーを始めるとき、並びの順に引数 TourDataArgs で行う）
     tourData: z.array(TEXT).min(1).optional(),
-    // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
+    // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す（要る作例の無い組み立てでも、同じように出す）。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
     visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
-    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
+    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、一覧に出さない（visitors で、ツアー用データを作らずに出せると名乗った物は出す）
     needsExamples: z.literal(true).optional(),
   }),
 })

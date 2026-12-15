@@ -3,9 +3,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { enumValuesOf } from "../../../web/src/core/enum"
+import { backyardIdOf, type Folder } from "../../../web/src/core/folders"
 import { currentScreen } from "../../../web/src/core/window"
 import { LANDMARK } from "../../../web/src/plugins/base/landmark/landmark"
 import { TourSpotsSchema } from "../../../web/src/plugins/base/tour-run/spot"
+import { TOUR_BOOK } from "../../../web/src/plugins/base/usage-tour/page-tour"
 import {
   TOUR_PICTURE,
   USAGE_TOUR,
@@ -13,8 +15,9 @@ import {
   type UsageTourData,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
+import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, worldRows } from "../../support"
 
 afterEach(cleanup)
 
@@ -56,6 +59,15 @@ for (const tour of tours) {
 
 test("ブックスクリーンで画面のあらましを始めると、最初のスポットでコントロールセンターに替わり、最後まで見て終えるとブックスクリーンに戻る", () => {
   const store = renderScreen()
+  // ツアー用のブックを置くバックヤードのフォルダ（常駐が起動のときに作る）
+  const yard: Folder = {
+    folderRole: "backyard",
+    id: backyardIdOf(TOUR_BOOK.id),
+    backyard: TOUR_BOOK.id,
+    lineup: [],
+  }
+  const { pages, folders } = worldRows(SAMPLE_BOOKS)
+  act(() => store.receive({ pages, folders: [...folders, yard], settings: {} }, []))
   const current = () => currentScreen(store.state.getState().window).def
   const bookScreen = current()
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))

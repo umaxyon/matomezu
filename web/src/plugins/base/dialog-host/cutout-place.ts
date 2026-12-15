@@ -12,7 +12,7 @@ export interface WindowBox {
 // 吹き出しと抜いた所の間、吹き出しと窓の端の間
 const BUBBLE_GAP = 12
 
-// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、少しだけ重なれば入るなら右か左の窓の端、それも無理なら窓の真ん中。
+// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、少しだけ重なれば入るなら右か左の窓の端、それも無理なら null（lowBubbleAt で出す）。
 // 横（上下に出すとき）と縦（左右に出すとき）は抜いた所の真ん中に合わせ、窓の端からはみ出さないよう寄せる。hole が無ければ窓の真ん中。
 // 一緒に抜く所 also があれば、まずどれも隠さない所を同じ順に探し、無ければ hole だけを避ける
 export function bubbleAt(
@@ -20,15 +20,23 @@ export function bubbleAt(
   size: { width: number; height: number },
   view: { width: number; height: number },
   also: readonly WindowBox[] = [],
-): { left: number; top: number } {
-  const center = { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
-  if (!hole) return center
+): { left: number; top: number } | null {
+  if (!hole) return { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
   return (
     (also.length > 0 ? beside(around([hole, ...also]), size, view) : null) ??
     beside(hole, size, view) ??
-    atEdge(hole, size, view) ??
-    center
+    atEdge(hole, size, view)
   )
+}
+
+// どこに出しても hole を隠す吹き出し（横長で低くした物）の左上: 窓の下の端（上のほうに見出しなどの読む物が多い）。上の端なら hole に重ならないときは、上の端
+export function lowBubbleAt(
+  hole: WindowBox,
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number } {
+  const free = BUBBLE_GAP + size.height <= hole.top
+  return { left: (view.width - size.width) / 2, top: free ? BUBBLE_GAP : view.height - size.height - BUBBLE_GAP }
 }
 
 // 右か左の窓の端に寄せれば、hole に重なるのが幅の 4 分の 1 までの所（重なりの少ない側。どちらも超えれば null）
