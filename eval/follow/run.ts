@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { ensureBinary } from "../drawing/tool/resident"
 import { CACHE, type Lab, makeLab, must, STATE } from "./tool/lab"
 import type { Mark, Run } from "./tool/marks"
-import { CODEX_CONFIG, type FollowProgram, PROGRAMS, read } from "./tool/programs"
+import { type FollowProgram, PROGRAMS, read } from "./tool/programs"
 import { report } from "./tool/report"
 import type { Scenario } from "./tool/scenario"
 import { dialogOf, startTui } from "./tool/tui"
@@ -59,7 +59,7 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
     await lab?.resident.stop()
   }
   try {
-    lab = await makeLab(dir, binary, s.files, CODEX_CONFIG)
+    lab = await makeLab(dir, binary, s.files, p.codexConfig ?? "")
     live.add(stop)
     const user = new User(lab.resident)
     await user.prepare(s.project)
