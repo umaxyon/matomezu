@@ -31,9 +31,9 @@ function contentChanged(
   return items.length > 0 || fields.some(f => f in own)
 }
 
-// 行う前: AI でない者が、AI 書きのタイプのページを作るか
+// 行う前: AI でない者が、AI 書きのタイプのページを作るか（窓の中だけの書き込みの間だけ行えるアクションは、データに残らないので作れる）
 function deniesNonAI(q: PermissionQuery, input: PermissionInput): boolean {
-  if (q.kind === "record" || isAI(q.actor)) return false
+  if (q.kind === "record" || isAI(q.actor) || q.action.windowOnly) return false
   if (q.kind === "place")
     return q.entry.kind === "page" && "made" in q.entry && isAiWritten(input.catalog, q.entry.pageType)
   if (q.kind === "page") return false
