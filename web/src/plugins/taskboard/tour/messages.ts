@@ -2,6 +2,19 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const TOUR_MESSAGES = defineMessages({
+  "Make the project of the task board tours": {
+    en: "Make the project of the task board tours",
+    ja: "タスクボードのツアーのプロジェクトを作る",
+  },
+  "Tour project": { en: "Tour project", ja: "ツアーのプロジェクト" },
+  "Tour story: login": { en: "Build the login screen", ja: "ログイン画面を作る" },
+  "Tour story: settings": { en: "Build the settings screen", ja: "設定画面を作る" },
+  "Tour ticket: screen": { en: "Draw the screen", ja: "画面の図を描く" },
+  "Tour ticket: fields": { en: "Lay out the input fields", ja: "入力欄を並べる" },
+  "Tour ticket: errors": { en: "Write the error messages", ja: "エラーの文を決める" },
+  "Tour ticket: settings": { en: "Lay out the settings", ja: "設定の項目を並べる" },
+  "Tour ticket: save": { en: "Add the save button", ja: "保存のボタンを置く" },
+  "Tour ticket body": { en: "Write here what you ask an AI to do.", ja: "AI に頼むことを、ここに書きます。" },
   "Projects screen": { en: "Projects screen", ja: "プロジェクトの画面" },
   "Board switch": { en: "Board switch", ja: "ボードの切り替え" },
   "Task board": { en: "Task board", ja: "タスクボード" },
