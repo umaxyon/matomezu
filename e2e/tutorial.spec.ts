@@ -79,7 +79,6 @@ test("チュートリアルを、明るくした所だけを押して最後ま�
   await askAI(page)
   await openTicketStand(page)
   await directTab(page)
-  await press(page, "練習用の AI を選びます", tellStand(page).getByText("練習用の AI", { exact: true }))
   await shot(page, "2-hand")
   await press(page, "［担当にする］を押します", tellStand(page).getByRole("button", { name: "担当にする" }))
   await expect(page.getByText("AI が作業を始めました")).toBeVisible()
