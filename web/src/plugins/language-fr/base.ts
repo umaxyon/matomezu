@@ -1218,6 +1218,10 @@ export const FR_BASE = {
   "@matomezu/base:Page tour: undo":
     "Annule et rétablit vos modifications.\n\n**Ctrl+Z** fonctionne aussi (**⌘Z** sur Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Avec l'**outil oiseau**, appuyez sur un élément de la page pour laisser une note à une IA.\n\nVous pouvez l'utiliser lorsqu'une IA a rejoint matomezu.",
+    "Passez ici à l'**outil oiseau**.\n\nVous pouvez l'utiliser tant qu'une IA a rejoint matomezu.",
   "@matomezu/base:Open menu": "Menu ouvert",
+  "@matomezu/base:Thing picked with the bird tool": "Élément choisi avec l'outil oiseau",
+  "@matomezu/base:Box to tell an AI": "Cadre pour écrire à une IA",
+  "@matomezu/base:Page tour: bird told":
+    "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser un message à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
 } as const satisfies Partial<Record<MessageKey, string>>

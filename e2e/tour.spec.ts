@@ -394,8 +394,11 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
   await expect(mailboxPane(page)).toBeVisible()
-  await expect(page.getByText("ツアーのプロジェクト")).toHaveCount(0)
   expect(await projects()).toEqual(before)
+  // 窓の中にも残っていない（プロジェクトの画面を開いて確かめる）
+  await page.getByRole("button", { name: "プロジェクト", exact: true }).first().click()
+  await expect(mailboxPane(page)).toHaveCount(0)
+  await expect(page.getByText("ツアーのプロジェクト")).toHaveCount(0)
   expect(sent.filter(r => r.method === "POST" && r.path === "/api/perform")).toEqual([])
   expect(failed).toEqual([])
 })
@@ -426,13 +429,20 @@ const PAGE_TOUR_POINTS = [
   ADD_PAGE_POINT,
   '[role="toolbar"]',
   'button[aria-label^="元に戻す"]',
-  "button[data-ring]",
+  'button[data-ring] [data-front="true"]',
+  "[data-stage] [data-item]",
 ]
 const PAGE_TOUR_SPOTS = PAGE_TOUR_POINTS.length
+// 新しい伝言のスタンド
+const tellStand = (page: Page) => page.locator('[data-stand-layer] [role="tab"]').filter({ hasText: "個別指示" })
 
 // 幕の抜いた所が、locator の物のどれかの真ん中を含み、高さがその物とほぼ同じか
 async function holeHolds(page: Page, points: string) {
-  const hole = await page.getByRole("dialog", { name: "ツアー" }).locator("> div").first().boundingBox()
+  const hole = await page
+    .getByRole("dialog", { name: "ツアー" })
+    .locator("[data-cutout-frame], :scope > div")
+    .first()
+    .boundingBox()
   if (!hole) return false
   for (const el of await page.locator(points).all()) {
     const b = await el.boundingBox()
@@ -440,7 +450,7 @@ async function holeHolds(page: Page, points: string) {
     const x = b.x + b.width / 2
     const y = b.y + b.height / 2
     const inside = x > hole.x && x < hole.x + hole.width && y > hole.y && y < hole.y + hole.height
-    if (inside && hole.height <= b.height + 40) return true
+    if (inside && hole.height <= b.height + 60 /* 鳥ツールで選んだ物は、上の鳥まで囲む */) return true
   }
   return false
 }
@@ -505,6 +515,15 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
       await expect(menu).toBeVisible()
       await expect(tour.locator("[data-cutout-frame]")).toHaveCount(2)
     } else await expect(menu).toHaveCount(0)
+    // 最後は、鳥ツールで選んだ図形（鳥が乗る）と、開いた伝言のスタンドを一緒に囲む。幕や吹き出しを押しても、スタンドは開いたまま
+    if (at === PAGE_TOUR_SPOTS) {
+      await page.mouse.click(5, 5)
+      await tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`).click()
+      await afterFrames(page)
+      await expect(tellStand(page)).toBeVisible()
+      await expect(page.locator('button[data-ring][data-tool="@matomezu/base:bird"]')).toBeVisible()
+      await expect(tour.locator("[data-cutout-frame]")).toHaveCount(2)
+    } else await expect(tellStand(page)).toHaveCount(0)
     // 書庫の［新規作成］は、作るボタンだけを囲む（隣の元に戻すは囲まない）
     if (at === 1) expect(await holeHolds(page, 'button[aria-label^="元に戻す"]')).toBe(false)
   }
@@ -529,7 +548,7 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
   await page.goBack()
   await ordinary()
 
-  // AI が参加していれば、鳥ツールのスポットは、前に出した鳥の絵を囲む
+  // 本物の AI が参加していても、同じ所を見せる。前のスポットに戻ると、スタンドは閉じて鳥ツールの絵を囲む
   await joinedAiAuth()
   await page.goto(CONTROL_CENTER_URL)
   await startPageTour(page)
@@ -537,9 +556,11 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
     await page.keyboard.press("ArrowRight")
     await expect(tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`)).toBeVisible()
   }
+  await expect(tellStand(page)).toBeVisible()
+  await page.keyboard.press("ArrowLeft")
+  await expect(tellStand(page)).toHaveCount(0)
   await expect(page.locator('button[data-ring][data-tool="@matomezu/base:bird"]')).toBeVisible()
   await expect.poll(() => holeHolds(page, 'button[data-ring] [data-front="true"]')).toBe(true)
-  await page.screenshot({ path: "test-results/tour-page-bird-joined.png" })
 
   // 途中で読み直すと、ツアー用のブックは消えて普通の画面に戻る
   await page.reload()

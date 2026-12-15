@@ -12,8 +12,10 @@ import { type Example, examplesOf, examplesWith, tourExamplesOf } from "../examp
 import { kit } from "../kit"
 import { withBackyardBook } from "../library/backyard-book"
 import { LIBRARY_SCREEN } from "../library/screen"
+import { TOUR_AI_MAKE } from "../participant/tour-ai"
 import {
   ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
   BIRD_TOOL_LANDMARK,
   FOOTER_ROW_LANDMARK,
   LIBRARY_NEW_LANDMARK,
@@ -69,9 +71,9 @@ export const PAGE_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR.id,
   title: "Editing pages",
   aiDescription:
-    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the footer row, adding a page, placing shapes, undo and the bird tool.",
+    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the footer row, adding a page, placing shapes, undo, the bird tool and telling an AI about a shape with it.",
   data: {
-    tourData: [PAGE_TOUR_BOOK_MAKE.id],
+    tourData: [PAGE_TOUR_BOOK_MAKE.id, TOUR_AI_MAKE.id],
     needsExamples: true,
     spots: [
       { text: kit.message("Page tour: new"), landmark: LIBRARY_NEW_LANDMARK.id, view: LIBRARY_SCREEN.id },
@@ -82,6 +84,7 @@ export const PAGE_TOUR = kit.defineEnumValue({
       { text: kit.message("Page tour: toolbox"), landmark: TOOLBOX_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: undo"), landmark: UNDO_REDO_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: bird tool"), landmark: BIRD_TOOL_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: bird told"), landmark: BIRD_TOLD_LANDMARK.id, ...inBook },
     ],
   },
 })

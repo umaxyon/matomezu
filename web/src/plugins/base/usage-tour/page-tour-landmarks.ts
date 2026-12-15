@@ -62,6 +62,25 @@ export const BIRD_TOOL_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// 鳥ツールで選んだ物と、その上を歩く鳥。指すと、鳥ツールに替えて、ページの物 1 つに AI に伝えるスタンドを開く
+export const BIRD_TOLD_LANDMARK = kit.defineEnumValue({
+  id: "bird-told",
+  enum: LANDMARK.id,
+  title: "Thing picked with the bird tool",
+  aiDescription:
+    "Something on the opened page picked with the bird tool, with the bird on it. Pointing at it switches to the bird tool, picks one thing of the page and opens the box to write to an AI beside it (nothing is sent). It shows only while an AI has joined.",
+  data: {},
+})
+
+export const TELL_STAND_LANDMARK = kit.defineEnumValue({
+  id: "tell-stand",
+  enum: LANDMARK.id,
+  title: "Box to tell an AI",
+  aiDescription:
+    "The box that opens beside what was picked with the bird tool, to write to an AI. It is on the screen only while it is open: to show it, point at bird-told instead.",
+  data: {},
+})
+
 export const PAGE_TABS_LANDMARK = kit.defineEnumValue({
   id: "page-tabs",
   enum: LANDMARK.id,
@@ -107,6 +126,8 @@ export const PAGE_TOUR_LANDMARKS = [
   TOOLBOX_LANDMARK,
   UNDO_REDO_LANDMARK,
   BIRD_TOOL_LANDMARK,
+  BIRD_TOLD_LANDMARK,
+  TELL_STAND_LANDMARK,
   PAGE_TABS_LANDMARK,
   FOOTER_ROW_LANDMARK,
   ADD_PAGE_LANDMARK,

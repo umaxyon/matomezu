@@ -12,7 +12,7 @@
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、送り先が空室ならその理由、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
-import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import type { BookOn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -37,6 +37,7 @@ import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { MARK_ADD } from "../mark"
 import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
@@ -44,9 +45,10 @@ import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
-import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
+import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
+import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { lastAnchor } from "../utils/anchors"
 import {
   useAnnotationAllowed,
@@ -56,6 +58,7 @@ import {
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
 import { onPressAnywhere } from "../utils/iframes"
+import { CUTOUT_MARK } from "../utils/layer"
 import { refusalMessage } from "../utils/refusal"
 import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
@@ -171,11 +174,13 @@ function StandBox({
   anchor,
   written,
   label,
+  landmark,
   children,
 }: {
   anchor: Anchor
   written: boolean
   label: string
+  landmark?: (el: HTMLDivElement | null) => void // 箱に付けるランドマークの ref
   children: React.ReactNode
 }) {
   const reset = useResetPluginState(kit, NOTE_STAND)
@@ -185,11 +190,18 @@ function StandBox({
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       const at = e.target as Node
-      if (at instanceof Element && inTextAssist(at)) return
+      if (at instanceof Element && (inTextAssist(at) || at.closest(`[${CUTOUT_MARK}]`))) return // 幕はスタンドを見せるだけ
       if (!writtenRef.current && ref.current && !ref.current.contains(at)) reset()
     }
     return onPressAnywhere(onPointerDown)
   }, [reset])
+  const attach = useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el
+      landmark?.(el)
+    },
+    [landmark],
+  )
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return
     e.stopPropagation()
@@ -198,7 +210,7 @@ function StandBox({
   return (
     <Stand anchor={anchor} side="right" label={label}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
-      <div ref={ref} className={styles.stand} onKeyDown={onKeyDown}>
+      <div ref={attach} className={styles.stand} onKeyDown={onKeyDown}>
         {children}
       </div>
     </Stand>
@@ -216,6 +228,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const last = usePluginState(kit, NOTE_LAST_RECIPIENT)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
+  const told = useLandmarkRef<HTMLDivElement>(BIRD_TOLD_LANDMARK.id)
+  const standLandmark = useLandmarkRef<HTMLDivElement>(TELL_STAND_LANDMARK.id)
   const screenRecord = useScreenRecord(stand.on)
   const run = useRunOnNote(stand.on, screenRecord, kit.message("The mark was refused"))
   const rows = useWorkroomRows()
@@ -333,7 +347,12 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
       )}
       {!leaving && <AnchorFocus anchors={anchors} />}
       {!leaving && (
-        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
+        <AnchorFrame anchor={lastAnchor(anchors)} className={styles.told}>
+          <div ref={told} className={styles.toldWithBird} />
+        </AnchorFrame>
+      )}
+      {!leaving && (
+        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")} landmark={standLandmark}>
           {stand.request && <NoteRequestTitle request={stand.request} />}
           <NoteTabs
             tab={tab}
