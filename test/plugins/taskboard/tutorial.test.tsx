@@ -4,8 +4,10 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { buildCoreCatalog } from "../../../web/src/core/core-catalog"
 import { backyardIdOf } from "../../../web/src/core/folders"
+import { NO_STAGE } from "../../../web/src/core/stage"
 import { currentScreen } from "../../../web/src/core/window"
 import { landmarkElements } from "../../../web/src/plugins/base/landmark/landmarks"
+import { BIRD_TOOL } from "../../../web/src/plugins/base/note"
 import { TOUR_RUN } from "../../../web/src/plugins/base/tour-run/state"
 import { USAGE_TOUR_CHECK, USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { TICKET as TICKET_SUBJECT } from "../../../web/src/plugins/taskboard/ticket"
@@ -14,7 +16,7 @@ import { TUTORIAL } from "../../../web/src/plugins/taskboard/tutorial"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
-import { BUILTIN_PARTS, worldRows } from "../../support"
+import { BUILTIN_PARTS, joinedWorkroom, worldRows } from "../../support"
 
 // 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる
 const rect = HTMLElement.prototype.getBoundingClientRect
@@ -49,9 +51,10 @@ function world() {
   return { ...rows, folders, settings: {} } as Parameters<Store["receive"]>[0]
 }
 
-async function started() {
+async function started(prepare: (store: Store) => void = () => {}) {
   const store = renderScreen()
   act(() => store.receive(world(), []))
+  act(() => prepare(store))
   const before = { records: store.state.getState().records, screen: currentScreen(store.state.getState().window).def }
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
   const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
@@ -192,4 +195,54 @@ test("ツアーの場面の after・ends が、無いアクション・ほかの
   expect(codes({ after: [data.tourData[0]] })).toEqual(["E458"])
   // 追加プラグインの値は、ビルトインの物を名指せない（tourData の 2 つ・after・ends）
   expect(codes({}, "@someone/tours:tutorial")).toEqual(["E457", "E457", "E457", "E457"])
+})
+
+const notes = (store: Store) =>
+  Object.values(store.state.getState().recordAnnotations)
+    .flatMap(Object.values)
+    .flat()
+    .map(a => (a as { props: { workroom: string } }).props)
+
+test("本物の管理者がいても、伝言は練習用の AI に届き、ツアーの場面が終わると消える", async () => {
+  const { store } = await started(s => void joinedWorkroom(s, "本物"))
+  const practice = rows(store, `${BASE}workroom`).find(r => r.name === "練習用の AI")
+  expect(practice).toBeDefined()
+  const sent: unknown[] = []
+  const stop = store.state.subscribe(() => sent.push(...notes(store)))
+  await askAI()
+  await waitFor("チケットが出来ました")
+  stop()
+  expect(sent).toContainEqual(expect.objectContaining({ workroom: practice?.id }))
+  expect(notes(store)).toEqual([])
+  await clickButton("やめる")
+  await clickButton("開始前の場所に戻る")
+  expect(notes(store)).toEqual([])
+  expect(rows(store, `${BASE}admin-mark`)).not.toMatchObject([{ workroom: practice?.id }])
+})
+
+test("続くツアー用データを作れなければ、知らせを出してツアーを終え、練習の物を残さない", async () => {
+  const { store, before } = await started()
+  await clickButton("やってみる")
+  await press(TICKET_ADD_LANDMARK.id, "［＋ チケット］を押します")
+  const run = runOf(store) as object
+  act(() => store.setPluginStates([[TOUR_RUN.id, WINDOW_PLACE, { ...run, made: {} }]]))
+  await press(`${BASE}note-send`, "［伝言］を押します")
+  await waitFor("ツアーを続けられませんでした")
+  expect(runOf(store)).toBeUndefined()
+  expect(store.state.getState().records).toEqual(before.records)
+})
+
+test("鳥ツールのまま、スクリーンを 2 枚開いて始めても進み、やめると元のスクリーンと道具に戻る", async () => {
+  const { store } = await started(s => {
+    s.actions.setTool(currentScreen(s.state.getState().window).id, BIRD_TOOL.id)
+    s.actions.openToStage({ to: "book", book: Object.keys(s.state.getState().books)[0] as string }, NO_STAGE)
+  })
+  const { window: win } = store.state.getState()
+  const open = win.screens.map(s => s.id)
+  expect(open.length).toBeGreaterThan(1)
+  await askAI()
+  await waitFor("チケットが出来ました")
+  await clickButton("やめる")
+  await clickButton("開始前の場所に戻る")
+  expect(store.state.getState().window.screens.map(s => s.id)).toEqual(open)
 })

@@ -6,16 +6,16 @@ export const TUTORIAL_MESSAGES = defineMessages({
   "Tutorial: ask": { en: "Ask an AI", ja: "AI に頼む" },
   "Tutorial: ask title": { en: "Ask an AI for what you want", ja: "AI にやりたい事を頼む" },
   "Tutorial: ask text": {
-    en: "When you ask for something, an AI turns it into a **ticket** (a card of work). There are two ways to ask.",
-    ja: "やりたい事を頼むと、AI が**チケット**（作業のカード）にします。頼み方は 2 つあります。",
+    en: "When you ask for something, an AI turns it into a **ticket** (a card of work). There are two ways to ask.\n\nThis is practice: nothing goes to your real AI.",
+    ja: "やりたい事を頼むと、AI が**チケット**（作業のカード）にします。頼み方は 2 つあります。\n\n練習なので、本物の AI には届きません。",
   },
   "Tutorial: press add": {
     en: "**Press [＋ Ticket].**\n\nA place to write to the AI opens.",
     ja: "**［＋ チケット］を押します。**\n\nAI への頼みを書く所が開きます。",
   },
   "Tutorial: press send": {
-    en: "**Press [Send note].**\n\nThis example request goes to the AI.",
-    ja: "**［伝言］を押します。**\n\nこの例文の頼みが、AI に届きます。",
+    en: "**Press [Send note].**\n\nThis example request goes to the practice AI.",
+    ja: "**［伝言］を押します。**\n\nこの例文の頼みが、練習用の AI に届きます。",
   },
   "Tutorial: asked title": { en: "The ticket is made", ja: "チケットが出来ました" },
   "Tutorial: asked text": {

@@ -477,10 +477,11 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Tutorial: ask": "Eine KI bitten",
   "@matomezu/taskboard:Tutorial: ask title": "Eine KI um etwas bitten",
   "@matomezu/taskboard:Tutorial: ask text":
-    "Wenn Sie um etwas bitten, macht eine KI daraus ein **Ticket** (eine Arbeitskarte). Dafür gibt es zwei Wege.",
+    "Wenn Sie um etwas bitten, macht eine KI daraus ein **Ticket** (eine Arbeitskarte). Dafür gibt es zwei Wege.\n\nDies ist eine Übung: Nichts geht an Ihre echte KI.",
   "@matomezu/taskboard:Tutorial: press add":
     "**Drücken Sie [＋ Ticket].**\n\nEin Feld für Ihre Bitte an die KI öffnet sich.",
-  "@matomezu/taskboard:Tutorial: press send": "**Drücken Sie [Notiz senden].**\n\nDiese Beispielbitte geht an die KI.",
+  "@matomezu/taskboard:Tutorial: press send":
+    "**Drücken Sie [Notiz senden].**\n\nDiese Beispielbitte geht an die Übungs-KI.",
   "@matomezu/taskboard:Tutorial: asked title": "Das Ticket ist erstellt",
   "@matomezu/taskboard:Tutorial: asked text":
     "Die KI liest Ihre Bitte und erstellt es. Als Nächstes legen Sie fest, wer daran arbeitet.",

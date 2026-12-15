@@ -476,9 +476,10 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Tutorial: ask": "Pedir a una IA",
   "@matomezu/taskboard:Tutorial: ask title": "Pedir a una IA lo que quiere hacer",
   "@matomezu/taskboard:Tutorial: ask text":
-    "Cuando pide algo, una IA lo convierte en un **ticket** (una tarjeta de trabajo). Hay dos formas de pedirlo.",
+    "Cuando pide algo, una IA lo convierte en un **ticket** (una tarjeta de trabajo). Hay dos formas de pedirlo.\n\nEs una práctica: nada llega a su IA real.",
   "@matomezu/taskboard:Tutorial: press add": "**Pulse [＋ Ticket].**\n\nSe abre el lugar para escribir a la IA.",
-  "@matomezu/taskboard:Tutorial: press send": "**Pulse [Enviar nota].**\n\nEsta petición de ejemplo llega a la IA.",
+  "@matomezu/taskboard:Tutorial: press send":
+    "**Pulse [Enviar nota].**\n\nEsta petición de ejemplo llega a la IA de práctica.",
   "@matomezu/taskboard:Tutorial: asked title": "El ticket está creado",
   "@matomezu/taskboard:Tutorial: asked text":
     "La IA lee su petición y lo crea. A continuación, elija quién se encarga.",

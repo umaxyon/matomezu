@@ -474,10 +474,10 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Tutorial: ask": "Demander à une IA",
   "@matomezu/taskboard:Tutorial: ask title": "Demander à une IA ce que vous voulez",
   "@matomezu/taskboard:Tutorial: ask text":
-    "Quand vous demandez quelque chose, une IA en fait un **ticket** (une carte de travail). Il y a deux façons de demander.",
+    "Quand vous demandez quelque chose, une IA en fait un **ticket** (une carte de travail). Il y a deux façons de demander.\n\nC’est un entraînement : rien ne part vers votre vraie IA.",
   "@matomezu/taskboard:Tutorial: press add": "**Appuyez sur [＋ Ticket].**\n\nL’endroit où écrire à l’IA s’ouvre.",
   "@matomezu/taskboard:Tutorial: press send":
-    "**Appuyez sur [Envoyer la note].**\n\nCette demande d’exemple part vers l’IA.",
+    "**Appuyez sur [Envoyer la note].**\n\nCette demande d’exemple part vers l’IA d’entraînement.",
   "@matomezu/taskboard:Tutorial: asked title": "Le ticket est créé",
   "@matomezu/taskboard:Tutorial: asked text": "L’IA lit votre demande et le crée. Ensuite, choisissez qui s’en occupe.",
   "@matomezu/taskboard:Tutorial: assign": "Assigner",
