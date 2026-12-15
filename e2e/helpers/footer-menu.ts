@@ -1,19 +1,25 @@
 // 下の行に乗せてフッタメニューを上げ、フッタメニューのブックの道具のボタン name を返す（i 番目のステージ）
 import { expect, type Page } from "@playwright/test"
 import { settled } from "./paper"
-import { pickInFooterMenu } from "./stage-menu"
+import { forgetPick, pickInFooterMenu } from "./stage-menu"
 
 export async function footerMenuTool(page: Page, name: string, i = 0) {
   await footerMenu(page, i)
   return page.getByRole("toolbar", { name: "ツール" }).nth(i).getByRole("button", { name, exact: true })
 }
 
-// i 番目のステージのフッタメニューのブックの道具のボタン name を押す。重いときは、止まって見えたあとに下の行が動いてメニューが下がることがあるので、押せるまで乗せ直す
+// i 番目のステージのフッタメニューのブックの道具のボタン name を押す（狭くて畳まれていれば「その他のツール」を開いて押す）。重いときは、止まって見えたあとに下の行が動いてメニューが下がることがあるので、押せるまで乗せ直す
 // （同じ所へ動かしてもメニューは上がらないので、乗せ直す前にポインタを窓の左上へ外す）
 export const pickFooterMenuTool = (page: Page, name: string, i = 0) =>
   pickInFooterMenu(page, async () => {
     await page.mouse.move(0, 0)
-    return footerMenuTool(page, name, i)
+    const tool = await footerMenuTool(page, name, i)
+    const more = page.getByRole("toolbar", { name: "ツール" }).nth(i).getByRole("button", { name: "その他のツール" })
+    if ((await tool.count()) === 0 && (await more.count()) > 0) {
+      if ((await more.getAttribute("aria-expanded")) !== "true") await more.click({ timeout: 2_000 })
+      await forgetPick(page) // 畳みを開いた押しは、道具を押したことに数えない
+    }
+    return tool
   })
 
 // 下の行に乗せて、i 番目のステージのフッタメニューを上げる（上がるまで待つ）。
