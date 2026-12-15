@@ -66,9 +66,12 @@ test("モデルは AI のフックが知らせた今のモデルを先に、ブ�
 })
 
 test("練習用の AI は、参加の知らせが無くても準備中にしない", () => {
-  const tourAI = { ...person("pc", "c"), ai: "matomezu-tour" } as Participant
+  const tourAI = { ...person("pc", "c"), ai: "matomezu-tour", model: "" } as Participant
   const rows = workroomRows(input({ participants: [tourAI], ready: [] }))
   expect(rows.find(row => row.room.id === "c")?.state).toBe("ready")
+  // 同じ名前を名乗る本物の AI は、参加の知らせを待つ
+  const named = workroomRows(input({ participants: [{ ...tourAI, model: "opus" } as Participant], ready: [] }))
+  expect(named.find(row => row.room.id === "c")?.state).not.toBe("ready")
 })
 
 test("受け入れていない参加者（要求中）はワークルームに入っていないので、行に出ない", () => {

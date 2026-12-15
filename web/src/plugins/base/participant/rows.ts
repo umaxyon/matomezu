@@ -55,8 +55,8 @@ export const ADMIN_SUCCESSOR = "successor"
 // 練習用の AI の参加者の ai の値
 export const TOUR_AI = "matomezu-tour"
 
-// 参加者が練習用の AI か（AI のフックが無いので、参加の知らせを待たない）
-const isTourAI = (participant: { ai: string }): boolean => participant.ai === TOUR_AI
+// 参加者が練習用の AI か（AI のフックが無いので、参加の知らせを待たない）。モデルの名前が空なのは練習用の AI だけ（参加の要求は、空の名前を断る）
+const isTourAI = (p: { ai: string; model: string }): boolean => p.ai === TOUR_AI && p.model === ""
 
 // 管理者の印の値 workroom がワークルームの id か（none と後任待ちは違う）
 export const pointsAtWorkroom = (workroom: string): boolean => workroom !== "none" && workroom !== ADMIN_SUCCESSOR
