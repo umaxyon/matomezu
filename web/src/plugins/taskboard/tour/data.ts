@@ -1,4 +1,4 @@
-// 使い方のツアー「タスクボード」のツアー用データ: プロジェクト 1 つと、ストーリー 2 つ（矢印でつなぐ）、レーンに散らしたチケット 5 枚。担当は付けない。
+// 使い方のツアー「タスクボード」「ストーリーマップ」のツアー用データ: プロジェクト 1 つと、ストーリー 3 つ（矢印でつなぐ。1 つ目はチケットが全部済んだ物）、レーンに散らしたチケット 7 枚。担当は付けない。
 // base がツアーを始めるとき、窓の中だけの書き込みで行う
 import { z } from "zod"
 import { NO_RECORD } from "../../../plugin-api"
@@ -16,24 +16,38 @@ import { TICKET } from "../ticket/ticket"
 import { HISTORY_SUBJECT } from "../ticket-history/rows"
 
 // ツアー用のストーリー
-const STORIES = [kit.message("Tour story: login"), kit.message("Tour story: settings")]
+const STORIES = [
+  kit.message("Tour story: sign up"),
+  kit.message("Tour story: login"),
+  kit.message("Tour story: settings"),
+]
 // ツアー用のチケット: 入れるストーリー（STORIES の番号）と、レーン（雛形のレーンの番号。足りなければ最後のレーン）
 const TICKETS = [
-  { name: kit.message("Tour ticket: screen"), story: 0, lane: 2, volume: "m" },
-  { name: kit.message("Tour ticket: fields"), story: 0, lane: 1, volume: "s" },
-  { name: kit.message("Tour ticket: errors"), story: 0, lane: 0, volume: "s" },
-  { name: kit.message("Tour ticket: settings"), story: 1, lane: 0, volume: "m" },
-  { name: kit.message("Tour ticket: save"), story: 1, lane: 0, volume: "xs" },
+  { name: kit.message("Tour ticket: sign up form"), story: 0, lane: 2, volume: "m" },
+  { name: kit.message("Tour ticket: sign up mail"), story: 0, lane: 2, volume: "s" },
+  { name: kit.message("Tour ticket: screen"), story: 1, lane: 2, volume: "m" },
+  { name: kit.message("Tour ticket: fields"), story: 1, lane: 1, volume: "s" },
+  { name: kit.message("Tour ticket: errors"), story: 1, lane: 0, volume: "s" },
+  { name: kit.message("Tour ticket: settings"), story: 2, lane: 0, volume: "m" },
+  { name: kit.message("Tour ticket: save"), story: 2, lane: 0, volume: "xs" },
 ] as const
 
-// 作ったプロジェクトの id（useTourProject が読み、タスクボードはこのプロジェクトだけを出す）
-export const TourProjectSchema = z.object({ project: z.string().min(1) })
+// 作ったプロジェクトの id（useTourProject が読み、タスクボードはこのプロジェクトだけを出す）と、
+// ストーリーマップのツアーが見せるストーリーの id（story は進めている途中の物、finished はチケットが全部済んで終了させられる物）
+export const TourProjectSchema = z.object({
+  project: z.string().min(1),
+  story: z.string().min(1),
+  finished: z.string().min(1),
+})
+
+// ツアーが選んで見せるストーリー（この窓の中だけ。ランドマークの準備が入れ、ストーリーの地図は、入っている間それを選んでいることにする）
+export const TOUR_STORY = kit.definePluginStateOf<string>()({ id: "tour-story", scope: "window" })
 
 export const TOUR_PROJECT_MAKE = kit.defineAction({
   id: "tour-project-make",
   title: "Make the project of the task board tours",
   aiDescription:
-    "Make the project the usage tours of the task board show: two stories and five tickets. matomezu does it in the window only, when the user starts the tour, and it is gone when the tour ends.",
+    "Make the project the usage tours of the task board show: three stories and seven tickets. matomezu does it in the window only, when the user starts the tour, and it is gone when the tour ends.",
   target: PROJECT.id,
   userOnly: true,
   windowOnly: true,
@@ -83,7 +97,7 @@ export const TOUR_PROJECT_MAKE = kit.defineAction({
         ...stories.map(s => ({ subject: STORY.id, id: s.id, record: s })),
         ...tickets.flatMap(t => [{ subject: TICKET.id, id: t.ticket.id, record: t.ticket }, t.created]),
       ],
-      result: { project: project.id },
+      result: { project: project.id, story: stories[1]?.id, finished: stories[0]?.id },
     }
   },
 })

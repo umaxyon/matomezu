@@ -402,4 +402,29 @@ export const FR_TASKBOARD = {
     "Le bouton de gauche **trie** les cartes.\n\nCelui de droite **agrandit** le couloir.",
   "@matomezu/taskboard:Taskboard tour: card":
     "Un **ticket** s'affiche sous forme de carte.\n\nAppuyez dessus pour ouvrir le ticket.",
+  "@matomezu/taskboard:Tour story: sign up": "Créer l'écran d'inscription",
+  "@matomezu/taskboard:Tour ticket: sign up form": "Disposer le formulaire",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "Rédiger le mail de bienvenue",
+  "@matomezu/taskboard:Story map tour": "Carte des stories",
+  "@matomezu/taskboard:Story map button": "Bouton de la carte des stories",
+  "@matomezu/taskboard:Story card": "Carte de story",
+  "@matomezu/taskboard:Arrow between stories": "Flèche entre stories",
+  "@matomezu/taskboard:Progress of a story": "Avancement d'une story",
+  "@matomezu/taskboard:Finish button of a story": "Bouton pour terminer une story",
+  "@matomezu/taskboard:Add story button": "Bouton d'ajout de story",
+  "@matomezu/taskboard:Zoom of the story map": "Zoom de la carte des stories",
+  "@matomezu/taskboard:Story map tour: switch":
+    "Passez ici à la **carte des stories**.\n\nUne **story** est un groupe de tickets.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Chaque **story** est une carte.\n\n- **Clic** : la voir à droite\n- **Double-clic** : ouvrir un tableau avec ses seuls tickets\n- **Glisser** : la déplacer",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "Les **flèches** montrent l'ordre du travail.\n\nSélectionnez une carte, puis faites glisser le point de son bord droit vers la carte suivante.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "L'**avancement** de la story.\n\nLe graphique montre le nombre de tickets par couloir.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "Quand tous ses tickets sont faits, vous pouvez **terminer** la story ici.",
+  "@matomezu/taskboard:Story map tour: add":
+    "Ajoutez ici une nouvelle **story**.\n\nUne carte apparaît à un endroit libre. Écrivez son nom à droite.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**Agrandissez ou réduisez** la carte.\n\nLe bouton à l'extrémité droite montre toutes les cartes.",
 } as const satisfies Partial<Record<MessageKey, string>>

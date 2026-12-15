@@ -62,13 +62,22 @@ import {
   type PROJECT_IMPORT_LANDMARK,
   type PROJECT_LIST_LANDMARK,
   type PROJECT_SETTINGS_LANDMARK,
+  type STORY_ARROW_LANDMARK,
+  type STORY_CARD_LANDMARK,
+  type STORY_FINISH_LANDMARK,
   type STORY_MAP_LANDMARK,
+  type STORY_MAP_SWITCH_LANDMARK,
+  STORY_MAP_TOUR,
+  type STORY_MAP_ZOOM_LANDMARK,
+  type STORY_NEW_LANDMARK,
+  type STORY_PROGRESS_LANDMARK,
   TASKBOARD_LANDMARKS,
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
   type TICKET_ADD_LANDMARK,
   type TICKET_CARD_LANDMARK,
   TOUR_PROJECT_MAKE,
+  TOUR_STORY,
 } from "./tour"
 import { TICKET_FILTER } from "./wide-search"
 
@@ -125,8 +134,9 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_SCREEN_STATE,
       SHEET_TO_OPEN,
       TICKET_FILTER,
+      TOUR_STORY,
     ],
-    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR],
+    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR],
   }),
 )
 
@@ -180,6 +190,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:maximized": typeof MAXIMIZED
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
     "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
+    "@matomezu/taskboard:tour-story": typeof TOUR_STORY
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
     "@matomezu/taskboard:ticket-sheet-to-open": typeof SHEET_TO_OPEN
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
@@ -219,7 +230,15 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-card": typeof TICKET_CARD_LANDMARK
     "@matomezu/taskboard:board-lanes": typeof BOARD_LANES_LANDMARK
     "@matomezu/taskboard:story-map": typeof STORY_MAP_LANDMARK
+    "@matomezu/taskboard:story-map-switch": typeof STORY_MAP_SWITCH_LANDMARK
+    "@matomezu/taskboard:story-card": typeof STORY_CARD_LANDMARK
+    "@matomezu/taskboard:story-arrow": typeof STORY_ARROW_LANDMARK
+    "@matomezu/taskboard:story-progress": typeof STORY_PROGRESS_LANDMARK
+    "@matomezu/taskboard:story-finish": typeof STORY_FINISH_LANDMARK
+    "@matomezu/taskboard:story-new": typeof STORY_NEW_LANDMARK
+    "@matomezu/taskboard:story-map-zoom": typeof STORY_MAP_ZOOM_LANDMARK
     "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR
+    "@matomezu/taskboard:story-map-tour": typeof STORY_MAP_TOUR
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
