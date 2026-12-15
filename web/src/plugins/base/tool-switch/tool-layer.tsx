@@ -1,5 +1,5 @@
 // 道具のレイヤー（鳥ツール・用語の道具など、開いた所の中で押したのを道具が受けるウィジェット）の土台:
-// 開いた所の今の道具がその道具の間だけ描く WhileTool、道具を問う所 useToolPlace、
+// 開いた所の今の道具がその道具の間だけ描く WhileTool、道具を問う所 useToolPlace、今の道具を呼んだときの値で読む useReadTool、
 // 押すのを受けるビュー（ステージのビューか、道具を使うスクリーン）と、その中の知らせた iframe の文書で、押したのを中の物より先に（capture で）受ける onToolView
 import type { ReactNode } from "react"
 import type { ToolPlace } from "../../../core/def/tool"

@@ -1,5 +1,6 @@
 // 使い方のツアー「ページの直し方」: 書庫の［新規作成］を見せてから、ツアー用のブック（このツアーを名乗った作例を写したページ）を一時スクリーンに開き、道具・フッタメニュー・ツールボックスなどを 1 つずつ指す。
-// ツアー用のブックは、base のバックヤード tour-book に、ツアーの値を workKey にして作る（書庫の画面に出さない）。窓の中だけの書き込みで作るので、終えると消える
+// ツアー用のブックは、base のバックヤード tour-book に、ツアーの値を workKey にして作る（書庫の画面に出さない）。窓の中だけの書き込みで作るので、終えると消える。
+// 練習用の AI も作る（鳥ツールは、参加した AI がいるときだけ使えるため）。鳥ツールのあとは、それで選んだ図形と伝言のスタンドを見せる
 import type { MessageKey } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"

@@ -1168,8 +1168,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Page tour: undo": "復原和重做您的變更。\n\n也可以使用 **Ctrl+Z**（Mac 上為 **⌘Z**）。",
   "@matomezu/base:Page tour: bird tool": "在這裡切換到**鳥工具**。\n\n有 AI 加入時可以使用。",
   "@matomezu/base:Open menu": "開啟的選單",
-  "@matomezu/base:Thing picked with the bird tool": "用小鳥工具選取的內容",
+  "@matomezu/base:Thing picked with the bird tool": "用鳥工具選取的內容",
   "@matomezu/base:Box to tell an AI": "告訴 AI 的框",
   "@matomezu/base:Page tour: bird told":
-    "用**鳥工具**選取圖形或線條，就可以指著它留言給 AI。\n\nAI 能辨識小鳥停在哪裡，因此可以一邊指著圖一邊與 AI 對話。",
+    "用**鳥工具**選取圖形或線條，就可以指著它留下便利貼給 AI。\n\nAI 能辨識鳥停在哪裡，因此可以一邊指著圖一邊與 AI 對話。",
 } as const satisfies Partial<Record<MessageKey, string>>
