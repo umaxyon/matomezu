@@ -178,11 +178,22 @@ export function matomezuMailAdded(ctx: ActionContext, mail: NewMail): { next: Ma
   return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })
 }
 
-// 送り手 from（null なら断る）で郵便を 1 通足す。送り手を決めるのは mailAdded と matomezuMailAdded だけ
+// 使い方のツアーのために、練習用の AI sender（participant/tour-ai.ts が作った参加者とワークルーム）から届いた郵便を 1 通足す（ツアー用データを作る base のアクションだけが使う。行うのは利用者なので、
+// 送り手をアクターからは決められない）。窓の中だけの書き込みの間でなければ断る
+export function tourMailAdded(
+  ctx: ActionContext,
+  sender: NonNullable<Mail["sender"]>,
+  mail: NewMail,
+): { next: Mail } | Declined {
+  if (!ctx.inWindowOnly) return { declined: "this mail is added only during a usage tour" }
+  return mailAddedFrom(ctx, mail, { senderKind: "ai", sender })
+}
+
+// 送り手 from（null なら断る）で郵便を 1 通足す。送り手の印は、from に在ればそれ、無ければアクターから引く。送り手を決めるのは mailAdded・matomezuMailAdded・tourMailAdded だけ
 function mailAddedFrom(
   ctx: ActionContext,
   mail: NewMail,
-  from: Pick<Mail, "senderKind" | "fromHost"> | null,
+  from: Pick<Mail, "senderKind" | "fromHost" | "sender"> | null,
 ): { next: Mail } | Declined {
   if (mail.to && isRecordPlace(mail.to) && !recordPlaceKinds(ctx.catalog).has(mail.to.kind))
     return { declined: `to.kind ${mail.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
@@ -195,12 +206,8 @@ function mailAddedFrom(
     ctx.newId,
     mailbox.map(m => m.id),
   )
-  const sender =
-    from.senderKind === "matomezu"
-      ? undefined
-      : find && record
-        ? mailSenderIn(ctx.actor, { find, record })
-        : mailSender(ctx)
+  const ofActor = () => (find && record ? mailSenderIn(ctx.actor, { find, record }) : mailSender(ctx))
+  const sender = from.sender ?? (from.senderKind === "matomezu" ? undefined : ofActor())
   const next: Mail = {
     ...mail,
     id,

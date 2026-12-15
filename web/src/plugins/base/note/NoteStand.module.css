@@ -186,3 +186,12 @@
 .requestChosen dd {
   margin: 0;
 }
+/* 伝言を付ける物の所（枠は描かない）。toldWithBird は、その物と、上の辺を歩く鳥を囲む箱 */
+.told {
+  position: absolute;
+  pointer-events: none;
+}
+.toldWithBird {
+  position: absolute;
+  inset: -40px 0 0;
+}

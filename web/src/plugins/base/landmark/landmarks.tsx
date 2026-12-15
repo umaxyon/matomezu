@@ -12,7 +12,7 @@ const table = new Map<string, Set<HTMLElement>>()
 // 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
 type Preparer = { el: HTMLElement; prepare: { current: () => () => void }; shows: string | undefined }
 const preparers = new Map<string, Set<Preparer>>()
-// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた直後は、まだ描かれていない）
+// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
 const WAIT_FRAMES = 30
 
 // 自分の要素にランドマーク name を付ける ref（要素が外れたら表から除く）
@@ -66,10 +66,9 @@ export function presentLandmark(name: string): (keep: boolean) => void {
   const restores: (() => void)[] = []
   let frame = 0
   const attempt = (left: number) => {
-    const all = [...(preparers.get(name) ?? [])]
-    const shown = all.find(p => shownInWindow(p.el))
+    const shown = [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))
     if (shown) restores.push(shown.prepare.current())
-    else if (all.length > 0 && left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
+    else if (left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
   }
   attempt(WAIT_FRAMES)
   let released = false

@@ -30,6 +30,8 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:worker-page-add",
     "@matomezu/question:question-ask",
     "@matomezu/base:answer-sheet-settle",
+    "@matomezu/base:tour-answer-sheet-submit",
+    "@matomezu/question:tour-question-make",
     "@matomezu/taskboard:release-note-write",
     "@matomezu/workroom-note:note-line-add",
     "@matomezu/workroom-note:note-line-update",

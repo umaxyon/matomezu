@@ -1201,6 +1201,13 @@ export const DE_BASE = {
   "@matomezu/base:New buttons": "Knöpfe zum Erstellen",
   "@matomezu/base:Page on the stage": "Seite auf der Bühne",
   "@matomezu/base:Make the book of the page tour": "Buch des Seiten-Rundgangs erstellen",
+  "@matomezu/base:Make the practice AI": "Übungs-KI erstellen",
+  "@matomezu/base:Practice AI": "Übungs-KI",
+  "@matomezu/base:Open the answer sheet of a tour": "Antwortbogen eines Rundgangs öffnen",
+  "@matomezu/base:Submit an answer sheet of a tour": "Antwortbogen eines Rundgangs absenden",
+  "@matomezu/base:Ask to close the work of a tour": "Fragen, ob die Arbeit eines Rundgangs abgeschlossen werden kann",
+  "@matomezu/base:Tour close request": "Das Lerntreffen ist vorbereitet",
+  "@matomezu/base:Tour close request body": "Ich habe den Plan so erstellt, wie Sie geantwortet haben.",
   "@matomezu/base:Editing pages": "Seiten bearbeiten",
   "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
   "@matomezu/base:Footer row": "Fußzeile",
@@ -1217,6 +1224,10 @@ export const DE_BASE = {
   "@matomezu/base:Page tour: undo":
     "Macht Ihre Änderungen rückgängig oder stellt sie wieder her.\n\n**Strg+Z** geht auch (**⌘Z** auf dem Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Drücken Sie mit dem **Vogel-Werkzeug** auf etwas auf der Seite, um einer KI eine Notiz zu hinterlassen.\n\nSie können es verwenden, solange eine KI beigetreten ist.",
+    "Wechseln Sie hier zum **Vogel-Werkzeug**.\n\nSie können es verwenden, solange eine KI beigetreten ist.",
   "@matomezu/base:Open menu": "Geöffnetes Menü",
+  "@matomezu/base:Thing picked with the bird tool": "Mit dem Vogel-Werkzeug ausgewähltes Element",
+  "@matomezu/base:Box to tell an AI": "Kasten für die Notiz an eine KI",
+  "@matomezu/base:Page tour: bird told":
+    "Wählen Sie mit dem **Vogel-Werkzeug** eine Form oder Linie aus, um einer KI dazu eine Notiz zu hinterlassen.\n\nDie KI erkennt, worauf der Vogel sitzt. So können Sie auf die Zeichnung zeigen und dabei mit der KI weitersprechen.",
 } as const satisfies Partial<Record<MessageKey, string>>

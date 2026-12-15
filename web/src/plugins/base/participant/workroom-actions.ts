@@ -4,10 +4,9 @@ import { z } from "zod"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import type { Workroom } from "."
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 import { WORKROOM } from "./workroom"
-import { BIRD_ARGS, leaving, NAME, OCCUPANT } from "./workroom-args"
+import { BIRD_ARGS, leaving, NAME, newWorkroom, OCCUPANT } from "./workroom-args"
 
 export const WORKROOM_ADD = kit.defineAction({
   id: "workroom-add",
@@ -21,13 +20,7 @@ export const WORKROOM_ADD = kit.defineAction({
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this adds a new workroom: leave on out" }
     if (indexKeyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
-    const room: Workroom = {
-      id: ctx.newId(),
-      name: args.name,
-      bird: args.bird,
-      ...(args.palette ? { palette: args.palette } : {}),
-      createdAt: ctx.now,
-    }
+    const room = newWorkroom(ctx, args)
     return { next: room, result: { workroom: room.id } }
   },
 })
