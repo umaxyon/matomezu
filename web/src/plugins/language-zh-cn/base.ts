@@ -1155,7 +1155,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Tour close request": "学习会准备好了",
   "@matomezu/base:Tour close request body": "已按照你的回答安排好计划。",
   "@matomezu/base:Editing pages": "编辑页面",
-  "@matomezu/base:Page tour: toolbox": "在这里按一下图形，再按页面即可放置。",
+  "@matomezu/base:Page tour: toolbox":
+    "把鼠标移到页脚上，会打开**页脚菜单**。\n\n中间是此页面类型可用的工具。\n\n在这里按一下图形，再按页面即可放置。",
   "@matomezu/base:Footer row": "页脚行",
   "@matomezu/base:Add page button": "添加页面按钮",
   "@matomezu/base:Page tour: new":

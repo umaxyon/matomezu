@@ -50,6 +50,10 @@ export const TourProjectSchema = z.object({
 // ツアーが選んで見せるストーリー（この窓の中だけ。ランドマークの準備が入れ、ストーリーの地図は、入っている間それを選んでいることにする）
 export const TOUR_STORY = kit.definePluginStateOf<string>()({ id: "tour-story", scope: "window" })
 
+// ツアーが開いて見せる、プロジェクト設定の所（全般・その中のほかのプラグインの行・チケットタグ・レーン。この窓の中だけ。ランドマークの準備が入れる）
+export type TourSettings = "general" | "rows" | "tags" | "lanes"
+export const TOUR_SETTINGS = kit.definePluginStateOf<TourSettings>()({ id: "tour-settings", scope: "window" })
+
 export const TOUR_PROJECT_MAKE = kit.defineAction({
   id: "tour-project-make",
   title: "Make the project of the task board tours",

@@ -24,6 +24,7 @@ export function LaneSettings({
   doneBlocked,
   count,
   onCount,
+  preset,
 }: {
   lanes: EditableRows<LaneRow>
   repeated: ReadonlySet<string>
@@ -33,10 +34,12 @@ export function LaneSettings({
   doneBlocked: boolean // 完了のレーンを変えようとしていて、前か後の完了のレーンにチケットがある（保存できない）
   count: boolean // レーンのタイトル帯にチケットの数を出す
   onCount: (on: boolean) => void
+  preset?: string | undefined // 行を押すまで選んでおく行の鍵（使い方のツアーが見せる行）
 }) {
   const t = useMessages(kit)
   const { rows, change, add, leave, move, nameRef } = lanes
-  const [selected, setSelected] = useState<string | null>(null)
+  const [picked, setSelected] = useState<string | null>(null)
+  const selected = picked ?? preset ?? null
   const unsorted = rows.find(r => r.kind === "unsorted")
   const shown = unsorted?.kind === "unsorted" && unsorted.shown
   const visible = rows.filter(r => r.kind === "lane" || shown)
