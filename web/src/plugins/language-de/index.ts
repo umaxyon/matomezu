@@ -78,6 +78,13 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   "@matomezu/language-zh-tw:Chinese (Traditional)": "Chinesisch (traditionell)",
   "@matomezu/language-zh-tw:Shows the screen in Traditional Chinese":
     "Zeigt den Bildschirm auf traditionellem Chinesisch",
+  "@matomezu/language-fr:French": "Französisch",
+  "@matomezu/language-fr:Shows the screen in French": "Zeigt den Bildschirm auf Französisch",
+  "@matomezu/language-es:Spanish": "Spanisch",
+  "@matomezu/language-es:Shows the screen in Spanish": "Zeigt den Bildschirm auf Spanisch",
+  "@matomezu/language-pt-br:Portuguese (Brazil)": "Portugiesisch (Brasilien)",
+  "@matomezu/language-pt-br:Shows the screen in Brazilian Portuguese":
+    "Zeigt den Bildschirm auf brasilianischem Portugiesisch",
 }
 
 // ドイツ語の言語パック

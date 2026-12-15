@@ -1,4 +1,4 @@
-// 使い方のツアーの値の表: 組み込みのプラグインが足した値ごとに、スポットの文の鍵が英語と日本語の訳を持ち（どちらもスポットの文の長さに収まる）、指すランドマークと見せる画面が機能台帳に在る。
+// 使い方のツアーの値の表: 組み込みのプラグインが足した値ごとに、スポットの文の鍵が英語と日本語の訳を持ち（どちらもスポットの文の長さに収まる）、指すランドマークと見せる画面（スクリーンの定義か、スクリーンが viewsInside に名乗った画面）が機能台帳に在る。
 // 使い方のツアーのダイアログ: どこからでも始められ、案内する画面はスポットが窓に出す
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
@@ -20,9 +20,15 @@ afterEach(cleanup)
 
 const tours = enumValuesOf(CORE_CATALOG, USAGE_TOUR.id)
 const landmarks = new Set(enumValuesOf(CORE_CATALOG, LANDMARK.id).map(v => v.id))
+const shownViews = new Set([
+  ...CORE_CATALOG.screens.keys(),
+  ...[...CORE_CATALOG.screens.values()].flatMap(s => Object.keys(s.viewsInside ?? {})),
+])
 
 test("組み込みのプラグインは使い方のツアーを足している", () => {
   expect(tours.map(v => v.id)).toContain("@matomezu/control-center:overview-tour")
+  expect(tours.map(v => v.id)).toContain("@matomezu/base:mail-tour")
+  expect(tours.map(v => v.id)).toContain("@matomezu/taskboard:taskboard-tour")
 })
 
 for (const tour of tours) {
@@ -32,7 +38,8 @@ for (const tour of tours) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })
       if (spot.landmark !== undefined) expect(landmarks.has(spot.landmark)).toBe(true)
-      if (spot.view !== undefined) expect(CORE_CATALOG.screens.has(spot.view)).toBe(true)
+      // 見せる画面は、スクリーンの定義か、どれかのスクリーンが中に描くと名乗った画面
+      if (spot.view !== undefined) expect(shownViews.has(spot.view)).toBe(true)
       if (spot.picture !== undefined) expect(CORE_CATALOG.enumValues.get(spot.picture)?.enum).toBe(TOUR_PICTURE.id)
     }
     for (const lang of ["en", "ja"] as const) {

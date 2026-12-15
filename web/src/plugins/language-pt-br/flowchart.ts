@@ -1,0 +1,40 @@
+// flowchart の文言のポルトガル語（ブラジル）の訳（文言の鍵 → 訳）
+import type { MessageKey } from "../../plugin-api"
+
+export const PT_BR_FLOWCHART = {
+  "@matomezu/flowchart:Loop": "Repetição",
+  "@matomezu/flowchart:To show steps that repeat until a condition is met":
+    "Mostrar passos que se repetem até uma condição ser atendida",
+  "@matomezu/flowchart:Write the draft": "Escrever o rascunho",
+  "@matomezu/flowchart:Check it": "Conferir",
+  "@matomezu/flowchart:Until there are no mistakes": "Até não haver erros",
+  "@matomezu/flowchart:Fix the mistakes found": "Corrigir os erros encontrados",
+  "@matomezu/flowchart:Send it": "Enviar",
+  "@matomezu/flowchart:Flowchart": "Fluxograma",
+  "@matomezu/flowchart:Flow direction": "Direção do fluxo",
+  "@matomezu/flowchart:Down": "Para baixo",
+  "@matomezu/flowchart:Right": "Para a direita",
+  "@matomezu/flowchart:Yes": "Sim",
+  "@matomezu/flowchart:Branch": "Ramificação",
+  "@matomezu/flowchart:To show steps whose path splits on a condition":
+    "Mostrar passos cujo caminho se divide conforme uma condição",
+  "@matomezu/flowchart:Start": "Início",
+  "@matomezu/flowchart:End": "Fim",
+  "@matomezu/flowchart:Receive the request": "Receber o pedido",
+  "@matomezu/flowchart:100,000 yen or more?": "100.000 ienes ou mais?",
+  "@matomezu/flowchart:The section manager approves": "O gerente da seção aprova",
+  "@matomezu/flowchart:The department manager approves": "O gerente do departamento aprova",
+  "@matomezu/flowchart:Pay": "Pagar",
+  "@matomezu/flowchart:No": "Não",
+  "@matomezu/flowchart:Auto align": "Alinhar automaticamente",
+  "@matomezu/flowchart:Auto align…": "Alinhar automaticamente…",
+  "@matomezu/flowchart:Does not fit on the paper": "Não cabe no papel",
+  "@matomezu/flowchart:Arrange the layout automatically?": "Organizar o layout automaticamente?",
+  "@matomezu/flowchart:Fit {shapes} to the page and align": "Ajustar {shapes} à página e alinhar",
+  "@matomezu/flowchart:List separator": ", ",
+  "@matomezu/flowchart:Run": "Executar",
+  "@matomezu/flowchart:Cancel": "Cancelar",
+  "@matomezu/flowchart:Flowchart settings…": "Configurações do fluxograma…",
+  "@matomezu/flowchart:Flow row": "Fluxo",
+  "@matomezu/flowchart:Lines part": "Linhas",
+} as const satisfies Partial<Record<MessageKey, string>>

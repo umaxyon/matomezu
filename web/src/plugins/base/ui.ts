@@ -507,6 +507,7 @@ export {
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
+  usePageFont,
   useTextColorHex,
 } from "./text/ui"
 export {

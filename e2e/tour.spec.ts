@@ -1,10 +1,12 @@
 // ツアー: AI が問いに付けたツアーを、問いの下のボタンから見る。スポットごとに、指す物の所だけ幕を抜いて枠で囲み、そばに吹き出しを出す。
 // ブックの中の場所を指すスポットは、そのページを開いて見せる。× と Escape は「ツアーを終えますか？」と聞き、開始前の場所に戻れる
+import type { Page } from "@playwright/test"
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, aiView, fullIds } from "./helpers/ai"
+import { aiPerform, aiView, fullIds, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { storedRecords } from "./helpers/stored"
 import {
   bookScreen,
   CONTROL_CENTER_URL,
@@ -312,4 +314,109 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(tile("プロジェクト")).toBeVisible()
   // 鳥は飛び去る（動きを減らす設定では、すぐ消える）
   await expect(page.locator("[data-tour-bird]")).toHaveCount(0)
+})
+
+// 「郵便の読み方」を一覧から始め、全部のスポットを進める。どのスポットも指す物を囲む（指す物が無く真ん中に出ることは無い）
+async function takeMailTour(page: Page) {
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const mailTour = list.getByRole("listitem").filter({ hasText: "郵便の読み方" })
+  await expect(mailTour).toContainText("6 スポット")
+  await mailTour.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const missing = tour.getByText("（指す物は今の画面に出ていません）")
+  // 吹き出しは、抜く所が無いときだけ真ん中に出る（data-centered）
+  const centered = tour.locator("[data-centered]")
+  for (let at = 1; at <= 6; at++) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 6`)).toBeVisible()
+    await expect(missing).toHaveCount(0)
+    await expect(centered).toHaveCount(0)
+    await page.screenshot({ path: `test-results/tour-mail-guide-${at}.png` })
+  }
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+}
+
+test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれば郵便箱の画面の物を順に囲み、選んだ郵便を読んだことにしない。郵便が無くても同じ並びで最後まで進む", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await takeMailTour(page)
+  const sent = await aiPerform(page, {
+    action: "@matomezu/base:mail-send",
+    args: { from: "D64", title: "知らせ", body: "読んでください" },
+  })
+  expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
+  // 郵便箱を出してから始める（ツアーを終えると、郵便箱を出したまま）
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  const aiTab = mailboxPane(page).getByRole("tab", { name: /^AI/ })
+  await expect(aiTab).toContainText("1")
+  await takeMailTour(page)
+  // ツアーが選んだ郵便は、見たことにしない（AI の区分の未読の数は 1 のまま）
+  await expect(aiTab).toContainText("1")
+})
+
+// 「タスクボード」を一覧から始め、全部のスポットを進める。framed のスポット（1 から）は、指す物を囲む（真ん中に出ない）
+async function takeTaskboardTour(page: Page, framed: readonly number[]) {
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const boardTour = list.getByRole("listitem").filter({ hasText: /^タスクボード/ })
+  await expect(boardTour).toContainText("6 スポット")
+  await boardTour.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const centered = tour.locator("[data-centered]")
+  for (let at = 1; at <= 6; at++) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 6`)).toBeVisible()
+    if (framed.includes(at)) await expect(centered).toHaveCount(0)
+    // 撮るのは、コンテンツエリアの滑り込みや一覧の開け閉めが終わってから
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await page.screenshot({ path: `test-results/tour-taskboard-${framed.length}-${at}.png` })
+  }
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+}
+
+test("使い方のツアー「タスクボード」は、郵便箱を出していてもプロジェクトの画面を出し、一覧・切り替え・レーン・ストーリーの地図を順に囲み、終えると郵便箱に戻す。ボードを替えるのはブラウザの履歴に積まない。プロジェクトが無くても最後まで進む", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  // プロジェクトが無ければ、ボードの物を指すスポットは文だけ真ん中に出る
+  await takeTaskboardTour(page, [1, 2])
+  const made = await userPerform<{ project: string }>(page, "@matomezu/taskboard:project-add", {
+    name: "作る物",
+    prefix: "W-",
+  })
+  expect(made, JSON.stringify(made)).toMatchObject({ ok: true })
+  const project = made.result?.project ?? ""
+  const [stored] = await storedRecords<{ id: string; lanes: { id: string }[] }>(
+    page.request,
+    "@matomezu/taskboard:project",
+  )
+  const added = await userPerform(page, "@matomezu/taskboard:ticket-add", {
+    project,
+    name: "ログイン画面を直す",
+    lane: stored?.lanes[0]?.id ?? "unsorted",
+  })
+  expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(mailboxPane(page)).toBeVisible()
+  const length = await page.evaluate(() => history.length)
+  await takeTaskboardTour(page, [1, 2, 3, 4, 5])
+  // 終えて始める前の場所に戻るので、郵便箱に戻る。一覧は閉じている
+  await expect(mailboxPane(page)).toBeVisible()
+  await expect(page.getByRole("button", { name: "プロジェクト", exact: true, expanded: false })).toBeVisible()
+  // 履歴に積むのは、スポットの view がプロジェクトの画面を出したのと、終えて郵便箱に戻したのの 2 つ（ボードを替える・戻すのは積まない）
+  expect(await page.evaluate(() => history.length)).toBe(length + 2)
+  // ブラウザの戻るで、ツアーが出したプロジェクトの画面になる。ボードはプロジェクトボードに戻っていて、ストーリーの地図にならない
+  await page.goBack()
+  await expect(mailboxPane(page)).toBeHidden()
+  const board = page.locator("[data-board-switch]")
+  await expect(board.locator("[aria-current]")).toHaveText("プロジェクトボード")
+  // もう一度戻ると、ツアーの前の郵便箱
+  await page.goBack()
+  await expect(mailboxPane(page)).toBeVisible()
 })

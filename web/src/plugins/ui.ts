@@ -14,7 +14,10 @@ import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
 import { LANGUAGE_DE_UI } from "./language-de/ui"
+import { LANGUAGE_ES_UI } from "./language-es/ui"
+import { LANGUAGE_FR_UI } from "./language-fr/ui"
 import { LANGUAGE_KO_UI } from "./language-ko/ui"
+import { LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
 import { LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
 import { LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
 import { NETWORK_UI } from "./network/ui"
@@ -70,6 +73,9 @@ export const BUILTIN_UI = [
   LANGUAGE_KO_UI,
   LANGUAGE_ZH_CN_UI,
   LANGUAGE_ZH_TW_UI,
+  LANGUAGE_FR_UI,
+  LANGUAGE_ES_UI,
+  LANGUAGE_PT_BR_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
