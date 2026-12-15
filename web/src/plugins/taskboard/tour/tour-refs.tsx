@@ -4,7 +4,7 @@
 // スポットを離れると、入れた値のままなら前に戻す。ボードを替える・戻すのはブラウザの履歴に積まずに書き換える。
 // コンテンツエリアにプロジェクトの画面を出すのは、スポットの view（tour/index.ts）
 import { useMemo } from "react"
-import { useReadPluginState, useReplaceHistory, useSetPluginState } from "../../../plugin-api/ui"
+import { useReadPluginState, useReplaceHistory, useResetPluginState, useSetPluginState } from "../../../plugin-api/ui"
 import { NO_TOUR_DATA, putForLandmark, useLandmarkPrepare, useLandmarkRef } from "../../base/ui"
 import { SHOWN_BOARD } from "../board"
 import { kit } from "../kit"
@@ -26,7 +26,17 @@ import {
   TICKET_ADD_LANDMARK,
   TICKET_CARD_LANDMARK,
 } from "."
-import { useTourProject } from "./useTourProject"
+import { TOUR_STORY } from "./data"
+import {
+  STORY_ARROW_LANDMARK,
+  STORY_CARD_LANDMARK,
+  STORY_FINISH_LANDMARK,
+  STORY_MAP_SWITCH_LANDMARK,
+  STORY_MAP_ZOOM_LANDMARK,
+  STORY_NEW_LANDMARK,
+  STORY_PROGRESS_LANDMARK,
+} from "./map-landmarks"
+import { useTourProject, useTourProjectMade } from "./useTourProject"
 
 // biome-ignore lint/suspicious/noConfusingVoidType: 何も返さない ref と、片付けの関数を返す ref の両方を受ける
 type Ref<E> = (el: E | null) => (() => void) | undefined | void
@@ -68,7 +78,11 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
   const readShown = useReadPluginState(kit, SHOWN_BOARD)
   const setShown = useSetPluginState(kit, SHOWN_BOARD)
   const replaceHistory = useReplaceHistory()
-  const touring = useTourProject() !== NO_TOUR_DATA
+  const made = useTourProjectMade()
+  const touring = made !== NO_TOUR_DATA
+  const readStory = useReadPluginState(kit, TOUR_STORY)
+  const setStory = useSetPluginState(kit, TOUR_STORY)
+  const resetStory = useResetPluginState(kit, TOUR_STORY)
   // first のタスクボードに board を出す（もう出していれば何もしない）。出していない物を替えるのは、first の分だけ
   const show = (board: ShownBoard) => () => {
     if (first === undefined) return () => {}
@@ -90,13 +104,63 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
   const maximizePrepare = useLandmarkPrepare<HTMLDivElement>(LANE_MAXIMIZE_LANDMARK.id, showLanes)
   const cardPrepare = useLandmarkPrepare<HTMLDivElement>(TICKET_CARD_LANDMARK.id, showLanes)
   const mapPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_LANDMARK.id, show(STORY_MAP_SHOWN))
+  const showMap = () => (touring ? show(STORY_MAP_SHOWN)() : () => {})
+  // ストーリーの地図を出し、story を選んで右の枠に出す
+  const showStory = (story: "story" | "finished") => () => {
+    if (made === NO_TOUR_DATA) return () => {}
+    const restore = showMap()
+    const id = made[story]
+    setStory(id)
+    return () => {
+      if (readStory() === id) resetStory()
+      restore()
+    }
+  }
+  const mapSwitchPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_SWITCH_LANDMARK.id, showMap)
+  const storyCardPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_CARD_LANDMARK.id, showMap)
+  const arrowPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_ARROW_LANDMARK.id, showMap)
+  const progressPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_PROGRESS_LANDMARK.id, showStory("story"))
+  const finishPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_FINISH_LANDMARK.id, showStory("finished"))
+  const newPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_NEW_LANDMARK.id, showMap)
+  const zoomPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_ZOOM_LANDMARK.id, showMap)
+  const mapSwitch = useLandmarkRef<HTMLElement>(STORY_MAP_SWITCH_LANDMARK.id)
   const settings = useLandmarkRef<HTMLButtonElement>(PROJECT_SETTINGS_LANDMARK.id)
   const addTicket = useLandmarkRef<HTMLButtonElement>(TICKET_ADD_LANDMARK.id)
   return {
+    mapSwitch: touring ? mapSwitch : undefined,
     whole: useLandmarkRef<HTMLDivElement>(TASKBOARD_WHOLE_LANDMARK.id),
     slot: useMemo(
-      () => all(lanesPrepare, titlePrepare, sortPrepare, maximizePrepare, cardPrepare, mapPrepare),
-      [lanesPrepare, titlePrepare, sortPrepare, maximizePrepare, cardPrepare, mapPrepare],
+      () =>
+        all(
+          lanesPrepare,
+          titlePrepare,
+          sortPrepare,
+          maximizePrepare,
+          cardPrepare,
+          mapPrepare,
+          mapSwitchPrepare,
+          storyCardPrepare,
+          arrowPrepare,
+          progressPrepare,
+          finishPrepare,
+          newPrepare,
+          zoomPrepare,
+        ),
+      [
+        lanesPrepare,
+        titlePrepare,
+        sortPrepare,
+        maximizePrepare,
+        cardPrepare,
+        mapPrepare,
+        mapSwitchPrepare,
+        storyCardPrepare,
+        arrowPrepare,
+        progressPrepare,
+        finishPrepare,
+        newPrepare,
+        zoomPrepare,
+      ],
     ),
     settings: touring ? settings : undefined,
     addTicket: touring ? addTicket : undefined,

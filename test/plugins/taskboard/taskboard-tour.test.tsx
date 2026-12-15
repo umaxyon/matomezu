@@ -20,9 +20,11 @@ import {
   PROJECT_GRIP_LANDMARK,
   PROJECT_LIST_LANDMARK,
   STORY_MAP_LANDMARK,
+  STORY_MAP_TOUR,
   TASKBOARD_TOUR,
   TICKET_ADD_LANDMARK,
   TICKET_CARD_LANDMARK,
+  TOUR_STORY,
 } from "../../../web/src/plugins/taskboard/tour"
 import { TOUR_PROJECT_MAKE, TourProjectSchema } from "../../../web/src/plugins/taskboard/tour/data"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
@@ -133,6 +135,25 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
     expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
     expect([spot.landmark, listOpen(store)]).toEqual([spot.landmark, inList.includes(spot.landmark ?? "")])
   }
+  expect(store.state.getState().settings).toEqual(settings)
+})
+
+test("ツアー「ストーリーマップ」のどのスポットも地図を出して指す物を見せ、右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
+  const spots = (STORY_MAP_TOUR.data as UsageTourData).spots
+  const { store, project, settings } = await start({
+    spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],
+  })
+  const picked = () => pluginValueOf(values(store), WINDOW_PLACE, TOUR_STORY)
+  for (const [i, spot] of spots.entries()) {
+    if (i > 0) await next()
+    expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
+    expect(shownBoard(store)).toEqual({ [project]: { kind: "map" } })
+    const inSide = /story-(progress|finish)$/.test(spot.landmark ?? "")
+    expect([spot.landmark, typeof picked() === "string"]).toEqual([spot.landmark, inSide])
+    expect(document.querySelectorAll('[data-story-card][data-selected="true"]').length).toBe(inSide ? 1 : 0)
+  }
+  await next()
+  expect(shownBoard(store)).toEqual({})
   expect(store.state.getState().settings).toEqual(settings)
 })
 

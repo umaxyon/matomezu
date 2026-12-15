@@ -362,6 +362,17 @@ test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれ�
 
 const TASKBOARD_SPOTS = 12
 
+// 「ストーリーマップ」のスポットが順に指す物（切り替え・カード・矢印・進捗・［終了させる］・［＋ ストーリー］・倍率のボタン）
+const STORY_MAP_POINTS = [
+  "[data-board-switch] > :last-child",
+  "[data-story-card]",
+  "[data-story-arrow]",
+  "[data-story-progress]",
+  'aside button:has-text("終了")',
+  '[data-story-map] button:has-text("ストーリー")',
+  'span:has(> button[aria-label="全体を見せる"])',
+]
+
 test("使い方のツアー「タスクボード」は、プロジェクトが無くても、ツアー用のプロジェクトの物を順に囲み、終えるとプロジェクトは残らず始めた郵便箱に戻る", async ({
   page,
 }) => {
@@ -399,6 +410,41 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
   await page.getByRole("button", { name: "プロジェクト", exact: true }).first().click()
   await expect(mailboxPane(page)).toHaveCount(0)
   await expect(page.getByText("ツアーのプロジェクト")).toHaveCount(0)
+  expect(sent.filter(r => r.method === "POST" && r.path === "/api/perform")).toEqual([])
+  expect(failed).toEqual([])
+})
+
+test("使い方のツアー「ストーリーマップ」は、スポットごとに地図の物を囲み、ボードを替えてもブラウザの履歴を増やさない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  const projects = () => storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project")
+  const before = await projects()
+  const { sent, failed } = watchRequests(page)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const row = page
+    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("listitem")
+    .filter({ hasText: /^ストーリーマップ/ })
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  await expect(tour.getByText(`1 / ${STORY_MAP_POINTS.length}`)).toBeVisible()
+  const history = await page.evaluate(() => window.history.length)
+  for (const [i, points] of STORY_MAP_POINTS.entries()) {
+    const at = i + 1
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${STORY_MAP_POINTS.length}`)).toBeVisible()
+    await expect(page.locator("[data-story-map]")).toBeVisible()
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
+    await page.screenshot({ path: `test-results/tour-map-${at}.png` })
+    await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
+  }
+  expect(await page.evaluate(() => window.history.length)).toBe(history)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  expect(await projects()).toEqual(before)
   expect(sent.filter(r => r.method === "POST" && r.path === "/api/perform")).toEqual([])
   expect(failed).toEqual([])
 })
