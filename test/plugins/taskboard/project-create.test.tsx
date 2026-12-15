@@ -175,6 +175,26 @@ test("ようこそのダイアログの見出しの ? は、ウェルカムス�
   expect(screen.getByRole("dialog", { name: "使い方のツアー" })).toBeTruthy()
 })
 
+test("完了の段の［チュートリアルを始める］で、ようこそのダイアログを閉じて、最初の場面の説明を出す", async () => {
+  const store = renderScreen({ books: [] })
+  const room = joinedWorkroom(store)
+  const participant =
+    (
+      Object.values(store.state.getState().records["@matomezu/base:participant"] ?? {}) as {
+        id: string
+        workroom: string
+      }[]
+    ).find(p => p.workroom === room)?.id ?? ""
+  act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
+  await makeFirst()
+  fireEvent.click(screen.getByRole("button", { name: "使わない" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "チュートリアルを始める" }))
+  await act(async () => {})
+  expect(screen.queryByRole("dialog", { name: "ようこそ" })).toBeNull()
+  expect(screen.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeTruthy()
+})
+
 test("用語集の段の［使う］が断られたら、断りを出して段にとどまる（ここの状態にはプロジェクト情報のバックヤードが無い。On にできるのは e2e で）", async () => {
   renderWelcome()
   await makeFirst()
