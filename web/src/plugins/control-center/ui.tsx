@@ -9,6 +9,7 @@ import {
   MAIL_ACTIONS,
   MAIL_MARK,
   tabEntry,
+  useMailboxUnread,
   WIDE_SEARCH_OPENS,
   WIDE_SEARCH_TAB,
 } from "../base/ui"
@@ -145,6 +146,7 @@ const MAILBOX_AREA_WIDGET = defineWidget({
   [CONTENT_AREA_TILE]: {
     title: kit.message("Mailbox"),
     icon: <MailIcon />,
+    useCount: useMailboxUnread,
     footer: WORKROOM_FOOTER,
     command: MAILBOX_AREA_SHOW.id,
   },
@@ -156,11 +158,13 @@ const MAILBOX_AREA_WIDGET = defineWidget({
 //   dialog（引数を取らないダイアログの id）を書けば、ボタンは画面を替えずにそのダイアログを開く（何をどこに出すかをダイアログで選んでから画面を替える物。画面はコマンドや戻るで出る）
 // - leftSidePanel: 左サイドパネルをそのエントリで開け閉めする（画面は出さず、ビューは描かない。そのタブが開けるスロットを opens に書く）
 // command は、そのボタンと同じ事をするコマンド（書けば、ボタンの吹き出しにそのコマンドに効いているキーを添える）。
+// useCount は、ボタンの角に出す未読の数（0 なら出さない）を読むフック。
 // 画面いっぱいを使う間（最大化）は、useControlCenterMaximize で名乗る（サイドカラムとフッタフレームが退く）
 type ContentAreaTile = {
   title: MessageKey
   icon: ReactNode
   command?: CommandId
+  useCount?: () => number
 } & (
   | { footer?: WidgetId; dialog?: DialogTaking<undefined>; leftSidePanel?: never }
   | { leftSidePanel: readonly LeftSidePanelEntry[]; footer?: never; dialog?: never }
