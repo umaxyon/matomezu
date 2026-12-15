@@ -25,12 +25,14 @@ import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { LockIcon } from "../lock/LockIcon"
 import { BINDER_OPEN, PAGE_OPEN, REFERENCE_OPEN } from "../pages"
 import { FileIcon } from "../pages/FileIcon"
 import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { EmojiText } from "../text/EmojiText"
+import { PAGE_TABS_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { DragGhost } from "../utils/DragGhost"
 import { referenceLook } from "../utils/reference-look"
 import { BINDER_CONTEXT, PAGE_CONTEXT, REFERENCE_CONTEXT } from "."
@@ -70,6 +72,7 @@ function shownOf(e: LineupEntry, { pages, folders }: Library): ReturnType<typeof
 }
 
 export function PageTabs() {
+  const landmark = useLandmarkRef<HTMLDivElement>(PAGE_TABS_LANDMARK.id)
   const opened = useStageHere(st => st?.opened ?? NOTHING_OPENED)
   const book = useMatomezuState(s => openedBook(s.books, opened))
   const openPage = useCommand(PAGE_OPEN.id)
@@ -113,7 +116,12 @@ export function PageTabs() {
       aria-label={book.title}
       ref={el => {
         list.current = el
-        return sideways(el)
+        landmark(el)
+        const stop = sideways(el)
+        return () => {
+          landmark(null)
+          stop?.()
+        }
       }}
     >
       {lineup.map(e => {

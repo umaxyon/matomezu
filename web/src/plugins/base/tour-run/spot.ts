@@ -37,7 +37,13 @@ export type TourSpot = z.output<typeof TourSpotSchema>
 
 // 使い方のツアーのスポット: ツアースポットに、文の下に出す絵 picture（列挙 tour-picture の値の id）を足せる物。
 // 使い方のツアーだけが持つ（AI やほかのプラグインが始めるツアーのスポットは絵を持たない。useStartTour は TourSpot だけを受ける）
-export type ShownSpot = TourSpot & { picture?: string }
+// ランドマークを指すスポットは、ツアー用データのブック opens を、ツアーのスクリーンに開いてから見せてもよい（使い方のツアーの値の madeBook を、作った物の id に当てた物）
+export type ShownSpot = TourSpot & { picture?: string; opens?: OpenedMade }
+// ツアー用データのブック book と、開くページ page（無ければ最初のページ）
+interface OpenedMade {
+  book: string
+  page?: string
+}
 
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
 export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "book" in s

@@ -150,14 +150,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // この窓に開くスクリーンの定義か（ビジターの窓は、定義に shownToVisitors を書いたスクリーンだけ）
   const screenHere = (def: string) => !visitorWindow || catalog.screens.get(def)?.shownToVisitors === true
   let localBulks: DoneBulk[] = []
-  // 窓の中だけの書き込み（startWindowOnly から dropWindowOnly まで）: その間に行ったアクションバルク bulks（常駐に送らず、読み直すたびに本物の上に行い直す）と、
+  // 窓の中だけの書き込みの間（状態の windowOnly が true の間）に溜める物: その間に行ったアクションバルク bulks（常駐に送らず、読み直すたびに本物の上に行い直す）と、
   // それを除いた値 base（始めたときの値。常駐から読み直したら、読んだ物に送り途中の本物の書き込みとビジターの窓の物を行い直した値）。捨てたら base に戻す
-  let windowOnly: { bulks: DoneBulk[]; base: DataTables } | null = null
+  let windowWrites: { bulks: DoneBulk[]; base: DataTables } = { bulks: [], base: dataOf(initial) }
   // 行ったアクションを常駐に送らず窓の中に溜めるか（ビジターの窓と、窓の中だけの書き込みを始めている間）
-  const localOnly = () => visitorWindow || windowOnly !== null
+  const localOnly = () => visitorWindow || getState().windowOnly
   const observe: StoreOptions["observe"] = (bulk, answered) => {
-    if (windowOnly) {
-      windowOnly.bulks.push(bulk)
+    if (getState().windowOnly) {
+      windowWrites.bulks.push(bulk)
       return undefined
     }
     if (visitorWindow) {
@@ -865,7 +865,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       const found = loadRows()
       const now = getState()
       // 知らせに無い物の今の値（窓の中だけの書き込みを始めていれば、それを除いた値）
-      const was = windowOnly?.base ?? now
+      const was = getState().windowOnly ? windowWrites.base : now
       // 確かめた状態の表（中身の同じページ・フォルダは、今の値に寄せる。組んだブックも同じ値のままになる）
       const tables = settledOn(found.library, now)
       // よその変更を、まだ見ていない変更に足す（確かめた状態の表から比べる）
@@ -891,9 +891,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (real.refused.size > 0) localBulks = localBulks.filter(b => !real.refused.has(b))
       // 窓の中だけの書き込みは、その上に行い直す（断られた物も捨てずに持ち、次に読み直したときにまた行う）
       let data = real.data
-      if (windowOnly) {
-        windowOnly.base = real.data
-        data = replayedOn(real.data, windowOnly.bulks, now, replayDeps).data
+      if (getState().windowOnly) {
+        windowWrites.base = real.data
+        data = replayedOn(real.data, windowWrites.bulks, now, replayDeps).data
       }
       commitData(data, {
         warnings: found.warnings,
@@ -906,20 +906,26 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       })
     },
     startWindowOnly: () => {
-      if (windowOnly) return
+      if (getState().windowOnly) return
       // 開いているアクションバルクは、始める前の物なので本物として送る
       closeStep()
-      windowOnly = { bulks: [], base: dataOf(getState()) }
+      windowWrites = { bulks: [], base: dataOf(getState()) }
+      setState({ windowOnly: true })
     },
     dropWindowOnly: () => {
-      if (!windowOnly) return
+      if (!getState().windowOnly) return
       // 開いているアクションバルクは、始めてから行った物なので窓の中に溜めてから捨てる
       closeStep()
-      const { base } = windowOnly
-      windowOnly = null
-      commitData({ ...base, ...settledOn(base, getState()) }, {})
+      const { base } = windowWrites
+      windowWrites = { bulks: [], base }
+      // 始めていない値と、捨てた値を、1 回で知らせる
+      together(() => {
+        setState({ windowOnly: false })
+        commitData({ ...base, ...settledOn(base, getState()) }, {})
+        return true
+      })
     },
-    windowOnly: () => windowOnly !== null,
+    windowOnly: () => getState().windowOnly,
     checkSeen,
     heldEntries,
     clipboardEvent,

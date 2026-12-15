@@ -23,9 +23,11 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { useSampleLookPrepare } from "../examples/hooks"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
+import { LIBRARY_NEW_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
@@ -192,6 +194,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const pageNew = useCommand(LIBRARY_PAGE_NEW.id, { folder: shownFolder })
   const addPageMenu = useToggledMenu(LIBRARY_ADD_PAGE_MENU)
   const addPage = useRef<HTMLSpanElement>(null)
+  const newLandmark = useLandmarkRef<HTMLDivElement>(LIBRARY_NEW_LANDMARK.id)
   const unfolded = usePluginState(kit, LIBRARY_UNFOLDED)
   const setUnfolded = useSetPluginState(kit, LIBRARY_UNFOLDED)
   const readUnfolded = useReadPluginState(kit, LIBRARY_UNFOLDED)
@@ -405,7 +408,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 ))}
               </nav>
               {showsTools && (
-                <div className={styles.tools}>
+                <div className={styles.tools} ref={newLandmark}>
                   {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
                   {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
                   {bookNew.shown && (

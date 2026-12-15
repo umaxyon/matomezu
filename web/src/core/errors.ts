@@ -265,6 +265,10 @@ export const ERRORS = {
   E449: "this window cannot read files",
   E450: "could not read the file {url}: {status}",
   E451: "the file {url} is not in the place of this window",
+  E452: "usage tour {id}: tourData names {action}, which is not an action",
+  E453: "usage tour {id}: tourData names {action}, which is not userOnly (only the user makes the data of a tour)",
+  E454: "usage tour {id}: spot {spot} opens the book made by {action}, which is not in its tourData",
+  E455: "the tour book of {action}: the example {example} is missing, goes in a binder or draws from other examples, so it cannot be put in a book",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

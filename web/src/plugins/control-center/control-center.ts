@@ -10,6 +10,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
   id: "control-center",
   actions: [
     "@matomezu/base:book-create",
+    "@matomezu/base:page-tour-book-make",
     "@matomezu/base:folder-create",
     "@matomezu/base:entry-move",
     "@matomezu/base:entry-move-over",
