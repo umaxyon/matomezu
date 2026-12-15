@@ -224,6 +224,8 @@ export interface HostCalls {
   openInNewTab(url: string): void
   // 字の @font-face のファイルの URL。base のフック useFontsCss を通して使う。口が無ければ空
   fontsCss: string
+  // 字体 family（引用符の無い名前）のよく使う字を先に読む（初めてページを描くときに取りに行かない）。base が今の言語で頼む（プラグイン API には出さない）。口が無ければ何もしない
+  preloadFont(family: string): void
   // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
   log(text: string, ...more: unknown[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる

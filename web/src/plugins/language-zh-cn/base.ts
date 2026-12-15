@@ -743,6 +743,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Black Sesame": "黑芝麻",
   "@matomezu/base:Wisteria": "紫藤",
   "@matomezu/base:Mint Chocolate": "薄荷巧克力",
+  "@matomezu/base:Bird kind": "鸟的种类",
   "@matomezu/base:Bird palette": "鸟的配色",
   "@matomezu/base:Unknown palette {id}": "未知的配色 {id}",
   "@matomezu/base:Line breaks in a paragraph": "段落中的换行",
@@ -1012,6 +1013,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "无法连接 matomezu 服务器",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "已停用插件的页面会移到“无法读取”文件夹，重新启用插件后会恢复",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "在用户的屏幕上打开 matomezu 后，这些插件会被停用。之后请重新加载此窗口",
   "@matomezu/base:⚠ Cannot be shown": "⚠ 无法显示",
   "@matomezu/base:An error occurred in {plugin}": "{plugin} 中发生错误",
   "@matomezu/base:matomezu was updated": "matomezu 已更新",

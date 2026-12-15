@@ -1,10 +1,11 @@
-// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段、作り直す物（engine.js・字の幅の表）が古くないか
+// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段、作り直す物（engine.js・字の幅の表）が古くないか、台帳アセンブルの error の番号の一覧
 import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
 import { importsIn } from "../../scripts/import-graph"
+import { pageFonts } from "../../web/src/plugins/base/text/page-font"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -387,29 +388,181 @@ test("配る @font-face のどれで描いても、字の幅は表と同じ（�
   expect(await check.exited).toBe(0)
 })
 
-test("先に読む字（first.txt）は、1 字ずつ別の字の範囲に当たり、よく使う範囲（かなと latin）を含む", async () => {
+test("先に読む字（first.json）は、配る字体ごとに、1 字ずつその字体の別の字の範囲に当たり、よく使う範囲（いちばん大きい番号と latin）を含む", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
   const css = readFileSync(join(dir, "page-fonts.css"), "utf8")
-  const faces = [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-400-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(
-    m => ({
-      name: m[1],
+  const first = JSON.parse(readFileSync(join(dir, "first.json"), "utf8")) as Record<string, string>
+  // first の字体は、ページの字の並べる字体を全部持つ
+  expect(Object.keys(first).sort()).toEqual([...pageFonts("ja")].sort())
+  for (const [family, text] of Object.entries(first)) {
+    const slug = family.toLowerCase().replaceAll(" ", "-")
+    const face = new RegExp(`${slug}-\\[?([0-9a-z]+)\\]?-400-normal \\*\\/[^}]*unicode-range:([^;]*);`, "g")
+    const faces = [...css.matchAll(face)].map(m => ({
+      name: m[1] ?? "",
       has: (p: number) =>
         (m[2] ?? "").split(",").some(part => {
           const [from, to] = part.trim().replace(/^U\+/i, "").split("-")
           const start = Number.parseInt(from ?? "", 16)
           return p >= start && p <= (to === undefined ? start : Number.parseInt(to, 16))
         }),
-    }),
-  )
-  const hit = [...readFileSync(join(dir, "first.txt"), "utf8")].map(c => {
-    const p = c.codePointAt(0) ?? -1
-    return faces.filter(f => f.has(p)).map(f => f.name)
-  })
-  expect(hit.every(names => names.length === 1)).toBe(true)
-  const names = hit.map(n => n[0])
-  expect(new Set(names).size).toBe(names.length)
-  expect(names).toContain("119")
-  expect(names).toContain("latin")
+    }))
+    expect(faces.length).toBeGreaterThan(0)
+    const hit = [...text].map(c => {
+      const p = c.codePointAt(0) ?? -1
+      return faces.filter(f => f.has(p)).map(f => f.name)
+    })
+    expect(hit.every(names => names.length === 1)).toBe(true)
+    const names = hit.map(n => n[0])
+    expect(new Set(names).size).toBe(names.length)
+    const top = Math.max(...faces.map(f => Number(f.name)).filter(n => Number.isInteger(n)))
+    expect(names).toContain(`${top}`)
+    expect(names).toContain("latin")
+  }
+})
+
+// 追加プラグインの定義が当たりうる台帳アセンブルの error の番号の一覧（「決めてから作る」）。足す・外すとここが落ちる
+// 台帳アセンブル（機能台帳・ui 台帳・UI マッピング）をするファイル
+const ASSEMBLY = [
+  "web/src/store/plugin.ts",
+  "web/src/ui/plugin.ts",
+  "web/src/ui/layout.ts",
+  "web/src/core/core-catalog-check.ts",
+  "web/src/core/core-catalog.ts",
+]
+
+const ERRORS = [
+  "E001",
+  "E004",
+  "E005",
+  "E008",
+  "E010",
+  "E011",
+  "E012",
+  "E014",
+  "E015",
+  "E016",
+  "E017",
+  "E018",
+  "E020",
+  "E021",
+  "E022",
+  "E023",
+  "E024",
+  "E026",
+  "E029",
+  "E030",
+  "E031",
+  "E032",
+  "E033",
+  "E034",
+  "E036",
+  "E037",
+  "E041",
+  "E042",
+  "E044",
+  "E045",
+  "E046",
+  "E047",
+  "E050",
+  "E051",
+  "E052",
+  "E053",
+  "E054",
+  "E055",
+  "E056",
+  "E057",
+  "E062",
+  "E063",
+  "E064",
+  "E065",
+  "E066",
+  "E067",
+  "E069",
+  "E070",
+  "E071",
+  "E072",
+  "E073",
+  "E074",
+  "E075",
+  "E076",
+  "E077",
+  "E083",
+  "E085",
+  "E091",
+  "E092",
+  "E093",
+  "E094",
+  "E097",
+  "E098",
+  "E101",
+  "E110",
+  "E130",
+  "E132",
+  "E142",
+  "E143",
+  "E152",
+  "E153",
+  "E157",
+  "E158",
+  "E159",
+  "E203",
+  "E204",
+  "E205",
+  "E206",
+  "E207",
+  "E208",
+  "E209",
+  "E210",
+  "E211",
+  "E212",
+  "E213",
+  "E301",
+  "E302",
+  "E303",
+  "E304",
+  "E306",
+  "E307",
+  "E308",
+  "E309",
+  "E311",
+  "E312",
+  "E313",
+  "E314",
+  "E315",
+  "E319",
+  "E321",
+  "E322",
+  "E323",
+  "E325",
+  "E326",
+  "E327",
+  "E328",
+  "E329",
+  "E330",
+  "E331",
+  "E332",
+  "E333",
+  "E334",
+  "E335",
+  "E336",
+  "E337",
+  "E341",
+  "E342",
+  "E343",
+  "E344",
+  "E345",
+  "E425",
+  "E433",
+  "E434",
+  "E438",
+]
+
+test("台帳アセンブルの error を足す・外すときは、ユーザーに聞いてから、この一覧を直す", () => {
+  const codes = new Set<string>()
+  for (const file of ASSEMBLY)
+    for (const m of readFileSync(join(ROOT, file), "utf8").matchAll(/\b(?:fail|problem)\(\s*"(E\d{3})"/g))
+      codes.add(m[1] as string)
+  expect([...codes].sort()).toEqual(ERRORS)
 })

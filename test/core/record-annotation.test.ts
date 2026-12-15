@@ -39,7 +39,7 @@ function ready() {
   const store = newStore()
   const room = (store.actions.perform as unknown as (id: string, args: unknown) => { result: { workroom: string } })(
     "@matomezu/base:workroom-add",
-    { name: "A", bird: "inko" },
+    { name: "A", bird: "@matomezu/base:bird-kind-inko" },
   ).result.workroom
   const s = store.state.getState()
   const notes = [note("n1", [room]), note("n2", [`${room}:a`]), note("n3", [room, `${room}:a`])]

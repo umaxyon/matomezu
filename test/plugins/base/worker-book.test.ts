@@ -286,7 +286,9 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
       },
       ...libraryWith([testBook("b2", "k1", [drawingPage("p2")])]).folders,
     } as never
-    const records = { [WORKROOM.id]: { r2: { id: "r2", name: "r2", bird: "inko", createdAt: "t" } } }
+    const records = {
+      [WORKROOM.id]: { r2: { id: "r2", name: "r2", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" } },
+    }
     const read = readerOf(catalog, sourceOf(records as Records), [WORKROOM.id])
     expect(workroomOfWorkerBook(catalog, read, folders, "b1")).toBe("r1")
     expect(workroomOfWorkerBook(catalog, read, folders, "b2")).toBe("r2")
@@ -304,7 +306,7 @@ describe("会話をリフレッシュする（refresh-request）", () => {
   const room = (id: string, extra: object = {}) => ({
     id,
     name: `${id}の部屋`,
-    bird: "suzume",
+    bird: "@matomezu/base:bird-kind-suzume",
     createdAt: "2026-11-01T00:00:00Z",
     ...extra,
   })

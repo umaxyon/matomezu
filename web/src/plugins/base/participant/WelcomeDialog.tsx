@@ -7,7 +7,6 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { Slot } from "../../../ui/Slot"
-import { asBird } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -30,7 +29,7 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
   const admin = useAdminRoom()
   const live = useParticipantLive()
   const isAdmin = !!who && isAdminParticipant(who, admin)
-  const bird = room ? asBird(room.bird) : undefined
+  const bird = room?.bird
   const [taken, setTaken] = useState(0)
   const takePrimary = useCallback(() => {
     setTaken(n => n + 1)

@@ -27,7 +27,7 @@ const AT = "2026-11-30T00:00:00.000Z"
 const page = testPage(QUESTION, "p1", { title: "配置", orientation: "portrait", question: "どちらに？" } as never)
 const BOOK = testBook("b1", "M-0324", [testBinder("q1", "クエスチョン", QUESTION, page)])
 
-const room = { id: "r1", name: "sub7_desk", bird: "inko", createdAt: AT }
+const room = { id: "r1", name: "sub7_desk", bird: "@matomezu/base:bird-kind-inko", createdAt: AT }
 const sheet = {
   id: "s1",
   book: "b1",

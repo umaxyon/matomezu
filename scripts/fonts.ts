@@ -1,5 +1,5 @@
 // ページの字のフォント Noto Sans JP・KR・SC・TC（@fontsource。字の範囲ごとに分けた woff2）を画面に配り、字の幅の表を作る。
-//   bun scripts/fonts.ts copy <dir>  ふつう（400）と太字（700）の woff2 と、それを読む page-fonts.css と、画面が先に読む字の範囲を指す字 first.txt を <dir> に置く
+//   bun scripts/fonts.ts copy <dir>  ふつう（400）と太字（700）の woff2 と、それを読む page-fonts.css と、画面が先に読む字の範囲を指す字 first.json（字体の名前 → 字）を <dir> に置く
 //   bun scripts/fonts.ts widths [<file>]  字の幅の表（無ければ web/src/plugins/base/text/page-font-widths.ts）を、配る woff2 から作り直す
 //   bun scripts/fonts.ts check <dir>  copy で置いた @font-face のどれで描いても、字の幅が表と同じかを確かめる（違う字を出して 1 で終わる）
 // 幅は配るファイルそのものから読むので、測る字と描く字が同じになる。
@@ -77,29 +77,44 @@ function copy(dir: string) {
     }
   }
   writeFileSync(join(dir, "page-fonts.css"), WEIGHTS.map(servedFaces).join("\n"))
-  writeFileSync(join(dir, "first.txt"), firstText(faces("noto-sans-jp", 400)))
+  // 先に読む字は、どの太さでも外していない字にする
+  const drops = WEIGHTS.map(conflicts)
+  const dropped = (font: FontName) => new Set(drops.flatMap(d => [...(d.get(font) ?? [])]))
+  const first = Object.fromEntries(
+    FONTS.map(font => [familyOf(faces(font, 400)), firstText(font, faces(font, 400), dropped(font))]),
+  )
+  writeFileSync(join(dir, "first.json"), JSON.stringify(first))
 }
 
-// 画面が、ページを描く前に先に読む字の範囲（日本語の字体だけ）: @fontsource は番号の大きい範囲ほどよく使う字を入れる（[119] がかなと句読点、[118] が英数字、小さい番号は使うことの少ない漢字）。
+// @font-face の font-family（引用符を外した名前。Noto Sans JP など）
+function familyOf(css: string): string {
+  const name = /font-family:\s*'([^']+)'/.exec(css)?.[1]
+  if (!name) throw new Error("no font-family")
+  return name
+}
+
+// 画面が、ページを描く前に先に読む字の範囲（字体ごと）: @fontsource は番号の大きい範囲ほどよく使う字を入れる（日本語なら [119] がかなと句読点、[118] が英数字、小さい番号は使うことの少ない漢字）。
 // 番号の大きい方から FIRST_RANGES 個と latin を先に読む
 const FIRST_RANGES = 25
 // 範囲の名前（[119] なら "119"、latin なら "latin"）と、その範囲の字
-function rangesOf(css: string): { name: string; points: number[] }[] {
-  return [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-\d+-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(m => ({
+function rangesOf(font: FontName, css: string): { name: string; points: number[] }[] {
+  const face = new RegExp(`${font}-\\[?([0-9a-z]+)\\]?-\\d+-normal \\*\\/[^}]*unicode-range:([^;]*);`, "g")
+  return [...css.matchAll(face)].map(m => ({
     name: m[1] ?? "",
     points: rangePoints(m[2] ?? ""),
   }))
 }
-// 先に読む範囲ごとに、その範囲だけに入る字を 1 字ずつ並べた文（画面は、この字を描くための範囲を読む）
-function firstText(css: string): string {
-  const ranges = rangesOf(css)
+// 先に読む範囲ごとに、その範囲だけに入る字を 1 字ずつ並べた文（画面は、この字を描くための範囲を読む）。
+// 配る @font-face から外した字（dropped。前の字体が描く字）は選ばない（その字では、この字体の範囲を読まない）
+function firstText(font: FontName, css: string, dropped: ReadonlySet<number>): string {
+  const ranges = rangesOf(font, css)
   const numbered = ranges.filter(r => /^\d+$/.test(r.name)).sort((a, b) => Number(b.name) - Number(a.name))
   const first = [...numbered.slice(0, FIRST_RANGES), ...ranges.filter(r => r.name === "latin")]
   const count = new Map<number, number>()
   for (const r of ranges) for (const p of r.points) count.set(p, (count.get(p) ?? 0) + 1)
   return first
     .map(r => {
-      const own = r.points.find(p => count.get(p) === 1) ?? r.points[0]
+      const own = r.points.find(p => count.get(p) === 1 && !dropped.has(p))
       return own === undefined ? "" : String.fromCodePoint(own)
     })
     .join("")

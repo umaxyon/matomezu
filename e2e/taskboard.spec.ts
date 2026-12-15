@@ -129,7 +129,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   // 利用者が足した空のワークルームを主担当に、AI が自分のワークルームを 2 人目の担当にして、作業中のレーンへ入れると、現在のタスクにそのチケットが出る
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
     name: "主担当",
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
   })
   const lead = roomAdded.result!.workroom
   expect(
@@ -172,7 +172,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
     name: "照準",
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
   })
   const room = roomAdded.result!.workroom
   expect(

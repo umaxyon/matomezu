@@ -195,7 +195,7 @@ func TestATicketWithoutAWorkroomIsToldToEveryAI(t *testing.T) {
 func TestTicketsGoWithTheirWorkroom(t *testing.T) {
 	t.Parallel()
 	hub, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
-	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"r","bird":"inko"},"lang":"ja"}`)
+	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"r","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja"}`)
 	var room struct{ Result struct{ Workroom string } }
 	if json.Unmarshal([]byte(made), &room) != nil || room.Result.Workroom == "" {
 		t.Fatalf("workroom-add = %s", made)

@@ -9,6 +9,7 @@ import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useUiCatalog } from "../../../ui/store-context"
+import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { Confirm } from "../dialog-host/Confirm"
 import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
@@ -55,7 +56,7 @@ export function TourHost() {
   )
 }
 
-const TOUR_BIRD = "tsunagidori"
+const TOUR_BIRD = BIRD_KIND_TSUNAGIDORI.id
 // 鳥の歩く所の高さ（BirdWalk の歩く所。足元はその下の辺）
 const BIRD_ROOM = 48
 

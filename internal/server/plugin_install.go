@@ -97,17 +97,36 @@ func (h *Hub) keepsOn(id string, origin plugin.Origin, prior *plugin.Origin) boo
 }
 
 // DisablePlugin は、追加プラグイン id を無効に戻して組み直し、変わったかを返す（もう無効なら何もせず false）。
-// アノテーションと UI マッピングの差分は残す（利用者や開発者は直してから有効にし直す）。足していない id は errNoPlugin
-// （起動エラーの画面の［無効にして開く］と matomezu disable-plugin）
+// アノテーションと UI マッピングの差分は残す（利用者や開発者は直してから有効にし直す）。足していない id は errNoPlugin（matomezu disable-plugin）
 func (h *Hub) DisablePlugin(id string) (bool, error) {
+	return h.disablePlugin(id, "")
+}
+
+// DisableUnbuilt は、利用者の窓が組めなかった追加プラグイン id を、理由 reason で無効に戻して組み直す（DisablePlugin と同じ。
+// 常駐が自分で組めなかった物と同じく、理由を W037 に残す。もう無効でも残す）
+func (h *Hub) DisableUnbuilt(id, reason string) (bool, error) {
+	return h.disablePlugin(id, reason)
+}
+
+// disablePlugin は、DisablePlugin と DisableUnbuilt の中身（reason が空でなければ、組めなかった訳に残す）
+func (h *Hub) disablePlugin(id, reason string) (bool, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !slices.ContainsFunc(h.plugins, func(b *plugin.Bundle) bool { return b.Manifest.ID == id }) {
 		return false, fmt.Errorf("%w %q", errNoPlugin, id)
 	}
 	off, err := h.turnPluginsOff([]string{id})
-	if err != nil || !off {
+	if err != nil {
 		return false, err
+	}
+	if reason != "" {
+		if h.failed == nil {
+			h.failed = map[string]string{}
+		}
+		h.failed[id] = reason
+	}
+	if !off {
+		return false, nil
 	}
 	return true, h.usePlugins(h.plugins, "")
 }

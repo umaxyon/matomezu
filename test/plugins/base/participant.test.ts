@@ -10,7 +10,7 @@ import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { PARTICIPANT_CANCEL } from "../../../web/src/plugins/base/participant"
 import { leftTitleIn } from "../../../web/src/plugins/base/participant/work-title"
-import { migrateV1, WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
+import { birdCopyNow, migrateV1, migrateV2, WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { BUILTIN_PARTS, CORE_CATALOG, newStore } from "../../support"
 
 const PARTICIPANT = "@matomezu/base:participant"
@@ -38,7 +38,7 @@ function ready() {
     Object.values(table(WORKROOM.id)) as { id: string; name: string; bird: string; palette?: string }[]
   const perform = store.actions.perform as unknown as (id: string, args: unknown, on?: { record: string }) => Done
   const request = (args: object = WHO) => perform(REQUEST, args) as Done & { result: { participant: string } }
-  const addRoom = (name: string, bird = "inko") =>
+  const addRoom = (name: string, bird = "@matomezu/base:bird-kind-inko") =>
     perform(ROOM_ADD, { name, bird }) as Done & { result: { workroom: string } }
   return { store, people, rooms, perform, request, addRoom }
 }
@@ -68,7 +68,7 @@ test("ワークルームの名前は 20 字まで（要求の希望も、ワー�
   const { request, addRoom, perform } = ready()
   expect(request({ ...WHO, wantedName: "あ".repeat(21) }).ok).toBe(false)
   expect(request({ ...WHO, wantedName: "あ".repeat(20) }).ok).toBe(true)
-  expect(perform(ROOM_ADD, { name: "い".repeat(21), bird: "inko" }).ok).toBe(false)
+  expect(perform(ROOM_ADD, { name: "い".repeat(21), bird: "@matomezu/base:bird-kind-inko" }).ok).toBe(false)
   expect(addRoom("い".repeat(20)).ok).toBe(true)
 })
 
@@ -116,7 +116,7 @@ test("AI は要求できるが、受け入れる・断る・キャンセルす�
     [DECLINE, {}, { record: id }],
     [CANCEL, {}, { record: id }],
     [REMOVE, {}, { record: id }],
-    [ROOM_ADD, { name: "B", bird: "inko" }, undefined],
+    [ROOM_ADD, { name: "B", bird: "@matomezu/base:bird-kind-inko" }, undefined],
     [ROOM_REMOVE, {}, { record: room }],
     [ADMIN_SET, { workroom: room }, undefined],
   ] as const)
@@ -157,24 +157,27 @@ test("受け入れていない要求は 100 件まで。超えたら要求を断
 
 test("ワークルームの名前は重ならない（作るときも、名前を変えるときも）。名前以外は同じ名前のまま変えられる", () => {
   const { rooms, addRoom, perform } = ready()
-  const a = addRoom("A", "inko").result.workroom
-  const b = addRoom("B", "suzume").result.workroom
-  expect(perform(ROOM_ADD, { name: "A", bird: "inko" }).ok).toBe(false)
+  const a = addRoom("A", "@matomezu/base:bird-kind-inko").result.workroom
+  const b = addRoom("B", "@matomezu/base:bird-kind-suzume").result.workroom
+  expect(perform(ROOM_ADD, { name: "A", bird: "@matomezu/base:bird-kind-inko" }).ok).toBe(false)
   expect(perform(ROOM_UPDATE, { name: "A" }, { record: b }).ok).toBe(false)
   expect(
-    perform(ROOM_UPDATE, { name: "A", bird: "buncho", palette: "@matomezu/base:bird-palette-forest" }, { record: a })
-      .ok,
+    perform(
+      ROOM_UPDATE,
+      { name: "A", bird: "@matomezu/base:bird-kind-buncho", palette: "@matomezu/base:bird-palette-forest" },
+      { record: a },
+    ).ok,
   ).toBe(true)
   expect(rooms().find(r => r.id === a)).toMatchObject({
     name: "A",
-    bird: "buncho",
+    bird: "@matomezu/base:bird-kind-buncho",
     palette: "@matomezu/base:bird-palette-forest",
   })
 })
 
 test("機能台帳に無い配色には変えられない（ワークルームの配色はそのまま）", () => {
   const { rooms, addRoom, perform } = ready()
-  const a = addRoom("A", "inko").result.workroom
+  const a = addRoom("A", "@matomezu/base:bird-kind-inko").result.workroom
   expect(perform(ROOM_UPDATE, { palette: "@someone/gone:bird-palette-x" }, { record: a }).ok).toBe(false)
   expect(perform(ROOM_UPDATE, { palette: "forest" }, { record: a }).ok).toBe(false)
   expect(rooms().find(r => r.id === a)?.palette).toBeUndefined()
@@ -327,13 +330,15 @@ test("いる参加者を外して入れると、そのワークルームの引�
 test("新しいワークルームを作って入れる: ワークルームの id を返し、名前が重なれば断る", () => {
   const { people, rooms, request, addRoom, perform } = ready()
   const a = request().result.participant
-  const done = perform(ACCEPT, { newWorkroom: { name: "N", bird: "buncho" } }, { record: a })
+  const done = perform(ACCEPT, { newWorkroom: { name: "N", bird: "@matomezu/base:bird-kind-buncho" } }, { record: a })
   expect(done.ok).toBe(true)
   const made = (done.result as { workroom: string }).workroom
-  expect(rooms()).toMatchObject([{ id: made, name: "N", bird: "buncho" }])
+  expect(rooms()).toMatchObject([{ id: made, name: "N", bird: "@matomezu/base:bird-kind-buncho" }])
   expect(people()[0]).toMatchObject({ state: "joined", workroom: made })
   const b = request({ ...WHO, link: "L2" }).result.participant
-  expect(perform(ACCEPT, { newWorkroom: { name: "N", bird: "inko" } }, { record: b }).ok).toBe(false)
+  expect(perform(ACCEPT, { newWorkroom: { name: "N", bird: "@matomezu/base:bird-kind-inko" } }, { record: b }).ok).toBe(
+    false,
+  )
   addRoom("M")
   expect(rooms()).toHaveLength(2)
   expect(people().find(p => p.id === b)?.state).toBe("requested")
@@ -343,14 +348,23 @@ test("前のワークルームを消して新しく始める: 同じ名前でよ
   const { people, rooms, request, addRoom, perform, holder, room } = roomWith("L1", "A")
   const other = addRoom("B").result.workroom
   const next = request({ ...WHO, link: "L2" }).result.participant
-  const bad = { newWorkroom: { name: "B", bird: "inko" }, discarding: { workroom: room, occupant: holder } }
+  const bad = {
+    newWorkroom: { name: "B", bird: "@matomezu/base:bird-kind-inko" },
+    discarding: { workroom: room, occupant: holder },
+  }
   expect(perform(ACCEPT, bad, { record: next }).ok).toBe(false)
   expect(people().map(p => p.id)).toContain(holder)
   expect(rooms().map(r => r.id)).toContain(room)
-  const wrong = { newWorkroom: { name: "A", bird: "inko" }, discarding: { workroom: room, occupant: next } }
+  const wrong = {
+    newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-inko" },
+    discarding: { workroom: room, occupant: next },
+  }
   expect(perform(ACCEPT, wrong, { record: next }).ok).toBe(false)
   expect(rooms().map(r => r.id)).toContain(room)
-  const good = { newWorkroom: { name: "A", bird: "inko" }, discarding: { workroom: room, occupant: holder } }
+  const good = {
+    newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-inko" },
+    discarding: { workroom: room, occupant: holder },
+  }
   const done = perform(ACCEPT, good, { record: next })
   expect(done.ok).toBe(true)
   const made = (done.result as { workroom: string }).workroom
@@ -387,7 +401,11 @@ test("管理者がいなければ、受け入れたワーカーのワークル�
   const a = ready()
   const first = a.request().result.participant
   const roomA = (
-    a.perform(ACCEPT, { newWorkroom: { name: "A", bird: "inko" } }, { record: first }) as Done & {
+    a.perform(
+      ACCEPT,
+      { newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-inko" } },
+      { record: first },
+    ) as Done & {
       result: { workroom: string }
     }
   ).result.workroom
@@ -401,7 +419,9 @@ test("管理者がいなければ、受け入れたワーカーのワークル�
   const b = ready()
   expect(b.perform(ADMIN_SET, { workroom: "none" }).ok).toBe(true)
   const p = b.request().result.participant
-  expect(b.perform(ACCEPT, { newWorkroom: { name: "A", bird: "inko" } }, { record: p }).ok).toBe(true)
+  expect(
+    b.perform(ACCEPT, { newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-inko" } }, { record: p }).ok,
+  ).toBe(true)
   expect(adminOf(b.store)).toBe("none")
 
   // 管理者のワークルームを消すと後任待ちになり、入れたワークルームに付け替える
@@ -419,7 +439,11 @@ test("管理者がいなければ、受け入れたワーカーのワークル�
   const d = ready()
   const old = d.request().result.participant
   const oldRoom = (
-    d.perform(ACCEPT, { newWorkroom: { name: "A", bird: "inko" } }, { record: old }) as Done & {
+    d.perform(
+      ACCEPT,
+      { newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-inko" } },
+      { record: old },
+    ) as Done & {
       result: { workroom: string }
     }
   ).result.workroom
@@ -427,7 +451,10 @@ test("管理者がいなければ、受け入れたワーカーのワークル�
   const next = d.request({ ...WHO, link: "L2" }).result.participant
   const made = d.perform(
     ACCEPT,
-    { newWorkroom: { name: "A", bird: "suzume" }, discarding: { workroom: oldRoom, occupant: old } },
+    {
+      newWorkroom: { name: "A", bird: "@matomezu/base:bird-kind-suzume" },
+      discarding: { workroom: oldRoom, occupant: old },
+    },
     { record: next },
   ) as Done & { result: { workroom: string } }
   expect(made.ok).toBe(true)
@@ -459,17 +486,20 @@ test("頼み直しを書く（participant-rejoin）: 受け入れ済みの参加
   expect(CORE_CATALOG.actions.get(REJOIN)?.userOnly).toBe(true)
 })
 
-test("外れた会話の名前: ワークルームの名前に外れた印を付け、設定が止めていれば off", () => {
+test("外れた会話の名前: ワークルームの名前に外れた印を付け（言語は設定の言語で、選んでいなければ fallback）、設定が止めていれば off", () => {
   const ja = { "@matomezu/base:lang": "matomezu:ja" }
+  const en = { "@matomezu/base:lang": "matomezu:en" }
   expect(leftTitleIn(CORE_CATALOG, ja, "ひよこ")).toEqual({ kind: "title", title: "ひよこ（外れた）" })
   expect(leftTitleIn(CORE_CATALOG, {}, "ひよこ")).toEqual({ kind: "title", title: "ひよこ (left)" })
+  expect(leftTitleIn(CORE_CATALOG, {}, "ひよこ", "ja")).toEqual({ kind: "title", title: "ひよこ（外れた）" })
+  expect(leftTitleIn(CORE_CATALOG, en, "ひよこ", "ja")).toEqual({ kind: "title", title: "ひよこ (left)" })
   expect(leftTitleIn(CORE_CATALOG, { ...ja, "@matomezu/base:session-rename": false }, "ひよこ")).toEqual({
     kind: "off",
   })
 })
 
 test("ワークルームの版 1 から 2: 配色の名前を値の id にし、知らない名前と配色の無い物はそのまま", () => {
-  const room = { id: "w", name: "A", bird: "inko", createdAt: "t" }
+  const room = { id: "w", name: "A", bird: "inko", createdAt: "t" } // 版 1 の鳥は頭の無い名前（版 2 から 3 で移す）
   expect(migrateV1({ ...room, palette: "navy" })).toEqual({ ...room, palette: "@matomezu/base:bird-palette-navy" })
   expect(migrateV1({ ...room, palette: "tsunagidori-green" })).toEqual({
     ...room,
@@ -477,4 +507,25 @@ test("ワークルームの版 1 から 2: 配色の名前を値の id にし、
   })
   expect(migrateV1({ ...room, palette: "someone-else" })).toEqual({ ...room, palette: "someone-else" })
   expect(migrateV1(room)).toEqual(room)
+})
+
+test("ワークルームの版 2 から 3: 鳥の頭の無い名前を鳥の種類の値の id にし、知らない名前・今の id・鳥の無い物はそのまま", () => {
+  const room = { id: "w", name: "A", createdAt: "t" }
+  for (const name of ["tsunagidori", "inko", "buncho", "suzume", "fukurou"])
+    expect(migrateV2({ ...room, bird: name })).toEqual({ ...room, bird: `@matomezu/base:bird-kind-${name}` })
+  expect(migrateV2({ ...room, bird: "hiyoko" })).toEqual({ ...room, bird: "hiyoko" })
+  expect(migrateV2({ ...room, bird: "@matomezu/base:bird-kind-inko" })).toEqual({
+    ...room,
+    bird: "@matomezu/base:bird-kind-inko",
+  })
+  expect(migrateV2(room)).toEqual(room)
+})
+
+test("鳥と配色の写しは、版 1 の配色の名前も版 2 の鳥の名前も今の id にする", () => {
+  expect(birdCopyNow({ id: "w", name: "A", bird: "suzume", palette: "navy" })).toEqual({
+    id: "w",
+    name: "A",
+    bird: "@matomezu/base:bird-kind-suzume",
+    palette: "@matomezu/base:bird-palette-navy",
+  })
 })

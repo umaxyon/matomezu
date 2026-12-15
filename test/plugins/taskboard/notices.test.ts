@@ -38,7 +38,8 @@ function board() {
     return done as Done
   }
   const user = (action: string, args: unknown, on?: { record: string }) => act(USER, action, args, on)
-  const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result.workroom as string
+  const room = (name: string) =>
+    user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result.workroom as string
   user("project-add", { name: "P", prefix: "T-" })
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>

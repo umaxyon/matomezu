@@ -672,6 +672,7 @@ export const FR_BASE = {
   "@matomezu/base:Workroom name": "Nom de la salle de travail",
   "@matomezu/base:This name is in use": "Ce nom est déjà utilisé",
   "@matomezu/base:Bird": "Oiseau",
+  "@matomezu/base:Bird kind": "Espèce d'oiseau",
   "@matomezu/base:Bird palette": "Palette de l'oiseau",
   "@matomezu/base:Unknown palette {id}": "Palette inconnue {id}",
   "@matomezu/base:Palette": "Palette",
@@ -1057,6 +1058,8 @@ export const FR_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "Impossible de joindre le serveur matomezu",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "Les pages des plugins désactivés vont dans le dossier « Illisible » et reviennent quand les plugins sont réactivés",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "Ouvrir matomezu sur l'écran de l'utilisateur désactive ces plugins. Rechargez ensuite cette fenêtre",
   "@matomezu/base:⚠ Cannot be shown": "⚠ Impossible à afficher",
   "@matomezu/base:An error occurred in {plugin}": "Une erreur s'est produite dans {plugin}",
   "@matomezu/base:matomezu was updated": "matomezu a été mis à jour",
