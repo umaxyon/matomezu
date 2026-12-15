@@ -34,6 +34,7 @@ import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS } from "./slots"
+import { useMailReaderTour } from "./tour-refs"
 
 const READER_BIRD = 18 // 右の郵便の送り手の鳥の大きさ
 const CHOICE_TITLES = {
@@ -61,9 +62,10 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
   const writable = useOutboxLetterWritable()
   const person = usePersonSender(mail)
   const images = shown?.images ?? []
+  const tour = useMailReaderTour(mail.id)
   return (
     <article className={styles.letter}>
-      <p className={styles.sender}>
+      <p ref={tour.sender} className={styles.sender}>
         {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
         {mail.senderKind === "matomezu" && <MatomezuMark size={READER_BIRD} />}
@@ -80,8 +82,10 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
           </span>
         )}
       </p>
-      <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
-      {shown?.body && <MailBody text={shown.body} of={mail.id} />}
+      <div ref={tour.text} className={own.text}>
+        <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
+        {shown?.body && <MailBody text={shown.body} of={mail.id} />}
+      </div>
       {images.length > 0 && (
         <div className={own.images}>
           <ImageThumbs images={images} />
@@ -90,7 +94,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
       )}
       <div className={styles.actions}>
         {place === GONE && <p className={own.gone}>{t("The place is not there")}</p>}
-        <div className={own.buttons}>
+        <div ref={tour.buttons} className={own.buttons}>
           {to &&
             (isRecordPlace(to) ? (
               <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
