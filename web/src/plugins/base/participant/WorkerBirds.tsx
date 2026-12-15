@@ -5,7 +5,7 @@ import { useMemo } from "react"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useCommand } from "../../../ui/commands"
 import { defineWidget } from "../../../ui/layout"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { useBook } from "../../../ui/view-hooks"
 import { BOOK_NAME_HEAD } from "../book-name/head"
 import { kit } from "../kit"
@@ -23,9 +23,10 @@ export function useWorkerBirds(book: string | undefined): readonly WorkerBird[] 
   const { desks } = useLibraryShown()
   const rooms = useWorkrooms()
   const folders = useMatomezuState(s => s.folders)
+  const catalog = useCatalog().core
   return useMemo(
-    () => (book === undefined ? [] : workerBirdsOf(folders, book, desks, rooms)),
-    [folders, book, desks, rooms],
+    () => (book === undefined ? [] : workerBirdsOf(catalog, folders, book, desks, rooms)),
+    [catalog, folders, book, desks, rooms],
   )
 }
 

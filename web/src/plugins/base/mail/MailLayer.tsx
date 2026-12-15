@@ -6,8 +6,8 @@ import { useEffect, useState } from "react"
 import { NOTHING_OPENED, openedEntry, shownPageId } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
-import { BIRD_IDS, type Bird } from "../birds"
-import { pickBird } from "../birds/assign"
+import { useCatalog } from "../../../ui/store-context"
+import { type Bird, birdPool, pickBird } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { kit } from "../kit"
 import { PAPER, type StandOn } from "../stand/anchor-find"
@@ -30,7 +30,9 @@ export function MailLayer() {
 
 function Visit({ visit, onDone }: { visit: BirdVisit; onDone: () => void }) {
   const t = useMessages(kit)
-  const [bird] = useState<Bird>(() => pickBird(BIRD_IDS, Math.random))
+  const catalog = useCatalog().core
+  // 機能台帳の鳥の種類（足した鳥も）から 1 羽。1 つも無ければつなぎどり
+  const [bird] = useState<Bird>(() => pickBird(birdPool(catalog), Math.random))
   const [arrived, setArrived] = useState(false)
   const places: readonly StandOn[] = visit.ids.length > 0 ? visit.ids : [PAPER]
   return (

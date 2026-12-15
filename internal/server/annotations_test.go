@@ -38,7 +38,7 @@ func withoutColors(t *testing.T, body string) (string, bool) {
 // putRoom は、ワークルーム room のレコードを置き場所 store に置く（常駐を立てる前に、そこを送り先にしたアノテーションを置くテストの用意）
 func putRoom(t *testing.T, store storage.Storage, room string) {
 	t.Helper()
-	body := `{"id":"` + room + `","name":"` + room + `","bird":"inko","createdAt":"2026-11-01T00:00:00.000Z"}`
+	body := `{"id":"` + room + `","name":"` + room + `","bird":"@matomezu/base:bird-kind-inko","createdAt":"2026-11-01T00:00:00.000Z"}`
 	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: workroomKind, ID: room, Body: json.RawMessage(body), Keys: map[string]any{"name": room, "createdAt": "2026-11-01T00:00:00.000Z"}}}}); err != nil {
 		t.Fatal(err)
 	}

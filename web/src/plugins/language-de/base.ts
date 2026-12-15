@@ -565,6 +565,24 @@ export const DE_BASE = {
   "@matomezu/base:Remove {count} mail?": "{count} Post entfernen?",
   "@matomezu/base:Could not remove the mail": "Die Post konnte nicht entfernt werden",
   "@matomezu/base:Mail arrived: {title}": "Post eingetroffen: {title}",
+  "@matomezu/base:Mailbox screen": "Postfachbildschirm",
+  "@matomezu/base:Mailbox tabs": "Reiter des Postfachs",
+  "@matomezu/base:Inbox list": "Liste des Posteingangs",
+  "@matomezu/base:Opened mail": "Geöffnete Post",
+  "@matomezu/base:Questions tab": "Reiter Fragen",
+  "@matomezu/base:Write button": "Knopf Schreiben",
+  "@matomezu/base:Reading mail": "Post lesen",
+  "@matomezu/base:Mail tour: mailbox": "Hierher kommt die Post von KIs und Menschen.",
+  "@matomezu/base:Mail tour: tabs":
+    "Die Post ist aufgeteilt in von KIs, von Menschen und Fragen. Die Zahlen sind die ungelesene Post.",
+  "@matomezu/base:Mail tour: list":
+    "Hier steht die eingetroffene Post: der Vogel des Absenders, der Titel und die Zeit. Ein Punkt heißt ungelesen.",
+  "@matomezu/base:Mail tour: opened":
+    "Der Text und die Knöpfe, die öffnen, worauf die Post zeigt. Knöpfe für jede Art von Post (etwa **Abschluss OK** bei einer Abschlussanfrage) sind auch hier.",
+  "@matomezu/base:Mail tour: questions":
+    "Hier sind die Fragen der KIs. Die auf Ihre Antwort warten, stehen oben; Sie beantworten sie auf einem Antwortbogen.",
+  "@matomezu/base:Mail tour: write":
+    "**Schreiben** Sie einem Menschen einen Letter. Die Letter, die Sie schreiben, stehen im Postausgang.",
   "@matomezu/base:Answer sheet": "Antwortbogen",
   "@matomezu/base:Answer receipt": "Antwortbeleg",
   "@matomezu/base:This page cannot be read": "Diese Seite ist nicht lesbar",
@@ -764,6 +782,7 @@ export const DE_BASE = {
   "@matomezu/base:Black Sesame": "Schwarzer Sesam",
   "@matomezu/base:Wisteria": "Glyzinie",
   "@matomezu/base:Mint Chocolate": "Minzschokolade",
+  "@matomezu/base:Bird kind": "Vogelart",
   "@matomezu/base:Bird palette": "Vogelfarben",
   "@matomezu/base:Unknown palette {id}": "Unbekannte Vogelfarben {id}",
   "@matomezu/base:Line breaks in a paragraph": "Zeilenumbrüche in einem Absatz",
@@ -1057,6 +1076,8 @@ export const DE_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "Der matomezu-Server ist nicht erreichbar",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "Seiten deaktivierter Plugins werden in den Ordner „Unlesbar“ verschoben und kommen zurück, wenn die Plugins wieder aktiviert werden",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "Wenn matomezu auf dem Bildschirm des Benutzers geöffnet wird, werden diese Plugins deaktiviert. Laden Sie danach dieses Fenster neu",
   "@matomezu/base:⚠ Cannot be shown": "⚠ Kann nicht angezeigt werden",
   "@matomezu/base:An error occurred in {plugin}": "In {plugin} ist ein Fehler aufgetreten",
   "@matomezu/base:matomezu was updated": "matomezu wurde aktualisiert",

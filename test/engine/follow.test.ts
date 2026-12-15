@@ -32,7 +32,8 @@ function board() {
     w = { ...w, records: withRecords(w.records, done.records ?? []), counters: withCounters(w.counters, done.counters) }
     return done.result as Record<string, string>
   }
-  const room = user("@matomezu/base:workroom-add", { name: "a", bird: "inko" }).workroom as string
+  const room = user("@matomezu/base:workroom-add", { name: "a", bird: "@matomezu/base:bird-kind-inko" })
+    .workroom as string
   user(T("project-add"), { name: "P" })
   const project = Object.values(w.records[T("project")] ?? {})[0] as Project
   const lane = (working: boolean) =>

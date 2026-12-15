@@ -239,7 +239,10 @@ async function boardOverflowing(page: Page) {
         })
       ).ok,
     ).toBe(true)
-  const { room, headers } = await joinParticipant(page, "とじ", { bird: "inko", ids: ["room-とじ"] })
+  const { room, headers } = await joinParticipant(page, "とじ", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-とじ"],
+  })
   const added = await aiPerform(
     page,
     {

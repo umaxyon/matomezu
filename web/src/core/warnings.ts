@@ -44,6 +44,7 @@ export const WARNINGS = {
   W043: "record {id} of {subject}: {pages} page copy(s) could not be moved to the versions of their definitions (kept as they are, shown as unreadable)",
   W044: "language pack {id}: alsoFor {tag} is the language {other} itself (not used for choosing {lang})",
   W045: "language pack {id}: alsoFor {tag} is in the alsoFor of {other} too (neither is chosen from {tag})",
+  W046: "widget {widget}: it can be put in the arrangeable slot {slot} but has no title (the arrangement screen names it with the plugin's name)",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

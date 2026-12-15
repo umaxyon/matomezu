@@ -359,4 +359,17 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:{n} priorities": "{n} prioridades",
   "@matomezu/taskboard:{n} volumes": "{n} volúmenes",
   "@matomezu/taskboard:Usage tours…": "Recorridos guiados…",
+  "@matomezu/taskboard:Projects screen": "Pantalla de proyectos",
+  "@matomezu/taskboard:Board switch": "Cambio de tablero",
+  "@matomezu/taskboard:Task board": "Tablero de tareas",
+  "@matomezu/taskboard:Taskboard tour: projects":
+    "El trabajo que encarga a las IA se guarda como tickets, ordenados aquí por proyecto.",
+  "@matomezu/taskboard:Taskboard tour: list":
+    "Elija los proyectos que se muestran aquí. También aquí se crean e importan proyectos.",
+  "@matomezu/taskboard:Taskboard tour: switch": "Cambie entre el mapa de historias y el tablero del proyecto.",
+  "@matomezu/taskboard:Taskboard tour: lanes":
+    "Una columna por cada etapa del trabajo. Las tarjetas de los tickets se alinean en ella; pulse una para abrir el ticket.",
+  "@matomezu/taskboard:Taskboard tour: story map": "Los grupos de tickets (historias) se disponen en un mapa.",
+  "@matomezu/taskboard:Taskboard tour: assignee":
+    "Elija la sala de trabajo de una IA como responsable de un ticket, y esa IA se encarga de él.",
 } as const satisfies Partial<Record<MessageKey, string>>

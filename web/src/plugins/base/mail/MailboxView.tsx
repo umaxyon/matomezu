@@ -6,12 +6,13 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
+import { INBOX_QUESTION } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { useScreenRootRegionRef } from "../stand/anchor-context"
@@ -40,6 +41,7 @@ import type { Mail } from "./mail"
 import { OutboxLetterReader, OutboxLetterRows } from "./OutboxLetterView"
 import { MAILBOX_SCOPE, MAILBOX_SCREEN } from "./screen"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { useMailTourRefs } from "./tour-refs"
 import { WriteMailIcon } from "./WriteMailIcon"
 
 const NEWER = (
@@ -87,6 +89,15 @@ export function MailboxView({ className }: { className?: string }) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
   const rows = useInboxRows(tab)
+  // 使い方のツアー「郵便の読み方」のランドマーク（tour-refs.tsx）
+  const tour = useMailTourRefs(rows)
+  const rootRef = useCallback(
+    (el: HTMLElement | null) => {
+      screenRef(el)
+      tour.whole(el)
+    },
+    [screenRef, tour.whole],
+  )
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
@@ -121,7 +132,7 @@ export function MailboxView({ className }: { className?: string }) {
   const now = new Date()
   return (
     <section
-      ref={screenRef}
+      ref={rootRef}
       className={`${styles.pane} ${className ?? ""}`}
       aria-label={t("Mailbox")}
       data-key-scope={MAILBOX_SCOPE}
@@ -129,10 +140,11 @@ export function MailboxView({ className }: { className?: string }) {
     >
       <section className={styles.inbox} aria-label={outbox ? t("Mail outbox") : t("Inbox")}>
         <div className={styles.head}>
-          <div className={styles.tabs} role="tablist">
+          <div ref={tour.tabs} className={styles.tabs} role="tablist">
             {tabs.map(({ key, tab: next, title, count, on }) => (
               <button
                 key={key}
+                ref={key === INBOX_QUESTION.id ? tour.question : undefined}
                 type="button"
                 role="tab"
                 aria-selected={on}
@@ -145,6 +157,7 @@ export function MailboxView({ className }: { className?: string }) {
             ))}
           </div>
           <button
+            ref={tour.write}
             type="button"
             className={own.write}
             disabled={!writable}
@@ -164,27 +177,30 @@ export function MailboxView({ className }: { className?: string }) {
             </>
           )}
         </div>
-        {outbox ? (
-          <OutboxLetterRows />
-        ) : rows.length === 0 ? (
-          <p className={styles.empty}>{t("No mail")}</p>
-        ) : (
-          <RowsList>
-            {shownRows.map(m => (
-              <Row
-                key={m.id}
-                mail={m}
-                bird={birdOf(m)}
-                now={now}
-                picked={m.id === picked?.id}
-                removable={removable.has(m.id)}
-                checked={checked.has(m.id)}
-                onPick={() => pick(m)}
-                onCheck={() => toggleCheck(m.id)}
-              />
-            ))}
-          </RowsList>
-        )}
+        {/* 一覧を包む箱（郵便が無くても描かれ、ツアーが指す） */}
+        <div ref={tour.list} className={styles.list}>
+          {outbox ? (
+            <OutboxLetterRows />
+          ) : rows.length === 0 ? (
+            <p className={styles.empty}>{t("No mail")}</p>
+          ) : (
+            <RowsList>
+              {shownRows.map(m => (
+                <Row
+                  key={m.id}
+                  mail={m}
+                  bird={birdOf(m)}
+                  now={now}
+                  picked={m.id === picked?.id}
+                  removable={removable.has(m.id)}
+                  checked={checked.has(m.id)}
+                  onPick={() => pick(m)}
+                  onCheck={() => toggleCheck(m.id)}
+                />
+              ))}
+            </RowsList>
+          )}
+        </div>
         {!outbox && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
             <IconButton small label={t("Newer mail")} disabled={from === 0} onClick={() => showFrom(from - INBOX_ROWS)}>
@@ -208,7 +224,7 @@ export function MailboxView({ className }: { className?: string }) {
           </div>
         )}
       </section>
-      <section className={styles.reader}>
+      <section ref={tour.opened} className={styles.reader}>
         {outbox ? <OutboxLetterReader /> : picked && <MailReader mail={picked} bird={birdOf(picked)} />}
       </section>
     </section>

@@ -137,7 +137,7 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
         id: made.participant,
         state: "joined",
         workroom: "ひよこ",
-        bird: "buncho",
+        bird: "@matomezu/base:bird-kind-buncho",
         palette: "@matomezu/base:bird-palette-mint-chocolate",
       },
     ])
@@ -436,7 +436,9 @@ test("名前が生きていない参加者と同じなら、最後に引き継�
 
   await expect
     .poll(() => participants(page))
-    .toMatchObject([{ id: next.participant, state: "joined", workroom: "ひよこ", bird: "buncho" }])
+    .toMatchObject([
+      { id: next.participant, state: "joined", workroom: "ひよこ", bird: "@matomezu/base:bird-kind-buncho" },
+    ])
   expect((await participants(page)).some(p => p.id === old.participant)).toBe(false)
 })
 

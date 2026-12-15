@@ -743,6 +743,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Black Sesame": "黑芝麻",
   "@matomezu/base:Wisteria": "紫藤",
   "@matomezu/base:Mint Chocolate": "薄荷巧克力",
+  "@matomezu/base:Bird kind": "鳥的種類",
   "@matomezu/base:Bird palette": "鳥的配色",
   "@matomezu/base:Unknown palette {id}": "未知的配色 {id}",
   "@matomezu/base:Line breaks in a paragraph": "段落中的換行",
@@ -1011,6 +1012,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "無法連上 matomezu 伺服器",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "已停用外掛的頁面會移到「無法讀取」資料夾，重新啟用外掛後會回來",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "在使用者的畫面上開啟 matomezu 後，這些外掛程式會被停用。之後請重新載入此視窗",
   "@matomezu/base:⚠ Cannot be shown": "⚠ 無法顯示",
   "@matomezu/base:An error occurred in {plugin}": "{plugin} 發生錯誤",
   "@matomezu/base:matomezu was updated": "matomezu 已更新",
@@ -1125,4 +1128,18 @@ export const ZH_TW_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "有新版本可用",
   "@matomezu/base:Show in the plugin row": "在外掛列中顯示",
+  "@matomezu/base:Mailbox screen": "郵件匣畫面",
+  "@matomezu/base:Mailbox tabs": "郵件匣分頁",
+  "@matomezu/base:Inbox list": "收件匣清單",
+  "@matomezu/base:Opened mail": "開啟的郵件",
+  "@matomezu/base:Questions tab": "問題分頁",
+  "@matomezu/base:Write button": "撰寫按鈕",
+  "@matomezu/base:Reading mail": "閱讀郵件",
+  "@matomezu/base:Mail tour: mailbox": "來自 AI 和人的郵件會送到這裡。",
+  "@matomezu/base:Mail tour: tabs": "郵件分為來自 AI、來自人和問題。數字是未讀郵件數。",
+  "@matomezu/base:Mail tour: list": "收到的郵件列在這裡：寄件者的鳥、主旨和時間。圓點表示未讀。",
+  "@matomezu/base:Mail tour: opened":
+    "內文，以及開啟郵件所指內容的按鈕。各類郵件的按鈕（例如結案請求的 **同意結案**）也在這裡。",
+  "@matomezu/base:Mail tour: questions": "來自 AI 的問題在這裡。等待您回答的排在前面，您在答題卡上回答。",
+  "@matomezu/base:Mail tour: write": "給人 **撰寫** 信件。您寫的信件列在寄件匣中。",
 } as const satisfies Partial<Record<MessageKey, string>>

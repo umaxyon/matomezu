@@ -1,4 +1,5 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
+import type { Ref } from "react"
 import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
@@ -22,6 +23,7 @@ export function BoardLanes({
   stories,
   laneMax,
   onToggleMaximize,
+  ref,
 }: {
   project: Project
   top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
@@ -31,6 +33,7 @@ export function BoardLanes({
   stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   laneMax: string | undefined // 最大化しているレーンの id
   onToggleMaximize: (lane: string) => void
+  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -48,7 +51,7 @@ export function BoardLanes({
     "x",
   )
   return (
-    <div className={styles.lanes} data-lane-max={maxLane !== undefined}>
+    <div ref={ref} className={styles.lanes} data-lane-max={maxLane !== undefined}>
       {lanes.map(lane => (
         <LaneView
           key={lane.id}

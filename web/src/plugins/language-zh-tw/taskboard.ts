@@ -346,4 +346,13 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:{n} priorities": "{n} 種優先度",
   "@matomezu/taskboard:{n} volumes": "{n} 種規模",
   "@matomezu/taskboard:Usage tours…": "使用導覽…",
+  "@matomezu/taskboard:Projects screen": "專案畫面",
+  "@matomezu/taskboard:Board switch": "看板切換",
+  "@matomezu/taskboard:Task board": "任務看板",
+  "@matomezu/taskboard:Taskboard tour: projects": "您交給 AI 的工作會作為工單保存，並按專案排列在這裡。",
+  "@matomezu/taskboard:Taskboard tour: list": "選擇要在這裡顯示的專案。建立和匯入專案也在這裡。",
+  "@matomezu/taskboard:Taskboard tour: switch": "在故事地圖和專案看板之間切換。",
+  "@matomezu/taskboard:Taskboard tour: lanes": "每個工作階段一欄。工單卡片排列其中，點一下即可開啟工單。",
+  "@matomezu/taskboard:Taskboard tour: story map": "工單的分組（故事）排列在地圖上。",
+  "@matomezu/taskboard:Taskboard tour: assignee": "將 AI 的工作室選為工單的負責人，該 AI 就會接手。",
 } as const satisfies Partial<Record<MessageKey, string>>

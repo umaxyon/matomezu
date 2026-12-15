@@ -28,7 +28,7 @@ import type {
 import type { Plugin } from "./plugin"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuState } from "./state"
 
-// 起動エラーの画面に出す物: 画面が起動を止めた理由の種類（kind。base の文言を引く）、原因の一覧と、直す手（ボタン）。
+// 起動エラーの画面に出す物: 画面が起動を止めた理由の種類（kind。base の文言を引く）、原因の一覧と、直す手（ボタン。この窓で直せなければ無い）。
 // 種類ごとに、画面の入口が作って createMatomezu に渡す（起動エラーの画面のほかは描かない窓）
 export type StartupErrorKind = "plugins-not-added" // 追加プラグインのどれかを組めない
 export interface StartupCause {
@@ -43,7 +43,7 @@ export type StartupFixOutcome =
 export interface StartupError {
   kind: StartupErrorKind
   causes: readonly StartupCause[]
-  fix: (causes: readonly StartupCause[]) => Promise<StartupFixOutcome> // 直す手。今出している原因の一覧を渡す
+  fix?: (causes: readonly StartupCause[]) => Promise<StartupFixOutcome> // 直す手。今出している原因の一覧を渡す（ビジターの窓など、書けない窓には無い）
 }
 
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）が描く物と、描き終えたことの知らせ先。
