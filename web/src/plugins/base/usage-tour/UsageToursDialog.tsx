@@ -13,14 +13,7 @@ import { kit } from "../kit"
 import { type TourMade, useStartUsageTour } from "../tour-run/hooks"
 import type { ShownSpot } from "../tour-run/spot"
 import styles from "./UsageTours.module.css"
-import {
-  EXAMPLES_REQUIRED,
-  MadeBookSchema,
-  USAGE_TOUR,
-  type UsageSpot,
-  type UsageTourData,
-  WITHOUT_TOUR_DATA,
-} from "./usage-tour"
+import { MadeBookSchema, USAGE_TOUR, type UsageSpot, type UsageTourData, WITHOUT_TOUR_DATA } from "./usage-tour"
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -34,7 +27,7 @@ export function UsageToursDialog({ onClose }: DialogProps) {
     .filter(tour =>
       visitor
         ? tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA
-        : tour.data.examples !== EXAMPLES_REQUIRED || tourExamplesOf(catalog, tour.id).length > 0,
+        : !tour.data.needsExamples || tourExamplesOf(catalog, tour.id).length > 0,
     )
   const start = (id: string, data: UsageTourData) => {
     // 文は、値を足したプラグインの文言の鍵

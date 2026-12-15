@@ -25,8 +25,6 @@ export const TOUR_PICTURE = kit.defineEnum({
 const TEXT = z.string().min(1)
 // 値 visitors の、ビジターの窓ではツアー用データを作らずに出す
 export const WITHOUT_TOUR_DATA = "without-tour-data"
-// 値 examples の、ツアー用データに作例が要る
-export const EXAMPLES_REQUIRED = "required"
 const USAGE_SPOT = z.strictObject({
   text: TEXT,
   landmark: enumRef(LANDMARK.id).optional(),
@@ -49,8 +47,8 @@ export const USAGE_TOUR = kit.defineEnum({
     tourData: z.array(TEXT).min(1).optional(),
     // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
     visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
-    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: required なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
-    examples: z.literal(EXAMPLES_REQUIRED).optional(),
+    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
+    needsExamples: z.literal(true).optional(),
   }),
 })
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>

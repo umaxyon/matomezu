@@ -103,10 +103,14 @@ export function useDropTourData(): (run: TourRun) => void {
   )
 }
 
-// 見せているツアーが始めるときに行った、ツアー用データを作るアクション action が返した物（作っていなければ undefined）。
+// ツアー用データを作っていないこと（useTourMade が返す）
+export const NO_TOUR_DATA: unique symbol = Symbol("no tour data")
+
+// 見せているツアーが始めるときに行った、ツアー用データを作るアクション action が返した物（作っていなければ NO_TOUR_DATA）。
 // ランドマークの準備が、ツアー用に作った物（チケットなど）を選んで見せるときに使う
 export function useTourMade(action: string): unknown {
-  return usePluginState(kit, TOUR_RUN)?.made?.[action]
+  const made = usePluginState(kit, TOUR_RUN)?.made
+  return made && action in made ? made[action] : NO_TOUR_DATA
 }
 
 // この窓で行ったアクションが、常駐に送られず窓の中だけに残るか（変わると描き直す）: 窓の中だけの書き込みの間（ツアー用データのあるツアーを見せている間）と、ビジターの窓ではいつも true。

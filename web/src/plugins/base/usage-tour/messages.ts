@@ -23,7 +23,7 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   },
   "Page tour: tools": {
     en: "Switches the tool: the select tool to edit, the hand tool to move the view. Right-press to choose from all of them.",
-    ja: "道具を切り替えます。選択ツールで直し、ハンドツールで表示を動かします。右クリックすると、全部の道具から選べます。",
+    ja: "道具を切り替えます。選択ツールで直し、ハンドツールで表示を動かします。右ボタンを長押しすると、全部の道具から選べます。",
   },
   "Page tour: book menu": {
     en: "The book's name. Press it for the book's menu: undo, book settings, print and more.",

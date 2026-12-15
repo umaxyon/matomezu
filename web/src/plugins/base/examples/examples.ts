@@ -30,7 +30,7 @@ export interface ExampleDef {
   whenToUse: MessageKey
   aiDescription: string
   content(t: (key: MessageKey) => string): ExampleContent
-  // ツアー用データに写す使い方のツアー（列挙 usage-tour の値の id。値に examples を書いたツアー）。写す並びは、機能台帳の作例の順。
+  // ツアー用データに写す使い方のツアー（列挙 usage-tour の値の id。値に needsExamples を書いたツアー）。写す並びは、機能台帳の作例の順。
   // ブックの中に 1 枚で写せる作例（バインダに入るタイプでなく、ほかの作例から描かない）だけが書ける（E455）
   usageTour?: keyof EnumValueTable
 }

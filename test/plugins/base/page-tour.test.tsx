@@ -8,7 +8,6 @@ import { backyardBookOf } from "../../../web/src/core/entries"
 import { backyardIdOf, type Folder, isHeld, pageMetaRowOf } from "../../../web/src/core/folders"
 import { bookOf } from "../../../web/src/core/folders-books"
 import { withChanges } from "../../../web/src/core/folders-changes"
-import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { performIn, type World } from "../../../web/src/core/perform-world"
 import type { AnyPage } from "../../../web/src/core/schema/book"
 import { currentScreen } from "../../../web/src/core/window"
@@ -35,10 +34,9 @@ import {
 import { RIGHT_PRESS_PICTURE } from "../../../web/src/plugins/control-center/usage-tour"
 import { TOUR_REPORT } from "../../../web/src/plugins/tour/actions"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
-import { pluginKit } from "../../../web/src/store/kit"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import type { DoneBulk } from "../../../web/src/store/state"
-import { type AnyPluginUi, definePluginUi } from "../../../web/src/ui/plugin"
+import type { AnyPluginUi } from "../../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
@@ -218,32 +216,28 @@ const claiming = <T extends { examples?: readonly ExampleDef[] }>(
     }),
   }))
 
-// ツアー用データなしでもビジターの窓に出せると名乗るツアー（スポットはツアー用のブックを開くか、開けなければ絵を見せる）
-function namedTour() {
-  const kit = pluginKit("@ex/tours", defineMessages({ "Named tour": { en: "Named tour", ja: "名乗るツアー" } }))
-  const value = kit.defineEnumValue({
-    id: "named",
-    enum: USAGE_TOUR.id,
-    title: "Named tour",
-    aiDescription: "A tour for this test.",
-    data: {
-      tourData: [PAGE_TOUR_BOOK_MAKE.id],
-      visitors: WITHOUT_TOUR_DATA,
-      spots: [
-        { text: "Named tour", madeBook: PAGE_TOUR_BOOK_MAKE.id, picture: RIGHT_PRESS_PICTURE.id },
-        { text: "Named tour" },
-      ],
-    },
-  })
-  return definePluginUi(kit.plugin({ enumValues: [value] }), {})
+// 「ページの直し方」を、ツアー用データなしでもビジターの窓に出せると名乗らせたプラグインの並び（スポットはツアー用のブックを開くか、開けなければ絵を見せる）
+const namedTour = (): AnyPluginUi[] => {
+  const spots = [
+    { text: "Page tour: page", madeBook: PAGE_TOUR_BOOK_MAKE.id, picture: RIGHT_PRESS_PICTURE.id },
+    { text: "Page tour: tabs" },
+  ]
+  return BUILTIN_UI.map((p: AnyPluginUi) => ({
+    ...p,
+    ...(p.enumValues && {
+      enumValues: p.enumValues.map(v =>
+        v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), visitors: WITHOUT_TOUR_DATA, spots } } : v,
+      ),
+    }),
+  }))
 }
-const NAMED_KEY = { subject: USAGE_TOUR.id, id: "@ex/tours:named" }
+const NAMED_KEY = { subject: USAGE_TOUR.id, id: PAGE_TOUR.id }
 
 test("名乗るツアーは、ビジターの窓ではツアー用データを作らずに始まり、スポットはブックの代わりに絵を見せ、ここに留まれる", () => {
-  const store = renderScreen({ added: [namedTour()], actor: VISITOR })
+  const store = renderScreen({ plugins: namedTour(), actor: VISITOR })
   act(() => store.receive(rows(), []))
   const screens = store.state.getState().window.screens.length
-  start(store, "名乗るツアー")
+  start(store, "ページの直し方")
   expect(tourPanel().querySelector("img")).not.toBeNull()
   expect(store.windowOnly()).toBe(false)
   expect(backyardBookOf(store.state.getState(), TOUR_BOOK.id, NAMED_KEY)).toBeUndefined()
@@ -253,15 +247,10 @@ test("名乗るツアーは、ビジターの窓ではツアー用データを�
 })
 
 test("名乗るツアーも、利用者の窓ではツアー用のブックを作って開き、絵は見せない", () => {
-  const plugins: AnyPluginUi[] = BUILTIN_UI.map(p =>
-    p.id === "@matomezu/drawing"
-      ? { ...p, pageTypes: claiming(p.pageTypes ?? [], id => id === "@matomezu/drawing:system", NAMED_KEY.id) }
-      : p,
-  )
-  const store = renderScreen({ plugins, added: [namedTour()] })
+  const store = renderScreen({ plugins: namedTour() })
   act(() => store.receive(rows(), []))
   const screens = store.state.getState().window.screens.length
-  start(store, "名乗るツアー")
+  start(store, "ページの直し方")
   expect(tourPanel().querySelector("img")).toBeNull()
   expect(store.windowOnly()).toBe(true)
   expect(backyardBookOf(store.state.getState(), TOUR_BOOK.id, NAMED_KEY)).toBeDefined()

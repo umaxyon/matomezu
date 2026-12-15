@@ -293,6 +293,7 @@ const FRAMES = [
   "tool-picker/OpenedPicker.tsx",
   "tool-picker/PickerButton.tsx",
   "tool-picker/ToolPickerView.tsx",
+  "tool-switch/ToolSwitchView.tsx",
   "utils/arrival-marquee.tsx",
   "utils/open-dialog-in-recent-stage.tsx",
   "stand/reveal-request.tsx",
