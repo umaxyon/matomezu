@@ -427,4 +427,27 @@ export const FR_TASKBOARD = {
     "Ajoutez ici une nouvelle **story**.\n\nUne carte apparaît à un endroit libre. Écrivez son nom à droite.",
   "@matomezu/taskboard:Story map tour: zoom":
     "**Agrandissez ou réduisez** la carte.\n\nLe bouton à l'extrémité droite montre toutes les cartes.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Écran du ticket de la visite",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Bouton pour modifier le nom d'un ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsables d'un ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Priorité et volume d'un ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Étiquettes d'un ticket",
+  "@matomezu/taskboard:Story of a ticket": "Story d'un ticket",
+  "@matomezu/taskboard:Body of a ticket": "Corps d'un ticket",
+  "@matomezu/taskboard:History of a ticket": "Historique d'un ticket",
+  "@matomezu/taskboard:Lock button of a ticket": "Bouton pour verrouiller un ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "L'écran du **ticket**.\n\nConsultez et modifiez ici un seul ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Modifiez le **nom** avec le crayon.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Les **responsables** sont les IA qui prennent ce ticket.\n\nAppuyez sur le ticket avec l'**outil oiseau**, choisissez une IA, puis appuyez sur **Assigner**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Réglez la **priorité** et le **volume** avec les curseurs.\n\nLe volume est la taille du travail.",
+  "@matomezu/taskboard:Ticket tour: tags": "Les **étiquettes** du ticket.\n\nAttachez-en une avec **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Choisissez la **story** de ce ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Écrivez dans le **corps** ce que vous demandez à une IA.",
+  "@matomezu/taskboard:Ticket tour: history":
+    "L'**historique** du ticket, comme les changements de couloir et les comptes rendus de l'IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Verrouillez** le ticket pour qu'il ne puisse plus être modifié.\n\nUne fois le ticket terminé, un bouton pour le **supprimer** apparaît à gauche.",
 } as const satisfies Partial<Record<MessageKey, string>>
