@@ -25,7 +25,7 @@ import { useDropTourData, useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type ShownSpot } from "./spot"
 import { steppedBy, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
 import styles from "./Tour.module.css"
-import { useLeaveTourScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
+import { useLeaveTourScreen, useShowTourMadeScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
 const END_WIDTH = 440
@@ -67,6 +67,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   const update = useUpdatePluginState(kit, TOUR_RUN)
   const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowTourSpot()
+  const showMadeScreen = useShowTourMadeScreen()
   const showView = useShowTourView()
   const leave = useLeaveTourScreen()
   const reportEnd = useReportTourEnd()
@@ -114,9 +115,10 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   useEffect(() => {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
+    else if (spot.opens && "screen" in spot.opens) showMadeScreen(spot.opens)
     else if (spot.opens) showSpot({ text: spot.text, ...spot.opens }, setStage)
     else if (spot.view !== undefined) showView(spot.view)
-  }, [spot, showSpot, showView])
+  }, [spot, showSpot, showMadeScreen, showView])
   // キーはツアーの中に焦点があるときだけツアーが引くので、焦点を外へ落とさない（［前へ］が押せなくなった・確かめを閉じたときは［次へ］へ）
   useEffect(() => {
     if (asking) return

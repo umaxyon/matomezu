@@ -1,4 +1,4 @@
-// 使い方のツアー「タスクボード」「ストーリーマップ」のツアー用データ: プロジェクト 1 つと、ストーリー 3 つ（矢印でつなぐ。1 つ目はチケットが全部済んだ物）、レーンに散らしたチケット 7 枚。担当は付けない。
+// 使い方のツアー「タスクボード」「ストーリーマップ」「チケット」のツアー用データ: プロジェクト 1 つと、ストーリー 3 つ（矢印でつなぐ。1 つ目はチケットが全部済んだ物）、レーンに散らしたチケット 7 枚。担当は付けない。
 // base がツアーを始めるとき、窓の中だけの書き込みで行う
 import { z } from "zod"
 import type { ActionContext, MessageKey, RecordRead } from "../../../plugin-api"
@@ -15,6 +15,8 @@ import { STORY } from "../story/story"
 import { newTicket } from "../ticket/actions"
 import { TICKET } from "../ticket/ticket"
 import { HISTORY_SUBJECT } from "../ticket-history/rows"
+import { TICKET_SCREEN } from "../ticket-screen"
+import { TICKET_SCREEN_PROPS } from "../ticket-screen/props"
 
 // ツアー用のストーリー
 const STORIES = [
@@ -32,13 +34,18 @@ const TICKETS = [
   { name: kit.message("Tour ticket: settings"), story: 2, lane: 0, volume: "m" },
   { name: kit.message("Tour ticket: save"), story: 2, lane: 0, volume: "xs" },
 ] as const
+// チケットのツアーが開くチケット（TICKETS の番号。作業中の物）
+const OPENED_TICKET = 3
 
 // 作ったプロジェクトの id（useTourProject が読み、タスクボードはこのプロジェクトだけを出す）と、
-// ストーリーマップのツアーが見せるストーリーの id（story は進めている途中の物、finished はチケットが全部済んで終了させられる物）
+// ストーリーマップのツアーが見せるストーリーの id（story は進めている途中の物、finished はチケットが全部済んで終了させられる物）と、
+// チケットのツアーが開くスクリーン（screen と props。base の MadeScreenSchema の形）
 export const TourProjectSchema = z.object({
   project: z.string().min(1),
   story: z.string().min(1),
   finished: z.string().min(1),
+  screen: z.string().min(1),
+  props: TICKET_SCREEN_PROPS,
 })
 
 // ツアーが選んで見せるストーリー（この窓の中だけ。ランドマークの準備が入れ、ストーリーの地図は、入っている間それを選んでいることにする）
@@ -104,7 +111,13 @@ export const TOUR_PROJECT_MAKE = kit.defineAction({
         ...stories.map(s => ({ subject: STORY.id, id: s.id, record: s })),
         ...tickets.flatMap(t => [{ subject: TICKET.id, id: t.ticket.id, record: t.ticket }, t.created]),
       ],
-      result: { project: project.id, story: stories[1]?.id, finished: stories[0]?.id },
+      result: {
+        project: project.id,
+        story: stories[1]?.id,
+        finished: stories[0]?.id,
+        screen: TICKET_SCREEN.id,
+        props: { ticket: tickets[OPENED_TICKET]?.ticket.id },
+      },
     }
   },
 })

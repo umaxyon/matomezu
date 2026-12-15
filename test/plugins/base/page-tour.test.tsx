@@ -305,7 +305,7 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
-test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook が tourData に無いときは error", () => {
+test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook・madeScreen が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
@@ -322,6 +322,7 @@ test("ツアー用データのアクションが無い・利用者だけの物�
   const actions = BUILTIN_PARTS.actions.map(a => (a.id === kept.id ? kept : a)) as typeof BUILTIN_PARTS.actions
   expect(codes({}, { ...BUILTIN_PARTS, actions })).toEqual(["E453"])
   expect(codes({ spots: [{ ...spots[0], madeBook: "@matomezu/base:nothing" }] })).toEqual(["E454"])
+  expect(codes({ spots: [{ ...spots[0], madeScreen: "@matomezu/base:nothing" }] })).toEqual(["E454"])
 })
 
 test('ツアー用データの、書庫が対象のアクションが readsPages: "meta" を書いていなければ error', () => {

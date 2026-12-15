@@ -213,6 +213,10 @@
   color: var(--skin-text-muted);
   white-space: nowrap;
 }
+.tagsPlace {
+  display: inline-flex;
+  min-width: 0;
+}
 .titleRow {
   display: flex;
   align-items: center;

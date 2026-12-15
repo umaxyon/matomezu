@@ -75,7 +75,17 @@ import {
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
   type TICKET_ADD_LANDMARK,
+  type TICKET_ASSIGNEES_LANDMARK,
+  type TICKET_BODY_LANDMARK,
   type TICKET_CARD_LANDMARK,
+  type TICKET_HISTORY_LANDMARK,
+  type TICKET_LOCK_LANDMARK,
+  type TICKET_NAME_LANDMARK,
+  type TICKET_STEPS_LANDMARK,
+  type TICKET_STORY_LANDMARK,
+  type TICKET_TAGS_LANDMARK,
+  TICKET_TOUR,
+  type TICKET_WHOLE_LANDMARK,
   TOUR_PRACTICE_PROJECT_MAKE,
   TOUR_PRACTICE_TICKET_MAKE,
   TOUR_PROJECT_MAKE,
@@ -140,7 +150,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_FILTER,
       TOUR_STORY,
     ],
-    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR],
+    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR],
   }),
 )
 
@@ -245,6 +255,16 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:story-map-zoom": typeof STORY_MAP_ZOOM_LANDMARK
     "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR
     "@matomezu/taskboard:story-map-tour": typeof STORY_MAP_TOUR
+    "@matomezu/taskboard:ticket-whole": typeof TICKET_WHOLE_LANDMARK
+    "@matomezu/taskboard:ticket-name": typeof TICKET_NAME_LANDMARK
+    "@matomezu/taskboard:ticket-assignees": typeof TICKET_ASSIGNEES_LANDMARK
+    "@matomezu/taskboard:ticket-steps": typeof TICKET_STEPS_LANDMARK
+    "@matomezu/taskboard:ticket-tags": typeof TICKET_TAGS_LANDMARK
+    "@matomezu/taskboard:ticket-story": typeof TICKET_STORY_LANDMARK
+    "@matomezu/taskboard:ticket-body": typeof TICKET_BODY_LANDMARK
+    "@matomezu/taskboard:ticket-history": typeof TICKET_HISTORY_LANDMARK
+    "@matomezu/taskboard:ticket-lock": typeof TICKET_LOCK_LANDMARK
+    "@matomezu/taskboard:ticket-tour": typeof TICKET_TOUR
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

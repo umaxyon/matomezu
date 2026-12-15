@@ -13,7 +13,7 @@ export function useTourProject(): string | typeof NO_TOUR_DATA {
   return practice.success ? practice.data.project : NO_TOUR_DATA
 }
 
-// 見せているツアーが作ったプロジェクトと、ツアーが見せるストーリーの id（作っていなければ NO_TOUR_DATA。練習用のプロジェクトには無い）
+// 見せているツアーが作ったプロジェクトと、ツアーが見せるストーリーの id、チケットのツアーが開くスクリーン（作っていなければ NO_TOUR_DATA。練習用のプロジェクトには無い）
 export function useTourProjectMade(): z.output<typeof TourProjectSchema> | typeof NO_TOUR_DATA {
   const made = TourProjectSchema.safeParse(useTourMade(TOUR_PROJECT_MAKE.id))
   return made.success ? made.data : NO_TOUR_DATA
