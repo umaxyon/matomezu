@@ -12,7 +12,7 @@ const table = new Map<string, Set<HTMLElement>>()
 // 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
 type Preparer = { el: HTMLElement; prepare: { current: () => () => void }; shows: string | undefined }
 const preparers = new Map<string, Set<Preparer>>()
-// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた直後は、まだ描かれていない）
+// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
 const WAIT_FRAMES = 30
 
 // 自分の要素にランドマーク name を付ける ref（要素が外れたら表から除く）
@@ -57,17 +57,18 @@ export function useLandmarkPrepare<E extends HTMLElement>(
 }
 
 // ランドマーク name を見せる: 準備があれば、入れ物が窓の中で見えている 1 つの準備を呼ぶ（見えるまで少し待つ）。
-// ランドマークが今見えていなければ、それを囲む入れ物（どれが見える所にあるかは入れ物が決めるので、描かれた全部）に見せたまま持つよう頼む。
+// 今見えているランドマークを囲む入れ物に、見せたまま持つよう頼む（見えていても頼む。前のスポットが離したばかりの、閉じていくメニューの中に在るかもしれない）。
+// 見えていなければ、描かれた全部を囲む入れ物に頼む（どれが見える所にあるかは入れ物が決める）。
 // 離す関数を返す（keep なら、準備は戻さずに残す）
 export function presentLandmark(name: string): (keep: boolean) => void {
-  const holds = landmarkElement(name) ? [] : [...(table.get(name) ?? [])].filter(el => el.isConnected).map(holdAround)
+  const seen = landmarkElement(name)
+  const holds = (seen ? [seen] : [...(table.get(name) ?? [])].filter(el => el.isConnected)).map(holdAround)
   const restores: (() => void)[] = []
   let frame = 0
   const attempt = (left: number) => {
-    const all = [...(preparers.get(name) ?? [])]
-    const shown = all.find(p => shownInWindow(p.el))
+    const shown = [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))
     if (shown) restores.push(shown.prepare.current())
-    else if (all.length > 0 && left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
+    else if (left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
   }
   attempt(WAIT_FRAMES)
   let released = false

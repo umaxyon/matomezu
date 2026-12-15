@@ -81,7 +81,7 @@ function ThumbnailFrame({
       {scale > 0 && (
         <div className={styles.scaled} style={{ width: size.w, height: size.h, transform: `scale(${scale})` }}>
           <Printing>
-            <SheetLayers page={page} column={0} row={0} paper={size} measured={NOT_MEASURED} />
+            <SheetLayers page={page} column={0} row={0} paper={size} background measured={NOT_MEASURED} />
           </Printing>
         </div>
       )}

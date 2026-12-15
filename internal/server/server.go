@@ -49,9 +49,9 @@
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
 //	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}], "stops": [id]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops"}  … 画面から
-//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "opened", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
+//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
-//	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
+//	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）。lang は窓の今の言語（window.go の UserLang）  … 画面から
 //	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
@@ -96,6 +96,8 @@
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエスト {"mode", "text"}（mode は clear か compact。text は会話のクリアのあとの新しい会話に打つ文。無ければどちらも空。済むまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/compacted   {"sessionId", "joinedMax"} そのセッションの会話がコンパクトされた（AI のプログラムの部品が知らせる）。頼んだ会話のコンパクトを済んだと見て、会話に渡し直す参加を伝える文 {"text"} を返す（compacted.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
+//	POST /api/ai/replied-notices {"sessionId"} そのセッションの参加者への返事に載せた知らせのうち、AI に渡ったかを確かめていない物 {"since", "notices": [{"id", "text"}]}（ターンの終わりのフックが訊く。replied.go）
+//	POST /api/ai/replied-notices/heard {"sessionId", "heard", "unheard"} 確かめた答え（知らせの id。渡っていない物は流し直す）。{} を返す
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
@@ -360,6 +362,8 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/compacted", o.ai(o.aiCompacted))
 	mux.Handle("POST /api/ai/reload-due", o.ai(o.aiReloadDue))
 	mux.Handle("POST /api/ai/handoff-due", o.ai(o.aiHandoffDue))
+	mux.Handle("POST /api/ai/replied-notices", o.ai(o.aiRepliedNotices))
+	mux.Handle("POST /api/ai/replied-notices/heard", o.ai(o.aiHeardReplies))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
@@ -606,11 +610,12 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		BookNoteLocks map[string][]string `json:"bookNoteLocks"`
 		// 窓のどこかのブックスクリーン（見えていない物も）のステージに開いているステージエントリの id（AI にゴミ箱に入れさせない。trash.go）
 		Opened []string `json:"opened"`
+		Lang   string   `json:"lang"` // 窓の今の言語（裏窓と AI のアクションの言語にする。window.go の UserLang）
 	}
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Lang, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

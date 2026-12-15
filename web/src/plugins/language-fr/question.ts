@@ -3,6 +3,11 @@ import type { MessageKey } from "../../plugin-api"
 
 export const FR_QUESTION = {
   "@matomezu/question:Question": "Question",
+  "@matomezu/question:Make the question of a tour": "Créer la question d’une visite",
+  "@matomezu/question:Tour question": "Façon de se réunir",
+  "@matomezu/question:Tour question text": "Comment organiser la séance d’étude ?",
+  "@matomezu/question:Tour choice: online": "En ligne",
+  "@matomezu/question:Tour choice: room": "En salle de réunion",
   "@matomezu/question:Ask the user": "Demander à l'utilisateur",
   "@matomezu/question:Not asked yet": "Pas encore posée",
   "@matomezu/question:Closed without answering": "Fermée sans réponse",

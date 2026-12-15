@@ -133,6 +133,7 @@ const DEF_FIELDS = {
   connectorItems: {
     borrowedTokens: p,
     capabilities: p,
+    connects: p,
     holds: p,
     id: p,
     kind: p,
@@ -157,6 +158,7 @@ const DEF_FIELDS = {
     permissionScope: p,
     reads: p,
     readsBooks: p,
+    readsPages: p,
     readsSettings: p,
     readsSubjects: p,
     receives: p,
@@ -175,6 +177,7 @@ const DEF_FIELDS = {
     title: p,
     userOnly: p,
     visitorLocal: p,
+    windowOnly: p,
     writes: p,
   },
   settings: {

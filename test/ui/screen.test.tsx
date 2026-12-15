@@ -376,9 +376,10 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "自動で整列…",
     "基本設定…",
     "図面設定…",
+    "書庫を開く",
   ])
-  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下と、自動で整列の下に区切り線
-  expect(within(menu).getAllByRole("separator")).toHaveLength(5)
+  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下と、自動で整列の下と、書庫を開くの上に区切り線
+  expect(within(menu).getAllByRole("separator")).toHaveLength(6)
   fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
   // 基本設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）

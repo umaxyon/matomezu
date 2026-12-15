@@ -41,7 +41,7 @@
   color: var(--skin-accent);
   border-color: var(--skin-accent);
 }
-.print {
+.lay {
   margin: 0;
   padding: 0;
   border: 0;
@@ -52,6 +52,6 @@
   font-size: 12px;
   color: var(--skin-text);
 }
-.printLabel {
+.layLabel {
   margin-right: 2px;
 }

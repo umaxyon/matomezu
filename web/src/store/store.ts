@@ -6,7 +6,7 @@ import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { readLibrary } from "../core/book-read"
-import { bulkActionOf, entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
+import { entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId, MessageKey } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
@@ -76,6 +76,7 @@ import {
   pushingIds,
   withPluginValueIn,
 } from "./plugin-state"
+import { type DataTables, dataOf, replayedOn } from "./replay-local"
 import { screenActionsOf } from "./screen-actions"
 import {
   booksAndTrashMaker,
@@ -149,12 +150,22 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // この窓に開くスクリーンの定義か（ビジターの窓は、定義に shownToVisitors を書いたスクリーンだけ）
   const screenHere = (def: string) => !visitorWindow || catalog.screens.get(def)?.shownToVisitors === true
   let localBulks: DoneBulk[] = []
-  const observe: StoreOptions["observe"] = visitorWindow
-    ? bulk => {
-        localBulks.push(bulk)
-        return undefined
-      }
-    : options.observe
+  // 窓の中だけの書き込みの間（状態の windowOnly が true の間）に溜める物: その間に行ったアクションバルク bulks（常駐に送らず、読み直すたびに本物の上に行い直す）と、
+  // それを除いた値 base（始めたときの値。常駐から読み直したら、読んだ物に送り途中の本物の書き込みとビジターの窓の物を行い直した値）。捨てたら base に戻す
+  let windowWrites: { bulks: DoneBulk[]; base: DataTables } = { bulks: [], base: dataOf(initial) }
+  // 行ったアクションを常駐に送らず窓の中に溜めるか（ビジターの窓と、窓の中だけの書き込みを始めている間）
+  const localOnly = () => visitorWindow || getState().windowOnly
+  const observe: StoreOptions["observe"] = (bulk, answered) => {
+    if (getState().windowOnly) {
+      windowWrites.bulks.push(bulk)
+      return undefined
+    }
+    if (visitorWindow) {
+      localBulks.push(bulk)
+      return undefined
+    }
+    return options.observe?.(bulk, answered)
+  }
   const newId = options.newId ?? (() => crypto.randomUUID())
   // この窓が決める時点（ctx.now）。時計が後ろへ戻っても、前に決めた時点より後にする（laterThan）
   const readClock = options.now ?? (() => new Date().toISOString())
@@ -218,7 +229,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 時点と日付は、時計を 1 回読んだ同じ時点から決める（日付の変わり目でずれない）
   const ctx = (): Omit<ActionContext, "naming"> => {
     const now = clock()
-    return { catalog, controlCenter, lang: getState().lang, newId, now, today: localDateOf(now), actor }
+    const { lang, windowOnly } = getState()
+    const inWindowOnly = windowOnly ? { inWindowOnly: true as const } : {}
+    return { catalog, controlCenter, lang, newId, now, today: localDateOf(now), actor, ...inWindowOnly }
   }
   // キーバインドの表（利用者の変更が変わったときだけ作り直す）
   let keyCache: { settings: Settings; table: KeyTable } | null = null
@@ -246,7 +259,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     observe,
     nextSeq,
     dropHeld: () => dropHeld(),
-    visitorWindow,
+    localOnly,
   })
   // まだ見ていない、AI とほかの窓の変更（unseen.ts。機能台帳は組み直しで差し替わるので、getter で渡す）
   const {
@@ -379,7 +392,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         confirmed: Promise<Finished<ActionId> | HostRefused>
       }
     | Refused => {
-    if (!observe || visitorWindow)
+    if (!options.observe || localOnly())
       return { ok: false, reason: "refused", detail: "this window does not send actions to the host" }
     const c = ctx()
     const sent: DoneAction = {
@@ -783,6 +796,61 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     moveHistory,
     dropHistory,
   }
+  // 読み直した・行い直した値 data を入れる（行い直した値と、ホストが知らせた値 also は、無いか変わっていなければ今の値のまま）
+  const commitData = (
+    data: DataTables,
+    also: {
+      warnings?: MatomezuState["unreadable"]
+      partial?: MatomezuState["partial"]
+      unreadableFolder?: MatomezuState["unreadableFolder"]
+      touched?: MatomezuState["touched"] | undefined
+      participantCalls?: MatomezuState["participantCalls"] | undefined
+      participantReady?: MatomezuState["participantReady"] | undefined
+      participantLive?: MatomezuState["participantLive"] | undefined
+    },
+  ) => {
+    const now = getState()
+    const tables = { pages: data.pages, folders: data.folders }
+    const { books, trash } = booksAndTrashOf(tables)
+    const kept = <T>(next: T | undefined, current: T): T =>
+      next === undefined || sameData(next, current) ? current : next
+    const settings = kept(data.settings, now.settings)
+    const annotations = kept(data.annotations, now.annotations)
+    const recordAnnotations = kept(data.recordAnnotations, now.recordAnnotations)
+    const bookAnnotations = kept(data.bookAnnotations, now.bookAnnotations)
+    const records = kept(data.records, now.records)
+    const counters = kept(data.counters, now.counters)
+    const unreadable = kept(also.warnings, now.unreadable)
+    const partial = kept(also.partial, now.partial)
+    const unreadableFolder = kept(also.unreadableFolder, now.unreadableFolder)
+    const touched = kept(also.touched, now.touched)
+    const participantCalls = kept(also.participantCalls, now.participantCalls)
+    const participantReady = kept(also.participantReady, now.participantReady)
+    const participantLive = kept(also.participantLive, now.participantLive)
+    commit({
+      ...(touched === now.touched ? {} : { touched }),
+      ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
+      ...(participantReady === now.participantReady ? {} : { participantReady }),
+      ...(participantLive === now.participantLive ? {} : { participantLive }),
+      ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
+      ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
+      ...(trash === now.trash ? {} : { trash }),
+      ...(books === now.books ? {} : { books }),
+      ...(tables.pages === now.pages && tables.folders === now.folders
+        ? {}
+        : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
+      ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
+      ...(annotations === now.annotations ? {} : { annotations }),
+      ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
+      ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
+      ...(records === now.records ? {} : { records }),
+      ...(counters === now.counters ? {} : { counters }),
+      ...(unreadable === now.unreadable ? {} : { unreadable }),
+      ...(partial === now.partial ? {} : { partial }),
+      ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
+    })
+    checkSeen()
+  }
   const instance: MatomezuInstance<Ps> = {
     ...defs,
     actor,
@@ -798,93 +866,70 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       const found = loadRows()
       const now = getState()
+      // 知らせに無い物の今の値（窓の中だけの書き込みを始めていれば、それを除いた値）
+      const was = getState().windowOnly ? windowWrites.base : now
       // 確かめた状態の表（中身の同じページ・フォルダは、今の値に寄せる。組んだブックも同じ値のままになる）
-      let tables = settledOn(found.library, now)
+      const tables = settledOn(found.library, now)
       // よその変更を、まだ見ていない変更に足す（確かめた状態の表から比べる）
       addForeign(change, tables)
-      let settings = restoreSettings(world.settings)
-      let annotations = restoreAllAnnotations(world.annotations)
-      let recordAnnotations =
-        world.recordAnnotations === undefined
-          ? getState().recordAnnotations
-          : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations))
-      let bookAnnotations =
-        world.bookAnnotations === undefined ? getState().bookAnnotations : restoreAllAnnotations(world.bookAnnotations)
-      let records = world.records === undefined ? getState().records : restoreRecords(world.records)
-      let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
-      const refusedLocal = new Set<DoneBulk>()
-      for (const bulk of [...localBulks, ...replay]) {
-        // 読み直した状態の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
-        // ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の状態に戻ってくる）。
-        // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
-        const again = (steps: readonly DoneAction[]) => {
-          try {
-            return performBulk(
-              worldOf({ ...tables, settings, annotations, recordAnnotations, bookAnnotations, records, counters }),
-              steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
-              { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
-            )
-          } catch {
-            return null
-          }
-        }
-        const whole = again(bulk)
-        const next =
-          whole && !whole.ok && whole.reason === "needs-rows" && whole.at > 0 ? again(bulk.slice(0, whole.at)) : whole
-        if (!next?.ok) {
-          refusedLocal.add(bulk)
-          continue
-        }
-        if (next.changes) tables = settledOn(withChanges(tables, next.changes), now)
-        if (next.settings) settings = next.settings
-        if (next.records) records = withRecords(records, next.records)
-        counters = withCounters(counters, next.counters)
-        annotations = withAnnotations(annotations, next.annotations)
-        recordAnnotations = withRecordAnnotations(recordAnnotations, next.recordAnnotations)
-        bookAnnotations = withAnnotations(bookAnnotations, next.bookAnnotations)
+      const read: DataTables = {
+        pages: tables.pages,
+        folders: tables.folders,
+        settings: restoreSettings(world.settings),
+        annotations: restoreAllAnnotations(world.annotations),
+        recordAnnotations:
+          world.recordAnnotations === undefined
+            ? was.recordAnnotations
+            : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations)),
+        bookAnnotations:
+          world.bookAnnotations === undefined ? was.bookAnnotations : restoreAllAnnotations(world.bookAnnotations),
+        records: world.records === undefined ? was.records : restoreRecords(world.records),
+        counters: world.counters === undefined ? was.counters : restoreCounters(world.counters),
       }
-      if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
-      const { books, trash } = booksAndTrashOf(tables)
-      // 行い直した値と、ホストが知らせた値は、無いか変わっていなければ今の値のまま
-      const kept = <T>(next: T | undefined, current: T): T =>
-        next === undefined || sameData(next, current) ? current : next
-      settings = kept(settings, now.settings)
-      annotations = kept(annotations, now.annotations)
-      recordAnnotations = kept(recordAnnotations, now.recordAnnotations)
-      bookAnnotations = kept(bookAnnotations, now.bookAnnotations)
-      records = kept(records, now.records)
-      counters = kept(counters, now.counters)
-      const unreadable = kept(found.warnings, now.unreadable)
-      const partial = kept(found.partial, now.partial)
-      const unreadableFolder = kept(found.unreadableFolder, now.unreadableFolder)
-      const touched = kept(world.touched, now.touched)
-      const participantCalls = kept(world.participantCalls, now.participantCalls)
-      const participantReady = kept(world.participantReady, now.participantReady)
-      const participantLive = kept(world.participantLive, now.participantLive)
-      commit({
-        ...(touched === now.touched ? {} : { touched }),
-        ...(participantCalls === now.participantCalls ? {} : { participantCalls }),
-        ...(participantReady === now.participantReady ? {} : { participantReady }),
-        ...(participantLive === now.participantLive ? {} : { participantLive }),
-        ...(tables.pages === now.pages ? {} : { pages: tables.pages }),
-        ...(tables.folders === now.folders ? {} : { folders: tables.folders }),
-        ...(trash === now.trash ? {} : { trash }),
-        ...(books === now.books ? {} : { books }),
-        ...(tables.pages === now.pages && tables.folders === now.folders
-          ? {}
-          : { window: followLibraryIn(now.window, catalog, { books, ...tables }, records, now) }),
-        ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
-        ...(annotations === now.annotations ? {} : { annotations }),
-        ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
-        ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
-        ...(records === now.records ? {} : { records }),
-        ...(counters === now.counters ? {} : { counters }),
-        ...(unreadable === now.unreadable ? {} : { unreadable }),
-        ...(partial === now.partial ? {} : { partial }),
-        ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
+      // 読み直した状態の上で、送り途中の本物の書き込みを先に、ビジターの窓の物をその上に行い直す。投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
+      // 送り途中の物は、ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の状態に戻ってくる）。ビジターの窓の物で断られた物は捨てる
+      const replayDeps = { catalog, controlCenter, lang: getState().lang, actor, newId }
+      const real = replayedOn(read, [...replay, ...localBulks], now, replayDeps)
+      if (real.refused.size > 0) localBulks = localBulks.filter(b => !real.refused.has(b))
+      // 窓の中だけの書き込みは、その上に行い直す（断られた物も捨てずに持ち、次に読み直したときにまた行う）
+      let data = real.data
+      if (getState().windowOnly) {
+        windowWrites.base = real.data
+        data = replayedOn(real.data, windowWrites.bulks, now, { ...replayDeps, inWindowOnly: true }).data
+      }
+      commitData(data, {
+        warnings: found.warnings,
+        partial: found.partial,
+        unreadableFolder: found.unreadableFolder,
+        touched: world.touched,
+        participantCalls: world.participantCalls,
+        participantReady: world.participantReady,
+        participantLive: world.participantLive,
       })
-      checkSeen()
     },
+    startWindowOnly: () => {
+      if (getState().windowOnly) return
+      // 開いているアクションバルクは、始める前の物なので本物として送る
+      closeStep()
+      windowWrites = { bulks: [], base: dataOf(getState()) }
+      setState({ windowOnly: true })
+    },
+    dropWindowOnly: () => {
+      if (!getState().windowOnly) return
+      // 開いているアクションバルクは、始めてから行った物なので窓の中に溜めてから捨てる
+      closeStep()
+      const { base } = windowWrites
+      windowWrites = { bulks: [], base }
+      // 始めていない値と、捨てた値を、1 回で知らせる
+      together(() => {
+        setState({ windowOnly: false })
+        // settledOn は、表が変わらなければ今の状態を丸ごと返すので、表だけを取る
+        const { pages, folders } = settledOn(base, getState())
+        commitData({ ...base, pages, folders }, {})
+        return true
+      })
+    },
+    windowOnly: () => getState().windowOnly,
     checkSeen,
     heldEntries,
     clipboardEvent,

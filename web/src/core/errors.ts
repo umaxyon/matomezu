@@ -265,6 +265,11 @@ export const ERRORS = {
   E449: "this window cannot read files",
   E450: "could not read the file {url}: {status}",
   E451: "the file {url} is not in the place of this window",
+  E452: "usage tour {id}: tourData names {action}, which is not an action",
+  E453: "usage tour {id}: tourData names {action}, which is not both userOnly and windowOnly (only the user makes the data of a tour, and it stays in the window)",
+  E454: "usage tour {id}: spot {spot} opens what {action} made, which is not in its tourData",
+  E455: "example {example}: it names the usage tour {tour} to be put in its tour book, but it goes in a binder or draws from other examples, so it cannot be put in a book",
+  E456: 'usage tour {id}: tourData names {action}, whose target is the library, without readsPages: "meta" (a window does not hold the contents of every book, so the tour could not start)',
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

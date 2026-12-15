@@ -19,11 +19,14 @@ import { useScreenIdHere } from "../../../ui/screen-context"
 import { useMatomezuState, useStoreActions } from "../../../ui/store-context"
 import { useHoldsContents } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { PressClosedContext, useOpenedRightSidePanel, useSidePanelSliding } from "../right-side-panel/hooks"
 import { RightSidePanel } from "../right-side-panel/RightSidePanel"
 import { columnGrow } from "../right-side-panel/state"
 import { shownWideStage, WIDE_STAGE } from "../stage/states"
+import { FOOTER_ROW_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import footerRow from "../utils/FooterRow.module.css"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { SplitHandle } from "../utils/SplitHandle"
 import { SLIDE_MS } from "../window/slide"
 import { BottomHoverContext } from "./bottom-hover"
@@ -144,9 +147,12 @@ function StageColumn({ stage }: { stage: string }) {
 // 下の行。ポインタが乗っているかを中のウィジェットに渡す
 function Bottom() {
   const [hover, setHover] = useState(0)
+  const landmark = useLandmarkRef<HTMLDivElement>(FOOTER_ROW_LANDMARK.id)
   return (
     <div
+      ref={landmark}
       className={`${footerRow.row} ${styles.bottom}`}
+      {...{ [CUTOUT_SNUG_MARK]: "" }}
       onPointerOver={() => setHover(n => n + 1)}
       onPointerLeave={() => setHover(0)}
     >

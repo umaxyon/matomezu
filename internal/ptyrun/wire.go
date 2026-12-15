@@ -103,6 +103,10 @@ const (
 // TypeWait は、matomezu run が文を打てるようになるのを待つ上限（StartWait と足して、渡すコマンドの持ち時間より短く。会話を空にしてから打つ頼みは上限なしで待つ）
 const TypeWait = 20 * time.Second
 
+// BusyWait は、ターンが動いているか許可を求めている間、matomezu run が打てるようになるのを待つ上限。TypeWait まで待つと、その間の知らせを呼び出しの返事に載せられない。
+// 0 にしない: ターンの終わりのフックは、常駐に知らせてから matomezu run に知らせるので、常駐が流した知らせが先に届く
+const BusyWait = 2 * time.Second
+
 // StartWait は、文を打ってから、ターンが始まったと話しかけのフックが知らせるのを待つ上限
 const StartWait = 5 * time.Second
 

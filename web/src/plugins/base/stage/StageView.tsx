@@ -8,7 +8,7 @@
 // コマンドが出ているステージならブラウザの拡大は止める）
 // 知らせた iframe の文書でも、選んだ字の上の押しは外の文書と同じに扱う（字の HTML のドラッグを始めない）
 
-import { memo, type PointerEvent, useContext, useEffect, useRef, useState, type WheelEvent } from "react"
+import { memo, type PointerEvent, useCallback, useContext, useEffect, useRef, useState, type WheelEvent } from "react"
 import { NO_PAPER, NO_STAGE, NOTHING_OPENED, paperOf } from "../../../core/stage"
 import { NO_TOOL } from "../../../core/tools"
 import { workspaceOf } from "../../../core/window"
@@ -23,11 +23,14 @@ import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { CornersProvider } from "../corner-status/corner"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { LIBRARY_OPEN } from "../library/screen"
 import { PrintPreviewView } from "../print-preview/PrintPreviewView"
 import { AnchorsProvider } from "../stand/anchor-context"
 import { keepsPan } from "../tool-switch/tools"
+import { STAGE_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { onStageIframes } from "../utils/iframes"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ScreenSlidingContext } from "../window/screen-sliding"
 import { ZOOM_WHEEL } from "../zoom"
@@ -63,6 +66,14 @@ function StageBody({ id }: { id: string }) {
   const wheelZoom = useCommand(ZOOM_WHEEL.id)
   const t = useMessages(kit)
   const ref = useRef<HTMLElement>(null)
+  const landmark = useLandmarkRef<HTMLElement>(STAGE_PAGE_LANDMARK.id)
+  const attach = useCallback(
+    (el: HTMLElement | null) => {
+      ref.current = el
+      landmark(el)
+    },
+    [landmark],
+  )
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)
   useHeldResize(ref, view => resizeStage(id, view), useContext(ScreenSlidingContext))
@@ -135,10 +146,11 @@ function StageBody({ id }: { id: string }) {
 
   return (
     <section
-      ref={ref}
+      ref={attach}
       className={styles.stage}
       aria-label={t("Stage")}
       data-stage={id}
+      {...{ [CUTOUT_SNUG_MARK]: "" }}
       data-current={isCurrent}
       data-paper={hasPaper}
       data-tool={tool ?? undefined}

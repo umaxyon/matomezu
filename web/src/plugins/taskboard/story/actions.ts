@@ -3,7 +3,7 @@
 // ストーリーの地図の位置（格子の目）は同じプロジェクトのストーリーと重ねず、足すときに位置が無ければ空いた目に置く（位置の計算は AI に任せない）
 
 import { z as zod } from "zod"
-import { idInText, idRef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
+import { type ActionContext, idInText, idRef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -57,6 +57,26 @@ function unblocked(
   }
 }
 
+// 新しいストーリー。番号 number と目 pos が空いているかは、呼ぶ側が確かめる
+export const newStory = (
+  ctx: Pick<ActionContext, "newId" | "now">,
+  given: Pick<Story, "project" | "number" | "name" | "pos" | "createdBy"> & Partial<Pick<Story, "body" | "due">>,
+): Story => ({
+  id: ctx.newId(),
+  project: given.project,
+  number: given.number,
+  name: given.name,
+  body: given.body ?? "",
+  prompt: "",
+  closed: false,
+  ...(given.due === undefined ? {} : { due: given.due }),
+  pos: given.pos,
+  links: [],
+  createdAt: ctx.now,
+  createdBy: given.createdBy,
+  updatedAt: ctx.now,
+})
+
 export const STORY_ADD = kit.defineAction({
   id: "story-add",
   title: "add story",
@@ -90,21 +110,15 @@ export const STORY_ADD = kit.defineAction({
     if (pos === undefined) return { declined: "the story map of the project has no empty cell" }
     const createdBy = byOf(ctx.actor, ctx)
     if (!createdBy) return { declined: "the workroom of the AI is not there" }
-    const story: Story = {
-      id: ctx.newId(),
+    const story = newStory(ctx, {
       project: project.id,
       number,
       name: args.name,
-      body: args.body ?? "",
-      prompt: "",
-      closed: false,
-      ...(args.due === undefined ? {} : { due: args.due }),
+      body: args.body,
+      due: args.due,
       pos,
-      links: [],
-      createdAt: ctx.now,
       createdBy,
-      updatedAt: ctx.now,
-    }
+    })
     const { others } = unblocked([...stories, story], story, ctx.now)
     return {
       next: story,

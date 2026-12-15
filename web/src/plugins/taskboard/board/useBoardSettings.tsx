@@ -1,7 +1,8 @@
 // 利用者の設定 2 つ（プロジェクトの並びと、出しているタスクボード）を読み、変えるフック。変えられるか（コントロールセンターが変えさせない項目でないか）を先に問い、変えられなければ押せなくする。
 // 設定の値はコマンド settings-set で書く（ステージの無いスクリーンでは、そのスクリーンで行う）
 import { useUserSetting } from "../../../plugin-api/ui"
-import { useChangeUserSettings } from "../../base/ui"
+import { NO_TOUR_DATA, useChangeUserSettings } from "../../base/ui"
+import { useTourProject } from "../tour/useTourProject"
 import { PROJECT_ORDER, SHOWN_PROJECTS } from "./user-settings"
 
 const BOARD_SETTINGS = [PROJECT_ORDER.id, SHOWN_PROJECTS.id]
@@ -11,7 +12,7 @@ const stringList = (value: unknown): string[] | undefined =>
 
 export interface BoardSettings {
   order: readonly string[] // 利用者の並び（プロジェクトの id。消したプロジェクトの id も残る）
-  shown: readonly string[] | undefined // 出しているタスクボード（まだ選んでいなければ undefined）
+  shown: readonly string[] | undefined // 出しているタスクボード（まだ選んでいなければ undefined。ツアー用のプロジェクトのあるツアーの間は、そのプロジェクトだけ）
   canChange: boolean // 並びも出しているタスクボードも変えられるか
   setOrder: (ids: readonly string[], pinShown?: readonly string[]) => void // pinShown: まだ選んでいない（shown が undefined）とき、今出している物を同じ書き込みで決める（既定の「最初の 1 枚」が並びに付いて動かないように）
   setShown: (ids: readonly string[]) => void
@@ -19,7 +20,9 @@ export interface BoardSettings {
 
 export function useBoardSettings(): BoardSettings {
   const order = stringList(useUserSetting(PROJECT_ORDER.id)) ?? []
-  const shown = stringList(useUserSetting(SHOWN_PROJECTS.id))
+  const chosen = stringList(useUserSetting(SHOWN_PROJECTS.id))
+  const touring = useTourProject()
+  const shown = touring === NO_TOUR_DATA ? chosen : [touring]
   const { canChange, set } = useChangeUserSettings(BOARD_SETTINGS)
   return {
     order,

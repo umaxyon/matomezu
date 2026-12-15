@@ -34,7 +34,7 @@
   stroke-linejoin: round;
 }
 /* 左の組（戻す・収める）と右の組（縮小・倍率・拡大）を両端に分ける */
-.fit {
+.bar > :has(> .fit) {
   margin-right: auto;
 }
 /* 収めるの右に足したボタンの組（右の組との間を空ける） */

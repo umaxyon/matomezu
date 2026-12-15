@@ -1,5 +1,6 @@
 // 行の左の、つまんでドラッグする所（useGripDrag の gripProps を付ける）
 
+import type { Ref } from "react"
 import styles from "./Grip.module.css"
 import { LineIcon } from "./icon"
 import type { GripProps } from "./useGripDrag"
@@ -11,7 +12,7 @@ const GripIcon = () => (
   </LineIcon>
 )
 
-export function Grip(props: GripProps) {
+export function Grip(props: GripProps & { ref?: Ref<HTMLSpanElement> | undefined }) {
   return (
     <span className={styles.grip} aria-hidden="true" {...props}>
       <GripIcon />

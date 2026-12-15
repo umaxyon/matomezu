@@ -47,6 +47,7 @@ export function hostCallsOf(
     windowTitle: () => options.windowTitle?.() ?? "",
     openInNewTab: url => options.openInNewTab?.(url),
     fontsCss: options.fontsCss ?? "",
+    preloadFont: family => options.preloadFont?.(family),
     log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     answerMessage: async (id, answer) => await need(options.messageHost, "E414").answer(id, answer),
     askHosts: async request => await need(options.hostsHost, "E412").ask(request),

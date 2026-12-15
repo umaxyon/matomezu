@@ -15,7 +15,8 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | 確認項目 | Claude Code | Codex | opencode | Antigravity |
 |---|---|---|---|---|
 | 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で（v2.3.0 は MCP の道具を execute にまとめ、モデルはコードの中から呼ぶ。そのフォルダの最初のターンから呼べる。M-0087）。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
-| 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
+| 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun）。ターンが動いている・許可を求めている間は 2 秒で諦め（ほかの待ちは 20 秒）、諦めた知らせは次の呼び出しの結果に載り、ターンが終わればすぐ流し直す（2026-12-15 に 0.177.4 で確かめた。M-0705） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
+| 呼び出しの結果の一部だけを AI に渡したとき、渡っていない知らせをターンの終わりに渡し直す | —（結果をそのまま読む。名乗らない） | できる。Stop と、Esc で割り込んだときの Interrupt（hook stop）が rollout と照らす（M-0702） | —（名乗らない。未確認） | 未確認 |
 | matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 部品なし |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
@@ -40,7 +41,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 
 確かめ方の要点:
 - 参加: 新しい会話で join し、ワークルームに参加者として出るか。参加の文が AI に届くか
-- 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・absent・held・failed）を見る
+- 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・absent・held・failed）を見る。matomezu run の中の Codex は、ターンの途中に送り、次の呼び出しの結果で届くか、呼び出しの無いターンなら終わった直後に届くかも見る
 - 起きた後: 知らせを受けた AI が、読んだ物に沿って作業を続けるか。モデルを替えたら確かめ直す
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
@@ -124,4 +125,4 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 自動テストは Chromium だけで、字の幅を表と比べる（e2e/page-fonts.spec.ts）。ほかのブラウザでは確かめていない。
 
 - Firefox と Safari で、日本語の画面と韓国語の画面で、— ⸺ “ ” … ⋯ とハングルの入った箱の本文が、箱からはみ出さず切れないか（字の機能の止め方 font-feature-settings の効き方がブラウザで違うことがある）
-- 画面の言語を選んでいない利用者の read_image（裏窓の言語は裏窓のブラウザの言語で決まり、利用者の画面と違うことがある。幅は同じで、字の形だけが違う）
+- 画面の言語を選んでいない利用者の、常駐を起動してから窓を 1 度も開いていないときの read_image（裏窓の言語は裏窓のブラウザの言語で決まり、利用者の画面と違うことがある。幅は同じで、字の形だけが違う）

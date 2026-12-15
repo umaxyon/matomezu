@@ -498,11 +498,10 @@ const UI_EXPORTS = uiExports()
   })
 }
 
-// 参加を利用者に伝える文（利用者の言語。常駐が、UserPromptSubmit のフックの systemMessage に使う）
-;(globalThis as { matomezuJoinedText?: (settings: string, workroom: string) => string }).matomezuJoinedText = (
-  settings,
-  workroom,
-) => joinedText(assembled, settings, workroom)
+// 参加を利用者に伝える文（利用者の言語。userLang は利用者の窓の今の言語。常駐が、UserPromptSubmit のフックの systemMessage に使う）
+;(
+  globalThis as { matomezuJoinedText?: (settings: string, userLang: string, workroom: string) => string }
+).matomezuJoinedText = (settings, userLang, workroom) => joinedText(assembled, settings, userLang, workroom)
 
 // ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
 ;(globalThis as { matomezuIsChosenAdminWorkroom?: (workroom: string) => boolean }).matomezuIsChosenAdminWorkroom =
@@ -511,14 +510,15 @@ const UI_EXPORTS = uiExports()
 // ワークルーム（id と名前）に参加している AI のセッションの作業名（利用者の設定が書くのを止めていれば off。常駐が、話しかけとターンの終わりのフックに答える）
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
-  globalThis as { matomezuWorkTitle?: (settings: string, workroom: string, name: string) => string }
-).matomezuWorkTitle = (settings, workroom, name) => workTitle(assembled, settings, workroom, name)
+  globalThis as {
+    matomezuWorkTitle?: (settings: string, userLang: string, workroom: string, name: string) => string
+  }
+).matomezuWorkTitle = (settings, userLang, workroom, name) => workTitle(assembled, settings, userLang, workroom, name)
 
 // ワークルームの名前から外れた（別の会話が入った・利用者が外した）セッションに書く名前（利用者の設定が書くのを止めていれば off。常駐が、話しかけのフックに答える）
-;(globalThis as { matomezuLeftTitle?: (settings: string, name: string) => string }).matomezuLeftTitle = (
-  settings,
-  name,
-) => leftTitle(assembled, settings, name)
+;(
+  globalThis as { matomezuLeftTitle?: (settings: string, userLang: string, name: string) => string }
+).matomezuLeftTitle = (settings, userLang, name) => leftTitle(assembled, settings, userLang, name)
 
 // ワークルームそれぞれの作業の様子（working・idle・unknown。常駐が、ほかのホストに見せるワークルームの一覧に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomActivities?: (workrooms: string) => string }).matomezuWorkroomActivities =

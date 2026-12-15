@@ -60,7 +60,6 @@ export const PT_BR_BASE = {
   "@matomezu/base:Zoom": "Zoom",
   "@matomezu/base:Fit the page": "Ajustar à página",
   "@matomezu/base:Landmark": "Ponto de referência",
-  "@matomezu/base:Mailbox button": "Botão da caixa de correio",
   "@matomezu/base:Sample shown large": "Amostra em tamanho grande",
   "@matomezu/base:Tour": "Tour",
   "@matomezu/base:Previous spot": "Anterior",
@@ -99,6 +98,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:End placing, background editing or bird tool":
     "Encerrar colocação, edição de fundo ou ferramenta pássaro",
   "@matomezu/base:Shapes": "Formas",
+  "@matomezu/base:More tools": "Mais ferramentas",
   "@matomezu/base:Tools": "Ferramentas",
   "@matomezu/base:Confirm dialog": "Caixa de diálogo de confirmação",
   "@matomezu/base:Close dialog": "Fechar caixa de diálogo",
@@ -993,9 +993,11 @@ export const PT_BR_BASE = {
   "@matomezu/base:Stage bottom row": "Linha inferior do palco",
   "@matomezu/base:Stage side": "Lateral do palco",
   "@matomezu/base:Footer menu: map": "Menu do rodapé: mapa",
+  "@matomezu/base:Footer menu: split": "Menu do rodapé: dividir",
   "@matomezu/base:Footer menu: history": "Menu do rodapé: histórico",
   "@matomezu/base:Footer menu: basics": "Menu do rodapé: básico",
   "@matomezu/base:Footer menu: book tools": "Menu do rodapé: ferramentas do livro",
+  "@matomezu/base:Footer menu: right end": "Menu do rodapé: extremidade direita",
   "@matomezu/base:Corner statuses": "Status do canto",
   "@matomezu/base:Stage menu": "Menu do palco",
   "@matomezu/base:Right-press buttons": "Botões de pressão direita",
@@ -1009,8 +1011,6 @@ export const PT_BR_BASE = {
   "@matomezu/base:Undo and redo": "Desfazer e refazer",
   "@matomezu/base:Print area display": "Exibição da área de impressão",
   "@matomezu/base:Background button": "Fundo",
-  "@matomezu/base:Background printing": "Impressão do fundo",
-  "@matomezu/base:Binder background laying": "Aplicação do fundo do fichário",
   "@matomezu/base:Toolbox": "Caixa de ferramentas",
   "@matomezu/base:Right-click: library row": "Clique direito: linha da biblioteca",
   "@matomezu/base:Right-click: library reference": "Clique direito: referência da biblioteca",
@@ -1181,4 +1181,36 @@ export const PT_BR_BASE = {
     "As perguntas das IAs ficam aqui. As que aguardam sua resposta vêm primeiro, e você responde em uma folha de respostas.",
   "@matomezu/base:Mail tour: write":
     "**Escrever** uma carta para uma pessoa. As cartas que você escreve aparecem na caixa de saída.",
+  "@matomezu/base:Could not prepare the tour": "Não foi possível preparar o tour",
+  "@matomezu/base:New buttons": "Botões de criação",
+  "@matomezu/base:Page on the stage": "Página no palco",
+  "@matomezu/base:Make the book of the page tour": "Criar o livro do tour de páginas",
+  "@matomezu/base:Make the practice AI": "Criar a IA de prática",
+  "@matomezu/base:Practice AI": "IA de prática",
+  "@matomezu/base:Open the answer sheet of a tour": "Abrir a folha de respostas de um tour",
+  "@matomezu/base:Submit an answer sheet of a tour": "Enviar uma folha de respostas de um tour",
+  "@matomezu/base:Ask to close the work of a tour": "Perguntar se o trabalho de um tour pode ser encerrado",
+  "@matomezu/base:Tour close request": "A sessão de estudo está pronta",
+  "@matomezu/base:Tour close request body": "Montei o plano conforme a sua resposta.",
+  "@matomezu/base:Editing pages": "Editar páginas",
+  "@matomezu/base:Page tour: toolbox":
+    "Passe o ponteiro pelo rodapé para abrir o **menu do rodapé**.\n\nNo meio estão as ferramentas deste tipo de página.\n\nPressione uma forma aqui e depois a página para colocá-la.",
+  "@matomezu/base:Footer row": "Rodapé",
+  "@matomezu/base:Add page button": "Botão de adicionar página",
+  "@matomezu/base:Page tour: new":
+    "Crie aqui um **livro**, uma **pasta** ou uma **página**.\n\nVamos abrir um livro de amostra e ver como editar suas páginas.",
+  "@matomezu/base:Page tour: page":
+    "Esta é uma página do tipo **desenho**.\n\nColoque e mova formas livremente para desenhar do zero, ou peça a uma IA: “crie uma página de desenho sobre …”.",
+  "@matomezu/base:Page tour: tools":
+    "Troque de ferramenta aqui.\n\nCada clique passa para a próxima:\n\n- **Ferramenta de seleção**\n- **Ferramenta de mão**\n- **Ferramenta pássaro**\n\nVocê também pode manter pressionado o botão direito do mouse e escolher no **menu de pressão direita**.",
+  "@matomezu/base:Page tour: footer row": "O rodapé mostra o **nome do livro** e, ao lado, suas **páginas** em abas.",
+  "@matomezu/base:Page tour: add page": "Clique aqui para escolher um tipo e adicionar uma página.",
+  "@matomezu/base:Page tour: undo": "Desfaz e refaz suas alterações.\n\n**Ctrl+Z** também funciona (**⌘Z** no Mac).",
+  "@matomezu/base:Page tour: bird tool":
+    "Troque aqui para a **ferramenta pássaro**.\n\nVocê pode usá-la enquanto houver uma IA participando.",
+  "@matomezu/base:Open menu": "Menu aberto",
+  "@matomezu/base:Thing picked with the bird tool": "Item escolhido com a ferramenta pássaro",
+  "@matomezu/base:Box to tell an AI": "Caixa de nota para uma IA",
+  "@matomezu/base:Page tour: bird told":
+    "Escolha uma forma ou linha com a **ferramenta pássaro** para deixar uma nota a uma IA apontando para ela.\n\nA IA sabe onde o pássaro está, então você pode continuar a conversa apontando para o desenho.",
 } as const satisfies Partial<Record<MessageKey, string>>

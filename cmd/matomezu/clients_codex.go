@@ -160,7 +160,7 @@ type codexHookCmd struct {
 
 type codexStopCmd struct{}
 
-// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる。
+// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、返事に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
 // matomezu run の中でリフレッシュリクエストのやり方があるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
 // 無ければ、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (codexStopCmd) Run() error {
@@ -174,6 +174,8 @@ func (codexStopCmd) Run() error {
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
 	hookStop(hook)
+	hook.ChecksReplies = true
+	checkReplies(hook, codexprogram.Heard, runningAPI("api/ai/replied-notices"), runningAPI("api/ai/replied-notices/heard"))
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID) },
@@ -248,6 +250,7 @@ func (codexContextUseCmd) Run() error {
 		return nil
 	}
 	hook.Host = codexHookHost(run)
+	hook.ChecksReplies = true
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	if hook.HookEventName == codexprogram.PostCompactName {
 		compacted(hook.SessionID, 0, runningAPI("api/ai/compacted"))
@@ -294,6 +297,7 @@ func (codexModelCmd) Run() error {
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
+	hook.ChecksReplies = true
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	hookCompacted(os.Stdout, hook, codexprogram.JoinedMax, runningAPI("api/ai/compacted"))
 	return nil
@@ -312,7 +316,7 @@ var codexRun = &ptyProgram{
 type deliverCodexCmd struct{}
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
-// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
+// （ターンが動いている間など、打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
 // でなければ共有の常駐（app-server）に渡す
 func (deliverCodexCmd) Run() error {
 	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {

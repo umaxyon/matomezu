@@ -11,6 +11,7 @@ const SpecSchema = z.object({
   scale: z.number(),
   width: z.number(),
   height: z.number(),
+  lang: z.string().optional(),
 })
 
 // 裏窓なら、描く物の id（そうでなければ undefined）
@@ -18,8 +19,8 @@ export function drawShot(): string | undefined {
   return new URLSearchParams(location.search).get("draw") ?? undefined
 }
 
-// 描く物を読み、撮るのを待たせる。描く物を読めなければ E432
-export async function drawRequestOf(shot: string): Promise<DrawRequest> {
+// 描く物を読み、撮るのを待たせる。lang は、常駐が知らせた利用者の窓の言語（知らなければ無し）。描く物を読めなければ E432
+export async function drawRequestOf(shot: string): Promise<{ request: DrawRequest; lang?: string }> {
   const base = `api/draw/${encodeURIComponent(shot)}`
   const hold = document.createElement("img")
   hold.src = `${base}/hold`
@@ -30,7 +31,7 @@ export async function drawRequestOf(shot: string): Promise<DrawRequest> {
   const res = await fetch(base)
   if (!res.ok) fail("E432", { status: `${res.status}` })
   const spec = SpecSchema.parse(await res.json())
-  return {
+  const request: DrawRequest = {
     page: spec.page,
     ...(spec.area ? { area: spec.area } : {}),
     scale: spec.scale,
@@ -38,6 +39,7 @@ export async function drawRequestOf(shot: string): Promise<DrawRequest> {
     height: spec.height,
     done: result => void tell(base, result),
   }
+  return spec.lang ? { request, lang: spec.lang } : { request }
 }
 
 async function tell(base: string, result: DrawResult) {

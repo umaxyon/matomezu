@@ -87,6 +87,8 @@ export const DEFAULT_LAYOUT = defineLayout({
   slots: {
     stopped: ["@matomezu/base:stopped-mark"],
     root: [
+      // 字体の並びを先に置く（ほかの物が字を測る前に）
+      "@matomezu/base:page-font",
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
@@ -180,17 +182,16 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
+    "@matomezu/base:footer-menu-split": ["@matomezu/base:stage-split-button"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
     "@matomezu/base:footer-menu-basics": [
       "@matomezu/base:stage-menu-buttons",
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
-      "@matomezu/base:background-print-control",
-      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
-      "@matomezu/base:mailbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
+    "@matomezu/base:footer-menu-end": ["@matomezu/base:control-center-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
       "@matomezu/base:settings-general",
@@ -249,9 +250,6 @@ export const DEFAULT_LAYOUT = defineLayout({
   },
   menus: {
     "@matomezu/base:stage-menu": [
-      "@matomezu/base:screen-toggle",
-      { either: ["@matomezu/base:stage-split", "@matomezu/base:stage-unsplit"] },
-      "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
   },
@@ -282,6 +280,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/flowchart:flowchart-settings",
       "@matomezu/tree:tree-settings",
       "@matomezu/dir:dir-settings",
+      "-",
+      "@matomezu/base:library-open",
     ],
   },
   contextMenus: {
@@ -304,7 +304,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/dir:node-delete",
     ],
-    "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
+    "@matomezu/question:question-context": [
+      "@matomezu/base:book-screen-close",
+      "-",
+      ...SPLIT_ROWS,
+      "-",
+      "@matomezu/base:library-open",
+    ],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",
@@ -446,11 +452,15 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   menus: {},
 })
 
-// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、描くページだけにする。
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、ページの字の字体の並びと、描くページだけにする。
 // 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
 export function drawPageLayout(placed: LayoutDef): LayoutDef {
   const { pageMenu: _, ...rest } = placed
-  return { ...rest, id: "draw-page", slots: { ...placed.slots, root: ["@matomezu/base:draw-page"] } }
+  return {
+    ...rest,
+    id: "draw-page",
+    slots: { ...placed.slots, root: ["@matomezu/base:page-font", "@matomezu/base:draw-page"] },
+  }
 }
 
 // 画面が起動を止めたとき（ホストが足した追加プラグインのどれかを組めない）の UI マッピング: 根に起動エラーの画面だけを置く

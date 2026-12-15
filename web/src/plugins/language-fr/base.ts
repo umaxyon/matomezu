@@ -60,7 +60,6 @@ export const FR_BASE = {
   "@matomezu/base:Zoom": "Zoom",
   "@matomezu/base:Fit the page": "Ajuster à la page",
   "@matomezu/base:Landmark": "Repère",
-  "@matomezu/base:Mailbox button": "Bouton de la boîte aux lettres",
   "@matomezu/base:Sample shown large": "Exemple en grand",
   "@matomezu/base:Tour": "Visite",
   "@matomezu/base:Previous spot": "Précédent",
@@ -100,6 +99,7 @@ export const FR_BASE = {
   "@matomezu/base:End placing, background editing or bird tool":
     "Terminer la pose, la modification de l'arrière-plan ou l'outil oiseau",
   "@matomezu/base:Shapes": "Formes",
+  "@matomezu/base:More tools": "Autres outils",
   "@matomezu/base:Tools": "Outils",
   "@matomezu/base:Confirm dialog": "Confirmer la boîte de dialogue",
   "@matomezu/base:Close dialog": "Fermer la boîte de dialogue",
@@ -1008,9 +1008,11 @@ export const FR_BASE = {
   "@matomezu/base:Stage bottom row": "Rangée du bas de la scène",
   "@matomezu/base:Stage side": "Côté de la scène",
   "@matomezu/base:Footer menu: map": "Menu du pied : carte",
+  "@matomezu/base:Footer menu: split": "Menu du pied : division",
   "@matomezu/base:Footer menu: history": "Menu du pied : historique",
   "@matomezu/base:Footer menu: basics": "Menu du pied : bases",
   "@matomezu/base:Footer menu: book tools": "Menu du pied : outils du livre",
+  "@matomezu/base:Footer menu: right end": "Menu du pied : extrémité droite",
   "@matomezu/base:Corner statuses": "États du coin",
   "@matomezu/base:Stage menu": "Menu de la scène",
   "@matomezu/base:Right-press buttons": "Boutons d'appui droit",
@@ -1024,8 +1026,6 @@ export const FR_BASE = {
   "@matomezu/base:Undo and redo": "Annuler et rétablir",
   "@matomezu/base:Print area display": "Affichage des zones d'impression",
   "@matomezu/base:Background button": "Arrière-plan",
-  "@matomezu/base:Background printing": "Impression de l'arrière-plan",
-  "@matomezu/base:Binder background laying": "Pose de l'arrière-plan du classeur",
   "@matomezu/base:Toolbox": "Boîte à outils",
   "@matomezu/base:Right-click: library row": "Clic droit : ligne de la bibliothèque",
   "@matomezu/base:Right-click: library reference": "Clic droit : référence de la bibliothèque",
@@ -1196,4 +1196,38 @@ export const FR_BASE = {
     "Les questions des IA sont ici. Celles qui attendent votre réponse viennent en premier, et vous y répondez sur une feuille de réponses.",
   "@matomezu/base:Mail tour: write":
     "**Écrire** une lettre à une personne. Les lettres que vous écrivez sont listées dans la boîte d'envoi.",
+  "@matomezu/base:Could not prepare the tour": "Impossible de préparer la visite",
+  "@matomezu/base:New buttons": "Boutons de création",
+  "@matomezu/base:Page on the stage": "Page sur la scène",
+  "@matomezu/base:Make the book of the page tour": "Créer le livre de la visite des pages",
+  "@matomezu/base:Make the practice AI": "Créer l’IA d’entraînement",
+  "@matomezu/base:Practice AI": "IA d’entraînement",
+  "@matomezu/base:Open the answer sheet of a tour": "Ouvrir la feuille de réponses d’une visite",
+  "@matomezu/base:Submit an answer sheet of a tour": "Envoyer une feuille de réponses d’une visite",
+  "@matomezu/base:Ask to close the work of a tour": "Demander si le travail d’une visite peut être clos",
+  "@matomezu/base:Tour close request": "La séance d’étude est prête",
+  "@matomezu/base:Tour close request body": "J’ai préparé le programme selon votre réponse.",
+  "@matomezu/base:Editing pages": "Modifier les pages",
+  "@matomezu/base:Page tour: toolbox":
+    "Placez le pointeur sur le pied de page pour ouvrir le **menu du pied**.\n\nAu milieu se trouvent les outils de ce type de page.\n\nAppuyez ici sur une forme, puis sur la page pour la placer.",
+  "@matomezu/base:Footer row": "Pied de page",
+  "@matomezu/base:Add page button": "Bouton d'ajout de page",
+  "@matomezu/base:Page tour: new":
+    "Créez ici un **livre**, un **dossier** ou une **page**.\n\nOuvrons un livre d'exemple pour voir comment modifier ses pages.",
+  "@matomezu/base:Page tour: page":
+    "Voici une page de type **dessin**.\n\nPlacez et déplacez librement des formes pour dessiner à partir de zéro, ou demandez à une IA : « crée une page de dessin sur … ».",
+  "@matomezu/base:Page tour: tools":
+    "Changez d'outil ici.\n\nChaque clic passe au suivant :\n\n- **Outil de sélection**\n- **Outil main**\n- **Outil oiseau**\n\nVous pouvez aussi maintenir le bouton droit de la souris et choisir dans le **menu d'appui droit**.",
+  "@matomezu/base:Page tour: footer row":
+    "Le pied de page affiche le **nom du livre** et, à côté, ses **pages** sous forme d'onglets.",
+  "@matomezu/base:Page tour: add page": "Cliquez ici pour choisir un type et ajouter une page.",
+  "@matomezu/base:Page tour: undo":
+    "Annule et rétablit vos modifications.\n\n**Ctrl+Z** fonctionne aussi (**⌘Z** sur Mac).",
+  "@matomezu/base:Page tour: bird tool":
+    "Passez ici à l'**outil oiseau**.\n\nVous pouvez l'utiliser tant qu'une IA a rejoint matomezu.",
+  "@matomezu/base:Open menu": "Menu ouvert",
+  "@matomezu/base:Thing picked with the bird tool": "Élément choisi avec l'outil oiseau",
+  "@matomezu/base:Box to tell an AI": "Cadre de note pour une IA",
+  "@matomezu/base:Page tour: bird told":
+    "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser une note à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
 } as const satisfies Partial<Record<MessageKey, string>>

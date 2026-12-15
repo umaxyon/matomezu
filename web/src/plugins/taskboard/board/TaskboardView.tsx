@@ -5,7 +5,7 @@
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）。
 // 出すプロジェクトが無いときは、その文と、プロジェクトを作るボタン
 
-import { useCallback, useEffect, useState } from "react"
+import { type Ref, useCallback, useEffect, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useAllowedOn, useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
 import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
@@ -19,6 +19,7 @@ import { STORY } from "../story"
 import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
+import { useTourSettings } from "../tour/settings-refs"
 import { useTaskboardTourRefs } from "../tour/tour-refs"
 import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
@@ -58,12 +59,14 @@ export function TaskboardView() {
   const openSettings = useOpenProjectSettings()
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole
+  const tourSettings = useTourSettings(openSettings)
   const tourRoot = useCallback(
     (el: HTMLDivElement | null) => {
       setRoot(el)
       whole(el)
+      tourSettings(el)
     },
-    [whole],
+    [whole, tourSettings],
   )
   // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
   const maxBoardLanes = lanesOfMaxBoard(maximized, rendered, shownBoards, stories, tickets, filter)
@@ -104,14 +107,19 @@ export function TaskboardView() {
               title={project.name}
               actions={
                 <>
-                  <SettingsGear project={project.id} onOpen={() => openSettings(project.id)} />
-                  <AddTicketButton project={project} />
+                  <SettingsGear
+                    ref={first ? tour.settings : undefined}
+                    project={project.id}
+                    onOpen={() => openSettings(project.id)}
+                  />
+                  <AddTicketButton ref={first ? tour.addTicket : undefined} project={project} />
                   <FilterIndicator />
                 </>
               }
               center={
                 <BoardSwitch
                   ref={first ? tour.switch : undefined}
+                  mapRef={first ? tour.mapSwitch : undefined}
                   shown={shown}
                   storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
                   onShow={show}
@@ -156,12 +164,20 @@ export function TaskboardView() {
 }
 
 // プロジェクト設定を開く歯車（プロジェクトを直せないとき〈閉じたプロジェクトなど〉は出さない）
-function SettingsGear({ project, onOpen }: { project: string; onOpen: () => void }) {
+function SettingsGear({
+  project,
+  onOpen,
+  ref,
+}: {
+  project: string
+  onOpen: () => void
+  ref?: Ref<HTMLButtonElement> | undefined // 使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
+}) {
   const t = useMessages(kit)
   const allowed = useAllowedOn(PROJECT_UPDATE.id, {}, { record: project }).ok
   if (!allowed) return null
   return (
-    <IconButton small label={t("Project settings")} onClick={onOpen}>
+    <IconButton ref={ref} small label={t("Project settings")} onClick={onOpen}>
       <GearIcon />
     </IconButton>
   )

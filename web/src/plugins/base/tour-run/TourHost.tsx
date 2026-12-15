@@ -1,14 +1,14 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（Markdown の文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
-// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える。
+// 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す。ツアー用データのあるツアーには出さない）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える。
 // スポットが絵（列挙 tour-picture の値）を名指せば、左に文、右に、値を足したプラグインが結んだ絵を出す（吹き出しを広く）。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
 // 終えると最後の吹き出しの上の辺から飛び去る
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
-import { useUiCatalog } from "../../../ui/store-context"
+import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { Confirm } from "../dialog-host/Confirm"
@@ -20,11 +20,11 @@ import { landmarkElement, landmarkShownWith, presentLandmark } from "../landmark
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { TOUR_SCOPE } from "./commands"
-import { useReportTourEnd } from "./hooks"
+import { useDropTourData, useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type ShownSpot } from "./spot"
 import { steppedBy, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
 import styles from "./Tour.module.css"
-import { useLeaveTourScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
+import { useLeaveTourScreen, useShowTourMadeScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
 const END_WIDTH = 440
@@ -66,9 +66,11 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   const update = useUpdatePluginState(kit, TOUR_RUN)
   const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowTourSpot()
+  const showMadeScreen = useShowTourMadeScreen()
   const showView = useShowTourView()
   const leave = useLeaveTourScreen()
   const reportEnd = useReportTourEnd()
+  const dropData = useDropTourData()
   const asking = run.asking
   const setAsking = (now: boolean) => update(was => (was && was.key === run.key ? { ...was, asking: now } : was))
   // 見せているスポットを開いたツアーのスクリーンのステージ（ブックの中の場所でなければ NO_STAGE）
@@ -104,6 +106,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 飛び移るときの、前のスポットで止まっていた所
   const hopFrom = useMemo(() => perchAt.current, [birdAt])
+  const opened = useMatomezuState(s => s.dialog?.id) // スポットが開いたダイアログ（幕はその上に出す）
   const last = run.at === run.spots.length - 1
   // 文の下の絵（絵を描くプラグインが結んだ物。結んでいなければ出さない）
   const bound = spot.picture === undefined ? undefined : pictures.get(spot.picture)
@@ -112,8 +115,10 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   useEffect(() => {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
+    else if (spot.opens && "screen" in spot.opens) showMadeScreen(spot.opens)
+    else if (spot.opens) showSpot({ text: spot.text, ...spot.opens }, setStage)
     else if (spot.view !== undefined) showView(spot.view)
-  }, [spot, showSpot, showView])
+  }, [spot, showSpot, showMadeScreen, showView])
   // キーはツアーの中に焦点があるときだけツアーが引くので、焦点を外へ落とさない（［前へ］が押せなくなった・確かめを閉じたときは［次へ］へ）
   useEffect(() => {
     if (asking) return
@@ -152,8 +157,10 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
     staying.current = !back
     onEnd(perchAt.current)
     reset()
-    reportEnd(run, outcome)
     leave(run, back)
+    // ツアー用データは、終わりを知らせるアクションを本物として送る前に捨てる
+    dropData(run)
+    reportEnd(run, outcome)
   }
   const prev = () => step(-1)
   const forward = () => (last ? end(true, "finished") : step(1))
@@ -166,6 +173,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
         also={also}
         focus={next}
         keyScope={TOUR_SCOPE}
+        above={opened}
         wide={picture !== undefined}
       >
         {pointed => (
@@ -222,7 +230,8 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
           message={t("End the tour?")}
           ok={t("Back to where you started")}
           cancel={t("Continue the tour")}
-          others={[{ label: t("Stay here"), onClick: () => end(false, "stopped") }]}
+          // ツアー用データのあるツアーは、終えると作った物が消えるので、ここに留まれない
+          others={run.made ? [] : [{ label: t("Stay here"), onClick: () => end(false, "stopped") }]}
           width={END_WIDTH}
           onOk={() => end(true, "stopped")}
           onCancel={() => setAsking(false)}
