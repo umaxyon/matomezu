@@ -1,7 +1,8 @@
 // 線の端: 箱のふちの上の点の辺と割合、辺の真ん中（ひし形の頂点）、固定の端の位置、両端の整列。画面に依存しない純粋な関数
 import type { Point } from "../../../plugin-api"
+import { type Side, vertexAt } from "../../base"
 import { nearestAt, overlapSpan, pointAt, type Rect } from "./geom"
-import type { Axis, EndPlace, EndsAt, RouteInput, Side } from "./route-shape"
+import type { Axis, EndPlace, EndsAt, RouteInput } from "./route-shape"
 import { perimeter } from "./selfloop"
 
 export const axisOfSide = (side: Side): Axis => (side === "l" || side === "r" ? "horizontal" : "vertical")
@@ -10,17 +11,6 @@ export const axisOfSide = (side: Side): Axis => (side === "l" || side === "r" ? 
 export function sideOf(r: Rect, p: Point): Side {
   const d = [Math.abs(p.y - r.y), Math.abs(p.x - (r.x + r.w)), Math.abs(p.y - (r.y + r.h)), Math.abs(p.x - r.x)]
   return (["t", "r", "b", "l"] as const)[d.indexOf(Math.min(...d))] as Side
-}
-
-// 辺の真ん中（ひし形の頂点）
-export function vertexAt(r: Rect, side: Side): Point {
-  return side === "t"
-    ? { x: r.x + r.w / 2, y: r.y }
-    : side === "r"
-      ? { x: r.x + r.w, y: r.y + r.h / 2 }
-      : side === "b"
-        ? { x: r.x + r.w / 2, y: r.y + r.h }
-        : { x: r.x, y: r.y + r.h / 2 }
 }
 
 // 箱 r の、点 p に一番近い辺の真ん中（ひし形の頂点）

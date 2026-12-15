@@ -339,7 +339,7 @@ const throwing = (ui: Record<string, unknown>): Record<string, unknown> => {
     ...ui,
     presentationViews: views(ui.presentationViews, v => ({ ...v, view: Boom })),
     items: views(ui.items, v => ({ ...v, view: Boom, icon: <BoomNode /> })),
-    connectors: views(ui.connectors, v => ({ ...v, view: Boom, ...(v.overlay ? { overlay: Boom } : {}) })),
+    connectors: views(ui.connectors, v => ({ ...v, view: Boom, overlay: Boom })),
     settingViews: views(ui.settingViews, v => ({ ...v, control: Boom })),
     userSettingViews: views(ui.userSettingViews, v => ({ ...v, control: Boom })),
     dialogViews: views(ui.dialogViews, () => Boom),
@@ -383,7 +383,7 @@ describe("組んだ画面の物は、どの種類も投げたらそこで止め�
     expect(render(<span>{item.icon}</span>).container.textContent).toBe("")
     stopped("itemIcon", itemId)
     cleanup()
-    const [lineId, line] = first(new Map([...ui.connectors].filter(([, c]) => c.overlay)))
+    const [lineId, line] = first(ui.connectors)
     const LineView = line.view as unknown as (p: { children: ReactNode }) => ReactNode
     expect(render(<LineView>shapes</LineView>).container.textContent).toBe("shapes")
     stopped("connector", lineId)
