@@ -21,10 +21,10 @@ test("パーツポジションは、変えた物が無ければ［変更する�
   const show = history.getByRole("checkbox", { name: "元に戻す・やり直すを出す" })
   await show.uncheck()
   await expect(history.getByRole("listitem").filter({ hasText: "元に戻す・やり直す" })).toContainText("（隠した）")
-  // 設定へ行く道のステージメニューのボタンは隠させない
-  const basics = dialog.getByRole("region", { name: "フッタメニュー: 基本" })
-  await expect(basics.getByRole("listitem").filter({ hasText: "ステージメニュー" })).toContainText("（隠せない）")
-  await expect(basics.getByRole("listitem").filter({ hasText: "ステージメニュー" }).getByRole("checkbox")).toHaveCount(
+  // 設定へ行く道のコントロールセンターのボタンは隠させない
+  const end = dialog.getByRole("region", { name: "フッタメニュー: 右端" })
+  await expect(end.getByRole("listitem").filter({ hasText: "コントロールセンター" })).toContainText("（隠せない）")
+  await expect(end.getByRole("listitem").filter({ hasText: "コントロールセンター" }).getByRole("checkbox")).toHaveCount(
     0,
   )
   await dialog.getByRole("button", { name: "閉じる", exact: true }).click()

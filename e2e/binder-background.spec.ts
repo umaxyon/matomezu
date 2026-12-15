@@ -6,7 +6,7 @@ import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from ".
 import type { BinderEntry } from "../web/src/core/schema/book"
 import { expect, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
-import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const binder = testBinder(
@@ -64,8 +64,9 @@ test("バインダ背景は、どのスライドにも敷かれてふだんは�
   await expect.poll(async () => (await bg(page).boundingBox())!.x).toBeGreaterThan(moved.x + 30)
   await expect(page.locator("[data-grip]").first()).toBeVisible()
   // 開いているスライドに敷かないことにする（直している間は描いたまま）
-  await (await fromMenu(page, "敷かない")).click()
-  await expect(await fromMenu(page, "敷かない")).toHaveAttribute("aria-pressed", "true")
+  const off = band(page).getByRole("button", { name: "敷かない" })
+  await off.click()
+  await expect(off).toHaveAttribute("aria-pressed", "true")
   await expect(bg(page)).toHaveCount(1)
   await band(page).getByRole("button", { name: "終了" }).click()
   await expect(band(page)).toHaveCount(0)

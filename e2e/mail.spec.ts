@@ -1,13 +1,14 @@
 // 郵便: AI が手紙を送ると、フォーカスのある窓にマーキーが流れ、画面の上からしおりがぶら下がる。フッタの郵便箱のボタン（封筒）に未読の数が出る。
-// しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
+// しおりで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
 import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
+import { openMailboxByBookmark, openMailboxRow } from "./helpers/mail-row"
 import { stillBox } from "./helpers/motion"
 import { addPage } from "./helpers/new-book"
 import { addBox, items } from "./helpers/paper"
-import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
+import { menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 import { dragSelect } from "./helpers/text-drag"
 import {
@@ -65,9 +66,6 @@ test("AI が手紙を送るとマーキーとしおりが出て、封筒に未�
   await expect(page.getByRole("status").filter({ hasText: "郵便が届きました: 見てください" })).toBeVisible()
   const bookmark = page.getByRole("button", { name: "見てください", exact: true })
   await expect(bookmark).toBeVisible()
-  const count = (await fromMenu(page, "郵便箱")).locator("[data-count]")
-  await expect(count).toHaveText("1")
-  await page.mouse.move(10, 10)
   await bookmark.click()
   await expect(mailboxPane(page)).toBeVisible()
   await expect(letter(page).getByRole("heading", { name: "見てください" })).toBeVisible()
@@ -199,26 +197,17 @@ test("しおりは古い順に 5 つまで並べ、残りは「ほか n 件」�
   await expect(trash).toBeDisabled()
 })
 
-test("フッタの封筒で郵便箱を開け閉めし、受信トレイの中では ↑↓ で選ぶ行を移して見たことにし、Esc で閉じる", async ({
-  page,
-}) => {
+test("下の段の郵便箱の受信トレイの中では ↑↓ で選ぶ行を移して見たことにし、Esc で閉じる", async ({ page }) => {
   await ready(page)
   for (const n of [1, 2])
     await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: `行${n}` } })
-  const envelope = await fromMenu(page, "郵便箱")
-  await envelope.click()
-  await expect(mailboxPane(page)).toBeVisible()
-  await expect(envelope).toHaveAttribute("aria-pressed", "true")
+  await openMailboxRow(page)
   await rows(page).first().getByRole("button").click()
   await expect(letter(page).getByRole("heading", { name: "行2" })).toBeVisible()
   await page.keyboard.press("ArrowDown")
   await expect(letter(page).getByRole("heading", { name: "行1" })).toBeVisible()
   await expect.poll(async () => (await mailbox(page)).every(m => !!m.seenAt)).toBe(true)
   await page.keyboard.press("Escape")
-  await expect(mailboxPane(page)).toHaveCount(0)
-  await pickFromMenu(page, "郵便箱")
-  await expect(mailboxPane(page)).toBeVisible()
-  await pickFromMenu(page, "郵便箱")
   await expect(mailboxPane(page)).toHaveCount(0)
 })
 
@@ -227,7 +216,7 @@ test("郵便箱のタブ・［書く］・受信トレイの行は、なぞっ�
 }, async ({ page }) => {
   await ready(page)
   await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "題の字", body: "本文の字" } })
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await rows(page).first().getByRole("button").click()
   await expect(letter(page).getByRole("heading", { name: "題の字" })).toBeVisible()
   const selected = () => page.evaluate(() => String(document.getSelection()))
@@ -281,10 +270,10 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
   await expect(envelope).toHaveCSS(background, envelopeColor)
   await expect(bird).toHaveCSS(background, birdColor)
   const row = (title: string) => rows(page).filter({ hasText: title })
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await expect(row("もう一通の鳥の郵便").locator("img")).toBeVisible()
   await expect(row("封筒の郵便").locator("img")).toHaveCount(0)
-  await pickFromMenu(page, "郵便箱")
+  await page.getByRole("button", { name: "郵便箱を閉じる" }).filter({ visible: true }).click()
 
   await userAction("@matomezu/base:participant-remove", {}, { record: participant })
   await expect(bird.locator("svg")).toBeVisible()
@@ -293,7 +282,7 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
   await expect(bird.locator("svg")).toBeVisible()
   await expect(bird).toHaveCSS(background, birdColor)
   await expect(envelope).toHaveCSS(background, envelopeColor)
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await expect(row("もう一通の鳥の郵便")).toBeVisible()
   await expect(row("もう一通の鳥の郵便").locator("img")).toHaveCount(0)
 })
@@ -367,7 +356,7 @@ test("「開く」は、行き先のブックを上の段に新しいブック�
   await expect(mailboxPane(page)).toBeVisible()
 })
 
-test("フッタの封筒で郵便箱のスクリーンを開くと、コンテンツエリアに郵便箱を出していたコントロールセンターはプロジェクトに戻る。戻る 1 回で両方が戻る", async ({
+test("しおりで郵便箱のスクリーンを開くと、コンテンツエリアに郵便箱を出していたコントロールセンターはプロジェクトに戻る。戻る 1 回で両方が戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -377,7 +366,7 @@ test("フッタの封筒で郵便箱のスクリーンを開くと、コンテ�
   await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "行き先", to: { book } } })
   const tile = (name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
   const panes = mailboxPane(page).locator("visible=true")
-  // コンテンツエリアに郵便箱を出し、郵便の行き先を窓いっぱいに開いて、フッタの封筒で郵便箱のスクリーンを出す
+  // コンテンツエリアに郵便箱を出し、郵便の行き先を窓いっぱいに開いて、しおりで郵便箱のスクリーンを出す
   await tile("郵便箱").click()
   await panes
     .getByRole("listitem")
@@ -386,16 +375,16 @@ test("フッタの封筒で郵便箱のスクリーンを開くと、コンテ�
     .click()
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxByBookmark(page)
   await expect(panes).toHaveCount(1)
   // 戻る 1 回で、郵便箱のスクリーンが閉じ、コントロールセンターのコンテンツエリアも郵便箱のまま
   await page.goBack()
   await expect(panes).toHaveCount(0)
   await pickFromMenu(page, "コントロールセンター")
   await expect(tile("郵便箱")).toHaveAttribute("aria-pressed", "true")
-  // もう一度開いた所から封筒を押すと、コントロールセンターはプロジェクトに戻る
+  // もう一度開いた所からしおりを押すと、コントロールセンターはプロジェクトに戻る
   await page.goBack()
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxByBookmark(page, "もう一通")
   await expect(panes).toHaveCount(1)
   await page.getByRole("button", { name: "郵便箱を閉じる" }).filter({ visible: true }).click()
   await pickFromMenu(page, "コントロールセンター")
@@ -435,7 +424,7 @@ test("受信トレイは 30 通ずつ出し、下の帯で古い方・新しい�
   await ready(page)
   for (let n = 1; n <= 35; n++)
     await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: `行${n}` } })
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   const pane = mailboxPane(page)
   await expect(rows(page)).toHaveCount(30)
   await expect(pane.getByText("1–30 / 35")).toBeVisible()
@@ -501,7 +490,7 @@ test("AI がアンサーシートを開くとクエスチョン郵便が質問�
     args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  await (await fromMenu(page, "郵便箱")).click()
+  await openMailboxRow(page)
   const tabs = mailboxPane(page).getByRole("tab")
   await expect(tabs).toHaveText(["質問1", "AI", "人", "送信箱"])
   await expect(rows(page)).toHaveCount(0)
@@ -536,7 +525,7 @@ test("質問のタブは、答えている途中の問いの郵便を上に、�
   }
   const older = await ask("古い相談")
   const newer = await ask("新しい相談")
-  await (await fromMenu(page, "郵便箱")).click()
+  await openMailboxRow(page)
   await mailboxPane(page).getByRole("tab").first().click()
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toContainText("新しい相談")
@@ -684,7 +673,7 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
 
-  await (await fromMenu(page, "郵便箱")).click()
+  await openMailboxRow(page)
   await mailboxPane(page).getByRole("tab").first().click()
   await rows(page).first().getByRole("button").click()
   await letter(page).getByRole("button", { name: "控えを見る" }).click()
