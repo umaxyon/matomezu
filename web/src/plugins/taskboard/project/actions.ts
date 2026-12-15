@@ -1,6 +1,6 @@
 // プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ
 import { z as zod } from "zod"
-import { NO_RECORD, REMOVED } from "../../../plugin-api"
+import { type ActionContext, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { type Records, readRecord } from "../by"
 import { kit } from "../kit"
 import {
@@ -55,6 +55,19 @@ function prefixesTaken(ctx: Records, prefix: string, story: string, except?: str
   return undefined
 }
 
+// 新しいプロジェクト（雛形のレーンとタグを、アクターの言語で入れた物）。プレフィクスが空いているかは、呼ぶ側が確かめる
+export const newProject = (
+  ctx: Pick<ActionContext, "newId" | "catalog" | "lang">,
+  given: Pick<Project, "name" | "prefix" | "storyPrefix">,
+): Project => ({
+  id: ctx.newId(),
+  name: given.name,
+  prefix: given.prefix,
+  closed: false,
+  ...templateOf(sayIn(ctx.catalog.messages, ctx.lang), ctx.newId),
+  storyPrefix: given.storyPrefix,
+})
+
 export const PROJECT_ADD = kit.defineAction({
   id: "project-add",
   title: "add project",
@@ -78,15 +91,7 @@ export const PROJECT_ADD = kit.defineAction({
     const storyPrefix = args.storyPrefix ?? STORY_PREFIX_DEFAULT
     const refusal = prefixesTaken(ctx, prefix, storyPrefix)
     if (refusal !== undefined) return { declined: refusal }
-    const say = sayIn(ctx.catalog.messages, ctx.lang)
-    const project: Project = {
-      id: ctx.newId(),
-      name: args.name,
-      prefix,
-      closed: false,
-      ...templateOf(say, ctx.newId),
-      storyPrefix,
-    }
+    const project = newProject(ctx, { name: args.name, prefix, storyPrefix })
     const lanes = project.lanes.flatMap(l => (l.kind === "lane" ? [{ id: l.id, name: l.name }] : []))
     const tags = project.tags.map(t => ({ id: t.id, name: t.name }))
     return { next: project, result: { project: project.id, prefix: project.prefix, lanes, tags } }
