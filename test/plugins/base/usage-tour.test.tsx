@@ -7,6 +7,7 @@ import { currentScreen } from "../../../web/src/core/window"
 import { LANDMARK } from "../../../web/src/plugins/base/landmark/landmark"
 import { TourSpotsSchema } from "../../../web/src/plugins/base/tour-run/spot"
 import {
+  isSceneTour,
   TOUR_PICTURE,
   USAGE_TOUR,
   USAGE_TOURS_DIALOG,
@@ -34,6 +35,7 @@ test("組み込みのプラグインは使い方のツアーを足している",
 for (const tour of tours) {
   test(`${tour.id}: スポットの文の訳・指すランドマーク・見せる画面が在る`, () => {
     const data = USAGE_TOUR.value.parse(tour.data) as UsageTourData
+    if (isSceneTour(data)) return
     for (const spot of data.spots) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })

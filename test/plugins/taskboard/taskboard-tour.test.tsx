@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { MOTION_MS } from "../../../web/src/plugins/base"
 import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
 import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
-import type { UsageTourData } from "../../../web/src/plugins/base/usage-tour/usage-tour"
+import type { SpotTourData } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { SHOWN_BOARD } from "../../../web/src/plugins/taskboard/board"
@@ -119,7 +119,7 @@ async function start({
   await frames()
   return { store, project, settings }
 }
-const TOUR_SPOTS = (TASKBOARD_TOUR.data as UsageTourData).spots
+const TOUR_SPOTS = (TASKBOARD_TOUR.data as SpotTourData).spots
 const next = async () => {
   fireEvent.click(within(screen.getByRole("dialog", { name: "ツアー" })).getByRole("button", { name: "次へ" }))
   await frames()
@@ -139,7 +139,7 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
 })
 
 test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
-  const spots = (STORY_MAP_TOUR.data as UsageTourData).spots
+  const spots = (STORY_MAP_TOUR.data as SpotTourData).spots
   const { store, project, settings } = await start({
     spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],
   })

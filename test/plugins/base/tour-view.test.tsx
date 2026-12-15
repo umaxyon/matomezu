@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { currentScreen } from "../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
-import { startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
+import { type SpotRun, startPlaceOf, TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
@@ -13,7 +13,7 @@ import { renderScreen } from "../../screen"
 
 afterEach(cleanup)
 
-function startOn(store: ReturnType<typeof renderScreen>, spots: TourRun["spots"]) {
+function startOn(store: ReturnType<typeof renderScreen>, spots: SpotRun["spots"]) {
   const run: TourRun = {
     key: "k",
     spots,

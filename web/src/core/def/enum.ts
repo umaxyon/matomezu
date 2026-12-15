@@ -5,7 +5,10 @@ import type { z } from "zod"
 import type { EnumExtras, EnumTable, EnumValueExtras } from "../catalog"
 import type { MessageKey } from "../i18n/i18n"
 
-export interface EnumDef<V extends z.ZodObject = z.ZodObject, Tt extends string = MessageKey> extends EnumExtras {
+// 値が持つフィールドの形: 1 つの形か、いくつかの形のどれか（値の作りが 2 通り以上ある列挙）
+export type EnumValueShape = z.ZodObject | z.ZodUnion<readonly z.ZodObject[]>
+
+export interface EnumDef<V extends EnumValueShape = EnumValueShape, Tt extends string = MessageKey> extends EnumExtras {
   id: string // 本当の id（例: @matomezu/dir:node-icon）
   title: Tt
   aiDescription: string // AI 向けの説明（英語。この列挙が何の値の組で、値をどこで選ぶか）
