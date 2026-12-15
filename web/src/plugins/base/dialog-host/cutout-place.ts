@@ -12,14 +12,34 @@ export interface WindowBox {
 const BUBBLE_GAP = 12
 
 // 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、それも無理なら窓の真ん中。
-// 横（上下に出すとき）と縦（左右に出すとき）は抜いた所の真ん中に合わせ、窓の端からはみ出さないよう寄せる。hole が無ければ窓の真ん中
+// 横（上下に出すとき）と縦（左右に出すとき）は抜いた所の真ん中に合わせ、窓の端からはみ出さないよう寄せる。hole が無ければ窓の真ん中。
+// 一緒に抜く所 also があれば、まずどれも隠さない所を同じ順に探し、無ければ hole だけを避ける
 export function bubbleAt(
   hole: WindowBox | null,
   size: { width: number; height: number },
   view: { width: number; height: number },
+  also: readonly WindowBox[] = [],
 ): { left: number; top: number } {
   const center = { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
   if (!hole) return center
+  return (also.length > 0 ? beside(around([hole, ...also]), size, view) : null) ?? beside(hole, size, view) ?? center
+}
+
+// 四角の並びを囲む四角（並びは空でない）
+function around(boxes: readonly WindowBox[]): WindowBox {
+  const left = Math.min(...boxes.map(b => b.left))
+  const top = Math.min(...boxes.map(b => b.top))
+  const right = Math.max(...boxes.map(b => b.left + b.width))
+  const bottom = Math.max(...boxes.map(b => b.top + b.height))
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+// hole の下・上・右・左のうち、初めに入る所（どこにも入らなければ null）
+function beside(
+  hole: WindowBox,
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number } | null {
   const clampX = (x: number) => Math.max(BUBBLE_GAP, Math.min(x, view.width - size.width - BUBBLE_GAP))
   const clampY = (y: number) => Math.max(BUBBLE_GAP, Math.min(y, view.height - size.height - BUBBLE_GAP))
   const midX = clampX(hole.left + (hole.width - size.width) / 2)
@@ -32,5 +52,5 @@ export function bubbleAt(
   if (right + size.width + BUBBLE_GAP <= view.width) return { left: right, top: midY }
   const left = hole.left - BUBBLE_GAP - size.width
   if (left >= BUBBLE_GAP) return { left, top: midY }
-  return center
+  return null
 }
