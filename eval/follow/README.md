@@ -6,7 +6,7 @@
 ## 回し方
 
 ```sh
-bun eval/follow/run.ts run <筋書き>                      # scenarios/<筋書き>.ts を、全部のプログラムで 1 回ずつ（並べて流す）
+bun eval/follow/run.ts run <筋書き>                      # scenarios/<筋書き>.ts を、claude・codex・codex-auto で 1 回ずつ（並べて流す）
 bun eval/follow/run.ts run <筋書き> codex codex-auto     # 回すプログラムを選ぶ
 bun eval/follow/run.ts run <筋書き> --times 3            # 3 周
 bun eval/follow/run.ts run <筋書き> --rebuild            # 試しの常駐の実行ファイルを作り直してから（Go・アクション・指示の文を変えたあと）
@@ -25,6 +25,8 @@ sh eval/follow/clean.sh                                  # 途中で切れた回
 | claude | Claude Code。auto モード |
 | codex | Codex。許可の設定は既定のまま（サンドボックスの外に出るコマンドは、利用者が画面で許可する） |
 | codex-auto | codex に `approvals_reviewer = "auto_review"` を足した物（許可の問いを Codex の自動の判定に回す） |
+| codex-sol・codex-luna | codex-auto の、モデルだけを gpt-6.2-sol・gpt-6-luna に替えた物。名指したときだけ回す |
+| codex-deny | codex-auto に、コミットを断る方針を渡した物。断られたあとの動きを見る。名指したときだけ回す |
 
 ## 何が起きるか
 

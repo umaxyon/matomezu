@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { ensureBinary } from "../drawing/tool/resident"
 import { CACHE, type Lab, makeLab, must, STATE } from "./tool/lab"
 import type { Mark, Run } from "./tool/marks"
-import { type FollowProgram, PROGRAMS, read } from "./tool/programs"
+import { COMPARED, type FollowProgram, PROGRAMS, read } from "./tool/programs"
 import { report } from "./tool/report"
 import type { Scenario } from "./tool/scenario"
 import { dialogOf, startTui } from "./tool/tui"
@@ -271,7 +271,7 @@ if (command === "run") {
   // 同じ回の中では、AI のプログラムを並べて動かす（試し場は別々）
   for (let n = 1; n <= times; n++) {
     const runs = await Promise.all(
-      (names.length > 0 ? names : Object.keys(PROGRAMS)).map(name => runOnce(scenario, PROGRAMS[name] as FollowProgram, binary, n)),
+      (names.length > 0 ? names : COMPARED).map(name => runOnce(scenario, PROGRAMS[name] as FollowProgram, binary, n)),
     )
     for (const r of runs) appendFileSync(RUNS, `${JSON.stringify(r)}\n`)
   }
