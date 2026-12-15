@@ -1,8 +1,8 @@
 // 追従を比べる道具の、画面の問いの見分け方と、節目の表
 import { expect, test } from "bun:test"
+import { dialogOf } from "../../eval/follow/tool/dialogs"
 import type { Run } from "../../eval/follow/tool/marks"
 import { report } from "../../eval/follow/tool/report"
-import { dialogOf } from "../../eval/follow/tool/tui"
 
 test("許可の問いだけを Enter で進める", () => {
   const codex =

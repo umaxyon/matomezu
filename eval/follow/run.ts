@@ -1,15 +1,16 @@
-// 追従を比べる道具: 同じ疑似のチケットを Claude Code と Codex に振り、利用者役が決まった動きをして、節目と止まった所を記録する。使い方は README.md
+// 追従を比べる道具: 同じ疑似のチケットを Claude Code と Codex に振り、利用者役が決まった動きをして、節目と止まった所を記録する。使い方は README
 //   bun eval/follow/run.ts run <筋書き> [claude|codex ...] [--times <回数>] [--rebuild]
 //   bun eval/follow/run.ts report
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ensureBinary } from "../drawing/tool/resident"
+import { dialogOf } from "./tool/dialogs"
 import { CACHE, type Lab, makeLab, must, STATE } from "./tool/lab"
 import type { Mark, Run } from "./tool/marks"
 import { COMPARED, type FollowProgram, PROGRAMS, read } from "./tool/programs"
 import { report } from "./tool/report"
 import type { Scenario } from "./tool/scenario"
-import { dialogOf, startTui } from "./tool/tui"
+import { startTui } from "./tool/tui"
 import { User } from "./tool/user"
 
 const RESULTS = join(import.meta.dir, "results")
