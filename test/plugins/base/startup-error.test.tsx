@@ -1,4 +1,4 @@
-// 起動エラーの画面: 見出し・訳ごとの説明・原因の一覧を出し、直すボタンを押している間と直せたあとは押せない。直せなければ失敗の 2 行を出し、断られたら一覧を残りに替えてまた押せる
+// 起動エラーの画面: 見出し・訳ごとの説明・原因の一覧を出し、直すボタンを押している間と直せたあとは押せない。直せなければ失敗の 2 行を出し、断られたら一覧を残りに替えてまた押せる。直す手の無い窓はボタンを出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { STARTUP_ERROR } from "../../../web/src/plugins/base/startup-error/ui"
@@ -95,4 +95,26 @@ test("起動エラーの画面に出す物を渡していない窓で描くと E
   const stopped = takeStoppedViews()
   expect(stopped).toHaveLength(1)
   expect(stopped[0]).toContain("E214")
+})
+
+test("直す手の無い窓（ビジターの窓）は、ボタンを出さず、利用者の画面で開けば直ると出す", () => {
+  const instance = createMatomezu({
+    plugins: BUILTIN_UI,
+    lang: "ja",
+    startupError: { kind: "plugins-not-added", causes },
+  })
+  render(
+    <MatomezuProvider instance={instance} layout={LAYOUT} warnings={[]}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  expect(screen.getByText("ex3")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "無効にして開く" })).toBeNull()
+  expect(
+    screen.getByText(
+      "利用者の画面で matomezu を開くと、これらのプラグインは無効になります。そのあと、この窓を読み直してください",
+    ),
+  ).toBeTruthy()
+  expect(screen.queryByText(/読めない物のフォルダへ移り/)).toBeNull()
+  expect(takeStoppedViews()).toEqual([])
 })

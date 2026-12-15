@@ -22,7 +22,8 @@
 //	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
 //	POST /api/ai-edit-tickets  {"act", "places", "outcome", "entry", "lost"} 窓が、AI の変更のうちページとフォルダ places を見た（seen）・見られる前に消えた（lost。ステージエントリ entry の、消えた所と AI の値）（ai_edit_tickets.go）  … 画面から
-//	POST /api/screen-plugins/disable {"ids"} 窓が組み込めなかった追加プラグイン ids を、並びの順に無効に戻す（アノテーションは残す。止めた窓のボタン）。
+//	POST /api/screen-plugins/disable {"plugins": [{"id", "reason"}]} 利用者の窓が組み込めなかった追加プラグインを、並びの順に無効に戻す（アノテーションは残す。
+//	                      窓が開く前に行い、断られたら起動エラーの画面のボタンで）。理由 reason は、常駐が自分で組めなかった物と同じく W037 に残す。
 //	                      もう足していない id は飛ばす（ほかの窓や AI が先に外していても、組まれない状態になれば成功）。
 //	                      {"ok"} か、無効にできなかった所で止めて {"ok": false, "id", "reason"}（それより前の物は無効のまま）  … 画面から
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
