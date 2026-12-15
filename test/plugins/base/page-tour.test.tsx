@@ -26,10 +26,10 @@ import {
 } from "../../../web/src/plugins/base/usage-tour/page-tour"
 import { BIRD_TOOL_LANDMARK, TOOL_SWITCH_LANDMARK } from "../../../web/src/plugins/base/usage-tour/page-tour-landmarks"
 import {
+  type SpotTourData,
   USAGE_TOUR,
   USAGE_TOUR_CHECK,
   USAGE_TOURS_DIALOG,
-  type UsageTourData,
   WITHOUT_TOUR_DATA,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { RIGHT_PRESS_PICTURE } from "../../../web/src/plugins/control-center/usage-tour"
@@ -95,7 +95,7 @@ function start(store: Store, title: string) {
 }
 
 // ツアー「ページの直し方」のスポットの数
-const SPOTS = (PAGE_TOUR.data as UsageTourData).spots.length
+const SPOTS = (PAGE_TOUR.data as SpotTourData).spots.length
 
 test("作例 2 枚のブックをバックヤードに作り、利用者の言語の題を付ける", () => {
   const base = libraryWith(SAMPLE_BOOKS)
@@ -392,11 +392,15 @@ test("useWindowOnlyWrites は、ツアー用データのあるツアーを始め
   expect(store.windowOnly()).toBe(false)
 })
 
-test("useWindowOnlyWrites は、ツアー用データの無いツアーでは false のまま、ビジターの窓ではいつも true", () => {
-  const { store } = sending()
+test("useWindowOnlyWrites は、作例が無いのでツアー用データを作らないツアーでは false のまま、ビジターの窓ではいつも true", () => {
+  const store = renderScreen({ plugins: BUILTIN_UI.filter(p => p.id !== "@matomezu/flowchart") })
   const drawn = writesDrawn(store)
   start(store, "画面のあらまし")
   expect(tourPanel()).toBeDefined()
+  for (let i = 0; i < 9; i++) press("次へ")
+  // 右プレスメニューは、ブックを作らないので絵で見せる
+  expect(screen.getByRole("img", { name: /開いた右プレスメニュー/ })).toBeDefined()
+  expect(screen.queryByText("（指す物は今の画面に出ていません）")).toBeNull()
   expect(new Set(drawn)).toEqual(new Set([false]))
   cleanup()
 

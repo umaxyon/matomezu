@@ -7,12 +7,13 @@
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
-import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
+import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { Confirm } from "../dialog-host/Confirm"
-import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
+import { CutoutModal } from "../dialog-host/CutoutModal"
+import { boxAround } from "../dialog-host/cutout-holes"
 import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
@@ -20,11 +21,12 @@ import { landmarkElement, landmarkShownWith, presentLandmark } from "../landmark
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { TOUR_SCOPE } from "./commands"
-import { useDropTourData, useReportTourEnd } from "./hooks"
+import { useEndTour } from "./hooks"
+import { SceneView } from "./SceneView"
 import { isBookSpot, isLandmarkSpot, type ShownSpot } from "./spot"
-import { steppedBy, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
+import { isSceneRun, type SpotRun, steppedBy, TOUR_RUN, type TourOutcome } from "./state"
 import styles from "./Tour.module.css"
-import { useLeaveTourScreen, useShowTourMadeScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
+import { useShowTourMadeScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
 const END_WIDTH = 440
@@ -41,6 +43,7 @@ export function TourHost() {
   const t = useMessages(kit)
   // 終えたツアーの鳥が飛び去る所（飛び去り終えるか、次のツアーを始めるまで）
   const [leaving, setLeaving] = useState<Perch | null>(null)
+  if (run && isSceneRun(run)) return <SceneView run={run} />
   if (run) return <TourView run={run} onEnd={setLeaving} />
   if (!leaving) return null
   return (
@@ -60,17 +63,14 @@ const TOUR_BIRD = BIRD_KIND_TSUNAGIDORI.id
 // 鳥の歩く所の高さ（BirdWalk の歩く所。足元はその下の辺）
 const BIRD_ROOM = 48
 
-function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) => void }) {
+function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) => void }) {
   const t = useMessages(kit)
   const pictures = useUiCatalog().enumValueIcons
   const update = useUpdatePluginState(kit, TOUR_RUN)
-  const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowTourSpot()
   const showMadeScreen = useShowTourMadeScreen()
   const showView = useShowTourView()
-  const leave = useLeaveTourScreen()
-  const reportEnd = useReportTourEnd()
-  const dropData = useDropTourData()
+  const endTour = useEndTour()
   const asking = run.asking
   const setAsking = (now: boolean) => update(was => (was && was.key === run.key ? { ...was, asking: now } : was))
   // 見せているスポットを開いたツアーのスクリーンのステージ（ブックの中の場所でなければ NO_STAGE）
@@ -152,15 +152,12 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
-  const step = (by: -1 | 1) => update(now => (now && now.key === run.key ? steppedBy(now, by) : now))
+  const step = (by: -1 | 1) =>
+    update(now => (now && !isSceneRun(now) && now.key === run.key ? steppedBy(now, by) : now))
   const end = (back: boolean, outcome: TourOutcome) => {
     staying.current = !back
     onEnd(perchAt.current)
-    reset()
-    leave(run, back)
-    // ツアー用データは、終わりを知らせるアクションを本物として送る前に捨てる
-    dropData(run)
-    reportEnd(run, outcome)
+    endTour(run, back, outcome)
   }
   const prev = () => step(-1)
   const forward = () => (last ? end(true, "finished") : step(1))

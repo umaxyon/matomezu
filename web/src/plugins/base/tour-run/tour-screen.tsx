@@ -27,6 +27,7 @@ import { type BookSpot, useShowSpotAt } from "../stand/show-place"
 import { viewInsideOf } from "../window/views-inside"
 import { type OpenedScreen, sideOf, splitTour, type TourSpot } from "./spot"
 import {
+  isSceneRun,
   NO_TOUR_SCREEN,
   NOTHING_TO_REOPEN,
   openedIn,
@@ -57,7 +58,7 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
         const first = actions.openTransientStage()
         if (first === NO_STAGE) return
         stages = [first]
-        if (splitTour(run.spots)) {
+        if (!isSceneRun(run) && splitTour(run.spots)) {
           const right = actions.splitStage(first)
           if (right !== NO_STAGE) stages = [first, right]
           const left = leftOf(run.from, win)

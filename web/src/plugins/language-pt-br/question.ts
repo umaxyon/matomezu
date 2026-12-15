@@ -55,4 +55,7 @@ export const PT_BR_QUESTION = {
   "@matomezu/question:{count} spots": "{count} passos",
   "@matomezu/question:The explanation page is gone": "A página de explicação não existe mais",
   "@matomezu/question:Right-click: question": "Clique direito: pergunta",
+  "@matomezu/question:Pick a choice": "Escolher uma opção",
+  "@matomezu/question:Go on from the question": "Avançar da pergunta",
+  "@matomezu/question:Submit the answers": "Enviar as respostas",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -239,7 +239,9 @@ export const TOUR_CLOSE_REQUEST_OPEN = kit.defineAction({
     if (ai === NOT_MADE) return { declined: "the tour has made no practice AI yet" }
     const say = (key: MessageKey) => translate(ctx.catalog.messages, ctx.lang, key)
     const asked = { title: say(kit.message("Tour close request")), body: say(kit.message("Tour close request body")) }
-    return closeRequestOpened(ctx, ai.workroom, asked, mail => tourMailAdded(mailNumbered(ctx), ai, mail))
+    const opened = closeRequestOpened(ctx, ai.workroom, asked, mail => tourMailAdded(mailNumbered(ctx), ai, mail))
+    if ("declined" in opened) return opened
+    return { ...opened, result: { ...opened.result, mail: opened.next.mail } }
   },
 })
 

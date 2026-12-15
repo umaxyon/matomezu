@@ -245,19 +245,32 @@ import type {
   BIRD_TOOL_LANDMARK,
   BOOK_NAME_LANDMARK,
   FOOTER_ROW_LANDMARK,
+  INBOX_AI_TAB_TO_OPEN_LANDMARK,
+  INBOX_QUESTION_TAB_TO_OPEN_LANDMARK,
   LIBRARY_NEW_LANDMARK,
+  NOTE_DIRECT_TAB_LANDMARK,
+  NOTE_HAND_BY_ADMIN_LANDMARK,
+  NOTE_HAND_DIRECT_LANDMARK,
+  NOTE_PRACTICE_RECIPIENT_LANDMARK,
+  NOTE_SEND_BUTTON_LANDMARK,
   OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
+  RIGHT_PRESS_MENU_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TELL_STAND_LANDMARK,
   TOOL_SWITCH_LANDMARK,
+  TOOL_SWITCH_TO_BIRD_LANDMARK,
   TOOLBOX_LANDMARK,
+  TOUR_MAIL_CLOSE_OK_LANDMARK,
+  TOUR_MAIL_OPEN_LANDMARK,
+  TOUR_MAIL_ROW_LANDMARK,
   UNDO_REDO_LANDMARK,
 } from "./usage-tour"
 import {
   PAGE_TOUR,
   PAGE_TOUR_BOOK_MAKE,
   PAGE_TOUR_LANDMARKS,
+  PRESS_LANDMARKS,
   TOUR_BOOK,
   TOUR_EXAMPLES_CHECK,
   TOUR_PICTURE,
@@ -465,7 +478,14 @@ import {
   USER_EMOJI_SET,
   USER_TEXT_COLORS,
 } from "./text"
-import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
+import {
+  HELD_PICKER,
+  TOOL_PICKER,
+  TOOL_PICKER_CLOSE,
+  TOOL_PICKER_HOLD,
+  TOOL_PICKER_KEYS,
+  TOOL_SET,
+} from "./tool-picker"
 import { BIRD_BACK, HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_BEFORE_BIRD, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
@@ -1155,6 +1175,7 @@ export const BASE = defineBuiltin(
       ...MAIL_LANDMARKS,
       MAIL_TOUR,
       ...PAGE_TOUR_LANDMARKS,
+      ...PRESS_LANDMARKS,
       PAGE_TOUR,
     ],
     papers: PAPERS,
@@ -1411,6 +1432,7 @@ export const BASE = defineBuiltin(
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
       ...CONTEXT_MENU_STATES,
+      HELD_PICKER,
       WIDE_SEARCH_MODE,
     ],
     keyScopes: [
@@ -1521,6 +1543,17 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
     "@matomezu/base:stage-page": typeof STAGE_PAGE_LANDMARK
     "@matomezu/base:tool-switch": typeof TOOL_SWITCH_LANDMARK
+    "@matomezu/base:tool-switch-to-bird": typeof TOOL_SWITCH_TO_BIRD_LANDMARK
+    "@matomezu/base:note-send": typeof NOTE_SEND_BUTTON_LANDMARK
+    "@matomezu/base:note-direct-tab": typeof NOTE_DIRECT_TAB_LANDMARK
+    "@matomezu/base:note-hand-by-admin": typeof NOTE_HAND_BY_ADMIN_LANDMARK
+    "@matomezu/base:note-practice-recipient": typeof NOTE_PRACTICE_RECIPIENT_LANDMARK
+    "@matomezu/base:note-hand-direct": typeof NOTE_HAND_DIRECT_LANDMARK
+    "@matomezu/base:inbox-question-tab-to-open": typeof INBOX_QUESTION_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:inbox-ai-tab-to-open": typeof INBOX_AI_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-row": typeof TOUR_MAIL_ROW_LANDMARK
+    "@matomezu/base:tour-mail-open": typeof TOUR_MAIL_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-close-ok": typeof TOUR_MAIL_CLOSE_OK_LANDMARK
     "@matomezu/base:book-name": typeof BOOK_NAME_LANDMARK
     "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
     "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
@@ -1531,6 +1564,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
     "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
     "@matomezu/base:opened-menu": typeof OPENED_MENU_LANDMARK
+    "@matomezu/base:right-press-menu": typeof RIGHT_PRESS_MENU_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1882,6 +1916,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
+    "@matomezu/base:held-picker": typeof HELD_PICKER
   }
   interface KeyScopeTable {
     "@matomezu/base:right-side-panel": typeof RIGHT_SIDE_PANEL_KEY_SCOPE // 右サイドパネルの中にフォーカスがある間のキー

@@ -1,4 +1,4 @@
-// 指す物を抜いて重ねるモーダル（CutoutModal.tsx）の、吹き出しを置く所の決まり
+// 指す物の所だけ抜いて重ねる幕（CutoutModal.tsx・PressCurtain.tsx）の、吹き出しとパネルを置く所の決まり
 
 // 窓の中の四角（画面の座標）
 export interface WindowBox {
@@ -12,7 +12,7 @@ export interface WindowBox {
 // 吹き出しと抜いた所の間、吹き出しと窓の端の間
 const BUBBLE_GAP = 12
 
-// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、少しだけ重なれば入るなら右か左の窓の端、それも無理なら窓の真ん中。
+// 吹き出しの左上: 抜いた所 hole の下に入ればその下、入らなければ上、どちらも入らなければ右か左、少しだけ重なれば入るなら右か左の窓の端、それも無理なら null（lowBubbleAt で出す）。
 // 横（上下に出すとき）と縦（左右に出すとき）は抜いた所の真ん中に合わせ、窓の端からはみ出さないよう寄せる。hole が無ければ窓の真ん中。
 // 一緒に抜く所 also があれば、まずどれも隠さない所を同じ順に探し、無ければ hole だけを避ける
 export function bubbleAt(
@@ -20,15 +20,23 @@ export function bubbleAt(
   size: { width: number; height: number },
   view: { width: number; height: number },
   also: readonly WindowBox[] = [],
-): { left: number; top: number } {
-  const center = { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
-  if (!hole) return center
+): { left: number; top: number } | null {
+  if (!hole) return { left: (view.width - size.width) / 2, top: (view.height - size.height) / 2 }
   return (
     (also.length > 0 ? beside(around([hole, ...also]), size, view) : null) ??
     beside(hole, size, view) ??
-    atEdge(hole, size, view) ??
-    center
+    atEdge(hole, size, view)
   )
+}
+
+// どこに出しても hole を隠す吹き出し（横長で低くした物）の左上: 窓の下の端（上のほうに見出しなどの読む物が多い）。上の端なら hole に重ならないときは、上の端
+export function lowBubbleAt(
+  hole: WindowBox,
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number } {
+  const free = BUBBLE_GAP + size.height <= hole.top
+  return { left: (view.width - size.width) / 2, top: free ? BUBBLE_GAP : view.height - size.height - BUBBLE_GAP }
 }
 
 // 右か左の窓の端に寄せれば、hole に重なるのが幅の 4 分の 1 までの所（重なりの少ない側。どちらも超えれば null）
@@ -76,4 +84,56 @@ function beside(
   const left = hole.left - BUBBLE_GAP - size.width
   if (left >= BUBBLE_GAP) return { left, top: midY }
   return null
+}
+
+// 窓の隅の名
+export type WindowCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left"
+
+// 隅に置くパネルと窓の端の間（Dialog.module.css の pressPanel と同じ）
+const PANEL_GAP = 16
+
+// 大きさ size のパネルを置く窓の隅: 四角 avoid のどれにも重ならない隅を、右下・左下・右上・左上の順に探す（どこも重なれば右下）
+export function clearCorner(
+  size: { width: number; height: number },
+  avoid: readonly WindowBox[],
+  view: { width: number; height: number },
+): WindowCorner {
+  const right = view.width - PANEL_GAP - size.width
+  const bottom = view.height - PANEL_GAP - size.height
+  const clear = (left: number, top: number) =>
+    avoid.every(
+      b =>
+        b.left >= left + size.width ||
+        b.left + b.width <= left ||
+        b.top >= top + size.height ||
+        b.top + b.height <= top,
+    )
+  if (clear(right, bottom)) return "bottom-right"
+  if (clear(PANEL_GAP, bottom)) return "bottom-left"
+  if (clear(right, PANEL_GAP)) return "top-right"
+  return clear(PANEL_GAP, PANEL_GAP) ? "top-left" : "bottom-right"
+}
+
+// 大きさ view の窓のうち、四角 holes のどれにも入らない所を、重ならない四角の並びに分けた物（四角どうしは重なっていてもよい）
+export function boxesAround(holes: readonly WindowBox[], view: { width: number; height: number }): WindowBox[] {
+  const lines = (max: number, ends: readonly number[]) =>
+    [...new Set([0, ...ends.map(n => Math.max(0, Math.min(n, max))), max])].sort((a, b) => a - b)
+  const xs = lines(
+    view.width,
+    holes.flatMap(h => [h.left, h.left + h.width]),
+  )
+  const ys = lines(
+    view.height,
+    holes.flatMap(h => [h.top, h.top + h.height]),
+  )
+  return ys.slice(1).flatMap((bottom, j) =>
+    xs.slice(1).flatMap((right, i) => {
+      const left = xs[i] ?? 0
+      const top = ys[j] ?? 0
+      const inHole = holes.some(
+        h => h.left <= left && right <= h.left + h.width && h.top <= top && bottom <= h.top + h.height,
+      )
+      return inHole ? [] : [{ left, top, width: right - left, height: bottom - top }]
+    }),
+  )
 }

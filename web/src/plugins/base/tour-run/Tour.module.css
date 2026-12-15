@@ -66,3 +66,9 @@
 .withPicture > .picture {
   margin-top: 20px;
 }
+/* 横長で低い吹き出し（dialog-host の data-low）: 長い文は中でスクロールさせ、後ろの物を見せる */
+[data-low] .bubble > .text,
+[data-low] .withPicture {
+  max-height: 30vh;
+  overflow-y: auto;
+}

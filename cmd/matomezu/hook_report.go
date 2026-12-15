@@ -23,9 +23,10 @@ func sendModel(hook hookInput, api hookAPI) {
 // contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の上限を読む物（その AI の事情。読めなければ ok が偽）
 type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
 
-// sendContextUse は、セッションの今のコンテキストの量と上限を常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックなら、
-// その印（event）と、ツールを使い終えた・許可を求めたフックならツールの鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
-// 許可を求めたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
+// sendContextUse は、セッションの今のコンテキストの量と上限を常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・
+// 利用者が許可の問いに答えたフックなら、その印（event）と、ツールを使い終えた・許可を求めた・許可の問いに答えたフックならツールの鍵（tool。toolKey。どの問いか分からなければ添えない）も添える。
+// サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた・許可の問いに答えた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
+// 許可を求めた・許可の問いに答えたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
 // 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
 func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if api == nil || hook.SessionID == "" {
@@ -39,14 +40,14 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if event != "" {
 		body["event"] = event
 	}
-	if key := toolKey(hook); key != "" && (event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked) {
+	if key := toolKey(hook); key != "" && toolEvent(event) {
 		body["tool"] = key
 	}
-	if hook.AgentID != "" && event != aiwire.EventToolUsed && event != aiwire.EventPermissionAsked {
+	if hook.AgentID != "" && !toolEvent(event) {
 		return
 	}
-	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない
-	if hook.AgentID == "" && event != aiwire.EventPermissionAsked {
+	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない。許可の問いに答えた知らせも、ツールが動き出すのを遅らせないよう読まない
+	if hook.AgentID == "" && event != aiwire.EventPermissionAsked && event != aiwire.EventPermissionAnswered {
 		var value any = aiwire.ContextUnknown
 		if use, ok := read(hook); ok {
 			value = use
@@ -60,6 +61,11 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	}
 	b, _ := json.Marshal(body)
 	_, _ = api(b)
+}
+
+// toolEvent は、ツールの鍵を添える知らせ event か（ツールを使い終えた・許可を求めた・許可の問いに答えた）。サブエージェントの中のフックでも、これらは送る
+func toolEvent(event string) bool {
+	return event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked || event == aiwire.EventPermissionAnswered
 }
 
 // toolKey は、許可を求めたツールと、それを使い終えたツールを突き合わせる鍵（サブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。

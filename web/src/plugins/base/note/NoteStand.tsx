@@ -43,12 +43,20 @@ import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
+import { TourAISchema } from "../participant/tour-ai"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
 import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
+import { useLastMade } from "../usage-tour/last-made"
 import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import {
+  NOTE_HAND_DIRECT_LANDMARK,
+  NOTE_PRACTICE_RECIPIENT_LANDMARK,
+  NOTE_SEND_BUTTON_LANDMARK,
+} from "../usage-tour/press-landmarks"
+import { NOT_MADE } from "../usage-tour/usage-tour"
 import { lastAnchor } from "../utils/anchors"
 import {
   useAnnotationAllowed,
@@ -311,6 +319,12 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     if (tab === "direct" && bird && latest.current === stand) setLeaving(true)
     else update(current => (current === stand ? NO_STATE : current))
   }
+  // 使い方のツアーが押させる所: 送るボタンと、練習用の AI の行・その AI に作業を渡すボタン
+  const tourAI = useLastMade(TourAISchema)
+  const practice = tourAI === NOT_MADE ? undefined : tourAI.workroom
+  const sendButton = useLandmarkRef<HTMLButtonElement>(NOTE_SEND_BUTTON_LANDMARK.id)
+  const toPractice = useLandmarkRef<HTMLLabelElement>(NOTE_PRACTICE_RECIPIENT_LANDMARK.id)
+  const handDirect = useLandmarkRef<HTMLButtonElement>(NOTE_HAND_DIRECT_LANDMARK.id)
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
   const nameOf = (r: (typeof rows)[number]) => {
@@ -382,7 +396,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 </p>
               )}
               <AdminNoteButtons
-                labels={quick.admin.map(b => b.label)}
+                notes={quick.admin}
                 noteFor={label =>
                   sending || vacancy !== undefined || admin === undefined ? null : quickNoteOf(stand, admin, label)
                 }
@@ -412,6 +426,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   }}
                   options={rows.map(r => ({
                     value: r.room.id,
+                    ref: r.room.id === practice && recipient !== practice ? toPractice : undefined,
                     label: nameOf(r),
                     icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
                   }))}
@@ -421,6 +436,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 <QuickPerformButtons
                   key={recipient}
                   buttons={quick.workroom(recipient)}
+                  handRef={recipient === practice ? handDirect : undefined}
                   record={stand.on.record}
                   noteFor={directNote}
                   onDone={done}
@@ -468,6 +484,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 {t("Point out")}
               </button>
               <button
+                ref={sendButton}
                 type="button"
                 className={form.primary}
                 disabled={sending || !ready || !send.enabled}
