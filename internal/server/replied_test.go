@@ -88,7 +88,7 @@ func TestUnheardNoticeOnAReplyWakesAgain(t *testing.T) {
 	}
 }
 
-// 通り道が無ければ、渡っていない物も返事に載せ、unheardMax 回渡らなければ渡せたとする
+// 通り道が無ければ、渡っていない物は、渡ったと分かるまで次の返事に載せる
 func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -97,7 +97,7 @@ func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 	noticeOf(t, s.URL, b)
 	checksRepliesOf(t, s.URL, "200", "SB")
 	sendMessage(t, s.URL, a, "すずめ", "one")
-	for range unheardMax {
+	for i := range 4 {
 		if n := noticeOf(t, s.URL, b); !strings.Contains(n, `"one"`) {
 			t.Fatalf("notice = %q", n)
 		}
@@ -105,7 +105,11 @@ func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 		if len(got.Notices) != 1 {
 			t.Fatalf("replied = %+v", got)
 		}
-		answerReplies(t, s.URL, "SB", nil, []string{got.Notices[0].ID})
+		if i == 3 {
+			answerReplies(t, s.URL, "SB", []string{got.Notices[0].ID}, nil)
+		} else {
+			answerReplies(t, s.URL, "SB", nil, []string{got.Notices[0].ID})
+		}
 	}
 	if n := noticeOf(t, s.URL, b); n != "" || len(hub.wakeQueue[b]) != 0 {
 		t.Fatalf("still handed: %q", n)
@@ -116,12 +120,12 @@ func TestUnheardNoticeWithoutALineComesWithReplies(t *testing.T) {
 func TestRepliedNoticeIsKeptAsReplied(t *testing.T) {
 	t.Parallel()
 	at := time.Now().UTC().Round(0)
-	body, _ := json.Marshal(keepWake(wakeItem{seq: 1, participant: "p", line: "x", replied: at, unheard: 1}))
+	body, _ := json.Marshal(keepWake(wakeItem{seq: 1, participant: "p", line: "x", replied: at, unheard: true}))
 	var k keptWake
 	if err := json.Unmarshal(body, &k); err != nil {
 		t.Fatal(err)
 	}
-	if it := k.item(); !it.replied.Equal(at) || it.unheard != 1 {
+	if it := k.item(); !it.replied.Equal(at) || !it.unheard {
 		t.Fatalf("item = %+v", it)
 	}
 }

@@ -79,8 +79,8 @@ type wakeItem struct {
 	heldBy int64
 	// replied は、呼び出しの返事に載せた時点（AI に渡ったかを、まだ確かめていない。載せていないか、渡っていないと分かった物は 0。replied.go）
 	replied time.Time
-	// unheard は、呼び出しの返事に載せたのに、AI に渡っていないと答えられた回数
-	unheard int
+	// unheard は、呼び出しの返事に載せたのに、AI に渡っていなかった
+	unheard bool
 }
 
 const (

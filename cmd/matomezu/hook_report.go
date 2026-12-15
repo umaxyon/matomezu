@@ -32,7 +32,7 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 		return
 	}
 	body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
-	if hook.ChecksReplies {
+	if hook.ChecksReplies && hook.TranscriptPath != "" {
 		body["checksReplies"] = true
 	}
 	event := hookEvent(hook.HookEventName)

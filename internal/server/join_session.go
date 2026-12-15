@@ -318,7 +318,6 @@ func (h *Hub) settleNotes() error {
 		if !known[id] {
 			delete(h.participantNotes, id)
 			delete(h.checksReplies, id)
-			delete(h.joinedReplies, id)
 		}
 	}
 	return h.putParticipantNotes()
