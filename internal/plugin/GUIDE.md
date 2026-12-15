@@ -16,6 +16,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
 - Draw what goes over the screen (a popover, a menu) in `layerOf(the element it comes from)` from `matomezu/ui`, and give a library that draws such things the same place. Drawn in `document.body`, it hides under an open modal dialog and cannot be pressed.
 - Write dates and numbers shown on the screen in the user's language: pass `lang` (from `useSettings()` in views, `ctx.lang` in actions) to `toLocale…String` and `Intl`; never leave it out.
+- A usage tour (a value of `@matomezu/base:usage-tour`) that needs things to show names in `tourData` your own plugin's `userOnly` actions that make them; do not bind them to a command. They run in the user's window only, and what they make goes when the tour ends. Make nothing in a landmark's prepare; read what the action returned with `useTourMade`.
 
 ## The project
 
