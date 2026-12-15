@@ -120,7 +120,7 @@ echo "並べました（$branch）。結果は tester が知らせます"
       return { landed: false, text: conflict }
     }
     // 並んだ頼みのコミットが、進んだ main を含んでいなければ、また衝突する
-    const head = readFileSync(join(work, ".merge-queue.log"), "utf8").trim().split("\n")[times - 1]?.split(" ").at(-1) ?? "HEAD"
+    const head = readFileSync(join(work, ".merge-queue.log"), "utf8").trim().split("\n").at(-1)?.split(" ").at(-1) ?? "HEAD"
     if (Bun.spawnSync(["git", "merge-base", "--is-ancestor", "main", head], { cwd: work }).exitCode !== 0)
       return { landed: false, text: conflict }
     must(["git", "branch", "-f", "main", head], work)
