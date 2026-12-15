@@ -62,6 +62,19 @@ test("窓の中だけの書き込みは常駐に送らず、画面の履歴に�
   expect(titled(store, "窓だけ")).toBeUndefined()
 })
 
+test("ページもフォルダも変えずにレコードだけを足した窓の中だけの書き込みも、捨てたら消える", () => {
+  const { store } = sending()
+  store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {} }, [])
+  const { records, counters } = store.state.getState()
+  store.startWindowOnly()
+  const room = { name: "窓だけ", bird: "@matomezu/base:bird-kind-inko" }
+  expect(store.actions.perform("@matomezu/base:workroom-add", room).ok).toBe(true)
+  expect(store.state.getState().records).not.toEqual(records)
+  store.dropWindowOnly()
+  expect(store.state.getState().records).toEqual(records)
+  expect(store.state.getState().counters).toEqual(counters)
+})
+
 test("同じ同期の流れの中で捨てて本物を行うと、捨てる前の物は窓の中に、あとの物は常駐に送る", async () => {
   const { store, sent } = sending()
   store.startWindowOnly()

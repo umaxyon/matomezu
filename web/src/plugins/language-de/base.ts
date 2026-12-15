@@ -1201,6 +1201,8 @@ export const DE_BASE = {
   "@matomezu/base:New buttons": "Knöpfe zum Erstellen",
   "@matomezu/base:Page on the stage": "Seite auf der Bühne",
   "@matomezu/base:Make the book of the page tour": "Buch des Seiten-Rundgangs erstellen",
+  "@matomezu/base:Make the practice AI": "Übungs-KI erstellen",
+  "@matomezu/base:Practice AI": "Übungs-KI",
   "@matomezu/base:Editing pages": "Seiten bearbeiten",
   "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
   "@matomezu/base:Footer row": "Fußzeile",

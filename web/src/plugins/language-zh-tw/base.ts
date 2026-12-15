@@ -1146,6 +1146,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:New buttons": "新增按鈕",
   "@matomezu/base:Page on the stage": "舞台上的頁面",
   "@matomezu/base:Make the book of the page tour": "建立頁面導覽的冊",
+  "@matomezu/base:Make the practice AI": "建立練習用 AI",
+  "@matomezu/base:Practice AI": "練習用 AI",
   "@matomezu/base:Editing pages": "編輯頁面",
   "@matomezu/base:Page tour: toolbox": "在這裡按一下圖形，再按頁面即可放置。",
   "@matomezu/base:Footer row": "頁尾列",
