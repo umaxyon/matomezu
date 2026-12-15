@@ -36,6 +36,20 @@ test("練習用の AI はワークルームに入った参加者で、管理者�
   for (const subject of ["participant", "workroom", "admin-mark"]) expect(records(subject)).toEqual([])
 })
 
+test("管理者のワークルームが空室か、管理者を「なし」にしていても、練習用の AI が窓の中だけで管理者になる", () => {
+  for (const mark of ["none", "empty-room"]) {
+    const { store, records, make } = started()
+    const was = { id: "admin", workroom: mark, by: "user" }
+    store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {}, records: { [b("admin-mark")]: { admin: was } } }, [])
+    store.startWindowOnly()
+    const done = make()
+    if (!done.ok) throw new Error(JSON.stringify(done))
+    expect(records("admin-mark")).toMatchObject([{ workroom: (done.result as { workroom: string }).workroom }])
+    store.dropWindowOnly()
+    expect(records("admin-mark")).toEqual([was] as never[])
+  }
+})
+
 test("練習用の AI からの郵便は、送り手がその AI になり、続けて足すと後ろに届く。窓の中だけの書き込みの間でなければ断る", () => {
   let n = 0
   const ctx = { ...actionCtx(), inWindowOnly: true, number: () => ++n, keys: {} } as unknown as ActionContext
