@@ -1,10 +1,18 @@
-// 使い方のツアー「タスクボード」（index.ts）と、そのスポットが指すランドマークの文言
+// 使い方のツアー「タスクボード」（index.ts）と、そのスポットが指すランドマーク、チュートリアルのツアー用データ（practice.ts）の文言
 import { defineMessages } from "../../../plugin-api"
 
 export const TOUR_MESSAGES = defineMessages({
   "Make the project of the task board tours": {
     en: "Make the project of the task board tours",
     ja: "タスクボードのツアーのプロジェクトを作る",
+  },
+  "Make the practice project": { en: "Make the practice project", ja: "練習用のプロジェクトを作る" },
+  "Make the practice ticket": { en: "Make the practice ticket", ja: "練習用のチケットを作る" },
+  "Practice project": { en: "Practice project", ja: "練習用のプロジェクト" },
+  "Practice ticket": { en: "Prepare the study session", ja: "勉強会の準備" },
+  "Practice ticket body": {
+    en: "A study session is held next week. Decide how to meet, and put the plan together.",
+    ja: "来週、勉強会を開く。集まり方を決めて、予定をまとめる。",
   },
   "Tour project": { en: "Tour project", ja: "ツアーのプロジェクト" },
   "Tour story: login": { en: "Build the login screen", ja: "ログイン画面を作る" },

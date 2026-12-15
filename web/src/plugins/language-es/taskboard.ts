@@ -374,6 +374,12 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Ticket card": "Tarjeta de ticket",
   "@matomezu/taskboard:Make the project of the task board tours":
     "Crear el proyecto de los recorridos del tablero de tareas",
+  "@matomezu/taskboard:Make the practice project": "Crear el proyecto de práctica",
+  "@matomezu/taskboard:Make the practice ticket": "Crear el ticket de práctica",
+  "@matomezu/taskboard:Practice project": "Proyecto de práctica",
+  "@matomezu/taskboard:Practice ticket": "Preparar la sesión de estudio",
+  "@matomezu/taskboard:Practice ticket body":
+    "La próxima semana hay una sesión de estudio. Decidir la forma de reunirse y preparar el plan.",
   "@matomezu/taskboard:Tour project": "Proyecto del recorrido",
   "@matomezu/taskboard:Tour story: login": "Crear la pantalla de inicio de sesión",
   "@matomezu/taskboard:Tour story: settings": "Crear la pantalla de configuración",

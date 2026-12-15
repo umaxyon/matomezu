@@ -68,6 +68,8 @@ import {
   type TASKBOARD_WHOLE_LANDMARK,
   type TICKET_ADD_LANDMARK,
   type TICKET_CARD_LANDMARK,
+  TOUR_PRACTICE_PROJECT_MAKE,
+  TOUR_PRACTICE_TICKET_MAKE,
   TOUR_PROJECT_MAKE,
 } from "./tour"
 import { TICKET_FILTER } from "./wide-search"
@@ -100,6 +102,8 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
       TOUR_PROJECT_MAKE,
+      TOUR_PRACTICE_PROJECT_MAKE,
+      TOUR_PRACTICE_TICKET_MAKE,
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
@@ -142,6 +146,8 @@ declare module "../../core/catalog" {
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
     "@matomezu/taskboard:tour-project-make": typeof TOUR_PROJECT_MAKE
+    "@matomezu/taskboard:tour-practice-project-make": typeof TOUR_PRACTICE_PROJECT_MAKE
+    "@matomezu/taskboard:tour-practice-ticket-make": typeof TOUR_PRACTICE_TICKET_MAKE
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN

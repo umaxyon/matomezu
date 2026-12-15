@@ -372,6 +372,12 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Maximize button of a lane": "Bouton d'agrandissement d'un couloir",
   "@matomezu/taskboard:Ticket card": "Carte de ticket",
   "@matomezu/taskboard:Make the project of the task board tours": "Créer le projet des visites du tableau des tâches",
+  "@matomezu/taskboard:Make the practice project": "Créer le projet d’entraînement",
+  "@matomezu/taskboard:Make the practice ticket": "Créer le ticket d’entraînement",
+  "@matomezu/taskboard:Practice project": "Projet d’entraînement",
+  "@matomezu/taskboard:Practice ticket": "Préparer la séance d’étude",
+  "@matomezu/taskboard:Practice ticket body":
+    "Une séance d’étude a lieu la semaine prochaine. Choisir la façon de se réunir et préparer le programme.",
   "@matomezu/taskboard:Tour project": "Projet de la visite",
   "@matomezu/taskboard:Tour story: login": "Créer l'écran de connexion",
   "@matomezu/taskboard:Tour story: settings": "Créer l'écran des paramètres",
