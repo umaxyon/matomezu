@@ -107,6 +107,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 					moved[it.envelope] = true
 				}
 				carried = append(carried, it)
+			case !it.replied.IsZero(): // 呼び出しの返事に載せた物は、渡せたかもしれないので知らせない
 			default:
 				h.tellDroppedHeld(it, dropLeft)
 			}
@@ -118,6 +119,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 		for _, it := range carried {
 			it.participant, it.replyOnly, it.pointed, it.notBefore = successor, false, false, time.Time{}
 			it.heldBy, it.lentWith = 0, 0
+			it.replied, it.unheard = time.Time{}, 0
 			h.enqueueWake(it)
 		}
 		for i := range h.pending {
@@ -154,6 +156,9 @@ func (h *Hub) dropReturnedHeld(id string) {
 	for _, it := range q {
 		if it.lentTo != 0 {
 			kept = append(kept, it)
+			continue
+		}
+		if !it.replied.IsZero() {
 			continue
 		}
 		h.tellDroppedHeld(it, dropLeft)

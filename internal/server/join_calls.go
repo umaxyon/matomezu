@@ -172,7 +172,9 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 				h.participantNotes[id] = n
 				return strings.Join(notices, "\n")
 			}
-			notices = append([]string{h.joinedTextHeld(s, rooms, says.JoinedMax)}, notices...)
+			joined := h.shortMarkedHeld(h.joinedTextHeld(s, rooms, says.JoinedMax))
+			h.keepJoinedReplyHeld(id, joined, now)
+			notices = append([]string{joined}, notices...)
 		}
 		h.participantNotes[id] = n
 		return strings.Join(notices, "\n")
