@@ -4,7 +4,7 @@
 // （開いた窓の環境で見た目を変えない）。字（@font-face）は、写した物の字が unicode-range に当たる物だけを、ファイルを data: にして入れる
 
 import { attributesText, styleText } from "./export-html"
-import { codePointsOf, parseUnicodeRange, rangesHit } from "./export-html-fonts"
+import { codePointsOf, type FaceCandidate, facesToCopy, familyOrder, parseUnicodeRange } from "./export-html-fonts"
 import type { ExportSheet } from "./export-tabs"
 
 // ファイルを読む口（画面の文書と同じ所の url の中身。インスタンスの readFile）
@@ -32,7 +32,8 @@ export async function captureOutput(output: HTMLElement, read: ReadFile, extraTe
     texts += copy.text
     sheets.push({ page: el.dataset.sheetPage ?? "", html: copy.element.outerHTML })
   }
-  const style = await stylesOf(doc, files, codePointsOf(texts))
+  const order = familyOrder(getComputedStyle(output).getPropertyValue("--page-font"))
+  const style = await stylesOf(doc, files, codePointsOf(texts), order)
   return {
     sheets,
     css: style.css,
@@ -86,7 +87,9 @@ async function copyTree(el: HTMLElement, files: Files): Promise<{ element: HTMLE
 // 枠の中の文書 doc を、外を読まない文書 1 つにする（中の CSP の meta とスクリプトは外す）
 async function copyDocument(doc: Document, files: Files): Promise<string> {
   const body = doc.body ? await copyTree(doc.body, files) : null
-  const style = await stylesOf(doc, files, codePointsOf(body?.text ?? ""))
+  const root = doc.documentElement
+  const order = familyOrder(root ? (doc.defaultView?.getComputedStyle(root).fontFamily ?? "") : "")
+  const style = await stylesOf(doc, files, codePointsOf(body?.text ?? ""), order)
   const head = Array.from(doc.head?.children ?? [])
     .filter(e => e.tagName === "META" && e.getAttribute("http-equiv")?.toLowerCase() !== "content-security-policy")
     .map(e => e.outerHTML)
@@ -154,22 +157,32 @@ function absolute(url: string, base: string): string {
   }
 }
 
-// 文書 doc のスタイルシートを全部写す（字は used に当たる物だけ）
+// 文書 doc のスタイルシートを全部写す（字は、used の字を描く物だけ。字体の並び order に入る字体は、字ごとに並びの前の字体の物だけ: facesToCopy）
 async function stylesOf(
   doc: Document,
   files: Files,
   used: ReadonlySet<number>,
+  order: readonly string[],
 ): Promise<{ css: string; fonts: string }> {
   const css: string[] = []
-  const fonts: string[] = []
+  const faces: FoundFace[] = []
   const view = doc.defaultView
   const sheets = [...Array.from(doc.styleSheets), ...(doc.adoptedStyleSheets ?? [])]
   for (const sheet of sheets) {
     const base = sheet.href ?? doc.baseURI
     const rules = rulesOf(sheet)
-    for (const rule of rules) await copyRule(rule, base, files, used, view, css, fonts)
+    for (const rule of rules) await copyRule(rule, base, files, view, css, faces)
   }
+  const keep = facesToCopy(faces, used, order)
+  const fonts: string[] = []
+  for (const [i, f] of faces.entries()) if (keep[i]) fonts.push(await inlineUrls(f.rule.cssText, f.base, files))
   return { css: css.join("\n"), fonts: fonts.join("\n") }
+}
+
+// 写す候補の @font-face（規則と、その url を読む所）
+interface FoundFace extends FaceCandidate {
+  rule: CSSFontFaceRule
+  base: string
 }
 
 function rulesOf(sheet: CSSStyleSheet): readonly CSSRule[] {
@@ -184,24 +197,33 @@ async function copyRule(
   rule: CSSRule,
   base: string,
   files: Files,
-  used: ReadonlySet<number>,
   view: Window | null,
   css: string[],
-  fonts: string[],
+  faces: FoundFace[],
 ): Promise<void> {
   if (isRule(rule, "CSSFontFaceRule", view)) {
-    if (rangesHit(parseUnicodeRange(rule.style.getPropertyValue("unicode-range")), used))
-      fonts.push(await inlineUrls(rule.cssText, base, files))
+    const style = rule.style
+    faces.push({
+      rule,
+      base,
+      family: style
+        .getPropertyValue("font-family")
+        .trim()
+        .replace(/^["']|["']$/g, ""),
+      weight: style.getPropertyValue("font-weight").trim() || "400",
+      style: style.getPropertyValue("font-style").trim() || "normal",
+      ranges: parseUnicodeRange(style.getPropertyValue("unicode-range")),
+    })
     return
   }
   if (isRule(rule, "CSSImportRule", view)) {
     const inner = rule.styleSheet
-    if (inner) for (const r of rulesOf(inner)) await copyRule(r, inner.href ?? base, files, used, view, css, fonts)
+    if (inner) for (const r of rulesOf(inner)) await copyRule(r, inner.href ?? base, files, view, css, faces)
     return
   }
   if (isRule(rule, "CSSMediaRule", view) && USER_MEDIA.test(rule.media.mediaText)) {
     if (!view?.matchMedia(rule.media.mediaText).matches) return
-    for (const r of Array.from(rule.cssRules)) await copyRule(r, base, files, used, view, css, fonts)
+    for (const r of Array.from(rule.cssRules)) await copyRule(r, base, files, view, css, faces)
     return
   }
   const text = rule.cssText

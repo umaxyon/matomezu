@@ -13,6 +13,9 @@ import { isShown } from "../../../../web/src/store/commands"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { testPage } from "../../../lineup"
 import { SAMPLE_BOOKS } from "../../../sample-books"
+
+const PAGE_FAMILY = '"Noto Sans JP", sans-serif'
+
 import { CORE_CATALOG, showFirstBook } from "../../../support"
 
 test("ページを足すメニュー・ここにページを足すに、HTML のページは出ない（マークダウンは出る）", () => {
@@ -46,7 +49,7 @@ test("枠に組んだ字と原文の位置を行き来する（実体参照の�
   const settings = (window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } })
     .happyDOM.settings
   settings.handleDisabledFileLoadingAsSuccess = true
-  const texts = drawInto(doc, parseHtml(src), "https://matomezu.test/fonts/noto-sans-jp.css")
+  const texts = drawInto(doc, parseHtml(src), "https://matomezu.test/fonts/page-fonts.css", PAGE_FAMILY)
   expect(doc.querySelector("b")?.textContent).toBe("bc")
   // 原文の「&amp; <b>b」の所 → 「& 」と「b」
   const ranges = rangesOfSource(doc, texts, src.indexOf("&amp;"), src.indexOf("c</b>"))
@@ -62,7 +65,7 @@ test("枠に組んだ字と原文の位置を行き来する（実体参照の�
   // 見える字の位置（検索の当たり）
   expect(rangesOfVisible(doc, texts, 2, 5).map(text)).toEqual(["& ", "b"])
   // テストの窓の文書を空に戻す（組んだ head の物は、何も無い木を組み直すと外れる）
-  drawInto(doc, parseHtml(""), "https://matomezu.test/fonts/noto-sans-jp.css")
+  drawInto(doc, parseHtml(""), "https://matomezu.test/fonts/page-fonts.css", PAGE_FAMILY)
   for (const n of [...doc.head.childNodes]) n.remove()
   settings.handleDisabledFileLoadingAsSuccess = false
 })
