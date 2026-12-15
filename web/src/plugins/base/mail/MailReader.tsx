@@ -99,8 +99,13 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
             (isRecordPlace(to) ? (
               <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
             ) : (
-              open.choices.opens.map(c => (
-                <ActionButton key={c} primary={!Actions && c === open.choices.primary} onClick={() => open.run(c)}>
+              open.choices.opens.map((c, i) => (
+                <ActionButton
+                  key={c}
+                  ref={i === 0 ? tour.firstOpen : undefined}
+                  primary={!Actions && c === open.choices.primary}
+                  onClick={() => open.run(c)}
+                >
                   {t(CHOICE_TITLES[c])}
                 </ActionButton>
               ))

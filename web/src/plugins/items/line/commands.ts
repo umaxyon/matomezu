@@ -1,23 +1,23 @@
-// 線のコマンド: 形の〇から引いて離したときに線を引く（ラインビューから呼ぶ）、線の編集のダイアログを開く（線のダブルクリックと右クリックのメニュー）、線の端をほかの形の上で離したときにつなぎ替える
+// 線のコマンド: 接点ハンドルから引いて離したときに線を引く（base の接点ハンドルが呼ぶ）、線の編集のダイアログを開く（線のダブルクリックと右クリックのメニュー）、線の端をほかの形の上で離したときにつなぎ替える
 
 import { NO_PAPER, type Point } from "../../../plugin-api"
-import { amongSelected, hasOpenedPage, portAreasOf } from "../../base"
+import { amongSelected, type ConnectArgs, hasOpenedPage, portAreasOf } from "../../base"
 import { LINE_CONNECT, LINE_RECONNECT, LINE_UPDATE } from "./actions"
 import { drawnLineProps, loopEndsNear, nearestEnd } from "./connect"
 import { kit } from "./kit"
-import { elbowAt, LINE_EDIT_DIALOG } from "./line"
+import { elbowAt, LINE, LINE_EDIT_DIALOG } from "./line"
 import { dropPart, partKey } from "./part-ends"
 import { areaOn, dropOn, endOnProps, linesOf } from "./placed"
-import type { Side } from "./route-shape"
 
-// 形 from の side の辺の〇から引き、形 to の上の at（表示領域の左上からの画面の座標）で離したときに線を引く（connect.ts の drawnLineProps の端と矢印）。
+// 形 from の side の辺の接点ハンドルから引き、形 to の上の at（表示領域の左上からの画面の座標）で離したときに線を引く（connect.ts の drawnLineProps の端と矢印）。
 // 引けない相手なら何もしない
 export const LINE_DRAW = kit.defineCommand({
   id: "line-draw",
+  drawsConnector: LINE.id,
   performs: [LINE_CONNECT.id],
   permissionScope: "opened-page",
   title: "Connect items",
-  run: (ctx, a, args: { from: string; side: Side; to: string; at: Point }) => {
+  run: (ctx, a, args: ConnectArgs) => {
     const drop = ctx.toPaper(args.at)
     if (!hasOpenedPage(ctx) || drop === NO_PAPER) return
     const page = ctx.page

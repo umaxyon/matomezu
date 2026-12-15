@@ -158,6 +158,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const observe: StoreOptions["observe"] = (bulk, answered) => {
     if (getState().windowOnly) {
       windowWrites.bulks.push(bulk)
+      setState({ windowOnlyDone: [...getState().windowOnlyDone, ...bulk.map(done => done.action)] })
       return undefined
     }
     if (visitorWindow) {
@@ -912,7 +913,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       // 開いているアクションバルクは、始める前の物なので本物として送る
       closeStep()
       windowWrites = { bulks: [], base: dataOf(getState()) }
-      setState({ windowOnly: true })
+      setState({ windowOnly: true, windowOnlyDone: [] })
     },
     dropWindowOnly: () => {
       if (!getState().windowOnly) return
@@ -922,7 +923,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       windowWrites = { bulks: [], base }
       // 始めていない値と、捨てた値を、1 回で知らせる
       together(() => {
-        setState({ windowOnly: false })
+        setState({ windowOnly: false, windowOnlyDone: [] })
         // settledOn は、表が変わらなければ今の状態を丸ごと返すので、表だけを取る
         const { pages, folders } = settledOn(base, getState())
         commitData({ ...base, pages, folders }, {})

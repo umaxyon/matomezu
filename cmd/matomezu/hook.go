@@ -111,6 +111,8 @@ type hookInput struct {
 	PartMismatch *aiwire.PartMismatch `json:"-"`
 	// JoinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（話しかけに添えて名乗る。常駐が収める。0 は上限なし）
 	JoinedMax int `json:"-"`
+	// ChecksReplies は、AI ごとの部品が、呼び出しの返事に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
+	ChecksReplies bool `json:"-"`
 	// JoinedApart は、参加を伝える文をターンごとの文と分けて答える（--format split の joined。参加を伝える文を別に持ち続ける部品が --joined=split で名乗る）
 	JoinedApart bool `json:"-"`
 }
@@ -346,6 +348,12 @@ func hookEvent(name string) string {
 		return aiwire.EventTurnEnded
 	case "PermissionRequest":
 		return aiwire.EventPermissionAsked
+	case "Interrupt", PermissionAnsweredName:
+		return aiwire.EventPermissionAnswered
 	}
 	return ""
 }
+
+// PermissionAnsweredName は、AI のプログラムのフックには無い、利用者がツールの使用の許可の問いに答えたことの、フックの入力のイベント名
+// （Claude Code の matomezu の mod が、許されたツールが動き出す前に、そのツールの名前と入力を添えて context-use に渡す）
+const PermissionAnsweredName = "PermissionAnswered"

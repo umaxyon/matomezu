@@ -1,17 +1,17 @@
-// 線の見た目: 形の並びを包むラインビューと形の上の〇（ui/connector.ts）、線の編集のダイアログ、線の既定の通り方の設定のコンポーネント
+// 線の見た目: 形の並びを包むラインビュー（ui/connector.ts）、線の編集のダイアログ、線の既定の通り方の設定のコンポーネント
 import { type ConnectorUi, definePluginUi } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { LINE_PLUGIN } from "."
+import { ROUTE_ICONS } from "./icons"
 import { kit } from "./kit"
 import { EditLineDialog } from "./LineDialog"
-import { LineView, PortOverlay } from "./LineView"
+import { LineView } from "./LineView"
 import { LINE, LINE_EDIT_DIALOG, LINE_ROUTE } from "./line"
 import { LINE_CONTEXT } from "./menu"
 import { RouteSetting } from "./RouteSetting"
 
 const LINE_CONNECTOR_UI = {
   view: LineView,
-  overlay: PortOverlay,
   contextMenus: [LINE_CONTEXT],
 } as const satisfies ConnectorUi
 
@@ -27,6 +27,7 @@ export const LINE_UI = definePluginUi(LINE_PLUGIN, {
   dialogViews: LINE_DIALOG_VIEWS,
   commandIcons: {
     [kit.name("line-edit")]: MENU_ICONS.settings,
+    [kit.name("line-draw")]: ROUTE_ICONS.elbow, // 接点ハンドルから離したときに、どのつなぐもので引くかを選ぶメニュー
   },
 })
 

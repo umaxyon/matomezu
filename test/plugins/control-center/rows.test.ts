@@ -38,6 +38,7 @@ const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow 
   pendingUpdate: "none",
   stalled: false,
   waitingWakes: 0,
+  askingPermission: false,
 })
 
 test("一覧の下の 1 行は、準備中だけ文字で出し、ほかはスロットに人がいるか（様子が分からなければ unknown）を渡して任せる", () => {

@@ -1,6 +1,6 @@
 // 指す物を抜いて重ねるモーダルの吹き出しの置き方: 抜いた所の下、入らなければ上・右・左、どれも無理なら、横長で低くして窓の端。窓の端からはみ出さない
 import { expect, test } from "bun:test"
-import { bubbleAt, lowBubbleAt } from "../../../web/src/plugins/base/dialog-host/cutout-place"
+import { bubbleAt, clearCorner, lowBubbleAt } from "../../../web/src/plugins/base/dialog-host/cutout-place"
 import { movedTo } from "../../../web/src/plugins/base/tour-run/state"
 
 const VIEW = { width: 1000, height: 800 }
@@ -56,4 +56,19 @@ test("ツアーのスポットを移ると、見たスポットの数は見せ�
   const forward = movedTo(movedTo(run, 1), 2)
   expect(forward.seen).toBe(3)
   expect(movedTo(forward, 0)).toMatchObject({ at: 0, seen: 3 })
+})
+
+test("パネルは右下に置き、抜いた所か吹き出しに重なるなら、重ならない隅へ移す。どこも重なれば右下のまま", () => {
+  const panel = { width: 220, height: 250 }
+  const corner = (...avoid: Parameters<typeof clearCorner>[1]) => clearCorner(panel, avoid, VIEW)
+  const submit = { left: 660, top: 740, width: 100, height: 40 }
+  const atLeft = { left: 20, top: 700, width: 100, height: 40 }
+  const atTop = { left: 900, top: 20, width: 50, height: 40 }
+  expect(corner()).toBe("bottom-right")
+  expect(corner({ left: 300, top: 300, width: 100, height: 40 })).toBe("bottom-right")
+  expect(corner(submit)).toBe("bottom-right")
+  expect(corner({ ...submit, left: 750 })).toBe("bottom-left")
+  expect(corner({ ...submit, left: 750 }, atLeft)).toBe("top-right")
+  expect(corner({ ...submit, left: 750 }, atLeft, atTop)).toBe("top-left")
+  expect(corner({ left: 0, top: 0, width: 1000, height: 800 })).toBe("bottom-right")
 })

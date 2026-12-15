@@ -1,5 +1,5 @@
 // チケットのチケットカード（レーンの中の 1 枚）: 番号（プレフィクス＋番号。ストーリーがあればその番号と # を頭に付ける）・名前・タグのバッヂ・優先度の印と右下のチケットボリュームの分銅（プロジェクトの cardShows が出すときだけ。見積もっていないチケットボリュームは出さない）・右上に担当の鳥。
-// 大きさ（チケットサイズ）で形が変わる: large は名前とタグを折り返し（タグは 3 行まで）、medium は名前を 1 行で … で切りタグも 1 行、small は番号と名前の 1 行だけ（… で切る）。
+// 大きさ（チケットサイズ）で形が変わる: large は名前を折り返し（行数の上限は無い）、medium は名前を 1 行で … で切り、どちらもタグを 2 行まで折り返す。small は番号と名前の 1 行だけ（… で切る）。
 // タグはプロジェクトの順で、入らない分は「+N」
 // 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥ツールの間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
@@ -58,7 +58,7 @@ export const TicketCardView = memo(function TicketCardView({
   open: boolean // このチケットを上下に分けて見せている
   lit: boolean // ボードの案内がこのカードを照らしている
   actions: CardActions
-  tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ）
+  tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ。練習用のプロジェクトでは、どのレーンでも最初のカード）
 }) {
   const anchor = actions.anchor(ticket.id)
   const attach = useMemo(() => (tour ? all(anchor, tour) : anchor), [anchor, tour])
@@ -110,7 +110,7 @@ export const TicketCardView = memo(function TicketCardView({
             <OneLineText text={ticket.name} />
           )}
           <span className={styles.foot} data-volume={volumeShown || undefined}>
-            <CardTags tags={tags} lines={size === "large" ? 3 : 1} />
+            <CardTags tags={tags} />
             {shows.priority ? <PriorityMark priority={ticket.priority} /> : null}
           </span>
           {volumeShown ? <VolumeMark volume={ticket.volume} /> : null}

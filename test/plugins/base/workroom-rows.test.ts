@@ -65,6 +65,15 @@ test("モデルは AI のフックが知らせた今のモデルを先に、ブ�
   expect(c).toMatchObject({ model: NO_MODEL, branch: NO_BRANCH, calledAt: NOT_CALLED, participant: NO_OCCUPANT })
 })
 
+test("練習用の AI は、参加の知らせが無くても準備中にしない", () => {
+  const tourAI = { ...person("pc", "c"), ai: "matomezu-tour", model: "" } as Participant
+  const rows = workroomRows(input({ participants: [tourAI], ready: [] }))
+  expect(rows.find(row => row.room.id === "c")?.state).toBe("ready")
+  // 同じ名前を名乗る本物の AI は、参加の知らせを待つ
+  const named = workroomRows(input({ participants: [{ ...tourAI, model: "opus" } as Participant], ready: [] }))
+  expect(named.find(row => row.room.id === "c")?.state).not.toBe("ready")
+})
+
 test("受け入れていない参加者（要求中）はワークルームに入っていないので、行に出ない", () => {
   const requested: Participant = { ...person("pc", "c"), state: "requested" }
   const { workroom: _, joinedAt: __, ...rest } = requested
@@ -149,4 +158,11 @@ test("未配達のメッセージ（AI 未達）の数は、知らされた参�
   expect(rows.find(r => r.room.id === "a")?.waitingWakes).toBe(3)
   expect(rows.find(r => r.room.id === "b")?.waitingWakes).toBe(0)
   expect(rows.find(r => r.room.id === "c")?.waitingWakes).toBe(0)
+})
+
+test("許可を待っているかは、知らされた参加者の行だけが持ち、ほかと空室は偽", () => {
+  const rows = workroomRows(input({ live: { pa: { askingPermission: true } } }))
+  expect(rows.find(r => r.room.id === "a")?.askingPermission).toBe(true)
+  expect(rows.find(r => r.room.id === "b")?.askingPermission).toBe(false)
+  expect(rows.find(r => r.room.id === "c")?.askingPermission).toBe(false)
 })

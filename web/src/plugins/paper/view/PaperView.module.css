@@ -69,7 +69,7 @@
   outline: 2px dashed var(--theme-accent);
   outline-offset: 2px;
 }
-/* 〇から引いている線の、今の相手 */
+/* 接点ハンドルから引いている線の、今の相手 */
 .item[data-target="true"] {
   outline: 3px solid var(--theme-accent);
   outline-offset: 3px;

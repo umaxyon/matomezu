@@ -13,10 +13,11 @@ import {
   useSlotWidgetIds,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { ActionButton, EmojiText } from "../../base/ui"
+import { ActionButton, EmojiText, useStartTourValue } from "../../base/ui"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_ADD } from "../project/actions"
+import { TUTORIAL } from "../tutorial"
 import { FIRST_PROJECT_STEPS, type FirstProjectStepProps } from "."
 import styles from "./ProjectCreate.module.css"
 import { StepperBar } from "./StepperBar"
@@ -53,6 +54,9 @@ export function FirstProjectWelcome({
   const at = done.length
   // 完了の段から、使い方のツアーの一覧を開く（ようこそのダイアログは一覧に替わって閉じる）
   const usageTours = useCommand("@matomezu/base:usage-tours-open")
+  // 完了の段から、チュートリアルを始める（ようこそのダイアログは閉じる）
+  const startTour = useStartTourValue()
+  const closeDialog = useCommand("@matomezu/base:dialog-close")
   const finished = at > steps.length
   // 完了の段の前は、ダイアログの主ボタンを受け持つ（段の決めるボタンを主ボタンにし、［閉じる］はふつうのボタン）
   useEffect(() => (shown && !finished ? takePrimary() : undefined), [shown, finished, takePrimary])
@@ -96,11 +100,17 @@ export function FirstProjectWelcome({
               </li>
             ))}
           </ul>
-          {usageTours.shown && (
-            <div className={styles.welcomeButtons}>
-              <ActionButton onClick={() => usageTours.run()}>{t("Usage tours…")}</ActionButton>
-            </div>
-          )}
+          <div className={styles.welcomeButtons}>
+            {usageTours.shown && <ActionButton onClick={() => usageTours.run()}>{t("Usage tours…")}</ActionButton>}
+            <ActionButton
+              onClick={() => {
+                closeDialog.run()
+                startTour(TUTORIAL.id)
+              }}
+            >
+              {t("Start the tutorial")}
+            </ActionButton>
+          </div>
         </>
       ) : (
         <>

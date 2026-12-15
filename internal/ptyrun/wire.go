@@ -37,6 +37,9 @@ type Options struct {
 	// nil なら知らせは素通しする。nil でなければ、知らせは利用者の端末からフォーカスが外れているときだけ書く
 	// （AI のプログラムは、フォーカスによらず OSC 9 で知らせを書くように起動する）
 	Notice func(body string) Event
+	// Answered は、利用者が、許可を求めている AI のプログラムの問いに答えるキーを押すたびに呼ぶ（許した・断ったは分からない。session は今の会話のセッション id、
+	// 分からなければ空）。キーを読むのを止めないよう、別の goroutine で呼ぶ。nil なら呼ばない
+	Answered func(session string)
 	// Replaced は、matomezu run を動かす本体が、起動したあとに入れ替わったか（Hello で答える。中の MCP が、自分の本体と合わせて常駐に添える。nil なら答えない）
 	Replaced func() bool
 }
@@ -99,6 +102,10 @@ const (
 
 // TypeWait は、matomezu run が文を打てるようになるのを待つ上限（StartWait と足して、渡すコマンドの持ち時間より短く。会話を空にしてから打つ頼みは上限なしで待つ）
 const TypeWait = 20 * time.Second
+
+// BusyWait は、ターンが動いているか許可を求めている間、matomezu run が打てるようになるのを待つ上限。TypeWait まで待つと、その間の知らせを呼び出しの返事に載せられない。
+// 0 にしない: ターンの終わりのフックは、常駐に知らせてから matomezu run に知らせるので、常駐が流した知らせが先に届く
+const BusyWait = 2 * time.Second
 
 // StartWait は、文を打ってから、ターンが始まったと話しかけのフックが知らせるのを待つ上限
 const StartWait = 5 * time.Second

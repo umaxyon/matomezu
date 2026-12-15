@@ -70,6 +70,7 @@ export interface MatomezuState {
   // プラグイン状態の宣言（core/def/plugin-state.ts）の値: ステージに結ばない物は宣言の id → 値、ステージごとの物は ステージの id → 宣言の id → 値。画面の場所に入れる宣言の値は画面の場所に入る（アクションのデータとは別で、アクションでは変えない）
   pluginValues: PluginValues
   windowOnly: boolean // 窓の中だけの書き込みを始めているか（startWindowOnly から dropWindowOnly まで）
+  windowOnlyDone: readonly string[] // その間に行ったアクションの id（行った順。始めたときと捨てたときに空にする）
   // 編集ロック: 掛けた所の鍵 → 利用者が直している物（ブックの id と物の id）。ホストクライアントが常駐に知らせ、常駐はそれを変える AI のアクションを断る
   editLocks: Readonly<Record<string, EditLock>>
   // 印刷を頼んだ回数（requestPrint で増える。ホストクライアントが、増えたら画面を刷る）
@@ -105,7 +106,8 @@ type StaleReason = "version" | "form" | "restored" | "screen"
 // 結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ持たない）と、
 // 結んだ会話が起動し直さないと AI ごとの部品（プラグイン）の更新が入らないか（restart。入っているか、自分で読み直せるなら持たない）と、
 // 停滞しているか（base の stall.ts。していなければ持たない）と、
-// 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）
+// 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）と、
+// AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。求めていなければ持たない）
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
@@ -115,6 +117,7 @@ export interface ParticipantLive {
   readonly pendingUpdate?: "restart"
   readonly stalled?: true
   readonly waitingWakes?: number
+  readonly askingPermission?: true
 }
 
 // 会話の今のコンテキストの量（used）と、AI の側の上限（aiScale。自動で縮める所、無ければモデルの上限）。どちらもトークン
@@ -261,6 +264,7 @@ export function initialState(
     history: {},
     pluginValues: NO_PLUGIN_STATES,
     windowOnly: false,
+    windowOnlyDone: [],
     editLocks: {},
     printRequests: 0,
     backRequests: 0,
