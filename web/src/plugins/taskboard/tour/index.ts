@@ -1,8 +1,8 @@
-// タスクボードの使い方のツアー「タスクボード」「ストーリーマップ」「チケット」と、「タスクボード」のスポットが指すランドマーク（タスクボードが描く物に付ける名前。「ストーリーマップ」の物は map-landmarks.ts、「チケット」の物は ticket-landmarks.ts）。
+// タスクボードの使い方のツアー「タスクボード」「ストーリーマップ」「チケット」と、「タスクボード」のスポットが指すランドマーク（タスクボードが描く物に付ける名前。「ストーリーマップ」の物は map-landmarks.ts、プロジェクト設定の物は settings-landmarks.ts、「チケット」の物は ticket-landmarks.ts）。
 // スポットは、コントロールセンターのプロジェクトの画面（コントロールセンターがスクリーンの定義の viewsInside に名乗る画面）を窓に出して見せる。
 // 一覧を開く・ボードを替える・ストーリーを選ぶのは、ランドマークの準備（tour-refs.tsx）
 import { kit } from "../kit"
-import { TOUR_PROJECT_MAKE, TOUR_STORY } from "./data"
+import { TOUR_PROJECT_MAKE, TOUR_SETTINGS, TOUR_STORY } from "./data"
 import {
   STORY_ARROW_LANDMARK,
   STORY_CARD_LANDMARK,
@@ -13,6 +13,13 @@ import {
   STORY_NEW_LANDMARK,
   STORY_PROGRESS_LANDMARK,
 } from "./map-landmarks"
+import {
+  SETTINGS_GENERAL_LANDMARK,
+  SETTINGS_LANDMARKS,
+  SETTINGS_LANES_LANDMARK,
+  SETTINGS_ROWS_LANDMARK,
+  SETTINGS_TAGS_LANDMARK,
+} from "./settings-landmarks"
 import {
   TICKET_ASSIGNEES_LANDMARK,
   TICKET_BODY_LANDMARK,
@@ -187,6 +194,10 @@ export const TASKBOARD_TOUR = kit.defineEnumValue({
       { text: kit.message("Taskboard tour: create"), landmark: PROJECT_CREATE_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: import"), landmark: PROJECT_IMPORT_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: settings"), landmark: PROJECT_SETTINGS_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: settings general"), landmark: SETTINGS_GENERAL_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: settings glossary"), landmark: SETTINGS_ROWS_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: settings tags"), landmark: SETTINGS_TAGS_LANDMARK.id, view },
+      { text: kit.message("Taskboard tour: settings lanes"), landmark: SETTINGS_LANES_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: add ticket"), landmark: TICKET_ADD_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: switch"), landmark: BOARD_SWITCH_LANDMARK.id, view },
       { text: kit.message("Taskboard tour: lane"), landmark: LANE_TITLE_LANDMARK.id, view },
@@ -254,6 +265,7 @@ export const TASKBOARD_LANDMARKS = [
   PROJECT_CREATE_LANDMARK,
   PROJECT_IMPORT_LANDMARK,
   PROJECT_SETTINGS_LANDMARK,
+  ...SETTINGS_LANDMARKS,
   TICKET_ADD_LANDMARK,
   LANE_TITLE_LANDMARK,
   LANE_SORT_LANDMARK,
@@ -262,5 +274,6 @@ export const TASKBOARD_LANDMARKS = [
 ]
 
 export type * from "./map-landmarks"
+export type * from "./settings-landmarks"
 export type * from "./ticket-landmarks"
-export { TOUR_PROJECT_MAKE, TOUR_STORY }
+export { TOUR_PROJECT_MAKE, TOUR_SETTINGS, TOUR_STORY }

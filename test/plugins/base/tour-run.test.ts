@@ -22,6 +22,12 @@ test("下に入らなければ上に、上にも入らなければ右か左に�
   expect(bubbleAt({ left: 0, top: 0, width: 1000, height: 800 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
 })
 
+test("右か左に少しだけ入らないなら、窓の端に寄せて少し重ねて出す", () => {
+  expect(bubbleAt({ left: 250, top: 50, width: 500, height: 700 }, SIZE, VIEW)).toEqual({ left: 688, top: 350 })
+  expect(bubbleAt({ left: 260, top: 50, width: 700, height: 700 }, SIZE, VIEW)).toEqual({ left: 12, top: 350 })
+  expect(bubbleAt({ left: 200, top: 50, width: 600, height: 700 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
+})
+
 test("一緒に抜く所があれば、どれも隠さない所に出し、入る所が無ければ指す物だけを避ける", () => {
   const button = { left: 500, top: 770, width: 30, height: 30 }
   const menu = { left: 500, top: 400, width: 180, height: 366 }

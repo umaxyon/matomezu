@@ -4,7 +4,7 @@
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
-import { CUTOUT_MARK } from "../utils/layer"
+import { CUTOUT_MARK, CUTOUT_SNUG_MARK } from "../utils/layer"
 import { bubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
@@ -18,6 +18,7 @@ export function CutoutModal({
   focus,
   keyScope,
   wide = false,
+  above,
   children,
 }: {
   label: string
@@ -26,6 +27,7 @@ export function CutoutModal({
   focus: RefObject<HTMLElement | null>
   keyScope: string
   wide?: boolean // 吹き出しを広く出す（中身に絵などを横に並べるとき）
+  above?: unknown // 出している間に開くことのあるダイアログ（替わったら、幕をその上に開き直す。あとから開いたモーダルが上に重なるため）
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -40,6 +42,16 @@ export function CutoutModal({
     focus.current?.focus()
     return () => d.close()
   }, [focus])
+  // ダイアログが開いたあと（どの useLayoutEffect よりもあと）に、幕を閉じずに重ね直す
+  const raised = useRef(above)
+  useEffect(() => {
+    const d = ref.current
+    if (!d || raised.current === above) return
+    raised.current = above
+    d.close()
+    d.showModal()
+    focus.current?.focus()
+  }, [above, focus])
   // 指す物と吹き出しの大きさを、描くたびに測り直す（変わったときだけ描き直す）
   useEffect(() => {
     let frame = 0
@@ -145,12 +157,13 @@ function Holes({ holes }: { holes: readonly WindowBox[] }) {
   )
 }
 
-// 四角 r を抜く所: 周りに少し空ける。窓の端では、枠が見えるよう窓の中に収める（窓の外にある物はそのまま）
+// 四角 r を抜く所: 周りに少し空ける（snug なら空けない）。窓の端では、枠が見えるよう窓の中に収める（窓の外にある物はそのまま）
 function holeOf(r: WindowBox): WindowBox {
-  const left = r.left - HOLE_GAP
-  const top = r.top - HOLE_GAP
-  const right = r.left + r.width + HOLE_GAP
-  const bottom = r.top + r.height + HOLE_GAP
+  const gap = r.snug ? 0 : HOLE_GAP
+  const left = r.left - gap
+  const top = r.top - gap
+  const right = r.left + r.width + gap
+  const bottom = r.top + r.height + gap
   const inside = { left: Math.max(0, left), top: Math.max(0, top) }
   const width = Math.min(innerWidth, right) - inside.left
   const height = Math.min(innerHeight, bottom) - inside.top
@@ -159,7 +172,7 @@ function holeOf(r: WindowBox): WindowBox {
     : { left, top, width: right - left, height: bottom - top }
 }
 
-// 要素 els を囲む窓の中の四角（大きさの無い要素は除く。どれも無ければ null）
+// 要素 els を囲む窓の中の四角（大きさの無い要素は除く。どれも無ければ null）。縁のとおりに囲む印のある要素 1 つなら snug
 export function boxAround(els: readonly Element[]): WindowBox | null {
   const rs = els.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 || r.height > 0)
   if (rs.length === 0) return null
@@ -167,7 +180,8 @@ export function boxAround(els: readonly Element[]): WindowBox | null {
   const top = Math.min(...rs.map(r => r.top))
   const right = Math.max(...rs.map(r => r.right))
   const bottom = Math.max(...rs.map(r => r.bottom))
-  return { left, top, width: right - left, height: bottom - top }
+  const snug = els.length === 1 && els[0]?.hasAttribute(CUTOUT_SNUG_MARK) === true
+  return { left, top, width: right - left, height: bottom - top, ...(snug ? { snug } : {}) }
 }
 
 const sameBox = (a: WindowBox | null, b: WindowBox | null): boolean =>
