@@ -51,6 +51,10 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Talk to the AI in its terminal": "Parler à l'IA dans son terminal",
   "@matomezu/control-center:Talk to the AI in its app": "Parler à l'IA dans son application",
   "@matomezu/control-center:Talk to the AI": "Parler à l'IA",
+  "@matomezu/control-center:Waiting for permission to use a tool": "En attente de l'autorisation d'utiliser un outil",
+  "@matomezu/control-center:Answer in the AI's terminal": "Répondre dans le terminal de l'IA",
+  "@matomezu/control-center:Answer in the AI's app": "Répondre dans l'application de l'IA",
+  "@matomezu/control-center:Answer the AI": "Répondre à l'IA",
   "@matomezu/control-center:matomezu update, AI session restart needed":
     "Mise à jour de matomezu\nRedémarrage de la session IA nécessaire",
   "@matomezu/control-center:How to restart the AI session": "Arrêter la session de l'IA et la relancer",

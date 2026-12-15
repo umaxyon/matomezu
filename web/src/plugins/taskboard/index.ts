@@ -90,10 +90,22 @@ import {
   type TICKET_TAGS_LANDMARK,
   TICKET_TOUR,
   type TICKET_WHOLE_LANDMARK,
+  TOUR_PRACTICE_PROJECT_MAKE,
+  TOUR_PRACTICE_TICKET_ASSIGN,
+  TOUR_PRACTICE_TICKET_MAKE,
   TOUR_PROJECT_MAKE,
   TOUR_SETTINGS,
   TOUR_STORY,
 } from "./tour"
+import {
+  type ANSWER_PICTURE,
+  type ASK_PICTURE,
+  type ASSIGN_PICTURE,
+  type CHECK_PICTURE,
+  type END_PICTURE,
+  type TUTORIAL,
+  TUTORIAL_VALUES,
+} from "./tutorial"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
@@ -124,6 +136,9 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
       TOUR_PROJECT_MAKE,
+      TOUR_PRACTICE_PROJECT_MAKE,
+      TOUR_PRACTICE_TICKET_MAKE,
+      TOUR_PRACTICE_TICKET_ASSIGN,
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
@@ -152,7 +167,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TOUR_STORY,
       TOUR_SETTINGS,
     ],
-    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR],
+    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR, ...TUTORIAL_VALUES],
   }),
 )
 
@@ -168,6 +183,9 @@ declare module "../../core/catalog" {
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
     "@matomezu/taskboard:tour-project-make": typeof TOUR_PROJECT_MAKE
+    "@matomezu/taskboard:tour-practice-project-make": typeof TOUR_PRACTICE_PROJECT_MAKE
+    "@matomezu/taskboard:tour-practice-ticket-assign": typeof TOUR_PRACTICE_TICKET_ASSIGN
+    "@matomezu/taskboard:tour-practice-ticket-make": typeof TOUR_PRACTICE_TICKET_MAKE
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
@@ -270,6 +288,12 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-history": typeof TICKET_HISTORY_LANDMARK
     "@matomezu/taskboard:ticket-lock": typeof TICKET_LOCK_LANDMARK
     "@matomezu/taskboard:ticket-tour": typeof TICKET_TOUR
+    "@matomezu/taskboard:tutorial": typeof TUTORIAL
+    "@matomezu/taskboard:tutorial-ask-picture": typeof ASK_PICTURE
+    "@matomezu/taskboard:tutorial-assign-picture": typeof ASSIGN_PICTURE
+    "@matomezu/taskboard:tutorial-answer-picture": typeof ANSWER_PICTURE
+    "@matomezu/taskboard:tutorial-check-picture": typeof CHECK_PICTURE
+    "@matomezu/taskboard:tutorial-end-picture": typeof END_PICTURE
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

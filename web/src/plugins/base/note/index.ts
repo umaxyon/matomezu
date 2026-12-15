@@ -400,6 +400,7 @@ export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
   quote?: string
+  text?: string // 書き始めの本文（引用でなく、利用者がそのまま送れる文。quote があればそちら）
   request?: NoteRequest
   noBird?: true
 }
@@ -472,7 +473,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
     anchors,
     texts: {},
     workroom: lastRecipient(ctx),
-    text: arg.quote ?? "",
+    text: arg.quote ?? arg.text ?? "",
     ...quote,
     removeOnRead: true,
     ...(arg.request ? { request: arg.request } : {}),

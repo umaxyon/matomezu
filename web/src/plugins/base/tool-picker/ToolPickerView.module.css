@@ -146,3 +146,8 @@
   height: var(--map-h);
   line-height: 0;
 }
+/* 道具とミニマップを合わせた枠（使い方のツアーが囲む所。見えず、押しも受けない） */
+.whole {
+  position: absolute;
+  pointer-events: none;
+}

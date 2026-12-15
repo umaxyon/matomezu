@@ -6,4 +6,5 @@ import { USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
 export const USAGE_TOUR_DIALOG_VIEWS = { [USAGE_TOURS_DIALOG.id]: UsageToursDialog }
 
 export const USAGE_TOUR_ICONS = { [USAGE_TOURS_OPEN.id]: HELP_ICON }
+export { useStartTourValue } from "./start"
 export { TourPicture } from "./TourPicture"

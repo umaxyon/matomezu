@@ -19,6 +19,7 @@ import { PROJECT_INFO_ICON, RELEASE_NOTES_BUTTON } from "./release-notes/ui"
 import { STORY_PROMPT_DIALOG } from "./story"
 import { StoryPromptDialog } from "./story/ui"
 import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
+import { TUTORIAL_PICTURES } from "./tutorial/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
 export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
@@ -44,6 +45,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     [CLOSED_PROJECTS_DIALOG.id]: ClosedProjectsDialog,
     [PROJECT_CREATE_DIALOG.id]: ProjectCreateDialog,
   },
+  enumValueIcons: TUTORIAL_PICTURES,
   dialogSlots: { [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL] },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,

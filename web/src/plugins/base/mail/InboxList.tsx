@@ -54,7 +54,7 @@ export function Row(p: {
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const person = usePersonSender(m)
-  const tour = useMailRowTour(m.id)
+  const tour = useMailRowTour(m.id, p.picked)
   const anchor = useAnchorRef() // 行にアンカーを付ける（鳥ツールで押すと、伝言はその手紙に付く）
   return (
     <li

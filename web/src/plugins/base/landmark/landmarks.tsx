@@ -31,6 +31,21 @@ export function useLandmarkRef<E extends HTMLElement>(name: string): (el: E | nu
   )
 }
 
+// 並ぶ物のどれにもランドマーク name を付ける ref（1 つの ref を、いくつもの要素に付けてよい。要素が外れたら表から除く）
+export function useLandmarkRefs(name: string): (el: HTMLElement | null) => () => void {
+  return useCallback(
+    el => {
+      const set = table.get(name) ?? new Set<HTMLElement>()
+      if (el) set.add(el)
+      table.set(name, set)
+      return () => {
+        if (el) set.delete(el)
+      }
+    },
+    [name],
+  )
+}
+
 // ランドマーク name の準備 prepare を、ref を付けた要素（いつも描かれている入れ物）に結ぶ ref（要素が外れたら表から除く）。
 // prepare は、そのランドマークを指して意味の通る様子にし、戻す関数を返す（データは変えない。戻すのは自分が入れた値のままのときだけ）
 export function useLandmarkPrepare<E extends HTMLElement>(
@@ -89,8 +104,14 @@ export function landmarkShownWith(name: string): HTMLElement | null {
 
 // ランドマーク name の、窓の中で今見えている要素（隠れている・大きさが無い・窓の外の物は選ばない。無ければ null）
 export function landmarkElement(name: string): HTMLElement | null {
-  for (const el of table.get(name) ?? []) if (shownInWindow(el)) return el
-  return null
+  return landmarkElements(name)[0] ?? null
+}
+
+// ランドマーク name の、窓の中で今見えている要素の全部（文書の順）
+export function landmarkElements(name: string): readonly HTMLElement[] {
+  return [...(table.get(name) ?? [])]
+    .filter(shownInWindow)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 }
 
 function shownInWindow(el: HTMLElement): boolean {

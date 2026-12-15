@@ -1,0 +1,79 @@
+/* ツアーの場面: 中央の説明・押す所の吹き出し・右下の一覧 */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.count {
+  color: var(--skin-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+.text {
+  font-size: 14px;
+}
+.picture {
+  max-width: 100%;
+}
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bubbleTitle {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panelTitle {
+  margin: 0;
+  font-weight: 700;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--skin-text-muted);
+}
+.step[aria-current] {
+  color: var(--skin-text);
+  font-weight: 700;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+}
+.step[aria-current] .mark {
+  border-color: var(--skin-accent);
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+}
+.panelButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

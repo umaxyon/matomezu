@@ -7,6 +7,14 @@ import { openFirstBook } from "./helpers/url"
 
 const writer = (page: Page) => page.getByRole("textbox", { name: "見出し" })
 
+async function appendOnSameLine(page: Page, text: string) {
+  const input = writer(page)
+  const before = (await input.boundingBox())!
+  await page.keyboard.type(text)
+  await expect.poll(async () => (await input.boundingBox())!.width).toBeGreaterThan(before.width)
+  expect(Math.abs((await input.boundingBox())!.height - before.height)).toBeLessThan(1)
+}
+
 async function placeHeading(page: Page, text: string) {
   await pickFooterMenuTool(page, "見出し")
   const at = await onPaper(page, 200, 150)
@@ -26,15 +34,18 @@ test("見出しを置くと、すぐ字を書く。Enter は改行で、Escape �
   await page.mouse.click(at.x, at.y)
   await expect(writer(page)).toBeFocused()
   await expect(page.getByRole("dialog")).toHaveCount(0)
-  await page.keyboard.type("11 月の")
+  await appendOnSameLine(page, "あいうえ")
+  const oneLine = (await writer(page).boundingBox())!.height
   await page.keyboard.press("Enter")
   await page.keyboard.type("問い合わせ")
+  // 1 行の高さは見出しの最小の高さに切り上がるので、行数で比べる
+  expect((await writer(page).boundingBox())!.height / oneLine).toBeCloseTo(2, 1)
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
   const heading = items(page)
   await expect(heading).toHaveCount(1)
   await expect(heading).toHaveAttribute("data-selected", "true")
-  await expect(heading).toContainText("11 月の")
+  await expect(heading).toContainText("あいうえ")
   await expect(heading).toContainText("問い合わせ")
   const box = (await heading.boundingBox())!
   // 2 行（字の大きさ 28 × 行の高さ 1.3 の 2 つ分）。拡大率に依らず、幅より高さで比べる
@@ -49,7 +60,7 @@ test("長い字でも折り返さず、幅が字に合わせて伸びる", async
   await heading.dblclick()
   await expect(writer(page)).toBeFocused()
   await page.keyboard.press(TO_TEXT_END)
-  await page.keyboard.type("見出しをずっと長く書き足していく")
+  await appendOnSameLine(page, "見出しをずっと長く書き足していく")
   await page.keyboard.press("Escape")
   await expect(writer(page)).toBeHidden()
   await expect.poll(async () => (await heading.boundingBox())!.width).toBeGreaterThan(short.width * 4)

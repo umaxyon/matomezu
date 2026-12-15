@@ -8,7 +8,7 @@ import { PlusIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import { TICKET_ADD_ACTION } from "../project/note-requests"
-import { useTourProject } from "../tour/useTourProject"
+import { usePracticeProject, useTourProject } from "../tour/useTourProject"
 import styles from "./AddTicketButton.module.css"
 
 export function AddTicketButton({
@@ -22,6 +22,7 @@ export function AddTicketButton({
   const tell = useCommand("@matomezu/base:tell-ai")
   const anchor = useAnchorRef()
   const touring = useTourProject() === project.id
+  const practicing = usePracticeProject() === project.id
   if (project.closed || !(tell.enabled || touring)) return null
   const record = { subject: PROJECT.id, id: project.id }
   return (
@@ -35,6 +36,8 @@ export function AddTicketButton({
             anchors: [project.id],
             record,
             request: { action: TICKET_ADD_ACTION, args: { project: project.id } },
+            // 練習用のプロジェクトでは、そのまま送れる例文を入れておく
+            ...(practicing ? { text: t("Practice request") } : {}),
             noBird: true, // 題の帯は狭く、鳥がボタンの裏に隠れる
           })
         }

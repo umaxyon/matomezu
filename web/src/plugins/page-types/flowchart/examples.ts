@@ -82,6 +82,7 @@ export const BRANCH_EXAMPLE: ExampleDef = {
 
 // 繰り返し: 下書きを書き、間違いが無くなるまで見直して直し、送る
 export const LOOP_EXAMPLE: ExampleDef = {
+  usageTour: "@matomezu/control-center:overview-tour",
   id: kit.name("loop"),
   title: kit.message("Loop"),
   whenToUse: kit.message("To show steps that repeat until a condition is met"),

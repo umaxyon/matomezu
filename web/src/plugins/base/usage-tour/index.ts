@@ -10,12 +10,15 @@ export {
   type OPENED_MENU_LANDMARK,
   type PAGE_TABS_LANDMARK,
   PAGE_TOUR_LANDMARKS,
+  type RIGHT_PRESS_MENU_LANDMARK,
   type STAGE_PAGE_LANDMARK,
   type TELL_STAND_LANDMARK,
   type TOOL_SWITCH_LANDMARK,
   type TOOLBOX_LANDMARK,
   type UNDO_REDO_LANDMARK,
 } from "./page-tour-landmarks"
+export type * from "./press-landmarks"
+export { PRESS_LANDMARKS } from "./press-landmarks"
 export {
   lastMade,
   NOT_MADE,
