@@ -37,7 +37,6 @@ test("プロジェクトと、ストーリー 2 つ・チケット 5 枚を一�
   expect(tickets.every(t => t.project === project.id && t.assignees.length === 0)).toBe(true)
   // どのレーンにもカードがある
   expect(new Set(tickets.map(t => t.lane)).size).toBe(3)
-  expect(tickets.map(t => t.id)).toContain(made.ticket)
 })
 
 test("AI には行えない", () => {

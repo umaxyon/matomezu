@@ -15,8 +15,9 @@ import { newTicket } from "../ticket/actions"
 import { TICKET } from "../ticket/ticket"
 import { HISTORY_SUBJECT } from "../ticket-history/rows"
 
-// ツアー用のチケット: 入れるストーリー（STORIES の番号）と、レーン（雛形のレーンの番号。足りなければ最後のレーン）
+// ツアー用のストーリー
 const STORIES = [kit.message("Tour story: login"), kit.message("Tour story: settings")]
+// ツアー用のチケット: 入れるストーリー（STORIES の番号）と、レーン（雛形のレーンの番号。足りなければ最後のレーン）
 const TICKETS = [
   { name: kit.message("Tour ticket: screen"), story: 0, lane: 2, volume: "m" },
   { name: kit.message("Tour ticket: fields"), story: 0, lane: 1, volume: "s" },
@@ -25,8 +26,8 @@ const TICKETS = [
   { name: kit.message("Tour ticket: save"), story: 1, lane: 0, volume: "xs" },
 ] as const
 
-// 作った物の id（ランドマークの準備が、useTourMade で読んで、出すプロジェクトと開くチケットを決める）
-export const TourProjectSchema = z.object({ project: z.string().min(1), ticket: z.string().min(1) })
+// 作ったプロジェクトの id（useTourProject が読み、タスクボードはこのプロジェクトだけを出す）
+export const TourProjectSchema = z.object({ project: z.string().min(1) })
 
 export const TOUR_PROJECT_MAKE = kit.defineAction({
   id: "tour-project-make",
@@ -81,7 +82,7 @@ export const TOUR_PROJECT_MAKE = kit.defineAction({
         ...stories.map(s => ({ subject: STORY.id, id: s.id, record: s })),
         ...tickets.flatMap(t => [{ subject: TICKET.id, id: t.ticket.id, record: t.ticket }, t.created]),
       ],
-      result: { project: project.id, ticket: tickets[1]?.ticket.id ?? "" },
+      result: { project: project.id },
     }
   },
 })

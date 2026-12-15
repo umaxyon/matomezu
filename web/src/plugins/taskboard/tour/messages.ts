@@ -29,8 +29,8 @@ export const TOUR_MESSAGES = defineMessages({
   "Maximize button of a lane": { en: "Maximize button of a lane", ja: "レーンの最大化のボタン" },
   "Ticket card": { en: "Ticket card", ja: "チケットカード" },
   "Taskboard tour: projects": {
-    en: "The work you ask AIs to do is kept as **tickets**, by **project**.\n\nThis is a sample project made for the tour.",
-    ja: "AI に頼む作業は**チケット**にして、**プロジェクト**ごとに並べます。\n\nこれは、ツアーのために作った見本のプロジェクトです。",
+    en: "The work you ask AIs to do is kept as **tickets**, by **project**.\n\nThis is a project made for the tour.",
+    ja: "AI に頼む作業は**チケット**にして、**プロジェクト**ごとに並べます。\n\nこれは、ツアーのために作ったプロジェクトです。",
   },
   "Taskboard tour: list": {
     en: "The **project list**.\n\nPress the heading to open and close it.",
@@ -50,7 +50,7 @@ export const TOUR_MESSAGES = defineMessages({
   },
   "Taskboard tour: import": {
     en: "Import a project from a file someone exported.",
-    ja: "書き出したプロジェクトのファイルを、ここから取り込めます。",
+    ja: "書き出したプロジェクトのファイルを、ここからインポートできます。",
   },
   "Taskboard tour: settings": {
     en: "**Project settings**.\n\nChange the:\n\n- lanes\n- tags\n- look of the cards",
