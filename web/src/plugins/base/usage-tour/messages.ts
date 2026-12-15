@@ -17,8 +17,6 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   "Add page button": { en: "Add page button", ja: "ページを足すボタン" },
   "Page on the stage": { en: "Page on the stage", ja: "ステージのページ" },
   "Make the book of the page tour": { en: "Make the book of the page tour", ja: "ページのツアーのブックを作る" },
-  "Make the practice AI": { en: "Make the practice AI", ja: "練習用の AI を作る" },
-  "Practice AI": { en: "Practice AI", ja: "練習用の AI" },
   "Editing pages": { en: "Editing pages", ja: "ページの直し方" },
   "Page tour: new": {
     en: "Make a new **book**, **folder** or **page** here.\n\nLet's open a sample book and see how to edit its pages.",

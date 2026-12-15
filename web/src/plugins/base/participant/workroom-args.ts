@@ -1,4 +1,4 @@
-// ワークルームを書くアクションが受ける引数の部品（名前・鳥・配色・新しいワークルーム・外す参加者）と、外す参加者の確かめ
+// ワークルームを書くアクションが受ける引数の部品（名前・鳥・配色・新しいワークルーム・外す参加者）と、新しいワークルームのレコードと、外す参加者の確かめ
 import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { idRef } from "../../../core/id-ref"
@@ -15,6 +15,7 @@ export const BIRD_ARGS = { bird: enumRef(BIRD_KIND.id), palette: enumRef(BIRD_PA
 export const NAME = z.string().trim().min(1).max(WORKROOM_NAME_MAX)
 
 export const NEW_WORKROOM = z.strictObject({ name: NAME, ...BIRD_ARGS })
+
 // 新しいワークルームのレコード（名前の重なりは、呼ぶ側が確かめる）
 export const newWorkroom = (
   ctx: Pick<ActionContext, "newId" | "now">,

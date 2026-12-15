@@ -5,22 +5,26 @@
 // 作業が閉じたことの管理者への知らせと、担当の AI の会話を空にする流れは、作業が替わったときの仕組み（work-change.ts）に乗る。
 // クローズリクエストは郵便と同じだけ生きる: 利用者が郵便を消すか、郵便箱の上限で落ちた物は、そのワークルームが次に尋ねるときに同じ書き込みで消す（尋ねている物でも）
 import { z } from "zod"
-import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { type Actor, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import type { MessageKey } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
-import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
+import type { ActionContext, AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef } from "../../../core/def/follow-step"
 import { problem } from "../../../core/errors"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
+import { translate } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
-import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { MAIL, mailAdded, mailNumbered, type NewMail, readsMailSender, tourMailAdded } from "../mail/subject"
 import { workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
+import { TourAISchema } from "../participant/tour-ai"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
+import { lastMade, NOT_MADE, TourDataArgsSchema } from "../usage-tour/usage-tour"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { readerIn } from "../utils/record-readers"
 
@@ -124,6 +128,17 @@ export const CLOSE_WORK_CHECK: CatalogCheckDef = catalog =>
 export const closeWorkActionOf = (catalog: CoreCatalog, work: WorkKey): string | undefined =>
   catalog.subjects.get(work.subject)?.closeWorkAction
 
+// クローズリクエストを開くのに、アクター actor のワークルームについて読む物
+function closeRequestReads(actor: Actor): readonly RecordRead[] {
+  const room = workroomOfActor(actor)
+  if (room === NO_WORKROOM) return []
+  return [
+    { subject: WORKROOM.id, id: room },
+    { subject: CLOSE_REQUEST.id, where: [{ key: "workroom", eq: room }], keysOnly: true },
+    ...readsMailSender(actor),
+  ]
+}
+
 // 参加した AI に、参加を伝える文で先に伝える（aiJoinedHint）: 作業を閉じてよいかは、郵便や問いでなくクローズリクエストで聞く
 const JOINED_HINT = `When you have finished your current work, ask the user whether it may be closed with ${kit.name("close-request-open")}, not with a mail (${kit.name("mail-send")}) or @matomezu/question:question-ask.`
 
@@ -134,15 +149,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
   // 自分のワークルーム（今の作業の写し work）と、そのワークルームのクローズリクエスト（索引キーだけ）と、郵便を足すのに読む物（郵便箱の索引キーも）
-  reads: (_args, actor) => {
-    const room = workroomOfActor(actor)
-    if (room === NO_WORKROOM) return []
-    return [
-      { subject: WORKROOM.id, id: room },
-      { subject: CLOSE_REQUEST.id, where: [{ key: "workroom", eq: room }], keysOnly: true },
-      ...readsMailSender(actor),
-    ]
-  },
+  reads: (_args, actor) => closeRequestReads(actor),
   writes: [MAIL.id],
   args: z.strictObject({
     title: CloseRequestMailSchema.shape.title,
@@ -153,51 +160,86 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     const roomId = workroomOfActor(ctx.actor)
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
-    const room = workroomIn(readerIn(ctx), roomId)
-    if (room === NO_RECORD) return { declined: `your workroom ${idInText(roomId)} is not there` }
-    if (!room.work) return { declined: "your workroom has no current work" }
-    if (!closeWorkActionOf(ctx.catalog, room.work))
-      return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }
-    // 郵便が残っている物と、郵便の消えた物（消す）
-    const mails = new Set(indexKeyRowsIn(ctx, MAIL.id).map(r => r.id))
-    const requests = indexKeyRowsIn(ctx, CLOSE_REQUEST.id).map(r => ({
-      id: r.id,
-      state: r.keys.state,
-      mail: r.keys.mail ?? "",
-    }))
-    const asking = requests.find(r => r.state === "asking" && mails.has(r.mail))
-    if (asking)
-      return {
-        declined: `your workroom has close request ${idInText(asking.id)} asking: withdraw it first (close-request-withdraw) to ask again`,
-      }
-    const id = ctx.newId()
-    // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
-    const work = room.work
-    const mail = mailAdded(mailNumbered(ctx), {
-      mail: CLOSE_REQUEST_MAIL.id,
-      from: room.name,
-      sentAt: ctx.now,
-      ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
-      props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
-    })
-    if ("declined" in mail) return mail
-    const next: CloseRequest = {
-      id,
-      workroom: roomId,
-      mail: mail.next.id,
-      work: room.work,
-      state: "asking",
-      openedAt: ctx.now,
-    }
-    const gone = requests.filter(r => !mails.has(r.mail))
+    return closeRequestOpened(ctx, roomId, args, mail => mailAdded(mailNumbered(ctx), mail))
+  },
+})
+
+// ワークルーム roomId の今の作業について尋ねる、新しいクローズリクエストと郵便（開けなければ断りの文）。その AI からの郵便は addMail が足す
+function closeRequestOpened(
+  ctx: ActionContext,
+  roomId: string,
+  args: { title: string; body?: string | undefined },
+  addMail: (mail: NewMail) => ReturnType<typeof mailAdded>,
+) {
+  const room = workroomIn(readerIn(ctx), roomId)
+  if (room === NO_RECORD) return { declined: `your workroom ${idInText(roomId)} is not there` }
+  if (!room.work) return { declined: "your workroom has no current work" }
+  if (!closeWorkActionOf(ctx.catalog, room.work))
+    return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }
+  // 郵便が残っている物と、郵便の消えた物（消す）
+  const mails = new Set(indexKeyRowsIn(ctx, MAIL.id).map(r => r.id))
+  const requests = indexKeyRowsIn(ctx, CLOSE_REQUEST.id).map(r => ({
+    id: r.id,
+    state: r.keys.state,
+    mail: r.keys.mail ?? "",
+  }))
+  const asking = requests.find(r => r.state === "asking" && mails.has(r.mail))
+  if (asking)
     return {
-      next,
-      others: [
-        { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: REMOVED })),
-      ],
-      result: { request: id },
+      declined: `your workroom has close request ${idInText(asking.id)} asking: withdraw it first (close-request-withdraw) to ask again`,
     }
+  const id = ctx.newId()
+  // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
+  const work = room.work
+  const mail = addMail({
+    mail: CLOSE_REQUEST_MAIL.id,
+    from: room.name,
+    sentAt: ctx.now,
+    ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
+    props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
+  })
+  if ("declined" in mail) return mail
+  const next: CloseRequest = {
+    id,
+    workroom: roomId,
+    mail: mail.next.id,
+    work: room.work,
+    state: "asking",
+    openedAt: ctx.now,
+  }
+  const gone = requests.filter(r => !mails.has(r.mail))
+  return {
+    next,
+    others: [
+      { subject: MAIL.id, id: mail.next.id, record: mail.next },
+      ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: REMOVED })),
+    ],
+    result: { request: id },
+  }
+}
+
+// 使い方のツアーで前に作った練習用の AI が、今の作業を閉じてよいかを尋ねる（クローズリクエスト郵便も届く）
+export const TOUR_CLOSE_REQUEST_OPEN = kit.defineAction({
+  id: "tour-close-request-open",
+  title: "Ask to close the work of a tour",
+  aiDescription:
+    "Open the practice AI's close request for its current work, with its mail, in a usage tour. matomezu does it in the window only, and it is gone when the tour ends.",
+  target: CLOSE_REQUEST.id,
+  userOnly: true,
+  windowOnly: true,
+  writes: [MAIL.id],
+  reads: ({ made }) => {
+    const ai = lastMade(made, TourAISchema)
+    return ai === NOT_MADE ? [] : closeRequestReads({ kind: "ai", workroom: { id: ai.workroom } })
+  },
+  args: TourDataArgsSchema,
+  run: (now, { made }, ctx) => {
+    if (now !== NO_RECORD) return { declined: "this opens a new close request: leave on out" }
+    const ai = lastMade(made, TourAISchema)
+    if (ai === NOT_MADE) return { declined: "the tour has made no practice AI yet" }
+    const say = (key: MessageKey) => translate(ctx.catalog.messages, ctx.lang, key)
+    const asked = { title: say(kit.message("Tour close request")), body: say(kit.message("Tour close request body")) }
+    return closeRequestOpened(ctx, ai.workroom, asked, mail => tourMailAdded(mailNumbered(ctx), ai, mail))
   },
 })
 
