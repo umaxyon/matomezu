@@ -61,6 +61,7 @@ import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
+  adminNoteOf,
   imageRemoved,
   imagesAdded,
   isBookOn,
@@ -69,7 +70,6 @@ import {
   isScreenOn,
   NO_RECIPIENT,
   NOTE,
-  NOTE_ADD,
   NOTE_LAST_RECIPIENT,
   NOTE_REMOVE,
   NOTE_SEND,
@@ -286,24 +286,17 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const { showToast } = useActions()
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [sending, setSending] = useState(false)
-  const adminAction = (label: string) => {
-    const on = stand.on
-    if (sending || vacancy !== undefined || admin === undefined || !isRecordOn(on)) return
-    const body = text.trim() ? `${label}\n${text}` : label
-    const note = noteSendOf({ ...stand, workroom: admin, text: body }, undefined, page)
-    if (note?.action !== NOTE_ADD.id) return
-    return async () => {
-      setSending(true)
-      const result = perform(note.action, note.args, on)
-      const done = result.ok && "confirmed" in result ? await result.confirmed : result
-      setSending(false)
-      if (!done.ok) {
-        showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
-        return
-      }
-      // 返事を待つ間に書き足した文や別のスタンドは閉じない
-      update(current => (current === stand ? NO_STATE : current))
+  const sendAdmin = async (note: NonNullable<ReturnType<typeof adminNoteOf>>) => {
+    setSending(true)
+    const result = perform(note.action, note.args, note.on)
+    const done = result.ok && "confirmed" in result ? await result.confirmed : result
+    setSending(false)
+    if (!done.ok) {
+      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
+      return
     }
+    // 返事を待つ間に書き足した文や別のスタンドは閉じない
+    update(current => (current === stand ? NO_STATE : current))
   }
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
@@ -362,7 +355,13 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   </TextAround>
                 </p>
               )}
-              <AdminNoteButtons labels={quick.admin.map(b => b.label)} actionFor={adminAction} />
+              <AdminNoteButtons
+                labels={quick.admin.map(b => b.label)}
+                noteFor={label =>
+                  sending || vacancy !== undefined || admin === undefined ? null : adminNoteOf(stand, admin, label)
+                }
+                onNote={sendAdmin}
+              />
             </>
           ) : (
             <>
