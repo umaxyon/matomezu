@@ -91,4 +91,3 @@ bun scripts/tester.ts --main <main の worktree>
 
 - 送る相手は、書き出しの `to`。`main_manager` のときは main_manager に送る
 - 送る文には、チケット・落ちたテスト・ログの場所・何をしてほしいかを書く。返事が要るときは「受けたら一言返して」と書く
-- 受けた知らせには、受けたと一言返す
