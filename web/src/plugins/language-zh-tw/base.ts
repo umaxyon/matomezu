@@ -1154,7 +1154,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Tour close request": "讀書會準備好了",
   "@matomezu/base:Tour close request body": "已依照你的回答安排好計畫。",
   "@matomezu/base:Editing pages": "編輯頁面",
-  "@matomezu/base:Page tour: toolbox": "在這裡按一下圖形，再按頁面即可放置。",
+  "@matomezu/base:Page tour: toolbox":
+    "把滑鼠移到頁尾上，會開啟**頁尾選單**。\n\n中間是此頁面類型可用的工具。\n\n在這裡按一下圖形，再按頁面即可放置。",
   "@matomezu/base:Footer row": "頁尾列",
   "@matomezu/base:Add page button": "新增頁面按鈕",
   "@matomezu/base:Page tour: new":

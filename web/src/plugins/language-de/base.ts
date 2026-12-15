@@ -1209,7 +1209,8 @@ export const DE_BASE = {
   "@matomezu/base:Tour close request": "Das Lerntreffen ist vorbereitet",
   "@matomezu/base:Tour close request body": "Ich habe den Plan so erstellt, wie Sie geantwortet haben.",
   "@matomezu/base:Editing pages": "Seiten bearbeiten",
-  "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
+  "@matomezu/base:Page tour: toolbox":
+    "Zeigen Sie auf die Fußzeile, um das **Fußmenü** zu öffnen.\n\nIn der Mitte stehen die Werkzeuge für diesen Seitentyp.\n\nDrücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
   "@matomezu/base:Footer row": "Fußzeile",
   "@matomezu/base:Add page button": "Knopf zum Hinzufügen einer Seite",
   "@matomezu/base:Page tour: new":

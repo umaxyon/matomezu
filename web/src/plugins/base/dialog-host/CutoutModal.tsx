@@ -27,7 +27,7 @@ export function CutoutModal({
   focus: RefObject<HTMLElement | null>
   keyScope: string
   wide?: boolean // 吹き出しを広く出す（中身に絵などを横に並べるとき）
-  above?: unknown // 出している間に開くことのあるダイアログ（替わったら、幕をその上に開き直す。あとから開いたモーダルが上に重なるため）
+  above?: string | undefined // 出している間に開くことのあるダイアログの id（替わったら、幕をその上に開き直す。あとから開いたモーダルが上に重なるため）
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)

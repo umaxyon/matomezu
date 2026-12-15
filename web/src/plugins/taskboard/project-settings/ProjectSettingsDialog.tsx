@@ -187,16 +187,21 @@ function Settings({
                     />
                   )}
                 </Field>
-                <div ref={tour.rows} className={styles.section}>
+                <div ref={tour.rows} className={styles.addedRows}>
                   <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
                 </div>
                 <ExportSection project={project.id} name={project.name} />
               </div>
               <div className={styles.fill} hidden={tab !== "tags"}>
-                <TagSettings tags={tags} repeated={repeatedTags} />
+                <TagSettings
+                  preset={tour.at === "tags" ? tags.rows[0]?.key : undefined}
+                  tags={tags}
+                  repeated={repeatedTags}
+                />
               </div>
               <div className={styles.fill} hidden={tab !== "lanes"}>
                 <LaneSettings
+                  preset={tour.at === "lanes" ? lanes.rows.find(r => r.kind === "lane" && r.working)?.key : undefined}
                   lanes={lanes}
                   repeated={repeatedLanes}
                   hides={hidesTickets(project, lanes.rows, tickets)}
