@@ -168,7 +168,8 @@ func TestModelHookSendsTheModel(t *testing.T) {
 }
 
 // コンテキストの量のフックは、読めた量と上限を、読めなければ読めないと、セッション id と AI のプログラムのプロセス id と、ツールを使い終えた・ターンが終わった印を添えて送る。
-// サブエージェントの中のフックは量を読まずにツールを使い終えた・許可を求めた印だけを送り、セッション id の無い入力は送らない。常駐が立っていなければ何もしない
+// サブエージェントの中のフックは量を読まずにツールを使い終えた・許可を求めた・許可の問いに答えた印だけを送り、セッション id の無い入力は送らない。常駐が立っていなければ何もしない。
+// 許可の問いに答えた知らせ（matomezu の mod の PermissionAnswered と Interrupt）は量を読まず、mod の物はツールの鍵を添える
 func TestContextUseHookSendsTheUse(t *testing.T) {
 	var sent []string
 	api := func(body []byte) ([]byte, error) { sent = append(sent, string(body)); return []byte("{}"), nil }
@@ -187,6 +188,9 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PermissionRequest","agent_id":"a1","tool_name":"Bash"}`,
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"UserPromptSubmit","agent_id":"a1"}`,
 		`{"hook_event_name":"PostToolUse","transcript_path":"/t/S1.jsonl"}`,
+		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PermissionAnswered","tool_name":"Bash"}`,
+		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PermissionAnswered","agent_id":"a1","tool_name":"Bash"}`,
+		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"Interrupt"}`,
 	} {
 		hook := readHookInput(strings.NewReader(in))
 		hook.Host = "100"
@@ -201,6 +205,9 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
+		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
+		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
+		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 	}
 	if strings.Join(sent, "\n") != strings.Join(want, "\n") || reads != 2 {
 		t.Fatalf("sent = %v, reads = %d", sent, reads)
@@ -539,5 +546,19 @@ func TestToolKeyMatchesTheAskedToolWithTheUsedOne(t *testing.T) {
 	}
 	if toolKey(hookInput{}) != "" {
 		t.Fatal("a key without a tool name")
+	}
+}
+
+// matomezu の Claude Code の mod が、許可の問いに答えたと渡すフックの入力のイベント名は、hookEvent が読む名前と同じ
+func TestModAnswersWithTheEventNameTheHookReads(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "clients", "claude-code", "hooks", "answers.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `export const ANSWERED_EVENT = "`+PermissionAnsweredName+`"`) {
+		t.Fatalf("answers.ts does not name %q", PermissionAnsweredName)
+	}
+	if hookEvent(PermissionAnsweredName) != aiwire.EventPermissionAnswered {
+		t.Fatal("hookEvent does not read the mod's event")
 	}
 }
