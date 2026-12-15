@@ -18,6 +18,7 @@ import { SCREEN_TOGGLE } from "../../base"
 import {
   AvatarView,
   Band,
+  CornerCount,
   GearIcon,
   HelpIcon,
   IconButton,
@@ -176,7 +177,7 @@ function ScreenTileButton({ tile, shown, onShow }: { tile: ScreenTile; shown: bo
     <TileButton
       tile={{
         label: translate(tile.title),
-        icon: <TileIcon id={id} icon={tile.icon} />,
+        icon: <TileIcon id={id} icon={tile.icon} useCount={tile.useCount} />,
         onClick: () => (dialog ? openDialog(dialog) : onShow(id)),
         pressed: shown,
         command: tile.command,
@@ -215,7 +216,7 @@ function PanelTileButton({ tile }: { tile: PanelTile }) {
     <TileButton
       tile={{
         label: translate(tile.title),
-        icon: <TileIcon id={tile.id} icon={tile.icon} />,
+        icon: <TileIcon id={tile.id} icon={tile.icon} useCount={tile.useCount} />,
         onClick: () => toggle(entries),
         pressed: open,
         command: tile.command,
@@ -227,13 +228,26 @@ function PanelTileButton({ tile }: { tile: PanelTile }) {
   )
 }
 
-// ボタンの絵（ボタンを置くプラグインの絵が投げたら、絵を出さない。名前は tip と aria-label に残る）
-function TileIcon({ id, icon }: { id: string; icon: ReactNode }) {
+// ボタンの絵と、角の数（ボタンを置くプラグインの絵や数を読むフックが投げたら、それだけを出さない。名前は tip と aria-label に残る）
+function TileIcon({ id, icon, useCount }: { id: string; icon: ReactNode; useCount?: () => number }) {
   return (
-    <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id }} fallback={null}>
-      {icon}
-    </PluginViewBoundary>
+    <>
+      <PluginViewBoundary origin={{ kind: kit.name("content-area-tile"), id }} fallback={null}>
+        {icon}
+      </PluginViewBoundary>
+      {useCount && (
+        <PluginViewBoundary origin={{ kind: kit.name("content-area-tile-count"), id }} fallback={null}>
+          <span className={styles.count}>
+            <TileCount use={useCount} />
+          </span>
+        </PluginViewBoundary>
+      )}
+    </>
   )
+}
+
+function TileCount({ use }: { use: () => number }) {
+  return <CornerCount total={use()} />
 }
 
 // 画面のボタン 1 つ（ランドマークがあれば、それと準備を付ける）
