@@ -27,7 +27,7 @@
 .remove:hover {
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
-/* チケットカードのタグの並び: 決めた行数に入るだけ並べ、入らない分は「+N」 */
+/* チケットカードのタグの並び: 2 行に入るだけ並べ、入らない分は「+N」 */
 .fit {
   display: flex;
   flex: 1;
