@@ -30,7 +30,7 @@ import {
   TextField,
 } from "../../base/ui"
 import { kit } from "../kit"
-import { NO_DONE_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
+import { NO_LANE, PROJECT, PROJECT_NAME_MAX } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { TICKET } from "../ticket"
 import { useSettingsTour } from "../tour/settings-refs"
@@ -89,7 +89,8 @@ function Settings({
   const [cardSize, setCardSize] = useState(project.cardSize)
   const [cardShows, setCardShows] = useState(project.cardShows)
   const [laneShows, setLaneShows] = useState(project.laneShows)
-  const [doneKey, setDoneKey] = useState(project.doneLane ?? NO_DONE_LANE) // 完了のレーンに選んだ行の鍵（もうあるレーンは id。無ければ none）
+  const [doneKey, setDoneKey] = useState(project.doneLane ?? NO_LANE) // 完了のレーンに選んだ行の鍵（もうあるレーンは id。無ければ none）
+  const [workingKey, setWorkingKey] = useState(project.workingLane ?? NO_LANE) // 作業中のレーンに選んだ行の鍵（同じ形）
   const [refused, setRefused] = useState<string | null>(null)
   const others = useRecords(PROJECT.id, { where: [] }).filter(p => p.id !== project.id)
   const tickets = useRecords(TICKET.id, { where: [] })
@@ -109,7 +110,7 @@ function Settings({
     const done = await actions.performConfirmed(
       PROJECT_UPDATE.id,
       {
-        ...updateArgsOf(name, prefix, lanes.rows, tags.rows, doneKey, cardSize, cardShows, laneShows),
+        ...updateArgsOf(name, prefix, lanes.rows, tags.rows, doneKey, workingKey, cardSize, cardShows, laneShows),
         storyPrefix: storyPrefix.trim(),
       },
       {
@@ -201,12 +202,14 @@ function Settings({
               </div>
               <div className={styles.fill} hidden={tab !== "lanes"}>
                 <LaneSettings
-                  preset={tour.at === "lanes" ? lanes.rows.find(r => r.kind === "lane" && r.working)?.key : undefined}
+                  preset={tour.at === "lanes" ? project.workingLane : undefined}
                   lanes={lanes}
                   repeated={repeatedLanes}
                   hides={hidesTickets(project, lanes.rows, tickets)}
                   done={doneKey}
                   onDone={setDoneKey}
+                  working={workingKey}
+                  onWorking={setWorkingKey}
                   doneBlocked={doneBlocked}
                   count={laneShows.count}
                   onCount={count => setLaneShows({ ...laneShows, count })}

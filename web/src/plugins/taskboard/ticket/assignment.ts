@@ -3,7 +3,7 @@ import { type ActionContext, isUser, workroomOfActor } from "../../../plugin-api
 import { isAdminActor } from "../../base"
 import { type Records, workroomsOf } from "../by"
 import { type CurrentWork, currentWorksOf, currentWorkWrite, switchedWork, withWaitTickets } from "../current-work/work"
-import { firstWorkingLane, inDoneLane, inWorkingLane, laneToWorkOn, type Project } from "../project"
+import { inDoneLane, inWorkingLane, laneToWorkOn, type Project } from "../project"
 import { pickAll } from "./pick"
 import { resolve } from "./resolve"
 
@@ -71,7 +71,7 @@ export function currentWorkWritesFor(
 }
 
 // レーンを指さずに担当を before から after に変えたときの、チケットのレーン（変える前は lane）。
-// 担当が新しく入ったら作業中のレーン（並びで最初）へ移す。作業中のレーン・完了のレーンにあるとき・作業中のレーンが無いときは lane のまま
+// 担当が新しく入ったら作業中のレーンへ移す。作業中のレーン・完了のレーンにあるとき・作業中のレーンが無いときは lane のまま
 export function laneForNewAssignees(
   project: Project,
   lane: string,
@@ -80,5 +80,5 @@ export function laneForNewAssignees(
 ): string {
   if (!after.some(w => !before.includes(w))) return lane
   if (inWorkingLane(project, lane) || inDoneLane(project, lane)) return lane
-  return firstWorkingLane(project) ?? lane
+  return project.workingLane ?? lane
 }

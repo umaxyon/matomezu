@@ -85,3 +85,37 @@ test("a won game shows the cleared result with the time", () => {
   expect(within(result).getByText(/^⏱ \d+:\d\d$/)).toBeTruthy()
   expect(within(result).getByRole("button", { name: "もう一度" })).toBeTruthy()
 })
+
+test("the beginner card is only in the working lane of the top board, and follows it to another lane", () => {
+  const m = createMatomezu({
+    plugins: BUILTIN_UI,
+    added: [MINIGAMES_UI],
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+  })
+  const perform = m.actions.perform as (id: string, args: object, on?: object) => unknown
+  perform("@matomezu/taskboard:project-add", { name: "P" })
+  perform("@umaxyon/minigames:mines-start", { place: "card", level: "beginner", w: 8, h: 8, count: 8, seed: 1 })
+  const project = () =>
+    Object.values(m.state.getState().records["@matomezu/taskboard:project"] ?? {})[0] as {
+      id: string
+      workingLane?: string
+      lanes: { kind: string; id?: string }[]
+    }
+  render(
+    <MatomezuProvider instance={m} layout={placeAdded(DEFAULT_LAYOUT, m.plugins)}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  fireEvent.click(screen.getAllByRole("button", { name: "プロジェクト", hidden: true })[0] as HTMLElement)
+  const lanesWithCard = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-lane]")]
+      .filter(l => l.querySelector("[data-closed]"))
+      .map(l => l.dataset.lane)
+  expect(lanesWithCard()).toEqual([project().workingLane])
+  const other = project().lanes.find(l => l.kind === "lane" && l.id !== project().workingLane)?.id
+  act(() => {
+    perform("@matomezu/taskboard:project-update", { workingLane: other }, { record: project().id })
+  })
+  expect(lanesWithCard()).toEqual([other])
+})

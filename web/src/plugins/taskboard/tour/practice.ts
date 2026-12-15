@@ -86,7 +86,7 @@ export const TOUR_PRACTICE_TICKET_ASSIGN = kit.defineAction({
   id: "tour-practice-ticket-assign",
   title: "Start the practice ticket",
   aiDescription:
-    "Have the practice AI of a usage tour start the practice ticket, as its assignee in a working lane. matomezu does it in the window only, and it is gone when the tour ends.",
+    "Have the practice AI of a usage tour start the practice ticket, as its assignee in the working lane. matomezu does it in the window only, and it is gone when the tour ends.",
   target: HISTORY_SUBJECT,
   userOnly: true,
   windowOnly: true,
