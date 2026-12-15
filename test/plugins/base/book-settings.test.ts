@@ -85,24 +85,17 @@ test("AI に見せるページの settings の形は、ページのタイプの�
     ]),
   )
   expect(byType).toEqual({
-    "@matomezu/dir:dir": [
-      "@matomezu/base:page-theme",
-      "@matomezu/base:page-paper-color",
-      "@matomezu/dir:notes",
-      "@matomezu/base:background-print",
-    ],
+    "@matomezu/dir:dir": ["@matomezu/base:page-theme", "@matomezu/base:page-paper-color", "@matomezu/dir:notes"],
     "@matomezu/drawing:drawing": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/line:line-route",
-      "@matomezu/base:background-print",
     ],
     "@matomezu/flowchart:flowchart": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/line:line-route",
       "@matomezu/flowchart:flow-direction",
-      "@matomezu/base:background-print",
     ],
     "@matomezu/html:html": ["@matomezu/base:page-paper-color"],
     "@matomezu/image:image": ["@matomezu/base:page-paper-color"],
@@ -123,7 +116,6 @@ test("AI に見せるページの settings の形は、ページのタイプの�
       "@matomezu/tree:node-size",
       "@matomezu/tree:node-shape",
       "@matomezu/tree:line-shape",
-      "@matomezu/base:background-print",
     ],
     "@matomezu/workroom-note:workroom-note": null,
     "@matomezu/project-glossary:project-glossary": null,

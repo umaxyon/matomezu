@@ -11,7 +11,7 @@ import { VisitorChip } from "../visitor/VisitorMarks"
 import { SCREEN_LAYERS } from "../window/slots"
 import { STAGE_BODY } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
-import { BackgroundBand, BackgroundButton, BackgroundPrintControl, BinderBackgroundLayControl } from "./BackgroundParts"
+import { BackgroundBand, BackgroundButton } from "./BackgroundParts"
 import { FooterCloseButton, FooterWidenButton } from "./FooterButtons"
 import { STAGE_ICONS } from "./icons"
 import { BookContentLayer, PaperLayer, PrintAreaLayer } from "./layers"
@@ -60,18 +60,6 @@ export const BACKGROUND_BUTTON = defineWidget({
   title: kit.message("Background button"),
   slots: STAGE_SLOTS,
   view: BackgroundButton,
-})
-export const BACKGROUND_PRINT_CONTROL = defineWidget({
-  id: kit.name("background-print-control"),
-  title: kit.message("Background printing"),
-  slots: STAGE_SLOTS,
-  view: BackgroundPrintControl,
-})
-export const BINDER_BACKGROUND_LAY_CONTROL = defineWidget({
-  id: kit.name("binder-background-lay-control"),
-  title: kit.message("Binder background laying"),
-  slots: STAGE_SLOTS,
-  view: BinderBackgroundLayControl,
 })
 export const FOOTER_CLOSE_BUTTON = defineWidget({
   id: kit.name("footer-close-button"),
