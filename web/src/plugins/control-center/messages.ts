@@ -126,6 +126,13 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Talk to the AI in its terminal": { en: "Talk to the AI in its terminal", ja: "AI のターミナルに声をかけてください" },
   "Talk to the AI in its app": { en: "Talk to the AI in its app", ja: "AI のアプリに声をかけてください" },
   "Talk to the AI": { en: "Talk to the AI", ja: "AI に声をかけてください" },
+  "Waiting for permission to use a tool": {
+    en: "Waiting for permission to use a tool",
+    ja: "ツールの許可を待っています",
+  },
+  "Answer in the AI's terminal": { en: "Answer in the AI's terminal", ja: "AI のターミナルで答えてください" },
+  "Answer in the AI's app": { en: "Answer in the AI's app", ja: "AI のアプリで答えてください" },
+  "Answer the AI": { en: "Answer the AI", ja: "AI に答えてください" },
   "matomezu update, AI session restart needed": {
     en: "matomezu update\nAI session restart needed",
     ja: "matomezu更新\n要AIセッション再起動",

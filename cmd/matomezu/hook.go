@@ -346,6 +346,12 @@ func hookEvent(name string) string {
 		return aiwire.EventTurnEnded
 	case "PermissionRequest":
 		return aiwire.EventPermissionAsked
+	case "Interrupt", PermissionAnsweredName:
+		return aiwire.EventPermissionAnswered
 	}
 	return ""
 }
+
+// PermissionAnsweredName は、AI のプログラムのフックには無い、利用者がツールの使用の許可の問いに答えたことの、フックの入力のイベント名
+// （Claude Code の matomezu の mod が、許されたツールが動き出す前に、そのツールの名前と入力を添えて context-use に渡す）
+const PermissionAnsweredName = "PermissionAnswered"

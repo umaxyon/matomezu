@@ -243,6 +243,10 @@ func (codexContextUseCmd) Run() error {
 	hook := stdinHook()
 	run := findRun()
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
+		// 問いには Codex の自動の判定が答え、利用者の画面には出ない（鳥に許可待ちの印を出さない）
+		return nil
+	}
 	hook.Host = codexHookHost(run)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	if hook.HookEventName == codexprogram.PostCompactName {

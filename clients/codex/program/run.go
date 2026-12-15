@@ -86,7 +86,7 @@ func RunEvent(hookEventName string) string {
 		return RunEventTurn
 	case "PostToolUse":
 		return RunEventTool
-	case "PermissionRequest":
+	case PermissionRequestName:
 		return RunEventAsk
 	case "Stop", "Interrupt":
 		return RunEventIdle
@@ -139,6 +139,9 @@ const ClearRefused = "is disabled while a task is in progress"
 // ClearWait は、ClearCommand を打ってから、新しい会話への文を打つまでに置く間（/clear にはフックが来ないので、待つ物が無い。
 // 長い会話を片付ける間を見込む。この間に ClearRefused が書かれなければ、空にしたと見る）
 const ClearWait = 2 * time.Second
+
+// PermissionRequestName は、ツールの使用の許可を求めるフックの名前（hook_event_name）
+const PermissionRequestName = "PermissionRequest"
 
 // PostCompactName は、会話のコンパクトのあとのフックの名前（hook_event_name）
 const PostCompactName = "PostCompact"

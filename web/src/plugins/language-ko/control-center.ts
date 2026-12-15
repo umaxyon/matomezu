@@ -50,6 +50,10 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Talk to the AI in its terminal": "AI의 터미널에서 대화",
   "@matomezu/control-center:Talk to the AI in its app": "AI의 앱에서 대화",
   "@matomezu/control-center:Talk to the AI": "AI와 대화",
+  "@matomezu/control-center:Waiting for permission to use a tool": "도구 사용 허가를 기다리는 중",
+  "@matomezu/control-center:Answer in the AI's terminal": "AI의 터미널에서 답하기",
+  "@matomezu/control-center:Answer in the AI's app": "AI의 앱에서 답하기",
+  "@matomezu/control-center:Answer the AI": "AI에게 답하기",
   "@matomezu/control-center:matomezu update, AI session restart needed": "matomezu 업데이트\nAI 세션 재시작 필요",
   "@matomezu/control-center:How to restart the AI session": "AI 세션을 종료한 뒤 다시 시작",
   "@matomezu/control-center:The update is not in the session":

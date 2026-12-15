@@ -243,9 +243,14 @@ func (h *runner) keys(in *os.File) {
 		n, err := in.Read(buf)
 		if n > 0 {
 			h.mu.Lock()
-			h.gate.Keys(buf[:n], time.Now())
+			session := h.gate.Session // 問いに答えたキーが会話を分からなくする（Session を空にする）前の物
+			answered := h.gate.Keys(buf[:n], time.Now())
 			_, werr := h.ptmx.Write(buf[:n])
 			h.mu.Unlock()
+			if answered && h.opts.Answered != nil {
+				// 知らせるのを待たずに、次のキーを読む
+				go h.opts.Answered(session)
+			}
 			if werr != nil {
 				return
 			}
