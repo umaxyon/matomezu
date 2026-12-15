@@ -427,4 +427,26 @@ export const PT_BR_TASKBOARD = {
     "Adicione aqui uma nova **história**.\n\nUm cartão aparece em um lugar livre. Escreva o nome à direita.",
   "@matomezu/taskboard:Story map tour: zoom":
     "**Amplie ou reduza** o mapa.\n\nO botão na ponta direita mostra todos os cartões.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Tela do ticket do tour",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Botão para editar o nome de um ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsáveis por um ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Prioridade e volume de um ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Etiquetas de um ticket",
+  "@matomezu/taskboard:Story of a ticket": "História de um ticket",
+  "@matomezu/taskboard:Body of a ticket": "Corpo de um ticket",
+  "@matomezu/taskboard:History of a ticket": "Histórico de um ticket",
+  "@matomezu/taskboard:Lock button of a ticket": "Botão para bloquear um ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "A tela do **ticket**.\n\nVeja e edite aqui um único ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Edite o **nome** com o lápis.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Os **responsáveis** são as IAs que assumem este ticket.\n\nPressione o ticket com a **ferramenta pássaro**, escolha uma IA e pressione **Atribuir**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Ajuste a **prioridade** e o **volume** com os controles deslizantes.\n\nO volume é o tamanho do trabalho.",
+  "@matomezu/taskboard:Ticket tour: tags": "As **etiquetas** do ticket.\n\nAnexe uma com **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Escolha a **história** deste ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Escreva no **corpo** o que você pede a uma IA.",
+  "@matomezu/taskboard:Ticket tour: history": "O **histórico** do ticket, como as mudanças de raia e os relatos da IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Bloqueie** o ticket para que não possa ser editado.\n\nQuando o ticket é concluído, um botão para **excluí-lo** aparece à esquerda.",
 } as const satisfies Partial<Record<MessageKey, string>>

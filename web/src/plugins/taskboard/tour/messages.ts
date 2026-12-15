@@ -1,4 +1,4 @@
-// 使い方のツアー「タスクボード」「ストーリーマップ」（index.ts）と、そのスポットが指すランドマーク・ツアー用データの文言
+// 使い方のツアー「タスクボード」「ストーリーマップ」「チケット」（index.ts）と、そのスポットが指すランドマーク・ツアー用データの文言
 import { defineMessages } from "../../../plugin-api"
 
 export const TOUR_MESSAGES = defineMessages({
@@ -114,5 +114,48 @@ export const TOUR_MESSAGES = defineMessages({
   "Story map tour: zoom": {
     en: "**Zoom** the map in and out.\n\nThe button at the right end fits all the cards.",
     ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
+  },
+  "Ticket tour": { en: "Ticket", ja: "チケット" },
+  "Ticket screen of the tour": { en: "Ticket screen of the tour", ja: "ツアーのチケットスクリーン" },
+  "Edit button of a ticket's name": { en: "Edit button of a ticket's name", ja: "チケットの名前を直すボタン" },
+  "Assignees of a ticket": { en: "Assignees of a ticket", ja: "チケットの担当" },
+  "Priority and volume of a ticket": { en: "Priority and volume of a ticket", ja: "チケットの優先度と量" },
+  "Tags of a ticket": { en: "Tags of a ticket", ja: "チケットのタグ" },
+  "Story of a ticket": { en: "Story of a ticket", ja: "チケットのストーリー" },
+  "Body of a ticket": { en: "Body of a ticket", ja: "チケットの本文" },
+  "History of a ticket": { en: "History of a ticket", ja: "チケットの履歴" },
+  "Lock button of a ticket": { en: "Lock button of a ticket", ja: "チケットのロックのボタン" },
+  "Ticket tour: whole": {
+    en: "The **ticket screen**.\n\nSee and edit one ticket here.",
+    ja: "**チケットスクリーン**です。\n\nチケット 1 枚を、ここで見て直します。",
+  },
+  "Ticket tour: name": { en: "Edit the **name** with the pencil.", ja: "**名前**は、鉛筆で直します。" },
+  "Ticket tour: assignees": {
+    en: "The **assignees**: the AIs that take this ticket.\n\nPick the ticket with the **bird tool**, choose an AI, and press **Assign**.",
+    ja: "**担当**は、このチケットを受け持つ AI です。\n\n**鳥ツール**でチケットを押し、AI を選んで［担当にする］を押します。",
+  },
+  "Ticket tour: steps": {
+    en: "Set the **priority** and the **volume** with the sliders.\n\nThe volume is the size of the work.",
+    ja: "**優先度**と**量**は、つまみで決めます。\n\n量は、作業の大きさです。",
+  },
+  "Ticket tour: tags": {
+    en: "The **tags** of the ticket.\n\nAttach one with the **+** button.",
+    ja: "チケットの**タグ**です。\n\n［＋］で付けます。",
+  },
+  "Ticket tour: story": {
+    en: "Choose the **story** this ticket is in.",
+    ja: "このチケットを入れる**ストーリー**を選びます。",
+  },
+  "Ticket tour: body": {
+    en: "Write what you ask an AI to do in the **body**.",
+    ja: "AI に頼むことは、**本文**に書きます。",
+  },
+  "Ticket tour: history": {
+    en: "The **history** of the ticket, such as moves between lanes and what the AI reported.",
+    ja: "チケットの**履歴**です。\n\nレーンの移動や、AI の報告が並びます。",
+  },
+  "Ticket tour: lock": {
+    en: "**Lock** the ticket to keep it from being edited.\n\nWhen the ticket is done, a button to **delete** it appears on the left.",
+    ja: "**ロック**すると、チケットを直せなくなります。\n\nチケットが完了すると、左に**削除**のボタンが出ます。",
   },
 })
