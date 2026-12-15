@@ -33,7 +33,7 @@ export type TourMade = Readonly<Record<string, unknown>>
 const NOTHING_MADE: TourMade = {}
 
 // 使い方のツアーを始める関数（useStartTour と同じ。スポットは絵を持て、ツアー用データを開ける。base の中だけで使う）。
-// data を渡すと、窓の中だけの書き込みを始めて、ツアー用データを作るアクション data.actions を、並びの順に引数 { tour: data.tour } で行い、
+// data を渡すと、窓の中だけの書き込みを始めて、ツアー用データを作るアクション data.actions を、並びの順に引数 { tour: data.tour, made: それまでに作った物 } で行い、
 // 作った物から spotsOf がスポットの並びを決める。どれかが断られたら、書き込みを捨てて始めず、トーストで知らせる
 export function useStartUsageTour(): (
   key: string,
@@ -64,7 +64,7 @@ export function useStartUsageTour(): (
         instance.startWindowOnly()
         const perform = instance.actions.performById
         for (const action of data.actions) {
-          const done = perform(action, { tour: data.tour }, undefined)
+          const done = perform(action, { tour: data.tour, made }, undefined)
           if (done.ok && !("confirmed" in done)) {
             made = { ...made, [action]: done.result }
             continue

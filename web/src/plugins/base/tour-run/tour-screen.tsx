@@ -1,4 +1,4 @@
-// ツアーのスクリーン: ツアーのブックの中の場所は、始めたスクリーンに触らず、ツアーが開く一時スクリーンで見せる（開いたままにする枚数で数えず、裏のスクリーンを閉じない）。
+// ツアーのスクリーン: ツアーのブックの中の場所と、ツアー用データを見せるスクリーンは、始めたスクリーンに触らず、ツアーが開く一時スクリーンで見せる（開いたままにする枚数で数えず、裏のスクリーンを閉じない）。
 // 終えて始めた場所に戻るなら閉じ、ここに留まるなら一時の印を外してふつうのスクリーンにする
 // スポットが見せる画面（スポットの view: スクリーンの定義の id か、スクリーンが中に描くと名乗った画面の id）: スポットを見せる前に、窓をその画面にする。
 // カレントスクリーンがその定義の物なら、そのまま。でなければ、その画面を中に描くスクリーン（定義の viewsInside。カレントスクリーンを先に探す）をカレントにし、中の画面を出す宣言に値を入れる
@@ -17,6 +17,7 @@ import {
   stageListOf,
   type WindowState,
 } from "../../../core/window"
+import { SCREEN_REFUSED } from "../../../store/actions"
 import type { PluginValues } from "../../../store/plugin-state"
 import { useReadPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useInstance, useReadState, useStoreActions } from "../../../ui/store-context"
@@ -24,7 +25,7 @@ import { useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { type BookSpot, useShowSpotAt } from "../stand/show-place"
 import { viewInsideOf } from "../window/views-inside"
-import { sideOf, splitTour, type TourSpot } from "./spot"
+import { type OpenedScreen, sideOf, splitTour, type TourSpot } from "./spot"
 import {
   NO_TOUR_SCREEN,
   NOTHING_TO_REOPEN,
@@ -50,6 +51,8 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
       if (!run) return
       let stages = tourStages(read().window, run.tourScreen)
       if (stages.length === 0) {
+        // 前のスポットがブックでない物を開いていたなら、それを閉じてから
+        closeTourScreen(actions, run)
         const win = read().window
         const first = actions.openTransientStage()
         if (first === NO_STAGE) return
@@ -67,6 +70,31 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
       showAt(stage, spot, () => then(stage))
     },
     [actions, read, readRun, update, showAt],
+  )
+}
+
+// 見せているツアーの、ツアー用データを見せるスクリーン opens を、ツアーのスクリーンとして見せる関数: 前のスポットが同じ物を開いていればそれを
+// カレントスクリーンにし、ほかの物なら閉じてから開く
+export function useShowTourMadeScreen(): (opens: OpenedScreen) => void {
+  const actions = useStoreActions()
+  const read = useReadState()
+  const readRun = useReadPluginState(kit, TOUR_RUN)
+  const update = useUpdatePluginState(kit, TOUR_RUN)
+  return useCallback(
+    opens => {
+      const run = readRun()
+      if (!run) return
+      const now = read().window.screens.find(s => s.id === run.tourScreen)
+      if (now?.transient && now.def === opens.screen && sameData(now.props, opens.props)) {
+        actions.makeScreenCurrent(now.id)
+        return
+      }
+      closeTourScreen(actions, run)
+      const id = actions.openTransientScreen(opens.screen, opens.props)
+      const tourScreen = id === SCREEN_REFUSED ? NO_TOUR_SCREEN : id
+      update(was => (was && was.key === run.key ? { ...was, tourScreen } : was))
+    },
+    [actions, read, readRun, update],
   )
 }
 

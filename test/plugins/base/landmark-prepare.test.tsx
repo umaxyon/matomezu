@@ -38,6 +38,24 @@ test("見えている入れ物の準備だけを呼び、離すと戻す。keep 
   expect(calls).toEqual(["shown", "shown back", "shown"])
 })
 
+test("準備がまだ 1 つも登録されていなければ、描かれるのを待って呼ぶ。待つ間に離したら呼ばない", async () => {
+  const frames = async () => {
+    for (let i = 0; i < 3; i++) await new Promise(done => requestAnimationFrame(done))
+  }
+  const calls: string[] = []
+  const release = presentLandmark(NAME)
+  render(<Holder shown calls={calls} />)
+  await frames()
+  expect(calls).toEqual(["shown"])
+  release(false)
+  expect(calls).toEqual(["shown", "shown back"])
+  cleanup()
+  presentLandmark(NAME)(false)
+  render(<Holder shown calls={calls} />)
+  await frames()
+  expect(calls).toEqual(["shown", "shown back"])
+})
+
 test("入れ物が外れた準備は呼ばない", () => {
   const calls: string[] = []
   const { unmount } = render(<Holder shown calls={calls} />)

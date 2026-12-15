@@ -3,12 +3,13 @@
 // タグはプロジェクトの順で、入らない分は「+N」
 // 押す（クリック・Space）か Enter でチケットスクリーンを開く（鳥ツールの間は、押すとスタンドを出し、Enter は開く。上下に分けて見せていれば閉じる。開き方は useOpenTicket の card）。右クリックでチケットカードのメニュー（ticket-context）を開く。上下に分けて見せているチケットのカードは色を付ける（data-open）。
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
-import { type MouseEvent, memo } from "react"
+import { type MouseEvent, memo, useMemo } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { EmojiText, OneLineText, type useAnchorRef } from "../../base/ui"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
 import type { Ticket } from "../ticket"
+import { all } from "../tour/tour-refs"
 import { AssigneeStack } from "./AssigneeStack"
 import { CardTags } from "./CardTags"
 import styles from "./LaneView.module.css"
@@ -45,6 +46,7 @@ export const TicketCardView = memo(function TicketCardView({
   open,
   lit,
   actions,
+  tour,
 }: {
   size: CardSize
   shows: CardShows
@@ -56,13 +58,16 @@ export const TicketCardView = memo(function TicketCardView({
   open: boolean // このチケットを上下に分けて見せている
   lit: boolean // ボードの案内がこのカードを照らしている
   actions: CardActions
+  tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ）
 }) {
+  const anchor = actions.anchor(ticket.id)
+  const attach = useMemo(() => (tour ? all(anchor, tour) : anchor), [anchor, tour])
   const show = () => actions.open(ticket.id)
   const volumeShown = shows.volume && ticket.volume !== "none"
   return (
     // biome-ignore lint/a11y/useSemanticElements: 中に担当の鳥など押せる物を持つので、button にはできない
     <div
-      ref={actions.anchor(ticket.id)}
+      ref={attach}
       className={styles.card}
       data-card={ticket.id}
       data-size={size}

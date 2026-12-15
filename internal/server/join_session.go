@@ -317,6 +317,7 @@ func (h *Hub) settleNotes() error {
 	for id := range h.participantNotes {
 		if !known[id] {
 			delete(h.participantNotes, id)
+			delete(h.checksReplies, id)
 		}
 	}
 	return h.putParticipantNotes()

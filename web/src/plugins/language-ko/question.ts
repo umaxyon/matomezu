@@ -3,6 +3,11 @@ import type { MessageKey } from "../../plugin-api"
 
 export const KO_QUESTION = {
   "@matomezu/question:Question": "질문",
+  "@matomezu/question:Make the question of a tour": "투어의 질문 만들기",
+  "@matomezu/question:Tour question": "모이는 방식",
+  "@matomezu/question:Tour question text": "스터디를 어떤 방식으로 열까요?",
+  "@matomezu/question:Tour choice: online": "온라인",
+  "@matomezu/question:Tour choice: room": "회의실에서",
   "@matomezu/question:Ask the user": "사용자에게 질문",
   "@matomezu/question:Not asked yet": "아직 묻지 않음",
   "@matomezu/question:Closed without answering": "답변 없이 닫음",

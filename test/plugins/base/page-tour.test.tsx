@@ -29,6 +29,7 @@ import {
   USAGE_TOUR,
   USAGE_TOUR_CHECK,
   USAGE_TOURS_DIALOG,
+  type UsageTourData,
   WITHOUT_TOUR_DATA,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { RIGHT_PRESS_PICTURE } from "../../../web/src/plugins/control-center/usage-tour"
@@ -93,6 +94,9 @@ function start(store: Store, title: string) {
   fireEvent.click(within(row).getByRole("button", { name: "始める" }))
 }
 
+// ツアー「ページの直し方」のスポットの数
+const SPOTS = (PAGE_TOUR.data as UsageTourData).spots.length
+
 test("作例 2 枚のブックをバックヤードに作り、利用者の言語の題を付ける", () => {
   const base = libraryWith(SAMPLE_BOOKS)
   const library = { ...base, folders: { ...base.folders, [YARD_ROW.id]: YARD_ROW } }
@@ -154,7 +158,7 @@ for (const others of ["held", "metas"] as const)
     expect(ids).toHaveLength(2)
     expect(pageIds()).toEqual(ids)
     expect(drawn()).toBe(items)
-    for (let i = 0; i < 6; i++) press("次へ")
+    for (let i = 0; i < SPOTS - 2; i++) press("次へ")
     press("終わる")
     expect(tourBook(store)).not.toBe(made)
     expect(store.windowOnly()).toBe(false)
@@ -278,7 +282,7 @@ test("終わりのアクションは、ツアー用データを捨てたあと�
   const run = pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN)!
   const report = { action: TOUR_REPORT.id, record: "t1" } as const
   act(() => store.setPluginState(TOUR_RUN.id, WINDOW_PLACE, { ...run, report }))
-  for (let i = 0; i < 7; i++) press("次へ")
+  for (let i = 0; i < SPOTS - 1; i++) press("次へ")
   press("終わる")
   await act(() => Bun.sleep(1))
   expect(sent.map(bulk => bulk.map(a => a.action))).toEqual([[TOUR_REPORT.id]])
@@ -301,7 +305,7 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
-test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook が tourData に無いときは error", () => {
+test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook・madeScreen が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
@@ -318,6 +322,7 @@ test("ツアー用データのアクションが無い・利用者だけの物�
   const actions = BUILTIN_PARTS.actions.map(a => (a.id === kept.id ? kept : a)) as typeof BUILTIN_PARTS.actions
   expect(codes({}, { ...BUILTIN_PARTS, actions })).toEqual(["E453"])
   expect(codes({ spots: [{ ...spots[0], madeBook: "@matomezu/base:nothing" }] })).toEqual(["E454"])
+  expect(codes({ spots: [{ ...spots[0], madeScreen: "@matomezu/base:nothing" }] })).toEqual(["E454"])
 })
 
 test('ツアー用データの、書庫が対象のアクションが readsPages: "meta" を書いていなければ error', () => {

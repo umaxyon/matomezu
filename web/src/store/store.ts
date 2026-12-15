@@ -923,7 +923,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       // 始めていない値と、捨てた値を、1 回で知らせる
       together(() => {
         setState({ windowOnly: false })
-        commitData({ ...base, ...settledOn(base, getState()) }, {})
+        // settledOn は、表が変わらなければ今の状態を丸ごと返すので、表だけを取る
+        const { pages, folders } = settledOn(base, getState())
+        commitData({ ...base, pages, folders }, {})
         return true
       })
     },

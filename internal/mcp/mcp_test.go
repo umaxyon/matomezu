@@ -435,6 +435,17 @@ func TestNoticeHeaderIsAddedToEveryTool(t *testing.T) {
 	}
 }
 
+// 1 つの呼び出しの中で常駐の返事に 2 度載った知らせは、どちらも返事に載る
+func TestNoticesOfOneCallAreAllKept(t *testing.T) {
+	c := &conn{}
+	for _, text := range []string{"one", "two"} {
+		c.heard(http.Header{"X-Matomezu-Notice": {url.QueryEscape(text)}})
+	}
+	if c.notice != "one\ntwo" {
+		t.Fatalf("notice = %q", c.notice)
+	}
+}
+
 // read_records は、渡された取り方だけを常駐への問い合わせにする（値・数・値が無いという条件・件数・続き・何件かの id・載せない物の扱い）
 func TestReadRecordsQueries(t *testing.T) {
 	api := &fakeAPI{}

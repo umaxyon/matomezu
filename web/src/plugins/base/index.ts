@@ -22,6 +22,8 @@ import {
   RECEIPT_DIALOG,
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
+  TOUR_ANSWER_SHEET_OPEN,
+  TOUR_ANSWER_SHEET_SUBMIT,
 } from "./answer-sheet"
 import {
   BIRD_KIND,
@@ -41,6 +43,7 @@ import {
   CLOSE_REQUEST_WITHDRAW,
   CLOSE_WORK_CHECK,
   FOLLOW_CLOSE_REQUEST_SETTLED,
+  TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
@@ -227,6 +230,7 @@ import {
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 import type {
   ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
   BIRD_TOOL_LANDMARK,
   BOOK_NAME_LANDMARK,
   FOOTER_ROW_LANDMARK,
@@ -234,6 +238,7 @@ import type {
   OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
   STAGE_PAGE_LANDMARK,
+  TELL_STAND_LANDMARK,
   TOOL_SWITCH_LANDMARK,
   TOOLBOX_LANDMARK,
   UNDO_REDO_LANDMARK,
@@ -327,6 +332,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  TOUR_AI_MAKE,
   WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
@@ -713,6 +719,7 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  TourAISchema,
   WORKER_BOOK_OWNER,
   WORKROOM,
   type WorkerBookEdit,
@@ -978,7 +985,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
-export { TourDataArgsSchema } from "./usage-tour"
+export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
@@ -1053,12 +1060,15 @@ export const BASE = defineBuiltin(
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_SUBMIT,
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
       ANSWER_SHEET_CONSULT_ANSWER,
       ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
+      TOUR_CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
       WAIT_NUDGE,
@@ -1069,6 +1079,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_UPDATE,
       PARTICIPANT_REQUEST,
       PARTICIPANT_REJOIN,
+      TOUR_AI_MAKE,
       PARTICIPANT_ACCEPT,
       PARTICIPANT_DECLINE,
       PARTICIPANT_CANCEL,
@@ -1486,6 +1497,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
     "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
     "@matomezu/base:bird-tool": typeof BIRD_TOOL_LANDMARK
+    "@matomezu/base:bird-told": typeof BIRD_TOLD_LANDMARK
+    "@matomezu/base:tell-stand": typeof TELL_STAND_LANDMARK
     "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
     "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
     "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
@@ -1557,12 +1570,15 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-submit": typeof TOUR_ANSWER_SHEET_SUBMIT
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
     "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
     "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
+    "@matomezu/base:tour-close-request-open": typeof TOUR_CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
@@ -1573,6 +1589,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-preview-update": typeof PRINT_PREVIEW_UPDATE
     "@matomezu/base:participant-request": typeof PARTICIPANT_REQUEST
     "@matomezu/base:participant-rejoin": typeof PARTICIPANT_REJOIN
+    "@matomezu/base:tour-ai-make": typeof TOUR_AI_MAKE
     "@matomezu/base:participant-accept": typeof PARTICIPANT_ACCEPT
     "@matomezu/base:participant-decline": typeof PARTICIPANT_DECLINE
     "@matomezu/base:participant-cancel": typeof PARTICIPANT_CANCEL

@@ -1185,6 +1185,13 @@ export const PT_BR_BASE = {
   "@matomezu/base:New buttons": "Botões de criação",
   "@matomezu/base:Page on the stage": "Página no palco",
   "@matomezu/base:Make the book of the page tour": "Criar o livro do tour de páginas",
+  "@matomezu/base:Make the practice AI": "Criar a IA de prática",
+  "@matomezu/base:Practice AI": "IA de prática",
+  "@matomezu/base:Open the answer sheet of a tour": "Abrir a folha de respostas de um tour",
+  "@matomezu/base:Submit an answer sheet of a tour": "Enviar uma folha de respostas de um tour",
+  "@matomezu/base:Ask to close the work of a tour": "Perguntar se o trabalho de um tour pode ser encerrado",
+  "@matomezu/base:Tour close request": "A sessão de estudo está pronta",
+  "@matomezu/base:Tour close request body": "Montei o plano conforme a sua resposta.",
   "@matomezu/base:Editing pages": "Editar páginas",
   "@matomezu/base:Page tour: toolbox": "Pressione uma forma aqui e depois a página para colocá-la.",
   "@matomezu/base:Footer row": "Rodapé",
@@ -1199,6 +1206,10 @@ export const PT_BR_BASE = {
   "@matomezu/base:Page tour: add page": "Clique aqui para escolher um tipo e adicionar uma página.",
   "@matomezu/base:Page tour: undo": "Desfaz e refaz suas alterações.\n\n**Ctrl+Z** também funciona (**⌘Z** no Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Com a **ferramenta pássaro**, pressione algo na página para deixar uma nota para uma IA.\n\nVocê pode usá-la enquanto uma IA estiver participando.",
+    "Troque aqui para a **ferramenta pássaro**.\n\nVocê pode usá-la enquanto houver uma IA participando.",
   "@matomezu/base:Open menu": "Menu aberto",
+  "@matomezu/base:Thing picked with the bird tool": "Item escolhido com a ferramenta pássaro",
+  "@matomezu/base:Box to tell an AI": "Caixa de nota para uma IA",
+  "@matomezu/base:Page tour: bird told":
+    "Escolha uma forma ou linha com a **ferramenta pássaro** para deixar uma nota a uma IA apontando para ela.\n\nA IA sabe onde o pássaro está, então você pode continuar a conversa apontando para o desenho.",
 } as const satisfies Partial<Record<MessageKey, string>>

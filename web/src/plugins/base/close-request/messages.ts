@@ -2,6 +2,12 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const CLOSE_REQUEST_MESSAGES = defineMessages({
+  "Ask to close the work of a tour": { en: "Ask to close the work of a tour", ja: "ツアーの作業を閉じてよいか尋ねる" },
+  "Tour close request": { en: "The study session is ready", ja: "勉強会の準備ができました" },
+  "Tour close request body": {
+    en: "I put the plan together, to meet as you answered.",
+    ja: "答えてもらった集まり方で、予定をまとめました。",
+  },
   "Close request": { en: "Close request", ja: "クローズリクエスト" },
   "Mail close request": { en: "Close request mail", ja: "クローズリクエスト郵便" },
   "Ask to close the current work": { en: "Ask to close the current work", ja: "今の作業を閉じてよいか尋ねる" },

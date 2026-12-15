@@ -1146,6 +1146,13 @@ export const ZH_TW_BASE = {
   "@matomezu/base:New buttons": "新增按鈕",
   "@matomezu/base:Page on the stage": "舞台上的頁面",
   "@matomezu/base:Make the book of the page tour": "建立頁面導覽的冊",
+  "@matomezu/base:Make the practice AI": "建立練習用 AI",
+  "@matomezu/base:Practice AI": "練習用 AI",
+  "@matomezu/base:Open the answer sheet of a tour": "開啟導覽的答題卡",
+  "@matomezu/base:Submit an answer sheet of a tour": "提交導覽的答題卡",
+  "@matomezu/base:Ask to close the work of a tour": "詢問是否可以結束導覽的工作",
+  "@matomezu/base:Tour close request": "讀書會準備好了",
+  "@matomezu/base:Tour close request body": "已依照你的回答安排好計畫。",
   "@matomezu/base:Editing pages": "編輯頁面",
   "@matomezu/base:Page tour: toolbox": "在這裡按一下圖形，再按頁面即可放置。",
   "@matomezu/base:Footer row": "頁尾列",
@@ -1159,7 +1166,10 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Page tour: footer row": "頁尾顯示**冊名稱**，旁邊以分頁標籤列出冊中的各個**頁面**。",
   "@matomezu/base:Page tour: add page": "點擊這裡，可以選擇類型並新增頁面。",
   "@matomezu/base:Page tour: undo": "復原和重做您的變更。\n\n也可以使用 **Ctrl+Z**（Mac 上為 **⌘Z**）。",
-  "@matomezu/base:Page tour: bird tool":
-    "使用**鳥工具**按頁面上的內容，即可留下便利貼給 AI。\n\n有 AI 加入時可以使用。",
+  "@matomezu/base:Page tour: bird tool": "在這裡切換到**鳥工具**。\n\n有 AI 加入時可以使用。",
   "@matomezu/base:Open menu": "開啟的選單",
+  "@matomezu/base:Thing picked with the bird tool": "用鳥工具選取的內容",
+  "@matomezu/base:Box to tell an AI": "告訴 AI 的框",
+  "@matomezu/base:Page tour: bird told":
+    "用**鳥工具**選取圖形或線條，就可以指著它留下便利貼給 AI。\n\nAI 能辨識鳥停在哪裡，因此可以一邊指著圖一邊與 AI 對話。",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -269,13 +269,13 @@ func TestLentWakeWaitsForItsResult(t *testing.T) {
 	if _, ok := hub.nextWake(l2, time.Now()); ok {
 		t.Fatal("the next message went out before the first one's result")
 	}
-	if n := noticeOf(t, s.URL, b); strings.Contains(n, `"one"`) {
-		t.Fatalf("a lent message came with a call: %q", n)
+	if n := noticeOf(t, s.URL, b); n != "" { // 貸した one も、その後ろの two も渡さない（送った順に渡す）
+		t.Fatalf("a message came with a call before the lent one's result: %q", n)
 	}
 	hub.AckWake(l2.id, first.ID, aiwire.WakeDelivered, time.Now()) // 貸していない通り道の結果は受けない
 	hub.AckWake(l1.id, first.ID, aiwire.WakeDelivered, time.Now())
-	if got := wakes(hub, l2); len(got) != 0 {
-		t.Fatalf("wakes = %q", got) // two は、上の呼び出しの返事で渡った
+	if got := wakes(hub, l2); len(got) != 1 || !strings.Contains(got[0], `"two"`) {
+		t.Fatalf("wakes = %q", got)
 	}
 }
 

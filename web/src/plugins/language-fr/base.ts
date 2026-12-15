@@ -1200,6 +1200,13 @@ export const FR_BASE = {
   "@matomezu/base:New buttons": "Boutons de création",
   "@matomezu/base:Page on the stage": "Page sur la scène",
   "@matomezu/base:Make the book of the page tour": "Créer le livre de la visite des pages",
+  "@matomezu/base:Make the practice AI": "Créer l’IA d’entraînement",
+  "@matomezu/base:Practice AI": "IA d’entraînement",
+  "@matomezu/base:Open the answer sheet of a tour": "Ouvrir la feuille de réponses d’une visite",
+  "@matomezu/base:Submit an answer sheet of a tour": "Envoyer une feuille de réponses d’une visite",
+  "@matomezu/base:Ask to close the work of a tour": "Demander si le travail d’une visite peut être clos",
+  "@matomezu/base:Tour close request": "La séance d’étude est prête",
+  "@matomezu/base:Tour close request body": "J’ai préparé le programme selon votre réponse.",
   "@matomezu/base:Editing pages": "Modifier les pages",
   "@matomezu/base:Page tour: toolbox": "Appuyez ici sur une forme, puis sur la page pour la placer.",
   "@matomezu/base:Footer row": "Pied de page",
@@ -1216,6 +1223,10 @@ export const FR_BASE = {
   "@matomezu/base:Page tour: undo":
     "Annule et rétablit vos modifications.\n\n**Ctrl+Z** fonctionne aussi (**⌘Z** sur Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Avec l'**outil oiseau**, appuyez sur un élément de la page pour laisser une note à une IA.\n\nVous pouvez l'utiliser lorsqu'une IA a rejoint matomezu.",
+    "Passez ici à l'**outil oiseau**.\n\nVous pouvez l'utiliser tant qu'une IA a rejoint matomezu.",
   "@matomezu/base:Open menu": "Menu ouvert",
+  "@matomezu/base:Thing picked with the bird tool": "Élément choisi avec l'outil oiseau",
+  "@matomezu/base:Box to tell an AI": "Cadre de note pour une IA",
+  "@matomezu/base:Page tour: bird told":
+    "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser une note à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
 } as const satisfies Partial<Record<MessageKey, string>>
