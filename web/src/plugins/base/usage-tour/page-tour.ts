@@ -40,6 +40,7 @@ export const PAGE_TOUR_BOOK_MAKE = kit.defineAction({
   target: "library",
   readsPages: "meta",
   userOnly: true,
+  windowOnly: true,
   permissionScope: "unknown",
   args: TourDataArgsSchema,
   run: (library, { tour }, ctx) => {

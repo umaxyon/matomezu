@@ -97,7 +97,11 @@ test("作例 2 枚のブックをバックヤードに作り、利用者の言�
   const base = libraryWith(SAMPLE_BOOKS)
   const library = { ...base, folders: { ...base.folders, [YARD_ROW.id]: YARD_ROW } }
   const world: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
-  const done = performIn(world, PAGE_TOUR_BOOK_MAKE.id, tour, undefined, { ...actionCtx({ lang: "ja" }), actor: USER })
+  const done = performIn(world, PAGE_TOUR_BOOK_MAKE.id, tour, undefined, {
+    ...actionCtx({ lang: "ja" }),
+    actor: USER,
+    inWindowOnly: true,
+  })
   if (!done.ok || "confirmed" in done) throw new Error(JSON.stringify(done))
   const { book, page } = done.result as { book: string; page: string }
   const after = withChanges(library, done.changes!)
@@ -114,7 +118,7 @@ test("どのページも中身を持たない書庫でも行え、中身を持�
   const metas = Object.fromEntries(Object.entries(base.pages).map(([id, row]) => [id, pageMetaRowOf(row)]))
   const run = (pages: World["pages"], action: string, args: unknown) => {
     const world: World = { pages, folders, settings: {}, annotations: {}, records: {}, counters: {} }
-    return performIn(world, action, args, undefined, { ...actionCtx({ lang: "ja" }), actor: USER })
+    return performIn(world, action, args, undefined, { ...actionCtx({ lang: "ja" }), actor: USER, inWindowOnly: true })
   }
   const held = run(base.pages, PAGE_TOUR_BOOK_MAKE.id, tour)
   expect(held.ok).toBe(true)
