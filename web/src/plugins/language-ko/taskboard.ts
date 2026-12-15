@@ -400,4 +400,28 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: lane tools":
     "왼쪽 버튼으로 카드를 **정렬**합니다.\n\n오른쪽 버튼으로 레인을 **최대화**합니다.",
   "@matomezu/taskboard:Taskboard tour: card": "**티켓**은 카드로 표시됩니다.\n\n누르면 티켓이 열립니다.",
+  "@matomezu/taskboard:Tour story: sign up": "가입 화면 만들기",
+  "@matomezu/taskboard:Tour ticket: sign up form": "가입 항목 배치하기",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "환영 메일 문구 정하기",
+  "@matomezu/taskboard:Story map tour": "스토리 맵",
+  "@matomezu/taskboard:Story map button": "스토리 맵 버튼",
+  "@matomezu/taskboard:Story card": "스토리 카드",
+  "@matomezu/taskboard:Arrow between stories": "스토리 화살표",
+  "@matomezu/taskboard:Progress of a story": "스토리 진행 상황",
+  "@matomezu/taskboard:Finish button of a story": "스토리 완료 버튼",
+  "@matomezu/taskboard:Add story button": "스토리 추가 버튼",
+  "@matomezu/taskboard:Zoom of the story map": "스토리 맵 확대·축소",
+  "@matomezu/taskboard:Story map tour: switch":
+    "여기서 **스토리 맵**으로 전환합니다.\n\n**스토리**는 티켓의 묶음입니다.",
+  "@matomezu/taskboard:Story map tour: card":
+    "**스토리**는 카드로 놓입니다.\n\n- **클릭**: 오른쪽에 내용 표시\n- **더블 클릭**: 그 스토리의 티켓만 있는 보드 열기\n- **드래그**: 원하는 곳으로 이동",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "**화살표**로 진행 순서를 잇습니다.\n\n카드를 선택하고 오른쪽 가장자리의 점에서 다음 카드까지 드래그합니다.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "스토리의 **진행 상황**입니다.\n\n레인별 티켓 수를 원그래프로 보여 줍니다.",
+  "@matomezu/taskboard:Story map tour: finish": "티켓이 모두 끝나면 여기서 스토리를 **완료**할 수 있습니다.",
+  "@matomezu/taskboard:Story map tour: add":
+    "새 **스토리**는 여기서 추가합니다.\n\n빈 곳에 카드가 나타나면 오른쪽에서 이름을 씁니다.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
 } as const satisfies Partial<Record<MessageKey, string>>

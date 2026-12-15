@@ -1,4 +1,4 @@
-// 使い方のツアー「タスクボード」（index.ts）と、そのスポットが指すランドマーク、チュートリアルのツアー用データ（practice.ts）の文言
+// 使い方のツアー「タスクボード」「ストーリーマップ」（index.ts）と、そのスポットが指すランドマーク、チュートリアルのツアー用データ（practice.ts）の文言
 import { defineMessages } from "../../../plugin-api"
 
 export const TOUR_MESSAGES = defineMessages({
@@ -83,5 +83,44 @@ export const TOUR_MESSAGES = defineMessages({
   "Taskboard tour: card": {
     en: "A **ticket** is shown as a card.\n\nPress it to open the ticket.",
     ja: "**チケット**は、カードで並びます。\n\n押すとチケットが開きます。",
+  },
+  "Tour story: sign up": { en: "Build the sign-up screen", ja: "登録画面を作る" },
+  "Tour ticket: sign up form": { en: "Lay out the sign-up form", ja: "登録の項目を並べる" },
+  "Tour ticket: sign up mail": { en: "Write the welcome mail", ja: "お礼のメールの文を決める" },
+  "Story map tour": { en: "Story map", ja: "ストーリーマップ" },
+  "Story map button": { en: "Story map button", ja: "ストーリーマップのボタン" },
+  "Story card": { en: "Story card", ja: "ストーリーカード" },
+  "Arrow between stories": { en: "Arrow between stories", ja: "ストーリーの矢印" },
+  "Progress of a story": { en: "Progress of a story", ja: "ストーリーの進捗" },
+  "Finish button of a story": { en: "Finish button of a story", ja: "ストーリーを終了させるボタン" },
+  "Add story button": { en: "Add story button", ja: "ストーリーを足すボタン" },
+  "Zoom of the story map": { en: "Zoom of the story map", ja: "ストーリーマップの拡大・縮小" },
+  "Story map tour: switch": {
+    en: "Switch to the **story map** here.\n\nA **story** is a group of tickets.",
+    ja: "ここで**ストーリーマップ**に切り替えます。\n\n**ストーリー**は、チケットのまとまりです。",
+  },
+  "Story map tour: card": {
+    en: "Each **story** is a card.\n\n- **Click**: see it on the right\n- **Double-click**: open a board with only its tickets\n- **Drag**: move it",
+    ja: "**ストーリー**は、カードで並びます。\n\n- **クリック**: 右に中身を出す\n- **ダブルクリック**: そのストーリーのチケットだけのボードを開く\n- **ドラッグ**: 好きな所へ動かす",
+  },
+  "Story map tour: arrow": {
+    en: "**Arrows** show the order of the work.\n\nSelect a card, then drag from the dot on its right edge to the next card.",
+    ja: "**矢印**で、進める順をつなぎます。\n\nカードを選び、右の縁の点から次のカードまでドラッグします。",
+  },
+  "Story map tour: progress": {
+    en: "The **progress** of the story.\n\nThe chart shows how many tickets are in each lane.",
+    ja: "ストーリーの**進捗**です。\n\nレーンごとのチケットの枚数を、円グラフで見せます。",
+  },
+  "Story map tour: finish": {
+    en: "When all its tickets are done, you can **finish** the story here.",
+    ja: "チケットが全部済むと、ここでストーリーを**終了**できます。",
+  },
+  "Story map tour: add": {
+    en: "Add a new **story** here.\n\nA card appears in an empty place. Write its name on the right.",
+    ja: "新しい**ストーリー**は、ここから足します。\n\n空いた所にカードが出るので、右で名前を書きます。",
+  },
+  "Story map tour: zoom": {
+    en: "**Zoom** the map in and out.\n\nThe button at the right end fits all the cards.",
+    ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
   },
 })
