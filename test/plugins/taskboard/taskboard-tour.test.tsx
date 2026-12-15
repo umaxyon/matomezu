@@ -138,7 +138,7 @@ test("どのスポットも指す物を出す。郵便箱を出していても�
   expect(store.state.getState().settings).toEqual(settings)
 })
 
-test("ツアー「ストーリーマップ」のどのスポットも地図を出して指す物を見せ、右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
+test("ツアー「ストーリーマップ」のどのスポットも地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
   const spots = (STORY_MAP_TOUR.data as UsageTourData).spots
   const { store, project, settings } = await start({
     spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],
@@ -148,9 +148,9 @@ test("ツアー「ストーリーマップ」のどのスポットも地図を�
     if (i > 0) await next()
     expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
     expect(shownBoard(store)).toEqual({ [project]: { kind: "map" } })
-    const inSide = /story-(progress|finish)$/.test(spot.landmark ?? "")
-    expect([spot.landmark, typeof picked() === "string"]).toEqual([spot.landmark, inSide])
-    expect(document.querySelectorAll('[data-story-card][data-selected="true"]').length).toBe(inSide ? 1 : 0)
+    const selects = /story-(arrow|progress|finish)$/.test(spot.landmark ?? "")
+    expect([spot.landmark, typeof picked() === "string"]).toEqual([spot.landmark, selects])
+    expect(document.querySelectorAll('[data-story-card][data-selected="true"]').length).toBe(selects ? 1 : 0)
   }
   await next()
   expect(shownBoard(store)).toEqual({})

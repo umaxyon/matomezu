@@ -40,7 +40,7 @@ export const TourProjectSchema = z.object({
   finished: z.string().min(1),
 })
 
-// ツアーが右の枠に出すストーリー（この窓の中だけ。ランドマークの準備が入れ、ストーリーの地図は、入っている間それを選んでいることにする）
+// ツアーが選んで見せるストーリー（この窓の中だけ。ランドマークの準備が入れ、ストーリーの地図は、入っている間それを選んでいることにする）
 export const TOUR_STORY = kit.definePluginStateOf<string>()({ id: "tour-story", scope: "window" })
 
 export const TOUR_PROJECT_MAKE = kit.defineAction({
