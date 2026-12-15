@@ -279,6 +279,16 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--skin-border);
 }
+/* 作るボタンの並び（出すボタンが無ければ、場所を取らない） */
+.creates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.creates:empty {
+  display: none;
+}
 /* 作るボタンの中: 一覧の行と同じアイコンを名前の頭に並べる */
 .create {
   display: inline-flex;

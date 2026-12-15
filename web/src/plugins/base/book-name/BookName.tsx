@@ -21,9 +21,11 @@ import { useBook, useOutsideBinder, usePage } from "../../../ui/view-hooks"
 import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { LockIcon } from "../lock/LockIcon"
 import { useRevealable } from "../stand/revealable"
 import { OneLineText } from "../text/OneLineText"
+import { BOOK_NAME_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
 import { BOOK_NAME_HEAD, BOOK_NAME_TAIL } from "./head"
@@ -32,6 +34,7 @@ import { BOOK_NAME_HEAD, BOOK_NAME_TAIL } from "./head"
 const LEAVE_MS = 250
 
 export function BookName() {
+  const landmark = useLandmarkRef<HTMLButtonElement>(BOOK_NAME_LANDMARK.id)
   const shownBook = useBook()
   const book = shownBook === NO_BOOK ? undefined : shownBook
   const shownBinder = useOutsideBinder()
@@ -96,6 +99,7 @@ export function BookName() {
         )}
         <Slot name={BOOK_NAME_HEAD} props={{}} />
         <button
+          ref={landmark}
           type="button"
           className={styles.trigger}
           aria-label={title || t("Book menu")}

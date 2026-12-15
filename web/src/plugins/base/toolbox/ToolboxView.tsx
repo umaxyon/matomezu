@@ -15,7 +15,9 @@ import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { seenBoxIn } from "../stand/seen-box"
+import { TOOLBOX_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { fitInside } from "../utils/fit"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import styles from "./ToolboxView.module.css"
@@ -28,6 +30,7 @@ export function ToolboxView() {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const canPlace = useCanPlace()
+  const landmark = useLandmarkRef<HTMLDivElement>(TOOLBOX_LANDMARK.id)
   const stage = useStage()
   const shows = placesHere(useInstance())
   const edits = stage === NO_STAGE ? "items" : stage.edits
@@ -36,7 +39,7 @@ export function ToolboxView() {
   const panel = type !== NO_PAGE_TYPE ? panelOf(catalog, type, edits) : []
   if (!shows || (tools.length === 0 && panel.length === 0)) return null
   return (
-    <div className={styles.toolbox} role="toolbar" aria-label={t("Tools")}>
+    <div ref={landmark} className={styles.toolbox} role="toolbar" aria-label={t("Tools")}>
       {tools.map(id => (
         <ToolButton
           key={id}

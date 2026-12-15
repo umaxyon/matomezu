@@ -378,6 +378,9 @@ export interface ActionDef<
   writes?: T extends SubjectId | "library" ? readonly SubjectId[] : never
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
+  // 書庫が対象のアクションが、今あるページの中身を読まず変えもしない（ページメタと並びだけを見る）と名乗る値。名乗れば、窓が中身を持っていないページが在っても窓で行う。
+  // 無ければ、書庫の全部のページの中身が要る
+  readsPages?: T extends "library" ? "meta" : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
   readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）

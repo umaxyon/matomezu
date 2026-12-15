@@ -1,8 +1,13 @@
 // 使い方のツアー: matomezu に入っている、利用者に画面の使い方を教えるツアー。base が列挙 usage-tour を宣言し、案内する物を描くプラグインが値を足す。
 // 値は、スポットの並び（spots: 文 text は足したプラグインの文言の鍵で、Markdown、landmark は指すランドマーク、view は見せる前に窓に出す画面、
-// picture は文の横に出す絵（列挙 tour-picture の値の id））。題は値の title。
-// 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）
+// picture は文の横に出す絵（列挙 tour-picture の値の id）、madeBook は見せる前にツアーのスクリーンに開く、ツアー用データのブック）。題は値の title。
+// 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
+// 見せる物を持たない利用者のために、値はツアー用データ（tourData）を名指せる: ツアーを始めるとき、値を足したプラグインのアクション（利用者だけが行い、コマンドに結ばない物）が、
+// 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える
 import { z } from "zod"
+import type { CatalogCheckDef } from "../../../core/core-catalog"
+import { enumValuesOf } from "../../../core/enum"
+import { problem } from "../../../core/errors"
 import { kit } from "../kit"
 import { LANDMARK } from "../landmark/landmark"
 import { MAX_SPOTS } from "../tour-run/spot"
@@ -18,11 +23,16 @@ export const TOUR_PICTURE = kit.defineEnum({
 })
 
 const TEXT = z.string().min(1)
+// 値 visitors の、ビジターの窓ではツアー用データを作らずに出す
+export const WITHOUT_TOUR_DATA = "without-tour-data"
 const USAGE_SPOT = z.strictObject({
   text: TEXT,
   landmark: enumRef(LANDMARK.id).optional(),
   view: z.string().min(1).optional(),
   picture: enumRef(TOUR_PICTURE.id).optional(),
+  // ツアー用データを作るアクション（ツアーの tourData のどれか）の id。ツアー用データを作ったら、そのアクションが返した物（MadeBookSchema の形）のブックを、
+  // ツアーのスクリーンに開いてから見せる（絵 picture は出さない）。作らなかったツアー（ビジターの窓など）では開かず、picture があれば絵を出す
+  madeBook: TEXT.optional(),
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
@@ -31,9 +41,44 @@ export const USAGE_TOUR = kit.defineEnum({
   title: "Usage tour",
   aiDescription:
     "The tours built into matomezu that teach the user how to use its screens. The user starts one from the usage tours dialog, anywhere: its spots show the screens they guide.",
-  value: z.strictObject({ spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS) }),
+  value: z.strictObject({
+    spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
+    // ツアー用データを作るアクションの id の並び（ツアーを始めるとき、並びの順に引数 TourDataArgs で行う）
+    tourData: z.array(TEXT).min(1).optional(),
+    // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
+    visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
+    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
+    needsExamples: z.literal(true).optional(),
+  }),
 })
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
+
+// ツアー用データを作るアクションが受ける引数（base が決める形）: 始めるツアー tour（使い方のツアーの値の id。作る物の名前に、ツアーの題を使うときなど）
+export const TourDataArgsSchema = z.strictObject({ tour: z.string().min(1) })
+
+// スポットの madeBook が名指すアクションが返す物のうち、開くブックと、そのページ（無ければ最初のページ）
+export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string().min(1).optional() })
+
+// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが行い（E453。AI に見せず、行わせない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook は tourData のどれか（E454）
+export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
+  enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {
+    const data = v.data as UsageTourData
+    const named = data.tourData ?? []
+    const actions = named.flatMap(action => {
+      const def = catalog.actions.get(action)
+      if (!def) return [problem("E452", { id: v.id, action })]
+      return [
+        ...(def.userOnly === true ? [] : [problem("E453", { id: v.id, action })]),
+        ...(def.target !== "library" || def.readsPages === "meta" ? [] : [problem("E456", { id: v.id, action })]),
+      ]
+    })
+    const opened = data.spots.flatMap((s, i) =>
+      s.madeBook === undefined || named.includes(s.madeBook)
+        ? []
+        : [problem("E454", { id: v.id, spot: i + 1, action: s.madeBook })],
+    )
+    return [...actions, ...opened]
+  })
 
 // 使い方のツアーのダイアログ（入っているツアーを並べ、選んで始める）
 export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "Usage tours" })

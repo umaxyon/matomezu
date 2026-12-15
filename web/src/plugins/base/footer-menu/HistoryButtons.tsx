@@ -5,12 +5,15 @@ import { useMessages } from "../../../ui/i18n"
 import { useUiCatalog } from "../../../ui/store-context"
 import { REDO, UNDO } from "../history"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
+import { UNDO_REDO_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import styles from "../utils/FooterMenuButtons.module.css"
 
 export function HistoryButtons() {
+  const landmark = useLandmarkRef<HTMLDivElement>(UNDO_REDO_LANDMARK.id)
   if (!useCommand(UNDO.id).shown) return null
   return (
-    <div className={styles.buttons}>
+    <div ref={landmark} className={styles.buttons}>
       <HistoryButton id={UNDO.id} />
       <HistoryButton id={REDO.id} />
     </div>

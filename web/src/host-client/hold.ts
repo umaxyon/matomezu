@@ -18,6 +18,7 @@ export function createHolding(
   deps: {
     client: () => string // 今のつながりの番号（つながっていなければ空）
     entries: () => readonly string[] // 窓が中身を持つステージエントリ
+    paused: () => boolean // 名乗らない間か（窓の中だけの書き込みの間。窓の中だけで作った物の id を常駐に渡さない）
     online: () => boolean
     logLine: (line: string) => void
     // 名乗りを送ったとき（true）と、答えを当て終えたか名乗れなかったとき（false）
@@ -31,7 +32,7 @@ export function createHolding(
   let stopRetry = () => {} // 名乗り直すまでの待ちを止める
   const tell = () => {
     const client = deps.client()
-    if (holding || !client) return
+    if (holding || !client || deps.paused()) return
     const entries = deps.entries()
     const now = JSON.stringify(entries)
     if (heldAs?.client === client && heldAs.entries === now) return

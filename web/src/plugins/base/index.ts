@@ -225,7 +225,28 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
-import { TOUR_PICTURE, USAGE_TOUR, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-tour"
+import type {
+  BIRD_TOOL_LANDMARK,
+  BOOK_NAME_LANDMARK,
+  LIBRARY_NEW_LANDMARK,
+  PAGE_TABS_LANDMARK,
+  STAGE_PAGE_LANDMARK,
+  TOOL_SWITCH_LANDMARK,
+  TOOLBOX_LANDMARK,
+  UNDO_REDO_LANDMARK,
+} from "./usage-tour"
+import {
+  PAGE_TOUR,
+  PAGE_TOUR_BOOK_MAKE,
+  PAGE_TOUR_LANDMARKS,
+  TOUR_BOOK,
+  TOUR_EXAMPLES_CHECK,
+  TOUR_PICTURE,
+  USAGE_TOUR,
+  USAGE_TOUR_CHECK,
+  USAGE_TOURS_DIALOG,
+  USAGE_TOURS_OPEN,
+} from "./usage-tour"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
@@ -956,6 +977,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
+export { TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
@@ -1001,6 +1023,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_REMOVE,
       PAGE_CREATE,
       EXAMPLE_COPY,
+      PAGE_TOUR_BOOK_MAKE,
       PAGE_CREATE_OVER,
       ENTRY_TRASH,
       ENTRY_RESTORE,
@@ -1104,6 +1127,8 @@ export const BASE = defineBuiltin(
       SAMPLE_LOOK_LANDMARK,
       ...MAIL_LANDMARKS,
       MAIL_TOUR,
+      ...PAGE_TOUR_LANDMARKS,
+      PAGE_TOUR,
     ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
@@ -1128,7 +1153,7 @@ export const BASE = defineBuiltin(
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
-    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK, TOUR_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
       FOLLOW_ADMIN_BOOK,
@@ -1179,6 +1204,8 @@ export const BASE = defineBuiltin(
       SHOWN_ROWS_CHECK,
       SHOWN_ROWS_COMMANDS_CHECK,
       EXAMPLES_CHECK,
+      USAGE_TOUR_CHECK,
+      TOUR_EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
@@ -1453,6 +1480,15 @@ declare module "../../core/catalog" {
     "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
     "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
     "@matomezu/base:mail-tour": typeof MAIL_TOUR
+    "@matomezu/base:page-tour": typeof PAGE_TOUR
+    "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
+    "@matomezu/base:stage-page": typeof STAGE_PAGE_LANDMARK
+    "@matomezu/base:tool-switch": typeof TOOL_SWITCH_LANDMARK
+    "@matomezu/base:book-name": typeof BOOK_NAME_LANDMARK
+    "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
+    "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
+    "@matomezu/base:bird-tool": typeof BIRD_TOOL_LANDMARK
+    "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1491,6 +1527,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-remove": typeof LIBRARY_REFERENCE_REMOVE
     "@matomezu/base:page-create": typeof PAGE_CREATE
     "@matomezu/base:example-copy": typeof EXAMPLE_COPY
+    "@matomezu/base:page-tour-book-make": typeof PAGE_TOUR_BOOK_MAKE
     "@matomezu/base:page-create-over": typeof PAGE_CREATE_OVER
     "@matomezu/base:entry-trash": typeof ENTRY_TRASH
     "@matomezu/base:entry-restore": typeof ENTRY_RESTORE
@@ -1580,6 +1617,7 @@ declare module "../../core/catalog" {
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
     "@matomezu/base:admin-book": typeof ADMIN_BOOK
+    "@matomezu/base:tour-book": typeof TOUR_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF

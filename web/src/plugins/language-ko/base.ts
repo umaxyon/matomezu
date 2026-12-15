@@ -1168,4 +1168,22 @@ export const KO_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "새 버전이 있습니다",
   "@matomezu/base:Show in the plugin row": "플러그인 행에서 표시",
+  "@matomezu/base:Could not prepare the tour": "투어를 준비하지 못했습니다",
+  "@matomezu/base:New buttons": "새로 만들기 버튼",
+  "@matomezu/base:Page on the stage": "스테이지의 페이지",
+  "@matomezu/base:Make the book of the page tour": "페이지 투어의 북 만들기",
+  "@matomezu/base:Editing pages": "페이지 편집",
+  "@matomezu/base:Page tour: new":
+    "여기에서 새 북, 폴더, 페이지를 만듭니다. 샘플 북을 열어 페이지를 편집하는 방법을 살펴봅시다.",
+  "@matomezu/base:Page tour: page":
+    "이것이 페이지입니다. 도형을 누르면 선택되고, 드래그하면 움직이며, 더블 클릭하면 글자를 쓸 수 있습니다.",
+  "@matomezu/base:Page tour: tools":
+    "도구를 바꿉니다. 선택 도구로 편집하고, 손 도구로 화면을 움직입니다. 오른쪽 길게 누르기로 모든 도구 중에서 고를 수 있습니다.",
+  "@matomezu/base:Page tour: book menu":
+    "북의 이름입니다. 누르면 실행 취소, 북 설정, 인쇄 등이 있는 북 메뉴가 열립니다.",
+  "@matomezu/base:Page tour: toolbox": "여기에서 도형을 누른 다음 페이지를 누르면 도형이 놓입니다.",
+  "@matomezu/base:Page tour: undo": "변경을 실행 취소하거나 다시 실행합니다. Ctrl+Z도 쓸 수 있습니다(Mac에서는 ⌘Z).",
+  "@matomezu/base:Page tour: bird tool":
+    "새 도구로 페이지에 있는 것을 누르면 AI에게 메모를 남길 수 있습니다. 참가한 AI가 있을 때 쓸 수 있습니다.",
+  "@matomezu/base:Page tour: tabs": "북의 페이지들입니다. 탭을 누르면 그 페이지가 열리고, +로 페이지를 추가합니다.",
 } as const satisfies Partial<Record<MessageKey, string>>

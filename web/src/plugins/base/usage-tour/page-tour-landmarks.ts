@@ -1,0 +1,82 @@
+// 使い方のツアー「ページの直し方」のスポットが指すランドマーク（書庫の画面の［新規作成］と、ブックスクリーンの中の物に付ける名前）。
+// 描くビュー（書庫の画面・ステージ・道具の切り替え・ブック名・ツールボックス・フッタメニュー・ページのタブ）が useLandmarkRef で付ける。
+// 値を足す列挙と分けて置くのは、これらのビューが読み込めるようにするため（ツアーの値は、アクションや作例を読み込む。page-tour.ts）
+import { kit } from "../kit"
+import { LANDMARK } from "../landmark/landmark"
+
+export const LIBRARY_NEW_LANDMARK = kit.defineEnumValue({
+  id: "library-new",
+  enum: LANDMARK.id,
+  title: "New buttons",
+  aiDescription:
+    "The buttons at the top of the library screen that make a new book, folder or page in the shown folder.",
+  data: {},
+})
+
+export const STAGE_PAGE_LANDMARK = kit.defineEnumValue({
+  id: "stage-page",
+  enum: LANDMARK.id,
+  title: "Page on the stage",
+  aiDescription: "The stage of a book screen, where the opened page is shown and edited.",
+  data: {},
+})
+
+export const TOOL_SWITCH_LANDMARK = kit.defineEnumValue({
+  id: "tool-switch",
+  enum: LANDMARK.id,
+  title: "Tool switch",
+  aiDescription: "The button at the bottom left of the stage that switches the tool (select, hand, bird tool).",
+  data: {},
+})
+
+export const BOOK_NAME_LANDMARK = kit.defineEnumValue({
+  id: "book-name",
+  enum: LANDMARK.id,
+  title: "Book name",
+  aiDescription: "The name of the opened book under the stage: it opens the footer menu of the book.",
+  data: {},
+})
+
+export const TOOLBOX_LANDMARK = kit.defineEnumValue({
+  id: "toolbox",
+  enum: LANDMARK.id,
+  title: "Toolbox",
+  aiDescription: "The column of buttons beside the stage that place a shape on the opened page.",
+  data: {},
+})
+
+export const UNDO_REDO_LANDMARK = kit.defineEnumValue({
+  id: "undo-redo",
+  enum: LANDMARK.id,
+  title: "Undo and redo",
+  aiDescription: "The undo and redo buttons in the footer menu of the opened book. Pointing at them opens the menu.",
+  data: {},
+})
+
+export const BIRD_TOOL_LANDMARK = kit.defineEnumValue({
+  id: "bird-tool",
+  enum: LANDMARK.id,
+  title: "Bird tool",
+  aiDescription:
+    "The bird tool in the tool switch: with it, the user presses something on the page to leave a note or a mark for an AI.",
+  data: {},
+})
+
+export const PAGE_TABS_LANDMARK = kit.defineEnumValue({
+  id: "page-tabs",
+  enum: LANDMARK.id,
+  title: "Page tabs",
+  aiDescription: "The tabs of the pages of the opened book, at the bottom of a book screen.",
+  data: {},
+})
+
+export const PAGE_TOUR_LANDMARKS = [
+  LIBRARY_NEW_LANDMARK,
+  STAGE_PAGE_LANDMARK,
+  TOOL_SWITCH_LANDMARK,
+  BOOK_NAME_LANDMARK,
+  TOOLBOX_LANDMARK,
+  UNDO_REDO_LANDMARK,
+  BIRD_TOOL_LANDMARK,
+  PAGE_TABS_LANDMARK,
+]
