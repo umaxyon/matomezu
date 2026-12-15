@@ -12,7 +12,6 @@ import { enumValuesOf } from "../../../core/enum"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
-import { INBOX_QUESTION } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { useScreenRootRegionRef } from "../stand/anchor-context"
@@ -90,7 +89,11 @@ export function MailboxView({ className }: { className?: string }) {
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
   const rows = useInboxRows(tab)
   // 使い方のツアー「郵便の読み方」のランドマーク（tour-refs.tsx）
-  const tour = useMailTourRefs(rows)
+  const tour = useMailTourRefs(rows, id => {
+    const only = new Set([id])
+    setChecked(only)
+    return () => setChecked(now => (now === only ? new Set() : now))
+  })
   const rootRef = useCallback(
     (el: HTMLElement | null) => {
       screenRef(el)
@@ -144,7 +147,7 @@ export function MailboxView({ className }: { className?: string }) {
             {tabs.map(({ key, tab: next, title, count, on }) => (
               <button
                 key={key}
-                ref={key === INBOX_QUESTION.id ? tour.question : undefined}
+                ref={tour.tab(key)}
                 type="button"
                 role="tab"
                 aria-selected={on}
