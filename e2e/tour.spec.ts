@@ -5,8 +5,8 @@ import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, userPerform } from "./helpers/ai"
 import { afterFrames } from "./helpers/frames"
 import { letter, mailboxPane } from "./helpers/mail"
+import { openMailboxRow } from "./helpers/mail-row"
 import { addBox, items } from "./helpers/paper"
-import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import {
   bookScreen,
@@ -19,7 +19,7 @@ import {
   urlStages,
 } from "./helpers/url"
 
-test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
+test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・元に戻すのボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -42,7 +42,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
           question: "この箱で良いですか",
           tour: [
             { text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box] },
-            { text: "郵便はここから開きます", landmark: "@matomezu/base:mailbox-button" },
+            { text: "ここから元に戻せます", landmark: "@matomezu/base:undo-redo" },
             { text: "最後のひとことです" },
           ],
         },
@@ -81,14 +81,14 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(items(page).filter({ hasText: "見どころ" })).toBeVisible()
 
   await page.keyboard.press("ArrowRight")
-  await expect(tour.getByText("郵便はここから開きます")).toBeVisible()
+  await expect(tour.getByText("ここから元に戻せます")).toBeVisible()
   await expect(tour.getByText("2 / 3")).toBeVisible()
-  // 郵便箱のボタンはフッタメニューの中にあるので、その間はメニューを開いたままにして指す
+  // 元に戻すのボタンはフッタメニューの中にあるので、その間はメニューを開いたままにして指す
   await expect(missing).toHaveCount(0)
-  const mailbox = page.getByRole("button", { name: "郵便箱", exact: true })
+  const undo = page.getByRole("button", { name: "元に戻す", exact: true })
   await expect
     .poll(async () => {
-      const [b, h] = [(await mailbox.boundingBox())!, await holeRect()]
+      const [b, h] = [(await undo.boundingBox())!, await holeRect()]
       return h.x <= b.x && h.y <= b.y && h.x + h.width >= b.x + b.width && h.y + h.height >= b.y + b.height
     })
     .toBe(true)
@@ -97,7 +97,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await tour.getByRole("button", { name: "次へ" }).click()
   await expect(tour.getByText("最後のひとことです")).toBeVisible()
   await expect(tour.getByRole("button", { name: "終わる" })).toBeVisible()
-  await expect(mailbox).toBeHidden()
+  await expect(undo).toBeHidden()
   await page.keyboard.press("ArrowLeft")
   await expect(tour.getByText("2 / 3")).toBeVisible()
   // ［前へ］で最初に戻り、［前へ］が押せなくなっても、キーはツアーが引く（→ で次へ）
@@ -155,7 +155,7 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
     },
   })
   expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await mailboxPane(page).getByRole("listitem").first().getByRole("button").click()
   await expect(letter(page).getByRole("heading", { name: "見どころの案内" })).toBeVisible()
   const take = mailboxPane(page).getByRole("button", { name: "ツアーで見る（2 スポット）" })

@@ -50,7 +50,7 @@ import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
-import { LANDMARK, LEFT_SIDE_PANEL_LANDMARK, MAILBOX_LANDMARK } from "./landmark"
+import { LANDMARK, LEFT_SIDE_PANEL_LANDMARK } from "./landmark"
 import {
   LEFT_SIDE_PANEL_CLOSE,
   LEFT_SIDE_PANEL_KEY_SCOPE,
@@ -1125,7 +1125,6 @@ export const BASE = defineBuiltin(
       INBOX_QUESTION,
       INBOX_AI,
       INBOX_USER,
-      MAILBOX_LANDMARK,
       LEFT_SIDE_PANEL_LANDMARK,
       SAMPLE_LOOK_LANDMARK,
       ...MAIL_LANDMARKS,
@@ -1473,7 +1472,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
-    "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
     "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
     "@matomezu/base:mailbox-whole": typeof MAILBOX_WHOLE_LANDMARK

@@ -41,7 +41,8 @@ export const TOOLBOX_LANDMARK = kit.defineEnumValue({
   id: "toolbox",
   enum: LANDMARK.id,
   title: "Toolbox",
-  aiDescription: "The column of buttons beside the stage that place a shape on the opened page.",
+  aiDescription:
+    "The buttons in the middle of the footer menu of the opened book that place a shape on the opened page. Pointing at them opens the menu.",
   data: {},
 })
 
