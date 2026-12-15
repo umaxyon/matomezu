@@ -52,6 +52,12 @@ export const NOT_STALLED = "none"
 // 次に受け入れたワークルームが管理者になる。利用者が選ぶ none とは別
 export const ADMIN_SUCCESSOR = "successor"
 
+// 練習用の AI の参加者の ai の値
+export const TOUR_AI = "matomezu-tour"
+
+// 参加者が練習用の AI か（AI のフックが無いので、参加の知らせを待たない）
+const isTourAI = (participant: { ai: string }): boolean => participant.ai === TOUR_AI
+
 // 管理者の印の値 workroom がワークルームの id か（none と後任待ちは違う）
 export const pointsAtWorkroom = (workroom: string): boolean => workroom !== "none" && workroom !== ADMIN_SUCCESSOR
 
@@ -86,7 +92,7 @@ export function workroomRows(input: {
         ? "unknown"
         : !participant
           ? "empty"
-          : input.ready.includes(participant.id)
+          : isTourAI(participant) || input.ready.includes(participant.id)
             ? "ready"
             : "preparing",
       admin: room.id === input.admin,

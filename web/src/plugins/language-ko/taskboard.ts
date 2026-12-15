@@ -463,9 +463,10 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Tutorial: ask": "AI에게 부탁하기",
   "@matomezu/taskboard:Tutorial: ask title": "하고 싶은 일을 AI에게 부탁하기",
   "@matomezu/taskboard:Tutorial: ask text":
-    "하고 싶은 일을 부탁하면 AI가 **티켓**(작업 카드)으로 만듭니다. 부탁하는 방법은 두 가지입니다.",
+    "하고 싶은 일을 부탁하면 AI가 **티켓**(작업 카드)으로 만듭니다. 부탁하는 방법은 두 가지입니다.\n\n연습이므로 실제 AI에게는 전달되지 않습니다.",
   "@matomezu/taskboard:Tutorial: press add": "**[＋ 티켓]을 누르십시오.**\n\nAI에게 부탁을 쓰는 곳이 열립니다.",
-  "@matomezu/taskboard:Tutorial: press send": "**[메모 보내기]를 누르십시오.**\n\n이 예문의 부탁이 AI에게 전달됩니다.",
+  "@matomezu/taskboard:Tutorial: press send":
+    "**[메모 보내기]를 누르십시오.**\n\n이 예문의 부탁이 연습용 AI에게 전달됩니다.",
   "@matomezu/taskboard:Tutorial: asked title": "티켓이 만들어졌습니다",
   "@matomezu/taskboard:Tutorial: asked text": "AI가 부탁을 읽고 만듭니다. 다음은 이 티켓의 담당자를 정합니다.",
   "@matomezu/taskboard:Tutorial: assign": "담당자 정하기",

@@ -18,6 +18,7 @@ import { NOTE_STAND } from "../note"
 import { TOUR_SCOPE } from "./commands"
 import { useEndTour } from "./hooks"
 import { useLeaveBirdTool } from "./kept-window"
+import { removeTourNotes } from "./remove-notes"
 import styles from "./Scene.module.css"
 import { type ShownPress, type ShownScene, sceneDone } from "./scenes"
 import { isSceneRun, type SceneRun, TOUR_RUN } from "./state"
@@ -234,6 +235,7 @@ function usePressedAt(scene: ShownScene, onLost: () => void): number | typeof NO
 // ツアーの場面が終わるアクションを利用者が行ったら、続くツアー用データを作って結果の段へ進める（1 度だけ）
 function useFinishScene(run: SceneRun, scene: ShownScene) {
   const instance = useInstance()
+  const readState = useReadState()
   const { showToast } = useActions()
   const readRun = useReadPluginState(kit, TOUR_RUN)
   const update = useUpdateScene(run.key)
@@ -247,6 +249,7 @@ function useFinishScene(run: SceneRun, scene: ShownScene) {
     if (!now || !isSceneRun(now) || now.key !== run.key || now.at !== run.at || now.phase !== "press") return
     // 段を先に進め、描き直しで 2 度作らない
     update(was => ({ ...was, phase: "result" }))
+    removeTourNotes(instance, readState(), now.made)
     const made = makeTourData(instance, scene.after, run.tour, now.made)
     if (made === NOT_PREPARED) {
       end(now, true, "stopped")
@@ -256,7 +259,7 @@ function useFinishScene(run: SceneRun, scene: ShownScene) {
     update(was => ({ ...was, made }))
     if (scene.result.view !== undefined) showView(scene.result.view)
     leaveBird()
-  }, [finished, readRun, run, scene, update, instance, end, showToast, showView, leaveBird])
+  }, [finished, readRun, readState, run, scene, update, instance, end, showToast, showView, leaveBird])
 }
 
 function Result({ run, scene, onClose }: PartProps) {

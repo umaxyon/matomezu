@@ -65,6 +65,12 @@ test("モデルは AI のフックが知らせた今のモデルを先に、ブ�
   expect(c).toMatchObject({ model: NO_MODEL, branch: NO_BRANCH, calledAt: NOT_CALLED, participant: NO_OCCUPANT })
 })
 
+test("練習用の AI は、参加の知らせが無くても準備中にしない", () => {
+  const tourAI = { ...person("pc", "c"), ai: "matomezu-tour" } as Participant
+  const rows = workroomRows(input({ participants: [tourAI], ready: [] }))
+  expect(rows.find(row => row.room.id === "c")?.state).toBe("ready")
+})
+
 test("受け入れていない参加者（要求中）はワークルームに入っていないので、行に出ない", () => {
   const requested: Participant = { ...person("pc", "c"), state: "requested" }
   const { workroom: _, joinedAt: __, ...rest } = requested

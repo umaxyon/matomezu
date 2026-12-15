@@ -444,9 +444,10 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Tutorial": "教程",
   "@matomezu/taskboard:Tutorial: ask": "拜托 AI",
   "@matomezu/taskboard:Tutorial: ask title": "把想做的事拜托给 AI",
-  "@matomezu/taskboard:Tutorial: ask text": "说出想做的事，AI 会把它做成**工单**（工作卡片）。拜托的方法有两种。",
+  "@matomezu/taskboard:Tutorial: ask text":
+    "说出想做的事，AI 会把它做成**工单**（工作卡片）。拜托的方法有两种。\n\n这是练习，不会送到真正的 AI。",
   "@matomezu/taskboard:Tutorial: press add": "**请按［＋ 工单］。**\n\n会打开给 AI 写请求的地方。",
-  "@matomezu/taskboard:Tutorial: press send": "**请按［发送便签］。**\n\n这条示例请求会送到 AI。",
+  "@matomezu/taskboard:Tutorial: press send": "**请按［发送便签］。**\n\n这条示例请求会送到练习用 AI。",
   "@matomezu/taskboard:Tutorial: asked title": "工单做好了",
   "@matomezu/taskboard:Tutorial: asked text": "AI 读了请求后制作。接下来决定这张工单的负责人。",
   "@matomezu/taskboard:Tutorial: assign": "指派负责人",

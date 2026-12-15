@@ -1,7 +1,6 @@
 // 練習用の AI: チュートリアルなど、使い方のツアーの間だけ、利用者の相手をする参加者とそのワークルーム。本物の AI のプログラムはつながっていない
 
 import { z } from "zod"
-import { NO_WORKROOM } from "../../../core/actor"
 import type { ActionContext, RecordRead } from "../../../core/def/action"
 import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
@@ -11,27 +10,18 @@ import { kit } from "../kit"
 import { TourDataArgsSchema } from "../usage-tour/usage-tour"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Participant } from "."
-import { ADMIN_MARK, adminWorkroom, autoAdminMark, READS_ADMIN } from "./admin-mark"
+import { ADMIN_MARK, autoAdminMark } from "./admin-mark"
 import { PARTICIPANT } from "./participant-subject"
+import { TOUR_AI } from "./rows"
 import { READS_WORKROOM_KEYS, WORKROOM } from "./workroom"
 import { newWorkroom } from "./workroom-args"
 
 const TOUR_AI_NAME = kit.message("Practice AI")
 
-// 練習用の AI を作るアクションが読む物（重ならない名前と、AI のいる管理者の有無を決める）
-const READS_TOUR_AI: readonly RecordRead[] = [
-  READS_WORKROOM_KEYS,
-  READS_ADMIN,
-  { subject: PARTICIPANT.id, where: [{ key: "state", eq: "joined" }], keysOnly: true },
-]
+// 練習用の AI を作るアクションが読む物（重ならない名前を決める）
+const READS_TOUR_AI: readonly RecordRead[] = [READS_WORKROOM_KEYS]
 
-// 管理者のワークルームに AI がいるか（いなければ、管理者へ頼む練習ができないので、練習用の AI が窓の中だけで管理者になる）
-function adminPresent(ctx: ActionContext): boolean {
-  const admin = adminWorkroom(ctx)
-  return admin !== NO_WORKROOM && indexKeyRowsIn(ctx, PARTICIPANT.id).some(p => p.keys.workroom === admin)
-}
-
-// 練習用の AI の参加者とワークルーム（READS_TOUR_AI を読んだアクションが呼ぶ）。AI のいる管理者がいなければ、others に管理者の印も入る
+// 練習用の AI の参加者とワークルーム（READS_TOUR_AI を読んだアクションが呼ぶ）。others に管理者の印も入る: 管理者へ頼む練習の相手が本物の AI にならないよう、本物の管理者がいても、窓の中だけで管理者になる
 function newTourAI(ctx: ActionContext) {
   const taken = indexKeyRowsIn(ctx, WORKROOM.id).map(w => String(w.keys.name))
   const name = freeTitle(translate(ctx.catalog.messages, ctx.lang, TOUR_AI_NAME), taken)
@@ -39,7 +29,7 @@ function newTourAI(ctx: ActionContext) {
   const participant: Participant = {
     id: ctx.newId(),
     state: "joined",
-    ai: "matomezu-tour",
+    ai: TOUR_AI,
     model: "",
     env: "",
     sessionName: "",
@@ -48,10 +38,7 @@ function newTourAI(ctx: ActionContext) {
     requestedAt: ctx.now,
     joinedAt: ctx.now,
   }
-  const others = [
-    { subject: WORKROOM.id, id: workroom.id, record: workroom },
-    ...(!adminPresent(ctx) ? [autoAdminMark(workroom.id)] : []),
-  ]
+  const others = [{ subject: WORKROOM.id, id: workroom.id, record: workroom }, autoAdminMark(workroom.id)]
   return { participant, workroom, others }
 }
 

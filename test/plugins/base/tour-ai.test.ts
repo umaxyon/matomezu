@@ -6,7 +6,7 @@ import { tourMailAdded } from "../../../web/src/plugins/base/mail/subject"
 import { TOUR_AI_MAKE } from "../../../web/src/plugins/base/participant"
 import { PAGE_TOUR } from "../../../web/src/plugins/base/usage-tour"
 import { SAMPLE_BOOKS } from "../../sample-books"
-import { actionCtx, newStore, worldRows } from "../../support"
+import { actionCtx, joinedWorkroom, newStore, worldRows } from "../../support"
 
 const tour = { tour: PAGE_TOUR.id }
 const b = (name: string) => `@matomezu/base:${name}`
@@ -18,7 +18,7 @@ function started() {
   return { store, records, make: () => store.actions.perform(TOUR_AI_MAKE.id, tour) }
 }
 
-test("練習用の AI はワークルームに入った参加者で、管理者がいなければ管理者の印を受け、捨てると残らない", () => {
+test("練習用の AI はワークルームに入った参加者で、管理者の印を受け、捨てると残らない", () => {
   const { store, records, make } = started()
   expect(make()).toMatchObject({ ok: false, reason: "refused" })
   store.startWindowOnly()
@@ -28,26 +28,25 @@ test("練習用の AI はワークルームに入った参加者で、管理者�
   expect(records("participant")).toMatchObject([{ id: participant, state: "joined", workroom }])
   expect(records("workroom")).toMatchObject([{ id: workroom }])
   expect(records("admin-mark")).toMatchObject([{ workroom, by: "auto" }])
-  // 2 人めは名前が重ならず、管理者の印は動かない
+  // 2 人めは名前が重ならず、管理者の印はあとに作った方へ移る
   expect(make().ok).toBe(true)
   expect(new Set(records("workroom").map(w => (w as { name: string }).name)).size).toBe(2)
-  expect(records("admin-mark")).toMatchObject([{ workroom }])
+  expect(records("admin-mark")).not.toMatchObject([{ workroom }])
   store.dropWindowOnly()
   for (const subject of ["participant", "workroom", "admin-mark"]) expect(records(subject)).toEqual([])
 })
 
-test("管理者のワークルームが空室か、管理者を「なし」にしていても、練習用の AI が窓の中だけで管理者になる", () => {
-  for (const mark of ["none", "empty-room"]) {
-    const { store, records, make } = started()
-    const was = { id: "admin", workroom: mark, by: "user" }
-    store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {}, records: { [b("admin-mark")]: { admin: was } } }, [])
-    store.startWindowOnly()
-    const done = make()
-    if (!done.ok) throw new Error(JSON.stringify(done))
-    expect(records("admin-mark")).toMatchObject([{ workroom: (done.result as { workroom: string }).workroom }])
-    store.dropWindowOnly()
-    expect(records("admin-mark")).toEqual([was] as never[])
-  }
+test("本物の AI が管理者でいても、練習用の AI が窓の中だけで管理者になり、捨てると本物の印に戻る", () => {
+  const { store, records, make } = started()
+  const real = joinedWorkroom(store)
+  const was = records("admin-mark")
+  expect(was).toMatchObject([{ workroom: real }])
+  store.startWindowOnly()
+  const done = make()
+  if (!done.ok) throw new Error(JSON.stringify(done))
+  expect(records("admin-mark")).toMatchObject([{ workroom: (done.result as { workroom: string }).workroom }])
+  store.dropWindowOnly()
+  expect(records("admin-mark")).toEqual(was)
 })
 
 test("練習用の AI からの郵便は、送り手がその AI になり、続けて足すと後ろに届く。窓の中だけの書き込みの間でなければ断る", () => {
