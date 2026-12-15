@@ -5,8 +5,9 @@ import { expect, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addBox, items, onPaper } from "./helpers/paper"
+import { cutWholePage, thumbs } from "./helpers/scrap"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
-import { openFirstBook } from "./helpers/url"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const backdrop = {
   id: "bg1",
@@ -87,21 +88,47 @@ test("ページのタブの右クリックのメニューの「背景を編集�
   await expect(page.getByRole("tab")).toHaveCount(0)
 })
 
-test("印刷プレビューには、中身の載ったページにだけ背景が敷かれる。背景編集モードのフッタの「印刷対象」を「必ず」にすると、中身の無いページにも出る", async ({
+test("印刷プレビューの「背景の印刷」はブックの全部のページに効く: 中身があれば・いつも・出さない。「出さない」でも、編集の画面の背景は残る", async ({
   page,
 }) => {
   await openFirstBook(page)
   await addBox(page, 600, 400, "中身の箱")
   await pickFromMenu(page, "印刷プレビュー")
-  await expect(page.locator("[data-sheet]")).toHaveCount(1) // 背景だけのページ 2 は並べない
-  await expect(page.locator("[data-sheet] svg").first()).toBeVisible() // 背景の楕円
+  const sheets = page.locator("[data-sheet]")
+  const ellipses = sheets.locator("svg ellipse")
+  const choice = (name: string) => page.getByRole("button", { name, exact: true })
+  await expect(sheets).toHaveCount(1) // 背景だけのページ 2 は並べない
+  await expect(ellipses).toHaveCount(1)
+  await choice("いつも").click()
+  await expect(sheets).toHaveCount(2)
+  await expect(ellipses).toHaveCount(2)
+  await choice("出さない").click()
+  await expect(sheets).toHaveCount(1)
+  await expect(ellipses).toHaveCount(0)
+  await page.screenshot({ path: "test-results/print-background.png" })
   await page.keyboard.press("Escape")
-  await page.getByRole("tab", { name: "ページ 2" }).click()
-  await enter(page)
-  await page.getByRole("button", { name: "いつも", exact: true }).click()
-  await band(page).getByRole("button", { name: "終了" }).click()
-  await pickFromMenu(page, "印刷プレビュー")
-  await expect(page.locator("[data-sheet]")).toHaveCount(2)
+  await expect(page.locator('[data-item="bg1"]')).toBeVisible()
+  await cutWholePage(page)
+  await expect(thumbs(page).first().locator("svg ellipse")).toHaveCount(1)
+})
+
+test.describe("ほかのブックのページを参照で並べたブック", () => {
+  test.use({
+    books: [
+      testBook("b1", "並べる側", [{ kind: "reference", id: "r1", of: { kind: "page", id: "p9" } }], {
+        settings: { "@matomezu/base:print-preview-background": "always" },
+      }),
+      testBook("b2", "参照される側", [withSlide(drawingPage("p9", { title: "背景だけ" }), [backdrop])], {
+        settings: { "@matomezu/base:print-preview-background": "never" },
+      }),
+    ],
+  })
+  test("参照したページの背景の印刷は、並べている側のブックの値に従う", async ({ page }) => {
+    await page.goto(bookScreenUrl("b1"))
+    await pickFromMenu(page, "印刷プレビュー")
+    await expect(page.locator("[data-sheet]")).toHaveCount(1)
+    await expect(page.locator("[data-sheet] svg ellipse")).toHaveCount(1)
+  })
 })
 
 test("背景編集モードのツールボックスは背景に置ける形だけに替わり、楕円をドラッグで置ける。モードを出ると箱が戻る", async ({

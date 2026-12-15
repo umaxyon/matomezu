@@ -339,12 +339,12 @@ import {
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import {
-  BACKGROUND_PRINT,
   DRAWN_CHECK,
   MEASURES_STATES,
   PRINT,
   PRINT_KEYS,
   type PRINT_MEASURES,
+  PRINT_PREVIEW_BACKGROUND,
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
@@ -420,7 +420,6 @@ import {
   BACKGROUND_EDIT,
   BACKGROUND_END,
   BACKGROUND_HIDE_CONTENT,
-  BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
   BINDER_BACKGROUND_LAID,
   BINDER_BACKGROUND_LAY_SET,
@@ -852,7 +851,6 @@ export {
 } from "./place"
 export type { PrintSheets, SheetPurpose } from "./print-preview"
 export {
-  BACKGROUND_PRINT,
   breakShift,
   printSheetsOf,
   sheetShapes,
@@ -1089,7 +1087,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_SHEET_NUMBERS,
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
-      BACKGROUND_PRINT,
+      PRINT_PREVIEW_BACKGROUND,
       BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
@@ -1234,7 +1232,6 @@ export const BASE = defineBuiltin(
       BACKGROUND_EDIT,
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
-      BACKGROUND_PRINT_SET,
       BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
@@ -1431,12 +1428,12 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-theme": typeof PAGE_THEME
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
-    "@matomezu/base:background-print": typeof BACKGROUND_PRINT
     "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME
     "@matomezu/base:print-preview-page-name": typeof PRINT_PREVIEW_PAGE_NAME
+    "@matomezu/base:print-preview-background": typeof PRINT_PREVIEW_BACKGROUND
   }
   interface UserSettingTable {
     "@matomezu/base:lang": typeof LANG
@@ -1740,7 +1737,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-edit": typeof BACKGROUND_EDIT
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
-    "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
     "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
