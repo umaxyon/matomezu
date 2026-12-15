@@ -38,7 +38,7 @@ const readsPrefix = (prefix: string) =>
     { subject: PROJECT.id, where: [{ key: "storyPrefix", eq: prefixKey(prefix) }], keysOnly: true },
   ] as const
 // 読んだ索引キーの中の、id が except でないプロジェクトのプレフィクス（キーの無い行は除く）
-const prefixesRead = (ctx: Records, except?: string) =>
+export const prefixesRead = (ctx: Records, except?: string) =>
   Object.entries(ctx.keys?.[PROJECT.id] ?? {}).flatMap(([id, k]) =>
     id !== except && typeof k.prefix === "string" && typeof k.storyPrefix === "string"
       ? [{ prefix: k.prefix, storyPrefix: k.storyPrefix }]

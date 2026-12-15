@@ -59,6 +59,7 @@ import {
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
 } from "./tour"
+import { TOUR_PROJECT_MAKE } from "./tour/data"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
@@ -88,6 +89,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_START,
       TICKET_LEAVE,
       RELEASE_NOTE_WRITE,
+      TOUR_PROJECT_MAKE,
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
@@ -129,6 +131,7 @@ declare module "../../core/catalog" {
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
+    "@matomezu/taskboard:tour-project-make": typeof TOUR_PROJECT_MAKE
     "@matomezu/taskboard:project-update": typeof PROJECT_UPDATE
     "@matomezu/taskboard:project-close": typeof PROJECT_CLOSE
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
