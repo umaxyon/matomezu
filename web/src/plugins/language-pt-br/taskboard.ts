@@ -239,7 +239,8 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "Herdar",
   "@matomezu/taskboard:Follow the project's ticket size": "Seguir o tamanho de ticket do projeto",
   "@matomezu/taskboard:Make it the done lane": "Tornar esta a raia de concluídos",
-  "@matomezu/taskboard:Make it a working lane": "Tornar esta uma raia de trabalho",
+  "@matomezu/taskboard:Make it the working lane": "Tornar esta a raia de trabalho",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?": "{name} é a raia de trabalho agora. Alterar?",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "{name} é a raia de concluídos agora. Alterar?",
   "@matomezu/taskboard:Change it": "Alterar",
   "@matomezu/taskboard:Keep it": "Manter",
@@ -406,7 +407,7 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Etiquetas de tickets**.\n\nDefina as etiquetas que classificam os tickets.\n\nEscreva no **prompt da etiqueta** para quais tickets ela serve, e a IA leva isso em conta ao criar um ticket.\n\n(O resultado depende do modelo.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: ao atribuir um ticket, ele vem para cá automaticamente\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de concluídos.",
+    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: ao atribuir um ticket, ele vem para cá automaticamente\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de trabalho e uma de concluídos.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Peça a uma IA para criar um **ticket**.\n\nO botão aparece quando uma IA entra.",
   "@matomezu/taskboard:Taskboard tour: switch":

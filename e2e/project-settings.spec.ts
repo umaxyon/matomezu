@@ -46,7 +46,7 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
   const doneSwitch = dialog.getByRole("switch", { name: "完了レーンにする" })
   const workingSwitch = dialog.getByRole("switch", { name: "作業中レーンにする" })
   await dialog.locator('[title="見直し"]').click()
-  // 最初のプロジェクトの作業中のレーンなら、先に作業中の印を切る（作業中の間は完了にできない）
+  // 最初のプロジェクトの作業中のレーンなら、先に作業中のスイッチを切る（作業中の間は完了にできない）
   if (await workingSwitch.isChecked()) {
     await expect(doneSwitch).toBeDisabled()
     await workingSwitch.click()
@@ -71,7 +71,16 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
   await workingSwitch.click()
   await expect(workingSwitch).toBeChecked()
   await expect(doneSwitch).toBeDisabled()
+  // 作業中のレーンもプロジェクトに 1 つ: ほかのレーンに付けると確かめ、変更すると前のレーンのスイッチが切れる
+  await dialog.locator(`[title="${firstName}"]`).click()
+  await expect(workingSwitch).not.toBeChecked()
   await workingSwitch.click()
+  await page
+    .getByRole("alertdialog", { name: "作業中レーンに「見直し」が設定されています。変更しますか？" })
+    .getByRole("button", { name: "変更する" })
+    .click()
+  await expect(workingSwitch).toBeChecked()
+  await dialog.locator('[title="見直し"]').click()
   await expect(workingSwitch).not.toBeChecked()
   await doneSwitch.click()
   await expect(doneSwitch).toBeChecked()

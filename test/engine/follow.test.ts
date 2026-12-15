@@ -38,7 +38,7 @@ function board() {
   const project = Object.values(w.records[T("project")] ?? {})[0] as Project
   const lane = (working: boolean) =>
     project.lanes.flatMap(l =>
-      l.kind === "lane" && (l.working === true) === working && l.id !== project.doneLane ? [l.id] : [],
+      l.kind === "lane" && (l.id === project.workingLane) === working && l.id !== project.doneLane ? [l.id] : [],
     )[0] as string
   const ticket = user(T("ticket-add"), { project: project.id, name: "t", lane: lane(false), assignees: [room] })
     .ticket as string

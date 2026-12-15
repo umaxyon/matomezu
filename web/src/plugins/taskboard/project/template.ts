@@ -1,5 +1,5 @@
 // 初期テンプレ: プロジェクトを作るときに入れる、レーン・チケットタグ（名前とプロンプト）。文は、作るときの言語の文を文言の表から写す（動いている間に訳すことは無い）。
-// 組は 1 つ。レーンは未着手・作業中（作業中の印つき）・完了（未分類の行は最後に、表示しないで置く）、チケットタグはタスク・バグ
+// 組は 1 つ。レーンは未着手・作業中（作業中のレーン）・完了（完了のレーン）（未分類の行は最後に、表示しないで置く）、チケットタグはタスク・バグ
 import type { z } from "zod"
 import { translate } from "../../../plugin-api"
 import { kit } from "../kit"
@@ -31,10 +31,12 @@ export function templateOf(
   lanes: z.output<typeof LANES>
   tags: z.output<typeof TAGS>
   doneLane: string
+  workingLane: string
   cardSize: CardSize
   cardShows: CardShows
   laneShows: LaneShows
 } {
+  const doing = newId()
   const done = newId()
   return {
     lanes: [
@@ -47,11 +49,10 @@ export function templateOf(
       },
       {
         kind: "lane",
-        id: newId(),
+        id: doing,
         name: say(kit.message("template lane doing")),
         prompt: say(kit.message("template lane doing prompt")),
         cardSize: INHERIT_CARD_SIZE,
-        working: true,
       },
       {
         kind: "lane",
@@ -79,6 +80,7 @@ export function templateOf(
       },
     ],
     doneLane: done,
+    workingLane: doing,
     cardSize: "medium",
     cardShows: CARD_SHOWS_DEFAULT,
     laneShows: LANE_SHOWS_DEFAULT,

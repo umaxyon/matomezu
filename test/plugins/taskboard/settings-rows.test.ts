@@ -4,16 +4,16 @@
 import { expect, test } from "bun:test"
 import { PROJECT, prefixOverlaps } from "../../../web/src/plugins/taskboard/project"
 import {
-  doneChoices,
-  doneElsewhereOf,
   doneLaneBlocked,
-  doneLaneOf,
   hidesTickets,
   type LaneRow,
   laneRowsOf,
   leaveRow,
   moveRow,
   repeatedKeys,
+  roleChoices,
+  roleElsewhereOf,
+  roleLaneOf,
   sizedAsDone,
   type TagRow,
   tagRowsOf,
@@ -41,7 +41,6 @@ const lane = (key: string, name: string, was?: string): LaneRow => ({
   name,
   prompt: "",
   cardSize: "inherit",
-  working: false,
   ...(was === undefined ? {} : { id: key, was }),
 })
 
@@ -89,6 +88,7 @@ test("行から作った引数でプロジェクトを直すと、残した行�
       nextLanes,
       tags,
       "none",
+      "new-2",
       "large",
       { priority: false, volume: true },
       { count: false },
@@ -109,6 +109,8 @@ test("行から作った引数でプロジェクトを直すと、残した行�
     "unsorted",
   ])
   expect(q.lanes.some(l => l.kind === "lane" && l.id.startsWith("new-"))).toBe(false)
+  expect("doneLane" in q).toBe(false)
+  expect(q.lanes.find(l => l.kind === "lane" && l.id === q.workingLane)).toMatchObject({ name: "見直し" }) // 新しい行も作業中のレーンに選べる
   expect(q.tags.map(t => t.name)).toEqual([p.tags[0]?.name ?? "", "調べ物"])
   expect(q.tags.some(t => t.id.startsWith("new-"))).toBe(false)
 })
@@ -127,17 +129,17 @@ test("チケットの入ったレーンを消すと、未分類を表示しな�
   expect(hidesTickets(p, shown(false), [])).toBe(false)
 })
 
-test("完了のレーンは、名前のあるレーンの行から選ぶ。選んだ行の id（新しい行は名前）で指し、行が無ければ none。前か後の完了のレーンにチケットがいると、完了のレーンを替えられない", () => {
+test("完了のレーンと作業中のレーンは、名前のあるレーンの行から選ぶ。選んだ行の id（新しい行は名前）で指し、行が無ければ none。前か後の完了のレーンにチケットがいると、完了のレーンを替えられない", () => {
   const { project: current } = withProject()
   const project = current()
   const lanes = laneRowsOf(project)
   const first = lanes.find(l => l.kind === "lane") as Extract<LaneRow, { kind: "lane" }>
   const added: LaneRow[] = [...lanes, lane("new-1", "  見直し ")]
-  expect(doneChoices(added).map(l => l.key)).toEqual([...lanes.filter(l => l.kind === "lane").map(l => l.key), "new-1"])
-  expect(doneLaneOf(added, first.key)).toBe(first.id as string)
-  expect(doneLaneOf(added, "new-1")).toBe("見直し")
-  expect(doneLaneOf(added, "gone")).toBe("none")
-  expect(doneLaneOf(added, "unsorted")).toBe("none")
+  expect(roleChoices(added).map(l => l.key)).toEqual([...lanes.filter(l => l.kind === "lane").map(l => l.key), "new-1"])
+  expect(roleLaneOf(added, first.key)).toBe(first.id as string)
+  expect(roleLaneOf(added, "new-1")).toBe("見直し")
+  expect(roleLaneOf(added, "gone")).toBe("none")
+  expect(roleLaneOf(added, "unsorted")).toBe("none")
   const tickets = [{ project: project.id, lane: first.id as string }]
   const { doneLane: _was, ...noDone } = project
   expect(doneLaneBlocked(noDone, added, first.key, tickets)).toBe(true) // 新しい完了のレーンにチケットがいる
@@ -158,15 +160,15 @@ test("完了のレーンは、名前のあるレーンの行から選ぶ。選�
   expect(doneLaneBlocked(onFirst, added, "new-1", [])).toBe(false)
 })
 
-test("行を完了のレーンにしようとしたとき、ほかの行が完了のレーンなら、その行の今の名前を返す（無いか自分なら null）", () => {
+test("行を完了のレーン（作業中のレーン）にしようとしたとき、ほかの行がその役なら、その行の今の名前を返す（無いか自分なら null）", () => {
   const { project: current } = withProject()
   const lanes = laneRowsOf(current())
   const added: LaneRow[] = [...lanes, lane("new-1", "  見直し ")]
   const first = added.find(l => l.kind === "lane") as Extract<LaneRow, { kind: "lane" }>
-  expect(doneElsewhereOf(added, "none", "new-1")).toBeNull()
-  expect(doneElsewhereOf(added, "new-1", "new-1")).toBeNull()
-  expect(doneElsewhereOf(added, "new-1", first.key)).toBe("見直し")
-  expect(doneElsewhereOf(added, "unsorted", first.key)).toBeNull()
+  expect(roleElsewhereOf(added, "none", "new-1")).toBeNull()
+  expect(roleElsewhereOf(added, "new-1", "new-1")).toBeNull()
+  expect(roleElsewhereOf(added, "new-1", first.key)).toBe("見直し")
+  expect(roleElsewhereOf(added, "unsorted", first.key)).toBeNull()
 })
 
 test("行を完了のレーンにすると、その行のチケットサイズだけを small にする", () => {

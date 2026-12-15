@@ -276,15 +276,11 @@ test("矢印は、元と先のストーリーの組", () => {
 })
 
 test("進捗のレーンごとの枚数: レーンの並びの順に、チケットのある物だけ。未分類と無いレーンは未分類に数え、同じ役が続けば 2 つ目を淡く", () => {
-  const lane = (id: string, working?: true) => ({
-    kind: "lane" as const,
-    id,
-    name: id,
-    ...(working ? { working } : {}),
-  })
+  const lane = (id: string) => ({ kind: "lane" as const, id, name: id })
   const project = {
     doneLane: "done",
-    lanes: [lane("idea"), { kind: "unsorted" as const }, lane("todo"), lane("doing", true), lane("done")],
+    workingLane: "doing",
+    lanes: [lane("idea"), { kind: "unsorted" as const }, lane("todo"), lane("doing"), lane("done")],
   }
   const at = (...ls: string[]) => ls.map(l => ({ lane: l }))
   const counts = laneCountsOf(at("done", "todo", "gone", "unsorted", "doing", "done"), project)
@@ -296,7 +292,7 @@ test("進捗のレーンごとの枚数: レーンの並びの順に、チケッ
   ])
   expect(progressOf(counts, "done")).toEqual({ all: 6, done: 2 })
   expect(progressOf(laneCountsOf(at("todo"), project), "done")).toEqual({ all: 1, done: 0 })
-  const noDone = { lanes: project.lanes }
+  const noDone = { workingLane: "doing", lanes: project.lanes }
   expect(progressOf(laneCountsOf(at("done", "doing"), noDone), undefined)).toEqual({ all: 2 })
   expect(laneCountsOf(at("done", "doing"), noDone).map(c => c.role)).toEqual(["working", "other"])
   expect(laneCountsOf([], project)).toEqual([])
@@ -305,11 +301,11 @@ test("進捗のレーンごとの枚数: レーンの並びの順に、チケッ
 test("ストーリーの様子と［終了させる］: 作業中か完了のレーンに 1 枚でも進行中、全部が完了のレーンで閉じられる（完了のレーンが無ければいつも）", () => {
   const lanes = [
     { kind: "lane", id: "todo" },
-    { kind: "lane", id: "doing", working: true as const },
+    { kind: "lane", id: "doing" },
     { kind: "lane", id: "done" },
   ]
-  const withDone = { doneLane: "done", lanes }
-  const noDone = { lanes }
+  const withDone = { doneLane: "done", workingLane: "doing", lanes }
+  const noDone = { workingLane: "doing", lanes }
   const open = story("s", 0, 0)
   const closed = { ...open, closed: true }
   const at = (...ls: string[]) => ls.map(lane => ({ lane }))
