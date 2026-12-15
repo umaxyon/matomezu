@@ -258,7 +258,7 @@ test("参加済みの送り手の鳥を郵便ごとに表示し、受信や退�
   }
   const { participant, headers: ai } = await joinInNewWorkroom(page, {
     name: "郵便を送る部屋",
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
     palette: "@matomezu/base:bird-palette-orange",
   })
   const send = async (title: string) =>
@@ -553,7 +553,7 @@ test("参加者リストの封筒は、クエスチョンを開いても答え�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" }) // 封筒の点滅を止めて押す
   await page.goto(CONTROL_CENTER_URL)
-  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "inko" })
+  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "@matomezu/base:bird-kind-inko" })
   const asked = await aiPerform(
     page,
     {
@@ -611,7 +611,7 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
   await expect(head).toHaveAttribute("aria-expanded", "true")
   const row = page.locator(`[data-project="${project}"]`)
   await expect(row).toBeVisible()
-  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "inko" })
+  const { headers: ai } = await joinInNewWorkroom(page, { name: "問う部屋", bird: "@matomezu/base:bird-kind-inko" })
   const asked = await aiPerform(
     page,
     {

@@ -672,6 +672,7 @@ export const FR_BASE = {
   "@matomezu/base:Workroom name": "Nom de la salle de travail",
   "@matomezu/base:This name is in use": "Ce nom est déjà utilisé",
   "@matomezu/base:Bird": "Oiseau",
+  "@matomezu/base:Bird kind": "Espèce d'oiseau",
   "@matomezu/base:Bird palette": "Palette de l'oiseau",
   "@matomezu/base:Unknown palette {id}": "Palette inconnue {id}",
   "@matomezu/base:Palette": "Palette",
@@ -1057,6 +1058,8 @@ export const FR_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "Impossible de joindre le serveur matomezu",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "Les pages des plugins désactivés vont dans le dossier « Illisible » et reviennent quand les plugins sont réactivés",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "Ouvrir matomezu sur l'écran de l'utilisateur désactive ces plugins. Rechargez ensuite cette fenêtre",
   "@matomezu/base:⚠ Cannot be shown": "⚠ Impossible à afficher",
   "@matomezu/base:An error occurred in {plugin}": "Une erreur s'est produite dans {plugin}",
   "@matomezu/base:matomezu was updated": "matomezu a été mis à jour",
@@ -1175,4 +1178,22 @@ export const FR_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "De nouvelles versions sont disponibles",
   "@matomezu/base:Show in the plugin row": "Afficher sur la ligne du plugin",
+  "@matomezu/base:Mailbox screen": "Écran de la boîte aux lettres",
+  "@matomezu/base:Mailbox tabs": "Onglets de la boîte aux lettres",
+  "@matomezu/base:Inbox list": "Liste de la boîte de réception",
+  "@matomezu/base:Opened mail": "Courrier ouvert",
+  "@matomezu/base:Questions tab": "Onglet des questions",
+  "@matomezu/base:Write button": "Bouton Écrire",
+  "@matomezu/base:Reading mail": "Lire le courrier",
+  "@matomezu/base:Mail tour: mailbox": "Le courrier des IA et des personnes arrive ici.",
+  "@matomezu/base:Mail tour: tabs":
+    "Le courrier est classé en : des IA, des personnes, et questions. Les nombres sont le courrier non lu.",
+  "@matomezu/base:Mail tour: list":
+    "Le courrier reçu est listé ici : l'oiseau de l'expéditeur, l'objet et l'heure. Un point signale un courrier non lu.",
+  "@matomezu/base:Mail tour: opened":
+    "Le corps, et les boutons qui ouvrent ce que le courrier désigne. Les boutons propres à chaque sorte de courrier (comme **Clôture acceptée** sur une demande de clôture) sont ici aussi.",
+  "@matomezu/base:Mail tour: questions":
+    "Les questions des IA sont ici. Celles qui attendent votre réponse viennent en premier, et vous y répondez sur une feuille de réponses.",
+  "@matomezu/base:Mail tour: write":
+    "**Écrire** une lettre à une personne. Les lettres que vous écrivez sont listées dans la boîte d'envoi.",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -39,8 +39,11 @@ function world() {
       }
     return done
   }
-  const room = (act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "inko" }).result as { workroom: string })
-    .workroom
+  const room = (
+    act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result as {
+      workroom: string
+    }
+  ).workroom
   // ワークルームに入っている参加者（郵便の送り手を決めるのに要る）
   w = {
     ...w,

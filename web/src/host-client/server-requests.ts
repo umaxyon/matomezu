@@ -82,8 +82,10 @@ export function serverRequests(
       .fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .catch(() => null)
   return {
-    disableScreenPlugins: async ids => {
-      const res = await sendWrite("api/screen-plugins/disable", { ids })
+    disableScreenPlugins: async plugins => {
+      const res = await sendWrite("api/screen-plugins/disable", {
+        plugins: plugins.map(p => ({ id: p.name, reason: p.reason })),
+      })
       if (!res) return { state: "unreachable" }
       if (!res.ok) fail("E405", { status: `${res.status}` })
       const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())

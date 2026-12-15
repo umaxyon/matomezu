@@ -81,10 +81,12 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],
   shownLibraryAppearances: read => (read(CONTENT_AREA) === LIBRARY_AREA ? ["@matomezu/base:library"] : []),
-  // 郵便箱と書庫は、コンテンツエリアの画面に出す（しおりや読めない物の知らせの［見る］を押せば、郵便箱・書庫のスクリーンを開かずに、ここに替える）
+  // 郵便箱と書庫は、コンテンツエリアの画面に出す（しおりや読めない物の知らせの［見る］を押せば、郵便箱・書庫のスクリーンを開かずに、ここに替える）。
+  // プロジェクトの画面（スクリーンの定義が無い）は、ツアースポットが見せる画面として名乗る（開くコマンドとは結ばない）
   viewsInside: {
     "@matomezu/base:mailbox-screen": { state: CONTENT_AREA.id, value: MAILBOX_AREA, away: PROJECTS_AREA },
     "@matomezu/base:library-screen": { state: CONTENT_AREA.id, value: LIBRARY_AREA },
+    [PROJECTS_AREA]: { state: CONTENT_AREA.id, value: PROJECTS_AREA },
   },
 })
 

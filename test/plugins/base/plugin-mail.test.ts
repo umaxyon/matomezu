@@ -171,7 +171,7 @@ test("行き先のレコードの種類をどのスクリーンも見せない�
 
 // ワークルーム r1 と、そこに入っている参加者 p1
 const JOINED = {
-  "@matomezu/base:workroom": { r1: { id: "r1", name: "r1", bird: "suzume", createdAt: "t" } },
+  "@matomezu/base:workroom": { r1: { id: "r1", name: "r1", bird: "@matomezu/base:bird-kind-suzume", createdAt: "t" } },
   "@matomezu/base:participant": {
     p1: {
       id: "p1",

@@ -1,18 +1,23 @@
-// 鳥の色の塗り（base/birds/recolor.ts）と、鳥の配色（列挙 bird-palette の値。colors.ts）
+// 鳥の色の塗り（base/birds/recolor.ts）と、鳥の配色（列挙 bird-palette の値。colors.ts）・鳥の種類（列挙 bird-kind の値。kinds.ts）
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { inflateSync } from "node:zlib"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { BIRD_IDS } from "../../../web/src/plugins/base/birds"
 import {
-  BIRD_PALETTE_VALUES,
+  BIRD_KIND_TSUNAGIDORI,
+  BIRD_KIND_VALUES,
   birdColors,
-  birdPalettesOf,
+  birdKindOf,
+  birdPool,
+  birdsOf,
   originalPalette,
-} from "../../../web/src/plugins/base/birds/colors"
+  pickBird,
+} from "../../../web/src/plugins/base/birds"
+import { BIRD_PALETTE_VALUES, birdPalettesOf } from "../../../web/src/plugins/base/birds/colors"
+import { BIRD_PICTURE_FILES } from "../../../web/src/plugins/base/birds/kinds"
 import { closeEyes, parseHex, recolor, recolorFace } from "../../../web/src/plugins/base/birds/recolor"
-import { FACE_SIZE } from "../../../web/src/plugins/base/birds/sheets"
+import { FACE_SIZE, SHEET_SIZE } from "../../../web/src/plugins/base/birds/sheets"
 import { BUILTIN_UI } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 
@@ -64,16 +69,57 @@ const catalog = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [
   .catalog.core
 const NAVY = "@matomezu/base:bird-palette-navy"
 
-test("鳥の配色: base の 32 個が機能台帳に入った順に並び、形に合う。5 羽それぞれに元の配色があり、指定が無いか機能台帳に無い id ではそれになる", () => {
+test("鳥の配色: base の 32 個が機能台帳に入った順に並び、形に合う。base の 5 羽それぞれに元の配色があり、指定が無いか機能台帳に無い id ではそれになる", () => {
   const palettes = birdPalettesOf(catalog)
   expect(palettes.map(p => p.id)).toEqual(BIRD_PALETTE_VALUES.map(v => v.id))
   expect(palettes).toHaveLength(32)
-  for (const bird of BIRD_IDS) {
-    const original = palettes.find(p => p.id === originalPalette(bird))?.colors
+  for (const { id: bird } of BIRD_KIND_VALUES) {
+    const original = palettes.find(p => p.id === originalPalette(catalog, bird))?.colors
     expect(original).toBeDefined()
     expect(birdColors(catalog, bird)).toEqual(original as never)
     expect(birdColors(catalog, bird, "@someone/gone:bird-palette-x")).toEqual(original as never)
     expect(birdColors(catalog, bird, NAVY)).toEqual({ feather: "#283D70", inner: "#C6DEFA", flag: "#304A8D" })
+  }
+})
+
+test("鳥の種類: base の 5 羽が機能台帳に入った順に並び、形に合う。先頭はつなぎどり", () => {
+  const kinds = birdsOf(catalog)
+  expect(kinds.map(k => k.id)).toEqual(BIRD_KIND_VALUES.map(v => v.id))
+  expect(kinds[0]?.id).toBe(BIRD_KIND_TSUNAGIDORI.id)
+  expect(kinds.every(k => k.plugin === "@matomezu/base")).toBe(true)
+})
+
+test("機能台帳に無い鳥は、つなぎどりの種類と配色で描く", () => {
+  const gone = "@someone/gone:bird-kind-x"
+  expect(birdKindOf(catalog, gone).id).toBe(BIRD_KIND_TSUNAGIDORI.id)
+  expect(birdKindOf(catalog, "inko").id).toBe(BIRD_KIND_TSUNAGIDORI.id) // 移し替える前の頭の無い名前も
+  expect(birdColors(catalog, gone)).toEqual(birdColors(catalog, BIRD_KIND_TSUNAGIDORI.id))
+})
+
+test("選べる鳥の並びは機能台帳の並びで、1 羽も無ければつなぎどり 1 羽。でたらめ選びはその中から選ぶ", () => {
+  expect(birdPool(catalog)).toEqual(BIRD_KIND_VALUES.map(v => v.id) as never)
+  expect(birdPool({ ...catalog, enumValues: new Map() })).toEqual([BIRD_KIND_TSUNAGIDORI.id])
+  const pool = birdPool(catalog)
+  expect(pickBird(pool, () => 0)).toBe(pool[0])
+  expect(pickBird(pool, () => 0.999)).toBe(pool[pool.length - 1] as string)
+})
+
+// PNG の幅と高さ（IHDR）
+const pngSize = (path: string) => {
+  const b = readFileSync(path)
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
+}
+
+test("base の 5 羽は、どれも dir のフォルダに絵の組の 4 枚を決まった大きさで持つ", () => {
+  const files = join(import.meta.dir, "../../../web/src/plugins/base/files")
+  for (const { id, data } of BIRD_KIND_VALUES) {
+    const size = (name: string) => ({ id, name, ...pngSize(join(files, data.dir, name)) })
+    const sheet = { width: SHEET_SIZE, height: SHEET_SIZE }
+    const face = { width: FACE_SIZE, height: FACE_SIZE }
+    expect(size(BIRD_PICTURE_FILES.sheet)).toEqual({ id, name: BIRD_PICTURE_FILES.sheet, ...sheet })
+    expect(size(BIRD_PICTURE_FILES.sheetMask)).toEqual({ id, name: BIRD_PICTURE_FILES.sheetMask, ...sheet })
+    expect(size(BIRD_PICTURE_FILES.face)).toEqual({ id, name: BIRD_PICTURE_FILES.face, ...face })
+    expect(size(BIRD_PICTURE_FILES.faceMask)).toEqual({ id, name: BIRD_PICTURE_FILES.faceMask, ...face })
   }
 })
 
@@ -145,11 +191,14 @@ function facePixels(path: string): Uint8ClampedArray {
   return out
 }
 
-test("closeEyes は、5 羽の顔の絵のどれでも、左右両方の目を見つけて閉じる（目を探す範囲が絵とずれていない）", () => {
-  const dir = join(import.meta.dir, "../../../web/src/plugins/base/birds/images/faces")
-  for (const bird of BIRD_IDS) {
-    const fixed = facePixels(join(dir, `${bird}.png`))
-    const mask = facePixels(join(dir, `${bird}-mask.png`))
+test("closeEyes は、base の 5 羽の顔の絵のどれでも、左右両方の目を見つけて閉じる（目を探す範囲が絵とずれていない）", () => {
+  const files = join(import.meta.dir, "../../../web/src/plugins/base/files")
+  for (const {
+    id: bird,
+    data: { dir },
+  } of BIRD_KIND_VALUES) {
+    const fixed = facePixels(join(files, dir, BIRD_PICTURE_FILES.face))
+    const mask = facePixels(join(files, dir, BIRD_PICTURE_FILES.faceMask))
     const face = recolorFace(fixed, mask, birdColors(catalog, bird))
     const closed = closeEyes(face, fixed, FACE_SIZE)
     let left = 0

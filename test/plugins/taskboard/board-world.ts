@@ -85,7 +85,8 @@ export function board({ history = false } = {}) {
     w.records[TICKET.id]?.[id] as { releaseNote?: unknown; completedAt?: string; lane: string }
   const laneNamed = (name: string) =>
     (project().lanes.find(l => l.kind === "lane" && l.name === name) as { id: string } | undefined)?.id as string
-  const room = (name: string) => user("@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
+  const room = (name: string) =>
+    user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result?.workroom as string
   const notesOf = (subject: string, id: string) => notes[subject]?.[id] ?? []
   return { act, user, room, ticket, project, record, laneNamed, notesOf, world: () => w }
 }

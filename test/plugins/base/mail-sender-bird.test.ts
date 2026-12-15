@@ -25,12 +25,18 @@ const mail = (sender?: Mail["sender"]): Mail => ({
 const participant = (id: string, state: Participant["state"], workroom = "w1") =>
   (state === "joined" ? { id, state, workroom } : { id, state }) as Participant
 const room = (palette?: Workroom["palette"]): Workroom =>
-  ({ id: "w1", name: "sub6_work", bird: "suzume", createdAt: "t", ...(palette ? { palette } : {}) }) as Workroom
+  ({
+    id: "w1",
+    name: "sub6_work",
+    bird: "@matomezu/base:bird-kind-suzume",
+    createdAt: "t",
+    ...(palette ? { palette } : {}),
+  }) as Workroom
 const sender = { participant: "p1", workroom: "w1" }
 
 test("送り手が参加していれば、送り手のワークルームの今の鳥と配色", () => {
   expect(mailSenderBird(mail(sender), [participant("p1", "joined")], [room()])).toEqual({
-    bird: "suzume",
+    bird: "@matomezu/base:bird-kind-suzume",
     palette: undefined,
   })
   expect(mailSenderBird(mail(sender), [participant("p1", "joined")], [room(RED)])?.palette).toBe(RED)
@@ -38,8 +44,10 @@ test("送り手が参加していれば、送り手のワークルームの今�
 
 test("再 join で同じワークルームを引き継いだ参加者がいれば、送った参加者がもういなくても鳥を出す", () => {
   const rejoined = [participant("p2", "joined")]
-  expect(mailSenderBird(mail(sender), rejoined, [room()])?.bird).toBe("suzume")
-  expect(mailBookmarksOf(catalog, [mail(sender)], rejoined, [room()])[0]?.bird?.bird).toBe("suzume")
+  expect(mailSenderBird(mail(sender), rejoined, [room()])?.bird).toBe("@matomezu/base:bird-kind-suzume")
+  expect(mailBookmarksOf(catalog, [mail(sender)], rejoined, [room()])[0]?.bird?.bird).toBe(
+    "@matomezu/base:bird-kind-suzume",
+  )
 })
 
 test("ワークルームが空室・要求中の参加者だけ・ほかのワークルームの参加者だけ・ワークルームが消えたなら、鳥は無い", () => {

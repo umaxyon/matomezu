@@ -20,7 +20,7 @@ const store = newStore()
 const ROOM = joinedWorkroom(store)
 const EMPTY = (store.actions.perform as unknown as (id: string, args: unknown) => { result: { workroom: string } })(
   "@matomezu/base:workroom-add",
-  { name: "空き", bird: "inko" },
+  { name: "空き", bird: "@matomezu/base:bird-kind-inko" },
 ).result.workroom
 
 const ctxOf = (actor: unknown = USER) =>

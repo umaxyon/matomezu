@@ -556,6 +556,22 @@ export const KO_BASE = {
   "@matomezu/base:Remove {count} mail?": "우편 {count}개를 제거하시겠습니까?",
   "@matomezu/base:Could not remove the mail": "우편을 제거하지 못했습니다",
   "@matomezu/base:Mail arrived: {title}": "우편이 도착했습니다: {title}",
+  "@matomezu/base:Mailbox screen": "우편함 화면",
+  "@matomezu/base:Mailbox tabs": "우편함 탭",
+  "@matomezu/base:Inbox list": "받은 우편 목록",
+  "@matomezu/base:Opened mail": "연 우편",
+  "@matomezu/base:Questions tab": "질문 탭",
+  "@matomezu/base:Write button": "쓰기 버튼",
+  "@matomezu/base:Reading mail": "우편 읽는 법",
+  "@matomezu/base:Mail tour: mailbox": "AI와 사람이 보낸 우편은 여기에 도착합니다.",
+  "@matomezu/base:Mail tour: tabs": "AI에게서, 사람에게서, 질문으로 나뉩니다. 숫자는 읽지 않은 우편의 수입니다.",
+  "@matomezu/base:Mail tour: list":
+    "도착한 우편이 여기에 늘어섭니다. 보낸 이의 새, 제목, 시각이 나옵니다. 점은 읽지 않았다는 뜻입니다.",
+  "@matomezu/base:Mail tour: opened":
+    "본문과, 우편이 가리키는 곳을 여는 버튼입니다. 우편의 종류마다의 버튼(종료 요청의 **종료 승인** 등)도 여기에 있습니다.",
+  "@matomezu/base:Mail tour: questions":
+    "AI의 질문은 여기에 있습니다. 답을 기다리는 것이 위에 늘어서고, 답안지로 답합니다.",
+  "@matomezu/base:Mail tour: write": "**쓰기**로 사람에게 레터를 씁니다. 쓴 레터는 보낸 우편에 늘어섭니다.",
   "@matomezu/base:Answer sheet": "답안지",
   "@matomezu/base:Answer receipt": "답변 접수증",
   "@matomezu/base:This page cannot be read": "이 페이지를 읽을 수 없습니다",
@@ -751,6 +767,7 @@ export const KO_BASE = {
   "@matomezu/base:Black Sesame": "검은깨",
   "@matomezu/base:Wisteria": "등나무",
   "@matomezu/base:Mint Chocolate": "민트 초콜릿",
+  "@matomezu/base:Bird kind": "새의 종류",
   "@matomezu/base:Bird palette": "새의 배색",
   "@matomezu/base:Unknown palette {id}": "알 수 없는 배색 {id}",
   "@matomezu/base:Line breaks in a paragraph": "문단 안의 줄바꿈",
@@ -1033,6 +1050,8 @@ export const KO_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "matomezu 서버에 연결할 수 없습니다",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     '비활성화된 플러그인의 페이지는 "읽을 수 없음" 폴더로 이동하며, 플러그인을 다시 활성화하면 돌아옵니다',
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "사용자 화면에서 matomezu를 열면 이 플러그인들이 비활성화됩니다. 그런 다음 이 창을 새로 고치세요",
   "@matomezu/base:⚠ Cannot be shown": "⚠ 표시할 수 없음",
   "@matomezu/base:An error occurred in {plugin}": "{plugin}에서 오류가 발생했습니다",
   "@matomezu/base:matomezu was updated": "matomezu가 업데이트되었습니다",

@@ -7,6 +7,7 @@ import { type FormEvent, useState } from "react"
 
 import { useMessages } from "../../../ui/i18n"
 import { defineWidget } from "../../../ui/layout"
+import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { useRedeemCode } from "../host/hooks"
 import { kit } from "../kit"
@@ -24,7 +25,7 @@ function OpenGuide() {
     <main className={styles.page}>
       <section className={styles.card}>
         <div className={styles.perch}>
-          <BirdWalk bird="tsunagidori" arrival="fly" awayLabel={title}>
+          <BirdWalk bird={BIRD_KIND_TSUNAGIDORI.id} arrival="fly" awayLabel={title}>
             {style => <span className={birdClass} style={style} aria-hidden />}
           </BirdWalk>
         </div>

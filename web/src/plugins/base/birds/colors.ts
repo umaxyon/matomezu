@@ -1,12 +1,11 @@
 // 鳥の配色: 外羽・内羽・旗の 3 色の組。鳥の絵は陰影と 3 つの領域のマスクで持つので、この組を渡せば鳥が何色にでもなる（色を塗るのは paint.tsx）。
 // 配色は base が宣言する列挙 bird-palette の値。base は名前の付いた 32 個を足し、ほかのプラグインも値を足せる（並びは機能台帳に入った順）。
-// 鳥ごとの元の配色は、値でなく鳥の表（BIRD_ORIGINAL_PALETTE）が持つ。鳥を描く所は配色の値の id を渡す（渡さないか、機能台帳に無い・形に合わない値なら、その鳥の元の配色）
+// 鳥ごとの元の配色は、値でなく鳥の種類の値（kinds.ts）が持つ。鳥を描く所は配色の値の id を渡す（渡さないか、機能台帳に無い・形に合わない値なら、その鳥の元の配色。kinds.ts の birdColors）
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { kit } from "../kit"
 import type { BASE_MESSAGES } from "../messages"
-import type { Bird } from "."
 
 const HEX = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 
@@ -38,7 +37,7 @@ const palette = <N extends string>(
 }
 
 // 5 羽それぞれの元の配色
-const TSUNAGIDORI_GREEN = palette(
+export const TSUNAGIDORI_GREEN = palette(
   "tsunagidori-green",
   "Tsunagidori Green",
   "Tsunagidori's own green.",
@@ -46,8 +45,8 @@ const TSUNAGIDORI_GREEN = palette(
   "#C9D0A2",
   "#36A15A",
 )
-const INKO_RED = palette("inko-red", "Parakeet Red", "The parakeet's own red.", "#873968", "#FBEAD6", "#F63743")
-const BUNCHO_WHITE = palette(
+export const INKO_RED = palette("inko-red", "Parakeet Red", "The parakeet's own red.", "#873968", "#FBEAD6", "#F63743")
+export const BUNCHO_WHITE = palette(
   "buncho-white",
   "Java Sparrow White",
   "The Java sparrow's own white.",
@@ -55,7 +54,7 @@ const BUNCHO_WHITE = palette(
   "#FFF1DE",
   "#FFF9F3",
 )
-const SUZUME_YELLOW = palette(
+export const SUZUME_YELLOW = palette(
   "suzume-yellow",
   "Sparrow Yellow",
   "The sparrow's own yellow.",
@@ -63,7 +62,14 @@ const SUZUME_YELLOW = palette(
   "#FAE6D6",
   "#F6C631",
 )
-const FUKUROU_BLUE = palette("fukurou-blue", "Owl Blue", "The barn owl's own blue.", "#233C76", "#37BDBB", "#247CFA")
+export const FUKUROU_BLUE = palette(
+  "fukurou-blue",
+  "Owl Blue",
+  "The barn owl's own blue.",
+  "#233C76",
+  "#37BDBB",
+  "#247CFA",
+)
 
 export const BIRD_PALETTE_VALUES = [
   TSUNAGIDORI_GREEN,
@@ -100,31 +106,18 @@ export const BIRD_PALETTE_VALUES = [
   palette("mint-chocolate", "Mint Chocolate", "Chocolate brown with mint.", "#624235", "#96E0CC", "#EFCAB1"),
 ] as const
 
-// 鳥ごとの元の配色（値の定義。台帳を引かずに色を読む）。鳥の種類を定義にしたら、鳥の定義のフィールドに移す見込み
-const BIRD_ORIGINAL_PALETTE: Readonly<Record<Bird, (typeof BIRD_PALETTE_VALUES)[number]>> = {
-  tsunagidori: TSUNAGIDORI_GREEN,
-  inko: INKO_RED,
-  buncho: BUNCHO_WHITE,
-  suzume: SUZUME_YELLOW,
-  fukurou: FUKUROU_BLUE,
-}
+// どの配色も読めないときの色（つなぎどりの元の配色。台帳を引かずに読む）
+export const FALLBACK_COLORS: BirdColors = TSUNAGIDORI_GREEN.data
 
 type Catalog = Pick<CoreCatalog, "enumValues" | "enums">
 
 // 配色の値 id の 3 色（機能台帳に無いか形に合わなければ undefined）
-function paletteColorsOf(catalog: Catalog, id: string | undefined): BirdColors | undefined {
+export function paletteColorsOf(catalog: Catalog, id: string | undefined): BirdColors | undefined {
   if (id === undefined) return undefined
   const value = enumValuesOf(catalog, BIRD_PALETTE.id).find(v => v.id === id)
   const data = BIRD_PALETTE.value.safeParse(value?.data)
   return data.success ? data.data : undefined
 }
-
-// 鳥 bird の配色（palette は配色の値の id。無いか、機能台帳に無い・形に合わない値なら、その鳥の元の配色）
-export const birdColors = (catalog: Catalog, bird: Bird, palette?: string): BirdColors =>
-  paletteColorsOf(catalog, palette) ?? BIRD_ORIGINAL_PALETTE[bird].data
-
-// 鳥 bird の元の配色の値 id
-export const originalPalette = (bird: Bird): string => BIRD_ORIGINAL_PALETTE[bird].id
 
 // 機能台帳の配色（並びは機能台帳に入った順。形に合わない値は外す）。title は値を足したプラグインの文言の鍵
 export const birdPalettesOf = (catalog: Catalog) =>
