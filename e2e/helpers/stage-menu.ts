@@ -53,3 +53,9 @@ export async function pickInFooterMenu(page: Page, find: () => Promise<Locator>)
     }
   }).toPass()
 }
+
+// pickInFooterMenu の、フッタメニューのボタンを押せた印を消す（find の中で、目当てのボタンを出すために別のボタンを押したとき）
+export const forgetPick = (page: Page) =>
+  page.evaluate(() => {
+    ;(window as { pickedInFooterMenu?: boolean }).pickedInFooterMenu = false
+  })
