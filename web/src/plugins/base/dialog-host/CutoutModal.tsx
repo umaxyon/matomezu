@@ -48,6 +48,19 @@ export function CutoutModal({
     d.showModal()
     focus.current?.focus()
   }, [above, focus])
+  // ダイアログが開き直すと（寄せ方を替えた・React の StrictMode が作り直した）、above は替わらずに幕の上へ出るので、開いた知らせでも重ね直す
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      const opened = e.target
+      if ((e as ToggleEvent).newState !== "open" || !(opened instanceof HTMLDialogElement)) return
+      if (opened === ref.current || !opened.matches("[data-dialog-frame]")) return
+      ref.current?.close()
+      ref.current?.showModal()
+      focus.current?.focus()
+    }
+    document.addEventListener("toggle", onToggle, { capture: true }) // toggle は泡立たない
+    return () => document.removeEventListener("toggle", onToggle, { capture: true })
+  }, [focus])
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
     <dialog

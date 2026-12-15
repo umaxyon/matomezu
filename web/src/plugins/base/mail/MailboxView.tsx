@@ -12,7 +12,6 @@ import { enumValuesOf } from "../../../core/enum"
 import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
-import { INBOX_QUESTION } from "../answer-sheet/question-mail"
 import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { useScreenRootRegionRef } from "../stand/anchor-context"
@@ -33,7 +32,7 @@ import {
   shownSection,
   unreadInSection,
 } from "./inbox"
-import { INBOX_AI, INBOX_SECTION } from "./inbox-section"
+import { INBOX_SECTION } from "./inbox-section"
 import own from "./Mail.module.css"
 import styles from "./MailboxView.module.css"
 import { MailReader } from "./MailReader"
@@ -90,7 +89,11 @@ export function MailboxView({ className }: { className?: string }) {
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
   const rows = useInboxRows(tab)
   // 使い方のツアー「郵便の読み方」のランドマーク（tour-refs.tsx）
-  const tour = useMailTourRefs(rows)
+  const tour = useMailTourRefs(rows, id => {
+    const only = new Set([id])
+    setChecked(only)
+    return () => setChecked(now => (now === only ? checked : now))
+  })
   const rootRef = useCallback(
     (el: HTMLElement | null) => {
       screenRef(el)
@@ -98,10 +101,6 @@ export function MailboxView({ className }: { className?: string }) {
     },
     [screenRef, tour.whole],
   )
-  const refOfTab = (key: string, on: boolean) => {
-    if (key === INBOX_QUESTION.id) return on ? tour.question : tour.toQuestion
-    return key === INBOX_AI.id && !on ? tour.toAI : undefined
-  }
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
@@ -148,7 +147,7 @@ export function MailboxView({ className }: { className?: string }) {
             {tabs.map(({ key, tab: next, title, count, on }) => (
               <button
                 key={key}
-                ref={refOfTab(key, on)}
+                ref={tour.tab(key, on)}
                 type="button"
                 role="tab"
                 aria-selected={on}

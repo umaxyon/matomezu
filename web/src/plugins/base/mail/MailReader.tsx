@@ -13,12 +13,9 @@ import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
-import { useLandmarkRef } from "../landmark/landmarks"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
 import { OneLineText } from "../text/OneLineText"
-import { useIsTourMail } from "../usage-tour/last-made"
-import { TOUR_MAIL_OPEN_LANDMARK } from "../usage-tour/press-landmarks"
 import { dateTimeText } from "../utils/shown-time"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_VISITED } from "./actions"
@@ -37,6 +34,7 @@ import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS } from "./slots"
+import { useMailReaderTour } from "./tour-refs"
 
 const READER_BIRD = 18 // 右の郵便の送り手の鳥の大きさ
 const CHOICE_TITLES = {
@@ -64,11 +62,10 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
   const writable = useOutboxLetterWritable()
   const person = usePersonSender(mail)
   const images = shown?.images ?? []
-  const isTourMail = useIsTourMail()
-  const tourOpen = useLandmarkRef<HTMLButtonElement>(TOUR_MAIL_OPEN_LANDMARK.id)
+  const tour = useMailReaderTour(mail.id)
   return (
     <article className={styles.letter}>
-      <p className={styles.sender}>
+      <p ref={tour.sender} className={styles.sender}>
         {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
         {mail.senderKind === "matomezu" && <MatomezuMark size={READER_BIRD} />}
@@ -85,8 +82,10 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
           </span>
         )}
       </p>
-      <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
-      {shown?.body && <MailBody text={shown.body} of={mail.id} />}
+      <div ref={tour.text} className={own.text}>
+        <h3 className={styles.subject}>{shown?.title ?? t("Mail")}</h3>
+        {shown?.body && <MailBody text={shown.body} of={mail.id} />}
+      </div>
       {images.length > 0 && (
         <div className={own.images}>
           <ImageThumbs images={images} />
@@ -95,7 +94,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
       )}
       <div className={styles.actions}>
         {place === GONE && <p className={own.gone}>{t("The place is not there")}</p>}
-        <div className={own.buttons}>
+        <div ref={tour.buttons} className={own.buttons}>
           {to &&
             (isRecordPlace(to) ? (
               <RecordPlaceButton mail={mail} to={to} primary={!Actions} />
@@ -103,7 +102,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
               open.choices.opens.map((c, i) => (
                 <ActionButton
                   key={c}
-                  ref={i === 0 && isTourMail(mail.id) ? tourOpen : undefined}
+                  ref={i === 0 ? tour.firstOpen : undefined}
                   primary={!Actions && c === open.choices.primary}
                   onClick={() => open.run(c)}
                 >

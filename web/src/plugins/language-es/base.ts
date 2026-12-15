@@ -1183,18 +1183,50 @@ export const ES_BASE = {
   "@matomezu/base:Opened mail": "Correo abierto",
   "@matomezu/base:Questions tab": "Pestaña de preguntas",
   "@matomezu/base:Write button": "Botón Escribir",
-  "@matomezu/base:Reading mail": "Leer el correo",
-  "@matomezu/base:Mail tour: mailbox": "El correo de las IA y de las personas llega aquí.",
-  "@matomezu/base:Mail tour: tabs":
-    "El correo se separa en: de las IA, de las personas y preguntas. Los números son el correo sin leer.",
-  "@matomezu/base:Mail tour: list":
-    "El correo recibido aparece aquí: el pájaro del remitente, el asunto y la hora. Un punto indica que no se ha leído.",
-  "@matomezu/base:Mail tour: opened":
-    "El cuerpo y los botones que abren lo que señala el correo. Los botones de cada tipo de correo (como **Cierre aceptado** en una solicitud de cierre) también están aquí.",
+  "@matomezu/base:AI tab": "Pestaña IA",
+  "@matomezu/base:People tab": "Pestaña de personas",
+  "@matomezu/base:Mail in the list": "Correo en la lista",
+  "@matomezu/base:Check of a mail": "Casilla de un correo",
+  "@matomezu/base:Check of all mail": "Casilla de todo el correo",
+  "@matomezu/base:Remove button of the checked mail": "Botón para quitar el correo marcado",
+  "@matomezu/base:Sender of the opened mail": "Remitente del correo abierto",
+  "@matomezu/base:Text of the opened mail": "Texto del correo abierto",
+  "@matomezu/base:Open button of the opened mail": "Botón Abrir del correo abierto",
+  "@matomezu/base:Open button of the question mail": "Botón Abrir del correo de pregunta",
+  "@matomezu/base:Make the mail of the mail tour": "Crear el correo del recorrido del correo",
+  "@matomezu/base:Tour mail: fixed": "He corregido el diagrama",
+  "@matomezu/base:Tour mail: fixed body": "Vea lo que he corregido. **Abrir** muestra la página.",
+  "@matomezu/base:Tour mail: checked": "He terminado la comprobación",
+  "@matomezu/base:Tour mail: checked body":
+    "La sala de reuniones está libre el miércoles por la tarde de la semana que viene.",
+  "@matomezu/base:Tour mail: person": "Alex",
+  "@matomezu/base:Tour mail: meeting": "Reunión de la semana que viene",
+  "@matomezu/base:Tour mail: meeting body": "¿Le parece bien el miércoles a las 14:00?",
+  "@matomezu/base:Tour mail: draft": "Material para la reunión",
+  "@matomezu/base:Tour mail: draft body": "Este es el borrador del material.",
+  "@matomezu/base:Mail tour: mailbox":
+    "Esta es la pantalla del **buzón**.\n\nAquí llega el correo de las IA y de las personas. El correo de práctica que ve ahora desaparece al terminar el recorrido.",
+  "@matomezu/base:Mail tour: AI tab":
+    "La pestaña **IA** muestra el correo de las IA.\n\nEl número es el correo que aún no ha leído.",
+  "@matomezu/base:Mail tour: row":
+    "Cada fila es un correo.\n\n- El remitente y la hora\n- El asunto\n- Un punto, mientras no lo haya leído\n\nPúlselo para leerlo a la derecha.",
+  "@matomezu/base:Mail tour: check": "Marque el correo que quiera quitar.",
+  "@matomezu/base:Mail tour: check all": "Marca o desmarca todo el correo de esta lista.",
+  "@matomezu/base:Mail tour: remove": "Quita el correo marcado.\n\nSe le pide confirmación antes de quitarlo.",
+  "@matomezu/base:Mail tour: sender": "El remitente y la hora en que llegó el correo.",
+  "@matomezu/base:Mail tour: text":
+    "El asunto y el texto.\n\nLas IA escriben aquí lo que han terminado y lo que quieren que vea.",
+  "@matomezu/base:Mail tour: open":
+    "Abre la página a la que apunta el correo.\n\nEl correo que no apunta a nada no tiene **Abrir**.",
   "@matomezu/base:Mail tour: questions":
-    "Las preguntas de las IA están aquí. Las que esperan su respuesta van primero, y las responde en una hoja de respuestas.",
+    "La pestaña **Preguntas** muestra lo que le preguntan las IA.\n\nLa marca junto al asunto indica el estado: **Sin abrir**, **Respondiendo** o **Listo**.",
+  "@matomezu/base:Mail tour: answer":
+    "**Abrir** muestra la pregunta con su **hoja de respuestas**.\n\nElija allí una respuesta y envíela: llega a la IA que preguntó.",
+  "@matomezu/base:Mail tour: people":
+    "La pestaña **Personas** muestra el correo de las personas.\n\nViene de quienes tienen su matomezu emparejado con el suyo.",
   "@matomezu/base:Mail tour: write":
-    "**Escribir** una carta a una persona. Las cartas que escribe aparecen en la bandeja de salida.",
+    "Con **Escribir** escribe una carta a una persona.\n\nSus cartas aparecen en la **bandeja de salida**. Las que aún no ha enviado quedan allí como borrador.",
+  "@matomezu/base:Reading mail": "Leer el correo",
   "@matomezu/base:Could not prepare the tour": "No se pudo preparar el recorrido",
   "@matomezu/base:New buttons": "Botones de creación",
   "@matomezu/base:Page on the stage": "Página en el escenario",

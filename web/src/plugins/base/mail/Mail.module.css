@@ -53,6 +53,8 @@
 }
 /* 選んだ郵便の本文の下のボタン（左寄せ） */
 .buttons {
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -111,4 +113,9 @@
 .write:disabled {
   opacity: 0.4;
   cursor: default;
+}
+/* 開いた郵便の題と本文の箱 */
+.text {
+  display: flex;
+  flex-direction: column;
 }
