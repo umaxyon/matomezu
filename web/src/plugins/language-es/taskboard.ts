@@ -390,10 +390,19 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: check":
     "Marque un proyecto para mostrar su tablero de tareas a la derecha.\n\nPuede mostrar varios.",
   "@matomezu/taskboard:Taskboard tour: grip": "Arrastre el tirador para cambiar el orden de los proyectos.",
-  "@matomezu/taskboard:Taskboard tour: create": "Cree aquí un **proyecto** nuevo.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "Añada aquí un **proyecto** nuevo.\n\nTambién puede decirle a una IA «crea un proyecto» y lo creará por usted.",
   "@matomezu/taskboard:Taskboard tour: import": "Importe aquí un proyecto desde un archivo exportado.",
   "@matomezu/taskboard:Taskboard tour: settings":
     "**Configuración del proyecto**.\n\nCambie aquí:\n\n- los carriles\n- las etiquetas\n- el aspecto de las tarjetas",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**General**.\n\nCambie el nombre del proyecto, el prefijo de los números de ticket y otros ajustes de los tickets del proyecto.\n\nTambién puede exportar el proyecto.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**Glosario del proyecto**.\n\nAl trabajar en los tickets, la IA le propone por correo la definición de los términos que conviene usar con el mismo sentido en todo el proyecto.\n\nConsúltelos en la página del glosario.\n\n(La frecuencia y el acierto dependen del modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**Etiquetas de tickets**.\n\nDefina las etiquetas con las que clasifica los tickets.\n\nEscriba en el **prompt de la etiqueta** para qué tickets es, y la IA lo tendrá en cuenta al crear un ticket.\n\n(El resultado depende del modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**Carriles**.\n\nAñada todos los carriles que quiera. Recomendamos definir dos funciones:\n\n- **Carril de trabajo**: la IA que recibe un ticket lo mueve aquí\n- **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí\n\nUn proyecto solo puede tener un carril de terminados.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Pida a una IA que cree un **ticket**.\n\nEl botón aparece cuando se ha unido una IA.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -438,6 +447,11 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "Historia de un ticket",
   "@matomezu/taskboard:Body of a ticket": "Cuerpo de un ticket",
   "@matomezu/taskboard:History of a ticket": "Historial de un ticket",
+  "@matomezu/taskboard:General tab of the project settings": "Configuración del proyecto: General",
+  "@matomezu/taskboard:Rows other plugins add to the project settings":
+    "Configuración del proyecto: filas de otros plugins",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "Configuración del proyecto: Etiquetas de tickets",
+  "@matomezu/taskboard:Lanes tab of the project settings": "Configuración del proyecto: Carriles",
   "@matomezu/taskboard:Lock button of a ticket": "Botón para bloquear un ticket",
   "@matomezu/taskboard:Ticket tour: whole": "La pantalla del **ticket**.\n\nVea y edite aquí un solo ticket.",
   "@matomezu/taskboard:Ticket tour: name": "Edite el **nombre** con el lápiz.",

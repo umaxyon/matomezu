@@ -3,8 +3,7 @@
 import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { centerOf, pointAt, type Rect } from "./geom"
-import { perimeterAt, sideOf, vertexAt } from "./route-ends"
-import type { Side } from "./route-shape"
+import { perimeterAt, sideOf } from "./route-ends"
 import { perimeter } from "./selfloop"
 
 const dist2 = (p: Point, q: Point): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2
@@ -77,17 +76,3 @@ export function dropPart(areas: ReadonlyMap<string, PortArea>, id: string, p: Po
 
 // 端 end（始点 exit か終点 enter）の接点パートの項目の名前
 export const partKey = (end: "exit" | "enter") => (end === "exit" ? "exitPart" : "enterPart")
-
-// 範囲 area の辺 side の、線を引き始める点: 決まった点（area.points）を持てば、その辺の上の点（見出しの高さの左右など）。無ければ辺の真ん中
-export function sideVertex(area: Rect & { points?: readonly Point[] }, side: Side): Point {
-  const on = area.points?.find(p =>
-    side === "t"
-      ? p.y === area.y
-      : side === "b"
-        ? p.y === area.y + area.h
-        : side === "l"
-          ? p.x === area.x
-          : p.x === area.x + area.w,
-  )
-  return on ?? vertexAt(area, side)
-}

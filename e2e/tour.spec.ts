@@ -360,7 +360,9 @@ test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれ�
   await expect(aiTab).toContainText("1")
 })
 
-const TASKBOARD_SPOTS = 12
+const TASKBOARD_SPOTS = 16
+// 「タスクボード」のうち、プロジェクト設定を開いて見せるスポットと、選ばれているタブ
+const SETTINGS_SPOTS: Record<number, string> = { 8: "全般", 9: "全般", 10: "チケットタグ", 11: "レーン" }
 
 // 「ストーリーマップ」のスポットが順に指す物（切り替え・カード・矢印・進捗・［終了させる］・［＋ ストーリー］・倍率のボタン）
 const STORY_MAP_POINTS = [
@@ -398,6 +400,18 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
     // 撮るのは、コンテンツエリアの滑り込みや一覧の開け閉めが終わってから
     await page.waitForFunction(() => document.getAnimations().length === 0)
     await afterFrames(page)
+    // 設定は、その中を見せるスポットの間だけ開き、幕はその上に出る（幕のボタンを押せる）
+    const settings = page.locator("dialog[data-dialog-frame]")
+    const tab = SETTINGS_SPOTS[at]
+    await expect(settings).toHaveCount(tab === undefined ? 0 : 1)
+    if (tab !== undefined) {
+      await expect(settings.locator('[role="tab"][aria-selected="true"]')).toHaveText(tab)
+      await tour.getByRole("button", { name: "次へ" }).click({ trial: true })
+      await page.keyboard.press("Escape")
+      const ask = page.getByRole("alertdialog", { name: "ツアーを終えますか？" })
+      await ask.getByRole("button", { name: "続ける" }).click()
+      await expect(settings).toHaveCount(1)
+    }
     await page.screenshot({ path: `test-results/tour-taskboard-${at}.png` })
   }
   await expect(page.locator("[data-board]")).toHaveCount(1)

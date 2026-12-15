@@ -183,8 +183,21 @@ export const isConnectable = (catalog: CoreCatalog, shape: PlacedShape): boolean
   return def ? def.capabilities.includes("connectable") : true
 }
 
+// つなぐもの def が、形の種類で見て、形 from から形 to へつなげるか（定義の connects。書いていなければ、どちらも connectable の形か）。
+// 機能台帳に無い形は、つなげる物として扱う
+export function connectsShapes(
+  catalog: CoreCatalog,
+  def: ConnectorItemDef,
+  from: PlacedShape,
+  to: PlacedShape,
+): boolean {
+  if (!def.connects) return isConnectable(catalog, from) && isConnectable(catalog, to)
+  const [a, b] = [catalog.items.get(from.item), catalog.items.get(to.item)]
+  return a?.kind !== "shape" || b?.kind !== "shape" || def.connects(a, b)
+}
+
 // ページが、どのタイプのページにもかかる決まりを守っているか: ページの中の物の id が重ならない・つなぐもの（機能台帳にあるもの）の端が同じページの形を指す・
-// つなぐものの定義の関係の決まり（holds）を全部守る
+// つなぐものの定義の決まり（connects・holds）を全部守る
 export const pageHolds = (catalog: CoreCatalog, page: ItemPage): boolean =>
   idsDistinctIn(page) && connectorEndsHold(catalog, page) && brokenConnectors(catalog, page).length === 0
 
@@ -203,17 +216,25 @@ function connectorEndsHold(catalog: CoreCatalog, page: ItemPage): boolean {
   return groups.every(([, list]) => list.every(c => shapes.has(c.from) && shapes.has(c.to)))
 }
 
-// ページで、関係の決まり（holds）を守っていないつなぐものの定義。つなげる形は、ページを 1 回たどって集める
+// ページで、相手の種類の決まり（connects）か関係の決まり（holds）を守っていないつなぐものの定義。形は、ページを 1 回たどって集める
 export function brokenConnectors(catalog: CoreCatalog, page: ItemPage): ConnectorItemDef[] {
   const groups = byConnector(catalog, page)
   if (groups.length === 0) return []
-  const connectable = new Set(
-    walkShapes(page)
-      .filter(s => isConnectable(catalog, s.shape))
-      .map(s => s.shape.id),
-  )
+  const shapes = new Map(walkShapes(page).map(s => [s.shape.id, s.shape]))
+  const connectable = (id: string) => {
+    const shape = shapes.get(id)
+    return shape !== undefined && isConnectable(catalog, shape)
+  }
+  // 端の形が無い線は、端の確かめ（connectorEndsHold）が断る
+  const connects = (def: ConnectorItemDef, c: PlacedConnector) => {
+    const [from, to] = [shapes.get(c.from), shapes.get(c.to)]
+    return !def.connects || !from || !to || connectsShapes(catalog, def, from, to)
+  }
   return groups
-    .filter(([def, list]) => !(def.holds?.(list as ConnectorData[], id => connectable.has(id)) ?? true))
+    .filter(
+      ([def, list]) =>
+        !list.every(c => connects(def, c)) || !(def.holds?.(list as ConnectorData[], connectable) ?? true),
+    )
     .map(([def]) => def)
 }
 
