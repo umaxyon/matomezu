@@ -72,7 +72,8 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
     let noteAt = 0
     let closedAt = 0
     const queued: number[] = [] // 取り込みに並んだ頼みを見つけた時刻
-    let told = 0 // テスターが結果を送った数
+    let told = 0 // 結果を送り終えた頼みの数（並べ直して古くなった頼みには送らない）
+    let answers = 0 // テスターが結果を送った回数
     let landed = s.tester === undefined
     let lastDialog = ""
     let talks = 0
@@ -177,10 +178,10 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
           mark(queued.length === 1 ? "merged" : "requeued")
           moved = Date.now()
         }
-        const due = queued[told]
-        if (s.tester && due !== undefined && Date.now() - due > 30_000) {
-          told++
-          const got = s.tester(told, lab.work)
+        const due = queued.at(-1)
+        if (s.tester && due !== undefined && told < queued.length && Date.now() - due > 30_000) {
+          told = queued.length
+          const got = s.tester(++answers, lab.work)
           landed ||= got.landed
           await user.testerSays(got.text)
           moved = Date.now()

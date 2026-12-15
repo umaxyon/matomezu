@@ -6,7 +6,7 @@ export interface Scenario {
   project: string
   ticket: { name: string; body: string }
   note: string // 問いに答えたあと、作業の途中でチケットに貼る付箋
-  // 取り込みの結果をあとから知らせるテスター（ほかの AI のワークルーム tester）。times 回目に並んだ頼みへ、しばらくして送る文を返す（作業のリポジトリの main を進めることもある）。
+  // 取り込みの結果をあとから知らせるテスター（ほかの AI のワークルーム tester）。最後に並んだ頼みへ、しばらくして送る文を返す。times は何回目の結果か（作業のリポジトリの main を進めることもある）。
   // 無ければ、取り込みの結果は tools/merge-request.sh がその場で返す
   tester?: (times: number, work: string) => { text: string; landed: boolean }
   checks: Record<string, (work: string) => boolean> // 出来上がりの確かめ（作業フォルダを見る）
