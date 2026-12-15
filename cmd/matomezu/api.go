@@ -137,7 +137,8 @@ func withNotice(h http.Header, text string) http.Header {
 }
 
 // send は 1 度だけ呼ぶ。stale は、つなぎ方が古いかもしれない（401 か、つなげなかった）とき。
-// 送ったあとに答えが来なかったときは、常駐がもう行ったかもしれないので stale にしない
+// 送ったあとに答えが来なかったときは、常駐がもう行ったかもしれないので stale にしない。
+// 常駐が断った返事でも、見出しを返す（常駐は知らせを見出しに載せてキューから外しているので、捨てると知らせが消える）
 func send(s *home.Server, method, path string, body []byte, header http.Header) (out json.RawMessage, reply http.Header, stale bool, err error) {
 	res, err := request(s, method, path, body, 60*time.Second, header)
 	if err != nil {
@@ -150,7 +151,7 @@ func send(s *home.Server, method, path string, body []byte, header http.Header) 
 		return nil, nil, false, err
 	}
 	if res.StatusCode != http.StatusOK {
-		return nil, nil, res.StatusCode == http.StatusUnauthorized, &mcp.HostError{Method: method, Path: path, Status: res.Status, Code: res.StatusCode, Text: string(bytes.TrimSpace(out))}
+		return nil, res.Header, res.StatusCode == http.StatusUnauthorized, &mcp.HostError{Method: method, Path: path, Status: res.Status, Code: res.StatusCode, Text: string(bytes.TrimSpace(out))}
 	}
 	return out, res.Header, false, nil
 }
