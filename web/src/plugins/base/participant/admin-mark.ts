@@ -39,6 +39,13 @@ export const ADMIN_MARK = kit.defineSubject({
   ],
 })
 
+// ワークルーム workroom に自動で付ける管理者の印（管理者がいないときに、参加者を入れるアクションが others に足す）
+export const autoAdminMark = (workroom: string) => ({
+  subject: ADMIN_MARK.id,
+  id: ADMIN_MARK_ID,
+  record: { id: ADMIN_MARK_ID, workroom, by: "auto" as const },
+})
+
 // 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）
 export const READS_ADMIN: RecordRead = { subject: ADMIN_MARK.id, where: [] }
 

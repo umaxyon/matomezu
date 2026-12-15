@@ -327,6 +327,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  TOUR_AI_MAKE,
   WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
@@ -1071,6 +1072,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_UPDATE,
       PARTICIPANT_REQUEST,
       PARTICIPANT_REJOIN,
+      TOUR_AI_MAKE,
       PARTICIPANT_ACCEPT,
       PARTICIPANT_DECLINE,
       PARTICIPANT_CANCEL,
@@ -1578,6 +1580,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-preview-update": typeof PRINT_PREVIEW_UPDATE
     "@matomezu/base:participant-request": typeof PARTICIPANT_REQUEST
     "@matomezu/base:participant-rejoin": typeof PARTICIPANT_REJOIN
+    "@matomezu/base:tour-ai-make": typeof TOUR_AI_MAKE
     "@matomezu/base:participant-accept": typeof PARTICIPANT_ACCEPT
     "@matomezu/base:participant-decline": typeof PARTICIPANT_DECLINE
     "@matomezu/base:participant-cancel": typeof PARTICIPANT_CANCEL
