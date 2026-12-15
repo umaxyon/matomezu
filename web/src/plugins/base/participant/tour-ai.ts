@@ -49,7 +49,7 @@ export const TOUR_AI_MAKE = kit.defineAction({
   id: "tour-ai-make",
   title: "Make the practice AI",
   aiDescription:
-    "Make the practice AI of a usage tour: a workroom with a participant in it, which no AI program is behind. matomezu does it in the window only, and it is gone when the tour ends.",
+    "Make the practice AI of a usage tour: a workroom with a participant in it, which no AI program is behind, and which the administrator's mark points at. matomezu does it in the window only, and it is gone when the tour ends.",
   target: PARTICIPANT.id,
   userOnly: true,
   windowOnly: true,
