@@ -370,9 +370,17 @@ function performed(
 ): PerformedIn {
   // 名前を引く決まりは、どの対象のアクションにも、状態の利用者の設定から入れる
   const naming = namingOf(given.catalog, world.settings)
-  const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
+  const { inWindowOnly, ...common } = given
+  const windowOnly = given.catalog.actions.get(id)?.windowOnly
+  const ctx: ActionContext = {
+    ...common,
+    ...(windowOnly && inWindowOnly ? { inWindowOnly } : {}),
+    naming,
+    ...settingIn(given.catalog, world.settings, id),
+    ...inputsOf(world),
+  }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
-  if (ctx.catalog.actions.get(id)?.windowOnly && !ctx.inWindowOnly)
+  if (windowOnly && !inWindowOnly)
     return {
       ok: false,
       reason: "refused",
