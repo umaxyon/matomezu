@@ -87,6 +87,8 @@ export const DEFAULT_LAYOUT = defineLayout({
   slots: {
     stopped: ["@matomezu/base:stopped-mark"],
     root: [
+      // 字体の並びを先に置く（ほかの物が字を測る前に）
+      "@matomezu/base:page-font",
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
@@ -446,11 +448,15 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   menus: {},
 })
 
-// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、描くページだけにする。
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、ページの字の字体の並びと、描くページだけにする。
 // 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
 export function drawPageLayout(placed: LayoutDef): LayoutDef {
   const { pageMenu: _, ...rest } = placed
-  return { ...rest, id: "draw-page", slots: { ...placed.slots, root: ["@matomezu/base:draw-page"] } }
+  return {
+    ...rest,
+    id: "draw-page",
+    slots: { ...placed.slots, root: ["@matomezu/base:page-font", "@matomezu/base:draw-page"] },
+  }
 }
 
 // 画面が起動を止めたとき（ホストが足した追加プラグインのどれかを組めない）の UI マッピング: 根に起動エラーの画面だけを置く

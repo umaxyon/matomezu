@@ -74,6 +74,7 @@ import {
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
+import { PAGE_FONT } from "./page-font/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
 import {
@@ -622,6 +623,7 @@ export const BASE_UI = definePluginUi(BASE, {
     JOIN_REQUEST_BOOKMARKS,
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
+    PAGE_FONT,
     RICH_BAR_BOLD,
     RICH_BAR_MARKER,
     RICH_BAR_COLORS,
@@ -789,6 +791,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:join-request-bookmarks": typeof JOIN_REQUEST_BOOKMARKS
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
+    "@matomezu/base:page-font": typeof PAGE_FONT
     "@matomezu/base:rich-bar-bold": typeof RICH_BAR_BOLD
     "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS

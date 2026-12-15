@@ -30,7 +30,7 @@ import { MatomezuProvider } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
 import "./ui/skin.css"
 
-loadFonts()
+const fonts = loadFonts()
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = UI_MODULES
 const root = document.getElementById("root")
 if (!root) fail("E202")
@@ -81,7 +81,7 @@ const store = createMatomezu({
   },
   messageHost: { answer: (id, answer) => client.answerMessage(id, answer) },
   log: (text, ...more) => client.log(text, ...more),
-  ...browserWindowIo(),
+  ...browserWindowIo(fonts),
   reloadWindow: () => client.reload(),
   ...(loaded.unfinished ? { unfinished: loaded.unfinished } : {}),
 })
@@ -199,9 +199,11 @@ function filesHostsOf(client: HostClient): Pick<StoreOptions, "pluginFilesHost" 
 // アクションは行わない。追加プラグインを組めない・読めないときは、描けないと知らせる
 async function drawWith(at: HTMLElement, shot: string): Promise<never> {
   const client = serverClient()
-  const request = await drawRequestOf(shot)
+  const { request, lang } = await drawRequestOf(shot)
   try {
     const loaded = await client.loadToDraw()
+    // 字は先に読まない（描き終えたと知らせるのは字を読み終えてからなので、読む物を増やさない）
+    const io = browserWindowIo()
     const store = createMatomezu({
       plugins: BUILTIN_UI,
       controlCenter: BUILTIN_CONTROL_CENTER,
@@ -211,7 +213,9 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
       actor: USER,
       ...filesHostsOf(client),
       drawRequest: request,
-      ...browserWindowIo(),
+      ...io,
+      // 利用者の窓の言語（常駐が知らせた物。無ければ裏窓のブラウザの言語）。設定で選んだ言語はこれより先
+      lang: lang ? [lang] : io.lang,
     })
     const notAdded = addPlugins(store, loaded)
     if (notAdded.length > 0) {

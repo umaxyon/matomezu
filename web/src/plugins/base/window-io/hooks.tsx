@@ -25,6 +25,12 @@ export function useFontsCss(): string {
   return useInstance().fontsCss
 }
 
+// 字体 family（引用符の無い名前）のよく使う字を先に読ませる関数（page-font のウィジェットが使う。プラグイン API には出さない）
+export function usePreloadFont(): (family: string) => void {
+  const instance = useInstance()
+  return instance.preloadFont
+}
+
 // 写した結果を見せる間（ミリ秒）
 const COPIED_MS = 1500
 
