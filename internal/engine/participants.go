@@ -45,13 +45,13 @@ func (e *Engine) EndActions() (ids *EndActions, err error) {
 	return ids, err
 }
 
-// JoinedText は、参加を利用者に伝える文（利用者の設定 settings の言語）
-func (e *Engine) JoinedText(settings json.RawMessage, workroom string) (text string, err error) {
+// JoinedText は、参加を利用者に伝える文（利用者の設定 settings の言語。選んでいなければ userLang: 利用者の窓の今の言語。空なら英語）
+func (e *Engine) JoinedText(settings json.RawMessage, userLang, workroom string) (text string, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
 	defer e.lock(&err)()
-	return e.joinedMsg(string(settings), workroom), nil
+	return e.joinedMsg(string(settings), userLang, workroom), nil
 }
 
 // ParticipantAlive は、参加者が時点 now で生きているか（最後に呼ばれた時刻 calledAt は RFC 3339 の文字。空なら呼ばれていない。

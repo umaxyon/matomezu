@@ -150,6 +150,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
   openInNewTab?: (url: string) => void // url をブラウザの新しいタブで開く。無ければ何もしない
   fontsCss?: string // 字の @font-face のファイルの URL（画面の文書の場所から引いた物）。無ければ空
+  preloadFont?: (family: string) => void // 字体のよく使う字を先に読む。無ければ何もしない
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
   drawRequest?: DrawRequest // 裏窓が描く物（裏窓だけが渡す）
   log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す

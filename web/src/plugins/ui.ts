@@ -101,6 +101,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/network:pairing-request-watch",
       "@matomezu/base:unreadable-notice",
       "@matomezu/base:edit-lock",
+      "@matomezu/base:page-font",
       "@matomezu/base:tool-picker",
       "@matomezu/base:search-dialog",
     ],
@@ -450,7 +451,11 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
 // 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
 export function drawPageLayout(placed: LayoutDef): LayoutDef {
   const { pageMenu: _, ...rest } = placed
-  return { ...rest, id: "draw-page", slots: { ...placed.slots, root: ["@matomezu/base:draw-page"] } }
+  return {
+    ...rest,
+    id: "draw-page",
+    slots: { ...placed.slots, root: ["@matomezu/base:draw-page", "@matomezu/base:page-font"] },
+  }
 }
 
 // 画面が起動を止めたとき（ホストが足した追加プラグインのどれかを組めない）の UI マッピング: 根に起動エラーの画面だけを置く

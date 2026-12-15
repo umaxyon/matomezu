@@ -97,7 +97,7 @@ const joinedAllowText = "The user lets you exchange messages with the other AIs 
 // userJoinedText は、利用者の言語に合わせた、参加を伝える文（エンジンが作る）
 func (h *Hub) userJoinedText(w aiwire.Welcome) string {
 	settings, _ := h.Data()
-	text, err := h.engine.JoinedText(settings, w.Workroom)
+	text, err := h.engine.JoinedText(settings, h.Lang(), w.Workroom)
 	if err != nil {
 		return joinedText(w.Workroom)
 	}
