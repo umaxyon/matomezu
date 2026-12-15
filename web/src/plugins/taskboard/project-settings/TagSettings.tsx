@@ -11,10 +11,19 @@ import { PromptSplit, RowNameField, rowProps } from "./PromptSplit"
 import type { TagRow } from "./rows"
 import type { EditableRows } from "./useEditableRows"
 
-export function TagSettings({ tags, repeated }: { tags: EditableRows<TagRow>; repeated: ReadonlySet<string> }) {
+export function TagSettings({
+  tags,
+  repeated,
+  preset,
+}: {
+  tags: EditableRows<TagRow>
+  repeated: ReadonlySet<string>
+  preset?: string | undefined // 行を押すまで選んでおく行の鍵（使い方のツアーが見せる行）
+}) {
   const t = useMessages(kit)
   const { rows, change, add, leave, nameRef } = tags
-  const [selected, setSelected] = useState<string | null>(null)
+  const [picked, setSelected] = useState<string | null>(null)
+  const selected = picked ?? preset ?? null
   const chosen = rows.find(r => r.key === selected)
   const swatches: readonly Swatch[] = PALETTE.map((role, i) => ({
     name: role,
