@@ -8,9 +8,11 @@ export const ARRANGED_SLOTS: readonly SlotDef[] = [
   { id: kit.name("stage-bottom"), title: kit.message("Stage bottom row"), arrange: "both" },
   { id: kit.name("stage-side"), title: kit.message("Stage side"), arrange: "both" },
   { id: kit.name("footer-menu-map"), title: kit.message("Footer menu: map"), arrange: "both" },
+  { id: kit.name("footer-menu-split"), title: kit.message("Footer menu: split"), arrange: "both" },
   { id: kit.name("footer-menu-history"), title: kit.message("Footer menu: history"), arrange: "both" },
   { id: kit.name("footer-menu-basics"), title: kit.message("Footer menu: basics"), arrange: "both" },
   { id: kit.name("footer-menu-book-tools"), title: kit.message("Footer menu: book tools"), arrange: "both" },
+  { id: kit.name("footer-menu-end"), title: kit.message("Footer menu: right end"), arrange: "both" },
   { id: kit.name("corner-statuses"), title: kit.message("Corner statuses"), arrange: "order" },
 ]
 

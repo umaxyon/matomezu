@@ -1,5 +1,5 @@
 // slide の印刷区画 1 つのレイヤー（スロット sheet-layers。印刷プレビューと印刷と、ページ一覧のサムネイル）: ページの slide のアイテムを、見るだけで描く。
-// ブックの中身の下に敷く（レイヤーの並び）。背景のタイプで、そのページの背景の印刷が「出さない」なら描かない。バインダ背景を敷くページは、その下にバインダ背景も描く（色はそのページのテーマ）。
+// ブックの中身の下に敷く（レイヤーの並び）。背景を描かない印刷区画（background が false）なら、背景のタイプでは描かない。バインダ背景を敷くページは、その下にバインダ背景も描く（色はそのページのテーマ）。
 // 入力は受けない。紙の外にはみ出た所は、紙の境目で切れる。アイテムの絵は、アイテムの定義の見た目（ui 台帳）で引く
 import {
   type ItemPage,
@@ -11,19 +11,19 @@ import {
   slideOf,
 } from "../../../../plugin-api"
 import { useBinderBackgroundPage, useCoreCatalog } from "../../../../plugin-api/ui"
-import { BACKGROUND_PRINT, binderBackgroundLaidOf, settingValue, slideOffsetOf } from "../../../base"
+import { binderBackgroundLaidOf, slideOffsetOf } from "../../../base"
 import type { PrintSheetProps } from "../../../base/ui"
 import { rotationOf, sizedShapes } from "../rect"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
 import { SlideItemBox } from "./SlideItemBox"
 import styles from "./SlideSheet.module.css"
 
-export function SlideSheet({ zoom, page }: PrintSheetProps) {
+export function SlideSheet({ zoom, page, background: drawsBackground }: PrintSheetProps) {
   const catalog = useCoreCatalog()
   const background = useBinderBackgroundPage(page.id)
   const type = pageType(catalog, page.type)
   if (!type.slide) return null
-  if (slideIsBackground(type) && settingValue(catalog, page, BACKGROUND_PRINT) === "never") return null
+  if (slideIsBackground(type) && !drawsBackground) return null
   const offset = slideOffsetOf(catalog, page as ItemPage)
   // バインダ背景を敷くページは、その下にバインダ背景を描く
   const laid = background !== NO_PAGE && binderBackgroundLaidOf(catalog, page) === "laid"

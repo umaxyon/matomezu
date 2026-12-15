@@ -51,7 +51,7 @@ test("opening a deck makes the card presentation view lay out the cards of the p
   expect([...document.querySelectorAll("[data-ex8-card]")].map(c => c.textContent)).toEqual(["りんご", "みかん"])
 })
 
-test("the right-click of a deck that declares itself as the page menu lists the base's common rows (split screen, preferences..., and so on)", () => {
+test("the right-click of a deck that declares itself as the page menu lists the base's common rows (split screen, preferences..., open library, and so on)", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
@@ -74,7 +74,7 @@ test("the right-click of a deck that declares itself as the page menu lists the 
     .getAllByRole("menuitem")
     .map(b => b.textContent)
   expect(rows).toContain("画面を分割")
-  expect(rows.at(-1)).toBe("基本設定…")
+  expect(rows.slice(-2)).toEqual(["基本設定…", "書庫を開く"])
 })
 
 test("a theme of an added theme type (chalkboard) can be used only on deck pages that use it, not on drawing pages", () => {

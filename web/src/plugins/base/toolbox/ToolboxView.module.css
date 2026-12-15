@@ -1,8 +1,10 @@
-/* 横に並べるツール */
+/* 横に並べるツール。全部を並べる幅（ビューが付ける）を望み、置いた所が狭ければ縮む */
 .toolbox {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 32px;
   display: flex;
   align-items: center;
+  justify-content: space-between; /* 畳むとき、1 つに満たない余りを道具の間に分ける */
   gap: 2px;
 }
 .tool {
