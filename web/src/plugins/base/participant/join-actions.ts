@@ -9,13 +9,13 @@ import { parsedRecord } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import type { Participant, Workroom } from "."
+import type { Participant } from "."
 import { lacksAdmin } from "./admin-actions"
-import { ADMIN_MARK, ADMIN_MARK_ID, READS_ADMIN } from "./admin-mark"
+import { ADMIN_MARK, autoAdminMark, READS_ADMIN } from "./admin-mark"
 import { ADE_WORKSPACE, AI_UI } from "./ai-ui"
 import { PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 import { READS_WORKROOM_KEYS, WORKROOM } from "./workroom"
-import { leaving, NAME, NEW_WORKROOM, OCCUPANT } from "./workroom-args"
+import { leaving, NAME, NEW_WORKROOM, newWorkroom, OCCUPANT } from "./workroom-args"
 
 // 受け入れていない要求の、いちばん多い数。超えたら、要求を断る
 const PARTICIPANTS_LIMIT = 100
@@ -140,9 +140,7 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     const joined = (workroom: string): Participant => ({ ...rest, state: "joined", workroom, joinedAt: ctx.now })
     // 管理者がいなければ、入れたワークルームに管理者の印を付ける
     const admin = (workroom: string, gone: string | undefined) =>
-      lacksAdmin(ctx, gone)
-        ? [{ subject: ADMIN_MARK.id, id: ADMIN_MARK_ID, record: { id: ADMIN_MARK_ID, workroom, by: "auto" as const } }]
-        : []
+      lacksAdmin(ctx, gone) ? [autoAdminMark(workroom)] : []
     if (!("newWorkroom" in args)) {
       const entered = ctx.records?.[WORKROOM.id]?.[args.workroom]
       if (entered === undefined) return { declined: "the workroom is not there" }
@@ -172,13 +170,7 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
       indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.keys.name === args.newWorkroom.name && w.id !== discarding?.workroom)
     )
       return { declined: `a workroom named ${args.newWorkroom.name} already exists` }
-    const room: Workroom = {
-      id: ctx.newId(),
-      name: args.newWorkroom.name,
-      bird: args.newWorkroom.bird,
-      ...(args.newWorkroom.palette ? { palette: args.newWorkroom.palette } : {}),
-      createdAt: ctx.now,
-    }
+    const room = newWorkroom(ctx, args.newWorkroom)
     return {
       next: joined(room.id),
       others: [
