@@ -1180,7 +1180,8 @@ export const KO_BASE = {
   "@matomezu/base:Tour close request": "스터디 준비가 끝났습니다",
   "@matomezu/base:Tour close request body": "답해 주신 방식으로 일정을 정리했습니다.",
   "@matomezu/base:Editing pages": "페이지 편집",
-  "@matomezu/base:Page tour: toolbox": "여기에서 도형을 누른 다음 페이지를 누르면 도형이 놓입니다.",
+  "@matomezu/base:Page tour: toolbox":
+    "푸터에 마우스를 올리면 **푸터 메뉴**가 열립니다.\n\n가운데에 이 페이지 유형에서 쓸 수 있는 도구가 있습니다.\n\n여기에서 도형을 누른 다음 페이지를 누르면 도형이 놓입니다.",
   "@matomezu/base:Footer row": "푸터 행",
   "@matomezu/base:Add page button": "페이지 추가 버튼",
   "@matomezu/base:Page tour: new":

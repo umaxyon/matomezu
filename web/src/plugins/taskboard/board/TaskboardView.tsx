@@ -19,6 +19,7 @@ import { STORY } from "../story"
 import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
+import { useTourSettings } from "../tour/settings-refs"
 import { useTaskboardTourRefs } from "../tour/tour-refs"
 import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
@@ -58,12 +59,14 @@ export function TaskboardView() {
   const openSettings = useOpenProjectSettings()
   const tour = useTaskboardTourRefs(shownIds[0], storiesOf(stories, shownIds[0] ?? ""))
   const whole = tour.whole
+  const tourSettings = useTourSettings(openSettings)
   const tourRoot = useCallback(
     (el: HTMLDivElement | null) => {
       setRoot(el)
       whole(el)
+      tourSettings(el)
     },
-    [whole],
+    [whole, tourSettings],
   )
   // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
   const maxBoardLanes = lanesOfMaxBoard(maximized, rendered, shownBoards, stories, tickets, filter)

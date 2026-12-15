@@ -6,12 +6,12 @@
 // - ほかの線と交わるか同じ所を走る線は、それの少ない形があれば、折れ目を UNTANGLE_EXTRA_BENDS 本まで増やしてその形にする（untangleLines）
 // どれも描くときだけ決め、データは書き換えない。端を固定した線は動かさない
 import type { Point } from "../../../plugin-api"
-import { type PortArea, passes, pathTangle } from "../../base"
+import { type PortArea, passes, pathTangle, type Side, vertexAt } from "../../base"
 import { centerOf, type Rect } from "./geom"
 import { areaOn, type PlacedLine } from "./placed"
 import { cheaperRoute, fewestRoute, type Route, routeOnSides, sideAt } from "./route"
-import { perimeterAt, vertexAt } from "./route-ends"
-import { LOOP_DEPTH, type RouteInput, type Side } from "./route-shape"
+import { perimeterAt } from "./route-ends"
+import { LOOP_DEPTH, type RouteInput } from "./route-shape"
 
 const VERTEX_DIR: Record<Side, Point> = { t: { x: 0, y: -1 }, r: { x: 1, y: 0 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 } }
 // 頂点を割り当てる線の数の上限（頂点は 4 つ）

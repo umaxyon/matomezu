@@ -67,6 +67,7 @@ const (
 	VerdictType   Verdict = "type"   // 打ってよい
 	VerdictWait   Verdict = "wait"   // 今は打てない（あとで頼み直す）
 	VerdictAbsent Verdict = "absent" // その会話はここに無い
+	VerdictGiveUp Verdict = "giveup" // 待つのをやめる
 )
 
 // Note は、フックの知らせ（出来事 event・セッション id session）を覚える

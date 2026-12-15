@@ -30,6 +30,7 @@ import { AnchorsProvider } from "../stand/anchor-context"
 import { keepsPan } from "../tool-switch/tools"
 import { STAGE_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { onStageIframes } from "../utils/iframes"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ScreenSlidingContext } from "../window/screen-sliding"
 import { ZOOM_WHEEL } from "../zoom"
@@ -149,6 +150,7 @@ function StageBody({ id }: { id: string }) {
       className={styles.stage}
       aria-label={t("Stage")}
       data-stage={id}
+      {...{ [CUTOUT_SNUG_MARK]: "" }}
       data-current={isCurrent}
       data-paper={hasPaper}
       data-tool={tool ?? undefined}
