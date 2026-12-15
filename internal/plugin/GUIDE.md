@@ -61,6 +61,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
 - Read them with `usePluginFileUrl`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
+- A bird you add to `@matomezu/base:bird-kind` is one set of pictures: its walking sheet and its face, each with its mask (`sheet.png`, `sheet-mask.png`, `face.png`, `face-mask.png`, in the sizes and frame order base draws), in one folder of `files/`, which the value names in `dir`. Do not split the sheet and the face into two values or two folders. matomezu reads them itself: do not bind them with `enumValueIcons` (example ex11)
 
 ## Installing
 

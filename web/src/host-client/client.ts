@@ -69,7 +69,7 @@ export interface ServerRequests {
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
-  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物。追加プラグインのファイルは配らない（NO_PLUGIN_FILE_URL）
+  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物、追加プラグインは常駐が配る api/plugins/<id>/files/ の物。道が外を指すか、id がどちらにも当たらなければ NO_PLUGIN_FILE_URL
   pluginFileUrl(plugin: string, path: string): string
   // プラグイン plugin が配る JSON のファイル path を読む（同じファイルは 1 度だけ読み、覚える）。配れなければ E423、読めなければ E424 を投げる（失敗は覚えない）
   readPluginFile(plugin: string, path: string): Promise<unknown>

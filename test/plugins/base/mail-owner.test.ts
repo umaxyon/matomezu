@@ -20,7 +20,7 @@ const AI = { kind: "ai" }
 const read = {
   find: (subject: string) =>
     subject === MAIL.id ? [mail("@matomezu/base:letter", { id: "m0", order: 1 })] : [{ id: "p", workroom: "r1" }],
-  record: () => ({ id: "r1", name: "r1", bird: "inko", createdAt: "t" }),
+  record: () => ({ id: "r1", name: "r1", bird: "@matomezu/base:bird-kind-inko", createdAt: "t" }),
 }
 const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id, actor: unknown = AI) =>
   MAIL_KIND_OWNER.keeps?.(

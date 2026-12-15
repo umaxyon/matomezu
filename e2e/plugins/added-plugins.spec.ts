@@ -11,7 +11,7 @@ import { items } from "../helpers/paper"
 import { untilReloaded } from "../helpers/reload"
 import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
-import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
+import { storedBook, storedBooks, storedPageVersion, storedRecords } from "../helpers/stored"
 import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
@@ -391,6 +391,42 @@ test("ex6 と ex7 を読ませると、ex7 の木箱が ex6 の拡張ポイン�
   // 画面も ex7 の見た目を読み、置き場の木箱を描く
   await page.goto(bookScreenUrl(yard.id, "yard-p1"))
   await expect(page.locator("[data-ex7-crate]")).toHaveCount(2)
+})
+
+test("ex11 を読ませると、ex11 の鳥が参加のダイアログの鳥の並びの最後に出て、ex11 の files/ の絵で描き、選ぶと元の配色（ex11 の配色）が選ばれて、その鳥で入る", async ({
+  page,
+}) => {
+  await installAll(page, "test/added-plugins/ex11")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const face = page.waitForResponse(r => r.url().endsWith("/api/plugins/ex11/files/birds/hina/face.png"))
+  const joined = await page.request.post("/api/ai/join", {
+    headers: aiAuth(),
+    data: { ai: "claude", model: "opus-5", env: "wsl", sessionName: "hina_room", link: "e2e-link-hina", sessionId: "" },
+  })
+  expect((await joined.json()).ok).toBe(true)
+  await page.getByRole("button", { name: "AI エージェントから参加要求が届きました" }).click()
+  await page
+    .getByRole("dialog", { name: "AI エージェントから参加要求が届きました" })
+    .getByRole("button", { name: "受け入れる" })
+    .click()
+  const dialog = page.getByRole("dialog", { name: "ワークルームに入れます" })
+  const birds = dialog.getByRole("group", { name: "鳥" }).getByRole("radio")
+  await expect(birds.last()).toHaveAccessibleName("ひな")
+  expect((await face).ok()).toBe(true)
+  await birds.last().check({ force: true })
+  await expect(dialog.getByRole("radio", { name: "チェリーソーダ" })).toBeChecked()
+  await dialog.getByRole("button", { name: "受け入れる" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect
+    .poll(async () =>
+      storedRecords<{ name: string; bird: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
+    )
+    .toEqual([expect.objectContaining({ name: "hina_room", bird: "ex11:bird-kind-hina" })])
+  // 元の配色のままなら、ワークルームは配色を持たない（鳥の元の配色で描く）
+  expect(
+    (await storedRecords<{ palette?: string }>(page.request, "@matomezu/base:workroom"))[0]?.palette,
+  ).toBeUndefined()
 })
 
 test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許した（writableBy）棚を、自分のスタンプの作成と同じ 1 トランザクションで変えて残し、読み直しても同じ。ex9 が許していない種類には書けない", async ({

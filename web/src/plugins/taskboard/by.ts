@@ -1,5 +1,5 @@
 // 書いた者（チケットを作った者・履歴の行を書いた者）: アクターをそのまま写した形。AI は入っているワークルームの、その時の名前・鳥・配色の写しを持つ
-// （ワークルームを消しても、行の鳥が描ける）。鳥と配色の id は、タスクボードは意味を知らず、そのまま持つ
+// （ワークルームを消しても、行の鳥が描ける）。鳥と配色は base の列挙（鳥の種類・配色）の値の id で、タスクボードは意味を知らず、そのまま持つ
 
 import { z } from "zod"
 import type { SubjectId } from "../../plugin-api"
@@ -15,7 +15,7 @@ import {
   type RecordRead,
   workroomOfActor,
 } from "../../plugin-api"
-import { WORKROOM } from "../base"
+import { BIRD_KIND, BIRD_PALETTE, birdCopyNow, enumRef, WORKROOM } from "../base"
 
 export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 
@@ -26,8 +26,8 @@ export const BY = z.discriminatedUnion("kind", [
     workroom: z.strictObject({
       id: z.string().min(1),
       name: z.string(),
-      bird: z.string(),
-      palette: z.string().optional(),
+      bird: enumRef(BIRD_KIND.id),
+      palette: enumRef(BIRD_PALETTE.id).optional(),
     }),
   }),
 ])
@@ -70,3 +70,14 @@ export const byRoom = (room: RecordOf<typeof WORKROOM_SUBJECT>): By => ({
   kind: "ai",
   workroom: { id: room.id, name: room.name, bird: room.bird, ...(room.palette ? { palette: room.palette } : {}) },
 })
+
+// 版 1 の書いた者を持つレコードを版 2 にする: 項目 key の書いた者の、ワークルームの写しの鳥と配色を、頭の無い名前（inko・forest）から値の id にする
+// （チケット・ストーリー・履歴の行の migrate が使う。ワークルームの版 1・2 の移し替えと同じ。形の違う物はそのまま）
+export const migrateByIn =
+  (key: string) =>
+  (record: unknown): unknown => {
+    if (typeof record !== "object" || record === null) return record
+    const by = (record as Record<string, unknown>)[key]
+    if (typeof by !== "object" || by === null || !("workroom" in by)) return record
+    return { ...record, [key]: { ...by, workroom: birdCopyNow(by.workroom) } }
+  }

@@ -13,7 +13,12 @@ import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { CORE_CATALOG, unmarked } from "../../support"
 
 const YARD = backyardIdOf(TICKETS_HISTORY.id)
-const room = (id: string) => ({ id, name: id, bird: "suzume", createdAt: "2026-11-01T00:00:00Z" })
+const room = (id: string) => ({
+  id,
+  name: id,
+  bird: "@matomezu/base:bird-kind-suzume",
+  createdAt: "2026-11-01T00:00:00Z",
+})
 const records = { [WORKROOM.id]: { r1: room("r1"), r2: room("r2"), r3: room("r3") } } as Records
 
 // r1 のブックは、ページ 1 枚とバインダ（ページ 2 枚）を持つ。r2 のブックはページ 1 枚。r3 のブックは無い

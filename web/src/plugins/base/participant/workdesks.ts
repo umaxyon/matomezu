@@ -8,7 +8,7 @@ import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import type { Bird } from "../birds"
-import { originalPalette } from "../birds/colors"
+import { originalPalette } from "../birds"
 import { recordIn } from "../utils/record-in"
 import { ADMIN_MARK, ADMIN_MARK_ID, PARTICIPANT, type Workroom } from "."
 import { adminBookIn } from "./admin-book"
@@ -61,7 +61,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
       room: room.id,
       title: room.name,
       bird: room.bird,
-      palette: room.palette ?? originalPalette(room.bird),
+      palette: room.palette ?? originalPalette(catalog, room.bird),
       bookTitle: title,
       book: found === NO_WORKER_BOOK ? undefined : found.book,
       own,
@@ -133,6 +133,7 @@ export function ownBookContentsFrom(flat: readonly (MessageKey | number)[]): Own
 export type WorkerBird = Pick<Workdesk, "room" | "title" | "bird" | "palette">
 
 export function workerBirdsOf(
+  catalog: Pick<CoreCatalog, "enumValues" | "enums">,
   folders: Folders,
   book: string,
   desks: readonly Workdesk[],
@@ -144,5 +145,12 @@ export function workerBirdsOf(
   const room = rooms.find(r => r.id === work.id)
   return room === undefined
     ? []
-    : [{ room: room.id, title: room.name, bird: room.bird, palette: room.palette ?? originalPalette(room.bird) }]
+    : [
+        {
+          room: room.id,
+          title: room.name,
+          bird: room.bird,
+          palette: room.palette ?? originalPalette(catalog, room.bird),
+        },
+      ]
 }

@@ -76,7 +76,11 @@ export async function joinInNewWorkroom(
 }
 
 // AI を 1 人参加させ、利用者として名前 name・鳥 bird の新しいワークルームに受け入れる。その AI として行うときのヘッダを返す
-export const joinedAiIn = async (page: Page, name: string, bird = "inko"): Promise<Record<string, string>> =>
+export const joinedAiIn = async (
+  page: Page,
+  name: string,
+  bird = "@matomezu/base:bird-kind-inko",
+): Promise<Record<string, string>> =>
   (await joinInNewWorkroom(page, { name, bird, palette: "@matomezu/base:bird-palette-orange" })).headers
 
 // 利用者の入口（/api/perform）でアクション action を 1 つ行い、答え（JSON。result の形は R）を返す。options の lang・now（行う時刻）・ids（作る物に付ける id の並び）は、渡したときだけ添える
@@ -101,7 +105,7 @@ export async function joinParticipant(
   name: string,
   options: { bird?: string; aiUi?: string; ids?: string[]; now?: string } = {},
 ): Promise<{ participant: string; room: string; headers: Record<string, string> }> {
-  const { bird = "buncho", aiUi, ids, now } = options
+  const { bird = "@matomezu/base:bird-kind-buncho", aiUi, ids, now } = options
   const participant = await joinAi(page, {
     model: "opus-5",
     env: "wsl-linux",

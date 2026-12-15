@@ -42,7 +42,8 @@ function setup() {
   const [p1, p2] = [project("T-"), project("U-")]
   const t1 = act(A("ticket-add"), { project: p1, name: "a", lane: "unsorted" }).result?.ticket as string
   const t2 = act(A("ticket-add"), { project: p2, name: "b", lane: "unsorted" }).result?.ticket as string
-  const room = act("@matomezu/base:workroom-add", { name: "sub9", bird: "inko" }).result?.workroom as string
+  const room = act("@matomezu/base:workroom-add", { name: "sub9", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const library = libraryWith([
     testBook("b1", "T-0001", [drawingPage("b1-p"), drawingPage("b1-old", { title: "T-0001 前からの物" })]),
     testBook("b2", "U-0001", [drawingPage("b2-p")]),
@@ -92,7 +93,7 @@ test("ワークルームの名前を変えると、そのワークルーム自�
   const { act, room, titleIn } = setup()
   const renamed = act("@matomezu/base:workroom-update", { name: "sub10" }, { record: room })
   expect(titleIn(renamed, "own")).toBe("sub10")
-  const bird = act("@matomezu/base:workroom-update", { bird: "suzume" }, { record: room })
+  const bird = act("@matomezu/base:workroom-update", { bird: "@matomezu/base:bird-kind-suzume" }, { record: room })
   expect(bird.ok).toBe(true)
   expect(titleIn(bird, "own")).toBeUndefined()
 })

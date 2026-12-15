@@ -120,7 +120,7 @@ async function acceptJoin(r: Resident, room: string, until: () => boolean): Prom
       await userPerform(
         r,
         "@matomezu/base:participant-accept",
-        { newWorkroom: { name: room, bird: "inko", palette: "@matomezu/base:bird-palette-orange" } },
+        { newWorkroom: { name: room, bird: "@matomezu/base:bird-kind-inko", palette: "@matomezu/base:bird-palette-orange" } },
         { record: asked.id },
       )
       return true

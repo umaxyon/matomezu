@@ -13,7 +13,7 @@ import { renameSync, rmSync, writeFileSync } from "node:fs"
 import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
-import { webBuild } from "./web-build"
+import { copyBaseFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
 const build = webBuild("web/dist", "development")
@@ -24,7 +24,9 @@ const say = (line: string) => console.log(`[dev] ${line}`)
 
 // コミット番号を埋め込まない（埋め込むと HEAD が動くたびに中身が変わり、毎回常駐を立て直す）
 const goBuild = (out: string) => goBuildWith({ out, vcs: false })
-const copyFonts = async () => {
+// 画面の隣に置くファイル（base が配るファイル・フォント・絵文字）を web/dist に写す
+const copyShippedFiles = async () => {
+  copyBaseFiles("web/dist")
   const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
   return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
 }
@@ -40,7 +42,7 @@ let prints = printsOf(".")
 const built = await goBuild(exe)
 if (built !== 0) process.exit(built)
 await Bun.spawn(build, inherit).exited
-const fonts = await copyFonts()
+const fonts = await copyShippedFiles()
 if (fonts !== 0) process.exit(fonts)
 
 // 自分で止めた子（立て直すため）。これ以外の子が止まったら、もう片方も止めて終わる（止まった常駐を自分で立て直さない。
@@ -123,7 +125,7 @@ async function follow(
   if (todo.rewatch) {
     say("画面のビルドが変わったので、画面の watch を立て直す")
     await stop(watch)
-    await copyFonts()
+    await copyShippedFiles()
     watch = startWatch()
   }
   return { prints: now, built }

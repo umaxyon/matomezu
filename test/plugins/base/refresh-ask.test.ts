@@ -37,7 +37,8 @@ function world() {
 
 test("利用者が行うと、ワークルームの名前と参加者を送り先にして、refresh-request を使うよう頼む 1 通を返す", () => {
   const { act } = world()
-  const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const done = act(USER, REFRESH_ASK.id, { participant: "p1" }, { record: room })
   expect(done.ok).toBe(true)
   expect(done.payloads).toEqual([
@@ -51,7 +52,8 @@ test("利用者が行うと、ワークルームの名前と参加者を送り�
 
 test("やり方 compact なら、会話のコンパクトを頼む文（mode compact）。やり方を書かなければ会話のクリア", () => {
   const { act } = world()
-  const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const text = (args: object) =>
     (act(USER, REFRESH_ASK.id, { participant: "p1", ...args }, { record: room }).payloads as { text: string }[])[0]
       ?.text
@@ -62,7 +64,8 @@ test("やり方 compact なら、会話のコンパクトを頼む文（mode com
 
 test("AI は行えない（利用者だけ）。ワークルームが無ければ行えない", () => {
   const { act } = world()
-  const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   expect(act({ kind: "ai", workroom: { id: room } }, REFRESH_ASK.id, { participant: "p1" }, { record: room }).ok).toBe(
     false,
   )

@@ -81,7 +81,7 @@ test("個別指示では空室も送り先に並び、伝言は送れない。�
   const { project, reopen } = await openOnTicket(page)
   const room = await userPerform<{ workroom: string }>(page, "@matomezu/base:workroom-add", {
     name: "空き部屋",
-    bird: "suzume",
+    bird: "@matomezu/base:bird-kind-suzume",
   })
   expect(room).toMatchObject({ ok: true })
   const stand = tellStand(page)

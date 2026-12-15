@@ -67,7 +67,7 @@ function world() {
     return done
   }
   const room = (name: string) =>
-    act(USER, "@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
+    act(USER, "@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result?.workroom as string
   // バックヤード backyard のブック（名前と、ノートのページの区分と id）
   const books = (backyard: string) =>
     ((w.folders[backyardIdOf(backyard)] as { lineup: readonly { id: string }[] }).lineup ?? []).map(r => {

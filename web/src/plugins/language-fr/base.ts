@@ -672,6 +672,7 @@ export const FR_BASE = {
   "@matomezu/base:Workroom name": "Nom de la salle de travail",
   "@matomezu/base:This name is in use": "Ce nom est déjà utilisé",
   "@matomezu/base:Bird": "Oiseau",
+  "@matomezu/base:Bird kind": "Espèce d'oiseau",
   "@matomezu/base:Bird palette": "Palette de l'oiseau",
   "@matomezu/base:Unknown palette {id}": "Palette inconnue {id}",
   "@matomezu/base:Palette": "Palette",
