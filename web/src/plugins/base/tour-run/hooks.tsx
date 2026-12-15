@@ -167,7 +167,7 @@ export function useEndTour(): (run: TourRun, back: boolean, outcome: TourOutcome
 }
 
 // ツアー run がツアー用データを作っていれば、窓の中だけの書き込みを捨てる関数（終わりを知らせるアクションは、これのあとに本物として行う）
-export function useDropTourData(): (run: TourRun) => void {
+function useDropTourData(): (run: TourRun) => void {
   const instance = useInstance()
   return useCallback(
     run => {
@@ -195,7 +195,7 @@ export function useWindowOnlyWrites(): boolean {
 }
 
 // ツアー run の終わりを、終わり方 outcome で知らせる関数（知らせるアクションが無ければ何もしない）
-export function useReportTourEnd(): (run: TourRun, outcome: TourOutcome) => void {
+function useReportTourEnd(): (run: TourRun, outcome: TourOutcome) => void {
   const actions = useActions()
   return useCallback(
     (run, outcome) => {

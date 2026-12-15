@@ -19,7 +19,7 @@ import { TOUR_SCOPE } from "./commands"
 import { useEndTour } from "./hooks"
 import { useLeaveBirdTool } from "./kept-window"
 import styles from "./Scene.module.css"
-import { NOTHING_TO_PRESS, pressNow, type ShownScene, sceneDone } from "./scenes"
+import { type ShownPress, type ShownScene, sceneDone } from "./scenes"
 import { isSceneRun, type SceneRun, TOUR_RUN } from "./state"
 import tour from "./Tour.module.css"
 import { makeTourData, NOT_PREPARED } from "./tour-data"
@@ -28,6 +28,26 @@ import { useShowTourView } from "./tour-screen"
 const END_WIDTH = 440
 // 押す所が画面に無いまま、これだけ経ったら場面の画面を出し直す（ミリ秒）
 const LOST_AFTER = 3000
+
+// 今、押してよい所が画面に無い
+const NOTHING_TO_PRESS = null
+
+const pressable = (el: HTMLElement): boolean => !el.matches(":disabled") && el.getAttribute("aria-disabled") !== "true"
+
+// 並び presses のうち、今押させる物の番号 at と要素 els。見えていて押せる物のある、一番後ろの 1 つ
+// （並びは押す順の番号ではない: あとに書いた物が見えていれば、そちらを押させる）
+function pressNow(
+  presses: readonly ShownPress[],
+): { at: number; els: readonly HTMLElement[] } | typeof NOTHING_TO_PRESS {
+  for (let at = presses.length - 1; at >= 0; at--) {
+    const els = (presses[at]?.landmarks ?? []).flatMap(name => {
+      const el = landmarkElement(name)
+      return el && pressable(el) ? [el] : []
+    })
+    if (els.length > 0) return { at, els }
+  }
+  return NOTHING_TO_PRESS
+}
 
 export function SceneView({ run }: { run: SceneRun }) {
   const t = useMessages(kit)
