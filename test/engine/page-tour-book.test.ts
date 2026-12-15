@@ -1,4 +1,4 @@
-// 使い方のツアー「ページの直し方」のブックを作るアクションを常駐のエンジンで行うと、書庫のページが中身を持つ行でも、ページメタだけの行でも、同じ結果になる
+// 使い方のツアー「ページの直し方」のブックを作るアクションをホストのエンジンで行うと、書庫のページが中身を持つ行でも、ページメタだけの行でも、同じ結果になる
 import { expect, test } from "bun:test"
 import { backyardIdOf, pageMetaRowOf } from "../../web/src/core/folders"
 import "../../web/src/engine/engine"

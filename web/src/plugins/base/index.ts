@@ -225,6 +225,16 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import type {
+  BIRD_TOOL_LANDMARK,
+  BOOK_NAME_LANDMARK,
+  LIBRARY_NEW_LANDMARK,
+  PAGE_TABS_LANDMARK,
+  STAGE_PAGE_LANDMARK,
+  TOOL_SWITCH_LANDMARK,
+  TOOLBOX_LANDMARK,
+  UNDO_REDO_LANDMARK,
+} from "./usage-tour"
 import {
   PAGE_TOUR,
   PAGE_TOUR_BOOK_MAKE,
@@ -237,16 +247,6 @@ import {
   USAGE_TOURS_DIALOG,
   USAGE_TOURS_OPEN,
 } from "./usage-tour"
-import type {
-  BIRD_TOOL_LANDMARK,
-  BOOK_NAME_LANDMARK,
-  LIBRARY_NEW_LANDMARK,
-  PAGE_TABS_LANDMARK,
-  STAGE_PAGE_LANDMARK,
-  TOOL_SWITCH_LANDMARK,
-  TOOLBOX_LANDMARK,
-  UNDO_REDO_LANDMARK,
-} from "./usage-tour/page-tour-landmarks"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
@@ -977,6 +977,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
+export { TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"

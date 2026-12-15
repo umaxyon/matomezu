@@ -22,7 +22,7 @@ import {
   TOOLBOX_LANDMARK,
   UNDO_REDO_LANDMARK,
 } from "./page-tour-landmarks"
-import { EXAMPLES_REQUIRED, TourDataArgsSchema, USAGE_TOUR } from "./usage-tour"
+import { TourDataArgsSchema, USAGE_TOUR } from "./usage-tour"
 
 // ツアー用のブックを置くバックヤード（ビジターの窓には見せない。ビジターの窓では、ツアー用データを作らないため）
 export const TOUR_BOOK = kit.defineBackyard({ id: "tour-book" })
@@ -71,7 +71,7 @@ export const PAGE_TOUR = kit.defineEnumValue({
     "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the book's menu, placing shapes, undo, the bird tool and the page tabs.",
   data: {
     tourData: [PAGE_TOUR_BOOK_MAKE.id],
-    examples: EXAMPLES_REQUIRED,
+    needsExamples: true,
     spots: [
       { text: kit.message("Page tour: new"), landmark: LIBRARY_NEW_LANDMARK.id, view: LIBRARY_SCREEN.id },
       { text: kit.message("Page tour: page"), landmark: STAGE_PAGE_LANDMARK.id, ...inBook },
