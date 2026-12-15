@@ -3,7 +3,7 @@
 // 行えたらスタンドを閉じる。覚えた送り先が空室なら、開いたときは空室でない先頭を選ぶ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
-import { chooseRecipient, directTab, noteText, tellStand } from "./helpers/note"
+import { chooseRecipient, directTab, noteStand, noteText, pasteNoteImage, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
@@ -73,6 +73,43 @@ test("管理者がいれば、スタンドは管理者経由で開き、宛先�
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   await expect(bubble).toContainText("振ってください")
   await expect(bubble.getByTitle("e2eへの伝言")).toBeVisible()
+})
+
+test("管理者経由で文言を含めて上限を超えると書きかけが残り、短くすると文言・本文・画像が一緒に届く", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openOnTicket(page)
+  const stand = tellStand(page)
+  const text = noteText(stand)
+  const label = "振ってください"
+  const assign = stand.getByRole("button", { name: label })
+  const limit = "あ".repeat(2000 - label.length - 1)
+  await text.fill(`${limit}い`)
+  await pasteNoteImage(stand)
+  await expect(assign).toBeDisabled()
+  await expect(text).toHaveValue(`${limit}い`)
+  await text.fill(limit)
+  await expect(assign).toBeEnabled()
+  await expect(stand.getByRole("button", { name: "レーンを移してください" })).toBeDisabled()
+  const body = "この画面を見てください\n右上のボタンです"
+  await text.fill(body)
+  await assign.click()
+  await expect(stand).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveCount(1)
+  await expect(bubble.getByTitle("e2eへの伝言")).toBeVisible()
+  await bubble.click()
+  await expect(noteText(noteStand(page))).toHaveValue(`${label}\n${body}`)
+  await expect(noteStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+})
+
+test("管理者経由で画像だけを貼ると、ボタンの文言に画像が添わる", { tag: "@chromium" }, async ({ page }) => {
+  await openOnTicket(page)
+  const stand = tellStand(page)
+  await pasteNoteImage(stand)
+  await stand.getByRole("button", { name: "閉じてください" }).click()
+  await expect(stand).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("閉じてください🖼 1")
 })
 
 test("個別指示では空室も送り先に並び、伝言は送れない。担当にする・最後の担当をこのままのレーンで外す・レーンを移す", async ({

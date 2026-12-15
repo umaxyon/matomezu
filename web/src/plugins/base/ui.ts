@@ -248,6 +248,7 @@ export {
 export { putForLandmark, useLandmarkPrepare, useLandmarkRef } from "./landmark/ui"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./left-side-panel/ui"
 export {
+  CornerCount,
   defineLeftSidePanelTab,
   LEFT_SIDE_PANEL,
   LeftSidePanelOpenButton,
@@ -287,6 +288,7 @@ export {
   MailNotice,
   MailStateMark,
   useMailboxScreen,
+  useMailboxUnread,
   useOutboxLetterWritable,
   WriteMailIcon,
 } from "./mail/ui"
