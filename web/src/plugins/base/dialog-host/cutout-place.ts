@@ -1,4 +1,4 @@
-// 指す物を抜いて重ねるモーダル（CutoutModal.tsx）の、吹き出しを置く所の決まり
+// 指す物の所だけ抜いて重ねる幕（CutoutModal.tsx・PressCurtain.tsx）の、吹き出しとパネルを置く所の決まり
 
 // 窓の中の四角（画面の座標）
 export interface WindowBox {
@@ -76,6 +76,34 @@ function beside(
   const left = hole.left - BUBBLE_GAP - size.width
   if (left >= BUBBLE_GAP) return { left, top: midY }
   return null
+}
+
+// 窓の隅の名
+export type WindowCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left"
+
+// 隅に置くパネルと窓の端の間（Dialog.module.css の pressPanel と同じ）
+const PANEL_GAP = 16
+
+// 大きさ size のパネルを置く窓の隅: 四角 avoid のどれにも重ならない隅を、右下・左下・右上・左上の順に探す（どこも重なれば右下）
+export function clearCorner(
+  size: { width: number; height: number },
+  avoid: readonly WindowBox[],
+  view: { width: number; height: number },
+): WindowCorner {
+  const right = view.width - PANEL_GAP - size.width
+  const bottom = view.height - PANEL_GAP - size.height
+  const clear = (left: number, top: number) =>
+    avoid.every(
+      b =>
+        b.left >= left + size.width ||
+        b.left + b.width <= left ||
+        b.top >= top + size.height ||
+        b.top + b.height <= top,
+    )
+  if (clear(right, bottom)) return "bottom-right"
+  if (clear(PANEL_GAP, bottom)) return "bottom-left"
+  if (clear(right, PANEL_GAP)) return "top-right"
+  return clear(PANEL_GAP, PANEL_GAP) ? "top-left" : "bottom-right"
 }
 
 // 大きさ view の窓のうち、四角 holes のどれにも入らない所を、重ならない四角の並びに分けた物（四角どうしは重なっていてもよい）

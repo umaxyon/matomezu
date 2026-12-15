@@ -3,11 +3,11 @@
 // 抜いた所の右クリックのメニューも出さない。Escape は onEscape を呼ぶ（日本語の変換中は除く）。
 // 押した物が出したモーダル（確かめるモーダルなど）は幕の上に出て、出ている間は、キーをそのモーダルに任せる。
 // 幕とパネルを押しても、後ろに出ている物（伝言のスタンドなど）は閉じない（CUTOUT_MARK）。
-// 抜いた所のそばに吹き出し children、窓の右下にパネル panel を出す。base だけが使い、ほかのプラグインには出さない
-import { type ReactNode, useCallback, useEffect, useRef } from "react"
+// 抜いた所のそばに吹き出し children、窓の右下にパネル panel を出す（抜いた所か吹き出しに重なるなら、重ならない隅に出す）。base だけが使い、ほかのプラグインには出さない
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { CUTOUT_MARK, topModal } from "../utils/layer"
 import { boxAround, Holes, useHoles } from "./cutout-holes"
-import { boxesAround, type WindowBox } from "./cutout-place"
+import { boxesAround, clearCorner, type WindowBox, type WindowCorner } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
 // 焦点を当てられる物
@@ -37,8 +37,18 @@ export function PressCurtain({
       .map(el => boxAround([el]))
     return boxes.filter(b => b !== null)
   }, [targets])
-  const { hole, extra, at } = useHoles(first, rest, bubble)
+  const { hole, extra, size, at } = useHoles(first, rest, bubble)
   const holes = hole ? [hole, ...extra] : []
+
+  // パネルの高さは中身で変わるので、描くたびに置く隅を決め直す
+  const panelBox = useRef<HTMLDivElement>(null)
+  const [corner, setCorner] = useState<WindowCorner>("bottom-right")
+  useLayoutEffect(() => {
+    const el = panelBox.current
+    if (!el) return
+    const own = { width: el.offsetWidth, height: el.offsetHeight }
+    setCorner(clearCorner(own, [...holes, { ...at, ...size }], { width: innerWidth, height: innerHeight }))
+  })
 
   const escaped = useRef(onEscape)
   escaped.current = onEscape
@@ -123,7 +133,9 @@ export function PressCurtain({
       >
         {children}
       </div>
-      <div className={styles.pressPanel}>{panel}</div>
+      <div ref={panelBox} className={styles.pressPanel} data-corner={corner}>
+        {panel}
+      </div>
     </section>
   )
 }
