@@ -20,7 +20,7 @@ import (
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 
 // builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
-var builtinYards = []string{"library-backyard-@matomezu/base:admin-book", ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
+var builtinYards = []string{"library-backyard-@matomezu/base:admin-book", ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", "library-backyard-@matomezu/taskboard:project-info"}
 
 // yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（プロジェクト情報のブックなど。
 // ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
