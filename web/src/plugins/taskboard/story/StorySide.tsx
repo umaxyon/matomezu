@@ -6,7 +6,7 @@
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 // ストーリーなら、枠にアンカーを付ける（鳥ツールの伝言はストーリーに付く。カードとは別の id: storySideIdOf）
-import { useEffect, useRef, useState } from "react"
+import { type Ref, useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useAllowedOnRecords, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
 import { ActionButton, IconButton, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
 import { CalendarIcon } from "../icons"
@@ -49,6 +49,8 @@ export function StorySide({
   onShowBoard,
   onAdded,
   onDiscard,
+  progressRef,
+  finishRef,
 }: {
   project: Project
   shown: SideShown
@@ -56,6 +58,9 @@ export function StorySide({
   onShowBoard: () => void
   onAdded: (story: string) => void // 未登録のストーリーカードからストーリーを足した
   onDiscard: () => void // 未登録のストーリーカードを消した
+  // 使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）: 進捗と［終了させる］
+  progressRef: Ref<HTMLDivElement> | undefined
+  finishRef: Ref<HTMLSpanElement> | undefined
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -132,7 +137,9 @@ export function StorySide({
               leave("due", due)
             }}
           />
-          {story ? <StoryStateHead project={project} story={story} tickets={tickets} check={done} /> : null}
+          {story ? (
+            <StoryStateHead project={project} story={story} tickets={tickets} check={done} finishRef={finishRef} />
+          ) : null}
         </span>
       </div>
       <StoryNameField
@@ -154,7 +161,9 @@ export function StorySide({
         onChange={body => setDraft(d => ({ ...d, body }))}
         prompt={story ? <StoryPromptButton story={story} /> : undefined}
       />
-      {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
+      {story ? (
+        <StoryProgress ref={progressRef} counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} />
+      ) : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>
         {story ? <ActionButton onClick={onShowBoard}>{t("Show board")}</ActionButton> : <span />}
@@ -236,11 +245,13 @@ function StoryStateHead({
   story,
   tickets,
   check: done,
+  finishRef,
 }: {
   project: Project
   story: Story
   tickets: readonly Ticket[]
   check: ReturnType<typeof useStoryRefusal>["check"] // 断られたら枠の中に出す
+  finishRef: Ref<HTMLSpanElement> | undefined
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -259,9 +270,11 @@ function StoryStateHead({
           {t("Reopen")}
         </ActionButton>
       ) : finishable(story, tickets, project) ? (
-        <ActionButton primary disabled={!canSwitch} onClick={() => done(actions.perform(STORY_CLOSE.id, {}, on))}>
-          {t("Finish")}
-        </ActionButton>
+        <span ref={finishRef}>
+          <ActionButton primary disabled={!canSwitch} onClick={() => done(actions.perform(STORY_CLOSE.id, {}, on))}>
+            {t("Finish")}
+          </ActionButton>
+        </span>
       ) : null}
     </span>
   )

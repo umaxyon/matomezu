@@ -2,7 +2,17 @@
 // スポットは、コントロールセンターのプロジェクトの画面（コントロールセンターがスクリーンの定義の viewsInside に名乗る画面）を窓に出して見せる。
 // 一覧を開く・ボードを替えるのは、ランドマークの準備（tour-refs.tsx）
 import { kit } from "../kit"
-import { TOUR_PROJECT_MAKE } from "./data"
+import { TOUR_PROJECT_MAKE, TOUR_STORY } from "./data"
+import {
+  STORY_ARROW_LANDMARK,
+  STORY_CARD_LANDMARK,
+  STORY_FINISH_LANDMARK,
+  STORY_MAP_LANDMARKS,
+  STORY_MAP_SWITCH_LANDMARK,
+  STORY_MAP_ZOOM_LANDMARK,
+  STORY_NEW_LANDMARK,
+  STORY_PROGRESS_LANDMARK,
+} from "./map-landmarks"
 
 // ほかのプラグインの定義は id で名指す: base の列挙と、コントロールセンターがスクリーンの定義の viewsInside に名乗るプロジェクトの画面
 // （定義の表に無くても読めるよう、型を付けない）
@@ -174,7 +184,28 @@ export const TASKBOARD_TOUR = kit.defineEnumValue({
   },
 })
 
+export const STORY_MAP_TOUR = kit.defineEnumValue({
+  id: "story-map-tour",
+  enum: USAGE_TOUR,
+  title: "Story map tour",
+  aiDescription:
+    "A usage tour of the story map, on a project made for the tour: the story cards and arrows, the progress of a story, finishing and adding a story, and the zoom.",
+  data: {
+    tourData: [TOUR_PROJECT_MAKE.id],
+    spots: [
+      { text: kit.message("Story map tour: switch"), landmark: STORY_MAP_SWITCH_LANDMARK.id, view },
+      { text: kit.message("Story map tour: card"), landmark: STORY_CARD_LANDMARK.id, view },
+      { text: kit.message("Story map tour: arrow"), landmark: STORY_ARROW_LANDMARK.id, view },
+      { text: kit.message("Story map tour: progress"), landmark: STORY_PROGRESS_LANDMARK.id, view },
+      { text: kit.message("Story map tour: finish"), landmark: STORY_FINISH_LANDMARK.id, view },
+      { text: kit.message("Story map tour: add"), landmark: STORY_NEW_LANDMARK.id, view },
+      { text: kit.message("Story map tour: zoom"), landmark: STORY_MAP_ZOOM_LANDMARK.id, view },
+    ],
+  },
+})
+
 export const TASKBOARD_LANDMARKS = [
+  ...STORY_MAP_LANDMARKS,
   TASKBOARD_WHOLE_LANDMARK,
   PROJECT_LIST_LANDMARK,
   BOARD_SWITCH_LANDMARK,
@@ -192,4 +223,5 @@ export const TASKBOARD_LANDMARKS = [
   TICKET_CARD_LANDMARK,
 ]
 
-export { TOUR_PROJECT_MAKE }
+export type * from "./map-landmarks"
+export { TOUR_PROJECT_MAKE, TOUR_STORY }
