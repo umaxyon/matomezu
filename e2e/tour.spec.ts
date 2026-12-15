@@ -318,34 +318,57 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(page.locator("[data-tour-bird]")).toHaveCount(0)
 })
 
+const MAIL_SPOTS = 13
+// 「郵便の読み方」のスポットのうち、選ばれているタブと、一覧の見出しの下に見える字
+const MAIL_SHOWN: Record<number, { tab: RegExp; text: string }> = {
+  3: { tab: /^AI/, text: "図を直しました" },
+  10: { tab: /^質問/, text: "集まり方" },
+  12: { tab: /^人/, text: "来週の打ち合わせ" },
+  13: { tab: /^送信箱/, text: "打ち合わせの資料" },
+}
+
 // 「郵便の読み方」を一覧から始め、全部のスポットを進める。どのスポットも指す物を囲む（指す物が無く真ん中に出ることは無い）
 async function takeMailTour(page: Page) {
   await page.getByRole("button", { name: "使い方のツアー" }).click()
   const list = page.getByRole("dialog", { name: "使い方のツアー" })
   const mailTour = list.getByRole("listitem").filter({ hasText: "郵便の読み方" })
-  await expect(mailTour).toContainText("6 スポット")
+  await expect(mailTour).toContainText(`${MAIL_SPOTS} スポット`)
   await mailTour.getByRole("button", { name: "始める" }).click()
   const tour = page.getByRole("dialog", { name: "ツアー" })
   const missing = tour.getByText("（指す物は今の画面に出ていません）")
   // 吹き出しは、抜く所が無いときだけ真ん中に出る（data-centered）
   const centered = tour.locator("[data-centered]")
-  for (let at = 1; at <= 6; at++) {
+  for (let at = 1; at <= MAIL_SPOTS; at++) {
     if (at > 1) await page.keyboard.press("ArrowRight")
-    await expect(tour.getByText(`${at} / 6`)).toBeVisible()
+    await expect(tour.getByText(`${at} / ${MAIL_SPOTS}`)).toBeVisible()
     await expect(missing).toHaveCount(0)
     await expect(centered).toHaveCount(0)
+    const shown = MAIL_SHOWN[at]
+    if (shown) {
+      await expect(mailboxPane(page).getByRole("tab", { name: shown.tab, includeHidden: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      )
+      await expect(mailboxPane(page).getByText(shown.text).first()).toBeVisible()
+    }
+    // 撮るのは、コンテンツエリアの滑り込みが終わってから
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
     await page.screenshot({ path: `test-results/tour-mail-guide-${at}.png` })
   }
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
 }
 
-test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれば郵便箱の画面の物を順に囲み、選んだ郵便を読んだことにしない。郵便が無くても同じ並びで最後まで進む", async ({
+test("使い方のツアー「郵便の読み方」は、ツアー用の郵便で郵便箱の画面の物を順に囲み、終えるとツアー用の郵便は残らない。本物の郵便は読んだことにしない", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
+  const mails = () => storedRecords<{ id: string }>(page.request, "@matomezu/base:mail")
+  const before = await mails()
   await takeMailTour(page)
+  expect(await mails()).toEqual(before)
   const sent = await aiPerform(page, {
     action: "@matomezu/base:mail-send",
     args: { from: "D64", title: "知らせ", body: "読んでください" },
@@ -358,6 +381,8 @@ test("使い方のツアー「郵便の読み方」は、郵便が 1 通あれ�
   await takeMailTour(page)
   // ツアーが選んだ郵便は、見たことにしない（AI の区分の未読の数は 1 のまま）
   await expect(aiTab).toContainText("1")
+  await expect(mailboxPane(page).getByText("知らせ").first()).toBeVisible()
+  await expect(mailboxPane(page).getByText("図を直しました")).toHaveCount(0)
 })
 
 const TASKBOARD_SPOTS = 16

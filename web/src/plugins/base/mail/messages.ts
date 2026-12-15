@@ -117,29 +117,81 @@ export const MAIL_MESSAGES = defineMessages({
   "Opened mail": { en: "Opened mail", ja: "開いた郵便" },
   "Questions tab": { en: "Questions tab", ja: "質問のタブ" },
   "Write button": { en: "Write button", ja: "［書く］のボタン" },
+  "AI tab": { en: "AI tab", ja: "「AI」のタブ" },
+  "People tab": { en: "People tab", ja: "「人」のタブ" },
+  "Mail in the list": { en: "Mail in the list", ja: "一覧の郵便" },
+  "Check of a mail": { en: "Check of a mail", ja: "郵便のチェック" },
+  "Check of all mail": { en: "Check of all mail", ja: "全部の郵便のチェック" },
+  "Remove button of the checked mail": { en: "Remove button of the checked mail", ja: "チェックした郵便を消すボタン" },
+  "Sender of the opened mail": { en: "Sender of the opened mail", ja: "開いた郵便の送り手" },
+  "Text of the opened mail": { en: "Text of the opened mail", ja: "開いた郵便の題と本文" },
+  "Open button of the opened mail": { en: "Open button of the opened mail", ja: "開いた郵便の［開く］" },
+  "Open button of the question mail": { en: "Open button of the question mail", ja: "クエスチョン郵便の［開く］" },
+  "Make the mail of the mail tour": { en: "Make the mail of the mail tour", ja: "郵便のツアーの郵便を作る" },
+  // ツアー用の郵便とレター（tour-data.ts）
+  "Tour mail: fixed": { en: "I fixed the diagram", ja: "図を直しました" },
+  "Tour mail: fixed body": {
+    en: "Please look at what I fixed. **Open** shows the page.",
+    ja: "直した所を見てください。［開く］でページが開きます。",
+  },
+  "Tour mail: checked": { en: "I finished checking", ja: "調べが済みました" },
+  "Tour mail: checked body": {
+    en: "The meeting room is free on Wednesday afternoon next week.",
+    ja: "会議室は、来週の水曜の午後が空いています。",
+  },
+  "Tour mail: person": { en: "Sam", ja: "佐藤" },
+  "Tour mail: meeting": { en: "Next week's meeting", ja: "来週の打ち合わせ" },
+  "Tour mail: meeting body": {
+    en: "How about Wednesday at 14:00?",
+    ja: "水曜の 14 時からでどうでしょうか。",
+  },
+  "Tour mail: draft": { en: "Handout for the meeting", ja: "打ち合わせの資料" },
+  "Tour mail: draft body": { en: "This is the draft of the handout.", ja: "当日に配る資料の案です。" },
   "Reading mail": { en: "Reading mail", ja: "郵便の読み方" },
   "Mail tour: mailbox": {
-    en: "Mail from AIs and people comes here.",
-    ja: "AI や人からの郵便は、ここに届きます。",
+    en: "This is the **mailbox** screen.\n\nMail from AIs and people comes here. The mail you see now is made only for this tour, and it is gone when the tour ends.",
+    ja: "**郵便箱**の画面です。\n\nAI や人からの郵便は、ここに届きます。今見えている練習用の郵便は、ツアーが終わると消えます。",
   },
-  "Mail tour: tabs": {
-    en: "Mail is sorted into from AIs, from people, and questions. The numbers are the unread mail.",
-    ja: "AI から・人から・質問に分かれます。数は未読の数です。",
+  "Mail tour: AI tab": {
+    en: "The **AI** tab lists the mail from AIs.\n\nThe number is the mail you have not read yet.",
+    ja: "タブ「**AI**」には、AI から届いた郵便が並びます。\n\n数は、まだ読んでいない郵便の数です。",
   },
-  "Mail tour: list": {
-    en: "The mail that came is listed here: the sender's bird, the subject and the time. A dot means unread.",
-    ja: "届いた郵便が並びます。送り手の鳥・題・時刻が出ます。点は未読です。",
+  "Mail tour: row": {
+    en: "One mail is one row.\n\n- The sender and the time\n- The subject\n- A dot, while you have not read it\n\nPress it to read the mail on the right.",
+    ja: "1 行が 1 通の郵便です。\n\n- 送り手と時刻\n- 題\n- まだ読んでいない印の点\n\n押すと、右に郵便が開きます。",
   },
-  "Mail tour: opened": {
-    en: "The body, and buttons that open what the mail points at. Buttons for each kind of mail (such as **Close OK** on a close request) are here too.",
-    ja: "本文と、郵便が指す所を開くボタンです。郵便の種類ごとのボタン（クローズリクエストの［閉じてOK］など）もここにあります。",
+  "Mail tour: check": { en: "Check the mail you want to remove.", ja: "消したい郵便にチェックを付けます。" },
+  "Mail tour: check all": {
+    en: "Checks or unchecks all the mail shown in this list.",
+    ja: "この一覧に出ている郵便の全部に、チェックを付けたり外したりします。",
+  },
+  "Mail tour: remove": {
+    en: "Removes the checked mail.\n\nIt asks you before removing.",
+    ja: "チェックした郵便を消します。\n\n消す前に、確かめの画面が出ます。",
+  },
+  "Mail tour: sender": { en: "This is who sent the mail, and when it was sent.", ja: "送り手と、届いた時刻です。" },
+  "Mail tour: text": {
+    en: "The subject and the body.\n\nAIs write here what they finished and what they want you to look at.",
+    ja: "題と本文です。\n\nAI は、済んだ事や見てほしい事をここに書きます。",
+  },
+  "Mail tour: open": {
+    en: "Opens the page the mail points at.\n\nMail that points at nothing has no **Open**.",
+    ja: "郵便が指すページを開きます。\n\n指す所の無い郵便には、**開く** は出ません。",
   },
   "Mail tour: questions": {
-    en: "Questions from AIs are here. Those waiting for your answer come first, and you answer them on an answer sheet.",
-    ja: "AI からの問いはここです。答えを待つ物が上に並び、アンサーシートで答えます。",
+    en: "The **Questions** tab lists what AIs ask you.\n\nThe mark beside the subject shows how far you are: **Not opened**, **Answering** or **Done**.",
+    ja: "タブ「**質問**」には、AI からの質問が並びます。\n\n題の横の印で、答えたかが分かります。**未開封**・**回答中**・**完了** の順に変わります。",
+  },
+  "Mail tour: answer": {
+    en: "**Open** shows the question with its **answer sheet**.\n\nChoose an answer there and submit it, and it reaches the AI that asked.",
+    ja: "**開く** を押すと、質問が**アンサーシート**と一緒に開きます。\n\n答えを選んでサブミットすると、質問した AI に届きます。",
+  },
+  "Mail tour: people": {
+    en: "The **People** tab lists the mail from people.\n\nIt comes from those whose matomezu is paired with yours.",
+    ja: "タブ「**人**」には、人から届いた郵便が並びます。\n\nペアリングした相手の matomezu から届きます。",
   },
   "Mail tour: write": {
-    en: "**Write** a letter to a person. The letters you write are listed in the outbox.",
-    ja: "人へレターを書きます。書いたレターは送信箱に並びます。",
+    en: "**Write** a letter to a person.\n\nThe letters you wrote are listed in the **Outbox**. One you have not sent yet stays there as a draft.",
+    ja: "**書く** で、人へレターを書きます。\n\n書いたレターは**送信箱**に並びます。まだ送っていないレターは、下書きとして残ります。",
   },
 })
