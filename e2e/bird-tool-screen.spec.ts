@@ -61,7 +61,7 @@ test("プロジェクトボードで Space を押すと、右プレスメニュ�
   await expect(tellStand(page)).toBeVisible()
 })
 
-test("プロジェクトボードで鳥ツールにしてチケットカードを押すと、伝言のスタンドが出て、付けた伝言はチケットカードのそばに出て、押すと開く", async ({
+test("プロジェクトボードで鳥ツールにしてチケットカードを押すと、伝言のスタンドが出て、付けた伝言はチケットカードのそばに出て、開いて「隠す」と絵だけが残る", async ({
   page,
 }) => {
   const { board, card } = await boardWithTicket(page)
@@ -79,6 +79,16 @@ test("プロジェクトボードで鳥ツールにしてチケットカード�
   expect((await bubble.boundingBox())!.x).toBeGreaterThan(at.x + at.width / 2)
   await bubble.click()
   await expect(noteText(noteStand(page))).toHaveValue("ここを見て")
+  await noteText(noteStand(page)).fill("再送前")
+  await noteStand(page).getByRole("button", { name: "隠す" }).click()
+  await expect(noteStand(page)).toHaveCount(0)
+  const folded = page.locator("button[data-note]")
+  await expect(folded).toBeVisible()
+  await folded.click()
+  await expect(noteText(noteStand(page))).toHaveValue("ここを見て")
+  await noteStand(page).getByRole("button", { name: "表示", exact: true }).click()
+  await expect(bubble).toBeVisible()
+  await expect(noteStand(page)).toBeVisible()
 })
 
 test("郵便箱に替えるとチケットカードの伝言の吹き出しは消え、プロジェクトに戻ると、滑り込み終えたカードのそばに出る（開いたスタンドと同じ高さ）", async ({
