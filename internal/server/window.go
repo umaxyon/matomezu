@@ -35,6 +35,7 @@ type client struct {
 	view        json.RawMessage     // 窓が知らせた、見ているもの（POST /api/view。まだ知らせが無ければ nil）
 	focused     int64               // 最後にフォーカスされた順（大きいほど新しい。つないだときも 1 つ進める）
 	viewSeq     int64               // 受けた見ているものの番号（窓が知らせるたびに増やす。古い番号の知らせは捨てる）
+	lang        string              // 窓が知らせた今の言語（POST /api/view。まだ知らせが無ければ空）
 	shown       []string            // いまその窓に見えているブック（touched.go。新しく見えたブックだけを「開いた」とする。コントロールセンターがカレントスクリーンの間は空）
 	held        []string            // いまその窓のブックスクリーンが開いているステージエントリ（ブックと、ブックの外のページの id。ページとフォルダの id は状態の中で重ならないので、id だけで持つ。隠れている物も含む。trash.go。AI はゴミ箱に入れられない）
 	editLocks   map[string][]string // 利用者がその窓で直している物（ページかブックの id → その中の物の id の並び。editlock.go）
@@ -175,6 +176,34 @@ func (h *Hub) ownsClient(client, owner string) bool {
 	defer h.mu.Unlock()
 	c, ok := h.conns[client]
 	return !ok || c.owner == owner
+}
+
+// SetLang は、窓が知らせた今の言語を覚える（seq が受けた見ているものより古ければ覚えない。SetView より先に呼ぶ）
+func (h *Hub) SetLang(clientID, lang string, seq int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	c, ok := h.clients[clientID]
+	if !ok || lang == "" || (seq > 0 && seq <= c.viewSeq) {
+		return
+	}
+	c.lang = lang
+	h.lastLang = lang
+}
+
+// Lang は、利用者の今の言語: 最後にフォーカスされた窓の言語。窓が無いか知らせていなければ、最後に知らせた窓の言語（どれも無ければ空）。
+// 裏窓の言語と、言語を設定していないときの AI のアクションの言語にする
+func (h *Hub) Lang() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.langHeld()
+}
+
+// langHeld は Lang（h.mu を持って呼ぶ）
+func (h *Hub) langHeld() string {
+	if c := h.window(); c != nil && c.lang != "" {
+		return c.lang
+	}
+	return h.lastLang
 }
 
 // window は、見ているものを知らせた窓のうち、最後にフォーカスされたもの（無ければ nil。h.mu を持って呼ぶ）

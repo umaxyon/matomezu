@@ -2,17 +2,18 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { z } from "zod"
-import { translate } from "../core/i18n/i18n"
+import { detectLang, translate } from "../core/i18n/i18n"
 import { langOf, restoreSettings } from "../core/settings"
 import { WARNINGS, warning, warningText } from "../core/warnings"
 import { JOINED_MESSAGE, leftTitleIn } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
-// engine.ts の matomezuJoinedText の中身
-export function joinedText(of: Assembled, settings: string, workroom: string): string {
+// engine.ts の matomezuJoinedText の中身。言語は設定の言語の項目で、選んでいなければ userLang（利用者の窓の今の言語。空なら英語）
+export function joinedText(of: Assembled, settings: string, userLang: string, workroom: string): string {
+  const catalog = of.catalog.core
   return translate(
-    of.catalog.core.messages,
-    langOf(of.catalog.core, restoreSettings(JSON.parse(settings)), "en"),
+    catalog.messages,
+    langOf(catalog, restoreSettings(JSON.parse(settings)), userLang ? detectLang([userLang], catalog.langTags) : "en"),
     JOINED_MESSAGE,
     { name: workroom },
   )

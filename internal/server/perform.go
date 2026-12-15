@@ -124,7 +124,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	// 時点の無いアクション（AI やホストが頼んだ物）は、ここで時計を 1 回読んで時点と日付を決める（前に決めた時点より後）
 	h.actionNow = laterThan(h.actionNow, time.Now())
-	in := engine.Input{Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
+	in := engine.Input{Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, UserLang: h.langHeld(), Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
 	if err := h.performInputs(&in); err != nil {
 		return Performed{}, nil, err
 	}

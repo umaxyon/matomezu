@@ -820,6 +820,8 @@ export function serverClient(net: Net = browserNet): HostClient {
           recordNoteLocks: recordNoteLocksOf(state),
           bookNoteLocks: bookNoteLocksOf(state),
           opened: openedEntriesOf(state),
+          // 今の言語（常駐が裏窓と AI のアクションの言語にする。view の外なので AI の view には出ない）
+          lang: state.lang,
         })
         if (now === told && !focused) return
         told = now

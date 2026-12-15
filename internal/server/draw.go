@@ -47,6 +47,7 @@ type drawSpec struct {
 	Scale  float64   `json:"scale"`
 	Width  int       `json:"width"` // 窓の大きさ
 	Height int       `json:"height"`
+	Lang   string    `json:"lang,omitempty"` // 利用者の今の言語（Hub.Lang。知らなければ無し。設定で選んだ言語はこれより先）
 }
 
 // drawReport は、画面が知らせる描き終えた結果（描いた矩形か、描けない理由）
@@ -105,7 +106,7 @@ func (o Options) drawPage(ctx context.Context, page string, area *DrawArea, scal
 	if o.Shoot == nil {
 		return aiImage{Reason: aiwire.ImageNoBrowser}
 	}
-	spec := drawSpec{Page: page, Scale: scale, Width: drawWindow, Height: drawWindow}
+	spec := drawSpec{Page: page, Scale: scale, Width: drawWindow, Height: drawWindow, Lang: o.Hub.Lang()}
 	if area != nil {
 		spec.Area = area
 		spec.Width, spec.Height = int(math.Ceil(area.W*scale)), int(math.Ceil(area.H*scale))

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
 import { importsIn } from "../../scripts/import-graph"
+import { pageFonts } from "../../web/src/plugins/base/text/page-font"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -387,29 +388,36 @@ test("配る @font-face のどれで描いても、字の幅は表と同じ（�
   expect(await check.exited).toBe(0)
 })
 
-test("先に読む字（first.txt）は、1 字ずつ別の字の範囲に当たり、よく使う範囲（かなと latin）を含む", async () => {
+test("先に読む字（first.json）は、配る字体ごとに、1 字ずつその字体の別の字の範囲に当たり、よく使う範囲（いちばん大きい番号と latin）を含む", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
   const css = readFileSync(join(dir, "page-fonts.css"), "utf8")
-  const faces = [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-400-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(
-    m => ({
-      name: m[1],
+  const first = JSON.parse(readFileSync(join(dir, "first.json"), "utf8")) as Record<string, string>
+  // first の字体は、ページの字の並べる字体を全部持つ
+  expect(Object.keys(first).sort()).toEqual([...pageFonts("ja")].sort())
+  for (const [family, text] of Object.entries(first)) {
+    const slug = family.toLowerCase().replaceAll(" ", "-")
+    const face = new RegExp(`${slug}-\\[?([0-9a-z]+)\\]?-400-normal \\*\\/[^}]*unicode-range:([^;]*);`, "g")
+    const faces = [...css.matchAll(face)].map(m => ({
+      name: m[1] ?? "",
       has: (p: number) =>
         (m[2] ?? "").split(",").some(part => {
           const [from, to] = part.trim().replace(/^U\+/i, "").split("-")
           const start = Number.parseInt(from ?? "", 16)
           return p >= start && p <= (to === undefined ? start : Number.parseInt(to, 16))
         }),
-    }),
-  )
-  const hit = [...readFileSync(join(dir, "first.txt"), "utf8")].map(c => {
-    const p = c.codePointAt(0) ?? -1
-    return faces.filter(f => f.has(p)).map(f => f.name)
-  })
-  expect(hit.every(names => names.length === 1)).toBe(true)
-  const names = hit.map(n => n[0])
-  expect(new Set(names).size).toBe(names.length)
-  expect(names).toContain("119")
-  expect(names).toContain("latin")
+    }))
+    expect(faces.length).toBeGreaterThan(0)
+    const hit = [...text].map(c => {
+      const p = c.codePointAt(0) ?? -1
+      return faces.filter(f => f.has(p)).map(f => f.name)
+    })
+    expect(hit.every(names => names.length === 1)).toBe(true)
+    const names = hit.map(n => n[0])
+    expect(new Set(names).size).toBe(names.length)
+    const top = Math.max(...faces.map(f => Number(f.name)).filter(n => Number.isInteger(n)))
+    expect(names).toContain(`${top}`)
+    expect(names).toContain("latin")
+  }
 })
