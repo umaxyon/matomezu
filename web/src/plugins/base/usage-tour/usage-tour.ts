@@ -59,7 +59,7 @@ export const TourDataArgsSchema = z.strictObject({ tour: z.string().min(1) })
 // スポットの madeBook が名指すアクションが返す物のうち、開くブックと、そのページ（無ければ最初のページ）
 export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string().min(1).optional() })
 
-// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが行い（E453。AI に見せず、行わせない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook は tourData のどれか（E454）
+// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行い（E453。AI に見せず、本物のデータに残さない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook は tourData のどれか（E454）
 export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
   enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {
     const data = v.data as UsageTourData
@@ -68,7 +68,7 @@ export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
       const def = catalog.actions.get(action)
       if (!def) return [problem("E452", { id: v.id, action })]
       return [
-        ...(def.userOnly === true ? [] : [problem("E453", { id: v.id, action })]),
+        ...(def.userOnly === true && def.windowOnly === true ? [] : [problem("E453", { id: v.id, action })]),
         ...(def.target !== "library" || def.readsPages === "meta" ? [] : [problem("E456", { id: v.id, action })]),
       ]
     })

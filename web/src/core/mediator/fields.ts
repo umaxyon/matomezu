@@ -176,6 +176,7 @@ const DEF_FIELDS = {
     title: p,
     userOnly: p,
     visitorLocal: p,
+    windowOnly: p,
     writes: p,
   },
   settings: {

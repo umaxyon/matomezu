@@ -70,7 +70,7 @@ function aiTables(of: Assembled) {
   return {
     actions: [...catalog.actions.values()]
       // 届かなかった結果を受けるレシーバーは、AI からは使えない（返事を受けるレシーバーは、send_message の replyTo の args の形を見せるために出す）
-      .filter(a => !a.userOnly && a.receives !== "undelivered")
+      .filter(a => !a.userOnly && !a.windowOnly && a.receives !== "undelivered")
       .map(a => ({
         id: a.id,
         target: a.target,

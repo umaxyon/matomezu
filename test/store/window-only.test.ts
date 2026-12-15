@@ -1,9 +1,13 @@
 // 窓の中だけの書き込み（startWindowOnly から dropWindowOnly まで）: 行ったアクションを常駐に送らず、画面の履歴にも入れず、常駐から読み直すたびに本物の上に行い直し、捨てたら消える
 import { expect, test } from "bun:test"
-import { HOME_ID } from "../../web/src/core/folders"
+import { pagesOf } from "../../web/src/core/book"
+import type { ActionDef } from "../../web/src/core/def/action"
+import { HOME_ID, type PageRow, pageMetaRowOf } from "../../web/src/core/folders"
+import { performIn } from "../../web/src/core/perform-world"
+import type { Book } from "../../web/src/core/schema/book"
 import type { DoneBulk } from "../../web/src/store/state"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { newStore, worldRows } from "../support"
+import { actionCtx, libraryWith, newStore, worldRows } from "../support"
 
 const titled = (store: ReturnType<typeof newStore>, title: string) =>
   Object.values(store.state.getState().books).find(b => b.title === title)?.id
@@ -79,4 +83,57 @@ test("知らせにレコードが無くても、窓の中だけで書いたレ�
   store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {} }, [])
   store.dropWindowOnly()
   expect(store.state.getState().records).toEqual(records)
+})
+
+const BOOK_CREATE = "@matomezu/base:book-create"
+// 書庫が対象の book-create を、定義を over で変えて持つ窓
+function changedCreate(over: Partial<ActionDef>) {
+  const { store, sent } = sending()
+  const actions = store.catalog.core.actions as Map<string, ActionDef>
+  actions.set(BOOK_CREATE, { ...(actions.get(BOOK_CREATE) as ActionDef), ...over })
+  return { store, sent, create: () => store.actions.perform(BOOK_CREATE, { into: HOME_ID, title: "窓だけ" }) }
+}
+
+test("windowOnly のアクションは、窓の中だけの書き込みの間だけ行え、読み直しても残る。ほかの間と常駐（performIn）は断る", async () => {
+  const { store, sent, create } = changedCreate({ windowOnly: true })
+  const world = { ...worldRows(SAMPLE_BOOKS), settings: {} }
+  store.receive(world, [])
+  expect(create()).toMatchObject({ ok: false, reason: "refused" })
+  store.startWindowOnly()
+  expect(create().ok).toBe(true)
+  const made = titled(store, "窓だけ")
+  expect(made).toBeDefined()
+  await Bun.sleep(1)
+  store.receive(world, [])
+  expect(titled(store, "窓だけ")).toBe(made)
+  store.dropWindowOnly()
+  expect(titled(store, "窓だけ")).toBeUndefined()
+  expect(create()).toMatchObject({ ok: false, reason: "refused" })
+  await Bun.sleep(1)
+  expect(sent).toEqual([])
+  const host = { ...libraryWith(SAMPLE_BOOKS), settings: {}, annotations: {}, records: {}, counters: {} }
+  const ctx = actionCtx({ catalog: store.catalog.core })
+  expect(performIn(host, BOOK_CREATE, { into: HOME_ID, title: "常駐" }, undefined, ctx)).toMatchObject({
+    ok: false,
+    reason: "refused",
+  })
+})
+
+test("readsPages が答えたブックの中身が在れば、ほかのページの中身が無くても窓で行い、そのブックの中身が無ければ常駐に送る", async () => {
+  const [first, second] = SAMPLE_BOOKS.map(b => b.id) as [string, string]
+  for (const [reads, inWindow] of [
+    [first, true],
+    [second, false],
+  ] as const) {
+    const { store, sent, create } = changedCreate({ readsPages: () => [reads] })
+    const rows = worldRows(SAMPLE_BOOKS)
+    const held = new Set(pagesOf(SAMPLE_BOOKS[0] as Book).map(p => p.id))
+    const pages = (rows.pages as PageRow[]).map(p => (held.has(p.id) ? p : pageMetaRowOf(p)))
+    store.receive({ ...rows, pages, settings: {} }, [])
+    expect(create().ok).toBe(true)
+    // 窓で行えば、すぐ窓に在る。送っただけなら、常駐の答えを待つ
+    expect(titled(store, "窓だけ") !== undefined).toBe(inWindow)
+    await Bun.sleep(1)
+    expect(sent).toHaveLength(1)
+  }
 })

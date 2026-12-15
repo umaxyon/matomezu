@@ -97,7 +97,11 @@ test("作例 2 枚のブックをバックヤードに作り、利用者の言�
   const base = libraryWith(SAMPLE_BOOKS)
   const library = { ...base, folders: { ...base.folders, [YARD_ROW.id]: YARD_ROW } }
   const world: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
-  const done = performIn(world, PAGE_TOUR_BOOK_MAKE.id, tour, undefined, { ...actionCtx({ lang: "ja" }), actor: USER })
+  const done = performIn(world, PAGE_TOUR_BOOK_MAKE.id, tour, undefined, {
+    ...actionCtx({ lang: "ja" }),
+    actor: USER,
+    inWindowOnly: true,
+  })
   if (!done.ok || "confirmed" in done) throw new Error(JSON.stringify(done))
   const { book, page } = done.result as { book: string; page: string }
   const after = withChanges(library, done.changes!)
@@ -114,7 +118,7 @@ test("どのページも中身を持たない書庫でも行え、中身を持�
   const metas = Object.fromEntries(Object.entries(base.pages).map(([id, row]) => [id, pageMetaRowOf(row)]))
   const run = (pages: World["pages"], action: string, args: unknown) => {
     const world: World = { pages, folders, settings: {}, annotations: {}, records: {}, counters: {} }
-    return performIn(world, action, args, undefined, { ...actionCtx({ lang: "ja" }), actor: USER })
+    return performIn(world, action, args, undefined, { ...actionCtx({ lang: "ja" }), actor: USER, inWindowOnly: true })
   }
   const held = run(base.pages, PAGE_TOUR_BOOK_MAKE.id, tour)
   expect(held.ok).toBe(true)
@@ -297,7 +301,7 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
-test("ツアー用データのアクションが無い・利用者だけの物でない・スポットの madeBook が tourData に無いときは error", () => {
+test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
@@ -310,6 +314,9 @@ test("ツアー用データのアクションが無い・利用者だけの物�
   expect(codes({ visitors: WITHOUT_TOUR_DATA })).toEqual([])
   expect(codes({ tourData: ["@matomezu/base:nothing"], spots })).toEqual(["E452"])
   expect(codes({ tourData: ["@matomezu/base:book-create"], spots })).toEqual(["E453", "E456"])
+  const { windowOnly: _, ...kept } = PAGE_TOUR_BOOK_MAKE
+  const actions = BUILTIN_PARTS.actions.map(a => (a.id === kept.id ? kept : a)) as typeof BUILTIN_PARTS.actions
+  expect(codes({}, { ...BUILTIN_PARTS, actions })).toEqual(["E453"])
   expect(codes({ spots: [{ ...spots[0], madeBook: "@matomezu/base:nothing" }] })).toEqual(["E454"])
 })
 
