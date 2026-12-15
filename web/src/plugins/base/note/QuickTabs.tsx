@@ -12,7 +12,7 @@ import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
-import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
+import { type adminNoteOf, isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { NO_QUICK_ACTIONS, type QuickActions, type QuickPerform } from "./quick-actions"
@@ -59,25 +59,34 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
   )
 }
 
-// 管理者経由のタブのボタン: 押すと、その文言を文にした伝言を管理者へ付ける（disabled なら、どれも押せない。理由はスタンドが出す）
+// ボタンごとに文言の長さが違うため、本文と合わせて送れるものだけ押せる
 export function AdminNoteButtons({
   labels,
-  disabled,
+  noteFor,
   onNote,
 }: {
   labels: readonly MessageKey[]
-  disabled: boolean
-  onNote: (text: string) => void
+  noteFor: (label: string) => ReturnType<typeof adminNoteOf>
+  onNote: (note: NonNullable<ReturnType<typeof adminNoteOf>>) => void
 }) {
   const t = useMessages(kit)
+  const buttons = labels.map(label => {
+    const text = t(label)
+    return { label, text, note: noteFor(text) }
+  })
+  const allowed = useAllowedEach(buttons.flatMap(b => (b.note ? [b.note] : [])))
   if (labels.length === 0) return null
+  let at = 0
   return (
     <div className={styles.quick}>
-      {labels.map(label => (
-        <button key={label} type="button" className={form.button} disabled={disabled} onClick={() => onNote(t(label))}>
-          {t(label)}
-        </button>
-      ))}
+      {buttons.map(({ label, text, note }) => {
+        const send = note && allowed[at++]?.ok ? () => onNote(note) : undefined
+        return (
+          <button key={label} type="button" className={form.button} disabled={!send} onClick={send}>
+            {text}
+          </button>
+        )
+      })}
     </div>
   )
 }
