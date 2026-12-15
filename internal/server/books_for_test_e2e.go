@@ -247,7 +247,7 @@ func (h *Hub) joinedAIForTest() (string, error) {
 		return id, nil
 	}
 	now := stamp()
-	room, err := json.Marshal(map[string]any{"id": "e2e-room", "name": "e2e", "bird": "inko", "createdAt": now})
+	room, err := json.Marshal(map[string]any{"id": "e2e-room", "name": "e2e", "bird": "@matomezu/base:bird-kind-inko", "createdAt": now})
 	if err != nil {
 		return "", err
 	}

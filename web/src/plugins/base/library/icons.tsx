@@ -2,7 +2,6 @@
 
 import type { EntryKind } from "../../../core/entries"
 import { useUiCatalog } from "../../../ui/store-context"
-import { asBird } from "../birds"
 import { EXAMPLES_FOLDER } from "../examples/examples-folder"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
 import { kit } from "../kit"
@@ -97,7 +96,7 @@ export function RowIcon({
   const typed = ui.pageTypeIcons.get(row.type)
   const binderIcon = ui.binderTypeIcons.get(row.type)
   const folderIcon = row.systemFolder === undefined ? undefined : ui.systemFolderIcons.get(row.systemFolder)
-  const bird = row.desk && asBird(row.desk.bird)
+  const bird = row.desk?.bird
   const picture = bird ? (
     <BirdFaceView bird={bird} palette={row.desk?.palette} size={className === styles.bigIcon ? 40 : 16} />
   ) : kind === "book" || row.childRows ? (

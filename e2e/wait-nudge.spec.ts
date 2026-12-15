@@ -20,7 +20,11 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
-  const { room, headers } = await joinParticipant(page, "まち", { bird: "inko", ids: ["room-まち"], now: NOW })
+  const { room, headers } = await joinParticipant(page, "まち", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-まち"],
+    now: NOW,
+  })
   const added = await aiPerform(
     page,
     {

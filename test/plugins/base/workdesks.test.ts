@@ -36,7 +36,12 @@ import { WORKROOM_NOTE } from "../../../web/src/plugins/page-types/workroom-note
 import { drawingPage, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
-const room = (id: string, name: string) => ({ id, name, bird: "suzume", createdAt: `2026-11-0${id.length}T00:00:00Z` })
+const room = (id: string, name: string) => ({
+  id,
+  name,
+  bird: "@matomezu/base:bird-kind-suzume",
+  createdAt: `2026-11-0${id.length}T00:00:00Z`,
+})
 const joined = (id: string, workroom: string, joinedAt: string) => ({
   id,
   state: "joined",
@@ -164,7 +169,13 @@ test("管理者のブックは、書庫の検索に出ない（作業机の下�
 
 test("ワーカーブックは workKey でバックヤードから引き、まだ無ければ book が無い。名前はワークルームの名前と鳥の元の配色", () => {
   const [r2, r3] = desks(records())
-  expect(r2).toMatchObject({ room: "r2", title: "二", bird: "suzume", bookTitle: "二", book: "wb2" })
+  expect(r2).toMatchObject({
+    room: "r2",
+    title: "二",
+    bird: "@matomezu/base:bird-kind-suzume",
+    bookTitle: "二",
+    book: "wb2",
+  })
   expect(r2?.palette).not.toBe("")
   expect(r3).toMatchObject({ room: "r3", book: undefined })
 })
@@ -254,7 +265,7 @@ test("ワーカーブックの鳥: ワークルーム自身のブックはその
   const desk = (room: string, book: string | undefined): Workdesk => ({
     room,
     title: room,
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
     palette: "p",
     bookTitle: "",
     book,
@@ -272,7 +283,8 @@ test("ワーカーブックの鳥: ワークルーム自身のブックはその
     } as Folder,
   }
   const rooms = [room("r2", "二")] as never
-  const names = (book: string, desks: readonly Workdesk[]) => workerBirdsOf(yard, book, desks, rooms).map(b => b.title)
+  const names = (book: string, desks: readonly Workdesk[]) =>
+    workerBirdsOf(CORE_CATALOG, yard, book, desks, rooms).map(b => b.title)
   expect(names("wb2", [])).toEqual(["二"])
   expect(names("wt", [])).toEqual([])
   expect(names("wt", [desk("r1", "wt")])).toEqual(["r1"])

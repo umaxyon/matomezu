@@ -7,10 +7,10 @@
 // ［キャンセル］は要求を終える（アクション participant-cancel。AI には、言われたら頼み直してよいと伝わる）。閉じる（Esc・×）だけなら要求は残る
 
 import { useId, useState } from "react"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { PROBE_ARG, useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
-import { asBird, BIRD_IDS, BIRD_TITLES, type Bird } from "../birds"
+import { type Bird, birdPool, birdsOf } from "../birds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -60,7 +60,9 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   // 確かめている途中の、引き継ぐワークルーム（無ければ、まだ確かめていない）
   const [confirming, setConfirming] = useState<{ target: Workroom; discardable: boolean } | undefined>(undefined)
   const [name, setName] = useState(first?.wantedName ?? first?.sessionName ?? "")
-  const [bird, setBird] = useState<Bird>(BIRD_IDS[0])
+  const titleOf = useT() // 鳥の種類の名前は、値を足したプラグインの文言の鍵
+  const kinds = birdsOf(catalog)
+  const [bird, setBird] = useState<Bird>(birdPool(catalog)[0])
   const [palette, setPalette] = useState<string | undefined>(undefined)
   const trimmed = name.trim()
   const chosen = quiet.find(r => r.id === pick)
@@ -163,13 +165,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
                     {...(who ? { "data-participant": who.id } : {})}
                   >
                     <input type="radio" name="take-over" checked={r.id === pick} onChange={() => setPick(r.id)} />
-                    {asBird(r.bird) && (
-                      <BirdFaceView
-                        bird={asBird(r.bird) as Bird}
-                        {...(r.palette ? { palette: r.palette } : {})}
-                        size={32}
-                      />
-                    )}
+                    <BirdFaceView bird={r.bird} {...(r.palette ? { palette: r.palette } : {})} size={32} />
                     <span className={styles.name}>
                       <EmojiText text={r.name} />
                     </span>
@@ -205,9 +201,9 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
           </Field>
           <Field label={t("Bird")}>
             {() => (
-              <fieldset className={styles.picks} aria-label={t("Bird")}>
-                {BIRD_IDS.map(b => (
-                  <Pick key={b} title={t(BIRD_TITLES[b])} checked={b === bird} onPick={() => setBird(b)} group="bird">
+              <fieldset className={`${styles.picks} ${styles.birdPicks}`} aria-label={t("Bird")}>
+                {kinds.map(({ id: b, title }) => (
+                  <Pick key={b} title={titleOf(title)} checked={b === bird} onPick={() => setBird(b)} group="bird">
                     <BirdFaceView bird={b} {...(palette ? { palette } : {})} size={48} />
                   </Pick>
                 ))}

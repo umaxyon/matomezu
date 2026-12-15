@@ -3,26 +3,13 @@
 // 端ごとに立ち止まってその鳥の仕草をする
 import type { Point } from "../../../core/geom"
 import { clamp } from "../utils/clamp"
-import type { Bird } from "."
+import type { BirdKindData } from "./kinds"
 import { orbitPose } from "./line"
 
 export type Arrival = "fly" | "peek" | "none"
 
-// 鳥ごとの歩き方（walk は片道の秒、step は 1 コマの秒、gesture は仕草の秒。gait は歩くときの体の動き）
-export interface Gait {
-  walk: number
-  step: number
-  gesture: number
-  gait: "walk" | "hop" | "bounce" | "sway"
-}
-
-export const GAITS: Record<Bird, Gait> = {
-  tsunagidori: { walk: 6, step: 0.32, gesture: 2.4, gait: "walk" },
-  inko: { walk: 5.6, step: 0.26, gesture: 2.8, gait: "bounce" },
-  buncho: { walk: 6, step: 0.22, gesture: 2.6, gait: "walk" },
-  suzume: { walk: 6.4, step: 0.23, gesture: 2.6, gait: "hop" },
-  fukurou: { walk: 8, step: 0.48, gesture: 3.2, gait: "sway" },
-}
+// 鳥の種類ごとの歩き方（kinds.ts の鳥の種類の値の data）
+export type Gait = BirdKindData["gait"]
 
 export interface Pose {
   frame: number // コマの番号（sheets.ts の並び）
@@ -59,26 +46,26 @@ const gestureFrame = (t: number, duration: number) =>
 
 // 降りたあと。range は往復する幅、size は鳥の大きさ（px）。最初は右端から左へ歩く
 function walking(t: number, g: Gait, size: number, range: number): Pose {
-  const leg = g.walk + g.gesture
+  const leg = g.walkSeconds + g.gestureSeconds
   const phase = t % (2 * leg)
   const right = phase >= leg
   const local = phase % leg
-  const moving = local < g.walk
-  let fraction = clamp(local / g.walk, 0, 1)
+  const moving = local < g.walkSeconds
+  let fraction = clamp(local / g.walkSeconds, 0, 1)
   let lift = 0
   let rotation = 0
-  if (moving && g.gait === "hop") {
-    const steps = Math.round(g.walk / (g.step * 4))
-    const progress = (local / g.walk) * steps
+  if (moving && g.style === "hop") {
+    const steps = Math.round(g.walkSeconds / (g.stepSeconds * 4))
+    const progress = (local / g.walkSeconds) * steps
     const whole = Math.floor(progress)
     const part = clamp((progress - whole - 0.1) / 0.7, 0, 1)
     fraction = (whole + ease(part)) / steps
     lift = -Math.sin(Math.PI * part) * size * 0.075
   }
-  if (moving && g.gait === "bounce") lift = -Math.abs(Math.sin(((local / g.step) * Math.PI) / 2)) * size * 0.025
-  if (moving && g.gait === "sway") rotation = Math.sin(((local / g.step) * Math.PI) / 2) * 0.025
+  if (moving && g.style === "bounce") lift = -Math.abs(Math.sin(((local / g.stepSeconds) * Math.PI) / 2)) * size * 0.025
+  if (moving && g.style === "sway") rotation = Math.sin(((local / g.stepSeconds) * Math.PI) / 2) * 0.025
   return {
-    frame: moving ? 8 + (Math.floor(local / g.step) % 4) : gestureFrame(local - g.walk, g.gesture),
+    frame: moving ? 8 + (Math.floor(local / g.stepSeconds) % 4) : gestureFrame(local - g.walkSeconds, g.gestureSeconds),
     x: range * (right ? fraction : 1 - fraction),
     lift,
     from: NO_SHIFT,
@@ -164,13 +151,13 @@ export function leavingPose(t: number, start: Pose, to: Point): Pose {
 // 立ち寄る鳥（郵便の行き先の物に連れてくる鳥など）: 飛んできて降り（VISIT_ARRIVE 秒）、その鳥の仕草のコマを、その鳥の歩みの速さ（1 コマ step 秒）で 1 回ずつ見せ、
 // あとは正面を向いて止まる。visitLength(g) 秒で立ち寄り終える（飛び去らせるのは呼ぶ側）
 export const VISIT_ARRIVE = FLY + LAND
-export const visitLength = (g: Gait) => VISIT_ARRIVE + 4 * g.step
+export const visitLength = (g: Gait) => VISIT_ARRIVE + 4 * g.stepSeconds
 
 export function visitPose(t: number, g: Gait, size: number, range: number, from: Point): Pose {
   if (t < VISIT_ARRIVE) return birdPose(t, "fly", g, size, range, from)
   const local = t - VISIT_ARRIVE
   return {
-    frame: local < 4 * g.step ? GESTURE + Math.floor(local / g.step) : FRONT,
+    frame: local < 4 * g.stepSeconds ? GESTURE + Math.floor(local / g.stepSeconds) : FRONT,
     x: range,
     lift: 0,
     from: NO_SHIFT,

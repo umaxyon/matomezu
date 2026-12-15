@@ -40,5 +40,6 @@ export const BIRDS_MESSAGES = defineMessages({
   Wisteria: { en: "Wisteria", ja: "藤むらさき" },
   "Mint Chocolate": { en: "Mint Chocolate", ja: "チョコミント" },
   "Bird palette": { en: "Bird palette", ja: "鳥の配色" },
+  "Bird kind": { en: "Bird kind", ja: "鳥の種類" },
   "Unknown palette {id}": { en: "Unknown palette {id}", ja: "知らない配色 {id}" },
 })

@@ -328,7 +328,7 @@ test("ticket-add は、レーン・タグ・担当を名前でも指せ、担当
     (
       (store.actions.perform as unknown as (id: string, a: unknown) => Done)("@matomezu/base:workroom-add", {
         name,
-        bird: "inko",
+        bird: "@matomezu/base:bird-kind-inko",
       }) as Done & {
         result: { workroom: string }
       }
@@ -389,7 +389,7 @@ test("ticket-update は、レーン・タグ・担当を名前でも指せ、同
     (
       (store.actions.perform as unknown as (id: string, a: unknown) => Done)("@matomezu/base:workroom-add", {
         name,
-        bird: "inko",
+        bird: "@matomezu/base:bird-kind-inko",
       }) as Done & { result: { workroom: string } }
     ).result.workroom
   user("project-add", { name: "P" })
@@ -413,7 +413,7 @@ test("ticket-update の assigneesAdd と assigneesRemove は担当を足し・�
     (
       (store.actions.perform as unknown as (id: string, a: unknown) => Done)("@matomezu/base:workroom-add", {
         name,
-        bird: "inko",
+        bird: "@matomezu/base:bird-kind-inko",
       }) as Done & { result: { workroom: string } }
     ).result.workroom
   user("project-add", { name: "P" })
@@ -446,7 +446,9 @@ test("ticket-update は、今の値をそのまま送れば通る（消したレ
   user("project-add", { name: "P" })
   const p = projects()[0] as Project
   const room = (
-    perform("@matomezu/base:workroom-add", { name: "ひよこ", bird: "inko" }) as Done & { result: { workroom: string } }
+    perform("@matomezu/base:workroom-add", { name: "ひよこ", bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+      result: { workroom: string }
+    }
   ).result.workroom
   const lane = p.lanes[0]?.id as string
   const tag = p.tags[0]?.id as string

@@ -83,7 +83,8 @@ function world() {
     if (done.ok) apply(done as unknown as PerformedIn)
     return done
   }
-  const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const ai: Actor = { kind: "ai", workroom: { id: room } }
   // ワーカーブック b1 を持つワークルーム r1 も在る（問うとシートを開き、クエスチョン郵便の送り手に名前を引く）
   const rooms = (w.records["@matomezu/base:workroom"] ?? {}) as Record<string, Record<string, unknown>>

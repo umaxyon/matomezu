@@ -10,13 +10,11 @@ import { NOT_AWAY, useStandAway, useStandShape } from "../stand/anchors"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
-import type { Bird } from "."
 import styles from "./BirdWalk.module.css"
 import {
   type Arrival,
   birdPose,
   FRONT,
-  GAITS,
   LEAVE,
   leavingPose,
   orbitingPose,
@@ -26,9 +24,10 @@ import {
   visitLength,
   visitPose,
 } from "./flight"
+import type { Bird } from "./kinds"
 import { type Footing, footing, lengthOf, lineMotion } from "./line"
-import { ANCHOR_X, BODY_WIDTH, CELL, COLUMNS, FRAME, GROUND_Y, SHEET_SIZE } from "./sheets"
-import { useBirdFace, useBirdSheet } from "./use-bird-sheet"
+import { ANCHOR_X, CELL, COLUMNS, FRAME, GROUND_Y, SHEET_SIZE } from "./sheets"
+import { type BirdSheet, useBirdFace, useBirdSheet } from "./use-bird-sheet"
 
 const BIRD_SIZE = 48 // 歩く鳥の大きさ（画面の px）
 
@@ -70,7 +69,7 @@ type WalkProps = Motion & {
 function Walker({
   bird,
   palette,
-  sheet: sheetUrl,
+  sheet: { url: sheetUrl, kind },
   arrival = "fly",
   origin,
   paused = false,
@@ -82,7 +81,7 @@ function Walker({
   pace = 1,
   awayLabel,
   children,
-}: WalkProps & { sheet: string }) {
+}: WalkProps & { sheet: BirdSheet }) {
   const away = useStandAway()
   const face = useBirdFace(bird, palette)
   const area = useRef<HTMLDivElement>(null)
@@ -92,14 +91,14 @@ function Walker({
   const stopped = useRef(paused)
   stopped.current = paused
   const still = useReducedMotion()
-  const gait = GAITS[bird]
+  const gait = kind.data.gait
   const scale = BIRD_SIZE / CELL
   // 付けた物が線なら（立ち寄りは除く）、線の形に沿う: 歩ける横向きの区間があればその上を歩き、無ければ線の周りを飛ぶ（line.ts）
   const path = useStandShape()
   const motion = !visit && path ? lineMotion(path, 2 * BIRD_SIZE) : null
   const arrivalOn = motion && arrival === "peek" ? "fly" : arrival
   const room = motion?.kind === "walk" ? lengthOf([motion.from, motion.to]) : width
-  const range = Math.max(0, Math.min(2 * BODY_WIDTH[bird] * scale, room - BIRD_SIZE - 12))
+  const range = Math.max(0, Math.min(2 * kind.data.bodyWidth * scale, room - BIRD_SIZE - 12))
   // 歩く所の幅を測る。飛んでくるなら、飛んでくる所を画面（ステージ）の外に決める（最初の描画の前に決めて、降りる所に一瞬出ないようにする）
   // biome-ignore lint/correctness/useExhaustiveDependencies: 飛んでくる所は、最初に描くときに一度だけ決める
   useLayoutEffect(() => {
