@@ -18,7 +18,7 @@ export const ADMIN_MARK = kit.defineSubject({
   title: "adminMark",
   aiDescription:
     "The administrator's mark: which workroom is the administrator (the id; none: the user chose to have no administrator; successor: the administrator's workroom was removed, and the next workroom accepted becomes the administrator). There is one, with the id admin.",
-  // id は "admin"（admin-set が作る）。by は、利用者が王冠で選んだか（user）、受け入れで自動に付いたか（auto）。無い物は auto と同じに扱う
+  // id は "admin"（admin-set が作る）。by は、利用者が王冠で選んだか（user）、受け入れか練習用の AI を作ったときに自動で付いたか（auto）。無い物は auto と同じに扱う
   record: z.strictObject({
     id: z.string().min(1),
     workroom: z.string().min(1),
@@ -37,6 +37,13 @@ export const ADMIN_MARK = kit.defineSubject({
       },
     },
   ],
+})
+
+// ワークルーム workroom に自動で付ける管理者の印（管理者がいないときに、参加者を入れるアクションが others に足す）
+export const autoAdminMark = (workroom: string) => ({
+  subject: ADMIN_MARK.id,
+  id: ADMIN_MARK_ID,
+  record: { id: ADMIN_MARK_ID, workroom, by: "auto" as const },
 })
 
 // 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）
