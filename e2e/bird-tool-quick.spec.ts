@@ -1,6 +1,6 @@
 // 伝言のスタンドのタブとワンタッチ操作（チケット）: 管理者がいれば管理者経由で開き、ボタンで管理者へ伝言を付ける。
 // 個別指示では空室も送り先に並び（伝言は送れない）、担当にする・レーンを移す・担当から外す（作業中のレーンの最後の 1 人なら、移すレーンかこのままかを選ぶ）。
-// 行えたらスタンドを閉じる。覚えた送り先が空室なら、開いたときは空室でない先頭を選ぶ
+// 書きかけは操作と一緒に選んだ送り先へ伝え、空室なら残す。覚えた送り先が空室なら、開いたときは空室でない先頭を選ぶ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
 import { chooseRecipient, directTab, noteStand, noteText, pasteNoteImage, tellStand } from "./helpers/note"
@@ -110,6 +110,54 @@ test("管理者経由で画像だけを貼ると、ボタンの文言に画像�
   await stand.getByRole("button", { name: "閉じてください" }).click()
   await expect(stand).toHaveCount(0)
   await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("閉じてください🖼 1")
+})
+
+test("個別指示で担当にすると、選んだ送り先へ本文と画像も一緒に届く", { tag: "@chromium" }, async ({ page }) => {
+  await openOnTicket(page)
+  await chooseRecipient(page, "e2e")
+  const stand = tellStand(page)
+  const long = "あ".repeat(2000)
+  await noteText(stand).fill(long)
+  await pasteNoteImage(stand)
+  await expect(stand.getByRole("button", { name: "担当にする" })).toBeDisabled()
+  await expect(noteText(stand)).toHaveValue(long)
+  await noteText(stand).fill("この画像を確認してください")
+  await stand.getByRole("button", { name: "担当にする" }).click()
+  await expect.poll(async () => (await ticketNow(page)).assignees).toHaveLength(1)
+  await expect(stand).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble.getByTitle("e2eへの伝言")).toBeVisible()
+  await bubble.click()
+  await expect(noteText(noteStand(page))).toHaveValue("担当にする\nこの画像を確認してください")
+  await expect(noteStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+})
+
+test("個別指示で空室を担当にしたら書きかけを残し、送り先を選び直してレーンを移すときに伝える", async ({ page }) => {
+  const { project } = await openOnTicket(page)
+  expect(
+    await userPerform(page, "@matomezu/base:workroom-add", {
+      name: "空き部屋",
+      bird: "@matomezu/base:bird-kind-suzume",
+    }),
+  ).toMatchObject({ ok: true })
+  await chooseRecipient(page, "空き部屋")
+  const stand = tellStand(page)
+  await noteText(stand).fill("確認をお願いします")
+  await stand.getByRole("button", { name: "担当にする" }).click()
+  await expect.poll(async () => (await ticketNow(page)).assignees).toHaveLength(1)
+  await expect(noteText(stand)).toHaveValue("確認をお願いします")
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveCount(0)
+  await chooseRecipient(page, "e2e")
+  const todo = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!
+  await stand.getByRole("button", { name: /レーンを移す/ }).click()
+  await expect(bubble).toHaveCount(0)
+  await stand.getByRole("group", { name: "レーンを移す", exact: true }).getByRole("button", { name: todo.name }).click()
+  await expect.poll(async () => (await ticketNow(page)).lane).toBe(todo.id)
+  await expect(stand).toHaveCount(0)
+  await expect(bubble.getByTitle("e2eへの伝言")).toBeVisible()
+  await bubble.click()
+  await expect(noteText(noteStand(page))).toHaveValue("レーンを移す\n確認をお願いします")
 })
 
 test("個別指示では空室も送り先に並び、伝言は送れない。担当にする・最後の担当をこのままのレーンで外す・レーンを移す", async ({
