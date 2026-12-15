@@ -1,11 +1,12 @@
 // 郵便箱の画面の左の、受信トレイの一覧: 行は 2 行（未読の印・送り手の鳥・送り手・時刻と、題・種類の印〈スロット mail-mark〉）。行を押すと選んで見たことにする。
 // 行の左のチェックボックスでチェックした郵便は、消すボタン（ゴミ箱の絵）から確かめてまとめて消す（同じアクションバルク）。消すボタンの左の全選択は、今の範囲の消せる郵便を全部チェックする（全部チェックしていれば全部外す）。
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { TRASH } from "../library/icons"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
@@ -27,6 +28,8 @@ import type { Mail } from "./mail"
 import { shownOf } from "./shown"
 import { MAIL_MARK } from "./slots"
 import { MAIL } from "./subject"
+import { MAIL_CHECK_ALL_LANDMARK, MAIL_REMOVE_CHECKED_LANDMARK } from "./tour"
+import { useMailRowTour } from "./tour-refs"
 
 const TITLE_CHARS = 60 // 行に出す題の字数
 const ROW_BIRD = 14 // 行の送り手の鳥の大きさ
@@ -51,6 +54,7 @@ export function Row(p: {
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const person = usePersonSender(m)
+  const tour = useMailRowTour(m.id, p.picked)
   const anchor = useAnchorRef() // 行にアンカーを付ける（鳥ツールで押すと、伝言はその手紙に付く）
   return (
     <li
@@ -60,6 +64,7 @@ export function Row(p: {
       data-read={!!m.seenAt}
     >
       <input
+        ref={tour.check}
         type="checkbox"
         className={styles.check}
         checked={p.checked}
@@ -67,7 +72,7 @@ export function Row(p: {
         aria-label={t("Check {title}", { title })}
         onChange={p.onCheck}
       />
-      <button type="button" className={styles.open} aria-current={p.picked} onClick={p.onPick}>
+      <button ref={tour.row} type="button" className={styles.open} aria-current={p.picked} onClick={p.onPick}>
         <span className={styles.line}>
           <span className={own.unread} data-unread={!m.seenAt} />
           {p.bird && <BirdFaceView bird={p.bird.bird} palette={p.bird.palette} size={ROW_BIRD} />}
@@ -93,15 +98,25 @@ export function CheckAll(p: {
 }) {
   const t = useMessages(kit)
   const state = checkAllState(p.ids, p.checked)
+  const landmark = useLandmarkRef<HTMLInputElement>(MAIL_CHECK_ALL_LANDMARK.id)
+  const box = useRef<HTMLInputElement | null>(null)
+  const ref = useCallback(
+    (el: HTMLInputElement | null) => {
+      box.current = el
+      landmark(el)
+    },
+    [landmark],
+  )
+  useLayoutEffect(() => {
+    if (box.current) box.current.indeterminate = state === "some"
+  }, [state])
   return (
     <Tip text={t("Check all mail on this page")}>
       <input
         type="checkbox"
         className={styles.checkAll}
         checked={state === "all"}
-        ref={el => {
-          if (el) el.indeterminate = state === "some"
-        }}
+        ref={ref}
         disabled={p.ids.length === 0}
         aria-label={t("Check all mail on this page")}
         onChange={() => p.onChange(checkAllToggled(p.ids, p.checked))}
@@ -116,6 +131,7 @@ export function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; on
   const catalog = useCoreCatalog()
   const { perform, showToast } = useActions()
   const [asking, setAsking] = useState(false)
+  const landmark = useLandmarkRef<HTMLButtonElement>(MAIL_REMOVE_CHECKED_LANDMARK.id)
   const remove = () => {
     setAsking(false)
     const refused = mails.map(m => perform(MAIL_REMOVE.id, {}, { record: m.id })).find(done => !done.ok)
@@ -129,6 +145,7 @@ export function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; on
     <>
       <Tip text={t("Remove the checked mail")}>
         <IconButton
+          ref={landmark}
           label={t("Remove the checked mail")}
           title={undefined}
           disabled={mails.length === 0}

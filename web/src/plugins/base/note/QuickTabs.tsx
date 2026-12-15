@@ -2,7 +2,7 @@
 // ワンタッチ操作は、伝言を付けるレコードの種類が名乗る物（quickActions）を並べる（ページの伝言・名乗らない種類なら無し）。
 // 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前）を下に添える。
 // 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う。行えたら onDone を呼ぶ
-import { useMemo, useState } from "react"
+import { type Ref, useMemo, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { readerOf, sourceOf } from "../../../core/record-source"
@@ -10,7 +10,9 @@ import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
+import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
 import { refusalMessage } from "../utils/refusal"
 import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, type quickNoteOf } from "."
 import form from "./NoteForm.module.css"
@@ -41,11 +43,13 @@ const TAB_LABELS: Record<NoteTab, MessageKey> = {
 // スタンドのタブの並び
 export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: NoteTab) => void }) {
   const t = useMessages(kit)
+  const toDirect = useLandmarkRef<HTMLButtonElement>(NOTE_DIRECT_TAB_LANDMARK.id)
   return (
     <div className={styles.tabs} role="tablist">
       {NOTE_TABS.map(id => (
         <button
           key={id}
+          ref={id === "direct" && tab !== id ? toDirect : undefined}
           type="button"
           role="tab"
           aria-selected={tab === id}
@@ -61,28 +65,36 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
 
 // ボタンごとに文言の長さが違うため、本文と合わせて送れるものだけ押せる
 export function AdminNoteButtons({
-  labels,
+  notes,
   noteFor,
   onNote,
 }: {
-  labels: readonly MessageKey[]
+  notes: QuickActions["admin"]
   noteFor: (label: string) => ReturnType<typeof quickNoteOf>
   onNote: (note: NonNullable<ReturnType<typeof quickNoteOf>>) => void
 }) {
   const t = useMessages(kit)
-  const buttons = labels.map(label => {
+  const hand = useLandmarkRef<HTMLButtonElement>(NOTE_HAND_BY_ADMIN_LANDMARK.id)
+  const buttons = notes.map(({ label, hands }) => {
     const text = t(label)
-    return { label, text, note: noteFor(text) }
+    return { label, hands, text, note: noteFor(text) }
   })
   const allowed = useAllowedEach(buttons.flatMap(b => (b.note ? [b.note] : [])))
-  if (labels.length === 0) return null
+  if (notes.length === 0) return null
   let at = 0
   return (
     <div className={styles.quick}>
-      {buttons.map(({ label, text, note }) => {
+      {buttons.map(({ label, hands, text, note }) => {
         const send = note && allowed[at++]?.ok ? () => onNote(note) : undefined
         return (
-          <button key={label} type="button" className={form.button} disabled={!send} onClick={send}>
+          <button
+            key={label}
+            ref={hands ? hand : undefined}
+            type="button"
+            className={form.button}
+            disabled={!send}
+            onClick={send}
+          >
             {text}
           </button>
         )
@@ -97,11 +109,13 @@ export function QuickPerformButtons({
   record,
   noteFor,
   onDone,
+  handRef,
 }: {
   buttons: readonly QuickPerform[]
   record: string
   noteFor: ((label: string) => ReturnType<typeof quickNoteOf>) | undefined
   onDone: (note: ReturnType<typeof quickNoteOf> | undefined) => void
+  handRef?: Ref<HTMLButtonElement> | undefined // 作業を渡すボタン（hands）に付ける ref
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
@@ -159,6 +173,7 @@ export function QuickPerformButtons({
           return (
             <button
               key={b.label}
+              ref={b.hands ? handRef : undefined}
               type="button"
               className={form.button}
               disabled={!usable}

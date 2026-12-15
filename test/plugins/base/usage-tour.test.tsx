@@ -3,18 +3,22 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { enumValuesOf } from "../../../web/src/core/enum"
+import { backyardIdOf, type Folder } from "../../../web/src/core/folders"
 import { currentScreen } from "../../../web/src/core/window"
 import { LANDMARK } from "../../../web/src/plugins/base/landmark/landmark"
 import { TourSpotsSchema } from "../../../web/src/plugins/base/tour-run/spot"
+import { TOUR_BOOK } from "../../../web/src/plugins/base/usage-tour/page-tour"
 import {
+  isSceneTour,
   TOUR_PICTURE,
   USAGE_TOUR,
   USAGE_TOURS_DIALOG,
   type UsageTourData,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
+import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, worldRows } from "../../support"
 
 afterEach(cleanup)
 
@@ -34,6 +38,31 @@ test("組み込みのプラグインは使い方のツアーを足している",
 for (const tour of tours) {
   test(`${tour.id}: スポットの文の訳・指すランドマーク・見せる画面が在る`, () => {
     const data = USAGE_TOUR.value.parse(tour.data) as UsageTourData
+    const said = (key: string) => {
+      const shown = CORE_CATALOG.messages.get(key)
+      expect({ key, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key, en: true, ja: true })
+    }
+    const pictured = (id: string | undefined) => {
+      if (id !== undefined) expect(CORE_CATALOG.enumValues.get(id)?.enum).toBe(TOUR_PICTURE.id)
+    }
+    const viewed = (id: string | undefined) => {
+      if (id !== undefined) expect({ id, shown: shownViews.has(id) }).toEqual({ id, shown: true })
+    }
+    if (isSceneTour(data)) {
+      for (const s of data.scenes) {
+        for (const key of [s.step, s.title, s.text, s.result.title, s.result.text, ...s.presses.map(p => p.text)])
+          said(key)
+        for (const name of [...s.presses.flatMap(p => p.landmarks), ...(s.result.landmark ? [s.result.landmark] : [])])
+          expect({ name, there: landmarks.has(name) }).toEqual({ name, there: true })
+        viewed(s.view)
+        viewed(s.result.view)
+        pictured(s.picture)
+      }
+      said(data.ending.title)
+      said(data.ending.text)
+      pictured(data.ending.picture)
+      return
+    }
     for (const spot of data.spots) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })
@@ -56,6 +85,15 @@ for (const tour of tours) {
 
 test("ブックスクリーンで画面のあらましを始めると、最初のスポットでコントロールセンターに替わり、最後まで見て終えるとブックスクリーンに戻る", () => {
   const store = renderScreen()
+  // ツアー用のブックを置くバックヤードのフォルダ（常駐が起動のときに作る）
+  const yard: Folder = {
+    folderRole: "backyard",
+    id: backyardIdOf(TOUR_BOOK.id),
+    backyard: TOUR_BOOK.id,
+    lineup: [],
+  }
+  const { pages, folders } = worldRows(SAMPLE_BOOKS)
+  act(() => store.receive({ pages, folders: [...folders, yard], settings: {} }, []))
   const current = () => currentScreen(store.state.getState().window).def
   const bookScreen = current()
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))

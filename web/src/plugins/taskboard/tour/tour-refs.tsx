@@ -80,7 +80,7 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
   const setShown = useSetPluginState(kit, SHOWN_BOARD)
   const replaceHistory = useReplaceHistory()
   const made = useTourProjectMade()
-  const touring = made !== NO_TOUR_DATA
+  const touring = useTourProject() !== NO_TOUR_DATA
   const readStory = useReadPluginState(kit, TOUR_STORY)
   const setStory = useSetPluginState(kit, TOUR_STORY)
   const resetStory = useResetPluginState(kit, TOUR_STORY)

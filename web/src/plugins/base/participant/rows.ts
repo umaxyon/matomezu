@@ -43,6 +43,7 @@ export interface WorkroomRow {
   pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品か MCP の本体の更新が入らないか（restart。ほかと空室は none）
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
+  askingPermission: boolean // 参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。空室なら偽）
 }
 
 // 停滞していない参加者の、動いていない分の値（useStalledMinutes）
@@ -51,6 +52,12 @@ export const NOT_STALLED = "none"
 // 管理者の印の後任待ち: 指していたワークルームが消えた印（消した書き込みと同じ書き込みで core が書く。ADMIN_MARK の boundRecords）。
 // 次に受け入れたワークルームが管理者になる。利用者が選ぶ none とは別
 export const ADMIN_SUCCESSOR = "successor"
+
+// 練習用の AI の参加者の ai の値
+export const TOUR_AI = "matomezu-tour"
+
+// 参加者が練習用の AI か（AI のフックが無いので、参加の知らせを待たない）。モデルの名前が空なのは練習用の AI だけ（参加の要求は、空の名前を断る）
+const isTourAI = (p: { ai: string; model: string }): boolean => p.ai === TOUR_AI && p.model === ""
 
 // 管理者の印の値 workroom がワークルームの id か（none と後任待ちは違う）
 export const pointsAtWorkroom = (workroom: string): boolean => workroom !== "none" && workroom !== ADMIN_SUCCESSOR
@@ -86,7 +93,7 @@ export function workroomRows(input: {
         ? "unknown"
         : !participant
           ? "empty"
-          : input.ready.includes(participant.id)
+          : isTourAI(participant) || input.ready.includes(participant.id)
             ? "ready"
             : "preparing",
       admin: room.id === input.admin,
@@ -102,6 +109,7 @@ export function workroomRows(input: {
       pendingUpdate: live?.pendingUpdate ?? "none",
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,
+      askingPermission: live?.askingPermission === true,
     }
   })
   return [...rows.filter(r => r.admin), ...rows.filter(r => !r.admin)]

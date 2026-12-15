@@ -26,10 +26,10 @@ import {
 } from "../../../web/src/plugins/base/usage-tour/page-tour"
 import { BIRD_TOOL_LANDMARK, TOOL_SWITCH_LANDMARK } from "../../../web/src/plugins/base/usage-tour/page-tour-landmarks"
 import {
+  type SpotTourData,
   USAGE_TOUR,
   USAGE_TOUR_CHECK,
   USAGE_TOURS_DIALOG,
-  type UsageTourData,
   WITHOUT_TOUR_DATA,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { RIGHT_PRESS_PICTURE } from "../../../web/src/plugins/control-center/usage-tour"
@@ -95,7 +95,7 @@ function start(store: Store, title: string) {
 }
 
 // ツアー「ページの直し方」のスポットの数
-const SPOTS = (PAGE_TOUR.data as UsageTourData).spots.length
+const SPOTS = (PAGE_TOUR.data as SpotTourData).spots.length
 
 test("作例 2 枚のブックをバックヤードに作り、利用者の言語の題を付ける", () => {
   const base = libraryWith(SAMPLE_BOOKS)
@@ -305,13 +305,17 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
+// 使い方のツアーの確かめのうち、「ページの直し方」の物（同じアクションを名指すほかのツアーの分は数えない）
+const pageTourProblems = (catalog: Parameters<typeof USAGE_TOUR_CHECK>[0]) =>
+  USAGE_TOUR_CHECK(catalog).filter(p => "params" in p && p.params.id === PAGE_TOUR.id)
+
 test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook・madeScreen が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
     )
     const catalog = buildCoreCatalog({ ...parts, enumValues })
-    return [...USAGE_TOUR_CHECK(catalog), ...TOUR_EXAMPLES_CHECK(catalog)].map(p => p.code)
+    return [...pageTourProblems(catalog), ...TOUR_EXAMPLES_CHECK(catalog)].map(p => p.code)
   }
   const spots = [{ text: "Page tour: new" }]
   expect(codes({})).toEqual([])
@@ -332,7 +336,7 @@ test('ツアー用データの、書庫が対象のアクションが readsPages
       const { readsPages: _, ...rest } = a
       return readsPages ? { ...rest, readsPages } : rest
     }) as typeof BUILTIN_PARTS.actions
-    return USAGE_TOUR_CHECK(buildCoreCatalog({ ...BUILTIN_PARTS, actions })).map(p => p.code)
+    return pageTourProblems(buildCoreCatalog({ ...BUILTIN_PARTS, actions })).map(p => p.code)
   }
   expect(codes("meta")).toEqual([])
   expect(codes(undefined)).toEqual(["E456"])
@@ -388,11 +392,15 @@ test("useWindowOnlyWrites は、ツアー用データのあるツアーを始め
   expect(store.windowOnly()).toBe(false)
 })
 
-test("useWindowOnlyWrites は、ツアー用データの無いツアーでは false のまま、ビジターの窓ではいつも true", () => {
-  const { store } = sending()
+test("useWindowOnlyWrites は、作例が無いのでツアー用データを作らないツアーでは false のまま、ビジターの窓ではいつも true", () => {
+  const store = renderScreen({ plugins: BUILTIN_UI.filter(p => p.id !== "@matomezu/flowchart") })
   const drawn = writesDrawn(store)
   start(store, "画面のあらまし")
   expect(tourPanel()).toBeDefined()
+  for (let i = 0; i < 9; i++) press("次へ")
+  // 右プレスメニューは、ブックを作らないので絵で見せる
+  expect(screen.getByRole("img", { name: /開いた右プレスメニュー/ })).toBeDefined()
+  expect(screen.queryByText("（指す物は今の画面に出ていません）")).toBeNull()
   expect(new Set(drawn)).toEqual(new Set([false]))
   cleanup()
 

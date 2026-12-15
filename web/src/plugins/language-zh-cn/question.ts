@@ -51,4 +51,7 @@ export const ZH_CN_QUESTION = {
   "@matomezu/question:{count} spots": "{count} 个站点",
   "@matomezu/question:The explanation page is gone": "说明页面已不存在",
   "@matomezu/question:Right-click: question": "右键单击：问题",
+  "@matomezu/question:Pick a choice": "选择选项",
+  "@matomezu/question:Go on from the question": "从问题进入下一步",
+  "@matomezu/question:Submit the answers": "提交答案",
 } as const satisfies Partial<Record<MessageKey, string>>

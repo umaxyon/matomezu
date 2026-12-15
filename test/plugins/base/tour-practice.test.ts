@@ -1,4 +1,4 @@
-// 使い方のツアーの間だけの、練習用の AI とのやり取り: 問いのページを置き、アンサーシートを開き、利用者が答えてサブミットし、閉じてよいかを尋ねる。
+// 使い方のツアーの間だけの、練習用の AI とのやり取り: チケットを作り、問いのページを置き、アンサーシートを開き、利用者が答えてサブミットし、閉じてよいかを尋ねる。
 // 本物のブックの中身を持たない窓でも窓の中だけで進み、常駐へは何も送らず、捨てると始める前のデータに戻る
 import { expect, test } from "bun:test"
 import { backyardIdOf, type PageRow, pageMetaRowOf } from "../../../web/src/core/folders"
@@ -52,7 +52,19 @@ test("練習用の AI のクエスチョンにサブミットでき、クロー�
     return result
   }
   const ai = make(`${BASE}tour-ai-make`)
-  const { ticket } = perform("@matomezu/taskboard:ticket-add", { project, name: "勉強会の準備", lane: "unsorted" })
+  const practice = make("@matomezu/taskboard:tour-practice-project-make")
+  const { ticket } = make("@matomezu/taskboard:tour-practice-ticket-make")
+  // 本物のプロジェクトには足さず、練習用の AI が書いた 1 枚目になる
+  expect(practice.project).not.toBe(project)
+  expect(records(TICKET)).toMatchObject([
+    {
+      project: practice.project,
+      number: 1,
+      name: "勉強会の準備",
+      assignees: [],
+      createdBy: { kind: "ai", workroom: { id: ai.workroom, name: "練習用の AI" } },
+    },
+  ])
   const on = { record: ticket as string }
   perform("@matomezu/taskboard:ticket-update", { assigneesAdd: [ai.workroom] }, on)
 
@@ -88,10 +100,11 @@ test("練習用の AI のクエスチョンにサブミットでき、クロー�
   expect(store.state.getState().records).toEqual(real)
 })
 
-test("前に作る物が無ければ、ツアー用のクエスチョン・アンサーシート・クローズリクエストは断る", () => {
+test("前に作る物が無ければ、練習用のチケット・クエスチョン・アンサーシート・クローズリクエストは断る", () => {
   const { store } = started()
   store.startWindowOnly()
   for (const action of [
+    "@matomezu/taskboard:tour-practice-ticket-make",
     "@matomezu/question:tour-question-make",
     `${BASE}tour-answer-sheet-open`,
     `${BASE}tour-close-request-open`,

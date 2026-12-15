@@ -544,7 +544,7 @@ export const TOUR_ANSWER_SHEET_OPEN = kit.defineAction({
       tourMailAdded(mailNumbered(ctx), ai, mail),
     )
     if ("declined" in opened) return opened
-    return { next: opened.sheet, others: [opened.mail], result: { sheet: opened.sheet.id } }
+    return { next: opened.sheet, others: [opened.mail], result: { sheet: opened.sheet.id, mail: opened.mail.id } }
   },
 })
 

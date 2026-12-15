@@ -90,7 +90,8 @@ export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([MAIL.id, ...awaitsUserReadsOf(catalog)]),
 ]
 
-// 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
+// 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（待ち催促の郵便の画面は、許可を待っているかで出し分けないので askingPermission を false で渡す。
+// 鳥の許可待ちの印は、常駐が participant-live で知らせる別の物）
 type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
 
 // 読み口 read から、ワークルーム workroom の参加者の利用者への AI待機対象の並び（facts は常駐だけが知る様子）。AI待機対象の鍵はここだけで作る。
