@@ -245,20 +245,32 @@ import type {
   BIRD_TOOL_LANDMARK,
   BOOK_NAME_LANDMARK,
   FOOTER_ROW_LANDMARK,
+  INBOX_AI_TAB_TO_OPEN_LANDMARK,
+  INBOX_QUESTION_TAB_TO_OPEN_LANDMARK,
   LIBRARY_NEW_LANDMARK,
+  NOTE_DIRECT_TAB_LANDMARK,
+  NOTE_HAND_BY_ADMIN_LANDMARK,
+  NOTE_HAND_DIRECT_LANDMARK,
+  NOTE_PRACTICE_RECIPIENT_LANDMARK,
+  NOTE_SEND_BUTTON_LANDMARK,
   OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
   RIGHT_PRESS_MENU_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TELL_STAND_LANDMARK,
   TOOL_SWITCH_LANDMARK,
+  TOOL_SWITCH_TO_BIRD_LANDMARK,
   TOOLBOX_LANDMARK,
+  TOUR_MAIL_CLOSE_OK_LANDMARK,
+  TOUR_MAIL_OPEN_LANDMARK,
+  TOUR_MAIL_ROW_LANDMARK,
   UNDO_REDO_LANDMARK,
 } from "./usage-tour"
 import {
   PAGE_TOUR,
   PAGE_TOUR_BOOK_MAKE,
   PAGE_TOUR_LANDMARKS,
+  PRESS_LANDMARKS,
   TOUR_BOOK,
   TOUR_EXAMPLES_CHECK,
   TOUR_PICTURE,
@@ -273,6 +285,7 @@ export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } 
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
+import { DRAWS_CONNECTOR_CHECK, LAST_CONNECTOR } from "./connect"
 import {
   AI_DRAWN_CHECK,
   AI_FIELDS_OUTLINE_CHECK,
@@ -356,6 +369,9 @@ import {
   WORKROOM_UPDATE,
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+
+export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+
 import {
   DRAWN_CHECK,
   MEASURES_STATES,
@@ -1159,6 +1175,7 @@ export const BASE = defineBuiltin(
       ...MAIL_LANDMARKS,
       MAIL_TOUR,
       ...PAGE_TOUR_LANDMARKS,
+      ...PRESS_LANDMARKS,
       PAGE_TOUR,
     ],
     papers: PAPERS,
@@ -1215,6 +1232,7 @@ export const BASE = defineBuiltin(
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
       CHOOSES_PAGE_CHECK,
+      DRAWS_CONNECTOR_CHECK,
       PROP_NAMES_CHECK,
       SCRAP_FRAME_CHECK,
       FAMILY_TITLE_CHECK,
@@ -1383,6 +1401,7 @@ export const BASE = defineBuiltin(
       TOOL_BEFORE_BIRD,
       SUBMITTED_SHOWN,
       ...SEARCH_STATES,
+      LAST_CONNECTOR,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
@@ -1524,6 +1543,17 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
     "@matomezu/base:stage-page": typeof STAGE_PAGE_LANDMARK
     "@matomezu/base:tool-switch": typeof TOOL_SWITCH_LANDMARK
+    "@matomezu/base:tool-switch-to-bird": typeof TOOL_SWITCH_TO_BIRD_LANDMARK
+    "@matomezu/base:note-send": typeof NOTE_SEND_BUTTON_LANDMARK
+    "@matomezu/base:note-direct-tab": typeof NOTE_DIRECT_TAB_LANDMARK
+    "@matomezu/base:note-hand-by-admin": typeof NOTE_HAND_BY_ADMIN_LANDMARK
+    "@matomezu/base:note-practice-recipient": typeof NOTE_PRACTICE_RECIPIENT_LANDMARK
+    "@matomezu/base:note-hand-direct": typeof NOTE_HAND_DIRECT_LANDMARK
+    "@matomezu/base:inbox-question-tab-to-open": typeof INBOX_QUESTION_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:inbox-ai-tab-to-open": typeof INBOX_AI_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-row": typeof TOUR_MAIL_ROW_LANDMARK
+    "@matomezu/base:tour-mail-open": typeof TOUR_MAIL_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-close-ok": typeof TOUR_MAIL_CLOSE_OK_LANDMARK
     "@matomezu/base:book-name": typeof BOOK_NAME_LANDMARK
     "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
     "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
@@ -1845,6 +1875,7 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
+    "@matomezu/base:last-connector": typeof LAST_CONNECTOR
     "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
     "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE

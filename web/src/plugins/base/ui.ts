@@ -179,6 +179,7 @@ export {
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
+export { ConnectHandles, ConnectLayer } from "./connect/ui"
 export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
 export {
   AtCorner,
@@ -248,7 +249,7 @@ export {
   useThemeVars,
 } from "./item-parts/ui"
 // ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref と、そのランドマークの準備
-export { putForLandmark, useLandmarkPrepare, useLandmarkRef } from "./landmark/ui"
+export { putForLandmark, useLandmarkPrepare, useLandmarkRef, useLandmarkRefs } from "./landmark/ui"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./left-side-panel/ui"
 export {
   CornerCount,
@@ -396,7 +397,7 @@ export {
 export { usePlacesOnRelease } from "./toolbox/ui"
 export { NO_TOUR_DATA, useStartTour, useTourMade, useWindowOnlyWrites } from "./tour-run/ui"
 // 使い方のツアーの絵: 列挙 tour-picture の値に結ぶ、スキンの明暗で描き分ける絵
-export { TourPicture } from "./usage-tour/ui"
+export { TourPicture, useStartTourValue } from "./usage-tour/ui"
 export {
   defineWideSearchMode,
   useWideSearch,

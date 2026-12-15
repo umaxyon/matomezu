@@ -1,0 +1,76 @@
+/* チュートリアルのツアーの場面の絵: 画面をまねた小さな枠の並び */
+.flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  gap: 8px;
+  font-size: 12px;
+}
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  font-size: 12px;
+}
+.way {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+}
+.frame {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-muted);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  align-self: stretch;
+  padding: 6px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-raised);
+}
+.card[data-pick] {
+  border-color: var(--skin-warn);
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.from {
+  color: var(--skin-text-muted);
+}
+.button {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--skin-accent);
+  color: var(--skin-on-accent);
+  font-weight: 700;
+}
+.add {
+  padding: 3px 8px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 4px;
+  background: var(--skin-surface-raised);
+}
+.arrow {
+  align-self: center;
+  color: var(--skin-text-muted);
+  font-size: 18px;
+}
+.terminal {
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--skin-text);
+  color: var(--skin-surface);
+  font-family: monospace;
+}

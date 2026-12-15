@@ -54,7 +54,7 @@ func (h *Hub) contextOfLocked(sessionID string) aiwire.ContextUse {
 	return noContextUse
 }
 
-// calledByToolLocked は、ツールを使い終えたフックが知らせた参加者 id（受け入れ済みで準備中でない物だけ）を、時点 now に呼ばれたとして数え、
+// calledByToolLocked は、ツールを使い終えた・許可の問いに利用者が答えた知らせが来た参加者 id（受け入れ済みで準備中でない物だけ）を、時点 now に呼ばれたとして数え、
 // 停滞を知らせた覚えを消す（stall.go）。最後に呼ばれた時刻を窓に知らせ直したら true（h.mu を持って呼ぶ）。
 // ツールを使う AI は動いているので、matomezu の MCP 公開ツールを呼ばない作業の間も、生きていて停滞していないとする
 func (h *Hub) calledByToolLocked(records []participantRecord, id string, now time.Time) bool {
@@ -165,7 +165,7 @@ func readContextUse(raw json.RawMessage) (aiwire.ContextUse, bool) {
 	return use, true
 }
 
-// heardEventLocked は、参加者 id のセッションのフックが知らせた event（ツールの知らせなら、そのツールの鍵 tool）に応じて、停滞の様子を変える
+// heardEventLocked は、参加者 id のセッションのフックが知らせた event（ツールの知らせなら、そのツールの鍵 tool）に応じて、停滞の様子を変える。ターンが終わったなら、失敗した知らせも流し直す
 // （呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
 func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool string, now time.Time) bool {
 	switch event {
@@ -176,8 +176,21 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 		return h.calledByToolLocked(records, id, now)
 	case aiwire.EventTurnEnded:
 		h.permissionAnsweredLocked(id, "")
+		h.retryWakesHeld(id)
 	case aiwire.EventPermissionAsked:
 		h.permissionAskedLocked(id, tool)
+	case aiwire.EventPermissionAnswered:
+		// 許可を求めている問いが 1 つも無ければ何もしない（問いの無いときの割り込みなど。呼ばれたとは数えず、停滞を知らせた覚えも消さない）。
+		// 利用者が答えたので、AI はまた動く（許したツールが長く動いても、断られてほかの事をしても）: 呼ばれたとして数える。長く待たせた問いに答えた直後に、
+		// 最後に呼ばれてからの時間で停滞にしないため。鍵が許可を求めたどのツールとも合わなければ、どの印も下ろさない（並んだ別の問いの印を残す。
+		// その問いはツールを使い終えた・ターンが終わったときに下りる）。どの問いか分からない部品は、鍵を空で送る（全部を下ろす）
+		if !h.askingPermissionLocked(id) {
+			return false
+		}
+		if tool == "" || h.stalls[id].askingTools[tool] {
+			h.permissionAnsweredLocked(id, tool)
+		}
+		return h.calledByToolLocked(records, id, now)
 	}
 	return false
 }
@@ -189,9 +202,10 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string             `json:"host"`
 		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage    `json:"contextUse"`
-		Tool       string             `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
-		Event      string             `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
-		Branch     *aiwire.TurnBranch `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
+		Tool       string             `json:"tool"`          // ツールを使い終えた・許可を求めた・許可の問いに答えた知らせの、ツールの鍵（許可を求めたツールと、使い終えた・答えたツールを突き合わせる。どの問いか分からない答えは空）
+		Event      string             `json:"event"`         // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・利用者が許可の問いに答えた知らせ（aiwire.EventToolUsed など）
+		Checks     bool               `json:"checksReplies"` // このセッションのフックは、呼び出しの返事に載せた知らせが AI に渡ったかを、ターンの終わりに確かめる（replied.go）
+		Branch     *aiwire.TurnBranch `json:"branch"`        // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -199,9 +213,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	switch req.Event {
-	case "", aiwire.EventToolUsed, aiwire.EventTurnEnded, aiwire.EventPermissionAsked:
+	case "", aiwire.EventToolUsed, aiwire.EventTurnEnded, aiwire.EventPermissionAsked, aiwire.EventPermissionAnswered:
 	default:
-		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\" and \"permission-asked\"", http.StatusBadRequest)
+		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\", \"permission-asked\" and \"permission-answered\"", http.StatusBadRequest)
 		return
 	}
 	var use aiwire.ContextUse
@@ -222,6 +236,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, req.Tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if req.Checks {
+		o.Hub.HeardChecksReplies(req.SessionID)
 	}
 	if req.Event == aiwire.EventTurnEnded && req.Branch != nil {
 		if err := o.Hub.HeardTurnBranch(req.SessionID, p, *req.Branch); err != nil {
