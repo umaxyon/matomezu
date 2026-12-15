@@ -13,7 +13,7 @@ import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
-import { defineWidget } from "../../web/src/ui/layout"
+import { defineWidget, placeAddedWithWarnings } from "../../web/src/ui/layout"
 import { assembleUi, assembleUiOf, type DialogProps, definePluginUi, undeclaredUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
@@ -197,7 +197,12 @@ describe("見た目のプラグイン", () => {
     const ui = assembleUi([...BUILTIN_UI, slots("arr", "arr:bar", "W")])
     expect(ui.arrangeable.get("arr:bar")).toEqual({ kind: "slot", title: "S" as never, plugin: "arr", arrange: "both" })
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "other:bar", "W")]))).toMatchObject({ code: "E301" })
+    expect(ui.warnings).toEqual([])
+    // 名前の無いウィジェットは、ビルトインプラグインの物なら E331、追加プラグインの物は置いて W046（前に入れた物を、matomezu の版を上げても開けるように）
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "arr:bar")]))).toMatchObject({ code: "E331" })
+    const added = assembleUi(BUILTIN_UI, [slots("arr", "arr:bar")])
+    expect(added.widgets.get("arr:w")?.title).toBeUndefined()
+    expect(added.warnings).toEqual([{ code: "W046", plugin: "arr", params: { widget: "arr:w", slot: "arr:bar" } }])
     // 右プレスボタンの並びを名乗れるのはビルトインプラグインだけで（追加プラグインなら E336）、インスタンスに 1 つだけ（E335）
     const pickerMenu = definePluginUi(definePlugin({ id: "arr" }), {
       pickerMenu: { id: "arr:buttons", title: "B" as never, arrange: "both" },
@@ -321,4 +326,9 @@ test("ほかの追加プラグインのウィジェットを差し替える物�
   expect(found?.reason).toMatch(/^E326 plugin skin: .*\n {2}E205 plugin skin: overrides unknown widget tabs:bar/)
   expect(undeclaredUi(BUILTIN_UI, [tabs, skin], { tabs: [], skin: ["tabs"] })).toEqual([])
   expect(undeclaredUi(BUILTIN_UI, [tabs, skin], { tabs: [] })).toEqual([])
+})
+
+test("ビルトインプラグインは、見た目の台帳アセンブルと既定の UI マッピングへの配置でも warning を出さない", () => {
+  expect(assembleUi(BUILTIN_UI).warnings).toEqual([])
+  expect(placeAddedWithWarnings(DEFAULT_LAYOUT, BUILTIN_UI).warnings).toEqual([])
 })

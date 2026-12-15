@@ -23,6 +23,7 @@ import type {
   Uninstalled,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
+import type { StartupCause } from "../store/options"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows } from "../store/state"
 
 // 起動のときに読むもの
@@ -75,9 +76,10 @@ export interface ServerRequests {
   readPluginFile(plugin: string, path: string): Promise<unknown>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
-  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（アンインストールはしない）。全部無効にできたら窓を読み直して disabled、
+  // 窓が組み込めなかった追加プラグイン plugins（name が id、reason が組めなかった理由の文）を、並びの順にホストで無効に戻す（アンインストールはしない。
+  // ホストは、自分で組めなかった物と同じく、理由を W037 に残す）。全部無効にできたら窓を読み直して disabled、
   // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
-  disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
+  disableScreenPlugins(plugins: readonly StartupCause[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
   // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E428 を投げる

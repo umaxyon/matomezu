@@ -1012,6 +1012,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "無法連上 matomezu 伺服器",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     "已停用外掛的頁面會移到「無法讀取」資料夾，重新啟用外掛後會回來",
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "在使用者的畫面上開啟 matomezu 後，這些外掛程式會被停用。之後請重新載入此視窗",
   "@matomezu/base:⚠ Cannot be shown": "⚠ 無法顯示",
   "@matomezu/base:An error occurred in {plugin}": "{plugin} 發生錯誤",
   "@matomezu/base:matomezu was updated": "matomezu 已更新",
