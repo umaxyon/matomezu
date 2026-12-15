@@ -259,7 +259,7 @@ func (h *Hub) askingMovedLocked(p string, stalled, asking bool) {
 }
 
 // permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろし、全部下りたら窓に知らせる（h.mu を持って呼ぶ）: 鍵 tool のツールを使い終えた・
-// その許可の問いに利用者が答えたならそのツールの印を、tool が空なら（ターンが終わった・割り込まれた・どの問いに答えたかが分からない）全部を。
+// その許可の問いに利用者が答えたならそのツールの印を、tool が空なら（ターンが終わった・どの問いに答えたかを部品が知らない）全部を。
 // 断られてツールを使わずにターンが終わることもある
 func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	st, ok := h.stalls[p]

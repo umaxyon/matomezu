@@ -27,11 +27,14 @@ test("断られて動き出さなかった呼び出しは、ターンの終わ�
 })
 
 test("常駐に渡す入力は、PermissionRequest のフックと同じ名前の項目で、サブエージェントの id は在るときだけ", () => {
-  expect(JSON.parse(answeredInput("S1", bash))).toEqual({
+  expect(JSON.parse(answeredInput("S1", "/t/S1.jsonl", bash))).toEqual({
     session_id: "S1",
+    transcript_path: "/t/S1.jsonl",
     hook_event_name: ANSWERED_EVENT,
     tool_name: "Bash",
     tool_input: { command: "ls" },
   })
-  expect(JSON.parse(answeredInput("S1", { ...bash, agentId: "a1" })).agent_id).toBe("a1")
+  expect(JSON.parse(answeredInput("S1", "/t/S1.jsonl", { ...bash, agentId: "a1" })).agent_id).toBe("a1")
+  // 会話の記録が無ければ添えない
+  expect("transcript_path" in JSON.parse(answeredInput("S1", "", bash))).toBe(false)
 })
