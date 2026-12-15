@@ -7,6 +7,7 @@ import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import type { Story } from "../story"
 import type { Ticket } from "../ticket"
+import { useTourProject } from "../tour/useTourProject"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
 import { shownLaneMax } from "./maximize"
@@ -50,13 +51,15 @@ export function BoardLanes({
     id => lanes.find(lane => lane.id === id)?.name ?? t("Unsorted"),
     "x",
   )
+  const tourProject = useTourProject()
   return (
     <div ref={ref} className={styles.lanes} data-lane-max={maxLane !== undefined}>
-      {lanes.map(lane => (
+      {lanes.map((lane, i) => (
         <LaneView
           key={lane.id}
           project={project}
           top={top}
+          tour={ref !== undefined && project.id === tourProject && i === 0}
           lane={lane}
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}

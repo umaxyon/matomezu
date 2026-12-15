@@ -1193,7 +1193,10 @@ export const KO_BASE = {
   "@matomezu/base:Page tour: add page": "여기를 클릭하면 타입을 골라 페이지를 추가할 수 있습니다.",
   "@matomezu/base:Page tour: undo":
     "변경을 실행 취소하거나 다시 실행합니다.\n\n**Ctrl+Z**도 쓸 수 있습니다(Mac에서는 **⌘Z**).",
-  "@matomezu/base:Page tour: bird tool":
-    "**새 도구**로 페이지에 있는 것을 누르면 AI에게 메모를 남길 수 있습니다.\n\n참가한 AI가 있을 때 쓸 수 있습니다.",
+  "@matomezu/base:Page tour: bird tool": "여기에서 **새 도구**로 바꿉니다.\n\n참가한 AI가 있을 때 사용할 수 있습니다.",
   "@matomezu/base:Open menu": "열려 있는 메뉴",
+  "@matomezu/base:Thing picked with the bird tool": "새 도구로 선택한 것",
+  "@matomezu/base:Box to tell an AI": "AI에게 전하는 상자",
+  "@matomezu/base:Page tour: bird told":
+    "**새 도구**로 도형이나 선을 선택하면 그것을 가리켜 AI에게 메모를 남길 수 있습니다.\n\nAI는 그림에 새가 붙은 상태를 인식하므로, 그림을 가리키면서 AI와 대화를 이어 갈 수 있습니다.",
 } as const satisfies Partial<Record<MessageKey, string>>
