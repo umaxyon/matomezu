@@ -13,10 +13,10 @@ import { kit } from "../kit"
 import { withBackyardBook } from "../library/backyard-book"
 import { LIBRARY_SCREEN } from "../library/screen"
 import {
+  ADD_PAGE_LANDMARK,
   BIRD_TOOL_LANDMARK,
-  BOOK_NAME_LANDMARK,
+  FOOTER_ROW_LANDMARK,
   LIBRARY_NEW_LANDMARK,
-  PAGE_TABS_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TOOL_SWITCH_LANDMARK,
   TOOLBOX_LANDMARK,
@@ -68,7 +68,7 @@ export const PAGE_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR.id,
   title: "Editing pages",
   aiDescription:
-    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the book's menu, placing shapes, undo, the bird tool and the page tabs.",
+    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the footer row, adding a page, placing shapes, undo and the bird tool.",
   data: {
     tourData: [PAGE_TOUR_BOOK_MAKE.id],
     needsExamples: true,
@@ -76,11 +76,11 @@ export const PAGE_TOUR = kit.defineEnumValue({
       { text: kit.message("Page tour: new"), landmark: LIBRARY_NEW_LANDMARK.id, view: LIBRARY_SCREEN.id },
       { text: kit.message("Page tour: page"), landmark: STAGE_PAGE_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: tools"), landmark: TOOL_SWITCH_LANDMARK.id, ...inBook },
-      { text: kit.message("Page tour: book menu"), landmark: BOOK_NAME_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: footer row"), landmark: FOOTER_ROW_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: add page"), landmark: ADD_PAGE_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: toolbox"), landmark: TOOLBOX_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: undo"), landmark: UNDO_REDO_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: bird tool"), landmark: BIRD_TOOL_LANDMARK.id, ...inBook },
-      { text: kit.message("Page tour: tabs"), landmark: PAGE_TABS_LANDMARK.id, ...inBook },
     ],
   },
 })

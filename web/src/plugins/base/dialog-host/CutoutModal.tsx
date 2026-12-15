@@ -1,9 +1,10 @@
 // 指す物を抜いて重ねるモーダル: 窓の全体を幕で暗くし、指す物（target が返す窓の中の四角。要素からは boxAround で測る）の所だけ幕を抜いて枠で囲み、そばに吹き出し（children）を出す。
-// 指す物と一緒に見せる物（also が返す四角。指す物のボタンが出した画面など）があれば、そこも幕を抜いて枠で囲む（吹き出しは指す物のそばのまま）。
+// 指す物と一緒に見せる物（also が返す四角。指す物のボタンが出した画面など）があれば、そこも幕を抜いて枠で囲む（吹き出しは、どれも隠さない所に出す。入る所が無ければ、指す物だけを避ける）。
 // 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に、指すときより大きく出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { CUTOUT_MARK } from "../utils/layer"
 import { bubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
@@ -60,7 +61,7 @@ export function CutoutModal({
     measure()
     return () => cancelAnimationFrame(frame)
   }, [target, also])
-  const at = bubbleAt(hole, size, { width: innerWidth, height: innerHeight })
+  const at = bubbleAt(hole, size, { width: innerWidth, height: innerHeight }, extra)
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
     <dialog
@@ -69,6 +70,7 @@ export function CutoutModal({
       aria-label={label}
       data-key-scope={keyScope}
       data-key-stop=""
+      {...{ [CUTOUT_MARK]: "" }}
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
       onClick={e => e.stopPropagation()}
     >
@@ -100,19 +102,27 @@ function Holes({ holes }: { holes: readonly WindowBox[] }) {
       <svg className={styles.cutoutCurtain} aria-hidden="true" width="100%" height="100%">
         <path className={styles.cutoutShade} fillRule="evenodd" d={`M0 0H${innerWidth}V${innerHeight}H0Z${cut}`} />
       </svg>
-      {holes.map(h => (
-        <div key={`${h.left},${h.top}`} className={styles.cutoutFrame} style={{ ...h }} data-cutout-frame />
+      {holes.map((h, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 位置が同じ四角もあり、並びの番号のほかに見分ける物が無い
+        <div key={i} className={styles.cutoutFrame} style={{ ...h }} data-cutout-frame />
       ))}
     </>
   )
 }
 
-const holeOf = (r: WindowBox): WindowBox => ({
-  left: r.left - HOLE_GAP,
-  top: r.top - HOLE_GAP,
-  width: r.width + HOLE_GAP * 2,
-  height: r.height + HOLE_GAP * 2,
-})
+// 四角 r を抜く所: 周りに少し空ける。窓の端では、枠が見えるよう窓の中に収める（窓の外にある物はそのまま）
+function holeOf(r: WindowBox): WindowBox {
+  const left = r.left - HOLE_GAP
+  const top = r.top - HOLE_GAP
+  const right = r.left + r.width + HOLE_GAP
+  const bottom = r.top + r.height + HOLE_GAP
+  const inside = { left: Math.max(0, left), top: Math.max(0, top) }
+  const width = Math.min(innerWidth, right) - inside.left
+  const height = Math.min(innerHeight, bottom) - inside.top
+  return width > 0 && height > 0
+    ? { ...inside, width, height }
+    : { left, top, width: right - left, height: bottom - top }
+}
 
 // 要素 els を囲む窓の中の四角（大きさの無い要素は除く。どれも無ければ null）
 export function boxAround(els: readonly Element[]): WindowBox | null {

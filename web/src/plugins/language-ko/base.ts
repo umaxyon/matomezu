@@ -1173,17 +1173,20 @@ export const KO_BASE = {
   "@matomezu/base:Page on the stage": "스테이지의 페이지",
   "@matomezu/base:Make the book of the page tour": "페이지 투어의 북 만들기",
   "@matomezu/base:Editing pages": "페이지 편집",
-  "@matomezu/base:Page tour: new":
-    "여기에서 새 북, 폴더, 페이지를 만듭니다. 샘플 북을 열어 페이지를 편집하는 방법을 살펴봅시다.",
-  "@matomezu/base:Page tour: page":
-    "이것이 페이지입니다. 도형을 누르면 선택되고, 드래그하면 움직이며, 더블 클릭하면 글자를 쓸 수 있습니다.",
-  "@matomezu/base:Page tour: tools":
-    "도구를 바꿉니다. 선택 도구로 편집하고, 손 도구로 화면을 움직입니다. 오른쪽 길게 누르기로 모든 도구 중에서 고를 수 있습니다.",
-  "@matomezu/base:Page tour: book menu":
-    "북의 이름입니다. 누르면 실행 취소, 북 설정, 인쇄 등이 있는 북 메뉴가 열립니다.",
   "@matomezu/base:Page tour: toolbox": "여기에서 도형을 누른 다음 페이지를 누르면 도형이 놓입니다.",
-  "@matomezu/base:Page tour: undo": "변경을 실행 취소하거나 다시 실행합니다. Ctrl+Z도 쓸 수 있습니다(Mac에서는 ⌘Z).",
+  "@matomezu/base:Footer row": "푸터 행",
+  "@matomezu/base:Add page button": "페이지 추가 버튼",
+  "@matomezu/base:Page tour: new":
+    "새 **북**, **폴더**, **페이지**는 여기에서 만듭니다.\n\n샘플 북을 열어 페이지를 편집하는 방법을 살펴봅시다.",
+  "@matomezu/base:Page tour: page":
+    '이것이 **도면** 타입의 페이지입니다.\n\n도형을 자유롭게 놓고 움직여 처음부터 그릴 수도 있고, AI에게 "○○에 대한 도면 페이지를 만들어 줘"라고 부탁할 수도 있습니다.',
+  "@matomezu/base:Page tour: tools":
+    "여기에서 도구를 바꿉니다.\n\n클릭할 때마다 다음 도구로 바뀝니다.\n\n- **선택 도구**\n- **손 도구**\n- **새 도구**\n\n마우스 오른쪽 버튼을 길게 눌러 **오른쪽 길게 누르기 메뉴**에서 고를 수도 있습니다.",
+  "@matomezu/base:Page tour: footer row": "푸터에는 **북 이름**과, 그 옆에 각 **페이지**가 탭으로 나열됩니다.",
+  "@matomezu/base:Page tour: add page": "여기를 클릭하면 타입을 골라 페이지를 추가할 수 있습니다.",
+  "@matomezu/base:Page tour: undo":
+    "변경을 실행 취소하거나 다시 실행합니다.\n\n**Ctrl+Z**도 쓸 수 있습니다(Mac에서는 **⌘Z**).",
   "@matomezu/base:Page tour: bird tool":
-    "새 도구로 페이지에 있는 것을 누르면 AI에게 메모를 남길 수 있습니다. 참가한 AI가 있을 때 쓸 수 있습니다.",
-  "@matomezu/base:Page tour: tabs": "북의 페이지들입니다. 탭을 누르면 그 페이지가 열리고, +로 페이지를 추가합니다.",
+    "**새 도구**로 페이지에 있는 것을 누르면 AI에게 메모를 남길 수 있습니다.\n\n참가한 AI가 있을 때 쓸 수 있습니다.",
+  "@matomezu/base:Open menu": "열려 있는 메뉴",
 } as const satisfies Partial<Record<MessageKey, string>>

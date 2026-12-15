@@ -1147,12 +1147,19 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Page on the stage": "舞台上的頁面",
   "@matomezu/base:Make the book of the page tour": "建立頁面導覽的冊",
   "@matomezu/base:Editing pages": "編輯頁面",
-  "@matomezu/base:Page tour: new": "在這裡新增冊、資料夾或頁面。我們開啟一個範例冊，看看如何編輯其中的頁面。",
-  "@matomezu/base:Page tour: page": "這是頁面。按一下圖形即可選取，拖曳可移動，按兩下可在其中輸入文字。",
-  "@matomezu/base:Page tour: tools": "切換工具：選取工具用於編輯，手形工具用於移動檢視。右鍵長按可從所有工具中選擇。",
-  "@matomezu/base:Page tour: book menu": "冊的名稱。按一下可開啟冊選單：復原、冊設定、列印等。",
   "@matomezu/base:Page tour: toolbox": "在這裡按一下圖形，再按頁面即可放置。",
-  "@matomezu/base:Page tour: undo": "復原和重做您的變更。也可以使用 Ctrl+Z（Mac 上為 ⌘Z）。",
-  "@matomezu/base:Page tour: bird tool": "使用鳥工具按頁面上的內容，即可留下便利貼給 AI。有 AI 加入時可以使用。",
-  "@matomezu/base:Page tour: tabs": "冊中的頁面。按分頁標籤可開啟該頁面，按 + 可新增頁面。",
+  "@matomezu/base:Footer row": "頁尾列",
+  "@matomezu/base:Add page button": "新增頁面按鈕",
+  "@matomezu/base:Page tour: new":
+    "在這裡新增**冊**、**資料夾**或**頁面**。\n\n我們開啟一個範例冊，看看如何編輯其中的頁面。",
+  "@matomezu/base:Page tour: page":
+    "這是**圖紙**類型的頁面。\n\n您可以自由放置和移動圖形，從零開始繪製，也可以請 AI 來畫，例如「請製作關於〇〇的圖紙頁面」。",
+  "@matomezu/base:Page tour: tools":
+    "在這裡切換工具。\n\n每次點擊切換到下一個：\n\n- **選取工具**\n- **手形工具**\n- **鳥工具**\n\n也可以長按滑鼠右鍵，在**右鍵選單**中選擇。",
+  "@matomezu/base:Page tour: footer row": "頁尾顯示**冊名稱**，旁邊以分頁標籤列出冊中的各個**頁面**。",
+  "@matomezu/base:Page tour: add page": "點擊這裡，可以選擇類型並新增頁面。",
+  "@matomezu/base:Page tour: undo": "復原和重做您的變更。\n\n也可以使用 **Ctrl+Z**（Mac 上為 **⌘Z**）。",
+  "@matomezu/base:Page tour: bird tool":
+    "使用**鳥工具**按頁面上的內容，即可留下便利貼給 AI。\n\n有 AI 加入時可以使用。",
+  "@matomezu/base:Open menu": "開啟的選單",
 } as const satisfies Partial<Record<MessageKey, string>>
