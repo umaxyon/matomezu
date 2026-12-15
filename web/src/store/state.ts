@@ -105,7 +105,8 @@ type StaleReason = "version" | "form" | "restored" | "screen"
 // 結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ持たない）と、
 // 結んだ会話が起動し直さないと AI ごとの部品（プラグイン）の更新が入らないか（restart。入っているか、自分で読み直せるなら持たない）と、
 // 停滞しているか（base の stall.ts。していなければ持たない）と、
-// 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）
+// 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）と、
+// AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。求めていなければ持たない）
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string
@@ -115,6 +116,7 @@ export interface ParticipantLive {
   readonly pendingUpdate?: "restart"
   readonly stalled?: true
   readonly waitingWakes?: number
+  readonly askingPermission?: true
 }
 
 // 会話の今のコンテキストの量（used）と、AI の側の上限（aiScale。自動で縮める所、無ければモデルの上限）。どちらもトークン

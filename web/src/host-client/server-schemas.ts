@@ -291,6 +291,7 @@ export const ParticipantLiveFieldsSchema = z.object({
   pendingUpdate: z.literal("restart").optional(),
   stalled: z.literal(true).optional(),
   waitingWakes: z.number().int().positive().optional(),
+  askingPermission: z.literal(true).optional(),
 })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({

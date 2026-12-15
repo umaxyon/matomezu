@@ -264,3 +264,29 @@ func TestGateScreen(t *testing.T) {
 		}
 	}
 }
+
+// Keys は、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだときだけ、答えたと返す（矢印で選ぶだけ・問いの無いときのキー・答えたあとのキーは返さない）
+func TestKeysTellAnAnswer(t *testing.T) {
+	now := time.Now()
+	g := &Gate{}
+	g.Note(EventTurn, "s1")
+	if g.Keys([]byte("1"), now) {
+		t.Fatal("a key while not asking was an answer")
+	}
+	g.Note(EventAsk, "s1")
+	if g.Keys([]byte("\x1b[B"), now) {
+		t.Fatal("an arrow was an answer")
+	}
+	if !g.Keys([]byte("\r"), now) {
+		t.Fatal("enter on a permission was not an answer")
+	}
+	if g.Keys([]byte("a"), now) {
+		t.Fatal("a key after the answer was an answer")
+	}
+	for _, key := range []string{"3", "\x1b", "\x03"} {
+		g.Note(EventAsk, "s1")
+		if !g.Keys([]byte(key), now) {
+			t.Errorf("%q on a permission was not an answer", key)
+		}
+	}
+}
