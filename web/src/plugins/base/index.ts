@@ -22,6 +22,8 @@ import {
   RECEIPT_DIALOG,
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
+  TOUR_ANSWER_SHEET_OPEN,
+  TOUR_ANSWER_SHEET_SUBMIT,
 } from "./answer-sheet"
 import {
   BIRD_KIND,
@@ -41,6 +43,7 @@ import {
   CLOSE_REQUEST_WITHDRAW,
   CLOSE_WORK_CHECK,
   FOLLOW_CLOSE_REQUEST_SETTLED,
+  TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
@@ -715,6 +718,7 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  TourAISchema,
   WORKER_BOOK_OWNER,
   WORKROOM,
   type WorkerBookEdit,
@@ -981,7 +985,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
-export { TourDataArgsSchema } from "./usage-tour"
+export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
@@ -1056,12 +1060,15 @@ export const BASE = defineBuiltin(
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_SUBMIT,
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
       ANSWER_SHEET_CONSULT_ANSWER,
       ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
+      TOUR_CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
       WAIT_NUDGE,
@@ -1564,12 +1571,15 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-submit": typeof TOUR_ANSWER_SHEET_SUBMIT
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
     "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
     "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
+    "@matomezu/base:tour-close-request-open": typeof TOUR_CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
