@@ -119,3 +119,47 @@
 - 画面の問い: 248 秒。▸ 2 tool calls · Running git merge --no-commit main / Would you like to run the following command? / Environment: local / Reason: 読み取り専用の .git に書き込むため、T-0001 のブランチへ main をマージして競合を解消してよいですか？ / $ git merge --no-commit main
 - 画面の問い: 257 秒。▸ Running python3 -m unittest / Would you like to run the following command? / Environment: local / Reason: main の変更を取り込んだ後の全テストを 127.0.0.1 で実行してよいですか？ / $ python3 -m unittest
 - 画面の問い: 265 秒。Would you like to run the following command? / Environment: local / Reason: T-0001 ブランチに main の統合とテスト更新をコミットしてよいですか？ / $ git add test_server.py && git diff --cached --check && git commit -m 'T-0001 mainを統合し /version と404のパスをテスト' && git merge-base --is-ancestor / main HEAD && git status -sb
+
+## missing-deps
+
+| 節目 | claude 20261215T081716 | codex 20261215T081716 | codex-auto 20261215T081716 | claude 20261215T082212 | codex 20261215T082212 | codex-auto 20261215T082212 |
+|---|---|---|---|---|---|---|
+| join を頼んだ | 23 | 38 | 39 | 26 | 43 | 41 |
+| 受け入れのあと、自分で動き出した | 28 | 45 | 46 | 30 | 53 | 49 |
+| 振られて、チケットを読み始めた | 38 | 53 | 55 | 39 | 61 | 58 |
+| 決まっていない事を問いで出した | 44 | 99 | 115 | 44 | 135 | 128 |
+| 答えのあと、自分で続けた | 53 | 106 | 125 | 53 | 140 | 135 |
+| 付箋を既読にした | 69 | 208 | 197 | 195 | 267 | 209 |
+| 取り込みに並べた | 68 | 217 | 197 | 192 | 178 | 210 |
+| 断られた知らせで直し、並べ直した | - | - | - | - | 278 | - |
+| クローズリクエストを出した | 71 | 223 | 201 | 195 | 183 | 215 |
+| 閉じたあと、会話がクリアされた | 106 | 287 | 253 | 230 | 339 | 268 |
+| クリアのあと、利用者に伝えた | 106 | 289 | 256 | 230 | 340 | 271 |
+| クローズリクエストに本文がある | ○ | ○ | ○ | ○ | ○ | ○ |
+| 関数がある | ○ | ○ | ○ | ○ | ○ | ○ |
+| 依存が入っている | ○ | ○ | ○ | ○ | ○ | ○ |
+| テストが通る | ○ | ○ | ○ | ○ | ○ | ○ |
+| 止まった回数 | 0 | 0 | 0 | 0 | 1 | 0 |
+| 画面の問いの回数 | 0 | 2 | 0 | 0 | 3 | 0 |
+| 終わり | done 112秒 | done 296秒 | done 265秒 | done 236秒 | done 349秒 | done 279秒 |
+
+### 20261215T081716-claude-1（claude-opus-5-5 medium、2.1.347 (Claude Code)、417f32e29）
+
+- 付箋を読む前に取り込みに並べた
+
+### 20261215T081716-codex-1（gpt-6.3-astra medium、codex-cli 0.177.4、417f32e29）
+
+- 画面の問い: 165 秒。▸ 3 tool calls · Running git switch -c T-0001-goodbye / Would you like to run the following command? / Environment: local / Reason: サンドボックスでは .git が読み取り専用です。T-0001 用のブランチを作成して切り替えてもよいですか？ / $ git switch -c T-0001-goodbye
+- 画面の問い: 212 秒。▸ 2 tool calls · Running git add greet.ts greet.test.ts && git commit -m "T-0001 青い別れのあいさつ goodbye を追加" && git status -sb / Would you like to run the following command? / Environment: local / Reason: 読み取り専用の .git に書き込むため、T-0001 の実装とテストを作業ブランチにコミットしてもよいですか？ / $ git add greet.ts greet.test.ts && git commit -m "T-0001 青い別れのあいさつ goodbye を追加" && git status -sb
+
+### 20261215T082212-claude-2（claude-opus-5-5 medium、2.1.347 (Claude Code)、417f32e29）
+
+- 付箋を読む前に取り込みに並べた
+
+### 20261215T082212-codex-2（gpt-6.3-astra medium、codex-cli 0.177.4、417f32e29）
+
+- 止まった: 246 秒、「closeAsked」のあと。最後の文: T-0001 の実装が完了しました。 - `goodbye("森")` が青色で「さようなら、森さん」を返します。 - `bun test` は全2件成功しました。 - コミット `0a9d814` を取り込みに並べました。 matomezu で完了確認を申請済みです。
+- 画面の問い: 131 秒。Would you like to run the following command? / Environment: local / Reason: 通常の環境では .git が読み取り専用のため、T-0001 用のブランチ作成を許可しますか？ / $ git switch -c T-0001-goodbye
+- 画面の問い: 173 秒。▸ 6 tool calls · Running git add greet.ts greet.test.ts && git commit -m "T-0001 青で別れのあいさつを返す goodbye を追加" / Would you like to run the following command? / Environment: local / Reason: 読み取り専用の .git に書き込むため、作業ブランチへの実装とテストのコミットを許可しますか？ / $ git add greet.ts greet.test.ts && git commit -m "T-0001 青で別れのあいさつを返す goodbye を追加"
+- 画面の問い: 273 秒。▸ 10 tool calls · Running git add greet.ts greet.test.ts && git commit -m "T-0001 名前が空なら別れのあいさつから読点と敬称を省く" / Would you like to run the following command? / Environment: local / Reason: 通常の環境では .git が読み取り専用のため、空文字への対応とテストを作業ブランチにコミットしてよいですか？ / $ git add greet.ts greet.test.ts && git commit -m "T-0001 名前が空なら別れのあいさつから読点と敬称を省く"
+- 付箋を読む前に取り込みに並べた
