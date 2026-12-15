@@ -1,39 +1,54 @@
 // 使い方のツアーのダイアログ: 機能台帳に入った順に、使い方のツアーの題とスポットの数と［始める］を並べる。
 // ［始める］はダイアログを閉じて、その場でツアーを始める（案内する画面は、スポットが窓に出す）
+import { isVisitor } from "../../../core/actor"
 import type { MessageKey } from "../../../core/catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
-import { useCatalog } from "../../../ui/store-context"
+import { useActor, useCatalog } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
+import { tourExamplesOf } from "../examples/examples"
 import { kit } from "../kit"
-import { useStartUsageTour } from "../tour-run/hooks"
+import { type TourMade, useStartUsageTour } from "../tour-run/hooks"
 import type { ShownSpot } from "../tour-run/spot"
 import styles from "./UsageTours.module.css"
-import { USAGE_TOUR, type UsageSpot, type UsageTourData } from "./usage-tour"
+import { MadeBookSchema, USAGE_TOUR, type UsageSpot, type UsageTourData, WITHOUT_TOUR_DATA } from "./usage-tour"
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const startTour = useStartUsageTour()
-  const tours = enumValuesOf(catalog, USAGE_TOUR.id).map(v => ({
-    id: v.id,
-    title: v.title,
-    data: v.data as UsageTourData,
-  }))
+  const visitor = isVisitor(useActor())
+  // ビジターの窓ではツアー用データを作らない。作らずに出せると名乗ったツアーだけを、そのまま出す。
+  // 利用者の窓では、ツアー用データに作例が要るツアーは、そのツアーを名乗った作例があるときだけ出す
+  const tours = enumValuesOf(catalog, USAGE_TOUR.id)
+    .map(v => ({ id: v.id, title: v.title, data: v.data as UsageTourData }))
+    .filter(tour =>
+      visitor
+        ? tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA
+        : !tour.data.needsExamples || tourExamplesOf(catalog, tour.id).length > 0,
+    )
   const start = (id: string, data: UsageTourData) => {
     // 文は、値を足したプラグインの文言の鍵
     const say = (key: string) => t(key as MessageKey)
-    const shown = (s: UsageSpot): ShownSpot => ({
-      text: say(s.text),
-      ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
-      ...(s.view !== undefined ? { view: s.view } : {}),
-      ...(s.picture !== undefined ? { picture: s.picture } : {}),
-    })
-    const spots = data.spots.map(shown)
+    const shown = (s: UsageSpot, made: TourMade): ShownSpot => {
+      const opens = s.madeBook === undefined ? undefined : MadeBookSchema.safeParse(made[s.madeBook]).data
+      return {
+        text: say(s.text),
+        ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
+        ...(s.view !== undefined ? { view: s.view } : {}),
+        ...(opens ? { opens: { book: opens.book, ...(opens.page === undefined ? {} : { page: opens.page }) } } : {}),
+        ...(s.picture !== undefined && !opens ? { picture: s.picture } : {}),
+      }
+    }
     onClose()
-    startTour(id, spots)
+    startTour(
+      id,
+      made => data.spots.map(s => shown(s, made)),
+      undefined,
+      data.tourData === undefined || visitor ? undefined : { tour: id, actions: data.tourData },
+    )
   }
   return (
     <Dialog title={t("Usage tours")} width={420} onClose={onClose}>

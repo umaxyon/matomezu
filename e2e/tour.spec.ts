@@ -3,10 +3,11 @@
 import type { Page } from "@playwright/test"
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, userPerform } from "./helpers/ai"
+import { afterFrames } from "./helpers/frames"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { storedRecords } from "./helpers/stored"
+import { storedBooks, storedRecords } from "./helpers/stored"
 import {
   bookScreen,
   CONTROL_CENTER_URL,
@@ -15,6 +16,7 @@ import {
   placeUrl,
   stagesUrl,
   urlPlace,
+  urlStages,
 } from "./helpers/url"
 
 test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
@@ -419,4 +421,147 @@ test("使い方のツアー「タスクボード」は、郵便箱を出して�
   // もう一度戻ると、ツアーの前の郵便箱
   await page.goBack()
   await expect(mailboxPane(page)).toBeVisible()
+})
+
+// 窓 page が常駐に送った要求と、4xx・5xx の答えを集める
+function watchRequests(page: Page) {
+  const sent: { method: string; path: string; text: string }[] = []
+  const failed: string[] = []
+  page.on("request", r => {
+    const url = new URL(r.url())
+    sent.push({ method: r.method(), path: url.pathname, text: `${url.pathname}${url.search} ${r.postData() ?? ""}` })
+  })
+  page.on("response", r => {
+    if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`)
+  })
+  return { sent, failed }
+}
+
+// 「ページの直し方」のスポットが順に指す物（書庫の［新規作成］・ページ・道具の切り替え・ブック名・ツールボックス・元に戻す・鳥ツール〈参加している AI が無いので、道具の切り替え〉・ページのタブ）
+const PAGE_TOUR_POINTS = [
+  'button:has-text("ブック新規作成")',
+  "[data-stage]",
+  "button[data-ring]",
+  "[data-book-name] button",
+  '[role="toolbar"]',
+  'button[aria-label^="元に戻す"]',
+  "button[data-ring]",
+  "[data-page-tabs]",
+]
+const PAGE_TOUR_SPOTS = PAGE_TOUR_POINTS.length
+
+// 幕の抜いた所が、locator の物のどれかの真ん中を含み、高さがその物とほぼ同じか
+async function holeHolds(page: Page, points: string) {
+  const hole = await page.getByRole("dialog", { name: "ツアー" }).locator("> div").first().boundingBox()
+  if (!hole) return false
+  for (const el of await page.locator(points).all()) {
+    const b = await el.boundingBox()
+    if (!b || b.width === 0) continue
+    const x = b.x + b.width / 2
+    const y = b.y + b.height / 2
+    const inside = x > hole.x && x < hole.x + hole.width && y > hole.y && y < hole.y + hole.height
+    if (inside && hole.height <= b.height + 40) return true
+  }
+  return false
+}
+
+// 「ページの直し方」を一覧から始めて、最初のスポットを出す
+async function startPageTour(page: Page) {
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const list = page.getByRole("dialog", { name: "使い方のツアー" })
+  const row = list.getByRole("listitem").filter({ hasText: /^ページの直し方/ })
+  await expect(row).toContainText(`${PAGE_TOUR_SPOTS} スポット`)
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  await expect(tour.getByText(`1 / ${PAGE_TOUR_SPOTS}`)).toBeVisible()
+  return tour
+}
+
+test("使い方のツアー「ページの直し方」は、ほかのブックがある書庫から始めると、ツアー用のブックを一時スクリーンに開いて物を順に囲み、終えるとブックが消えて始めた所に戻る。常駐には送らず、ツアーの途中で読み直しても、終えたあとに戻っても壊れない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  for (const title of ["ひとつ目", "ふたつ目"]) {
+    const made = await userPerform<{ book: string }>(page, "@matomezu/base:book-create", {
+      title,
+      into: "library-home",
+    })
+    expect(made, JSON.stringify(made)).toMatchObject({ ok: true })
+    const added = await userPerform(
+      page,
+      "@matomezu/base:page-add",
+      { type: "@matomezu/drawing:drawing", title: "図" },
+      { book: made.result!.book },
+    )
+    expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
+  }
+  await page.goto(CONTROL_CENTER_URL)
+  await expect(page.getByText("ふたつ目").first()).toBeVisible()
+  const before = await storedBooks(page.request)
+  const rows = async () => {
+    const data = await (await page.request.get("/api/data")).json()
+    return { pages: data.pages, folders: data.folders }
+  }
+  const stored = await rows()
+  const startUrl = page.url()
+  const { sent, failed } = watchRequests(page)
+
+  // 1 周: スポットごとに指す物を囲む（真ん中に出ない）。一時スクリーンは URL に書かないので、ツアー用のブックの id は URL にも履歴にも残らない
+  const tour = await startPageTour(page)
+  for (let at = 1; at <= PAGE_TOUR_SPOTS; at++) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`)).toBeVisible()
+    await expect(tour.locator("[data-centered]")).toHaveCount(0)
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await expect.poll(() => holeHolds(page, PAGE_TOUR_POINTS[at - 1]!), { message: `spot ${at}` }).toBe(true)
+    await page.screenshot({ path: `test-results/tour-page-${at}.png` })
+    expect(urlStages(page)).toEqual([])
+    // 書庫の［新規作成］は、作るボタンだけを囲む（隣の元に戻すは囲まない）
+    if (at === 1) expect(await holeHolds(page, 'button[aria-label^="元に戻す"]')).toBe(false)
+  }
+  await afterFrames(page)
+  const duringTour = sent.filter(r => r.path.startsWith("/api/")).map(r => `${r.method} ${r.text}`)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  expect(page.url()).toBe(startUrl)
+  expect(await rows()).toEqual(stored)
+  expect(await storedBooks(page.request)).toEqual(before)
+  // 間に、常駐のどの口（アクション・窓に出ている物・画像など）にも何も頼んでいない
+  expect(duringTour).toEqual([])
+  expect(failed).toEqual([])
+
+  // 終えたあとにブラウザの「戻る」を押しても、普通の画面のまま
+  const ordinary = async () => {
+    await expect(tour).toHaveCount(0)
+    await expect(page.getByText("ふたつ目").first()).toBeVisible()
+    await expect(page.getByText("仕組みの構成")).toHaveCount(0)
+    expect(failed).toEqual([])
+  }
+  await page.goBack()
+  await ordinary()
+
+  // AI が参加していれば、鳥ツールのスポットは、前に出した鳥の絵を囲む
+  await joinedAiAuth()
+  await page.goto(CONTROL_CENTER_URL)
+  await startPageTour(page)
+  for (let at = 2; at <= 7; at++) {
+    await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`)).toBeVisible()
+  }
+  await expect(page.locator('button[data-ring][data-tool="@matomezu/base:bird"]')).toBeVisible()
+  await expect.poll(() => holeHolds(page, 'button[data-ring] [data-front="true"]')).toBe(true)
+  await page.screenshot({ path: "test-results/tour-page-bird-joined.png" })
+
+  // 途中で読み直すと、ツアー用のブックは消えて普通の画面に戻る
+  await page.reload()
+  await ordinary()
+  expect(await rows()).toEqual(stored)
+
+  // ツアーのあとに本物のブックを作ると、常駐へ送る（ここで見えるので、ツアーの間に無かったことも sent で確かめられている）
+  const was = sent.length
+  await page.getByRole("button", { name: "ブック新規作成" }).click()
+  await page.getByRole("dialog", { name: "新しいブック" }).getByLabel("ブックの名前").fill("本物のブック")
+  await page.keyboard.press("Enter")
+  await expect.poll(() => sent.slice(was).some(r => r.method === "POST" && r.path === "/api/perform")).toBe(true)
+  await expect.poll(async () => (await storedBooks(page.request)).length).toBe(before.length + 1)
 })

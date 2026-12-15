@@ -1197,4 +1197,24 @@ export const DE_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "Neue Versionen verfügbar",
   "@matomezu/base:Show in the plugin row": "In der Plugin-Zeile zeigen",
+  "@matomezu/base:Could not prepare the tour": "Der Rundgang konnte nicht vorbereitet werden",
+  "@matomezu/base:New buttons": "Knöpfe zum Erstellen",
+  "@matomezu/base:Page on the stage": "Seite auf der Bühne",
+  "@matomezu/base:Make the book of the page tour": "Buch des Seiten-Rundgangs erstellen",
+  "@matomezu/base:Editing pages": "Seiten bearbeiten",
+  "@matomezu/base:Page tour: new":
+    "Hier erstellen Sie ein neues Buch, einen Ordner oder eine Seite. Öffnen wir ein Beispielbuch und sehen uns an, wie man seine Seiten bearbeitet.",
+  "@matomezu/base:Page tour: page":
+    "Das ist eine Seite. Drücken Sie auf eine Form, um sie auszuwählen, ziehen Sie sie, um sie zu verschieben, und doppelklicken Sie, um darin zu schreiben.",
+  "@matomezu/base:Page tour: tools":
+    "Wechselt das Werkzeug: das Auswahlwerkzeug zum Bearbeiten, das Handwerkzeug zum Verschieben der Ansicht. Mit dem Rechtsdruck wählen Sie aus allen Werkzeugen.",
+  "@matomezu/base:Page tour: book menu":
+    "Der Name des Buchs. Drücken Sie darauf, um das Buchmenü zu öffnen: Rückgängig, Bucheinstellungen, Drucken und mehr.",
+  "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
+  "@matomezu/base:Page tour: undo":
+    "Macht Ihre Änderungen rückgängig oder stellt sie wieder her. Strg+Z geht auch (⌘Z auf dem Mac).",
+  "@matomezu/base:Page tour: bird tool":
+    "Drücken Sie mit dem Vogel-Werkzeug auf etwas auf der Seite, um einer KI eine Notiz zu hinterlassen. Sie können es verwenden, solange eine KI beigetreten ist.",
+  "@matomezu/base:Page tour: tabs":
+    "Die Seiten des Buchs. Drücken Sie auf einen Tab, um seine Seite zu öffnen, und auf +, um eine Seite hinzuzufügen.",
 } as const satisfies Partial<Record<MessageKey, string>>

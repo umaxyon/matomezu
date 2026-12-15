@@ -135,7 +135,7 @@ function targetPageIn(
 }
 
 // アクション id（対象 target）が読む物のうち、状態 world が中身を持っていないページの id（持っていれば空）。
-// 書庫が対象なら書庫の全部、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
+// 書庫が対象なら書庫の全部（readsPages でページメタだけを読むと名乗ったアクションなら無し）、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
 // レコードが対象なら引数から答えた読むだけのブック
 function unheldFor(
   catalog: CoreCatalog,
@@ -145,6 +145,7 @@ function unheldFor(
   args: unknown,
   on: ActionOn | undefined,
 ): readonly string[] {
+  if (target === "library" && catalog.actions.get(id)?.readsPages === "meta") return []
   if (target === "library") return Object.values(world.pages).flatMap(p => (isHeld(p) ? [] : [p.id]))
   if (target === "book") return unheldIn(world, (on && "book" in on ? on.book : undefined) ?? "")
   if (target === "annotations" && on && ("record" in on || "book" in on)) return []

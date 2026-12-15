@@ -428,6 +428,7 @@ export {
   systemFolderIn,
   TEXT_LOOK,
   TOUR_SPOTS_AI_DESCRIPTION,
+  TourDataArgsSchema,
   TourEndArgsSchema,
   TourSpotsSchema,
   type Truncated,

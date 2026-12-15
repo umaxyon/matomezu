@@ -64,6 +64,7 @@ const notice = (
 // 仕組みの外のサービス（メールの配信）は箱の外に置いて点線でつなぎ、気を付ける所を注意書きに書く
 export const SYSTEM_EXAMPLE: ExampleDef = {
   id: kit.name("system"),
+  usageTour: "@matomezu/base:page-tour",
   title: kit.message("How a system is built"),
   whenToUse: kit.message("To show what a system is made of and what passes between its parts"),
   aiDescription:
@@ -134,6 +135,7 @@ const uses = (id: string, from: string, to: string, personOn: "left" | "right") 
 // できる事と使う人: 入れ子の箱（仕組み）の中に、できる事を楕円で並べ、箱の外の人の絵から、その人がする事へ矢印の無い線を引く
 export const USECASE_EXAMPLE: ExampleDef = {
   id: kit.name("usecase"),
+  usageTour: "@matomezu/base:page-tour",
   title: kit.message("What can be done and by whom"),
   whenToUse: kit.message("To show what a system lets people do, and who does each"),
   aiDescription:

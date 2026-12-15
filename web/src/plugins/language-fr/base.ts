@@ -1196,4 +1196,23 @@ export const FR_BASE = {
     "Les questions des IA sont ici. Celles qui attendent votre réponse viennent en premier, et vous y répondez sur une feuille de réponses.",
   "@matomezu/base:Mail tour: write":
     "**Écrire** une lettre à une personne. Les lettres que vous écrivez sont listées dans la boîte d'envoi.",
+  "@matomezu/base:Could not prepare the tour": "Impossible de préparer la visite",
+  "@matomezu/base:New buttons": "Boutons de création",
+  "@matomezu/base:Page on the stage": "Page sur la scène",
+  "@matomezu/base:Make the book of the page tour": "Créer le livre de la visite des pages",
+  "@matomezu/base:Editing pages": "Modifier les pages",
+  "@matomezu/base:Page tour: new":
+    "Créez ici un livre, un dossier ou une page. Ouvrons un livre d'exemple pour voir comment modifier ses pages.",
+  "@matomezu/base:Page tour: page":
+    "Voici une page. Appuyez sur une forme pour la sélectionner, faites-la glisser pour la déplacer et double-cliquez pour y écrire.",
+  "@matomezu/base:Page tour: tools":
+    "Change d'outil : l'outil de sélection pour modifier, l'outil main pour déplacer la vue. Un appui droit permet de choisir parmi tous les outils.",
+  "@matomezu/base:Page tour: book menu":
+    "Le nom du livre. Appuyez dessus pour ouvrir le menu du livre : annuler, paramètres du livre, imprimer, etc.",
+  "@matomezu/base:Page tour: toolbox": "Appuyez ici sur une forme, puis sur la page pour la placer.",
+  "@matomezu/base:Page tour: undo": "Annule et rétablit vos modifications. Ctrl+Z fonctionne aussi (⌘Z sur Mac).",
+  "@matomezu/base:Page tour: bird tool":
+    "Avec l'outil oiseau, appuyez sur un élément de la page pour laisser une note à une IA. Vous pouvez l'utiliser lorsqu'une IA a rejoint matomezu.",
+  "@matomezu/base:Page tour: tabs":
+    "Les pages du livre. Appuyez sur un onglet pour ouvrir sa page, et sur + pour ajouter une page.",
 } as const satisfies Partial<Record<MessageKey, string>>

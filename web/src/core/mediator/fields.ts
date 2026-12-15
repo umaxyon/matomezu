@@ -157,6 +157,7 @@ const DEF_FIELDS = {
     permissionScope: p,
     reads: p,
     readsBooks: p,
+    readsPages: p,
     readsSettings: p,
     readsSubjects: p,
     receives: p,
