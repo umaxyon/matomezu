@@ -1,13 +1,14 @@
 // 使い方のツアー「タスクボード」のツアー用データ: プロジェクト 1 つと、ストーリー 2 つ（矢印でつなぐ）、レーンに散らしたチケット 5 枚。担当は付けない。
 // base がツアーを始めるとき、窓の中だけの書き込みで行う
 import { z } from "zod"
+import type { ActionContext, MessageKey, RecordRead } from "../../../plugin-api"
 import { NO_RECORD } from "../../../plugin-api"
 import { TourDataArgsSchema } from "../../base"
 import { byOf } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { newProject, prefixesRead } from "../project/actions"
-import { freePrefix, STORY_PREFIX_DEFAULT } from "../project/project"
+import { freePrefix, type Project, STORY_PREFIX_DEFAULT } from "../project/project"
 import { sayIn } from "../project/template"
 import { newStory } from "../story/actions"
 import { STORY } from "../story/story"
@@ -29,6 +30,17 @@ const TICKETS = [
 // 作ったプロジェクトの id（useTourProject が読み、タスクボードはこのプロジェクトだけを出す）
 export const TourProjectSchema = z.object({ project: z.string().min(1) })
 
+// newTourProject を呼ぶアクションが読む物（空いたプレフィクスを探す）
+export const READS_TOUR_PROJECT: RecordRead[] = [{ subject: PROJECT.id, where: [], keysOnly: true }]
+
+// ツアー用の、空のプロジェクト（名前は文言 name。プレフィクスは、ほかのプロジェクトと重ならない物）
+export function newTourProject(ctx: ActionContext, name: MessageKey): Project | { declined: string } {
+  const prefix = freePrefix(prefixesRead(ctx))
+  if (prefix === "") return { declined: "every prefix of up to 3 letters is used" }
+  const say = sayIn(ctx.catalog.messages, ctx.lang)
+  return newProject(ctx, { name: say(name), prefix, storyPrefix: STORY_PREFIX_DEFAULT })
+}
+
 export const TOUR_PROJECT_MAKE = kit.defineAction({
   id: "tour-project-make",
   title: "Make the project of the task board tours",
@@ -38,21 +50,16 @@ export const TOUR_PROJECT_MAKE = kit.defineAction({
   userOnly: true,
   windowOnly: true,
   writes: [STORY.id, TICKET.id, HISTORY_SUBJECT],
-  reads: () => [{ subject: PROJECT.id, where: [], keysOnly: true }],
+  reads: () => READS_TOUR_PROJECT,
   args: TourDataArgsSchema,
   run: (now, _args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this makes a new project: leave on out" }
     const { numberOf } = ctx
     const createdBy = byOf(ctx.actor, ctx)
     if (!numberOf || !createdBy) return { declined: "only the user makes the project of the tour" }
-    const prefix = freePrefix(prefixesRead(ctx))
-    if (prefix === "") return { declined: "every prefix of up to 3 letters is used" }
+    const project = newTourProject(ctx, kit.message("Tour project"))
+    if ("declined" in project) return project
     const say = sayIn(ctx.catalog.messages, ctx.lang)
-    const project = newProject(ctx, {
-      name: say(kit.message("Tour project")),
-      prefix,
-      storyPrefix: STORY_PREFIX_DEFAULT,
-    })
     const lanes = project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : []))
     const made = STORIES.map((name, x) =>
       newStory(ctx, {
