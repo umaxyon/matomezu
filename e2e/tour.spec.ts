@@ -517,10 +517,10 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
     await page.screenshot({ path: `test-results/tour-page-${at}.png` })
     expect(urlStages(page)).toEqual([])
   }
-  await tour.getByRole("button", { name: "終わる" }).click()
-  await expect(tour).toHaveCount(0)
   await afterFrames(page)
   const duringTour = sent.filter(r => r.path.startsWith("/api/")).map(r => `${r.method} ${r.text}`)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
   expect(page.url()).toBe(startUrl)
   expect(await rows()).toEqual(stored)
   expect(await storedBooks(page.request)).toEqual(before)
@@ -554,4 +554,12 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
   await page.reload()
   await ordinary()
   expect(await rows()).toEqual(stored)
+
+  // ツアーのあとに本物のブックを作ると、常駐へ送る（ここで見えるので、ツアーの間に無かったことも sent で確かめられている）
+  const was = sent.length
+  await page.getByRole("button", { name: "ブック新規作成" }).click()
+  await page.getByRole("dialog", { name: "新しいブック" }).getByLabel("ブックの名前").fill("本物のブック")
+  await page.keyboard.press("Enter")
+  await expect.poll(() => sent.slice(was).some(r => r.method === "POST" && r.path === "/api/perform")).toBe(true)
+  await expect.poll(async () => (await storedBooks(page.request)).length).toBe(before.length + 1)
 })
