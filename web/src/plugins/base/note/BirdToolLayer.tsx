@@ -6,10 +6,11 @@
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
-// アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・右プレスメニューを出すのは、いつもどおり）。何も描かない。
+// アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・右プレスメニューを出すのは、いつもどおり）。
 // ステージの中の iframe の文書で押したのも受ける（utils/iframes.tsx。iframe の中の物は別の窓の物なので、instanceof では見分けない）。
 // レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
-// （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
+// （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）。
+// どの道具の間も、ランドマーク bird-told の準備（TellPrepare）をステージのビューに結ぶ
 import { useEffect, useRef, useState } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { useCommand } from "../../../ui/commands"
@@ -60,7 +61,9 @@ function firstThingIn(view: Element): string | undefined {
   })
 }
 
-// ランドマーク bird-told の準備: 鳥ツールに替えて、ビューの中の物 1 つに、AI に伝えるスタンドを開く（何も送らない）。
+const STAGE = "[data-stage]"
+
+// ランドマーク bird-told の準備: 鳥ツールに替えて、ステージのページの物 1 つに、AI に伝えるスタンドを開く（何も送らない）。
 // 道具とスタンドは、離れると戻す。伝言を付けられない（参加した AI がいないなど）・見えている物が無い・もうスタンドが開いているなら、何もしない
 function TellPrepare() {
   const marker = useRef<HTMLSpanElement>(null)
@@ -75,7 +78,7 @@ function TellPrepare() {
   const prepare = useLandmarkPrepare<HTMLElement>(
     BIRD_TOLD_LANDMARK.id,
     () => {
-      const view = marker.current?.closest(TOOL_VIEW)
+      const view = marker.current?.closest(STAGE)
       if (!view || !tell.enabled || readStand() !== NO_STATE) return () => {}
       const thing = firstThingIn(view)
       if (thing === undefined) return () => {}
@@ -84,14 +87,21 @@ function TellPrepare() {
       tell.run(thing)
       return () => {
         const stand = readStand()
-        if (stand !== NO_STATE && isNewNote(stand)) resetStand()
+        // 送り先はスタンドが自分で書き足すので、付けた物と本文が、開いたときのままかで見る
+        const asOpened =
+          stand !== NO_STATE &&
+          isNewNote(stand) &&
+          stand.text === "" &&
+          stand.anchors.length === 1 &&
+          stand.anchors[0] === thing
+        if (asOpened) resetStand()
         if (!wasBird && readTool() === BIRD_TOOL.id) back.current.run()
       }
     },
     TELL_STAND_LANDMARK.id,
   )
   useEffect(() => {
-    prepare(marker.current?.closest<HTMLElement>(TOOL_VIEW) ?? null)
+    prepare(marker.current?.closest<HTMLElement>(STAGE) ?? null)
     return () => prepare(null)
   }, [prepare])
   return <span ref={marker} hidden />

@@ -1209,7 +1209,7 @@ export const PT_BR_BASE = {
     "Troque aqui para a **ferramenta pássaro**.\n\nVocê pode usá-la enquanto houver uma IA participando.",
   "@matomezu/base:Open menu": "Menu aberto",
   "@matomezu/base:Thing picked with the bird tool": "Item escolhido com a ferramenta pássaro",
-  "@matomezu/base:Box to tell an AI": "Caixa para falar com uma IA",
+  "@matomezu/base:Box to tell an AI": "Caixa de nota para uma IA",
   "@matomezu/base:Page tour: bird told":
-    "Escolha uma forma ou linha com a **ferramenta pássaro** para deixar um recado a uma IA apontando para ela.\n\nA IA sabe onde o pássaro está, então você pode continuar a conversa apontando para o desenho.",
+    "Escolha uma forma ou linha com a **ferramenta pássaro** para deixar uma nota a uma IA apontando para ela.\n\nA IA sabe onde o pássaro está, então você pode continuar a conversa apontando para o desenho.",
 } as const satisfies Partial<Record<MessageKey, string>>

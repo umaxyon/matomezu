@@ -1226,8 +1226,8 @@ export const DE_BASE = {
   "@matomezu/base:Page tour: bird tool":
     "Wechseln Sie hier zum **Vogel-Werkzeug**.\n\nSie können es verwenden, solange eine KI beigetreten ist.",
   "@matomezu/base:Open menu": "Geöffnetes Menü",
-  "@matomezu/base:Thing picked with the bird tool": "Mit dem Vogelwerkzeug ausgewähltes Element",
-  "@matomezu/base:Box to tell an AI": "Kasten für die Nachricht an eine KI",
+  "@matomezu/base:Thing picked with the bird tool": "Mit dem Vogel-Werkzeug ausgewähltes Element",
+  "@matomezu/base:Box to tell an AI": "Kasten für die Notiz an eine KI",
   "@matomezu/base:Page tour: bird told":
-    "Wählen Sie mit dem **Vogel-Werkzeug** eine Form oder Linie aus, um einer KI dazu eine Nachricht zu hinterlassen.\n\nDie KI erkennt, worauf der Vogel sitzt. So können Sie auf die Zeichnung zeigen und dabei mit der KI weitersprechen.",
+    "Wählen Sie mit dem **Vogel-Werkzeug** eine Form oder Linie aus, um einer KI dazu eine Notiz zu hinterlassen.\n\nDie KI erkennt, worauf der Vogel sitzt. So können Sie auf die Zeichnung zeigen und dabei mit der KI weitersprechen.",
 } as const satisfies Partial<Record<MessageKey, string>>

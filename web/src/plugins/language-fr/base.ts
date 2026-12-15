@@ -1226,7 +1226,7 @@ export const FR_BASE = {
     "Passez ici à l'**outil oiseau**.\n\nVous pouvez l'utiliser tant qu'une IA a rejoint matomezu.",
   "@matomezu/base:Open menu": "Menu ouvert",
   "@matomezu/base:Thing picked with the bird tool": "Élément choisi avec l'outil oiseau",
-  "@matomezu/base:Box to tell an AI": "Cadre pour écrire à une IA",
+  "@matomezu/base:Box to tell an AI": "Cadre de note pour une IA",
   "@matomezu/base:Page tour: bird told":
-    "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser un message à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
+    "Choisissez une forme ou une ligne avec l'**outil oiseau** pour laisser une note à une IA en la désignant.\n\nL'IA sait sur quoi se trouve l'oiseau : vous pouvez poursuivre la conversation en montrant le dessin.",
 } as const satisfies Partial<Record<MessageKey, string>>

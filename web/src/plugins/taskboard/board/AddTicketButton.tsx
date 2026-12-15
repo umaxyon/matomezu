@@ -16,7 +16,7 @@ export function AddTicketButton({
   ref,
 }: {
   project: Project
-  ref?: Ref<HTMLButtonElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
+  ref?: Ref<HTMLButtonElement> | undefined // 使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
 }) {
   const t = useMessages(kit)
   const tell = useCommand("@matomezu/base:tell-ai")

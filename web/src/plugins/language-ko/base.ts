@@ -1198,5 +1198,5 @@ export const KO_BASE = {
   "@matomezu/base:Thing picked with the bird tool": "새 도구로 선택한 것",
   "@matomezu/base:Box to tell an AI": "AI에게 전하는 상자",
   "@matomezu/base:Page tour: bird told":
-    "**새 도구**로 도형이나 선을 선택하면 그것을 가리켜 AI에게 전언을 남길 수 있습니다.\n\nAI는 그림에 새가 붙은 상태를 인식하므로, 그림을 가리키면서 AI와 대화를 이어 갈 수 있습니다.",
+    "**새 도구**로 도형이나 선을 선택하면 그것을 가리켜 AI에게 메모를 남길 수 있습니다.\n\nAI는 그림에 새가 붙은 상태를 인식하므로, 그림을 가리키면서 AI와 대화를 이어 갈 수 있습니다.",
 } as const satisfies Partial<Record<MessageKey, string>>
