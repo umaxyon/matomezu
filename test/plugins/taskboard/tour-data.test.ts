@@ -19,6 +19,9 @@ test("プロジェクトと、ストーリー 2 つ・チケット 5 枚を一�
   const store = newStore()
   // ほかのプロジェクトが使っているプレフィクスは避ける
   store.actions.perform("@matomezu/taskboard:project-add", { name: "今の物", prefix: "A-" })
+  // 窓の中だけの書き込みの間でなければ作れない
+  expect(store.actions.perform(TOUR_PROJECT_MAKE.id, ARGS)).toMatchObject({ ok: false })
+  store.startWindowOnly()
   const done = store.actions.perform(TOUR_PROJECT_MAKE.id, ARGS)
   if (!done.ok) throw new Error(JSON.stringify(done))
   const made = TourProjectSchema.parse(done.result)
@@ -56,6 +59,7 @@ test("AI には行えない", () => {
     newId: () => `n${Math.random()}`,
     now: "2026-12-02T00:00:00.000Z",
     today: "2026-12-02",
+    inWindowOnly: true,
   }
   const run = (actor: typeof USER | ReturnType<typeof ai>) =>
     performIn(world as never, TOUR_PROJECT_MAKE.id, ARGS, undefined, { ...ctx, actor } as never)

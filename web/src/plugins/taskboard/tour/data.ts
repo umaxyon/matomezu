@@ -36,6 +36,7 @@ export const TOUR_PROJECT_MAKE = kit.defineAction({
     "Make the project the usage tours of the task board show: two stories and five tickets. matomezu does it in the window only, when the user starts the tour, and it is gone when the tour ends.",
   target: PROJECT.id,
   userOnly: true,
+  windowOnly: true,
   writes: [STORY.id, TICKET.id, HISTORY_SUBJECT],
   reads: () => [{ subject: PROJECT.id, where: [], keysOnly: true }],
   args: TourDataArgsSchema,

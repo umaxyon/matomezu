@@ -88,6 +88,7 @@ async function start({
   act(() => {
     perform("@matomezu/taskboard:project-add", { name: "今の物", prefix: "W-" })
     if (!tourData) return
+    store.startWindowOnly()
     const result = perform(TOUR_PROJECT_MAKE.id, { tour: TASKBOARD_TOUR.id })
     project = TourProjectSchema.parse(result).project
     made = { [TOUR_PROJECT_MAKE.id]: result }
