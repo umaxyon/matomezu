@@ -3,13 +3,16 @@
 // picture は文の横に出す絵（列挙 tour-picture の値の id）、madeBook は見せる前にツアーのスクリーンに開く、ツアー用データのブック、madeScreen は見せる前にツアーのスクリーンとして開く、ツアー用データを見せるスクリーン）。題は値の title。
 // 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
 // 見せる物を持たない利用者のために、値はツアー用データ（tourData）を名指せる: ツアーを始めるとき、値を足したプラグインのアクション（利用者だけが行い、コマンドに結ばない物）が、
-// 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える
+// 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える。
+// スポットの並びの代わりに、ツアーの場面の並び（scenes）を持つツアーは、ツアー用データの上で、本物の画面の決まった所だけを利用者に押させて進む
 import { z } from "zod"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { problem } from "../../../core/errors"
+import { splitId } from "../../../core/names"
 import { kit } from "../kit"
 import { LANDMARK } from "../landmark/landmark"
+import { MAX_SCENES } from "../tour-run/scenes"
 import { MAX_SPOTS } from "../tour-run/spot"
 import { enumRef } from "../utils/enum-ref"
 
@@ -42,22 +45,60 @@ const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.m
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
+// ツアーの場面 1 つ: 中央の説明（題 title・文 text・絵 picture）→ 利用者が押す（presses）→ 結果 result。文はどれも、足したプラグインの文言の鍵。
+// step は窓の右下の一覧に出す短い名前、view は押す所を見せる前に窓に出す画面。
+// presses は、あとに書いた物の landmarks のどれかが見えていれば、そちらを押させる（並びは押す順の番号ではない）。
+// ends は、利用者が行うとツアーの場面が終わるアクション（どれか 1 つ）、after は、ツアーの場面が終わったあとに base が行う、ツアー用データを作るアクション（tourData と同じ決まり）
+const PICTURE = enumRef(TOUR_PICTURE.id).optional()
+const VIEW = TEXT.optional()
+const LANDMARK_NAME = enumRef(LANDMARK.id)
+const USAGE_SCENE = z.strictObject({
+  step: TEXT,
+  title: TEXT,
+  text: TEXT,
+  picture: PICTURE,
+  view: VIEW,
+  presses: z.array(z.strictObject({ landmarks: z.array(LANDMARK_NAME).min(1), text: TEXT })).min(1),
+  ends: z.array(TEXT).min(1),
+  after: z.array(TEXT).min(1).optional(),
+  result: z.strictObject({ title: TEXT, text: TEXT, landmark: LANDMARK_NAME.optional(), view: VIEW }),
+})
+export type UsageScene = z.output<typeof USAGE_SCENE>
+
+// ツアー用データを作るアクションの id の並び（ツアーを始めるとき、並びの順に引数 TourDataArgs で行う）
+const TOUR_DATA = z.array(TEXT).min(1)
+// ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無ければ出さない
+const NEEDS_EXAMPLES = z.literal(true).optional()
+
+// スポットの並びを見せるツアー
+const SPOT_TOUR = z.strictObject({
+  spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
+  tourData: TOUR_DATA.optional(),
+  // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
+  visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
+  needsExamples: NEEDS_EXAMPLES,
+})
+// ツアーの場面の並び scenes を、ツアー用データの上で利用者に押させて見せるツアー（ビジターの窓には出さない）。ending は最後のツアーの場面のあとの説明
+const SCENE_TOUR = z.strictObject({
+  scenes: z.array(USAGE_SCENE).min(1).max(MAX_SCENES),
+  ending: z.strictObject({ title: TEXT, text: TEXT, picture: PICTURE }),
+  tourData: TOUR_DATA,
+  needsExamples: NEEDS_EXAMPLES,
+})
+
 export const USAGE_TOUR = kit.defineEnum({
   id: "usage-tour",
   title: "Usage tour",
   aiDescription:
-    "The tours built into matomezu that teach the user how to use its screens. The user starts one from the usage tours dialog, anywhere: its spots show the screens they guide.",
-  value: z.strictObject({
-    spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
-    // ツアー用データを作るアクションの id の並び（ツアーを始めるとき、並びの順に引数 TourDataArgs で行う）
-    tourData: z.array(TEXT).min(1).optional(),
-    // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
-    visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
-    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
-    needsExamples: z.literal(true).optional(),
-  }),
+    "The tours built into matomezu that teach the user how to use its screens. The user starts one from the usage tours dialog, anywhere: its spots show the screens they guide, or its scenes let the user press the real screens on data made only for the tour.",
+  value: z.union([SPOT_TOUR, SCENE_TOUR]),
 })
+export type SpotTourData = z.output<typeof SPOT_TOUR>
+export type SceneTourData = z.output<typeof SCENE_TOUR>
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
+
+// ツアーの場面の並びを見せるツアーか
+export const isSceneTour = (data: UsageTourData): data is SceneTourData => "scenes" in data
 
 // ツアー用データを作るアクションが受ける引数（base が決める形）: 始めるツアー tour（使い方のツアーの値の id。作る物の名前に、ツアーの題を使うときなど）
 // made は、同じツアーで前に行ったツアー用データのアクションの id → そのアクションが返した物（行った順。省けば空）
@@ -85,26 +126,57 @@ export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string
 // スポットの madeScreen が名指すアクションが返す物のうち、開くスクリーンの定義の id と、開くときに渡す値
 export const MadeScreenSchema = z.object({ screen: z.string().min(1), props: z.unknown() })
 
-// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行い（E453。AI に見せず、本物のデータに残さない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook・madeScreen は tourData のどれか（E454）
+// 郵便を届けるツアー用データのアクションが返す物のうち、届けた郵便の id
+export const MadeMailSchema = z.object({ mail: z.string().min(1) })
+
+// 使い方のツアーの決まり: ツアー用データのアクション（tourData とツアーの場面の after）は在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行う物で（userOnly と windowOnly。E453）、
+// 書庫が対象なら readsPages: "meta" を書く（窓は全部のブックの中身を持たない。E456）。スポットの madeBook・madeScreen は、その値の tourData にある（E454）。
+// ツアーの場面を持つツアーは、ツアーの場面が終わるアクション（ends）も在り（E452）、追加プラグインの値は自分のプラグインのアクションだけを名指し（E457）、
+// ツアー用データのアクションを 2 度書かない（作った物はアクションの id で持つ。E458）
 export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
   enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {
     const data = v.data as UsageTourData
-    const named = data.tourData ?? []
-    const actions = named.flatMap(action => {
+    const missing = (action: string, field: string) =>
+      catalog.actions.has(action) ? [] : [problem("E452", { id: v.id, field, action })]
+    const makes = (action: string, field: string) => {
       const def = catalog.actions.get(action)
-      if (!def) return [problem("E452", { id: v.id, action })]
+      if (!def) return missing(action, field)
       return [
-        ...(def.userOnly === true && def.windowOnly === true ? [] : [problem("E453", { id: v.id, action })]),
-        ...(def.target !== "library" || def.readsPages === "meta" ? [] : [problem("E456", { id: v.id, action })]),
+        ...(def.userOnly === true && def.windowOnly === true ? [] : [problem("E453", { id: v.id, field, action })]),
+        ...(def.target !== "library" || def.readsPages === "meta"
+          ? []
+          : [problem("E456", { id: v.id, field, action })]),
       ]
-    })
-    const opened = data.spots.flatMap((s, i) =>
-      [s.madeBook, s.madeScreen].flatMap(action =>
-        action === undefined || named.includes(action) ? [] : [problem("E454", { id: v.id, spot: i + 1, action })],
-      ),
+    }
+    const named = (data.tourData ?? []).map(action => ({ action, field: "tourData" }))
+    if (!isSceneTour(data)) {
+      const made = data.tourData ?? []
+      const opened = data.spots.flatMap((s, i) =>
+        [s.madeBook, s.madeScreen].flatMap(action =>
+          action === undefined || made.includes(action) ? [] : [problem("E454", { id: v.id, spot: i + 1, action })],
+        ),
+      )
+      return [...named.flatMap(n => makes(n.action, n.field)), ...opened]
+    }
+    const after = data.scenes.flatMap((s, i) =>
+      (s.after ?? []).map(action => ({ action, field: `the after of scene ${i + 1}` })),
     )
-    return [...actions, ...opened]
+    const ends = data.scenes.flatMap((s, i) => s.ends.map(action => ({ action, field: `the ends of scene ${i + 1}` })))
+    const making = [...named, ...after]
+    const ids = making.map(n => n.action)
+    const twice = new Set(ids.filter((id, i) => ids.indexOf(id) !== i))
+    return [
+      ...making.flatMap(n => makes(n.action, n.field)),
+      ...ends.flatMap(n => missing(n.action, n.field)),
+      ...[...making, ...ends].flatMap(n => (mayName(v.id, n.action) ? [] : [problem("E457", { id: v.id, ...n })])),
+      ...[...twice].map(action => problem("E458", { id: v.id, action })),
+    ]
   })
+
+// 値 tour を足したプラグインが、アクション action を名指せるか: 自分のプラグインの物か、どちらもビルトインプラグイン（id が @matomezu/ で始まる）の物
+const mayName = (tour: string, action: string): boolean =>
+  splitId(tour).owner === splitId(action).owner || (isBuiltinId(tour) && isBuiltinId(action))
+const isBuiltinId = (id: string): boolean => id.startsWith("@matomezu/")
 
 // 使い方のツアーのダイアログ（入っているツアーを並べ、選んで始める）
 export const USAGE_TOURS_DIALOG = kit.defineDialog({ id: "usage-tours", title: "Usage tours" })

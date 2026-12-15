@@ -16,6 +16,8 @@ export {
   type TOOLBOX_LANDMARK,
   type UNDO_REDO_LANDMARK,
 } from "./page-tour-landmarks"
+export type * from "./press-landmarks"
+export { PRESS_LANDMARKS } from "./press-landmarks"
 export {
   lastMade,
   NOT_MADE,

@@ -28,16 +28,20 @@ export interface QuickActions {
   role(workroom: string): MessageKey | undefined
 }
 
+// hands は、押すとレコードの作業を AI に渡すボタン（使い方のツアーが、作業を渡す所として指す）
 interface QuickNote {
   label: MessageKey
+  hands?: true
 }
 
 // 個別指示のボタン: 押すとアクション action を args で、当てたレコードに行う。choose があれば、押すと選ぶ所を出し、選んだ物の args で行う。
+// hands は、押すとレコードの作業を送り先の AI に渡すボタン（使い方のツアーが指す）。
 // refused（その種類が知る理由。認可で断られる物は base が問う）があれば、押せずにその理由を出す
 export type QuickPerform = {
   label: MessageKey
   action: ActionId
   refused?: MessageKey
+  hands?: true
 } & ({ args: unknown } | { choose: QuickChoose })
 
 interface QuickChoose {

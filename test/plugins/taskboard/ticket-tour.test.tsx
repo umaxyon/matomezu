@@ -4,8 +4,8 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { currentScreen } from "../../../web/src/core/window"
 import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
-import { TOUR_RUN, type TourRun } from "../../../web/src/plugins/base/tour-run/state"
-import { USAGE_TOURS_DIALOG, type UsageTourData } from "../../../web/src/plugins/base/usage-tour/usage-tour"
+import { type SpotRun, TOUR_RUN } from "../../../web/src/plugins/base/tour-run/state"
+import { type SpotTourData, USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { BOOK_SCREEN } from "../../../web/src/plugins/base/window/slots"
 import { TICKET_SCREEN } from "../../../web/src/plugins/taskboard/ticket-screen"
 import { TICKET_TOUR } from "../../../web/src/plugins/taskboard/tour"
@@ -30,7 +30,7 @@ afterAll(() => {
 afterEach(cleanup)
 
 type Store = ReturnType<typeof renderScreen>
-const SPOTS = (TICKET_TOUR.data as UsageTourData).spots
+const SPOTS = (TICKET_TOUR.data as SpotTourData).spots
 const win = (store: Store) => store.state.getState().window
 const transients = (store: Store) => win(store).screens.filter(s => s.transient)
 
@@ -85,7 +85,7 @@ test("ほかのチケットのスクリーンの物には、ランドマーク�
 
 test("スクリーンを見せるスポットからブックを見せるスポットへ移ると、前の 1 枚を閉じて開く。戻っても 1 枚だけ", async () => {
   const { store } = await start()
-  const run = pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN) as TourRun
+  const run = pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN) as SpotRun
   const first = run.spots[0]!
   const book = Object.keys(store.state.getState().books)[0]!
   act(() => store.setPluginState(TOUR_RUN.id, WINDOW_PLACE, { ...run, spots: [first, { ...first, opens: { book } }] }))
