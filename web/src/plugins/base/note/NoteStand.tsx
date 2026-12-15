@@ -3,7 +3,7 @@
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、初めの送り先が決まっていれば個別指示、管理者がいれば管理者経由）を出す。
 // 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言に本文と画像を添えて管理者へ伝える）。
-// 個別指示は、レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
+// 個別指示は、書きかけがあれば操作と一緒に選んだ送り先へ伝言を付ける。レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
 // その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空か、四角で囲んだ字の引用のままの間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 送り先が空室か、管理者経由で管理者がいなければ、理由を出し、示すも伝言も押せない。
@@ -31,7 +31,7 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
-import { useActions, useCoreCatalog, usePage, usePerform, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -61,7 +61,6 @@ import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
-  adminNoteOf,
   imageRemoved,
   imagesAdded,
   isBookOn,
@@ -81,6 +80,7 @@ import {
   noteEdit,
   noteSendOf,
   noteToOf,
+  quickNoteOf,
   type ScreenOn,
   unfinishedOnOf,
 } from "."
@@ -281,22 +281,21 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     reset()
   }
   // ボタンの文言を先頭に置き、本文と画像も通常の伝言と同じように送る
-  const perform = usePerform()
   const catalog = useCoreCatalog()
-  const { showToast } = useActions()
+  const { performConfirmed, showToast } = useActions()
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [sending, setSending] = useState(false)
-  const sendAdmin = async (note: NonNullable<ReturnType<typeof adminNoteOf>>) => {
+  const sendQuick = async (note: NonNullable<ReturnType<typeof quickNoteOf>>) => {
     setSending(true)
-    const result = perform(note.action, note.args, note.on)
-    const done = result.ok && "confirmed" in result ? await result.confirmed : result
+    const done = await performConfirmed(note.action, note.args, note.on)
     setSending(false)
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
       return
     }
     // 返事を待つ間に書き足した文や別のスタンドは閉じない
-    update(current => (current === stand ? NO_STATE : current))
+    if (tab === "direct" && bird && latest.current === stand) setLeaving(true)
+    else update(current => (current === stand ? NO_STATE : current))
   }
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
@@ -311,7 +310,15 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   }
   const adminRow = rows.find(r => r.room.id === admin)
   const bird = room && !vacant && !stand.noBird ? room : undefined
-  const done = () => (bird ? setLeaving(true) : reset())
+  // 空室でもチケットの操作は行える。伝言を送れないときは書きかけを残す
+  const directNote =
+    written && !vacant ? (label: string) => (sending ? null : quickNoteOf(stand, recipient, label)) : undefined
+  const done = (note: ReturnType<typeof quickNoteOf> | undefined) => {
+    if (note) return sendQuick(note)
+    if (written) return
+    if (bird) setLeaving(true)
+    else reset()
+  }
   return (
     <>
       {bird && (
@@ -358,15 +365,20 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               <AdminNoteButtons
                 labels={quick.admin.map(b => b.label)}
                 noteFor={label =>
-                  sending || vacancy !== undefined || admin === undefined ? null : adminNoteOf(stand, admin, label)
+                  sending || vacancy !== undefined || admin === undefined ? null : quickNoteOf(stand, admin, label)
                 }
-                onNote={sendAdmin}
+                onNote={sendQuick}
               />
             </>
           ) : (
             <>
               {isRecordOn(stand.on) && (
-                <QuickPerformButtons buttons={quick.record} record={stand.on.record} onDone={done} />
+                <QuickPerformButtons
+                  buttons={quick.record}
+                  record={stand.on.record}
+                  noteFor={directNote}
+                  onDone={done}
+                />
               )}
               {rows.length === 0 ? (
                 <p className={styles.none} role="status">
@@ -391,6 +403,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   key={recipient}
                   buttons={quick.workroom(recipient)}
                   record={stand.on.record}
+                  noteFor={directNote}
                   onDone={done}
                 />
               )}
