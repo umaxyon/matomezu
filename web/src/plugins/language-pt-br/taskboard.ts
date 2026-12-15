@@ -388,10 +388,19 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: check":
     "Marque um projeto para mostrar seu quadro de tarefas à direita.\n\nVocê pode mostrar vários.",
   "@matomezu/taskboard:Taskboard tour: grip": "Arraste a alça para mudar a ordem dos projetos.",
-  "@matomezu/taskboard:Taskboard tour: create": "Crie aqui um novo **projeto**.",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "Adicione aqui um novo **projeto**.\n\nVocê também pode dizer a uma IA “crie um projeto”, e ela cria para você.",
   "@matomezu/taskboard:Taskboard tour: import": "Importe aqui um projeto de um arquivo exportado.",
   "@matomezu/taskboard:Taskboard tour: settings":
     "**Configurações do projeto**.\n\nAltere aqui:\n\n- as raias\n- as tags\n- a aparência dos cartões",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**Geral**.\n\nAltere o nome do projeto, o prefixo dos números dos tickets e outras configurações dos tickets do projeto.\n\nVocê também pode exportar o projeto.",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**Glossário do projeto**.\n\nDurante o trabalho nos tickets, a IA propõe por correio a definição dos termos que convém usar com o mesmo sentido em todo o projeto.\n\nVeja-os na página do glossário.\n\n(A frequência e a precisão dependem do modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**Etiquetas de tickets**.\n\nDefina as etiquetas que classificam os tickets.\n\nEscreva no **prompt da etiqueta** para quais tickets ela serve, e a IA leva isso em conta ao criar um ticket.\n\n(O resultado depende do modelo.)",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**Raias**.\n\nAdicione quantas raias quiser. Recomendamos definir dois papéis:\n\n- **Raia de trabalho**: a IA que recebe um ticket o move para cá\n- **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá\n\nUm projeto só pode ter uma raia de concluídos.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Peça a uma IA para criar um **ticket**.\n\nO botão aparece quando uma IA entra.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -436,6 +445,11 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "História de um ticket",
   "@matomezu/taskboard:Body of a ticket": "Corpo de um ticket",
   "@matomezu/taskboard:History of a ticket": "Histórico de um ticket",
+  "@matomezu/taskboard:General tab of the project settings": "Configurações do projeto: Geral",
+  "@matomezu/taskboard:Rows other plugins add to the project settings":
+    "Configurações do projeto: linhas de outros plugins",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "Configurações do projeto: Etiquetas de tickets",
+  "@matomezu/taskboard:Lanes tab of the project settings": "Configurações do projeto: Raias",
   "@matomezu/taskboard:Lock button of a ticket": "Botão para bloquear um ticket",
   "@matomezu/taskboard:Ticket tour: whole": "A tela do **ticket**.\n\nVeja e edite aqui um único ticket.",
   "@matomezu/taskboard:Ticket tour: name": "Edite o **nome** com o lápis.",
