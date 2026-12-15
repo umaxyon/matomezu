@@ -1193,7 +1193,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:Tour close request": "A sessão de estudo está pronta",
   "@matomezu/base:Tour close request body": "Montei o plano conforme a sua resposta.",
   "@matomezu/base:Editing pages": "Editar páginas",
-  "@matomezu/base:Page tour: toolbox": "Pressione uma forma aqui e depois a página para colocá-la.",
+  "@matomezu/base:Page tour: toolbox":
+    "Passe o ponteiro pelo rodapé para abrir o **menu do rodapé**.\n\nNo meio estão as ferramentas deste tipo de página.\n\nPressione uma forma aqui e depois a página para colocá-la.",
   "@matomezu/base:Footer row": "Rodapé",
   "@matomezu/base:Add page button": "Botão de adicionar página",
   "@matomezu/base:Page tour: new":

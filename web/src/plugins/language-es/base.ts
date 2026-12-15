@@ -1198,7 +1198,8 @@ export const ES_BASE = {
   "@matomezu/base:Tour close request": "La sesión de estudio está lista",
   "@matomezu/base:Tour close request body": "He preparado el plan según tu respuesta.",
   "@matomezu/base:Editing pages": "Editar páginas",
-  "@matomezu/base:Page tour: toolbox": "Pulse aquí una forma y luego la página para colocarla.",
+  "@matomezu/base:Page tour: toolbox":
+    "Pase el puntero por la fila inferior para abrir el **menú del pie**.\n\nEn el centro están las herramientas de este tipo de página.\n\nPulse aquí una forma y luego la página para colocarla.",
   "@matomezu/base:Footer row": "Fila inferior",
   "@matomezu/base:Add page button": "Botón para añadir una página",
   "@matomezu/base:Page tour: new":
