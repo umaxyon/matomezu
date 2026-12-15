@@ -96,7 +96,7 @@ test("印刷プレビューの「背景の印刷」はブックの全部のペ�
   await pickFromMenu(page, "印刷プレビュー")
   const sheets = page.locator("[data-sheet]")
   const ellipses = sheets.locator("svg ellipse")
-  const choice = (name: string) => page.getByRole("button", { name, exact: true })
+  const choice = (name: string) => page.locator("label").filter({ has: page.getByRole("radio", { name, exact: true }) })
   await expect(sheets).toHaveCount(1) // 背景だけのページ 2 は並べない
   await expect(ellipses).toHaveCount(1)
   await choice("いつも").click()
@@ -105,7 +105,6 @@ test("印刷プレビューの「背景の印刷」はブックの全部のペ�
   await choice("出さない").click()
   await expect(sheets).toHaveCount(1)
   await expect(ellipses).toHaveCount(0)
-  await page.screenshot({ path: "test-results/print-background.png" })
   await page.keyboard.press("Escape")
   await expect(page.locator('[data-item="bg1"]')).toBeVisible()
   await cutWholePage(page)
@@ -114,13 +113,17 @@ test("印刷プレビューの「背景の印刷」はブックの全部のペ�
 
 test.describe("ほかのブックのページを参照で並べたブック", () => {
   test.use({
+    // 2 冊の並びだけを書くと、Playwright が [値, 設定] の組と読むので、組で書く
     books: [
-      testBook("b1", "並べる側", [{ kind: "reference", id: "r1", of: { kind: "page", id: "p9" } }], {
-        settings: { "@matomezu/base:print-preview-background": "always" },
-      }),
-      testBook("b2", "参照される側", [withSlide(drawingPage("p9", { title: "背景だけ" }), [backdrop])], {
-        settings: { "@matomezu/base:print-preview-background": "never" },
-      }),
+      [
+        testBook("b1", "並べる側", [{ kind: "reference", id: "r1", of: { kind: "page", id: "p9" } }], {
+          settings: { "@matomezu/base:print-preview-background": "always" },
+        }),
+        testBook("b2", "参照される側", [withSlide(drawingPage("p9", { title: "背景だけ" }), [backdrop])], {
+          settings: { "@matomezu/base:print-preview-background": "never" },
+        }),
+      ],
+      { option: true },
     ],
   })
   test("参照したページの背景の印刷は、並べている側のブックの値に従う", async ({ page }) => {
