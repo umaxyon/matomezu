@@ -17,6 +17,7 @@ export class User {
   private room = ""
   private ticket = ""
   private noteId = ""
+  private tester = ""
   constructor(private readonly r: Resident) {}
 
   private headers() {
@@ -47,6 +48,36 @@ export class User {
     const made = await this.act("@matomezu/taskboard:project-add", { name: project, prefix: "T-" })
     this.project = made.project
     this.lane = made.lanes[1].id // 作業のレーン（進行中）
+  }
+
+  // テスター役の AI を、ワークルーム tester に参加させておく（送るだけで、本物の AI のプログラムは無い）
+  async addTester(): Promise<void> {
+    const joined = await this.ai("/api/ai/join", { ai: "eval-follow", model: "none", env: "lab", link: crypto.randomUUID(), sessionId: crypto.randomUUID() })
+    this.tester = joined.participant
+    await this.act(
+      "@matomezu/base:participant-accept",
+      { newWorkroom: { name: "tester", bird: "@matomezu/base:bird-kind-buncho" } },
+      { record: this.tester },
+    )
+  }
+
+  async testerSays(text: string): Promise<void> {
+    await this.ai("/api/ai/message", { to: "dev_work", text })
+  }
+
+  private async ai(path: string, body: object): Promise<Any> {
+    const res = await fetch(`${this.r.url}${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.r.token}`,
+        "Content-Type": "application/json",
+        ...(this.tester ? { "X-Matomezu-Participant": this.tester } : {}),
+      },
+      body: JSON.stringify(body),
+    })
+    const text = await res.text()
+    if (!res.ok || /"ok":\s*false/.test(text)) throw new Error(`${path}: ${res.status} ${text.slice(0, 400)}`)
+    return JSON.parse(text)
   }
 
   async accept(participant: string): Promise<void> {
