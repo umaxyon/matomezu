@@ -101,7 +101,8 @@ function world() {
       }
     return done
   }
-  const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const ai: Actor = { kind: "ai", workroom: { id: room } }
   const sheet = (id: string) => w.records[ANSWER_SHEET.id]?.[id] as AnswerSheet
   const receipt = (id: string) => w.records[ANSWER_RECEIPT.id]?.[id] as AnswerReceipt | undefined
@@ -349,7 +350,8 @@ test("開くのを断る: ワークルームに入っていない者・答えの
   expect(again).toMatchObject({ ok: false })
   expect(unmarked((again as { detail: string }).detail)).toContain(`${id} you opened`)
   // ほかのワークルームの AI には、待つよう言う
-  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  const other = act(USER, "workroom-add", { name: "椿", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   expect(act({ kind: "ai", workroom: { id: other } }, "answer-sheet-open", { book: "b1", binder: "q" })).toMatchObject({
     ok: false,
     detail: expect.stringContaining("another workroom"),
@@ -409,7 +411,8 @@ test("キャンセルすると、問うたワークルームの今の名前へ�
 test("参加した AI に、そのワークルームが開いて答えを待つシートを添える（相談されていれば、そう添える）。ほかのワークルームの物と、閉じた物は添えない", () => {
   const { act, room, open, settle, joined, putSheet, sheet } = world()
   const id = open().result?.sheet as string
-  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  const other = act(USER, "workroom-add", { name: "椿", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   expect(unmarked(joined(room) ?? "")).toContain(`sheet ${id}: question binder q in book b1`)
   expect(joined(room)).not.toContain("answer-sheet-consult-answer")
   expect(joined(other)).toBeUndefined()
@@ -507,7 +510,8 @@ test("クエスチョンのシートのうち画面に見せるのは、一番�
 
 test("参加した AI に、そのワークルームがサブミットを受けたアンサー控えを新しい順に 3 件と、残りの件数を添える。ほかのワークルームの物は添えない", () => {
   const { act, room, joinedReceipts, receipts } = world()
-  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  const other = act(USER, "workroom-add", { name: "椿", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   expect(joinedReceipts(room)).toBeUndefined()
   receipts(4, room)
   const text = unmarked(joinedReceipts(room) ?? "")
@@ -629,7 +633,8 @@ test("相談されていても、問うた AI が変えられるのはページ�
     t.act(actor, "page-update", { settings: { "@matomezu/base:page-paper-color": "#ffeedd" } }, { page: "q1" })
   const denied = { ok: false, reason: "denied", permission: ANSWERING_BINDER.id }
   consulted(t, id)
-  const other = t.act(USER, "workroom-add", { name: "梅", bird: "inko" }).result?.workroom as string
+  const other = t.act(USER, "workroom-add", { name: "梅", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   expect(paint({ kind: "ai", workroom: { id: other } })).toMatchObject(denied)
   expect(paint(t.ai)).toMatchObject(denied)
   expect(t.act(t.ai, "page-update", { title: "AI" }, { page: "q1" })).toMatchObject(denied)
@@ -642,7 +647,8 @@ test("答える: 問うた AI だけが、答えを待つ相談に答えられ�
     t.act(actor, "answer-sheet-consult-answer", { answers }, { record: id })
   expect(ans(t.ai, { note: "n1", text: "a" }).ok).toBe(false)
   consulted(t, id, consult("n1"), consult("n2", "seen", "q2"))
-  const other = t.act(USER, "workroom-add", { name: "梅", bird: "inko" }).result?.workroom as string
+  const other = t.act(USER, "workroom-add", { name: "梅", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   for (const actor of [{ kind: "ai", workroom: { id: other } } as const, USER, VISITOR, PAIRED_HOST])
     expect(ans(actor, { note: "n1", text: "a" }, { note: "n2", text: "b" }).ok).toBe(false)
   expect(ans(t.ai, { note: "n1", text: "a" })).toMatchObject(declined)

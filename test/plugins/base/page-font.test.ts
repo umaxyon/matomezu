@@ -1,4 +1,4 @@
-// ページの字の字体の並び（base/text/page-font.ts）: 今の言語の字の字体を先に、ほかは日本語を先に。窓の全体の既定（page-font.module.css）は日本語を先にした並び
+// ページの字の字体の並び（base/text/page-font.ts）: 今の言語の字の字体を先に、ほかは日本語を先に。窓の全体の既定（page-font.module.css。page-font のウィジェットが今の言語の並びで替える）は日本語を先にした並び
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"

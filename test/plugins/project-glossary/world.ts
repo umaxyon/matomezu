@@ -75,7 +75,7 @@ export function world() {
     return done
   }
   const room = (name: string) =>
-    act(USER, "@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
+    act(USER, "@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result?.workroom as string
   const a = room("a")
   const b = room("b")
   expect(act(USER, "@matomezu/base:admin-set", { workroom: a }).ok).toBe(true)

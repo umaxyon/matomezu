@@ -4,7 +4,8 @@ import { useId, useMemo } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import type { Bird } from "../birds"
-import { birdPalettesOf, originalPalette } from "../birds/colors"
+import { originalPalette } from "../birds"
+import { birdPalettesOf } from "../birds/colors"
 import { kit } from "../kit"
 import styles from "./Participant.module.css"
 import { Pick } from "./Pick"
@@ -24,7 +25,7 @@ export function BirdPalettePicks({
   const catalog = useCatalog().core
   const palettes = useMemo(() => birdPalettesOf(catalog), [catalog])
   const group = useId()
-  const value = palette ?? originalPalette(bird)
+  const value = palette ?? originalPalette(catalog, bird)
   const shown = palettes.find(p => p.id === value)
   return (
     <>

@@ -767,6 +767,7 @@ export const KO_BASE = {
   "@matomezu/base:Black Sesame": "검은깨",
   "@matomezu/base:Wisteria": "등나무",
   "@matomezu/base:Mint Chocolate": "민트 초콜릿",
+  "@matomezu/base:Bird kind": "새의 종류",
   "@matomezu/base:Bird palette": "새의 배색",
   "@matomezu/base:Unknown palette {id}": "알 수 없는 배색 {id}",
   "@matomezu/base:Line breaks in a paragraph": "문단 안의 줄바꿈",
@@ -1049,6 +1050,8 @@ export const KO_BASE = {
   "@matomezu/base:Cannot reach the matomezu server": "matomezu 서버에 연결할 수 없습니다",
   "@matomezu/base:Pages of disabled plugins move to the unreadable folder, and come back when the plugins are enabled again":
     '비활성화된 플러그인의 페이지는 "읽을 수 없음" 폴더로 이동하며, 플러그인을 다시 활성화하면 돌아옵니다',
+  "@matomezu/base:Opening matomezu on the user's screen turns these plugins off. Then reload this window":
+    "사용자 화면에서 matomezu를 열면 이 플러그인들이 비활성화됩니다. 그런 다음 이 창을 새로 고치세요",
   "@matomezu/base:⚠ Cannot be shown": "⚠ 표시할 수 없음",
   "@matomezu/base:An error occurred in {plugin}": "{plugin}에서 오류가 발생했습니다",
   "@matomezu/base:matomezu was updated": "matomezu가 업데이트되었습니다",

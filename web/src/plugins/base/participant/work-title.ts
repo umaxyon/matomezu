@@ -3,7 +3,7 @@
 // 書くのは AI のプログラムのフックと、ADE のワークスペースの表示名（どちらもホストが行う）。利用者の設定の項目で、書くのを止められる
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { translate } from "../../../core/i18n/i18n"
+import { type Lang, translate } from "../../../core/i18n/i18n"
 import { type RecordSource, readerOf } from "../../../core/record-source"
 import { langOf, type Settings, userSetting } from "../../../core/settings"
 import { kit } from "../kit"
@@ -26,13 +26,14 @@ const LEFT_TITLE = kit.message("{name} (left)")
 // セッション名に書く名前（作業名か、外れた会話の名前）。off は、利用者の設定が書くのを止めている（名前を書かない）
 export type WorkTitle = { kind: "title"; title: string } | { kind: "off" }
 
-// 利用者の設定 settings で、ワークルーム（id と名前 name）に参加しているセッションの作業名。
+// 利用者の設定 settings で、ワークルーム（id と名前 name）に参加しているセッションの作業名（言語は設定の言語。選んでいなければ fallback）。
 // 作業中なら作業の題名と名前、作業が無ければ空きと添え（管理者のワークルームは名前だけ）、作業を答える種類が無ければ名前だけ
 export function workTitleIn(
   catalog: CoreCatalog,
   settings: Settings,
   source: RecordSource,
   workroom: { id: string; name: string },
+  fallback: Lang = "en",
 ): WorkTitle {
   if (userSetting(catalog, settings, SESSION_RENAME.id) === false) return { kind: "off" }
   const work = workroomWorkFrom(catalog, source, workroom.id)
@@ -45,12 +46,15 @@ export function workTitleIn(
     return { kind: "title", title: workroom.name }
   return {
     kind: "title",
-    title: translate(catalog.messages, langOf(catalog, settings, "en"), IDLE_TITLE, { name: workroom.name }),
+    title: translate(catalog.messages, langOf(catalog, settings, fallback), IDLE_TITLE, { name: workroom.name }),
   }
 }
 
-// 利用者の設定 settings で、ワークルームの名前 name から外れた（別の会話が入った・利用者が外した）セッションに書く名前（一覧で、今の会話と見分ける）
-export function leftTitleIn(catalog: CoreCatalog, settings: Settings, name: string): WorkTitle {
+// 利用者の設定 settings で、ワークルームの名前 name から外れた（別の会話が入った・利用者が外した）セッションに書く名前（一覧で、今の会話と見分ける。言語は workTitleIn と同じ）
+export function leftTitleIn(catalog: CoreCatalog, settings: Settings, name: string, fallback: Lang = "en"): WorkTitle {
   if (userSetting(catalog, settings, SESSION_RENAME.id) === false) return { kind: "off" }
-  return { kind: "title", title: translate(catalog.messages, langOf(catalog, settings, "en"), LEFT_TITLE, { name }) }
+  return {
+    kind: "title",
+    title: translate(catalog.messages, langOf(catalog, settings, fallback), LEFT_TITLE, { name }),
+  }
 }

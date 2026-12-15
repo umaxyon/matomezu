@@ -18,7 +18,7 @@ import {
   workroomRows,
 } from "../../../web/src/plugins/base/participant/rows"
 
-const room = (id: string, name = id): Workroom => ({ id, name, bird: "inko", createdAt: "t" })
+const room = (id: string, name = id): Workroom => ({ id, name, bird: "@matomezu/base:bird-kind-inko", createdAt: "t" })
 const person = (id: string, workroom: string): Participant => ({
   id,
   state: "joined",

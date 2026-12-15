@@ -27,6 +27,7 @@ import {
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { hostSourceOrEmpty } from "./records"
+import { userLangIn } from "./texts"
 import { parseOr } from "./wire"
 
 // engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn）
@@ -34,10 +35,18 @@ export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean 
   return isChosenAdminWorkroomIn(readerOf(of.catalog.core, hostSourceOrEmpty(), [READS_ADMIN.subject]), workroom)
 }
 
-// engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON。設定が止めていれば off のまま）
-export function workTitle(of: Assembled, settings: string, workroom: string, name: string): string {
+// engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON。設定が止めていれば off のまま。
+// 言語は設定の言語の項目で、選んでいなければ userLang: 利用者の窓の今の言語）
+export function workTitle(of: Assembled, settings: string, userLang: string, workroom: string, name: string): string {
+  const catalog = of.catalog.core
   return JSON.stringify(
-    workTitleIn(of.catalog.core, restoreSettings(JSON.parse(settings)), hostSourceOrEmpty(), { id: workroom, name }),
+    workTitleIn(
+      catalog,
+      restoreSettings(JSON.parse(settings)),
+      hostSourceOrEmpty(),
+      { id: workroom, name },
+      userLangIn(catalog, userLang),
+    ),
   )
 }
 

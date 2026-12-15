@@ -43,8 +43,11 @@ function board() {
   }
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
   const project = (Object.values(w.records[A("project")] ?? {})[0] as Project).id
   const projectRecord = () => w.records[A("project")]?.[project] as Project

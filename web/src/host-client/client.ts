@@ -23,6 +23,7 @@ import type {
   Uninstalled,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
+import type { StartupCause } from "../store/options"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows } from "../store/state"
 
 // 起動のときに読むもの
@@ -69,15 +70,16 @@ export interface ServerRequests {
   putAsset(bytes: Blob): Promise<AssetPut>
   // アセット id の中身を読む URL（GET /api/assets/{id}）
   assetUrl(id: string): string
-  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物。追加プラグインのファイルは配らない（NO_PLUGIN_FILE_URL）
+  // プラグイン plugin が配るファイル path を読む URL。ビルトインプラグインは、ビルドが画面の隣の files/<名前>/ に写した物、追加プラグインは常駐が配る api/plugins/<id>/files/ の物。道が外を指すか、id がどちらにも当たらなければ NO_PLUGIN_FILE_URL
   pluginFileUrl(plugin: string, path: string): string
   // プラグイン plugin が配る JSON のファイル path を読む（同じファイルは 1 度だけ読み、覚える）。配れなければ E423、読めなければ E424 を投げる（失敗は覚えない）
   readPluginFile(plugin: string, path: string): Promise<unknown>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
-  // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（アンインストールはしない）。全部無効にできたら窓を読み直して disabled、
+  // 窓が組み込めなかった追加プラグイン plugins（name が id、reason が組めなかった理由の文）を、並びの順にホストで無効に戻す（アンインストールはしない。
+  // ホストは、自分で組めなかった物と同じく、理由を W037 に残す）。全部無効にできたら窓を読み直して disabled、
   // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
-  disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
+  disableScreenPlugins(plugins: readonly StartupCause[]): Promise<ScreenPluginsDisabled>
   // 入れた追加プラグイン id をアンインストールするのを頼む（窓は常駐の知らせで読み直す）。常駐が断るか（200 でない）つながらなければ E427 を投げる
   uninstallPlugin(id: string): Promise<Uninstalled>
   // 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数を、書かずに数えてもらう。常駐が断るか（200 でない）つながらなければ E428 を投げる

@@ -27,7 +27,7 @@ import type { UiCatalog } from "./plugin"
 export interface WidgetDef<S extends SlotId = SlotId> extends WidgetExtras {
   id: string // 本当の id（「プラグインの id:名前」。kit.name で作る）
   slots: readonly S[]
-  // 名前（パーツポジションの画面の行に出す）。並べ替え・隠せるスロット（ui/arrangement.ts の SlotDef）に置けるウィジェットは必ず書く（無ければ台帳アセンブルで E331）
+  // 名前（パーツポジションの画面の行に出す）。並べ替え・隠せるスロット（ui/arrangement.ts の SlotDef）に置けるウィジェットは書く（無いときは「プラグイン」の「core/catalog.ts」の決まり）
   title?: MessageKey
   // いつも出す物: パーツポジションで隠させない（ビルトインプラグインだけが書ける。追加プラグインが書けば E330）
   alwaysShown?: true

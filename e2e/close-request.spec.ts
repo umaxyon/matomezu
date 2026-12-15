@@ -21,7 +21,11 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
   // ワークルーム「とじ」の AI が担当の、作業中のチケット。これがそのワークルームの今の作業になる
-  const { room, headers } = await joinParticipant(page, "とじ", { bird: "inko", ids: ["room-とじ"], now: NOW })
+  const { room, headers } = await joinParticipant(page, "とじ", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-とじ"],
+    now: NOW,
+  })
   const added = await aiPerform(
     page,
     {
@@ -69,7 +73,11 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
-  const { room, headers } = await joinParticipant(page, "ゆき", { bird: "inko", ids: ["room-ゆき"], now: NOW })
+  const { room, headers } = await joinParticipant(page, "ゆき", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-ゆき"],
+    now: NOW,
+  })
   const added = await aiPerform(
     page,
     {

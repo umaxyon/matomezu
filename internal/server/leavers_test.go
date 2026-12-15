@@ -90,7 +90,7 @@ func TestDroppingAWaitingMessageTellsItsSender(t *testing.T) {
 				t.Fatalf("join = %s", got)
 			}
 			id := joined.Participant
-			if _, out := postPerform(t, srv, `{"action":"@matomezu/base:participant-accept","args":{"newWorkroom":{"name":"ひよこ","bird":"inko"},"discarding":{"workroom":"`+room+`","occupant":"`+old+`"}},"on":{"record":"`+id+`"},"lang":"ja","now":"2026-11-08T01:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
+			if _, out := postPerform(t, srv, `{"action":"@matomezu/base:participant-accept","args":{"newWorkroom":{"name":"ひよこ","bird":"@matomezu/base:bird-kind-inko"},"discarding":{"workroom":"`+room+`","occupant":"`+old+`"}},"on":{"record":"`+id+`"},"lang":"ja","now":"2026-11-08T01:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
 				t.Fatalf("accept = %s", out)
 			}
 		}, "left the workroom"},

@@ -30,7 +30,7 @@ func joinedWith(t *testing.T, srv, link, session, room, occupant string) string 
 // newRoom は、ワークルーム name を作り、その id を返す
 func newRoom(t *testing.T, srv, name string) string {
 	t.Helper()
-	_, made := postPerform(t, srv, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+name+`","bird":"inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
+	_, made := postPerform(t, srv, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+name+`","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
 	var out struct{ Result struct{ Workroom string } }
 	if json.Unmarshal([]byte(made), &out) != nil || out.Result.Workroom == "" {
 		t.Fatalf("workroom-add = %s", made)

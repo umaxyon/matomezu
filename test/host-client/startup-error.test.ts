@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { matomezuError, problem } from "../../web/src/core/errors"
 import type { ScreenPluginsDisabled } from "../../web/src/host-client/client"
 import { pluginsNotAdded, pluginsNotAddedError } from "../../web/src/host-client/startup-error"
+import type { StartupCause } from "../../web/src/store/options"
 
 const causes = [
   { name: "ex1", reason: "a" },
@@ -10,11 +11,11 @@ const causes = [
   { name: "ex3", reason: "c" },
 ]
 
-// 答えを順に返し、頼まれた ids を残す
+// 答えを順に返し、頼まれた id を残す
 function host(...answers: (ScreenPluginsDisabled | Error)[]) {
   const asked: (readonly string[])[] = []
-  const disable = async (ids: readonly string[]) => {
-    asked.push(ids)
+  const disable = async (plugins: readonly StartupCause[]) => {
+    asked.push(plugins.map(p => p.name))
     const next = answers.shift()
     if (!next) throw new Error("no answer")
     if (next instanceof Error) throw next

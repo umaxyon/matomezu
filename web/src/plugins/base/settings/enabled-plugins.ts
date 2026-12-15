@@ -189,13 +189,18 @@ const unmetLine = (u: UnmetDependency, labelOf: (id: string) => string, t: Say):
   }
 }
 
+// 有効にしたのに組めず、無効に戻された物の行
+const FAILED_LINE = (t: Say): Problem => ({
+  text: t("⚠ It could not be turned on. Tell its maker. Ask the AI for the reason"),
+})
+
 // 常駐が数えた問題の行（足りない依存先・読めない物のフォルダにある物・定義の一部が効いていない）
 export const hostLines = (
   { unreadable: count, warned, unmet, failed }: RowProblems,
   labelOf: (id: string) => string,
   t: Say,
 ): Problem[] => [
-  ...(failed ? [{ text: t("⚠ It could not be turned on. Tell its maker. Ask the AI for the reason") }] : []),
+  ...(failed ? [FAILED_LINE(t)] : []),
   ...unmet.map(u => unmetLine(u, labelOf, t)),
   ...(count
     ? [
@@ -213,7 +218,7 @@ export const hostLines = (
   ...(warned ? [{ text: t("⚠ Some of its definitions do not work. Ask the AI for details") }] : []),
 ]
 
-// プラグイン id の行の問題の行（この窓で描く所が止まった物と、有効なら常駐が数えた問題）。from は問題の元になる物（stopped は描く所が止まったプラグインの id、enabled は有効なプラグインの id、
+// プラグイン id の行の問題の行（この窓で描く所が止まった物と、有効なら常駐が数えた問題。無効でも、組めずに無効に戻された物はそう出す）。from は問題の元になる物（stopped は描く所が止まったプラグインの id、enabled は有効なプラグインの id、
 // problems・unreadable・own は rowProblemsOf に渡す物）
 export const problemsOf = (
   id: string,
@@ -232,5 +237,7 @@ export const problemsOf = (
     : []),
   ...(from.enabled.includes(id)
     ? hostLines(rowProblemsOf(id, from.problems, from.unreadable, from.own), labelOf, t)
-    : []),
+    : from.problems?.failed?.[id] !== undefined
+      ? [FAILED_LINE(t)]
+      : []),
 ]

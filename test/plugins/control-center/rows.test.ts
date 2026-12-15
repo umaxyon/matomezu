@@ -22,7 +22,7 @@ import {
 import { footerOf, NO_FOOTER, namesPlacedFooter, retreatOf } from "../../../web/src/plugins/control-center/screen/frame"
 
 const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow => ({
-  room: { id, name: id, bird: "inko", createdAt: "t" },
+  room: { id, name: id, bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
   state,
   admin,
   participant: NO_OCCUPANT,
