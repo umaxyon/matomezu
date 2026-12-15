@@ -16,7 +16,8 @@ export interface OutputSheet extends SheetAt {
   labels: SheetLabels
 }
 
-export function PrintOutput({ sheets }: { sheets: readonly OutputSheet[] }) {
+// background は、背景を刷るか
+export function PrintOutput({ sheets, background }: { sheets: readonly OutputSheet[]; background: boolean }) {
   const style = usePageLookStyle() // 外の枠は開いているページの見た目。印刷区画の中は、印刷区画ごとのページの見た目（SheetFrame）
   return createPortal(
     <div className={styles.output} style={style} data-print-output={sheets.length} aria-hidden="true">
@@ -29,7 +30,15 @@ export function PrintOutput({ sheets }: { sheets: readonly OutputSheet[] }) {
           data-print-sheet={pageNameOf(s)}
           data-sheet-page={s.page?.id}
         >
-          <SheetFrame zoom={1} entry={s.entry} page={s.page} sheet={s} measured={s.measured} labels={s.labels} />
+          <SheetFrame
+            zoom={1}
+            entry={s.entry}
+            page={s.page}
+            sheet={s}
+            background={background}
+            measured={s.measured}
+            labels={s.labels}
+          />
         </div>
       ))}
     </div>,

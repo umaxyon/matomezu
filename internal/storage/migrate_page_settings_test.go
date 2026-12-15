@@ -36,3 +36,30 @@ func TestPageTextColorsAreDropped(t *testing.T) {
 		}
 	}
 }
+
+// ページの設定から background-print の値だけを外す。ほかの項目と、持たないページは変えない
+func TestBackgroundPrintIsDropped(t *testing.T) {
+	sqliteOnly(t)
+	path := filepath.Join(t.TempDir(), "data.db")
+	beforeMigration(t, path, 78,
+		`INSERT INTO pages VALUES
+			('p1', '{"id":"p1","settings":{"@matomezu/base:background-print":"always","@matomezu/base:page-theme":"t"}}', 3, 'x'),
+			('p2', '{"id":"p2","settings":{"@matomezu/base:background-print":"never"},"title":"2"}', 1, 'x'),
+			('p3', '{"id":"p3"}', 5, 'x')`,
+	)
+	db := open(t, path).(*sqlStorage).db.DB
+	want := map[string]string{
+		"p1": `4 {"id":"p1","settings":{"@matomezu/base:page-theme":"t"}}`,
+		"p2": `2 {"id":"p2","title":"2"}`,
+		"p3": `5 {"id":"p3"}`,
+	}
+	for id, w := range want {
+		var got string
+		if err := db.QueryRow(`SELECT version || ' ' || body FROM pages WHERE id = ?`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != w {
+			t.Errorf("%s: got %s, want %s", id, got, w)
+		}
+	}
+}

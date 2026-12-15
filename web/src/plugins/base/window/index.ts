@@ -44,7 +44,7 @@ const atStart = (ctx: ScreenCommandContext, screen: OpenScreen | undefined): boo
 const recent = (ctx: ScreenCommandContext, start: boolean): OpenScreen | undefined =>
   [...screensOf(ctx)].reverse().find(s => atStart(ctx, s) === start)
 
-// 巣箱のコマンド（ステージのメニューの「コントロールセンター」）。コントロールセンター（窓を開いたときから開いているスクリーン）を見ていなければ、それをカレントスクリーンにし、
+// 巣箱のコマンド（フッタメニューの右端のボタン）。コントロールセンター（窓を開いたときから開いているスクリーン）を見ていなければ、それをカレントスクリーンにし、
 // 見ていれば、その前にカレントにしていたスクリーンへ戻す。コントロールセンターがカレントの間は、押された状態
 export const SCREEN_TOGGLE = kit.defineScreenCommand({
   id: "screen-toggle",

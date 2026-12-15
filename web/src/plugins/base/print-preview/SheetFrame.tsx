@@ -22,6 +22,7 @@ export function SheetFrame({
   entry,
   page,
   sheet,
+  background,
   measured,
   labels,
 }: {
@@ -29,6 +30,7 @@ export function SheetFrame({
   entry: string // ページを持つステージエントリの id
   page: Page | undefined
   sheet: SheetAt
+  background: boolean // 背景を刷るか
   measured: unknown
   labels: SheetLabels
 }) {
@@ -45,6 +47,7 @@ export function SheetFrame({
                   column={sheet.column}
                   row={sheet.row}
                   paper={{ w: sheet.w, h: sheet.h }}
+                  background={background}
                   measured={measured}
                 />
               </PageLook>
