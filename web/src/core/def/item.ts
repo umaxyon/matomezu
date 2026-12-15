@@ -82,6 +82,9 @@ export interface ConnectorItemDef<D extends ConnectorData = ConnectorData, Tt ex
     ConnectorItemExtras<D> {
   kind: "connector"
   holds?(lines: readonly D[], connectable: (id: string) => boolean): boolean
+  // 形の種類 from（始点）から to（終点）へつなげるか。書いたらそれが答えの全部で、ケイパビリティ connectable は見ない。
+  // 書かなければ、接点ハンドルから引けるのは connectable の形どうしで、perform と読む所は種類を確かめない。機能台帳に無い形については聞かれない（つなげる物として扱う）
+  connects?(from: ShapeItemDef, to: ShapeItemDef): boolean
 }
 
 // 表に入れるときの型（関数はメソッドの形なので、置いたデータの型の決まった定義も入る）

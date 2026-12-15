@@ -165,7 +165,7 @@ func readContextUse(raw json.RawMessage) (aiwire.ContextUse, bool) {
 	return use, true
 }
 
-// heardEventLocked は、参加者 id のセッションのフックが知らせた event（ツールの知らせなら、そのツールの鍵 tool）に応じて、停滞の様子を変える
+// heardEventLocked は、参加者 id のセッションのフックが知らせた event（ツールの知らせなら、そのツールの鍵 tool）に応じて、停滞の様子を変える。ターンが終わったなら、失敗した知らせも流し直す
 // （呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
 func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool string, now time.Time) bool {
 	switch event {
@@ -176,6 +176,7 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 		return h.calledByToolLocked(records, id, now)
 	case aiwire.EventTurnEnded:
 		h.permissionAnsweredLocked(id, "")
+		h.retryWakesHeld(id)
 	case aiwire.EventPermissionAsked:
 		h.permissionAskedLocked(id, tool)
 	}

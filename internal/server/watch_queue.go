@@ -220,6 +220,22 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	}
 }
 
+// retryWakesHeld は、参加者 id の、失敗して間を置いている知らせを、すぐ流せるようにする（ターンが終わり、会話が入力を待つので。h.mu を持って呼ぶ）。
+// 通り道が、会話が動くまで渡せないと答えた物（heldBy）は、その通り道の答えを待つので変えない
+func (h *Hub) retryWakesHeld(id string) {
+	waited := false
+	for i := range h.wakeQueue[id] {
+		it := &h.wakeQueue[id][i]
+		if it.lentTo == 0 && it.heldBy == 0 && !it.notBefore.IsZero() {
+			it.notBefore = time.Time{}
+			waited = true
+		}
+	}
+	if waited {
+		h.signalWakes(id)
+	}
+}
+
 // wakeText は、知らせ it を通り道に流す文（改行を受ける通り道には、AI 間メッセージを送り手の行と本文の行に分けて）
 func wakeText(it wakeItem, lim WakeLimits) string {
 	if lim.Breaks && it.kind == wakeMessage {

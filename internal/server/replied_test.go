@@ -159,3 +159,52 @@ func TestUnheardJoinedTextIsToldAgain(t *testing.T) {
 		t.Fatalf("told a third time: %q", n)
 	}
 }
+
+// ターンが動いていて渡せなかった知らせは、間を置いている間も、後ろの物と順に呼び出しの返事に載る
+func TestFailedWakeComesWithTheNextReplyInOrder(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	sendMessage(t, s.URL, a, "すずめ", "one")
+	sendMessage(t, s.URL, a, "すずめ", "two")
+	line, now := hub.OpenWakesWith("200", "", "", WakeLimits{}), time.Now()
+	out, ok := hub.nextWake(line, now)
+	if !ok {
+		t.Fatal("nothing flowed")
+	}
+	hub.AckWake(line.id, out.ID, aiwire.WakeFailed, now)
+	n := noticeOf(t, s.URL, b)
+	if one, two := strings.Index(n, `"one"`), strings.Index(n, `"two"`); one < 0 || two < one {
+		t.Fatalf("notice = %q", n)
+	}
+}
+
+// ターンが終われば、渡せずに間を置いている知らせをすぐ流す。会話が動くまで渡せないと答えた通り道の物は、その答えを待つ
+func TestTurnEndRetriesFailedWakes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		result string
+		flows  bool
+	}{{aiwire.WakeFailed, true}, {aiwire.WakeHeld, false}} {
+		s, hub := joinWorld(t, joinStore(t))
+		a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+		noticeOf(t, s.URL, b)
+		sendMessage(t, s.URL, a, "すずめ", "one")
+		line, now := hub.OpenWakesWith("200", "", "", WakeLimits{}), time.Now()
+		out, ok := hub.nextWake(line, now)
+		if !ok {
+			t.Fatal("nothing flowed")
+		}
+		hub.AckWake(line.id, out.ID, c.result, now)
+		if _, ok := hub.nextWake(line, now); ok {
+			t.Fatalf("%s: flowed again at once", c.result)
+		}
+		call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"SB","host":"200","event":"turn-ended"}`, nil)
+		if _, ok := hub.nextWake(line, now); ok != c.flows {
+			t.Errorf("%s: after the turn ended, flowed = %v, want %v", c.result, ok, c.flows)
+		}
+	}
+}

@@ -5,7 +5,7 @@
 //   exit と enter が同じ向きなら via は奇数個、違えば偶数個（0 個が L 字）。出る辺（左か右か）は via の位置から決まる。
 
 import type { Point } from "../../../plugin-api"
-import { passes, runsAlongEdge } from "../../base"
+import { passes, runsAlongEdge, type Side } from "../../base"
 import { centerOf, type Rect } from "./geom"
 
 // 線の向き（横か縦）
@@ -25,9 +25,6 @@ export interface Segment {
   lo: number
   hi: number
 }
-
-// 箱の辺。"t" は上、"r" は右、"b" は下、"l" は左
-export type Side = "t" | "r" | "b" | "l"
 
 // 線の端が出入りする辺と、その辺の上の割合（左右の辺は上から、上下の辺は左から。0〜1）
 export interface EndPlace {

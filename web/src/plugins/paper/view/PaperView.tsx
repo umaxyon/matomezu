@@ -68,6 +68,7 @@ import {
   shownRects,
 } from "../../base"
 import {
+  ConnectLayer,
   type FileDrop,
   modPressed,
   PaperFrame,
@@ -419,9 +420,17 @@ function PageItems({
     <ItemHandlersContext.Provider value={handlers}>
       <ItemOverlaysContext.Provider value={overlays}>
         <ShapeSceneProvider value={scene}>
-          {shapes.map(({ item, shift }) => (
-            <Item key={item.id} state={stateOf(item, shift)} zoom={stage.zoom} dragged={dragged} resizing={resizing} />
-          ))}
+          <ConnectLayer scene={scene}>
+            {shapes.map(({ item, shift }) => (
+              <Item
+                key={item.id}
+                state={stateOf(item, shift)}
+                zoom={stage.zoom}
+                dragged={dragged}
+                resizing={resizing}
+              />
+            ))}
+          </ConnectLayer>
         </ShapeSceneProvider>
       </ItemOverlaysContext.Provider>
     </ItemHandlersContext.Provider>
