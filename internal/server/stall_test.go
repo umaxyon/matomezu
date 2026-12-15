@@ -285,6 +285,11 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 			t.Fatalf("not stalled 13 minutes after the answer (key %q)", tool)
 		}
 	}
+	// 許可を求めている問いが無いときの答え（問いの無いときの割り込み）: 呼ばれたとは数えず、停滞のまま
+	heard(aiwire.EventPermissionAnswered, "", t1.Add(3*time.Hour))
+	if !stalled() {
+		t.Fatal("not stalled after an answer with no question waiting")
+	}
 }
 
 // 許可を求めている様子（askingPermission）は、窓の参加者の様子に載せ、変わったときに 1 度だけ知らせる。利用者が答えた知らせ（ツールの鍵があればその問い、
@@ -344,7 +349,7 @@ func TestAskingPermissionIsToldToTheWindow(t *testing.T) {
 	}
 	post(`{"sessionId":"S1","event":"tool-used","tool":"G"}`)
 	told(on, off)
-	// どの問いか分からない答え（Codex の matomezu run のキー・Claude Code の Interrupt）は、全部を下ろす
+	// どの問いへの答えか分からない（鍵の無い）答えは、全部を下ろす
 	post(`{"sessionId":"S1","event":"permission-asked","tool":"C"}`)
 	post(`{"sessionId":"S1","event":"permission-asked","tool":"D"}`)
 	post(`{"sessionId":"S1","event":"permission-answered"}`)

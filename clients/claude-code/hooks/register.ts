@@ -99,10 +99,19 @@ export const register: Register = on => {
 // tellAnswered は、許可の問いに利用者が答えて呼び出し call を許したことを常駐に知らせる（常駐に届かないときは何もしない）
 async function tellAnswered($: Parameters<Hook<"tool.run">>[0], call: Asked) {
   try {
-    const input = answeredInput(await $.session.id(), (await $.session.info()).transcriptPath, call)
+    const input = answeredInput(await $.session.id(), await transcriptOf($), call)
     await $.process.run(ANSWERED, { env: await $.process.hookEnv(), stdin: input })
   } catch {
     // 常駐に届かない
+  }
+}
+
+// transcriptOf は、この会話の記録のパス（読めなければ空。答えた知らせは、記録が無くても送る）
+async function transcriptOf($: Parameters<Hook<"tool.run">>[0]): Promise<string> {
+  try {
+    return (await $.session.info()).transcriptPath
+  } catch {
+    return ""
   }
 }
 
