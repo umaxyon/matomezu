@@ -1190,6 +1190,8 @@ export const ES_BASE = {
   "@matomezu/base:New buttons": "Botones de creación",
   "@matomezu/base:Page on the stage": "Página en el escenario",
   "@matomezu/base:Make the book of the page tour": "Crear el libro del recorrido de páginas",
+  "@matomezu/base:Make the practice AI": "Crear la IA de práctica",
+  "@matomezu/base:Practice AI": "IA de práctica",
   "@matomezu/base:Editing pages": "Editar páginas",
   "@matomezu/base:Page tour: toolbox": "Pulse aquí una forma y luego la página para colocarla.",
   "@matomezu/base:Footer row": "Fila inferior",
