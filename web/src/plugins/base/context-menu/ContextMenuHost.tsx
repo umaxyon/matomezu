@@ -30,6 +30,7 @@ import { useReadPluginState } from "../../../ui/plugin-state-hooks"
 import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { fitInside } from "../utils/fit"
 import { onPressAnywhere } from "../utils/iframes"
 import { topModal, useLayerOrigin } from "../utils/layer"
@@ -37,7 +38,7 @@ import { useAnchorContextMenu } from "./anchor-context"
 import styles from "./ContextMenuHost.module.css"
 import { MenuRow } from "./MenuRow"
 import { pressedAnchorAt, useRememberPressedAnchor } from "./pressed-anchor"
-import { PRESSED_ANCHOR } from "./states"
+import { OPENED_MENU_LANDMARK, PRESSED_ANCHOR } from "./states"
 
 export function ContextMenuHost() {
   useRememberPressedAnchor()
@@ -106,7 +107,15 @@ function ContextMenu({
   useEffect(() => {
     if (empty) closeContextMenu()
   }, [empty, closeContextMenu])
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement | null>(null)
+  const landmark = useLandmarkRef<HTMLDivElement>(OPENED_MENU_LANDMARK)
+  const attach = useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el
+      landmark(el)
+    },
+    [landmark],
+  )
   const [at, setAt] = useState<Point>(menu.at)
   // 測った大きさで、窓からはみ出さない位置にする
   useLayoutEffect(() => {
@@ -157,7 +166,7 @@ function ContextMenu({
   ].filter(group => group.length > 0)
   return (
     <div
-      ref={ref}
+      ref={attach}
       className={styles.menu}
       role="menu"
       aria-label={t("Menu")}

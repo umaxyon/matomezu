@@ -1186,18 +1186,18 @@ export const PT_BR_BASE = {
   "@matomezu/base:Page on the stage": "Página no palco",
   "@matomezu/base:Make the book of the page tour": "Criar o livro do tour de páginas",
   "@matomezu/base:Editing pages": "Editar páginas",
-  "@matomezu/base:Page tour: new":
-    "Crie aqui um livro, uma pasta ou uma página. Vamos abrir um livro de amostra e ver como editar suas páginas.",
-  "@matomezu/base:Page tour: page":
-    "Esta é uma página. Pressione uma forma para selecioná-la, arraste para movê-la e clique duas vezes para escrever nela.",
-  "@matomezu/base:Page tour: tools":
-    "Troca a ferramenta: a ferramenta de seleção para editar e a ferramenta de mão para mover a visualização. Com a pressão direita, você escolhe entre todas.",
-  "@matomezu/base:Page tour: book menu":
-    "O nome do livro. Pressione para abrir o menu do livro: desfazer, configurações do livro, imprimir e mais.",
   "@matomezu/base:Page tour: toolbox": "Pressione uma forma aqui e depois a página para colocá-la.",
-  "@matomezu/base:Page tour: undo": "Desfaz e refaz suas alterações. Ctrl+Z também funciona (⌘Z no Mac).",
+  "@matomezu/base:Footer row": "Rodapé",
+  "@matomezu/base:Add page button": "Botão de adicionar página",
+  "@matomezu/base:Page tour: new":
+    "Crie aqui um **livro**, uma **pasta** ou uma **página**.\n\nVamos abrir um livro de amostra e ver como editar suas páginas.",
+  "@matomezu/base:Page tour: page":
+    "Esta é uma página do tipo **desenho**.\n\nColoque e mova formas livremente para desenhar do zero, ou peça a uma IA: “crie uma página de desenho sobre …”.",
+  "@matomezu/base:Page tour: tools":
+    "Troque de ferramenta aqui.\n\nCada clique passa para a próxima:\n\n- **Ferramenta de seleção**\n- **Ferramenta de mão**\n- **Ferramenta pássaro**\n\nVocê também pode manter pressionado o botão direito do mouse e escolher no **menu de pressão direita**.",
+  "@matomezu/base:Page tour: footer row": "O rodapé mostra o **nome do livro** e, ao lado, suas **páginas** em abas.",
+  "@matomezu/base:Page tour: add page": "Clique aqui para escolher um tipo e adicionar uma página.",
+  "@matomezu/base:Page tour: undo": "Desfaz e refaz suas alterações.\n\n**Ctrl+Z** também funciona (**⌘Z** no Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Com a ferramenta pássaro, pressione algo na página para deixar uma nota para uma IA. Você pode usá-la enquanto uma IA estiver participando.",
-  "@matomezu/base:Page tour: tabs":
-    "As páginas do livro. Pressione uma aba para abrir sua página e + para adicionar uma página.",
+    "Com a **ferramenta pássaro**, pressione algo na página para deixar uma nota para uma IA.\n\nVocê pode usá-la enquanto uma IA estiver participando.",
 } as const satisfies Partial<Record<MessageKey, string>>

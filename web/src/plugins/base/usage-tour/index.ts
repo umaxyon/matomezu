@@ -1,8 +1,10 @@
 // 使い方のツアー: 列挙 usage-tour と、一覧のダイアログを開くコマンド
 export { PAGE_TOUR, PAGE_TOUR_BOOK_MAKE, TOUR_BOOK, TOUR_EXAMPLES_CHECK } from "./page-tour"
 export {
+  type ADD_PAGE_LANDMARK,
   type BIRD_TOOL_LANDMARK,
   type BOOK_NAME_LANDMARK,
+  type FOOTER_ROW_LANDMARK,
   type LIBRARY_NEW_LANDMARK,
   type PAGE_TABS_LANDMARK,
   PAGE_TOUR_LANDMARKS,

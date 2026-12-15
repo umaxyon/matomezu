@@ -437,16 +437,16 @@ function watchRequests(page: Page) {
   return { sent, failed }
 }
 
-// 「ページの直し方」のスポットが順に指す物（書庫の［新規作成］・ページ・道具の切り替え・ブック名・ツールボックス・元に戻す・鳥ツール〈参加している AI が無いので、道具の切り替え〉・ページのタブ）
+// 「ページの直し方」のスポットが順に指す物（書庫の［新規作成］・ページ・道具の切り替え・フッタ行・ページを足す＋・ツールボックス・元に戻す・鳥ツール〈参加している AI が無いので、道具の切り替え〉・ページのタブ）
 const PAGE_TOUR_POINTS = [
   'button:has-text("ブック新規作成")',
   "[data-stage]",
   "button[data-ring]",
-  "[data-book-name] button",
+  "[data-stage] + div, div:has(> [data-book-name])",
+  'button[aria-label="ページを足す"]',
   '[role="toolbar"]',
   'button[aria-label^="元に戻す"]',
   "button[data-ring]",
-  "[data-page-tabs]",
 ]
 const PAGE_TOUR_SPOTS = PAGE_TOUR_POINTS.length
 
@@ -544,7 +544,7 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
   await joinedAiAuth()
   await page.goto(CONTROL_CENTER_URL)
   await startPageTour(page)
-  for (let at = 2; at <= 7; at++) {
+  for (let at = 2; at <= PAGE_TOUR_SPOTS; at++) {
     await page.keyboard.press("ArrowRight")
     await expect(tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`)).toBeVisible()
   }
