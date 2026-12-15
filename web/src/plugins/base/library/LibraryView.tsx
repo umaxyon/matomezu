@@ -408,51 +408,53 @@ export function LibraryView({ className }: { className?: string } = {}) {
                 ))}
               </nav>
               {showsTools && (
-                <div className={styles.tools} ref={newLandmark}>
-                  {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
-                  {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
-                  {bookNew.shown && (
-                    <ActionButton
-                      raised
-                      disabled={!bookNew.enabled}
-                      onClick={() => bookNew.run({ folder: shownFolder })}
-                    >
-                      <span className={styles.create}>
-                        <RowIcon row={{ kind: "book", type: NO_TYPE }} className={styles.icon} />
-                        {t("Create book")}
-                      </span>
-                    </ActionButton>
-                  )}
-                  {folderNew.shown && (
-                    <ActionButton
-                      raised
-                      disabled={!folderNew.enabled}
-                      onClick={() => folderNew.run({ folder: shownFolder })}
-                    >
-                      <span className={styles.create}>
-                        <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
-                        {t("New folder")}
-                      </span>
-                    </ActionButton>
-                  )}
-
-                  {pageInto !== undefined && pageNew.shown && (
-                    <span ref={addPage} onPointerDown={addPageMenu.pressed}>
+                <div className={styles.tools}>
+                  <div className={styles.creates} ref={newLandmark}>
+                    {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
+                    {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
+                    {bookNew.shown && (
                       <ActionButton
                         raised
-                        disabled={!pageNew.enabled}
-                        onClick={() => {
-                          const r = addPage.current?.getBoundingClientRect()
-                          if (r) addPageMenu.open({ x: r.left, y: r.bottom + 4 }, { folder: pageInto })
-                        }}
+                        disabled={!bookNew.enabled}
+                        onClick={() => bookNew.run({ folder: shownFolder })}
                       >
                         <span className={styles.create}>
-                          <RowIcon row={{ kind: "page", type: NO_TYPE }} className={styles.icon} />
-                          {t("Create page")}
+                          <RowIcon row={{ kind: "book", type: NO_TYPE }} className={styles.icon} />
+                          {t("Create book")}
                         </span>
                       </ActionButton>
-                    </span>
-                  )}
+                    )}
+                    {folderNew.shown && (
+                      <ActionButton
+                        raised
+                        disabled={!folderNew.enabled}
+                        onClick={() => folderNew.run({ folder: shownFolder })}
+                      >
+                        <span className={styles.create}>
+                          <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
+                          {t("New folder")}
+                        </span>
+                      </ActionButton>
+                    )}
+
+                    {pageInto !== undefined && pageNew.shown && (
+                      <span ref={addPage} onPointerDown={addPageMenu.pressed}>
+                        <ActionButton
+                          raised
+                          disabled={!pageNew.enabled}
+                          onClick={() => {
+                            const r = addPage.current?.getBoundingClientRect()
+                            if (r) addPageMenu.open({ x: r.left, y: r.bottom + 4 }, { folder: pageInto })
+                          }}
+                        >
+                          <span className={styles.create}>
+                            <RowIcon row={{ kind: "page", type: NO_TYPE }} className={styles.icon} />
+                            {t("Create page")}
+                          </span>
+                        </ActionButton>
+                      </span>
+                    )}
+                  </div>
                   <HistoryButtons />
                 </div>
               )}

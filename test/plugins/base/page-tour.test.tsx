@@ -12,6 +12,7 @@ import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { performIn, type World } from "../../../web/src/core/perform-world"
 import type { AnyPage } from "../../../web/src/core/schema/book"
 import { currentScreen } from "../../../web/src/core/window"
+import type { ExampleDef } from "../../../web/src/plugins/base/examples"
 import { landmarkElement } from "../../../web/src/plugins/base/landmark/landmarks"
 import { MAIL } from "../../../web/src/plugins/base/mail"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
@@ -21,8 +22,8 @@ import { startPlaceOf, TOUR_RUN } from "../../../web/src/plugins/base/tour-run/s
 import {
   PAGE_TOUR,
   PAGE_TOUR_BOOK_MAKE,
-  PAGE_TOUR_CHECK,
   TOUR_BOOK,
+  TOUR_EXAMPLES_CHECK,
 } from "../../../web/src/plugins/base/usage-tour/page-tour"
 import { BIRD_TOOL_LANDMARK, TOOL_SWITCH_LANDMARK } from "../../../web/src/plugins/base/usage-tour/page-tour-landmarks"
 import {
@@ -33,11 +34,11 @@ import {
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { RIGHT_PRESS_PICTURE } from "../../../web/src/plugins/control-center/usage-tour"
 import { TOUR_REPORT } from "../../../web/src/plugins/tour/actions"
-import { DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { pluginKit } from "../../../web/src/store/kit"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import type { DoneBulk } from "../../../web/src/store/state"
-import { definePluginUi } from "../../../web/src/ui/plugin"
+import { type AnyPluginUi, definePluginUi } from "../../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
@@ -201,6 +202,22 @@ test("参加している AI が無ければ、鳥ツールを指すスポット�
   expect(pointed()?.tagName).toBe("SPAN")
 })
 
+const BINDER_EXAMPLE = "@matomezu/slide-page:cover" // スライド（いつもバインダに入るタイプ）の作例
+// ページのタイプの定義の、claim が true と答える作例だけが使い方のツアー tour を名乗る形
+const claiming = <T extends { examples?: readonly ExampleDef[] }>(
+  types: readonly T[],
+  claim: (id: string) => boolean,
+  tour: string = PAGE_TOUR.id,
+) =>
+  types.map(t => ({
+    ...t,
+    ...(t.examples && {
+      examples: t.examples.map(({ usageTour: _, ...e }) =>
+        claim(e.id) ? { ...e, usageTour: tour as typeof PAGE_TOUR.id } : e,
+      ),
+    }),
+  }))
+
 // ツアー用データなしでもビジターの窓に出せると名乗るツアー（スポットはツアー用のブックを開くか、開けなければ絵を見せる）
 function namedTour() {
   const kit = pluginKit("@ex/tours", defineMessages({ "Named tour": { en: "Named tour", ja: "名乗るツアー" } }))
@@ -236,7 +253,12 @@ test("名乗るツアーは、ビジターの窓ではツアー用データを�
 })
 
 test("名乗るツアーも、利用者の窓ではツアー用のブックを作って開き、絵は見せない", () => {
-  const store = renderScreen({ added: [namedTour()] })
+  const plugins: AnyPluginUi[] = BUILTIN_UI.map(p =>
+    p.id === "@matomezu/drawing"
+      ? { ...p, pageTypes: claiming(p.pageTypes ?? [], id => id === "@matomezu/drawing:system", NAMED_KEY.id) }
+      : p,
+  )
+  const store = renderScreen({ plugins, added: [namedTour()] })
   act(() => store.receive(rows(), []))
   const screens = store.state.getState().window.screens.length
   start(store, "名乗るツアー")
@@ -286,28 +308,57 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
-test("ツアー用データのアクションが無い・利用者だけの物でない・スポットの madeBook が tourData に無い・作例が無いときは error", () => {
+test("ツアー用データのアクションが無い・利用者だけの物でない・スポットの madeBook が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
     )
     const catalog = buildCoreCatalog({ ...parts, enumValues })
-    return [...USAGE_TOUR_CHECK(catalog), ...PAGE_TOUR_CHECK(catalog)].map(p => p.code)
+    return [...USAGE_TOUR_CHECK(catalog), ...TOUR_EXAMPLES_CHECK(catalog)].map(p => p.code)
   }
   const spots = [{ text: "Page tour: new" }]
   expect(codes({})).toEqual([])
   expect(codes({ visitors: WITHOUT_TOUR_DATA })).toEqual([])
   expect(codes({ tourData: ["@matomezu/base:nothing"], spots })).toEqual(["E452"])
-  expect(codes({ tourData: ["@matomezu/base:book-create"], spots })).toEqual(["E453"])
+  expect(codes({ tourData: ["@matomezu/base:book-create"], spots })).toEqual(["E453", "E456"])
   expect(codes({ spots: [{ ...spots[0], madeBook: "@matomezu/base:nothing" }] })).toEqual(["E454"])
-  const without = {
-    ...BUILTIN_PARTS,
-    pageTypes: BUILTIN_PARTS.pageTypes.map(t => ({
-      ...t,
-      examples: t.examples?.filter(e => e.id !== "@matomezu/drawing:usecase"),
-    })),
+})
+
+test('ツアー用データの、書庫が対象のアクションが readsPages: "meta" を書いていなければ error', () => {
+  const codes = (readsPages: "meta" | undefined) => {
+    const actions = BUILTIN_PARTS.actions.map(a => {
+      if (a.id !== PAGE_TOUR_BOOK_MAKE.id) return a
+      const { readsPages: _, ...rest } = a
+      return readsPages ? { ...rest, readsPages } : rest
+    }) as typeof BUILTIN_PARTS.actions
+    return USAGE_TOUR_CHECK(buildCoreCatalog({ ...BUILTIN_PARTS, actions })).map(p => p.code)
   }
-  expect(codes({}, without)).toContain("E455")
+  expect(codes("meta")).toEqual([])
+  expect(codes(undefined)).toEqual(["E456"])
+})
+
+test("使い方のツアーを名乗った作例がブックの中に写せなければ error。名乗る作例が 1 つも無いのは error にしない", () => {
+  const problems = (claim: (id: string) => boolean) =>
+    TOUR_EXAMPLES_CHECK(
+      buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: claiming(BUILTIN_PARTS.pageTypes, claim) }),
+    ).map(p => [p.code, "params" in p && p.params.example === BINDER_EXAMPLE])
+  expect(problems(id => id === "@matomezu/drawing:system")).toEqual([])
+  expect(problems(() => false)).toEqual([])
+  expect(problems(id => id === BINDER_EXAMPLE)).toEqual([["E455", true]])
+})
+
+test("ツアー用データに作例が要るツアーは、名乗る作例が無い組み立てでは一覧に出さない", () => {
+  const listed = (plugins: readonly AnyPluginUi[]) => {
+    const store = renderScreen({ plugins })
+    act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
+    const text = screen.getByRole("dialog", { name: "使い方のツアー" }).textContent
+    cleanup()
+    return text
+  }
+  expect(listed(BUILTIN_UI)).toContain("ページの直し方")
+  const without = listed(BUILTIN_UI.filter(p => !["@matomezu/drawing", "@matomezu/flowchart"].includes(p.id)))
+  expect(without).toContain("画面のあらまし")
+  expect(without).not.toContain("ページの直し方")
 })
 
 // useWindowOnlyWrites が描くたびに返した値の並び（store の windowOnly とは別に、描き直されたかを見る）

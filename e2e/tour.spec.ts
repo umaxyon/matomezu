@@ -516,6 +516,8 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
     await expect.poll(() => holeHolds(page, PAGE_TOUR_POINTS[at - 1]!), { message: `spot ${at}` }).toBe(true)
     await page.screenshot({ path: `test-results/tour-page-${at}.png` })
     expect(urlStages(page)).toEqual([])
+    // 書庫の［新規作成］は、作るボタンだけを囲む（隣の元に戻すは囲まない）
+    if (at === 1) expect(await holeHolds(page, 'button[aria-label^="元に戻す"]')).toBe(false)
   }
   await afterFrames(page)
   const duringTour = sent.filter(r => r.path.startsWith("/api/")).map(r => `${r.method} ${r.text}`)

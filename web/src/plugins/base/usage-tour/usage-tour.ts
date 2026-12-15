@@ -25,6 +25,8 @@ export const TOUR_PICTURE = kit.defineEnum({
 const TEXT = z.string().min(1)
 // 値 visitors の、ビジターの窓ではツアー用データを作らずに出す
 export const WITHOUT_TOUR_DATA = "without-tour-data"
+// 値 examples の、ツアー用データに作例が要る
+export const EXAMPLES_REQUIRED = "required"
 const USAGE_SPOT = z.strictObject({
   text: TEXT,
   landmark: enumRef(LANDMARK.id).optional(),
@@ -47,6 +49,8 @@ export const USAGE_TOUR = kit.defineEnum({
     tourData: z.array(TEXT).min(1).optional(),
     // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
     visitors: z.literal(WITHOUT_TOUR_DATA).optional(),
+    // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: required なら、名乗った作例が 1 つも無い組み立てでは、ツアー用データを作る窓の一覧に出さない
+    examples: z.literal(EXAMPLES_REQUIRED).optional(),
   }),
 })
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
@@ -57,7 +61,7 @@ export const TourDataArgsSchema = z.strictObject({ tour: z.string().min(1) })
 // スポットの madeBook が名指すアクションが返す物のうち、開くブックと、そのページ（無ければ最初のページ）
 export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string().min(1).optional() })
 
-// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが行い（E453。AI に見せず、行わせない）、スポットの madeBook は tourData のどれか（E454）
+// 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが行い（E453。AI に見せず、行わせない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook は tourData のどれか（E454）
 export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
   enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {
     const data = v.data as UsageTourData
@@ -65,7 +69,10 @@ export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
     const actions = named.flatMap(action => {
       const def = catalog.actions.get(action)
       if (!def) return [problem("E452", { id: v.id, action })]
-      return def.userOnly === true ? [] : [problem("E453", { id: v.id, action })]
+      return [
+        ...(def.userOnly === true ? [] : [problem("E453", { id: v.id, action })]),
+        ...(def.target !== "library" || def.readsPages === "meta" ? [] : [problem("E456", { id: v.id, action })]),
+      ]
     })
     const opened = data.spots.flatMap((s, i) =>
       s.madeBook === undefined || named.includes(s.madeBook)

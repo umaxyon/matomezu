@@ -268,7 +268,8 @@ export const ERRORS = {
   E452: "usage tour {id}: tourData names {action}, which is not an action",
   E453: "usage tour {id}: tourData names {action}, which is not userOnly (only the user makes the data of a tour)",
   E454: "usage tour {id}: spot {spot} opens the book made by {action}, which is not in its tourData",
-  E455: "the tour book of {action}: the example {example} is missing, goes in a binder or draws from other examples, so it cannot be put in a book",
+  E455: "example {example}: it names the usage tour {tour} to be put in its tour book, but it goes in a binder or draws from other examples, so it cannot be put in a book",
+  E456: 'usage tour {id}: tourData names {action}, whose target is the library, without readsPages: "meta" (a window does not hold the contents of every book, so the tour could not start)',
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

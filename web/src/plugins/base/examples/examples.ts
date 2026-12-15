@@ -3,7 +3,7 @@
 // 中身は言語を受けて組む 1 つの関数で、文だけを文言の表の訳で替える（AI には en で見せる）
 
 import { readablePage } from "../../../core/book-read"
-import type { ActionId, MessageKey, PageTypeId } from "../../../core/catalog"
+import type { ActionId, EnumValueTable, MessageKey, PageTypeId } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { problem } from "../../../core/errors"
 import { type Lang, translate } from "../../../core/i18n/i18n"
@@ -30,6 +30,9 @@ export interface ExampleDef {
   whenToUse: MessageKey
   aiDescription: string
   content(t: (key: MessageKey) => string): ExampleContent
+  // ツアー用データに写す使い方のツアー（列挙 usage-tour の値の id。値に examples を書いたツアー）。写す並びは、機能台帳の作例の順。
+  // ブックの中に 1 枚で写せる作例（バインダに入るタイプでなく、ほかの作例から描かない）だけが書ける（E455）
+  usageTour?: keyof EnumValueTable
 }
 
 declare module "../../../core/catalog" {
@@ -55,6 +58,10 @@ export function examplesOf(catalog: CoreCatalog): Example[] {
     (t.examples ?? []).map(def => ({ type: t.id as PageTypeId, def })),
   )
 }
+
+// 使い方のツアー tour のツアー用データに写すと名乗った作例（機能台帳の作例の順）
+export const tourExamplesOf = (catalog: CoreCatalog, tour: string): Example[] =>
+  examplesOf(catalog).filter(e => e.def.usageTour === tour)
 
 // 作例 example を言語 lang で組んだページ（id は作例の id。書庫に無いページとして描き、写すときに id を振り直す）
 export function examplePage(catalog: CoreCatalog, example: Example, lang: Lang): ItemPage {
