@@ -279,12 +279,12 @@ test("書庫から開く: 参加者の AI の担当のチケットを増やし�
     expect(json, JSON.stringify(body)).toMatchObject({ ok: true })
     return json.result
   }
-  type Project = { id: string; lanes: { kind: string; id?: string; working?: true }[] }
+  type Project = { id: string; workingLane?: string; lanes: { kind: string; id?: string }[] }
   if ((await storedRecords<Project>(setup.request, "@matomezu/taskboard:project")).length === 0)
     await perform({ action: "@matomezu/taskboard:project-add", args: { name: "P" } })
   const project = (await storedRecords<Project>(setup.request, "@matomezu/taskboard:project"))[0]!
   // 作業中でないレーンに置く（担当のワークルームは空きのまま）
-  const lane = project.lanes.find(l => l.kind === "lane" && l.working !== true)!.id!
+  const lane = project.lanes.find(l => l.kind === "lane" && l.id !== project.workingLane)!.id!
   let made = 0
   for (const tickets of LIBRARY_TICKETS) {
     for (; made < tickets; made++)

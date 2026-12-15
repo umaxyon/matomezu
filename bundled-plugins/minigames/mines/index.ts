@@ -41,7 +41,7 @@ export const MINES_GAME = kit.defineSubject({
   id: "mines-game",
   title: "mines game",
   aiDescription:
-    "A minesweeper game: place (card: in the first working lane of the top task board, lane: beside its lanes, area: the content area), level (beginner, intermediate or expert), helper (the workroom the user asks for hints), w and h (columns and rows), count (mines), cells (w×h characters, row by row from the top left: . closed, F flag, 0-8 open with the number of mines around it, * the mine that was opened), status (playing, won, lost, ended), hint (the last hint of an AI: the square, open or flag, and why) and waiting (the id of the letter asking an AI for a hint). Open and flag squares with mines-open and mines-flag, as the user does.",
+    "A minesweeper game: place (card: in the working lane of the top task board, lane: beside its lanes, area: the content area), level (beginner, intermediate or expert), helper (the workroom the user asks for hints), w and h (columns and rows), count (mines), cells (w×h characters, row by row from the top left: . closed, F flag, 0-8 open with the number of mines around it, * the mine that was opened), status (playing, won, lost, ended), hint (the last hint of an AI: the square, open or flag, and why) and waiting (the id of the letter asking an AI for a hint). Open and flag squares with mines-open and mines-flag, as the user does.",
   record: RECORD,
   keys: {
     startedAt: { type: "text", of: g => g.startedAt },

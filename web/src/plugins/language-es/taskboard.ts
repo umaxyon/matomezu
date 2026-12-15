@@ -239,7 +239,8 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "Heredar",
   "@matomezu/taskboard:Follow the project's ticket size": "Seguir el tamaño de ticket del proyecto",
   "@matomezu/taskboard:Make it the done lane": "Convertir en el carril de terminados",
-  "@matomezu/taskboard:Make it a working lane": "Convertir en un carril de trabajo",
+  "@matomezu/taskboard:Make it the working lane": "Convertir en el carril de trabajo",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?": "{name} es ahora el carril de trabajo. ¿Cambiarlo?",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "{name} es ahora el carril de terminados. ¿Cambiarlo?",
   "@matomezu/taskboard:Change it": "Cambiar",
   "@matomezu/taskboard:Keep it": "Conservar",
@@ -408,7 +409,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Etiquetas de tickets**.\n\nDefina las etiquetas con las que clasifica los tickets.\n\nEscriba en el **prompt de la etiqueta** para qué tickets es, y la IA lo tendrá en cuenta al crear un ticket.\n\n(El resultado depende del modelo.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Carriles**.\n\nAñada todos los carriles que quiera. Recomendamos definir dos funciones:\n\n- **Carril de trabajo**: al asignar un ticket, pasa aquí automáticamente\n- **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí\n\nUn proyecto solo puede tener un carril de terminados.",
+    "**Carriles**.\n\nAñada todos los carriles que quiera. Recomendamos definir dos funciones:\n\n- **Carril de trabajo**: al asignar un ticket, pasa aquí automáticamente\n- **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí\n\nUn proyecto solo puede tener un carril de trabajo y uno de terminados.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Pida a una IA que cree un **ticket**.\n\nEl botón aparece cuando se ha unido una IA.",
   "@matomezu/taskboard:Taskboard tour: switch":

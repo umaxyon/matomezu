@@ -223,11 +223,12 @@ test("チケット履歴は新しい順", () => {
   expect(newestFirst([line("a", "T1", "x"), line("b", "T1", "x")]).map(h => h.id)).toEqual(["b", "a"])
 })
 
-test("カレントチケットになれるのは、担当に入っていて作業中の印のあるレーンにあるチケット（担当の 2 人目でも。閉じたプロジェクトでも）", () => {
+test("カレントチケットになれるのは、担当に入っていて作業中のレーンにあるチケット（担当の 2 人目でも。閉じたプロジェクトでも）", () => {
   const working = project("p1", {
+    workingLane: "doing",
     lanes: [
       { kind: "lane", id: "todo", name: "未着手", prompt: "", cardSize: "inherit" },
-      { kind: "lane", id: "doing", name: "作業中", prompt: "", cardSize: "inherit", working: true },
+      { kind: "lane", id: "doing", name: "作業中", prompt: "", cardSize: "inherit" },
       { kind: "unsorted", shown: false },
     ],
   })
@@ -240,10 +241,11 @@ test("カレントチケットになれるのは、担当に入っていて作�
   expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"], project: "p2" }), "r1", closed)).toBe(true)
 })
 
-test("完了のレーンに作業中の印は付けられない（プロジェクトの形が断る）", () => {
+test("1 つのレーンが完了と作業中を兼ねない（プロジェクトの形が断る）", () => {
   const p = project("p1", {
+    workingLane: "done",
     lanes: [
-      { kind: "lane", id: "done", name: "完了", prompt: "", cardSize: "inherit", working: true },
+      { kind: "lane", id: "done", name: "完了", prompt: "", cardSize: "inherit" },
       { kind: "unsorted", shown: false },
     ],
   })
@@ -288,9 +290,10 @@ test("レーンのチケットカードの大きさは、レーンの cardSize�
 
 test("ワークルームの作業の様子は、カレントワークが指すチケットがカレントチケットなら作業中、無ければ空き。行の下の 1 行と同じ判定", () => {
   const p = project("p1", {
+    workingLane: "doing",
     lanes: [
       { kind: "lane", id: "todo", name: "未着手", prompt: "", cardSize: "inherit" },
-      { kind: "lane", id: "doing", name: "作業中", prompt: "", cardSize: "inherit", working: true },
+      { kind: "lane", id: "doing", name: "作業中", prompt: "", cardSize: "inherit" },
       { kind: "unsorted", shown: false },
     ],
   })
