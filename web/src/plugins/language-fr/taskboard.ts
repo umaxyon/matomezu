@@ -239,7 +239,9 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "Hériter",
   "@matomezu/taskboard:Follow the project's ticket size": "Suivre la taille des tickets du projet",
   "@matomezu/taskboard:Make it the done lane": "En faire le couloir terminé",
-  "@matomezu/taskboard:Make it a working lane": "En faire un couloir de travail",
+  "@matomezu/taskboard:Make it the working lane": "En faire le couloir de travail",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?":
+    "{name} est maintenant le couloir de travail. Changer ?",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "{name} est maintenant le couloir terminé. Changer ?",
   "@matomezu/taskboard:Change it": "Changer",
   "@matomezu/taskboard:Keep it": "Garder",
@@ -406,7 +408,7 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Étiquettes des tickets**.\n\nDéfinissez les étiquettes qui classent vos tickets.\n\nÉcrivez dans le **prompt de l'étiquette** à quels tickets elle est destinée : l'IA en tient compte quand elle crée un ticket.\n\n(Le résultat dépend du modèle.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Couloirs**.\n\nAjoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :\n\n- **Couloir de travail** : un ticket y est déplacé automatiquement dès que vous l'assignez\n- **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé\n\nUn projet n'a qu'un seul couloir terminé.",
+    "**Couloirs**.\n\nAjoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :\n\n- **Couloir de travail** : un ticket y est déplacé automatiquement dès que vous l'assignez\n- **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé\n\nUn projet n'a qu'un seul couloir de travail et un seul couloir terminé.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Demandez à une IA de créer un **ticket**.\n\nLe bouton apparaît dès qu'une IA a rejoint matomezu.",
   "@matomezu/taskboard:Taskboard tour: switch":

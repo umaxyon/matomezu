@@ -230,7 +230,8 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "继承",
   "@matomezu/taskboard:Follow the project's ticket size": "遵循项目的工单大小",
   "@matomezu/taskboard:Make it the done lane": "设为完成泳道",
-  "@matomezu/taskboard:Make it a working lane": "设为工作泳道",
+  "@matomezu/taskboard:Make it the working lane": "设为工作泳道",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?": "{name} 现在是工作泳道。要更改吗？",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "{name} 现在是完成泳道。要更改吗？",
   "@matomezu/taskboard:Change it": "更改",
   "@matomezu/taskboard:Keep it": "保留",
@@ -391,7 +392,7 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**工单标签**。\n\n可以定义用于给工单分类的标签。\n\n在**标签提示**中写明“该标签用于哪些工单”，AI 创建工单时会据此添加标签。\n\n（效果取决于模型的能力）",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**泳道**。\n\n可以自由添加泳道。建议设置以下两种角色：\n\n- **工作泳道**：给工单指定负责人后，工单会自动移到这里\n- **完成泳道**：工作结束后，AI 会通过邮件请您确认完成。您同意后，工单会移到这里\n\n每个项目只能有一个完成泳道。",
+    "**泳道**。\n\n可以自由添加泳道。建议设置以下两种角色：\n\n- **工作泳道**：给工单指定负责人后，工单会自动移到这里\n- **完成泳道**：工作结束后，AI 会通过邮件请您确认完成。您同意后，工单会移到这里\n\n每个项目只能有一个工作泳道和一个完成泳道。",
   "@matomezu/taskboard:Taskboard tour: add ticket": "请 AI 创建**工单**。\n\n有 AI 加入后会出现此按钮。",
   "@matomezu/taskboard:Taskboard tour: switch":
     "切换任务看板显示的内容：\n\n- **项目看板**：按工作阶段排列的工单\n- **故事地图**：工单的分组",

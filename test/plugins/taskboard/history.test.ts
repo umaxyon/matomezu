@@ -188,14 +188,12 @@ test("完了は、完了のレーンの無いプロジェクトと、もう完�
   expect(user("ticket-complete", {}, { record: ticket }).ok).toBe(false)
 })
 
-test("作業中の印のあるレーンは完了のレーンにできず、作業中の印は完了のレーンに付けられない", () => {
-  const { user, project, projectRecord, laneNamed } = completing()
-  const working = (lane: string) =>
-    projectRecord().lanes.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
+test("作業中のレーンは完了のレーンにできず、完了のレーンは作業中のレーンにできない", () => {
+  const { user, project, laneNamed } = completing()
   const todo = laneNamed("未着手")
   const done = laneNamed("完了")
-  expect(user("project-update", { lanes: working(done) }, { record: project }).ok).toBe(false)
-  expect(user("project-update", { lanes: working(todo) }, { record: project }).ok).toBe(true)
+  expect(user("project-update", { workingLane: done }, { record: project }).ok).toBe(false)
+  expect(user("project-update", { workingLane: todo }, { record: project }).ok).toBe(true)
   expect(user("project-update", { doneLane: todo }, { record: project }).ok).toBe(false)
   expect(user("project-update", { doneLane: done }, { record: project }).ok).toBe(true)
 })
