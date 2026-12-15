@@ -83,18 +83,25 @@ function buttonRow(at: Point, m: number, view: Size): PickerLayout {
 
 // ポインタ p が、アイコン（道具と右プレスボタン）とミニマップを合わせた枠から LEAVE_DIST より離れたか（何も置いていなければ離れた）
 export function leftPicker(layout: PickerLayout, p: Point): boolean {
+  const box = pickerBox(layout)
+  if (box === null) return true
+  const dx = Math.max(box.x - p.x, 0, p.x - box.x - box.w)
+  const dy = Math.max(box.y - p.y, 0, p.y - box.y - box.h)
+  return Math.hypot(dx, dy) > LEAVE_DIST
+}
+
+// アイコン（道具と右プレスボタン）とミニマップを合わせた枠（何も無ければ null）
+export function pickerBox(layout: PickerLayout): Rect | null {
   const boxes = [
     ...[...layout.slots, ...layout.buttons].map(s => ({ ...s, w: ICON, h: ICON })),
     ...(layout.map ? [layout.map] : []),
   ]
-  if (boxes.length === 0) return true
+  if (boxes.length === 0) return null
   const x0 = Math.min(...boxes.map(b => b.x))
   const y0 = Math.min(...boxes.map(b => b.y))
-  const x1 = Math.max(...boxes.map(b => b.x + b.w))
-  const y1 = Math.max(...boxes.map(b => b.y + b.h))
-  const dx = Math.max(x0 - p.x, 0, p.x - x1)
-  const dy = Math.max(y0 - p.y, 0, p.y - y1)
-  return Math.hypot(dx, dy) > LEAVE_DIST
+  const w = Math.max(...boxes.map(b => b.x + b.w)) - x0
+  const h = Math.max(...boxes.map(b => b.y + b.h)) - y0
+  return { x: x0, y: y0, w, h }
 }
 
 // 名前を出す側: 輪なら輪の外側で、真ん中から左右にずれたアイコンは横（上のミニマップに重ねない）、真上・真下のアイコンは上か下。

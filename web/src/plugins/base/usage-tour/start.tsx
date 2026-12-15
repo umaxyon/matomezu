@@ -6,6 +6,7 @@ import type { MessageKey } from "../../../core/catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { useMessages } from "../../../ui/i18n"
 import { useActor, useCatalog } from "../../../ui/store-context"
+import { tourExamplesOf } from "../examples/examples"
 import { kit } from "../kit"
 import { useStartSceneTour, useStartUsageTour } from "../tour-run/hooks"
 import type { ShownScene } from "../tour-run/scenes"
@@ -28,13 +29,24 @@ function openedOf(s: UsageSpot, made: TourMade): ShownSpot["opens"] {
   return book && { book: book.book, ...(book.page === undefined ? {} : { page: book.page }) }
 }
 
+// ツアー tour を、ツアー用データを作って始めるかを答える関数: ビジターの窓では作らず、作例が要るツアーは、そのツアーを名乗った作例があるときだけ作る
+export function useMakesTourData(): (tour: { id: string; data: UsageTourData }) => boolean {
+  const catalog = useCatalog().core
+  const visitor = isVisitor(useActor())
+  return useCallback(
+    ({ id, data }) =>
+      data.tourData !== undefined && !visitor && (!data.needsExamples || tourExamplesOf(catalog, id).length > 0),
+    [catalog, visitor],
+  )
+}
+
 // 使い方のツアーの値 id を始める関数（値が無ければ何もしない）
 export function useStartTourValue(): (id: string) => void {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const startSpots = useStartUsageTour()
   const startScenes = useStartSceneTour()
-  const visitor = isVisitor(useActor())
+  const makes = useMakesTourData()
   return useCallback(
     id => {
       const value = enumValuesOf(catalog, USAGE_TOUR.id).find(v => v.id === id)
@@ -43,7 +55,7 @@ export function useStartTourValue(): (id: string) => void {
       // 文は、値を足したプラグインの文言の鍵
       const say = (key: string) => t(key as MessageKey)
       if (isSceneTour(data)) {
-        if (visitor) return // ビジターの窓は、窓の中だけの書き込みを始めない
+        if (!makes({ id, data })) return // ツアー用データの上で押させるので、作らずには始めない
         const { title, text, ...rest } = data.ending
         startScenes(
           {
@@ -59,9 +71,10 @@ export function useStartTourValue(): (id: string) => void {
       }
       const shown = (s: UsageSpot, made: TourMade): ShownSpot => {
         const opens = openedOf(s, made)
+        const instead = s.picture !== undefined && s.madeBook !== undefined && !opens // 指す物のあるブックを作らなかったので、絵で見せる
         return {
           text: say(s.text),
-          ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
+          ...(s.landmark !== undefined && !instead ? { landmark: s.landmark } : {}),
           ...(s.view !== undefined ? { view: s.view } : {}),
           ...(opens ? { opens } : {}),
           ...(s.picture !== undefined && !opens ? { picture: s.picture } : {}),
@@ -71,10 +84,10 @@ export function useStartTourValue(): (id: string) => void {
         id,
         made => data.spots.map(s => shown(s, made)),
         undefined,
-        data.tourData === undefined || visitor ? undefined : { tour: id, actions: data.tourData },
+        data.tourData !== undefined && makes({ id, data }) ? { tour: id, actions: data.tourData } : undefined,
       )
     },
-    [t, catalog, startSpots, startScenes, visitor],
+    [t, catalog, startSpots, startScenes, makes],
   )
 }
 
