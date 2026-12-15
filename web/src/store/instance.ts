@@ -80,6 +80,14 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   checkSeen(): void
   // 窓が中身を持つステージエントリの id（core/held.ts の heldEntriesIn。ホストクライアントが常駐に名乗る。プラグインに渡す actions には入れない）
   heldEntries(): readonly string[]
+  // 窓の中だけの書き込みを始める: このあと窓で行うアクションは常駐に送らず窓の中だけで行い、常駐から読み直すたびに本物の上に行い直す（元に戻すの履歴にも入れない）。
+  // 始める前に開いていたアクションバルクは、本物として送ってから始める。始めている間に呼んでも何もしない。base のフックが使う（プラグインに渡す actions には入れない）
+  startWindowOnly(): void
+  // 窓の中だけの書き込みを捨てる: 始めてから窓の中だけで行った物を全部消し、常駐から読んだ物（と、送り途中の本物の書き込み）の上の値に戻す。
+  // 始めていなければ何もしない。base のフックが使う（プラグインに渡す actions には入れない）
+  dropWindowOnly(): void
+  // 窓の中だけの書き込みを始めているか（ホストクライアントは、その間、窓に出ている物と中身を持つ物を常駐に知らせない）
+  windowOnly(): boolean
   // ブラウザのクリップボードのイベント（use。copy と cut はどちらも書く）が来たら呼ぶ: 待たせているコマンドがあれば、運ぶ物 transfer を常駐 host（窓の源）のクリップボードとして渡して行い、
   // 行ったか返す（ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   clipboardEvent(use: ClipboardUse, transfer: ClipTransfer, host: string): boolean
