@@ -60,7 +60,7 @@ export function AnchorFrame({
 }: {
   anchor: StandOn
   className: string | undefined
-  children?: ReactNode // 枠の中に描く物
+  children?: ReactNode // 枠の中に描く物（あれば、枠は中の物の置き場で、付ける先の枠の目印 data-anchor-frame を付けない）
 }) {
   const ctx = useStandContext()
   const anchors = useAnchorList(anchor)
@@ -68,7 +68,11 @@ export function AnchorFrame({
   if (!ctx?.layer || !measured) return null
   const { rect } = measured
   return createPortal(
-    <div className={className} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} data-anchor-frame>
+    <div
+      className={className}
+      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      data-anchor-frame={children === undefined ? true : undefined}
+    >
       {children}
     </div>,
     ctx.layer,
