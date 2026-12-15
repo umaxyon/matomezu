@@ -28,11 +28,14 @@ import {
   pageTypeIconOf,
   useAnchorRef,
   useBookOpenChoice,
+  useLandmarkRef,
+  useLandmarkRefs,
   useStartTour,
   useWindowOnlyWrites,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
 import { kit } from "../kit"
+import { QUESTION_CHOICE_LANDMARK, QUESTION_NEXT_LANDMARK } from "../press-landmarks"
 import {
   ANSWER_IMAGES_MAX,
   type Answer,
@@ -46,6 +49,7 @@ import {
   snippetsOf,
   tourOf,
 } from "../question"
+import { answered } from "./answered"
 import { CalloutsView } from "./CalloutsView"
 import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
@@ -97,6 +101,10 @@ export function Asked({
   const answer = withoutGone(saved, choices?.options)
   const gone = answer !== saved
   const anchor = useAnchorRef()
+  // 使い方のツアーが押させる所: 答えの無い間は選択肢、答えを入れたら［次へ］
+  const choice = useLandmarkRefs(QUESTION_CHOICE_LANDMARK.id)
+  const next = useLandmarkRef<HTMLButtonElement>(QUESTION_NEXT_LANDMARK.id)
+  const isAnswered = answered(answer)
   const figure = scrapBoxIdOf(page)
   const scrap = scrapOf(page)
   const detail = detailOf(page)
@@ -163,6 +171,7 @@ export function Asked({
               return (
                 <li key={o.id} ref={anchor(o.id)}>
                   <button
+                    ref={isAnswered ? undefined : choice}
                     type="button"
                     className={styles.choice}
                     aria-pressed={chosen}
@@ -212,6 +221,7 @@ export function Asked({
           <span className={styles.gap} />
           {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
           <ActionButton
+            ref={isAnswered ? next : undefined}
             primary
             onClick={() => {
               if (!last) return go(at + 1)

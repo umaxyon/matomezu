@@ -40,6 +40,7 @@ test("窓の中だけの書き込みは常駐に送らず、画面の履歴に�
   await Bun.sleep(1)
   expect(sent).toHaveLength(1)
   expect(store.state.getState().history).toEqual(historyBefore)
+  expect(store.state.getState().windowOnlyDone).toEqual(["@matomezu/base:book-create"])
   // 常駐がほかの本を足して知らせても、送り途中の本物を先に、窓の中だけの物をその上に行い直す（id は変わらない）
   const other = { id: "b-other", title: "ほかの本", lineup: [] }
   const changed = { ...worldRows([...SAMPLE_BOOKS, other]), settings: {} }
@@ -51,6 +52,7 @@ test("窓の中だけの書き込みは常駐に送らず、画面の履歴に�
   store.dropWindowOnly()
   expect(store.windowOnly()).toBe(false)
   expect(titled(store, "窓だけ")).toBeUndefined()
+  expect(store.state.getState().windowOnlyDone).toEqual([])
   expect(titled(store, "本物")).toBeDefined()
   expect(titled(store, "ほかの本")).toBe("b-other")
   expect(store.actions.perform("@matomezu/base:book-create", { into: HOME_ID, title: "終わり" }).ok).toBe(true)

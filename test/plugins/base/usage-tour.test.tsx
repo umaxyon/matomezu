@@ -7,6 +7,7 @@ import { currentScreen } from "../../../web/src/core/window"
 import { LANDMARK } from "../../../web/src/plugins/base/landmark/landmark"
 import { TourSpotsSchema } from "../../../web/src/plugins/base/tour-run/spot"
 import {
+  isSceneTour,
   TOUR_PICTURE,
   USAGE_TOUR,
   USAGE_TOURS_DIALOG,
@@ -34,6 +35,31 @@ test("組み込みのプラグインは使い方のツアーを足している",
 for (const tour of tours) {
   test(`${tour.id}: スポットの文の訳・指すランドマーク・見せる画面が在る`, () => {
     const data = USAGE_TOUR.value.parse(tour.data) as UsageTourData
+    const said = (key: string) => {
+      const shown = CORE_CATALOG.messages.get(key)
+      expect({ key, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key, en: true, ja: true })
+    }
+    const pictured = (id: string | undefined) => {
+      if (id !== undefined) expect(CORE_CATALOG.enumValues.get(id)?.enum).toBe(TOUR_PICTURE.id)
+    }
+    const viewed = (id: string | undefined) => {
+      if (id !== undefined) expect({ id, shown: shownViews.has(id) }).toEqual({ id, shown: true })
+    }
+    if (isSceneTour(data)) {
+      for (const s of data.scenes) {
+        for (const key of [s.step, s.title, s.text, s.result.title, s.result.text, ...s.presses.map(p => p.text)])
+          said(key)
+        for (const name of [...s.presses.flatMap(p => p.landmarks), ...(s.result.landmark ? [s.result.landmark] : [])])
+          expect({ name, there: landmarks.has(name) }).toEqual({ name, there: true })
+        viewed(s.view)
+        viewed(s.result.view)
+        pictured(s.picture)
+      }
+      said(data.ending.title)
+      said(data.ending.text)
+      pictured(data.ending.picture)
+      return
+    }
     for (const spot of data.spots) {
       const shown = CORE_CATALOG.messages.get(spot.text)
       expect({ key: spot.text, en: !!shown?.en, ja: !!shown?.ja }).toEqual({ key: spot.text, en: true, ja: true })

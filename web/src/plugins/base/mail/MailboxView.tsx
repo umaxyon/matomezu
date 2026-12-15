@@ -147,7 +147,7 @@ export function MailboxView({ className }: { className?: string }) {
             {tabs.map(({ key, tab: next, title, count, on }) => (
               <button
                 key={key}
-                ref={tour.tab(key)}
+                ref={tour.tab(key, on)}
                 type="button"
                 role="tab"
                 aria-selected={on}
