@@ -8,11 +8,10 @@ import {
   CARD_SIZES,
   freePrefix,
   INHERIT_CARD_SIZE,
-  inWorkingLane,
   LANE_NAME_MAX,
   LANE_SHOWS,
   LANES,
-  NO_DONE_LANE,
+  NO_LANE,
   nameWithin,
   PREFIX,
   PROJECT,
@@ -113,31 +112,32 @@ const TAG_INPUT = TAG.extend({ id: zod.string().min(1).optional(), name: nameWit
 
 const TICKET_ID = kit.name("ticket")
 
-// 完了のレーンを決める: 引数 ref が無ければ今のまま（新しいレーンの並びに無ければ none）、あれば none か、新しいレーンの並びの id か名前
-function resolveDoneLane(
-  now: Project,
+// 完了のレーンか作業中のレーン（role）を決める: 引数 ref が無ければ今のまま（新しいレーンの並びに無ければ none）、あれば none か、新しいレーンの並びの id か名前
+function resolveRoleLane(
+  role: "done" | "working",
+  now: string | undefined,
   ref: string | undefined,
   lanes: Project["lanes"],
 ): { id: string } | { declined: string } {
   const rows = lanes.flatMap(l => (l.kind === "lane" ? [l] : []))
-  if (ref === undefined) return { id: rows.find(l => l.id === now.doneLane)?.id ?? NO_DONE_LANE }
-  if (ref === NO_DONE_LANE) return { id: NO_DONE_LANE }
+  if (ref === undefined) return { id: rows.find(l => l.id === now)?.id ?? NO_LANE }
+  if (ref === NO_LANE) return { id: NO_LANE }
   const hit =
     rows.find(l => l.id === ref) ??
     (rows.filter(l => l.name === ref).length === 1 ? rows.find(l => l.name === ref) : undefined)
   return hit
     ? { id: hit.id }
-    : { declined: `the done lane "${ref}" is not a lane of the project: give a lane's id or name, or none` }
+    : { declined: `the ${role} lane "${ref}" is not a lane of the project: give a lane's id or name, or none` }
 }
 
 export const PROJECT_UPDATE = kit.defineAction({
   id: "project-update",
   title: "update project",
-  aiDescription: `Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is a working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. A lane row with working: true is a working lane (any number of them); changing the working marks changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag. The names of lanes and tags are up to ${LANE_NAME_MAX} wide: a full-width character (such as a kanji or a kana) counts 1.6, any other 1.`,
+  aiDescription: `Change the name, the prefix, the story prefix (storyPrefix; both as in project-add), the lanes, the ticket tags, the card size (cardSize: large, medium or small; each lane row has cardSize too, inherit or a size), what the cards show (cardShows: priority and volume, each true or false; a field left out stays as it is), what the title bars of the lanes show (laneShows: count, true or false; a field left out stays as it is), the working lane (workingLane: a lane of the new lanes by its id or name, or none; one at most, and never the done lane) or the done lane (doneLane: a lane of the new lanes by its id or name, or none; refused while the old or the new done lane has tickets, also when the done lane's row is left out of lanes, and when that lane is the working lane) of the project named by on.record (only the user, because the prompts of the lanes and the tags tell you how to work; refused while the project is closed). lanes and tags are the whole new lists: a row with an id keeps that lane or tag, a row without an id is new. Changing the working lane changes the workrooms' current work as moving the tickets would (see current-work). A lane or tag left out is removed; the tickets keep it and read as unsorted, or without that tag. The names of lanes and tags are up to ${LANE_NAME_MAX} wide: a full-width character (such as a kanji or a kana) counts 1.6, any other 1.`,
   target: PROJECT.id,
   // 完了のレーンが変わりうるとき（doneLane か lanes があるとき）は、前と後の完了のレーンにチケットがいないかを確かめるために、プロジェクトのチケットの索引キーを読む
   // （project は ticket を読まない向きなので、id だけを書く）
-  // （レーンの作業中の印が変わったときのカレントワークの直しは、プロジェクトの変わりに応じるフォローステップが行う）
+  // （作業中のレーンが変わったときのカレントワークの直しは、プロジェクトの変わりに応じるフォローステップが行う）
   reads: (args, _actor, on) => [
     ...(args.prefix === undefined ? [] : readsPrefix(args.prefix)),
     ...(args.storyPrefix === undefined ? [] : readsPrefix(args.storyPrefix)),
@@ -153,6 +153,7 @@ export const PROJECT_UPDATE = kit.defineAction({
     lanes: zod.array(LANE_INPUT).optional(),
     tags: zod.array(TAG_INPUT).optional(),
     doneLane: zod.string().min(1).optional(),
+    workingLane: zod.string().min(1).optional(),
     cardSize: zod.enum(CARD_SIZES).optional(),
     cardShows: CARD_SHOWS.partial().optional(),
     laneShows: LANE_SHOWS.partial().optional(),
@@ -174,21 +175,31 @@ export const PROJECT_UPDATE = kit.defineAction({
     if (lanes && !LANES.safeParse(lanes).success)
       return { declined: "the lanes need exactly one unsorted row, and the lane ids and names must not repeat" }
     if (tags && !TAGS.safeParse(tags).success) return { declined: "the tag ids and names must not repeat" }
-    const done = resolveDoneLane(now, args.doneLane, (lanes ?? now.lanes) as Project["lanes"])
+    const done = resolveRoleLane("done", now.doneLane, args.doneLane, (lanes ?? now.lanes) as Project["lanes"])
     if ("declined" in done) return done
-    const was = now.doneLane ?? NO_DONE_LANE
+    const working = resolveRoleLane(
+      "working",
+      now.workingLane,
+      args.workingLane,
+      (lanes ?? now.lanes) as Project["lanes"],
+    )
+    if ("declined" in working) return working
+    const was = now.doneLane ?? NO_LANE
     if (done.id !== was) {
       // 完了のレーンは、前と後のレーンにチケットがいないときだけ変わる（完了のレーンへ入る道を ticket-complete だけにし、完了でなくなるチケットを作らない）
       const lanesOfTickets = new Set(Object.values(ctx.keys?.[TICKET_ID] ?? {}).map(k => k.lane))
-      if ([was, done.id].some(l => l !== NO_DONE_LANE && lanesOfTickets.has(l)))
+      if ([was, done.id].some(l => l !== NO_LANE && lanesOfTickets.has(l)))
         return {
           declined:
             "the done lane changes only while neither the old nor the new done lane has tickets: move them to another lane with ticket-update first",
         }
     }
-    if (done.id !== NO_DONE_LANE && inWorkingLane({ lanes: lanes ?? now.lanes }, done.id))
-      return { declined: "the done lane cannot be a working lane: take the working mark off that lane first" }
-    const { doneLane: _was, ...kept } = now
+    if (done.id !== NO_LANE && done.id === working.id)
+      return {
+        declined:
+          "one lane cannot be both the done lane and the working lane: make another lane the working lane, or none",
+      }
+    const { doneLane: _done, workingLane: _working, ...kept } = now
     const next: Project = {
       ...kept,
       ...(args.name === undefined ? {} : { name: args.name }),
@@ -196,7 +207,8 @@ export const PROJECT_UPDATE = kit.defineAction({
       ...(args.storyPrefix === undefined ? {} : { storyPrefix: args.storyPrefix }),
       ...(lanes === undefined ? {} : { lanes: lanes as Project["lanes"] }),
       ...(tags === undefined ? {} : { tags: tags as Project["tags"] }),
-      ...(done.id === NO_DONE_LANE ? {} : { doneLane: done.id }),
+      ...(done.id === NO_LANE ? {} : { doneLane: done.id }),
+      ...(working.id === NO_LANE ? {} : { workingLane: working.id }),
       ...(args.cardSize === undefined ? {} : { cardSize: args.cardSize }),
       cardShows: { ...now.cardShows, ...args.cardShows },
       laneShows: { ...now.laneShows, ...args.laneShows },

@@ -8,7 +8,7 @@ import { storedRecords } from "./helpers/stored"
 import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
-type Project = { id: string; doneLane: string; lanes: { kind: string; id: string; working?: boolean }[] }
+type Project = { id: string; workingLane?: string; doneLane: string; lanes: { kind: string; id: string }[] }
 type Mail = { id: string; mail: string; seenAt?: string }
 const NOW = "2026-12-01T00:00:00.000Z"
 
@@ -19,7 +19,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
+  const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   const { room, headers } = await joinParticipant(page, "まち", {
     bird: "@matomezu/base:bird-kind-inko",
     ids: ["room-まち"],

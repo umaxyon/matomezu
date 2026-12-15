@@ -585,9 +585,9 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   act(USER, "@matomezu/taskboard:project-add", { name: "P" })
   const project = Object.values(records()["@matomezu/taskboard:project"] ?? {})[0] as {
     id: string
-    lanes: { kind: string; id: string; working?: boolean }[]
+    workingLane?: string
   }
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true)?.id
+  const doing = project.workingLane
   act(USER, "@matomezu/taskboard:ticket-add", { project: project.id, name: "t", lane: doing, assignees: [room] })
   const work = act(ai, ASK, { title: "作業の相談", questions: [NAME] })
   const own = act(ai, ASK, { title: "管理の相談", questions: [NAME], owner: "workroom" })
