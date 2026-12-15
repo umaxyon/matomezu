@@ -18,6 +18,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Draw what goes over the screen (a popover, a menu) in `layerOf(the element it comes from)` from `matomezu/ui`, and give a library that draws such things the same place. Drawn in `document.body`, it hides under an open modal dialog and cannot be pressed.
 - Write dates and numbers shown on the screen in the user's language: pass `lang` (from `useSettings()` in views, `ctx.lang` in actions) to `toLocale…String` and `Intl`; never leave it out.
 - A usage tour (a value of `@matomezu/base:usage-tour`) that needs things to show names in `tourData` your own plugin's `userOnly` actions that make them; do not bind them to a command. They run in the user's window only, and what they make goes when the tour ends. Make nothing in a landmark's prepare; read what the action returned with `useTourMade` (`NO_TOUR_DATA` when nothing was made). The action's args are `TourDataArgsSchema`, and it is done on your own subject (the control center does not allow an added plugin's actions on the library). Such a tour is not listed in a visitor's window, unless the value says `visitors: "without-tour-data"`: it then starts there without making the data.
+- `useWindowOnlyWrites` tells whether what is done in this window stays in it and never reaches the host (true during a tour that made its data, and always in a visitor's window; it does not tell which). Use it to leave out a button that asks the host for something.
 
 ## The project
 
