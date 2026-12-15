@@ -179,12 +179,13 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 	case aiwire.EventPermissionAsked:
 		h.permissionAskedLocked(id, tool)
 	case aiwire.EventPermissionAnswered:
-		// 鍵が許可を求めたどのツールとも合わなければ（mod が読んだ入力が、許可を求めたフックの入力と食い違うなど）、全部の問いに答えたと見る
-		// （印を残したままにしない。Claude Code の許可の問いは 1 つずつ出る）
-		if !h.stalls[id].askingTools[tool] {
-			tool = ""
+		// 利用者が答えたので、AI はまた動く（許したツールが長く動いても、断られてほかの事をしても）: 呼ばれたとして数える。長く待たせた問いに答えた直後に、
+		// 最後に呼ばれてからの時間で停滞にしないため。鍵が許可を求めたどのツールとも合わなければ、どの印も下ろさない（並んだ別の問いの印を残す。
+		// その問いはツールを使い終えた・ターンが終わったときに下りる）。どの問いか分からない部品は、鍵を空で送る（全部を下ろす）
+		if tool == "" || h.stalls[id].askingTools[tool] {
+			h.permissionAnsweredLocked(id, tool)
 		}
-		h.permissionAnsweredLocked(id, tool)
+		return h.calledByToolLocked(records, id, now)
 	}
 	return false
 }
@@ -196,8 +197,8 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string             `json:"host"`
 		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage    `json:"contextUse"`
-		Tool       string             `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
-		Event      string             `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Tool       string             `json:"tool"`   // ツールを使い終えた・許可を求めた・許可の問いに答えた知らせの、ツールの鍵（許可を求めたツールと、使い終えた・答えたツールを突き合わせる。どの問いか分からない答えは空）
+		Event      string             `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・利用者が許可の問いに答えた知らせ（aiwire.EventToolUsed など）
 		Branch     *aiwire.TurnBranch `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {

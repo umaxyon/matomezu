@@ -33,10 +33,13 @@ export class Answers {
   }
 }
 
-// answeredInput は、会話 session の呼び出し call が許されたことの、フックの入力の JSON（matomezu claude-code hook context-use の標準入力）
-export function answeredInput(session: string, call: Asked): string {
+// answeredInput は、会話 session（会話の記録は transcript。無ければ空）の呼び出し call が許されたことの、フックの入力の JSON
+// （matomezu claude-code hook context-use の標準入力）。会話の記録を添えるのは、ANSWERED_EVENT を知らない古い matomezu が、
+// 知らないフックとして記録からコンテキストの量を読めるように（読めないと、量が分からないと常駐に送り、コンテキストの棒が消える）
+export function answeredInput(session: string, transcript: string, call: Asked): string {
   return JSON.stringify({
     session_id: session,
+    ...(transcript === "" ? {} : { transcript_path: transcript }),
     hook_event_name: ANSWERED_EVENT,
     tool_name: call.tool,
     tool_input: call.input,
