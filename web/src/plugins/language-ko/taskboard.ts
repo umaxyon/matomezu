@@ -419,4 +419,26 @@ export const KO_TASKBOARD = {
     "새 **스토리**는 여기서 추가합니다.\n\n빈 곳에 카드가 나타나면 오른쪽에서 이름을 씁니다.",
   "@matomezu/taskboard:Story map tour: zoom":
     "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
+  "@matomezu/taskboard:Ticket tour": "티켓",
+  "@matomezu/taskboard:Ticket screen of the tour": "투어의 티켓 화면",
+  "@matomezu/taskboard:Edit button of a ticket's name": "티켓 이름 편집 버튼",
+  "@matomezu/taskboard:Assignees of a ticket": "티켓의 담당자",
+  "@matomezu/taskboard:Priority and volume of a ticket": "티켓의 우선순위와 규모",
+  "@matomezu/taskboard:Tags of a ticket": "티켓의 태그",
+  "@matomezu/taskboard:Story of a ticket": "티켓의 스토리",
+  "@matomezu/taskboard:Body of a ticket": "티켓의 본문",
+  "@matomezu/taskboard:History of a ticket": "티켓의 이력",
+  "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
+  "@matomezu/taskboard:Ticket tour: whole": "**티켓** 화면입니다.\n\n티켓 한 장을 여기서 보고 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: name": "**이름**은 연필로 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "**담당자**는 이 티켓을 맡는 AI입니다.\n\n**새 도구**로 티켓을 누르고 AI를 고른 다음 **담당자 지정**을 누릅니다.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "**우선순위**와 **규모**는 슬라이더로 정합니다.\n\n규모는 작업의 크기입니다.",
+  "@matomezu/taskboard:Ticket tour: tags": "티켓의 **태그**입니다.\n\n**+** 로 붙입니다.",
+  "@matomezu/taskboard:Ticket tour: story": "이 티켓을 넣을 **스토리**를 고릅니다.",
+  "@matomezu/taskboard:Ticket tour: body": "AI에게 부탁할 일은 **본문**에 씁니다.",
+  "@matomezu/taskboard:Ticket tour: history": "티켓의 **이력**입니다.\n\n레인 이동과 AI의 보고가 표시됩니다.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**잠그면** 티켓을 고칠 수 없습니다.\n\n티켓이 완료되면 왼쪽에 **삭제** 버튼이 나타납니다.",
 } as const satisfies Partial<Record<MessageKey, string>>
