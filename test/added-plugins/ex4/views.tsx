@@ -1,5 +1,5 @@
 // Relation line view and circle marks: draws the relation line dotted and asks (ShapeMarks) to dim all shapes except the hovered shape and those related to it.
-// The mark is a small dot at the top right of each shape (it has no drag operation; it is there to see whether it overlaps the built-in line marks). The mark of a shape at the end of a relation line has data-ex4-related
+// The mark is a small dot at the top right of each shape (it has no drag operation; relation lines are drawn from the connect handles). The mark of a shape at the end of a relation line has data-ex4-related
 // (it selects and reads only whether its own shape is the end of a relation line from the shape's state; it does not redraw when the hovered shape changes)
 import { connectorsOf } from "matomezu"
 import {
@@ -13,6 +13,12 @@ import {
 } from "matomezu/ui"
 import type { ReactNode } from "react"
 import { RELATION } from "./relation"
+
+export const RELATION_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 18 20 6" strokeDasharray="1 4" />
+  </svg>
+)
 
 const relationsIn = (scene: ShapeScene) => connectorsOf(scene.page).filter(c => c.item === RELATION.id)
 

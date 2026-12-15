@@ -133,6 +133,7 @@ const DEF_FIELDS = {
   connectorItems: {
     borrowedTokens: p,
     capabilities: p,
+    connects: p,
     holds: p,
     id: p,
     kind: p,

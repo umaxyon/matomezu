@@ -8,7 +8,7 @@ import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } fro
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
-import { useUiCatalog } from "../../../ui/store-context"
+import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { BIRD_KIND_TSUNAGIDORI } from "../birds"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { Confirm } from "../dialog-host/Confirm"
@@ -106,6 +106,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 飛び移るときの、前のスポットで止まっていた所
   const hopFrom = useMemo(() => perchAt.current, [birdAt])
+  const opened = useMatomezuState(s => s.dialog?.id) // スポットが開いたダイアログ（幕はその上に出す）
   const last = run.at === run.spots.length - 1
   // 文の下の絵（絵を描くプラグインが結んだ物。結んでいなければ出さない）
   const bound = spot.picture === undefined ? undefined : pictures.get(spot.picture)
@@ -172,6 +173,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
         also={also}
         focus={next}
         keyScope={TOUR_SCOPE}
+        above={opened}
         wide={picture !== undefined}
       >
         {pointed => (

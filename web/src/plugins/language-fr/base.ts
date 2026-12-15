@@ -1208,7 +1208,8 @@ export const FR_BASE = {
   "@matomezu/base:Tour close request": "La séance d’étude est prête",
   "@matomezu/base:Tour close request body": "J’ai préparé le programme selon votre réponse.",
   "@matomezu/base:Editing pages": "Modifier les pages",
-  "@matomezu/base:Page tour: toolbox": "Appuyez ici sur une forme, puis sur la page pour la placer.",
+  "@matomezu/base:Page tour: toolbox":
+    "Placez le pointeur sur le pied de page pour ouvrir le **menu du pied**.\n\nAu milieu se trouvent les outils de ce type de page.\n\nAppuyez ici sur une forme, puis sur la page pour la placer.",
   "@matomezu/base:Footer row": "Pied de page",
   "@matomezu/base:Add page button": "Bouton d'ajout de page",
   "@matomezu/base:Page tour: new":

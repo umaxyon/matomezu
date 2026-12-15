@@ -187,6 +187,12 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "internal/plugin/scaffold_test.go CLAUDE.md",
       // 開発者プロジェクトをまとめた zip に入れるファイルの名前
       "internal/plugin/pack_test.go README.md",
+      // 追従を比べる道具が、試し場のリポジトリに書くファイルの名前
+      "eval/follow/scenarios/format-duration.ts CLAUDE.md",
+      "eval/follow/scenarios/missing-deps.ts CLAUDE.md",
+      "eval/follow/scenarios/status-page.ts CLAUDE.md",
+      // 試し場の AI のプログラムの設定と会話の記録（md でない）
+      "eval/follow/tool/programs.ts folder",
       // 規約の md の名前を、コメントで指すだけ
       "test/rules/architecture.test.ts architecture.md",
       "test/rules/definitions.test.ts definitions.md",

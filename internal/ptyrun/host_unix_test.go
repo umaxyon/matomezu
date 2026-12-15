@@ -49,7 +49,7 @@ func serveHostWith(t *testing.T, wait time.Duration, opts Options) (*runner, *lo
 	}
 	t.Cleanup(func() { ln.Close() })
 	out := &lockedBuffer{}
-	h := &runner{ptmx: out, wait: wait, startWait: 300 * time.Millisecond, opts: opts}
+	h := &runner{ptmx: out, wait: wait, startWait: 300 * time.Millisecond, busyWait: 300 * time.Millisecond, opts: opts}
 	go h.serve(ln)
 	return h, out, socket
 }
@@ -113,18 +113,57 @@ func TestTypeUnstarted(t *testing.T) {
 	}
 }
 
-// 待っても打てなければ held と答え、何も書かない
+// 打てなければ held と答え、何も書かない。ターンが動いているとき（許可を求めている間も）は、ほかの待ちより短く諦める
 func TestTypeHeld(t *testing.T) {
-	_, out, socket := serveHost(t, 300*time.Millisecond)
+	for _, c := range []struct {
+		name   string
+		events []Event
+		keys   string
+		least  time.Duration
+		most   time.Duration
+	}{
+		{"busy", []Event{EventTurn}, "", 300 * time.Millisecond, 1200 * time.Millisecond},
+		{"asking", []Event{EventTurn, EventAsk}, "", 300 * time.Millisecond, 1200 * time.Millisecond},
+		{"draft", []Event{EventIdle}, "abc", 2 * time.Second, 10 * time.Second},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, out, socket := serveHost(t, 2*time.Second)
+			ctx := context.Background()
+			for _, e := range c.events {
+				if err := Notify(ctx, socket, e, "s1", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.keys != "" {
+				h.mu.Lock()
+				h.gate.Keys([]byte(c.keys), time.Now())
+				h.mu.Unlock()
+			}
+			from := time.Now()
+			got, err := Type(ctx, socket, "s1", "x")
+			if took := time.Since(from); err != nil || got != Held || took < c.least || took > c.most {
+				t.Errorf("%s %v after %v, want held after %v to %v", got, err, took, c.least, c.most)
+			}
+			if out.String() != "" {
+				t.Errorf("typed %q", out.String())
+			}
+		})
+	}
+}
+
+// 諦める前にターンが終われば打つ（常駐が流した知らせは、ターンの終わりのフックより先に届く）
+func TestTypeWhenTheTurnEndsSoon(t *testing.T) {
+	h, out, socket := serveHost(t, 5*time.Second)
+	h.busyWait = 3 * time.Second
 	ctx := context.Background()
 	if err := Notify(ctx, socket, EventTurn, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
-		t.Errorf("busy: %s %v, want held", got, err)
-	}
-	if out.String() != "" {
-		t.Errorf("typed %q while busy", out.String())
+	time.AfterFunc(400*time.Millisecond, func() { _ = Notify(ctx, socket, EventIdle, "s1", "") })
+	go turnAfterEnter(t, out, socket, "s1")
+	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Delivered {
+		t.Errorf("%s %v, want delivered", got, err)
 	}
 }
 

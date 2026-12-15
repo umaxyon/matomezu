@@ -375,9 +375,18 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: list": "**项目列表**。\n\n按标题可以打开和关闭。",
   "@matomezu/taskboard:Taskboard tour: check": "勾选后，该项目的任务看板会显示在右侧。\n\n可以同时显示多个。",
   "@matomezu/taskboard:Taskboard tour: grip": "拖动拖动柄可以更改项目的顺序。",
-  "@matomezu/taskboard:Taskboard tour: create": "在这里创建新**项目**。",
+  "@matomezu/taskboard:Taskboard tour: create":
+    "在这里添加新**项目**。\n\n也可以对 AI 说“创建一个项目”，它会为您创建。",
   "@matomezu/taskboard:Taskboard tour: import": "在这里导入已导出的项目文件。",
   "@matomezu/taskboard:Taskboard tour: settings": "**项目设置**。\n\n可以更改：\n\n- 泳道\n- 标签\n- 卡片的显示方式",
+  "@matomezu/taskboard:Taskboard tour: settings general":
+    "**常规**。\n\n可以更改项目名称、工单编号的前缀等项目内工单的设置。\n\n还可以按项目导出。",
+  "@matomezu/taskboard:Taskboard tour: settings glossary":
+    "**项目术语表**。\n\n在处理工单的过程中，AI 会通过邮件提议那些最好在项目内统一含义的术语的定义。\n\n可以在术语表页面查看。\n\n（提议的频率和准确度取决于模型的能力）",
+  "@matomezu/taskboard:Taskboard tour: settings tags":
+    "**工单标签**。\n\n可以定义用于给工单分类的标签。\n\n在**标签提示**中写明“该标签用于哪些工单”，AI 创建工单时会据此添加标签。\n\n（效果取决于模型的能力）",
+  "@matomezu/taskboard:Taskboard tour: settings lanes":
+    "**泳道**。\n\n可以自由添加泳道。建议设置以下两种角色：\n\n- **工作泳道**：AI 接到工单后，会自动把工单移到这里\n- **完成泳道**：工作结束后，AI 会通过邮件请您确认完成。您同意后，工单会移到这里\n\n每个项目只能有一个完成泳道。",
   "@matomezu/taskboard:Taskboard tour: add ticket": "请 AI 创建**工单**。\n\n有 AI 加入后会出现此按钮。",
   "@matomezu/taskboard:Taskboard tour: switch":
     "切换任务看板显示的内容：\n\n- **项目看板**：按工作阶段排列的工单\n- **故事地图**：工单的分组",
@@ -412,6 +421,10 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Story of a ticket": "工单的故事",
   "@matomezu/taskboard:Body of a ticket": "工单的正文",
   "@matomezu/taskboard:History of a ticket": "工单的历史",
+  "@matomezu/taskboard:General tab of the project settings": "项目设置的“常规”",
+  "@matomezu/taskboard:Rows other plugins add to the project settings": "项目设置中其他插件添加的行",
+  "@matomezu/taskboard:Ticket tags tab of the project settings": "项目设置的“工单标签”",
+  "@matomezu/taskboard:Lanes tab of the project settings": "项目设置的“泳道”",
   "@matomezu/taskboard:Lock button of a ticket": "锁定工单的按钮",
   "@matomezu/taskboard:Ticket tour: whole": "这是**工单**页面。\n\n在这里查看和编辑一张工单。",
   "@matomezu/taskboard:Ticket tour: name": "用铅笔编辑**名称**。",

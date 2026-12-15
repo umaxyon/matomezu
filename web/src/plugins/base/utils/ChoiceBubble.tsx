@@ -52,7 +52,7 @@ export function ChoiceBubble({
 }
 
 // 窓の中の点 at に出す小さな吹き出し（ChoiceBubble の入れ物。中身は children）。外を押すか Esc で閉じる（onClose）。点の所の物がスクロールで隠れても閉じる。
-// 開くと中の最初のボタンに焦点を移し、閉じると焦点を開く前の所へ戻す
+// 開くと中の最初の押せるボタンに焦点を移し、閉じると焦点を開く前の所へ戻す
 export function Bubble({
   at,
   onClose,
@@ -77,7 +77,7 @@ export function Bubble({
   useEffect(() => {
     const before = document.activeElement
     const here = box.current
-    here?.querySelector("button")?.focus()
+    here?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) onClose()
     }

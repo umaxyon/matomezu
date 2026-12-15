@@ -2,7 +2,7 @@
 // いつもの常駐・開発の常駐の保管庫フォルダには触らない。止めるのは自分が立てた pid だけ
 
 import { type ChildProcess, spawn } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
@@ -38,8 +38,8 @@ export async function ensureScreen(cache: string, rebuild: boolean): Promise<str
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-// 試しの常駐を立て、利用者として動く画面 cookie を取る。screen を渡せば画面つきで（無ければ空の画面のフォルダで）
-export async function startResident(root: string, binary: string, screen?: string): Promise<Resident> {
+// 試しの常駐を立て、利用者として動く画面 cookie を取る。screen を渡せば画面つきで（無ければ空の画面のフォルダで）。log を渡せば、常駐の標準エラーをそのファイルに足す
+export async function startResident(root: string, binary: string, screen?: string, log?: string): Promise<Resident> {
   const home = resolve(root, ".home")
   const cache = resolve(root, ".cache")
   const web = screen ?? join(cache, "web")
@@ -61,7 +61,7 @@ export async function startResident(root: string, binary: string, screen?: strin
       MATOMEZU_HOME: home,
       MATOMEZU_DEV_GUIDES: guidesFile,
     },
-    stdio: ["ignore", "ignore", "pipe"],
+    stdio: ["ignore", "ignore", log ? openSync(log, "a") : "pipe"],
   })
   const deadline = Date.now() + 60_000
   for (;;) {

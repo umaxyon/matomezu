@@ -62,6 +62,10 @@ import {
   type PROJECT_IMPORT_LANDMARK,
   type PROJECT_LIST_LANDMARK,
   type PROJECT_SETTINGS_LANDMARK,
+  type SETTINGS_GENERAL_LANDMARK,
+  type SETTINGS_LANES_LANDMARK,
+  type SETTINGS_ROWS_LANDMARK,
+  type SETTINGS_TAGS_LANDMARK,
   type STORY_ARROW_LANDMARK,
   type STORY_CARD_LANDMARK,
   type STORY_FINISH_LANDMARK,
@@ -87,6 +91,7 @@ import {
   TICKET_TOUR,
   type TICKET_WHOLE_LANDMARK,
   TOUR_PROJECT_MAKE,
+  TOUR_SETTINGS,
   TOUR_STORY,
 } from "./tour"
 import { TICKET_FILTER } from "./wide-search"
@@ -145,6 +150,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       SHEET_TO_OPEN,
       TICKET_FILTER,
       TOUR_STORY,
+      TOUR_SETTINGS,
     ],
     enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR],
   }),
@@ -201,6 +207,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
     "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
     "@matomezu/taskboard:tour-story": typeof TOUR_STORY
+    "@matomezu/taskboard:tour-settings": typeof TOUR_SETTINGS
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
     "@matomezu/taskboard:ticket-sheet-to-open": typeof SHEET_TO_OPEN
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
@@ -233,6 +240,10 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-create": typeof PROJECT_CREATE_LANDMARK
     "@matomezu/taskboard:project-import": typeof PROJECT_IMPORT_LANDMARK
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_LANDMARK
+    "@matomezu/taskboard:settings-general": typeof SETTINGS_GENERAL_LANDMARK
+    "@matomezu/taskboard:settings-lanes": typeof SETTINGS_LANES_LANDMARK
+    "@matomezu/taskboard:settings-plugin-rows": typeof SETTINGS_ROWS_LANDMARK
+    "@matomezu/taskboard:settings-tags": typeof SETTINGS_TAGS_LANDMARK
     "@matomezu/taskboard:ticket-add": typeof TICKET_ADD_LANDMARK
     "@matomezu/taskboard:lane-title": typeof LANE_TITLE_LANDMARK
     "@matomezu/taskboard:lane-sort": typeof LANE_SORT_LANDMARK

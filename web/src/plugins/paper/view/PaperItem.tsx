@@ -31,7 +31,7 @@ import {
   shapeFigureOf,
   stretchOf,
 } from "../../base"
-import { type SearchLit, useAnchorRef } from "../../base/ui"
+import { ConnectHandles, type SearchLit, useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
 
@@ -70,6 +70,8 @@ export interface ItemOverlay {
   Overlay: ComponentType<{ id: string }>
 }
 export const ItemHandlersContext = createContext<ItemHandlers | null>(null)
+// 接点ハンドルは形の id しか受けないので memo で包み、形を描き直しても描き直さない
+const Handles = memo(ConnectHandles)
 export const ItemOverlaysContext = createContext<readonly ItemOverlay[]>([])
 
 interface ItemProps {
@@ -238,6 +240,7 @@ const ItemBody = memo(
             <Overlay id={id} />
           </TokenScope>
         ))}
+        <Handles id={id} />
         {state.stretchable && figure.length > 0 && (
           <div className={styles.figureFrame} style={figureFrameStyle(catalog, item)} aria-hidden="true" />
         )}
