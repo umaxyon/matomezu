@@ -59,25 +59,27 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
   )
 }
 
-// 管理者経由のタブのボタン: 押すと、その文言を文にした伝言を管理者へ付ける（disabled なら、どれも押せない。理由はスタンドが出す）
+// ボタンごとに文言の長さが違うため、本文と合わせて送れるものだけ押せる
 export function AdminNoteButtons({
   labels,
-  disabled,
-  onNote,
+  actionFor,
 }: {
   labels: readonly MessageKey[]
-  disabled: boolean
-  onNote: (text: string) => void
+  actionFor: (label: string) => (() => void) | undefined
 }) {
   const t = useMessages(kit)
   if (labels.length === 0) return null
   return (
     <div className={styles.quick}>
-      {labels.map(label => (
-        <button key={label} type="button" className={form.button} disabled={disabled} onClick={() => onNote(t(label))}>
-          {t(label)}
-        </button>
-      ))}
+      {labels.map(label => {
+        const text = t(label)
+        const send = actionFor(text)
+        return (
+          <button key={label} type="button" className={form.button} disabled={!send} onClick={send}>
+            {text}
+          </button>
+        )
+      })}
     </div>
   )
 }

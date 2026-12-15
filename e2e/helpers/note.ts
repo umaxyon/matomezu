@@ -66,3 +66,16 @@ export async function pointOut(page: Page, target: Locator, to?: string) {
   await expect(tellStand(page)).toHaveCount(0)
   await switchTool(page, was)
 }
+
+// 8×6 の PNG（貼り付けに使う）
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII="
+
+export async function pasteNoteImage(stand: Locator) {
+  await noteText(stand).evaluate(async (el, png) => {
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], "shot.png", { type: "image/png" }))
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+  }, PNG)
+  await expect(stand.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+}

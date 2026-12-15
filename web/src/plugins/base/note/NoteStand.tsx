@@ -2,7 +2,7 @@
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、初めの送り先が決まっていれば個別指示、管理者がいれば管理者経由）を出す。
-// 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言の伝言を管理者へ付ける）。
+// 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言に本文と画像を添えて管理者へ伝える）。
 // 個別指示は、レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
 // その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空か、四角で囲んだ字の引用のままの間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
@@ -31,7 +31,7 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
-import { usePage, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, usePage, usePerform, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
@@ -56,6 +56,7 @@ import {
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
 import { onPressAnywhere } from "../utils/iframes"
+import { refusalMessage } from "../utils/refusal"
 import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
@@ -279,10 +280,30 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     if (tab === "direct" && recipient !== first) setLast(recipient)
     reset()
   }
-  // 管理者経由のワンタッチ操作: その文言を文にした伝言を管理者へ付ける
-  const noteAdmin = (note: string) => {
-    if (now === GONE || admin === undefined) return
-    if (run(NOTE_ADD.id, { workroom: admin, anchors: [...now], text: note, removeOnRead: stand.removeOnRead })) reset()
+  // ボタンの文言を先頭に置き、本文と画像も通常の伝言と同じように送る
+  const perform = usePerform()
+  const catalog = useCoreCatalog()
+  const { showToast } = useActions()
+  const update = useUpdatePluginState(kit, NOTE_STAND)
+  const [sending, setSending] = useState(false)
+  const adminAction = (label: string) => {
+    const on = stand.on
+    if (sending || vacancy !== undefined || admin === undefined || !isRecordOn(on)) return
+    const body = text.trim() ? `${label}\n${text}` : label
+    const note = noteSendOf({ ...stand, workroom: admin, text: body }, undefined, page)
+    if (note?.action !== NOTE_ADD.id) return
+    return async () => {
+      setSending(true)
+      const result = perform(note.action, note.args, on)
+      const done = result.ok && "confirmed" in result ? await result.confirmed : result
+      setSending(false)
+      if (!done.ok) {
+        showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
+        return
+      }
+      // 返事を待つ間に書き足した文や別のスタンドは閉じない
+      update(current => (current === stand ? NO_STATE : current))
+    }
   }
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
@@ -341,11 +362,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   </TextAround>
                 </p>
               )}
-              <AdminNoteButtons
-                labels={quick.admin.map(b => b.label)}
-                disabled={vacancy !== undefined || now === GONE}
-                onNote={noteAdmin}
-              />
+              <AdminNoteButtons labels={quick.admin.map(b => b.label)} actionFor={adminAction} />
             </>
           ) : (
             <>
@@ -422,7 +439,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               <button
                 type="button"
                 className={form.primary}
-                disabled={!ready || !send.enabled}
+                disabled={sending || !ready || !send.enabled}
                 onClick={() => send.run()}
               >
                 {t("Send note")}
