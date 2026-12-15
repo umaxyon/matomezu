@@ -19,8 +19,14 @@ import (
 // ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 
-// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
-var builtinYards = []string{"library-backyard-@matomezu/base:admin-book", ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", "library-backyard-@matomezu/taskboard:project-info"}
+// adminBookYard と projectInfoYard は、管理者のブックとプロジェクト情報のバックヤードの行の id
+const (
+	adminBookYard   = "library-backyard-@matomezu/base:admin-book"
+	projectInfoYard = "library-backyard-@matomezu/taskboard:project-info"
+)
+
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と tour-book と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{adminBookYard, ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", projectInfoYard}
 
 // yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（プロジェクト情報のブックなど。
 // ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
@@ -34,7 +40,7 @@ func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 // yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物
 func yardBooksHeld(h *Hub) map[string]bool {
 	out := map[string]bool{}
-	for _, y := range []string{builtinYards[0], builtinYards[2]} {
+	for _, y := range []string{adminBookYard, projectInfoYard} {
 		if f, ok := h.folders[y]; ok {
 			for _, e := range f.entries {
 				out[e] = true
