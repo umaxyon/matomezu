@@ -159,3 +159,10 @@ test("未配達のメッセージ（AI 未達）の数は、知らされた参�
   expect(rows.find(r => r.room.id === "b")?.waitingWakes).toBe(0)
   expect(rows.find(r => r.room.id === "c")?.waitingWakes).toBe(0)
 })
+
+test("許可を待っているかは、知らされた参加者の行だけが持ち、ほかと空室は偽", () => {
+  const rows = workroomRows(input({ live: { pa: { askingPermission: true } } }))
+  expect(rows.find(r => r.room.id === "a")?.askingPermission).toBe(true)
+  expect(rows.find(r => r.room.id === "b")?.askingPermission).toBe(false)
+  expect(rows.find(r => r.room.id === "c")?.askingPermission).toBe(false)
+})

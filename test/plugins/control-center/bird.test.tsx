@@ -1,5 +1,5 @@
 // ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない。
-// 起きている空きの鳥は「…」の吹き出し（右上の吹き出しは 1 つだけで、眠っている・会話が終わった鳥は空きでも zz か ×）
+// 起きている空きの鳥は「…」の吹き出し、許可を待っている起きた鳥は「?」の吹き出し（右上の吹き出しは 1 つだけで、× ・zz・?・… の順に先に当たる物）
 import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import {
@@ -41,6 +41,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   pendingUpdate: "none",
   stalled: false,
   waitingWakes: 0,
+  askingPermission: false,
   ...over,
 })
 
@@ -192,4 +193,40 @@ test("数の丸の吹き出しは、件数と、AI の UI に合わせた声を�
   )
   expect(tip(row({ waitingWakes: 3, aiUi: "desktop" }))).toContain("AI のアプリに声をかけてください")
   expect(tip(row({ waitingWakes: 3 }))).toContain("AI に声をかけてください")
+})
+
+test("許可を待っている起きた鳥は、右上に「?」の吹き出し（管理者の鳥にも。空きの「…」より先）。眠っている・会話が終わった・準備中の鳥は出さない", () => {
+  setSystemTime(new Date(NOW))
+  const awake = { calledAt: "2026-11-25T11:50:00.000Z", askingPermission: true }
+  expect(balloon(row({ ...awake, activity: "working" })).text).toBe("?")
+  expect(balloon(row({ ...awake, activity: "working", admin: true })).text).toBe("?")
+  expect(balloon(row({ ...awake, activity: "idle" }))).toEqual({ text: "?", idle: "true" })
+  expect(balloon(row({ askingPermission: true })).text).toBe("zz")
+  expect(balloon(row({ ...awake, wake: "ended" })).text).toBe("×")
+  expect(balloon(row({ ...awake, state: "preparing" })).text).toBe("none")
+})
+
+test("許可を待っている鳥に乗せると、許可を待っていることと、AI の UI に合わせた答える場所を出す。未配達の数の丸とも並ぶ", () => {
+  setSystemTime(new Date(NOW))
+  const tip = (r: WorkroomRow): string => {
+    const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+    const { container } = render(
+      <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+        <Bird row={r} />
+      </MatomezuProvider>,
+    )
+    const bird = container.querySelector("[data-asleep]")
+    if (bird) fireEvent.pointerEnter(bird)
+    const text = document.body.textContent ?? ""
+    cleanup()
+    return text
+  }
+  const asking = { calledAt: "2026-11-25T11:50:00.000Z", askingPermission: true }
+  expect(tip(row({ ...asking, aiUi: "terminal" }))).toContain(
+    "ツールの許可を待っていますAI のターミナルで答えてください",
+  )
+  expect(tip(row({ ...asking, aiUi: "desktop" }))).toContain("AI のアプリで答えてください")
+  expect(tip(row(asking))).toContain("AI に答えてください")
+  expect(tip(row({ ...asking, askingPermission: false }))).not.toContain("ツールの許可を待っています")
+  expect(tip(row({ ...asking, waitingWakes: 2 }))).toContain("2")
 })

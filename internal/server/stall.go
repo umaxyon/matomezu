@@ -26,9 +26,10 @@ type stallNote struct {
 	talkedOn      *engine.WorkKey // 最後の利用者トリガートークのときの作業のレコード（作業中でなければ nil）
 	turnStartedAt string          // 最後にターンが始まった時刻（RFC 3339。無ければ空）
 	// askingTools は、AI のプログラムが使用の許可を利用者に求めていて、まだ使い終えていないツールの鍵（フックの tool。許可を求めたフックで足し、
-	// そのツールを使い終えたフックで外し、ターンが終わった・始まったときに全部外す。permissionAskedLocked・permissionAnsweredLocked）。1 つでもあれば利用者を待っている。
+	// 利用者がその問いに答えた知らせかそのツールを使い終えたフックで外し、問いに答えた知らせ（どの問いか分からない物）・ターンが終わった・始まったときに全部外す。
+	// permissionAskedLocked・permissionAnsweredLocked）。1 つでもあれば利用者を待っている（窓に askingPermission と知らせ、鳥に許可待ちの印を出す）。
 	// ツールごとに持つのは、並んで動くサブエージェントのほかのツールが終わっても、許可を待つツールの印を下ろさないため。
-	// 許されてもツールが失敗したとき（使い終えたフックが来ない）は、ターンが終わるまで残る。
+	// 問いに答えた事を伝えない部品では、許されてもツールが失敗したとき（使い終えたフックが来ない）は、ターンが終わるまで残る。
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
 	askingTools map[string]bool
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
@@ -222,28 +223,44 @@ func (h *Hub) stallMovedLocked(p string, usedTool bool) {
 
 // turnStartedLocked は、参加者 p のターンが時点 now に始まったことを覚える（h.mu を持って呼ぶ）
 func (h *Hub) turnStartedLocked(p string, now time.Time) {
+	stalled, asking := h.stalledLocked(p), h.askingPermissionLocked(p)
 	st := h.stalls[p]
 	st.turnStartedAt = now.UTC().Format(time.RFC3339Nano)
 	st.askingTools = nil
+	st.stalled = false
 	h.setStallLocked(p, st)
-	h.stallMovedLocked(p, false)
+	h.askingMovedLocked(p, stalled, asking)
 }
 
 // permissionAskedLocked は、参加者 p の AI のプログラムが、鍵 tool のツールの使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
 func (h *Hub) permissionAskedLocked(p, tool string) {
+	stalled, was := h.stalledLocked(p), h.askingPermissionLocked(p)
 	st := h.stalls[p]
 	asking := map[string]bool{tool: true}
 	for k := range st.askingTools {
 		asking[k] = true
 	}
 	st.askingTools = asking
+	st.stalled = false
 	h.setStallLocked(p, st)
-	h.stallMovedLocked(p, false)
+	h.askingMovedLocked(p, stalled, was)
 }
 
-// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろす（h.mu を持って呼ぶ）: 鍵 tool のツールを使い終えたならそのツールの印を、
-// tool が空なら（ターンが終わった）全部を。断られてツールを使わずにターンが終わることもある。
-// 断って中断したときは、ターンの終わりのフックが来ないことがあり、次のターンが始まるまで印が残る（利用者が自分で止めた場面）
+// askingPermissionLocked は、参加者 p の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（h.mu を持って呼ぶ）
+func (h *Hub) askingPermissionLocked(p string) bool {
+	return len(h.stalls[p].askingTools) > 0
+}
+
+// askingMovedLocked は、参加者 p の停滞（前は stalled）か、許可を求めている様子（前は asking）が変わっていれば、窓に 1 度だけ知らせる（h.mu を持って呼ぶ）
+func (h *Hub) askingMovedLocked(p string, stalled, asking bool) {
+	if h.stalledLocked(p) != stalled || h.askingPermissionLocked(p) != asking {
+		h.announceLive(p)
+	}
+}
+
+// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろし、全部下りたら窓に知らせる（h.mu を持って呼ぶ）: 鍵 tool のツールを使い終えた・
+// その許可の問いに利用者が答えたならそのツールの印を、tool が空なら（ターンが終わった・どの問いに答えたかを部品が知らない）全部を。
+// 断られてツールを使わずにターンが終わることもある
 func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	st, ok := h.stalls[p]
 	if !ok || len(st.askingTools) == 0 {
@@ -259,6 +276,9 @@ func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	}
 	st.askingTools = asking
 	h.stalls[p] = st
+	if len(asking) == 0 {
+		h.announceLive(p)
+	}
 }
 
 // userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚える（h.mu を持って呼ぶ）
