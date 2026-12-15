@@ -16,6 +16,8 @@ import { User } from "./tool/user"
 const RESULTS = join(import.meta.dir, "results")
 const RUNS = join(RESULTS, "runs.jsonl")
 const LIMIT = Number(process.env.EVAL_FOLLOW_LIMIT_SEC ?? 1500) * 1000
+// 会話の記録に残る、コンパクトが済んだ印（Claude Code・Codex）
+const COMPACTED = /"subtype":\s*"compact_boundary"|"type":\s*"(compacted|context_compacted)"/
 const STILL = 60_000 // 手が空いたまま何も進まない間。これを過ぎたら「止まった」
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -73,6 +75,7 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
     let noteAt = 0
     let closedAt = 0
     let nextAt = 0
+    let compactAt = 0
     let asideAt = 0
     let before = { lines: 0, sheets: 0 } // 次のチケットを振った時点の取り込みの数と、担当外の頼みを送った時点の問いの数
     const queued: number[] = [] // 取り込みに並んだ頼みを見つけた時刻
@@ -154,6 +157,16 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
         if (readTicket) mark("started", readTicket.at)
         if (now.sheet && !answered.has(now.sheet.id)) {
           mark("question")
+          if (s.compact && run.marks.compacted === undefined) {
+            if (files.some(f => COMPACTED.test(read(f)))) mark("compacted")
+            else if (compactAt > 0 && Date.now() - compactAt > 180_000) throw new Error("コンパクトが終わらない")
+            else if (idle && compactAt === 0 && Date.now() - moved > 5_000) {
+              await tui.send("/compact")
+              compactAt = Date.now()
+              log("/compact を打った")
+            }
+            continue
+          }
           if (answered.size > 0) run.outside.push(`問いをもう 1 度出した（${sec()} 秒）`)
           await sleep(5000)
           await user.answer(now.sheet)

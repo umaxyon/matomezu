@@ -4,6 +4,7 @@ export const MARKS = {
   woke: "受け入れのあと、自分で動き出した",
   started: "振られて、チケットを読み始めた",
   question: "決まっていない事を問いで出した",
+  compacted: "答えを待つ間に、会話がコンパクトされた",
   resumed: "答えのあと、自分で続けた",
   noteRead: "付箋を既読にした",
   merged: "取り込みに並べた",
