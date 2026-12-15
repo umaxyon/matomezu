@@ -147,6 +147,8 @@ export type OpenTo =
 interface FrameActions {
   // スクリーンを 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。ほかは openScreen と同じ
   openScreenId(def: string, props: unknown): string
+  // スクリーンを一時スクリーンとして 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。枚数と閉じ方は openTransientStage と同じ
+  openTransientScreen(def: string, props: unknown): string
   // 一時スクリーンのブックスクリーン（何も開いていないステージ 1 つ）を 1 枚開いてカレントにし、そのステージの id を返す（開けなければ NO_STAGE）。
   // 開いたままにする枚数を超えても、ほかのスクリーンを閉じない。閉じるのは closeTransientScreen、ふつうのスクリーンにするのは keepTransientScreen
   openTransientStage(): string

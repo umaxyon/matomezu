@@ -1502,6 +1502,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "openOutsidePage",
     "openScreenId",
     "openToStage",
+    "openTransientScreen",
     "openTransientStage",
     "receivePastedClip",
     "receivePastedFiles",
