@@ -31,7 +31,7 @@ export function ticketQuickActions(
   const done = project !== undefined && !takesAssignees(project, t.lane)
   const closed = project !== undefined && inDoneLane(project, t.lane)
   const admin = [
-    ...(t.assignees.length === 0 ? [{ label: kit.message("Please assign this ticket") }] : []),
+    ...(t.assignees.length === 0 ? [{ label: kit.message("Please assign this ticket"), hands: true as const }] : []),
     ...(t.assignees.length > 0 ? [{ label: kit.message("Please take the assignees off this ticket") }] : []),
     { label: kit.message("Please move this ticket to another lane") },
     ...(closed ? [] : [{ label: kit.message("Please close this ticket") }]),
@@ -51,6 +51,7 @@ export function ticketQuickActions(
           label: kit.message("Assign"),
           action: UPDATE,
           args: { assigneesAdd: [w] },
+          hands: true,
           ...(done && { refused: kit.message("A completed ticket takes no assignees") }),
         },
       ]

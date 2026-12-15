@@ -6,12 +6,15 @@ import { NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useActions, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { TRASH } from "../library/icons"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { AvatarView } from "../settings/AvatarView"
 import { useAnchorRef, useAnchorsScroll } from "../stand/anchor-context"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
+import { useIsTourMail } from "../usage-tour/last-made"
+import { TOUR_MAIL_ROW_LANDMARK } from "../usage-tour/press-landmarks"
 import { IconButton } from "../utils/IconButton"
 import { refusalMessage } from "../utils/refusal"
 import { shownTime } from "../utils/shown-time"
@@ -51,6 +54,8 @@ export function Row(p: {
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const person = usePersonSender(m)
+  const isTourMail = useIsTourMail()
+  const tourRow = useLandmarkRef<HTMLButtonElement>(TOUR_MAIL_ROW_LANDMARK.id)
   const anchor = useAnchorRef() // 行にアンカーを付ける（鳥ツールで押すと、伝言はその手紙に付く）
   return (
     <li
@@ -67,7 +72,13 @@ export function Row(p: {
         aria-label={t("Check {title}", { title })}
         onChange={p.onCheck}
       />
-      <button type="button" className={styles.open} aria-current={p.picked} onClick={p.onPick}>
+      <button
+        ref={!p.picked && isTourMail(m.id) ? tourRow : undefined}
+        type="button"
+        className={styles.open}
+        aria-current={p.picked}
+        onClick={p.onPick}
+      >
         <span className={styles.line}>
           <span className={own.unread} data-unread={!m.seenAt} />
           {p.bird && <BirdFaceView bird={p.bird.bird} palette={p.bird.palette} size={ROW_BIRD} />}

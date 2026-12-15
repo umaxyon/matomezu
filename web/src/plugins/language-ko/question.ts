@@ -53,4 +53,7 @@ export const KO_QUESTION = {
   "@matomezu/question:{count} spots": "지점 {count}개",
   "@matomezu/question:The explanation page is gone": "설명 페이지가 없어졌습니다",
   "@matomezu/question:Right-click: question": "오른쪽 클릭: 질문",
+  "@matomezu/question:Pick a choice": "선택지 고르기",
+  "@matomezu/question:Go on from the question": "질문에서 다음으로 넘어가기",
+  "@matomezu/question:Submit the answers": "답 제출하기",
 } as const satisfies Partial<Record<MessageKey, string>>

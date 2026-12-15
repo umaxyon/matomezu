@@ -61,7 +61,6 @@ test("練習用の AI のクエスチョンにサブミットでき、クロー�
       project: practice.project,
       number: 1,
       name: "勉強会の準備",
-      lane: "unsorted",
       assignees: [],
       createdBy: { kind: "ai", workroom: { id: ai.workroom, name: "練習用の AI" } },
     },

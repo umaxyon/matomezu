@@ -8,6 +8,11 @@ export const TOUR_MESSAGES = defineMessages({
   },
   "Make the practice project": { en: "Make the practice project", ja: "練習用のプロジェクトを作る" },
   "Make the practice ticket": { en: "Make the practice ticket", ja: "練習用のチケットを作る" },
+  "Start the practice ticket": { en: "Start the practice ticket", ja: "練習用のチケットに取りかかる" },
+  "Practice request": {
+    en: "I want to prepare for next week's study session",
+    ja: "来週の勉強会の準備をしたい",
+  },
   "Practice project": { en: "Practice project", ja: "練習用のプロジェクト" },
   "Practice ticket": { en: "Prepare the study session", ja: "勉強会の準備" },
   "Practice ticket body": {

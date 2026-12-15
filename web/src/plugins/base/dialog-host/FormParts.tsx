@@ -1,6 +1,6 @@
 // 入力のダイアログのコンポーネント: 名前の付いた入力Formと、決めるボタンの行・見出しの行に置くボタン、区分・横に並べる行・名前と入力の組。
 // 見た目の決まり（文字・余白・区分・ボタン）は Dialog.module.css の冒頭
-import { type MouseEvent, type ReactNode, useId } from "react"
+import { type MouseEvent, type ReactNode, type Ref, useId } from "react"
 import { NO_HELP } from "../../../ui/plugin"
 import { OneLineText } from "../text/OneLineText"
 import { HelpButton } from "../utils/HelpButton"
@@ -158,10 +158,12 @@ function ChoiceRow<V extends string>({
   value,
   onChange,
   clearable,
+  rowRef,
   children,
 }: {
   name: string
   option: { value: V; disabled?: boolean }
+  rowRef?: Ref<HTMLLabelElement> | undefined
   label?: string
   className: string | undefined
   title?: string
@@ -169,7 +171,7 @@ function ChoiceRow<V extends string>({
 } & ChoiceValue<V>) {
   const change = onChange as (value: V | typeof NO_CHOICE) => void
   return (
-    <label className={className} title={title}>
+    <label ref={rowRef} className={className} title={title}>
       <input
         type="radio"
         className={styles.radio}
@@ -195,6 +197,7 @@ export type RowChoice<V extends string> = {
   icon?: ReactNode
   aside?: ReactNode
   disabled?: boolean
+  ref?: Ref<HTMLLabelElement> | undefined // 行に付ける ref（使い方のツアーが指す行など）
 }
 // RowChoices の組: 見出し（heading）と、その右に置く物（aside。印と訳など）と、組の選択肢
 export type RowChoiceGroup<V extends string> = {
@@ -217,6 +220,7 @@ export function RowChoices<V extends string>(
         className={styles.rowChoice}
         name={name}
         option={o}
+        rowRef={o.ref}
         {...({ value: props.value, onChange: props.onChange, clearable: props.clearable } as ChoiceValue<V>)}
       >
         {o.icon}
@@ -412,9 +416,11 @@ export function ActionButton({
   disabled = false,
   pressed,
   onClick,
+  ref,
   children,
 }: {
   form?: string
+  ref?: Ref<HTMLButtonElement> | undefined
   primary?: boolean
   danger?: boolean
   raised?: boolean
@@ -425,6 +431,7 @@ export function ActionButton({
 }) {
   return (
     <button
+      ref={ref}
       type={form ? "submit" : "button"}
       form={form}
       className={primary ? styles.submit : styles.plain}

@@ -8,9 +8,14 @@ import { PracticeProjectSchema, TOUR_PRACTICE_PROJECT_MAKE } from "./practice"
 // 作っていれば、タスクボードはこのプロジェクトだけを出し、伝言を付けられる AI がいないと出ない［＋ チケット］も、見せるために出す
 export function useTourProject(): string | typeof NO_TOUR_DATA {
   const shown = useTourProjectMade()
-  const practice = PracticeProjectSchema.safeParse(useTourMade(TOUR_PRACTICE_PROJECT_MAKE.id))
-  if (shown !== NO_TOUR_DATA) return shown.project
-  return practice.success ? practice.data.project : NO_TOUR_DATA
+  const practice = usePracticeProject()
+  return shown === NO_TOUR_DATA ? practice : shown.project
+}
+
+// 見せているツアーが作った、練習用のプロジェクトの id（作っていなければ NO_TOUR_DATA）
+export function usePracticeProject(): string | typeof NO_TOUR_DATA {
+  const made = PracticeProjectSchema.safeParse(useTourMade(TOUR_PRACTICE_PROJECT_MAKE.id))
+  return made.success ? made.data.project : NO_TOUR_DATA
 }
 
 // 見せているツアーが作ったプロジェクトと、ツアーが見せるストーリーの id、チケットのツアーが開くスクリーン（作っていなければ NO_TOUR_DATA。練習用のプロジェクトには無い）

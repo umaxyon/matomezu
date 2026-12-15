@@ -1,0 +1,158 @@
+// 使い方のツアー「チュートリアル」: 4 つの場面を、明るくした所だけを押して通す。
+// 練習で作った物は窓の中だけにあり、終えても途中でやめても、すべて消えて開始前の場所に戻る
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { backyardIdOf } from "../../../web/src/core/folders"
+import { currentScreen } from "../../../web/src/core/window"
+import { landmarkElements } from "../../../web/src/plugins/base/landmark/landmarks"
+import { TOUR_RUN } from "../../../web/src/plugins/base/tour-run/state"
+import { USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
+import { TICKET as TICKET_SUBJECT } from "../../../web/src/plugins/taskboard/ticket"
+import { TICKET_ADD_LANDMARK } from "../../../web/src/plugins/taskboard/tour"
+import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
+import { SAMPLE_BOOKS } from "../../sample-books"
+import { renderScreen } from "../../screen"
+import { worldRows } from "../../support"
+
+// 窓の中で見えているかは大きさで測るので、テストの間はどの要素にも大きさを持たせる
+const rect = HTMLElement.prototype.getBoundingClientRect
+const media = globalThis.matchMedia
+beforeAll(() => {
+  HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10)
+  globalThis.matchMedia = (query: string) =>
+    Object.defineProperty(media(query), "matches", { value: query.includes("reduced-motion") })
+})
+afterAll(() => {
+  HTMLElement.prototype.getBoundingClientRect = rect
+  globalThis.matchMedia = media
+})
+afterEach(cleanup)
+
+type Store = ReturnType<typeof renderScreen>
+const BASE = "@matomezu/base:"
+const TICKET = TICKET_SUBJECT.id
+
+async function frames(count = 4) {
+  for (let i = 0; i < count; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
+}
+const runOf = (store: Store) => pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN)
+const rows = (store: Store, kind: string) =>
+  Object.values(store.state.getState().records[kind] ?? {}) as Record<string, unknown>[]
+
+// 見本の書庫に、ワーカーブックを置くバックヤードを足した世界
+function world() {
+  const rows = worldRows(SAMPLE_BOOKS)
+  const yard = `${BASE}tickets-history`
+  const folders = [...rows.folders, { folderRole: "backyard", id: backyardIdOf(yard), backyard: yard, lineup: [] }]
+  return { ...rows, folders, settings: {} } as Parameters<Store["receive"]>[0]
+}
+
+async function started() {
+  const store = renderScreen()
+  act(() => store.receive(world(), []))
+  const before = { records: store.state.getState().records, screen: currentScreen(store.state.getState().window).def }
+  act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
+  const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
+    .getAllByRole("listitem")
+    .find(li => li.textContent?.includes("チュートリアル"))!
+  fireEvent.click(within(row).getByRole("button", { name: "始める" }))
+  await frames()
+  return { store, before }
+}
+
+async function clickButton(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }))
+  await frames()
+}
+
+async function waitFor(text: string) {
+  for (let i = 0; i < 30 && !document.body.textContent?.includes(text); i++) await frames(1)
+  expect({ text, shown: document.body.textContent?.includes(text) }).toEqual({ text, shown: true })
+}
+
+// 吹き出しに text が出るのを待ち、ランドマーク name の物を押す
+async function press(name: string, text: string) {
+  await waitFor(text)
+  const el = landmarkElements(name)[0]
+  expect({ name, found: el !== undefined }).toEqual({ name, found: true })
+  fireEvent.click(el as HTMLElement)
+  await frames()
+}
+
+async function askAI() {
+  await clickButton("やってみる")
+  await press(TICKET_ADD_LANDMARK.id, "［＋ チケット］を押します")
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value ?? "").toContain("来週の勉強会の準備をしたい")
+  await press(`${BASE}note-send`, "［伝言］を押します")
+}
+
+test("4 つの場面を通すと、練習用のチケットが完了し、終えるとすべて消えて始める前に戻る", async () => {
+  const { store, before } = await started()
+  expect(screen.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeTruthy()
+  expect(screen.getByRole("img", { name: "AI への 2 つの頼み方" })).toBeTruthy()
+  await askAI()
+  await waitFor("チケットが出来ました")
+  expect(rows(store, TICKET)).toMatchObject([{ assignees: [] }])
+  const lane = rows(store, TICKET)[0]?.lane
+
+  await clickButton("次の場面へ")
+  await clickButton("やってみる")
+  await press(`${BASE}tool-switch-to-bird`, "鳥ツールを押します")
+  await waitFor("チケットを押します")
+  // 鳥ツールの押しを受けるレイヤーは CSS の要る所で、ここでは働かない。押したときと同じコマンドで開く（押すのは e2e）
+  const ticket = rows(store, TICKET)[0]?.id as string
+  const screenId = currentScreen(store.state.getState().window).id
+  act(() => {
+    store.actions.command(screenId, `${BASE}tell-ai`, { anchors: [ticket], record: { subject: TICKET, id: ticket } })
+  })
+  await frames()
+  await press(`${BASE}note-direct-tab`, "どちらかを押します")
+  if (landmarkElements(`${BASE}note-practice-recipient`).length > 0)
+    await press(`${BASE}note-practice-recipient`, "練習用の AI を選びます")
+  await press(`${BASE}note-hand-direct`, "［担当にする］を押します")
+  await waitFor("AI が作業を始めました")
+  expect((rows(store, TICKET)[0] as { assignees: string[] }).assignees).toHaveLength(1)
+  expect(rows(store, TICKET)[0]?.lane).not.toBe(lane)
+
+  await clickButton("次の場面へ")
+  await clickButton("やってみる")
+  await press("@matomezu/control-center:mailbox-button", "郵便箱を押します")
+  await press(`${BASE}inbox-question-tab-to-open`, "「質問」のタブを押します")
+  await press(`${BASE}tour-mail-row`, "届いた郵便を押します")
+  await press(`${BASE}tour-mail-open`, "問いを開きます")
+  expect(landmarkElements("@matomezu/question:question-choice-to-pick")).toHaveLength(2)
+  await press("@matomezu/question:question-choice-to-pick", "好きな答えを選びます")
+  await press("@matomezu/question:question-next", "［次へ］を押します")
+  await press("@matomezu/question:question-submit", "［サブミット］を押します")
+  await waitFor("答えが AI に届きました")
+
+  await clickButton("次の場面へ")
+  await clickButton("やってみる")
+  await press("@matomezu/control-center:mailbox-button", "郵便箱を押します")
+  // 前の場面の郵便は指さない
+  await press(`${BASE}inbox-ai-tab-to-open`, "「AI」のタブを押します")
+  expect(landmarkElements(`${BASE}tour-mail-row`)).toHaveLength(1)
+  await press(`${BASE}tour-mail-row`, "届いた郵便を押します")
+  await press(`${BASE}tour-mail-close-ok`, "［閉じてOK］を押します")
+  await waitFor("チケットが完了しました")
+
+  await clickButton("次へ")
+  expect(screen.getByRole("heading", { name: "ひと通りできました" })).toBeTruthy()
+  await clickButton("終わる")
+  expect(runOf(store)).toBeUndefined()
+  expect(store.state.getState().records).toEqual(before.records)
+  expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
+})
+
+test("［代わりに進める］だけでも場面が終わり、［やめる］で確かめてから、すべて消える", async () => {
+  const { store, before } = await started()
+  await clickButton("やってみる")
+  for (let i = 0; i < 6 && !document.body.textContent?.includes("チケットが出来ました"); i++)
+    await clickButton("代わりに進める")
+  await waitFor("チケットが出来ました")
+  await clickButton("やめる")
+  await clickButton("開始前の場所に戻る")
+  expect(runOf(store)).toBeUndefined()
+  expect(store.state.getState().records).toEqual(before.records)
+  expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
+})

@@ -126,6 +126,9 @@ export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string
 // スポットの madeScreen が名指すアクションが返す物のうち、開くスクリーンの定義の id と、開くときに渡す値
 export const MadeScreenSchema = z.object({ screen: z.string().min(1), props: z.unknown() })
 
+// 郵便を届けるツアー用データのアクションが返す物のうち、届けた郵便の id
+export const MadeMailSchema = z.object({ mail: z.string().min(1) })
+
 // 使い方のツアーの決まり: ツアー用データのアクション（tourData と場面の after）は在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行う物で（userOnly と windowOnly。E453）、
 // 書庫が対象なら readsPages: "meta" を書く（窓は全部のブックの中身を持たない。E456）。スポットの madeBook・madeScreen は、その値の tourData にある（E454）。
 // 場面のツアーは、場面が終わるアクション（ends）も在り（E452）、追加プラグインの値は自分のプラグインのアクションだけを名指し（E457）、

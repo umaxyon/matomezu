@@ -1181,4 +1181,15 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Box to tell an AI": "告訴 AI 的框",
   "@matomezu/base:Page tour: bird told":
     "用**鳥工具**選取圖形或線條，就可以指著它留下便利貼給 AI。\n\nAI 能辨識鳥停在哪裡，因此可以一邊指著圖一邊與 AI 對話。",
+  "@matomezu/base:Change to the bird tool": "切換到鳥工具",
+  "@matomezu/base:Send the note": "送出便利貼",
+  "@matomezu/base:Direct orders tab": "「直接指示」分頁",
+  "@matomezu/base:Ask the administrator to hand the work": "請管理員指派",
+  "@matomezu/base:Practice AI in the recipients": "收件方中的練習用 AI",
+  "@matomezu/base:Hand the work to the practice AI": "把工作交給練習用 AI",
+  "@matomezu/base:Open the questions tab": "開啟「問題」分頁",
+  "@matomezu/base:Open the AI tab": "開啟「AI」分頁",
+  "@matomezu/base:Last mail of the tour": "導覽的最後一封郵件",
+  "@matomezu/base:Open what the mail of the tour points at": "開啟導覽郵件所指的內容",
+  "@matomezu/base:Close the work of the tour": "結束導覽的工作",
 } as const satisfies Partial<Record<MessageKey, string>>

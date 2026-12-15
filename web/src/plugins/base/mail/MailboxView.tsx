@@ -33,7 +33,7 @@ import {
   shownSection,
   unreadInSection,
 } from "./inbox"
-import { INBOX_SECTION } from "./inbox-section"
+import { INBOX_AI, INBOX_SECTION } from "./inbox-section"
 import own from "./Mail.module.css"
 import styles from "./MailboxView.module.css"
 import { MailReader } from "./MailReader"
@@ -98,6 +98,10 @@ export function MailboxView({ className }: { className?: string }) {
     },
     [screenRef, tour.whole],
   )
+  const refOfTab = (key: string, on: boolean) => {
+    if (key === INBOX_QUESTION.id) return on ? tour.question : tour.toQuestion
+    return key === INBOX_AI.id && !on ? tour.toAI : undefined
+  }
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
@@ -144,7 +148,7 @@ export function MailboxView({ className }: { className?: string }) {
             {tabs.map(({ key, tab: next, title, count, on }) => (
               <button
                 key={key}
-                ref={key === INBOX_QUESTION.id ? tour.question : undefined}
+                ref={refOfTab(key, on)}
                 type="button"
                 role="tab"
                 aria-selected={on}

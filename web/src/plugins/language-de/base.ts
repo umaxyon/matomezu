@@ -1239,4 +1239,15 @@ export const DE_BASE = {
   "@matomezu/base:Box to tell an AI": "Kasten für die Notiz an eine KI",
   "@matomezu/base:Page tour: bird told":
     "Wählen Sie mit dem **Vogel-Werkzeug** eine Form oder Linie aus, um einer KI dazu eine Notiz zu hinterlassen.\n\nDie KI erkennt, worauf der Vogel sitzt. So können Sie auf die Zeichnung zeigen und dabei mit der KI weitersprechen.",
+  "@matomezu/base:Change to the bird tool": "Zum Vogel-Werkzeug wechseln",
+  "@matomezu/base:Send the note": "Die Notiz senden",
+  "@matomezu/base:Direct orders tab": "Reiter „Direkte Anweisungen“",
+  "@matomezu/base:Ask the administrator to hand the work": "Den Administrator um Zuweisung bitten",
+  "@matomezu/base:Practice AI in the recipients": "Übungs-KI unter den Empfängern",
+  "@matomezu/base:Hand the work to the practice AI": "Die Arbeit der Übungs-KI übergeben",
+  "@matomezu/base:Open the questions tab": "Den Reiter „Fragen“ öffnen",
+  "@matomezu/base:Open the AI tab": "Den Reiter „KI“ öffnen",
+  "@matomezu/base:Last mail of the tour": "Letzte Post der Tour",
+  "@matomezu/base:Open what the mail of the tour points at": "Öffnen, worauf die Post der Tour zeigt",
+  "@matomezu/base:Close the work of the tour": "Die Arbeit der Tour abschließen",
 } as const satisfies Partial<Record<MessageKey, string>>

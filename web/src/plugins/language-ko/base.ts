@@ -1208,4 +1208,15 @@ export const KO_BASE = {
   "@matomezu/base:Box to tell an AI": "AI에게 전하는 상자",
   "@matomezu/base:Page tour: bird told":
     "**새 도구**로 도형이나 선을 선택하면 그것을 가리켜 AI에게 메모를 남길 수 있습니다.\n\nAI는 그림에 새가 붙은 상태를 인식하므로, 그림을 가리키면서 AI와 대화를 이어 갈 수 있습니다.",
+  "@matomezu/base:Change to the bird tool": "새 도구로 바꾸기",
+  "@matomezu/base:Send the note": "메모 보내기",
+  "@matomezu/base:Direct orders tab": "‘직접 지시’ 탭",
+  "@matomezu/base:Ask the administrator to hand the work": "관리자에게 맡겨 달라고 부탁하기",
+  "@matomezu/base:Practice AI in the recipients": "받는 쪽의 연습용 AI",
+  "@matomezu/base:Hand the work to the practice AI": "연습용 AI에게 작업 맡기기",
+  "@matomezu/base:Open the questions tab": "‘질문’ 탭 열기",
+  "@matomezu/base:Open the AI tab": "‘AI’ 탭 열기",
+  "@matomezu/base:Last mail of the tour": "투어의 마지막 우편",
+  "@matomezu/base:Open what the mail of the tour points at": "투어 우편이 가리키는 것 열기",
+  "@matomezu/base:Close the work of the tour": "투어의 작업 종료하기",
 } as const satisfies Partial<Record<MessageKey, string>>
