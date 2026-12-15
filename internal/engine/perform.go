@@ -56,7 +56,7 @@ type Input struct {
 	MetaPages   []json.RawMessage `json:"metaPages,omitempty"`
 	MetaFolders []json.RawMessage `json:"metaFolders,omitempty"`
 	Settings    json.RawMessage   `json:"settings"`
-	// UserLang は利用者の窓の今の言語（Hub.Lang）。設定で言語を選んでいないときの、AI やホストが頼んだアクションの言語（空なら英語）
+	// UserLang は利用者の窓の今の言語（Hub.UserLang）。設定で言語を選んでいないときの、AI やホストが頼んだアクションの言語（空なら英語）
 	UserLang string `json:"userLang,omitempty"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`

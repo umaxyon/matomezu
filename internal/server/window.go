@@ -126,9 +126,9 @@ func (h *Hub) noWindow(now time.Time) bool {
 	return len(h.clients) == 0 && now.Sub(h.windowsGoneAt) >= windowGrace
 }
 
-// SetView は、窓が見ているものと、利用者が直している物 locks と、どこかのブックスクリーンに開いているステージエントリ opened を覚える（seq が受けたものより古ければ覚えない）。
-// focused なら、その窓がいちばん新しくフォーカスされた窓になる
-func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened []string, focused bool, seq int64) bool {
+// SetView は、窓が見ているものと、利用者が直している物 locks と、どこかのブックスクリーンに開いているステージエントリ opened と、窓の今の言語 lang（空なら覚えない）を覚える
+// （seq が受けたものより古ければ覚えない）。focused なら、その窓がいちばん新しくフォーカスされた窓になる
+func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened []string, lang string, focused bool, seq int64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c, ok := h.clients[clientID]
@@ -146,6 +146,10 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened
 		c.recordNoteLocks = locks.RecordAnnotations
 		c.bookNoteLocks = locks.BookAnnotations
 		c.held = opened
+		if lang != "" {
+			c.lang = lang
+			h.lastLang = lang
+		}
 	}
 	if len(view) > 0 && !stale {
 		c.view = view
@@ -178,28 +182,16 @@ func (h *Hub) ownsClient(client, owner string) bool {
 	return !ok || c.owner == owner
 }
 
-// SetLang は、窓が知らせた今の言語を覚える（seq が受けた見ているものより古ければ覚えない。SetView より先に呼ぶ）
-func (h *Hub) SetLang(clientID, lang string, seq int64) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	c, ok := h.clients[clientID]
-	if !ok || lang == "" || (seq > 0 && seq <= c.viewSeq) {
-		return
-	}
-	c.lang = lang
-	h.lastLang = lang
-}
-
-// Lang は、利用者の今の言語: 最後にフォーカスされた窓の言語。窓が無いか知らせていなければ、最後に知らせた窓の言語（どれも無ければ空）。
+// UserLang は、利用者の今の言語: 最後にフォーカスされた窓の言語。窓が無いか知らせていなければ、最後に知らせた窓の言語（どれも無ければ空）。
 // 裏窓の言語と、言語を設定していないときの AI のアクションの言語にする
-func (h *Hub) Lang() string {
+func (h *Hub) UserLang() string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.langHeld()
+	return h.userLangHeld()
 }
 
-// langHeld は Lang（h.mu を持って呼ぶ）
-func (h *Hub) langHeld() string {
+// userLangHeld は UserLang（h.mu を持って呼ぶ）
+func (h *Hub) userLangHeld() string {
 	if c := h.window(); c != nil && c.lang != "" {
 		return c.lang
 	}

@@ -260,7 +260,7 @@ func TestTheDrawKeyReadsOnly(t *testing.T) {
 	}
 }
 
-// 利用者の今の言語: 窓が見ているものと一緒に知らせた言語を、裏窓の描く物と、言語を設定していないときの常駐が作る文に使う。窓を閉じても覚えている
+// 利用者の今の言語: 窓が見ているものと一緒に知らせた言語を、裏窓の描く物と、言語を設定していないときの常駐が作る文（参加を伝える文・セッションの名前）に使う。窓を閉じても覚えている
 func TestTheUserLanguageReachesTheBackWindowAndTheEngine(t *testing.T) {
 	t.Parallel()
 	f := &fakeDrawer{report: func(spec drawSpec) *drawReport { return &drawReport{W: 300, H: 200} }}
@@ -292,8 +292,15 @@ func TestTheUserLanguageReachesTheBackWindowAndTheEngine(t *testing.T) {
 	if got := h.userJoinedText(aiwire.Welcome{Workroom: "ひよこ"}); got != "matomezu に参加しました。ワークルーム名: ひよこ" {
 		t.Fatalf("joined = %q", got)
 	}
+	if got, ok, err := h.engine.LeftTitle(nil, h.UserLang(), "ひよこ"); err != nil || !ok || got != "ひよこ（外れた）" {
+		t.Fatalf("left title = %q %v %v", got, ok, err)
+	}
 	closeWindow()
+	deadline := time.Now().Add(10 * time.Second)
 	for gone := false; !gone; {
+		if time.Now().After(deadline) {
+			t.Fatal("the window did not leave")
+		}
 		h.mu.Lock()
 		gone = len(h.clients) == 0
 		h.mu.Unlock()
@@ -301,5 +308,36 @@ func TestTheUserLanguageReachesTheBackWindowAndTheEngine(t *testing.T) {
 	}
 	if code, got := drawnImage(t, at, page, ""); code != 200 || !got.OK || lastLang() != "ja" {
 		t.Fatalf("after the window = %d %+v %q", code, got, lastLang())
+	}
+}
+
+// 利用者の今の言語は、最後にフォーカスされた窓の言語。古い番号の知らせの言語は捨て、窓が無ければ最後に知らせた言語
+func TestTheUserLanguageIsTheFocusedWindows(t *testing.T) {
+	t.Parallel()
+	h, err := NewHub(joinStore(t), testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := h.Join(""), h.Join("")
+	<-a.ch
+	<-b.ch
+	h.SetView(a.id, json.RawMessage(`{}`), Locks{}, nil, "ko", true, 2)
+	h.SetView(b.id, json.RawMessage(`{}`), Locks{}, nil, "zh-CN", true, 1)
+	if got := h.UserLang(); got != "zh-CN" {
+		t.Fatalf("focused b = %q", got)
+	}
+	h.SetView(a.id, json.RawMessage(`{}`), Locks{}, nil, "ja", true, 1)
+	if got := h.UserLang(); got != "ko" {
+		t.Fatalf("a stale view = %q", got)
+	}
+	h.SetView(b.id, json.RawMessage(`{}`), Locks{}, nil, "", false, 2)
+	if got := h.UserLang(); got != "ko" {
+		t.Fatalf("focused a = %q", got)
+	}
+	h.Leave(a.conn)
+	h.Leave(b.conn)
+	// 最後に届いたのは b の zh-CN（a の ja は古い番号で捨てた）
+	if got := h.UserLang(); got != "zh-CN" {
+		t.Fatalf("no window = %q", got)
 	}
 }

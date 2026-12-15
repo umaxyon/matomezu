@@ -86,8 +86,9 @@ const (
 )
 
 // WorkTitle は、ワークルーム（id と名前 name）に参加している AI のセッションに書く名前。利用者の設定 settings が書き換えを止めていれば、書かない（ok が false）。
+// 言語は設定の言語で、選んでいなければ userLang（利用者の窓の今の言語。空なら英語）。
 // ワークルームの作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkTitle(settings json.RawMessage, workroom, name string, src Source) (title string, ok bool, err error) {
+func (e *Engine) WorkTitle(settings json.RawMessage, userLang, workroom, name string, src Source) (title string, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -98,14 +99,14 @@ func (e *Engine) WorkTitle(settings json.RawMessage, workroom, name string, src 
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 	}
-	if err := json.Unmarshal([]byte(e.workTitle(string(settings), workroom, name)), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.workTitle(string(settings), userLang, workroom, name)), &got); err != nil {
 		return "", false, err
 	}
 	return got.Title, got.Kind == "title", nil
 }
 
-// LeftTitle は、利用者の設定 settings で、ワークルームの名前 name から外れたセッションに書く名前。ok が false なら、利用者の設定が書くのを止めている
-func (e *Engine) LeftTitle(settings json.RawMessage, name string) (title string, ok bool, err error) {
+// LeftTitle は、利用者の設定 settings で、ワークルームの名前 name から外れたセッションに書く名前（言語は WorkTitle と同じ）。ok が false なら、利用者の設定が書くのを止めている
+func (e *Engine) LeftTitle(settings json.RawMessage, userLang, name string) (title string, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -114,7 +115,7 @@ func (e *Engine) LeftTitle(settings json.RawMessage, name string) (title string,
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 	}
-	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), name)), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), userLang, name)), &got); err != nil {
 		return "", false, err
 	}
 	return got.Title, got.Kind == "title", nil

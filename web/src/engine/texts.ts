@@ -2,26 +2,35 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { z } from "zod"
-import { detectLang, translate } from "../core/i18n/i18n"
+import type { CoreCatalog } from "../core/core-catalog"
+import { detectLang, type Lang, translate } from "../core/i18n/i18n"
 import { langOf, restoreSettings } from "../core/settings"
 import { WARNINGS, warning, warningText } from "../core/warnings"
 import { JOINED_MESSAGE, leftTitleIn } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
-// engine.ts の matomezuJoinedText の中身。言語は設定の言語の項目で、選んでいなければ userLang（利用者の窓の今の言語。空なら英語）
+// 言語の設定が無いときの言語: 常駐が渡す利用者の窓の今の言語 userLang（空か、パックに無ければ英語）
+export function userLangIn(catalog: CoreCatalog, userLang: string | undefined): Lang {
+  return userLang ? detectLang([userLang], catalog.langTags) : "en"
+}
+
+// engine.ts の matomezuJoinedText の中身。言語は設定の言語の項目で、選んでいなければ userLang
 export function joinedText(of: Assembled, settings: string, userLang: string, workroom: string): string {
   const catalog = of.catalog.core
   return translate(
     catalog.messages,
-    langOf(catalog, restoreSettings(JSON.parse(settings)), userLang ? detectLang([userLang], catalog.langTags) : "en"),
+    langOf(catalog, restoreSettings(JSON.parse(settings)), userLangIn(catalog, userLang)),
     JOINED_MESSAGE,
     { name: workroom },
   )
 }
 
-// engine.ts の matomezuLeftTitle の中身: ワークルームの名前 name から外れたセッションに書く名前（作業名ではない。WorkTitle の型の JSON）
-export function leftTitle(of: Assembled, settings: string, name: string): string {
-  return JSON.stringify(leftTitleIn(of.catalog.core, restoreSettings(JSON.parse(settings)), name))
+// engine.ts の matomezuLeftTitle の中身: ワークルームの名前 name から外れたセッションに書く名前（作業名ではない。WorkTitle の型の JSON。言語は joinedText と同じ）
+export function leftTitle(of: Assembled, settings: string, userLang: string, name: string): string {
+  const catalog = of.catalog.core
+  return JSON.stringify(
+    leftTitleIn(catalog, restoreSettings(JSON.parse(settings)), name, userLangIn(catalog, userLang)),
+  )
 }
 
 const WindowWarningSchema = z.object({

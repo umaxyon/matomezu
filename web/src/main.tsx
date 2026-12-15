@@ -190,6 +190,8 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
   const { request, lang } = await drawRequestOf(shot)
   try {
     const loaded = await client.loadToDraw()
+    // 字は先に読まない（描き終えたと知らせるのは字を読み終えてからなので、読む物を増やさない）
+    const io = browserWindowIo()
     const store = createMatomezu({
       plugins: BUILTIN_UI,
       controlCenter: BUILTIN_CONTROL_CENTER,
@@ -199,10 +201,9 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
       actor: USER,
       ...filesHostsOf(client),
       drawRequest: request,
-      // 字は先に読まない（描き終えたと知らせるのは字を読み終えてからなので、読む物を増やさない）
-      ...browserWindowIo(),
+      ...io,
       // 利用者の窓の言語（常駐が知らせた物。無ければ裏窓のブラウザの言語）。設定で選んだ言語はこれより先
-      ...(lang ? { lang: [lang] } : {}),
+      lang: lang ? [lang] : io.lang,
     })
     const notAdded = addPlugins(store, loaded)
     if (notAdded.length > 0) {

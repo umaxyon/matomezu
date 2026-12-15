@@ -54,6 +54,7 @@ import {
   hostSource,
   withKeys,
 } from "./records"
+import { userLangIn } from "./texts"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -207,7 +208,7 @@ export function perform(of: Assembled, input: Input): Output {
   const { controlCenter } = of
   const catalog = of.catalog.core
   const settings = restoreSettings(input.settings)
-  const fallback = input.userLang ? detectLang([input.userLang], catalog.langTags) : "en"
+  const fallback = userLangIn(catalog, input.userLang)
   const langFor = (l: string | undefined) =>
     l ? detectLang([l], catalog.langTags) : langOf(catalog, settings, fallback)
   const metaGiven = (input.metaPages?.length ?? 0) + (input.metaFolders?.length ?? 0) > 0
