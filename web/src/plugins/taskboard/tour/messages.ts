@@ -70,7 +70,7 @@ export const TOUR_MESSAGES = defineMessages({
   },
   "Taskboard tour: settings lanes": {
     en: "**Lanes**.\n\nAdd as many lanes as you like. Two roles are worth setting:\n\n- **Working lane**: an AI that takes a ticket moves it here\n- **Done lane**: when the work is finished, the AI asks you by mail whether to close the ticket. Say OK, and it moves here\n\nOne lane can be the done lane.",
-    ja: "**レーン**です。\n\nレーンは自由に追加できます。次の 2 つの役割を持たせておくのがお勧めです。\n\n- **作業中**: チケットを受け取った AI が、チケットをこのレーンに自動で移します\n- **完了**: 作業が終わると、AI が完了の確認を郵便で送ってきます。OK すると、チケットがこのレーンに移ります\n\n「完了」にできるレーンは、プロジェクトに 1 つです。",
+    ja: "**レーン**です。\n\nレーンは自由に追加できます。次の 2 つの役割を持たせておくのがお勧めです。\n\n- **作業中レーン**: チケットを受け取った AI が、チケットをこのレーンに自動で移します\n- **完了レーン**: 作業が終わると、AI が完了の確認を郵便で送ってきます。OK すると、チケットがこのレーンに移ります\n\n完了レーンにできるのは、プロジェクトに 1 つです。",
   },
   "Taskboard tour: add ticket": {
     en: "Ask an AI to make a **ticket**.\n\nThe button appears once an AI has joined.",

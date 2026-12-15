@@ -1,6 +1,6 @@
 // タスクボードの使い方のツアー「タスクボード」「ストーリーマップ」「チケット」と、「タスクボード」のスポットが指すランドマーク（タスクボードが描く物に付ける名前。「ストーリーマップ」の物は map-landmarks.ts、プロジェクト設定の物は settings-landmarks.ts、「チケット」の物は ticket-landmarks.ts）。
 // スポットは、コントロールセンターのプロジェクトの画面（コントロールセンターがスクリーンの定義の viewsInside に名乗る画面）を窓に出して見せる。
-// 一覧を開く・ボードを替える・ストーリーを選ぶのは、ランドマークの準備（tour-refs.tsx）
+// 一覧を開く・ボードを替える・ストーリーを選ぶのは、ランドマークの準備（tour-refs.tsx。プロジェクト設定を開くのは settings-refs.tsx）
 import { kit } from "../kit"
 import { TOUR_PROJECT_MAKE, TOUR_SETTINGS, TOUR_STORY } from "./data"
 import {

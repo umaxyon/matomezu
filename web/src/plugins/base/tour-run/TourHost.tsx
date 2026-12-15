@@ -106,7 +106,7 @@ function TourView({ run, onEnd }: { run: TourRun; onEnd: (perch: Perch | null) =
   }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 飛び移るときの、前のスポットで止まっていた所
   const hopFrom = useMemo(() => perchAt.current, [birdAt])
-  const opened = useMatomezuState(s => s.dialog) // スポットが開いたダイアログ（幕はその上に出す）
+  const opened = useMatomezuState(s => s.dialog?.id) // スポットが開いたダイアログ（幕はその上に出す）
   const last = run.at === run.spots.length - 1
   // 文の下の絵（絵を描くプラグインが結んだ物。結んでいなければ出さない）
   const bound = spot.picture === undefined ? undefined : pictures.get(spot.picture)

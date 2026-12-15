@@ -54,6 +54,13 @@ export function useSettingsTour(project: string, onClose: () => void) {
   }
   const rowsLandmark = useLandmarkRef<HTMLDivElement>(SETTINGS_ROWS_LANDMARK.id)
   const rows = useRef<HTMLDivElement | null>(null)
+  const rowsRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      rows.current = el
+      rowsLandmark(el)
+    },
+    [rowsLandmark],
+  )
   useEffect(() => {
     if (at === "rows") rows.current?.scrollIntoView({ block: "center" })
   }, [at])
@@ -66,12 +73,6 @@ export function useSettingsTour(project: string, onClose: () => void) {
   return {
     at,
     whole: at === undefined || at === "rows" ? undefined : refs[at],
-    rows: useCallback(
-      (el: HTMLDivElement | null) => {
-        rows.current = el
-        rowsLandmark(el)
-      },
-      [rowsLandmark],
-    ),
+    rows: touring ? rowsRef : undefined,
   }
 }
