@@ -362,14 +362,44 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Projects screen": "Tela de projetos",
   "@matomezu/taskboard:Board switch": "Troca de quadro",
   "@matomezu/taskboard:Task board": "Quadro de tarefas",
+  "@matomezu/taskboard:Show a project": "Mostrar um projeto",
+  "@matomezu/taskboard:Project grip": "Alça do projeto",
+  "@matomezu/taskboard:Make a project button": "Botão de criar projeto",
+  "@matomezu/taskboard:Import a project button": "Botão de importar projeto",
+  "@matomezu/taskboard:Project settings button": "Botão de configurações do projeto",
+  "@matomezu/taskboard:Add ticket button": "Botão de adicionar ticket",
+  "@matomezu/taskboard:Lane title": "Título da raia",
+  "@matomezu/taskboard:Sort button of a lane": "Botão de ordenar uma raia",
+  "@matomezu/taskboard:Maximize button of a lane": "Botão de maximizar uma raia",
+  "@matomezu/taskboard:Ticket card": "Cartão de ticket",
+  "@matomezu/taskboard:Make the project of the task board tours": "Criar o projeto dos tours do quadro de tarefas",
+  "@matomezu/taskboard:Tour project": "Projeto do tour",
+  "@matomezu/taskboard:Tour story: login": "Criar a tela de login",
+  "@matomezu/taskboard:Tour story: settings": "Criar a tela de configurações",
+  "@matomezu/taskboard:Tour ticket: screen": "Desenhar a tela",
+  "@matomezu/taskboard:Tour ticket: fields": "Dispor os campos de entrada",
+  "@matomezu/taskboard:Tour ticket: errors": "Escrever as mensagens de erro",
+  "@matomezu/taskboard:Tour ticket: settings": "Dispor as configurações",
+  "@matomezu/taskboard:Tour ticket: save": "Adicionar o botão de salvar",
+  "@matomezu/taskboard:Tour ticket body": "Escreva aqui o que você pede a uma IA.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "O trabalho que você pede às IAs fica guardado como tickets, listados aqui por projeto.",
-  "@matomezu/taskboard:Taskboard tour: list":
-    "Escolha os projetos mostrados aqui. Também é aqui que você cria e importa projetos.",
-  "@matomezu/taskboard:Taskboard tour: switch": "Alterne entre o mapa de histórias e o quadro do projeto.",
-  "@matomezu/taskboard:Taskboard tour: lanes":
-    "Uma coluna para cada etapa do trabalho. Os cartões dos tickets ficam nela; toque em um para abrir o ticket.",
-  "@matomezu/taskboard:Taskboard tour: story map": "Os grupos de tickets (histórias) são dispostos em um mapa.",
-  "@matomezu/taskboard:Taskboard tour: assignee":
-    "Escolha a sala de trabalho de uma IA como responsável por um ticket, e essa IA assume o trabalho.",
+    "O trabalho que você pede às IAs é guardado como **tickets**, por **projeto**.\n\nEste é um projeto de amostra criado para o tour.",
+  "@matomezu/taskboard:Taskboard tour: list": "A **lista de projetos**.\n\nPressione o título para abrir e fechar.",
+  "@matomezu/taskboard:Taskboard tour: check":
+    "Marque um projeto para mostrar seu quadro de tarefas à direita.\n\nVocê pode mostrar vários.",
+  "@matomezu/taskboard:Taskboard tour: grip": "Arraste a alça para mudar a ordem dos projetos.",
+  "@matomezu/taskboard:Taskboard tour: create": "Crie aqui um novo **projeto**.",
+  "@matomezu/taskboard:Taskboard tour: import": "Importe aqui um projeto de um arquivo exportado.",
+  "@matomezu/taskboard:Taskboard tour: settings":
+    "**Configurações do projeto**.\n\nAltere aqui:\n\n- as raias\n- as tags\n- a aparência dos cartões",
+  "@matomezu/taskboard:Taskboard tour: add ticket":
+    "Peça a uma IA para criar um **ticket**.\n\nO botão aparece quando uma IA entra.",
+  "@matomezu/taskboard:Taskboard tour: switch":
+    "Troque o que o quadro de tarefas mostra:\n\n- **Quadro do projeto**: tickets por etapa\n- **Mapa de histórias**: grupos de tickets",
+  "@matomezu/taskboard:Taskboard tour: lane":
+    "Uma **raia** é uma etapa do trabalho.\n\nO nome e o número de tickets aparecem aqui.",
+  "@matomezu/taskboard:Taskboard tour: lane tools":
+    "O botão da esquerda **ordena** os cartões.\n\nO da direita **maximiza** a raia.",
+  "@matomezu/taskboard:Taskboard tour: card":
+    "Um **ticket** aparece como um cartão.\n\nPressione-o para abrir o ticket.",
 } as const satisfies Partial<Record<MessageKey, string>>

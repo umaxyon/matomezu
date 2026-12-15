@@ -94,9 +94,20 @@ export function CutoutModal({
   )
 }
 
-// 抜く所がいくつもあるときの幕: 窓の全体から四角を抜いた形を幕の色で塗り、抜いた所をそれぞれ枠で囲む
+// 抜いた所の角の丸み（Dialog.module.css の cutoutFrame の border-radius と同じ）
+const HOLE_RADIUS = 8
+
+// 角の丸い四角の道筋
+function roundedBox({ left, top, width, height }: WindowBox): string {
+  const r = Math.min(HOLE_RADIUS, width / 2, height / 2)
+  const [w, h] = [width - 2 * r, height - 2 * r]
+  const corner = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`
+  return `M${left + r} ${top}h${w}${corner(r, r)}v${h}${corner(-r, r)}h${-w}${corner(-r, -r)}v${-h}${corner(r, -r)}Z`
+}
+
+// 抜く所がいくつもあるときの幕: 窓の全体から角の丸い四角を抜いた形を幕の色で塗り、抜いた所をそれぞれ枠で囲む
 function Holes({ holes }: { holes: readonly WindowBox[] }) {
-  const cut = holes.map(h => `M${h.left} ${h.top}h${h.width}v${h.height}h${-h.width}Z`).join("")
+  const cut = holes.map(roundedBox).join("")
   return (
     <>
       <svg className={styles.cutoutCurtain} aria-hidden="true" width="100%" height="100%">

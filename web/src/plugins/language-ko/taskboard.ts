@@ -357,13 +357,42 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Projects screen": "프로젝트 화면",
   "@matomezu/taskboard:Board switch": "보드 전환",
   "@matomezu/taskboard:Task board": "작업 보드",
+  "@matomezu/taskboard:Show a project": "프로젝트 표시",
+  "@matomezu/taskboard:Project grip": "프로젝트 손잡이",
+  "@matomezu/taskboard:Make a project button": "프로젝트 만들기 버튼",
+  "@matomezu/taskboard:Import a project button": "프로젝트 가져오기 버튼",
+  "@matomezu/taskboard:Project settings button": "프로젝트 설정 버튼",
+  "@matomezu/taskboard:Add ticket button": "티켓 추가 버튼",
+  "@matomezu/taskboard:Lane title": "레인 제목",
+  "@matomezu/taskboard:Sort button of a lane": "레인 정렬 버튼",
+  "@matomezu/taskboard:Maximize button of a lane": "레인 최대화 버튼",
+  "@matomezu/taskboard:Ticket card": "티켓 카드",
+  "@matomezu/taskboard:Make the project of the task board tours": "작업 보드 투어의 프로젝트 만들기",
+  "@matomezu/taskboard:Tour project": "투어 프로젝트",
+  "@matomezu/taskboard:Tour story: login": "로그인 화면 만들기",
+  "@matomezu/taskboard:Tour story: settings": "설정 화면 만들기",
+  "@matomezu/taskboard:Tour ticket: screen": "화면 그리기",
+  "@matomezu/taskboard:Tour ticket: fields": "입력란 배치하기",
+  "@matomezu/taskboard:Tour ticket: errors": "오류 문구 정하기",
+  "@matomezu/taskboard:Tour ticket: settings": "설정 항목 배치하기",
+  "@matomezu/taskboard:Tour ticket: save": "저장 버튼 놓기",
+  "@matomezu/taskboard:Tour ticket body": "AI에게 부탁할 일을 여기에 씁니다.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "AI에게 맡기는 작업은 티켓으로 만들어, 프로젝트별로 여기에 늘어놓습니다.",
-  "@matomezu/taskboard:Taskboard tour: list":
-    "여기에 보일 프로젝트를 고릅니다. 프로젝트를 만들거나 가져오는 것도 여기서 합니다.",
-  "@matomezu/taskboard:Taskboard tour: switch": "스토리 맵과 프로젝트 보드를 전환합니다.",
-  "@matomezu/taskboard:Taskboard tour: lanes":
-    "작업의 단계마다 있는 열입니다. 티켓 카드가 늘어서고, 누르면 티켓이 열립니다.",
-  "@matomezu/taskboard:Taskboard tour: story map": "티켓의 묶음(스토리)을 지도 위에 늘어놓습니다.",
-  "@matomezu/taskboard:Taskboard tour: assignee": "티켓의 담당자로 AI의 작업실을 고르면, 그 AI가 맡습니다.",
+    "AI에게 부탁하는 작업은 **티켓**으로 만들어 **프로젝트**별로 늘어놓습니다.\n\n이것은 투어를 위해 만든 샘플 프로젝트입니다.",
+  "@matomezu/taskboard:Taskboard tour: list": "**프로젝트 목록**입니다.\n\n제목을 누르면 열리고 닫힙니다.",
+  "@matomezu/taskboard:Taskboard tour: check":
+    "체크하면 그 프로젝트의 작업 보드가 오른쪽에 나옵니다.\n\n여러 개를 함께 표시할 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: grip": "손잡이를 드래그하면 프로젝트의 순서를 바꿀 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: create": "새 **프로젝트**는 여기에서 만듭니다.",
+  "@matomezu/taskboard:Taskboard tour: import": "내보낸 프로젝트 파일을 여기에서 가져올 수 있습니다.",
+  "@matomezu/taskboard:Taskboard tour: settings":
+    "**프로젝트 설정**입니다.\n\n다음을 바꿀 수 있습니다.\n\n- 레인\n- 태그\n- 카드의 모양",
+  "@matomezu/taskboard:Taskboard tour: add ticket":
+    "AI에게 **티켓**을 만들어 달라고 부탁합니다.\n\nAI가 참가하면 나오는 버튼입니다.",
+  "@matomezu/taskboard:Taskboard tour: switch":
+    "작업 보드에 보여 줄 것을 바꿉니다.\n\n- **프로젝트 보드**: 작업 단계별 티켓\n- **스토리 맵**: 티켓 묶음",
+  "@matomezu/taskboard:Taskboard tour: lane": "**레인**은 작업 단계별 열입니다.\n\n여기에 이름과 티켓 수가 나옵니다.",
+  "@matomezu/taskboard:Taskboard tour: lane tools":
+    "왼쪽 버튼으로 카드를 **정렬**합니다.\n\n오른쪽 버튼으로 레인을 **최대화**합니다.",
+  "@matomezu/taskboard:Taskboard tour: card": "**티켓**은 카드로 표시됩니다.\n\n누르면 티켓이 열립니다.",
 } as const satisfies Partial<Record<MessageKey, string>>
