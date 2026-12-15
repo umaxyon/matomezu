@@ -92,7 +92,7 @@ export function MailboxView({ className }: { className?: string }) {
   const tour = useMailTourRefs(rows, id => {
     const only = new Set([id])
     setChecked(only)
-    return () => setChecked(now => (now === only ? new Set() : now))
+    return () => setChecked(now => (now === only ? checked : now))
   })
   const rootRef = useCallback(
     (el: HTMLElement | null) => {

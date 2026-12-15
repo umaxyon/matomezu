@@ -345,7 +345,7 @@ Schreiben Sie in den **Tag-Prompt**, für welche Tickets der Tag gedacht ist. Di
 
 Sie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:
 
-- **Arbeitsbahn**: Eine KI, die ein Ticket übernimmt, verschiebt es hierher
+- **Arbeitsbahn**: Weisen Sie ein Ticket zu, kommt es von selbst hierher
 - **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher
 
 Nur eine Bahn im Projekt kann die Erledigt-Bahn sein.`,"@matomezu/taskboard:Taskboard tour: add ticket":`Bitten Sie eine KI, ein **Ticket** zu erstellen.
@@ -475,7 +475,7 @@ Escriba en el **prompt de la etiqueta** para qué tickets es, y la IA lo tendrá
 
 Añada todos los carriles que quiera. Recomendamos definir dos funciones:
 
-- **Carril de trabajo**: la IA que recibe un ticket lo mueve aquí
+- **Carril de trabajo**: al asignar un ticket, pasa aquí automáticamente
 - **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí
 
 Un proyecto solo puede tener un carril de terminados.`,"@matomezu/taskboard:Taskboard tour: add ticket":`Pida a una IA que cree un **ticket**.
@@ -605,7 +605,7 @@ Définissez les étiquettes qui classent vos tickets.
 
 Ajoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :
 
-- **Couloir de travail** : l'IA qui reçoit un ticket l'y déplace
+- **Couloir de travail** : un ticket y est déplacé automatiquement dès que vous l'assignez
 - **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé
 
 Un projet n'a qu'un seul couloir terminé.`,"@matomezu/taskboard:Taskboard tour: add ticket":`Demandez à une IA de créer un **ticket**.
@@ -735,7 +735,7 @@ AI에게 “프로젝트 만들어 줘”라고 말해도 만들어 줍니다.`,
 
 레인은 자유롭게 추가할 수 있습니다. 다음 두 역할을 정해 두기를 권합니다.
 
-- **작업 레인**: 티켓을 받은 AI가 티켓을 이 레인으로 자동으로 옮깁니다
+- **작업 레인**: 티켓에 담당을 지정하면 티켓이 이 레인으로 자동으로 옮겨집니다
 - **완료 레인**: 작업이 끝나면 AI가 우편으로 완료 확인을 요청합니다. 승인하면 티켓이 이 레인으로 옮겨집니다
 
 완료 레인은 프로젝트에 하나만 지정할 수 있습니다.`,"@matomezu/taskboard:Taskboard tour: add ticket":`AI에게 **티켓**을 만들어 달라고 부탁합니다.
@@ -867,7 +867,7 @@ Escreva no **prompt da etiqueta** para quais tickets ela serve, e a IA leva isso
 
 Adicione quantas raias quiser. Recomendamos definir dois papéis:
 
-- **Raia de trabalho**: a IA que recebe um ticket o move para cá
+- **Raia de trabalho**: ao atribuir um ticket, ele vem para cá automaticamente
 - **Raia de concluídos**: ao terminar o trabalho, a IA pergunta por correio se o ticket pode ser encerrado. Se você aceitar, ele vem para cá
 
 Um projeto só pode ter uma raia de concluídos.`,"@matomezu/taskboard:Taskboard tour: add ticket":`Peça a uma IA para criar um **ticket**.
@@ -997,7 +997,7 @@ AI 能识别鸟停在哪里，因此可以一边指着图一边与 AI 对话。`
 
 可以自由添加泳道。建议设置以下两种角色：
 
-- **工作泳道**：AI 接到工单后，会自动把工单移到这里
+- **工作泳道**：给工单指定负责人后，工单会自动移到这里
 - **完成泳道**：工作结束后，AI 会通过邮件请您确认完成。您同意后，工单会移到这里
 
 每个项目只能有一个完成泳道。`,"@matomezu/taskboard:Taskboard tour: add ticket":`请 AI 创建**工单**。
@@ -1129,7 +1129,7 @@ AI 能辨識鳥停在哪裡，因此可以一邊指著圖一邊與 AI 對話。`
 
 可以自由新增泳道。建議設定以下兩種角色：
 
-- **作業泳道**：AI 接到工單後，會自動把工單移到這裡
+- **作業泳道**：為工單指定負責人後，工單會自動移到這裡
 - **完成泳道**：作業結束後，AI 會透過郵件請您確認完成。您同意後，工單會移到這裡
 
 每個專案只能有一個完成泳道。`,"@matomezu/taskboard:Taskboard tour: add ticket":`請 AI 建立**工單**。
@@ -1296,14 +1296,14 @@ Write in the **tag prompt** which tickets a tag is for, and the AI takes it into
 
 Add as many lanes as you like. Two roles are worth setting:
 
-- **Working lane**: an AI that takes a ticket moves it here
+- **Working lane**: a ticket moves here by itself when you assign it
 - **Done lane**: when the work is finished, the AI asks you by mail whether to close the ticket. Say OK, and it moves here
 
 One lane can be the done lane.`,ja:`**レーン**です。
 
 レーンは自由に追加できます。次の 2 つの役割を持たせておくのがお勧めです。
 
-- **作業中レーン**: チケットを受け取った AI が、チケットをこのレーンに自動で移します
+- **作業中レーン**: チケットに担当を付けると、チケットがこのレーンに自動で移ります
 - **完了レーン**: 作業が終わると、AI が完了の確認を郵便で送ってきます。OK すると、チケットがこのレーンに移ります
 
 完了レーンにできるのは、プロジェクトに 1 つです。`},"Taskboard tour: add ticket":{en:`Ask an AI to make a **ticket**.
