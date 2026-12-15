@@ -1161,4 +1161,5 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Page tour: add page": "点击这里，可以选择类型并添加页面。",
   "@matomezu/base:Page tour: undo": "撤销和重做您的更改。\n\n也可以使用 **Ctrl+Z**（Mac 上为 **⌘Z**）。",
   "@matomezu/base:Page tour: bird tool": "使用**鸟工具**按页面上的内容，即可给 AI 留下便签。\n\n有 AI 加入时可以使用。",
+  "@matomezu/base:Open menu": "打开的菜单",
 } as const satisfies Partial<Record<MessageKey, string>>

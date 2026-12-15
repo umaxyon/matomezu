@@ -231,6 +231,7 @@ import type {
   BOOK_NAME_LANDMARK,
   FOOTER_ROW_LANDMARK,
   LIBRARY_NEW_LANDMARK,
+  OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TOOL_SWITCH_LANDMARK,
@@ -1493,6 +1494,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
     "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
     "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
+    "@matomezu/base:opened-menu": typeof OPENED_MENU_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {

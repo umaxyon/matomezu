@@ -1206,4 +1206,5 @@ export const ES_BASE = {
   "@matomezu/base:Page tour: undo": "Deshace y rehace sus cambios.\n\n**Ctrl+Z** también funciona (**⌘Z** en Mac).",
   "@matomezu/base:Page tour: bird tool":
     "Con la **herramienta pájaro**, pulse algo en la página para dejar una nota a una IA.\n\nPuede usarla mientras haya una IA unida.",
+  "@matomezu/base:Open menu": "Menú abierto",
 } as const satisfies Partial<Record<MessageKey, string>>
