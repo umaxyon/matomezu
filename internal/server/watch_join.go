@@ -77,7 +77,12 @@ func (h *Hub) wakeOnParticipants(before, cancelled map[string]bool) {
 		case s.State == stateJoined:
 			// 「参加しました」は、このターンの始まりのフック（talked）か、その参加者の次の呼び出しの返事の、先に来た方が 1 度だけ添える
 			// （伝えたと印を付けるので二重にならない。どちらが先かは AI のプログラムによるので、文は両方を言う）
-			h.enqueueWake(wakeItem{participant: id, kind: wakeAccepted, line: noticeLine(noticeHead + "joined as " + rooms[s.Workroom])})
+			h.enqueueWake(joinedWake(id, rooms[s.Workroom]))
 		}
 	}
+}
+
+// joinedWake は、参加者 id に、名前 room のワークルームに参加したと知らせる起こす知らせ
+func joinedWake(id, room string) wakeItem {
+	return wakeItem{participant: id, kind: wakeAccepted, line: noticeLine(noticeHead + "joined as " + room)}
 }
