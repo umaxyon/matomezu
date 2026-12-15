@@ -3,7 +3,7 @@
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, aiView, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
-import { letter, mailboxPane } from "./helpers/mail"
+import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
 import { stillBox } from "./helpers/motion"
 import { addPage } from "./helpers/new-book"
 import { addBox, items } from "./helpers/paper"
@@ -721,4 +721,34 @@ test("✓「回答済み」の［閉じる］は、ステージを分けてい�
   // 分けていなければ、ブックスクリーンを閉じ、後ろのコントロールセンターへ戻る
   await answer(stagesUrl([{ book: "BOOK", page: "PAGE" }]))
   await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
+})
+
+test("コントロールセンターの利用者パネルの封筒にも未読の数が出る。数える送り手の設定に従い、読むと消える", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const tile = page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true })
+  const count = tile.locator("[data-count]")
+  await expect(tile).toBeVisible()
+  await expect(count).toHaveCount(0)
+  await aiPerform(page, {
+    action: "@matomezu/base:mail-send",
+    args: { from: "D64", title: "数える郵便", body: "本文" },
+  })
+  await expect(count).toHaveText("1")
+  const countFrom = (from: string) =>
+    userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:mailbox-unread": from } })
+  await countFrom("user")
+  await expect(count).toHaveCount(0)
+  await countFrom("all")
+  await expect(count).toHaveText("1")
+  await tile.click()
+  await expect(tile).toHaveAttribute("aria-pressed", "true")
+  await visibleMailboxPane(page)
+    .getByRole("listitem")
+    .filter({ hasText: "数える郵便" })
+    .getByRole("button")
+    .first()
+    .click()
+  await expect(count).toHaveCount(0)
 })

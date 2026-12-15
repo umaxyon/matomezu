@@ -101,6 +101,7 @@
   flex: none;
 }
 .tile {
+  position: relative; /* 角の数を置く */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -112,6 +113,12 @@
   color: var(--skin-text);
   font: inherit;
   cursor: pointer;
+}
+/* 角の数の置き場（ボタンが小さいので、絵を隠さないよう角の外へ少し出す） */
+.count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
 }
 .tile:hover {
   background: var(--skin-btn-hover);

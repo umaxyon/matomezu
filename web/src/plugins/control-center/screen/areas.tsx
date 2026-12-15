@@ -17,7 +17,7 @@ import { kit } from "../kit"
 import { CONTENT_AREA_TILE, CONTENT_AREAS, FOOTER_FRAMES, PROJECTS_AREA } from "../slots"
 import { namesPlacedFooter } from "./frame"
 
-type TileBase = { id: string; title: MessageKey; icon: ReactNode; command?: CommandId }
+type TileBase = { id: string; title: MessageKey; icon: ReactNode; command?: CommandId; useCount?: () => number }
 // コンテンツエリアに出す画面（dialog があれば、ボタンは画面を替えずにそのダイアログを開く）
 export type ScreenTile = TileBase & {
   kind: "screen"
@@ -45,7 +45,7 @@ export function useContentAreas(): {
     const w = widgets.get(id)
     const tile = w?.[CONTENT_AREA_TILE]
     if (!w || !tile) return []
-    const base = { id, title: tile.title, icon: tile.icon, command: tile.command }
+    const base = { id, title: tile.title, icon: tile.icon, command: tile.command, useCount: tile.useCount }
     if (tile.leftSidePanel) return [{ ...base, kind: "panel", entries: tile.leftSidePanel }]
     const footer = namesPlacedFooter(tile.footer, footers) ? tile.footer : undefined
     return [{ ...base, kind: "screen", footer, dialog: tile.dialog, View: w.view as () => ReactNode }]
