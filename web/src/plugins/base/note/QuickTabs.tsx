@@ -12,7 +12,7 @@ import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
-import { type adminNoteOf, isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
+import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, type quickNoteOf } from "."
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { NO_QUICK_ACTIONS, type QuickActions, type QuickPerform } from "./quick-actions"
@@ -66,8 +66,8 @@ export function AdminNoteButtons({
   onNote,
 }: {
   labels: readonly MessageKey[]
-  noteFor: (label: string) => ReturnType<typeof adminNoteOf>
-  onNote: (note: NonNullable<ReturnType<typeof adminNoteOf>>) => void
+  noteFor: (label: string) => ReturnType<typeof quickNoteOf>
+  onNote: (note: NonNullable<ReturnType<typeof quickNoteOf>>) => void
 }) {
   const t = useMessages(kit)
   const buttons = labels.map(label => {
@@ -95,15 +95,17 @@ export function AdminNoteButtons({
 export function QuickPerformButtons({
   buttons,
   record,
+  noteFor,
   onDone,
 }: {
   buttons: readonly QuickPerform[]
   record: string
+  noteFor: ((label: string) => ReturnType<typeof quickNoteOf>) | undefined
   onDone: () => void
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
-  const { perform, showToast } = useActions()
+  const { perform, runBulk, showToast } = useActions()
   const [choosing, setChoosing] = useState<string | null>(null)
   const on = { record }
   // 押せるかを、選ぶ物のあるボタンは選ぶ物ごとに問う（どれか 1 つでも行えれば押せる）
@@ -113,11 +115,24 @@ export function QuickPerformButtons({
       : [{ action: b.action, args: b.args, on }],
   )
   const allowed = useAllowedEach(asks)
+  const notes = buttons.map(b => noteFor?.(t(b.label)))
+  const permitted = useAllowedEach(notes.flatMap(note => (note ? [note] : [])))
   if (buttons.length === 0) return null
-  const run = (action: string, args: unknown) => {
-    const done = (perform as (id: string, a: unknown, o: unknown) => ReturnType<typeof perform>)(action, args, on)
+  const run = (i: number, action: string, args: unknown) => {
+    const note = notes[i]
     const refused = kit.message("The action was refused")
     setChoosing(null)
+    // 本文や画像があれば、操作と伝言の両方が通ることを確かめてまとめて行う
+    if (note) {
+      const done = runBulk([
+        { action, args, on, fill: [] },
+        { ...note, fill: [] },
+      ])
+      if (done.ok) onDone()
+      else showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
+      return
+    }
+    const done = (perform as (id: string, a: unknown, o: unknown) => ReturnType<typeof perform>)(action, args, on)
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
       return
@@ -136,11 +151,14 @@ export function QuickPerformButtons({
     return (step === undefined ? undefined : catalog.permissions.get(step)?.title) ?? kit.message("Not allowed now")
   }
   let at = 0
-  const reasons = buttons.map(b => {
+  let noteAt = 0
+  const reasons = buttons.map((b, i) => {
     const n = "choose" in b ? b.choose.options.length : 1
     const each = allowed.slice(at, at + n)
     at += n
-    return whyNot(b, each)
+    const note = notes[i]
+    const canSend = note === undefined || (note && permitted[noteAt++]?.ok)
+    return whyNot(b, each) ?? (canSend ? undefined : kit.message("Not allowed now"))
   })
   return (
     <div className={styles.quickGroup}>
@@ -155,7 +173,7 @@ export function QuickPerformButtons({
               disabled={!usable}
               aria-expanded={"choose" in b ? choosing === b.label : undefined}
               onClick={() =>
-                "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(b.action, b.args)
+                "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(i, b.action, b.args)
               }
             >
               {t(b.label)}
@@ -172,7 +190,7 @@ export function QuickPerformButtons({
           </p>
         )
       })}
-      {buttons.map(b =>
+      {buttons.map((b, i) =>
         "choose" in b && choosing === b.label ? (
           <fieldset key={b.label} className={styles.choose} aria-label={t(b.choose.title)}>
             <span className={styles.chooseTitle}>{t(b.choose.title)}</span>
@@ -181,7 +199,8 @@ export function QuickPerformButtons({
                 key={JSON.stringify(o.args)}
                 type="button"
                 className={form.button}
-                onClick={() => run(b.action, o.args)}
+                disabled={reasons[i] !== undefined}
+                onClick={() => run(i, b.action, o.args)}
               >
                 {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}
               </button>
