@@ -54,3 +54,27 @@ function beside(
   if (left >= BUBBLE_GAP) return { left, top: midY }
   return null
 }
+
+// 大きさ view の窓のうち、四角 holes のどれにも入らない所を、重ならない四角の並びに分けた物（四角どうしは重なっていてもよい）
+export function boxesAround(holes: readonly WindowBox[], view: { width: number; height: number }): WindowBox[] {
+  const lines = (max: number, ends: readonly number[]) =>
+    [...new Set([0, ...ends.map(n => Math.max(0, Math.min(n, max))), max])].sort((a, b) => a - b)
+  const xs = lines(
+    view.width,
+    holes.flatMap(h => [h.left, h.left + h.width]),
+  )
+  const ys = lines(
+    view.height,
+    holes.flatMap(h => [h.top, h.top + h.height]),
+  )
+  return ys.slice(1).flatMap((bottom, j) =>
+    xs.slice(1).flatMap((right, i) => {
+      const left = xs[i] ?? 0
+      const top = ys[j] ?? 0
+      const inHole = holes.some(
+        h => h.left <= left && right <= h.left + h.width && h.top <= top && bottom <= h.top + h.height,
+      )
+      return inHole ? [] : [{ left, top, width: right - left, height: bottom - top }]
+    }),
+  )
+}
