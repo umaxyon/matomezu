@@ -616,11 +616,11 @@ export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_P
 
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 
-// 管理者経由のワンタッチ操作は、ボタンの文言を先頭に置いた 1 通の伝言にする
-export function adminNoteOf(stand: NewNoteState, admin: string, label: string) {
+// ワンタッチ操作で伝言を送るときは、ボタンの文言を先頭に置いた 1 通の伝言にする
+export function quickNoteOf(stand: NewNoteState, workroom: string, label: string) {
   if (!isRecordOn(stand.on)) return null
   const text = stand.text.trim() ? `${label}\n${stand.text}` : label
-  const note = noteSendOf({ ...stand, workroom: admin, text }, undefined, NO_PAGE)
+  const note = noteSendOf({ ...stand, workroom, text }, undefined, NO_PAGE)
   return note?.action === NOTE_ADD.id ? { ...note, on: stand.on } : null
 }
 
