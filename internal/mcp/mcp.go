@@ -132,10 +132,14 @@ func (c *conn) participant() string {
 	return ""
 }
 
+// heard は、常駐の返事のヘッダ h に載った知らせを、いま処理している呼び出しの返事に載せる知らせに足す（1 つの呼び出しが常駐を何度も呼ぶことがある）
 func (c *conn) heard(h http.Header) {
 	if v := h.Get(aiwire.NoticeHeader); v != "" {
 		if text, err := url.QueryUnescape(v); err == nil {
-			c.notice = text
+			if c.notice != "" {
+				c.notice += "\n"
+			}
+			c.notice += text
 		}
 	}
 }
