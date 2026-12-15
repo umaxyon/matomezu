@@ -3,6 +3,11 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_QUESTION = {
   "@matomezu/question:Question": "問題",
+  "@matomezu/question:Make the question of a tour": "建立導覽的提問",
+  "@matomezu/question:Tour question": "聚會方式",
+  "@matomezu/question:Tour question text": "讀書會要用哪種方式舉辦？",
+  "@matomezu/question:Tour choice: online": "線上",
+  "@matomezu/question:Tour choice: room": "在會議室",
   "@matomezu/question:Ask the user": "詢問使用者",
   "@matomezu/question:Not asked yet": "尚未詢問",
   "@matomezu/question:Closed without answering": "未回答即關閉",

@@ -2,13 +2,13 @@
 
 import { useActions, useAllowedOn, useCommand, useMessages } from "../../../../plugin-api/ui"
 import { type AnswerSheet, consultStage, NO_CONSULT, sheetTakesAnswers } from "../../../base"
-import { ActionButton, useSubmitAnswers } from "../../../base/ui"
+import { ActionButton, useSubmitAnswers, useWindowOnlyWrites } from "../../../base/ui"
 import { kit } from "../kit"
 import { answerIn, choicesOf } from "../question"
 import type { QuestionBinder } from "./Asked"
 import { answered, pickAgain } from "./answered"
 import { ConsultingBand } from "./Consulting"
-import { PAGE_OPEN, SETTLE } from "./ids"
+import { PAGE_OPEN, SETTLE, TOUR_SUBMIT } from "./ids"
 import styles from "./QuestionView.module.css"
 
 // 送る前の確かめ: 問いごとに 1 行（押すとその問いに戻る）。答えていない問いは薄く出し、そのまま送れる
@@ -29,9 +29,12 @@ export function Review({
   const submit = useSubmitAnswers()
   // 問うた AI に相談している間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
   const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
-  const canSubmit =
-    useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet) && !again
-  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok
+  const inTour = useWindowOnlyWrites()
+  const settles = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
+  const submitsInTour = useAllowedOn(TOUR_SUBMIT, { sheet: sheet.id, book }).ok
+  const canSubmit = (inTour ? submitsInTour : settles) && sheetTakesAnswers(sheet) && !again
+  // 使い方のツアーの間は、答えずに閉じられない（ツアーを終えれば、シートごと消える）
+  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok && !inTour
   return (
     <>
       <div className={styles.main}>
