@@ -370,7 +370,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Tour ticket: save": "放置儲存按鈕",
   "@matomezu/taskboard:Tour ticket body": "在這裡寫下要請 AI 做的事。",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "請 AI 做的工作以**工單**的形式，依**專案**排列。\n\n這是為導覽製作的範例專案。",
+    "請 AI 做的工作以**工單**的形式，依**專案**排列。\n\n這是為導覽建立的專案。",
   "@matomezu/taskboard:Taskboard tour: list": "**專案清單**。\n\n按標題可以開啟和關閉。",
   "@matomezu/taskboard:Taskboard tour: check": "勾選後，該專案的任務看板會顯示在右側。\n\n可以同時顯示多個。",
   "@matomezu/taskboard:Taskboard tour: grip": "拖曳把手可以變更專案的順序。",

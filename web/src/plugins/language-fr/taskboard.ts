@@ -382,7 +382,7 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Tour ticket: save": "Ajouter le bouton d'enregistrement",
   "@matomezu/taskboard:Tour ticket body": "Écrivez ici ce que vous demandez à une IA.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "Le travail que vous demandez aux IA est conservé sous forme de **tickets**, par **projet**.\n\nVoici un projet d'exemple créé pour la visite.",
+    "Le travail que vous demandez aux IA est conservé sous forme de **tickets**, par **projet**.\n\nVoici un projet créé pour la visite.",
   "@matomezu/taskboard:Taskboard tour: list":
     "La **liste des projets**.\n\nAppuyez sur le titre pour l'ouvrir et la fermer.",
   "@matomezu/taskboard:Taskboard tour: check":

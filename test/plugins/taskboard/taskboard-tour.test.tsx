@@ -64,7 +64,15 @@ async function frames() {
 
 // ツアー用のプロジェクトを作り、コンテンツエリアに郵便箱を出してから、ツアーを始めた様子にする。
 // spots はスポットのランドマーク（省けばツアーのスポットの全部）。board が map なら、先にストーリーの地図を出しておく
-async function start({ spots, board }: { spots?: readonly string[]; board?: "map" | "story" } = {}) {
+async function start({
+  spots,
+  board,
+  tourData = true,
+}: {
+  spots?: readonly string[]
+  board?: "map" | "story"
+  tourData?: boolean
+} = {}) {
   const store = renderScreen()
   act(() => store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {} }, []))
   const perform = (action: string, args: unknown) => {
@@ -79,6 +87,7 @@ async function start({ spots, board }: { spots?: readonly string[]; board?: "map
   let made: Record<string, unknown> = {}
   act(() => {
     perform("@matomezu/taskboard:project-add", { name: "今の物", prefix: "W-" })
+    if (!tourData) return
     const result = perform(TOUR_PROJECT_MAKE.id, { tour: TASKBOARD_TOUR.id })
     project = TourProjectSchema.parse(result).project
     made = { [TOUR_PROJECT_MAKE.id]: result }
@@ -179,4 +188,18 @@ test("ストーリーのボードから滑らせてプロジェクトボード�
   expect(document.querySelectorAll("[data-pane]").length).toBe(1)
   for (const landmark of [BOARD_LANES_LANDMARK, LANE_TITLE_LANDMARK, TICKET_CARD_LANDMARK])
     expect(landmarkElement(landmark.id)).not.toBeNull()
+})
+
+test("ツアー用のプロジェクトが無いツアーでは、いくつも並ぶ物のランドマークを利用者のプロジェクトに付けず、一覧も開かない", async () => {
+  const { store } = await start({
+    tourData: false,
+    spots: [PROJECT_CHECK_LANDMARK.id, LANE_TITLE_LANDMARK.id, TICKET_ADD_LANDMARK.id, BOARD_LANES_LANDMARK.id],
+  })
+  expect(document.querySelectorAll("[data-board]").length).toBe(1)
+  for (let i = 0; i < 3; i++) {
+    expect(missing()).not.toBeNull()
+    expect(listOpen(store)).toBe(false)
+    await next()
+  }
+  expect(missing()).toBeNull()
 })

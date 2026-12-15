@@ -378,7 +378,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Tour ticket: save": "저장 버튼 놓기",
   "@matomezu/taskboard:Tour ticket body": "AI에게 부탁할 일을 여기에 씁니다.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "AI에게 부탁하는 작업은 **티켓**으로 만들어 **프로젝트**별로 늘어놓습니다.\n\n이것은 투어를 위해 만든 샘플 프로젝트입니다.",
+    "AI에게 부탁하는 작업은 **티켓**으로 만들어 **프로젝트**별로 늘어놓습니다.\n\n이것은 투어를 위해 만든 프로젝트입니다.",
   "@matomezu/taskboard:Taskboard tour: list": "**프로젝트 목록**입니다.\n\n제목을 누르면 열리고 닫힙니다.",
   "@matomezu/taskboard:Taskboard tour: check":
     "체크하면 그 프로젝트의 작업 보드가 오른쪽에 나옵니다.\n\n여러 개를 함께 표시할 수 있습니다.",

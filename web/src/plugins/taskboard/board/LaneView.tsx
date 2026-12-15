@@ -48,7 +48,7 @@ export function LaneView({
 }: {
   project: Project
   top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
-  tour: boolean // 使い方のツアーのランドマークを付けるレーンか（最初に出ているタスクボードの、最初のレーンだけ）
+  tour: boolean // 使い方のツアーのランドマークを付けるレーンか（ツアー用のプロジェクトの、最初のレーンだけ）
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）

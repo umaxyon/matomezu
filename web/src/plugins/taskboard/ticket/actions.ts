@@ -31,7 +31,7 @@ const WAITING_ARG = zod.array(idRef(zod.string().min(1))).optional()
 const MAKE_CURRENT_TEXT =
   "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
 
-// 新しいチケット id と、その起票の履歴の行。レーン・タグ・ストーリーが在るかと、担当を付けられるかは、呼ぶ側が確かめる
+// id を id にした新しいチケットと、その起票の履歴の行。レーン・タグ・ストーリーが在るかと、担当を付けられるかは、呼ぶ側が確かめる
 export function newTicket(
   ctx: Pick<ActionContext, "newId" | "now">,
   id: string,

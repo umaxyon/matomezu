@@ -385,7 +385,7 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Tour ticket: save": "Speichern-Knopf hinzufügen",
   "@matomezu/taskboard:Tour ticket body": "Schreiben Sie hier, worum Sie eine KI bitten.",
   "@matomezu/taskboard:Taskboard tour: projects":
-    "Die Arbeit, um die Sie KIs bitten, wird als **Tickets** nach **Projekt** geführt.\n\nDies ist ein Beispielprojekt für den Rundgang.",
+    "Die Arbeit, um die Sie KIs bitten, wird als **Tickets** nach **Projekt** geführt.\n\nDies ist ein Projekt, das für den Rundgang angelegt wurde.",
   "@matomezu/taskboard:Taskboard tour: list":
     "Die **Projektliste**.\n\nDrücken Sie auf die Überschrift, um sie zu öffnen und zu schließen.",
   "@matomezu/taskboard:Taskboard tour: check":

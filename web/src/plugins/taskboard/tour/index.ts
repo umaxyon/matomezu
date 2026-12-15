@@ -64,7 +64,7 @@ export const PROJECT_CHECK_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Show a project",
   aiDescription:
-    "The check box of the first shown project in the project list: it shows or hides that project's task board. Pointing at it opens the list.",
+    "The check box of the tour's project in the project list: it shows or hides its task board. Pointing at it opens the list. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -73,7 +73,7 @@ export const PROJECT_GRIP_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Project grip",
   aiDescription:
-    "The grip of the first shown project in the project list: dragging it changes the order of the projects. Pointing at it opens the list.",
+    "The grip of the tour's project in the project list: dragging it changes the order of the projects. Pointing at it opens the list. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -98,7 +98,7 @@ export const PROJECT_SETTINGS_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Project settings button",
   aiDescription:
-    "The gear in the title band of the first shown task board, which opens the project's settings (lanes, tags and how cards look).",
+    "The gear in the title band of the tour's task board, which opens the project's settings (lanes, tags and how cards look). It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -107,7 +107,7 @@ export const TICKET_ADD_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Add ticket button",
   aiDescription:
-    "The + ticket button in the title band of the first shown task board, which asks an AI to make a ticket.",
+    "The + ticket button in the title band of the tour's task board, which asks an AI to make a ticket. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -116,7 +116,7 @@ export const LANE_TITLE_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Lane title",
   aiDescription:
-    "The title of the first lane of the first shown task board, with how many tickets it has. Pointing at it shows the project board.",
+    "The title of the first lane of the tour's task board, with how many tickets it has. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -125,7 +125,7 @@ export const LANE_SORT_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Sort button of a lane",
   aiDescription:
-    "The button that sorts the cards of the first lane of the first shown task board. Pointing at it shows the project board, with the button that maximizes the lane.",
+    "The button that sorts the cards of the first lane of the tour's task board. Pointing at it shows the project board, with the button that maximizes the lane. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -134,7 +134,7 @@ export const LANE_MAXIMIZE_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Maximize button of a lane",
   aiDescription:
-    "The button that maximizes the first lane of the first shown task board. Pointing at it shows the project board.",
+    "The button that maximizes the first lane of the tour's task board. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
@@ -143,7 +143,7 @@ export const TICKET_CARD_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Ticket card",
   aiDescription:
-    "The first ticket card in the first lane of the first shown task board. Pointing at it shows the project board.",
+    "The first ticket card in the first lane of the tour's task board. Pointing at it shows the project board. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
