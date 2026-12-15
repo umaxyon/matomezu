@@ -189,6 +189,12 @@ export function tourMailAdded(
   return mailAddedFrom(ctx, mail, { senderKind: "ai", sender })
 }
 
+// 使い方のツアーのために、人から届いた郵便を 1 通足す（送り手の名前は mail の from。ペアリングしたホストの印は付けない）。窓の中だけの書き込みの間でなければ断る
+export function tourPersonMailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
+  if (!ctx.inWindowOnly) return { declined: "this mail is added only during a usage tour" }
+  return mailAddedFrom(ctx, mail, { senderKind: "user" })
+}
+
 // 送り手 from（null なら断る）で郵便を 1 通足す。送り手の印は、from に在ればそれ、無ければアクターから引く。送り手を決めるのは mailAdded・matomezuMailAdded・tourMailAdded だけ
 function mailAddedFrom(
   ctx: ActionContext,
