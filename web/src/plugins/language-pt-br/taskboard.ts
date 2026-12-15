@@ -402,4 +402,29 @@ export const PT_BR_TASKBOARD = {
     "O botão da esquerda **ordena** os cartões.\n\nO da direita **maximiza** a raia.",
   "@matomezu/taskboard:Taskboard tour: card":
     "Um **ticket** aparece como um cartão.\n\nPressione-o para abrir o ticket.",
+  "@matomezu/taskboard:Tour story: sign up": "Criar a tela de cadastro",
+  "@matomezu/taskboard:Tour ticket: sign up form": "Montar o formulário",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "Escrever o e-mail de boas-vindas",
+  "@matomezu/taskboard:Story map tour": "Mapa de histórias",
+  "@matomezu/taskboard:Story map button": "Botão do mapa de histórias",
+  "@matomezu/taskboard:Story card": "Cartão de história",
+  "@matomezu/taskboard:Arrow between stories": "Seta entre histórias",
+  "@matomezu/taskboard:Progress of a story": "Andamento de uma história",
+  "@matomezu/taskboard:Finish button of a story": "Botão para concluir uma história",
+  "@matomezu/taskboard:Add story button": "Botão para adicionar história",
+  "@matomezu/taskboard:Zoom of the story map": "Zoom do mapa de histórias",
+  "@matomezu/taskboard:Story map tour: switch":
+    "Mude aqui para o **mapa de histórias**.\n\nUma **história** é um grupo de tickets.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Cada **história** é um cartão.\n\n- **Clique**: vê-la à direita\n- **Clique duplo**: abrir um quadro só com os tickets dela\n- **Arrastar**: movê-la",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "As **setas** mostram a ordem do trabalho.\n\nSelecione um cartão e arraste do ponto na borda direita até o próximo.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "O **andamento** da história.\n\nO gráfico mostra quantos tickets há em cada raia.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "Quando todos os tickets estiverem prontos, você pode **concluir** a história aqui.",
+  "@matomezu/taskboard:Story map tour: add":
+    "Adicione aqui uma nova **história**.\n\nUm cartão aparece em um lugar livre. Escreva o nome à direita.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**Amplie ou reduza** o mapa.\n\nO botão na ponta direita mostra todos os cartões.",
 } as const satisfies Partial<Record<MessageKey, string>>
