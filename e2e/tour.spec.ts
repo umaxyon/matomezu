@@ -437,13 +437,16 @@ function watchRequests(page: Page) {
   return { sent, failed }
 }
 
-// 「ページの直し方」のスポットが順に指す物（書庫の［新規作成］・ページ・道具の切り替え・フッタ行・ページを足す＋・ツールボックス・元に戻す・鳥ツール〈参加している AI が無いので、道具の切り替え〉・ページのタブ）
+// ブックスクリーンの、ページを足す＋
+const ADD_PAGE_POINT = 'button[aria-label="ページを足す"]'
+
+// 「ページの直し方」のスポットが順に指す物（書庫の［新規作成］・ページ・道具の切り替え・フッタ行・ページを足す＋・ツールボックス・元に戻す・鳥ツール〈参加している AI が無いので、道具の切り替え〉）
 const PAGE_TOUR_POINTS = [
   'button:has-text("ブック新規作成")',
   "[data-stage]",
   "button[data-ring]",
   "[data-stage] + div, div:has(> [data-book-name])",
-  'button[aria-label="ページを足す"]',
+  ADD_PAGE_POINT,
   '[role="toolbar"]',
   'button[aria-label^="元に戻す"]',
   "button[data-ring]",
@@ -516,6 +519,15 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
     await expect.poll(() => holeHolds(page, PAGE_TOUR_POINTS[at - 1]!), { message: `spot ${at}` }).toBe(true)
     await page.screenshot({ path: `test-results/tour-page-${at}.png` })
     expect(urlStages(page)).toEqual([])
+    // ＋は、開いたメニューと一緒に囲む。幕や吹き出しを押しても、メニューは開いたまま。次のスポットへ進むと閉じる
+    const menu = page.getByRole("menu")
+    if (PAGE_TOUR_POINTS[at - 1] === ADD_PAGE_POINT) {
+      await page.mouse.click(5, 5)
+      await tour.getByText(`${at} / ${PAGE_TOUR_SPOTS}`).click()
+      await afterFrames(page)
+      await expect(menu).toBeVisible()
+      await expect(tour.locator("[data-cutout-frame]")).toHaveCount(2)
+    } else await expect(menu).toHaveCount(0)
     // 書庫の［新規作成］は、作るボタンだけを囲む（隣の元に戻すは囲まない）
     if (at === 1) expect(await holeHolds(page, 'button[aria-label^="元に戻す"]')).toBe(false)
   }

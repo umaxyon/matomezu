@@ -10,14 +10,13 @@ import { useToggledMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
-import { OPENED_MENU_LANDMARK } from "../context-menu/states"
 import { kit } from "../kit"
 import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { pageFolderFor } from "../library/entries"
 import { PAGE_NEW, PAGE_NEW_IN_FOLDER } from "../pages"
 import { FileIcon } from "../pages/FileIcon"
 import { PAGE_ADD } from "../pages/page-add"
-import { ADD_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import { ADD_PAGE_LANDMARK, OPENED_MENU_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { ADD_PAGE_MENU } from "."
 import styles from "./PageTabs.module.css"
 
@@ -43,7 +42,7 @@ export function AddPageMenu({ first }: { first: string | null }) {
   const prepare = useLandmarkPrepare<HTMLButtonElement>(
     ADD_PAGE_LANDMARK.id,
     () => (button.current ? menu.hold(aboveOf(button.current), { first }, { opens: "up" }) : () => {}),
-    OPENED_MENU_LANDMARK,
+    OPENED_MENU_LANDMARK.id,
   )
   const attach = useCallback(
     (el: HTMLButtonElement | null) => {

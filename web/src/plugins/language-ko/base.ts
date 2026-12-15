@@ -1188,4 +1188,5 @@ export const KO_BASE = {
     "변경을 실행 취소하거나 다시 실행합니다.\n\n**Ctrl+Z**도 쓸 수 있습니다(Mac에서는 **⌘Z**).",
   "@matomezu/base:Page tour: bird tool":
     "**새 도구**로 페이지에 있는 것을 누르면 AI에게 메모를 남길 수 있습니다.\n\n참가한 AI가 있을 때 쓸 수 있습니다.",
+  "@matomezu/base:Open menu": "열려 있는 메뉴",
 } as const satisfies Partial<Record<MessageKey, string>>

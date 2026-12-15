@@ -11,6 +11,7 @@ export const USAGE_TOUR_MESSAGES = defineMessages({
   "Could not prepare the tour": { en: "Could not prepare the tour", ja: "ツアーを準備できませんでした" },
   "New buttons": { en: "New buttons", ja: "新規作成のボタン" },
   "Footer row": { en: "Footer row", ja: "フッタ行" },
+  "Open menu": { en: "Open menu", ja: "開いているメニュー" },
   "Add page button": { en: "Add page button", ja: "ページを足すボタン" },
   "Page on the stage": { en: "Page on the stage", ja: "ステージのページ" },
   "Make the book of the page tour": { en: "Make the book of the page tour", ja: "ページのツアーのブックを作る" },

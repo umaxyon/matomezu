@@ -1218,4 +1218,5 @@ export const DE_BASE = {
     "Macht Ihre Änderungen rückgängig oder stellt sie wieder her.\n\n**Strg+Z** geht auch (**⌘Z** auf dem Mac).",
   "@matomezu/base:Page tour: bird tool":
     "Drücken Sie mit dem **Vogel-Werkzeug** auf etwas auf der Seite, um einer KI eine Notiz zu hinterlassen.\n\nSie können es verwenden, solange eine KI beigetreten ist.",
+  "@matomezu/base:Open menu": "Geöffnetes Menü",
 } as const satisfies Partial<Record<MessageKey, string>>

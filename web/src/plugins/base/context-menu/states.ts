@@ -10,7 +10,4 @@ export interface PressedAnchor {
 
 export const PRESSED_ANCHOR = kit.definePluginStateOf<PressedAnchor>()({ id: "pressed-anchor", scope: "window" })
 
-// 開いている右クリックのメニュー・ボタンのメニューに付ける名前（ランドマークの準備が、ボタンと一緒に見せる）
-export const OPENED_MENU_LANDMARK = kit.name("opened-menu")
-
 export const CONTEXT_MENU_STATES = [PRESSED_ANCHOR] as const

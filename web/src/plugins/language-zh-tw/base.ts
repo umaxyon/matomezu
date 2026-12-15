@@ -1161,4 +1161,5 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Page tour: undo": "復原和重做您的變更。\n\n也可以使用 **Ctrl+Z**（Mac 上為 **⌘Z**）。",
   "@matomezu/base:Page tour: bird tool":
     "使用**鳥工具**按頁面上的內容，即可留下便利貼給 AI。\n\n有 AI 加入時可以使用。",
+  "@matomezu/base:Open menu": "開啟的選單",
 } as const satisfies Partial<Record<MessageKey, string>>

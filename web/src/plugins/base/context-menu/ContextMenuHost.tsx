@@ -31,14 +31,15 @@ import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
+import { OPENED_MENU_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { fitInside } from "../utils/fit"
 import { onPressAnywhere } from "../utils/iframes"
-import { topModal, useLayerOrigin } from "../utils/layer"
+import { CUTOUT_MARK, topModal, useLayerOrigin } from "../utils/layer"
 import { useAnchorContextMenu } from "./anchor-context"
 import styles from "./ContextMenuHost.module.css"
 import { MenuRow } from "./MenuRow"
 import { pressedAnchorAt, useRememberPressedAnchor } from "./pressed-anchor"
-import { OPENED_MENU_LANDMARK, PRESSED_ANCHOR } from "./states"
+import { PRESSED_ANCHOR } from "./states"
 
 export function ContextMenuHost() {
   useRememberPressedAnchor()
@@ -108,7 +109,7 @@ function ContextMenu({
     if (empty) closeContextMenu()
   }, [empty, closeContextMenu])
   const ref = useRef<HTMLDivElement | null>(null)
-  const landmark = useLandmarkRef<HTMLDivElement>(OPENED_MENU_LANDMARK)
+  const landmark = useLandmarkRef<HTMLDivElement>(OPENED_MENU_LANDMARK.id)
   const attach = useCallback(
     (el: HTMLDivElement | null) => {
       ref.current = el
@@ -127,6 +128,8 @@ function ContextMenu({
   }, [menu.at, menu.opens])
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
+      // ツアーの幕と吹き出しを押しても閉じない（ツアーが見せているメニューは、ツアーが閉じる）
+      if (e.target instanceof Element && e.target.closest(`[${CUTOUT_MARK}]`)) return
       if (!ref.current?.contains(e.target as Node)) closeContextMenu()
     }
     const stopPress = onPressAnywhere(onPointerDown) // HTML のページ（iframe）の中の押しでも閉じる

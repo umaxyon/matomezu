@@ -1217,4 +1217,5 @@ export const FR_BASE = {
     "Annule et rétablit vos modifications.\n\n**Ctrl+Z** fonctionne aussi (**⌘Z** sur Mac).",
   "@matomezu/base:Page tour: bird tool":
     "Avec l'**outil oiseau**, appuyez sur un élément de la page pour laisser une note à une IA.\n\nVous pouvez l'utiliser lorsqu'une IA a rejoint matomezu.",
+  "@matomezu/base:Open menu": "Menu ouvert",
 } as const satisfies Partial<Record<MessageKey, string>>
