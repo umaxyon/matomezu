@@ -1,4 +1,4 @@
-/* 線を引く〇: 押せる所は 20px、見える〇は 10px。中心を辺の真ん中（つながる範囲の辺。形の四角の四辺からの空き --port-l・--port-t・--port-r・--port-b）から 10px 外に置く（connect.ts の PORT_OUT）（どれも画面の上の大きさ。紙の倍率で打ち消す） */
+/* 接点ハンドル: 押せる所は 20px、見える〇は 10px。中心を辺の真ん中（つながる範囲の辺。形の四角の四辺からの空き --port-l・--port-t・--port-r・--port-b）から 10px 外に置く（handles.ts の HANDLE_OUT）（どれも画面の上の大きさ。紙の倍率で打ち消す） */
 .port {
   --s: calc(1 / var(--paper-zoom, 1));
   position: absolute;
@@ -14,7 +14,7 @@
   --mid-y: var(
     --port-y,
     calc((100% + var(--port-t, 0px) - var(--port-b, 0px)) / 2)
-  ); /* 左右の〇の高さ（--port-y があればそこ） */
+  ); /* 左右の接点ハンドルの高さ（--port-y があればそこ） */
 }
 .port[data-port="t"] {
   left: var(--mid-x);
@@ -62,4 +62,9 @@
   stroke: var(--theme-accent);
   stroke-width: 2;
   stroke-dasharray: 6 4;
+}
+
+/* 離したときのメニューを包む箱（知らせを止めるだけで、場所を取らない） */
+.keep {
+  display: contents;
 }

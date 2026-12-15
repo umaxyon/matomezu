@@ -112,7 +112,7 @@ const wakeLineMax = 300
 // wakeQueueMax は、参加者 1 人のキューの上限（件）
 const wakeQueueMax = 50
 
-// wakeRetry は、失敗した知らせを流し直すまでの間
+// wakeRetry は、失敗した知らせを流し直すまでの間（ターンが終わったと知れば、待たずに流す。retryWakesHeld）
 const wakeRetry = 10 * time.Second
 
 func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
