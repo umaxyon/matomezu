@@ -30,7 +30,18 @@ export function exportDocumentHtml(d: ExportDocument): string {
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ")
-  const attrs = attributesText(d.htmlAttributes.filter(([name]) => name !== "lang"))
+  // 窓の言語と字体の並び（page-font のウィジェットが html に置く --page-font）は写さない（書き出しの言語と並びは body に書く）
+  const attrs = attributesText(
+    d.htmlAttributes.flatMap(([name, value]) => {
+      if (name === "lang") return []
+      if (name !== "style") return [[name, value] as const]
+      const kept = value
+        .split(";")
+        .filter(decl => decl.trim() !== "" && !/^\s*--page-font\s*:/.test(decl))
+        .join(";")
+      return kept === "" ? [] : [[name, kept] as const]
+    }),
+  )
   const tabs =
     d.tabs.length > 1
       ? `<nav class="mz-tabs" role="tablist" aria-label="${attr(d.labels.tabs)}">${d.tabs

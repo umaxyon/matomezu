@@ -14,45 +14,42 @@ export interface FontLoader {
   preloadFont: (family: string) => void
 }
 
+// 窓の物のうち、字を読むのに使う物（テストは差し替える）
+export interface FontWindow {
+  doc: Pick<Document, "createElement" | "head" | "fonts">
+  fetch: (url: string) => Promise<Response>
+}
+
 // @font-face の link を置き、先に読む口を返す。先に読めなくても描くときに取りに行くだけなので、失敗は捨てる
-export function loadFonts(doc: Pick<Document, "createElement" | "head" | "fonts"> = document): FontLoader {
-  const asked = new Set<string>()
-  const waiting: string[] = []
-  let loaded = false
-  let first: Promise<Record<string, string>> | undefined
-  const firstText = () => {
-    first ??= fetch(FIRST_JSON).then(res => (res.ok ? (res.json() as Promise<Record<string, string>>) : {}))
-    return first
-  }
-  const read = (family: string) =>
-    whenIdle(
-      () =>
-        void firstText()
-          .then(texts => {
-            const text = texts[family]
-            if (!text) return
-            return Promise.all(WEIGHTS.map(w => doc.fonts.load(`${w} 16px "${family}"`, text)))
-          })
-          .catch(() => undefined),
-    )
+export function loadFonts(win: FontWindow = { doc: document, fetch: url => fetch(url) }): FontLoader {
+  const { doc } = win
   const link = doc.createElement("link")
   link.rel = "stylesheet"
   link.href = FONTS_CSS
-  link.addEventListener(
-    "load",
-    () => {
-      loaded = true
-      for (const family of waiting.splice(0)) read(family)
-    },
-    { once: true },
-  )
+  const ready = new Promise<void>(resolve => link.addEventListener("load", () => resolve(), { once: true }))
   doc.head.append(link)
+  let first: Promise<Record<string, string>> | undefined
+  const firstText = () => {
+    first ??= win.fetch(FIRST_JSON).then(res => (res.ok ? (res.json() as Promise<Record<string, string>>) : {}))
+    return first
+  }
+  const asked = new Set<string>()
   return {
     preloadFont: family => {
       if (asked.has(family)) return
       asked.add(family)
-      if (loaded) read(family)
-      else waiting.push(family)
+      void ready.then(() =>
+        whenIdle(
+          () =>
+            void firstText()
+              .then(texts => {
+                const text = texts[family]
+                if (!text) return
+                return Promise.all(WEIGHTS.map(w => doc.fonts.load(`${w} 16px "${family}"`, text)))
+              })
+              .catch(() => undefined),
+        ),
+      )
     },
   }
 }

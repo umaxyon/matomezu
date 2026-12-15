@@ -242,7 +242,7 @@ func (h *Hub) departedTitleHeld(session string) string {
 	if i < 0 || h.departures[i].Titled || h.departures[i].Workroom == "" {
 		return ""
 	}
-	title, ok, err := h.engine.LeftTitle(h.settings, h.departures[i].Workroom)
+	title, ok, err := h.engine.LeftTitle(h.settings, h.userLangHeld(), h.departures[i].Workroom)
 	if err != nil {
 		return ""
 	}

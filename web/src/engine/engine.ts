@@ -510,14 +510,15 @@ const UI_EXPORTS = uiExports()
 // ワークルーム（id と名前）に参加している AI のセッションの作業名（利用者の設定が書くのを止めていれば off。常駐が、話しかけとターンの終わりのフックに答える）
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
-  globalThis as { matomezuWorkTitle?: (settings: string, workroom: string, name: string) => string }
-).matomezuWorkTitle = (settings, workroom, name) => workTitle(assembled, settings, workroom, name)
+  globalThis as {
+    matomezuWorkTitle?: (settings: string, userLang: string, workroom: string, name: string) => string
+  }
+).matomezuWorkTitle = (settings, userLang, workroom, name) => workTitle(assembled, settings, userLang, workroom, name)
 
 // ワークルームの名前から外れた（別の会話が入った・利用者が外した）セッションに書く名前（利用者の設定が書くのを止めていれば off。常駐が、話しかけのフックに答える）
-;(globalThis as { matomezuLeftTitle?: (settings: string, name: string) => string }).matomezuLeftTitle = (
-  settings,
-  name,
-) => leftTitle(assembled, settings, name)
+;(
+  globalThis as { matomezuLeftTitle?: (settings: string, userLang: string, name: string) => string }
+).matomezuLeftTitle = (settings, userLang, name) => leftTitle(assembled, settings, userLang, name)
 
 // ワークルームそれぞれの作業の様子（working・idle・unknown。常駐が、ほかのホストに見せるワークルームの一覧に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomActivities?: (workrooms: string) => string }).matomezuWorkroomActivities =
