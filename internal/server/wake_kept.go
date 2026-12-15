@@ -45,7 +45,7 @@ type keptWake struct {
 	CancelEnvelope string         `json:"cancelEnvelope,omitempty"`
 	Handoff        engine.WorkKey `json:"handoff,omitzero"`
 	Replied        time.Time      `json:"replied,omitzero"`
-	Unheard        int            `json:"unheard,omitempty"`
+	Unheard        bool           `json:"unheard,omitempty"`
 }
 
 // keptAwaited は、残す知らせの、知らせた時のアノテーション 1 つ（awaitedRef）

@@ -17,15 +17,11 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// unheardMax は、返事に載せた知らせが AI に渡っていないと答えられる回数の上限（渡る道がその返事しか無く、毎回捨てられるとき、AI を起こし続けないように、渡せたとする）
-const unheardMax = 3
-
 // joinedReply は、呼び出しの返事に載せて、まだ確かめていない「参加しました」の文
 type joinedReply struct {
-	id      int64 // 知らせの番号（キューの知らせと同じ並びから振る）
-	text    string
-	at      time.Time // 返事に載せた時点（確かめた答えが来た物は 0）
-	unheard int       // 渡っていないと答えられた回数
+	ID   int64     `json:"id"` // 知らせの番号（キューの知らせと同じ並びから振る）
+	Text string    `json:"text"`
+	At   time.Time `json:"at"` // 返事に載せた時点
 }
 
 // holdRepliedHeld は、参加者 id のキューの知らせ it を、呼び出しの返事に載せたあとも、渡ったと確かめるまでキューに残すか（残すなら、載せた印を付ける。h.mu を持って呼ぶ）
@@ -40,7 +36,7 @@ func (h *Hub) holdRepliedHeld(id string, it *wakeItem, now time.Time) bool {
 // passesReplyHeld は、呼び出しの返事に載せたのに AI に渡らなかった知らせ it を、次の返事には載せずに通り道に任せるか（同じ返事の受け方で、また捨てられる。
 // 届く通り道が無い物と、返事でしか渡せない物は、返事に載せる。h.mu を持って呼ぶ）
 func (h *Hub) passesReplyHeld(id string, it wakeItem) bool {
-	if it.unheard == 0 || it.replyOnly || it.pointed {
+	if !it.unheard || it.replyOnly || it.pointed {
 		return false
 	}
 	n := h.participantNotes[id]
@@ -79,8 +75,8 @@ func (h *Hub) RepliedNotices(sessionID string) aiwire.RepliedNotices {
 		out.Notices = append(out.Notices, aiwire.RepliedNotice{ID: strconv.FormatInt(seq, 10), Text: text})
 	}
 	for _, id := range h.repliedSessionHeld(sessionID) {
-		if j, ok := h.joinedReplies[id]; ok && !j.at.IsZero() {
-			add(j.id, j.text, j.at)
+		if j := h.participantNotes[id].JoinedReply; j != nil {
+			add(j.ID, j.Text, j.At)
 		}
 		for _, it := range h.wakeQueue[id] {
 			if !it.replied.IsZero() {
@@ -113,12 +109,9 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 			if !lost {
 				continue
 			}
-			it.unheard++
-			logWake("%d (%s) on a reply did not enter the conversation of participant %s (%d)", it.seq, it.kind, id, it.unheard)
-			if it.unheard < unheardMax {
-				it.replied, it.pointed, it.notBefore = time.Time{}, false, time.Time{}
-				kept = append(kept, it)
-			}
+			logWake("%d (%s) on a reply did not enter the conversation of participant %s", it.seq, it.kind, id)
+			it.replied, it.unheard = time.Time{}, true
+			kept = append(kept, it)
 		}
 		if changed {
 			h.putWakesLocked(id, kept)
@@ -130,19 +123,13 @@ func (h *Hub) HeardReplies(sessionID string, heard, unheard []string) error {
 
 // heardJoinedHeld は、参加者 id の返事に載せた「参加しました」について、HeardReplies の答えを当てる（h.mu を持って呼ぶ）
 func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
-	j, ok := h.joinedReplies[id]
-	if !ok || j.at.IsZero() {
+	n := h.participantNotes[id]
+	if n.JoinedReply == nil {
 		return nil
 	}
-	seq := strconv.FormatInt(j.id, 10)
+	seq := strconv.FormatInt(n.JoinedReply.ID, 10)
 	lost := slices.Contains(unheard, seq)
 	if !lost && !slices.Contains(heard, seq) {
-		return nil
-	}
-	j.at = time.Time{}
-	j.unheard++
-	if !lost || j.unheard >= unheardMax {
-		delete(h.joinedReplies, id)
 		return nil
 	}
 	records, err := h.participantsHeld()
@@ -154,8 +141,16 @@ func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
 		return err
 	}
 	at := slices.IndexFunc(records, func(r participantRecord) bool { return r.ID == id && r.accepted() })
-	if at < 0 {
-		delete(h.joinedReplies, id)
+	lost = lost && at >= 0
+	was := n
+	n.JoinedReply = nil
+	n.Told = !lost
+	h.participantNotes[id] = n
+	if err := h.putParticipantNotes(); err != nil {
+		h.participantNotes[id] = was
+		return err
+	}
+	if !lost {
 		return nil
 	}
 	room := ""
@@ -164,29 +159,17 @@ func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
 			room = r.Name
 		}
 	}
-	n := h.participantNotes[id]
-	n.Told = false
-	h.participantNotes[id] = n
-	if err := h.putParticipantNotes(); err != nil {
-		n.Told = true
-		h.participantNotes[id] = n
-		return err
-	}
-	h.joinedReplies[id] = j
 	h.enqueueWake(joinedWake(id, room))
 	return nil
 }
 
-// keepJoinedReplyHeld は、参加者 id への呼び出しの返事に載せた「参加しました」の文 text を、渡ったと確かめるまで覚える（確かめると名乗っていなければ覚えない。h.mu を持って呼ぶ）
-func (h *Hub) keepJoinedReplyHeld(id, text string, now time.Time) {
+// joinedReplyHeld は、参加者 id への呼び出しの返事に載せる「参加しました」の文 text の、渡ったと確かめるまでの控え（確かめると名乗っていなければ nil。h.mu を持って呼ぶ）
+func (h *Hub) joinedReplyHeld(id, text string, now time.Time) *joinedReply {
 	if !h.checksReplies[id] {
-		return
-	}
-	if h.joinedReplies == nil {
-		h.joinedReplies = map[string]joinedReply{}
+		return nil
 	}
 	h.wakeSeq++
-	h.joinedReplies[id] = joinedReply{id: h.wakeSeq, text: text, at: now, unheard: h.joinedReplies[id].unheard}
+	return &joinedReply{ID: h.wakeSeq, Text: text, At: now}
 }
 
 // HeardChecksReplies は、セッション sessionID のフックが、呼び出しの返事に載せた知らせが AI に渡ったかを確かめると名乗ったことを受ける
