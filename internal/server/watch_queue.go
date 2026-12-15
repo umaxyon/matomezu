@@ -229,17 +229,21 @@ func wakeText(it wakeItem, lim WakeLimits) string {
 }
 
 // takeCallLines は、参加者 id のキューから、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
-// 承認待ちの承認とキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残す（結果を待つ）。もう要らない会話を空にする頼みは捨てる。
+// 承認待ちの承認とキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残し（結果を待つ）、その後ろの物も残す（送った順に渡す）。
+// もう要らない会話を空にする頼みは捨てる。
 // 参加の知らせは、呼び出しの返事の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
 func (h *Hub) takeCallLines(id string) []string {
 	var lines []string
 	var kept []wakeItem
+	lent := false // 参加の知らせのほかに、貸している物があった
 	for _, it := range h.wakeQueue[id] {
+		answer := it.kind == wakeAccepted || it.kind == wakeDeclined || it.kind == wakeCancelled
 		switch {
-		case it.lentTo != 0:
+		case it.lentTo != 0 || lent:
 			kept = append(kept, it)
+			lent = lent || !answer
 		case it.kind == wakeHandoff && h.handoffGone(it):
-		case it.kind != wakeAccepted && it.kind != wakeDeclined && it.kind != wakeCancelled:
+		case !answer:
 			lines = append(lines, it.line)
 		}
 	}
