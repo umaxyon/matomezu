@@ -76,7 +76,7 @@ export const BACKGROUND_HIDE_CONTENT = kit.defineCommand({
   active: ctx => ctx.pluginState(CONTENT_HIDDEN),
 })
 
-// 開いているページにバインダ背景を敷くかの設定を変える（バインダ背景を直している間の、フッタの「敷く・敷かない」）
+// 開いているページにバインダ背景を敷くかの設定を変える（バインダ背景を直している間の、帯の「敷く・敷かない」）
 export const BINDER_BACKGROUND_LAY_SET = kit.defineCommand({
   id: "binder-background-lay-set",
   performs: [PAGE_UPDATE.id],

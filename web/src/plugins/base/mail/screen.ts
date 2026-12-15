@@ -94,7 +94,7 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 郵便箱のスクリーンを閉じる（帯の閉じるボタン・Esc・フッタの郵便箱のボタンをもう一度押す。コントロールセンターの郵便箱の画面からは出さない）
+// 郵便箱のスクリーンを閉じる（帯の閉じるボタン・Esc。コントロールセンターの郵便箱の画面からは出さない）
 export const MAILBOX_SCREEN_CLOSE = kit.defineScreenCommand({
   id: "mailbox-screen-close",
   title: "Close mailbox",
