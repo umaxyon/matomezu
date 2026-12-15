@@ -1185,6 +1185,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:New buttons": "Botões de criação",
   "@matomezu/base:Page on the stage": "Página no palco",
   "@matomezu/base:Make the book of the page tour": "Criar o livro do tour de páginas",
+  "@matomezu/base:Make the practice AI": "Criar a IA de prática",
+  "@matomezu/base:Practice AI": "IA de prática",
   "@matomezu/base:Editing pages": "Editar páginas",
   "@matomezu/base:Page tour: toolbox": "Pressione uma forma aqui e depois a página para colocá-la.",
   "@matomezu/base:Footer row": "Rodapé",

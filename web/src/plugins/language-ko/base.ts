@@ -1172,6 +1172,8 @@ export const KO_BASE = {
   "@matomezu/base:New buttons": "새로 만들기 버튼",
   "@matomezu/base:Page on the stage": "스테이지의 페이지",
   "@matomezu/base:Make the book of the page tour": "페이지 투어의 북 만들기",
+  "@matomezu/base:Make the practice AI": "연습용 AI 만들기",
+  "@matomezu/base:Practice AI": "연습용 AI",
   "@matomezu/base:Editing pages": "페이지 편집",
   "@matomezu/base:Page tour: toolbox": "여기에서 도형을 누른 다음 페이지를 누르면 도형이 놓입니다.",
   "@matomezu/base:Footer row": "푸터 행",

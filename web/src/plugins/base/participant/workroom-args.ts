@@ -6,6 +6,7 @@ import { BIRD_KIND } from "../birds"
 import { BIRD_PALETTE } from "../birds/colors"
 import { enumRef } from "../utils/enum-ref"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import type { Workroom } from "."
 import { PARTICIPANT } from "./participant-subject"
 import { WORKROOM_NAME_MAX } from "./workroom"
 
@@ -14,6 +15,12 @@ export const BIRD_ARGS = { bird: enumRef(BIRD_KIND.id), palette: enumRef(BIRD_PA
 export const NAME = z.string().trim().min(1).max(WORKROOM_NAME_MAX)
 
 export const NEW_WORKROOM = z.strictObject({ name: NAME, ...BIRD_ARGS })
+// 新しいワークルームのレコード（名前の重なりは、呼ぶ側が確かめる）
+export const newWorkroom = (
+  ctx: Pick<ActionContext, "newId" | "now">,
+  { name, bird, palette }: z.output<typeof NEW_WORKROOM>,
+): Workroom => ({ id: ctx.newId(), name, bird, ...(palette ? { palette } : {}), createdAt: ctx.now })
+
 // 外す参加者の id（いる参加者を外して入れる・消すとき。渡した参加者がそのワークルームにいるときだけ外す）
 export const OCCUPANT = idRef(z.string().min(1)).optional()
 
