@@ -220,7 +220,7 @@ const claiming = <T extends { examples?: readonly ExampleDef[] }>(
 const namedTour = (): AnyPluginUi[] => {
   const spots = [
     { text: "Page tour: page", madeBook: PAGE_TOUR_BOOK_MAKE.id, picture: RIGHT_PRESS_PICTURE.id },
-    { text: "Page tour: tabs" },
+    { text: "Page tour: footer row" },
   ]
   return BUILTIN_UI.map((p: AnyPluginUi) => ({
     ...p,
