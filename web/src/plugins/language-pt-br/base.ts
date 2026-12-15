@@ -1181,4 +1181,23 @@ export const PT_BR_BASE = {
     "As perguntas das IAs ficam aqui. As que aguardam sua resposta vêm primeiro, e você responde em uma folha de respostas.",
   "@matomezu/base:Mail tour: write":
     "**Escrever** uma carta para uma pessoa. As cartas que você escreve aparecem na caixa de saída.",
+  "@matomezu/base:Could not prepare the tour": "Não foi possível preparar o tour",
+  "@matomezu/base:New buttons": "Botões de criação",
+  "@matomezu/base:Page on the stage": "Página no palco",
+  "@matomezu/base:Make the book of the page tour": "Criar o livro do tour de páginas",
+  "@matomezu/base:Editing pages": "Editar páginas",
+  "@matomezu/base:Page tour: new":
+    "Crie aqui um livro, uma pasta ou uma página. Vamos abrir um livro de amostra e ver como editar suas páginas.",
+  "@matomezu/base:Page tour: page":
+    "Esta é uma página. Pressione uma forma para selecioná-la, arraste para movê-la e clique duas vezes para escrever nela.",
+  "@matomezu/base:Page tour: tools":
+    "Troca a ferramenta: a ferramenta de seleção para editar e a ferramenta de mão para mover a visualização. Com a pressão direita, você escolhe entre todas.",
+  "@matomezu/base:Page tour: book menu":
+    "O nome do livro. Pressione para abrir o menu do livro: desfazer, configurações do livro, imprimir e mais.",
+  "@matomezu/base:Page tour: toolbox": "Pressione uma forma aqui e depois a página para colocá-la.",
+  "@matomezu/base:Page tour: undo": "Desfaz e refaz suas alterações. Ctrl+Z também funciona (⌘Z no Mac).",
+  "@matomezu/base:Page tour: bird tool":
+    "Com a ferramenta pássaro, pressione algo na página para deixar uma nota para uma IA. Você pode usá-la enquanto uma IA estiver participando.",
+  "@matomezu/base:Page tour: tabs":
+    "As páginas do livro. Pressione uma aba para abrir sua página e + para adicionar uma página.",
 } as const satisfies Partial<Record<MessageKey, string>>
