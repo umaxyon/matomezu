@@ -25,7 +25,7 @@ export const TOUR_PICTURE = kit.defineEnum({
 const TEXT = z.string().min(1)
 // 値 visitors の、ビジターの窓ではツアー用データを作らずに出す
 export const WITHOUT_TOUR_DATA = "without-tour-data"
-const USAGE_SPOT = z.strictObject({
+const USAGE_SPOT_FIELDS = z.strictObject({
   text: TEXT,
   landmark: enumRef(LANDMARK.id).optional(),
   view: z.string().min(1).optional(),
@@ -33,6 +33,12 @@ const USAGE_SPOT = z.strictObject({
   // ツアー用データを作るアクション（ツアーの tourData のどれか）の id。ツアー用データを作ったら、そのアクションが返した物（MadeBookSchema の形）のブックを、
   // ツアーのスクリーンに開いてから見せる（絵 picture は出さない）。作らなかったツアー（ビジターの窓など）では開かず、picture があれば絵を出す
   madeBook: TEXT.optional(),
+  // madeBook と同じく、アクションが返した物（MadeScreenSchema の形）のスクリーンを、ツアーのスクリーンとして開いてから見せる。madeBook とは一緒に書けない
+  madeScreen: TEXT.optional(),
+})
+const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.madeScreen === undefined, {
+  path: ["madeScreen"],
+  message: "madeBook and madeScreen cannot both be written",
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
@@ -76,6 +82,9 @@ export function lastMade<S extends z.ZodType>(
 // スポットの madeBook が名指すアクションが返す物のうち、開くブックと、そのページ（無ければ最初のページ）
 export const MadeBookSchema = z.object({ book: z.string().min(1), page: z.string().min(1).optional() })
 
+// スポットの madeScreen が名指すアクションが返す物のうち、開くスクリーンの定義の id と、開くときに渡す値
+export const MadeScreenSchema = z.object({ screen: z.string().min(1), props: z.unknown() })
+
 // 使い方のツアーの決まり: ツアー用データのアクションは在り（E452）、利用者だけが、窓の中だけの書き込みの間だけ行い（E453。AI に見せず、本物のデータに残さない）、書庫が対象なら readsPages: "meta" を書き（E456。窓はどのブックの中身も持つとは限らず、書かないとツアーを始められない）、スポットの madeBook は tourData のどれか（E454）
 export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
   enumValuesOf(catalog, USAGE_TOUR.id).flatMap(v => {
@@ -90,9 +99,9 @@ export const USAGE_TOUR_CHECK: CatalogCheckDef = catalog =>
       ]
     })
     const opened = data.spots.flatMap((s, i) =>
-      s.madeBook === undefined || named.includes(s.madeBook)
-        ? []
-        : [problem("E454", { id: v.id, spot: i + 1, action: s.madeBook })],
+      [s.madeBook, s.madeScreen].flatMap(action =>
+        action === undefined || named.includes(action) ? [] : [problem("E454", { id: v.id, spot: i + 1, action })],
+      ),
     )
     return [...actions, ...opened]
   })

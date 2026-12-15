@@ -3,12 +3,13 @@ import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { performIn } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
+import { inDoneLane, PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { STORY } from "../../../web/src/plugins/taskboard/story"
 import { finishable } from "../../../web/src/plugins/taskboard/story/shown"
 import type { Story } from "../../../web/src/plugins/taskboard/story/story"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import type { Ticket } from "../../../web/src/plugins/taskboard/ticket/ticket"
+import { TICKET_SCREEN } from "../../../web/src/plugins/taskboard/ticket-screen"
 import { TASKBOARD_TOUR } from "../../../web/src/plugins/taskboard/tour"
 import { TOUR_PROJECT_MAKE, TourProjectSchema } from "../../../web/src/plugins/taskboard/tour/data"
 import { CORE_CATALOG, newStore } from "../../support"
@@ -45,6 +46,9 @@ test("プロジェクトと、ストーリー 3 つ・チケット 7 枚を一�
   const ticketsOf = (story: string) => tickets.filter(t => t.story === story)
   expect(finishable(stories[0]!, ticketsOf(made.finished), project)).toBe(true)
   expect(finishable(stories[1]!, ticketsOf(made.story), project)).toBe(false)
+  // チケットのツアーが開くのは、作った、担当を付けられる（済んでいない）チケット
+  expect(made.screen).toBe(TICKET_SCREEN.id)
+  expect(inDoneLane(project, tickets.find(t => t.id === made.props.ticket)!.lane)).toBe(false)
   // どのレーンにもカードがある
   expect(new Set(tickets.map(t => t.lane)).size).toBe(3)
 })

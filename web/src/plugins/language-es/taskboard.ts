@@ -429,4 +429,27 @@ export const ES_TASKBOARD = {
     "Añada aquí una nueva **historia**.\n\nAparece una tarjeta en un lugar libre. Escriba su nombre a la derecha.",
   "@matomezu/taskboard:Story map tour: zoom":
     "**Amplíe o reduzca** el mapa.\n\nEl botón del extremo derecho muestra todas las tarjetas.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Pantalla del ticket del recorrido",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Botón para editar el nombre de un ticket",
+  "@matomezu/taskboard:Assignees of a ticket": "Responsables de un ticket",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Prioridad y volumen de un ticket",
+  "@matomezu/taskboard:Tags of a ticket": "Etiquetas de un ticket",
+  "@matomezu/taskboard:Story of a ticket": "Historia de un ticket",
+  "@matomezu/taskboard:Body of a ticket": "Cuerpo de un ticket",
+  "@matomezu/taskboard:History of a ticket": "Historial de un ticket",
+  "@matomezu/taskboard:Lock button of a ticket": "Botón para bloquear un ticket",
+  "@matomezu/taskboard:Ticket tour: whole": "La pantalla del **ticket**.\n\nVea y edite aquí un solo ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Edite el **nombre** con el lápiz.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Los **responsables** son las IA que se encargan de este ticket.\n\nPulse el ticket con la **herramienta pájaro**, elija una IA y pulse **Asignar**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Ajuste la **prioridad** y el **volumen** con los controles deslizantes.\n\nEl volumen es el tamaño del trabajo.",
+  "@matomezu/taskboard:Ticket tour: tags": "Las **etiquetas** del ticket.\n\nAdjunte una con **+**.",
+  "@matomezu/taskboard:Ticket tour: story": "Elija la **historia** de este ticket.",
+  "@matomezu/taskboard:Ticket tour: body": "Escriba en el **cuerpo** lo que pide a una IA.",
+  "@matomezu/taskboard:Ticket tour: history":
+    "El **historial** del ticket, como los cambios de carril y los informes de la IA.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Bloquee** el ticket para que no se pueda editar.\n\nCuando el ticket está completado, aparece a la izquierda un botón para **eliminarlo**.",
 } as const satisfies Partial<Record<MessageKey, string>>
