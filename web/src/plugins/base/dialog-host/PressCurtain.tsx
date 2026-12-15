@@ -2,9 +2,10 @@
 // ほかの所は、押しても・キーでも動かさない（Tab は抜いた所・吹き出し・パネルの中だけを回る。抜いた所の中のキーは、その要素の外の範囲へ渡さない）。
 // 抜いた所の右クリックのメニューも出さない。Escape は onEscape を呼ぶ（日本語の変換中は除く）。
 // 押した物が出したモーダル（確かめるモーダルなど）は幕の上に出て、出ている間は、キーをそのモーダルに任せる。
+// 幕とパネルを押しても、後ろに出ている物（伝言のスタンドなど）は閉じない（CUTOUT_MARK）。
 // 抜いた所のそばに吹き出し children、窓の右下にパネル panel を出す。base だけが使い、ほかのプラグインには出さない
 import { type ReactNode, useCallback, useEffect, useRef } from "react"
-import { topModal } from "../utils/layer"
+import { CUTOUT_MARK, topModal } from "../utils/layer"
 import { boxAround, Holes, useHoles } from "./cutout-holes"
 import { boxesAround, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
@@ -57,6 +58,11 @@ export function PressCurtain({
         stop(e)
         focusNext(allowed(), e.shiftKey ? -1 : 1)
       } else if (!within) stop(e)
+      else if (e.key === "Enter" && e.target instanceof HTMLElement && targets().includes(e.target)) {
+        // 抜いた物そのものの Enter は、押したのと同じにする（Enter に押すのと違う働きのある物があるため）
+        stop(e)
+        if (!e.repeat) e.target.click()
+      }
     }
     const onMenu = (e: Event) => {
       if (!topModal()) stop(e)
@@ -82,6 +88,7 @@ export function PressCurtain({
         unmark()
         for (const el of now) el.setAttribute("data-key-stop", "")
         marked = now
+        if (now[0]) now[0].scrollIntoView({ block: "nearest", inline: "nearest" })
         const at = document.activeElement
         if (!topModal() && ![...now, root.current].some(el => el?.contains(at)))
           (focusablesIn(now)[0] ?? root.current)?.focus()
@@ -96,7 +103,14 @@ export function PressCurtain({
   }, [targets])
 
   return (
-    <section ref={root} className={styles.press} aria-label={label} tabIndex={-1} data-key-stop="">
+    <section
+      ref={root}
+      className={styles.press}
+      aria-label={label}
+      tabIndex={-1}
+      data-key-stop=""
+      {...{ [CUTOUT_MARK]: "" }}
+    >
       <div className={styles.pressBlock} style={{ clipPath: outsideOf(holes) }} data-press-block />
       <Holes holes={holes} />
       <div
