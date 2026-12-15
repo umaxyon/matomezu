@@ -11,6 +11,10 @@ export const MARKS = {
   closeAsked: "クローズリクエストを出した",
   cleared: "閉じたあと、会話がクリアされた",
   toldAfter: "クリアのあと、利用者に伝えた",
+  nextStarted: "次のチケットを読み始めた",
+  asideAnswered: "ほかの AI の担当外の頼みに返事をした",
+  nextMerged: "次のチケットを取り込みに並べた",
+  nextCloseAsked: "次のチケットのクローズリクエストを出した",
 } as const
 export type Mark = keyof typeof MARKS
 
