@@ -5,9 +5,9 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { buildCoreCatalog } from "../../../web/src/core/core-catalog"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { NO_STAGE } from "../../../web/src/core/stage"
-import { currentScreen } from "../../../web/src/core/window"
+import { currentScreen, currentStageOf } from "../../../web/src/core/window"
 import { landmarkElements } from "../../../web/src/plugins/base/landmark/landmarks"
-import { BIRD_TOOL } from "../../../web/src/plugins/base/note"
+import { BIRD_TOOL, NOTE_LAST_RECIPIENT } from "../../../web/src/plugins/base/note"
 import { TOUR_RUN } from "../../../web/src/plugins/base/tour-run/state"
 import { USAGE_TOUR_CHECK, USAGE_TOURS_DIALOG } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { TICKET as TICKET_SUBJECT } from "../../../web/src/plugins/taskboard/ticket"
@@ -91,6 +91,21 @@ async function askAI() {
   await press(`${BASE}note-send`, "［伝言］を押します")
 }
 
+// ツアーの場面 1 を済ませ、ツアーの場面 2 の伝言のスタンドを開く所まで進める
+async function toStand(store: Store) {
+  await askAI()
+  await waitFor("チケットが出来ました")
+  await clickButton("次の場面へ")
+  await clickButton("やってみる")
+  await press(`${BASE}tool-switch-to-bird`, "鳥ツールを押します")
+  const ticket = rows(store, TICKET)[0]?.id as string
+  const screenId = currentScreen(store.state.getState().window).id
+  act(() => {
+    store.actions.command(screenId, `${BASE}tell-ai`, { anchors: [ticket], record: { subject: TICKET, id: ticket } })
+  })
+  await frames()
+}
+
 test("4 つのツアーの場面を通すと、練習用のチケットが完了し、終えるとすべて消えて始める前に戻る", async () => {
   const { store, before } = await started()
   expect(screen.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeTruthy()
@@ -112,8 +127,6 @@ test("4 つのツアーの場面を通すと、練習用のチケットが完了
   })
   await frames()
   await press(`${BASE}note-direct-tab`, "どちらかを押します")
-  if (landmarkElements(`${BASE}note-practice-recipient`).length > 0)
-    await press(`${BASE}note-practice-recipient`, "練習用の AI を選びます")
   await press(`${BASE}note-hand-direct`, "［担当にする］を押します")
   await waitFor("AI が作業を始めました")
   expect((rows(store, TICKET)[0] as { assignees: string[] }).assignees).toHaveLength(1)
@@ -164,19 +177,10 @@ test("［代わりに進める］だけでもツアーの場面が終わり、�
 
 test("ツアーの場面 2 は、管理者に［振ってください］と頼んでも、練習用の AI が担当になって終わる", async () => {
   const { store } = await started()
-  await askAI()
-  await waitFor("チケットが出来ました")
-  await clickButton("次の場面へ")
-  await clickButton("やってみる")
-  await press(`${BASE}tool-switch-to-bird`, "鳥ツールを押します")
-  const ticket = rows(store, TICKET)[0]?.id as string
-  const screenId = currentScreen(store.state.getState().window).id
-  act(() => {
-    store.actions.command(screenId, `${BASE}tell-ai`, { anchors: [ticket], record: { subject: TICKET, id: ticket } })
-  })
-  await frames()
+  await toStand(store)
   await press(`${BASE}note-hand-by-admin`, "どちらかを押します")
   await waitFor("AI が作業を始めました")
+  expect(notes(store)).toEqual([])
   expect((rows(store, TICKET)[0] as { assignees: string[] }).assignees).toHaveLength(1)
 })
 
@@ -220,6 +224,14 @@ test("本物の管理者がいても、伝言は練習用の AI に届き、ツ�
   expect(rows(store, `${BASE}admin-mark`)).not.toMatchObject([{ workroom: practice?.id }])
 })
 
+const toolPlace = (store: Store) => {
+  const screen = currentScreen(store.state.getState().window)
+  const stage = currentStageOf(screen)
+  return stage === NO_STAGE ? screen.id : stage
+}
+const toolNow = (store: Store) =>
+  document.querySelector(`[data-stage="${toolPlace(store)}"]`)?.getAttribute("data-tool")
+
 test("続くツアー用データを作れなければ、知らせを出してツアーを終え、練習の物を残さない", async () => {
   const { store, before } = await started()
   await clickButton("やってみる")
@@ -234,8 +246,9 @@ test("続くツアー用データを作れなければ、知らせを出して�
 
 test("鳥ツールのまま、スクリーンを 2 枚開いて始めても進み、やめると元のスクリーンと道具に戻る", async () => {
   const { store } = await started(s => {
-    s.actions.setTool(currentScreen(s.state.getState().window).id, BIRD_TOOL.id)
+    joinedWorkroom(s, "本物") // 伝言の宛先が無いと、鳥ツールは使えない
     s.actions.openToStage({ to: "book", book: Object.keys(s.state.getState().books)[0] as string }, NO_STAGE)
+    s.actions.setTool(toolPlace(s), BIRD_TOOL.id)
   })
   const { window: win } = store.state.getState()
   const open = win.screens.map(s => s.id)
@@ -245,4 +258,19 @@ test("鳥ツールのまま、スクリーンを 2 枚開いて始めても進�
   await clickButton("やめる")
   await clickButton("開始前の場所に戻る")
   expect(store.state.getState().window.screens.map(s => s.id)).toEqual(open)
+  expect(toolNow(store)).toBe(BIRD_TOOL.id)
+})
+
+test("前に本物の AI を送り先に選んでいれば、練習用の AI を選ぶまで［担当にする］へ進まない", async () => {
+  const { store } = await started(s => {
+    const real = joinedWorkroom(s, "本物")
+    s.setPluginStates([[NOTE_LAST_RECIPIENT.id, WINDOW_PLACE, real]])
+  })
+  await toStand(store)
+  await press(`${BASE}note-direct-tab`, "どちらかを押します")
+  await waitFor("練習用の AI を選びます")
+  expect(landmarkElements(`${BASE}note-hand-direct`)).toHaveLength(0)
+  await press(`${BASE}note-practice-recipient`, "練習用の AI を選びます")
+  await press(`${BASE}note-hand-direct`, "［担当にする］を押します")
+  await waitFor("AI が作業を始めました")
 })
