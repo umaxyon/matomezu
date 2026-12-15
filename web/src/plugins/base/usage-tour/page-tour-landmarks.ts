@@ -1,5 +1,5 @@
 // 使い方のツアー「ページの直し方」のスポットが指すランドマーク（書庫の画面の［新規作成］と、ブックスクリーンの中の物に付ける名前）。
-// 描くビュー（書庫の画面・ステージ・道具の切り替え・ブック名・ツールボックス・フッタメニュー・ページのタブ）が useLandmarkRef で付ける。
+// 描くビューが useLandmarkRef で付ける。
 // 値を足す列挙と分けて置くのは、これらのビューが読み込めるようにするため（ツアーの値は、アクションや作例を読み込む。page-tour.ts）
 import { kit } from "../kit"
 import { LANDMARK } from "../landmark/landmark"
@@ -70,6 +70,35 @@ export const PAGE_TABS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+// ブックスクリーンの下のフッタ行（ブック名とページのタブの並び）
+export const FOOTER_ROW_LANDMARK = kit.defineEnumValue({
+  id: "footer-row",
+  enum: LANDMARK.id,
+  title: "Footer row",
+  aiDescription: "The row at the bottom of a book screen: the book's name, and the tabs of its pages.",
+  data: {},
+})
+
+// フッタ行の＋。指すと、タイプを選ぶメニューを開く
+export const ADD_PAGE_LANDMARK = kit.defineEnumValue({
+  id: "add-page",
+  enum: LANDMARK.id,
+  title: "Add page button",
+  aiDescription:
+    "The + button after the page tabs of a book screen. Pointing at it opens its menu, where the type of the new page is chosen.",
+  data: {},
+})
+
+// 開いている右クリックのメニュー・ボタンのメニュー（＋を指すと、＋と一緒に見せる）
+export const OPENED_MENU_LANDMARK = kit.defineEnumValue({
+  id: "opened-menu",
+  enum: LANDMARK.id,
+  title: "Open menu",
+  aiDescription:
+    "The menu that is open now (a right-click menu, or the menu a button opened). It is on the screen only while one is open: to show the menu of the + button, point at add-page instead.",
+  data: {},
+})
+
 export const PAGE_TOUR_LANDMARKS = [
   LIBRARY_NEW_LANDMARK,
   STAGE_PAGE_LANDMARK,
@@ -79,4 +108,7 @@ export const PAGE_TOUR_LANDMARKS = [
   UNDO_REDO_LANDMARK,
   BIRD_TOOL_LANDMARK,
   PAGE_TABS_LANDMARK,
+  FOOTER_ROW_LANDMARK,
+  ADD_PAGE_LANDMARK,
+  OPENED_MENU_LANDMARK,
 ]

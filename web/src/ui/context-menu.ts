@@ -16,7 +16,7 @@ import {
 } from "./layout"
 import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
-import { useInstance, useLayout, useStateWithHidden, useStoreActions } from "./store-context"
+import { useInstance, useLayout, useReadState, useStateWithHidden, useStoreActions } from "./store-context"
 
 // 右クリック e のブラウザのメニューを止める（テキストFormの中は止めない）。画面の根と、知らせを外へ渡さない所（スタンドなど）が呼ぶ
 export const stopBrowserMenu = (e: Pick<MouseEvent, "target" | "preventDefault">): void => {
@@ -53,10 +53,18 @@ export function useButtonMenu<M extends ContextMenuId>(
 
 // ボタンを押すたびに開け閉めするメニュー id の口: open はボタンの onClick で呼んで開く。開いている間に押したときは、閉じるだけにする
 // （メニューは外を押した扱いで先に閉じるので、ボタンの onPointerDown に渡す pressed が、押し始めに開いていたかを覚える）。opened は開いているか
+// hold は、ボタンを押さずに開いて見せ、閉じる関数を返す（使い方のツアーが指す間など。閉じるのは、このメニューが開いたままのときだけ）
 export function useToggledMenu<M extends ContextMenuId>(
   id: M,
-): { opened: boolean; pressed: () => void; open: ReturnType<typeof useButtonMenu<M>> } {
+): {
+  opened: boolean
+  pressed: () => void
+  open: ReturnType<typeof useButtonMenu<M>>
+  hold: (...args: Parameters<ReturnType<typeof useButtonMenu<M>>>) => () => void
+} {
   const openMenu = useButtonMenu(id)
+  const read = useReadState()
+  const { closeContextMenu } = useStoreActions()
   const opened = useStateWithHidden(s => s.contextMenu?.id === id)
   const wasOpened = useRef(false)
   return {
@@ -66,6 +74,12 @@ export function useToggledMenu<M extends ContextMenuId>(
     },
     open: (...args) => {
       if (!wasOpened.current) openMenu(...args)
+    },
+    hold: (...args) => {
+      openMenu(...args)
+      return () => {
+        if (read().contextMenu?.id === id) closeContextMenu()
+      }
     },
   }
 }
