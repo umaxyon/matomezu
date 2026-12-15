@@ -1,5 +1,6 @@
 // ストーリーの進捗の絵: 右の枠の円グラフ（レーンごとの枚数の扇と、レーンの名前と枚数の行。枠が狭ければ行は円の下。上の小見出しの右に完了の数）と、地図のストーリーカードの下の縁の細い棒。
 // 扇と棒はレーンの並びの順に、12 時から右回り・左から右へ。色は役で決める（作業中の印のレーン・完了のレーン・ほか）
+import type { Ref } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { OneLineText } from "../../base/ui"
 import { kit } from "../kit"
@@ -10,11 +11,19 @@ import { type LaneCount, pieSlicesOf, progressOf } from "./shown"
 const R = 60 // 円グラフの半径
 
 // 右の枠の進捗。チケットが無ければ空の円だけ
-export function StoryProgress({ counts, doneLane }: { counts: readonly LaneCount[]; doneLane: string | undefined }) {
+export function StoryProgress({
+  counts,
+  doneLane,
+  ref,
+}: {
+  counts: readonly LaneCount[]
+  doneLane: string | undefined
+  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
+}) {
   const t = useMessages(kit)
   const p = progressOf(counts, doneLane)
   return (
-    <div className={styles.progress} data-story-progress>
+    <div ref={ref} className={styles.progress} data-story-progress>
       <SectionHead
         aside={
           <span className={styles.progressCount}>

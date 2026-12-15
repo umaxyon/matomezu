@@ -395,4 +395,50 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: lane tools":
     "왼쪽 버튼으로 카드를 **정렬**합니다.\n\n오른쪽 버튼으로 레인을 **최대화**합니다.",
   "@matomezu/taskboard:Taskboard tour: card": "**티켓**은 카드로 표시됩니다.\n\n누르면 티켓이 열립니다.",
+  "@matomezu/taskboard:Tour story: sign up": "가입 화면 만들기",
+  "@matomezu/taskboard:Tour ticket: sign up form": "가입 항목 배치하기",
+  "@matomezu/taskboard:Tour ticket: sign up mail": "환영 메일 문구 정하기",
+  "@matomezu/taskboard:Story map tour": "스토리 맵",
+  "@matomezu/taskboard:Story map button": "스토리 맵 버튼",
+  "@matomezu/taskboard:Story card": "스토리 카드",
+  "@matomezu/taskboard:Arrow between stories": "스토리 화살표",
+  "@matomezu/taskboard:Progress of a story": "스토리 진행 상황",
+  "@matomezu/taskboard:Finish button of a story": "스토리 완료 버튼",
+  "@matomezu/taskboard:Add story button": "스토리 추가 버튼",
+  "@matomezu/taskboard:Zoom of the story map": "스토리 맵 확대·축소",
+  "@matomezu/taskboard:Story map tour: switch":
+    "여기서 **스토리 맵**으로 전환합니다.\n\n**스토리**는 티켓의 묶음입니다.",
+  "@matomezu/taskboard:Story map tour: card":
+    "**스토리**는 카드로 놓입니다.\n\n- **클릭**: 오른쪽에 내용 표시\n- **더블 클릭**: 그 스토리의 티켓만 있는 보드 열기\n- **드래그**: 원하는 곳으로 이동",
+  "@matomezu/taskboard:Story map tour: arrow":
+    "**화살표**로 진행 순서를 잇습니다.\n\n카드를 선택하고 오른쪽 가장자리의 점에서 다음 카드까지 드래그합니다.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "스토리의 **진행 상황**입니다.\n\n레인별 티켓 수를 원그래프로 보여 줍니다.",
+  "@matomezu/taskboard:Story map tour: finish": "티켓이 모두 끝나면 여기서 스토리를 **완료**할 수 있습니다.",
+  "@matomezu/taskboard:Story map tour: add":
+    "새 **스토리**는 여기서 추가합니다.\n\n빈 곳에 카드가 나타나면 오른쪽에서 이름을 씁니다.",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
+  "@matomezu/taskboard:Ticket tour": "티켓",
+  "@matomezu/taskboard:Ticket screen of the tour": "투어의 티켓 화면",
+  "@matomezu/taskboard:Edit button of a ticket's name": "티켓 이름 편집 버튼",
+  "@matomezu/taskboard:Assignees of a ticket": "티켓의 담당자",
+  "@matomezu/taskboard:Priority and volume of a ticket": "티켓의 우선순위와 규모",
+  "@matomezu/taskboard:Tags of a ticket": "티켓의 태그",
+  "@matomezu/taskboard:Story of a ticket": "티켓의 스토리",
+  "@matomezu/taskboard:Body of a ticket": "티켓의 본문",
+  "@matomezu/taskboard:History of a ticket": "티켓의 이력",
+  "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
+  "@matomezu/taskboard:Ticket tour: whole": "**티켓** 화면입니다.\n\n티켓 한 장을 여기서 보고 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: name": "**이름**은 연필로 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "**담당자**는 이 티켓을 맡는 AI입니다.\n\n**새 도구**로 티켓을 누르고 AI를 고른 다음 **담당자 지정**을 누릅니다.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "**우선순위**와 **규모**는 슬라이더로 정합니다.\n\n규모는 작업의 크기입니다.",
+  "@matomezu/taskboard:Ticket tour: tags": "티켓의 **태그**입니다.\n\n**+** 로 붙입니다.",
+  "@matomezu/taskboard:Ticket tour: story": "이 티켓을 넣을 **스토리**를 고릅니다.",
+  "@matomezu/taskboard:Ticket tour: body": "AI에게 부탁할 일은 **본문**에 씁니다.",
+  "@matomezu/taskboard:Ticket tour: history": "티켓의 **이력**입니다.\n\n레인 이동과 AI의 보고가 표시됩니다.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**잠그면** 티켓을 고칠 수 없습니다.\n\n티켓이 완료되면 왼쪽에 **삭제** 버튼이 나타납니다.",
 } as const satisfies Partial<Record<MessageKey, string>>

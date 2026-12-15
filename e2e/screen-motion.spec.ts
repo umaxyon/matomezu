@@ -4,6 +4,7 @@ import type { Locator } from "@playwright/test"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { openMailboxByBookmark, openMailboxRow } from "./helpers/mail-row"
 import { animationsDone, motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
@@ -125,8 +126,8 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
   await animationsDone(page, MARQUEE)
-  // フッタの封筒で、下の段に郵便箱を出す
-  await pickFromMenu(page, "郵便箱")
+  // 下の段に郵便箱を出す
+  await openMailboxRow(page)
   await expect(panes).toHaveCount(1)
   await animationsDone(page, MARQUEE)
   const height = await page.evaluate(() => innerHeight)
@@ -148,7 +149,7 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
   expect(grows).toBeGreaterThanOrEqual(gone)
 })
 
-// コントロールセンターのコンテンツエリアの郵便箱から、郵便の行き先を窓いっぱいに開き、フッタの封筒で下の段に郵便箱を出す
+// コントロールセンターのコンテンツエリアの郵便箱から、郵便の行き先を窓いっぱいに開き、しおりで下の段に郵便箱を出す
 async function bookOverMailbox(page: Page, titles: readonly string[]) {
   const book = ((await storedBooks(page.request)) as { id: string }[])[0]?.id
   expect(book).toBeDefined()
@@ -166,7 +167,7 @@ async function bookOverMailbox(page: Page, titles: readonly string[]) {
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
   await animationsDone(page, MARQUEE)
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxByBookmark(page)
   await expect(panes).toHaveCount(1)
   await animationsDone(page, MARQUEE)
   return panes

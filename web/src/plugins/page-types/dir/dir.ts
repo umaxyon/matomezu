@@ -3,7 +3,7 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。名前は太字と文字の色で装飾できる
 
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { dirAiBrokenWords, dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
@@ -86,6 +86,6 @@ export const DIR = kit.definePageType({
     { id: "dir-line", fallback: "line" }, // 罫線
   ],
   tools: DIR_TOOLS.id,
-  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, kit.name("notes"), BACKGROUND_PRINT.id], // notes は説明の見せ方（notes.ts）
+  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, kit.name("notes")], // notes は説明の見せ方（notes.ts）
   typeSettingLines: [{ label: kit.message("Descriptions row"), settings: [kit.name("notes")] }],
 })

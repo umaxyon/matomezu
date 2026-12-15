@@ -12,18 +12,25 @@ export function BoardSwitch({
   storyName,
   onShow,
   ref,
+  mapRef,
 }: {
   shown: ShownBoard
   storyName: string // ストーリーのボードを見ている間の、真ん中のバッジの名前
   onShow: (board: ShownBoard) => void
   ref?: Ref<HTMLSpanElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
+  mapRef?: ((el: HTMLElement | null) => void) | undefined // ストーリーの地図の区画の、使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
 }) {
   const t = useMessages(kit)
   return (
     <span ref={ref} className={styles.switch} data-board-switch>
       <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
       {shown.kind === "story" ? <Current text={storyName} /> : null}
-      <Part text={t("Story map (switch)")} current={shown.kind === "map"} onShow={() => onShow(STORY_MAP_SHOWN)} />
+      <Part
+        ref={mapRef}
+        text={t("Story map (switch)")}
+        current={shown.kind === "map"}
+        onShow={() => onShow(STORY_MAP_SHOWN)}
+      />
     </span>
   )
 }
@@ -34,15 +41,25 @@ const Current = ({ text }: { text: string }) => (
 )
 
 // プロジェクトボード・ストーリーの地図の区画（画面の文言）: 今見ている物なら目立たせ、ほかは押せるバッジ
-function Part({ text, current, onShow }: { text: string; current: boolean; onShow: () => void }) {
+function Part({
+  text,
+  current,
+  onShow,
+  ref,
+}: {
+  text: string
+  current: boolean
+  onShow: () => void
+  ref?: ((el: HTMLElement | null) => void) | undefined
+}) {
   if (current)
     return (
-      <span className={styles.badge} aria-current="true" data-board-name>
+      <span ref={ref} className={styles.badge} aria-current="true" data-board-name>
         {text}
       </span>
     )
   return (
-    <button type="button" className={styles.badge} onClick={onShow}>
+    <button ref={ref} type="button" className={styles.badge} onClick={onShow}>
       {text}
     </button>
   )

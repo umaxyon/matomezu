@@ -296,6 +296,7 @@ describe("ほかのプラグインの描く物を描く所", () => {
           column={0}
           row={0}
           paper={{ w: 100, h: 100 }}
+          background
           measured={undefined}
           zoom={1}
         />

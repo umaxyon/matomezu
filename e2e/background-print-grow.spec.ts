@@ -16,25 +16,29 @@ const farEllipse = {
 
 // 背景の印刷 print を選んだ（書かなければ選ばない）ブック
 const bookWith = (print?: "always") =>
-  testBook("b1", "図面", [
-    withSlide(
-      drawingPage("p1", {
-        grows: "right-down",
-        items: [
-          {
-            id: "n1",
-            item: "@matomezu/box:shape-nest-box",
-            x: 40,
-            y: 40,
-            props: {},
-            blocks: [{ id: "n1-b0", text: "箱" }],
-          },
-        ],
-        ...(print ? { settings: { "@matomezu/base:background-print": print } } : {}),
-      }),
-      [farEllipse],
-    ),
-  ])
+  testBook(
+    "b1",
+    "図面",
+    [
+      withSlide(
+        drawingPage("p1", {
+          grows: "right-down",
+          items: [
+            {
+              id: "n1",
+              item: "@matomezu/box:shape-nest-box",
+              x: 40,
+              y: 40,
+              props: {},
+              blocks: [{ id: "n1-b0", text: "箱" }],
+            },
+          ],
+        }),
+        [farEllipse],
+      ),
+    ],
+    print ? { settings: { "@matomezu/base:print-preview-background": print } } : {},
+  )
 
 test.describe("必ず", () => {
   test.use({ books: [bookWith("always")] })

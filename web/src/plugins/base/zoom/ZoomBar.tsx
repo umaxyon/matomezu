@@ -6,6 +6,7 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useZoomHere } from "../../../ui/scope"
 import { kit } from "../kit"
+import { Tip } from "../utils/Tip"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from "."
 import { ZOOM_ICONS } from "./icons"
 import { useZoomWheel } from "./useZoomWheel"
@@ -47,15 +48,16 @@ export function ZoomButton({ command, icon, className }: { command: Command; ico
   const t = useMessages(kit)
   if (!command.shown) return null
   return (
-    <button
-      type="button"
-      className={className ? `${styles.button} ${className}` : styles.button}
-      title={t(command.title)}
-      aria-label={t(command.title)}
-      disabled={!command.enabled}
-      onClick={() => command.run()}
-    >
-      {icon}
-    </button>
+    <Tip text={t(command.title)} side="above" align="start" whole>
+      <button
+        type="button"
+        className={className ? `${styles.button} ${className}` : styles.button}
+        aria-label={t(command.title)}
+        disabled={!command.enabled}
+        onClick={() => command.run()}
+      >
+        {icon}
+      </button>
+    </Tip>
   )
 }
