@@ -178,6 +178,13 @@ func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool stri
 		h.permissionAnsweredLocked(id, "")
 	case aiwire.EventPermissionAsked:
 		h.permissionAskedLocked(id, tool)
+	case aiwire.EventPermissionAnswered:
+		// 鍵が許可を求めたどのツールとも合わなければ（mod が読んだ入力が、許可を求めたフックの入力と食い違うなど）、全部の問いに答えたと見る
+		// （印を残したままにしない。Claude Code の許可の問いは 1 つずつ出る）
+		if !h.stalls[id].askingTools[tool] {
+			tool = ""
+		}
+		h.permissionAnsweredLocked(id, tool)
 	}
 	return false
 }
@@ -199,9 +206,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	switch req.Event {
-	case "", aiwire.EventToolUsed, aiwire.EventTurnEnded, aiwire.EventPermissionAsked:
+	case "", aiwire.EventToolUsed, aiwire.EventTurnEnded, aiwire.EventPermissionAsked, aiwire.EventPermissionAnswered:
 	default:
-		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\" and \"permission-asked\"", http.StatusBadRequest)
+		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\", \"permission-asked\" and \"permission-answered\"", http.StatusBadRequest)
 		return
 	}
 	var use aiwire.ContextUse

@@ -108,11 +108,13 @@ func (g *Gate) Shown(screen Screen) {
 // Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える。
 // 許可を求めている間のキーは、その問いへの答えなので、下書きに数えない（数字のキーで答えると、送るか消すまで下書きがあると見てしまう）。
 // 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）。
-// 会話を替えないコマンドが開いた画面の間は、選ぶキー（矢印・Enter・Esc・PageUp など）では会話を忘れない。Esc・Ctrl+C でその画面は閉じたと見る
-func (g *Gate) Keys(b []byte, now time.Time) {
+// 会話を替えないコマンドが開いた画面の間は、選ぶキー（矢印・Enter・Esc・PageUp など）では会話を忘れない。Esc・Ctrl+C でその画面は閉じたと見る。
+// 許可の問いに答えるキーだったかを返す（許した・断ったは分からない）
+func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 	if g.Phase == PhaseAsking {
 		if g.Draft.Aside(b) {
 			g.Phase = PhaseBusy
+			answered = true
 		}
 	} else {
 		g.Draft.Feed(b)
@@ -157,6 +159,7 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 			g.Fresh = true
 		}
 	}
+	return
 }
 
 // Check は、時刻 now に、セッション session の会話へ文を打ってよいか

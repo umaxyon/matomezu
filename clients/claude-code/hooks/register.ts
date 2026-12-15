@@ -11,17 +11,25 @@
 // その文は常駐が貸した文として覚えるので、そのターンも利用者の話には数えない。打つ文は matomezu が決める。
 // その前に matomezu claude-code reload-due で、この会話が読み込んだプラグインを今読み直すかを訊き、読み直すなら /reload-plugins を打つ（フック・この mod・MCP が新しい版になる。
 // 話しかけのフックの --reloadable が、この mod が読み直すと名乗る）。読み直すかは matomezu が決める。
-// リフレッシュリクエストのどのやり方ができるかは、話しかけのフックの --refresh が名乗る
+// リフレッシュリクエストのどのやり方ができるかは、話しかけのフックの --refresh が名乗る。
+// ツールの使用の許可の問いに利用者が答えて許したら、そのツールが動き出す前に常駐に知らせる（鳥の許可待ちの印を下ろす。answers.ts）
 import type { Hook, Register } from "claude-code"
+import { Answers, type Asked, answeredInput } from "./answers"
 import { type Ports, readWake, Wakes } from "./wakes"
 
 const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
 const WATCH_ACK = ["matomezu", "claude-code", "watch-ack"]
 const REFRESH_DUE = ["matomezu", "claude-code", "refresh-due", "--json", "--session"]
 const RELOAD_DUE = ["matomezu", "claude-code", "reload-due", "--session"]
+const ANSWERED = ["matomezu", "claude-code", "hook", "context-use"]
+
+// RUN_HEARD は、tool.run で聞くツール。tool.run を聞くと、そのツールの裏に回す動き（Web の取得・検索）などが切れるので、Web の取得・検索は聞かない
+// （出どころ: Claude Code 2.1.345 の mod の API の型の tool.run の注意書き）。この 2 つの許可待ちの印は、これまでどおりツールが終わると下りる
+const RUN_HEARD = /^(?!(WebFetch|WebSearch)$)/
 
 export const register: Register = on => {
   const wakes = new Wakes()
+  const answers = new Answers()
   on("session.start", async ($, e, next) => {
     const started = await next(e)
     // 対話の会話はプラグインの monitor が起こす
@@ -62,10 +70,22 @@ export const register: Register = on => {
     wakes.returnDropped()
     return ran
   })
+  on("tool.check", async (_, e, next) => {
+    const verdict = await next(e)
+    answers.checked(e.tool_use_id, verdict.decision, { tool: e.tool, input: e.input, agentId: e.agentId })
+    return verdict
+  })
+  on("tool.run", { tool: RUN_HEARD }, async ($, e, next) => {
+    const call = answers.ran(e.tool_use_id)
+    // 知らせるのを待たずに動かす
+    if (call) void tellAnswered($, call)
+    return next(e)
+  })
   on("turn.complete", async ($, e, next) => {
     const done = await next(e)
     // サブエージェントのターンは見ない
     if (e.agentId !== undefined) return done
+    answers.forget()
     const aborted = e.reason === "aborted"
     if (!aborted) wakes.returnDropped()
     void (async () => {
@@ -74,6 +94,16 @@ export const register: Register = on => {
     })()
     return done
   })
+}
+
+// tellAnswered は、許可の問いに利用者が答えて呼び出し call を許したことを常駐に知らせる（常駐に届かないときは何もしない）
+async function tellAnswered($: Parameters<Hook<"tool.run">>[0], call: Asked) {
+  try {
+    const input = answeredInput(await $.session.id(), call)
+    await $.process.run(ANSWERED, { env: await $.process.hookEnv(), stdin: input })
+  } catch {
+    // 常駐に届かない
+  }
 }
 
 // reloadIfDue は、この会話が読み込んだプラグインを今読み直すと matomezu が答えれば（reload の 1 行）、/reload-plugins を打つ。

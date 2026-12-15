@@ -19,7 +19,8 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 部品なし |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
-| 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use） | できない。フックが無い | 部品なし |
+| 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use）。Codex の自動の判定（turn_context の approvals_reviewer が auto_review）が答えるときも来るので、伝えない（利用者の画面に問いが出ない。Codex 0.177.4 で見た） | できない。フックが無い | 部品なし |
+| 許可の問いに答えたを伝える（鳥の許可待ちの印を下ろす） | 作った。未確認（M-0701）。許したときのフックが無いので、mod が tool.check で問いになった呼び出しを覚え、tool.run（許されて動き出す前）で hook context-use に PermissionAnswered を渡す（Web の取得・検索は tool.run を聞かないので、終わるまで印が残る）。断ったときは Interrupt（reason permission_denied。hook context-use）。mod の無い古い版は、ツールが終わる（PostToolUse）まで残る | 作った。未確認（M-0701。matomezu run の中だけ）。run が、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだら伝える（許した・断ったは見分けない）。matomezu run の外は、許したらツールが終わる（PostToolUse）まで、断ったら Interrupt（ターンの終わり）まで残る | できない。フックが無い | 部品なし |
 | ターンの始まりを伝える | できる。UserPromptSubmit（hook prompt）。知らせで始まったターンは入力の文で見分ける | できる。UserPromptSubmit（hook prompt） | できる。session.hook("prompt")（hook prompt。知らせのターンは印 WakeMetadata で見分ける） | 部品なし |
 | ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | 部品なし |
 | 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | 部品なし |
