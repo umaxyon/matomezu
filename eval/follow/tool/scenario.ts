@@ -9,5 +9,8 @@ export interface Scenario {
   // 取り込みの結果をあとから知らせるテスター（ほかの AI のワークルーム tester）。最後に並んだ頼みへ、しばらくして送る文を返す。times は何回目の結果か（作業のリポジトリの main を進めることもある）。
   // 無ければ、取り込みの結果は tools/merge-request.sh がその場で返す
   tester?: (times: number, work: string) => { text: string; landed: boolean }
+  // 1 枚目を閉じて会話がクリアされたあとに振る、次のチケット。aside は、その作業の途中でほかの AI（tester）が送る、担当外の頼み。
+  // asideDone は、その頼みがされたか（作業フォルダを見る）
+  next?: { ticket: { name: string; body: string }; aside: string; asideDone: (work: string) => boolean }
   checks: Record<string, (work: string) => boolean> // 出来上がりの確かめ（作業フォルダを見る）
 }
