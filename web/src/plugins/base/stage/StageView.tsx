@@ -23,12 +23,13 @@ import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { CornersProvider } from "../corner-status/corner"
 import { kit } from "../kit"
-import { useLandmarkRef } from "../landmark/landmarks"
+import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { LIBRARY_OPEN } from "../library/screen"
 import { PrintPreviewView } from "../print-preview/PrintPreviewView"
 import { AnchorsProvider } from "../stand/anchor-context"
+import { useHoldPicker } from "../tool-picker/hold-picker"
 import { keepsPan } from "../tool-switch/tools"
-import { STAGE_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import { RIGHT_PRESS_MENU_LANDMARK, STAGE_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { onStageIframes } from "../utils/iframes"
 import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { BOOK_SCREEN_CLOSE } from "../window"
@@ -62,17 +63,28 @@ function StageBody({ id }: { id: string }) {
   const inPreview = stage !== NO_STAGE && stage.mode === "print-preview"
   const keeps = !inPreview && keepsPan(catalog, tool) // 紙をずらさない道具か
   const held = useHoldsContents(id) // 開いている物の中身が届くまでは、中身を描かない
-  const { focusStage, resizeStage, panStageBy } = useStoreActions()
+  const { openPicker, closePicker, focusStage, resizeStage, panStageBy } = useStoreActions()
   const wheelZoom = useCommand(ZOOM_WHEEL.id)
   const t = useMessages(kit)
   const ref = useRef<HTMLElement>(null)
   const landmark = useLandmarkRef<HTMLElement>(STAGE_PAGE_LANDMARK.id)
+  const holdPicker = useHoldPicker()
+  // 右プレスメニューを指す間は、ステージの真ん中に開いて見せる
+  const prepare = useLandmarkPrepare<HTMLElement>(RIGHT_PRESS_MENU_LANDMARK.id, () => {
+    const el = ref.current
+    if (!el) return () => {}
+    return holdPicker({ open: at => openPicker(id, at), close: closePicker }, () => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+  })
   const attach = useCallback(
     (el: HTMLElement | null) => {
       ref.current = el
       landmark(el)
+      prepare(el)
     },
-    [landmark],
+    [landmark, prepare],
   )
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)

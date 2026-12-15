@@ -255,6 +255,7 @@ import type {
   NOTE_SEND_BUTTON_LANDMARK,
   OPENED_MENU_LANDMARK,
   PAGE_TABS_LANDMARK,
+  RIGHT_PRESS_MENU_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TELL_STAND_LANDMARK,
   TOOL_SWITCH_LANDMARK,
@@ -477,7 +478,14 @@ import {
   USER_EMOJI_SET,
   USER_TEXT_COLORS,
 } from "./text"
-import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
+import {
+  HELD_PICKER,
+  TOOL_PICKER,
+  TOOL_PICKER_CLOSE,
+  TOOL_PICKER_HOLD,
+  TOOL_PICKER_KEYS,
+  TOOL_SET,
+} from "./tool-picker"
 import { BIRD_BACK, HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_BEFORE_BIRD, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
@@ -1424,6 +1432,7 @@ export const BASE = defineBuiltin(
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
       ...CONTEXT_MENU_STATES,
+      HELD_PICKER,
       WIDE_SEARCH_MODE,
     ],
     keyScopes: [
@@ -1555,6 +1564,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
     "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
     "@matomezu/base:opened-menu": typeof OPENED_MENU_LANDMARK
+    "@matomezu/base:right-press-menu": typeof RIGHT_PRESS_MENU_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1906,6 +1916,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
+    "@matomezu/base:held-picker": typeof HELD_PICKER
   }
   interface KeyScopeTable {
     "@matomezu/base:right-side-panel": typeof RIGHT_SIDE_PANEL_KEY_SCOPE // 右サイドパネルの中にフォーカスがある間のキー
