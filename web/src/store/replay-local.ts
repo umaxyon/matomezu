@@ -41,6 +41,7 @@ export function replayedOn(
     lang: ActionContext["lang"]
     actor: ActionContext["actor"]
     newId: () => string
+    inWindowOnly?: true // bulks が、窓の中だけの書き込みの間に行った物か
   },
 ): { data: DataTables; refused: ReadonlySet<DoneBulk> } {
   let next = data
@@ -56,6 +57,7 @@ export function replayedOn(
             controlCenter: deps.controlCenter,
             lang: steps[0]?.lang ?? deps.lang,
             actor: deps.actor,
+            ...(deps.inWindowOnly ? { inWindowOnly: true } : {}),
           },
         )
       } catch {
