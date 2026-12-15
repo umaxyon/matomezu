@@ -242,7 +242,8 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "Erben",
   "@matomezu/taskboard:Follow the project's ticket size": "Der Ticketgröße des Projekts folgen",
   "@matomezu/taskboard:Make it the done lane": "Zur Erledigt-Bahn machen",
-  "@matomezu/taskboard:Make it a working lane": "Zur Arbeitsbahn machen",
+  "@matomezu/taskboard:Make it the working lane": "Zur Arbeitsbahn machen",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?": "{name} ist jetzt die Arbeitsbahn. Ändern?",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "{name} ist jetzt die Erledigt-Bahn. Ändern?",
   "@matomezu/taskboard:Change it": "Ändern",
   "@matomezu/taskboard:Keep it": "Beibehalten",
@@ -375,6 +376,12 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Maximize button of a lane": "Maximierknopf einer Bahn",
   "@matomezu/taskboard:Ticket card": "Ticketkarte",
   "@matomezu/taskboard:Make the project of the task board tours": "Das Projekt der Rundgänge zur Aufgabentafel anlegen",
+  "@matomezu/taskboard:Make the practice project": "Das Übungsprojekt anlegen",
+  "@matomezu/taskboard:Make the practice ticket": "Das Übungsticket anlegen",
+  "@matomezu/taskboard:Practice project": "Übungsprojekt",
+  "@matomezu/taskboard:Practice ticket": "Lerntreffen vorbereiten",
+  "@matomezu/taskboard:Practice ticket body":
+    "Nächste Woche findet ein Lerntreffen statt. Festlegen, wie es stattfindet, und den Plan erstellen.",
   "@matomezu/taskboard:Tour project": "Projekt des Rundgangs",
   "@matomezu/taskboard:Tour story: login": "Anmeldeseite erstellen",
   "@matomezu/taskboard:Tour story: settings": "Einstellungsseite erstellen",
@@ -403,7 +410,7 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Ticket-Tags**.\n\nLegen Sie Tags fest, mit denen Sie Tickets einordnen.\n\nSchreiben Sie in den **Tag-Prompt**, für welche Tickets der Tag gedacht ist. Die KI berücksichtigt das, wenn sie ein Ticket anlegt.\n\n(Wie gut, hängt vom Modell ab.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Bahnen**.\n\nSie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:\n\n- **Arbeitsbahn**: Eine KI, die ein Ticket übernimmt, verschiebt es hierher\n- **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher\n\nNur eine Bahn im Projekt kann die Erledigt-Bahn sein.",
+    "**Bahnen**.\n\nSie können beliebig viele Bahnen hinzufügen. Zwei Rollen sollten Sie vergeben:\n\n- **Arbeitsbahn**: Weisen Sie ein Ticket zu, kommt es von selbst hierher\n- **Erledigt-Bahn**: Ist die Arbeit fertig, fragt die KI Sie per Post, ob das Ticket abgeschlossen werden kann. Stimmen Sie zu, kommt es hierher\n\nEin Projekt kann nur eine Arbeitsbahn und eine Erledigt-Bahn haben.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Bitten Sie eine KI, ein **Ticket** zu erstellen.\n\nDer Knopf erscheint, sobald eine KI beigetreten ist.",
   "@matomezu/taskboard:Taskboard tour: switch":
@@ -467,4 +474,91 @@ export const DE_TASKBOARD = {
     "Der **Verlauf** des Tickets, zum Beispiel Wechsel der Bahn und Berichte der KI.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Sperren** Sie das Ticket, damit es nicht bearbeitet werden kann.\n\nIst das Ticket erledigt, erscheint links eine Schaltfläche zum **Löschen**.",
+  "@matomezu/taskboard:Tutorial": "Tutorial",
+  "@matomezu/taskboard:Tutorial: ask": "Eine KI bitten",
+  "@matomezu/taskboard:Tutorial: ask title": "Eine KI um etwas bitten",
+  "@matomezu/taskboard:Tutorial: ask text":
+    "Wenn Sie um etwas bitten, macht eine KI daraus ein **Ticket** (eine Arbeitskarte). Dafür gibt es zwei Wege.\n\nDies ist eine Übung: Nichts geht an Ihre echte KI.",
+  "@matomezu/taskboard:Tutorial: press add":
+    "**Drücken Sie [＋ Ticket].**\n\nEin Feld für Ihre Bitte an die KI öffnet sich.",
+  "@matomezu/taskboard:Tutorial: press send":
+    "**Drücken Sie [Notiz senden].**\n\nDiese Beispielbitte geht an die Übungs-KI.",
+  "@matomezu/taskboard:Tutorial: asked title": "Das Ticket ist erstellt",
+  "@matomezu/taskboard:Tutorial: asked text":
+    "Die KI liest Ihre Bitte und erstellt es. Als Nächstes legen Sie fest, wer daran arbeitet.",
+  "@matomezu/taskboard:Tutorial: assign": "Zuweisen",
+  "@matomezu/taskboard:Tutorial: assign title": "Die zuständige KI wählen",
+  "@matomezu/taskboard:Tutorial: assign text": "Die **zugewiesene** KI beginnt mit der Arbeit am Ticket.",
+  "@matomezu/taskboard:Tutorial: press bird tool":
+    "**Drücken Sie das Vogel-Werkzeug.**\n\nDamit drücken Sie auf etwas, um einer KI dazu etwas zu sagen.",
+  "@matomezu/taskboard:Tutorial: press card":
+    "**Drücken Sie auf das Ticket.**\n\nEin Feld zum Übergeben der Arbeit öffnet sich.",
+  "@matomezu/taskboard:Tutorial: press way":
+    "**Drücken Sie eines davon.**\n\n[Bitte dieses Ticket zuweisen] überlässt es der KI des Administrators. Mit [Direkte Anweisungen] wählen Sie die KI selbst.",
+  "@matomezu/taskboard:Tutorial: press recipient": "**Wählen Sie die Übungs-KI.**",
+  "@matomezu/taskboard:Tutorial: press hand": "**Drücken Sie [Zuweisen].**\n\nDie Übungs-KI übernimmt das Ticket.",
+  "@matomezu/taskboard:Tutorial: assigned title": "Die KI hat mit der Arbeit begonnen",
+  "@matomezu/taskboard:Tutorial: assigned text":
+    "Das Ticket ist nach „In Arbeit“ gewandert und trägt den Vogel der zuständigen KI.",
+  "@matomezu/taskboard:Tutorial: answer": "Eine Frage beantworten",
+  "@matomezu/taskboard:Tutorial: answer title": "Die Frage der KI beantworten",
+  "@matomezu/taskboard:Tutorial: answer text": "Kann eine KI etwas nicht entscheiden, fragt sie Sie per **Post**.",
+  "@matomezu/taskboard:Tutorial: press mailbox":
+    "**Drücken Sie auf das Postfach.**\n\nEs ist Post von der KI gekommen.",
+  "@matomezu/taskboard:Tutorial: press question tab": "**Drücken Sie auf den Reiter „Fragen“.**",
+  "@matomezu/taskboard:Tutorial: press mail": "**Drücken Sie auf die neue Post.**",
+  "@matomezu/taskboard:Tutorial: press open": "**Öffnen Sie die Frage.**",
+  "@matomezu/taskboard:Tutorial: press choice": "**Wählen Sie eine beliebige Antwort.**",
+  "@matomezu/taskboard:Tutorial: press next": "**Drücken Sie [Weiter].**\n\nDanach prüfen Sie Ihre Antworten.",
+  "@matomezu/taskboard:Tutorial: press submit": "**Drücken Sie [Absenden].**\n\nErst dann sieht die KI Ihre Antwort.",
+  "@matomezu/taskboard:Tutorial: answered title": "Ihre Antwort ist bei der KI",
+  "@matomezu/taskboard:Tutorial: answered text": "Die KI arbeitet nach Ihrer Antwort weiter.",
+  "@matomezu/taskboard:Tutorial: check": "Abschluss prüfen",
+  "@matomezu/taskboard:Tutorial: check title": "Prüfen, ob alles erledigt ist",
+  "@matomezu/taskboard:Tutorial: check text":
+    "Ist die Arbeit fertig, fragt die KI, ob sie abgeschlossen werden darf. **Das entscheiden Sie**.",
+  "@matomezu/taskboard:Tutorial: press AI tab": "**Drücken Sie auf den Reiter „KI“.**",
+  "@matomezu/taskboard:Tutorial: press close":
+    "**Lesen Sie es und drücken Sie [Abschluss OK].**\n\nDas Ticket ist dann erledigt.",
+  "@matomezu/taskboard:Tutorial: checked title": "Das Ticket ist erledigt",
+  "@matomezu/taskboard:Tutorial: checked text": "Das Ticket liegt jetzt in der Bahn „Erledigt“.",
+  "@matomezu/taskboard:Tutorial: end title": "Sie haben alles einmal durchlaufen",
+  "@matomezu/taskboard:Tutorial: end text":
+    "Mit einer echten KI läuft es genauso. Alles, was zum Üben erstellt wurde, wird entfernt.",
+  "@matomezu/taskboard:Tutorial picture: ask": "Zwei Wege, eine KI zu bitten",
+  "@matomezu/taskboard:Tutorial picture: typed":
+    "Ich möchte das Lerntreffen nächste Woche vorbereiten. Mach ein Ticket daraus",
+  "@matomezu/taskboard:Tutorial picture: by program": "Im KI-Programm eingeben",
+  "@matomezu/taskboard:Tutorial picture: by button": "Mit [＋ Ticket] schreiben (das üben Sie hier)",
+  "@matomezu/taskboard:Tutorial picture: send": "Notiz senden",
+  "@matomezu/taskboard:Tutorial picture: assign":
+    "Das Ticket mit dem Vogel-Werkzeug drücken und der zuständigen KI übergeben",
+  "@matomezu/taskboard:Tutorial picture: choose AI": "Übergeben",
+  "@matomezu/taskboard:Tutorial picture: by admin": "Bitte dieses Ticket zuweisen",
+  "@matomezu/taskboard:Tutorial picture: or": "oder",
+  "@matomezu/taskboard:Tutorial picture: practice AI": "Übungs-KI",
+  "@matomezu/taskboard:Tutorial picture: answer": "Die Post öffnen, eine Antwort wählen und absenden",
+  "@matomezu/taskboard:Tutorial picture: mailbox": "Postfach",
+  "@matomezu/taskboard:Tutorial picture: from AI": "Von der Übungs-KI",
+  "@matomezu/taskboard:Tutorial picture: question mail": "Art des Treffens",
+  "@matomezu/taskboard:Tutorial picture: question": "Wie soll es stattfinden?",
+  "@matomezu/taskboard:Tutorial picture: online": "Online",
+  "@matomezu/taskboard:Tutorial picture: room": "Im Besprechungsraum",
+  "@matomezu/taskboard:Tutorial picture: check answer": "Antwort prüfen",
+  "@matomezu/taskboard:Tutorial picture: submit": "Absenden",
+  "@matomezu/taskboard:Tutorial picture: check": "Die Post lesen und dem Abschluss zustimmen",
+  "@matomezu/taskboard:Tutorial picture: ready mail": "Es ist bereit",
+  "@matomezu/taskboard:Tutorial picture: report": "Ich habe den Plan nach Ihrer Antwort erstellt.",
+  "@matomezu/taskboard:Tutorial picture: close OK": "Abschluss OK",
+  "@matomezu/taskboard:Tutorial picture: end": "Bitten, zuweisen, antworten und prüfen",
+  "@matomezu/taskboard:Tutorial picture: end ask": "Bitten",
+  "@matomezu/taskboard:Tutorial picture: end ask text": "Mit [＋ Ticket] schreiben, was Sie möchten",
+  "@matomezu/taskboard:Tutorial picture: end assign": "Zuweisen",
+  "@matomezu/taskboard:Tutorial picture: end assign text":
+    "Das Ticket mit dem Vogel-Werkzeug drücken und einer KI übergeben",
+  "@matomezu/taskboard:Tutorial picture: end answer": "Antworten und prüfen",
+  "@matomezu/taskboard:Tutorial picture: end answer text": "Kommt Post, öffnen und antworten",
+  "@matomezu/taskboard:Start the tutorial": "Tutorial starten",
+  "@matomezu/taskboard:Start the practice ticket": "Das Übungsticket beginnen",
+  "@matomezu/taskboard:Practice request": "Ich möchte das Lerntreffen nächste Woche vorbereiten",
 } as const satisfies Partial<Record<MessageKey, string>>

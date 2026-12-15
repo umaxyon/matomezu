@@ -7,7 +7,7 @@ import { storedRecords } from "./helpers/stored"
 import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
-type Project = { id: string; doneLane: string; lanes: { kind: string; id: string; working?: boolean }[] }
+type Project = { id: string; workingLane?: string; doneLane: string; lanes: { kind: string; id: string }[] }
 type Ticket = { id: string; lane: string }
 type Mail = { from: string; to?: unknown; visitedAt?: string }
 const NOW = "2026-12-01T00:00:00.000Z"
@@ -19,7 +19,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
+  const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   // ワークルーム「とじ」の AI が担当の、作業中のチケット。これがそのワークルームの今の作業になる
   const { room, headers } = await joinParticipant(page, "とじ", {
     bird: "@matomezu/base:bird-kind-inko",
@@ -72,7 +72,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
+  const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   const { room, headers } = await joinParticipant(page, "ゆき", {
     bird: "@matomezu/base:bird-kind-inko",
     ids: ["room-ゆき"],

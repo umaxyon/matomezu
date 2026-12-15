@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -268,6 +270,104 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	if !stalled() {
 		t.Fatal("not stalled after a turn started while it asked for permission")
 	}
+	// 長く待たせた問いに答えた（許した・断った・どの問いか分からない）: 答えた時点で呼ばれたと数え、答えたあとに始まった長いツールの間は停滞しない。
+	// 答えてから 12 分動かなければ停滞する
+	for i, tool := range []string{"D", ""} {
+		t2 := t1.Add(time.Duration(i+1) * time.Hour)
+		heard(aiwire.EventPermissionAsked, "D", t2)
+		heard(aiwire.EventPermissionAnswered, tool, t2.Add(30*time.Minute))
+		check(t2.Add(31 * time.Minute))
+		if stalled() {
+			t.Fatalf("stalled right after the user answered a long-waiting question (key %q)", tool)
+		}
+		check(t2.Add(43 * time.Minute))
+		if !stalled() {
+			t.Fatalf("not stalled 13 minutes after the answer (key %q)", tool)
+		}
+	}
+	// 許可を求めている問いが無いときの答え（問いの無いときの割り込み）: 呼ばれたとは数えず、停滞のまま
+	heard(aiwire.EventPermissionAnswered, "", t1.Add(3*time.Hour))
+	if !stalled() {
+		t.Fatal("not stalled after an answer with no question waiting")
+	}
+}
+
+// 許可を求めている様子（askingPermission）は、窓の参加者の様子に載せ、変わったときに 1 度だけ知らせる。利用者が答えた知らせ（ツールの鍵があればその問い、
+// 無ければ全部。合わなければどれも下ろさない）・ツールを使い終えた・ターンが終わった・始まったときに下ろす。context-use の口は permission-answered を受ける
+func TestAskingPermissionIsToldToTheWindow(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	p := joinedIn(t, s.URL, "L1", "100", "S1", "ひよこ")
+	live := watchEvents(hub, "participant-live")
+	asking := func() bool { return hub.ParticipantLive()[p].AskingPermission }
+	post := func(body string) {
+		t.Helper()
+		if got, _ := call(t, "POST", s.URL+"/api/ai/context-use", body, nil); got != "{}" {
+			t.Fatalf("context-use %s = %q", body, got)
+		}
+	}
+	// told は、知らせた様子それぞれの askingPermission
+	told := func(want ...bool) {
+		t.Helper()
+		var got []bool
+		for _, e := range live() {
+			var l struct {
+				Participant      string `json:"participant"`
+				AskingPermission bool   `json:"askingPermission"`
+			}
+			if json.Unmarshal([]byte(e), &l) != nil || l.Participant != p {
+				t.Fatalf("participant-live = %s", e)
+			}
+			got = append(got, l.AskingPermission)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("participant-live askingPermission = %v, want %v", got, want)
+		}
+	}
+	on, off := true, false
+	live()
+	// 2 つのツールの許可を求めた: 知らせは最初の 1 度だけ
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"A"}`)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"B"}`)
+	told(on)
+	// A の問いに答えた: B が残るので下ろさない。B を使い終えたら下ろす
+	post(`{"sessionId":"S1","event":"permission-answered","tool":"A"}`)
+	if !asking() {
+		t.Fatal("not asking while B waits")
+	}
+	told()
+	post(`{"sessionId":"S1","event":"tool-used","tool":"B"}`)
+	if asking() {
+		t.Fatal("still asking after B was used")
+	}
+	told(off)
+	// 鍵が合わない答えは、どの印も下ろさない（並んだサブエージェントの別の問いが待っているかもしれない）。その問いは使い終えたときに下りる
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"G"}`)
+	post(`{"sessionId":"S1","event":"permission-answered","tool":"other"}`)
+	if !asking() {
+		t.Fatal("not asking after an answer to another question")
+	}
+	post(`{"sessionId":"S1","event":"tool-used","tool":"G"}`)
+	told(on, off)
+	// どの問いへの答えか分からない（鍵の無い）答えは、全部を下ろす
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"C"}`)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"D"}`)
+	post(`{"sessionId":"S1","event":"permission-answered"}`)
+	told(on, off)
+	// 下ろしたあとの答え・使い終えた知らせは、知らせ直さない
+	post(`{"sessionId":"S1","event":"permission-answered"}`)
+	post(`{"sessionId":"S1","event":"tool-used","tool":"D"}`)
+	told()
+	// ターンが終わった・始まったときも下ろす
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"E"}`)
+	post(`{"sessionId":"S1","event":"turn-ended"}`)
+	told(on, off)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"F"}`)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S1"}`, nil)
+	if asking() {
+		t.Fatal("still asking after a turn started")
+	}
+	told(on, off)
 }
 
 // ターンを終えた AI のブランチにだけあるコミットがあり、作業中で利用者を待っていなければ、マージを催促する。同じ作業と先頭のコミットの組には続けて催促せず、

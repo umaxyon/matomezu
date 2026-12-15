@@ -694,6 +694,48 @@ svg.cutoutCurtain {
 .cutoutBubble[data-wide] {
   width: min(640px, calc(100vw - 24px));
 }
+/* どこに出しても指す物を隠す吹き出し: 横長で低くして、窓の端に寄せる */
+.cutoutBubble[data-low] {
+  width: min(760px, calc(100vw - 24px));
+}
+/* 抜いた所だけを押せる幕（PressCurtain）: 窓の物より上、入力の補助（1000）より下。幕のほかは、後ろへ押すのを通す */
+.press {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+}
+.press:focus {
+  outline: none;
+}
+.press > * {
+  pointer-events: auto;
+}
+.press > svg {
+  pointer-events: none;
+}
+.pressBlock {
+  position: absolute;
+  inset: 0;
+}
+.pressPanel {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 220px;
+}
+.pressPanel[data-corner$="left"] {
+  right: auto;
+  left: 16px;
+}
+.pressPanel[data-corner^="top"] {
+  top: 16px;
+  bottom: auto;
+}
+.pressPanel > .cutoutBubble {
+  position: static;
+  width: auto;
+}
 /* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
    中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */
 .lines {

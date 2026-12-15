@@ -24,7 +24,8 @@ type runCmd struct {
 }
 
 // Run は、AI のプログラムを疑似端末の中で起動し、終わったらその終わりの値で終える。
-// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる
+// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
+// 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
 func (c runCmd) Run() error {
 	client, ok := aiClientOfProgram(c.Program)
 	if !ok || client.run == nil {
@@ -43,7 +44,10 @@ func (c runCmd) Run() error {
 		Watches:     true,
 		Noted:       func(_ ptyrun.Event, _, host string) { w.start(host) },
 		Notice:      run.notice,
-		Replaced:    exeReplaced(),
+		Answered: func(session string) {
+			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
+		},
+		Replaced: exeReplaced(),
 	})
 	w.stop()
 	if err != nil {
@@ -70,7 +74,15 @@ type runWatch struct {
 	args []string
 	once sync.Once
 	cmd  *exec.Cmd
+	host string // AI のプログラムのプロセス id（分かるまで空）
 	mu   sync.Mutex
+}
+
+// hostID は、中のフックが知らせた AI のプログラムのプロセス id（まだ分からなければ空）
+func (w *runWatch) hostID() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.host
 }
 
 // start は、AI のプログラムのプロセス id host が分かった最初の 1 度だけ、watch を立てる（出力は捨てる: 利用者の端末は AI のプログラムが使う）
@@ -78,6 +90,9 @@ func (w *runWatch) start(host string) {
 	if host == "" {
 		return
 	}
+	w.mu.Lock()
+	w.host = host
+	w.mu.Unlock()
 	w.once.Do(func() {
 		cmd := exec.Command(selfExecutable(), append(slices.Clone(w.args), "--host", host)...)
 		if cmd.Start() != nil {

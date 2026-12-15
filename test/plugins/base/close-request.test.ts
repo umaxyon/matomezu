@@ -53,7 +53,9 @@ function board() {
   const projectRecord = () => w.records[A("project")]?.[project] as Project
   const lane = (working: boolean) =>
     projectRecord().lanes.flatMap(l =>
-      l.kind === "lane" && (l.working === true) === working && l.id !== projectRecord().doneLane ? [l.id] : [],
+      l.kind === "lane" && (l.id === projectRecord().workingLane) === working && l.id !== projectRecord().doneLane
+        ? [l.id]
+        : [],
     )[0] as string
   const add = (args: Record<string, unknown> = {}) =>
     (user("ticket-add", { project, name: "t", lane: "unsorted", ...args }) as Done & { result: { ticket: string } })

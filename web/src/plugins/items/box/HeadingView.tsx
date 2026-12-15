@@ -85,6 +85,7 @@ export function HeadingView({ id, props }: ItemViewProps<Props>) {
           ref={editor}
           {...input.input}
           className={styles.editor}
+          style={{ whiteSpace: "pre" }}
           label={t("Heading")}
           value={input.text === NO_DRAFT ? props.text : input.text}
         />

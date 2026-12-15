@@ -94,4 +94,7 @@ const (
 	EventTurnEnded = "turn-ended"
 	// EventPermissionAsked は、event の、AI のプログラムがツールの使用の許可を利用者に求めた（PermissionRequest）知らせ
 	EventPermissionAsked = "permission-asked"
+	// EventPermissionAnswered は、event の、利用者がツールの使用の許可の問いに答えた知らせ（許した・断った。tool があればそのツールの問い、
+	// どの問いへの答えか部品に分からなければ空で、求めている問いの全部）。答えた事が分かる部品だけが知らせる
+	EventPermissionAnswered = "permission-answered"
 )

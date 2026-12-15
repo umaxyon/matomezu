@@ -64,6 +64,14 @@ export const PT_BR_BASE = {
   "@matomezu/base:Tour": "Tour",
   "@matomezu/base:Previous spot": "Anterior",
   "@matomezu/base:Next spot": "Próximo",
+  "@matomezu/base:Scene {at} / {count}": "Cena {at} / {count}",
+  "@matomezu/base:Try it": "Experimentar",
+  "@matomezu/base:One moment…": "Um momento…",
+  "@matomezu/base:Next scene": "Próxima cena",
+  "@matomezu/base:Do it for me": "Fazer por mim",
+  "@matomezu/base:Stop the tour": "Parar",
+  "@matomezu/base:Tour ending": "Fim",
+  "@matomezu/base:Could not go on with the tour": "Não foi possível continuar o tour",
   "@matomezu/base:Finish the tour": "Concluir",
   "@matomezu/base:End the tour?": "Encerrar o tour?",
   "@matomezu/base:Back to where you started": "Voltar ao ponto de partida",
@@ -1145,6 +1153,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Usage tour": "Tour guiado",
   "@matomezu/base:Usage tours": "Tours guiados",
   "@matomezu/base:{count} spots": "{count} passos",
+  "@matomezu/base:{count} scenes": "{count} cenas",
   "@matomezu/base:Start the tour": "Iniciar",
   "@matomezu/base:No usage tours": "Nenhum tour guiado",
   "@matomezu/base:A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL":
@@ -1169,18 +1178,49 @@ export const PT_BR_BASE = {
   "@matomezu/base:Opened mail": "Correio aberto",
   "@matomezu/base:Questions tab": "Aba de perguntas",
   "@matomezu/base:Write button": "Botão Escrever",
-  "@matomezu/base:Reading mail": "Ler o correio",
-  "@matomezu/base:Mail tour: mailbox": "O correio das IAs e das pessoas chega aqui.",
-  "@matomezu/base:Mail tour: tabs":
-    "O correio é separado em: das IAs, das pessoas e perguntas. Os números são o correio não lido.",
-  "@matomezu/base:Mail tour: list":
-    "O correio recebido aparece aqui: o pássaro do remetente, o assunto e a hora. Um ponto indica não lido.",
-  "@matomezu/base:Mail tour: opened":
-    "O corpo e os botões que abrem o que o correio aponta. Os botões de cada tipo de correio (como **Encerrar OK** em um pedido de encerramento) também ficam aqui.",
+  "@matomezu/base:AI tab": "Aba IA",
+  "@matomezu/base:People tab": "Aba de pessoas",
+  "@matomezu/base:Mail in the list": "Correio na lista",
+  "@matomezu/base:Check of a mail": "Caixa de um correio",
+  "@matomezu/base:Check of all mail": "Caixa de todo o correio",
+  "@matomezu/base:Remove button of the checked mail": "Botão para remover o correio marcado",
+  "@matomezu/base:Sender of the opened mail": "Remetente do correio aberto",
+  "@matomezu/base:Text of the opened mail": "Texto do correio aberto",
+  "@matomezu/base:Open button of the opened mail": "Botão Abrir do correio aberto",
+  "@matomezu/base:Open button of the question mail": "Botão Abrir do correio de pergunta",
+  "@matomezu/base:Make the mail of the mail tour": "Criar o correio do tour do correio",
+  "@matomezu/base:Tour mail: fixed": "Corrigi o diagrama",
+  "@matomezu/base:Tour mail: fixed body": "Veja o que eu corrigi. **Abrir** mostra a página.",
+  "@matomezu/base:Tour mail: checked": "Terminei a verificação",
+  "@matomezu/base:Tour mail: checked body": "A sala de reunião está livre na quarta-feira à tarde da semana que vem.",
+  "@matomezu/base:Tour mail: person": "Alex",
+  "@matomezu/base:Tour mail: meeting": "Reunião da semana que vem",
+  "@matomezu/base:Tour mail: meeting body": "Pode ser na quarta-feira, às 14h?",
+  "@matomezu/base:Tour mail: draft": "Material da reunião",
+  "@matomezu/base:Tour mail: draft body": "Este é o rascunho do material.",
+  "@matomezu/base:Mail tour: mailbox":
+    "Esta é a tela da **caixa de correio**.\n\nO correio das IAs e das pessoas chega aqui. O correio de prática que você vê agora some quando o tour termina.",
+  "@matomezu/base:Mail tour: AI tab":
+    "A aba **IA** lista o correio das IAs.\n\nO número é o correio que você ainda não leu.",
+  "@matomezu/base:Mail tour: row":
+    "Cada linha é um correio.\n\n- O remetente e a hora\n- O assunto\n- Um ponto, enquanto você não o leu\n\nPressione para ler à direita.",
+  "@matomezu/base:Mail tour: check": "Marque o correio que você quer remover.",
+  "@matomezu/base:Mail tour: check all": "Marca ou desmarca todo o correio desta lista.",
+  "@matomezu/base:Mail tour: remove": "Remove o correio marcado.\n\nUma confirmação aparece antes de remover.",
+  "@matomezu/base:Mail tour: sender": "O remetente e a hora em que o correio chegou.",
+  "@matomezu/base:Mail tour: text":
+    "O assunto e o texto.\n\nAs IAs escrevem aqui o que terminaram e o que querem que você veja.",
+  "@matomezu/base:Mail tour: open":
+    "Abre a página para a qual o correio aponta.\n\nO correio que não aponta para nada não tem **Abrir**.",
   "@matomezu/base:Mail tour: questions":
-    "As perguntas das IAs ficam aqui. As que aguardam sua resposta vêm primeiro, e você responde em uma folha de respostas.",
+    "A aba **Perguntas** lista o que as IAs perguntam a você.\n\nA marca ao lado do assunto mostra a situação: **Não aberto**, **Respondendo** ou **Concluído**.",
+  "@matomezu/base:Mail tour: answer":
+    "**Abrir** mostra a pergunta com a sua **folha de respostas**.\n\nEscolha ali uma resposta e envie: ela chega à IA que perguntou.",
+  "@matomezu/base:Mail tour: people":
+    "A aba **Pessoas** lista o correio das pessoas.\n\nEle vem de quem tem o matomezu pareado com o seu.",
   "@matomezu/base:Mail tour: write":
-    "**Escrever** uma carta para uma pessoa. As cartas que você escreve aparecem na caixa de saída.",
+    "Com **Escrever** você escreve uma carta a uma pessoa.\n\nSuas cartas ficam na **caixa de saída**. As que você ainda não enviou ficam ali como rascunho.",
+  "@matomezu/base:Reading mail": "Ler o correio",
   "@matomezu/base:Could not prepare the tour": "Não foi possível preparar o tour",
   "@matomezu/base:New buttons": "Botões de criação",
   "@matomezu/base:Page on the stage": "Página no palco",
@@ -1213,4 +1253,15 @@ export const PT_BR_BASE = {
   "@matomezu/base:Box to tell an AI": "Caixa de nota para uma IA",
   "@matomezu/base:Page tour: bird told":
     "Escolha uma forma ou linha com a **ferramenta pássaro** para deixar uma nota a uma IA apontando para ela.\n\nA IA sabe onde o pássaro está, então você pode continuar a conversa apontando para o desenho.",
+  "@matomezu/base:Change to the bird tool": "Mudar para a ferramenta pássaro",
+  "@matomezu/base:Send the note": "Enviar a nota",
+  "@matomezu/base:Direct orders tab": "Aba “Ordens diretas”",
+  "@matomezu/base:Ask the administrator to hand the work": "Pedir ao administrador que distribua o trabalho",
+  "@matomezu/base:Practice AI in the recipients": "IA de prática entre os destinatários",
+  "@matomezu/base:Hand the work to the practice AI": "Entregar o trabalho à IA de prática",
+  "@matomezu/base:Open the questions tab": "Abrir a aba “Perguntas”",
+  "@matomezu/base:Open the AI tab": "Abrir a aba “IA”",
+  "@matomezu/base:Last mail of the tour": "Última correspondência do tour",
+  "@matomezu/base:Open what the mail of the tour points at": "Abrir o que a correspondência do tour indica",
+  "@matomezu/base:Close the work of the tour": "Encerrar o trabalho do tour",
 } as const satisfies Partial<Record<MessageKey, string>>
