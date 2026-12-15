@@ -11,7 +11,7 @@ import (
 )
 
 // autoReviewer は、許可の問いに利用者でなく Codex の自動の判定が答えるときの、turn_context の payload.approvals_reviewer。
-// 出どころ: Codex 0.177.4 の会話の記録（2026-12 に実機で見た）。この設定でも PermissionRequest のフックは来るが、利用者の画面に問いは出ない
+// 出どころ: Codex 0.177.4 の会話の記録。この設定でも PermissionRequest のフックは来るが、利用者の画面に問いは出ない
 const autoReviewer = "auto_review"
 
 // turnContext は、Codex がターンの始まりに書く、そのターンの設定の行の type
