@@ -137,3 +137,20 @@ func TestOtherServerVersionIsToldOnce(t *testing.T) {
 		t.Fatal("told when the versions are the same")
 	}
 }
+
+// 常駐は、断る返事にも知らせを載せてキューから外すので、断りの返事でもヘッダを捨てない（捨てると、知らせが誰にも届かずに消える）
+func TestRefusedCallKeepsTheNotice(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(aiwire.NoticeHeader, url.QueryEscape("the user left 1 note(s)"))
+		http.Error(w, "not shown to AI", http.StatusBadRequest)
+	}))
+	t.Cleanup(ts.Close)
+	a := &httpAPI{s: &home.Server{URL: ts.URL}, reconnect: func() (*home.Server, error) { return nil, errors.New("not called") }}
+	_, reply, err := a.Get("/api/ai/records", nil)
+	if err == nil {
+		t.Fatal("the refusal is not told as an error")
+	}
+	if got := reply.Get(aiwire.NoticeHeader); got != url.QueryEscape("the user left 1 note(s)") {
+		t.Errorf("notice = %q", got)
+	}
+}
