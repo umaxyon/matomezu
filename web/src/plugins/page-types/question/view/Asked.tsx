@@ -29,6 +29,7 @@ import {
   useAnchorRef,
   useBookOpenChoice,
   useStartTour,
+  useWindowOnlyWrites,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
 import { kit } from "../kit"
@@ -78,6 +79,7 @@ export function Asked({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
+  const windowOnly = useWindowOnlyWrites()
   const openPage = useCommand(PAGE_OPEN)
   const answering = sheet
   // 答えを書けるか（行えなければ、押す・書くを始めない）
@@ -200,7 +202,11 @@ export function Asked({
       </div>
       {sheet !== NO_ANSWER_SHEET && (open !== NO_ANSWER_SHEET || asking) && (
         <footer className={styles.buttons}>
-          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}>
+          <ActionButton
+            danger
+            disabled={windowOnly}
+            onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
+          >
             {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />

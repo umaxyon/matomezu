@@ -1,5 +1,6 @@
 // 使い方のツアー「ページの直し方」: 書庫の［新規作成］を見せてから、ツアー用のブック（このツアーを名乗った作例を写したページ）を一時スクリーンに開き、道具・フッタメニュー・ツールボックスなどを 1 つずつ指す。
-// ツアー用のブックは、base のバックヤード tour-book に、ツアーの値を workKey にして作る（書庫の画面に出さない）。窓の中だけの書き込みで作るので、終えると消える
+// ツアー用のブックは、base のバックヤード tour-book に、ツアーの値を workKey にして作る（書庫の画面に出さない）。窓の中だけの書き込みで作るので、終えると消える。
+// 練習用の AI も作る（鳥ツールは、参加した AI がいるときだけ使えるため）。鳥ツールのあとは、それで選んだ図形と伝言のスタンドを見せる
 import type { MessageKey } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
@@ -12,11 +13,13 @@ import { type Example, examplesOf, examplesWith, tourExamplesOf } from "../examp
 import { kit } from "../kit"
 import { withBackyardBook } from "../library/backyard-book"
 import { LIBRARY_SCREEN } from "../library/screen"
+import { TOUR_AI_MAKE } from "../participant/tour-ai"
 import {
+  ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
   BIRD_TOOL_LANDMARK,
-  BOOK_NAME_LANDMARK,
+  FOOTER_ROW_LANDMARK,
   LIBRARY_NEW_LANDMARK,
-  PAGE_TABS_LANDMARK,
   STAGE_PAGE_LANDMARK,
   TOOL_SWITCH_LANDMARK,
   TOOLBOX_LANDMARK,
@@ -40,6 +43,7 @@ export const PAGE_TOUR_BOOK_MAKE = kit.defineAction({
   target: "library",
   readsPages: "meta",
   userOnly: true,
+  windowOnly: true,
   permissionScope: "unknown",
   args: TourDataArgsSchema,
   run: (library, { tour }, ctx) => {
@@ -68,19 +72,20 @@ export const PAGE_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR.id,
   title: "Editing pages",
   aiDescription:
-    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the book's menu, placing shapes, undo, the bird tool and the page tabs.",
+    "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the footer row, adding a page, placing shapes, undo, the bird tool and telling an AI about a shape with it.",
   data: {
-    tourData: [PAGE_TOUR_BOOK_MAKE.id],
+    tourData: [PAGE_TOUR_BOOK_MAKE.id, TOUR_AI_MAKE.id],
     needsExamples: true,
     spots: [
       { text: kit.message("Page tour: new"), landmark: LIBRARY_NEW_LANDMARK.id, view: LIBRARY_SCREEN.id },
       { text: kit.message("Page tour: page"), landmark: STAGE_PAGE_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: tools"), landmark: TOOL_SWITCH_LANDMARK.id, ...inBook },
-      { text: kit.message("Page tour: book menu"), landmark: BOOK_NAME_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: footer row"), landmark: FOOTER_ROW_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: add page"), landmark: ADD_PAGE_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: toolbox"), landmark: TOOLBOX_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: undo"), landmark: UNDO_REDO_LANDMARK.id, ...inBook },
       { text: kit.message("Page tour: bird tool"), landmark: BIRD_TOOL_LANDMARK.id, ...inBook },
-      { text: kit.message("Page tour: tabs"), landmark: PAGE_TABS_LANDMARK.id, ...inBook },
+      { text: kit.message("Page tour: bird told"), landmark: BIRD_TOLD_LANDMARK.id, ...inBook },
     ],
   },
 })

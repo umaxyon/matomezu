@@ -64,7 +64,7 @@ export const DRAWN_CHECK: CatalogCheckDef = catalog =>
     .map(p => problem("E162", { id: p.id }))
 
 export {
-  BACKGROUND_PRINT,
+  PRINT_PREVIEW_BACKGROUND,
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FLOW,
   PRINT_PREVIEW_ORDER,

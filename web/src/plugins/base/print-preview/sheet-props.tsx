@@ -15,6 +15,7 @@ export interface PrintSheetProps {
   column: number
   row: number
   paper: Size
+  background: boolean // ページの背景（背景を持つタイプのページの slide）を描くか。印刷で「背景の印刷」が「出さない」のときだけ false
   measured: unknown // 測るだけのビュー（printMeasure）が知らせたデータ（測らないプレゼンテーションと、まだ測っていない間は NOT_MEASURED）
 }
 

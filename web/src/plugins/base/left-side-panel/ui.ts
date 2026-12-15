@@ -45,6 +45,6 @@ export {
   useOpenLeftSidePanel,
   useToggleLeftSidePanel,
 } from "./hooks"
-export { LeftSidePanelOpenButton } from "./OpenButton"
+export { CornerCount, LeftSidePanelOpenButton } from "./OpenButton"
 export { LEFT_SIDE_PANEL } from "./slots"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./state"

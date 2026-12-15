@@ -60,7 +60,6 @@ export const DE_BASE = {
   "@matomezu/base:Zoom": "Zoom",
   "@matomezu/base:Fit the page": "Seite einpassen",
   "@matomezu/base:Landmark": "Orientierungspunkt",
-  "@matomezu/base:Mailbox button": "Postfach-Knopf",
   "@matomezu/base:Sample shown large": "Groß gezeigtes Beispiel",
   "@matomezu/base:Tour": "Rundgang",
   "@matomezu/base:Previous spot": "Zurück",
@@ -100,6 +99,7 @@ export const DE_BASE = {
   "@matomezu/base:End placing, background editing or bird tool":
     "Platzieren, Hintergrundbearbeitung oder Vogel-Werkzeug beenden",
   "@matomezu/base:Shapes": "Formen",
+  "@matomezu/base:More tools": "Weitere Werkzeuge",
   "@matomezu/base:Tools": "Werkzeuge",
   "@matomezu/base:Confirm dialog": "Dialog bestätigen",
   "@matomezu/base:Close dialog": "Dialog schließen",
@@ -1026,9 +1026,11 @@ export const DE_BASE = {
   "@matomezu/base:Stage bottom row": "Untere Zeile der Bühne",
   "@matomezu/base:Stage side": "Seite der Bühne",
   "@matomezu/base:Footer menu: map": "Fußmenü: Karte",
+  "@matomezu/base:Footer menu: split": "Fußmenü: Teilen",
   "@matomezu/base:Footer menu: history": "Fußmenü: Verlauf",
   "@matomezu/base:Footer menu: basics": "Fußmenü: Grundlagen",
   "@matomezu/base:Footer menu: book tools": "Fußmenü: Buchwerkzeuge",
+  "@matomezu/base:Footer menu: right end": "Fußmenü: rechter Rand",
   "@matomezu/base:Corner statuses": "Statusanzeigen in der Ecke",
   "@matomezu/base:Stage menu": "Bühnenmenü",
   "@matomezu/base:Right-press buttons": "Rechtsdruck-Knöpfe",
@@ -1042,8 +1044,6 @@ export const DE_BASE = {
   "@matomezu/base:Undo and redo": "Rückgängig und Wiederholen",
   "@matomezu/base:Print area display": "Anzeige des Druckbereichs",
   "@matomezu/base:Background button": "Hintergrund",
-  "@matomezu/base:Background printing": "Hintergrunddruck",
-  "@matomezu/base:Binder background laying": "Hintergrund der Mappe auslegen",
   "@matomezu/base:Toolbox": "Werkzeugkasten",
   "@matomezu/base:Right-click: library row": "Rechtsklick: Bibliothekszeile",
   "@matomezu/base:Right-click: library reference": "Rechtsklick: Bibliotheksverweis",
@@ -1201,20 +1201,33 @@ export const DE_BASE = {
   "@matomezu/base:New buttons": "Knöpfe zum Erstellen",
   "@matomezu/base:Page on the stage": "Seite auf der Bühne",
   "@matomezu/base:Make the book of the page tour": "Buch des Seiten-Rundgangs erstellen",
+  "@matomezu/base:Make the practice AI": "Übungs-KI erstellen",
+  "@matomezu/base:Practice AI": "Übungs-KI",
+  "@matomezu/base:Open the answer sheet of a tour": "Antwortbogen eines Rundgangs öffnen",
+  "@matomezu/base:Submit an answer sheet of a tour": "Antwortbogen eines Rundgangs absenden",
+  "@matomezu/base:Ask to close the work of a tour": "Fragen, ob die Arbeit eines Rundgangs abgeschlossen werden kann",
+  "@matomezu/base:Tour close request": "Das Lerntreffen ist vorbereitet",
+  "@matomezu/base:Tour close request body": "Ich habe den Plan so erstellt, wie Sie geantwortet haben.",
   "@matomezu/base:Editing pages": "Seiten bearbeiten",
-  "@matomezu/base:Page tour: new":
-    "Hier erstellen Sie ein neues Buch, einen Ordner oder eine Seite. Öffnen wir ein Beispielbuch und sehen uns an, wie man seine Seiten bearbeitet.",
-  "@matomezu/base:Page tour: page":
-    "Das ist eine Seite. Drücken Sie auf eine Form, um sie auszuwählen, ziehen Sie sie, um sie zu verschieben, und doppelklicken Sie, um darin zu schreiben.",
-  "@matomezu/base:Page tour: tools":
-    "Wechselt das Werkzeug: das Auswahlwerkzeug zum Bearbeiten, das Handwerkzeug zum Verschieben der Ansicht. Mit dem Rechtsdruck wählen Sie aus allen Werkzeugen.",
-  "@matomezu/base:Page tour: book menu":
-    "Der Name des Buchs. Drücken Sie darauf, um das Buchmenü zu öffnen: Rückgängig, Bucheinstellungen, Drucken und mehr.",
   "@matomezu/base:Page tour: toolbox": "Drücken Sie hier auf eine Form und dann auf die Seite, um sie zu platzieren.",
+  "@matomezu/base:Footer row": "Fußzeile",
+  "@matomezu/base:Add page button": "Knopf zum Hinzufügen einer Seite",
+  "@matomezu/base:Page tour: new":
+    "Hier erstellen Sie ein neues **Buch**, einen **Ordner** oder eine **Seite**.\n\nÖffnen wir ein Beispielbuch und sehen uns an, wie man seine Seiten bearbeitet.",
+  "@matomezu/base:Page tour: page":
+    "Das ist eine Seite vom Typ **Zeichnung**.\n\nSie können Formen frei platzieren und verschieben und so von Grund auf zeichnen, oder eine KI bitten: „Erstelle eine Zeichnungsseite über …“.",
+  "@matomezu/base:Page tour: tools":
+    "Hier wechseln Sie das Werkzeug.\n\nJeder Klick wechselt zum nächsten:\n\n- **Auswahlwerkzeug**\n- **Handwerkzeug**\n- **Vogel-Werkzeug**\n\nSie können auch die rechte Maustaste gedrückt halten und im **Rechtsdruck-Menü** wählen.",
+  "@matomezu/base:Page tour: footer row":
+    "In der Fußzeile steht der **Buchname**, daneben die **Seiten** des Buchs als Tabs.",
+  "@matomezu/base:Page tour: add page": "Klicken Sie hier, um einen Typ zu wählen und eine Seite hinzuzufügen.",
   "@matomezu/base:Page tour: undo":
-    "Macht Ihre Änderungen rückgängig oder stellt sie wieder her. Strg+Z geht auch (⌘Z auf dem Mac).",
+    "Macht Ihre Änderungen rückgängig oder stellt sie wieder her.\n\n**Strg+Z** geht auch (**⌘Z** auf dem Mac).",
   "@matomezu/base:Page tour: bird tool":
-    "Drücken Sie mit dem Vogel-Werkzeug auf etwas auf der Seite, um einer KI eine Notiz zu hinterlassen. Sie können es verwenden, solange eine KI beigetreten ist.",
-  "@matomezu/base:Page tour: tabs":
-    "Die Seiten des Buchs. Drücken Sie auf einen Tab, um seine Seite zu öffnen, und auf +, um eine Seite hinzuzufügen.",
+    "Wechseln Sie hier zum **Vogel-Werkzeug**.\n\nSie können es verwenden, solange eine KI beigetreten ist.",
+  "@matomezu/base:Open menu": "Geöffnetes Menü",
+  "@matomezu/base:Thing picked with the bird tool": "Mit dem Vogel-Werkzeug ausgewähltes Element",
+  "@matomezu/base:Box to tell an AI": "Kasten für die Notiz an eine KI",
+  "@matomezu/base:Page tour: bird told":
+    "Wählen Sie mit dem **Vogel-Werkzeug** eine Form oder Linie aus, um einer KI dazu eine Notiz zu hinterlassen.\n\nDie KI erkennt, worauf der Vogel sitzt. So können Sie auf die Zeichnung zeigen und dabei mit der KI weitersprechen.",
 } as const satisfies Partial<Record<MessageKey, string>>

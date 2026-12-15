@@ -2,6 +2,8 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const PARTICIPANT_MESSAGES = defineMessages({
+  "Make the practice AI": { en: "Make the practice AI", ja: "練習用の AI を作る" },
+  "Practice AI": { en: "Practice AI", ja: "練習用の AI" },
   "Message waiting for approval": { en: "Message waiting for approval", ja: "承認待ちのメッセージ" },
   "Sender: {name}": { en: "Sender: {name}", ja: "送り手: {name}" },
   "{room} on host {host}": { en: "{room} on host {host}", ja: "{host} の {room}" },
