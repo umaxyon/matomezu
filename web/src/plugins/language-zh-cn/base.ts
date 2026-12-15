@@ -1127,4 +1127,18 @@ export const ZH_CN_BASE = {
   "@matomezu/base:v{from} → v{to}": "v{from} → v{to}",
   "@matomezu/base:New versions are available": "有新版本可用",
   "@matomezu/base:Show in the plugin row": "在插件所在行中显示",
+  "@matomezu/base:Mailbox screen": "邮箱界面",
+  "@matomezu/base:Mailbox tabs": "邮箱标签页",
+  "@matomezu/base:Inbox list": "收件箱列表",
+  "@matomezu/base:Opened mail": "打开的邮件",
+  "@matomezu/base:Questions tab": "问题标签页",
+  "@matomezu/base:Write button": "撰写按钮",
+  "@matomezu/base:Reading mail": "阅读邮件",
+  "@matomezu/base:Mail tour: mailbox": "来自 AI 和用户的邮件会送到这里。",
+  "@matomezu/base:Mail tour: tabs": "邮件分为来自 AI、来自用户和问题。数字是未读邮件数。",
+  "@matomezu/base:Mail tour: list": "收到的邮件列在这里：发件人的鸟、主题和时间。圆点表示未读。",
+  "@matomezu/base:Mail tour: opened":
+    "正文，以及打开邮件所指内容的按钮。各类邮件的按钮（例如结束请求的 **同意结束**）也在这里。",
+  "@matomezu/base:Mail tour: questions": "来自 AI 的问题在这里。等待您回答的排在前面，您在答题卡上回答。",
+  "@matomezu/base:Mail tour: write": "给用户 **撰写** 信件。您写的信件列在发件箱中。",
 } as const satisfies Partial<Record<MessageKey, string>>

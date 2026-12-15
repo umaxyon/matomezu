@@ -110,4 +110,36 @@ export const MAIL_MESSAGES = defineMessages({
   Remove: { en: "Remove", ja: "消す" },
   "Could not remove the mail": { en: "Could not remove the mail", ja: "郵便を消せませんでした" },
   "Mail arrived: {title}": { en: "Mail arrived: {title}", ja: "郵便が届きました: {title}" },
+  // 使い方のツアー「郵便の読み方」（tour.ts）と、そのスポットが指すランドマーク
+  "Mailbox screen": { en: "Mailbox screen", ja: "郵便箱の画面" },
+  "Mailbox tabs": { en: "Mailbox tabs", ja: "郵便箱のタブ" },
+  "Inbox list": { en: "Inbox list", ja: "受信トレイの一覧" },
+  "Opened mail": { en: "Opened mail", ja: "開いた郵便" },
+  "Questions tab": { en: "Questions tab", ja: "質問のタブ" },
+  "Write button": { en: "Write button", ja: "［書く］のボタン" },
+  "Reading mail": { en: "Reading mail", ja: "郵便の読み方" },
+  "Mail tour: mailbox": {
+    en: "Mail from AIs and people comes here.",
+    ja: "AI や人からの郵便は、ここに届きます。",
+  },
+  "Mail tour: tabs": {
+    en: "Mail is sorted into from AIs, from people, and questions. The numbers are the unread mail.",
+    ja: "AI から・人から・質問に分かれます。数は未読の数です。",
+  },
+  "Mail tour: list": {
+    en: "The mail that came is listed here: the sender's bird, the subject and the time. A dot means unread.",
+    ja: "届いた郵便が並びます。送り手の鳥・題・時刻が出ます。点は未読です。",
+  },
+  "Mail tour: opened": {
+    en: "The body, and buttons that open what the mail points at. Buttons for each kind of mail (such as **Close OK** on a close request) are here too.",
+    ja: "本文と、郵便が指す所を開くボタンです。郵便の種類ごとのボタン（クローズリクエストの［閉じてOK］など）もここにあります。",
+  },
+  "Mail tour: questions": {
+    en: "Questions from AIs are here. Those waiting for your answer come first, and you answer them on an answer sheet.",
+    ja: "AI からの問いはここです。答えを待つ物が上に並び、アンサーシートで答えます。",
+  },
+  "Mail tour: write": {
+    en: "**Write** a letter to a person. The letters you write are listed in the outbox.",
+    ja: "人へレターを書きます。書いたレターは送信箱に並びます。",
+  },
 })

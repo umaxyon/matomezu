@@ -5,16 +5,13 @@
   height: 100%;
   outline: none;
   color: var(--heading-text);
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
   font-weight: 700;
   white-space: pre;
   letter-spacing: 0;
   font-kerning: none;
   font-variant-ligatures: none;
-  font-feature-settings:
-    "kern" 0,
-    "liga" 0,
-    "palt" 0;
+  font-feature-settings: var(--page-font-features);
   text-spacing-trim: space-all;
   text-autospace: no-autospace;
 }
