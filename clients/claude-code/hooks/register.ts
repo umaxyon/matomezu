@@ -24,7 +24,7 @@ const RELOAD_DUE = ["matomezu", "claude-code", "reload-due", "--session"]
 const ANSWERED = ["matomezu", "claude-code", "hook", "context-use"]
 
 // RUN_HEARD は、tool.run で聞くツール。tool.run を聞くと、そのツールの裏に回す動き（Web の取得・検索）などが切れるので、Web の取得・検索は聞かない
-// （出どころ: Claude Code 2.1.345 の mod の API の型の tool.run の注意書き）。この 2 つの許可待ちの印は、これまでどおりツールが終わると下りる
+// （出どころ: Claude Code 2.1.345 の mod の API の型の tool.run の注意書き）。この 2 つの許可待ちの印は、ツールが終わると下りる
 const RUN_HEARD = /^(?!(WebFetch|WebSearch)$)/
 
 export const register: Register = on => {
@@ -99,7 +99,7 @@ export const register: Register = on => {
 // tellAnswered は、許可の問いに利用者が答えて呼び出し call を許したことを常駐に知らせる（常駐に届かないときは何もしない）
 async function tellAnswered($: Parameters<Hook<"tool.run">>[0], call: Asked) {
   try {
-    const input = answeredInput(await $.session.id(), call)
+    const input = answeredInput(await $.session.id(), (await $.session.info()).transcriptPath, call)
     await $.process.run(ANSWERED, { env: await $.process.hookEnv(), stdin: input })
   } catch {
     // 常駐に届かない
