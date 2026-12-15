@@ -6,8 +6,8 @@ import { expect, type Page, test } from "./fixtures"
 import { userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { visibleMailboxPane } from "./helpers/mail"
+import { openMailboxRow } from "./helpers/mail-row"
 import { openSettings, settingsDialog } from "./helpers/settings"
-import { pickFromMenu } from "./helpers/stage-menu"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 const HOST = "a1c9".repeat(16)
@@ -100,7 +100,7 @@ test("題も本文も無く画像だけでも送れて、題は「無題」に�
 test("郵便箱を狭くしても、タブと［書く］の文字は 1 行のまま（縦に割れず、切れない）", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 700 })
   await openFirstBook(page)
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   const pane = visibleMailboxPane(page)
   const inbox = pane.getByRole("region", { name: "受信トレイ" })
   await expect(inbox.getByRole("tab", { name: "送信箱" })).toBeVisible()

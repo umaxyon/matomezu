@@ -4,7 +4,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useStage } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { printAreaLines } from "../place/grow"
-import styles from "../utils/FooterMenuButtons.module.css"
+import { FooterMenuButton } from "../utils/FooterMenuButton"
 import { usePrintAreasHidden, useTogglePrintAreas } from "./print-areas"
 
 export function PrintAreaToggle() {
@@ -17,18 +17,11 @@ export function PrintAreaToggle() {
   const area = areaOf(stage)
   if (paper === NO_PAPER || area === NO_PAPER || !printAreaLines(paper, area)) return null
   return (
-    <button
-      type="button"
-      className={styles.item}
-      aria-label={t("Print areas")}
-      title={t("Print areas")}
-      aria-pressed={!hidden}
-      onClick={() => toggle()}
-    >
+    <FooterMenuButton label={t("Print areas")} pressed={!hidden} onClick={() => toggle()}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M12 4v16M3 12h18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2" />
       </svg>
-    </button>
+    </FooterMenuButton>
   )
 }

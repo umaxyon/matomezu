@@ -208,11 +208,12 @@ export function DrawnSheet({
               column={0}
               row={row}
               paper={paper}
+              background
               measured={measured.data}
             />
           ))
         ) : (
-          <SheetLayers page={page} column={0} row={0} paper={size} measured={NOT_MEASURED} />
+          <SheetLayers page={page} column={0} row={0} paper={size} background measured={NOT_MEASURED} />
         )}
       </Printing>
       {children}

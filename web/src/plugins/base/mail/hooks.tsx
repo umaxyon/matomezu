@@ -3,7 +3,7 @@
 import { useCallback } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { currentScreen, recentBookScreen, shownScreens } from "../../../core/window"
+import { currentScreen, recentBookScreen } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
@@ -19,7 +19,7 @@ import { isOutboxTab, type MailboxTab, shownSection, unreadOf } from "./inbox"
 import { isRecordPlace, type Mail } from "./mail"
 import { OUTBOX_LETTER_KEEP } from "./outbox-letter"
 import { placeNow } from "./place"
-import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
+import { MAILBOX_OPEN, MAILBOX_SCREEN } from "./screen"
 import { MAILBOX_UNREAD, unreadChoiceOf } from "./unread-setting"
 
 // 利用者の郵便箱（郵便のレコードを届いた順に並べた物）
@@ -113,19 +113,15 @@ function useMailboxFrom(): { at: string; def: string } {
   return { at: mailboxFromOf(here, current, inside, recent), def: current.def }
 }
 
-// 郵便箱のスクリーンを開け閉めし、郵便を選んで開く（しおり・フッタの郵便箱のボタン・コントロールセンターの郵便箱のタイル）。open は、郵便箱のスクリーンが見えているか。
+// 郵便箱のスクリーンを開き、郵便を選ぶ（しおり・郵便の知らせ・回答待ちの催促）。
 // 開くのは MAILBOX_OPEN（起点は useMailboxFrom）。起点のスクリーンが郵便箱の画面を中に描いていれば（定義の viewsInside）、それを出す値も入れる。
 // 描いていなければ（郵便箱のスクリーンを新しく開く）、郵便箱の画面を中に出しているスクリーンを、定義の away の画面に替える
-export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (mail?: string) => void } {
+export function useMailboxScreen(): { show: (mail?: string) => void } {
   const catalog = useCoreCatalog()
   const actions = useStoreActions()
   const putInside = usePutViewInside(MAILBOX_SCREEN.id)
   const putAway = usePutViewAway(MAILBOX_SCREEN.id)
   const from = useMailboxFrom()
-  const screen = useMatomezuState(s => {
-    const opened = s.window.screens.find(x => x.def === MAILBOX_SCREEN.id)?.id
-    return opened !== undefined && shownScreens(catalog, s.window).includes(opened) ? opened : undefined
-  })
   const { at, def } = from
   const show = useCallback(
     (mail?: string) => {
@@ -135,11 +131,7 @@ export function useMailboxScreen(): { open: boolean; toggle: () => void; show: (
     },
     [actions, putInside, putAway, catalog, at, def],
   )
-  const toggle = useCallback(() => {
-    if (screen !== undefined) actions.command(screen, MAILBOX_SCREEN_CLOSE.id)
-    else show()
-  }, [actions, screen, show])
-  return { open: screen !== undefined, toggle, show }
+  return { show }
 }
 
 // 送信箱のレターを書けるか: 書くダイアログはレターを下書きに入れるか送るので、新しいレターを作れなければ開かない（［書く］・［返信］）

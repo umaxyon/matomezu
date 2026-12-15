@@ -24,7 +24,12 @@ import { PrintHolds } from "./print-hold"
 import { sheetLabels } from "./print-pages"
 import { Printing } from "./printing"
 import { SheetFrame } from "./SheetFrame"
-import { PRINT_PREVIEW_BOOK_NAME, PRINT_PREVIEW_PAGE_NAME, PRINT_PREVIEW_SHEET_NUMBERS } from "./settings"
+import {
+  PRINT_PREVIEW_BACKGROUND,
+  PRINT_PREVIEW_BOOK_NAME,
+  PRINT_PREVIEW_PAGE_NAME,
+  PRINT_PREVIEW_SHEET_NUMBERS,
+} from "./settings"
 import { usePreviewed, usePrinted } from "./usePreviewed"
 import { usePreviewFit } from "./usePreviewFit"
 import { usePrintMeasuring } from "./usePrintMeasuring"
@@ -85,6 +90,7 @@ function PrintPreviewBody({ id }: { id: string }) {
   }, [id, openPage, openReference, referred])
   if (!layout || pan === NO_STAGE || !previewed) return null
   const pageOf = (pageId: string) => pages.find(p => p.id === pageId)
+  const background = settingValue(catalog, previewed.holder, PRINT_PREVIEW_BACKGROUND) !== "never"
   // ブック名（バインダ名）・ページ名と印刷区画の番号（設定で入れるときだけ。番号は並べた印刷区画全体の通し）
   const shows = {
     sheetNumbers: settingValue(catalog, previewed.holder, PRINT_PREVIEW_SHEET_NUMBERS) === "shown",
@@ -163,6 +169,7 @@ function PrintPreviewBody({ id }: { id: string }) {
                 entry={entryOf(s.page)}
                 page={pageOf(s.page)}
                 sheet={s}
+                background={background}
                 measured={measures[s.page]?.data ?? NOT_MEASURED}
                 labels={labelsOf(s)}
               />
@@ -172,6 +179,7 @@ function PrintPreviewBody({ id }: { id: string }) {
       </div>
       {shown && ready && waiting.size === 0 && opened && (
         <PrintOutput
+          background={background}
           sheets={layout.sheets.map(s => ({
             ...s,
             key: keyOf(s),

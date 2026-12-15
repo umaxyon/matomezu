@@ -8,8 +8,8 @@ import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { mailboxPane } from "./helpers/mail"
+import { openMailboxRow } from "./helpers/mail-row"
 import { noteText, tellStand } from "./helpers/note"
-import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { addProject, showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
@@ -226,7 +226,7 @@ test("用語提案郵便の［開く］で用語提案のスクリーンを開�
   await proposeTerms(page, project, [added("郵便箱"), added("郵便"), added("手紙")])
   const info = await openProjectInfo(page)
   await info.getByRole("button", { name: project.name }).dblclick()
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   await mailboxPane(page).getByRole("tab", { name: /^質問/ }).click()
   await mailboxPane(page).getByRole("listitem").first().getByRole("button").click()
   await mailboxPane(page).getByRole("button", { name: "開く", exact: true }).click()
