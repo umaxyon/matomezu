@@ -1,6 +1,7 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
 
+import type { Locator } from "@playwright/test"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
@@ -289,7 +290,9 @@ test("タグは「＋」の一覧から付け、バッヂの × で外す。付�
   await expect(add).toHaveCount(0)
 })
 
-test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並び、入らない分は「+N」になる", async ({ page }) => {
+test("カードのタグは、M なら 1 行・L なら 2 行に入るだけ並び、入らない分は「+N」になる。優先度とチケットボリュームの印には重ならない", async ({
+  page,
+}) => {
   await page.goto(CONTROL_CENTER_URL)
   const result = (
     await userPerform<{ project: string; lanes: { id: string }[] }>(
@@ -313,6 +316,8 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
       name: "タグの多いチケット",
       lane: result.lanes[0]?.id ?? "",
       tags: names,
+      priority: "highest",
+      volume: "xl",
     },
     undefined,
     AT_NOW,
@@ -320,12 +325,28 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   const card = page.locator(`[data-card="${added.result?.ticket ?? ""}"]`)
   const shown = card.locator("[data-tag]")
   const more = card.locator("[data-more]")
+  const rows = () =>
+    card.locator("[data-tag], [data-more]").evaluateAll(els => new Set(els.map(e => (e as HTMLElement).offsetTop)).size)
+  // タグと「+N」が、優先度とチケットボリュームの印（どちらも title を持つ）に重ならない
+  const apart = async () => {
+    const boxes = (l: Locator) => l.evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON() as DOMRect))
+    const marks = await boxes(card.locator('[title^="優先度"], [title^="規模"]'))
+    expect(marks).toHaveLength(2)
+    const [priority, volume] = marks as [DOMRect, DOMRect]
+    const over = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    expect(over(priority, volume)).toBe(false)
+    for (const tag of await boxes(card.locator("[data-tag], [data-more]")))
+      for (const mark of marks) expect(over(tag, mark)).toBe(false)
+  }
   // M: 1 行に入るだけ。残りは +N で、並べた数と足すと全部
   await expect(more).toBeVisible()
   const inOne = await shown.count()
   expect(inOne).toBeGreaterThan(0)
   await expect(more).toHaveText(`+${names.length - inOne}`)
-  // L: 3 行まで並ぶので、M より多く並ぶ
+  expect(await rows()).toBe(1)
+  await apart()
+  // L: 2 行まで並ぶので、M より多く並ぶ
   await userPerform(
     page,
     "@matomezu/taskboard:project-update",
@@ -335,6 +356,9 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   )
   await expect(card).toHaveAttribute("data-size", "large")
   await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
+  await expect.poll(rows).toBe(2)
+  await expect(more).toHaveText(`+${names.length - (await shown.count())}`)
+  await apart()
 })
 
 test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま。エスケープを含む字の中の番号もリンク", async ({
