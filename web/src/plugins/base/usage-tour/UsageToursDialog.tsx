@@ -35,22 +35,23 @@ export function UsageToursDialog({ onClose }: DialogProps) {
   const startTour = useStartUsageTour()
   const visitor = isVisitor(useActor())
   // ビジターの窓ではツアー用データを作らない。作らずに出せると名乗ったツアーだけを、そのまま出す。
-  // 利用者の窓では、ツアー用データに作例が要るツアーは、そのツアーを名乗った作例があるときだけ出す
+  // 利用者の窓では、ツアー用データに作例が要るツアーは、そのツアーを名乗った作例があるときだけ作って出す（無ければ、作らずに出せる物だけをそのまま出す）
+  const makes = (tour: { id: string; data: UsageTourData }) =>
+    tour.data.tourData !== undefined &&
+    !visitor &&
+    (!tour.data.needsExamples || tourExamplesOf(catalog, tour.id).length > 0)
   const tours = enumValuesOf(catalog, USAGE_TOUR.id)
     .map(v => ({ id: v.id, title: v.title, data: v.data as UsageTourData }))
-    .filter(tour =>
-      visitor
-        ? tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA
-        : !tour.data.needsExamples || tourExamplesOf(catalog, tour.id).length > 0,
-    )
+    .filter(tour => tour.data.tourData === undefined || makes(tour) || tour.data.visitors === WITHOUT_TOUR_DATA)
   const start = (id: string, data: UsageTourData) => {
     // 文は、値を足したプラグインの文言の鍵
     const say = (key: string) => t(key as MessageKey)
     const shown = (s: UsageSpot, made: TourMade): ShownSpot => {
       const opens = openedOf(s, made)
+      const instead = s.picture !== undefined && s.madeBook !== undefined && !opens // 指す物のあるブックを作らなかったので、絵で見せる
       return {
         text: say(s.text),
-        ...(s.landmark !== undefined ? { landmark: s.landmark } : {}),
+        ...(s.landmark !== undefined && !instead ? { landmark: s.landmark } : {}),
         ...(s.view !== undefined ? { view: s.view } : {}),
         ...(opens ? { opens } : {}),
         ...(s.picture !== undefined && !opens ? { picture: s.picture } : {}),
@@ -61,7 +62,7 @@ export function UsageToursDialog({ onClose }: DialogProps) {
       id,
       made => data.spots.map(s => shown(s, made)),
       undefined,
-      data.tourData === undefined || visitor ? undefined : { tour: id, actions: data.tourData },
+      data.tourData !== undefined && makes({ id, data }) ? { tour: id, actions: data.tourData } : undefined,
     )
   }
   return (

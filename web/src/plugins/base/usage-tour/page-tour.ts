@@ -39,7 +39,7 @@ export const PAGE_TOUR_BOOK_MAKE = kit.defineAction({
   id: "page-tour-book-make",
   title: "Make the book of the page tour",
   aiDescription:
-    "Make the book the usage tour of editing pages shows: the pages copied from examples of drawings, in the backyard of tour books. matomezu does it in the window only, when the user starts the tour, and it goes when the tour ends. Returns the book's id and its first page's id.",
+    "Make the book a usage tour shows: the pages copied from the examples that claim the tour, in the backyard of tour books. matomezu does it in the window only, when the user starts the tour, and it goes when the tour ends. Returns the book's id and its first page's id.",
   target: "library",
   readsPages: "meta",
   userOnly: true,

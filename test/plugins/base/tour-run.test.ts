@@ -1,6 +1,6 @@
-// 指す物を抜いて重ねるモーダルの吹き出しの置き方: 抜いた所の下、入らなければ上・右・左、どれも無理なら真ん中。窓の端からはみ出さない
+// 指す物を抜いて重ねるモーダルの吹き出しの置き方: 抜いた所の下、入らなければ上・右・左、どれも無理なら、横長で低くして窓の端。窓の端からはみ出さない
 import { expect, test } from "bun:test"
-import { bubbleAt } from "../../../web/src/plugins/base/dialog-host/cutout-place"
+import { bubbleAt, lowBubbleAt } from "../../../web/src/plugins/base/dialog-host/cutout-place"
 import { movedTo } from "../../../web/src/plugins/base/tour-run/state"
 
 const VIEW = { width: 1000, height: 800 }
@@ -15,17 +15,23 @@ test("下に入れば下に、抜いた所の真ん中に合わせて出す。�
   expect(bubbleAt({ left: 0, top: 100, width: 40, height: 50 }, SIZE, VIEW)).toEqual({ left: 12, top: 162 })
 })
 
-test("下に入らなければ上に、上にも入らなければ右か左に、どれも無理なら真ん中に出す", () => {
+test("下に入らなければ上に、上にも入らなければ右か左に、どれも無理なら出す所が無い", () => {
   expect(bubbleAt({ left: 400, top: 700, width: 200, height: 50 }, SIZE, VIEW)).toEqual({ left: 350, top: 588 })
   expect(bubbleAt({ left: 100, top: 50, width: 100, height: 700 }, SIZE, VIEW)).toEqual({ left: 212, top: 350 })
   expect(bubbleAt({ left: 650, top: 50, width: 300, height: 700 }, SIZE, VIEW)).toEqual({ left: 338, top: 350 })
-  expect(bubbleAt({ left: 0, top: 0, width: 1000, height: 800 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
+  expect(bubbleAt({ left: 0, top: 0, width: 1000, height: 800 }, SIZE, VIEW)).toBeNull()
 })
 
 test("右か左に少しだけ入らないなら、窓の端に寄せて少し重ねて出す", () => {
   expect(bubbleAt({ left: 250, top: 50, width: 500, height: 700 }, SIZE, VIEW)).toEqual({ left: 688, top: 350 })
   expect(bubbleAt({ left: 260, top: 50, width: 700, height: 700 }, SIZE, VIEW)).toEqual({ left: 12, top: 350 })
-  expect(bubbleAt({ left: 200, top: 50, width: 600, height: 700 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
+  expect(bubbleAt({ left: 200, top: 50, width: 600, height: 700 }, SIZE, VIEW)).toBeNull()
+})
+
+test("横長で低い吹き出しは窓の下の端に、上の端なら重ならないときは上の端に出す", () => {
+  const low = { width: 760, height: 200 }
+  expect(lowBubbleAt({ left: 40, top: 60, width: 900, height: 700 }, low, VIEW)).toEqual({ left: 120, top: 588 })
+  expect(lowBubbleAt({ left: 40, top: 220, width: 900, height: 570 }, low, VIEW)).toEqual({ left: 120, top: 12 })
 })
 
 test("一緒に抜く所があれば、どれも隠さない所に出し、入る所が無ければ指す物だけを避ける", () => {
