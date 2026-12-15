@@ -7,7 +7,7 @@ import { SAMPLE_BOOKS } from "../sample-books"
 import { worldRows } from "../support"
 import { connected, fakeServer, flush } from "./fake-server"
 
-test("窓が見ているものと、窓がフォーカスされたことを、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
+test("窓が見ているものと、窓がフォーカスされたことと、今の言語を、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
   const s = await connected()
   const view = (selection: string[]) => ({
     current: "book-screen",
@@ -30,6 +30,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: true,
       seq: 1,
     },
@@ -47,6 +48,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: false,
       seq: 2,
     },
@@ -59,6 +61,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: true,
       seq: 3,
     },

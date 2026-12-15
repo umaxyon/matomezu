@@ -110,9 +110,9 @@ type Engine struct {
 	records        func(string) string
 	matchRecords   func(string) string
 	matchCopies    func(string, string) string
-	joinedMsg      func(string, string) string
-	workTitle      func(string, string, string) string
-	leftTitle      func(string, string) string
+	joinedMsg      func(string, string, string) string
+	workTitle      func(string, string, string, string) string
+	leftTitle      func(string, string, string) string
 	isChosenAdmin  func(string) bool
 	myWorkdesk     func(string, string) string
 	briefing       func(string, string, string, int, string) string

@@ -131,6 +131,7 @@ type Hub struct {
 	books                  map[string]entry     // ブックの id → 組んだブック（pages と folders から組んだ物。変わったブックだけ組み直す）
 	order                  []string             // ブックの id の並び（AI に見せる一覧の順。読んだ順に、足したブックを後ろへ）
 	settings               json.RawMessage
+	lastLang               string                                // 利用者の窓が最後に知らせた今の言語（窓を閉じても覚えておく。メモリだけ。window.go の UserLang）
 	annotations            map[string]json.RawMessage            // ページの id → アノテーションの並び（1 つも無いページは持たない）
 	recordAnnotations      map[storage.RecordKey]json.RawMessage // レコードの種類と id → アノテーションの並び（1 つも無いレコードは持たない）
 	bookAnnotations        map[string]json.RawMessage            // ブック（ブックの外のバインダも）の id → アノテーションの並び（1 つも無い物は持たない）
