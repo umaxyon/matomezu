@@ -406,7 +406,7 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Étiquettes des tickets**.\n\nDéfinissez les étiquettes qui classent vos tickets.\n\nÉcrivez dans le **prompt de l'étiquette** à quels tickets elle est destinée : l'IA en tient compte quand elle crée un ticket.\n\n(Le résultat dépend du modèle.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Couloirs**.\n\nAjoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :\n\n- **Couloir de travail** : l'IA qui reçoit un ticket l'y déplace\n- **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé\n\nUn projet n'a qu'un seul couloir terminé.",
+    "**Couloirs**.\n\nAjoutez autant de couloirs que vous voulez. Nous conseillons de définir deux rôles :\n\n- **Couloir de travail** : un ticket y est déplacé automatiquement dès que vous l'assignez\n- **Couloir terminé** : une fois le travail fini, l'IA vous demande par courrier si le ticket peut être fermé. Si vous acceptez, il y est déplacé\n\nUn projet n'a qu'un seul couloir terminé.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Demandez à une IA de créer un **ticket**.\n\nLe bouton apparaît dès qu'une IA a rejoint matomezu.",
   "@matomezu/taskboard:Taskboard tour: switch":

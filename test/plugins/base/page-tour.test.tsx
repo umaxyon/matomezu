@@ -305,13 +305,17 @@ test("ビジターの窓では、ツアー用データなしで出せると名�
   expect(list.textContent).not.toContain("ページの直し方")
 })
 
+// 使い方のツアーの確かめのうち、「ページの直し方」の物（同じアクションを名指すほかのツアーの分は数えない）
+const pageTourProblems = (catalog: Parameters<typeof USAGE_TOUR_CHECK>[0]) =>
+  USAGE_TOUR_CHECK(catalog).filter(p => "params" in p && p.params.id === PAGE_TOUR.id)
+
 test("ツアー用データのアクションが無い・利用者だけの物でない・windowOnly でない・スポットの madeBook・madeScreen が tourData に無いときは error", () => {
   const codes = (data: object, parts = BUILTIN_PARTS) => {
     const enumValues = parts.enumValues.map(v =>
       v.id === PAGE_TOUR.id ? { ...v, data: { ...(v.data as object), ...data } } : v,
     )
     const catalog = buildCoreCatalog({ ...parts, enumValues })
-    return [...USAGE_TOUR_CHECK(catalog), ...TOUR_EXAMPLES_CHECK(catalog)].map(p => p.code)
+    return [...pageTourProblems(catalog), ...TOUR_EXAMPLES_CHECK(catalog)].map(p => p.code)
   }
   const spots = [{ text: "Page tour: new" }]
   expect(codes({})).toEqual([])
@@ -332,7 +336,7 @@ test('ツアー用データの、書庫が対象のアクションが readsPages
       const { readsPages: _, ...rest } = a
       return readsPages ? { ...rest, readsPages } : rest
     }) as typeof BUILTIN_PARTS.actions
-    return USAGE_TOUR_CHECK(buildCoreCatalog({ ...BUILTIN_PARTS, actions })).map(p => p.code)
+    return pageTourProblems(buildCoreCatalog({ ...BUILTIN_PARTS, actions })).map(p => p.code)
   }
   expect(codes("meta")).toEqual([])
   expect(codes(undefined)).toEqual(["E456"])

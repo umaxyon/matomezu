@@ -45,6 +45,7 @@ const line = (id: string, from: string, to: string, caption?: string) => ({
 // 分岐: 申請を受け、金額で承認する人が分かれ、どちらも済んで支払う
 export const BRANCH_EXAMPLE: ExampleDef = {
   id: kit.name("branch"),
+  usageTour: "@matomezu/base:mail-tour",
   title: kit.message("Branch"),
   whenToUse: kit.message("To show steps whose path splits on a condition"),
   aiDescription:

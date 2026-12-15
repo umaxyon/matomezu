@@ -164,7 +164,9 @@ import type {} from "./mail"
 import {
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
+  type INBOX_AI_TAB_LANDMARK,
   type INBOX_LIST_LANDMARK,
+  type INBOX_PEOPLE_TAB_LANDMARK,
   type INBOX_QUESTION_TAB_LANDMARK,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
@@ -172,16 +174,23 @@ import {
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
+  type MAIL_CHECK_ALL_LANDMARK,
+  type MAIL_CHECK_LANDMARK,
   MAIL_KIND_OWNER,
   MAIL_LANDMARKS,
   MAIL_LETTER,
+  type MAIL_OPEN_BUTTON_LANDMARK,
   type MAIL_OPENED_LANDMARK,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
   MAIL_REMOVE,
+  type MAIL_REMOVE_CHECKED_LANDMARK,
+  type MAIL_ROW_LANDMARK,
   MAIL_SEEN,
   MAIL_SEND,
+  type MAIL_SENDER_LINE_LANDMARK,
   MAIL_STATES,
+  type MAIL_TEXT_LANDMARK,
   MAIL_TOUR,
   MAIL_VISITED,
   MAILBOX_KEY_SCOPE,
@@ -205,6 +214,8 @@ import {
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
+  type QUESTION_OPEN_BUTTON_LANDMARK,
+  TOUR_MAILS_MAKE,
 } from "./mail"
 import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
 import { MARKDOWN_DOCUMENT_TOKENS, SOFT_BREAK } from "./markdown"
@@ -1062,6 +1073,7 @@ export const BASE = defineBuiltin(
       NOTE_TALKED,
       NOTE_REMOVE,
       MAIL_SEND,
+      TOUR_MAILS_MAKE,
       MAIL_SEEN,
       MAIL_VISITED,
       MAIL_REMOVE,
@@ -1507,6 +1519,16 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-opened": typeof MAIL_OPENED_LANDMARK
     "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
     "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
+    "@matomezu/base:inbox-ai-tab": typeof INBOX_AI_TAB_LANDMARK
+    "@matomezu/base:inbox-people-tab": typeof INBOX_PEOPLE_TAB_LANDMARK
+    "@matomezu/base:mail-row": typeof MAIL_ROW_LANDMARK
+    "@matomezu/base:mail-check": typeof MAIL_CHECK_LANDMARK
+    "@matomezu/base:mail-check-all": typeof MAIL_CHECK_ALL_LANDMARK
+    "@matomezu/base:mail-remove-checked": typeof MAIL_REMOVE_CHECKED_LANDMARK
+    "@matomezu/base:mail-sender-line": typeof MAIL_SENDER_LINE_LANDMARK
+    "@matomezu/base:mail-text": typeof MAIL_TEXT_LANDMARK
+    "@matomezu/base:mail-open-button": typeof MAIL_OPEN_BUTTON_LANDMARK
+    "@matomezu/base:question-open-button": typeof QUESTION_OPEN_BUTTON_LANDMARK
     "@matomezu/base:mail-tour": typeof MAIL_TOUR
     "@matomezu/base:page-tour": typeof PAGE_TOUR
     "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
@@ -1586,6 +1608,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:note-talked": typeof NOTE_TALKED
     "@matomezu/base:note-remove": typeof NOTE_REMOVE
     "@matomezu/base:mail-send": typeof MAIL_SEND
+    "@matomezu/base:tour-mails-make": typeof TOUR_MAILS_MAKE
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
