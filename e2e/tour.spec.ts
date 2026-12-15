@@ -351,6 +351,9 @@ async function takeMailTour(page: Page) {
       )
       await expect(mailboxPane(page).getByText(shown.text).first()).toBeVisible()
     }
+    // 撮るのは、コンテンツエリアの滑り込みが終わってから
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
     await page.screenshot({ path: `test-results/tour-mail-guide-${at}.png` })
   }
   await tour.getByRole("button", { name: "終わる" }).click()

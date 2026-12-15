@@ -402,7 +402,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**Etiquetas de tickets**.\n\nDefina las etiquetas con las que clasifica los tickets.\n\nEscriba en el **prompt de la etiqueta** para qué tickets es, y la IA lo tendrá en cuenta al crear un ticket.\n\n(El resultado depende del modelo.)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**Carriles**.\n\nAñada todos los carriles que quiera. Recomendamos definir dos funciones:\n\n- **Carril de trabajo**: la IA que recibe un ticket lo mueve aquí\n- **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí\n\nUn proyecto solo puede tener un carril de terminados.",
+    "**Carriles**.\n\nAñada todos los carriles que quiera. Recomendamos definir dos funciones:\n\n- **Carril de trabajo**: al asignar un ticket, pasa aquí automáticamente\n- **Carril de terminados**: al acabar el trabajo, la IA le pregunta por correo si se puede cerrar el ticket. Si acepta, pasa aquí\n\nUn proyecto solo puede tener un carril de terminados.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "Pida a una IA que cree un **ticket**.\n\nEl botón aparece cuando se ha unido una IA.",
   "@matomezu/taskboard:Taskboard tour: switch":

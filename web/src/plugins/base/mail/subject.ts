@@ -195,7 +195,7 @@ export function tourPersonMailAdded(ctx: ActionContext, mail: NewMail): { next: 
   return mailAddedFrom(ctx, mail, { senderKind: "user" })
 }
 
-// 送り手 from（null なら断る）で郵便を 1 通足す。送り手の印は、from に在ればそれ、無ければアクターから引く。送り手を決めるのは mailAdded・matomezuMailAdded・tourMailAdded だけ
+// 送り手 from（null なら断る）で郵便を 1 通足す。送り手の印は、from に在ればそれ、無ければアクターから引く。送り手を決めるのは mailAdded・matomezuMailAdded・tourMailAdded・tourPersonMailAdded だけ
 function mailAddedFrom(
   ctx: ActionContext,
   mail: NewMail,

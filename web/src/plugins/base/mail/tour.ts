@@ -1,6 +1,6 @@
 // 郵便の使い方のツアー「郵便の読み方」と、そのスポットが指すランドマーク（郵便箱の画面が描く物に付ける名前）。
 // スポットは郵便箱の画面を窓に出して見せる（郵便箱の画面を中に描くスクリーンがあれば、その中に出す。定義の viewsInside）。
-// 準備（tour-refs.tsx。郵便箱の画面が結ぶ）は、郵便を選ぶ・タブを替えるだけで、読んだことにはしない
+// 準備（tour-refs.tsx。郵便箱の画面が結ぶ）は、郵便を選ぶ・タブを替える・郵便にチェックを付けるだけで、読んだことにはしない
 import { kit } from "../kit"
 import { LANDMARK } from "../landmark/landmark"
 import { TOUR_AI_MAKE } from "../participant/tour-ai"
