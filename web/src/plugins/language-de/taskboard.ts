@@ -436,4 +436,28 @@ export const DE_TASKBOARD = {
     "Fügen Sie hier eine neue **Story** hinzu.\n\nAn einer freien Stelle erscheint eine Karte. Schreiben Sie rechts ihren Namen.",
   "@matomezu/taskboard:Story map tour: zoom":
     "**Vergrößern und verkleinern** Sie die Story-Karte.\n\nDie Schaltfläche ganz rechts zeigt alle Karten.",
+  "@matomezu/taskboard:Ticket tour": "Ticket",
+  "@matomezu/taskboard:Ticket screen of the tour": "Ticket des Rundgangs",
+  "@matomezu/taskboard:Edit button of a ticket's name": "Schaltfläche zum Bearbeiten des Ticketnamens",
+  "@matomezu/taskboard:Assignees of a ticket": "Zuständige eines Tickets",
+  "@matomezu/taskboard:Priority and volume of a ticket": "Priorität und Umfang eines Tickets",
+  "@matomezu/taskboard:Tags of a ticket": "Tags eines Tickets",
+  "@matomezu/taskboard:Story of a ticket": "Story eines Tickets",
+  "@matomezu/taskboard:Body of a ticket": "Text eines Tickets",
+  "@matomezu/taskboard:History of a ticket": "Verlauf eines Tickets",
+  "@matomezu/taskboard:Lock button of a ticket": "Schaltfläche zum Sperren eines Tickets",
+  "@matomezu/taskboard:Ticket tour: whole":
+    "Das **Ticket** im Ganzen.\n\nHier sehen und bearbeiten Sie ein einzelnes Ticket.",
+  "@matomezu/taskboard:Ticket tour: name": "Bearbeiten Sie den **Namen** mit dem Stift.",
+  "@matomezu/taskboard:Ticket tour: assignees":
+    "Die **Zuständigen** sind die KIs, die dieses Ticket übernehmen.\n\nWählen Sie das Ticket mit dem **Vogel-Werkzeug**, wählen Sie eine KI und drücken Sie **Zuweisen**.",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "Stellen Sie **Priorität** und **Umfang** mit den Reglern ein.\n\nDer Umfang ist die Größe der Arbeit.",
+  "@matomezu/taskboard:Ticket tour: tags": "Die **Tags** des Tickets.\n\nMit **+** hängen Sie eines an.",
+  "@matomezu/taskboard:Ticket tour: story": "Wählen Sie die **Story**, zu der dieses Ticket gehört.",
+  "@matomezu/taskboard:Ticket tour: body": "Schreiben Sie in den **Text**, worum Sie eine KI bitten.",
+  "@matomezu/taskboard:Ticket tour: history":
+    "Der **Verlauf** des Tickets, zum Beispiel Wechsel der Bahn und Berichte der KI.",
+  "@matomezu/taskboard:Ticket tour: lock":
+    "**Sperren** Sie das Ticket, damit es nicht bearbeitet werden kann.\n\nIst das Ticket erledigt, erscheint links eine Schaltfläche zum **Löschen**.",
 } as const satisfies Partial<Record<MessageKey, string>>
