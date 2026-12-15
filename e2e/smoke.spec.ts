@@ -5,7 +5,7 @@ import { browserMenuStopped } from "./helpers/browser-menu"
 import { stillBox } from "./helpers/motion"
 import { addFromTabs, openNewBookDialog } from "./helpers/new-book"
 import { openGeneral } from "./helpers/settings"
-import { lowerLibrary, splitWith } from "./helpers/split"
+import { lowerLibrary, openLibraryRow, splitWith } from "./helpers/split"
 import { fromMenu, menuOf, pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
@@ -17,7 +17,7 @@ test("下の行のどこに乗せても、ブックの名前のメニューが�
   await page.mouse.move(tabs.x + tabs.width - 20, tabs.y + tabs.height / 2)
   await expect(trigger).toHaveAttribute("aria-expanded", "true")
   // 下の行からメニューへ動いても下がらず、メニューのボタンを押せる
-  const open = menuOf(trigger).getByRole("button", { name: "書庫を開く" })
+  const open = menuOf(trigger).getByRole("button", { name: "印刷プレビュー" })
   await open.hover()
   await expect(trigger).toHaveAttribute("aria-expanded", "true")
   // 紙の真ん中へ離れると下がる
@@ -227,7 +227,7 @@ test("下に出た書庫のスクリーンの「ブック新規作成」で作�
   await expect(page.getByRole("tab")).toHaveText(["ページ 1"])
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   // 作ったブックは、「書庫を開く」で下に出た書庫のスクリーンにも出る
-  await pickFromMenu(page, "書庫を開く")
+  await openLibraryRow(page)
   await expect(lowerLibrary(page).getByRole("button", { name: "新しい図" })).toBeVisible()
 })
 
@@ -282,7 +282,7 @@ test.describe("ブラウザの言語が英語のとき", () => {
     await pickFromMenu(page, "Split screen")
     await expect(page.getByRole("list", { name: "Contents of Library" }).locator("visible=true")).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(await fromMenu(page, "Open library")).toBeVisible()
+    await expect(await fromMenu(page, "Print preview")).toBeVisible()
   })
 })
 
@@ -291,7 +291,7 @@ test.describe("ブラウザの言語がカナダのフランス語のとき", ()
   test("画面の文言がフランス語になる", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "fr")
-    await expect(await fromMenu(page, "Ouvrir la bibliothèque")).toBeVisible()
+    await expect(await fromMenu(page, "Aperçu avant impression")).toBeVisible()
   })
 })
 
@@ -300,7 +300,7 @@ test.describe("ブラウザの言語がメキシコのスペイン語のとき",
   test("画面の文言がスペイン語になる", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "es")
-    await expect(await fromMenu(page, "Abrir la biblioteca")).toBeVisible()
+    await expect(await fromMenu(page, "Vista previa de impresión")).toBeVisible()
   })
 })
 
@@ -309,7 +309,7 @@ test.describe("ブラウザの言語がポルトガルのポルトガル語の�
   test("画面の文言がブラジルのポルトガル語になる", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR")
-    await expect(await fromMenu(page, "Abrir biblioteca")).toBeVisible()
+    await expect(await fromMenu(page, "Visualização de impressão")).toBeVisible()
   })
 })
 

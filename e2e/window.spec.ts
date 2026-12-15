@@ -4,7 +4,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { onPaper, paper, settled } from "./helpers/paper"
-import { lowerLibrary, splitWith } from "./helpers/split"
+import { lowerLibrary, openLibraryRow, splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedTrashedAt } from "./helpers/stored"
 import {
@@ -158,7 +158,7 @@ test("別の窓が、開いているブックをゴミ箱に入れると、そ�
   await expect(page.getByRole("region", { name: "ステージ" })).toHaveCount(1)
   const second = await newPage()
   await second.goto(bookScreenUrl(other))
-  await pickFromMenu(second, "書庫を開く")
+  await openLibraryRow(second)
   await lowerLibrary(second)
     .getByRole("button", { name: books[0]?.title ?? "", exact: true })
     .click()

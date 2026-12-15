@@ -5,6 +5,7 @@ import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { addBox } from "./helpers/paper"
+import { openLibraryRow } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBook } from "./helpers/stored"
 import { bookScreenUrl } from "./helpers/url"
@@ -308,7 +309,7 @@ test.describe("書庫で選んで参照を置く", () => {
     await choose()
     await page.getByRole("tab", { name: "設計" }).click()
     await expect(tree(page)).toHaveCount(0)
-    await pickFromMenu(page, "書庫を開く")
+    await openLibraryRow(page)
     await expect(tree(page)).toBeVisible()
     await expect(band(page)).toHaveCount(0)
     await page.keyboard.press("Escape")
