@@ -84,12 +84,14 @@ import {
   type TICKET_CARD_LANDMARK,
   type TICKET_HISTORY_LANDMARK,
   type TICKET_LOCK_LANDMARK,
-  type TICKET_NAME_LANDMARK,
+  type TICKET_NUMBER_LANDMARK,
+  TICKET_NUMBER_PICTURE,
   type TICKET_STEPS_LANDMARK,
   type TICKET_STORY_LANDMARK,
   type TICKET_TAGS_LANDMARK,
   TICKET_TOUR,
   type TICKET_WHOLE_LANDMARK,
+  type TICKET_WORK_BOOK_LANDMARK,
   TOUR_PRACTICE_PROJECT_MAKE,
   TOUR_PRACTICE_TICKET_ASSIGN,
   TOUR_PRACTICE_TICKET_MAKE,
@@ -167,7 +169,14 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TOUR_STORY,
       TOUR_SETTINGS,
     ],
-    enumValues: [...TASKBOARD_LANDMARKS, TASKBOARD_TOUR, STORY_MAP_TOUR, TICKET_TOUR, ...TUTORIAL_VALUES],
+    enumValues: [
+      ...TASKBOARD_LANDMARKS,
+      TASKBOARD_TOUR,
+      STORY_MAP_TOUR,
+      TICKET_TOUR,
+      TICKET_NUMBER_PICTURE,
+      ...TUTORIAL_VALUES,
+    ],
   }),
 )
 
@@ -279,7 +288,9 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:taskboard-tour": typeof TASKBOARD_TOUR
     "@matomezu/taskboard:story-map-tour": typeof STORY_MAP_TOUR
     "@matomezu/taskboard:ticket-whole": typeof TICKET_WHOLE_LANDMARK
-    "@matomezu/taskboard:ticket-name": typeof TICKET_NAME_LANDMARK
+    "@matomezu/taskboard:ticket-number": typeof TICKET_NUMBER_LANDMARK
+    "@matomezu/taskboard:ticket-work-book": typeof TICKET_WORK_BOOK_LANDMARK
+    "@matomezu/taskboard:ticket-number-picture": typeof TICKET_NUMBER_PICTURE
     "@matomezu/taskboard:ticket-assignees": typeof TICKET_ASSIGNEES_LANDMARK
     "@matomezu/taskboard:ticket-steps": typeof TICKET_STEPS_LANDMARK
     "@matomezu/taskboard:ticket-tags": typeof TICKET_TAGS_LANDMARK

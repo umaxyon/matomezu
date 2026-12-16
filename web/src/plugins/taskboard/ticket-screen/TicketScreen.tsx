@@ -176,17 +176,23 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           </div>
           <div className={styles.content} inert={view.maximized}>
             <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
-              <span className={styles.id}>
-                {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
-              </span>
-              <span ref={tour?.tags} className={styles.tagsPlace}>
-                <TagPicker tags={tags} choices={tagChoices} canEdit={canEdit} onChange={next => edit({ tags: next })} />
+              <span ref={tour?.number} className={styles.numbered}>
+                <span className={styles.id}>
+                  {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
+                </span>
+                <span ref={tour?.tags} className={styles.tagsPlace}>
+                  <TagPicker
+                    tags={tags}
+                    choices={tagChoices}
+                    canEdit={canEdit}
+                    onChange={next => edit({ tags: next })}
+                  />
+                </span>
               </span>
             </div>
             <TicketNameField
               name={ticket.name}
               canEdit={canEdit}
-              pencilRef={tour?.name}
               onEditing={setEditing}
               onRename={name => edit({ name })}
             />
@@ -247,6 +253,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 aria-pressed={view.side === "work-book" && shown === undefined}
                 disabled={found === NO_WORKER_BOOK || workPages.length === 0}
                 data-work-book
+                ref={tour?.workBook}
                 // クリックで右を本文から一覧に替え、ダブルクリックで全画面で開く（最初のページ）
                 onClick={e => {
                   if (found === NO_WORKER_BOOK) return

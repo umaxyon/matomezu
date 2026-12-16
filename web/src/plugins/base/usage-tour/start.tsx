@@ -78,7 +78,7 @@ export function useStartTourValue(): (id: string) => void {
           ...(s.landmark !== undefined && !instead ? { landmark: s.landmark } : {}),
           ...(s.view !== undefined ? { view: s.view } : {}),
           ...(opens ? { opens } : {}),
-          ...(s.picture !== undefined && !opens ? { picture: s.picture } : {}),
+          ...(s.picture !== undefined && (s.madeBook === undefined || !opens) ? { picture: s.picture } : {}),
         }
       }
       startSpots(

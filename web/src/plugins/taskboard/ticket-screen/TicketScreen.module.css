@@ -192,7 +192,13 @@
 .head {
   display: flex;
   align-items: center;
+}
+/* チケット番号とタグ */
+.numbered {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 /* チケット番号は折らない（タグが多くても、番号でなくタグの並びが折り返す） */
 .id {
