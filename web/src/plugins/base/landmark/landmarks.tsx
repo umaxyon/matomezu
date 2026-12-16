@@ -7,6 +7,7 @@
 import { useCallback, useRef } from "react"
 import { holdAround } from "../stand/revealable"
 import { screenMoving } from "./moving"
+import { scrollKeeper } from "./scroll-to-see"
 
 const table = new Map<string, Set<HTMLElement>>()
 
@@ -80,17 +81,30 @@ export function useLandmarkPrepare<E extends HTMLElement>(
 // 今見えているランドマークを囲む入れ物に、見せたまま持つよう頼む（見えていても頼む。前のスポットが離したばかりの、閉じていくメニューの中に在るかもしれない）。
 // 見えていなければ、描かれた全部を囲む入れ物に頼む（どれが見える所にあるかは入れ物が決める）。
 // 入れ物がもう見えていて動いていなければ、準備はすぐ呼ぶ。そうでなければ、入れ物が見えて動き終えてから呼ぶ。
-// 離す関数 release（keep なら、準備は戻さずに残す）と、準備を呼ぶのを待っている間か waiting を返す
+// 入れ物もランドマークも、スクロールの外にあれば、見える所へずらす（窓の大きさが変われば、ランドマークをずらし直す）。
+// 離す関数 release（keep なら、準備とずらした所は戻さずに残す）と、準備を呼ぶのを待っている間か waiting を返す
 export function presentLandmark(name: string): { release: (keep: boolean) => void; waiting: () => boolean } {
   const seen = landmarkElement(name)
   const holds = (seen ? [seen] : [...(table.get(name) ?? [])].filter(el => el.isConnected)).map(holdAround)
   const restores: (() => void)[] = []
+  const scroll = scrollKeeper()
   let frame = 0
+  let seeing = 0
   let waiting = true
   const shownNow = () => [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))
+  // 窓の中で見えている入れ物。無ければ、描かれて止まっている入れ物を見える所へずらして、もう 1 度探す
+  const reach = () => {
+    const now = shownNow()
+    if (now) return now
+    const p = [...(preparers.get(name) ?? [])].find(p => drawn(p.el) && !movingWith(p.el))
+    if (p) scroll.see(p.el)
+    return p && shownNow()
+  }
+  // 準備で並びが変わるので、ランドマークを見える所へずらすのをやり直す
   const prepare = (p: Preparer) => {
     waiting = false
     restores.push(p.prepare.current())
+    seeAgain()
   }
   const settle = (until: number, still: number, was: string) => {
     const p = shownNow()
@@ -102,20 +116,42 @@ export function presentLandmark(name: string): { release: (keep: boolean) => voi
     else waiting = false
   }
   const appear = (until: number) => {
-    if (shownNow()) settle(performance.now() + MOVE_MS, 0, "")
+    if (reach()) settle(performance.now() + MOVE_MS, 0, "")
     else if (performance.now() < until) frame = requestAnimationFrame(() => appear(until))
     else waiting = false
   }
-  const first = shownNow()
+  // ランドマークが描かれて動き終えるまで見て、見える所へずらす
+  const seeLandmark = (until: number, still: number) => {
+    const el = landmarkElement(name) ?? [...(table.get(name) ?? [])].find(drawn)
+    const rests = el !== undefined && !movingWith(el)
+    if (rests) scroll.see(el)
+    if (still < STILL_FRAMES && performance.now() < until)
+      seeing = requestAnimationFrame(() => seeLandmark(until, rests ? still + 1 : 0))
+  }
+  const seeAgain = () => {
+    cancelAnimationFrame(seeing)
+    seeLandmark(performance.now() + APPEAR_MS + MOVE_MS, 0)
+  }
+  const resized = () => {
+    scroll.resized()
+    seeAgain()
+  }
+  const first = reach()
   if (first && !movingWith(first.el)) prepare(first)
   else appear(performance.now() + APPEAR_MS)
+  seeAgain()
+  window.addEventListener("resize", resized)
   let released = false
   const release = (keep: boolean) => {
     if (released) return
     released = true
     cancelAnimationFrame(frame)
+    cancelAnimationFrame(seeing)
+    window.removeEventListener("resize", resized)
     for (const letGo of holds) letGo()
-    if (!keep) for (const restore of restores) restore()
+    if (keep) return
+    scroll.restore()
+    for (const restore of restores) restore()
   }
   return { release, waiting: () => !released && waiting && (preparers.get(name)?.size ?? 0) > 0 }
 }
@@ -146,9 +182,16 @@ export function landmarkElements(name: string): readonly HTMLElement[] {
     .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
 }
 
-function shownInWindow(el: HTMLElement): boolean {
+// 隠れずに描かれているか（窓やスクロールの外にあってもよい）
+function drawn(el: HTMLElement): boolean {
   if (!el.isConnected || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
   if (el.closest("[inert]")) return false
   const r = el.getBoundingClientRect()
-  return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight
+  return r.width > 0 && r.height > 0
+}
+
+function shownInWindow(el: HTMLElement): boolean {
+  if (!drawn(el)) return false
+  const r = el.getBoundingClientRect()
+  return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight
 }
