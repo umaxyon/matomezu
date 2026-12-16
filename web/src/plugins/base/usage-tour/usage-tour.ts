@@ -44,6 +44,9 @@ const USAGE_SPOT_FIELDS = z.strictObject({
 const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.madeScreen === undefined, {
   path: ["madeScreen"],
   message: "madeBook and madeScreen cannot both be written",
+}).refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
+  path: ["withoutBook"],
+  message: "withoutBook needs madeBook, and cannot be written with picture",
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
