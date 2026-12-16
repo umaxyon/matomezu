@@ -47,9 +47,9 @@ type PendingMessage struct {
 type pendingMessage struct {
 	PendingMessage
 	toRoom string // 送り先のワークルームの名前
-	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）届かなかった結果の先を行うか（peer_payload.go）
+	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）か、承認のあと受け取られる前に捨てたら、届かなかった結果の先を行うか（peer_payload.go）
 	undelivered bool
-	// failed は、承認されずに終わったら行う届かなかった結果の先（ほかのホストが行ったレシーバーが、このホストの中へ返した 1 通だけ）
+	// failed は、同じときにこのホストが行う届かなかった結果の先（ほかのホストが行ったレシーバーが、このホストの中へ返した 1 通だけ）
 	failed *pendingReceive
 	reply  *replyWait // 返事を待つ 1 通なら、届けたときに覚える物（receiver.go）
 	pinned bool       // 送り先の参加者を名指した 1 通か（引き継いだ参加者へ移さない）
@@ -354,11 +354,6 @@ func (h *Hub) sendCancelToHost(p pendingMessage, dropped string) {
 // 同じ id の封筒は 1 度だけ（h.mu を持って呼ぶ）
 func (h *Hub) receiveCancelHeld(to string, env Envelope, host string) {
 	if !h.markSeenHeld(env.ID) {
-		return
-	}
-	if env.Dropped != "" {
-		h.sentAway.forget(sentAwayKey(env.From.Host, env.Cancel))
-		h.enqueueWake(wakeItem{participant: to, kind: wakeDropped, line: droppedLine(env.From.Workroom, host, gistOf(env.Text), env.Dropped), peer: env.From.Host, cancelEnvelope: env.ID})
 		return
 	}
 	h.enqueueWake(wakeItem{participant: to, kind: wakeMessageCancelled, line: cancelledSenderLine(env.Cancel, gistOf(env.Text), env.From.Workroom, host), peer: env.From.Host, cancelEnvelope: env.ID})

@@ -454,7 +454,8 @@ func (h *Hub) runUndeliveredHeld(r pendingReceive, why Performed) {
 
 // receiveNotApproved は、ほかのホストから届いた、承認待ちのまま終わったか、受け取られる前に捨てた（env.Dropped）ことを知らせる封筒 env を受ける:
 // 覚えた 1 通なら、その届かなかった結果の先を行って真を返す。同じ封筒が二度届いても 1 度だけで、二度目も真。
-// 覚えていなければ、送り手が利用者なら真（何もしない）、AI なら偽（キャンセルか捨てた知らせとして、その AI に知らせる）（h.mu を持たずに呼ぶ）
+// 覚えていなければ、捨てた知らせは送った控えがあるときだけ送り手の AI に知らせて真、承認待ちのまま終わった知らせは、送り手が利用者なら真（何もしない）、
+// AI なら偽（キャンセルの知らせとして、その AI に知らせる）（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveNotApproved(env Envelope) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -462,6 +463,11 @@ func (h *Hub) receiveNotApproved(env Envelope) bool {
 		return true
 	}
 	r, ok := h.undeliveredWaits.get(undeliveredWaitKey(env.From.Host, env.Cancel))
+	if !ok && env.Dropped != "" {
+		h.markSeenHeld(env.ID)
+		h.tellSentDroppedHeld(env.From.Host, droppedNotice{ID: env.Cancel, Why: env.Dropped})
+		return true
+	}
 	if !ok {
 		return env.To.Workroom == ""
 	}
