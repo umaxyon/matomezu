@@ -4,6 +4,7 @@
 // 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない。Escape もキーバインドで受ける）。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react"
+import { editableOf } from "../../../ui/editable"
 import { CUTOUT_MARK } from "../utils/layer"
 import { Holes, type Settle, useHoles } from "./cutout-holes"
 import type { WindowBox } from "./cutout-place"
@@ -64,7 +65,6 @@ export function CutoutModal({
     return () => document.removeEventListener("toggle", onToggle, { capture: true })
   }, [focus])
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: 押したのを後ろへ渡さないだけのポインタの操作で、キーはキーバインドで受ける
     <dialog
       ref={ref}
       className={styles.cutout}
@@ -75,10 +75,10 @@ export function CutoutModal({
       data-starting={settling && !started ? "" : undefined}
       {...{ [CUTOUT_MARK]: "" }}
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
-      onClick={e => {
-        e.stopPropagation()
-        // Safari で吹き出しの文やボタンを押しても、キーを後ろに渡さない
-        if (!e.currentTarget.contains(document.activeElement)) focus.current?.focus({ preventScroll: true })
+      onClick={e => e.stopPropagation()}
+      onKeyDown={e => {
+        // WebKit で入力欄の外の Backspace が前のページへ戻ってツアーを閉じるのを防ぐ
+        if (e.key === "Backspace" && e.target instanceof Element && !editableOf(e.target)) e.preventDefault()
       }}
     >
       {open.hole && open.extra.length > 0 ? (

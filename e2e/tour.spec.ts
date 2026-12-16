@@ -78,6 +78,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   expect(await page.evaluate(() => document.activeElement?.closest("[data-key-stop]") !== null)).toBe(true)
   await page.keyboard.press("Delete")
   await page.keyboard.press("Backspace")
+  await expect(tour.getByText("1 / 3")).toBeVisible()
   await expect(items(page).filter({ hasText: "見どころ" })).toBeVisible()
 
   await page.keyboard.press("ArrowRight")
