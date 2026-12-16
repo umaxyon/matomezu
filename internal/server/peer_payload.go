@@ -1,7 +1,7 @@
 package server
 
 // ほかのホストへ運ぶ matomezu ペイロード: アクションが hostId を書いて返した 1 通は、送ったバルクを書き終えたあとに、ホストごとのキューに入れて順に運ぶ
-// （送ったバルクの答えは、運び終わるのを待たない）。運べなかったら、送り手のホストで、その 1 通の届かなかった結果の先（undelivered）を行う。
+// （送ったバルクの答えは、運び終わるのを待たない）。運べなかったか、送り先の AI が受け取る前に相手が捨てたら、送り手のホストで、その 1 通の届かなかった結果の先（undelivered）を行う。
 // 書いていなければ常駐のログに残すだけ。matomezu は送り直さない（答えが無いときに同じ封筒をもう 1 回送るのは carryEnvelope）。
 // 届かなかった結果の理由は、決めた物（undeliveredReasons）だけにする
 
@@ -49,6 +49,7 @@ const (
 	reasonRallyLimit  = "rally-limit"
 	reasonHopLimit    = "hop-limit"
 	reasonCancelled   = "cancelled" // 承認待ちのまま終わった
+	reasonDropped     = "dropped"   // 送り先の AI が受け取る前に捨てた
 	reasonNoWindow    = "no-window" // 受けるホストに、つながっている窓が無い
 
 	// AI 間メッセージ（send_message）だけの理由
@@ -243,7 +244,7 @@ func (h *Hub) carryLaterHeld(ds []delivery) {
 			h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, plugin: d.plugin, peer: d.toHost})
 		}
 		if d.failed != nil && d.envelope.Receiver == nil {
-			h.approvalWaits.keep(approvalWaitKey(d.toHost, d.envelope.ID), *d.failed, approvalWaitsMax)
+			h.undeliveredWaits.keep(undeliveredWaitKey(d.toHost, d.envelope.ID), *d.failed, undeliveredWaitsMax)
 		}
 	}
 	q := &h.hostQueues
@@ -325,10 +326,7 @@ func notCarriedText(d delivery, why Performed) string {
 // notCarried は、ほかのホストへの 1 通 d が届かなかった（理由 why）ので、返事と承認を待つ覚えを忘れ、その届かなかった結果の先を行う。書いていなければ常駐のログに残し、送り手が AI ならその AI に常駐メッセージで知らせる（h.mu を持たずに呼ぶ）
 func (h *Hub) notCarried(d delivery, why Performed) {
 	h.mu.Lock()
-	if w, ok := h.replies.get(d.envelope.ID); ok && d.reply != nil && w.peer == d.toHost {
-		h.replies.forget(d.envelope.ID)
-	}
-	h.approvalWaits.forget(approvalWaitKey(d.toHost, d.envelope.ID))
+	h.forgetSentHeld(d.toHost, d.envelope.ID)
 	h.mu.Unlock()
 	if d.failed == nil {
 		fmt.Fprintln(os.Stderr, stamp(), "the payload", d.envelope.ID, "to host", d.host, "was not delivered:", why.Reason, why.Detail)
@@ -398,7 +396,7 @@ func (h *Hub) receiveReply(env Envelope) MessageSent {
 		return MessageSent{Reason: "no-reply-wait", Detail: "no message from this host waits for a reply with that replyTo (a message takes one reply)"}
 	}
 	h.replies.forget(env.InReplyTo)
-	h.approvalWaits.forget(approvalWaitKey(host, env.InReplyTo)) // 返事が来たので、承認待ちのまま終わる事はもう無い
+	h.undeliveredWaits.forget(undeliveredWaitKey(host, env.InReplyTo)) // 返事が来たので、承認待ちのまま終わる事はもう無い
 	h.mu.Unlock()
 	r.to, r.plugin = w.to, w.plugin
 	done, more := h.receiveOne(r)
@@ -420,33 +418,65 @@ func replySent(done Performed) MessageSent {
 }
 
 // 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
-// （キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
-// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えは置き場所に残し（起動し直しても残る。resident_kept.go）、approvalWaitsMax 件を超えたら古い物から忘れる
+// （キャンセル・上限で捨てる・送り先の参加者が抜ける）理由 cancelled で、送り先の AI が受け取る前に捨てたら理由 dropped で、届かなかった結果の先を行う（どちらもキャンセルの知らせの封筒で届く）。
+// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えは置き場所に残し（起動し直しても残る。resident_kept.go）、undeliveredWaitsMax 件を超えたら古い物から忘れる
 
-// approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
-const approvalWaitsMax = 1000
+// undeliveredWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
+const undeliveredWaitsMax = 1000
 
-// approvalWaitKey は、ホスト hostID へ運んだ封筒 id の、承認を待つかもしれない 1 通の覚えの鍵（approvalWaitHost で、ホスト id を取り出せる）
-func approvalWaitKey(hostID, id string) string { return hostID + "\x00" + id }
+// undeliveredWaitKey は、ホスト hostID へ運んだ封筒 id の、承認を待つかもしれない 1 通の覚えの鍵（undeliveredWaitHost で、ホスト id を取り出せる）
+func undeliveredWaitKey(hostID, id string) string { return hostID + "\x00" + id }
 
-// approvalWaitHost は、覚えの鍵 k のホスト id
-func approvalWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
+// undeliveredWaitHost は、覚えの鍵 k のホスト id
+func undeliveredWaitHost(k string) string { host, _, _ := strings.Cut(k, "\x00"); return host }
 
-// receiveNotApproved は、ほかのホストから届いた、承認待ちのまま終わったことを知らせる封筒 env を受ける: 覚えた 1 通なら、その届かなかった結果の先を理由 cancelled で行って真を返す。
-// 覚えていなければ、送り手が利用者なら真（何もしない）、AI なら偽（キャンセルの知らせとして、その AI に知らせる）（h.mu を持たずに呼ぶ）
-func (h *Hub) receiveNotApproved(env Envelope) bool {
-	k := approvalWaitKey(env.From.Host, env.Cancel)
-	h.mu.Lock()
-	r, ok := h.approvalWaits.get(k)
-	h.approvalWaits.forget(k)
-	h.mu.Unlock()
-	if !ok {
-		return env.To.Workroom == ""
+// forgetSentHeld は、ホスト hostID へ送った封筒 id の、返事・届かなかった結果の先・捨てた知らせのための覚えを忘れる（h.mu を持って呼ぶ）
+func (h *Hub) forgetSentHeld(hostID, id string) {
+	if w, ok := h.replies.get(id); ok && w.peer == hostID {
+		h.replies.forget(id)
 	}
-	r.failed = &Performed{OK: false, Reason: reasonCancelled, Detail: "the payload waited for the approval of the user of the receiving host, and was not approved"}
+	h.undeliveredWaits.forget(undeliveredWaitKey(hostID, id))
+	h.sentAway.forget(sentAwayKey(hostID, id))
+}
+
+// notApproved は、承認待ちのまま終わった 1 通の、届かなかった結果
+var notApproved = Performed{OK: false, Reason: reasonCancelled, Detail: "the payload waited for the approval of the user of the receiving host, and was not approved"}
+
+// runUndeliveredHeld は、このホストのアクションが返した 1 通 r の、届かなかった結果の先を、理由 why で行う（行うのは常駐の鍵を放したところで。h.mu を持って呼ぶ）
+func (h *Hub) runUndeliveredHeld(r pendingReceive, why Performed) {
+	h.replies.forget(r.envelope)
+	r.failed = &why
 	go func() {
 		_, more := h.receiveOne(r)
 		h.receiveAll(more)
 	}()
+}
+
+// receiveNotApproved は、ほかのホストから届いた、承認待ちのまま終わったか、受け取られる前に捨てた（env.Dropped）ことを知らせる封筒 env を受ける:
+// 覚えた 1 通なら、その届かなかった結果の先を行って真を返す。同じ封筒が二度届いても 1 度だけで、二度目も真。
+// 覚えていなければ、捨てた知らせは送った控えがあるときだけ送り手の AI に知らせて真、承認待ちのまま終わった知らせは、送り手が利用者なら真（何もしない）、
+// AI なら偽（キャンセルの知らせとして、その AI に知らせる）（h.mu を持たずに呼ぶ）
+func (h *Hub) receiveNotApproved(env Envelope) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, seen := h.seenEnvelopes.get(env.ID); seen {
+		return true
+	}
+	r, ok := h.undeliveredWaits.get(undeliveredWaitKey(env.From.Host, env.Cancel))
+	if !ok && env.Dropped != "" {
+		h.markSeenHeld(env.ID)
+		h.tellSentDroppedHeld(env.From.Host, droppedNotice{ID: env.Cancel, Why: env.Dropped})
+		return true
+	}
+	if !ok {
+		return env.To.Workroom == ""
+	}
+	h.markSeenHeld(env.ID)
+	h.forgetSentHeld(env.From.Host, env.Cancel)
+	why := notApproved
+	if env.Dropped != "" {
+		why = droppedUndelivered(env.Dropped)
+	}
+	h.runUndeliveredHeld(r, why)
 	return true
 }

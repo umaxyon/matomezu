@@ -7,6 +7,8 @@ package server
 // ほかの外れ方（利用者が外した・セッションが終わった・前のワークルームを消して新しく始めた）では、全部を捨てる。
 // AI が送り手の AI 間メッセージを、受け取られる前に捨てたら（キューの上限で押し出したときも）、送り手の AI に知らせる: 同じホストなら送り手の参加者に起こす知らせ、
 // ほかのホストなら送り手のホストへ POST /peer/v1/message-dropped で運び、そのホストが送り手のワークルームの AI に知らせる（答えは待たず、届かなければ知らせない）。
+// 届かなかった結果の先を書いた matomezu ペイロードは、知らせずに、送ったホストがその先を行う（tellDroppedHeld）。ほかのホストへは、つながらなければ送り直すよう、
+// キャンセルの知らせの封筒に捨てた訳（Envelope.Dropped）を載せて運ぶ。
 // 承認待ちのまま捨てた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせる
 //
 // 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運べた 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
@@ -41,6 +43,11 @@ func dropReason(why string) string {
 		return "too many notices were waiting for that AI"
 	}
 	return ""
+}
+
+// droppedUndelivered は、受け取られる前に捨てた 1 通の、届かなかった結果（訳 why は説明に書く）
+func droppedUndelivered(why string) Performed {
+	return Performed{OK: false, Reason: reasonDropped, Detail: "the payload was dropped before the AI took it: " + dropReason(why)}
 }
 
 // droppedLine は、送り先のワークルーム to（ほかのホストならホストエイリアス host）へ送った、本文の頭 gist の AI 間メッセージを捨てた事を、送り手に流す 1 行
@@ -164,12 +171,26 @@ func (h *Hub) dropReturnedHeld(id string) {
 	h.putWakesLocked(id, kept)
 }
 
-// tellDroppedHeld は、受け取られる前に捨てた知らせ it が、AI が送り手の AI 間メッセージなら、捨てた訳 why を送り手に知らせる（h.mu を持って呼ぶ）
+// tellDroppedHeld は、受け取られる前に捨てた知らせ it の、届かなかった結果の先を行う: このホストが持つ物は行い、
+// 送り手のホストが持つ物はキャンセルの知らせの封筒で知らせる。先を書いていない、AI が送り手の物は、捨てた訳 why を送り手の AI に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) tellDroppedHeld(it wakeItem, why string) {
-	if it.kind != wakeMessage || it.fromRoom == "" {
+	if it.kind != wakeMessage || (it.fromRoom == "" && it.failed == nil && !it.undelivered) {
 		return
 	}
 	logWake("%d (%s) for participant %s dropped (%s)", it.seq, it.kind, it.participant, why)
+	if it.failed != nil {
+		h.runUndeliveredHeld(*it.failed, droppedUndelivered(why))
+		return
+	}
+	if it.undelivered {
+		label := ""
+		if e := h.entrance.Load(); e != nil {
+			label, _, _ = e.peers.labelOf(it.peer)
+		}
+		go h.sendCancelToHost(pendingMessage{PendingMessage: PendingMessage{ID: it.envelope, SenderRoom: it.fromRoom, SenderHost: it.peer, SenderHostName: label, Body: it.gist},
+			toRoom: it.toRoom, undelivered: true}, why)
+		return
+	}
 	if it.peer != "" {
 		go h.sendDroppedToHost(it.peer, droppedNotice{ID: it.envelope, Why: why})
 		return
@@ -246,15 +267,20 @@ func (h *Hub) peerDropped(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, struct{}{})
 }
 
-// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を、控えにある送り手の参加者に流す（控えに無い・送り手が受け入れ済みでなければ何もしない。同じ封筒の知らせは 1 度だけ）
+// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を受ける（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveDropped(fromHost string, n droppedNotice) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.tellSentDroppedHeld(fromHost, n)
+}
+
+// tellSentDroppedHeld は、ホスト fromHost が捨てた 1 通 n を、控えにある送り手の参加者に流す（控えに無い・送り手が受け入れ済みでなければ何もしない。
+// 同じ封筒の知らせは 1 度だけ。h.mu を持って呼ぶ）
+func (h *Hub) tellSentDroppedHeld(fromHost string, n droppedNotice) {
 	e := h.entrance.Load()
 	if e == nil {
 		return
 	}
-	label, _, _ := e.peers.labelOf(fromHost)
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	key := sentAwayKey(fromHost, n.ID)
 	sent, ok := h.sentAway.get(key)
 	if !ok {
@@ -264,5 +290,6 @@ func (h *Hub) receiveDropped(fromHost string, n droppedNotice) {
 	if !h.acceptedHeld(sent.from) {
 		return
 	}
+	label, _, _ := e.peers.labelOf(fromHost)
 	h.enqueueWake(wakeItem{participant: sent.from, kind: wakeDropped, line: droppedLine(sent.to, label, sent.gist, n.Why), peer: fromHost})
 }

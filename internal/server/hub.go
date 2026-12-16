@@ -176,12 +176,12 @@ type Hub struct {
 	rallies                map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped         map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
 	ralliesSent            map[rallySentKey]int                  // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
-	approvalWaits          recentKept[pendingReceive]            // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go。置き場所に残す。resident_kept.go）
+	undeliveredWaits       recentKept[pendingReceive]            // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（undeliveredWaitKey → その先。peer_payload.go。置き場所に残す。resident_kept.go）
 	hostQueues             hostQueues                            // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
 	stalls                 map[string]stallNote                  // 参加者の id → 停滞の様子と、決めるのに要る常駐だけが知る様子（stall.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
-	approvalWaitsKept      json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
+	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
 	next                   int
 	actionNow              time.Time                 // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
@@ -342,7 +342,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 		return nil, err
 	}
 	h.settleKeptMessages()
-	if err := h.loadApprovalWaits(); err != nil {
+	if err := h.loadUndeliveredWaits(); err != nil {
 		return nil, err
 	}
 	if err := h.loadHeldMessages(); err != nil {

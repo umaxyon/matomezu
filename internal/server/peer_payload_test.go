@@ -261,6 +261,16 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if after, _ := tally(t, a, id); after != before+1 {
 		t.Fatalf("a counted %d, then %d", before, after)
 	}
+	// ほかのホストが行ったレシーバーが、受けたホストの中へ返した 1 通も、承認待ちのまま終わったら、受けたホストで先を行う
+	kept := fmt.Sprintf(`[{"to":{"workroom":"s2"},"id":"n1","text":"中で待つ","undelivered":{"receiver":"ex16:tally-undelivered","on":%q}}]`, bTally)
+	if out, err := a.Perform(fromWindow(toB("r9", 1, kept), id)); err != nil || !out.OK {
+		t.Fatalf("r9 = %+v, %v", out, err)
+	}
+	waitFor(t, "n1 waits", func() bool { _, ok := pendingOn("中で待つ"); return ok })
+	if !b.CancelPending("n1") {
+		t.Fatal("n1 is not pending")
+	}
+	waitFor(t, "n1 cancelled", func() bool { _, log := tally(t, b, bTally); return slices.Contains(log, "undelivered:n1:cancelled") })
 	// 承認待ちのまま終わった 1 通（ここではキャンセル）は、届かなかった結果の先を書いていれば、送ったホストでそれを理由 cancelled で行う
 	wait := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"c1","text":"待つ",%s}]`, bID, undelivered)
 	if out, err := a.Perform(fromWindow(wait, id)); err != nil || !out.OK {
@@ -307,7 +317,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	waitFor(t, "both forget", func() bool {
 		a.mu.Lock()
 		_, replyA := a.replies.get("q3")
-		_, approvalA := a.approvalWaits.get(approvalWaitKey(bID, "q3"))
+		_, approvalA := a.undeliveredWaits.get(undeliveredWaitKey(bID, "q3"))
 		a.mu.Unlock()
 		b.mu.Lock()
 		_, replyB := b.replies.get("q3")
