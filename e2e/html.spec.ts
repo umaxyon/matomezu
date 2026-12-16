@@ -135,29 +135,10 @@ test("#… のリンクは文書の中へスクロールし、外のリンクは
   expect((await opened).url()).toBe("https://example.com/")
 })
 
-// 枠内でスクリプトが動かない Chromium では CDP を使う。WebKit では紙の上で引く
-async function selectWord(page: Page, browserName: string, word: string) {
-  const { from, to } = await wordEnds(page, word)
-  if (browserName === "chromium") await dragSelect(page, from, to)
-  else {
-    await page.mouse.move(from.x, from.y)
-    await page.mouse.down()
-    await page.mouse.move(to.x, to.y, { steps: 5 })
-    await page.mouse.up()
-  }
-  return to
-}
-
-test("鳥ツールで字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", async ({ browserName, page }) => {
-  const ai = await joinedAiAuth()
-  await openFirstBook(page)
-  await expect(frameOf(page).getByText("午後")).toBeVisible()
-  await switchTool(page, "@matomezu/base:bird")
-  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
-  const to = await selectWord(page, browserName, "会議を")
+async function expectNoteOnWord(page: Page, ai: Awaited<ReturnType<typeof joinedAiAuth>>, y: number) {
   await expect(tellStand(page)).toBeVisible()
   const stand = (await tellStand(page).boundingBox())!
-  expect(Math.abs(stand.y - to.y)).toBeLessThan(80)
+  expect(Math.abs(stand.y - y)).toBeLessThan(80)
   await noteText(tellStand(page)).fill("ここを直して")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(page.getByRole("button", { name: "伝言を開く" })).toBeVisible()
@@ -178,18 +159,50 @@ test("鳥ツールで字を選ぶと、その字のそばにスタンドが出�
         ),
     )
     .toBe(1)
+}
+
+test("鳥ツールで字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await switchTool(page, "@matomezu/base:bird")
+  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
+  const { from, to } = await wordEnds(page, "会議を")
+  await dragSelect(page, from, to)
+  await expectNoteOnWord(page, ai, to.y)
 })
 
-test("鳥ツールで字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", async ({ browserName, page }) => {
+test("鳥ツールで字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", { tag: "@chromium" }, async ({
+  page,
+}) => {
   await joinedAiAuth() // 鳥ツールは、参加した AI がいるときに選べる
   await openFirstBook(page)
   await expect(frameOf(page).getByText("午後")).toBeVisible()
   await switchTool(page, "@matomezu/base:bird")
-  await selectWord(page, browserName, "会議を")
+  const { from, to } = await wordEnds(page, "会議を")
+  await dragSelect(page, from, to)
   await expect(tellStand(page)).toBeVisible()
   // 枠の中の押しは外の文書へ届かないので、枠の文書でも受けて閉じる
-  await clickInPaper(page, "h1")
+  await frameOf(page).getByRole("heading", { name: "報告 & 予定" }).click()
   await expect(tellStand(page)).toHaveCount(0)
+})
+
+// Chromium は枠の中で押したまま動かすのに CDP が要る（上の 2 件）。WebKit は手前の紙で受けて字を選ぶ
+test("WebKit で紙の上から枠の字を選び、鳥ツールで伝言を付ける", async ({ page, browserName }) => {
+  test.skip(browserName !== "webkit", "枠内のイベントが届かない WebKit の操作")
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await switchTool(page, "@matomezu/base:bird")
+  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
+  const { from, to } = await wordEnds(page, "会議を")
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 5 })
+  await page.mouse.up()
+  await expectNoteOnWord(page, ai, to.y)
 })
 
 test("右クリックで HTML のページのメニューが出る。枠の中を押すと閉じる", async ({ page }) => {
