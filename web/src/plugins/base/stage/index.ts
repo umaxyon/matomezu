@@ -16,7 +16,6 @@ import {
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { LIBRARY_SCREEN } from "../library/screen"
-import { RIGHT_SIDE_PANEL_CLOSE } from "../right-side-panel"
 import { applySplitFrom, openBesideStage } from "../window/apply-split"
 import { shownWideStage, WIDE_STAGE } from "./states"
 
@@ -92,7 +91,7 @@ const showsPage = (stage: Pick<Stage, "opened">, book: string, page: string): bo
   openedEntry(stage.opened)?.id === book && shownPageId(stage.opened) === page
 
 // ページ page を、呼ばれたステージの隣のステージに開く（呼ばれたステージのページは残す）。呼ばれたステージか隣のステージに開いているページには出さない。
-// 隣のステージを隠している物（広げたステージ・右サイドパネル）は、開いたページが見えるように戻す
+// ステージを広げていれば、隠れている隣のステージに開いたページが見えるように、分割に戻す
 export const PAGE_OPEN_SPLIT = kit.defineCommand({
   id: "page-open-split",
   shownToVisitors: true,
@@ -101,7 +100,6 @@ export const PAGE_OPEN_SPLIT = kit.defineCommand({
     const here = calledStageOf(ctx)
     if (!here || ctx.book === NO_BOOK) return
     a.resetPluginState(WIDE_STAGE)
-    a.command(RIGHT_SIDE_PANEL_CLOSE.id)
     openBesideStage(storeActionsOf(a), windowNowOf(a), here.id, ctx.book.id, page)
   },
   when: ctx => ctx.book !== NO_BOOK,
