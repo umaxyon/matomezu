@@ -165,3 +165,9 @@ export async function fullIds<T>(page: Page, answer: T): Promise<T> {
   }
   return walk(answer) as T
 }
+
+// 窓が利用者の設定に言語を書くまで待つ
+export const langWritten = async (page: Page, pack: string) =>
+  expect
+    .poll(async () => await (await page.request.get("/api/ai/settings", { headers: await joinedAiAuth() })).text())
+    .toContain(pack)
