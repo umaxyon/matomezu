@@ -43,11 +43,12 @@ import (
 type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting・wakeHandoff
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
 	asUser      bool         // 頭に as-user の印が付いている
+	approved    bool         // 利用者が承認した、ほかのホストからの 1 通（送り手のホストの requests が変わっても、印を外さない。pending_message.go）
 	body        string       // AI 間メッセージの本文（JSON の文字列にした物。改行を受ける通り道には、送り手の行のあとの行で流す）
 	pointed     bool         // 1 回の知らせに入りきらず、通り道に「届いた」だけを渡した（本文は呼び出しの返事で渡す）
 	replyOnly   bool         // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの返事だけで渡す
@@ -55,7 +56,7 @@ type wakeItem struct {
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
 	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
-	// ここから下は、AI 間メッセージ（と、それに付く承認・キャンセルの知らせ）の、送り手と送り先を引く値（leavers.go）
+	// ここから下は、AI 間メッセージの、送り手と送り先を引く値（leavers.go）
 	envelope string // 封筒の id
 	from     string // 同じホストの AI が送り手なら、その参加者の id
 	fromRoom string // 送り手のワークルームの名前（送り手が利用者なら空）
@@ -91,8 +92,7 @@ const (
 	wakeHost      = "host"      // 常駐メッセージ（フォローステップが返した、常駐からの知らせ。message.go）
 	wakeRally     = "rally"     // AI ラリーを上限で止め、送り先に届けなかったという知らせ（rally.go）
 
-	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（送り先の参加者に、利用者の頼みとして。pending_message.go）
-	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
+	wakeMessageCancelled = "message-cancelled" // ほかのホストへ送った、承認待ちの AI 間メッセージを、そのホストの利用者がキャンセルした（送り手に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
 	wakeHandoff          = "handoff"           // 前の作業の事とノートを書いて会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡す（refresh.go）

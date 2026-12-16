@@ -31,6 +31,7 @@ type keptWake struct {
 	Head           string         `json:"head,omitempty"`
 	Peer           string         `json:"peer,omitempty"`
 	AsUser         bool           `json:"asUser,omitempty"`
+	Approved       bool           `json:"approved,omitempty"`
 	Body           string         `json:"body,omitempty"`
 	Pointed        bool           `json:"pointed,omitempty"`
 	ReplyOnly      bool           `json:"replyOnly,omitempty"`
@@ -57,7 +58,7 @@ type keptAwaited struct {
 }
 
 func keepWake(it wakeItem) keptWake {
-	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
+	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Approved: it.approved, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
 		Pinned: it.pinned, Undelivered: it.undelivered, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard}
 	for _, a := range it.awaited {
@@ -71,7 +72,7 @@ func keepWake(it wakeItem) keptWake {
 }
 
 func (k keptWake) item() wakeItem {
-	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
+	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, approved: k.Approved, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
 		pinned: k.Pinned, undelivered: k.Undelivered, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard}
 	for _, a := range k.Awaited {

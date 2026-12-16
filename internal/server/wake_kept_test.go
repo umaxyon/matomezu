@@ -92,17 +92,18 @@ func TestPendingOutlivesARestart(t *testing.T) {
 		t.Fatalf("pending = %+v", got)
 	}
 	fromHost(again, b, "m1", "hi")
-	if msg := wakesWith(again, "200", `"hi"`); len(msg) != 1 {
-		t.Fatalf("messages = %q", msg)
-	}
 	if n := len(pendingNow(again)); n != 1 {
 		t.Fatalf("pending after the resend = %d", n)
 	}
 	if out := answerPending(t, s2.URL, "/api/message/approve", "m1"); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("approve = %s", out)
 	}
-	if _, third := joinWorld(t, store); len(pendingNow(third)) != 0 {
+	_, third := joinWorld(t, store)
+	if len(pendingNow(third)) != 0 {
 		t.Fatalf("pending came back after the approval: %+v", pendingNow(third))
+	}
+	if got := wakesWith(third, "200", asUserMark+`: "hi"`); len(got) != 1 {
+		t.Fatalf("messages = %q", got)
 	}
 }
 
@@ -194,9 +195,6 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	s, hub := joinWorld(t, store)
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	fromHost(hub, b, "p1", "承認待ちだけ")
-	if got := wakesWith(hub, "200", "承認待ちだけ"); len(got) != 1 {
-		t.Fatalf("p1 = %q", got)
-	}
 	queued := remoteDelivery(b, "q1", "キューだけ")
 	queued.asUser = true
 	cancel := Envelope{ID: "c1", Cancel: "x1", From: WorkroomAddress{Host: "H2", Workroom: "ひよこ"}, Text: "取り消し"}
@@ -213,5 +211,8 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	got := wakesWith(again, "200", "")
 	if len(got) != 2 || !strings.Contains(got[0], "キューだけ") || !strings.Contains(got[1], "cancelled message x1") {
 		t.Fatalf("wakes = %q", got)
+	}
+	if n := len(pendingNow(again)); n != 1 {
+		t.Fatalf("pending = %d", n)
 	}
 }

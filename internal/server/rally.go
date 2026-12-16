@@ -60,7 +60,7 @@ func (h *Hub) rallyOver(d delivery, ahead int) bool {
 	return n > limit && (d.peer == "" || d.envelope.Rally == 0 || d.envelope.Rally > limit)
 }
 
-// rallyStop は、上限を超えて AI 間メッセージ d を届けないことを、送り先に 1 度だけ知らせる（h.mu を持って呼ぶ）
+// rallyStop は、上限を超えて AI 間メッセージ d を届けないことを、送り先に 1 度だけ知らせる（承認の要る物なら知らせない。h.mu を持って呼ぶ）
 func (h *Hub) rallyStop(d delivery) {
 	if h.ralliesStopped == nil {
 		h.ralliesStopped = map[rallyKey]bool{}
@@ -68,6 +68,9 @@ func (h *Hub) rallyStop(d delivery) {
 	k, limit := rallyOf(d)
 	if !h.ralliesStopped[k] {
 		h.ralliesStopped[k] = true
+		if needsApproval(d) {
+			return // 送り先は、承認の前に届いた事も知らない
+		}
 		h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyStoppedForRecipient(d, limit))})
 	}
 }
@@ -86,7 +89,9 @@ func (h *Hub) rallyPasses(d delivery) bool {
 	if h.ralliesStopped[k] {
 		// 止めたあとで、どちらかの利用者が話しかけて数が戻った。送り先に、また届くことを先に知らせる（続けて返してよいと分かるように）
 		delete(h.ralliesStopped, k)
-		h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyResumedForRecipient(d))})
+		if !needsApproval(d) {
+			h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyResumedForRecipient(d))})
+		}
 	}
 	return true
 }

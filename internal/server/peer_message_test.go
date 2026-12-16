@@ -84,7 +84,7 @@ func sendTo(t *testing.T, srv, from, host, to, text string) MessageSent {
 	return sent
 }
 
-// ペアリングしたホストの AI へ送ると、受けたホストの参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら印が付く
+// ペアリングしたホストの AI へ送ると、受けたホストの利用者が承認したあと、参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら承認を待たずに届く
 func TestAMessageGoesToAPairedHost(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -94,7 +94,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); !sent.OK || !sent.Queued {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "やあ"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	// B の利用者が A からの頼みを as-user にすると、そのあとに届く行に印が付く
@@ -230,7 +230,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	if post(good) != http.StatusOK || post(good) != http.StatusOK {
 		t.Fatal("the good one is refused")
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 {
 		t.Fatalf("wakes = %q", got)
 	}
 }

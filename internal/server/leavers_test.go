@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"regexp"
 	"strings"
 	"testing"
@@ -43,6 +44,39 @@ func TestContinuingMovesTheWaitingMessagesToTheNewParticipant(t *testing.T) {
 	}
 	if got := noticeOf(t, s.URL, sender); strings.Contains(got, "dropped") {
 		t.Fatalf("the sender was told %q", got)
+	}
+}
+
+// 承認待ちを「続ける」で入った参加者へ移すと、承認したらその参加者に届き、返事もできる。参加者を名指した 1 通は移らない
+func TestContinuingMovesThePending(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	room := newRoom(t, s.URL, "すずめ")
+	old := joinedWith(t, s.URL, "L1", "S1", room, "")
+	moves, stays := remoteDelivery(old, "m1", "いくつ？"), remoteDelivery(old, "m2", "名指し")
+	moves.envelope.Reply, stays.pinned = true, true
+	hub.mu.Lock()
+	hub.deliver(moves)
+	hub.deliver(stays)
+	hub.mu.Unlock()
+	next := joinedWith(t, s.URL, "L2", "S2", room, old)
+	if got := pendingNow(hub); len(got) != 1 || got[0].ID != "m1" || got[0].Receiver != next {
+		t.Fatalf("pending = %+v", got)
+	}
+	if got := noticeOf(t, s.URL, next); strings.Contains(got, "いくつ") {
+		t.Fatalf("notice before the approval = %q", got)
+	}
+	if !hub.ApprovePending("m1") {
+		t.Fatal("m1 is not pending")
+	}
+	if got := noticeOf(t, s.URL, next); !strings.Contains(got, asUserMark+`: "いくつ？" (replyTo "m1")`) {
+		t.Fatalf("notice = %q", got)
+	}
+	hub.mu.Lock()
+	w, ok := hub.replies.get("m1")
+	hub.mu.Unlock()
+	if !ok || w.recipient != next {
+		t.Fatalf("reply wait = %+v %v", w, ok)
 	}
 }
 
@@ -130,6 +164,11 @@ func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	noticeOf(t, as.URL, s1)
 	s2 := joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	rec := b.pairedHostRecords()[0]
+	if out, err := b.Perform(performOne("@matomezu/network:paired-host-requests-set", json.RawMessage(`{"requests":"as-user"}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {
+		t.Fatalf("requests-set = %+v, %v", out, err)
+	}
+	waitFor(t, "B takes A's messages as the user's", func() bool { _, asUser, _ := b.entrance.Load().peers.labelOf(rec.HostID); return asUser })
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "向こうへ"); !sent.OK || sent.Alive != roomAlive && sent.Alive != roomLapsed {
 		t.Fatalf("sent = %+v", sent)
 	}

@@ -48,18 +48,31 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		}
 		return PendingMessage{}, false
 	}
+	// approve は、b の承認待ちのうち本文が body の物を待ち、それまで s2 に何も届いていない事を確かめて承認し、承認した物と、s2 に届いた行を返す
+	approve := func(name, body string) (PendingMessage, []string) {
+		t.Helper()
+		var p PendingMessage
+		waitFor(t, name, func() bool { var ok bool; p, ok = pendingOn(body); return ok })
+		if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {
+			t.Fatalf("%s: wakes before the approval = %q", name, got)
+		}
+		if !b.ApprovePending(p.ID) {
+			t.Fatalf("%s: not pending", name)
+		}
+		return p, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))
+	}
 	undelivered := fmt.Sprintf(`"undelivered":{"receiver":"ex16:tally-undelivered","on":%q}`, id)
 	cases := []struct {
 		name     string
 		payloads string
 		ok       bool
-		wakes    []string // b の参加者 s2 に届く行
+		wakes    []string // 承認したあと、b の参加者 s2 に届く行
 		log      string   // a のかぞえに残る、届かなかった結果
 		pending  string   // b で承認待ちになる本文（利用者から届いた 1 通も、送り手のホストの requests が ask-user なら承認待ちになり、送り手のワークルームは無い）
 	}{
 		{name: "the user's payload to a workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":"やあ"}]`, bID), ok: true,
-			wakes: []string{`matomezu from the user on host "` + la + `": "やあ"`}, pending: "やあ"},
+			wakes: []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "やあ"`}, pending: "やあ"},
 		{name: "nobody is in the workroom on the other host",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"だれもいない","hostId":%q},"id":"w1","text":"t",%s}]`, bID, undelivered), ok: true,
 			log: "undelivered:w1:no-recipient"},
@@ -71,7 +84,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		// host にホストエイリアスを書けば、常駐が書き込みのときにホスト id に引く。引けなければ、届かなかった結果の先を書いていても断る
 		{name: "the payload names the host by its alias",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":%q},"text":"エイリアスで"}]`, lb), ok: true,
-			wakes: []string{`matomezu from the user on host "` + la + `": "エイリアスで"`}, pending: "エイリアスで"},
+			wakes: []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "エイリアスで"`}, pending: "エイリアスで"},
 		{name: "a receiver on the other host named by its alias",
 			payloads: fmt.Sprintf(`[{"to":{"receiver":"ex16:tally-receive","host":%q},"id":"w5","args":{"n":1,"next":[]},%s}]`, lb, undelivered), ok: true,
 			log: "undelivered:w5:not-accepted"},
@@ -90,20 +103,13 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 			t.Fatalf("%s: performed = %+v, %v", c.name, out, err)
 		}
 		if c.wakes != nil {
-			var got []string
-			waitFor(t, c.name, func() bool {
-				got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
-				return len(got) >= len(c.wakes)
-			})
-			if !slices.Equal(got, c.wakes) {
-				t.Fatalf("%s: wakes = %q", c.name, got)
+			p, got := approve(c.name, c.pending)
+			if !slices.Equal(got, c.wakes) || p.Receiver != s2 || p.SenderRoom != "" || p.SenderHostName != la {
+				t.Fatalf("%s: wakes = %q, pending = %+v", c.name, got, p)
 			}
 		}
 		if c.log != "" {
 			waitFor(t, c.name, func() bool { _, log := tally(t, a, id); return slices.Contains(log, c.log) })
-		}
-		if p, ok := pendingOn(c.pending); c.pending != "" && (!ok || p.Receiver != s2 || p.SenderRoom != "" || p.SenderHostName != la) {
-			t.Fatalf("%s: pending = %+v %v", c.name, p, ok)
 		}
 	}
 	// AI が送り手なら、行の頭は AI の形で、AI ラリーは送り手の AI から数える
@@ -127,15 +133,12 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if len(told) != 1 || !strings.HasPrefix(told[0], `matomezu: "the payload you sent to the workroom だれもいない on host `+aliasIn(t, a)+` was not delivered (no-recipient: `) {
 		t.Fatalf("told = %q", told)
 	}
-	var fromAI []string
-	waitFor(t, "from the AI", func() bool {
-		fromAI = append(fromAI, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
-		return len(fromAI) > 0
-	})
+	waitFor(t, "from the AI", func() bool { _, ok := pendingOn("AIから"); return ok })
 	b.mu.Lock()
 	rallied := b.rallies[rallyKey{fromHost: a.selfHostID(), fromRoom: "s1", to: s2}]
 	b.mu.Unlock()
-	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `": "AIから"`}) || rallied != 1 {
+	_, fromAI := approve("from the AI", "AIから")
+	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "AIから"`}) || rallied != 1 {
 		t.Fatalf("from the AI = %q, rallied %d", fromAI, rallied)
 	}
 	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストをアクターにしてレシーバーを行い、
@@ -166,7 +169,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	}{
 		{id: "r2", n: 2, next: `[]`, bLog: "user::r2:@" + aID},
 		{id: "r3", n: -1, next: `[]`, aLog: "undelivered:r3:refused"},
-		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "` + la + `": "届いた"`},
+		{id: "r4", n: 1, next: `[{"to":{"workroom":"s2"},"text":"届いた"}]`, bLog: "user::r4:@" + aID, wake: `matomezu from the user on host "` + la + `" ` + asUserMark + `: "届いた"`},
 		{id: "r5", n: 1, next: fmt.Sprintf(`[{"to":{"workroom":"s1","hostId":%q},"text":"返す"}]`, aID), aLog: "undelivered:r5:refused"},
 	} {
 		if out, err := a.Perform(fromWindow(toB(c.id, c.n, c.next), id)); err != nil || !out.OK {
@@ -179,13 +182,8 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 			waitFor(t, c.id, func() bool { _, log := tally(t, b, bTally); return slices.Contains(log, c.bLog) })
 		}
 		if c.wake != "" {
-			var got []string
-			waitFor(t, c.id, func() bool {
-				got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
-				return len(got) > 0
-			})
-			if p, ok := pendingOn("届いた"); !slices.Equal(got, []string{c.wake}) || !ok || p.SenderHostName != la {
-				t.Fatalf("%s: wakes = %q, pending %+v %v", c.id, got, p, ok)
+			if p, got := approve(c.id, "届いた"); !slices.Equal(got, []string{c.wake}) || p.SenderHostName != la {
+				t.Fatalf("%s: wakes = %q, pending %+v", c.id, got, p)
 			}
 		}
 	}
@@ -210,31 +208,23 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if sent := b.receiveEnvelope(deep); sent.Reason != reasonHopLimit {
 		t.Fatalf("deep = %+v", sent)
 	}
-	// その run がこのホストの中のレシーバーで返事を受ける 1 通も承認待ちになり、受けた AI が返事したら知らせずに消える
+	// その run がこのホストの中のレシーバーで返事を受ける 1 通も承認待ちになり、承認したら返事できる
 	inner := fmt.Sprintf(`[{"to":{"workroom":"s2"},"id":"r6q","text":"中で返して","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bTally)
 	if out, err := a.Perform(fromWindow(toB("r6", 1, inner), id)); err != nil || !out.OK {
 		t.Fatalf("r6 = %+v, %v", out, err)
 	}
-	waitFor(t, "r6q waits", func() bool { _, ok := pendingOn("中で返して"); return ok })
-	b.OpenWakesWith("200", "", "", WakeLimits{})
+	approve("r6q", "中で返して")
 	body, _ := json.Marshal(map[string]any{"replyTo": "r6q", "args": map[string]int{"n": 1}})
 	if answer, _ := call(t, "POST", bURL+"/api/ai/message", string(body), map[string]string{aiwire.ParticipantHeader: s2}); !strings.Contains(answer, `"ok":true`) {
 		t.Fatalf("inner reply = %s", answer)
-	}
-	if _, ok := pendingOn("中で返して"); ok {
-		t.Fatal("r6q is still pending after the reply")
 	}
 	// 返事: 返事を受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストをアクターにしてそのレシーバーを行う（受けるかの設定に関わらない）
 	ask := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"q1","text":"いくつ？","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bID, id)
 	if out, err := a.Perform(fromWindow(ask, id)); err != nil || !out.OK {
 		t.Fatalf("ask = %+v, %v", out, err)
 	}
-	var got []string
-	waitFor(t, "the question", func() bool {
-		got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
-		return len(got) > 0
-	})
-	if !slices.Equal(got, []string{`matomezu from the user on host "` + la + `": "いくつ？" (replyTo "q1")`}) {
+	_, got := approve("the question", "いくつ？")
+	if !slices.Equal(got, []string{`matomezu from the user on host "` + la + `" ` + asUserMark + `: "いくつ？" (replyTo "q1")`}) {
 		t.Fatalf("question = %q", got)
 	}
 	reply := func() MessageSent {
@@ -253,7 +243,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if last := log[len(log)-1]; !strings.HasPrefix(last, "ai:s2:") || !strings.HasSuffix(last, ":q1@"+bID) {
 		t.Fatalf("a's log = %q", log)
 	}
-	if sent := reply(); sent.OK || sent.Reason != "no-reply-wait" { // 返せたら、その 1 通の承認待ちも消える（下の pending）
+	if sent := reply(); sent.OK || sent.Reason != "no-reply-wait" {
 		t.Fatalf("second reply = %+v", sent)
 	}
 	// 返事の封筒が二度届いても、返事を受けるレシーバーは 1 回だけ行う
