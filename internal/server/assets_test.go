@@ -150,8 +150,8 @@ func TestServeAsset(t *testing.T) {
 	t.Parallel()
 	_, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
 	svg := postAsset(t, s.URL, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><script>x()</script></svg>`))
-	get := func(id, cookie string) *http.Response {
-		req, _ := http.NewRequest("GET", s.URL+"/api/assets/"+id, nil)
+	request := func(method, id, cookie string) *http.Response {
+		req, _ := http.NewRequest(method, s.URL+"/api/assets/"+id, nil)
 		req.Header.Set("Cookie", cookie)
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -160,7 +160,16 @@ func TestServeAsset(t *testing.T) {
 		cleanup(t, func() { res.Body.Close() })
 		return res
 	}
-	res := get(svg["asset"].(string), testCookie(s.URL))
+	get := func(id, cookie string) *http.Response { return request("GET", id, cookie) }
+	id := svg["asset"].(string)
+	// 郵便の画像を保存する前に、画面が本文を取らずに画像の有無を確かめる。
+	if res := request("HEAD", id, testCookie(s.URL)); res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/svg+xml" {
+		t.Errorf("HEAD: %d %v", res.StatusCode, res.Header)
+	}
+	if res := request("HEAD", id, ""); res.StatusCode == 200 {
+		t.Error("HEAD without the screen cookie")
+	}
+	res := get(id, testCookie(s.URL))
 	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/svg+xml" || strings.Contains(string(body), "script") {
 		t.Fatalf("svg: %d %v %s", res.StatusCode, res.Header, body)
