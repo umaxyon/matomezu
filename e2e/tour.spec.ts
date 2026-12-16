@@ -463,6 +463,9 @@ test("窓が低くて指す物がスクロールの外にあれば、見える�
   await page.setViewportSize({ width: 1266, height: 420 })
   await expect(leave).toBeInViewport({ ratio: 1 })
   await expect(missing).toHaveCount(0)
+  // 広げるとブラウザがスクロールの位置を縮める。それでも、離れると元の所へ戻る
+  await page.setViewportSize({ width: 1266, height: 600 })
+  await expect(leave).toBeInViewport({ ratio: 1 })
   // 前の、上にある物のスポットへ戻ると、ずらした所も戻る
   for (let at = 7; at >= 5; at--) {
     await page.keyboard.press("ArrowLeft")
