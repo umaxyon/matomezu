@@ -17,9 +17,8 @@ import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
-import { seenBoxIn } from "../stand/seen-box"
+import { useOpenedInSight } from "../stand/use-opened-in-sight"
 import { TOOLBOX_LANDMARK } from "../usage-tour/page-tour-landmarks"
-import { fitInside } from "../utils/fit"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import { Tip } from "../utils/Tip"
 import styles from "./ToolboxView.module.css"
@@ -183,11 +182,7 @@ function ToolPanel({
     return () => window.removeEventListener("keydown", onEscape, true)
   }, [open, setOpen])
   const panel = useRef<HTMLFieldSetElement>(null)
-  const [shift, setShift] = useState(0)
-  useLayoutEffect(() => {
-    if (open) setShift(shiftInto(panel.current))
-    else setShift(0)
-  }, [open])
+  const { x: shift } = useOpenedInSight(ref, panel, open)
   const placingHere = placing !== null && items.includes(placing as ItemId)
   return (
     <div ref={ref} className={styles.panelHost}>
@@ -225,18 +220,6 @@ function ToolPanel({
       )}
     </div>
   )
-}
-
-// ボタンの左にそろえて開いたパネル el を、見えている所（切る箱と画面の重なり）に収めるために左右へずらす幅（入り切らなければ左をそろえる）
-function shiftInto(el: HTMLElement | null): number {
-  if (!el) return 0
-  const r = el.getBoundingClientRect()
-  const seen = seenBoxIn(el, document.documentElement, {
-    within: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
-  })
-  if (!seen) return 0
-  const at = fitInside({ x: r.left - seen.left, y: 0 }, { w: r.width, h: 0 }, { w: seen.right - seen.left, h: 0 })
-  return at.x + seen.left - r.left
 }
 
 // 「その他のツール」のアイコン: 上向きの山

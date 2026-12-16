@@ -147,10 +147,10 @@ export const DE_DATA = {
   "@matomezu/data:Option B: use a product": "Option B: Produkt verwenden",
   "@matomezu/data:Option C: hire a company": "Option C: Firma beauftragen",
   "@matomezu/data:Cost": "Kosten",
-  "@matomezu/data:Speed": "Geschwindigkeit",
+  "@matomezu/data:Speed": "Tempo",
   "@matomezu/data:Freedom": "Freiheit",
-  "@matomezu/data:Ease of upkeep": "Wartungsfreundlichkeit",
-  "@matomezu/data:Peace of mind": "Sicherheitsgefühl",
+  "@matomezu/data:Ease of upkeep": "Wartbarkeit",
+  "@matomezu/data:Peace of mind": "Sicherheit",
   "@matomezu/data:Inquiries by month": "Anfragen pro Monat",
   "@matomezu/data:The table the number cards of “Talk it over with numbers” use":
     "Die Tabelle, die die Zahlenkarten von “Mit Zahlen besprechen” verwenden",

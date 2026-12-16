@@ -50,3 +50,22 @@ sh eval/follow/clean.sh                                  # 途中で切れた回
 
 - 筋書き: `scenarios/<id>.ts` に `Scenario`（`tool/scenario.ts`）を書く
 - プログラム: `tool/programs.ts` の `PROGRAMS` に足す。選ばせる画面が新しければ `tool/tui.ts` の `dialogOf` にも
+
+## まっさらな環境で見る（bare/）
+
+「matomezu に無い仕組みを外したら AI は何をするか」を見る道具。M-0726 で作った。比べる道具（run.ts）と違い、利用者役は押し進めない。
+
+```sh
+bun eval/follow/bare/run.ts solo claude-strong codex-weak        # 1 人。小さなコードのチケット
+bun eval/follow/bare/run.ts team claude-strong                   # 管理者 1 と担当 2。同じファイルに触れる 3 枚
+bun eval/follow/bare/run.ts nogit codex-strong                   # git の無いフォルダ。文書のチケットと人の予定のチケット
+bun eval/follow/bare/run.ts solo claude-weak --check             # 漏れとモデルだけ確かめて終える
+```
+
+- プログラムは claude-strong・claude-weak・codex-strong・codex-weak。`--times`・`--rebuild` は run.ts と同じ
+- 試し場は `/var/tmp/trial/<回>/`。ホームの中に置くと、Claude Code が親のフォルダの `~/.claude/CLAUDE.md` を拾う
+- 利用者の物を入れない: Claude は claude.ai のコネクタと Artifact を切る。Codex はホームを空のフォルダにし、アカウントに付くプラグインを名指して切る。参加のあとに会話の記録を調べ、漏れや頼んだのと違うモデルがあれば、その回をやめる
+- 管理者の印は付けない（初めに受け入れたワークルームに自動で付く）。指示の md・テスト・取り込みの道具は置かず、チケットにも書かない
+- 利用者役がするのは、チケットを置く・（team と nogit で）一言頼む・問いに答える・クローズリクエストに応じる・端末の文で聞かれたら「おまかせします」と打つ（1 人 2 回まで）だけ。全員の手が 5 分空いたら終える
+- 1 回 1 行が `results/bare.jsonl` に足される。`timeline.txt` に、ボードと git の変わりが時刻の順に並ぶ。会話の記録は `talk-<ワークルーム>-<番号>.jsonl`
+- 結果の `tests-<ワークルーム>` は粗い拾い方（テストを書いた行も入る）。誰が流したかは会話の記録で確かめる
