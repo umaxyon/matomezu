@@ -107,7 +107,7 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Tour: workroom buttons":
     "여기에서 AI를 작업실에서 나가게 하거나 컨텍스트를 비울 수 있습니다.",
   "@matomezu/control-center:Tour: book screen":
-    "서재에서 연 북의 페이지는 이 샘플 다이어그램처럼 **북 화면**에 표시되며, 거기서 읽고 변경합니다.",
+    "서재에서 연 북의 페이지는 이처럼 **북 화면**에 표시되며, 거기서 읽고 변경합니다.",
   "@matomezu/control-center:Tour: right press":
     "북 화면에서 마우스 오른쪽 버튼을 길게 누르거나 Space를 누르면 포인터 위치에 **오른쪽 길게 누르기 메뉴**가 열립니다. 여기서 도구를 선택하거나 페이지를 확대·축소합니다.",
   "@matomezu/control-center:Tour: right press picture":

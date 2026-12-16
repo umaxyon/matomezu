@@ -36,12 +36,17 @@ const USAGE_SPOT_FIELDS = z.strictObject({
   // ツアー用データを作るアクション（ツアーの tourData のどれか）の id。ツアー用データを作ったら、そのアクションが返した物（MadeBookSchema の形）のブックを、
   // ツアーのスクリーンに開いてから見せる（絵 picture は出さない）。作らなかったツアー（ビジターの窓など）では開かず、picture があれば絵を出す
   madeBook: TEXT.optional(),
+  // ブック madeBook を作らなかったツアーで、landmark と view の代わりに指す物（picture も無いときに書く）
+  withoutBook: z.strictObject({ landmark: enumRef(LANDMARK.id), view: TEXT.optional() }).optional(),
   // madeBook と同じく、アクションが返した物（MadeScreenSchema の形）のスクリーンを、ツアーのスクリーンとして開いてから見せる。madeBook とは一緒に書けない
   madeScreen: TEXT.optional(),
 })
 const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.madeScreen === undefined, {
   path: ["madeScreen"],
   message: "madeBook and madeScreen cannot both be written",
+}).refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
+  path: ["withoutBook"],
+  message: "withoutBook needs madeBook, and cannot be written with picture",
 })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
