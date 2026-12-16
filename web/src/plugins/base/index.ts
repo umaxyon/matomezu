@@ -458,6 +458,7 @@ import {
   BINDER_BACKGROUND_LAID,
   BINDER_BACKGROUND_LAY_SET,
   type CONTENT_HIDDEN,
+  PAGE_OPEN_SPLIT,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
   STAGE_SPLIT,
@@ -1273,6 +1274,7 @@ export const BASE = defineBuiltin(
       BOOK_SCREEN_CLOSE,
       SPLIT_BACK,
       SCREEN_CANCEL,
+      PAGE_OPEN_SPLIT,
       STAGE_SPLIT,
       STAGE_UNSPLIT,
       STAGE_CLOSE,
@@ -1844,6 +1846,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-delete": typeof BINDER_DELETE
     "@matomezu/base:page-add-after": typeof PAGE_ADD_AFTER
     "@matomezu/base:page-duplicate": typeof PAGE_DUPLICATE_COMMAND
+    "@matomezu/base:page-open-split": typeof PAGE_OPEN_SPLIT
     "@matomezu/base:page-delete": typeof PAGE_DELETE
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS
     "@matomezu/base:page-settings-of": typeof PAGE_SETTINGS_OF
