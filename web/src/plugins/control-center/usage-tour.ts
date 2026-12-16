@@ -129,6 +129,7 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the screen: the control center (its screen buttons, participants and workroom frame), the book screen and the right press menu, and where to find settings and the usage tours.",
   data: {
+    order: 10,
     tourData: [TOUR_BOOK_MAKE],
     needsExamples: true,
     visitors: "without-tour-data",

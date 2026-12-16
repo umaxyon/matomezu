@@ -75,8 +75,12 @@ const TOUR_DATA = z.array(TEXT).min(1)
 // ツアー用データに、このツアーを名乗った作例（作例の usageTour）を使うか: true なら、名乗った作例が 1 つも無い組み立てでは、一覧に出さない（スポットのツアーが visitors で、ツアー用データを作らずに出せると名乗っていれば、そのように出す）
 const NEEDS_EXAMPLES = z.literal(true).optional()
 
+// 一覧での並びの番号（小さいほど上。書かなければ、番号のある物の後ろに、機能台帳に入った順で並ぶ）
+const ORDER = z.number().int().min(1).optional()
+
 // スポットの並びを見せるツアー
 const SPOT_TOUR = z.strictObject({
+  order: ORDER,
   spots: z.array(USAGE_SPOT).min(1).max(MAX_SPOTS),
   tourData: TOUR_DATA.optional(),
   // ビジターの窓での出し方: without-tour-data なら、ツアー用データを作らずに出す（要る作例の無い組み立てでも、同じように出す）。言わなければ、ツアー用データのあるツアーはビジターの窓の一覧に出さない
@@ -85,6 +89,7 @@ const SPOT_TOUR = z.strictObject({
 })
 // ツアーの場面の並び scenes を、ツアー用データの上で利用者に押させて見せるツアー（ビジターの窓には出さない）。ending は最後のツアーの場面のあとの説明
 const SCENE_TOUR = z.strictObject({
+  order: ORDER,
   scenes: z.array(USAGE_SCENE).min(1).max(MAX_SCENES),
   ending: z.strictObject({ title: TEXT, text: TEXT, picture: PICTURE }),
   tourData: TOUR_DATA,
@@ -101,6 +106,12 @@ export const USAGE_TOUR = kit.defineEnum({
 export type SpotTourData = z.output<typeof SPOT_TOUR>
 export type SceneTourData = z.output<typeof SCENE_TOUR>
 export type UsageTourData = z.output<typeof USAGE_TOUR.value>
+
+// 使い方のツアーの値を、一覧に並べる順に返す
+export const usageToursOf = (catalog: Parameters<typeof enumValuesOf>[0]) =>
+  enumValuesOf(catalog, USAGE_TOUR.id)
+    .map(v => ({ id: v.id, title: v.title, data: v.data as UsageTourData }))
+    .sort((a, b) => (a.data.order ?? Number.MAX_SAFE_INTEGER) - (b.data.order ?? Number.MAX_SAFE_INTEGER))
 
 // ツアーの場面の並びを見せるツアーか
 export const isSceneTour = (data: UsageTourData): data is SceneTourData => "scenes" in data

@@ -74,6 +74,7 @@ export const PAGE_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of editing pages: making a book in the library, the page on the stage, switching tools, the footer row, adding a page, placing shapes, undo, the bird tool and telling an AI about a shape with it.",
   data: {
+    order: 30,
     tourData: [PAGE_TOUR_BOOK_MAKE.id, TOUR_AI_MAKE.id],
     needsExamples: true,
     spots: [
