@@ -66,7 +66,7 @@ import {
   type SETTINGS_LANES_LANDMARK,
   type SETTINGS_ROWS_LANDMARK,
   type SETTINGS_TAGS_LANDMARK,
-  type STORY_ARROW_LANDMARK,
+  type STORY_BOARD_LANDMARK,
   type STORY_CARD_LANDMARK,
   type STORY_FINISH_LANDMARK,
   type STORY_MAP_LANDMARK,
@@ -74,7 +74,10 @@ import {
   STORY_MAP_TOUR,
   type STORY_MAP_ZOOM_LANDMARK,
   type STORY_NEW_LANDMARK,
+  type STORY_NUMBER_LANDMARK,
   type STORY_PROGRESS_LANDMARK,
+  type STORY_PROMPT_LANDMARK,
+  type STORY_SIDE_LANDMARK,
   TASKBOARD_LANDMARKS,
   TASKBOARD_TOUR,
   type TASKBOARD_WHOLE_LANDMARK,
@@ -280,7 +283,10 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:story-map": typeof STORY_MAP_LANDMARK
     "@matomezu/taskboard:story-map-switch": typeof STORY_MAP_SWITCH_LANDMARK
     "@matomezu/taskboard:story-card": typeof STORY_CARD_LANDMARK
-    "@matomezu/taskboard:story-arrow": typeof STORY_ARROW_LANDMARK
+    "@matomezu/taskboard:story-side": typeof STORY_SIDE_LANDMARK
+    "@matomezu/taskboard:story-number": typeof STORY_NUMBER_LANDMARK
+    "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT_LANDMARK
+    "@matomezu/taskboard:story-board": typeof STORY_BOARD_LANDMARK
     "@matomezu/taskboard:story-progress": typeof STORY_PROGRESS_LANDMARK
     "@matomezu/taskboard:story-finish": typeof STORY_FINISH_LANDMARK
     "@matomezu/taskboard:story-new": typeof STORY_NEW_LANDMARK

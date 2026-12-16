@@ -4,14 +4,17 @@
 import { kit } from "../kit"
 import { TOUR_PROJECT_MAKE, TOUR_SETTINGS, TOUR_STORY } from "./data"
 import {
-  STORY_ARROW_LANDMARK,
+  STORY_BOARD_LANDMARK,
   STORY_CARD_LANDMARK,
   STORY_FINISH_LANDMARK,
   STORY_MAP_LANDMARKS,
   STORY_MAP_SWITCH_LANDMARK,
   STORY_MAP_ZOOM_LANDMARK,
   STORY_NEW_LANDMARK,
+  STORY_NUMBER_LANDMARK,
   STORY_PROGRESS_LANDMARK,
+  STORY_PROMPT_LANDMARK,
+  STORY_SIDE_LANDMARK,
 } from "./map-landmarks"
 import {
   SETTINGS_GENERAL_LANDMARK,
@@ -214,17 +217,20 @@ export const STORY_MAP_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR,
   title: "Story map tour",
   aiDescription:
-    "A usage tour of the story map, on a project made for the tour: the story cards and arrows, the progress of a story, finishing and adding a story, and the zoom.",
+    "A usage tour of the story map, on a project made for the tour: adding a story, the story cards and arrows, the panel of a story (its number, prompt, progress, finishing, and its board), and the zoom.",
   data: {
     order: 60,
     tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Story map tour: switch"), landmark: STORY_MAP_SWITCH_LANDMARK.id, view },
+      { text: kit.message("Story map tour: add"), landmark: STORY_NEW_LANDMARK.id, view },
       { text: kit.message("Story map tour: card"), landmark: STORY_CARD_LANDMARK.id, view },
-      { text: kit.message("Story map tour: arrow"), landmark: STORY_ARROW_LANDMARK.id, view },
+      { text: kit.message("Story map tour: side"), landmark: STORY_SIDE_LANDMARK.id, view },
+      { text: kit.message("Story map tour: number"), landmark: STORY_NUMBER_LANDMARK.id, view },
+      { text: kit.message("Story map tour: prompt"), landmark: STORY_PROMPT_LANDMARK.id, view },
       { text: kit.message("Story map tour: progress"), landmark: STORY_PROGRESS_LANDMARK.id, view },
       { text: kit.message("Story map tour: finish"), landmark: STORY_FINISH_LANDMARK.id, view },
-      { text: kit.message("Story map tour: add"), landmark: STORY_NEW_LANDMARK.id, view },
+      { text: kit.message("Story map tour: board"), landmark: STORY_BOARD_LANDMARK.id, view },
       { text: kit.message("Story map tour: zoom"), landmark: STORY_MAP_ZOOM_LANDMARK.id, view },
     ],
   },
@@ -257,6 +263,7 @@ export const TICKET_TOUR = kit.defineEnumValue({
         text: kit.message("Ticket tour: number"),
         landmark: TICKET_NUMBER_LANDMARK.id,
         picture: TICKET_NUMBER_PICTURE.id,
+        pictureBelow: true,
         ...onTicket,
       },
       { text: kit.message("Ticket tour: assignees"), landmark: TICKET_ASSIGNEES_LANDMARK.id, ...onTicket },

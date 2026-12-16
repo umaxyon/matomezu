@@ -189,7 +189,7 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
         focus={next}
         keyScope={TOUR_SCOPE}
         above={opened}
-        wide={picture !== undefined}
+        wide={picture !== undefined && !spot.pictureBelow}
         settle={{ of: `${run.key}:${run.at}`, moving, expects }}
       >
         {pointed => (
@@ -213,7 +213,7 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
                 inheritSize
               />
             ) : (
-              <div className={styles.withPicture}>
+              <div className={styles.withPicture} data-below={spot.pictureBelow}>
                 <CompactMarkdown
                   className={styles.text}
                   text={spot.text}
