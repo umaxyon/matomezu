@@ -381,7 +381,7 @@ test("web/src/plugins/base/text/page-font-widths.ts は配るフォントから�
   )
 })
 
-test("配る @font-face のどれで描いても、字の幅は表と同じ（字体の間で幅の違う字は、後ろの字体が受け持たない）", async () => {
+test("配る @font-face のどれで描いても、字の幅は表と同じで、記号の幅が言語別の置き換えで変わらない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
   const copy = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await copy.exited).toBe(0)
