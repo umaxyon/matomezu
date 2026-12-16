@@ -54,6 +54,7 @@ import { CalloutsView } from "./CalloutsView"
 import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
 import { ANSWER, PAGE_OPEN, SETTLE } from "./ids"
+import { PreviousAnswer } from "./PreviousAnswer"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
@@ -144,6 +145,7 @@ export function Asked({
         {sheet === NO_ANSWER_SHEET && <p className={styles.state}>{t("Not asked yet")}</p>}
         <header className={styles.head}>
           <QuestionAsker book={book} workroom={asker} named className={styles.headAsker} />
+          <PreviousAnswer book={book} className={styles.headPrevious} />
           <span className={styles.count}>
             {at + 1} / {binder.pages.length}
           </span>

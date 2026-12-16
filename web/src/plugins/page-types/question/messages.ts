@@ -59,6 +59,7 @@ export const QUESTION_MESSAGES = defineMessages({
   ", ": { en: ", ", ja: "、" },
   Questions: { en: "Questions", ja: "問い" },
   Check: { en: "Check", ja: "確かめる" },
+  "Previous answers": { en: "Previous answers", ja: "前回の回答" },
   "Answers are kept as you go": {
     en: "Your answers are kept as you go. You can come back and continue later",
     ja: "答えはその都度残ります。あとで続きから答えられます",

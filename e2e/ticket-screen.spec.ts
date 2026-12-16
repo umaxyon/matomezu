@@ -606,6 +606,73 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
 })
 
+test("クエスチョンの「前回の回答」を押すと、クエスチョンを上に残し、下半分のチケットスクリーンの右に前回の回答が出る。途中の答えは残る。低い窓では全画面で開き、戻ると続きから答えられる", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const ask = async (title: string, question: string) => {
+    const args = { title, questions: [{ title: "名前", question }] }
+    const asked = await aiPerform(page, { action: "@matomezu/question:question-ask", args }, ai)
+    expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+    const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+    await page.goto(placeUrl([bookScreen([{ book, page: pages[0]! }])]))
+    await expect(page.getByText(question)).toBeVisible()
+  }
+  const link = page.getByRole("button", { name: "前回の回答" })
+  const write = page.getByRole("textbox", { name: "ほかの答え・補足" })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // 前にサブミットした物が無ければ、リンクは無い
+  await ask("はじめの相談", "この物の名前は？")
+  await expect(link).toHaveCount(0)
+  await write.fill("巣箱がよい")
+  await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("button", { name: "サブミット" }).click()
+  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+
+  await ask("次の相談", "では色は？")
+  await write.fill("書きかけの答え")
+  // 広いときは、問いの並びの「確かめる」の下に間を空けて出る
+  await expect(link).toHaveCount(1)
+  const check = (await page.getByRole("button", { name: /確かめる/ }).boundingBox())!
+  expect((await link.boundingBox())!.y).toBeGreaterThan(check.y + check.height + 10)
+  // 狭いときは、頭の行の右に出る（右上のしおりの帯に隠れない）
+  await page.setViewportSize({ width: 600, height: 900 })
+  await expect(link).toHaveCount(1)
+  const head = (await link.boundingBox())!
+  expect(head.x).toBeGreaterThan(300)
+  expect(head.y).toBeGreaterThan(44)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await link.click()
+  const side = page.getByRole("region", { name: "クエスチョン" })
+  await expect(side.getByText("巣箱がよい")).toBeVisible()
+  await expect(page.getByRole("button", { name: /「はじめの相談」/ })).toBeVisible()
+  await expect(write).toHaveValue("書きかけの答え")
+  await expect
+    .poll(async () => {
+      const top = (await write.boundingBox())!
+      const below = (await side.boundingBox())!
+      return top.y < 450 && below.y >= 440
+    })
+    .toBe(true)
+  // もう見えていれば、場所を動かさずそのまま
+  await link.click()
+  await expect(page.getByRole("region", { name: "チケット" })).toHaveCount(1)
+
+  // 分けられない低い窓: 全画面で開き、戻るとクエスチョンの続き
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await ask("三つめの相談", "では形は？")
+  await write.fill("丸がよい")
+  await link.click()
+  await expect(side.getByText("巣箱がよい")).toBeVisible()
+  await expect(write).not.toBeInViewport()
+  await page.goBack()
+  await expect(write).toBeInViewport()
+  await expect(write).toHaveValue("丸がよい")
+})
+
 test("クエスチョンの図の「元のページを開く」で「分割で開く」を選ぶと、同じブックのステージを分けて、右に元のページを開く。もう分けていれば右を替える", async ({
   page,
 }) => {
