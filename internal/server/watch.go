@@ -48,7 +48,6 @@ type wakeItem struct {
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
 	asUser      bool         // 頭に as-user の印が付いている
-	approved    bool         // 利用者が承認した、ほかのホストからの 1 通（送り手のホストの requests が変わっても、印を外さない。pending_message.go）
 	body        string       // AI 間メッセージの本文（JSON の文字列にした物。改行を受ける通り道には、送り手の行のあとの行で流す）
 	pointed     bool         // 1 回の知らせに入りきらず、通り道に「届いた」だけを渡した（本文は呼び出しの返事で渡す）
 	replyOnly   bool         // 通り道の AI のプログラムにその会話が無かった（absent）。呼び出しの返事だけで渡す
@@ -63,8 +62,9 @@ type wakeItem struct {
 	toRoom   string // 送り先のワークルームの名前
 	gist     string // 本文の頭（gistOf。送り手に捨てた事を知らせるときに、どの 1 通かを示す）
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
-	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
-	undelivered bool
+	// unapproved は、送り手のホストが as-user なので承認を待たずに入れた 1 通の、承認待ちの形（ほかは無い）。渡す前に as-user でなくなったら asUser を外し、
+	// 通り道に貸していなければ承認待ちへ移す（followPeerLines・putWakesLocked）
+	unapproved *pendingMessage
 	// cancelEnvelope は、ほかのホストから運ばれた、キャンセルを運ぶ封筒の id（送り手へのキャンセルの知らせ。起動し直したあと、同じ封筒を二度入れないよう覚え直す。wake_kept.go）
 	cancelEnvelope string
 

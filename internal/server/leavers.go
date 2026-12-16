@@ -7,7 +7,7 @@ package server
 // ほかの外れ方（利用者が外した・セッションが終わった・前のワークルームを消して新しく始めた）では、全部を捨てる。
 // AI が送り手の AI 間メッセージを、受け取られる前に捨てたら（キューの上限で押し出したときも）、送り手の AI に知らせる: 同じホストなら送り手の参加者に起こす知らせ、
 // ほかのホストなら送り手のホストへ POST /peer/v1/message-dropped で運び、そのホストが送り手のワークルームの AI に知らせる（答えは待たず、届かなければ知らせない）。
-// 届かなかった結果の先を書いた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせるので、ここでは知らせない
+// 承認待ちのまま捨てた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせる
 //
 // 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運べた 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
 // 控えに無い id（常駐を起動し直す前に送った物・古い物から忘れた物・ほかのホストへ送った物）は知らせない。知らせる相手は、送った参加者がまだ受け入れ済みのときだけその参加者
@@ -123,7 +123,6 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 		for i := range h.pending {
 			if h.pending[i].Receiver == id && !h.pending[i].pinned {
 				h.pending[i].Receiver = successor
-				moved[h.pending[i].ID] = true
 				pendingMoved = true
 			}
 		}
@@ -167,7 +166,7 @@ func (h *Hub) dropReturnedHeld(id string) {
 
 // tellDroppedHeld は、受け取られる前に捨てた知らせ it が、AI が送り手の AI 間メッセージなら、捨てた訳 why を送り手に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) tellDroppedHeld(it wakeItem, why string) {
-	if it.kind != wakeMessage || it.fromRoom == "" || it.undelivered {
+	if it.kind != wakeMessage || it.fromRoom == "" {
 		return
 	}
 	logWake("%d (%s) for participant %s dropped (%s)", it.seq, it.kind, it.participant, why)

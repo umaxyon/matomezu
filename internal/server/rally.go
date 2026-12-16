@@ -65,12 +65,12 @@ func (h *Hub) rallyStop(d delivery) {
 	if h.ralliesStopped == nil {
 		h.ralliesStopped = map[rallyKey]bool{}
 	}
+	if needsApproval(d) {
+		return // 送り先は、承認の前に届いた事も知らない
+	}
 	k, limit := rallyOf(d)
 	if !h.ralliesStopped[k] {
 		h.ralliesStopped[k] = true
-		if needsApproval(d) {
-			return // 送り先は、承認の前に届いた事も知らない
-		}
 		h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyStoppedForRecipient(d, limit))})
 	}
 }
@@ -86,12 +86,10 @@ func (h *Hub) rallyPasses(d delivery) bool {
 	}
 	k, _ := rallyOf(d)
 	h.rallies[k]++
-	if h.ralliesStopped[k] {
+	if h.ralliesStopped[k] && !needsApproval(d) {
 		// 止めたあとで、どちらかの利用者が話しかけて数が戻った。送り先に、また届くことを先に知らせる（続けて返してよいと分かるように）
 		delete(h.ralliesStopped, k)
-		if !needsApproval(d) {
-			h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyResumedForRecipient(d))})
-		}
+		h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyResumedForRecipient(d))})
 	}
 	return true
 }

@@ -341,6 +341,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.loadReplies(); err != nil {
 		return nil, err
 	}
+	h.settleKeptMessages()
 	if err := h.loadApprovalWaits(); err != nil {
 		return nil, err
 	}

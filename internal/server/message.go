@@ -258,17 +258,18 @@ func (h *Hub) deliver(d delivery) bool {
 		h.rallyResetHeld(d.to)
 	}
 	h.markSeenHeld(e.ID)
-	if needsApproval(d) {
-		h.addPendingHeld(d, h.replyBody(d))
+	switch {
+	case needsApproval(d):
+		h.addPendingHeld(pendingOf(d))
+		return true
+	case d.peer != "":
+		h.enqueuePeerMessage(pendingOf(d), true)
 		return true
 	}
 	head := messageHead(e.From.Workroom, d.asUser)
-	if d.peer != "" {
-		head = remoteMessageHead(e.From.Workroom, d.host, d.asUser)
-	}
 	body := h.replyBody(d)
-	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: d.peer, asUser: d.asUser,
-		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, undelivered: e.Undelivered}
+	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: d.asUser,
+		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned}
 	if e.Sender == "ai" {
 		it.from, it.fromRoom = d.from, e.From.Workroom
 	}

@@ -295,6 +295,10 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if out, err := a.Perform(fromWindow(keep, id)); err != nil || !out.OK {
 		t.Fatalf("q3 = %+v, %v", out, err)
 	}
+	waitFor(t, "q3 waits", func() bool { _, ok := pendingOn("残す"); return ok })
+	if !b.ApprovePending("q3") {
+		t.Fatal("q3 is not pending")
+	}
 	waitFor(t, "b keeps q3", func() bool { b.mu.Lock(); defer b.mu.Unlock(); _, ok := b.replies.get("q3"); return ok })
 	rec = a.pairedHostRecords()[0]
 	if out, err := a.Perform(performOne("@matomezu/network:paired-host-remove", json.RawMessage(`{}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {

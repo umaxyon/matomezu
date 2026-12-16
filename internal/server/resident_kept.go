@@ -57,6 +57,14 @@ type keptReply struct {
 	Peer      string                     `json:"peer,omitempty"`
 }
 
+func keepReply(id string, w replyWait) keptReply {
+	return keptReply{ID: id, To: w.to, Recipient: w.recipient, Plugin: w.plugin, Peer: w.peer}
+}
+
+func (k keptReply) wait() replyWait {
+	return replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer}
+}
+
 // loadReplies は、置き場所に残した返事を待つ 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
 func (h *Hub) loadReplies() error {
 	h.replies.changed = h.saveRepliesLocked
@@ -66,7 +74,7 @@ func (h *Hub) loadReplies() error {
 		return err
 	}
 	for _, k := range kept {
-		h.replies.load(k.ID, replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer})
+		h.replies.load(k.ID, k.wait())
 	}
 	h.repliesKept = body
 	return nil
@@ -76,7 +84,7 @@ func (h *Hub) loadReplies() error {
 func (h *Hub) saveRepliesLocked() {
 	kept := []keptReply{}
 	h.replies.each(func(id string, w replyWait) {
-		kept = append(kept, keptReply{ID: id, To: w.to, Recipient: w.recipient, Plugin: w.plugin, Peer: w.peer})
+		kept = append(kept, keepReply(id, w))
 	})
 	putResident(h.store, repliesRecord, kept, &h.repliesKept)
 }
