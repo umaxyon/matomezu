@@ -88,7 +88,7 @@ func TestPendingOutlivesARestart(t *testing.T) {
 	s2, again := joinWorld(t, store)
 	got := pendingNow(again)
 	if len(got) != 1 || got[0].ID != "m1" || got[0].Receiver != b || got[0].SenderHostName != "h2" || got[0].toRoom != "すずめ" ||
-		got[0].rally != (rallyKey{fromHost: "H2", fromRoom: "ひよこ", to: b}) {
+		got[0].rallyKey() != (rallyKey{fromHost: "H2", fromRoom: "ひよこ", to: b}) {
 		t.Fatalf("pending = %+v", got)
 	}
 	fromHost(again, b, "m1", "hi")

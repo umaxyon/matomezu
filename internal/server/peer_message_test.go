@@ -111,7 +111,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	}
 }
 
-// キューに残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
+// キューに残っている印つきの行は、利用者が ask-user に戻すと承認待ちへ移り、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -133,9 +133,11 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	set("ask-user")
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "頼み"` {
+	waitFor(t, "it waits for the approval", func() bool { return len(pendingNow(b)) == 1 })
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "頼み"` {
 		t.Fatalf("wakes = %q", got)
 	}
+	set("as-user")
 	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（返事の送り先をもう引けない）
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "もう 1 つ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)

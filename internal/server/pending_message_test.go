@@ -156,20 +156,6 @@ func TestUserTalkingKeepsThePending(t *testing.T) {
 	}
 }
 
-// 送り先の参加者が参加者でなくなったら、承認待ちは知らせずに消える
-func TestLeavingReceiverDropsThePendingSilently(t *testing.T) {
-	t.Parallel()
-	s, hub := joinWorld(t, joinStore(t))
-	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
-	fromHost(hub, b, "m1", "hello")
-	if _, out := postPerform(t, s.URL, `{"action":"@matomezu/base:participant-remove","args":{},"on":{"record":"`+b+`"},"lang":"ja","now":"2026-11-08T02:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
-		t.Fatalf("remove = %s", out)
-	}
-	if n := len(pendingNow(hub)); n != 0 {
-		t.Fatalf("pending after the receiver left = %d", n)
-	}
-}
-
 // 承認待ちを作るのは、ほかのホストから届いて、利用者の頼みの印が付かない物だけ。
 // 同じホストの中の物（印の有無によらず）と、as-user のホストから届いた物は作らない
 func TestOnlyAnUnmarkedMessageFromAnotherHostMakesAPending(t *testing.T) {
@@ -255,7 +241,7 @@ func TestAnApprovedMessageKeepsItsMark(t *testing.T) {
 	}
 }
 
-// 返事を待つ 1 通は、承認したときに封筒の id を添えて届く。キャンセルしたら、返事を待つ覚えも忘れる
+// 返事を待つ 1 通は、承認したときに封筒の id を添えて届く、そのときから返事を待つ
 func TestAPendingThatTakesAReply(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -266,6 +252,11 @@ func TestAPendingThatTakesAReply(t *testing.T) {
 		hub.mu.Lock()
 		hub.deliver(d)
 		hub.mu.Unlock()
+	}
+	// 承認の前は、id を知っていても返事できない
+	body, _ := json.Marshal(map[string]any{"replyTo": "q1", "args": map[string]int{"n": 1}})
+	if got, _ := call(t, "POST", s.URL+"/api/ai/message", string(body), map[string]string{aiwire.ParticipantHeader: b}); !strings.Contains(got, `"no-reply-wait"`) {
+		t.Fatalf("reply before the approval = %s", got)
 	}
 	answerPending(t, s.URL, "/api/message/approve", "q1")
 	answerPending(t, s.URL, "/api/message/cancel", "q2")
@@ -289,9 +280,9 @@ func TestPendingKeepsAtMostTheQueueSizePerReceiver(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	hub.mu.Lock()
-	hub.addPendingHeld(remoteDelivery(a, "other", "t"), "")
+	hub.addPendingHeld(pendingOf(remoteDelivery(a, "other", "t")))
 	for i := 0; i <= wakeQueueMax; i++ {
-		hub.addPendingHeld(remoteDelivery(b, fmt.Sprintf("m%d", i), "t"), "")
+		hub.addPendingHeld(pendingOf(remoteDelivery(b, fmt.Sprintf("m%d", i), "t")))
 	}
 	got := append([]pendingMessage(nil), hub.pending...)
 	hub.mu.Unlock()
@@ -356,25 +347,6 @@ func TestSendingToTheSenderKeepsThePending(t *testing.T) {
 	}
 }
 
-// 承認の前に送り先の参加者が外れたら、捨てた事を送り手に知らせる
-func TestAPendingDroppedByLeavingIsToldToTheSender(t *testing.T) {
-	t.Parallel()
-	as, bs, a, b := pairedWorlds(t)
-	lb := aliasIn(t, a)
-	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
-	s2 := joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
-	if sent := sendTo(t, as.URL, s1, lb, "s2", "question"); !sent.OK {
-		t.Fatalf("sent = %+v", sent)
-	}
-	if _, out := postPerform(t, bs.URL, `{"action":"@matomezu/base:participant-remove","args":{},"on":{"record":"`+s2+`"},"lang":"ja","now":"2026-11-08T02:00:00.000Z"}`); !strings.Contains(out, `"ok":true`) {
-		t.Fatalf("remove = %s", out)
-	}
-	if n := len(pendingNow(b)); n != 0 {
-		t.Fatalf("pending = %d", n)
-	}
-	waitFor(t, "the drop on A", func() bool { return len(wakesWith(a, "100", `was dropped before that AI took it`)) == 1 })
-}
-
 // 承認待ちの無い id の承認・キャンセルは not-pending。body の無い呼び出しは 400
 func TestPendingRoutesRefuseUnknownIDs(t *testing.T) {
 	t.Parallel()
@@ -387,5 +359,121 @@ func TestPendingRoutesRefuseUnknownIDs(t *testing.T) {
 	}
 	if _, out := send(t, "POST", s.URL+"/api/message/approve", "{}", nil); !strings.Contains(out, "must be") {
 		t.Fatalf("empty body = %s", out)
+	}
+}
+
+// markedDelivery は、remoteDelivery の、送り手のホストが as-user の物
+func markedDelivery(to, id, text string) delivery {
+	d := remoteDelivery(to, id, text)
+	d.asUser = true
+	return d
+}
+
+// 印の付く物として届いた行は、渡す前に送り手のホストが as-user でなくなったら、AI に渡らずに承認待ちへ移る。通り道に貸していた物は、渡せずに戻ったときに移る
+func TestAnUntakenMessageWaitsWhenTheHostIsNoLongerAsUser(t *testing.T) {
+	t.Parallel()
+	for _, lent := range []bool{false, true} {
+		s, hub := joinWorld(t, joinStore(t))
+		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+		d := markedDelivery(b, "m1", "hi")
+		d.envelope.Reply = true
+		hub.mu.Lock()
+		hub.deliver(d)
+		if lent {
+			hub.wakeQueue[b][0].lentTo = 999
+		}
+		hub.followPeerLines(map[string]bool{"H2": true}, map[string]bool{})
+		if lent {
+			if len(hub.pending) != 0 {
+				t.Fatal("a lent message moved before it came back")
+			}
+			q := hub.wakeQueue[b]
+			q[0].lentTo = 0
+			hub.putWakesLocked(b, q)
+		}
+		_, waits := hub.replies.get("m1")
+		hub.mu.Unlock()
+		if waits {
+			t.Fatal("it takes a reply before the approval")
+		}
+		if got := approvedWakes(t, hub, "200"); len(got) != 1 || !strings.HasSuffix(got[0], asUserMark+`: "hi" (replyTo "m1")`) {
+			t.Fatalf("lent %v: wakes = %q", lent, got)
+		}
+	}
+}
+
+// 起動し直したとき、同じ 1 通がキューと承認待ちの両方にあれば 1 つに揃える: 印の付いた行（承認の途中で止まった）なら承認待ちを、印の無い行（先に届ける版が残した）なら行を外す
+func TestAMessageInBothPlacesIsSettledAfterARestart(t *testing.T) {
+	t.Parallel()
+	for _, marked := range []bool{true, false} {
+		store := joinStore(t)
+		s, hub := joinWorld(t, store)
+		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+		hub.mu.Lock()
+		hub.addPendingHeld(pendingOf(remoteDelivery(b, "m1", "hi")))
+		hub.enqueueWake(wakeItem{participant: b, kind: wakeMessage, line: "the kept line", peer: "H2", asUser: marked, envelope: "m1"})
+		hub.mu.Unlock()
+		_, again := joinWorld(t, store)
+		pending, lines := len(pendingNow(again)), len(wakesWith(again, "200", "the kept line"))
+		if marked && (pending != 0 || lines != 1) || !marked && (pending != 1 || lines != 0) {
+			t.Fatalf("marked %v: pending %d, lines %d", marked, pending, lines)
+		}
+	}
+}
+
+// 承認の要る 1 通が AI ラリーの上限を超えても、送り先の参加者には何も入らない。そのあと as-user で届いても「また届く」は出ない
+func TestAStoppedRallyOfPendingsTellsTheReceiverNothing(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	hub.mu.Lock()
+	for i := range 2 {
+		d := remoteDelivery(b, fmt.Sprintf("m%d", i), "hi")
+		d.limit = 1
+		if hub.deliver(d) != (i == 0) {
+			t.Fatalf("message %d", i)
+		}
+	}
+	hub.mu.Unlock()
+	if got := wakesWith(hub, "200", ""); len(got) != 0 {
+		t.Fatalf("wakes = %q", got)
+	}
+	hub.mu.Lock()
+	hub.deliver(markedDelivery(b, "m9", "marked"))
+	hub.mu.Unlock()
+	if got := wakesWith(hub, "200", ""); len(got) != 1 || !strings.Contains(got[0], "marked") {
+		t.Fatalf("wakes = %q", got)
+	}
+}
+
+// 送り先の参加者が受け取る前に捨てた 1 通は、承認の前でもあとでも、送り手に知らせる: 参加者が外れた・承認待ちが多すぎて押し出した
+func TestADroppedMessageIsToldToTheSender(t *testing.T) {
+	t.Parallel()
+	as, bs, a, b := pairedWorlds(t)
+	lb := aliasIn(t, a)
+	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
+	for _, c := range []struct {
+		room string
+		drop func(s2 string, p pendingMessage)
+	}{
+		{"before", func(s2 string, _ pendingMessage) { userDoes(t, b, "@matomezu/base:participant-remove", s2) }},
+		{"after", func(s2 string, p pendingMessage) {
+			b.ApprovePending(p.ID)
+			userDoes(t, b, "@matomezu/base:participant-remove", s2)
+		}},
+		{"pushed", func(s2 string, _ pendingMessage) {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			for i := range wakeQueueMax {
+				b.addPendingHeld(pendingOf(remoteDelivery(s2, fmt.Sprintf("m%d", i), "t")))
+			}
+		}},
+	} {
+		s2 := joinedIn(t, bs.URL, "L"+c.room, "20"+c.room, "S"+c.room, c.room)
+		if sent := sendTo(t, as.URL, s1, lb, c.room, "question"); !sent.OK {
+			t.Fatalf("sent = %+v", sent)
+		}
+		c.drop(s2, pendingNow(b)[0])
+		waitFor(t, "the drop on A: "+c.room, func() bool { return len(wakesWith(a, "100", `"`+c.room+`" on host "`+lb+`" was dropped`)) == 1 })
 	}
 }
