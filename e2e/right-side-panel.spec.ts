@@ -54,6 +54,15 @@ test("窓が右サイドパネルの幅より狭ければ、右サイドパネ�
   await expect(rightSidePanel(page)).toContainText("印刷プレビュー")
   expect(Math.round((await rightSidePanel(page).boundingBox())!.width)).toBe(260)
   expect(await widths(page)).toEqual([0])
+  // 文字の選択肢は、1 行に入り切らなければ次の行へ送り、切れない
+  await page.setViewportSize({ width: 190, height: 700 })
+  const order = rightSidePanel(page).getByRole("group", { name: "区画を数える順" }).last()
+  const last = order.getByText("縦に進むのが先")
+  const edge = (await order.boundingBox())!
+  const text = (await last.boundingBox())!
+  expect(text.x + text.width).toBeLessThanOrEqual(edge.x + edge.width)
+  expect(text.y).toBeGreaterThan((await order.getByText("横に進むのが先").boundingBox())!.y)
+  await page.setViewportSize({ width: 260, height: 700 })
   await page.keyboard.press("Escape")
   await expect(rightSidePanel(page)).toHaveCount(0)
   expect(await widths(page)).toEqual([260])

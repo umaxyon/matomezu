@@ -397,6 +397,7 @@ export {
   useAnchorShapeRef,
   useAnchorsScroll,
   useAnchorTextRef,
+  useOpenedInSight,
   useRevealable,
   useScreenRegionRef,
   useStandAway,
