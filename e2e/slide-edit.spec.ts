@@ -1,8 +1,9 @@
 // 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・揃える・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
-import { aiWrite, fullIds } from "./helpers/ai"
+import { aiWrite, fullIds, userPerform } from "./helpers/ai"
 import { items, onPaper, paper } from "./helpers/paper"
+import { splitWith } from "./helpers/split"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const ellipse = (id: string, x: number) => ({
@@ -33,6 +34,7 @@ test.use({
 })
 
 const WIDE_WIDTH = 1280
+const SPANISH = "@matomezu/language-es:es"
 
 // 紙の上の点（1280 幅の px）の画面の座標
 async function at(page: Page, x: number, y: number) {
@@ -249,6 +251,42 @@ test("複数を選んだバーは全体の右の端にそろえて立ち、「�
     "aria-pressed",
     "true",
   )
+})
+
+test("「揃える」のパネルは、分けて狭くなったステージでも長い訳でも、ステージの中に収まり、ボタンの名前は隣と重ならない", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await openFirstBook(page)
+  await splitWith(page, "スライド")
+  const stage = page.getByRole("region", { name: "ステージ" }).first()
+  const right = (await stage.boundingBox())!.x + (await stage.boundingBox())!.width
+  // 左のステージの形を 2 つ選ぶ（バーは右の形の右の端にそろい、パネルをそのまま開くとステージの外へ出る）
+  await stage.locator('[data-item="e1"]').click()
+  await stage.locator('[data-item="e2"]').click({ modifiers: ["ControlOrMeta"] })
+  expect(
+    (await userPerform(page, "@matomezu/base:settings-set", { values: { "@matomezu/base:lang": SPANISH } })).ok,
+  ).toBe(true)
+  await expect(page.locator("html")).toHaveAttribute("lang", "es")
+  await page.locator("[data-bar]").getByRole("button", { name: "Alinear" }).click()
+  const menu = page.getByRole("menu", { name: "Alinear" })
+  await expect(menu).toBeVisible()
+  const box = (await menu.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(right + 1)
+  expect(box.y + box.height).toBeLessThanOrEqual(768)
+  const spilled = await menu.getByRole("menuitem").evaluateAll(els =>
+    els
+      .filter(e => {
+        const name = document.createRange()
+        name.selectNodeContents(e.querySelector("span")!)
+        const [a, b] = [name.getBoundingClientRect(), e.getBoundingClientRect()]
+        return a.left < b.left - 1 || a.right > b.right + 1
+      })
+      .map(e => e.textContent),
+  )
+  expect(spilled).toEqual([])
 })
 
 test("ピクトの足元にキャプションを出すシェイプを選ぶと、ピクトの四隅と枠の左右だけにつまみが出て、ピクトの右下の角を引くとピクトが大きくなる", async ({

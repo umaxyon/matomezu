@@ -4,6 +4,7 @@
 import type { Locator } from "@playwright/test"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
+import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
 
@@ -14,6 +15,7 @@ const NOW = "2026-11-12T00:00:00.000Z"
 // 利用者として行うアクションの、言葉と時刻
 const AT_NOW = { lang: "ja", now: NOW }
 const TICKET = "@matomezu/taskboard:ticket"
+const LONG_TITLE = "一覧の列の配置と、狭い窓で開いたときの見出しの並べ方についての相談"
 // チケット ticket のチケットスクリーンがカレントスクリーンになっている場所の URL（後ろにブックスクリーン c2 とコントロールセンター c1）
 const open = (ticket: string) =>
   placeUrl([controlCenterScreen, bookScreen([{ book: null }]), ticketScreen(ticket)], ["c2", "c1", "c3"])
@@ -540,7 +542,7 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
     {
       action: "@matomezu/question:question-ask",
       args: {
-        title: "配置の相談",
+        title: LONG_TITLE,
         questions: [
           {
             title: "配置",
@@ -559,11 +561,18 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
-  await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
+  await screen.getByRole("button", { name: `「${LONG_TITLE}」 答えています` }).click()
   const side = page.getByRole("region", { name: "クエスチョン" })
   await expect(side.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(side.getByText("この物の名前は？")).toBeVisible()
   await expect(side.getByText("答えていない").first()).toBeVisible()
+  await stillBox(side)
+  // 閉じるボタンは、題が長くても枠の中にあり、右上にぶら下がるしおりと重ならない
+  const close = (await side.getByRole("button", { name: "閉じる" }).boundingBox())!
+  const pane = (await side.boundingBox())!
+  expect(close.x + close.width).toBeLessThanOrEqual(pane.x + pane.width)
+  const bookmark = (await page.locator('button[class*="bookmark_"]').first().boundingBox())!
+  expect(close.x).toBeGreaterThanOrEqual(bookmark.x + bookmark.width)
   // ［答える］は「開く／分割で開く」を聞き、分割で開くと、チケットスクリーンを残してブックのクエスチョン（最初の問い）を開く
   await side.getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
@@ -808,6 +817,16 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   await expect(page.locator("[data-workroom-panel]")).toBeVisible()
   const history = page.locator('[data-column="history"]')
   await expect(history).toContainText("取りかかり")
+  // 窓が狭くて列に読める幅が残らないと、吹き出しは次の行へ送られ、問うた AI の鳥も同じ行に並ぶ
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const line = history.locator("li li").filter({ hasText: "枠からの相談" })
+  const time = (await line.locator("span").first().boundingBox())!
+  const bubble = (await line.getByRole("button", { name: "枠からの相談" }).boundingBox())!
+  expect(bubble.width).toBeGreaterThanOrEqual(130)
+  expect(bubble.y).toBeGreaterThanOrEqual(time.y + time.height)
+  const bird = (await line.locator("[class*=said_] > :last-child").boundingBox())!
+  expect(bird.x).toBeGreaterThan(bubble.x + bubble.width)
+  expect(Math.abs(bird.y + bird.height / 2 - (bubble.y + bubble.height / 2))).toBeLessThan(3)
   await history.getByRole("button", { name: "「枠からの相談」 答えています" }).click()
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()

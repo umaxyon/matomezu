@@ -31,6 +31,20 @@ test.use({
 
 const frameOf = (page: Page) => page.frameLocator("iframe[title='説明']")
 const iframeOf = (page: Page) => page.locator("iframe[title='説明']")
+// WebKit は枠の手前の紙が押すのを受ける。枠の中の要素を目印に、倍率を含めた画面の位置で押す
+async function clickInPaper(page: Page, selector: string, button: "left" | "right" = "left") {
+  const el = frameOf(page).locator(selector)
+  await expect(el).toBeVisible()
+  await el.scrollIntoViewIfNeeded()
+  const at = await iframeOf(page).evaluate((frame: HTMLIFrameElement, selector) => {
+    const box = frame.getBoundingClientRect()
+    const r = frame.contentDocument!.querySelector(selector)!.getBoundingClientRect()
+    const scale = box.width / frame.contentWindow!.innerWidth
+    return { x: box.left + (r.left + r.width / 2) * scale, y: box.top + (r.top + r.height / 2) * scale }
+  }, selector)
+  await page.mouse.click(at.x, at.y, { button })
+}
+
 // 右ボタンの長押しで出すミニマップの台（拡大縮小の帯も入る）と、見えている範囲の四角
 const map = (page: Page) => page.locator("[data-minimap=picker]")
 const seen = (page: Page) => map(page).locator("[data-minimap-seen]")
@@ -92,6 +106,7 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
   await expect(frame.getByRole("heading", { name: "報告 & 予定" })).toBeVisible()
   await expect(frame.getByRole("heading", { name: "報告 & 予定" })).toHaveCSS("color", "rgb(200, 0, 0)")
   const iframe = page.locator("iframe[title='説明']")
+  await expect(iframe).toHaveAttribute("sandbox", "allow-same-origin")
   expect((await iframe.boundingBox())!.width).toBeCloseTo(794, -1)
   await expect.poll(async () => (await iframe.boundingBox())!.height).toBeGreaterThan(1500)
   expect(await iframe.evaluate((f: HTMLIFrameElement) => f.contentDocument!.title)).not.toBe("ran")
@@ -112,27 +127,18 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
 test("#… のリンクは文書の中へスクロールし、外のリンクは新しいタブで開く", async ({ page, context }) => {
   await openFirstBook(page)
   const frame = frameOf(page)
-  await frame.getByRole("link", { name: "終わりへ" }).click()
+  await clickInPaper(page, 'a[href="#end"]')
   await expect(frame.getByText("終わり", { exact: true })).toBeInViewport()
   await context.route("https://example.com/**", route => route.fulfill({ body: "outside" }))
   const opened = context.waitForEvent("page")
-  await frame.getByRole("link", { name: "外へ" }).click()
+  await clickInPaper(page, 'a[href="https://example.com/"]')
   expect((await opened).url()).toBe("https://example.com/")
 })
 
-test("鳥ツールで字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", { tag: "@chromium" }, async ({
-  page,
-}) => {
-  const ai = await joinedAiAuth()
-  await openFirstBook(page)
-  await expect(frameOf(page).getByText("午後")).toBeVisible()
-  await switchTool(page, "@matomezu/base:bird")
-  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
-  const { from, to } = await wordEnds(page, "会議を")
-  await dragSelect(page, from, to)
+async function expectNoteOnWord(page: Page, ai: Awaited<ReturnType<typeof joinedAiAuth>>, y: number) {
   await expect(tellStand(page)).toBeVisible()
   const stand = (await tellStand(page).boundingBox())!
-  expect(Math.abs(stand.y - to.y)).toBeLessThan(80)
+  expect(Math.abs(stand.y - y)).toBeLessThan(80)
   await noteText(tellStand(page)).fill("ここを直して")
   await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
   await expect(page.getByRole("button", { name: "伝言を開く" })).toBeVisible()
@@ -153,6 +159,19 @@ test("鳥ツールで字を選ぶと、その字のそばにスタンドが出�
         ),
     )
     .toBe(1)
+}
+
+test("鳥ツールで字を選ぶと、その字のそばにスタンドが出る。伝言は原文の字の所に付く", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await switchTool(page, "@matomezu/base:bird")
+  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
+  const { from, to } = await wordEnds(page, "会議を")
+  await dragSelect(page, from, to)
+  await expectNoteOnWord(page, ai, to.y)
 })
 
 test("鳥ツールで字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", { tag: "@chromium" }, async ({
@@ -170,12 +189,28 @@ test("鳥ツールで字を選んで出たスタンドは、書きかけが無�
   await expect(tellStand(page)).toHaveCount(0)
 })
 
+// Chromium は枠の中で押したまま動かすのに CDP が要る（上の 2 件）。WebKit は手前の紙で受けて字を選ぶ
+test("WebKit で紙の上から枠の字を選び、鳥ツールで伝言を付ける", async ({ page, browserName }) => {
+  test.skip(browserName !== "webkit", "枠内のイベントが届かない WebKit の操作")
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await switchTool(page, "@matomezu/base:bird")
+  await expect(frameOf(page).getByText("午後")).toHaveCSS("cursor", /url\(.*\) 2 2, default/)
+  const { from, to } = await wordEnds(page, "会議を")
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 5 })
+  await page.mouse.up()
+  await expectNoteOnWord(page, ai, to.y)
+})
+
 test("右クリックで HTML のページのメニューが出る。枠の中を押すと閉じる", async ({ page }) => {
   await openFirstBook(page)
-  await frameOf(page).getByText("午後").click({ button: "right" })
+  await clickInPaper(page, "b", "right")
   await expect(page.getByRole("menuitem", { name: "基本設定…" })).toBeVisible()
   // 枠の中の押しは外の文書へ届かないので、枠の文書でも受けて閉じる
-  await frameOf(page).getByRole("heading", { name: "報告 & 予定" }).click()
+  await clickInPaper(page, "h1")
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
@@ -209,7 +244,7 @@ test("枠の中で動かしたあとに Space を押すと、右プレスメニ�
   const box = (await iframeOf(page).boundingBox())!
   // 枠の外（左の余白）から枠の中へ入り、中で大きく動かす
   await page.mouse.move(box.x - 100, 300)
-  await frameOf(page).getByText("午後").click()
+  await clickInPaper(page, "b")
   const at = { x: box.x + 600, y: 500 }
   await page.mouse.move(at.x, at.y, { steps: 5 })
   await page.keyboard.press("Space")
@@ -224,7 +259,7 @@ test("枠の中で押したキーも効く: Mod+F で検索を開き、当たり
 }) => {
   await openFirstBook(page)
   const iframe = page.locator("iframe[title='説明']")
-  await frameOf(page).getByText("午後").click()
+  await clickInPaper(page, "b")
   await page.keyboard.press("ControlOrMeta+f")
   const dialog = page.getByRole("dialog", { name: "検索ダイアログ" })
   await expect(dialog).toBeVisible()
@@ -363,7 +398,7 @@ test("倍率を変えても、#… のリンクと検索の当たりは、その
       return top >= view.top && top + r.height * scale <= view.bottom
     }, selector)
   await expect.poll(() => shown("#end")).toBe(false)
-  await frameOf(page).getByRole("link", { name: "終わりへ" }).click()
+  await clickInPaper(page, 'a[href="#end"]')
   await expect.poll(() => shown("#end")).toBe(true)
   await expect.poll(() => shown("b")).toBe(false)
   // 検索の当たり（上の段落の字）を見せる（キーは枠の中で押したまま）
