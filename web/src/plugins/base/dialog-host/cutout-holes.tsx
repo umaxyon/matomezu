@@ -1,5 +1,5 @@
 // 幕から抜く所を測って描く部品: 指す物を抜いて重ねるモーダル（CutoutModal.tsx）と、抜いた所だけを押せる幕（PressCurtain.tsx）が使う
-import { type RefObject, useEffect, useId, useLayoutEffect, useState } from "react"
+import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { sameData } from "../../../core/same"
 import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { bubbleAt, lowBubbleAt, type WindowBox } from "./cutout-place"
@@ -8,20 +8,50 @@ import styles from "./Dialog.module.css"
 // 抜いた所の、指す物からのゆとり
 const HOLE_GAP = 6
 
+// 落ち着くまで待つ物: of が替わるたびに（ツアーのスポットなど）、画面の動き moving が止まり、測った物が続けて同じになるまで待つ
+export interface Settle {
+  of: unknown
+  moving: () => boolean
+  expects: boolean // 指す物が在るはずか（無いうちは、描かれるのを少し待つ）
+}
+
+// 落ち着いたと見るまで、続けて同じでいる時間と、待つ時間の上限（指す物が無いままなら、短いほうで諦める）（ミリ秒）
+const STILL_MS = 80
+const LIMIT_MS = 1800
+const ABSENT_MS = 700
+
+// settle を渡すと、落ち着くまで settling が true（吹き出しは見せない）。その間の hole・at は測っている途中の物で、落ち着いたら動かない。
 // 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）。
 // どこに出しても指す物を隠すなら low が true で、吹き出しは印 data-low を付けて横長で低い形にする
 export function useHoles(
   target: () => WindowBox | null,
   also: (() => readonly WindowBox[]) | undefined,
   bubble: RefObject<HTMLElement | null>,
+  settle?: Settle,
 ) {
   const [hole, setHole] = useState<WindowBox | null>(null)
   const [extra, setExtra] = useState<readonly WindowBox[]>([])
   const [size, setSize] = useState({ width: 0, height: 0, low: false })
   const [view, setView] = useState(viewNow)
   const [lowFor, setLowFor] = useState<string | null>(null) // 吹き出しを横長で低くして出す、抜いた所と窓の大きさ（placeKey）
+  const [settledOf, setSettledOf] = useState<{ of: unknown } | null>(null) // 落ち着いた of
+  const of = settle?.of
+  const moving = useRef(settle?.moving)
+  moving.current = settle?.moving
+  const expects = useRef(false)
+  expects.current = settle?.expects ?? false
+  const progress = useRef({ of: undefined as unknown, since: 0, stillFrom: 0, key: "" })
   useEffect(() => {
     let frame = 0
+    const watch = (key: string, absent: boolean) => {
+      const p = progress.current
+      const now = performance.now()
+      if (p.since === 0 || p.of !== of) progress.current = { of, since: now, stillFrom: now, key }
+      else if (p.key !== key || moving.current?.()) progress.current = { ...p, stillFrom: now, key }
+      const { since, stillFrom } = progress.current
+      const still = now - stillFrom >= STILL_MS && (!absent || now - since >= ABSENT_MS)
+      if (still || now - since >= LIMIT_MS) setSettledOf(prev => (prev && prev.of === of ? prev : { of }))
+    }
     const measure = () => {
       const box = target()
       const next = box ? holeOf(box) : null
@@ -34,11 +64,16 @@ export function useHoles(
         const now = { width: b.offsetWidth, height: b.offsetHeight, low: b.dataset.low !== undefined }
         setSize(prev => (sameData(prev, now) ? prev : now))
       }
+      if (moving.current)
+        watch(
+          JSON.stringify([next, more, viewNow(), b && [b.offsetWidth, b.offsetHeight, b.dataset.low]]),
+          expects.current && !next,
+        )
       frame = requestAnimationFrame(measure)
     }
     measure()
     return () => cancelAnimationFrame(frame)
-  }, [target, also, bubble])
+  }, [target, also, bubble, of])
   // いつもの形で測って、どこに出しても指す物を隠すなら、抜いた所か窓の大きさが変わるまで、横長で低い形にする
   const placeKey = JSON.stringify([hole, extra, view])
   const low = lowFor === placeKey
@@ -47,7 +82,17 @@ export function useHoles(
   useLayoutEffect(() => {
     if (covers) setLowFor(placeKey)
   }, [covers, placeKey])
-  return { hole, extra, size, low, at: beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view) }
+  const settling = settle !== undefined && settledOf?.of !== of
+  const started = settledOf !== null // 1 度でも落ち着いたか
+  return {
+    hole,
+    extra,
+    size,
+    low,
+    settling,
+    started,
+    at: beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view),
+  }
 }
 
 // 今の窓の大きさ

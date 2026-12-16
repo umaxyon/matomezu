@@ -297,9 +297,15 @@ test("利用者パネルの ? で使い方のツアーの一覧を開き、「�
   await expect(tour.getByText(/ここに AI の情報が出ます/)).toBeVisible()
   await expect(missing).toHaveCount(0)
   for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight")
-  // ブックスクリーンのスポットは、ページの例として、書庫のサンプルの最初の図を大きく出して囲む
+  // ブックスクリーンのスポットは、ツアー用のブックを開いた本物のブックスクリーンを囲む
   await expect(tour.getByText("9 / 12")).toBeVisible()
-  await expect(page.locator("[data-example-look]")).toBeVisible()
+  await expect(page.locator("[data-example-look]")).toHaveCount(0)
+  await expect(
+    page
+      .getByRole("button", { name: /繰り返し/ })
+      .or(page.getByRole("tab", { name: /繰り返し/ }))
+      .first(),
+  ).toBeVisible()
   await expect(missing).toHaveCount(0)
   // 右プレスメニューは、ツアー用のブックの上に開いて囲む。ポインタが離れても、窓から焦点が外れても閉じない
   await page.keyboard.press("ArrowRight")
@@ -427,6 +433,66 @@ const STORY_MAP_POINTS = [
   '[data-story-map] button:has-text("ストーリー")',
   'span:has(> button[aria-label="全体を見せる"])',
 ]
+
+// 吹き出しが見えている間の、スポットの番号ごとの置き場所（毎こま記録する）。スポットが替わって落ち着いたあとに動けば、2 つ以上になる
+async function recordBubbles(page: Page): Promise<() => Promise<Record<string, string[]>>> {
+  await page.evaluate(() => {
+    const seen: Record<string, string[]> = {}
+    Object.assign(window, { bubblesSeen: seen })
+    const look = () => {
+      const tour = document.querySelector("dialog[data-cutout]")
+      const bubble = tour?.querySelector(":scope > div:last-child")
+      const at = bubble?.textContent?.match(/(\d+) \/ \d+/)?.[1]
+      if (tour && bubble && at && !tour.hasAttribute("data-settling")) {
+        const r = bubble.getBoundingClientRect()
+        const place = [r.left, r.top, r.width, r.height].map(Math.round).join(" ")
+        const places = seen[at] ?? []
+        seen[at] = places
+        if (places.at(-1) !== place) places.push(place)
+      }
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  return () => page.evaluate(() => (window as unknown as { bubblesSeen: Record<string, string[]> }).bubblesSeen)
+}
+
+for (const [name, spots] of [
+  ["タスクボード", TASKBOARD_SPOTS],
+  ["画面のあらまし", 12],
+] as const)
+  test(`アニメーションのある画面でも、ツアー「${name}」の吹き出しは、画面が落ち着いてから出て、出たあとは動かない`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await page.goto(CONTROL_CENTER_URL)
+    await page.getByRole("button", { name: "使い方のツアー" }).click()
+    const row = page
+      .getByRole("dialog", { name: "使い方のツアー" })
+      .getByRole("listitem")
+      .filter({ hasText: new RegExp(`^${name}`) })
+    const seen = await recordBubbles(page)
+    await row.getByRole("button", { name: "始める" }).click()
+    const tour = page.getByRole("dialog", { name: "ツアー" })
+    for (let at = 1; at <= spots; at++) {
+      await expect(tour.getByText(`${at} / ${spots}`)).toBeVisible()
+      await expect(page.locator("dialog[data-cutout]:not([data-settling])")).toBeVisible()
+      await page.waitForFunction(() =>
+        document
+          .getAnimations()
+          .every(a => a.effect?.getComputedTiming().endTime === Infinity || a.playState !== "running"),
+      )
+      await afterFrames(page)
+      if (name === "画面のあらまし" && at === 10) {
+        // 右プレスメニューは、滑り込み終えたブックスクリーンの真ん中に開く
+        const tool = (await page.locator("[data-picker]").getByRole("button", { name: "選択ツール" }).boundingBox())!
+        expect(Math.round(tool.x + tool.width / 2)).toBe(Math.round(page.viewportSize()!.width / 2))
+      }
+      if (at < spots) await page.keyboard.press("ArrowRight")
+    }
+    const moved = Object.entries(await seen()).filter(([, places]) => places.length > 1)
+    expect(moved).toEqual([])
+  })
 
 test("窓が小さく、どこに出しても指す物を隠す吹き出しは、横長で低くして窓の下の端に出す", async ({ page }) => {
   await page.setViewportSize({ width: 1017, height: 635 })

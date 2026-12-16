@@ -18,8 +18,10 @@ import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
 import { landmarkElement, landmarkShownWith, presentLandmark } from "../landmark/landmarks"
+import { screenMoving } from "../landmark/moving"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
+import { CUTOUT_MARK } from "../utils/layer"
 import { TOUR_SCOPE } from "./commands"
 import { useEndTour } from "./hooks"
 import { SceneView } from "./SceneView"
@@ -94,7 +96,11 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
     const measure = () => {
       const r = perch.current?.getBoundingClientRect()
       const now = r && r.width > 0 ? { left: r.left, top: r.bottom, width: r.width } : null
-      still = now && was && now.left === was.left && now.top === was.top && now.width === was.width ? still + 1 : 0
+      const settling = perch.current?.closest("[data-settling]") // 吹き出しの置き場所がまだ決まらない
+      still =
+        !settling && now && was && now.left === was.left && now.top === was.top && now.width === was.width
+          ? still + 1
+          : 0
       was = now
       if (landedAt.current === shownAt.current) {
         if (now) perchAt.current = now
@@ -127,10 +133,15 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
   }, [run.at, asking])
   // ランドマークを指す間は、その準備を呼び、入れ物（メニューなど）の中の物なら見せたまま持ってもらう（スポットを離れたら離して戻す。ここに留まって終えるなら、準備は残す）
   const staying = useRef(false)
+  const preparing = useRef<() => boolean>(() => false) // ランドマークの準備を呼ぶのを待っているか
   useEffect(() => {
     if (!isLandmarkSpot(spot)) return
-    const release = presentLandmark(spot.landmark)
-    return () => release(staying.current)
+    const { release, waiting } = presentLandmark(spot.landmark)
+    preparing.current = waiting
+    return () => {
+      preparing.current = () => false
+      release(staying.current)
+    }
   }, [spot])
 
   const target = useCallback((): WindowBox | null => {
@@ -149,6 +160,9 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
     const box = el && el !== landmarkElement(spot.landmark) ? boxAround([el]) : null
     return box ? [box] : []
   }, [spot])
+  // 画面の遷移と準備が済むまでは、吹き出しを出さずに待つ（ツアーそのものの動きは数えない）
+  const moving = useCallback(() => preparing.current() || screenMoving(el => !el.closest(`[${CUTOUT_MARK}]`)), [])
+  const expects = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined)
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
@@ -172,6 +186,7 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
         keyScope={TOUR_SCOPE}
         above={opened}
         wide={picture !== undefined}
+        settle={{ of: `${run.key}:${run.at}`, moving, expects }}
       >
         {pointed => (
           <div className={styles.bubble}>

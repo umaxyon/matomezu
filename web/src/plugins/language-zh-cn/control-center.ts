@@ -101,7 +101,7 @@ export const ZH_CN_CONTROL_CENTER = {
   "@matomezu/control-center:Tour: workroom frame": "AI 的信息显示在这里。",
   "@matomezu/control-center:Tour: workroom buttons": "可在这里让 AI 离开，或清除其上下文。",
   "@matomezu/control-center:Tour: book screen":
-    "从书库打开的册会在**册界面**中显示其页面，如这张示例图，您可在此阅读和更改。",
+    "从书库打开的册会在**册界面**中显示其页面，就像这样，您可在此阅读和更改。",
   "@matomezu/control-center:Tour: right press":
     "在册界面中，按住鼠标右键（或按空格键），会在指针处打开**右键长按菜单**。可在其中选择工具或缩放页面。",
   "@matomezu/control-center:Tour: right press picture":

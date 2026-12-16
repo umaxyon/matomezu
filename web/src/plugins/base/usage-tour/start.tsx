@@ -71,6 +71,7 @@ export function useStartTourValue(): (id: string) => void {
       }
       const shown = (s: UsageSpot, made: TourMade): ShownSpot => {
         const opens = openedOf(s, made)
+        if (s.withoutBook && !opens) return { text: say(s.text), ...s.withoutBook }
         const instead = s.picture !== undefined && s.madeBook !== undefined && !opens // 指す物のあるブックを作らなかったので、絵で見せる
         return {
           text: say(s.text),
