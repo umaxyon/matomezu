@@ -3,7 +3,7 @@ package server
 // ほかのホストとの AI 間メッセージ: 送り手の常駐が、ペアリングしたホストの Pinned の口 POST /peer/v1/message に封筒 1 通を同期で運ぶ。
 // 送り手のホストは TLS で見た相手の鍵で決まり、封筒の From.Host と違えば断る（書き換えない）。送り先の参加者は受けたホストが引く。
 // 届く行には、送り手のホストエイリアスを添え、そのホストの requests が as-user なら印を付ける。
-// requests を ask-user に戻したら、キューに残っている印つきの行から印を外し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
+// requests を ask-user に戻したら、キューに残っている印つきの行を承認待ちへ移し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
 // つながらなかった・相手が受けなかったと答えた（確かに届いていない）ときは unreachable、常駐間通信プロトコルの版が合わないときは protocol-mismatch で断り、送ったのに答えが無ければ同じ封筒をもう 1 回送る（受けた側は同じ id を 1 通にする）。
 // それにも答えが無ければ、届いたかもしれないので no-answer で返す
 //
@@ -180,7 +180,10 @@ func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string,
 	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail}
 	if out.OK {
 		out.Delivers = aiwire.KnownDelivers(sent.Delivers) // 古い版の相手は、いつ渡るかを答えない
-		out.Alive = aliveOf(sent.Alive)                    // 古い版の相手は、生きているかを答えない
+		if sent.AwaitsUser {
+			out.Delivers = aiwire.DeliversUserApproval
+		}
+		out.Alive = aliveOf(sent.Alive) // 古い版の相手は、生きているかを答えない
 	}
 	return out, nil
 }
@@ -311,7 +314,7 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 			}
 			queued = h.queuedFor(d.to)
 			if needsApproval(d) {
-				queued.Delivers = aiwire.DeliversUserApproval
+				queued.Delivers, queued.AwaitsUser = aiwire.DeliversUnknown, true
 			}
 			return nil, true, queued
 		}

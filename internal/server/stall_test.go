@@ -138,7 +138,7 @@ func TestStallAndNudgesAreForgottenOnRestart(t *testing.T) {
 }
 
 // 停滞を知らせたあと、ターンが始まっただけ（ツールを使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
-// 承認待ちの AI 間メッセージがある間と、待つと答えた作業で利用者がまだ話していない間は停滞しない
+// 待つと答えた作業で利用者がまだ話していない間は停滞しない。承認待ちの AI 間メッセージがあっても停滞する
 func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

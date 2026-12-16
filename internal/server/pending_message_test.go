@@ -402,7 +402,7 @@ func TestAnUntakenMessageWaitsWhenTheHostIsNoLongerAsUser(t *testing.T) {
 	}
 }
 
-// 起動し直したとき、同じ 1 通がキューと承認待ちの両方にあれば 1 つに揃える: 印の付いた行（承認の途中で止まった）なら承認待ちを、印の無い行（先に届ける版が残した）なら行を外す
+// 起動し直したとき、同じ 1 通がキューと承認待ちの両方にあれば 1 つに揃える: 印の付いた行（承認の途中で止まった）なら承認待ちを、印の無い行（承認の前）なら行を外す
 func TestAMessageInBothPlacesIsSettledAfterARestart(t *testing.T) {
 	t.Parallel()
 	for _, marked := range []bool{true, false} {
