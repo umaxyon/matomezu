@@ -79,7 +79,7 @@ type MessageRequest struct {
 type MessageSent struct {
 	OK       bool   `json:"ok"`
 	Queued   bool   `json:"queued,omitempty"`
-	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUnknown
+	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUserApproval・aiwire.DeliversUnknown
 	// Alive は、受けたときに、送り先の AI が生きていたか（roomAlive・roomLapsed。ほかのホストが答えなければ roomUnknown。list_workrooms の alive と同じ）
 	Alive  string `json:"alive,omitempty"`
 	Reason string `json:"reason,omitempty"`
@@ -235,7 +235,7 @@ func (h *Hub) markSeenHeld(id string) bool {
 	return true
 }
 
-// deliver は、封筒 d.envelope を送り先の参加者 d.to のキューに入れる。同じ id の封筒は二度入れない。
+// deliver は、封筒 d.envelope を送り先の参加者 d.to のキューに入れる（利用者の承認が要る物は、承認待ちに入れるだけ。pending_message.go）。同じ id の封筒は二度入れない。
 // AI ラリーの上限を超える物は入れずに偽を返す（rally.go）（h.mu を持って呼ぶ）
 func (h *Hub) deliver(d delivery) bool {
 	e := d.envelope
@@ -253,11 +253,15 @@ func (h *Hub) deliver(d delivery) bool {
 	if !d.unrallied && !h.rallyPasses(d) {
 		return false
 	}
-	if d.peer != "" && e.Sender == "user" {
+	if d.peer != "" && d.asUser && e.Sender == "user" {
 		// ほかのホストの利用者が送り手の物も、届いたら送り先の AI ラリーの数を 0 に戻す（利用者が手を入れたとみなす）
 		h.rallyResetHeld(d.to)
 	}
 	h.markSeenHeld(e.ID)
+	if needsApproval(d) {
+		h.addPendingHeld(d, h.replyBody(d))
+		return true
+	}
 	head := messageHead(e.From.Workroom, d.asUser)
 	if d.peer != "" {
 		head = remoteMessageHead(e.From.Workroom, d.host, d.asUser)
@@ -269,7 +273,6 @@ func (h *Hub) deliver(d delivery) bool {
 		it.from, it.fromRoom = d.from, e.From.Workroom
 	}
 	h.enqueueWake(it)
-	h.addPendingHeld(d)
 	return true
 }
 

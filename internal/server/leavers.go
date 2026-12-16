@@ -52,15 +52,13 @@ func droppedLine(to, host, gist, why string) string {
 	return noticeHead + "your message to " + where + " was dropped before that AI took it (" + dropReason(why) + "): " + quote(gist) + "; send it again if it is still needed"
 }
 
-// movable は、外れた参加者のキューの知らせ it を、同じワークルームに入った参加者へ移すか（moved は、移した AI 間メッセージの封筒の id）
-func movable(it wakeItem, moved map[string]bool) bool {
+// movable は、外れた参加者のキューの知らせ it を、同じワークルームに入った参加者へ移すか
+func movable(it wakeItem) bool {
 	switch it.kind {
 	case wakeMessage:
 		return !it.pinned
 	case wakeHost, wakeAwaiting:
 		return true
-	case wakeMessageApproved, wakeMessageCancelled:
-		return it.envelope != "" && moved[it.envelope]
 	}
 	return false
 }
@@ -103,7 +101,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 			case it.lentTo != 0:
 				kept = append(kept, it)
 			case !it.replied.IsZero(): // 呼び出しの返事に載せた物は、渡せたとする
-			case successor != "" && movable(it, moved):
+			case successor != "" && movable(it):
 				if it.kind == wakeMessage && it.envelope != "" {
 					moved[it.envelope] = true
 				}
@@ -123,8 +121,9 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 			h.enqueueWake(it)
 		}
 		for i := range h.pending {
-			if h.pending[i].Receiver == id && moved[h.pending[i].ID] {
+			if h.pending[i].Receiver == id && !h.pending[i].pinned {
 				h.pending[i].Receiver = successor
+				moved[h.pending[i].ID] = true
 				pendingMoved = true
 			}
 		}

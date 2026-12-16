@@ -207,10 +207,7 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 	if w.peer != "" {
 		sent := h.replyToHost(w.peer, roomName(rooms, sender.Workroom), req)
 		h.mu.Lock()
-		if sent.OK {
-			// 返事できたので、その 1 通の承認待ちは知らせずに消す（ほかのホストの AI へ送ったときと同じ。pending_message.go）
-			h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.SenderHost == w.peer })
-		} else {
+		if !sent.OK {
 			h.keepReplyHeld(req.ReplyTo, w)
 		}
 		h.mu.Unlock()
@@ -225,10 +222,6 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}, nil
 	}
-	// 返事できたので、その 1 通の承認待ちは知らせずに消す（ペアリングしたホストが行ったレシーバーが送った 1 通。pending_message.go）
-	h.mu.Lock()
-	h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.Receiver == req.Participant })
-	h.mu.Unlock()
 	return MessageSent{OK: true, Result: done.Result}, nil
 }
 
