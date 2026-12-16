@@ -37,7 +37,7 @@ export function PressCurtain({
       .map(el => boxAround([el]))
     return boxes.filter(b => b !== null)
   }, [targets])
-  const { hole, extra, size, at } = useHoles(first, rest, bubble)
+  const { hole, extra, size, low, at } = useHoles(first, rest, bubble)
   const holes = hole ? [hole, ...extra] : []
 
   // パネルの高さは中身で変わるので、描くたびに置く隅を決め直す
@@ -129,6 +129,7 @@ export function PressCurtain({
         ref={bubble}
         className={styles.cutoutBubble}
         data-centered={hole ? undefined : ""}
+        data-low={low ? "" : undefined}
         style={{ left: at.left, top: at.top }}
       >
         {children}

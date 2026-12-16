@@ -10,7 +10,12 @@ import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Room = { id: string; name: string }
-type Project = { id: string; doneLane?: string; lanes: { kind: string; id: string; name: string; working?: true }[] }
+type Project = {
+  id: string
+  workingLane?: string
+  doneLane?: string
+  lanes: { kind: string; id: string; name: string }[]
+}
 type Ticket = { id: string; name: string; lane: string; assignees: string[] }
 
 const NAME = "ワンタッチのチケット"
@@ -26,7 +31,9 @@ async function openOnTicket(page: Page) {
   ).toMatchObject({ ok: true })
   await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const lane = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!.id
+  const lane = project.lanes.find(
+    l => l.kind === "lane" && l.id !== project.workingLane && l.id !== project.doneLane,
+  )!.id
   expect(
     (
       await aiPerform(page, {
@@ -149,7 +156,7 @@ test("個別指示で空室を担当にしたら書きかけを残し、送り�
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   await expect(bubble).toHaveCount(0)
   await chooseRecipient(page, "e2e")
-  const todo = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!
+  const todo = project.lanes.find(l => l.kind === "lane" && l.id !== project.workingLane && l.id !== project.doneLane)!
   await stand.getByRole("button", { name: /レーンを移す/ }).click()
   await expect(bubble).toHaveCount(0)
   await stand.getByRole("group", { name: "レーンを移す", exact: true }).getByRole("button", { name: todo.name }).click()
@@ -179,8 +186,8 @@ test("個別指示では空室も送り先に並び、伝言は送れない。�
   await noteText(stand).fill("")
   // 担当にする: 担当に入り（作業中のレーンへ移り）、スタンドは閉じる。開き直すと、覚えた空室でなく空室でない先頭が選ばれ、
   // 空室の行に（担当）が添わり、選べばボタンは「担当から外す」に替わる
-  const working = project.lanes.find(l => l.kind === "lane" && l.working)!
-  const todo = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!
+  const working = project.lanes.find(l => l.id === project.workingLane)!
+  const todo = project.lanes.find(l => l.kind === "lane" && l.id !== project.workingLane && l.id !== project.doneLane)!
   await stand.getByRole("button", { name: "担当にする" }).click()
   await expect.poll(async () => (await ticketNow(page)).assignees).toHaveLength(1)
   expect((await ticketNow(page)).lane).toBe(working.id)

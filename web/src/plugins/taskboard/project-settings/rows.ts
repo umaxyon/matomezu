@@ -3,7 +3,7 @@
 // 行は画面の中だけの鍵 key と、データの id（もうある行だけ。無い行は保存で新しく入る）を分けて持つ。もうある行は、開いたときの名前 was も持つ
 import type { z } from "zod"
 import { moved } from "../../base"
-import { DONE_LANE_CARD_SIZE, type LANE, NO_DONE_LANE, type Project, repeatedAt, type TAG, UNSORTED } from "../project"
+import { DONE_LANE_CARD_SIZE, type LANE, NO_LANE, type Project, repeatedAt, type TAG, UNSORTED } from "../project"
 
 type Lane = z.output<typeof LANE>
 type Tag = z.output<typeof TAG>
@@ -15,7 +15,7 @@ interface NamedRow {
   name: string
 }
 export type LaneRow =
-  | (NamedRow & { kind: "lane"; prompt: string; cardSize: LaneCardSize; working: boolean })
+  | (NamedRow & { kind: "lane"; prompt: string; cardSize: LaneCardSize })
   | { key: string; kind: "unsorted"; shown: boolean }
 type LaneCardSize = Lane["cardSize"]
 export type TagRow = NamedRow & Omit<Tag, "id" | "name">
@@ -34,7 +34,6 @@ export const laneRowsOf = (project: Project): LaneRow[] =>
           name: l.name,
           prompt: l.prompt,
           cardSize: l.cardSize,
-          working: l.working === true,
         }
       : { key: UNSORTED_KEY, kind: "unsorted", shown: l.shown },
   )
@@ -76,15 +75,15 @@ export function moveRow<R extends { key: string }>(rows: readonly R[], dragging:
 }
 
 // ダイアログの行から、プロジェクトを直すアクションの引数を作る（名前は前後の空白を除く。空の名前の行は入れない）
-// 完了のレーンに選べる行: 名前のあるレーン（未分類の行と、名前が空の行は選べない）
+// 完了のレーン・作業中のレーンに選べる行: 名前のあるレーン（未分類の行と、名前が空の行は選べない）
 type NamedLaneRow = Extract<LaneRow, { kind: "lane" }>
-export const doneChoices = (lanes: readonly LaneRow[]): NamedLaneRow[] =>
+export const roleChoices = (lanes: readonly LaneRow[]): NamedLaneRow[] =>
   lanes.filter((l): l is NamedLaneRow => l.kind === "lane" && l.name.trim() !== "")
 
-// 完了のレーンは、選んだ行の鍵 doneKey から決める（もうある行は id、新しい行は名前で指す。行が無ければ none）
-export function doneLaneOf(lanes: readonly LaneRow[], doneKey: string): string {
-  const row = doneChoices(lanes).find(l => l.key === doneKey)
-  return row ? (row.id ?? row.name.trim()) : NO_DONE_LANE
+// 完了のレーン・作業中のレーンは、選んだ行の鍵 roleKey から決める（もうある行は id、新しい行は名前で指す。行が無ければ none）
+export function roleLaneOf(lanes: readonly LaneRow[], roleKey: string): string {
+  const row = roleChoices(lanes).find(l => l.key === roleKey)
+  return row ? (row.id ?? row.name.trim()) : NO_LANE
 }
 
 // 行 key を完了のレーンにした行の並び（その行のチケットサイズを small にする。あとで利用者が変えてよい。完了のレーンを外しても戻さない）。
@@ -92,9 +91,9 @@ export function doneLaneOf(lanes: readonly LaneRow[], doneKey: string): string {
 export const sizedAsDone = (lanes: readonly LaneRow[], key: string): LaneRow[] =>
   lanes.map(l => (l.key === key && l.kind === "lane" ? { ...l, cardSize: DONE_LANE_CARD_SIZE } : l))
 
-// 行 key を完了のレーンにしようとしたとき、ほかの行がもう完了のレーンなら、その行の今の名前（無ければ null）
-export function doneElsewhereOf(lanes: readonly LaneRow[], doneKey: string, key: string): string | null {
-  const other = doneChoices(lanes).find(l => l.key === doneKey)
+// 行 key を完了のレーン（作業中のレーン）にしようとしたとき、ほかの行 roleKey がもうその役なら、その行の今の名前（無ければ null）
+export function roleElsewhereOf(lanes: readonly LaneRow[], roleKey: string, key: string): string | null {
+  const other = roleChoices(lanes).find(l => l.key === roleKey)
   return other && other.key !== key ? other.name.trim() : null
 }
 
@@ -106,12 +105,12 @@ export function doneLaneBlocked(
   doneKey: string,
   tickets: readonly { project: string; lane: string }[],
 ): boolean {
-  const row = doneChoices(lanes).find(l => l.key === doneKey)
-  const next = row ? row.id : NO_DONE_LANE // 新しい行は id が無く、チケットもいない
-  const was = project.doneLane ?? NO_DONE_LANE
+  const row = roleChoices(lanes).find(l => l.key === doneKey)
+  const next = row ? row.id : NO_LANE // 新しい行は id が無く、チケットもいない
+  const was = project.doneLane ?? NO_LANE
   if (next === was) return false
   const used = new Set(tickets.filter(t => t.project === project.id).map(t => t.lane))
-  return [was, next].some(l => l !== undefined && l !== NO_DONE_LANE && used.has(l))
+  return [was, next].some(l => l !== undefined && l !== NO_LANE && used.has(l))
 }
 
 export function updateArgsOf(
@@ -120,6 +119,7 @@ export function updateArgsOf(
   lanes: readonly LaneRow[],
   tags: readonly TagRow[],
   doneKey: string,
+  workingKey: string,
   cardSize: Project["cardSize"],
   cardShows: Project["cardShows"],
   laneShows: Project["laneShows"],
@@ -130,7 +130,8 @@ export function updateArgsOf(
     cardShows,
     laneShows,
     prefix: prefix.trim(),
-    doneLane: doneLaneOf(lanes, doneKey),
+    doneLane: roleLaneOf(lanes, doneKey),
+    workingLane: roleLaneOf(lanes, workingKey),
     lanes: lanes.flatMap((l): (Lane | { kind: "unsorted"; shown: boolean } | Omit<Lane, "id">)[] => {
       if (l.kind === "unsorted") return [{ kind: "unsorted", shown: l.shown }]
       if (l.name.trim() === "") return []
@@ -141,7 +142,6 @@ export function updateArgsOf(
           name: l.name.trim(),
           prompt: l.prompt,
           cardSize: l.cardSize,
-          ...(l.working ? { working: true as const } : {}),
         },
       ]
     }),

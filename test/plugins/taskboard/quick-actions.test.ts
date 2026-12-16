@@ -6,9 +6,10 @@ import { fullProject, fullTicket } from "../../taskboard-fixtures"
 
 const project = fullProject({
   doneLane: "done",
+  workingLane: "doing",
   lanes: [
     { kind: "lane", id: "todo", name: "To do", prompt: "", cardSize: "inherit" },
-    { kind: "lane", id: "doing", name: "Doing", prompt: "", cardSize: "inherit", working: true },
+    { kind: "lane", id: "doing", name: "Doing", prompt: "", cardSize: "inherit" },
     { kind: "lane", id: "done", name: "Done", prompt: "", cardSize: "inherit" },
     { kind: "unsorted", shown: true },
   ],

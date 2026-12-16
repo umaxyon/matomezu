@@ -694,6 +694,10 @@ svg.cutoutCurtain {
 .cutoutBubble[data-wide] {
   width: min(640px, calc(100vw - 24px));
 }
+/* どこに出しても指す物を隠す吹き出し: 横長で低くして、窓の端に寄せる */
+.cutoutBubble[data-low] {
+  width: min(760px, calc(100vw - 24px));
+}
 /* 抜いた所だけを押せる幕（PressCurtain）: 窓の物より上、入力の補助（1000）より下。幕のほかは、後ろへ押すのを通す */
 .press {
   position: fixed;

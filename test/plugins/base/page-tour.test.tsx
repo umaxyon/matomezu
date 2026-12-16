@@ -392,11 +392,15 @@ test("useWindowOnlyWrites は、ツアー用データのあるツアーを始め
   expect(store.windowOnly()).toBe(false)
 })
 
-test("useWindowOnlyWrites は、ツアー用データの無いツアーでは false のまま、ビジターの窓ではいつも true", () => {
-  const { store } = sending()
+test("useWindowOnlyWrites は、作例が無いのでツアー用データを作らないツアーでは false のまま、ビジターの窓ではいつも true", () => {
+  const store = renderScreen({ plugins: BUILTIN_UI.filter(p => p.id !== "@matomezu/flowchart") })
   const drawn = writesDrawn(store)
   start(store, "画面のあらまし")
   expect(tourPanel()).toBeDefined()
+  for (let i = 0; i < 9; i++) press("次へ")
+  // 右プレスメニューは、ブックを作らないので絵で見せる
+  expect(screen.getByRole("img", { name: /開いた右プレスメニュー/ })).toBeDefined()
+  expect(screen.queryByText("（指す物は今の画面に出ていません）")).toBeNull()
   expect(new Set(drawn)).toEqual(new Set([false]))
   cleanup()
 
