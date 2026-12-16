@@ -1,7 +1,7 @@
 // ストーリーの本文（ストーリーの地図の右の枠）: 下に線を引いた小見出しの下に、ふだんは Markdown として見出しを小さく抑えて描いたラベルと鉛筆のボタンで、鉛筆を押すと原文の入力Form になる。
 // 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻る。直せないときは鉛筆を出さない。
 // 見出しの右に、プロンプトのボタン（StoryPromptButton。登録したストーリーで、使う側が prompt に渡したときだけ）を置く
-import { type ReactNode, useState } from "react"
+import { type ReactNode, type Ref, useState } from "react"
 import { PROBE_ARG, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { CompactMarkdown, controlClass, HelpButton, IconButton, TextArea } from "../../base/ui"
 import { PencilIcon } from "../icons"
@@ -72,7 +72,13 @@ export function StoryBody({
 }
 
 // ストーリー story のプロンプトのボタン（書いてあれば印を付ける。押すとプロンプトのダイアログを開く）と、その働きを出す「？」。プロンプトを書けなければ出さない
-export function StoryPromptButton({ story }: { story: Story }) {
+export function StoryPromptButton({
+  story,
+  buttonRef,
+}: {
+  story: Story
+  buttonRef: Ref<HTMLButtonElement> | undefined // 使い方のツアーのランドマーク
+}) {
   const t = useMessages(kit)
   const actions = useActions()
   const allowed = useAllowedOn(STORY_PROMPT.id, { prompt: PROBE_ARG }, { record: story.id }).ok
@@ -80,6 +86,7 @@ export function StoryPromptButton({ story }: { story: Story }) {
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         className={styles.promptButton}
         aria-label={t("Write the story prompt")}

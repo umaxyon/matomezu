@@ -92,6 +92,7 @@ for (const tour of tours) {
         const text = CORE_CATALOG.messages.get(spot.text)?.[lang] ?? ""
         const {
           picture: _picture,
+          pictureBelow: _below,
           madeBook: _madeBook,
           madeScreen: _madeScreen,
           withoutBook: _without,
