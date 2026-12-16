@@ -9,7 +9,7 @@ import { type SpotTourData, USAGE_TOURS_DIALOG } from "../../../web/src/plugins/
 import { BOOK_SCREEN } from "../../../web/src/plugins/base/window/slots"
 import { TICKET_SCREEN } from "../../../web/src/plugins/taskboard/ticket-screen"
 import { TICKET_TOUR } from "../../../web/src/plugins/taskboard/tour"
-import { TICKET_NAME_LANDMARK } from "../../../web/src/plugins/taskboard/tour/ticket-landmarks"
+import { TICKET_NUMBER_LANDMARK } from "../../../web/src/plugins/taskboard/tour/ticket-landmarks"
 import { pluginValueOf, WINDOW_PLACE } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
 import { renderScreen } from "../../screen"
@@ -71,6 +71,15 @@ test("どのスポットも、同じ 1 枚のチケットスクリーンの物�
   expect(currentScreen(win(store)).id).toBe(from)
 })
 
+test("番号のスポットは、開いたチケットの番号の絵を、スクリーンを開いたまま出す", async () => {
+  await start()
+  await press("次へ")
+  const parts = screen.getByRole("img", { name: "チケット番号の読み方の絵" }).querySelectorAll("b")
+  const number = landmarkElement(TICKET_NUMBER_LANDMARK.id)?.firstElementChild?.textContent
+  expect(number).toMatch(/^S02#.+-0004$/)
+  expect([...parts].map(b => b.textContent).join("")).toBe(number!)
+})
+
 test("ほかのチケットのスクリーンの物には、ランドマークを付けない", async () => {
   const { store } = await start()
   const { ticket } = currentScreen(win(store)).props as { ticket: string }
@@ -80,7 +89,7 @@ test("ほかのチケットのスクリーンの物には、ランドマーク�
   act(() => store.actions.closeTransientScreen(currentScreen(win(store)).id))
   act(() => void store.actions.openScreen(TICKET_SCREEN.id, { ticket: others[0] }))
   await frames()
-  expect(landmarkElement(TICKET_NAME_LANDMARK.id)).toBeNull()
+  expect(landmarkElement(TICKET_NUMBER_LANDMARK.id)).toBeNull()
 })
 
 test("スクリーンを見せるスポットからブックを見せるスポットへ移ると、前の 1 枚を閉じて開く。戻っても 1 枚だけ", async () => {

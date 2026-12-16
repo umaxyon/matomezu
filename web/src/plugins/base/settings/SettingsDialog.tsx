@@ -13,6 +13,7 @@ export function SettingsDialog({ args, onClose }: DialogProps<SettingsDialogArgs
     <Dialog
       title={t("Settings")}
       width={720}
+      maxWidth={820}
       height={480}
       onClose={onClose}
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
