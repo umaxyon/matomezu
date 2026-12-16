@@ -14,7 +14,6 @@ export const WAIT_NUDGE_MESSAGES = defineMessages({
     en: "Answer it on the screen of the AI program (it cannot be opened here)",
     ja: "AI のプログラムの画面で答えてください（ここには開く口がありません）",
   },
-  "Open the confirmation": { en: "Open the confirmation", ja: "確認を開く" },
   "{room} has waited {minutes} minutes": {
     en: "{room} has waited {minutes} minutes",
     ja: "{room} が {minutes} 分待っています",

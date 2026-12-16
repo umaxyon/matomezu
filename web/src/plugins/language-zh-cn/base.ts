@@ -1114,7 +1114,6 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Message from {room} waiting for approval": "来自 {room} 的消息等待批准",
   "@matomezu/base:Permission to use a tool": "使用工具的权限",
   "@matomezu/base:Answer it on the screen of the AI program": "请在 AI 程序的界面上回答（无法在此打开）",
-  "@matomezu/base:Open the confirmation": "打开确认",
   "@matomezu/base:{room} has waited {minutes} minutes": "{room} 已等待 {minutes} 分钟",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room} 在 {work} 中已 {minutes} 分钟没有动作，正在等待您的回答。等待的是：",

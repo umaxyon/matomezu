@@ -210,8 +210,8 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "このホストから届いた指示の扱い",
   },
   "Instructions of an AI": {
-    en: "An AI's instructions: the AI that gets one asks you before doing it",
-    ja: "AI の指示: 受け取った AI が、実行してよいかあなたに聞く",
+    en: "An AI's instructions: they do not reach your AI until you approve them",
+    ja: "AI の指示: あなたが承認するまで、あなたの AI に届かない",
   },
   "Instructions of the user": {
     en: "The user's instructions: treated like your own",

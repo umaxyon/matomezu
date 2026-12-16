@@ -1184,7 +1184,6 @@ export const KO_BASE = {
   "@matomezu/base:Message from {room} waiting for approval": "승인 대기 중인 {room}의 메시지",
   "@matomezu/base:Permission to use a tool": "도구 사용 권한",
   "@matomezu/base:Answer it on the screen of the AI program": "AI 프로그램의 화면에서 답변(여기서는 열 수 없음)",
-  "@matomezu/base:Open the confirmation": "확인 창 열기",
   "@matomezu/base:{room} has waited {minutes} minutes": "{room}이(가) {minutes}분 동안 대기했습니다",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room}이(가) {work}에서 답변을 기다리며 {minutes}분 동안 멈춰 있습니다. 대기 중인 내용:",
