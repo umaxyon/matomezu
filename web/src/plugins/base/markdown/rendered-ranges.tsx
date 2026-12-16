@@ -93,7 +93,10 @@ function sourceAt(texts: readonly RenderedText[], node: Node, offset: number, si
       const head = document.createRange()
       head.selectNodeContents(t.el)
       head.setEnd(node, offset)
-      return sourceOffsetOf(t.run, head.toString().length, side)
+      const at = head.toString().length
+      // 境目を選択の外側の文字列の端で返すブラウザもある。そこからは字を取らないので、内側の字へ寄せる
+      if (at === (side === "start" ? t.run.length : 0)) break
+      return sourceOffsetOf(t.run, at, side)
     }
   }
   const whole = (t: RenderedText) => {
