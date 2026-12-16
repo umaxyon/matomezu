@@ -59,6 +59,40 @@ test("承認待ちが無ければ吹き出しは出ず、届くと受け手の�
   expect(screen.getByRole("button", { name: "承認待ちのメッセージ", hidden: true })).toBeTruthy()
 })
 
+test("待ち催促の承認待ちは AI なら部屋名、利用者なら該当するホストの利用者を示し、承認後も空の送り手を出さない", () => {
+  const store = setup([])
+  store.setPendingMessages([message, { ...message, id: "m2", senderRoom: "", senderHostName: "pc" }])
+  const mail = {
+    id: "nudge",
+    mail: WAIT_NUDGE_MAIL.id,
+    from: "matomezu",
+    senderKind: "matomezu" as const,
+    sentAt: message.at,
+    order: 1,
+    props: {
+      workroom: "w",
+      room: "あ",
+      work: { subject: "@matomezu/taskboard:ticket", id: "t" },
+      workTitle: "T",
+      minutes: 60,
+      waits: [
+        { kind: "message", key: "message:m1", message: "m1", senderRoom: "ひよこ" },
+        { kind: "message", key: "message:m2", message: "m2", senderRoom: "" },
+      ],
+    },
+  }
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WaitNudgeActions mail={mail} />
+    </MatomezuProvider>,
+  )
+  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
+  expect(screen.getByText("pc の利用者 からの承認待ちのメッセージ")).toBeTruthy()
+  act(() => store.setPendingMessages([]))
+  expect(screen.getByText("承認待ちのメッセージ")).toBeTruthy()
+  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
+})
+
 test("ダイアログは送り手のワークルームとホストエイリアスと本文を出し、承認を頼んで閉じる", async () => {
   const answers: [string, string][] = []
   const store = setup(answers)
@@ -99,38 +133,4 @@ test("ダイアログを閉じるだけなら、何も頼まずに閉じる（�
   })
   expect(answers).toEqual([])
   expect(closed).toBe(1)
-})
-
-test("待ち催促の承認待ちは AI なら部屋名、利用者なら該当するホストの利用者を示し、承認後も空の送り手を出さない", () => {
-  const store = setup([])
-  store.setPendingMessages([message, { ...message, id: "m2", senderRoom: "", senderHostName: "pc" }])
-  const mail = {
-    id: "nudge",
-    mail: WAIT_NUDGE_MAIL.id,
-    from: "matomezu",
-    senderKind: "matomezu" as const,
-    sentAt: message.at,
-    order: 1,
-    props: {
-      workroom: "w",
-      room: "あ",
-      work: { subject: "@matomezu/taskboard:ticket", id: "t" },
-      workTitle: "T",
-      minutes: 60,
-      waits: [
-        { kind: "message", key: "message:m1", message: "m1", senderRoom: "ひよこ" },
-        { kind: "message", key: "message:m2", message: "m2", senderRoom: "" },
-      ],
-    },
-  }
-  render(
-    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
-      <WaitNudgeActions mail={mail} />
-    </MatomezuProvider>,
-  )
-  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
-  expect(screen.getByText("pc の利用者 からの承認待ちのメッセージ")).toBeTruthy()
-  act(() => store.setPendingMessages([]))
-  expect(screen.getByText("承認待ちのメッセージ")).toBeTruthy()
-  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
 })
