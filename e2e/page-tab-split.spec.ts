@@ -2,8 +2,9 @@
 // 呼んだステージと、隣のステージに開いているページのタブには出さない
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { onPaper } from "./helpers/paper"
-import { openFirstBook } from "./helpers/url"
+import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 test.use({
   books: [
@@ -92,4 +93,28 @@ test("ステージを広げている間に押すと、分割に戻して隣の�
   await splitFrom(page, 0, "ページ 3")
   await expect(page.locator("[data-divider]")).toHaveCount(1)
   await expectOpened(page, 1, "ページ 3")
+})
+
+test("コントロールセンターの下に半分で出したブックスクリーンでも、その中を左右に分けて開く", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  const library = page.getByRole("list", { name: "書庫 の中身" })
+  await library.getByRole("button", { name: "図面" }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: /^分割で開く/ }).click()
+  await expect(bars(page)).toHaveCount(1)
+  await splitFrom(page, 0, "ページ 2")
+  await expect(bars(page)).toHaveCount(2)
+  await expectOpened(page, 0, "ページ 1")
+  await expectOpened(page, 1, "ページ 2")
+  await expect(library).toBeVisible()
+})
+
+test("ビジターの窓でも、見え方を変えるだけなので隣のステージに開ける", async ({ newVisitorPage }) => {
+  const v = await newVisitorPage()
+  await v.goto(bookScreenUrl("b1", "p1"))
+  await splitFrom(v, 0, "ページ 2")
+  await expect(bars(v)).toHaveCount(2)
+  await expectOpened(v, 0, "ページ 1")
+  await expectOpened(v, 1, "ページ 2")
 })
