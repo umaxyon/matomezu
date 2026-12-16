@@ -6,7 +6,7 @@
 // 字の幅は、どの字体で描いても 1 つに決める: 前の字体にある字を後ろの字体が違う幅で持つときは、後ろの字体の unicode-range からその字を外す（前の字体で描く）
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { brotliDecompressSync } from "node:zlib"
+import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib"
 import * as fontkit from "fontkit"
 
 // 配る字体。並びは幅を決める順（前の字体の幅が勝つ）
@@ -22,11 +22,6 @@ function faces(font: FontName, weight: number): string {
     /, url\([^)]*\.woff\) format\('woff'\)/g,
     "",
   )
-}
-
-// その字体・太さで配る woff2 の名前: @font-face が指す物だけ（パッケージには、1 つのファイルで 1 つの言語を読む別の形も入っているが、指さないので配らない）
-function served(font: FontName, weight: number): string[] {
-  return [...faces(font, weight).matchAll(/url\(\.\/files\/([^)]+\.woff2)\)/g)].map(m => m[1] ?? "")
 }
 
 // unicode-range の値（U+xx, U+xx-yy の並び）の字
@@ -71,12 +66,14 @@ function servedFaces(weight: number): string {
 
 function copy(dir: string) {
   mkdirSync(join(dir, "files"), { recursive: true })
-  for (const font of FONTS) {
-    for (const weight of WEIGHTS) {
-      for (const f of served(font, weight)) copyFileSync(join(packageOf(font), "files", f), join(dir, "files", f))
-    }
+  const css = WEIGHTS.map(servedFaces).join("\n")
+  for (const m of css.matchAll(/url\(\.\/files\/([^)]+\.woff2)\)[^}]*unicode-range:([^;]*);/g)) {
+    const name = m[1] ?? ""
+    const font = FONTS.find(f => name.startsWith(f + "-"))
+    if (!font) throw new Error(name)
+    copyFont(join(packageOf(font), "files", name), join(dir, "files", name), symbols(rangePoints(m[2] ?? "")))
   }
-  writeFileSync(join(dir, "page-fonts.css"), WEIGHTS.map(servedFaces).join("\n"))
+  writeFileSync(join(dir, "page-fonts.css"), css)
   // 先に読む字は、どの太さでも外していない字にする
   const drops = WEIGHTS.map(conflicts)
   const dropped = (font: FontName) => new Set(drops.flatMap(d => [...(d.get(font) ?? [])]))
@@ -147,16 +144,101 @@ function decompress(font: Inside) {
     size += entry.transformLength ?? entry.length
   }
   const Stream = font.stream.constructor
-  font.stream = new Stream(brotliDecompressSync(compressed)) as Inside["stream"]
+  const data = brotliDecompressSync(compressed)
+  font.stream = new Stream(data) as Inside["stream"]
   font._decompressed = true
+  return data
 }
 
 // 字幅は hmtx の advance で決まり、字の形を展開する必要はない
 function advance(font: Inside, cp: number): number {
+  return glyphWidth(font, font._cmapProcessor.lookup(cp))
+}
+
+function glyphWidth(font: Inside, id: number): number {
   const metrics = font.hmtx.metrics
-  const id = font._cmapProcessor.lookup(cp)
   // hmtx は、advance の同じ後ろのグリフを省いて最後の 1 つで表す
   return metrics.get(Math.min(id, metrics.length - 1)).advance
+}
+
+// WebKit では CSS の "locl" 0 が効かない。配る範囲の記号のうち、言語別の字形で
+// 幅が変わるものだけ、GSUB の置き換え先を元の字形にする。漢字などの置き換えは残す。
+function symbols(points: number[]) {
+  return points.filter(cp => /[\p{P}\p{S}]/u.test(String.fromCodePoint(cp)))
+}
+
+// OpenType の GSUB。今の配布物の locl は単一置換だけ。他の機能とも共用する表や
+// 一部の字だけを直せない形式に変わったら、関係の無い字まで変えずに止める
+function fixSymbolWidths(font: Inside, data: Buffer, points: number[]): boolean {
+  const entry = font.directory?.tables.GSUB
+  if (!entry) return false
+  const table = data.subarray(entry.offset, entry.offset + entry.length)
+  const u16 = (i: number) => table.readUInt16BE(i)
+  const list = (i: number) => Array.from({ length: u16(i) }, (_, j) => u16(i + 2 + j * 2))
+  const features = u16(6)
+  const lookups = u16(8)
+  const offsets = list(lookups)
+  const local = new Set<number>()
+  const other = new Set<number>()
+  for (let i = 0; i < u16(features); i++) {
+    const record = features + 2 + 6 * i
+    const indices = table.toString("ascii", record, record + 4) === "locl" ? local : other
+    for (const index of list(features + u16(record + 4) + 2)) indices.add(index)
+  }
+
+  // Coverage は字形の番号の並びか、続く番号をまとめた範囲の並び
+  const coverage = (at: number) => {
+    if (u16(at) === 1) return list(at + 2)
+    if (u16(at) !== 2) throw new Error("unsupported locl coverage")
+    const ids: number[] = []
+    for (let i = 0; i < u16(at + 2); i++) {
+      const range = at + 4 + 6 * i
+      for (let id = u16(range); id <= u16(range + 2); id++) ids.push(id)
+    }
+    return ids
+  }
+  const targets = new Set(points.map(cp => font._cmapProcessor.lookup(cp)))
+  targets.delete(0)
+  let changed = false
+  for (const index of local) {
+    const relative = offsets[index]
+    if (relative === undefined) throw new Error("invalid locl index")
+    const lookup = lookups + relative
+    if (u16(lookup) !== 1 || other.has(index)) throw new Error("unsupported locl lookup")
+    for (const offset of list(lookup + 4)) {
+      const sub = lookup + offset
+      const format = u16(sub)
+      const ids = coverage(sub + u16(sub + 2))
+      if (format !== 1 && format !== 2) throw new Error("unsupported locl substitution")
+      for (const [i, id] of ids.entries()) {
+        if (!targets.has(id)) continue
+        // 形式 1 は全体に足す差、形式 2 は字ごとの置き換え先
+        const pos = format === 1 ? sub + 4 : sub + 6 + i * 2
+        const to = format === 1 ? (id + u16(pos)) % 65536 : u16(pos)
+        if (glyphWidth(font, id) === glyphWidth(font, to)) continue
+        if (format === 1 && ids.length !== 1) throw new Error("shared locl delta")
+        table.writeUInt16BE(format === 1 ? 0 : id, pos)
+        changed = true
+      }
+    }
+  }
+  return changed
+}
+
+function copyFont(src: string, dest: string, points: number[]) {
+  if (!points.length) return copyFileSync(src, dest)
+  const font = fontkit.openSync(src) as fontkit.Font & Inside
+  const data = decompress(font)
+  if (!data || !font._dataPos) throw new Error(`cannot decompress ${src}`)
+  if (!fixSymbolWidths(font, data, points)) return copyFileSync(src, dest)
+  // woff2 は各表の長さを保ったまま Brotli で圧縮し直す。後ろにメタデータや私用の領域があれば位置が変わるので止める
+  const header = readFileSync(src).subarray(0, font._dataPos)
+  if (header.readUInt32BE(28) || header.readUInt32BE(40)) throw new Error(`extra woff2 data: ${src}`)
+  const body = brotliCompressSync(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } })
+  const padding = Buffer.alloc((4 - ((header.length + body.length) % 4)) % 4)
+  header.writeUInt32BE(header.length + body.length + padding.length, 8)
+  header.writeUInt32BE(body.length, 20)
+  writeFileSync(dest, Buffer.concat([header, body, padding]))
 }
 
 // その字体・太さの字ごとの幅（1 em を 1000 にした値）。@font-face が受け持つ字（unicode-range）のうち、ファイルに字の形がある物だけ
@@ -242,7 +324,8 @@ async function check(dir: string) {
       for (let k = 0; k < (runs[i + 1] as number); k++) table.set((runs[i] as number) + k, runs[i + 2] as number)
     }
     const file = fontkit.openSync(join(dir, "files", m[2] ?? "")) as fontkit.Font & Inside
-    decompress(file)
+    const data = decompress(file)
+    if (!data || fixSymbolWidths(file, data, symbols(rangePoints(m[3] ?? "")))) wrong.push(`${m[2]}: locl`)
     const scale = 1000 / file.unitsPerEm
     const has = new Set(file.characterSet)
     for (const cp of rangePoints(m[3] ?? "")) {
