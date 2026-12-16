@@ -13,7 +13,7 @@ import { useStageId } from "../../../ui/scope"
 import { NO_SCREEN, useScreenContext } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { applySplitFrom, otherStageOf, showBookSplit } from "./apply-split"
+import { applySplitFrom, openBesideStage, showBookSplit } from "./apply-split"
 import { recentPlainScreen } from "./recent-plain"
 import {
   planAt,
@@ -134,10 +134,7 @@ export function useScreenSplit(): ScreenSplit {
     showBook: (book, page, keepHere, max) => {
       const stage = stageHere === NO_STAGE ? undefined : stageIn(read().window, stageHere)
       if (stage !== undefined && stage.opened !== NOTHING_OPENED && stage.opened.outermost.id === book) {
-        const added = actions.splitStage(stageHere)
-        const beside = added !== NO_STAGE ? added : (otherStageOf(read().window, stageHere) ?? NO_STAGE)
-        if (beside !== NO_STAGE)
-          actions.openToStage({ to: "book", book, ...(page === undefined ? {} : { page }) }, beside)
+        openBesideStage(actions, () => read().window, stageHere, book, page)
         return
       }
       showBookSplit({

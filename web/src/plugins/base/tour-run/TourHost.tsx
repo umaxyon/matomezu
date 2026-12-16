@@ -19,6 +19,7 @@ import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
 import { landmarkElement, landmarkShownWith, presentLandmark } from "../landmark/landmarks"
 import { screenMoving } from "../landmark/moving"
+import { scrolledJustNow } from "../landmark/scroll-to-see"
 import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { CUTOUT_MARK } from "../utils/layer"
@@ -161,7 +162,10 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
     return box ? [box] : []
   }, [spot])
   // 画面の遷移と準備が済むまでは、吹き出しを出さずに待つ（ツアーそのものの動きは数えない）
-  const moving = useCallback(() => preparing.current() || screenMoving(el => !el.closest(`[${CUTOUT_MARK}]`)), [])
+  const moving = useCallback(
+    () => preparing.current() || scrolledJustNow() || screenMoving(el => !el.closest(`[${CUTOUT_MARK}]`)),
+    [],
+  )
   const expects = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined)
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)

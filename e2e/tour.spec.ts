@@ -434,6 +434,50 @@ const STORY_MAP_POINTS = [
   'span:has(> button[aria-label="全体を見せる"])',
 ]
 
+test("窓が低くて指す物がスクロールの外にあれば、見える所へずらしてから囲み、次へ進むと元の所へ戻す", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await page.setViewportSize({ width: 1266, height: 500 })
+  await page.goto(CONTROL_CENTER_URL)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const row = page
+    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("listitem")
+    .filter({ hasText: /^画面のあらまし/ })
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const settled = page.locator("dialog[data-cutout]:not([data-settling])")
+  const missing = tour.getByText("（指す物は今の画面に出ていません）")
+  for (let at = 2; at <= 8; at++) {
+    await expect(settled).toBeVisible()
+    await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 12`)).toBeVisible()
+  }
+  await expect(settled).toBeVisible()
+  const leave = page.getByRole("button", { name: "退室", includeHidden: true })
+  await expect(missing).toHaveCount(0)
+  await expect(leave).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: "test-results/tour-scrolled.png" })
+  // ツアーの途中で窓をもっと低くしても、ずらし直す
+  await page.setViewportSize({ width: 1266, height: 420 })
+  await expect(leave).toBeInViewport({ ratio: 1 })
+  await expect(missing).toHaveCount(0)
+  // 広げるとブラウザがスクロールの位置を縮める。それでも、離れると元の所へ戻る
+  await page.setViewportSize({ width: 1266, height: 600 })
+  await expect(leave).toBeInViewport({ ratio: 1 })
+  // 前の、上にある物のスポットへ戻ると、ずらした所も戻る
+  for (let at = 7; at >= 5; at--) {
+    await page.keyboard.press("ArrowLeft")
+    await expect(tour.getByText(`${at} / 12`)).toBeVisible()
+    await expect(settled).toBeVisible()
+  }
+  await expect(page.getByRole("button", { name: "郵便箱", exact: true, includeHidden: true })).toBeInViewport({
+    ratio: 1,
+  })
+  await expect(leave).not.toBeInViewport()
+})
+
 test("画面の動かないスポットへ進む間は、幕だけにならず、どこかを抜いたままにする", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.goto(CONTROL_CENTER_URL)
@@ -586,6 +630,8 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
     await expect(settings).toHaveCount(tab === undefined ? 0 : 1)
     if (tab !== undefined) {
       await expect(settings.locator('[role="tab"][aria-selected="true"]')).toHaveText(tab)
+      // 設定のスクロールの外にある行も、見える所へずらして囲む
+      if (at === 9) await expect(settings.locator('[class*="addedRows"]')).toBeInViewport({ ratio: 0.99 })
       await tour.getByRole("button", { name: "次へ" }).click({ trial: true })
       await page.keyboard.press("Escape")
       const ask = page.getByRole("alertdialog", { name: "ツアーを終えますか？" })
