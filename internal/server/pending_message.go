@@ -47,10 +47,12 @@ type PendingMessage struct {
 type pendingMessage struct {
 	PendingMessage
 	toRoom string // 送り先のワークルームの名前
-	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）届かなかった結果の先を行うか（peer_payload.go）
+	// undelivered は、送り手のホストが、承認されずに終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）か、承認のあと受け取られる前に捨てたら、届かなかった結果の先を行うか（peer_payload.go）
 	undelivered bool
-	reply       *replyWait // 返事を待つ 1 通なら、届けたときに覚える物（receiver.go）
-	pinned      bool       // 送り先の参加者を名指した 1 通か（引き継いだ参加者へ移さない）
+	// failed は、同じときにこのホストが行う届かなかった結果の先（ほかのホストが行ったレシーバーが、このホストの中へ返した 1 通だけ）
+	failed *pendingReceive
+	reply  *replyWait // 返事を待つ 1 通なら、届けたときに覚える物（receiver.go）
+	pinned bool       // 送り先の参加者を名指した 1 通か（引き継いだ参加者へ移さない）
 }
 
 // rallyKey は、承認・キャンセルで数を 0 に戻す AI ラリーの向き（rally.go）
@@ -75,6 +77,7 @@ func pendingOf(d delivery) pendingMessage {
 		},
 		toRoom:      d.envelope.To.Workroom,
 		undelivered: d.envelope.Undelivered,
+		failed:      d.failed,
 		reply:       replyWaitOf(d),
 		pinned:      d.pinned,
 	}
@@ -98,7 +101,7 @@ func (h *Hub) enqueuePeerMessage(p pendingMessage, unapproved bool) {
 	head := remoteMessageHead(p.SenderRoom, p.SenderHostName, true)
 	body := h.messageBodyHeld(p.ID, p.Body, p.Receiver, p.reply)
 	it := wakeItem{participant: p.Receiver, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: p.SenderHost, asUser: true,
-		envelope: p.ID, fromRoom: p.SenderRoom, toRoom: p.toRoom, gist: gistOf(p.Body), pinned: p.pinned}
+		envelope: p.ID, fromRoom: p.SenderRoom, toRoom: p.toRoom, gist: gistOf(p.Body), pinned: p.pinned, failed: p.failed, undelivered: p.undelivered}
 	if unapproved {
 		it.unapproved = &p
 	}
@@ -135,14 +138,15 @@ const pendingRecord = "pending-messages"
 // keptPending は、置き場所に残す承認待ち 1 件（pendingMessage の全部）
 type keptPending struct {
 	PendingMessage
-	ToRoom      string     `json:"toRoom,omitempty"`
-	Undelivered bool       `json:"undelivered,omitempty"`
-	Reply       *keptReply `json:"reply,omitempty"`
-	Pinned      bool       `json:"pinned,omitempty"`
+	ToRoom      string       `json:"toRoom,omitempty"`
+	Undelivered bool         `json:"undelivered,omitempty"`
+	Reply       *keptReply   `json:"reply,omitempty"`
+	Pinned      bool         `json:"pinned,omitempty"`
+	Failed      *keptReceive `json:"failed,omitempty"`
 }
 
 func keepPending(p pendingMessage) keptPending {
-	k := keptPending{PendingMessage: p.PendingMessage, ToRoom: p.toRoom, Undelivered: p.undelivered, Pinned: p.pinned}
+	k := keptPending{PendingMessage: p.PendingMessage, ToRoom: p.toRoom, Undelivered: p.undelivered, Pinned: p.pinned, Failed: keepFailed(p.failed)}
 	if p.reply != nil {
 		r := keepReply(p.ID, *p.reply)
 		k.Reply = &r
@@ -151,7 +155,7 @@ func keepPending(p pendingMessage) keptPending {
 }
 
 func (k keptPending) pending() pendingMessage {
-	p := pendingMessage{PendingMessage: k.PendingMessage, toRoom: k.ToRoom, undelivered: k.Undelivered, pinned: k.Pinned}
+	p := pendingMessage{PendingMessage: k.PendingMessage, toRoom: k.ToRoom, undelivered: k.Undelivered, pinned: k.Pinned, failed: k.Failed.failed()}
 	if k.Reply != nil {
 		w := k.Reply.wait()
 		p.reply = &w
@@ -260,12 +264,14 @@ func (h *Hub) dropGonePendingHeld() {
 // endCancelled は、承認待ちのまま終わった訳のうち、利用者がキャンセルした（ほかは dropLeft・dropOverflow）
 const endCancelled = "cancelled"
 
-// endUnapprovedHeld は、並びから外した承認待ち p が、承認されないまま訳 why で終わったことを、送り手に知らせる。キャンセルと、送り手のホストが届かなかった結果の先を行う物は、
-// キャンセルの知らせの封筒で運ぶ。運ぶのは常駐の鍵を放したところで（ほかのホストの答えを、鍵を持ったまま待たない。h.mu を持って呼ぶ）
+// endUnapprovedHeld は、並びから外した承認待ち p が、承認されないまま訳 why で終わったことを、送り手に知らせる。このホストが届かなかった結果の先を持つ物は、それを行う。
+// キャンセルと、送り手のホストが届かなかった結果の先を行う物は、キャンセルの知らせの封筒で運ぶ。運ぶのは常駐の鍵を放したところで（ほかのホストの答えを、鍵を持ったまま待たない。h.mu を持って呼ぶ）
 func (h *Hub) endUnapprovedHeld(p pendingMessage, why string) {
 	switch {
+	case p.failed != nil:
+		h.runUndeliveredHeld(*p.failed, notApproved)
 	case why == endCancelled || p.undelivered:
-		go h.sendCancelToHost(p)
+		go h.sendCancelToHost(p, "")
 	case p.SenderRoom != "":
 		go h.sendDroppedToHost(p.SenderHost, droppedNotice{ID: p.ID, Why: why})
 	}
@@ -319,21 +325,22 @@ func (h *Hub) CancelPending(id string) bool {
 	return true
 }
 
-// sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことを封筒で運ぶ（届かなくても、こちらの動きは変えず、常駐のログに残す）
-func (h *Hub) sendCancelToHost(p pendingMessage) {
+// sendCancelToHost は、ほかのホストの送り手へ、承認待ち p をキャンセルしたことか、承認したか承認の要らない p を受け取られる前に捨てたこと（訳 dropped）を封筒で運ぶ（届かなくても、こちらの動きは変えず、常駐のログに残す）
+func (h *Hub) sendCancelToHost(p pendingMessage, dropped string) {
 	e := h.entrance.Load()
 	// 送り手がそのホストの利用者なら、知らせる AI がいない（届かなかった結果の先を行うなら、それに知らせる）
 	if e == nil || (p.SenderRoom == "" && !p.undelivered) {
 		return
 	}
 	env := Envelope{
-		ID:     newEnvelopeID(),
-		From:   WorkroomAddress{Host: e.config.Identity.HostID, Workroom: p.toRoom},
-		To:     WorkroomAddress{Host: p.SenderHost, Workroom: p.SenderRoom},
-		Text:   gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
-		SentAt: storage.Stamp(time.Now()),
-		Sender: "ai", // 送り手は、取り消された元の 1 通の送り先の参加者の AI
-		Cancel: p.ID,
+		ID:      newEnvelopeID(),
+		From:    WorkroomAddress{Host: e.config.Identity.HostID, Workroom: p.toRoom},
+		To:      WorkroomAddress{Host: p.SenderHost, Workroom: p.SenderRoom},
+		Text:    gistOf(p.Body), // 送り手のホストは送った本文を持たないので、どの 1 通かを示す頭を運ぶ
+		SentAt:  storage.Stamp(time.Now()),
+		Sender:  "ai", // 送り手は、取り消された元の 1 通の送り先の参加者の AI
+		Cancel:  p.ID,
+		Dropped: dropped,
 		// 送り手のホストは、届かなかった結果の先を行い、送り手の AI には知らせない
 		Undelivered: p.undelivered,
 	}

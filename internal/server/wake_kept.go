@@ -43,6 +43,8 @@ type keptWake struct {
 	Pinned         bool           `json:"pinned,omitempty"`
 	Unapproved     *keptPending   `json:"unapproved,omitempty"`
 	CancelEnvelope string         `json:"cancelEnvelope,omitempty"`
+	Undelivered    bool           `json:"undelivered,omitempty"`
+	Failed         *keptReceive   `json:"failed,omitempty"`
 	Handoff        engine.WorkKey `json:"handoff,omitzero"`
 	Replied        time.Time      `json:"replied,omitzero"`
 	Unheard        bool           `json:"unheard,omitempty"`
@@ -59,7 +61,8 @@ type keptAwaited struct {
 func keepWake(it wakeItem) keptWake {
 	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
-		Pinned: it.pinned, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard}
+		Pinned: it.pinned, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard,
+		Undelivered: it.undelivered, Failed: keepFailed(it.failed)}
 	if it.unapproved != nil {
 		p := keepPending(*it.unapproved)
 		k.Unapproved = &p
@@ -77,7 +80,8 @@ func keepWake(it wakeItem) keptWake {
 func (k keptWake) item() wakeItem {
 	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
-		pinned: k.Pinned, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard}
+		pinned: k.Pinned, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard,
+		undelivered: k.Undelivered, failed: k.Failed.failed()}
 	if k.Unapproved != nil {
 		p := k.Unapproved.pending()
 		it.unapproved = &p

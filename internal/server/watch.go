@@ -62,6 +62,10 @@ type wakeItem struct {
 	toRoom   string // 送り先のワークルームの名前
 	gist     string // 本文の頭（gistOf。送り手に捨てた事を知らせるときに、どの 1 通かを示す）
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
+	// failed は、渡す前に捨てたら行う、届かなかった結果の先（このホストのアクションが undelivered を書いた 1 通だけ）。
+	// undelivered は、捨てたら送り手のホストへ知らせて、そのホストが届かなかった結果の先を行う 1 通か（leavers.go の tellDroppedHeld）
+	failed      *pendingReceive
+	undelivered bool
 	// unapproved は、送り手のホストが as-user なので承認を待たずに入れた 1 通の、承認待ちの形（ほかは無い）。渡す前に as-user でなくなったら asUser を外し、
 	// 通り道に貸していなければ承認待ちへ移す（followPeerLines・putWakesLocked）
 	unapproved *pendingMessage

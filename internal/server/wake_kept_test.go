@@ -119,7 +119,15 @@ func TestReplyAndApprovalWaitsOutliveARestart(t *testing.T) {
 	hub.mu.Lock()
 	hub.keepReplyHeld("q1", replyWait{to: to, recipient: "p1", plugin: "@x/y"})
 	hub.keepReplyHeld("q2", replyWait{peer: "H2"})
-	hub.approvalWaits.keep(approvalWaitKey("H2", "e1"), sent, approvalWaitsMax)
+	hub.undeliveredWaits.keep(undeliveredWaitKey("H2", "e1"), sent, undeliveredWaitsMax)
+	for _, kept := range []*pendingReceive{keepWake(wakeItem{failed: &sent, undelivered: true}).item().failed, keepPending(pendingMessage{failed: &sent}).pending().failed} {
+		if kept == nil || kept.envelope != "e1" || kept.undelivered == nil || *kept.undelivered != to || *kept.spent != 3 || kept.participant != "p1" {
+			t.Fatalf("the undelivered kept with the message = %+v", kept)
+		}
+	}
+	if !keepWake(wakeItem{undelivered: true}).item().undelivered {
+		t.Fatal("the mark of the undelivered was lost")
+	}
 	hub.mu.Unlock()
 	_, again := joinWorld(t, store)
 	again.mu.Lock()
@@ -129,7 +137,7 @@ func TestReplyAndApprovalWaitsOutliveARestart(t *testing.T) {
 	if w, _ := again.replies.get("q1"); strings.Join(keys, ",") != "q1,q2" || w != (replyWait{to: to, recipient: "p1", plugin: "@x/y"}) {
 		t.Fatalf("replies = %q %+v", keys, w)
 	}
-	r, ok := again.approvalWaits.get(approvalWaitKey("H2", "e1"))
+	r, ok := again.undeliveredWaits.get(undeliveredWaitKey("H2", "e1"))
 	if !ok || r.spent == nil || *r.spent != 3 || r.undelivered == nil || *r.undelivered != to || string(r.args) != `{"a":1}` ||
 		r.envelope != "e1" || r.participant != "p1" || r.pairedHost != "H2" || r.from != sent.from || r.inReplyTo != "q0" || r.hops != 2 || !r.fromWindow || r.plugin != "@x/y" {
 		t.Fatalf("approval wait = %+v (ok %v)", r, ok)
