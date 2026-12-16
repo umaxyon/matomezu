@@ -1,6 +1,7 @@
-// ステージのコマンドのアイコン（背景を編集は、ページタブの右クリックのメニューの行）
+// ステージのコマンドのアイコン（背景を編集と分割で開くは、ページタブの右クリックのメニューの行）
+import { MENU_ROW_ICONS } from "../library/menu-icons"
 import { icon } from "../utils/icon"
-import { STAGE_SPLIT, STAGE_UNSPLIT } from "."
+import { PAGE_OPEN_SPLIT, STAGE_SPLIT, STAGE_UNSPLIT } from "."
 import { BACKGROUND_EDIT } from "./background"
 
 const SPLIT = icon(
@@ -22,4 +23,5 @@ export const STAGE_ICONS = {
   [STAGE_SPLIT.id]: SPLIT,
   [STAGE_UNSPLIT.id]: SPLIT,
   [BACKGROUND_EDIT.id]: BACKGROUND,
+  [PAGE_OPEN_SPLIT.id]: MENU_ROW_ICONS.openSplit,
 }

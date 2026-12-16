@@ -1,4 +1,4 @@
-// 書庫の右クリックのメニューの行の絵: 開く・分割で開く・参照を置く
+// 書庫とページタブの右クリックのメニューの行の絵: 開く・分割で開く・参照を置く
 import { icon } from "../utils/icon"
 
 export const MENU_ROW_ICONS = {
