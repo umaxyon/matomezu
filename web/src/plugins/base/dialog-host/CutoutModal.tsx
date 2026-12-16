@@ -75,7 +75,11 @@ export function CutoutModal({
       data-starting={settling && !started ? "" : undefined}
       {...{ [CUTOUT_MARK]: "" }}
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
-      onClick={e => e.stopPropagation()}
+      onClick={e => {
+        e.stopPropagation()
+        // Safari で吹き出しの文やボタンを押しても、キーを後ろに渡さない
+        if (!e.currentTarget.contains(document.activeElement)) focus.current?.focus({ preventScroll: true })
+      }}
     >
       {open.hole && open.extra.length > 0 ? (
         <Holes holes={[open.hole, ...open.extra]} />
