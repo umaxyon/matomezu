@@ -7,6 +7,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { slashed } from "./import-graph"
+import { bundledPackages, writeLicenses } from "./npm-pack/licenses"
 import {
   PLUGIN_SDK_DEPENDENCIES,
   PLUGIN_SDK_ENTRIES,
@@ -169,9 +170,11 @@ export async function buildPluginSdk(to: string, version: string) {
     "--external",
     `${n}/*`,
   ])
+  const meta = join(out, "sdk.json")
   await run([
     process.execPath,
     "build",
+    `--metafile=${meta}`,
     ...entries.map(e => join(SRC, `${e}.ts`)),
     "--root",
     SRC,
@@ -185,6 +188,8 @@ export async function buildPluginSdk(to: string, version: string) {
     ...external,
   ])
 
+  writeLicenses(out, bundledPackages([meta]))
+  rmSync(meta)
   const installed = Object.fromEntries(
     [...PLUGIN_SDK_DEPENDENCIES, ...PLUGIN_SDK_PEERS].map(n => [n, installedVersion(n)]),
   )

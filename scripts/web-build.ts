@@ -26,7 +26,9 @@ export const copyBaseFiles = (out: string) => cpSync(BASE_FILES, join(out, "file
 if (import.meta.main) {
   const [out, flag] = process.argv.slice(2)
   if (!out) throw new Error("usage: bun scripts/web-build.ts <out> [--production]")
-  const built = await Bun.spawn(webBuild(out, flag === "--production" ? "production" : "development"), {
+  const command = webBuild(out, flag === "--production" ? "production" : "development")
+  if (process.env.MATOMEZU_WEB_METAFILE) command.push(`--metafile=${process.env.MATOMEZU_WEB_METAFILE}`)
+  const built = await Bun.spawn(command, {
     stdout: "inherit",
     stderr: "inherit",
   }).exited
