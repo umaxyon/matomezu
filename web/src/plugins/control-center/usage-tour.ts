@@ -149,8 +149,14 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
         landmark: WORKROOM_BUTTONS_LANDMARK.id,
         view: CONTROL_CENTER_SCREEN.id,
       },
-      // ブックのページの例として、書庫のサンプルの図を大きく出して見せる
-      { text: kit.message("Tour: book screen"), landmark: SAMPLE_LOOK_LANDMARK, view: LIBRARY_SCREEN },
+      // ツアー用のブックを開いた、本物のブックスクリーンを見せる。ブックを作らない窓では、書庫のサンプルの図を大きく出して見せる
+      {
+        text: kit.message("Tour: book screen"),
+        landmark: "@matomezu/base:stage-page",
+        madeBook: TOUR_BOOK_MAKE,
+        view: BOOK_SCREEN,
+        withoutBook: { landmark: SAMPLE_LOOK_LANDMARK, view: LIBRARY_SCREEN },
+      },
       // 右プレスメニューは、ツアー用のブックの上に開いて見せる。ブックを作らない窓では、開いた所の絵で見せる
       {
         text: kit.message("Tour: right press"),
