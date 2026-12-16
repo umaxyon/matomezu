@@ -54,7 +54,7 @@ export const STORY_BOARD_LANDMARK = kit.defineEnumValue({
   enum: LANDMARK,
   title: "Show board button of a story",
   aiDescription:
-    "The button that shows a project board with only the story's tickets, in the panel at the right of the story map of the tour's task board. Pointing at it shows the story map and selects the story. It is there only during the usage tour that makes that project.",
+    "The button that shows the story board (only the story's tickets), in the panel at the right of the story map of the tour's task board. Pointing at it shows the story map and selects the story. It is there only during the usage tour that makes that project.",
   data: {},
 })
 
