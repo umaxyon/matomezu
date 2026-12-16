@@ -320,6 +320,7 @@ export {
   useMatomezuCommand,
   useNewPage,
   useOnUnmount,
+  useOpenedInSight,
   useOpenInNewTab,
   useOpenLeftSidePanel,
   useOpenRightSidePanel,
