@@ -80,6 +80,9 @@ type MessageSent struct {
 	OK       bool   `json:"ok"`
 	Queued   bool   `json:"queued,omitempty"`
 	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUserApproval・aiwire.DeliversUnknown
+	// AwaitsUser は、受けたホストの利用者の承認を待つ（ホストどうしの答えだけが持つ。送り手のホストが Delivers の aiwire.DeliversUserApproval に直す。
+	// この項目を知らない版の送り手は、いつ渡るか分からないと読む）
+	AwaitsUser bool `json:"awaitsUser,omitempty"`
 	// Alive は、受けたときに、送り先の AI が生きていたか（roomAlive・roomLapsed。ほかのホストが答えなければ roomUnknown。list_workrooms の alive と同じ）
 	Alive  string `json:"alive,omitempty"`
 	Reason string `json:"reason,omitempty"`

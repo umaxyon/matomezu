@@ -16,7 +16,7 @@ import { WAIT_ALLOW } from "../participant/wait-allow"
 import { WORKROOM, workroomIn } from "../participant/workroom"
 
 // 利用者への AI待機対象 1 つ: 答えを待つ郵便（mail はその id）・郵便が消えても答えを待つ物（book の中のバインダ binder）・
-// ツールの使用の許可。message は、承認待ちの AI 間メッセージを数えていた版が書いた郵便にだけある（参加者は承認の前に届いた事を知らず、待っていないので数えない）。
+// ツールの使用の許可。message（承認待ちの AI 間メッセージ）は、ある郵便を読むだけで、数えない（参加者は承認の前に届いた事を知らず、待っていない）。
 // key は AI待機対象を見分ける鍵（待ち催促を AI待機対象 1 つに 1 度だけ送る覚えに使う）
 export const UserWaitSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mail"), key: z.string().min(1), mail: z.string().min(1) }),

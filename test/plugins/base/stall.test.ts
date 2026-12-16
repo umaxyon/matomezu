@@ -330,7 +330,7 @@ test("AI待機対象に全部答えた、まだ答えていない待ち催促の
       }),
     },
   } as Records
-  // 承認待ちの AI 間メッセージは数えないので、数えていた版が書いた n2 も答えたになる
+  // 承認待ちの AI 間メッセージは数えないので、それだけを待つ n2 は答えたになる
   expect(waitNudgesAnsweredFrom(CORE_CATALOG, sourceOf(records))).toEqual(["n2", "n5"])
 })
 

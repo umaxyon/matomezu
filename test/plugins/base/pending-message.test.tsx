@@ -1,6 +1,7 @@
 // 承認待ちの AI 間メッセージ: 受け手の行の吹き出し（承認待ちがあるときだけ出る）と、確認のダイアログ（承認・キャンセル。閉じるだけなら何も頼まない）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { PENDING_MESSAGE_DIALOG } from "../../../web/src/plugins/base/participant/dialogs"
 import { PendingBalloon } from "../../../web/src/plugins/base/participant/PendingBalloon"
 import { PendingMessageDialog } from "../../../web/src/plugins/base/participant/PendingMessageDialog"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -97,4 +98,8 @@ test("ダイアログを閉じるだけなら、何も頼まずに閉じる（�
   })
   expect(answers).toEqual([])
   expect(closed).toBe(1)
+})
+
+test("ダイアログは、何を見せているか（鳥レンジ表示対象）を答えない（送り先の AI は、承認の前に届いた事を view で知れない）", () => {
+  expect(PENDING_MESSAGE_DIALOG.content).toBeUndefined()
 })
