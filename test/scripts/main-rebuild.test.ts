@@ -6,6 +6,7 @@ test("変わったファイルから作り直す物を決める", () => {
   const none = { install: false, web: false, go: false, claudePlugin: false, codexPlugin: false }
   expect(rebuildsFor(["docs/concept.md", "test/x.test.ts"], embeds)).toEqual(none)
   expect(rebuildsFor(["web/src/core/stage.ts"], embeds)).toEqual({ ...none, web: true })
+  expect(rebuildsFor(["third_party/gemoji/emoji.json"], embeds)).toEqual({ ...none, web: true })
   expect(rebuildsFor(["internal/engine/engine.js"], embeds)).toEqual({ ...none, go: true })
   expect(rebuildsFor(["internal/server/hub.go"], embeds)).toEqual({ ...none, go: true })
   expect(rebuildsFor(["bundled-plugins/minigames/mines/board.ts"], embeds)).toEqual({ ...none, go: true })
