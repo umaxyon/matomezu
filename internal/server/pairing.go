@@ -52,7 +52,7 @@ const receiverPayloadsAccepted = "accepted"
 
 // ペアリングしたホストの requests の値（core/def/subject.ts の PAIRED_HOST_REQUESTS）
 const (
-	requestsAskUser = "ask-user" // 受け取った AI が、実行してよいか利用者に聞く（既定）
+	requestsAskUser = "ask-user" // 利用者が画面で承認するまで、送り先の AI に渡さない（既定）
 	requestsAsUser  = "as-user"  // 利用者の頼みとして受ける（届く行に印を付ける）
 )
 
