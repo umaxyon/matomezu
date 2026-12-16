@@ -38,6 +38,7 @@ export function SideTabs({
             aria-selected={t.id === shown?.id}
             aria-controls={panelId}
             className={styles.tab}
+            data-title={t.title}
             onClick={() => onSelect(t.id)}
           >
             {t.title}

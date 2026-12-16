@@ -12,12 +12,12 @@ export const TICKET_WHOLE_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
-export const TICKET_NAME_LANDMARK = kit.defineEnumValue({
-  id: "ticket-name",
+export const TICKET_NUMBER_LANDMARK = kit.defineEnumValue({
+  id: "ticket-number",
   enum: LANDMARK,
-  title: "Edit button of a ticket's name",
+  title: "Number and tags of a ticket",
   aiDescription:
-    "The pencil that edits the name of the ticket, on the ticket screen. It is there only during the usage tour that opens a ticket made for it.",
+    "The number of the ticket and its tags beside it, on the ticket screen. It is there only during the usage tour that opens a ticket made for it.",
   data: {},
 })
 
@@ -75,6 +75,15 @@ export const TICKET_HISTORY_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
+export const TICKET_WORK_BOOK_LANDMARK = kit.defineEnumValue({
+  id: "ticket-work-book",
+  enum: LANDMARK,
+  title: "Work book of a ticket",
+  aiDescription:
+    "The button that shows the work book of the ticket, on the ticket screen. It is there only during the usage tour that opens a ticket made for it.",
+  data: {},
+})
+
 export const TICKET_LOCK_LANDMARK = kit.defineEnumValue({
   id: "ticket-lock",
   enum: LANDMARK,
@@ -86,12 +95,13 @@ export const TICKET_LOCK_LANDMARK = kit.defineEnumValue({
 
 export const TICKET_LANDMARKS = [
   TICKET_WHOLE_LANDMARK,
-  TICKET_NAME_LANDMARK,
+  TICKET_NUMBER_LANDMARK,
   TICKET_ASSIGNEES_LANDMARK,
   TICKET_STEPS_LANDMARK,
   TICKET_TAGS_LANDMARK,
   TICKET_STORY_LANDMARK,
   TICKET_BODY_LANDMARK,
   TICKET_HISTORY_LANDMARK,
+  TICKET_WORK_BOOK_LANDMARK,
   TICKET_LOCK_LANDMARK,
 ]

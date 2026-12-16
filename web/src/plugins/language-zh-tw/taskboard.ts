@@ -419,7 +419,11 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Story map tour: zoom": "**放大或縮小**地圖。\n\n最右邊的按鈕會讓所有卡片都顯示出來。",
   "@matomezu/taskboard:Ticket tour": "工單",
   "@matomezu/taskboard:Ticket screen of the tour": "導覽的工單畫面",
-  "@matomezu/taskboard:Edit button of a ticket's name": "編輯工單名稱的按鈕",
+  "@matomezu/taskboard:Number and tags of a ticket": "工單的編號和標籤",
+  "@matomezu/taskboard:Work book of a ticket": "工單的工作冊",
+  "@matomezu/taskboard:Ticket number picture": "工單編號讀法的圖",
+  "@matomezu/taskboard:Ticket number picture: prefix": "前綴",
+  "@matomezu/taskboard:Ticket number picture: number": "工單編號",
   "@matomezu/taskboard:Assignees of a ticket": "工單的負責人",
   "@matomezu/taskboard:Priority and volume of a ticket": "工單的優先度和規模",
   "@matomezu/taskboard:Tags of a ticket": "工單的標籤",
@@ -431,15 +435,22 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Ticket tags tab of the project settings": "專案設定的「工單標籤」",
   "@matomezu/taskboard:Lanes tab of the project settings": "專案設定的「泳道」",
   "@matomezu/taskboard:Lock button of a ticket": "鎖定工單的按鈕",
-  "@matomezu/taskboard:Ticket tour: whole": "這是**工單**畫面。\n\n在這裡檢視和編輯一張工單。",
-  "@matomezu/taskboard:Ticket tour: name": "用鉛筆編輯**名稱**。",
+  "@matomezu/taskboard:Ticket tour: whole":
+    "**工單畫面**。\n\n工單有**標題**和**內文**。可以自己寫，也可以請 AI 建立。\n\n告訴 AI 想做的事、讓它建立最省事，建議這樣做。",
+  "@matomezu/taskboard:Ticket tour: number": "建立工單後，會自動編上 4 位數的**工單編號**。",
   "@matomezu/taskboard:Ticket tour: assignees":
-    "**負責人**是承擔此工單的 AI。\n\n用**鳥工具**按下工單，選擇 AI，再按**指派**。",
-  "@matomezu/taskboard:Ticket tour: steps": "用滑桿設定**優先度**和**規模**。\n\n規模是工作的大小。",
-  "@matomezu/taskboard:Ticket tour: tags": "工單的**標籤**。\n\n用 **+** 附加。",
-  "@matomezu/taskboard:Ticket tour: story": "選擇此工單所屬的**故事**。",
-  "@matomezu/taskboard:Ticket tour: body": "把要請 AI 做的事寫在**內文**中。",
-  "@matomezu/taskboard:Ticket tour: history": "工單的**歷程**。\n\n這裡列出泳道的移動和 AI 的報告。",
+    "剛建立的工單沒有**負責人**。把它交給 AI，讓工作開始吧。\n\n用以下任一方式指派負責人：\n\n- 對 AI 說「把○○工單交給 AI」\n- 在控制中心用**鳥工具**點擊工單來指派",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "**優先度**和**規模**。\n\n它們沒有特別的意義，請依方便管理的方式自由設定。",
+  "@matomezu/taskboard:Ticket tour: tags": "**標籤**。\n\n在專案設定中建立喜歡的標籤，在這裡附加或移除。",
+  "@matomezu/taskboard:Ticket tour: story":
+    "選擇此工單所屬的**故事**。\n\n故事也沒有特別的意義，是用來自由分類和整理工單的功能。\n\n詳情請看「故事地圖」導覽。",
+  "@matomezu/taskboard:Ticket tour: body":
+    "**內文**。用 Markdown 寫下這張工單要做的事。\n\n可以自己寫；如果模型夠優秀，AI 在建立工單時就會寫好大致內容。\n\n負責的 AI 會把這些內容當作指示開始工作。",
+  "@matomezu/taskboard:Ticket tour: history":
+    "工單的**歷程**。\n\n開始工作的 AI 會閱讀內文，就不清楚或需要決定的事向你提問。\n\nAI 的提問和你的回答會一直累積在這裡，直到工單完成。",
+  "@matomezu/taskboard:Ticket tour: work book":
+    "**工作冊**。負責的 AI 開始工作並寫下頁面後，就可以按了。\n\n工作期間，AI 會為了提問或確認，在這裡寫下圖和 Markdown 等頁面並通知你。\n\n工單完成後，它仍會作為工作紀錄保留。",
   "@matomezu/taskboard:Ticket tour: lock": "**鎖定**後，工單就不能編輯。\n\n工單完成後，左側會出現**刪除**按鈕。",
   "@matomezu/taskboard:Basic tutorial": "基本教學",
   "@matomezu/taskboard:Tutorial: ask": "拜託 AI",

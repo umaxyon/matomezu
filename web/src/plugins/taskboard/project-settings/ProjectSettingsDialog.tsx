@@ -125,6 +125,7 @@ function Settings({
     <Dialog
       title={t("Project settings")}
       width={720}
+      maxWidth={820}
       height={520}
       onClose={onClose}
       actions={

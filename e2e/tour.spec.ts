@@ -695,13 +695,14 @@ test("使い方のツアー「ストーリーマップ」は、スポットご�
 // 「チケット」のスポットが順に指す、チケットスクリーンの物
 const TICKET_POINTS = [
   'section[aria-label="チケット"]',
-  'button[aria-label="名前を編集"]',
+  'section[aria-label="チケット"] [class*="numbered"]',
   'section[aria-label="チケット"] div:has(> span:text-is("担当"))',
   'section[aria-label="チケット"] div:has(> label input[type="range"])',
   'section[aria-label="チケット"] span:has(> span > button[aria-label="タグを付ける"])',
   'section[aria-label="チケット"] div:has(> select)',
   'section[aria-label="チケット"] div:has(> section[aria-label="本文"])',
   'section[aria-label="チケット"] [class*="historyScroll"]',
+  'section[aria-label="チケット"] [data-work-book]',
   'section[aria-label="チケット"] span:has(> button[aria-label="チケットをロックする"])',
 ]
 
@@ -725,8 +726,16 @@ test("使い方のツアー「チケット」は、ツアー用のチケット�
     await expect(tour.getByText(`${at} / ${TICKET_POINTS.length}`)).toBeVisible()
     await page.waitForFunction(() => document.getAnimations().length === 0)
     await afterFrames(page)
-    await page.screenshot({ path: `test-results/tour-ticket-${at}.png` })
     await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
+    // 番号の絵は、画面に出ている番号と同じ番号で描く
+    if (at === 2) {
+      const number = await page.locator('section[aria-label="チケット"] [class*="numbered"] > span').first().innerText()
+      const parts = tour.getByRole("img", { name: "チケット番号の読み方の絵" }).locator("b")
+      await expect.poll(async () => (await parts.allInnerTexts()).join("")).toBe(number)
+    }
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await afterFrames(page)
+    await page.screenshot({ path: `test-results/tour-ticket-${at}.png` })
   }
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
