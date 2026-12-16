@@ -1,9 +1,9 @@
 // 複数の描画シェイプを選んだときのバーの「揃える」: 押すと、揃える先の切り替え（選んだ物か紙）と、揃える 6 つと同じ間隔で並べる 2 つのボタンが下に開く
-// （選ぶか外を押すと閉じる。揃える先は閉じても変わらない）。揃えるのはコマンド slide-align、並べるのは slide-distribute（3 つ以上選んだときだけ押せる）
+// （見えている所に入らなければ、左右にずらすか上に開く。選ぶか外を押すと閉じる。揃える先は閉じても変わらない）。揃えるのはコマンド slide-align、並べるのは slide-distribute（3 つ以上選んだときだけ押せる）
 import { type ReactNode, useRef, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
 import { useCommand, useMessages } from "../../../../plugin-api/ui"
-import { useOpenUntilPressOutside } from "../../../base/ui"
+import { useOpenedInSight, useOpenUntilPressOutside } from "../../../base/ui"
 import { ALIGN_TOS, ALIGNS, type Align, type AlignTo, DIRECTIONS, type Direction } from "../align"
 import { SLIDE_ALIGN_SELECTED, SLIDE_DISTRIBUTE_SELECTED } from "../commands"
 import { ALIGN_ICONS, DISTRIBUTE_ICONS } from "../icons"
@@ -33,6 +33,8 @@ export function AlignMenu() {
   const distribute = useCommand(SLIDE_DISTRIBUTE_SELECTED.id)
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useOpenUntilPressOutside(ref)
+  const menu = useRef<HTMLDivElement>(null)
+  const { x, above } = useOpenedInSight(ref, menu, open)
   const [to, setTo] = useState<AlignTo>("items")
   if (!align.shown) return null
   const choice = (key: string, label: MessageKey, icon: ReactNode, enabled: boolean, run: () => void) => (
@@ -67,7 +69,14 @@ export function AlignMenu() {
         <span className={styles.caret}>▾</span>
       </button>
       {open && (
-        <div className={styles.menu} role="menu" aria-label={t("Align")}>
+        <div
+          ref={menu}
+          className={styles.menu}
+          style={{ left: x }}
+          data-above={above || undefined}
+          role="menu"
+          aria-label={t("Align")}
+        >
           <fieldset className={styles.to} aria-label={t("Align to")}>
             <span>{t("Align to")}</span>
             {ALIGN_TOS.map(o => (
@@ -82,12 +91,10 @@ export function AlignMenu() {
               </button>
             ))}
           </fieldset>
-          <div className={styles.row}>
+          <div className={styles.choices}>
             {ALIGNS.map(a =>
               choice(a, ALIGN_LABELS[a], ALIGN_ICONS[a], align.enabled, () => align.run({ align: a, to })),
             )}
-          </div>
-          <div className={styles.row}>
             {DIRECTIONS.map(d =>
               choice(d, DISTRIBUTE_LABELS[d], DISTRIBUTE_ICONS[d], distribute.enabled, () =>
                 distribute.run({ direction: d }),

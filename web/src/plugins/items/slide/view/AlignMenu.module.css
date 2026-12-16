@@ -15,10 +15,16 @@
   font: inherit;
   cursor: pointer;
 }
+/* 名前は語の区切りで折り返す。幅はいちばん長い語まで（min-content）を列に求め、列の幅いっぱいに広げる */
 .choice {
   flex-direction: column;
-  width: 64px;
+  box-sizing: border-box;
+  width: min-content;
+  min-width: 100%;
   font-size: 11px;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
 }
 .opener:hover:not(:disabled),
 .choice:hover:not(:disabled) {
@@ -48,6 +54,7 @@
   left: 0;
   display: flex;
   flex-direction: column;
+  width: max-content;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--skin-border);
@@ -56,10 +63,14 @@
   box-shadow: var(--skin-shadow-2);
   z-index: 1;
 }
-.row {
-  display: flex;
+.menu[data-above] {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
-.row + .row {
+/* 左右に揃える・上下に揃える・同じ間隔に並べるを、1 段ずつ。列はどれも同じ幅 */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(64px, 1fr));
   border-top: 1px solid var(--skin-border);
   padding-top: 2px;
 }
@@ -92,8 +103,4 @@
 .toChoice[aria-pressed="true"] {
   border-color: var(--skin-accent);
   background: var(--skin-accent-subtle);
-}
-.to + .row {
-  border-top: 1px solid var(--skin-border);
-  padding-top: 2px;
 }

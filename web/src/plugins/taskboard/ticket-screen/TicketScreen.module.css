@@ -67,6 +67,7 @@
   }
 }
 .questionMeta {
+  flex: none;
   font-size: 11px;
   color: var(--skin-text-muted);
 }
@@ -136,19 +137,6 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-}
-.close {
-  padding: 3px 10px;
-  border: 1px solid var(--skin-border-strong);
-  border-radius: 6px;
-  background: var(--skin-surface-muted);
-  color: var(--skin-text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.close:hover {
-  background: var(--skin-btn-hover);
 }
 /* 本文の見せ方の 4 つのボタン */
 .modes {
