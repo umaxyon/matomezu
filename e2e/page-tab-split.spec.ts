@@ -1,5 +1,5 @@
-// ページのタブの右クリックの「分割で開く」: 今のページを残して、隣のステージにそのページを開く。もう分けていれば、隣のステージのページを替える。
-// 呼んだステージと、見えている隣のステージに開いているページのタブには出さない
+// ページタブの右クリックの「分割で開く」: 今のページを残して、隣のステージにそのページを開く。もう分けていれば、隣のステージのページを替える。
+// 呼んだステージと、隣のステージに開いているページのタブには出さない
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { onPaper } from "./helpers/paper"
@@ -83,13 +83,13 @@ test("行は右プレスメニューの下に罫線で挟んで出し、開い�
   await expect(row(page)).toHaveCount(0)
 })
 
-test("ステージを広げている間は、隠れた隣のステージのページにも出し、押すと分割に戻して見せる", async ({ page }) => {
+test("ステージを広げている間に押すと、分割に戻して隣のステージに見せる", async ({ page }) => {
   await openFirstBook(page)
   await splitFrom(page, 0, "ページ 2")
   await expectOpened(page, 1, "ページ 2")
   await page.getByRole("button", { name: "ステージを広げる" }).first().click()
   await expect(page.locator("[data-divider]")).toHaveCount(0)
-  await splitFrom(page, 0, "ページ 2")
+  await splitFrom(page, 0, "ページ 3")
   await expect(page.locator("[data-divider]")).toHaveCount(1)
-  await expectOpened(page, 1, "ページ 2")
+  await expectOpened(page, 1, "ページ 3")
 })

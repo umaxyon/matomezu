@@ -37,7 +37,7 @@ export function applySplitFrom(
 
 // ブック book（page を名指せばそのページ）を窓に出し、出したブックスクリーンを、スクリーン here を起点に上下に分けた並びに入れる（max 枚まで。入れ方は bookSplitWay）。
 // 窓が低い（tall でない）ときは、分けずに窓いっぱいに出す。出したブックスクリーンがもう並びに在れば、並べ直さずに flash で光らせる。
-// 「分割で開く」の、フック（useScreenSplit）とコマンドが通るただ 1 つの道。readWindow は窓の今の値（出した後の値も）を読む
+// 上下に分けて開く「分割で開く」の、フック（useScreenSplit）とコマンドが通るただ 1 つの道。readWindow は窓の今の値（出した後の値も）を読む
 export function showBookSplit(o: {
   actions: Pick<Actions, "showBook" | "showBookStage" | "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">
   readWindow: () => WindowState
