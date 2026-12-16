@@ -16,7 +16,7 @@ import { WAIT_ALLOW } from "../participant/wait-allow"
 import { WORKROOM, workroomIn } from "../participant/workroom"
 
 // 利用者への AI待機対象 1 つ: 答えを待つ郵便（mail はその id）・郵便が消えても答えを待つ物（book の中のバインダ binder）・
-// その参加者への承認待ちの AI 間メッセージ（message はその id、senderRoom は送り手のワークルームの名前）・ツールの使用の許可。
+// ツールの使用の許可。message は、承認待ちの AI 間メッセージを数えていた版が書いた郵便にだけある（参加者は承認の前に届いた事を知らず、待っていないので数えない）。
 // key は AI待機対象を見分ける鍵（待ち催促を AI待機対象 1 つに 1 度だけ送る覚えに使う）
 export const UserWaitSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mail"), key: z.string().min(1), mail: z.string().min(1) }),
@@ -52,8 +52,6 @@ export interface StallFacts {
   readonly talkedOn?: WorkKey
   // 最後にターンが始まった時刻（無ければ無い）
   readonly turnStartedAt?: string
-  // その参加者へ届いた、承認待ちの AI 間メッセージ（id と送り手のワークルームの名前。無ければ空）
-  readonly pendingMessages: readonly { readonly id: string; readonly senderRoom: string }[]
 }
 
 // ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
@@ -92,7 +90,7 @@ export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
 
 // 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（待ち催促の郵便の画面は、許可を待っているかで出し分けないので askingPermission を false で渡す。
 // 鳥の許可待ちの印は、常駐が participant-live で知らせる別の物）
-type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
+type UserWaitFacts = Pick<StallFacts, "askingPermission" | "turnStartedAt">
 
 // 読み口 read から、ワークルーム workroom の参加者の利用者への AI待機対象の並び（facts は常駐だけが知る様子）。AI待機対象の鍵はここだけで作る。
 // 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
@@ -114,12 +112,6 @@ export function userWaitsIn(
       key: `binder:${a.id}`,
       book: a.book,
       binder: a.binder,
-    })),
-    ...facts.pendingMessages.map(m => ({
-      kind: "message" as const,
-      key: `message:${m.id}`,
-      message: m.id,
-      senderRoom: m.senderRoom,
     })),
   ]
   if (facts.askingPermission) waits.push({ kind: "permission", key: `permission:${facts.turnStartedAt ?? ""}` })
