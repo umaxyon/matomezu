@@ -292,7 +292,7 @@ test("詳しい所の「〈ホスト〉から届いた指示」: ユーザーの
     (Object.values(store.state.getState().records[PAIRED_HOST.id] ?? {})[0] as { requests?: string } | undefined)
       ?.requests
   const ask = () =>
-    screen.getByRole("radio", { name: "AI の指示: 受け取った AI が、実行してよいかあなたに聞く" }) as HTMLInputElement
+    screen.getByRole("radio", { name: "AI の指示: あなたが承認するまで、あなたの AI に届かない" }) as HTMLInputElement
   const asUser = () =>
     screen.getByRole("radio", { name: "ユーザーの指示: あなたの指示と同じに扱う" }) as HTMLInputElement
   expect(screen.getByText("taro@win-lan BBBBから届いた指示:")).toBeTruthy()
