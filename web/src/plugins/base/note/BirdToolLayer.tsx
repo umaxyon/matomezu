@@ -238,7 +238,11 @@ function Catcher() {
       }
       const el = elementOf(e.target)
       if (el && inAnchorText(el)) {
-        if (e.type === "pointerdown") selecting = { anchor, doc: el.ownerDocument }
+        if (e.type === "pointerdown") {
+          // 枠の代わりにその親で押し始めを受けたときも、選んだ字は枠の中にある
+          const frame = el.querySelector<HTMLIFrameElement>(":scope > iframe")
+          selecting = { anchor, doc: frame?.contentDocument ?? el.ownerDocument }
+        }
         return
       }
       e.preventDefault() // 文字を選び始めない
