@@ -448,7 +448,11 @@ export const DE_TASKBOARD = {
     "**Vergrößern und verkleinern** Sie die Story-Karte.\n\nDie Schaltfläche ganz rechts zeigt alle Karten.",
   "@matomezu/taskboard:Ticket tour": "Ticket",
   "@matomezu/taskboard:Ticket screen of the tour": "Ticket des Rundgangs",
-  "@matomezu/taskboard:Edit button of a ticket's name": "Schaltfläche zum Bearbeiten des Ticketnamens",
+  "@matomezu/taskboard:Number and tags of a ticket": "Nummer und Tags eines Tickets",
+  "@matomezu/taskboard:Work book of a ticket": "Arbeitsbuch eines Tickets",
+  "@matomezu/taskboard:Ticket number picture": "Bild: So lesen Sie eine Ticketnummer",
+  "@matomezu/taskboard:Ticket number picture: prefix": "Präfix",
+  "@matomezu/taskboard:Ticket number picture: number": "Ticketnummer",
   "@matomezu/taskboard:Assignees of a ticket": "Zuständige eines Tickets",
   "@matomezu/taskboard:Priority and volume of a ticket": "Priorität und Umfang eines Tickets",
   "@matomezu/taskboard:Tags of a ticket": "Tags eines Tickets",
@@ -461,17 +465,22 @@ export const DE_TASKBOARD = {
   "@matomezu/taskboard:Lanes tab of the project settings": "Projekteinstellungen: Bahnen",
   "@matomezu/taskboard:Lock button of a ticket": "Schaltfläche zum Sperren eines Tickets",
   "@matomezu/taskboard:Ticket tour: whole":
-    "Das **Ticket** im Ganzen.\n\nHier sehen und bearbeiten Sie ein einzelnes Ticket.",
-  "@matomezu/taskboard:Ticket tour: name": "Bearbeiten Sie den **Namen** mit dem Stift.",
+    "Das **Ticket** im Ganzen.\n\nEin Ticket hat einen **Titel** und einen **Text**. Sie können beides selbst schreiben oder das Ticket von einer KI anlegen lassen.\n\nAm einfachsten sagen Sie einer KI, was Sie erledigt haben möchten. Das empfehlen wir.",
+  "@matomezu/taskboard:Ticket tour: number": "Ein neues Ticket erhält automatisch eine vierstellige **Ticketnummer**.",
   "@matomezu/taskboard:Ticket tour: assignees":
-    "Die **Zuständigen** sind die KIs, die dieses Ticket übernehmen.\n\nWählen Sie das Ticket mit dem **Vogel-Werkzeug**, wählen Sie eine KI und drücken Sie **Zuweisen**.",
+    "Ein neues Ticket hat noch keine **Zuständigen**. Weisen Sie es einer KI zu, damit die Arbeit beginnt:\n\n- Sagen Sie einer KI: „Weise das Ticket … einer KI zu“\n- Klicken Sie im Kontrollzentrum mit dem **Vogel-Werkzeug** auf das Ticket und weisen Sie es zu",
   "@matomezu/taskboard:Ticket tour: steps":
-    "Stellen Sie **Priorität** und **Umfang** mit den Reglern ein.\n\nDer Umfang ist die Größe der Arbeit.",
-  "@matomezu/taskboard:Ticket tour: tags": "Die **Tags** des Tickets.\n\nMit **+** hängen Sie eines an.",
-  "@matomezu/taskboard:Ticket tour: story": "Wählen Sie die **Story**, zu der dieses Ticket gehört.",
-  "@matomezu/taskboard:Ticket tour: body": "Schreiben Sie in den **Text**, worum Sie eine KI bitten.",
+    "**Priorität** und **Umfang**.\n\nSie haben keine besondere Bedeutung. Stellen Sie sie so ein, wie es für Ihre Übersicht passt.",
+  "@matomezu/taskboard:Ticket tour: tags":
+    "Die **Tags**.\n\nLegen Sie in den Projekteinstellungen beliebige Tags an und hängen Sie sie hier an oder entfernen Sie sie.",
+  "@matomezu/taskboard:Ticket tour: story":
+    "Wählen Sie die **Story**, zu der dieses Ticket gehört.\n\nAuch Storys haben keine besondere Bedeutung: Mit ihnen ordnen Sie Tickets frei.\n\nMehr dazu zeigt der Rundgang „Story-Karte“.",
+  "@matomezu/taskboard:Ticket tour: body":
+    "Der **Text**: was in diesem Ticket zu tun ist, in Markdown.\n\nSie können ihn selbst schreiben. Ein gutes Modell entwirft ihn schon beim Anlegen des Tickets.\n\nDie zuständige KI beginnt die Arbeit mit diesem Text als Anweisung.",
   "@matomezu/taskboard:Ticket tour: history":
-    "Der **Verlauf** des Tickets, zum Beispiel Wechsel der Bahn und Berichte der KI.",
+    "Der **Verlauf** des Tickets.\n\nNach dem Start liest die KI den Text und fragt Sie, was unklar ist oder entschieden werden muss.\n\nDie Fragen der KI und Ihre Antworten sammeln sich hier, bis das Ticket erledigt ist.",
+  "@matomezu/taskboard:Ticket tour: work book":
+    "Das **Arbeitsbuch**. Sie können es öffnen, sobald die zuständige KI mit der Arbeit begonnen und eine Seite geschrieben hat.\n\nHier schreibt die KI Seiten, etwa Diagramme und Markdown, um Sie etwas zu fragen oder abzustimmen.\n\nEs bleibt auch nach Abschluss des Tickets als Nachweis der Arbeit erhalten.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Sperren** Sie das Ticket, damit es nicht bearbeitet werden kann.\n\nIst das Ticket erledigt, erscheint links eine Schaltfläche zum **Löschen**.",
   "@matomezu/taskboard:Basic tutorial": "Grundlagen-Tutorial",
