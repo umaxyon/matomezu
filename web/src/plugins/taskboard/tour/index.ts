@@ -185,6 +185,7 @@ export const TASKBOARD_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the task board, on a project made for the tour: the project list and its buttons, the title band of a task board, the lanes and the ticket cards.",
   data: {
+    order: 40,
     tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Taskboard tour: projects"), landmark: TASKBOARD_WHOLE_LANDMARK.id, view },
@@ -214,6 +215,7 @@ export const STORY_MAP_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the story map, on a project made for the tour: the story cards and arrows, the progress of a story, finishing and adding a story, and the zoom.",
   data: {
+    order: 60,
     tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Story map tour: switch"), landmark: STORY_MAP_SWITCH_LANDMARK.id, view },
@@ -237,6 +239,7 @@ export const TICKET_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the ticket screen, on a ticket made for the tour: the name, the assignees, the priority and volume, the tags, the story, the body, the history, and locking and deleting.",
   data: {
+    order: 50,
     tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Ticket tour: whole"), landmark: TICKET_WHOLE_LANDMARK.id, ...onTicket },

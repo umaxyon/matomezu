@@ -171,6 +171,7 @@ export const MAIL_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the mailbox, on mail made only for the tour: the tabs and unread counts, a mail in the list, checking and removing mail, the opened mail and its button, a question and its answer sheet, mail from people, and writing letters.",
   data: {
+    order: 70,
     // ツアー用の郵便は、その前に作ったブックを指す。質問のブックはそのあとに作る（前に作った物のうち、一番あとのブックを読むため）
     tourData: [
       TOUR_AI_MAKE.id,
