@@ -2,7 +2,7 @@
 //   bun scripts/emoji.ts copy <dist>  画面のビルド <dist> の、ビルトインプラグインが配るファイル（files/<名前>/）に置く:
 //     Noto の画像（third_party/noto-emoji の svg と flags）を files/base/emoji/noto に、表を files/emoji/data.json に
 //   bun scripts/emoji.ts table [<file>]  1 つの符号で絵文字になる字の表（無ければ web/src/plugins/base/text/emoji-singles.ts）を作り直す
-// 表は emojibase-data（devDependencies）から作る。絵文字ごとに、文字・種類の番号・GitHub の流儀の名前・日本語と英語の名前と検索語・肌色の違い。
+// 表は emojibase-data（devDependencies）と gemoji（短い名前）から作る。絵文字ごとに、文字・種類の番号・GitHub の流儀の名前・日本語と英語の名前と検索語・肌色の違い。
 // 部品（肌色の字そのものなど。種類 2）と、種類の無い物（地域指標の 1 字など）と、Noto の画像の無い物は入れない（emojibase と Noto の版がずれても揃う）
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -31,16 +31,19 @@ const drawn = (text: string) => ["svg", "flags"].some(sub => existsSync(join(NOT
 export function emojiRows(): EmojiRow[] {
   const ja = read<Compact[]>("ja/compact.json")
   const en = new Map(read<Compact[]>("en/compact.json").map(e => [e.hexcode, e]))
-  const github = read<Record<string, string | string[]>>("en/shortcodes/github.json")
+  const gemoji: { emoji: string; aliases: string[] }[] = JSON.parse(
+    readFileSync("third_party/gemoji/emoji.json", "utf8"),
+  )
+  // 入力候補には先頭の名前が出る。従来の辞書順を保つ。
+  const github = new Map(gemoji.map(e => [e.emoji, e.aliases.sort()]))
   return ja.flatMap((e): EmojiRow[] => {
     if (e.group === undefined || e.group === COMPONENT || !drawn(e.unicode)) return []
-    const names = github[e.hexcode] ?? []
     const english = en.get(e.hexcode)
     return [
       [
         e.unicode,
         e.group,
-        typeof names === "string" ? [names] : names,
+        github.get(e.unicode) ?? [],
         e.label,
         e.tags ?? [],
         english?.label ?? "",

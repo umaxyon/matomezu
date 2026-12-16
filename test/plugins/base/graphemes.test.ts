@@ -36,6 +36,12 @@ test("絵で描く字は、表の全部の絵文字と肌色の違いで、幅 1
   }
 })
 
+test("短い名前は絵文字の文字で引き、入力候補の先頭の名前を保つ", () => {
+  const names = new Map(emojiRows().map(r => [r[0], r[2]]))
+  expect(names.get("😡")).toEqual(["pout", "rage"])
+  expect(names.get("❤️")).toEqual(["heart"])
+})
+
 test("絵文字の字の表は、今のデータと画像から作った物と同じ", () => {
   const now = readFileSync("web/src/plugins/base/text/emoji-singles.ts", "utf8")
   if (now !== tableSource()) throw new Error("絵文字の字の表が古い。bun scripts/emoji.ts table で作り直す")
