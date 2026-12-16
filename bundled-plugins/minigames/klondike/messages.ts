@@ -49,7 +49,7 @@ export const KLONDIKE_MESSAGES = defineMessages({
   "move cards": {
     en: "Move cards",
     ja: "札を動かす",
-    de: "Karten bewegen",
+    de: "Karten verschieben",
     es: "Mover cartas",
     fr: "Déplacer des cartes",
     ko: "카드 이동",
