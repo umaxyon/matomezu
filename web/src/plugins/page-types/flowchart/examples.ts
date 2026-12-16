@@ -5,6 +5,8 @@ import { kit } from "./kit"
 
 const CENTER = 397 // A4 の縦の真ん中
 const ROW = 50 // 手順の箱と台形の高さ
+const ASK_W = 350 // ひし形の幅（一番長い言語の問いが 1 行に入る）
+const LOOP_W = 296 // 台形の幅（一番長い言語の条件が 1 行に入る）
 
 const terminal = (id: string, y: number, caption: string) => ({
   id,
@@ -28,9 +30,9 @@ const step = (id: string, y: number, text: string, x = CENTER - 90) => ({
 const loopEdge = (id: string, item: string, y: number, caption: string) => ({
   id,
   item,
-  x: CENTER - 108,
+  x: CENTER - LOOP_W / 2,
   y,
-  w: 216,
+  w: LOOP_W,
   h: ROW,
   props: { caption, captionAlign: "center", color: "#f7f7f7" },
 })
@@ -59,14 +61,14 @@ export const BRANCH_EXAMPLE: ExampleDef = {
       {
         id: "ask",
         item: "@matomezu/shape:shape-diamond",
-        x: CENTER - 108,
+        x: CENTER - ASK_W / 2,
         y: 225,
-        w: 216,
+        w: ASK_W,
         h: 90,
         props: { caption: t(kit.message("100,000 yen or more?")), captionAlign: "center" },
       },
       step("low", 369, t(kit.message("The section manager approves"))),
-      step("high", 369, t(kit.message("The department manager approves")), 504),
+      step("high", 369, t(kit.message("The department manager approves")), 574),
       step("pay", 477, t(kit.message("Pay"))),
       terminal("end", 576, t(kit.message("End"))),
       line("l1", "start", "receive"),
