@@ -111,7 +111,7 @@ export const ES_CONTROL_CENTER = {
   "@matomezu/control-center:Tour: workroom frame": "Aquí se muestra la información de la IA.",
   "@matomezu/control-center:Tour: workroom buttons": "Desde aquí hace que la IA salga o que se vacíe su contexto.",
   "@matomezu/control-center:Tour: book screen":
-    "Un libro abierto desde la biblioteca muestra sus páginas, como este diagrama de ejemplo, en una **pantalla del libro**, donde las lee y las cambia.",
+    "Un libro abierto desde la biblioteca muestra sus páginas, como aquí, en una **pantalla del libro**, donde las lee y las cambia.",
   "@matomezu/control-center:Tour: right press":
     "En una pantalla del libro, mantenga pulsado el botón derecho del ratón (o pulse la barra espaciadora) para abrir el **menú de pulsación derecha** donde está el puntero. Elija allí una herramienta o amplíe la página.",
   "@matomezu/control-center:Tour: right press picture":

@@ -41,7 +41,7 @@ type keptWake struct {
 	ToRoom         string         `json:"toRoom,omitempty"`
 	Gist           string         `json:"gist,omitempty"`
 	Pinned         bool           `json:"pinned,omitempty"`
-	Undelivered    bool           `json:"undelivered,omitempty"`
+	Unapproved     *keptPending   `json:"unapproved,omitempty"`
 	CancelEnvelope string         `json:"cancelEnvelope,omitempty"`
 	Handoff        engine.WorkKey `json:"handoff,omitzero"`
 	Replied        time.Time      `json:"replied,omitzero"`
@@ -59,7 +59,11 @@ type keptAwaited struct {
 func keepWake(it wakeItem) keptWake {
 	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
-		Pinned: it.pinned, Undelivered: it.undelivered, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard}
+		Pinned: it.pinned, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard}
+	if it.unapproved != nil {
+		p := keepPending(*it.unapproved)
+		k.Unapproved = &p
+	}
 	for _, a := range it.awaited {
 		ka := keptAwaited{Page: a.page, Body: a.body}
 		if a.record != nil {
@@ -73,7 +77,11 @@ func keepWake(it wakeItem) keptWake {
 func (k keptWake) item() wakeItem {
 	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
-		pinned: k.Pinned, undelivered: k.Undelivered, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard}
+		pinned: k.Pinned, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard}
+	if k.Unapproved != nil {
+		p := k.Unapproved.pending()
+		it.unapproved = &p
+	}
 	for _, a := range k.Awaited {
 		ref := awaitedRef{page: a.Page, body: a.Body}
 		if a.Record != "" {
@@ -103,8 +111,10 @@ func (h *Hub) loadWakes() error {
 	return nil
 }
 
-// putWakesLocked は、参加者 id のキューを q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）
+// putWakesLocked は、参加者 id のキューを q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）。
+// ほかのホストから届いた、印の外れた 1 通は、キューに置かずに承認待ちへ移す（承認の前に AI に渡さない。通り道に貸している物は戻ってから、呼び出しの返事に載せた物は渡らなかったと分かってから）
 func (h *Hub) putWakesLocked(id string, q []wakeItem) {
+	q = h.holdUnmarkedHeld(q)
 	if len(q) == 0 {
 		delete(h.wakeQueue, id)
 	} else {
@@ -122,6 +132,24 @@ func (h *Hub) putWakesLocked(id string, q []wakeItem) {
 	slices.SortFunc(kept, func(a, b keptWake) int { return cmp.Compare(a.Seq, b.Seq) })
 	putResident(h.store, wakeQueueRecord, kept, &h.wakesKept)
 	h.noteWaitingWakesLocked(id)
+}
+
+// holdUnmarkedHeld は、キュー q から、印の外れた、まだ渡していない 1 通を承認待ちへ移し、残りを返す。送り先の参加者が外れていれば、移さずに終わらせる（h.mu を持って呼ぶ）
+func (h *Hub) holdUnmarkedHeld(q []wakeItem) []wakeItem {
+	return slices.DeleteFunc(q, func(it wakeItem) bool {
+		if it.unapproved == nil || it.asUser || it.lentTo != 0 || !it.replied.IsZero() {
+			return false
+		}
+		p := *it.unapproved
+		p.Receiver = it.participant
+		h.replies.forget(p.ID)
+		if h.acceptedHeld(p.Receiver) {
+			h.addPendingHeld(p)
+		} else {
+			h.endUnapprovedHeld(p, dropLeft)
+		}
+		return true
+	})
 }
 
 // keptProgram は、置き場所に残す AI のプログラム 1 つの後の会話（programSessions）

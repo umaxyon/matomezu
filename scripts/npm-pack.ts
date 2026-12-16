@@ -7,8 +7,9 @@
 // 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { goBuild } from "./go-build"
+import { bundledPackages, writeLicenses } from "./npm-pack/licenses"
 import {
   binEntry,
   exeName,
@@ -65,7 +66,19 @@ const sdk = join(out, "plugin-sdk")
 // --built: out に同じ版で作ってある物を作り直さずに出す（GitHub Actions で、作って確かめた物をそのまま出す）
 if (!process.argv.includes("--built")) {
   rmSync(out, { recursive: true, force: true })
-  await run(["bun", "run", "build"])
+  mkdirSync(out, { recursive: true })
+  const web = resolve(out, "web.json")
+  await run(["bun", "run", "build"], { MATOMEZU_WEB_METAFILE: web })
+  // リポジトリに入っているエンジンと同じ出力のビルド記録を取る。
+  const engine = resolve(out, "engine.js")
+  const meta = resolve(out, "engine.json")
+  const cmd = JSON.parse(readFileSync("package.json", "utf8")).scripts["build:engine"].split(" ")
+  cmd[cmd.indexOf("--outfile") + 1] = engine
+  await run([...cmd, `--metafile=${meta}`], { NODE_ENV: "production" })
+  if (!readFileSync(engine).equals(readFileSync("internal/engine/engine.js")))
+    throw new Error("Run bun run build:engine")
+  const packages = bundledPackages([web, meta])
+  for (const path of [web, meta, engine]) rmSync(path)
   for (const t of targets) {
     const dir = join(out, `cli-${t.os}-${t.cpu}`)
     mkdirSync(join(dir, "bin"), { recursive: true })
@@ -78,6 +91,7 @@ if (!process.argv.includes("--built")) {
       goarch: t.goarch,
     })
     if (built !== 0) process.exit(built)
+    writeLicenses(dir, packages, t)
     writeJson(join(dir, "package.json"), platformPackageJson(t, version))
   }
   mkdirSync(join(main, "bin"), { recursive: true })
@@ -93,11 +107,13 @@ if (!process.argv.includes("--built")) {
     join(main, "codex-plugin", ".codex-plugin", "plugin.json"),
   ])
     writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
+  writeLicenses(main)
   writeJson(join(main, "package.json"), mainPackageJson(version, targets))
   for (const t of targets.filter(t => t.os === "win32"))
     for (const d of PLUGIN_DIRS) cpSync(join(main, d), join(out, `cli-${t.os}-${t.cpu}`, d), { recursive: true })
   mkdirSync(opencode, { recursive: true })
   for (const f of OPENCODE_FILES) cpSync(join("clients/opencode", f), join(opencode, f))
+  writeLicenses(opencode)
   writeJson(join(opencode, "package.json"), opencodePackageJson(version))
   await buildPluginSdk(sdk, sdkVersion)
   console.log(`built ${version} in ${out} (${PLUGIN_SDK_NAME} ${sdkVersion})`)

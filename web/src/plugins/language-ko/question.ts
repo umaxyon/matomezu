@@ -41,6 +41,7 @@ export const KO_QUESTION = {
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "질문",
   "@matomezu/question:Check": "확인",
+  "@matomezu/question:Previous answers": "이전 답변",
   "@matomezu/question:Answers are kept as you go": "답변은 그때그때 저장되며, 나중에 돌아와 이어서 할 수 있습니다",
   "@matomezu/question:Press a row to go back to its question": "행을 누르면 해당 질문으로 돌아감",
   "@matomezu/question:Answer": "답변",

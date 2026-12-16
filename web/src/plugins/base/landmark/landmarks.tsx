@@ -6,14 +6,19 @@
 // 準備が出す物（そのボタンが出す画面など）にもランドマークがあれば、その名前を準備に添えられる（landmarkShownWith で引き、ツアーはどちらも抜いて見せる）
 import { useCallback, useRef } from "react"
 import { holdAround } from "../stand/revealable"
+import { screenMoving } from "./moving"
 
 const table = new Map<string, Set<HTMLElement>>()
 
 // 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
 type Preparer = { el: HTMLElement; prepare: { current: () => () => void }; shows: string | undefined }
 const preparers = new Map<string, Set<Preparer>>()
-// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
-const WAIT_FRAMES = 30
+// 準備を呼ぶのを、入れ物が見えるまで待つ時間（ミリ秒）（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
+const APPEAR_MS = 500
+// 見えた入れ物が動いていたら、止まるまで待つ時間（ミリ秒。APPEAR_MS と合わせて、ツアーが吹き出しを待つ上限より短くする）と、
+// 止まったと見る、続けて同じ所に在る描画の回数（滑り込む途中で測ると、開く所がずれる）
+const MOVE_MS = 1000
+const STILL_FRAMES = 4
 
 // 自分の要素にランドマーク name を付ける ref（要素が外れたら表から除く）
 export function useLandmarkRef<E extends HTMLElement>(name: string): (el: E | null) => void {
@@ -74,26 +79,53 @@ export function useLandmarkPrepare<E extends HTMLElement>(
 // ランドマーク name を見せる: 準備があれば、入れ物が窓の中で見えている 1 つの準備を呼ぶ（見えるまで少し待つ）。
 // 今見えているランドマークを囲む入れ物に、見せたまま持つよう頼む（見えていても頼む。前のスポットが離したばかりの、閉じていくメニューの中に在るかもしれない）。
 // 見えていなければ、描かれた全部を囲む入れ物に頼む（どれが見える所にあるかは入れ物が決める）。
-// 離す関数を返す（keep なら、準備は戻さずに残す）
-export function presentLandmark(name: string): (keep: boolean) => void {
+// 入れ物がもう見えていて動いていなければ、準備はすぐ呼ぶ。そうでなければ、入れ物が見えて動き終えてから呼ぶ。
+// 離す関数 release（keep なら、準備は戻さずに残す）と、準備を呼ぶのを待っている間か waiting を返す
+export function presentLandmark(name: string): { release: (keep: boolean) => void; waiting: () => boolean } {
   const seen = landmarkElement(name)
   const holds = (seen ? [seen] : [...(table.get(name) ?? [])].filter(el => el.isConnected)).map(holdAround)
   const restores: (() => void)[] = []
   let frame = 0
-  const attempt = (left: number) => {
-    const shown = [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))
-    if (shown) restores.push(shown.prepare.current())
-    else if (left > 0) frame = requestAnimationFrame(() => attempt(left - 1))
+  let waiting = true
+  const shownNow = () => [...(preparers.get(name) ?? [])].find(p => shownInWindow(p.el))
+  const prepare = (p: Preparer) => {
+    waiting = false
+    restores.push(p.prepare.current())
   }
-  attempt(WAIT_FRAMES)
+  const settle = (until: number, still: number, was: string) => {
+    const p = shownNow()
+    const now = p ? boxKey(p.el) : ""
+    const count = p && now === was && !movingWith(p.el) ? still + 1 : 0
+    const late = performance.now() >= until
+    if (p && (count >= STILL_FRAMES || late)) prepare(p)
+    else if (!late) frame = requestAnimationFrame(() => settle(until, count, now))
+    else waiting = false
+  }
+  const appear = (until: number) => {
+    if (shownNow()) settle(performance.now() + MOVE_MS, 0, "")
+    else if (performance.now() < until) frame = requestAnimationFrame(() => appear(until))
+    else waiting = false
+  }
+  const first = shownNow()
+  if (first && !movingWith(first.el)) prepare(first)
+  else appear(performance.now() + APPEAR_MS)
   let released = false
-  return keep => {
+  const release = (keep: boolean) => {
     if (released) return
     released = true
     cancelAnimationFrame(frame)
-    for (const release of holds) release()
+    for (const letGo of holds) letGo()
     if (!keep) for (const restore of restores) restore()
   }
+  return { release, waiting: () => !released && waiting && (preparers.get(name)?.size ?? 0) > 0 }
+}
+
+// 要素 el か、それを囲む物が動いているか
+const movingWith = (el: HTMLElement) => screenMoving(moved => moved.contains(el))
+
+const boxKey = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect()
+  return `${r.left} ${r.top} ${r.width} ${r.height}`
 }
 
 // ランドマーク name の準備が出す物の、窓の中で今見えている要素（入れ物が見えている準備が、出す物のランドマークを添えていなければ null）

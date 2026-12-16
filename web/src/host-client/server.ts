@@ -445,7 +445,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const hello = HelloSchema.parse(JSON.parse(data))
       client = hello.client
       watch.opened()
-      // 承認待ちは常駐がつないだ直後に、あるときだけ送り直す。持っている物は捨てる（常駐を起動し直したら、前の承認待ちは消えている）
+      // 承認待ちは常駐がつないだ直後に、あるときだけ送り直す。持っている物は捨てる（切れていた間に、終わった承認待ちがある）
       if (pendingMessages?.length) {
         pendingMessages = []
         instance?.setPendingMessages(pendingMessages)

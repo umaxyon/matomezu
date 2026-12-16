@@ -5,7 +5,7 @@
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react"
 import { CUTOUT_MARK } from "../utils/layer"
-import { Holes, useHoles } from "./cutout-holes"
+import { Holes, type Settle, useHoles } from "./cutout-holes"
 import type { WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
@@ -17,6 +17,7 @@ export function CutoutModal({
   keyScope,
   wide = false,
   above,
+  settle,
   children,
 }: {
   label: string
@@ -26,11 +27,12 @@ export function CutoutModal({
   keyScope: string
   wide?: boolean // 吹き出しを広く出す（中身に絵などを横に並べるとき）
   above?: string | undefined // 出している間に開くことのあるダイアログの id（替わったら、幕をその上に開き直す。あとから開いたモーダルが上に重なるため）
+  settle?: Settle // 指す物を替えるたびに、画面が落ち着くまで吹き出しと枠を見せずに待つ（省けば待たない）
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const { hole, extra, low, at } = useHoles(target, also, bubble)
+  const { hole, low, at, settling, started, open } = useHoles(target, also, bubble, settle)
   useLayoutEffect(() => {
     const d = ref.current
     if (!d) return
@@ -69,14 +71,16 @@ export function CutoutModal({
       aria-label={label}
       data-key-scope={keyScope}
       data-key-stop=""
+      data-settling={settling ? "" : undefined}
+      data-starting={settling && !started ? "" : undefined}
       {...{ [CUTOUT_MARK]: "" }}
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
       onClick={e => e.stopPropagation()}
     >
-      {hole && extra.length > 0 ? (
-        <Holes holes={[hole, ...extra]} />
-      ) : hole ? (
-        <div className={styles.cutoutHole} style={{ ...hole }} />
+      {open.hole && open.extra.length > 0 ? (
+        <Holes holes={[open.hole, ...open.extra]} />
+      ) : open.hole ? (
+        <div className={styles.cutoutHole} style={{ ...open.hole }} />
       ) : (
         <div className={styles.cutoutCurtain} />
       )}

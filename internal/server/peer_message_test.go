@@ -84,7 +84,7 @@ func sendTo(t *testing.T, srv, from, host, to, text string) MessageSent {
 	return sent
 }
 
-// ペアリングしたホストの AI へ送ると、受けたホストの参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら印が付く
+// ペアリングしたホストの AI へ送ると、受けたホストの利用者が承認したあと、参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら承認を待たずに届く
 func TestAMessageGoesToAPairedHost(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -94,7 +94,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); !sent.OK || !sent.Queued {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "やあ"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 	// B の利用者が A からの頼みを as-user にすると、そのあとに届く行に印が付く
@@ -111,7 +111,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	}
 }
 
-// キューに残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
+// キューに残っている印つきの行は、利用者が ask-user に戻すと承認待ちへ移り、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -133,9 +133,11 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	set("ask-user")
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "頼み"` {
+	waitFor(t, "it waits for the approval", func() bool { return len(pendingNow(b)) == 1 })
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "頼み"` {
 		t.Fatalf("wakes = %q", got)
 	}
+	set("as-user")
 	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（返事の送り先をもう引けない）
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "もう 1 つ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
@@ -230,7 +232,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	if post(good) != http.StatusOK || post(good) != http.StatusOK {
 		t.Fatal("the good one is refused")
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 {
 		t.Fatalf("wakes = %q", got)
 	}
 }

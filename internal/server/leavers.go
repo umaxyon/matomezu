@@ -2,12 +2,12 @@ package server
 
 // 外れた参加者に待たせていた物: 参加者がワークルームから外れたとき、その参加者の起こす知らせのキューを、その場で片付ける（キューの stale は見張りとして残る）。
 // 同じアクションで、同じワークルームに別の参加者が入った（利用者が「続ける」で引き継がせた）なら、ワークルームへ送られた物
-// （AI 間メッセージ・利用者が送り手の matomezu ペイロード・常駐メッセージ・AI の応えを待つ物の知らせと、移す 1 通に付く承認待ち・返事を待つ 1 通・承認とキャンセルの知らせ）を、
+// （AI 間メッセージ・利用者が送り手の matomezu ペイロード・常駐メッセージ・AI の応えを待つ物の知らせ・承認待ちと、移す 1 通に付く返事を待つ覚え）を、
 // 送った順のまま入った参加者へ移す。前の参加者だけに向けた物（参加の答え・AI ラリーの知らせ・版を上げる頼み・送り先の参加者を名指した 1 通）は捨てる。
 // ほかの外れ方（利用者が外した・セッションが終わった・前のワークルームを消して新しく始めた）では、全部を捨てる。
 // AI が送り手の AI 間メッセージを、受け取られる前に捨てたら（キューの上限で押し出したときも）、送り手の AI に知らせる: 同じホストなら送り手の参加者に起こす知らせ、
 // ほかのホストなら送り手のホストへ POST /peer/v1/message-dropped で運び、そのホストが送り手のワークルームの AI に知らせる（答えは待たず、届かなければ知らせない）。
-// 届かなかった結果の先を書いた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせるので、ここでは知らせない
+// 承認待ちのまま捨てた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせる
 //
 // 運ぶのは封筒の id と訳だけで、知らせの文は送り手のホストが、運べた 1 通の控え（sentAway）から作る（ペアリングした相手が、こちらの AI への知らせに文を差し込めない）。
 // 控えに無い id（常駐を起動し直す前に送った物・古い物から忘れた物・ほかのホストへ送った物）は知らせない。知らせる相手は、送った参加者がまだ受け入れ済みのときだけその参加者
@@ -52,15 +52,13 @@ func droppedLine(to, host, gist, why string) string {
 	return noticeHead + "your message to " + where + " was dropped before that AI took it (" + dropReason(why) + "): " + quote(gist) + "; send it again if it is still needed"
 }
 
-// movable は、外れた参加者のキューの知らせ it を、同じワークルームに入った参加者へ移すか（moved は、移した AI 間メッセージの封筒の id）
-func movable(it wakeItem, moved map[string]bool) bool {
+// movable は、外れた参加者のキューの知らせ it を、同じワークルームに入った参加者へ移すか
+func movable(it wakeItem) bool {
 	switch it.kind {
 	case wakeMessage:
 		return !it.pinned
 	case wakeHost, wakeAwaiting:
 		return true
-	case wakeMessageApproved, wakeMessageCancelled:
-		return it.envelope != "" && moved[it.envelope]
 	}
 	return false
 }
@@ -103,7 +101,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 			case it.lentTo != 0:
 				kept = append(kept, it)
 			case !it.replied.IsZero(): // 呼び出しの返事に載せた物は、渡せたとする
-			case successor != "" && movable(it, moved):
+			case successor != "" && movable(it):
 				if it.kind == wakeMessage && it.envelope != "" {
 					moved[it.envelope] = true
 				}
@@ -123,7 +121,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 			h.enqueueWake(it)
 		}
 		for i := range h.pending {
-			if h.pending[i].Receiver == id && moved[h.pending[i].ID] {
+			if h.pending[i].Receiver == id && !h.pending[i].pinned {
 				h.pending[i].Receiver = successor
 				pendingMoved = true
 			}
@@ -168,7 +166,7 @@ func (h *Hub) dropReturnedHeld(id string) {
 
 // tellDroppedHeld は、受け取られる前に捨てた知らせ it が、AI が送り手の AI 間メッセージなら、捨てた訳 why を送り手に知らせる（h.mu を持って呼ぶ）
 func (h *Hub) tellDroppedHeld(it wakeItem, why string) {
-	if it.kind != wakeMessage || it.fromRoom == "" || it.undelivered {
+	if it.kind != wakeMessage || it.fromRoom == "" {
 		return
 	}
 	logWake("%d (%s) for participant %s dropped (%s)", it.seq, it.kind, it.participant, why)

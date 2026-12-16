@@ -1,10 +1,10 @@
 // レコードを開くボタン: 押すと、レコード to をその種類の開き方で開く（開き方を選ばせるなら、押した所の下に吹き出しで出す）。
 // その種類の開き方が置かれていない・開き方のフックが投げたら、fallback を描く（書かなければ、押せない中身だけ）。
 // label を書けば、ボタンの名前と乗せたときの札にする（中身が絵だけのとき）
-import { type ReactNode, useCallback, useState } from "react"
+import type { ReactNode } from "react"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
-import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { openerOrigin, type RecordOpener, type RecordRef, useRecordOpener } from "./hooks"
+import { useOpening } from "./useOpening"
 
 export function RecordOpenButton({
   to,
@@ -45,24 +45,13 @@ function OpenButton({
   children: ReactNode
 }) {
   const open = opener.useOpen()
-  const [asked, setAsked] = useState<{ choices: readonly Choice[]; at: { x: number; y: number } } | null>(null)
-  const close = useCallback(() => setAsked(null), [])
+  const { onClick, bubble } = useOpening(() => open(to))
   return (
     <>
-      <button
-        type="button"
-        className={className}
-        title={label}
-        aria-label={label}
-        onClick={e => {
-          const opened = open(to)
-          if (opened === "opened") return
-          setAsked({ choices: opened, at: e.detail === 0 ? belowOf(e.currentTarget) : { x: e.clientX, y: e.clientY } })
-        }}
-      >
+      <button type="button" className={className} title={label} aria-label={label} onClick={onClick}>
         {children}
       </button>
-      {asked ? <ChoiceBubble at={asked.at} choices={asked.choices} onClose={close} /> : null}
+      {bubble}
     </>
   )
 }

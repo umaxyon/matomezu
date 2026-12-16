@@ -69,13 +69,21 @@ for (const tour of tours) {
       if (spot.landmark !== undefined) expect(landmarks.has(spot.landmark)).toBe(true)
       // 見せる画面は、スクリーンの定義か、どれかのスクリーンが中に描くと名乗った画面
       if (spot.view !== undefined) expect(shownViews.has(spot.view)).toBe(true)
+      if (spot.withoutBook) expect(landmarks.has(spot.withoutBook.landmark)).toBe(true)
+      viewed(spot.withoutBook?.view)
       if (spot.picture !== undefined) expect(CORE_CATALOG.enumValues.get(spot.picture)?.enum).toBe(TOUR_PICTURE.id)
     }
     for (const lang of ["en", "ja"] as const) {
       // 絵と、開くツアー用のブック・スクリーンは、使い方のツアーだけが持つ（AI のスポットの形には無い）
       const spots = data.spots.map(spot => {
         const text = CORE_CATALOG.messages.get(spot.text)?.[lang] ?? ""
-        const { picture: _picture, madeBook: _madeBook, madeScreen: _madeScreen, ...place } = spot
+        const {
+          picture: _picture,
+          madeBook: _madeBook,
+          madeScreen: _madeScreen,
+          withoutBook: _without,
+          ...place
+        } = spot
         return { ...place, text }
       })
       expect(TourSpotsSchema.safeParse(spots).success).toBe(true)
