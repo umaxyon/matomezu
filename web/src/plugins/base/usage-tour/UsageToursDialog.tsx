@@ -1,6 +1,5 @@
-// 使い方のツアーのダイアログ: 機能台帳に入った順に、使い方のツアーの題とスポットの数と［始める］を並べる。
+// 使い方のツアーのダイアログ: 並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
 // ［始める］はダイアログを閉じて、その場でツアーを始める（案内する画面は、スポットが窓に出す）
-import { enumValuesOf } from "../../../core/enum"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
@@ -9,7 +8,7 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMakesTourData, useStartTourValue } from "./start"
 import styles from "./UsageTours.module.css"
-import { isSceneTour, USAGE_TOUR, type UsageTourData, WITHOUT_TOUR_DATA } from "./usage-tour"
+import { isSceneTour, usageToursOf, WITHOUT_TOUR_DATA } from "./usage-tour"
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -18,13 +17,11 @@ export function UsageToursDialog({ onClose }: DialogProps) {
   const makes = useMakesTourData()
   // ビジターの窓ではツアー用データを作らない。作らずに出せると名乗ったツアーだけを、そのまま出す。
   // 利用者の窓では、ツアー用データに作例が要るツアーは、そのツアーを名乗った作例があるときだけ作って出す（無ければ、作らずに出せる物だけをそのまま出す）
-  const tours = enumValuesOf(catalog, USAGE_TOUR.id)
-    .map(v => ({ id: v.id, title: v.title, data: v.data as UsageTourData }))
-    .filter(
-      tour =>
-        makes(tour) ||
-        (!isSceneTour(tour.data) && (tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA)),
-    )
+  const tours = usageToursOf(catalog).filter(
+    tour =>
+      makes(tour) ||
+      (!isSceneTour(tour.data) && (tour.data.tourData === undefined || tour.data.visitors === WITHOUT_TOUR_DATA)),
+  )
   const start = (id: string) => {
     onClose()
     startTour(id)
