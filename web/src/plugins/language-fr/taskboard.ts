@@ -472,7 +472,7 @@ export const FR_TASKBOARD = {
     "L'**historique** du ticket, comme les changements de couloir et les comptes rendus de l'IA.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Verrouillez** le ticket pour qu'il ne puisse plus être modifié.\n\nUne fois le ticket terminé, un bouton pour le **supprimer** apparaît à gauche.",
-  "@matomezu/taskboard:Tutorial": "Tutoriel",
+  "@matomezu/taskboard:Basic tutorial": "Tutoriel de base",
   "@matomezu/taskboard:Tutorial: ask": "Demander à une IA",
   "@matomezu/taskboard:Tutorial: ask title": "Demander à une IA ce que vous voulez",
   "@matomezu/taskboard:Tutorial: ask text":

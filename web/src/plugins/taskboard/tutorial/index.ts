@@ -1,4 +1,4 @@
-// 使い方のツアー「チュートリアル」: AI に頼む・担当を付ける・問いに答える・完了を確かめるの 4 つのツアーの場面を、
+// 使い方のツアー「基本のチュートリアル」: AI に頼む・担当を付ける・問いに答える・完了を確かめるの 4 つのツアーの場面を、
 // 練習用の AI とプロジェクトの上で、利用者に本当の画面で押させる。ツアーの場面のあいだの AI の仕事は、ツアー用データのアクションが行う。
 // ほかのプラグインの定義（ランドマーク・アクション・画面）は id で名指す
 import { TICKET_COMPLETE } from "../completion"
@@ -50,7 +50,7 @@ export const END_PICTURE = picture(
 export const TUTORIAL = kit.defineEnumValue({
   id: "tutorial",
   enum: "@matomezu/base:usage-tour",
-  title: "Tutorial",
+  title: "Basic tutorial",
   aiDescription:
     "A tutorial of working with an AI, on a project and an AI made for practice: the user asks for work, assigns the ticket, answers a question, and closes the finished work on the real screens.",
   data: {

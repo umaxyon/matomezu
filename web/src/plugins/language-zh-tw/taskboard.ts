@@ -441,7 +441,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:Ticket tour: body": "把要請 AI 做的事寫在**內文**中。",
   "@matomezu/taskboard:Ticket tour: history": "工單的**歷程**。\n\n這裡列出泳道的移動和 AI 的報告。",
   "@matomezu/taskboard:Ticket tour: lock": "**鎖定**後，工單就不能編輯。\n\n工單完成後，左側會出現**刪除**按鈕。",
-  "@matomezu/taskboard:Tutorial": "教學",
+  "@matomezu/taskboard:Basic tutorial": "基本教學",
   "@matomezu/taskboard:Tutorial: ask": "拜託 AI",
   "@matomezu/taskboard:Tutorial: ask title": "把想做的事拜託給 AI",
   "@matomezu/taskboard:Tutorial: ask text":
