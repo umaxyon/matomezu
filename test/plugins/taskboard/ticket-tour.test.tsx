@@ -75,7 +75,7 @@ test("番号のスポットは、開いたチケットの番号の絵を、ス�
   await start()
   await press("次へ")
   const parts = screen.getByRole("img", { name: "チケット番号の読み方の絵" }).querySelectorAll("b")
-  const number = landmarkElement(TICKET_NUMBER_LANDMARK.id)?.firstElementChild?.textContent
+  const number = landmarkElement(TICKET_NUMBER_LANDMARK.id)?.textContent
   expect(number).toMatch(/^S02#.+-0004$/)
   expect([...parts].map(b => b.textContent).join("")).toBe(number!)
 })

@@ -66,6 +66,18 @@
 .withPicture > .picture {
   margin-top: 20px;
 }
+/* 絵を文の下に出すスポット */
+.withPicture[data-below] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.withPicture[data-below] > .text {
+  flex: none;
+}
+.withPicture[data-below] > .picture {
+  margin-top: 0;
+}
 /* 横長で低い吹き出し（dialog-host の data-low）: 長い文は中でスクロールさせ、後ろの物を見せる */
 [data-low] .bubble > .text,
 [data-low] .withPicture {

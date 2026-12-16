@@ -111,42 +111,57 @@ export const TOUR_MESSAGES = defineMessages({
   "Story map tour": { en: "Story map", ja: "ストーリーマップ" },
   "Story map button": { en: "Story map button", ja: "ストーリーマップのボタン" },
   "Story card": { en: "Story card", ja: "ストーリーカード" },
-  "Arrow between stories": { en: "Arrow between stories", ja: "ストーリーの矢印" },
+  "Panel of a story": { en: "Panel of a story", ja: "ストーリーの情報パネル" },
+  "Number of a story": { en: "Number of a story", ja: "ストーリーの番号" },
+  "Story prompt button": { en: "Story prompt button", ja: "ストーリープロンプトのボタン" },
+  "Show board button of a story": { en: "Show board button of a story", ja: "ストーリーのボード表示のボタン" },
   "Progress of a story": { en: "Progress of a story", ja: "ストーリーの進捗" },
   "Finish button of a story": { en: "Finish button of a story", ja: "ストーリーを終了させるボタン" },
   "Add story button": { en: "Add story button", ja: "ストーリーを足すボタン" },
   "Zoom of the story map": { en: "Zoom of the story map", ja: "ストーリーマップの拡大・縮小" },
   "Story map tour: switch": {
-    en: "Switch to the **story map** here.\n\nA **story** is a group of tickets.",
-    ja: "ここで**ストーリーマップ**に切り替えます。\n\n**ストーリー**は、チケットのまとまりです。",
-  },
-  "Story map tour: card": {
-    en: "Each **story** is a card.\n\n- **Click**: see it on the right\n- **Double-click**: open a board with only its tickets\n- **Drag**: move it",
-    ja: "**ストーリー**は、カードで並びます。\n\n- **クリック**: 右に中身を出す\n- **ダブルクリック**: そのストーリーのチケットだけのボードを開く\n- **ドラッグ**: 好きな所へ動かす",
-  },
-  "Story map tour: arrow": {
-    en: "**Arrows** show the order of the work.\n\nSelect a card, then drag from the dot on its right edge to the next card.",
-    ja: "**矢印**で、進める順をつなぎます。\n\nカードを選び、右の縁の点から次のカードまでドラッグします。",
-  },
-  "Story map tour: progress": {
-    en: "The **progress** of the story.\n\nThe chart shows how many tickets are in each lane.",
-    ja: "ストーリーの**進捗**です。\n\nレーンごとのチケットの枚数を、円グラフで見せます。",
-  },
-  "Story map tour: finish": {
-    en: "When all its tickets are done, you can **finish** the story here.",
-    ja: "チケットが全部済むと、ここでストーリーを**終了**できます。",
+    en: "The **story map**.\n\nGroup tickets into **stories** to manage them.",
+    ja: "**ストーリーマップ**です。\n\nチケットを**ストーリー**という単位にまとめて、管理できます。",
   },
   "Story map tour: add": {
-    en: "Add a new **story** here.\n\nA card appears in an empty place. Write its name on the right.",
-    ja: "新しい**ストーリー**は、ここから足します。\n\n空いた所にカードが出るので、右で名前を書きます。",
+    en: 'Make a new **story** here.\n\nClicking it places a "New story" card. Name it in the panel on the right.',
+    ja: "新しい**ストーリー**は、ここから作ります。\n\nクリックすると「新しいストーリー」のカードが置かれるので、右のパネルで名前を付けます。",
+  },
+  "Story map tour: card": {
+    en: "Drag the **story cards** to arrange them as you like.\n\n**Arrows** can show how stories relate to each other.",
+    ja: "**ストーリーカード**は、ドラッグして好きな配置に並べられます。\n\n**矢印**で、ストーリー同士の関係を表すこともできます。",
+  },
+  "Story map tour: side": {
+    en: "Click a story card to open its **details panel** on the right.",
+    ja: "ストーリーカードをクリックすると、右にストーリーの**情報パネル**が開きます。",
+  },
+  "Story map tour: number": {
+    en: "Each story gets a 2-digit **number** automatically.\n\nSet the prefix letter in the project settings.",
+    ja: "ストーリーには、2 桁の**連番**が自動で振られます。\n\nプレフィクスの文字は、プロジェクトの設定で指定します。",
+  },
+  "Story map tour: prompt": {
+    en: "The **story prompt**.\n\nWrite what tickets belong to this story, and when an AI makes a ticket, it considers whether to put it in this story.",
+    ja: "**ストーリープロンプト**です。\n\nどんなチケットがこのストーリーに属するのかを書いておくと、AI がチケットを作るときに、このストーリーに入れるかを考えます。",
+  },
+  "Story map tour: progress": {
+    en: "The **progress** chart of the tickets in the story.\n\nIts legend is the lanes of the project board.",
+    ja: "ストーリーに入っているチケットの**進捗**のグラフです。\n\n凡例は、プロジェクトボードのレーンです。",
+  },
+  "Story map tour: finish": {
+    en: "The button that **finishes** the story.\n\nIt appears here once all its tickets are in the done lane.",
+    ja: "ストーリーを**終了**させるボタンです。\n\n入っているチケットが全部、完了レーンに移ると、ここに出て押せます。",
+  },
+  "Story map tour: board": {
+    en: "**Show board** opens a project board with only the tickets of this story.\n\nDouble-clicking the story card opens it too.",
+    ja: "**ボード表示**を押すと、このストーリーのチケットだけのプロジェクトボードを見られます。\n\nストーリーカードのダブルクリックでも見られます。",
   },
   "Story map tour: zoom": {
-    en: "**Zoom** the map in and out.\n\nThe button at the right end fits all the cards.",
-    ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが収まる大きさにします。",
+    en: "**Zoom** the story map in and out.\n\nThe button at the right end fits all the cards on the screen.",
+    ja: "ストーリーマップを**拡大・縮小**します。\n\n右端のボタンは、全部のカードが画面に収まる大きさにします。",
   },
   "Ticket tour": { en: "Ticket", ja: "チケット" },
   "Ticket screen of the tour": { en: "Ticket screen of the tour", ja: "ツアーのチケットの画面" },
-  "Number and tags of a ticket": { en: "Number and tags of a ticket", ja: "チケットの番号とタグ" },
+  "Number of a ticket": { en: "Number of a ticket", ja: "チケットの番号" },
   "Work book of a ticket": { en: "Work book of a ticket", ja: "チケットの作業ブック" },
   "Ticket number picture": { en: "Picture of how to read a ticket number", ja: "チケット番号の読み方の絵" },
   "Ticket number picture: prefix": { en: "Prefix", ja: "プレフィクス" },
@@ -176,8 +191,8 @@ export const TOUR_MESSAGES = defineMessages({
     ja: "**チケットの画面**です。\n\nチケットには**タイトル**と**本文**があります。手で書くことも、AI に言って作らせることもできます。\n\nAI にやりたいことを言って作らせるのが楽なので、お勧めです。",
   },
   "Ticket tour: number": {
-    en: "A new ticket gets a 4-digit **ticket number** automatically.",
-    ja: "チケットを作ると、4 桁の**チケット番号**が自動で振られます。",
+    en: "A new ticket gets a 4-digit **ticket number** automatically.\n\nSet the prefix in the project settings.",
+    ja: "チケットを作ると、4 桁の**チケット番号**が自動で振られます。\n\nプレフィクスは、プロジェクトの設定で指定してください。",
   },
   "Ticket tour: assignees": {
     en: 'A new ticket has no **assignee**. Give it to an AI to get the work going, in either way:\n\n- Tell an AI "assign the ticket … to an AI"\n- In the control center, click the ticket with the **bird tool** and assign it',

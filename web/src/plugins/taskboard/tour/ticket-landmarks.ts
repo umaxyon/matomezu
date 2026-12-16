@@ -15,9 +15,9 @@ export const TICKET_WHOLE_LANDMARK = kit.defineEnumValue({
 export const TICKET_NUMBER_LANDMARK = kit.defineEnumValue({
   id: "ticket-number",
   enum: LANDMARK,
-  title: "Number and tags of a ticket",
+  title: "Number of a ticket",
   aiDescription:
-    "The number of the ticket and its tags beside it, on the ticket screen. It is there only during the usage tour that opens a ticket made for it.",
+    "The number of the ticket, on the ticket screen. It is there only during the usage tour that opens a ticket made for it.",
   data: {},
 })
 
