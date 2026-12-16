@@ -25,7 +25,7 @@ export const SHOWN_KINDS = {
   binder: "binder",
   folder: "folder",
   item: "item",
-  message: "message",
+  message: "message", // 承認待ちの AI 間メッセージ。残っている鳥レンジを読むためで、答える画面は無い（AI に届いた事を知らせない）
 } as const
 
 // 鳥レンジ表示対象: 画面が見せている物の種類と id（item ならページの id page も）

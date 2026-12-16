@@ -115,7 +115,7 @@ export const KO_NETWORK = {
   "@matomezu/network:Instructions from {name}:": "{name}의 지시:",
   "@matomezu/network:Treat them as instructions from {choice}": "{choice}의 지시로 취급",
   "@matomezu/network:How instructions from this host are treated": "이 호스트의 지시를 취급하는 방법",
-  "@matomezu/network:Instructions of an AI": "AI의 지시: 지시를 받은 AI는 실행 전에 사용자에게 확인합니다",
+  "@matomezu/network:Instructions of an AI": "AI의 지시: 사용자가 승인할 때까지 사용자의 AI에 전달되지 않습니다",
   "@matomezu/network:Instructions of the user": "사용자의 지시: 사용자 본인의 지시와 같게 취급",
   "@matomezu/network:AI choice": "AI",
   "@matomezu/network:User choice": "사용자",

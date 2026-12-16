@@ -1150,7 +1150,6 @@ export const ES_BASE = {
   "@matomezu/base:Permission to use a tool": "Permiso para usar una herramienta",
   "@matomezu/base:Answer it on the screen of the AI program":
     "Respóndalo en la pantalla del programa de IA (no se puede abrir aquí)",
-  "@matomezu/base:Open the confirmation": "Abrir la confirmación",
   "@matomezu/base:{room} has waited {minutes} minutes": "{room} lleva esperando {minutes} minutos",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room} no se ha movido en {minutes} minutos en {work}, a la espera de su respuesta. Espera:",

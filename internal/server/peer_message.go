@@ -3,7 +3,7 @@ package server
 // ほかのホストとの AI 間メッセージ: 送り手の常駐が、ペアリングしたホストの Pinned の口 POST /peer/v1/message に封筒 1 通を同期で運ぶ。
 // 送り手のホストは TLS で見た相手の鍵で決まり、封筒の From.Host と違えば断る（書き換えない）。送り先の参加者は受けたホストが引く。
 // 届く行には、送り手のホストエイリアスを添え、そのホストの requests が as-user なら印を付ける。
-// requests を ask-user に戻したら、キューに残っている印つきの行から印を外し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
+// requests を ask-user に戻したら、キューに残っている印つきの行を承認待ちへ移し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
 // つながらなかった・相手が受けなかったと答えた（確かに届いていない）ときは unreachable、常駐間通信プロトコルの版が合わないときは protocol-mismatch で断り、送ったのに答えが無ければ同じ封筒をもう 1 回送る（受けた側は同じ id を 1 通にする）。
 // それにも答えが無ければ、届いたかもしれないので no-answer で返す
 //
@@ -76,16 +76,12 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	return h.carryOrHold(e, d, now)
 }
 
-// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先の参加者が、ほかのホストの送り手へ送れたので、その組の承認待ちは知らせずに消す（返事。pending_message.go）。
-// 送り先のホストが捨てたと知らせてきたときのために、控えを持つ（leavers.go。h.mu を持たずに呼ぶ）
+// carried は、ほかのホストのワークルームへ 1 通 d を運べたとき: 送り先のホストが捨てたと知らせてきたときのために、控えを持つ（leavers.go。h.mu を持たずに呼ぶ）
 func (h *Hub) carried(d delivery) {
 	if d.from == "" || d.envelope.To.Workroom == "" {
 		return
 	}
 	h.mu.Lock()
-	h.dropRepliedHeld(func(p pendingMessage) bool {
-		return p.Receiver == d.from && p.SenderHost == d.toHost && p.SenderRoom == d.envelope.To.Workroom
-	})
 	h.keepSentAwayHeld(d)
 	h.mu.Unlock()
 }
@@ -184,7 +180,10 @@ func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string,
 	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail}
 	if out.OK {
 		out.Delivers = aiwire.KnownDelivers(sent.Delivers) // 古い版の相手は、いつ渡るかを答えない
-		out.Alive = aliveOf(sent.Alive)                    // 古い版の相手は、生きているかを答えない
+		if sent.AwaitsUser {
+			out.Delivers = aiwire.DeliversUserApproval
+		}
+		out.Alive = aliveOf(sent.Alive) // 古い版の相手は、生きているかを答えない
 	}
 	return out, nil
 }
@@ -313,15 +312,19 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 			if !h.deliver(d) {
 				return nil, true, MessageSent{}
 			}
-			return nil, true, h.queuedFor(d.to)
+			queued = h.queuedFor(d.to)
+			if needsApproval(d) {
+				queued.Delivers, queued.AwaitsUser = aiwire.DeliversUnknown, true
+			}
+			return nil, true, queued
 		}
 	}
 	return open, false, MessageSent{}
 }
 
 // followPeerLines は、キューに残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
-// 捨て（返事の送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。起こす知らせの通り道に貸している行も同じにする
-// （渡せなければキューに戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
+// 捨て（返事の送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた、まだ渡していない物は、印を外して承認待ちへ移す（putWakesLocked。利用者が承認した 1 通は残す）。
+// 起こす知らせの通り道に貸している行は、渡せずに戻ったら移す（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
@@ -336,10 +339,8 @@ func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 				if !known[it.peer] {
 					continue
 				}
-				if it.asUser && !asUser[it.peer] {
-					it.asUser = false
-					it.head = strings.Replace(it.head, " "+asUserMark+":", ":", 1)
-					it.line = it.head + " " + it.body
+				if it.unapproved != nil {
+					it.asUser = asUser[it.peer]
 				}
 			}
 			kept = append(kept, it)

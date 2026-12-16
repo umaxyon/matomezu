@@ -121,7 +121,7 @@ type Engine struct {
 	stall          func(string, string, float64) string
 	mergeNudge     func(string, string, string) string
 	goOnNudge      func(string, string) string
-	waitNudges     func(string, string, float64) string
+	waitNudges     func(string, float64) string
 	workKey        func(string) string
 	live           func(string, string, string, string) string
 	sentTo         func(string, string) string
