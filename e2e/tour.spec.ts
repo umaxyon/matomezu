@@ -630,6 +630,8 @@ test("使い方のツアー「タスクボード」は、プロジェクトが�
     await expect(settings).toHaveCount(tab === undefined ? 0 : 1)
     if (tab !== undefined) {
       await expect(settings.locator('[role="tab"][aria-selected="true"]')).toHaveText(tab)
+      // 設定のスクロールの外にある行も、見える所へずらして囲む
+      if (at === 9) await expect(settings.locator('[class*="addedRows"]')).toBeInViewport({ ratio: 0.99 })
       await tour.getByRole("button", { name: "次へ" }).click({ trial: true })
       await page.keyboard.press("Escape")
       const ask = page.getByRole("alertdialog", { name: "ツアーを終えますか？" })
