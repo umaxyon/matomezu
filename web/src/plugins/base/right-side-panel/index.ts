@@ -8,7 +8,7 @@ import { RIGHT_SIDE_PANEL } from "./slots"
 import { panelPageOf, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "./state"
 
 // 呼ばれたステージで、右サイドパネルを中身 widget で開き、物 subject を見せる（ほかのプラグインのコマンドも、run の中から command で呼ぶ）。
-// 開いたステージはカレントにする（隠れた側にキーが効かないように。開き方は useOpenRightSidePanelAt と同じ）。呼ばれたステージで何も開いていなければ出さない
+// 開いたステージはカレントにする（隠れた側にキーが効かないように）。呼ばれたステージで何も開いていなければ出さない
 export const RIGHT_SIDE_PANEL_OPEN = kit.defineCommand({
   id: "right-side-panel-open",
   shownToVisitors: true,

@@ -1,6 +1,6 @@
-// 左右に分けたステージの片方が隠れている間（「□」で広げた・右サイドパネルを開いた）に、隠れた側のブックを書庫から開くと、左右が見える形に戻す
+// 左右に分けたステージの片方が隠れている間（「□」で広げた・右サイドパネルを開いた）に、隠れた側のブックを書庫から開くか AI が開くと、左右が見える形に戻す
 import { drawingPage, testBook } from "../test/lineup"
-import { expect, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -39,15 +39,16 @@ test("広げている間に隠れた側のブックを書庫から開くと、�
   await expect(divider(page)).toHaveCount(1)
 })
 
-test("片方が印刷プレビューの間に隣のブックを書庫から開くと、右サイドパネルと印刷プレビューを閉じて、左右が見える形に戻す", async ({
+test("片方が印刷プレビューの間に AI が隣のブックを開くと、右サイドパネルと印刷プレビューを閉じて、左右が見える形に戻す", async ({
   page,
 }) => {
+  const ai = await joinedAiAuth()
   await page.goto(stagesUrl([{ book: "b1" }, { book: "b2" }]))
   await expect(divider(page)).toHaveCount(1)
   await pickFromMenu(page, "印刷プレビュー")
   await expect(rightSidePanel(page)).toBeVisible()
   await expect(divider(page)).toHaveCount(0)
-  await openFromLibrary(page, "帳面")
+  await page.request.post("/api/ai/show", { headers: ai, data: { book: "b2" } })
   await expect(rightSidePanel(page)).toHaveCount(0)
   await expect(divider(page)).toHaveCount(1)
   await expect(page.getByRole("tab", { name: "紙 1" })).toBeVisible()
