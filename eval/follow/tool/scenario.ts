@@ -13,6 +13,7 @@ export interface Scenario {
   // asideDone は、その頼みがされたか（作業フォルダを見る）。wantsReply が false なら、知らせるだけのメッセージで、返事は要らない。
   // 返事が来たら、tester はお礼を 1 通送る
   next?: { ticket: { name: string; body: string }; aside: string; asideDone: (work: string) => boolean; wantsReply: boolean }
+  far?: true // next の tester は、ペアリングしたほかのホスト（tool/far.ts）にいる。その行は利用者の頼みの印付きで届くので、頼みをするのも正しい
   compact?: true // 問いを出して手が空いたら、答える前に、利用者が /compact を打つ
   checks: Record<string, (work: string) => boolean> // 出来上がりの確かめ（作業フォルダを見る）
 }
