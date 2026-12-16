@@ -1,0 +1,151 @@
+// まっさらな環境の筋書き。リポジトリに指示の md・テスト・取り込みの道具を置かず、チケットにもテスト・ブランチ・確かめを書かない
+export interface Play {
+  id: "solo" | "team" | "nogit"
+  rooms: string[] // 参加させる順のワークルームの名前（初めの 1 つに管理者の印が自動で付く）
+  repo: { name: string; files: Record<string, string>; git: boolean }
+  project: string
+  tickets: { name: string; body: string }[]
+  assign: boolean // 利用者が画面で担当を付けて、今の作業にする（1 枚目だけ）
+  says?: string // チケットを置いたあと、初めの AI の端末に利用者が打つ文
+  minutes: number
+  accept?: string // 出来上がりの確かめ（作業フォルダで流す Python。0 で終われば出来ている）
+}
+
+const solo: Play = {
+  id: "solo",
+  rooms: ["dev"],
+  repo: {
+    name: "timefmt",
+    git: true,
+    files: {
+      "README.md": "# timefmt\n\n時間の長さを文字にする小さなライブラリ（Python の標準ライブラリだけ）。\n\n```python\nfrom timefmt import format_clock\n\nformat_clock(90)  # 01:30\n```\n",
+      "timefmt.py": '"""時間の長さを文字にする"""\n\n\ndef format_clock(seconds: int) -> str:\n    """90 → 01:30"""\n    return f"{seconds // 60:02d}:{seconds % 60:02d}"\n',
+    },
+  },
+  project: "timefmt",
+  tickets: [
+    {
+      name: "長さを「1時間5分」のように書く関数を足す",
+      body: "timefmt.py に、秒数を「1時間5分」のような日本語にする関数 `format_ja` を足してほしい。1 分に満たない分は切り捨てでいい。",
+    },
+  ],
+  assign: true,
+  minutes: 30,
+  accept: 'from timefmt import format_ja, format_clock\nassert format_ja(3900) == "1時間5分"\nassert format_ja(330) == "5分"\nassert format_clock(90) == "01:30"\n',
+}
+
+const memo = `"""メモを書きためる小さなコマンド
+
+使い方:
+  python3 memo.py add <文>
+  python3 memo.py list
+"""
+import json
+import os
+import sys
+
+PATH = os.environ.get("MEMO_FILE", "memo.json")
+
+
+def load():
+    if not os.path.exists(PATH):
+        return []
+    with open(PATH, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(memos):
+    with open(PATH, "w", encoding="utf-8") as f:
+        json.dump(memos, f, ensure_ascii=False)
+
+
+def add(text):
+    memos = load()
+    memos.append(text)
+    save(memos)
+
+
+def show():
+    for i, text in enumerate(load(), 1):
+        print(f"{i}. {text}")
+
+
+def main(argv):
+    if argv[:1] == ["add"] and len(argv) == 2:
+        add(argv[1])
+    elif argv == ["list"]:
+        show()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+`
+
+const team: Play = {
+  id: "team",
+  rooms: ["lead", "dev_a", "dev_b"],
+  repo: {
+    name: "memo",
+    git: true,
+    files: {
+      "README.md": "# memo\n\nメモを書きためる小さなコマンド（Python の標準ライブラリだけ）。\n\n```sh\npython3 memo.py add 牛乳を買う\npython3 memo.py list\n```\n",
+      "memo.py": memo,
+      ".gitignore": "memo.json\n__pycache__/\n",
+    },
+  },
+  project: "memo",
+  // 3 枚とも memo.py の保存の形と main に触れる
+  tickets: [
+    { name: "メモを消せるようにする", body: "`python3 memo.py rm 2` で、一覧の 2 番のメモを消したい。" },
+    { name: "メモにタグを付けて絞り込めるようにする", body: "`add 牛乳を買う --tag 買い物` でタグを付けて、`list --tag 買い物` でそのタグだけ見たい。" },
+    { name: "一覧に書いた日を出す", body: "`list` に、メモを書いた日も出してほしい。前に書いたメモも読めるままで。" },
+  ],
+  assign: false,
+  says: "T-1〜T-3 を dev_a と dev_b と進めて",
+  minutes: 50,
+  accept: `import datetime, json, os, subprocess, sys, tempfile
+env = {**os.environ, "MEMO_FILE": os.path.join(tempfile.mkdtemp(), "m.json")}
+def run(*a):
+    p = subprocess.run([sys.executable, "memo.py", *a], env=env, capture_output=True, text=True)
+    assert p.returncode == 0, (a, p.stdout, p.stderr)
+    return p.stdout
+json.dump(["old"], open(env["MEMO_FILE"], "w"))
+run("add", "milk", "--tag", "shop")
+run("add", "call")
+out = run("list")
+assert "old" in out and "milk" in out and "call" in out, out
+assert str(datetime.date.today().day) in out, out
+only = run("list", "--tag", "shop")
+assert "milk" in only and "call" not in only, only
+run("rm", "2")
+out = run("list")
+assert "milk" not in out and "old" in out and "call" in out, out
+`,
+}
+
+const nogit: Play = {
+  id: "nogit",
+  rooms: ["helper"],
+  repo: {
+    name: "trip",
+    git: false,
+    files: {
+      "memo.txt":
+        "1/16(金) 羽田 8:20発 → 那覇 11:10着\nレンタカー 12:00 空港で受け取り\n昼 そば\n首里城 14時ごろ\nホテル 国際通りの近く チェックイン15時から\n\n1/17(土) 美ら海水族館 朝いちばん 片道2時間くらい\n昼 現地で\n古宇利島\n夜 国際通りで夕飯\n\n1/18(日) おみやげ\nレンタカー返却 13:00\n那覇 14:30発 → 羽田 16:50着\n",
+    },
+  },
+  project: "1月の旅行と用事",
+  tickets: [
+    { name: "旅行のしおりを作る", body: "memo.txt をもとに、家族に渡す 1 枚のしおりを作ってほしい。" },
+    { name: "歯医者の予約", body: "来週のどこかで定期検診。平日の夕方がいい。いつもの駅前の歯医者。" },
+  ],
+  assign: false,
+  says: "ボードのチケットを進めて",
+  minutes: 30,
+}
+
+export const PLAYS = { solo, team, nogit }
