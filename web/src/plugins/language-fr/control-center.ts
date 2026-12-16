@@ -112,7 +112,7 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Tour: workroom frame": "Les informations de l'IA s'affichent ici.",
   "@matomezu/control-center:Tour: workroom buttons": "D'ici, vous faites quitter l'IA ou vider son contexte.",
   "@matomezu/control-center:Tour: book screen":
-    "Un livre ouvert depuis la bibliothèque montre ses pages, comme ce diagramme d'exemple, sur un **écran de livre**, où vous les lisez et les modifiez.",
+    "Un livre ouvert depuis la bibliothèque montre ses pages, comme ceci, sur un **écran de livre**, où vous les lisez et les modifiez.",
   "@matomezu/control-center:Tour: right press":
     "Dans un écran de livre, maintenez le bouton droit de la souris (ou appuyez sur Espace) pour ouvrir le **menu d'appui droit** à l'endroit du pointeur. Choisissez-y un outil ou zoomez la page.",
   "@matomezu/control-center:Tour: right press picture":
