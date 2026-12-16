@@ -174,7 +174,7 @@ function usePassed(until: string | undefined): boolean {
   return until !== undefined && isPast(until, Math.max(now, Date.now()))
 }
 
-// Bring the control center to the front and make the content area the game pack screen (showing the reversi board) (call it inside the pressed handler; the browser history gets one entry)
+// Bring the control center to the front and make the content area the game pack screen (showing the reversi board) (the browser history gets one entry)
 function useShowReversi(): () => void {
   const setById = useSetPluginStateById()
   const showCenter = useShowControlCenter()
@@ -188,8 +188,10 @@ function useShowReversi(): () => void {
 
 // How a player looks: the name and the bird drawn at the center of the disc (the bird of the AI's workroom; none for a user)
 // The look of a player: the name, and the bird for an AI or the avatar for a user (a person icon if none)
+// nameless is true for the user of this window without a user name (name is then the word for oneself, which does not fit in a sentence)
 type Look = {
   name: string
+  nameless?: boolean
   bird?: { bird: Parameters<typeof BirdFaceView>[0]["bird"]; palette?: string }
   avatar?: Parameters<typeof AvatarView>[0]["asset"]
 }
@@ -206,7 +208,7 @@ function useLooks(): (p: Player) => Look {
       if (p.kind === "user") return { name: label, avatar: paired.find(h => h.hostId === p.hostId)?.avatar ?? avatar }
       return { name: `${p.workroom}（${label}）` }
     }
-    if (p.kind === "user") return { name: user === NO_NAME ? t("you") : user, avatar }
+    if (p.kind === "user") return user === NO_NAME ? { name: t("you"), nameless: true, avatar } : { name: user, avatar }
     const room = rows.find(r => r.room.name === p.workroom)?.room
     return { name: p.workroom, bird: room ? { bird: room.bird, palette: room.palette } : undefined }
   }
@@ -315,7 +317,7 @@ function useCard(
     const look = winner === "draw" ? undefined : lookOf(playerOn(game, winner))
     return {
       shown: true,
-      message: look ? t("{name} wins", { name: look.name }) : t("Draw"),
+      message: !look ? t("Draw") : look.nameless ? t("You win") : t("{name} wins", { name: look.name }),
       content: look && winner !== "draw" && <StoneView side={winner} look={look} size={40} />,
       actions: (
         <>
@@ -419,7 +421,7 @@ export function ReversiFooterView() {
         {buttons}
       </Panel>
     )
-  const onTurn = lookOf(playerOn(game, game.turn)).name
+  const onTurn = lookOf(playerOn(game, game.turn))
   const peerName = lookOf(game.players.find(p => p.hostId !== undefined) ?? game.players[0]).name
   const head =
     game.status === "awaiting-peer" ? (
@@ -436,7 +438,7 @@ export function ReversiFooterView() {
     ) : game.status === "stopped" ? (
       <span className={styles.stopped}>
         <span className={styles.stoppedText}>
-          {t("Stopped: the letter to {name} did not arrive", { name: onTurn })}
+          {t("Stopped: the letter to {name} did not arrive", { name: onTurn.name })}
         </span>
         <ActionButton primary onClick={() => perform(GAME_RESUME.id, {}, { record: game.id })}>
           {t("Resume")}
@@ -444,8 +446,10 @@ export function ReversiFooterView() {
       </span>
     ) : game.status === "over" ? (
       t("Game over")
+    ) : onTurn.nameless ? (
+      t("Your turn")
     ) : (
-      t("{name}'s turn", { name: onTurn })
+      t("{name}'s turn", { name: onTurn.name })
     )
   // While waiting to accept, only [Quit] (the cancellation reaches the other side too)
   const end =
@@ -566,6 +570,7 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
   const rows = useWorkroomRows()
   const latest = useLatestGame()
   const lookOf = useLooks()
+  const showReversi = useShowReversi()
   const hosts = hostRows(usePeers())
   const settings = useSettingsBase()
   const setSettings = useSetHostSettings()
@@ -611,11 +616,12 @@ function StartDialogView({ args, onClose }: DialogProps<{ players?: readonly [Pl
     onClose()
     if (changed && !(await setSettings(changed.pairedHost, changed.to))) return
     const again = latest && !latest.peer && !players.some(p => p.hostId)
-    const started = await settled(
-      again
-        ? perform(GAME_START.id, { players, changed }, { record: latest.id })
-        : perform(GAME_START.id, { players, changed }),
-    )
+    const done = again
+      ? perform(GAME_START.id, { players, changed }, { record: latest.id })
+      : perform(GAME_START.id, { players, changed })
+    // Show the game pack screen only when there is a game: with no game, it opens the dialog to choose a game
+    if (done.ok) showReversi()
+    const started = await settled(done)
     // If it cannot start, restore the changed settings at once
     if (!started && changed) await setSettings(changed.pairedHost, changed.from)
   }
