@@ -218,7 +218,18 @@ function StandBox({
   return (
     <Stand anchor={anchor} side="right" label={label}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
-      <div ref={attach} className={styles.stand} onKeyDown={onKeyDown}>
+      <div
+        ref={attach}
+        className={styles.stand}
+        onKeyDown={onKeyDown}
+        onClickCapture={e => {
+          // Safari でも送り先や「読んだら消す」を押したあとに Escape がスタンドに届くようにする
+          const input = e.target
+          if (input instanceof HTMLInputElement && (input.type === "radio" || input.type === "checkbox")) {
+            input.focus({ preventScroll: true })
+          }
+        }}
+      >
         {children}
       </div>
     </Stand>

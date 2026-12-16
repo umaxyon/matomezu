@@ -429,7 +429,7 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != media {
 				http.Error(w, "the body must be "+media, http.StatusUnsupportedMediaType)
 				return

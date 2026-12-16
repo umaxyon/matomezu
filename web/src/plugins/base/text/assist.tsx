@@ -394,7 +394,15 @@ function AssistPopover({
       data-assist={assistKey}
       style={{ left: placed.x - origin.x, top: placed.y - origin.y }}
       onPointerDown={stopInPortal}
-      onMouseDown={stopInPortal}
+      onMouseDown={e => {
+        e.stopPropagation()
+        // Safari ではボタンを押すと焦点が補助の外へ抜け、クリックの前に補助が閉じる
+        const button = e.target instanceof Element && e.target.closest("button")
+        if (button && e.button === 0) {
+          e.preventDefault()
+          button.focus({ preventScroll: true })
+        }
+      }}
       onClick={stopInPortal}
       onDoubleClick={stopInPortal}
       onKeyDown={e => {
