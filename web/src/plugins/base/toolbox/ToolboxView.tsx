@@ -137,7 +137,7 @@ function ToolButton({
   const icon = useUiCatalog().items.get(id)?.icon
   const title = def ? t(def.title) : id
   return (
-    <Tip text={title} side="above" align="start" whole>
+    <Tip text={title} side="above" align="start">
       <button
         type="button"
         className={className}
@@ -191,7 +191,7 @@ function ToolPanel({
   const placingHere = placing !== null && items.includes(placing as ItemId)
   return (
     <div ref={ref} className={styles.panelHost}>
-      <Tip text={label} side="above" align="start" whole off={open}>
+      <Tip text={label} side="above" align="start" off={open}>
         <button
           type="button"
           className={styles.tool}

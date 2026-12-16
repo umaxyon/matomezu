@@ -4,7 +4,9 @@
   flex-direction: column;
   gap: 8px;
   box-sizing: border-box;
-  width: 300px;
+  width: min-content;
+  min-width: 300px;
+  max-width: calc(100vw - 16px);
   padding: 10px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
@@ -12,6 +14,10 @@
   box-shadow: var(--skin-shadow-2);
   font-size: 12px;
   line-height: 1.5;
+}
+/* スタンドの幅を決めるのはタブの行と下の行だけ（長い送り先の名前や選ぶ箱で広げない） */
+.stand > :not(.tabs, .foot) {
+  contain: inline-size;
 }
 /* 送り先の縦の並び: 3 行半（行の高さ 28px と行の間 2px）より多ければ、並びの中で送る。4 行目の上半分が覗いて、送れると分かる。
    溝とつまみも、全体の細いバー（base/scrollbar）より濃く出す */
@@ -60,6 +66,7 @@
 /* 下の行: 左に「読んだら消す」、右にボタン */
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -68,6 +75,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .removeOnRead:has(input:disabled) {
@@ -87,6 +95,7 @@
   background: none;
   color: var(--skin-text-muted);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 .tab[aria-selected="true"] {
