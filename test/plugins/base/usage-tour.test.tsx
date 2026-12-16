@@ -36,7 +36,7 @@ test("組み込みのプラグインは使い方のツアーを足している",
   expect(tours.map(v => v.id)).toContain("@matomezu/taskboard:taskboard-tour")
 })
 
-test("使い方のツアーの一覧は、画面のあらまし・チュートリアル・ページの直し方・タスクボード・チケット・ストーリーマップ・郵便の読み方の順に並ぶ", () => {
+test("使い方のツアーの一覧は、画面のあらまし・基本のチュートリアル・ページの直し方・タスクボード・チケット・ストーリーマップ・郵便の読み方の順に並ぶ", () => {
   expect(usageToursOf(CORE_CATALOG).map(v => v.id)).toEqual([
     "@matomezu/control-center:overview-tour",
     "@matomezu/taskboard:tutorial",
