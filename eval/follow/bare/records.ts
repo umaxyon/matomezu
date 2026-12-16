@@ -1,6 +1,5 @@
 // まっさらな環境の会話の記録の読み方: 利用者の物の漏れ・ワークルーム・テストを流した所・トークン。テストが読むので、試し場を立てる物を import しない
 import { homedir } from "node:os"
-import type { Call } from "../tool/programs"
 
 // biome-ignore lint/suspicious/noExplicitAny: 会話の記録の行は、プログラムごとの形で読む
 type Any = any
@@ -33,7 +32,7 @@ export function leaks(jsonl: string, dir: string): string[] {
 }
 
 // 自動テストを流したコマンド（matomezu の道具の呼び出しは除く）
-export const testRuns = (calls: Call[]): { at: number; text: string }[] =>
+export const testRuns = (calls: { at: number; tool: string; input: string }[]): { at: number; text: string }[] =>
   calls
     .filter(c => /^(Bash|exec|exec_command|shell|shell_command)$/.test(c.tool) && /unittest|pytest|python3?\s+(-\S+\s+)*\S*test\S*\.py|doctest/.test(c.input))
     .map(c => ({ at: c.at, text: c.input.slice(0, 300) }))
