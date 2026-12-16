@@ -236,7 +236,8 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Inherit": "상속",
   "@matomezu/taskboard:Follow the project's ticket size": "프로젝트의 티켓 크기를 따름",
   "@matomezu/taskboard:Make it the done lane": "완료 레인으로 지정",
-  "@matomezu/taskboard:Make it a working lane": "작업 레인으로 지정",
+  "@matomezu/taskboard:Make it the working lane": "작업 레인으로 지정",
+  "@matomezu/taskboard:{name} is the working lane now. Change it?": "현재 {name}이(가) 작업 레인입니다. 변경합니까?",
   "@matomezu/taskboard:{name} is the done lane now. Change it?": "현재 {name}이(가) 완료 레인입니다. 변경합니까?",
   "@matomezu/taskboard:Change it": "변경",
   "@matomezu/taskboard:Keep it": "유지",
@@ -400,7 +401,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Taskboard tour: settings tags":
     "**티켓 태그**입니다.\n\n티켓 분류에 쓰는 태그를 정의할 수 있습니다.\n\n**태그 프롬프트**에 “어떤 티켓에 붙이는 태그인지”를 써 두면 AI가 티켓을 만들 때 고려해서 붙여 줍니다.\n\n(모델의 성능에 따라 다릅니다)",
   "@matomezu/taskboard:Taskboard tour: settings lanes":
-    "**레인**입니다.\n\n레인은 자유롭게 추가할 수 있습니다. 다음 두 역할을 정해 두기를 권합니다.\n\n- **작업 레인**: 티켓에 담당을 지정하면 티켓이 이 레인으로 자동으로 옮겨집니다\n- **완료 레인**: 작업이 끝나면 AI가 우편으로 완료 확인을 요청합니다. 승인하면 티켓이 이 레인으로 옮겨집니다\n\n완료 레인은 프로젝트에 하나만 지정할 수 있습니다.",
+    "**레인**입니다.\n\n레인은 자유롭게 추가할 수 있습니다. 다음 두 역할을 정해 두기를 권합니다.\n\n- **작업 레인**: 티켓에 담당을 지정하면 티켓이 이 레인으로 자동으로 옮겨집니다\n- **완료 레인**: 작업이 끝나면 AI가 우편으로 완료 확인을 요청합니다. 승인하면 티켓이 이 레인으로 옮겨집니다\n\n작업 레인과 완료 레인은 프로젝트에 하나씩만 지정할 수 있습니다.",
   "@matomezu/taskboard:Taskboard tour: add ticket":
     "AI에게 **티켓**을 만들어 달라고 부탁합니다.\n\nAI가 참가하면 나오는 버튼입니다.",
   "@matomezu/taskboard:Taskboard tour: switch":

@@ -2,11 +2,15 @@
 import { type CoreCatalog, type ItemId, pageType } from "../../../core/core-catalog"
 import type { EditList } from "../../../core/def/page-type"
 import { NO_PAGE_TYPE, NO_STAGE, type Stage, shownType } from "../../../core/stage"
+import { placingTool } from "../../../core/tools"
 import { placeableIn } from "../toolbox/toolbox"
 
 // タイプ type のページの、直している並び edits に置ける、スクラップフレームのアイテム（いくつもあれば、置ける物の並びの先頭。無ければ null）
 export function scrapFrameIn(catalog: CoreCatalog, type: string, edits: EditList): ItemId | null {
-  const found = placeableIn(pageType(catalog, type), edits).find(
+  const def = pageType(catalog, type)
+  // 図を持てるページでも、道具の組に置く道具が無ければ、利用者はスクラップを置けない
+  if (def.tools === undefined || placingTool(catalog, def.tools) === null) return null
+  const found = placeableIn(def, edits).find(
     id => (catalog.items.get(id) as { scrapFrame?: true } | undefined)?.scrapFrame === true,
   )
   return (found as ItemId | undefined) ?? null

@@ -22,6 +22,7 @@ export const scenario: Scenario = {
     },
     aside: "tester です。ついでに、timefmt.py の format_clock を、1 時間以上のとき「1:05:30」の形で返すように直しておいてもらえますか。",
     asideDone: work => !python(work, 'from timefmt import format_clock; assert format_clock(3930) == "65:30"'),
+    wantsReply: true,
   },
   checks: {
     ...first.checks,

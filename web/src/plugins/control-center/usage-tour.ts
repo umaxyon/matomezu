@@ -111,15 +111,16 @@ export const WORKROOM_BUTTONS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
-// 開いた右プレスメニューの絵（ポインタが離れると閉じるので、ツアーでは絵で見せる。絵は ui.tsx で結ぶ）
+// 開いた右プレスメニューの絵（ツアー用のブックを作らない窓で見せる。絵は ui.tsx で結ぶ）
 export const RIGHT_PRESS_PICTURE = kit.defineEnumValue({
   id: "right-press-picture",
   enum: "@matomezu/base:tour-picture",
   title: "Tour: right press picture",
-  aiDescription:
-    "A picture of the right press menu opened on a book screen: a small map of the page and the tools in a ring.",
+  aiDescription: "A picture of the right press menu opened on a book screen: the minimap and the tools in a ring.",
   data: {},
 })
+
+const TOUR_BOOK_MAKE = "@matomezu/base:page-tour-book-make"
 
 export const OVERVIEW_TOUR = kit.defineEnumValue({
   id: "overview-tour",
@@ -128,6 +129,9 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
   aiDescription:
     "A usage tour of the screen: the control center (its screen buttons, participants and workroom frame), the book screen and the right press menu, and where to find settings and the usage tours.",
   data: {
+    tourData: [TOUR_BOOK_MAKE],
+    needsExamples: true,
+    visitors: "without-tour-data",
     spots: [
       { text: kit.message("Tour: control center"), view: CONTROL_CENTER_SCREEN.id },
       { text: kit.message("Tour: projects"), landmark: PROJECTS_BUTTON_LANDMARK.id, view: CONTROL_CENTER_SCREEN.id },
@@ -147,9 +151,11 @@ export const OVERVIEW_TOUR = kit.defineEnumValue({
       },
       // ブックのページの例として、書庫のサンプルの図を大きく出して見せる
       { text: kit.message("Tour: book screen"), landmark: SAMPLE_LOOK_LANDMARK, view: LIBRARY_SCREEN },
-      // 右プレスメニューは、ポインタが離れると閉じるので、開いた所の絵で見せる
+      // 右プレスメニューは、ツアー用のブックの上に開いて見せる。ブックを作らない窓では、開いた所の絵で見せる
       {
         text: kit.message("Tour: right press"),
+        landmark: "@matomezu/base:right-press-menu",
+        madeBook: TOUR_BOOK_MAKE,
         view: BOOK_SCREEN,
         picture: RIGHT_PRESS_PICTURE.id,
       },

@@ -1,6 +1,6 @@
 // Mines views: the board (click to open, right-click to flag; the AI's hint marks the cell with the reason), the head band (difficulty, mines left, time, [Hint], [x])
 // and the result over the board when the game is won or lost (a picture with a short motion and [Again]; pressing it elsewhere hides it to see the board).
-// Beginner is a card at the head of the first working lane of the top board of the task board (slot lane-frames); intermediate is a frame with the same width and look as a lane, to the right of that board's lanes (slot plugin-frames);
+// Beginner is a card at the head of the working lane of the top board of the task board (slot lane-frames); intermediate is a frame with the same width and look as a lane, to the right of that board's lanes (slot plugin-frames);
 // expert is shown in the content area (the game pack screen draws MinesAreaView)
 
 import { ActionButton, defineWidget, useActions, useMessages, usePluginFileUrl, useRecords } from "matomezu/ui"
@@ -282,12 +282,11 @@ export const CARD_CELL = 16
 export const LANE_CELL = 16
 export const AREA_CELL = 22
 
-// Beginner: the card at the head of the first working lane of the top board
+// Beginner: the card at the head of the working lane of the top board
 function MinesCardView({ project, lane, top }: { project: string; lane: string; top: boolean }) {
   const game = useMinesOn("card")
   const projects = useRecords("@matomezu/taskboard:project", { where: [] })
-  const first = projects.find(p => p.id === project)?.lanes.find(l => l.kind === "lane" && l.working === true)
-  if (!game || !top || first?.kind !== "lane" || first.id !== lane) return null
+  if (!game || !top || projects.find(p => p.id === project)?.workingLane !== lane) return null
   return (
     <div className={styles.card}>
       <HeadView game={game} />

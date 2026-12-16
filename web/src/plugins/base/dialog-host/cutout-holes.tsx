@@ -1,13 +1,15 @@
 // 幕から抜く所を測って描く部品: 指す物を抜いて重ねるモーダル（CutoutModal.tsx）と、抜いた所だけを押せる幕（PressCurtain.tsx）が使う
-import { type RefObject, useEffect, useId, useState } from "react"
+import { type RefObject, useEffect, useId, useLayoutEffect, useState } from "react"
+import { sameData } from "../../../core/same"
 import { CUTOUT_SNUG_MARK } from "../utils/layer"
-import { bubbleAt, type WindowBox } from "./cutout-place"
+import { bubbleAt, lowBubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
 // 抜いた所の、指す物からのゆとり
 const HOLE_GAP = 6
 
-// 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）
+// 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）。
+// どこに出しても指す物を隠すなら low が true で、吹き出しは印 data-low を付けて横長で低い形にする
 export function useHoles(
   target: () => WindowBox | null,
   also: (() => readonly WindowBox[]) | undefined,
@@ -15,7 +17,9 @@ export function useHoles(
 ) {
   const [hole, setHole] = useState<WindowBox | null>(null)
   const [extra, setExtra] = useState<readonly WindowBox[]>([])
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [size, setSize] = useState({ width: 0, height: 0, low: false })
+  const [view, setView] = useState(viewNow)
+  const [lowFor, setLowFor] = useState<string | null>(null) // 吹き出しを横長で低くして出す、抜いた所と窓の大きさ（placeKey）
   useEffect(() => {
     let frame = 0
     const measure = () => {
@@ -24,20 +28,30 @@ export function useHoles(
       setHole(prev => (sameBox(prev, next) ? prev : next))
       const more = next && also ? also().map(holeOf) : []
       setExtra(prev => (prev.length === more.length && prev.every((b, i) => sameBox(b, more[i] ?? null)) ? prev : more))
+      setView(prev => (sameData(prev, viewNow()) ? prev : viewNow()))
       const b = bubble.current
-      if (b)
-        setSize(prev =>
-          prev.width === b.offsetWidth && prev.height === b.offsetHeight
-            ? prev
-            : { width: b.offsetWidth, height: b.offsetHeight },
-        )
+      if (b) {
+        const now = { width: b.offsetWidth, height: b.offsetHeight, low: b.dataset.low !== undefined }
+        setSize(prev => (sameData(prev, now) ? prev : now))
+      }
       frame = requestAnimationFrame(measure)
     }
     measure()
     return () => cancelAnimationFrame(frame)
   }, [target, also, bubble])
-  return { hole, extra, size, at: bubbleAt(hole, size, { width: innerWidth, height: innerHeight }, extra) }
+  // いつもの形で測って、どこに出しても指す物を隠すなら、抜いた所か窓の大きさが変わるまで、横長で低い形にする
+  const placeKey = JSON.stringify([hole, extra, view])
+  const low = lowFor === placeKey
+  const beside = low ? null : bubbleAt(hole, size, view, extra)
+  const covers = !low && !size.low && beside === null
+  useLayoutEffect(() => {
+    if (covers) setLowFor(placeKey)
+  }, [covers, placeKey])
+  return { hole, extra, size, low, at: beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view) }
 }
+
+// 今の窓の大きさ
+const viewNow = () => ({ width: innerWidth, height: innerHeight })
 
 // 抜いた所の角の丸みと枠の太さ（Dialog.module.css の cutoutHole と同じ）
 const HOLE_RADIUS = 8

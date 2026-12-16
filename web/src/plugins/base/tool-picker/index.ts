@@ -41,4 +41,5 @@ export const TOOL_PICKER_KEYS = [
   kit.defineKey({ id: "tool-picker-close-escape", key: "Escape", command: TOOL_PICKER_CLOSE.id, scope: "picker" }),
   kit.defineKey({ id: "tool-picker-close-space", key: "Space", command: TOOL_PICKER_CLOSE.id, scope: "picker" }),
 ]
+export { HELD_PICKER } from "./held"
 export { TOOL_PICKER_HOLD } from "./hold"
