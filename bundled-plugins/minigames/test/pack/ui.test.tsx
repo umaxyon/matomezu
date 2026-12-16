@@ -14,12 +14,12 @@ import MINIGAMES_UI from "../../ui"
 
 afterEach(cleanup)
 
-const renderPack = () => {
+const renderPack = (lang: "ja" | "en" = "ja") => {
   const m = createMatomezu({
     plugins: BUILTIN_UI,
     added: [MINIGAMES_UI],
     controlCenter: BUILTIN_CONTROL_CENTER,
-    lang: "ja",
+    lang,
   })
   render(
     <MatomezuProvider instance={m} layout={placeAdded(DEFAULT_LAYOUT, m.plugins)}>
@@ -63,7 +63,31 @@ test("starting klondike with 1 card at a time makes a table and switches to the 
     draw: number
   }[]
   expect(games.map(g => g.draw)).toEqual([1])
+  expect(screen.queryByText("ゲームを選ぶ")).toBeNull()
   expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
+})
+
+test("[Reversi] opens the dialog to choose players without changing the screen, and starting switches to the game pack screen", () => {
+  const m = renderPack()
+  fireEvent.click(tile("ゲームパック"))
+  fireEvent.click(screen.getByRole("button", { name: /リバーシ/ }))
+  expect(screen.getByText("選手を選ぶ")).toBeTruthy()
+  expect(screen.queryByText("ゲームを選ぶ")).toBeNull()
+  expect(tile("プロジェクト").getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "開始" }))
+  expect(Object.values(m.state.getState().records["@umaxyon/minigames:reversi-game"] ?? {})).toHaveLength(1)
+  expect(tile("ゲームパック").getAttribute("aria-pressed")).toBe("true")
+  expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+test("without a user name, the turn of the user is told as [Your turn]", () => {
+  const m = renderPack("en")
+  const perform = m.actions.perform as (id: string, args: object) => unknown
+  act(() => {
+    perform("@umaxyon/minigames:reversi-start", { players: [{ kind: "user" }, { kind: "user" }] })
+  })
+  fireEvent.click(screen.getByRole("button", { name: "Game pack", hidden: true }))
+  expect(screen.getByText("Your turn")).toBeTruthy()
 })
 
 test("while a table is left on the game pack screen, [Game pack] goes back to it without the dialog, and after ending it the dialog opens", () => {

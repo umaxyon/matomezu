@@ -275,9 +275,9 @@ function ChooseDialogView({ onClose }: DialogProps<undefined>) {
     showArea(onBoard ? PROJECTS_AREA : AREA_ID)
   }, [])
   if (onBoard || onArea) return null
+  // The dialog to choose players switches to the game pack screen when a game starts
   const reversi = () => {
     onClose()
-    showArea(AREA_ID)
     openDialog(START_DIALOG.id, {})
   }
   return (

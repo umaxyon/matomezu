@@ -15,7 +15,7 @@ import type { Ticket } from "../ticket"
 import { useStoryMapTour } from "../tour/map-refs"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
 import {
-  boxOfRoute,
+  boxOfCards,
   CARD_H,
   CARD_W,
   cardRect,
@@ -128,6 +128,7 @@ export function StoryMap({
   const lines = arrowLinesOf(stories)
   const tourStory = tour && stories.find(s => s.id === tour.story)
   const tourArrow = tour && lines.find(l => l.arrows.some(a => a.from === tour.story))
+  const tourNext = tourArrow && stories.find(s => tourArrow.arrows.some(a => a.from === tour?.story && a.to === s.id))
   const isPicked = (a: Arrow) => picked.some(p => p.from === a.from && p.to === a.to)
   // 押した所を通る矢印を全部選ぶ（外せるストーリーの物だけ）
   const pickAt = (x: number, y: number) => {
@@ -242,10 +243,13 @@ export function StoryMap({
                 )
               })}
               {tourStory ? (
-                <div ref={tour?.card} className={styles.tourSpot} style={rectStyle(cardRect(tourStory.pos))} />
-              ) : null}
-              {tourArrow ? (
-                <div ref={tour?.arrow} className={styles.tourSpot} style={rectStyle(boxOfRoute(tourArrow.points))} />
+                <div
+                  ref={tour?.card}
+                  className={styles.tourSpot}
+                  style={rectStyle(
+                    boxOfCards(tourNext ? [tourStory.pos, tourNext.pos] : [tourStory.pos], tourArrow?.points ?? []),
+                  )}
+                />
               ) : null}
               {unregisteredCard ? (
                 <div
@@ -281,8 +285,7 @@ export function StoryMap({
             }
             project={project}
             shown={side}
-            progressRef={tour?.progress}
-            finishRef={tour?.finish}
+            tour={tour}
             onShowBoard={() => story && onShowStory(story.id)}
             onAdded={id => {
               setAddedFromUnregistered(id)

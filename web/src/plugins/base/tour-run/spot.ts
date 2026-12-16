@@ -35,10 +35,10 @@ const TourSpotSchema = z.union([BOOK_SPOT, LANDMARK_SPOT, TEXT_SPOT])
 export const TourSpotsSchema = z.array(TourSpotSchema).min(1).max(MAX_SPOTS)
 export type TourSpot = z.output<typeof TourSpotSchema>
 
-// 使い方のツアーのスポット: ツアースポットに、文の下に出す絵 picture（列挙 tour-picture の値の id）を足せる物。
+// 使い方のツアーのスポット: ツアースポットに、文の横に出す絵 picture（列挙 tour-picture の値の id。pictureBelow なら文の下）を足せる物。
 // 使い方のツアーだけが持つ（AI やほかのプラグインが始めるツアーのスポットは絵を持たない。useStartTour は TourSpot だけを受ける）
 // ランドマークを指すスポットは、ツアー用データのブックか、ツアー用データを見せるスクリーン opens を、ツアーのスクリーンに開いてから見せてもよい（使い方のツアーの値の madeBook・madeScreen を、作った物の id に当てた物）
-export type ShownSpot = TourSpot & { picture?: string; opens?: OpenedBook | OpenedScreen }
+export type ShownSpot = TourSpot & { picture?: string; pictureBelow?: boolean; opens?: OpenedBook | OpenedScreen }
 // ツアー用データのブック book と、開くページ page（無ければ最初のページ）
 interface OpenedBook {
   book: string

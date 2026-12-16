@@ -48,6 +48,10 @@
   gap: 6px;
   min-width: 0;
 }
+/* The tools row of a card keeps the height of [Hint] when it goes away at the end of the game */
+.head[data-tools] {
+  min-height: 30px;
+}
 .laneHead {
   justify-content: center;
   margin: -6px -7px 0;
