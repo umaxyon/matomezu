@@ -5,7 +5,7 @@
 // 焦点のあるボタン・リンクの Space と Enter は、それを押す動きに任せる。ただし、ボタン・リンクが自分で data-key-scope を名乗っていれば、その上の Enter は、
 // その範囲だけで引く（行えたら押す動きを止める。引けなければ押す動きに任せる）。
 // 押した所の要素から外側へたどり、data-key-scope で名乗った範囲（プラグインの範囲）を狭いものから渡す。
-// キーを外へ渡さない要素（data-key-stop。指す物の所だけ幕を抜くモーダル CutoutModal だけが付ける）の中では、そこまでの範囲だけを引く（ステージ・全体の範囲も引かない）
+// キーを外へ渡さない要素（data-key-stop）の中では、そこまでの範囲だけを引く（ステージ・全体の範囲も引かない）
 import { useEffect } from "react"
 import type { CommandId } from "../core/catalog"
 import { keyLabel, pressedKey, seenInText } from "../core/keys"
@@ -67,7 +67,9 @@ export function KeyListener() {
       }
       // クリップボードを使うコマンドを待たせたら（KEY_WAITS）、止めずに、ブラウザにクリップボードのイベントを起こさせる（ホストクライアントのクリップボードの受け口（host-client/clipboard.ts） が行う）
       const { scopes, stopped } = scopesOf(target)
-      if (pressKey(key, scopes, stopped ? "named" : "outward") === true) e.preventDefault()
+      const handled = pressKey(key, scopes, stopped ? "named" : "outward")
+      // キーを外へ渡さない所では、未割り当ての Backspace で WebKit が前のページに戻るのも止める
+      if (handled === true || (handled === false && stopped && key === "Backspace")) e.preventDefault()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

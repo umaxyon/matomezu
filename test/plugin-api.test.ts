@@ -956,6 +956,7 @@ test("matomezu/ui が出す名前", () => {
     "useOpenRightSidePanel",
     "useOpenSettings",
     "useOpenUntilPressOutside",
+    "useOpenedInSight",
     "useOutboxLetterWritable",
     "useOutermostOf",
     "useOutsideBinder",
