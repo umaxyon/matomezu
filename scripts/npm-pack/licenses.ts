@@ -85,7 +85,10 @@ export function writeLicenses(out: string, packages?: Set<string>, target?: Targ
   const entries = target
     ? [
         ...goSections(target),
-        section("Noto Emoji — Apache-2.0", join(root, "third_party/noto-emoji"), ["MATOMEZU.md"]),
+        section("github/gemoji — MIT", join(root, "third_party/gemoji"), ["MATOMEZU.md"]),
+        section("Noto Emoji (excluding region flags) — Apache-2.0", join(root, "third_party/noto-emoji"), [
+          "MATOMEZU.md",
+        ]),
         section("Region flags", join(root, "third_party/noto-emoji/flags")),
       ]
     : []
