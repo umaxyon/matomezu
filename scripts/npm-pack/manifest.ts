@@ -42,22 +42,26 @@ export const publishTags = (targets: Target[], release: boolean) => {
 /** 本体のパッケージに入れる、AI のプラグインのフォルダ。Windows の実行ファイルのパッケージにも入れる（install.ps1 は npm を使わず、そのパッケージだけを取る。Go の側の aiClients の packageFolder と同じ） */
 export const PLUGIN_DIRS = ["plugin", "codex-plugin"]
 
+export const LICENSE_FILES = ["LICENSE", "NOTICE"]
+
 export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
+  license: "Apache-2.0",
   description: `matomezu executable (${t.os} ${t.cpu})`,
   os: [t.os],
   cpu: [t.cpu],
-  files: t.os === "win32" ? ["bin", ...PLUGIN_DIRS] : ["bin"],
+  files: ["bin", ...(t.os === "win32" ? PLUGIN_DIRS : []), ...LICENSE_FILES, "THIRD-PARTY.txt"],
   preferUnplugged: true,
 })
 
 export const mainPackageJson = (version: string, targets: Target[] = TARGETS) => ({
   name: "matomezu",
   version,
+  license: "Apache-2.0",
   description: "A diagram editor where AI and people look at the same book and fix it together",
   bin: { matomezu: "bin/matomezu.js" },
-  files: ["bin", ...PLUGIN_DIRS],
+  files: ["bin", ...PLUGIN_DIRS, ...LICENSE_FILES],
   optionalDependencies: Object.fromEntries(targets.map(t => [platformPackageName(t), version])),
 })
 
@@ -67,11 +71,12 @@ export const OPENCODE_FILES = ["index.ts", "matomezu.ts", "names.ts", "offscreen
 export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
   version,
+  license: "Apache-2.0",
   description:
     "matomezu for opencode: the MCP tools, the hooks that tell matomezu the user talked to AI, and the wake notices",
   type: "module",
   main: "index.ts",
-  files: OPENCODE_FILES,
+  files: [...OPENCODE_FILES, ...LICENSE_FILES],
 })
 
 /** 開発者プロジェクトに型と matomezu/testing を配るパッケージ。作り手は "matomezu": "npm:@matomezu/plugin-sdk@^<版>" の別名で入れ、
@@ -106,9 +111,10 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
   return {
     name: PLUGIN_SDK_NAME,
     version,
+    license: "Apache-2.0",
     description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
     type: "module",
-    files: ["types", "js", "GUIDE.md", "examples"],
+    files: ["types", "js", "GUIDE.md", "examples", ...LICENSE_FILES, "THIRD-PARTY.txt"],
     exports: Object.fromEntries(
       Object.entries(PLUGIN_SDK_ENTRIES).map(([name, entry]) => [
         name,
