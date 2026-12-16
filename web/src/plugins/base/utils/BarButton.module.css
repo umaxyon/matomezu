@@ -1,5 +1,6 @@
 .bar {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
@@ -8,6 +9,7 @@
   background: var(--skin-surface);
   color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 .bar:disabled {
