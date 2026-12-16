@@ -15,7 +15,8 @@
   gap: 10px;
   z-index: 1000;
   box-sizing: border-box;
-  max-width: 180px;
+  width: max-content; /* 窓の端や狭いダイアログの中でも、字の幅を保つ */
+  max-width: min(320px, calc(100vw - 16px));
   padding: 4px 8px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
@@ -37,12 +38,10 @@
   display: block;
   min-width: 0;
 }
-/* 行: 長い行は 1 行で省略する（尾をはみ出して描くので、省略は吹き出しでなく行の箱で行う） */
+/* 行: 上限の幅に入らない長い行は折り返す */
 .line {
   display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 /* 尾: 押す物の真下から上へ向く（地は吹き出しと同じで、縁は上の 2 辺だけ） */
 .bubble::before {
@@ -70,8 +69,4 @@
 .bubble[data-align="start"]::before {
   right: auto;
   left: 9px;
-}
-/* 長い行を省かずに出す */
-.bubble[data-whole="true"] {
-  max-width: none;
 }

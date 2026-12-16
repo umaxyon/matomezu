@@ -10,4 +10,5 @@
 }
 .anchor {
   display: inline-flex;
+  flex: none;
 }

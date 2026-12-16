@@ -48,7 +48,7 @@ export function ZoomButton({ command, icon, className }: { command: Command; ico
   const t = useMessages(kit)
   if (!command.shown) return null
   return (
-    <Tip text={t(command.title)} side="above" align="start" whole>
+    <Tip text={t(command.title)} side="above" align="start">
       <button
         type="button"
         className={className ? `${styles.button} ${className}` : styles.button}

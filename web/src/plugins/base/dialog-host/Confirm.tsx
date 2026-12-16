@@ -49,7 +49,7 @@ export function Confirm({
   cancel: string // やめる（ボタンの名前）
   others?: readonly ConfirmChoice[] // する・やめるのほかの選び方（やめるとするの間に並べる）
   content?: ReactNode // 行の下、ボタンの上に置く中身（するときの選び方のチェックボックスなど）
-  width?: number // 枠の幅（無ければ小さな枠の幅。ボタンの名前が長いときに広げる）
+  width?: number // 枠の幅の下限（無ければ小さな枠の幅。ボタンの行が長ければ、枠はそれに合わせて広がる）
   onOk: () => void
   onCancel: () => void
 }) {
@@ -152,7 +152,7 @@ export function ModalForm({
   danger?: boolean // 決めるのが、消すなど取り消せない操作（決めるボタンを危ない色にする）
   onOk?: () => void
   onCancel: () => void
-  width?: number // 枠の幅（無ければ小さな枠の幅。画面より広ければ画面に収める）
+  width?: number // 枠の幅の下限（無ければ小さな枠の幅。画面より広ければ画面に収める）
   children: ReactNode
 }) {
   const keep = useRef<HTMLButtonElement>(null)
@@ -316,7 +316,7 @@ export function ModalCard({
   message: string
   detail: readonly string[] | undefined
   content?: ReactNode
-  width?: number // 枠の幅（無ければ小さな枠の幅）
+  width?: number // 枠の幅の下限（無ければ小さな枠の幅）
   children: ReactNode
 }) {
   return (
