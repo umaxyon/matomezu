@@ -1,0 +1,102 @@
+// ワークフローの場面の設定。標準の初めの文と同じ物は保存せず、専用の文は同じ内容でも独立に保つ。
+import { z } from "zod"
+import { NO_RECORD, REMOVED } from "../../plugin-api"
+import { kit } from "./kit"
+
+export const PROJECT = "@matomezu/taskboard:project"
+export const COMMON = "common"
+export const GIT = ["direct", "merge", "pr", "none"] as const
+export type Git = (typeof GIT)[number]
+export const TIMES = ["before", "after", "both", "never"] as const
+export const PROJECT_SCENES = ["receive", "ask", "answer", "build", "review", "deliver", "stall", "refresh"] as const
+export const COMMON_SCENES = ["join", "admin", "note", "message"] as const
+const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
+export type Scene = z.infer<typeof SCENE>
+export const LIMIT = 600
+export const isCommon = (scene: Scene) => COMMON_SCENES.some(s => s === scene)
+const TARGET = z.strictObject({ program: z.string().min(1), model: z.string().min(1).optional() })
+export type Target = z.infer<typeof TARGET>
+const PROMPT = z.strictObject({
+  scene: SCENE,
+  git: z.enum(GIT).optional(),
+  target: TARGET.optional(),
+  text: z
+    .string()
+    .max(LIMIT)
+    .refine(s => s.trim().length > 0),
+})
+export type Prompt = z.infer<typeof PROMPT>
+const SETTINGS = z.strictObject({
+  id: z.string().min(1),
+  git: z.enum(GIT).optional(),
+  review: z.enum(TIMES).optional(),
+  off: z.array(SCENE),
+  prompts: z.array(PROMPT),
+})
+export type Settings = z.infer<typeof SETTINGS>
+export const empty = (id: string): Settings => ({ id, off: [], prompts: [] })
+export const sameTarget = (a?: Target, b?: Target) => a?.program === b?.program && a?.model === b?.model
+export const enabled = (s: Settings, scene: Scene) =>
+  scene === "review" ? s.review !== "never" : !s.off.includes(scene)
+export function promptsFor(s: Settings, scene: Scene) {
+  return s.prompts.filter(p => p.scene === scene && p.git === (scene === "deliver" ? s.git : undefined))
+}
+export function selected(prompts: Prompt[], target?: Target) {
+  const exact = prompts.find(p => sameTarget(p.target, target))
+  const program = target?.model ? prompts.find(p => sameTarget(p.target, { program: target.program })) : undefined
+  return exact ?? program ?? prompts.find(p => !p.target)
+}
+export const WORKFLOW = kit.defineSubject({
+  id: "workflow",
+  title: "Workflow",
+  aiDescription: "Workflow settings for a project or all projects.",
+  record: SETTINGS,
+  refers: s => (s.id === COMMON ? [] : [{ subject: PROJECT, id: s.id }]),
+  keys: { project: { type: "text", of: s => (s.id === COMMON ? undefined : s.id) } },
+  boundRecords: [
+    { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
+  ],
+})
+const CHANGE = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("git"), git: z.enum(GIT) }),
+  z.strictObject({
+    kind: z.literal("scene"),
+    scene: SCENE,
+    git: z.enum(GIT).optional(),
+    target: TARGET.optional(),
+    text: PROMPT.shape.text.nullable(),
+    on: z.boolean(),
+    review: z.enum(TIMES).optional(),
+  }),
+])
+// 保存時点の設定に選んだ場面・対象の変更だけを重ねる。他のタブや Git の選択の文を失わない。
+export function changed(s: Settings, c: z.infer<typeof CHANGE>): Settings | undefined {
+  if (c.kind === "git") return { ...s, git: c.git }
+  if (c.git !== (c.scene === "deliver" ? s.git : undefined)) return
+  const off = s.off.filter(scene => scene !== c.scene)
+  if (!c.on && c.scene !== "review") off.push(c.scene)
+  const prompts = s.prompts.filter(p => p.scene !== c.scene || p.git !== c.git || !sameTarget(p.target, c.target))
+  if (c.text !== null) prompts.push({ scene: c.scene, git: c.git, target: c.target, text: c.text })
+  return { ...s, off, prompts, ...(c.scene === "review" ? { review: c.review ?? "before" } : {}) }
+}
+export const SAVE = kit.defineAction({
+  id: "save",
+  title: "Save workflow",
+  aiDescription: "Save a workflow setting (user only).",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: "unknown",
+  readsSubjects: () => [PROJECT, WORKFLOW.id],
+  writes: [WORKFLOW.id],
+  args: z.strictObject({ project: z.string().min(1), change: CHANGE }),
+  run: (library, { project, change }, ctx) => {
+    const found = ctx.record?.(PROJECT, project)
+    if (project === COMMON || found === NO_RECORD || !found) return { declined: "the project is gone" }
+    const id = change.kind === "scene" && isCommon(change.scene) ? COMMON : project
+    const old = SETTINGS.safeParse(ctx.record?.(WORKFLOW.id, id))
+    const record = changed(old.success ? old.data : empty(id), change)
+    if (!record) return { declined: "the Git choice changed" }
+    return { next: library, others: [{ subject: WORKFLOW.id, id, record }], result: {} }
+  },
+})

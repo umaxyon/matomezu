@@ -33,6 +33,7 @@ import { FR_SLIDE_PAGE } from "./slide-page"
 import { FR_TASKBOARD } from "./taskboard"
 import { FR_TOUR } from "./tour"
 import { FR_TREE } from "./tree"
+import { FR_WORKFLOW } from "./workflow"
 import { FR_WORKROOM_NOTE } from "./workroom-note"
 
 // フランス語の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_RELEASE_NOTES,
   ...FR_WORKROOM_NOTE,
   ...FR_PROJECT_GLOSSARY,
+  ...FR_WORKFLOW,
   ...FR_TASKBOARD,
   ...FR_NETWORK,
   ...FR_EMOJI,

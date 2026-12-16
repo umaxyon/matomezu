@@ -33,6 +33,7 @@ import { PT_BR_SLIDE_PAGE } from "./slide-page"
 import { PT_BR_TASKBOARD } from "./taskboard"
 import { PT_BR_TOUR } from "./tour"
 import { PT_BR_TREE } from "./tree"
+import { PT_BR_WORKFLOW } from "./workflow"
 import { PT_BR_WORKROOM_NOTE } from "./workroom-note"
 
 // ポルトガル語（ブラジル）の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_RELEASE_NOTES,
   ...PT_BR_WORKROOM_NOTE,
   ...PT_BR_PROJECT_GLOSSARY,
+  ...PT_BR_WORKFLOW,
   ...PT_BR_TASKBOARD,
   ...PT_BR_NETWORK,
   ...PT_BR_EMOJI,
