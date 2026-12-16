@@ -29,6 +29,7 @@ import { HTML_DRAWN, htmlOf, PAGE_CONTEXT } from "../html"
 import { rangesOfSource, rangesOfVisible, sourceOfRange } from "./frame"
 import { type Drawn, HtmlFrame } from "./HtmlFrame"
 import styles from "./HtmlView.module.css"
+import { receiveOnPaper, receivesEvents } from "./parent-input"
 
 export function HtmlView() {
   const page = useShownPage()
@@ -64,20 +65,25 @@ function HtmlPage({ page }: { page: ItemPage }) {
   useDrawnMinimap(HTML_DRAWN, page.id, marks)
   // 押したリンクを扱い、鳥ツールなどに枠を知らせ、キーと右クリックをステージへ渡す
   const doc = drawn?.doc
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = frame.current
     if (!doc || !f) return
-    const onClick = (e: globalThis.MouseEvent) => {
-      const a = (e.target as Node | null) && closestLink(e.target as Node)
-      if (!a) return
-      e.preventDefault()
+    const open = (a: Element) => {
       const target = linkTarget(a.getAttribute("href") ?? a.getAttribute("xlink:href") ?? "")
       if (target.kind === "open") openInNewTab(target.url)
       else if (target.kind === "fragment") jumpTo(f, target.fragment, scroll.current)
     }
-    doc.addEventListener("click", onClick)
+    const onClick = (e: globalThis.MouseEvent) => {
+      const a = e.target && closestLink(e.target as Node)
+      if (!a) return
+      e.preventDefault()
+      open(a)
+    }
     const removeFrame = addStageIframe(f)
+    const stop = receivesEvents(doc) ? null : receiveOnPaper(f, doc, closestLink, open)
+    if (!stop) doc.addEventListener("click", onClick)
     return () => {
+      stop?.()
       doc.removeEventListener("click", onClick)
       removeFrame()
     }
@@ -97,6 +103,14 @@ function HtmlPage({ page }: { page: ItemPage }) {
     [drawn, source],
   )
   const anchorRef = useAnchorTextRef("html", textAnchor)
+  const content = surface.content
+  const paperRef = useCallback(
+    (el: HTMLElement | null) => {
+      content(el)
+      anchorRef(el)
+    },
+    [content, anchorRef],
+  )
   // 検索の当たりを光らせ（今の当たりは濃く）、今の当たりが見えるようにスクロールする
   const search = useSearchHits(page.id)
   const lit = useMemo(() => {
@@ -116,7 +130,7 @@ function HtmlPage({ page }: { page: ItemPage }) {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div ref={scrollRef} className={styles.scroll} onContextMenu={(e: MouseEvent) => openMenu(e, {})}>
-      <article ref={surface.content} className={styles.paper} style={{ width: paper.w, height, zoom: surface.zoom }}>
+      <article ref={paperRef} className={styles.paper} style={{ width: paper.w, height, zoom: surface.zoom }}>
         <HtmlFrame
           tree={tree}
           title={page.title}
@@ -124,7 +138,6 @@ function HtmlPage({ page }: { page: ItemPage }) {
           minHeight={paper.h}
           frameRef={el => {
             frame.current = el
-            anchorRef(el)
           }}
           onDrawn={d => setDrawn({ ...d, source })}
           onHeight={setHeight}
