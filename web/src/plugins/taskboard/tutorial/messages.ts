@@ -2,7 +2,7 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const TUTORIAL_MESSAGES = defineMessages({
-  Tutorial: { en: "Tutorial", ja: "チュートリアル" },
+  "Basic tutorial": { en: "Basic tutorial", ja: "基本のチュートリアル" },
   "Tutorial: ask": { en: "Ask an AI", ja: "AI に頼む" },
   "Tutorial: ask title": { en: "Ask an AI for what you want", ja: "AI にやりたい事を頼む" },
   "Tutorial: ask text": {

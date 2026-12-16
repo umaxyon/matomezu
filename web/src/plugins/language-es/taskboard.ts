@@ -473,7 +473,7 @@ export const ES_TASKBOARD = {
     "El **historial** del ticket, como los cambios de carril y los informes de la IA.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Bloquee** el ticket para que no se pueda editar.\n\nCuando el ticket está completado, aparece a la izquierda un botón para **eliminarlo**.",
-  "@matomezu/taskboard:Tutorial": "Tutorial",
+  "@matomezu/taskboard:Basic tutorial": "Tutorial básico",
   "@matomezu/taskboard:Tutorial: ask": "Pedir a una IA",
   "@matomezu/taskboard:Tutorial: ask title": "Pedir a una IA lo que quiere hacer",
   "@matomezu/taskboard:Tutorial: ask text":
