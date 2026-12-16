@@ -53,7 +53,13 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
       const folder = s.folders[wait.binder]
       return folder?.folderRole === "binder" ? folder.title : t("Question without mail")
     }
-    if (wait.kind === "message") return t("Message from {room} waiting for approval", { room: wait.senderRoom })
+    if (wait.kind === "message") {
+      if (wait.senderRoom) return t("Message from {room} waiting for approval", { room: wait.senderRoom })
+      // 郵便にホスト名は残らない。承認待ちの一覧から消えたら、送り手を省く。
+      const host = s.pendingMessages.find(m => m.id === wait.message)?.senderHostName
+      if (!host) return t("Message waiting for approval")
+      return t("Message from {room} waiting for approval", { room: t("The user on host {host}", { host }) })
+    }
     return t("Permission to use a tool")
   })
   const open = () => {
