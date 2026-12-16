@@ -346,8 +346,10 @@ if (command === "run") {
   const names = rest.filter(a => a in PROGRAMS)
   const { scenario } = (await import(`./scenarios/${id}.ts`)) as { scenario: Scenario }
   mkdirSync(CACHE, { recursive: true })
-  buildOnLoopback(join(import.meta.dir, "../.."), CACHE)
-  const binary = await ensureBinary(CACHE, rest.includes("--rebuild"))
+  // 置き場を分ける: LAN に出る、前に作った実行ファイルを使い回さない
+  const onLoopback = join(CACHE, "loopback")
+  buildOnLoopback(join(import.meta.dir, "../.."), onLoopback)
+  const binary = await ensureBinary(onLoopback, rest.includes("--rebuild"))
   // 同じ回の中では、AI のプログラムを並べて動かす（試し場は別々）
   for (let n = 1; n <= times; n++) {
     const runs = await Promise.all(
