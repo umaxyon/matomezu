@@ -447,7 +447,7 @@ textarea.control {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min-content;
+  width: max-content;
   min-width: min(var(--modal-width, 300px), calc(100vw - 32px));
   max-width: calc(100vw - 32px);
   padding: 16px;

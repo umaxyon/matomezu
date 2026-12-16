@@ -1,6 +1,7 @@
 // 長い名前と狭い所: 枠の幅を決めるのは固定の文言だけで、長い題名やワークルームの名前では広がらない。押す物の字は折り返さない
 import { expect, type Locator, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { directTab, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
 import { addProject, boardEntered } from "./helpers/taskboard"
@@ -95,6 +96,12 @@ test("設定画面は、左の並びが広がった分だけダイアログも�
   await tabs.getByRole("tab").nth(1).click()
   await expect(tabs.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true")
   expect((await read()).tabs).toBeCloseTo(wider.tabs, 0)
+  // どのタブを選んでも（中身が長くてスクロールバーが出ても）、幅は動かない
+  for (const tab of await tabs.getByRole("tab").all()) {
+    await tab.click()
+    await expect(tab).toHaveAttribute("aria-selected", "true")
+    expect((await read()).dialog).toBeCloseTo(wider.dialog, 0)
+  }
   await rename("とても長い名前".repeat(20))
   const longest = await read()
   expect(longest.tabs).toBe(260)
@@ -102,4 +109,56 @@ test("設定画面は、左の並びが広がった分だけダイアログも�
   // 窓が狭ければ、ダイアログは窓に収まる
   await page.setViewportSize({ width: 760, height: 700 })
   expect((await read()).dialog).toBe(728)
+})
+
+test("確かめるモーダルは、ボタンの行に合わせて枠が広がり、窓に入らないときだけボタンを次の行へ回す", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const folder = async () => {
+    const made = await aiPerform(page, {
+      action: "@matomezu/base:folder-create",
+      args: { title: "古い案", into: "library-home" },
+    })
+    expect(made).toMatchObject({ ok: true })
+    return made.result.folder as string
+  }
+  // 捨てたフォルダと同じ名前のフォルダを作り、戻すときに確かめるモーダルを出す
+  const entry = await folder()
+  expect(await aiPerform(page, { action: "@matomezu/base:entry-trash", args: { entry } })).toMatchObject({ ok: true })
+  await folder()
+  await openLibraryScreen(page)
+  await page.getByRole("navigation", { name: "フォルダ" }).getByRole("button", { name: "ゴミ箱", exact: true }).click()
+  const row = page.getByRole("list", { name: "ゴミ箱" }).getByRole("listitem").filter({ hasText: "古い案" })
+  await row.getByRole("button").first().click()
+  await row.getByRole("button", { name: "戻す" }).click()
+  const modal = page.getByRole("alertdialog", { name: "同じ名前があります" })
+  const buttons = modal.getByRole("button")
+  await expect(buttons).toHaveCount(3)
+  const rename = async (name: string) => {
+    for (const b of await buttons.all())
+      await b.evaluate((el, text) => {
+        el.textContent = text
+      }, name)
+  }
+  // ボタンの縦の真ん中の位置の数（並んだ段の数）
+  const rows = () =>
+    buttons.evaluateAll(
+      els =>
+        new Set(
+          els.map(el => {
+            const r = el.getBoundingClientRect()
+            return Math.round(r.top + r.height / 2)
+          }),
+        ).size,
+    )
+  await rename("はい")
+  const least = await widthOf(modal)
+  expect(await rows()).toBe(1)
+  await rename("番号を付けて元に戻す")
+  expect(await widthOf(modal)).toBeGreaterThan(least)
+  expect(await rows()).toBe(1)
+  await page.setViewportSize({ width: 400, height: 700 })
+  expect(await rows()).toBeGreaterThan(1)
+  expect(await widthOf(modal)).toBeLessThanOrEqual(400)
 })
