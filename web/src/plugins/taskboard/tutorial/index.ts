@@ -54,6 +54,7 @@ export const TUTORIAL = kit.defineEnumValue({
   aiDescription:
     "A tutorial of working with an AI, on a project and an AI made for practice: the user asks for work, assigns the ticket, answers a question, and closes the finished work on the real screens.",
   data: {
+    order: 20,
     tourData: ["@matomezu/base:tour-ai-make", TOUR_PRACTICE_PROJECT_MAKE.id],
     scenes: [
       {

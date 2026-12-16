@@ -14,6 +14,7 @@ import {
   USAGE_TOUR,
   USAGE_TOURS_DIALOG,
   type UsageTourData,
+  usageToursOf,
 } from "../../../web/src/plugins/base/usage-tour/usage-tour"
 import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/control-center"
 import { SAMPLE_BOOKS } from "../../sample-books"
@@ -33,6 +34,18 @@ test("組み込みのプラグインは使い方のツアーを足している",
   expect(tours.map(v => v.id)).toContain("@matomezu/control-center:overview-tour")
   expect(tours.map(v => v.id)).toContain("@matomezu/base:mail-tour")
   expect(tours.map(v => v.id)).toContain("@matomezu/taskboard:taskboard-tour")
+})
+
+test("使い方のツアーの一覧は、画面のあらまし・チュートリアル・ページの直し方・タスクボード・チケット・ストーリーマップ・郵便の読み方の順に並ぶ", () => {
+  expect(usageToursOf(CORE_CATALOG).map(v => v.id)).toEqual([
+    "@matomezu/control-center:overview-tour",
+    "@matomezu/taskboard:tutorial",
+    "@matomezu/base:page-tour",
+    "@matomezu/taskboard:taskboard-tour",
+    "@matomezu/taskboard:ticket-tour",
+    "@matomezu/taskboard:story-map-tour",
+    "@matomezu/base:mail-tour",
+  ])
 })
 
 for (const tour of tours) {
