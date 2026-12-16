@@ -67,6 +67,11 @@ func PlaceApp(from, dir, exe, version string, plugins []string) error {
 	if err := copyFile(filepath.Join(from, "bin", exe), fresh, 0o755); err != nil {
 		return err
 	}
+	for _, name := range []string{"LICENSE", "NOTICE", "THIRD-PARTY.txt"} {
+		if err := copyFile(filepath.Join(from, name), filepath.Join(dir, name), 0o644); err != nil {
+			return err
+		}
+	}
 	for _, p := range plugins {
 		if err := mirror(filepath.Join(from, p), filepath.Join(dir, p)); err != nil {
 			return err

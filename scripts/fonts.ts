@@ -10,7 +10,7 @@ import { brotliDecompressSync } from "node:zlib"
 import * as fontkit from "fontkit"
 
 // 配る字体。並びは幅を決める順（前の字体の幅が勝つ）
-const FONTS = ["noto-sans-jp", "noto-sans-kr", "noto-sans-sc", "noto-sans-tc"] as const
+export const FONTS = ["noto-sans-jp", "noto-sans-kr", "noto-sans-sc", "noto-sans-tc"] as const
 type FontName = (typeof FONTS)[number]
 const WEIGHTS = [400, 700] as const
 const TABLE = "web/src/plugins/base/text/page-font-widths.ts"
@@ -268,11 +268,13 @@ async function check(dir: string) {
   }
 }
 
-const [mode, dir] = process.argv.slice(2)
-if (mode === "copy" && dir) copy(dir)
-else if (mode === "widths") widths(dir ?? TABLE)
-else if (mode === "check" && dir) await check(dir)
-else {
-  console.error("usage: bun scripts/fonts.ts copy <dir> | widths [<file>] | check <dir>")
-  process.exit(2)
+if (import.meta.main) {
+  const [mode, dir] = process.argv.slice(2)
+  if (mode === "copy" && dir) copy(dir)
+  else if (mode === "widths") widths(dir ?? TABLE)
+  else if (mode === "check" && dir) await check(dir)
+  else {
+    console.error("usage: bun scripts/fonts.ts copy <dir> | widths [<file>] | check <dir>")
+    process.exit(2)
+  }
 }
