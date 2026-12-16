@@ -3,6 +3,8 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { PendingBalloon } from "../../../web/src/plugins/base/participant/PendingBalloon"
 import { PendingMessageDialog } from "../../../web/src/plugins/base/participant/PendingMessageDialog"
+import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
+import { WaitNudgeActions } from "../../../web/src/plugins/base/wait-nudge/WaitNudgeActions"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import type { PendingMessage } from "../../../web/src/store/host-state"
@@ -55,6 +57,40 @@ test("承認待ちが無ければ吹き出しは出ず、届くと受け手の�
   expect(screen.queryByRole("button", { name: "承認待ちのメッセージ", hidden: true })).toBeNull()
   act(() => store.setPendingMessages([message]))
   expect(screen.getByRole("button", { name: "承認待ちのメッセージ", hidden: true })).toBeTruthy()
+})
+
+test("待ち催促の承認待ちは AI なら部屋名、利用者なら該当するホストの利用者を示し、承認後も空の送り手を出さない", () => {
+  const store = setup([])
+  store.setPendingMessages([message, { ...message, id: "m2", senderRoom: "", senderHostName: "pc" }])
+  const mail = {
+    id: "nudge",
+    mail: WAIT_NUDGE_MAIL.id,
+    from: "matomezu",
+    senderKind: "matomezu" as const,
+    sentAt: message.at,
+    order: 1,
+    props: {
+      workroom: "w",
+      room: "あ",
+      work: { subject: "@matomezu/taskboard:ticket", id: "t" },
+      workTitle: "T",
+      minutes: 60,
+      waits: [
+        { kind: "message", key: "message:m1", message: "m1", senderRoom: "ひよこ" },
+        { kind: "message", key: "message:m2", message: "m2", senderRoom: "" },
+      ],
+    },
+  }
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WaitNudgeActions mail={mail} />
+    </MatomezuProvider>,
+  )
+  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
+  expect(screen.getByText("pc の利用者 からの承認待ちのメッセージ")).toBeTruthy()
+  act(() => store.setPendingMessages([]))
+  expect(screen.getByText("承認待ちのメッセージ")).toBeTruthy()
+  expect(screen.getByText("ひよこ からの承認待ちのメッセージ")).toBeTruthy()
 })
 
 test("ダイアログは送り手のワークルームとホストエイリアスと本文を出し、承認を頼んで閉じる", async () => {
