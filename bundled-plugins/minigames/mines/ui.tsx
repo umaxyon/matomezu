@@ -28,40 +28,82 @@ export function useMinesLeft(place: Place): readonly MinesGame[] {
   return games.filter(g => g.place === place && g.status !== "ended")
 }
 
-// Head band: difficulty, mines left, time, [Hint], [x]. For lane, a band with the same look as a lane (only the name in the middle) and a row of tools under it
-function HeadView({ game, lane = false }: { game: MinesGame; lane?: boolean }) {
+// Parts of the head: the mines left and the time, [Hint] (only while playing with an AI to ask), and [x]
+function StatsView({ game }: { game: MinesGame }) {
   const t = useMessages(kit)
-  const { perform } = useActions()
   const now = useTick(game.status === "playing")
   const left = minesLeft({ w: game.w, h: game.h, count: game.count, cells: game.cells })
   const until = game.endedAt ? Date.parse(game.endedAt) : now
-  const name = <span className={styles.name}>{`${t("mines")} ${t(game.level)}`}</span>
-  const rest = (
+  return (
     <>
       <span className={styles.stat} title={t("Mines left")}>{`💣 ${left}`}</span>
       <span className={styles.stat} title={t("Time")}>{`⏱ ${clock(until - Date.parse(game.startedAt))}`}</span>
+    </>
+  )
+}
+
+function HintButton({ game }: { game: MinesGame }) {
+  const t = useMessages(kit)
+  const { perform } = useActions()
+  if (!game.helper || game.status !== "playing") return null
+  return (
+    <ActionButton
+      disabled={game.waiting !== undefined}
+      onClick={() => perform(MINES_HINT_ASK.id, { workroom: game.helper ?? "" }, { record: game.id })}
+    >
+      {t("Hint")}
+    </ActionButton>
+  )
+}
+
+function EndButton({ game }: { game: MinesGame }) {
+  const t = useMessages(kit)
+  const { perform } = useActions()
+  return (
+    <button
+      type="button"
+      className={styles.close}
+      aria-label={t("End this game")}
+      title={t("End this game")}
+      onClick={() => perform(MINES_END.id, {}, { record: game.id })}
+    >
+      ×
+    </button>
+  )
+}
+
+// Head: the name (game and difficulty), mines left, time, [Hint], [x]. A card is narrow, so the name and [x] have a row of their own.
+// For a lane, a band with the same look as a lane (only the name in the middle) and a row of tools under it. The content area has them all in a row
+function HeadView({ game }: { game: MinesGame }) {
+  const t = useMessages(kit)
+  const name = <span className={styles.name}>{`${t("mines")} ${t(game.level)}`}</span>
+  if (game.place === "card")
+    return (
+      <>
+        <div className={styles.head}>
+          {name}
+          <span className={styles.tools}>
+            <EndButton game={game} />
+          </span>
+        </div>
+        <div className={styles.head} data-tools>
+          <StatsView game={game} />
+          <span className={styles.tools}>
+            <HintButton game={game} />
+          </span>
+        </div>
+      </>
+    )
+  const rest = (
+    <>
+      <StatsView game={game} />
       <span className={styles.tools}>
-        {game.helper && game.status === "playing" ? (
-          <ActionButton
-            disabled={game.waiting !== undefined}
-            onClick={() => perform(MINES_HINT_ASK.id, { workroom: game.helper ?? "" }, { record: game.id })}
-          >
-            {t("Hint")}
-          </ActionButton>
-        ) : null}
-        <button
-          type="button"
-          className={styles.close}
-          aria-label={t("End this game")}
-          title={t("End this game")}
-          onClick={() => perform(MINES_END.id, {}, { record: game.id })}
-        >
-          ×
-        </button>
+        <HintButton game={game} />
+        <EndButton game={game} />
       </span>
     </>
   )
-  if (lane)
+  if (game.place === "lane")
     return (
       <>
         <div className={styles.laneHead}>{name}</div>
@@ -303,7 +345,7 @@ function MinesLaneView({ top }: { project: string; top: boolean }) {
   return (
     <div className={styles.lane}>
       <div className={styles.laneBody}>
-        <HeadView game={game} lane />
+        <HeadView game={game} />
         <MinesPlayView game={game} size={LANE_CELL} />
         <NoteView game={game} />
       </div>
