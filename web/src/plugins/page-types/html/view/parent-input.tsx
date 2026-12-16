@@ -71,18 +71,19 @@ export function receiveOnPaper(
   const cancel = () => {
     drag = null
   }
-  frame.style.pointerEvents = "none"
+  // 枠を pointer-events: none にするだけだと WebKit は contextmenu を枠の中に送る
+  paper.setAttribute("data-receive-on-paper", "")
   frame.tabIndex = -1
   window.addEventListener("pointerdown", down, true)
   paper.addEventListener("pointermove", move)
-  window.addEventListener("pointerup", up, true)
+  paper.addEventListener("pointerup", up)
   paper.addEventListener("lostpointercapture", cancel)
   return () => {
     window.removeEventListener("pointerdown", down, true)
     paper.removeEventListener("pointermove", move)
-    window.removeEventListener("pointerup", up, true)
+    paper.removeEventListener("pointerup", up)
     paper.removeEventListener("lostpointercapture", cancel)
-    frame.style.pointerEvents = ""
+    paper.removeAttribute("data-receive-on-paper")
     frame.removeAttribute("tabindex")
     paper.style.cursor = ""
   }
