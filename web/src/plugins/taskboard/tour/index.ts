@@ -26,11 +26,12 @@ import {
   TICKET_HISTORY_LANDMARK,
   TICKET_LANDMARKS,
   TICKET_LOCK_LANDMARK,
-  TICKET_NAME_LANDMARK,
+  TICKET_NUMBER_LANDMARK,
   TICKET_STEPS_LANDMARK,
   TICKET_STORY_LANDMARK,
   TICKET_TAGS_LANDMARK,
   TICKET_WHOLE_LANDMARK,
+  TICKET_WORK_BOOK_LANDMARK,
 } from "./ticket-landmarks"
 
 // ほかのプラグインの定義は id で名指す: base の列挙と、コントロールセンターがスクリーンの定義の viewsInside に名乗るプロジェクトの画面
@@ -229,6 +230,15 @@ export const STORY_MAP_TOUR = kit.defineEnumValue({
   },
 })
 
+// チケット番号の絵（描くのは ui.tsx）
+export const TICKET_NUMBER_PICTURE = kit.defineEnumValue({
+  id: "ticket-number-picture",
+  enum: "@matomezu/base:tour-picture",
+  title: "Ticket number picture",
+  aiDescription: "A picture that tells the parts of a ticket number: the story, the prefix and the number.",
+  data: {},
+})
+
 // ツアー用のチケットのスクリーンを開いてから見せる
 const onTicket = { madeScreen: TOUR_PROJECT_MAKE.id }
 
@@ -237,19 +247,25 @@ export const TICKET_TOUR = kit.defineEnumValue({
   enum: USAGE_TOUR,
   title: "Ticket tour",
   aiDescription:
-    "A usage tour of the ticket screen, on a ticket made for the tour: the name, the assignees, the priority and volume, the tags, the story, the body, the history, and locking and deleting.",
+    "A usage tour of the ticket screen, on a ticket made for the tour: the number, the assignees, the priority and volume, the tags, the story, the body, the history, the work book, and locking and deleting.",
   data: {
     order: 50,
     tourData: [TOUR_PROJECT_MAKE.id],
     spots: [
       { text: kit.message("Ticket tour: whole"), landmark: TICKET_WHOLE_LANDMARK.id, ...onTicket },
-      { text: kit.message("Ticket tour: name"), landmark: TICKET_NAME_LANDMARK.id, ...onTicket },
+      {
+        text: kit.message("Ticket tour: number"),
+        landmark: TICKET_NUMBER_LANDMARK.id,
+        picture: TICKET_NUMBER_PICTURE.id,
+        ...onTicket,
+      },
       { text: kit.message("Ticket tour: assignees"), landmark: TICKET_ASSIGNEES_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: steps"), landmark: TICKET_STEPS_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: tags"), landmark: TICKET_TAGS_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: story"), landmark: TICKET_STORY_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: body"), landmark: TICKET_BODY_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: history"), landmark: TICKET_HISTORY_LANDMARK.id, ...onTicket },
+      { text: kit.message("Ticket tour: work book"), landmark: TICKET_WORK_BOOK_LANDMARK.id, ...onTicket },
       { text: kit.message("Ticket tour: lock"), landmark: TICKET_LOCK_LANDMARK.id, ...onTicket },
     ],
   },
