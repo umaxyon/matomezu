@@ -765,6 +765,21 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await expect(page.getByRole("heading", { name: "案の中身" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
   await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
+  // クエスチョンのステージを広げている間に「分割で開く」と、左右が見える形に戻して右に開く（隠れた右にもう開いているページでも、別のページでも）
+  const divider = page.locator("[data-divider]")
+  for (const [button, shows] of [
+    [/案の説明/, page.getByRole("heading", { name: "案の中身" })],
+    [/元のページを開く/, page.getByRole("tab", { name: "画面の配置", selected: true })],
+  ] as const) {
+    await page.getByRole("button", { name: "ステージを広げる" }).first().click()
+    await expect(divider).toHaveCount(0)
+    await page.getByRole("button", { name: button }).first().click()
+    await page.getByRole("menuitem", { name: "分割で開く" }).click()
+    await expect(divider).toHaveCount(1)
+    await expect(shows).toBeVisible()
+    await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
+  }
 })
 
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {

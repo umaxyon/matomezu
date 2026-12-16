@@ -30,4 +30,12 @@ export const shownWideStage = (stages: readonly string[], state: WideStage | typ
     ? state.wide
     : null
 
+// 分けたステージ stages の中で、ステージ here の隣のステージが隠れているか（here を広げている wide か、here で右サイドパネルを開いている panelOpen）
+export const hidesBeside = (
+  stages: readonly string[],
+  here: string,
+  wide: WideStage | typeof NO_STATE,
+  panelOpen: boolean,
+): boolean => panelOpen || shownWideStage(stages, wide) === here
+
 export const STAGE_STATES = [CONTENT_HIDDEN, PRINT_AREAS_HIDDEN, WIDE_STAGE] as const

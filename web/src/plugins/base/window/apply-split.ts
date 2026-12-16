@@ -1,4 +1,5 @@
 // ブックスクリーンの上下の分割と、分割する前後のステージを扱う
+import { openedEntry, type Stage, shownPageId } from "../../../core/stage"
 import { screenOfStage, type WindowState } from "../../../core/window"
 import type { Actions } from "../../../store/actions"
 import { NO_STAGE } from "../../../store/dialogs"
@@ -10,8 +11,30 @@ export function otherStageOf(win: Pick<WindowState, "screens">, stage: string): 
   return screenOfStage(win, stage)?.stages.stages.find(st => st.id !== stage)?.id
 }
 
+// ステージ stage に、ブック book のページ page を開いているか（参照エントリの指す先として見せているページは数えない）
+export const showsPage = (stage: Pick<Stage, "opened">, book: string, page: string): boolean =>
+  openedEntry(stage.opened)?.id === book && shownPageId(stage.opened) === page
+
+// openBesideStage と同じに開き、左右が見える形に戻す（reveal は、広げたステージと右サイドパネルを戻す）。隣のステージが隠れて（hidden）いて、
+// そこにもう page を開いていれば、開き直さずに見せるだけにする（ずらした量と倍率を残す）
+export function openBesideShown(o: {
+  actions: Pick<Actions, "splitStage" | "openToStage">
+  readWindow: () => WindowState
+  stage: string
+  book: string
+  page: string | undefined
+  hidden: boolean
+  reveal: () => void
+}): void {
+  o.reveal()
+  const { book, page } = o
+  const stages = screenOfStage(o.readWindow(), o.stage)?.stages.stages ?? []
+  if (o.hidden && page !== undefined && stages.some(st => st.id !== o.stage && showsPage(st, book, page))) return
+  openBesideStage(o.actions, o.readWindow, o.stage, book, page)
+}
+
 // ブック book（page を名指せばそのページ）を、ステージ stage の隣のステージに開く（分けていなければ右にステージを足し、もう分けていれば隣のステージを替える）
-export function openBesideStage(
+function openBesideStage(
   actions: Pick<Actions, "splitStage" | "openToStage">,
   readWindow: () => WindowState,
   stage: string,
