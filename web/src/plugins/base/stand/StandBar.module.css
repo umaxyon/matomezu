@@ -75,6 +75,10 @@
   background: var(--skin-btn);
   z-index: 1;
 }
+.menu[data-above] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
 .menuItem {
   display: flex;
   align-items: center;

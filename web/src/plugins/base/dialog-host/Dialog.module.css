@@ -334,6 +334,10 @@ textarea.control {
   width: auto;
   padding: 0 8px;
 }
+/* 文字の選択肢は言語で幅が変わるので、入り切らなければ次の行へ送る */
+.choices:has(.choiceText) {
+  flex-wrap: wrap;
+}
 .choiceText {
   font-size: 12px;
   white-space: nowrap;

@@ -13,6 +13,12 @@
   margin: 0 auto;
   background: var(--theme-paper);
 }
+/* 枠の中で操作を受けられないときは、枠の手前に透明な面を置いて紙で受ける */
+.paper[data-receive-on-paper]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 /* 文書を描く枠: 紙の上に重ね、高さはビューが測って決める（測る間も紙の高さは動かさない） */
 .frame {
   position: absolute;
