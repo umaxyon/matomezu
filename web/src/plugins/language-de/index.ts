@@ -33,6 +33,7 @@ import { DE_SLIDE_PAGE } from "./slide-page"
 import { DE_TASKBOARD } from "./taskboard"
 import { DE_TOUR } from "./tour"
 import { DE_TREE } from "./tree"
+import { DE_WORKFLOW } from "./workflow"
 import { DE_WORKROOM_NOTE } from "./workroom-note"
 
 // ドイツ語の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_RELEASE_NOTES,
   ...DE_WORKROOM_NOTE,
   ...DE_PROJECT_GLOSSARY,
+  ...DE_WORKFLOW,
   ...DE_TASKBOARD,
   ...DE_NETWORK,
   ...DE_EMOJI,

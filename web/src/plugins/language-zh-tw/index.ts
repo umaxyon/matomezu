@@ -33,6 +33,7 @@ import { ZH_TW_SLIDE_PAGE } from "./slide-page"
 import { ZH_TW_TASKBOARD } from "./taskboard"
 import { ZH_TW_TOUR } from "./tour"
 import { ZH_TW_TREE } from "./tree"
+import { ZH_TW_WORKFLOW } from "./workflow"
 import { ZH_TW_WORKROOM_NOTE } from "./workroom-note"
 
 // 中国語（繁体字）の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_TW_RELEASE_NOTES,
   ...ZH_TW_WORKROOM_NOTE,
   ...ZH_TW_PROJECT_GLOSSARY,
+  ...ZH_TW_WORKFLOW,
   ...ZH_TW_TASKBOARD,
   ...ZH_TW_NETWORK,
   ...ZH_TW_EMOJI,

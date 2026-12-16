@@ -37,6 +37,7 @@ import { PAPER_UI } from "./paper/ui"
 import { PROJECT_GLOSSARY_UI } from "./project-glossary/ui"
 import { TASKBOARD_UI } from "./taskboard/ui"
 import { TOUR_UI } from "./tour/ui"
+import { WORKFLOW_UI } from "./workflow/ui"
 
 export const BUILTIN_UI = [
   BASE_UI,
@@ -64,6 +65,7 @@ export const BUILTIN_UI = [
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
   PROJECT_GLOSSARY_UI,
+  WORKFLOW_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
@@ -129,12 +131,14 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
     "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
     "@matomezu/taskboard:first-project-steps": [
+      "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
     ],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
       "@matomezu/project-glossary:story-map-button",
+      "@matomezu/workflow:story-map-button",
     ],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],
