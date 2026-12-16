@@ -6,11 +6,12 @@ import { dateTimeText, wordLinksOf } from "../../base"
 import {
   ActionButton,
   AskedAnswers,
-  EmojiText,
+  IconButton,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   MaxButton,
   markdownDocumentOnSkin,
+  OneLineText,
   TextArea,
   useBookOpenChoice,
   useMarkdownDocument,
@@ -159,17 +160,16 @@ export function AnswerSheetSide({
   return (
     <>
       <div className={styles.band}>
-        <span className={styles.bandTitle}>
-          <EmojiText text={t("「{title}」", { title })} />
-        </span>
+        <OneLineText className={styles.bandTitle} text={t("「{title}」", { title })} />
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
           {dateTimeText(sheet.openedAt, lang)} {t(SHEET_STATES[state])}
         </span>
         <span className={styles.bandEnd}>
-          <button type="button" className={styles.close} onClick={onClose}>
-            {t("Close")}
-          </button>
+          {/* 右上にはしおりがぶら下がるので、その右に収まる幅にする */}
+          <IconButton label={t("Close")} onClick={onClose}>
+            ×
+          </IconButton>
         </span>
       </div>
       <AskedAnswers pages={pages} answers={sheet.answers} />
