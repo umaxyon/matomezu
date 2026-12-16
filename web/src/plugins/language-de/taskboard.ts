@@ -474,7 +474,7 @@ export const DE_TASKBOARD = {
     "Der **Verlauf** des Tickets, zum Beispiel Wechsel der Bahn und Berichte der KI.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Sperren** Sie das Ticket, damit es nicht bearbeitet werden kann.\n\nIst das Ticket erledigt, erscheint links eine Schaltfläche zum **Löschen**.",
-  "@matomezu/taskboard:Tutorial": "Tutorial",
+  "@matomezu/taskboard:Basic tutorial": "Grundlagen-Tutorial",
   "@matomezu/taskboard:Tutorial: ask": "Eine KI bitten",
   "@matomezu/taskboard:Tutorial: ask title": "Eine KI um etwas bitten",
   "@matomezu/taskboard:Tutorial: ask text":

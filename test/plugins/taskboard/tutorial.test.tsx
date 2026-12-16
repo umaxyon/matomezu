@@ -1,4 +1,4 @@
-// 使い方のツアー「チュートリアル」: 4 つのツアーの場面を、明るくした所だけを押して通す。
+// 使い方のツアー「基本のチュートリアル」: 4 つのツアーの場面を、明るくした所だけを押して通す。
 // 練習で作った物は窓の中だけにあり、終えても途中でやめても、すべて消えて開始前の場所に戻る
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
@@ -59,7 +59,7 @@ async function started(prepare: (store: Store) => void = () => {}) {
   act(() => store.actions.openDialog("s1", USAGE_TOURS_DIALOG.id))
   const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
     .getAllByRole("listitem")
-    .find(li => li.textContent?.includes("チュートリアル"))!
+    .find(li => li.textContent?.includes("基本のチュートリアル"))!
   fireEvent.click(within(row).getByRole("button", { name: "始める" }))
   await frames()
   return { store, before }

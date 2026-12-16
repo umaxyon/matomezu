@@ -460,7 +460,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Ticket tour: history": "티켓의 **이력**입니다.\n\n레인 이동과 AI의 보고가 표시됩니다.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**잠그면** 티켓을 고칠 수 없습니다.\n\n티켓이 완료되면 왼쪽에 **삭제** 버튼이 나타납니다.",
-  "@matomezu/taskboard:Tutorial": "튜토리얼",
+  "@matomezu/taskboard:Basic tutorial": "기본 튜토리얼",
   "@matomezu/taskboard:Tutorial: ask": "AI에게 부탁하기",
   "@matomezu/taskboard:Tutorial: ask title": "하고 싶은 일을 AI에게 부탁하기",
   "@matomezu/taskboard:Tutorial: ask text":

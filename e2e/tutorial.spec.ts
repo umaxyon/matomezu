@@ -41,7 +41,7 @@ async function start(page: Page) {
   const row = page
     .getByRole("dialog", { name: "使い方のツアー" })
     .getByRole("listitem")
-    .filter({ hasText: "チュートリアル" })
+    .filter({ hasText: "基本のチュートリアル" })
   await row.getByRole("button", { name: "始める" }).click()
 }
 
