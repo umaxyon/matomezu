@@ -36,7 +36,7 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Delete the project": "Excluir o projeto",
   "@matomezu/taskboard:Do not delete": "Não excluir",
   "@matomezu/taskboard:Could not delete the project": "Não foi possível excluir o projeto",
-  "@matomezu/taskboard:Close": "Encerrar",
+  "@matomezu/taskboard:Close": "Fechar",
   "@matomezu/taskboard:story": "História",
   "@matomezu/taskboard:add story": "Adicionar uma história",
   "@matomezu/taskboard:update story": "Alterar uma história",
