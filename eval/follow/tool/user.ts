@@ -61,8 +61,9 @@ export class User {
     )
   }
 
-  async testerSays(text: string): Promise<void> {
-    await this.ai("/api/ai/message", { to: "dev_work", text })
+  // host は、dev_work のいるホスト（無ければこのホスト）
+  async testerSays(text: string, host?: string): Promise<void> {
+    await this.ai("/api/ai/message", { to: "dev_work", text, ...(host ? { host } : {}) })
   }
 
   private async ai(path: string, body: object): Promise<Any> {
