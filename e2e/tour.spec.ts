@@ -434,6 +434,40 @@ const STORY_MAP_POINTS = [
   'span:has(> button[aria-label="全体を見せる"])',
 ]
 
+test("画面の動かないスポットへ進む間は、幕だけにならず、どこかを抜いたままにする", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto(CONTROL_CENTER_URL)
+  await page.getByRole("button", { name: "使い方のツアー" }).click()
+  const row = page
+    .getByRole("dialog", { name: "使い方のツアー" })
+    .getByRole("listitem")
+    .filter({ hasText: /^タスクボード/ })
+  await row.getByRole("button", { name: "始める" }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const settled = page.locator("dialog[data-cutout]:not([data-settling])")
+  for (let at = 2; at <= 3; at++) {
+    await expect(settled).toBeVisible()
+    await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / ${TASKBOARD_SPOTS}`)).toBeVisible()
+  }
+  await expect(settled).toBeVisible()
+  await page.evaluate(() => {
+    Object.assign(window, { dark: 0 })
+    const look = () => {
+      const tour = document.querySelector("dialog[data-cutout]")
+      const marks = tour?.querySelectorAll(":scope > [style], :scope > svg").length ?? 0
+      if (marks < 2) (window as unknown as { dark: number }).dark++
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText(`4 / ${TASKBOARD_SPOTS}`)).toBeVisible()
+  await expect(settled).toBeVisible()
+  await afterFrames(page)
+  expect(await page.evaluate(() => (window as unknown as { dark: number }).dark)).toBe(0)
+})
+
 // 吹き出しが見えている間の、スポットの番号ごとの置き場所（毎こま記録する）。スポットが替わって落ち着いたあとに動けば、2 つ以上になる
 async function recordBubbles(page: Page): Promise<() => Promise<Record<string, string[]>>> {
   await page.evaluate(() => {

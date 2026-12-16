@@ -13,10 +13,11 @@ const table = new Map<string, Set<HTMLElement>>()
 // 準備 1 つ: 結んだ入れ物の要素と、準備の関数（描き直しで替わっても付け直さない）
 type Preparer = { el: HTMLElement; prepare: { current: () => () => void }; shows: string | undefined }
 const preparers = new Map<string, Set<Preparer>>()
-// 準備を呼ぶのを、入れ物が見えるまで待つ描画の回数（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
-const WAIT_FRAMES = 30
-// 見えた入れ物が動いていたら、止まるまで待つ描画の回数と、止まったと見る、続けて同じ所に在る回数（滑り込む途中で測ると、開く所がずれる）
-const MOVE_FRAMES = 90
+// 準備を呼ぶのを、入れ物が見えるまで待つ時間（ミリ秒）（ツアーが画面を替えた・ツアー用データを作った直後は、入れ物がまだ描かれておらず、準備も登録されていない）
+const APPEAR_MS = 500
+// 見えた入れ物が動いていたら、止まるまで待つ時間（ミリ秒。APPEAR_MS と合わせて、ツアーが吹き出しを待つ上限より短くする）と、
+// 止まったと見る、続けて同じ所に在る描画の回数（滑り込む途中で測ると、開く所がずれる）
+const MOVE_MS = 1000
 const STILL_FRAMES = 4
 
 // 自分の要素にランドマーク name を付ける ref（要素が外れたら表から除く）
@@ -91,22 +92,23 @@ export function presentLandmark(name: string): { release: (keep: boolean) => voi
     waiting = false
     restores.push(p.prepare.current())
   }
-  const settle = (left: number, still: number, was: string) => {
+  const settle = (until: number, still: number, was: string) => {
     const p = shownNow()
     const now = p ? boxKey(p.el) : ""
     const count = p && now === was && !movingWith(p.el) ? still + 1 : 0
-    if (p && (count >= STILL_FRAMES || left <= 0)) prepare(p)
-    else if (left > 0) frame = requestAnimationFrame(() => settle(left - 1, count, now))
+    const late = performance.now() >= until
+    if (p && (count >= STILL_FRAMES || late)) prepare(p)
+    else if (!late) frame = requestAnimationFrame(() => settle(until, count, now))
     else waiting = false
   }
-  const appear = (left: number) => {
-    if (shownNow()) settle(MOVE_FRAMES, 0, "")
-    else if (left > 0) frame = requestAnimationFrame(() => appear(left - 1))
+  const appear = (until: number) => {
+    if (shownNow()) settle(performance.now() + MOVE_MS, 0, "")
+    else if (performance.now() < until) frame = requestAnimationFrame(() => appear(until))
     else waiting = false
   }
   const first = shownNow()
   if (first && !movingWith(first.el)) prepare(first)
-  else appear(WAIT_FRAMES)
+  else appear(performance.now() + APPEAR_MS)
   let released = false
   const release = (keep: boolean) => {
     if (released) return

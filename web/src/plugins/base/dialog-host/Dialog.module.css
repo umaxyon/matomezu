@@ -745,6 +745,14 @@ svg.cutoutCurtain {
   opacity: 0;
   transition: none;
 }
+.cutout > .cutoutHole {
+  animation: hole-open var(--motion-fast) ease;
+}
+@keyframes hole-open {
+  from {
+    background: rgba(0, 0, 0, 0.55);
+  }
+}
 .cutout > .cutoutBubble {
   transition: opacity var(--motion-fast) ease;
 }
@@ -755,7 +763,9 @@ svg.cutoutCurtain {
 }
 @media (prefers-reduced-motion: reduce) {
   .cutout,
+  .cutout > .cutoutHole,
   .cutout > .cutoutBubble {
+    animation: none;
     transition: none;
   }
 }

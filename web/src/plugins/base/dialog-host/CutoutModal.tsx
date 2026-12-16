@@ -32,7 +32,7 @@ export function CutoutModal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const { hole, extra, low, at, settling, started } = useHoles(target, also, bubble, settle)
+  const { hole, low, at, settling, started, open } = useHoles(target, also, bubble, settle)
   useLayoutEffect(() => {
     const d = ref.current
     if (!d) return
@@ -77,10 +77,10 @@ export function CutoutModal({
       onCancel={e => e.preventDefault()} // Escape でブラウザが閉じるのを止める（閉じるかはキーバインドのコマンドが決める）
       onClick={e => e.stopPropagation()}
     >
-      {!settling && hole && extra.length > 0 ? (
-        <Holes holes={[hole, ...extra]} />
-      ) : !settling && hole ? (
-        <div className={styles.cutoutHole} style={{ ...hole }} />
+      {open.hole && open.extra.length > 0 ? (
+        <Holes holes={[open.hole, ...open.extra]} />
+      ) : open.hole ? (
+        <div className={styles.cutoutHole} style={{ ...open.hole }} />
       ) : (
         <div className={styles.cutoutCurtain} />
       )}

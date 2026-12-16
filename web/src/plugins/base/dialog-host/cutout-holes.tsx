@@ -20,7 +20,7 @@ const STILL_MS = 80
 const LIMIT_MS = 1800
 const ABSENT_MS = 700
 
-// settle を渡すと、落ち着くまで settling が true（吹き出しは見せない）。その間の hole・at は測っている途中の物で、落ち着いたら動かない。
+// settle を渡すと、描く抜いた所は open で、落ち着くまで settling が true（吹き出しは見せない）。その間の hole・at は測っている途中の物で、落ち着いたら動かない。
 // 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）。
 // どこに出しても指す物を隠すなら low が true で、吹き出しは印 data-low を付けて横長で低い形にする
 export function useHoles(
@@ -34,8 +34,12 @@ export function useHoles(
   const [size, setSize] = useState({ width: 0, height: 0, low: false })
   const [view, setView] = useState(viewNow)
   const [lowFor, setLowFor] = useState<string | null>(null) // 吹き出しを横長で低くして出す、抜いた所と窓の大きさ（placeKey）
-  const [settledOf, setSettledOf] = useState<{ of: unknown } | null>(null) // 落ち着いた of
   const of = settle?.of
+  // 今の of になってからの様子: 落ち着いたか settled・画面が動いたか moved。of が替わったら、描く前に戻す
+  const [kept, setPhase] = useState({ of, settled: false, moved: false })
+  const phase = kept.of === of ? kept : { of, settled: false, moved: false }
+  if (phase !== kept) setPhase(phase)
+  const drawn = useRef<{ hole: WindowBox | null; extra: readonly WindowBox[] } | null>(null) // 前に落ち着いたときの、抜いた所
   const moving = useRef(settle?.moving)
   moving.current = settle?.moving
   const expects = useRef(false)
@@ -44,13 +48,16 @@ export function useHoles(
   useEffect(() => {
     let frame = 0
     const watch = (key: string, absent: boolean) => {
+      const moves = moving.current?.() ?? false
       const p = progress.current
       const now = performance.now()
       if (p.since === 0 || p.of !== of) progress.current = { of, since: now, stillFrom: now, key }
-      else if (p.key !== key || moving.current?.()) progress.current = { ...p, stillFrom: now, key }
+      else if (p.key !== key || moves) progress.current = { ...p, stillFrom: now, key }
       const { since, stillFrom } = progress.current
       const still = now - stillFrom >= STILL_MS && (!absent || now - since >= ABSENT_MS)
-      if (still || now - since >= LIMIT_MS) setSettledOf(prev => (prev && prev.of === of ? prev : { of }))
+      if (still || now - since >= LIMIT_MS)
+        setPhase(prev => (prev.of !== of || prev.settled ? prev : { ...prev, settled: true }))
+      else if (moves) setPhase(prev => (prev.of !== of || prev.moved ? prev : { ...prev, moved: true }))
     }
     const measure = () => {
       const box = target()
@@ -82,8 +89,13 @@ export function useHoles(
   useLayoutEffect(() => {
     if (covers) setLowFor(placeKey)
   }, [covers, placeKey])
-  const settling = settle !== undefined && settledOf?.of !== of
-  const started = settledOf !== null // 1 度でも落ち着いたか
+  const settling = settle !== undefined && !phase.settled
+  useEffect(() => {
+    if (!settling) drawn.current = { hole, extra }
+  })
+  const started = drawn.current !== null // 1 度でも落ち着いたか
+  // 落ち着くまで抜いておく所: 画面が動かなければ前の所のまま（幕だけにすると、次へ進むたびに暗くまたたく）、動いたらどこも抜かない
+  const open = !settling ? { hole, extra } : phase.moved || !drawn.current ? { hole: null, extra: [] } : drawn.current
   return {
     hole,
     extra,
@@ -91,6 +103,7 @@ export function useHoles(
     low,
     settling,
     started,
+    open,
     at: beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view),
   }
 }
