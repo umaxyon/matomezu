@@ -26,7 +26,7 @@ export function FooterMenuButton({
   "data-scrap-tray-opener"?: boolean
 }) {
   return (
-    <Tip text={label} side="above" align={align} whole {...(command ? { command } : {})}>
+    <Tip text={label} side="above" align={align} {...(command ? { command } : {})}>
       <button
         type="button"
         className={styles.item}

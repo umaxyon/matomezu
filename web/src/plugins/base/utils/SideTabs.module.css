@@ -13,7 +13,6 @@
   flex-direction: column;
   gap: 2px;
   flex: none;
-  width: 160px;
   padding-right: 12px;
   border-right: 1px solid var(--skin-border);
 }
@@ -49,6 +48,27 @@
   margin: 0 0 12px;
   font-size: 13px;
   font-weight: 600;
+}
+/* 左の並びの幅は、一番長い名前に合わせる（長すぎる名前は折り返す） */
+.frame[data-place="left"] .tabs {
+  width: max-content;
+  min-width: 160px;
+  max-width: 260px;
+}
+/* 選ぶと太字になる分の幅を、どのタブも初めから取っておく（選び替えても並びとダイアログの幅が動かないように） */
+.frame[data-place="left"] .tab::after {
+  content: attr(data-title);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+/* 右の中身は、ダイアログの幅を中身の長さで広げない。並びが 160px のときの残りの幅を名乗り、並びが広がった分だけダイアログが広がるようにする
+   （引くのは、ダイアログの左右の余白・並びの 160px・並びとの間 16px） */
+.frame[data-place="left"] .panel {
+  contain: inline-size;
+  contain-intrinsic-inline-size: calc(var(--dialog-width, 0px) - 2 * var(--dialog-gutter, 0px) - 176px);
 }
 /* 上にタブを横に並べる形 */
 .frame[data-place="top"] {

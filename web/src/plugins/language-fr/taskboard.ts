@@ -446,7 +446,11 @@ export const FR_TASKBOARD = {
     "**Agrandissez ou réduisez** la carte.\n\nLe bouton à l'extrémité droite montre toutes les cartes.",
   "@matomezu/taskboard:Ticket tour": "Ticket",
   "@matomezu/taskboard:Ticket screen of the tour": "Écran du ticket de la visite",
-  "@matomezu/taskboard:Edit button of a ticket's name": "Bouton pour modifier le nom d'un ticket",
+  "@matomezu/taskboard:Number and tags of a ticket": "Numéro et étiquettes d'un ticket",
+  "@matomezu/taskboard:Work book of a ticket": "Livre de travail d'un ticket",
+  "@matomezu/taskboard:Ticket number picture": "Image : lire un numéro de ticket",
+  "@matomezu/taskboard:Ticket number picture: prefix": "Préfixe",
+  "@matomezu/taskboard:Ticket number picture: number": "Numéro de ticket",
   "@matomezu/taskboard:Assignees of a ticket": "Responsables d'un ticket",
   "@matomezu/taskboard:Priority and volume of a ticket": "Priorité et volume d'un ticket",
   "@matomezu/taskboard:Tags of a ticket": "Étiquettes d'un ticket",
@@ -459,17 +463,24 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Ticket tags tab of the project settings": "Paramètres du projet : Étiquettes des tickets",
   "@matomezu/taskboard:Lanes tab of the project settings": "Paramètres du projet : Couloirs",
   "@matomezu/taskboard:Lock button of a ticket": "Bouton pour verrouiller un ticket",
-  "@matomezu/taskboard:Ticket tour: whole": "L'écran du **ticket**.\n\nConsultez et modifiez ici un seul ticket.",
-  "@matomezu/taskboard:Ticket tour: name": "Modifiez le **nom** avec le crayon.",
+  "@matomezu/taskboard:Ticket tour: whole":
+    "L'écran du **ticket**.\n\nUn ticket a un **titre** et un **corps**. Écrivez-les à la main ou faites créer le ticket par une IA.\n\nLe plus simple est de dire à une IA ce que vous voulez faire : c'est ce que nous conseillons.",
+  "@matomezu/taskboard:Ticket tour: number":
+    "Un nouveau ticket reçoit automatiquement un **numéro de ticket** à 4 chiffres.",
   "@matomezu/taskboard:Ticket tour: assignees":
-    "Les **responsables** sont les IA qui prennent ce ticket.\n\nAppuyez sur le ticket avec l'**outil oiseau**, choisissez une IA, puis appuyez sur **Assigner**.",
+    "Un nouveau ticket n'a pas de **responsable**. Confiez-le à une IA pour lancer le travail, de l'une de ces façons :\n\n- Dites à une IA « assigne le ticket … à une IA »\n- Dans le centre de contrôle, cliquez sur le ticket avec l'**outil oiseau** et assignez-le",
   "@matomezu/taskboard:Ticket tour: steps":
-    "Réglez la **priorité** et le **volume** avec les curseurs.\n\nLe volume est la taille du travail.",
-  "@matomezu/taskboard:Ticket tour: tags": "Les **étiquettes** du ticket.\n\nAttachez-en une avec **+**.",
-  "@matomezu/taskboard:Ticket tour: story": "Choisissez la **story** de ce ticket.",
-  "@matomezu/taskboard:Ticket tour: body": "Écrivez dans le **corps** ce que vous demandez à une IA.",
+    "La **priorité** et le **volume**.\n\nIls n'ont pas de sens particulier. Réglez-les librement pour gérer vos tickets plus facilement.",
+  "@matomezu/taskboard:Ticket tour: tags":
+    "Les **étiquettes**.\n\nDéfinissez celles que vous voulez dans les paramètres du projet, puis attachez-les ou retirez-les ici.",
+  "@matomezu/taskboard:Ticket tour: story":
+    "Choisissez la **story** à laquelle appartient ce ticket.\n\nLes stories n'ont pas non plus de sens particulier : elles servent à classer librement les tickets.\n\nPour en savoir plus, suivez la visite « Carte des stories ».",
+  "@matomezu/taskboard:Ticket tour: body":
+    "Le **corps** : ce qu'il faut faire dans ce ticket, en Markdown.\n\nVous pouvez l'écrire à la main, mais un bon modèle en rédige une ébauche en créant le ticket.\n\nL'IA responsable commence le travail avec ce texte comme consigne.",
   "@matomezu/taskboard:Ticket tour: history":
-    "L'**historique** du ticket, comme les changements de couloir et les comptes rendus de l'IA.",
+    "L'**historique** du ticket.\n\nUne fois le travail commencé, l'IA lit le corps et vous interroge sur ce qui n'est pas clair ou reste à décider.\n\nSes questions et vos réponses s'accumulent ici jusqu'à ce que le ticket soit terminé.",
+  "@matomezu/taskboard:Ticket tour: work book":
+    "Le **livre de travail**. Vous pouvez l'ouvrir dès que l'IA responsable a commencé le travail et écrit une page.\n\nL'IA y écrit des pages, comme des schémas et du Markdown, pour vous poser des questions ou vérifier un point.\n\nIl reste comme trace du travail une fois le ticket terminé.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**Verrouillez** le ticket pour qu'il ne puisse plus être modifié.\n\nUne fois le ticket terminé, un bouton pour le **supprimer** apparaît à gauche.",
   "@matomezu/taskboard:Basic tutorial": "Tutoriel de base",
