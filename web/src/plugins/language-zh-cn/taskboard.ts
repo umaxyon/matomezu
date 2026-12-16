@@ -420,7 +420,11 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Story map tour: zoom": "**放大或缩小**地图。\n\n最右边的按钮会让所有卡片都显示出来。",
   "@matomezu/taskboard:Ticket tour": "工单",
   "@matomezu/taskboard:Ticket screen of the tour": "导览的工单页面",
-  "@matomezu/taskboard:Edit button of a ticket's name": "编辑工单名称的按钮",
+  "@matomezu/taskboard:Number and tags of a ticket": "工单的编号和标签",
+  "@matomezu/taskboard:Work book of a ticket": "工单的工作册",
+  "@matomezu/taskboard:Ticket number picture": "工单编号读法的图",
+  "@matomezu/taskboard:Ticket number picture: prefix": "前缀",
+  "@matomezu/taskboard:Ticket number picture: number": "工单编号",
   "@matomezu/taskboard:Assignees of a ticket": "工单的负责人",
   "@matomezu/taskboard:Priority and volume of a ticket": "工单的优先级和规模",
   "@matomezu/taskboard:Tags of a ticket": "工单的标签",
@@ -432,15 +436,22 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Ticket tags tab of the project settings": "项目设置的“工单标签”",
   "@matomezu/taskboard:Lanes tab of the project settings": "项目设置的“泳道”",
   "@matomezu/taskboard:Lock button of a ticket": "锁定工单的按钮",
-  "@matomezu/taskboard:Ticket tour: whole": "这是**工单**页面。\n\n在这里查看和编辑一张工单。",
-  "@matomezu/taskboard:Ticket tour: name": "用铅笔编辑**名称**。",
+  "@matomezu/taskboard:Ticket tour: whole":
+    "**工单界面**。\n\n工单有**标题**和**正文**。可以自己写，也可以让 AI 来创建。\n\n告诉 AI 想做的事、让它创建最省事，推荐这样做。",
+  "@matomezu/taskboard:Ticket tour: number": "创建工单后，会自动分配 4 位**工单编号**。",
   "@matomezu/taskboard:Ticket tour: assignees":
-    "**负责人**是承担此工单的 AI。\n\n用**鸟工具**按下工单，选择 AI，再按**指派**。",
-  "@matomezu/taskboard:Ticket tour: steps": "用滑块设置**优先级**和**规模**。\n\n规模是工作的大小。",
-  "@matomezu/taskboard:Ticket tour: tags": "工单的**标签**。\n\n用 **+** 附加。",
-  "@matomezu/taskboard:Ticket tour: story": "选择此工单所属的**故事**。",
-  "@matomezu/taskboard:Ticket tour: body": "把要请 AI 做的事写在**正文**中。",
-  "@matomezu/taskboard:Ticket tour: history": "工单的**历史**。\n\n这里列出泳道的移动和 AI 的报告。",
+    "刚创建的工单没有**负责人**。把它交给 AI，让工作开始吧。\n\n用以下任一方式指派负责人：\n\n- 对 AI 说“把○○工单交给 AI”\n- 在控制中心用**鸟工具**点击工单来指派",
+  "@matomezu/taskboard:Ticket tour: steps":
+    "**优先级**和**规模**。\n\n它们没有特别的含义，请按方便管理的方式自由设置。",
+  "@matomezu/taskboard:Ticket tour: tags": "**标签**。\n\n在项目设置中创建喜欢的标签，在这里添加或移除。",
+  "@matomezu/taskboard:Ticket tour: story":
+    "选择此工单所属的**故事**。\n\n故事也没有特别的含义，是用来自由分类和整理工单的功能。\n\n详情请看“故事地图”导览。",
+  "@matomezu/taskboard:Ticket tour: body":
+    "**正文**。用 Markdown 写下这个工单要做的事。\n\n可以自己写；如果模型足够优秀，AI 在创建工单时就会写好大致内容。\n\n负责的 AI 会把这些内容作为指示开始工作。",
+  "@matomezu/taskboard:Ticket tour: history":
+    "工单的**历史**。\n\n开始工作的 AI 会阅读正文，就不清楚或需要决定的事向你提问。\n\nAI 的提问和你的回答会一直积累在这里，直到工单完成。",
+  "@matomezu/taskboard:Ticket tour: work book":
+    "**工作册**。负责的 AI 开始工作并写下页面后，就可以按了。\n\n工作期间，AI 会为了提问或确认，在这里写下图和 Markdown 等页面并通知你。\n\n工单完成后，它仍会作为工作记录保留。",
   "@matomezu/taskboard:Ticket tour: lock": "**锁定**后，工单就不能编辑。\n\n工单完成后，左侧会出现**删除**按钮。",
   "@matomezu/taskboard:Basic tutorial": "基础教程",
   "@matomezu/taskboard:Tutorial: ask": "拜托 AI",

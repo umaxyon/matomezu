@@ -1,5 +1,5 @@
 // チケットスクリーンの左の枠の項目: 題と値の組・チケットの名前（鉛筆で直す）・段を選ぶスライダー（優先度・チケットボリューム）
-import { type CSSProperties, type Ref, useState } from "react"
+import { type CSSProperties, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { EmojiText, IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
@@ -21,13 +21,11 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
 export function TicketNameField({
   name,
   canEdit,
-  pencilRef,
   onEditing,
   onRename,
 }: {
   name: string
   canEdit: boolean
-  pencilRef?: Ref<HTMLButtonElement> | undefined // 鉛筆の要素を受ける ref（使い方のツアーが指す）
   onEditing: (on: boolean) => void
   onRename: (name: string) => void
 }) {
@@ -48,7 +46,6 @@ export function TicketNameField({
           </h2>
           {canEdit ? (
             <IconButton
-              ref={pencilRef}
               small
               label={t("Edit the name")}
               onClick={() => {

@@ -78,7 +78,6 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
           <Tip
             text={`${t("{count} undelivered messages", { count: waiting })}\n${t(byUi(row.aiUi, TALK_TO))}`}
             align="start"
-            whole
           >
             <span className={styles.count} aria-hidden="true">
               {waiting > WAITING_SHOWN_MAX ? `${WAITING_SHOWN_MAX}+` : waiting}

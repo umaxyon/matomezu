@@ -436,7 +436,11 @@ export const KO_TASKBOARD = {
     "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
   "@matomezu/taskboard:Ticket tour": "티켓",
   "@matomezu/taskboard:Ticket screen of the tour": "투어의 티켓 화면",
-  "@matomezu/taskboard:Edit button of a ticket's name": "티켓 이름 편집 버튼",
+  "@matomezu/taskboard:Number and tags of a ticket": "티켓 번호와 태그",
+  "@matomezu/taskboard:Work book of a ticket": "티켓의 작업 북",
+  "@matomezu/taskboard:Ticket number picture": "티켓 번호 읽는 법 그림",
+  "@matomezu/taskboard:Ticket number picture: prefix": "접두사",
+  "@matomezu/taskboard:Ticket number picture: number": "티켓 번호",
   "@matomezu/taskboard:Assignees of a ticket": "티켓의 담당자",
   "@matomezu/taskboard:Priority and volume of a ticket": "티켓의 우선순위와 규모",
   "@matomezu/taskboard:Tags of a ticket": "티켓의 태그",
@@ -448,16 +452,23 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Ticket tags tab of the project settings": "프로젝트 설정의 티켓 태그",
   "@matomezu/taskboard:Lanes tab of the project settings": "프로젝트 설정의 레인",
   "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
-  "@matomezu/taskboard:Ticket tour: whole": "**티켓** 화면입니다.\n\n티켓 한 장을 여기서 보고 고칩니다.",
-  "@matomezu/taskboard:Ticket tour: name": "**이름**은 연필로 고칩니다.",
+  "@matomezu/taskboard:Ticket tour: whole":
+    "**티켓 화면**입니다.\n\n티켓에는 **제목**과 **본문**이 있습니다. 직접 쓸 수도 있고, AI에게 말해 만들게 할 수도 있습니다.\n\nAI에게 하고 싶은 일을 말해 만들게 하는 편이 쉬우므로 권합니다.",
+  "@matomezu/taskboard:Ticket tour: number": "티켓을 만들면 4자리 **티켓 번호**가 자동으로 붙습니다.",
   "@matomezu/taskboard:Ticket tour: assignees":
-    "**담당자**는 이 티켓을 맡는 AI입니다.\n\n**새 도구**로 티켓을 누르고 AI를 고른 다음 **담당자 지정**을 누릅니다.",
+    '티켓을 만든 시점에는 **담당자**가 없습니다. AI에게 맡겨 작업을 진행하세요.\n\n담당자를 지정하려면 다음 중 하나를 합니다.\n\n- AI에게 "○○ 티켓을 AI에게 맡겨 줘"라고 말하기\n- 컨트롤 센터에서 **새 도구**로 티켓을 클릭해 맡기기',
   "@matomezu/taskboard:Ticket tour: steps":
-    "**우선순위**와 **규모**는 슬라이더로 정합니다.\n\n규모는 작업의 크기입니다.",
-  "@matomezu/taskboard:Ticket tour: tags": "티켓의 **태그**입니다.\n\n**+** 로 붙입니다.",
-  "@matomezu/taskboard:Ticket tour: story": "이 티켓을 넣을 **스토리**를 고릅니다.",
-  "@matomezu/taskboard:Ticket tour: body": "AI에게 부탁할 일은 **본문**에 씁니다.",
-  "@matomezu/taskboard:Ticket tour: history": "티켓의 **이력**입니다.\n\n레인 이동과 AI의 보고가 표시됩니다.",
+    "**우선순위**와 **규모**입니다.\n\n특별한 의미는 없습니다. 관리하기 쉽도록 자유롭게 설정하세요.",
+  "@matomezu/taskboard:Ticket tour: tags":
+    "**태그**입니다.\n\n프로젝트 설정 화면에서 원하는 태그를 만들고, 여기서 붙이거나 뗍니다.",
+  "@matomezu/taskboard:Ticket tour: story":
+    '이 티켓이 속할 **스토리**를 고릅니다.\n\n스토리에도 특별한 의미는 없습니다. 티켓을 자유롭게 분류하고 정리하는 기능입니다.\n\n자세한 내용은 "스토리 맵" 투어를 보세요.',
+  "@matomezu/taskboard:Ticket tour: body":
+    "**본문**입니다. 이 티켓에서 할 일을 마크다운으로 씁니다.\n\n직접 써도 되지만, 뛰어난 모델이라면 티켓을 만들 때 AI가 대략의 내용을 써 줍니다.\n\n담당 AI는 이 내용을 지시로 삼아 작업을 시작합니다.",
+  "@matomezu/taskboard:Ticket tour: history":
+    "티켓의 **이력**입니다.\n\n작업을 시작한 AI는 본문을 읽고, 모르는 점이나 정해야 할 점을 질문합니다.\n\nAI의 질문과 사용자의 답변은 티켓이 완료될 때까지 여기에 쌓입니다.",
+  "@matomezu/taskboard:Ticket tour: work book":
+    "**작업 북**입니다. 담당 AI가 작업을 시작해 페이지를 쓰면 누를 수 있습니다.\n\n작업 중에 AI는 질문이나 확인을 위해 그림이나 마크다운 페이지를 여기에 써서 알려 줍니다.\n\n티켓이 완료된 뒤에도 작업 기록으로 남습니다.",
   "@matomezu/taskboard:Ticket tour: lock":
     "**잠그면** 티켓을 고칠 수 없습니다.\n\n티켓이 완료되면 왼쪽에 **삭제** 버튼이 나타납니다.",
   "@matomezu/taskboard:Basic tutorial": "기본 튜토리얼",
