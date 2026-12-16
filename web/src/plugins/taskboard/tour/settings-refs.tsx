@@ -52,18 +52,7 @@ export function useSettingsTour(project: string, onClose: () => void) {
     tags: useLandmarkRef<HTMLDivElement>(SETTINGS_TAGS_LANDMARK.id),
     lanes: useLandmarkRef<HTMLDivElement>(SETTINGS_LANES_LANDMARK.id),
   }
-  const rowsLandmark = useLandmarkRef<HTMLDivElement>(SETTINGS_ROWS_LANDMARK.id)
-  const rows = useRef<HTMLDivElement | null>(null)
-  const rowsRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      rows.current = el
-      rowsLandmark(el)
-    },
-    [rowsLandmark],
-  )
-  useEffect(() => {
-    if (at === "rows") rows.current?.scrollIntoView({ block: "center" })
-  }, [at])
+  const rows = useLandmarkRef<HTMLDivElement>(SETTINGS_ROWS_LANDMARK.id)
   // ツアーが開いた設定は、ツアーが見せ終えたら閉じる
   const opened = useRef(false)
   useEffect(() => {
@@ -73,6 +62,6 @@ export function useSettingsTour(project: string, onClose: () => void) {
   return {
     at,
     whole: at === undefined || at === "rows" ? undefined : refs[at],
-    rows: touring ? rowsRef : undefined,
+    rows: touring ? rows : undefined,
   }
 }
