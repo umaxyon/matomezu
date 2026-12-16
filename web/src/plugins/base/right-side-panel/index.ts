@@ -2,25 +2,27 @@
 // 開いたステージは窓いっぱいに広げ（分けていれば、もう片方の幅は 0）、閉じれば戻す。開け閉めの動きは入れ物が持ち、機能ごとに作らない
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NOTHING_OPENED } from "../../../core/stage"
-import { calledStageOf } from "../../../store/commands/def"
+import { calledStageOf, storeActionsOf } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { RIGHT_SIDE_PANEL } from "./slots"
 import { panelPageOf, RIGHT_SIDE_PANEL_STATE, type RightSidePanelOpen } from "./state"
 
 // 呼ばれたステージで、右サイドパネルを中身 widget で開き、物 subject を見せる（ほかのプラグインのコマンドも、run の中から command で呼ぶ）。
-// ステージはカレントにしない（開き方は useOpenRightSidePanelAt と同じ）。呼ばれたステージで何も開いていなければ出さない
+// 開いたステージはカレントにする（隠れた側にキーが効かないように。開き方は useOpenRightSidePanelAt と同じ）。呼ばれたステージで何も開いていなければ出さない
 export const RIGHT_SIDE_PANEL_OPEN = kit.defineCommand({
   id: "right-side-panel-open",
   shownToVisitors: true,
   title: "Open the right side panel",
   run: (ctx, a, open: Pick<RightSidePanelOpen, "widget" | "subject">) => {
-    const opened = calledStageOf(ctx)?.opened
-    if (!opened || opened === NOTHING_OPENED) return
+    const here = calledStageOf(ctx)
+    if (!here || here.opened === NOTHING_OPENED) return
+    const opened = here.opened
     a.updatePluginState(RIGHT_SIDE_PANEL_STATE, () => ({
       ...open,
       book: opened.outermost.id,
       page: panelPageOf(opened),
     }))
+    storeActionsOf(a).focusStage(here.id)
   },
   when: ctx => ctx.stage.opened !== NOTHING_OPENED,
 })

@@ -282,6 +282,7 @@ const FRAMES = [
   "references/ReferenceLayer.tsx",
   "right-side-panel/RightSidePanel.tsx",
   "right-side-panel/hooks.tsx",
+  "right-side-panel/index.ts",
   "scrap/ScrapForm.tsx",
   "scrap/ScrapView.tsx",
   "scrap/look-open.ts",
