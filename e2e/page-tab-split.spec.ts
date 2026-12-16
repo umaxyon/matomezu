@@ -1,9 +1,11 @@
 // ページタブの右クリックの「分割で開く」: 今のページを残して、隣のステージにそのページを開く。もう分けていれば、隣のステージのページを替える。
-// 呼んだステージと、隣のステージに開いているページのタブには出さない
+// 呼んだステージと、見えている隣のステージに開いているページのタブには出さない。隣のステージが隠れていれば、左右が見える形に戻す
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
-import { onPaper } from "./helpers/paper"
+import { addBox, onPaper } from "./helpers/paper"
+import { rightSidePanel } from "./helpers/side-panel"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
 test.use({
@@ -84,15 +86,46 @@ test("行は右プレスメニューの下に罫線で挟んで出し、開い�
   await expect(row(page)).toHaveCount(0)
 })
 
-test("ステージを広げている間に押すと、分割に戻して隣のステージに見せる", async ({ page }) => {
+const divider = (page: Page) => page.locator("[data-divider]")
+
+test("ステージを広げている間は、隠れた隣のステージのページにも出し、押すと分割に戻して見せる", async ({ page }) => {
   await openFirstBook(page)
   await splitFrom(page, 0, "ページ 2")
   await expectOpened(page, 1, "ページ 2")
-  await page.getByRole("button", { name: "ステージを広げる" }).first().click()
-  await expect(page.locator("[data-divider]")).toHaveCount(0)
+  const widen = page.getByRole("button", { name: "ステージを広げる" }).first()
+  await widen.click()
+  await expect(divider(page)).toHaveCount(0)
+  await expectNoRow(page, 0, "ページ 1")
+  await splitFrom(page, 0, "ページ 2")
+  await expect(divider(page)).toHaveCount(1)
+  await expectOpened(page, 1, "ページ 2")
+  await widen.click()
+  await expect(divider(page)).toHaveCount(0)
   await splitFrom(page, 0, "ページ 3")
-  await expect(page.locator("[data-divider]")).toHaveCount(1)
+  await expect(divider(page)).toHaveCount(1)
+  await expectOpened(page, 0, "ページ 1")
   await expectOpened(page, 1, "ページ 3")
+})
+
+test("印刷の前のチェックが右サイドパネルに出ている間に押すと、右サイドパネルを閉じて隣のステージに見せる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const empty = await onPaper(page, 600, 600)
+  await page.mouse.click(empty.x, empty.y, { button: "right" })
+  await page.getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
+  await dialog.getByRole("switch", { name: "可変ページにする" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
+  await expect(dialog).toBeHidden()
+  await addBox(page, 1090, 200, "跨ぐ")
+  await pickFromMenu(page, "印刷プレビュー")
+  await expect(rightSidePanel(page)).toContainText("印刷区画をまたいだボックスを直してください")
+  await splitFrom(page, 0, "ページ 2")
+  await expect(rightSidePanel(page)).toHaveCount(0)
+  await expect(divider(page)).toHaveCount(1)
+  await expectOpened(page, 0, "ページ 1")
+  await expectOpened(page, 1, "ページ 2")
 })
 
 test("コントロールセンターの下に半分で出したブックスクリーンでも、その中を左右に分けて開く", async ({ page }) => {
