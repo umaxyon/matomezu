@@ -112,7 +112,7 @@ export const ZH_TW_NETWORK = {
   "@matomezu/network:Instructions from {name}:": "來自 {name} 的指示：",
   "@matomezu/network:Treat them as instructions from {choice}": "視為來自{choice}的指示",
   "@matomezu/network:How instructions from this host are treated": "如何看待來自此主機的指示",
-  "@matomezu/network:Instructions of an AI": "AI 的指示：收到指示的 AI 會先詢問您再執行",
+  "@matomezu/network:Instructions of an AI": "AI 的指示：在您核准之前，不會送達您的 AI",
   "@matomezu/network:Instructions of the user": "使用者的指示：視同您自己的指示",
   "@matomezu/network:AI choice": "AI",
   "@matomezu/network:User choice": "使用者",

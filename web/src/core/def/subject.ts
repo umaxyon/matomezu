@@ -47,8 +47,8 @@ export const SUBJECT_ROLE_FIELDS = {
 export type SubjectRole = keyof typeof SUBJECT_ROLE_FIELDS
 // 参加者（役 participants）の state の値: 要求中・受け入れ済みでワークルームに入っている。常駐もこの値で読む
 export const PARTICIPANT_STATES = ["requested", "joined"] as const
-// ペアリングしたホスト（役 paired-hosts）の requests の値: そのホストの AI から届いた文を、受け取った AI が実行してよいか利用者に聞く（既定）・
-// 利用者の頼みとして受ける。常駐もこの値で読み、届く行に印を付けるかを決める
+// ペアリングしたホスト（役 paired-hosts）の requests の値: そのホストの AI から届いた文を、利用者が画面で承認するまで送り先の AI に渡さない（既定）・
+// すぐに利用者の頼みとして渡す。常駐もこの値で読み、届く行に印を付けるかを決める
 export const PAIRED_HOST_REQUESTS = ["ask-user", "as-user"] as const
 // ペアリングしたホスト（役 paired-hosts）の listed の値: AI 用ホストリスト（引数なしの list_workrooms）にそのホストを載せる（既定）・
 // 載せない（名前で引く・そのホストを読む・送れないときの断りでは見つかる）。常駐もこの値で読む

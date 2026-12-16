@@ -121,8 +121,7 @@ export const DE_NETWORK = {
   "@matomezu/network:Instructions from {name}:": "Anweisungen von {name}:",
   "@matomezu/network:Treat them as instructions from {choice}": "Als Anweisungen von {choice} behandeln",
   "@matomezu/network:How instructions from this host are treated": "Behandlung von Anweisungen dieses Hosts",
-  "@matomezu/network:Instructions of an AI":
-    "Anweisungen einer KI: Die KI, die eine erhält, fragt Sie vor der Ausführung",
+  "@matomezu/network:Instructions of an AI": "Anweisungen einer KI: erreichen Ihre KI erst, wenn Sie sie genehmigen",
   "@matomezu/network:Instructions of the user": "Anweisungen des Benutzers: wie Ihre eigenen behandelt",
   "@matomezu/network:AI choice": "KI",
   "@matomezu/network:User choice": "Benutzer",

@@ -42,6 +42,7 @@ export const ES_QUESTION = {
   "@matomezu/question:, ": ", ",
   "@matomezu/question:Questions": "Preguntas",
   "@matomezu/question:Check": "Revisar",
+  "@matomezu/question:Previous answers": "Respuestas anteriores",
   "@matomezu/question:Answers are kept as you go":
     "Sus respuestas se guardan sobre la marcha. Puede volver y continuar más tarde",
   "@matomezu/question:Press a row to go back to its question": "Pulse una fila para volver a su pregunta",

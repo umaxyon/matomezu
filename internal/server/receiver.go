@@ -151,18 +151,33 @@ func receivePerform(to engine.ReceiverDestination, args json.RawMessage, partici
 	return p
 }
 
-// replyBody は、AI 宛ての 1 通 d の、届く 1 行の本文。返事を受けるレシーバーがあれば、送り先の参加者の返事を待つ物として覚え、封筒の id を添える（h.mu を持って呼ぶ）
-func (h *Hub) replyBody(d delivery) string {
+// replyWaitOf は、AI 宛ての 1 通 d が送り先の参加者の返事を待つ物なら、届けたときに覚える物（待たなければ nil）
+func replyWaitOf(d delivery) *replyWait {
 	switch {
 	case d.reply != nil:
-		h.keepReplyHeld(d.envelope.ID, replyWait{to: *d.reply, recipient: d.to, plugin: d.plugin})
+		return &replyWait{to: *d.reply, plugin: d.plugin}
 	case d.peer != "" && d.envelope.Reply:
 		// ほかのホストのアクションが返事を待つ 1 通: 返事はそのホストへ封筒で送り返す
-		h.keepReplyHeld(d.envelope.ID, replyWait{recipient: d.to, peer: d.peer})
-	default:
-		return quote(d.envelope.Text)
+		return &replyWait{peer: d.peer}
 	}
-	return quote(d.envelope.Text) + " (replyTo " + quote(d.envelope.ID) + ")"
+	return nil
+}
+
+// replyBody は、AI 宛ての 1 通 d の、届く 1 行の本文（h.mu を持って呼ぶ）
+func (h *Hub) replyBody(d delivery) string {
+	return h.messageBodyHeld(d.envelope.ID, d.envelope.Text, d.to, replyWaitOf(d))
+}
+
+// messageBodyHeld は、参加者 recipient に届ける封筒 id の本文 text の、届く 1 行の本文。返事を待つ 1 通（reply がある）なら、recipient の返事を待つ物として覚え、
+// 封筒の id を添える（h.mu を持って呼ぶ）
+func (h *Hub) messageBodyHeld(id, text, recipient string, reply *replyWait) string {
+	if reply == nil {
+		return quote(text)
+	}
+	w := *reply
+	w.recipient = recipient
+	h.keepReplyHeld(id, w)
+	return quote(text) + " (replyTo " + quote(id) + ")"
 }
 
 // keepReplyHeld は、返事を待つ 1 通を覚える（repliesMax 件まで。古い物から忘れる。h.mu を持って呼ぶ）
@@ -207,10 +222,7 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 	if w.peer != "" {
 		sent := h.replyToHost(w.peer, roomName(rooms, sender.Workroom), req)
 		h.mu.Lock()
-		if sent.OK {
-			// 返事できたので、その 1 通の承認待ちは知らせずに消す（ほかのホストの AI へ送ったときと同じ。pending_message.go）
-			h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.SenderHost == w.peer })
-		} else {
+		if !sent.OK {
 			h.keepReplyHeld(req.ReplyTo, w)
 		}
 		h.mu.Unlock()
@@ -225,10 +237,6 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 		h.mu.Unlock()
 		return MessageSent{Reason: done.Reason, Detail: done.Detail}, nil
 	}
-	// 返事できたので、その 1 通の承認待ちは知らせずに消す（ペアリングしたホストが行ったレシーバーが送った 1 通。pending_message.go）
-	h.mu.Lock()
-	h.dropRepliedHeld(func(p pendingMessage) bool { return p.ID == req.ReplyTo && p.Receiver == req.Participant })
-	h.mu.Unlock()
 	return MessageSent{OK: true, Result: done.Result}, nil
 }
 

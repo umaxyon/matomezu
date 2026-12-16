@@ -16,7 +16,7 @@ func TestPlaceApp(t *testing.T) {
 	exe := filepath.Join(dir, "matomezu.exe")
 	pack := func(version, extra string) string {
 		from := filepath.Join(root, "package-"+version)
-		for _, f := range []string{"bin/matomezu.exe", "plugin/a.json", "codex-plugin/a.json", extra} {
+		for _, f := range []string{"bin/matomezu.exe", "plugin/a.json", "codex-plugin/a.json", "LICENSE", "NOTICE", "THIRD-PARTY.txt", extra} {
 			path := filepath.Join(from, f)
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
@@ -31,7 +31,7 @@ func TestPlaceApp(t *testing.T) {
 		if err := PlaceApp(pack(v.version, v.extra), dir, "matomezu.exe", v.version, plugins); err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range []string{"matomezu.exe", "plugin/a.json", "codex-plugin/a.json", v.extra} {
+		for _, f := range []string{"matomezu.exe", "plugin/a.json", "codex-plugin/a.json", "LICENSE", "NOTICE", "THIRD-PARTY.txt", v.extra} {
 			if b, err := os.ReadFile(filepath.Join(dir, f)); err != nil || string(b) != v.version {
 				t.Fatalf("%s = %q, %v; want %s", f, b, err, v.version)
 			}

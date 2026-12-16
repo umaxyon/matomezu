@@ -115,8 +115,7 @@ export const PT_BR_NETWORK = {
   "@matomezu/network:Instructions from {name}:": "Instruções de {name}:",
   "@matomezu/network:Treat them as instructions from {choice}": "Tratar como instruções de {choice}",
   "@matomezu/network:How instructions from this host are treated": "Como as instruções deste host são tratadas",
-  "@matomezu/network:Instructions of an AI":
-    "Instruções de uma IA: a IA que a recebe pergunta a você antes de executar",
+  "@matomezu/network:Instructions of an AI": "Instruções de uma IA: só chegam à sua IA depois que você aprova",
   "@matomezu/network:Instructions of the user": "Instruções do usuário: tratadas como se fossem suas",
   "@matomezu/network:AI choice": "IA",
   "@matomezu/network:User choice": "Usuário",

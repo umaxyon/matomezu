@@ -45,21 +45,15 @@ export function workroomWaitNudgeFrom(
   }
 }
 
-// 読み口 source から、AI待機対象に全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。pendingMessages は承認待ちの AI 間メッセージの全部。
+// 読み口 source から、AI待機対象に全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。
 // 答えたかは、AI待機対象の鍵が今の AI待機対象に無くなったかで決める。ツールの許可の AI待機対象は常駐の覚えだけにあり、起動し直すと消えるので数えない（許可の AI待機対象だけの郵便は答えたにならない）
-export function waitNudgesAnsweredFrom(
-  catalog: CoreCatalog,
-  source: RecordSource | undefined,
-  pendingMessages: StallFacts["pendingMessages"],
-): string[] {
+export function waitNudgesAnsweredFrom(catalog: CoreCatalog, source: RecordSource | undefined): string[] {
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const keysOf = new Map<string, ReadonlySet<string>>()
   const keysIn = (workroom: string): ReadonlySet<string> => {
     const known = keysOf.get(workroom)
     if (known) return known
-    const keys = new Set(
-      userWaitsIn(catalog, read, workroom, { pendingMessages, askingPermission: false }).map(w => w.key),
-    )
+    const keys = new Set(userWaitsIn(catalog, read, workroom, { askingPermission: false }).map(w => w.key))
     keysOf.set(workroom, keys)
     return keys
   }

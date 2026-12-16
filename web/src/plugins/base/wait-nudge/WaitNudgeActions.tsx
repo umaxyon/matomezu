@@ -1,17 +1,16 @@
 // 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: AI待機対象ごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
-// 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、承認待ちの AI 間メッセージは［確認を開く］（確認のダイアログ）、
+// 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、
 // ツールの使用の許可は画面に開く所が無いので添え書きだけ。答えた AI待機対象（今は待っていない物）と、AI待機対象に全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMailboxScreen, useShowBinderInWindow } from "../mail/hooks"
 import { shownOf } from "../mail/shown"
 import type { MailActionsProps } from "../mail/slots"
 import { mailboxOf } from "../mail/subject"
-import { PENDING_MESSAGE_DIALOG } from "../participant/dialogs"
 import { type UserWait, userWaitReadsOf, userWaitsIn } from "../stall/stall"
 import { OneLineText } from "../text/OneLineText"
 import { waitNudgeMailOf } from "./mail"
@@ -35,13 +34,12 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
   const catalog = useCoreCatalog()
   const mailbox = useMailboxScreen()
   const showBinder = useShowBinderInWindow()
-  const { openDialog } = useActions()
   // 今も待っているか（鍵が今の AI待機対象にあるか。許可は画面が知らないので、郵便が回答済みになるまで待っているとする）
   const waiting = useMatomezuState(s => {
     if (settled) return false
     if (wait.kind === "permission") return true
     const read = readerOf(catalog, sourceOf(s.records), userWaitReadsOf(catalog))
-    const facts = { pendingMessages: s.pendingMessages, askingPermission: false }
+    const facts = { askingPermission: false }
     return userWaitsIn(catalog, read, workroom, facts).some(w => w.key === wait.key)
   })
   const title = useMatomezuState(s => {
@@ -53,13 +51,18 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
       const folder = s.folders[wait.binder]
       return folder?.folderRole === "binder" ? folder.title : t("Question without mail")
     }
-    if (wait.kind === "message") return t("Message from {room} waiting for approval", { room: wait.senderRoom })
+    if (wait.kind === "message") {
+      if (wait.senderRoom) return t("Message from {room} waiting for approval", { room: wait.senderRoom })
+      // 郵便にホスト名は残らない。承認待ちの一覧から消えたら、送り手を省く。
+      const host = s.pendingMessages.find(m => m.id === wait.message)?.senderHostName
+      if (!host) return t("Message waiting for approval")
+      return t("Message from {room} waiting for approval", { room: t("The user on host {host}", { host }) })
+    }
     return t("Permission to use a tool")
   })
   const open = () => {
     if (wait.kind === "mail") mailbox.show(wait.mail)
     else if (wait.kind === "binder") showBinder(wait.book, wait.binder)
-    else if (wait.kind === "message") openDialog(PENDING_MESSAGE_DIALOG.id, { message: wait.message })
   }
   return (
     <li className={styles.wait}>
@@ -72,9 +75,7 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
       {!waiting ? (
         <span className={styles.answered}>{t("Answered")}</span>
       ) : wait.kind === "permission" ? null : (
-        <ActionButton onClick={open}>
-          {t(wait.kind === "mail" ? "Open the mail" : wait.kind === "message" ? "Open the confirmation" : "Open")}
-        </ActionButton>
+        <ActionButton onClick={open}>{t(wait.kind === "mail" ? "Open the mail" : "Open")}</ActionButton>
       )}
     </li>
   )

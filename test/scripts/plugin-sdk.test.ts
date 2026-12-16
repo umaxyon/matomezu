@@ -105,6 +105,19 @@ const tsc = (project: string) => {
   return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() }
 }
 
+test("SDK には本体のライセンスと、実際に組み込んだ依存の原文だけが入る", () => {
+  const sdk = join(work, "sdk")
+  for (const file of ["LICENSE", "NOTICE"]) {
+    expect(readFileSync(join(sdk, file), "utf8")).toBe(readFileSync(join(ROOT, file), "utf8"))
+  }
+  const notices = readFileSync(join(sdk, "THIRD-PARTY.txt"), "utf8")
+  expect(notices).toContain(readFileSync(join(ROOT, "node_modules/entities/LICENSE"), "utf8"))
+  expect(notices).toContain("UNICODE LICENSE V3")
+  expect(notices).toContain("====== emojibase-data ")
+  expect(notices).not.toContain("====== react ")
+  expect(notices).not.toContain("====== zod ")
+})
+
 test("パッケージの catalog は、ビルトインの書き足しを全部含む（元の core/catalog と interface ごとに id が同じ）", () => {
   const catalog = readFileSync(join(ROOT, "web", "src", "core", "catalog.ts"), "utf8")
   const tables = [...catalog.matchAll(/^export interface (\w+) (?:extends [^{]*)?\{/gm)].map(m => m[1] ?? "")

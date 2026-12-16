@@ -736,6 +736,39 @@ svg.cutoutCurtain {
   position: static;
   width: auto;
 }
+/* 画面が落ち着くまで: 吹き出しを見せず（焦点は残す）、落ち着いたらふわっと出す。はじめは幕も見せない */
+.cutout {
+  opacity: 1;
+  transition: opacity var(--motion-fast) ease;
+}
+.cutout[data-starting] {
+  opacity: 0;
+  transition: none;
+}
+.cutout > .cutoutHole {
+  animation: hole-open var(--motion-fast) ease;
+}
+@keyframes hole-open {
+  from {
+    background: rgba(0, 0, 0, 0.55);
+  }
+}
+.cutout > .cutoutBubble {
+  transition: opacity var(--motion-fast) ease;
+}
+.cutout[data-settling] > .cutoutBubble {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutout,
+  .cutout > .cutoutHole,
+  .cutout > .cutoutBubble {
+    animation: none;
+    transition: none;
+  }
+}
 /* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
    中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */
 .lines {

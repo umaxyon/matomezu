@@ -1113,7 +1113,6 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Message from {room} waiting for approval": "{room} 的訊息等待核准",
   "@matomezu/base:Permission to use a tool": "使用工具的權限",
   "@matomezu/base:Answer it on the screen of the AI program": "請在 AI 程式的畫面上回答（無法在這裡開啟）",
-  "@matomezu/base:Open the confirmation": "開啟確認畫面",
   "@matomezu/base:{room} has waited {minutes} minutes": "{room} 已等待 {minutes} 分鐘",
   "@matomezu/base:{room} has not moved for {minutes} minutes in {work}, waiting for your answer. It waits for:":
     "{room} 在 {work} 已 {minutes} 分鐘沒有動作，正在等待您的回答。等待的是：",
