@@ -39,6 +39,7 @@ export const ZH_TW_QUESTION = {
   "@matomezu/question:, ": "、",
   "@matomezu/question:Questions": "問題",
   "@matomezu/question:Check": "勾選",
+  "@matomezu/question:Previous answers": "上次的回答",
   "@matomezu/question:Answers are kept as you go": "您的回答會隨時保存。之後可以回來繼續",
   "@matomezu/question:Press a row to go back to its question": "按一下列可回到該問題",
   "@matomezu/question:Answer": "回答",

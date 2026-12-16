@@ -14,7 +14,14 @@ import {
 import type { QuestionOpener } from "./question-open/ui"
 
 export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
-export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
+export {
+  AskedOpener,
+  type AskedPlace,
+  type AskedRef,
+  defineQuestionOpener,
+  QUESTION_OPENERS,
+  type QuestionOpener,
+} from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
 import { DATABASE_CATEGORY } from "./backup/ui"
