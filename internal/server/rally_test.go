@@ -149,8 +149,8 @@ func TestRallyLimitOfAPairedHost(t *testing.T) {
 	}
 }
 
-// ペアリングしたホストの間: 受けるホストの利用者が決めた上限（rallyLimit）で止め、送り手には rally-limit で断り、送り先には 1 度だけ知らせる。
-// 送り手の利用者が送り手の AI に話しかけたら、送り手のホストが封筒に載せる数が戻るので、また届き、送り先にはその事を先に知らせる
+// ペアリングしたホストの間: 受けるホストの利用者が決めた上限（rallyLimit）で止め、送り手には rally-limit で断る。承認を待つ物なので、送り先には止めた事を知らせない。
+// 送り手の利用者が送り手の AI に話しかけたら、送り手のホストが封筒に載せる数が戻るので、また承認待ちに入る
 func TestRallyBetweenPairedHosts(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -170,16 +170,14 @@ func TestRallyBetweenPairedHosts(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "over"); sent.OK || sent.Reason != "rally-limit" {
 		t.Fatalf("over the limit = %+v", sent)
 	}
-	got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))
-	if len(got) != 3 || !strings.Contains(got[2], "stopped the exchange") || !strings.Contains(got[2], "host "+aliasIn(t, b)) {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {
 		t.Fatalf("wakes = %q", got)
 	}
 	call(t, "POST", as.URL+"/api/ai/talked", `{"sessionId":"SA","prompt":"続けて"}`, nil)
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "again"); !sent.OK {
 		t.Fatalf("after the sender's user talked = %+v", sent)
 	}
-	got = wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))
-	if len(got) != 2 || !strings.Contains(got[0], "arrive again") || !strings.Contains(got[1], `"again"`) {
+	if got := approvedWakes(t, b, "200"); len(got) != 3 || !strings.Contains(got[2], `"again"`) {
 		t.Fatalf("wakes after resuming = %q", got)
 	}
 }

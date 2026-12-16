@@ -109,11 +109,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 			delete(h.stalls, p)
 		}
 	}
-	pending := []engine.PendingWait{}
-	for _, m := range h.pending {
-		pending = append(pending, engine.PendingWait{ID: m.ID, SenderRoom: m.SenderRoom})
-	}
-	return h.engine.WaitNudges(rooms, pending, now, hubSource{h})
+	return h.engine.WaitNudges(rooms, now, hubSource{h})
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）
@@ -193,7 +189,7 @@ func (h *Hub) goOnNudgeLocked(p string) (string, error) {
 // stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）
 func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
 	st := h.stalls[p]
-	return engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	return engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 }
 
 // setStallLocked は、参加者 p の停滞の様子を st にする（h.mu を持って呼ぶ）
@@ -295,15 +291,4 @@ func (h *Hub) userTalkedOnLocked(p, room string) {
 // stalledLocked は、参加者 p が停滞しているか（窓に知らせた様子。h.mu を持って呼ぶ）
 func (h *Hub) stalledLocked(p string) bool {
 	return h.stalls[p].stalled
-}
-
-// pendingWaitsForLocked は、参加者 p へ届いた承認待ちの AI 間メッセージ（届いた順。h.mu を持って呼ぶ）
-func (h *Hub) pendingWaitsForLocked(p string) []engine.PendingWait {
-	out := []engine.PendingWait{}
-	for _, m := range h.pending {
-		if m.Receiver == p {
-			out = append(out, engine.PendingWait{ID: m.ID, SenderRoom: m.SenderRoom})
-		}
-	}
-	return out
 }

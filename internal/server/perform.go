@@ -255,7 +255,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
-	// 外れた参加者のキューは、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちと返事を待つ 1 通は、知らせずに消す
+	// 外れた参加者のキューは、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちは捨てて送り手に知らせ、返事を待つ 1 通は知らせずに消す
 	h.settleLeaversHeld(leaving)
 	h.dropGonePendingHeld() // pending_message.go
 	h.dropGoneRepliesHeld() // receiver.go

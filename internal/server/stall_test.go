@@ -138,7 +138,7 @@ func TestStallAndNudgesAreForgottenOnRestart(t *testing.T) {
 }
 
 // 停滞を知らせたあと、ターンが始まっただけ（ツールを使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
-// 承認待ちの AI 間メッセージがある間と、待つと答えた作業で利用者がまだ話していない間は停滞しない
+// 待つと答えた作業で利用者がまだ話していない間は停滞しない。承認待ちの AI 間メッセージがあっても停滞する
 func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -184,13 +184,13 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	if !stalled() || strings.Contains(lines(), notice) {
 		t.Fatal("told again after only a turn")
 	}
-	// 承認待ちの AI 間メッセージがある間は停滞しない
+	// 承認待ちの AI 間メッセージがあっても、AI はそれを知らず待っていないので、停滞のまま
 	hub.mu.Lock()
 	hub.pending = append(hub.pending, pendingMessage{PendingMessage: PendingMessage{ID: "x", Receiver: a}})
 	hub.mu.Unlock()
 	check(t1.Add(14 * time.Minute))
-	if stalled() {
-		t.Fatal("stalled while a message waits for approval")
+	if !stalled() {
+		t.Fatal("a message waiting for approval hid the stall")
 	}
 }
 
@@ -571,7 +571,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 }
 
 // 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した AI待機対象を覚える（常駐の覚えが消えても重ねない）。
-// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
+// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、閉じてよいかの確認の AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
 func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -597,9 +597,9 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		}
 		return out
 	}
-	hub.mu.Lock()
-	hub.pending = append(hub.pending, pendingMessage{PendingMessage: PendingMessage{ID: "x", Receiver: a, SenderRoom: "からす"}})
-	hub.mu.Unlock()
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-open","args":{"title":"閉じてよいか"}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("close-request-open = %s", got)
+	}
 	t0 := time.Now()
 	check(t0.Add(59 * time.Minute))
 	if got := nudges(); len(got) != 0 {
@@ -625,9 +625,11 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		t.Fatalf("nudged again: %v", got)
 	}
 	// AI待機対象に答えたら、答えた時点を持つ（既読にはしない）
-	hub.mu.Lock()
-	hub.pending = nil
-	hub.mu.Unlock()
+	for id := range recordsOf(t, s.URL, "@matomezu/base:close-request") {
+		if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-withdraw","args":{},"on":{"record":"`+id+`"}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("close-request-withdraw = %s", got)
+		}
+	}
 	check(t0.Add(63 * time.Minute))
 	got = nudges()
 	props, _ := got[0]["props"].(map[string]any)

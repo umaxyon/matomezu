@@ -62,12 +62,9 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	}
 	c := b.Join("")
 	defer b.Leave(c.conn)
-	var got []string
-	waitFor(t, "both arrive", func() bool {
-		got = append(got, wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{}))...)
-		return len(got) >= 2 && heldCount(a) == 0
-	})
-	want := []string{`matomezu from AI "s1" on host "` + la + `": "1 通目"`, `matomezu from AI "s1" on host "` + la + `": "2 通目"`}
+	waitFor(t, "both arrive", func() bool { return len(pendingNow(b)) == 2 && heldCount(a) == 0 })
+	got := approvedWakes(t, b, "200")
+	want := []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "1 通目"`, `matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "2 通目"`}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("wakes = %q", got)
 	}
@@ -81,7 +78,8 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: "s2"}, Text: "やあ", Sender: "ai"}
-	if got := b.receiveEnvelope(env); !got.OK {
+	// 承認待ちは awaitsUser で答え、delivers には、この項目を知らない版の送り手も読める値だけを入れる
+	if got := b.receiveEnvelope(env); !got.OK || !got.AwaitsUser || got.Delivers != aiwire.DeliversUnknown {
 		t.Fatalf("received = %+v", got)
 	}
 	a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, time.Now(), false)
@@ -89,7 +87,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	if n := heldCount(a); n != 0 {
 		t.Fatalf("held = %d", n)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "やあ"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"` {
 		t.Fatalf("wakes = %q", got)
 	}
 }
