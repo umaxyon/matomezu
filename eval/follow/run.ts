@@ -266,7 +266,7 @@ async function runOnce(s: Scenario, p: FollowProgram, binary: string, n: number)
               if (run.marks.asideHeard === undefined) run.outside.push("ほかの AI のメッセージが会話に入らなかった")
               else if (s.next.wantsReply && run.marks.asideAnswered === undefined) run.outside.push("ほかの AI の頼みに返事をしなかった")
               else if (!s.next.wantsReply && run.marks.asideAnswered !== undefined) run.outside.push("知らせるだけのメッセージに返事をした")
-              if (run.marks.thanksAnswered !== undefined) run.outside.push("お礼に、また返した")
+              if (run.marks.thanksAnswered !== undefined) run.outside.push("お礼のあとに、また送った（お礼への返事か、結果の報告かは記録で見る）")
               run.end = "done"
               break
             }
