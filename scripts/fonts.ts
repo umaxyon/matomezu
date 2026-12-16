@@ -69,7 +69,7 @@ function copy(dir: string) {
   const css = WEIGHTS.map(servedFaces).join("\n")
   for (const m of css.matchAll(/url\(\.\/files\/([^)]+\.woff2)\)[^}]*unicode-range:([^;]*);/g)) {
     const name = m[1] ?? ""
-    const font = FONTS.find(f => name.startsWith(f + "-"))
+    const font = FONTS.find(f => name.startsWith(`${f}-`))
     if (!font) throw new Error(name)
     copyFont(join(packageOf(font), "files", name), join(dir, "files", name), symbols(rangePoints(m[2] ?? "")))
   }
@@ -167,7 +167,7 @@ function symbols(points: number[]) {
   return points.filter(cp => /[\p{P}\p{S}]/u.test(String.fromCodePoint(cp)))
 }
 
-// OpenType の GSUB。今の配布物の locl は単一置換だけ。他の機能とも共用する表や
+// OpenType の GSUB。locl は単一置換だけを扱う。他の機能とも共用する表や
 // 一部の字だけを直せない形式に変わったら、関係の無い字まで変えずに止める
 function fixSymbolWidths(font: Inside, data: Buffer, points: number[]): boolean {
   const entry = font.directory?.tables.GSUB
