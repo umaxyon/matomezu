@@ -149,7 +149,7 @@ export const PT_BR_DATA = {
   "@matomezu/data:Cost": "Custo",
   "@matomezu/data:Speed": "Rapidez",
   "@matomezu/data:Freedom": "Liberdade",
-  "@matomezu/data:Ease of upkeep": "Facilidade de manutenção",
+  "@matomezu/data:Ease of upkeep": "Manutenção",
   "@matomezu/data:Peace of mind": "Tranquilidade",
   "@matomezu/data:Inquiries by month": "Solicitações por mês",
   "@matomezu/data:The table the number cards of “Talk it over with numbers” use":
