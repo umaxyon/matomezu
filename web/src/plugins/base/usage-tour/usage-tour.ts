@@ -33,6 +33,7 @@ const USAGE_SPOT_FIELDS = z.strictObject({
   landmark: enumRef(LANDMARK.id).optional(),
   view: z.string().min(1).optional(),
   picture: enumRef(TOUR_PICTURE.id).optional(),
+  pictureBelow: z.literal(true).optional(), // 絵 picture を文の右でなく下に出し、吹き出しを広げない（小さな絵に書く）
   // ツアー用データを作るアクション（ツアーの tourData のどれか）の id。ツアー用データを作ったら、そのアクションが返した物（MadeBookSchema の形）のブックを、
   // ツアーのスクリーンに開いてから見せる（絵 picture は出さない）。作らなかったツアー（ビジターの窓など）では開かず、picture があれば絵を出す
   madeBook: TEXT.optional(),
@@ -44,10 +45,15 @@ const USAGE_SPOT_FIELDS = z.strictObject({
 const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.madeScreen === undefined, {
   path: ["madeScreen"],
   message: "madeBook and madeScreen cannot both be written",
-}).refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
-  path: ["withoutBook"],
-  message: "withoutBook needs madeBook, and cannot be written with picture",
 })
+  .refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
+    path: ["withoutBook"],
+    message: "withoutBook needs madeBook, and cannot be written with picture",
+  })
+  .refine(s => s.pictureBelow === undefined || s.picture !== undefined, {
+    path: ["pictureBelow"],
+    message: "pictureBelow needs picture",
+  })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
 // ツアーの場面 1 つ: 中央の説明（題 title・文 text・絵 picture）→ 利用者が押す（presses）→ 結果 result。文はどれも、足したプラグインの文言の鍵。

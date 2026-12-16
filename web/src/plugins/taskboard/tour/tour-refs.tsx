@@ -29,13 +29,16 @@ import {
 } from "."
 import { TOUR_STORY } from "./data"
 import {
-  STORY_ARROW_LANDMARK,
+  STORY_BOARD_LANDMARK,
   STORY_CARD_LANDMARK,
   STORY_FINISH_LANDMARK,
   STORY_MAP_SWITCH_LANDMARK,
   STORY_MAP_ZOOM_LANDMARK,
   STORY_NEW_LANDMARK,
+  STORY_NUMBER_LANDMARK,
   STORY_PROGRESS_LANDMARK,
+  STORY_PROMPT_LANDMARK,
+  STORY_SIDE_LANDMARK,
 } from "./map-landmarks"
 import { useTourProject, useTourProjectMade } from "./useTourProject"
 
@@ -106,7 +109,7 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
   const cardPrepare = useLandmarkPrepare<HTMLDivElement>(TICKET_CARD_LANDMARK.id, showLanes)
   const mapPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_LANDMARK.id, show(STORY_MAP_SHOWN))
   const showMap = () => (touring ? show(STORY_MAP_SHOWN)() : () => {})
-  // ストーリーの地図を出し、story を選ぶ（右の枠が出て、カードの右の縁に矢印を引く点が出る）
+  // ストーリーの地図を出し、story を選ぶ（右の枠が出る）
   const showStory = (story: "story" | "finished") => () => {
     if (made === NO_TOUR_DATA) return () => {}
     const restoreMap = showMap()
@@ -118,7 +121,10 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
   }
   const mapSwitchPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_MAP_SWITCH_LANDMARK.id, showMap)
   const storyCardPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_CARD_LANDMARK.id, showMap)
-  const arrowPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_ARROW_LANDMARK.id, showStory("story"))
+  const sidePrepare = useLandmarkPrepare<HTMLDivElement>(STORY_SIDE_LANDMARK.id, showStory("story"))
+  const numberPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_NUMBER_LANDMARK.id, showStory("story"))
+  const promptPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_PROMPT_LANDMARK.id, showStory("story"))
+  const storyBoardPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_BOARD_LANDMARK.id, showStory("story"))
   const progressPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_PROGRESS_LANDMARK.id, showStory("story"))
   const finishPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_FINISH_LANDMARK.id, showStory("finished"))
   const newPrepare = useLandmarkPrepare<HTMLDivElement>(STORY_NEW_LANDMARK.id, showMap)
@@ -140,7 +146,10 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
           mapPrepare,
           mapSwitchPrepare,
           storyCardPrepare,
-          arrowPrepare,
+          sidePrepare,
+          numberPrepare,
+          promptPrepare,
+          storyBoardPrepare,
           progressPrepare,
           finishPrepare,
           newPrepare,
@@ -155,7 +164,10 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
         mapPrepare,
         mapSwitchPrepare,
         storyCardPrepare,
-        arrowPrepare,
+        sidePrepare,
+        numberPrepare,
+        promptPrepare,
+        storyBoardPrepare,
         progressPrepare,
         finishPrepare,
         newPrepare,

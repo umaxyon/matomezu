@@ -176,8 +176,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           </div>
           <div className={styles.content} inert={view.maximized}>
             <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
-              <span ref={tour?.number} className={styles.numbered}>
-                <span className={styles.id}>
+              <span className={styles.numbered}>
+                <span ref={tour?.number} className={styles.id}>
                   {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
                 </span>
                 <span ref={tour?.tags} className={styles.tagsPlace}>

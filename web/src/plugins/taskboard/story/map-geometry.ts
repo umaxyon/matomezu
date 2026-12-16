@@ -132,12 +132,13 @@ export function nearRoute(points: readonly Point[], p: Point, tol: number): bool
   })
 }
 
-// 矢印の折れ線 points を、まわりに少し空けて囲む四角
-const ROUTE_MARGIN = 12
-export function boxOfRoute(points: readonly Point[]): Rect {
-  const xs = points.map(p => p.x)
-  const ys = points.map(p => p.y)
-  const x = Math.min(...xs) - ROUTE_MARGIN
-  const y = Math.min(...ys) - ROUTE_MARGIN
-  return { x, y, w: Math.max(...xs) + ROUTE_MARGIN - x, h: Math.max(...ys) + ROUTE_MARGIN - y }
+// 目 cells のカード全部と、その間の矢印の折れ線 points を、まわりに少し空けて囲む四角
+const CARD_MARGIN = 12
+export function boxOfCards(cells: readonly Cell[], points: readonly Point[]): Rect {
+  const cards = cells.map(cardRect)
+  const xs = [...cards.flatMap(c => [c.x, c.x + c.w]), ...points.map(p => p.x)]
+  const ys = [...cards.flatMap(c => [c.y, c.y + c.h]), ...points.map(p => p.y)]
+  const x = Math.min(...xs) - CARD_MARGIN
+  const y = Math.min(...ys) - CARD_MARGIN
+  return { x, y, w: Math.max(...xs) + CARD_MARGIN - x, h: Math.max(...ys) + CARD_MARGIN - y }
 }
