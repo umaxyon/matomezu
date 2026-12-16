@@ -1,18 +1,23 @@
-// ステージのコマンド: 分割する・分割をやめる・閉じる
+// ステージのコマンド: 分割する・分割をやめる・閉じる・ページを隣のステージに開く
 
+import { findPage, NO_PAGE } from "../../../core/book"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { NO_REFERENCE, openedEntry, openedReference, type Stage, shownPageId } from "../../../core/stage"
 import { SCREEN_REFUSED } from "../../../store/actions"
 import {
   type CommandContext,
   calledScreenIdOf,
   calledStageOf,
+  NO_BOOK,
   storeActionsOf,
+  windowNowOf,
   workspaceOf,
 } from "../../../store/commands/def"
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { LIBRARY_SCREEN } from "../library/screen"
-import { applySplitFrom } from "../window/apply-split"
+import { RIGHT_SIDE_PANEL_STATE } from "../right-side-panel/state"
+import { applySplitFrom, openBesideStage } from "../window/apply-split"
 import { shownWideStage, WIDE_STAGE } from "./states"
 
 const isSplit = (ctx: CommandContext) => workspaceOf(ctx).stages.length > 1
@@ -81,6 +86,41 @@ export const STAGE_CLOSE = kit.defineCommand({
   },
   when: isSplit,
 })
+
+// ステージ stage に、ブック book のページ page を（参照エントリの指す先としてでなく）開いているか
+const showsPage = (stage: Pick<Stage, "opened">, book: string, page: string): boolean =>
+  openedEntry(stage.opened)?.id === book &&
+  openedReference(stage.opened) === NO_REFERENCE &&
+  shownPageId(stage.opened) === page
+
+// ページ page を、呼ばれたステージの隣のステージに開く（呼ばれたステージのページは残す）。呼ばれたステージか、見えている隣のステージに開いているページには出さない。
+// 隣のステージを隠している物（広げたステージ・右サイドパネル）は、開いたページが見えるように戻す
+export const PAGE_OPEN_SPLIT = kit.defineCommand({
+  id: "page-open-split",
+  shownToVisitors: true,
+  title: "Open split",
+  run: (ctx, a, { page }: { page: string }) => {
+    const here = calledStageOf(ctx)
+    if (!here || ctx.book === NO_BOOK) return
+    a.resetPluginState(WIDE_STAGE)
+    a.resetPluginState(RIGHT_SIDE_PANEL_STATE)
+    openBesideStage(storeActionsOf(a), windowNowOf(a), here.id, ctx.book.id, page)
+  },
+  when: ctx => ctx.book !== NO_BOOK,
+  accepts: (ctx, args) => {
+    const here = calledStageOf(ctx)
+    const book = ctx.book
+    if (!args || !here || book === NO_BOOK || findPage(book, args.page) === NO_PAGE) return false
+    const { stages } = workspaceOf(ctx)
+    const wide = shownWideStage(
+      stages.map(st => st.id),
+      ctx.pluginState(WIDE_STAGE),
+    )
+    const alone = wide !== null || ctx.pluginState(RIGHT_SIDE_PANEL_STATE) !== NO_STATE
+    return !(alone ? [here] : stages).some(st => showsPage(st, book.id, args.page))
+  },
+})
+
 export {
   BACKGROUND_EDIT,
   BACKGROUND_END,

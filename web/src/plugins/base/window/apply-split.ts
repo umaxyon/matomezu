@@ -10,6 +10,19 @@ export function otherStageOf(win: Pick<WindowState, "screens">, stage: string): 
   return screenOfStage(win, stage)?.stages.stages.find(st => st.id !== stage)?.id
 }
 
+// ブック book（page を名指せばそのページ）を、ステージ stage の隣のステージに開く（分けていなければ右にステージを足し、もう分けていれば隣のステージを替える）
+export function openBesideStage(
+  actions: Pick<Actions, "splitStage" | "openToStage">,
+  readWindow: () => WindowState,
+  stage: string,
+  book: string,
+  page: string | undefined,
+): void {
+  const added = actions.splitStage(stage)
+  const beside = added !== NO_STAGE ? added : (otherStageOf(readWindow(), stage) ?? NO_STAGE)
+  if (beside !== NO_STAGE) actions.openToStage({ to: "book", book, ...(page === undefined ? {} : { page }) }, beside)
+}
+
 // 並びの変わり plan を行う: 閉じると決めた物を閉じ、カレントスクリーンにする物をカレントにしてから、並べ方を替える
 // （並べ方を替えたときに土台が窓の上限で閉じる物を、カレントにする物を見えている物として決めるため）
 export function applySplitFrom(
