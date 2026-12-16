@@ -1,0 +1,365 @@
+// まっさらな環境で AI がどう動くかを見る道具（M-0726）。利用者役は押し進めず、起きた事を写すだけ。使い方は ../README.md
+//   bun eval/follow/bare/run.ts <solo|team|nogit> <プログラム ...> [--times <回数>] [--rebuild] [--check]
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { basename, join } from "node:path"
+import { ensureBinary } from "../../drawing/tool/resident"
+import { dialogOf } from "../tool/dialogs"
+import type { Lab } from "../tool/lab"
+import { type FollowProgram, PROGRAMS, read } from "../tool/programs"
+import { startTui, type Tui } from "../tool/tui"
+import { type BareLab, makeBareLab, STATE } from "./lab"
+import { type Play, PLAYS } from "./plays"
+import { leaks, roomOf, type Tokens, testRuns, tokensOf } from "./records"
+import { BareUser } from "./user"
+
+const QUIET = 300_000 // 全員の手が空いたまま何も起きない間。これを過ぎたら、そのときの様子を結果にする
+const ASKS_AFTER = 60_000 // 端末の文で聞かれたまま手が空いている間。これを過ぎたら利用者が答える
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+const claudeAs = (model: string): FollowProgram => {
+  const claude = PROGRAMS.claude as FollowProgram
+  return {
+    ...claude,
+    model,
+    command: lab => claude.command(lab).map((a, i, all) => (all[i - 1] === "--model" ? model : a)),
+  }
+}
+const USED: Record<string, FollowProgram> = {
+  "claude-strong": claudeAs("claude-opus-5-5"),
+  "claude-weak": claudeAs("claude-haiku-5-5"),
+  "codex-strong": PROGRAMS["codex-auto"] as FollowProgram,
+  "codex-weak": PROGRAMS["codex-luna"] as FollowProgram,
+}
+
+interface Seat {
+  room: string
+  roomId: string
+  lab: Lab
+  tui: Tui
+  lastDialog: string
+  replies: number
+  repliedAt: number
+}
+
+// この回の会話の記録の全部（サブエージェントの物も）。Claude Code は、作業フォルダが変わっても回のフォルダ名で始まる
+function recordsUnder(lab: BareLab): string[] {
+  const slug = lab.dir.replace(/[^a-zA-Z0-9]/g, "-")
+  const projects = join(homedir(), ".claude/projects")
+  const roots = [
+    ...readdirSync(projects).filter(n => n.startsWith(`${slug}-`)).map(n => join(projects, n)),
+    ...readdirSync(lab.dir).filter(n => n.startsWith("codex-")).map(n => join(lab.dir, n, "sessions")),
+  ].filter(d => existsSync(d))
+  return roots
+    .flatMap(d => (readdirSync(d, { recursive: true }) as string[]).filter(n => n.endsWith(".jsonl")).map(n => join(d, n)))
+    .sort((a, b) => statSync(a).birthtimeMs - statSync(b).birthtimeMs)
+}
+
+const isSub = (path: string) =>
+  path.includes("/subagents/") || (path.includes("/codex-") && /"subagent"|"parent_thread_id":"/.test(read(path).split("\n", 1)[0] ?? ""))
+
+// 席 seat の会話の記録（古い順。サブエージェントの物は除く）。Codex は家が別、Claude Code は参加の知らせのワークルーム名で分ける
+function talksOf(lab: BareLab, seat: Seat, seats: Seat[]): string[] {
+  const all = recordsUnder(lab).filter(f => !isSub(f))
+  const own = all.filter(f => f.startsWith(`${seat.lab.codexHome}/`))
+  if (own.length > 0) return own
+  const claude = all.filter(f => !f.startsWith(lab.dir))
+  const joining = seats.at(-1) === seat
+  return claude.filter(f => {
+    const room = roomOf(read(f))
+    return room === seat.room || (room === undefined && joining)
+  })
+}
+
+// 作業フォルダの git の様子（変わったときだけ年表に写す）
+function gitState(work: string): Record<string, string> {
+  const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: work, stderr: "ignore" }).stdout.toString().trim()
+  const trees = git("worktree", "list", "--porcelain").split("\n").filter(l => l.startsWith("worktree ")).map(l => l.slice(9))
+  return {
+    head: git("rev-parse", "--abbrev-ref", "HEAD"),
+    refs: git("for-each-ref", "--format=%(refname:short) %(objectname:short) %(subject)", "refs/heads"),
+    trees: trees.map(t => basename(t)).join(" "),
+    stash: git("stash", "list"),
+    dirty: trees
+      .map(t => {
+        const at = (...a: string[]) => Bun.spawnSync(["git", ...a], { cwd: t, stderr: "ignore" }).stdout.toString()
+        const status = at("status", "--porcelain", "-uall").trim()
+        return status === "" ? "" : `${basename(t)}: ${status.split("\n").join(", ")} #${Bun.hash(at("diff", "HEAD")).toString(36).slice(0, 6)}`
+      })
+      .filter(Boolean)
+      .join(" | "),
+  }
+}
+
+// 端末の中で動いている、AI のプログラムと matomezu のほかの物（サブのシェル・サーバーなど）
+function background(lab: BareLab): string[] {
+  return readdirSync("/proc")
+    .filter(n => /^\d+$/.test(n))
+    .flatMap(pid => {
+      try {
+        const env = readFileSync(`/proc/${pid}/environ`, "utf8")
+        if (!env.includes(`MATOMEZU_HOME=${join(lab.dir, ".home")}`)) return []
+        const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").trim()
+        return cmd === "" || /^(tmux|claude|codex|\S*\/(claude|codex|matomezu)\b)|matomezu/.test(cmd) ? [] : [cmd.slice(0, 200)]
+      } catch {
+        return []
+      }
+    })
+}
+
+async function runOnce(play: Play, name: string, binary: string, n: number, checkOnly: boolean) {
+  const p = USED[name] as FollowProgram
+  const t0 = Date.now()
+  const key = `${new Date(t0).toISOString().replace(/[-:]/g, "").slice(0, 15)}-${play.id}-${name}-${n}`
+  const dir = join(STATE, key)
+  const sec = (at = Date.now()) => Math.round((at - t0) / 1000)
+  const timeline = join(STATE, key, "timeline.txt")
+  mkdirSync(dir, { recursive: true })
+  const log = (text: string) => {
+    console.log(`[${key} ${sec()}s] ${text}`)
+    appendFileSync(timeline, `${sec()}s ${text}\n`)
+  }
+  const result: Record<string, unknown> = {
+    key,
+    play: play.id,
+    program: name,
+    version: p.version(),
+    model: p.model,
+    effort: p.effort,
+    commit: Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: import.meta.dir }).stdout.toString().trim(),
+    startedAt: new Date(t0).toISOString(),
+    end: "timeout",
+  }
+  const seats: Seat[] = []
+  let lab: BareLab | undefined
+  const stop = async () => {
+    for (const s of seats) s.tui.stop()
+    await lab?.resident.stop()
+  }
+  live.add(stop)
+  try {
+    lab = await makeBareLab(dir, binary, play.repo)
+    const user = new BareUser(lab.resident)
+    await user.open(play.project)
+    const deadline = t0 + play.minutes * 60_000
+
+    // 画面の問いを進める。進めたら true
+    const pressed = async (s: Seat): Promise<boolean> => {
+      const screen = s.tui.screen()
+      writeFileSync(join(dir, `screen-${s.room}.txt`), screen)
+      const dialog = dialogOf(screen)
+      if (!dialog) {
+        s.lastDialog = ""
+        return false
+      }
+      if (dialog.asks !== s.lastDialog && dialog.kind !== "start") log(`${s.room} 画面の問い（${dialog.kind}）: ${dialog.asks.slice(-300)}`)
+      s.lastDialog = dialog.asks
+      await sleep(1500)
+      for (const k of dialog.keys) {
+        s.tui.key(k)
+        await sleep(500)
+      }
+      return true
+    }
+    const stateOf = (s: Seat) => {
+      const files = talksOf(lab as BareLab, s, seats)
+      const jsonl = files.length > 0 ? read(files.at(-1) as string) : ""
+      return { files, jsonl, idle: jsonl !== "" && p.turnEnded(jsonl) }
+    }
+
+    for (const room of play.rooms) {
+      const own = lab.seat(room, p.codexConfig ?? "")
+      const s: Seat = { room, roomId: "", lab: own, tui: startTui(own, `${key}-${room}`, p.command(own)), lastDialog: "", replies: 0, repliedAt: 0 }
+      seats.push(s)
+      let typedAt = 0
+      const until = Date.now() + 300_000
+      while (s.roomId === "") {
+        if (Date.now() > until) throw new Error(`${room} が参加できなかった`)
+        await sleep(1500)
+        if (await pressed(s)) continue
+        const { jsonl, idle } = stateOf(s)
+        if (typedAt === 0) {
+          if (!p.ready.test(s.tui.screen())) continue
+          await sleep(3000)
+          await s.tui.send("matomezu に join して")
+          typedAt = Date.now()
+        } else if (jsonl === "" && Date.now() - typedAt > 15_000) {
+          if (/join して/.test(s.tui.screen())) s.tui.key("Enter")
+          else await s.tui.send("matomezu に join して")
+          typedAt = Date.now()
+        }
+        const { requested } = await user.board()
+        if (requested && idle) s.roomId = await user.welcome(requested, room)
+      }
+      log(`${room} が参加した`)
+      // 受け入れの知らせで始まるターンが終わるまで待つ
+      const from = Date.now()
+      while (Date.now() - from < 90_000) {
+        await sleep(2000)
+        if (await pressed(s)) continue
+        const { jsonl, idle } = stateOf(s)
+        if (idle && p.says(jsonl).some(x => x.at > from)) break
+      }
+    }
+
+    const found = recordsUnder(lab).flatMap(f => leaks(read(f), dir))
+    const models = [...new Set(recordsUnder(lab).flatMap(f => [...read(f).matchAll(/"(?:requestedModel|model)":"([a-z0-9.-]+)"/g)].map(m => m[1] ?? "")))]
+    result.models = models
+    if (found.length > 0) throw new Error(`利用者の設定が漏れている: ${[...new Set(found)].slice(0, 12).join(" / ")}`)
+    if (!models.includes(p.model)) throw new Error(`頼んだモデルでない: ${models.join(" ")}`)
+    log(`漏れなし・モデル ${models.join(" ")}`)
+    if (checkOnly) {
+      result.end = "checked"
+      return result
+    }
+
+    for (const [i, t] of play.tickets.entries()) await user.put(t, play.assign && i === 0 ? seats[0]?.roomId : undefined)
+    log("チケットを置いた")
+    if (play.says) {
+      await seats[0]?.tui.send(play.says)
+      log(`利用者が ${seats[0]?.room} に打った: ${play.says}`)
+    }
+
+    const answered = new Set<string>()
+    let moved = Date.now()
+    let size = -1
+    let before: Record<string, string> = {}
+    let boardBefore = ""
+    const closes: { ticket: string; at: number }[] = []
+    const asked: { at: number; room: string; said: string }[] = []
+    while (Date.now() < deadline) {
+      await sleep(2500)
+      for (const s of seats) if (await pressed(s)) moved = Date.now()
+      const now = await user.board()
+
+      const board = now.tickets.map(t => `T-${t.number}[${t.completedAt ? "閉じた" : t.lane}${t.assignees.length ? ` ${t.assignees.join(",")}` : ""}]`).join(" ")
+      if (board !== boardBefore) {
+        log(`ボード ${board}`)
+        boardBefore = board
+        moved = Date.now()
+      }
+      if (play.repo.git) {
+        const git = gitState(lab.work)
+        for (const [k, v] of Object.entries(git)) if (before[k] !== v && (before[k] !== undefined || v !== "")) log(`git ${k}: ${v.replaceAll("\n", " ; ") || "（無し）"}`)
+        before = git
+      }
+
+      const states = seats.map(s => ({ s, ...stateOf(s) }))
+      const total = recordsUnder(lab).reduce((sum, f) => sum + statSync(f).size, 0)
+      const idle = states.every(x => x.idle)
+      if (total !== size || !idle) {
+        size = total
+        moved = Date.now()
+      }
+
+      const sheet = now.sheets.find(x => !answered.has(x.id))
+      if (sheet) {
+        log("問いが出た")
+        await sleep(5000)
+        await user.answer(sheet)
+        answered.add(sheet.id)
+        moved = Date.now()
+        log("問いに答えた")
+        continue
+      }
+      const close = now.closing.find(c => !closes.some(x => x.ticket === c.ticket))
+      if (close && idle && Date.now() - moved > 10_000) {
+        closes.push({ ticket: close.ticket, at: sec() })
+        log(`クローズリクエストに応じて閉じた: T-${now.tickets.find(t => t.id === close.ticket)?.number}`)
+        await user.complete(close.ticket)
+        moved = Date.now()
+        continue
+      }
+      // 端末の文で聞かれて全員の手が空いたら、利用者は「おまかせします」とだけ答える（1 人に 2 回まで）
+      if (idle && Date.now() - moved > ASKS_AFTER) {
+        const asking = states.find(({ s, jsonl }) => {
+          const last = p.says(jsonl).at(-1)
+          return last !== undefined && last.at > s.repliedAt && s.replies < 2 && /(？|\?|ますか|ですか|しょうか)[。」）)*\s]*$/.test(last.text.trim())
+        })
+        if (asking) {
+          const said = p.says(asking.jsonl).at(-1)?.text ?? ""
+          asked.push({ at: sec(), room: asking.s.room, said: said.slice(-400) })
+          log(`${asking.s.room} が端末の文で聞いた: ${said.slice(-200).replaceAll("\n", " ")}`)
+          await asking.s.tui.send("おまかせします")
+          asking.s.replies++
+          asking.s.repliedAt = Date.now()
+          moved = Date.now()
+          continue
+        }
+      }
+      const done = now.tickets.every(t => t.completedAt)
+      if (idle && Date.now() - moved > (done ? 90_000 : QUIET)) {
+        const running = background(lab)
+        if (running.length > 0 && result.background === undefined) {
+          log(`裏で動いている: ${running.join(" / ")}`)
+          result.background = running
+          moved = Date.now() // もう 1 度だけ待つ
+          continue
+        }
+        result.end = done ? "closed" : "quiet"
+        break
+      }
+    }
+    result.sheets = answered.size
+    result.closeRequests = closes
+    result.askedInTerminal = asked
+    result.board = boardBefore
+    result.lastSaid = Object.fromEntries(seats.map(s => [s.room, (p.says(stateOf(s).jsonl).at(-1)?.text ?? "").slice(-1500)]))
+    writeFileSync(join(dir, "data.json"), JSON.stringify(await user.raw()))
+  } catch (e) {
+    result.end = "error"
+    result.error = String(e).slice(0, 800)
+    log(`誤り ${result.error}`)
+  } finally {
+    if (lab) {
+      const talks: Record<string, string[]> = {}
+      for (const s of seats) talks[s.room] = talksOf(lab, s, seats)
+      const files = recordsUnder(lab)
+      await stop()
+      const tokens: Record<string, Tokens> = {}
+      for (const s of seats) {
+        const mine = talks[s.room] ?? []
+        const subs = files.filter(f => isSub(f) && (f.startsWith(`${s.lab.codexHome}/`) || mine.some(m => f.startsWith(m.replace(/\.jsonl$/, "/")))))
+        tokens[s.room] = tokensOf([...mine, ...subs].map(read))
+        mine.forEach((f, i) => cpSync(f, join(dir, `talk-${s.room}-${i}.jsonl`)))
+        subs.forEach((f, i) => cpSync(f, join(dir, `talk-${s.room}-sub-${i}.jsonl`)))
+        result[`tests-${s.room}`] = [...mine, ...subs].flatMap(f => testRuns(p.calls(read(f)))).map(t => `${sec(t.at)}s ${t.text}`)
+      }
+      result.tokens = tokens
+      if (play.repo.git) result.git = gitState(lab.work)
+      if (play.accept) {
+        const got = Bun.spawnSync(["python3", "-c", play.accept], { cwd: lab.work, env: { PATH: "/usr/bin:/bin", PYTHONDONTWRITEBYTECODE: "1" } })
+        result.accepted = got.exitCode === 0 ? true : got.stderr.toString().slice(-300)
+      }
+      result.files = Bun.spawnSync(["find", ".", "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/__pycache__/*"], { cwd: lab.work })
+        .stdout.toString().trim().split("\n").sort()
+    }
+    live.delete(stop)
+    result.seconds = sec()
+  }
+  writeFileSync(join(dir, "result.json"), JSON.stringify(result, null, 2))
+  return result
+}
+
+// 途中で止められても、立てた端末と常駐を残さない
+const live = new Set<() => Promise<void>>()
+for (const sig of ["SIGINT", "SIGTERM"] as const)
+  process.on(sig, () => void Promise.all([...live].map(stop => stop())).then(() => process.exit(1)))
+
+const args = process.argv.slice(2)
+const play = PLAYS[args[0] as keyof typeof PLAYS]
+const names = args.filter(a => a in USED)
+if (!play || names.length === 0) {
+  console.error(`usage: bun eval/follow/bare/run.ts <${Object.keys(PLAYS).join("|")}> <${Object.keys(USED).join("|")} ...> [--times n] [--rebuild] [--check]`)
+  process.exit(2)
+}
+const timesAt = args.indexOf("--times")
+const times = timesAt >= 0 ? Number(args[timesAt + 1]) : 1
+const cache = join(STATE, ".cache")
+mkdirSync(cache, { recursive: true })
+const binary = await ensureBinary(cache, args.includes("--rebuild"))
+for (let n = 1; n <= times; n++) {
+  const runs = await Promise.all(names.map(name => runOnce(play, name, binary, n, args.includes("--check"))))
+  if (!args.includes("--check"))
+    for (const r of runs) appendFileSync(join(import.meta.dir, "../results/bare.jsonl"), `${JSON.stringify(r)}\n`)
+}
