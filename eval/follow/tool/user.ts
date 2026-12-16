@@ -12,7 +12,7 @@ export interface Seen {
 }
 
 export class User {
-  private project = ""
+  protected project = ""
   private lane = ""
   private room = ""
   private ticket = ""
@@ -25,7 +25,7 @@ export class User {
   }
 
   // 窓の id（client）を名乗らないと、窓のアクションとみなされず、AI への知らせが出ない
-  private async act(action: string, args: object, on?: object): Promise<Any> {
+  protected async act(action: string, args: object, on?: object): Promise<Any> {
     const res = await fetch(`${this.r.url}/api/perform`, {
       method: "POST",
       headers: { ...this.headers(), "Content-Type": "application/json" },
@@ -36,7 +36,7 @@ export class User {
     return got.result ?? got.results?.[0]
   }
 
-  private async data(): Promise<Any> {
+  protected async data(): Promise<Any> {
     const res = await fetch(`${this.r.url}/api/data`, { headers: this.headers() })
     return res.json()
   }
