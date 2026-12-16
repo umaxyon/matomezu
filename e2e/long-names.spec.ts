@@ -76,24 +76,29 @@ const settingsWidths = async (page: Page) => {
 
 test("設定画面は、左の並びが広がった分だけダイアログも広がり、どちらも上限で止まる", async ({ page }) => {
   const { tabs, read } = await settingsWidths(page)
-  const before = await read()
-  expect(before.dialog).toBe(720)
   const rename = (name: string) =>
     tabs
       .getByRole("tab")
       .nth(1)
       .evaluate((el, text) => {
         el.textContent = text
+        el.setAttribute("data-title", text)
       }, name)
+  const before = await read()
+  expect(before.dialog - before.tabs).toBeCloseTo(720 - 160, 0)
   await rename("Cuadernos de las salas de trabajo")
   const wider = await read()
   expect(wider.tabs).toBeGreaterThan(before.tabs)
-  expect(wider.dialog - before.dialog).toBeCloseTo(wider.tabs - before.tabs, 0)
+  expect(wider.dialog - wider.tabs).toBeCloseTo(720 - 160, 0)
   expect(wider.panel).toBeCloseTo(before.panel, 0)
+  // 一番長い名前を選んでも（太字になる）、幅は動かない
+  await tabs.getByRole("tab").nth(1).click()
+  await expect(tabs.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true")
+  expect((await read()).tabs).toBeCloseTo(wider.tabs, 0)
   await rename("とても長い名前".repeat(20))
   const longest = await read()
+  expect(longest.tabs).toBe(260)
   expect(longest.dialog).toBe(820)
-  expect(longest.tabs - before.tabs).toBe(100)
   // 窓が狭ければ、ダイアログは窓に収まる
   await page.setViewportSize({ width: 760, height: 700 })
   expect((await read()).dialog).toBe(728)
