@@ -249,7 +249,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
           className={styles.editor}
           label={t("Caption")}
           value={draft}
-          style={{ left: ART_LOOK.padX, top: text.y, width: room }}
+          style={{ left: ART_LOOK.padX, top: text.y, width: room, whiteSpace: "pre-wrap" }}
         />
       ) : (
         lines.length > 0 && (
