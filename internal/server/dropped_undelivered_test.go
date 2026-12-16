@@ -148,6 +148,13 @@ func TestADroppedNoticeIsTakenOnce(t *testing.T) {
 	if got := noticeOf(t, aURL, s1); got != "" {
 		t.Fatalf("s1 was told %q", got)
 	}
+	// 先をもう行って覚えの無い 1 通を捨てた知らせは、送った控えが無ければ、送り手の AI にも知らせない
+	if !a.receiveNotApproved(notice("e3", dropLeft)) {
+		t.Fatal("a dropped notice nobody remembers was left to the AI")
+	}
+	if got := noticeOf(t, aURL, s1); got != "" {
+		t.Fatalf("s1 was told %q", got)
+	}
 	if _, log := tally(t, a, id); len(log) != 2 {
 		t.Fatalf("log = %q", log)
 	}

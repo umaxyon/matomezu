@@ -267,15 +267,20 @@ func (h *Hub) peerDropped(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, struct{}{})
 }
 
-// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を、控えにある送り手の参加者に流す（控えに無い・送り手が受け入れ済みでなければ何もしない。同じ封筒の知らせは 1 度だけ）
+// receiveDropped は、ホスト fromHost から届いた、捨てた知らせ n を受ける（h.mu を持たずに呼ぶ）
 func (h *Hub) receiveDropped(fromHost string, n droppedNotice) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.tellSentDroppedHeld(fromHost, n)
+}
+
+// tellSentDroppedHeld は、ホスト fromHost が捨てた 1 通 n を、控えにある送り手の参加者に流す（控えに無い・送り手が受け入れ済みでなければ何もしない。
+// 同じ封筒の知らせは 1 度だけ。h.mu を持って呼ぶ）
+func (h *Hub) tellSentDroppedHeld(fromHost string, n droppedNotice) {
 	e := h.entrance.Load()
 	if e == nil {
 		return
 	}
-	label, _, _ := e.peers.labelOf(fromHost)
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	key := sentAwayKey(fromHost, n.ID)
 	sent, ok := h.sentAway.get(key)
 	if !ok {
@@ -285,5 +290,6 @@ func (h *Hub) receiveDropped(fromHost string, n droppedNotice) {
 	if !h.acceptedHeld(sent.from) {
 		return
 	}
+	label, _, _ := e.peers.labelOf(fromHost)
 	h.enqueueWake(wakeItem{participant: sent.from, kind: wakeDropped, line: droppedLine(sent.to, label, sent.gist, n.Why), peer: fromHost})
 }

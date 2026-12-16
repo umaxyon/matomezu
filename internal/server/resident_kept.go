@@ -89,7 +89,7 @@ func (h *Hub) saveRepliesLocked() {
 	putResident(h.store, repliesRecord, kept, &h.repliesKept)
 }
 
-// keptReceive は、置き場所に残す、承認を待つかもしれない 1 通（覚えの鍵と、届かなかった結果の先 pendingReceive）。
+// keptReceive は、置き場所に残す、届かなかった結果の先 pendingReceive（ほかのホストへ運んだ 1 通の覚えならその鍵も。キューの 1 通と承認待ちが持つ物は鍵が無い）。
 // 1 つの頼みから広がる数（spent）は覚えた時点の数で残し、行う前に決まった断り（failed）は残さない（行うときに理由を書く）
 type keptReceive struct {
 	Key         string                      `json:"key,omitempty"`
