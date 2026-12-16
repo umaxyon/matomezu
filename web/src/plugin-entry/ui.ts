@@ -11,6 +11,8 @@ export {
   type ArchivePreviewAnswer,
   AreaModal,
   AskedAnswers,
+  AskedOpener,
+  type AskedPlace,
   type AskedRef,
   AtCorner,
   AvatarView,
