@@ -2,16 +2,10 @@
 // 名前の当たる物には、そのあと常駐が番号を付ける）。
 // 書庫の画面では名前の変更とゴミ箱をメニューに出さない（当たる名前への変更と、言語を変えて当たるときの断りは、
 // test/plugins/base/system-folders.test.ts と internal/server/same_titles_test.go が見る）
-import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { expect, test } from "./fixtures"
+import { aiPerform, langWritten } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBooks } from "./helpers/stored"
-
-// 窓が利用者の設定に言語を書くまで待つ
-const langWritten = async (page: Page, pack: string) =>
-  expect
-    .poll(async () => await (await page.request.get("/api/ai/settings", { headers: await joinedAiAuth() })).text())
-    .toContain(pack)
 
 test("日本語のブラウザで初めて開くと、書庫ホームの先頭にドキュメントが在り、右クリックのメニューに名前の変更とゴミ箱が出ない", async ({
   page,
