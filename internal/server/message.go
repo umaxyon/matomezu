@@ -58,8 +58,11 @@ type Envelope struct {
 	Reply bool `json:"reply,omitempty"`
 	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
 	InReplyTo string `json:"inReplyTo,omitempty"`
-	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
+	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）か、受け取られる前に捨てたら、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
 	Undelivered bool `json:"undelivered,omitempty"`
+	// Dropped は、キャンセルの知らせの封筒だけが持つ: 承認待ちのまま終わったのでなく、受け取られる前に捨てた訳（dropLeft・dropOverflow）。
+	// 無ければ承認待ちのまま終わった物として読む（これを持たない版のホストからの封筒も）
+	Dropped string `json:"dropped,omitempty"`
 	// Assets は、レシーバー宛ての封筒が添えるアセットの id。受けたホストは、レシーバーを行う前に、送ったホストへ取りに行く（peer_asset.go）
 	Assets []string `json:"assets,omitempty"`
 }
@@ -212,7 +215,7 @@ type delivery struct {
 	reply  *engine.ReceiverDestination
 	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
 	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
-	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったときに行う届かなかった結果の先（peer_payload.go）
+	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったか、このホストの中で受け取られる前に捨てたときに行う届かなかった結果の先（peer_payload.go）
 	toHost string
 	failed *pendingReceive
 	// pinned は、送り先の参加者を名指した 1 通か（matomezu ペイロードの送り先の Participant。引き継いだ参加者へ移さない）
@@ -250,7 +253,7 @@ func (h *Hub) deliver(d delivery) bool {
 		h.rallyResetHeld(d.to)
 		head := userPayloadHead()
 		body := h.replyBody(d)
-		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true, envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned})
+		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true, envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, failed: d.failed})
 		return true
 	}
 	if !d.unrallied && !h.rallyPasses(d) {
@@ -272,7 +275,7 @@ func (h *Hub) deliver(d delivery) bool {
 	head := messageHead(e.From.Workroom, d.asUser)
 	body := h.replyBody(d)
 	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: d.asUser,
-		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned}
+		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, failed: d.failed}
 	if e.Sender == "ai" {
 		it.from, it.fromRoom = d.from, e.From.Workroom
 	}

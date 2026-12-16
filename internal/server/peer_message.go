@@ -222,6 +222,9 @@ func fitsBody(env Envelope) bool {
 	if !(fitsName(env.To.Workroom) || (env.Cancel != "" && env.Undelivered && env.To.Workroom == "")) || len(env.Args) > 0 || env.Hops != 0 || env.Spent != 0 {
 		return false
 	}
+	if env.Dropped != "" && (env.Cancel == "" || dropReason(env.Dropped) == "") {
+		return false
+	}
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
@@ -328,7 +331,7 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
-	h.approvalWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[approvalWaitHost(k)] })
+	h.undeliveredWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[undeliveredWaitHost(k)] })
 	if len(h.pending) > 0 && len(h.takePendingHeld(func(p pendingMessage) bool { return !known[p.SenderHost] })) > 0 {
 		h.pendingChangedHeld()
 	}
