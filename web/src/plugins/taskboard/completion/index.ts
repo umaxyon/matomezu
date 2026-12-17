@@ -5,7 +5,15 @@
 // 管理者のワークルームの AI には、担当のワークルームの今の作業が替わった知らせ（base の作業が替わったときのフォローステップ）が届く
 import { z as zod } from "zod"
 import { type ActionContext, isUser, NO_RECORD } from "../../../plugin-api"
-import { MAIL, mailAdded, mailNumbered, okayedToClose, READS_OKAYED_CLOSE_REQUESTS, readsMailSender } from "../../base"
+import {
+  MAIL,
+  mailAdded,
+  mailNumbered,
+  okayedReaderIn,
+  okayedToClose,
+  READS_OKAYED_CLOSE_REQUESTS,
+  readsMailSender,
+} from "../../base"
 import { type By, byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { inDoneLane } from "../project"
@@ -14,8 +22,6 @@ import { TICKET } from "../ticket"
 import { ticketLabel } from "../ticket/label"
 import { HISTORY, TOPIC } from "../ticket-history"
 import { COMPLETED_REPORT_MAX, TICKET_COMPLETED_MAIL } from "./completed-mail"
-
-const CLOSE_REQUEST = "@matomezu/base:close-request"
 
 export { TICKET_COMPLETED_MAIL }
 
@@ -93,7 +99,7 @@ function unaskedMail(
   props: { label: string; name: string; report?: string },
 ) {
   if (by.kind !== "ai") return undefined
-  if (okayedToClose(Object.values(ctx.records?.[CLOSE_REQUEST] ?? {}), work)) return undefined
+  if (okayedToClose(okayedReaderIn(ctx), work)) return undefined
   const added = mailAdded(mailNumbered(ctx), {
     mail: TICKET_COMPLETED_MAIL.id,
     from: by.workroom.name,

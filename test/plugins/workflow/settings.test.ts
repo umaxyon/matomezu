@@ -192,7 +192,7 @@ test("守りは初めの値と違う物だけを残し、利用者だけが変�
   expect(x.save({ kind: "guard", guard: "goOnNudge", on: false }).ok).toBe(true)
   expect(x.settings().guards).toEqual({ goOnNudge: false })
   expect([merge(), goOn()]).toEqual([true, false])
-  expect(stall()).toEqual({ stalled: true, notice: "", plugin: "" })
+  expect(stall()).toEqual({ stalled: true })
 
   expect(x.save({ kind: "guard", guard: "mergeNudge", on: false }).ok).toBe(true)
   expect(x.save({ kind: "guard", guard: "goOnNudge", on: true }).ok).toBe(true)

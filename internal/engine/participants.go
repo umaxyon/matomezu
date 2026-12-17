@@ -144,25 +144,28 @@ type StallFacts struct {
 	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
 }
 
-// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
-// 作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled bool, notice, plugin string, err error) {
+// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、AI に知らせるか told と、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
+// 停滞していても知らせないとき（続行催促が止められている）は told が false で、停滞の印だけを出す。作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled, told bool, notice, plugin string, err error) {
 	b, err := json.Marshal(facts)
 	if err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
 	var got struct {
-		Stalled bool   `json:"stalled"`
-		Notice  string `json:"notice"`
-		Plugin  string `json:"plugin"`
+		Stalled bool    `json:"stalled"`
+		Notice  *string `json:"notice"`
+		Plugin  string  `json:"plugin"`
 	}
 	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()))), &got); err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
-	return got.Stalled, got.Notice, got.Plugin, nil
+	if got.Notice == nil {
+		return got.Stalled, false, "", got.Plugin, nil
+	}
+	return got.Stalled, true, *got.Notice, got.Plugin, nil
 }
 
 // HostPerform は、常駐が利用者として行う 1 つ: アクション Action を、引数 Args で（Record は宛先のレコード。無ければ空）

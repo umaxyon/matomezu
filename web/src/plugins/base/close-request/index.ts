@@ -174,25 +174,26 @@ function closeRequestReads(actor: Actor): readonly RecordRead[] {
 const rulesReads = (catalog: CoreCatalog): readonly RecordRead[] =>
   closeRequestRulesReadsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })) as readonly RecordRead[]
 
-// クローズリクエストの並び found のうち、作業 work の OK 済みの物（どのワークルームの物も）
-const okayedAmong = (found: readonly unknown[], work: WorkKey): CloseRequest[] =>
-  found.flatMap(r => {
-    const request = CLOSE_REQUEST.record.safeParse(r).data
-    return request && request.state === "okayed" && sameWorkKey(request.work, work) ? [request] : []
-  })
-
-// アクションが読んだクローズリクエスト（ctx.records）のうち、作業 work の OK 済みの物
-const okayedRead = (ctx: ActionContext, work: WorkKey): CloseRequest[] =>
-  okayedAmong(Object.values(ctx.records?.[CLOSE_REQUEST.id] ?? {}), work)
-
-// OK 済みのクローズリクエスト（どのワークルームの物も）を読む宣言。okayedToClose に渡す並びを読むのに使う
+// OK 済みのクローズリクエスト（どのワークルームの物も）を読む宣言。読んだ物は okayedReaderIn で okayedToClose に渡す
 export const READS_OKAYED_CLOSE_REQUESTS = (): RecordRead[] => [
   { subject: CLOSE_REQUEST.id, where: [{ key: "state", eq: "okayed" }] },
 ]
 
-// 読んだクローズリクエストの並び found に、作業 work を AI が閉じてよい利用者の OK（AI が閉じるの OK 済み）が在るか
-export const okayedToClose = (found: readonly unknown[], work: WorkKey): boolean =>
-  okayedAmong(found, work).some(r => r.afterOk === "ai-closes")
+// アクションが READS_OKAYED_CLOSE_REQUESTS で読んだ物（ctx.records）の読み口。レコードが対象のアクションは ctx.find を持たないので、読んだ物から答える
+export const okayedReaderIn = (ctx: Pick<ActionContext, "records">): Pick<RecordReader, "find"> => ({
+  find: subject => Object.values(ctx.records?.[subject] ?? {}),
+})
+
+// 読み口 read の、作業 work の OK 済みのクローズリクエスト（どのワークルームの物も）
+const okayedFor = (read: Pick<RecordReader, "find">, work: WorkKey): CloseRequest[] =>
+  read.find(CLOSE_REQUEST.id, [{ key: "state", eq: "okayed" }]).flatMap(r => {
+    const request = CLOSE_REQUEST.record.safeParse(r).data
+    return request && request.state === "okayed" && sameWorkKey(request.work, work) ? [request] : []
+  })
+
+// 読み口 read に、作業 work を AI が閉じてよい利用者の OK（AI が閉じるの OK 済み）が在るか
+export const okayedToClose = (read: Pick<RecordReader, "find">, work: WorkKey): boolean =>
+  okayedFor(read, work).some(r => r.afterOk === "ai-closes")
 
 // OK 済みのクローズリクエスト id について、AI に伝える文（closeAction は作業を閉じるアクションの id。分からなければ undefined）
 function okayedText(id: string, afterOk: AfterOk, closeAction?: string): string {
@@ -266,15 +267,16 @@ function closeRequestOpened(
       declined: `your workroom has close request ${idInText(asking.id)} asking: withdraw it first (close-request-withdraw) to ask again`,
     }
   // OK 済みの物: AI が閉じる物があれば、尋ね直さずに取り込んで閉じる。もう一度尋ねる物があれば、これが 2 回目（OK で閉じる）
-  const okayed = okayedRead(ctx, room.work)
+  const okayed = okayedFor(okayedReaderIn(ctx), room.work)
   const toClose = okayed.find(r => r.afterOk === "ai-closes")
   if (toClose)
     return {
       declined: `the user already pressed OK on close request ${idInText(toClose.id)}: deliver your current work and close it, or withdraw that close request (close-request-withdraw) with its reason`,
     }
-  const rules = rulesOf?.(room.work) ?? { afterOk: "close" as const, report: false }
+  const rules = rulesOf?.(room.work) ?? { afterOk: "close" as const, asksChecks: false }
   const afterOk: AfterOk = okayed.some(r => r.afterOk === "ask-again") ? "close" : rules.afterOk
-  if (rules.report && (args.checked === undefined || args.unchecked === undefined))
+  if (rules.refusal !== undefined) return { declined: rules.refusal }
+  if (rules.asksChecks && (args.checked === undefined || args.unchecked === undefined))
     return {
       declined:
         "your project's workflow asks you to tell what you checked and what you did not: give checked and unchecked (each a list of short lines, an empty list if there is none), and ask again",
@@ -365,7 +367,7 @@ export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
       ...(args.reason ? { reason: args.reason } : {}),
     })
     // 2 回目を取り下げたら、同じ作業の 1 回目の OK も取り下げる（1 回目からやり直す）
-    const first = now.state === "asking" ? okayedRead(ctx, now.work).filter(r => r.id !== now.id) : []
+    const first = now.state === "asking" ? okayedFor(okayedReaderIn(ctx), now.work).filter(r => r.id !== now.id) : []
     return {
       next: withdrawn(now),
       others: first.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: withdrawn(r) })),

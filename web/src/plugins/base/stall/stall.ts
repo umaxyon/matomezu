@@ -90,12 +90,12 @@ export interface StallFacts {
   readonly turnStartedAt?: string
 }
 
-// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
+// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）。
+// 停滞していても AI に知らせないとき（続行催促が止められている）は、notice と plugin を持たない（印だけを出す）
 export type StallAnswer =
   | { readonly stalled: false }
+  | { readonly stalled: true; readonly notice?: undefined }
   | { readonly stalled: true; readonly notice: string; readonly plugin: string }
-  // 停滞しているが、AI には知らせない（続行催促が止められている。印は出す）
-  | { readonly stalled: true; readonly notice: ""; readonly plugin: "" }
 
 const NO_STALL: StallAnswer = { stalled: false }
 
@@ -197,7 +197,7 @@ function workroomStallIn(
   if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined) return NO_STALL
-  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { stalled: true, notice: "", plugin: "" }
+  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { stalled: true }
   return {
     stalled: true,
     notice: stallNoticeOf(workTitleOf(catalog, read, work), nowMs - called),

@@ -5,9 +5,18 @@ import { ASSIGNMENT } from "./assignment"
 import { kit } from "./kit"
 import { programOf } from "./program"
 import { promptText } from "./prompts"
-import { COMMON, empty, enabled, PROJECT_SCENES, type Scene, type Settings, type Target, WORKFLOW } from "./settings"
+import {
+  COMMON,
+  empty,
+  enabled,
+  PROJECT_SCENES,
+  type Scene,
+  type Settings,
+  type Target,
+  TICKET,
+  WORKFLOW,
+} from "./settings"
 
-const TICKET = "@matomezu/taskboard:ticket"
 const CURRENT = "@matomezu/taskboard:current-work"
 const READS = [TICKET, CURRENT, ASSIGNMENT.id, WORKFLOW.id] as const
 const EVENT = z.enum(["all", "work", "role", "note", "message", "stall"])

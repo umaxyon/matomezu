@@ -394,6 +394,7 @@ test("matomezu が出す名前", () => {
     "nextZoomStep",
     "numberText",
     "occursOnce",
+    "okayedReaderIn",
     "okayedToClose",
     "onlySelected",
     "openedPage",
