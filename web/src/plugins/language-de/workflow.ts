@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const DE_WORKFLOW = {
+  "@matomezu/workflow:On": "Ein",
+  "@matomezu/workflow:Off": "Aus",
   "@matomezu/workflow:Workflow": "Workflow",
   "@matomezu/workflow:Workflow description": "Anweisungen für KI je Schritt",
   "@matomezu/workflow:Models": "Modelle",

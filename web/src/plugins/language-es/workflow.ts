@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ES_WORKFLOW = {
+  "@matomezu/workflow:On": "Activado",
+  "@matomezu/workflow:Off": "Desactivado",
   "@matomezu/workflow:Workflow": "Flujo de trabajo",
   "@matomezu/workflow:Workflow description": "Instrucciones para la IA en cada etapa",
   "@matomezu/workflow:Models": "Modelos",
