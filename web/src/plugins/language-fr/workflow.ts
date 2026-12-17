@@ -61,5 +61,8 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:goOnNudge": "Relancer une IA arrêtée",
   "@matomezu/workflow:goOnNudge help":
     "Quand l’IA s’arrête avant la fin de son ticket sans vous attendre, matomezu lui demande de continuer, avec le texte de cette étape. Désactivé, la marque de l’IA montre quand même qu’elle s’est arrêtée.",
+  "@matomezu/workflow:showByMail": "Ne pas laisser les IA ouvrir l’écran ; elles indiquent l’endroit par courrier",
+  "@matomezu/workflow:showByMail help":
+    "Même si vous demandez à une IA de montrer un livre ou une page, votre écran ne change pas. Elle envoie un courrier, et vous ouvrez l’endroit depuis le courrier quand vous voulez.",
   "@matomezu/workflow:Changed": "L’utilisation de Git a changé dans une autre fenêtre. Annulez et rouvrez l’éditeur.",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -247,6 +247,26 @@ func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
 }
 
+// WorkroomShowRefusal は、ワークルーム workroom の AI の show を、プラグインが断るか（断るなら AI に渡す文 detail と答えたプラグイン plugin。断らなければどちらも空）。
+// 断るかはレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomShowRefusal(workroom string, src Source) (detail, plugin string, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	got := e.showRefusal(workroom)
+	if got == "" {
+		return "", "", nil
+	}
+	var refusal struct {
+		Detail string `json:"detail"`
+		Plugin string `json:"plugin"`
+	}
+	if err := json.Unmarshal([]byte(got), &refusal); err != nil {
+		return "", "", err
+	}
+	return refusal.Detail, refusal.Plugin, nil
+}
+
 // WorkroomWorkKey は、ワークルーム workroom の作業のレコード（作業中でなければ nil）。作業はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WorkroomWorkKey(workroom string, src Source) (key *WorkKey, err error) {
 	defer e.lock(&err)()

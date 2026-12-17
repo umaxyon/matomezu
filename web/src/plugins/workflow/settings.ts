@@ -17,6 +17,7 @@ export const LIMIT = 600
 const GUARDS = {
   mergeNudge: { scene: "deliver", initial: true },
   goOnNudge: { scene: "stall", initial: true },
+  showByMail: { scene: "join", initial: true },
 } as const satisfies Record<string, { scene: Scene; initial: boolean }>
 export type Guard = keyof typeof GUARDS
 const GUARD = z.enum(Object.keys(GUARDS) as [Guard, ...Guard[]])
@@ -68,6 +69,15 @@ export const WORKFLOW = kit.defineSubject({
   boundRecords: [
     { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
   ],
+  // 全プロジェクト共通の守りが On なら、AI に画面を開かせず、郵便で場所を知らせさせる
+  aiShowRule: {
+    reads: [kit.name("workflow")],
+    refusalFor: (_workroom, read) => {
+      const common = SETTINGS.safeParse(read.record(kit.name("workflow"), COMMON)).data
+      if (!(common ? guarded(common, "showByMail") : GUARDS.showByMail.initial)) return undefined
+      return "The user's workflow keeps AIs from opening books or pages on the user's screen. To point the user at a book, a page or a record, send a mail with @matomezu/base:mail-send and its to."
+    },
+  },
 })
 const CHANGE = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("git"), git: z.enum(GIT) }),

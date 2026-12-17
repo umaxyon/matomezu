@@ -325,7 +325,7 @@ func TestAICannotTrashAPageOutsideBooksOnAScreen(t *testing.T) {
 func TestShowReadsAPageAlone(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, entriesStore(t))
-	auth := writerAI(t, s.URL)
+	auth := showingAI(t, s.URL)
 	a := listen(t, s.URL)
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"stage":"s1","stages":[{"id":"s1"}],"canSplit":true},"focused":true}`, nil)

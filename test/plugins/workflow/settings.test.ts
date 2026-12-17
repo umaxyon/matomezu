@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
+import { showRefusalIn } from "../../../web/src/plugins/base"
 import {
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
@@ -198,4 +199,17 @@ test("守りは初めの値と違う物だけを残し、利用者だけが変�
   expect([merge(), goOn()]).toEqual([false, true])
   expect(x.save({ kind: "guard", guard: "mergeNudge", on: true }).ok).toBe(true)
   expect(x.settings()).not.toHaveProperty("guards")
+})
+
+test("AI に画面を開かせない守りは全プロジェクト共通で初めから On。Off にすると show を断らない", () => {
+  const x = setup()
+  const refusal = () => showRefusalIn(CORE_CATALOG, sourceOf(x.now().records as Records), x.b)
+  expect(refusal()).toEqual({
+    plugin: "@matomezu/workflow",
+    detail: expect.stringContaining("@matomezu/base:mail-send"),
+  })
+  expect(x.save({ kind: "guard", guard: "showByMail", on: false }).ok).toBe(true)
+  expect(x.settings(COMMON).guards).toEqual({ showByMail: false })
+  expect(x.settings()).toBeUndefined()
+  expect(refusal()).toBeUndefined()
 })

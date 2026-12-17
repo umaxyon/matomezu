@@ -59,5 +59,8 @@ export const ES_WORKFLOW = {
   "@matomezu/workflow:goOnNudge": "Pedir a una IA detenida que continúe",
   "@matomezu/workflow:goOnNudge help":
     "Cuando la IA se detiene antes de terminar su ticket sin esperarte, matomezu le pide que continúe, con el texto de este paso. Desactivado, la marca de la IA sigue mostrando que se detuvo.",
+  "@matomezu/workflow:showByMail": "No dejar que las IA abran la pantalla; que indiquen el lugar por correo",
+  "@matomezu/workflow:showByMail help":
+    "Aunque pidas a una IA que muestre un libro o una página, tu pantalla no cambia. Envía un correo y abres el lugar desde él cuando quieras.",
   "@matomezu/workflow:Changed": "El uso de Git cambió en otra ventana. Cancela la edición y vuelve a abrirla.",
 } as const satisfies Partial<Record<MessageKey, string>>

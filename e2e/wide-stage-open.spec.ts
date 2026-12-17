@@ -1,6 +1,7 @@
 // 左右に分けたステージの片方が隠れている間（「□」で広げた・右サイドパネルを開いた）に、隠れた側のブックを書庫から開くか AI が開くと、左右が見える形に戻す
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { allowAiShow } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -43,6 +44,7 @@ test("片方が印刷プレビューの間に AI が隣のブックを開くと�
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   await page.goto(stagesUrl([{ book: "b1" }, { book: "b2" }]))
   await expect(divider(page)).toHaveCount(1)
   await pickFromMenu(page, "印刷プレビュー")

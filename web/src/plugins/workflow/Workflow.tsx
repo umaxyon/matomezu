@@ -71,10 +71,11 @@ function useModels() {
   }
   return models
 }
-const GUARD_HELP = { mergeNudge: "mergeNudge help", goOnNudge: "goOnNudge help" } as const satisfies Record<
-  Guard,
-  string
->
+const GUARD_HELP = {
+  mergeNudge: "mergeNudge help",
+  goOnNudge: "goOnNudge help",
+  showByMail: "showByMail help",
+} as const satisfies Record<Guard, string>
 const programs: Target[] = [{ program: "Claude" }, { program: "Codex" }]
 const targetKey = (target?: Target) => JSON.stringify([target?.program, target?.model])
 const label = (target: Target) => (target.model ? `${target.model} · ${target.program}` : target.program)

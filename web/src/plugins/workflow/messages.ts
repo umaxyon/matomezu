@@ -79,6 +79,14 @@ export const WORKFLOW_MESSAGES = defineMessages({
     en: "When the AI stops before finishing its ticket without waiting for you, matomezu tells it to go on, with the text of this step. When off, the AI's mark still shows that it stalled.",
     ja: "利用者を待たずにチケットの途中で AI が止まると、この場面の文を添えて、続けるよう matomezu が知らせます。Off でも、止まった事は AI の印に出ます。",
   },
+  showByMail: {
+    en: "Do not let AIs open the screen; have them tell where to look by mail",
+    ja: "AI に画面を開かせず、郵便で場所を知らせる",
+  },
+  "showByMail help": {
+    en: "Even when you ask an AI to show a book or a page, it does not switch your screen. It sends a mail instead, and you open the place from the mail when you like.",
+    ja: "AI にブックやページを見せてと頼んでも、画面は切り替わりません。AI が郵便を送り、好きなときに郵便から開きます。",
+  },
   Changed: {
     en: "Git usage changed in another window. Cancel this edit and reopen it.",
     ja: "別の窓で Git の使い方が変わりました。編集をキャンセルして開き直してください。",

@@ -94,4 +94,11 @@ test("取り込むと途中で止まったの場面で、matomezu が守る事�
     .poll(() => storedRecords(page.request, "@matomezu/workflow:workflow"))
     .toMatchObject([{ id: project, guards: { mergeNudge: false, goOnNudge: false } }])
   if (process.env.M0736_SHOT) await page.screenshot({ path: process.env.M0736_SHOT })
+  await button("参加した").click()
+  const show = page.getByRole("switch", { name: "AI に画面を開かせず、郵便で場所を知らせる" })
+  await expect(show).toHaveAttribute("aria-checked", "true")
+  await show.click()
+  await expect
+    .poll(() => storedRecords(page.request, "@matomezu/workflow:workflow"))
+    .toContainEqual(expect.objectContaining({ id: "common", guards: { showByMail: false } }))
 })

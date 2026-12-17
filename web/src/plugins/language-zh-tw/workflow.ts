@@ -58,5 +58,7 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:goOnNudge": "AI 中途停下時催促繼續",
   "@matomezu/workflow:goOnNudge help":
     "AI 沒有等待使用者卻在工單中途停下時，matomezu 會附上此步驟的文字提醒它繼續。關閉後，停下的情況仍會顯示在 AI 的標記上。",
+  "@matomezu/workflow:showByMail": "不讓 AI 開啟畫面，改用郵件告知位置",
+  "@matomezu/workflow:showByMail help": "即使請 AI 顯示書或頁面，畫面也不會切換。AI 會寄出郵件，你可以隨時從郵件開啟。",
   "@matomezu/workflow:Changed": "其他視窗已變更 Git 使用方式。請取消編輯後重新開啟。",
 } as const satisfies Partial<Record<MessageKey, string>>
