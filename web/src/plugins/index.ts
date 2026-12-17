@@ -36,6 +36,7 @@ import { PAPER_PLUGIN } from "./paper"
 import { PROJECT_GLOSSARY_PLUGIN } from "./project-glossary"
 import { TASKBOARD_PLUGIN } from "./taskboard"
 import { TOUR_PLUGIN } from "./tour"
+import { WORKFLOW_PLUGIN } from "./workflow"
 
 export const BUILTIN = [
   BASE,
@@ -63,6 +64,7 @@ export const BUILTIN = [
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
   PROJECT_GLOSSARY_PLUGIN,
+  WORKFLOW_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,

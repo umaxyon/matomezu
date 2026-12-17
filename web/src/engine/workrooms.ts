@@ -11,6 +11,7 @@ import {
   type BranchFacts,
   type BriefingPart,
   handoffDueIn,
+  instructionsIn,
   isChosenAdminWorkroomIn,
   joinedBriefingIn,
   myWorkdeskIn,
@@ -168,4 +169,12 @@ export function joinedBriefing(
     budget,
     part,
   )
+}
+
+// 常駐が受け手を決めた通知に、プラグインが添える指示
+export function noticeInstructions(of: Assembled, event: string, room: string, ai: string, model: string) {
+  const catalog = of.catalog.core
+  const source = hostSourceOrEmpty()
+  const admin = event === "all" && isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), room)
+  return JSON.stringify(instructionsIn(catalog, source, { event, room, ai, model, admin }))
 }

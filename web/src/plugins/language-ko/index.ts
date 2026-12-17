@@ -33,6 +33,7 @@ import { KO_SLIDE_PAGE } from "./slide-page"
 import { KO_TASKBOARD } from "./taskboard"
 import { KO_TOUR } from "./tour"
 import { KO_TREE } from "./tree"
+import { KO_WORKFLOW } from "./workflow"
 import { KO_WORKROOM_NOTE } from "./workroom-note"
 
 // 韓国語の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_RELEASE_NOTES,
   ...KO_WORKROOM_NOTE,
   ...KO_PROJECT_GLOSSARY,
+  ...KO_WORKFLOW,
   ...KO_TASKBOARD,
   ...KO_NETWORK,
   ...KO_EMOJI,

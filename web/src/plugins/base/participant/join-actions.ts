@@ -229,3 +229,18 @@ export const PARTICIPANT_REMOVE = kit.defineAction({
   run: now =>
     now === NO_RECORD ? { declined: "name the participant to remove with on.record" } : { next: REMOVED, result: {} },
 })
+
+// 常駐に参加後に届いたモデル名。最初に参加を頼んだときの model は残す。
+export const PARTICIPANT_MODEL = kit.defineAction({
+  id: "participant-model",
+  title: "Model",
+  aiDescription: "Record a model reported for a joined participant by its hook or MCP client (user only).",
+  target: PARTICIPANT.id,
+  runsWhenAIJoins: "remember-model",
+  userOnly: true,
+  args: z.strictObject({ model: z.string().trim().min(1) }),
+  run: (now, { model }) => {
+    if (now === NO_RECORD || now.state !== "joined") return { declined: "the participant is not joined" }
+    return { next: now.reportedModel === model ? now : { ...now, reportedModel: model }, result: {} }
+  },
+})

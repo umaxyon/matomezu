@@ -5,8 +5,8 @@ import { USER } from "../../../web/src/core/actor"
 import { withBackyardPages } from "../../../web/src/plugins/base"
 import { PROJECT_GLOSSARY, termGroupsOf } from "../../../web/src/plugins/project-glossary/glossary"
 import { ONE_GLOSSARY } from "../../../web/src/plugins/project-glossary/permission"
+import { ai, G, PROJECT_INFO, world } from "../../project-world"
 import { CORE_CATALOG, NAMING } from "../../support"
-import { ai, G, PROJECT_INFO, world } from "./world"
 
 test("プロジェクトを作ると、プロジェクト情報のブックに用語集のページが隠しページで 1 枚出来、プロジェクトを直しても 2 枚目は出来ない", () => {
   const x = world()

@@ -33,6 +33,7 @@ import { ES_SLIDE_PAGE } from "./slide-page"
 import { ES_TASKBOARD } from "./taskboard"
 import { ES_TOUR } from "./tour"
 import { ES_TREE } from "./tree"
+import { ES_WORKFLOW } from "./workflow"
 import { ES_WORKROOM_NOTE } from "./workroom-note"
 
 // スペイン語の訳（文言の鍵 → 訳）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_RELEASE_NOTES,
   ...ES_WORKROOM_NOTE,
   ...ES_PROJECT_GLOSSARY,
+  ...ES_WORKFLOW,
   ...ES_TASKBOARD,
   ...ES_NETWORK,
   ...ES_EMOJI,

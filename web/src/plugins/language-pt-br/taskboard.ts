@@ -20,7 +20,7 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:template lane doing prompt": "Quando um ticket for atribuído a você, mova-o para esta raia",
   "@matomezu/taskboard:template lane done": "Concluído",
   "@matomezu/taskboard:template lane done prompt":
-    "Quando os commits forem integrados à main e não restar trabalho, conclua o ticket com ticket-complete",
+    "Siga o fluxo de trabalho do projeto para revisão e entrega. Quando não houver mais trabalho, feche o ticket pelo procedimento indicado.",
   "@matomezu/taskboard:template tag task": "Tarefa",
   "@matomezu/taskboard:template tag task prompt": "Uma tarefa comum. Use esta etiqueta quando nenhuma for indicada",
   "@matomezu/taskboard:template tag bug": "Bug",
