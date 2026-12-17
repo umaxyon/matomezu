@@ -278,7 +278,7 @@ function ProjectWorkflow({ project }: { project: string }) {
             )}
             {!editing && (
               <div className={styles.row}>
-                <span>{t("Using", { name: inherited?.target?.program ?? t("Default") })}</span>
+                <span>{t("Using text from {name}", { name: inherited?.target?.program ?? t("Default") })}</span>
                 <ActionButton disabled={saving} onClick={() => setDraft({ ...draft, git, text })}>
                   {t("Write")}
                 </ActionButton>
@@ -293,7 +293,12 @@ function ProjectWorkflow({ project }: { project: string }) {
               value={text}
               onChange={e => setDraft({ ...draft, git, text: e.target.value })}
             />
-            <small>{t("Counts", { left: number.format(LIMIT - text.length), total: number.format(total) })}</small>
+            <small>
+              {t("{left} characters left · {total} on assignment", {
+                left: number.format(LIMIT - text.length),
+                total: number.format(total),
+              })}
+            </small>
             {stale && <Problem>{t("Changed")}</Problem>}
             {problem && <Problem>{problem}</Problem>}
             {pending ? (

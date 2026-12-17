@@ -19,7 +19,7 @@ import {
   TIMES,
   WORKFLOW,
 } from "../../../web/src/plugins/workflow/settings"
-import { ai, world } from "../project-glossary/world"
+import { ai, world } from "../../project-world"
 
 function setup() {
   const x = world()

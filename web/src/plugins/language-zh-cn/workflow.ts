@@ -43,11 +43,11 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:Reset": "恢复初始文本",
   "@matomezu/workflow:Inherit": "使用继承的文本",
   "@matomezu/workflow:Write": "编写专用文本",
-  "@matomezu/workflow:Using": "使用{name}的文本",
+  "@matomezu/workflow:Using text from {name}": "使用{name}的文本",
   "@matomezu/workflow:Add": "添加模型",
   "@matomezu/workflow:Empty": "没有其他模型加入",
   "@matomezu/workflow:Discard": "放弃更改？",
-  "@matomezu/workflow:Counts": "剩余 {left} 字 · 分配时共 {total} 字",
+  "@matomezu/workflow:{left} characters left · {total} on assignment": "剩余 {left} 字 · 分配时共 {total} 字",
   "@matomezu/workflow:Help": "为加入 matomezu 的 AI 定义工作流指令。执行效果取决于 AI 的能力，有时需要直接提醒。",
   "@matomezu/workflow:PR help":
     "建议安装并登录 GitHub CLI (gh)。若不可用，AI 推送后由您在浏览器中创建 PR。请自行合并。",

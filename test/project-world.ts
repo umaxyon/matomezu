@@ -1,15 +1,15 @@
-// 用語集のテストの状態: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
+// 用語集・ワークフローのテストの状態: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
 import { expect } from "bun:test"
-import { type Actor, USER } from "../../../web/src/core/actor"
-import type { Annotation } from "../../../web/src/core/annotation"
-import { performBulk } from "../../../web/src/core/bulk"
-import { backyardIdOf } from "../../../web/src/core/folders"
-import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
-import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
-import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { PROJECT_GLOSSARY } from "../../../web/src/plugins/project-glossary/glossary"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { type Actor, USER } from "../web/src/core/actor"
+import type { Annotation } from "../web/src/core/annotation"
+import { performBulk } from "../web/src/core/bulk"
+import { backyardIdOf } from "../web/src/core/folders"
+import { type PerformedIn, performIn, type World } from "../web/src/core/perform-world"
+import { recordAnnotationsIn } from "../web/src/core/record-annotation"
+import { REMOVED, withCounters, withRecords } from "../web/src/core/records"
+import { BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
+import { PROJECT_GLOSSARY } from "../web/src/plugins/project-glossary/glossary"
+import { CORE_CATALOG, libraryWith } from "./support"
 
 export const PROJECT_INFO = "@matomezu/taskboard:project-info"
 export const G = (id: string) => `@matomezu/project-glossary:${id}`

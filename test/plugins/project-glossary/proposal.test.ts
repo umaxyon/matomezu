@@ -4,8 +4,8 @@ import { AI_NOT_JOINED, USER } from "../../../web/src/core/actor"
 import { TERM_PROPOSAL, type TermProposal, wordOf } from "../../../web/src/plugins/project-glossary/proposal"
 import { HITS_MAX } from "../../../web/src/plugins/project-glossary/proposal-actions"
 import { termProposalMailOf, termProposalMailState } from "../../../web/src/plugins/project-glossary/proposal-mail"
+import { ai, G, world } from "../../project-world"
 import { CORE_CATALOG } from "../../support"
-import { ai, G, world } from "./world"
 
 const MAIL = "@matomezu/base:mail"
 const ADD = { change: "add", term: "用語提案", meaning: "AI の頼み", category: "中身", reason: "名前に使う" }
