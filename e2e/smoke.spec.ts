@@ -318,8 +318,9 @@ test.describe("ブラウザの言語がシンガポールの中国語のとき",
   test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
-    const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
-    expect(font.startsWith('"Microsoft YaHei UI", "PingFang SC"')).toBe(true)
+    // WebKit は字体の名前を引用符なしで返す
+    const font = (await page.evaluate(() => getComputedStyle(document.body).fontFamily)).replaceAll('"', "")
+    expect(font.startsWith("Microsoft YaHei UI, PingFang SC")).toBe(true)
   })
 })
 
@@ -328,8 +329,9 @@ test.describe("ブラウザの言語が香港の中国語のとき", () => {
   test("繁体字の画面になり、matomezu 外観枠の字体の頭に繁体字の字体が来る", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW")
-    const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily)
-    expect(font.startsWith('"Microsoft JhengHei UI", "PingFang TC"')).toBe(true)
+    // WebKit は字体の名前を引用符なしで返す
+    const font = (await page.evaluate(() => getComputedStyle(document.body).fontFamily)).replaceAll('"', "")
+    expect(font.startsWith("Microsoft JhengHei UI, PingFang TC")).toBe(true)
   })
 })
 

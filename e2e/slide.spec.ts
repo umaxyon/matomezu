@@ -668,7 +668,10 @@ test.describe("中身ごと拡大して描く形", () => {
     await page.mouse.up()
     await expect.poll(async () => Math.round((await r.boundingBox())!.width / z)).toBe(461)
     await expect.poll(async () => Math.round((await r.boundingBox())!.height / z)).toBe(192)
-    await expect(content).toHaveCSS("transform", "matrix(4.8, 0, 0, 4.8, 0, 0)")
+    // つまみを動かした量は画面の px に丸まることがある（WebKit）ので、拡大率は小数 1 桁まで比べる
+    const scale = () => content.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
+    await expect.poll(scale).toBeCloseTo(4.8, 1)
+    const grown = await scale()
     // 右の辺で広げると、枠だけが変わる（拡大率はそのまま）
     const right = (await page.locator('[data-grip="right"]').boundingBox())!
     await page.mouse.move(right.x + right.width / 2, right.y + right.height / 2)
@@ -677,6 +680,6 @@ test.describe("中身ごと拡大して描く形", () => {
     await page.mouse.up()
     await expect.poll(async () => Math.round((await r.boundingBox())!.width / z)).toBe(561)
     await expect.poll(async () => Math.round((await r.boundingBox())!.height / z)).toBe(192)
-    await expect(content).toHaveCSS("transform", "matrix(4.8, 0, 0, 4.8, 0, 0)")
+    expect(await scale()).toBe(grown)
   })
 })

@@ -456,7 +456,8 @@ test("コントロールセンターの郵便箱は、下のワークルーム�
   await expect(band).toBeVisible()
   // 帯の題と、何通目までかの数は、字として選ばせない
   await expect(page.getByRole("heading", { name: "郵便箱" }).filter({ visible: true })).toHaveCSS("user-select", "none")
-  await expect(band).toHaveCSS("user-select", "none")
+  // user-select は継がれず、中の字は auto（親に従う）。WebKit はそのまま auto と返すので、帯の枠で見る
+  await expect(band.locator("..")).toHaveCSS("user-select", "none")
   const room = await stillBox(page.locator("[data-workroom-panel]"))
   const area = await stillBox(pane.locator("xpath=ancestor::section[1]").last())
   const shown = await stillBox(band)
