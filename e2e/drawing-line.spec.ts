@@ -472,7 +472,7 @@ test("〇から引いた線を、ピクトの足元にキャプションを出�
   await drawTo(b => b.y + b.height - 3)
   await expect.poll(enterOn).toBe("whole")
   // 取り消して、ピクトの上で離す: 線は字より上（ピクト）で止まる
-  await page.keyboard.press("Control+z")
+  await page.keyboard.press("ControlOrMeta+z")
   await expect(line).toHaveCount(0)
   const figure = (await person.locator('[data-part="figure"]').first().boundingBox())!
   await drawTo(() => figure.y + 5)
