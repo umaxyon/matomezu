@@ -49,11 +49,11 @@ export const WORKFLOW_MESSAGES = defineMessages({
   Reset: { en: "Restore initial text", ja: "初めの文に戻す" },
   Inherit: { en: "Use inherited text", ja: "専用の文を消して元に戻す" },
   Write: { en: "Write custom text", ja: "専用の文を書く" },
-  Using: { en: "Using text from {name}", ja: "{name}の文を使用中" },
+  "Using text from {name}": { en: "Using text from {name}", ja: "{name}の文を使用中" },
   Add: { en: "Add a model", ja: "モデルを足す" },
   Empty: { en: "No other models have joined", ja: "ほかに参加したモデルはありません" },
   Discard: { en: "Discard changes?", ja: "変更を破棄しますか？" },
-  Counts: {
+  "{left} characters left · {total} on assignment": {
     en: "{left} characters left · {total} on assignment",
     ja: "残り {left} 字・チケット受領時の合計 {total} 字",
   },

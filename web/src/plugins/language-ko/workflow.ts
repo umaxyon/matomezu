@@ -43,11 +43,11 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Reset": "초기 문구로 복원",
   "@matomezu/workflow:Inherit": "상속된 문구 사용",
   "@matomezu/workflow:Write": "전용 문구 작성",
-  "@matomezu/workflow:Using": "{name} 문구 사용 중",
+  "@matomezu/workflow:Using text from {name}": "{name} 문구 사용 중",
   "@matomezu/workflow:Add": "모델 추가",
   "@matomezu/workflow:Empty": "다른 참여 모델이 없습니다",
   "@matomezu/workflow:Discard": "변경 사항을 버릴까요?",
-  "@matomezu/workflow:Counts": "{left}자 남음 · 티켓 수신 시 총 {total}자",
+  "@matomezu/workflow:{left} characters left · {total} on assignment": "{left}자 남음 · 티켓 수신 시 총 {total}자",
   "@matomezu/workflow:Help":
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
   "@matomezu/workflow:PR help":

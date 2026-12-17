@@ -43,11 +43,12 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:Reset": "Restaurar texto inicial",
   "@matomezu/workflow:Inherit": "Usar texto herdado",
   "@matomezu/workflow:Write": "Escrever texto próprio",
-  "@matomezu/workflow:Using": "Texto de {name}",
+  "@matomezu/workflow:Using text from {name}": "Texto de {name}",
   "@matomezu/workflow:Add": "Adicionar modelo",
   "@matomezu/workflow:Empty": "Nenhum outro modelo entrou",
   "@matomezu/workflow:Discard": "Descartar alterações?",
-  "@matomezu/workflow:Counts": "Restam {left} caracteres · {total} na atribuição",
+  "@matomezu/workflow:{left} characters left · {total} on assignment":
+    "Restam {left} caracteres · {total} na atribuição",
   "@matomezu/workflow:Help":
     "Defina instruções para as IAs que entrarem no matomezu. Dependendo da capacidade da IA, talvez seja preciso orientá-la diretamente.",
   "@matomezu/workflow:PR help":
