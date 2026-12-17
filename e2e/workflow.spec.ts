@@ -1,10 +1,11 @@
 // ストーリーからワークフローを開き、Git の選択とプロンプトの変更を保存する
+import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered, showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
-test("ワークフローで Git を選び、専用の文を保存してから標準に戻す", async ({ page }) => {
+async function openWorkflow(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   await addProject(page)
@@ -15,6 +16,26 @@ test("ワークフローで Git を選び、専用の文を保存してから標
   const button = (name: string) => page.getByRole("button", { name, exact: true })
   await board.getByRole("button", { name: "ワークフロー", exact: true }).click()
   await expect(page.getByText("未設定", { exact: true })).toBeVisible()
+  return { button, project }
+}
+
+test("ワークフローと PR の説明を開き、再クリックと Esc で閉じる", async ({ page }) => {
+  const { button } = await openWorkflow(page)
+  const help = page.getByRole("note")
+  await button("ワークフローの説明").click()
+  await expect(help).toContainText("AIに渡す指示")
+  await button("ワークフローの説明").click()
+  await expect(help).toHaveCount(0)
+  await button("変更").click()
+  await button("PR の説明").click()
+  await expect(page.getByRole("dialog").getByRole("note")).toContainText("GitHub CLI")
+  await page.keyboard.press("Escape")
+  await expect(help).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
+})
+
+test("ワークフローで Git を選び、専用の文を保存してから標準に戻す", async ({ page }) => {
+  const { button, project } = await openWorkflow(page)
   await button("変更").click()
   await expect(page.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
   await page.getByRole("radio", { name: "Git を使わない" }).check()
