@@ -61,13 +61,13 @@ func (h *Hub) noticeSuffixHeld(event, room, id string) string {
 	}
 	for _, p := range participants {
 		if p.State == stateJoined && (id != "" && p.ID == id || room != "" && p.Workroom == room) {
-			return instructionLines(h.instructionsHeld(event, p), " ", 9000)
+			return instructionLines(h.instructionsHeld(event, p), "\n", 9000)
 		}
 	}
 	return ""
 }
 
-// 改行を受ける通り道は head と body、ほかは line を送る。どちらも送り手の本文を閉じたあとに続ける
+// 改行を受ける通り道は head と body、ほかは line を送る。どちらも送り手の本文を閉じたあと、印のない別の行に置く
 func (h *Hub) withMessageInstructions(it *wakeItem) {
 	extra := h.noticeSuffixHeld("message", "", it.participant)
 	it.line += extra

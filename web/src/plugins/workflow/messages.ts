@@ -1,6 +1,8 @@
 // ワークフローの画面と設定の文言
 import { defineMessages } from "../../plugin-api"
 export const WORKFLOW_MESSAGES = defineMessages({
+  On: { en: "On", ja: "On" },
+  Off: { en: "Off", ja: "Off" },
   Workflow: { en: "Workflow", ja: "ワークフロー" },
   "Workflow description": { en: "Instructions for AI at each step", ja: "場面ごとに AI に渡す指示" },
   Models: { en: "Models", ja: "モデル" },

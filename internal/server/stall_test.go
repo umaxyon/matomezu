@@ -546,7 +546,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
 	if got := lines(a); !strings.Contains(got, marked) {
 		t.Fatalf("the user's change is not marked: %s", got)
-	} else if !strings.Contains(got, `matomezu (from plugin @matomezu/workflow): "Workflow instructions`) || !strings.Contains(got, "Before pushing to GitHub") || !strings.Contains(got, "open a PR") {
+	} else if !strings.Contains(got, "\n"+`matomezu (from plugin @matomezu/workflow): "Workflow instructions`) || !strings.Contains(got, "Before pushing to GitHub") || !strings.Contains(got, "open a PR") {
 		t.Fatalf("missing instructions for the selected Git workflow: %s", got)
 	}
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", add("次", "すずめ"), map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {

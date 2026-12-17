@@ -243,7 +243,7 @@ function ProjectWorkflow({ project }: { project: string }) {
                     checked={change.on}
                     onChange={e => setDraft({ ...draft, git, on: e.target.checked })}
                   />
-                  {change.on ? "On" : "Off"}
+                  {t(change.on ? "On" : "Off")}
                 </label>
               )}
               {scene === "deliver" && <small>{t(git ?? "Not set")}</small>}

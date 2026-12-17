@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ZH_TW_WORKFLOW = {
+  "@matomezu/workflow:On": "開啟",
+  "@matomezu/workflow:Off": "關閉",
   "@matomezu/workflow:Workflow": "工作流程",
   "@matomezu/workflow:Workflow description": "各階段的 AI 指示",
   "@matomezu/workflow:Models": "模型",
