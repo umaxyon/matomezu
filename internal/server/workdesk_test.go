@@ -127,13 +127,13 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		}
 		hub.mu.Lock()
 		full := hub.joinedTextHeld(r, nil, 0)
-		short := hub.joinedTextHeld(r, nil, 3000)
+		short := hub.joinedTextHeld(r, nil, 3500)
 		hub.mu.Unlock()
 		if !strings.Contains(full, long) {
 			t.Fatalf("joined text without a limit = %q", full)
 		}
-		if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(carriedText+"\n"+short) > 3000 {
-			t.Fatalf("joined text within 3000 characters = %q", short)
+		if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(carriedText+"\n"+short) > 3500 {
+			t.Fatalf("joined text within 3500 characters = %q", short)
 		}
 	}
 }
