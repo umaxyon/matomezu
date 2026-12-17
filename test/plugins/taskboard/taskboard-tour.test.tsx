@@ -167,7 +167,7 @@ test("プロジェクト設定の中を指すスポットの間だけ、ツア�
   expect(tab()).toBe("レーン")
 })
 
-test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、矢印と右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
+test("ツアー「ストーリーマップ」のどのスポットもストーリーの地図を出して指す物を見せ、右の枠の物を指す間だけそのストーリーを選ぶ。離れると戻す", async () => {
   const spots = (STORY_MAP_TOUR.data as SpotTourData).spots
   const { store, project, settings } = await start({
     spots: [...spots.map(s => s.landmark ?? ""), BOARD_SWITCH_LANDMARK.id],
@@ -177,7 +177,7 @@ test("ツアー「ストーリーマップ」のどのスポットもストー�
     if (i > 0) await next()
     expect([spot.landmark, missing()]).toEqual([spot.landmark, null])
     expect(shownBoard(store)).toEqual({ [project]: { kind: "map" } })
-    const selects = /story-(arrow|progress|finish)$/.test(spot.landmark ?? "")
+    const selects = /story-(side|number|prompt|progress|finish|board)$/.test(spot.landmark ?? "")
     expect([spot.landmark, typeof picked() === "string"]).toEqual([spot.landmark, selects])
     expect(document.querySelectorAll('[data-story-card][data-selected="true"]').length).toBe(selects ? 1 : 0)
   }

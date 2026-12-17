@@ -416,27 +416,36 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Story map tour": "스토리 맵",
   "@matomezu/taskboard:Story map button": "스토리 맵 버튼",
   "@matomezu/taskboard:Story card": "스토리 카드",
-  "@matomezu/taskboard:Arrow between stories": "스토리 화살표",
+  "@matomezu/taskboard:Panel of a story": "스토리의 정보 패널",
+  "@matomezu/taskboard:Number of a story": "스토리 번호",
+  "@matomezu/taskboard:Story prompt button": "스토리 프롬프트 버튼",
+  "@matomezu/taskboard:Show board button of a story": "스토리의 보드 보기 버튼",
   "@matomezu/taskboard:Progress of a story": "스토리 진행 상황",
   "@matomezu/taskboard:Finish button of a story": "스토리 완료 버튼",
   "@matomezu/taskboard:Add story button": "스토리 추가 버튼",
   "@matomezu/taskboard:Zoom of the story map": "스토리 맵 확대·축소",
   "@matomezu/taskboard:Story map tour: switch":
-    "여기서 **스토리 맵**으로 전환합니다.\n\n**스토리**는 티켓의 묶음입니다.",
-  "@matomezu/taskboard:Story map tour: card":
-    "**스토리**는 카드로 놓입니다.\n\n- **클릭**: 오른쪽에 내용 표시\n- **더블 클릭**: 그 스토리의 티켓만 있는 보드 열기\n- **드래그**: 원하는 곳으로 이동",
-  "@matomezu/taskboard:Story map tour: arrow":
-    "**화살표**로 진행 순서를 잇습니다.\n\n카드를 선택하고 오른쪽 가장자리의 점에서 다음 카드까지 드래그합니다.",
-  "@matomezu/taskboard:Story map tour: progress":
-    "스토리의 **진행 상황**입니다.\n\n레인별 티켓 수를 원그래프로 보여 줍니다.",
-  "@matomezu/taskboard:Story map tour: finish": "티켓이 모두 끝나면 여기서 스토리를 **완료**할 수 있습니다.",
+    "**스토리 맵**입니다.\n\n티켓을 **스토리**라는 단위로 묶어 관리할 수 있습니다.",
   "@matomezu/taskboard:Story map tour: add":
-    "새 **스토리**는 여기서 추가합니다.\n\n빈 곳에 카드가 나타나면 오른쪽에서 이름을 씁니다.",
+    '새 **스토리**는 여기서 만듭니다.\n\n클릭하면 "새 스토리" 카드가 놓이므로, 오른쪽 패널에서 이름을 붙입니다.',
+  "@matomezu/taskboard:Story map tour: card":
+    "**스토리 카드**는 드래그해서 원하는 대로 배치할 수 있습니다.\n\n**화살표**로 스토리 사이의 관계를 나타낼 수도 있습니다.",
+  "@matomezu/taskboard:Story map tour: side": "스토리 카드를 클릭하면 오른쪽에 스토리의 **정보 패널**이 열립니다.",
+  "@matomezu/taskboard:Story map tour: number":
+    "스토리에는 2자리 **번호**가 자동으로 붙습니다.\n\n접두사 문자는 프로젝트 설정에서 지정합니다.",
+  "@matomezu/taskboard:Story map tour: prompt":
+    "**스토리 프롬프트**입니다.\n\n어떤 티켓이 이 스토리에 속하는지 적어 두면, AI가 티켓을 만들 때 이 스토리에 넣을지 검토합니다.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "스토리에 들어 있는 티켓의 **진행 상황** 그래프입니다.\n\n범례는 프로젝트 보드의 레인입니다.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "스토리를 **완료**하는 버튼입니다.\n\n들어 있는 티켓이 모두 완료 레인으로 옮겨지면 여기에 나타나 누를 수 있습니다.",
+  "@matomezu/taskboard:Story map tour: board":
+    "**보드 보기**를 누르면 이 스토리의 티켓만 있는 프로젝트 보드를 볼 수 있습니다.\n\n스토리 카드를 더블 클릭해도 볼 수 있습니다.",
   "@matomezu/taskboard:Story map tour: zoom":
-    "맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 들어가는 크기로 맞춥니다.",
+    "스토리 맵을 **확대·축소**합니다.\n\n오른쪽 끝 버튼은 모든 카드가 화면에 들어가는 크기로 맞춥니다.",
   "@matomezu/taskboard:Ticket tour": "티켓",
   "@matomezu/taskboard:Ticket screen of the tour": "투어의 티켓 화면",
-  "@matomezu/taskboard:Number and tags of a ticket": "티켓 번호와 태그",
+  "@matomezu/taskboard:Number of a ticket": "티켓 번호",
   "@matomezu/taskboard:Work book of a ticket": "티켓의 작업 북",
   "@matomezu/taskboard:Ticket number picture": "티켓 번호 읽는 법 그림",
   "@matomezu/taskboard:Ticket number picture: prefix": "접두사",
@@ -454,7 +463,8 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Lock button of a ticket": "티켓 잠금 버튼",
   "@matomezu/taskboard:Ticket tour: whole":
     "**티켓 화면**입니다.\n\n티켓에는 **제목**과 **본문**이 있습니다. 직접 쓸 수도 있고, AI에게 말해 만들게 할 수도 있습니다.\n\nAI에게 하고 싶은 일을 말해 만들게 하는 편이 쉬우므로 권합니다.",
-  "@matomezu/taskboard:Ticket tour: number": "티켓을 만들면 4자리 **티켓 번호**가 자동으로 붙습니다.",
+  "@matomezu/taskboard:Ticket tour: number":
+    "티켓을 만들면 4자리 **티켓 번호**가 자동으로 붙습니다.\n\n접두사는 프로젝트 설정에서 지정하세요.",
   "@matomezu/taskboard:Ticket tour: assignees":
     '티켓을 만든 시점에는 **담당자**가 없습니다. AI에게 맡겨 작업을 진행하세요.\n\n담당자를 지정하려면 다음 중 하나를 합니다.\n\n- AI에게 "○○ 티켓을 AI에게 맡겨 줘"라고 말하기\n- 컨트롤 센터에서 **새 도구**로 티켓을 클릭해 맡기기',
   "@matomezu/taskboard:Ticket tour: steps":

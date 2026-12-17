@@ -424,14 +424,17 @@ const TASKBOARD_SPOTS = 16
 // 「タスクボード」のうち、プロジェクト設定を開いて見せるスポットと、選ばれているタブ
 const SETTINGS_SPOTS: Record<number, string> = { 8: "全般", 9: "全般", 10: "チケットタグ", 11: "レーン" }
 
-// 「ストーリーマップ」のスポットが順に指す物（切り替え・カード・矢印・進捗・［終了させる］・［＋ ストーリー］・倍率のボタン）
+// 「ストーリーマップ」のスポットが順に指す物（切り替え・［＋ ストーリー］・カードと矢印・右の枠・番号・プロンプト・進捗・［終了させる］・［ボード表示］・拡大と縮小）
 const STORY_MAP_POINTS = [
   "[data-board-switch] > :last-child",
+  '[data-story-map] button:has-text("ストーリー")',
   "[data-story-card]",
-  "[data-story-arrow]",
+  'aside[aria-label="ストーリー"]',
+  'aside[aria-label="ストーリー"] [class*="sideLabel"]',
+  'button[aria-label="ストーリープロンプトを書く"]',
   "[data-story-progress]",
   'aside button:has-text("終了")',
-  '[data-story-map] button:has-text("ストーリー")',
+  'aside button:has-text("ボード表示")',
   'span:has(> button[aria-label="全体を見せる"])',
 ]
 
@@ -677,10 +680,16 @@ test("使い方のツアー「ストーリーマップ」は、スポットご�
     if (at > 1) await page.keyboard.press("ArrowRight")
     await expect(tour.getByText(`${at} / ${STORY_MAP_POINTS.length}`)).toBeVisible()
     await expect(page.locator("[data-story-map]")).toBeVisible()
+    await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
     await page.waitForFunction(() => document.getAnimations().length === 0)
     await afterFrames(page)
     await page.screenshot({ path: `test-results/tour-map-${at}.png` })
-    await expect.poll(() => holeHolds(page, points), { message: `spot ${at}` }).toBe(true)
+    // カードのスポットは、そこから出る矢印と、その先のカードまで囲む
+    if (at === 3) {
+      const card = await page.locator("[data-story-card]").first().boundingBox()
+      const hole = await tour.locator("[data-cutout-frame], :scope > div").first().boundingBox()
+      expect(hole!.width).toBeGreaterThan(card!.width * 2)
+    }
   }
   expect(await page.evaluate(() => window.history.length)).toBe(history)
   await tour.getByRole("button", { name: "終わる" }).click()
@@ -695,7 +704,7 @@ test("使い方のツアー「ストーリーマップ」は、スポットご�
 // 「チケット」のスポットが順に指す、チケットスクリーンの物
 const TICKET_POINTS = [
   'section[aria-label="チケット"]',
-  'section[aria-label="チケット"] [class*="numbered"]',
+  'section[aria-label="チケット"] [class*="numbered"] > :first-child',
   'section[aria-label="チケット"] div:has(> span:text-is("担当"))',
   'section[aria-label="チケット"] div:has(> label input[type="range"])',
   'section[aria-label="チケット"] span:has(> span > button[aria-label="タグを付ける"])',

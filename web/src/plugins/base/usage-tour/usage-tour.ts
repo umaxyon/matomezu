@@ -1,6 +1,6 @@
 // 使い方のツアー: matomezu に入っている、利用者に画面の使い方を教えるツアー。base が列挙 usage-tour を宣言し、案内する物を描くプラグインが値を足す。
 // 値は、スポットの並び（spots: 文 text は足したプラグインの文言の鍵で、Markdown、landmark は指すランドマーク、view は見せる前に窓に出す画面、
-// picture は文の横に出す絵（列挙 tour-picture の値の id）、madeBook は見せる前にツアーのスクリーンに開く、ツアー用データのブック、madeScreen は見せる前にツアーのスクリーンとして開く、ツアー用データを見せるスクリーン）。題は値の title。
+// picture は文の横（pictureBelow なら文の下）に出す絵（列挙 tour-picture の値の id）、madeBook は見せる前にツアーのスクリーンに開く、ツアー用データのブック、madeScreen は見せる前にツアーのスクリーンとして開く、ツアー用データを見せるスクリーン）。題は値の title。
 // 利用者は使い方のツアーのダイアログから選んで、どこからでも始める（案内する画面は、スポットの view で窓に出す）。
 // 見せる物を持たない利用者のために、値はツアー用データ（tourData）を名指せる: ツアーを始めるとき、値を足したプラグインのアクション（利用者だけが行い、コマンドに結ばない物）が、
 // 窓の中だけの書き込みで郵便・プロジェクト・ブックなどを作り、終えると消える。
@@ -33,6 +33,7 @@ const USAGE_SPOT_FIELDS = z.strictObject({
   landmark: enumRef(LANDMARK.id).optional(),
   view: z.string().min(1).optional(),
   picture: enumRef(TOUR_PICTURE.id).optional(),
+  pictureBelow: z.literal(true).optional(), // 絵 picture を文の右でなく下に出し、吹き出しを広げない（小さな絵に書く）
   // ツアー用データを作るアクション（ツアーの tourData のどれか）の id。ツアー用データを作ったら、そのアクションが返した物（MadeBookSchema の形）のブックを、
   // ツアーのスクリーンに開いてから見せる（絵 picture は出さない）。作らなかったツアー（ビジターの窓など）では開かず、picture があれば絵を出す
   madeBook: TEXT.optional(),
@@ -44,10 +45,15 @@ const USAGE_SPOT_FIELDS = z.strictObject({
 const USAGE_SPOT = USAGE_SPOT_FIELDS.refine(s => s.madeBook === undefined || s.madeScreen === undefined, {
   path: ["madeScreen"],
   message: "madeBook and madeScreen cannot both be written",
-}).refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
-  path: ["withoutBook"],
-  message: "withoutBook needs madeBook, and cannot be written with picture",
 })
+  .refine(s => s.withoutBook === undefined || (s.madeBook !== undefined && s.picture === undefined), {
+    path: ["withoutBook"],
+    message: "withoutBook needs madeBook, and cannot be written with picture",
+  })
+  .refine(s => s.pictureBelow === undefined || s.picture !== undefined, {
+    path: ["pictureBelow"],
+    message: "pictureBelow needs picture",
+  })
 export type UsageSpot = z.output<typeof USAGE_SPOT>
 
 // ツアーの場面 1 つ: 中央の説明（題 title・文 text・絵 picture）→ 利用者が押す（presses）→ 結果 result。文はどれも、足したプラグインの文言の鍵。
