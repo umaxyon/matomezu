@@ -13,7 +13,9 @@ import {
 import { NO_MODEL, NO_OCCUPANT, refusalMessage } from "../base"
 import { ActionButton, BarButton, controlClass, IconButton, Problem, TextArea, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
-import { MODELS, programOf } from "./models"
+import { MODELS } from "./models"
+import { programOf } from "./program"
+import { initial, promptText } from "./prompts"
 import { GIT_DIALOG, SCREEN } from "./screen"
 import {
   COMMON,
@@ -91,7 +93,8 @@ function ProjectWorkflow({ project }: { project: string }) {
   // 別の窓から選択が変わっても、編集を始めたときの Git の文として扱う。
   const git = scene === "deliver" ? ("git" in draft ? draft.git : local.git) : undefined
   const stale = scene === "deliver" && git !== local.git
-  const prompts = promptsFor(stale ? { ...settings, git } : settings, scene)
+  const current = stale ? { ...settings, git } : settings
+  const prompts = promptsFor(current, scene)
   const own = prompts.find(p => sameTarget(p.target, target))
   const value = draft.text === undefined ? own?.text : draft.text
   const inherited = selected(
@@ -99,13 +102,14 @@ function ProjectWorkflow({ project }: { project: string }) {
     target,
   )
   const editing = !target || value != null
-  const text = value ?? inherited?.text ?? ""
+  const original = initial({ ...current, review: draft.review ?? current.review }, scene)
+  const text = value ?? inherited?.text ?? original
   const change = {
     kind: "scene" as const,
     scene,
     git,
     target,
-    text: value ?? null,
+    text: !target && value === original ? null : (value ?? null),
     on: draft.on ?? enabled(settings, scene),
     review: draft.review ?? settings.review ?? ("before" as const),
   }
@@ -119,8 +123,7 @@ function ProjectWorkflow({ project }: { project: string }) {
   }
   const available = models.filter(m => !tabs.some(tab => sameTarget(tab, m)))
   const total = PROJECT_SCENES.reduce(
-    (sum, s) =>
-      sum + (s !== "stall" && enabled(view, s) ? (selected(promptsFor(view, s), target)?.text.length ?? 0) : 0),
+    (sum, s) => sum + (s !== "stall" && enabled(view, s) ? promptText(view, s, target).length : 0),
     0,
   )
   const reset = () => {

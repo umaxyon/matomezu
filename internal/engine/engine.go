@@ -115,6 +115,7 @@ type Engine struct {
 	leftTitle      func(string, string, string) string
 	isChosenAdmin  func(string) bool
 	myWorkdesk     func(string, string) string
+	instructions   func(string, string, string, string) string
 	briefing       func(string, string, string, int, string) string
 	handoffDue     func(string) string
 	activities     func(string) string
@@ -365,6 +366,7 @@ func New() (*Engine, error) {
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsChosenAdminWorkroom", &e.isChosenAdmin},
 		{"matomezuMyWorkdesk", &e.myWorkdesk},
+		{"matomezuNoticeInstructions", &e.instructions},
 		{"matomezuJoinedBriefing", &e.briefing},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},

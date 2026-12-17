@@ -113,6 +113,8 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 	if err != nil {
 		return ""
 	}
+	var report string
+	defer func() { h.recordModel(id, report) }()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, s := range records {
@@ -131,6 +133,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		}
 		if says.Model != "" && n.Model != says.Model {
 			n.Model = says.Model
+			report = n.Model
 			moved = true
 		}
 		if n.MCPExeReplaced != says.ExeReplaced {
@@ -165,6 +168,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		// キューの AI 間メッセージも、この返事で渡す（watch.go。起こす知らせの通り道で先に渡った物はキューに無い）
 		notices := h.takeCallLines(id)
 		if !n.Told {
+			report = n.Model
 			joined := h.shortMarkedHeld(h.joinedTextHeld(s, rooms, says.JoinedMax))
 			n.Told, n.JoinedReply = true, h.joinedReplyHeld(id, joined, now)
 			h.participantNotes[id] = n

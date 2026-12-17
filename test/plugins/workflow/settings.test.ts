@@ -1,14 +1,22 @@
 // ワークフローの書き分け、モデルの継承、利用者だけが変えられる境界
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
+import { READ } from "../../../web/src/plugins/workflow/instructions"
 import { MODELS } from "../../../web/src/plugins/workflow/models"
+import { initial } from "../../../web/src/plugins/workflow/prompts"
 import {
   COMMON,
+  COMMON_SCENES,
+  empty,
   enabled,
+  GIT,
+  LIMIT,
+  PROJECT_SCENES,
   promptsFor,
   SAVE,
   type Settings,
   selected,
+  TIMES,
   WORKFLOW,
 } from "../../../web/src/plugins/workflow/settings"
 import { ai, world } from "../project-glossary/world"
@@ -89,4 +97,56 @@ test("Git の選択を変えても受けたチケットの選択は変わらず�
   expect(assigned()).toHaveLength(0)
   const second = add("二つ目")
   expect(assigned()).toEqual([{ id: x.b, ticket: second, git: "pr" }])
+})
+
+test("全場面の初めの文が上限に収まり、承認が必要なときだけ取り込みを待つ", () => {
+  for (const git of [undefined, ...GIT])
+    for (const review of TIMES) {
+      const s = { ...empty("p"), git, review }
+      for (const scene of [...PROJECT_SCENES, ...COMMON_SCENES]) {
+        const text = initial(s, scene)
+        expect(text.length).toBeGreaterThan(0)
+        expect(text.length).toBeLessThanOrEqual(LIMIT)
+      }
+      const wait = review === "before" || review === "both"
+      if (git && git !== "none") expect(initial(s, "deliver").includes("After approval")).toBe(wait)
+      if (enabled(s, "review")) expect(initial(s, "review").includes("question-ask")).toBe(wait)
+    }
+})
+test("通知からの読み直しは受け手の作業、受領時の Git と専用文を使い、切った場面を省く", () => {
+  const x = setup()
+  const read = (event: string, admin = false) =>
+    x.act(ai(x.b), READ.id, { event, program: "Codex", model: "moon", admin }).result?.instructions as string
+  expect(read("work")).toBe("")
+  expect(read("all")).toContain("On joining:")
+  expect(read("all")).not.toContain("As administrator:")
+  expect(read("all", true)).toContain("As administrator:")
+  expect(read("note")).toContain("note-read")
+  expect(read("message")).toContain("on this host or another")
+  expect(x.save({ kind: "git", git: "pr" }).ok).toBe(true)
+  const [project] = x.records<{ workingLane: string }>("@matomezu/taskboard:project")
+  expect(
+    x.act(USER, "@matomezu/taskboard:ticket-add", {
+      project: x.project,
+      name: "配信",
+      lane: project!.workingLane,
+      assignees: [x.b],
+    }).ok,
+  ).toBe(true)
+  expect(x.save({ kind: "git", git: "none" }).ok).toBe(true)
+  const text = '改行\n"引用"'
+  expect(x.save({ ...base, target: { program: "Codex", model: "moon" }, text }).ok).toBe(true)
+  expect(x.save({ ...base, scene: "refresh", on: false, text: null }).ok).toBe(true)
+  const work = read("work")
+  expect(work).toContain(JSON.stringify(text))
+  expect(work).not.toContain("\n")
+  expect(work).toContain("Before pushing to GitHub")
+  expect(work).toContain("open a PR")
+  expect(work).toContain("do not edit files the answer could change")
+  expect(work).not.toContain("Long conversations")
+  expect(work).not.toContain("When stalled")
+  expect(read("stall")).toContain("When stalled")
+  expect(read("all")).toContain(work)
+  expect(x.save({ ...base, scene: "review", review: "never", text: null }).ok).toBe(true)
+  expect(read("work")).not.toContain("Review (")
 })

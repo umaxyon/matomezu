@@ -7,6 +7,7 @@ import (
 
 // JoinActions は、AI が参加を頼むときに行うアクションの id（参加者を作る Participant）と、要求をキャンセルとして終えるアクションの id（Cancel。無ければ空）
 type JoinActions struct {
+	Model       string `json:"model,omitempty"` // 参加後に届いたモデル名を記録する
 	Participant string `json:"participant"`
 	Rejoin      string `json:"rejoin,omitempty"` // 受け入れ済みの参加者が参加を頼み直したときに、その参加者のレコードに行う（無ければ空）
 	Accept      string `json:"accept,omitempty"` // 開発用の再参加の承認で、作った参加者をワークルームに受け入れる（無ければ空）
@@ -351,4 +352,20 @@ func (e *Engine) IsChosenAdminWorkroom(workroom string, src Source) (chosen bool
 	e.source = src
 	defer func() { e.source = nil }()
 	return e.isChosenAdmin(workroom), nil
+}
+
+// NoticeInstruction は、プラグインが通知の本文と分けて添える文と、収まらないときに全文を読む案内
+type NoticeInstruction struct {
+	Plugin string `json:"plugin"`
+	Text   string `json:"text"`
+	Short  string `json:"short"`
+}
+
+// NoticeInstructions は、送り先のワークルーム・プログラム・現在のモデルに合わせた指示を引く
+func (e *Engine) NoticeInstructions(event, room, ai, model string, src Source) (out []NoticeInstruction, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	err = json.Unmarshal([]byte(e.instructions(event, room, ai, model)), &out)
+	return out, err
 }

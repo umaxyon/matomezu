@@ -8,8 +8,13 @@ package server
 //	POST /api/ai/model  {"sessionId", "model", "host", "hostSpace"}  {} を返す
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // heardModel は、誰にも結ばれていないセッションについて、フックが知らせたモデルと、知らせた時点
@@ -35,6 +40,12 @@ func (h *Hub) HeardModel(sessionID, model string, p aiProgram, now time.Time) er
 	if err != nil {
 		return err
 	}
+	var reports []string
+	defer func() {
+		for _, id := range reports {
+			h.recordModel(id, model)
+		}
+	}()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	changed := h.rebindByHost(records, sessionID, p)
@@ -47,6 +58,12 @@ func (h *Hub) HeardModel(sessionID, model string, p aiProgram, now time.Time) er
 			}
 			bound = true
 			if n.Model != model {
+				for _, s := range records {
+					if s.ID == id && s.accepted() {
+						reports = append(reports, id)
+						break
+					}
+				}
 				n.Model = model
 				h.participantNotes[id] = n
 				h.announceLive(id)
@@ -87,4 +104,26 @@ func (o Options) aiModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{})
+}
+
+// recordModel は、フックか MCP が知らせたモデルを参加者に書き、履歴を持つプラグインに伝える。
+// セッションに結ばれる前に届いた名前は、参加を伝えるときに拾う。h.mu を放してから行う。
+func (h *Hub) recordModel(id, model string) {
+	if model == "" {
+		return
+	}
+	ids, err := h.engine.JoinActions()
+	if err != nil || ids == nil || ids.Model == "" {
+		return
+	}
+	args, err := json.Marshal(map[string]string{"model": model})
+	if err != nil {
+		return
+	}
+	done, err := h.Perform(performOne(ids.Model, args, &engine.On{Record: id}))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "could not record model:", err)
+	} else if !done.OK && done.Reason != "no-record" {
+		fmt.Fprintln(os.Stderr, "could not record model:", done.Reason, done.Detail)
+	}
 }

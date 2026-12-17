@@ -24,11 +24,13 @@ export {
   isChosenAdminWorkroomIn,
   READS_ADMIN,
 } from "./admin-mark"
+export { instructionsIn } from "./ai-instructions"
 export { aiUiText } from "./ai-ui"
 export {
   PARTICIPANT_ACCEPT,
   PARTICIPANT_CANCEL,
   PARTICIPANT_DECLINE,
+  PARTICIPANT_MODEL,
   PARTICIPANT_REJOIN,
   PARTICIPANT_REMOVE,
   PARTICIPANT_REQUEST,

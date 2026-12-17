@@ -207,7 +207,13 @@ test("管理者の印は 1 件（id は admin）。ワークルームか none �
 })
 
 test("AI が参加を頼むときに行うアクションと、要求をキャンセルとして終えるアクションは、定義が役を名乗る", () => {
-  expect(joinActions(CORE_CATALOG)).toEqual({ participant: REQUEST, rejoin: REJOIN, accept: ACCEPT, cancel: CANCEL })
+  expect(joinActions(CORE_CATALOG)).toEqual({
+    participant: REQUEST,
+    rejoin: REJOIN,
+    accept: ACCEPT,
+    model: "@matomezu/base:participant-model",
+    cancel: CANCEL,
+  })
 })
 
 test("要求をキャンセルとして終える役（cancelsJoinRequest）は、1 つのアクションだけが名乗る（2 つ目は E067）。名乗る物が無ければ、参加を頼むときのアクション（作る・頼み直しを書く・受け入れる）だけを返す", () => {
@@ -219,7 +225,12 @@ test("要求をキャンセルとして終える役（cancelsJoinRequest）は�
   }).map(p => p.code)
   expect(codes).toContain("E067")
   const withoutCancel = { ...CORE_CATALOG, actions: new Map([...CORE_CATALOG.actions].filter(([id]) => id !== CANCEL)) }
-  expect(joinActions(withoutCancel)).toEqual({ participant: REQUEST, rejoin: REJOIN, accept: ACCEPT })
+  expect(joinActions(withoutCancel)).toEqual({
+    participant: REQUEST,
+    rejoin: REJOIN,
+    accept: ACCEPT,
+    model: "@matomezu/base:participant-model",
+  })
 })
 
 test.each([DECLINE, CANCEL])(

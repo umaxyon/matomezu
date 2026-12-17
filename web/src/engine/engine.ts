@@ -90,6 +90,7 @@ import {
   isChosenAdminWorkroom,
   joinedBriefing,
   myWorkdesk,
+  noticeInstructions,
   waitNudges,
   workroomActivities,
   workroomGoOnNudge,
@@ -662,3 +663,8 @@ const UI_EXPORTS = uiExports()
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>
   JSON.stringify(perform(assembled, JSON.parse(input) as Input))
+
+// 通知に添える指示。常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuNoticeInstructions?: (event: string, room: string, ai: string, model: string) => string }
+).matomezuNoticeInstructions = (event, room, ai, model) => noticeInstructions(assembled, event, room, ai, model)

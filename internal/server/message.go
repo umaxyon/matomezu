@@ -278,6 +278,7 @@ func (h *Hub) deliver(d delivery) bool {
 		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, failed: d.failed}
 	if e.Sender == "ai" {
 		it.from, it.fromRoom = d.from, e.From.Workroom
+		h.withMessageInstructions(&it)
 	}
 	h.enqueueWake(it)
 	return true
