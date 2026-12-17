@@ -54,10 +54,18 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:PR help":
     "Recomendamos instalar e autenticar a GitHub CLI (gh). Sem ela, a IA envia a branch e você abre o PR no navegador. Você faz a mesclagem.",
   "@matomezu/workflow:Guards": "O que o matomezu garante",
+  "@matomezu/workflow:reportChecks":
+    "Fazer a IA reescrever um pedido de revisão que não diga o que verificou e o que não verificou",
+  "@matomezu/workflow:reportChecks help":
+    "Quando a IA pede seu OK, ela lista o que verificou e o que não verificou. Sem as listas, o matomezu recusa o pedido e a IA o reescreve.",
+  "@matomezu/workflow:stopUnaskedClose": "Impedir que a IA conclua sem o seu OK",
+  "@matomezu/workflow:stopUnaskedClose help":
+    "Uma IA só pode concluir um ticket depois que você apertar OK no pedido de revisão dela. Você ainda pode concluí-lo. Sem efeito quando não há revisão.",
   "@matomezu/workflow:mergeNudge": "Avisar a IA quando houver commits não entregues",
   "@matomezu/workflow:mergeNudge help":
     "Quando a IA termina o turno com commits que nenhum outro branch nem remoto tem, o matomezu pede que ela os entregue ou anote o que está esperando.",
   "@matomezu/workflow:goOnNudge": "Pedir que uma IA parada continue",
+  "@matomezu/workflow:Complete after OK": "Concluir após o OK",
   "@matomezu/workflow:goOnNudge help":
     "Quando a IA para antes de terminar o ticket sem esperar por você, o matomezu pede que ela continue, com o texto desta etapa. Desligado, a marca da IA ainda mostra que ela parou.",
   "@matomezu/workflow:showByMail": "Não deixar as IAs abrirem a tela; elas indicam o lugar por correio",

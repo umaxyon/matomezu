@@ -65,7 +65,24 @@ export const WORKFLOW_MESSAGES = defineMessages({
     en: "Install and authenticate GitHub CLI (gh) if possible. Without it, the AI pushes and you open the PR in your browser. You merge it.",
     ja: "GitHub CLI（gh）のインストールと認証をおすすめします。gh が使えないときは AI が push し、利用者がブラウザで PR を作ります。マージは利用者が行います。",
   },
+  "Complete after OK": { en: "Complete after OK", ja: "OK のあとに完了" },
   Guards: { en: "What matomezu enforces", ja: "matomezu が守る事" },
+  reportChecks: {
+    en: "Have the AI rewrite a review request that does not tell what it checked and did not check",
+    ja: "確かめた事・確かめていない事を書かない確認は、AI に書き直させる",
+  },
+  "reportChecks help": {
+    en: "When the AI asks for your OK, it must list what it checked and what it did not. Without the lists, matomezu refuses the request and the AI writes it again.",
+    ja: "AI が OK を求めるときは、確かめた事と確かめていない事を並べます。並べていなければ matomezu が断り、AI が書き直します。",
+  },
+  stopUnaskedClose: {
+    en: "Stop the AI from completing without your OK",
+    ja: "利用者の OK が無いまま、AI が完了にするのを止める",
+  },
+  "stopUnaskedClose help": {
+    en: "An AI can complete a ticket only after you pressed OK on its review request. You can still complete it yourself. Has no effect when reviews are not received.",
+    ja: "AI は、確認に利用者が OK を押したあとでだけ、チケットを完了にできます。利用者は自分で完了にできます。確認を受けないときは効きません。",
+  },
   mergeNudge: {
     en: "Tell the AI when commits are not delivered yet",
     ja: "取り込まれていないコミットが残っていたら、AI に知らせる",

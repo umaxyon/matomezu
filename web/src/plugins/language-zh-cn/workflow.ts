@@ -52,10 +52,17 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:PR help":
     "建议安装并登录 GitHub CLI (gh)。若不可用，AI 推送后由您在浏览器中创建 PR。请自行合并。",
   "@matomezu/workflow:Guards": "matomezu 保证的事项",
+  "@matomezu/workflow:reportChecks": "未写明已确认和未确认事项的确认，让 AI 重写",
+  "@matomezu/workflow:reportChecks help":
+    "AI 请求 OK 时，要列出已确认和未确认的事项。没有列出时，matomezu 会拒绝，AI 会重写。",
+  "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在没有用户 OK 的情况下完成",
+  "@matomezu/workflow:stopUnaskedClose help":
+    "只有在用户对确认按下 OK 之后，AI 才能完成工单。用户可以自己完成。不接受确认时无效。",
   "@matomezu/workflow:mergeNudge": "有未交付的提交时通知 AI",
   "@matomezu/workflow:mergeNudge help":
     "AI 在留有其他分支和远程都没有的提交时结束回合，matomezu 会提醒它交付，或写下正在等待的事项。",
   "@matomezu/workflow:goOnNudge": "AI 中途停下时催促继续",
+  "@matomezu/workflow:Complete after OK": "OK 之后完成",
   "@matomezu/workflow:goOnNudge help":
     "AI 没有等待用户却在工单中途停下时，matomezu 会附上此步骤的文字提醒它继续。关闭后，停下的情况仍会显示在 AI 的标记上。",
   "@matomezu/workflow:showByMail": "不让 AI 打开画面，改用邮件告知位置",

@@ -603,7 +603,7 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		}
 		return out
 	}
-	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-open","args":{"title":"閉じてよいか"}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-open","args":{"title":"閉じてよいか","checked":[],"unchecked":[]}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("close-request-open = %s", got)
 	}
 	t0 := time.Now()

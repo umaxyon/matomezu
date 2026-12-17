@@ -61,7 +61,12 @@ function board() {
     (user("ticket-add", { project, name: "t", lane: "unsorted", ...args }) as Done & { result: { ticket: string } })
       .result.ticket
   const ask = (workroom: string) =>
-    act(ai(workroom), "@matomezu/base:close-request-open", { title: "T-0001 済み", body: "main に入りました" })
+    act(ai(workroom), "@matomezu/base:close-request-open", {
+      title: "T-0001 済み",
+      body: "main に入りました",
+      checked: [],
+      unchecked: [],
+    })
   const request = (id: string) => w.records[CLOSE_REQUEST.id]?.[id] as CloseRequest
   const mails = () => Object.values(w.records[MAIL.id] ?? {}) as Mail[]
   const awaiting = (workroom: string) =>
@@ -96,7 +101,13 @@ test("今の作業を閉じてよいか尋ねると、尋ねているクロー�
     from: "あ",
     to: { kind: A("ticket"), id: t1 },
   })
-  expect(mails()[0]?.props).toEqual({ request: id, title: "T-0001 済み", body: "main に入りました" })
+  expect(mails()[0]?.props).toEqual({
+    request: id,
+    title: "T-0001 済み",
+    body: "main に入りました",
+    checked: [],
+    unchecked: [],
+  })
   expect(awaiting(a)).toHaveLength(1)
   expect(ask(a)).toMatchObject({ ok: false })
 })

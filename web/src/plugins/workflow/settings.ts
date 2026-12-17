@@ -15,6 +15,8 @@ export type Scene = z.infer<typeof SCENE>
 export const LIMIT = 600
 // ワークフローの守り（matomezu が仕組みで守る事）と、置く場面・初めの値。画面に出すのは、効く物だけ
 const GUARDS = {
+  reportChecks: { scene: "review", initial: true },
+  stopUnaskedClose: { scene: "review", initial: false },
   mergeNudge: { scene: "deliver", initial: true },
   goOnNudge: { scene: "stall", initial: true },
   showByMail: { scene: "join", initial: true },

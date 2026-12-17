@@ -39,7 +39,9 @@ import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./bo
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
+  CLOSE_REQUEST_OK,
   CLOSE_REQUEST_OPEN,
+  CLOSE_REQUEST_REVISE,
   CLOSE_REQUEST_WITHDRAW,
   CLOSE_WORK_CHECK,
   FOLLOW_CLOSE_REQUEST_SETTLED,
@@ -371,7 +373,9 @@ import {
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 
+export { okayedToCloseIn } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+export { workEnded } from "./participant"
 
 import {
   DRAWN_CHECK,
@@ -1112,6 +1116,8 @@ export const BASE = defineBuiltin(
       CLOSE_REQUEST_OPEN,
       TOUR_CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
+      CLOSE_REQUEST_OK,
+      CLOSE_REQUEST_REVISE,
       SCREEN_RECORD_ADD,
       WAIT_NUDGE,
       WAIT_NUDGE_ANSWERED,
@@ -1651,6 +1657,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:tour-close-request-open": typeof TOUR_CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
+    "@matomezu/base:close-request-ok": typeof CLOSE_REQUEST_OK
+    "@matomezu/base:close-request-revise": typeof CLOSE_REQUEST_REVISE
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
     "@matomezu/base:wait-nudge-answered": typeof WAIT_NUDGE_ANSWERED

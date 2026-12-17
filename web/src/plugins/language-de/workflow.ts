@@ -53,10 +53,17 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:PR help":
     "GitHub CLI (gh) installieren und anmelden. Ohne gh pusht die KI und Sie öffnen den PR im Browser. Sie mergen selbst.",
   "@matomezu/workflow:Guards": "Was matomezu sicherstellt",
+  "@matomezu/workflow:reportChecks": "Unvollständige Prüfanfragen von der KI neu schreiben lassen",
+  "@matomezu/workflow:reportChecks help":
+    "Wenn die KI dein OK erbittet, muss sie auflisten, was sie geprüft hat und was nicht. Ohne die Listen lehnt matomezu die Anfrage ab, und die KI schreibt sie neu.",
+  "@matomezu/workflow:stopUnaskedClose": "Verhindern, dass die KI ohne dein OK abschließt",
+  "@matomezu/workflow:stopUnaskedClose help":
+    "Eine KI kann ein Ticket erst abschließen, nachdem du bei ihrer Prüfanfrage OK gedrückt hast. Du kannst es weiterhin selbst abschließen. Ohne Prüfungen wirkungslos.",
   "@matomezu/workflow:mergeNudge": "KI benachrichtigen, wenn Commits noch nicht übergeben sind",
   "@matomezu/workflow:mergeNudge help":
     "Wenn die KI ihren Zug mit Commits beendet, die kein anderer Branch und kein Remote hat, fordert matomezu sie auf, sie zu übergeben oder aufzuschreiben, worauf sie wartet.",
   "@matomezu/workflow:goOnNudge": "Angehaltene KI zum Weitermachen auffordern",
+  "@matomezu/workflow:Complete after OK": "Nach OK abschließen",
   "@matomezu/workflow:goOnNudge help":
     "Wenn die KI vor Ende ihres Tickets anhält, ohne auf dich zu warten, fordert matomezu sie mit dem Text dieses Schritts zum Weitermachen auf. Wenn aus, zeigt die Markierung der KI trotzdem, dass sie angehalten hat.",
   "@matomezu/workflow:showByMail": "KIs den Bildschirm nicht öffnen lassen; sie sagen per Post, wo man schauen soll",
