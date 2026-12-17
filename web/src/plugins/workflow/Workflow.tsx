@@ -11,7 +11,16 @@ import {
   useSettings,
 } from "../../plugin-api/ui"
 import { NO_MODEL, NO_OCCUPANT, refusalMessage } from "../base"
-import { ActionButton, BarButton, controlClass, IconButton, Problem, TextArea, useWorkroomRows } from "../base/ui"
+import {
+  ActionButton,
+  BarButton,
+  controlClass,
+  HelpButton,
+  IconButton,
+  Problem,
+  TextArea,
+  useWorkroomRows,
+} from "../base/ui"
 import { kit } from "./kit"
 import { MODELS } from "./models"
 import { programOf } from "./program"
@@ -180,10 +189,7 @@ function ProjectWorkflow({ project }: { project: string }) {
     <div className={styles.screen}>
       <header className={styles.row}>
         <b>{t("Workflow")}</b>
-        <details className={styles.help}>
-          <summary aria-label={t("Help")}>?</summary>
-          <p>{t("Help")}</p>
-        </details>
+        <HelpButton text={t("Help")} label={t("About workflows")} />
         {info !== NO_RECORD && <span>{info.name}</span>}
         <span className={styles.space} />
         <IconButton label={t("Close")} onClick={() => leave(close)}>
