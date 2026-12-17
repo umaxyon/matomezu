@@ -108,7 +108,7 @@ test("Git の選択を変えても受けたチケットの選択は変わらず�
   expect(assigned()).toEqual([{ id: x.b, ticket: second, git: "pr" }])
 })
 
-test("全場面の初めの文が上限に収まり、承認が必要なときだけ取り込みを待つ", () => {
+test("全場面の初めの文が上限に収まり、確認を取り込む前に受けるときだけ、OK のあとに取り込む", () => {
   for (const git of [undefined, ...GIT])
     for (const review of TIMES) {
       const s = { ...empty("p"), git, review }
@@ -118,8 +118,9 @@ test("全場面の初めの文が上限に収まり、承認が必要なとき�
         expect(text.length).toBeLessThanOrEqual(LIMIT)
       }
       const wait = review === "before" || review === "both"
-      if (git && git !== "none") expect(initial(s, "deliver").includes("After approval")).toBe(wait)
-      if (enabled(s, "review")) expect(initial(s, "review").includes("question-ask")).toBe(wait)
+      if (git && git !== "none") expect(initial(s, "deliver").includes("After the OK")).toBe(wait)
+      if (enabled(s, "review")) expect(initial(s, "review")).toContain("close-request-open")
+      if (enabled(s, "review")) expect(initial(s, "review").includes("After the OK")).toBe(wait && git !== "none")
     }
 })
 test("通知からの読み直しは受け手の作業、受領時の Git と専用文を使い、切った場面を省く", () => {

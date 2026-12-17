@@ -101,3 +101,32 @@ test("直しを頼むと取り下げになり、頼みの文が AI に届く。�
   expect(JSON.stringify(revised)).toContain("名前の順に")
   expect(x.request(id)).toMatchObject({ state: "withdrawn", revise: "名前の順に" })
 })
+
+test("AI が OK のないまま完了にすると、完了の郵便が 1 通届く。OK のあとと、利用者が完了にしたときは届かない", () => {
+  const x = setup()
+  const completedMails = () =>
+    x
+      .records<{ mail: string; from: string; props: { report?: string } }>(B("mail"))
+      .filter(m => m.mail === T("ticket-completed-mail"))
+  const first = x.ticket()
+  expect(x.act(ai(x.b), T("ticket-complete"), { report: "鳥を足した" }, { record: first }).ok).toBe(true)
+  expect(completedMails().map(m => m.props.report)).toEqual(["鳥を足した"])
+
+  const second = x.ticket()
+  const id = idOf(x.open())
+  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
+  expect(x.complete(ai(x.b), second).ok).toBe(true)
+  expect(completedMails()).toHaveLength(1)
+
+  const third = x.ticket()
+  expect(x.complete(USER, third).ok).toBe(true)
+  expect(completedMails()).toHaveLength(1)
+})
+
+test("確認を受けないプロジェクトでは、守りが On でも AI は完了にできる", () => {
+  const x = setup()
+  expect(x.save({ kind: "guard", guard: "stopUnaskedClose", on: true }).ok).toBe(true)
+  expect(x.save({ kind: "scene", scene: "review", review: "never", text: null, on: true }).ok).toBe(true)
+  const t = x.ticket()
+  expect(x.complete(ai(x.b), t).ok).toBe(true)
+})

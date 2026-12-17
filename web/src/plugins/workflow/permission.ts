@@ -2,7 +2,7 @@
 // AI がチケットを完了にできるのは、その作業の、AI が閉じるクローズリクエストに利用者が OK を押したあと（OK 済み）だけ。
 // OK は作業に付くので、どのワークルームの AI が完了にしてもよい。利用者は止めない。確認を受けないプロジェクトでは効かない
 import { isUser } from "../../plugin-api"
-import { okayedToCloseIn, workEnded } from "../base"
+import { okayedToClose, workEnded } from "../base"
 import { kit } from "./kit"
 import { guarded, PROJECT, WORKFLOW } from "./settings"
 
@@ -30,6 +30,6 @@ export const CLOSE_AFTER_OK = kit.definePermission({
     if (!ticket) return true
     const settings = WORKFLOW.record.safeParse(input.read.record(WORKFLOW.id, ticket.project)).data
     if (!settings || settings.review === "never" || !guarded(settings, "stopUnaskedClose")) return true
-    return okayedToCloseIn(input.read, { subject: TICKET, id: ticket.id })
+    return okayedToClose(input.read.find(CLOSE_REQUEST, []), { subject: TICKET, id: ticket.id })
   },
 })
