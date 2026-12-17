@@ -25,7 +25,7 @@ export const SNAPSHOT: FollowStepDef<typeof CURRENT> = {
       ? [{ subject: ASSIGNMENT.id, id }]
       : [
           { subject: TICKET, id: after.ticket },
-          { subject: WORKFLOW.id, where: [] },
+          { subject: WORKFLOW.id, where: [], keysOnly: true },
         ],
   follow: ({ before, after, id }, ctx) => {
     if (after === REMOVED || after.ticket === NO_RECORD) {

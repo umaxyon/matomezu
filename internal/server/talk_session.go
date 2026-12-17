@@ -63,7 +63,19 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit 
 		// 前の会話から移したときは頭に carriedText が付くので、それも数えて収める
 		budget = limit - utf8.RuneCountInString(carriedText+"\n"+text+"\n")
 	}
-	if b := h.joinedBriefingHeld(s.Workroom, budget, engine.BriefingAll); b != "" {
+	// ノートや作業の行に必要な字数を先に見て、長い指示だけ全文を引く案内にする。
+	parts := h.instructionsHeld("all", s)
+	b := h.joinedBriefingHeld(s.Workroom, budget, engine.BriefingAll)
+	extra := instructionLines(parts, "\n", budget-utf8.RuneCountInString(b))
+	if len(parts) > 0 && extra == "" {
+		extra = shortInstructions(parts, "\n", budget)
+		b = h.joinedBriefingHeld(s.Workroom, budget-utf8.RuneCountInString(extra), engine.BriefingAll)
+		if utf8.RuneCountInString(b+extra) > budget {
+			extra = ""
+		}
+	}
+	text += extra
+	if b != "" {
 		text += "\n" + b
 	}
 	return text
@@ -219,7 +231,14 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 		h.kickRooms()
 		h.noteWakesLocked()
 	}
+	reports := map[string]string{}
+	for _, id := range append(toldIDs, carriedIDs...) {
+		reports[id] = h.participantNotes[id].Model
+	}
 	h.mu.Unlock()
+	for id, model := range reports {
+		h.recordModel(id, model)
+	}
 	if perr != nil {
 		return aiwire.SessionTalk{}, perr
 	}

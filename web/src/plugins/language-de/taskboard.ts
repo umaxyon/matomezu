@@ -21,7 +21,7 @@ export const DE_TASKBOARD = {
     "Wenn Ihnen ein Ticket zugewiesen wird, verschieben Sie es in diese Bahn",
   "@matomezu/taskboard:template lane done": "Erledigt",
   "@matomezu/taskboard:template lane done prompt":
-    "Wenn die Commits in main gemergt sind und keine Arbeit mehr bleibt, schließen Sie das Ticket mit ticket-complete ab",
+    "Befolgen Sie bei Prüfung und Übergabe den Workflow des Projekts. Wenn keine Arbeit mehr bleibt, schließen Sie das Ticket wie vorgesehen.",
   "@matomezu/taskboard:template tag task": "Aufgabe",
   "@matomezu/taskboard:template tag task prompt":
     "Eine normale Aufgabe. Verwenden Sie diesen Tag, wenn keiner angegeben ist",

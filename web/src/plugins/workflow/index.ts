@@ -1,6 +1,7 @@
 // ワークフローの設定とモデルの履歴、プロジェクトから開く画面
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { ASSIGNMENT, SNAPSHOT } from "./assignment"
+import { READ } from "./instructions"
 import { kit } from "./kit"
 import { MODELS, REMEMBER } from "./models"
 import { GIT_DIALOG, SCREEN } from "./screen"
@@ -10,7 +11,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
     title: "Workflow",
     description: "Workflow description",
     subjects: [WORKFLOW, MODELS, ASSIGNMENT],
-    actions: [SAVE],
+    actions: [SAVE, READ],
     followSteps: [REMEMBER, SNAPSHOT],
     screens: [SCREEN],
     dialogs: [GIT_DIALOG],
@@ -23,6 +24,7 @@ declare module "../../core/catalog" {
     "@matomezu/workflow:models": typeof MODELS
   }
   interface ActionTable {
+    "@matomezu/workflow:read": typeof READ
     "@matomezu/workflow:save": typeof SAVE
   }
   interface ScreenTable {

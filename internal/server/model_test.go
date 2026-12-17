@@ -91,6 +91,10 @@ func TestCalledNotesTheBranchHostAndModel(t *testing.T) {
 		return map[string]string{aiwire.ParticipantHeader: id, aiwire.ModelHeader: m}
 	}
 	call(t, "GET", s.URL+"/api/ai/books", "", model("gpt-6%2Fluna"))
+	records, _ := hub.Records()
+	if got := records["@matomezu/workflow:models"]["models"]; !strings.Contains(string(got), "gpt-6/luna") {
+		t.Fatalf("workflow models = %s", got)
+	}
 	if got := live(); len(got) != 1 || got[0] != `{"participant":"`+id+`","model":"gpt-6/luna"}` {
 		t.Fatalf("participant-live by the model header = %v", got)
 	}

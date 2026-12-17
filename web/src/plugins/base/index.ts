@@ -349,6 +349,7 @@ import {
   PARTICIPANT_CANCEL,
   PARTICIPANT_DECLINE,
   PARTICIPANT_JOIN_DIALOG,
+  PARTICIPANT_MODEL,
   PARTICIPANT_REJOIN,
   PARTICIPANT_REMOVE,
   PARTICIPANT_REQUEST,
@@ -736,6 +737,7 @@ export {
   contextGauge,
   type FoundWorkerBook,
   handoffDueIn,
+  instructionsIn,
   isAdminActor,
   isAdminActorIn,
   isChosenAdminWorkroomIn,
@@ -1117,6 +1119,7 @@ export const BASE = defineBuiltin(
       MARK_REMOVE,
       PRINT_PREVIEW_UPDATE,
       PARTICIPANT_REQUEST,
+      PARTICIPANT_MODEL,
       PARTICIPANT_REJOIN,
       TOUR_AI_MAKE,
       PARTICIPANT_ACCEPT,
@@ -1655,6 +1658,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
     "@matomezu/base:print-preview-update": typeof PRINT_PREVIEW_UPDATE
     "@matomezu/base:participant-request": typeof PARTICIPANT_REQUEST
+    "@matomezu/base:participant-model": typeof PARTICIPANT_MODEL
     "@matomezu/base:participant-rejoin": typeof PARTICIPANT_REJOIN
     "@matomezu/base:tour-ai-make": typeof TOUR_AI_MAKE
     "@matomezu/base:participant-accept": typeof PARTICIPANT_ACCEPT

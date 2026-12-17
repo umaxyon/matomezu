@@ -25,15 +25,17 @@ export type AcceptArgName = (typeof ACCEPT_ARG_NAMES)[number]
 // 開発用の再参加の承認で受け入れる accept。rejoin・accept は無くてもよい）と、要求をキャンセルとして終えるアクション（cancelsJoinRequest で名乗る物。無くてもよい）の id。参加者を作るアクションが無ければ null
 export function joinActions(
   catalog: CoreCatalog,
-): { participant: string; rejoin?: string; accept?: string; cancel?: string } | null {
+): { participant: string; rejoin?: string; accept?: string; cancel?: string; model?: string } | null {
   let participant: string | undefined
   let rejoin: string | undefined
   let accept: string | undefined
+  let model: string | undefined
   let cancel: string | undefined
   for (const a of catalog.actions.values()) {
     if (a.runsWhenAIJoins === "make-participant") participant = a.id
     if (a.runsWhenAIJoins === "rejoin-participant") rejoin = a.id
     if (a.runsWhenAIJoins === "accept-participant") accept = a.id
+    if (a.runsWhenAIJoins === "remember-model") model = a.id
     if (a.cancelsJoinRequest) cancel = a.id
   }
   if (!participant) return null
@@ -41,6 +43,7 @@ export function joinActions(
     participant,
     ...(rejoin ? { rejoin } : {}),
     ...(accept ? { accept } : {}),
+    ...(model ? { model } : {}),
     ...(cancel ? { cancel } : {}),
   }
 }

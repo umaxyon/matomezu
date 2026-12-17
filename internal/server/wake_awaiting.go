@@ -54,7 +54,7 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		}
 		refs := rooms[room]
 		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; " + awaitedWhere(refs)
-		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line), asUser: true, awaited: refs})
+		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line) + h.noticeSuffixHeld("note", "", id), asUser: true, awaited: refs})
 	}
 }
 
