@@ -55,10 +55,18 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:PR help":
     "Installez GitHub CLI (gh) et connectez-vous si possible. Sinon, l’IA pousse la branche et vous ouvrez la PR dans le navigateur. Vous faites la fusion.",
   "@matomezu/workflow:Guards": "Ce que matomezu garantit",
+  "@matomezu/workflow:reportChecks":
+    "Faire réécrire par l’IA une demande de vérification qui ne dit pas ce qui a été vérifié ou non",
+  "@matomezu/workflow:reportChecks help":
+    "Quand l’IA demande votre OK, elle liste ce qu’elle a vérifié et ce qu’elle n’a pas vérifié. Sans ces listes, matomezu refuse la demande et l’IA la réécrit.",
+  "@matomezu/workflow:stopUnaskedClose": "Empêcher l’IA de terminer sans votre OK",
+  "@matomezu/workflow:stopUnaskedClose help":
+    "Une IA ne peut terminer un ticket qu’après votre OK sur sa demande de vérification. Vous pouvez toujours le terminer vous-même. Sans effet quand aucune vérification n’est demandée.",
   "@matomezu/workflow:mergeNudge": "Prévenir l’IA quand des commits ne sont pas encore livrés",
   "@matomezu/workflow:mergeNudge help":
     "Quand l’IA termine son tour avec des commits qu’aucune autre branche ni aucun dépôt distant n’a, matomezu lui demande de les livrer ou de noter ce qu’elle attend.",
   "@matomezu/workflow:goOnNudge": "Relancer une IA arrêtée",
+  "@matomezu/workflow:Complete after OK": "Terminer après OK",
   "@matomezu/workflow:goOnNudge help":
     "Quand l’IA s’arrête avant la fin de son ticket sans vous attendre, matomezu lui demande de continuer, avec le texte de cette étape. Désactivé, la marque de l’IA montre quand même qu’elle s’est arrêtée.",
   "@matomezu/workflow:showByMail": "Ne pas laisser les IA ouvrir l’écran ; elles indiquent l’endroit par courrier",

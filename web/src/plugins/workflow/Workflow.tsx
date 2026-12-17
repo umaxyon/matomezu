@@ -72,6 +72,8 @@ function useModels() {
   return models
 }
 const GUARD_HELP = {
+  reportChecks: "reportChecks help",
+  stopUnaskedClose: "stopUnaskedClose help",
   mergeNudge: "mergeNudge help",
   goOnNudge: "goOnNudge help",
   showByMail: "showByMail help",
@@ -334,7 +336,7 @@ function ProjectWorkflow({ project }: { project: string }) {
                     <Switch
                       label={t(guard)}
                       checked={guarded(settings, guard)}
-                      disabled={guarding}
+                      disabled={guarding || (scene === "review" && (local.review ?? "before") === "never")}
                       onChange={on => void switchGuard(guard, on)}
                     />
                     <span>{t(guard)}</span>

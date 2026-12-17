@@ -1,8 +1,8 @@
 // Git の変更は次に受けるチケットから。再参加でも同じ選択を使えるようにカレントワークと一緒に記録する。
 import { z } from "zod"
-import { type FollowStepDef, NO_RECORD, REMOVED } from "../../plugin-api"
+import { type FollowStepDef, NO_RECORD, REMOVED, type RecordReader, type WorkKey } from "../../plugin-api"
 import { kit } from "./kit"
-import { GIT, guarded, WORKFLOW } from "./settings"
+import { empty, GIT, guarded, type Settings, WORKFLOW } from "./settings"
 
 const CURRENT = "@matomezu/taskboard:current-work"
 const TICKET = "@matomezu/taskboard:ticket"
@@ -20,14 +20,34 @@ export const ASSIGNMENT = kit.defineSubject({
   aiNudgeRules: {
     reads: [TICKET, WORKFLOW.id],
     rulesFor: (_workroom, work, read) => {
-      const project =
-        work.subject === TICKET ? projectOfTicket.safeParse(read.record(TICKET, work.id)).data?.project : undefined
-      const settings = project ? WORKFLOW.record.safeParse(read.record(WORKFLOW.id, project)).data : undefined
-      if (!settings) return { merge: true, goOn: true }
+      const settings = settingsOfWork(work, read)
       return { merge: guarded(settings, "mergeNudge"), goOn: guarded(settings, "goOnNudge") }
     },
   },
+  // チケットを閉じてよいか尋ねるとき: 確認を受ける時と、受けたときの Git から、OK のあと。申告は守りのとおり
+  aiCloseRequestRules: {
+    reads: [TICKET, WORKFLOW.id, kit.name("assignment")],
+    rulesFor: (workroom, work, read) => {
+      const settings = settingsOfWork(work, read)
+      const review = settings.review ?? "before"
+      const assigned = ASSIGNED.safeParse(read.record(kit.name("assignment"), workroom)).data
+      const git = assigned && assigned.ticket === work.id ? assigned.git : settings.git
+      const afterOk =
+        git === "none" ? "close" : review === "before" ? "ai-closes" : review === "both" ? "ask-again" : "close"
+      return { afterOk, report: review !== "never" && guarded(settings, "reportChecks") }
+    },
+  },
 })
+
+const ASSIGNED = z.object({ ticket: z.string(), git: z.enum(GIT).optional() })
+
+// 作業 work（チケットなら、そのプロジェクト）のワークフローの設定（無ければ初めの設定）
+function settingsOfWork(work: WorkKey, read: RecordReader): Settings {
+  const project =
+    work.subject === TICKET ? projectOfTicket.safeParse(read.record(TICKET, work.id)).data?.project : undefined
+  const found = project ? WORKFLOW.record.safeParse(read.record(WORKFLOW.id, project)).data : undefined
+  return found ?? empty(project ?? "")
+}
 export const SNAPSHOT: FollowStepDef<typeof CURRENT> = {
   watches: CURRENT,
   writes: [ASSIGNMENT.id],

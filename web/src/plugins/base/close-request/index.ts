@@ -19,7 +19,15 @@ import { readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
-import { MAIL, mailAdded, mailNumbered, type NewMail, readsMailSender, tourMailAdded } from "../mail/subject"
+import {
+  MAIL,
+  mailAdded,
+  mailNumbered,
+  type NewMail,
+  readsMailSender,
+  tourMailAdded,
+  workroomNameIn,
+} from "../mail/subject"
 import { workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { TourAISchema } from "../participant/tour-ai"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
@@ -27,6 +35,7 @@ import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
 import { lastMade, NOT_MADE, TourDataArgsSchema } from "../usage-tour/usage-tour"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { readerIn } from "../utils/record-readers"
+import { AFTER_OK, type AfterOk, type CloseRequestRules, closeRequestRulesIn, closeRequestRulesReadsOf } from "./rules"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {
@@ -36,8 +45,13 @@ declare module "../../../core/catalog" {
   }
 }
 
-// 尋ねている・閉じた・取り下げた
-const STATES = ["asking", "closed", "withdrawn"] as const
+// 尋ねている・OK 済み（OK のあとが閉じる以外で、利用者が OK を押し、作業はまだ閉じていない）・閉じた・取り下げた
+const STATES = ["asking", "okayed", "closed", "withdrawn"] as const
+// 確かめの申告の 1 行と、並びの数の上限
+const REPORT_LINE = z.string().trim().min(1).max(200)
+const REPORT_LINES = z.array(REPORT_LINE).max(20)
+// 取り下げた理由の長さの上限
+const REASON_MAX = 300
 
 const CloseRequestSchema = z.strictObject({
   id: z.string().min(1),
@@ -45,8 +59,12 @@ const CloseRequestSchema = z.strictObject({
   mail: z.string().min(1), // 同じ書き込みで届けたクローズリクエスト郵便の id
   work: WORK_KEY, // 閉じてよいかを尋ねた作業のレコード（尋ねたときのワークルームの今の作業）
   state: z.enum(STATES),
+  afterOk: z.enum(AFTER_OK).optional(), // OK のあと（無ければ閉じる）
   openedAt: z.string(),
+  okayedAt: z.string().optional(), // OK を押された時点
   settledAt: z.string().optional(), // 閉じた・取り下げた時点
+  reason: z.string().max(REASON_MAX).optional(), // AI が取り下げた理由（取り込めなかったなど）
+  revise: z.string().max(1000).optional(), // 利用者が、OK の代わりに頼んだ直し（取り下げた）
 })
 export type CloseRequest = z.output<typeof CloseRequestSchema>
 
@@ -54,7 +72,7 @@ export const CLOSE_REQUEST = kit.defineSubject({
   id: "close-request",
   title: "Close request",
   aiDescription:
-    "Your asking the user whether your workroom's current work (such as your current ticket) may be closed, one for each time you ask (open one with close-request-open): state is asking, closed (the work was closed) or withdrawn (the work stopped being your current work without being closed, or you withdrew it). You cannot read it: you use its id (from close-request-open) to withdraw it.",
+    "Your asking the user whether your workroom's current work (such as your current ticket) may be closed, one for each time you ask (open one with close-request-open): state is asking, okayed (the user pressed OK, and you deliver the work and then close it or ask again, as afterOk tells), closed (the work was closed) or withdrawn (the work stopped being your current work without being closed, or you withdrew it). You cannot read it: you use its id (from close-request-open) to withdraw it.",
   record: CloseRequestSchema,
   refers: r => [{ subject: WORKROOM.id, id: r.workroom }],
   keys: {
@@ -65,18 +83,27 @@ export const CLOSE_REQUEST = kit.defineSubject({
   // 参加した AI に、そのワークルームが尋ねているクローズリクエストを添える
   aiJoinedWorkroomReads: [kit.name("close-request")],
   aiJoinedWorkroom: (workroom, read) => {
-    const asking = read
-      .find(kit.name("close-request"), [
-        { key: "workroom", eq: workroom },
-        { key: "state", eq: "asking" },
-      ])
-      .flatMap(r => {
-        const request = CloseRequestSchema.safeParse(r).data
-        return request ? [request.id] : []
-      })
-    return asking.length > 0
-      ? `Your workroom's close request ${asking.map(idInText).join(", ")} is asking the user whether your current work may be closed.`
-      : undefined
+    const live = (state: "asking" | "okayed") =>
+      read
+        .find(kit.name("close-request"), [
+          { key: "workroom", eq: workroom },
+          { key: "state", eq: state },
+        ])
+        .flatMap(r => {
+          const request = CloseRequestSchema.safeParse(r).data
+          return request ? [request] : []
+        })
+    const asking = live("asking")
+    const okayed = live("okayed")
+    const lines = [
+      ...(asking.length > 0
+        ? [
+            `Your workroom's close request ${asking.map(r => idInText(r.id)).join(", ")} is asking the user whether your current work may be closed.`,
+          ]
+        : []),
+      ...okayed.map(r => okayedText(r.id, r.afterOk ?? "close")),
+    ]
+    return lines.length > 0 ? lines.join(" ") : undefined
   },
 })
 
@@ -84,6 +111,8 @@ const CloseRequestMailSchema = z.strictObject({
   request: z.string().min(1), // クローズリクエストの id
   title: z.string().trim().min(1).max(80), // 題（AI が書いた）
   body: z.string().max(4000), // 本文（AI が書いた、済んだ事。空でもよい）
+  checked: REPORT_LINES.optional(), // 確かめた事（AI が書いた）
+  unchecked: REPORT_LINES.optional(), // 確かめていない事（AI が書いた）
 })
 export type CloseRequestMailProps = z.output<typeof CloseRequestMailSchema>
 
@@ -129,14 +158,46 @@ export const closeWorkActionOf = (catalog: CoreCatalog, work: WorkKey): string |
   catalog.subjects.get(work.subject)?.closeWorkAction
 
 // クローズリクエストを開くのに、アクター actor のワークルームについて読む物
+// （OK 済みの物は全部、ほかのワークルームの物も: OK は作業に付く）
 function closeRequestReads(actor: Actor): readonly RecordRead[] {
   const room = workroomOfActor(actor)
   if (room === NO_WORKROOM) return []
   return [
     { subject: WORKROOM.id, id: room },
     { subject: CLOSE_REQUEST.id, where: [{ key: "workroom", eq: room }], keysOnly: true },
+    { subject: CLOSE_REQUEST.id, where: [{ key: "state", eq: "okayed" }] },
     ...readsMailSender(actor),
   ]
+}
+
+// クローズリクエストの決まりを答えるのに読む物（機能台帳 catalog の、答える種類が読む種類の全部）
+const rulesReads = (catalog: CoreCatalog): readonly RecordRead[] =>
+  closeRequestRulesReadsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })) as readonly RecordRead[]
+
+// クローズリクエストの並び found のうち、作業 work の OK 済みの物（どのワークルームの物も）
+const okayedAmong = (found: readonly unknown[], work: WorkKey): CloseRequest[] =>
+  found.flatMap(r => {
+    const request = CLOSE_REQUEST.record.safeParse(r).data
+    return request && request.state === "okayed" && sameWorkKey(request.work, work) ? [request] : []
+  })
+
+// 読み口 read の、作業 work の OK 済みのクローズリクエスト
+const okayedFor = (read: Pick<RecordReader, "find">, work: WorkKey): CloseRequest[] =>
+  okayedAmong(read.find(CLOSE_REQUEST.id, [{ key: "state", eq: "okayed" }]), work)
+
+// アクションが読んだクローズリクエスト（ctx.records）のうち、作業 work の OK 済みの物
+const okayedRead = (ctx: ActionContext, work: WorkKey): CloseRequest[] =>
+  okayedAmong(Object.values(ctx.records?.[CLOSE_REQUEST.id] ?? {}), work)
+
+// 作業 work に、利用者の OK が在るか（AI が閉じる・もう一度尋ねるの OK 済み）。OK のあとに AI が作業を閉じてよいかを見る
+export const okayedToCloseIn = (read: Pick<RecordReader, "find">, work: WorkKey): boolean =>
+  okayedFor(read, work).some(r => r.afterOk === "ai-closes")
+
+// OK 済みのクローズリクエスト id について、AI に伝える文（closeAction は作業を閉じるアクションの id。分からなければ undefined）
+function okayedText(id: string, afterOk: AfterOk, closeAction?: string): string {
+  const close = closeAction ? `close it with ${closeAction}` : "close it with the action that closes it"
+  const then = afterOk === "ask-again" ? `ask the user again with ${kit.name("close-request-open")}` : close
+  return `The user pressed OK on your close request ${idInText(id)}: deliver your current work as your project's workflow tells (such as merging it, or opening a pull request), then ${then}. If you cannot deliver it, withdraw the close request with ${kit.name("close-request-withdraw")} and its reason.`
 }
 
 // 参加した AI に、参加を伝える文で先に伝える（aiJoinedHint）: 作業を閉じてよいかは、郵便や問いでなくクローズリクエストで聞く
@@ -149,27 +210,42 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
   // 自分のワークルーム（今の作業の写し work）と、そのワークルームのクローズリクエスト（索引キーだけ）と、郵便を足すのに読む物（郵便箱の索引キーも）
-  reads: (_args, actor) => closeRequestReads(actor),
+  reads: (_args, actor, _on, catalog) => [...closeRequestReads(actor), ...rulesReads(catalog)],
   writes: [MAIL.id],
   args: z.strictObject({
     title: CloseRequestMailSchema.shape.title,
     body: z.string().max(SENT_BODY_MAX).optional(),
+    checked: REPORT_LINES.optional(),
+    unchecked: REPORT_LINES.optional(),
   }),
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this opens a new close request: leave on out" }
     const roomId = workroomOfActor(ctx.actor)
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
-    return closeRequestOpened(ctx, roomId, args, mail => mailAdded(mailNumbered(ctx), mail))
+    return closeRequestOpened(
+      ctx,
+      roomId,
+      args,
+      mail => mailAdded(mailNumbered(ctx), mail),
+      work => closeRequestRulesIn(ctx.catalog, readerIn(ctx), roomId, work),
+    )
   },
 })
 
 // ワークルーム roomId の今の作業について尋ねる、新しいクローズリクエストと郵便（開けなければ断りの文）。その AI からの郵便は addMail が足す
+// rulesOf は、作業についての決まり（渡さなければ、閉じる・申告は要らない）
 function closeRequestOpened(
   ctx: ActionContext,
   roomId: string,
-  args: { title: string; body?: string | undefined },
+  args: {
+    title: string
+    body?: string | undefined
+    checked?: readonly string[] | undefined
+    unchecked?: readonly string[] | undefined
+  },
   addMail: (mail: NewMail) => ReturnType<typeof mailAdded>,
+  rulesOf?: (work: WorkKey) => CloseRequestRules,
 ) {
   const room = workroomIn(readerIn(ctx), roomId)
   if (room === NO_RECORD) return { declined: `your workroom ${idInText(roomId)} is not there` }
@@ -188,6 +264,20 @@ function closeRequestOpened(
     return {
       declined: `your workroom has close request ${idInText(asking.id)} asking: withdraw it first (close-request-withdraw) to ask again`,
     }
+  // OK 済みの物: AI が閉じる物があれば、尋ね直さずに取り込んで閉じる。もう一度尋ねる物があれば、これが 2 回目（OK で閉じる）
+  const okayed = okayedRead(ctx, room.work)
+  const toClose = okayed.find(r => r.afterOk === "ai-closes")
+  if (toClose)
+    return {
+      declined: `the user already pressed OK on close request ${idInText(toClose.id)}: deliver your current work and close it, or withdraw that close request (close-request-withdraw) with its reason`,
+    }
+  const rules = rulesOf?.(room.work) ?? { afterOk: "close" as const, report: false }
+  const afterOk: AfterOk = okayed.some(r => r.afterOk === "ask-again") ? "close" : rules.afterOk
+  if (rules.report && (args.checked === undefined || args.unchecked === undefined))
+    return {
+      declined:
+        "your project's workflow asks you to tell what you checked and what you did not: give checked and unchecked (each a list of short lines, an empty list if there is none), and ask again",
+    }
   const id = ctx.newId()
   // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
   const work = room.work
@@ -196,7 +286,13 @@ function closeRequestOpened(
     from: room.name,
     sentAt: ctx.now,
     ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
-    props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
+    props: {
+      request: id,
+      title: args.title,
+      body: args.body ?? "",
+      ...(args.checked ? { checked: [...args.checked] } : {}),
+      ...(args.unchecked ? { unchecked: [...args.unchecked] } : {}),
+    } satisfies CloseRequestMailProps,
   })
   if ("declined" in mail) return mail
   const next: CloseRequest = {
@@ -205,9 +301,11 @@ function closeRequestOpened(
     mail: mail.next.id,
     work: room.work,
     state: "asking",
+    ...(afterOk === "close" ? {} : { afterOk }),
     openedAt: ctx.now,
   }
-  const gone = requests.filter(r => !mails.has(r.mail))
+  // OK 済みの物は、郵便が消えても残す（AI が取り込み終えるまで、OK が要る）
+  const gone = requests.filter(r => !mails.has(r.mail) && r.state !== "okayed")
   return {
     next,
     others: [
@@ -247,20 +345,99 @@ export const TOUR_CLOSE_REQUEST_OPEN = kit.defineAction({
 
 export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
   id: "close-request-withdraw",
-  aiDescription:
-    "Withdraw a close request you opened (on.record, the id close-request-open returned), such as when the user asked for more and you go on with the work. Refused when it is already closed or withdrawn.",
+  aiDescription: `Withdraw a close request you opened (on.record, the id close-request-open returned), such as when the user asked for more and you go on with the work, or when you could not deliver the work after the user pressed OK: then give reason (up to ${REASON_MAX} characters; the user reads it on the mail). Withdrawing the second close request of a work also withdraws the OK the user gave to the first. Refused when it is already closed or withdrawn.`,
   title: "Withdraw a close request",
   target: CLOSE_REQUEST.id,
-  args: z.strictObject({}),
-  run: (now, _args, ctx) => {
+  reads: () => [{ subject: CLOSE_REQUEST.id, where: [{ key: "state", eq: "okayed" }] }],
+  args: z.strictObject({ reason: z.string().trim().min(1).max(REASON_MAX).optional() }),
+  run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the close request to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
-    if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
-    return { next: { ...now, state: "withdrawn" as const, settledAt: ctx.now }, result: {} }
+    if (now.state !== "asking" && now.state !== "okayed")
+      return { declined: `the close request is already ${now.state}` }
+    if (now.state === "okayed" && !args.reason)
+      return { declined: "the user pressed OK on it: give reason, telling why you could not deliver the work" }
+    const withdrawn = (r: CloseRequest): CloseRequest => ({
+      ...r,
+      state: "withdrawn",
+      settledAt: ctx.now,
+      ...(args.reason ? { reason: args.reason } : {}),
+    })
+    // 2 回目を取り下げたら、同じ作業の 1 回目の OK も取り下げる（1 回目からやり直す）
+    const first = now.state === "asking" ? okayedRead(ctx, now.work).filter(r => r.id !== now.id) : []
+    return {
+      next: withdrawn(now),
+      others: first.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: withdrawn(r) })),
+      result: {},
+    }
   },
 })
 
-// ワークルームの作業が替わったら、同じ書き込みで、そのワークルームの尋ねているクローズリクエストのうち、今の作業でなくなった物を終える:
+// 利用者の、OK のあとが閉じる以外のクローズリクエストへの OK: OK 済みにし、尋ねた AI に取り込むよう伝える（AI が居なければ伝えず、参加の文で伝える）
+export const CLOSE_REQUEST_OK = kit.defineAction({
+  id: "close-request-ok",
+  aiDescription:
+    "Done by the user's screen when the user presses OK on a close request (on.record) whose afterOk is ai-closes or ask-again (only the user): it becomes okayed, and the AI that asked is told to deliver the work.",
+  title: "OK a close request",
+  target: CLOSE_REQUEST.id,
+  userOnly: true,
+  reads: () => [{ subject: WORKROOM.id, where: [] }],
+  args: z.strictObject({}),
+  run: (now, _args, ctx) => {
+    if (now === NO_RECORD) return { declined: "name the close request with on.record" }
+    if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
+    const afterOk = now.afterOk ?? "close"
+    if (afterOk === "close") return { declined: "OK on this close request closes the work: do its close action" }
+    const name = workroomNameIn(ctx, now.workroom)
+    return {
+      next: { ...now, state: "okayed" as const, okayedAt: ctx.now },
+      result: {},
+      ...(typeof name !== "string"
+        ? {}
+        : {
+            payloads: [
+              {
+                to: { workroom: name },
+                text: okayedText(now.id, afterOk, closeWorkActionOf(ctx.catalog, now.work)),
+                noRecipient: "skip" as const,
+              },
+            ],
+          }),
+    }
+  },
+})
+
+// 直しの頼みの長さの上限
+const REVISE_MAX = 1000
+
+// 利用者の、尋ねているクローズリクエストへの直しの頼み: 取り下げ、頼みの文を尋ねた AI に送る
+export const CLOSE_REQUEST_REVISE = kit.defineAction({
+  id: "close-request-revise",
+  aiDescription: `Done by the user's screen when the user asks for changes on a close request (on.record) that is asking (only the user): text (up to ${REVISE_MAX} characters) goes to the AI that asked, and the close request is withdrawn.`,
+  title: "Ask for changes on a close request",
+  target: CLOSE_REQUEST.id,
+  userOnly: true,
+  reads: () => [{ subject: WORKROOM.id, where: [] }],
+  args: z.strictObject({ text: z.string().trim().min(1).max(REVISE_MAX) }),
+  run: (now, args, ctx) => {
+    if (now === NO_RECORD) return { declined: "name the close request with on.record" }
+    if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
+    const name = workroomNameIn(ctx, now.workroom)
+    if (typeof name !== "string") return { declined: "the workroom that asked is gone" }
+    return {
+      next: { ...now, state: "withdrawn" as const, settledAt: ctx.now, revise: args.text },
+      result: {},
+      payloads: [
+        {
+          to: { workroom: name },
+          text: `The user asked for changes instead of OK on your close request ${idInText(now.id)} (it is withdrawn): ${args.text}`,
+        },
+      ],
+    }
+  },
+})
+
+// ワークルームの作業が替わったら、同じ書き込みで、そのワークルームの尋ねている・OK 済みのクローズリクエストのうち、今の作業でなくなった物を終える:
 // 作業の種類が閉じたと答えれば閉じた、そうでなければ取り下げた
 export const FOLLOW_CLOSE_REQUEST_SETTLED: FollowStepDef = {
   watches: { having: "workroomWork" },
@@ -268,6 +445,7 @@ export const FOLLOW_CLOSE_REQUEST_SETTLED: FollowStepDef = {
   reads: (_change, catalog) =>
     [
       { subject: CLOSE_REQUEST.id, where: [{ key: "state", eq: "asking" }] },
+      { subject: CLOSE_REQUEST.id, where: [{ key: "state", eq: "okayed" }] },
       ...[...new Set([...workroomWorkReadsOf(catalog), ...workClosedReadsOf(catalog)])].map(
         (subject): AnyRecordRead => ({ subject, where: [] }),
       ),
@@ -278,7 +456,11 @@ export const FOLLOW_CLOSE_REQUEST_SETTLED: FollowStepDef = {
       ...workroomWorkReadsOf(ctx.catalog),
       ...workClosedReadsOf(ctx.catalog),
     ])
-    const records = read.find(CLOSE_REQUEST.id, [{ key: "state", eq: "asking" }]).flatMap(found => {
+    const live = [
+      ...read.find(CLOSE_REQUEST.id, [{ key: "state", eq: "asking" }]),
+      ...read.find(CLOSE_REQUEST.id, [{ key: "state", eq: "okayed" }]),
+    ]
+    const records = live.flatMap(found => {
       const request = CLOSE_REQUEST.record.safeParse(found)
       if (!request.success) return []
       const now = workroomWorkIn(ctx.catalog, read, request.data.workroom)

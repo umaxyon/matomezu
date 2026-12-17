@@ -47,7 +47,13 @@ export { WAIT_ALLOW } from "./wait-allow"
 export { FOLLOW_HANDOFF_GONE, FOLLOW_WORK_CHANGED } from "./work-change"
 export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
 export { type FoundWorkerBook, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
-export { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK, WORK_SUBJECTS_CHECK } from "./worker-book-follow"
+export {
+  FOLLOW_WORK_ENDED,
+  FOLLOW_WORK_RENAMED,
+  FOLLOW_WORKROOM_BOOK,
+  WORK_SUBJECTS_CHECK,
+  workEnded,
+} from "./worker-book-follow"
 export { WORKER_BOOK } from "./worker-book-permission"
 export {
   WORKER_BOOK_OWNER,
