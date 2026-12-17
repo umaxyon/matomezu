@@ -373,7 +373,7 @@ import {
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 
-export { okayedToCloseIn } from "./close-request"
+export { okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
 export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
 export { workEnded } from "./participant"
 
