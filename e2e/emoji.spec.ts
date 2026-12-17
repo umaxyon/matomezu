@@ -200,7 +200,7 @@ test("1 行の入力Form の絵文字のボタンは右の端の少し内側の�
   }
   await expect(button).toBeVisible()
   await sits()
-  await page.keyboard.press("Control+;")
+  await page.keyboard.press("ControlOrMeta+;")
   const pop = page.getByRole("dialog", { name: "絵文字" })
   await expect(pop).toBeVisible()
   const f = (await field.boundingBox())!
