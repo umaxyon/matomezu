@@ -4,6 +4,7 @@ import { NO_RECORD, REMOVED } from "../../plugin-api"
 import { kit } from "./kit"
 
 export const PROJECT = "@matomezu/taskboard:project"
+export const TICKET = "@matomezu/taskboard:ticket"
 export const COMMON = "common"
 export const GIT = ["direct", "merge", "pr", "none"] as const
 export type Git = (typeof GIT)[number]

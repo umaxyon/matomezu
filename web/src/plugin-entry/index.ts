@@ -315,6 +315,7 @@ export {
   type OutlineForm,
   type OutlineRule,
   occursOnce,
+  okayedReaderIn,
   okayedToClose,
   outlineMinimapMark,
   outlineTextInset,

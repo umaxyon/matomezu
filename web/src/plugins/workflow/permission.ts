@@ -4,9 +4,8 @@
 import { isUser } from "../../plugin-api"
 import { okayedToClose, workEnded } from "../base"
 import { kit } from "./kit"
-import { guarded, PROJECT, WORKFLOW } from "./settings"
+import { guarded, PROJECT, TICKET, WORKFLOW } from "./settings"
 
-const TICKET = "@matomezu/taskboard:ticket"
 const CLOSE_REQUEST = "@matomezu/base:close-request"
 
 // チケットのレコード record の id とプロジェクト（形が合わなければ undefined）
@@ -30,6 +29,6 @@ export const CLOSE_AFTER_OK = kit.definePermission({
     if (!ticket) return true
     const settings = WORKFLOW.record.safeParse(input.read.record(WORKFLOW.id, ticket.project)).data
     if (!settings || settings.review === "never" || !guarded(settings, "stopUnaskedClose")) return true
-    return okayedToClose(input.read.find(CLOSE_REQUEST, []), { subject: TICKET, id: ticket.id })
+    return okayedToClose(input.read, { subject: TICKET, id: ticket.id })
   },
 })

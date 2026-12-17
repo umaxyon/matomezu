@@ -2,10 +2,9 @@
 import { z } from "zod"
 import { type FollowStepDef, NO_RECORD, REMOVED, type RecordReader, type WorkKey } from "../../plugin-api"
 import { kit } from "./kit"
-import { empty, GIT, guarded, type Settings, WORKFLOW } from "./settings"
+import { empty, GIT, guarded, type Settings, TICKET, WORKFLOW } from "./settings"
 
 const CURRENT = "@matomezu/taskboard:current-work"
-const TICKET = "@matomezu/taskboard:ticket"
 const projectOfTicket = z.object({ project: z.string() })
 export const ASSIGNMENT = kit.defineSubject({
   id: "assignment",
@@ -34,7 +33,7 @@ export const ASSIGNMENT = kit.defineSubject({
       const git = assigned && assigned.ticket === work.id ? assigned.git : settings.git
       const afterOk =
         git === "none" ? "close" : review === "before" ? "ai-closes" : review === "both" ? "ask-again" : "close"
-      return { afterOk, report: review !== "never" && guarded(settings, "reportChecks") }
+      return { afterOk, asksChecks: review !== "never" && guarded(settings, "reportChecks") }
     },
   },
 })

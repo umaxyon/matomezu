@@ -130,3 +130,35 @@ test("確認を受けないプロジェクトでは、守りが On でも AI は
   const t = x.ticket()
   expect(x.complete(ai(x.b), t).ok).toBe(true)
 })
+
+test("完了のレーンの無いプロジェクトでは、閉じてよいかを尋ねる時に断る", () => {
+  const x = setup()
+  x.ticket()
+  expect(x.act(USER, T("project-update"), { doneLane: "none" }, { record: x.project }).ok).toBe(true)
+  expect(JSON.stringify(x.open())).toContain("no done lane")
+})
+
+test("尋ねたあとに確認を受ける時や Git を変えても、控えた OK のあとは変わらない", () => {
+  const x = setup()
+  x.ticket()
+  const id = idOf(x.open())
+  expect(x.save({ kind: "git", git: "none" }).ok).toBe(true)
+  expect(x.save({ kind: "scene", scene: "review", review: "both", text: null, on: true }).ok).toBe(true)
+  expect(x.request(id).afterOk).toBe("ai-closes")
+  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
+  expect(x.request(id).state).toBe("okayed")
+})
+
+test("郵便を消しても OK 済みは残り、同じチケットを受けたほかのワークルームの AI も、その OK で完了にできる", () => {
+  const x = setup()
+  expect(x.save({ kind: "guard", guard: "stopUnaskedClose", on: true }).ok).toBe(true)
+  const t = x.ticket()
+  expect(x.act(USER, T("ticket-update"), { assignees: [x.b, x.a] }, { record: t }).ok).toBe(true)
+  const id = idOf(x.open())
+  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
+  const mail = x.records<{ id: string; mail: string }>(B("mail")).find(m => m.mail === B("close-request-mail"))!
+  expect(x.act(USER, B("mail-remove"), {}, { record: mail.id }).ok).toBe(true)
+  expect(x.request(id).state).toBe("okayed")
+  expect(x.complete(ai(x.a), t).ok).toBe(true)
+  expect(x.request(id).state).toBe("closed")
+})
