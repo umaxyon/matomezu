@@ -510,5 +510,6 @@ test("倍率を変えてからページを替えて戻しても、プレビュ�
   await expect(map(page).getByTitle("倍率")).toHaveText("120%")
   await page.keyboard.press("Escape")
   await page.getByRole("tab", { name: "ページ 1" }).click()
-  await expect.poll(() => previewTop(page)).toBeCloseTo(was, 0)
+  // WebKit はスクロールの位置を画面の整数の px に丸める。ページの px では 1 を超えることがあるので、2 の内で比べる
+  await expect.poll(async () => Math.abs((await previewTop(page)) - was)).toBeLessThan(2)
 })
