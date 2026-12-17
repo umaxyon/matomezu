@@ -2,7 +2,7 @@
 // 押すと開く吹き出しの［閉じてOK］でチケットが完了のレーンへ動く。閉じると封筒は消え、郵便は見たことになる（しおりも消える）。
 // 郵便の行き先はそのチケットで、吹き出しの行き先のボタンでチケットスクリーンが開く
 import { expect, test } from "./fixtures"
-import { aiPerform, fullIds, joinParticipant } from "./helpers/ai"
+import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
@@ -20,6 +20,12 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
+  // Git を使わないプロジェクトでは、確認のボタンが［閉じてOK］になる
+  const saved = await userPerform(page, "@matomezu/workflow:save", {
+    project: project.id,
+    change: { kind: "git", git: "none" },
+  })
+  expect(saved.ok, JSON.stringify(saved)).toBe(true)
   // ワークルーム「とじ」の AI が担当の、作業中のチケット。これがそのワークルームの今の作業になる
   const { room, headers } = await joinParticipant(page, "とじ", {
     bird: "@matomezu/base:bird-kind-inko",
@@ -38,7 +44,10 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   const ticket = (await fullIds(page, added.result)).ticket as string
   const asked = await aiPerform(
     page,
-    { action: "@matomezu/base:close-request-open", args: { title: "閉じる確かめ 済み", body: "長い話は郵便に" } },
+    {
+      action: "@matomezu/base:close-request-open",
+      args: { title: "閉じる確かめ 済み", body: "長い話は郵便に", checked: [], unchecked: [] },
+    },
     headers,
   )
   expect(asked.ok).toBe(true)
@@ -89,7 +98,10 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   expect(added.ok).toBe(true)
   const asked = await aiPerform(
     page,
-    { action: "@matomezu/base:close-request-open", args: { title: "行き先の確かめ 済み" } },
+    {
+      action: "@matomezu/base:close-request-open",
+      args: { title: "行き先の確かめ 済み", checked: [], unchecked: [] },
+    },
     headers,
   )
   expect(asked.ok).toBe(true)
@@ -107,4 +119,84 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
     page.getByRole("region", { name: "チケット" }).first().getByRole("heading", { name: "行き先の確かめ" }),
   ).toBeVisible()
   await expect.poll(async () => (await mailOf())?.visitedAt).toBeTruthy()
+})
+
+// 取り込む前に確認を受けるプロジェクト（初めの値）では、郵便に AI の確かめた事・確かめていない事が並び、ボタンは［取り込んで完了にして OK］。
+// 押すと OK 済みになり（チケットは動かない）、AI が取り込んで完了にすると閉じたになる。［直しを頼む］で頼む文を送ると、取り下げになる
+async function askedWithReport(page: Parameters<typeof aiPerform>[0], name: string) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
+  const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
+  const saved = await userPerform(page, "@matomezu/workflow:save", {
+    project: project.id,
+    change: { kind: "git", git: "merge" },
+  })
+  expect(saved.ok, JSON.stringify(saved)).toBe(true)
+  const doing = project.lanes.find(l => l.id === project.workingLane)!.id
+  const { room, headers } = await joinParticipant(page, name, {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: [`room-${name}`],
+    now: NOW,
+  })
+  const added = await aiPerform(
+    page,
+    {
+      action: "@matomezu/taskboard:ticket-add",
+      args: { project: project.id, name: `${name}の確かめ`, lane: doing, assignees: [room] },
+    },
+    headers,
+  )
+  expect(added.ok).toBe(true)
+  const ticket = (await fullIds(page, added.result)).ticket as string
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/base:close-request-open",
+      args: { title: `${name}の確かめ 済み`, checked: ["単体テスト"], unchecked: ["実機の画面"] },
+    },
+    headers,
+  )
+  expect(asked.ok, JSON.stringify(asked)).toBe(true)
+  const request = (await fullIds(page, asked.result)).request as string
+  await page.getByRole("listitem").filter({ hasText: name }).locator("[data-mail-notice]").click()
+  const bubble = page.getByRole("dialog", { name: "あなたの答えを待っています" })
+  return { project, ticket, request, headers, bubble }
+}
+const stateOf = async (page: Parameters<typeof aiPerform>[0], id: string) =>
+  (
+    await storedRecords<{ id: string; state: string; revise?: string }>(page.request, "@matomezu/base:close-request")
+  ).find(r => r.id === id)
+
+test("確認を取り込む前に受けると、郵便に確かめた事が並び、［取り込んで完了にして OK］で OK 済みになり、AI が完了にすると閉じる", async ({
+  page,
+}) => {
+  const { project, ticket, request, headers, bubble } = await askedWithReport(page, "おけ")
+  await expect(bubble).toContainText("確かめた事")
+  await expect(bubble).toContainText("単体テスト")
+  await expect(bubble).toContainText("確かめていない事")
+  await expect(bubble).toContainText("実機の画面")
+  await expect(bubble.getByRole("button", { name: "閉じてOK" })).toHaveCount(0)
+  await bubble.getByRole("button", { name: "取り込んで完了にして OK" }).click()
+  await expect.poll(async () => (await stateOf(page, request))?.state).toBe("okayed")
+  const lane = async () =>
+    (await storedRecords<Ticket>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)?.lane
+  expect(await lane()).not.toBe(project.doneLane)
+  const completed = await aiPerform(
+    page,
+    { action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: ticket } },
+    headers,
+  )
+  expect(completed.ok, JSON.stringify(completed)).toBe(true)
+  await expect.poll(lane).toBe(project.doneLane)
+  await expect.poll(async () => (await stateOf(page, request))?.state).toBe("closed")
+})
+
+test("［直しを頼む］で頼む文を送ると、クローズリクエストは取り下げになり、頼んだ文を持つ", async ({ page }) => {
+  const { request, bubble } = await askedWithReport(page, "なおし")
+  await bubble.getByRole("button", { name: "直しを頼む" }).click()
+  await bubble.getByRole("textbox", { name: "直してほしい事" }).fill("名前の順に並べて")
+  await bubble.getByRole("button", { name: "送る" }).click()
+  await expect.poll(async () => (await stateOf(page, request))?.revise).toBe("名前の順に並べて")
+  expect((await stateOf(page, request))?.state).toBe("withdrawn")
 })
