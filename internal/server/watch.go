@@ -102,7 +102,7 @@ const (
 	wakeHandoff          = "handoff"           // 前の作業の事とノートを書いて会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡す（refresh.go）
 )
 
-// asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
+// asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行・利用者が承認した行・利用者の選んだ管理者のワークルームからの行・利用者が画面で押した頼みの行）
 const asUserMark = "(as your user's request)"
 
 // logWake は、起こす知らせが通り道に届いたかを調べるための 1 行を常駐のログに書く
