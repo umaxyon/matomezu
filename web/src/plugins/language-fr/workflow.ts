@@ -54,5 +54,12 @@ export const FR_WORKFLOW = {
     "Définissez des consignes pour les IA qui rejoignent matomezu. Selon leurs capacités, il faudra parfois les leur rappeler directement.",
   "@matomezu/workflow:PR help":
     "Installez GitHub CLI (gh) et connectez-vous si possible. Sinon, l’IA pousse la branche et vous ouvrez la PR dans le navigateur. Vous faites la fusion.",
+  "@matomezu/workflow:Guards": "Ce que matomezu garantit",
+  "@matomezu/workflow:mergeNudge": "Prévenir l’IA quand des commits ne sont pas encore livrés",
+  "@matomezu/workflow:mergeNudge help":
+    "Quand l’IA termine son tour avec des commits qu’aucune autre branche ni aucun dépôt distant n’a, matomezu lui demande de les livrer ou de noter ce qu’elle attend.",
+  "@matomezu/workflow:goOnNudge": "Relancer une IA arrêtée",
+  "@matomezu/workflow:goOnNudge help":
+    "Quand l’IA s’arrête avant la fin de son ticket sans vous attendre, matomezu lui demande de continuer, avec le texte de cette étape. Désactivé, la marque de l’IA montre quand même qu’elle s’est arrêtée.",
   "@matomezu/workflow:Changed": "L’utilisation de Git a changé dans une autre fenêtre. Annulez et rouvrez l’éditeur.",
 } as const satisfies Partial<Record<MessageKey, string>>

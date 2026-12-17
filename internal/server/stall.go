@@ -94,7 +94,8 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
 		changed := stalled != st.stalled
 		st.stalled = stalled
-		if stalled && !st.noticed {
+		// 文が空なら、停滞の印だけを出し、AI には知らせない（続行催促が止められている）
+		if stalled && !st.noticed && notice != "" {
 			st.noticed = true
 			h.enqueueWake(wakeItem{participant: p, kind: wakeHost, line: pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)})
 		}

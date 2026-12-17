@@ -1,6 +1,13 @@
 // ワークフローの書き分け、モデルの継承、利用者だけが変えられる境界
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
+import { sourceOf } from "../../../web/src/core/record-source"
+import type { Records } from "../../../web/src/core/records"
+import {
+  workroomGoOnNudgeFrom,
+  workroomMergeNudgeFrom,
+  workroomStallFrom,
+} from "../../../web/src/plugins/base/stall/stall"
 import { READ } from "../../../web/src/plugins/workflow/instructions"
 import { MODELS } from "../../../web/src/plugins/workflow/models"
 import { initial } from "../../../web/src/plugins/workflow/prompts"
@@ -20,6 +27,7 @@ import {
   WORKFLOW,
 } from "../../../web/src/plugins/workflow/settings"
 import { ai, world } from "../../project-world"
+import { CORE_CATALOG } from "../../support"
 
 function setup() {
   const x = world()
@@ -149,4 +157,45 @@ test("通知からの読み直しは受け手の作業、受領時の Git と専
   expect(read("all")).toContain(work)
   expect(x.save({ ...base, scene: "review", review: "never", text: null }).ok).toBe(true)
   expect(read("work")).not.toContain("Review (")
+})
+
+test("守りは初めの値と違う物だけを残し、利用者だけが変えられる。止めた催促は送らず、停滞の印は残す", () => {
+  const x = setup()
+  const [project] = x.records<{ workingLane: string }>("@matomezu/taskboard:project")
+  const ticket = x.act(USER, "@matomezu/taskboard:ticket-add", {
+    project: x.project,
+    name: "鳥",
+    lane: project!.workingLane,
+    assignees: [x.b],
+  }).result?.ticket as string
+  expect(x.act(ai(x.b), "@matomezu/taskboard:ticket-start", {}, { record: ticket }).ok).toBe(true)
+  const facts = { alive: true, askingPermission: false }
+  const src = () => sourceOf(x.now().records as Records)
+  const merge = () => workroomMergeNudgeFrom(CORE_CATALOG, src(), x.b, facts, { branch: "feat/x", only: 1 }).nudge
+  const goOn = () => workroomGoOnNudgeFrom(CORE_CATALOG, src(), x.b, facts).nudge
+  const stall = () =>
+    workroomStallFrom(
+      CORE_CATALOG,
+      src(),
+      x.b,
+      { ...facts, calledAt: "2026-12-07T00:00:00.000Z" },
+      Date.parse("2026-12-07T00:20:00.000Z"),
+    )
+  expect([merge(), goOn()]).toEqual([true, true])
+  expect(stall()).toMatchObject({ stalled: true, notice: expect.stringContaining("A-0001"), plugin: "@matomezu/base" })
+
+  expect(
+    x.act(ai(x.b), SAVE.id, { project: x.project, change: { kind: "guard", guard: "goOnNudge", on: false } }).ok,
+  ).toBe(false)
+  expect(x.save({ kind: "guard", guard: "goOnNudge", on: false }).ok).toBe(true)
+  expect(x.settings().guards).toEqual({ goOnNudge: false })
+  expect([merge(), goOn()]).toEqual([true, false])
+  expect(stall()).toEqual({ stalled: true, notice: "", plugin: "" })
+
+  expect(x.save({ kind: "guard", guard: "mergeNudge", on: false }).ok).toBe(true)
+  expect(x.save({ kind: "guard", guard: "goOnNudge", on: true }).ok).toBe(true)
+  expect(x.settings().guards).toEqual({ mergeNudge: false })
+  expect([merge(), goOn()]).toEqual([false, true])
+  expect(x.save({ kind: "guard", guard: "mergeNudge", on: true }).ok).toBe(true)
+  expect(x.settings()).not.toHaveProperty("guards")
 })

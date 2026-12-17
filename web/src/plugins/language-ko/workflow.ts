@@ -52,5 +52,12 @@ export const KO_WORKFLOW = {
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
   "@matomezu/workflow:PR help":
     "GitHub CLI(gh) 설치와 인증을 권장합니다. gh가 없으면 AI가 푸시한 후 브라우저에서 직접 PR을 만드세요. 병합은 사용자가 합니다.",
+  "@matomezu/workflow:Guards": "matomezu가 지키는 것",
+  "@matomezu/workflow:mergeNudge": "전달되지 않은 커밋이 남아 있으면 AI에게 알림",
+  "@matomezu/workflow:mergeNudge help":
+    "다른 브랜치나 원격에 없는 커밋을 남긴 채 AI가 턴을 마치면, matomezu가 전달하거나 기다리는 것을 적어 두라고 알립니다.",
+  "@matomezu/workflow:goOnNudge": "AI가 도중에 멈추면 계속하라고 재촉",
+  "@matomezu/workflow:goOnNudge help":
+    "AI가 사용자를 기다리지 않고 티켓 도중에 멈추면, matomezu가 이 단계의 문장을 붙여 계속하라고 알립니다. 꺼도 멈춘 것은 AI 표시에 나타납니다.",
   "@matomezu/workflow:Changed": "다른 창에서 Git 사용 방식이 변경되었습니다. 편집을 취소하고 다시 여세요.",
 } as const satisfies Partial<Record<MessageKey, string>>

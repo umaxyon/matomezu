@@ -52,5 +52,12 @@ export const ES_WORKFLOW = {
     "Define instrucciones para las IA que se unan a matomezu. Según su capacidad, puede ser necesario indicárselas directamente.",
   "@matomezu/workflow:PR help":
     "Recomendamos instalar GitHub CLI (gh) e iniciar sesión. Sin gh, la IA sube la rama y tú abres la PR en el navegador. Tú haces la fusión.",
+  "@matomezu/workflow:Guards": "Lo que matomezu garantiza",
+  "@matomezu/workflow:mergeNudge": "Avisar a la IA cuando haya commits sin entregar",
+  "@matomezu/workflow:mergeNudge help":
+    "Cuando la IA termina su turno con commits que ninguna otra rama ni remoto tiene, matomezu le pide que los entregue o que anote lo que espera.",
+  "@matomezu/workflow:goOnNudge": "Pedir a una IA detenida que continúe",
+  "@matomezu/workflow:goOnNudge help":
+    "Cuando la IA se detiene antes de terminar su ticket sin esperarte, matomezu le pide que continúe, con el texto de este paso. Desactivado, la marca de la IA sigue mostrando que se detuvo.",
   "@matomezu/workflow:Changed": "El uso de Git cambió en otra ventana. Cancela la edición y vuelve a abrirla.",
 } as const satisfies Partial<Record<MessageKey, string>>

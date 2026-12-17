@@ -51,5 +51,12 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:Help": "為加入 matomezu 的 AI 定義工作流程指示。執行效果取決於 AI 的能力，有時需要直接提醒。",
   "@matomezu/workflow:PR help":
     "建議安裝並登入 GitHub CLI (gh)。若無法使用，AI 推送後由您在瀏覽器建立 PR。請自行合併。",
+  "@matomezu/workflow:Guards": "matomezu 保證的事項",
+  "@matomezu/workflow:mergeNudge": "有未交付的提交時通知 AI",
+  "@matomezu/workflow:mergeNudge help":
+    "AI 在留有其他分支和遠端都沒有的提交時結束回合，matomezu 會提醒它交付，或寫下正在等待的事項。",
+  "@matomezu/workflow:goOnNudge": "AI 中途停下時催促繼續",
+  "@matomezu/workflow:goOnNudge help":
+    "AI 沒有等待使用者卻在工單中途停下時，matomezu 會附上此步驟的文字提醒它繼續。關閉後，停下的情況仍會顯示在 AI 的標記上。",
   "@matomezu/workflow:Changed": "其他視窗已變更 Git 使用方式。請取消編輯後重新開啟。",
 } as const satisfies Partial<Record<MessageKey, string>>
