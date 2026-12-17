@@ -405,22 +405,33 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Story map tour": "故事地图",
   "@matomezu/taskboard:Story map button": "故事地图按钮",
   "@matomezu/taskboard:Story card": "故事卡片",
-  "@matomezu/taskboard:Arrow between stories": "故事之间的箭头",
+  "@matomezu/taskboard:Panel of a story": "故事的信息面板",
+  "@matomezu/taskboard:Number of a story": "故事的编号",
+  "@matomezu/taskboard:Story prompt button": "故事提示按钮",
+  "@matomezu/taskboard:Show board button of a story": "故事的显示看板按钮",
   "@matomezu/taskboard:Progress of a story": "故事的进度",
   "@matomezu/taskboard:Finish button of a story": "结束故事的按钮",
   "@matomezu/taskboard:Add story button": "添加故事的按钮",
   "@matomezu/taskboard:Zoom of the story map": "故事地图的缩放",
-  "@matomezu/taskboard:Story map tour: switch": "在这里切换到**故事地图**。\n\n**故事**是一组工单。",
+  "@matomezu/taskboard:Story map tour: switch": "**故事地图**。\n\n可以把工单归到**故事**这个单位里进行管理。",
+  "@matomezu/taskboard:Story map tour: add":
+    "在这里创建新的**故事**。\n\n点击后会放置一张“新故事”卡片，在右侧面板中为它命名。",
   "@matomezu/taskboard:Story map tour: card":
-    "每个**故事**是一张卡片。\n\n- **单击**：在右侧显示内容\n- **双击**：打开只有该故事工单的看板\n- **拖动**：移动到喜欢的位置",
-  "@matomezu/taskboard:Story map tour: arrow": "用**箭头**连接推进的顺序。\n\n选中卡片，从右边缘的圆点拖到下一张卡片。",
-  "@matomezu/taskboard:Story map tour: progress": "故事的**进度**。\n\n饼图显示每个泳道的工单数量。",
-  "@matomezu/taskboard:Story map tour: finish": "所有工单完成后，可以在这里**结束**故事。",
-  "@matomezu/taskboard:Story map tour: add": "在这里添加新的**故事**。\n\n空白处会出现卡片，在右侧填写名称。",
-  "@matomezu/taskboard:Story map tour: zoom": "**放大或缩小**地图。\n\n最右边的按钮会让所有卡片都显示出来。",
+    "拖动**故事卡片**，可以按喜欢的方式排列。\n\n还可以用**箭头**表示故事之间的关系。",
+  "@matomezu/taskboard:Story map tour: side": "点击故事卡片，右侧会打开该故事的**信息面板**。",
+  "@matomezu/taskboard:Story map tour: number": "故事会自动分配 2 位**编号**。\n\n前缀字母在项目设置中指定。",
+  "@matomezu/taskboard:Story map tour: prompt":
+    "**故事提示**。\n\n写下哪些工单属于这个故事，AI 创建工单时就会考虑是否放入这个故事。",
+  "@matomezu/taskboard:Story map tour: progress": "故事中工单的**进度**图。\n\n图例是项目看板的泳道。",
+  "@matomezu/taskboard:Story map tour: finish":
+    "**结束**故事的按钮。\n\n故事中的工单全部移到完成泳道后，会出现在这里，可以点击。",
+  "@matomezu/taskboard:Story map tour: board":
+    "点击**显示看板**，可以查看只有这个故事工单的项目看板。\n\n双击故事卡片也可以查看。",
+  "@matomezu/taskboard:Story map tour: zoom":
+    "**放大或缩小**故事地图。\n\n最右侧的按钮会调整到所有卡片都能显示在屏幕上的大小。",
   "@matomezu/taskboard:Ticket tour": "工单",
   "@matomezu/taskboard:Ticket screen of the tour": "导览的工单页面",
-  "@matomezu/taskboard:Number and tags of a ticket": "工单的编号和标签",
+  "@matomezu/taskboard:Number of a ticket": "工单的编号",
   "@matomezu/taskboard:Work book of a ticket": "工单的工作册",
   "@matomezu/taskboard:Ticket number picture": "工单编号读法的图",
   "@matomezu/taskboard:Ticket number picture: prefix": "前缀",
@@ -438,7 +449,7 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Lock button of a ticket": "锁定工单的按钮",
   "@matomezu/taskboard:Ticket tour: whole":
     "**工单界面**。\n\n工单有**标题**和**正文**。可以自己写，也可以让 AI 来创建。\n\n告诉 AI 想做的事、让它创建最省事，推荐这样做。",
-  "@matomezu/taskboard:Ticket tour: number": "创建工单后，会自动分配 4 位**工单编号**。",
+  "@matomezu/taskboard:Ticket tour: number": "创建工单后，会自动分配 4 位**工单编号**。\n\n前缀请在项目设置中指定。",
   "@matomezu/taskboard:Ticket tour: assignees":
     "刚创建的工单没有**负责人**。把它交给 AI，让工作开始吧。\n\n用以下任一方式指派负责人：\n\n- 对 AI 说“把○○工单交给 AI”\n- 在控制中心用**鸟工具**点击工单来指派",
   "@matomezu/taskboard:Ticket tour: steps":

@@ -426,28 +426,37 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Story map tour": "Mapa de historias",
   "@matomezu/taskboard:Story map button": "Botón del mapa de historias",
   "@matomezu/taskboard:Story card": "Tarjeta de historia",
-  "@matomezu/taskboard:Arrow between stories": "Flecha entre historias",
+  "@matomezu/taskboard:Panel of a story": "Panel de una historia",
+  "@matomezu/taskboard:Number of a story": "Número de una historia",
+  "@matomezu/taskboard:Story prompt button": "Botón del prompt de la historia",
+  "@matomezu/taskboard:Show board button of a story": "Botón «Mostrar tablero» de una historia",
   "@matomezu/taskboard:Progress of a story": "Avance de una historia",
   "@matomezu/taskboard:Finish button of a story": "Botón para terminar una historia",
   "@matomezu/taskboard:Add story button": "Botón para añadir una historia",
   "@matomezu/taskboard:Zoom of the story map": "Zoom del mapa de historias",
   "@matomezu/taskboard:Story map tour: switch":
-    "Cambie aquí al **mapa de historias**.\n\nUna **historia** es un grupo de tickets.",
-  "@matomezu/taskboard:Story map tour: card":
-    "Cada **historia** es una tarjeta.\n\n- **Clic**: verla a la derecha\n- **Doble clic**: abrir un tablero solo con sus tickets\n- **Arrastrar**: moverla",
-  "@matomezu/taskboard:Story map tour: arrow":
-    "Las **flechas** muestran el orden del trabajo.\n\nSeleccione una tarjeta y arrastre desde el punto de su borde derecho hasta la siguiente.",
-  "@matomezu/taskboard:Story map tour: progress":
-    "El **avance** de la historia.\n\nEl gráfico muestra cuántos tickets hay en cada carril.",
-  "@matomezu/taskboard:Story map tour: finish":
-    "Cuando todos sus tickets están hechos, puede **terminar** la historia aquí.",
+    "El **mapa de historias**.\n\nAgrupe los tickets en **historias** para gestionarlos.",
   "@matomezu/taskboard:Story map tour: add":
-    "Añada aquí una nueva **historia**.\n\nAparece una tarjeta en un lugar libre. Escriba su nombre a la derecha.",
+    "Cree aquí una nueva **historia**.\n\nAl hacer clic se coloca una tarjeta «Nueva historia». Póngale nombre en el panel de la derecha.",
+  "@matomezu/taskboard:Story map tour: card":
+    "Arrastre las **tarjetas de historia** para ordenarlas como quiera.\n\nLas **flechas** pueden mostrar cómo se relacionan las historias.",
+  "@matomezu/taskboard:Story map tour: side":
+    "Haga clic en una tarjeta de historia para abrir su **panel de información** a la derecha.",
+  "@matomezu/taskboard:Story map tour: number":
+    "Cada historia recibe automáticamente un **número** de 2 cifras.\n\nLa letra del prefijo se indica en la configuración del proyecto.",
+  "@matomezu/taskboard:Story map tour: prompt":
+    "El **prompt de la historia**.\n\nEscriba qué tickets pertenecen a esta historia: cuando una IA cree un ticket, considerará si ponerlo en ella.",
+  "@matomezu/taskboard:Story map tour: progress":
+    "El gráfico del **avance** de los tickets de la historia.\n\nSu leyenda son los carriles del tablero del proyecto.",
+  "@matomezu/taskboard:Story map tour: finish":
+    "El botón para **terminar** la historia.\n\nAparece aquí cuando todos sus tickets están en el carril de completados.",
+  "@matomezu/taskboard:Story map tour: board":
+    "**Mostrar tablero** abre un tablero del proyecto solo con los tickets de esta historia.\n\nTambién se abre con doble clic en la tarjeta.",
   "@matomezu/taskboard:Story map tour: zoom":
-    "**Amplíe o reduzca** el mapa.\n\nEl botón del extremo derecho muestra todas las tarjetas.",
+    "**Amplíe o reduzca** el mapa de historias.\n\nEl botón del extremo derecho hace que quepan todas las tarjetas en la pantalla.",
   "@matomezu/taskboard:Ticket tour": "Ticket",
   "@matomezu/taskboard:Ticket screen of the tour": "Pantalla del ticket del recorrido",
-  "@matomezu/taskboard:Number and tags of a ticket": "Número y etiquetas de un ticket",
+  "@matomezu/taskboard:Number of a ticket": "Número de un ticket",
   "@matomezu/taskboard:Work book of a ticket": "Libro de trabajo de un ticket",
   "@matomezu/taskboard:Ticket number picture": "Imagen: cómo leer un número de ticket",
   "@matomezu/taskboard:Ticket number picture: prefix": "Prefijo",
@@ -467,7 +476,7 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Ticket tour: whole":
     "La pantalla del **ticket**.\n\nUn ticket tiene un **título** y un **cuerpo**. Escríbalos a mano o haga que una IA cree el ticket.\n\nLo más fácil es decirle a una IA lo que quiere hacer; es lo que recomendamos.",
   "@matomezu/taskboard:Ticket tour: number":
-    "Un ticket nuevo recibe automáticamente un **número de ticket** de 4 cifras.",
+    "Un ticket nuevo recibe automáticamente un **número de ticket** de 4 cifras.\n\nEl prefijo se indica en la configuración del proyecto.",
   "@matomezu/taskboard:Ticket tour: assignees":
     "Un ticket nuevo no tiene **responsable**. Asígnelo a una IA para poner en marcha el trabajo, de una de estas formas:\n\n- Diga a una IA «asigna el ticket … a una IA»\n- En el centro de control, haga clic en el ticket con la **herramienta pájaro** y asígnelo",
   "@matomezu/taskboard:Ticket tour: steps":
