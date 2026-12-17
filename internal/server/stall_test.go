@@ -672,3 +672,47 @@ func TestStallIsMarkedButNotToldWhenGoOnNudgeIsOff(t *testing.T) {
 		t.Fatalf("stalled %v, lines %s", hub.ParticipantLive()[a].Stalled, got)
 	}
 }
+
+// 続きの催促を止めたプロジェクトでも、マージ催促は届く（促すまで待つ決まりは、促さないときは掛からない）。マージ催促を止めると届かない
+func TestMergeNudgeComesWhenGoOnNudgeIsOff(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	project := projectOf(t, s.URL)
+	perform := func(body string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, body); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("%s = %d %s", body, code, got)
+		}
+	}
+	guard := func(name string, on bool) {
+		perform(`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"` + name + `","on":` + map[bool]string{true: "true", false: "false"}[on] + `}}}`)
+	}
+	guard("goOnNudge", false)
+	perform(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`)
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	if got, err := hub.TurnEndDue("SA"); err != nil || got != "" {
+		t.Fatalf("nudged to go on: %q %v", got, err)
+	}
+	ended := func(head string) string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, aiwire.TurnBranch{Branch: "feat/x", Only: 2, Head: head}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	nudge := `matomezu (from plugin @matomezu/base): "You ended your turn while holding your current work`
+	if got := ended("h1"); strings.Count(got, nudge) != 1 {
+		t.Fatalf("no merge nudge: %s", got)
+	}
+	guard("mergeNudge", false)
+	if got := ended("h2"); strings.Contains(got, nudge) {
+		t.Fatalf("merge nudge while it is off: %s", got)
+	}
+}
