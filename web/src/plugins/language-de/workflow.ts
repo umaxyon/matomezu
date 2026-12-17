@@ -52,5 +52,12 @@ export const DE_WORKFLOW = {
     "Legen Sie Anweisungen für KIs fest, die matomezu beitreten. Je nach Fähigkeiten der KI müssen Sie sie eventuell direkt ansprechen.",
   "@matomezu/workflow:PR help":
     "GitHub CLI (gh) installieren und anmelden. Ohne gh pusht die KI und Sie öffnen den PR im Browser. Sie mergen selbst.",
+  "@matomezu/workflow:Guards": "Was matomezu sicherstellt",
+  "@matomezu/workflow:mergeNudge": "KI benachrichtigen, wenn Commits noch nicht übergeben sind",
+  "@matomezu/workflow:mergeNudge help":
+    "Wenn die KI ihren Zug mit Commits beendet, die kein anderer Branch und kein Remote hat, fordert matomezu sie auf, sie zu übergeben oder aufzuschreiben, worauf sie wartet.",
+  "@matomezu/workflow:goOnNudge": "Angehaltene KI zum Weitermachen auffordern",
+  "@matomezu/workflow:goOnNudge help":
+    "Wenn die KI vor Ende ihres Tickets anhält, ohne auf dich zu warten, fordert matomezu sie mit dem Text dieses Schritts zum Weitermachen auf. Wenn aus, zeigt die Markierung der KI trotzdem, dass sie angehalten hat.",
   "@matomezu/workflow:Changed": "Git-Nutzung in anderem Fenster geändert. Bearbeitung abbrechen und erneut öffnen.",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -643,3 +643,32 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		t.Fatalf("after answering: %v", got)
 	}
 }
+
+// ワークフローの守りで続きの催促を止めたプロジェクトでは、停滞の印は出し、AI には知らせない
+func TestStallIsMarkedButNotToldWhenGoOnNudgeIsOff(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	project := projectOf(t, s.URL)
+	for _, body := range []string{
+		`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"goOnNudge","on":false}}}`,
+		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`,
+	} {
+		if code, got := postPerform(t, s.URL, body); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("%s = %d %s", body, code, got)
+		}
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); !hub.ParticipantLive()[a].Stalled || got != "" {
+		t.Fatalf("stalled %v, lines %s", hub.ParticipantLive()[a].Stalled, got)
+	}
+}

@@ -2,10 +2,11 @@
 import { z } from "zod"
 import { type FollowStepDef, NO_RECORD, REMOVED } from "../../plugin-api"
 import { kit } from "./kit"
-import { GIT, WORKFLOW } from "./settings"
+import { GIT, guarded, WORKFLOW } from "./settings"
 
 const CURRENT = "@matomezu/taskboard:current-work"
 const TICKET = "@matomezu/taskboard:ticket"
+const projectOfTicket = z.object({ project: z.string() })
 export const ASSIGNMENT = kit.defineSubject({
   id: "assignment",
   title: "Git",
@@ -15,8 +16,18 @@ export const ASSIGNMENT = kit.defineSubject({
     { subject: CURRENT, id: r.id },
     { subject: TICKET, id: r.ticket },
   ],
+  // チケットの作業には、そのプロジェクトのワークフローの守りのとおりに催促を送る
+  aiNudgeRules: {
+    reads: [TICKET, WORKFLOW.id],
+    rulesFor: (_workroom, work, read) => {
+      const project =
+        work.subject === TICKET ? projectOfTicket.safeParse(read.record(TICKET, work.id)).data?.project : undefined
+      const settings = project ? WORKFLOW.record.safeParse(read.record(WORKFLOW.id, project)).data : undefined
+      if (!settings) return { merge: true, goOn: true }
+      return { merge: guarded(settings, "mergeNudge"), goOn: guarded(settings, "goOnNudge") }
+    },
+  },
 })
-const projectOfTicket = z.object({ project: z.string() })
 export const SNAPSHOT: FollowStepDef<typeof CURRENT> = {
   watches: CURRENT,
   writes: [ASSIGNMENT.id],
