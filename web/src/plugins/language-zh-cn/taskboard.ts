@@ -18,7 +18,7 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:template lane doing": "进行中",
   "@matomezu/taskboard:template lane doing prompt": "工单被指派给您时，将其移到此泳道",
   "@matomezu/taskboard:template lane done": "已完成",
-  "@matomezu/taskboard:template lane done prompt": "提交已合并到 main 且没有剩余工作时，用 ticket-complete 完成工单",
+  "@matomezu/taskboard:template lane done prompt": "按项目工作流完成确认和交付。没有剩余工作后，按指定方式关闭工单。",
   "@matomezu/taskboard:template tag task": "任务",
   "@matomezu/taskboard:template tag task prompt": "普通任务。未指定时使用此标签",
   "@matomezu/taskboard:template tag bug": "缺陷",

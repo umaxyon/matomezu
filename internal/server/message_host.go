@@ -64,10 +64,14 @@ func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 			text += "\n" + b
 		}
 	}
+	line := pluginHostLine(m.Plugin, text)
 	if asUser {
-		return pluginRequestLine(m.Plugin, text)
+		line = pluginRequestLine(m.Plugin, text)
 	}
-	return pluginHostLine(m.Plugin, text)
+	if m.Briefing != "" {
+		line += h.noticeSuffixHeld(string(m.Briefing), m.Workroom, "")
+	}
+	return line
 }
 
 // deliverHost は、常駐メッセージ e を送り先の参加者のキューに入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）

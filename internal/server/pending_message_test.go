@@ -97,7 +97,7 @@ func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	if out := answerPending(t, s.URL, "/api/message/approve", "m1"); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("approve = %s", out)
 	}
-	want := `matomezu from AI "ひよこ" on host "h2" ` + asUserMark + `: "` + long + `"`
+	want := `matomezu from AI "ひよこ" on host "h2" ` + asUserMark + `: "` + long + `"` + messageWorkflow
 	if lines := wakesWith(hub, "200", ""); len(lines) != 1 || lines[0] != want {
 		t.Fatalf("approval wakes = %q", lines)
 	}
@@ -260,7 +260,7 @@ func TestAPendingThatTakesAReply(t *testing.T) {
 	}
 	answerPending(t, s.URL, "/api/message/approve", "q1")
 	answerPending(t, s.URL, "/api/message/cancel", "q2")
-	if lines := wakesWith(hub, "200", ""); len(lines) != 1 || !strings.HasSuffix(lines[0], `"いくつ？" (replyTo "q1")`) {
+	if lines := wakesWith(hub, "200", ""); len(lines) != 1 || !strings.HasSuffix(lines[0], `"いくつ？" (replyTo "q1")`+messageWorkflow) {
 		t.Fatalf("wakes = %q", lines)
 	}
 	hub.mu.Lock()
@@ -396,7 +396,7 @@ func TestAnUntakenMessageWaitsWhenTheHostIsNoLongerAsUser(t *testing.T) {
 		if waits {
 			t.Fatal("it takes a reply before the approval")
 		}
-		if got := approvedWakes(t, hub, "200"); len(got) != 1 || !strings.HasSuffix(got[0], asUserMark+`: "hi" (replyTo "m1")`) {
+		if got := approvedWakes(t, hub, "200"); len(got) != 1 || !strings.HasSuffix(got[0], asUserMark+`: "hi" (replyTo "m1")`+messageWorkflow) {
 			t.Fatalf("lent %v: wakes = %q", lent, got)
 		}
 	}

@@ -536,12 +536,18 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	add := func(name, to string) string {
 		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
 	}
+	save := `{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"git","git":"pr"}},"client":"c1"}`
+	if code, got := postPerform(t, s.URL, save); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("save workflow = %d %s", code, got)
+	}
 	if code, got := postPerform(t, s.URL, strings.TrimSuffix(add("鳥", "ひよこ"), "}")+`,"client":"c1"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
 	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
 	if got := lines(a); !strings.Contains(got, marked) {
 		t.Fatalf("the user's change is not marked: %s", got)
+	} else if !strings.Contains(got, "\n"+`matomezu (from plugin @matomezu/workflow): "Workflow instructions`) || !strings.Contains(got, "Before pushing to GitHub") || !strings.Contains(got, "open a PR") {
+		t.Fatalf("missing instructions for the selected Git workflow: %s", got)
 	}
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", add("次", "すずめ"), map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add by an AI = %s", got)

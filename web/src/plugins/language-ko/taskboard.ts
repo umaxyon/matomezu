@@ -20,7 +20,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:template lane doing prompt": "티켓이 배정되면 이 레인으로 옮깁니다",
   "@matomezu/taskboard:template lane done": "완료",
   "@matomezu/taskboard:template lane done prompt":
-    "커밋이 main에 병합되고 남은 작업이 없으면 ticket-complete로 티켓을 완료합니다",
+    "프로젝트의 워크플로에 따라 검토와 반영을 마치고 남은 작업이 없으면 지정된 방법으로 티켓을 닫습니다.",
   "@matomezu/taskboard:template tag task": "작업",
   "@matomezu/taskboard:template tag task prompt": "일반 작업. 지정이 없으면 이 태그를 사용합니다",
   "@matomezu/taskboard:template tag bug": "버그",

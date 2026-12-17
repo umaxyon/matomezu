@@ -23,7 +23,7 @@ func TestQueuedWakeOutlivesARestart(t *testing.T) {
 	}
 	_, again := joinWorld(t, store)
 	got := wakes(again, again.OpenWakesWith("300", "", "SB", WakeLimits{}))
-	if len(got) != 1 || got[0] != `matomezu from AI "ひよこ": "答え"` {
+	if len(got) != 1 || got[0] != `matomezu from AI "ひよこ": "答え"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 	_, third := joinWorld(t, store)
@@ -47,7 +47,7 @@ func TestLentWakeComesAgainAfterARestart(t *testing.T) {
 	s2, again := joinWorld(t, store)
 	sendMessage(t, s2.URL, a, "すずめ", "二つ目")
 	got := wakes(again, again.OpenWakesWith("200", "", "SB", WakeLimits{}))
-	if strings.Join(got, "|") != `matomezu from AI "ひよこ": "一つ目"|matomezu from AI "ひよこ": "二つ目"` {
+	if strings.Join(got, "|") != `matomezu from AI "ひよこ": "一つ目"`+messageWorkflow+`|matomezu from AI "ひよこ": "二つ目"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 }

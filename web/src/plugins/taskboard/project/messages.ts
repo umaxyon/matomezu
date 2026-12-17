@@ -24,8 +24,8 @@ export const PROJECT_MESSAGES = defineMessages({
   },
   "template lane done": { en: "Done", ja: "完了" },
   "template lane done prompt": {
-    en: "When the commits are merged into main and no work is left, complete the ticket with ticket-complete",
-    ja: "コミットがmainにマージされ、残作業が無くなったら ticket-complete で完了にする",
+    en: "Follow the project's workflow for review and delivery. When no work remains, use the specified procedure to close the ticket.",
+    ja: "プロジェクトのワークフローに従って確認と取り込みを済ませ、残作業がなくなったら、指定の方法でチケットを閉じる",
   },
   "template tag task": { en: "Task", ja: "タスク" },
   "template tag task prompt": {

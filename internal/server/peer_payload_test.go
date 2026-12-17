@@ -138,7 +138,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	rallied := b.rallies[rallyKey{fromHost: a.selfHostID(), fromRoom: "s1", to: s2}]
 	b.mu.Unlock()
 	_, fromAI := approve("from the AI", "AIから")
-	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "AIから"`}) || rallied != 1 {
+	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "AIから"` + messageWorkflow}) || rallied != 1 {
 		t.Fatalf("from the AI = %q, rallied %d", fromAI, rallied)
 	}
 	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストをアクターにしてレシーバーを行い、

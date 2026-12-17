@@ -188,6 +188,8 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
+  await expect(welcome.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
+  await welcome.getByRole("button", { name: "決める", exact: true }).click()
   // 用語集の段: ［使う］で用語集を On にして、管理者の段へ
   const use = welcome.getByRole("button", { name: "使う", exact: true })
   await expect(use).toHaveClass(/submit/)
@@ -612,4 +614,16 @@ test("起こす通り道の無い AI に知らせが溜まると、鳥の右下�
   }
   await page.request.get("/api/ai/books", { headers: receiver.headers })
   await expect(badge).toHaveCount(0)
+})
+
+test("初めのプロジェクトでワークフローを見ると案内を閉じ、Git は未設定のまま", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const welcome = await accept(page, "e2e-link-first-workflow", "workflow_room")
+  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("試作")
+  await welcome.getByRole("button", { name: "作る", exact: true }).click()
+  await welcome.getByRole("button", { name: "ワークフローを見る" }).click()
+  await expect(welcome).toBeHidden()
+  await expect(page.getByRole("button", { name: "チケットを受けた", exact: true })).toBeVisible()
+  await expect(page.getByText("未設定", { exact: true })).toBeVisible()
 })

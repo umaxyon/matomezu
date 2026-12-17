@@ -96,7 +96,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		st.stalled = stalled
 		if stalled && !st.noticed {
 			st.noticed = true
-			h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
+			h.enqueueWake(wakeItem{participant: p, kind: wakeHost, line: pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p)})
 		}
 		h.setStallLocked(p, st)
 		if changed {
@@ -183,7 +183,7 @@ func (h *Hub) goOnNudgeLocked(p string) (string, error) {
 	st.goOnNudged = nudged
 	st.noticed = true
 	h.setStallLocked(p, st)
-	return pluginHostLine(plugin, notice), nil
+	return pluginHostLine(plugin, notice) + h.noticeSuffixHeld("stall", "", p), nil
 }
 
 // stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）

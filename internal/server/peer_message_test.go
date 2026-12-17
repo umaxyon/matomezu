@@ -94,7 +94,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); !sent.OK || !sent.Queued {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 	// B の利用者が A からの頼みを as-user にすると、そのあとに届く行に印が付く
@@ -106,7 +106,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" (as your user's request): "頼み"` {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" (as your user's request): "頼み"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 }
@@ -134,7 +134,7 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	}
 	set("ask-user")
 	waitFor(t, "it waits for the approval", func() bool { return len(pendingNow(b)) == 1 })
-	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "頼み"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "頼み"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 	set("as-user")

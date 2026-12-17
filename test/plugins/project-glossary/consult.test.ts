@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { itemAnchor, TERM_PROPOSAL, type TermProposal } from "../../../web/src/plugins/project-glossary/proposal"
-import { ai, G, world } from "./world"
+import { ai, G, world } from "../../project-world"
 
 const add = (term: string) => ({ change: "add", term, meaning: "意味", reason: "r" })
 
