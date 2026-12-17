@@ -59,5 +59,8 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:goOnNudge": "AI가 도중에 멈추면 계속하라고 재촉",
   "@matomezu/workflow:goOnNudge help":
     "AI가 사용자를 기다리지 않고 티켓 도중에 멈추면, matomezu가 이 단계의 문장을 붙여 계속하라고 알립니다. 꺼도 멈춘 것은 AI 표시에 나타납니다.",
+  "@matomezu/workflow:showByMail": "AI가 화면을 열지 않고 우편으로 위치를 알리게 함",
+  "@matomezu/workflow:showByMail help":
+    "AI에게 북이나 페이지를 보여 달라고 해도 화면은 바뀌지 않습니다. AI가 우편을 보내고, 원할 때 우편에서 엽니다.",
   "@matomezu/workflow:Changed": "다른 창에서 Git 사용 방식이 변경되었습니다. 편집을 취소하고 다시 여세요.",
 } as const satisfies Partial<Record<MessageKey, string>>

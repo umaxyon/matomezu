@@ -520,10 +520,21 @@ func (o Options) aiJoin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, done)
 }
 
-// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
-func (h *Hub) showRefusal(id string) (reason, detail string) {
-	return h.workroomRefusal(id,
-		"only an AI whose request to join was accepted shows books on the user's screen (call join first)")
+// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）。
+// プラグインが断る（ワークフローの守りなど）なら、理由 mail-instead と、そのプラグインの文
+func (h *Hub) showRefusal(id string) (reason, detail string, err error) {
+	if reason, detail := h.workroomRefusal(id,
+		"only an AI whose request to join was accepted shows books on the user's screen (call join first)"); reason != "" {
+		return reason, detail, nil
+	}
+	h.mu.Lock()
+	room := h.actorOfParticipantHeld(id).Workroom
+	h.mu.Unlock()
+	text, plugin, err := h.engine.WorkroomShowRefusal(room, hubSource{h})
+	if err != nil || text == "" {
+		return "", "", err
+	}
+	return "mail-instead", pluginHostLine(plugin, text), nil
 }
 
 // assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）

@@ -171,3 +171,18 @@ export const langWritten = async (page: Page, pack: string) =>
   expect
     .poll(async () => await (await page.request.get("/api/ai/settings", { headers: await joinedAiAuth() })).text())
     .toContain(pack)
+
+// 利用者として、ワークフローの守り「AI に画面を開かせず、郵便で場所を知らせる」を Off にする（AI の show を通す）。
+// 守りは全プロジェクト共通の設定で、保存にはプロジェクトが要るので、プロジェクトを作って保存し、そのプロジェクトは閉じて消す
+export async function allowAiShow(page: Page) {
+  const added = await userPerform<{ project: string }>(page, "@matomezu/taskboard:project-add", { name: "P" })
+  const project = added.result?.project as string
+  const saved = await userPerform(page, "@matomezu/workflow:save", {
+    project,
+    change: { kind: "guard", guard: "showByMail", on: false },
+  })
+  expect(saved.ok, JSON.stringify(saved)).toBe(true)
+  await userPerform(page, "@matomezu/taskboard:project-close", {}, { record: project })
+  const removed = await userPerform(page, "@matomezu/taskboard:project-remove", {}, { record: project })
+  expect(removed.ok, JSON.stringify(removed)).toBe(true)
+}

@@ -59,5 +59,8 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:goOnNudge": "Angehaltene KI zum Weitermachen auffordern",
   "@matomezu/workflow:goOnNudge help":
     "Wenn die KI vor Ende ihres Tickets anhält, ohne auf dich zu warten, fordert matomezu sie mit dem Text dieses Schritts zum Weitermachen auf. Wenn aus, zeigt die Markierung der KI trotzdem, dass sie angehalten hat.",
+  "@matomezu/workflow:showByMail": "KIs den Bildschirm nicht öffnen lassen; sie sagen per Post, wo man schauen soll",
+  "@matomezu/workflow:showByMail help":
+    "Auch wenn du eine KI bittest, ein Buch oder eine Seite zu zeigen, wechselt dein Bildschirm nicht. Sie schickt stattdessen eine Post, und du öffnest die Stelle daraus, wann du willst.",
   "@matomezu/workflow:Changed": "Git-Nutzung in anderem Fenster geändert. Bearbeitung abbrechen und erneut öffnen.",
 } as const satisfies Partial<Record<MessageKey, string>>
