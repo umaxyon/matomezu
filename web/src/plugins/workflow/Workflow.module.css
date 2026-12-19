@@ -103,3 +103,15 @@
 .panel label {
   cursor: pointer;
 }
+.guards {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--skin-border);
+}
+.unused {
+  opacity: 0.5;
+}
+.guards b {
+  color: var(--skin-accent);
+}

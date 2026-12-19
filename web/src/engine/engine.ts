@@ -95,6 +95,7 @@ import {
   workroomActivities,
   workroomGoOnNudge,
   workroomMergeNudge,
+  workroomShowRefusal,
   workroomStall,
   workroomWorkKey,
   workTitle,
@@ -545,6 +546,10 @@ const UI_EXPORTS = uiExports()
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomGoOnNudge?: (workroom: string, facts: string) => string }).matomezuWorkroomGoOnNudge =
   (workroom, facts) => workroomGoOnNudge(assembled, workroom, facts)
+
+// ワークルームの AI の show を断るか（断るなら断りの文と答えたプラグインの JSON、断らなければ空）。常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorkroomShowRefusal?: (workroom: string) => string }).matomezuWorkroomShowRefusal =
+  workroom => workroomShowRefusal(assembled, workroom)
 
 // ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>

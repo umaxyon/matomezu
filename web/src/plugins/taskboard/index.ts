@@ -12,7 +12,7 @@ import {
   STORY_MAP_SHOW,
 } from "./board"
 import { CLOSED_PROJECTS_DIALOG } from "./closed-projects"
-import { TICKET_COMPLETE } from "./completion"
+import { TICKET_COMPLETE, TICKET_COMPLETED_MAIL } from "./completion"
 import {
   CURRENT_WORK,
   FOLLOW_PROJECT_LANES,
@@ -147,6 +147,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
+    mails: [TICKET_COMPLETED_MAIL],
     followSteps: [
       FOLLOW_TICKETS,
       FOLLOW_PROJECT_LANES,
@@ -244,6 +245,9 @@ declare module "../../core/catalog" {
   }
   interface ScreenTable {
     "@matomezu/taskboard:ticket-screen": typeof TICKET_SCREEN
+  }
+  interface MailTable {
+    "@matomezu/taskboard:ticket-completed-mail": typeof TICKET_COMPLETED_MAIL
   }
   interface PermissionTable {
     "@matomezu/taskboard:closed-project": typeof CLOSED_PROJECT

@@ -1,0 +1,36 @@
+/* クローズリクエスト郵便の下の行: 確かめた事・確かめていない事・状態の札・直しを頼む文 */
+.report {
+  margin: 0 0 8px;
+}
+.report b {
+  display: block;
+  color: var(--skin-accent);
+}
+.report ul {
+  margin: 2px 0 6px;
+  padding-inline-start: 20px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--skin-surface-muted);
+}
+.revise {
+  display: grid;
+  gap: 8px;
+}
+.revise textarea {
+  min-height: 3em;
+}

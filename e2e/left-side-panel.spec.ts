@@ -2,7 +2,7 @@
 // ここでは、コントロールセンターの虫メガネで横断検索のタブを開いてから、ブラウザの戻るでブックスクリーンへ戻って確かめる
 import type { Page } from "@playwright/test"
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, aiView } from "./helpers/ai"
+import { aiPerform, aiView, allowAiShow } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -26,6 +26,7 @@ async function backToBook(page: Page) {
 
 test("開いているブックが替わっても、左サイドパネルは閉じない", async ({ page }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   await openFirstBook(page)
   await page.bringToFront()
   await aiView(page, ai)

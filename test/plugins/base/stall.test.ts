@@ -96,7 +96,7 @@ test("停滞の知らせの文は、動いていない分と作業の名前を�
     Date.parse(at(13)),
   )
   expect(answer.stalled).toBe(true)
-  if (!answer.stalled) return
+  if (!answer.stalled || answer.notice === undefined) throw new Error("not told")
   expect(answer.plugin).toBe("@matomezu/base")
   expect(answer.notice).toContain("no movement for 13 minutes")
   expect(answer.notice).toContain("T-0001")

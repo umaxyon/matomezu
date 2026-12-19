@@ -53,5 +53,21 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:Help": "為加入 matomezu 的 AI 定義工作流程指示。執行效果取決於 AI 的能力，有時需要直接提醒。",
   "@matomezu/workflow:PR help":
     "建議安裝並登入 GitHub CLI (gh)。若無法使用，AI 推送後由您在瀏覽器建立 PR。請自行合併。",
+  "@matomezu/workflow:Guards": "matomezu 保證的事項",
+  "@matomezu/workflow:reportChecks": "未寫明已確認和未確認事項的確認，讓 AI 重寫",
+  "@matomezu/workflow:reportChecks help":
+    "AI 請求 OK 時，要列出已確認和未確認的事項。沒有列出時，matomezu 會拒絕，AI 會重寫。",
+  "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在沒有使用者 OK 的情況下完成",
+  "@matomezu/workflow:stopUnaskedClose help":
+    "只有在使用者對確認按下 OK 之後，AI 才能完成工單。使用者可以自己完成。不接受確認時無效。",
+  "@matomezu/workflow:mergeNudge": "有未交付的提交時通知 AI",
+  "@matomezu/workflow:mergeNudge help":
+    "AI 在留有其他分支和遠端都沒有的提交時結束回合，matomezu 會提醒它交付，或寫下正在等待的事項。",
+  "@matomezu/workflow:goOnNudge": "AI 中途停下時催促繼續",
+  "@matomezu/workflow:Complete after OK": "OK 之後完成",
+  "@matomezu/workflow:goOnNudge help":
+    "AI 沒有等待使用者卻在工單中途停下時，matomezu 會附上此步驟的文字提醒它繼續。關閉後，停下的情況仍會顯示在 AI 的標記上。",
+  "@matomezu/workflow:showByMail": "不讓 AI 開啟畫面，改用郵件告知位置",
+  "@matomezu/workflow:showByMail help": "即使請 AI 顯示書或頁面，畫面也不會切換。AI 會寄出郵件，你可以隨時從郵件開啟。",
   "@matomezu/workflow:Changed": "其他視窗已變更 Git 使用方式。請取消編輯後重新開啟。",
 } as const satisfies Partial<Record<MessageKey, string>>

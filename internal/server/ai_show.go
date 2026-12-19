@@ -17,11 +17,16 @@ func (o Options) aiShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o.waitLatest()
-	if reason, detail := o.Hub.showRefusal(participantOf(r)); reason != "" {
+	reason, detail, err := o.Hub.showRefusal(participantOf(r))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if reason != "" {
 		writeJSON(w, map[string]any{"ok": false, "reason": reason, "detail": detail})
 		return
 	}
-	err := o.Hub.Show(req)
+	err = o.Hub.Show(req)
 	opened := false
 	if errors.Is(err, ErrNoWindow) && o.Open != nil {
 		if open := o.openScreen(); open != nil {

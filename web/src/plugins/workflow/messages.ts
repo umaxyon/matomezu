@@ -67,6 +67,45 @@ export const WORKFLOW_MESSAGES = defineMessages({
     en: "Install and authenticate GitHub CLI (gh) if possible. Without it, the AI pushes and you open the PR in your browser. You merge it.",
     ja: "GitHub CLI（gh）のインストールと認証をおすすめします。gh が使えないときは AI が push し、利用者がブラウザで PR を作ります。マージは利用者が行います。",
   },
+  "Complete after OK": { en: "Complete after OK", ja: "OK のあとに完了" },
+  Guards: { en: "What matomezu enforces", ja: "matomezu が守る事" },
+  reportChecks: {
+    en: "Have the AI rewrite a review request that does not tell what it checked and did not check",
+    ja: "確かめた事・確かめていない事を書かない確認は、AI に書き直させる",
+  },
+  "reportChecks help": {
+    en: "When the AI asks for your OK, it must list what it checked and what it did not. Without the lists, matomezu refuses the request and the AI writes it again.",
+    ja: "AI が OK を求めるときは、確かめた事と確かめていない事を並べます。並べていなければ matomezu が断り、AI が書き直します。",
+  },
+  stopUnaskedClose: {
+    en: "Stop the AI from completing without your OK",
+    ja: "利用者の OK が無いまま、AI が完了にするのを止める",
+  },
+  "stopUnaskedClose help": {
+    en: "An AI can complete a ticket only after you pressed OK on its review request. You can still complete it yourself. Has no effect when reviews are not received.",
+    ja: "AI は、確認に利用者が OK を押したあとでだけ、チケットを完了にできます。利用者は自分で完了にできます。確認を受けないときは効きません。",
+  },
+  mergeNudge: {
+    en: "Tell the AI when commits are not delivered yet",
+    ja: "取り込まれていないコミットが残っていたら、AI に知らせる",
+  },
+  "mergeNudge help": {
+    en: "When the AI ends its turn with commits that no other branch or remote has, matomezu tells it to deliver them or to write down what it waits for.",
+    ja: "ほかのブランチにもリモートにも無いコミットを残したまま AI がターンを終えると、取り込むか、次に待つ物を書き留めるよう matomezu が知らせます。",
+  },
+  goOnNudge: { en: "Tell a stalled AI to go on", ja: "AI が途中で止まったら、続きを促す" },
+  "goOnNudge help": {
+    en: "When the AI stops before finishing its ticket without waiting for you, matomezu tells it to go on, with the text of this step. When off, the AI's mark still shows that it stalled.",
+    ja: "利用者を待たずにチケットの途中で AI が止まると、この場面の文を添えて、続けるよう matomezu が知らせます。Off でも、止まった事は AI の印に出ます。",
+  },
+  showByMail: {
+    en: "Do not let AIs open the screen; have them tell where to look by mail",
+    ja: "AI に画面を開かせず、郵便で場所を知らせる",
+  },
+  "showByMail help": {
+    en: "Even when you ask an AI to show a book or a page, it does not switch your screen. It sends a mail instead, and you open the place from the mail when you like.",
+    ja: "AI にブックやページを見せてと頼んでも、画面は切り替わりません。AI が郵便を送り、好きなときに郵便から開きます。",
+  },
   Changed: {
     en: "Git usage changed in another window. Cancel this edit and reopen it.",
     ja: "別の窓で Git の使い方が変わりました。編集をキャンセルして開き直してください。",

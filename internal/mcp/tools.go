@@ -14,7 +14,7 @@ import (
 const instructions = "matomezu shows books (such as diagrams) to the user in a browser. " +
 	"Use view to see what the user is looking at, list_books, read_folder, read_book and read_page to read (read_background for the background of a page or of a binder, which read_page does not show whole), read_records for the records plugins keep (such as the task board), actions to see what can be done, and perform to do it. " +
 	"The user may put notes and marks on things on a page; view, list_books and read_folder tell you which wait for your answer (awaiting), and actions describes each kind of annotation and how to answer it. " +
-	"Changes appear at once on screens showing that book; use show to put a book or a page on the user's screen. " +
+	"Changes appear at once on screens showing that book; use show to put a book or a page on the user's screen (unless the user's workflow keeps AIs from it: then point at it with a mail). " +
 	"Other AIs join matomezu too, each in a workroom with a name, on this host and on the hosts it is paired with. " +
 	"When the user asks you to have another AI do something, or names something that is not a book, list_workrooms (with name to find one) tells whether it is a workroom. " +
 	"Ask that AI a question or for a little help with send_message. " +

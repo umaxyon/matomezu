@@ -4,6 +4,7 @@ import { NO_RECORD, REMOVED } from "../../plugin-api"
 import { kit } from "./kit"
 
 export const PROJECT = "@matomezu/taskboard:project"
+export const TICKET = "@matomezu/taskboard:ticket"
 export const COMMON = "common"
 export const GIT = ["direct", "merge", "pr", "none"] as const
 export type Git = (typeof GIT)[number]
@@ -13,6 +14,16 @@ export const COMMON_SCENES = ["join", "admin", "note", "message"] as const
 const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
 export type Scene = z.infer<typeof SCENE>
 export const LIMIT = 600
+// ワークフローの守り（matomezu が仕組みで守る事）と、置く場面・初めの値。画面に出すのは、効く物だけ
+const GUARDS = {
+  reportChecks: { scene: "review", initial: true },
+  stopUnaskedClose: { scene: "review", initial: false },
+  mergeNudge: { scene: "deliver", initial: true },
+  goOnNudge: { scene: "stall", initial: true },
+  showByMail: { scene: "join", initial: true },
+} as const satisfies Record<string, { scene: Scene; initial: boolean }>
+export type Guard = keyof typeof GUARDS
+const GUARD = z.enum(Object.keys(GUARDS) as [Guard, ...Guard[]])
 export const isCommon = (scene: Scene) => COMMON_SCENES.some(s => s === scene)
 const TARGET = z.strictObject({ program: z.string().min(1), model: z.string().min(1).optional() })
 export type Target = z.infer<typeof TARGET>
@@ -32,9 +43,14 @@ const SETTINGS = z.strictObject({
   review: z.enum(TIMES).optional(),
   off: z.array(SCENE),
   prompts: z.array(PROMPT),
+  // 初めの値と違う守りだけ
+  guards: z.partialRecord(GUARD, z.boolean()).optional(),
 })
 export type Settings = z.infer<typeof SETTINGS>
 export const empty = (id: string): Settings => ({ id, off: [], prompts: [] })
+export const guarded = (s: Settings, guard: Guard): boolean => s.guards?.[guard] ?? GUARDS[guard].initial
+export const guardsOf = (scene: Scene): Guard[] =>
+  (Object.keys(GUARDS) as Guard[]).filter(g => GUARDS[g].scene === scene)
 export const sameTarget = (a?: Target, b?: Target) => a?.program === b?.program && a?.model === b?.model
 export const enabled = (s: Settings, scene: Scene) =>
   scene === "review" ? s.review !== "never" : !s.off.includes(scene)
@@ -56,9 +72,19 @@ export const WORKFLOW = kit.defineSubject({
   boundRecords: [
     { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
   ],
+  // 全プロジェクト共通の守りが On なら、AI に画面を開かせず、郵便で場所を知らせさせる
+  aiShowRule: {
+    reads: [kit.name("workflow")],
+    refusalFor: (_workroom, read) => {
+      const common = SETTINGS.safeParse(read.record(kit.name("workflow"), COMMON)).data
+      if (!(common ? guarded(common, "showByMail") : GUARDS.showByMail.initial)) return undefined
+      return "The user's workflow keeps AIs from opening books or pages on the user's screen. To point the user at a book, a page or a record, send a mail with @matomezu/base:mail-send and its to."
+    },
+  },
 })
 const CHANGE = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("git"), git: z.enum(GIT) }),
+  z.strictObject({ kind: z.literal("guard"), guard: GUARD, on: z.boolean() }),
   z.strictObject({
     kind: z.literal("scene"),
     scene: SCENE,
@@ -72,6 +98,12 @@ const CHANGE = z.discriminatedUnion("kind", [
 // 保存時点の設定に選んだ場面・対象の変更だけを重ねる。他のタブや Git の選択の文を失わない。
 export function changed(s: Settings, c: z.infer<typeof CHANGE>): Settings | undefined {
   if (c.kind === "git") return { ...s, git: c.git }
+  if (c.kind === "guard") {
+    const { [c.guard]: _, ...rest } = s.guards ?? {}
+    const guards = c.on === GUARDS[c.guard].initial ? rest : { ...rest, [c.guard]: c.on }
+    const { guards: __, ...plain } = s
+    return Object.keys(guards).length > 0 ? { ...plain, guards } : plain
+  }
   if (c.git !== (c.scene === "deliver" ? s.git : undefined)) return
   const off = s.off.filter(scene => scene !== c.scene)
   if (!c.on && c.scene !== "review") off.push(c.scene)
@@ -93,7 +125,9 @@ export const SAVE = kit.defineAction({
   run: (library, { project, change }, ctx) => {
     const found = ctx.record?.(PROJECT, project)
     if (project === COMMON || found === NO_RECORD || !found) return { declined: "the project is gone" }
-    const id = change.kind === "scene" && isCommon(change.scene) ? COMMON : project
+    const scene =
+      change.kind === "scene" ? change.scene : change.kind === "guard" ? GUARDS[change.guard].scene : undefined
+    const id = scene && isCommon(scene) ? COMMON : project
     const old = SETTINGS.safeParse(ctx.record?.(WORKFLOW.id, id))
     const record = changed(old.success ? old.data : empty(id), change)
     if (!record) return { declined: "the Git choice changed" }
