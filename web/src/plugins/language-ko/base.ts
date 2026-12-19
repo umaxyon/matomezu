@@ -1068,6 +1068,7 @@ export const KO_BASE = {
   "@matomezu/base:Right-click: binder": "오른쪽 클릭: 바인더",
   "@matomezu/base:Right-click: reference": "오른쪽 클릭: 참조",
   "@matomezu/base:Right-click: page list": "오른쪽 클릭: 페이지 목록",
+  "@matomezu/base:Right-click: footer row": "오른쪽 클릭: 하단 행",
   "@matomezu/base:Yes": "예",
   "@matomezu/base:Undo": "실행 취소",
   "@matomezu/base:Redo": "다시 실행",

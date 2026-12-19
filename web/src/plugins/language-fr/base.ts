@@ -1044,6 +1044,7 @@ export const FR_BASE = {
   "@matomezu/base:Right-click: binder": "Clic droit : classeur",
   "@matomezu/base:Right-click: reference": "Clic droit : référence",
   "@matomezu/base:Right-click: page list": "Clic droit : liste des pages",
+  "@matomezu/base:Right-click: footer row": "Clic droit : ligne du bas",
   "@matomezu/base:Yes": "Oui",
   "@matomezu/base:Undo": "Annuler",
   "@matomezu/base:Redo": "Rétablir",

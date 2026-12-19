@@ -1,4 +1,4 @@
-// ページタブとページ一覧の右クリックのメニューと、ページタブの＋が開くメニュー（id）
+// ページタブとページ一覧の右クリックのメニューと、ページタブの＋が開くメニューと、フッタ行の空きの右クリックのメニュー（id）
 
 import { kit } from "../kit"
 
@@ -12,3 +12,5 @@ export const REFERENCE_CONTEXT = kit.name("reference-context")
 export const PAGE_LIST_CONTEXT = kit.name("page-list-context")
 // ページタブの＋が開く、ページのタイプの一覧のメニュー
 export const ADD_PAGE_MENU = kit.name("add-page-menu")
+// フッタ行の空きの右クリックのメニュー: そのブックの並び（ページタブと同じ物）を選ぶ
+export const FOOTER_ROW_CONTEXT = kit.name("footer-row-context")

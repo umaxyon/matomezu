@@ -232,6 +232,12 @@ export interface ContextMenuRow {
   label: string
   icon?: ReactNode
   iconLook?: IconLook
+  // 名前の字の出どころ: message は画面の文言（OS の字のまま）、data はページの名前などデータから来た字（絵文字を描き、1 行で … で切る）
+  labelLook: "message" | "data"
+  // 選ぶ物の行か: chosen は今選ばれている物（印を付け、開いたときに焦点を置く）、unchosen はほかの選べる物、none は選ぶ物の行でない
+  choice: "chosen" | "unchosen" | "none"
+  // 名前の右に添える印: locked はロック中の鍵、none は添えない
+  lock: "locked" | "none"
 }
 
 // アイコンの見せ方（line は線の絵でスキンの色、picture は絵の元の色。書かなければ line）

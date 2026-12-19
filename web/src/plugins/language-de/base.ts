@@ -1093,6 +1093,7 @@ export const DE_BASE = {
   "@matomezu/base:Right-click: binder": "Rechtsklick: Mappe",
   "@matomezu/base:Right-click: reference": "Rechtsklick: Verweis",
   "@matomezu/base:Right-click: page list": "Rechtsklick: Seitenliste",
+  "@matomezu/base:Right-click: footer row": "Rechtsklick: Fußzeile",
   "@matomezu/base:Yes": "Ja",
   "@matomezu/base:Undo": "Rückgängig",
   "@matomezu/base:Redo": "Wiederholen",

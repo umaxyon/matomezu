@@ -998,6 +998,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Right-click: binder": "右鍵：活頁夾",
   "@matomezu/base:Right-click: reference": "右鍵：參照",
   "@matomezu/base:Right-click: page list": "右鍵：頁面清單",
+  "@matomezu/base:Right-click: footer row": "右鍵：底部列",
   "@matomezu/base:Yes": "是",
   "@matomezu/base:Undo": "復原",
   "@matomezu/base:Redo": "重做",
