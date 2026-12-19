@@ -378,6 +378,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:library-add-page-menu": [],
     // ページのタイプの一覧は、メニューが自分で並べる（その下に、区切り線を挟んで並ぶ）
     "@matomezu/base:add-page-menu": ["@matomezu/base:library-reference-choose"],
+    // 行は、メニューが自分で並べる（ブックの並び）
+    "@matomezu/base:footer-row-context": [],
     "@matomezu/base:page-context": [
       "@matomezu/base:page-open-split",
       "-",

@@ -33,6 +33,7 @@ export const ARRANGED_CONTEXT_MENUS: readonly ContextMenuDef[] = [
   { id: kit.name("library-folder-context"), title: kit.message("Right-click: library folder") },
   { id: kit.name("library-add-page-menu"), title: kit.message("Library: new page menu"), kind: "button" },
   { id: kit.name("add-page-menu"), title: kit.message("Add page menu"), kind: "button" },
+  { id: kit.name("footer-row-context"), title: kit.message("Right-click: footer row"), kind: "button" },
   { id: kit.name("page-context"), title: kit.message("Right-click: page") },
   { id: kit.name("binder-context"), title: kit.message("Right-click: binder") },
   { id: kit.name("reference-context"), title: kit.message("Right-click: reference") },

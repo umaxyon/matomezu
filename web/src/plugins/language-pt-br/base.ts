@@ -1029,6 +1029,7 @@ export const PT_BR_BASE = {
   "@matomezu/base:Right-click: binder": "Clique direito: fichário",
   "@matomezu/base:Right-click: reference": "Clique direito: referência",
   "@matomezu/base:Right-click: page list": "Clique direito: lista de páginas",
+  "@matomezu/base:Right-click: footer row": "Clique direito: linha inferior",
   "@matomezu/base:Yes": "Sim",
   "@matomezu/base:Undo": "Desfazer",
   "@matomezu/base:Redo": "Refazer",

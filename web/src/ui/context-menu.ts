@@ -30,12 +30,15 @@ export function suppressContextMenu(): void {
 
 // 向け先（ステージか、ステージを持たないスクリーン）で、右クリックされた物 target のメニュー id を、押した位置に開く。ブラウザのメニューは出さない。
 // 右ボタンを押している間なら、離したときに開く。開くコンポーネント（ウィジェットかプレゼンテーションのビュー）は、そのメニューを contextMenus に書く。
+// opens が up なら、押した位置を左下にして上へ開く（画面の下の行で開くとき。書かなければ下へ）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）では、開かない（右クリックは外へ渡す）
-export function useContextMenu<M extends ContextMenuId>(id: M): (e: MouseEvent, target: ContextMenuTable[M]) => void {
+export function useContextMenu<M extends ContextMenuId>(
+  id: M,
+): (e: MouseEvent, target: ContextMenuTable[M], how?: { opens?: MenuOpens }) => void {
   const at = useAt()
   const open = useOpenContextMenu()
-  return (e, target) => {
-    if (at !== null) open(e, at, id, target)
+  return (e, target, how) => {
+    if (at !== null) open(e, at, id, target, how)
   }
 }
 
@@ -90,14 +93,15 @@ export function useOpenContextMenu(): <M extends ContextMenuId>(
   stage: string,
   id: M,
   target: ContextMenuTable[M],
+  how?: { opens?: MenuOpens },
 ) => void {
   const { openContextMenu } = useStoreActions()
-  return (e, stage, id, target) => {
+  return (e, stage, id, target, how) => {
     e.preventDefault()
     e.stopPropagation()
     taken.add("nativeEvent" in e ? (e as { nativeEvent: Event }).nativeEvent : (e as unknown as Event))
     if (rightPressSuppressed()) return
-    openOnRightRelease(() => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY }))
+    openOnRightRelease(() => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY }, how?.opens))
   }
 }
 
@@ -125,7 +129,7 @@ export function useAnchorMenuItems(stage: string, anchor: string | undefined): r
   return useShownOf(useLayout().anchorMenu ?? [], stage, anchor === undefined ? [] : [anchor])
 }
 
-// UI マッピングの leadMenu（ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
+// UI マッピングの leadMenu（kind が button のメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
 export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
   return useShownOf(useLayout().leadMenu ?? [], stage, [])
 }

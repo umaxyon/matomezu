@@ -1000,6 +1000,7 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Right-click: binder": "右键：活页夹",
   "@matomezu/base:Right-click: reference": "右键：引用",
   "@matomezu/base:Right-click: page list": "右键：页面列表",
+  "@matomezu/base:Right-click: footer row": "右键：底部行",
   "@matomezu/base:Yes": "是",
   "@matomezu/base:Undo": "撤销",
   "@matomezu/base:Redo": "重做",
