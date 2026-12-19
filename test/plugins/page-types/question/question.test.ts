@@ -11,7 +11,8 @@ import { type PerformedIn, performIn, type World } from "../../../../web/src/cor
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { aiCatalog } from "../../../../web/src/engine/ai-catalog"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
@@ -37,6 +38,7 @@ import {
   snippetsOf,
   tourOf,
 } from "../../../../web/src/plugins/page-types/question/question"
+import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
 
@@ -356,7 +358,9 @@ test("スニペットは文字どおりに持つ（行頭の空白も文字ど�
 test("スニペットの文は書くときだけ字数を絞り、ページのデータでは長くても読める", () => {
   const { act, ai } = world()
   const long = "a".repeat(MAX_SNIPPET_LENGTH + 1)
-  expect(act(ai, ASK, { title: "長い", questions: [{ ...NAME, snippets: [{ text: long }] }] }).ok).toBe(false)
+  const refused = act(ai, ASK, { title: "長い", questions: [{ ...NAME, snippets: [{ text: long }] }] })
+  expect(refused.ok).toBe(false)
+  expect(JSON.stringify(refused)).toContain("where to paste it goes in the question or the label")
   expect(snippetsOf({ snippets: [{ text: long }] } as unknown as Parameters<typeof snippetsOf>[0])).toEqual([
     { text: long },
   ])
@@ -750,4 +754,14 @@ test("スニペットとコールアウトにも id を振り、直すときは�
   expect(after.snippets[0]?.id).toBe(before.snippets[0]?.id)
   expect(after.snippets[1]?.id).not.toBe(before.snippets[1]?.id)
   expect(after.callouts[0]?.id).toBe(before.callouts[0]?.id)
+})
+
+test("AI に見せるスニペットの説明は、問うときも直すときも、貼る先を枠の文に入れず質問文か見出しに書くと言う（M-0741）", () => {
+  const ai = aiCatalog(assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER))
+  const ask = ai.actions.find(a => a.id === ASK)
+  const question = ai.pageTypes.find(t => t.id === QUESTION_TYPE.id)
+  for (const shown of [ask?.args, question?.fields.add, question?.fields.update])
+    expect(JSON.stringify(shown)).toContain(
+      "where to paste it and what to do before or after go in the question or the label, not in the text",
+    )
 })
