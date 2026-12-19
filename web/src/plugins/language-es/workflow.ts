@@ -48,6 +48,8 @@ export const ES_WORKFLOW = {
   "@matomezu/workflow:Empty": "No se han unido otros modelos",
   "@matomezu/workflow:Discard": "¿Descartar cambios?",
   "@matomezu/workflow:{left} characters left · {total} on assignment": "Quedan {left} caracteres · {total} al asignar",
+  "@matomezu/workflow:About workflows": "Acerca de los flujos de trabajo",
+  "@matomezu/workflow:About PRs": "Acerca de las PR",
   "@matomezu/workflow:Help":
     "Define instrucciones para las IA que se unan a matomezu. Según su capacidad, puede ser necesario indicárselas directamente.",
   "@matomezu/workflow:PR help":

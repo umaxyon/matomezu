@@ -12,7 +12,7 @@ import {
   useScreens,
 } from "../../plugin-api/ui"
 import { NO_BRANCH, refusalMessage } from "../base"
-import { ActionButton, Dialog, Problem, useWorkroomRows } from "../base/ui"
+import { ActionButton, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
 import { SCREEN } from "./screen"
 import { GIT, type Git, SAVE, WORKFLOW } from "./settings"
@@ -71,12 +71,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
           <label>
             <input type="radio" name={name} checked={git === g} disabled={saving} onChange={() => setGit(g)} /> {t(g)}
           </label>
-          {g === "pr" && (
-            <details className={styles.help}>
-              <summary aria-label={t("PR help")}>?</summary>
-              <p>{t("PR help")}</p>
-            </details>
-          )}
+          {g === "pr" && <HelpButton text={t("PR help")} label={t("About PRs")} />}
         </div>
       ))}
       <small>{t("Next")}</small>

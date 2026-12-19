@@ -57,6 +57,8 @@ export const WORKFLOW_MESSAGES = defineMessages({
     en: "{left} characters left · {total} on assignment",
     ja: "残り {left} 字・チケット受領時の合計 {total} 字",
   },
+  "About workflows": { en: "About workflows", ja: "ワークフローの説明" },
+  "About PRs": { en: "About PRs", ja: "PR の説明" },
   Help: {
     en: "Define workflow instructions for AIs that join matomezu. How well an AI follows them depends on its capabilities. You may need to tell it directly.",
     ja: "matomezuにjoinしたAIに渡す指示をワークフローとして定義できます。従うかどうかはAIの賢さによるため、伝わらない場合は直接声掛けが必要な場合もあります",
