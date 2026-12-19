@@ -18,6 +18,7 @@ import {
   HelpButton,
   IconButton,
   Problem,
+  Switch,
   TextArea,
   useWorkroomRows,
 } from "../base/ui"
@@ -33,6 +34,9 @@ import {
   empty,
   enabled,
   type Git,
+  type Guard,
+  guarded,
+  guardsOf,
   isCommon,
   LIMIT,
   PROJECT,
@@ -68,6 +72,13 @@ function useModels() {
   }
   return models
 }
+const GUARD_HELP = {
+  reportChecks: "reportChecks help",
+  stopUnaskedClose: "stopUnaskedClose help",
+  mergeNudge: "mergeNudge help",
+  goOnNudge: "goOnNudge help",
+  showByMail: "showByMail help",
+} as const satisfies Record<Guard, string>
 const programs: Target[] = [{ program: "Claude" }, { program: "Codex" }]
 const targetKey = (target?: Target) => JSON.stringify([target?.program, target?.model])
 const label = (target: Target) => (target.model ? `${target.model} · ${target.program}` : target.program)
@@ -126,6 +137,16 @@ function ProjectWorkflow({ project }: { project: string }) {
   const view = isCommon(scene) ? local : preview
   const review = view.review ?? "before"
   const dirty = Object.keys(draft).length > 0
+  // 続きの催促を止めている間は、催促に添える「途中で止まった」の文は渡らない
+  const unused = scene === "stall" && !guarded(local, "goOnNudge")
+  const [guarding, setGuarding] = useState(false)
+  // 守りの入り切りは、文の下書きと別に、押したときに保存する
+  async function switchGuard(guard: Guard, on: boolean) {
+    setGuarding(true)
+    const result = await actions.performConfirmed(SAVE.id, { project, change: { kind: "guard", guard, on } })
+    setGuarding(false)
+    if (!result.ok) setProblem(t(refusalMessage(catalog, result, kit.message("Failed"))))
+  }
   const tabs: Target[] = [...programs]
   for (const item of [...prompts.map(p => p.target), target]) {
     if (item && !tabs.some(m => sameTarget(item, m))) tabs.push(item)
@@ -226,7 +247,7 @@ function ProjectWorkflow({ project }: { project: string }) {
             </div>
           </section>
           <section className={styles.panel}>
-            <div className={styles.row}>
+            <div className={unused ? `${styles.row} ${styles.unused}` : styles.row}>
               <b>{t(scene)}</b>
               {scene === "review" ? (
                 TIMES.map(time => (
@@ -291,7 +312,7 @@ function ProjectWorkflow({ project }: { project: string }) {
               </div>
             )}
             <TextArea
-              className={controlClass}
+              className={unused ? `${controlClass} ${styles.unused}` : controlClass}
               aria-label={t(scene)}
               rows={6}
               maxLength={LIMIT}
@@ -305,6 +326,26 @@ function ProjectWorkflow({ project }: { project: string }) {
                 total: number.format(total),
               })}
             </small>
+            {guardsOf(scene).length > 0 && (
+              <section className={styles.guards}>
+                <b>{t("Guards")}</b>
+                {guardsOf(scene).map(guard => (
+                  <div key={guard} className={styles.row}>
+                    <Switch
+                      label={t(guard)}
+                      checked={guarded(settings, guard)}
+                      disabled={guarding || (scene === "review" && (local.review ?? "before") === "never")}
+                      onChange={on => void switchGuard(guard, on)}
+                    />
+                    <span>{t(guard)}</span>
+                    <details className={styles.help}>
+                      <summary aria-label={t("Help")}>?</summary>
+                      <p>{t(GUARD_HELP[guard])}</p>
+                    </details>
+                  </div>
+                ))}
+              </section>
+            )}
             {stale && <Problem>{t("Changed")}</Problem>}
             {problem && <Problem>{problem}</Problem>}
             {pending ? (

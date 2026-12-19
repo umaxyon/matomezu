@@ -3,6 +3,8 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ES_TASKBOARD = {
   "@matomezu/taskboard:complete ticket": "Completar un ticket",
+  "@matomezu/taskboard:Ticket completed mail": "Ticket completado",
+  "@matomezu/taskboard:Ticket completed: {ticket}": "Completado: {ticket}",
   "@matomezu/taskboard:project": "Proyecto",
   "@matomezu/taskboard:add project": "Agregar un proyecto",
   "@matomezu/taskboard:update project": "Cambiar un proyecto",

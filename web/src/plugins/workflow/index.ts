@@ -4,6 +4,7 @@ import { ASSIGNMENT, SNAPSHOT } from "./assignment"
 import { READ } from "./instructions"
 import { kit } from "./kit"
 import { MODELS, REMEMBER } from "./models"
+import { CLOSE_AFTER_OK } from "./permission"
 import { GIT_DIALOG, SCREEN } from "./screen"
 import { SAVE, WORKFLOW } from "./settings"
 export const WORKFLOW_PLUGIN = defineBuiltin(
@@ -13,6 +14,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
     subjects: [WORKFLOW, MODELS, ASSIGNMENT],
     actions: [SAVE, READ],
     followSteps: [REMEMBER, SNAPSHOT],
+    permissions: [CLOSE_AFTER_OK],
     screens: [SCREEN],
     dialogs: [GIT_DIALOG],
   }),
@@ -29,6 +31,9 @@ declare module "../../core/catalog" {
   }
   interface ScreenTable {
     "@matomezu/workflow:workflow": typeof SCREEN
+  }
+  interface PermissionTable {
+    "@matomezu/workflow:close-after-ok": typeof CLOSE_AFTER_OK
   }
   interface DialogTable {
     "@matomezu/workflow:git": typeof GIT_DIALOG

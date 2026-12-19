@@ -261,7 +261,8 @@ test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く�
   const { act, user, table, room, ticket } = completing()
   const a = room("あ")
   user("ticket-start", { workroom: a }, { record: ticket })
-  const ask = () => act(ai(a), "@matomezu/base:close-request-open", { title: "済み", body: "済みました" })
+  const ask = () =>
+    act(ai(a), "@matomezu/base:close-request-open", { title: "済み", body: "済みました", checked: [], unchecked: [] })
   expect(ask().ok).toBe(true)
   const asked = () => table(HISTORY.id).filter(r => r.topic === A("topic-close-ask"))
   expect(asked()).toEqual([

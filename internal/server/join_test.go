@@ -244,7 +244,7 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 	head := "You joined matomezu. Workroom name: ひよこ\n" + joinedAllowText + "\n" +
 		`Your worker book (the book of your current work) is your workroom's own book ` + own + `. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. ` +
 		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. ` +
-		`When you have finished your current work, ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
+		`When you have finished your current work (or before delivering it, when your project's workflow tells so), ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
 		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask (it opens an answer sheet), not with your AI program's own tool for asking the user.`
 	bookLine := "\nYour workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
 	if own == "" || !strings.Contains(text, bookLine) || !strings.Contains(text, "On joining:") || !strings.HasPrefix(text, head) || !strings.Contains(text, "(kind workroom, page ") || !strings.Contains(text, "0 of 2000 characters): no lines.") ||

@@ -37,6 +37,42 @@ export const UserWaitSchema = z.discriminatedUnion("kind", [
 
 export type UserWait = z.output<typeof UserWaitSchema>
 
+// 作業中の AI に送る催促のうち、送ってよい物（merge: マージ催促、goOn: 続行催促と停滞の知らせ）
+interface NudgeRules {
+  readonly merge: boolean
+  readonly goOn: boolean
+}
+
+declare module "../../../core/catalog" {
+  interface SubjectExtras {
+    // ワークルーム workroom の作業 work に、催促を送ってよいか（ワークフローの設定などで止める）。read は reads の種類だけを読める読み口。
+    // 答える種類が無ければ、どれも送る。いくつも答えれば、どれかが止めた物は送らない
+    aiNudgeRules?: {
+      reads: readonly SubjectId[]
+      rulesFor(workroom: string, work: WorkKey, read: RecordReader): NudgeRules
+    }
+  }
+}
+
+const ALL_NUDGES: NudgeRules = { merge: true, goOn: true }
+
+// 読み口 source から、ワークルーム workroom の作業 work に送ってよい催促（aiNudgeRules を答える種類の全部が許す物）
+function nudgeRulesIn(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  workroom: string,
+  work: WorkKey,
+): NudgeRules {
+  let rules = ALL_NUDGES
+  for (const subject of catalog.subjects.values()) {
+    const port = subject.aiNudgeRules
+    if (!port) continue
+    const got = port.rulesFor(workroom, work, readerOf(catalog, source, port.reads))
+    rules = { merge: rules.merge && got.merge, goOn: rules.goOn && got.goOn }
+  }
+  return rules
+}
+
 // 最後に呼ばれてから停滞とするまでの長さ（ミリ秒）
 const STALL_AFTER_MS = 12 * 60_000
 
@@ -54,9 +90,11 @@ export interface StallFacts {
   readonly turnStartedAt?: string
 }
 
-// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
+// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）。
+// 停滞していても AI に知らせないとき（続行催促が止められている）は、notice と plugin を持たない（印だけを出す）
 export type StallAnswer =
   | { readonly stalled: false }
+  | { readonly stalled: true; readonly notice?: undefined }
   | { readonly stalled: true; readonly notice: string; readonly plugin: string }
 
 const NO_STALL: StallAnswer = { stalled: false }
@@ -148,6 +186,7 @@ function idleWorkIn(
 // 読み口 read から、ワークルーム workroom の参加者が、時点 nowMs に停滞しているか（facts は常駐だけが知る様子）
 function workroomStallIn(
   catalog: CoreCatalog,
+  source: RecordSource | undefined,
   read: RecordReader,
   workroom: string,
   facts: StallFacts,
@@ -158,6 +197,7 @@ function workroomStallIn(
   if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined) return NO_STALL
+  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { stalled: true }
   return {
     stalled: true,
     notice: stallNoticeOf(workTitleOf(catalog, read, work), nowMs - called),
@@ -189,7 +229,7 @@ export function workroomMergeNudgeFrom(
   if (branch.only <= 0) return { nudge: false }
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
-  if (work === undefined) return { nudge: false }
+  if (work === undefined || !nudgeRulesIn(catalog, source, workroom, work).merge) return { nudge: false }
   return { nudge: true, notice: mergeNudgeOf(workTitleOf(catalog, read, work), branch), plugin: kit.id, work }
 }
 
@@ -217,6 +257,7 @@ export function workroomGoOnNudgeFrom(
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined || sameWorkKey(facts.talkedOn, work)) return { nudge: false }
+  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { nudge: false }
   return { nudge: true, notice: goOnNudgeOf(workTitleOf(catalog, read, work)), plugin: kit.id, work }
 }
 
@@ -234,7 +275,8 @@ export const workroomStallFrom = (
   workroom: string,
   facts: StallFacts,
   nowMs: number,
-): StallAnswer => workroomStallIn(catalog, readerOf(catalog, source, stallReadsOf(catalog)), workroom, facts, nowMs)
+): StallAnswer =>
+  workroomStallIn(catalog, source, readerOf(catalog, source, stallReadsOf(catalog)), workroom, facts, nowMs)
 
 // 停滞した AI に 1 度だけ送る文（title は作業の名前、ms は最後に呼ばれてからの長さ）
 const stallNoticeOf = (title: string, ms: number): string =>

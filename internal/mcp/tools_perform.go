@@ -96,7 +96,8 @@ var showSchema = map[string]any{
 }
 
 const showDescription = "Show a book, or a page that is not in a book, on the user's screen, in the matomezu window focused last: a book screen that already shows the book becomes the current screen; otherwise the book opens in a new book screen, which becomes the current screen (a window keeps three screens, not counting the screens open since the window opened, such as the control center: opening one more closes, among the screens not seen, the one made current longest ago; a book screen closed so loses its zoom, position and selection). With stage or split, the book opens on that stage instead, replacing what is open there. " +
-	"When no window is open, a browser opens matomezu first (this can take some seconds)."
+	"When no window is open, a browser opens matomezu first (this can take some seconds). " +
+	"A plugin can turn show off for AIs (such as the user's workflow): then it is refused with mail-instead, and you tell the user where to look with a mail (@matomezu/base:mail-send with to), even when the user asked you to show it."
 
 func perform(api caller, args map[string]any) (string, bool) {
 	bulk, _ := args["actions"].([]any)

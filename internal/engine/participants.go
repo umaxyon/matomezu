@@ -144,25 +144,28 @@ type StallFacts struct {
 	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
 }
 
-// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
-// 作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled bool, notice, plugin string, err error) {
+// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、AI に知らせるか told と、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
+// 停滞していても知らせないとき（続行催促が止められている）は told が false で、停滞の印だけを出す。作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled, told bool, notice, plugin string, err error) {
 	b, err := json.Marshal(facts)
 	if err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
 	var got struct {
-		Stalled bool   `json:"stalled"`
-		Notice  string `json:"notice"`
-		Plugin  string `json:"plugin"`
+		Stalled bool    `json:"stalled"`
+		Notice  *string `json:"notice"`
+		Plugin  string  `json:"plugin"`
 	}
 	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()))), &got); err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
-	return got.Stalled, got.Notice, got.Plugin, nil
+	if got.Notice == nil {
+		return got.Stalled, false, "", got.Plugin, nil
+	}
+	return got.Stalled, true, *got.Notice, got.Plugin, nil
 }
 
 // HostPerform は、常駐が利用者として行う 1 つ: アクション Action を、引数 Args で（Record は宛先のレコード。無ければ空）
@@ -245,6 +248,26 @@ func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source
 		return false, "", "", nil, err
 	}
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
+}
+
+// WorkroomShowRefusal は、ワークルーム workroom の AI の show を、プラグインが断るか（断るなら AI に渡す文 detail と答えたプラグイン plugin。断らなければどちらも空）。
+// 断るかはレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomShowRefusal(workroom string, src Source) (detail, plugin string, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	got := e.showRefusal(workroom)
+	if got == "" {
+		return "", "", nil
+	}
+	var refusal struct {
+		Detail string `json:"detail"`
+		Plugin string `json:"plugin"`
+	}
+	if err := json.Unmarshal([]byte(got), &refusal); err != nil {
+		return "", "", err
+	}
+	return refusal.Detail, refusal.Plugin, nil
 }
 
 // WorkroomWorkKey は、ワークルーム workroom の作業のレコード（作業中でなければ nil）。作業はレコードから決まるので、レコードを引く口 src を渡す

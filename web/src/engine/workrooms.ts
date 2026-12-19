@@ -17,6 +17,7 @@ import {
   myWorkdeskIn,
   READS_ADMIN,
   type StallFacts,
+  showRefusalIn,
   waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
   workroomGoOnNudgeFrom,
@@ -177,4 +178,10 @@ export function noticeInstructions(of: Assembled, event: string, room: string, a
   const source = hostSourceOrEmpty()
   const admin = event === "all" && isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), room)
   return JSON.stringify(instructionsIn(catalog, source, { event, room, ai, model, admin }))
+}
+
+// engine.ts の matomezuWorkroomShowRefusal の中身: ワークルーム workroom の AI の show を断るか（断るなら { detail, plugin } の JSON、断らなければ空）
+export function workroomShowRefusal(of: Assembled, workroom: string): string {
+  const refusal = showRefusalIn(of.catalog.core, hostSourceOrEmpty(), workroom)
+  return refusal ? JSON.stringify(refusal) : ""
 }

@@ -123,6 +123,19 @@ export const TICKET = kit.defineSubject({
   // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）
   closeWorkAction: kit.name("ticket-complete"),
   workClosed: record => TICKET_RECORD.safeParse(record).data?.completedAt !== undefined,
+  // 完了のレーンの無いプロジェクトのチケットは、閉じてよいかを尋ねる時に断る（OK のあとに ticket-complete が断って止まらないように）
+  aiCloseRequestRules: {
+    reads: [kit.name("ticket"), PROJECT.id],
+    rulesFor: (_workroom, work, read) => {
+      const ticket = TICKET_RECORD.safeParse(read.record(work.subject, work.id)).data
+      const project = ticket ? parsedRecord(PROJECT, read.record(PROJECT.id, ticket.project)) : NO_RECORD
+      const refusal =
+        project !== NO_RECORD && project.doneLane === undefined
+          ? "the project has no done lane, so the ticket cannot be completed: the user chooses it in the project settings"
+          : undefined
+      return { afterOk: "close", asksChecks: false, ...(refusal ? { refusal } : {}) }
+    },
+  },
   // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）。ストーリーがあれば、その番号を頭に付ける
   // 括弧の中はレーンとタグの名前（AI が id を読み比べずに済むように）
   aiBrief: (t, ctx) =>
