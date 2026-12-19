@@ -216,6 +216,7 @@ function OwnRows({ rows, menu }: { rows: (target: never) => readonly ContextMenu
 function OwnRow({ row }: { row: ContextMenuRow }) {
   const command = useCommand(row.command, row.args as never)
   const { closeContextMenu } = useStoreActions()
+  const t = useMessages(kit)
   if (!command.shown) return null
   return (
     <MenuRow
@@ -223,7 +224,15 @@ function OwnRow({ row }: { row: ContextMenuRow }) {
       {...(row.iconLook ? { iconLook: row.iconLook } : {})}
       labelLook={row.labelLook}
       {...(row.choice === "none" ? {} : { choice: row.choice })}
-      {...(row.lock === "locked" ? { tail: <LockIcon /> } : {})}
+      {...(row.lock === "locked"
+        ? {
+            tail: (
+              <span role="img" aria-label={t("Locked")}>
+                <LockIcon />
+              </span>
+            ),
+          }
+        : {})}
       label={row.label}
       disabled={!command.enabled}
       onPick={() => {

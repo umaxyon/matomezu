@@ -105,7 +105,7 @@ export type AnchorMenuCommandId = {
       : never
 }[CommandId]
 
-// ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
+// kind が button のメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
 export type LeadMenuCommandId = { [K in CommandId]: CommandArgs<K> extends [] ? K : never }[CommandId]
 // ページのメニューの共通の行に置けるコマンド: 引数を取らないものと、何も入っていない物を引数に取れるもの（ページのメニューが受け取る物は、ページのタイプごとに違うので見ない）と区切り線
 type PageMenuEntry =
@@ -142,7 +142,7 @@ export interface LayoutDef extends LayoutExtras {
   contextMenus?: { [M in ContextMenuId]?: readonly ContextMenuEntry<M>[] } // 区切り線は SEPARATOR
   // 右クリックで押した物にアンカーが付いていれば、どの右クリックのメニューにも、区切り線のあとの末尾に足すコマンド（押した物のアンカーの id を渡す）
   anchorMenu?: readonly AnchorMenuCommandId[]
-  // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
+  // kind が button のメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
   leadMenu?: readonly LeadMenuCommandId[]
   // 右プレスメニューに、ポインタを挟んで道具の並びの反対側に並べる右プレスボタンのコマンド。道具を並べない所でも、このどれかが出ていれば右プレスメニューを開く（store/picker.ts）
   pickerMenu?: readonly PickerMenuCommandId[]

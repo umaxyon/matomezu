@@ -1,6 +1,6 @@
 // workspace のビュー（ウィジェット workspace）: ステージの並びを描き、ステージごとにステージのスロットを描く。並べ方は workspace の arrangement に従う。
 // ステージ 1 つは、上の行（stage-top）・本体（stage-body。左に stage-side）・下の行（stage-bottom）と、浮かぶ右上の角（stage-corner）・左下（stage-bottom-left）。何を置くかは UI マッピングが決める。
-// 下の行にポインタが乗っているかを、下の行に置いたウィジェットに渡す（bottom-hover.tsx）。下の行の空きの右クリックで、ブックの並びを選ぶメニューを開く（page-tabs/FooterRowMenu.tsx）。
+// 下の行にポインタが乗っているかを、下の行に置いたウィジェットに渡す（bottom-hover.tsx）。下の行の空きの右クリックで、ブックの並びを選ぶメニューを開く（footer-row-menu.tsx）。
 // 右上の角は、ステージの中身が縦にスクロールするとき右端に出るスクロールバーに重ならないよう、スクロールバーの幅（この画面で測った値）だけ内側に浮かべる。
 // 分けているときは、カレントのステージの下の行の色を少し変えて示す。左のステージの幅を arrangement の share の割合にし、ステージの境目をドラッグすると share が変わる（ダブルクリックで真ん中に戻る）。
 // ドラッグでは、並べた枠の左からポインタまでの長さと枠の幅をそのまま store に渡す（境目の部品は SplitHandle。割合の計算と収め方は workspace の側）。
@@ -21,7 +21,6 @@ import { useMatomezuState, useStoreActions } from "../../../ui/store-context"
 import { useHoldsContents } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
-import { useFooterRowMenu } from "../page-tabs/FooterRowMenu"
 import {
   PressClosedContext,
   useCloseRightSidePanelAt,
@@ -37,6 +36,7 @@ import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { SplitHandle } from "../utils/SplitHandle"
 import { SLIDE_MS } from "../window/slide"
 import { BottomHoverContext } from "./bottom-hover"
+import { useFooterRowMenu } from "./footer-row-menu"
 import { STAGE_BODY, STAGE_BOTTOM, STAGE_BOTTOM_LEFT, STAGE_CORNER, STAGE_SIDE, STAGE_TOP } from "./slots"
 import styles from "./WorkspaceView.module.css"
 

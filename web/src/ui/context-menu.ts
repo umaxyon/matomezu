@@ -43,7 +43,7 @@ export function useContextMenu<M extends ContextMenuId>(
 }
 
 // 向け先（ステージか、ステージを持たないスクリーン）で、ボタンを押して開くメニュー id を、画面の位置 at に開く口（右ボタンの押し続けの決まりは通らない）。
-// opens が up なら、at を左下にして上へ開く（画面の下にあるボタンから開くとき。書かなければ下へ）。向け先が無い所では、開かない
+// opens が up なら、at を左下にして上へ開く（画面の下にあるボタンや行から開くとき。書かなければ下へ）。向け先が無い所では、開かない
 export function useButtonMenu<M extends ContextMenuId>(
   id: M,
 ): (at: Point, target: ContextMenuTable[M], how?: { opens?: MenuOpens }) => void {
