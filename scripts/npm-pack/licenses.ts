@@ -1,7 +1,7 @@
 // 配る物ごとに、ビルドに入った依存の名前・版と著作権表示を原文のまま集める。
 import { execFileSync } from "node:child_process"
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { FONTS } from "../fonts"
 import { LICENSE_FILES, type Target } from "./manifest"
 
@@ -71,8 +71,11 @@ function goSections(t: Target) {
     }
     modules.set(name, mod)
   }
+  // Homebrew の Go は GOROOT が libexec で、LICENSE はその 1 つ上に在る
+  const goroot = go("env", "GOROOT")
+  const goLicenseDir = documents(goroot).length ? goroot : dirname(goroot)
   return [
-    section(`${go("env", "GOVERSION")} — BSD-3-Clause`, go("env", "GOROOT")),
+    section(`${go("env", "GOVERSION")} — BSD-3-Clause`, goLicenseDir),
     ...Array.from(modules, ([name, m]) => section(name, m.dir, [...m.extra].sort())),
   ]
 }
