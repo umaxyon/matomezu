@@ -1,6 +1,6 @@
 // workspace のビュー（ウィジェット workspace）: ステージの並びを描き、ステージごとにステージのスロットを描く。並べ方は workspace の arrangement に従う。
 // ステージ 1 つは、上の行（stage-top）・本体（stage-body。左に stage-side）・下の行（stage-bottom）と、浮かぶ右上の角（stage-corner）・左下（stage-bottom-left）。何を置くかは UI マッピングが決める。
-// 下の行にポインタが乗っているかを、下の行に置いたウィジェットに渡す（bottom-hover.tsx）。
+// 下の行にポインタが乗っているかを、下の行に置いたウィジェットに渡す（bottom-hover.tsx）。下の行の空きの右クリックで、ブックの並びを選ぶメニューを開く（footer-row-menu.tsx）。
 // 右上の角は、ステージの中身が縦にスクロールするとき右端に出るスクロールバーに重ならないよう、スクロールバーの幅（この画面で測った値）だけ内側に浮かべる。
 // 分けているときは、カレントのステージの下の行の色を少し変えて示す。左のステージの幅を arrangement の share の割合にし、ステージの境目をドラッグすると share が変わる（ダブルクリックで真ん中に戻る）。
 // ドラッグでは、並べた枠の左からポインタまでの長さと枠の幅をそのまま store に渡す（境目の部品は SplitHandle。割合の計算と収め方は workspace の側）。
@@ -36,6 +36,7 @@ import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { SplitHandle } from "../utils/SplitHandle"
 import { SLIDE_MS } from "../window/slide"
 import { BottomHoverContext } from "./bottom-hover"
+import { useFooterRowMenu } from "./footer-row-menu"
 import { STAGE_BODY, STAGE_BOTTOM, STAGE_BOTTOM_LEFT, STAGE_CORNER, STAGE_SIDE, STAGE_TOP } from "./slots"
 import styles from "./WorkspaceView.module.css"
 
@@ -159,17 +160,20 @@ function StageColumn({ stage }: { stage: string }) {
   )
 }
 
-// 下の行。ポインタが乗っているかを中のウィジェットに渡す
+// 下の行。ポインタが乗っているかを中のウィジェットに渡し、空きの右クリックでブックの並びを選ぶメニューを開く
 function Bottom() {
   const [hover, setHover] = useState(0)
   const landmark = useLandmarkRef<HTMLDivElement>(FOOTER_ROW_LANDMARK.id)
+  const openMenu = useFooterRowMenu()
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: 空きの右クリックはページのタブを選ぶ近道で、同じ事はタブでもキーでもできる
     <div
       ref={landmark}
       className={`${footerRow.row} ${styles.bottom}`}
       {...{ [CUTOUT_SNUG_MARK]: "" }}
       onPointerOver={() => setHover(n => n + 1)}
       onPointerLeave={() => setHover(0)}
+      onContextMenu={openMenu}
     >
       <BottomHoverContext.Provider value={hover}>
         <Slot name={STAGE_BOTTOM} props={{}} />

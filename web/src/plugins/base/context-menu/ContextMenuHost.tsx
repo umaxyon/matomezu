@@ -3,7 +3,8 @@
 // 外を押す（HTML のページの iframe の中も）・閉じるキー（キーバインドの menu-close。既定は Escape と Space）・窓の大きさが変わると閉じ（窓から離れただけでは閉じない）、
 // 項目を押すと閉じてから、右クリックされた物を渡してコマンドを呼ぶ。項目の横には、そのコマンドのキーを添える。
 // 中の項目は、メニューを開いた場所の中で描く（ui/opened-place.tsx）。
-// ボタンから開くメニューのほかは、先頭に、区切り線を挟んで UI マッピングの leadMenu のコマンドを置く。
+// kind が button のメニュー（ボタンから開くメニューと、選ぶ物を並べるだけのメニュー）のほかは、先頭に、区切り線を挟んで UI マッピングの leadMenu のコマンドを置く。
+// 開く向き（opens）に置き、窓に収める（place.ts）。行が多ければ高さを抑えて縦にスクロールする。開いたら、選ばれている行（choice が chosen）があればそこに、無ければ最初の押せる行に焦点を置き、その行が見える所まで送る。
 // 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す。
 // 開いたときにモーダルのダイアログが開いていれば、メニューはいちばん上のその中に描き（外に描くとダイアログの下に隠れて押せない）、閉じたら焦点を開く前の所へ戻す
 
@@ -31,13 +32,14 @@ import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
+import { LockIcon } from "../lock/LockIcon"
 import { OPENED_MENU_LANDMARK } from "../usage-tour/page-tour-landmarks"
-import { fitInside } from "../utils/fit"
 import { onPressAnywhere } from "../utils/iframes"
 import { CUTOUT_MARK, topModal, useLayerOrigin } from "../utils/layer"
 import { useAnchorContextMenu } from "./anchor-context"
 import styles from "./ContextMenuHost.module.css"
 import { MenuRow } from "./MenuRow"
+import { placeMenu } from "./place"
 import { pressedAnchorAt, useRememberPressedAnchor } from "./pressed-anchor"
 import { PRESSED_ANCHOR } from "./states"
 
@@ -117,14 +119,15 @@ function ContextMenu({
     },
     [landmark],
   )
-  const [at, setAt] = useState<Point>(menu.at)
-  // 測った大きさで、窓からはみ出さない位置にする
+  const [placed, setPlaced] = useState<{ at: Point; height: number | null }>({ at: menu.at, height: null })
+  // 測った大きさで、開く向きに、窓からはみ出さない位置と高さにする
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const r = el.getBoundingClientRect()
-    const from = menu.opens === "up" ? { x: menu.at.x, y: menu.at.y - r.height } : menu.at
-    setAt(fitInside(from, { w: r.width, h: r.height }, { w: window.innerWidth, h: window.innerHeight }))
+    setPlaced(
+      placeMenu(menu.at, menu.opens, { w: r.width, h: r.height }, { w: window.innerWidth, h: window.innerHeight }),
+    )
   }, [menu.at, menu.opens])
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -139,9 +142,20 @@ function ContextMenu({
       window.removeEventListener("resize", closeContextMenu)
     }
   }, [closeContextMenu])
+  // 置いたあと（縮めたなら縮めたあと）に焦点を置き、その行が見える所までメニューを送る（窓は動かさない）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 置き場所と高さが決まるたびに送り直す
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus()
-  }, [])
+    const el = ref.current
+    const row =
+      el?.querySelector<HTMLButtonElement>('button[aria-checked="true"]:not(:disabled)') ??
+      el?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+    if (!el || !row) return
+    row.focus({ preventScroll: true })
+    const top = row.offsetTop
+    if (top < el.scrollTop) el.scrollTop = top
+    else if (top + row.offsetHeight > el.scrollTop + el.clientHeight)
+      el.scrollTop = top + row.offsetHeight - el.clientHeight
+  }, [placed])
   if (empty) return null
   // 組: 先頭の行（leadMenu）・メニューが自分で出す行・UI マッピングの並び・押した物のアンカーの行（anchorMenu）。空でない組の間にだけ区切り線を引く
   const groups = [
@@ -173,7 +187,11 @@ function ContextMenu({
       className={styles.menu}
       role="menu"
       aria-label={t("Menu")}
-      style={{ left: at.x - origin.x, top: at.y - origin.y }}
+      style={{
+        left: placed.at.x - origin.x,
+        top: placed.at.y - origin.y,
+        ...(placed.height === null ? {} : { maxHeight: placed.height }),
+      }}
     >
       {groups.map((group, g) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: 組は id を持たず、並びの位置で見分ける
@@ -198,11 +216,23 @@ function OwnRows({ rows, menu }: { rows: (target: never) => readonly ContextMenu
 function OwnRow({ row }: { row: ContextMenuRow }) {
   const command = useCommand(row.command, row.args as never)
   const { closeContextMenu } = useStoreActions()
+  const t = useMessages(kit)
   if (!command.shown) return null
   return (
     <MenuRow
       icon={row.icon}
       {...(row.iconLook ? { iconLook: row.iconLook } : {})}
+      labelLook={row.labelLook}
+      {...(row.choice === "none" ? {} : { choice: row.choice })}
+      {...(row.lock === "locked"
+        ? {
+            tail: (
+              <span role="img" aria-label={t("Locked")}>
+                <LockIcon />
+              </span>
+            ),
+          }
+        : {})}
       label={row.label}
       disabled={!command.enabled}
       onPick={() => {

@@ -73,7 +73,9 @@ export function AddPageMenu({ first }: { first: string | null }) {
 }
 
 // タイプ type の行の見た目: タイプの名前（機能台帳に無ければ id）とアイコン
-function useTypeRowLook(): (type: string) => Pick<ContextMenuRow, "label" | "icon" | "iconLook"> {
+function useTypeRowLook(): (
+  type: string,
+) => Pick<ContextMenuRow, "label" | "icon" | "iconLook" | "labelLook" | "choice" | "lock"> {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const { pageTypeIcons, binderTypeIcons } = useUiCatalog()
@@ -84,6 +86,9 @@ function useTypeRowLook(): (type: string) => Pick<ContextMenuRow, "label" | "ico
       label: def ? t(def.title) : type,
       icon: binderIcon ?? pageTypeIcons.get(type) ?? <FileIcon />,
       iconLook: "picture",
+      labelLook: "message",
+      choice: "none",
+      lock: "none",
     }
   }
 }

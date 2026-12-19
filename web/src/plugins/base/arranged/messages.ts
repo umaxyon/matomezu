@@ -34,4 +34,5 @@ export const ARRANGED_MESSAGES = defineMessages({
   "Right-click: binder": { en: "Right-click: binder", ja: "バインダの右クリック" },
   "Right-click: reference": { en: "Right-click: reference", ja: "参照エントリの右クリック" },
   "Right-click: page list": { en: "Right-click: page list", ja: "ページ一覧の右クリック" },
+  "Right-click: footer row": { en: "Right-click: footer row", ja: "フッタ行の右クリック" },
 })

@@ -3,10 +3,12 @@
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { LIBRARY_ADD_PAGE_MENU } from "../library/commands"
+import { FOOTER_ROW_CONTEXT } from "../workspace/footer-row-menu"
 import { STAGE_SIDE } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
 import { ADD_PAGE_MENU, BINDER_CONTEXT, PAGE_CONTEXT, PAGE_LIST_CONTEXT, REFERENCE_CONTEXT } from "."
 import { useAddPageInRows, useAddPageRows } from "./AddPageMenu"
+import { useFooterRowRows } from "./FooterRowMenu"
 import { PageList } from "./PageList"
 import { PageTabs } from "./PageTabs"
 
@@ -37,8 +39,9 @@ declare module "../../../core/catalog" {
   }
 }
 
-// メニューが自分で出す行
+// メニューが自分で出す行（footer-row-context は workspace のメニュー）
 export const PAGE_CONTEXT_MENU_ROWS = {
   [ADD_PAGE_MENU]: useAddPageRows,
   [LIBRARY_ADD_PAGE_MENU]: useAddPageInRows,
+  [FOOTER_ROW_CONTEXT]: useFooterRowRows,
 }
