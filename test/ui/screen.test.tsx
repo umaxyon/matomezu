@@ -556,9 +556,10 @@ test("右クリックのメニューに出るコマンドが無ければ、メ�
 })
 
 test("ステージの上の行と下の行を右クリックしても、ブラウザのメニューを出さない", () => {
-  renderScreen()
-  const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、ブラウザのメニューを出さない
+  const store = renderScreen()
+  const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、フッタ行のメニュー
   expect(fireEvent.contextMenu(tabs)).toBe(false)
+  act(() => store.actions.closeContextMenu())
   // コントロールセンターの道具の切り替えも後ろに描かれているので、ステージを並べたスクリーンの物を押す
   const bookScreen = screen.getByLabelText("ステージ").closest<HTMLElement>("[data-screen]")!
   const tool = within(bookScreen).getByRole("button", { name: "選択ツール" })

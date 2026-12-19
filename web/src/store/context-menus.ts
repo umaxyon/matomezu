@@ -12,5 +12,5 @@ export interface OpenedContextMenu {
   opens: MenuOpens
 }
 
-// メニューを開く向き: down は at を左上にして下へ、up は at を左下にして上へ（画面の下にあるボタンから開くとき）
+// メニューを開く向き: down は at を左上にして下へ、up は at を左下にして上へ（画面の下にあるボタンや行から開くとき）
 export type MenuOpens = "down" | "up"

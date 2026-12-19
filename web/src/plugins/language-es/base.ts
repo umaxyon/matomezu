@@ -1052,6 +1052,7 @@ export const ES_BASE = {
   "@matomezu/base:Right-click: binder": "Clic derecho: carpeta de anillas",
   "@matomezu/base:Right-click: reference": "Clic derecho: referencia",
   "@matomezu/base:Right-click: page list": "Clic derecho: lista de páginas",
+  "@matomezu/base:Right-click: footer row": "Clic derecho: fila inferior",
   "@matomezu/base:Yes": "Sí",
   "@matomezu/base:Undo": "Deshacer",
   "@matomezu/base:Redo": "Rehacer",
