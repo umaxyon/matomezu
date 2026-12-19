@@ -4,9 +4,9 @@ import type { ReactNode } from "react"
 import { defineWidget } from "../../../ui/layout"
 import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { kit } from "../kit"
-import { FOOTER_ROW_CONTEXT } from "../page-tabs"
 import { RIGHT_SIDE_PANEL } from "../right-side-panel/slots"
 import { BOOK_SCREEN } from "../window/slots"
+import { FOOTER_ROW_CONTEXT } from "./footer-row-menu"
 import { STAGE_BODY, STAGE_BOTTOM, STAGE_BOTTOM_LEFT, STAGE_CORNER, STAGE_SIDE, STAGE_TOP } from "./slots"
 import { WorkspaceView } from "./WorkspaceView"
 
@@ -34,3 +34,9 @@ export const WORKSPACE = defineWidget({
   contextMenus: [FOOTER_ROW_CONTEXT],
   view: WorkspaceView,
 })
+
+declare module "../../../core/catalog" {
+  interface ContextMenuTable {
+    "@matomezu/base:footer-row-context": { book: string } // フッタ行のステージのブック（その並びを選ぶ）
+  }
+}

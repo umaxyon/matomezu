@@ -4,7 +4,7 @@ import { drawingPage, testBook } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { animationsDone } from "./helpers/motion"
-import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
+import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const MANY = Array.from({ length: 30 }, (_, i) => drawingPage(`p${i + 1}`, { title: `ページ ${i + 1}` }))
 
@@ -92,15 +92,4 @@ test("上下に分けた上の段で、タブがあふれていても空きの�
     return r.top >= m.top - 1 && r.bottom <= m.bottom + 1
   })
   expect(inside).toBe(true)
-})
-
-test("タブの上の右クリックはタブのメニューのまま、ボタンの上では開かない", async ({ page }) => {
-  await openFirstBook(page)
-  await tabs(page).getByRole("tab", { name: "ページ 2", exact: true }).click({ button: "right" })
-  await expect(menu(page).getByRole("menuitem", { name: "複製" })).toBeVisible()
-  await expect(menu(page).getByRole("menuitemradio")).toHaveCount(0)
-  await page.keyboard.press("Escape")
-  await expect(menu(page)).toHaveCount(0)
-  await tabs(page).getByRole("button", { name: "ページを足す" }).click({ button: "right" })
-  await expect(menu(page)).toHaveCount(0)
 })

@@ -31,7 +31,7 @@ import { PAGE_TABS_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { DragGhost } from "../utils/DragGhost"
 import { BINDER_CONTEXT, PAGE_CONTEXT, REFERENCE_CONTEXT } from "."
 import { AddPageMenu } from "./AddPageMenu"
-import { useEntryLook } from "./entry-look"
+import { chosenIn, useEntryLook } from "./lineup-entry"
 import styles from "./PageTabs.module.css"
 import { useTabDrag } from "./useTabDrag"
 
@@ -92,6 +92,7 @@ export function PageTabs() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: 選ばれたタブが替わったときと並びが出たときだけ送る（同じバインダの中でページを替えても、手で送った位置は戻さない）
   useLayoutEffect(() => reveal(list.current), [selected])
   if (!book || !openPage.enabled) return <div className={styles.tabs} data-page-tabs />
+  const chosen = chosenIn(book, opened)
   const { drag } = tabDrag
   const grabbed = drag && lineup.find(e => e.id === drag.id)
   return (
@@ -120,9 +121,7 @@ export function PageTabs() {
               className={styles.tab}
               data-locked={e.kind === "page" && e.locked === true}
               data-binder={e.kind === "binder" || undefined}
-              aria-selected={
-                e.kind === "page" ? e.id === shown : e.kind === "binder" ? e.id === binder : e.id === reference
-              }
+              aria-selected={chosen(e)}
               onClick={() => {
                 if (e.kind === "binder") openBinder.run(e.id)
                 else if (e.kind === "page") openPage.run(e.id)

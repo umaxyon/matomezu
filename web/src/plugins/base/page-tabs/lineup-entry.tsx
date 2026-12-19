@@ -1,8 +1,16 @@
-// ブックの並びのエントリ 1 つの見た目（アイコンと名前）と、押したときに開くコマンド。ページのタブと、フッタ行の右クリックのメニュー（footer-row-context）が使う
+// ブックの並びのエントリ 1 つの見た目（アイコンと名前）と、押したときに開くコマンドと、今開いているか。ページのタブと、フッタ行の右クリックのメニュー（footer-row-context）が使う
 
 import type { ReactNode } from "react"
 import type { Library } from "../../../core/folders"
-import type { LineupEntry } from "../../../core/schema/book"
+import type { Book, LineupEntry } from "../../../core/schema/book"
+import {
+  binderOf,
+  NO_REFERENCE,
+  type NOTHING_OPENED,
+  type Opened,
+  openedReference,
+  shownPageId,
+} from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
@@ -43,4 +51,13 @@ export function openOf(
   if (e.kind === "page") return { command: PAGE_OPEN.id, args: e.id }
   if (e.kind === "binder") return { command: BINDER_OPEN.id, args: e.id }
   return { command: REFERENCE_OPEN.id, args: { reference: e.id } }
+}
+
+// 今開いているエントリか（ページタブの選ばれたタブと同じ物）
+export function chosenIn(book: Book, opened: Opened | typeof NOTHING_OPENED): (e: LineupEntry) => boolean {
+  const binder = binderOf(book, opened)
+  const ref = openedReference(opened)
+  const reference = ref === NO_REFERENCE ? NO_REFERENCE : ref.reference
+  const shown = shownPageId(opened)
+  return e => (e.kind === "page" ? e.id === shown : e.kind === "binder" ? e.id === binder : e.id === reference)
 }

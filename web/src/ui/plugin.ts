@@ -280,7 +280,7 @@ export interface UiCatalog {
   dialogContextMenus: ReadonlyMap<string, readonly ContextMenuId[]> // ダイアログの id → そのビューが開く右クリックのメニュー
   dialogSlots: ReadonlyMap<string, readonly SlotId[]> // ダイアログの id → そのビューが描くスロット
   arrangeable: ReadonlyMap<string, ArrangeableEntry> // 並べ替え・隠せるスロット・メニューと、隠せる右クリックのメニュー（id → 種類・名前・持ち主）
-  buttonMenus: ReadonlySet<string> // ボタンから開く右クリックのメニュー（ContextMenuDef の kind が button）
+  buttonMenus: ReadonlySet<string> // leadMenu を置かないメニュー（ContextMenuDef の kind が button: ボタンから開くメニューと、選ぶ物を並べるだけのメニュー）
   pageMenus: ReadonlySet<string> // ページのメニュー（ContextMenuDef の kind が page）
   // 台帳アセンブルが見つけた warning（追加プラグインの物だけ。並べ替え・隠せるスロットに置けるのに名前の無いウィジェット W046）。画面がホストに知らせる
   warnings: readonly Warning[]

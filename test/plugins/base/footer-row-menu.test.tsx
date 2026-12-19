@@ -1,7 +1,9 @@
-// フッタ行の空きの右クリックのメニュー（footer-row-context）: ブックの並びを選ぶ行だけを出し、選ぶとそのタブを開く。タブの上の右クリックは、タブのメニューのまま
+// フッタ行の空きの右クリックのメニュー（footer-row-context）: ブックの並びを選ぶ行だけを出し、選ぶとそのタブを開く。ロック中のページには鍵、指す先の無い参照エントリは「No Data」。
+// タブとボタンの上の右クリックは、タブのメニューのまま・開かない。並びが空なら開かない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
-import { FOOTER_ROW_CONTEXT } from "../../../web/src/plugins/base/page-tabs"
+import type { ReferenceEntry } from "../../../web/src/core/schema/book"
+import { FOOTER_ROW_CONTEXT } from "../../../web/src/plugins/base/workspace/footer-row-menu"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { renderScreen } from "../../screen"
 
@@ -49,4 +51,30 @@ test("タブの上の右クリックは、タブのメニューを開く", () =>
   const menu = screen.getByRole("menu")
   expect(within(menu).queryAllByRole("menuitemradio")).toHaveLength(0)
   expect(within(menu).getByRole("menuitem", { name: "分割で開く" })).toBeTruthy()
+})
+
+test("ロック中のページの行には鍵の印が付き、指す先の無い参照エントリの行は「No Data」と出る", () => {
+  const gone: ReferenceEntry = { kind: "reference", id: "r1", of: { kind: "page", id: "nowhere" } }
+  renderScreen({ books: [testBook("x", "設計ノート", [drawingPage("p1", { title: "表紙", locked: true }), gone])] })
+  act(() => {
+    fireEvent.contextMenu(tabs())
+  })
+  const rows = within(screen.getByRole("menu")).getAllByRole("menuitemradio")
+  expect(within(rows[0]!).getByRole("img", { name: "ロック中" })).toBeTruthy()
+  expect(rows[1]!.textContent).toBe("No Data")
+  expect(within(rows[1]!).queryByRole("img", { name: "ロック中" })).toBeNull()
+})
+
+test("＋のボタンの上と、並びが空のブックでは開かない", () => {
+  const store = renderScreen({ books: [BOOK] })
+  act(() => {
+    fireEvent.contextMenu(within(tabs()).getByRole("button", { name: "ページを足す" }))
+  })
+  expect(store.state.getState().contextMenu).toBeNull()
+  cleanup()
+  const empty = renderScreen({ books: [testBook("e", "空のブック", [])] })
+  act(() => {
+    fireEvent.contextMenu(screen.getByRole("tablist", { name: "空のブック" }))
+  })
+  expect(empty.state.getState().contextMenu).toBeNull()
 })
