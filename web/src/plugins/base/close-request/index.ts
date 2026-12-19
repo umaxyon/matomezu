@@ -47,7 +47,7 @@ declare module "../../../core/catalog" {
 
 // 尋ねている・OK 済み（OK のあとが閉じる以外で、利用者が OK を押し、作業はまだ閉じていない）・閉じた・取り下げた
 const STATES = ["asking", "okayed", "closed", "withdrawn"] as const
-// 確かめの申告の 1 行と、並びの数の上限
+// 確かめた事・確かめていない事の 1 行と、並びの数の上限
 const REPORT_LINE = z.string().trim().min(1).max(200)
 const REPORT_LINES = z.array(REPORT_LINE).max(20)
 // 取り下げた理由の長さの上限
@@ -410,10 +410,10 @@ export const CLOSE_REQUEST_OK = kit.defineAction({
   },
 })
 
-// 直しの頼みの長さの上限
+// 直しを頼む文の長さの上限
 const REVISE_MAX = 1000
 
-// 利用者の、尋ねているクローズリクエストへの直しの頼み: 取り下げ、頼みの文を尋ねた AI に送る
+// 利用者の、尋ねているクローズリクエストへの直しを頼む文: 取り下げ、頼みの文を尋ねた AI に送る
 export const CLOSE_REQUEST_REVISE = kit.defineAction({
   id: "close-request-revise",
   aiDescription: `Done by the user's screen when the user asks for changes on a close request (on.record) that is asking (only the user): text (up to ${REVISE_MAX} characters) goes to the AI that asked, and the close request is withdrawn.`,
