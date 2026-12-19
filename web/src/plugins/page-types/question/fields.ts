@@ -90,7 +90,12 @@ export const MAX_SNIPPET_LENGTH = 500
 const SNIPPET_TEXT = z.string().refine(t => t.trim() !== "", "a snippet must not be blank")
 const SNIPPET_SHAPE = {
   text: SNIPPET_TEXT,
-  label: z.string().trim().min(1).describe("A short heading shown above it (to tell snippets apart)").optional(),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .describe("A short heading shown above it, to tell snippets apart (such as where it is pasted)")
+    .optional(),
 }
 // id の無いスニペットもある（それには、鳥ツールで付けられない）
 const SNIPPET = z.strictObject({ ...SNIPPET_SHAPE, id: z.string().min(1).optional() })
@@ -100,9 +105,9 @@ const NEW_SNIPPET = z.strictObject({
   text: upTo(
     SNIPPET_TEXT,
     MAX_SNIPPET_LENGTH,
-    "too long for a snippet: a snippet is only what the user copies; show what is only to be read in callouts",
+    "too long for a snippet: a snippet is only what the user copies; show what is only to be read in callouts, and where to paste it goes in the question or the label",
   ).describe(
-    `The text the user copies, exactly as written (kept as it is: a \\n stays a backslash and n), at most ${MAX_SNIPPET_LENGTH} characters`,
+    `Only the text the user pastes, exactly as written (kept as it is: a \\n stays a backslash and n), at most ${MAX_SNIPPET_LENGTH} characters`,
   ),
 })
 
@@ -114,7 +119,7 @@ export const NEW_SNIPPETS = z
   .min(1)
   .max(MAX_SNIPPETS)
   .describe(
-    `Texts for the user to copy and use (such as a command), each in a box with a Copy button, ${MAX_SNIPPETS} at most. What the user only reads goes in callouts`,
+    `Texts for the user to copy and paste as they are (such as a command, or a message to paste to another AI), each in a box with a Copy button that copies the whole text, ${MAX_SNIPPETS} at most. Put in each text only what is pasted, so that it is used without cutting anything out: where to paste it and what to do before or after go in the question or the label, not in the text. What the user only reads goes in callouts`,
   )
 
 // コールアウト: 利用者に見せて目立たせる、題と種類の付いた文（写させない）。種類は色なし plain・情報 info・注意 warn で、1 つの問いに 2 つまで、同じ種類は 1 つだけ
