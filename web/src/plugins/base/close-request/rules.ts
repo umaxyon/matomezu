@@ -1,4 +1,4 @@
-// クローズリクエストの決まり: 尋ねる時に、OK のあとの動きと、確かめの申告が要るかを、プラグイン（ワークフローなど）が答える口
+// クローズリクエストの決まり: 尋ねる時に、OK のあとの動きと、確かめた事・確かめていない事が要るかを、プラグイン（ワークフローなど）が答える口
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"

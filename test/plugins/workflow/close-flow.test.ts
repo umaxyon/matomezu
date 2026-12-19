@@ -1,4 +1,4 @@
-// 確認のあとに取り込んで完了にする形: ワークフローの確認を受ける時と Git から決まる OK のあと、確かめの申告、OK のない完了を止める守り
+// 確認のあとに取り込んで完了にする形: ワークフローの確認を受ける時と Git から決まる OK のあと、確かめた事・確かめていない事、OK のない完了を止める守り
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { SAVE, type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
@@ -24,7 +24,7 @@ function setup() {
 }
 const idOf = (done: { result?: Record<string, unknown> }) => done.result?.request as string
 
-test("初めは、確認を受けるのが取り込む前で、OK のあとは AI が閉じる。確かめの申告を省くと断る。Git を使わないなら OK で閉じる", () => {
+test("初めは、確認を受けるのが取り込む前で、OK のあとは AI が閉じる。確かめた事・確かめていない事を省くと断る。Git を使わないなら OK で閉じる", () => {
   const x = setup()
   x.ticket()
   expect(JSON.stringify(x.open(x.b, {}))).toContain("checked and unchecked")
