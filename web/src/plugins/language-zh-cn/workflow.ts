@@ -48,6 +48,8 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:Empty": "没有其他模型加入",
   "@matomezu/workflow:Discard": "放弃更改？",
   "@matomezu/workflow:{left} characters left · {total} on assignment": "剩余 {left} 字 · 分配时共 {total} 字",
+  "@matomezu/workflow:About workflows": "工作流说明",
+  "@matomezu/workflow:About PRs": "PR 说明",
   "@matomezu/workflow:Help": "为加入 matomezu 的 AI 定义工作流指令。执行效果取决于 AI 的能力，有时需要直接提醒。",
   "@matomezu/workflow:PR help":
     "建议安装并登录 GitHub CLI (gh)。若不可用，AI 推送后由您在浏览器中创建 PR。请自行合并。",

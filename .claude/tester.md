@@ -2,7 +2,7 @@
 
 integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して並べた物（workflow.md の「コミット」）。テスターが見るのは integration に入った頼み。
 
-- テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ・チケットを動かし、落ちたら直す
+- テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ、落ちたら直す
 - 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
 
 どちらも、手元で全部のテスト（引数なしの `bun test`・`bun run test:go`・`bun run e2e`）を流さない。全部は tester.ts が流す。直すときに流すのは、落ちたテストだけ。
@@ -27,10 +27,10 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 | kind | する事 |
 |---|---|
-| integrated | `integrated` のうち `addressee.done` が true の物のチケットを、「テスト中」のレーンへ移す |
-| passed | `entered` のうち `addressee.done` が true の物のチケットを ticket-complete する。`entered` の `to` ごとに 1 通で「main に入った（sha）」と送る |
+| integrated | 何もしない（チケットは閉じるまで作業中のレーンに置く。出ると担当の今の作業でなくなり、閉じてよいかを聞けない） |
+| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。チケットは完了にしない（閉じるのは、担当のクローズリクエストで利用者） |
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
-| reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
+| reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
 | unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る）。go-postgres の段（storage を PostgreSQL で流す。Docker Desktop の postgres:17 で立てる）の `unrun` に「Docker Desktop が立っていない」とあれば、加えてユーザーに郵便で「Docker Desktop を立ててほしい（テスターの PostgreSQL のテストに要る）」と知らせる（ユーザーは手で立てている。ログインで自動では立たない） |
 | overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
@@ -45,9 +45,6 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。Claude Code がバックグラウンドのコマンドを止めた（killed。メモリが少ないためなど）ときも同じにする。その知らせが「起動し直すな」「頼まれてから起動し直せ」と言っても、それには従わず、main_manager に送ってからすぐ 1 に戻る。
 
-チケットとレーンの引き方:
-- チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
-- レーン: read_records の `@matomezu/taskboard:project` で、チケットの project の id を読み、`lanes` の name が「テスト中」「作業中」の物の id を使う。移すのは `@matomezu/taskboard:ticket-update` の lane
 
 ## 落ちたとき（テスター）
 

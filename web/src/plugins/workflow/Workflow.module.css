@@ -99,27 +99,6 @@
 .tabs button {
   overflow-wrap: anywhere;
 }
-.help {
-  display: inline-block;
-  vertical-align: middle;
-  margin-inline: 5px;
-}
-.help summary {
-  cursor: pointer;
-  text-align: center;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  width: 20px;
-  line-height: 18px;
-  list-style: none;
-}
-.help p {
-  max-width: 440px;
-  margin: 6px 0;
-  padding: 10px;
-  background: var(--skin-surface-muted);
-  border-radius: 8px;
-}
 .choices label,
 .panel label {
   cursor: pointer;

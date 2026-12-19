@@ -49,6 +49,8 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:Discard": "Descartar alterações?",
   "@matomezu/workflow:{left} characters left · {total} on assignment":
     "Restam {left} caracteres · {total} na atribuição",
+  "@matomezu/workflow:About workflows": "Sobre fluxos de trabalho",
+  "@matomezu/workflow:About PRs": "Sobre PRs",
   "@matomezu/workflow:Help":
     "Defina instruções para as IAs que entrarem no matomezu. Dependendo da capacidade da IA, talvez seja preciso orientá-la diretamente.",
   "@matomezu/workflow:PR help":

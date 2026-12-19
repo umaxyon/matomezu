@@ -48,7 +48,7 @@ test("ブロックのバーのマーカーで選んだ範囲の下に帯を引�
   await selectText(writer, 0, 3)
   await bar.getByRole("button", { name: "マーカー" }).click()
   await expect(writer.locator("[data-marker]")).toHaveText("大事な")
-  await page.keyboard.press("End")
+  await page.keyboard.press(TO_LINE_END)
   await page.keyboard.press("Enter")
   await page.keyboard.type("- 目的を書く。長い文は折り返して、字の頭にそろう")
   await page.keyboard.press("Enter")
