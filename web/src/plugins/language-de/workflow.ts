@@ -48,6 +48,8 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:Empty": "Keine weiteren Modelle beigetreten",
   "@matomezu/workflow:Discard": "Änderungen verwerfen?",
   "@matomezu/workflow:{left} characters left · {total} on assignment": "{left} Zeichen frei · {total} bei Zuweisung",
+  "@matomezu/workflow:About workflows": "Über Workflows",
+  "@matomezu/workflow:About PRs": "Über Pull Requests",
   "@matomezu/workflow:Help":
     "Legen Sie Anweisungen für KIs fest, die matomezu beitreten. Je nach Fähigkeiten der KI müssen Sie sie eventuell direkt ansprechen.",
   "@matomezu/workflow:PR help":

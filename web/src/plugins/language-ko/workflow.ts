@@ -48,6 +48,8 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Empty": "다른 참여 모델이 없습니다",
   "@matomezu/workflow:Discard": "변경 사항을 버릴까요?",
   "@matomezu/workflow:{left} characters left · {total} on assignment": "{left}자 남음 · 티켓 수신 시 총 {total}자",
+  "@matomezu/workflow:About workflows": "워크플로 설명",
+  "@matomezu/workflow:About PRs": "PR 설명",
   "@matomezu/workflow:Help":
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
   "@matomezu/workflow:PR help":

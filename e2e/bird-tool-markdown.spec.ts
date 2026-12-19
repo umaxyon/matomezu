@@ -4,6 +4,7 @@
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { TO_TEXT_END } from "./helpers/keys"
 import { noteText, tellStand } from "./helpers/note"
 import { picker, switchTool, toolNow } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
@@ -88,7 +89,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await page.mouse.click(word.from.x + 4, word.from.y)
   await page.mouse.move(word.from.x, word.from.y + 200)
   await expect(bubble).toBeVisible()
-  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.press(TO_TEXT_END)
   await expect(bubble).toHaveCount(0)
 })
 
