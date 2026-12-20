@@ -115,7 +115,7 @@ func (h *Hub) addHeldMessage(d delivery, now time.Time, failed MessageSent) (sen
 	}
 	hq.label = d.host
 	behind := failed.Reason == ""
-	line := heldReasonLineLocked(d.toHost, hq, failed)
+	line := noteHeldReasonLocked(d.toHost, hq, failed)
 	if len(hq.items) >= heldMessagesMax {
 		q.mu.Unlock()
 		h.heldLog(line)
@@ -206,7 +206,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 		hq.sending = false
 		h.scheduleResendLocked(hostID, hq)
 		was := heldWhyOf(hq.reason, hq.screen)
-		line := heldReasonLineLocked(hostID, hq, sent)
+		line := noteHeldReasonLocked(hostID, hq, sent)
 		now := heldWhyOf(hq.reason, hq.screen)
 		changed := (was == nil) != (now == nil) || (was != nil && *was != *now)
 		q.mu.Unlock()
@@ -218,6 +218,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	}
 	if sent.OK {
 		hq.carried++
+		hq.reason, hq.screen = "", "" // 届いたので、前の理由は今の理由でない（また届かなければ、もう一度ログに書く）
 	}
 	if len(hq.items) > 0 && hq.items[0].d.envelope.ID == m.d.envelope.ID {
 		hq.items = hq.items[1:]
@@ -228,7 +229,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 		hq.sending = false
 	}
 	q.mu.Unlock()
-	if m.d.envelope.Cancel == "" {
+	if m.d.envelope.Cancel == "" || sent.OK {
 		h.tellPeers()
 	}
 	switch {
@@ -300,8 +301,8 @@ func (h *Hub) heldLog(line string) {
 	fmt.Fprintln(w, stamp(), "held messages:", line)
 }
 
-// heldReasonLineLocked は、ホスト hostID への持っている物が、答え failed（Reason と Screen）で届かなかったとき: 理由を覚え、前の理由と違えばログに書く 1 行を返す（同じなら空。q.mu を持って呼ぶ）
-func heldReasonLineLocked(hostID string, hq *heldQueue, failed MessageSent) string {
+// noteHeldReasonLocked は、ホスト hostID への持っている物が、答え failed（Reason と Screen）で届かなかったとき: 理由と画面の URL を hq に書き、前の理由と違えばログに書く 1 行を返す（同じなら空。q.mu を持って呼ぶ）
+func noteHeldReasonLocked(hostID string, hq *heldQueue, failed MessageSent) string {
 	reason := failed.Reason
 	if reason == "" {
 		return ""
@@ -333,10 +334,11 @@ func heldDetail(label, reason, screen string, behind bool) string {
 		why = "host " + label + " did not answer"
 	}
 	if behind {
+		cause := " (" + why + ")"
 		if reason == "" {
-			why = "they have not been sent again since this host started"
+			cause = "" // 起動し直したあとか、前の物が届いたあとで、まだ理由を知らない
 		}
-		return "earlier messages to host " + label + " wait to be sent again (" + why + "); this one waits behind them and is sent after them"
+		return "earlier messages to host " + label + " wait to be sent again" + cause + "; this one waits behind them and is sent after them"
 	}
 	return why + "; this host keeps the message and sends it again when that host can take it"
 }

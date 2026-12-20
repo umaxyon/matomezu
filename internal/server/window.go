@@ -60,10 +60,9 @@ func (h *Hub) Join(owner string) *client {
 	}
 	h.clients[c.id] = c
 	h.conns[c.id] = c.conn
+	fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
 	if again {
-		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined; checking the paired hosts again, so that they send again what this host refused while no window was open")
-	} else {
-		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
+		h.heldLog("a window is open; checking the paired hosts again, so that they send what this host refused")
 	}
 	h.hello(c.conn, CookieRoleUser)
 	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）

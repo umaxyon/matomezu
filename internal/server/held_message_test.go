@@ -189,7 +189,7 @@ func TestTheHeldReasonIsLoggedWhenItChanges(t *testing.T) {
 	hq := &heldQueue{label: "B"}
 	got := []string{}
 	for _, reason := range []string{reasonNoAnswer, reasonNoAnswer, "", reasonNoWindow, reasonNoWindow} {
-		got = append(got, heldReasonLineLocked("abcdef0123", hq, MessageSent{Reason: reason}))
+		got = append(got, noteHeldReasonLocked("abcdef0123", hq, MessageSent{Reason: reason}))
 	}
 	want := []string{"host B (abcdef01) did not take them: no-answer; they are sent again later", "", "", "host B (abcdef01) did not take them: no-window; they are sent again later (before: no-answer)", ""}
 	if !slices.Equal(got, want) {
@@ -363,7 +363,7 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	}
 }
 
-// 持ったときの答えの文は、知っている理由だけを言う（起動し直して、まだ送り直していなければ、理由を言わない）
+// 持ったときの答えの文は、知っている理由だけを言う（起動し直したあとや、前の物が届いたあとで、まだ理由を知らなければ言わない）
 func TestTheHeldDetailSaysOnlyWhatIsKnown(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -374,10 +374,49 @@ func TestTheHeldDetailSaysOnlyWhatIsKnown(t *testing.T) {
 		{reasonNoWindow, "", false, "the user of host B has no matomezu screen open now; this host keeps the message and sends it again when that host can take it"},
 		{reasonNoAnswer, "", false, "host B did not answer; this host keeps the message and sends it again when that host can take it"},
 		{reasonNoRoute, "", false, "host B cannot be reached now; this host keeps the message and sends it again when that host can take it"},
-		{"", "", true, "earlier messages to host B wait to be sent again (they have not been sent again since this host started); this one waits behind them and is sent after them"},
+		{"", "", true, "earlier messages to host B wait to be sent again; this one waits behind them and is sent after them"},
 	} {
 		if got := heldDetail("B", c.reason, c.screen, c.behind); got != c.want {
 			t.Errorf("%s behind=%v: %q", c.reason, c.behind, got)
 		}
+	}
+}
+
+// 送り直して 1 通届いたら、前の理由を忘れる（次の 1 通の答えと画面に古い理由を出さず、また届かなければもう一度ログに書く）
+func TestAnArrivedMessageForgetsTheOldReason(t *testing.T) {
+	t.Parallel()
+	// ペアリングしていないホスト宛てにする（つながったと分かって送り直すのと、ぶつからないように）
+	_, _, a, _ := pairedWorlds(t)
+	alog := heldLogOf(a)
+	to := strings.Repeat("ab", 32)
+	d := func() delivery {
+		return delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: to, Workroom: "s2"}, Text: "x"}, toHost: to, host: "B"}
+	}
+	slowRetries(a)
+	a.addHeldMessage(d(), time.Now(), MessageSent{Reason: reasonNoWindow, Screen: "http://127.0.0.1:5399/"})
+	a.addHeldMessage(d(), time.Now(), MessageSent{})
+	q := &a.hostQueues
+	q.mu.Lock()
+	hq := q.held[to]
+	m := hq.items[0]
+	hq.sending = true
+	q.mu.Unlock()
+	if !a.settleResent(to, hq, m, MessageSent{OK: true}, false, "") {
+		t.Fatal("it did not go on to the next one")
+	}
+	q.mu.Lock()
+	reason, screen := hq.reason, hq.screen
+	q.mu.Unlock()
+	if reason != "" || screen != "" {
+		t.Fatalf("reason = %q, screen = %q", reason, screen)
+	}
+	if sent, _ := a.addHeldMessage(d(), time.Now(), MessageSent{}); sent.Detail != "earlier messages to host B wait to be sent again; this one waits behind them and is sent after them" {
+		t.Fatalf("detail = %q", sent.Detail)
+	}
+	q.mu.Lock()
+	line := noteHeldReasonLocked(to, hq, MessageSent{Reason: reasonNoWindow})
+	q.mu.Unlock()
+	if line == "" || alog.count("did not take them: no-window") != 1 {
+		t.Fatalf("line = %q, log = %s", line, alog.b.String())
 	}
 }
