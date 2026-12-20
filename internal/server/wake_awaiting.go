@@ -53,8 +53,14 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 			continue
 		}
 		refs := rooms[room]
-		line := "matomezu from the user " + asUserMark + ": the user left " + strconv.Itoa(len(refs)) + " note(s) or mark(s) for you on the screen; " + awaitedWhere(refs)
-		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: noticeLine(line) + h.noticeSuffixHeld("note", "", id), asUser: true, awaited: refs})
+		count := "1 note/mark"
+		if len(refs) > 1 {
+			count = strconv.Itoa(len(refs)) + " notes/marks"
+		}
+		line := userPayloadHead() + " " + count + ". Answer each as its kind says (see actions). " + awaitedWhere(refs)
+		// 読み先の id はキューに入れるときに短くする。参加の知らせの字数で途中を切らず、改行だけつぶす
+		line = strings.Join(strings.Fields(line), " ")
+		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: line + h.noticeSuffixHeld("note", "", id), asUser: true, awaited: refs})
 	}
 }
 
@@ -77,20 +83,17 @@ func awaitedWhere(refs []awaitedRef) string {
 			onPages = true
 		}
 	}
-	if len(onRecords) == 0 && len(onBooks) == 0 {
-		return "view shows them under awaiting"
-	}
 	parts := []string{}
 	if onPages {
-		parts = append(parts, "view shows those on pages under awaiting")
+		parts = append(parts, "view → awaiting")
 	}
 	if len(onRecords) > 0 {
-		parts = append(parts, "read_records with the kind and id shows those on records ("+strings.Join(onRecords, ", ")+")")
+		parts = append(parts, "read_records("+strings.Join(onRecords, ", ")+")")
 	}
 	if len(onBooks) > 0 {
-		parts = append(parts, "read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations ("+strings.Join(onBooks, ", ")+")")
+		parts = append(parts, "read_book or read_folder (binder) → bookAnnotations ("+strings.Join(onBooks, ", ")+")")
 	}
-	return strings.Join(parts, ", and ")
+	return strings.Join(parts, "; ")
 }
 
 // awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
