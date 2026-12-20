@@ -10,8 +10,10 @@ package program
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -232,4 +234,45 @@ func RememberModel(dir, model string) {
 		return
 	}
 	_ = os.WriteFile(filepath.Join(dir, modelFile), []byte(model), 0o600)
+}
+
+// HandWrittenServers は、Antigravity の MCP の設定 data（~/.gemini/config/mcp_config.json）で、matomezu を起動する手書きの項目の名前（名前の順。読めなければ無し）。
+// プラグインの MCP と同じツールが二重に出るので、利用者に消してもらう
+func HandWrittenServers(data []byte) []string {
+	var config struct {
+		MCPServers map[string]struct {
+			Command string `json:"command"`
+		} `json:"mcpServers"`
+	}
+	if json.Unmarshal(data, &config) != nil {
+		return nil
+	}
+	var names []string
+	for name, s := range config.MCPServers {
+		command := s.Command[strings.LastIndexAny(s.Command, `/\`)+1:] // Windows の場所も、どの OS でも読む
+		base := strings.TrimSuffix(strings.ToLower(command), ".exe")
+		if base == "matomezu" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// HandWrittenNote は、利用者の MCP の設定に matomezu を起動する手書きの項目があれば、それを消すよう伝える文（無ければ空）
+func HandWrittenNote() string {
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(h, ".gemini", "config", "mcp_config.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	names := HandWrittenServers(data)
+	if len(names) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s also starts matomezu (%s), so its tools appear twice. Remove that entry from it unless you need it.", path, strings.Join(names, ", "))
 }

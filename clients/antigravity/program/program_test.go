@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -241,6 +242,23 @@ func TestRunEventSubagent(t *testing.T) {
 		sub.HookEventName = name
 		if got := RunEvent(sub); got != RunEventTool {
 			t.Errorf("%s of a subagent: %s, want %s", name, got, RunEventTool)
+		}
+	}
+}
+
+// 利用者が MCP の設定に手で書いた、matomezu を起動する項目を見分ける（壊れた設定は無しとする）
+func TestHandWrittenServers(t *testing.T) {
+	cases := []struct {
+		name, data string
+		want       []string
+	}{
+		{"hand-written", `{"mcpServers":{"other":{"command":"npx"},"mz":{"command":"/home/user/.dev-home/matomezu","args":["mcp"]},"win":{"command":"C:\\Users\\u\\matomezu.exe"}}}`, []string{"mz", "win"}},
+		{"none", `{"mcpServers":{"other":{"command":"npx"}}}`, nil},
+		{"broken", `{"mcpServers":`, nil},
+	}
+	for _, c := range cases {
+		if got := HandWrittenServers([]byte(c.data)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

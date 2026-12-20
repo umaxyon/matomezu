@@ -101,7 +101,7 @@ var aiClients = []aiClient{
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "antigravity", program: "agy", manifest: agyprogram.ManifestDir,
-				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin,
+				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin, installNote: agyprogram.HandWrittenNote,
 				status: agyprogram.PluginStatus,
 				setEnabled: func(executable string, enabled bool) error {
 					return runPluginCommand(executable, agyprogram.SetEnabledArgs(enabled)...)
