@@ -78,6 +78,8 @@ export const FR_BASE = {
   "@matomezu/base:Stay here": "Rester ici",
   "@matomezu/base:Continue the tour": "Continuer",
   "@matomezu/base:End tour": "Terminer la visite",
+  "@matomezu/base:Fold the tour bubble": "Replier",
+  "@matomezu/base:Unfold the tour bubble": "Déplier",
   "@matomezu/base:Move through the tour": "Parcourir la visite",
   "@matomezu/base:Previous tour spot": "Étape précédente de la visite",
   "@matomezu/base:Next tour spot": "Étape suivante de la visite",

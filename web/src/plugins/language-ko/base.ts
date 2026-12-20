@@ -76,6 +76,8 @@ export const KO_BASE = {
   "@matomezu/base:Stay here": "여기에 머물기",
   "@matomezu/base:Continue the tour": "계속",
   "@matomezu/base:End tour": "투어 종료",
+  "@matomezu/base:Fold the tour bubble": "접기",
+  "@matomezu/base:Unfold the tour bubble": "펼치기",
   "@matomezu/base:Move through the tour": "투어 이동",
   "@matomezu/base:Previous tour spot": "이전 투어 지점",
   "@matomezu/base:Next tour spot": "다음 투어 지점",

@@ -98,8 +98,36 @@ export function clearCorner(
   avoid: readonly WindowBox[],
   view: { width: number; height: number },
 ): WindowCorner {
-  const right = view.width - PANEL_GAP - size.width
-  const bottom = view.height - PANEL_GAP - size.height
+  return freeCorner(size, avoid, view, PANEL_GAP)?.corner ?? "bottom-right"
+}
+
+// 吹き出しを置く窓の隅の左上: 四角 avoid のどれにも重ならない隅を、clearCorner と同じ順に探す（どこも重なれば null）
+export function cornerBubbleAt(
+  size: { width: number; height: number },
+  avoid: readonly WindowBox[],
+  view: { width: number; height: number },
+): { left: number; top: number } | null {
+  const found = freeCorner(size, avoid, view, BUBBLE_GAP)
+  return found && { left: found.left, top: found.top }
+}
+
+// 窓の右下の隅の左上（吹き出しを、どこに重なってもよいから隅に置くとき）
+export function lastCornerAt(
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number } {
+  return { left: view.width - BUBBLE_GAP - size.width, top: view.height - BUBBLE_GAP - size.height }
+}
+
+// 窓の端から gap 離した隅のうち、avoid のどれにも重ならない初めの物（右下・左下・右上・左上の順。どこも重なれば null）
+function freeCorner(
+  size: { width: number; height: number },
+  avoid: readonly WindowBox[],
+  view: { width: number; height: number },
+  gap: number,
+): { corner: WindowCorner; left: number; top: number } | null {
+  const right = view.width - gap - size.width
+  const bottom = view.height - gap - size.height
   const clear = (left: number, top: number) =>
     avoid.every(
       b =>
@@ -108,10 +136,13 @@ export function clearCorner(
         b.top >= top + size.height ||
         b.top + b.height <= top,
     )
-  if (clear(right, bottom)) return "bottom-right"
-  if (clear(PANEL_GAP, bottom)) return "bottom-left"
-  if (clear(right, PANEL_GAP)) return "top-right"
-  return clear(PANEL_GAP, PANEL_GAP) ? "top-left" : "bottom-right"
+  const corners: readonly { corner: WindowCorner; left: number; top: number }[] = [
+    { corner: "bottom-right", left: right, top: bottom },
+    { corner: "bottom-left", left: gap, top: bottom },
+    { corner: "top-right", left: right, top: gap },
+    { corner: "top-left", left: gap, top: gap },
+  ]
+  return corners.find(c => clear(c.left, c.top)) ?? null
 }
 
 // 大きさ view の窓のうち、四角 holes のどれにも入らない所を、重ならない四角の並びに分けた物（四角どうしは重なっていてもよい）

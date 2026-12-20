@@ -16,8 +16,42 @@
   font-size: 16px;
   cursor: pointer;
 }
+/* 吹き出しの右上の、畳む — と終える × */
+.corner {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+}
+.cornerButton {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
 .text {
-  padding-right: 16px;
+  padding-right: 48px;
+}
+/* 畳んだ吹き出し: 前へ・n / m・次へ・開く を 1 行に */
+.folded {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.foldedStep {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--skin-accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+.foldedStep:disabled {
+  color: var(--skin-text-muted);
+  cursor: default;
 }
 .missing {
   margin: -4px 0 0;
