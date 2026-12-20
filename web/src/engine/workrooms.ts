@@ -18,6 +18,7 @@ import {
   READS_ADMIN,
   type StallFacts,
   showRefusalIn,
+  type WorktreeSide,
   waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
   workroomGoOnNudgeFrom,
@@ -26,6 +27,7 @@ import {
   workroomWaitNudgeFrom,
   workroomWorkFrom,
   workTitleIn,
+  worktreeNudgeFrom,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { hostSourceOrEmpty } from "./records"
@@ -97,6 +99,19 @@ export function workroomMergeNudge(of: Assembled, workroom: string, facts: strin
       workroom,
       JSON.parse(facts) as StallFacts,
       JSON.parse(branch) as BranchFacts,
+    ),
+  )
+}
+
+// engine.ts の matomezuWorktreeNudge の中身: ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに、
+// それぞれへ送る文（WorktreeNudgeAnswer の JSON）。editor と other は WorktreeSide の JSON
+export function worktreeNudge(of: Assembled, editor: string, other: string): string {
+  return JSON.stringify(
+    worktreeNudgeFrom(
+      of.catalog.core,
+      hostSourceOrEmpty(),
+      JSON.parse(editor) as WorktreeSide,
+      JSON.parse(other) as WorktreeSide,
     ),
   )
 }

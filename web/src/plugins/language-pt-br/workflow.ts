@@ -93,6 +93,9 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "Impedir que a IA conclua sem o seu OK",
   "@matomezu/workflow:stopUnaskedClose help":
     "Uma IA só pode concluir um ticket depois que você apertar OK no pedido de revisão dela. Você ainda pode concluí-lo. Sem efeito quando não há revisão.",
+  "@matomezu/workflow:worktreeNudge": "Avisar as duas IAs quando uma IA editar um worktree onde está outra IA",
+  "@matomezu/workflow:worktreeNudge help":
+    "Quando uma IA edita um worktree onde outra IA está trabalhando, o matomezu avisa a IA que editou e a outra IA para combinarem entre si. As edições não são bloqueadas.",
   "@matomezu/workflow:mergeNudge": "Avisar a IA quando houver commits não entregues",
   "@matomezu/workflow:mergeNudge help":
     "Quando a IA termina o turno com commits que nenhum outro branch nem remoto tem, o matomezu pede que ela os entregue ou anote o que está esperando.",

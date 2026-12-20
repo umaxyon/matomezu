@@ -938,9 +938,11 @@ export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
+  type WorktreeSide,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "./stall"
 // スタンドがアンカーとの間に空けるすき間（スタンドに並べて浮かべる物が、同じすき間を空ける）
 export { STAND_GAP } from "./stand"

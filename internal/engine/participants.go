@@ -228,6 +228,39 @@ func (e *Engine) WorkroomMergeNudge(workroom string, facts StallFacts, branch Br
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
 }
 
+// WorktreeSide は、worktree 重複通知の組の片方（base の stall.ts の WorktreeSide）: ワークルームの id と名前、ほかのホストの参加者ならそのホストエイリアス、フックが読んだブランチ
+type WorktreeSide struct {
+	Workroom string `json:"workroom"`
+	Name     string `json:"name"`
+	Host     string `json:"host,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+}
+
+// WorktreeNudge は、ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに、それぞれへ送る文（送らない側は空）と、文を書いたプラグイン plugin。
+// 作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorktreeNudge(editor, other WorktreeSide, src Source) (toEditor, toOther, plugin string, err error) {
+	a, err := json.Marshal(editor)
+	if err != nil {
+		return "", "", "", err
+	}
+	b, err := json.Marshal(other)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	var got struct {
+		Plugin string `json:"plugin"`
+		Editor string `json:"editor"`
+		Other  string `json:"other"`
+	}
+	if err := json.Unmarshal([]byte(e.worktreeNudge(string(a), string(b))), &got); err != nil {
+		return "", "", "", err
+	}
+	return got.Editor, got.Other, got.Plugin, nil
+}
+
 // WorkroomGoOnNudge は、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（促すなら、その AI に渡す文 notice と、
 // 文を書いたプラグイン plugin と、促した作業のレコード work）。作業はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
