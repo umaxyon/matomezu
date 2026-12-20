@@ -341,9 +341,11 @@ describe("PATH の matomezu", () => {
 describe("worktree 重複通知", () => {
   test("編集のツールの入力から、編集したファイルを読む（patch は足す・直す・消す・移す行）。ほかのツールは読まない", () => {
     expect(editedPaths("edit", { filePath: "/w/a.ts" })).toEqual(["/w/a.ts"])
+    expect(editedPaths("write", { path: "b.ts", content: "x" })).toEqual(["b.ts"])
     expect(editedPaths("write", { filePath: "b.ts" })).toEqual(["b.ts"])
     const patchText =
       "*** Begin Patch\n*** Update File: web/c.ts\n*** Move to: web/d.ts\n@@\n-*** Add File: no\n*** Delete File: e.md\n*** End Patch"
+    expect(editedPaths("apply_patch", { patchText })).toEqual(["web/c.ts", "web/d.ts", "e.md"])
     expect(editedPaths("patch", { patchText })).toEqual(["web/c.ts", "web/d.ts", "e.md"])
     expect(editedPaths("read", { filePath: "/w/a.ts" })).toEqual([])
     expect(editedPaths("edit", undefined)).toEqual([])

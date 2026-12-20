@@ -71,7 +71,7 @@ const notices = Rpc.define({
 type Context = {
   location?: { directory?: string }
   session: SessionApi
-  tool: { hook(name: "execute.after", fn: (e: ToolAfterEvent) => Promise<void>): Promise<unknown> }
+  tool?: { hook(name: "execute.after", fn: (e: ToolAfterEvent) => Promise<void>): Promise<unknown> }
   mcp: { transform(fn: (draft: { set(name: string, server: McpServer): void }) => void): Promise<unknown> }
   rpc: {
     register(
@@ -127,7 +127,8 @@ export default {
       worktreeTurn(e)
     })
     const directory = ctx.location?.directory ?? process.cwd()
-    await ctx.tool.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
+    // ツールのフックの無い opencode では、編集の知らせを出さない
+    await ctx.tool?.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
     await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
       stopWatch()
