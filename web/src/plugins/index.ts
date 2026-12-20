@@ -19,6 +19,7 @@ import { LANGUAGE_KO_PLUGIN } from "./language-ko"
 import { LANGUAGE_PT_BR_PLUGIN } from "./language-pt-br"
 import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
+import { MANUAL_PLUGIN } from "./manual"
 import { NETWORK_PLUGIN } from "./network"
 import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
@@ -69,6 +70,7 @@ export const BUILTIN = [
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,
   TOUR_PLUGIN,
+  MANUAL_PLUGIN,
   FAVORITES_PLUGIN,
   LANGUAGE_DE_PLUGIN,
   LANGUAGE_KO_PLUGIN,

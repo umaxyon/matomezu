@@ -147,6 +147,7 @@ func (h *Hub) pluginProblems() PluginProblems {
 		}
 	}
 	add(h.engine.Warned())
+	add(h.catalogWarned)
 	clients := slices.Sorted(maps.Keys(h.windowWarned))
 	for _, c := range clients {
 		add(h.windowWarned[c])

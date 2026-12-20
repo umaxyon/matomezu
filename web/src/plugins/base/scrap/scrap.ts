@@ -135,7 +135,7 @@ export const SCRAP_TRAY = kit.defineSystemFolder({
     open: kit.name(LOOK_OPEN_ID),
     remove: kit.name(REMOVE_ASK_ID),
   },
-  aiDescription: `The scrap tray: the user's screen shows in it the scraps the user cut out of pages. Read the scraps with read_records (kind ${SCRAP.id}).`,
+  aiDescription: `User scraps from pages. Use read_records (kind ${SCRAP.id}).`,
 })
 
 // スクラップを切り抜いてスクラップトレイに入れる。指すページがあるかは確かめない（描くときに無ければ、無いと見せる）

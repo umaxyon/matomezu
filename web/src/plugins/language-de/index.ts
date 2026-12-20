@@ -19,6 +19,7 @@ import { DE_IMAGE } from "./image"
 import { kit } from "./kit"
 import { DE_LINE } from "./line"
 import { DE_LIST } from "./list"
+import { DE_MANUAL } from "./manual"
 import { DE_MARKDOWN } from "./markdown"
 import { DE_NETWORK } from "./network"
 import { DE_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_DATA,
   ...DE_RELEASE_NOTES,
   ...DE_WORKROOM_NOTE,
+  ...DE_MANUAL,
   ...DE_PROJECT_GLOSSARY,
   ...DE_WORKFLOW,
   ...DE_TASKBOARD,

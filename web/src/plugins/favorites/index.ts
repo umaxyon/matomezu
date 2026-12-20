@@ -15,7 +15,7 @@ export const FAVORITES_FOLDER = kit.defineSystemFolder({
   id: "favorites",
   title: "Favorites",
   holdsNothing: true,
-  aiDescription: `The favorites folder: the user's screen shows in it the user's favorites. Read them with read_records (kind ${FAVORITE.id}).`,
+  aiDescription: `User favorites. Use read_records (kind ${FAVORITE.id}).`,
   shownRows: {
     reads: FAVORITE.id,
     rowsOf: ({ read }) => favoritesIn(read).map(f => ({ id: f.id, title: NO_ROW_TITLE, entry: f.entry })),
