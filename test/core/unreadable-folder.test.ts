@@ -696,9 +696,9 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
   const DOCUMENTS = "@matomezu/base:documents"
   const WORKROOMS = "@matomezu/base:workrooms"
   const SCRAP_TRAY = "@matomezu/base:scrap-tray"
-  // 足すシステムフォルダの行の id は、印の順に docs・examples・scraps・rooms・datasets・images・info
+  // 足すシステムフォルダの行の id は、印の順に docs・examples・scraps・rooms・datasets・favorites・images・manuals・info
   const full = (rows: Rows, now = NOW) => {
-    const ids = ["docs", "examples", "scraps", "rooms", "datasets", "images", "info"]
+    const ids = ["docs", "examples", "scraps", "rooms", "datasets", "favorites", "images", "manuals", "info"]
     return settleLibrary(CORE_CATALOG, rows.pages, rows.folders, {
       naming: NAMING,
       now,
@@ -729,9 +729,10 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       { id: "scraps", systemFolder: SCRAP_TRAY },
       { id: "rooms", systemFolder: WORKROOMS },
       { id: "datasets", systemFolder: "@matomezu/data:datasets" },
-      { id: "images", systemFolder: "@matomezu/favorites:favorites" },
-      { id: "info", systemFolder: IMAGES.id },
-      { id: "more", systemFolder: "@matomezu/taskboard:project-info" },
+      { id: "favorites", systemFolder: "@matomezu/favorites:favorites" },
+      { id: "images", systemFolder: IMAGES.id },
+      { id: "manuals", systemFolder: "@matomezu/manual:manuals" },
+      { id: "info", systemFolder: "@matomezu/taskboard:project-info" },
     ])
     expect(done.numbered).toEqual([{ kind: "folder", id: "u", title: "Documents 2" }])
     const after = applied(rows, done)
@@ -741,9 +742,10 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       "scraps",
       "rooms",
       "datasets",
+      "favorites",
       "images",
+      "manuals",
       "info",
-      "more",
       "b1",
       "u",
     ])
