@@ -1,11 +1,16 @@
 package main
 
-// 作業フォルダの git を読む所: MCP が添えるブランチ（gitBranch）と、ターンの終わりのフックが添える、ブランチにだけあるコミット（gitBranchOnly）
+// 作業フォルダの git を読む所: MCP が添えるブランチ（gitBranch）と、ターンの終わりのフックが添える、ブランチにだけあるコミット（gitBranchOnly）と、フックが添える worktree を見分ける値（gitWorktree）
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -48,4 +53,106 @@ func gitBranchOnly(dir string) (aiwire.TurnBranch, bool) {
 		return aiwire.TurnBranch{}, false
 	}
 	return aiwire.TurnBranch{Branch: branch, Head: head, Only: n}, true
+}
+
+// gitWorktree は、フォルダ dir の Git の worktree を見分ける値。worktree ごとの git のフォルダ（最初の clone は <repo>/.git、
+// 足した worktree は .git/worktrees/<名前>）のパスから作るので、同じ worktree の下のどのフォルダからでも同じ値になる。
+// git が無い・リポジトリでない・待ちきれないなら false（分からなければ知らせない）
+func gitWorktree(dir string) (aiwire.Worktree, bool) {
+	if dir == "" {
+		return aiwire.Worktree{}, false
+	}
+	gitDir, ok := gitOut(dir, "rev-parse", "--absolute-git-dir")
+	if !ok || gitDir == "" {
+		return aiwire.Worktree{}, false
+	}
+	if real, err := filepath.EvalSymlinks(gitDir); err == nil {
+		gitDir = real
+	}
+	w := aiwire.Worktree{Local: worktreeDigest("local", gitDir)}
+	if p, ok := windowsPathOf(gitDir, runtime.GOOS, drvfsMounts()); ok {
+		w.Cross = worktreeDigest("cross", strings.ToLower(p))
+	}
+	return w, true
+}
+
+// worktreeDigest は、種類 kind の値をパス path から短くした物
+func worktreeDigest(kind, path string) string {
+	sum := sha256.Sum256([]byte(kind + "\x00" + path))
+	return hex.EncodeToString(sum[:12])
+}
+
+// drvfsMount は、WSL が Windows のドライブを置いた所: Linux の側の mount と、Windows の側の path（C:\ など）
+type drvfsMount struct{ mount, path string }
+
+// drvfsMounts は、WSL の上で、Windows のドライブを置いた所（/proc/mounts の drvfs の行）。WSL でなければ無い
+func drvfsMounts() []drvfsMount {
+	if runtime.GOOS != "linux" {
+		return nil
+	}
+	b, err := os.ReadFile("/proc/mounts")
+	if err != nil {
+		return nil
+	}
+	return parseDrvfsMounts(string(b))
+}
+
+// parseDrvfsMounts は、/proc/mounts の中身 text から drvfs の行を読む（mount のパスの空白などは \040 のような 8 進で書かれる）
+func parseDrvfsMounts(text string) []drvfsMount {
+	var out []drvfsMount
+	for _, line := range strings.Split(text, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 4 || f[2] != "9p" {
+			continue
+		}
+		var aname, path string
+		for _, opt := range strings.Split(f[3], ",") {
+			for _, part := range strings.Split(opt, ";") {
+				if v, ok := strings.CutPrefix(part, "aname="); ok {
+					aname = v
+				} else if v, ok := strings.CutPrefix(part, "path="); ok {
+					path = v
+				}
+			}
+		}
+		if aname == "drvfs" && path != "" {
+			out = append(out, drvfsMount{mount: unescapeMount(f[1]), path: unescapeMount(path)})
+		}
+	}
+	return out
+}
+
+// unescapeMount は、/proc/mounts の 8 進のエスケープ（\040 など）を戻す
+func unescapeMount(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+4 <= len(s) {
+			if n, err := strconv.ParseUint(s[i+1:i+4], 8, 8); err == nil {
+				b.WriteByte(byte(n))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// windowsPathOf は、OS goos の上のパス p を、Windows の書き方（C:\Users\... ）にした物。
+// Windows ならドライブの上のときだけ、WSL なら Windows のドライブを置いた所 mounts の下のときだけ答える
+func windowsPathOf(p, goos string, mounts []drvfsMount) (string, bool) {
+	if goos == "windows" {
+		if len(p) >= 3 && p[1] == ':' && (p[2] == '\\' || p[2] == '/') {
+			return strings.ReplaceAll(p, "/", `\`), true
+		}
+		return "", false
+	}
+	for _, m := range mounts {
+		rest, ok := strings.CutPrefix(p, m.mount)
+		if !ok || (rest != "" && rest[0] != '/') {
+			continue
+		}
+		return strings.TrimSuffix(m.path, `\`) + strings.ReplaceAll(rest, "/", `\`), true
+	}
+	return "", false
 }

@@ -8,6 +8,7 @@ import {
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "../../../web/src/plugins/base/stall/stall"
 import { READ } from "../../../web/src/plugins/workflow/instructions"
 import { MODELS } from "../../../web/src/plugins/workflow/models"
@@ -175,6 +176,9 @@ test("守りは初めの値と違う物だけを残し、利用者だけが変�
   const src = () => sourceOf(x.now().records as Records)
   const merge = () => workroomMergeNudgeFrom(CORE_CATALOG, src(), x.b, facts, { branch: "feat/x", only: 1 }).nudge
   const goOn = () => workroomGoOnNudgeFrom(CORE_CATALOG, src(), x.b, facts).nudge
+  const worktree = () =>
+    worktreeNudgeFrom(CORE_CATALOG, src(), { workroom: x.b, name: "b" }, { workroom: x.b, name: "b" }).editor !==
+    undefined
   const stall = () =>
     workroomStallFrom(
       CORE_CATALOG,
@@ -183,7 +187,7 @@ test("守りは初めの値と違う物だけを残し、利用者だけが変�
       { ...facts, calledAt: "2026-12-07T00:00:00.000Z" },
       Date.parse("2026-12-07T00:20:00.000Z"),
     )
-  expect([merge(), goOn()]).toEqual([true, true])
+  expect([merge(), goOn(), worktree()]).toEqual([true, true, true])
   expect(stall()).toMatchObject({ stalled: true, notice: expect.stringContaining("A-0001"), plugin: "@matomezu/base" })
 
   expect(
@@ -200,6 +204,8 @@ test("守りは初めの値と違う物だけを残し、利用者だけが変�
   expect([merge(), goOn()]).toEqual([false, true])
   expect(x.save({ kind: "guard", guard: "mergeNudge", on: true }).ok).toBe(true)
   expect(x.settings()).not.toHaveProperty("guards")
+  expect(x.save({ kind: "guard", guard: "worktreeNudge", on: false }).ok).toBe(true)
+  expect([merge(), goOn(), worktree()]).toEqual([true, true, false])
 })
 
 test("AI に画面を開かせない守りは全プロジェクト共通で初めから On。Off にすると show を断らない", () => {

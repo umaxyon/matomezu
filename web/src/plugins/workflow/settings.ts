@@ -30,6 +30,7 @@ export const LIMIT = 600
 const GUARDS = {
   reportChecks: { scene: "review", initial: true },
   stopUnaskedClose: { scene: "review", initial: false },
+  worktreeNudge: { scene: "build", initial: true },
   mergeNudge: { scene: "deliver", initial: true },
   goOnNudge: { scene: "stall", initial: true },
   showByMail: { scene: "join", initial: true },
