@@ -19,14 +19,14 @@ import (
 // ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 
-// adminBookYard と projectInfoYard は、管理者のブックとプロジェクト情報のバックヤードの行の id
+// adminBookYard と projectInfoYard は、管理者のブック・マニュアル・プロジェクト情報のバックヤードの行の id
 const (
 	adminBookYard   = "library-backyard-@matomezu/base:admin-book"
 	projectInfoYard = "library-backyard-@matomezu/taskboard:project-info"
 )
 
-// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と tour-book と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
-var builtinYards = []string{adminBookYard, ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", projectInfoYard}
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と tour-book、マニュアル、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{adminBookYard, ticketsHistoryYard, "library-backyard-@matomezu/base:tour-book", manualYard, projectInfoYard}
 
 // yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（プロジェクト情報のブックなど。
 // ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
@@ -40,7 +40,7 @@ func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 // yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物
 func yardBooksHeld(h *Hub) map[string]bool {
 	out := map[string]bool{}
-	for _, y := range []string{adminBookYard, projectInfoYard} {
+	for _, y := range []string{adminBookYard, projectInfoYard, manualYard} {
 		if f, ok := h.folders[y]; ok {
 			for _, e := range f.entries {
 				out[e] = true
@@ -95,8 +95,8 @@ func documentsRef(t *testing.T, h *Hub) string {
 	return refs
 }
 
-// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・サンプル・スクラップトレイ・ワークルーム、データのプラグインのデータセット、お気に入りのプラグインのお気に入り、画像のプラグインの画像、タスクボードのプロジェクト情報）
-const baseSystemFolders = 8
+// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・サンプル・スクラップトレイ・ワークルーム、データのプラグインのデータセット、お気に入りのプラグインのお気に入り、画像のプラグインの画像、マニュアル、タスクボードのプロジェクト情報）
+const baseSystemFolders = 9
 
 // systemFolderRow は、/api/data の folders の、システムフォルダの行 1 つ（中身の無い物）
 var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRole":"folder","id":"[^"]+","systemFolder":"[^"]+","lineup":\[\]\},"version":\d+\},?`)
@@ -110,6 +110,14 @@ var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\
 // withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
 // その中のページ（中に物を持たないページ）の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
 func withoutYardBooksJSON(body string) string {
+	// 配布済みの原本に結び付いたページ id の対応表も除く。
+	var data struct{ Records map[string]json.RawMessage }
+	if json.Unmarshal([]byte(body), &data) == nil {
+		const subject = "@matomezu/manual:manual-entries"
+		if raw, ok := data.Records[subject]; ok {
+			body = strings.Replace(body, `"`+subject+`":`+string(raw), "", 1)
+		}
+	}
 	for _, m := range yardBookRef.FindAllStringSubmatch(body, -1) {
 		id := regexp.QuoteMeta(m[1])
 		book := regexp.MustCompile(`\{"id":"` + id + `","folder":\{[^{}]*"lineup":\[((?:\{[^{}]*\},?)*)\]\},"version":\d+\},?`)
@@ -248,8 +256,9 @@ func TestChoosingTheLanguageFirstNumbersTheTitlesInTheSameBulk(t *testing.T) {
 	if b := hub.Book("b9"); b == nil || !strings.Contains(string(b.Body), `"title":"ドキュメント 2"`) || !strings.Contains(string(b.Body), `"text":"中身"`) {
 		t.Fatalf("the book with the same title after choosing Japanese = %+v", b)
 	}
-	if hub.acts != acts+1 {
-		t.Fatalf("acts after choosing the language = %d; want %d", hub.acts, acts+1)
+	// 設定と重なった名前の変更が 1 回、その後にマニュアルの訳の更新が 1 回。
+	if hub.acts != acts+2 {
+		t.Fatalf("acts after choosing the language = %d; want %d", hub.acts, acts+2)
 	}
 }
 

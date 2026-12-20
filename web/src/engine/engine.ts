@@ -7,9 +7,11 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
+import { enumValuesOf } from "../core/enum"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
+import { splitId } from "../core/names"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
 import { checkRecords, matchPageCopies, matchRecordVersions, restoreRecords } from "../core/records"
@@ -20,6 +22,7 @@ import {
   disabledPluginsOf,
   hostNameOf,
   isParticipantAlive,
+  langOf,
   lanScreenOn,
   listedWorkroomsOf,
   participantLapsesAt,
@@ -61,6 +64,7 @@ import { archiveImportOf, archivePreviewOf, archiveScopeOf } from "./archive"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
+  catalogRowsOf,
   checkBookLines,
   checkLibraryLine,
   checkOutsidePageLines,
@@ -83,7 +87,7 @@ import {
   searchTextsOf,
   subjectRolesOf,
 } from "./records"
-import { joinedText, leftTitle, windowWarningLines } from "./texts"
+import { joinedText, leftTitle, userLangIn, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
 import {
   handoffDue,
@@ -99,6 +103,7 @@ import {
   workroomStall,
   workroomWorkKey,
   workTitle,
+  worktreeNudge,
 } from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
@@ -531,6 +536,21 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
 ).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
 
+// 常駐で利用者の言語が変わったときと機能台帳を組んだときに、登録された値ごとに行う書庫操作。
+;(globalThis as { matomezuCatalogRuns?: (settings: string, fallback: string) => string }).matomezuCatalogRuns = (
+  settings,
+  fallback,
+) => {
+  const catalog = assembled.catalog.core
+  const lang = langOf(catalog, restoreSettings(JSON.parse(settings || "{}")), userLangIn(catalog, fallback))
+  const runs = [...catalog.actions.values()].flatMap(a =>
+    a.runsOnCatalog
+      ? enumValuesOf(catalog, a.runsOnCatalog).map(v => ({ action: a.id, value: v.id, provider: splitId(v.id).owner }))
+      : [],
+  )
+  return JSON.stringify({ lang, runs })
+}
+
 // 待ち催促で常駐が利用者として行う物（rooms は参加者の居るワークルームと常駐だけが知る様子の JSON、now は時点のミリ秒。
 // 常駐が停滞を確かめるたびに使う）。作業と郵便はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWaitNudges?: (rooms: string, now: number) => string }).matomezuWaitNudges = (rooms, now) =>
@@ -541,6 +561,13 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuWorkroomMergeNudge?: (workroom: string, facts: string, branch: string) => string }
 ).matomezuWorkroomMergeNudge = (workroom, facts, branch) => workroomMergeNudge(assembled, workroom, facts, branch)
+
+// ワークルームの参加者が、ほかの参加者の居る worktree を編集したときに、それぞれへ送る文（editor と other は組の片方ずつの JSON。
+// 常駐が、編集のフックの知らせで使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorktreeNudge?: (editor: string, other: string) => string }).matomezuWorktreeNudge = (
+  editor,
+  other,
+) => worktreeNudge(assembled, editor, other)
 
 // ターンを終えようとするワークルームの参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子の JSON。常駐が、ターンの終わりのフックに答えるときに使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
@@ -646,6 +673,12 @@ const UI_EXPORTS = uiExports()
 // 書庫を整えるのに失敗した訳 reason（library.ts の SETTLE_FAILURES の鍵）の warning W033 の 1 行。常駐が、失敗している間だけ持つ
 ;(globalThis as { matomezuSettleFailed?: (reason: string) => string }).matomezuSettleFailed = reason =>
   settleFailedLine(reason)
+
+// 配布元を読む。取り外すプラグインを指定したときは消す行の変わりを返す。
+;(globalThis as { matomezuCatalogRows?: (rows: string, plugin: string) => string }).matomezuCatalogRows = (
+  rows,
+  plugin,
+) => catalogRowsOf(assembled.catalog.core, rows, plugin)
 
 // 読めない物のフォルダの直下の物 id を完全に消す行の変わり（core/library-settle.ts の purgedRows）と、そのあとの warning W032 の 1 行。直下に無ければ none
 ;(globalThis as { matomezuPurgedRows?: (pages: string, folders: string, id: string) => string }).matomezuPurgedRows = (

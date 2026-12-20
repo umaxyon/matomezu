@@ -25,7 +25,7 @@ export interface FollowedChange<W extends SubjectId = SubjectId> {
 }
 
 // 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。アクターは渡さない（アクターで結果を変えない）
-export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newId" | "naming"> &
+export type FollowContext = Pick<ActionContext, "catalogValue" | "lang" | "now" | "today" | "newId" | "naming"> &
   Required<Pick<ActionContext, "records" | "keys">> & {
     catalog: CoreCatalog
     // 読む物に書いた種類のレコードを id で 1 件読む（無ければ none）

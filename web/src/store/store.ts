@@ -130,6 +130,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const loadRows = (): LibraryLoaded => {
     const host = rows.unreadableBooks ?? []
     const read = readLibrary(catalog, rows.pages, rows.folders, {
+      window: true,
       unreadable: new Set(host.map(w => w.params.book ?? "")),
       metaRows: true,
     })

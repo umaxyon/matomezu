@@ -4,8 +4,9 @@ import { NO_WORKROOM, type RecordReader, workroomOfActor } from "../../plugin-ap
 import { ASSIGNMENT } from "./assignment"
 import { kit } from "./kit"
 import { programOf } from "./program"
-import { promptText } from "./prompts"
+import { delivery, promptText } from "./prompts"
 import {
+  applies,
   COMMON,
   empty,
   enabled,
@@ -25,6 +26,9 @@ const labels: Record<Scene, string> = {
   receive: "On assignment",
   ask: "Asking the user",
   answer: "When answers arrive",
+  branch: "Prepare branch",
+  mergePR: "Check PR merge",
+  complete: "Completion",
   build: "Implementation and verification",
   review: "Review",
   deliver: "Delivery",
@@ -53,16 +57,31 @@ function projectSettings(read: Read, room: string) {
 function instructions(read: Read, room: string, event: Event, target: Target, admin: boolean) {
   const lines: string[] = []
   function add(s: Settings, scene: Scene) {
-    if (!enabled(s, scene)) return
+    if (!applies(s, scene) || !enabled(s, scene)) return
     const when =
-      scene === "review" ? ` (${s.review === "both" ? "before and after" : (s.review ?? "before")} delivery)` : ""
+      scene === "review" && s.git !== "none"
+        ? ` (${s.review === "both" ? "before and after" : (s.review ?? "before")} delivery)`
+        : ""
     lines.push(`${labels[scene] + when}: ${JSON.stringify(promptText(s, scene, target))}`)
   }
   if (event === "work" || event === "all" || event === "stall") {
     const s = projectSettings(read, room)
     if (s) {
       if (event === "stall") add(s, "stall")
-      else for (const scene of PROJECT_SCENES) if (scene !== "stall") add(s, scene)
+      else {
+        const policy =
+          s.git === "none"
+            ? enabled(s, "review")
+              ? "Do not use Git. Report results in the close request only. The user's OK closes the ticket."
+              : "Do not use Git. No review. Report results in ticket-complete's report field only."
+            : `Git: ${s.git ?? "unset"}. Review: ${s.review ?? "before"}. Delivery: ${delivery(s)}.`
+        lines.push(`Settings take precedence. If text conflicts, ask before acting. ${policy}`)
+        if (s.git === "pr")
+          lines.push(
+            "Only merge when the user explicitly requests it for this PR. Approval to submit is not permission to merge.",
+          )
+        for (const scene of PROJECT_SCENES) if (scene !== "stall") add(s, scene)
+      }
     }
   }
   if (event !== "work" && event !== "stall") {

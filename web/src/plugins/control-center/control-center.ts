@@ -9,6 +9,7 @@ import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
 export const CONTROL_CENTER = kit.defineControlCenter({
   id: "control-center",
   actions: [
+    "@matomezu/manual:manual-distribute",
     "@matomezu/base:book-create",
     "@matomezu/base:page-tour-book-make",
     "@matomezu/base:folder-create",

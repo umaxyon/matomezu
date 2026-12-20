@@ -17,7 +17,7 @@ import { Bubble, belowOf } from "../utils/ChoiceBubble"
 import type { BubbleAt } from "../utils/fit"
 import { MAIL_SEEN } from "./actions"
 import { type AwaitWithoutMail, awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "./awaits"
-import { useMailboxScreen, useShowBinderInWindow, useShowMailPlaceInWindow } from "./hooks"
+import { useMailboxScreen, useShowBookInWindow, useShowMailPlaceInWindow } from "./hooks"
 import styles from "./MailNotice.module.css"
 import { isRecordPlace, type Mail } from "./mail"
 import { RecordPlaceButton } from "./RecordPlaceButton"
@@ -97,14 +97,14 @@ function useAwaitingWithoutMailFrom(workroom: string): readonly AwaitWithoutMail
 // 郵便の無い 1 つ: 題（バインダの名前）と［開く］（窓に出したそのブックのステージで、バインダを開く）。押したら吹き出しを閉じる（onDone）
 function AwaitingWithoutMail({ awaiting, onDone }: { awaiting: AwaitWithoutMail; onDone: () => void }) {
   const t = useMessages(kit)
-  const showBinder = useShowBinderInWindow()
+  const showBook = useShowBookInWindow()
   const name = useMatomezuState(s => {
     const folder = s.folders[awaiting.binder]
     return folder?.folderRole === "binder" ? folder.title : undefined
   })
   const open = () => {
     onDone()
-    showBinder(awaiting.book, awaiting.binder)
+    showBook(awaiting.book, awaiting.binder)
   }
   return (
     <li className={styles.item}>

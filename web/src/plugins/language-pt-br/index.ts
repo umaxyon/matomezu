@@ -19,6 +19,7 @@ import { PT_BR_IMAGE } from "./image"
 import { kit } from "./kit"
 import { PT_BR_LINE } from "./line"
 import { PT_BR_LIST } from "./list"
+import { PT_BR_MANUAL } from "./manual"
 import { PT_BR_MARKDOWN } from "./markdown"
 import { PT_BR_NETWORK } from "./network"
 import { PT_BR_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_DATA,
   ...PT_BR_RELEASE_NOTES,
   ...PT_BR_WORKROOM_NOTE,
+  ...PT_BR_MANUAL,
   ...PT_BR_PROJECT_GLOSSARY,
   ...PT_BR_WORKFLOW,
   ...PT_BR_TASKBOARD,

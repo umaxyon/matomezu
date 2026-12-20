@@ -5,6 +5,7 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:complete ticket": "티켓 완료",
   "@matomezu/taskboard:Ticket completed mail": "티켓 완료",
   "@matomezu/taskboard:Ticket completed: {ticket}": "완료로 했습니다: {ticket}",
+  "@matomezu/taskboard:Workflow": "워크플로",
   "@matomezu/taskboard:project": "프로젝트",
   "@matomezu/taskboard:add project": "프로젝트 추가",
   "@matomezu/taskboard:update project": "프로젝트 변경",

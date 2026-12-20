@@ -9,7 +9,19 @@ export const COMMON = "common"
 export const GIT = ["direct", "merge", "pr", "none"] as const
 export type Git = (typeof GIT)[number]
 export const TIMES = ["before", "after", "both", "never"] as const
-export const PROJECT_SCENES = ["receive", "ask", "answer", "build", "review", "deliver", "stall", "refresh"] as const
+export const PROJECT_SCENES = [
+  "receive",
+  "ask",
+  "answer",
+  "branch",
+  "build",
+  "review",
+  "deliver",
+  "mergePR",
+  "complete",
+  "stall",
+  "refresh",
+] as const
 export const COMMON_SCENES = ["join", "admin", "note", "message"] as const
 const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
 export type Scene = z.infer<typeof SCENE>
@@ -18,6 +30,7 @@ export const LIMIT = 600
 const GUARDS = {
   reportChecks: { scene: "review", initial: true },
   stopUnaskedClose: { scene: "review", initial: false },
+  worktreeNudge: { scene: "build", initial: true },
   mergeNudge: { scene: "deliver", initial: true },
   goOnNudge: { scene: "stall", initial: true },
   showByMail: { scene: "join", initial: true },
@@ -41,6 +54,7 @@ const SETTINGS = z.strictObject({
   id: z.string().min(1),
   git: z.enum(GIT).optional(),
   review: z.enum(TIMES).optional(),
+  prOnly: z.boolean().optional(),
   off: z.array(SCENE),
   prompts: z.array(PROMPT),
   // 初めの値と違う守りだけ
@@ -54,8 +68,22 @@ export const guardsOf = (scene: Scene): Guard[] =>
 export const sameTarget = (a?: Target, b?: Target) => a?.program === b?.program && a?.model === b?.model
 export const enabled = (s: Settings, scene: Scene) =>
   scene === "review" ? s.review !== "never" : !s.off.includes(scene)
+export function sceneGit(scene: Scene, s: Settings) {
+  return scene === "deliver" || scene === "complete" || scene === "branch" || scene === "mergePR" ? s.git : undefined
+}
+// Git なしは結果を確認依頼にまとめる。保存済みの前・後・両方は他の方式のために残す。
+export function reviewTime(s: Settings) {
+  if (s.git === "none" && s.review !== "never") return "before"
+  return s.review ?? "before"
+}
+export function applies(s: Settings, scene: Scene) {
+  if (scene === "deliver") return s.git !== "none"
+  if (scene === "branch") return s.git === "merge" || s.git === "pr"
+  if (scene === "mergePR") return s.git === "pr" && !s.prOnly
+  return true
+}
 export function promptsFor(s: Settings, scene: Scene) {
-  return s.prompts.filter(p => p.scene === scene && p.git === (scene === "deliver" ? s.git : undefined))
+  return s.prompts.filter(p => p.scene === scene && p.git === sceneGit(scene, s))
 }
 export function selected(prompts: Prompt[], target?: Target) {
   const exact = prompts.find(p => sameTarget(p.target, target))
@@ -65,7 +93,8 @@ export function selected(prompts: Prompt[], target?: Target) {
 export const WORKFLOW = kit.defineSubject({
   id: "workflow",
   title: "Workflow",
-  aiDescription: "Workflow settings for a project or all projects.",
+  aiDescription:
+    "Workflow settings for a project or all projects. In the task board, open Workflow from the bottom of the project's story map.",
   record: SETTINGS,
   refers: s => (s.id === COMMON ? [] : [{ subject: PROJECT, id: s.id }]),
   keys: { project: { type: "text", of: s => (s.id === COMMON ? undefined : s.id) } },
@@ -93,6 +122,7 @@ const CHANGE = z.discriminatedUnion("kind", [
     text: PROMPT.shape.text.nullable(),
     on: z.boolean(),
     review: z.enum(TIMES).optional(),
+    prOnly: z.boolean().optional(),
   }),
 ])
 // 保存時点の設定に選んだ場面・対象の変更だけを重ねる。他のタブや Git の選択の文を失わない。
@@ -104,12 +134,19 @@ export function changed(s: Settings, c: z.infer<typeof CHANGE>): Settings | unde
     const { guards: __, ...plain } = s
     return Object.keys(guards).length > 0 ? { ...plain, guards } : plain
   }
-  if (c.git !== (c.scene === "deliver" ? s.git : undefined)) return
+  if (c.git !== sceneGit(c.scene, s) || !applies(s, c.scene)) return
+  if (c.prOnly !== undefined && (c.scene !== "complete" || s.git !== "pr")) return
   const off = s.off.filter(scene => scene !== c.scene)
   if (!c.on && c.scene !== "review") off.push(c.scene)
   const prompts = s.prompts.filter(p => p.scene !== c.scene || p.git !== c.git || !sameTarget(p.target, c.target))
   if (c.text !== null) prompts.push({ scene: c.scene, git: c.git, target: c.target, text: c.text })
-  return { ...s, off, prompts, ...(c.scene === "review" ? { review: c.review ?? "before" } : {}) }
+  return {
+    ...s,
+    off,
+    prompts,
+    ...(c.prOnly === undefined ? {} : { prOnly: c.prOnly }),
+    ...(c.scene === "review" ? { review: c.review ?? "before" } : {}),
+  }
 }
 export const SAVE = kit.defineAction({
   id: "save",
