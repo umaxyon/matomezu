@@ -10,7 +10,6 @@ import {
   useMessages,
   useRecord,
   useRecords,
-  useSetPluginStateById,
 } from "../../plugin-api/ui"
 import { NO_BRANCH, refusalMessage } from "../base"
 import { ActionButton, Confirm, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
@@ -37,7 +36,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
   const catalog = useCoreCatalog()
   const actions = useActions()
   const open = useCommand("@matomezu/taskboard:workflow-show")
-  const setArea = useSetPluginStateById()
+  const projects = useCommand("@matomezu/control-center:projects-area-go")
   const close = useCommand("@matomezu/base:dialog-close")
   const name = useId()
   const current = useRecord(WORKFLOW.id, project)
@@ -105,9 +104,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
           disabled={saving}
           onClick={() => {
             close.run()
-            setArea("@matomezu/control-center:content-area", "@matomezu/control-center:projects-area", {
-              screenDef: "@matomezu/control-center:screen",
-            })
+            projects.run()
             open.run({ project, reveal: true })
           }}
         >
