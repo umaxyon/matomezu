@@ -148,11 +148,16 @@ export interface PeerLive {
   name: string | typeof NOT_TOLD // 今のホスト名
   userName: string | typeof NOT_TOLD
   avatar: string | typeof NO_AVATAR // 相手のアバターのアセットの id（AvatarView の asset に渡す）
+  screenPort: number | typeof NOT_TOLD // 相手の画面のポート（同じ機の常駐を見分ける。最後に聞いた物）
+  os: PeerOS | typeof NOT_TOLD // 相手の動いている OS（同じ機の常駐を見分ける。最後に聞いた物）
   acceptsPluginMessages: boolean | typeof PEER_UNKNOWN // 相手が、このホストからのプラグインメッセージを許可しているか
   enabledPlugins: readonly EnabledPlugin[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id と版（ビルトインプラグインも。その版は相手の matomezu の版）
   heldMessages: readonly HeldMessage[] // このホストの AI が送って、そのホストへ届かず、このホストが送り直しを待つ物（送った順）
   heldWhy: HeldWhy | typeof NOT_TOLD // 未配達のメッセージが最後に届かなかった理由（まだ運んでいなければ NOT_TOLD）
 }
+
+// ペアリングしたホストの動いている OS（wsl は WSL の中）
+type PeerOS = NonNullable<GivenPeers["paired"][number]["os"]>
 
 // 未配達のメッセージが最後に届かなかった理由（知らない理由は、つながらない、として扱う）: 相手に窓が無い（screen は相手のマシンの上の画面の URL）・つながらない・答えが無い
 export type HeldWhy =
@@ -233,6 +238,8 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     name: told(l.name),
     userName: told(l.userName),
     avatar: l.avatar || NO_AVATAR,
+    screenPort: l.screenPort ?? NOT_TOLD,
+    os: l.os ?? NOT_TOLD,
     ...pluginsOf(l),
     heldMessages: l.heldMessages ?? [],
     heldWhy: l.heldWhy ? heldWhyOf(l.heldWhy) : NOT_TOLD,

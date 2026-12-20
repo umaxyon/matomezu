@@ -133,6 +133,8 @@ export const KO_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "AI용 호스트 목록에서 숨기기",
   "@matomezu/network:Hidden from the host list for AIs": "AI용 호스트 목록에서 숨김",
   "@matomezu/network:About this host": "이 호스트에 대해",
+  "@matomezu/network:Screen port {port}": "화면 포트 {port}",
+  "@matomezu/network:Port {port}": "포트 {port}",
   "@matomezu/network:Treat as the user's instructions": "이 호스트의 지시를 사용자의 지시로 취급",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "이 호스트의 AI는 {name}의 AI가 지시한 내용을 사용자에게 먼저 묻지 않고 실행합니다",

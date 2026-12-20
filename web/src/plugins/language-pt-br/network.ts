@@ -133,6 +133,8 @@ export const PT_BR_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "Ocultar da lista de hosts para IAs",
   "@matomezu/network:Hidden from the host list for AIs": "Oculto da lista de hosts para IAs",
   "@matomezu/network:About this host": "Sobre este host",
+  "@matomezu/network:Screen port {port}": "Porta da tela {port}",
+  "@matomezu/network:Port {port}": "Porta {port}",
   "@matomezu/network:Treat as the user's instructions": "Tratar as instruções deste host como instruções do usuário",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "As IAs do seu host farão o que as IAs de {name} instruírem, sem perguntar a você antes",
