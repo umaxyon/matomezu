@@ -20,13 +20,15 @@ import type { Library } from "./folders"
 import type { Outermost } from "./folders-tree"
 import type { Point } from "./geom"
 import { type PaperChoice, type ResolvedPaper, resolvePaper } from "./paper"
-import { referencePage } from "./references"
+import { referencePage, targetInSight, UNSEEN } from "./references"
 import { sameData } from "./same"
 import type { BinderEntry, BinderMeta, Book, BookMeta, Page, ReferenceEntry } from "./schema/book"
 import {
   binderOf,
   editingBackground,
+  latestOpenedIn,
   NO_AREA,
+  NO_OPENED_PAGES,
   NO_ORIGIN,
   NO_PAPER,
   NO_REFERENCE,
@@ -38,11 +40,13 @@ import {
   type OpenedPage,
   type OpenedReference,
   ORIGIN,
+  openedEntry,
   openedReference,
   paperOf,
   pointOrOrigin,
   type Stage,
   shownPageId,
+  withOpenedPage,
 } from "./stage"
 import { closePrintPreview, edited, leave } from "./stage-mode"
 import { settle } from "./stage-viewport"
@@ -56,11 +60,14 @@ function stagePaper(catalog: CoreCatalog, page: PaperChoice & Pick<Page, "type">
 // ページの中身をずらした量（印刷区画の数。ずらしていなければ持たない）
 const shiftOf = (page: Page): Point | typeof NO_SHIFT => page.shift ?? NO_SHIFT
 
-// ページを開いたステージ: 知らされた初めの位置を捨て、紙を置くなら初めの位置に合わせる印を立てる（表示領域は測り直すまで待つ）
+// ページを開いたステージ: 知らされた初めの位置を捨て、紙を置くなら初めの位置に合わせる印を立てる（表示領域は測り直すまで待つ）。
+// 開いたページの並びに開いたページを足す（ステージエントリが替われば、前の並びを捨ててから）
 function opening(stage: Stage, opened: Opened): Stage {
+  const kept = sameData(openedEntry(stage.opened), opened.outermost) ? stage.openedPages : NO_OPENED_PAGES
   return {
     ...stage,
     opened,
+    openedPages: withOpenedPage(kept, opened),
     edits: "items",
     start: null,
     starting: opened.kind === "page" && opened.paper !== NO_PAPER,
@@ -98,22 +105,31 @@ function openedFirst(catalog: CoreCatalog, book: BookMeta): Opened {
   const [first] = lineupOf(lineupWithoutHiddenOf(book))
   if (!first) return { kind: "none", outermost: entryOf(book) }
   if (first.kind === "reference") return openedRef(book, first.id)
-  return first.kind === "page" ? openedAt(catalog, entryOf(book), first) : openedIn(catalog, book, first.id)
+  return first.kind === "page"
+    ? openedAt(catalog, entryOf(book), first)
+    : openedIn(catalog, book, first.id, NO_OPENED_PAGES)
 }
 
-// ブック book のバインダ binder を開いた形: 見せる並び（lineupWithoutHiddenOf）の中の最初のページ（空なら、バインダ。バインダが無ければ何も開かない）
-function openedIn(catalog: CoreCatalog, book: BookMeta, binder: string): Opened {
+// ブック book のバインダ binder を開いた形: 見せる並び（lineupWithoutHiddenOf）の中の、開いたページの並び pages にある一番新しいページ
+// （無ければ最初のページ。空なら、バインダ。バインダが無ければ何も開かない）
+function openedIn(catalog: CoreCatalog, book: BookMeta, binder: string, pages: readonly string[]): Opened {
   const found = findBinder(lineupWithoutHiddenOf(book), binder)
   if (found === NO_BINDER) return { kind: "none", outermost: entryOf(book) }
-  const [first] = found.lineup
+  const latest = latestOpenedIn(
+    pages,
+    found.lineup.map(p => p.id),
+  )
+  const first = found.lineup.find(p => p.id === latest) ?? found.lineup[0]
   return first
     ? openedAt(catalog, entryOf(book), first)
     : { kind: "binder", outermost: entryOf(book), binder: found.id, type: found.pageType as PageTypeId }
 }
 
-// ブックを開く（並びの最初）。ずらす量は紙の左上に戻し（初めの位置 start が届いたらそこへ合わせる。starting）、印刷プレビューは閉じる（開く前の倍率に戻す）
+// ブックを開く（並びの最初）。開いたページの並びは、同じブックを開き直すときも捨てる。
+// ずらす量は紙の左上に戻し（初めの位置 start が届いたらそこへ合わせる。starting）、印刷プレビューは閉じる（開く前の倍率に戻す）
 export function openBook(catalog: CoreCatalog, stage: Stage, book: BookMeta): Stage {
-  return settle(leave(opening(edited(stage), openedFirst(catalog, book))), ORIGIN)
+  const forgot = { ...edited(stage), openedPages: NO_OPENED_PAGES }
+  return settle(leave(opening(forgot, openedFirst(catalog, book))), ORIGIN)
 }
 
 // ブックの外のページ page を開く（ずらす量と印刷プレビューは openBook と同じ）。もう開いていれば、同じ値を返す
@@ -150,24 +166,36 @@ export function openPage(catalog: CoreCatalog, stage: Stage, book: BookMeta, pag
   return sameData(to, o) ? stage : settle(leave(opening(edited(stage), to)), ORIGIN)
 }
 
-// 開いているブックのバインダを開く（中の最初のページ。空ならバインダ）。そのバインダのページか、そのバインダをもう開いていれば、印刷プレビューを閉じるだけ
+// 開いているブックのバインダを開く（中の、開いたページの並びにある一番新しいページ。無ければ最初のページ。空ならバインダ）。
+// そのバインダのページか、そのバインダをもう開いていれば、印刷プレビューを閉じるだけ
 export function openBinder(catalog: CoreCatalog, stage: Stage, book: BookMeta, binder: string): Stage {
   const o = stage.opened
   if (o === NOTHING_OPENED || o.outermost.id !== book.id || findBinder(book, binder) === NO_BINDER) return stage
   if (binderOf(book, o) === binder) return closePrintPreview(stage)
   if (editingBackground(stage)) return stage
-  return settle(leave(opening(edited(stage), openedIn(catalog, book, binder))), ORIGIN)
+  return settle(leave(opening(edited(stage), openedIn(catalog, book, binder, stage.openedPages))), ORIGIN)
 }
 
-// 開いているブックの参照エントリ reference を開く（指す先がバインダなら、選んだページ chosen。無ければ最初のページ）。ずらす量は左上に戻す。
+// 開いているブックの参照エントリ reference を開く（指す先がバインダなら、選んだページ chosen。名指さなければ、そのバインダの見せる並びの中の、
+// 開いたページの並びにある一番新しいページ。どちらも無ければ最初のページ）。指す先は書庫 library で引く。ずらす量は左上に戻す。
 // それをもう開いていれば、ページを替えるだけ（名指さなければ印刷プレビューを閉じるだけ）。背景編集モードの間は替えない
-export function openReference(stage: Stage, book: BookMeta, reference: string, chosen?: string): Stage {
+export function openReference(
+  library: Library,
+  stage: Stage,
+  book: BookMeta,
+  reference: string,
+  chosen?: string,
+): Stage {
   const o = stage.opened
-  if (o === NOTHING_OPENED || o.outermost.id !== book.id || !findReference(book, reference)) return stage
+  const ref = findReference(book, reference)
+  if (o === NOTHING_OPENED || o.outermost.id !== book.id || !ref) return stage
   if (editingBackground(stage)) return stage
   if (o.kind === "reference" && o.reference === reference && (chosen === undefined || chosen === o.chosen))
     return closePrintPreview(stage)
-  return settle(leave(opening(edited(stage), openedRef(book, reference, chosen))), ORIGIN)
+  const target = targetInSight(library, ref)
+  const ids = target !== UNSEEN && target.kind === "binder" ? target.binder.lineup.map(p => p.id) : NO_OPENED_PAGES
+  const to = openedRef(book, reference, chosen ?? latestOpenedIn(stage.openedPages, ids))
+  return settle(leave(opening(edited(stage), to)), ORIGIN)
 }
 
 // 開いているブックが変わったときに合わせる。開いていたページが残っていればそのページ（タイプと紙は決め直す）、
@@ -313,7 +341,7 @@ function neighbourOf(catalog: CoreCatalog, book: Book, was: Opened, before?: Boo
             was.page,
           )
         : undefined
-    return next ? openedAt(catalog, entryOf(book), next) : openedIn(catalog, book, binder)
+    return next ? openedAt(catalog, entryOf(book), next) : openedIn(catalog, book, binder, NO_OPENED_PAGES)
   }
   // 並びに直に入っていたページか参照エントリ: 隣のタブ（バインダの中はページごとに数える）
   const tabs = (b: Book) => lineupOf(b).flatMap(e => (e.kind === "binder" ? e.lineup.map(p => p.id) : [e.id]))
@@ -330,6 +358,9 @@ function neighbourOf(catalog: CoreCatalog, book: Book, was: Opened, before?: Boo
 // 何も開いていない状態にする（開いていたブックが無くなったときなど）
 export function closeBook(stage: Stage): Stage {
   return stage.opened !== NOTHING_OPENED
-    ? settle(leave({ ...edited(stage), opened: NOTHING_OPENED, start: null, starting: false }), ORIGIN)
+    ? settle(
+        leave({ ...edited(stage), opened: NOTHING_OPENED, openedPages: NO_OPENED_PAGES, start: null, starting: false }),
+        ORIGIN,
+      )
     : stage
 }

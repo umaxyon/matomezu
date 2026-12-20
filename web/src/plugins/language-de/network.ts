@@ -57,6 +57,16 @@ export const DE_NETWORK = {
   "@matomezu/network:Close": "Schließen",
   "@matomezu/network:Undelivered messages": "Nicht zugestellte Nachrichten",
   "@matomezu/network:{count} undelivered messages": "{count} nicht zugestellte Nachrichten",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "Auf jenem Host war kein matomezu-Bildschirm geöffnet, daher sind sie nicht angekommen",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "Prüfen Sie auf jenem Host, ob {screen} in einem Browser geöffnet ist. Wenn sie dann noch nicht ankommen, fragen Sie eine KI",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "Prüfen Sie auf jenem Host, ob der matomezu-Bildschirm in einem Browser geöffnet ist. Wenn sie dann noch nicht ankommen, fragen Sie eine KI",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "Jener Host war nicht erreichbar, daher sind sie nicht angekommen",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "Jener Host hat nicht geantwortet, daher sind sie nicht angekommen",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "Sie werden erneut gesendet, wenn sich dieser Host mit jenem Host verbindet (nach 24 Stunden verworfen)",
   "@matomezu/network:No undelivered messages": "Keine nicht zugestellten Nachrichten",
@@ -129,6 +139,8 @@ export const DE_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "In der Hostliste für KIs ausblenden",
   "@matomezu/network:Hidden from the host list for AIs": "In der Hostliste für KIs ausgeblendet",
   "@matomezu/network:About this host": "Über diesen Host",
+  "@matomezu/network:Screen port {port}": "Bildschirm-Port {port}",
+  "@matomezu/network:Port {port}": "Port {port}",
   "@matomezu/network:Treat as the user's instructions":
     "Anweisungen dieses Hosts als Anweisungen des Benutzers behandeln",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":

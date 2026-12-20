@@ -36,6 +36,7 @@ import {
   type TourRun,
   type ViewRestore,
 } from "./state"
+import { type WheelOnCurtain, wheelPageOn } from "./whole-page"
 
 // 見せているツアーの、ブックの中の場所 spot を、ツアーのスクリーンのステージに開いて見せ、中身が届いたらそのステージの id を then に渡す関数。
 // ツアーのスクリーンが無ければ（初めて・ブラウザの戻る・進むや書庫の変わりで閉じた）開く。分けて見せるツアーなら、左右 2 つのステージにし、左に始めたステージで開いていた物を開く
@@ -230,3 +231,9 @@ const screensCurrentFirst = (win: WindowState) => {
 
 // スクリーンの範囲の宣言 state の、スクリーン screen の今の値（無ければ undefined）
 const valueIn = (values: PluginValues, screen: string, state: string): unknown => values.screens[screen]?.[state]
+
+// ページだけを指すスポットの間に幕の上で回したホイールを、ツアーのスクリーンのステージ stage に見えているページへ送る（whole-page.tsx の wheelPageOn）
+export function useWheelTourPage(): (stage: string, e: WheelOnCurtain) => void {
+  const actions = useStoreActions()
+  return useCallback((stage: string, e: WheelOnCurtain) => wheelPageOn(stage, e, actions.panStageBy), [actions])
+}

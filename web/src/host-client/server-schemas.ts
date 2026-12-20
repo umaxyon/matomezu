@@ -244,12 +244,16 @@ export const HostPeersSchema = z.object({
       name: z.string().optional(),
       userName: z.string().optional(),
       avatar: z.string().optional(), // 相手のアバターのアセットの id（ペアリングしたホストのレコードが持つ物。無ければ送らない）
+      screenPort: z.number().optional(), // 相手の画面のポート（名乗らない古い版の相手は送らない）
+      os: z.enum(["windows", "wsl", "darwin", "linux"]).optional().catch(undefined), // 相手の動いている OS（知らない値は無し）
       acceptsPluginMessages: z.boolean().optional(),
       enabledPlugins: z.array(EnabledPluginSchema).optional(),
       // そのホストへの未配達のメッセージ（送った順。無ければ送らない）
       heldMessages: z
         .array(z.object({ id: z.string(), from: z.string(), to: z.string(), gist: z.string(), sentAt: z.string() }))
         .optional(),
+      // 未配達のメッセージが最後に届かなかった理由（no-window・unreachable・no-answer）と、no-window のときの相手の画面の URL（まだ運んでいなければ送らない）
+      heldWhy: z.object({ reason: z.string(), screen: z.string().optional() }).optional(),
     }),
   ),
   found: z.array(

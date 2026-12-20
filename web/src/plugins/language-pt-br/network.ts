@@ -54,6 +54,16 @@ export const PT_BR_NETWORK = {
   "@matomezu/network:Close": "Fechar",
   "@matomezu/network:Undelivered messages": "Mensagens não entregues",
   "@matomezu/network:{count} undelivered messages": "{count} mensagens não entregues",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "Nenhuma tela do matomezu estava aberta nesse host, então elas não chegaram",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "Nesse host, verifique se {screen} está aberto em um navegador. Se ainda assim não chegarem, consulte uma IA",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "Nesse host, verifique se a tela do matomezu está aberta em um navegador. Se ainda assim não chegarem, consulte uma IA",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "Não foi possível conectar a esse host, então elas não chegaram",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "Esse host não respondeu, então elas não chegaram",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "Elas são enviadas de novo quando este host se conectar com aquele host (descartadas após 24 horas)",
   "@matomezu/network:No undelivered messages": "Nenhuma mensagem não entregue",
@@ -123,6 +133,8 @@ export const PT_BR_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "Ocultar da lista de hosts para IAs",
   "@matomezu/network:Hidden from the host list for AIs": "Oculto da lista de hosts para IAs",
   "@matomezu/network:About this host": "Sobre este host",
+  "@matomezu/network:Screen port {port}": "Porta da tela {port}",
+  "@matomezu/network:Port {port}": "Porta {port}",
   "@matomezu/network:Treat as the user's instructions": "Tratar as instruções deste host como instruções do usuário",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "As IAs do seu host farão o que as IAs de {name} instruírem, sem perguntar a você antes",

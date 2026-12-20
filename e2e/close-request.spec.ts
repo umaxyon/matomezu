@@ -123,7 +123,11 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
 
 // 取り込む前に確認を受けるプロジェクト（初めの値）では、郵便に AI の確かめた事・確かめていない事が並び、ボタンは［取り込んで完了にして OK］。
 // 押すと OK 済みになり（チケットは動かない）、AI が取り込んで完了にすると閉じたになる。［直しを頼む］で頼む文を送ると、取り下げになる
-async function askedWithReport(page: Parameters<typeof aiPerform>[0], name: string) {
+async function askedWithReport(
+  page: Parameters<typeof aiPerform>[0],
+  name: string,
+  review: "before" | "both" = "before",
+) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
@@ -133,6 +137,13 @@ async function askedWithReport(page: Parameters<typeof aiPerform>[0], name: stri
     change: { kind: "git", git: "merge" },
   })
   expect(saved.ok, JSON.stringify(saved)).toBe(true)
+  if (review === "both") {
+    const changed = await userPerform(page, "@matomezu/workflow:save", {
+      project: project.id,
+      change: { kind: "scene", scene: "review", review, on: true, text: null },
+    })
+    expect(changed.ok, JSON.stringify(changed)).toBe(true)
+  }
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
   const { room, headers } = await joinParticipant(page, name, {
     bird: "@matomezu/base:bird-kind-inko",
@@ -153,7 +164,7 @@ async function askedWithReport(page: Parameters<typeof aiPerform>[0], name: stri
     page,
     {
       action: "@matomezu/base:close-request-open",
-      args: { title: `${name}の確かめ 済み`, checked: ["単体テスト"], unchecked: ["実機の画面"] },
+      args: { title: `${name}の確かめ 済み`, body: "変更内容です", checked: ["単体テスト"], unchecked: ["実機の画面"] },
     },
     headers,
   )
@@ -167,6 +178,39 @@ const stateOf = async (page: Parameters<typeof aiPerform>[0], id: string) =>
   (
     await storedRecords<{ id: string; state: string; revise?: string }>(page.request, "@matomezu/base:close-request")
   ).find(r => r.id === id)
+
+test("吹き出しと郵便箱で確認項目・チケット表示・返事の順に行を分ける", async ({ page }) => {
+  const { bubble } = await askedWithReport(page, "ならび", "both")
+  const label = "取り込んでからもう一度確認して OK"
+  const letter = page.getByRole("article").filter({ hasText: "変更内容です" })
+  const checkRows = async (view: typeof bubble) => {
+    const ticket = view.getByRole("button", { name: "チケット表示" })
+    const ok = view.getByRole("button", { name: label })
+    const revise = view.getByRole("button", { name: "直しを頼む" })
+    // 郵便箱が開く動きが止まってから位置を測る
+    await ok.click({ trial: true })
+    const report = await view.getByText("実機の画面").boundingBox()
+    const place = await ticket.boundingBox()
+    const answer = await ok.boundingBox()
+    const changes = await revise.boundingBox()
+    expect(report!.y + report!.height).toBeLessThan(place!.y)
+    expect(place!.y + place!.height).toBeLessThan(answer!.y)
+    expect(answer!.x).toBeCloseTo(place!.x, 0)
+    const bounds = await view.boundingBox()
+    expect(answer!.x + answer!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width)
+    expect(changes!.y).toBeGreaterThan(place!.y + place!.height)
+    // 主ボタンと枠付きボタンは高さが違うので、上下の中央で比べる
+    if (view === letter) expect(changes!.y + changes!.height / 2).toBeCloseTo(answer!.y + answer!.height / 2, 0)
+  }
+  await checkRows(bubble)
+  await bubble.getByRole("button", { name: "ならびの確かめ 済み" }).click()
+  await checkRows(letter)
+  await letter.getByRole("button", { name: label }).click()
+  const badge = letter.getByText(/^OK した/)
+  await expect(badge).toBeVisible()
+  const ticket = await letter.getByRole("button", { name: "チケット表示" }).boundingBox()
+  expect((await badge.boundingBox())!.y).toBeGreaterThan(ticket!.y + ticket!.height)
+})
 
 test("確認を取り込む前に受けると、郵便に確かめた事が並び、［取り込んで完了にして OK］で OK 済みになり、AI が完了にすると閉じる", async ({
   page,

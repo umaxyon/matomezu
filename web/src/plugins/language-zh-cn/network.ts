@@ -52,6 +52,14 @@ export const ZH_CN_NETWORK = {
   "@matomezu/network:Close": "关闭",
   "@matomezu/network:Undelivered messages": "未送达的消息",
   "@matomezu/network:{count} undelivered messages": "{count} 条未送达的消息",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "对方主机没有打开 matomezu 的画面，所以尚未送达",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "请在接收方确认浏览器中是否打开了 {screen}。如果仍未送达，请咨询 AI",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "请在接收方确认浏览器中是否打开了 matomezu 的画面。如果仍未送达，请咨询 AI",
+  "@matomezu/network:That host could not be reached, so they have not arrived": "无法连接到对方主机，所以尚未送达",
+  "@matomezu/network:That host did not answer, so they have not arrived": "对方主机没有应答，所以尚未送达",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "此主机与该主机连接后会重新发送（24 小时后丢弃）",
   "@matomezu/network:No undelivered messages": "没有未送达的消息",
@@ -119,6 +127,8 @@ export const ZH_CN_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "从 AI 的主机列表中隐藏",
   "@matomezu/network:Hidden from the host list for AIs": "已从 AI 的主机列表中隐藏",
   "@matomezu/network:About this host": "关于此主机",
+  "@matomezu/network:Screen port {port}": "界面端口 {port}",
+  "@matomezu/network:Port {port}": "端口 {port}",
   "@matomezu/network:Treat as the user's instructions": "将来自此主机的指示视为用户的指示",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "您主机上的 AI 将按 {name} 的 AI 的指示行事，而不会先询问您",

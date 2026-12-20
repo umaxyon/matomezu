@@ -1,4 +1,4 @@
-// ペアリングしたホストの詳しい所（スロット picked-detail に置き、種類 paired-host を名乗る）: 題にホスト名（利用者名）、● つながっているか、
+// ペアリングしたホストの詳しい所（スロット picked-detail に置き、種類 paired-host を名乗る）: 題にホスト名（利用者名）、● つながっているか、題の下に画面のポート、
 // 目（AI 用ホストリストに載せる・隠すを替える）、歯車（待ち受けアドレス・鍵の印・つながっていなければ最後につながった時刻のダイアログ）。覚えた鍵と合わない相手が答えたときと、常駐間通信プロトコルの版が合わないときは、題の下に一言。
 // 「〈ホスト〉から届いた指示: ［AI｜ユーザー］の指示として扱う」（ユーザーに替えるときは確かめのダイアログ）。
 // 右下にペアリングを解くアイコン（ワークルームの退室と同じ置き方。押すと確かめのダイアログ）
@@ -15,6 +15,7 @@ import {
 } from "../pairing"
 import styles from "./OtherHosts.module.css"
 import { ProtocolWarning } from "./ProtocolWarning"
+import { ScreenPortNote } from "./ScreenPortNote"
 import { usePairedHostRow } from "./useHostRows"
 
 export function PairedHostDetail({ id }: { id: string }) {
@@ -67,6 +68,7 @@ export function PairedHostDetail({ id }: { id: string }) {
           </IconButton>
         </Tip>
       </h2>
+      <ScreenPortNote live={row.live} className={styles.screenPort} />
       {row.live?.state === "key-mismatch" ? <p className={styles.warn}>{t("The key does not match")}</p> : null}
       <ProtocolWarning live={row.live} className={styles.warn} block />
       <div className={styles.requests}>

@@ -716,6 +716,11 @@ svg.cutoutCurtain {
 .cutoutBubble[data-wide] {
   width: min(640px, calc(100vw - 24px));
 }
+/* 中身の幅で小さく出す吹き出し（畳んだ吹き出しなど） */
+.cutoutBubble[data-small] {
+  width: auto;
+  padding: 6px 10px;
+}
 /* どこに出しても指す物を隠す吹き出し: 横長で低くして、窓の端に寄せる */
 .cutoutBubble[data-low] {
   width: min(760px, calc(100vw - 24px));
