@@ -1,6 +1,14 @@
 // マニュアルは配布元の列挙の値 1 つにつき 1 冊。画面の文言と違い、記事の訳は配布元だけが持つ。
 import { z } from "zod"
-import { type Book, type CoreCatalog, enumValuesOf, type FollowStepDef, type Library, REMOVED } from "../../plugin-api"
+import {
+  type Book,
+  type CoreCatalog,
+  enumValuesOf,
+  type FollowStepDef,
+  type Library,
+  NO_BOOK,
+  REMOVED,
+} from "../../plugin-api"
 import { defineBuiltin, drawnOn, pageAssets } from "../../plugin-api/builtin"
 import { orderedBackyard, renamedRefs, replacementBook, withBackyardBook } from "../base"
 import { CODEX_EDITIONS } from "./codex"
@@ -152,7 +160,8 @@ function original(
   )
   if (!valid) return
   const renamed = renamedRefs(catalog, lineup, new Map(Object.entries(entries)))
-  return replacementBook(catalog, library, book, renamed, p => selfContainedPage(catalog, p, ids))
+  const result = replacementBook(catalog, library, book, renamed, p => selfContainedPage(catalog, p, ids))
+  return result === NO_BOOK ? undefined : result
 }
 
 export const DISTRIBUTE = kit.defineAction({

@@ -91,17 +91,17 @@ export function replacementBook(
   book: Book,
   lineup: unknown,
   accepts: (p: Page) => boolean,
-): Book | undefined {
+): Book | typeof NO_BOOK {
   const checked = catalog.bookSchema.safeParse({ id: book.id, title: book.title, lineup })
-  if (!checked.success) return
+  if (!checked.success) return NO_BOOK
   const result = checked.data as Book
   const held = rowsWithin(library.folders, book.id)
   const owned = new Set([...held.pages, ...held.folders])
   const available = (id: string) => owned.has(id) || (!library.folders[id] && !library.pages[id])
   for (const e of result.lineup) {
-    if (e.kind === "reference" || !available(e.id)) return
+    if (e.kind === "reference" || !available(e.id)) return NO_BOOK
     for (const p of e.kind === "page" ? [e] : [...e.lineup, ...(e.background ? [e.background] : [])])
-      if (!available(p.id) || !accepts(p)) return
+      if (!available(p.id) || !accepts(p)) return NO_BOOK
   }
   return result
 }
