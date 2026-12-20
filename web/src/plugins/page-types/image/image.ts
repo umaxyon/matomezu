@@ -104,7 +104,7 @@ export const IMAGES = kit.defineSystemFolder({
   id: "images",
   title: "Images",
   holdsPageType: IMAGE.id,
-  aiDescription: `The images folder: image pages are only in it and in its folders, and nothing else goes in. Import an image with import_image, then make its page here with @matomezu/base:page-create (type ${IMAGE.id}, fields {asset, width, height} as import_image answers them). To see what an image shows, call read_image with its page's id.`,
+  aiDescription: `Only image pages, which must be here or in subfolders. Import an image with import_image, then make its page here with @matomezu/base:page-create (type ${IMAGE.id}, fields {asset, width, height} as import_image answers them). To see what an image shows, call read_image with its page's id.`,
 })
 
 type Folders = Parameters<typeof foldersOver>[0]

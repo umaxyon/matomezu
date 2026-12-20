@@ -212,7 +212,11 @@ type Hub struct {
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
-	bookWarnings map[string]engine.BookWarning
+	catalogWarned    []string
+	catalogLang      string
+	catalogHidden    map[string]bool
+	catalogProviders map[string]string
+	bookWarnings     map[string]engine.BookWarning
 	// warning のあるブックの外のページの id → その warning の 1 行（読めるが機能台帳に無い物を持つ W007）。起動したときとプラグインが変わったときに全部、
 	// ページを書いたとき・ブックの外のページになったときにそのページを確かめ直し、ブックの外のページでなくなったら外す
 	pageWarnings map[string]string
@@ -383,6 +387,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.dropStrayRecipients(); err != nil {
 		return nil, err
 	}
+	h.runCatalog(catalogStartup)
 	h.armHeldMessages()
 	return h, nil
 }

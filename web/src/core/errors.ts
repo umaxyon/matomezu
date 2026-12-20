@@ -213,6 +213,7 @@ export const ERRORS = {
   E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
   E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
   E344: "language {lang} has different screenFonts",
+  E346: "plugin {plugin}: {id} runsOnCatalog must be a built-in user-only library action with lockedForUser",
   E345: "{id}: {tag} is not a BCP 47 language tag (such as en, ja or zh-CN)",
 
   E401: "the server could not give the data: {status}",

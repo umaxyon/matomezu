@@ -19,6 +19,7 @@ import { KO_IMAGE } from "./image"
 import { kit } from "./kit"
 import { KO_LINE } from "./line"
 import { KO_LIST } from "./list"
+import { KO_MANUAL } from "./manual"
 import { KO_MARKDOWN } from "./markdown"
 import { KO_NETWORK } from "./network"
 import { KO_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_DATA,
   ...KO_RELEASE_NOTES,
   ...KO_WORKROOM_NOTE,
+  ...KO_MANUAL,
   ...KO_PROJECT_GLOSSARY,
   ...KO_WORKFLOW,
   ...KO_TASKBOARD,

@@ -70,6 +70,7 @@ export function followChanges(
       now,
       fctx: {
         catalog: ctx.catalog,
+        ...(ctx.catalogValue ? { catalogValue: ctx.catalogValue } : {}),
         lang: ctx.lang,
         naming: ctx.naming,
         now: ctx.now,

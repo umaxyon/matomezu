@@ -46,7 +46,9 @@ const settledWorld = (world: World): World => {
   return { ...world, ...withFreeTitles(filled.next, namingOf(CORE_CATALOG, world.settings)).next }
 }
 
-// 書庫ホームに、ビルトインのシステムフォルダ 7 つと、定義の無いシステムフォルダ gone と、フォルダ f を足した状態
+const afterSystems = CORE_CATALOG.systemFolders.size + 1 // 定義の無い gone も含む
+
+// 書庫ホームに、ビルトインのシステムフォルダと、定義の無いシステムフォルダ gone と、フォルダ f を足した状態
 function prepared(settings = {}): World {
   const { state } = newStore({ now: () => NOW })
   const start = { ...worldOf(state.getState()), settings }
@@ -60,9 +62,9 @@ function prepared(settings = {}): World {
     {
       ...home,
       lineup: [
-        ...home.lineup.slice(0, 8),
+        ...home.lineup.slice(0, CORE_CATALOG.systemFolders.size),
         { kind: "folder", id: "gone" },
-        ...home.lineup.slice(8),
+        ...home.lineup.slice(CORE_CATALOG.systemFolders.size),
         { kind: "folder", id: "f" },
       ],
     },
@@ -91,7 +93,13 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
     ["ドキュメントの名前を変える", world, "entry-rename", { entry: "sf1", title: "x" }, false],
     ["定義の在るドキュメントをゴミ箱に入れる", world, "entry-trash", { entry: "sf1" }, false],
     ["ほかの物を、システムフォルダより前に置く", world, "entry-move", { entry: "f", into: HOME_ID, index: 0 }, false],
-    ["ほかの物を、システムフォルダの後に置く", world, "entry-move", { entry: "f", into: HOME_ID, index: 9 }, true],
+    [
+      "ほかの物を、システムフォルダの後に置く",
+      world,
+      "entry-move",
+      { entry: "f", into: HOME_ID, index: afterSystems },
+      true,
+    ],
     ["書庫ホームに、同じ名前のフォルダを作る", world, "folder-create", { title: "Documents", into: HOME_ID }, false],
     [
       "ページを、システムフォルダより前に作る",
@@ -100,7 +108,13 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
       { folder: HOME_ID, type: DRAWING, index: 0 },
       false,
     ],
-    ["ページを、システムフォルダの後に作る", world, "page-create", { folder: HOME_ID, type: DRAWING, index: 9 }, true],
+    [
+      "ページを、システムフォルダの後に作る",
+      world,
+      "page-create",
+      { folder: HOME_ID, type: DRAWING, index: afterSystems },
+      true,
+    ],
     ["ドキュメントの中に、ページを作る", world, "page-create", { folder: "sf1", type: DRAWING }, true],
     ["ドキュメントの中に、フォルダを作る", world, "folder-create", { title: "a", into: "sf1" }, true],
     ["定義の無いシステムフォルダの名前は数えない", world, "folder-create", { title: "gone", into: HOME_ID }, true],
@@ -121,7 +135,7 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
   const back = after(trashedGone, run(trashedGone, "entry-restore", { entry: "gone" }))
   expect(
     homeOf(back)
-      .slice(0, 9)
+      .slice(0, afterSystems)
       .map(r => systemFolderOf(back.folders[r.id])),
   ).toEqual([
     DOCUMENTS,
@@ -131,6 +145,7 @@ test("システムフォルダの決まり: 動かす・名前を変える・定
     "@matomezu/data:datasets",
     "@matomezu/favorites:favorites",
     IMAGES,
+    "@matomezu/manual:manuals",
     "@matomezu/taskboard:project-info",
     GONE,
   ])
@@ -171,6 +186,7 @@ test("日本語を選んでいれば、ブックをドキュメントの名前�
       { systemFolder: "@matomezu/data:datasets" },
       { systemFolder: "@matomezu/favorites:favorites" },
       { systemFolder: IMAGES },
+      { systemFolder: "@matomezu/manual:manuals" },
       { systemFolder: "@matomezu/taskboard:project-info" },
     ],
   })
@@ -249,7 +265,7 @@ test("書庫の画面: システムフォルダは掴めず、書庫ホームの
   expect(draggable(world.folders, "sf1")).toBe(false)
   expect(draggable(world.folders, "gone")).toBe(false)
   expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: 0 })).toBe(false)
-  expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: 9 })).toBe(true)
+  expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: HOME_ID, index: afterSystems })).toBe(true)
   expect(droppable(CORE_CATALOG, world, "f", { to: "folder", into: "sf1" })).toBe(true)
 })
 

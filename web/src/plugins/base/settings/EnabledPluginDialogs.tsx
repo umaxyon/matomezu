@@ -2,7 +2,9 @@
 // 無効にするとき・アンインストールするときは、移る物の件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）と、止まる物も出す。待ちは、長引いたら閉じて戻れる
 import { useEffect, useState } from "react"
 import type { InstallOrigin, UnmetDependency } from "../../../store/host-state"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
+import { useMatomezuState } from "../../../ui/store-context"
+import { useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm, shownPlaces, Waiting } from "../dialog-host/Confirm"
 import { kit } from "../kit"
 import type { MovedPlace } from "../library/library-rows"
@@ -187,6 +189,19 @@ export function EnabledPluginDialogs(p: {
   onCloseWait: () => void
 }) {
   const t = useMessages(kit)
+  const tr = useT()
+  const catalog = useCoreCatalog()
+  const warning = useMatomezuState(s => {
+    if (!p.uninstalling) return
+    const prefix = `${p.uninstalling.id}:`
+    for (const f of Object.values(s.folders)) {
+      if (f.folderRole === "backyard" && f.lineup.some(e => e.workKey.id.startsWith(prefix))) {
+        const note = catalog.backyards.get(f.backyard)?.uninstallNotice
+        if (note) return note
+      }
+    }
+    return
+  })
   const { enabling, uninstalling, installing, asking, waiting } = p
   return (
     <>
@@ -208,7 +223,7 @@ export function EnabledPluginDialogs(p: {
       {uninstalling && (
         <Confirm
           message={t("Uninstall {plugin}?", { plugin: uninstalling.plugin })}
-          detail={uninstallLines(uninstalling, p.nameOf, t)}
+          detail={[...(warning ? [tr(warning)] : []), ...uninstallLines(uninstalling, p.nameOf, t)]}
           ok={t("Uninstall")}
           cancel={t("Do not uninstall")}
           onOk={() => p.onUninstall(uninstalling)}

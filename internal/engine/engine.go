@@ -124,6 +124,8 @@ type Engine struct {
 	worktreeNudge  func(string, string) string
 	goOnNudge      func(string, string) string
 	showRefusal    func(string) string
+	catalogRows    func(string, string) string
+	catalogRuns    func(string, string) string
 	waitNudges     func(string, float64) string
 	workKey        func(string) string
 	live           func(string, string, string, string) string
@@ -377,6 +379,8 @@ func New() (*Engine, error) {
 		{"matomezuWorktreeNudge", &e.worktreeNudge},
 		{"matomezuWorkroomGoOnNudge", &e.goOnNudge},
 		{"matomezuWorkroomShowRefusal", &e.showRefusal},
+		{"matomezuCatalogRows", &e.catalogRows},
+		{"matomezuCatalogRuns", &e.catalogRuns},
 		{"matomezuWaitNudges", &e.waitNudges},
 		{"matomezuWorkroomWorkKey", &e.workKey},
 		{"matomezuUnexpired", &e.live},

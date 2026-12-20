@@ -139,6 +139,9 @@ func (h *Hub) visitorSees(id string) bool {
 		return false
 	}
 	for _, at := range append([]string{id}, h.foldersAbove(id)...) {
+		if h.catalogHidden[at] {
+			return false
+		}
 		if h.visitorHidden == nil {
 			if f, ok := h.folders[at]; ok && hidesFromVisitors(f.role) {
 				return false
@@ -205,7 +208,7 @@ func (h *Hub) visitorRows(v any) any {
 // visitorLineup は、フォルダの行 body の、並びから見せない物を除いた行: ゴミ箱と読めない物のフォルダは見せない物の全部、ほかの役は見せないページ（隠しページ）を除く（読めない行はそのまま。h.mu を持って呼ぶ）
 func (h *Hub) visitorLineup(body json.RawMessage) json.RawMessage {
 	role := storage.RoleOf(body)
-	every := role == storage.RoleTrash || role == storage.RoleUnreadable
+	every := role == storage.RoleBackyard || role == storage.RoleTrash || role == storage.RoleUnreadable
 	var fields map[string]json.RawMessage
 	var lineup []json.RawMessage
 	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["lineup"], &lineup) != nil {
