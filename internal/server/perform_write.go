@@ -321,7 +321,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	}
 	if len(out.Settings) > 0 {
 		h.reusePluginsForSettings(p.Client)
-		h.runCatalog(false)
+		h.runCatalog(catalogSettings)
 		h.kickHostEntrance()
 		h.kickRooms() // 参加の有効時間が変わると、生きているかが変わる
 	}

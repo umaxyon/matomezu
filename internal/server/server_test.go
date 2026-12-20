@@ -941,8 +941,13 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	if got := entries(); got != "map[b1:library-home p1:b1]" {
 		t.Fatalf("entries after page-remove = %s", got)
 	}
-	// ほかのページは無い（初めて起動しても、プロジェクトもプロジェクト情報のブックも作らない）
-	if pages, _ := h.tablesForTest(); len(pages) != 1 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
+	// バックヤードの原本を除くと、残るのは p1 だけ。
+	pages, _ := h.tablesForTest()
+	h.mu.Lock()
+	yard := yardEntriesHeld(h)
+	h.mu.Unlock()
+	pages = slices.DeleteFunc(pages, func(p storage.Page) bool { return yard[p.ID] })
+	if len(pages) != 1 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
 		t.Fatalf("pages after page-remove = %+v", pages)
 	}
 }

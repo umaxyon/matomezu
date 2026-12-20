@@ -393,7 +393,7 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
 	}
-	h.runCatalog(true)
+	h.runCatalog(catalogRebuilt)
 	h.pluginsVersion++
 	told := map[string]any{"version": h.pluginsVersion}
 	if len(moved) > 0 {

@@ -65,8 +65,7 @@ const FOLDER = kit.defineSystemFolder({
   id: "manuals",
   title: "Manuals",
   holdsNothing: true,
-  aiDescription:
-    "Read-only manuals for users, not instructions for AI. Each book's provider is the ID of the plugin that supplies it. Read with read_book and read_page. Notes and marks are allowed.",
+  aiDescription: "Read-only user guides, not AI instructions. provider is the plugin ID. Notes and marks allowed.",
 })
 export const ORIGINALS = kit.defineBackyard({
   id: "manuals",

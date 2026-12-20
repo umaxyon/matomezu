@@ -23,7 +23,7 @@ func TestCatalogManual(t *testing.T) {
 	id := books[0].ID
 	page := h.folders[id].entries[0]
 	initial := h.pages[page].version
-	h.runCatalog(true)
+	h.runCatalog(catalogRebuilt)
 	again := h.pages[page].version
 	h.mu.Unlock()
 	if initial != again {

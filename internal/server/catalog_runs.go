@@ -8,14 +8,22 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
+type catalogEvent int
+
+const (
+	catalogStartup catalogEvent = iota
+	catalogRebuilt
+	catalogSettings
+)
+
 // 台帳にある値を一つずつ別の書き込みで反映する。失敗しても他の配布元の更新を止めない。h.mu を持って呼ぶ。
-func (h *Hub) runCatalog(rebuilt bool) {
+func (h *Hub) runCatalog(event catalogEvent) {
 	plan, err := h.engine.CatalogRuns(h.settings, h.userLangHeld())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "catalog:", err)
 		return
 	}
-	if !rebuilt && h.catalogLang == plan.Lang {
+	if event == catalogSettings && h.catalogLang == plan.Lang {
 		return
 	}
 	h.catalogWarned = nil
@@ -23,7 +31,7 @@ func (h *Hub) runCatalog(rebuilt bool) {
 
 	h.indexCatalogBooks()
 	for _, r := range plan.Runs {
-		done, _, err := h.performHeld(Perform{catalogValue: r.Value, Actions: []engine.BulkAction{{Action: r.Action, Args: json.RawMessage("{}")}}})
+		done, _, err := h.performHeld(Perform{catalogInitial: event == catalogStartup, catalogValue: r.Value, Actions: []engine.BulkAction{{Action: r.Action, Args: json.RawMessage("{}")}}})
 		if err != nil || !done.OK {
 			h.catalogWarned = append(h.catalogWarned, r.Provider)
 			fmt.Fprintln(os.Stderr, "warning: could not apply", r.Value, done.Reason, done.Detail, err)
