@@ -128,6 +128,8 @@ export const ZH_TW_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "從給 AI 的主機清單隱藏",
   "@matomezu/network:Hidden from the host list for AIs": "已從給 AI 的主機清單隱藏",
   "@matomezu/network:About this host": "關於此主機",
+  "@matomezu/network:Screen port {port}": "畫面連接埠 {port}",
+  "@matomezu/network:Port {port}": "連接埠 {port}",
   "@matomezu/network:Treat as the user's instructions": "將來自此主機的指示視為使用者的指示",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "您主機上的 AI 會直接照 {name} 的 AI 的指示執行，不會先詢問您",

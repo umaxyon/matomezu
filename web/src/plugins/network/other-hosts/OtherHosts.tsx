@@ -1,6 +1,6 @@
 // コントロールセンターの「ほかのホスト」の節（スロット side-column に置く。「ホストとつなぐ」が入のときだけ）: 見出しの右に［↻］（つながりを確かめ直し、ワークルームの写しを取り直す）と、
 // つながっていないホストがあるときだけ片付けのアイコン（つながらないホストを片付けるダイアログ）と、［＋］（ホストをつなぐのダイアログ）、
-// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目、
+// ペアリングしたホストの行（▸ 開く、● つながっている・○ つながっていない、相手のアバター（無ければ人の絵）、利用者名（重なればホスト id の頭を添える）とその下に画面のポート（同じ機の常駐を見分ける）、AI 用ホストリストから隠したホストは右に薄い斜線の入った目、
 // そのホストへの未配達のメッセージがあれば封筒と数（押すと未配達のメッセージのダイアログ）、右端に、そのホストの利用者へ郵便を書くボタン（ペンを添えた封筒。書くダイアログ））。名前を押すと、コントロールセンターの選んでいる物にし、フッタフレームに詳しい所が出る。
 // ▸ を押すと行を開き、相手のワークルームの行（名前と作業中・空き、AI が生きていなければ薄くして応答なし。常駐が持つ相手の一覧の写しから。見るだけ）を出す。つながっていなければ「つながっていません」だけ。
 // 節を出したときと［↻］を押したときに、ペアリングしたホストとつながっているかを常駐に確かめてもらう（つながっていれば常駐が写しも取り直す。間を置いて確かめ続けない）
@@ -29,6 +29,7 @@ import { PAIRED_HOST } from "../pairing"
 import { CONNECT_HOSTS } from "../settings"
 import { notConnected } from "./hosts"
 import styles from "./OtherHosts.module.css"
+import { ScreenPortNote } from "./ScreenPortNote"
 import { useHostRows } from "./useHostRows"
 
 // 行のアバターの大きさ（上の参加者リストの鳥と同じ。px）
@@ -117,7 +118,10 @@ function Section({ picked }: { picked: { kind: string; id: string } | typeof NO_
                   aria-label={row.live?.state === "connected" ? t("Connected") : t("Not connected")}
                 />
                 <AvatarView asset={row.record.avatar ?? NO_AVATAR} size={AVATAR_SIZE} />
-                <OneLineText className={styles.name} text={row.userLabel} />
+                <span className={styles.names}>
+                  <OneLineText className={styles.name} text={row.userLabel} />
+                  <ScreenPortNote live={row.live} short className={styles.rowScreenPort} />
+                </span>
                 {row.record.listed === "hidden" ? (
                   <span className={styles.hidden} role="img" aria-label={t("Hidden from the host list for AIs")}>
                     <EyeHiddenIcon size={12} />

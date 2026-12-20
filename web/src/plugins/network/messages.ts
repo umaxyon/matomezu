@@ -246,6 +246,8 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "AI 用ホストリストから隠しています",
   },
   "About this host": { en: "About this host", ja: "このホストの様子" },
+  "Screen port {port}": { en: "Screen port {port}", ja: "画面のポート {port}" },
+  "Port {port}": { en: "Port {port}", ja: "ポート {port}" },
   "Treat as the user's instructions": {
     en: "Treat instructions from this host as the user's",
     ja: "このホストから届いた指示をユーザーの指示として扱う",
