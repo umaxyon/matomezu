@@ -1,5 +1,5 @@
 // スライドのバインダのページ一覧（ステージの左の縦の列）: サムネイルを並べ、押して開く・ドラッグで並べ替え・右クリックで ここに追加・複製・削除（確認つき）。ページタブには、バインダが 1 つのタブで出る
-import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
+import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { openFirstBook } from "./helpers/url"
 
@@ -149,6 +149,41 @@ test("スライドのタブの右クリックの「設定…」で紙のサイ�
   await expect(confirm).toContainText("スライドと中のページが消えます")
   await confirm.getByRole("button", { name: "削除" }).click()
   await expect(page.getByRole("tab")).toHaveCount(0)
+})
+
+test.describe("開いたときの見え方", () => {
+  test.use({
+    books: [
+      testBook("b2", "図とスライド", [
+        drawingPage("d1"),
+        testBinder("b2-slides", "スライド", SLIDE, page3("q1", "一枚目"), page3("q2", "二枚目")),
+      ]),
+    ],
+  })
+
+  test("スライドを開くと、ページ一覧を除いた幅に紙の幅が入る倍率で、左右の真ん中に出る。次のスライドも切れない", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    await expect(page.locator("[data-page-list]")).toBeVisible()
+    const stage = page.locator("section[data-tool]").first()
+    const sheet = stage.getByRole("img", { name: "紙" })
+    // 紙の左右の空き（ステージの左から・右から）
+    const gaps = async () => {
+      const s = (await stage.boundingBox())!
+      const p = (await sheet.boundingBox())!
+      return { left: Math.round(p.x - s.x), right: Math.round(s.x + s.width - (p.x + p.width)), width: p.width }
+    }
+    const centered = async () => {
+      const g = await gaps()
+      return g.left > 0 && g.right > 0 && Math.abs(g.left - g.right) <= 1 && g.width < 1280
+    }
+    await expect.poll(centered).toBe(true)
+    await page.locator("[data-page-list] [data-page]").nth(1).locator("button").click()
+    await expect(page.locator('[data-item="q2-t"]').first()).toBeVisible()
+    await expect.poll(centered).toBe(true)
+  })
 })
 
 test.describe("ほかのページから戻ったとき", () => {
