@@ -147,3 +147,86 @@ func TestWorktreeEditOverTheAPI(t *testing.T) {
 		t.Fatalf("kept the place or the pair of the AI that left: %v %v", hub.worktreeAt, hub.worktreeTold)
 	}
 }
+
+// 同機ホストの参加者の居る worktree（環境をまたぐ値）を編集したら、編集した AI にだけ、相手のホストエイリアスつきで組ごとに 1 度知らせる。
+// 守りで止めた組は知らせ済みにしない。機の印が無い・違うホストには問わず、問われても答えない
+func TestWorktreeNudgeReachesSameMachineHosts(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, ma, mb string
+		forced       bool // a だけが b を同機ホストと見る（b は答えないはず）
+		told         bool
+	}{
+		{"same", "m1", "m1", false, true},
+		{"no mark", "", "", false, false},
+		{"other mark", "m1", "m2", false, false},
+		{"asked by a host that is not a same-machine host", "m1", "", true, false},
+	} {
+		as, bs, a, b := pairedWorldsOn(t, c.ma, c.mb)
+		pa := joinedIn(t, as.URL, "LA", "100", "SA", "ひよこ")
+		pb := joinedIn(t, bs.URL, "LB", "200", "SB", "すずめ")
+		noticeOf(t, as.URL, pa)
+		noticeOf(t, bs.URL, pb)
+		bID := a.HostPeers().Paired[0].HostID
+		switch {
+		case c.told:
+			waitFor(t, "a sees b as a same-machine host", func() bool { a.CheckPeers(); return a.sameMachinePeer(bID) })
+			waitFor(t, "b sees a as a same-machine host", func() bool { b.CheckPeers(); return b.sameMachinePeer(b.HostPeers().Paired[0].HostID) })
+		case c.forced:
+			e := a.entrance.Load()
+			e.peers.mu.Lock()
+			e.peers.live[bID].sameMachine = true
+			e.peers.mu.Unlock()
+		default:
+			a.CheckPeers()
+			if a.sameMachinePeer(bID) {
+				t.Fatalf("%s: a same-machine host", c.name)
+			}
+		}
+		if err := b.HeardWorktreeAt("SB", aiProgram{}, aiwire.Worktree{Local: "LB", Cross: "C"}); err != nil {
+			t.Fatal(err)
+		}
+		edit := func() string {
+			t.Helper()
+			got, err := a.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "LA", Cross: "C"}, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+		if !c.told {
+			if got := edit(); got != "" {
+				t.Fatalf("%s: told about a host that is not a same-machine host: %s", c.name, got)
+			}
+			continue
+		}
+		project := projectOf(t, as.URL)
+		guard := func(on string) {
+			t.Helper()
+			if code, got := postPerform(t, as.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+				t.Fatalf("guard = %d %s", code, got)
+			}
+		}
+		if code, got := postPerform(t, as.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"ひよこ","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %d %s", code, got)
+		}
+		guard("false")
+		if got := edit(); got != "" {
+			t.Fatalf("told while the guard is off: %s", got)
+		}
+		guard("true")
+		got := edit()
+		if !strings.Contains(got, "workroom すずめ on host "+aliasIn(t, a)+" is working too") {
+			t.Fatalf("the editor was not told about the same-machine host: %q", got)
+		}
+		if again := edit(); again != "" {
+			t.Fatalf("told twice: %s", again)
+		}
+		b.mu.Lock()
+		lines := strings.Join(b.takeCallLines(pb), "\n")
+		b.mu.Unlock()
+		if strings.Contains(lines, "started editing") {
+			t.Fatalf("told the AI that is only there on the other host: %s", lines)
+		}
+	}
+}

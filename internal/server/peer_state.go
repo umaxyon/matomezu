@@ -34,7 +34,8 @@ type PeerLive struct {
 	Avatar      string    `json:"avatar,omitempty"`     // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物を HostPeers が入れる）
 	ScreenPort  int       `json:"screenPort,omitempty"` // 相手の画面のポート（最後に hello で聞いた物。名乗らない古い版の相手は無し）
 	OS          HostOS    `json:"os,omitempty"`         // 相手の動いている OS（最後に hello で聞いた物。名乗らない古い版の相手と知らない値は無し）
-	Workrooms   []RoomRow `json:"workrooms,omitempty"`  // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
+	sameMachine bool      // 同機ホストか（最後に hello で聞いた機の印が、このホストの物と同じ。画面には出さない）
+	Workrooms   []RoomRow `json:"workrooms,omitempty"` // 相手のワークルームの一覧の写し（つながっていて、写しのあるときだけ）
 	// 相手が、このホストからのプラグインメッセージを許可しているかと、相手の有効のプラグインの id と版（つながっていて、写しのあるときだけ。無ければ分からない）
 	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
 	EnabledPlugins        *[]EnabledPlugin `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか

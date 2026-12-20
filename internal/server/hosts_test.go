@@ -18,6 +18,12 @@ import (
 // testHost は、ホストどうしの入口を hub に用意する（127.0.0.1 だけで待つ）。覚えたポートは *saved に入る
 func testHost(t *testing.T, h *Hub, port int, saved *int) *peer.Identity {
 	t.Helper()
+	return testHostOn(t, h, port, saved, "")
+}
+
+// testHostOn は、testHost の、機の印 machine のホスト（同機ホストを組むテスト用）
+func testHostOn(t *testing.T, h *Hub, port int, saved *int, machine string) *peer.Identity {
+	t.Helper()
 	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +34,7 @@ func testHost(t *testing.T, h *Hub, port int, saved *int) *peer.Identity {
 		Port:       port,
 		SavePort:   func(p int) error { *saved = p; return nil },
 		OSHostName: "desk",
+		Machine:    machine,
 		Loopback:   true,
 	})
 	cleanup(t, h.CloseHostEntrance)
