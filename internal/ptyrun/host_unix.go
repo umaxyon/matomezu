@@ -87,6 +87,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 		h.screen = newScreen(cols, rows)
 		defer h.screen.close()
 		h.gate.Keeps = opts.Keeps
+		h.gate.InterruptIdles = opts.InterruptIdles
 		h.gate.Screen = ScreenOther // 初めの画面が書かれるまで
 	}
 

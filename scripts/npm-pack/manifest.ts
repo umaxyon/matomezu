@@ -40,7 +40,7 @@ export const publishTags = (targets: Target[], release: boolean) => {
 }
 
 /** 本体のパッケージに入れる、AI のプラグインのフォルダ。Windows の実行ファイルのパッケージにも入れる（install.ps1 は npm を使わず、そのパッケージだけを取る。Go の側の aiClients の packageFolder と同じ） */
-export const PLUGIN_DIRS = ["plugin", "codex-plugin"]
+export const PLUGIN_DIRS = ["plugin", "codex-plugin", "antigravity-plugin"]
 
 export const LICENSE_FILES = ["LICENSE", "NOTICE"]
 

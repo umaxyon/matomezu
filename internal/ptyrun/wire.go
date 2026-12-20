@@ -31,6 +31,9 @@ type Options struct {
 	// PromptShown は、利用者の端末に出ている画面の行 rows（上から）から、空の CLIプロンプトが出ていて、ほかの画面が開いていないかを読む。
 	// nil なら画面を写さず、キーとフックだけで打ってよいかを決める
 	PromptShown func(rows []string) bool
+	// InterruptIdles は、中の AI のプログラムが、割り込まれたターンの終わりにフックを出さないか（真なら、ターンが動いている間に Esc か Ctrl+C を押したあと、
+	// 空の CLIプロンプトが画面に出たら、ターンが終わったと見る。PromptShown が nil なら使わない）
+	InterruptIdles bool
 	// Watches は、使う側が中の AI のプログラムの起こす知らせの watch を持つか（Hello で CanWatch と答える）
 	Watches bool
 	// Notice は、中の AI のプログラムが書いた端末の知らせ（OSC 9）の本文を、出来事に読み替える（許可を求めた知らせなら EventAsk）。
