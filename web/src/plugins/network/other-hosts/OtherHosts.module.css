@@ -289,3 +289,24 @@
   opacity: 0.4;
   cursor: default;
 }
+/* 画面のポート（同じ機の常駐を見分ける） */
+.names {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+.rowScreenPort {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--skin-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.screenPort {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}
