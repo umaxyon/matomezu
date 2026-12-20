@@ -42,7 +42,7 @@ export async function pageVersion(page: Page, id: string, headers?: Record<strin
   return ((await read.json()) as { version: number }).version
 }
 
-// Claude Code の AI として join を頼み（data は join に添える物）、参加者の id を返す
+// AI（既定は Claude Code）として join を頼み（data は join に添える物）、参加者の id を返す
 async function joinAi(page: Page, data: object): Promise<string> {
   const joined = await page.request.post("/api/ai/join", { headers: aiAuth(), data: { ai: "claude", ...data } })
   const { participant } = (await joined.json()) as { participant: string }
@@ -103,7 +103,7 @@ export async function userPerform<R = Record<string, string>>(
 export async function joinParticipant(
   page: Page,
   name: string,
-  options: { bird?: string; aiUi?: string; ids?: string[]; now?: string } = {},
+  options: { bird?: string; ai?: string; aiUi?: string; ids?: string[]; now?: string } = {},
 ): Promise<{ participant: string; room: string; headers: Record<string, string> }> {
   const { bird = "@matomezu/base:bird-kind-buncho", aiUi, ids, now } = options
   const participant = await joinAi(page, {
@@ -112,6 +112,7 @@ export async function joinParticipant(
     sessionName: name,
     link: `link-${name}`,
     sessionId: `s-${name}`,
+    ...(options.ai ? { ai: options.ai } : {}),
     ...(aiUi ? { aiUi } : {}),
   })
   const made = await userPerform(page, "@matomezu/base:workroom-add", { name, bird }, undefined, {

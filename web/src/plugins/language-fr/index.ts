@@ -19,6 +19,7 @@ import { FR_IMAGE } from "./image"
 import { kit } from "./kit"
 import { FR_LINE } from "./line"
 import { FR_LIST } from "./list"
+import { FR_MANUAL } from "./manual"
 import { FR_MARKDOWN } from "./markdown"
 import { FR_NETWORK } from "./network"
 import { FR_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_DATA,
   ...FR_RELEASE_NOTES,
   ...FR_WORKROOM_NOTE,
+  ...FR_MANUAL,
   ...FR_PROJECT_GLOSSARY,
   ...FR_WORKFLOW,
   ...FR_TASKBOARD,

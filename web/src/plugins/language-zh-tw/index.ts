@@ -19,6 +19,7 @@ import { ZH_TW_IMAGE } from "./image"
 import { kit } from "./kit"
 import { ZH_TW_LINE } from "./line"
 import { ZH_TW_LIST } from "./list"
+import { ZH_TW_MANUAL } from "./manual"
 import { ZH_TW_MARKDOWN } from "./markdown"
 import { ZH_TW_NETWORK } from "./network"
 import { ZH_TW_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_TW_DATA,
   ...ZH_TW_RELEASE_NOTES,
   ...ZH_TW_WORKROOM_NOTE,
+  ...ZH_TW_MANUAL,
   ...ZH_TW_PROJECT_GLOSSARY,
   ...ZH_TW_WORKFLOW,
   ...ZH_TW_TASKBOARD,

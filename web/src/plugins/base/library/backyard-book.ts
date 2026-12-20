@@ -2,12 +2,15 @@
 // ワーカーブック（tickets-history）と、ほかのビルトインプラグインのバックヤードのブックが使う。空のブックは作らない
 
 import { pagesOf } from "../../../core/book"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
-import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY } from "../../../core/entries"
+import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY, rowsWithin } from "../../../core/entries"
 import type { BackyardEntry, Library, PageMeta, WorkKey } from "../../../core/folders"
+import { backyardIdOf } from "../../../core/folders"
 import { bookMetaOf, bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import type { Book } from "../../../core/schema/book"
+import type { Page } from "../../../core/schema/page"
 import { NO_BOOK } from "../../../store/commands/def"
 import type { NotWritten } from "../pages/page-add"
 import { placedInBackyard } from "../participant/placed-in-backyard"
@@ -79,4 +82,39 @@ function notPlacedInBackyard(
     case "work-key-taken":
       return { declined: `the backyard ${backyard} has a book for that work already` }
   }
+}
+
+// 配布する原稿の並びを、既存のブックと同じ id の原本として確かめる。参照エントリと、ほかのブックの行との重複を許さない。
+export function replacementBook(
+  catalog: CoreCatalog,
+  library: Library,
+  book: Book,
+  lineup: unknown,
+  accepts: (p: Page) => boolean,
+): Book | undefined {
+  const checked = catalog.bookSchema.safeParse({ id: book.id, title: book.title, lineup })
+  if (!checked.success) return
+  const result = checked.data as Book
+  const held = rowsWithin(library.folders, book.id)
+  const owned = new Set([...held.pages, ...held.folders])
+  const available = (id: string) => owned.has(id) || (!library.folders[id] && !library.pages[id])
+  for (const e of result.lineup) {
+    if (e.kind === "reference" || !available(e.id)) return
+    for (const p of e.kind === "page" ? [e] : [...e.lineup, ...(e.background ? [e.background] : [])])
+      if (!available(p.id) || !accepts(p)) return
+  }
+  return result
+}
+
+// バックヤードのブックを作業のキーの順に並べる。登録がない原本の順番は保つ。
+export function orderedBackyard(library: Library, backyard: string, order: readonly string[]): Library {
+  const yard = library.folders[backyardIdOf(backyard)]
+  if (yard?.folderRole !== "backyard") return library
+  const rank = new Map(order.map((id, i) => [id, i]))
+  const lineup = [...yard.lineup].sort(
+    (a, b) => (rank.get(a.workKey.id) ?? Infinity) - (rank.get(b.workKey.id) ?? Infinity),
+  )
+  return lineup.every((e, i) => e === yard.lineup[i])
+    ? library
+    : { ...library, folders: { ...library.folders, [yard.id]: { ...yard, lineup } } }
 }

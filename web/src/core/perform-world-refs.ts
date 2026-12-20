@@ -71,7 +71,7 @@ function gonePagesIn(catalog: CoreCatalog, world: World, done: Done): string | u
 }
 
 // ページ page（無ければ無い）の形の drawsFrom が答えるページ（形ごとに答える。機能台帳に無い形は数えない）
-function drawnOn(catalog: CoreCatalog, page: Page | undefined): Answer<string> {
+export function drawnOn(catalog: CoreCatalog, page: Page | undefined): Answer<string> {
   if (page === undefined) return EMPTY
   const p = page as ItemPage
   const ids: string[] = []

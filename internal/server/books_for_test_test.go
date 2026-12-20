@@ -143,6 +143,7 @@ func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, settingsFor ma
 		return err
 	}
 	h.settleLibrary(true)
+	h.runCatalog(true)
 	return h.checkBooks(h.order)
 }
 

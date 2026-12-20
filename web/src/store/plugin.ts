@@ -273,6 +273,9 @@ export function assemble(
     if (p.backyards !== undefined && !isBuiltin(p)) fail("E319", { plugin: p.id })
     for (const d of p.userSettings ?? []) if (d.role && !isBuiltin(p)) fail("E309", { plugin: p.id, id: d.id })
     for (const d of p.userSettings ?? []) if (d.assetsOf && !isBuiltin(p)) fail("E325", { plugin: p.id, id: d.id })
+    for (const a of p.actions ?? [])
+      if (a.runsOnCatalog !== undefined && (!isBuiltin(p) || !a.userOnly || a.target !== "library" || !a.lockedForUser))
+        fail("E346", { plugin: p.id, id: a.id })
     for (const a of p.actions ?? []) if (a.unattended && !isBuiltin(p)) fail("E328", { plugin: p.id, id: a.id })
     for (const a of p.actions ?? []) if (a.restores && !isBuiltin(p)) fail("E337", { plugin: p.id, id: a.id })
     for (const s of p.subjects ?? []) if (s.archive && !isBuiltin(p)) fail("E343", { plugin: p.id, id: s.id })
@@ -342,6 +345,7 @@ export function assemble(
       ...mediatedPartsOf(plugins),
     },
     new Set(plugins.filter(isDisabled).map(p => p.id)),
+    new Set(builtin.map(p => p.id)),
   )
   // コマンドの名前も文言の表から引く。ビルトインプラグインの台帳アセンブルのときの確かめもかける（warning は store 台帳に残す）
   const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog, plugins)))

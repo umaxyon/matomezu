@@ -4,7 +4,7 @@
 // （番号はロック中の物にも付ける）
 
 import { libraryWithBinderBackgrounds } from "./binder-background"
-import { type UnreadableUnit, unreadableCodeOf, unreadableUnitsOf } from "./book-read"
+import { catalogBooksOf, type UnreadableUnit, unreadableCodeOf, unreadableUnitsOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
 import { canHold, type EntryKind, rowsWithin, withBackyards, withSystemFolders } from "./entries"
 import { type FreedTitle, type Naming, withFreeTitles } from "./entry-titles"
@@ -496,4 +496,32 @@ export function unreadableWarning(folder: UnreadableFolder): Warning | undefined
     return n === 0 ? [] : [`${code} x ${n}`]
   })
   return warning("W032", "", { count: `${folder.lineup.length}`, reasons: reasons.join(", ") })
+}
+
+// 取り外す配布元の原本と中の行を、バックヤードの並びから一緒に取り除く。
+export function removedCatalogRows(
+  catalog: CoreCatalog,
+  folders: readonly Folder[],
+  plugin: string,
+): { books: string[]; writes: RowWrites } {
+  const index = catalogBooksOf(catalog, folders)
+  const byId = Object.fromEntries(folders.map(f => [f.id, f]))
+  const books = Object.keys(index.providers).filter(
+    id => index.providers[id] === plugin && byId[id]?.folderRole === "book",
+  )
+  const removed = new Set(books)
+  const changed: Record<string, unknown> = {}
+  for (const f of folders) {
+    if (f.folderRole !== "backyard") continue
+    const lineup = f.lineup.filter(e => !removed.has(e.id))
+    if (lineup.length !== f.lineup.length) changed[f.id] = { ...f, lineup }
+  }
+  const contents = books.map(id => rowsWithin(byId, id))
+  const writes = {
+    folders: changed,
+    pages: {},
+    removedPages: contents.flatMap(c => c.pages),
+    removedFolders: contents.flatMap(c => c.folders),
+  }
+  return { books, writes }
 }
