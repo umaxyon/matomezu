@@ -244,3 +244,51 @@ test("［直しを頼む］で頼む文を送ると、クローズリクエス�
   await expect.poll(async () => (await stateOf(page, request))?.revise).toBe("名前の順に並べて")
   expect((await stateOf(page, request))?.state).toBe("withdrawn")
 })
+
+test("Git なしで確認を受けないときは、完了郵便が結果を1通だけ伝える", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await addProject(page)
+  const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
+  for (const change of [
+    { kind: "git", git: "none" },
+    { kind: "scene", scene: "review", review: "never", on: false, text: null },
+  ]) {
+    const saved = await userPerform(page, "@matomezu/workflow:save", { project: project.id, change })
+    expect(saved.ok, JSON.stringify(saved)).toBe(true)
+  }
+  const { room, headers } = await joinParticipant(page, "まとめ", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-まとめ"],
+    now: NOW,
+  })
+  const added = await aiPerform(
+    page,
+    {
+      action: "@matomezu/taskboard:ticket-add",
+      args: { project: project.id, name: "議事録作成", lane: project.workingLane, assignees: [room] },
+    },
+    headers,
+  )
+  expect(added.ok).toBe(true)
+  const ticket = (await fullIds(page, added.result)).ticket as string
+  const report = "議事録の末尾に次回の議題を追加しました。"
+  const done = await aiPerform(
+    page,
+    {
+      action: "@matomezu/taskboard:ticket-complete",
+      on: { record: ticket },
+      args: { report },
+    },
+    headers,
+  )
+  expect(done.ok, JSON.stringify(done)).toBe(true)
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  const row = page.getByRole("region", { name: "郵便箱" }).getByRole("button", { name: /完了にしました.*議事録作成/ })
+  await expect(row).toHaveCount(1)
+  await row.click()
+  const letters = page.getByRole("article").filter({ hasText: report })
+  await expect(letters).toHaveCount(1)
+  await expect(letters).toContainText("議事録作成")
+  await expect(letters.getByRole("button", { name: "閉じてOK" })).toHaveCount(0)
+  expect(await storedRecords(page.request, "@matomezu/base:close-request")).toHaveLength(0)
+})

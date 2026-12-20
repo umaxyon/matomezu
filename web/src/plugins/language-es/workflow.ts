@@ -1,6 +1,38 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ES_WORKFLOW = {
+  "@matomezu/workflow:branch": "Crear rama",
+  "@matomezu/workflow:complete": "Completar el ticket",
+  "@matomezu/workflow:mergePR": "Comprobar fusión",
+  "@matomezu/workflow:submit": "Crear PR",
+  "@matomezu/workflow:integrate": "Fusionar en la rama principal",
+  "@matomezu/workflow:commit": "Crear commit",
+  "@matomezu/workflow:Result review": "Informar del resultado y pedir revisión",
+  "@matomezu/workflow:Events": "Eventos durante el trabajo",
+  "@matomezu/workflow:beforeCommit": "Antes del commit",
+  "@matomezu/workflow:afterCommit": "Después del commit",
+  "@matomezu/workflow:beforePush": "Antes del push",
+  "@matomezu/workflow:afterPR": "Después de crear la PR",
+  "@matomezu/workflow:afterMerge": "Después de la fusión",
+  "@matomezu/workflow:Receive review": "Solicitar revisión",
+  "@matomezu/workflow:Until PR": "Hasta crear la PR",
+  "@matomezu/workflow:Until merge": "Hasta confirmar la fusión en la rama principal",
+  "@matomezu/workflow:Immediate": "Los cambios se aplican de inmediato.",
+  "@matomezu/workflow:Save timing": "También se aplica a tickets activos.",
+  "@matomezu/workflow:Next read": "La IA recibirá las instrucciones en la próxima lectura.",
+  "@matomezu/workflow:Sent requests": "Las solicitudes de revisión enviadas no cambian.",
+  "@matomezu/workflow:PR help":
+    "La IA crea la PR con GitHub CLI (gh) u otra integración. Si no puede, la creas tú. Tú la fusionas salvo que se lo pidas expresamente a la IA para esa PR.",
+  "@matomezu/workflow:git commit": "git commit",
+  "@matomezu/workflow:git push": "git push",
+  "@matomezu/workflow:git merge": "git merge",
+  "@matomezu/workflow:Customized": "Modificado",
+  "@matomezu/workflow:Send mail": "Enviar correo",
+  "@matomezu/workflow:Short merge": "Fusionar la rama de trabajo con la principal",
+  "@matomezu/workflow:Short PR": "Abrir una PR en GitHub",
+  "@matomezu/workflow:All projects": "Los cambios se aplican también a otros proyectos",
+  "@matomezu/workflow:On assignment": "Se envía al asignar el ticket",
+  "@matomezu/workflow:Editing {name}": "Editando instrucciones para {name}",
   "@matomezu/workflow:On": "Activado",
   "@matomezu/workflow:Off": "Desactivado",
   "@matomezu/workflow:Workflow": "Flujo de trabajo",
@@ -52,8 +84,6 @@ export const ES_WORKFLOW = {
   "@matomezu/workflow:About PRs": "Acerca de las PR",
   "@matomezu/workflow:Help":
     "Define instrucciones para las IA que se unan a matomezu. Según su capacidad, puede ser necesario indicárselas directamente.",
-  "@matomezu/workflow:PR help":
-    "Recomendamos instalar GitHub CLI (gh) e iniciar sesión. Sin gh, la IA sube la rama y tú abres la PR en el navegador. Tú haces la fusión.",
   "@matomezu/workflow:Guards": "Lo que matomezu garantiza",
   "@matomezu/workflow:reportChecks":
     "Hacer que la IA reescriba una solicitud de revisión que no diga qué comprobó y qué no",

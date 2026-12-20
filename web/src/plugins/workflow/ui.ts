@@ -3,7 +3,7 @@ import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { WORKFLOW_PLUGIN } from "."
 import { GitDialog, GitStep } from "./GitDialog"
 import { kit } from "./kit"
-import { GIT_DIALOG, SCREEN } from "./screen"
+import { GIT_DIALOG } from "./screen"
 import { Workflow, WorkflowButton } from "./Workflow"
 
 const BUTTON = defineWidget({
@@ -17,7 +17,7 @@ const STEP = defineWidget({
   title: kit.message("Git"),
   view: GitStep,
 })
-const VIEW = defineWidget({ id: SCREEN.id, slots: [SCREEN.id], view: Workflow })
+const VIEW = defineWidget({ id: kit.name("workflow"), slots: ["@matomezu/taskboard:workflow-view"], view: Workflow })
 export const WORKFLOW_UI = definePluginUi(WORKFLOW_PLUGIN, {
   widgets: [BUTTON, STEP, VIEW],
   dialogViews: { [GIT_DIALOG.id]: GitDialog },

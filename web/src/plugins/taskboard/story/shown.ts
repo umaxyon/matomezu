@@ -1,5 +1,5 @@
 // ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
-// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード・ワークフロー）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
 // ほかのプロジェクトのストーリーを指しているチケットは、ここで「ストーリー無し」とする（消したストーリーは、消えた先の片付けでチケットから外れる。チケットの番号の見せ方は ticket/story-label）
 import { sectorPath } from "../../base"
 import { inDoneLane, inWorkingLane, UNSORTED } from "../project"
@@ -21,13 +21,17 @@ export function storyOf(ticket: { project: string; story?: string | undefined },
 export const storyChoiceLabel = (storyPrefix: string, s: Story): string =>
   `${storyLabel(storyPrefix, s.number)} ${s.name}${s.closed ? " ✓" : ""}`
 
-// タスクボードが見せている物: ストーリーの地図・プロジェクトボード（プロジェクトの全部のチケット）・ストーリーのボード（そのストーリーのチケットだけ）
+// タスクボードが見せている物: ストーリーの地図・プロジェクトボード（プロジェクトの全部のチケット）・ストーリーのボード（そのストーリーのチケットだけ）・ワークフロー
 export const STORY_MAP_SHOWN = { kind: "map" } as const
 export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
-export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
+export type ShownBoard =
+  | typeof STORY_MAP_SHOWN
+  | typeof PROJECT_BOARD_SHOWN
+  | { kind: "workflow" }
+  | { kind: "story"; story: string }
 
 // 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボード・ストーリーのボード・ストーリーの地図の順
-const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 1, map: 2 }
+const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, workflow: 1, story: 1, map: 2 }
 
 // from から to に替えるとき、to がどちらから入ってくるか（同じ段の間〈ストーリーのボードどうし〉は滑らせない）
 export type SlideFrom = "above" | "below" | "none"

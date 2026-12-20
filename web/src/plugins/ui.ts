@@ -135,10 +135,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
     ],
+    "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
-      "@matomezu/project-glossary:story-map-button",
       "@matomezu/workflow:story-map-button",
+      "@matomezu/project-glossary:story-map-button",
     ],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],

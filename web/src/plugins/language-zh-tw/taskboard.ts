@@ -5,6 +5,7 @@ export const ZH_TW_TASKBOARD = {
   "@matomezu/taskboard:complete ticket": "完成工單",
   "@matomezu/taskboard:Ticket completed mail": "工單已完成",
   "@matomezu/taskboard:Ticket completed: {ticket}": "已完成：{ticket}",
+  "@matomezu/taskboard:Workflow": "工作流程",
   "@matomezu/taskboard:project": "專案",
   "@matomezu/taskboard:add project": "新增專案",
   "@matomezu/taskboard:update project": "變更專案",
