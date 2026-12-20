@@ -307,7 +307,7 @@ export interface WorktreeNudgeAnswer {
 }
 
 // 読み口 source から、ワークルーム editor の参加者が、ワークルーム other の参加者の居る worktree を編集したときに、それぞれへ送る文。
-// 作業中の側は、その作業の aiNudgeRules が許すときだけ送る（作業が無ければ送る）。ほかのホストの側には文を作らない（そのホストが自分の参加者に送る）
+// 作業中の側は、その作業の aiNudgeRules が許すときだけ送る（作業が無ければ送る）。ほかのホストの側には文を作らない（同機ホストの、居るだけの AI には知らせない）
 export function worktreeNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,

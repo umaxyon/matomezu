@@ -22,6 +22,12 @@ import (
 // pairedWorlds は、入口を開いてペアリングした 2 つのホスト（a・b。AI の入口つき）を組み、両方がつながるまで待つ
 func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
+	return pairedWorldsOn(t, "", "")
+}
+
+// pairedWorldsOn は、pairedWorlds の、機の印が ma の a と mb の b（同機ホストを組むテスト用）
+func pairedWorldsOn(t *testing.T, ma, mb string) (as, bs *httptest.Server, a, b *Hub) {
+	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
 	bs, b = joinWorld(t, joinStore(t))
 	// 窓をつながずに運ぶので、重くてテストが長引いても、窓が無いとして断らないようにする（窓が無い間の断りは peer_window_test.go）
@@ -32,12 +38,13 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	}
 	var aStatus, bStatus HostStatus
 	for _, w := range []struct {
-		h    *Hub
-		name string
-		s    *HostStatus
-	}{{a, "a", &aStatus}, {b, "b", &bStatus}} {
+		h       *Hub
+		name    string
+		s       *HostStatus
+		machine string
+	}{{a, "a", &aStatus, ma}, {b, "b", &bStatus, mb}} {
 		saved := 0
-		testHost(t, w.h, 0, &saved)
+		testHostOn(t, w.h, 0, &saved, w.machine)
 		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`","@matomezu/base:user-name":"u`+w.name+`"}`)
 		*w.s = waitHost(t, w.h, func(s HostStatus) bool { return s.Open })
 	}
