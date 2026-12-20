@@ -78,6 +78,8 @@ export const DE_BASE = {
   "@matomezu/base:Stay here": "Hier bleiben",
   "@matomezu/base:Continue the tour": "Fortsetzen",
   "@matomezu/base:End tour": "Rundgang beenden",
+  "@matomezu/base:Fold the tour bubble": "Einklappen",
+  "@matomezu/base:Unfold the tour bubble": "Ausklappen",
   "@matomezu/base:Move through the tour": "Durch den Rundgang gehen",
   "@matomezu/base:Previous tour spot": "Vorheriger Punkt des Rundgangs",
   "@matomezu/base:Next tour spot": "Nächster Punkt des Rundgangs",

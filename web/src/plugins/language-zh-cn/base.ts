@@ -75,6 +75,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Stay here": "留在此处",
   "@matomezu/base:Continue the tour": "继续",
   "@matomezu/base:End tour": "结束导览",
+  "@matomezu/base:Fold the tour bubble": "收起",
+  "@matomezu/base:Unfold the tour bubble": "展开",
   "@matomezu/base:Move through the tour": "在导览中移动",
   "@matomezu/base:Previous tour spot": "上一个导览站点",
   "@matomezu/base:Next tour spot": "下一个导览站点",
