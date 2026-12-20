@@ -1,0 +1,13 @@
+{
+  "matomezu": {
+    "SessionStart": [{ "type": "command", "command": "matomezu antigravity hook model", "timeout": 30 }],
+    "PreInvocation": [{ "type": "command", "command": "matomezu antigravity hook prompt", "timeout": 30 }],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{ "type": "command", "command": "matomezu antigravity hook context-use", "timeout": 30 }]
+      }
+    ],
+    "Stop": [{ "type": "command", "command": "matomezu antigravity hook stop", "timeout": 30 }]
+  }
+}

@@ -34,13 +34,16 @@ func TestAIClientsMatchThePartGroups(t *testing.T) {
 	if c, ok := aiClientNamed("claude"); !ok || c.name != "claude-code" {
 		t.Errorf("claude: %+v %v", c, ok)
 	}
+	if c, ok := aiClientNamed("agy"); !ok || c.name != "antigravity" {
+		t.Errorf("agy: %+v %v", c, ok)
+	}
 	if _, err := aiPluginFor("gemini"); err == nil {
 		t.Error("an unknown AI program was accepted")
 	}
 	if _, err := aiPluginFor("opencode"); err == nil {
 		t.Error("opencode has no bundled plugin")
 	}
-	if got := aiClientNames(withPlugin); got != "claude-code or codex" {
+	if got := aiClientNames(withPlugin); got != "claude-code, codex or antigravity" {
 		t.Errorf("names: %q", got)
 	}
 }

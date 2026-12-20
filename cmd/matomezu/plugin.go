@@ -22,7 +22,7 @@ type pluginCmd struct {
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,claude-code,codex" help:"The AI client: claude (or claude-code) or codex."`
+	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy" help:"The AI client: claude (or claude-code), codex or antigravity (or agy)."`
 }
 
 func (c *pluginInstallCmd) Run() error {
@@ -99,9 +99,11 @@ func (c pluginTarget) change(enabled bool) error {
 type aiPlugin struct {
 	name, program, manifest                 string
 	list, listMarketplaces, install, update []string
-	status                                  func([]byte) (string, bool, error)
-	marketplacePath                         func([]byte) (string, bool, error)
-	setEnabled                              func(string, bool) error
+	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる）AI のプログラムの、入れる引数（置き場所を使うなら nil）
+	installFolder   func(dir string) []string
+	status          func([]byte) (string, bool, error)
+	marketplacePath func([]byte) (string, bool, error)
+	setEnabled      func(string, bool) error
 	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	afterUpdate func(executable, bundle string) string
 }
@@ -169,6 +171,9 @@ func (p aiPlugin) installBundled(executable string) error {
 	if err != nil {
 		return err
 	}
+	if p.installFolder != nil {
+		return p.installFromFolder(executable, dir, installed, bundled)
+	}
 	out, err := pluginOutput(executable, p.listMarketplaces...)
 	if err != nil {
 		return err
@@ -217,6 +222,31 @@ func (p aiPlugin) installBundled(executable string) error {
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
 	}
+	return nil
+}
+
+// installFromFolder は、置き場所を使わない AI のプログラムに、包みのフォルダ dir のプラグイン（版 bundled）を入れる（installed は入っている版。無ければ空）
+func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) error {
+	if installed == bundled {
+		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
+		return nil
+	}
+	if installed == "" {
+		fmt.Fprintf(os.Stderr, "Installing the bundled matomezu plugin in your %s settings.\n", p.program)
+	} else {
+		fmt.Fprintf(os.Stderr, "Updating the matomezu plugin for %s from %s to %s.\n", p.program, installed, bundled)
+	}
+	if err := runPluginCommand(executable, p.installFolder(dir)...); err != nil {
+		return err
+	}
+	got, enabled, err := p.installed(executable)
+	if err != nil {
+		return err
+	}
+	if got != bundled || !enabled {
+		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
+	}
+	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
 	return nil
 }
 
