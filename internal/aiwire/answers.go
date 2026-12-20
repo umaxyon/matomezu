@@ -106,6 +106,14 @@ type TurnBranch struct {
 	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
 }
 
+// Worktree は、フックが読んだ、あるフォルダの Git の worktree を見分ける値（パスは載せず、短くした物だけ）。
+// Local は同じ環境（プロセス id の範囲の印が同じ物）の中で比べる値。Cross は Windows と WSL をまたいで比べる値で、
+// Windows のドライブの上のときだけ持つ（WSL では /mnt/<ドライブ> の上のときだけ）
+type Worktree struct {
+	Local string `json:"local"`
+	Cross string `json:"cross,omitempty"`
+}
+
 // Awaiting は、GET /api/ai/awaiting の答え: AI の応えを待つアノテーションと、AI に渡す AI 編集チケット
 type Awaiting struct {
 	Awaiting []AwaitingItem  `json:"awaiting"`

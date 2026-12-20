@@ -1547,6 +1547,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "handoffDueIn",
     "workroomActivitiesFrom",
     "workroomMergeNudgeFrom",
+    "worktreeNudgeFrom",
     "workroomGoOnNudgeFrom",
     "workroomStallFrom",
     "workroomWaitNudgeFrom",

@@ -99,6 +99,7 @@ import {
   workroomStall,
   workroomWorkKey,
   workTitle,
+  worktreeNudge,
 } from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
@@ -541,6 +542,13 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuWorkroomMergeNudge?: (workroom: string, facts: string, branch: string) => string }
 ).matomezuWorkroomMergeNudge = (workroom, facts, branch) => workroomMergeNudge(assembled, workroom, facts, branch)
+
+// ワークルームの参加者が、ほかの参加者の居る worktree を編集したときに、それぞれへ送る文（editor と other は組の片方ずつの JSON。
+// 常駐が、編集のフックの知らせで使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorktreeNudge?: (editor: string, other: string) => string }).matomezuWorktreeNudge = (
+  editor,
+  other,
+) => worktreeNudge(assembled, editor, other)
 
 // ターンを終えようとするワークルームの参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子の JSON。常駐が、ターンの終わりのフックに答えるときに使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
