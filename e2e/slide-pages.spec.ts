@@ -1,6 +1,7 @@
 // スライドのバインダのページ一覧（ステージの左の縦の列）: サムネイルを並べ、押して開く・ドラッグで並べ替え・右クリックで ここに追加・複製・削除（確認つき）。ページタブには、バインダが 1 つのタブで出る
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { openFirstBook } from "./helpers/url"
 
 const page3 = (id: string, title: string) =>
@@ -207,5 +208,34 @@ test.describe("ほかのページから戻ったとき", () => {
     await page.getByRole("tab", { name: "スライド" }).click()
     await expect(pages.nth(2).locator("button")).toHaveAttribute("aria-current", "page")
     await expect(page.locator('[data-item="p3-t"]').first()).toBeVisible()
+  })
+})
+
+test.describe("書庫から開いたときの見え方", () => {
+  test.use({
+    books: [
+      testBook("b3", "スライドと図", [
+        testBinder("b3-slides", "スライド", SLIDE, page3("r1", "一枚目"), page3("r2", "二枚目")),
+        drawingPage("d3"),
+      ]),
+    ],
+  })
+
+  test("書庫から開いてそのままスライドが出ても、中身が届いたあとのページ一覧を除いた幅で、紙が左右の真ん中に収まる", async ({
+    page,
+  }) => {
+    await page.goto("/")
+    await openLibraryScreen(page)
+    await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "スライドと図" }).dblclick()
+    await expect(page.locator("[data-page-list]")).toBeVisible()
+    const stage = page.locator("section[data-tool]").first()
+    const sheet = stage.getByRole("img", { name: "紙" })
+    const centered = async () => {
+      const s = (await stage.boundingBox())!
+      const p = (await sheet.boundingBox())!
+      const [left, right] = [Math.round(p.x - s.x), Math.round(s.x + s.width - (p.x + p.width))]
+      return left > 0 && right > 0 && Math.abs(left - right) <= 1
+    }
+    await expect.poll(centered).toBe(true)
   })
 })
