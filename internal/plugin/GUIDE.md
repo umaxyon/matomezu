@@ -84,9 +84,9 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Manuals
 
-Register one enum value per book in `@matomezu/manual:manual`. Give it an ID owned by your plugin, a title key and an AI description. In `data`, supply a positive integer `version` and an `editions` object keyed by language tag. Include `en` as the fallback. Each edition has a `title` and a `pages` array. A page has a stable local `id`, a `title`, a page `type` and its `fields`. A binder has an `id`, a `title`, a `pageType`, its `pages` and optionally a `background` page. Keep local IDs consistent across editions. Bundle translations with the article. Language packs translate the interface separately.
+Register one enum value per book in `@matomezu/manual:manual`. Give it an ID owned by your plugin, a title key and an AI description. Bundle the translations of the book title, page titles and content with the article in the enum value’s `data`. The host selects its user’s language and falls back to English. Language packs translate the interface separately.
 
-Use up to 50 books per plugin and 1,000,000 UTF-16 code units of JSON per book across all editions. Each edition and each binder can contain up to 100 entries. Local IDs must be unique within an edition and contain 1–64 lowercase ASCII letters, digits or hyphens. A new edition keeps annotations on the text or objects they still refer to. If all targets disappear, their annotations disappear too.
+A new edition keeps annotations on the text or objects they still refer to. If all targets disappear, their annotations disappear too.
 
 The host distributes these read-only books in registration order after built-in manuals. Visitors and AI can read them. Include only public content and self-contained resources. Users can attach notes and marks. Disabling your plugin hides the books. Uninstalling it removes them and their annotations. Only built-in plugins can register a `runsOnCatalog` action.
 
