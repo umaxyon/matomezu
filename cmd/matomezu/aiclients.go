@@ -5,10 +5,12 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
@@ -27,6 +29,8 @@ type aiClient struct {
 	partManifest   string
 	// splitAnswer は、部品のフックが答えを talked --format split の形で読むか（偽なら Claude Code のフックの形）
 	splitAnswer bool
+	// hookFailed は、部品の行を読めなかったフックの答えを、その AI のプログラムの形で書く物（原因の部品と直し方 text を渡す。nil なら splitAnswer の形）
+	hookFailed func(out io.Writer, text string)
 	// plugin は、matomezu plugin install・enable・disable と update が扱う、同梱のプラグイン（AI のプログラムが npm から入れるなら nil）
 	plugin func() aiPlugin
 	// parts は、同梱のプラグインでなく、AI のプログラムの設定に npm のパッケージを書いて部品を入れる物（uninstall と update が扱う。plugin と一緒には持たない）
@@ -91,6 +95,20 @@ var aiClients = []aiClient{
 	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
+	{
+		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, hookFailed: antigravityPartFailed, run: antigravityRun,
+		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
+		plugin: func() aiPlugin {
+			return aiPlugin{
+				name: "antigravity", program: "agy", manifest: agyprogram.ManifestDir,
+				list: agyprogram.ListPlugins, installFolder: agyprogram.InstallPlugin, installNote: antigravityAfterInstall,
+				status: agyprogram.PluginStatus,
+				setEnabled: func(executable string, enabled bool) error {
+					return runPluginCommand(executable, agyprogram.SetEnabledArgs(enabled)...)
+				},
+			}
+		},
+	},
 }
 
 // aiClientNamed は、名前 name（部品の組の名前か、受ける別名）の AI のプログラム

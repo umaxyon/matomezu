@@ -28,6 +28,7 @@ type cli struct {
 	Run             runCmd             `cmd:"" help:"Start an AI program (codex) in matomezu's terminal, so that matomezu can wake its conversation even without the shared background server. Pass the program's own options after its name. Not available on Windows."`
 	Codex           codexCmd           `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
 	Opencode        opencodeCmd        `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, hooks and watch, and the command that hands wake notices to an opencode conversation)."`
+	Antigravity     antigravityCmd     `cmd:"" part:"" help:"Commands that matomezu's Antigravity plugin runs (its MCP and hooks)."`
 	PluginPath      pluginPathCmd      `cmd:"" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program, to add it from (such as claude plugin marketplace add)."`
 	Plugin          pluginCmd          `cmd:"" help:"Manage matomezu plugins for AI clients."`
 	NewPlugin       newPluginCmd       `cmd:"" name:"new-plugin" help:"Write a new developer project of a matomezu plugin (types, a small example and a test) into a folder."`

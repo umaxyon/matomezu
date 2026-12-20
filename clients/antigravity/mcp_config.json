@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "matomezu": {
+      "command": "matomezu",
+      "args": ["antigravity", "mcp"]
+    }
+  }
+}
