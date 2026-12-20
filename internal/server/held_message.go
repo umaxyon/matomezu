@@ -333,6 +333,9 @@ func heldDetail(label, reason, screen string, behind bool) string {
 		why = "host " + label + " did not answer"
 	}
 	if behind {
+		if reason == "" {
+			why = "they have not been sent again since this host started"
+		}
 		return "earlier messages to host " + label + " wait to be sent again (" + why + "); this one waits behind them and is sent after them"
 	}
 	return why + "; this host keeps the message and sends it again when that host can take it"
