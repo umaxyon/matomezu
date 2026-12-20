@@ -8,7 +8,17 @@
 // コマンドが出ているステージならブラウザの拡大は止める）
 // 知らせた iframe の文書でも、選んだ字の上の押しは外の文書と同じに扱う（字の HTML のドラッグを始めない）
 
-import { memo, type PointerEvent, useCallback, useContext, useEffect, useRef, useState, type WheelEvent } from "react"
+import {
+  memo,
+  type PointerEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type WheelEvent,
+} from "react"
 import { NO_PAPER, NO_STAGE, NOTHING_OPENED, paperOf } from "../../../core/stage"
 import { NO_TOOL } from "../../../core/tools"
 import { workspaceOf } from "../../../core/window"
@@ -89,6 +99,13 @@ function StageBody({ id }: { id: string }) {
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)
   useHeldResize(ref, view => resizeStage(id, view), useContext(ScreenSlidingContext))
+  // 開いたら、描く前にその場で表示領域を測って知らせる（ページ一覧の出入りで幅が変わる。ステージは測ってから初めの位置に合わせる）
+  const opened = stage === NO_STAGE ? NO_STAGE : stage.opened
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (opened === NO_STAGE || !el || (el.clientWidth === 0 && el.clientHeight === 0)) return
+    resizeStage(id, { w: el.clientWidth, h: el.clientHeight })
+  }, [id, opened, resizeStage])
   const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps })
   wheel.current = { zoom: wheelZoom, keepsPan: keeps }
   const latch = useRef<WheelLatch | null>(null) // 一続きの回しで決めた、ホイールを受ける物

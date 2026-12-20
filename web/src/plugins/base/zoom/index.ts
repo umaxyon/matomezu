@@ -2,7 +2,7 @@
 // ホイールの拡大縮小のコマンドは、回した量に合わせて倍率をかける（wheelZoom。ステージの Ctrl+ホイールは stage/StageView.tsx が、
 // 拡大縮小の帯の上のホイールは ZoomBar が、回した量と位置をそのまま渡す）。
 // 拡大・縮小は、表示領域の中の点 at の下の紙の点を動かさない（null なら表示領域の真ん中。Ctrl+ホイールはポインタの下を渡す）。
-// 開いたときの見え方（倍率 100%・初めの位置。中身の載った印刷区画の左上が表示領域の左上）に戻すコマンド（キーの既定は Home）と、ページの紙全体を表示領域に収めるコマンド（ZOOM_MIN より小さくはしない）。
+// 開いたときの見え方（倍率 100%・初めの位置。中身の載った印刷区画の左上が表示領域の左上。紙の幅が入らなければ、入る倍率で左右の真ん中。core/stage-viewport.ts の resetView）に戻すコマンド（キーの既定は Home）と、ページの紙全体を表示領域に収めるコマンド（ZOOM_MIN より小さくはしない）。
 // スクロールする所で描くページ（base/scroll-surface）では、ずらす量を使わず倍率だけを変え、当て所を保つのはビューがする（見せる所はプラグイン状態でビューに頼む）。戻すは倍率 1 で中身の左上を出し、
 // 収めるは中身の全体が入る倍率（ZOOM_MIN より小さくはしない）で中身の左上を出す（入らなければ上の端から見せる）
 
@@ -10,7 +10,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point, Size } from "../../../core/geom"
 import { extentOf, NO_PAPER, paperOf, type Stage } from "../../../core/stage"
 import { panBy, resetView, zoomTo } from "../../../core/stage-viewport"
-import { MARGIN, ZOOM_MAX, ZOOM_MIN, zoomInRange } from "../../../core/viewport"
+import { FIT_PAD, MARGIN, ZOOM_MAX, ZOOM_MIN, zoomInRange } from "../../../core/viewport"
 import type { BoundPlaceActions } from "../../../store/actions"
 import { type CommandContext, calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
@@ -19,8 +19,6 @@ import { nextZoomStep, wheelScale } from "./wheel"
 
 export { isZoomWheel, nextZoomStep, wheelScale } from "./wheel"
 export { ZOOM_MAX, ZOOM_MIN }
-
-const FIT_PAD = 24 // 全体を収めるときに、紙の周りに残す表示領域の余白（px）
 
 // 倍率を範囲に収め、1% 単位にする
 const clampZoom = (zoom: number): number => Math.round(zoomInRange(zoom) * 100) / 100
