@@ -98,14 +98,15 @@ function StageBody({ id }: { id: string }) {
   )
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)
-  useHeldResize(ref, view => resizeStage(id, view), useContext(ScreenSlidingContext))
-  // 開いたら、描く前にその場で表示領域を測って知らせる（ページ一覧の出入りで幅が変わる。ステージは測ってから初めの位置に合わせる）
+  // 中身が届くまでは、表示領域の大きさを知らせない（その間はステージの周りの行と列を出さないので、届いたあとの大きさと違う）
+  useHeldResize(ref, view => held && resizeStage(id, view), useContext(ScreenSlidingContext))
+  // 開いたら（中身が届いたら）、描く前にその場で表示領域を測って知らせる（ページ一覧の出入りで幅が変わる。ステージは測ってから初めの位置に合わせる）
   const opened = stage === NO_STAGE ? NO_STAGE : stage.opened
   useLayoutEffect(() => {
     const el = ref.current
-    if (opened === NO_STAGE || !el || (el.clientWidth === 0 && el.clientHeight === 0)) return
+    if (opened === NO_STAGE || !held || !el || (el.clientWidth === 0 && el.clientHeight === 0)) return
     resizeStage(id, { w: el.clientWidth, h: el.clientHeight })
-  }, [id, opened, resizeStage])
+  }, [id, opened, held, resizeStage])
   const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps })
   wheel.current = { zoom: wheelZoom, keepsPan: keeps }
   const latch = useRef<WheelLatch | null>(null) // 一続きの回しで決めた、ホイールを受ける物
