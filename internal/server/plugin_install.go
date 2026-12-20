@@ -175,16 +175,38 @@ func (h *Hub) UninstallPlugin(id string) error {
 		putBack()
 		return err
 	}
+	removed, err := h.removedCatalogBooks(id)
+	if err != nil {
+		putBack()
+		return err
+	}
+	plan, err := h.planWrites(removed, "", "", stamp(), "")
+	if err != nil {
+		putBack()
+		return err
+	}
+	if plan != nil {
+		plan.quiet = true
+		plan.untouched = true
+		plan.batch.Settings = batch.Settings
+		batch = plan.batch
+	}
 	kept, err := h.annotationsWithout(id)
 	if err != nil {
 		putBack()
 		return err
 	}
-	if err := h.heldAnnotationsKept(&batch, func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+	if err := h.heldAnnotationsKept(&batch, func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+		if _, gone := removed.BookAnnotations[on.Book]; gone {
+			return nil, false, nil
+		}
 		return h.engine.AnnotationsWithout(id, body)
 	}); err != nil {
 		putBack()
 		return err
+	}
+	for page := range removed.Annotations {
+		delete(kept, page)
 	}
 	pages := slices.Sorted(maps.Keys(kept))
 	for _, page := range pages {
@@ -196,7 +218,7 @@ func (h *Hub) UninstallPlugin(id string) error {
 		putBack()
 		return err
 	}
-	if batch.Settings != nil || len(batch.Annotations) > 0 || len(batch.RecordAnnotations) > 0 || len(batch.BookAnnotations) > 0 {
+	if plan != nil || batch.Settings != nil || len(batch.Annotations) > 0 || len(batch.RecordAnnotations) > 0 || len(batch.BookAnnotations) > 0 {
 		if err := h.store.Apply(batch); err != nil {
 			h.unassemble()
 			putBack()
@@ -208,6 +230,9 @@ func (h *Hub) UninstallPlugin(id string) error {
 	}
 	for _, page := range pages {
 		h.applyAnnotations(page, kept[page])
+	}
+	if plan != nil {
+		h.applyWrites(plan, removed, Perform{}, "host", "")
 	}
 	h.holdHeldAnnotations(batch)
 	h.dropped = slices.DeleteFunc(h.dropped, func(d droppedPlugin) bool { return d.dir == dir })

@@ -82,6 +82,14 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - If a plugin breaks the screen, `matomezu list-plugins` lists the installed plugins, `matomezu disable-plugin <id>` turns one off (turn it on again in the settings), and `matomezu reset-ui-mapping` puts the screen's parts back to the default arrangement (the parts you moved or hid are put back too). Run them yourself in a terminal: they refuse when an AI program runs them.
 - To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
 
+## Manuals
+
+Register one enum value per book in `@matomezu/manual:manual`. Give it an ID owned by your plugin, a title key and an AI description. In `data`, supply a positive integer `version` and an `editions` object keyed by language tag. Include `en` as the fallback. Each edition has a `title` and a `pages` array. A page has a stable local `id`, a `title`, a page `type` and its `fields`. A binder has an `id`, a `title`, a `pageType`, its `pages` and optionally a `background` page. Keep local IDs consistent across editions. Bundle translations with the article. Language packs translate the interface separately.
+
+Use up to 50 books per plugin and 1,000,000 UTF-16 code units of JSON per book across all editions. Each edition and each binder can contain up to 100 entries. Local IDs must be unique within an edition and contain 1–64 lowercase ASCII letters, digits or hyphens. A new edition keeps annotations on the text or objects they still refer to. If all targets disappear, their annotations disappear too.
+
+The host distributes these read-only books in registration order after built-in manuals. Visitors and AI can read them. Include only public content and self-contained resources. Users can attach notes and marks. Disabling your plugin hides the books. Uninstalling it removes them and their annotations. Only built-in plugins can register a `runsOnCatalog` action.
+
 ## Tests
 
 - `createMatomezu({ plugins: [...BUILTIN, PLUGIN], controlCenter: BUILTIN_CONTROL_CENTER })` from `matomezu/testing` builds the whole matomezu with your plugin, enabled. It checks your definitions as the host does, so a broken one fails here first.

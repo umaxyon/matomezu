@@ -11,6 +11,7 @@ import {
   pagesOf,
 } from "./book"
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
+import { enumValuesOf } from "./enum"
 import {
   type AnyEntryRef,
   binderFolderOf,
@@ -433,15 +434,18 @@ export function readLibrary(
   catalog: CoreCatalog,
   allPages: readonly unknown[],
   allFolders: readonly unknown[],
-  given: { unreadable?: ReadonlySet<string>; metaRows?: true } = {},
+  given: { unreadable?: ReadonlySet<string>; metaRows?: true; window?: true } = {},
 ): LibraryRead {
   const { unreadable = new Set<string>(), metaRows } = given
   const { pageRows, folderRows } = outsideUnreadable(allPages, allFolders)
-  const all = rawBooksOf(pageRows, folderRows).filter(b => !unreadable.has(String((b as { id?: unknown } | null)?.id)))
+  const open = homeAndFoldersOf(folderRows)
+  // 登録が無い間も原本は保管する。窓は中身を持たず、再び組んだときに常駐から読み直す。
+  const skipped = new Set(unreadable)
+  if (given.window) for (const id of Object.keys(catalogBooksOf(catalog, open).hidden)) skipped.add(id)
+  const all = rawBooksOf(pageRows, folderRows).filter(b => !skipped.has(String((b as { id?: unknown } | null)?.id)))
   const unheld = metaRows ? all.filter(hasMetaRow) : []
   const checked = checkBooks(catalog, unheld.length > 0 ? all.filter(b => !unheld.includes(b)) : all)
   const tables = tablesOf(checked.books)
-  const open = homeAndFoldersOf(folderRows)
   if (open.length === 0 && unheld.length === 0) return { library: tables, ...checked }
   const pages: Record<string, PageRow> = { ...tables.pages }
   const folders: Record<string, Folder> = { ...tables.folders }
@@ -693,4 +697,21 @@ function refOf(e: unknown, trash = false): AnyEntryRef | undefined {
   return kind === "page" || kind === "binder" || kind === "book" || kind === "folder"
     ? ({ kind, id } as AnyEntryRef)
     : undefined
+}
+
+// 配布元を判定し、登録が無い間は原本を隠す。窓と常駐が同じ行から決める。
+export function catalogBooksOf(catalog: CoreCatalog, folders: readonly Folder[]) {
+  const hidden: Record<string, true> = {}
+  const providers: Record<string, string> = {}
+  for (const f of folders) {
+    if (f.folderRole !== "backyard") continue
+    const required = catalog.backyards.get(f.backyard)?.requiresValue
+    if (!required) continue
+    const ids = new Set(enumValuesOf(catalog, required).map(v => v.id))
+    for (const e of f.lineup) {
+      providers[e.id] = splitId(e.workKey.id).owner ?? ""
+      if (e.workKey.subject !== required || !ids.has(e.workKey.id)) hidden[e.id] = true
+    }
+  }
+  return { hidden, providers }
 }

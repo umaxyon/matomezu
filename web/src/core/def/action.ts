@@ -144,6 +144,8 @@ export interface ActionContext {
   received?: Received
   // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
+  // 常駐が台帳の値ごとに行うときの値の id（呼び手の引数にはしない）
+  catalogValue?: string
   talkedWorkroom?: string
   // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
   // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない
@@ -369,6 +371,7 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
+  runsOnCatalog?: T extends "library" ? string : never // 起動・台帳・言語変更時、指定の列挙の値ごとに行う
   // 画面の窓を開いて常駐につながったときに、その窓のアクターとして 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null

@@ -31,11 +31,11 @@ func (h *Hub) unshown(id string) bool {
 // outOfSight は、エントリ id が、AI と CLI に見せない物か: ゴミ箱の中か、読めない物のフォルダの中に在るか、確かめる関数が開けないとしたブック（読めないブック）か、その中に在るか、
 // 隠しページ（ページメタの hidden。中身は在るが、無い物として扱う）か、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）か（h.mu を持って呼ぶ）
 func (h *Hub) outOfSight(id string) bool {
-	if h.bookWarnings[id].Unreadable || h.pages[id].hidden || h.hiddenOnlyBinder(id) {
+	if h.catalogHidden[id] || h.bookWarnings[id].Unreadable || h.pages[id].hidden || h.hiddenOnlyBinder(id) {
 		return true
 	}
 	for _, at := range h.foldersAbove(id) {
-		if at == storage.TrashID || at == storage.UnreadableID || h.bookWarnings[at].Unreadable {
+		if at == storage.TrashID || at == storage.UnreadableID || h.catalogHidden[at] || h.bookWarnings[at].Unreadable {
 			return true
 		}
 	}

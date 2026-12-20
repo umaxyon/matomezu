@@ -68,6 +68,7 @@ type Input struct {
 	// Received は、レシーバーを届いた 1 通から行うときだけの、その 1 通（バルクはそのレシーバー 1 つ）
 	Received *Received `json:"received,omitempty"`
 	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
+	CatalogValue   string `json:"catalogValue,omitempty"`
 	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
 	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。走った時間がこれを超えたら打ち切って断る
 	TimeoutSec int `json:"-"`

@@ -19,6 +19,7 @@ import { ZH_CN_IMAGE } from "./image"
 import { kit } from "./kit"
 import { ZH_CN_LINE } from "./line"
 import { ZH_CN_LIST } from "./list"
+import { ZH_CN_MANUAL } from "./manual"
 import { ZH_CN_MARKDOWN } from "./markdown"
 import { ZH_CN_NETWORK } from "./network"
 import { ZH_CN_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_DATA,
   ...ZH_CN_RELEASE_NOTES,
   ...ZH_CN_WORKROOM_NOTE,
+  ...ZH_CN_MANUAL,
   ...ZH_CN_PROJECT_GLOSSARY,
   ...ZH_CN_WORKFLOW,
   ...ZH_CN_TASKBOARD,

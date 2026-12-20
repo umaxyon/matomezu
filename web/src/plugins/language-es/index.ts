@@ -19,6 +19,7 @@ import { ES_IMAGE } from "./image"
 import { kit } from "./kit"
 import { ES_LINE } from "./line"
 import { ES_LIST } from "./list"
+import { ES_MANUAL } from "./manual"
 import { ES_MARKDOWN } from "./markdown"
 import { ES_NETWORK } from "./network"
 import { ES_PAPER } from "./paper"
@@ -63,6 +64,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_DATA,
   ...ES_RELEASE_NOTES,
   ...ES_WORKROOM_NOTE,
+  ...ES_MANUAL,
   ...ES_PROJECT_GLOSSARY,
   ...ES_WORKFLOW,
   ...ES_TASKBOARD,

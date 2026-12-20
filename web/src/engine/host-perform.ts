@@ -86,6 +86,7 @@ export interface Input {
   annotations?: Readonly<Record<string, unknown>> // 要るブックのページのアノテーション（ページの id → 並び）
   counters?: unknown // 番号を振る種類の、区切りごとの次の番号（種類の id → 区切り → 次の番号。対象がその種類か、writes にその種類を書いたアクションのとき）
   records?: unknown // 対象の定義が足した種類のレコード（種類の id → id → レコード。レコードが対象のアクションのとき、宛先と読むだけの種類）
+  catalogValue?: string
   actor?: WireActor // 頼んだ者（無ければ利用者。AI は入っているワークルームの id を持つ）
   talkedWorkroom?: string // 利用者トリガートークで行うときの、話した AI のワークルームの id（常駐が入れる。NO_WORKROOM なら入っていない）
   received?: Received // レシーバーを、届いた 1 通から行うときの、その 1 通（常駐が入れる。バルクはそのレシーバー 1 つ）
@@ -264,6 +265,7 @@ export function perform(of: Assembled, input: Input): Output {
       controlCenter,
       lang: langFor(input.actions[0]?.lang),
       actor,
+      ...(input.catalogValue ? { catalogValue: input.catalogValue } : {}),
       ...(input.received ? { received: input.received } : {}),
       ...(input.talkedWorkroom ? { talkedWorkroom: input.talkedWorkroom } : {}),
     },
