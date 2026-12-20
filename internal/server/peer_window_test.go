@@ -4,6 +4,7 @@ package server
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,5 +77,18 @@ func TestNoWindowRefusesEnvelopes(t *testing.T) {
 	}
 	if got := undeliveredReason("no-window"); got != reasonNoWindow {
 		t.Errorf("undeliveredReason(no-window) = %q", got)
+	}
+}
+
+// 窓が無いので封筒を断るとき、常駐の画面の URL（Options.URL）を添える
+func TestNoWindowTellsTheScreenURL(t *testing.T) {
+	t.Parallel()
+	_, hub := newServerOn(t, Options{URL: "http://127.0.0.1:5399/"}, joinStore(t))
+	u := hub.screenURL.Load()
+	if u == nil || *u != "http://127.0.0.1:5399/" {
+		t.Fatalf("screen URL = %v", u)
+	}
+	if got := noWindowDetail(*u); !strings.Contains(got, "(its screen is at http://127.0.0.1:5399/ on that machine)") {
+		t.Fatalf("detail = %q", got)
 	}
 }

@@ -90,6 +90,26 @@ export const NETWORK_MESSAGES = defineMessages({
   Close: { en: "Close", ja: "閉じる" },
   "Undelivered messages": { en: "Undelivered messages", ja: "未配達のメッセージ" },
   "{count} undelivered messages": { en: "{count} undelivered messages", ja: "未配達のメッセージ {count} 通" },
+  "No matomezu screen was open on that host, so they have not arrived": {
+    en: "No matomezu screen was open on that host, so they have not arrived",
+    ja: "相手のホストで matomezu の画面が開いていなかったので、届いていません",
+  },
+  "On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI": {
+    en: "On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI",
+    ja: "送信先にて {screen} がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  },
+  "On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI": {
+    en: "On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI",
+    ja: "送信先にて matomezu の画面がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  },
+  "That host could not be reached, so they have not arrived": {
+    en: "That host could not be reached, so they have not arrived",
+    ja: "相手のホストにつながらなかったので、届いていません",
+  },
+  "That host did not answer, so they have not arrived": {
+    en: "That host did not answer, so they have not arrived",
+    ja: "相手のホストが答えなかったので、届いていません",
+  },
   "They are sent again when this host connects with that host (dropped after 24 hours)": {
     en: "They are sent again when this host connects with that host (dropped after 24 hours)",
     ja: "つながったら送り直します（24 時間で捨てます）",
