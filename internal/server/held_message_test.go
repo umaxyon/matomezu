@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,6 +42,38 @@ func heldCount(h *Hub) int {
 	return n
 }
 
+// heldLogOf は、ホスト h が常駐のログに書く、未配達のメッセージの出来事を受ける所にする（h がまだ何も書いていないうちに呼ぶ）
+func heldLogOf(h *Hub) *lockedLog {
+	l := &lockedLog{}
+	h.hostQueues.log = l
+	return l
+}
+
+// lockedLog は、いくつもの goroutine から書かれるログ
+type lockedLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+// count は、ログのうち want を含む行の数
+func (l *lockedLog) count(want string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for line := range strings.Lines(l.b.String()) {
+		if strings.Contains(line, want) {
+			n++
+		}
+	}
+	return n
+}
+
 // 受けるホストに窓が無ければ、送ったホストが持ち（delivers: host-returns）、あとから送った物も後ろに並べる。窓が開いたら（受けたホストがつながりを確かめ直し）、送った順に 1 通ずつ届く
 func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	t.Parallel()
@@ -49,6 +83,7 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
 	closeWindows(b)
 	slowRetries(a)
+	alog, blog := heldLogOf(a), heldLogOf(b)
 	for _, text := range []string{"1 通目", "2 通目"} {
 		if sent := sendTo(t, as.URL, s1, lb, "s2", text); !sent.OK || !sent.Queued || sent.Delivers != aiwire.DeliversHostReturns {
 			t.Fatalf("sent %s = %+v", text, sent)
@@ -63,6 +98,14 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	c := b.Join("")
 	defer b.Leave(c.conn)
 	waitFor(t, "both arrive", func() bool { return len(pendingNow(b)) == 2 && heldCount(a) == 0 })
+	// 常駐のログ: 送ったホストは、届かなかった理由を 1 回と、届き終わったことを書き、受けたホストは、窓が無いので断ったことを 1 回書く
+	waitFor(t, "the log of the carried messages", func() bool { return alog.count("took 2 held messages") == 1 })
+	if n := alog.count("did not take them: no-window"); n != 1 {
+		t.Fatalf("no-window lines = %d\n%s", n, alog.b.String())
+	}
+	if n := blog.count("refused a message from host " + la); n != 1 {
+		t.Fatalf("refused lines = %d\n%s", n, blog.b.String())
+	}
 	got := approvedWakes(t, b, "200")
 	want := []string{`matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "1 通目"` + messageWorkflow, `matomezu from AI "s1" on host "` + la + `" ` + asUserMark + `: "2 通目"` + messageWorkflow}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
@@ -82,7 +125,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	if got := b.receiveEnvelope(env); !got.OK || !got.AwaitsUser || got.Delivers != aiwire.DeliversUnknown {
 		t.Fatalf("received = %+v", got)
 	}
-	a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, time.Now(), false)
+	a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
 	a.resendHeldMessages(b.selfHostID(), true)
 	if n := heldCount(a); n != 0 {
 		t.Fatalf("held = %d", n)
@@ -99,9 +142,10 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
 	joinedIn(t, bs.URL, "LB", "200", "SB", "s2")
+	alog := heldLogOf(a)
 	hold := func(to, text string, at time.Time) {
 		env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: to}, Text: text, Sender: "ai"}
-		a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, at, false)
+		a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, at, reasonUnreachable)
 	}
 	hold("nobody", "誰も", time.Now())
 	hold("s2", "古い", time.Now().Add(-heldMessageTTL))
@@ -116,6 +160,26 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	}
 	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {
 		t.Fatalf("it arrived: %q", got)
+	}
+	if alog.count("dropped a message to host "+lb) != 2 || alog.count("took ") != 0 {
+		t.Fatalf("log = %s", alog.b.String())
+	}
+}
+
+// 届かない理由は、変わったときだけ常駐のログに書く
+func TestTheHeldReasonIsLoggedWhenItChanges(t *testing.T) {
+	t.Parallel()
+	hq := &heldQueue{label: "B"}
+	got := []string{}
+	for _, reason := range []string{reasonNoAnswer, reasonNoAnswer, "", reasonNoWindow, reasonNoWindow} {
+		got = append(got, heldReasonLineLocked("abcdef0123", hq, reason))
+	}
+	want := []string{"host B (abcdef01) did not take them: no-answer; they are sent again later", "", "", "host B (abcdef01) did not take them: no-window; they are sent again later (before: no-answer)", ""}
+	if !slices.Equal(got, want) {
+		t.Fatalf("lines = %q", got)
+	}
+	if line := heldCarriedLine("abcdef0123", hq, time.Now()); line != "" {
+		t.Fatalf("carried nothing: %q", line)
 	}
 }
 
@@ -173,7 +237,7 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
 	rows := a.HostPeers().Paired[0].HeldMessages
 	if len(rows) != 1 || rows[0].From != "s1" || rows[0].To != "s2" || rows[0].Gist != "やあ" {
 		t.Fatalf("held = %+v", rows)
@@ -241,12 +305,12 @@ func TestHeldMessagesHaveALimit(t *testing.T) {
 	d := delivery{envelope: Envelope{To: WorkroomAddress{Host: unknown, Workroom: "s2"}, Text: "x"}, toHost: unknown, host: "C"}
 	for range heldMessagesMax {
 		d.envelope.ID = newEnvelopeID()
-		if sent, _ := a.addHeldMessage(d, time.Now(), false); !sent.OK {
+		if sent, _ := a.addHeldMessage(d, time.Now(), reasonUnreachable); !sent.OK {
 			t.Fatalf("sent = %+v", sent)
 		}
 	}
 	d.envelope.ID = newEnvelopeID()
-	if sent, added := a.addHeldMessage(d, time.Now(), false); sent.OK || sent.Reason != "unreachable" || !added {
+	if sent, added := a.addHeldMessage(d, time.Now(), reasonUnreachable); sent.OK || sent.Reason != "unreachable" || !added {
 		t.Fatalf("sent = %+v", sent)
 	}
 	if n := heldCount(a); n != heldMessagesMax {
@@ -266,7 +330,7 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), false)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
 	if n, rows := heldCount(a), a.HostPeers().Paired[0].HeldMessages; n != 2 || len(rows) != 1 {
 		t.Fatalf("held = %d, rows = %+v", n, rows)
 	}

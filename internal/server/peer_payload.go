@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -37,6 +38,7 @@ type hostQueues struct {
 	receivedOrder []string
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
+	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
 }
 
 // 断りの理由のうち、ほかのホストとのやり取りと AI 間メッセージで使う物（届かなかった結果の先へ渡す物は、このどれか）
