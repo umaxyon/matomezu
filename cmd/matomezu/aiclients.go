@@ -96,7 +96,7 @@ var aiClients = []aiClient{
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 	{
-		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, hookFailed: antigravityPartFailed,
+		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{

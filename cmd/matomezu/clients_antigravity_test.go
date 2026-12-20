@@ -254,3 +254,36 @@ func TestStdinAgyInputFromParent(t *testing.T) {
 		t.Fatalf("got %+v", in)
 	}
 }
+
+// matomezu run の中では、フックが出来事を知らせる: ターンの頭は turn、続く呼び出しとツールは tool、会話の始まりは session。
+// ターンの終わりの idle は、AI を続けさせないときだけ知らせる（続けさせたターンは動いている）
+func TestAntigravityHooksTellRun(t *testing.T) {
+	cases := []struct {
+		name    string
+		sample  string
+		run     func(agyHooks, agyprogram.Input) []byte
+		handoff string
+		want    []string
+	}{
+		{"turn start", "PreInvocation", agyHooks.prompt, "", []string{"turn"}},
+		{"later call", "PreInvocation-later", agyHooks.prompt, "", []string{"tool"}},
+		{"conversation start", "SessionStart", agyHooks.model, "", []string{"session"}},
+		{"tool used", "PostToolUse", agyHooks.contextUse, "", []string{"tool"}},
+		{"turn end", "Stop", agyHooks.stop, "", []string{"idle"}},
+		{"turn kept going", "Stop", agyHooks.stop, `{"text":"go on with the work"}`, nil},
+	}
+	for _, c := range cases {
+		h, _ := fakeAgyHooks(map[string]string{"api/ai/handoff-due": c.handoff})
+		var told []string
+		h.run = func(event, session string) {
+			if session == "" {
+				t.Errorf("%s: %s without the session", c.name, event)
+			}
+			told = append(told, event)
+		}
+		c.run(h, agySample(t, c.sample))
+		if !slices.Equal(told, c.want) {
+			t.Errorf("%s: told %v, want %v", c.name, told, c.want)
+		}
+	}
+}

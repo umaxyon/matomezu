@@ -4,18 +4,56 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 // antigravityCmd は、Antigravity のプラグインが呼ぶコマンドの組
 type antigravityCmd struct {
-	MCP  antigravityMCPCmd  `cmd:"" name:"mcp" help:"Serve the MCP tools for Antigravity."`
-	Hook antigravityHookCmd `cmd:"" hook:"" help:"Antigravity's hooks (the hook's JSON on stdin; each prints one JSON that Antigravity reads)."`
+	MCP     antigravityMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Antigravity."`
+	Hook    antigravityHookCmd    `cmd:"" hook:"" help:"Antigravity's hooks (the hook's JSON on stdin; each prints one JSON that Antigravity reads)."`
+	Watch   antigravityWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Antigravity process --host to its conversations (matomezu run starts it)."`
+	Deliver antigravityDeliverCmd `cmd:"" help:"Hand a wake notice to an Antigravity conversation, typed into its input by matomezu run (Antigravity must run in it): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when that conversation is not there, 1 when it failed."`
+}
+
+// antigravityRun は、matomezu run antigravity の事情（割り込まれたターンの終わりにはフックが来ないので、画面で見る）
+var antigravityRun = &ptyProgram{
+	command:        agyprogram.RunCommand,
+	watch:          agyprogram.WatchArgs,
+	clears:         agyprogram.ClearCommands,
+	promptShown:    agyprogram.PromptShown,
+	interruptIdles: true,
+}
+
+type antigravityWatchCmd struct {
+	Host string `required:"" help:"Process id of the Antigravity whose conversations get the notices."`
+}
+
+// Run は、Antigravity のプロセス Host の起こす知らせを、その会話に渡す
+func (c antigravityWatchCmd) Run() error {
+	return (&watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
+}
+
+type antigravityDeliverCmd struct{}
+
+// Run は、標準入力の本文を、MATOMEZU_SESSION の Antigravity の会話に渡す: matomezu run の疑似端末の中で、matomezu run に CLIプロンプトへ打たせる
+// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す）
+func (antigravityDeliverCmd) Run() error {
+	return deliverWith("antigravity deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+		socket := runSocket()
+		if socket == "" {
+			return false, false, errors.New("Antigravity does not run in matomezu run")
+		}
+		got, err := ptyrun.Type(ctx, socket, session, text)
+		return got == ptyrun.Delivered, got == ptyrun.Absent, err
+	})
 }
 
 type antigravityMCPCmd struct{}
@@ -45,12 +83,31 @@ type agyHooks struct {
 	notes func(session string) string // 待つアノテーションの文
 	ren   func(dir, name string)      // 作業名を ADE のワークスペースの表示名に書く（nil なら書かない）
 	part  *aiwire.PartMismatch        // 部品が、それを動かすこの matomezu より新しい事（新しくない・分からないなら nil）
+	host  string                      // 常駐に添える Antigravity のプロセス id（分からなければ空）
+	run   func(event, session string) // matomezu run にフックの出来事を知らせる（中でなければ何もしない。nil なら知らせない）
+}
+
+// input は、フックの入力 in を、常駐に添える Antigravity のプロセス id を付けて読み替え、matomezu run にフックの出来事を知らせる（ターンの終わりは stop が知らせる）
+func (h agyHooks) input(in agyprogram.Input) hookInput {
+	hook := antigravityHookInput(in)
+	hook.Host = h.host
+	if event := agyprogram.RunEvent(in); h.run != nil && event != agyprogram.RunEventIdle {
+		h.run(event, hook.SessionID)
+	}
+	return hook
 }
 
 // liveAgyHooks は、立っている常駐を使う口
 func liveAgyHooks(part *aiwire.PartMismatch) agyHooks {
+	run := findRun()
+	host := run.host
+	if host == "" {
+		host = hostProcess()
+	}
 	return agyHooks{
-		api: runningAPI,
+		host: host,
+		run:  run.notify,
+		api:  runningAPI,
 		notes: func(session string) string {
 			var b bytes.Buffer
 			writeAnnotations(&b, session)
@@ -64,8 +121,8 @@ func liveAgyHooks(part *aiwire.PartMismatch) agyHooks {
 // agyHookInputEnv は、開発の実行ファイルへ起動し直すフックが、読み終えた入力を子に渡す環境変数
 const agyHookInputEnv = "MATOMEZU_AGY_HOOK_INPUT"
 
-// agyHookInputEnvMax は、agyHookInputEnv に入れる入力の字数の上限（環境変数の 1 つの値の上限より小さく。超えたら利用者の最後の発言を外す）
-const agyHookInputEnvMax = 64 << 10
+// agyHookInputEnvMax は、agyHookInputEnv に入れる入力のバイト数の上限（Windows の環境変数の 1 つの値の上限 32,767 字より小さく。超えたら利用者の最後の発言を外す）
+const agyHookInputEnvMax = 16 << 10
 
 // stdinAgyInput は、Antigravity のフックの入力: 起動し直した子なら親が読んだ物、そうでなければ標準入力に来た JSON（端末なら読まない）。
 // フックは Antigravity のプラグインのフォルダで立つので、開発の常駐を使うかは、入力の cwd（開いているプロジェクト）で見分ける（起動し直すことがある）
@@ -119,7 +176,7 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	if in.Subagent() {
 		return agyprogram.Empty
 	}
-	hook := antigravityHookInput(in)
+	hook := h.input(in)
 	if agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
 		h.sendModel(hook, in)
 	}
@@ -142,7 +199,7 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	if in.Subagent() {
 		return agyprogram.Empty
 	}
-	hook := antigravityHookInput(in)
+	hook := h.input(in)
 	h.sendModel(hook, in)
 	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
 	return agyprogram.Empty
@@ -160,30 +217,32 @@ func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 
 // contextUse は、ツールを使い終えたフック: ツールを使い終えた事を知らせる
 func (h agyHooks) contextUse(in agyprogram.Input) []byte {
-	sendContextUse(antigravityHookInput(in), agyContextUse, h.api("api/ai/context-use"))
+	sendContextUse(h.input(in), agyContextUse, h.api("api/ai/context-use"))
 	return agyprogram.Empty
 }
 
 // stop は、ターンの終わりのフック: 作業名を ADE のワークスペースの表示名に書き、ターンの終わりを知らせる。
 // 利用者が中断したのでないターンの終わりに、AI がする事が残っていれば、1 度だけ続けさせる
 func (h agyHooks) stop(in agyprogram.Input) []byte {
-	hook := antigravityHookInput(in)
+	hook := h.input(in)
 	if !in.Subagent() {
 		hook.Rename = h.ren
 		workTitle(hook, h.api("api/ai/work-title"))
 	}
 	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
-	if !in.KeepableTurnEnd() {
-		return agyprogram.Empty
-	}
 	var keep []byte
-	blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) {
-		keep = agyprogram.KeepTurnGoing(reason)
-	})
-	if keep == nil {
-		return agyprogram.Empty
+	if in.KeepableTurnEnd() {
+		blockForHandoff(io.Discard, hook, h.api("api/ai/handoff-due"), func(_ io.Writer, reason string) {
+			keep = agyprogram.KeepTurnGoing(reason)
+		})
 	}
-	return keep
+	if keep != nil {
+		return keep
+	}
+	if h.run != nil && agyprogram.RunEvent(in) == agyprogram.RunEventIdle {
+		h.run(agyprogram.RunEventIdle, hook.SessionID)
+	}
+	return agyprogram.Empty
 }
 
 // agyContextUse は、Antigravity の会話のコンテキストの量（会話の記録にモデルの上限が無いので、読めないとする）
