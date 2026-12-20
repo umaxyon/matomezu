@@ -387,7 +387,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.dropStrayRecipients(); err != nil {
 		return nil, err
 	}
-	h.runCatalog(true)
+	h.runCatalog(catalogStartup)
 	h.armHeldMessages()
 	return h, nil
 }

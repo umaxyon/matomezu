@@ -23,11 +23,12 @@ const performedKeys = 1024
 // Perform の頼み: アクションバルク（Actions を順に行い、全部通るか全部断る）。Client と Seq は送った窓とその番号（窓の外からなら空）。
 // Key は窓がバルクごとに振る一意の番号（つなぎ直しても変えない）。同じ番号のバルクは二度行わない
 type Perform struct {
-	catalogValue string
-	Actions      []engine.BulkAction `json:"actions"`
-	Client       string              `json:"client,omitempty"`
-	Seq          int64               `json:"seq,omitempty"`
-	Key          string              `json:"key,omitempty"`
+	catalogInitial bool
+	catalogValue   string
+	Actions        []engine.BulkAction `json:"actions"`
+	Client         string              `json:"client,omitempty"`
+	Seq            int64               `json:"seq,omitempty"`
+	Key            string              `json:"key,omitempty"`
 	// TimeoutSec は、バルクを待つ秒数（省略は 5、上限 60）
 	TimeoutSec int `json:"timeoutSec,omitempty"`
 	// Versions は、AI が添えた読んだページの版（ページの id → 版。AI の口だけが入れる。窓からは受けない）
@@ -237,6 +238,15 @@ func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる
 	if err := h.store.Apply(plan.batch); err != nil {
 		return Performed{}, nil, err
+	}
+	// 起動時は書庫を整えるだけ。窓への通知や、退室した参加者の返事待ちを片付ける通常操作の後処理は行わない。
+	if p.catalogInitial {
+		plan.quiet = true
+		h.applyWrites(plan, out, p, by, act)
+		return done, nil, nil
+	}
+	if p.catalogValue != "" {
+		plan.untouched = true
 	}
 	h.acts++
 	leaving, leavingRooms := h.leavingParticipants(out.Records)

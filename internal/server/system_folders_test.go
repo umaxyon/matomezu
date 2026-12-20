@@ -110,6 +110,14 @@ var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\
 // withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
 // その中のページ（中に物を持たないページ）の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
 func withoutYardBooksJSON(body string) string {
+	// 配布済みの原本に結び付いたページ id の対応表も除く。
+	var data struct{ Records map[string]json.RawMessage }
+	if json.Unmarshal([]byte(body), &data) == nil {
+		const subject = "@matomezu/manual:manual-entries"
+		if raw, ok := data.Records[subject]; ok {
+			body = strings.Replace(body, `"`+subject+`":`+string(raw), "", 1)
+		}
+	}
 	for _, m := range yardBookRef.FindAllStringSubmatch(body, -1) {
 		id := regexp.QuoteMeta(m[1])
 		book := regexp.MustCompile(`\{"id":"` + id + `","folder":\{[^{}]*"lineup":\[((?:\{[^{}]*\},?)*)\]\},"version":\d+\},?`)
