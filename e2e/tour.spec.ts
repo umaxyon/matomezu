@@ -926,3 +926,92 @@ test("使い方のツアー「ページの直し方」は、ほかのブック�
   await expect.poll(() => sent.slice(was).some(r => r.method === "POST" && r.path === "/api/perform")).toBe(true)
   await expect.poll(async () => (await storedBooks(page.request)).length).toBe(before.length + 1)
 })
+
+test("ページだけ・ブックだけを指すスポットは、ステージに見えているページの全体を幕から抜き、吹き出しはページに重ならない隅に小さく出す。抜いた所のホイールでページを送れ、畳めばスポットを替えるまで小さいまま", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 1280, height: 640 })
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await aiView(page, ai)
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: {
+      title: "ページの相談",
+      questions: [
+        {
+          title: "ページの問い",
+          question: "このページで良いですか",
+          tour: [
+            { text: "このページです", book: view.entry.id, page: view.page },
+            { text: "このブックです", book: view.entry.id },
+          ],
+        },
+      ],
+    },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  await page.getByRole("button", { name: /ツアーで見る\s*2 スポット/ }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  const bubble = tour.locator(":scope > div").last()
+  const hole = tour.locator(":scope > div").first()
+  const paper = page.locator("[data-paper-surface]").first()
+  const stage = page.locator("[data-stage]").filter({ has: paper })
+  // 抜いた所は、紙をステージの見えている所で切った所（切られていれば縁のとおり、切られていなければ少し空けて）
+  const holds = async () => {
+    const [h, p, s] = [await hole.boundingBox(), await paper.boundingBox(), await stage.boundingBox()]
+    if (!h || !p || !s) return false
+    const left = Math.max(p.x, s.x)
+    const top = Math.max(p.y, s.y)
+    const right = Math.min(p.x + p.width, s.x + s.width)
+    const bottom = Math.min(p.y + p.height, s.y + s.height)
+    const near = (a: number, b: number) => Math.abs(a - b) <= 7
+    return near(h.x, left) && near(h.y, top) && near(h.x + h.width, right) && near(h.y + h.height, bottom)
+  }
+  const apart = async () => {
+    const [h, b] = [(await hole.boundingBox())!, (await bubble.boundingBox())!]
+    return b.x >= h.x + h.width || b.x + b.width <= h.x || b.y >= h.y + h.height || b.y + b.height <= h.y
+  }
+  for (const [at, text] of [
+    [1, "このページです"],
+    [2, "このブックです"],
+  ] as const) {
+    if (at > 1) await page.keyboard.press("ArrowRight")
+    await expect(tour.getByText(`${at} / 2`)).toBeVisible()
+    await expect(tour.getByText(text)).toBeVisible()
+    await expect(tour.locator("[data-centered]")).toHaveCount(0)
+    await expect(tour.getByText("（指す物は今の画面に出ていません）")).toHaveCount(0)
+    await expect.poll(holds).toBe(true)
+    // 隅に置けるなら、吹き出しはページに重ならない（置けなければ横長で低く）
+    if ((await tour.locator("[data-low]").count()) === 0) expect(await apart()).toBe(true)
+    await page.screenshot({ path: `test-results/tour-whole-page-${at}.png` })
+  }
+  // 抜いた所で回したホイールで、ページ（紙）を送る。抜いた所の外では送らない
+  await page.keyboard.press("ArrowLeft")
+  await expect(tour.getByText("1 / 2")).toBeVisible()
+  await expect.poll(holds).toBe(true)
+  const h = (await hole.boundingBox())!
+  const before = (await paper.boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.wheel(0, 200)
+  await expect.poll(async () => (await paper.boundingBox())!.y).toBeLessThan(before.y)
+  await expect.poll(holds).toBe(true)
+  // 畳むと、隅に小さく出し、次へ進むと開き直す
+  await tour.getByRole("button", { name: "畳む" }).click()
+  await expect(tour.getByText("このページです")).toHaveCount(0)
+  const small = tour.locator("[data-small]")
+  await expect(small).toBeVisible()
+  const folded = (await small.boundingBox())!
+  expect(folded.width).toBeLessThan(260)
+  await page.screenshot({ path: "test-results/tour-whole-page-folded.png" })
+  await tour.getByRole("button", { name: "次へ" }).click()
+  await expect(tour.getByText("このブックです")).toBeVisible()
+  await expect(small).toHaveCount(0)
+})

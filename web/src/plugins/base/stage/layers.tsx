@@ -18,6 +18,7 @@ import { sheetKey } from "../print-preview/filled"
 import { useBackgroundPrint } from "../print-preview/usePreviewed"
 import { usePaperRef } from "../stand/anchor-context"
 import { PaperFrame } from "../utils/PaperFrame"
+import { PAPER_SURFACE_MARK } from "../utils/stage-element"
 import { useContentHidden } from "./background-state"
 import styles from "./layers.module.css"
 import { usePrintAreasHidden } from "./print-areas"
@@ -26,7 +27,15 @@ export function PaperLayer() {
   const stage = useStage()
   const paperRef = usePaperRef()
   if (stage === NO_STAGE || openedPage(stage.opened) === NO_PAGE) return null
-  return <PaperFrame ref={paperRef} stage={stage} className={styles.paper} aria-hidden="true" data-paper-surface />
+  return (
+    <PaperFrame
+      ref={paperRef}
+      stage={stage}
+      className={styles.paper}
+      aria-hidden="true"
+      {...{ [PAPER_SURFACE_MARK]: "" }}
+    />
+  )
 }
 
 // 可変ページの、印刷区画の境目の破線と、印刷しない印刷区画（何も載っていない印刷区画。印刷プレビューに並べない物と同じ）の薄い影
