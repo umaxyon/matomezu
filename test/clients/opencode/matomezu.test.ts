@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   compactedTurn,
+  editedPaths,
   envOf,
   failedText,
   type Matomezu,
@@ -14,8 +15,10 @@ import {
   sendModel,
   startWatch,
   talked,
+  toolEdited,
   type WatchChild,
   wokenTurn,
+  worktreeTurn,
 } from "../../../clients/opencode/matomezu"
 
 // 偽の子プロセス: run は呼ばれた引数と標準入力を残し、ターンの始まり（opencode hook prompt）と会話のコンパクトのあと（opencode hook compacted）には answer（文字列なら標準出力）を返す。spawn は立てた watch を残す
@@ -332,5 +335,46 @@ describe("PATH の matomezu", () => {
     const found = await onPath(win.look)
     expect(found !== undefined && "missing" in found && found.missing).toContain("/b/matomezu.cmd")
     expect(await onPath(look("linux", ["/b/matomezu.cmd"]).look)).toBeUndefined()
+  })
+})
+
+describe("worktree 重複通知", () => {
+  test("編集のツールの入力から、編集したファイルを読む（patch は足す・直す・消す・移す行）。ほかのツールは読まない", () => {
+    expect(editedPaths("edit", { filePath: "/w/a.ts" })).toEqual(["/w/a.ts"])
+    expect(editedPaths("write", { path: "b.ts", content: "x" })).toEqual(["b.ts"])
+    expect(editedPaths("write", { filePath: "b.ts" })).toEqual(["b.ts"])
+    const patchText =
+      "*** Begin Patch\n*** Update File: web/c.ts\n*** Move to: web/d.ts\n@@\n-*** Add File: no\n*** Delete File: e.md\n*** End Patch"
+    expect(editedPaths("apply_patch", { patchText })).toEqual(["web/c.ts", "web/d.ts", "e.md"])
+    expect(editedPaths("patch", { patchText })).toEqual(["web/c.ts", "web/d.ts", "e.md"])
+    expect(editedPaths("read", { filePath: "/w/a.ts" })).toEqual([])
+    expect(editedPaths("edit", undefined)).toEqual([])
+  })
+
+  test("編集のあと、親の会話で matomezu に知らせ、答えの文をその会話の次のモデルの呼び出しの system に 1 度だけ足す", async () => {
+    const runs: { args: string[]; input?: string }[] = []
+    const p: Processes = {
+      run: async (_m, args, input) => {
+        runs.push({ args, input })
+        return { out: `{"notice":"CHECK"}\n` }
+      },
+      spawn: () => {
+        throw new Error("no spawn")
+      },
+    }
+    const { session } = fakeSession("parent")
+    await toolEdited(session, m, { sessionID: "child", tool: "read", input: { filePath: "/w/a" } }, "/w", p)
+    expect(runs).toEqual([])
+    await toolEdited(session, m, { sessionID: "child", tool: "edit", input: { filePath: "/w/a" } }, "/w", p)
+    expect(runs).toEqual([
+      {
+        args: ["opencode", "hook", "edit"],
+        input: JSON.stringify({ session_id: "parent", cwd: "/w", paths: ["/w/a"] }),
+      },
+    ])
+    const system: unknown[] = []
+    worktreeTurn({ sessionID: "child", system })
+    worktreeTurn({ sessionID: "child", system })
+    expect(system).toEqual([{ type: "text", text: "CHECK" }])
   })
 })

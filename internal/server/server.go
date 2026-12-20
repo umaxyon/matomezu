@@ -108,6 +108,8 @@
 //	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
+//	POST /api/ai/worktree-edit {"sessionId", "host", "hostSpace", "at", "edit"} AI の側の部品が、編集の前か編集のすぐあとに、編集先の worktree の値（edit）と、
+//	                         AI のプログラムが動くディレクトリの値（at。読めなければ無い）を知らせる（worktree.go）。{"notice"} を返す（編集した AI に渡す文。無ければ省く）
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
 //	GET  /api/ai/catalog?ids=a&ids=b  MCP 公開ツールの actions が返す物。ids が無ければ {"version", "index", "warnings"}（一覧の版と目次。warnings は今あるときだけ）、あれば ids の物の全文 {"version", 表の名前: [全文]..., "unknown"}
 //	POST /api/ai/perform     {"action", "args", "on"} か {"actions": [{"action", "args", "on", "fill"}]}（順に行い、全部通るか全部断る。aiwire.BulkMax まで）と、待つ秒数 "timeoutSec"。
@@ -370,6 +372,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
+	mux.Handle("POST /api/ai/worktree-edit", o.ai(o.aiWorktreeEdit))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
 	routesForTest(mux.mux, o)
 	routesForDev(mux.mux, o)
