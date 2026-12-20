@@ -110,10 +110,10 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		refs []awaitedRef
 		want string
 	}{
-		{[]awaitedRef{{page: "p"}}, "view shows them under awaiting"},
-		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records with the kind and id shows those on records (s t1)"},
-		{[]awaitedRef{{page: "p"}, {record: rec}}, "view shows those on pages under awaiting, and read_records with the kind and id shows those on records (s t1)"},
-		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view shows those on pages under awaiting, and read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations (b1)"},
+		{[]awaitedRef{{page: "p"}}, "view → awaiting"},
+		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records(s t1)"},
+		{[]awaitedRef{{page: "p"}, {record: rec}}, "view → awaiting; read_records(s t1)"},
+		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view → awaiting; read_book or read_folder (binder) → bookAnnotations (b1)"},
 	} {
 		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、キューに入れるときに外す
 			t.Errorf("awaitedWhere = %q, want %q", got, c.want)
