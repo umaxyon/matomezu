@@ -1,6 +1,37 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const KO_WORKFLOW = {
+  "@matomezu/workflow:branch": "브랜치 만들기",
+  "@matomezu/workflow:complete": "티켓 완료",
+  "@matomezu/workflow:mergePR": "병합 확인",
+  "@matomezu/workflow:submit": "PR 만들기",
+  "@matomezu/workflow:integrate": "기본 브랜치에 병합",
+  "@matomezu/workflow:commit": "커밋하기",
+  "@matomezu/workflow:Result review": "결과 보고 및 확인 요청",
+  "@matomezu/workflow:Events": "작업 중 이벤트",
+  "@matomezu/workflow:beforeCommit": "커밋 전",
+  "@matomezu/workflow:afterCommit": "커밋 후",
+  "@matomezu/workflow:beforePush": "푸시 전",
+  "@matomezu/workflow:afterPR": "PR 생성 후",
+  "@matomezu/workflow:afterMerge": "병합 후",
+  "@matomezu/workflow:Receive review": "확인받기",
+  "@matomezu/workflow:Until PR": "PR을 만들 때까지",
+  "@matomezu/workflow:Until merge": "기본 브랜치 병합을 확인할 때까지",
+  "@matomezu/workflow:Immediate": "변경 사항이 즉시 적용됩니다.",
+  "@matomezu/workflow:Save timing":
+    "진행 중인 티켓에도 적용됩니다. AI가 다음에 읽을 때 새 지침을 받습니다. 이미 보낸 확인 요청은 바뀌지 않습니다.",
+  "@matomezu/workflow:PR help":
+    "AI가 GitHub CLI(gh)나 연동 기능으로 PR을 만들 수 없으면 사용자가 만듭니다. 해당 PR의 병합을 AI에 명시적으로 요청하지 않으면 사용자가 병합합니다.",
+  "@matomezu/workflow:git commit": "git commit",
+  "@matomezu/workflow:git push": "git push",
+  "@matomezu/workflow:git merge": "git merge",
+  "@matomezu/workflow:Customized": "수정됨",
+  "@matomezu/workflow:Send mail": "우편 발송",
+  "@matomezu/workflow:Short merge": "작업 브랜치를 기본 브랜치에 병합",
+  "@matomezu/workflow:Short PR": "GitHub에서 PR 열기",
+  "@matomezu/workflow:All projects": "변경 사항은 다른 프로젝트에도 적용됩니다",
+  "@matomezu/workflow:On assignment": "티켓을 받을 때 함께 전달됩니다",
+  "@matomezu/workflow:Editing {name}": "{name}용 지침 편집 중",
   "@matomezu/workflow:On": "켜짐",
   "@matomezu/workflow:Off": "꺼짐",
   "@matomezu/workflow:Workflow": "워크플로",
@@ -52,8 +83,6 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:About PRs": "PR 설명",
   "@matomezu/workflow:Help":
     "matomezu에 참여한 AI에 전달할 지침을 워크플로로 정의합니다. AI의 능력에 따라 직접 알려 줘야 할 수도 있습니다.",
-  "@matomezu/workflow:PR help":
-    "GitHub CLI(gh) 설치와 인증을 권장합니다. gh가 없으면 AI가 푸시한 후 브라우저에서 직접 PR을 만드세요. 병합은 사용자가 합니다.",
   "@matomezu/workflow:Guards": "matomezu가 지키는 것",
   "@matomezu/workflow:reportChecks": "확인한 것·확인하지 않은 것을 쓰지 않은 확인은 AI에게 다시 쓰게 함",
   "@matomezu/workflow:reportChecks help":
