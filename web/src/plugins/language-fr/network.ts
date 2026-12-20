@@ -55,6 +55,16 @@ export const FR_NETWORK = {
   "@matomezu/network:Close": "Fermer",
   "@matomezu/network:Undelivered messages": "Messages non remis",
   "@matomezu/network:{count} undelivered messages": "{count} messages non remis",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "Aucun écran matomezu n'était ouvert sur cet hôte, ils ne sont donc pas arrivés",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "Sur cet hôte, vérifiez que {screen} est ouvert dans un navigateur. S'ils n'arrivent toujours pas, demandez à une IA",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "Sur cet hôte, vérifiez que l'écran matomezu est ouvert dans un navigateur. S'ils n'arrivent toujours pas, demandez à une IA",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "Cet hôte n'a pas pu être joint, ils ne sont donc pas arrivés",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "Cet hôte n'a pas répondu, ils ne sont donc pas arrivés",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "Ils sont renvoyés quand cet hôte se connecte à l'autre (abandonnés après 24 heures)",
   "@matomezu/network:No undelivered messages": "Aucun message non remis",

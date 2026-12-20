@@ -1,8 +1,9 @@
 // 未配達のメッセージのダイアログ（「ほかのホスト」の行の封筒から開く）: このホストの AI がそのホストへ送って届かず、このホストが送り直しを待つ物を送った順に、
 // 1 通ずつ「送り手 → 送り先」・本文の頭・送ってからの時間と［捨てる］（捨てると、送り手の AI に届かなかった事が知らされる）。
-// 届いた物・捨てた物は一覧から消え、無くなったら一言を出す。ホストが居なくなっていれば、すぐ閉じる
+// 届いた物・捨てた物は一覧から消え、無くなったら一言を出す。ホストが居なくなっていれば、すぐ閉じる。
+// 上に、最後に送ったとき届かなかった理由を出す（まだ送っていなければ出さない。相手に画面が無ければ、確かめる画面の URL も。届くとは約束しない）
 import { type DialogProps, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, Elapsed, EmojiText, OneLineText, useAskHosts } from "../../base/ui"
+import { ActionButton, Elapsed, EmojiText, type HeldWhy, NOT_TOLD, OneLineText, useAskHosts } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "../Pairing.module.css"
 import { HostDialog } from "./HostDialog"
@@ -16,6 +17,9 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
         const messages = row.live?.heldMessages ?? []
         return (
           <>
+            {messages.length > 0 && row.live && row.live.heldWhy !== NOT_TOLD ? (
+              <HeldWhyNote why={row.live.heldWhy} />
+            ) : null}
             <p className={styles.muted}>
               {t("They are sent again when this host connects with that host (dropped after 24 hours)")}
             </p>
@@ -51,5 +55,37 @@ export function HeldMessagesDialog({ args, onClose }: DialogProps<{ pairedHost: 
         )
       }}
     </HostDialog>
+  )
+}
+
+// HeldWhyNote は、未配達のメッセージが最後に届かなかった理由 why の囲み
+function HeldWhyNote({ why }: { why: HeldWhy }) {
+  const t = useMessages(kit)
+  if (why.kind !== "no-window") {
+    return (
+      <div className={styles.heldWhy} role="status">
+        <span className={styles.heldWhyTitle}>
+          {why.kind === "no-answer"
+            ? t("That host did not answer, so they have not arrived")
+            : t("That host could not be reached, so they have not arrived")}
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div className={styles.heldWhy} role="status">
+      <span className={styles.heldWhyTitle}>
+        {t("No matomezu screen was open on that host, so they have not arrived")}
+      </span>
+      <span>
+        {why.screen === NOT_TOLD
+          ? t(
+              "On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI",
+            )
+          : t("On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI", {
+              screen: why.screen,
+            })}
+      </span>
+    </div>
   )
 }

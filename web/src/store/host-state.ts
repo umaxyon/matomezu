@@ -152,6 +152,7 @@ export interface PeerLive {
   acceptsPluginMessages?: boolean
   enabledPlugins?: readonly EnabledPlugin[]
   heldMessages?: readonly { id: string; from: string; to: string; gist: string; sentAt: string }[]
+  heldWhy?: { reason: string; screen?: string }
 }
 
 // 有効のプラグイン 1 つ: id と、プラグインの版（追加プラグインは matomezu.json の version、ビルトインプラグインは常駐の版。semver とは限らない）
