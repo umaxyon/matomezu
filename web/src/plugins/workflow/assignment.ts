@@ -20,7 +20,11 @@ export const ASSIGNMENT = kit.defineSubject({
     reads: [TICKET, WORKFLOW.id],
     rulesFor: (_workroom, work, read) => {
       const settings = settingsOfWork(work, read)
-      return { merge: guarded(settings, "mergeNudge"), goOn: guarded(settings, "goOnNudge") }
+      return {
+        merge: guarded(settings, "mergeNudge"),
+        goOn: guarded(settings, "goOnNudge"),
+        worktree: guarded(settings, "worktreeNudge"),
+      }
     },
   },
   // チケットを閉じてよいか尋ねるとき: 確認を受ける時と、受けたときの Git から、OK のあと。申告は守りのとおり

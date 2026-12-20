@@ -2,7 +2,9 @@
 export {
   type BranchFacts,
   type StallFacts,
+  type WorktreeSide,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "./stall"

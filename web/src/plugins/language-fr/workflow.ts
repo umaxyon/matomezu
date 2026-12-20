@@ -64,6 +64,9 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "Empêcher l’IA de terminer sans votre OK",
   "@matomezu/workflow:stopUnaskedClose help":
     "Une IA ne peut terminer un ticket qu’après votre OK sur sa demande de vérification. Vous pouvez toujours le terminer vous-même. Sans effet quand aucune vérification n’est demandée.",
+  "@matomezu/workflow:worktreeNudge": "Prévenir les deux IA quand une IA modifie un worktree où se trouve une autre IA",
+  "@matomezu/workflow:worktreeNudge help":
+    "Quand une IA modifie un worktree où travaille une autre IA, matomezu prévient l’IA qui a modifié et l’autre IA de se mettre d'accord. Les modifications ne sont pas bloquées.",
   "@matomezu/workflow:mergeNudge": "Prévenir l’IA quand des commits ne sont pas encore livrés",
   "@matomezu/workflow:mergeNudge help":
     "Quand l’IA termine son tour avec des commits qu’aucune autre branche ni aucun dépôt distant n’a, matomezu lui demande de les livrer ou de noter ce qu’elle attend.",

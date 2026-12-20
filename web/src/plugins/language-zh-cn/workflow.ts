@@ -60,6 +60,9 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在没有用户 OK 的情况下完成",
   "@matomezu/workflow:stopUnaskedClose help":
     "只有在用户对确认按下 OK 之后，AI 才能完成工单。用户可以自己完成。不接受确认时无效。",
+  "@matomezu/workflow:worktreeNudge": "AI 编辑有其他 AI 所在的 worktree 时，通知双方 AI",
+  "@matomezu/workflow:worktreeNudge help":
+    "当 AI 编辑其他 AI 正在工作的 worktree 时，matomezu 会通知编辑的 AI 和对方 AI 互相确认。不会阻止编辑。",
   "@matomezu/workflow:mergeNudge": "有未交付的提交时通知 AI",
   "@matomezu/workflow:mergeNudge help":
     "AI 在留有其他分支和远程都没有的提交时结束回合，matomezu 会提醒它交付，或写下正在等待的事项。",

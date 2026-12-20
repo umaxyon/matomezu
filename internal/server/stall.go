@@ -105,6 +105,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		}
 	}
 	// ワークルームにいない参加者の覚えは捨てる
+	h.pruneWorktreesLocked(occupant)
 	for p := range h.stalls {
 		if !seen[p] {
 			delete(h.stalls, p)

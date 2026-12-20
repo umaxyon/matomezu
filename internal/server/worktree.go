@@ -1,0 +1,181 @@
+package server
+
+// worktree 重複通知: 参加者が、ほかの参加者の居る Git の worktree を編集したとき（編集の前のフックか、編集のすぐあとのフックが知らせる）、
+// 編集した AI にはフックへの答えで、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
+// 居る所は、ターンの終わりと編集のフックが、AI のプログラムが動くディレクトリから読んだ worktree の値。
+// 同じ環境（プロセス id の範囲の印が同じ）の参加者どうしは Local を、違う環境どうしは Cross を比べる。
+// 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）
+
+import (
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
+	"net/http"
+	"time"
+)
+
+// aiWorktreeEdit は、AI の側の部品が知らせた編集先の worktree を受け、編集した AI に渡す文を答える（POST /api/ai/worktree-edit）
+func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SessionID string           `json:"sessionId"`
+		Host      string           `json:"host"`
+		HostSpace string           `json:"hostSpace"`
+		At        *aiwire.Worktree `json:"at"`
+		Edit      aiwire.Worktree  `json:"edit"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Edit.Local == "" {
+		http.Error(w, "edit has no local", http.StatusBadRequest)
+		return
+	}
+	p := aiProgram{req.Host, req.HostSpace}
+	o.Hub.NoteLaterSession(req.SessionID, p)
+	notice, err := o.Hub.HeardWorktreeEdit(req.SessionID, p, req.At, req.Edit, time.Now())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	out := map[string]any{}
+	if notice != "" {
+		out["notice"] = notice
+	}
+	writeJSON(w, out)
+}
+
+// worktreeValue は、フックが読んだ worktree の値（hub.go の覚えの型）
+type worktreeValue = aiwire.Worktree
+
+// worktreePair は、worktree 重複通知を送った参加者の組（どちらが編集したかを問わず、id の小さいほうを a にする）
+type worktreePair struct{ a, b string }
+
+func pairOf(x, y string) worktreePair {
+	if x > y {
+		x, y = y, x
+	}
+	return worktreePair{x, y}
+}
+
+// sameWorktree は、環境 spaceA の値 a と、環境 spaceB の値 b が同じ worktree か（範囲の印が同じなら Local を、違えば Cross を比べる。分からなければ違う）
+func sameWorktree(a aiwire.Worktree, spaceA string, b aiwire.Worktree, spaceB string) bool {
+	if spaceA == spaceB {
+		return a.Local != "" && a.Local == b.Local
+	}
+	return a.Cross != "" && a.Cross == b.Cross
+}
+
+// HeardWorktreeAt は、セッション sessionID のフックが読んだ、AI のプログラムが動くディレクトリの worktree の値 w を、結ばれた参加者の居る所として覚える
+func (h *Hub) HeardWorktreeAt(sessionID string, p aiProgram, w aiwire.Worktree) error {
+	return h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
+		for _, id := range ids {
+			h.setWorktreeAtLocked(id, w)
+		}
+		return false
+	})
+}
+
+// HeardWorktreeEdit は、セッション sessionID のフックが知らせた編集先の worktree の値 edit（at は、読めたら AI のプログラムが動くディレクトリの値）を受け、
+// 結ばれた参加者が、ほかの生きている参加者の居る worktree を編集したなら、組ごとに 1 度、相手には起こさずに知らせ、編集した AI に渡す文を答える（無ければ空）
+func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktree, edit aiwire.Worktree, now time.Time) (string, error) {
+	var notice string
+	var err error
+	herr := h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
+		occupant := h.occupants(records)
+		h.pruneWorktreesLocked(occupant)
+		for _, id := range ids {
+			if at != nil {
+				h.setWorktreeAtLocked(id, *at)
+			}
+			line, e := h.worktreeNudgeLocked(id, edit, occupant, now)
+			if e != nil {
+				err = e
+			}
+			if line != "" {
+				if notice != "" {
+					notice += "\n"
+				}
+				notice += line
+			}
+		}
+		return false
+	})
+	if herr != nil {
+		return "", herr
+	}
+	return notice, err
+}
+
+// worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（ワークルームの占め手 occupant の中）との組に、
+// まだ知らせていなければ知らせる。editor に渡す行を答える（h.mu を持って呼ぶ）
+func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant map[string]string, now time.Time) (string, error) {
+	editorRoom := h.actorOfParticipantHeld(editor).Workroom
+	if editorRoom == "" {
+		return "", nil
+	}
+	space := h.participantNotes[editor].SessionPidSpace
+	var lines string
+	for room, other := range occupant {
+		if other == editor || h.worktreeTold[pairOf(editor, other)] {
+			continue
+		}
+		at, ok := h.worktreeAt[other]
+		if !ok || !sameWorktree(edit, space, at, h.participantNotes[other].SessionPidSpace) {
+			continue
+		}
+		alive, err := h.aliveLocked(other, now)
+		if err != nil {
+			return lines, err
+		}
+		if !alive {
+			continue
+		}
+		toEditor, toOther, plugin, err := h.engine.WorktreeNudge(
+			engine.WorktreeSide{Workroom: editorRoom, Name: h.roomNameHeld(editorRoom), Branch: h.participantNotes[editor].Branch},
+			engine.WorktreeSide{Workroom: room, Name: h.roomNameHeld(room), Branch: h.participantNotes[other].Branch},
+			hubSource{h},
+		)
+		if err != nil {
+			return lines, err
+		}
+		if h.worktreeTold == nil {
+			h.worktreeTold = map[worktreePair]bool{}
+		}
+		h.worktreeTold[pairOf(editor, other)] = true
+		if toOther != "" {
+			h.enqueueWake(wakeItem{participant: other, kind: wakeHost, line: pluginHostLine(plugin, toOther), replyOnly: true})
+		}
+		if toEditor != "" {
+			if lines != "" {
+				lines += "\n"
+			}
+			lines += pluginHostLine(plugin, toEditor)
+		}
+	}
+	return lines, nil
+}
+
+// setWorktreeAtLocked は、参加者 id の居る所を w にする（h.mu を持って呼ぶ）
+func (h *Hub) setWorktreeAtLocked(id string, w aiwire.Worktree) {
+	if h.worktreeAt == nil {
+		h.worktreeAt = map[string]worktreeValue{}
+	}
+	h.worktreeAt[id] = w
+}
+
+// pruneWorktreesLocked は、ワークルームに居なくなった参加者（占め手 occupant に無い）の居る所と、その参加者を含む組の覚えを捨てる（h.mu を持って呼ぶ）
+func (h *Hub) pruneWorktreesLocked(occupant map[string]string) {
+	in := map[string]bool{}
+	for _, p := range occupant {
+		in[p] = true
+	}
+	for p := range h.worktreeAt {
+		if !in[p] {
+			delete(h.worktreeAt, p)
+		}
+	}
+	for pair := range h.worktreeTold {
+		if !in[pair.a] || !in[pair.b] {
+			delete(h.worktreeTold, pair)
+		}
+	}
+}
