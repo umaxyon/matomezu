@@ -38,12 +38,15 @@ type aiHostList struct {
 	Hosts     *[]hostListEntry `json:"hosts,omitempty"` // 「ほかのホストとつなぐ」が切なら無し（載せるホストが無ければ空の並び）
 }
 
-// hostListEntry は、AI 用ホストリストのペアリングしたホスト 1 つ: ホストエイリアス（send_message の host に書く値）、つながっているか、最近の hostListRows 件と残りの数
+// hostListEntry は、AI 用ホストリストのペアリングしたホスト 1 つ: ホストエイリアス（send_message の host に書く値）、つながっているか、
+// 画面のポートと OS（同じ機の常駐を見分ける。分からなければ無し）、最近の hostListRows 件と残りの数
 type hostListEntry struct {
-	Name      string    `json:"name"`
-	Connected bool      `json:"connected"`
-	Workrooms []RoomRow `json:"workrooms"`
-	More      int       `json:"more"`
+	Name       string    `json:"name"`
+	Connected  bool      `json:"connected"`
+	ScreenPort int       `json:"screenPort,omitempty"`
+	OS         HostOS    `json:"os,omitempty"`
+	Workrooms  []RoomRow `json:"workrooms"`
+	More       int       `json:"more"`
 }
 
 // workroomsNamed は、名前で引いた答え: その名前のワークルームのある所（このホストは host を書かない。AI 用ホストリストに載せないホストも入る）
@@ -157,11 +160,13 @@ func (h *Hub) ownRooms() ([]orderedRoom, error) {
 
 // pairedRooms は、ペアリングしたホストみなの写し（つながっているホストだけ行がある。ps.mu を 1 度持って、つながりと行を同じ時点で読む）
 type pairedRooms struct {
-	hostID    string
-	label     string
-	connected bool
-	listed    bool
-	rows      []orderedRoom
+	hostID     string
+	label      string
+	connected  bool
+	screenPort int
+	os         HostOS
+	listed     bool
+	rows       []orderedRoom
 }
 
 func (h *Hub) pairedRoomsNow() []pairedRooms {
@@ -177,7 +182,7 @@ func (h *Hub) pairedRoomsNow() []pairedRooms {
 	for id, r := range ps.known {
 		p := pairedRooms{hostID: id, label: labels[id], listed: r.Listed != hostHidden, rows: []orderedRoom{}}
 		if l := ps.live[id]; l != nil && l.State == PeerConnected {
-			p.connected = true
+			p.connected, p.screenPort, p.os = true, l.ScreenPort, l.OS
 			if c := ps.roomCopyLocked(id); c != nil {
 				p.rows = entriesOf(c.rows)
 			}
@@ -220,7 +225,7 @@ func (h *Hub) Workrooms(q WorkroomsQuery) (any, error) {
 			if !p.listed {
 				continue
 			}
-			o := hostListEntry{Name: p.label, Connected: p.connected}
+			o := hostListEntry{Name: p.label, Connected: p.connected, ScreenPort: p.screenPort, OS: p.os}
 			o.Workrooms, o.More = headOf(byRecent(p.rows), hostListRows)
 			hosts = append(hosts, o)
 		}

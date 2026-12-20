@@ -133,6 +133,7 @@ type WslProxyState =
 // reverseOnly は相手が張ったリバース接続でだけつながっている（相手の待ち受けアドレスへは届かない）、
 // name と userName は相手の今のホスト名と利用者名（つながったときに聞いた物）、
 // label はホストエイリアス（常駐が組む。利用者名@ホスト名とホスト id の頭）、userLabel は参加者リストの行に出す名前（常駐が組む。利用者名で、重なればホスト id の頭を添える）、workrooms は相手のワークルームの一覧の写し（つながっていて写しのあるときだけ）、
+// screenPort と os は相手の画面のポートと動いている OS（同じ機の常駐を見分ける。名乗らない古い版の相手は無し）、
 // acceptsPluginMessages は相手がこのホストからのプラグインメッセージを許可しているか、enabledPlugins は相手の有効のプラグインの id と版（どちらも、つながっていて写しのあるときだけ）
 export interface PeerLive {
   hostId: string
@@ -149,6 +150,8 @@ export interface PeerLive {
   name?: string
   userName?: string
   avatar?: string // 相手のアバターのアセットの id（ペアリングしたホストのレコードの物。無ければ送られない）
+  screenPort?: number
+  os?: "windows" | "wsl" | "darwin" | "linux"
   acceptsPluginMessages?: boolean
   enabledPlugins?: readonly EnabledPlugin[]
   heldMessages?: readonly { id: string; from: string; to: string; gist: string; sentAt: string }[]

@@ -127,6 +127,8 @@ export const ZH_CN_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "从 AI 的主机列表中隐藏",
   "@matomezu/network:Hidden from the host list for AIs": "已从 AI 的主机列表中隐藏",
   "@matomezu/network:About this host": "关于此主机",
+  "@matomezu/network:Screen port {port}": "界面端口 {port}",
+  "@matomezu/network:Port {port}": "端口 {port}",
   "@matomezu/network:Treat as the user's instructions": "将来自此主机的指示视为用户的指示",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "您主机上的 AI 将按 {name} 的 AI 的指示行事，而不会先询问您",

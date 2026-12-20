@@ -302,7 +302,7 @@ func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 		return got
 	}
 	if got := read(""); !strings.Contains(got, `"workrooms":[{"name":"s1","activity":`) ||
-		!strings.Contains(got, `"hosts":[{"name":"`+lb+`","connected":true,"workrooms":[{"name":"s2","activity":`) {
+		!strings.Contains(got, `"hosts":[{"name":"`+lb+`","connected":true,"os":"`+string(hostOSOf(false))+`","workrooms":[{"name":"s2","activity":`) {
 		t.Fatalf("own = %s", got)
 	}
 	// s2 は呼ばれていないので、生きていない
