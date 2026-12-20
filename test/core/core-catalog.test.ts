@@ -4,7 +4,7 @@ import { USER } from "../../web/src/core/actor"
 import { pagesOf } from "../../web/src/core/book"
 import type { ToolId, ToolSetId } from "../../web/src/core/catalog"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
-import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
+import { checkCoreCatalog, coreWarnings } from "../../web/src/core/core-catalog-check"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { problemText } from "../../web/src/core/errors"
@@ -13,6 +13,7 @@ import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { translate } from "../../web/src/core/i18n/i18n"
 import type { LanguagePackDef } from "../../web/src/core/i18n/messages"
 import { perform } from "../../web/src/core/perform"
+import { warningText } from "../../web/src/core/warnings"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { pageTokens, tokenDefsOf } from "../../web/src/plugins/base/book-look/look"
 import { resolveTokens } from "../../web/src/plugins/base/book-look/tokens"
@@ -167,6 +168,29 @@ describe("機能台帳", () => {
     expect(checkCoreCatalog({ ...BUILTIN_PARTS, languages: [a, b] }).map(problemText)).toEqual([
       "E020 language fr has different names",
       "E021 language packs give message @matomezu/box:Box different fr translations",
+    ])
+  })
+
+  test("同じ言語で違う字体と、言語タグの書き方でない言語は error。alsoFor の重なりは warning", () => {
+    const a: LanguagePackDef = { id: "a:zh-cn", lang: "zh-CN", name: "中文", messages: {}, screenFonts: ["A"] }
+    const b: LanguagePackDef = { id: "b:zh-cn", lang: "zh-CN", name: "中文", messages: {}, screenFonts: ["B"] }
+    const c: LanguagePackDef = { id: "c:zh-cn", lang: "zh-cn", name: "中文", messages: {}, alsoFor: ["ZH"] }
+    expect(checkCoreCatalog({ ...BUILTIN_PARTS, languages: [a, b, c] }).map(problemText)).toEqual([
+      "E344 language zh-CN has different screenFonts",
+      "E345 c:zh-cn: zh-cn is not a BCP 47 language tag (such as en, ja or zh-CN)",
+      "E345 c:zh-cn: ZH is not a BCP 47 language tag (such as en, ja or zh-CN)",
+    ])
+    const d: LanguagePackDef = {
+      id: "d:sr-rs",
+      lang: "sr-RS",
+      name: "Srpski",
+      messages: {},
+      alsoFor: ["sr-Latn", "ja"],
+    }
+    const e: LanguagePackDef = { id: "e:sr-me", lang: "sr-ME", name: "Srpski", messages: {}, alsoFor: ["sr-Latn"] }
+    expect(coreWarnings({ ...BUILTIN_PARTS, languages: [...BUILTIN_PARTS.languages, d, e] }).map(warningText)).toEqual([
+      "W044 d: language pack d:sr-rs: alsoFor ja is the language ja itself (not used for choosing sr-RS)",
+      "W045 e: language pack e:sr-me: alsoFor sr-Latn is in the alsoFor of sr-RS too (neither is chosen from sr-Latn)",
     ])
   })
 

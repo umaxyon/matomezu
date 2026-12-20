@@ -14,9 +14,10 @@ import {
   useRecords,
   useResetPluginState,
   useScreen,
+  useSettings,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { askedPages, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
+import { askedPages, dateTimeText, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -41,6 +42,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { HISTORY } from "../ticket-history"
+import { useTicketTour } from "../tour/ticket-refs"
 import { knowledgePatch, SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
@@ -55,7 +57,7 @@ import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
 import { useWorkroomNames } from "./useWorkroomNames"
-import { historyRows, laneNamesOf, whenOf } from "./view"
+import { historyRows, laneNamesOf } from "./view"
 
 // ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
 
@@ -79,6 +81,7 @@ export function TicketScreen() {
 
 // あるチケット ticket の画面
 function TicketBody({ ticket }: { ticket: Ticket }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const id = ticket.id
   const project = useRecord(PROJECT.id, ticket.project)
@@ -103,6 +106,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥ツールで押すと、伝言はチケットに付く）
   const anchor = useAnchorRef()
+  const tour = useTicketTour(id)
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -151,12 +155,12 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const assignees = assigneesOf(ticket, workrooms)
   return (
     <OpenChoiceHost>
-      <section className={styles.screen} aria-label={t("ticket screen")}>
+      <section ref={tour?.whole} className={styles.screen} aria-label={t("ticket screen")}>
         <div className={styles.ticket} data-folded={view.maximized} data-locked={locked}>
           <div className={styles.band}>
             <BackBar folded={view.maximized} />
             {!lockHidden && (
-              <span className={styles.bandEnd}>
+              <span ref={tour?.lock} className={styles.bandEnd}>
                 <TicketRemoveButton
                   ticket={ticket}
                   project={project}
@@ -172,10 +176,19 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
           </div>
           <div className={styles.content} inert={view.maximized}>
             <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
-              <span className={styles.id}>
-                {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
+              <span className={styles.numbered}>
+                <span ref={tour?.number} className={styles.id}>
+                  {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
+                </span>
+                <span ref={tour?.tags} className={styles.tagsPlace}>
+                  <TagPicker
+                    tags={tags}
+                    choices={tagChoices}
+                    canEdit={canEdit}
+                    onChange={next => edit({ tags: next })}
+                  />
+                </span>
               </span>
-              <TagPicker tags={tags} choices={tagChoices} canEdit={canEdit} onChange={next => edit({ tags: next })} />
             </div>
             <TicketNameField
               name={ticket.name}
@@ -184,10 +197,10 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               onRename={name => edit({ name })}
             />
             <div className={styles.dates}>
-              <Fact name={t("Filed at")}>{whenOf(ticket.createdAt)}</Fact>
-              <Fact name={t("Last changed")}>{whenOf(ticket.updatedAt)}</Fact>
+              <Fact name={t("Filed at")}>{dateTimeText(ticket.createdAt, lang)}</Fact>
+              <Fact name={t("Last changed")}>{dateTimeText(ticket.updatedAt, lang)}</Fact>
             </div>
-            <div className={styles.assignees}>
+            <div ref={tour?.assignees} className={styles.assignees}>
               <span className={styles.factName}>{t("Assignees")}</span>
               <span className={styles.assigneeList}>
                 {assignees.length > 0 ? <AssigneeBirds workrooms={assignees} working={working} /> : t("No assignees")}
@@ -198,11 +211,12 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 ticket={ticket}
                 project={project}
                 stories={stories}
+                placeRef={tour?.story}
                 canEdit={canEdit}
                 onChange={story => edit({ story })}
               />
             ) : null}
-            <div className={styles.steps}>
+            <div ref={tour?.steps} className={styles.steps}>
               <StepSlider
                 title={t("Priority")}
                 steps={PRIORITIES}
@@ -239,6 +253,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 aria-pressed={view.side === "work-book" && shown === undefined}
                 disabled={found === NO_WORKER_BOOK || workPages.length === 0}
                 data-work-book
+                ref={tour?.workBook}
                 // クリックで右を本文から一覧に替え、ダブルクリックで全画面で開く（最初のページ）
                 onClick={e => {
                   if (found === NO_WORKER_BOOK) return
@@ -253,7 +268,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </button>
             </div>
             <SectionHead>{t("History")}</SectionHead>
-            <div className={styles.historyScroll}>
+            <div ref={tour?.history} className={styles.historyScroll}>
               <TicketHistoryTimeline
                 ticket={id}
                 entries={timelineOf(rows, bubbles)}
@@ -266,7 +281,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             </div>
           </div>
         </div>
-        <div className={styles.right}>
+        <div ref={tour?.body} className={styles.right}>
           <Side open={view.side === "body"} title={t("Body")}>
             <BodyPanes
               ticket={id}

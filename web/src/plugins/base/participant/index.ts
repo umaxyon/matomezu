@@ -24,11 +24,13 @@ export {
   isChosenAdminWorkroomIn,
   READS_ADMIN,
 } from "./admin-mark"
+export { instructionsIn } from "./ai-instructions"
 export { aiUiText } from "./ai-ui"
 export {
   PARTICIPANT_ACCEPT,
   PARTICIPANT_CANCEL,
   PARTICIPANT_DECLINE,
+  PARTICIPANT_MODEL,
   PARTICIPANT_REJOIN,
   PARTICIPANT_REMOVE,
   PARTICIPANT_REQUEST,
@@ -39,11 +41,19 @@ export { myWorkdeskIn } from "./my-workdesk"
 export { JOINED_MESSAGE, PARTICIPANT, readsParticipantsIn } from "./participant-subject"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
+export { showRefusalIn } from "./show-rule"
+export { TOUR_AI_MAKE, TourAISchema } from "./tour-ai"
 export { WAIT_ALLOW } from "./wait-allow"
 export { FOLLOW_HANDOFF_GONE, FOLLOW_WORK_CHANGED } from "./work-change"
 export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
 export { type FoundWorkerBook, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
-export { FOLLOW_WORK_ENDED, FOLLOW_WORK_RENAMED, FOLLOW_WORKROOM_BOOK, WORK_SUBJECTS_CHECK } from "./worker-book-follow"
+export {
+  FOLLOW_WORK_ENDED,
+  FOLLOW_WORK_RENAMED,
+  FOLLOW_WORKROOM_BOOK,
+  WORK_SUBJECTS_CHECK,
+  workEnded,
+} from "./worker-book-follow"
 export { WORKER_BOOK } from "./worker-book-permission"
 export {
   WORKER_BOOK_OWNER,
@@ -53,7 +63,7 @@ export {
   withWorkroomBook,
 } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
-export { READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
+export { birdCopyNow, READS_WORKROOM_KEYS, WORKROOM, WORKROOM_NAME_MAX, workroomIn } from "./workroom"
 export { WORKROOM_ADD, WORKROOM_REMOVE, WORKROOM_UPDATE } from "./workroom-actions"
 export { isWorkroomPage, type WorkroomPage, withBackyardPages } from "./workroom-pages"
 

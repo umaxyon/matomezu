@@ -12,6 +12,9 @@
 //	POST /api/plugins/install   {"source", "downgrade"} インストール元 source（plugin_source.go の plugin.Source）から取って保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す。
 //	                      古い版は downgrade のときだけ）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
+//	GET  /api/plugins     入れた追加プラグインの様子（PluginState の並び。足した順、そのあとに立つときに読めずに外した物）。{"ok", "plugins"}  … 要合言葉
+//	POST /api/plugins/disable {"id"} 入れた追加プラグインを無効に戻す（アノテーションと UI マッピングの差分は残す）。{"ok", "changed"}（もう無効なら changed が偽）か {"ok": false, "reason"}  … 要合言葉
+//	POST /api/settings/reset-ui-mapping 利用者の設定の UI マッピングの差分を消す。{"ok", "changed"}（もう既定なら changed が偽）  … 要合言葉
 //	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
@@ -19,7 +22,8 @@
 //	POST /api/warnings     {"client", "warnings": [{"code", "plugin", "params"}]} 窓が見つけた warning（その窓の分を入れ替える）。常駐が集めてログと、MCP 公開ツールの actions が返す物に出す  … 画面から
 //	POST /api/log         {"client", "lines": [{"at", "text"}]} 窓が書き残した事（つながりが切れた・読み直せなかったなど。at は窓の時刻）。常駐のログに出す  … 画面から
 //	POST /api/ai-edit-tickets  {"act", "places", "outcome", "entry", "lost"} 窓が、AI の変更のうちページとフォルダ places を見た（seen）・見られる前に消えた（lost。ステージエントリ entry の、消えた所と AI の値）（ai_edit_tickets.go）  … 画面から
-//	POST /api/screen-plugins/disable {"ids"} 窓が組み込めなかった追加プラグイン ids を、並びの順に無効に戻す（アノテーションは残す。止めた窓のボタン）。
+//	POST /api/screen-plugins/disable {"plugins": [{"id", "reason"}]} 利用者の窓が組み込めなかった追加プラグインを、並びの順に無効に戻す（アノテーションは残す。
+//	                      窓が開く前に行い、断られたら起動エラーの画面のボタンで）。理由 reason は、常駐が自分で組めなかった物と同じく W037 に残す。
 //	                      もう足していない id は飛ばす（ほかの窓や AI が先に外していても、組まれない状態になれば成功）。
 //	                      {"ok"} か、無効にできなかった所で止めて {"ok": false, "id", "reason"}（それより前の物は無効のまま）  … 画面から
 //	POST /api/screen-plugins/uninstall {"id"} 入れた追加プラグインを、設定画面からアンインストールする（POST /api/plugins/uninstall と同じ）。{"ok"} か {"ok": false, "reason"}  … 画面から
@@ -45,9 +49,9 @@
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
 //	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}], "stops": [id]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops"}  … 画面から
-//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "opened", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
+//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "opened", "focused", "seq", "lang"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
-//	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
+//	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）。lang は窓の今の言語（window.go の UserLang）  … 画面から
 //	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
 //	                      知らない窓なら 404。名乗った後の changed は、その中のページだけを中身ごと、ほかをページメタだけにする  … 画面から
 //	POST /api/asset-pages {"asset"} アセット asset を指すページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も。hold.go）。{"pages": [ページの id]}（中身は、窓が名乗って取る）。
@@ -92,6 +96,8 @@
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエスト {"mode", "text"}（mode は clear か compact。text は会話のクリアのあとの新しい会話に打つ文。無ければどちらも空。済むまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/compacted   {"sessionId", "joinedMax"} そのセッションの会話がコンパクトされた（AI のプログラムの部品が知らせる）。頼んだ会話のコンパクトを済んだと見て、会話に渡し直す参加を伝える文 {"text"} を返す（compacted.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
+//	POST /api/ai/replied-notices {"sessionId"} そのセッションの参加者への返事に載せた知らせのうち、AI に渡ったかを確かめていない物 {"since", "notices": [{"id", "text"}]}（ターンの終わりのフックが訊く。replied.go）
+//	POST /api/ai/replied-notices/heard {"sessionId", "heard", "unheard"} 確かめた答え（知らせの id。渡っていない物は流し直す）。{} を返す
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
@@ -102,6 +108,8 @@
 //	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
+//	POST /api/ai/worktree-edit {"sessionId", "host", "hostSpace", "at", "edit"} AI の側の部品が、編集の前か編集のすぐあとに、編集先の worktree の値（edit）と、
+//	                         AI のプログラムが動くディレクトリの値（at。読めなければ無い）を知らせる（worktree.go）。{"notice"} を返す（編集した AI に渡す文。無ければ省く）
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
 //	GET  /api/ai/catalog?ids=a&ids=b  MCP 公開ツールの actions が返す物。ids が無ければ {"version", "index", "warnings"}（一覧の版と目次。warnings は今あるときだけ）、あれば ids の物の全文 {"version", 表の名前: [全文]..., "unknown"}
 //	POST /api/ai/perform     {"action", "args", "on"} か {"actions": [{"action", "args", "on", "fill"}]}（順に行い、全部通るか全部断る。aiwire.BulkMax まで）と、待つ秒数 "timeoutSec"。
@@ -203,6 +211,9 @@ func Handler(o Options) http.Handler {
 	if o.Drawings == nil {
 		o.Drawings = NewDrawings()
 	}
+	if o.Hub != nil && o.URL != "" {
+		o.Hub.screenURL.Store(&o.URL)
+	}
 	mux := &lanRoutes{mux: http.NewServeMux(), lan: map[string]bool{}}
 	mux.Handle("GET /api/ping", o.auth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"version": o.Version, "pid": os.Getpid()})
@@ -230,6 +241,9 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/open", o.auth(o.openAPI))
 	mux.Handle("POST /api/plugins/install", o.auth(o.installPlugin))
 	mux.Handle("POST /api/plugins/uninstall", o.auth(o.uninstallPlugin))
+	mux.Handle("GET /api/plugins", o.auth(o.listPlugins))
+	mux.Handle("POST /api/plugins/disable", o.auth(o.disablePlugin))
+	mux.Handle("POST /api/settings/reset-ui-mapping", o.auth(o.resetUiMapping))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
 	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
@@ -353,9 +367,12 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/compacted", o.ai(o.aiCompacted))
 	mux.Handle("POST /api/ai/reload-due", o.ai(o.aiReloadDue))
 	mux.Handle("POST /api/ai/handoff-due", o.ai(o.aiHandoffDue))
+	mux.Handle("POST /api/ai/replied-notices", o.ai(o.aiRepliedNotices))
+	mux.Handle("POST /api/ai/replied-notices/heard", o.ai(o.aiHeardReplies))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
+	mux.Handle("POST /api/ai/worktree-edit", o.ai(o.aiWorktreeEdit))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
 	routesForTest(mux.mux, o)
 	routesForDev(mux.mux, o)
@@ -418,7 +435,7 @@ func sameOriginWith(media string, h http.HandlerFunc) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != media {
 				http.Error(w, "the body must be "+media, http.StatusUnsupportedMediaType)
 				return
@@ -474,6 +491,9 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	}
 	if enabled, ok := o.Hub.EnabledPlugins(); ok {
 		data["enabledPlugins"] = enabled
+	}
+	if bundled := o.Hub.BundledPlugins(files); len(bundled) > 0 {
+		data["bundledPlugins"] = bundled
 	}
 	if s := o.Hub.HostStatus(); s.HostID != "" {
 		data["host"] = s
@@ -596,11 +616,12 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		BookNoteLocks map[string][]string `json:"bookNoteLocks"`
 		// 窓のどこかのブックスクリーン（見えていない物も）のステージに開いているステージエントリの id（AI にゴミ箱に入れさせない。trash.go）
 		Opened []string `json:"opened"`
+		Lang   string   `json:"lang"` // 窓の今の言語（裏窓と AI のアクションの言語にする。window.go の UserLang）
 	}
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Lang, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

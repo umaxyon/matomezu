@@ -63,11 +63,11 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 	// 窓で利用者が直している間は、AI は変えられない（being-edited）
 	editing := hub.Join("")
 	lock := Locks{RecordAnnotations: map[string]map[string][]string{"@matomezu/taskboard:ticket": {"t1": {notes[0].ID}}}}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 1)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, "", true, 1)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
 		t.Fatalf("note-read while editing = %s", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 2)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, "", true, 2)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-read = %s", got)
 	}
@@ -86,14 +86,14 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		_ = json.Unmarshal(hub.recordAnnotations[storage.RecordKey{Subject: "@matomezu/taskboard:ticket", Record: "t1"}], &now)
 		return len(now)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 3)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, "", true, 3)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := held(); got != 1 {
 		t.Fatalf("while editing, notes = %d", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 4)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, "", true, 4)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
@@ -110,10 +110,10 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		refs []awaitedRef
 		want string
 	}{
-		{[]awaitedRef{{page: "p"}}, "view shows them under awaiting"},
-		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records with the kind and id shows those on records (s t1)"},
-		{[]awaitedRef{{page: "p"}, {record: rec}}, "view shows those on pages under awaiting, and read_records with the kind and id shows those on records (s t1)"},
-		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view shows those on pages under awaiting, and read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations (b1)"},
+		{[]awaitedRef{{page: "p"}}, "view → awaiting"},
+		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records(s t1)"},
+		{[]awaitedRef{{page: "p"}, {record: rec}}, "view → awaiting; read_records(s t1)"},
+		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view → awaiting; read_book or read_folder (binder) → bookAnnotations (b1)"},
 	} {
 		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、キューに入れるときに外す
 			t.Errorf("awaitedWhere = %q, want %q", got, c.want)

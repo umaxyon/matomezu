@@ -5,10 +5,15 @@
       {
         "matcher": "mcp__.*matomezu.*",
         "hooks": [{ "type": "command", "command": "matomezu claude-code hook permission" }]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "matomezu claude-code hook edit" }]
       }
     ],
     "PostToolUse": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
     "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
+    "Interrupt": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
     "UserPromptSubmit": [
       {
         "hooks": [

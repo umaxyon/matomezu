@@ -125,7 +125,9 @@ textarea.control {
   justify-content: flex-end;
 }
 .submit {
+  flex: none;
   padding: 6px 16px;
+  white-space: nowrap;
   border: 0;
   border-radius: 6px;
   background: var(--skin-accent);
@@ -332,6 +334,10 @@ textarea.control {
   width: auto;
   padding: 0 8px;
 }
+/* 文字の選択肢は言語で幅が変わるので、入り切らなければ次の行へ送る */
+.choices:has(.choiceText) {
+  flex-wrap: wrap;
+}
 .choiceText {
   font-size: 12px;
   white-space: nowrap;
@@ -441,15 +447,31 @@ textarea.control {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(var(--modal-width, 300px), calc(100vw - 32px));
+  width: max-content;
+  min-width: min(var(--modal-width, 300px), calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   padding: 16px;
   font-size: 13px;
+}
+/* 包んだ所の幅に収める */
+.areaBackdrop > *,
+.areaBackdrop .confirmBody {
+  max-width: 100%;
 }
 /* 中身を持つモーダルの中身（ModalForm） */
 .modalContent {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+/* 枠の幅を決めるのはボタンの行だけ（長い名前や表で枠を広げない）。行が窓に入らなければ、ボタンを次の行へ回す */
+.confirmBody > :not(.headActions) {
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}
+.confirmBody > .headActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .confirmText {
   margin: 0;
@@ -645,6 +667,10 @@ textarea.control {
 .cutout::backdrop {
   background: transparent;
 }
+/* 幕を押すと幕そのものに焦点が当たる。窓の縁に枠は出さない */
+.cutout:focus {
+  outline: none;
+}
 .cutoutHole {
   position: absolute;
   border: 3px solid var(--skin-accent);
@@ -657,9 +683,20 @@ textarea.control {
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
 }
+svg.cutoutCurtain {
+  background: none;
+  pointer-events: none;
+}
+.cutoutShade {
+  fill: rgba(0, 0, 0, 0.55);
+}
+.cutoutFrame {
+  fill: var(--skin-accent);
+}
+/* 字は、言葉の途中で折り返さない（日本語は文節で。読めないブラウザでは普通に折り返す） */
 .cutoutBubble {
   position: absolute;
-  width: min(320px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px));
   padding: 14px 16px;
   border: 2px solid var(--skin-accent);
   border-radius: 10px;
@@ -667,6 +704,97 @@ textarea.control {
   color: var(--skin-text);
   box-shadow: var(--skin-shadow-3);
   font-size: 13px;
+  line-height: 1.7;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+/* 指す物が無く、窓の真ん中に出す吹き出し: 説明を読ませるので大きく */
+.cutoutBubble[data-centered] {
+  width: min(480px, calc(100vw - 24px));
+  font-size: 16px;
+}
+.cutoutBubble[data-wide] {
+  width: min(640px, calc(100vw - 24px));
+}
+/* 中身の幅で小さく出す吹き出し（畳んだ吹き出しなど） */
+.cutoutBubble[data-small] {
+  width: auto;
+  padding: 6px 10px;
+}
+/* どこに出しても指す物を隠す吹き出し: 横長で低くして、窓の端に寄せる */
+.cutoutBubble[data-low] {
+  width: min(760px, calc(100vw - 24px));
+}
+/* 抜いた所だけを押せる幕（PressCurtain）: 窓の物より上、入力の補助（1000）より下。幕のほかは、後ろへ押すのを通す */
+.press {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+}
+.press:focus {
+  outline: none;
+}
+.press > * {
+  pointer-events: auto;
+}
+.press > svg {
+  pointer-events: none;
+}
+.pressBlock {
+  position: absolute;
+  inset: 0;
+}
+.pressPanel {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 220px;
+}
+.pressPanel[data-corner$="left"] {
+  right: auto;
+  left: 16px;
+}
+.pressPanel[data-corner^="top"] {
+  top: 16px;
+  bottom: auto;
+}
+.pressPanel > .cutoutBubble {
+  position: static;
+  width: auto;
+}
+/* 画面が落ち着くまで: 吹き出しを見せず（焦点は残す）、落ち着いたらふわっと出す。はじめは幕も見せない */
+.cutout {
+  opacity: 1;
+  transition: opacity var(--motion-fast) ease;
+}
+.cutout[data-starting] {
+  opacity: 0;
+  transition: none;
+}
+.cutout > .cutoutHole {
+  animation: hole-open var(--motion-fast) ease;
+}
+@keyframes hole-open {
+  from {
+    background: rgba(0, 0, 0, 0.55);
+  }
+}
+.cutout > .cutoutBubble {
+  transition: opacity var(--motion-fast) ease;
+}
+.cutout[data-settling] > .cutoutBubble {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutout,
+  .cutout > .cutoutHole,
+  .cutout > .cutoutBubble {
+    animation: none;
+    transition: none;
+  }
 }
 /* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
    中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */

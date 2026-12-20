@@ -17,6 +17,7 @@ export const PARTICIPANT = kit.defineSubject({
       state: z.enum(PARTICIPANT_STATES),
       ai: z.string(), // AI のプログラムが MCP で名乗った名前と版（claude-code 2.1.332・codex-mcp-client 0.172.0 など）
       model: z.string(),
+      reportedModel: z.string().optional(), // 参加後、フックか MCP が最後に知らせたモデル
       env: z.string(), // 環境名
       sessionName: z.string(), // 元のセッション名（空でもよい）
       link: z.string().min(1), // 使い捨ての join の link（画面には出さない。同じ link の要求は 1 人にまとまる）

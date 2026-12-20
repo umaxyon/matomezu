@@ -25,10 +25,22 @@ import { aiSchema } from "./ai-schema"
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
 // 目次は、AI が最初に受け取る物: どの表も id と題名と、選ぶ・置き方を決めるのに要る物だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。
 // アノテーションと郵便の種類は、説明（何の物かと、AI がする事）までを載せ、props の形は全文にだけ置く。
-// 作例は目次に出さず、ページのタイプが並べる id から全文を取る
+// 作例は目次に出さず、ページのタイプが並べる id から全文を取る。
+// 言語パックは目次に出さず全文にだけ置き、スキンはどちらにも出さない（設定の言語・スキンの全文が値の並びを持つ。目次がパックやスキンの数だけ伸びないように）
 export function aiCatalog(of: Assembled) {
   const tables = aiTables(of)
-  const { actions, items, settings, subjects, pageTypes, examples, annotations, mails, ...whole } = tables
+  const {
+    actions,
+    items,
+    settings,
+    subjects,
+    pageTypes,
+    examples,
+    annotations,
+    mails,
+    languages: _languages,
+    ...whole
+  } = tables
   return {
     ...tables,
     pageTypes: pageTypes.map(({ indexDrawingGuide: _, ...t }) => t),
@@ -58,7 +70,7 @@ function aiTables(of: Assembled) {
   return {
     actions: [...catalog.actions.values()]
       // 届かなかった結果を受けるレシーバーは、AI からは使えない（返事を受けるレシーバーは、send_message の replyTo の args の形を見せるために出す）
-      .filter(a => !a.userOnly && a.receives !== "undelivered")
+      .filter(a => !a.userOnly && !a.windowOnly && a.receives !== "undelivered")
       .map(a => ({
         id: a.id,
         target: a.target,
@@ -148,7 +160,6 @@ function aiTables(of: Assembled) {
     themes: [...catalog.themes.values()].map(th => ({ id: th.id, title: en(th.title) })),
     // 言語パック（言語の項目の値は、この id）とスキン
     languages: [...catalog.languagePacks.values()].map(p => ({ id: p.id, lang: p.lang, name: p.name })),
-    skins: [...catalog.skins.keys()],
     colors: PALETTE.map(id => ({ id, meaning: PALETTE_MEANINGS[id] })),
     // 文字の装飾の文字の色（name は本文に書く名前: {name:文字}）
     textColors: [...catalog.textColors.values()].map(c => ({

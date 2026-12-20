@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/browser"
+	"github.com/umaxyon/matomezu/internal/bundled"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/peer"
@@ -153,6 +154,9 @@ func (c *serveCmd) Run() error {
 		hub.NoteDropped(d.dir, d.err)
 	}
 	hub.SetPluginsDir(h.PluginsDir())
+	if err := hub.SetBundled(bundled.FS()); err != nil {
+		return err
+	}
 	restored, err := h.ReadRestored()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "restore:", err)

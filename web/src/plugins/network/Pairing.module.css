@@ -105,3 +105,20 @@
   font-size: 12px;
   color: var(--skin-text-muted);
 }
+
+/* 未配達のメッセージが届かなかった理由（未配達のメッセージのダイアログの上） */
+.heldWhy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skin-warn) 12%, var(--skin-surface));
+  font-size: 13px;
+}
+
+.heldWhyTitle {
+  font-weight: 600;
+}

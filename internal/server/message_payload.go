@@ -171,6 +171,9 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			SentAt: storage.Stamp(now),
 			Sender: sender.Kind,
 		}}
+		if m.Undelivered != nil {
+			d.failed = &r
+		}
 		if fromHost != nil {
 			// そのホストから届いた物と同じに届ける（そのホストの利用者からの物は AI ラリーに数えない）
 			d.peer, d.host, d.limit, d.asUser, d.unrallied = fromHost.hostID, fromHost.label, fromHost.limit, fromHost.asUser, sender.Kind == "user"

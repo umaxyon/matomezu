@@ -8,10 +8,11 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
+  useSettings,
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
-import { READS_WORKROOM_KEYS } from "../../../base"
+import { numberText, READS_WORKROOM_KEYS } from "../../../base"
 import { EmojiText } from "../../../base/ui"
 import { NOTE_LINE_ADD, NOTE_LINE_REMOVE, NOTE_LINE_UPDATE } from "../actions"
 import { type LineDialogArgs, NOTE_LINE_DIALOG } from "../dialogs"
@@ -29,6 +30,7 @@ export function NoteView() {
 }
 
 function Note({ page, title, kind }: { page: string; title: string; kind: NoteKind }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const lines = useNoteLines(page)
   const limit = useNoteLimit(kind)
@@ -50,7 +52,7 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
             <EmojiText text={title} />
           </h2>
           <span className={count > limit ? styles.over : styles.count}>
-            {t("{count} / {limit} characters", { count: count.toLocaleString(), limit: limit.toLocaleString() })}
+            {t("{count} / {limit} characters", { count: numberText(count, lang), limit: numberText(limit, lang) })}
           </span>
         </div>
         {lines.length === 0 ? <p className={styles.empty}>{t("No lines yet")}</p> : null}

@@ -101,7 +101,9 @@ export function lanesOfMaxBoard(
   const project = projects.find(p => p.id === maximized.board)
   if (!project) return undefined
   const board = shownBoardOf(shownBoards[project.id], storiesOf(stories, project.id))
-  return board.kind === "map" ? undefined : laneViewOf(project, board, tickets, filter).lanes.map(l => l.id)
+  return board.kind === "map" || board.kind === "workflow"
+    ? undefined
+    : laneViewOf(project, board, tickets, filter).lanes.map(l => l.id)
 }
 
 // レーン lane（レーンの id か未分類）のチケットカードの大きさ: レーンの cardSize が inherit か、未分類・無いレーンなら、プロジェクトの cardSize

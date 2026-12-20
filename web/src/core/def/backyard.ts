@@ -5,6 +5,7 @@ import type { BackyardExtras } from "../catalog"
 
 export interface BackyardDef extends BackyardExtras {
   id: string // 本当の id（例: @matomezu/base:tickets-history）
+  requiresValue?: string // この列挙の値を持つ間だけ公開する
   // 中のブックを、そのブックの workKey が指すレコードの全文（read_records）に添えて AI に見せるか（書いた物だけ。一覧には出さない）
   aiShown?: true
   // 中に新しいブックを、持ち主でないプラグインのアクションも作れるか（書いた物だけ。無ければ持ち主のアクションだけが作る。止めるのは持ち主の認可ステップ）

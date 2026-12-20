@@ -2,14 +2,14 @@
 // 2 つの形を結ぶ線は道筋の計算（route.ts。ほかの形は、道筋に関わりうるものだけを避ける）、自分に戻る線は形の角の輪（selfloop.ts）。
 // 自分に戻る線は、ほかの線を描いたあとに、ほかの形とほかの線を避ける角に描く（同じ形の 2 本目からは、同じ角で輪を大きくする）
 import type { ConnectorData, Point } from "../../../plugin-api"
-import { type DrawnPath, endOwners, type PortArea } from "../../base"
+import { type DrawnPath, endOwners, type PortArea, vertexAt } from "../../base"
 import { captionBox, captionLabel, captionLines } from "./caption"
 import { type Head, headDraw } from "./heads"
 import { endAtOf, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
-import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
+import { alignedEnds, isAligned, perimeterAt } from "./route-ends"
 import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
 import { selfLoop } from "./selfloop"
 import { keepApart, type Routed, separateEnds, splitVertices, type UntangleMemo, untangleLines } from "./spread"

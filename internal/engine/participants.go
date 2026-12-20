@@ -7,6 +7,7 @@ import (
 
 // JoinActions は、AI が参加を頼むときに行うアクションの id（参加者を作る Participant）と、要求をキャンセルとして終えるアクションの id（Cancel。無ければ空）
 type JoinActions struct {
+	Model       string `json:"model,omitempty"` // 参加後に届いたモデル名を記録する
 	Participant string `json:"participant"`
 	Rejoin      string `json:"rejoin,omitempty"` // 受け入れ済みの参加者が参加を頼み直したときに、その参加者のレコードに行う（無ければ空）
 	Accept      string `json:"accept,omitempty"` // 開発用の再参加の承認で、作った参加者をワークルームに受け入れる（無ければ空）
@@ -45,13 +46,13 @@ func (e *Engine) EndActions() (ids *EndActions, err error) {
 	return ids, err
 }
 
-// JoinedText は、参加を利用者に伝える文（利用者の設定 settings の言語）
-func (e *Engine) JoinedText(settings json.RawMessage, workroom string) (text string, err error) {
+// JoinedText は、参加を利用者に伝える文（利用者の設定 settings の言語。選んでいなければ userLang: 利用者の窓の今の言語。空なら英語）
+func (e *Engine) JoinedText(settings json.RawMessage, userLang, workroom string) (text string, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
 	defer e.lock(&err)()
-	return e.joinedMsg(string(settings), workroom), nil
+	return e.joinedMsg(string(settings), userLang, workroom), nil
 }
 
 // ParticipantAlive は、参加者が時点 now で生きているか（最後に呼ばれた時刻 calledAt は RFC 3339 の文字。空なら呼ばれていない。
@@ -86,8 +87,9 @@ const (
 )
 
 // WorkTitle は、ワークルーム（id と名前 name）に参加している AI のセッションに書く名前。利用者の設定 settings が書き換えを止めていれば、書かない（ok が false）。
+// 言語は設定の言語で、選んでいなければ userLang（利用者の窓の今の言語。空なら英語）。
 // ワークルームの作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkTitle(settings json.RawMessage, workroom, name string, src Source) (title string, ok bool, err error) {
+func (e *Engine) WorkTitle(settings json.RawMessage, userLang, workroom, name string, src Source) (title string, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -98,14 +100,14 @@ func (e *Engine) WorkTitle(settings json.RawMessage, workroom, name string, src 
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 	}
-	if err := json.Unmarshal([]byte(e.workTitle(string(settings), workroom, name)), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.workTitle(string(settings), userLang, workroom, name)), &got); err != nil {
 		return "", false, err
 	}
 	return got.Title, got.Kind == "title", nil
 }
 
-// LeftTitle は、利用者の設定 settings で、ワークルームの名前 name から外れたセッションに書く名前。ok が false なら、利用者の設定が書くのを止めている
-func (e *Engine) LeftTitle(settings json.RawMessage, name string) (title string, ok bool, err error) {
+// LeftTitle は、利用者の設定 settings で、ワークルームの名前 name から外れたセッションに書く名前（言語は WorkTitle と同じ）。ok が false なら、利用者の設定が書くのを止めている
+func (e *Engine) LeftTitle(settings json.RawMessage, userLang, name string) (title string, ok bool, err error) {
 	if len(settings) == 0 {
 		settings = json.RawMessage("null")
 	}
@@ -114,7 +116,7 @@ func (e *Engine) LeftTitle(settings json.RawMessage, name string) (title string,
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 	}
-	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), name)), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.leftTitle(string(settings), userLang, name)), &got); err != nil {
 		return "", false, err
 	}
 	return got.Title, got.Kind == "title", nil
@@ -133,41 +135,37 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	return out, err
 }
 
-// PendingWait は、参加者へ届いた承認待ちの AI 間メッセージ 1 通（id と送り手のワークルームの名前）
-type PendingWait struct {
-	ID         string `json:"id"`
-	SenderRoom string `json:"senderRoom"`
-}
-
 // StallFacts は、停滞を決めるのに常駐だけが知る、参加者 1 人の様子（base の stall.ts の StallFacts）。時刻は RFC 3339 の文字（無ければ空）
 type StallFacts struct {
-	CalledAt         string        `json:"calledAt,omitempty"`
-	Alive            bool          `json:"alive"`
-	PendingMessages  []PendingWait `json:"pendingMessages"`
-	AskingPermission bool          `json:"askingPermission"`
-	TalkedOn         *WorkKey      `json:"talkedOn,omitempty"`
-	TurnStartedAt    string        `json:"turnStartedAt,omitempty"`
+	CalledAt         string   `json:"calledAt,omitempty"`
+	Alive            bool     `json:"alive"`
+	AskingPermission bool     `json:"askingPermission"`
+	TalkedOn         *WorkKey `json:"talkedOn,omitempty"`
+	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
 }
 
-// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
-// 作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled bool, notice, plugin string, err error) {
+// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、AI に知らせるか told と、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
+// 停滞していても知らせないとき（続行催促が止められている）は told が false で、停滞の印だけを出す。作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled, told bool, notice, plugin string, err error) {
 	b, err := json.Marshal(facts)
 	if err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
 	var got struct {
-		Stalled bool   `json:"stalled"`
-		Notice  string `json:"notice"`
-		Plugin  string `json:"plugin"`
+		Stalled bool    `json:"stalled"`
+		Notice  *string `json:"notice"`
+		Plugin  string  `json:"plugin"`
 	}
 	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()))), &got); err != nil {
-		return false, "", "", err
+		return false, false, "", "", err
 	}
-	return got.Stalled, got.Notice, got.Plugin, nil
+	if got.Notice == nil {
+		return got.Stalled, false, "", got.Plugin, nil
+	}
+	return got.Stalled, true, *got.Notice, got.Plugin, nil
 }
 
 // HostPerform は、常駐が利用者として行う 1 つ: アクション Action を、引数 Args で（Record は宛先のレコード。無ければ空）
@@ -184,21 +182,17 @@ type WaitNudgeRoom struct {
 }
 
 // WaitNudges は、時点 now に待ち催促で常駐が利用者として行う物（AI待機対象に全部答えた待ち催促の郵便に答えたと記す物と、参加者の居るワークルーム rooms ごとに催促する物。
-// 決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。pending は承認待ちの AI 間メッセージの全部。
+// 決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。
 // 作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, pending []PendingWait, now time.Time, src Source) (out []HostPerform, err error) {
+func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, now time.Time, src Source) (out []HostPerform, err error) {
 	r, err := json.Marshal(rooms)
-	if err != nil {
-		return nil, err
-	}
-	p, err := json.Marshal(pending)
 	if err != nil {
 		return nil, err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	err = json.Unmarshal([]byte(e.waitNudges(string(r), string(p), float64(now.UnixMilli()))), &out)
+	err = json.Unmarshal([]byte(e.waitNudges(string(r), float64(now.UnixMilli()))), &out)
 	return out, err
 }
 
@@ -234,6 +228,39 @@ func (e *Engine) WorkroomMergeNudge(workroom string, facts StallFacts, branch Br
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
 }
 
+// WorktreeSide は、worktree 重複通知の組の片方（base の stall.ts の WorktreeSide）: ワークルームの id と名前、ほかのホストの参加者ならそのホストエイリアス、フックが読んだブランチ
+type WorktreeSide struct {
+	Workroom string `json:"workroom"`
+	Name     string `json:"name"`
+	Host     string `json:"host,omitempty"`
+	Branch   string `json:"branch,omitempty"`
+}
+
+// WorktreeNudge は、ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに、それぞれへ送る文（送らない側は空）と、文を書いたプラグイン plugin。
+// 作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorktreeNudge(editor, other WorktreeSide, src Source) (toEditor, toOther, plugin string, err error) {
+	a, err := json.Marshal(editor)
+	if err != nil {
+		return "", "", "", err
+	}
+	b, err := json.Marshal(other)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	var got struct {
+		Plugin string `json:"plugin"`
+		Editor string `json:"editor"`
+		Other  string `json:"other"`
+	}
+	if err := json.Unmarshal([]byte(e.worktreeNudge(string(a), string(b))), &got); err != nil {
+		return "", "", "", err
+	}
+	return got.Editor, got.Other, got.Plugin, nil
+}
+
 // WorkroomGoOnNudge は、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（促すなら、その AI に渡す文 notice と、
 // 文を書いたプラグイン plugin と、促した作業のレコード work）。作業はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
@@ -254,6 +281,26 @@ func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source
 		return false, "", "", nil, err
 	}
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
+}
+
+// WorkroomShowRefusal は、ワークルーム workroom の AI の show を、プラグインが断るか（断るなら AI に渡す文 detail と答えたプラグイン plugin。断らなければどちらも空）。
+// 断るかはレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomShowRefusal(workroom string, src Source) (detail, plugin string, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	got := e.showRefusal(workroom)
+	if got == "" {
+		return "", "", nil
+	}
+	var refusal struct {
+		Detail string `json:"detail"`
+		Plugin string `json:"plugin"`
+	}
+	if err := json.Unmarshal([]byte(got), &refusal); err != nil {
+		return "", "", err
+	}
+	return refusal.Detail, refusal.Plugin, nil
 }
 
 // WorkroomWorkKey は、ワークルーム workroom の作業のレコード（作業中でなければ nil）。作業はレコードから決まるので、レコードを引く口 src を渡す
@@ -361,4 +408,20 @@ func (e *Engine) IsChosenAdminWorkroom(workroom string, src Source) (chosen bool
 	e.source = src
 	defer func() { e.source = nil }()
 	return e.isChosenAdmin(workroom), nil
+}
+
+// NoticeInstruction は、プラグインが通知の本文と分けて添える文と、収まらないときに全文を読む案内
+type NoticeInstruction struct {
+	Plugin string `json:"plugin"`
+	Text   string `json:"text"`
+	Short  string `json:"short"`
+}
+
+// NoticeInstructions は、送り先のワークルーム・プログラム・現在のモデルに合わせた指示を引く
+func (e *Engine) NoticeInstructions(event, room, ai, model string, src Source) (out []NoticeInstruction, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	err = json.Unmarshal([]byte(e.instructions(event, room, ai, model)), &out)
+	return out, err
 }

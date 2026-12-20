@@ -32,12 +32,13 @@ function board() {
     w = { ...w, records: withRecords(w.records, done.records ?? []), counters: withCounters(w.counters, done.counters) }
     return done.result as Record<string, string>
   }
-  const room = user("@matomezu/base:workroom-add", { name: "a", bird: "inko" }).workroom as string
+  const room = user("@matomezu/base:workroom-add", { name: "a", bird: "@matomezu/base:bird-kind-inko" })
+    .workroom as string
   user(T("project-add"), { name: "P" })
   const project = Object.values(w.records[T("project")] ?? {})[0] as Project
   const lane = (working: boolean) =>
     project.lanes.flatMap(l =>
-      l.kind === "lane" && (l.working === true) === working && l.id !== project.doneLane ? [l.id] : [],
+      l.kind === "lane" && (l.id === project.workingLane) === working && l.id !== project.doneLane ? [l.id] : [],
     )[0] as string
   const ticket = user(T("ticket-add"), { project: project.id, name: "t", lane: lane(false), assignees: [room] })
     .ticket as string

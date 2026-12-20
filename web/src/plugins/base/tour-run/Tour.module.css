@@ -16,10 +16,42 @@
   font-size: 16px;
   cursor: pointer;
 }
+/* 吹き出しの右上の、畳む — と終える × */
+.corner {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+}
+.cornerButton {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
 .text {
-  margin: 0;
-  padding-right: 16px;
-  white-space: pre-wrap;
+  padding-right: 48px;
+}
+/* 畳んだ吹き出し: 前へ・n / m・次へ・開く を 1 行に */
+.folded {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.foldedStep {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--skin-accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+.foldedStep:disabled {
+  color: var(--skin-text-muted);
+  cursor: default;
 }
 .missing {
   margin: -4px 0 0;
@@ -35,4 +67,54 @@
 .count {
   color: var(--skin-text-muted);
   font-variant-numeric: tabular-nums;
+}
+/* 鳥の止まる所: 吹き出しの枠の上の辺（吹き出しの内側の余白と枠の分だけ外へ） */
+.perch {
+  position: absolute;
+  left: -18px;
+  right: -18px;
+  bottom: calc(100% + 16px);
+}
+/* 終えたツアーの鳥が飛び去る所（吹き出しはもう無いので、窓の上に置く） */
+.leaving {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+}
+/* スポットの絵: 真ん中に */
+/* 絵のあるスポット: 左に文、右に絵（吹き出しが狭ければ、絵は文の下へ回る） */
+.withPicture {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.withPicture > .text {
+  flex: 1 1 240px;
+}
+.picture {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+/* 右上の閉じるボタンに絵が重ならないよう、絵は少し下げる */
+.withPicture > .picture {
+  margin-top: 20px;
+}
+/* 絵を文の下に出すスポット */
+.withPicture[data-below] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.withPicture[data-below] > .text {
+  flex: none;
+}
+.withPicture[data-below] > .picture {
+  margin-top: 0;
+}
+/* 横長で低い吹き出し（dialog-host の data-low）: 長い文は中でスクロールさせ、後ろの物を見せる */
+[data-low] .bubble > .text,
+[data-low] .withPicture {
+  max-height: 30vh;
+  overflow-y: auto;
 }

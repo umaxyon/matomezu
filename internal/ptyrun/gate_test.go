@@ -264,3 +264,62 @@ func TestGateScreen(t *testing.T) {
 		}
 	}
 }
+
+// Keys は、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだときだけ、答えたと返す（矢印で選ぶだけ・問いの無いときのキー・答えたあとのキーは返さない）
+func TestKeysTellAnAnswer(t *testing.T) {
+	now := time.Now()
+	g := &Gate{}
+	g.Note(EventTurn, "s1")
+	if g.Keys([]byte("1"), now) {
+		t.Fatal("a key while not asking was an answer")
+	}
+	g.Note(EventAsk, "s1")
+	if g.Keys([]byte("\x1b[B"), now) {
+		t.Fatal("an arrow was an answer")
+	}
+	if !g.Keys([]byte("\r"), now) {
+		t.Fatal("enter on a permission was not an answer")
+	}
+	if g.Keys([]byte("a"), now) {
+		t.Fatal("a key after the answer was an answer")
+	}
+	for _, key := range []string{"3", "\x1b", "\x03"} {
+		g.Note(EventAsk, "s1")
+		if !g.Keys([]byte(key), now) {
+			t.Errorf("%q on a permission was not an answer", key)
+		}
+	}
+}
+
+// 割り込まれたターンの終わりにフックを出さない AI のプログラムでは、ターンの間の Esc か Ctrl+C のあと、空の CLIプロンプトに戻ったらターンは終わった
+func TestGateInterruptIdles(t *testing.T) {
+	now := time.Unix(1000, 0)
+	busy := func(idles bool) *Gate {
+		g := &Gate{InterruptIdles: idles, Screen: ScreenOther}
+		g.Note(EventTurn, "s1")
+		return g
+	}
+	cases := []struct {
+		name string
+		run  func(g *Gate)
+		gate func() *Gate
+		want Verdict
+	}{
+		{"esc then prompt", func(g *Gate) { g.Keys([]byte{0x1b}, now.Add(-time.Minute)); g.Shown(ScreenPrompt) }, func() *Gate { return busy(true) }, VerdictType},
+		{"ctrl+c then prompt", func(g *Gate) { g.Keys([]byte{0x03}, now.Add(-time.Minute)); g.Shown(ScreenPrompt) }, func() *Gate { return busy(true) }, VerdictType},
+		{"esc without the option", func(g *Gate) { g.Keys([]byte{0x1b}, now.Add(-time.Minute)); g.Shown(ScreenPrompt) }, func() *Gate { return busy(false) }, VerdictWait},
+		{"prompt without esc", func(g *Gate) { g.Shown(ScreenPrompt) }, func() *Gate { return busy(true) }, VerdictWait},
+		{"esc, then the turn went on", func(g *Gate) {
+			g.Keys([]byte{0x1b}, now.Add(-time.Minute))
+			g.Note(EventTool, "s1")
+			g.Shown(ScreenPrompt)
+		}, func() *Gate { return busy(true) }, VerdictWait},
+	}
+	for _, c := range cases {
+		g := c.gate()
+		c.run(g)
+		if got := g.Check("s1", now); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}

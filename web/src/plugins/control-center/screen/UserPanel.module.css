@@ -2,6 +2,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
@@ -93,12 +94,14 @@
 }
 .tiles {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .tiles > * {
   flex: none;
 }
 .tile {
+  position: relative; /* 角の数を置く */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,6 +114,12 @@
   font: inherit;
   cursor: pointer;
 }
+/* 角の数の置き場（ボタンが小さいので、絵を隠さないよう角の外へ少し出す） */
+.count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+}
 .tile:hover {
   background: var(--skin-btn-hover);
 }
@@ -118,4 +127,9 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent-subtle);
   color: var(--skin-accent);
+}
+/* 題の行の右: 全体設定の歯車と、使い方のツアーの一覧を開く ? */
+.titleTools {
+  display: flex;
+  align-items: center;
 }

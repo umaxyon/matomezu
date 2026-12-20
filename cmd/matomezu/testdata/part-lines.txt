@@ -1,4 +1,4 @@
-# AI ごとの部品（matomezu が配る Claude Code・Codex・opencode の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
+# AI ごとの部品（matomezu が配る Claude Code・Codex・opencode・Antigravity の部品）が、PATH の matomezu を呼ぶ行（matomezu の後ろ）。
 # 出した部品の行は、後の版の matomezu でも動かなければならないので、ここから消さない。部品の行を変えたら、新しい行を足す（partcall_test.go。opencode の部品の行は test/clients/opencode/part-lines.test.ts が見張る）。
 # <id> などの <...> は、部品が実行のときに入れる値（opencode mcp --web の . は、部品が入れるフォルダ。在るフォルダでないと読めない）
 claude-code mcp
@@ -37,3 +37,10 @@ opencode hook compacted
 opencode hook model
 opencode hook offscreen --host=<pid>
 opencode executable
+claude-code hook edit
+opencode hook edit
+antigravity mcp
+antigravity hook model
+antigravity hook prompt
+antigravity hook context-use
+antigravity hook stop

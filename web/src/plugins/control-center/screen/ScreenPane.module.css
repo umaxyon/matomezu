@@ -11,11 +11,15 @@
   flex: 1;
   min-height: 0;
 }
+/* 出している物が上、それまで出していた物がその下、ほかは一番下（どれも背景を塗るので、前の物の裏は見えない） */
 .pane[data-shown="true"] {
   z-index: 2;
 }
-.pane[data-shown="false"] {
+.pane[data-shown="false"][data-previous="true"] {
   z-index: 1;
+}
+.pane[data-shown="false"][data-previous="false"] {
+  z-index: 0;
 }
 .pane[data-shown="true"][data-slide-in="true"] {
   /* 名前は animation-name に分けて書く。animation の一括指定に var() が入ると、bun が名前を CSS Modules の名前に書き換えない */

@@ -6,10 +6,12 @@ import { outsidePageIn } from "../../../core/folders-tree"
 import { openedEntry } from "../../../core/stage"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useStageHere } from "../../../ui/scope"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { useBook, useOutsideBinder } from "../../../ui/view-hooks"
+import { settingValue } from "../book-settings"
 import { type PreviewedEntry, previewedOf } from "./previewed"
 import { type ReferredPage, referredLineup } from "./referred"
+import { type BackgroundPrint, PRINT_PREVIEW_BACKGROUND } from "./settings"
 
 // 描いている場所のステージの、印刷プレビューで開いているステージエントリ（何も開いていなければ null）
 export function usePreviewed(): PreviewedEntry | null {
@@ -23,6 +25,15 @@ export function usePreviewed(): PreviewedEntry | null {
     return entry?.kind === "page" ? (outsidePageIn(s, entry.id) ?? null) : null
   })
   return useMemo(() => previewedOf(book, binder, page), [book, binder, page])
+}
+
+// 描いている場所のステージで開いているステージエントリの、背景の印刷の設定の値（何も開いていなければ既定の値）
+export function useBackgroundPrint(): BackgroundPrint {
+  const catalog = useCatalog().core
+  const previewed = usePreviewed()
+  return previewed
+    ? settingValue(catalog, previewed.holder, PRINT_PREVIEW_BACKGROUND)
+    : PRINT_PREVIEW_BACKGROUND.default
 }
 
 // 刷る物: previewed の並びの参照エントリを指す先の物に置き換えたステージエントリ（指す先が見えない物は飛ばす）と、置き換えたページの id → 持ち主と参照エントリ。

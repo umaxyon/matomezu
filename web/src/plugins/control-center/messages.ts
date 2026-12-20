@@ -4,12 +4,83 @@ import { defineMessages } from "../../plugin-api"
 export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Control center": { en: "Control center", ja: "コントロールセンター" },
   "Global settings": { en: "Global settings", ja: "全体設定" },
+  "Usage tours": { en: "Usage tours", ja: "使い方のツアー" },
+  "Control center screen buttons": { en: "Control center screen buttons", ja: "コントロールセンターの画面のボタン" },
+  "Control center content area": { en: "Control center content area", ja: "コントロールセンターのコンテンツエリア" },
+  "Participant list": { en: "Participant list", ja: "参加者リスト" },
+  "Usage tours button": { en: "Usage tours button", ja: "使い方のツアーのボタン" },
+  "Global settings and usage tours buttons": {
+    en: "Global settings and usage tours buttons",
+    ja: "全体設定と使い方のツアーのボタン",
+  },
+  "Projects button": { en: "Projects button", ja: "プロジェクトのボタン" },
+  "Mailbox button": { en: "Mailbox button", ja: "郵便箱のボタン" },
+  "Library button": { en: "Library button", ja: "書庫のボタン" },
+  "Wide search button": { en: "Wide search button", ja: "横断検索のボタン" },
+  "Workroom frame": { en: "Workroom frame", ja: "ワークルームの枠" },
+  "Workroom frame buttons": { en: "Workroom frame buttons", ja: "ワークルームの枠のボタン" },
+  "Screen overview": { en: "Screen overview", ja: "画面のあらまし" },
+  "Tour: control center": {
+    en: "This is the **control center**.\nFrom this screen you reach all kinds of information and features.\nThree of them are at the center:\n\n* Projects\n* Mail\n* Library\n\nLet's look at them in turn.",
+    ja: "ここは **コントロールセンター** です。\nこの画面から様々な情報や機能にアクセスできます。\n以下の3つの機能が中心です。\n\n* プロジェクト\n* 郵便\n* 書庫\n\n順番に見ていきましょう。",
+  },
+  "Tour: projects": {
+    en: "In **Projects**, the work you ask the AIs to do is kept as tickets, and the task board shows how it goes.",
+    ja: "**プロジェクト** では、AI に頼む作業をチケットにして、タスクボードで進み具合を見ます。",
+  },
+  "Tour: mailbox": {
+    en: "The **mailbox** gets the mail the AIs send you, such as news and questions. Read and answer them here.",
+    ja: "**郵便箱** には、AI からの郵便（知らせや問い）が届きます。ここで読み、答えます。",
+  },
+  "Tour: library": {
+    en: "The **library** holds the books (diagrams and documents). You and the AIs look at the same books and change them.",
+    ja: "**書庫** には、ブック（図や文書）が入っています。AI とあなたは、同じブックを見て直し合います。",
+  },
+  "Tour: wide search": {
+    en: "**Wide search** finds words across books, tickets and more.",
+    ja: "**横断検索** で、ブックやチケットなどをまとめて言葉で探せます。",
+  },
+  "Tour: participants": {
+    en: "This is the list of the AIs that joined. Choose one to see it in the frame below.",
+    ja: "ここは参加している AI の一覧です。ここを選択すると、下の枠にその AI の情報が出ます。",
+  },
+  "Tour: workroom frame": {
+    en: "The AI's information shows here.",
+    ja: "ここに AI の情報が出ます。",
+  },
+  "Tour: workroom buttons": {
+    en: "From here you make the AI leave, or have its context cleared.",
+    ja: "ここから AI を退室させたり、コンテキストクリアしたりします。",
+  },
+  "Tour: book screen": {
+    en: "A book opened from the library shows its pages, like this, on a **book screen**, where you read and change them.",
+    ja: "書庫で開いたブックのページは、このように **ブックスクリーン** に出て、見たり直したりします。",
+  },
+  "Tour: right press": {
+    en: "In a book screen, hold the right mouse button (or press Space) to open the **right press menu** where the pointer is. Choose a tool or zoom the page there.",
+    ja: "ブックスクリーンで右ボタンを長押しする（か Space を押す）と、ポインタの所に **右プレスメニュー** が出ます。道具を選んだり、ページを拡大縮小したりします。",
+  },
+  "Tour: right press picture": {
+    en: "The right press menu, opened: a small map of the page above, and the tools in a ring below",
+    ja: "開いた右プレスメニュー。上にページの小さな地図、下に道具の輪",
+  },
+  "Tour: settings and usage tours": {
+    en: "The **gear** opens the global settings. From **?** you can take the usage tours again any time.",
+    ja: "**歯車** で全体設定を開きます。**?** からは、使い方のツアーをいつでも見直せます。",
+  },
+  "Tour: end": {
+    en: "That is the screen overview.\n\nThe other usage tours start from **?** too.",
+    ja: "画面のあらましは以上です。\n\nほかの使い方のツアーも **?** から始められます。",
+  },
   "An update is available": { en: "An update is available", ja: "更新があります" },
   You: { en: "You", ja: "あなた" },
   Mailbox: { en: "Mailbox", ja: "郵便箱" },
   Library: { en: "Library", ja: "書庫" },
   Projects: { en: "Projects", ja: "プロジェクト" },
   "Wide search": { en: "Wide search", ja: "横断検索" },
+  "User panel": { en: "User panel", ja: "利用者パネル" },
+  "User panel buttons": { en: "User panel buttons", ja: "利用者パネルのボタン" },
+  "Control center side column": { en: "Control center side column", ja: "コントロールセンターのサイドカラム" },
   "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
   "Show library": { en: "Show library", ja: "書庫を出す" },
   "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },
@@ -55,6 +126,13 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Talk to the AI in its terminal": { en: "Talk to the AI in its terminal", ja: "AI のターミナルに声をかけてください" },
   "Talk to the AI in its app": { en: "Talk to the AI in its app", ja: "AI のアプリに声をかけてください" },
   "Talk to the AI": { en: "Talk to the AI", ja: "AI に声をかけてください" },
+  "Waiting for permission to use a tool": {
+    en: "Waiting for permission to use a tool",
+    ja: "ツールの許可を待っています",
+  },
+  "Answer in the AI's terminal": { en: "Answer in the AI's terminal", ja: "AI のターミナルで答えてください" },
+  "Answer in the AI's app": { en: "Answer in the AI's app", ja: "AI のアプリで答えてください" },
+  "Answer the AI": { en: "Answer the AI", ja: "AI に答えてください" },
   "matomezu update, AI session restart needed": {
     en: "matomezu update\nAI session restart needed",
     ja: "matomezu更新\n要AIセッション再起動",

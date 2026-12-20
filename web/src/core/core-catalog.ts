@@ -26,7 +26,7 @@ import type { TextColorDef } from "./def/text-color"
 import type { ThemeDef, TokenDef } from "./def/theme"
 import { EVERY_TOOL_SET, type ToolDef, type ToolSetDef } from "./def/tool"
 import { fail, matomezuError, type Problem, problem } from "./errors"
-import type { Messages } from "./i18n/i18n"
+import { langTagsOf, type Messages } from "./i18n/i18n"
 import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
 import { idRef } from "./id-ref"
 import { type MediatedCatalog, type MediatedParts, mediatedCatalogOf } from "./mediator/assemble"
@@ -91,12 +91,15 @@ export type CoreCatalog = { readonly [K in Exclude<CorePart, "pageTypes">]: Read
   languagePacks: ReadonlyMap<string, LanguagePackDef> // 言語パック（土台の言語を含む）
   messages: Messages // 文言の組と言語パックを重ねた、文言の鍵 → 言語ごとの訳
   languages: ReadonlyMap<Lang, string> // インスタンスで選べる言語 → 名前（土台の言語が先、あとはパックの順）
+  langTags: ReadonlyMap<string, Lang> // 言語タグ（小文字にした物）→ それを受け持つ言語（core/i18n/i18n.ts の langTagsOf。detectLang が引く）
+  screenFonts: ReadonlyMap<Lang, readonly string[]> // 言語 → matomezu 外観枠でスキンの字体より前に置く字体（パックが書いた言語だけ）
   bookSchema: z.ZodType
   outermostSettingsSchema: z.ZodType // ステージエントリが持つ設定の項目の値（settings のフィールドの中身）の形
   innerBinderSettingsSchema: z.ZodType // ブックの中のバインダの settings のフィールドの中身の形（機能台帳に在る項目の値は持てない）
   warnings: readonly Warning[] // 台帳アセンブルで見つけた、止めるほどではない間違い（core/warnings.ts）
   tokens: ReadonlyMap<string, TokenDef> // プラグインが持つテーマキー（アイテムとページのタイプのテーマキーは、その定義の tokens）
   roles: ReadonlyMap<SettingRole, SettingDef> // role → その role を持つ利用者の設定の項目（土台は role で引く）
+  builtinPlugins: ReadonlySet<string>
   disabledPlugins: ReadonlySet<string> // 無効のプラグイン（名乗りと文言だけで組んだ追加プラグイン）の id
 } & MediatedCatalog // プラグインをまたぐ決まりの表（core/mediator）
 
@@ -115,6 +118,7 @@ export type CatalogCheckDef = (catalog: CoreCatalog) => readonly (Problem | Warn
 export function buildCoreCatalog(
   given: CoreCatalogInput,
   disabledPlugins: ReadonlySet<string> = new Set(),
+  builtinPlugins: ReadonlySet<string> = new Set(),
 ): CoreCatalog {
   const picked = withPickedItems(given)
   const parts = withJoinedTools(picked.parts)
@@ -146,6 +150,8 @@ export function buildCoreCatalog(
     languagePacks: byId(allLanguages(parts)),
     messages: mergeMessages(parts),
     languages: new Map(allLanguages(parts).map(p => [p.lang, p.name])),
+    langTags: langTagsOf(allLanguages(parts)).tags,
+    screenFonts: new Map(allLanguages(parts).flatMap(p => (p.screenFonts?.length ? [[p.lang, p.screenFonts]] : []))),
     bookSchema: buildBookSchema(parts, pageSchemas),
     outermostSettingsSchema: outermostSettingsField(parts).settings as z.ZodType,
     innerBinderSettingsSchema: settingsField(parts, []).settings as z.ZodType,
@@ -153,6 +159,7 @@ export function buildCoreCatalog(
     tokens: byId(parts.tokens),
     ...mediatedCatalogOf(parts),
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
+    builtinPlugins,
     disabledPlugins,
   }
 }

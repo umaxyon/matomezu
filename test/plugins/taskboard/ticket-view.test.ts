@@ -9,10 +9,8 @@ import {
   groupByDay,
   historyRows,
   rowText,
-  timeOf,
   topicColor,
   topicTail,
-  whenOf,
 } from "../../../web/src/plugins/taskboard/ticket-screen/view"
 
 const ticket = {
@@ -47,8 +45,6 @@ test("日ごとにまとめる。日の区切りは時間帯で変わる", () =>
   expect(groupByDay(rows, "UTC").map(d => [d.day, d.items.length])).toEqual([["2026-11-11", 1]])
   // 東京では 20:00Z は翌日の朝 5 時
   expect(groupByDay(rows, "Asia/Tokyo").map(d => [d.day, d.items.length])).toEqual([["2026-11-12", 1]])
-  expect(timeOf("2026-11-11T20:00:00.000Z", "Asia/Tokyo")).toBe("05:00")
-  expect(whenOf("2026-11-11T20:00:00.000Z", "Asia/Tokyo")).toBe("2026/11/12 05:00")
   expect(dayHeading("2026-11-12", "ja")).toContain("11")
 })
 

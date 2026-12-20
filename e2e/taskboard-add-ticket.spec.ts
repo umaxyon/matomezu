@@ -1,6 +1,7 @@
 // タスクボードの題の帯のチケット追加: 押すとプロジェクトに付ける伝言のスタンドが、チケットを足す依頼アクションを添えて開き、
 // 選んだレーン・タグだけを添えて付け、吹き出しを出す（送り先の鳥は出さない）。送り先の AI には、依頼アクションを頭に置いた伝言が届く
 import { expect, joinedAiAuth, test } from "./fixtures"
+import { langWritten } from "./helpers/ai"
 import { tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { addProject, boardEntered } from "./helpers/taskboard"
@@ -9,6 +10,8 @@ import { CONTROL_CENTER_URL } from "./helpers/url"
 test("チケット追加から、レーンとタグを選んで依頼アクションを添えた伝言を付ける", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
+  // レーンとタグの名前はプロジェクトを作るときの言語で決まる
+  await langWritten(page, "matomezu:ja")
   await addProject(page)
   const first = (await storedRecords<{ id: string }>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
@@ -21,8 +24,8 @@ test("チケット追加から、レーンとタグを選んで依頼アクシ�
   // どれも初めはおまかせ
   await expect(stand.getByLabel("レーン")).toHaveValue("")
   await stand.getByRole("button", { name: /おまかせ/ }).click()
-  await stand.getByRole("checkbox", { name: "Task" }).check()
-  await stand.getByLabel("レーン").selectOption({ label: "To do" })
+  await stand.getByRole("checkbox", { name: "タスク" }).check()
+  await stand.getByLabel("レーン").selectOption({ label: "未着手" })
   await stand.getByRole("textbox", { name: "伝言" }).fill("ログインの画面を直す")
   await stand.getByRole("button", { name: "伝言", exact: true }).click()
   await expect(stand).toHaveCount(0)

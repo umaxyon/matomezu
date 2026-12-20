@@ -2,7 +2,7 @@
 // タスクボードとレーンの最大化・鳥のチケットカードへの立ち寄り（この 2 つは窓の中だけ。読み直すと消える）。
 // チケットカードの右クリックのメニュー（受け取るのは、右クリックしたチケットの id）と、その行のコマンド: プロジェクトボード・チケットのストーリーのボード・ストーリーの地図を見せる
 import { z } from "zod"
-import type { ScreenCommandContext } from "../../../plugin-api"
+import { NO_STATE, type ScreenCommandContext } from "../../../plugin-api"
 import { kit } from "../kit"
 import type { Story } from "../story"
 import { STORY } from "../story"
@@ -45,13 +45,14 @@ export const MAXIMIZED = kit.definePluginStateOf<Maximized>()({ id: "maximized",
 // 鳥がチケットカードに立ち寄っているか（無ければ立ち寄りなし）
 export const CARD_VISIT = kit.definePluginStateOf<CardVisit>()({ id: "card-visit", scope: "window" })
 
-// タスクボードが見せている物: プロジェクトの id → ストーリーの地図・プロジェクトボード・ストーリーのボード（無ければストーリーの地図）。
+// タスクボードが見せている物: プロジェクトの id → ストーリーの地図・プロジェクトボード・ストーリーのボード・ワークフロー（無ければプロジェクトボード）。
 // 画面の場所に入れ、読み直しても同じ物を見せる。コンテンツエリアの表示と同じく、見せる物を替えるとブラウザの履歴に積む（戻るで前に見せていた物に戻る）
 const SHOWN_BOARD_SCHEMA = z
   .record(
     z.string(),
     z.union([
       z.strictObject({ kind: z.literal("map") }),
+      z.strictObject({ kind: z.literal("workflow") }),
       z.strictObject({ kind: z.literal("project") }),
       z.strictObject({ kind: z.literal("story"), story: z.string().min(1) }),
     ]),
@@ -112,3 +113,19 @@ export const STORY_BOARD_SHOW = defineBoardShow("story-board-show", "Show story 
 export const STORY_MAP_SHOW = defineBoardShow("story-map-show", "Show story map", () => STORY_MAP_SHOWN)
 
 export { PROJECT_ORDER, SHOWN_PROJECTS } from "./user-settings"
+
+// 作成直後の Git の選択から、まだ枠が出ていないプロジェクトに移るための一度だけの頼み。
+export const REVEAL_PROJECT = kit.definePluginStateOf<string>()({ id: "reveal-project", scope: "window" })
+
+// ストーリーマップとプロジェクト作成時の Git の選択から同じ枠を開く。
+export const WORKFLOW_SHOW = kit.defineScreenCommand({
+  id: "workflow-show",
+  title: "Workflow",
+  when: () => true,
+  run: (ctx, a, { project, reveal }: { project: string; reveal?: boolean }) => {
+    if (reveal) a.updatePluginState(REVEAL_PROJECT, () => project)
+    const max = ctx.pluginState(MAXIMIZED)
+    if (max !== NO_STATE && max.board !== project) a.resetPluginState(MAXIMIZED)
+    a.updatePluginState(SHOWN_BOARD, now => withShownBoard(now, project, { kind: "workflow" }))
+  },
+})

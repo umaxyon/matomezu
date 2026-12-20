@@ -15,8 +15,10 @@ import { kit } from "../kit"
 import { printAreaLines } from "../place/grow"
 import { startOf, unprintedSheets } from "../print-preview/entry-sheets"
 import { sheetKey } from "../print-preview/filled"
+import { useBackgroundPrint } from "../print-preview/usePreviewed"
 import { usePaperRef } from "../stand/anchor-context"
 import { PaperFrame } from "../utils/PaperFrame"
+import { PAPER_SURFACE_MARK } from "../utils/stage-element"
 import { useContentHidden } from "./background-state"
 import styles from "./layers.module.css"
 import { usePrintAreasHidden } from "./print-areas"
@@ -25,7 +27,15 @@ export function PaperLayer() {
   const stage = useStage()
   const paperRef = usePaperRef()
   if (stage === NO_STAGE || openedPage(stage.opened) === NO_PAGE) return null
-  return <PaperFrame ref={paperRef} stage={stage} className={styles.paper} aria-hidden="true" data-paper-surface />
+  return (
+    <PaperFrame
+      ref={paperRef}
+      stage={stage}
+      className={styles.paper}
+      aria-hidden="true"
+      {...{ [PAPER_SURFACE_MARK]: "" }}
+    />
+  )
 }
 
 // 可変ページの、印刷区画の境目の破線と、印刷しない印刷区画（何も載っていない印刷区画。印刷プレビューに並べない物と同じ）の薄い影
@@ -41,9 +51,10 @@ export function PrintAreaLayer() {
   const lines = paper !== NO_PAPER && area !== NO_PAPER && !hidden ? printAreaLines(paper, area) : null
   const columns = lines?.columns ?? 0
   const rows = lines?.rows ?? 0
+  const background = useBackgroundPrint()
   const unprinted = useMemo(
-    () => (columns > 0 && page !== NO_PAGE ? unprintedSheets(catalog, page, columns, rows) : []),
-    [catalog, page, columns, rows],
+    () => (columns > 0 && page !== NO_PAGE ? unprintedSheets(catalog, page, background, columns, rows) : []),
+    [catalog, page, background, columns, rows],
   )
   useStartReport()
   if (stage === NO_STAGE || area === NO_PAPER || paper === NO_PAPER || !lines) return null
@@ -81,7 +92,11 @@ function useStartReport() {
   const page = usePage()
   const stage = useStage()
   const opened = stage === NO_STAGE ? NOTHING_OPENED : stage.opened
-  const start = useMemo(() => (page === NO_PAGE ? null : startOf(catalog, page)), [catalog, page])
+  const background = useBackgroundPrint()
+  const start = useMemo(
+    () => (page === NO_PAGE ? null : startOf(catalog, page, background)),
+    [catalog, page, background],
+  )
   const x = start?.x
   const y = start?.y
   useLayoutEffect(() => {

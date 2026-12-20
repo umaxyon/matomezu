@@ -5,16 +5,30 @@
 // fill なら、置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描き、角は置く側の角に合わせて中を切る）
 // 乗せると、今の道具の名前に「(右プレス)」を添えた吹き出しを出す（右の長押しで右プレスメニューが出るのを知らせる）。tipSide・tipAlign は吹き出しを出す側とそろえる端（Tip）
 
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
 import { toolDef } from "../../../core/tools"
+import { stageIn } from "../../../core/window"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useAt } from "../../../ui/scope"
-import { useActor, useCatalog, useControlCenter, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import {
+  useActor,
+  useCatalog,
+  useControlCenter,
+  useMatomezuState,
+  useReadState,
+  useStoreActions,
+  useUiCatalog,
+} from "../../../ui/store-context"
 import { useShownToolsAt } from "../../../ui/tool-place"
 import { kit } from "../kit"
+import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
+import { putForLandmark } from "../landmark/prepared-value"
+import { BIRD_TOOL } from "../note"
+import { BIRD_TOOL_LANDMARK, TOOL_SWITCH_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import { TOOL_SWITCH_TO_BIRD_LANDMARK } from "../usage-tour/press-landmarks"
 import { Tip } from "../utils/Tip"
 import { TOOL_NEXT } from "."
 import styles from "./ToolSwitchView.module.css"
@@ -70,6 +84,37 @@ export function ToolSwitch({
   const ring = order.length > 2
   const icons = useRef<(HTMLSpanElement | null)[]>([])
   const shown = useRef<ToolId | null>(tool)
+  const landmark = useLandmarkRef<HTMLButtonElement>(TOOL_SWITCH_LANDMARK.id)
+  const birdIcon = useLandmarkRef<HTMLSpanElement>(BIRD_TOOL_LANDMARK.id)
+  const birdButton = useLandmarkRef<HTMLButtonElement>(BIRD_TOOL_LANDMARK.id)
+  // 鳥ツールを使えるか（伝言の宛先の AI が参加していなければ使えない）。使えなければ、前に出せない絵でなく、ボタンの全体を鳥ツールのランドマークにする
+  const birdUsable = order.includes(BIRD_TOOL.id) && !unusable.includes(BIRD_TOOL.id)
+  const read = useReadState()
+  const { setTool } = useStoreActions()
+  // スクリーンの道具の切り替え（ステージの物でない）は、今の道具が鳥ツールでない間だけ、鳥ツールに替えさせる所になる
+  const toBird = useLandmarkRef<HTMLButtonElement>(TOOL_SWITCH_TO_BIRD_LANDMARK.id)
+  const onStage = useMatomezuState(s => at !== null && stageIn(s.window, at) !== undefined)
+  const leadsToBird = birdUsable && !onStage && tool !== BIRD_TOOL.id
+  // 鳥ツールを指す間は、鳥ツールに替えて、その絵を前に出す（使えなければ替えない）
+  const birdPrepare = useLandmarkPrepare<HTMLButtonElement>(BIRD_TOOL_LANDMARK.id, () => {
+    if (at === null || !birdUsable) return () => {}
+    return putForLandmark<ToolId | null>(
+      () => toolAt(catalog, controlCenter, read(), at, actor),
+      to => {
+        if (to !== null) setTool(at, to)
+      },
+      BIRD_TOOL.id,
+    )
+  })
+  const attach = useCallback(
+    (el: HTMLButtonElement | null) => {
+      landmark(el)
+      birdPrepare(el)
+      birdButton(birdUsable ? null : el)
+      toBird(leadsToBird ? el : null)
+    },
+    [landmark, birdPrepare, birdButton, birdUsable, toBird, leadsToBird],
+  )
 
   useEffect(() => {
     const from = shown.current === null ? -1 : order.indexOf(shown.current)
@@ -93,6 +138,7 @@ export function ToolSwitch({
   return (
     <Tip text={t("{tool} (right-press)", { tool: name })} side={tipSide} align={tipAlign} fill={fill}>
       <button
+        ref={attach}
         type="button"
         className={styles.switch}
         data-ring={ring}
@@ -108,6 +154,7 @@ export function ToolSwitch({
             key={id}
             ref={el => {
               icons.current[i] = el
+              if (id === BIRD_TOOL.id) birdIcon(birdUsable ? el : null)
             }}
             className={styles.icon}
             data-unusable={unusable.includes(id)}

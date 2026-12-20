@@ -25,8 +25,11 @@ function ready() {
   const user = (action: string, args: unknown, on?: On) =>
     (store.actions.perform as unknown as (id: string, a: unknown, o?: On) => Done)(action, args, on)
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   const as = (actor: Actor, action: string, args: unknown, on?: On) => {
     const s = store.state.getState()
     const world = {
@@ -132,8 +135,11 @@ function completing() {
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
   const table = (kind: string) => Object.values(w.records[kind] ?? {}) as Record<string, unknown>[]
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
   const projectRecord = () =>
     table(PROJECT)[0] as {
@@ -182,14 +188,12 @@ test("完了は、完了のレーンの無いプロジェクトと、もう完�
   expect(user("ticket-complete", {}, { record: ticket }).ok).toBe(false)
 })
 
-test("作業中の印のあるレーンは完了のレーンにできず、作業中の印は完了のレーンに付けられない", () => {
-  const { user, project, projectRecord, laneNamed } = completing()
-  const working = (lane: string) =>
-    projectRecord().lanes.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
+test("作業中のレーンは完了のレーンにできず、完了のレーンは作業中のレーンにできない", () => {
+  const { user, project, laneNamed } = completing()
   const todo = laneNamed("未着手")
   const done = laneNamed("完了")
-  expect(user("project-update", { lanes: working(done) }, { record: project }).ok).toBe(false)
-  expect(user("project-update", { lanes: working(todo) }, { record: project }).ok).toBe(true)
+  expect(user("project-update", { workingLane: done }, { record: project }).ok).toBe(false)
+  expect(user("project-update", { workingLane: todo }, { record: project }).ok).toBe(true)
   expect(user("project-update", { doneLane: todo }, { record: project }).ok).toBe(false)
   expect(user("project-update", { doneLane: done }, { record: project }).ok).toBe(true)
 })
@@ -257,7 +261,8 @@ test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く�
   const { act, user, table, room, ticket } = completing()
   const a = room("あ")
   user("ticket-start", { workroom: a }, { record: ticket })
-  const ask = () => act(ai(a), "@matomezu/base:close-request-open", { title: "済み", body: "済みました" })
+  const ask = () =>
+    act(ai(a), "@matomezu/base:close-request-open", { title: "済み", body: "済みました", checked: [], unchecked: [] })
   expect(ask().ok).toBe(true)
   const asked = () => table(HISTORY.id).filter(r => r.topic === A("topic-close-ask"))
   expect(asked()).toEqual([
@@ -274,7 +279,10 @@ test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く�
   expect(asked()).toHaveLength(2)
 })
 
-const byAi = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
+const byAi = (id: string) => ({
+  kind: "ai" as const,
+  workroom: { id, name: id, bird: "@matomezu/base:bird-kind-inko" },
+})
 const line = (more: Partial<HistoryRecord> = {}): HistoryRecord => ({
   id: "r",
   ticket: "t1",

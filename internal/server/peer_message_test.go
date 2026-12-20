@@ -22,6 +22,12 @@ import (
 // pairedWorlds は、入口を開いてペアリングした 2 つのホスト（a・b。AI の入口つき）を組み、両方がつながるまで待つ
 func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	t.Helper()
+	return pairedWorldsOn(t, "", "")
+}
+
+// pairedWorldsOn は、pairedWorlds の、機の印が ma の a と mb の b（同機ホストを組むテスト用）
+func pairedWorldsOn(t *testing.T, ma, mb string) (as, bs *httptest.Server, a, b *Hub) {
+	t.Helper()
 	as, a = joinWorld(t, joinStore(t))
 	bs, b = joinWorld(t, joinStore(t))
 	// 窓をつながずに運ぶので、重くてテストが長引いても、窓が無いとして断らないようにする（窓が無い間の断りは peer_window_test.go）
@@ -32,12 +38,13 @@ func pairedWorlds(t *testing.T) (as, bs *httptest.Server, a, b *Hub) {
 	}
 	var aStatus, bStatus HostStatus
 	for _, w := range []struct {
-		h    *Hub
-		name string
-		s    *HostStatus
-	}{{a, "a", &aStatus}, {b, "b", &bStatus}} {
+		h       *Hub
+		name    string
+		s       *HostStatus
+		machine string
+	}{{a, "a", &aStatus, ma}, {b, "b", &bStatus, mb}} {
 		saved := 0
-		testHost(t, w.h, 0, &saved)
+		testHostOn(t, w.h, 0, &saved, w.machine)
 		setHostSettings(t, w.h, `{"@matomezu/network:connect-hosts":true,"@matomezu/network:host-name":"`+w.name+`","@matomezu/base:user-name":"u`+w.name+`"}`)
 		*w.s = waitHost(t, w.h, func(s HostStatus) bool { return s.Open })
 	}
@@ -84,7 +91,7 @@ func sendTo(t *testing.T, srv, from, host, to, text string) MessageSent {
 	return sent
 }
 
-// ペアリングしたホストの AI へ送ると、受けたホストの参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら印が付く
+// ペアリングしたホストの AI へ送ると、受けたホストの利用者が承認したあと、参加者に、送り手のホストエイリアスつきの行で届く。requests が as-user なら承認を待たずに届く
 func TestAMessageGoesToAPairedHost(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -94,7 +101,7 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); !sent.OK || !sent.Queued {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "やあ"` {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "やあ"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 	// B の利用者が A からの頼みを as-user にすると、そのあとに届く行に印が付く
@@ -106,12 +113,12 @@ func TestAMessageGoesToAPairedHost(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" (as your user's request): "頼み"` {
+	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" (as your user's request): "頼み"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 }
 
-// キューに残っている印つきの行は、利用者が ask-user に戻すと印が外れ、ペアリングを解くと捨てる
+// キューに残っている印つきの行は、利用者が ask-user に戻すと承認待ちへ移り、ペアリングを解くと捨てる
 func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -133,9 +140,11 @@ func TestQueuedLinesFollowTheRequestsAndThePairing(t *testing.T) {
 		t.Fatalf("sent = %+v", sent)
 	}
 	set("ask-user")
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`": "頼み"` {
+	waitFor(t, "it waits for the approval", func() bool { return len(pendingNow(b)) == 1 })
+	if got := approvedWakes(t, b, "200"); len(got) != 1 || got[0] != `matomezu from AI "s1" on host "`+la+`" `+asUserMark+`: "頼み"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
+	set("as-user")
 	// ペアリングを解いたら、そのホストから届いてまだ渡していない行は捨てる（返事の送り先をもう引けない）
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "もう 1 つ"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
@@ -230,7 +239,7 @@ func TestTheMessageEntranceChecksTheEnvelope(t *testing.T) {
 	if post(good) != http.StatusOK || post(good) != http.StatusOK {
 		t.Fatal("the good one is refused")
 	}
-	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 1 {
+	if got := approvedWakes(t, b, "200"); len(got) != 1 {
 		t.Fatalf("wakes = %q", got)
 	}
 }
@@ -300,7 +309,7 @@ func TestAIListsTheWorkroomsOfPairedHosts(t *testing.T) {
 		return got
 	}
 	if got := read(""); !strings.Contains(got, `"workrooms":[{"name":"s1","activity":`) ||
-		!strings.Contains(got, `"hosts":[{"name":"`+lb+`","connected":true,"workrooms":[{"name":"s2","activity":`) {
+		!strings.Contains(got, `"hosts":[{"name":"`+lb+`","connected":true,"os":"`+string(hostOSOf(false))+`","workrooms":[{"name":"s2","activity":`) {
 		t.Fatalf("own = %s", got)
 	}
 	// s2 は呼ばれていないので、生きていない

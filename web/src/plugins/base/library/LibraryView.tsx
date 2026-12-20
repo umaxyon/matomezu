@@ -21,10 +21,13 @@ import { NO_KIND, NO_KIND_VIEW, useKindView } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
+import { useSampleLookPrepare } from "../examples/hooks"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchor-context"
 import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
+import { LIBRARY_NEW_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
@@ -136,9 +139,18 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥ツールで囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
   const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
-  const screenRef = useScreenRootRegionRef(
+  const screenRegion = useScreenRootRegionRef(
     { kind: "screen", id: LIBRARY_SCREEN.id },
     { name: kit.name("library-view"), content: openedShown },
+  )
+  // ツアーがサンプルのフォルダの作例を指すときの準備（書庫の画面の根に結ぶ）
+  const sampleLook = useSampleLookPrepare<HTMLDivElement>()
+  const screenRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      screenRegion(el)
+      sampleLook(el)
+    },
+    [screenRegion, sampleLook],
   )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))
@@ -182,6 +194,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const pageNew = useCommand(LIBRARY_PAGE_NEW.id, { folder: shownFolder })
   const addPageMenu = useToggledMenu(LIBRARY_ADD_PAGE_MENU)
   const addPage = useRef<HTMLSpanElement>(null)
+  const newLandmark = useLandmarkRef<HTMLDivElement>(LIBRARY_NEW_LANDMARK.id)
   const unfolded = usePluginState(kit, LIBRARY_UNFOLDED)
   const setUnfolded = useSetPluginState(kit, LIBRARY_UNFOLDED)
   const readUnfolded = useReadPluginState(kit, LIBRARY_UNFOLDED)
@@ -396,50 +409,52 @@ export function LibraryView({ className }: { className?: string } = {}) {
               </nav>
               {showsTools && (
                 <div className={styles.tools}>
-                  {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
-                  {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
-                  {bookNew.shown && (
-                    <ActionButton
-                      raised
-                      disabled={!bookNew.enabled}
-                      onClick={() => bookNew.run({ folder: shownFolder })}
-                    >
-                      <span className={styles.create}>
-                        <RowIcon row={{ kind: "book", type: NO_TYPE }} className={styles.icon} />
-                        {t("Create book")}
-                      </span>
-                    </ActionButton>
-                  )}
-                  {folderNew.shown && (
-                    <ActionButton
-                      raised
-                      disabled={!folderNew.enabled}
-                      onClick={() => folderNew.run({ folder: shownFolder })}
-                    >
-                      <span className={styles.create}>
-                        <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
-                        {t("New folder")}
-                      </span>
-                    </ActionButton>
-                  )}
-
-                  {pageInto !== undefined && pageNew.shown && (
-                    <span ref={addPage} onPointerDown={addPageMenu.pressed}>
+                  <div className={styles.creates} ref={newLandmark}>
+                    {/* ブック・フォルダを作る先は、コマンドが決める（ゴミ箱の外なら、どこにも在る） */}
+                    {/* 参照エントリを置くために選んでいる間は、ブックを作るボタンを出さない（コマンドが出ていない） */}
+                    {bookNew.shown && (
                       <ActionButton
                         raised
-                        disabled={!pageNew.enabled}
-                        onClick={() => {
-                          const r = addPage.current?.getBoundingClientRect()
-                          if (r) addPageMenu.open({ x: r.left, y: r.bottom + 4 }, { folder: pageInto })
-                        }}
+                        disabled={!bookNew.enabled}
+                        onClick={() => bookNew.run({ folder: shownFolder })}
                       >
                         <span className={styles.create}>
-                          <RowIcon row={{ kind: "page", type: NO_TYPE }} className={styles.icon} />
-                          {t("Create page")}
+                          <RowIcon row={{ kind: "book", type: NO_TYPE }} className={styles.icon} />
+                          {t("Create book")}
                         </span>
                       </ActionButton>
-                    </span>
-                  )}
+                    )}
+                    {folderNew.shown && (
+                      <ActionButton
+                        raised
+                        disabled={!folderNew.enabled}
+                        onClick={() => folderNew.run({ folder: shownFolder })}
+                      >
+                        <span className={styles.create}>
+                          <RowIcon row={{ kind: "folder", type: NO_TYPE }} className={styles.icon} />
+                          {t("New folder")}
+                        </span>
+                      </ActionButton>
+                    )}
+
+                    {pageInto !== undefined && pageNew.shown && (
+                      <span ref={addPage} onPointerDown={addPageMenu.pressed}>
+                        <ActionButton
+                          raised
+                          disabled={!pageNew.enabled}
+                          onClick={() => {
+                            const r = addPage.current?.getBoundingClientRect()
+                            if (r) addPageMenu.open({ x: r.left, y: r.bottom + 4 }, { folder: pageInto })
+                          }}
+                        >
+                          <span className={styles.create}>
+                            <RowIcon row={{ kind: "page", type: NO_TYPE }} className={styles.icon} />
+                            {t("Create page")}
+                          </span>
+                        </ActionButton>
+                      </span>
+                    )}
+                  </div>
                   <HistoryButtons />
                 </div>
               )}

@@ -1,0 +1,15 @@
+// Every text of the pack has a translation for each language matomezu has, with the same {name} places
+import { expect, test } from "bun:test"
+import { MINIGAMES_MESSAGES } from "../messages"
+
+const LANGS = ["en", "ja", "de", "es", "fr", "ko", "pt-BR", "zh-CN", "zh-TW"]
+const places = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join()
+
+test("every text is translated into every language", () => {
+  const wrong = Object.entries<Readonly<Record<string, string>>>(MINIGAMES_MESSAGES).flatMap(([key, texts]) =>
+    LANGS.filter(lang => !texts[lang] || places(texts[lang]) !== places(texts.en as string)).map(
+      lang => `${lang}: ${key}`,
+    ),
+  )
+  expect(wrong).toEqual([])
+})

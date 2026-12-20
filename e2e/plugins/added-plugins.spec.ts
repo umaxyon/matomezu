@@ -11,7 +11,7 @@ import { items } from "../helpers/paper"
 import { untilReloaded } from "../helpers/reload"
 import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
-import { storedBook, storedBooks, storedPageVersion } from "../helpers/stored"
+import { storedBook, storedBooks, storedPageVersion, storedRecords } from "../helpers/stored"
 import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
@@ -143,15 +143,22 @@ test("動いている常駐にプラグインをインストールすると、�
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
 
-test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、窓は起動を止めて起動エラーの画面に id と理由を出し（AI の view の向け先に数えない）、［無効にして開く］でホストで無効に戻して開き直す（アンインストールはしない）", async ({
-  page,
-}) => {
-  // 星のビューを結んでいない ex3（ホストのエンジンでは台帳アセンブルでき、画面の見た目の台帳アセンブルで食い違う）
+// 星のビューを結んでいない ex3 の一時のフォルダ（ホストのエンジンでは台帳アセンブルでき、画面の見た目の台帳アセンブルで食い違う）
+const ex3WithoutStarView = () => {
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
   const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
+  return dir
+}
+const offStates = async (page: Page) =>
+  (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true])
+
+test("見た目の台帳アセンブルで食い違う追加プラグインがあれば、利用者の窓はホストで無効に戻して開き直し（アンインストールはしない）、設定の「プラグイン」の行にオンにできなかったと出す", async ({
+  page,
+}) => {
+  const dir = ex3WithoutStarView()
   const errors: string[] = []
   page.on("console", m => {
     if (m.type() === "error") errors.push(m.text())
@@ -159,67 +166,86 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   await openFirstBook(page)
   // 足したときは無効（名乗りと文言だけで組むので、見た目は食い違わない）。有効にすると、見た目の台帳アセンブルで食い違う
   expect(await installAll(page, dir)).toEqual(["ex3"])
-  await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toBeVisible()
-  await expect(page).toHaveTitle("matomezu を開けません")
-  await expect(page.getByText("ex3", { exact: true })).toBeVisible()
-  await expect(page.getByText("E204 plugin ex3: item ex3:star has no view")).toBeVisible()
-  expect(errors.some(e => e.includes("plugin ex3 is not added"))).toBe(true)
-  await expect(page.locator("[data-ex2-diamond]")).toHaveCount(0)
-  // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
-  const ai = await joinedAiAuth()
-  await expect.poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()
-  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
+  await expect
+    .poll(() => offStates(page))
+    .toEqual([
+      ["ex2", false],
+      ["ex3", true],
+    ])
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  expect(
-    (await data(page)).plugins.map((p: { id: string; disabled?: boolean }) => [p.id, p.disabled === true]),
-  ).toEqual([
-    ["ex2", false],
-    ["ex3", true],
-  ])
+  await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
+  expect(errors.some(e => e.includes("plugin ex3 is not added"))).toBe(true)
+  await openSettings(page)
+  const dialog = settingsDialog(page)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  await expect(dialog.locator("div:has(> button[role=switch])", { hasText: "ex3" })).toContainText(
+    "⚠ オンにできませんでした。作り手に伝えてください。理由は AI に聞いてください",
+  )
 })
 
-test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効にして開いたあとでも、もう片方の［無効にして開く］で開ける（もう無効のプラグインはホストが飛ばす）", async ({
+test("食い違う追加プラグインで開けない窓が 2 枚あっても、どちらも無効に戻して開く（もう無効のプラグインはホストが飛ばす）", async ({
   page,
   newPage,
 }) => {
-  const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
-  temps.push(dir)
-  cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
-  const ui = join(dir, "ui.ts")
-  writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
+  const dir = ex3WithoutStarView()
   await openFirstBook(page)
-  await installAll(page, dir)
-  const stopped = (p: Page) => p.getByRole("heading", { name: "matomezu を開けません" })
-  await expect(stopped(page)).toBeVisible()
   const other = await newPage()
   await openFirstBook(other)
-  await expect(stopped(other)).toBeVisible()
-  await untilReloaded(other, () => other.getByRole("button", { name: "無効にして開く" }).click())
-  await expect(stopped(other)).toHaveCount(0)
-  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
-  await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
-  await expect(page.getByRole("alert")).toHaveCount(0)
+  await installAll(page, dir)
+  for (const p of [page, other]) {
+    await expect(p.locator("[data-ex2-diamond]")).toBeVisible()
+    await expect(p.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
+  }
+  expect(await offStates(page)).toEqual([
+    ["ex2", false],
+    ["ex3", true],
+  ])
+  // 別のブラウザの窓は、試しが終わっても残り、あとの試しで足した追加プラグインを無効に戻してしまうので閉じる
+  await other.context().close()
 })
 
-test("起動エラーの画面で無効にしたプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
+test("ビジターの窓は、食い違う追加プラグインを無効に戻さず、起動エラーの画面で止まって id と理由を出し（AI の view の向け先に数えない）、無効にするボタンの代わりに利用者の画面で開けば直ると出す", async ({
+  page,
+  newVisitorPage,
+}) => {
+  const dir = ex3WithoutStarView()
+  expect(await installAll(page, dir)).toEqual(["ex3"])
+  const v = await newVisitorPage()
+  await v.goto("/")
+  // 初めて開く窓は、読み込みに時間がかかることがある
+  await expect(v.getByRole("heading", { name: "matomezu を開けません" })).toBeVisible({ timeout: 15_000 })
+  await expect(v).toHaveTitle("matomezu を開けません")
+  await expect(v.getByText("ex3", { exact: true })).toBeVisible()
+  await expect(v.getByText("E204 plugin ex3: item ex3:star has no view")).toBeVisible()
+  await expect(v.getByRole("button", { name: "無効にして開く" })).toHaveCount(0)
+  await expect(v.getByText("利用者の画面で matomezu を開くと、これらのプラグインは無効になります")).toBeVisible()
+  // 知らせのつながりを閉じたので、常駐はこの窓を AI の view の向け先に数えない
+  const ai = await joinedAiAuth()
+  await expect.poll(async () => (await v.request.get("/api/ai/view", { headers: ai })).json()).toBeNull()
+  expect(await offStates(page)).toEqual([
+    ["ex2", false],
+    ["ex3", false],
+  ])
+})
+
+test("無効に戻したプラグインのページを持つブックが在っても、開き直した窓で、関係ないフォルダの名前を変えられる（読めないブックで書庫のアクションが断られない）", async ({
   page,
 }) => {
-  const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
-  temps.push(dir)
-  cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
-  const ui = join(dir, "ui.ts")
-  writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
-  await openFirstBook(page)
+  const dir = ex3WithoutStarView()
+  // 窓を開く前に足して有効にする（ホストのエンジンには ex3 が入っているので、AI は ex3 のページを持つブックを作れる）
   expect(await installAll(page, dir)).toEqual(["ex3"])
-  // ホストのエンジンには ex3 が入っているので、AI は ex3 のページを持つブックを作れる
   const ai = await joinedAiAuth()
   const perform = (action: string, args: object, on?: object) => aiPerform(page, { action, args, on }, ai)
   const book = await perform("@matomezu/base:book-create", { title: "ボードのブック" })
   expect((await perform("@matomezu/base:page-add", { type: "ex3:board" }, { book: book.result.book })).ok).toBe(true)
   expect((await perform("@matomezu/base:folder-create", { title: "関係ない所", into: "library-home" })).ok).toBe(true)
   await page.goto("/")
-  await untilReloaded(page, () => page.getByRole("button", { name: "無効にして開く" }).click())
-  await expect(page.getByRole("heading", { name: "matomezu を開けません" })).toHaveCount(0)
+  await expect
+    .poll(() => offStates(page))
+    .toEqual([
+      ["ex2", false],
+      ["ex3", true],
+    ])
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   await home.getByRole("button", { name: "関係ない所" }).click({ button: "right" })
@@ -391,6 +417,42 @@ test("ex6 と ex7 を読ませると、ex7 の木箱が ex6 の拡張ポイン�
   // 画面も ex7 の見た目を読み、置き場の木箱を描く
   await page.goto(bookScreenUrl(yard.id, "yard-p1"))
   await expect(page.locator("[data-ex7-crate]")).toHaveCount(2)
+})
+
+test("ex11 を読ませると、ex11 の鳥が参加のダイアログの鳥の並びの最後に出て、ex11 の files/ の絵で描き、選ぶと元の配色（ex11 の配色）が選ばれて、その鳥で入る", async ({
+  page,
+}) => {
+  await installAll(page, "test/added-plugins/ex11")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const face = page.waitForResponse(r => r.url().endsWith("/api/plugins/ex11/files/birds/hina/face.png"))
+  const joined = await page.request.post("/api/ai/join", {
+    headers: aiAuth(),
+    data: { ai: "claude", model: "opus-5", env: "wsl", sessionName: "hina_room", link: "e2e-link-hina", sessionId: "" },
+  })
+  expect((await joined.json()).ok).toBe(true)
+  await page.getByRole("button", { name: "AI エージェントから参加要求が届きました" }).click()
+  await page
+    .getByRole("dialog", { name: "AI エージェントから参加要求が届きました" })
+    .getByRole("button", { name: "受け入れる" })
+    .click()
+  const dialog = page.getByRole("dialog", { name: "ワークルームに入れます" })
+  const birds = dialog.getByRole("group", { name: "鳥" }).getByRole("radio")
+  await expect(birds.last()).toHaveAccessibleName("ひな")
+  expect((await face).ok()).toBe(true)
+  await birds.last().check({ force: true })
+  await expect(dialog.getByRole("radio", { name: "チェリーソーダ" })).toBeChecked()
+  await dialog.getByRole("button", { name: "受け入れる" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect
+    .poll(async () =>
+      storedRecords<{ name: string; bird: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
+    )
+    .toEqual([expect.objectContaining({ name: "hina_room", bird: "ex11:bird-kind-hina" })])
+  // 元の配色のままなら、ワークルームは配色を持たない（鳥の元の配色で描く）
+  expect(
+    (await storedRecords<{ palette?: string }>(page.request, "@matomezu/base:workroom"))[0]?.palette,
+  ).toBeUndefined()
 })
 
 test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許した（writableBy）棚を、自分のスタンプの作成と同じ 1 トランザクションで変えて残し、読み直しても同じ。ex9 が許していない種類には書けない", async ({

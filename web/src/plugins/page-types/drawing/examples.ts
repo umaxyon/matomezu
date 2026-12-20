@@ -64,6 +64,7 @@ const notice = (
 // 仕組みの外のサービス（メールの配信）は箱の外に置いて点線でつなぎ、気を付ける所を注意書きに書く
 export const SYSTEM_EXAMPLE: ExampleDef = {
   id: kit.name("system"),
+  usageTour: "@matomezu/base:page-tour",
   title: kit.message("How a system is built"),
   whenToUse: kit.message("To show what a system is made of and what passes between its parts"),
   aiDescription:
@@ -134,6 +135,7 @@ const uses = (id: string, from: string, to: string, personOn: "left" | "right") 
 // できる事と使う人: 入れ子の箱（仕組み）の中に、できる事を楕円で並べ、箱の外の人の絵から、その人がする事へ矢印の無い線を引く
 export const USECASE_EXAMPLE: ExampleDef = {
   id: kit.name("usecase"),
+  usageTour: "@matomezu/base:page-tour",
   title: kit.message("What can be done and by whom"),
   whenToUse: kit.message("To show what a system lets people do, and who does each"),
   aiDescription:
@@ -183,7 +185,7 @@ const option = (id: string, x: number, caption: string, good: Row, worry: Row) =
   item: "@matomezu/list:shape-list",
   x,
   y: 40,
-  w: 240,
+  w: 334,
   h: 207,
   props: {
     caption,
@@ -227,14 +229,14 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         ),
         option(
           "option-b",
-          300,
+          394,
           `${m("Option B: use a product")} {success:${m("Recommended")}}`,
           { caption: good, points: [m("Ready next month"), m("Only a monthly fee")] },
           { caption: worry, points: [m("Cannot change the details")] },
         ),
         option(
           "option-c",
-          560,
+          748,
           m("Option C: hire a company"),
           { caption: good, points: [m("Changes can be asked for"), m("No hands needed inside")] },
           { caption: worry, points: [m("Work to find the company"), m("Ongoing upkeep costs")] },
@@ -242,9 +244,9 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         {
           id: "scores",
           item: "@matomezu/data:shape-data",
-          x: 830,
-          y: 40,
-          w: 250,
+          x: 748,
+          y: 277,
+          w: 334,
           h: 300,
           props: {
             dataset: "@matomezu/data:option-scores",
@@ -267,7 +269,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
           "why",
           40,
           277,
-          760,
+          688,
           72,
           "info",
           m("Why option B"),
@@ -277,7 +279,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
           "decide",
           40,
           377,
-          760,
+          688,
           54,
           "warn",
           m("To be decided"),

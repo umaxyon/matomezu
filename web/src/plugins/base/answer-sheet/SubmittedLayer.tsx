@@ -15,7 +15,7 @@ import { kit } from "../kit"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
 import { BOOK_SCREEN_CLOSE } from "../window"
-import { ANSWER_SHEET_SETTLE } from "./index"
+import { ANSWER_SHEET_SETTLE, TOUR_ANSWER_SHEET_SUBMIT } from "./index"
 import { ANSWER_RECEIPT } from "./receipt"
 import styles from "./SubmittedLayer.module.css"
 import { NOT_SEEN, SUBMITTED_SHOWN, submittedShownNext } from "./submitted"
@@ -66,12 +66,15 @@ export function SubmittedLayer() {
 export function useSubmitAnswers(): (sheet: string, book: string, pages: readonly string[]) => boolean {
   const actions = useActions()
   const set = useSetPluginState(kit, SUBMITTED_SHOWN)
+  const inTour = useMatomezuState(s => s.windowOnly)
   return useCallback(
     (sheet, book, pages) => {
-      const done = actions.perform(ANSWER_SHEET_SETTLE.id, { sheet, book, outcome: "submitted" })
+      const done = inTour
+        ? actions.perform(TOUR_ANSWER_SHEET_SUBMIT.id, { sheet, book })
+        : actions.perform(ANSWER_SHEET_SETTLE.id, { sheet, book, outcome: "submitted" })
       if (done.ok) set({ receipt: sheet, gone: pages, seen: NOT_SEEN })
       return done.ok
     },
-    [actions, set],
+    [actions, set, inTour],
   )
 }

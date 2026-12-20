@@ -6,7 +6,7 @@
 // 決める・閉じるキー（既定は Enter・Escape）はキーバインドが受け、決めるように頼まれたら（store の dialog.submitted）中身の form を送る。
 // docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）。
 // ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
 import { NO_CONTENT } from "../../../core/annotation"
 import { fail } from "../../../core/errors"
 import { NO_STAGE } from "../../../core/stage"
@@ -21,6 +21,18 @@ import { checkedShown, stageShownOf } from "../utils/shown"
 import styles from "./Dialog.module.css"
 import { DIALOG_LAYERS } from "./slots"
 
+// ダイアログの幅。広げてよい幅 max があれば、中身に合わせて width から max までにする（--dialog-width は、中身が広げる前の幅を知るための値）
+function widthStyle(width = 360, max?: number): CSSProperties {
+  const fit = (px: number) => `min(${px}px, calc(100vw - 32px))`
+  if (max === undefined) return { width: fit(width) }
+  return {
+    "--dialog-width": fit(width),
+    width: "max-content",
+    minWidth: fit(width),
+    maxWidth: fit(max),
+  } as CSSProperties
+}
+
 // 上辺をずらすときに残す、画面の上下の端との間
 const EDGE = 16
 
@@ -30,6 +42,7 @@ export function Dialog({
   actions,
   height,
   width,
+  maxWidth,
   large = false,
   docked = false,
   headless = false,
@@ -44,6 +57,7 @@ export function Dialog({
   docked?: boolean // 窓の右の端に寄せ、ほかの操作を止めない
   headless?: boolean // 見出しの行を描かない
   width?: number // ダイアログの幅（px。無ければ 360。画面に収まらなければ画面の幅）
+  maxWidth?: number // 渡すと、width より広い中身に合わせて、この幅まで広げる（px。左にタブを並べるダイアログ。SideTabs）
   onClose: () => void
   children: ReactNode
 }) {
@@ -132,7 +146,7 @@ export function Dialog({
             ? { width: "90vw", height: "90vh" }
             : {
                 ...(height === undefined ? {} : { height: `min(${height}px, calc(100vh - 32px))` }),
-                ...(width === undefined ? {} : { width: `min(${width}px, calc(100vw - 32px))` }),
+                ...(width === undefined && maxWidth === undefined ? {} : widthStyle(width, maxWidth)),
               }
         }
       >

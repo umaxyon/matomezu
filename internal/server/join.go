@@ -54,6 +54,7 @@ type participantNote struct {
 	SessionID       string            `json:"sessionId,omitempty"`       // セッション id（join のときに MCP が添えたか、ターンの始まりの AI のフックが結んだ）
 	BoundBy         string            `json:"boundBy,omitempty"`         // セッション id を結んだ所（boundByJoin か boundByHook。空は boundByHook と同じ）
 	Told            bool              `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
+	JoinedReply     *joinedReply      `json:"joinedReply,omitempty"`     // 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない「参加しました」（replied.go）
 	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したことを、新しい会話の AI にまだ伝えていない
 	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
 	Called          string            `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
@@ -101,13 +102,15 @@ type participantLive struct {
 	PendingUpdate string            `json:"pendingUpdate,omitempty"`
 	Stalled       bool              `json:"stalled,omitempty"`      // 停滞している（stall.go）
 	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
+	// AskingPermission は、AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていない（stall.go の askingTools）
+	AskingPermission bool `json:"askingPermission,omitempty"`
 }
 
 // equal は、様子 l と o が同じか（RefreshModes は並びで比べる。項目を足したら、ここにも足す）
 func (l participantLive) equal(o participantLive) bool {
 	return l.Model == o.Model && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
 		slices.Equal(l.RefreshModes, o.RefreshModes) && l.PendingUpdate == o.PendingUpdate && l.Stalled == o.Stalled &&
-		l.WaitingWakes == o.WaitingWakes
+		l.WaitingWakes == o.WaitingWakes && l.AskingPermission == o.AskingPermission
 }
 
 // isZero は、知らせる様子が何も無いか
@@ -124,6 +127,7 @@ func (h *Hub) liveLocked(id string) participantLive {
 		l.Wake = w
 	}
 	l.Stalled = h.stalledLocked(id)
+	l.AskingPermission = h.askingPermissionLocked(id)
 	l.WaitingWakes = h.waitingWakesLocked(id, now, h.joinedParticipantsHeld())
 	return l
 }
@@ -516,10 +520,21 @@ func (o Options) aiJoin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, done)
 }
 
-// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）
-func (h *Hub) showRefusal(id string) (reason, detail string) {
-	return h.workroomRefusal(id,
-		"only an AI whose request to join was accepted shows books on the user's screen (call join first)")
+// showRefusal は、参加者 id の AI が show を頼んだときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）。
+// プラグインが断る（ワークフローの守りなど）なら、理由 mail-instead と、そのプラグインの文
+func (h *Hub) showRefusal(id string) (reason, detail string, err error) {
+	if reason, detail := h.workroomRefusal(id,
+		"only an AI whose request to join was accepted shows books on the user's screen (call join first)"); reason != "" {
+		return reason, detail, nil
+	}
+	h.mu.Lock()
+	room := h.actorOfParticipantHeld(id).Workroom
+	h.mu.Unlock()
+	text, plugin, err := h.engine.WorkroomShowRefusal(room, hubSource{h})
+	if err != nil || text == "" {
+		return "", "", err
+	}
+	return "mail-instead", pluginHostLine(plugin, text), nil
 }
 
 // assetRefusal は、参加者 id の AI が画像を置こうとしたときの断りの理由と文（参加が確定してワークルームに入っている AI なら、どちらも空）

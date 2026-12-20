@@ -19,8 +19,8 @@ import { CONTROL_CENTER_SCREEN } from "../../../web/src/plugins/control-center/c
 import { PROJECTS_AREA } from "../../../web/src/plugins/control-center/slots"
 import { TERM_TOOL } from "../../../web/src/plugins/project-glossary/term-tool"
 import { drawingPage, testBook } from "../../lineup"
+import { G, world } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
-import { G, world } from "./world"
 
 const TERM = TERM_TOOL.id
 const TICKET = "@matomezu/taskboard:ticket"

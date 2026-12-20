@@ -6,14 +6,18 @@ import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { sameData } from "../../../core/same"
 import { NO_STAGE, NOTHING_OPENED } from "../../../core/stage"
-import { currentScreen, stageIn, type WindowState } from "../../../core/window"
+import { currentScreen, screenOfStage, stageIn, type WindowState } from "../../../core/window"
 import { SCREEN_REFUSED } from "../../../store/actions"
-import { useUpdatePluginState } from "../../../ui/plugin-state-hooks"
+import { pluginValueOf } from "../../../store/plugin-state"
+import { useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useStageId } from "../../../ui/scope"
 import { NO_SCREEN, useScreenContext } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { applySplitFrom, otherStageOf, showBookSplit } from "./apply-split"
+import { useCloseRightSidePanel } from "../right-side-panel/hooks"
+import { RIGHT_SIDE_PANEL_STATE } from "../right-side-panel/state"
+import { hidesBeside, WIDE_STAGE } from "../stage/states"
+import { applySplitFrom, openBesideShown, showBookSplit } from "./apply-split"
 import { recentPlainScreen } from "./recent-plain"
 import {
   planAt,
@@ -63,7 +67,7 @@ export interface ScreenSplit {
   openAt<P>(opening: Opening<P>, index: number): void
   // ブック book（page を名指せばそのページ）を窓に出し、出したブックスクリーンを、分けられるなら起点を基に並びに入れる（max 枚まで。入れ方は showBookSplit・bookSplitWay）。
   // 窓が低ければ、分けずに窓いっぱいに出す。呼んだステージがもうそのブックを開いていれば（同じブックのほかのページを開くとき）、スクリーンを分けず、
-  // ステージを分けて右のステージに開く（画面を分割と同じ。もう分けていれば、隣のステージを替える）
+  // ステージを分けて右のステージに開く（画面を分割と同じ。もう分けていれば、隣のステージを替える。隣が隠れていれば、左右が見える形に戻す）
   showBook(book: string, page: string | undefined, keepHere: boolean, max: number): void
   count: number // 分けて並べている枚数（分けていなければ 0）
   defs: readonly string[] // 分けて並べているスクリーンの定義の id（上から。分けていなければ空）
@@ -95,6 +99,8 @@ export function useScreenSplit(): ScreenSplit {
   const tall = useTallEnough()
   const actions = useStoreActions()
   const flash = useUpdatePluginState(kit, SCREEN_FLASH)
+  const unwidenStage = useResetPluginState(kit, WIDE_STAGE)
+  const closeRightSidePanel = useCloseRightSidePanel()
   // 後ろのステージを並べないスクリーンが起点のほかにあるか（そのスクリーンの id は、分けるときに読む）
   const behindOther = useMatomezuState(s => {
     const behind = recentPlainScreen(s.window)?.id
@@ -134,10 +140,24 @@ export function useScreenSplit(): ScreenSplit {
     showBook: (book, page, keepHere, max) => {
       const stage = stageHere === NO_STAGE ? undefined : stageIn(read().window, stageHere)
       if (stage !== undefined && stage.opened !== NOTHING_OPENED && stage.opened.outermost.id === book) {
-        const added = actions.splitStage(stageHere)
-        const beside = added !== NO_STAGE ? added : (otherStageOf(read().window, stageHere) ?? NO_STAGE)
-        if (beside !== NO_STAGE)
-          actions.openToStage({ to: "book", book, ...(page === undefined ? {} : { page }) }, beside)
+        const { window: win, pluginValues } = read()
+        openBesideShown({
+          actions,
+          readWindow: () => read().window,
+          stage: stageHere,
+          book,
+          page,
+          hidden: hidesBeside(
+            screenOfStage(win, stageHere)?.stages.stages.map(st => st.id) ?? [],
+            stageHere,
+            pluginValueOf(pluginValues, here.id, WIDE_STAGE) ?? NO_STATE,
+            pluginValueOf(pluginValues, stageHere, RIGHT_SIDE_PANEL_STATE) !== undefined,
+          ),
+          reveal: () => {
+            unwidenStage()
+            closeRightSidePanel()
+          },
+        })
         return
       }
       showBookSplit({

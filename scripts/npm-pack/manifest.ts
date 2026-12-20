@@ -30,32 +30,38 @@ export const labPluginSdkVersion = (apiVersion: string, now: Date) => {
   return `${major}.${minor}.${labStamp(now)}`
 }
 
-/** publish するときの dist-tag。全部の OS と CPU を出すときだけ lab で出して latest をその版にする。
+/** publish するときの dist-tag。全部の OS と CPU を出すときだけ、別の dist-tag（試しの回は lab、版を決めて出す回は next）で全部を出してから latest をその版にする
+ * （latest は全部のパッケージで揃って動く。install.ps1 と matomezu update は latest を見る）。
  * 一部だけ（--target で絞った）のときは partial で出して latest を動かさない（動かすと、出していない OS では latest が入らなくなる） */
-export const publishTags = (targets: Target[]) => {
+export const publishTags = (targets: Target[], release: boolean) => {
   const all = TARGETS.every(t => targets.some(x => x.os === t.os && x.cpu === t.cpu))
-  return all ? { tag: "lab", latest: true } : { tag: "partial", latest: false }
+  if (!all) return { tag: "partial", latest: false }
+  return { tag: release ? "next" : "lab", latest: true }
 }
 
 /** 本体のパッケージに入れる、AI のプラグインのフォルダ。Windows の実行ファイルのパッケージにも入れる（install.ps1 は npm を使わず、そのパッケージだけを取る。Go の側の aiClients の packageFolder と同じ） */
-export const PLUGIN_DIRS = ["plugin", "codex-plugin"]
+export const PLUGIN_DIRS = ["plugin", "codex-plugin", "antigravity-plugin"]
+
+export const LICENSE_FILES = ["LICENSE", "NOTICE"]
 
 export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
+  license: "Apache-2.0",
   description: `matomezu executable (${t.os} ${t.cpu})`,
   os: [t.os],
   cpu: [t.cpu],
-  files: t.os === "win32" ? ["bin", ...PLUGIN_DIRS] : ["bin"],
+  files: ["bin", ...(t.os === "win32" ? PLUGIN_DIRS : []), ...LICENSE_FILES, "THIRD-PARTY.txt"],
   preferUnplugged: true,
 })
 
 export const mainPackageJson = (version: string, targets: Target[] = TARGETS) => ({
   name: "matomezu",
   version,
+  license: "Apache-2.0",
   description: "A diagram editor where AI and people look at the same book and fix it together",
   bin: { matomezu: "bin/matomezu.js" },
-  files: ["bin", ...PLUGIN_DIRS],
+  files: ["bin", ...PLUGIN_DIRS, ...LICENSE_FILES],
   optionalDependencies: Object.fromEntries(targets.map(t => [platformPackageName(t), version])),
 })
 
@@ -65,11 +71,12 @@ export const OPENCODE_FILES = ["index.ts", "matomezu.ts", "names.ts", "offscreen
 export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
   version,
+  license: "Apache-2.0",
   description:
     "matomezu for opencode: the MCP tools, the hooks that tell matomezu the user talked to AI, and the wake notices",
   type: "module",
   main: "index.ts",
-  files: OPENCODE_FILES,
+  files: [...OPENCODE_FILES, ...LICENSE_FILES],
 })
 
 /** 開発者プロジェクトに型と matomezu/testing を配るパッケージ。作り手は "matomezu": "npm:@matomezu/plugin-sdk@^<版>" の別名で入れ、
@@ -104,9 +111,10 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
   return {
     name: PLUGIN_SDK_NAME,
     version,
+    license: "Apache-2.0",
     description: "Types and matomezu/testing for a developer project of a matomezu plugin (install it as matomezu)",
     type: "module",
-    files: ["types", "js", "GUIDE.md", "examples"],
+    files: ["types", "js", "GUIDE.md", "examples", ...LICENSE_FILES, "THIRD-PARTY.txt"],
     exports: Object.fromEntries(
       Object.entries(PLUGIN_SDK_ENTRIES).map(([name, entry]) => [
         name,

@@ -1,14 +1,7 @@
 // フローチャートのページのタイプ: ページごとに紙を置き、紙の上に形（@matomezu/shape）・箱・線を置く。
 // 流れの向き（下へ・右へ）はページの設定の項目で持つ。分岐（ひし形）から出る線には、キャプションの候補 Yes / No を線に渡す。見た目（テーマと紙の色）と線の既定の通り方も設定の項目で変えられる
 import { z } from "zod"
-import {
-  BACKGROUND_PRINT,
-  DIAGRAM_THEME_TYPE,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAPER_IDS,
-  type SettingReader,
-} from "../../base"
+import { DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS, type SettingReader } from "../../base"
 import { BRANCH_EXAMPLE, LOOP_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
@@ -127,13 +120,7 @@ export const FLOWCHART = kit.definePageType({
   tools: "@matomezu/paper:paper", // 図面と同じ紙の道具の組（今の道具も共有する）
   // キャプションで形が広がるときは、流れが下へなら横の真ん中を保ち（本筋の縦の線がずれない）、右へなら左を保つ
   growFrom: setting => (turnedRight(setting) ? { x: "start", y: "center" } : { x: "center", y: "start" }),
-  settings: [
-    PAGE_THEME.id,
-    PAGE_PAPER_COLOR.id,
-    "@matomezu/line:line-route",
-    kit.name("flow-direction"),
-    BACKGROUND_PRINT.id,
-  ],
+  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, "@matomezu/line:line-route", kit.name("flow-direction")],
   typeSettingLines: [
     {
       label: kit.message("Flow row"),

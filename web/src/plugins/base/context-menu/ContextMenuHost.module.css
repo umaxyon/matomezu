@@ -1,5 +1,6 @@
 /* 右クリックのメニュー。押した位置に、ほかのコンポーネントより手前に出す。
-   幅は中身の幅（画面の右端の近くで開いても行を折り返さない。はみ出す分は、開いたあとに画面の中へずらす） */
+   幅は中身の幅（画面の右端の近くで開いても行を折り返さない。はみ出す分は、開いたあとに画面の中へずらす）。
+   高さは 10 行ほどまでで、超えた行は縦にスクロールする（開く向きの空きが足りなければ、開いたあとに空きの高さまで縮める） */
 .menu {
   position: fixed;
   width: max-content;
@@ -12,9 +13,15 @@
   border-radius: 8px;
   background: var(--skin-surface-raised);
   box-shadow: var(--skin-shadow-3);
+  box-sizing: border-box;
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   user-select: none;
 }
+/* 行は縮めない（行が多いときは、メニューがスクロールする） */
 .item {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -73,4 +80,37 @@
   color: var(--skin-text-muted);
   font: inherit;
   font-size: 12px;
+}
+/* データから来た名前（ページの名前など）: 200px までで、… で切る */
+.dataLabel {
+  max-width: 200px;
+}
+/* 選ぶ物の行の頭の印の置き場（選ばれていない行も、名前をそろえるために空ける） */
+.check {
+  display: grid;
+  width: 16px;
+  line-height: 0;
+  color: var(--skin-accent);
+}
+.check svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.item[aria-checked="true"] .label {
+  font-weight: 600;
+}
+/* 名前の右に添える印（ロック中の鍵など） */
+.tail {
+  display: grid;
+  line-height: 0;
+  color: var(--skin-text-muted);
+}
+.tail svg {
+  width: 14px;
+  height: 14px;
 }

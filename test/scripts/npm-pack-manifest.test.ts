@@ -27,10 +27,13 @@ test("内部のレジストリで試す版は、時刻から決まり、利用�
 
 test("本体は、実行ファイルのパッケージを全部、同じ版で optionalDependencies に持つ", () => {
   const main = mainPackageJson("1.2.3")
+  expect(main.license).toBe("Apache-2.0")
+  expect(main.files).toEqual(expect.arrayContaining(["LICENSE", "NOTICE"]))
   expect(Object.keys(main.optionalDependencies)).toEqual(TARGETS.map(platformPackageName))
   expect(new Set(Object.values(main.optionalDependencies))).toEqual(new Set(["1.2.3"]))
   expect(main.files).toContain("plugin")
   expect(main.files).toContain("codex-plugin")
+  expect(main.files).toContain("antigravity-plugin")
 })
 
 test("実行ファイルのパッケージは、その OS と CPU のときだけ入る", () => {
@@ -44,10 +47,16 @@ test("実行ファイルのパッケージは、その OS と CPU のときだ�
 })
 
 test("Windows の実行ファイルのパッケージだけが、AI のプラグインも持つ（install.ps1 はこれだけを取る）", () => {
-  for (const t of TARGETS)
-    expect(platformPackageJson(t, "1.2.3").files).toEqual(
-      t.os === "win32" ? ["bin", "plugin", "codex-plugin"] : ["bin"],
-    )
+  for (const t of TARGETS) {
+    expect(platformPackageJson(t, "1.2.3").license).toBe("Apache-2.0")
+    expect(platformPackageJson(t, "1.2.3").files).toEqual([
+      "bin",
+      ...(t.os === "win32" ? ["plugin", "codex-plugin", "antigravity-plugin"] : []),
+      "LICENSE",
+      "NOTICE",
+      "THIRD-PARTY.txt",
+    ])
+  }
 })
 
 test("プラグインの版を本体の版に書き換える", () => {
@@ -65,8 +74,14 @@ test("入口は、本体のパッケージのフォルダ（プラグインの�
 
 test("opencode のプラグインは、本体と同じ版の別のパッケージで、サーバーと TUI の入口と、それらが読むファイルを持つ", () => {
   const pkg = opencodePackageJson("1.2.3")
-  expect(pkg).toMatchObject({ name: "matomezu-opencode", version: "1.2.3", main: "index.ts", type: "module" })
-  expect(pkg.files).toEqual(OPENCODE_FILES)
+  expect(pkg).toMatchObject({
+    name: "matomezu-opencode",
+    license: "Apache-2.0",
+    version: "1.2.3",
+    main: "index.ts",
+    type: "module",
+  })
+  expect(pkg.files).toEqual([...OPENCODE_FILES, "LICENSE", "NOTICE"])
   const dir = join(import.meta.dir, "../../clients/opencode")
   for (const f of OPENCODE_FILES) expect(existsSync(join(dir, f))).toBe(true)
   // 入れたファイルが読む、同じフォルダのファイルも入っている
@@ -77,10 +92,16 @@ test("opencode のプラグインは、本体と同じ版の別のパッケー�
 })
 
 test("全部の OS を出すときだけ latest を動かし、一部の OS だけのときは partial で出して latest を動かさない", () => {
-  expect(publishTags(TARGETS)).toEqual({ tag: "lab", latest: true })
-  expect(publishTags([...TARGETS].reverse())).toEqual({ tag: "lab", latest: true })
-  expect(publishTags(TARGETS.filter(t => t.os === "darwin"))).toEqual({ tag: "partial", latest: false })
-  expect(publishTags(TARGETS.slice(1))).toEqual({ tag: "partial", latest: false })
+  expect(publishTags(TARGETS, false)).toEqual({ tag: "lab", latest: true })
+  expect(publishTags([...TARGETS].reverse(), false)).toEqual({ tag: "lab", latest: true })
+  expect(publishTags(TARGETS, true)).toEqual({ tag: "next", latest: true })
+  expect(
+    publishTags(
+      TARGETS.filter(t => t.os === "darwin"),
+      false,
+    ),
+  ).toEqual({ tag: "partial", latest: false })
+  expect(publishTags(TARGETS.slice(1), true)).toEqual({ tag: "partial", latest: false })
 })
 
 test("開発者プロジェクトに配るパッケージは、入口ごとに型と実物を出し、依存は入っている版に固定し、react などは peer にする", () => {
@@ -88,6 +109,8 @@ test("開発者プロジェクトに配るパッケージは、入口ごとに�
   const sdk = pluginSdkPackageJson("0.1.0", installed)
   expect(sdk.name).toBe(PLUGIN_SDK_NAME)
   expect(sdk.version).toBe("0.1.0")
+  expect(sdk.license).toBe("Apache-2.0")
+  expect(sdk.files).toEqual(expect.arrayContaining(["LICENSE", "NOTICE", "THIRD-PARTY.txt"]))
   expect(Object.keys(sdk.exports)).toEqual(Object.keys(PLUGIN_SDK_ENTRIES))
   expect(sdk.exports["."]).toEqual({ types: "./types/plugin-entry/index.d.ts", default: "./js/plugin-entry/index.js" })
   expect(sdk.dependencies).toEqual(Object.fromEntries(PLUGIN_SDK_DEPENDENCIES.map(n => [n, "1.2.3"])))

@@ -1,10 +1,12 @@
-// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段、作り直す物（engine.js・字の幅の表）が古くないか
+// 「作業の進め方」の決まりを見張る: 単体のテストの置き場、e2e、テストの用意の手段、作り直す物（engine.js・字の幅の表）が古くないか、error の番号の一覧
 import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
 import { importsIn } from "../../scripts/import-graph"
+import { ERRORS } from "../../web/src/core/errors"
+import { pageFonts } from "../../web/src/plugins/base/text/page-font"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -370,36 +372,351 @@ test("internal/engine/engine.js は web/src/engine/engine.ts から作り直し�
 })
 
 // ビルドと常駐: 字の幅の表が、配るフォントから作り直したものと同じか（フォントの版を変えたら bun scripts/fonts.ts widths）。画面が先に読む字の範囲が、範囲の分け方に合っているか
-test("web/src/plugins/base/text/noto-sans-jp.ts は配るフォントから作り直したものと同じ", async () => {
-  const out = join(mkdtempSync(join(tmpdir(), "fonts-")), "noto-sans-jp.ts")
+test("web/src/plugins/base/text/page-font-widths.ts は配るフォントから作り直したものと同じ", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "fonts-")), "page-font-widths.ts")
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "widths", out], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
-  expect(readFileSync(join(ROOT, "web/src/plugins/base/text/noto-sans-jp.ts"), "utf8")).toBe(readFileSync(out, "utf8"))
+  expect(readFileSync(join(ROOT, "web/src/plugins/base/text/page-font-widths.ts"), "utf8")).toBe(
+    readFileSync(out, "utf8"),
+  )
 })
 
-test("先に読む字（first.txt）は、1 字ずつ別の字の範囲に当たり、よく使う範囲（かなと latin）を含む", async () => {
+test("配る @font-face のどれで描いても、字の幅は表と同じで、記号の幅が言語別の置き換えで変わらない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fonts-"))
+  const copy = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await copy.exited).toBe(0)
+  const check = Bun.spawn(["bun", "scripts/fonts.ts", "check", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
+  expect(await check.exited).toBe(0)
+})
+
+test("先に読む字（first.json）は、配る字体ごとに、1 字ずつその字体の別の字の範囲に当たり、よく使う範囲（いちばん大きい番号と latin）を含む", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
   const run = Bun.spawn(["bun", "scripts/fonts.ts", "copy", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await run.exited).toBe(0)
-  const css = readFileSync(join(dir, "noto-sans-jp.css"), "utf8")
-  const faces = [...css.matchAll(/noto-sans-jp-\[?([0-9a-z]+)\]?-400-normal \*\/[^}]*unicode-range:([^;]*);/g)].map(
-    m => ({
-      name: m[1],
+  const css = readFileSync(join(dir, "page-fonts.css"), "utf8")
+  const first = JSON.parse(readFileSync(join(dir, "first.json"), "utf8")) as Record<string, string>
+  // first の字体は、ページの字の並べる字体を全部持つ
+  expect(Object.keys(first).sort()).toEqual([...pageFonts("ja")].sort())
+  for (const [family, text] of Object.entries(first)) {
+    const slug = family.toLowerCase().replaceAll(" ", "-")
+    const face = new RegExp(`${slug}-\\[?([0-9a-z]+)\\]?-400-normal \\*\\/[^}]*unicode-range:([^;]*);`, "g")
+    const faces = [...css.matchAll(face)].map(m => ({
+      name: m[1] ?? "",
       has: (p: number) =>
         (m[2] ?? "").split(",").some(part => {
           const [from, to] = part.trim().replace(/^U\+/i, "").split("-")
           const start = Number.parseInt(from ?? "", 16)
           return p >= start && p <= (to === undefined ? start : Number.parseInt(to, 16))
         }),
-    }),
+    }))
+    expect(faces.length).toBeGreaterThan(0)
+    const hit = [...text].map(c => {
+      const p = c.codePointAt(0) ?? -1
+      return faces.filter(f => f.has(p)).map(f => f.name)
+    })
+    expect(hit.every(names => names.length === 1)).toBe(true)
+    const names = hit.map(n => n[0])
+    expect(new Set(names).size).toBe(names.length)
+    const top = Math.max(...faces.map(f => Number(f.name)).filter(n => Number.isInteger(n)))
+    expect(names).toContain(`${top}`)
+    expect(names).toContain("latin")
+  }
+})
+
+// error の表（core/errors.ts）の番号を、どれも次の 3 つの一覧のどれか 1 つに書く。番号をどのファイルで使っても、書くまでここが落ちる。
+// 見つけられない変更: 一覧に在る番号の条件を強めた変更と、一覧に在る番号を新しい所で使った変更
+// 追加プラグインの定義が当たりうる、台帳アセンブルと追加プラグインの取り込みの error（「決めてから作る」）。足すとき・条件を強めるときはユーザーに聞き、消すときは一覧を直す
+const ADDED_ERRORS = [
+  "E001",
+  "E004",
+  "E005",
+  "E008",
+  "E010",
+  "E011",
+  "E012",
+  "E014",
+  "E016",
+  "E017",
+  "E018",
+  "E020",
+  "E021",
+  "E022",
+  "E024",
+  "E026",
+  "E028",
+  "E029",
+  "E030",
+  "E031",
+  "E032",
+  "E033",
+  "E034",
+  "E036",
+  "E038",
+  "E039",
+  "E040",
+  "E042",
+  "E044",
+  "E045",
+  "E046",
+  "E048",
+  "E049",
+  "E050",
+  "E051",
+  "E052",
+  "E053",
+  "E054",
+  "E055",
+  "E056",
+  "E057",
+  "E058",
+  "E060",
+  "E062",
+  "E063",
+  "E064",
+  "E065",
+  "E066",
+  "E067",
+  "E068",
+  "E069",
+  "E070",
+  "E071",
+  "E072",
+  "E073",
+  "E074",
+  "E075",
+  "E076",
+  "E077",
+  "E078",
+  "E079",
+  "E080",
+  "E081",
+  "E082",
+  "E083",
+  "E084",
+  "E090",
+  "E091",
+  "E092",
+  "E093",
+  "E094",
+  "E095",
+  "E096",
+  "E097",
+  "E098",
+  "E099",
+  "E127",
+  "E129",
+  "E130",
+  "E132",
+  "E133",
+  "E134",
+  "E135",
+  "E138",
+  "E139",
+  "E141",
+  "E142",
+  "E143",
+  "E144",
+  "E145",
+  "E146",
+  "E147",
+  "E148",
+  "E149",
+  "E150",
+  "E151",
+  "E152",
+  "E154",
+  "E155",
+  "E156",
+  "E157",
+  "E158",
+  "E159",
+  "E160",
+  "E161",
+  "E162",
+  "E163",
+  "E164",
+  "E166",
+  "E167",
+  "E168",
+  "E203",
+  "E204",
+  "E205",
+  "E206",
+  "E207",
+  "E208",
+  "E209",
+  "E210",
+  "E211",
+  "E212",
+  "E213",
+  "E301",
+  "E302",
+  "E303",
+  "E304",
+  "E305",
+  "E306",
+  "E307",
+  "E308",
+  "E309",
+  "E310",
+  "E311",
+  "E312",
+  "E313",
+  "E314",
+  "E315",
+  "E316",
+  "E317",
+  "E318",
+  "E319",
+  "E320",
+  "E321",
+  "E322",
+  "E323",
+  "E324",
+  "E325",
+  "E326",
+  "E327",
+  "E328",
+  "E329",
+  "E330",
+  "E332",
+  "E333",
+  "E334",
+  "E336",
+  "E337",
+  "E339",
+  "E341",
+  "E342",
+  "E343",
+  "E344",
+  "E345",
+  "E346",
+  "E425",
+  "E433",
+  "E434",
+  "E435",
+  "E436",
+  "E437",
+  "E438",
+  "E439",
+  "E452",
+  "E453",
+  "E454",
+  "E455",
+  "E456",
+  "E457",
+  "E458",
+]
+
+// 追加プラグインの定義では当たらない、台帳アセンブルの error（先にほかの error が止めるか、ビルトインプラグインの物かインスタンスに渡した値だけを見る）
+const BUILTIN_ERRORS = [
+  "E015",
+  "E023",
+  "E037",
+  "E041",
+  "E047",
+  "E085",
+  "E086",
+  "E087",
+  "E088",
+  "E089",
+  "E110",
+  "E111",
+  "E153",
+  "E165",
+  "E331",
+  "E335",
+]
+
+// 台帳アセンブルでない error（実行中の操作・画面の組み立て・ホストとブラウザとのやり取り）
+const RUNNING_ERRORS = [
+  "E101",
+  "E102",
+  "E105",
+  "E107",
+  "E108",
+  "E109",
+  "E112",
+  "E113",
+  "E114",
+  "E115",
+  "E116",
+  "E117",
+  "E122",
+  "E123",
+  "E124",
+  "E125",
+  "E126",
+  "E128",
+  "E131",
+  "E136",
+  "E137",
+  "E140",
+  "E169",
+  "E170",
+  "E201",
+  "E202",
+  "E214",
+  "E215",
+  "E338",
+  "E340",
+  "E401",
+  "E402",
+  "E403",
+  "E404",
+  "E405",
+  "E406",
+  "E407",
+  "E408",
+  "E409",
+  "E410",
+  "E412",
+  "E413",
+  "E414",
+  "E415",
+  "E416",
+  "E417",
+  "E418",
+  "E419",
+  "E420",
+  "E421",
+  "E422",
+  "E423",
+  "E424",
+  "E426",
+  "E427",
+  "E428",
+  "E429",
+  "E430",
+  "E431",
+  "E432",
+  "E440",
+  "E441",
+  "E442",
+  "E443",
+  "E444",
+  "E445",
+  "E446",
+  "E447",
+  "E448",
+  "E449",
+  "E450",
+  "E451",
+]
+
+test("error の番号は、追加プラグインに当たる物（足すときはユーザーに聞く）・追加プラグインに当たらない台帳アセンブルの物・実行中の物のどれか 1 つに書く", () => {
+  const listed = [...ADDED_ERRORS, ...BUILTIN_ERRORS, ...RUNNING_ERRORS]
+  expect(listed.filter((code, i) => listed.indexOf(code) !== i)).toEqual([])
+  expect(listed.sort()).toEqual(Object.keys(ERRORS).sort())
+})
+
+// problem(...) のまま返す番号は、台帳アセンブルの物。fail で投げる番号は、台帳アセンブルの物も実行中の物もあるので、ここでは見分けられない
+test("problem のまま返す error は、実行中の物の一覧に書かない", () => {
+  const returned = sources.flatMap(({ rel, text }) =>
+    [...text.matchAll(/(\w+\(\s*)?\bproblem\(\s*"(E\d{3})"/g)]
+      .filter(m => !/^(?:matomezuError|problemText|causedText)\(/.test(m[1] ?? ""))
+      .map(m => ({ rel, code: m[2] as string })),
   )
-  const hit = [...readFileSync(join(dir, "first.txt"), "utf8")].map(c => {
-    const p = c.codePointAt(0) ?? -1
-    return faces.filter(f => f.has(p)).map(f => f.name)
-  })
-  expect(hit.every(names => names.length === 1)).toBe(true)
-  const names = hit.map(n => n[0])
-  expect(new Set(names).size).toBe(names.length)
-  expect(names).toContain("119")
-  expect(names).toContain("latin")
+  expect(returned.length).toBeGreaterThan(0)
+  expect(returned.filter(r => RUNNING_ERRORS.includes(r.code))).toEqual([])
 })

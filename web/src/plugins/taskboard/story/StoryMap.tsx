@@ -6,14 +6,26 @@
 // ［＋ ストーリー］は、ストーリーをすぐには足さず、最初の空いた目に未登録のストーリーカード（この窓の中だけ。番号は振らない）を置いて選ぶ。
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
-import { type KeyboardEvent, useRef, useState } from "react"
+import { type KeyboardEvent, type Ref, useRef, useState } from "react"
 import { PROBE_ARG, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
 import { NOT_DRAGGING, type PointerDrag, Problem, SplitHandle, usePointerDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import type { Ticket } from "../ticket"
+import { useStoryMapTour } from "../tour/map-refs"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
-import { CARD_H, CARD_W, cardRect, cellAt, edgeToward, FACE_H, FACE_W, SIDE_W, sideWidthAt } from "./map-geometry"
+import {
+  boxOfCards,
+  CARD_H,
+  CARD_W,
+  cardRect,
+  cellAt,
+  edgeToward,
+  FACE_H,
+  FACE_W,
+  SIDE_W,
+  sideWidthAt,
+} from "./map-geometry"
 import { StoryCard } from "./StoryCard"
 import styles from "./StoryMap.module.css"
 import { StoryMapFooter } from "./StoryMapFooter"
@@ -38,15 +50,17 @@ export function StoryMap({
   stories,
   tickets,
   onShowStory,
+  ref,
 }: {
   project: Project
   stories: readonly Story[] // プロジェクトのストーリー（番号の順）
   tickets: readonly Ticket[] // プロジェクトのチケット（ストーリーの枠の数に使う）
   onShowStory: (story: string) => void
+  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const [selected, setSelected] = useState<Selection>(NOTHING)
+  const [chosen, setSelected] = useState<Selection>(NOTHING)
   const [picked, setPicked] = useState<readonly Arrow[]>(NO_ARROWS) // 選んだ矢印（押した所を通る物を全部）
   const [addedFromUnregistered, setAddedFromUnregistered] = useState<string>(NO_SELECTION) // 未登録のストーリーカードから足したストーリー（枠を作り直さず、入力を続けさせる）
   const [sideWidth, setSideWidth] = useState(SIDE_W)
@@ -63,6 +77,9 @@ export function StoryMap({
   const linkable = useAllowedOnRecords(STORY_LINK.id, { target: PROBE_ARG }, ids)
   const unlinkable = useAllowedOnRecords(STORY_UNLINK.id, { target: PROBE_ARG }, ids)
   const { refused, check, say } = useStoryRefusal()
+  const tour = useStoryMapTour(project.id)
+  // ツアーがストーリーを選んでいる間は、それを選んでいることにする
+  const selected: Selection = tour?.selected === undefined ? chosen : { kind: "story", id: tour.selected }
   const story = selected.kind === "story" ? stories.find(s => s.id === selected.id) : undefined
   const freeCell = firstFreeCell(stories.map(s => s.pos)) // 未登録のストーリーカードを置く目（無ければ足せない）
   const unregisteredCard = selected.kind === "unregistered-card" && freeCell ? freeCell : undefined
@@ -109,6 +126,9 @@ export function StoryMap({
   }
 
   const lines = arrowLinesOf(stories)
+  const tourStory = tour && stories.find(s => s.id === tour.story)
+  const tourArrow = tour && lines.find(l => l.arrows.some(a => a.from === tour.story))
+  const tourNext = tourArrow && stories.find(s => tourArrow.arrows.some(a => a.from === tour?.story && a.to === s.id))
   const isPicked = (a: Arrow) => picked.some(p => p.from === a.from && p.to === a.to)
   // 押した所を通る矢印を全部選ぶ（外せるストーリーの物だけ）
   const pickAt = (x: number, y: number) => {
@@ -128,7 +148,7 @@ export function StoryMap({
       : undefined
 
   return (
-    <div className={styles.root} data-story-map={project.id}>
+    <div ref={ref} className={styles.root} data-story-map={project.id}>
       <div ref={main} className={styles.main}>
         <div
           ref={viewport}
@@ -222,6 +242,15 @@ export function StoryMap({
                   />
                 )
               })}
+              {tourStory ? (
+                <div
+                  ref={tour?.card}
+                  className={styles.tourSpot}
+                  style={rectStyle(
+                    boxOfCards(tourNext ? [tourStory.pos, tourNext.pos] : [tourStory.pos], tourArrow?.points ?? []),
+                  )}
+                />
+              ) : null}
               {unregisteredCard ? (
                 <div
                   className={styles.card}
@@ -256,6 +285,7 @@ export function StoryMap({
             }
             project={project}
             shown={side}
+            tour={tour}
             onShowBoard={() => story && onShowStory(story.id)}
             onAdded={id => {
               setAddedFromUnregistered(id)
@@ -273,6 +303,8 @@ export function StoryMap({
       <StoryMapFooter
         project={project.id}
         add={{ shown: canAdd || !adding.hidden, enabled: canAdd && Boolean(freeCell), run: add }}
+        addRef={tour?.add}
+        zoomRef={tour?.zoom}
         zoom={zoom}
         onZoom={zoomBy}
         onFit={stories.length === 0 ? undefined : () => fit(stories.map(s => s.pos))}

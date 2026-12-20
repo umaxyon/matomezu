@@ -2,7 +2,7 @@
 // ワンタッチ操作は、伝言を付けるレコードの種類が名乗る物（quickActions）を並べる（ページの伝言・名乗らない種類なら無し）。
 // 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前）を下に添える。
 // 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う。行えたら onDone を呼ぶ
-import { useMemo, useState } from "react"
+import { type Ref, useMemo, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { readerOf, sourceOf } from "../../../core/record-source"
@@ -10,9 +10,11 @@ import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
+import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
 import { refusalMessage } from "../utils/refusal"
-import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
+import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, type quickNoteOf } from "."
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { NO_QUICK_ACTIONS, type QuickActions, type QuickPerform } from "./quick-actions"
@@ -41,11 +43,13 @@ const TAB_LABELS: Record<NoteTab, MessageKey> = {
 // スタンドのタブの並び
 export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: NoteTab) => void }) {
   const t = useMessages(kit)
+  const toDirect = useLandmarkRef<HTMLButtonElement>(NOTE_DIRECT_TAB_LANDMARK.id)
   return (
     <div className={styles.tabs} role="tablist">
       {NOTE_TABS.map(id => (
         <button
           key={id}
+          ref={id === "direct" && tab !== id ? toDirect : undefined}
           type="button"
           role="tab"
           aria-selected={tab === id}
@@ -59,25 +63,42 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
   )
 }
 
-// 管理者経由のタブのボタン: 押すと、その文言を文にした伝言を管理者へ付ける（disabled なら、どれも押せない。理由はスタンドが出す）
+// ボタンごとに文言の長さが違うため、本文と合わせて送れるものだけ押せる
 export function AdminNoteButtons({
-  labels,
-  disabled,
+  notes,
+  noteFor,
   onNote,
 }: {
-  labels: readonly MessageKey[]
-  disabled: boolean
-  onNote: (text: string) => void
+  notes: QuickActions["admin"]
+  noteFor: (label: string) => ReturnType<typeof quickNoteOf>
+  onNote: (note: NonNullable<ReturnType<typeof quickNoteOf>>) => void
 }) {
   const t = useMessages(kit)
-  if (labels.length === 0) return null
+  const hand = useLandmarkRef<HTMLButtonElement>(NOTE_HAND_BY_ADMIN_LANDMARK.id)
+  const buttons = notes.map(({ label, hands }) => {
+    const text = t(label)
+    return { label, hands, text, note: noteFor(text) }
+  })
+  const allowed = useAllowedEach(buttons.flatMap(b => (b.note ? [b.note] : [])))
+  if (notes.length === 0) return null
+  let at = 0
   return (
     <div className={styles.quick}>
-      {labels.map(label => (
-        <button key={label} type="button" className={form.button} disabled={disabled} onClick={() => onNote(t(label))}>
-          {t(label)}
-        </button>
-      ))}
+      {buttons.map(({ label, hands, text, note }) => {
+        const send = note && allowed[at++]?.ok ? () => onNote(note) : undefined
+        return (
+          <button
+            key={label}
+            ref={hands ? hand : undefined}
+            type="button"
+            className={form.button}
+            disabled={!send}
+            onClick={send}
+          >
+            {text}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -86,15 +107,19 @@ export function AdminNoteButtons({
 export function QuickPerformButtons({
   buttons,
   record,
+  noteFor,
   onDone,
+  handRef,
 }: {
   buttons: readonly QuickPerform[]
   record: string
-  onDone: () => void
+  noteFor: ((label: string) => ReturnType<typeof quickNoteOf>) | undefined
+  onDone: (note: ReturnType<typeof quickNoteOf> | undefined) => void
+  handRef?: Ref<HTMLButtonElement> | undefined // 作業を渡すボタン（hands）に付ける ref
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
-  const { perform, showToast } = useActions()
+  const { performById, showToast } = useActions()
   const [choosing, setChoosing] = useState<string | null>(null)
   const on = { record }
   // 押せるかを、選ぶ物のあるボタンは選ぶ物ごとに問う（どれか 1 つでも行えれば押せる）
@@ -104,11 +129,14 @@ export function QuickPerformButtons({
       : [{ action: b.action, args: b.args, on }],
   )
   const allowed = useAllowedEach(asks)
+  const notes = buttons.map(b => noteFor?.(t(b.label)))
+  const permitted = useAllowedEach(notes.flatMap(note => (note ? [note] : [])))
   if (buttons.length === 0) return null
-  const run = (action: string, args: unknown) => {
-    const done = (perform as (id: string, a: unknown, o: unknown) => ReturnType<typeof perform>)(action, args, on)
+  const run = (i: number, action: string, args: unknown) => {
+    const note = notes[i]
     const refused = kit.message("The action was refused")
     setChoosing(null)
+    const done = performById(action, args, on)
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
       return
@@ -117,7 +145,8 @@ export function QuickPerformButtons({
       void done.confirmed.then(d => {
         if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
       })
-    onDone()
+    // 同じアクションバルクに伝言も入れるため、操作の確定を待たずに呼ぶ
+    onDone(note)
   }
   // 押せないわけ: 種類が添えた理由か、行えない物を止めた認可ステップの名前（無ければ「今は行えません」）。押せれば undefined
   const whyNot = (b: QuickPerform, each: readonly Allowed[]): MessageKey | undefined => {
@@ -127,26 +156,30 @@ export function QuickPerformButtons({
     return (step === undefined ? undefined : catalog.permissions.get(step)?.title) ?? kit.message("Not allowed now")
   }
   let at = 0
-  const reasons = buttons.map(b => {
+  let noteAt = 0
+  const checks = buttons.map((b, i) => {
     const n = "choose" in b ? b.choose.options.length : 1
     const each = allowed.slice(at, at + n)
     at += n
-    return whyNot(b, each)
+    const note = notes[i]
+    const canSend = note === undefined || (note && permitted[noteAt++]?.ok)
+    return { each, reason: whyNot(b, each) ?? (canSend ? undefined : kit.message("Not allowed now")) }
   })
   return (
     <div className={styles.quickGroup}>
       <div className={styles.quick}>
         {buttons.map((b, i) => {
-          const usable = reasons[i] === undefined
+          const usable = checks[i]?.reason === undefined
           return (
             <button
               key={b.label}
+              ref={b.hands ? handRef : undefined}
               type="button"
               className={form.button}
               disabled={!usable}
               aria-expanded={"choose" in b ? choosing === b.label : undefined}
               onClick={() =>
-                "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(b.action, b.args)
+                "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(i, b.action, b.args)
               }
             >
               {t(b.label)}
@@ -156,23 +189,24 @@ export function QuickPerformButtons({
         })}
       </div>
       {buttons.map((b, i) => {
-        const reason = reasons[i]
+        const reason = checks[i]?.reason
         return reason === undefined ? null : (
           <p key={b.label} className={styles.reason}>
             {t("{action}: {reason}", { action: { message: b.label }, reason: { message: reason } })}
           </p>
         )
       })}
-      {buttons.map(b =>
+      {buttons.map((b, i) =>
         "choose" in b && choosing === b.label ? (
           <fieldset key={b.label} className={styles.choose} aria-label={t(b.choose.title)}>
             <span className={styles.chooseTitle}>{t(b.choose.title)}</span>
-            {b.choose.options.map(o => (
+            {b.choose.options.map((o, j) => (
               <button
                 key={JSON.stringify(o.args)}
                 type="button"
                 className={form.button}
-                onClick={() => run(b.action, o.args)}
+                disabled={checks[i]?.reason !== undefined || !checks[i]?.each[j]?.ok}
+                onClick={() => run(i, b.action, o.args)}
               >
                 {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}
               </button>

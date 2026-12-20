@@ -39,12 +39,21 @@
 .item {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
   min-height: 24px;
 }
-/* 件ごとの点（縦の線の上） */
-.item::before {
+/* 起きた事（質問の吹き出し）と鳥の組: 読める幅が残らなければ、組ごと次の行へ送る */
+.said {
+  display: flex;
+  flex: 1 1 160px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* 件ごとの点（縦の線の上）。起きた事が 2 行目へ送られても 1 行目の高さに置くので、時刻に付ける */
+.time::before {
   content: "";
   position: absolute;
   top: 50%;
@@ -58,6 +67,7 @@
   transform: translateY(-50%);
 }
 .time {
+  position: relative;
   flex: none;
   font-variant-numeric: tabular-nums;
   color: var(--skin-text-muted);
@@ -69,12 +79,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* 開いた行: 字を折り返して全文にし、時刻・バッヂ・鳥は 1 行目の字の並びに揃える。点も 1 行目の高さに置く */
-.item[data-expanded] {
+/* 開いた行: 字を折り返して全文にし、時刻・バッヂ・鳥は 1 行目の字の並びに揃える */
+.item[data-expanded],
+.item[data-expanded] .said {
   align-items: baseline;
-}
-.item[data-expanded]::before {
-  top: 12px;
 }
 .full {
   flex: 1;

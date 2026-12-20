@@ -60,6 +60,7 @@ func DialReverse(ctx context.Context, id *Identity, expect string, proto int, ad
 	}
 	if resp.StatusCode != http.StatusSwitchingProtocols {
 		resp.Body.Close()
+		tr.CloseIdleConnections() // 断られた接続を残さない（この Transport は使い回さない）
 		return nil, errors.New("peer: the reverse connection was answered " + strconv.Itoa(resp.StatusCode))
 	}
 	rwc, ok := resp.Body.(io.ReadWriteCloser)

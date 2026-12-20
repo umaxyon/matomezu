@@ -9,8 +9,42 @@ import { kit } from "../kit"
 import { NOTE_REQUESTS_READS, projectNoteRequests } from "./note-requests"
 
 export const PROJECT_NAME_MAX = 30
-export const LANE_NAME_MAX = 10
-export const TAG_NAME_MAX = 10
+// レーンとチケットタグの名前の上限は、字の数でなく幅で数える（全角の字は 1.6、ほかは 1）。
+// レーンの題（幅 240px、件数 4 桁と並べて）とチケットカードのタグに、日本語で 10 字・ドイツ語で 16 字ほどが切らずに入る
+export const LANE_NAME_MAX = 16
+export const TAG_NAME_MAX = 16
+const WIDE_WEIGHT = 1.6
+// 全角の字（漢字・かな・ハングル・全角の記号など。East Asian Width の W と F のおよそ）
+const WIDE =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{20000}-\u{3fffd}]/u
+
+// 名前の幅（全角の字は 1.6、ほかの字は 1。結合する字も 1 と数える）
+export function nameWidth(name: string): number {
+  let width = 0
+  for (const ch of name) width += WIDE.test(ch) ? WIDE_WEIGHT : 1
+  return Math.round(width * 10) / 10
+}
+
+// 幅が max を超えない所まで、名前の後ろを削る（打っている名前を上限で止める）
+export function clipName(name: string, max: number): string {
+  let out = ""
+  for (const ch of name) {
+    if (nameWidth(out + ch) > max) break
+    out += ch
+  }
+  return out
+}
+
+// 幅の上限のある名前（前後の空白は除いて数える）
+export const nameWithin = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .refine(
+      name => nameWidth(name) <= max,
+      `up to ${max} wide (a full-width character such as a kanji counts as ${WIDE_WEIGHT})`,
+    )
 
 // チケットプレフィクス: 英字 1〜3 字と、最後にハイフン 1 つまで（ハイフンまで含めて持つ。例 T-）
 export const PREFIX_PATTERN = /^[A-Za-z]{1,3}-?$/
@@ -96,27 +130,20 @@ export const inDoneLane = (project: { doneLane?: string | undefined }, lane: str
 // レーン lane にあるチケットが担当を持てるか（完了のレーンでは持てない）
 export const takesAssignees = (project: { doneLane?: string | undefined }, lane: string): boolean =>
   !inDoneLane(project, lane)
-// レーン lane が、プロジェクト project の作業中の印のあるレーンか
-export const inWorkingLane = (
-  project: { lanes: readonly { kind: string; id?: string; working?: true }[] },
-  lane: string,
-): boolean => project.lanes.some(l => l.kind === "lane" && l.id === lane && l.working === true)
-// プロジェクトの作業中の印のあるレーンのうち、並びで最初の物（無ければ undefined）
-export const firstWorkingLane = (project: {
-  lanes: readonly { kind: string; id?: string; working?: true }[]
-}): string | undefined => project.lanes.find(l => l.kind === "lane" && l.working === true)?.id
+// レーン lane が、プロジェクト project の作業中のレーンか
+export const inWorkingLane = (project: { workingLane?: string | undefined }, lane: string): boolean =>
+  project.workingLane !== undefined && project.workingLane === lane
 
-// レーン lane のチケットを、ワークルームのカレントチケットにするときのレーン: 作業中のレーンならそのまま、ほかは作業中のレーン（並びで最初）。
+// レーン lane のチケットを、ワークルームのカレントチケットにするときのレーン: 作業中のレーンならそのまま、ほかは作業中のレーン。
 // 完了のレーンにある・作業中のレーンが無いときは断る（ticket-start と、担当に入れて今の作業にする指定が使う）
 export function laneToWorkOn(
-  project: { doneLane?: string | undefined; lanes: readonly { kind: string; id?: string; working?: true }[] },
+  project: { doneLane?: string | undefined; workingLane?: string | undefined },
   lane: string,
 ): string | { declined: string } {
   if (inDoneLane(project, lane)) return { declined: "the ticket is completed" }
-  if (inWorkingLane(project, lane)) return lane
   return (
-    firstWorkingLane(project) ?? {
-      declined: "the project has no working lane: the user marks one in the project settings",
+    project.workingLane ?? {
+      declined: "the project has no working lane: the user chooses one in the project settings",
     }
   )
 }
@@ -131,20 +158,19 @@ export const LANE_SHOWS = z.strictObject({ count: z.boolean() })
 export type LaneShows = z.output<typeof LANE_SHOWS>
 export const LANE_SHOWS_DEFAULT: LaneShows = { count: true }
 
-export const NO_DONE_LANE = "none" // 完了のレーンを無しにするときの、project-update の doneLane の値（プロジェクトのレコードでは doneLane を持たない）
+export const NO_LANE = "none" // 完了のレーン・作業中のレーンを無しにするときの、project-update の doneLane・workingLane の値（プロジェクトのレコードではその項目を持たない）
 
 const LANE = z.strictObject({
   kind: z.literal("lane"),
   id: z.string().min(1),
-  name: z.string().trim().min(1).max(LANE_NAME_MAX),
+  name: nameWithin(LANE_NAME_MAX),
   prompt: z.string(), // AI がそのレーンでチケットをどう扱うかの指示
   cardSize: z.enum([INHERIT_CARD_SIZE, ...CARD_SIZES]), // このレーンのチケットカードの大きさ（inherit はプロジェクトの大きさ）
-  working: z.literal(true).optional(), // 作業中の印（このレーンにあるチケットだけが、担当のワークルームのカレントチケットになれる。いくつのレーンにも付けられ、完了のレーンには付けない）
 })
 const UNSORTED_ROW = z.strictObject({ kind: z.literal("unsorted"), shown: z.boolean() })
 const TAG = z.strictObject({
   id: z.string().min(1),
-  name: z.string().trim().min(1).max(TAG_NAME_MAX),
+  name: nameWithin(TAG_NAME_MAX),
   color: z.enum(PALETTE), // 色の役割（なしは無い）
   enabled: z.boolean(), // 外すと、新しくは付けられない（もう付いている物はそのまま）
   prompt: z.string(), // AI がそのタグのチケットをどう扱うかの指示
@@ -176,19 +202,42 @@ const PROJECT_RECORD = z
     lanes: LANES,
     tags: TAGS,
     doneLane: z.string().min(1).optional(), // 完了のレーンの id（無ければ完了のレーンは無い。レーンを消したら外す）
+    // 作業中のレーンの id（このレーンにあるチケットだけが、担当のワークルームのカレントチケットになれる。無ければ作業中のレーンは無い。レーンを消したら外す）
+    workingLane: z.string().min(1).optional(),
     cardSize: z.enum(CARD_SIZES), // チケットカードの大きさ（レーンが inherit のとき）
     cardShows: CARD_SHOWS, // チケットカードに出す物
     laneShows: LANE_SHOWS, // レーンのタイトル帯に出す物
     storyPrefix: STORY_PREFIX, // ストーリープレフィクス（ストーリーの番号の頭）
   })
-  .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)) // 完了のレーンに作業中の印は付けない
+  .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)) // 1 つのレーンが完了と作業中を兼ねない
+
+// 版 1 のプロジェクトを版 2 にする: レーンごとの作業中の印（working）をやめ、印のあるレーンのうち並びで最初の物を workingLane にする（形の違う物はそのまま）
+function oneWorkingLane(record: unknown): unknown {
+  if (typeof record !== "object" || record === null || !("lanes" in record) || !Array.isArray(record.lanes))
+    return record
+  const lanes = record.lanes as readonly unknown[]
+  const marked = (l: unknown): l is { id: unknown; working: true } =>
+    typeof l === "object" && l !== null && "id" in l && "working" in l && l.working === true
+  const first = lanes.find(marked)
+  return {
+    ...record,
+    lanes: lanes.map(l => {
+      if (!marked(l)) return l
+      const { working: _mark, ...lane } = l
+      return lane
+    }),
+    ...(first === undefined ? {} : { workingLane: first.id }),
+  }
+}
 
 export const PROJECT = kit.defineSubject({
   id: "project",
   shownToVisitors: true,
   title: "project",
-  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane, and working: true on the lanes the user marked as working lanes, any number of them; only a ticket in a working lane can be the current ticket of its assignees' workrooms (see current-work); unsorted is a row of the lanes too), doneLane (the id of the lane where completed tickets are; absent when there is none; never a working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.`,
+  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane; unsorted is a row of the lanes too), workingLane (the id of the working lane, one at most; absent when there is none; only a ticket in it can be the current ticket of its assignees' workrooms (see current-work)), doneLane (the id of the lane where completed tickets are; absent when there is none; never the working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.`,
   record: PROJECT_RECORD,
+  version: 2, // 作業中のレーンを、レーンごとの印から workingLane の 1 つにした
+  migrate: { 1: oneWorkingLane },
   // prefix は、重なりを確かめるのに比べる形（前後の空白を除き、小文字にした物）
   // storyPrefix は、ストーリープレフィクスを同じ形にした物（チケットプレフィクスと重ならないかを確かめる）
   keys: {

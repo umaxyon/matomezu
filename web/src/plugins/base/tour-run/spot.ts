@@ -1,4 +1,5 @@
-// ツアースポット: ツアーの 1 つ分。吹き出しの文 text と、指す物（ブックの中の場所か、matomezu 外観枠の物のランドマークか、指さない）。
+// ツアースポット: ツアーの 1 つ分。吹き出しの文 text（Markdown）と、指す物（ブックの中の場所か、matomezu 外観枠の物のランドマークか、指さない）と、
+// ランドマークか指さないスポットなら、見せる前に窓に出す画面 view（無ければ窓を替えない）。
 // ツアーはスポットの並びで、前から順に見せる。指す物が今の画面に無ければ、吹き出しだけを窓の真ん中に出して続ける
 import { z } from "zod"
 import { idRef } from "../../../core/id-ref"
@@ -6,7 +7,7 @@ import { LANDMARK } from "../landmark/landmark"
 import { enumRef } from "../utils/enum-ref"
 
 // 1 つのツアーのスポットの数の上限と、吹き出しの文の長さの上限
-const MAX_SPOTS = 20
+export const MAX_SPOTS = 20
 const MAX_SPOT_TEXT = 300
 
 const TEXT = z.string().trim().min(1).max(MAX_SPOT_TEXT)
@@ -22,15 +23,32 @@ const BOOK_SPOT = z.strictObject({
   side: SIDE.optional(),
 })
 export type TourSide = z.output<typeof SIDE>
+// スポットを見せる前に窓に出す画面 view（スクリーンの定義の id か、スクリーンが中に描くと名乗った画面の id。tour-screen.tsx）。ブックの中の場所は、ツアーのスクリーンに開くので言わない
+const VIEW = z.string().min(1).optional()
 // matomezu 外観枠の物を、ランドマーク（列挙 landmark の値の id）で指す
 const LANDMARK_NAME = enumRef(LANDMARK.id)
-const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: LANDMARK_NAME })
+const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: LANDMARK_NAME, view: VIEW })
 // 何も指さない（吹き出しだけを窓の真ん中に出す）
-const TEXT_SPOT = z.strictObject({ text: TEXT })
+const TEXT_SPOT = z.strictObject({ text: TEXT, view: VIEW })
 
 const TourSpotSchema = z.union([BOOK_SPOT, LANDMARK_SPOT, TEXT_SPOT])
 export const TourSpotsSchema = z.array(TourSpotSchema).min(1).max(MAX_SPOTS)
 export type TourSpot = z.output<typeof TourSpotSchema>
+
+// 使い方のツアーのスポット: ツアースポットに、文の横に出す絵 picture（列挙 tour-picture の値の id。pictureBelow なら文の下）を足せる物。
+// 使い方のツアーだけが持つ（AI やほかのプラグインが始めるツアーのスポットは絵を持たない。useStartTour は TourSpot だけを受ける）
+// ランドマークを指すスポットは、ツアー用データのブックか、ツアー用データを見せるスクリーン opens を、ツアーのスクリーンに開いてから見せてもよい（使い方のツアーの値の madeBook・madeScreen を、作った物の id に当てた物）
+export type ShownSpot = TourSpot & { picture?: string; pictureBelow?: boolean; opens?: OpenedBook | OpenedScreen }
+// ツアー用データのブック book と、開くページ page（無ければ最初のページ）
+interface OpenedBook {
+  book: string
+  page?: string
+}
+// ツアー用データを見せるスクリーンの定義の id screen と、開くときに渡す値 props
+export interface OpenedScreen {
+  screen: string
+  props?: unknown
+}
 
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
 export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "book" in s
@@ -54,4 +72,4 @@ export function tourSpotsRefused(spots: readonly TourSpot[]): string | typeof SP
 }
 
 // AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す）
-export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started (or in the book screen the user saw last). To keep that on the left and show every spot on the right, say "side": "right" on one spot.`
+export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page; without ids, the whole page shown is framed), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle, larger). A landmark spot or a text spot may say "view" (the id of a screen definition, such as @matomezu/base:library-screen, or of a view a screen says it draws inside, such as @matomezu/control-center:projects-area): before it shows, the window shows that screen (the screen that draws it inside, such as the control center, when one does), and goes back when the tour ends going back. Text is Markdown, ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started (or in the book screen the user saw last). To keep that on the left and show every spot on the right, say "side": "right" on one spot.`

@@ -15,7 +15,6 @@ test("base が定義した項目は基本設定、タイプとアイテムのプ
   expect(ids("@matomezu/drawing:drawing", "basic")).toEqual([
     "@matomezu/base:page-theme",
     "@matomezu/base:page-paper-color",
-    "@matomezu/base:background-print",
   ])
   expect(ids("@matomezu/drawing:drawing", "type")).toEqual(["@matomezu/line:line-route"])
   expect(ids("@matomezu/tree:tree", "type")).toEqual([

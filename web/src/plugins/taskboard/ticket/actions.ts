@@ -1,6 +1,6 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す（完了のレーンにある物だけ）・ロックを外すは利用者だけ
 import { z as zod } from "zod"
-import { idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
+import { type ActionContext, idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
 import { READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readRecord, readsBy, workroomsOf } from "../by"
 import { CURRENT_WORK, READS_CURRENT_WORK } from "../current-work/work"
@@ -8,7 +8,7 @@ import { kit } from "../kit"
 import { inDoneLane, PROJECT, takesAssignees } from "../project"
 import { projectOf } from "../project/actions"
 import { KEPT_RELEASE_NOTE } from "../release-notes/kept"
-import { createRow, HISTORY_SUBJECT, moveRow } from "../ticket-history/rows"
+import { createRow, HISTORY_SUBJECT, type HistoryWrite, moveRow } from "../ticket-history/rows"
 import { currentWorkWritesFor, laneForNewAssignees, makeCurrentFor } from "./assignment"
 import { ticketLabel } from "./label"
 import { notifyMessages, OTHER_HOST_TEXT_MAX, pickNotify } from "./notify"
@@ -29,7 +29,33 @@ const MAKE_CURRENT_ARG = zod.literal(true).optional()
 // 待機指定するワークルーム（担当のうち、このチケットがカレントワークになったら AI が利用者の指示を待つ物。id か名前）
 const WAITING_ARG = zod.array(idRef(zod.string().min(1))).optional()
 const MAKE_CURRENT_TEXT =
-  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
+  "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the working lane when it is not in it; refused when the lane given is not the working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
+
+// id を id にした新しいチケットと、その起票の履歴の行。レーン・タグ・ストーリーが在るかと、担当を付けられるかは、呼ぶ側が確かめる
+export function newTicket(
+  ctx: Pick<ActionContext, "newId" | "now">,
+  id: string,
+  given: Pick<Ticket, "project" | "number" | "name" | "lane" | "createdBy"> &
+    Partial<Pick<Ticket, "body" | "priority" | "volume" | "assignees" | "tags" | "story">>,
+): { ticket: Ticket; created: HistoryWrite } {
+  const ticket: Ticket = {
+    id,
+    project: given.project,
+    number: given.number,
+    name: given.name,
+    body: given.body ?? "",
+    lane: given.lane,
+    priority: given.priority ?? PRIORITY_DEFAULT,
+    volume: given.volume ?? VOLUME_DEFAULT,
+    assignees: given.assignees ?? [],
+    createdAt: ctx.now,
+    createdBy: given.createdBy,
+    updatedAt: ctx.now,
+    tags: given.tags ?? [],
+    ...(given.story === undefined ? {} : { story: given.story }),
+  }
+  return { ticket, created: createRow({ id: ctx.newId(), ticket: id, at: ctx.now, by: given.createdBy }, ticket) }
+}
 
 export const TICKET_ADD = kit.defineAction({
   id: "ticket-add",
@@ -76,7 +102,7 @@ export const TICKET_ADD = kit.defineAction({
       ctx,
       project,
       picked.id,
-      "with makeCurrent, give a working lane",
+      "with makeCurrent, give the working lane",
       assignees.ids,
     )
     if ("declined" in made) return made
@@ -86,23 +112,19 @@ export const TICKET_ADD = kit.defineAction({
     if (!ctx.number) return { declined: "no ticket number is given to this action" }
     const createdBy = byOf(ctx.actor, ctx)
     if (!createdBy) return { declined: "the workroom of the AI is not there" }
-    const ticket: Ticket = {
-      id,
+    const { ticket, created } = newTicket(ctx, id, {
       project: project.id,
       number: ctx.number(project.id),
       name: args.name,
-      body: args.body ?? "",
+      body: args.body,
       lane,
-      priority: args.priority ?? PRIORITY_DEFAULT,
-      volume: args.volume ?? VOLUME_DEFAULT,
+      priority: args.priority,
+      volume: args.volume,
       assignees: assignees.ids,
-      createdAt: ctx.now,
       createdBy,
-      updatedAt: ctx.now,
       tags: tags.ids,
-      ...(story === undefined ? {} : { story: story.id }),
-    }
-    const created = createRow({ id: ctx.newId(), ticket: id, at: ctx.now, by: createdBy }, ticket)
+      story: story?.id,
+    })
     return {
       next: ticket,
       others: [...others, created],
@@ -143,7 +165,7 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). To add workrooms at the end of the assignees, give assigneesAdd (refused when one of them is an assignee already), and to take some off, give assigneesRemove (refused when one of them is not an assignee), each a list of workrooms by their ids or names, instead of assignees: they do not overwrite a change made at the same time by someone else. Give only one of the three. story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): a workroom of this host by its id or name (not your own), or a workroom of a paired host as { workroom: its name, host: the host's alias, as in send_message }. One that has no AI in it now, or with which your messages are over the rally limit, is not told, and the answer's notice says so; the others are told. To another host, the message carries the ticket's number and name but not its id, and it is carried after the write: when it is not delivered, matomezu tells you. The change is refused, and nothing is written, when the host's alias names no paired host, or the message to another host is longer than it takes (${OTHER_HOST_TEXT_MAX} characters, with the line before what you appended). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
+  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). To add workrooms at the end of the assignees, give assigneesAdd (refused when one of them is an assignee already), and to take some off, give assigneesRemove (refused when one of them is not an assignee), each a list of workrooms by their ids or names, instead of assignees: they do not overwrite a change made at the same time by someone else. Give only one of the three. story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the working lane, if any. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): a workroom of this host by its id or name (not your own), or a workroom of a paired host as { workroom: its name, host: the host's alias, as in send_message }. One that has no AI in it now, or with which your messages are over the rally limit, is not told, and the answer's notice says so; the others are told. To another host, the message carries the ticket's number and name but not its id, and it is carried after the write: when it is not delivered, matomezu tells you. The change is refused, and nothing is written, when the host's alias names no paired host, or the message to another host is longer than it takes (${OTHER_HOST_TEXT_MAX} characters, with the line before what you appended). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
@@ -225,7 +247,7 @@ export const TICKET_UPDATE = kit.defineAction({
       ctx,
       project,
       assumed ?? now.lane,
-      picked === undefined ? undefined : "with makeCurrent, give a working lane or leave lane out",
+      picked === undefined ? undefined : "with makeCurrent, give the working lane or leave lane out",
       added,
     )
     if ("declined" in made) return made

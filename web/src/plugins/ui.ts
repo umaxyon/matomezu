@@ -13,6 +13,14 @@ import { RATING_UI } from "./items/rating/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
+import { LANGUAGE_DE_UI } from "./language-de/ui"
+import { LANGUAGE_ES_UI } from "./language-es/ui"
+import { LANGUAGE_FR_UI } from "./language-fr/ui"
+import { LANGUAGE_KO_UI } from "./language-ko/ui"
+import { LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
+import { LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
+import { LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
+import { MANUAL_UI } from "./manual/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -30,6 +38,7 @@ import { PAPER_UI } from "./paper/ui"
 import { PROJECT_GLOSSARY_UI } from "./project-glossary/ui"
 import { TASKBOARD_UI } from "./taskboard/ui"
 import { TOUR_UI } from "./tour/ui"
+import { WORKFLOW_UI } from "./workflow/ui"
 
 export const BUILTIN_UI = [
   BASE_UI,
@@ -57,11 +66,20 @@ export const BUILTIN_UI = [
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
   PROJECT_GLOSSARY_UI,
+  WORKFLOW_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
   TOUR_UI,
+  MANUAL_UI,
   FAVORITES_UI,
+  LANGUAGE_DE_UI,
+  LANGUAGE_KO_UI,
+  LANGUAGE_ZH_CN_UI,
+  LANGUAGE_ZH_TW_UI,
+  LANGUAGE_FR_UI,
+  LANGUAGE_ES_UI,
+  LANGUAGE_PT_BR_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
@@ -73,6 +91,8 @@ export const DEFAULT_LAYOUT = defineLayout({
   slots: {
     stopped: ["@matomezu/base:stopped-mark"],
     root: [
+      // 字体の並びを先に置く（ほかの物が字を測る前に）
+      "@matomezu/base:page-font",
       "@matomezu/base:window",
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
@@ -94,11 +114,17 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:library-screen": ["@matomezu/base:library-screen-view"],
     "@matomezu/control-center:screen": ["@matomezu/control-center:screen"],
     "@matomezu/taskboard:ticket-screen": ["@matomezu/taskboard:ticket-screen-view"],
-    "@matomezu/control-center:side": ["@matomezu/taskboard:project-list"],
+    "@matomezu/control-center:side-column": [
+      "@matomezu/control-center:user-panel",
+      "@matomezu/taskboard:project-list",
+      "@matomezu/control-center:participant-list",
+      "@matomezu/network:other-hosts",
+    ],
     "@matomezu/control-center:content-areas": [
       "@matomezu/control-center:mailbox-area",
       "@matomezu/control-center:library-area",
       "@matomezu/control-center:projects-area",
+      "@matomezu/control-center:wide-search-tile",
     ],
     "@matomezu/control-center:footer-frames": ["@matomezu/control-center:workroom-footer"],
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],
@@ -107,14 +133,16 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
     "@matomezu/base:participant-welcome-extras": ["@matomezu/taskboard:first-project-welcome"],
     "@matomezu/taskboard:first-project-steps": [
+      "@matomezu/workflow:welcome-step",
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
     ],
+    "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
+      "@matomezu/workflow:story-map-button",
       "@matomezu/project-glossary:story-map-button",
     ],
-    "@matomezu/control-center:below-participants": ["@matomezu/network:other-hosts"],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],
     "@matomezu/base:split-rows": ["@matomezu/base:screens-view"],
@@ -158,20 +186,19 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],
-    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
+    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub", "@matomezu/manual:manual-notice"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
+    "@matomezu/base:footer-menu-split": ["@matomezu/base:stage-split-button"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
     "@matomezu/base:footer-menu-basics": [
       "@matomezu/base:stage-menu-buttons",
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
-      "@matomezu/base:background-print-control",
-      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
-      "@matomezu/base:mailbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
+    "@matomezu/base:footer-menu-end": ["@matomezu/base:control-center-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
       "@matomezu/base:settings-general",
@@ -230,9 +257,6 @@ export const DEFAULT_LAYOUT = defineLayout({
   },
   menus: {
     "@matomezu/base:stage-menu": [
-      "@matomezu/base:screen-toggle",
-      { either: ["@matomezu/base:stage-split", "@matomezu/base:stage-unsplit"] },
-      "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
   },
@@ -263,6 +287,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/flowchart:flowchart-settings",
       "@matomezu/tree:tree-settings",
       "@matomezu/dir:dir-settings",
+      "-",
+      "@matomezu/base:library-open",
     ],
   },
   contextMenus: {
@@ -285,7 +311,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/dir:node-delete",
     ],
-    "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
+    "@matomezu/question:question-context": [
+      "@matomezu/base:book-screen-close",
+      "-",
+      ...SPLIT_ROWS,
+      "-",
+      "@matomezu/base:library-open",
+    ],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",
@@ -349,7 +381,11 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:library-add-page-menu": [],
     // ページのタイプの一覧は、メニューが自分で並べる（その下に、区切り線を挟んで並ぶ）
     "@matomezu/base:add-page-menu": ["@matomezu/base:library-reference-choose"],
+    // 行は、メニューが自分で並べる（ブックの並び）
+    "@matomezu/base:footer-row-context": [],
     "@matomezu/base:page-context": [
+      "@matomezu/base:page-open-split",
+      "-",
       "@matomezu/base:page-duplicate",
       "@matomezu/base:scrap-cut",
       "@matomezu/base:background-edit",
@@ -427,11 +463,15 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   menus: {},
 })
 
-// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、描くページだけにする。
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、ページの字の字体の並びと、描くページだけにする。
 // 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
 export function drawPageLayout(placed: LayoutDef): LayoutDef {
   const { pageMenu: _, ...rest } = placed
-  return { ...rest, id: "draw-page", slots: { ...placed.slots, root: ["@matomezu/base:draw-page"] } }
+  return {
+    ...rest,
+    id: "draw-page",
+    slots: { ...placed.slots, root: ["@matomezu/base:page-font", "@matomezu/base:draw-page"] },
+  }
 }
 
 // 画面が起動を止めたとき（ホストが足した追加プラグインのどれかを組めない）の UI マッピング: 根に起動エラーの画面だけを置く

@@ -12,7 +12,8 @@ import {
   takeable,
 } from "../../../web/src/plugins/base/participant/workroom"
 
-const room = (id: string, name: string) => ({ id, name, bird: "inko", createdAt: "t" }) as never
+const room = (id: string, name: string) =>
+  ({ id, name, bird: "@matomezu/base:bird-kind-inko", createdAt: "t" }) as never
 const joined = (id: string, workroom: string) => ({ id, state: "joined", workroom }) as never
 const rooms = [room("r1", "桜"), room("r2", "梅"), room("r3", "松")]
 const people = [joined("a", "r1"), joined("b", "r2")]

@@ -3,7 +3,6 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -12,13 +11,11 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
-	"strings"
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
-	"golang.org/x/term"
 )
 
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
@@ -103,17 +100,6 @@ func codexHooksRequest(executable string) func(method string, params any) ([]byt
 	}
 }
 
-// askYes は、端末の利用者に question を訊き、はいか（空の答えははい。端末でなければ訊かずにいいえ）
-func askYes(question string) bool {
-	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return false
-	}
-	fmt.Print(question)
-	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	answer = strings.ToLower(strings.TrimSpace(answer))
-	return answer == "" || answer == "y" || answer == "yes"
-}
-
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
 // Codex は MCP に CODEX_HOME を渡さないので、起こす知らせを渡すのと同じく、家は ~/.codex か matomezu の環境の CODEX_HOME
 func codexHooksStoppedFix(thread string) string {
@@ -174,7 +160,7 @@ type codexHookCmd struct {
 
 type codexStopCmd struct{}
 
-// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる。
+// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、返事に載った知らせが AI に渡ったかを確かめ、ターンの終わりとコンテキストの量を知らせる。
 // matomezu run の中でリフレッシュリクエストのやり方があるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
 // 無ければ、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (codexStopCmd) Run() error {
@@ -188,6 +174,8 @@ func (codexStopCmd) Run() error {
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
 	hookStop(hook)
+	hook.ChecksReplies = true
+	checkReplies(hook, codexprogram.Heard, runningAPI("api/ai/replied-notices"), runningAPI("api/ai/replied-notices/heard"))
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID) },
@@ -257,8 +245,19 @@ func (codexContextUseCmd) Run() error {
 	hook := stdinHook()
 	run := findRun()
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	if hook.HookEventName == codexprogram.PermissionRequestName && codexprogram.AutoReviewed(hook.TranscriptPath) {
+		// 問いには Codex の自動の判定が答え、利用者の画面には出ない（鳥に許可待ちの印を出さない）
+		return nil
+	}
 	hook.Host = codexHookHost(run)
+	hook.ChecksReplies = true
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
+	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
+		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI("api/ai/worktree-edit")); notice != "" {
+			_, _ = os.Stdout.Write(hookContextOutput("PostToolUse", notice))
+		}
+	}
 	if hook.HookEventName == codexprogram.PostCompactName {
 		compacted(hook.SessionID, 0, runningAPI("api/ai/compacted"))
 	}
@@ -304,6 +303,7 @@ func (codexModelCmd) Run() error {
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
+	hook.ChecksReplies = true
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	hookCompacted(os.Stdout, hook, codexprogram.JoinedMax, runningAPI("api/ai/compacted"))
 	return nil
@@ -322,7 +322,7 @@ var codexRun = &ptyProgram{
 type deliverCodexCmd struct{}
 
 // Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、matomezu run にCLIプロンプトへ打たせる
-// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
+// （ターンが動いている間など、打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す。始まらなかったときは、matomezu run が次のターンの終わりまで打たない）。
 // でなければ共有の常駐（app-server）に渡す
 func (deliverCodexCmd) Run() error {
 	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {

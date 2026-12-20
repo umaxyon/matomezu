@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
+import { screenOf } from "../../../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { RIGHT_SIDE_PANEL_OPEN } from "../../../web/src/plugins/base/right-side-panel"
 import { RIGHT_SIDE_PANEL_STATE } from "../../../web/src/plugins/base/right-side-panel/state"
@@ -53,4 +54,14 @@ test("呼ばれたステージで何も開いていなければ、開かず fals
   store.actions.command("s1", OPEN_PANEL.id as never, undefined as never)
   expect(answers).toEqual([false])
   expect(panel()).toBeUndefined()
+})
+
+test("カレントでないステージで開くと、そのステージをカレントにする", () => {
+  const { store, panel } = ready()
+  store.actions.focusStage(store.actions.splitStage("s1"))
+  const current = () => screenOf(store.state.getState().window).current
+  expect(current()).not.toBe("s1")
+  expect(store.actions.command("s1", OPEN_PANEL.id as never, undefined as never)).toBe(true)
+  expect(panel()).toEqual({ ...OPEN, book: "b1", page: "p1" })
+  expect(current()).toBe("s1")
 })

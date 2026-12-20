@@ -21,6 +21,7 @@ import type { Size } from "../core/geom"
 import { isOwnedBy, splitId } from "../core/names"
 import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
+import { type Warning, warning } from "../core/warnings"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
 import type { ArrangeableEntry, ContextMenuDef, MenuDef, PickerMenuDef, SlotDef } from "./arrangement"
@@ -231,6 +232,12 @@ export interface ContextMenuRow {
   label: string
   icon?: ReactNode
   iconLook?: IconLook
+  // 名前の字の出どころ: message は画面の文言（OS の字のまま）、data はページの名前などデータから来た字（絵文字を描き、1 行で … で切る）
+  labelLook: "message" | "data"
+  // 選ぶ物の行か: chosen は今選ばれている物（印を付け、開いたときに焦点を置く）、unchosen はほかの選べる物、none は選ぶ物の行でない
+  choice: "chosen" | "unchosen" | "none"
+  // 名前の右に添える印: locked はロック中の鍵、none は添えない
+  lock: "locked" | "none"
 }
 
 // アイコンの見せ方（line は線の絵でスキンの色、picture は絵の元の色。書かなければ line）
@@ -273,8 +280,10 @@ export interface UiCatalog {
   dialogContextMenus: ReadonlyMap<string, readonly ContextMenuId[]> // ダイアログの id → そのビューが開く右クリックのメニュー
   dialogSlots: ReadonlyMap<string, readonly SlotId[]> // ダイアログの id → そのビューが描くスロット
   arrangeable: ReadonlyMap<string, ArrangeableEntry> // 並べ替え・隠せるスロット・メニューと、隠せる右クリックのメニュー（id → 種類・名前・持ち主）
-  buttonMenus: ReadonlySet<string> // ボタンから開く右クリックのメニュー（ContextMenuDef の kind が button）
+  buttonMenus: ReadonlySet<string> // leadMenu を置かないメニュー（ContextMenuDef の kind が button: ボタンから開くメニューと、選ぶ物を並べるだけのメニュー）
   pageMenus: ReadonlySet<string> // ページのメニュー（ContextMenuDef の kind が page）
+  // 台帳アセンブルが見つけた warning（追加プラグインの物だけ。並べ替え・隠せるスロットに置けるのに名前の無いウィジェット W046）。画面がホストに知らせる
+  warnings: readonly Warning[]
 }
 
 interface LooseUi {
@@ -521,10 +530,17 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       overridden.add(`widget:${id}`)
       widgets.set(id, { ...w, view: guardMarked({ plugin: p.id, kind: "widget", id }, view) })
     }
-  for (const w of widgets.values())
-    for (const slot of w.slots)
-      if (arrangeable.get(slot)?.kind === "slot" && w.title === undefined && !w.visitorsOnly)
-        fail("E331", { plugin: splitId(w.id).owner ?? "", id: w.id, slot })
+  // 並べ替え・隠せるスロットに置けるのに名前の無いウィジェットは、ビルトインプラグインの物なら E331。
+  // 追加プラグインの物は置いて W046（前に入れた追加プラグインを、matomezu の版を上げても開けるように。パーツポジションの画面は、行の名前をプラグインの名前にする）
+  const warnings: Warning[] = []
+  const byId = new Map(plugins.map(p => [p.id, p]))
+  for (const w of widgets.values()) {
+    const slot = w.slots.find(s => arrangeable.get(s)?.kind === "slot")
+    if (slot === undefined || w.title !== undefined || w.visitorsOnly) continue
+    const owner = byId.get(splitId(w.id).owner ?? "")
+    if (!owner || isBuiltin(owner)) fail("E331", { plugin: splitId(w.id).owner ?? "", id: w.id, slot })
+    warnings.push(warning("W046", owner.id, { widget: w.id, slot }))
+  }
   const built: UiCatalog = {
     presentationViews,
     presentationOwners,
@@ -549,6 +565,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     arrangeable,
     buttonMenus,
     pageMenus,
+    warnings,
   }
   // ビルトインプラグインの見た目の台帳アセンブルのときの確かめ
   const problems = uis.flatMap(({ p, ui }) =>

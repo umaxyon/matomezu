@@ -121,6 +121,7 @@ type Hub struct {
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
+	screenURL              atomic.Pointer[string]       // このマシンの上の画面の URL（Handler が Options.URL を置く。窓が無いので封筒を断るとき、送ったホストに添える）
 	build                  *Build                       // 常駐の版とデータの形と配る画面の印（hello で窓に知らせる。SetBuild）
 	command                atomic.Pointer[string]       // 利用者が端末で打つ matomezu の名前（command.go）
 	store                  storage.Storage
@@ -131,6 +132,7 @@ type Hub struct {
 	books                  map[string]entry     // ブックの id → 組んだブック（pages と folders から組んだ物。変わったブックだけ組み直す）
 	order                  []string             // ブックの id の並び（AI に見せる一覧の順。読んだ順に、足したブックを後ろへ）
 	settings               json.RawMessage
+	lastLang               string                                // 利用者の窓が最後に知らせた今の言語（窓を閉じても覚えておく。メモリだけ。window.go の UserLang）
 	annotations            map[string]json.RawMessage            // ページの id → アノテーションの並び（1 つも無いページは持たない）
 	recordAnnotations      map[storage.RecordKey]json.RawMessage // レコードの種類と id → アノテーションの並び（1 つも無いレコードは持たない）
 	bookAnnotations        map[string]json.RawMessage            // ブック（ブックの外のバインダも）の id → アノテーションの並び（1 つも無い物は持たない）
@@ -154,6 +156,7 @@ type Hub struct {
 	refusedNoWindow        bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines              map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
 	programSessions        map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
+	checksReplies          map[string]bool                       // 参加者の id → 呼び出しの返事に載せた知らせが AI に渡ったかを、フックが確かめると名乗った（replied.go）
 	wakeQueue              map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせのキュー（watch.go）
 	wakeSeq                int64                                 // 起こす知らせの番号の最後（watch.go）
 	wakeAct                string                                // 今配っている知らせを出したアクションバルクの番号（perform.go が配る間だけ。キューに入れる知らせに付ける。watch.go）
@@ -174,12 +177,15 @@ type Hub struct {
 	rallies                map[rallyKey]int                      // AI ラリーの向き → 利用者トリガートークの後に起こした数（rally.go）
 	ralliesStopped         map[rallyKey]bool                     // 上限で止め、送り先に知らせた AI ラリーの向き（rally.go）
 	ralliesSent            map[rallySentKey]int                  // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
-	approvalWaits          recentKept[pendingReceive]            // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go。置き場所に残す。resident_kept.go）
+	undeliveredWaits       recentKept[pendingReceive]            // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（undeliveredWaitKey → その先。peer_payload.go。置き場所に残す。resident_kept.go）
 	hostQueues             hostQueues                            // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
 	stalls                 map[string]stallNote                  // 参加者の id → 停滞の様子と、決めるのに要る常駐だけが知る様子（stall.go）
+	worktreeAt             map[string]worktreeValue              // 参加者の id → フックが読んだ居る所の worktree の値（worktree.go）
+	worktreeTold           map[worktreePair]bool                 // worktree 重複通知を送った参加者の組（worktree.go）
+	worktreeFarTold        map[worktreeFar]bool                  // worktree 重複通知を送った、参加者と同機ホストのワークルームの組（worktree_far.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
-	approvalWaitsKept      json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
+	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）
 	pendingKept            json.RawMessage                       // 置き場所に書いた、承認待ちの残す形（pending_message.go）
 	next                   int
 	actionNow              time.Time                 // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）
@@ -199,13 +205,18 @@ type Hub struct {
 	unmet                  map[string][]plugin.Unmet // 依存先が足りない追加プラグインごとの、足りない依存先（利用者が無効にした物は入れない。plugins.go）
 	failed                 map[string]string         // 利用者が有効にしたのに組めず、無効で組んだ追加プラグインごとの訳（plugins.go）
 	pluginsDir             string                    // 入れた追加プラグインを置く、保管庫フォルダの plugins（空なら入れられない。plugin_install.go）
+	bundled                bundledPlugins            // 同梱プラグイン（plugin_bundled.go）
 	installMu              sync.Mutex                // 入れる・外すを 1 つずつにする（写す間は h.mu を持たない）
 	staged                 map[string]stagedSource   // 画面が読んだ、インストールする前の入れる元（印から。plugin_stage.go。installMu を持って触る）
 	npmConfig              func() npmreg.Config      // npm から取るときのレジストリと認証（取るたびに npm の設定を読む。テストは別のレジストリに）
 	enabled                []EnabledPlugin           // 有効のプラグインの id と追加プラグインの版（ペアリングしたホストに知らせた物。変わったら知らせる。ビルトインプラグインの版は入れない）
 	// warning のあるブックの id → そのブックの warning（ブックごと読めない W005・W006・読めないページを持つ W027〜W029・一部に無い物がある W007）。読めるかは今のプラグインで決まる値なので DB には残さず、
 	// 起動したときとプラグインが変わったときに全部、ブックを書いたときにその 1 冊を確かめ直す
-	bookWarnings map[string]engine.BookWarning
+	catalogWarned    []string
+	catalogLang      string
+	catalogHidden    map[string]bool
+	catalogProviders map[string]string
+	bookWarnings     map[string]engine.BookWarning
 	// warning のあるブックの外のページの id → その warning の 1 行（読めるが機能台帳に無い物を持つ W007）。起動したときとプラグインが変わったときに全部、
 	// ページを書いたとき・ブックの外のページになったときにそのページを確かめ直し、ブックの外のページでなくなったら外す
 	pageWarnings map[string]string
@@ -338,7 +349,8 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.loadReplies(); err != nil {
 		return nil, err
 	}
-	if err := h.loadApprovalWaits(); err != nil {
+	h.settleKeptMessages()
+	if err := h.loadUndeliveredWaits(); err != nil {
 		return nil, err
 	}
 	if err := h.loadHeldMessages(); err != nil {
@@ -375,6 +387,7 @@ func NewHubReinstalled(store storage.Storage, eng *engine.Engine, reinstalled []
 	if err := h.dropStrayRecipients(); err != nil {
 		return nil, err
 	}
+	h.runCatalog(catalogStartup)
 	h.armHeldMessages()
 	return h, nil
 }

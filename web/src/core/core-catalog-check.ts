@@ -11,8 +11,8 @@ import { SUBJECT_ROLE_FIELDS, SUBJECT_ROLE_VALUES } from "./def/subject"
 import { THEME_TOKENS } from "./def/theme"
 import { enumValuesOf } from "./enum"
 import { type Problem, problem } from "./errors"
-import { type Messages, translate } from "./i18n/i18n"
-import { CORE_MESSAGES, LANGUAGES, type Lang } from "./i18n/messages"
+import { langTagsOf, type Messages, translate } from "./i18n/i18n"
+import { CORE_MESSAGES, LANG_TAG, LANGUAGES, type Lang } from "./i18n/messages"
 import { mediatedProblems, mediatedWarnings } from "./mediator/assemble"
 import { splitId } from "./names"
 import { PageSchema } from "./schema/page"
@@ -129,7 +129,16 @@ export function coreWarnings(parts: CoreCatalogParts): Warning[] {
         .filter(id => !userSettings.has(id))
         .map(id => warning("W013", splitId(c.id).owner ?? "", { controlCenter: c.id, setting: id })),
     ),
+    ...langTagWarnings(parts),
   ]
+}
+
+// 言語パックの alsoFor の、効かない言語タグ: ほかのパックの言語そのもの（W044）、ほかの言語のパックも alsoFor に書いた物（W045。どちらにも寄せない）
+function langTagWarnings(parts: CoreCatalogParts): Warning[] {
+  const { shadowed, shared } = langTagsOf(allLanguages(parts))
+  const at = (code: "W044" | "W045", { pack, tag, other }: (typeof shadowed)[number]) =>
+    warning(code, splitId(pack.id).owner ?? "", { id: pack.id, tag, other, lang: pack.lang })
+  return [...shadowed.map(s => at("W044", s)), ...shared.map(s => at("W045", s))]
 }
 
 export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
@@ -368,22 +377,37 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   for (const s of parts.skins)
     for (const [role, color] of Object.entries(s.palette ?? {}))
       if (!HEX.test(color)) problems.push(problem("E052", { id: s.id, role, color }))
-  // 同じ鍵の同じ言語に違う訳を持つ文言（プラグインの文言どうし・言語パックどうし）、名前の違う同じ言語、文言の表に無い名前
+  // 同じ鍵の同じ言語に違う訳を持つ文言（プラグインの文言どうし・言語パックどうし）、名前の違う同じ言語、文言の表に無い名前、
+  // 言語タグの書き方でない言語（文言の訳の言語・言語パックの言語と alsoFor。訳は言語の書き方のままで引くので、zh-cn の訳は zh-CN で使われない）
   const messages = new Map<string, Record<Lang, string>>()
-  for (const set of allMessages(parts))
+  for (const set of allMessages(parts)) {
+    const badLangs = new Set<string>()
     for (const [key, t] of Object.entries(set.messages)) {
       const known = (messages.get(key) ?? messages.set(key, {}).get(key)) as Record<Lang, string>
       for (const [lang, text] of Object.entries(t)) {
+        if (!LANG_TAG.test(lang)) badLangs.add(lang)
         if (known[lang] !== undefined && known[lang] !== text) problems.push(problem("E017", { key, lang }))
         known[lang] = text
       }
     }
+    for (const tag of badLangs) problems.push(problem("E345", { id: set.id, tag }))
+  }
   const names = new Map<Lang, string>()
+  const fonts = new Map<Lang, string>()
   const packed = new Map<string, string>()
   for (const pack of allLanguages(parts)) {
     const name = names.get(pack.lang)
     if (name !== undefined && name !== pack.name) problems.push(problem("E020", { lang: pack.lang }))
     names.set(pack.lang, pack.name)
+    // 同じ言語の字体は、書いたパックどうしで同じ（書かないパックは数えない）
+    if (pack.screenFonts !== undefined) {
+      const font = JSON.stringify(pack.screenFonts)
+      const seen = fonts.get(pack.lang)
+      if (seen !== undefined && seen !== font) problems.push(problem("E344", { lang: pack.lang }))
+      fonts.set(pack.lang, font)
+    }
+    for (const tag of [pack.lang, ...(pack.alsoFor ?? [])])
+      if (!LANG_TAG.test(tag)) problems.push(problem("E345", { id: pack.id, tag }))
     for (const [key, text] of Object.entries(pack.messages)) {
       const seen = packed.get(`${pack.lang}\n${key}`)
       if (seen !== undefined && seen !== text) problems.push(problem("E021", { key, lang: pack.lang }))

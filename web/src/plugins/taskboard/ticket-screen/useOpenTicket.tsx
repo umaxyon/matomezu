@@ -5,6 +5,7 @@
 //   全画面のチケットからは「開く／分割で開く」を選ばせる（選ぶ物を返す）。ほかはカードと同じ
 // - here: 「開く」。今のスクリーンがチケットスクリーンなら、スクリーンは積まずに中身のチケットだけ替える（ブラウザの履歴には積むので、戻ると前のチケットに戻る）
 // - beside: 「分割で開く」。分けていれば、もう片方の段に入れ（そこにあった物は閉じる）、分けていなければ上に入れて分ける
+// - below: クエスチョンの「前回の回答」。起点を上に残して下に入れる（並びのほかの物は外れる）。もう分けて見せていれば、その段をカレントにする
 // 分けられない（窓が低い）ときは、どれも全画面で開く
 import { useMessages, useScreens } from "../../../plugin-api/ui"
 import { BOOK_SCREEN, type RecordOpened, useScreenSplit } from "../../base/ui"
@@ -16,6 +17,7 @@ export interface TicketOpener {
   hit(ticket: string): RecordOpened // レコードの開き方（横断検索の当たり・作業のレコードへのリンク）: 開いたか、開き方を選ばせる物の並び
   here(ticket: string): void
   beside(ticket: string): void
+  below(ticket: string): void
   shown(ticket: string): boolean // そのチケットを上下に分けて見せているか
   tall: boolean // 分けて開けるか（窓の高さが足りるか）
 }
@@ -86,5 +88,9 @@ export function useOpenTicket(): TicketOpener {
     },
     here: replace,
     beside,
+    below: ticket => {
+      if (split.has(TICKET_SCREEN, { ticket })) split.showOf(TICKET_SCREEN, { ticket })
+      else split.open(opening(ticket), "after", PAIR)
+    },
   }
 }

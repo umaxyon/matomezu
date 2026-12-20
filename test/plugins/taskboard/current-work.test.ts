@@ -48,14 +48,19 @@ function board() {
   }
   const user = (action: string, args: unknown, on?: On) => act(USER, action, args, on)
   const room = (name: string) =>
-    (user("@matomezu/base:workroom-add", { name, bird: "inko" }) as Done & { result: { workroom: string } }).result
-      .workroom
+    (
+      user("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }) as Done & {
+        result: { workroom: string }
+      }
+    ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
   const projectRecord = () => Object.values(w.records[A("project")] ?? {})[0] as Project
   const project = projectRecord().id
   const lane = (working: boolean) =>
     projectRecord().lanes.flatMap(l =>
-      l.kind === "lane" && (l.working === true) === working && l.id !== projectRecord().doneLane ? [l.id] : [],
+      l.kind === "lane" && (l.id === projectRecord().workingLane) === working && l.id !== projectRecord().doneLane
+        ? [l.id]
+        : [],
     )[0] as string
   const doing = lane(true)
   const todo = lane(false)
@@ -93,7 +98,7 @@ test("カレントワークのあるワークルームを、ほかのチケッ�
   expect(work(a)).toBe(t1)
 })
 
-test("ticket-update でレーンを指さずに担当を新しく付けると、作業中のレーン（並びで最初）へ移り、カレントワークが none の担当のカレントチケットになる。カレントワークのある担当は入れ替わらない", () => {
+test("ticket-update でレーンを指さずに担当を新しく付けると、作業中のレーンへ移り、カレントワークが none の担当のカレントチケットになる。カレントワークのある担当は入れ替わらない", () => {
   const { user, room, doing, todo, add, work, ticketRecord } = board()
   const a = room("あ")
   const b = room("い")
@@ -118,14 +123,9 @@ test("ticket-update でレーンを指さずに担当を新しく付けると、
 })
 
 test("作業中のレーンが無いプロジェクトでは、担当を付けても移らない", () => {
-  const { user, room, project, todo, add, work, ticketRecord, world } = board()
+  const { user, room, project, todo, add, work, ticketRecord } = board()
   const a = room("あ")
-  const p = world().records[A("project")]?.[project] as Project
-  user(
-    "project-update",
-    { lanes: p.lanes.map(l => (l.kind === "lane" ? { ...l, working: undefined } : l)) },
-    { record: project },
-  )
+  user("project-update", { workingLane: "none" }, { record: project })
   const t1 = add({ assignees: [a] })
   expect(ticketRecord(t1).lane).toBe("unsorted")
   const t2 = add({ lane: todo })
@@ -233,7 +233,7 @@ test("ワークルームを消すと、同じ書き込みでそのカレント�
   expect(ticketRecord(t2).locked).toBe(true)
 })
 
-test("見せる側の判定: 作業中の印を外したレーンのチケットを指すカレントワークは、カレントチケットにも作業中にもならない", () => {
+test("見せる側の判定: 作業中のレーンでなくなったレーンのチケットを指すカレントワークは、カレントチケットにも作業中にもならない", () => {
   const { user, room, project, doing, add, world } = board()
   const a = room("あ")
   const t1 = add({ lane: doing, assignees: [a] })
@@ -247,28 +247,18 @@ test("見せる側の判定: 作業中の印を外したレーンのチケット
     )
   expect((current() as { ticket: { id: string } }).ticket.id).toBe(t1)
   expect(workroomActivityOf(CORE_CATALOG, records(), a)).toBe("working")
-  const p = records()[A("project")]?.[project] as Project
-  user(
-    "project-update",
-    { lanes: p.lanes.map(l => (l.kind === "lane" ? { ...l, working: undefined } : l)) },
-    { record: project },
-  )
+  user("project-update", { workingLane: "none" }, { record: project })
   expect(current()).toBe(NO_RECORD)
   expect(workroomActivityOf(CORE_CATALOG, records(), a)).toBe("idle")
 })
 
 test("ticket-start は、完了のチケットと、作業中のレーンが無いプロジェクトのチケットでは断る", () => {
-  const { act, user, room, project, add, world } = board()
+  const { act, user, room, project, add } = board()
   const a = room("あ")
   const done = add()
   user("ticket-complete", {}, { record: done })
   expect(act(ai(a), "ticket-start", {}, { record: done }).ok).toBe(false)
-  const p = world().records[A("project")]?.[project] as Project
-  user(
-    "project-update",
-    { lanes: p.lanes.map(l => (l.kind === "lane" ? { ...l, working: undefined } : l)) },
-    { record: project },
-  )
+  user("project-update", { workingLane: "none" }, { record: project })
   expect(act(ai(a), "ticket-start", {}, { record: add() }).ok).toBe(false)
 })
 
@@ -321,23 +311,20 @@ test("ロックの掛け外しには、カレントワークは応じない（�
   expect(done.ok && done.records?.map(r => r.subject)).toEqual([TICKET.id])
 })
 
-test("レーンの作業中の印を外すと、そのレーンのチケットを指すカレントワークは none。付け直すと、none のワークルームにまた入る（同じトランザクション）", () => {
-  const { user, room, project, doing, add, work, world } = board()
+test("作業中のレーンを無しにすると、そのレーンのチケットを指すカレントワークは none。戻すと、none のワークルームにまた入る（同じトランザクション）", () => {
+  const { user, room, project, doing, add, work } = board()
   const a = room("あ")
   const b = room("い")
   const t1 = add({ lane: doing, assignees: [a] })
-  const lanes = () => (world().records[A("project")]?.[project] as Project | undefined)?.lanes ?? []
-  const marked = (on: boolean) =>
-    lanes().map(l => (l.kind === "lane" && l.id === doing ? { ...l, working: on ? true : undefined } : l))
-  expect(user("project-update", { lanes: marked(false) }, { record: project }).ok).toBe(true)
+  expect(user("project-update", { workingLane: "none" }, { record: project }).ok).toBe(true)
   expect(work(a)).toBe("none")
-  // 印の無い間に担当に入っても埋まらない
+  // 作業中のレーンの無い間に担当に入っても埋まらない
   user("ticket-update", { assignees: [a, b] }, { record: t1 })
   expect(work(b)).toBe("none")
-  expect(user("project-update", { lanes: marked(true) }, { record: project }).ok).toBe(true)
+  expect(user("project-update", { workingLane: doing }, { record: project }).ok).toBe(true)
   expect([work(a), work(b)]).toEqual([t1, t1])
-  // 完了のレーンを選ぶ確かめも、レーンを一緒に変えるときに効く（チケットのいるレーンは断る）
-  expect(user("project-update", { lanes: marked(false), doneLane: doing }, { record: project }).ok).toBe(false)
+  // 完了のレーンを選ぶ確かめも、作業中のレーンを一緒に変えるときに効く（チケットのいるレーンは断る）
+  expect(user("project-update", { workingLane: "none", doneLane: doing }, { record: project }).ok).toBe(false)
 })
 
 // 機能台帳 catalog でワーカーブックを引くのに読む種類だけを、records から読む読み口
@@ -445,7 +432,7 @@ test("今の作業が替わると、管理者のワークルームにも、替�
   const t2 = add({ name: "二", lane: doing, assignees: [a] })
   const t3 = add({ name: "三" })
   expect(toAdmin(act(ai(a), "ticket-start", {}, { record: t3 }))).toEqual([
-    "The current work of workrooms changed: あ: its current work changed from T-0002 二 to T-0003 三. T-0002 二 is not completed: it is still assigned to あ in a working lane.",
+    "The current work of workrooms changed: あ: its current work changed from T-0002 二 to T-0003 三. T-0002 二 is not completed: it is still assigned to あ in the working lane.",
   ])
   // 管理者のワークルームだけが替わったときは送らない
   expect(toAdmin(act(ai(admin), "ticket-start", {}, { record: t2 }))).toEqual([])
@@ -471,10 +458,10 @@ test("作業が替わった知らせは、前のチケットの今を言う: 完
   const t1 = add({ name: "一", lane: doing, assignees: [a] })
   const left = act(ai(a), "ticket-leave", {}, { record: t1 })
   expect(toAdmin(left)).toContain(
-    "あ: it has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to あ in a working lane.",
+    "あ: it has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to あ in the working lane.",
   )
   expect(toA(left)).toContain(
-    "Your workroom has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to your workroom in a working lane.",
+    "Your workroom has no current work now (it was T-0001 一). T-0001 一 is not completed: it is still assigned to your workroom in the working lane.",
   )
   // 担当から外れた
   act(ai(a), "ticket-start", {}, { record: t1 })
@@ -486,7 +473,7 @@ test("作業が替わった知らせは、前のチケットの今を言う: 完
   const p = world().records[A("project")]?.[project] as Project | undefined
   const todoName = p?.lanes.flatMap(l => (l.kind === "lane" && l.id === todo ? [l.name] : []))[0]
   expect(toAdmin(user("ticket-update", { lane: todo }, { record: t2 }))).toContain(
-    `T-0002 二 is not completed: it is in lane "${todoName}" (${todo}), which is not a working lane.`,
+    `T-0002 二 is not completed: it is in lane "${todoName}" (${todo}), which is not the working lane.`,
   )
 })
 
@@ -558,8 +545,9 @@ test("ワークルームの作業を答える種類は、workroomWorkReads に�
 test("次に選ぶ物: 担当で作業中のレーンにあるチケット（除く物のほか）。更新の新しい順、次に番号。1 枚ならそれ、0 枚か 2 枚以上なら none", () => {
   const p = {
     id: "p",
+    workingLane: "doing",
     lanes: [
-      { kind: "lane", id: "doing", working: true },
+      { kind: "lane", id: "doing" },
       { kind: "lane", id: "todo" },
     ],
   } as never
@@ -634,18 +622,34 @@ test("ticket-leave は、抜けた物を除いて残る 1 枚をカレントに�
   expect(work(a)).toBe("none")
 })
 
-test("作業中の印を外すと、ほかのレーンで担当の作業中の物が 1 枚ならそれがカレントになる", () => {
+test("作業中のレーンを替えると、前のレーンのチケットはカレントチケットでなくなり、新しいレーンの担当のチケットがカレントチケットになる", () => {
   const { user, room, project, doing, todo, add, work, world } = board()
   const a = room("あ")
+  const b = room("い")
   const t1 = add({ lane: doing, assignees: [a] })
   const t2 = add({ lane: todo, assignees: [a] })
-  const lanes = () => (world().records[A("project")]?.[project] as Project | undefined)?.lanes ?? []
-  const marked = (id: string, on: boolean) =>
-    lanes().map(l => (l.kind === "lane" && l.id === id ? { ...l, working: on ? true : undefined } : l))
-  expect(user("project-update", { lanes: marked(todo, true) }, { record: project }).ok).toBe(true)
-  expect(work(a)).toBe(t1)
-  expect(user("project-update", { lanes: marked(doing, false) }, { record: project }).ok).toBe(true)
-  expect(work(a)).toBe(t2)
+  const t3 = add({ lane: todo, assignees: [b] })
+  expect([work(a), work(b)]).toEqual([t1, "none"])
+  const lanes = () => (world().records[A("project")]?.[project] as Project | undefined)?.lanes
+  const before = lanes()
+  expect(user("project-update", { workingLane: todo }, { record: project }).ok).toBe(true)
+  expect(lanes()).toEqual(before) // レーンの並びは変わらず、作業中のレーンだけが替わる
+  expect([work(a), work(b)]).toEqual([t2, t3])
+})
+
+test("lanes だけを渡したとき、作業中のレーンは、残っていればそのまま、消えていれば無し。ほかに id か名前で選べ、無いレーンは断る", () => {
+  const { user, project, doing, todo, world } = board()
+  const now = () => world().records[A("project")]?.[project] as Project
+  const lanes = now().lanes
+  expect(user("project-update", { lanes: [...lanes].reverse() }, { record: project }).ok).toBe(true)
+  expect(now().workingLane).toBe(doing)
+  const without = lanes.filter(l => l.kind !== "lane" || l.id !== doing)
+  expect(user("project-update", { lanes: without }, { record: project }).ok).toBe(true)
+  expect("workingLane" in now()).toBe(false)
+  const name = without.flatMap(l => (l.kind === "lane" && l.id === todo ? [l.name] : []))[0]
+  expect(user("project-update", { workingLane: name }, { record: project }).ok).toBe(true)
+  expect(now().workingLane).toBe(todo)
+  expect(user("project-update", { workingLane: "gone" }, { record: project }).ok).toBe(false)
 })
 
 test("空きのワークルームに担当で作業中の物が残っていれば、AI の作業机の文（参加の文・read_folder）がそれを並べる。作業中のワークルームには並べない", () => {

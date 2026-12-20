@@ -143,6 +143,10 @@ func partFailed(c partCall, args []string, err error, hook func() hookInput, out
 		fmt.Fprintf(errOut, "error: %v\n%s\n", err, text)
 		return 1
 	}
+	if a, ok := aiClientNamed(c.program); ok && a.hookFailed != nil {
+		a.hookFailed(out, text)
+		return 0
+	}
 	if a, ok := aiClientNamed(c.program); ok && a.splitAnswer {
 		_ = json.NewEncoder(out).Encode(talkedSplit{ForAI: text})
 		return 0

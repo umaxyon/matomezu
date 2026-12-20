@@ -20,7 +20,7 @@ afterEach(() => {
 })
 
 const row = (id: string, state: WorkroomRow["state"], requestedAt?: string): WorkroomRow => ({
-  room: { id, name: id, bird: "inko", createdAt: "t" },
+  room: { id, name: id, bird: "@matomezu/base:bird-kind-inko", createdAt: "t" },
   state,
   admin: false,
   participant: NO_OCCUPANT,
@@ -36,6 +36,7 @@ const row = (id: string, state: WorkroomRow["state"], requestedAt?: string): Wor
   pendingUpdate: "none",
   stalled: false,
   waitingWakes: 0,
+  askingPermission: false,
 })
 
 const ids = (rows: readonly WorkroomRow[]) => rows.map(r => r.room.id)

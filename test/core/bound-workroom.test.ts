@@ -46,7 +46,7 @@ function ready() {
   const add = (name: string) =>
     (store.actions.perform as unknown as (id: string, args: unknown) => { result: { workroom: string } })(ROOM_ADD, {
       name,
-      bird: "inko",
+      bird: "@matomezu/base:bird-kind-inko",
     }).result.workroom
   const a = add("A")
   const b = add("B")

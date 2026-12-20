@@ -279,6 +279,16 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--skin-border);
 }
+/* 作るボタンの並び（出すボタンが無ければ、場所を取らない） */
+.creates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.creates:empty {
+  display: none;
+}
 /* 作るボタンの中: 一覧の行と同じアイコンを名前の頭に並べる */
 .create {
   display: inline-flex;
@@ -344,12 +354,13 @@
   font: inherit;
   cursor: pointer;
 }
-/* 中身の一覧の行の名前は 2 行まで（収まらない分は … で切る） */
+/* 中身の一覧の行の名前は 2 行まで（収まらない分は … で切る）。長い語は、ブラウザの辞書の切れ目でハイフンを入れて折る（html の lang は画面の言語） */
 .caption {
   display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

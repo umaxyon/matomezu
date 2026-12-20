@@ -101,12 +101,15 @@ func resetForTest(o Options) http.HandlerFunc {
 	}
 }
 
-// assembledBooksForTest は、置いてあるブックの全部（ゴミ箱のブックも）を、並びにページとバインダの中身ごと持つ形に組んで、置いた順に返す（テストが、置いてある物を確かめる入口）
+// assembledBooksForTest は、テストで置いたブック（ゴミ箱も含み、常駐が配布する原本は除く）を、並びにページとバインダの中身ごと持つ形に組んで、置いた順に返す（テストが、置いてある物を確かめる入口）
 func (h *Hub) assembledBooksForTest() []json.RawMessage {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	books := make([]json.RawMessage, 0, len(h.order))
 	for _, id := range h.order {
+		if _, distributed := h.catalogProviders[id]; distributed {
+			continue
+		}
 		books = append(books, h.books[id].body)
 	}
 	return books
@@ -173,6 +176,7 @@ func (h *Hub) resetForTest(books, outsidePages []json.RawMessage, settingsFor ma
 		return err
 	}
 	h.settleLibrary(true)
+	h.runCatalog(catalogStartup)
 	return h.checkBooks(h.order)
 }
 
@@ -247,7 +251,7 @@ func (h *Hub) joinedAIForTest() (string, error) {
 		return id, nil
 	}
 	now := stamp()
-	room, err := json.Marshal(map[string]any{"id": "e2e-room", "name": "e2e", "bird": "inko", "createdAt": now})
+	room, err := json.Marshal(map[string]any{"id": "e2e-room", "name": "e2e", "bird": "@matomezu/base:bird-kind-inko", "createdAt": now})
 	if err != nil {
 		return "", err
 	}

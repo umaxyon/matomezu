@@ -1,0 +1,339 @@
+/* Beginner card: the same frame as a ticket card */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 5px;
+  border: 1px solid var(--skin-border-medium);
+  border-radius: 6px;
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  font-size: 12px;
+}
+/* Intermediate frame: the same width, frame and head band as a task board lane */
+.lane {
+  display: flex;
+  flex: 0 0 240px;
+  flex-direction: column;
+  min-height: 160px;
+  margin-left: 10px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font-size: 12px;
+}
+.laneBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px;
+}
+/* Expert: the middle of the content area */
+.area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--skin-text);
+  font-size: 13px;
+}
+.head,
+.laneHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* The tools row of a card keeps the height of [Hint] when it goes away at the end of the game */
+.head[data-tools] {
+  min-height: 30px;
+}
+.laneHead {
+  justify-content: center;
+  margin: -6px -7px 0;
+  padding: 6px;
+  border-bottom: 1px solid var(--skin-border);
+  border-radius: 7px 7px 0 0;
+  background: var(--skin-surface-muted);
+  font-size: 13px;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat {
+  color: var(--skin-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.close {
+  padding: 0 6px;
+  border: 1px solid var(--skin-border-medium);
+  border-radius: 4px;
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  font: inherit;
+  cursor: pointer;
+}
+/* The board and the result over it */
+.play {
+  position: relative;
+  align-self: center;
+}
+.play[data-shake="true"] {
+  animation: shake 0.4s ease-in-out;
+}
+.board {
+  display: grid;
+  border: 1px solid var(--skin-border-medium);
+  user-select: none;
+}
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--skin-border);
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  font: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: 1;
+}
+.cell[data-closed="true"] {
+  border-color: var(--skin-border-medium);
+  background: var(--skin-border);
+  box-shadow:
+    inset 1px 1px 0 var(--skin-surface-raised),
+    inset -1px -1px 0 var(--skin-border-medium);
+  cursor: pointer;
+}
+.cell[data-closed="true"]:not(:disabled):hover {
+  background: var(--skin-accent-subtle);
+}
+.cell[data-closed="true"]:disabled {
+  cursor: default;
+}
+.cell[data-hint] {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: -2px;
+}
+.cell[data-n="1"] {
+  color: #2b6cd6;
+}
+.cell[data-n="2"] {
+  color: #2f8a3a;
+}
+.cell[data-n="3"] {
+  color: #c43b3b;
+}
+.cell[data-n="4"] {
+  color: #3b3ba8;
+}
+.cell[data-n="5"] {
+  color: #8a3b1f;
+}
+.cell[data-n="6"] {
+  color: #1f8a8a;
+}
+.cell[data-n="7"] {
+  color: #333;
+}
+.cell[data-n="8"] {
+  color: #777;
+}
+.note {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+
+/* The result over the board: the board a little darker, the picture in the middle. Sizes are in em of the font size from the board's shorter side */
+.result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  overflow: hidden;
+  background: radial-gradient(closest-side, rgb(32 35 55 / 45%), transparent), rgb(32 35 55 / 30%);
+  cursor: pointer;
+}
+.result[data-status="lost"] {
+  background: radial-gradient(closest-side, rgb(32 35 55 / 45%), transparent), rgb(32 35 55 / 40%);
+}
+.birds {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3em;
+}
+.bird {
+  width: 2.2em;
+  height: 2.2em;
+  animation: hop 1.2s ease-out both;
+}
+.bird:nth-child(even) {
+  margin-bottom: 0.4em;
+}
+.title {
+  color: #fff;
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  --edge: #202337;
+  text-shadow:
+    0.05em 0 0 var(--edge),
+    -0.05em 0 0 var(--edge),
+    0 0.05em 0 var(--edge),
+    0 -0.05em 0 var(--edge),
+    0.04em 0.04em 0 var(--edge),
+    -0.04em 0.04em 0 var(--edge),
+    0.04em -0.04em 0 var(--edge),
+    -0.04em -0.04em 0 var(--edge);
+  animation: swell 0.5s ease-out 0.4s both;
+}
+.result[data-status="lost"] .title {
+  margin-top: -0.5em;
+  --edge: #c12542;
+  animation-delay: 0.2s;
+}
+.time {
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.75em;
+}
+.again {
+  margin-top: 0.2em;
+  font-size: 12px;
+}
+.confetti {
+  position: absolute;
+  top: -0.5em;
+  width: 0.3em;
+  height: 0.45em;
+  border-radius: 1px;
+  background: #ffd966;
+  animation: fall 1.6s ease-in both;
+}
+.confetti[data-n="1"] {
+  background: #fff;
+}
+.burst {
+  width: 6em;
+  height: 6em;
+  animation: swell 0.45s ease-out both;
+}
+.smoke {
+  position: absolute;
+  top: 55%;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: #e6e8ee;
+  opacity: 0;
+  animation: smoke 1.4s ease-out 0.2s both;
+}
+.smoke[data-side="left"] {
+  left: 18%;
+}
+.smoke[data-side="right"] {
+  right: 18%;
+}
+@keyframes hop {
+  0% {
+    opacity: 0;
+    transform: translateY(1.5em);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.5em);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-0.35em);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes swell {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12em) rotate(300deg);
+  }
+}
+@keyframes smoke {
+  0% {
+    opacity: 0.9;
+    transform: translateY(0) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3em) scale(1.4);
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play[data-shake="true"],
+  .bird,
+  .title,
+  .burst {
+    animation: none;
+  }
+  .confetti,
+  .smoke {
+    display: none;
+  }
+}

@@ -7,9 +7,11 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
+import { enumValuesOf } from "../core/enum"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
+import { splitId } from "../core/names"
 import { pageUsersOf } from "../core/page-users"
 import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
 import { checkRecords, matchPageCopies, matchRecordVersions, restoreRecords } from "../core/records"
@@ -20,10 +22,12 @@ import {
   disabledPluginsOf,
   hostNameOf,
   isParticipantAlive,
+  langOf,
   lanScreenOn,
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
+  settingsWithMappingChangesCleared,
   settingsWithPluginsOff,
   updateCheckOn,
   userNameOf,
@@ -60,6 +64,7 @@ import { archiveImportOf, archivePreviewOf, archiveScopeOf } from "./archive"
 import { type Input, perform } from "./host-perform"
 import { actionIdPathsOf } from "./id-refs"
 import {
+  catalogRowsOf,
   checkBookLines,
   checkLibraryLine,
   checkOutsidePageLines,
@@ -82,20 +87,23 @@ import {
   searchTextsOf,
   subjectRolesOf,
 } from "./records"
-import { joinedText, leftTitle, windowWarningLines } from "./texts"
+import { joinedText, leftTitle, userLangIn, windowWarningLines } from "./texts"
 import { visitorHiddenOf, visitorNotesOf } from "./visitor"
 import {
   handoffDue,
   isChosenAdminWorkroom,
   joinedBriefing,
   myWorkdesk,
+  noticeInstructions,
   waitNudges,
   workroomActivities,
   workroomGoOnNudge,
   workroomMergeNudge,
+  workroomShowRefusal,
   workroomStall,
   workroomWorkKey,
   workTitle,
+  worktreeNudge,
 } from "./workrooms"
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
@@ -193,6 +201,14 @@ let lastAdded: readonly Plugin[] = []
       JSON.parse(ids) as string[],
       uninstalled,
     ) ?? null,
+  )
+
+// 設定 settings から UI マッピングの差分を消した設定（もう無ければ null）。常駐が書く（matomezu reset-ui-mapping）
+;(
+  globalThis as { matomezuSettingsWithMappingChangesCleared?: (settings: string) => string }
+).matomezuSettingsWithMappingChangesCleared = settings =>
+  JSON.stringify(
+    settingsWithMappingChangesCleared(assembled.catalog.core, restoreSettings(JSON.parse(settings))) ?? null,
   )
 
 // ビルトインプラグインの id（追加プラグインの依存先に書けない物）
@@ -489,11 +505,10 @@ const UI_EXPORTS = uiExports()
   })
 }
 
-// 参加を利用者に伝える文（利用者の言語。常駐が、UserPromptSubmit のフックの systemMessage に使う）
-;(globalThis as { matomezuJoinedText?: (settings: string, workroom: string) => string }).matomezuJoinedText = (
-  settings,
-  workroom,
-) => joinedText(assembled, settings, workroom)
+// 参加を利用者に伝える文（利用者の言語。userLang は利用者の窓の今の言語。常駐が、UserPromptSubmit のフックの systemMessage に使う）
+;(
+  globalThis as { matomezuJoinedText?: (settings: string, userLang: string, workroom: string) => string }
+).matomezuJoinedText = (settings, userLang, workroom) => joinedText(assembled, settings, userLang, workroom)
 
 // ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない。常駐が、同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに読む。読み口を置いている間に呼ぶ）
 ;(globalThis as { matomezuIsChosenAdminWorkroom?: (workroom: string) => boolean }).matomezuIsChosenAdminWorkroom =
@@ -502,14 +517,15 @@ const UI_EXPORTS = uiExports()
 // ワークルーム（id と名前）に参加している AI のセッションの作業名（利用者の設定が書くのを止めていれば off。常駐が、話しかけとターンの終わりのフックに答える）
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
-  globalThis as { matomezuWorkTitle?: (settings: string, workroom: string, name: string) => string }
-).matomezuWorkTitle = (settings, workroom, name) => workTitle(assembled, settings, workroom, name)
+  globalThis as {
+    matomezuWorkTitle?: (settings: string, userLang: string, workroom: string, name: string) => string
+  }
+).matomezuWorkTitle = (settings, userLang, workroom, name) => workTitle(assembled, settings, userLang, workroom, name)
 
 // ワークルームの名前から外れた（別の会話が入った・利用者が外した）セッションに書く名前（利用者の設定が書くのを止めていれば off。常駐が、話しかけのフックに答える）
-;(globalThis as { matomezuLeftTitle?: (settings: string, name: string) => string }).matomezuLeftTitle = (
-  settings,
-  name,
-) => leftTitle(assembled, settings, name)
+;(
+  globalThis as { matomezuLeftTitle?: (settings: string, userLang: string, name: string) => string }
+).matomezuLeftTitle = (settings, userLang, name) => leftTitle(assembled, settings, userLang, name)
 
 // ワークルームそれぞれの作業の様子（working・idle・unknown。常駐が、ほかのホストに見せるワークルームの一覧に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomActivities?: (workrooms: string) => string }).matomezuWorkroomActivities =
@@ -520,13 +536,25 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
 ).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
 
-// 待ち催促で常駐が利用者として行う物（rooms は参加者の居るワークルームと常駐だけが知る様子の JSON、pending は承認待ちの AI 間メッセージの JSON、now は時点のミリ秒。
+// 常駐で利用者の言語が変わったときと機能台帳を組んだときに、登録された値ごとに行う書庫操作。
+;(globalThis as { matomezuCatalogRuns?: (settings: string, fallback: string) => string }).matomezuCatalogRuns = (
+  settings,
+  fallback,
+) => {
+  const catalog = assembled.catalog.core
+  const lang = langOf(catalog, restoreSettings(JSON.parse(settings || "{}")), userLangIn(catalog, fallback))
+  const runs = [...catalog.actions.values()].flatMap(a =>
+    a.runsOnCatalog
+      ? enumValuesOf(catalog, a.runsOnCatalog).map(v => ({ action: a.id, value: v.id, provider: splitId(v.id).owner }))
+      : [],
+  )
+  return JSON.stringify({ lang, runs })
+}
+
+// 待ち催促で常駐が利用者として行う物（rooms は参加者の居るワークルームと常駐だけが知る様子の JSON、now は時点のミリ秒。
 // 常駐が停滞を確かめるたびに使う）。作業と郵便はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
-;(globalThis as { matomezuWaitNudges?: (rooms: string, pending: string, now: number) => string }).matomezuWaitNudges = (
-  rooms,
-  pending,
-  now,
-) => waitNudges(assembled, rooms, pending, now)
+;(globalThis as { matomezuWaitNudges?: (rooms: string, now: number) => string }).matomezuWaitNudges = (rooms, now) =>
+  waitNudges(assembled, rooms, now)
 
 // ターンを終えたワークルームの参加者にマージを催促するか（facts は常駐だけが知る様子の JSON、branch はフックが読んだブランチの JSON。常駐が、ターンの終わりの知らせで使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
@@ -534,10 +562,21 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuWorkroomMergeNudge?: (workroom: string, facts: string, branch: string) => string }
 ).matomezuWorkroomMergeNudge = (workroom, facts, branch) => workroomMergeNudge(assembled, workroom, facts, branch)
 
+// ワークルームの参加者が、ほかの参加者の居る worktree を編集したときに、それぞれへ送る文（editor と other は組の片方ずつの JSON。
+// 常駐が、編集のフックの知らせで使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorktreeNudge?: (editor: string, other: string) => string }).matomezuWorktreeNudge = (
+  editor,
+  other,
+) => worktreeNudge(assembled, editor, other)
+
 // ターンを終えようとするワークルームの参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子の JSON。常駐が、ターンの終わりのフックに答えるときに使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomGoOnNudge?: (workroom: string, facts: string) => string }).matomezuWorkroomGoOnNudge =
   (workroom, facts) => workroomGoOnNudge(assembled, workroom, facts)
+
+// ワークルームの AI の show を断るか（断るなら断りの文と答えたプラグインの JSON、断らなければ空）。常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorkroomShowRefusal?: (workroom: string) => string }).matomezuWorkroomShowRefusal =
+  workroom => workroomShowRefusal(assembled, workroom)
 
 // ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>
@@ -635,6 +674,12 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuSettleFailed?: (reason: string) => string }).matomezuSettleFailed = reason =>
   settleFailedLine(reason)
 
+// 配布元を読む。取り外すプラグインを指定したときは消す行の変わりを返す。
+;(globalThis as { matomezuCatalogRows?: (rows: string, plugin: string) => string }).matomezuCatalogRows = (
+  rows,
+  plugin,
+) => catalogRowsOf(assembled.catalog.core, rows, plugin)
+
 // 読めない物のフォルダの直下の物 id を完全に消す行の変わり（core/library-settle.ts の purgedRows）と、そのあとの warning W032 の 1 行。直下に無ければ none
 ;(globalThis as { matomezuPurgedRows?: (pages: string, folders: string, id: string) => string }).matomezuPurgedRows = (
   pages,
@@ -656,3 +701,8 @@ const UI_EXPORTS = uiExports()
 // 常駐が呼ぶ口: JSON の文字列で受けて返す
 ;(globalThis as { matomezuPerform?: (input: string) => string }).matomezuPerform = input =>
   JSON.stringify(perform(assembled, JSON.parse(input) as Input))
+
+// 通知に添える指示。常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuNoticeInstructions?: (event: string, room: string, ai: string, model: string) => string }
+).matomezuNoticeInstructions = (event, room, ai, model) => noticeInstructions(assembled, event, room, ai, model)

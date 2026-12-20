@@ -66,9 +66,17 @@ func Client(id *Identity, expect string, proto int, timeout time.Duration) *http
 			TLSClientConfig:   ClientConfig(id, expect),
 			ForceAttemptHTTP2: true,
 			DialContext:       (&net.Dialer{Timeout: timeout}).DialContext,
+			IdleConnTimeout:   ClientIdleClose,
 		}},
 	}
 }
+
+// 頼みの済んだ接続を閉じるまでの間。Client は頼むたびに作られて使い回されないので、閉じないと頼みの数だけ接続が残る。
+// 入口の側（EntranceIdleClose）を長くして、ふだんは頼み元が先に閉じ、入口は閉じ残し（古い版の相手・中継で片方が消えた物）を閉じる。ほかのパッケージのテストも縮める
+var (
+	ClientIdleClose   = 30 * time.Second
+	EntranceIdleClose = 60 * time.Second
+)
 
 // versioned は、頼みに常駐間通信プロトコルの版を載せ、包みの断りを error にする RoundTripper
 type versioned struct {
@@ -124,6 +132,7 @@ func Server(id *Identity, h http.Handler) *http.Server {
 		Handler:           h,
 		TLSConfig:         ServerConfig(id),
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       EntranceIdleClose, // 頼みの途中の接続と、Hijack したリバース接続は閉じない
 	}
 }
 

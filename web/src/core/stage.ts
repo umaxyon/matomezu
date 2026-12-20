@@ -161,6 +161,9 @@ export const editingDraftOf = (stage: Pick<Stage, "editing">): ShownDraft | type
 export interface Stage {
   id: string
   opened: Opened | typeof NOTHING_OPENED // 何も開いていなければ NOTHING_OPENED
+  // 開いているステージエントリの中で開いたページの id（新しい順・重ねない。参照エントリで選んだページも入る）。バインダや参照エントリを開くと、
+  // その並びにある一番新しいものを開く。窓の中だけで持ち、ステージエントリが替わる・ブックを開き直す・閉じると捨てる
+  openedPages: readonly string[]
   mode: StageMode
   zoom: number
   pan: Point // ずらす量（viewport.ts）
@@ -173,8 +176,10 @@ export interface Stage {
   editing: StageEditing
   // 初めの位置で表示領域の左上に置く紙の点（中身の載った印刷区画の左上。ビューが知らせる。開くたびに捨て、知らせるまでは null で紙の左上）
   start: Point | null
-  // 開いてから、まだ利用者もコマンドも見え方を動かしておらず、初めの位置に合わせ終えていないか（start と広さが届いたら合わせて下ろす）
+  // 開いてから、まだ利用者もコマンドも見え方を動かしておらず、初めの位置に合わせ終えていないか（start と広さが届き、表示領域を測ったら合わせて下ろす）
   starting: boolean
+  // 開いてから表示領域を測ったか（開くとページ一覧などの出入りで表示領域の幅が変わるので、測ってから初めの位置に合わせる）
+  measured: boolean
 }
 
 // 紙を置く位置（表示領域の左上から）と、倍率をかける前の大きさ（可変ページは、プレゼンテーションが知らせた広さ。areaOf）
@@ -188,6 +193,18 @@ export interface Placement {
 
 // 紙の左上（ずらす量・点の初めの値）
 export const ORIGIN: Point = { x: 0, y: 0 }
+// 開いたページがまだ無いときの openedPages
+export const NO_OPENED_PAGES: readonly string[] = []
+// 開いたページの並び pages に、opened が見せるページ（ページか、参照エントリで選んだページ）を一番新しいものとして足した並び（見せるページが無ければ pages のまま）
+export function withOpenedPage(pages: readonly string[], opened: Opened): readonly string[] {
+  const page = opened.kind === "page" ? opened.page : opened.kind === "reference" ? opened.chosen : NO_PAGE
+  return page === NO_PAGE || pages[0] === page ? pages : [page, ...pages.filter(p => p !== page)]
+}
+
+// 開いたページの並び pages のうち、ids（バインダの見せる並びのページ）にある一番新しいもの（無ければ NO_PAGE）
+export const latestOpenedIn = (pages: readonly string[], ids: readonly string[]): string =>
+  pages.find(p => ids.includes(p)) ?? NO_PAGE
+
 // 何も選んでいない選択
 export const NO_SELECTION: readonly string[] = []
 // 編集の間のモード
@@ -197,6 +214,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
   return {
     id,
     opened,
+    openedPages: opened === NOTHING_OPENED ? NO_OPENED_PAGES : withOpenedPage(NO_OPENED_PAGES, opened),
     mode: EDIT_MODE,
     zoom: 1,
     pan: ORIGIN,
@@ -207,6 +225,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
     editing: NOT_EDITING,
     start: null,
     starting: false,
+    measured: false,
   }
 }
 

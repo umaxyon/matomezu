@@ -42,7 +42,7 @@ export async function pageVersion(page: Page, id: string, headers?: Record<strin
   return ((await read.json()) as { version: number }).version
 }
 
-// Claude Code の AI として join を頼み（data は join に添える物）、参加者の id を返す
+// AI（既定は Claude Code）として join を頼み（data は join に添える物）、参加者の id を返す
 async function joinAi(page: Page, data: object): Promise<string> {
   const joined = await page.request.post("/api/ai/join", { headers: aiAuth(), data: { ai: "claude", ...data } })
   const { participant } = (await joined.json()) as { participant: string }
@@ -76,8 +76,12 @@ export async function joinInNewWorkroom(
 }
 
 // AI を 1 人参加させ、利用者として名前 name・鳥 bird の新しいワークルームに受け入れる。その AI として行うときのヘッダを返す
-export const joinedAiIn = async (page: Page, name: string, bird = "inko"): Promise<Record<string, string>> =>
-  (await joinInNewWorkroom(page, { name, bird, palette: "orange" })).headers
+export const joinedAiIn = async (
+  page: Page,
+  name: string,
+  bird = "@matomezu/base:bird-kind-inko",
+): Promise<Record<string, string>> =>
+  (await joinInNewWorkroom(page, { name, bird, palette: "@matomezu/base:bird-palette-orange" })).headers
 
 // 利用者の入口（/api/perform）でアクション action を 1 つ行い、答え（JSON。result の形は R）を返す。options の lang・now（行う時刻）・ids（作る物に付ける id の並び）は、渡したときだけ添える
 export async function userPerform<R = Record<string, string>>(
@@ -99,15 +103,16 @@ export async function userPerform<R = Record<string, string>>(
 export async function joinParticipant(
   page: Page,
   name: string,
-  options: { bird?: string; aiUi?: string; ids?: string[]; now?: string } = {},
+  options: { bird?: string; ai?: string; aiUi?: string; ids?: string[]; now?: string } = {},
 ): Promise<{ participant: string; room: string; headers: Record<string, string> }> {
-  const { bird = "buncho", aiUi, ids, now } = options
+  const { bird = "@matomezu/base:bird-kind-buncho", aiUi, ids, now } = options
   const participant = await joinAi(page, {
     model: "opus-5",
     env: "wsl-linux",
     sessionName: name,
     link: `link-${name}`,
     sessionId: `s-${name}`,
+    ...(options.ai ? { ai: options.ai } : {}),
     ...(aiUi ? { aiUi } : {}),
   })
   const made = await userPerform(page, "@matomezu/base:workroom-add", { name, bird }, undefined, {
@@ -160,4 +165,25 @@ export async function fullIds<T>(page: Page, answer: T): Promise<T> {
     return v
   }
   return walk(answer) as T
+}
+
+// 窓が利用者の設定に言語を書くまで待つ
+export const langWritten = async (page: Page, pack: string) =>
+  expect
+    .poll(async () => await (await page.request.get("/api/ai/settings", { headers: await joinedAiAuth() })).text())
+    .toContain(pack)
+
+// 利用者として、ワークフローの守り「AI に画面を開かせず、郵便で場所を知らせる」を Off にする（AI の show を通す）。
+// 守りは全プロジェクト共通の設定で、保存にはプロジェクトが要るので、プロジェクトを作って保存し、そのプロジェクトは閉じて消す
+export async function allowAiShow(page: Page) {
+  const added = await userPerform<{ project: string }>(page, "@matomezu/taskboard:project-add", { name: "P" })
+  const project = added.result?.project as string
+  const saved = await userPerform(page, "@matomezu/workflow:save", {
+    project,
+    change: { kind: "guard", guard: "showByMail", on: false },
+  })
+  expect(saved.ok, JSON.stringify(saved)).toBe(true)
+  await userPerform(page, "@matomezu/taskboard:project-close", {}, { record: project })
+  const removed = await userPerform(page, "@matomezu/taskboard:project-remove", {}, { record: project })
+  expect(removed.ok, JSON.stringify(removed)).toBe(true)
 }

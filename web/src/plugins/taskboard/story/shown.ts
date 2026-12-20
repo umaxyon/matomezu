@@ -1,5 +1,5 @@
 // ストーリーの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: プロジェクトのストーリーの並び・チケットのストーリー・選びの文字・
-// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
+// タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード・ワークフロー）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
 // ほかのプロジェクトのストーリーを指しているチケットは、ここで「ストーリー無し」とする（消したストーリーは、消えた先の片付けでチケットから外れる。チケットの番号の見せ方は ticket/story-label）
 import { sectorPath } from "../../base"
 import { inDoneLane, inWorkingLane, UNSORTED } from "../project"
@@ -21,13 +21,17 @@ export function storyOf(ticket: { project: string; story?: string | undefined },
 export const storyChoiceLabel = (storyPrefix: string, s: Story): string =>
   `${storyLabel(storyPrefix, s.number)} ${s.name}${s.closed ? " ✓" : ""}`
 
-// タスクボードが見せている物: ストーリーの地図・プロジェクトボード（プロジェクトの全部のチケット）・ストーリーのボード（そのストーリーのチケットだけ）
+// タスクボードが見せている物: ストーリーの地図・プロジェクトボード（プロジェクトの全部のチケット）・ストーリーのボード（そのストーリーのチケットだけ）・ワークフロー
 export const STORY_MAP_SHOWN = { kind: "map" } as const
 export const PROJECT_BOARD_SHOWN = { kind: "project" } as const
-export type ShownBoard = typeof STORY_MAP_SHOWN | typeof PROJECT_BOARD_SHOWN | { kind: "story"; story: string }
+export type ShownBoard =
+  | typeof STORY_MAP_SHOWN
+  | typeof PROJECT_BOARD_SHOWN
+  | { kind: "workflow" }
+  | { kind: "story"; story: string }
 
 // 見せる物の上下の並び（題の帯の切り替えのバッジの左が上、右が下）: プロジェクトボード・ストーリーのボード・ストーリーの地図の順
-const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, story: 1, map: 2 }
+const BOARD_ROWS: Record<ShownBoard["kind"], number> = { project: 0, workflow: 1, story: 1, map: 2 }
 
 // from から to に替えるとき、to がどちらから入ってくるか（同じ段の間〈ストーリーのボードどうし〉は滑らせない）
 export type SlideFrom = "above" | "below" | "none"
@@ -139,7 +143,7 @@ export const arrowsAt = (
     .filter(a => unlinkable.has(a.from))
 
 // ストーリーの進捗のレーンごとの枚数（円グラフの扇と地図のストーリーカードの棒）: レーンの並びの順に、チケットのある物だけ。
-// 未分類の行（隠していても）と、無いレーンを指すチケットは未分類に数える。役は色を決める: 作業中の印のレーン・完了のレーン・ほか。
+// 未分類の行（隠していても）と、無いレーンを指すチケットは未分類に数える。役は色を決める: 作業中のレーン・完了のレーン・ほか。
 // 同じ役が並ぶと境目が見えないので、続く 2 つ目には alt を付ける（淡く描く）
 type LaneRole = "working" | "done" | "other"
 export interface LaneCount {
@@ -151,7 +155,8 @@ export interface LaneCount {
 }
 type LaneRows = {
   doneLane?: string | undefined
-  lanes: readonly ({ kind: "lane"; id: string; name: string; working?: true } | { kind: "unsorted" })[]
+  workingLane?: string | undefined
+  lanes: readonly ({ kind: "lane"; id: string; name: string } | { kind: "unsorted" })[]
 }
 export function laneCountsOf(tickets: readonly { lane: string }[], project: LaneRows): LaneCount[] {
   const known = new Set(project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
@@ -166,7 +171,11 @@ export function laneCountsOf(tickets: readonly { lane: string }[], project: Lane
     const count = counts.get(key) ?? 0
     if (count === 0) continue
     const role: LaneRole =
-      l.kind === "lane" && inDoneLane(project, l.id) ? "done" : l.kind === "lane" && l.working ? "working" : "other"
+      l.kind === "lane" && inDoneLane(project, l.id)
+        ? "done"
+        : l.kind === "lane" && inWorkingLane(project, l.id)
+          ? "working"
+          : "other"
     const prev = out.at(-1)
     out.push({
       key,
@@ -197,7 +206,7 @@ export function pieSlicesOf(counts: readonly LaneCount[], r: number): (LaneCount
   })
 }
 
-type LanesOf = { doneLane?: string | undefined; lanes: readonly { kind: string; id?: string; working?: true }[] }
+type LanesOf = { doneLane?: string | undefined; workingLane?: string | undefined }
 
 // ストーリーの様子: 閉じた・進行中（チケットが 1 枚でも作業中のレーンか完了のレーンにある）・開始前（ほか。チケットが無いときも）
 export type StoryState = "not-started" | "in-progress" | "closed"

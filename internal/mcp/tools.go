@@ -14,7 +14,7 @@ import (
 const instructions = "matomezu shows books (such as diagrams) to the user in a browser. " +
 	"Use view to see what the user is looking at, list_books, read_folder, read_book and read_page to read (read_background for the background of a page or of a binder, which read_page does not show whole), read_records for the records plugins keep (such as the task board), actions to see what can be done, and perform to do it. " +
 	"The user may put notes and marks on things on a page; view, list_books and read_folder tell you which wait for your answer (awaiting), and actions describes each kind of annotation and how to answer it. " +
-	"Changes appear at once on screens showing that book; use show to put a book or a page on the user's screen. " +
+	"Changes appear at once on screens showing that book; use show to put a book or a page on the user's screen (unless the user's workflow keeps AIs from it: then point at it with a mail). " +
 	"Other AIs join matomezu too, each in a workroom with a name, on this host and on the hosts it is paired with. " +
 	"When the user asks you to have another AI do something, or names something that is not a book, list_workrooms (with name to find one) tells whether it is a workroom. " +
 	"Ask that AI a question or for a little help with send_message. " +
@@ -283,9 +283,9 @@ var tools = []tool{
 		"actions",
 		"List what can be done now (it changes when plugins are added or removed). Without ids, it answers version (changes when the list changes: keep what you read while it stays the same) and index: " +
 			"the actions (id, target and title: target tells what an action is done on), the items (shape or connector), the user settings, " +
-			"the page types (whether pages of the type go in a binder of their own, and how they grow), the kinds of annotations and mail (what each is and what you do with it), the subjects (kinds of records that actions work on; perform takes on.record for them), the themes, the colors by role, the language packs (the language setting takes a pack id), the skins, the text colors and the system folders (what each holds and how things are put in it; read_folder's systemFolder is one of their ids; holdsNothing: nothing can be put in it, and read_folder answers in it only what it shows from elsewhere, if anything: its description tells where to read the rest). " +
+			"the page types (whether pages of the type go in a binder of their own, and how they grow), the kinds of annotations and mail (what each is and what you do with it), the subjects (kinds of records that actions work on; perform takes on.record for them), the themes, the colors by role, the text colors and the system folders (what each holds and how things are put in it; read_folder's systemFolder is one of their ids; holdsNothing: nothing can be put in it, and read_folder answers in it only what it shows from elsewhere, if anything: its description tells where to read the rest). " +
 			"A page type (in the index) and an action (in its whole entry) list the ids of their examples: pages that show how the type is used. " +
-			"With ids (ids from the index), it answers the whole entry of each: an action's description and args (JSON Schema, for perform; an action with receives: messages only takes replies, by send_message replyTo, and perform refuses it), an item's props (JSON Schema), content (JSON Schema of what a shape holds besides its props, such as a list's rows, when it holds any), default size and capabilities (what it can do: connectable, lines can join it; resizable, it takes w and h; nests, it can hold children, as parent; one with a plugin part is that plugin's), a setting's schema, an annotation kind's or a mail kind's props (JSON Schema), a subject's description, record (JSON Schema), unlisted and index keys, a page type's items, slide (the items of its shapes-only lineup and whether it is the page's background or body), themes, drawn (what read_page draws from records, when it does), fieldsOutline (the fields read_page outlines with outline and reads one by one with item, when it does), settings (JSON Schema of the page settings it has) and fields (JSON Schema of the fields its pages take when added: add, and when changed: update; null when it has none), an example's title, when to use it and its page (as read_page shows a page); unknown lists ids it does not have. " +
+			"With ids (ids from the index), it answers the whole entry of each: an action's description and args (JSON Schema, for perform; an action with receives: messages only takes replies, by send_message replyTo, and perform refuses it), an item's props (JSON Schema), content (JSON Schema of what a shape holds besides its props, such as a list's rows, when it holds any), default size and capabilities (what it can do: connectable, lines can join it (a connector that tells in its action's description which shapes it joins goes by that instead); resizable, it takes w and h; nests, it can hold children, as parent; one with a plugin part is that plugin's), a setting's schema, an annotation kind's or a mail kind's props (JSON Schema), a subject's description, record (JSON Schema), unlisted and index keys, a page type's items, slide (the items of its shapes-only lineup and whether it is the page's background or body), themes, drawn (what read_page draws from records, when it does), fieldsOutline (the fields read_page outlines with outline and reads one by one with item, when it does), settings (JSON Schema of the page settings it has) and fields (JSON Schema of the fields its pages take when added: add, and when changed: update; null when it has none), an example's title, when to use it and its page (as read_page shows a page); unknown lists ids it does not have. " +
 			"A text in args or props whose description does not tell how it is written is plain text: it is shown as written, and Markdown or other marks in it are not read. " +
 			"warnings (only when there are some, without ids) lists the problems that hold now, one line each with its code (W and 3 digits), found by the host or by the user's screens: " +
 			"definitions that partly do not work, books that cannot be read.",
@@ -314,7 +314,7 @@ var tools = []tool{
 			"Workroom names do not repeat within a host, but the same name can be on another host; send_message without host goes to this host. " +
 			"Without arguments, it answers the host list for AIs: workrooms, the workrooms of this host that have an AI in them now (your own too; all of them, or only the 5 whose activity changed last when the user chose so), " +
 			"and more, how many of them it left out; and hosts: the paired hosts the user puts on the host list for AIs (the matomezu of other machines; only while this host connects to other hosts), " +
-			"each with the name to give as host, whether it is connected now, the 5 workrooms whose activity changed last and more, how many it left out (no workrooms when it is not connected). " +
+			"each with the name to give as host, whether it is connected now, screenPort and os (the port of its screen in the browser and the OS it runs on: windows, wsl, darwin or linux; they tell apart hosts on one machine, and are left out when not known), the 5 workrooms whose activity changed last and more, how many it left out (no workrooms when it is not connected). " +
 			"The workrooms come in the order their activity or alive changed, the latest first. " +
 			"With name, it answers found: every workroom with that name, on this host (no host) and on the paired hosts (with host), the paired hosts not on the host list for AIs too. " +
 			"With offset, it answers the workrooms of one host by name from that position, up to 50, more, how many come after them, and next, the offset to read them from (only when more is not 0): of the paired host given as host, or of this host without host. " +
@@ -428,6 +428,15 @@ func ReadOnly(name string) bool {
 		}
 	}
 	return false
+}
+
+// ToolNames は、MCP 公開ツールの名前（並びは listTools と同じ。AI のプログラムの設定に、呼ぶ許可を書くときに使う）
+func ToolNames() []string {
+	names := make([]string, 0, len(tools))
+	for _, t := range tools {
+		names = append(names, t.name)
+	}
+	return names
 }
 
 // listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない

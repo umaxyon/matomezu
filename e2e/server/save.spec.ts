@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform, aiView, aiWrite, fullIds } from "../helpers/ai"
+import { aiPerform, aiView, aiWrite, allowAiShow, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -96,6 +96,7 @@ test("1 つの窓で置いた箱は、同じブックを開いているほかの
 
 test("AI の入口からは、最後にフォーカスした窓が見ているものが分かり、AI が置いた箱はすぐ窓に出る", async ({ page }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   await put(page, E2E_1)
   await openFirstBook(page)
   await page.bringToFront()
@@ -128,6 +129,7 @@ test("AI の入口からは、最後にフォーカスした窓が見ている�
 
 test("AI が show で頼むと、最後にフォーカスした窓が、分けたステージでそのブックを開く", async ({ page }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   await put(page, E2E_1)
   await openFirstBook(page)
   await page.bringToFront()
@@ -205,6 +207,7 @@ test("線は箱より手前に描かれ、選択の道具で押すと選ばれ�
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   await put(page, E2E_1)
   await put(page, LINE_BOOK)
   await openFirstBook(page)
@@ -309,6 +312,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
@@ -358,6 +362,7 @@ test("伝言を書いている間は、付ける先の物に編集ロックが�
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
@@ -398,6 +403,7 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
@@ -449,6 +455,7 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
   page,
 }) => {
   const ai = await joinedAiAuth()
+  await allowAiShow(page)
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()

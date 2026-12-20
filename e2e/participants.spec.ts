@@ -3,6 +3,7 @@
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
 import { joinParticipant, userPerform } from "./helpers/ai"
+import { openMailboxRow } from "./helpers/mail-row"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
@@ -133,7 +134,13 @@ test("参加要求のしおりで受け入れるを押すと、名前・鳥・�
   await expect
     .poll(() => participants(page))
     .toMatchObject([
-      { id: made.participant, state: "joined", workroom: "ひよこ", bird: "buncho", palette: "mint-chocolate" },
+      {
+        id: made.participant,
+        state: "joined",
+        workroom: "ひよこ",
+        bird: "@matomezu/base:bird-kind-buncho",
+        palette: "@matomezu/base:bird-palette-mint-chocolate",
+      },
     ])
   // センターの参加者の一覧に出る（フックが参加を伝えるまでは準備中。鳥も薄くなる）
   await pickFromMenu(page, "コントロールセンター")
@@ -181,6 +188,9 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("はじめての")
   await make.click()
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
+  await expect(welcome.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
+  await welcome.getByRole("button", { name: "確定", exact: true }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "確定", exact: true }).click()
   // 用語集の段: ［使う］で用語集を On にして、管理者の段へ
   const use = welcome.getByRole("button", { name: "使う", exact: true })
   await expect(use).toHaveClass(/submit/)
@@ -297,7 +307,7 @@ test("参加要求のしおりは封筒で、郵便箱には出ず、受け入�
   await openFirstBook(page)
   await join(page, "e2e-link-4", "a")
   await expect(page.getByRole("button", { name: REQUEST }).locator("svg")).toBeVisible()
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxRow(page)
   const pane = page.getByRole("region", { name: "郵便箱" })
   await expect(pane).toBeVisible()
   await expect(pane.getByRole("listitem")).toHaveCount(0)
@@ -430,7 +440,9 @@ test("名前が生きていない参加者と同じなら、最後に引き継�
 
   await expect
     .poll(() => participants(page))
-    .toMatchObject([{ id: next.participant, state: "joined", workroom: "ひよこ", bird: "buncho" }])
+    .toMatchObject([
+      { id: next.participant, state: "joined", workroom: "ひよこ", bird: "@matomezu/base:bird-kind-buncho" },
+    ])
   expect((await participants(page)).some(p => p.id === old.participant)).toBe(false)
 })
 
@@ -574,7 +586,7 @@ test("参加者リストの鳥を押すと、行を選ばずに鳥の配色を�
     Object.values(
       await storedRecordTable<{ name: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
     ).find(r => r.name === "あいう")?.palette
-  await expect.poll(palette).toBe("ramune")
+  await expect.poll(palette).toBe("@matomezu/base:bird-palette-ramune")
 })
 
 test("起こす通り道の無い AI に知らせが溜まると、鳥の右下に数の丸が出て、乗せると最後の行でも窓の中に吹き出しが出る。AI が呼ぶと渡って消える", async ({
@@ -603,4 +615,16 @@ test("起こす通り道の無い AI に知らせが溜まると、鳥の右下�
   }
   await page.request.get("/api/ai/books", { headers: receiver.headers })
   await expect(badge).toHaveCount(0)
+})
+
+test("初めのプロジェクトでワークフローを見ると案内を閉じ、Git は未設定のまま", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openFirstBook(page)
+  const welcome = await accept(page, "e2e-link-first-workflow", "workflow_room")
+  await welcome.getByRole("textbox", { name: "プロジェクト名" }).fill("試作")
+  await welcome.getByRole("button", { name: "作る", exact: true }).click()
+  await welcome.getByRole("button", { name: "ワークフローを見る" }).click()
+  await expect(welcome).toBeHidden()
+  await expect(page.getByRole("button", { name: "チケットを受けた", exact: true })).toBeVisible()
+  await expect(page.getByText("未設定", { exact: true })).toBeVisible()
 })

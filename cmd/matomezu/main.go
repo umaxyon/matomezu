@@ -28,11 +28,15 @@ type cli struct {
 	Run             runCmd             `cmd:"" help:"Start an AI program (codex) in matomezu's terminal, so that matomezu can wake its conversation even without the shared background server. Pass the program's own options after its name. Not available on Windows."`
 	Codex           codexCmd           `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
 	Opencode        opencodeCmd        `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, hooks and watch, and the command that hands wake notices to an opencode conversation)."`
+	Antigravity     antigravityCmd     `cmd:"" part:"" help:"Commands that matomezu's Antigravity plugin runs (its MCP and hooks)."`
 	PluginPath      pluginPathCmd      `cmd:"" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program, to add it from (such as claude plugin marketplace add)."`
 	Plugin          pluginCmd          `cmd:"" help:"Manage matomezu plugins for AI clients."`
 	NewPlugin       newPluginCmd       `cmd:"" name:"new-plugin" help:"Write a new developer project of a matomezu plugin (types, a small example and a test) into a folder."`
 	InstallPlugin   installPluginCmd   `cmd:"" name:"install-plugin" help:"Install a matomezu plugin from its developer project folder: the server copies it into the vault and adds it turned off (turn it on in the screen's settings)."`
 	UninstallPlugin uninstallPluginCmd `cmd:"" name:"uninstall-plugin" help:"Uninstall a matomezu plugin installed with install-plugin, by its id."`
+	ListPlugins     listPluginsCmd     `cmd:"" name:"list-plugins" help:"List the installed matomezu plugins with their versions and whether they are on, to fix a screen that a plugin broke."`
+	DisablePlugin   disablePluginCmd   `cmd:"" name:"disable-plugin" help:"Turn an installed matomezu plugin off, by its id, keeping it and its annotations (turn it on again in the screen's settings)."`
+	ResetUiMapping  resetUiMappingCmd  `cmd:"" name:"reset-ui-mapping" help:"Put the screen's parts back to the default arrangement: the parts you moved or hid are put back."`
 	PackPlugin      packPluginCmd      `cmd:"" name:"pack-plugin" help:"Pack the developer project of a matomezu plugin into a zip to give to others: its libraries are bundled in, and it installs as it is."`
 	Use             useCmd             `cmd:"" help:"Use the matomezu server of the other OS of this machine (Windows and WSL) instead of starting one here."`
 	Restore         restoreCmd         `cmd:"" help:"List the backups of your books and settings, or restore one by its number (the server is stopped and started again, and the data before it is kept as a backup)."`

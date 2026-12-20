@@ -28,7 +28,7 @@ import type {
 import type { Plugin } from "./plugin"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuState } from "./state"
 
-// 起動エラーの画面に出す物: 画面が起動を止めた理由の種類（kind。base の文言を引く）、原因の一覧と、直す手（ボタン）。
+// 起動エラーの画面に出す物: 画面が起動を止めた理由の種類（kind。base の文言を引く）、原因の一覧と、直す手（ボタン。この窓で直せなければ無い）。
 // 種類ごとに、画面の入口が作って createMatomezu に渡す（起動エラーの画面のほかは描かない窓）
 export type StartupErrorKind = "plugins-not-added" // 追加プラグインのどれかを組めない
 export interface StartupCause {
@@ -43,7 +43,7 @@ export type StartupFixOutcome =
 export interface StartupError {
   kind: StartupErrorKind
   causes: readonly StartupCause[]
-  fix: (causes: readonly StartupCause[]) => Promise<StartupFixOutcome> // 直す手。今出している原因の一覧を渡す
+  fix?: (causes: readonly StartupCause[]) => Promise<StartupFixOutcome> // 直す手。今出している原因の一覧を渡す（ビジターの窓など、書けない窓には無い）
 }
 
 // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）が描く物と、描き終えたことの知らせ先。
@@ -81,6 +81,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   copyText?: (text: string) => Promise<void> // ブラウザのクリップボードに文字を書く。無ければ、書けないとして投げる（E404）
   downloadText?: (name: string, text: string) => void // 文字をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
   downloadFile?: (name: string, file: Blob) => void // 中身をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
+  readFile?: (url: string) => Promise<Blob> // 画面の文書と同じ所の url の中身を読む（アセット・字のファイル）。無ければ、読めないとして投げる（E449）
   // ブラウザに copy のイベントを起こしてもらう（メニューから呼んだコピーを、キーと同じクリップボードの道で行うため）。起きたか返す。無ければ起こせない
   requestCopyEvent?: () => boolean
   // キー key でブラウザが起こすクリップボードのイベント（起こさなければ undefined）。無ければ、どのキーも起こさないとして、クリップボードを使うコマンドもその場で行う
@@ -149,6 +150,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
   openInNewTab?: (url: string) => void // url をブラウザの新しいタブで開く。無ければ何もしない
   fontsCss?: string // 字の @font-face のファイルの URL（画面の文書の場所から引いた物）。無ければ空
+  preloadFont?: (family: string) => void // 字体のよく使う字を先に読む。無ければ何もしない
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
   drawRequest?: DrawRequest // 裏窓が描く物（裏窓だけが渡す）
   log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す

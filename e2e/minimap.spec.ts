@@ -113,7 +113,7 @@ test("右ボタンの長押しのミニマップの下の帯で拡大縮小す�
   page,
 }) => {
   await openFirstBook(page)
-  const p = (await paper(page).boundingBox())!
+  let p = (await paper(page).boundingBox())!
   await page.mouse.move(p.x + 400, p.y + 300)
   await page.mouse.down({ button: "right" })
   const picker = page.getByRole("toolbar", { name: "右プレスメニュー" })
@@ -123,7 +123,17 @@ test("右ボタンの長押しのミニマップの下の帯で拡大縮小す�
   const level = map.getByTitle("倍率")
   const width = async () => (await paper(page).boundingBox())!.width
   await expect(level).toHaveText("100%")
+  // URL の場所で開いたので、初めの位置には合わせていない。戻すと、紙の幅が余白ごとは入らないので、100% のまま左右の真ん中
+  await map.getByRole("button", { name: "初めの位置に戻す" }).click()
+  await expect(level).toHaveText("100%")
   await expect(map.getByRole("button", { name: "初めの位置に戻す" })).toBeDisabled()
+  const middle = async () => {
+    const s = (await page.locator("section[data-tool]").first().boundingBox())!
+    const b = (await paper(page).boundingBox())!
+    return Math.abs(b.x - s.x - (s.x + s.width - b.x - b.width))
+  }
+  await expect.poll(middle).toBeLessThanOrEqual(1)
+  p = (await paper(page).boundingBox())!
   await map.getByRole("button", { name: "拡大" }).click()
   await expect(level).toHaveText("110%")
   await expect.poll(width).toBeCloseTo(p.width * 1.1, 0)

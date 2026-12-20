@@ -79,7 +79,7 @@ type DroppedPlugin struct {
 	Uninstall string `json:"uninstall,omitempty"`
 }
 
-// windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット）
+// windowWarnedCodes は、窓が見つける warning のうち、定義の一部が効いていない物（置けなかったウィジェット。画面の enabled-plugins.ts の WINDOW_WARNED と同じ。TestWindowWarnedCodesAreTheScreens が見張る）
 var windowWarnedCodes = []string{"W016", "W017"}
 
 // failedLines は、利用者が有効にしたのに組めない追加プラグインの warning W037 の 1 行ずつ（id の順。h.mu を持って呼ぶ）
@@ -147,6 +147,7 @@ func (h *Hub) pluginProblems() PluginProblems {
 		}
 	}
 	add(h.engine.Warned())
+	add(h.catalogWarned)
 	clients := slices.Sorted(maps.Keys(h.windowWarned))
 	for _, c := range clients {
 		add(h.windowWarned[c])
@@ -171,4 +172,56 @@ func (h *Hub) installedID(dir string) string {
 		return ""
 	}
 	return filepath.ToSlash(rel)
+}
+
+// PluginState は、入れた追加プラグイン 1 つの様子（matomezu list-plugins の 1 行）。
+// State は on（有効）・off（利用者が無効にした）・unmet（依存先が足りずに無効で組んだ）・failed（有効にしたのに組めず、常駐が無効に戻した）・
+// dropped（立つときに読めずに外した）。Warned は、有効だが定義の一部が効いていない（設定画面の行と同じ）
+type PluginState struct {
+	ID      string         `json:"id"`
+	Version string         `json:"version,omitempty"` // 外した物には無い
+	State   string         `json:"state"`
+	Warned  bool           `json:"warned,omitempty"`
+	Unmet   []plugin.Unmet `json:"unmet,omitempty"`
+	Reason  string         `json:"reason,omitempty"` // failed の訳
+}
+
+// PluginStates は、入れた追加プラグインの様子（足した順。そのあとに外した物）。設定画面の行と同じく pluginProblems から決める
+func (h *Hub) PluginStates() []PluginState {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.pluginProblems()
+	out := make([]PluginState, 0, len(h.plugins)+len(p.Dropped))
+	for _, b := range h.plugins {
+		id := b.Manifest.ID
+		s := PluginState{ID: id, Version: b.Manifest.Version, State: "on"}
+		if why, ok := p.Failed[id]; ok {
+			s.State, s.Reason = "failed", why
+		} else if unmet, ok := p.Unmet[id]; ok {
+			s.State, s.Unmet = "unmet", unmet
+		} else if !h.servesLocked(b) {
+			s.State = "off"
+		} else {
+			s.Warned = slices.Contains(p.Warned, id)
+		}
+		out = append(out, s)
+	}
+	for _, d := range p.Dropped {
+		id := d.Uninstall
+		if id == "" {
+			id = d.ID
+		}
+		if id == "" {
+			id = d.Folder
+		}
+		out = append(out, PluginState{ID: id, State: "dropped"})
+	}
+	return out
+}
+
+// Dropped は、id（名乗った id か、アンインストールに渡す id）が、立つときに読めずに外した追加プラグインか
+func (h *Hub) Dropped(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.ContainsFunc(h.dropped, func(d droppedPlugin) bool { return d.id == id || h.installedID(d.dir) == id })
 }

@@ -24,5 +24,6 @@ func (h *Hub) hostsHandler(proto int) http.Handler {
 	mux.Handle("GET "+peer.WorkroomsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsGet))
 	mux.Handle("POST "+peer.PluginsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsPost))
 	mux.Handle("GET "+peer.PluginsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsGet))
+	mux.Handle("POST "+peer.WorktreePath, peer.Pinned(proto, h.pairedHostOrWait, h.peerWorktreePost))
 	return mux
 }

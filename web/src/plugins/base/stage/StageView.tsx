@@ -8,7 +8,17 @@
 // コマンドが出ているステージならブラウザの拡大は止める）
 // 知らせた iframe の文書でも、選んだ字の上の押しは外の文書と同じに扱う（字の HTML のドラッグを始めない）
 
-import { memo, type PointerEvent, useContext, useEffect, useRef, useState, type WheelEvent } from "react"
+import {
+  memo,
+  type PointerEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type WheelEvent,
+} from "react"
 import { NO_PAPER, NO_STAGE, NOTHING_OPENED, paperOf } from "../../../core/stage"
 import { NO_TOOL } from "../../../core/tools"
 import { workspaceOf } from "../../../core/window"
@@ -23,11 +33,15 @@ import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { CornersProvider } from "../corner-status/corner"
 import { kit } from "../kit"
+import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { LIBRARY_OPEN } from "../library/screen"
 import { PrintPreviewView } from "../print-preview/PrintPreviewView"
 import { AnchorsProvider } from "../stand/anchor-context"
+import { useHoldPicker } from "../tool-picker/hold-picker"
 import { keepsPan } from "../tool-switch/tools"
+import { RIGHT_PRESS_MENU_LANDMARK, STAGE_PAGE_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { onStageIframes } from "../utils/iframes"
+import { CUTOUT_SNUG_MARK } from "../utils/layer"
 import { BOOK_SCREEN_CLOSE } from "../window"
 import { ScreenSlidingContext } from "../window/screen-sliding"
 import { ZOOM_WHEEL } from "../zoom"
@@ -59,13 +73,40 @@ function StageBody({ id }: { id: string }) {
   const inPreview = stage !== NO_STAGE && stage.mode === "print-preview"
   const keeps = !inPreview && keepsPan(catalog, tool) // 紙をずらさない道具か
   const held = useHoldsContents(id) // 開いている物の中身が届くまでは、中身を描かない
-  const { focusStage, resizeStage, panStageBy } = useStoreActions()
+  const { openPicker, closePicker, focusStage, resizeStage, panStageBy } = useStoreActions()
   const wheelZoom = useCommand(ZOOM_WHEEL.id)
   const t = useMessages(kit)
   const ref = useRef<HTMLElement>(null)
+  const landmark = useLandmarkRef<HTMLElement>(STAGE_PAGE_LANDMARK.id)
+  const holdPicker = useHoldPicker()
+  // 右プレスメニューを指す間は、ステージの真ん中に開いて見せる
+  const prepare = useLandmarkPrepare<HTMLElement>(RIGHT_PRESS_MENU_LANDMARK.id, () => {
+    const el = ref.current
+    if (!el) return () => {}
+    return holdPicker({ open: at => openPicker(id, at), close: closePicker }, () => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+  })
+  const attach = useCallback(
+    (el: HTMLElement | null) => {
+      ref.current = el
+      landmark(el)
+      prepare(el)
+    },
+    [landmark, prepare],
+  )
   const drag = useRef<Drag | null>(null)
   const [dragging, setDragging] = useState(false)
-  useHeldResize(ref, view => resizeStage(id, view), useContext(ScreenSlidingContext))
+  // 中身が届くまでは、表示領域の大きさを知らせない（その間はステージの周りの行と列を出さないので、届いたあとの大きさと違う）
+  useHeldResize(ref, view => held && resizeStage(id, view), useContext(ScreenSlidingContext))
+  // 開いたら（中身が届いたら）、描く前にその場で表示領域を測って知らせる（ページ一覧の出入りで幅が変わる。ステージは測ってから初めの位置に合わせる）
+  const opened = stage === NO_STAGE ? NO_STAGE : stage.opened
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (opened === NO_STAGE || !held || !el || (el.clientWidth === 0 && el.clientHeight === 0)) return
+    resizeStage(id, { w: el.clientWidth, h: el.clientHeight })
+  }, [id, opened, held, resizeStage])
   const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps })
   wheel.current = { zoom: wheelZoom, keepsPan: keeps }
   const latch = useRef<WheelLatch | null>(null) // 一続きの回しで決めた、ホイールを受ける物
@@ -135,10 +176,11 @@ function StageBody({ id }: { id: string }) {
 
   return (
     <section
-      ref={ref}
+      ref={attach}
       className={styles.stage}
       aria-label={t("Stage")}
       data-stage={id}
+      {...{ [CUTOUT_SNUG_MARK]: "" }}
       data-current={isCurrent}
       data-paper={hasPaper}
       data-tool={tool ?? undefined}

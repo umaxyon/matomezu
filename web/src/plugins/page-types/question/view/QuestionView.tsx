@@ -6,6 +6,7 @@
 // 中身は読む幅の列（最大の幅で真ん中に寄せる）に描く。ビューが広ければ列の左に問いの並び、狭ければ上に進み具合の線を出す（CSS のコンテナクエリ）。
 // 問うた AI の鳥と作業の名前（QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
+// 同じ作業で前にサブミットした物があれば「前回の回答」のリンク（PreviousAnswer）を、広ければ問いの並びの下、狭ければ問いの上の行の右に出す。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
 import { type MouseEvent, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
@@ -24,6 +25,7 @@ import { QUESTION_CONTEXT } from "../question"
 import { Asked, type QuestionBinder } from "./Asked"
 import { answered, pickAgain } from "./answered"
 import { PAGE_OPEN } from "./ids"
+import { PreviousAnswer } from "./PreviousAnswer"
 import { QuestionAsker } from "./QuestionAsker"
 import styles from "./QuestionView.module.css"
 import { Review } from "./Review"
@@ -106,7 +108,7 @@ function Settled({ sheet }: { sheet: AnswerSheet }) {
   )
 }
 
-// 問いの並び（広いビューで列の左。上に、問うた AI の鳥と作業の名前）と進み具合の線（狭いビューで上）。答えた問いには ✓。押すとその問いへ。答えている間は、最後に「確かめる」
+// 問いの並び（広いビューで列の左。上に、問うた AI の鳥と作業の名前）と進み具合の線（狭いビューで上）。答えた問いには ✓。押すとその問いへ。答えている間は、最後に「確かめる」。その下に間を空けて「前回の回答」
 function Outline({
   book,
   asker,
@@ -161,6 +163,7 @@ function Outline({
               {t("Check")} →
             </button>
           )}
+          <PreviousAnswer book={book} className={styles.outlinePrevious} />
         </div>
       </nav>
       <div className={styles.steps} aria-hidden="true">

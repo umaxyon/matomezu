@@ -22,27 +22,40 @@ import {
   RECEIPT_DIALOG,
   SHEET_OPENED_BY_ASKER,
   SUBMITTED_SHOWN,
+  TOUR_ANSWER_SHEET_OPEN,
+  TOUR_ANSWER_SHEET_SUBMIT,
 } from "./answer-sheet"
+import {
+  BIRD_KIND,
+  BIRD_KIND_VALUES,
+  BIRD_PALETTE,
+  BIRD_PALETTE_VALUES,
+  type BirdKindTable,
+  type BirdPaletteTable,
+} from "./birds"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
+  CLOSE_REQUEST_OK,
   CLOSE_REQUEST_OPEN,
+  CLOSE_REQUEST_REVISE,
   CLOSE_REQUEST_WITHDRAW,
   CLOSE_WORK_CHECK,
   FOLLOW_CLOSE_REQUEST_SETTLED,
+  TOUR_CLOSE_REQUEST_OPEN,
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
-import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER } from "./examples"
+import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER, SAMPLE_LOOK_LANDMARK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
-import { LANDMARK, MAILBOX_LANDMARK } from "./landmark"
+import { LANDMARK, LEFT_SIDE_PANEL_LANDMARK } from "./landmark"
 import {
   LEFT_SIDE_PANEL_CLOSE,
   LEFT_SIDE_PANEL_KEY_SCOPE,
@@ -153,19 +166,34 @@ import type {} from "./mail"
 import {
   FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
+  type INBOX_AI_TAB_LANDMARK,
+  type INBOX_LIST_LANDMARK,
+  type INBOX_PEOPLE_TAB_LANDMARK,
+  type INBOX_QUESTION_TAB_LANDMARK,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
+  type INBOX_TABS_LANDMARK,
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
+  type MAIL_CHECK_ALL_LANDMARK,
+  type MAIL_CHECK_LANDMARK,
   MAIL_KIND_OWNER,
+  MAIL_LANDMARKS,
   MAIL_LETTER,
+  type MAIL_OPEN_BUTTON_LANDMARK,
+  type MAIL_OPENED_LANDMARK,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
   MAIL_REMOVE,
+  type MAIL_REMOVE_CHECKED_LANDMARK,
+  type MAIL_ROW_LANDMARK,
   MAIL_SEEN,
   MAIL_SEND,
+  type MAIL_SENDER_LINE_LANDMARK,
   MAIL_STATES,
+  type MAIL_TEXT_LANDMARK,
+  MAIL_TOUR,
   MAIL_VISITED,
   MAILBOX_KEY_SCOPE,
   MAILBOX_KEYS,
@@ -177,15 +205,19 @@ import {
   MAILBOX_SCREEN_EXPAND,
   type MAILBOX_TAB,
   MAILBOX_UNREAD,
+  type MAILBOX_WHOLE_LANDMARK,
   OUTBOX_LETTER,
   OUTBOX_LETTER_KEEP,
   OUTBOX_LETTER_REMOVE,
   OUTBOX_LETTER_SEND,
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
+  type OUTBOX_WRITE_LANDMARK,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
+  type QUESTION_OPEN_BUTTON_LANDMARK,
+  TOUR_MAILS_MAKE,
 } from "./mail"
 import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
 import { MARKDOWN_DOCUMENT_TOKENS, SOFT_BREAK } from "./markdown"
@@ -209,12 +241,53 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import type {
+  ADD_PAGE_LANDMARK,
+  BIRD_TOLD_LANDMARK,
+  BIRD_TOOL_LANDMARK,
+  BOOK_NAME_LANDMARK,
+  FOOTER_ROW_LANDMARK,
+  INBOX_AI_TAB_TO_OPEN_LANDMARK,
+  INBOX_QUESTION_TAB_TO_OPEN_LANDMARK,
+  LIBRARY_NEW_LANDMARK,
+  NOTE_DIRECT_TAB_LANDMARK,
+  NOTE_HAND_BY_ADMIN_LANDMARK,
+  NOTE_HAND_DIRECT_LANDMARK,
+  NOTE_PRACTICE_RECIPIENT_LANDMARK,
+  NOTE_SEND_BUTTON_LANDMARK,
+  OPENED_MENU_LANDMARK,
+  PAGE_TABS_LANDMARK,
+  RIGHT_PRESS_MENU_LANDMARK,
+  STAGE_PAGE_LANDMARK,
+  TELL_STAND_LANDMARK,
+  TOOL_SWITCH_LANDMARK,
+  TOOL_SWITCH_TO_BIRD_LANDMARK,
+  TOOLBOX_LANDMARK,
+  TOUR_MAIL_CLOSE_OK_LANDMARK,
+  TOUR_MAIL_OPEN_LANDMARK,
+  TOUR_MAIL_ROW_LANDMARK,
+  UNDO_REDO_LANDMARK,
+} from "./usage-tour"
+import {
+  PAGE_TOUR,
+  PAGE_TOUR_BOOK_MAKE,
+  PAGE_TOUR_LANDMARKS,
+  PRESS_LANDMARKS,
+  TOUR_BOOK,
+  TOUR_EXAMPLES_CHECK,
+  TOUR_PICTURE,
+  USAGE_TOUR,
+  USAGE_TOUR_CHECK,
+  USAGE_TOURS_DIALOG,
+  USAGE_TOURS_OPEN,
+} from "./usage-tour"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
+import { DRAWS_CONNECTOR_CHECK, LAST_CONNECTOR } from "./connect"
 import {
   AI_DRAWN_CHECK,
   AI_FIELDS_OUTLINE_CHECK,
@@ -278,6 +351,7 @@ import {
   PARTICIPANT_CANCEL,
   PARTICIPANT_DECLINE,
   PARTICIPANT_JOIN_DIALOG,
+  PARTICIPANT_MODEL,
   PARTICIPANT_REJOIN,
   PARTICIPANT_REMOVE,
   PARTICIPANT_REQUEST,
@@ -286,6 +360,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  TOUR_AI_MAKE,
   WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
@@ -297,13 +372,18 @@ import {
   WORKROOM_UPDATE,
 } from "./participant"
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
+
+export { okayedReaderIn, okayedToClose, READS_OKAYED_CLOSE_REQUESTS } from "./close-request"
+export { type ConnectArgs, type Side, sideVertex, vertexAt } from "./connect"
+export { workEnded } from "./participant"
+
 import {
-  BACKGROUND_PRINT,
   DRAWN_CHECK,
   MEASURES_STATES,
   PRINT,
   PRINT_KEYS,
   type PRINT_MEASURES,
+  PRINT_PREVIEW_BACKGROUND,
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
@@ -379,11 +459,11 @@ import {
   BACKGROUND_EDIT,
   BACKGROUND_END,
   BACKGROUND_HIDE_CONTENT,
-  BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
   BINDER_BACKGROUND_LAID,
   BINDER_BACKGROUND_LAY_SET,
   type CONTENT_HIDDEN,
+  PAGE_OPEN_SPLIT,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
   STAGE_SPLIT,
@@ -404,7 +484,14 @@ import {
   USER_EMOJI_SET,
   USER_TEXT_COLORS,
 } from "./text"
-import { TOOL_PICKER, TOOL_PICKER_CLOSE, TOOL_PICKER_HOLD, TOOL_PICKER_KEYS, TOOL_SET } from "./tool-picker"
+import {
+  HELD_PICKER,
+  TOOL_PICKER,
+  TOOL_PICKER_CLOSE,
+  TOOL_PICKER_HOLD,
+  TOOL_PICKER_KEYS,
+  TOOL_SET,
+} from "./tool-picker"
 import { BIRD_BACK, HAND_TOOL, SELECT_BIRD_TOOLS, SELECT_TOOL, TOOL_BEFORE_BIRD, TOOL_NEXT } from "./tool-switch"
 // 拡張ポイントに書き足したフィールド toolbox の型（toolbox.ts の declare module）
 import type {} from "./toolbox"
@@ -478,8 +565,10 @@ export {
   consultCopyOf,
   consultStage,
   isAnswerReceipt,
+  latestReceipt,
   latestSheet,
   NO_ANSWER,
+  NO_ANSWER_RECEIPT,
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
   NO_CONSULT,
@@ -505,6 +594,8 @@ export {
   type PicturePart,
 } from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
+// 鳥の種類と配色の列挙（ほかのプラグインが、鳥と配色の値の id を持つ所に印 enumRef を付ける）
+export { BIRD_KIND, BIRD_PALETTE } from "./birds"
 export {
   DIAGRAM_THEME_TYPE,
   DOCUMENT_THEME_TYPE,
@@ -518,7 +609,7 @@ export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 // 作例の形（ページのタイプのプラグインが、定義の examples に書く）
-export { type ExampleDef, examplePage, examplesOf } from "./examples"
+export { type ExampleDef, examplePage, examplesOf, renamedRefs } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
 export {
   type HtmlDocument,
@@ -541,6 +632,8 @@ export {
   NO_SYSTEM_FOLDER,
   NOT_IN_LIBRARY,
   NOT_TITLED,
+  orderedBackyard,
+  replacementBook,
   type ShownChildRow,
   type ShownRow,
   type ShownRowsDef,
@@ -644,11 +737,13 @@ export {
   adminWorkroomIn,
   aiUiText,
   type BriefingPart,
+  birdCopyNow,
   type ContextGauge,
   type ContextScale,
   contextGauge,
   type FoundWorkerBook,
   handoffDueIn,
+  instructionsIn,
   isAdminActor,
   isAdminActorIn,
   isChosenAdminWorkroomIn,
@@ -670,6 +765,8 @@ export {
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
+  showRefusalIn,
+  TourAISchema,
   WORKER_BOOK_OWNER,
   WORKROOM,
   type WorkerBookEdit,
@@ -808,7 +905,6 @@ export {
 } from "./place"
 export type { PrintSheets, SheetPurpose } from "./print-preview"
 export {
-  BACKGROUND_PRINT,
   breakShift,
   printSheetsOf,
   sheetShapes,
@@ -844,9 +940,11 @@ export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
+  type WorktreeSide,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "./stall"
 // スタンドがアンカーとの間に空けるすき間（スタンドに並べて浮かべる物が、同じすき間を空ける）
 export { STAND_GAP } from "./stand"
@@ -936,6 +1034,7 @@ export {
   TourSpotsSchema,
   tourSpotsRefused,
 } from "./tour-run"
+export { lastMade, NOT_MADE, TourDataArgsSchema } from "./usage-tour"
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
@@ -981,6 +1080,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_REMOVE,
       PAGE_CREATE,
       EXAMPLE_COPY,
+      PAGE_TOUR_BOOK_MAKE,
       PAGE_CREATE_OVER,
       ENTRY_TRASH,
       ENTRY_RESTORE,
@@ -995,6 +1095,7 @@ export const BASE = defineBuiltin(
       NOTE_TALKED,
       NOTE_REMOVE,
       MAIL_SEND,
+      TOUR_MAILS_MAKE,
       MAIL_SEEN,
       MAIL_VISITED,
       MAIL_REMOVE,
@@ -1009,13 +1110,18 @@ export const BASE = defineBuiltin(
       PROPOSAL_APPLY,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_OPEN,
+      TOUR_ANSWER_SHEET_SUBMIT,
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
       ANSWER_SHEET_CONSULT_ANSWER,
       ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
+      TOUR_CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
+      CLOSE_REQUEST_OK,
+      CLOSE_REQUEST_REVISE,
       SCREEN_RECORD_ADD,
       WAIT_NUDGE,
       WAIT_NUDGE_ANSWERED,
@@ -1024,7 +1130,9 @@ export const BASE = defineBuiltin(
       MARK_REMOVE,
       PRINT_PREVIEW_UPDATE,
       PARTICIPANT_REQUEST,
+      PARTICIPANT_MODEL,
       PARTICIPANT_REJOIN,
+      TOUR_AI_MAKE,
       PARTICIPANT_ACCEPT,
       PARTICIPANT_DECLINE,
       PARTICIPANT_CANCEL,
@@ -1043,7 +1151,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_SHEET_NUMBERS,
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
-      BACKGROUND_PRINT,
+      PRINT_PREVIEW_BACKGROUND,
       BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
@@ -1070,9 +1178,23 @@ export const BASE = defineBuiltin(
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
-    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
-    // 受信トレイの区分は、この並びでタブに出る
-    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
+    enums: [BIRD_KIND, BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
+    // 受信トレイの区分は、この並びでタブに出る。鳥の種類と配色は、この並びで選ぶ所に出る
+    enumValues: [
+      ...BIRD_KIND_VALUES,
+      ...BIRD_PALETTE_VALUES,
+      EMOJI_SET_NOTO,
+      INBOX_QUESTION,
+      INBOX_AI,
+      INBOX_USER,
+      LEFT_SIDE_PANEL_LANDMARK,
+      SAMPLE_LOOK_LANDMARK,
+      ...MAIL_LANDMARKS,
+      MAIL_TOUR,
+      ...PAGE_TOUR_LANDMARKS,
+      ...PRESS_LANDMARKS,
+      PAGE_TOUR,
+    ],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -1096,7 +1218,7 @@ export const BASE = defineBuiltin(
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
-    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK, TOUR_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
       FOLLOW_ADMIN_BOOK,
@@ -1127,6 +1249,7 @@ export const BASE = defineBuiltin(
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
       CHOOSES_PAGE_CHECK,
+      DRAWS_CONNECTOR_CHECK,
       PROP_NAMES_CHECK,
       SCRAP_FRAME_CHECK,
       FAMILY_TITLE_CHECK,
@@ -1147,6 +1270,8 @@ export const BASE = defineBuiltin(
       SHOWN_ROWS_CHECK,
       SHOWN_ROWS_COMMANDS_CHECK,
       EXAMPLES_CHECK,
+      USAGE_TOUR_CHECK,
+      TOUR_EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
@@ -1165,6 +1290,7 @@ export const BASE = defineBuiltin(
       BOOK_SCREEN_CLOSE,
       SPLIT_BACK,
       SCREEN_CANCEL,
+      PAGE_OPEN_SPLIT,
       STAGE_SPLIT,
       STAGE_UNSPLIT,
       STAGE_CLOSE,
@@ -1173,7 +1299,6 @@ export const BASE = defineBuiltin(
       BACKGROUND_EDIT,
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
-      BACKGROUND_PRINT_SET,
       BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
@@ -1234,6 +1359,7 @@ export const BASE = defineBuiltin(
       MAILBOX_PICK_MOVE,
       TOUR_MOVE,
       TOUR_END_ASK,
+      USAGE_TOURS_OPEN,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1281,6 +1407,7 @@ export const BASE = defineBuiltin(
       LIBRARY_RENAME_DIALOG,
       LIBRARY_REMOVE_DIALOG,
       SETTINGS_DIALOG,
+      USAGE_TOURS_DIALOG,
       JOIN_REQUEST_DIALOG,
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
@@ -1292,6 +1419,7 @@ export const BASE = defineBuiltin(
       TOOL_BEFORE_BIRD,
       SUBMITTED_SHOWN,
       ...SEARCH_STATES,
+      LAST_CONNECTOR,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
@@ -1322,6 +1450,7 @@ export const BASE = defineBuiltin(
       NOTE_LAST_RECIPIENT,
       NOTE_STAND,
       ...CONTEXT_MENU_STATES,
+      HELD_PICKER,
       WIDE_SEARCH_MODE,
     ],
     keyScopes: [
@@ -1368,12 +1497,12 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-theme": typeof PAGE_THEME
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
-    "@matomezu/base:background-print": typeof BACKGROUND_PRINT
     "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME
     "@matomezu/base:print-preview-page-name": typeof PRINT_PREVIEW_PAGE_NAME
+    "@matomezu/base:print-preview-background": typeof PRINT_PREVIEW_BACKGROUND
   }
   interface UserSettingTable {
     "@matomezu/base:lang": typeof LANG
@@ -1397,15 +1526,63 @@ declare module "../../core/catalog" {
     "@matomezu/base:emoji-set": typeof USER_EMOJI_SET
   }
   interface EnumTable {
+    "@matomezu/base:bird-kind": typeof BIRD_KIND
+    "@matomezu/base:bird-palette": typeof BIRD_PALETTE
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
     "@matomezu/base:landmark": typeof LANDMARK
+    "@matomezu/base:tour-picture": typeof TOUR_PICTURE
+    "@matomezu/base:usage-tour": typeof USAGE_TOUR
   }
-  interface EnumValueTable {
+  interface EnumValueTable extends BirdKindTable, BirdPaletteTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
-    "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
+    "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_LANDMARK
+    "@matomezu/base:sample-look": typeof SAMPLE_LOOK_LANDMARK
+    "@matomezu/base:mailbox-whole": typeof MAILBOX_WHOLE_LANDMARK
+    "@matomezu/base:inbox-tabs": typeof INBOX_TABS_LANDMARK
+    "@matomezu/base:inbox-list": typeof INBOX_LIST_LANDMARK
+    "@matomezu/base:mail-opened": typeof MAIL_OPENED_LANDMARK
+    "@matomezu/base:inbox-question-tab": typeof INBOX_QUESTION_TAB_LANDMARK
+    "@matomezu/base:outbox-write": typeof OUTBOX_WRITE_LANDMARK
+    "@matomezu/base:inbox-ai-tab": typeof INBOX_AI_TAB_LANDMARK
+    "@matomezu/base:inbox-people-tab": typeof INBOX_PEOPLE_TAB_LANDMARK
+    "@matomezu/base:mail-row": typeof MAIL_ROW_LANDMARK
+    "@matomezu/base:mail-check": typeof MAIL_CHECK_LANDMARK
+    "@matomezu/base:mail-check-all": typeof MAIL_CHECK_ALL_LANDMARK
+    "@matomezu/base:mail-remove-checked": typeof MAIL_REMOVE_CHECKED_LANDMARK
+    "@matomezu/base:mail-sender-line": typeof MAIL_SENDER_LINE_LANDMARK
+    "@matomezu/base:mail-text": typeof MAIL_TEXT_LANDMARK
+    "@matomezu/base:mail-open-button": typeof MAIL_OPEN_BUTTON_LANDMARK
+    "@matomezu/base:question-open-button": typeof QUESTION_OPEN_BUTTON_LANDMARK
+    "@matomezu/base:mail-tour": typeof MAIL_TOUR
+    "@matomezu/base:page-tour": typeof PAGE_TOUR
+    "@matomezu/base:library-new": typeof LIBRARY_NEW_LANDMARK
+    "@matomezu/base:stage-page": typeof STAGE_PAGE_LANDMARK
+    "@matomezu/base:tool-switch": typeof TOOL_SWITCH_LANDMARK
+    "@matomezu/base:tool-switch-to-bird": typeof TOOL_SWITCH_TO_BIRD_LANDMARK
+    "@matomezu/base:note-send": typeof NOTE_SEND_BUTTON_LANDMARK
+    "@matomezu/base:note-direct-tab": typeof NOTE_DIRECT_TAB_LANDMARK
+    "@matomezu/base:note-hand-by-admin": typeof NOTE_HAND_BY_ADMIN_LANDMARK
+    "@matomezu/base:note-practice-recipient": typeof NOTE_PRACTICE_RECIPIENT_LANDMARK
+    "@matomezu/base:note-hand-direct": typeof NOTE_HAND_DIRECT_LANDMARK
+    "@matomezu/base:inbox-question-tab-to-open": typeof INBOX_QUESTION_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:inbox-ai-tab-to-open": typeof INBOX_AI_TAB_TO_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-row": typeof TOUR_MAIL_ROW_LANDMARK
+    "@matomezu/base:tour-mail-open": typeof TOUR_MAIL_OPEN_LANDMARK
+    "@matomezu/base:tour-mail-close-ok": typeof TOUR_MAIL_CLOSE_OK_LANDMARK
+    "@matomezu/base:book-name": typeof BOOK_NAME_LANDMARK
+    "@matomezu/base:toolbox": typeof TOOLBOX_LANDMARK
+    "@matomezu/base:undo-redo": typeof UNDO_REDO_LANDMARK
+    "@matomezu/base:bird-tool": typeof BIRD_TOOL_LANDMARK
+    "@matomezu/base:bird-told": typeof BIRD_TOLD_LANDMARK
+    "@matomezu/base:tell-stand": typeof TELL_STAND_LANDMARK
+    "@matomezu/base:page-tabs": typeof PAGE_TABS_LANDMARK
+    "@matomezu/base:footer-row": typeof FOOTER_ROW_LANDMARK
+    "@matomezu/base:add-page": typeof ADD_PAGE_LANDMARK
+    "@matomezu/base:opened-menu": typeof OPENED_MENU_LANDMARK
+    "@matomezu/base:right-press-menu": typeof RIGHT_PRESS_MENU_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1444,6 +1621,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-remove": typeof LIBRARY_REFERENCE_REMOVE
     "@matomezu/base:page-create": typeof PAGE_CREATE
     "@matomezu/base:example-copy": typeof EXAMPLE_COPY
+    "@matomezu/base:page-tour-book-make": typeof PAGE_TOUR_BOOK_MAKE
     "@matomezu/base:page-create-over": typeof PAGE_CREATE_OVER
     "@matomezu/base:entry-trash": typeof ENTRY_TRASH
     "@matomezu/base:entry-restore": typeof ENTRY_RESTORE
@@ -1458,6 +1636,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:note-talked": typeof NOTE_TALKED
     "@matomezu/base:note-remove": typeof NOTE_REMOVE
     "@matomezu/base:mail-send": typeof MAIL_SEND
+    "@matomezu/base:tour-mails-make": typeof TOUR_MAILS_MAKE
     "@matomezu/base:mail-seen": typeof MAIL_SEEN
     "@matomezu/base:mail-visited": typeof MAIL_VISITED
     "@matomezu/base:mail-remove": typeof MAIL_REMOVE
@@ -1472,13 +1651,18 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN
+    "@matomezu/base:tour-answer-sheet-submit": typeof TOUR_ANSWER_SHEET_SUBMIT
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
     "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
     "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
+    "@matomezu/base:tour-close-request-open": typeof TOUR_CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
+    "@matomezu/base:close-request-ok": typeof CLOSE_REQUEST_OK
+    "@matomezu/base:close-request-revise": typeof CLOSE_REQUEST_REVISE
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
     "@matomezu/base:wait-nudge-answered": typeof WAIT_NUDGE_ANSWERED
@@ -1487,7 +1671,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:mark-remove": typeof MARK_REMOVE
     "@matomezu/base:print-preview-update": typeof PRINT_PREVIEW_UPDATE
     "@matomezu/base:participant-request": typeof PARTICIPANT_REQUEST
+    "@matomezu/base:participant-model": typeof PARTICIPANT_MODEL
     "@matomezu/base:participant-rejoin": typeof PARTICIPANT_REJOIN
+    "@matomezu/base:tour-ai-make": typeof TOUR_AI_MAKE
     "@matomezu/base:participant-accept": typeof PARTICIPANT_ACCEPT
     "@matomezu/base:participant-decline": typeof PARTICIPANT_DECLINE
     "@matomezu/base:participant-cancel": typeof PARTICIPANT_CANCEL
@@ -1533,6 +1719,7 @@ declare module "../../core/catalog" {
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
     "@matomezu/base:admin-book": typeof ADMIN_BOOK
+    "@matomezu/base:tour-book": typeof TOUR_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF
@@ -1615,6 +1802,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-pick-move": typeof MAILBOX_PICK_MOVE
     "@matomezu/base:tour-move": typeof TOUR_MOVE
     "@matomezu/base:tour-end-ask": typeof TOUR_END_ASK
+    "@matomezu/base:usage-tours-open": typeof USAGE_TOURS_OPEN
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
@@ -1650,7 +1838,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-edit": typeof BACKGROUND_EDIT
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
-    "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
     "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
@@ -1678,6 +1865,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-delete": typeof BINDER_DELETE
     "@matomezu/base:page-add-after": typeof PAGE_ADD_AFTER
     "@matomezu/base:page-duplicate": typeof PAGE_DUPLICATE_COMMAND
+    "@matomezu/base:page-open-split": typeof PAGE_OPEN_SPLIT
     "@matomezu/base:page-delete": typeof PAGE_DELETE
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS
     "@matomezu/base:page-settings-of": typeof PAGE_SETTINGS_OF
@@ -1709,6 +1897,7 @@ declare module "../../core/catalog" {
   }
   interface PluginStateTable {
     "@matomezu/base:search": typeof SEARCH_STATE
+    "@matomezu/base:last-connector": typeof LAST_CONNECTOR
     "@matomezu/base:note-last-recipient": typeof NOTE_LAST_RECIPIENT
     "@matomezu/base:note-stand": typeof NOTE_STAND
     "@matomezu/base:search-at": typeof SEARCH_AT_STATE
@@ -1749,6 +1938,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-picked": typeof MAILBOX_PICKED
     "@matomezu/base:mailbox-tab": typeof MAILBOX_TAB
     "@matomezu/base:pressed-anchor": typeof PRESSED_ANCHOR
+    "@matomezu/base:held-picker": typeof HELD_PICKER
   }
   interface KeyScopeTable {
     "@matomezu/base:right-side-panel": typeof RIGHT_SIDE_PANEL_KEY_SCOPE // 右サイドパネルの中にフォーカスがある間のキー
@@ -1790,5 +1980,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
     "@matomezu/base:type-settings-dialog": typeof TYPE_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
+    "@matomezu/base:usage-tours": typeof USAGE_TOURS_DIALOG
   }
 }

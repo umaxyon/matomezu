@@ -151,6 +151,16 @@ export function latestSheet(sheets: readonly AnswerSheet[]): AnswerSheet | typeo
   return latest
 }
 
+// サブミットした物が無いとき
+export const NO_ANSWER_RECEIPT = "no-answer-receipt"
+
+// アンサー控え receipts のうち、一番あとにサブミットした物
+export function latestReceipt(receipts: readonly AnswerReceipt[]): AnswerReceipt | typeof NO_ANSWER_RECEIPT {
+  let latest: AnswerReceipt | typeof NO_ANSWER_RECEIPT = NO_ANSWER_RECEIPT
+  for (const x of receipts) if (latest === NO_ANSWER_RECEIPT || x.submittedAt >= latest.submittedAt) latest = x
+  return latest
+}
+
 // 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
 export const NO_ASKED_PAGES: readonly ItemPage[] = []
 

@@ -1,11 +1,30 @@
-// 一覧の行に出す時刻の形（郵便箱と更新の画面が使う。「〜前」の形は elapsed.ts）
+// 画面に出す時刻と数の形。どれも画面の言語 lang の書き方で書く（ブラウザの言語でなく。時刻はその環境の時刻帯か timeZone で）。「〜前」の形は elapsed.ts
 
-// 時点 at（ISO の時刻）を、今 now から見た短い形にする: 同じ日なら「時:分」、ほかは「月/日 時:分」（その環境の時刻で）
-export function shownTime(at: string, now: Date): string {
+const format = (at: string, lang: string, options: Intl.DateTimeFormatOptions): string => {
+  const d = new Date(at)
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat(lang, options).format(d)
+}
+
+// 日付と時刻（2026/12/14 02:03・14.12.2026, 02:03 など）
+export const dateTimeText = (at: string, lang: string, timeZone?: string): string =>
+  format(at, lang, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone })
+
+// 時刻だけ（02:03・02:03 AM など）
+export const timeText = (at: string, lang: string, timeZone?: string): string =>
+  format(at, lang, { hour: "2-digit", minute: "2-digit", timeZone })
+
+// 数（1,000・1.000 など）
+export const numberText = (n: number, lang: string): string => new Intl.NumberFormat(lang).format(n)
+
+// 一覧の行に出す短い形（郵便箱と更新の画面が使う）: 時点 at が今 now と同じ日なら時刻だけ、ほかは月日と時刻
+export function shownTime(at: string, now: Date, lang: string): string {
   const d = new Date(at)
   if (Number.isNaN(d.getTime())) return ""
-  const hm = `${d.getHours().toString()}:${d.getMinutes().toString().padStart(2, "0")}`
   const sameDay =
     d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
-  return sameDay ? hm : `${(d.getMonth() + 1).toString()}/${d.getDate().toString()} ${hm}`
+  return format(at, lang, {
+    ...(sameDay ? {} : { month: "numeric", day: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  })
 }
