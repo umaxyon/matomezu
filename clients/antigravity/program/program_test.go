@@ -214,3 +214,33 @@ func TestHooksCallMatomezu(t *testing.T) {
 		}
 	}
 }
+
+// 空の CLIプロンプトは、一番下の行の「? for shortcuts」で見る（ターンの間・許可の画面・コマンドの一覧は「esc to cancel」、字があるときは何も出ない）
+func TestPromptShown(t *testing.T) {
+	status := "                    auto · Gemini Neon · high"
+	cases := []struct {
+		rows []string
+		want bool
+	}{
+		{[]string{">", "─────", "? for shortcuts" + status, ""}, true},
+		{[]string{">", "─────", "esc to cancel" + status}, false},
+		{[]string{"> x", "─────", status}, false},
+		{nil, false},
+	}
+	for _, c := range cases {
+		if got := PromptShown(c.rows); got != c.want {
+			t.Errorf("PromptShown(%q) = %v, want %v", c.rows, got, c.want)
+		}
+	}
+}
+
+// サブエージェントの会話のフックは、一番上の会話のターンの頭にも終わりにもしない
+func TestRunEventSubagent(t *testing.T) {
+	sub := Input{ConversationID: "child", RootConversationID: "root"}
+	for _, name := range []string{"PreInvocation", "Stop"} {
+		sub.HookEventName = name
+		if got := RunEvent(sub); got != RunEventTool {
+			t.Errorf("%s of a subagent: %s, want %s", name, got, RunEventTool)
+		}
+	}
+}
