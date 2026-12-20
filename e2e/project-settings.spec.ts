@@ -46,7 +46,7 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
   const doneSwitch = dialog.getByRole("switch", { name: "完了レーンにする" })
   const workingSwitch = dialog.getByRole("switch", { name: "作業中レーンにする" })
   await dialog.locator('[title="見直し"]').click()
-  // 最初のプロジェクトの作業中のレーンなら、先に作業中の印を切る（作業中の間は完了にできない）
+  // 最初のプロジェクトの作業中のレーンなら、先に作業中のスイッチを切る（作業中の間は完了にできない）
   if (await workingSwitch.isChecked()) {
     await expect(doneSwitch).toBeDisabled()
     await workingSwitch.click()
@@ -71,7 +71,16 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
   await workingSwitch.click()
   await expect(workingSwitch).toBeChecked()
   await expect(doneSwitch).toBeDisabled()
+  // 作業中のレーンもプロジェクトに 1 つ: ほかのレーンに付けると確かめ、変更すると前のレーンのスイッチが切れる
+  await dialog.locator(`[title="${firstName}"]`).click()
+  await expect(workingSwitch).not.toBeChecked()
   await workingSwitch.click()
+  await page
+    .getByRole("alertdialog", { name: "作業中レーンに「見直し」が設定されています。変更しますか？" })
+    .getByRole("button", { name: "変更する" })
+    .click()
+  await expect(workingSwitch).toBeChecked()
+  await dialog.locator('[title="見直し"]').click()
   await expect(workingSwitch).not.toBeChecked()
   await doneSwitch.click()
   await expect(doneSwitch).toBeChecked()
@@ -197,6 +206,31 @@ test("プロジェクト設定で追加した行の名前は、1 文字ずつ打
   }
 })
 
+test("プロジェクト設定のタグ・レーンの名前は、幅の上限（全角の字は 1.6、ほかは 1 で 16）を超えて打てない", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  for (const [tab, add, field] of [
+    ["チケットタグ", "タグ追加", "タグ名"],
+    ["レーン", "レーン追加", "レーン名"],
+  ] as const) {
+    await dialog.getByRole("tab", { name: tab }).click()
+    await dialog.getByRole("button", { name: add }).click()
+    const input = dialog.getByRole("textbox", { name: field })
+    await input.fill("あいうえおかきくけこさ")
+    await expect(input).toHaveValue("あいうえおかきくけこ")
+    await input.fill("abcdefghijklmnopq")
+    await expect(input).toHaveValue("abcdefghijklmnop")
+    await input.fill("abcdあいうえおかきく")
+    await expect(input).toHaveValue("abcdあいうえおかき")
+    await input.press("Escape")
+  }
+})
+
 test("全般の「優先度を出す」「規模を出す」を切って保存すると、チケットカードの右下に優先度もチケットボリュームも出ない", async ({
   page,
 }) => {
@@ -252,4 +286,61 @@ test("全般のタブの［エクスポート］で、プロジェクトアー�
   const head = readFileSync(file).subarray(0, 2).toString()
   expect(head).toBe("PK")
   await expect(dialog).toBeVisible()
+})
+
+// 入力Form の補助のボタンの並びは窓の上に重ねて置くので、ダイアログの中をスクロールして入力Form が隠れたら見せない。
+// 戻すと入力Form の右の端にまた出て、押すと補助が開く。開いた補助は、入力Form が隠れたら閉じる
+test("プロジェクト設定の中をスクロールしてプロジェクト名が隠れると絵文字のボタンが見えず、戻すと押せて絵文字パネルが開き、また隠れるとパネルは閉じる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  if ((await storedRecords<{ id: string }>(page.request, PROJECT)).length === 0) await addProject(page)
+  const first = (await storedRecords<{ id: string }>(page.request, PROJECT))[0]!
+  await page.locator(`[data-board="${first.id}"]`).getByRole("button", { name: "プロジェクト設定" }).click()
+  const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
+  const field = dialog.getByRole("textbox", { name: "プロジェクト名" })
+  const button = dialog.getByRole("button", { name: "絵文字", exact: true })
+  // translate のあるダイアログ（窓に重ねて置く並びは、そのダイアログを基準に置かれる）
+  await dialog.evaluate(d => {
+    ;(d as HTMLElement).style.translate = "60px 30px"
+  })
+  // 開いたときに焦点が入っていれば、一度外して入り直し、translate を足した後で並びを出す
+  await field.click()
+  await field.blur()
+  await expect(button).toHaveCount(0)
+  await field.click()
+  // 並びは入力Form の右の端の少し内側の縦の真ん中
+  const sits = async () => {
+    const f = (await field.boundingBox())!
+    const b = (await button.boundingBox())!
+    expect(b.x + b.width).toBeLessThan(f.x + f.width)
+    expect(b.x + b.width).toBeGreaterThan(f.x + f.width - 10)
+    expect(b.y + b.height / 2).toBeCloseTo(f.y + f.height / 2, 0)
+  }
+  await expect(button).toBeVisible()
+  await sits()
+  // 入力Form のスクロールする祖先を低くして、下までスクロールする（窓の大きさに依らず入力Form が隠れるように）
+  const scrollTo = (end: boolean) =>
+    field.evaluate((f, end) => {
+      let el = f.parentElement
+      while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement
+      if (!el) throw new Error("スクロールする祖先が無い")
+      el.style.maxHeight = "120px"
+      el.scrollTop = end ? el.scrollHeight : 0
+    }, end)
+  await scrollTo(true)
+  await expect(field).toBeFocused()
+  await expect(button).toBeHidden()
+  await scrollTo(false)
+  await expect(button).toBeVisible()
+  await sits()
+  await button.click()
+  const panel = page.getByRole("dialog", { name: "絵文字" })
+  await expect(panel).toBeVisible()
+  await expect(button).toBeVisible()
+  // 開いた絵文字パネルは、入力Form がスクロールで隠れたら閉じ、焦点は入力Form に戻る
+  await scrollTo(true)
+  await expect(panel).toHaveCount(0)
+  await expect(field).toBeFocused()
 })

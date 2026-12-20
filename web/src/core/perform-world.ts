@@ -135,7 +135,7 @@ function targetPageIn(
 }
 
 // アクション id（対象 target）が読む物のうち、状態 world が中身を持っていないページの id（持っていれば空）。
-// 書庫が対象なら書庫の全部、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
+// 書庫が対象なら書庫の全部（readsPages でページメタだけを読むと名乗ったアクションなら無し、読むブックを答えるアクションならそのブック）、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
 // レコードが対象なら引数から答えた読むだけのブック
 function unheldFor(
   catalog: CoreCatalog,
@@ -145,6 +145,15 @@ function unheldFor(
   args: unknown,
   on: ActionOn | undefined,
 ): readonly string[] {
+  const readsPages = target === "library" ? catalog.actions.get(id)?.readsPages : undefined
+  if (readsPages === "meta") return []
+  if (readsPages !== undefined) {
+    const parsed = catalog.actions.get(id)?.args.safeParse(args)
+    // 引数の形が合わなければ、行うときに断る
+    return parsed?.success
+      ? (readsPages as (args: unknown) => readonly string[])(parsed.data).flatMap(b => unheldIn(world, b))
+      : []
+  }
   if (target === "library") return Object.values(world.pages).flatMap(p => (isHeld(p) ? [] : [p.id]))
   if (target === "book") return unheldIn(world, (on && "book" in on ? on.book : undefined) ?? "")
   if (target === "annotations" && on && ("record" in on || "book" in on)) return []
@@ -361,8 +370,22 @@ function performed(
 ): PerformedIn {
   // 名前を引く決まりは、どの対象のアクションにも、状態の利用者の設定から入れる
   const naming = namingOf(given.catalog, world.settings)
-  const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
+  const { inWindowOnly, ...common } = given
+  const windowOnly = given.catalog.actions.get(id)?.windowOnly
+  const ctx: ActionContext = {
+    ...common,
+    ...(windowOnly && inWindowOnly ? { inWindowOnly } : {}),
+    naming,
+    ...settingIn(given.catalog, world.settings, id),
+    ...inputsOf(world),
+  }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
+  if (windowOnly && !inWindowOnly)
+    return {
+      ok: false,
+      reason: "refused",
+      detail: `${id} is done only in a window, while its writes stay in the window (during a usage tour)`,
+    }
   const born = bornOf(ctx.catalog, world, ctx.catalog.actions.get(id))
   const wrongOn = onRefusal(ctx.catalog, target, on)
   if (wrongOn) return wrongOn

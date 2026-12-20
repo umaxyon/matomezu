@@ -3,6 +3,7 @@ package main
 // Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -93,8 +94,9 @@ type claudeHookCmd struct {
 	Prompt     claudePromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
 	Model      claudeModelCmd      `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
 	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
+	Edit       claudeEditCmd       `cmd:"" help:"PreToolUse of the tools that edit files: tell matomezu the Git worktree of the file, and, when another AI is in that worktree, tell this AI to check with it (the edit is not stopped)."`
 	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
-	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse and PermissionRequest: tell matomezu how much context the session uses, read from its transcript, and that a tool was used or the user is asked for leave to use one (prints nothing: the user is asked as usual)."`
+	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
 }
 
 type claudeStopCmd struct{}
@@ -203,6 +205,29 @@ func (claudeModelCmd) Run() error {
 }
 
 type claudePermissionCmd struct{}
+type claudeEditCmd struct{}
+
+// Run は、ファイルを編集するツール（Edit・Write・MultiEdit・NotebookEdit）を使う前に、編集先の worktree を常駐に知らせ、答えの文を AI に渡す
+func (claudeEditCmd) Run() error {
+	claudeDev()
+	hook := stdinHook()
+	hook.Host = hookHost(claudeprogram.HooksSendHost)
+	var in struct {
+		FilePath     string `json:"file_path"`
+		NotebookPath string `json:"notebook_path"`
+	}
+	_ = json.Unmarshal(hook.ToolInput, &in)
+	var paths []string
+	for _, p := range []string{in.FilePath, in.NotebookPath} {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	if notice := worktreeEditNotice(hook, paths, runningAPI("api/ai/worktree-edit")); notice != "" {
+		_, _ = os.Stdout.Write(hookContextOutput("PreToolUse", notice))
+	}
+	return nil
+}
 
 // Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える（常駐を使わない）
 func (claudePermissionCmd) Run() error {

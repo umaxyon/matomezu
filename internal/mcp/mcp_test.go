@@ -435,6 +435,17 @@ func TestNoticeHeaderIsAddedToEveryTool(t *testing.T) {
 	}
 }
 
+// 1 つの呼び出しの中で常駐の返事に 2 度載った知らせは、どちらも返事に載る
+func TestNoticesOfOneCallAreAllKept(t *testing.T) {
+	c := &conn{}
+	for _, text := range []string{"one", "two"} {
+		c.heard(http.Header{"X-Matomezu-Notice": {url.QueryEscape(text)}})
+	}
+	if c.notice != "one\ntwo" {
+		t.Fatalf("notice = %q", c.notice)
+	}
+}
+
 // read_records は、渡された取り方だけを常駐への問い合わせにする（値・数・値が無いという条件・件数・続き・何件かの id・載せない物の扱い）
 func TestReadRecordsQueries(t *testing.T) {
 	api := &fakeAPI{}
@@ -498,6 +509,17 @@ func TestSendMessagePassesToAndText(t *testing.T) {
 	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"すずめ","text":"hi"}}}`)
 	if textOf(got[0]) != `{"ok":true,"queued":true,"delivers":"unknown","alive":"unknown"}` {
 		t.Fatalf("old host = %v", got[0])
+	}
+	// 届かずに持ったら、持った理由（detail）も返す。そのほかの detail は返さない
+	api = &fakeAPI{answer: `{"ok":true,"queued":true,"delivers":"host-returns","detail":"the user of host B has no matomezu screen open now"}`}
+	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"すずめ","host":"B","text":"hi"}}}`)
+	if textOf(got[0]) != `{"ok":true,"queued":true,"delivers":"host-returns","alive":"unknown","detail":"the user of host B has no matomezu screen open now"}` {
+		t.Fatalf("held = %v", got[0])
+	}
+	api = &fakeAPI{answer: `{"ok":true,"queued":true,"delivers":"now","alive":"alive","detail":"x"}`}
+	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"すずめ","text":"hi"}}}`)
+	if textOf(got[0]) != `{"ok":true,"queued":true,"delivers":"now","alive":"alive"}` {
+		t.Fatalf("now = %v", got[0])
 	}
 	api = &fakeAPI{answer: `{"ok":false,"reason":"unknown-recipient","detail":"no AI is in a workroom named x; you can send to: すずめ"}`}
 	got = talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_message","arguments":{"to":"x","text":"hi"}}}`)

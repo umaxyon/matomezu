@@ -80,6 +80,14 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   checkSeen(): void
   // 窓が中身を持つステージエントリの id（core/held.ts の heldEntriesIn。ホストクライアントが常駐に名乗る。プラグインに渡す actions には入れない）
   heldEntries(): readonly string[]
+  // 窓の中だけの書き込みを始める: このあと窓で行うアクションは常駐に送らず窓の中だけで行い、常駐から読み直すたびに本物の上に行い直す（画面の履歴にも入れない）。
+  // 始める前に開いていたアクションバルクは、本物として送ってから始める。始めている間に呼んでも何もしない。base のフックが使う（プラグインに渡す actions には入れない）
+  startWindowOnly(): void
+  // 窓の中だけの書き込みを捨てる: 始めてから窓の中だけで行った物を全部消し、常駐から読んだ物（と、送り途中の本物の書き込み）の上の値に戻す。
+  // 始めていなければ何もしない。base のフックが使う（プラグインに渡す actions には入れない）
+  dropWindowOnly(): void
+  // 窓の中だけの書き込みを始めているか（ホストクライアントは、その間、窓に出ている物と中身を持つ物を常駐に知らせない）
+  windowOnly(): boolean
   // ブラウザのクリップボードのイベント（use。copy と cut はどちらも書く）が来たら呼ぶ: 待たせているコマンドがあれば、運ぶ物 transfer を常駐 host（窓の源）のクリップボードとして渡して行い、
   // 行ったか返す（ホストクライアントだけが使う。プラグインに渡す actions には入れない）
   clipboardEvent(use: ClipboardUse, transfer: ClipTransfer, host: string): boolean
@@ -166,6 +174,9 @@ export interface HostCalls {
   downloadText(name: string, text: string): void
   // 中身 file をファイル name にしてブラウザのダウンロードで落とす。base のフックを通して使う（プラグインに渡す actions には入れない）。落とせなければ投げる
   downloadFile(name: string, file: Blob): void
+  // 画面の文書と同じ所の url の中身を読む（HTML の書き出しが、アセットと字のファイルを中に入れるため）。base のフックを通して使う（プラグインに渡す actions には入れない）。
+  // 口が無いか、別の所の url か、読めなければ投げる
+  readFile(url: string): Promise<Blob>
   // 画像のバイト列をホストのアセットの置き場に置く（アクションの外。答えの id をページが指す）。base のフック useImportAsset を通して使う（プラグインに渡す actions には入れない）。
   // ホストが無いか、頼めなければ投げる
   putAsset(bytes: Blob): Promise<AssetPut>
@@ -213,6 +224,8 @@ export interface HostCalls {
   openInNewTab(url: string): void
   // 字の @font-face のファイルの URL。base のフック useFontsCss を通して使う。口が無ければ空
   fontsCss: string
+  // 字体 family（引用符の無い名前）のよく使う字を先に読む（初めてページを描くときに取りに行かない）。base が今の言語で頼む（プラグイン API には出さない）。口が無ければ何もしない
+  preloadFont(family: string): void
   // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
   log(text: string, ...more: unknown[]): void
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む。base のフックを通して使う。ホストが無いか、頼めなければ投げる

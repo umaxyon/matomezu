@@ -153,7 +153,7 @@ test("ツリーのように並べ方を描くときに決めるタイプは、�
   const page = testPage(TREE, "p1", { title: "1", root: { id: "r", caption: "根", children: [] } })
   const tree = testBook("t1", "木", [page])
   expect(filledSheets(store.catalog.core, page)).toBeNull()
-  expect(sheetsOfPage(store.catalog.core, page)).toEqual({
+  expect(sheetsOfPage(store.catalog.core, page, "auto")).toEqual({
     columns: 1,
     rows: 1,
     filled: new Set(["0,0"]),
@@ -166,7 +166,7 @@ test("可変ページのツリーとディレクトリ構成図で中身があ�
   const paper = { paper: "@matomezu/base:a4", orientation: "landscape" as const, grows: true as const }
   const children = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, caption: `子 ${i}` }))
   const treePage = testPage(TREE, "p1", { title: "1", ...paper, root: { id: "r", caption: "根", children } })
-  const t = sheetsOfPage(store.catalog.core, treePage)!
+  const t = sheetsOfPage(store.catalog.core, treePage, "auto")!
   expect(t.columns * t.rows).toBeGreaterThan(1)
   expect(t.filled?.size).toBeGreaterThan(1)
   const files = Array.from({ length: 80 }, (_, i) => ({ id: `f${i}`, kind: "file" as const, name: `file${i}.ts` }))
@@ -175,7 +175,7 @@ test("可変ページのツリーとディレクトリ構成図で中身があ�
     ...paper,
     root: { id: "r", kind: "folder" as const, name: "proj", children: files },
   })
-  const d = sheetsOfPage(store.catalog.core, dirPage)!
+  const d = sheetsOfPage(store.catalog.core, dirPage, "auto")!
   expect(d.rows).toBeGreaterThan(1)
   expect(d.filled?.has("0,1")).toBe(true)
 })
@@ -230,8 +230,8 @@ test("印刷のときの改ページ: ツリーとディレクトリ構成図の
   const last = Math.max(...laidDir.rows.map(r => r.y + r.h))
   expect(laidDir.divider?.to.y).toBeGreaterThanOrEqual(last)
   // ステージの暗くする印刷区画は、改ページの前の並べ方で数える（印刷の並べ方より印刷区画が増えない）
-  const printed = sheetsOfPage(store.catalog.core, dirPage)!
-  const screen = sheetsOfPage(store.catalog.core, dirPage, "screen")!
+  const printed = sheetsOfPage(store.catalog.core, dirPage, "auto")!
+  const screen = sheetsOfPage(store.catalog.core, dirPage, "auto", "screen")!
   expect(screen.rows).toBeLessThanOrEqual(printed.rows)
 })
 

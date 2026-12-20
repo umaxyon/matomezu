@@ -31,7 +31,7 @@ const palette = [
 ]
 
 // 出ている吹き出し（Tip が body かダイアログに描く物）
-const bubbles = () => [...document.querySelectorAll("[data-whole]")]
+const bubbles = () => [...document.querySelectorAll("[data-side][data-align]")]
 // Tip の押す物を包む箱を、窓の真ん中あたりにあると測らせる（上にも下にも入る）
 const atMiddle = (el: Element) => {
   Object.defineProperty(el, "getBoundingClientRect", {

@@ -376,9 +376,10 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "自動で整列…",
     "基本設定…",
     "図面設定…",
+    "書庫を開く",
   ])
-  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下と、自動で整列の下に区切り線
-  expect(within(menu).getAllByRole("separator")).toHaveLength(5)
+  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下と、自動で整列の下と、書庫を開くの上に区切り線
+  expect(within(menu).getAllByRole("separator")).toHaveLength(6)
   fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
   // 基本設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）
@@ -555,9 +556,10 @@ test("右クリックのメニューに出るコマンドが無ければ、メ�
 })
 
 test("ステージの上の行と下の行を右クリックしても、ブラウザのメニューを出さない", () => {
-  renderScreen()
-  const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、ブラウザのメニューを出さない
+  const store = renderScreen()
+  const tabs = screen.getByRole("tablist") // タブそのものの右クリックはページのメニュー（ページ一覧と同じ）。タブの列の何も無い所は、フッタ行のメニュー
   expect(fireEvent.contextMenu(tabs)).toBe(false)
+  act(() => store.actions.closeContextMenu())
   // コントロールセンターの道具の切り替えも後ろに描かれているので、ステージを並べたスクリーンの物を押す
   const bookScreen = screen.getByLabelText("ステージ").closest<HTMLElement>("[data-screen]")!
   const tool = within(bookScreen).getByRole("button", { name: "選択ツール" })

@@ -941,8 +941,13 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	if got := entries(); got != "map[b1:library-home p1:b1]" {
 		t.Fatalf("entries after page-remove = %s", got)
 	}
-	// ほかのページは無い（初めて起動しても、プロジェクトもプロジェクト情報のブックも作らない）
-	if pages, _ := h.tablesForTest(); len(pages) != 1 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
+	// バックヤードの原本を除くと、残るのは p1 だけ。
+	pages, _ := h.tablesForTest()
+	h.mu.Lock()
+	yard := yardEntriesHeld(h)
+	h.mu.Unlock()
+	pages = slices.DeleteFunc(pages, func(p storage.Page) bool { return yard[p.ID] })
+	if len(pages) != 1 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
 		t.Fatalf("pages after page-remove = %+v", pages)
 	}
 }
@@ -1208,10 +1213,10 @@ func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
 	if got != `{"current":"plain-screen","hidden":{"awaiting":[],"canSplit":true,"entry":{"kind":"book","id":"b1"},"page":"p1","stage":"s1","stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}]}}` {
 		t.Fatalf("view = %s", got)
 	}
-	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s1"}`, writerAI(t, s.URL)); !strings.Contains(body, `"ok":true`) {
+	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s1"}`, showingAI(t, s.URL)); !strings.Contains(body, `"ok":true`) {
 		t.Fatalf("show onto a hidden stage = %s", body)
 	}
-	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s9"}`, writerAI(t, s.URL)); !strings.Contains(body, `"no-stage"`) {
+	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s9"}`, showingAI(t, s.URL)); !strings.Contains(body, `"no-stage"`) {
 		t.Fatalf("show onto a stage that is not there = %s", body)
 	}
 }
@@ -1221,6 +1226,7 @@ func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
 func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
+	showingAI(t, s.URL)
 	writer := joinedAI(t, s)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b2", `{"book":`+strings.NewReplacer(`"id":"b1"`, `"id":"b2"`, `"id":"p1"`, `"id":"p2"`).Replace(drawing)+`,"base":0}`, nil)
@@ -1374,7 +1380,7 @@ func TestShowGoesToTheLastFocusedWindow(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	auth := writerAI(t, s.URL)
+	auth := showingAI(t, s.URL)
 	a, b := listen(t, s.URL), listen(t, s.URL)
 	next(t, a)
 	next(t, b)
@@ -1430,7 +1436,7 @@ func TestShowOpensABrowserWhenNoWindowIsThere(t *testing.T) {
 		return nil
 	}})
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	auth := writerAI(t, s.URL)
+	auth := showingAI(t, s.URL)
 	if _, got := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","split":true}`, auth); got != "{\"ok\":true,\"opened\":true}" {
 		t.Fatalf("show = %s", got)
 	}
@@ -1443,7 +1449,7 @@ func TestShowWithoutAWindowNorABrowser(t *testing.T) {
 	t.Parallel()
 	s := newServerWith(t, Options{URL: "http://screen/", Wait: 50 * time.Millisecond, Open: func(string) error { return nil }})
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
-	auth := writerAI(t, s.URL)
+	auth := showingAI(t, s.URL)
 	if _, got := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1"}`, auth); got != "{\"ok\":false,\"reason\":\"no-window\",\"url\":\"http://screen/\"}" {
 		t.Fatalf("show = %s", got)
 	}
@@ -2095,6 +2101,15 @@ func writerAI(t *testing.T, url string) map[string]string {
 	header := map[string]string{"Authorization": "Bearer secret", aiwire.ParticipantHeader: joined.Participant}
 	send(t, "GET", url+"/api/ai/books", "", header) // 最初の呼び出しの知らせ（participant-calls）を、窓をつなぐ前に済ませておく
 	return header
+}
+
+// showingAI は、writerAI の AI のヘッダ。利用者がワークフローの守り「AI に画面を開かせず、郵便で場所を知らせる」を Off にし、AI の show が通る
+func showingAI(t *testing.T, url string) map[string]string {
+	t.Helper()
+	if code, got := postPerform(t, url, `{"action":"@matomezu/workflow:save","args":{"project":"`+projectOf(t, url)+`","change":{"kind":"guard","guard":"showByMail","on":false}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workflow save = %d %s", code, got)
+	}
+	return writerAI(t, url)
 }
 
 func joinedAI(t *testing.T, s *httptest.Server) map[string]string {

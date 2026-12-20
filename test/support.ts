@@ -251,7 +251,7 @@ export function joinedWorkroom(store: Pick<ReturnType<typeof newStore>, "actions
     args: unknown,
     on?: { record: string },
   ) => { ok: boolean; result?: Record<string, string> }
-  const room = perform("@matomezu/base:workroom-add", { name, bird: "inko" }).result!.workroom!
+  const room = perform("@matomezu/base:workroom-add", { name, bird: "@matomezu/base:bird-kind-inko" }).result!.workroom!
   const who = perform("@matomezu/base:participant-request", {
     ai: "claude",
     model: "opus",

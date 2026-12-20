@@ -1,15 +1,22 @@
 // ブックと書庫の確かめと整え: 残したブック・フォルダの行の確かめ・システムフォルダ・読めない物のフォルダへの出し入れと完全に消す行。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { checkBooks, checkOutsidePages } from "../core/book-read"
+import { catalogBooksOf, checkBooks, checkOutsidePages } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entry-titles"
 import { fail } from "../core/errors"
+import type { Folder } from "../core/folders"
 import { BROKEN, backyardIdOf, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
-import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/library-settle"
+import {
+  purgedRows,
+  type RowWrites,
+  removedCatalogRows,
+  settleLibrary,
+  unreadableWarning,
+} from "../core/library-settle"
 import { entryGoneChanges } from "../core/mediator"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
@@ -162,7 +169,10 @@ export function purgedRowsOf(of: Assembled, pages: string, folders: string, id: 
 
 // 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコードを消す変わりと、それを指す値を直す変わり（core/mediator の entryGoneChanges。
 // 常駐が同じ書き込みで書く。無ければ空の組）。直した形が種類の形に合わなければ投げる（その書き込みをしない）
-function boundRecordsOf(catalog: CoreCatalog, writes: RowWrites): { records?: readonly RecordChange[] } {
+function boundRecordsOf(
+  catalog: CoreCatalog,
+  writes: Pick<RowWrites, "removedPages" | "removedFolders">,
+): { records?: readonly RecordChange[] } {
   const source = hostSource({})
   if (!source) return {}
   const out = entryGoneChanges(catalog, source, [...writes.removedPages, ...writes.removedFolders])
@@ -227,3 +237,11 @@ function applied(
 export const warnedPluginsOf = (catalog: Catalog): string[] => [
   ...new Set(warningsOf(catalog).flatMap(n => (n.plugin === "" ? [] : [n.plugin]))),
 ]
+
+// アンインストールで消す原本は配布元から決める。無効なプラグインの原本も対象。
+export function catalogRowsOf(catalog: CoreCatalog, rows: string, plugin: string): string {
+  const folders = JSON.parse(rows) as Folder[]
+  if (!plugin) return JSON.stringify(catalogBooksOf(catalog, folders))
+  const { books, writes } = removedCatalogRows(catalog, folders, plugin)
+  return JSON.stringify({ ok: true, books, ...rowWrites(writes), ...boundRecordsOf(catalog, writes) })
+}

@@ -56,6 +56,8 @@ type Input struct {
 	MetaPages   []json.RawMessage `json:"metaPages,omitempty"`
 	MetaFolders []json.RawMessage `json:"metaFolders,omitempty"`
 	Settings    json.RawMessage   `json:"settings"`
+	// UserLang は利用者の窓の今の言語（Hub.UserLang）。設定で言語を選んでいないときの、AI やホストが頼んだアクションの言語（空なら英語）
+	UserLang string `json:"userLang,omitempty"`
 	// Annotations は Pages のページのアノテーション（ページの id → 並び。アノテーションの有るページの分）
 	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
 	// Records は対象の定義が足した種類のレコード（種類の id → id → レコード。アクションごとの宛先のレコードの和）。Counters は対象の種類の、区切り → 次の番号（アクションごとの対象の種類の和）
@@ -66,6 +68,7 @@ type Input struct {
 	// Received は、レシーバーを届いた 1 通から行うときだけの、その 1 通（バルクはそのレシーバー 1 つ）
 	Received *Received `json:"received,omitempty"`
 	// TalkedWorkroom は、利用者トリガートークのときに行うときだけの、話した AI のワークルームの id（入っていなければ "none"）
+	CatalogValue   string `json:"catalogValue,omitempty"`
 	TalkedWorkroom string `json:"talkedWorkroom,omitempty"`
 	// TimeoutSec は、アクションを待つ秒数（0 なら DefaultTimeoutSec。MaxTimeoutSec まで）。走った時間がこれを超えたら打ち切って断る
 	TimeoutSec int `json:"-"`

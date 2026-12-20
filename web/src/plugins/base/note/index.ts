@@ -400,6 +400,7 @@ export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
   quote?: string
+  text?: string // 書き始めの本文（引用でなく、利用者がそのまま送れる文。quote があればそちら）
   request?: NoteRequest
   noBird?: true
 }
@@ -472,7 +473,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
     anchors,
     texts: {},
     workroom: lastRecipient(ctx),
-    text: arg.quote ?? "",
+    text: arg.quote ?? arg.text ?? "",
     ...quote,
     removeOnRead: true,
     ...(arg.request ? { request: arg.request } : {}),
@@ -615,6 +616,14 @@ export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_P
 }
 
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
+
+// ワンタッチ操作で伝言を送るときは、ボタンの文言を先頭に置いた 1 通の伝言にする
+export function quickNoteOf(stand: NewNoteState, workroom: string, label: string) {
+  if (!isRecordOn(stand.on)) return null
+  const text = stand.text.trim() ? `${label}\n${stand.text}` : label
+  const note = noteSendOf({ ...stand, workroom, text }, undefined, NO_PAGE)
+  return note?.action === NOTE_ADD.id ? { ...note, on: stand.on } : null
+}
 
 // スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
 // 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する

@@ -203,7 +203,7 @@ function placed(catalog: CoreCatalog, library: Library, stage: Stage, place: Sta
   let next = fresh
   if (book) {
     next = openBook(catalog, next, book)
-    if (place.reference !== null) next = openReference(next, book, place.reference, place.page ?? undefined)
+    if (place.reference !== null) next = openReference(library, next, book, place.reference, place.page ?? undefined)
     else if (place.page !== null) next = openPage(catalog, next, book, place.page)
     else if (place.binder !== null) next = openBinder(catalog, next, book, place.binder)
   } else if (outside?.kind === "page") next = openOutsidePage(catalog, next, outside)
@@ -222,6 +222,9 @@ function placed(catalog: CoreCatalog, library: Library, stage: Stage, place: Sta
       ...next,
       opened: { ...now, area: was.area, origin: was.origin },
     }
+  // 同じステージエントリを開いたままなら（ブラウザの戻る・進むなど）、開いたページの並びも保つ（今開いたページを一番新しく）
+  if (now !== NOTHING_OPENED && sameData(openedEntry(was), now.outermost))
+    next = { ...next, openedPages: [...new Set([...next.openedPages, ...stage.openedPages])] }
   // ずらす量は、ほかの操作と同じく範囲に収める（表示領域を測るまでは収めない）。初めの位置には合わせない（場所のずらす量が 0 のときも）
   const zoomed = { ...stopStart(next), zoom: zoomInRange(place.zoom) }
   return panBy(zoomed, place.pan.x - zoomed.pan.x, place.pan.y - zoomed.pan.y)

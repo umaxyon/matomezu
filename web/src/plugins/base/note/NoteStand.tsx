@@ -2,17 +2,17 @@
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、初めの送り先が決まっていれば個別指示、管理者がいれば管理者経由）を出す。
-// 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言の伝言を管理者へ付ける）。
-// 個別指示は、レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
+// 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言に本文と画像を添えて管理者へ伝える）。
+// 個別指示は、書きかけがあれば操作と一緒に選んだ送り先へ伝言を付ける。レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
 // その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空か、四角で囲んだ字の引用のままの間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 送り先が空室か、管理者経由で管理者がいなければ、理由を出し、示すも伝言も押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
 // 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、送り先が空室ならその理由、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
-// Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
+// Esc で書きかけを捨てて閉じる。スタンドの外（ツアーの幕と、入力補助パネルの中は数えない）を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
-import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
 import type { BookOn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -31,22 +31,32 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useStageHere } from "../../../ui/scope"
 import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
-import { usePage, useUserSetting } from "../../../ui/view-hooks"
+import { useActions, useCoreCatalog, usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { MARK_ADD } from "../mark"
 import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
+import { TourAISchema } from "../participant/tour-ai"
 import { aboutKey } from "../screen-record"
 import { useAnchoredBooks, useHeldRegions } from "../stand/anchor-context"
-import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
+import { AnchorFocus, AnchorFrame, Stand, StandAt } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
+import { useLastMade } from "../usage-tour/last-made"
+import { BIRD_TOLD_LANDMARK, TELL_STAND_LANDMARK } from "../usage-tour/page-tour-landmarks"
+import {
+  NOTE_HAND_DIRECT_LANDMARK,
+  NOTE_PRACTICE_RECIPIENT_LANDMARK,
+  NOTE_SEND_BUTTON_LANDMARK,
+} from "../usage-tour/press-landmarks"
+import { NOT_MADE } from "../usage-tour/usage-tour"
 import { lastAnchor } from "../utils/anchors"
 import {
   useAnnotationAllowed,
@@ -56,6 +66,8 @@ import {
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
 import { onPressAnywhere } from "../utils/iframes"
+import { CUTOUT_MARK } from "../utils/layer"
+import { refusalMessage } from "../utils/refusal"
 import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
@@ -68,7 +80,6 @@ import {
   isScreenOn,
   NO_RECIPIENT,
   NOTE,
-  NOTE_ADD,
   NOTE_LAST_RECIPIENT,
   NOTE_REMOVE,
   NOTE_SEND,
@@ -80,6 +91,7 @@ import {
   noteEdit,
   noteSendOf,
   noteToOf,
+  quickNoteOf,
   type ScreenOn,
   unfinishedOnOf,
 } from "."
@@ -165,16 +177,18 @@ function useGone(gone: boolean) {
   }, [gone, reset])
 }
 
-// スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる
+// スタンドの箱: Esc で書きかけを捨てて閉じ、外を押すと、書きかけが無ければ（written が偽）閉じる（ツアーの幕と、入力補助パネルの中は外に数えない）
 function StandBox({
   anchor,
   written,
   label,
+  landmark,
   children,
 }: {
   anchor: Anchor
   written: boolean
   label: string
+  landmark?: (el: HTMLDivElement | null) => void // 箱に付けるランドマークの ref
   children: React.ReactNode
 }) {
   const reset = useResetPluginState(kit, NOTE_STAND)
@@ -184,11 +198,18 @@ function StandBox({
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       const at = e.target as Node
-      if (at instanceof Element && inTextAssist(at)) return
+      if (at instanceof Element && (inTextAssist(at) || at.closest(`[${CUTOUT_MARK}]`))) return // 幕はスタンドを見せるだけ
       if (!writtenRef.current && ref.current && !ref.current.contains(at)) reset()
     }
     return onPressAnywhere(onPointerDown)
   }, [reset])
+  const attach = useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el
+      landmark?.(el)
+    },
+    [landmark],
+  )
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return
     e.stopPropagation()
@@ -197,7 +218,18 @@ function StandBox({
   return (
     <Stand anchor={anchor} side="right" label={label}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Esc で閉じるだけ（書くのと押すのは中のテキストFormとボタン） */}
-      <div ref={ref} className={styles.stand} onKeyDown={onKeyDown}>
+      <div
+        ref={attach}
+        className={styles.stand}
+        onKeyDown={onKeyDown}
+        onClickCapture={e => {
+          // Safari でも送り先や「読んだら消す」を押したあとに Escape がスタンドに届くようにする
+          const input = e.target
+          if (input instanceof HTMLInputElement && (input.type === "radio" || input.type === "checkbox")) {
+            input.focus({ preventScroll: true })
+          }
+        }}
+      >
         {children}
       </div>
     </Stand>
@@ -215,6 +247,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const last = usePluginState(kit, NOTE_LAST_RECIPIENT)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
+  const told = useLandmarkRef<HTMLDivElement>(BIRD_TOLD_LANDMARK.id)
+  const standLandmark = useLandmarkRef<HTMLDivElement>(TELL_STAND_LANDMARK.id)
   const screenRecord = useScreenRecord(stand.on)
   const run = useRunOnNote(stand.on, screenRecord, kit.message("The mark was refused"))
   const rows = useWorkroomRows()
@@ -279,11 +313,29 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     if (tab === "direct" && recipient !== first) setLast(recipient)
     reset()
   }
-  // 管理者経由のワンタッチ操作: その文言を文にした伝言を管理者へ付ける
-  const noteAdmin = (note: string) => {
-    if (now === GONE || admin === undefined) return
-    if (run(NOTE_ADD.id, { workroom: admin, anchors: [...now], text: note, removeOnRead: stand.removeOnRead })) reset()
+  // ボタンの文言を先頭に置き、本文と画像も通常の伝言と同じように送る
+  const catalog = useCoreCatalog()
+  const { performConfirmed, showToast } = useActions()
+  const update = useUpdatePluginState(kit, NOTE_STAND)
+  const [sending, setSending] = useState(false)
+  const sendQuick = async (note: NonNullable<ReturnType<typeof quickNoteOf>>) => {
+    setSending(true)
+    const done = await performConfirmed(note.action, note.args, note.on)
+    setSending(false)
+    if (!done.ok) {
+      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
+      return
+    }
+    // 返事を待つ間に書き足した文や別のスタンドは閉じない
+    if (tab === "direct" && bird && latest.current === stand) setLeaving(true)
+    else update(current => (current === stand ? NO_STATE : current))
   }
+  // 使い方のツアーが押させる所: 送るボタンと、練習用の AI の行・その AI に作業を渡すボタン
+  const tourAI = useLastMade(TourAISchema)
+  const practice = tourAI === NOT_MADE ? undefined : tourAI.workroom
+  const sendButton = useLandmarkRef<HTMLButtonElement>(NOTE_SEND_BUTTON_LANDMARK.id)
+  const toPractice = useLandmarkRef<HTMLLabelElement>(NOTE_PRACTICE_RECIPIENT_LANDMARK.id)
+  const handDirect = useLandmarkRef<HTMLButtonElement>(NOTE_HAND_DIRECT_LANDMARK.id)
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
   const nameOf = (r: (typeof rows)[number]) => {
@@ -297,7 +349,15 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   }
   const adminRow = rows.find(r => r.room.id === admin)
   const bird = room && !vacant && !stand.noBird ? room : undefined
-  const done = () => (bird ? setLeaving(true) : reset())
+  // 空室でもチケットの操作は行える。伝言を送れないときは書きかけを残す
+  const directNote =
+    written && !vacant ? (label: string) => (sending ? null : quickNoteOf(stand, recipient, label)) : undefined
+  const done = (note: ReturnType<typeof quickNoteOf> | undefined) => {
+    if (note) return sendQuick(note)
+    if (written) return
+    if (bird) setLeaving(true)
+    else reset()
+  }
   return (
     <>
       {bird && (
@@ -312,7 +372,12 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
       )}
       {!leaving && <AnchorFocus anchors={anchors} />}
       {!leaving && (
-        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
+        <AnchorFrame anchor={lastAnchor(anchors)} className={styles.told}>
+          <div ref={told} className={styles.toldWithBird} />
+        </AnchorFrame>
+      )}
+      {!leaving && (
+        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")} landmark={standLandmark}>
           {stand.request && <NoteRequestTitle request={stand.request} />}
           <NoteTabs
             tab={tab}
@@ -342,15 +407,22 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 </p>
               )}
               <AdminNoteButtons
-                labels={quick.admin.map(b => b.label)}
-                disabled={vacancy !== undefined || now === GONE}
-                onNote={noteAdmin}
+                notes={quick.admin}
+                noteFor={label =>
+                  sending || vacancy !== undefined || admin === undefined ? null : quickNoteOf(stand, admin, label)
+                }
+                onNote={sendQuick}
               />
             </>
           ) : (
             <>
               {isRecordOn(stand.on) && (
-                <QuickPerformButtons buttons={quick.record} record={stand.on.record} onDone={done} />
+                <QuickPerformButtons
+                  buttons={quick.record}
+                  record={stand.on.record}
+                  noteFor={directNote}
+                  onDone={done}
+                />
               )}
               {rows.length === 0 ? (
                 <p className={styles.none} role="status">
@@ -365,6 +437,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                   }}
                   options={rows.map(r => ({
                     value: r.room.id,
+                    ref: r.room.id === practice && recipient !== practice ? toPractice : undefined,
                     label: nameOf(r),
                     icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
                   }))}
@@ -374,7 +447,9 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 <QuickPerformButtons
                   key={recipient}
                   buttons={quick.workroom(recipient)}
+                  handRef={recipient === practice ? handDirect : undefined}
                   record={stand.on.record}
+                  noteFor={directNote}
                   onDone={done}
                 />
               )}
@@ -420,9 +495,10 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 {t("Point out")}
               </button>
               <button
+                ref={sendButton}
                 type="button"
                 className={form.primary}
-                disabled={!ready || !send.enabled}
+                disabled={sending || !ready || !send.enabled}
                 onClick={() => send.run()}
               >
                 {t("Send note")}
@@ -531,6 +607,10 @@ function NoteEditor({
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   // 送り先が空室なら、送り直せない（理由を出す）
   const vacant = !useWorkroomRows().some(r => r.room.id === props.workroom && r.participant !== NO_OCCUPANT)
+  const toggleBubble = () => {
+    const bubble = !props.bubble
+    if (run(NOTE_UPDATE.id, { note: id, bubble }, to) && !bubble) reset()
+  }
   const remove = () => {
     if (run(NOTE_REMOVE.id, { note: id }, to)) reset()
   }
@@ -579,12 +659,7 @@ function NoteEditor({
                   {t("Resend")}
                 </button>
                 {props.readAt === undefined && (
-                  <button
-                    type="button"
-                    className={form.button}
-                    disabled={!updatable}
-                    onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
-                  >
+                  <button type="button" className={form.button} disabled={!updatable} onClick={toggleBubble}>
                     {t(props.bubble ? "Hide" : "Show")}
                   </button>
                 )}

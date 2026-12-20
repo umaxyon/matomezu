@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -136,7 +138,7 @@ func TestStallAndNudgesAreForgottenOnRestart(t *testing.T) {
 }
 
 // 停滞を知らせたあと、ターンが始まっただけ（ツールを使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
-// 承認待ちの AI 間メッセージがある間と、待つと答えた作業で利用者がまだ話していない間は停滞しない
+// 待つと答えた作業で利用者がまだ話していない間は停滞しない。承認待ちの AI 間メッセージがあっても停滞する
 func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -182,13 +184,13 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	if !stalled() || strings.Contains(lines(), notice) {
 		t.Fatal("told again after only a turn")
 	}
-	// 承認待ちの AI 間メッセージがある間は停滞しない
+	// 承認待ちの AI 間メッセージがあっても、AI はそれを知らず待っていないので、停滞のまま
 	hub.mu.Lock()
 	hub.pending = append(hub.pending, pendingMessage{PendingMessage: PendingMessage{ID: "x", Receiver: a}})
 	hub.mu.Unlock()
 	check(t1.Add(14 * time.Minute))
-	if stalled() {
-		t.Fatal("stalled while a message waits for approval")
+	if !stalled() {
+		t.Fatal("a message waiting for approval hid the stall")
 	}
 }
 
@@ -268,6 +270,104 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	if !stalled() {
 		t.Fatal("not stalled after a turn started while it asked for permission")
 	}
+	// 長く待たせた問いに答えた（許した・断った・どの問いか分からない）: 答えた時点で呼ばれたと数え、答えたあとに始まった長いツールの間は停滞しない。
+	// 答えてから 12 分動かなければ停滞する
+	for i, tool := range []string{"D", ""} {
+		t2 := t1.Add(time.Duration(i+1) * time.Hour)
+		heard(aiwire.EventPermissionAsked, "D", t2)
+		heard(aiwire.EventPermissionAnswered, tool, t2.Add(30*time.Minute))
+		check(t2.Add(31 * time.Minute))
+		if stalled() {
+			t.Fatalf("stalled right after the user answered a long-waiting question (key %q)", tool)
+		}
+		check(t2.Add(43 * time.Minute))
+		if !stalled() {
+			t.Fatalf("not stalled 13 minutes after the answer (key %q)", tool)
+		}
+	}
+	// 許可を求めている問いが無いときの答え（問いの無いときの割り込み）: 呼ばれたとは数えず、停滞のまま
+	heard(aiwire.EventPermissionAnswered, "", t1.Add(3*time.Hour))
+	if !stalled() {
+		t.Fatal("not stalled after an answer with no question waiting")
+	}
+}
+
+// 許可を求めている様子（askingPermission）は、窓の参加者の様子に載せ、変わったときに 1 度だけ知らせる。利用者が答えた知らせ（ツールの鍵があればその問い、
+// 無ければ全部。合わなければどれも下ろさない）・ツールを使い終えた・ターンが終わった・始まったときに下ろす。context-use の口は permission-answered を受ける
+func TestAskingPermissionIsToldToTheWindow(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	p := joinedIn(t, s.URL, "L1", "100", "S1", "ひよこ")
+	live := watchEvents(hub, "participant-live")
+	asking := func() bool { return hub.ParticipantLive()[p].AskingPermission }
+	post := func(body string) {
+		t.Helper()
+		if got, _ := call(t, "POST", s.URL+"/api/ai/context-use", body, nil); got != "{}" {
+			t.Fatalf("context-use %s = %q", body, got)
+		}
+	}
+	// told は、知らせた様子それぞれの askingPermission
+	told := func(want ...bool) {
+		t.Helper()
+		var got []bool
+		for _, e := range live() {
+			var l struct {
+				Participant      string `json:"participant"`
+				AskingPermission bool   `json:"askingPermission"`
+			}
+			if json.Unmarshal([]byte(e), &l) != nil || l.Participant != p {
+				t.Fatalf("participant-live = %s", e)
+			}
+			got = append(got, l.AskingPermission)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("participant-live askingPermission = %v, want %v", got, want)
+		}
+	}
+	on, off := true, false
+	live()
+	// 2 つのツールの許可を求めた: 知らせは最初の 1 度だけ
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"A"}`)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"B"}`)
+	told(on)
+	// A の問いに答えた: B が残るので下ろさない。B を使い終えたら下ろす
+	post(`{"sessionId":"S1","event":"permission-answered","tool":"A"}`)
+	if !asking() {
+		t.Fatal("not asking while B waits")
+	}
+	told()
+	post(`{"sessionId":"S1","event":"tool-used","tool":"B"}`)
+	if asking() {
+		t.Fatal("still asking after B was used")
+	}
+	told(off)
+	// 鍵が合わない答えは、どの印も下ろさない（並んだサブエージェントの別の問いが待っているかもしれない）。その問いは使い終えたときに下りる
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"G"}`)
+	post(`{"sessionId":"S1","event":"permission-answered","tool":"other"}`)
+	if !asking() {
+		t.Fatal("not asking after an answer to another question")
+	}
+	post(`{"sessionId":"S1","event":"tool-used","tool":"G"}`)
+	told(on, off)
+	// どの問いへの答えか分からない（鍵の無い）答えは、全部を下ろす
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"C"}`)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"D"}`)
+	post(`{"sessionId":"S1","event":"permission-answered"}`)
+	told(on, off)
+	// 下ろしたあとの答え・使い終えた知らせは、知らせ直さない
+	post(`{"sessionId":"S1","event":"permission-answered"}`)
+	post(`{"sessionId":"S1","event":"tool-used","tool":"D"}`)
+	told()
+	// ターンが終わった・始まったときも下ろす
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"E"}`)
+	post(`{"sessionId":"S1","event":"turn-ended"}`)
+	told(on, off)
+	post(`{"sessionId":"S1","event":"permission-asked","tool":"F"}`)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S1"}`, nil)
+	if asking() {
+		t.Fatal("still asking after a turn started")
+	}
+	told(on, off)
 }
 
 // ターンを終えた AI のブランチにだけあるコミットがあり、作業中で利用者を待っていなければ、マージを催促する。同じ作業と先頭のコミットの組には続けて催促せず、
@@ -436,12 +536,18 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	add := func(name, to string) string {
 		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
 	}
+	save := `{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"git","git":"pr"}},"client":"c1"}`
+	if code, got := postPerform(t, s.URL, save); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("save workflow = %d %s", code, got)
+	}
 	if code, got := postPerform(t, s.URL, strings.TrimSuffix(add("鳥", "ひよこ"), "}")+`,"client":"c1"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
 	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
 	if got := lines(a); !strings.Contains(got, marked) {
 		t.Fatalf("the user's change is not marked: %s", got)
+	} else if !strings.Contains(got, "\n"+`matomezu (from plugin @matomezu/workflow): "Workflow instructions`) || !strings.Contains(got, "Before pushing to GitHub") || !strings.Contains(got, "open a PR") {
+		t.Fatalf("missing instructions for the selected Git workflow: %s", got)
 	}
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", add("次", "すずめ"), map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add by an AI = %s", got)
@@ -471,7 +577,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 }
 
 // 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した AI待機対象を覚える（常駐の覚えが消えても重ねない）。
-// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
+// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、閉じてよいかの確認の AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
 func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -497,9 +603,9 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		}
 		return out
 	}
-	hub.mu.Lock()
-	hub.pending = append(hub.pending, pendingMessage{PendingMessage: PendingMessage{ID: "x", Receiver: a, SenderRoom: "からす"}})
-	hub.mu.Unlock()
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-open","args":{"title":"閉じてよいか","checked":[],"unchecked":[]}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("close-request-open = %s", got)
+	}
 	t0 := time.Now()
 	check(t0.Add(59 * time.Minute))
 	if got := nudges(); len(got) != 0 {
@@ -525,13 +631,88 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 		t.Fatalf("nudged again: %v", got)
 	}
 	// AI待機対象に答えたら、答えた時点を持つ（既読にはしない）
-	hub.mu.Lock()
-	hub.pending = nil
-	hub.mu.Unlock()
+	for id := range recordsOf(t, s.URL, "@matomezu/base:close-request") {
+		if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:close-request-withdraw","args":{},"on":{"record":"`+id+`"}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("close-request-withdraw = %s", got)
+		}
+	}
 	check(t0.Add(63 * time.Minute))
 	got = nudges()
 	props, _ := got[0]["props"].(map[string]any)
 	if len(got) != 1 || props["answeredAt"] == nil || got[0]["seenAt"] != nil {
 		t.Fatalf("after answering: %v", got)
+	}
+}
+
+// ワークフローの守りで続きの催促を止めたプロジェクトでは、停滞の印は出し、AI には知らせない
+func TestStallIsMarkedButNotToldWhenGoOnNudgeIsOff(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	project := projectOf(t, s.URL)
+	for _, body := range []string{
+		`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"goOnNudge","on":false}}}`,
+		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`,
+	} {
+		if code, got := postPerform(t, s.URL, body); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("%s = %d %s", body, code, got)
+		}
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); !hub.ParticipantLive()[a].Stalled || got != "" {
+		t.Fatalf("stalled %v, lines %s", hub.ParticipantLive()[a].Stalled, got)
+	}
+}
+
+// 続きの催促を止めたプロジェクトでも、マージ催促は届く（促すまで待つ決まりは、促さないときは掛からない）。マージ催促を止めると届かない
+func TestMergeNudgeComesWhenGoOnNudgeIsOff(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	project := projectOf(t, s.URL)
+	perform := func(body string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, body); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("%s = %d %s", body, code, got)
+		}
+	}
+	guard := func(name string, on bool) {
+		perform(`{"action":"@matomezu/workflow:save","args":{"project":"` + project + `","change":{"kind":"guard","guard":"` + name + `","on":` + map[bool]string{true: "true", false: "false"}[on] + `}}}`)
+	}
+	guard("goOnNudge", false)
+	perform(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"鳥","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`)
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	if got, err := hub.TurnEndDue("SA"); err != nil || got != "" {
+		t.Fatalf("nudged to go on: %q %v", got, err)
+	}
+	ended := func(head string) string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, aiwire.TurnBranch{Branch: "feat/x", Only: 2, Head: head}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	nudge := `matomezu (from plugin @matomezu/base): "You ended your turn while holding your current work`
+	if got := ended("h1"); strings.Count(got, nudge) != 1 {
+		t.Fatalf("no merge nudge: %s", got)
+	}
+	guard("mergeNudge", false)
+	if got := ended("h2"); strings.Contains(got, nudge) {
+		t.Fatalf("merge nudge while it is off: %s", got)
 	}
 }

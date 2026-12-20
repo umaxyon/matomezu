@@ -117,7 +117,7 @@ func TestReceiverChain(t *testing.T) {
 
 // replyToOf は、届いた 1 行 line の返事の封筒の id（無ければ空）
 func replyToOf(line string) string {
-	if m := regexp.MustCompile(`\(replyTo "([^"]+)"\)$`).FindStringSubmatch(line); m != nil {
+	if m := regexp.MustCompile(`\(replyTo "([^"]+)"\)$`).FindStringSubmatch(strings.TrimSuffix(line, messageWorkflow)); m != nil {
 		return m[1]
 	}
 	return ""

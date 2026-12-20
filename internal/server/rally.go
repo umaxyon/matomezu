@@ -2,7 +2,7 @@ package server
 
 // AI ラリー: 利用者トリガートークが無いまま、2 つのワークルームの AI が AI 間メッセージで起こし合うこと。
 // 常駐は、受ける側で、送り手から送り先への向きごとに、利用者トリガートークの後に起こした数を数え、上限を超える物は届けずに断る（送り手には断りの答え、
-// 送り先には常駐から 1 度だけ知らせる）。数は、どちらかの AI に利用者トリガートークがあったら 0 に戻す。
+// 送り先には、承認の要る物のほかは、常駐から 1 度だけ知らせる）。数は、どちらかの AI に利用者トリガートークがあったら 0 に戻す。
 // ほかのホストの利用者トリガートークは受ける側には分からないので、送り手のホストが、送り手の AI の利用者トリガートークの後にその送り先へ送った数を
 // 封筒に載せ（Envelope.Rally）、受ける側は自分の数と封筒の数の両方が上限を超えたときだけ断る。数はメモリだけに持つ（常駐を起動し直したら 0）
 
@@ -60,10 +60,13 @@ func (h *Hub) rallyOver(d delivery, ahead int) bool {
 	return n > limit && (d.peer == "" || d.envelope.Rally == 0 || d.envelope.Rally > limit)
 }
 
-// rallyStop は、上限を超えて AI 間メッセージ d を届けないことを、送り先に 1 度だけ知らせる（h.mu を持って呼ぶ）
+// rallyStop は、上限を超えて AI 間メッセージ d を届けないことを、送り先に 1 度だけ知らせる（承認の要る物なら知らせない。h.mu を持って呼ぶ）
 func (h *Hub) rallyStop(d delivery) {
 	if h.ralliesStopped == nil {
 		h.ralliesStopped = map[rallyKey]bool{}
+	}
+	if needsApproval(d) {
+		return // 送り先は、承認の前に届いた事も知らない
 	}
 	k, limit := rallyOf(d)
 	if !h.ralliesStopped[k] {
@@ -83,7 +86,7 @@ func (h *Hub) rallyPasses(d delivery) bool {
 	}
 	k, _ := rallyOf(d)
 	h.rallies[k]++
-	if h.ralliesStopped[k] {
+	if h.ralliesStopped[k] && !needsApproval(d) {
 		// 止めたあとで、どちらかの利用者が話しかけて数が戻った。送り先に、また届くことを先に知らせる（続けて返してよいと分かるように）
 		delete(h.ralliesStopped, k)
 		h.enqueueWake(wakeItem{participant: d.to, kind: wakeRally, line: hostLine(rallyResumedForRecipient(d))})

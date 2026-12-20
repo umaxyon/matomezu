@@ -1,7 +1,10 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
+
+import type { Locator } from "@playwright/test"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
+import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
 
@@ -12,6 +15,7 @@ const NOW = "2026-11-12T00:00:00.000Z"
 // 利用者として行うアクションの、言葉と時刻
 const AT_NOW = { lang: "ja", now: NOW }
 const TICKET = "@matomezu/taskboard:ticket"
+const LONG_TITLE = "一覧の列の配置と、狭い窓で開いたときの見出しの並べ方についての相談"
 // チケット ticket のチケットスクリーンがカレントスクリーンになっている場所の URL（後ろにブックスクリーン c2 とコントロールセンター c1）
 const open = (ticket: string) =>
   placeUrl([controlCenterScreen, bookScreen([{ book: null }]), ticketScreen(ticket)], ["c2", "c1", "c3"])
@@ -288,7 +292,9 @@ test("タグは「＋」の一覧から付け、バッヂの × で外す。付�
   await expect(add).toHaveCount(0)
 })
 
-test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並び、入らない分は「+N」になる", async ({ page }) => {
+test("カードのタグは、M でも L でも 2 行に入るだけ並び、入らない分は「+N」になる。優先度とチケットボリュームの印には重ならない。名前は M なら 1 行、L なら全部を折り返して出す", async ({
+  page,
+}) => {
   await page.goto(CONTROL_CENTER_URL)
   const result = (
     await userPerform<{ project: string; lanes: { id: string }[] }>(
@@ -301,6 +307,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   ).result!
   const names = ["調べ物", "見直し", "画面", "サーバー", "急ぎ", "あとで", "相談", "文書"]
   const tags = names.map(name => ({ name, color: "primary", enabled: true, prompt: "" }))
+  const name = "タグの多いチケット".repeat(5)
   expect(
     (await userPerform(page, "@matomezu/taskboard:project-update", { tags }, { record: result.project }, AT_NOW)).ok,
   ).toBe(true)
@@ -309,9 +316,11 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     "@matomezu/taskboard:ticket-add",
     {
       project: result.project,
-      name: "タグの多いチケット",
+      name,
       lane: result.lanes[0]?.id ?? "",
       tags: names,
+      priority: "highest",
+      volume: "xl",
     },
     undefined,
     AT_NOW,
@@ -319,12 +328,31 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   const card = page.locator(`[data-card="${added.result?.ticket ?? ""}"]`)
   const shown = card.locator("[data-tag]")
   const more = card.locator("[data-more]")
-  // M: 1 行に入るだけ。残りは +N で、並べた数と足すと全部
-  await expect(more).toBeVisible()
-  const inOne = await shown.count()
-  expect(inOne).toBeGreaterThan(0)
-  await expect(more).toHaveText(`+${names.length - inOne}`)
-  // L: 3 行まで並ぶので、M より多く並ぶ
+  const rows = () =>
+    card.locator("[data-tag], [data-more]").evaluateAll(els => new Set(els.map(e => (e as HTMLElement).offsetTop)).size)
+  // タグと「+N」が、優先度とチケットボリュームの印（どちらも title を持つ）に重ならない
+  const apart = async () => {
+    const boxes = (l: Locator) => l.evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON() as DOMRect))
+    const marks = await boxes(card.locator('[title^="優先度"], [title^="規模"]'))
+    expect(marks).toHaveLength(2)
+    const [priority, volume] = marks as [DOMRect, DOMRect]
+    const over = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    expect(over(priority, volume)).toBe(false)
+    for (const tag of await boxes(card.locator("[data-tag], [data-more]")))
+      for (const mark of marks) expect(over(tag, mark)).toBe(false)
+  }
+  // 2 行に並び、残りは +N で、並べた数と足すと全部
+  const fits = async () => {
+    await expect(more).toBeVisible()
+    await expect.poll(rows).toBe(2)
+    await expect(more).toHaveText(`+${names.length - (await shown.count())}`)
+    await apart()
+  }
+  const title = card.getByText(name)
+  await expect(card).toHaveAttribute("data-size", "medium")
+  await fits()
+  const oneLine = (await title.boundingBox())!.height
   await userPerform(
     page,
     "@matomezu/taskboard:project-update",
@@ -333,7 +361,9 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
     AT_NOW,
   )
   await expect(card).toHaveAttribute("data-size", "large")
-  await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
+  await fits()
+  // 45 字の名前は、L のカードの幅では 3 行になる
+  expect((await title.boundingBox())!.height).toBeCloseTo(oneLine * 3, 0)
 })
 
 test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま。エスケープを含む字の中の番号もリンク", async ({
@@ -464,7 +494,7 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
   for (let i = 0; i < 8; i++) {
     const made = await userPerform(page, "@matomezu/base:workroom-add", {
       name: `長い名前のワークルーム${i}番目の部屋`,
-      bird: "inko",
+      bird: "@matomezu/base:bird-kind-inko",
     })
     rooms.push(made.result?.workroom ?? "")
   }
@@ -512,7 +542,7 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
     {
       action: "@matomezu/question:question-ask",
       args: {
-        title: "配置の相談",
+        title: LONG_TITLE,
         questions: [
           {
             title: "配置",
@@ -531,11 +561,18 @@ test("チケットのワーカーブックのクエスチョンは、履歴に�
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
-  await screen.getByRole("button", { name: "「配置の相談」 答えています" }).click()
+  await screen.getByRole("button", { name: `「${LONG_TITLE}」 答えています` }).click()
   const side = page.getByRole("region", { name: "クエスチョン" })
   await expect(side.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(side.getByText("この物の名前は？")).toBeVisible()
   await expect(side.getByText("答えていない").first()).toBeVisible()
+  await stillBox(side)
+  // 閉じるボタンは、題が長くても枠の中にあり、右上にぶら下がるしおりと重ならない
+  const close = (await side.getByRole("button", { name: "閉じる" }).boundingBox())!
+  const pane = (await side.boundingBox())!
+  expect(close.x + close.width).toBeLessThanOrEqual(pane.x + pane.width)
+  const bookmark = (await page.locator('button[class*="bookmark_"]').first().boundingBox())!
+  expect(close.x).toBeGreaterThanOrEqual(bookmark.x + bookmark.width)
   // ［答える］は「開く／分割で開く」を聞き、分割で開くと、チケットスクリーンを残してブックのクエスチョン（最初の問い）を開く
   await side.getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
@@ -576,6 +613,73 @@ test("チケットのワーカーブックのクエスチョンをサブミッ�
   await link.click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+})
+
+test("クエスチョンの「前回の回答」を押すと、クエスチョンを上に残し、下半分のチケットスクリーンの右に前回の回答が出る。途中の答えは残る。低い窓では全画面で開き、戻ると続きから答えられる", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const ai = (await joinParticipant(page, "たずね", { now: NOW })).headers
+  await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai)
+  const ask = async (title: string, question: string) => {
+    const args = { title, questions: [{ title: "名前", question }] }
+    const asked = await aiPerform(page, { action: "@matomezu/question:question-ask", args }, ai)
+    expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+    const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+    await page.goto(placeUrl([bookScreen([{ book, page: pages[0]! }])]))
+    await expect(page.getByText(question)).toBeVisible()
+  }
+  const link = page.getByRole("button", { name: "前回の回答" })
+  const write = page.getByRole("textbox", { name: "ほかの答え・補足" })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // 前にサブミットした物が無ければ、リンクは無い
+  await ask("はじめの相談", "この物の名前は？")
+  await expect(link).toHaveCount(0)
+  await write.fill("巣箱がよい")
+  await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("button", { name: "サブミット" }).click()
+  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+
+  await ask("次の相談", "では色は？")
+  await write.fill("書きかけの答え")
+  // 広いときは、問いの並びの「確かめる」の下に間を空けて出る
+  await expect(link).toHaveCount(1)
+  const check = (await page.getByRole("button", { name: /確かめる/ }).boundingBox())!
+  expect((await link.boundingBox())!.y).toBeGreaterThan(check.y + check.height + 10)
+  // 狭いときは、頭の行の右に出る（右上のしおりの帯に隠れない）
+  await page.setViewportSize({ width: 600, height: 900 })
+  await expect(link).toHaveCount(1)
+  const head = (await link.boundingBox())!
+  expect(head.x).toBeGreaterThan(300)
+  expect(head.y).toBeGreaterThan(44)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await link.click()
+  const side = page.getByRole("region", { name: "クエスチョン" })
+  await expect(side.getByText("巣箱がよい")).toBeVisible()
+  await expect(page.getByRole("button", { name: /「はじめの相談」/ })).toBeVisible()
+  await expect(write).toHaveValue("書きかけの答え")
+  await expect
+    .poll(async () => {
+      const top = (await write.boundingBox())!
+      const below = (await side.boundingBox())!
+      return top.y < 450 && below.y >= 440
+    })
+    .toBe(true)
+  // もう見えていれば、場所を動かさずそのまま
+  await link.click()
+  await expect(page.getByRole("region", { name: "チケット" })).toHaveCount(1)
+
+  // 分けられない低い窓: 全画面で開き、戻るとクエスチョンの続き
+  await page.setViewportSize({ width: 1280, height: 700 })
+  await ask("三つめの相談", "では形は？")
+  await write.fill("丸がよい")
+  await link.click()
+  await expect(side.getByText("巣箱がよい")).toBeVisible()
+  await expect(write).not.toBeInViewport()
+  await page.goBack()
+  await expect(write).toBeInViewport()
+  await expect(write).toHaveValue("丸がよい")
 })
 
 test("クエスチョンの図の「元のページを開く」で「分割で開く」を選ぶと、同じブックのステージを分けて、右に元のページを開く。もう分けていれば右を替える", async ({
@@ -643,12 +747,12 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await page.getByRole("region", { name: "クエスチョン" }).getByRole("button", { name: "答える" }).click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await expect(page.getByText("「画面の配置」から")).toBeVisible()
-  // 列より広い図は、列の幅に縮めて、切らずに描く（図の比のまま）
+  // 列より広い図は、列の幅に縮めて、切らずに描く（図の比のまま。範囲の下に余白 16px を足した比）
   const fig = await page.getByRole("figure", { name: /「画面の配置」から/ }).boundingBox()
   const shown = page.locator('figure [data-scrap="shown"]')
   const box = await shown.boundingBox()
   expect(fig && box && box.width <= fig.width && box.width < 780).toBe(true)
-  expect(box && Math.abs(box.width / box.height - 2)).toBeLessThan(0.05)
+  expect(box && Math.abs(box.width / box.height - 780 / (390 + 16))).toBeLessThan(0.02)
   await page.getByRole("button", { name: /元のページを開く/ }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   // 左のステージにクエスチョンが残り、右のステージに元のページが開く
@@ -661,6 +765,21 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   await expect(page.getByRole("heading", { name: "案の中身" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
   await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
+  // クエスチョンのステージを広げている間に「分割で開く」と、左右が見える形に戻して右に開く（隠れた右にもう開いているページでも、別のページでも）
+  const divider = page.locator("[data-divider]")
+  for (const [button, shows] of [
+    [/案の説明/, page.getByRole("heading", { name: "案の中身" })],
+    [/元のページを開く/, page.getByRole("tab", { name: "画面の配置", selected: true })],
+  ] as const) {
+    await page.getByRole("button", { name: "ステージを広げる" }).first().click()
+    await expect(divider).toHaveCount(0)
+    await page.getByRole("button", { name: button }).first().click()
+    await page.getByRole("menuitem", { name: "分割で開く" }).click()
+    await expect(divider).toHaveCount(1)
+    await expect(shows).toBeVisible()
+    await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
+  }
 })
 
 test("ブックの中で決着したクエスチョンを消すと、そのアンサーシートも常駐の同じ書き込みで消える", async ({ page }) => {
@@ -713,6 +832,16 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   await expect(page.locator("[data-workroom-panel]")).toBeVisible()
   const history = page.locator('[data-column="history"]')
   await expect(history).toContainText("取りかかり")
+  // 窓が狭くて列に読める幅が残らないと、吹き出しは次の行へ送られ、問うた AI の鳥も同じ行に並ぶ
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const line = history.locator("li li").filter({ hasText: "枠からの相談" })
+  const time = (await line.locator("span").first().boundingBox())!
+  const bubble = (await line.getByRole("button", { name: "枠からの相談" }).boundingBox())!
+  expect(bubble.width).toBeGreaterThanOrEqual(130)
+  expect(bubble.y).toBeGreaterThanOrEqual(time.y + time.height)
+  const bird = (await line.locator("[class*=said_] > :last-child").boundingBox())!
+  expect(bird.x).toBeGreaterThan(bubble.x + bubble.width)
+  expect(Math.abs(bird.y + bird.height / 2 - (bubble.y + bubble.height / 2))).toBeLessThan(3)
   await history.getByRole("button", { name: "「枠からの相談」 答えています" }).click()
   await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()

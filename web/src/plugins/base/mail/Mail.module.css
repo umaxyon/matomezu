@@ -53,14 +53,12 @@
 }
 /* 選んだ郵便の本文の下のボタン（左寄せ） */
 .buttons {
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-/* フッタの郵便箱のボタン: 角に未読の数を重ねる */
-.envelope {
-  position: relative;
 }
 /* 人から届いた郵便の［返信］（送り手の行の右の端） */
 .reply {
@@ -115,4 +113,9 @@
 .write:disabled {
   opacity: 0.4;
   cursor: default;
+}
+/* 開いた郵便の題と本文の箱 */
+.text {
+  display: flex;
+  flex-direction: column;
 }

@@ -9,6 +9,7 @@ import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { ProjectCreateButton } from "../project-create/ui"
 import { ImportProjectButton } from "../project-import/ImportProjectButton"
+import { useProjectListTourRefs } from "../tour/tour-refs"
 import { LIST_OPEN } from "."
 import styles from "./ProjectListView.module.css"
 
@@ -18,6 +19,7 @@ export function ProjectListView() {
   const updateOpen = useUpdatePluginState(kit, LIST_OPEN)
   const projects = useRecords(PROJECT.id, { where: [] })
   const settings = useBoardSettings()
+  const tour = useProjectListTourRefs()
   const ordered = orderedProjects(projects, settings.order)
   const ids = ordered.map(p => p.id)
   const shown = shownProjects(ordered, settings.shown).map(p => p.id)
@@ -36,7 +38,7 @@ export function ProjectListView() {
     settings.setShown(shown.includes(id) ? shown.filter(s => s !== id) : [...shown, id])
   }
   return (
-    <Panel className={styles.accordion}>
+    <Panel ref={tour.whole} className={styles.accordion}>
       <Band folded={!open}>
         <button type="button" className={styles.head} aria-expanded={open} onClick={() => updateOpen(now => !now)}>
           <span className={styles.chevron}>
@@ -64,8 +66,11 @@ export function ProjectListView() {
                   data-project={project.id}
                   {...(settings.canChange ? dragRowProps(project.id) : {})}
                 >
-                  {settings.canChange ? <Grip {...gripProps(project.id)} /> : null}
+                  {settings.canChange ? (
+                    <Grip ref={project.id === shown[0] ? tour.grip : undefined} {...gripProps(project.id)} />
+                  ) : null}
                   <input
+                    ref={project.id === shown[0] ? tour.check : undefined}
                     type="checkbox"
                     aria-label={project.name}
                     checked={shown.includes(project.id)}

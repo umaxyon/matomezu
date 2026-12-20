@@ -1,4 +1,5 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
+import type { Ref } from "react"
 import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
@@ -6,6 +7,7 @@ import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import type { Story } from "../story"
 import type { Ticket } from "../ticket"
+import { useTourProject } from "../tour/useTourProject"
 import { LaneView } from "./LaneView"
 import { laneKeyOf, movedLanes } from "./lane-order"
 import { shownLaneMax } from "./maximize"
@@ -15,20 +17,24 @@ import styles from "./TaskboardView.module.css"
 
 export function BoardLanes({
   project,
+  top,
   lanes,
   byLane,
   workrooms,
   stories,
   laneMax,
   onToggleMaximize,
+  ref,
 }: {
   project: Project
+  top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
   lanes: readonly LaneInfo[] // 出すレーン（shown.ts の lanesOf）
   byLane: Readonly<Record<string, Ticket[]>>
   workrooms: readonly WorkroomRecord[]
   stories: readonly Story[] // プロジェクトのストーリー（チケットの番号の頭に付ける）
   laneMax: string | undefined // 最大化しているレーンの id
   onToggleMaximize: (lane: string) => void
+  ref?: Ref<HTMLDivElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
 }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -45,12 +51,15 @@ export function BoardLanes({
     id => lanes.find(lane => lane.id === id)?.name ?? t("Unsorted"),
     "x",
   )
+  const tourProject = useTourProject()
   return (
-    <div className={styles.lanes} data-lane-max={maxLane !== undefined}>
-      {lanes.map(lane => (
+    <div ref={ref} className={styles.lanes} data-lane-max={maxLane !== undefined}>
+      {lanes.map((lane, i) => (
         <LaneView
           key={lane.id}
           project={project}
+          top={top}
+          tour={ref !== undefined && project.id === tourProject && i === 0}
           lane={lane}
           tickets={byLane[lane.id] ?? []}
           workrooms={workrooms}
@@ -61,7 +70,7 @@ export function BoardLanes({
           drag={canMove ? { rowProps: dragRowProps(lane.id), gripProps: gripProps(lane.id), markClass } : undefined}
         />
       ))}
-      <Slot name={PLUGIN_FRAMES} props={{ project: project.id }} />
+      <Slot name={PLUGIN_FRAMES} props={{ project: project.id, top }} />
       {ghost}
     </div>
   )

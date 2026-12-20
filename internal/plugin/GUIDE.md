@@ -6,19 +6,29 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Rules that no error tells you
 
+- Keep instructions attached to a notification separate from the sender’s message. Never mark them as the user’s request. Write headings and defaults in English. Quote user-written prompts in their original language and escape line breaks.
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
+- A widget that can be put in a slot the user arranges or hides names itself with `title`. Without it, it is still put, with the warning W046, and the arrangement screen names its row with the plugin's name.
 - Write in `dependencies` every other added plugin whose things you use (see "Other plugins"). Some missing ones are an error only when that plugin is absent; the others are not found at all, and fail when they are used without that plugin.
 - Write rules that the data's shape cannot tell in the page type's `holds` (how the items of a page relate to each other) and in the subject's `check` (how the fields of a record relate to each other). An action whose result breaks them is refused; without them, actions can leave data that breaks those rules.
 - The ids of the things in a page (items, what is in them, and what is in the page's fields) do not repeat in that page: make them from `ctx.newId`. An action whose result repeats one is refused, and a page that repeats one cannot be read.
 - The ends of a connector point at shapes on the same page: matomezu checks it, and the connector's `holds` only adds rules beyond it.
+- Which kinds of shapes a connector joins goes in its definition's `connects(from, to)` (it gets the definitions of the two shapes). Once written, it is the whole answer: the capability `connectable` is not looked at. matomezu refuses a line that does not fit wherever it comes from (an action, pasting, an AI), and a page that has one cannot be read. Without `connects`, the kinds are not checked. Tell the same in the description of the action that draws the connector, so that AIs know it.
+- Do not narrow `connects` in a later version: pages with lines drawn before that no longer fit become unreadable, and the connector's `migrate` cannot help, since it does not see the shapes. Refuse new lines in the action that draws them instead.
+- The connect handles (the circles on the four sides of a shape) are drawn by matomezu, one set per shape. To let the user draw your connector from them, write `drawsConnector: <connector id>` in the command that draws it; it is called with `ConnectArgs`. When more than one connector fits the shape the user released on, matomezu lets them choose in a menu. Do not draw handles of your own.
+- When a connector cannot be drawn again between the same two shapes, say so with the definition's `canDraw`: the screen then dims it. The action (or `holds`) still has to refuse it.
 - A write has limits on the size of a page, the number of items in a page, the size of a record and the size of an action's arguments. An action that grows something past them is refused (one that does not grow it is not).
 - Answer what your data points at in `drawsFrom` (pages a shape draws from), `refers` (records a record points at) and `assetsOf` (images): an action that newly points at one that is not on the host is refused. matomezu checks only what these answer.
 - Write the AI's description of each action in its `aiDescription`, in English: how it changes things, what it returns and when it refuses. A subject whose records the AI should read needs `aiBrief` (one line for a record).
 - Draw what goes over the screen (a popover, a menu) in `layerOf(the element it comes from)` from `matomezu/ui`, and give a library that draws such things the same place. Drawn in `document.body`, it hides under an open modal dialog and cannot be pressed.
+- Write dates and numbers shown on the screen in the user's language: pass `lang` (from `useSettings()` in views, `ctx.lang` in actions) to `toLocale…String` and `Intl`; never leave it out.
+- A usage tour (a value of `@matomezu/base:usage-tour`) that needs things to show names in `tourData` your own plugin's `userOnly` actions that make them; write `windowOnly: true` on them too (matomezu then refuses them outside a tour, so nothing is left in the user's data), and do not bind them to a command. They run in the user's window only, and what they make goes when the tour ends. Make nothing in a landmark's prepare; read what the action returned with `useTourMade` (`NO_TOUR_DATA` when nothing was made). The action's args are `TourDataArgsSchema`: `tour`, and `made`, what the tour's earlier actions returned (`lastMade(made, schema)` gives the last one that fits a schema, or `NOT_MADE`). It is done on your own subject (the control center does not allow an added plugin's actions on the library). Such a tour is not listed in a visitor's window, unless the value says `visitors: "without-tour-data"`: it then starts there without making the data. When what a spot points at is outside the scroll, matomezu scrolls it into view: do not scroll to it yourself.
+- A usage tour can have `scenes` in place of `spots`: each scene explains, then lets the user press the real screens, and nothing else can be pressed. `presses` lists landmarks in the order they come to be on the screen: when several show, the one written last is the one to press. When a thing may be pressed only at times, add a landmark of its own for it, attached only then, and tell when in its `aiDescription`. When any of several things may be pressed, attach the same landmark to all of them (`useLandmarkRefs`). `ends` names the actions of your own plugin that end the scene when the user does one. `after` names the actions that make more tour data once the scene ends, under the same rules as `tourData`. Each gets what was made before it in the argument `made`. Scenes do not call the preparations of landmarks (`useLandmarkPrepare`), and a tour with scenes is never shown in a visitor's window.
+- `useWindowOnlyWrites` tells whether what is done in this window stays in it and never reaches the host (true during a tour that made its data, and always in a visitor's window; it does not tell which). Use it to leave out a button that asks the host for something.
 
 ## The project
 
-- `matomezu.json`: `id` (the plugin's id, an npm package name; not starting with `@matomezu/`), `version` (the plugin's version, semver), `title` (its name, the same in every language), `description` (optional), `engine` and `ui` (the two entries, paths in the folder), `pluginApi` (the plugin API version it was made with; the host reads it only when its own version satisfies `^pluginApi`), `dependencies` (optional). Unknown fields are an error.
+- `matomezu.json`: `id` (the plugin's id, an npm package name; not starting with `@matomezu/`), `version` (the plugin's version, semver), `title` (its name, the same in every language), `description` (optional), `engine` and `ui` (the two entries, paths in the folder), `pluginApi` (the plugin API version it was made with; the host reads it only when its own version satisfies `^pluginApi`: while the plugin API version is 0.x, a host with another minor does not read it), `dependencies` (optional). Unknown fields are an error.
 - `index.ts` (the `engine` entry) exports the plugin with `export default definePlugin(...)`. It runs in the host's engine: it does not import React or `matomezu/ui`.
 - `ui.ts` (the `ui` entry; `ui.tsx` when it has JSX) exports `definePluginUi(PLUGIN, {...})`, which binds views to the definitions.
 - `messages.ts` holds the texts (`defineMessages`), each with `en`. Definitions name texts by their keys.
@@ -60,6 +70,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
 - Read them with `usePluginFileUrl`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
+- A bird you add to `@matomezu/base:bird-kind` is one set of pictures: its walking sheet and its face, each with its mask (`sheet.png`, `sheet-mask.png`, `face.png`, `face-mask.png`, in the sizes and frame order base draws), in one folder of `files/`, which the value names in `dir`. Do not split the sheet and the face into two values or two folders. matomezu reads them itself: do not bind them with `enumValueIcons` (example ex11)
 
 ## Installing
 
@@ -67,7 +78,17 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - An older version than the installed one is refused without `--downgrade`.
 - An npm package must have the plugin's `id` as its `name` and the plugin's `version` as its `version`. Its dependencies are not installed for you, and no script in it runs.
 - `matomezu uninstall-plugin <id>` removes it, with its annotations.
+- If the screen cannot assemble an enabled plugin, the user's window turns it off and opens again, and the plugin's row in the settings tells that it could not be turned on (the reason is in the warnings the AI reads). A visitor's window stops on the startup error screen instead.
+- If a plugin breaks the screen, `matomezu list-plugins` lists the installed plugins, `matomezu disable-plugin <id>` turns one off (turn it on again in the settings), and `matomezu reset-ui-mapping` puts the screen's parts back to the default arrangement (the parts you moved or hid are put back too). Run them yourself in a terminal: they refuse when an AI program runs them.
 - To give the plugin to others, `matomezu pack-plugin <folder>` writes a zip they install in the settings or with install-plugin. Use install-plugin with the folder while you make it.
+
+## Manuals
+
+Register one enum value per book in `@matomezu/manual:manual`. Give it an ID owned by your plugin, a title key and an AI description. Bundle the translations of the book title, page titles and content with the article in the enum value’s `data`. The host selects its user’s language and falls back to English. Language packs translate the interface separately.
+
+A new edition keeps annotations on the text or objects they still refer to. If all targets disappear, their annotations disappear too.
+
+The host distributes these read-only books in registration order after built-in manuals. Visitors and AI can read them. Include only public content and self-contained resources. Users can attach notes and marks. Disabling your plugin hides the books. Uninstalling it removes them and their annotations. Only built-in plugins can register a `runsOnCatalog` action.
 
 ## Tests
 

@@ -12,6 +12,14 @@ import { RATING_PLUGIN } from "./items/rating"
 import { SCRAP_BOX_PLUGIN } from "./items/scrap"
 import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
+import { LANGUAGE_DE_PLUGIN } from "./language-de"
+import { LANGUAGE_ES_PLUGIN } from "./language-es"
+import { LANGUAGE_FR_PLUGIN } from "./language-fr"
+import { LANGUAGE_KO_PLUGIN } from "./language-ko"
+import { LANGUAGE_PT_BR_PLUGIN } from "./language-pt-br"
+import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
+import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
+import { MANUAL_PLUGIN } from "./manual"
 import { NETWORK_PLUGIN } from "./network"
 import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
@@ -29,6 +37,7 @@ import { PAPER_PLUGIN } from "./paper"
 import { PROJECT_GLOSSARY_PLUGIN } from "./project-glossary"
 import { TASKBOARD_PLUGIN } from "./taskboard"
 import { TOUR_PLUGIN } from "./tour"
+import { WORKFLOW_PLUGIN } from "./workflow"
 
 export const BUILTIN = [
   BASE,
@@ -56,11 +65,20 @@ export const BUILTIN = [
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
   PROJECT_GLOSSARY_PLUGIN,
+  WORKFLOW_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,
   TOUR_PLUGIN,
+  MANUAL_PLUGIN,
   FAVORITES_PLUGIN,
+  LANGUAGE_DE_PLUGIN,
+  LANGUAGE_KO_PLUGIN,
+  LANGUAGE_ZH_CN_PLUGIN,
+  LANGUAGE_ZH_TW_PLUGIN,
+  LANGUAGE_FR_PLUGIN,
+  LANGUAGE_ES_PLUGIN,
+  LANGUAGE_PT_BR_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）

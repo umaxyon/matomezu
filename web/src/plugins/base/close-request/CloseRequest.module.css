@@ -1,0 +1,49 @@
+/* 郵便箱と封筒の吹き出しで、行き先のボタンの前に確認内容、次の行に返事か状態の札を置く */
+.report,
+.buttons,
+.state,
+.revise {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report {
+  order: -1;
+}
+.report b {
+  display: block;
+  color: var(--skin-accent);
+}
+.report ul {
+  margin: 2px 0 6px;
+  padding-inline-start: 20px;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.buttons > button {
+  max-width: 100%;
+  white-space: normal;
+}
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+.badge {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--skin-surface-muted);
+}
+.revise {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.revise textarea {
+  min-height: 3em;
+}

@@ -244,10 +244,10 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 	head := "You joined matomezu. Workroom name: ひよこ\n" + joinedAllowText + "\n" +
 		`Your worker book (the book of your current work) is your workroom's own book ` + own + `. It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "my-workdesk" shows it. ` +
 		`To write to the user about your current work (to consult), add a page to your worker book with worker-page-add instead of making a book with book-create. ` +
-		`When you have finished your current work, ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
-		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask (it opens an answer sheet), not with your AI program's own tool for asking the user.` +
-		"\nYour workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
-	if own == "" || !strings.HasPrefix(text, head) || !strings.Contains(text, "(kind workroom, page ") || !strings.Contains(text, "0 of 2000 characters): no lines.") ||
+		`When you have finished your current work (or before delivering it, when your project's workflow tells so), ask the user whether it may be closed with @matomezu/base:close-request-open, not with a mail (@matomezu/base:mail-send) or @matomezu/question:question-ask. ` +
+		`Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with @matomezu/question:question-ask (it opens an answer sheet), not with your AI program's own tool for asking the user.`
+	bookLine := "\nYour workroom's own book is " + own + " (always on your workdesk, below the book of your current work when you have one).\n"
+	if own == "" || !strings.Contains(text, bookLine) || !strings.Contains(text, "On joining:") || !strings.HasPrefix(text, head) || !strings.Contains(text, "(kind workroom, page ") || !strings.Contains(text, "0 of 2000 characters): no lines.") ||
 		!strings.HasSuffix(text, "do not repeat it to the user.") || strings.Count(text, "You joined matomezu") != 1 {
 		t.Fatalf("notice = %q", text)
 	}
@@ -330,7 +330,7 @@ func TestCallsAreNotAnnouncedEveryTime(t *testing.T) {
 // acceptRoom は、利用者が要求中の参加者 participant を、名前 room の新しいワークルームに受け入れる（ワークルームを作って入れる）。入れるアクションの答えを返す
 func acceptRoom(t *testing.T, url, participant, room string) string {
 	t.Helper()
-	_, made := postPerform(t, url, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+room+`","bird":"inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
+	_, made := postPerform(t, url, `{"action":"@matomezu/base:workroom-add","args":{"name":"`+room+`","bird":"@matomezu/base:bird-kind-inko"},"lang":"ja","now":"2026-11-08T00:59:00.000Z"}`)
 	var out struct{ Result struct{ Workroom string } }
 	if json.Unmarshal([]byte(made), &out) != nil || out.Result.Workroom == "" {
 		return made
@@ -634,7 +634,7 @@ func TestJoinWithAWorkroomOfAQuietParticipantCanBeAcceptedByTakingOver(t *testin
 		t.Fatalf("take over = %s", out)
 	}
 	rows = table(t, s.URL)
-	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Room != "ひよこ" || rows[0].Bird != "inko" {
+	if len(rows) != 1 || rows[0].ID != second.Participant || rows[0].State != "joined" || rows[0].Room != "ひよこ" || rows[0].Bird != "@matomezu/base:bird-kind-inko" {
 		t.Fatalf("after: %+v", rows)
 	}
 	// 新しい持ち主には MCP の返事で伝わる。元の持ち主の id は表に無いので、利用者が外した知らせ（departure.go）

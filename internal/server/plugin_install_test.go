@@ -357,7 +357,7 @@ func TestTheScreenDisablesAnInstalledPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	enablePlugins(t, h, `["ex2"]`)
-	if err := h.DisableFromScreen("ex2"); err != nil {
+	if _, err := h.DisablePlugin("ex2"); err != nil {
 		t.Fatal(err)
 	}
 	if on, ids := pluginStates(h), enabledIDs(t, h); len(on) != 1 || on["ex2"] || len(ids) != 0 {

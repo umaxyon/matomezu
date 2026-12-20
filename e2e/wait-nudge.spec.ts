@@ -1,6 +1,6 @@
 // 待ち催促: 作業中の AI が利用者を待ったまま長く動かないと、常駐が送り手 matomezu の郵便を 1 通足す（決めるのと送るのは Go と bun のテスト。ここでは送るアクションを利用者として行う）。
 // 郵便箱の AI のタブに入り、送り手の所に matomezu の印が出る。選ぶと AI待機対象ごとに題と開く口が並び、［郵便を開く］で待っている郵便を選ぶ。
-// ツールの許可は開く口が無く添え書きだけ。AI待機対象に全部答えると、既読にならずに「回答済み」と出る
+// ツールの許可は AI の画面で答える。Codex CLI なら設定の案内も開ける。AI待機対象に全部答えると、既読にならずに「回答済み」と出る
 import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
@@ -8,7 +8,7 @@ import { storedRecords } from "./helpers/stored"
 import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
-type Project = { id: string; doneLane: string; lanes: { kind: string; id: string; working?: boolean }[] }
+type Project = { id: string; workingLane?: string; doneLane: string; lanes: { kind: string; id: string }[] }
 type Mail = { id: string; mail: string; seenAt?: string }
 const NOW = "2026-12-01T00:00:00.000Z"
 
@@ -19,8 +19,12 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   await page.goto(CONTROL_CENTER_URL)
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
-  const { room, headers } = await joinParticipant(page, "まち", { bird: "inko", ids: ["room-まち"], now: NOW })
+  const doing = project.lanes.find(l => l.id === project.workingLane)!.id
+  const { room, headers } = await joinParticipant(page, "まち", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-まち"],
+    now: NOW,
+  })
   const added = await aiPerform(
     page,
     {
@@ -34,7 +38,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   // AI がクローズリクエストで利用者の答えを待つ
   const asked = await aiPerform(
     page,
-    { action: "@matomezu/base:close-request-open", args: { title: "待つ確かめ 済み" } },
+    { action: "@matomezu/base:close-request-open", args: { title: "待つ確かめ 済み", checked: [], unchecked: [] } },
     headers,
   )
   expect(asked.ok).toBe(true)
@@ -67,6 +71,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   await expect(read).toContainText("待つ確かめ 済み")
   await expect(read).toContainText("ツールの使用の許可")
   await expect(read).toContainText("AI のプログラムの画面で答えてください")
+  await expect(read.getByRole("button", { name: "Codex の設定を読む" })).toHaveCount(0)
   await read.getByRole("button", { name: "郵便を開く" }).click()
   await expect(letter(page)).toContainText("待つ確かめ 済み")
   await expect(letter(page)).not.toContainText("ツールの使用の許可")
@@ -76,4 +81,23 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   await row.click()
   await expect(letter(page).getByText("回答済み")).toHaveCount(2)
   await expect(letter(page).getByRole("button", { name: "郵便を開く" })).toHaveCount(0)
+})
+
+test("Codex CLI の許可を待つ郵便から設定のマニュアルを開ける", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { room } = await joinParticipant(page, "端末", { ai: "codex", aiUi: "terminal", now: NOW })
+  const sent = await userPerform(page, "@matomezu/base:wait-nudge", {
+    workroom: room,
+    room: "端末",
+    work: { subject: "@matomezu/taskboard:ticket", id: "ticket" },
+    workTitle: "設定",
+    minutes: 60,
+    waits: [{ kind: "permission", key: "permission:x" }],
+  })
+  expect(sent.ok, JSON.stringify(sent)).toBe(true)
+  await page.getByRole("button", { name: "端末 が 60 分待っています", exact: true }).click()
+  await letter(page).getByRole("button", { name: "Codex の設定を読む" }).click()
+  await expect(
+    page.locator("[data-book-name]").filter({ hasText: "Codex の設定" }).getByText("読み取り専用"),
+  ).toBeVisible()
 })

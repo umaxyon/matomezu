@@ -1,0 +1,215 @@
+/* Reversi views (board, discs, game-over card, footer, start dialog) */
+
+/* Disc: a bird at the center of a black (1P) or white (2P) circle. The size is decided by where it is placed. The last disc put is ringed in yellow */
+.stone {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.stone[data-side="1"] {
+  background: #1b1b1b;
+  color: #f4f4f4; /* the line of the person icon (a user without an avatar) */
+}
+.stone[data-side="2"] {
+  background: #f4f4f4;
+  color: #1b1b1b;
+}
+.stone[data-last="true"] {
+  box-shadow:
+    0 0 0 2px #ffd54a,
+    0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Board: green 8×8 */
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, 44px);
+  grid-auto-rows: 44px;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 6px;
+  background: #0b3d1f;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: #2e7d4a;
+  cursor: default;
+}
+.cell:enabled {
+  cursor: pointer;
+}
+/* Dot for the places it can be put */
+.hint {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+/* Main frame: the frame (Panel) fills the screen, with the board at the center */
+.frame {
+  flex: 1;
+}
+.area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.empty {
+  color: var(--skin-text-muted);
+  font-size: 13px;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Footer: before a game, buttons at the center. During a game, the upper row (turn and buttons) and 1P VS 2P split at the center */
+.footer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.footer[data-idle="true"] {
+  align-items: center;
+  justify-content: center;
+}
+.head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.turn {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.end {
+  justify-self: end;
+}
+.stopped {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stoppedText {
+  color: var(--skin-text-muted);
+}
+.sides {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 0;
+}
+.vs {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  padding: 0 6px;
+  border-right: 1px solid var(--skin-border);
+  border-left: 1px solid var(--skin-border);
+  color: var(--skin-text-muted);
+  font-weight: 700;
+}
+
+/* One side of the footer: 2P reverses the order so both sit near VS. The side not on turn is faded */
+.side {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px;
+}
+.side[data-side="2"] {
+  flex-direction: row-reverse;
+}
+.side[data-waiting="true"] {
+  opacity: 0.7;
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.side[data-side="2"] .who {
+  align-items: flex-start;
+}
+.name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.order {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.count {
+  min-width: 28px;
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Start dialog: the vertical lists of 1P and 2P side by side */
+.choices {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  max-height: min(480px, 55vh);
+  overflow-y: auto;
+  padding: 2px; /* so the edge of the chosen item is not cut off by the scroll box */
+  scrollbar-width: thin;
+}
+.choice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.choiceLabel {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.dialogButtons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Group for each host in the start dialog: the heading (user name and mark) and rows. Rows that cannot be chosen are faded */
+.mark {
+  margin-left: auto;
+  color: var(--skin-text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: help;
+}
+
+/* Rows of settings changed during the game, and the players in the accept dialog */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  font-size: 13px;
+}

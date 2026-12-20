@@ -7,6 +7,10 @@ import { splitId } from "../../../core/names"
 declare module "../../../core/catalog" {
   interface BackyardExtras {
     // 中のブックを映すシステムフォルダの定義の id（同じプラグインの物）
+    // 配布元を添える行の文言、取り外すときの注意と許可待ちから開く案内
+    providerLabel?: import("../../../core/catalog").MessageKey
+    uninstallNotice?: import("../../../core/catalog").MessageKey
+    permissionGuide?: { ai: string; aiUi: string; value: string; label: import("../../../core/catalog").MessageKey }
     shownUnder?: string
   }
 }

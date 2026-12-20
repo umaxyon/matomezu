@@ -18,10 +18,20 @@ import { NO_RECORD, REMOVED } from "../../../core/records"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
-import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import {
+  MAIL,
+  MAIL_SENDER_SUBJECTS,
+  mailAdded,
+  mailNumbered,
+  type NewMail,
+  readsMailSender,
+  tourMailAdded,
+} from "../mail/subject"
 import { WORKROOM } from "../participant"
 import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
+import { TourAISchema } from "../participant/tour-ai"
 import { workroomIn } from "../participant/workroom"
+import { lastMade, NOT_MADE, TourDataArgsSchema } from "../usage-tour/usage-tour"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { recordIn } from "../utils/record-in"
 import { readerIn } from "../utils/record-readers"
@@ -54,7 +64,9 @@ export {
   askedPages,
   askedStateOf,
   isAnswerReceipt,
+  latestReceipt,
   latestSheet,
+  NO_ANSWER_RECEIPT,
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
   type SheetOrReceipt,
@@ -213,6 +225,17 @@ export function answerSheetOpened(
   const room = workroomOfActor(ctx.actor)
   if (room === NO_WORKROOM)
     return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
+  return answerSheetOpenedBy(ctx, room, book, binderId, mail => mailAdded(mailNumbered(ctx), mail))
+}
+
+// answerSheetOpened の中身（問うたワークルーム room と、その AI からの郵便を足す関数 addMail を、アクターから決めずに受け取る）
+function answerSheetOpenedBy(
+  ctx: ActionContext,
+  room: string,
+  book: Book,
+  binderId: string,
+  addMail: (mail: NewMail) => ReturnType<typeof mailAdded>,
+): OpenedSheet | { declined: string } {
   const pages = questionPages(ctx.catalog, book, binderId)
   if (typeof pages === "string") return { declined: pages }
   const open = answeringSheetOf(ctx, binderId)
@@ -245,7 +268,7 @@ export function answerSheetOpened(
   const asker = workroomIn(read, room)
   const work = asker === NO_RECORD ? undefined : asker.work
   const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
-  const mail = mailAdded(mailNumbered(ctx), {
+  const mail = addMail({
     mail: QUESTION_MAIL.id,
     from,
     sentAt: ctx.now,
@@ -387,41 +410,66 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
           : {}),
       }
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
-    const book = bookOf(library, sheet.book)
-    if (!book) return { declined: `there is no book ${idInText(sheet.book)}` }
-    const pages = questionPages(ctx.catalog, book, sheet.binder)
-    if (typeof pages === "string") return { declined: pages }
-    for (const page of pages) {
-      const problem = answerProblem(ctx.catalog, page, sheet.answers[page.id])
-      if (problem !== NO_PROBLEM) return { declined: problem }
-    }
-    const binder = findBinder(book, sheet.binder)
-    // シートとクエスチョンは消え、同じ書き込みで、同じ id のアンサー控えに答えとクエスチョンのページの写しを残す
-    // （同じクエスチョンのほかのシート（取り下げた物など）は、クエスチョンと一緒に core が消す）
-    const receipt: AnswerReceipt = {
-      id: sheet.id,
-      book: sheet.book,
-      title: binder === NO_BINDER ? "" : binder.title,
-      workroom: sheet.workroom,
-      answers: sheet.answers,
-      sent: sentAnswers(ctx.catalog, sheet, pages),
-      openedAt: sheet.openedAt,
-      submittedAt: ctx.now,
-      pages: [...pages],
-    }
+    const submitted = submittedSheet(ctx, library, sheet)
+    if ("declined" in submitted) return submitted
+    const { receipt, ...written } = submitted
     return {
-      next: withoutBinder(library, book, sheet.binder),
-      others: [
-        { subject: ANSWER_SHEET.id, id: sheet.id, record: REMOVED },
-        { subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt },
-        ...questionMailsOf(ctx, sheet).map(({ to: _, ...mail }) => ({ subject: MAIL.id, id: mail.id, record: mail })),
-      ],
+      ...written,
       result: {},
       aiEditTickets: [closed],
       payloads: [{ to: { workroom: name }, text: submittedText(receipt) }],
     }
   },
 })
+
+interface SubmittedSheet {
+  receipt: AnswerReceipt
+  next: Library
+  others: (
+    | { subject: typeof ANSWER_SHEET.id; id: string; record: typeof REMOVED }
+    | { subject: typeof ANSWER_RECEIPT.id; id: string; record: AnswerReceipt }
+    | { subject: typeof MAIL.id; id: string; record: Mail }
+  )[]
+}
+
+// シート sheet をサブミットした物: クエスチョンを外した書庫と、一緒に変えるレコードと、残すアンサー控え（サブミットできなければ断りの文）
+function submittedSheet(
+  ctx: ActionContext,
+  library: Library,
+  sheet: AnswerSheet,
+): SubmittedSheet | { declined: string } {
+  const book = bookOf(library, sheet.book)
+  if (!book) return { declined: `there is no book ${idInText(sheet.book)}` }
+  const pages = questionPages(ctx.catalog, book, sheet.binder)
+  if (typeof pages === "string") return { declined: pages }
+  for (const page of pages) {
+    const problem = answerProblem(ctx.catalog, page, sheet.answers[page.id])
+    if (problem !== NO_PROBLEM) return { declined: problem }
+  }
+  const binder = findBinder(book, sheet.binder)
+  // シートとクエスチョンは消え、同じ書き込みで、同じ id のアンサー控えに答えとクエスチョンのページの写しを残す
+  // （同じクエスチョンのほかのシート（取り下げた物など）は、クエスチョンと一緒に core が消す）
+  const receipt: AnswerReceipt = {
+    id: sheet.id,
+    book: sheet.book,
+    title: binder === NO_BINDER ? "" : binder.title,
+    workroom: sheet.workroom,
+    answers: sheet.answers,
+    sent: sentAnswers(ctx.catalog, sheet, pages),
+    openedAt: sheet.openedAt,
+    submittedAt: ctx.now,
+    pages: [...pages],
+  }
+  return {
+    receipt,
+    next: withoutBinder(library, book, sheet.binder),
+    others: [
+      { subject: ANSWER_SHEET.id, id: sheet.id, record: REMOVED },
+      { subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt },
+      ...questionMailsOf(ctx, sheet).map(({ to: _, ...mail }) => ({ subject: MAIL.id, id: mail.id, record: mail })),
+    ],
+  }
+}
 
 // シート sheet のクエスチョン郵便（行き先がそのクエスチョンの物。サブミットで、行き先を外す）
 const questionMailsOf = (ctx: ActionContext, sheet: AnswerSheet): readonly Mail[] =>
@@ -432,6 +480,75 @@ const questionMailsOf = (ctx: ActionContext, sheet: AnswerSheet): readonly Mail[
 // 書庫 library の、ブック book からバインダ binder（と中のページ）を外した書庫
 const withoutBinder = (library: Library, book: Book, binder: string): Library =>
   withBook(library, { ...book, lineup: book.lineup.filter(e => !(e.kind === "binder" && e.id === binder)) })
+
+// 使い方のツアーの間に、練習用の AI の問いにサブミットする。本物のサブミット（answer-sheet-settle）と同じ物を書くが、誰にも送らない。
+// 窓はどのブックの中身も持つとは限らないので、読むブックを readsPages で答える
+export const TOUR_ANSWER_SHEET_SUBMIT = kit.defineAction({
+  id: "tour-answer-sheet-submit",
+  aiDescription:
+    "Done by the user's screen when the user submits answer sheet sheet, which the practice AI opened, during a usage tour: the sheet and its question go, leaving an answer receipt, in the window only. Nothing is sent.",
+  title: "Submit an answer sheet of a tour",
+  target: "library",
+  userOnly: true,
+  windowOnly: true,
+  readsPages: args => [args.book],
+  permissionScope: { book: "book" },
+  readsSubjects: () => [ANSWER_SHEET.id, WORKROOM.id, MAIL.id],
+  writes: [ANSWER_SHEET.id, ANSWER_RECEIPT.id, MAIL.id],
+  args: z.strictObject({ sheet: idRef(z.string().min(1)), book: BOOK }),
+  run: (library, args, ctx) => {
+    const sheet = answering(recordIn({ record: ctx.record ?? (() => NO_RECORD) }, ANSWER_SHEET, args.sheet))
+    if (!sheet || sheet.book !== args.book)
+      return {
+        declined: `${idInText(args.sheet)} is not an answer sheet being answered in book ${idInText(args.book)}`,
+      }
+    if (!sheetTakesAnswers(sheet)) return { declined: CONSULTING }
+    const submitted = submittedSheet(ctx, library, sheet)
+    if ("declined" in submitted) return submitted
+    const { next, others } = submitted
+    return { next, others, result: {} }
+  },
+})
+
+// ツアー用のクエスチョンを作ったアクションが返す物
+const TourQuestionSchema = z.object({ book: z.string().min(1), binder: z.string().min(1) })
+
+// 使い方のツアーで前に作ったクエスチョンに、前に作った練習用の AI のアンサーシートを開く（クエスチョン郵便も届く）
+export const TOUR_ANSWER_SHEET_OPEN = kit.defineAction({
+  id: "tour-answer-sheet-open",
+  title: "Open the answer sheet of a tour",
+  aiDescription:
+    "Open the practice AI's answer sheet on the question a usage tour made, with its question mail. matomezu does it in the window only, and it is gone when the tour ends.",
+  target: ANSWER_SHEET.id,
+  userOnly: true,
+  windowOnly: true,
+  writes: [MAIL.id],
+  reads: ({ made }, _actor, _on, catalog) => {
+    const asked = lastMade(made, TourQuestionSchema)
+    const ai = lastMade(made, TourAISchema)
+    if (asked === NOT_MADE || ai === NOT_MADE) return []
+    return answerSheetOpenReads(asked.binder, { kind: "ai", workroom: { id: ai.workroom } }, catalog)
+  },
+  readsBooks: ({ made }) => {
+    const asked = lastMade(made, TourQuestionSchema)
+    return asked === NOT_MADE ? [] : [asked.book]
+  },
+  args: TourDataArgsSchema,
+  run: (now, { made }, ctx) => {
+    if (now !== NO_RECORD) return { declined: "this opens a new answer sheet: leave on out" }
+    const asked = lastMade(made, TourQuestionSchema)
+    const ai = lastMade(made, TourAISchema)
+    if (asked === NOT_MADE || ai === NOT_MADE)
+      return { declined: "the tour has made no practice AI or no question yet, so there is nothing to open" }
+    const book = ctx.books?.[asked.book]
+    if (!book) return { declined: `there is no book ${idInText(asked.book)}` }
+    const opened = answerSheetOpenedBy(ctx, ai.workroom, book, asked.binder, mail =>
+      tourMailAdded(mailNumbered(ctx), ai, mail),
+    )
+    if ("declined" in opened) return opened
+    return { next: opened.sheet, others: [opened.mail], result: { sheet: opened.sheet.id, mail: opened.mail.id } }
+  },
+})
 
 export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   id: "answer-sheet-withdraw",

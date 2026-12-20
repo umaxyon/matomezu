@@ -68,7 +68,7 @@ import {
 import { transcriptOf, workroomOf } from "./sessions"
 import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
 import { knownFailures, knownKey, testerStopped } from "./tester"
-import { selectUnitTests } from "./unit-select"
+import { selectUnitTests, TEST_ROOTS } from "./unit-select"
 
 export type Situation = {
   branch: string | undefined
@@ -240,7 +240,7 @@ async function checks(
   if (unit.kind === "all" || unit.tests.length > 0)
     await step(
       "unit",
-      inTests(["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))]),
+      inTests(["bun", "test", ...(unit.kind === "all" ? TEST_ROOTS : unit.tests).map(t => `./${t}`)]),
       bunFailures,
     )
   const pkgs = goPackages(tree, changed)

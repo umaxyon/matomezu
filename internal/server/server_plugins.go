@@ -74,18 +74,59 @@ func (o Options) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true})
 }
 
-// disablePluginsFromScreen は、画面の口: 起動エラーの画面の［無効にして開く］
-func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request) {
+// listPlugins は、入れた追加プラグインの様子（matomezu list-plugins）
+func (o Options) listPlugins(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"ok": true, "plugins": o.Hub.PluginStates()})
+}
+
+// disablePlugin は、入れた追加プラグイン id を無効に戻す（matomezu disable-plugin）。立つときに読めずに外した物は、アンインストールするよう断る
+func (o Options) disablePlugin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		IDs []string `json:"ids"`
+		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
-		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
+		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
 		return
 	}
-	for _, id := range req.IDs {
-		if err := o.Hub.DisableFromScreen(id); err != nil && !errors.Is(err, errNoPlugin) {
-			writeJSON(w, map[string]any{"ok": false, "id": id, "reason": err.Error()})
+	changed, err := o.Hub.DisablePlugin(req.ID)
+	if errors.Is(err, errNoPlugin) && o.Hub.Dropped(req.ID) {
+		err = fmt.Errorf("%s could not be read when matomezu started: uninstall it with matomezu uninstall-plugin %s", req.ID, req.ID)
+	}
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "changed": changed})
+}
+
+// resetUiMapping は、利用者の設定の UI マッピングの差分を消す（matomezu reset-ui-mapping）
+func (o Options) resetUiMapping(w http.ResponseWriter, r *http.Request) {
+	changed, err := o.Hub.ResetUiMapping()
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "changed": changed})
+}
+
+// disablePluginsFromScreen は、画面の口: 利用者の窓が組めなかった追加プラグインを、組めなかった理由と一緒に、並びの順に無効に戻す
+// （窓が開く前に行い、断られたら起動エラーの画面の［無効にして開く］で）。もう無効の物と足していない id は飛ばす（ほかの窓や AI が先に外した）
+func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request) {
+	type unbuilt struct {
+		ID     string `json:"id"`
+		Reason string `json:"reason"`
+	}
+	var req struct {
+		Plugins []unbuilt `json:"plugins"`
+	}
+	empty := func(p unbuilt) bool { return p.ID == "" || p.Reason == "" }
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.Plugins) == 0 || slices.ContainsFunc(req.Plugins, empty) {
+		http.Error(w, "the body must be {\"plugins\": [{\"id\", \"reason\"}]}", http.StatusBadRequest)
+		return
+	}
+	for _, p := range req.Plugins {
+		if _, err := o.Hub.DisableUnbuilt(p.ID, p.Reason); err != nil && !errors.Is(err, errNoPlugin) {
+			writeJSON(w, map[string]any{"ok": false, "id": p.ID, "reason": err.Error()})
 			return
 		}
 	}

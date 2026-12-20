@@ -7,7 +7,7 @@ import { SAMPLE_BOOKS } from "../sample-books"
 import { worldRows } from "../support"
 import { connected, fakeServer, flush } from "./fake-server"
 
-test("窓が見ているものと、窓がフォーカスされたことを、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
+test("窓が見ているものと、窓がフォーカスされたことと、今の言語を、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
   const s = await connected()
   const view = (selection: string[]) => ({
     current: "book-screen",
@@ -30,6 +30,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: true,
       seq: 1,
     },
@@ -47,6 +48,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: false,
       seq: 2,
     },
@@ -59,6 +61,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       recordNoteLocks: {},
       bookNoteLocks: {},
       opened: ["b1"],
+      lang: "ja",
       focused: true,
       seq: 3,
     },
@@ -196,4 +199,28 @@ test("show の to が page なら、ブックの外のページを出す（窓�
     { kind: "page", id: "h1" },
     { kind: "page", id: "h1" },
   ])
+})
+
+test("窓の中だけの書き込みの間は、窓の中だけで作ったページを開いても、見ているもの・中身を持つ物を知らせず、その id を常駐に渡さない。捨てたら元の見ているものに戻る", async () => {
+  const s = await connected()
+  await flush()
+  const from = s.sent.length
+  s.store.startWindowOnly()
+  const made = s.store.actions.perform(
+    "@matomezu/base:page-add",
+    { type: "@matomezu/drawing:drawing", title: "窓だけ" },
+    { book: "b1" },
+  )
+  expect(made).toMatchObject({ ok: true })
+  const page = (made as { result: { page: string } }).result.page
+  expect(typeof page).toBe("string")
+  s.store.actions.openToStage({ to: "book", book: "b1", page }, "s1")
+  s.store.actions.select("s1", ["x"])
+  s.focus()
+  await flush()
+  expect(s.sent.slice(from)).toEqual([])
+  s.store.dropWindowOnly()
+  await flush()
+  expect(JSON.stringify(s.sent.slice(from))).not.toContain(page)
+  expect(s.store.state.getState().pages[page]).toBeUndefined()
 })

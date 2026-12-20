@@ -23,6 +23,8 @@ import {
 } from "../../web/src/core/window"
 import { openedEntriesOf, showIn, viewOf } from "../../web/src/host-client/server-view"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { TICKET_SCREEN } from "../../web/src/plugins/taskboard/ticket-screen"
+import { SCREEN_REFUSED } from "../../web/src/store/actions"
 import { isActive } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
 import { NO_STAGE } from "../../web/src/store/dialogs"
@@ -136,7 +138,8 @@ test("ブックを開くと、ブックスクリーンをカレントスクリ�
 
 test("コントロールセンターがカレントスクリーンの間は、ステージの範囲のキーが効かず、後ろのステージは変わらない", () => {
   const { actions, state } = newStore()
-  actions.resizeStage("s1", { w: 800, h: 600 })
+  // 紙の幅が余白ごと入る広さ（入らないと Home は幅に合わせた倍率に戻す）
+  actions.resizeStage("s1", { w: 2000, h: 600 })
   actions.zoomStage("s1", 2)
   // Home はステージの範囲のキー（倍率を開いたときに戻す）
   showCenter({ state, actions })
@@ -467,6 +470,21 @@ test("一時スクリーンは上限で数えず閉じず、ブックを出す�
   store.actions.keepTransientScreen("c4")
   expect(bookScreens(store).map(s => s.id)).toEqual(["c2", "c4"])
   expect(addressOf(store.state.getState().window).screens.map(s => s.id)).toContain("c4")
+})
+
+test("一時スクリーンとして開いたスクリーンも、ほかを閉じず、画面の場所に入らない。渡す値が合わなければ開かない", () => {
+  const store = newStore({ bookScreen: "none" })
+  store.actions.showBook("b1")
+  store.actions.showBook("b2")
+  const before = store.state.getState().window
+  expect(store.actions.openTransientScreen(TICKET_SCREEN.id, {})).toBe(SCREEN_REFUSED)
+  expect(store.state.getState().window).toBe(before)
+  const id = store.actions.openTransientScreen(TICKET_SCREEN.id, { ticket: "t1" })
+  expect(bookScreens(store).map(s => s.books)).toEqual([["b1"], ["b2"]])
+  expect(currentScreen(store.state.getState().window)).toMatchObject({ id, props: { ticket: "t1" }, transient: true })
+  expect(addressOf(store.state.getState().window).screens.map(s => s.id)).not.toContain(id)
+  store.actions.closeTransientScreen(id)
+  expect(store.state.getState().window.screens.some(s => s.id === id)).toBe(false)
 })
 
 test("一時スクリーンがカレントでも、画面の場所のカレントは前の物。ブックスクリーンの無い場所を当てはめると一時スクリーンを捨て、ふつうの 1 枚を残す。一時でないスクリーンは closeTransientScreen で閉じない", () => {

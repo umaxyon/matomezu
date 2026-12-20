@@ -150,6 +150,8 @@ export const ERRORS = {
   E166: "{kind} {id}: version {version} needs migrate from version {from} (each older version moves to the next)",
   E167: "{kind} {id}: migrate has {from}, which is not an older version (1 to {version} - 1)",
   E168: "{kind} {id}: version {version} is not a whole number from 1",
+  E169: "there is no print output to export as HTML",
+  E170: "{put} of {printed} sheets of the print output went into a page tab",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -210,6 +212,9 @@ export const ERRORS = {
   E341: "plugin {plugin}: newPagePanes has {id}, which is not its own page type",
   E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
   E343: "plugin {plugin}: subject {id} has archive, which only a builtin plugin may have",
+  E344: "language {lang} has different screenFonts",
+  E346: "plugin {plugin}: {id} runsOnCatalog must be a built-in user-only library action with lockedForUser",
+  E345: "{id}: {tag} is not a BCP 47 language tag (such as en, ja or zh-CN)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -258,6 +263,16 @@ export const ERRORS = {
   E446: "the server could not export the archive: {status}",
   E447: "the server could not preview the archive to import: {status}",
   E448: "the server could not import the archive: {status}",
+  E449: "this window cannot read files",
+  E450: "could not read the file {url}: {status}",
+  E451: "the file {url} is not in the place of this window",
+  E452: "usage tour {id}: {field} names {action}, which is not an action",
+  E453: "usage tour {id}: {field} names {action}, which is not both userOnly and windowOnly (only the user makes the data of a tour, and it stays in the window)",
+  E454: "usage tour {id}: spot {spot} opens what {action} made, which is not in its tourData",
+  E455: "example {example}: it names the usage tour {tour} to be put in its tour book, but it goes in a binder or draws from other examples, so it cannot be put in a book",
+  E456: 'usage tour {id}: {field} names {action}, whose target is the library, without readsPages: "meta" (a window does not hold the contents of every book, so the tour could not start)',
+  E457: "usage tour {id}: {field} names {action}, which another plugin owns (a tour with scenes names the actions of its own plugin)",
+  E458: "usage tour {id}: it makes its data with {action} more than once (what an action made is kept by its id)",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

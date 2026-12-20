@@ -10,13 +10,11 @@ import { NOT_AWAY, useStandAway, useStandShape } from "../stand/anchors"
 import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
-import type { Bird } from "."
 import styles from "./BirdWalk.module.css"
 import {
   type Arrival,
   birdPose,
   FRONT,
-  GAITS,
   LEAVE,
   leavingPose,
   orbitingPose,
@@ -26,9 +24,10 @@ import {
   visitLength,
   visitPose,
 } from "./flight"
+import type { Bird } from "./kinds"
 import { type Footing, footing, lengthOf, lineMotion } from "./line"
-import { ANCHOR_X, BODY_WIDTH, CELL, COLUMNS, FRAME, GROUND_Y, SHEET_SIZE } from "./sheets"
-import { useBirdFace, useBirdSheet } from "./use-bird-sheet"
+import { ANCHOR_X, CELL, COLUMNS, FRAME, GROUND_Y, SHEET_SIZE } from "./sheets"
+import { type BirdSheet, useBirdFace, useBirdSheet } from "./use-bird-sheet"
 
 const BIRD_SIZE = 48 // 歩く鳥の大きさ（画面の px）
 
@@ -37,7 +36,7 @@ const POINTER = 24 // 鳥の顔の丸い絵の大きさ
 // 鳥の絵の 1 コマを描く物の見た目（押せる物にするなら button に付ける）
 export const birdClass = styles.bird
 
-// 物の上の辺を歩く鳥。palette は鳥の配色（colors.ts の BIRD_PALETTES の id。無ければ元の配色）。色を塗り終わるまでは、歩く所だけを出す。歩く所の幅は物の幅で、鳥は真ん中寄りの、鳥の幅の 2 倍ほどを往復する。arrival は最初に描くときの出方。
+// 物の上の辺を歩く鳥。palette は鳥の配色（配色の値の id。無いか機能台帳に無ければ元の配色）。色を塗り終わるまでは、歩く所だけを出す。歩く所の幅は物の幅で、鳥は真ん中寄りの、鳥の幅の 2 倍ほどを往復する。arrival は最初に描くときの出方。
 // children は鳥のコマを描く物（足元から置く見た目 style を受け取る）。paused の間は動きを止める。awayLabel は鳥の顔の丸い絵の名前
 // 歩くなら出方 arrival を受け、立ち寄るなら（visit）出方は受けない（いつも飛んでくる）。
 // peekVisit（出方 peek で歩く鳥だけ）は、物の裏から顔を出し、上の辺に着地したらすぐ自分で飛び去って、飛び去り終えたら onGone を呼ぶ
@@ -51,10 +50,13 @@ export function BirdWalk(props: WalkProps) {
   return <Walker {...props} sheet={sheet} />
 }
 
+// 飛んでくる元: 要素（その上の辺の真ん中から）か、画面の上の辺（左の端 left・高さ top・幅 width。もう動いた物の、前の上の辺）
+type BirdOrigin = Element | { left: number; top: number; width: number }
+
 type WalkProps = Motion & {
   bird: Bird
   palette?: string
-  origin?: Element | null
+  origin?: BirdOrigin | null
   paused?: boolean
   leaving?: boolean
   onGone?: () => void
@@ -67,7 +69,7 @@ type WalkProps = Motion & {
 function Walker({
   bird,
   palette,
-  sheet: sheetUrl,
+  sheet: { url: sheetUrl, kind },
   arrival = "fly",
   origin,
   paused = false,
@@ -79,7 +81,7 @@ function Walker({
   pace = 1,
   awayLabel,
   children,
-}: WalkProps & { sheet: string }) {
+}: WalkProps & { sheet: BirdSheet }) {
   const away = useStandAway()
   const face = useBirdFace(bird, palette)
   const area = useRef<HTMLDivElement>(null)
@@ -89,14 +91,14 @@ function Walker({
   const stopped = useRef(paused)
   stopped.current = paused
   const still = useReducedMotion()
-  const gait = GAITS[bird]
+  const gait = kind.data.gait
   const scale = BIRD_SIZE / CELL
   // 付けた物が線なら（立ち寄りは除く）、線の形に沿う: 歩ける横向きの区間があればその上を歩き、無ければ線の周りを飛ぶ（line.ts）
   const path = useStandShape()
   const motion = !visit && path ? lineMotion(path, 2 * BIRD_SIZE) : null
   const arrivalOn = motion && arrival === "peek" ? "fly" : arrival
   const room = motion?.kind === "walk" ? lengthOf([motion.from, motion.to]) : width
-  const range = Math.max(0, Math.min(2 * BODY_WIDTH[bird] * scale, room - BIRD_SIZE - 12))
+  const range = Math.max(0, Math.min(2 * kind.data.bodyWidth * scale, room - BIRD_SIZE - 12))
   // 歩く所の幅を測る。飛んでくるなら、飛んでくる所を画面（ステージ）の外に決める（最初の描画の前に決めて、降りる所に一瞬出ないようにする）
   // biome-ignore lint/correctness/useExhaustiveDependencies: 飛んでくる所は、最初に描くときに一度だけ決める
   useLayoutEffect(() => {
@@ -231,11 +233,11 @@ function frameStyle(sheet: string, index: number, size: number, flip = false): C
   }
 }
 
-// 歩く所の右端の足元から見た、要素 origin の上の辺の真ん中（別の物から飛んで移ってくるとき）
+// 歩く所の右端の足元から見た、origin の上の辺の真ん中（別の物から飛んで移ってくるとき）
 // （降りる足元 foot が画面での位置で分かっていれば、右端の代わりにそれを使う）
-function fromElement(el: HTMLElement, origin: Element, foot: Point | null): Point {
+function fromElement(el: HTMLElement, origin: BirdOrigin, foot: Point | null): Point {
   const at = el.getBoundingClientRect()
-  const o = origin.getBoundingClientRect()
+  const o = origin instanceof Element ? origin.getBoundingClientRect() : origin
   const land = foot ?? { x: at.right, y: at.bottom }
   return { x: o.left + o.width / 2 - land.x, y: o.top - land.y }
 }

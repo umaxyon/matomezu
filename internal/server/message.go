@@ -58,8 +58,11 @@ type Envelope struct {
 	Reply bool `json:"reply,omitempty"`
 	// InReplyTo は、返事の封筒だけが持つ: 返事した元の封筒の id
 	InReplyTo string `json:"inReplyTo,omitempty"`
-	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
+	// Undelivered は、承認待ちのまま終わったら（キャンセル・上限で捨てる・送り先の参加者が抜ける）か、受け取られる前に捨てたら、キャンセルの知らせの封筒で送り手のホストへ知らせてほしいか
 	Undelivered bool `json:"undelivered,omitempty"`
+	// Dropped は、キャンセルの知らせの封筒だけが持つ: 承認待ちのまま終わったのでなく、受け取られる前に捨てた訳（dropLeft・dropOverflow）。
+	// 無ければ承認待ちのまま終わった物として読む（これを持たない版のホストからの封筒も）
+	Dropped string `json:"dropped,omitempty"`
 	// Assets は、レシーバー宛ての封筒が添えるアセットの id。受けたホストは、レシーバーを行う前に、送ったホストへ取りに行く（peer_asset.go）
 	Assets []string `json:"assets,omitempty"`
 }
@@ -79,11 +82,17 @@ type MessageRequest struct {
 type MessageSent struct {
 	OK       bool   `json:"ok"`
 	Queued   bool   `json:"queued,omitempty"`
-	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUnknown
+	Delivers string `json:"delivers,omitempty"` // 受けたとき: aiwire.DeliversNow・aiwire.DeliversNextCall・aiwire.DeliversUserApproval・aiwire.DeliversUnknown
+	// AwaitsUser は、受けたホストの利用者の承認を待つ（ホストどうしの答えだけが持つ。送り手のホストが Delivers の aiwire.DeliversUserApproval に直す。
+	// この項目を知らない版の送り手は、いつ渡るか分からないと読む）
+	AwaitsUser bool `json:"awaitsUser,omitempty"`
 	// Alive は、受けたときに、送り先の AI が生きていたか（roomAlive・roomLapsed。ほかのホストが答えなければ roomUnknown。list_workrooms の alive と同じ）
 	Alive  string `json:"alive,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Screen は、受けたホストが窓が無いので断ったとき（no-window）の、そのホストの画面の URL（そのマシンの上の物。ホストどうしの答えだけが持つ。
+	// 送り手のホストは、持っている間の答えと画面に出す。この項目を知らない版の受け手は書かない）
+	Screen string `json:"screen,omitempty"`
 	// Result は、返事を受けたレシーバーの結果（返事のときだけ）
 	Result json.RawMessage `json:"result,omitempty"`
 }
@@ -209,7 +218,7 @@ type delivery struct {
 	reply  *engine.ReceiverDestination
 	plugin string // その 1 通を返したアクションのプラグイン（返事を受けるレシーバーの Received.plugin）
 	limit  int    // ほかのホストから届いた物の、AI ラリーの上限（送り手のホストの rallyLimit）
-	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったときに行う届かなかった結果の先（peer_payload.go）
+	// toHost は、ほかのホストへ運ぶ 1 通の、送り先のホスト id（host はそのホストエイリアス）。failed は、運べなかったか、このホストの中で受け取られる前に捨てたときに行う届かなかった結果の先（peer_payload.go）
 	toHost string
 	failed *pendingReceive
 	// pinned は、送り先の参加者を名指した 1 通か（matomezu ペイロードの送り先の Participant。引き継いだ参加者へ移さない）
@@ -235,7 +244,7 @@ func (h *Hub) markSeenHeld(id string) bool {
 	return true
 }
 
-// deliver は、封筒 d.envelope を送り先の参加者 d.to のキューに入れる。同じ id の封筒は二度入れない。
+// deliver は、封筒 d.envelope を送り先の参加者 d.to のキューに入れる（利用者の承認が要る物は、承認待ちに入れるだけ。pending_message.go）。同じ id の封筒は二度入れない。
 // AI ラリーの上限を超える物は入れずに偽を返す（rally.go）（h.mu を持って呼ぶ）
 func (h *Hub) deliver(d delivery) bool {
 	e := d.envelope
@@ -247,29 +256,34 @@ func (h *Hub) deliver(d delivery) bool {
 		h.rallyResetHeld(d.to)
 		head := userPayloadHead()
 		body := h.replyBody(d)
-		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true, envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned})
+		h.enqueueWake(wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: true, envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, failed: d.failed})
 		return true
 	}
 	if !d.unrallied && !h.rallyPasses(d) {
 		return false
 	}
-	if d.peer != "" && e.Sender == "user" {
+	if d.peer != "" && d.asUser && e.Sender == "user" {
 		// ほかのホストの利用者が送り手の物も、届いたら送り先の AI ラリーの数を 0 に戻す（利用者が手を入れたとみなす）
 		h.rallyResetHeld(d.to)
 	}
 	h.markSeenHeld(e.ID)
-	head := messageHead(e.From.Workroom, d.asUser)
-	if d.peer != "" {
-		head = remoteMessageHead(e.From.Workroom, d.host, d.asUser)
+	switch {
+	case needsApproval(d):
+		h.addPendingHeld(pendingOf(d))
+		return true
+	case d.peer != "":
+		h.enqueuePeerMessage(pendingOf(d), true)
+		return true
 	}
+	head := messageHead(e.From.Workroom, d.asUser)
 	body := h.replyBody(d)
-	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, peer: d.peer, asUser: d.asUser,
-		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, undelivered: e.Undelivered}
+	it := wakeItem{participant: d.to, kind: wakeMessage, line: head + " " + body, head: head, body: body, asUser: d.asUser,
+		envelope: e.ID, toRoom: e.To.Workroom, gist: gistOf(e.Text), pinned: d.pinned, failed: d.failed}
 	if e.Sender == "ai" {
 		it.from, it.fromRoom = d.from, e.From.Workroom
+		h.withMessageInstructions(&it)
 	}
 	h.enqueueWake(it)
-	h.addPendingHeld(d)
 	return true
 }
 

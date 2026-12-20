@@ -7,8 +7,6 @@
 
 import { useLayoutEffect, useRef } from "react"
 import { lineupOf, NO_BINDER } from "../../../core/book"
-import type { Library } from "../../../core/folders"
-import type { LineupEntry } from "../../../core/schema/book"
 import {
   binderOf,
   NO_PAGE_TYPE,
@@ -23,18 +21,17 @@ import { useCommand } from "../../../ui/commands"
 import { useContextMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
-import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { LockIcon } from "../lock/LockIcon"
 import { BINDER_OPEN, PAGE_OPEN, REFERENCE_OPEN } from "../pages"
-import { FileIcon } from "../pages/FileIcon"
-import { pageTypeIconOf } from "../pages/page-type-icon"
-import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { EmojiText } from "../text/EmojiText"
+import { PAGE_TABS_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { DragGhost } from "../utils/DragGhost"
-import { referenceLook } from "../utils/reference-look"
 import { BINDER_CONTEXT, PAGE_CONTEXT, REFERENCE_CONTEXT } from "."
 import { AddPageMenu } from "./AddPageMenu"
+import { chosenIn, useEntryLook } from "./lineup-entry"
 import styles from "./PageTabs.module.css"
 import { useTabDrag } from "./useTabDrag"
 
@@ -62,14 +59,8 @@ function reveal(el: HTMLElement | null): void {
   else if (tab.right > box.right) el.scrollLeft += Math.min(tab.right - box.right, tab.left - box.left)
 }
 
-// エントリ 1 つのタイプと名前（ページはそのタイプ、バインダは入れるページのタイプ。参照エントリは指す先の物。指す先の行が無ければ null）
-function shownOf(e: LineupEntry, { pages, folders }: Library): ReturnType<typeof referenceLook> {
-  if (e.kind === "page") return { kind: e.kind, type: e.type, title: e.title }
-  if (e.kind === "binder") return { kind: e.kind, type: e.pageType, title: e.title }
-  return referenceLook({ pages, folders }, e)
-}
-
 export function PageTabs() {
+  const landmark = useLandmarkRef<HTMLDivElement>(PAGE_TABS_LANDMARK.id)
   const opened = useStageHere(st => st?.opened ?? NOTHING_OPENED)
   const book = useMatomezuState(s => openedBook(s.books, opened))
   const openPage = useCommand(PAGE_OPEN.id)
@@ -78,9 +69,7 @@ export function PageTabs() {
   const openBinderMenu = useContextMenu(BINDER_CONTEXT)
   const openReference = useCommand(REFERENCE_OPEN.id)
   const openReferenceMenu = useContextMenu(REFERENCE_CONTEXT)
-  const pages = useMatomezuState(s => s.pages)
-  const folders = useMatomezuState(s => s.folders)
-  const { pageTypeIcons, binderTypeIcons } = useUiCatalog()
+  const lookOf = useEntryLook()
   const t = useMessages(kit)
   const list = useRef<HTMLDivElement | null>(null)
   const lineup = book ? lineupOf(book) : []
@@ -103,6 +92,7 @@ export function PageTabs() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: 選ばれたタブが替わったときと並びが出たときだけ送る（同じバインダの中でページを替えても、手で送った位置は戻さない）
   useLayoutEffect(() => reveal(list.current), [selected])
   if (!book || !openPage.enabled) return <div className={styles.tabs} data-page-tabs />
+  const chosen = chosenIn(book, opened)
   const { drag } = tabDrag
   const grabbed = drag && lineup.find(e => e.id === drag.id)
   return (
@@ -113,13 +103,16 @@ export function PageTabs() {
       aria-label={book.title}
       ref={el => {
         list.current = el
-        return sideways(el)
+        landmark(el)
+        const stop = sideways(el)
+        return () => {
+          landmark(null)
+          stop?.()
+        }
       }}
     >
       {lineup.map(e => {
-        const look = shownOf(e, { pages, folders })
-        const binderIcon = look?.kind === "binder" ? binderTypeIcons.get(look.type) : undefined
-        const icon = binderIcon ?? (look ? pageTypeIconOf({ pageTypeIcons }, look.type) : <FileIcon />)
+        const look = lookOf(e)
         return (
           <span key={e.id} className={styles.slot} ref={tabDrag.slot(e.id)} data-carried={drag?.id === e.id}>
             <button
@@ -128,9 +121,7 @@ export function PageTabs() {
               className={styles.tab}
               data-locked={e.kind === "page" && e.locked === true}
               data-binder={e.kind === "binder" || undefined}
-              aria-selected={
-                e.kind === "page" ? e.id === shown : e.kind === "binder" ? e.id === binder : e.id === reference
-              }
+              aria-selected={chosen(e)}
               onClick={() => {
                 if (e.kind === "binder") openBinder.run(e.id)
                 else if (e.kind === "page") openPage.run(e.id)
@@ -144,9 +135,9 @@ export function PageTabs() {
               {...tabDrag.handlers(e.id)}
             >
               <span className={styles.typeIcon} aria-hidden="true">
-                {e.kind === "reference" ? <ReferenceIcon icon={icon} /> : icon}
+                {look.icon}
               </span>
-              <EmojiText text={look?.title ?? t("No Data")} />
+              <EmojiText text={look.title} />
             </button>
             {e.kind === "page" && e.locked && (
               <span className={styles.lock} role="img" aria-label={t("Locked")}>
@@ -159,7 +150,7 @@ export function PageTabs() {
       {tabDrag.bar !== null && <div className={styles.dropBar} style={{ left: tabDrag.bar }} />}
       {drag && grabbed && (
         <DragGhost x={drag.x} y={drag.y} grab={drag.grab}>
-          <EmojiText text={shownOf(grabbed, { pages, folders })?.title ?? ""} />
+          <EmojiText text={lookOf(grabbed).title} />
         </DragGhost>
       )}
       <AddPageMenu first={firstType === NO_PAGE_TYPE ? null : firstType} />

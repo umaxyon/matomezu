@@ -20,7 +20,7 @@ import {
   previewing,
   type Stage,
 } from "./stage"
-import { clampPan, contentSize, paperOrigin } from "./viewport"
+import { clampPan, contentSize, fitWidthZoom, MARGIN, paperOrigin } from "./viewport"
 
 // プレゼンテーションが描く広さを area に、描く中身をずらした量を origin にする（null なら紙 1 枚に戻し、ずらさない）。origin が変わったら、
 // 中身が画面の同じ所に見えるよう、変わった分だけパンを合わせる。ずらす量は範囲に収め直す
@@ -56,14 +56,27 @@ function startPan(stage: Stage, zoom: number): Point {
   return { x: 0 - s.x * zoom, y: 0 - s.y * zoom }
 }
 
-// 開いたばかり（starting）で start が届いていれば、初めの位置に合わせて印を下ろす。紙の左上でない start は、プレゼンテーションの広さが届くまで待つ
-// （届く前は紙 1 枚の範囲に収めてしまう）
+// 初めの位置の見え方（倍率 zoom から）: 紙 1 枚の幅が、周りの余白ごと表示領域に入れば、その倍率で start を表示領域の左上に置く。
+// 入らなければ、その紙の幅が入る倍率（zoom より大きくしない）にして、start から紙 1 枚を左右の真ん中に、start の上を余白の所に置く。
+// 縦は見ない（はみ出せばスクロールする）。表示領域が無ければ倍率を変えない
+function startView(stage: Stage, zoom: number): { zoom: number; pan: Point } {
+  const sheet = paperOf(stage)
+  const view = stage.view
+  if (!view || sheet === NO_PAPER || sheet.w * zoom + 2 * MARGIN <= view.w) return { zoom, pan: startPan(stage, zoom) }
+  const fitted = Math.min(zoom, fitWidthZoom(sheet.w, view.w))
+  const s = stage.start ?? ORIGIN
+  return { zoom: fitted, pan: { x: view.w / 2 - MARGIN - (s.x + sheet.w / 2) * fitted, y: 0 - s.y * fitted } }
+}
+
+// 開いたばかり（starting）で start が届き、開いてから表示領域を測っていれば、初めの位置の見え方（今の倍率から）にして印を下ろす。
+// 紙の左上でない start は、プレゼンテーションの広さが届くまで待つ（届く前は紙 1 枚の範囲に収めてしまう）
 function reachStart(stage: Stage): Stage {
   const s = stage.start
-  if (!stage.starting || !s) return stage
+  if (!stage.starting || !s || !stage.measured) return stage
   const o = openedPage(stage.opened)
   if ((s.x !== 0 || s.y !== 0) && (o === NO_PAGE || o.area === NO_AREA)) return stage
-  return settle(stopStart(stage), startPan(stage, stage.zoom))
+  const v = startView(stage, stage.zoom)
+  return settle(stopStart({ ...stage, zoom: v.zoom }), v.pan)
 }
 
 // ずらす量を pan にして範囲に収める。見え方が変われば、利用者やコマンドが動かしたので、初めの位置に合わせる印を下ろす
@@ -85,9 +98,10 @@ export function settle(stage: Stage, pan: Point): Stage {
   return { ...stage, pan: next }
 }
 
+// 表示領域の大きさを view にする。開いてから初めて測ったなら、初めの位置に合わせる（そのあと大きさが変わっても、倍率は変えない）
 export function resize(stage: Stage, view: Size): Stage {
-  if (stage.view && stage.view.w === view.w && stage.view.h === view.h) return stage
-  return settle({ ...stage, view }, stage.pan)
+  if (stage.measured && stage.view && stage.view.w === view.w && stage.view.h === view.h) return stage
+  return reachStart(settle({ ...stage, view, measured: true }, stage.pan))
 }
 
 // 紙が無ければずらさない
@@ -114,10 +128,10 @@ export function zoomTo(stage: Stage, zoom: number, at?: Point): Stage {
   return moveTo({ ...stage, zoom }, pan)
 }
 
-// 開いたときの見え方に戻す: 倍率 1 で、start（中身の載った印刷区画の左上）を表示領域の左上に置く。印刷プレビューの間は、並べた広さの左上
+// 開いたときの見え方に戻す: 倍率 1 からの初めの位置の見え方（startView。紙 1 枚の幅が入らなければ、入る倍率で左右の真ん中）。印刷プレビューの間は、倍率 1 で並べた広さの左上
 export function resetView(stage: Stage): Stage {
-  const pan = previewing(stage) ? ORIGIN : startPan(stage, 1)
-  return stage.zoom === 1 ? moveTo(stage, pan) : moveTo({ ...stage, zoom: 1 }, pan)
+  const v = previewing(stage) ? { zoom: 1, pan: ORIGIN } : startView(stage, 1)
+  return stage.zoom === v.zoom ? moveTo(stage, v.pan) : moveTo({ ...stage, zoom: v.zoom }, v.pan)
 }
 
 // 参照エントリを開いているとき、描く側が知らせた描いた広さ area を持つ（描く物が無ければ null）。初めて届いたら、左上を表示領域の左上に置く

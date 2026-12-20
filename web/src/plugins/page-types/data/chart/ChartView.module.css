@@ -10,9 +10,10 @@
 }
 /* 軸と凡例の字（寸法は cartesian.ts の CHART_LOOK と同じ値にする） */
 .text {
-  font-family: "Noto Sans JP", sans-serif;
+  font-family: var(--page-font);
   font-size: 11px;
   font-kerning: none;
+  font-feature-settings: var(--page-font-features);
   fill: var(--data-axis);
 }
 /* 目盛りの線（細い実線で、目立たせない） */

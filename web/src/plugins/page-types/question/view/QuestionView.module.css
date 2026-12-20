@@ -55,7 +55,7 @@
 /* 広いとき: 列の左に問いの並び、右に問い。ボタンの行は両方の下 */
 @container (min-width: 640px) {
   .column {
-    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-columns: minmax(168px, min-content) minmax(0, 1fr);
     grid-template-rows: 1fr auto;
   }
   .steps {
@@ -71,6 +71,7 @@
     padding: 24px 32px 20px;
   }
   .count,
+  .headPrevious,
   .headAsker .askerBird {
     display: none;
   }
@@ -83,6 +84,10 @@
   position: sticky;
   top: 0;
   padding: 18px 0;
+}
+.outlineList,
+.outlineAsker {
+  contain: inline-size; /* 長い題名や名前で、列を広げない */
 }
 .outlineList {
   list-style: none;
@@ -135,6 +140,7 @@
   min-width: 0;
 }
 .outlineCheck {
+  white-space: nowrap;
   margin-top: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--skin-border);
@@ -142,6 +148,41 @@
 }
 .outlineCheck[aria-current] {
   color: inherit;
+}
+
+/* 「前回の回答」のリンク: 広いときは問いの並びの下に間を空けて、狭いときは問いの上の行の右（何問目かの左） */
+.outlinePrevious,
+.headPrevious {
+  border: 0;
+  background: transparent;
+  color: var(--skin-accent);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outlinePrevious {
+  width: 100%;
+  margin-top: 20px;
+  padding: 8px 16px 8px 19px;
+}
+.outlinePrevious:hover {
+  background: color-mix(in srgb, var(--skin-text) 5%, transparent);
+}
+.headPrevious {
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  font-size: 12px;
+}
+.headPrevious:hover {
+  text-decoration: underline;
+}
+/* 狭いときは右上がしおりの帯と重なるので、「前回の回答」のある行は帯の下まで下げる */
+@container (max-width: 639.98px) {
+  .main:has(.headPrevious) {
+    padding-top: 36px;
+  }
 }
 
 /* まだ問われていないときの 1 行 */
@@ -177,6 +218,10 @@
   margin-left: auto;
   font-size: 12px;
   color: var(--skin-text-muted);
+}
+/* 「前回の回答」があれば、それが右に寄せる */
+.headPrevious + .count {
+  margin-left: 0;
 }
 .title {
   margin: 0;

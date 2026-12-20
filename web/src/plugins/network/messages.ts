@@ -90,6 +90,26 @@ export const NETWORK_MESSAGES = defineMessages({
   Close: { en: "Close", ja: "閉じる" },
   "Undelivered messages": { en: "Undelivered messages", ja: "未配達のメッセージ" },
   "{count} undelivered messages": { en: "{count} undelivered messages", ja: "未配達のメッセージ {count} 通" },
+  "No matomezu screen was open on that host, so they have not arrived": {
+    en: "No matomezu screen was open on that host, so they have not arrived",
+    ja: "相手のホストで matomezu の画面が開いていなかったので、届いていません",
+  },
+  "On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI": {
+    en: "On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI",
+    ja: "送信先にて {screen} がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  },
+  "On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI": {
+    en: "On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI",
+    ja: "送信先にて matomezu の画面がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  },
+  "That host could not be reached, so they have not arrived": {
+    en: "That host could not be reached, so they have not arrived",
+    ja: "相手のホストにつながらなかったので、届いていません",
+  },
+  "That host did not answer, so they have not arrived": {
+    en: "That host did not answer, so they have not arrived",
+    ja: "相手のホストが答えなかったので、届いていません",
+  },
   "They are sent again when this host connects with that host (dropped after 24 hours)": {
     en: "They are sent again when this host connects with that host (dropped after 24 hours)",
     ja: "つながったら送り直します（24 時間で捨てます）",
@@ -210,8 +230,8 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "このホストから届いた指示の扱い",
   },
   "Instructions of an AI": {
-    en: "An AI's instructions: the AI that gets one asks you before doing it",
-    ja: "AI の指示: 受け取った AI が、実行してよいかあなたに聞く",
+    en: "An AI's instructions: they do not reach your AI until you approve them",
+    ja: "AI の指示: あなたが承認するまで、あなたの AI に届かない",
   },
   "Instructions of the user": {
     en: "The user's instructions: treated like your own",
@@ -226,6 +246,8 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "AI 用ホストリストから隠しています",
   },
   "About this host": { en: "About this host", ja: "このホストの様子" },
+  "Screen port {port}": { en: "Screen port {port}", ja: "画面のポート {port}" },
+  "Port {port}": { en: "Port {port}", ja: "ポート {port}" },
   "Treat as the user's instructions": {
     en: "Treat instructions from this host as the user's",
     ja: "このホストから届いた指示をユーザーの指示として扱う",

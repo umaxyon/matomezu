@@ -27,7 +27,7 @@
 .remove:hover {
   background: color-mix(in srgb, currentColor 20%, transparent);
 }
-/* チケットカードのタグの並び: 決めた行数に入るだけ並べ、入らない分は「+N」 */
+/* チケットカードのタグの並び: 2 行に入るだけ並べ、入らない分は「+N」 */
 .fit {
   display: flex;
   flex: 1;
@@ -36,7 +36,19 @@
   min-width: 0;
   overflow: hidden;
 }
+/* タグの名前: バッヂが縮められたら … で切る（チケットカードでは、カードの幅に入らないとき） */
+.name {
+  min-width: 0;
+}
+.fit > .badge {
+  min-width: 0;
+  max-width: 100%;
+}
+.fit[data-one="true"] {
+  flex-wrap: nowrap;
+}
 .more {
+  flex: none;
   padding: 0 4px;
   border-radius: 999px;
   font-size: 10px;

@@ -1,6 +1,9 @@
 package aiwire
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // MessageTextMax は、AI 間メッセージ（send_message）の本文の上限（字）
 const MessageTextMax = 4000
@@ -77,11 +80,38 @@ type ContextUse struct {
 	AIScale int64 `json:"aiScale"`
 }
 
+// RepliedNotices は、POST /api/ai/replied-notices の答え: 呼び出しの返事に載せて、AI に渡ったかをまだ確かめていない知らせ（Since は一番古い物を載せた時点）
+type RepliedNotices struct {
+	Since   time.Time       `json:"since,omitzero"`
+	Notices []RepliedNotice `json:"notices"`
+}
+
+// RepliedNotice は、呼び出しの返事に載せた知らせ 1 つ
+type RepliedNotice struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+// HeardReplies は、POST /api/ai/replied-notices/heard で伝える、返事に載せた知らせのうち AI に渡った物 Heard と、渡っていない物 Unheard（どちらも知らせの id）
+type HeardReplies struct {
+	SessionID string   `json:"sessionId"`
+	Heard     []string `json:"heard"`
+	Unheard   []string `json:"unheard"`
+}
+
 // TurnBranch は、ターンの終わりのフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（POST /api/ai/context-use の branch）
 type TurnBranch struct {
 	Branch string `json:"branch"` // ブランチの名前
 	Head   string `json:"head"`   // ブランチの先頭のコミット
 	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
+}
+
+// Worktree は、フックが読んだ、あるフォルダの Git の worktree を見分ける値（パスは載せず、短くした物だけ）。
+// Local は同じ環境（プロセス id の範囲の印が同じ物）の中で比べる値。Cross は Windows と WSL をまたいで比べる値で、
+// Windows のドライブの上のときだけ持つ（WSL では /mnt/<ドライブ> の上のときだけ）
+type Worktree struct {
+	Local string `json:"local"`
+	Cross string `json:"cross,omitempty"`
 }
 
 // Awaiting は、GET /api/ai/awaiting の答え: AI の応えを待つアノテーションと、AI に渡す AI 編集チケット

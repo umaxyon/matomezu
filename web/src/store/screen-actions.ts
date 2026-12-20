@@ -75,6 +75,7 @@ export type ScreenActions = Pick<
   Actions,
   | "openScreenId"
   | "openScreen"
+  | "openTransientScreen"
   | "openTransientStage"
   | "keepTransientScreen"
   | "closeTransientScreen"
@@ -153,23 +154,37 @@ export function screenActionsOf(deps: {
     const next = change(win)
     if (next !== win) commit({ window: next })
   }
+  // スクリーンを、一時スクリーンとして 1 枚開く（開いたままにする枚数を超えても、ほかを閉じない）
+  const openTransient = (def: string, props: unknown) => {
+    const opened = openScreen(getState().window, catalog(), def, props)
+    const win = markedTransient(opened.win, catalog(), opened.id, true)
+    commit({ window: win })
+    return { win, id: opened.id }
+  }
+  // スクリーンの定義 def に渡す値 props を確かめた物（合わないか、この窓で開けない定義なら SCREEN_REFUSED）
+  const fitting = (def: string, props: unknown) => {
+    const fits = catalog().screens.get(def)?.props.safeParse(props)
+    return fits?.success && screenHere(def) ? { props: fits.data } : SCREEN_REFUSED
+  }
   const actions: ScreenActions = {
     openScreenId: (def, props) => {
-      const fits = catalog().screens.get(def)?.props.safeParse(props)
-      if (!fits?.success || !screenHere(def)) return SCREEN_REFUSED
+      const fits = fitting(def, props)
+      if (fits === SCREEN_REFUSED) return SCREEN_REFUSED
       const before = getState().window
-      const { win, id } = openScreen(before, catalog(), def, fits.data)
+      const { win, id } = openScreen(before, catalog(), def, fits.props)
       commit({ window: withinLimits(win, catalog(), before) })
       return id
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
+    openTransientScreen: (def, props) => {
+      const fits = fitting(def, props)
+      return fits === SCREEN_REFUSED ? SCREEN_REFUSED : openTransient(def, fits.props).id
+    },
     openTransientStage: () => {
       const def = stagesDefOf(catalog())
       if (def !== NO_SCREEN_DEF && !screenHere(def)) return NO_STAGE
-      const opened = openScreen(getState().window, catalog(), def, {})
-      const win = markedTransient(opened.win, catalog(), opened.id, true)
-      commit({ window: win })
-      return currentStageOf(win.screens.find(s => s.id === opened.id) ?? {})
+      const { win, id } = openTransient(def, {})
+      return currentStageOf(win.screens.find(s => s.id === id) ?? {})
     },
     keepTransientScreen: at => {
       const screen = screenAt(getState().window, at)
@@ -344,7 +359,9 @@ export function screenActionsOf(deps: {
       if (book && inWindow(stage))
         withWindow(win =>
           makeCurrent(
-            mapScreenOfStage(win, stage, ws => showReference(focus(ws, stage), stage, book, reference, chosen)),
+            mapScreenOfStage(win, stage, ws =>
+              showReference(getState(), focus(ws, stage), stage, book, reference, chosen),
+            ),
             screenOfStage(win, stage)?.id ?? "",
           ),
         )

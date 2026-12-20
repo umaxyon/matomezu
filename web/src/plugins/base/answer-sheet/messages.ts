@@ -2,6 +2,11 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const ANSWER_SHEET_MESSAGES = defineMessages({
+  "Open the answer sheet of a tour": { en: "Open the answer sheet of a tour", ja: "ツアーのアンサーシートを開く" },
+  "Submit an answer sheet of a tour": {
+    en: "Submit an answer sheet of a tour",
+    ja: "ツアーのアンサーシートをサブミットする",
+  },
   "Answer sheet": { en: "Answer sheet", ja: "アンサーシート" },
   "Answer receipt": { en: "Answer receipt", ja: "アンサー控え" },
   "This page cannot be read": { en: "This page cannot be read", ja: "このページは読めません" },

@@ -1,0 +1,7 @@
+/* ページの字の字体の並びの既定（窓の全体に置く。page-font のウィジェットが今の言語の並びで替える: page-font.ts。ウィジェットを置かない UI マッピングではこのまま）と、測る字の字の機能の止め方。
+   測る字の CSS は、定義し直さずに font-family: var(--page-font) と font-feature-settings: var(--page-font-features) を読む。
+   locl（言語ごとの字の形の置き換え）も止める: 置き換えると字の幅が表（page-font-widths.ts）と変わる */
+:global(:root) {
+  --page-font: "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", sans-serif;
+  --page-font-features: "kern" 0, "liga" 0, "palt" 0, "locl" 0;
+}

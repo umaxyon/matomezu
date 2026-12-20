@@ -23,7 +23,7 @@ func TestQueuedWakeOutlivesARestart(t *testing.T) {
 	}
 	_, again := joinWorld(t, store)
 	got := wakes(again, again.OpenWakesWith("300", "", "SB", WakeLimits{}))
-	if len(got) != 1 || got[0] != `matomezu from AI "ひよこ": "答え"` {
+	if len(got) != 1 || got[0] != `matomezu from AI "ひよこ": "答え"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 	_, third := joinWorld(t, store)
@@ -47,7 +47,7 @@ func TestLentWakeComesAgainAfterARestart(t *testing.T) {
 	s2, again := joinWorld(t, store)
 	sendMessage(t, s2.URL, a, "すずめ", "二つ目")
 	got := wakes(again, again.OpenWakesWith("200", "", "SB", WakeLimits{}))
-	if strings.Join(got, "|") != `matomezu from AI "ひよこ": "一つ目"|matomezu from AI "ひよこ": "二つ目"` {
+	if strings.Join(got, "|") != `matomezu from AI "ひよこ": "一つ目"`+messageWorkflow+`|matomezu from AI "ひよこ": "二つ目"`+messageWorkflow {
 		t.Fatalf("wakes = %q", got)
 	}
 }
@@ -88,21 +88,22 @@ func TestPendingOutlivesARestart(t *testing.T) {
 	s2, again := joinWorld(t, store)
 	got := pendingNow(again)
 	if len(got) != 1 || got[0].ID != "m1" || got[0].Receiver != b || got[0].SenderHostName != "h2" || got[0].toRoom != "すずめ" ||
-		got[0].rally != (rallyKey{fromHost: "H2", fromRoom: "ひよこ", to: b}) {
+		got[0].rallyKey() != (rallyKey{fromHost: "H2", fromRoom: "ひよこ", to: b}) {
 		t.Fatalf("pending = %+v", got)
 	}
 	fromHost(again, b, "m1", "hi")
-	if msg := wakesWith(again, "200", `"hi"`); len(msg) != 1 {
-		t.Fatalf("messages = %q", msg)
-	}
 	if n := len(pendingNow(again)); n != 1 {
 		t.Fatalf("pending after the resend = %d", n)
 	}
 	if out := answerPending(t, s2.URL, "/api/message/approve", "m1"); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("approve = %s", out)
 	}
-	if _, third := joinWorld(t, store); len(pendingNow(third)) != 0 {
+	_, third := joinWorld(t, store)
+	if len(pendingNow(third)) != 0 {
 		t.Fatalf("pending came back after the approval: %+v", pendingNow(third))
+	}
+	if got := wakesWith(third, "200", asUserMark+`: "hi"`); len(got) != 1 {
+		t.Fatalf("messages = %q", got)
 	}
 }
 
@@ -118,7 +119,15 @@ func TestReplyAndApprovalWaitsOutliveARestart(t *testing.T) {
 	hub.mu.Lock()
 	hub.keepReplyHeld("q1", replyWait{to: to, recipient: "p1", plugin: "@x/y"})
 	hub.keepReplyHeld("q2", replyWait{peer: "H2"})
-	hub.approvalWaits.keep(approvalWaitKey("H2", "e1"), sent, approvalWaitsMax)
+	hub.undeliveredWaits.keep(undeliveredWaitKey("H2", "e1"), sent, undeliveredWaitsMax)
+	for _, kept := range []*pendingReceive{keepWake(wakeItem{failed: &sent, undelivered: true}).item().failed, keepPending(pendingMessage{failed: &sent}).pending().failed} {
+		if kept == nil || kept.envelope != "e1" || kept.undelivered == nil || *kept.undelivered != to || *kept.spent != 3 || kept.participant != "p1" {
+			t.Fatalf("the undelivered kept with the message = %+v", kept)
+		}
+	}
+	if !keepWake(wakeItem{undelivered: true}).item().undelivered {
+		t.Fatal("the mark of the undelivered was lost")
+	}
 	hub.mu.Unlock()
 	_, again := joinWorld(t, store)
 	again.mu.Lock()
@@ -128,7 +137,7 @@ func TestReplyAndApprovalWaitsOutliveARestart(t *testing.T) {
 	if w, _ := again.replies.get("q1"); strings.Join(keys, ",") != "q1,q2" || w != (replyWait{to: to, recipient: "p1", plugin: "@x/y"}) {
 		t.Fatalf("replies = %q %+v", keys, w)
 	}
-	r, ok := again.approvalWaits.get(approvalWaitKey("H2", "e1"))
+	r, ok := again.undeliveredWaits.get(undeliveredWaitKey("H2", "e1"))
 	if !ok || r.spent == nil || *r.spent != 3 || r.undelivered == nil || *r.undelivered != to || string(r.args) != `{"a":1}` ||
 		r.envelope != "e1" || r.participant != "p1" || r.pairedHost != "H2" || r.from != sent.from || r.inReplyTo != "q0" || r.hops != 2 || !r.fromWindow || r.plugin != "@x/y" {
 		t.Fatalf("approval wait = %+v (ok %v)", r, ok)
@@ -144,12 +153,13 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 	now := time.Now()
 	for _, id := range []string{"h1", "h2"} {
 		d := delivery{toHost: "H2", host: "h2", from: "p1", envelope: Envelope{ID: id, From: WorkroomAddress{Workroom: "ひよこ"}, To: WorkroomAddress{Host: "H2", Workroom: "すずめ"}, Text: id, Sender: "ai"}}
-		if sent, added := hub.addHeldMessage(d, now, false); !sent.OK || !added {
+		if sent, added := hub.addHeldMessage(d, now, MessageSent{Reason: reasonUnreachable}); !sent.OK || !added {
 			t.Fatalf("held %s = %+v", id, sent)
 		}
 	}
 	_, again := joinWorld(t, store)
-	rows := again.heldRows()["H2"]
+	held, _ := again.heldRows()
+	rows := held["H2"]
 	if len(rows) != 2 || rows[0].ID != "h1" || rows[1].ID != "h2" || rows[0].To != "すずめ" {
 		t.Fatalf("held = %+v", rows)
 	}
@@ -162,8 +172,9 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 		t.Fatalf("held item = %+v (timer %v)", m, timed)
 	}
 	again.DropHeldMessage("H2", "h1")
-	if _, third := joinWorld(t, store); len(third.heldRows()["H2"]) != 1 {
-		t.Fatalf("held after the drop = %+v", third.heldRows())
+	_, third := joinWorld(t, store)
+	if held, _ := third.heldRows(); len(held["H2"]) != 1 {
+		t.Fatalf("held after the drop = %+v", held)
 	}
 }
 
@@ -194,9 +205,6 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	s, hub := joinWorld(t, store)
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	fromHost(hub, b, "p1", "承認待ちだけ")
-	if got := wakesWith(hub, "200", "承認待ちだけ"); len(got) != 1 {
-		t.Fatalf("p1 = %q", got)
-	}
 	queued := remoteDelivery(b, "q1", "キューだけ")
 	queued.asUser = true
 	cancel := Envelope{ID: "c1", Cancel: "x1", From: WorkroomAddress{Host: "H2", Workroom: "ひよこ"}, Text: "取り消し"}
@@ -213,5 +221,8 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	got := wakesWith(again, "200", "")
 	if len(got) != 2 || !strings.Contains(got[0], "キューだけ") || !strings.Contains(got[1], "cancelled message x1") {
 		t.Fatalf("wakes = %q", got)
+	}
+	if n := len(pendingNow(again)); n != 1 {
+		t.Fatalf("pending = %d", n)
 	}
 }

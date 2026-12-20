@@ -36,6 +36,18 @@ test("文中の字の中の Range は、その原文の位置。装飾をまた�
   expect(span !== "none" && SOURCE.slice(span.start, span.end)).toBe("い**字の")
 })
 
+test("隣の文字列の端から選んでも、選んだ字の外の ** は含めない", () => {
+  const root = drawn()
+  const r = document.createRange()
+  r.setStart(text(root, 1), 2)
+  r.setEnd(text(root, 2), 1)
+  expect(renderedSpan(root, blocks, r)).toEqual({ start: 13, end: 14 })
+  r.setEnd(text(root, 2), 0)
+  expect(renderedSpan(root, blocks, r)).toBe("none")
+  r.setStart(text(root, 1), 0)
+  expect(renderedSpan(root, blocks, r)).toEqual({ start: 9, end: 11 })
+})
+
 test("端が文中の字の外なら、内側の文中の字へ寄せる。文中の字に当たらなければ none", () => {
   const root = drawn()
   const r = document.createRange()

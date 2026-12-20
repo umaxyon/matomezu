@@ -14,7 +14,8 @@ package server
 //     通り道は AI のプログラムのプロセス id（host）ごと。参加者の送り先エッジのプロセス id は、join のときに MCP が添えた物。
 //     MCP と通り道の両方が、AI のプログラムが立てたときのセッション id を添えていれば、それも合う通り道だけ（プロセス id が別の AI のプログラムに使い回されたときに届けない）。
 //     流す知らせには、送り先の参加者に結んだセッション id を添える（渡すコマンドが、どの会話に渡すかを決める）
-//   - 参加者が決まった /api/ai の呼び出しの返事（aiwire.NoticeHeader。join_calls.go の Called）: AI 間メッセージだけを渡す（参加の知らせは、その呼び出しが返す「参加しました」が兼ねる）
+//   - 参加者が決まった /api/ai の呼び出しの返事（aiwire.NoticeHeader。join_calls.go の Called）: 参加の知らせのほかを渡す（参加の知らせは、その呼び出しが返す「参加しました」が兼ねる）。
+//     返事に載せた物は渡せたとする。返事に載せた物が AI に渡ったかをフックが確かめると名乗ったセッションの参加者には、確かめた答えが来るまで持つ（replied.go）
 //
 // 通り道ごとに、受け取る側が名乗った形で流す（常駐は AI の種類を知らない）: 1 行の上限（maxLine。超える行は改行で分ける）、1 回の知らせの上限（maxNotice）、
 // 知らせと知らせの間（gap。続けて流すと AI の側が 1 回の知らせにまとめ、上限を超えるため）、改行を含む知らせを 1 つで受けるか（breaks。受けるなら AI 間メッセージを送り手の行と本文の行に分ける）。1 回の知らせに入りきらない AI 間メッセージは、通り道には「届いた」の短い知らせだけを流し、
@@ -42,7 +43,7 @@ import (
 type wakeItem struct {
 	seq         int64        // キューの中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting・wakeHandoff
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageCancelled・wakeAwaiting・wakeHandoff
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
@@ -54,15 +55,20 @@ type wakeItem struct {
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
 	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
-	// ここから下は、AI 間メッセージ（と、それに付く承認・キャンセルの知らせ）の、送り手と送り先を引く値（leavers.go）
+	// ここから下は、AI 間メッセージの、送り手と送り先を引く値（leavers.go）
 	envelope string // 封筒の id
 	from     string // 同じホストの AI が送り手なら、その参加者の id
 	fromRoom string // 送り手のワークルームの名前（送り手が利用者なら空）
 	toRoom   string // 送り先のワークルームの名前
 	gist     string // 本文の頭（gistOf。送り手に捨てた事を知らせるときに、どの 1 通かを示す）
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
-	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
+	// failed は、渡す前に捨てたら行う、届かなかった結果の先（このホストのアクションが undelivered を書いた 1 通だけ）。
+	// undelivered は、捨てたら送り手のホストへ知らせて、そのホストが届かなかった結果の先を行う 1 通か（leavers.go の tellDroppedHeld）
+	failed      *pendingReceive
 	undelivered bool
+	// unapproved は、送り手のホストが as-user なので承認を待たずに入れた 1 通の、承認待ちの形（ほかは無い）。渡す前に as-user でなくなったら asUser を外し、
+	// 通り道に貸していなければ承認待ちへ移す（followPeerLines・putWakesLocked）
+	unapproved *pendingMessage
 	// cancelEnvelope は、ほかのホストから運ばれた、キャンセルを運ぶ封筒の id（送り手へのキャンセルの知らせ。起動し直したあと、同じ封筒を二度入れないよう覚え直す。wake_kept.go）
 	cancelEnvelope string
 
@@ -76,6 +82,10 @@ type wakeItem struct {
 	// heldBy は、会話が動くまで渡せない（WakeHeld）と答えた通り道の番号（0 は無い）。貸しは外れているので、呼び出しの返事と、引き継いだ参加者には渡る。
 	// 通り道は、会話が動いたら failed を返す（一緒に貸した物も頭の番号で戻すので、それまで lentWith を残す）
 	heldBy int64
+	// replied は、呼び出しの返事に載せた時点（AI に渡ったかを、まだ確かめていない。載せていないか、渡っていないと分かった物は 0。replied.go）
+	replied time.Time
+	// unheard は、呼び出しの返事に載せたのに、AI に渡っていなかった
+	unheard bool
 }
 
 const (
@@ -86,14 +96,13 @@ const (
 	wakeHost      = "host"      // 常駐メッセージ（フォローステップが返した、常駐からの知らせ。message.go）
 	wakeRally     = "rally"     // AI ラリーを上限で止め、送り先に届けなかったという知らせ（rally.go）
 
-	wakeMessageApproved  = "message-approved"  // 承認待ちの AI 間メッセージを利用者が承認した（送り先の参加者に、利用者の頼みとして。pending_message.go）
-	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
+	wakeMessageCancelled = "message-cancelled" // ほかのホストへ送った、承認待ちの AI 間メッセージを、そのホストの利用者がキャンセルした（送り手に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
 	wakeHandoff          = "handoff"           // 前の作業の事とノートを書いて会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡す（refresh.go）
 )
 
-// asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
+// asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行・利用者が承認した行・利用者の選んだ管理者のワークルームからの行・利用者が画面で押した頼みの行）
 const asUserMark = "(as your user's request)"
 
 // logWake は、起こす知らせが通り道に届いたかを調べるための 1 行を常駐のログに書く
@@ -107,7 +116,7 @@ const wakeLineMax = 300
 // wakeQueueMax は、参加者 1 人のキューの上限（件）
 const wakeQueueMax = 50
 
-// wakeRetry は、失敗した知らせを流し直すまでの間
+// wakeRetry は、失敗した知らせを流し直すまでの間（ターンが終わったと知れば、待たずに流す。retryWakesHeld）
 const wakeRetry = 10 * time.Second
 
 func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {

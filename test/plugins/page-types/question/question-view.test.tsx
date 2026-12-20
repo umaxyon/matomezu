@@ -76,7 +76,7 @@ function setup(
   return { sheet, open, openPage, store }
 }
 
-const ROOMS = { r1: { id: "r1", name: "sub7_desk", bird: "inko", createdAt: AT } }
+const ROOMS = { r1: { id: "r1", name: "sub7_desk", bird: "@matomezu/base:bird-kind-inko", createdAt: AT } }
 
 const answering = {
   s1: {

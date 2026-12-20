@@ -11,11 +11,14 @@ import {
   type BranchFacts,
   type BriefingPart,
   handoffDueIn,
+  instructionsIn,
   isChosenAdminWorkroomIn,
   joinedBriefingIn,
   myWorkdeskIn,
   READS_ADMIN,
   type StallFacts,
+  showRefusalIn,
+  type WorktreeSide,
   waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
   workroomGoOnNudgeFrom,
@@ -24,9 +27,11 @@ import {
   workroomWaitNudgeFrom,
   workroomWorkFrom,
   workTitleIn,
+  worktreeNudgeFrom,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { hostSourceOrEmpty } from "./records"
+import { userLangIn } from "./texts"
 import { parseOr } from "./wire"
 
 // engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn）
@@ -34,10 +39,18 @@ export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean 
   return isChosenAdminWorkroomIn(readerOf(of.catalog.core, hostSourceOrEmpty(), [READS_ADMIN.subject]), workroom)
 }
 
-// engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON。設定が止めていれば off のまま）
-export function workTitle(of: Assembled, settings: string, workroom: string, name: string): string {
+// engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON。設定が止めていれば off のまま。
+// 言語は設定の言語の項目で、選んでいなければ userLang: 利用者の窓の今の言語）
+export function workTitle(of: Assembled, settings: string, userLang: string, workroom: string, name: string): string {
+  const catalog = of.catalog.core
   return JSON.stringify(
-    workTitleIn(of.catalog.core, restoreSettings(JSON.parse(settings)), hostSourceOrEmpty(), { id: workroom, name }),
+    workTitleIn(
+      catalog,
+      restoreSettings(JSON.parse(settings)),
+      hostSourceOrEmpty(),
+      { id: workroom, name },
+      userLangIn(catalog, userLang),
+    ),
   )
 }
 
@@ -90,6 +103,19 @@ export function workroomMergeNudge(of: Assembled, workroom: string, facts: strin
   )
 }
 
+// engine.ts の matomezuWorktreeNudge の中身: ワークルームの参加者 editor が、参加者 other の居る worktree を編集したときに、
+// それぞれへ送る文（WorktreeNudgeAnswer の JSON）。editor と other は WorktreeSide の JSON
+export function worktreeNudge(of: Assembled, editor: string, other: string): string {
+  return JSON.stringify(
+    worktreeNudgeFrom(
+      of.catalog.core,
+      hostSourceOrEmpty(),
+      JSON.parse(editor) as WorktreeSide,
+      JSON.parse(other) as WorktreeSide,
+    ),
+  )
+}
+
 // 常駐が利用者として行う 1 つ: アクション action を、引数 args で（record は宛先のレコード）
 interface HostPerform {
   readonly action: string
@@ -100,15 +126,14 @@ interface HostPerform {
 // engine.ts の matomezuWaitNudges の中身: 常駐が待ち催促で利用者として行う物（HostPerform の並びの JSON）。
 // AI待機対象に全部答えた待ち催促の郵便に答えたと記す物（役 settle。参加者の居ないワークルームの物も）と、参加者の居るワークルームごとに催促する物（役 nudge）。
 // 役を名乗るアクションが無ければ、その物は無い。rooms は参加者の居るワークルームとその常駐だけが知る様子（{workroom, facts: StallFacts} の並びの JSON）、
-// pending は承認待ちの AI 間メッセージの全部（StallFacts の pendingMessages の JSON）、now は時点のミリ秒
-export function waitNudges(of: Assembled, rooms: string, pending: string, now: number): string {
+// now は時点のミリ秒
+export function waitNudges(of: Assembled, rooms: string, now: number): string {
   const catalog = of.catalog.core
   const ids = waitLongActions(catalog)
   const source = hostSourceOrEmpty()
   const out: HostPerform[] = []
   if (ids.settle)
-    for (const mail of waitNudgesAnsweredFrom(catalog, source, JSON.parse(pending) as StallFacts["pendingMessages"]))
-      out.push({ action: ids.settle, args: {}, record: mail })
+    for (const mail of waitNudgesAnsweredFrom(catalog, source)) out.push({ action: ids.settle, args: {}, record: mail })
   if (ids.nudge)
     for (const r of JSON.parse(rooms) as { workroom: string; facts: StallFacts }[]) {
       const nudge = workroomWaitNudgeFrom(catalog, source, r.workroom, r.facts, now)
@@ -160,4 +185,18 @@ export function joinedBriefing(
     budget,
     part,
   )
+}
+
+// 常駐が受け手を決めた通知に、プラグインが添える指示
+export function noticeInstructions(of: Assembled, event: string, room: string, ai: string, model: string) {
+  const catalog = of.catalog.core
+  const source = hostSourceOrEmpty()
+  const admin = event === "all" && isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), room)
+  return JSON.stringify(instructionsIn(catalog, source, { event, room, ai, model, admin }))
+}
+
+// engine.ts の matomezuWorkroomShowRefusal の中身: ワークルーム workroom の AI の show を断るか（断るなら { detail, plugin } の JSON、断らなければ空）
+export function workroomShowRefusal(of: Assembled, workroom: string): string {
+  const refusal = showRefusalIn(of.catalog.core, hostSourceOrEmpty(), workroom)
+  return refusal ? JSON.stringify(refusal) : ""
 }

@@ -49,6 +49,10 @@ type Gate struct {
 	Turns    int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
 	// Compactions は、会話のコンパクトが済んだ知らせ（EventCompacted）の数（打った会話のコンパクトのコマンドが済んだかを、増えたかで見る）
 	Compactions int
+	// InterruptIdles は、中の AI のプログラムが、割り込まれたターンの終わりにフックを出さない（Options.InterruptIdles）
+	InterruptIdles bool
+	// interrupted は、InterruptIdles のとき、ターンが動いている間に割り込むキー（Esc・Ctrl+C）を押した（そのときの会話のセッション id。押していなければ nil）
+	interrupted *string
 }
 
 // Screen は、利用者の端末に出ている画面から見た、CLIプロンプトの様子
@@ -67,6 +71,7 @@ const (
 	VerdictType   Verdict = "type"   // 打ってよい
 	VerdictWait   Verdict = "wait"   // 今は打てない（あとで頼み直す）
 	VerdictAbsent Verdict = "absent" // その会話はここに無い
+	VerdictGiveUp Verdict = "giveup" // 待つのをやめる
 )
 
 // Note は、フックの知らせ（出来事 event・セッション id session）を覚える
@@ -79,6 +84,10 @@ func (g *Gate) Note(event Event, session string) {
 		g.Turns++
 	case EventCompacted:
 		g.Compactions++
+	}
+	switch event {
+	case EventTurn, EventTool, EventIdle:
+		g.interrupted = nil
 	}
 	switch event {
 	case EventTurn, EventTool:
@@ -98,8 +107,16 @@ func (g *Gate) Noticed(event Event) bool {
 
 // Shown は、利用者の端末に出ている画面から見た CLIプロンプトの様子 screen を覚える。
 // 空の CLIプロンプトに戻ったら、会話を替えないコマンドが開いた画面は閉じた
+// InterruptIdles のとき、割り込むキーのあとで空の CLIプロンプトに戻ったら、ターンは終わった（割り込む前の会話のまま）
 func (g *Gate) Shown(screen Screen) {
 	g.Screen = screen
+	if screen == ScreenPrompt && g.interrupted != nil && g.Phase == PhaseBusy {
+		g.Phase = PhaseIdle
+		if g.Session == "" {
+			g.Session = *g.interrupted
+		}
+		g.interrupted = nil
+	}
 	if screen != ScreenOther {
 		g.KeepOpen = false
 	}
@@ -108,11 +125,13 @@ func (g *Gate) Shown(screen Screen) {
 // Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える。
 // 許可を求めている間のキーは、その問いへの答えなので、下書きに数えない（数字のキーで答えると、送るか消すまで下書きがあると見てしまう）。
 // 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）。
-// 会話を替えないコマンドが開いた画面の間は、選ぶキー（矢印・Enter・Esc・PageUp など）では会話を忘れない。Esc・Ctrl+C でその画面は閉じたと見る
-func (g *Gate) Keys(b []byte, now time.Time) {
+// 会話を替えないコマンドが開いた画面の間は、選ぶキー（矢印・Enter・Esc・PageUp など）では会話を忘れない。Esc・Ctrl+C でその画面は閉じたと見る。
+// 許可の問いに答えるキーだったかを返す（許した・断ったは分からない）
+func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 	if g.Phase == PhaseAsking {
 		if g.Draft.Aside(b) {
 			g.Phase = PhaseBusy
+			answered = true
 		}
 	} else {
 		g.Draft.Feed(b)
@@ -129,6 +148,10 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 	opened := g.KeepOpen
 	if g.Draft.Closed() {
 		g.KeepOpen = false
+		if g.InterruptIdles && g.Phase == PhaseBusy {
+			session := g.Session
+			g.interrupted = &session
+		}
 	}
 	if g.Draft.Switched() || (g.Draft.Picked() && !opened) {
 		// 会話を替える・画面を開くかもしれないキー。次のフックが知らせるまで、どの会話かを分からないと見る
@@ -157,6 +180,7 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 			g.Fresh = true
 		}
 	}
+	return
 }
 
 // Check は、時刻 now に、セッション session の会話へ文を打ってよいか

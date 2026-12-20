@@ -139,11 +139,11 @@ export const SETTINGS_MESSAGES = defineMessages({
     ja: "このマシンの場所・npm の名前・URL",
   },
   Read: { en: "Read", ja: "読む" },
-  "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL":
-    {
-      en: "The plugin's folder (the one with matomezu.json), a zip or a tgz, an npm name (with a version, as in @you/hello@1.2.0), or an https URL",
-      ja: "プラグインのフォルダ（matomezu.json のあるフォルダ）・zip・tgz、npm の名前（@you/hello@1.2.0 のように版も）、https の URL のどれでもよい",
-    },
+  "A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL": {
+    en: "A plugin's folder, a zip, a tgz, an npm name (@you/hello@1.2.0) or an https URL",
+    ja: "プラグインのフォルダ・zip・tgz、npm の名前（@you/hello@1.2.0）、https の URL",
+  },
+  "What can be given here": { en: "What can be given here", ja: "入れられる物" },
   "Or send it from the browser": { en: "Or send it from the browser", ja: "または、ブラウザから送る" },
   "Drop the plugin's folder or a zip here": {
     en: "Drop the plugin's folder or a zip here",
@@ -213,6 +213,22 @@ export const SETTINGS_MESSAGES = defineMessages({
   "Where it was installed from": { en: "Where it was installed from", ja: "インストール元" },
   "Installed from {origin}": { en: "Installed from {origin}", ja: "{origin} から入れました" },
   "a zip sent from the browser": { en: "a zip sent from the browser", ja: "ブラウザから送った zip" },
+  "the plugins distributed bundled with matomezu itself": {
+    en: "the plugins distributed bundled with matomezu itself",
+    ja: "matomezu本体に同梱で配布されているプラグイン",
+  },
+  "Bundled plugins": { en: "Bundled plugins", ja: "同梱プラグイン" },
+  "Plugins distributed bundled with matomezu itself": {
+    en: "Plugins distributed bundled with matomezu itself",
+    ja: "matomezu本体に同梱で配布されているプラグイン",
+  },
+  "What bundled plugins are": { en: "What bundled plugins are", ja: "同梱プラグインとは" },
+  "Install a bundled plugin…": { en: "Install…", ja: "インストール…" },
+  "A new version v{version} is bundled with matomezu": {
+    en: "A new version v{version} is bundled with matomezu",
+    ja: "新しい版 v{version} が matomezu に入っています",
+  },
+  "Update a bundled plugin…": { en: "Update…", ja: "更新…" },
   "⚠ Its dependency {plugin} is not added. Install it too": {
     en: "⚠ Its dependency {plugin} is not added. Install it too",
     ja: "⚠ 依存先の {plugin} が入っていません。それもインストールしてください",

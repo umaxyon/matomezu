@@ -1,11 +1,11 @@
 // 道具のレイヤー（鳥ツール・用語の道具など、開いた所の中で押したのを道具が受けるウィジェット）の土台:
-// 開いた所の今の道具がその道具の間だけ描く WhileTool、道具を問う所 useToolPlace、
+// 開いた所の今の道具がその道具の間だけ描く WhileTool、道具を問う所 useToolPlace、今の道具を呼んだときの値で読む useReadTool、
 // 押すのを受けるビュー（ステージのビューか、道具を使うスクリーン）と、その中の知らせた iframe の文書で、押したのを中の物より先に（capture で）受ける onToolView
 import type { ReactNode } from "react"
 import type { ToolPlace } from "../../../core/def/tool"
 import { openedAt } from "../../../store/dialogs"
 import { toolAt } from "../../../store/tools-at"
-import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
+import { useActor, useCatalog, useControlCenter, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { NO_TOOL_PLACE, useToolPlaceAt } from "../../../ui/tool-place"
 import { useAnchorsPlace } from "../stand/anchor-context"
 import { onStageIframes } from "../utils/iframes"
@@ -29,6 +29,16 @@ export function WhileTool({ tool, children }: { tool: string; children: ReactNod
   const actor = useActor()
   const now = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, openedAt(place), actor) : null))
   return now === tool ? children : null
+}
+
+// 開いた所の今の道具を、呼んだときの値で読む関数を返す（道具の無い所では null）
+export function useReadTool(): () => string | null {
+  const place = useAnchorsPlace()
+  const catalog = useCatalog().core
+  const controlCenter = useControlCenter()
+  const actor = useActor()
+  const read = useReadState()
+  return () => (place ? toolAt(catalog, controlCenter, read(), openedAt(place), actor) : null)
 }
 
 // 開いた所で道具を問う所（道具の定義の usable が受ける物と同じ。道具を使わない所は NO_TOOL_PLACE）

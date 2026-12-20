@@ -19,14 +19,15 @@ import (
 )
 
 type runCmd struct {
-	Program string   `arg:"" enum:"codex" help:"The AI program to start: codex."`
+	Program string   `arg:"" enum:"codex,antigravity,agy" help:"The AI program to start: codex or antigravity (agy)."`
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 
 // Run は、AI のプログラムを疑似端末の中で起動し、終わったらその終わりの値で終える。
-// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる
+// 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる。
+// 利用者が許可の問いに答えるキーを押したら、常駐に知らせる（鳥の許可待ちの印を下ろす。AI のプログラムのフックには、許したときの物が無い）
 func (c runCmd) Run() error {
-	client, ok := aiClientOfProgram(c.Program)
+	client, ok := aiClientNamed(c.Program)
 	if !ok || client.run == nil {
 		return fmt.Errorf("matomezu run does not know %q", c.Program)
 	}
@@ -37,13 +38,17 @@ func (c runCmd) Run() error {
 	}
 	w := &runWatch{args: run.watch}
 	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
-		Clears:      run.clears,
-		Keeps:       run.keeps,
-		PromptShown: run.promptShown,
-		Watches:     true,
-		Noted:       func(_ ptyrun.Event, _, host string) { w.start(host) },
-		Notice:      run.notice,
-		Replaced:    exeReplaced(),
+		Clears:         run.clears,
+		Keeps:          run.keeps,
+		PromptShown:    run.promptShown,
+		InterruptIdles: run.interruptIdles,
+		Watches:        true,
+		Noted:          func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Notice:         run.notice,
+		Answered: func(session string) {
+			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
+		},
+		Replaced: exeReplaced(),
 	})
 	w.stop()
 	if err != nil {
@@ -54,7 +59,7 @@ func (c runCmd) Run() error {
 }
 
 // ptyProgram は、matomezu run が疑似端末の中で起動する AI のプログラムの事情: 起動する実行ファイルと引数（command。args は利用者が続けて書いた引数）、
-// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）
+// 起こす知らせの watch の、matomezu の実行ファイルに続く引数（watch。--host を足す）、会話を空にするコマンド（clears）、会話を替えないコマンド（keeps）、画面から CLIプロンプトが空かの読み方（promptShown）、中のフックの知らせの読み方（notice）、割り込みにフックが来ないか（interruptIdles）
 type ptyProgram struct {
 	command     func(args []string) []string
 	watch       []string
@@ -62,6 +67,8 @@ type ptyProgram struct {
 	keeps       []string
 	promptShown func(rows []string) bool
 	notice      func(body string) ptyrun.Event
+	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
+	interruptIdles bool
 }
 
 // runWatch は、matomezu run が立てる、中の AI のプログラムの起こす知らせの watch。
@@ -70,7 +77,15 @@ type runWatch struct {
 	args []string
 	once sync.Once
 	cmd  *exec.Cmd
+	host string // AI のプログラムのプロセス id（分かるまで空）
 	mu   sync.Mutex
+}
+
+// hostID は、中のフックが知らせた AI のプログラムのプロセス id（まだ分からなければ空）
+func (w *runWatch) hostID() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.host
 }
 
 // start は、AI のプログラムのプロセス id host が分かった最初の 1 度だけ、watch を立てる（出力は捨てる: 利用者の端末は AI のプログラムが使う）
@@ -78,6 +93,9 @@ func (w *runWatch) start(host string) {
 	if host == "" {
 		return
 	}
+	w.mu.Lock()
+	w.host = host
+	w.mu.Unlock()
 	w.once.Do(func() {
 		cmd := exec.Command(selfExecutable(), append(slices.Clone(w.args), "--host", host)...)
 		if cmd.Start() != nil {

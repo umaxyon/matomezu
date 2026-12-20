@@ -75,8 +75,17 @@ test("ワークルームの一覧は管理者が先頭で、選ぶと枠に情�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
-  await joinParticipant(page, "sub_b", { bird: "buncho", aiUi: "desktop", ids: ["room-sub_b"], now: NOW })
+  const a = await joinParticipant(page, "sub_a", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-sub_a"],
+    now: NOW,
+  })
+  await joinParticipant(page, "sub_b", {
+    bird: "@matomezu/base:bird-kind-buncho",
+    aiUi: "desktop",
+    ids: ["room-sub_b"],
+    now: NOW,
+  })
   await page.request.get("/api/ai/books?projects=default", {
     headers: a.headers,
   })
@@ -109,8 +118,8 @@ test("管理者の行は、空室でも名前の右に管理者のブックを�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
-  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
+  await joinParticipant(page, "sub_a", { bird: "@matomezu/base:bird-kind-inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "@matomezu/base:bird-kind-buncho", ids: ["room-sub_b"], now: NOW })
   await expect(rows(page)).toHaveCount(2)
   // 管理者（sub_a）の行にだけ管理者のブックのボタンが出る
   const book = page.locator("[data-admin-book]")
@@ -159,8 +168,8 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
-  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
+  await joinParticipant(page, "sub_a", { bird: "@matomezu/base:bird-kind-inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "@matomezu/base:bird-kind-buncho", ids: ["room-sub_b"], now: NOW })
   await expect(rows(page)).toHaveCount(2)
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
@@ -202,7 +211,7 @@ test("退室は、「部屋を出る」を押すと空室が一覧に残り、�
 test("退室の確かめに、ワークルーム自身のワーカーブックの消えるノートの行とページの数が出る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const { headers } = await joinInNewWorkroom(page, { name: "sub_c", bird: "inko" })
+  const { headers } = await joinInNewWorkroom(page, { name: "sub_c", bird: "@matomezu/base:bird-kind-inko" })
   const added = await aiPerform(
     page,
     { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "メモ" } },
@@ -219,8 +228,12 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  const a = await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
-  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
+  const a = await joinParticipant(page, "sub_a", {
+    bird: "@matomezu/base:bird-kind-inko",
+    ids: ["room-sub_a"],
+    now: NOW,
+  })
+  await joinParticipant(page, "sub_b", { bird: "@matomezu/base:bird-kind-buncho", ids: ["room-sub_b"], now: NOW })
   await page.request.post("/api/ai/talked", {
     headers: aiAuth(),
     data: { sessionId: "s-sub_a", refreshModes: ["clear", "compact"] },
@@ -268,8 +281,8 @@ test("起動し直さないと更新が入らない参加者は、枠の王冠�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
-  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
+  await joinParticipant(page, "sub_a", { bird: "@matomezu/base:bird-kind-inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "@matomezu/base:bird-kind-buncho", ids: ["room-sub_b"], now: NOW })
   await page.request.post("/api/ai/talked", {
     headers: aiAuth(),
     data: { sessionId: "s-sub_b", pendingUpdate: "restart", installed: "r1/m1" },

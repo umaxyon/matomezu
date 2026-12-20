@@ -221,10 +221,35 @@ func (h *Hub) turnPluginsOff(ids []string) (bool, error) {
 	if err != nil || off == nil {
 		return false, err
 	}
-	if err := h.store.Apply(storage.Batch{Settings: off}); err != nil {
+	if err := h.writeSettings(off.Body); err != nil {
 		return false, err
 	}
-	h.settings = off.Body
+	return true, nil
+}
+
+// writeSettings は、常駐がアクションを通さずに決めた利用者の設定 body を書く（h.mu を持って呼ぶか、立つときに呼ぶ。窓への知らせは呼ぶ側）
+func (h *Hub) writeSettings(body json.RawMessage) error {
+	if err := h.store.Apply(storage.Batch{Settings: &storage.UserBody{User: user, Body: body}}); err != nil {
+		return err
+	}
+	h.settings = body
+	return nil
+}
+
+// ResetUiMapping は、利用者の設定の UI マッピングの差分を消して既定の UI マッピングに戻し、変わったかを返す（matomezu reset-ui-mapping。
+// 窓には、画面の操作で設定が変わったときと同じ changed で知らせる）
+func (h *Hub) ResetUiMapping() (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	body, err := h.engine.SettingsWithMappingChangesCleared(h.settingsForPlugins())
+	if err != nil || body == nil {
+		return false, err
+	}
+	if err := h.writeSettings(body); err != nil {
+		return false, err
+	}
+	none := []map[string]any{}
+	h.broadcastChanged(h.changedEvent(none, none, none, map[string]json.RawMessage{}, engine.Output{Settings: body}, Perform{}, "", ""))
 	return true, nil
 }
 
@@ -368,6 +393,7 @@ func (h *Hub) useAssembled(a assembled, by string) {
 	if err := h.checkBooksAndOutsidePages(); err != nil {
 		fmt.Fprintln(os.Stderr, "engine: could not check the books:", err)
 	}
+	h.runCatalog(catalogRebuilt)
 	h.pluginsVersion++
 	told := map[string]any{"version": h.pluginsVersion}
 	if len(moved) > 0 {

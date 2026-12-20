@@ -11,6 +11,11 @@ export const zoomInRange = (zoom: number): number =>
   Number.isFinite(zoom) ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) : 1
 
 export const MARGIN = 88 // 紙の周りの余白（px。倍率をかけない）
+export const FIT_PAD = 24 // 紙を表示領域に収めるときに、紙の周りに残す表示領域の余白（px）
+
+// 幅 w（倍率 1 の px）の物が、幅 view の表示領域に両脇へ FIT_PAD の余白を残して入る倍率（1% 単位で切り下げ、ZOOM_MIN より小さくはしない）
+export const fitWidthZoom = (w: number, view: number): number =>
+  Math.max(ZOOM_MIN, Math.floor(((view - 2 * FIT_PAD) / w) * 100) / 100)
 
 export function contentSize(paper: Size, zoom: number): Size {
   return { w: paper.w * zoom + 2 * MARGIN, h: paper.h * zoom + 2 * MARGIN }

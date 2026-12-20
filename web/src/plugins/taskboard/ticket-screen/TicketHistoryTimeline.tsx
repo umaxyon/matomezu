@@ -2,9 +2,11 @@
 // 起きた事は 1 行で … で切り、切れている行だけ文末に「開く」を出す（押すと折り返して全文にし、文末の「閉じる」で 1 行に戻す。開け閉めは見ている間だけ覚える）。
 // ワーカーブックのクエスチョンのアンサーシートは、開いた時点の位置に、右端の問うた AI の鳥から出る吹き出しにして押せる（名前と様子。押すと onOpenSheet で右にクエスチョンが開く。
 // 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる。
+// 幅が狭くて起きた事（吹き出し）が読めないときは、起きた事と鳥を一緒に 2 行目へ送る。
 // ワークルームの枠では、チケットをまたいで並べるので、行ごとに時刻のあとへチケットの番号（labelOf が描く）を添える
 import { type ReactNode, useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
+import { timeText } from "../../base"
 import { EmojiText, OneLineText } from "../../base/ui"
 import type { By } from "../by"
 import { kit } from "../kit"
@@ -14,7 +16,7 @@ import styles from "./TicketHistoryTimeline.module.css"
 import { QuestionBadge, TopicBadge, useTopicName } from "./TopicBadge"
 import { useClipped } from "./useClipped"
 import { useTicketRefs } from "./useTicketRefs"
-import { dayHeading, groupByDay, type HistoryRow, rowText, timeOf } from "./view"
+import { dayHeading, groupByDay, type HistoryRow, rowText } from "./view"
 import { WriterBird } from "./WriterBird"
 
 export function TicketHistoryTimeline({
@@ -86,17 +88,20 @@ function SheetRow({
   by: By | undefined
   label?: ReactNode
 }) {
+  const { lang } = useSettings()
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
   return (
     <li className={styles.item}>
-      <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
+      <span className={styles.time}>{timeText(sheet.openedAt, lang)}</span>
       {label}
       <QuestionBadge />
-      <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
-        <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[state]) })} />
-      </button>
-      {by && <WriterBird by={by} />}
+      <span className={styles.said}>
+        <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
+          <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[state]) })} />
+        </button>
+        {by && <WriterBird by={by} />}
+      </span>
     </li>
   )
 }
@@ -114,20 +119,23 @@ function Row({
   refs: ReturnType<typeof useTicketRefs>
   label?: ReactNode
 }) {
+  const { lang } = useSettings()
   const [expanded, setExpanded] = useState(false)
   const { text, linked } = useRowText(row, workroomNames, laneNames)
   return (
     <li className={styles.item} data-expanded={expanded || undefined}>
-      <span className={styles.time}>{timeOf(row.at)}</span>
+      <span className={styles.time}>{timeText(row.at, lang)}</span>
       {label}
       <TopicBadge topic={row.topic} />
-      <RowText
-        text={text}
-        expanded={expanded}
-        onToggle={() => setExpanded(e => !e)}
-        linked={linked ? refs : undefined}
-      />
-      <WriterBird by={row.by} />
+      <span className={styles.said}>
+        <RowText
+          text={text}
+          expanded={expanded}
+          onToggle={() => setExpanded(e => !e)}
+          linked={linked ? refs : undefined}
+        />
+        <WriterBird by={row.by} />
+      </span>
     </li>
   )
 }

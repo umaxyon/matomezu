@@ -1,8 +1,10 @@
 // スクリーンの動き: 窓いっぱいに開くブックスクリーンは、ほかのスクリーンの上を右から滑り込む（後ろの物は動かない）。
 // 「画面を分割」では、ブックスクリーンが上に縮み終えてから、書庫のスクリーンが右から入る
+import type { Locator } from "@playwright/test"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { openMailboxByBookmark, openMailboxRow } from "./helpers/mail-row"
 import { animationsDone, motionAt, passesMidway, track } from "./helpers/motion"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
@@ -124,8 +126,8 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
   await animationsDone(page, MARQUEE)
-  // フッタの封筒で、下の段に郵便箱を出す
-  await pickFromMenu(page, "郵便箱")
+  // 下の段に郵便箱を出す
+  await openMailboxRow(page)
   await expect(panes).toHaveCount(1)
   await animationsDone(page, MARQUEE)
   const height = await page.evaluate(() => innerHeight)
@@ -147,7 +149,7 @@ test("ブックスクリーンの下の段の郵便箱を閉じると、郵便�
   expect(grows).toBeGreaterThanOrEqual(gone)
 })
 
-// コントロールセンターのコンテンツエリアの郵便箱から、郵便の行き先を窓いっぱいに開き、フッタの封筒で下の段に郵便箱を出す
+// コントロールセンターのコンテンツエリアの郵便箱から、郵便の行き先を窓いっぱいに開き、しおりで下の段に郵便箱を出す
 async function bookOverMailbox(page: Page, titles: readonly string[]) {
   const book = ((await storedBooks(page.request)) as { id: string }[])[0]?.id
   expect(book).toBeDefined()
@@ -165,7 +167,7 @@ async function bookOverMailbox(page: Page, titles: readonly string[]) {
   await panes.locator("article").getByRole("button", { name: "開く", exact: true }).click()
   await expect(panes).toHaveCount(0)
   await animationsDone(page, MARQUEE)
-  await pickFromMenu(page, "郵便箱")
+  await openMailboxByBookmark(page)
   await expect(panes).toHaveCount(1)
   await animationsDone(page, MARQUEE)
   return panes
@@ -219,4 +221,20 @@ test("「画面を分割」では、下の段のスクリーンの上の縁に�
   const borderTop = (sel: string) => page.locator(sel).evaluate(e => getComputedStyle(e).borderTopWidth)
   expect(await borderTop('section [data-row="true"]')).toBe("1px")
   expect(await borderTop(BOOK)).toBe("0px")
+})
+
+test("コントロールセンターで画面を替えると、滑り込む画面の裏にはそれまで出していた画面が見える", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  // コンテンツエリアに重ねた画面の 1 枚ずつ（書庫の物はフォルダのツリーを持つ）
+  const panes = page.locator("[data-slide-in]")
+  const library = panes.filter({ has: page.getByRole("navigation", { name: "フォルダ", includeHidden: true }) })
+  const z = (pane: Locator) => pane.evaluate(e => Number(getComputedStyle(e).zIndex))
+  const others = panes.filter({ hasNot: page.getByRole("region", { name: "郵便箱" }) })
+  const behind = await Promise.all((await others.all()).map(z))
+  expect(behind.length).toBeGreaterThan(1)
+  expect(await z(library)).toBe(Math.max(...behind))
+  expect(behind.filter(v => v === Math.max(...behind))).toHaveLength(1)
 })

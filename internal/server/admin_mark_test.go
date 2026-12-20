@@ -29,7 +29,7 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "自動"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})); strings.Join(got, "|") != `matomezu from AI "ひよこ": "自動"` {
+	if got := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})); strings.Join(got, "|") != `matomezu from AI "ひよこ": "自動"`+messageWorkflow {
 		t.Fatalf("before the choice, wakes = %q", got)
 	}
 
@@ -58,7 +58,7 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 		t.Fatalf("the new administrator is told %q", told)
 	}
 	// 前の管理者には、外れた事の知らせ（ノートの中身は続かない）が先に届いている
-	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 2 || !strings.Contains(got[0], "no longer the administrator") || strings.Contains(got[0], "起票はレーンを決めて") || got[1] != `matomezu from AI "すずめ" (as your user's request): "頼み"` {
+	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 2 || !strings.Contains(got[0], "no longer the administrator") || strings.Contains(got[0], "起票はレーンを決めて") || got[1] != `matomezu from AI "すずめ" (as your user's request): "頼み"`+messageWorkflow {
 		t.Fatalf("after the choice, wakes = %q", got)
 	}
 }

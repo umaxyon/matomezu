@@ -121,3 +121,38 @@ test("星をダブルクリックすると値は変えずに字を書き始め�
   await pressStar(page, stars, 2)
   await expect(stars).toHaveAccessibleName("星 5 個中 2")
 })
+
+test("星の下の長い字は書いている間も書き終えたあとと同じ所で折り返す", async ({ page }) => {
+  const item = await placeRating(page)
+  const width = (await item.boundingBox())!.width
+  await page.keyboard.press("Enter")
+  const input = page.getByRole("textbox", { name: "字" })
+  await expect(input).toBeFocused()
+  const inputWidth = (await input.boundingBox())!.width
+  const caption = "春の野原で見つけた花の色と形を夏の山で見つけた花と比べてみました"
+  await page.keyboard.insertText(caption)
+  await expect(input).toHaveText(caption)
+  expect((await item.boundingBox())!.width).toBe(width)
+  expect((await input.boundingBox())!.width).toBe(inputWidth)
+  // 各文字の縦位置から、入力中に画面で分かれた行を読む
+  const lines = await input.evaluate(el => {
+    const rows = new Map<number, string>()
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const text = node.textContent ?? ""
+      for (let i = 0; i < text.length; i++) {
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        const y = range.getBoundingClientRect().y
+        rows.set(y, (rows.get(y) ?? "") + text[i])
+      }
+    }
+    return [...rows.values()]
+  })
+  expect(lines.length).toBeGreaterThan(1)
+  expect(await input.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.keyboard.press("Enter")
+  await expect(input).toBeHidden()
+  for (const line of lines) await expect(item.getByText(line, { exact: true })).toBeVisible()
+})

@@ -1,0 +1,11 @@
+{
+  "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/52b82be6-f58f-4530-aff2-de5b87e0337e",
+  "conversationId": "52b82be6-f58f-4530-aff2-de5b87e0337e",
+  "cwd": "/home/user/work",
+  "hookEventName": "SessionStart",
+  "lastUserInput": "Call the MCP tool probe_ping on server probe once, with link set to 1111-2222. Then answer in one line: the secret word and the color, if any system message told you.",
+  "modelName": "gemini-4-neon-high",
+  "rootConversationId": "52b82be6-f58f-4530-aff2-de5b87e0337e",
+  "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/52b82be6-f58f-4530-aff2-de5b87e0337e/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": ["/home/user/work"]
+}

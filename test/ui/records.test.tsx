@@ -49,8 +49,8 @@ describe("レコードを読むフック", () => {
     const rooms = renderHook(() => useRecords(WORKROOM.id, { where: [] }), { wrapper })
     expect(rooms.result.current).toEqual([])
     act(() => {
-      store.actions.perform("@matomezu/base:workroom-add", { name: "あ", bird: "inko" })
-      store.actions.perform("@matomezu/base:workroom-add", { name: "い", bird: "inko" })
+      store.actions.perform("@matomezu/base:workroom-add", { name: "あ", bird: "@matomezu/base:bird-kind-inko" })
+      store.actions.perform("@matomezu/base:workroom-add", { name: "い", bird: "@matomezu/base:bird-kind-inko" })
     })
     const list = rooms.result.current
     expect(list.map(r => r.name)).toEqual(["あ", "い"])

@@ -96,6 +96,7 @@ const INSTALL_ORIGIN = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("npm"), registry: z.string(), name: z.string() }),
   z.object({ kind: z.literal("url"), url: z.string() }),
   z.object({ kind: z.literal("upload") }),
+  z.object({ kind: z.literal("bundled") }),
 ])
 
 // POST api/screen-plugins/stage-source・stage-zip の答え（読めたら名乗り・版の比べ・インストール元と、入れると無効に戻るので移る物・止まる物）
@@ -243,12 +244,16 @@ export const HostPeersSchema = z.object({
       name: z.string().optional(),
       userName: z.string().optional(),
       avatar: z.string().optional(), // 相手のアバターのアセットの id（ペアリングしたホストのレコードが持つ物。無ければ送らない）
+      screenPort: z.number().optional(), // 相手の画面のポート（名乗らない古い版の相手は送らない）
+      os: z.enum(["windows", "wsl", "darwin", "linux"]).optional().catch(undefined), // 相手の動いている OS（知らない値は無し）
       acceptsPluginMessages: z.boolean().optional(),
       enabledPlugins: z.array(EnabledPluginSchema).optional(),
       // そのホストへの未配達のメッセージ（送った順。無ければ送らない）
       heldMessages: z
         .array(z.object({ id: z.string(), from: z.string(), to: z.string(), gist: z.string(), sentAt: z.string() }))
         .optional(),
+      // 未配達のメッセージが最後に届かなかった理由（no-window・unreachable・no-answer）と、no-window のときの相手の画面の URL（まだ運んでいなければ送らない）
+      heldWhy: z.object({ reason: z.string(), screen: z.string().optional() }).optional(),
     }),
   ),
   found: z.array(
@@ -290,6 +295,7 @@ export const ParticipantLiveFieldsSchema = z.object({
   pendingUpdate: z.literal("restart").optional(),
   stalled: z.literal(true).optional(),
   waitingWakes: z.number().int().positive().optional(),
+  askingPermission: z.literal(true).optional(),
 })
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
@@ -322,6 +328,18 @@ export const DataSchema = z.object({
     )
     .optional(),
   enabledPlugins: z.array(EnabledPluginSchema).optional(),
+  // 同梱プラグインと、入っている物と比べた様子（常駐の plugin_bundled.go。無ければ送らない）
+  bundledPlugins: z
+    .array(
+      z.object({
+        id: z.string(),
+        version: z.string(),
+        title: z.string(),
+        description: z.string().optional(),
+        state: z.enum(["absent", "newer", "installed", "elsewhere"]),
+      }),
+    )
+    .optional(),
   // 見た目を確かめる追加プラグインごとの依存先（常駐の plugin.Closures）。古い常駐は送らない
   pluginClosures: z.record(z.string(), z.array(z.string())).optional(),
   touched: z.record(z.string(), z.string()).optional(),

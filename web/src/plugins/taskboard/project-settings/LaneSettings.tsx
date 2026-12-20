@@ -1,18 +1,18 @@
 // プロジェクト設定の「レーン」: 上に「未分類を表示する」と「件数を表示する」（レーンのタイトル帯にチケットの数を出す）のスイッチ、左にレーンの一覧（つまみ・名前、「レーン追加」、つまみのドラッグで並べ替え）、右に選んだレーンの「レーンプロンプト」。
 // プロンプトの上に「完了レーンにする」のスイッチ（名前のあるレーンだけ）。ほかのレーンが完了のレーンなら、入れる前に確かめる。切ると完了のレーンは無し。
-// その下に「作業中レーンにする」のスイッチ（いくつのレーンにも入れられる）。同じレーンを完了と作業中の両方にはできず、片方が入っている間はもう片方を押せない。
+// その下に「作業中レーンにする」のスイッチ（これもプロジェクトに 1 つまでで、確かめ方も同じ）。同じレーンを完了と作業中の両方にはできず、片方が入っている間はもう片方を押せない。
 // 未分類の行は、スイッチが入っている間だけ並びに出る（「未分類」の字とつまみ。プロンプトは書けない）。切っても並びの位置は残る。
 // 名前の入力Formを離れたとき、空か、ほかのレーンと重なっていれば片付ける（settings-rows）
 import { useId, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { Confirm, Grip, Switch, useGripDrag, useRowSlide } from "../../base/ui"
 import { kit } from "../kit"
-import { INHERIT_CARD_SIZE, LANE_NAME_MAX, NO_DONE_LANE } from "../project"
+import { INHERIT_CARD_SIZE, LANE_NAME_MAX, NO_LANE } from "../project"
 import { LaneCardSizeChoices } from "./CardSizeChoices"
 import settings from "./ProjectSettingsDialog.module.css"
 import { PromptSplit, RowNameField, rowProps } from "./PromptSplit"
 import styles from "./PromptSplit.module.css"
-import { doneChoices, doneElsewhereOf, type LaneRow, sizedAsDone } from "./rows"
+import { type LaneRow, roleChoices, roleElsewhereOf, sizedAsDone } from "./rows"
 import type { EditableRows } from "./useEditableRows"
 
 export function LaneSettings({
@@ -21,22 +21,29 @@ export function LaneSettings({
   hides,
   done,
   onDone,
+  working,
+  onWorking,
   doneBlocked,
   count,
   onCount,
+  preset,
 }: {
   lanes: EditableRows<LaneRow>
   repeated: ReadonlySet<string>
   hides: boolean // 保存すると、消したレーンのチケットがボードに出なくなる
   done: string // 完了のレーンに選んだ行の鍵（無ければ none）
   onDone: (key: string) => void
+  working: string // 作業中のレーンに選んだ行の鍵（無ければ none）
+  onWorking: (key: string) => void
   doneBlocked: boolean // 完了のレーンを変えようとしていて、前か後の完了のレーンにチケットがある（保存できない）
   count: boolean // レーンのタイトル帯にチケットの数を出す
   onCount: (on: boolean) => void
+  preset?: string | undefined // 行を押すまで選んでおく行の鍵（使い方のツアーが見せる行）
 }) {
   const t = useMessages(kit)
   const { rows, change, add, leave, move, nameRef } = lanes
-  const [selected, setSelected] = useState<string | null>(null)
+  const [picked, setSelected] = useState<string | null>(null)
+  const selected = picked ?? preset ?? null
   const unsorted = rows.find(r => r.kind === "unsorted")
   const shown = unsorted?.kind === "unsorted" && unsorted.shown
   const visible = rows.filter(r => r.kind === "lane" || shown)
@@ -60,19 +67,23 @@ export function LaneSettings({
   const countId = useId()
   const doneId = useId()
   const workingId = useId()
-  // 完了のレーンにしようとして、確かめている行の鍵と、今の完了のレーンの名前
-  const [asking, setAsking] = useState<{ key: string; now: string } | null>(null)
-  const doneChoice = doneChoices(rows).find(r => r.key === chosen?.key)
+  // 完了のレーンか作業中のレーンにしようとして、確かめている役・行の鍵と、今そのレーンの名前
+  const [asking, setAsking] = useState<{ role: "done" | "working"; key: string; now: string } | null>(null)
+  const roleChoice = roleChoices(rows).find(r => r.key === chosen?.key)
   // 完了のレーンにする（その行のチケットサイズを small にする）
   const makeDone = (key: string) => {
     onDone(key)
     lanes.apply(list => sizedAsDone(list, key) as LaneRow[])
   }
-  const toggleDone = (key: string, on: boolean) => {
-    if (!on) return onDone(NO_DONE_LANE)
-    const now = doneElsewhereOf(rows, done, key)
-    if (now === null) makeDone(key)
-    else setAsking({ key, now })
+  const roles = {
+    done: { now: done, set: onDone, make: makeDone },
+    working: { now: working, set: onWorking, make: onWorking },
+  }
+  const toggleRole = (role: "done" | "working", key: string, on: boolean) => {
+    if (!on) return roles[role].set(NO_LANE)
+    const now = roleElsewhereOf(rows, roles[role].now, key)
+    if (now === null) roles[role].make(key)
+    else setAsking({ role, key, now })
   }
   return (
     <>
@@ -96,33 +107,33 @@ export function LaneSettings({
           ...(doneBlocked ? [t("The done lane has tickets: move them to another lane first")] : []),
         ]}
         addLabel={t("Add a lane")}
-        onAdd={() => setSelected(add({ kind: "lane", prompt: "", cardSize: INHERIT_CARD_SIZE, working: false }))}
+        onAdd={() => setSelected(add({ kind: "lane", prompt: "", cardSize: INHERIT_CARD_SIZE }))}
         promptTitle={t("Lane prompt")}
         promptHead={
           chosen?.kind === "lane" ? (
             <div className={settings.promptHeadRows}>
-              {doneChoice ? (
+              {roleChoice ? (
                 <div className={settings.switchRow}>
                   <Switch
                     id={doneId}
                     label={t("Make it the done lane")}
-                    checked={done === doneChoice.key}
-                    disabled={chosen.working}
-                    onChange={on => toggleDone(doneChoice.key, on)}
+                    checked={done === roleChoice.key}
+                    disabled={working === roleChoice.key}
+                    onChange={on => toggleRole("done", roleChoice.key, on)}
                   />
                   <label htmlFor={doneId}>{t("Make it the done lane")}</label>
                 </div>
               ) : null}
-              {doneChoice ? (
+              {roleChoice ? (
                 <div className={settings.switchRow}>
                   <Switch
                     id={workingId}
-                    label={t("Make it a working lane")}
-                    checked={chosen.working}
-                    disabled={done === doneChoice.key}
-                    onChange={on => change(doneChoice.key, { working: on })}
+                    label={t("Make it the working lane")}
+                    checked={working === roleChoice.key}
+                    disabled={done === roleChoice.key}
+                    onChange={on => toggleRole("working", roleChoice.key, on)}
                   />
-                  <label htmlFor={workingId}>{t("Make it a working lane")}</label>
+                  <label htmlFor={workingId}>{t("Make it the working lane")}</label>
                 </div>
               ) : null}
               <div className={settings.switchRow}>
@@ -164,11 +175,15 @@ export function LaneSettings({
       {ghost}
       {asking ? (
         <Confirm
-          message={t("{name} is the done lane now. Change it?", { name: asking.now })}
+          message={
+            asking.role === "done"
+              ? t("{name} is the done lane now. Change it?", { name: asking.now })
+              : t("{name} is the working lane now. Change it?", { name: asking.now })
+          }
           ok={t("Change it")}
           cancel={t("Keep it")}
           onOk={() => {
-            makeDone(asking.key)
+            roles[asking.role].make(asking.key)
             setAsking(null)
           }}
           onCancel={() => setAsking(null)}

@@ -1,6 +1,6 @@
 # 手で確かめる項目
 
-自動テストで確かめられず、本物の AI のプログラム・OS・LAN が要る物の確認項目と、今できている事の表。
+自動テストで確かめられず、本物の AI のプログラム・OS・LAN か、人の目で見比べるのが要る物の確認項目と、今できている事の表。
 AI のプログラムや OS・LAN での動きを変える課題は、同じコミットでこの表を直す。
 
 ## AI のプログラム
@@ -14,32 +14,35 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 
 | 確認項目 | Claude Code | Codex | opencode | Antigravity |
 |---|---|---|---|---|
-| 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で（v2.3.0 は MCP の道具を execute にまとめ、モデルはコードの中から呼ぶ。そのフォルダの最初のターンから呼べる。M-0087）。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
-| 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
-| matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 部品なし |
-| 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
-| ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
-| 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use） | できない。フックが無い | 部品なし |
-| ターンの始まりを伝える | できる。UserPromptSubmit（hook prompt）。知らせで始まったターンは入力の文で見分ける | できる。UserPromptSubmit（hook prompt） | できる。session.hook("prompt")（hook prompt。知らせのターンは印 WakeMetadata で見分ける） | 部品なし |
-| ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | 部品なし |
-| 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | 部品なし |
-| ターンの終わりに続けさせる（1 ターンに 1 度） | できる。Stop の答えで block（stop_hook_active で 2 度目を出さない） | できる。Stop の答えで block（stop_hook_active） | できない | 部品なし |
-| リフレッシュリクエストで会話のクリアをして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refresh=clear,compact。古い常駐のため --refreshable も）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。やり方を名乗らない。matomezu run にも対応しない | 部品なし |
-| リフレッシュリクエストで会話のコンパクトをする | 作った。未確認（M-0614）。mod が turn.complete で $.session.compact。DISABLE_COMPACT なら compact を名乗らない | 作った。未確認（M-0614。matomezu run の中だけ）。run が /compact を打ち、PostCompact まで（上限 5 分）ほかの文を打たない | できない | 部品なし |
-| 会話のコンパクトのあと、参加を伝える文を渡し直す（頼んだ物も自動の物も） | 作った。未確認（M-0614）。SessionStart（source compact）のフック hook model が /api/ai/compacted を呼び、additionalContext で渡す。要約のすぐあとに来る | 作った。未確認（M-0614）。SessionStart（source compact）は要約のあと最初に打った文で来る。PostCompact の hook context-use が済んだと知らせる | できる（M-0652。2026-12-13、WSL の opencode v2.3.0 で、偽のモデルに届いた要求を見て、頼んだ物と自動の物を確かめた）。compaction のフックで印を付け、要約のあとの最初のモデルの呼び出し（会話の頭が新しい要約）で hook compacted が /api/ai/compacted を呼び、参加を伝える文の文脈の項目と、その呼び出しの system に入れる | 部品なし |
-| 参加を伝える文を、そのあとのターンも会話に持ち続ける（ターンごとの文と別に） | できる。additionalContext は会話の記録に残る | できる。additionalContext は会話の記録に残る | できる（M-0652。2026-12-13、WSL の opencode v2.3.0 で確かめた）。参加を伝える文は、ターンごとの項目（足す文が無いターンに消すと、opencode が「無視せよ」と会話に足す）と別の項目に入れ（hook prompt --joined=split）、参加者が結ばれていない会話では消す | 部品なし |
-| 利用者が始めた新しい会話へ参加を継ぐ | できる。/clear は同じプロセスの新しいセッション id として、フックの host で移す（rebindByHost）。Desktop の /clear は同じチャットスレッドで移す（rebindByThread） | 未確認（M-0087 では見ていない） | できる（M-0087。WSL の opencode v2.3.0 で、A で参加→/new→B で送れて起こす知らせも B に届き、A からは参加者でないと断られるのを確かめた。Windows の matomezu.cmd だけのときは未確認）。/new・/clear は前の会話を残して次の発言で新しい会話を作る（v2.3.0）。TUI のプラグインが離れた会話と開いた会話を RPC で渡し、最初のターンの hook prompt --replaces で移す（rebindReplaced）。MCP は呼び出しを運んだ会話を X-Matomezu-Call-Session で添え、移したあとは新しい会話だけが参加者として通る。TUI を開き直したときは継がない。前の会話の参加者は、TUI に出ていない間は生きていない（次の行。M-0645） | 部品なし |
-| 利用者が AI と話している所に出ていない会話の参加者を生きていないとする | —（使わない） | —（使わない） | 作った（M-0645）。2026-12-13 に WSL の opencode v2.3.0 で、部品の側だけ確かめた: TUI で会話を出して閉じると 32 秒後に hook offscreen がその会話を送り、開き直すと 2 秒で空を送る。実行の始まりと終わりは、TUI に session.execution.started・succeeded・failed・interrupted で来る（PATH に呼び出しを記録するだけの matomezu を置いた別のサーバー）。同じ日に、別の保管庫フォルダの常駐と別のサーバーで、本物の流れも確かめた: TUI を開いている間は同じ名前の join が workroom-in-use で断られ、閉じて 31 秒で生きていない（lapsed）になって join が通り、開き直すと 6 秒で生きているに戻る。待たせた知らせが実機で届くのは未確認（Go のテストで確かめている）。TUI のプラグインが、出している会話と実行中の会話を 5 秒ごとにサーバーのプラグインへ渡す。一度 TUI に出て、TUI にもターン（始まり・モデルの呼び出し）にも 30 秒見なかった会話の集まりを、hook offscreen で常駐に送り直す。常駐はその参加者に起こす知らせを貸さず lost（鳥は zzz）にし、名前で join すると画面で引き継ぐかを選べる。また出たら待たせた知らせを渡す。一度も TUI に出ていない会話（opencode run・web）は今のまま | 部品なし |
-| 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 部品なし |
-| 本体を入れ替えたあと、MCP の本体が古いと窓に出す | —（MCP は添えない。プラグインの印の比べが本体の印も見て、読み直せば MCP も新しい本体で立て直す。読み直せないときは起動し直しの印。M-0285） | 作った。Linux で MCP を手で立てて確かめた（M-0300、2026-12-13）。中の起こす知らせの watch は子のプロセスで、それだけが新しい本体に入れ替わる。matomezu run の中では、run の本体の入れ替わりも Hello で訊く。Windows と本物の Codex は未確認 | 作った。未確認（M-0300）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添え、参加者リストに起動し直しの印を出す | 部品なし |
-| AI のプログラムが部品の更新で止めたフックを直す・伝える | —（フックの中身で承認し直す仕組みが無い） | 作った。開いている会話に会話を持つ app-server から書くと、その会話のフックも動いた（M-0643）。update の [Y/n] と配布の包みの印の一致は未確認。Codex はプラグインのフォルダ全体の中身でフックの承認を覚え、変わると止める。matomezu update と plugin install は、承認したあとで変わった matomezu のフックを、Codex の読む中身が入れた包みと同じ（BundleHash。Codex の数え方を写した）ときだけ、端末で [Y/n] と訊いてから承認する（config/batchWrite。会話を持つ app-server の制御ソケットがあればそこへ。開発はテスターが codex trust-hooks --yes で）。承認しなければ /hooks で t の文を出す。join の答えに、その会話がフックを止めていれば stopped を添える（制御ソケットの hooks/list の threadId とフォルダ。会話から見た一覧は宣言の変わりだけを数える）。家は ~/.codex か matomezu の環境の CODEX_HOME（MCP は CODEX_HOME を受けない） | — | 部品なし |
+| 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で（v2.3.0 は MCP の道具を execute にまとめ、モデルはコードの中から呼ぶ。そのフォルダの最初のターンから呼べる。M-0087）。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | できる（M-0756 で確かめた）。MCP（antigravity mcp）は呼び出しの _meta の一番上の会話の id（root_conversation_id）で会話を名乗り、サブエージェントからの呼び出しも親の参加者として数える。ターンの頭のモデルの呼び出しの前（PreInvocation の invocationNum が 0）に hook prompt が、参加を伝える文を injectSteps の systemMessage で会話に足す。プラグインの MCP はサーバー名 matomezu_matomezu で、モデルは call_mcp_tool（ServerName・ToolName・Arguments）で呼ぶ。CLI では、MCP 公開ツールを呼ぶたびに許可の画面が出る。matomezu plugin install antigravity が、端末で訊いてから ~/.gemini/antigravity-cli/settings.json の permissions.allow に mcp(matomezu_matomezu/<MCP 公開ツールの名前>) を足す（書いたあとに画面が出ないかは未確認）。デスクトップ版（WSL のハブの language_server 2.42.0）でも、同じプラグインのフックと MCP が CLI と同じ入力で動いた（M-0756 で確かめた）。デスクトップ版のフックの cwd は、会話の作業用のフォルダ（~/.gemini/antigravity/brain/<会話>/scratch） |
+| 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent、打っても 5 秒のうちに話しかけのフックが来ないと failed で打ち直さない（使用量が多いときのモデルの勧めの画面に Enter が吸われた。M-0615）（internal/ptyrun）。ターンが動いている・許可を求めている間は 2 秒で諦め（ほかの待ちは 20 秒）、諦めた知らせは次の呼び出しの結果に載り、ターンが終わればすぐ流し直す（2026-12-15 に 0.177.4 で確かめた。M-0705） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | matomezu run の中でできる（M-0756 で確かめた）。matomezu run antigravity（agy）が立てる watch（antigravity watch）が antigravity deliver を呼び、matomezu run が CLIプロンプトに打つ。matomezu run の外では渡さない。デスクトップ版は matomezu run で包めないので渡さない |
+| 呼び出しの結果の一部だけを AI に渡したとき、渡っていない知らせをターンの終わりに渡し直す | —（結果をそのまま読む。名乗らない） | できる。Stop と、Esc で割り込んだときの Interrupt（hook stop）が rollout と照らす（M-0702） | —（名乗らない。未確認） | 未確認 |
+| matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 一部（M-0756）。空の CLIプロンプトは、一番下の行の「? for shortcuts」で見る（ターンの間・許可の画面・コマンドの一覧は esc to cancel）。/clear・/new のあとは新しい会話へ打つ。会話を替えないコマンドは数えていない（送ったあとは次のフックまで打たない）。Esc で割り込んだターンにはフックが来ないので、ターンの間の Esc・Ctrl+C のあとに空の CLIプロンプトに戻ったら、ターンが終わったと見る（確かめた） |
+| 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | できる（M-0756 で確かめた）。打たれた知らせの文でターンが始まり、AI が答えた |
+| ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 作った。未確認（M-0756）。PostToolUse（hook context-use）。コンテキストの量は、会話の記録にモデルの上限が無いので読めないと送る |
+| 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use）。Codex の自動の判定（turn_context の approvals_reviewer が auto_review）が答えるときも来るので、伝えない（利用者の画面に問いが出ない。Codex 0.177.4 で見た） | できない。フックが無い | できない。許可の画面にフックが来ない（M-0756 で確かめた） |
+| 許可の問いに答えたを伝える（鳥の許可待ちの印を下ろす） | 作った。未確認（M-0701）。許したときのフックが無いので、mod が tool.check で問いになった呼び出しを覚え、tool.run（許されて動き出す前）で hook context-use に PermissionAnswered を渡す（Web の取得・検索は tool.run を聞かないので、終わるまで印が残る）。断ったときは Interrupt（reason permission_denied。hook context-use）。mod の無い古い版は、ツールが終わる（PostToolUse）まで残る | 作った。未確認（M-0701。matomezu run の中だけ）。run が、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだら伝える（許した・断ったは見分けない）。matomezu run の外は、許したらツールが終わる（PostToolUse）まで、断ったら Interrupt（ターンの終わり）まで残る | できない。フックが無い | できない。許可の問いに答えたときのフックを使っていない |
+| ターンの始まりを伝える | できる。UserPromptSubmit（hook prompt）。知らせで始まったターンは入力の文で見分ける | できる。UserPromptSubmit（hook prompt） | できる。session.hook("prompt")（hook prompt。知らせのターンは印 WakeMetadata で見分ける） | できる（M-0756 で確かめた）。PreInvocation の invocationNum が 0 の呼び出し（hook prompt）。入力は lastUserInput。サブエージェントの会話のターンは伝えない |
+| ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | できる（M-0756 で確かめた）。Stop（hook stop。terminationReason は NO_TOOL_CALL、fullyIdle は true だった）。サブエージェントの会話の Stop はターンの終わりにしない（未確認） |
+| 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | できる（M-0756 で確かめた）。Esc で割り込むと Stop が来ないので、続けさせる事が無い |
+| ターンの終わりに続けさせる（1 ターンに 1 度） | できる。Stop の答えで block（stop_hook_active で 2 度目を出さない） | できる。Stop の答えで block（stop_hook_active） | できない | 作った。未確認（M-0756）。Stop の答え {"decision":"continue","reason"}。フックが続けさせた続き（continuationActive）は続けさせない |
+| リフレッシュリクエストで会話のクリアをして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refresh=clear,compact。古い常駐のため --refreshable も）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。やり方を名乗らない。matomezu run にも対応しない | できない。会話のクリアを名乗らない |
+| リフレッシュリクエストで会話のコンパクトをする | 作った。未確認（M-0614）。mod が turn.complete で $.session.compact。DISABLE_COMPACT なら compact を名乗らない | 作った。未確認（M-0614。matomezu run の中だけ）。run が /compact を打ち、PostCompact まで（上限 5 分）ほかの文を打たない | できない | できない。会話のコンパクトを名乗らない |
+| 会話のコンパクトのあと、参加を伝える文を渡し直す（頼んだ物も自動の物も） | 作った。未確認（M-0614）。SessionStart（source compact）のフック hook model が /api/ai/compacted を呼び、additionalContext で渡す。要約のすぐあとに来る | 作った。未確認（M-0614）。SessionStart（source compact）は要約のあと最初に打った文で来る。PostCompact の hook context-use が済んだと知らせる | できる（M-0652。2026-12-13、WSL の opencode v2.3.0 で、偽のモデルに届いた要求を見て、頼んだ物と自動の物を確かめた）。compaction のフックで印を付け、要約のあとの最初のモデルの呼び出し（会話の頭が新しい要約）で hook compacted が /api/ai/compacted を呼び、参加を伝える文の文脈の項目と、その呼び出しの system に入れる | できない。会話のコンパクトのあとのフックを使っていない |
+| 参加を伝える文を、そのあとのターンも会話に持ち続ける（ターンごとの文と別に） | できる。additionalContext は会話の記録に残る | できる。additionalContext は会話の記録に残る | できる（M-0652。2026-12-13、WSL の opencode v2.3.0 で確かめた）。参加を伝える文は、ターンごとの項目（足す文が無いターンに消すと、opencode が「無視せよ」と会話に足す）と別の項目に入れ（hook prompt --joined=split）、参加者が結ばれていない会話では消す | 未確認（M-0756）。injectSteps の systemMessage は会話の記録に残り、モデルに届く（実機で確かめた）。ターンごとの文と分けて持ち続けてはいない |
+| 利用者が始めた新しい会話へ参加を継ぐ | できる。/clear は同じプロセスの新しいセッション id として、フックの host で移す（rebindByHost）。Desktop の /clear は同じチャットスレッドで移す（rebindByThread） | 未確認（M-0087 では見ていない） | できる（M-0087。WSL の opencode v2.3.0 で、A で参加→/new→B で送れて起こす知らせも B に届き、A からは参加者でないと断られるのを確かめた。Windows の matomezu.cmd だけのときは未確認）。/new・/clear は前の会話を残して次の発言で新しい会話を作る（v2.3.0）。TUI のプラグインが離れた会話と開いた会話を RPC で渡し、最初のターンの hook prompt --replaces で移す（rebindReplaced）。MCP は呼び出しを運んだ会話を X-Matomezu-Call-Session で添え、移したあとは新しい会話だけが参加者として通る。TUI を開き直したときは継がない。前の会話の参加者は、TUI に出ていない間は生きていない（次の行。M-0645） | できない。/clear のあとの新しい会話へ参加を移していない |
+| 利用者が AI と話している所に出ていない会話の参加者を生きていないとする | —（使わない） | —（使わない） | 作った（M-0645）。2026-12-13 に WSL の opencode v2.3.0 で、部品の側だけ確かめた: TUI で会話を出して閉じると 32 秒後に hook offscreen がその会話を送り、開き直すと 2 秒で空を送る。実行の始まりと終わりは、TUI に session.execution.started・succeeded・failed・interrupted で来る（PATH に呼び出しを記録するだけの matomezu を置いた別のサーバー）。同じ日に、別の保管庫フォルダの常駐と別のサーバーで、本物の流れも確かめた: TUI を開いている間は同じ名前の join が workroom-in-use で断られ、閉じて 31 秒で生きていない（lapsed）になって join が通り、開き直すと 6 秒で生きているに戻る。待たせた知らせが実機で届くのは未確認（Go のテストで確かめている）。TUI のプラグインが、出している会話と実行中の会話を 5 秒ごとにサーバーのプラグインへ渡す。一度 TUI に出て、TUI にもターン（始まり・モデルの呼び出し）にも 30 秒見なかった会話の集まりを、hook offscreen で常駐に送り直す。常駐はその参加者に起こす知らせを貸さず lost（鳥は zzz）にし、名前で join すると画面で引き継ぐかを選べる。また出たら待たせた知らせを渡す。一度も TUI に出ていない会話（opencode run・web）は今のまま | —（使わない） |
+| 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 作った。未確認（M-0756）。会話の始まり（SessionStart）とターンの頭の PreInvocation で injectSteps に足す。部品の版は、フックに渡る PLUGIN_ROOT の plugin.json から読む |
+| 本体を入れ替えたあと、MCP の本体が古いと窓に出す | —（MCP は添えない。プラグインの印の比べが本体の印も見て、読み直せば MCP も新しい本体で立て直す。読み直せないときは起動し直しの印。M-0285） | 作った。Linux で MCP を手で立てて確かめた（M-0300、2026-12-13）。中の起こす知らせの watch は子のプロセスで、それだけが新しい本体に入れ替わる。matomezu run の中では、run の本体の入れ替わりも Hello で訊く。Windows と本物の Codex は未確認 | 作った。未確認（M-0300）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添え、参加者リストに起動し直しの印を出す | 作った。未確認（M-0756）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添える |
+| AI のプログラムが部品の更新で止めたフックを直す・伝える | —（フックの中身で承認し直す仕組みが無い） | 作った。開いている会話に会話を持つ app-server から書くと、その会話のフックも動いた（M-0643）。update の [Y/n] と配布の包みの印の一致は未確認。Codex はプラグインのフォルダ全体の中身でフックの承認を覚え、変わると止める。matomezu update と plugin install は、承認したあとで変わった matomezu のフックを、Codex の読む中身が入れた包みと同じ（BundleHash。Codex の数え方を写した）ときだけ、端末で [Y/n] と訊いてから承認する（config/batchWrite。会話を持つ app-server の制御ソケットがあればそこへ。開発はテスターが codex trust-hooks --yes で）。承認しなければ /hooks で t の文を出す。join の答えに、その会話がフックを止めていれば stopped を添える（制御ソケットの hooks/list の threadId とフォルダ。会話から見た一覧は宣言の変わりだけを数える）。家は ~/.codex か matomezu の環境の CODEX_HOME（MCP は CODEX_HOME を受けない） | — | —（フックの承認の仕組みが無い） |
+| ほかの AI が居る worktree を編集したら、両方に知らせる（worktree 重複通知） | できる。PreToolUse（Edit・Write・MultiEdit・NotebookEdit で hook edit）で編集の前に（M-0747。--plugin-dir で部品を読ませて確かめた）。シェルでの編集は見えない | できる。PostToolUse（hook context-use）の apply_patch で編集の直後に（M-0747）。シェルでの編集は見えない | できる。execute.after（edit・write・apply_patch で hook edit）のあと、次のモデルの呼び出しの system に（M-0747。opencode 2.3 を手元のモデルで確かめた）。シェルでの編集は見えない | 未（M-0757） |
 
-- Antigravity: リポジトリに部品が無い。対応するときは clients/ に部品を足し、この列を埋める
+- Antigravity: 部品は clients/antigravity（Antigravity CLI のコマンド agy のプラグイン。matomezu plugin install antigravity で入れる）。起こす知らせは、matomezu run で包んだ agy に、antigravity watch と antigravity deliver が渡す。run の外の agy とデスクトップ版には渡さない。開発の常駐へは、フックと MCP の作業のフォルダが matomezu のリポジトリの中のときにつなぎ替える（デスクトップ版のフックの作業のフォルダは会話の作業用のフォルダなので、フックはつなぎ替えない）
 - clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
 
 確かめ方の要点:
 - 参加: 新しい会話で join し、ワークルームに参加者として出るか。参加の文が AI に届くか
-- 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・absent・held・failed）を見る
+- 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・absent・held・failed）を見る。matomezu run の中の Codex は、ターンの途中に送り、次の呼び出しの結果で届くか、呼び出しの無いターンなら終わった直後に届くかも見る
 - 起きた後: 知らせを受けた AI が、読んだ物に沿って作業を続けるか。モデルを替えたら確かめ直す
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
@@ -49,6 +52,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - 会話のコンパクト: コンテキストを減らす指示で「要約して続ける」を送り、AI がリフレッシュリクエストを行ったターンの終わりに要約が始まり、済んだあと参加を伝える文が会話に届くか（自動のコンパクトのあとも届くか）。要約できなかったときは、次のターンの終わりに知らせが 1 度来るか
 - 利用者が AI と話している所に出ていない会話（opencode）: TUI で参加し、TUI を閉じて 30 秒余り待つと鳥が寝て、別の TUI か会話から同じ名前で join すると画面で引き継ぐかを選べるか。引き継がずに前の会話を開き直す（opencode -c）と、鳥が起き、寝ている間に送った AI 間メッセージが届くか。TUI でほかの会話へ移ったときも、前の会話がターンの途中なら寝ないか
 - 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
+- worktree 重複通知: 2 つの会話を参加させ、片方がターンを終えた worktree（その下のフォルダでも）で、もう片方に編集のツールでファイルを足させる。編集した AI に文が届き、居る AI には次の呼び出しで届くか。同じ組に 2 度出ないか。同じリポジトリの別の worktree・git の無いフォルダでは出ないか。守りを切ると出ないか。Windows のドライブの上の worktree（WSL の /mnt/c）でも出るか。Windows の常駐と WSL の常駐をペアリングし、Windows の AI と WSL の AI が同じ /mnt/c の worktree に居るとき、編集した AI にだけ、相手のホストエイリアスつきで届くか（居るだけの AI には届かない）
 - MCP の本体: 会話を開いたまま matomezu update（開発は取り込み）で本体を替え、ツールを 1 度使うと参加者リストに起動し直しの印が出るか・起動し直した会話のツールで消えるか・その間も起こす知らせが届くか。Windows では、入れ替えのあとも MCP が答え続けるか
 
 ## ファイアウォールと LAN
@@ -106,5 +110,22 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - 組み合わせ: Windows で直に動く常駐・NAT の WSL・Mac のうち 2 台。少なくとも Windows と Mac、NAT の WSL とほかの 1 台
 - 接続確認コードを見比べて受け入れる・断る、の両方
 - ペアリングした後、メッセージ・レシーバー宛ての往復が届くか
+- ほかのホストの AI に頼んだとき（返し方は指定しない）、すぐ済む問い・頼みには結果だけの 1 通が、時間のかかる物と相談の要る物には先に返事が、断る物には断りの 1 通が返るか。受けた AI のプログラム（Claude Code・Codex など）ごとに（M-0742）
 - 相手を起動し直す・網を切ってつなぐ、でつながり直すか
 - 版（peer.Protocol）の違う相手とつないだときの動き
+
+## HTML の書き出し（M-0671）
+
+画面の CSS と描いた DOM を写すので、写し漏れた見た目は自動テストで見つからない。ページのタイプを足したり、ページの見た目を変えたりしたときに確かめる。
+
+- 同じブックを、印刷プレビューで刷った物と、HTML で書き出して開いた物とで見比べ、紙の中身（字・色・画像・図面の形・HTML のページの枠の中）が同じに出るか
+- 書き出した物を、明るいスキンと暗いスキン、PC とスマホの幅で開いて、ページタブ・拡大縮小の帯・紙が読めるか
+- 書き出したファイルの大きさ（HTML のページは、枠ごとに字と CSS を 1 組持つので、枚数で増える）
+- 画面の言語を韓国語・簡体字・繁体字にして書き出し、ハングル・簡体字・繁体字の入った紙が画面と同じ字の形で出るか（入れる字のファイルは、字ごとにその言語の字体の物だけ）
+
+## ページの字の字体（M-0682）
+
+自動テストは Chromium だけで、字の幅を表と比べる（e2e/page-fonts.spec.ts）。ほかのブラウザでは確かめていない。
+
+- Firefox と Safari で、日本語の画面と韓国語の画面で、— ⸺ “ ” … ⋯ とハングルの入った箱の本文が、箱からはみ出さず切れないか（字の機能の止め方 font-feature-settings の効き方がブラウザで違うことがある）
+- 画面の言語を選んでいない利用者の、常駐を起動してから窓を 1 度も開いていないときの read_image（裏窓の言語は裏窓のブラウザの言語で決まり、利用者の画面と違うことがある。幅は同じで、字の形だけが違う）

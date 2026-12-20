@@ -263,7 +263,6 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 			ID   string `json:"id"`
 			Lang string `json:"lang"`
 		} `json:"languages"`
-		Skins    []string `json:"skins"`
 		Settings []struct {
 			ID     string          `json:"id"`
 			Schema json.RawMessage `json:"schema"`
@@ -290,8 +289,8 @@ func TestAICatalogDescribesActionsAndItems(t *testing.T) {
 		schemas[s.ID] = string(s.Schema)
 	}
 	if !found || len(c.Items) == 0 || !strings.Contains(string(c.Items[0].Props), `"vAlign"`) ||
-		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja" || strings.Join(c.Skins, ",") != "@matomezu/base:dark,@matomezu/base:light,@matomezu/base:matomezu-light,@matomezu/base:matomezu-dark" ||
-		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja"]`) ||
+		strings.Join(langs, ",") != "matomezu:en=en,matomezu:ja=ja,@matomezu/language-de:de=de,@matomezu/language-ko:ko=ko,@matomezu/language-zh-cn:zh-cn=zh-CN,@matomezu/language-zh-tw:zh-tw=zh-TW,@matomezu/language-fr:fr=fr,@matomezu/language-es:es=es,@matomezu/language-pt-br:pt-br=pt-BR" ||
+		!strings.Contains(schemas["@matomezu/base:lang"], `"enum":["matomezu:en","matomezu:ja","@matomezu/language-de:de","@matomezu/language-ko:ko","@matomezu/language-zh-cn:zh-cn","@matomezu/language-zh-tw:zh-tw","@matomezu/language-fr:fr","@matomezu/language-es:es","@matomezu/language-pt-br:pt-br"]`) ||
 		!strings.Contains(schemas["@matomezu/base:skin"], `"enum":["auto","@matomezu/base:dark","@matomezu/base:light","@matomezu/base:matomezu-light","@matomezu/base:matomezu-dark"]`) {
 		t.Fatalf("ai catalog = %s", newEngine(t).AICatalogForTest())
 	}
@@ -733,6 +732,10 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	// 利用者が入れるプラグインの分と、本当の答えに足される warnings は測らない（目次の行の形で抑える）
 	if len(raw) > 25000 {
 		t.Fatalf("the index is %d bytes", len(raw))
+	}
+	// 言語パックとスキンは目次に載せない（設定の全文が値の並びを持つ。パックやスキンが増えても目次は伸びない）
+	if strings.Contains(string(raw), `"languages"`) || strings.Contains(string(raw), `"skins"`) {
+		t.Fatalf("the index lists the language packs or the skins: %s", raw)
 	}
 	if len(idx.Version) != 12 || idx.Version != strings.TrimSpace(idx.Version) {
 		t.Fatalf("version = %q", idx.Version)

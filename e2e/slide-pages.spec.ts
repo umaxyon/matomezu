@@ -1,6 +1,7 @@
 // スライドのバインダのページ一覧（ステージの左の縦の列）: サムネイルを並べ、押して開く・ドラッグで並べ替え・右クリックで ここに追加・複製・削除（確認つき）。ページタブには、バインダが 1 つのタブで出る
-import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
+import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
 import { openFirstBook } from "./helpers/url"
 
 const page3 = (id: string, title: string) =>
@@ -149,4 +150,92 @@ test("スライドのタブの右クリックの「設定…」で紙のサイ�
   await expect(confirm).toContainText("スライドと中のページが消えます")
   await confirm.getByRole("button", { name: "削除" }).click()
   await expect(page.getByRole("tab")).toHaveCount(0)
+})
+
+test.describe("開いたときの見え方", () => {
+  test.use({
+    books: [
+      testBook("b2", "図とスライド", [
+        drawingPage("d1"),
+        testBinder("b2-slides", "スライド", SLIDE, page3("q1", "一枚目"), page3("q2", "二枚目")),
+      ]),
+    ],
+  })
+
+  test("スライドを開くと、ページ一覧を除いた幅に紙の幅が入る倍率で、左右の真ん中に出る。次のスライドも切れない", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    await expect(page.locator("[data-page-list]")).toBeVisible()
+    const stage = page.locator("section[data-tool]").first()
+    const sheet = stage.getByRole("img", { name: "紙" })
+    // 紙の左右の空き（ステージの左から・右から）
+    const gaps = async () => {
+      const s = (await stage.boundingBox())!
+      const p = (await sheet.boundingBox())!
+      return { left: Math.round(p.x - s.x), right: Math.round(s.x + s.width - (p.x + p.width)), width: p.width }
+    }
+    const centered = async () => {
+      const g = await gaps()
+      return g.left > 0 && g.right > 0 && Math.abs(g.left - g.right) <= 1 && g.width < 1280
+    }
+    await expect.poll(centered).toBe(true)
+    await page.locator("[data-page-list] [data-page]").nth(1).locator("button").click()
+    await expect(page.locator('[data-item="q2-t"]').first()).toBeVisible()
+    await expect.poll(centered).toBe(true)
+  })
+})
+
+test.describe("ほかのページから戻ったとき", () => {
+  test.use({
+    books: [
+      testBook("b1", "スライド", [
+        testPage("@matomezu/drawing:drawing", "d1", { title: "図" }),
+        testBinder("b1-slides", "スライド", SLIDE, page3("p1", "一枚目"), page3("p2", "二枚目"), page3("p3", "三枚目")),
+      ]),
+    ],
+  })
+
+  test("スライドのタブへ戻ると、最後に開いていたスライドが開く", async ({ page }) => {
+    await openFirstBook(page)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    const pages = page.locator("[data-page-list] [data-page]")
+    await pages.nth(2).locator("button").click()
+    await expect(page.locator('[data-item="p3-t"]').first()).toBeVisible()
+    await page.getByRole("tab", { name: "図" }).click()
+    await expect(page.locator("[data-page-list]")).toHaveCount(0)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    await expect(pages.nth(2).locator("button")).toHaveAttribute("aria-current", "page")
+    await expect(page.locator('[data-item="p3-t"]').first()).toBeVisible()
+  })
+})
+
+test.describe("書庫から開いたときの見え方", () => {
+  test.use({
+    books: [
+      testBook("b3", "スライドと図", [
+        testBinder("b3-slides", "スライド", SLIDE, page3("r1", "一枚目"), page3("r2", "二枚目")),
+        drawingPage("d3"),
+      ]),
+    ],
+  })
+
+  test("書庫から開いてそのままスライドが出ても、中身が届いたあとのページ一覧を除いた幅で、紙が左右の真ん中に収まる", async ({
+    page,
+  }) => {
+    await page.goto("/")
+    await openLibraryScreen(page)
+    await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "スライドと図" }).dblclick()
+    await expect(page.locator("[data-page-list]")).toBeVisible()
+    const stage = page.locator("section[data-tool]").first()
+    const sheet = stage.getByRole("img", { name: "紙" })
+    const centered = async () => {
+      const s = (await stage.boundingBox())!
+      const p = (await sheet.boundingBox())!
+      const [left, right] = [Math.round(p.x - s.x), Math.round(s.x + s.width - (p.x + p.width))]
+      return left > 0 && right > 0 && Math.abs(left - right) <= 1
+    }
+    await expect.poll(centered).toBe(true)
+  })
 })

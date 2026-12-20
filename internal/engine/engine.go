@@ -79,6 +79,7 @@ type Engine struct {
 	notes          func(string) string
 	without        func(string, string) string
 	pluginsOff     func(string, string, bool) string
+	mappingCleared func(string) string
 	talk           func() string
 	metaRow        func(string) string
 	join           func() string
@@ -109,18 +110,23 @@ type Engine struct {
 	records        func(string) string
 	matchRecords   func(string) string
 	matchCopies    func(string, string) string
-	joinedMsg      func(string, string) string
-	workTitle      func(string, string, string) string
-	leftTitle      func(string, string) string
+	joinedMsg      func(string, string, string) string
+	workTitle      func(string, string, string, string) string
+	leftTitle      func(string, string, string) string
 	isChosenAdmin  func(string) bool
 	myWorkdesk     func(string, string) string
+	instructions   func(string, string, string, string) string
 	briefing       func(string, string, string, int, string) string
 	handoffDue     func(string) string
 	activities     func(string) string
 	stall          func(string, string, float64) string
 	mergeNudge     func(string, string, string) string
+	worktreeNudge  func(string, string) string
 	goOnNudge      func(string, string) string
-	waitNudges     func(string, string, float64) string
+	showRefusal    func(string) string
+	catalogRows    func(string, string) string
+	catalogRuns    func(string, string) string
+	waitNudges     func(string, float64) string
 	workKey        func(string) string
 	live           func(string, string, string, string) string
 	sentTo         func(string, string) string
@@ -317,6 +323,7 @@ func New() (*Engine, error) {
 		{"matomezuCheckAnnotations", &e.notes},
 		{"matomezuAnnotationsWithout", &e.without},
 		{"matomezuSettingsWithPluginsOff", &e.pluginsOff},
+		{"matomezuSettingsWithMappingChangesCleared", &e.mappingCleared},
 		{"matomezuAiAnnotations", &e.forAI},
 		{"matomezuAiRecordAnnotations", &e.forAIRecords},
 		{"matomezuAiBookAnnotations", &e.forAIBooks},
@@ -363,12 +370,17 @@ func New() (*Engine, error) {
 		{"matomezuLeftTitle", &e.leftTitle},
 		{"matomezuIsChosenAdminWorkroom", &e.isChosenAdmin},
 		{"matomezuMyWorkdesk", &e.myWorkdesk},
+		{"matomezuNoticeInstructions", &e.instructions},
 		{"matomezuJoinedBriefing", &e.briefing},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
 		{"matomezuWorkroomStall", &e.stall},
 		{"matomezuWorkroomMergeNudge", &e.mergeNudge},
+		{"matomezuWorktreeNudge", &e.worktreeNudge},
 		{"matomezuWorkroomGoOnNudge", &e.goOnNudge},
+		{"matomezuWorkroomShowRefusal", &e.showRefusal},
+		{"matomezuCatalogRows", &e.catalogRows},
+		{"matomezuCatalogRuns", &e.catalogRuns},
 		{"matomezuWaitNudges", &e.waitNudges},
 		{"matomezuWorkroomWorkKey", &e.workKey},
 		{"matomezuUnexpired", &e.live},
@@ -605,6 +617,19 @@ func (e *Engine) SettingsWithPluginsOff(settings json.RawMessage, ids []string, 
 	}
 	defer e.lock(&err)()
 	res := e.pluginsOff(string(settings), string(b), uninstalled)
+	if res == "null" {
+		return nil, nil
+	}
+	return json.RawMessage(res), nil
+}
+
+// SettingsWithMappingChangesCleared は、利用者の設定 settings から UI マッピングの差分を消した設定（もう無ければ nil。書くのは常駐）
+func (e *Engine) SettingsWithMappingChangesCleared(settings json.RawMessage) (out json.RawMessage, err error) {
+	if len(settings) == 0 {
+		settings = json.RawMessage("{}")
+	}
+	defer e.lock(&err)()
+	res := e.mappingCleared(string(settings))
 	if res == "null" {
 		return nil, nil
 	}

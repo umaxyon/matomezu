@@ -1,10 +1,13 @@
-// 形の〇から線を引くときの決まり（items/line/connect.ts）
+// 接点ハンドルから線を引くときの決まり（base/connect と items/line/connect.ts）
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { rectsOf } from "../../../../web/src/plugins/base"
-import { drawnLineProps, portAt, targetsFrom } from "../../../../web/src/plugins/items/line/connect"
+import { targetsFrom } from "../../../../web/src/plugins/base/connect/connectors"
+import { handleAt } from "../../../../web/src/plugins/base/connect/handles"
+import { drawnLineProps } from "../../../../web/src/plugins/items/line/connect"
+import { LINE } from "../../../../web/src/plugins/items/line/line"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 function ready() {
@@ -25,17 +28,17 @@ const page = (store: ReturnType<typeof ready>) => pagesOf(store.state.getState()
 
 test("引ける相手は、同じページのつなげる形（自分も入る）。同じ向きの線がある相手と、リストの行は入らない。逆向きの線があっても引ける", () => {
   const store = ready()
-  expect([...targetsFrom(CORE_CATALOG, page(store), "n1")]).toEqual(["n1", "n2", "n3"])
+  expect([...targetsFrom(CORE_CATALOG, page(store), [LINE], "n1")]).toEqual(["n1", "n2", "n3"])
   store.actions.perform("@matomezu/line:line-connect", { from: "n1", to: "n2" }, { page: "p1" })
-  expect([...targetsFrom(CORE_CATALOG, page(store), "n1")]).toEqual(["n1", "n3"])
-  expect([...targetsFrom(CORE_CATALOG, page(store), "n2")]).toContain("n1")
-  expect([...targetsFrom(CORE_CATALOG, page(store), "n4")]).toEqual([])
+  expect([...targetsFrom(CORE_CATALOG, page(store), [LINE], "n1")]).toEqual(["n1", "n3"])
+  expect([...targetsFrom(CORE_CATALOG, page(store), [LINE], "n2")]).toContain("n1")
+  expect([...targetsFrom(CORE_CATALOG, page(store), [LINE], "n4")]).toEqual([])
 })
 
-test("〇は辺の真ん中から外へ。引いた線は、始点が〇の辺の真ん中、終点が離した所に一番近いふちの点で、終点に矢印", () => {
+test("接点ハンドルは辺の真ん中から外へ。引いた線は、始点が接点ハンドルの辺の真ん中、終点が離した所に一番近いふちの点で、終点に矢印", () => {
   const store = ready()
   const rects = rectsOf(CORE_CATALOG, page(store))
-  expect(portAt(rects.get("n1")!, "r", 10)).toEqual({ x: 210, y: 132 })
+  expect(handleAt(rects.get("n1")!, "r", 10)).toEqual({ x: 210, y: 132 })
   const props = drawnLineProps(page(store), rects, true, "n1", "r", "n2", { x: 395, y: 110 })!
   // n1 の一周 328 の上で、右の辺の真ん中は 132。n2 の左の辺の y=110 の所は 328 - 10 = 318
   expect(props.exitAt).toBeCloseTo(132 / 328, 4)

@@ -57,7 +57,8 @@ export type ActionTarget = keyof Subjects | SubjectId
 // AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）。
 // make-participant: 参加者を作る（引数の名前は core/participant.ts の JOIN_ARG_NAMES）。rejoin-participant: 受け入れ済みの参加者の頼み直しを、その参加者のレコードに書く（引数の名前は JOIN_ARG_NAMES）。
 // accept-participant: 開発用の再参加の承認（配る実行ファイルには無い口）で、常駐が作った参加者をワークルームに受け入れる（引数の名前は core/participant.ts の ACCEPT_ARG_NAMES）
-type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant"
+// remember-model: 参加後に届いたモデル名（model）を参加者の id で受けて残す
+type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant" | "remember-model"
 
 // 対象の定義の種類 T のレコード 1 件（形は定義の record）
 export type RecordOf<T extends string> = T extends keyof SubjectTable
@@ -119,6 +120,8 @@ export interface ActionContext {
   // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
   // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
   setting?(id: string): unknown
+  // base が始めた窓の中だけの書き込みの間に、その窓で行っているか（store だけが入れ、run に届くのは windowOnly のアクションだけ）
+  inWindowOnly?: true
   actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
@@ -141,6 +144,8 @@ export interface ActionContext {
   received?: Received
   // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
+  // 常駐が台帳の値ごとに行うときの値の id（呼び手の引数にはしない）
+  catalogValue?: string
   talkedWorkroom?: string
   // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
   // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない
@@ -330,6 +335,8 @@ export interface ActionDef<
   // ビジターの窓でも、その窓の中だけで行える（見え方だけを変えるアクション。ビジターの窓は常駐に送らず、窓を閉じるまで、常駐から読み直すたびに行い直す。
   // ほかのアクションは、ビジターには断る。core/inspect.ts のステップと store）
   visitorLocal?: true
+  // 窓の中だけの書き込みの間だけ行える（ツアー用データを作るアクションなど）。始めるのは base で、ほかの間の窓・ビジターの窓・常駐は、いつも断る（core/perform-world.ts）。AI に見せない
+  windowOnly?: true
   history?: false // 画面の履歴（Undo）に入れない（図の内容でなくブックの扱いを変えるアクション。ロックの掛け外しや、戻す・やり直すの置き直しなど）
   // 画面の履歴の戻す・やり直すの置き直し（書庫が対象）。消した物を在るように戻すので、足すページが隠しページでもよい（隠す・戻すの切り替えではない。perform-checks.ts の hidingDeclined）。
   // ビルトインプラグインだけが書ける（追加プラグインが書けば台帳アセンブルの error。E337）
@@ -342,7 +349,7 @@ export interface ActionDef<
   // 利用者トリガートークのときに、matomezu がアノテーションのある読めるページごとに、利用者として行う（引数は {}。アノテーションが対象のアクションだけが書ける）
   runsWhenUserTalks?: T extends "annotations" ? true : never
   // AI が参加を頼むとき（MCP の join）に、matomezu が行う役（役の中身は JoinRole）。"make-participant" は参加者の id を result の participant で返す。
-  // "rejoin-participant" と "accept-participant" は常駐が利用者として行う（書き換えるかは run が決める）。
+  // "make-participant" 以外は常駐が利用者として行う（書き換えるかは run が決める）。
   // 値ごとに 1 つのアクションだけが名乗る。対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIJoins?: T extends SubjectId ? JoinRole : never
   // 利用者が要求中の参加者を、断りでなくキャンセルとして終える（常駐は、これで要求中の参加者が消えたら、AI に断りでなくキャンセルと知らせる。
@@ -364,6 +371,7 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
+  runsOnCatalog?: T extends "library" ? string : never // 起動・台帳・言語変更時、指定の列挙の値ごとに行う
   // 画面の窓を開いて常駐につながったときに、その窓のアクターとして 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
@@ -378,6 +386,10 @@ export interface ActionDef<
   writes?: T extends SubjectId | "library" ? readonly SubjectId[] : never
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
+  // 書庫が対象のアクションが、今あるページの中身を読まず変えもしない（ページメタと並びだけを見る）と名乗る値。名乗れば、窓が中身を持っていないページが在っても窓で行う。
+  // 無ければ、書庫の全部のページの中身が要る
+  // 決まったブックの中身だけを読むか変えるなら、引数からそのブックの id の並びを答える関数を書く。そのブックの中身が在れば窓で行い、ほかのページは中身が無いことがある
+  readsPages?: T extends "library" ? "meta" | BooksOfArgs<A> : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
   readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）

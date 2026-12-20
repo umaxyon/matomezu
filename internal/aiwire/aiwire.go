@@ -49,12 +49,13 @@ const (
 	DeliversNextCall = "next-call" // 送り先の AI が次に matomezu を呼んだときの返事で渡す
 	DeliversUnknown  = "unknown"   // 分からない（古い版の常駐やほかのホストが受けた）
 	// DeliversHostReturns は、ほかのホストへ届かず、送ったホストが未配達のメッセージとして持った（そのホストとつながったら送り直す）
-	DeliversHostReturns = "host-returns"
+	DeliversHostReturns  = "host-returns"
+	DeliversUserApproval = "user-approval" // 送り先のホストの利用者が、画面で承認したら渡す
 )
 
 // KnownDelivers は、受け取った delivers の値 v を、知っている値に揃える（無いか知らない値なら DeliversUnknown）
 func KnownDelivers(v string) string {
-	if v == DeliversNow || v == DeliversNextCall || v == DeliversHostReturns {
+	if v == DeliversNow || v == DeliversNextCall || v == DeliversHostReturns || v == DeliversUserApproval {
 		return v
 	}
 	return DeliversUnknown
@@ -94,4 +95,7 @@ const (
 	EventTurnEnded = "turn-ended"
 	// EventPermissionAsked は、event の、AI のプログラムがツールの使用の許可を利用者に求めた（PermissionRequest）知らせ
 	EventPermissionAsked = "permission-asked"
+	// EventPermissionAnswered は、event の、利用者がツールの使用の許可の問いに答えた知らせ（許した・断った。tool があればそのツールの問い、
+	// どの問いへの答えか部品に分からなければ空で、求めている問いの全部）。答えた事が分かる部品だけが知らせる
+	EventPermissionAnswered = "permission-answered"
 )

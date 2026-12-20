@@ -11,7 +11,8 @@ import { type PerformedIn, performIn, type World } from "../../../../web/src/cor
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { sourceOf } from "../../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { aiCatalog } from "../../../../web/src/engine/ai-catalog"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../../web/src/plugins/base/answer-sheet"
 import { MAIL } from "../../../../web/src/plugins/base/mail"
 import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-workdesk"
@@ -29,12 +30,15 @@ import {
 import {
   calloutsOf,
   detailOf,
+  FIGURE_BOTTOM_MARGIN,
+  figureScrapOf,
   QUESTION as QUESTION_TYPE,
   SCRAP_BOX,
   scrapOf,
   snippetsOf,
   tourOf,
 } from "../../../../web/src/plugins/page-types/question/question"
+import { assemble } from "../../../../web/src/store/plugin"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
 
@@ -81,7 +85,8 @@ function world() {
     if (done.ok) apply(done as unknown as PerformedIn)
     return done
   }
-  const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
+  const room = act(USER, "@matomezu/base:workroom-add", { name: "桜", bird: "@matomezu/base:bird-kind-inko" }).result
+    ?.workroom as string
   const ai: Actor = { kind: "ai", workroom: { id: room } }
   // ワーカーブック b1 を持つワークルーム r1 も在る（問うとシートを開き、クエスチョン郵便の送り手に名前を引く）
   const rooms = (w.records["@matomezu/base:workroom"] ?? {}) as Record<string, Record<string, unknown>>
@@ -353,7 +358,9 @@ test("スニペットは文字どおりに持つ（行頭の空白も文字ど�
 test("スニペットの文は書くときだけ字数を絞り、ページのデータでは長くても読める", () => {
   const { act, ai } = world()
   const long = "a".repeat(MAX_SNIPPET_LENGTH + 1)
-  expect(act(ai, ASK, { title: "長い", questions: [{ ...NAME, snippets: [{ text: long }] }] }).ok).toBe(false)
+  const refused = act(ai, ASK, { title: "長い", questions: [{ ...NAME, snippets: [{ text: long }] }] })
+  expect(refused.ok).toBe(false)
+  expect(JSON.stringify(refused)).toContain("where to paste it goes in the question or the label")
   expect(snippetsOf({ snippets: [{ text: long }] } as unknown as Parameters<typeof snippetsOf>[0])).toEqual([
     { text: long },
   ])
@@ -483,6 +490,13 @@ test("図のスクラップは、スクラップボックスの項目のうち�
   expect(scrapOf({ id: "p", type: QUESTION } as unknown as ItemPage)).toBeUndefined()
 })
 
+test("問いの図は、AI の渡した範囲の下に余白を足して描く（範囲の下の端が字にかかっても切れない。余白は拡げた図の px で一定）", () => {
+  const scrap = { page: "x", area: { x: 10, y: 600, w: 794, h: 240 }, scale: 1 }
+  expect(figureScrapOf(scrap)).toEqual({ ...scrap, area: { x: 10, y: 600, w: 794, h: 240 + FIGURE_BOTTOM_MARGIN } })
+  const twice = { ...scrap, scale: 2 }
+  expect(figureScrapOf(twice).area.h * 2).toBe(240 * 2 + FIGURE_BOTTOM_MARGIN)
+})
+
 test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば断る（問いの文は、目に見える物は図で・ほかの長い説明はワーカーブックのページにと。選択肢の説明は、問いの文で説明するようにと）。page-update も同じ", () => {
   const { act, ai, withdraw } = world()
   let n = 0
@@ -575,9 +589,9 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   act(USER, "@matomezu/taskboard:project-add", { name: "P" })
   const project = Object.values(records()["@matomezu/taskboard:project"] ?? {})[0] as {
     id: string
-    lanes: { kind: string; id: string; working?: boolean }[]
+    workingLane?: string
   }
-  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true)?.id
+  const doing = project.workingLane
   act(USER, "@matomezu/taskboard:ticket-add", { project: project.id, name: "t", lane: doing, assignees: [room] })
   const work = act(ai, ASK, { title: "作業の相談", questions: [NAME] })
   const own = act(ai, ASK, { title: "管理の相談", questions: [NAME], owner: "workroom" })
@@ -658,7 +672,7 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
   const { act, ai, book, withdraw } = world()
   const spots = [
     { text: "ここを直します", book: "b1", page: "p1", ids: ["i1"] },
-    { text: "郵便はここから", landmark: "@matomezu/base:mailbox-button" },
+    { text: "郵便はここから", landmark: "@matomezu/control-center:mailbox-button" },
     { text: "おしまい" },
   ]
   const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, tour: spots }] }).result as {
@@ -740,4 +754,14 @@ test("スニペットとコールアウトにも id を振り、直すときは�
   expect(after.snippets[0]?.id).toBe(before.snippets[0]?.id)
   expect(after.snippets[1]?.id).not.toBe(before.snippets[1]?.id)
   expect(after.callouts[0]?.id).toBe(before.callouts[0]?.id)
+})
+
+test("AI に見せるスニペットの説明は、問うときも直すときも、貼る先を枠の文に入れず質問文か見出しに書くと言う（M-0741）", () => {
+  const ai = aiCatalog(assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER))
+  const ask = ai.actions.find(a => a.id === ASK)
+  const question = ai.pageTypes.find(t => t.id === QUESTION_TYPE.id)
+  for (const shown of [ask?.args, question?.fields.add, question?.fields.update])
+    expect(JSON.stringify(shown)).toContain(
+      "where to paste it and what to do before or after go in the question or the label, not in the text",
+    )
 })

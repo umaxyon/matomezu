@@ -1,12 +1,13 @@
 // スタンドに立つバー: アンカーのそばに立つ（倍率では大きさを変えない）、絵のボタンを並べたバーの板（BarPlate）。
 // room は、バーの下に空ける画面の px（下に別のつまみが入るときなど。空けた所はポインタを通す）。板に付ける属性（data-* など）は残りの props で渡す。
 // 並べるボタンは StandBarButton（押した印は aria-pressed か aria-checked）、区切りは StandBarDivider。
-// StandBarChoice は今の値の絵を出し、押すと選べる物が下に開く（選ぶか外を押すと閉じる。今の値を選んでも何もしない）
+// StandBarChoice は今の値の絵を出し、押すと選べる物が下に開く（見えている所に入らなければ、左右にずらすか上に開く。選ぶか外を押すと閉じる。今の値を選んでも何もしない）
 import { type ComponentProps, type ReactNode, useRef } from "react"
 import { BarPlate } from "../utils/BarPlate"
 import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import { Stand } from "./anchors"
 import styles from "./StandBar.module.css"
+import { useOpenedInSight } from "./use-opened-in-sight"
 
 type StandBarProps = Pick<ComponentProps<typeof Stand>, "anchor" | "side" | "align"> & {
   label: string
@@ -68,6 +69,8 @@ export function StandBarChoice<V extends string>({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useOpenUntilPressOutside(ref)
+  const menu = useRef<HTMLDivElement>(null)
+  const { x, above } = useOpenedInSight(ref, menu, open)
   return (
     <div ref={ref} className={styles.choice}>
       <StandBarButton
@@ -83,7 +86,14 @@ export function StandBarChoice<V extends string>({
         <span className={styles.caret}>▾</span>
       </StandBarButton>
       {open && (
-        <div className={styles.menu} role="menu" aria-label={label}>
+        <div
+          ref={menu}
+          className={styles.menu}
+          style={{ left: x }}
+          data-above={above || undefined}
+          role="menu"
+          aria-label={label}
+        >
           {options.map(v => (
             <button
               key={v}

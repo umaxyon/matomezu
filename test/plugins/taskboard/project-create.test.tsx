@@ -4,6 +4,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { PARTICIPANT_WELCOME_DIALOG } from "../../../web/src/plugins/base/participant/dialogs"
 import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { freePrefix } from "../../../web/src/plugins/taskboard/project/project"
 import { PROJECT_CREATE_DIALOG } from "../../../web/src/plugins/taskboard/project-create"
@@ -115,15 +116,28 @@ const makeFirst = async () => {
   await act(async () => {})
 }
 
-test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ", async () => {
+const makeFirstAndSkipGit = async () => {
+  await makeFirst()
+  expect(screen.getByText("プロジェクト「はじめ」を作りました。タスクボードに出ています。")).toBeTruthy()
+  expect(stepStates()).toEqual(["✓作成:done", "2Git の使い方:current", "3用語集:ahead", "4管理者:ahead", "★完了:ahead"])
+  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+}
+
+test("ウェルカムステッパーは、プロジェクトが無い間だけ作成・Git・用語集・管理者・完了の段で出て、完了の段の前まで主ボタンを受け持つ。完了の段には使い方のツアーの一覧を開くボタン", async () => {
   const { store, primary } = renderWelcome()
   expect(screen.getByText("matomezu へようこそ")).toBeTruthy()
-  expect(stepStates()).toEqual(["1作成:current", "2用語集:ahead", "3管理者:ahead", "★完了:ahead"])
+  expect(stepStates()).toEqual([
+    "1作成:current",
+    "2Git の使い方:ahead",
+    "3用語集:ahead",
+    "4管理者:ahead",
+    "★完了:ahead",
+  ])
   expect(primary.taken).toBe(1)
-  await makeFirst()
+  await makeFirstAndSkipGit()
   expect(projects(store).map(p => p.name)).toEqual(["はじめ"])
-  expect(screen.getByText("プロジェクト「はじめ」を作りました。タスクボードに出ています。")).toBeTruthy()
-  expect(stepStates()).toEqual(["✓作成:done", "2用語集:current", "3管理者:ahead", "★完了:ahead"])
+  expect(screen.getByText("Git の使い方 · 未設定")).toBeTruthy()
+  expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "3用語集:current", "4管理者:ahead", "★完了:ahead"])
   expect(screen.queryByRole("button", { name: "作る" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
   expect(screen.getByText("プロジェクト用語集を使いません。")).toBeTruthy()
@@ -131,36 +145,84 @@ test("ウェルカムステッパーは、プロジェクトが無い間だけ�
   expect(screen.getByText("W が管理者になりました。")).toBeTruthy()
   expect(screen.queryByRole("button", { name: "W を管理者にする" })).toBeNull()
   expect(primary.taken).toBe(1)
+  expect(screen.queryByRole("button", { name: "使い方のツアー…" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
-  expect(stepStates()).toEqual(["✓作成:done", "✓用語集:done", "✓管理者:done", "★完了:current"])
+  expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "✓用語集:done", "✓管理者:done", "★完了:current"])
   expect(screen.getByText("準備ができました！")).toBeTruthy()
+  // 完了の段には、使い方のツアーの一覧を開くボタン
+  expect(screen.getByRole("button", { name: "使い方のツアー…" })).toBeTruthy()
   expect(
     screen
       .getAllByRole("listitem")
       .map(li => li.textContent)
-      .slice(4),
+      .slice(5),
   ).toEqual([
     "プロジェクト「はじめ」を作りました。タスクボードに出ています。",
+    "Git の使い方 · 未設定",
     "プロジェクト用語集を使いません。",
     "W が管理者になりました。",
   ])
   expect(primary.taken).toBe(0)
 })
 
+test("ようこそのダイアログの見出しの ? は、ウェルカムステッパーの途中は出さず、完了の段で出す。押すと使い方のツアーの一覧に替わる", async () => {
+  const store = renderScreen({ books: [] })
+  const room = joinedWorkroom(store)
+  const participant =
+    (
+      Object.values(store.state.getState().records["@matomezu/base:participant"] ?? {}) as {
+        id: string
+        workroom: string
+      }[]
+    ).find(p => p.workroom === room)?.id ?? ""
+  act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
+  const welcome = screen.getByRole("dialog", { name: "ようこそ" })
+  const help = () => within(welcome).queryByRole("button", { name: "使い方のツアー" })
+  expect(help()).toBeNull()
+  await makeFirstAndSkipGit()
+  fireEvent.click(screen.getByRole("button", { name: "使わない" }))
+  expect(help()).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("準備ができました！")).toBeTruthy()
+  fireEvent.click(help()!)
+  expect(screen.queryByRole("dialog", { name: "ようこそ" })).toBeNull()
+  expect(screen.getByRole("dialog", { name: "使い方のツアー" })).toBeTruthy()
+})
+
+test("完了の段の［チュートリアルを始める］で、ようこそのダイアログを閉じて、最初のツアーの場面の説明を出す", async () => {
+  const store = renderScreen({ books: [] })
+  const room = joinedWorkroom(store)
+  const participant =
+    (
+      Object.values(store.state.getState().records["@matomezu/base:participant"] ?? {}) as {
+        id: string
+        workroom: string
+      }[]
+    ).find(p => p.workroom === room)?.id ?? ""
+  act(() => store.actions.openDialog("c1", PARTICIPANT_WELCOME_DIALOG.id, { participant }))
+  await makeFirstAndSkipGit()
+  fireEvent.click(screen.getByRole("button", { name: "使わない" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "チュートリアルを始める" }))
+  await act(async () => {})
+  expect(screen.queryByRole("dialog", { name: "ようこそ" })).toBeNull()
+  expect(screen.getByRole("heading", { name: "AI にやりたい事を頼む" })).toBeTruthy()
+})
+
 test("用語集の段の［使う］が断られたら、断りを出して段にとどまる（ここの状態にはプロジェクト情報のバックヤードが無い。On にできるのは e2e で）", async () => {
   renderWelcome()
-  await makeFirst()
+  await makeFirstAndSkipGit()
   fireEvent.click(screen.getByRole("button", { name: "使う" }))
   await act(async () => {})
   expect(screen.getByRole("alert").textContent).toContain("プロジェクト用語集を使えるようにできませんでした")
-  expect(stepStates()).toEqual(["✓作成:done", "2用語集:current", "3管理者:ahead", "★完了:ahead"])
+  expect(stepStates()).toEqual(["✓作成:done", "✓Git の使い方:done", "3用語集:current", "4管理者:ahead", "★完了:ahead"])
 })
 
 test("管理者の段は、別の AI が管理者なら、その名前と［〇〇 を管理者にする］を出し、押すと管理者にして次の段へ", async () => {
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, books: [], lang: "ja", plugins: BUILTIN_UI })
   joinedWorkroom(store, "先")
   const { room } = renderWelcome(store)
-  await makeFirst()
+  await makeFirstAndSkipGit()
   fireEvent.click(screen.getByRole("button", { name: "使わない" }))
   expect(screen.getByText("先 が管理者です。")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "W を管理者にする" }))

@@ -27,7 +27,7 @@ import type { UiCatalog } from "./plugin"
 export interface WidgetDef<S extends SlotId = SlotId> extends WidgetExtras {
   id: string // 本当の id（「プラグインの id:名前」。kit.name で作る）
   slots: readonly S[]
-  // 名前（パーツポジションの画面の行に出す）。並べ替え・隠せるスロット（ui/arrangement.ts の SlotDef）に置けるウィジェットは必ず書く（無ければ台帳アセンブルで E331）
+  // 名前（パーツポジションの画面の行に出す）。並べ替え・隠せるスロット（ui/arrangement.ts の SlotDef）に置けるウィジェットは書く（無いときは「プラグイン」の「core/catalog.ts」の決まり）
   title?: MessageKey
   // いつも出す物: パーツポジションで隠させない（ビルトインプラグインだけが書ける。追加プラグインが書けば E330）
   alwaysShown?: true
@@ -105,7 +105,7 @@ export type AnchorMenuCommandId = {
       : never
 }[CommandId]
 
-// ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
+// kind が button のメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
 export type LeadMenuCommandId = { [K in CommandId]: CommandArgs<K> extends [] ? K : never }[CommandId]
 // ページのメニューの共通の行に置けるコマンド: 引数を取らないものと、何も入っていない物を引数に取れるもの（ページのメニューが受け取る物は、ページのタイプごとに違うので見ない）と区切り線
 type PageMenuEntry =
@@ -142,7 +142,7 @@ export interface LayoutDef extends LayoutExtras {
   contextMenus?: { [M in ContextMenuId]?: readonly ContextMenuEntry<M>[] } // 区切り線は SEPARATOR
   // 右クリックで押した物にアンカーが付いていれば、どの右クリックのメニューにも、区切り線のあとの末尾に足すコマンド（押した物のアンカーの id を渡す）
   anchorMenu?: readonly AnchorMenuCommandId[]
-  // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
+  // kind が button のメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
   leadMenu?: readonly LeadMenuCommandId[]
   // 右プレスメニューに、ポインタを挟んで道具の並びの反対側に並べる右プレスボタンのコマンド。道具を並べない所でも、このどれかが出ていれば右プレスメニューを開く（store/picker.ts）
   pickerMenu?: readonly PickerMenuCommandId[]
@@ -313,13 +313,17 @@ export function shownLayout(
   return skipped
 }
 
-// UI マッピングのうち、置いたウィジェットとダイアログのビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングから、届かなくなった物を落とす）
+// UI マッピングのうち、置いたウィジェットとビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングや、利用者が隠した物を重ねた UI マッピングから、届かなくなった物を落とす）
 export function onlyOpened(layout: LayoutDef, plugins: readonly Plugin[], ui: UiCatalog): LayoutDef {
   const named = {
     screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
     screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
   }
   const open = opened(layout, ui.widgets, named, [...ui.dialogSlots.values()].flat())
+  // 右クリックのメニューは、ビュー（プレゼンテーション・線・アイテム・ダイアログ）が開く物も数える（checkLayout と同じ）
+  for (const view of [...ui.presentationViews.values(), ...ui.connectors.values(), ...ui.items.values()])
+    for (const m of view.contextMenus ?? []) open.contextMenus.add(m)
+  for (const menus of ui.dialogContextMenus.values()) for (const m of menus) open.contextMenus.add(m)
   const keep = <T>(of: Record<string, T> | undefined, by: ReadonlySet<string>) =>
     Object.fromEntries(Object.entries(of ?? {}).filter(([k]) => by.has(k)))
   return {

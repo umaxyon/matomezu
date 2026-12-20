@@ -45,7 +45,7 @@ type WhenUndelivered<To> =
 // 届けられないとき（ワークルーム宛てなら、参加の確定したほかの参加者がいない・AI ラリーの上限を超える。レシーバー宛てなら、段数の上限を超える）、
 // noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにし、report なら送らずに結果の知らせに載せる。
 // undelivered を書いた 1 通は、バルクを止めずに送り、届かなかったら（このホストで届けられない・ほかのホストが受けない・つながらない・答えが無い・
-// ワークルーム宛てなら承認待ちのまま終わった）、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
+// ワークルーム宛てなら承認待ちのまま終わった・AI が受け取る前に捨てた）、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
 export type Payload = WorkroomPayload | ReceiverPayload
 
 // ワークルームの AI への 1 通: 文 text（AI に見せる英語。利用者の言語に合わせない）。

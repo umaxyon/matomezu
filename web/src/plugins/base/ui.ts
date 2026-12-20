@@ -14,7 +14,14 @@ import {
 import type { QuestionOpener } from "./question-open/ui"
 
 export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
-export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
+export {
+  AskedOpener,
+  type AskedPlace,
+  type AskedRef,
+  defineQuestionOpener,
+  QUESTION_OPENERS,
+  type QuestionOpener,
+} from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
 import { DATABASE_CATEGORY } from "./backup/ui"
@@ -31,7 +38,13 @@ import type { CornerStatusProps } from "./corner-status/ui"
 import { DIALOG_HOST } from "./dialog-host/ui"
 import { DRAW_PAGE } from "./draw-page/ui"
 import { EDIT_LOCK } from "./edit-lock/ui"
-import { FOOTER_MENU_MINIMAP, HISTORY_BUTTONS, STAGE_MENU_BUTTONS } from "./footer-menu/ui"
+import {
+  CONTROL_CENTER_BUTTON,
+  FOOTER_MENU_MINIMAP,
+  HISTORY_BUTTONS,
+  STAGE_MENU_BUTTONS,
+  STAGE_SPLIT_BUTTON,
+} from "./footer-menu/ui"
 import { HISTORY_ICONS } from "./history/ui"
 import { IMAGE_ATTACH_DIALOG_VIEWS } from "./image-attach/ui"
 import {
@@ -58,7 +71,6 @@ import {
   MAIL_DIALOG_VIEWS,
   MAIL_LAYER,
   MAIL_WATCH,
-  MAILBOX_BUTTON,
   MAILBOX_SCREEN_VIEW,
   PROPOSAL_ACTIONS,
   PROPOSAL_MARK,
@@ -74,6 +86,7 @@ import {
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
+import { PAGE_FONT } from "./page-font/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
 import {
@@ -106,8 +119,6 @@ import {
 import {
   BACKGROUND_BAND,
   BACKGROUND_BUTTON,
-  BACKGROUND_PRINT_CONTROL,
-  BINDER_BACKGROUND_LAY_CONTROL,
   BOOK_CONTENT,
   BOOK_VIEW,
   FOOTER_CLOSE_BUTTON,
@@ -137,6 +148,7 @@ import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
+import { USAGE_TOUR_DIALOG_VIEWS, USAGE_TOUR_ICONS } from "./usage-tour/ui"
 import { WAIT_NUDGE_ACTIONS } from "./wait-nudge/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
@@ -174,6 +186,7 @@ export {
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
+export { ConnectHandles, ConnectLayer } from "./connect/ui"
 export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
 export {
   AtCorner,
@@ -242,10 +255,11 @@ export {
   useSwatches,
   useThemeVars,
 } from "./item-parts/ui"
-// ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref
-export { useLandmarkRef } from "./landmark/ui"
+// ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref と、そのランドマークの準備
+export { putForLandmark, useLandmarkPrepare, useLandmarkRef, useLandmarkRefs } from "./landmark/ui"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./left-side-panel/ui"
 export {
+  CornerCount,
   defineLeftSidePanelTab,
   LEFT_SIDE_PANEL,
   LeftSidePanelOpenButton,
@@ -254,7 +268,9 @@ export {
   tabEntry,
   useCloseLeftSidePanel,
   useLeftSidePanel,
+  useLeftSidePanelShows,
   useOpenLeftSidePanel,
+  useToggleLeftSidePanel,
 } from "./left-side-panel/ui"
 export {
   defineSystemFolderView,
@@ -283,6 +299,7 @@ export {
   MailNotice,
   MailStateMark,
   useMailboxScreen,
+  useMailboxUnread,
   useOutboxLetterWritable,
   WriteMailIcon,
 } from "./mail/ui"
@@ -380,12 +397,15 @@ export {
   useAnchorShapeRef,
   useAnchorsScroll,
   useAnchorTextRef,
+  useOpenedInSight,
   useRevealable,
   useScreenRegionRef,
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
-export { useStartTour } from "./tour-run/ui"
+export { NO_TOUR_DATA, useStartTour, useTourMade, useWindowOnlyWrites } from "./tour-run/ui"
+// 使い方のツアーの絵: 列挙 tour-picture の値に結ぶ、スキンの明暗で描き分ける絵
+export { TourPicture, useStartTourValue } from "./usage-tour/ui"
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -393,10 +413,12 @@ export {
   WIDE_SEARCH_LIMIT_MAX,
   WIDE_SEARCH_MODES,
   WIDE_SEARCH_OPENS,
+  WIDE_SEARCH_TAB,
   type WideSearchModeProps,
 } from "./wide-search/ui"
 export {
   CopyButton,
+  safeFileName,
   useCopied,
   useCopyText,
   useDownloadText,
@@ -414,6 +436,7 @@ export {
   type BrowserCode,
   type BrowserInUse,
   type FoundHost,
+  type HeldWhy,
   type HostEntrance,
   type HostPairing,
   type HostPeers,
@@ -500,6 +523,7 @@ export {
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
+  usePageFont,
   useTextColorHex,
 } from "./text/ui"
 export {
@@ -511,7 +535,7 @@ export {
   useToolPlace,
   WhileTool,
 } from "./tool-switch/ui"
-export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useUpdateStatus } from "./update/ui"
+export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useBundledNewer, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {
@@ -552,6 +576,7 @@ export const BASE_UI = definePluginUi(BASE, {
     [LIBRARY_RENAME_DIALOG.id]: LibraryRenameDialog,
     [LIBRARY_REMOVE_DIALOG.id]: LibraryRemoveDialog,
     ...SETTINGS_DIALOG_VIEWS,
+    ...USAGE_TOUR_DIALOG_VIEWS,
     ...PARTICIPANT_DIALOG_VIEWS,
     ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
@@ -595,14 +620,11 @@ export const BASE_UI = definePluginUi(BASE, {
     PRINT_AREA_TOGGLE,
     BACKGROUND_BAND,
     BACKGROUND_BUTTON,
-    BACKGROUND_PRINT_CONTROL,
-    BINDER_BACKGROUND_LAY_CONTROL,
     PRINT_PREVIEW_BUTTON,
     PRINT_PREVIEW_PANEL,
     PRINT_CHECK_PANEL,
     PRINT_PREVIEW_SCROLLBARS,
     SHEET_CONTENT,
-    MAILBOX_BUTTON,
     SCRAP_TRAY_BUTTON,
     SCRAP_TRAY_FOLDER_VIEW,
     EXAMPLES_FOLDER_VIEW,
@@ -613,6 +635,7 @@ export const BASE_UI = definePluginUi(BASE, {
     JOIN_REQUEST_BOOKMARKS,
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
+    PAGE_FONT,
     RICH_BAR_BOLD,
     RICH_BAR_MARKER,
     RICH_BAR_COLORS,
@@ -644,6 +667,8 @@ export const BASE_UI = definePluginUi(BASE, {
     FOOTER_MENU_MINIMAP,
     HISTORY_BUTTONS,
     STAGE_MENU_BUTTONS,
+    STAGE_SPLIT_BUTTON,
+    CONTROL_CENTER_BUTTON,
     PAGE_TABS,
     PAGE_LIST,
     FOOTER_CLOSE_BUTTON,
@@ -668,6 +693,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...WINDOW_ICONS,
     ...SCRAP_ICONS,
     ...TOOL_PICKER_ICONS,
+    ...USAGE_TOUR_ICONS,
   },
   commandIconLooks: LIBRARY_COMMAND_ICON_LOOKS,
   toolIcons: { ...TOOL_ICONS, ...BIRD_TOOL_ICONS },
@@ -709,9 +735,11 @@ declare module "../../core/catalog" {
     "@matomezu/base:book-name-tail": Record<string, never> // ブックの名前の枠の中、名前のボタンの後ろ
     "@matomezu/base:stage-corner": Record<string, never>
     "@matomezu/base:footer-menu-map": Record<string, never>
+    "@matomezu/base:footer-menu-split": Record<string, never>
     "@matomezu/base:footer-menu-history": Record<string, never>
     "@matomezu/base:footer-menu-basics": Record<string, never>
     "@matomezu/base:footer-menu-book-tools": Record<string, never>
+    "@matomezu/base:footer-menu-end": Record<string, never>
     "@matomezu/base:right-side-panel": Record<string, never>
     "@matomezu/base:settings-categories": Record<string, never>
     "@matomezu/base:corner-statuses": CornerStatusProps
@@ -765,10 +793,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-area-toggle": typeof PRINT_AREA_TOGGLE
     "@matomezu/base:background-band": typeof BACKGROUND_BAND
     "@matomezu/base:background-button": typeof BACKGROUND_BUTTON
-    "@matomezu/base:background-print-control": typeof BACKGROUND_PRINT_CONTROL
-    "@matomezu/base:binder-background-lay-control": typeof BINDER_BACKGROUND_LAY_CONTROL
     "@matomezu/base:print-preview-button": typeof PRINT_PREVIEW_BUTTON
-    "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON
     "@matomezu/base:scrap-tray-view": typeof SCRAP_TRAY_FOLDER_VIEW
     "@matomezu/base:examples-view": typeof EXAMPLES_FOLDER_VIEW
@@ -779,6 +804,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:join-request-bookmarks": typeof JOIN_REQUEST_BOOKMARKS
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
+    "@matomezu/base:page-font": typeof PAGE_FONT
     "@matomezu/base:rich-bar-bold": typeof RICH_BAR_BOLD
     "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
@@ -814,6 +840,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:footer-menu-minimap": typeof FOOTER_MENU_MINIMAP
     "@matomezu/base:history-buttons": typeof HISTORY_BUTTONS
     "@matomezu/base:stage-menu-buttons": typeof STAGE_MENU_BUTTONS
+    "@matomezu/base:stage-split-button": typeof STAGE_SPLIT_BUTTON
+    "@matomezu/base:control-center-button": typeof CONTROL_CENTER_BUTTON
     "@matomezu/base:page-tabs": typeof PAGE_TABS
     "@matomezu/base:page-list": typeof PAGE_LIST
     "@matomezu/base:footer-close-button": typeof FOOTER_CLOSE_BUTTON

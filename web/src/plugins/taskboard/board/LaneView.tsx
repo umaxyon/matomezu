@@ -1,11 +1,11 @@
-// タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、並べ方のとおりに並べたチケットカード。
+// タスクボードのレーン 1 列: タイトル帯（左端に並べ方のボタン。押すと一覧。真ん中に名前と、プロジェクトの laneShows.count がオンなら「/ 数」。右端に最大化のボタン）と、ほかのプラグインの枠（スロット lane-frames）と、並べ方のとおりに並べたチケットカード。
 // 最大化すると、このレーンだけでタスクボードの幅いっぱいに広がり、ほかのレーンは畳まれる。最大化・元に戻すで動いている間はチケットカードを隠し、動き終わってから、折り返す並びにして出す
 // （動いている間に折り返すと、高さが変わるたびにチケットカードが別の列へ移り直して、ちらつくため）
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
+import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
-import { useAnchorRef } from "../../base/ui"
+import { OneLineText, useAnchorRef } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
@@ -17,10 +17,13 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
+import { all, useLaneTourRefs } from "../tour/tour-refs"
+import { usePracticeProject } from "../tour/useTourProject"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
 import { SortTray } from "./SortTray"
 import { cardSizeOf, type LaneInfo, type WorkroomRecord } from "./shown"
+import { LANE_FRAMES } from "./slots"
 import { DEFAULT_SORT, type SortRules, sortActive, sortTickets } from "./sort"
 import { type CardActions, TicketCardView } from "./TicketCardView"
 
@@ -33,6 +36,8 @@ export interface LaneDrag {
 
 export function LaneView({
   project,
+  top,
+  tour,
   lane,
   tickets,
   workrooms,
@@ -43,6 +48,8 @@ export function LaneView({
   drag,
 }: {
   project: Project
+  top: boolean // プロジェクトの画面の一番上のボード（ほかのプラグインの枠に渡す）
+  tour: boolean // 使い方のツアーのランドマークを付けるレーンか（ツアー用のプロジェクトの、最初のレーンだけ）
   lane: LaneInfo
   tickets: readonly Ticket[]
   workrooms: readonly WorkroomRecord[] // ワークルーム全部（担当の鳥を引く）
@@ -58,6 +65,9 @@ export function LaneView({
   const rules: SortRules = sorts[project.id]?.[lane.id] ?? DEFAULT_SORT
   const setRules = (next: SortRules) =>
     updateSorts(now => ({ ...now, [project.id]: { ...now[project.id], [lane.id]: next } }))
+  const tourRefs = useLaneTourRefs()
+  // 練習用のプロジェクトでは、チケットがどのレーンへ動いても、カードを指せる
+  const practicing = usePracticeProject() === project.id
   const [trayOpen, setTrayOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLButtonElement | null>(null)
   const [settling, setSettling] = useState(false)
@@ -75,6 +85,13 @@ export function LaneView({
   const name = lane.name ?? t("Unsorted")
   const size = cardSizeOf(project, lane.id)
   const anchor = useAnchorRef()
+  const laneAnchor = lane.id !== UNSORTED ? anchor(lane.id, { subject: PROJECT.id, id: project.id }) : undefined
+  const { title: titleLandmark, sort: sortLandmark } = tourRefs
+  const titleRef = useMemo(() => {
+    if (!tour) return laneAnchor
+    return laneAnchor ? all<HTMLDivElement>(laneAnchor, titleLandmark) : titleLandmark
+  }, [tour, laneAnchor, titleLandmark])
+  const sortRef = useMemo(() => (tour ? all(setOpener, sortLandmark) : setOpener), [tour, sortLandmark])
   const ticketOpener = useOpenTicket()
   const openMenu = useContextMenu(TICKET_CONTEXT)
   const workingOf = useWorkingOf(project)
@@ -103,7 +120,7 @@ export function LaneView({
       {...drag?.rowProps}
     >
       <div
-        ref={lane.id !== UNSORTED ? anchor(lane.id, { subject: PROJECT.id, id: project.id }) : undefined}
+        ref={titleRef}
         className={styles.title}
         data-draggable={drag !== undefined}
         {...drag?.gripProps}
@@ -113,7 +130,7 @@ export function LaneView({
         }}
       >
         <button
-          ref={setOpener}
+          ref={sortRef}
           type="button"
           className={styles.sort}
           aria-label={t("Sort cards")}
@@ -124,11 +141,12 @@ export function LaneView({
         >
           <SortIcon />
         </button>
-        <span>{name}</span>
+        <OneLineText className={styles.laneName} title={name} text={name} />
         {project.laneShows.count ? (
           <span className={styles.count} data-lane-count>{` / ${tickets.length}`}</span>
         ) : null}
         <button
+          ref={tour ? tourRefs.maximize : undefined}
           type="button"
           className={styles.max}
           aria-label={maximized ? t("Restore size") : t("Maximize")}
@@ -142,12 +160,14 @@ export function LaneView({
         ) : null}
       </div>
       <div className={styles.cards} data-wrap={maximized && !settling} data-settling={settling}>
+        <Slot name={LANE_FRAMES} props={{ project: project.id, lane: lane.id, top }} />
         {sortTickets(
           tickets,
           rules,
           project.tags.map(tag => tag.id),
-        ).map(ticket => (
+        ).map((ticket, i) => (
           <TicketCardView
+            tour={(tour || practicing) && i === 0 ? tourRefs.card : undefined}
             key={ticket.id}
             size={size}
             shows={project.cardShows}

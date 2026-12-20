@@ -15,8 +15,10 @@
 
 /* 問題の行の、読めない物のフォルダを開くボタン（文の続きに置く小さなボタン） */
 .open {
+  flex: none;
   font: inherit;
   padding: 0 0.5em;
+  white-space: nowrap;
 }
 
 /* プラグインの行の、［パーツポジションで見る］［アンインストール］を並べる 1 行 */
@@ -57,4 +59,32 @@
 .originHelp {
   display: inline-block;
   vertical-align: middle;
+}
+
+/* まだ入れていない同梱プラグインの小見出しと行（入れた物の行と線で分ける） */
+.bundled {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--skin-border);
+}
+.bundledHead {
+  margin: 0;
+}
+/* 同梱プラグインの行: 名前の列を伸ばし、［インストール…］を右に置く */
+.bundledRow {
+  justify-content: space-between;
+  padding-left: 16px;
+}
+/* 同梱プラグインから入れた物の行の、同梱の新しい版の 1 行（目に付くよう、外観枠の代表色の warn の枠） */
+.bundledNewer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--skin-palette-warn);
+  border-radius: 4px;
 }

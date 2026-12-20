@@ -35,7 +35,7 @@ export interface DialogTable {}
 // 自分の処理で読む（土台は意味を知らない）
 export interface ItemOptionTable {}
 
-// アイテムのケイパビリティ → true。土台は connectable（線などでつなげる）・resizable（大きさを変えられる）・nests（子の形の並び shapes を持てる）。
+// アイテムのケイパビリティ → true。土台は connectable（つなげる形の種類を自分で決めない（connects の無い）つなぐものでつなげる）・resizable（大きさを変えられる）・nests（子の形の並び shapes を持てる）。
 // プラグインは自分の id を頭に付けたケイパビリティを書き足し、自分の処理で読む（土台は意味を知らない）
 export interface CapabilityTable {
   connectable: true

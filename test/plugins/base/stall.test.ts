@@ -19,6 +19,7 @@ import {
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "../../../web/src/plugins/base/stall/stall"
 import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
 import { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "../../../web/src/plugins/base/wait-nudge/nudge"
@@ -54,7 +55,7 @@ function board() {
   }
   const user = (action: string, args: unknown) => act(USER, action, args)
   const room = (
-    user("@matomezu/base:workroom-add", { name: "あ", bird: "inko" }) as Done & {
+    user("@matomezu/base:workroom-add", { name: "あ", bird: "@matomezu/base:bird-kind-inko" }) as Done & {
       result: { workroom: string }
     }
   ).result.workroom
@@ -68,20 +69,19 @@ function board() {
       CORE_CATALOG,
       sourceOf(w.records as Records),
       room,
-      { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW, ...facts },
+      { alive: true, askingPermission: false, calledAt: NOW, ...facts },
       Date.parse(at(minutes)),
     ).stalled
   return { act, room, ticket, stall, world: () => w }
 }
 
-test("作業中のまま、最後に呼ばれてから 12 分を過ぎると停滞。12 分より前・空き・生きていない・承認待ちのメッセージがあれば停滞でない", () => {
+test("作業中のまま、最後に呼ばれてから 12 分を過ぎると停滞。12 分より前・空き・生きていない・ツールの許可を待っているなら停滞でない", () => {
   const { act, room, ticket, stall } = board()
   expect(stall({}, 30)).toBe(false) // 空き
   act(ai(room), "ticket-start", {}, { record: ticket() })
   expect(stall({}, 11)).toBe(false)
   expect(stall({}, 12)).toBe(true)
   expect(stall({ alive: false }, 30)).toBe(false)
-  expect(stall({ pendingMessages: [{ id: "x1", senderRoom: "い" }] }, 30)).toBe(false)
   expect(stall({ askingPermission: true }, 30)).toBe(false)
   expect(stall({ calledAt: undefined }, 30)).toBe(false)
 })
@@ -93,11 +93,11 @@ test("停滞の知らせの文は、動いていない分と作業の名前を�
     CORE_CATALOG,
     sourceOf(world().records as Records),
     room,
-    { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW },
+    { alive: true, askingPermission: false, calledAt: NOW },
     Date.parse(at(13)),
   )
   expect(answer.stalled).toBe(true)
-  if (!answer.stalled) return
+  if (!answer.stalled || answer.notice === undefined) throw new Error("not told")
   expect(answer.plugin).toBe("@matomezu/base")
   expect(answer.notice).toContain("no movement for 13 minutes")
   expect(answer.notice).toContain("T-0001")
@@ -157,7 +157,7 @@ test("ワークルームからの、利用者の答えを待つ郵便（答え�
       CORE_CATALOG,
       sourceOf(records),
       room,
-      { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW },
+      { alive: true, askingPermission: false, calledAt: NOW },
       Date.parse(at(30)),
     ).stalled
   const records = world().records as Records
@@ -174,7 +174,7 @@ test("作業を答える種類が無い（ほかのホストのワークルー�
       none,
       sourceOf(world().records as Records),
       room,
-      { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW },
+      { alive: true, askingPermission: false, calledAt: NOW },
       Date.parse(at(30)),
     ).stalled,
   ).toBe(false)
@@ -187,14 +187,14 @@ test("マージ催促は、作業中で利用者を待たずにターンを終�
       CORE_CATALOG,
       sourceOf(world().records as Records),
       room,
-      { alive: true, pendingMessages: [], askingPermission: false, ...facts },
+      { alive: true, askingPermission: false, ...facts },
       { branch: "feat/x", only },
     )
   expect(nudge(2).nudge).toBe(false) // 空き
   const t = ticket()
   act(ai(room), "ticket-start", {}, { record: t })
   expect(nudge(0).nudge).toBe(false)
-  expect(nudge(2, { pendingMessages: [{ id: "x1", senderRoom: "い" }] }).nudge).toBe(false)
+  expect(nudge(2, { askingPermission: true }).nudge).toBe(false)
   const answer = nudge(2)
   expect(answer).toMatchObject({ nudge: true, plugin: "@matomezu/base", work: { subject: A("ticket"), id: t } })
   if (!answer.nudge) return
@@ -208,7 +208,6 @@ test("続行催促は、作業中で利用者を待たずにターンを終え�
   const nudge = (facts: Partial<StallFacts> = {}) =>
     workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), room, {
       alive: true,
-      pendingMessages: [],
       askingPermission: false,
       ...facts,
     })
@@ -228,12 +227,32 @@ test("続行催促は、作業中で利用者を待たずにターンを終え�
   const nudge2 = (facts: Partial<StallFacts> = {}) =>
     workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world2().records as Records), room2, {
       alive: true,
-      pendingMessages: [],
       askingPermission: false,
       ...facts,
     }).nudge
   expect(nudge2()).toBe(false)
   expect(nudge2({ talkedOn: { subject: A("ticket"), id: held } })).toBe(false)
+})
+
+test("worktree 重複通知は、空き・作業中のどちらにも、相手のワークルームの名前とブランチを言う。ほかのホストの参加者には文を作らない", () => {
+  const { act, room, ticket, world } = board()
+  const editor = { workroom: room, name: "あ", branch: "feat/a" }
+  const other = { workroom: "far", name: "い", host: "hostB" }
+  const nudge = () => worktreeNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), editor, other)
+  expect(nudge()).toEqual({
+    plugin: "@matomezu/base",
+    editor: expect.stringContaining("AI of workroom い on host hostB is working too"),
+  })
+  act(ai(room), "ticket-start", {}, { record: ticket() })
+  expect(nudge().editor).toBeDefined()
+  const back = worktreeNudgeFrom(
+    CORE_CATALOG,
+    sourceOf(world().records as Records),
+    { ...other, host: undefined },
+    editor,
+  )
+  expect(back.other).toContain("AI of workroom い started editing")
+  expect(back.editor).toContain("AI of workroom あ (branch feat/a) is working too")
 })
 
 // 待ち催促の郵便（送ったときの中身）を、郵便のレコードにする
@@ -254,7 +273,7 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
       CORE_CATALOG,
       sourceOf(records),
       room,
-      { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW, ...facts },
+      { alive: true, askingPermission: false, calledAt: NOW, ...facts },
       Date.parse(at(minutes)),
     )
   const asking = { askingPermission: true, turnStartedAt: at(-1) }
@@ -264,9 +283,6 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
   expect(ask({}, 90)).toBeUndefined() // 待っていない（停滞の側）
   expect(ask(asking, 59)).toBeUndefined()
   expect(ask({ ...asking, alive: false }, 90)).toBeUndefined()
-  expect(ask({ ...asking, alive: false, pendingMessages: [{ id: "x1", senderRoom: "い" }] }, 90)?.waits).toEqual([
-    { kind: "message", key: "message:x1", message: "x1", senderRoom: "い" },
-  ])
   const sent = ask(asking, 60)
   expect(sent).toMatchObject({
     workroom: room,
@@ -276,8 +292,6 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
     waits: [{ kind: "permission", key: `permission:${at(-1)}` }],
   })
   expect(sent?.workTitle).toContain("T-0001")
-  const messages = { pendingMessages: [{ id: "x1", senderRoom: "い" }] }
-  expect(ask(messages, 61)?.waits).toEqual([{ kind: "message", key: "message:x1", message: "x1", senderRoom: "い" }])
   // 催促した AI待機対象は送り直さない。新しい AI待機対象が足されたら送る
   const records = world().records as Records
   const nudged = {
@@ -288,7 +302,7 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
     },
   } as Records
   expect(ask(asking, 90, nudged)).toBeUndefined()
-  expect(ask({ ...asking, ...messages }, 90, nudged)?.waits).toHaveLength(2)
+  expect(ask({ ...asking, turnStartedAt: at(0) }, 90, nudged)?.waits).toHaveLength(1)
   // 待つ許しのあと、次のターンまでは待たせている
   act(ai(room), "@matomezu/base:wait-allow", {}, undefined, at(5))
   expect(ask(asking, 90)).toBeUndefined()
@@ -308,7 +322,7 @@ test("郵便が消えても答えを待つ問い（答えている途中のシ�
     openedAt: NOW,
   }
   const records = { ...(world().records as Records), [ANSWER_SHEET.id]: { s1: sheet } } as Records
-  const facts = { alive: true, pendingMessages: [], askingPermission: false, calledAt: NOW }
+  const facts = { alive: true, askingPermission: false, calledAt: NOW }
   expect(stall({}, 30)).toBe(true)
   expect(workroomStallFrom(CORE_CATALOG, sourceOf(records), room, facts, Date.parse(at(30))).stalled).toBe(false)
   expect(workroomWaitNudgeFrom(CORE_CATALOG, sourceOf(records), room, facts, Date.parse(at(60)))?.waits).toEqual([
@@ -338,9 +352,8 @@ test("AI待機対象に全部答えた、まだ答えていない待ち催促の
       }),
     },
   } as Records
-  const pending = [{ id: "x1", senderRoom: "い" }]
-  expect(waitNudgesAnsweredFrom(CORE_CATALOG, sourceOf(records), pending)).toEqual(["n5"])
-  expect(waitNudgesAnsweredFrom(CORE_CATALOG, sourceOf(records), [])).toEqual(["n2", "n5"])
+  // 承認待ちの AI 間メッセージは数えないので、それだけを待つ n2 は答えたになる
+  expect(waitNudgesAnsweredFrom(CORE_CATALOG, sourceOf(records))).toEqual(["n2", "n5"])
 })
 
 test("wait-nudge は送り手 matomezu の待ち催促の郵便を AI のタブに足し、催促した AI待機対象を覚える。同じ AI待機対象は断り、AI は行えない。wait-nudge-answered は答えた時点だけを書く", () => {

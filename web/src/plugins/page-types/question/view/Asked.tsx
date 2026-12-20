@@ -28,10 +28,14 @@ import {
   pageTypeIconOf,
   useAnchorRef,
   useBookOpenChoice,
+  useLandmarkRef,
+  useLandmarkRefs,
   useStartTour,
+  useWindowOnlyWrites,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
 import { kit } from "../kit"
+import { QUESTION_CHOICE_LANDMARK, QUESTION_NEXT_LANDMARK } from "../press-landmarks"
 import {
   ANSWER_IMAGES_MAX,
   type Answer,
@@ -45,10 +49,12 @@ import {
   snippetsOf,
   tourOf,
 } from "../question"
+import { answered } from "./answered"
 import { CalloutsView } from "./CalloutsView"
 import { ConsultingBand, PageConsults } from "./Consulting"
 import { FittedScrap } from "./FittedScrap"
 import { ANSWER, PAGE_OPEN, SETTLE } from "./ids"
+import { PreviousAnswer } from "./PreviousAnswer"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
@@ -78,6 +84,7 @@ export function Asked({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
+  const windowOnly = useWindowOnlyWrites()
   const openPage = useCommand(PAGE_OPEN)
   const answering = sheet
   // 答えを書けるか（行えなければ、押す・書くを始めない）
@@ -95,6 +102,10 @@ export function Asked({
   const answer = withoutGone(saved, choices?.options)
   const gone = answer !== saved
   const anchor = useAnchorRef()
+  // 使い方のツアーが押させる所: 答えの無い間は選択肢、答えを入れたら［次へ］
+  const choice = useLandmarkRefs(QUESTION_CHOICE_LANDMARK.id)
+  const next = useLandmarkRef<HTMLButtonElement>(QUESTION_NEXT_LANDMARK.id)
+  const isAnswered = answered(answer)
   const figure = scrapBoxIdOf(page)
   const scrap = scrapOf(page)
   const detail = detailOf(page)
@@ -134,6 +145,7 @@ export function Asked({
         {sheet === NO_ANSWER_SHEET && <p className={styles.state}>{t("Not asked yet")}</p>}
         <header className={styles.head}>
           <QuestionAsker book={book} workroom={asker} named className={styles.headAsker} />
+          <PreviousAnswer book={book} className={styles.headPrevious} />
           <span className={styles.count}>
             {at + 1} / {binder.pages.length}
           </span>
@@ -161,6 +173,7 @@ export function Asked({
               return (
                 <li key={o.id} ref={anchor(o.id)}>
                   <button
+                    ref={isAnswered ? undefined : choice}
                     type="button"
                     className={styles.choice}
                     aria-pressed={chosen}
@@ -200,12 +213,17 @@ export function Asked({
       </div>
       {sheet !== NO_ANSWER_SHEET && (open !== NO_ANSWER_SHEET || asking) && (
         <footer className={styles.buttons}>
-          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}>
+          <ActionButton
+            danger
+            disabled={windowOnly}
+            onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
+          >
             {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />
           {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
           <ActionButton
+            ref={isAnswered ? next : undefined}
             primary
             onClick={() => {
               if (!last) return go(at + 1)

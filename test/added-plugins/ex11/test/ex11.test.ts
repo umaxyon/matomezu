@@ -23,3 +23,25 @@ test("values of its own declared enum can be looked up (data in the shape of the
   const { catalog } = make()
   expect(enumValuesOf(catalog.core, "ex11:level").map(v => [v.id, v.data])).toEqual([["ex11:level-low", { weight: 1 }]])
 })
+
+test("a bird palette added to base's enum comes after base's palettes, with its three colors", () => {
+  const values = enumValuesOf(make().catalog.core, "@matomezu/base:bird-palette")
+  expect(values.at(-1)).toMatchObject({
+    id: "ex11:bird-palette-cherry-soda",
+    data: { feather: "#B0243F", inner: "#FFE3E8", flag: "#5EC8E5" },
+  })
+  expect(enumValuesOf(make([]).catalog.core, "@matomezu/base:bird-palette").map(v => v.id)).not.toContain(
+    "ex11:bird-palette-cherry-soda",
+  )
+})
+
+test("a bird added to base's enum comes after base's birds, with the folder of its pictures and its palette", () => {
+  const values = enumValuesOf(make().catalog.core, "@matomezu/base:bird-kind")
+  expect(values.at(-1)).toMatchObject({
+    id: "ex11:bird-kind-hina",
+    data: { dir: "birds/hina", palette: "ex11:bird-palette-cherry-soda" },
+  })
+  expect(enumValuesOf(make([]).catalog.core, "@matomezu/base:bird-kind").map(v => v.id)).not.toContain(
+    "ex11:bird-kind-hina",
+  )
+})

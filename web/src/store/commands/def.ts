@@ -356,7 +356,7 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   permissionScope?: CommandScope<A>
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
   // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）、
-  // leadMenu は、ボタンから開くメニューを除くどの右クリックのメニューにも先頭に置く項目（LayoutDef の leadMenu）、
+  // leadMenu は、kind が button のメニューを除くどの右クリックのメニューにも先頭に置く項目（LayoutDef の leadMenu）、
   // pickerMenu は、右プレスメニューに並べる右プレスボタン（LayoutDef の pickerMenu）
   place?: {
     menus?: readonly MenuId[]

@@ -108,9 +108,13 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
-  // 利用者が、そのレーンに作業中の印を付ける
-  const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
-  const updated = await userPerform(page, "@matomezu/taskboard:project-update", { lanes: marked }, { record: first.id })
+  // 利用者が、そのレーンを作業中のレーンにする
+  const updated = await userPerform(
+    page,
+    "@matomezu/taskboard:project-update",
+    { workingLane: lane },
+    { record: first.id },
+  )
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
@@ -129,7 +133,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   // 利用者が足した空のワークルームを主担当に、AI が自分のワークルームを 2 人目の担当にして、作業中のレーンへ入れると、現在のタスクにそのチケットが出る
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
     name: "主担当",
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
   })
   const lead = roomAdded.result!.workroom
   expect(
@@ -161,8 +165,12 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
-  const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
-  const updated = await userPerform(page, "@matomezu/taskboard:project-update", { lanes: marked }, { record: first.id })
+  const updated = await userPerform(
+    page,
+    "@matomezu/taskboard:project-update",
+    { workingLane: lane },
+    { record: first.id },
+  )
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
@@ -172,7 +180,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
     name: "照準",
-    bird: "inko",
+    bird: "@matomezu/base:bird-kind-inko",
   })
   const room = roomAdded.result!.workroom
   expect(

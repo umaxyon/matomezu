@@ -44,8 +44,8 @@ func loadResident(store storage.Storage, name string, v any) (json.RawMessage, e
 
 // 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通の名前
 const (
-	repliesRecord       = "reply-waits"
-	approvalWaitsRecord = "approval-waits"
+	repliesRecord          = "reply-waits"
+	undeliveredWaitsRecord = "approval-waits"
 )
 
 // keptReply は、置き場所に残す返事を待つ 1 通（封筒の id と replyWait）
@@ -57,6 +57,14 @@ type keptReply struct {
 	Peer      string                     `json:"peer,omitempty"`
 }
 
+func keepReply(id string, w replyWait) keptReply {
+	return keptReply{ID: id, To: w.to, Recipient: w.recipient, Plugin: w.plugin, Peer: w.peer}
+}
+
+func (k keptReply) wait() replyWait {
+	return replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer}
+}
+
 // loadReplies は、置き場所に残した返事を待つ 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
 func (h *Hub) loadReplies() error {
 	h.replies.changed = h.saveRepliesLocked
@@ -66,7 +74,7 @@ func (h *Hub) loadReplies() error {
 		return err
 	}
 	for _, k := range kept {
-		h.replies.load(k.ID, replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer})
+		h.replies.load(k.ID, k.wait())
 	}
 	h.repliesKept = body
 	return nil
@@ -76,15 +84,15 @@ func (h *Hub) loadReplies() error {
 func (h *Hub) saveRepliesLocked() {
 	kept := []keptReply{}
 	h.replies.each(func(id string, w replyWait) {
-		kept = append(kept, keptReply{ID: id, To: w.to, Recipient: w.recipient, Plugin: w.plugin, Peer: w.peer})
+		kept = append(kept, keepReply(id, w))
 	})
 	putResident(h.store, repliesRecord, kept, &h.repliesKept)
 }
 
-// keptReceive は、置き場所に残す、承認を待つかもしれない 1 通（覚えの鍵と、届かなかった結果の先 pendingReceive）。
+// keptReceive は、置き場所に残す、届かなかった結果の先 pendingReceive（ほかのホストへ運んだ 1 通の覚えならその鍵も。キューの 1 通と承認待ちが持つ物は鍵が無い）。
 // 1 つの頼みから広がる数（spent）は覚えた時点の数で残し、行う前に決まった断り（failed）は残さない（行うときに理由を書く）
 type keptReceive struct {
-	Key         string                      `json:"key"`
+	Key         string                      `json:"key,omitempty"`
 	Envelope    string                      `json:"envelope,omitempty"`
 	To          engine.ReceiverDestination  `json:"to"`
 	Args        json.RawMessage             `json:"args,omitempty"`
@@ -99,33 +107,59 @@ type keptReceive struct {
 	Plugin      string                      `json:"plugin,omitempty"`
 }
 
-// loadApprovalWaits は、置き場所に残した承認を待つかもしれない 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
-func (h *Hub) loadApprovalWaits() error {
-	h.approvalWaits.changed = h.saveApprovalWaitsLocked
+func keepReceive(key string, r pendingReceive) keptReceive {
+	k := keptReceive{Key: key, Envelope: r.envelope, To: r.to, Args: r.args, Participant: r.participant, PairedHost: r.pairedHost, From: r.from,
+		InReplyTo: r.inReplyTo, Hops: r.hops, FromWindow: r.fromWindow, Undelivered: r.undelivered, Plugin: r.plugin}
+	if r.spent != nil {
+		k.Spent = *r.spent
+	}
+	return k
+}
+
+func (k keptReceive) receive() pendingReceive {
+	spent := k.Spent
+	return pendingReceive{envelope: k.Envelope, to: k.To, args: k.Args, participant: k.Participant, pairedHost: k.PairedHost, from: k.From,
+		inReplyTo: k.InReplyTo, hops: k.Hops, fromWindow: k.FromWindow, spent: &spent, undelivered: k.Undelivered, plugin: k.Plugin}
+}
+
+// keepFailed は、キューの 1 通か承認待ちが持つ、届かなかった結果の先 r の残す形（無ければ nil）
+func keepFailed(r *pendingReceive) *keptReceive {
+	if r == nil {
+		return nil
+	}
+	k := keepReceive("", *r)
+	return &k
+}
+
+// failed は、残した届かなかった結果の先 k（無ければ nil）
+func (k *keptReceive) failed() *pendingReceive {
+	if k == nil {
+		return nil
+	}
+	r := k.receive()
+	return &r
+}
+
+// loadUndeliveredWaits は、置き場所に残した承認を待つかもしれない 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadUndeliveredWaits() error {
+	h.undeliveredWaits.changed = h.saveUndeliveredWaitsLocked
 	var kept []keptReceive
-	body, err := loadResident(h.store, approvalWaitsRecord, &kept)
+	body, err := loadResident(h.store, undeliveredWaitsRecord, &kept)
 	if err != nil || body == nil {
 		return err
 	}
 	for _, k := range kept {
-		spent := k.Spent
-		h.approvalWaits.load(k.Key, pendingReceive{envelope: k.Envelope, to: k.To, args: k.Args, participant: k.Participant, pairedHost: k.PairedHost, from: k.From,
-			inReplyTo: k.InReplyTo, hops: k.Hops, fromWindow: k.FromWindow, spent: &spent, undelivered: k.Undelivered, plugin: k.Plugin})
+		h.undeliveredWaits.load(k.Key, k.receive())
 	}
-	h.approvalWaitsKept = body
+	h.undeliveredWaitsKept = body
 	return nil
 }
 
-// saveApprovalWaitsLocked は、承認を待つかもしれない 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
-func (h *Hub) saveApprovalWaitsLocked() {
+// saveUndeliveredWaitsLocked は、承認を待つかもしれない 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveUndeliveredWaitsLocked() {
 	kept := []keptReceive{}
-	h.approvalWaits.each(func(key string, r pendingReceive) {
-		k := keptReceive{Key: key, Envelope: r.envelope, To: r.to, Args: r.args, Participant: r.participant, PairedHost: r.pairedHost, From: r.from,
-			InReplyTo: r.inReplyTo, Hops: r.hops, FromWindow: r.fromWindow, Undelivered: r.undelivered, Plugin: r.plugin}
-		if r.spent != nil {
-			k.Spent = *r.spent
-		}
-		kept = append(kept, k)
+	h.undeliveredWaits.each(func(key string, r pendingReceive) {
+		kept = append(kept, keepReceive(key, r))
 	})
-	putResident(h.store, approvalWaitsRecord, kept, &h.approvalWaitsKept)
+	putResident(h.store, undeliveredWaitsRecord, kept, &h.undeliveredWaitsKept)
 }

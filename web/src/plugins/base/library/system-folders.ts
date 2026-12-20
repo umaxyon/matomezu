@@ -26,7 +26,7 @@ declare module "../../../core/catalog" {
 export const DOCUMENTS = kit.defineSystemFolder({
   id: "documents",
   title: "Documents",
-  aiDescription: "The documents folder: a folder that is always at the top of the library home.",
+  aiDescription: "Always at the top of the library home.",
 })
 
 // AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の myWorkdeskFolder と同じ。internal/server/workdesk_test.go が見張る）
@@ -37,7 +37,7 @@ export const WORKROOMS = kit.defineSystemFolder({
   id: "workrooms",
   title: "Workrooms",
   holdsNothing: true,
-  aiDescription: `The workrooms folder. Read your workdesk with read_folder with folder "${MY_WORKDESK}", and add pages to your worker book with ${kit.name("worker-page-add")}.`,
+  aiDescription: `Read your workdesk with read_folder, folder "${MY_WORKDESK}", and add pages to your worker book with ${kit.name("worker-page-add")}.`,
 })
 
 // システムフォルダの印 mark が、物を置かせない印を書いた定義か

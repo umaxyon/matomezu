@@ -1,0 +1,5 @@
+{
+  "name": "matomezu",
+  "version": "0.2.1",
+  "description": "matomezu for Antigravity: the MCP tools, and the hooks that tell matomezu the conversation started, switched models or was talked to (and bring the notes that wait for AI), that a tool was used and that the turn ended."
+}

@@ -1,0 +1,152 @@
+/* Klondike: fills the content area. A green table under the head band */
+.area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  color: var(--skin-text);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+}
+.name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.stat {
+  color: var(--skin-text-muted);
+  white-space: nowrap;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.close {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--skin-border-medium);
+  border-radius: 4px;
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  cursor: pointer;
+}
+.note {
+  margin: 0;
+  font-size: 12px;
+}
+.felt {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 8px;
+  background: #2e6b46;
+}
+.table {
+  position: relative;
+  min-height: 100%;
+  user-select: none;
+  touch-action: none;
+}
+/* Cards and where they are placed */
+.slot,
+.card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 6px;
+}
+.slot {
+  border: 1px dashed rgb(255 255 255 / 35%);
+  background: transparent;
+}
+button.slot {
+  cursor: pointer;
+}
+.slot[data-target="true"],
+.slot[data-hint="true"] {
+  outline: 3px solid #ffd966;
+  outline-offset: 2px;
+}
+.card {
+  cursor: grab;
+}
+.card[data-hint="true"] {
+  outline: 3px solid #ffd966;
+}
+.back {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.again {
+  color: rgb(255 255 255 / 60%);
+  font-size: 28px;
+}
+.face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #8a8f9c;
+  border-radius: 6px;
+  background: #fff;
+  color: #202337;
+  font-weight: 700;
+  pointer-events: none;
+}
+.face[data-red="true"] {
+  color: #c12542;
+}
+.corner {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  gap: 1px;
+}
+.middle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+/* Motion on a win: 2 canvases filling the table */
+.win {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Picture of the card for choosing the game: the green felt where cards are placed */
+.picture {
+  position: relative;
+  width: 62px;
+  height: 86px;
+  border-radius: 6px;
+  background: #2e6b46;
+  pointer-events: none;
+}

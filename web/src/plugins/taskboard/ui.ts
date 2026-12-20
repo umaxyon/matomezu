@@ -19,6 +19,8 @@ import { PROJECT_INFO_ICON, RELEASE_NOTES_BUTTON } from "./release-notes/ui"
 import { STORY_PROMPT_DIALOG } from "./story"
 import { StoryPromptDialog } from "./story/ui"
 import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
+import { TICKET_NUMBER_PICTURES } from "./tour/ui"
+import { TUTORIAL_PICTURES } from "./tutorial/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
 export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
@@ -44,6 +46,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     [CLOSED_PROJECTS_DIALOG.id]: ClosedProjectsDialog,
     [PROJECT_CREATE_DIALOG.id]: ProjectCreateDialog,
   },
+  enumValueIcons: { ...TUTORIAL_PICTURES, ...TICKET_NUMBER_PICTURES },
   dialogSlots: { [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL] },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
@@ -57,7 +60,12 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-context": { ticket: string } // タスクボードのチケットカード（右クリックしたチケットの id）
   }
   interface SlotTable {
-    "@matomezu/taskboard:plugin-frames": { project: string } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id を受け取る）
+    "@matomezu/taskboard:plugin-frames": { project: string; top: boolean } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id と、プロジェクトの画面の一番上のボードかを受け取る）
+    "@matomezu/taskboard:lane-frames": { project: string; lane: string; top: boolean } // レーンのチケットカードの並びの先頭に置く、プラグインフレーム（そのボードのプロジェクトとレーンの id と、プロジェクトの画面の一番上のボードかを受け取る）
+    "@matomezu/taskboard:workflow-view": {
+      project: string
+      registerLeave: (leave: (go: () => void) => void) => () => void
+    }
     "@matomezu/taskboard:story-map-footer": { project: string } // ストーリーの地図の帯の、［＋ ストーリー］の右に並べるボタン（そのストーリーの地図のプロジェクトの id を受け取る）
     "@matomezu/taskboard:project-settings-general": { project: string } // プロジェクトの設定の全般のタブの末尾の行（直すプロジェクトの id を受け取る）
     "@matomezu/taskboard:first-project-steps": FirstProjectStepProps // ウェルカムステッパーの、作成のあとに続ける段（作ったプロジェクト・受け入れた参加者の id と、次の段へ進む next を受け取る）

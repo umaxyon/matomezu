@@ -133,6 +133,7 @@ const DEF_FIELDS = {
   connectorItems: {
     borrowedTokens: p,
     capabilities: p,
+    connects: p,
     holds: p,
     id: p,
     kind: p,
@@ -157,12 +158,14 @@ const DEF_FIELDS = {
     permissionScope: p,
     reads: p,
     readsBooks: p,
+    readsPages: p,
     readsSettings: p,
     readsSubjects: p,
     receives: p,
     receivesFrom: m,
     restores: p,
     run: p,
+    runsOnCatalog: p,
     runsAtWindowStart: p,
     runsBetweenHosts: p,
     runsWhenAIWaitsLong: p,
@@ -175,6 +178,7 @@ const DEF_FIELDS = {
     title: p,
     userOnly: p,
     visitorLocal: p,
+    windowOnly: p,
     writes: p,
   },
   settings: {
@@ -222,7 +226,7 @@ const DEF_FIELDS = {
     title: p,
   },
   systemFolders: { id: p, title: p, aiDescription: p },
-  backyards: { id: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
+  backyards: { id: p, requiresValue: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
   mails: { aiBrief: p, aiDescription: p, id: p, props: p, title: p },
   subjects: {
     aiBrief: p,
@@ -272,7 +276,7 @@ const DEF_FIELDS = {
   enumValues: { id: p, enum: p, title: p, aiDescription: p, data: p },
   tokens: { id: p, themeValues: p },
   messages: { id: p, messages: p },
-  languages: { id: p, lang: p, name: p, messages: p },
+  languages: { id: p, lang: p, name: p, messages: p, screenFonts: p, alsoFor: p },
 } as const satisfies { readonly [K in keyof Kinds]: { readonly [F in Kinds[K]]: Mediation } }
 
 // またぐ決まりのフィールド（種類と名前）

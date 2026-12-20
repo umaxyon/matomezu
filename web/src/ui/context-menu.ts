@@ -16,7 +16,7 @@ import {
 } from "./layout"
 import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
-import { useInstance, useLayout, useStateWithHidden, useStoreActions } from "./store-context"
+import { useInstance, useLayout, useReadState, useStateWithHidden, useStoreActions } from "./store-context"
 
 // 右クリック e のブラウザのメニューを止める（テキストFormの中は止めない）。画面の根と、知らせを外へ渡さない所（スタンドなど）が呼ぶ
 export const stopBrowserMenu = (e: Pick<MouseEvent, "target" | "preventDefault">): void => {
@@ -30,17 +30,20 @@ export function suppressContextMenu(): void {
 
 // 向け先（ステージか、ステージを持たないスクリーン）で、右クリックされた物 target のメニュー id を、押した位置に開く。ブラウザのメニューは出さない。
 // 右ボタンを押している間なら、離したときに開く。開くコンポーネント（ウィジェットかプレゼンテーションのビュー）は、そのメニューを contextMenus に書く。
+// opens が up なら、押した位置を左下にして上へ開く（画面の下の行で開くとき。書かなければ下へ）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）では、開かない（右クリックは外へ渡す）
-export function useContextMenu<M extends ContextMenuId>(id: M): (e: MouseEvent, target: ContextMenuTable[M]) => void {
+export function useContextMenu<M extends ContextMenuId>(
+  id: M,
+): (e: MouseEvent, target: ContextMenuTable[M], how?: { opens?: MenuOpens }) => void {
   const at = useAt()
   const open = useOpenContextMenu()
-  return (e, target) => {
-    if (at !== null) open(e, at, id, target)
+  return (e, target, how) => {
+    if (at !== null) open(e, at, id, target, how)
   }
 }
 
 // 向け先（ステージか、ステージを持たないスクリーン）で、ボタンを押して開くメニュー id を、画面の位置 at に開く口（右ボタンの押し続けの決まりは通らない）。
-// opens が up なら、at を左下にして上へ開く（画面の下にあるボタンから開くとき。書かなければ下へ）。向け先が無い所では、開かない
+// opens が up なら、at を左下にして上へ開く（画面の下にあるボタンや行から開くとき。書かなければ下へ）。向け先が無い所では、開かない
 export function useButtonMenu<M extends ContextMenuId>(
   id: M,
 ): (at: Point, target: ContextMenuTable[M], how?: { opens?: MenuOpens }) => void {
@@ -53,10 +56,18 @@ export function useButtonMenu<M extends ContextMenuId>(
 
 // ボタンを押すたびに開け閉めするメニュー id の口: open はボタンの onClick で呼んで開く。開いている間に押したときは、閉じるだけにする
 // （メニューは外を押した扱いで先に閉じるので、ボタンの onPointerDown に渡す pressed が、押し始めに開いていたかを覚える）。opened は開いているか
+// hold は、ボタンを押さずに開いて見せ、閉じる関数を返す（使い方のツアーが指す間など。閉じるのは、このメニューが開いたままのときだけ）
 export function useToggledMenu<M extends ContextMenuId>(
   id: M,
-): { opened: boolean; pressed: () => void; open: ReturnType<typeof useButtonMenu<M>> } {
+): {
+  opened: boolean
+  pressed: () => void
+  open: ReturnType<typeof useButtonMenu<M>>
+  hold: (...args: Parameters<ReturnType<typeof useButtonMenu<M>>>) => () => void
+} {
   const openMenu = useButtonMenu(id)
+  const read = useReadState()
+  const { closeContextMenu } = useStoreActions()
   const opened = useStateWithHidden(s => s.contextMenu?.id === id)
   const wasOpened = useRef(false)
   return {
@@ -67,6 +78,12 @@ export function useToggledMenu<M extends ContextMenuId>(
     open: (...args) => {
       if (!wasOpened.current) openMenu(...args)
     },
+    hold: (...args) => {
+      openMenu(...args)
+      return () => {
+        if (read().contextMenu?.id === id) closeContextMenu()
+      }
+    },
   }
 }
 
@@ -76,14 +93,15 @@ export function useOpenContextMenu(): <M extends ContextMenuId>(
   stage: string,
   id: M,
   target: ContextMenuTable[M],
+  how?: { opens?: MenuOpens },
 ) => void {
   const { openContextMenu } = useStoreActions()
-  return (e, stage, id, target) => {
+  return (e, stage, id, target, how) => {
     e.preventDefault()
     e.stopPropagation()
     taken.add("nativeEvent" in e ? (e as { nativeEvent: Event }).nativeEvent : (e as unknown as Event))
     if (rightPressSuppressed()) return
-    openOnRightRelease(() => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY }))
+    openOnRightRelease(() => openContextMenu(stage, id, target, { x: e.clientX, y: e.clientY }, how?.opens))
   }
 }
 
@@ -111,7 +129,7 @@ export function useAnchorMenuItems(stage: string, anchor: string | undefined): r
   return useShownOf(useLayout().anchorMenu ?? [], stage, anchor === undefined ? [] : [anchor])
 }
 
-// UI マッピングの leadMenu（ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
+// UI マッピングの leadMenu（kind が button のメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
 export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
   return useShownOf(useLayout().leadMenu ?? [], stage, [])
 }

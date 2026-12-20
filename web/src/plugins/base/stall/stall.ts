@@ -2,6 +2,7 @@
 // 決めるのは常駐だけで（常駐だけが知る事を使うため）、画面は常駐から受ける。常駐は、停滞した AI に 1 度だけ知らせる（stallNoticeOf の文）。
 // マージ催促: 作業中で利用者を待っていない AI がターンを終えたとき、作業のブランチにほかのブランチにもリモートにも無いコミットがあれば、
 // マージを頼むか次に待つ物を書き留めるよう催促する（mergeNudgeOf の文。常駐は作業とブランチの先頭のコミットの組には続けて送らない）
+// worktree 重複通知: 参加者がほかの参加者の居る worktree を編集したとき、両方に相手と確かめるよう知らせる（worktreeNudgeFrom の文。組ごとに 1 度に絞るのは常駐）
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
@@ -16,7 +17,7 @@ import { WAIT_ALLOW } from "../participant/wait-allow"
 import { WORKROOM, workroomIn } from "../participant/workroom"
 
 // 利用者への AI待機対象 1 つ: 答えを待つ郵便（mail はその id）・郵便が消えても答えを待つ物（book の中のバインダ binder）・
-// その参加者への承認待ちの AI 間メッセージ（message はその id、senderRoom は送り手のワークルームの名前）・ツールの使用の許可。
+// ツールの使用の許可。message（承認待ちの AI 間メッセージ）は、ある郵便を読むだけで、数えない（参加者は承認の前に届いた事を知らず、待っていない）。
 // key は AI待機対象を見分ける鍵（待ち催促を AI待機対象 1 つに 1 度だけ送る覚えに使う）
 export const UserWaitSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("mail"), key: z.string().min(1), mail: z.string().min(1) }),
@@ -37,6 +38,47 @@ export const UserWaitSchema = z.discriminatedUnion("kind", [
 
 export type UserWait = z.output<typeof UserWaitSchema>
 
+// 作業中の AI に送る催促のうち、送ってよい物（merge: マージ催促、goOn: 続行催促と停滞の知らせ、worktree: worktree 重複通知。答えない種類は止めない）
+interface NudgeRules {
+  readonly merge: boolean
+  readonly goOn: boolean
+  readonly worktree?: boolean
+}
+
+declare module "../../../core/catalog" {
+  interface SubjectExtras {
+    // ワークルーム workroom の作業 work に、催促を送ってよいか（ワークフローの設定などで止める）。read は reads の種類だけを読める読み口。
+    // 答える種類が無ければ、どれも送る。いくつも答えれば、どれかが止めた物は送らない
+    aiNudgeRules?: {
+      reads: readonly SubjectId[]
+      rulesFor(workroom: string, work: WorkKey, read: RecordReader): NudgeRules
+    }
+  }
+}
+
+const ALL_NUDGES: NudgeRules = { merge: true, goOn: true, worktree: true }
+
+// 読み口 source から、ワークルーム workroom の作業 work に送ってよい催促（aiNudgeRules を答える種類の全部が許す物）
+function nudgeRulesIn(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  workroom: string,
+  work: WorkKey,
+): NudgeRules {
+  let rules = ALL_NUDGES
+  for (const subject of catalog.subjects.values()) {
+    const port = subject.aiNudgeRules
+    if (!port) continue
+    const got = port.rulesFor(workroom, work, readerOf(catalog, source, port.reads))
+    rules = {
+      merge: rules.merge && got.merge,
+      goOn: rules.goOn && got.goOn,
+      worktree: rules.worktree !== false && got.worktree !== false,
+    }
+  }
+  return rules
+}
+
 // 最後に呼ばれてから停滞とするまでの長さ（ミリ秒）
 const STALL_AFTER_MS = 12 * 60_000
 
@@ -52,13 +94,13 @@ export interface StallFacts {
   readonly talkedOn?: WorkKey
   // 最後にターンが始まった時刻（無ければ無い）
   readonly turnStartedAt?: string
-  // その参加者へ届いた、承認待ちの AI 間メッセージ（id と送り手のワークルームの名前。無ければ空）
-  readonly pendingMessages: readonly { readonly id: string; readonly senderRoom: string }[]
 }
 
-// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
+// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）。
+// 停滞していても AI に知らせないとき（続行催促が止められている）は、notice と plugin を持たない（印だけを出す）
 export type StallAnswer =
   | { readonly stalled: false }
+  | { readonly stalled: true; readonly notice?: undefined }
   | { readonly stalled: true; readonly notice: string; readonly plugin: string }
 
 const NO_STALL: StallAnswer = { stalled: false }
@@ -90,8 +132,9 @@ export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([MAIL.id, ...awaitsUserReadsOf(catalog)]),
 ]
 
-// 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
-type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
+// 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（待ち催促の郵便の画面は、許可を待っているかで出し分けないので askingPermission を false で渡す。
+// 鳥の許可待ちの印は、常駐が participant-live で知らせる別の物）
+type UserWaitFacts = Pick<StallFacts, "askingPermission" | "turnStartedAt">
 
 // 読み口 read から、ワークルーム workroom の参加者の利用者への AI待機対象の並び（facts は常駐だけが知る様子）。AI待機対象の鍵はここだけで作る。
 // 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
@@ -113,12 +156,6 @@ export function userWaitsIn(
       key: `binder:${a.id}`,
       book: a.book,
       binder: a.binder,
-    })),
-    ...facts.pendingMessages.map(m => ({
-      kind: "message" as const,
-      key: `message:${m.id}`,
-      message: m.id,
-      senderRoom: m.senderRoom,
     })),
   ]
   if (facts.askingPermission) waits.push({ kind: "permission", key: `permission:${facts.turnStartedAt ?? ""}` })
@@ -155,6 +192,7 @@ function idleWorkIn(
 // 読み口 read から、ワークルーム workroom の参加者が、時点 nowMs に停滞しているか（facts は常駐だけが知る様子）
 function workroomStallIn(
   catalog: CoreCatalog,
+  source: RecordSource | undefined,
   read: RecordReader,
   workroom: string,
   facts: StallFacts,
@@ -165,6 +203,7 @@ function workroomStallIn(
   if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined) return NO_STALL
+  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { stalled: true }
   return {
     stalled: true,
     notice: stallNoticeOf(workTitleOf(catalog, read, work), nowMs - called),
@@ -196,7 +235,7 @@ export function workroomMergeNudgeFrom(
   if (branch.only <= 0) return { nudge: false }
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
-  if (work === undefined) return { nudge: false }
+  if (work === undefined || !nudgeRulesIn(catalog, source, workroom, work).merge) return { nudge: false }
   return { nudge: true, notice: mergeNudgeOf(workTitleOf(catalog, read, work), branch), plugin: kit.id, work }
 }
 
@@ -224,6 +263,7 @@ export function workroomGoOnNudgeFrom(
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined || sameWorkKey(facts.talkedOn, work)) return { nudge: false }
+  if (!nudgeRulesIn(catalog, source, workroom, work).goOn) return { nudge: false }
   return { nudge: true, notice: goOnNudgeOf(workTitleOf(catalog, read, work)), plugin: kit.id, work }
 }
 
@@ -241,7 +281,8 @@ export const workroomStallFrom = (
   workroom: string,
   facts: StallFacts,
   nowMs: number,
-): StallAnswer => workroomStallIn(catalog, readerOf(catalog, source, stallReadsOf(catalog)), workroom, facts, nowMs)
+): StallAnswer =>
+  workroomStallIn(catalog, source, readerOf(catalog, source, stallReadsOf(catalog)), workroom, facts, nowMs)
 
 // 停滞した AI に 1 度だけ送る文（title は作業の名前、ms は最後に呼ばれてからの長さ）
 const stallNoticeOf = (title: string, ms: number): string =>
@@ -249,3 +290,58 @@ const stallNoticeOf = (title: string, ms: number): string =>
   "Go on with it. If you are waiting for something matomezu does not know, such as a background task, keep waiting. " +
   "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
+
+// worktree 重複通知の組の片方: ワークルームの id workroom と名前 name、ほかのホストの参加者ならそのホストエイリアス host、フックが読んだブランチ branch（読めなければ無い）
+export interface WorktreeSide {
+  readonly workroom: string
+  readonly name: string
+  readonly host?: string
+  readonly branch?: string
+}
+
+// worktree 重複通知の答え: 編集した側 editor と、その worktree に居る側 other のそれぞれに送る文（送らない側は無い）。文を書いたプラグインは plugin
+export interface WorktreeNudgeAnswer {
+  readonly plugin: string
+  readonly editor?: string
+  readonly other?: string
+}
+
+// 読み口 source から、ワークルーム editor の参加者が、ワークルーム other の参加者の居る worktree を編集したときに、それぞれへ送る文。
+// 作業中の側は、その作業の aiNudgeRules が許すときだけ送る（作業が無ければ送る）。ほかのホストの側には文を作らない（同機ホストの、居るだけの AI には知らせない）
+export function worktreeNudgeFrom(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  editor: WorktreeSide,
+  other: WorktreeSide,
+): WorktreeNudgeAnswer {
+  const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const allowed = (side: WorktreeSide) => {
+    if (side.host !== undefined) return false
+    const work = workroomWorkIn(catalog, read, side.workroom)
+    return (
+      work === "unknown" || work.kind !== "working" || nudgeRulesIn(catalog, source, side.workroom, work.key).worktree
+    )
+  }
+  return {
+    plugin: kit.id,
+    ...(allowed(editor) ? { editor: worktreeEditorNoticeOf(other) } : {}),
+    ...(allowed(other) ? { other: worktreeOtherNoticeOf(editor) } : {}),
+  }
+}
+
+// 相手 side を名指す言い方（ほかのホストならホストエイリアスを添え、読めたブランチも添える）
+const worktreeSideOf = (side: WorktreeSide): string =>
+  `AI of workroom ${side.name}${side.host === undefined ? "" : ` on host ${side.host}`}` +
+  (side.branch ? ` (branch ${side.branch})` : "")
+
+// worktree 重複通知の、編集した側への文（other はその worktree に居る側）
+const worktreeEditorNoticeOf = (other: WorktreeSide): string =>
+  `You are editing files in a Git worktree where the ${worktreeSideOf(other)} is working too. ` +
+  "Before you go on editing there, ask that AI with send_message whether it edits the same worktree, and agree on who edits which files. " +
+  "If it only reads or consults there, go on. matomezu does not stop your edits and tells you this once for that AI."
+
+// worktree 重複通知の、その worktree に居る側への文（editor は編集した側）
+const worktreeOtherNoticeOf = (editor: WorktreeSide): string =>
+  `The ${worktreeSideOf(editor)} started editing files in the Git worktree where you are working. ` +
+  "If you edit files there too, agree with that AI with send_message on who edits which files. " +
+  "matomezu tells you this once for that AI."
