@@ -209,6 +209,9 @@ func Handler(o Options) http.Handler {
 	if o.Drawings == nil {
 		o.Drawings = NewDrawings()
 	}
+	if o.Hub != nil && o.URL != "" {
+		o.Hub.screenURL.Store(&o.URL)
+	}
 	mux := &lanRoutes{mux: http.NewServeMux(), lan: map[string]bool{}}
 	mux.Handle("GET /api/ping", o.auth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"version": o.Version, "pid": os.Getpid()})

@@ -41,7 +41,8 @@ type heldQueue struct {
 	wait    time.Duration // 次の間
 	drop    *heldDrop     // 送り直している最中の先頭を、戻ったら捨てる理由
 	label   string        // そのホストのホストエイリアス（常駐のログに書く）
-	reason  string        // 最後に常駐のログに書いた、届かない理由（空なら書いていない）
+	reason  string        // 最後に届かなかった理由（常駐のログに書いた物。空なら、まだ運んでいない）
+	screen  string        // 最後に窓が無いので断られたときの、そのホストの画面の URL（無ければ空）
 	since   time.Time     // 持ち始めた時刻（いまの物を持ってから。届き終わったら消える）
 	carried int           // 送り直して届いた数
 }
@@ -73,17 +74,17 @@ func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSen
 	if !h.HostStatus().Open {
 		return MessageSent{Reason: reasonHostClosed, Detail: h.notOpen()}
 	}
-	if sent, added := h.addHeldMessage(d, now, ""); added {
+	if sent, added := h.addHeldMessage(d, now, MessageSent{}); added {
 		return sent
 	}
 	c, base, ok := h.peerTarget(e, d.toHost)
 	if !ok {
-		sent, _ := h.addHeldMessage(d, now, reasonNoRoute)
+		sent, _ := h.addHeldMessage(d, now, MessageSent{Reason: reasonNoRoute})
 		return sent
 	}
 	sent, later := h.carryEnvelope(e, c, d.toHost, d.host, base, d.envelope)
 	if later {
-		sent, _ = h.addHeldMessage(d, now, sent.Reason)
+		sent, _ = h.addHeldMessage(d, now, sent)
 		return sent
 	}
 	if sent.OK {
@@ -93,12 +94,12 @@ func (h *Hub) carryOrHold(e *hostEntrance, d delivery, now time.Time) MessageSen
 }
 
 // addHeldMessage は、1 通 d を未配達のメッセージとして後ろに並べ、送り手への答えを返す。上限を超えたら持たずに断る。
-// reason は、いま運んで届かなかった理由。空なら運んでおらず、そのホストに持っている物があるときだけ並べる（added は、並べたか断ったか）
-func (h *Hub) addHeldMessage(d delivery, now time.Time, reason string) (sent MessageSent, added bool) {
+// failed は、いま運んで届かなかった答え（Reason と Screen を見る）。Reason が空なら運んでおらず、そのホストに持っている物があるときだけ並べる（added は、並べたか断ったか）
+func (h *Hub) addHeldMessage(d delivery, now time.Time, failed MessageSent) (sent MessageSent, added bool) {
 	q := &h.hostQueues
 	q.mu.Lock()
 	hq := q.held[d.toHost]
-	if reason == "" && (hq == nil || len(hq.items) == 0) {
+	if failed.Reason == "" && (hq == nil || len(hq.items) == 0) {
 		q.mu.Unlock()
 		return MessageSent{}, false
 	}
@@ -113,7 +114,8 @@ func (h *Hub) addHeldMessage(d delivery, now time.Time, reason string) (sent Mes
 		hq.since = now
 	}
 	hq.label = d.host
-	line := heldReasonLineLocked(d.toHost, hq, reason)
+	behind := failed.Reason == ""
+	line := heldReasonLineLocked(d.toHost, hq, failed)
 	if len(hq.items) >= heldMessagesMax {
 		q.mu.Unlock()
 		h.heldLog(line)
@@ -124,12 +126,13 @@ func (h *Hub) addHeldMessage(d delivery, now time.Time, reason string) (sent Mes
 	if !hq.sending && hq.timer == nil {
 		h.scheduleResendLocked(d.toHost, hq)
 	}
+	detail := heldDetail(hq.label, hq.reason, hq.screen, behind)
 	q.mu.Unlock()
 	h.heldLog(line)
 	if d.envelope.Cancel == "" {
 		h.tellPeers()
 	}
-	return MessageSent{OK: true, Queued: true, Delivers: aiwire.DeliversHostReturns}, true
+	return MessageSent{OK: true, Queued: true, Delivers: aiwire.DeliversHostReturns, Detail: detail}, true
 }
 
 // retry は、送り直してみる最初の間（first）か上限（q.mu を持って呼ぶ）
@@ -202,7 +205,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	if later && drop == nil {
 		hq.sending = false
 		h.scheduleResendLocked(hostID, hq)
-		line := heldReasonLineLocked(hostID, hq, sent.Reason)
+		line := heldReasonLineLocked(hostID, hq, sent)
 		q.mu.Unlock()
 		h.heldLog(line)
 		return false
@@ -291,9 +294,14 @@ func (h *Hub) heldLog(line string) {
 	fmt.Fprintln(w, stamp(), "held messages:", line)
 }
 
-// heldReasonLineLocked は、ホスト hostID への持っている物が、理由 reason で届かなかったとき: 前に書いた理由と違えば覚え、ログに書く 1 行を返す（同じなら空。q.mu を持って呼ぶ）
-func heldReasonLineLocked(hostID string, hq *heldQueue, reason string) string {
-	if reason == "" || reason == hq.reason {
+// heldReasonLineLocked は、ホスト hostID への持っている物が、答え failed（Reason と Screen）で届かなかったとき: 理由を覚え、前の理由と違えばログに書く 1 行を返す（同じなら空。q.mu を持って呼ぶ）
+func heldReasonLineLocked(hostID string, hq *heldQueue, failed MessageSent) string {
+	reason := failed.Reason
+	if reason == "" {
+		return ""
+	}
+	hq.screen = failed.Screen
+	if reason == hq.reason {
 		return ""
 	}
 	was := hq.reason
@@ -303,6 +311,25 @@ func heldReasonLineLocked(hostID string, hq *heldQueue, reason string) string {
 		line += " (before: " + was + ")"
 	}
 	return line
+}
+
+// heldDetail は、ホスト label への 1 通を持ったときの、送り手の AI への答えの文: 届かない理由 reason（screen は、窓が無いときの、そのホストの画面の URL）。
+// behind なら、先に持っている物の後ろに並べた（理由は、先の物が届かなかった理由）
+func heldDetail(label, reason, screen string, behind bool) string {
+	why := "host " + label + " cannot be reached now"
+	switch reason {
+	case reasonNoWindow:
+		why = "the user of host " + label + " has no matomezu screen open now"
+		if screen != "" {
+			why += " (on that machine, the screen of the matomezu it runs is at " + screen + "; the user can open it there)"
+		}
+	case reasonNoAnswer:
+		why = "host " + label + " did not answer"
+	}
+	if behind {
+		return "earlier messages to host " + label + " wait to be sent again (" + why + "); this one waits behind them and is sent after them"
+	}
+	return why + "; this host keeps the message and sends it again when that host can take it"
 }
 
 // shortID は、ホスト id の頭 8 字（常駐のログで、ホストエイリアスの似たホストを見分ける）
