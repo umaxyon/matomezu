@@ -18,8 +18,9 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Until PR": "PR을 만들 때까지",
   "@matomezu/workflow:Until merge": "기본 브랜치 병합을 확인할 때까지",
   "@matomezu/workflow:Immediate": "변경 사항이 즉시 적용됩니다.",
-  "@matomezu/workflow:Save timing":
-    "진행 중인 티켓에도 적용됩니다. AI가 다음에 읽을 때 새 지침을 받습니다. 이미 보낸 확인 요청은 바뀌지 않습니다.",
+  "@matomezu/workflow:Save timing": "진행 중인 티켓에도 적용됩니다.",
+  "@matomezu/workflow:Next read": "AI가 다음에 읽을 때 새 지침을 받습니다.",
+  "@matomezu/workflow:Sent requests": "이미 보낸 확인 요청은 바뀌지 않습니다.",
   "@matomezu/workflow:PR help":
     "AI가 GitHub CLI(gh)나 연동 기능으로 PR을 만들 수 없으면 사용자가 만듭니다. 해당 PR의 병합을 AI에 명시적으로 요청하지 않으면 사용자가 병합합니다.",
   "@matomezu/workflow:git commit": "git commit",

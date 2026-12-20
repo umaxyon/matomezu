@@ -18,10 +18,12 @@ export const WORKFLOW_MESSAGES = defineMessages({
   "Until PR": { en: "Until the PR is opened", ja: "PR を提出するまで" },
   "Until merge": { en: "Until the merge into main is confirmed", ja: "本線へのマージを確認するまで" },
   Immediate: { en: "Changes take effect immediately.", ja: "切り替えるとすぐに反映されます。" },
-  "Save timing": {
-    en: "Also applies to active tickets. AIs get the new instructions on their next read. Existing review requests stay unchanged.",
-    ja: "作業中のチケットも対象です。AI への指示は次に読み込んだときに変わります。すでに送った確認依頼は変わりません。",
+  "Save timing": { en: "Also applies to active tickets.", ja: "作業中のチケットも対象です。" },
+  "Next read": {
+    en: "AIs get the new instructions on their next read.",
+    ja: "AI への指示は次に読み込んだときに変わります。",
   },
+  "Sent requests": { en: "Existing review requests stay unchanged.", ja: "すでに送った確認依頼は変わりません。" },
   "PR help": {
     en: "The AI opens a PR via GitHub CLI (gh) or another integration. If it cannot, you open it. You merge unless you explicitly ask the AI to merge that PR.",
     ja: "AI が GitHub CLI（gh）や連携機能で PR を作れない場合は、利用者が作ります。対象の PR を明示して AI に頼んだ場合を除き、利用者がマージします。",

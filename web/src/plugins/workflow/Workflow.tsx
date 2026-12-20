@@ -3,8 +3,10 @@ import { useId, useLayoutEffect, useRef, useState } from "react"
 import { NO_RECORD } from "../../plugin-api"
 import {
   useActions,
+  useAllowedOn,
   useCommand,
   useCoreCatalog,
+  useHoldUnfinished,
   useMessages,
   usePluginState,
   useRecord,
@@ -22,6 +24,7 @@ import {
   Problem,
   Switch,
   TextArea,
+  useAnchorsScroll,
   useWorkroomRows,
 } from "../base/ui"
 import { kit } from "./kit"
@@ -41,6 +44,7 @@ import {
   guardsOf,
   isCommon,
   LIMIT,
+  PROJECT,
   PROJECT_SCENES,
   promptsFor,
   reviewTime,
@@ -116,6 +120,8 @@ export function Workflow({
   const radio = useId()
   const list = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
+  const listScroll = useAnchorsScroll(kit.name("steps"))
+  const panelScroll = useAnchorsScroll(kit.name("editor"))
   const [problem, setProblem] = useState("")
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -149,6 +155,20 @@ export function Workflow({
     on: draft.on ?? enabled(settings, scene),
     review: draft.review ?? settings.review ?? ("before" as const),
   }
+  const allowed = useAllowedOn(SAVE.id, { project, change }).ok
+  const saved = promptText(current, scene, target)
+  const settle = useHoldUnfinished(
+    kit,
+    {
+      on: { record: { kind: PROJECT, id: project } },
+      form: edit ? JSON.stringify([scene, git, target?.program, target?.model]) : "closed",
+    },
+    saved,
+    draft.text ?? saved,
+    restored => {
+      if (edit && allowed) setDraft({ ...draft, git, text: restored })
+    },
+  )
   const preview = changed(settings, change) ?? settings
   const view = isCommon(scene) ? local : preview
   const review = reviewTime(view)
@@ -184,6 +204,7 @@ export function Workflow({
     0,
   )
   const reset = () => {
+    settle()
     put(undefined)
     setPending(undefined)
     setProblem("")
@@ -207,6 +228,7 @@ export function Workflow({
     if (!result.ok) setProblem(t(refusalMessage(catalog, result, kit.message("Failed"))))
   }
   async function save() {
+    if (!allowed) return
     if (stale) return
     setSaving(true)
     const result = await actions.performConfirmed(SAVE.id, { project, change })
@@ -300,6 +322,7 @@ export function Workflow({
         <button
           type="button"
           role="switch"
+          disabled={!allowed}
           aria-label={title(s)}
           aria-checked={on}
           className={styles.toggle}
@@ -327,7 +350,13 @@ export function Workflow({
   const dismiss = () => leave()
   return (
     <div className={styles.screen}>
-      <div className={styles.scroll} ref={list}>
+      <div
+        className={styles.scroll}
+        ref={el => {
+          list.current = el
+          return listScroll(el)
+        }}
+      >
         <div className={styles.content}>
           <header className={styles.row}>
             <b>{t("Workflow")}</b>
@@ -365,7 +394,7 @@ export function Workflow({
       {confirming && (
         <Confirm
           message={t("Save workflow")}
-          detail={[t("Save timing")]}
+          detail={[t("Save timing"), t("Next read"), t("Sent requests")]}
           ok={t("Save")}
           cancel={t("Cancel")}
           onCancel={() => setConfirming(false)}
@@ -376,7 +405,14 @@ export function Workflow({
         />
       )}
       {edit && (
-        <section ref={panel} className={styles.panel} aria-label={title(scene)}>
+        <section
+          ref={el => {
+            panel.current = el
+            return panelScroll(el)
+          }}
+          className={styles.panel}
+          aria-label={title(scene)}
+        >
           <div className={styles.row}>
             <b>{title(scene)}</b>
             {scene === "review" ? (
@@ -384,7 +420,7 @@ export function Workflow({
                 <label key={time}>
                   <input
                     type="radio"
-                    disabled={saving}
+                    disabled={!allowed || saving}
                     name={radio}
                     checked={review === time}
                     onChange={() => setDraft({ ...draft, review: time })}
@@ -410,7 +446,7 @@ export function Workflow({
                     type="radio"
                     name={radio}
                     checked={!!view.prOnly === only}
-                    disabled={saving}
+                    disabled={!allowed || saving}
                     onChange={() => setDraft({ ...draft, git, prOnly: only })}
                   />
                   {t(only ? "Until PR" : "Until merge")}
@@ -450,7 +486,7 @@ export function Workflow({
           {!editing && (
             <div className={styles.row}>
               <span>{t("Using text from {name}", { name: inherited?.target?.program ?? t("Default") })}</span>
-              <ActionButton disabled={saving} onClick={() => setDraft({ ...draft, git, text })}>
+              <ActionButton disabled={!allowed || saving} onClick={() => setDraft({ ...draft, git, text })}>
                 {t("Write")}
               </ActionButton>
             </div>
@@ -460,7 +496,7 @@ export function Workflow({
             aria-label={title(scene)}
             rows={6}
             maxLength={LIMIT}
-            readOnly={!editing || saving}
+            readOnly={!allowed || !editing || saving}
             value={text}
             onChange={e => setDraft({ ...draft, git, text: e.target.value })}
           />
@@ -473,7 +509,9 @@ export function Workflow({
                   <Switch
                     label={t(guard)}
                     checked={guarded(settings, guard)}
-                    disabled={guarding || (scene === "review" && (review === "never" || local.review === "never"))}
+                    disabled={
+                      !allowed || guarding || (scene === "review" && (review === "never" || local.review === "never"))
+                    }
                     onChange={on => void switchGuard(guard, on)}
                   />
                   <span>{t(guard)}</span>
@@ -510,7 +548,7 @@ export function Workflow({
               <div className={styles.row}>
                 {editing && (
                   <ActionButton
-                    disabled={value == null || saving}
+                    disabled={!allowed || value == null || saving}
                     onClick={() => setDraft({ ...draft, git, text: null })}
                   >
                     {t(target ? "Inherit" : "Reset")}
@@ -522,7 +560,7 @@ export function Workflow({
                 </ActionButton>
                 <ActionButton
                   primary
-                  disabled={!dirty || saving || stale || (value != null && !value.trim())}
+                  disabled={!allowed || !dirty || saving || stale || (value != null && !value.trim())}
                   onClick={() => setConfirming(true)}
                 >
                   {t("Save")}

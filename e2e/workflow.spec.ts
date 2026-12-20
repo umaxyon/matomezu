@@ -304,3 +304,25 @@ test("Git なしは結果報告と確認が一つ。郵便送信の表示は確�
   await button("完了する").click()
   await expect(board.getByRole("textbox")).toHaveValue(/ticket-complete/)
 })
+
+test("窓を読み直して場面を選び直すと指示の書きかけが戻り、破棄した文は戻らない", async ({ page }) => {
+  const { button, board } = await openWorkflow(page)
+  const name = "チケットを受けた"
+  const text = board.getByRole("textbox", { name })
+  await button(name).click()
+  await text.fill("この場面の下書き")
+  await page.reload()
+  await boardEntered(board)
+  if (!(await button(name).isVisible())) {
+    await showStoryMap(board)
+    await board.getByRole("button", { name: "ワークフロー", exact: true }).click()
+  }
+  await button(name).click()
+  await expect(text).toHaveValue("この場面の下書き")
+  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toHaveLength(0)
+  const sheet = board.getByRole("region", { name })
+  await sheet.getByRole("button", { name: "閉じる" }).click()
+  await sheet.getByRole("button", { name: "確定" }).click()
+  await button(name).click()
+  await expect(text).not.toHaveValue("この場面の下書き")
+})

@@ -18,8 +18,9 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:Until PR": "Até abrir o PR",
   "@matomezu/workflow:Until merge": "Até confirmar o merge na branch principal",
   "@matomezu/workflow:Immediate": "As alterações entram em vigor imediatamente.",
-  "@matomezu/workflow:Save timing":
-    "Também se aplica aos tickets em andamento. A IA receberá as instruções na próxima leitura. Os pedidos de revisão enviados não mudam.",
+  "@matomezu/workflow:Save timing": "Também se aplica aos tickets em andamento.",
+  "@matomezu/workflow:Next read": "A IA receberá as instruções na próxima leitura.",
+  "@matomezu/workflow:Sent requests": "Os pedidos de revisão enviados não mudam.",
   "@matomezu/workflow:PR help":
     "A IA abre o PR com GitHub CLI (gh) ou outra integração. Se não puder, você abre. Você faz o merge, salvo se pedir explicitamente à IA para fazer o merge desse PR.",
   "@matomezu/workflow:git commit": "git commit",
