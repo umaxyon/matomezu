@@ -176,8 +176,10 @@ export interface Stage {
   editing: StageEditing
   // 初めの位置で表示領域の左上に置く紙の点（中身の載った印刷区画の左上。ビューが知らせる。開くたびに捨て、知らせるまでは null で紙の左上）
   start: Point | null
-  // 開いてから、まだ利用者もコマンドも見え方を動かしておらず、初めの位置に合わせ終えていないか（start と広さが届いたら合わせて下ろす）
+  // 開いてから、まだ利用者もコマンドも見え方を動かしておらず、初めの位置に合わせ終えていないか（start と広さが届き、表示領域を測ったら合わせて下ろす）
   starting: boolean
+  // 開いてから表示領域を測ったか（開くとページ一覧などの出入りで表示領域の幅が変わるので、測ってから初めの位置に合わせる）
+  measured: boolean
 }
 
 // 紙を置く位置（表示領域の左上から）と、倍率をかける前の大きさ（可変ページは、プレゼンテーションが知らせた広さ。areaOf）
@@ -223,6 +225,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
     editing: NOT_EDITING,
     start: null,
     starting: false,
+    measured: false,
   }
 }
 

@@ -12,9 +12,11 @@ import {
   NO_PAPER,
   NO_SHIFT,
   newStage,
+  ORIGIN,
   openedPage,
   paperOf,
   placement,
+  type Stage,
   shownPageId,
   toPaper,
 } from "../../web/src/core/stage"
@@ -36,6 +38,13 @@ const pageOf = (opened: Parameters<typeof openedPage>[0]) => {
   const page = openedPage(opened)
   if (page === NO_PAGE) throw new Error("no page")
   return page
+}
+
+// 紙を置く位置（紙を置いていなければ落とす）
+function placed(stage: Stage) {
+  const at = placement(stage)
+  if (at === "none") throw new Error("no paper")
+  return at
 }
 
 describe("stage", () => {
@@ -101,9 +110,18 @@ describe("stage", () => {
     const mid = { x: small.w / 2, y: small.h / 2 }
     expect(toPaper(zoomTo(s, 0.75), mid)).toEqual(toPaper(s, mid))
     expect(zoomTo(s, 1)).toBe(s)
+    // 紙の幅が入らない表示領域なので、戻すと幅が入る倍率で左右の真ん中
     const home = resetView(big)
-    expect(home).toMatchObject({ zoom: 1, pan: { x: 0, y: 0 } })
+    const fitted = Math.floor(((small.w - 48) / sheetOf(s).w) * 100) / 100
+    expect(home.zoom).toBe(fitted)
+    expect(placed(home).x).toBeCloseTo((small.w - sheetOf(s).w * fitted) / 2)
+    expect(placed(home).y).toBe(MARGIN)
     expect(resetView(home)).toBe(home)
+    // 入る表示領域なら、倍率 1 で紙の左上
+    const wide = { w: sheetOf(s).w + 2 * MARGIN, h: small.h }
+    const wideHome = resetView(resize(big, wide))
+    expect(wideHome).toMatchObject({ zoom: 1, pan: { x: 0, y: 0 } })
+    expect(resetView(wideHome)).toBe(wideHome)
   })
 
   test("何も開いていないステージは、紙が無く、ずらせない", () => {
@@ -230,8 +248,9 @@ test("位置をデータに持たないプレゼンテーションが、描く�
 test("開いたばかりのページは、知らせた初めの位置（start）を表示領域の左上に置く。紙の左上でなければ広さが届くまで待ち、動かしたあとや開き直すまでは合わせない", () => {
   const page = drawingPage("p1", { orientation: "portrait" })
   const book = testBook("b1", "見本", [page])
-  const view = { w: 400, h: 300 }
-  const opened = resize(openBook(CORE_CATALOG, newStage("s1"), book), view)
+  const first = openBook(CORE_CATALOG, newStage("s1"), book)
+  const view = { w: sheetOf(first).w + 2 * MARGIN, h: 300 } // 紙の幅がちょうど入る
+  const opened = resize(first, view)
   const sheet = sheetOf(opened)
   const area = { w: sheet.w * 3, h: sheet.h * 2 }
   const start = { x: sheet.w, y: sheet.h }
@@ -248,11 +267,12 @@ test("開いたばかりのページは、知らせた初めの位置（start）
   expect(resetView(later).pan).toEqual({ x: -sheet.w * 2, y: 0 })
   // 合わせる前に動かせば、合わせない
   const panned = panBy(opened, -10, -10)
-  expect(setStart(setArea(panned, area), start).pan).toEqual({ x: -10, y: -10 })
+  expect(panned.starting).toBe(false)
+  expect(setStart(setArea(panned, area), start).pan).toEqual(panned.pan)
   // 紙の左上なら、広さを待たずに印を消す
   expect(setStart(opened, { x: 0, y: 0 }).starting).toBe(false)
   // 開き直せば、また合わせる
-  const reopened = openBook(CORE_CATALOG, { ...newStage("s1"), view }, book)
+  const reopened = resize(openBook(CORE_CATALOG, { ...newStage("s1"), view }, book), view)
   expect(setStart(setArea(reopened, area), start).pan).toEqual(reached.pan)
 })
 
@@ -260,15 +280,16 @@ test("開いていたページが無くなって隣のページを開いたと�
   const p1 = drawingPage("p1", { orientation: "portrait" })
   const p2 = { ...p1, id: "p2", title: "ページ 2" }
   const book = testBook("b1", "見本", [p1, p2])
-  const view = { w: 400, h: 300 }
-  const opened = resize(openBook(CORE_CATALOG, newStage("s1"), book), view)
+  const first = openBook(CORE_CATALOG, newStage("s1"), book)
+  const view = { w: sheetOf(first).w + 2 * MARGIN, h: 300 } // 紙の幅がちょうど入る
+  const opened = resize(first, view)
   const sheet = sheetOf(opened)
   const area = { w: sheet.w * 2, h: sheet.h * 2 }
   const start = { x: sheet.w, y: sheet.h }
   const settledAt = panBy(setStart(setArea(opened, area), start), 50, 50)
   const removed = followBook(CORE_CATALOG, settledAt, { ...book, lineup: [p2] }, book)
   expect([shownPageId(removed.opened), removed.starting, removed.pan]).toEqual(["p2", true, { x: 0, y: 0 }])
-  expect(setStart(setArea(removed, area), start).pan).toEqual({ x: -sheet.w, y: -sheet.h })
+  expect(setStart(setArea(resize(removed, view), area), start).pan).toEqual({ x: -sheet.w, y: -sheet.h })
   // 印刷プレビューを開けば印を下ろし、閉じて知らせが届いても合わせない
   const previewed = openPrintPreview(opened)
   expect(previewed.starting).toBe(false)
@@ -276,6 +297,53 @@ test("開いていたページが無くなって隣のページを開いたと�
   // 印刷プレビューの間に戻すと、並べた広さの左上
   const reached = setStart(setArea(opened, area), start)
   expect(resetView(panBy(openPrintPreview(reached), -10, -10)).pan).toEqual({ x: 0, y: 0 })
+})
+
+test("開いたとき、紙 1 枚の幅が表示領域に入らなければ、幅が入る倍率で左右の真ん中に置き、上は余白の所。縦は見ず、入れば今の倍率のまま。測るまで待ち、測り直しでは変えない", () => {
+  const p1 = drawingPage("p1")
+  const p2 = { ...p1, id: "p2", title: "ページ 2" }
+  const book = testBook("b1", "見本", [p1, p2])
+  const opened = openBook(CORE_CATALOG, newStage("s1"), book)
+  const sheet = sheetOf(opened)
+  const narrow = { w: 900, h: 300 }
+  // 初めの位置が届いても、開いてから表示領域を測るまでは合わせない
+  const early = setStart(opened, ORIGIN)
+  expect([early.starting, early.zoom]).toEqual([true, 1])
+  const fitted = resize(early, narrow)
+  const zoom = Math.floor(((narrow.w - 48) / sheet.w) * 100) / 100
+  expect([fitted.starting, fitted.zoom]).toEqual([false, zoom])
+  const at = placed(fitted)
+  expect(at.x).toBeCloseTo((narrow.w - sheet.w * zoom) / 2)
+  expect(at.y).toBe(MARGIN)
+  expect(at.x + sheet.w * zoom).toBeLessThanOrEqual(narrow.w)
+  // 開いたあとに表示領域が変わっても、倍率は変えない
+  expect(resize(fitted, { w: 600, h: 300 }).zoom).toBe(zoom)
+  // 測ったあとに初めの位置が届いても同じ
+  expect(setStart(resize(opened, narrow), ORIGIN)).toMatchObject({ zoom, pan: fitted.pan })
+  // 縦は見ない: 幅が入れば、高さが入らなくても倍率 1 で紙の左上
+  const short = { w: sheet.w + 2 * MARGIN, h: 200 }
+  expect(setStart(resize(opened, short), ORIGIN)).toMatchObject({ zoom: 1, pan: ORIGIN, starting: false })
+  // 次のページを開くと、今の倍率を保ち、入らなければ縮める
+  const next = (stage: Stage) => setStart(resize(openPage(CORE_CATALOG, stage, book, "p2"), narrow), ORIGIN)
+  expect(next(zoomTo(fitted, 0.5)).zoom).toBe(0.5)
+  expect(next(zoomTo(fitted, 1.5)).zoom).toBe(zoom)
+  // 戻すは倍率 1 から同じに決める
+  expect(resetView(zoomTo(fitted, 0.5))).toMatchObject({ zoom, pan: fitted.pan })
+})
+
+test("紙が何枚も並ぶページは、初めの位置の紙 1 枚の幅で決め、その紙を左右の真ん中に置く", () => {
+  const page = drawingPage("p1")
+  const book = testBook("b1", "見本", [page])
+  const opened = openBook(CORE_CATALOG, newStage("s1"), book)
+  const sheet = sheetOf(opened)
+  const narrow = { w: 900, h: 600 }
+  const start = { x: sheet.w, y: sheet.h }
+  const reached = setStart(setArea(resize(opened, narrow), { w: sheet.w * 3, h: sheet.h * 2 }), start)
+  const zoom = Math.floor(((narrow.w - 48) / sheet.w) * 100) / 100
+  expect(reached.zoom).toBe(zoom)
+  const at = placed(reached)
+  expect(at.x + start.x * zoom).toBeCloseTo((narrow.w - sheet.w * zoom) / 2)
+  expect(at.y + start.y * zoom).toBeCloseTo(MARGIN)
 })
 
 describe("バインダ（スライド）を開く", () => {

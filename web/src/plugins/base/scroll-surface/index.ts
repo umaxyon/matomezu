@@ -7,6 +7,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Opened, openedPage } from "../../../core/stage"
+import { FIT_PAD } from "../../../core/viewport"
 import type { CommandActions, CommandContext } from "../../../store/commands/def"
 import { fitZoomOf } from "./geometry"
 import { SURFACE_ASK, SURFACE_SEEN } from "./states"
@@ -30,8 +31,6 @@ export function scrollSurfaceOf(catalog: CoreCatalog, opened: Opened | typeof NO
   const presentation = catalog.presentations.get(catalog.pageTypes.get(o.type)?.presentation ?? "")
   return presentation?.paper === false && presentation.scrollSurface === true
 }
-
-const FIT_PAD = 24 // 全体を収めるときに、中身の周りに残す見える所の余白（px。base/zoom と同じ）
 
 // 倍率を zoom にして、中身の左上を出すようにビューに頼む（1 回のコマンドの書き込みにまとめる）
 function zoomToStart(ctx: CommandContext, a: CommandActions, zoom: number): void {
