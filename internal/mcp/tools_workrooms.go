@@ -124,7 +124,7 @@ const sendMessageDescription = "Send a message to another AI that has joined mat
 	"With host, it goes to a workroom on a host this host is paired with (list_workrooms gives the names); it is refused with unknown-host when no paired host has that name, " +
 	"unreachable when that host did not take it (it did not arrive), " +
 	"protocol-mismatch when that host's matomezu keeps another protocol (it did not arrive; the detail says which host to update with matomezu update), and host-closed when this host does not connect to other hosts now. " +
-	"When that host cannot be reached, does not answer, or its user has no matomezu screen open, it is not refused: it answers delivers: host-returns, and this host keeps it and sends it again when that host is back (do not send it again yourself). " +
+	"When that host cannot be reached, does not answer, or its user has no matomezu screen open, it is not refused: it answers delivers: host-returns, and this host keeps it and sends it again when that host is back (do not send it again yourself); its detail tells why it waits (when that host's user has no screen open, the address of the screen to open on that machine: tell your user). " +
 	"When this host drops a kept message (such as after 24 hours, or when that host refuses it then), you are told why. " +
 	"It is refused with rally-limit when you and that AI have sent each other too many messages while neither user talked to you (the limit is set by the host that receives it): it is not delivered, and that AI is told too, unless the message would have waited for that host's user. " +
 	"matomezu keeps it until that AI takes it: its turn starts with the message when its program can be woken (such as Claude Code with matomezu's plugin), otherwise it comes with that AI's next matomezu call. " +
@@ -185,5 +185,16 @@ func sendMessage(c *conn, args map[string]any) (string, bool) {
 	if alive != "alive" && alive != "lapsed" {
 		alive = "unknown" // 古い版の常駐や、届かず未配達のメッセージ（ホスト接続待ち）として持った物は、生きているかを答えない
 	}
-	return `{"ok":true,"queued":true,"delivers":"` + delivers + `","alive":"` + alive + `"}`, false
+	answer := struct {
+		OK       bool   `json:"ok"`
+		Queued   bool   `json:"queued"`
+		Delivers string `json:"delivers"`
+		Alive    string `json:"alive"`
+		Detail   string `json:"detail,omitempty"` // 届かずに持った理由（受けるホストに窓が無いなら、その画面の URL も）
+	}{OK: true, Queued: true, Delivers: delivers, Alive: alive}
+	if delivers == aiwire.DeliversHostReturns {
+		answer.Detail = done.Detail
+	}
+	b, _ := json.Marshal(answer)
+	return string(b), false
 }

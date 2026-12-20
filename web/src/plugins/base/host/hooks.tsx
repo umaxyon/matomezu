@@ -151,7 +151,14 @@ export interface PeerLive {
   acceptsPluginMessages: boolean | typeof PEER_UNKNOWN // 相手が、このホストからのプラグインメッセージを許可しているか
   enabledPlugins: readonly EnabledPlugin[] | typeof PEER_UNKNOWN // 相手の有効のプラグインの id と版（ビルトインプラグインも。その版は相手の matomezu の版）
   heldMessages: readonly HeldMessage[] // このホストの AI が送って、そのホストへ届かず、このホストが送り直しを待つ物（送った順）
+  heldWhy: HeldWhy | typeof NOT_TOLD // 未配達のメッセージが最後に届かなかった理由（まだ運んでいなければ NOT_TOLD）
 }
+
+// 未配達のメッセージが最後に届かなかった理由（知らない理由は、つながらない、として扱う）: 相手に窓が無い（screen は相手のマシンの上の画面の URL）・つながらない・答えが無い
+export type HeldWhy =
+  | { kind: "no-window"; screen: string | typeof NOT_TOLD }
+  | { kind: "unreachable" }
+  | { kind: "no-answer" }
 
 // 未配達のメッセージ 1 通: 封筒の id・送り手と送り先のワークルームの名前・本文の頭・送った時刻（ISO 8601）
 interface HeldMessage {
@@ -205,6 +212,14 @@ const pluginsOf = (l: GivenPeers["paired"][number]): Pick<PeerLive, "acceptsPlug
 
 const told = (s: string | undefined): string | typeof NOT_TOLD => (s === undefined || s === "" ? NOT_TOLD : s)
 
+// heldWhyOf は、常駐が送った、届かなかった理由の、画面の形（知らない理由は、つながらない）
+const heldWhyOf = (w: { reason: string; screen?: string }): HeldWhy =>
+  w.reason === "no-window"
+    ? { kind: "no-window", screen: told(w.screen) }
+    : w.reason === "no-answer"
+      ? { kind: "no-answer" }
+      : { kind: "unreachable" }
+
 // ホストが渡すほかのホストの様子 p の、プラグインに渡す形
 const peersOf = (p: GivenPeers): HostPeers => ({
   paired: p.paired.map(l => ({
@@ -220,6 +235,7 @@ const peersOf = (p: GivenPeers): HostPeers => ({
     avatar: l.avatar || NO_AVATAR,
     ...pluginsOf(l),
     heldMessages: l.heldMessages ?? [],
+    heldWhy: l.heldWhy ? heldWhyOf(l.heldWhy) : NOT_TOLD,
   })),
   found: p.found.map((f: GivenFound) => ({
     ...f,

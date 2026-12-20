@@ -250,6 +250,8 @@ export const HostPeersSchema = z.object({
       heldMessages: z
         .array(z.object({ id: z.string(), from: z.string(), to: z.string(), gist: z.string(), sentAt: z.string() }))
         .optional(),
+      // 未配達のメッセージが最後に届かなかった理由（no-window・unreachable・no-answer）と、no-window のときの相手の画面の URL（まだ運んでいなければ送らない）
+      heldWhy: z.object({ reason: z.string(), screen: z.string().optional() }).optional(),
     }),
   ),
   found: z.array(
