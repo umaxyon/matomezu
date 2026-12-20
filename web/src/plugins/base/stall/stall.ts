@@ -38,11 +38,11 @@ export const UserWaitSchema = z.discriminatedUnion("kind", [
 
 export type UserWait = z.output<typeof UserWaitSchema>
 
-// 作業中の AI に送る催促のうち、送ってよい物（merge: マージ催促、goOn: 続行催促と停滞の知らせ、worktree: worktree 重複通知）
+// 作業中の AI に送る催促のうち、送ってよい物（merge: マージ催促、goOn: 続行催促と停滞の知らせ、worktree: worktree 重複通知。答えない種類は止めない）
 interface NudgeRules {
   readonly merge: boolean
   readonly goOn: boolean
-  readonly worktree: boolean
+  readonly worktree?: boolean
 }
 
 declare module "../../../core/catalog" {
@@ -70,7 +70,11 @@ function nudgeRulesIn(
     const port = subject.aiNudgeRules
     if (!port) continue
     const got = port.rulesFor(workroom, work, readerOf(catalog, source, port.reads))
-    rules = { merge: rules.merge && got.merge, goOn: rules.goOn && got.goOn, worktree: rules.worktree && got.worktree }
+    rules = {
+      merge: rules.merge && got.merge,
+      goOn: rules.goOn && got.goOn,
+      worktree: rules.worktree !== false && got.worktree !== false,
+    }
   }
   return rules
 }
