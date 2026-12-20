@@ -38,7 +38,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
   // AI がクローズリクエストで利用者の答えを待つ
   const asked = await aiPerform(
     page,
-    { action: "@matomezu/base:close-request-open", args: { title: "待つ確かめ 済み" } },
+    { action: "@matomezu/base:close-request-open", args: { title: "待つ確かめ 済み", checked: [], unchecked: [] } },
     headers,
   )
   expect(asked.ok).toBe(true)
