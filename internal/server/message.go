@@ -90,6 +90,9 @@ type MessageSent struct {
 	Alive  string `json:"alive,omitempty"`
 	Reason string `json:"reason,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// Screen は、受けたホストが窓が無いので断ったとき（no-window）の、そのホストの画面の URL（そのマシンの上の物。ホストどうしの答えだけが持つ。
+	// 送り手のホストは、持っている間の答えと画面に出す。この項目を知らない版の受け手は書かない）
+	Screen string `json:"screen,omitempty"`
 	// Result は、返事を受けたレシーバーの結果（返事のときだけ）
 	Result json.RawMessage `json:"result,omitempty"`
 }

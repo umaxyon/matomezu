@@ -177,7 +177,7 @@ func (h *Hub) postEnvelope(e *hostEntrance, c *http.Client, hostID, base string,
 	if err := json.Unmarshal(b, &sent); err != nil {
 		return MessageSent{}, fmt.Errorf("the answer could not be read: %w", err)
 	}
-	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail}
+	out := MessageSent{OK: sent.OK, Queued: sent.Queued, Reason: sent.Reason, Detail: sent.Detail, Screen: sent.Screen}
 	if out.OK {
 		out.Delivers = aiwire.KnownDelivers(sent.Delivers) // 古い版の相手は、いつ渡るかを答えない
 		if sent.AwaitsUser {
@@ -250,6 +250,15 @@ const envelopeIDMax = 128
 
 func fitsName(s string) bool { return s != "" && utf8.RuneCountInString(s) <= workroomNameMax }
 
+// noWindowDetail は、窓が無いので封筒を断った理由の文（screen は、受けたホストの画面の URL。無ければ空）
+func noWindowDetail(screen string) string {
+	at := ""
+	if screen != "" {
+		at = " (its screen is at " + screen + " on that machine)"
+	}
+	return "the user of the receiving host has no matomezu screen open now" + at + ", so it did not arrive (it may be sent again after the screen is open)"
+}
+
 // receiveEnvelope は、ほかのホストから届いた封筒 env を、送り先のワークルームの参加者のキューに入れる（同じ id は 1 通にする）
 func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	e := h.entrance.Load()
@@ -267,7 +276,11 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 			label, _, _ := e.peers.labelOf(env.From.Host)
 			h.heldLog(fmt.Sprintf("refused a message from host %s (%s): no window is open; it is sent again after a window opens (this is written once until then)", label, shortID(env.From.Host)))
 		}
-		return MessageSent{Reason: reasonNoWindow, Detail: "the user of the receiving host has no matomezu screen open now, so it did not arrive (it may be sent again after the screen is open)"}
+		screen := ""
+		if u := h.screenURL.Load(); u != nil {
+			screen = *u
+		}
+		return MessageSent{Reason: reasonNoWindow, Detail: noWindowDetail(screen), Screen: screen}
 	}
 	if env.Receiver != nil {
 		return h.receiveFromHost(e, env)

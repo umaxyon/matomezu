@@ -84,8 +84,15 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	closeWindows(b)
 	slowRetries(a)
 	alog, blog := heldLogOf(a), heldLogOf(b)
-	for _, text := range []string{"1 通目", "2 通目"} {
-		if sent := sendTo(t, as.URL, s1, lb, "s2", text); !sent.OK || !sent.Queued || sent.Delivers != aiwire.DeliversHostReturns {
+	screen := "http://127.0.0.1:5399/"
+	b.screenURL.Store(&screen)
+	// 送り手の AI への答えは、届かない理由と、受けるホストの画面の URL を言う（2 通目は、先の物の後ろに並んだと言う）
+	wantDetails := []string{
+		"the user of host " + lb + " has no matomezu screen open now (on that machine, the screen of the matomezu it runs is at " + screen + "; the user can open it there); this host keeps the message and sends it again when that host can take it",
+		"earlier messages to host " + lb + " wait to be sent again (the user of host " + lb + " has no matomezu screen open now (on that machine, the screen of the matomezu it runs is at " + screen + "; the user can open it there)); this one waits behind them and is sent after them",
+	}
+	for i, text := range []string{"1 通目", "2 通目"} {
+		if sent := sendTo(t, as.URL, s1, lb, "s2", text); !sent.OK || !sent.Queued || sent.Delivers != aiwire.DeliversHostReturns || sent.Detail != wantDetails[i] {
 			t.Fatalf("sent %s = %+v", text, sent)
 		}
 	}
@@ -125,7 +132,7 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	if got := b.receiveEnvelope(env); !got.OK || !got.AwaitsUser || got.Delivers != aiwire.DeliversUnknown {
 		t.Fatalf("received = %+v", got)
 	}
-	a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
+	a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, time.Now(), MessageSent{Reason: reasonUnreachable})
 	a.resendHeldMessages(b.selfHostID(), true)
 	if n := heldCount(a); n != 0 {
 		t.Fatalf("held = %d", n)
@@ -145,7 +152,7 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	alog := heldLogOf(a)
 	hold := func(to, text string, at time.Time) {
 		env := Envelope{ID: newEnvelopeID(), From: WorkroomAddress{Host: a.selfHostID(), Workroom: "s1"}, To: WorkroomAddress{Host: b.selfHostID(), Workroom: to}, Text: text, Sender: "ai"}
-		a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, at, reasonUnreachable)
+		a.addHeldMessage(delivery{envelope: env, from: s1, toHost: b.selfHostID(), host: lb}, at, MessageSent{Reason: reasonUnreachable})
 	}
 	hold("nobody", "誰も", time.Now())
 	hold("s2", "古い", time.Now().Add(-heldMessageTTL))
@@ -172,7 +179,7 @@ func TestTheHeldReasonIsLoggedWhenItChanges(t *testing.T) {
 	hq := &heldQueue{label: "B"}
 	got := []string{}
 	for _, reason := range []string{reasonNoAnswer, reasonNoAnswer, "", reasonNoWindow, reasonNoWindow} {
-		got = append(got, heldReasonLineLocked("abcdef0123", hq, reason))
+		got = append(got, heldReasonLineLocked("abcdef0123", hq, MessageSent{Reason: reason}))
 	}
 	want := []string{"host B (abcdef01) did not take them: no-answer; they are sent again later", "", "", "host B (abcdef01) did not take them: no-window; they are sent again later (before: no-answer)", ""}
 	if !slices.Equal(got, want) {
@@ -237,7 +244,7 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), MessageSent{Reason: reasonUnreachable})
 	rows := a.HostPeers().Paired[0].HeldMessages
 	if len(rows) != 1 || rows[0].From != "s1" || rows[0].To != "s2" || rows[0].Gist != "やあ" {
 		t.Fatalf("held = %+v", rows)
@@ -305,12 +312,12 @@ func TestHeldMessagesHaveALimit(t *testing.T) {
 	d := delivery{envelope: Envelope{To: WorkroomAddress{Host: unknown, Workroom: "s2"}, Text: "x"}, toHost: unknown, host: "C"}
 	for range heldMessagesMax {
 		d.envelope.ID = newEnvelopeID()
-		if sent, _ := a.addHeldMessage(d, time.Now(), reasonUnreachable); !sent.OK {
+		if sent, _ := a.addHeldMessage(d, time.Now(), MessageSent{Reason: reasonUnreachable}); !sent.OK {
 			t.Fatalf("sent = %+v", sent)
 		}
 	}
 	d.envelope.ID = newEnvelopeID()
-	if sent, added := a.addHeldMessage(d, time.Now(), reasonUnreachable); sent.OK || sent.Reason != "unreachable" || !added {
+	if sent, added := a.addHeldMessage(d, time.Now(), MessageSent{Reason: reasonUnreachable}); sent.OK || sent.Reason != "unreachable" || !added {
 		t.Fatalf("sent = %+v", sent)
 	}
 	if n := heldCount(a); n != heldMessagesMax {
@@ -330,7 +337,7 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	if sent := sendTo(t, as.URL, s1, lb, "s2", "やあ"); sent.Delivers != aiwire.DeliversHostReturns {
 		t.Fatalf("sent = %+v", sent)
 	}
-	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), reasonUnreachable)
+	a.addHeldMessage(delivery{envelope: Envelope{ID: newEnvelopeID(), To: WorkroomAddress{Host: b.selfHostID()}, Cancel: "x"}, toHost: b.selfHostID(), host: lb}, time.Now(), MessageSent{Reason: reasonUnreachable})
 	if n, rows := heldCount(a), a.HostPeers().Paired[0].HeldMessages; n != 2 || len(rows) != 1 {
 		t.Fatalf("held = %d, rows = %+v", n, rows)
 	}

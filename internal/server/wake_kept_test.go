@@ -153,7 +153,7 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 	now := time.Now()
 	for _, id := range []string{"h1", "h2"} {
 		d := delivery{toHost: "H2", host: "h2", from: "p1", envelope: Envelope{ID: id, From: WorkroomAddress{Workroom: "ひよこ"}, To: WorkroomAddress{Host: "H2", Workroom: "すずめ"}, Text: id, Sender: "ai"}}
-		if sent, added := hub.addHeldMessage(d, now, reasonUnreachable); !sent.OK || !added {
+		if sent, added := hub.addHeldMessage(d, now, MessageSent{Reason: reasonUnreachable}); !sent.OK || !added {
 			t.Fatalf("held %s = %+v", id, sent)
 		}
 	}
