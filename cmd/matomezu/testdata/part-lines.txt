@@ -37,6 +37,8 @@ opencode hook compacted
 opencode hook model
 opencode hook offscreen --host=<pid>
 opencode executable
+claude-code hook edit
+opencode hook edit
 antigravity mcp
 antigravity hook model
 antigravity hook prompt

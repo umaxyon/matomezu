@@ -4,17 +4,16 @@ import { NO_RECORD } from "../../plugin-api"
 import {
   type DialogProps,
   useActions,
+  useAllowedOn,
   useCommand,
   useCoreCatalog,
   useMessages,
   useRecord,
   useRecords,
-  useScreens,
 } from "../../plugin-api/ui"
 import { NO_BRANCH, refusalMessage } from "../base"
-import { ActionButton, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
+import { ActionButton, Confirm, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
-import { SCREEN } from "./screen"
 import { GIT, type Git, SAVE, WORKFLOW } from "./settings"
 import styles from "./Workflow.module.css"
 
@@ -36,12 +35,15 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
-  const { open } = useScreens()
+  const open = useCommand("@matomezu/taskboard:workflow-show")
+  const projects = useCommand("@matomezu/control-center:projects-area-go")
   const close = useCommand("@matomezu/base:dialog-close")
   const name = useId()
   const current = useRecord(WORKFLOW.id, project)
   const [git, setGit] = useState<Git>((current === NO_RECORD ? undefined : current.git) ?? "merge")
+  const allowed = useAllowedOn(SAVE.id, { project, change: { kind: "git", git } }).ok
   const [problem, setProblem] = useState("")
+  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const tickets = useRecords("@matomezu/taskboard:ticket", { where: [{ key: "project", eq: project }] })
   const ids = new Set(tickets.map(t => t.id))
@@ -53,6 +55,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
     ),
   )
   async function save() {
+    if (!allowed) return
     setSaving(true)
     const result = await actions.performConfirmed(SAVE.id, { project, change: { kind: "git", git } })
     setSaving(false)
@@ -69,19 +72,40 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
       {GIT.map(g => (
         <div key={g}>
           <label>
-            <input type="radio" name={name} checked={git === g} disabled={saving} onChange={() => setGit(g)} /> {t(g)}
+            <input
+              type="radio"
+              name={name}
+              checked={git === g}
+              disabled={!allowed || saving}
+              onChange={() => setGit(g)}
+            />{" "}
+            {t(g)}
           </label>
           {g === "pr" && <HelpButton text={t("PR help")} label={t("About PRs")} />}
         </div>
       ))}
       <small>{t("Next")}</small>
+      {confirming && (
+        <Confirm
+          message={t(git)}
+          detail={[t("Next")]}
+          ok={t("Apply")}
+          cancel={t("Cancel")}
+          onCancel={() => setConfirming(false)}
+          onOk={() => {
+            setConfirming(false)
+            void save()
+          }}
+        />
+      )}
       {problem && <Problem>{problem}</Problem>}
       <div className={styles.row}>
         <ActionButton
           disabled={saving}
           onClick={() => {
             close.run()
-            open(SCREEN, { project })
+            projects.run()
+            open.run({ project, reveal: true })
           }}
         >
           {t("View")}
@@ -90,7 +114,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         <ActionButton disabled={saving} onClick={() => finish()}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton disabled={saving} primary onClick={() => void save()}>
+        <ActionButton disabled={!allowed || saving} primary onClick={() => setConfirming(true)}>
           {t("Apply")}
         </ActionButton>
       </div>

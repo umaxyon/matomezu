@@ -134,7 +134,12 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   const { desks } = shown
   const mark = systemFolderOf(folders[folder])
   const yard = shownBackyardUnder(shown, folders[folder])
-  const yardChildren = yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
+  const yardChildren =
+    yard === undefined
+      ? []
+      : entriesIn(folders, backyardIdOf(yard))
+          .filter(r => folders[r.id] !== undefined)
+          .map(r => shownChild(folders, r))
   const shownRows = mark === undefined ? undefined : shown.rows.get(mark)
   const shownRowChildren = shownRows === undefined ? [] : shownRows.map(shownRowChild)
   // ワークルームのフォルダの直下に映すのは、管理者のブックだけ

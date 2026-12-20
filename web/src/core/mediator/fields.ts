@@ -165,6 +165,7 @@ const DEF_FIELDS = {
     receivesFrom: m,
     restores: p,
     run: p,
+    runsOnCatalog: p,
     runsAtWindowStart: p,
     runsBetweenHosts: p,
     runsWhenAIWaitsLong: p,
@@ -225,7 +226,7 @@ const DEF_FIELDS = {
     title: p,
   },
   systemFolders: { id: p, title: p, aiDescription: p },
-  backyards: { id: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
+  backyards: { id: p, requiresValue: p, aiShown: p, othersMakeBooks: m, shownToVisitors: p },
   mails: { aiBrief: p, aiDescription: p, id: p, props: p, title: p },
   subjects: {
     aiBrief: p,

@@ -1,6 +1,38 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ZH_CN_WORKFLOW = {
+  "@matomezu/workflow:branch": "创建分支",
+  "@matomezu/workflow:complete": "完成工单",
+  "@matomezu/workflow:mergePR": "确认合并",
+  "@matomezu/workflow:submit": "创建 PR",
+  "@matomezu/workflow:integrate": "合并到主分支",
+  "@matomezu/workflow:commit": "提交更改",
+  "@matomezu/workflow:Result review": "报告结果并请求确认",
+  "@matomezu/workflow:Events": "工作期间的事件",
+  "@matomezu/workflow:beforeCommit": "提交前",
+  "@matomezu/workflow:afterCommit": "提交后",
+  "@matomezu/workflow:beforePush": "推送前",
+  "@matomezu/workflow:afterPR": "创建 PR 后",
+  "@matomezu/workflow:afterMerge": "合并后",
+  "@matomezu/workflow:Receive review": "请求确认",
+  "@matomezu/workflow:Until PR": "直到创建 PR",
+  "@matomezu/workflow:Until merge": "直到确认已合并到主分支",
+  "@matomezu/workflow:Immediate": "更改立即生效。",
+  "@matomezu/workflow:Save timing": "也适用于进行中的工单。",
+  "@matomezu/workflow:Next read": "AI 下次读取时获取新指令。",
+  "@matomezu/workflow:Sent requests": "已发出的确认请求不变。",
+  "@matomezu/workflow:PR help":
+    "AI 无法通过 GitHub CLI (gh) 或集成功能创建 PR 时，由您创建。除非您明确要求 AI 合并该 PR，否则由您合并。",
+  "@matomezu/workflow:git commit": "git commit",
+  "@matomezu/workflow:git push": "git push",
+  "@matomezu/workflow:git merge": "git merge",
+  "@matomezu/workflow:Customized": "已修改",
+  "@matomezu/workflow:Send mail": "发送邮件",
+  "@matomezu/workflow:Short merge": "将工作分支合并到主分支",
+  "@matomezu/workflow:Short PR": "在 GitHub 上发起 PR",
+  "@matomezu/workflow:All projects": "这里的更改也适用于其他项目",
+  "@matomezu/workflow:On assignment": "分配工单时一并发送",
+  "@matomezu/workflow:Editing {name}": "正在编辑 {name} 的指令",
   "@matomezu/workflow:On": "开启",
   "@matomezu/workflow:Off": "关闭",
   "@matomezu/workflow:Workflow": "工作流",
@@ -51,8 +83,6 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:About workflows": "工作流说明",
   "@matomezu/workflow:About PRs": "PR 说明",
   "@matomezu/workflow:Help": "为加入 matomezu 的 AI 定义工作流指令。执行效果取决于 AI 的能力，有时需要直接提醒。",
-  "@matomezu/workflow:PR help":
-    "建议安装并登录 GitHub CLI (gh)。若不可用，AI 推送后由您在浏览器中创建 PR。请自行合并。",
   "@matomezu/workflow:Guards": "matomezu 保证的事项",
   "@matomezu/workflow:reportChecks": "未写明已确认和未确认事项的确认，让 AI 重写",
   "@matomezu/workflow:reportChecks help":
@@ -60,6 +90,9 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在没有用户 OK 的情况下完成",
   "@matomezu/workflow:stopUnaskedClose help":
     "只有在用户对确认按下 OK 之后，AI 才能完成工单。用户可以自己完成。不接受确认时无效。",
+  "@matomezu/workflow:worktreeNudge": "AI 编辑有其他 AI 所在的 worktree 时，通知双方 AI",
+  "@matomezu/workflow:worktreeNudge help":
+    "当 AI 编辑其他 AI 正在工作的 worktree 时，matomezu 会通知编辑的 AI 和对方 AI 互相确认。不会阻止编辑。",
   "@matomezu/workflow:mergeNudge": "有未交付的提交时通知 AI",
   "@matomezu/workflow:mergeNudge help":
     "AI 在留有其他分支和远程都没有的提交时结束回合，matomezu 会提醒它交付，或写下正在等待的事项。",

@@ -395,6 +395,7 @@ var shortenedPatterns = map[string]bool{
 	"POST /api/ai/replied-notices/heard":      false,
 	"POST /api/ai/offscreen":                  false,
 	"POST /api/ai/context-use":                false,
+	"POST /api/ai/worktree-edit":              false,
 	"POST /api/ai/assets":                     true,
 	"GET /api/ai/settings":                    true,
 	"GET /api/ai/catalog":                     false,

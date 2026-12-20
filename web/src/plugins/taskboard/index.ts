@@ -6,10 +6,12 @@ import {
   MAXIMIZED,
   PROJECT_BOARD_SHOW,
   PROJECT_ORDER,
+  REVEAL_PROJECT,
   SHOWN_BOARD,
   SHOWN_PROJECTS,
   STORY_BOARD_SHOW,
   STORY_MAP_SHOW,
+  WORKFLOW_SHOW,
 } from "./board"
 import { CLOSED_PROJECTS_DIALOG } from "./closed-projects"
 import { TICKET_COMPLETE, TICKET_COMPLETED_MAIL } from "./completion"
@@ -145,7 +147,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TOUR_PRACTICE_TICKET_MAKE,
       TOUR_PRACTICE_TICKET_ASSIGN,
     ],
-    commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW],
+    commands: [PROJECT_BOARD_SHOW, STORY_BOARD_SHOW, STORY_MAP_SHOW, WORKFLOW_SHOW],
     permissions: [CLOSED_PROJECT, RELEASE_NOTE_WRITERS],
     mails: [TICKET_COMPLETED_MAIL],
     followSteps: [
@@ -167,6 +169,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       MAXIMIZED,
       CARD_VISIT,
       SHOWN_BOARD,
+      REVEAL_PROJECT,
       TICKET_SCREEN_STATE,
       SHEET_TO_OPEN,
       TICKET_FILTER,
@@ -225,6 +228,7 @@ declare module "../../core/catalog" {
   interface CommandTable {
     "@matomezu/taskboard:project-board-show": typeof PROJECT_BOARD_SHOW
     "@matomezu/taskboard:story-board-show": typeof STORY_BOARD_SHOW
+    "@matomezu/taskboard:workflow-show": typeof WORKFLOW_SHOW
     "@matomezu/taskboard:story-map-show": typeof STORY_MAP_SHOW
   }
   interface UserSettingTable {
@@ -232,6 +236,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:shown-projects": typeof SHOWN_PROJECTS
   }
   interface PluginStateTable {
+    "@matomezu/taskboard:reveal-project": typeof REVEAL_PROJECT
     "@matomezu/taskboard:list-open": typeof LIST_OPEN
     "@matomezu/taskboard:lane-sorts": typeof LANE_SORTS
     "@matomezu/taskboard:maximized": typeof MAXIMIZED

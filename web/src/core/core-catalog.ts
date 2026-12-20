@@ -99,6 +99,7 @@ export type CoreCatalog = { readonly [K in Exclude<CorePart, "pageTypes">]: Read
   warnings: readonly Warning[] // 台帳アセンブルで見つけた、止めるほどではない間違い（core/warnings.ts）
   tokens: ReadonlyMap<string, TokenDef> // プラグインが持つテーマキー（アイテムとページのタイプのテーマキーは、その定義の tokens）
   roles: ReadonlyMap<SettingRole, SettingDef> // role → その role を持つ利用者の設定の項目（土台は role で引く）
+  builtinPlugins: ReadonlySet<string>
   disabledPlugins: ReadonlySet<string> // 無効のプラグイン（名乗りと文言だけで組んだ追加プラグイン）の id
 } & MediatedCatalog // プラグインをまたぐ決まりの表（core/mediator）
 
@@ -117,6 +118,7 @@ export type CatalogCheckDef = (catalog: CoreCatalog) => readonly (Problem | Warn
 export function buildCoreCatalog(
   given: CoreCatalogInput,
   disabledPlugins: ReadonlySet<string> = new Set(),
+  builtinPlugins: ReadonlySet<string> = new Set(),
 ): CoreCatalog {
   const picked = withPickedItems(given)
   const parts = withJoinedTools(picked.parts)
@@ -157,6 +159,7 @@ export function buildCoreCatalog(
     tokens: byId(parts.tokens),
     ...mediatedCatalogOf(parts),
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
+    builtinPlugins,
     disabledPlugins,
   }
 }

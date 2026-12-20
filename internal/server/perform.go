@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // 覚えておく、行ったアクションバルクの番号（key）の数。窓は答えが届かなかったバルクを同じ番号で送り直すので、同じ番号は二度行わない
@@ -22,10 +23,12 @@ const performedKeys = 1024
 // Perform の頼み: アクションバルク（Actions を順に行い、全部通るか全部断る）。Client と Seq は送った窓とその番号（窓の外からなら空）。
 // Key は窓がバルクごとに振る一意の番号（つなぎ直しても変えない）。同じ番号のバルクは二度行わない
 type Perform struct {
-	Actions []engine.BulkAction `json:"actions"`
-	Client  string              `json:"client,omitempty"`
-	Seq     int64               `json:"seq,omitempty"`
-	Key     string              `json:"key,omitempty"`
+	catalogInitial bool
+	catalogValue   string
+	Actions        []engine.BulkAction `json:"actions"`
+	Client         string              `json:"client,omitempty"`
+	Seq            int64               `json:"seq,omitempty"`
+	Key            string              `json:"key,omitempty"`
 	// TimeoutSec は、バルクを待つ秒数（省略は 5、上限 60）
 	TimeoutSec int `json:"timeoutSec,omitempty"`
 	// Versions は、AI が添えた読んだページの版（ページの id → 版。AI の口だけが入れる。窓からは受けない）
@@ -118,13 +121,17 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.performHeld(p)
+}
+
+func (h *Hub) performHeld(p Perform) (Performed, []pendingReceive, error) {
 	if done, ok := h.performed.get(p.Key); ok && p.Key != "" {
 		h.ack(p, done)
 		return done, nil, nil
 	}
 	// 時点の無いアクション（AI やホストが頼んだ物）は、ここで時計を 1 回読んで時点と日付を決める（前に決めた時点より後）
 	h.actionNow = laterThan(h.actionNow, time.Now())
-	in := engine.Input{Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, UserLang: h.userLangHeld(), Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
+	in := engine.Input{CatalogValue: p.catalogValue, Actions: stamped(p.Actions, h.actionNow), Settings: h.settings, UserLang: h.userLangHeld(), Actor: h.actorOfHeld(p), TimeoutSec: p.TimeoutSec, Received: p.chain.received, TalkedWorkroom: p.talkedWorkroom}
 	if err := h.performInputs(&in); err != nil {
 		return Performed{}, nil, err
 	}
@@ -231,6 +238,15 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	// 変わった物の全部を 1 つのまとまりで書く。書けなければ、置き場所もメモリも窓も何も変わらず、行い直せる
 	if err := h.store.Apply(plan.batch); err != nil {
 		return Performed{}, nil, err
+	}
+	// 起動時は書庫を整えるだけ。窓への通知や、退室した参加者の返事待ちを片付ける通常操作の後処理は行わない。
+	if p.catalogInitial {
+		plan.quiet = true
+		h.applyWrites(plan, out, p, by, act)
+		return done, nil, nil
+	}
+	if p.catalogValue != "" {
+		plan.untouched = true
 	}
 	h.acts++
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
@@ -362,6 +378,15 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	needed := append(slices.Clone(books), entries...)
 	in.Pages, in.Folders = h.rowsOf(needed)
 	in.Folders = append(in.Folders, h.openRowsAbove(needed)...)
+	// ブックやページだけが対象でも認可が直上のバックヤードを読めるようにする。
+	if !yards {
+		for _, id := range books {
+			if h.folders[h.places[id]].role == storage.RoleBackyard {
+				yards = true
+				break
+			}
+		}
+	}
 	if yards {
 		in.Folders = append(in.Folders, h.backyardRows()...)
 	}

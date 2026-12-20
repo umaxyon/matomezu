@@ -20,6 +20,7 @@ import { LANGUAGE_KO_UI } from "./language-ko/ui"
 import { LANGUAGE_PT_BR_UI } from "./language-pt-br/ui"
 import { LANGUAGE_ZH_CN_UI } from "./language-zh-cn/ui"
 import { LANGUAGE_ZH_TW_UI } from "./language-zh-tw/ui"
+import { MANUAL_UI } from "./manual/ui"
 import { NETWORK_UI } from "./network/ui"
 import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
@@ -70,6 +71,7 @@ export const BUILTIN_UI = [
   NETWORK_UI,
   EMOJI_UI,
   TOUR_UI,
+  MANUAL_UI,
   FAVORITES_UI,
   LANGUAGE_DE_UI,
   LANGUAGE_KO_UI,
@@ -135,10 +137,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/project-glossary:welcome-step",
       "@matomezu/taskboard:first-project-admin-step",
     ],
+    "@matomezu/taskboard:workflow-view": ["@matomezu/workflow:workflow"],
     "@matomezu/taskboard:story-map-footer": [
       "@matomezu/taskboard:release-notes-button",
-      "@matomezu/project-glossary:story-map-button",
       "@matomezu/workflow:story-map-button",
+      "@matomezu/project-glossary:story-map-button",
     ],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],
@@ -183,7 +186,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],
-    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
+    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub", "@matomezu/manual:manual-notice"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
     "@matomezu/base:footer-menu-split": ["@matomezu/base:stage-split-button"],

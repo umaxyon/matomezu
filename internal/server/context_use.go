@@ -12,7 +12,8 @@ package server
 //	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
 //	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
 //	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる。
-//	"turn-ended" には、フックがAI のプログラムが動くディレクトリの git から読んだ branch {"branch", "head", "only"} を添える（読めなければ添えない。マージ催促に使う。stall.go の mergeNudgeLocked）
+//	"turn-ended" には、フックがAI のプログラムが動くディレクトリの git から読んだ branch {"branch", "head", "only"} を添える（読めなければ添えない。マージ催促に使う。stall.go の mergeNudgeLocked）。
+//	同じディレクトリの worktree の値 worktree {"local", "cross"} も添える（読めなければ添えない。worktree 重複通知の居る所。worktree.go）
 
 import (
 	"encoding/json"
@@ -206,6 +207,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Event      string             `json:"event"`         // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・利用者が許可の問いに答えた知らせ（aiwire.EventToolUsed など）
 		Checks     bool               `json:"checksReplies"` // このセッションのフックは、呼び出しの返事に載せた知らせが AI に渡ったかを、ターンの終わりに確かめる（replied.go）
 		Branch     *aiwire.TurnBranch `json:"branch"`        // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
+		Worktree   *aiwire.Worktree   `json:"worktree"`      // ターンが終わったフックが読んだ、同じディレクトリの worktree の値（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -239,6 +241,12 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Checks {
 		o.Hub.HeardChecksReplies(req.SessionID)
+	}
+	if req.Event == aiwire.EventTurnEnded && req.Worktree != nil {
+		if err := o.Hub.HeardWorktreeAt(req.SessionID, p, *req.Worktree); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 	if req.Event == aiwire.EventTurnEnded && req.Branch != nil {
 		if err := o.Hub.HeardTurnBranch(req.SessionID, p, *req.Branch); err != nil {

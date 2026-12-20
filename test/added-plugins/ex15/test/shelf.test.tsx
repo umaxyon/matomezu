@@ -98,7 +98,7 @@ test("the shelf folder is at the top of the library home (in mark order) from as
     here.actions.openScreen("ex15:shelf-screen", {})
   })
   const shelf = screen.getByRole("heading", { name: "たな" }).closest("section") as HTMLElement
-  expect([...shelf.querySelectorAll("li")].slice(0, 9).map(li => li.textContent)).toEqual([
+  expect([...shelf.querySelectorAll("li")].slice(0, 10).map(li => li.textContent)).toEqual([
     "ドキュメント",
     "サンプル",
     "スクラップトレイ",
@@ -106,6 +106,7 @@ test("the shelf folder is at the top of the library home (in mark order) from as
     "データセット",
     "お気に入り",
     "画像",
+    "マニュアル",
     "プロジェクト情報",
     "たなのフォルダ",
   ])

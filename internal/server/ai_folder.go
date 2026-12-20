@@ -48,6 +48,7 @@ type folderStep struct {
 
 // folderEntry は、AI に見せるフォルダの直下のエントリ 1 つ。Type はページのタイプ、PageType はバインダが入れるタイプ
 type folderEntry struct {
+	Provider string `json:"provider,omitempty"`
 	Kind     string `json:"kind"`
 	ID       string `json:"id"`
 	Title    string `json:"title"`
@@ -180,7 +181,7 @@ func (h *Hub) shownBackyardBooksHeld(backyard string) []folderEntry {
 	for _, e := range f.entries {
 		if inner, ok := h.folders[e]; ok && inner.isBook() && !h.outOfSight(e) {
 			title, _, _ := rowHead(inner.body)
-			out = append(out, folderEntry{Kind: storage.KindBook, ID: e, Title: title})
+			out = append(out, folderEntry{Kind: storage.KindBook, ID: e, Title: title, Provider: h.catalogProviders[e]})
 		}
 	}
 	return out

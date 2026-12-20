@@ -1,6 +1,38 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const FR_WORKFLOW = {
+  "@matomezu/workflow:branch": "Créer une branche",
+  "@matomezu/workflow:complete": "Terminer le ticket",
+  "@matomezu/workflow:mergePR": "Vérifier la fusion",
+  "@matomezu/workflow:submit": "Ouvrir une PR",
+  "@matomezu/workflow:integrate": "Fusionner dans la branche principale",
+  "@matomezu/workflow:commit": "Créer un commit",
+  "@matomezu/workflow:Result review": "Présenter le résultat et demander une vérification",
+  "@matomezu/workflow:Events": "Événements en cours de travail",
+  "@matomezu/workflow:beforeCommit": "Avant le commit",
+  "@matomezu/workflow:afterCommit": "Après le commit",
+  "@matomezu/workflow:beforePush": "Avant le push",
+  "@matomezu/workflow:afterPR": "Après ouverture de la PR",
+  "@matomezu/workflow:afterMerge": "Après la fusion",
+  "@matomezu/workflow:Receive review": "Demander une vérification",
+  "@matomezu/workflow:Until PR": "Jusqu’à l’ouverture de la PR",
+  "@matomezu/workflow:Until merge": "Jusqu’à confirmation de la fusion dans la branche principale",
+  "@matomezu/workflow:Immediate": "Les modifications prennent effet immédiatement.",
+  "@matomezu/workflow:Save timing": "S’applique aussi aux tickets en cours.",
+  "@matomezu/workflow:Next read": "L’IA recevra les instructions à la prochaine lecture.",
+  "@matomezu/workflow:Sent requests": "Les demandes de vérification envoyées restent inchangées.",
+  "@matomezu/workflow:PR help":
+    "L’IA ouvre la PR via GitHub CLI (gh) ou une intégration. Sinon, vous l’ouvrez. Vous la fusionnez sauf demande explicite à l’IA pour cette PR.",
+  "@matomezu/workflow:git commit": "git commit",
+  "@matomezu/workflow:git push": "git push",
+  "@matomezu/workflow:git merge": "git merge",
+  "@matomezu/workflow:Customized": "Modifié",
+  "@matomezu/workflow:Send mail": "Envoyer un courrier",
+  "@matomezu/workflow:Short merge": "Fusionner la branche de travail dans la branche principale",
+  "@matomezu/workflow:Short PR": "Ouvrir une PR sur GitHub",
+  "@matomezu/workflow:All projects": "Ces changements concernent aussi les autres projets",
+  "@matomezu/workflow:On assignment": "Envoyé à l’attribution du ticket",
+  "@matomezu/workflow:Editing {name}": "Modification des instructions pour {name}",
   "@matomezu/workflow:On": "Activé",
   "@matomezu/workflow:Off": "Désactivé",
   "@matomezu/workflow:Workflow": "Flux de travail",
@@ -54,8 +86,6 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:About PRs": "À propos des PR",
   "@matomezu/workflow:Help":
     "Définissez des consignes pour les IA qui rejoignent matomezu. Selon leurs capacités, il faudra parfois les leur rappeler directement.",
-  "@matomezu/workflow:PR help":
-    "Installez GitHub CLI (gh) et connectez-vous si possible. Sinon, l’IA pousse la branche et vous ouvrez la PR dans le navigateur. Vous faites la fusion.",
   "@matomezu/workflow:Guards": "Ce que matomezu garantit",
   "@matomezu/workflow:reportChecks":
     "Faire réécrire par l’IA une demande de vérification qui ne dit pas ce qui a été vérifié ou non",
@@ -64,6 +94,9 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "Empêcher l’IA de terminer sans votre OK",
   "@matomezu/workflow:stopUnaskedClose help":
     "Une IA ne peut terminer un ticket qu’après votre OK sur sa demande de vérification. Vous pouvez toujours le terminer vous-même. Sans effet quand aucune vérification n’est demandée.",
+  "@matomezu/workflow:worktreeNudge": "Prévenir les deux IA quand une IA modifie un worktree où se trouve une autre IA",
+  "@matomezu/workflow:worktreeNudge help":
+    "Quand une IA modifie un worktree où travaille une autre IA, matomezu prévient l’IA qui a modifié et l’autre IA de se mettre d'accord. Les modifications ne sont pas bloquées.",
   "@matomezu/workflow:mergeNudge": "Prévenir l’IA quand des commits ne sont pas encore livrés",
   "@matomezu/workflow:mergeNudge help":
     "Quand l’IA termine son tour avec des commits qu’aucune autre branche ni aucun dépôt distant n’a, matomezu lui demande de les livrer ou de noter ce qu’elle attend.",

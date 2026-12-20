@@ -5,20 +5,23 @@ import { isVisitor } from "../../../core/actor"
 import { annotatableIn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { EntryKind } from "../../../core/entries"
+import { backyardEntryOf } from "../../../core/entries"
 import { type Naming, namingOf } from "../../../core/entry-titles"
 import { HOME_ID, type Library, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
 import type { IfOff, Purged, UnreadableNotice } from "../../../core/library-settle"
+import { splitId } from "../../../core/names"
 import type { PageUsers } from "../../../core/page-users"
 import { sameData } from "../../../core/same"
 import { NO_STAGE, type NOTHING_OPENED, type Opened } from "../../../core/stage"
 import { recentBookScreen, stageIn, stageListOf } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
-import { useMessages } from "../../../ui/i18n"
+import { useMessages, useT } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { useScreenIdHere } from "../../../ui/screen-context"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import type { Workdesk } from "../participant/workdesks"
+import { useAddedPluginTitle } from "../settings/hooks"
 import { inTextAssist } from "../text/text-target"
 import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
@@ -178,12 +181,27 @@ export function useFolderEntries(folder: string): readonly FolderEntry[] | typeo
 // 行の名前: 書庫ホームとゴミ箱と読めない物のフォルダは画面の言葉、ブックごと読めないブックは読めない訳に残った名前、名前の無い物は id を添える
 export function useNameOf(): (row: Pick<LibraryRow, "id" | "title"> & { kind?: LibraryRow["kind"] }) => string {
   const t = useMessages(kit)
+  const tr = useT()
+  const catalog = useCatalog().core
+  const addedTitle = useAddedPluginTitle()
+  const folders = useMatomezuState(s => s.folders)
   const unreadable = useMatomezuState(s => s.unreadable)
   return row => {
     if (row.id === HOME_ID) return t("Library")
     if (row.id === TRASH_ID) return t("Trash")
     if (row.id === UNREADABLE_ID) return t("Unreadable")
-    if (row.title !== NO_TITLE) return row.title
+    if (row.title !== NO_TITLE) {
+      if (row.kind === "book") {
+        const e = backyardEntryOf(folders, row.id)
+        const label = e && catalog.backyards.get(e.backyard)?.providerLabel
+        if (e && label) {
+          const provider = splitId(e.workKey.id).owner
+          if (provider && !catalog.builtinPlugins.has(provider))
+            return `${row.title}　${tr(label, { plugin: addedTitle(provider) ?? provider })}`
+        }
+      }
+      return row.title
+    }
     // 指す先の行が無い参照エントリ（ページタブと同じ）
     if (row.kind === "reference") return t("No Data")
     // ブックごと読めないブックは書庫の表に行が無いので、読めない訳（warning）に残った名前
