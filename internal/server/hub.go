@@ -180,6 +180,8 @@ type Hub struct {
 	undeliveredWaits       recentKept[pendingReceive]            // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（undeliveredWaitKey → その先。peer_payload.go。置き場所に残す。resident_kept.go）
 	hostQueues             hostQueues                            // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
 	stalls                 map[string]stallNote                  // 参加者の id → 停滞の様子と、決めるのに要る常駐だけが知る様子（stall.go）
+	worktreeAt             map[string]worktreeValue              // 参加者の id → フックが読んだ居る所の worktree の値（worktree.go）
+	worktreeTold           map[worktreePair]bool                 // worktree 重複通知を送った参加者の組（worktree.go）
 	pending                []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。置き場所に残す。pending_message.go）
 	repliesKept            json.RawMessage                       // 置き場所に書いた、返事を待つ 1 通の残す形（resident_kept.go）
 	undeliveredWaitsKept   json.RawMessage                       // 置き場所に書いた、承認を待つかもしれない 1 通の残す形（resident_kept.go）

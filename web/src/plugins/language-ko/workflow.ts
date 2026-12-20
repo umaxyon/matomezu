@@ -91,6 +91,9 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "사용자의 OK 없이 AI가 완료하는 것을 막음",
   "@matomezu/workflow:stopUnaskedClose help":
     "AI는 확인에 사용자가 OK를 누른 뒤에만 티켓을 완료할 수 있습니다. 사용자는 직접 완료할 수 있습니다. 확인을 받지 않을 때는 효과가 없습니다.",
+  "@matomezu/workflow:worktreeNudge": "다른 AI가 있는 worktree를 편집하면 두 AI 모두에게 알림",
+  "@matomezu/workflow:worktreeNudge help":
+    "다른 AI가 작업 중인 worktree를 AI가 편집하면, 편집한 AI와 상대 AI에게 서로 확인하라고 matomezu가 알립니다. 편집은 막지 않습니다.",
   "@matomezu/workflow:mergeNudge": "전달되지 않은 커밋이 남아 있으면 AI에게 알림",
   "@matomezu/workflow:mergeNudge help":
     "다른 브랜치나 원격에 없는 커밋을 남긴 채 AI가 턴을 마치면, matomezu가 전달하거나 기다리는 것을 적어 두라고 알립니다.",

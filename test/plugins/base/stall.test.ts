@@ -19,6 +19,7 @@ import {
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  worktreeNudgeFrom,
 } from "../../../web/src/plugins/base/stall/stall"
 import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
 import { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "../../../web/src/plugins/base/wait-nudge/nudge"
@@ -231,6 +232,27 @@ test("続行催促は、作業中で利用者を待たずにターンを終え�
     }).nudge
   expect(nudge2()).toBe(false)
   expect(nudge2({ talkedOn: { subject: A("ticket"), id: held } })).toBe(false)
+})
+
+test("worktree 重複通知は、空き・作業中のどちらにも、相手のワークルームの名前とブランチを言う。ほかのホストの参加者には文を作らない", () => {
+  const { act, room, ticket, world } = board()
+  const editor = { workroom: room, name: "あ", branch: "feat/a" }
+  const other = { workroom: "far", name: "い", host: "hostB" }
+  const nudge = () => worktreeNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), editor, other)
+  expect(nudge()).toEqual({
+    plugin: "@matomezu/base",
+    editor: expect.stringContaining("AI of workroom い on host hostB is working too"),
+  })
+  act(ai(room), "ticket-start", {}, { record: ticket() })
+  expect(nudge().editor).toBeDefined()
+  const back = worktreeNudgeFrom(
+    CORE_CATALOG,
+    sourceOf(world().records as Records),
+    { ...other, host: undefined },
+    editor,
+  )
+  expect(back.other).toContain("AI of workroom い started editing")
+  expect(back.editor).toContain("AI of workroom あ (branch feat/a) is working too")
 })
 
 // 待ち催促の郵便（送ったときの中身）を、郵便のレコードにする

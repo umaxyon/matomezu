@@ -121,6 +121,7 @@ type Engine struct {
 	activities     func(string) string
 	stall          func(string, string, float64) string
 	mergeNudge     func(string, string, string) string
+	worktreeNudge  func(string, string) string
 	goOnNudge      func(string, string) string
 	showRefusal    func(string) string
 	waitNudges     func(string, float64) string
@@ -373,6 +374,7 @@ func New() (*Engine, error) {
 		{"matomezuWorkroomActivities", &e.activities},
 		{"matomezuWorkroomStall", &e.stall},
 		{"matomezuWorkroomMergeNudge", &e.mergeNudge},
+		{"matomezuWorktreeNudge", &e.worktreeNudge},
 		{"matomezuWorkroomGoOnNudge", &e.goOnNudge},
 		{"matomezuWorkroomShowRefusal", &e.showRefusal},
 		{"matomezuWaitNudges", &e.waitNudges},
