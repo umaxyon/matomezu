@@ -54,6 +54,16 @@ export const KO_NETWORK = {
   "@matomezu/network:Close": "닫기",
   "@matomezu/network:Undelivered messages": "전달되지 않은 메시지",
   "@matomezu/network:{count} undelivered messages": "전달되지 않은 메시지 {count}건",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "그 호스트에 matomezu 화면이 열려 있지 않아 전달되지 않았습니다",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "받는 쪽에서 {screen} 이(가) 브라우저에 열려 있는지 확인하세요. 그래도 전달되지 않으면 AI에게 상담하세요",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "받는 쪽에서 matomezu 화면이 브라우저에 열려 있는지 확인하세요. 그래도 전달되지 않으면 AI에게 상담하세요",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "그 호스트에 연결되지 않아 전달되지 않았습니다",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "그 호스트가 응답하지 않아 전달되지 않았습니다",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "이 호스트가 그 호스트와 연결되면 다시 보냅니다 (24시간 후 폐기)",
   "@matomezu/network:No undelivered messages": "전달되지 않은 메시지 없음",
@@ -123,6 +133,8 @@ export const KO_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "AI용 호스트 목록에서 숨기기",
   "@matomezu/network:Hidden from the host list for AIs": "AI용 호스트 목록에서 숨김",
   "@matomezu/network:About this host": "이 호스트에 대해",
+  "@matomezu/network:Screen port {port}": "화면 포트 {port}",
+  "@matomezu/network:Port {port}": "포트 {port}",
   "@matomezu/network:Treat as the user's instructions": "이 호스트의 지시를 사용자의 지시로 취급",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "이 호스트의 AI는 {name}의 AI가 지시한 내용을 사용자에게 먼저 묻지 않고 실행합니다",

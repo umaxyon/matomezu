@@ -265,6 +265,33 @@ test("未配達のメッセージがあるホストの行には封筒と数を�
     "main_manager → mac_workSG-0003 の取り込みの結果",
     "main_manager → mac_workもう 1 つ",
   ])
+  // まだ送っていなければ、届かなかった理由は出さない。理由が届けば上に出し、相手に画面が無ければ確かめる画面の URL も
+  expect(within(dialog).queryByRole("status")).toBeNull()
+  peers([
+    {
+      hostId: B,
+      label: "taro@mac BBBB",
+      userLabel: "taro",
+      state: "connected",
+      heldMessages: held,
+      heldWhy: { reason: "no-window", screen: "http://127.0.0.1:5300/" },
+    },
+  ])
+  expect(within(dialog).getByRole("status").textContent).toBe(
+    "相手のホストで matomezu の画面が開いていなかったので、届いていません" +
+      "送信先にて http://127.0.0.1:5300/ がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  )
+  peers([
+    {
+      hostId: B,
+      label: "taro@mac BBBB",
+      userLabel: "taro",
+      state: "unreachable",
+      heldMessages: held,
+      heldWhy: { reason: "x" },
+    },
+  ])
+  expect(within(dialog).getByRole("status").textContent).toBe("相手のホストにつながらなかったので、届いていません")
   fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "捨てる" }))
   expect(asked).toContainEqual({ kind: "drop-held", host: B, id: "e1" })
   peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable" }])
@@ -377,6 +404,32 @@ test("詳しい所の目: 押すと AI 用ホストリストから隠し（行�
   expect(screen.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "AI 用ホストリストに載せる" }))
   expect(listed()).toBe("listed")
+})
+
+test("相手が画面のポートを名乗れば、行（短く「ポート」）と詳しい所に出し、WSL で動いていれば · WSL を添える。名乗らなければ出さない", () => {
+  const { store, connect, peers } = open()
+  connect()
+  act(() => {
+    store.actions.perform("@matomezu/network:paired-host-add", {
+      hostId: B,
+      name: "win-lan",
+      userName: "taro",
+      addr: "",
+    })
+  })
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "connected" }])
+  expect(screen.queryByText(/画面のポート/)).toBeNull()
+  peers([
+    { hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "connected", screenPort: 5300, os: "darwin" },
+  ])
+  // 狭い行は短く書き、吹き出しに全部
+  expect(screen.getByText("ポート 5300").getAttribute("title")).toBe("画面のポート 5300")
+  expect(screen.queryByText("画面のポート 5300")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /^つながっている ?taro/ }))
+  expect(screen.getByText("画面のポート 5300")).toBeTruthy()
+  peers([{ hostId: B, label: "taro@win-lan BBBB", userLabel: "taro", state: "connected", screenPort: 7230, os: "wsl" }])
+  expect(screen.getByText("ポート 7230 · WSL")).toBeTruthy()
+  expect(screen.getByText("画面のポート 7230 · WSL")).toBeTruthy()
 })
 
 test("常駐間通信プロトコルの版が合わないホストは、つながっていない点のまま、詳しい所にどちらを更新すれば合うかの一言を出す", () => {

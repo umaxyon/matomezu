@@ -39,10 +39,27 @@ export function wheelTaker(latch: WheelLatch | null, at: number, inner: boolean)
 export function scrollsInside(from: EventTarget | null, outer: Element, dx: number, dy: number): boolean {
   for (let el = from instanceof Element ? from : null; el && el !== outer; el = el.parentElement) {
     const style = getComputedStyle(el)
-    const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll"
     if (scrolls(style.overflowY) && scrollsToward(span(el.scrollTop, el.scrollHeight, el.clientHeight), dy)) return true
     if (scrolls(style.overflowX) && scrollsToward(span(el.scrollLeft, el.scrollWidth, el.clientWidth), dx)) return true
   }
   return false
 }
 const span = (scroll: number, content: number, seen: number): ScrollSpan => ({ scroll, content, seen })
+const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll"
+
+// 要素 outer の中（outer も含む）で、点 (x, y) の所にある、量 (dx, dy) の向きへまだスクロールできる一番内側の物（無ければ null。
+// ポインタの下の物を測れないとき〈幕の上で回したホイールなど〉に、送る先を探す）
+export function scrollerAt(outer: Element, x: number, y: number, dx: number, dy: number): Element | null {
+  let found: Element | null = null
+  for (const el of [outer, ...outer.querySelectorAll("*")]) {
+    if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) continue
+    if (found && !found.contains(el)) continue
+    const r = el.getBoundingClientRect()
+    if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue
+    const style = getComputedStyle(el)
+    const down = scrolls(style.overflowY) && scrollsToward(span(el.scrollTop, el.scrollHeight, el.clientHeight), dy)
+    const across = scrolls(style.overflowX) && scrollsToward(span(el.scrollLeft, el.scrollWidth, el.clientWidth), dx)
+    if (down || across) found = el
+  }
+  return found
+}

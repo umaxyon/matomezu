@@ -121,6 +121,7 @@ type Hub struct {
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
+	screenURL              atomic.Pointer[string]       // このマシンの上の画面の URL（Handler が Options.URL を置く。窓が無いので封筒を断るとき、送ったホストに添える）
 	build                  *Build                       // 常駐の版とデータの形と配る画面の印（hello で窓に知らせる。SetBuild）
 	command                atomic.Pointer[string]       // 利用者が端末で打つ matomezu の名前（command.go）
 	store                  storage.Storage

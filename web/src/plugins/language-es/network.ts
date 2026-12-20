@@ -54,6 +54,16 @@ export const ES_NETWORK = {
   "@matomezu/network:Close": "Cerrar",
   "@matomezu/network:Undelivered messages": "Mensajes sin entregar",
   "@matomezu/network:{count} undelivered messages": "{count} mensajes sin entregar",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "No había ninguna pantalla de matomezu abierta en ese host, así que no han llegado",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "En ese host, comprueba que {screen} está abierto en un navegador. Si aun así no llegan, consulta a una IA",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "En ese host, comprueba que la pantalla de matomezu está abierta en un navegador. Si aun así no llegan, consulta a una IA",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "No se pudo conectar con ese host, así que no han llegado",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "Ese host no respondió, así que no han llegado",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "Se vuelven a enviar cuando este host se conecte con ese host (se descartan después de 24 horas)",
   "@matomezu/network:No undelivered messages": "No hay mensajes sin entregar",
@@ -122,6 +132,8 @@ export const ES_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "Ocultar de la lista de hosts para IA",
   "@matomezu/network:Hidden from the host list for AIs": "Oculto de la lista de hosts para IA",
   "@matomezu/network:About this host": "Acerca de este host",
+  "@matomezu/network:Screen port {port}": "Puerto de pantalla {port}",
+  "@matomezu/network:Port {port}": "Puerto {port}",
   "@matomezu/network:Treat as the user's instructions": "Tratar las instrucciones de este host como del usuario",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "Las IA de su host harán lo que indiquen las IA de {name}, sin preguntarle antes",

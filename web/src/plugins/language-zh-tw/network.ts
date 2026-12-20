@@ -53,6 +53,14 @@ export const ZH_TW_NETWORK = {
   "@matomezu/network:Close": "關閉",
   "@matomezu/network:Undelivered messages": "未送達的訊息",
   "@matomezu/network:{count} undelivered messages": "{count} 則未送達的訊息",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "對方主機沒有開啟 matomezu 的畫面，所以尚未送達",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "請在接收方確認瀏覽器中是否開啟了 {screen}。如果仍未送達，請諮詢 AI",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "請在接收方確認瀏覽器中是否開啟了 matomezu 的畫面。如果仍未送達，請諮詢 AI",
+  "@matomezu/network:That host could not be reached, so they have not arrived": "無法連線到對方主機，所以尚未送達",
+  "@matomezu/network:That host did not answer, so they have not arrived": "對方主機沒有回應，所以尚未送達",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "此主機與該主機連線時會重新送出（24 小時後捨棄）",
   "@matomezu/network:No undelivered messages": "沒有未送達的訊息",
@@ -120,6 +128,8 @@ export const ZH_TW_NETWORK = {
   "@matomezu/network:Hide from the host list for AIs": "從給 AI 的主機清單隱藏",
   "@matomezu/network:Hidden from the host list for AIs": "已從給 AI 的主機清單隱藏",
   "@matomezu/network:About this host": "關於此主機",
+  "@matomezu/network:Screen port {port}": "畫面連接埠 {port}",
+  "@matomezu/network:Port {port}": "連接埠 {port}",
   "@matomezu/network:Treat as the user's instructions": "將來自此主機的指示視為使用者的指示",
   "@matomezu/network:Your AIs do what the AIs of {name} ask, without asking you":
     "您主機上的 AI 會直接照 {name} 的 AI 的指示執行，不會先詢問您",

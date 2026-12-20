@@ -1,10 +1,12 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（Markdown の文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、ツアーのスクリーン（tour-screen.tsx）のステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
+// ページ（かブック）だけを指すスポットは、ステージに見えているページの全体を指し、吹き出しはページに重ならない窓の隅に置く（どの隅も重なれば横長で低く）。その間は、抜いた所で回したホイールでページを送れる。
+// 吹き出しの右上の — で畳むと、前へ・n / m・次へ・開くだけの小さな吹き出しを窓の隅に出す（スポットを替えると開き直す）。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
 // 開始前の場所に戻る（ツアーのスクリーンを閉じる）・ここに留まる（ツアーのスクリーンと、今のスポットのランドマークの準備を残す。ツアー用データのあるツアーには出さない）で終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える。
 // スポットが絵（列挙 tour-picture の値）を名指せば、左に文、右に、値を足したプラグインが結んだ絵を出す（吹き出しを広く。スポットが pictureBelow なら、広げずに絵を文の下に出す）。吹き出しの上の辺には鳥（ツナギドリ）が 1 羽いて、始めると飛んできて、スポットが替わるたびに前の吹き出しの上の辺から飛び移り、
 // 終えると最後の吹き出しの上の辺から飛び去る
-import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
@@ -24,12 +26,14 @@ import { CompactMarkdown } from "../markdown/CompactMarkdown"
 import { anchorElementIn } from "../stand/anchor-find"
 import { CUTOUT_MARK } from "../utils/layer"
 import { TOUR_SCOPE } from "./commands"
+import { FoldedBubble } from "./FoldedBubble"
 import { useEndTour } from "./hooks"
 import { SceneView } from "./SceneView"
 import { isBookSpot, isLandmarkSpot, type ShownSpot } from "./spot"
 import { isSceneRun, type SpotRun, steppedBy, TOUR_RUN, type TourOutcome } from "./state"
 import styles from "./Tour.module.css"
-import { useShowTourMadeScreen, useShowTourSpot, useShowTourView } from "./tour-screen"
+import { useShowTourMadeScreen, useShowTourSpot, useShowTourView, useWheelTourPage } from "./tour-screen"
+import { pageBoxOn } from "./whole-page"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
 const END_WIDTH = 440
@@ -150,7 +154,8 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
       const el = landmarkElement(spot.landmark)
       return el ? boxAround([el]) : null
     }
-    if (!isBookSpot(spot) || !spot.ids || stage === NO_STAGE) return null
+    if (!isBookSpot(spot) || stage === NO_STAGE) return null
+    if (!spot.ids) return pageBoxOn(stage)
     const els = spot.ids.flatMap(id => anchorElementIn(stage, id)?.el ?? [])
     return boxAround(els)
   }, [spot, stage])
@@ -166,9 +171,20 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
     () => preparing.current() || scrolledJustNow() || screenMoving(el => !el.closest(`[${CUTOUT_MARK}]`)),
     [],
   )
-  const expects = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined)
+  const expects = isLandmarkSpot(spot) || isBookSpot(spot)
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
-  const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
+  const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && stage !== NO_STAGE)
+  // ページ（かブック）だけを指すスポット: ページ全体を抜き、吹き出しはページに重ならない隅に置く
+  const wholePage = isBookSpot(spot) && spot.ids === undefined
+  // 吹き出しを畳んだスポット（スポットを替えると開き直す）
+  const of = `${run.key}:${run.at}`
+  const [foldedAt, setFoldedAt] = useState<string | null>(null)
+  const folded = foldedAt === of
+  // ページ全体を指す間は、抜いた所で回したホイールだけ後ろへ通し、ページを送る（紙のあるページは紙をずらし、無いページは中のスクロールする所を送る）
+  const wheelPage = useWheelTourPage()
+  const wheel = (e: WheelEvent<HTMLDialogElement>) => {
+    if (wholePage && stage !== NO_STAGE) wheelPage(stage, e)
+  }
 
   const step = (by: -1 | 1) =>
     update(now => (now && !isSceneRun(now) && now.key === run.key ? steppedBy(now, by) : now))
@@ -189,14 +205,14 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
         focus={next}
         keyScope={TOUR_SCOPE}
         above={opened}
-        wide={picture !== undefined && !spot.pictureBelow}
-        settle={{ of: `${run.key}:${run.at}`, moving, expects }}
+        wide={!folded && picture !== undefined && !spot.pictureBelow}
+        settle={{ of, moving, expects }}
+        corner={folded ? "always" : wholePage ? "first" : undefined}
+        small={folded}
+        onWheel={wheel}
       >
-        {pointed => (
-          <div className={styles.bubble}>
-            <button type="button" className={styles.close} aria-label={t("End tour")} onClick={() => setAsking(true)}>
-              ×
-            </button>
+        {pointed => {
+          const bird = (
             <div ref={perch} className={styles.perch} data-tour-bird>
               {birdAt === run.at && (
                 <BirdWalk key={birdAt} bird={TOUR_BIRD} arrival="fly" origin={hopFrom} awayLabel={t("Tour")}>
@@ -204,16 +220,42 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
                 </BirdWalk>
               )}
             </div>
-            {picture === undefined ? (
-              <CompactMarkdown
-                className={styles.text}
-                text={spot.text}
-                of={`${run.key}:${run.at}`}
-                onSkin
-                inheritSize
+          )
+          if (folded)
+            return (
+              <FoldedBubble
+                bird={bird}
+                at={run.at}
+                count={run.spots.length}
+                previous={previous}
+                next={next}
+                onPrevious={prev}
+                onNext={forward}
+                onUnfold={() => setFoldedAt(null)}
               />
-            ) : (
-              <div className={styles.withPicture} data-below={spot.pictureBelow}>
+            )
+          return (
+            <div className={styles.bubble}>
+              <div className={styles.corner}>
+                <button
+                  type="button"
+                  className={styles.cornerButton}
+                  aria-label={t("Fold the tour bubble")}
+                  onClick={() => setFoldedAt(of)}
+                >
+                  —
+                </button>
+                <button
+                  type="button"
+                  className={styles.cornerButton}
+                  aria-label={t("End tour")}
+                  onClick={() => setAsking(true)}
+                >
+                  ×
+                </button>
+              </div>
+              {bird}
+              {picture === undefined ? (
                 <CompactMarkdown
                   className={styles.text}
                   text={spot.text}
@@ -221,25 +263,35 @@ function TourView({ run, onEnd }: { run: SpotRun; onEnd: (perch: Perch | null) =
                   onSkin
                   inheritSize
                 />
-                <div className={styles.picture}>{picture}</div>
+              ) : (
+                <div className={styles.withPicture} data-below={spot.pictureBelow}>
+                  <CompactMarkdown
+                    className={styles.text}
+                    text={spot.text}
+                    of={`${run.key}:${run.at}`}
+                    onSkin
+                    inheritSize
+                  />
+                  <div className={styles.picture}>{picture}</div>
+                </div>
+              )}
+              {pointing && !pointed && (
+                <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
+              )}
+              <div className={styles.row}>
+                <button ref={previous} type="button" className={dialog.plain} disabled={run.at === 0} onClick={prev}>
+                  {t("Previous spot")}
+                </button>
+                <span className={styles.count}>
+                  {run.at + 1} / {run.spots.length}
+                </span>
+                <button ref={next} type="button" className={dialog.submit} onClick={forward}>
+                  {last ? t("Finish the tour") : t("Next spot")}
+                </button>
               </div>
-            )}
-            {pointing && !pointed && (
-              <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
-            )}
-            <div className={styles.row}>
-              <button ref={previous} type="button" className={dialog.plain} disabled={run.at === 0} onClick={prev}>
-                {t("Previous spot")}
-              </button>
-              <span className={styles.count}>
-                {run.at + 1} / {run.spots.length}
-              </span>
-              <button ref={next} type="button" className={dialog.submit} onClick={forward}>
-                {last ? t("Finish the tour") : t("Next spot")}
-              </button>
             </div>
-          </div>
-        )}
+          )
+        }}
       </CutoutModal>
       {asking && (
         <Confirm

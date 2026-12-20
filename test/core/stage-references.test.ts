@@ -34,11 +34,11 @@ const refOf = (s: ReturnType<typeof newStage>) => {
 }
 
 test("参照のタブを開くと参照を開いた形になり、ページは開かない（選ぶ・置くは始まらない）", () => {
-  const s = openReference(openBook(CORE_CATALOG, newStage("s1"), B), B, "r1")
+  const s = openReference(library, openBook(CORE_CATALOG, newStage("s1"), B), B, "r1")
   expect(refOf(s).reference).toBe("r1")
   expect(openedPage(s.opened)).toBe(NO_PAGE)
   expect(areaOf(s)).toBe(NO_PAPER)
-  expect(openReference(s, B, "none")).toBe(s)
+  expect(openReference(library, s, B, "none")).toBe(s)
 })
 
 test("並びの最初が参照エントリなら、ブックを開くとそれを開く", () => {
@@ -47,13 +47,16 @@ test("並びの最初が参照エントリなら、ブックを開くとそれ�
 })
 
 test("知らせた広さで描く範囲が決まり、描く物が無ければ広さを捨てる", () => {
-  const s = setReferenceArea(openReference(openBook(CORE_CATALOG, newStage("s1"), B), B, "r1"), { w: 300, h: 200 })
+  const s = setReferenceArea(openReference(library, openBook(CORE_CATALOG, newStage("s1"), B), B, "r1"), {
+    w: 300,
+    h: 200,
+  })
   expect(areaOf(s)).toEqual({ w: 300, h: 200 })
   expect(refOf(setReferenceArea(s, null)).area).toBe(NO_AREA)
 })
 
 test("開いている参照エントリが消えたら隣のタブ、隣が参照ならそれを開く", () => {
-  const s = openReference(openBook(CORE_CATALOG, newStage("s1"), B), B, "r1")
+  const s = openReference(library, openBook(CORE_CATALOG, newStage("s1"), B), B, "r1")
   const without = testBook("B", "B", [drawingPage("b1"), ref("r2", "binder", "x1"), drawingPage("b2")])
   expect(refOf(followBook(CORE_CATALOG, s, without, B)).reference).toBe("r2")
   const onPage = openPage(CORE_CATALOG, openBook(CORE_CATALOG, newStage("s1"), B), B, "b2")
@@ -62,7 +65,10 @@ test("開いている参照エントリが消えたら隣のタブ、隣が参�
 })
 
 test("指すバインダで選んだページが消えたら、後ろの残りのページにする", () => {
-  const s = setReferenceArea(openReference(openBook(CORE_CATALOG, newStage("s1"), B), B, "r2", "s2"), { w: 9, h: 9 })
+  const s = setReferenceArea(openReference(library, openBook(CORE_CATALOG, newStage("s1"), B), B, "r2", "s2"), {
+    w: 9,
+    h: 9,
+  })
   expect(followReference(s, B, library, library)).toBe(s)
   const fewer = testBinder("x1", "説明", SLIDE, testPage(SLIDE, "s1"), testPage(SLIDE, "s3"))
   const now = libraryWith([testBook("A", "A", [drawingPage("a1"), fewer]), B])

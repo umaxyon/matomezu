@@ -2,11 +2,15 @@
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { sameData } from "../../../core/same"
 import { CUTOUT_SNUG_MARK } from "../utils/layer"
-import { bubbleAt, lowBubbleAt, type WindowBox } from "./cutout-place"
+import { bubbleAt, cornerBubbleAt, lastCornerAt, lowBubbleAt, type WindowBox } from "./cutout-place"
 import styles from "./Dialog.module.css"
 
 // 抜いた所の、指す物からのゆとり
 const HOLE_GAP = 6
+
+// 吹き出しを窓の隅に置くか: first は、抜いた所に重ならない隅を先に探し、無ければ横長で低くする（抜いた所が無ければ真ん中）。
+// always は、抜いた所に重ならない隅を探し、無ければ右下の隅（畳んだ小さな吹き出し）
+export type BubbleCorner = "first" | "always"
 
 // 落ち着くまで待つ物: of が替わるたびに（ツアーのスポットなど）、画面の動き moving が止まり、測った物が続けて同じになるまで待つ
 export interface Settle {
@@ -22,12 +26,13 @@ const ABSENT_MS = 700
 
 // settle を渡すと、描く抜いた所は open で、落ち着くまで settling が true（吹き出しは見せない）。その間の hole・at は測っている途中の物で、落ち着いたら動かない。
 // 抜く所 hole（指す物が無ければ null）・一緒に抜く所 extra・吹き出し bubble の大きさ size と左上 at を、描くたびに測り直す（変わったときだけ描き直す）。
-// どこに出しても指す物を隠すなら low が true で、吹き出しは印 data-low を付けて横長で低い形にする
+// どこに出しても指す物を隠すなら low が true で、吹き出しは印 data-low を付けて横長で低い形にする。corner なら、吹き出しを窓の隅に置く（BubbleCorner）
 export function useHoles(
   target: () => WindowBox | null,
   also: (() => readonly WindowBox[]) | undefined,
   bubble: RefObject<HTMLElement | null>,
   settle?: Settle,
+  corner?: BubbleCorner,
 ) {
   const [hole, setHole] = useState<WindowBox | null>(null)
   const [extra, setExtra] = useState<readonly WindowBox[]>([])
@@ -81,10 +86,10 @@ export function useHoles(
     measure()
     return () => cancelAnimationFrame(frame)
   }, [target, also, bubble, of])
-  // いつもの形で測って、どこに出しても指す物を隠すなら、抜いた所か窓の大きさが変わるまで、横長で低い形にする
-  const placeKey = JSON.stringify([hole, extra, view])
+  // いつもの形で測って、どこに出しても指す物を隠すなら、抜いた所か窓の大きさか隅に置くかが変わるまで、横長で低い形にする
+  const placeKey = JSON.stringify([hole, extra, view, corner])
   const low = lowFor === placeKey
-  const beside = low ? null : bubbleAt(hole, size, view, extra)
+  const beside = low ? null : placed(hole, extra, size, view, corner)
   const covers = !low && !size.low && beside === null
   useLayoutEffect(() => {
     if (covers) setLowFor(placeKey)
@@ -106,6 +111,19 @@ export function useHoles(
     open,
     at: beside ?? lowBubbleAt(hole ?? { left: 0, top: 0, ...view }, size, view),
   }
+}
+
+// 横長で低くしないときの吹き出しの左上（どこに出しても抜いた所を隠せば null）
+function placed(
+  hole: WindowBox | null,
+  extra: readonly WindowBox[],
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+  corner: BubbleCorner | undefined,
+): { left: number; top: number } | null {
+  if (corner === undefined || (corner === "first" && !hole)) return bubbleAt(hole, size, view, extra)
+  const avoid = hole ? [hole, ...extra] : []
+  return cornerBubbleAt(size, avoid, view) ?? (corner === "always" ? lastCornerAt(size, view) : null)
 }
 
 // 今の窓の大きさ
