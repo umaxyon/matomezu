@@ -67,7 +67,7 @@ test("モデル、プログラム、標準の順。専用の文を消すと元�
 test("取り込む文は Git の選択ごと。古い選択で保存しない", () => {
   const x = setup()
   const set = (git: string) => x.save({ kind: "git", git })
-  for (const git of ["pr", "none"]) {
+  for (const git of ["pr", "merge"]) {
     expect(set(git).ok).toBe(true)
     expect(x.save({ ...base, scene: "deliver", git, text: git }).ok).toBe(true)
   }
@@ -213,4 +213,74 @@ test("AI に画面を開かせない守りは全プロジェクト共通で初�
   expect(x.settings(COMMON).guards).toEqual({ showByMail: false })
   expect(x.settings()).toBeUndefined()
   expect(refusal()).toBeUndefined()
+})
+
+test("Git の方式と PR の担当範囲に必要な指示だけを渡す。範囲を戻すと専用文も戻る", () => {
+  for (const git of GIT) {
+    const x = setup()
+    expect(x.save({ kind: "git", git }).ok).toBe(true)
+    const [project] = x.records<{ workingLane: string }>("@matomezu/taskboard:project")
+    expect(
+      x.act(USER, "@matomezu/taskboard:ticket-add", {
+        project: x.project,
+        name: "対象",
+        lane: project!.workingLane,
+        assignees: [x.b],
+      }).ok,
+    ).toBe(true)
+    const read = () =>
+      x.act(ai(x.b), READ.id, { event: "work", program: "Codex", admin: false }).result?.instructions as string
+    expect(read().includes("Prepare branch:")).toBe(git === "merge" || git === "pr")
+    expect(read().includes("Check PR merge:")).toBe(git === "pr")
+    expect(read()).toContain("Settings take precedence")
+    expect(read()).toContain("Completion:")
+    const scope = { ...base, git, scene: "complete", text: null, prOnly: true }
+    if (git !== "pr") {
+      expect(x.save(scope).ok).toBe(false)
+      continue
+    }
+    expect(x.save({ ...base, git, scene: "mergePR", text: "確認用の文" }).ok).toBe(true)
+    expect(read()).toContain("Only merge when the user explicitly requests it for this PR")
+    expect(x.save({ ...base, git, scene: "mergePR", on: false, text: "確認用の文" }).ok).toBe(true)
+    expect(read()).not.toContain("確認用の文")
+    expect(read()).toContain("Only merge when the user explicitly requests it for this PR")
+    expect(x.save({ ...base, git, scene: "mergePR", text: "確認用の文" }).ok).toBe(true)
+    expect(x.save(scope).ok).toBe(true)
+    expect(read()).not.toContain("確認用の文")
+    expect(read()).toContain("PR submission")
+    expect(x.save({ ...scope, prOnly: false }).ok).toBe(true)
+    expect(read()).toContain("確認用の文")
+    expect(read()).toContain("confirmed merge")
+  }
+})
+
+test("Git なしでは保存済みの前後指定にもかかわらず結果と確認を一度に送り、確認なしなら完了郵便を使う", () => {
+  const x = setup()
+  expect(x.save({ kind: "git", git: "none" }).ok).toBe(true)
+  const [project] = x.records<{ workingLane: string }>("@matomezu/taskboard:project")
+  expect(
+    x.act(USER, "@matomezu/taskboard:ticket-add", {
+      project: x.project,
+      name: "報告",
+      lane: project!.workingLane,
+      assignees: [x.b],
+    }).ok,
+  ).toBe(true)
+  const read = () =>
+    x.act(ai(x.b), READ.id, { event: "work", program: "Codex", admin: false }).result?.instructions as string
+  expect(x.save({ ...base, scene: "deliver", git: "none" }).ok).toBe(false)
+  for (const review of TIMES) {
+    expect(x.save({ ...base, scene: "review", text: null, review }).ok).toBe(true)
+    const work = read()
+    expect(work).not.toContain("Delivery:")
+    expect(work).not.toContain("Review (")
+    if (review === "never") {
+      expect(work).not.toContain("Review:")
+      expect(work).toContain("ticket-complete")
+    } else {
+      expect(work.match(/Review:/g)).toHaveLength(1)
+      expect(work).toContain("Include the result in this request")
+      expect(work).not.toContain("ticket-complete")
+    }
+  }
 })

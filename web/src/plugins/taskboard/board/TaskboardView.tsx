@@ -1,13 +1,21 @@
 // コントロールセンターのプロジェクトの画面に置くタスクボード: 出しているプロジェクトのタスクボードを縦に並べる（1 枚ずつ、題の帯・歯車〈プロジェクト設定。直せないプロジェクトには出さない〉・最大化のボタンと中身）。
 // 中身は、はじめはプロジェクトボード。題の帯の中ほどの切り替えのバッジで、ストーリーの地図とプロジェクトボード（全部のチケット）を替え、
-// ストーリーの地図からはストーリーのボード（そのストーリーのチケットだけ）にも入る。替えるときは中身を上下に滑らせる（BoardSlide）。
+// ストーリーの地図からはストーリーのボード（そのストーリーのチケットだけ）やワークフローにも入る。替えるときは中身を上下に滑らせる（BoardSlide）。
 // どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）。
 // 出すプロジェクトが無いときは、その文と、プロジェクトを作るボタン
 
-import { type Ref, useCallback, useEffect, useState } from "react"
+import { type Ref, useCallback, useEffect, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { useAllowedOn, useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
+import {
+  Slot,
+  useAllowedOn,
+  useMessages,
+  usePluginState,
+  useRecords,
+  useResetPluginState,
+  useUpdatePluginState,
+} from "../../../plugin-api/ui"
 import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
@@ -24,7 +32,7 @@ import { useTaskboardTourRefs } from "../tour/tour-refs"
 import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
 import { useTicketFilter } from "../wide-search/useTicketFilter"
-import { MAXIMIZED, SHOWN_BOARD } from "."
+import { MAXIMIZED, REVEAL_PROJECT, SHOWN_BOARD } from "."
 import { AddTicketButton } from "./AddTicketButton"
 import { BoardLanes } from "./BoardLanes"
 import { BoardSlide } from "./BoardSlide"
@@ -32,6 +40,7 @@ import { BoardSwitch } from "./BoardSwitch"
 import { CardVisitView } from "./CardVisitView"
 import { maximizedAmong, maximizedBoard, released, toggleBoard, toggleLane, withoutGoneLane } from "./maximize"
 import { lanesOfMaxBoard, laneViewOf, orderedProjects, shownProjects } from "./shown"
+import { WORKFLOW_VIEW } from "./slots"
 import styles from "./TaskboardView.module.css"
 import { useBoardPhases } from "./useBoardPhases"
 import { useBoardSettings } from "./useBoardSettings"
@@ -41,6 +50,7 @@ export function TaskboardView() {
   const projects = useRecords(PROJECT.id, { where: [] })
   const allTickets = useRecords(TICKET.id, { where: [] })
   const stories = useRecords(STORY.id, { where: [] })
+  const guards = useRef(new Map<string, (go: () => void) => void>())
   const shownBoards = usePluginState(kit, SHOWN_BOARD)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const filter = useTicketFilter()
@@ -53,6 +63,30 @@ export function TaskboardView() {
   const maximizedNow = usePluginState(kit, MAXIMIZED)
   const updateMaximized = useUpdatePluginState(kit, MAXIMIZED)
   const phases = useBoardPhases(shownIds, id => updateMaximized(now => released(now, id)))
+  const reveal = usePluginState(kit, REVEAL_PROJECT)
+  const done = useResetPluginState(kit, REVEAL_PROJECT)
+  // 作成直後は、プロジェクトの選択が既定（先頭だけ）で新しい枠がまだ出ていないことがある。
+  useEffect(() => {
+    if (reveal === NO_STATE || !root) return
+    if (!shownIds.includes(reveal)) {
+      if (!settings.canChange || !ordered.some(p => p.id === reveal)) done()
+      else settings.setShown([...shownIds, reveal])
+      return
+    }
+    if (phases[reveal] !== "idle") return
+    const slot = Array.from(root.children).find(el => el.getAttribute("data-board") === reveal)
+    if (!slot) return
+    // 枠が開き終わるまで待って、ほかのプロジェクトの中身は動かさない。
+    let cancelled = false
+    void Promise.allSettled(slot.getAnimations().map(animation => animation.finished)).then(() => {
+      if (cancelled) return
+      slot.scrollIntoView({ block: "nearest" })
+      done()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [reveal, root, shownIds, ordered, settings, phases, done])
   const maximized = maximizedAmong(maximizedNow, shownIds)
   useControlCenterMaximize(maximized !== NO_STATE)
   const rendered = ordered.filter(p => p.id in phases)
@@ -122,7 +156,11 @@ export function TaskboardView() {
                   mapRef={first ? tour.mapSwitch : undefined}
                   shown={shown}
                   storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
-                  onShow={show}
+                  onShow={next => {
+                    const leave = shown.kind === "workflow" && guards.current.get(project.id)
+                    if (leave) leave(() => show(next))
+                    else show(next)
+                  }}
                 />
               }
               maximized={maximizedBoard(maximized) === project.id} // レーンの最大化の間も、タスクボードは最大化している（押すと全部を元に戻す）
@@ -132,7 +170,21 @@ export function TaskboardView() {
                 shown={shown}
                 // ランドマークは今の中身にだけ付ける（滑らせる間の前の中身には付けない）
                 render={board =>
-                  board.kind === "map" ? (
+                  board.kind === "workflow" ? (
+                    <Slot
+                      name={WORKFLOW_VIEW}
+                      props={{
+                        project: project.id,
+                        registerLeave: leave => {
+                          const map = guards.current
+                          map.set(project.id, leave)
+                          return () => {
+                            if (map.get(project.id) === leave) map.delete(project.id)
+                          }
+                        },
+                      }}
+                    />
+                  ) : board.kind === "map" ? (
                     <StoryMap
                       ref={first && board === shown ? tour.map : undefined}
                       project={project}

@@ -1,6 +1,37 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const DE_WORKFLOW = {
+  "@matomezu/workflow:branch": "Branch erstellen",
+  "@matomezu/workflow:complete": "Ticket abschließen",
+  "@matomezu/workflow:mergePR": "Merge prüfen",
+  "@matomezu/workflow:submit": "PR erstellen",
+  "@matomezu/workflow:integrate": "In den Hauptbranch mergen",
+  "@matomezu/workflow:commit": "Änderungen committen",
+  "@matomezu/workflow:Result review": "Ergebnis melden und Prüfung anfordern",
+  "@matomezu/workflow:Events": "Ereignisse während der Arbeit",
+  "@matomezu/workflow:beforeCommit": "Vor dem Commit",
+  "@matomezu/workflow:afterCommit": "Nach dem Commit",
+  "@matomezu/workflow:beforePush": "Vor dem Push",
+  "@matomezu/workflow:afterPR": "Nach Erstellen des PR",
+  "@matomezu/workflow:afterMerge": "Nach dem Merge",
+  "@matomezu/workflow:Receive review": "Prüfung anfordern",
+  "@matomezu/workflow:Until PR": "Bis der PR erstellt ist",
+  "@matomezu/workflow:Until merge": "Bis der Merge in den Hauptbranch bestätigt ist",
+  "@matomezu/workflow:Immediate": "Änderungen gelten sofort.",
+  "@matomezu/workflow:Save timing":
+    "Gilt auch für laufende Tickets. Die KI erhält die Anweisungen beim nächsten Lesen. Gesendete Prüfanfragen bleiben unverändert.",
+  "@matomezu/workflow:PR help":
+    "Die KI erstellt den PR über GitHub CLI (gh) oder eine Integration. Falls das nicht geht, erstellen Sie ihn. Sie mergen, außer Sie beauftragen die KI ausdrücklich für diesen PR.",
+  "@matomezu/workflow:git commit": "git commit",
+  "@matomezu/workflow:git push": "git push",
+  "@matomezu/workflow:git merge": "git merge",
+  "@matomezu/workflow:Customized": "Angepasst",
+  "@matomezu/workflow:Send mail": "Post senden",
+  "@matomezu/workflow:Short merge": "Arbeitsbranch in den Hauptbranch mergen",
+  "@matomezu/workflow:Short PR": "Pull Request auf GitHub öffnen",
+  "@matomezu/workflow:All projects": "Änderungen gelten auch für andere Projekte",
+  "@matomezu/workflow:On assignment": "Bei Zuweisung des Tickets zusammen gesendet",
+  "@matomezu/workflow:Editing {name}": "Anweisungen für {name} bearbeiten",
   "@matomezu/workflow:On": "Ein",
   "@matomezu/workflow:Off": "Aus",
   "@matomezu/workflow:Workflow": "Workflow",
@@ -52,8 +83,6 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:About PRs": "Über Pull Requests",
   "@matomezu/workflow:Help":
     "Legen Sie Anweisungen für KIs fest, die matomezu beitreten. Je nach Fähigkeiten der KI müssen Sie sie eventuell direkt ansprechen.",
-  "@matomezu/workflow:PR help":
-    "GitHub CLI (gh) installieren und anmelden. Ohne gh pusht die KI und Sie öffnen den PR im Browser. Sie mergen selbst.",
   "@matomezu/workflow:Guards": "Was matomezu sicherstellt",
   "@matomezu/workflow:reportChecks": "Unvollständige Prüfanfragen von der KI neu schreiben lassen",
   "@matomezu/workflow:reportChecks help":

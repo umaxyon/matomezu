@@ -9,3 +9,6 @@ export const LANE_FRAMES = kit.name("lane-frames")
 
 // ストーリーの地図の帯の［＋ ストーリー］の右に並べるボタンを置くスロット。そのストーリーの地図のプロジェクトの id を受け取る
 export const STORY_MAP_FOOTER = kit.name("story-map-footer")
+
+// 題の帯からの切り替えを、入力中の文を確かめてから行えるようにする。
+export const WORKFLOW_VIEW = kit.name("workflow-view")

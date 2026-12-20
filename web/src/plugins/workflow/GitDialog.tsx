@@ -9,12 +9,11 @@ import {
   useMessages,
   useRecord,
   useRecords,
-  useScreens,
+  useSetPluginStateById,
 } from "../../plugin-api/ui"
 import { NO_BRANCH, refusalMessage } from "../base"
-import { ActionButton, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
+import { ActionButton, Confirm, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
-import { SCREEN } from "./screen"
 import { GIT, type Git, SAVE, WORKFLOW } from "./settings"
 import styles from "./Workflow.module.css"
 
@@ -36,12 +35,14 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
-  const { open } = useScreens()
+  const open = useCommand("@matomezu/taskboard:workflow-show")
+  const setArea = useSetPluginStateById()
   const close = useCommand("@matomezu/base:dialog-close")
   const name = useId()
   const current = useRecord(WORKFLOW.id, project)
   const [git, setGit] = useState<Git>((current === NO_RECORD ? undefined : current.git) ?? "merge")
   const [problem, setProblem] = useState("")
+  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const tickets = useRecords("@matomezu/taskboard:ticket", { where: [{ key: "project", eq: project }] })
   const ids = new Set(tickets.map(t => t.id))
@@ -75,13 +76,29 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         </div>
       ))}
       <small>{t("Next")}</small>
+      {confirming && (
+        <Confirm
+          message={t(git)}
+          detail={[t("Next")]}
+          ok={t("Apply")}
+          cancel={t("Cancel")}
+          onCancel={() => setConfirming(false)}
+          onOk={() => {
+            setConfirming(false)
+            void save()
+          }}
+        />
+      )}
       {problem && <Problem>{problem}</Problem>}
       <div className={styles.row}>
         <ActionButton
           disabled={saving}
           onClick={() => {
             close.run()
-            open(SCREEN, { project })
+            setArea("@matomezu/control-center:content-area", "@matomezu/control-center:projects-area", {
+              screenDef: "@matomezu/control-center:screen",
+            })
+            open.run({ project, reveal: true })
           }}
         >
           {t("View")}
@@ -90,7 +107,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         <ActionButton disabled={saving} onClick={() => finish()}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton disabled={saving} primary onClick={() => void save()}>
+        <ActionButton disabled={saving} primary onClick={() => setConfirming(true)}>
           {t("Apply")}
         </ActionButton>
       </div>
