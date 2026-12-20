@@ -143,6 +143,17 @@ test("上下左右へ増やす可変ページを開くと、左上の空きの�
   await openFirstBook(page)
   await addBox(page, 200, 200, "元")
   const box = items(page).filter({ hasText: "元" })
+  // URL の場所で開いたので、初めの位置に戻してから測る（紙の幅が余白ごとは入らないので、左右の真ん中）
+  await footerMenu(page)
+  await page.getByRole("button", { name: "初めの位置に戻す" }).click()
+  await page.keyboard.press("Escape")
+  const settledBox = async () => {
+    const a = (await box.boundingBox())!
+    await page.waitForTimeout(100)
+    const b = (await box.boundingBox())!
+    return Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+  }
+  await expect.poll(settledBox).toBe(0)
   const before = (await box.boundingBox())!
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })

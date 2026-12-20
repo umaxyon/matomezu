@@ -31,7 +31,7 @@ test("倍率は 30～180% の無段階。ボタンは 10% の倍数へ 1 つず�
 test("拡大・縮小は範囲の端で押せず、初めの位置に戻すは開いたときの見え方では押せない", () => {
   const store = newStore()
   const { state, actions } = store
-  actions.resizeStage("s1", { w: 400, h: 300 })
+  actions.resizeStage("s1", { w: 1400, h: 300 }) // 紙の幅が入る表示領域（入らなければ、開いたときの見え方は縮める）
   const zoom = () => screenOf(state.getState().window).stages[0]!.zoom
   const enabled = (id: CommandId) => isEnabled(store, state.getState(), "s1", id)
   expect(enabled("@matomezu/base:zoom-reset")).toBe(false)
@@ -105,7 +105,7 @@ test("左と上へ増やす可変ページは、開くと、空きの印刷区�
   actions.openBook("s1", "b1")
   actions.openPage("s1", "p2")
   actions.openPage("s1", "p1")
-  actions.resizeStage("s1", { w: 800, h: 600 })
+  actions.resizeStage("s1", { w: 1400, h: 600 })
   const book = state.getState().books.b1!
   const page = pageOf(book, "p1")
   const sheet = sheetOf(stage())

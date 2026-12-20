@@ -56,7 +56,7 @@ function stagePaper(catalog: CoreCatalog, page: PaperChoice & Pick<Page, "type">
 // ページの中身をずらした量（印刷区画の数。ずらしていなければ持たない）
 const shiftOf = (page: Page): Point | typeof NO_SHIFT => page.shift ?? NO_SHIFT
 
-// ページを開いたステージ: 知らされた初めの位置を捨て、紙を置くなら初めの位置に合わせる印を立てる
+// ページを開いたステージ: 知らされた初めの位置を捨て、紙を置くなら初めの位置に合わせる印を立てる（表示領域は測り直すまで待つ）
 function opening(stage: Stage, opened: Opened): Stage {
   return {
     ...stage,
@@ -64,6 +64,7 @@ function opening(stage: Stage, opened: Opened): Stage {
     edits: "items",
     start: null,
     starting: opened.kind === "page" && opened.paper !== NO_PAPER,
+    measured: false,
   }
 }
 
