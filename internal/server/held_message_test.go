@@ -362,3 +362,22 @@ func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 		t.Fatalf("wakes = %q", got)
 	}
 }
+
+// 持ったときの答えの文は、知っている理由だけを言う（起動し直して、まだ送り直していなければ、理由を言わない）
+func TestTheHeldDetailSaysOnlyWhatIsKnown(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		reason, screen string
+		behind         bool
+		want           string
+	}{
+		{reasonNoWindow, "", false, "the user of host B has no matomezu screen open now; this host keeps the message and sends it again when that host can take it"},
+		{reasonNoAnswer, "", false, "host B did not answer; this host keeps the message and sends it again when that host can take it"},
+		{reasonNoRoute, "", false, "host B cannot be reached now; this host keeps the message and sends it again when that host can take it"},
+		{"", "", true, "earlier messages to host B wait to be sent again (they have not been sent again since this host started); this one waits behind them and is sent after them"},
+	} {
+		if got := heldDetail("B", c.reason, c.screen, c.behind); got != c.want {
+			t.Errorf("%s behind=%v: %q", c.reason, c.behind, got)
+		}
+	}
+}
