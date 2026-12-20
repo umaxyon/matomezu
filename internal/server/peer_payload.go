@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -37,6 +38,7 @@ type hostQueues struct {
 	receivedOrder []string
 	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
+	log                  io.Writer // 未配達のメッセージの出来事を書く所（nil なら常駐のログ。テストが替える。held_message.go の heldLog）
 }
 
 // 断りの理由のうち、ほかのホストとのやり取りと AI 間メッセージで使う物（届かなかった結果の先へ渡す物は、このどれか）
@@ -372,6 +374,7 @@ func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 		return MessageSent{Reason: reasonRefused, Detail: "the reply is too large to send to host " + label}
 	}
 	sent, _ := h.carryEnvelope(e, c, hostID, label, base, env)
+	sent.Screen = "" // 画面の URL は、断りの文（Detail）にも書いてある
 	if sent.Reason == reasonNoAnswer {
 		sent.Detail += ", so do not send it again before you hear from that host"
 	}
