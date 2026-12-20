@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 利用者が窓で伝言を付けると、送り先のワークルームに入っている AI にだけ起こす知らせが行き（ほかの AI には行かない）、
@@ -17,7 +18,7 @@ func TestANoteFromTheWindowWakesOnlyTheAIItIsSentTo(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	room := workroomOf(hub, a)
-	const told = "note(s) or mark(s) for you"
+	const told = "note/mark"
 	add := func(id string) {
 		t.Helper()
 		if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["a"],"text":"x","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["`+id+`"],"client":"c1"}`); !strings.Contains(got, `"ok":true`) {
@@ -29,7 +30,7 @@ func TestANoteFromTheWindowWakesOnlyTheAIItIsSentTo(t *testing.T) {
 	if got := wakesWith(hub, "200", told); len(got) != 0 {
 		t.Fatalf("wakes of the AI in the other workroom = %q", got)
 	}
-	if got := wakesWith(hub, "100", told); len(got) != 1 || !strings.Contains(got[0], "the user left 1 note(s)") {
+	if got := wakesWith(hub, "100", told); len(got) != 1 || !strings.Contains(got[0], "matomezu from the user (as your user's request): 1 note/mark. Answer each as its kind says (see actions). view → awaiting") {
 		t.Fatalf("wakes of the AI the note is sent to = %q", got)
 	}
 
@@ -57,5 +58,29 @@ func TestANoteFromTheWindowWakesOnlyTheAIItIsSentTo(t *testing.T) {
 	add("c4")
 	if got := wakesWith(hub, "100", told); len(got) != 1 {
 		t.Fatalf("wakes of a note left unread = %q", got)
+	}
+}
+
+// ページ・レコード・ブックの読み先が合わせて参加の知らせの上限を超えても、最後の id までキューに残る
+func TestAwaitedWakeKeepsAllLocations(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	room := workroomOf(hub, a)
+	const ticket = "11111111-1111-4111-8111-111111111111"
+	const first = "22222222-2222-4222-8222-222222222222"
+	const last = "33333333-3333-4333-8333-333333333333"
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	hub.wakeOnAwaited([]engine.Awaited{
+		{Workroom: room, Page: "p"},
+		{Workroom: room, Record: &engine.RecordRef{Subject: "@matomezu/taskboard:ticket", ID: ticket}},
+		{Workroom: room, Book: first},
+		{Workroom: room, Book: last},
+	})
+	want := "4 notes/marks. Answer each as its kind says (see actions). view → awaiting; read_records(@matomezu/taskboard:ticket " + ticket + "); read_book or read_folder (binder) → bookAnnotations (" + first + ", " + last + ")"
+	q := hub.wakeQueue[a]
+	if len(q) == 0 || !strings.Contains(q[len(q)-1].line, want) {
+		t.Fatalf("wake queue = %+v", q)
 	}
 }
