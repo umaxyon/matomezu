@@ -2,7 +2,9 @@ package main
 
 import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -49,5 +51,82 @@ func TestGitBranchOnlyCountsCommitsNoOtherRefHas(t *testing.T) {
 	git("switch", "-q", "--detach", "HEAD")
 	if _, ok := gitBranchOnly(dir); ok {
 		t.Fatal("detached: answered")
+	}
+}
+
+// gitWorktree は、同じ worktree の下のどのフォルダからでも同じ値を答え、別の worktree と別の clone には別の値を答え、リポジトリでないなら答えない
+func TestGitWorktreeTellsWorktreesApart(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	root := t.TempDir()
+	repo := filepath.Join(root, "repo")
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	if _, ok := gitWorktree(root); ok {
+		t.Fatal("not a repository: answered")
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "web", "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	git(repo, "init", "-q", "-b", "main")
+	git(repo, "commit", "--allow-empty", "-q", "-m", "1")
+	git(repo, "worktree", "add", "-q", filepath.Join(root, "wt"), "-b", "feat")
+	git(root, "clone", "-q", repo, filepath.Join(root, "clone"))
+	value := func(dir string) aiwire.Worktree {
+		t.Helper()
+		w, ok := gitWorktree(dir)
+		if !ok || w.Local == "" {
+			t.Fatalf("%s: not answered", dir)
+		}
+		return w
+	}
+	top := value(repo)
+	if got := value(filepath.Join(repo, "web", "src")); got != top {
+		t.Fatalf("a folder below the worktree: %+v, want %+v", got, top)
+	}
+	wt, clone := value(filepath.Join(root, "wt")), value(filepath.Join(root, "clone"))
+	if wt.Local == top.Local || clone.Local == top.Local || wt.Local == clone.Local {
+		t.Fatalf("other worktrees got the same value: %s %s %s", top.Local, wt.Local, clone.Local)
+	}
+}
+
+// windowsPathOf は、WSL では Windows のドライブを置いた所の下だけを、Windows ではドライブの上だけを、Windows の書き方にする
+// （WSL の /mnt/c/x と Windows の C:\x が、小文字にして同じになる）
+func TestWindowsPathOfMatchesWSLAndWindows(t *testing.T) {
+	mounts := parseDrvfsMounts("C:\\134 /mnt/c 9p rw,noatime,aname=drvfs;path=C:\\;uid=1000 0 0\n" +
+		"none /mnt/wsl tmpfs rw 0 0\n" +
+		"D:\\134 /mnt/my\\040disk 9p rw,aname=drvfs;path=D:\\;uid=1000 0 0\n" +
+		"x /mnt/p 9p rw,aname=other;path=E:\\ 0 0\n")
+	if len(mounts) != 2 || mounts[1].mount != "/mnt/my disk" {
+		t.Fatalf("mounts: %+v", mounts)
+	}
+	cases := []struct {
+		p, goos, want string
+		ok            bool
+	}{
+		{"/mnt/c/Users/masa/wk/.git", "linux", `C:\Users\masa\wk\.git`, true},
+		{"/mnt/my disk/r/.git", "linux", `D:\r\.git`, true},
+		{"/mnt/cx/r/.git", "linux", "", false},
+		{"/home/u/r/.git", "linux", "", false},
+		{`C:\Users\Masa\wk\.git`, "windows", `C:\Users\Masa\wk\.git`, true},
+		{"C:/Users/masa/wk/.git", "windows", `C:\Users\masa\wk\.git`, true},
+		{`\\wsl.localhost\Ubuntu\home\u\.git`, "windows", "", false},
+	}
+	for _, c := range cases {
+		got, ok := windowsPathOf(c.p, c.goos, mounts)
+		if got != c.want || ok != c.ok {
+			t.Errorf("windowsPathOf(%q, %s) = %q %v, want %q %v", c.p, c.goos, got, ok, c.want, c.ok)
+		}
+	}
+	wsl, _ := windowsPathOf("/mnt/c/Users/masa/wk/.git", "linux", mounts)
+	win, _ := windowsPathOf(`C:\Users\Masa\wk\.git`, "windows", nil)
+	if worktreeDigest("cross", strings.ToLower(wsl)) != worktreeDigest("cross", strings.ToLower(win)) {
+		t.Fatal("WSL and Windows got different values for the same folder")
 	}
 }
