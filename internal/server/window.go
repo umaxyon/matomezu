@@ -52,14 +52,19 @@ func (h *Hub) Join(owner string) *client {
 	h.next++
 	h.ticks++
 	c := &client{conn: &conn{id: fmt.Sprintf("c%d", h.next), ch: make(chan event, clientBuffer), owner: owner, holding: map[string]bool{}}, focused: h.ticks}
-	if len(h.clients) == 0 && h.refusedNoWindow {
+	again := len(h.clients) == 0 && h.refusedNoWindow
+	if again {
 		// 窓が無いので断った封筒を、送ったホストがすぐ送り直せるように、つながりを確かめ直す（相手は hello を受けて送り直す。held_message.go）
 		h.refusedNoWindow = false
 		go h.checkPeersAgain()
 	}
 	h.clients[c.id] = c
 	h.conns[c.id] = c.conn
-	fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
+	if again {
+		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined; checking the paired hosts again, so that they send again what this host refused while no window was open")
+	} else {
+		fmt.Fprintln(os.Stderr, stamp(), "window", c.id, "joined")
+	}
 	h.hello(c.conn, CookieRoleUser)
 	// あるときだけ送る（窓は hello を受けたら持っている承認待ちを空にするので、常駐を起動し直したあとも前の承認待ちは残らない。host-client/server.ts）
 	if len(h.pending) > 0 {
