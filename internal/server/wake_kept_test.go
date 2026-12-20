@@ -158,7 +158,8 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 		}
 	}
 	_, again := joinWorld(t, store)
-	rows := again.heldRows()["H2"]
+	held, _ := again.heldRows()
+	rows := held["H2"]
 	if len(rows) != 2 || rows[0].ID != "h1" || rows[1].ID != "h2" || rows[0].To != "すずめ" {
 		t.Fatalf("held = %+v", rows)
 	}
@@ -171,8 +172,9 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 		t.Fatalf("held item = %+v (timer %v)", m, timed)
 	}
 	again.DropHeldMessage("H2", "h1")
-	if _, third := joinWorld(t, store); len(third.heldRows()["H2"]) != 1 {
-		t.Fatalf("held after the drop = %+v", third.heldRows())
+	_, third := joinWorld(t, store)
+	if held, _ := third.heldRows(); len(held["H2"]) != 1 {
+		t.Fatalf("held after the drop = %+v", held)
 	}
 }
 

@@ -37,6 +37,8 @@ type PeerLive struct {
 	AcceptsPluginMessages *bool            `json:"acceptsPluginMessages,omitempty"`
 	EnabledPlugins        *[]EnabledPlugin `json:"enabledPlugins,omitempty"` // 両方あるか、両方無いか
 	HeldMessages          []HeldRow        `json:"heldMessages,omitempty"`   // そのホストへの未配達のメッセージ（送った順。held_message.go）
+	// HeldWhy は、そのホストへの未配達のメッセージが、最後に届かなかった理由（no-window・unreachable・no-answer。まだ運んでいなければ無い。held_message.go）
+	HeldWhy *HeldWhy `json:"heldWhy,omitempty"`
 }
 
 // newPeerLive は、まだつながっていない、ペアリングしたホスト id の様子
@@ -395,7 +397,7 @@ func (h *Hub) HostPeers() HostPeers {
 	if e == nil {
 		return HostPeers{Paired: []PeerLive{}, Found: []FoundHost{}, Requests: []PairingRequestLabel{}}
 	}
-	held := h.heldRows()
+	held, why := h.heldRows()
 	ps := e.peers
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
@@ -408,7 +410,10 @@ func (h *Hub) HostPeers() HostPeers {
 		}
 		l.Label, l.UserLabel, l.Avatar = labels[id], userLabels[id], ps.known[id].Avatar
 		l.Workrooms, l.ReverseOnly, l.AcceptsPluginMessages, l.EnabledPlugins = nil, false, nil, nil
-		l.HeldMessages = held[id]
+		l.HeldMessages, l.HeldWhy = held[id], nil
+		if len(held[id]) > 0 {
+			l.HeldWhy = why[id]
+		}
 		if l.State == PeerConnected {
 			l.Workrooms, l.ReverseOnly = ps.roomsOfLocked(id), ps.reverseOnlyLocked(id)
 			if p := ps.pluginsOfLocked(id); p != nil {
