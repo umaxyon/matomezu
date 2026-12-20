@@ -137,6 +137,10 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, occupant 
 		if err != nil {
 			return lines, err
 		}
+		if toEditor == "" && toOther == "" {
+			// 守りで止めた組は知らせ済みにしない（守りを入れ直したあとの編集で知らせる）
+			continue
+		}
 		if h.worktreeTold == nil {
 			h.worktreeTold = map[worktreePair]bool{}
 		}

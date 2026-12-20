@@ -61,6 +61,7 @@ func TestWorktreeNudgeIsToldOncePerPairWhenEditingWhereAnotherIs(t *testing.T) {
 
 // 環境（プロセス id の範囲の印）が違う参加者どうしは、環境をまたぐ値でだけ比べる
 func TestSameWorktreeComparesCrossValuesAcrossSpaces(t *testing.T) {
+	t.Parallel()
 	a := aiwire.Worktree{Local: "L1", Cross: "C"}
 	if !sameWorktree(a, "s", aiwire.Worktree{Local: "L1"}, "s") {
 		t.Fatal("same space, same local: not the same")
@@ -73,5 +74,76 @@ func TestSameWorktreeComparesCrossValuesAcrossSpaces(t *testing.T) {
 	}
 	if sameWorktree(aiwire.Worktree{Local: "L"}, "s", aiwire.Worktree{Local: "M"}, "t") {
 		t.Fatal("no cross values: the same")
+	}
+}
+
+// 常駐の入口を通しても同じ: ターンが終わった知らせの worktree が居る所になり、編集の知らせ（edit の無い物は断る）に文で答える。
+// 守りで止めた組は知らせ済みにせず、生きていない相手には知らせず、抜けた参加者の居る所と組は片付ける
+func TestWorktreeEditOverTheAPI(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	lines := func(id string) string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(id), "\n")
+	}
+	lines(a)
+	lines(b)
+	post := func(path, body string) string {
+		t.Helper()
+		got, _ := call(t, "POST", s.URL+path, body, nil)
+		return got
+	}
+	post("/api/ai/context-use", `{"sessionId":"SB","host":"200","event":"turn-ended","worktree":{"local":"W"}}`)
+	// 同じ所に居るだけ（誰も編集していない）では、どちらにも知らせない
+	post("/api/ai/context-use", `{"sessionId":"SA","host":"100","event":"turn-ended","worktree":{"local":"W"}}`)
+	if got := lines(a) + lines(b); strings.Contains(got, "worktree") {
+		t.Fatalf("told without an edit: %s", got)
+	}
+	if got := post("/api/ai/worktree-edit", `{"sessionId":"SA","host":"100","edit":{"local":""}}`); !strings.Contains(got, "edit") {
+		t.Fatalf("an edit without a value was not refused: %s", got)
+	}
+	// 生きていない相手には知らせない（知らせ済みにもしない）
+	if got, err := hub.HeardWorktreeEdit("SA", aiProgram{}, nil, aiwire.Worktree{Local: "W"}, time.Now().Add(48*time.Hour)); err != nil || got != "" {
+		t.Fatalf("told about an AI that is not alive: %q %v", got, err)
+	}
+	project := projectOf(t, s.URL)
+	guard := func(on string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"guard","guard":"worktreeNudge","on":`+on+`}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("guard = %d %s", code, got)
+		}
+	}
+	for _, room := range []string{"ひよこ", "すずめ"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+room+`","lane":"Doing","assignees":["`+room+`"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %d %s", code, got)
+		}
+	}
+	guard("false")
+	edit := `{"sessionId":"SA","host":"100","edit":{"local":"W"}}`
+	if got := post("/api/ai/worktree-edit", edit); strings.Contains(got, "notice") {
+		t.Fatalf("told while the guard is off: %s", got)
+	}
+	guard("true")
+	if got := post("/api/ai/worktree-edit", edit); !strings.Contains(got, "workroom すずめ is working too") {
+		t.Fatalf("not told once the guard is on again: %s", got)
+	}
+	if got := lines(b); !strings.Contains(got, "workroom ひよこ started editing files") {
+		t.Fatalf("the AI in the worktree was not told: %q", got)
+	}
+	if err := hub.leave(b, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := hub.CheckStalls(time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if _, ok := hub.worktreeAt[b]; ok || len(hub.worktreeTold) != 0 {
+		t.Fatalf("kept the place or the pair of the AI that left: %v %v", hub.worktreeAt, hub.worktreeTold)
 	}
 }

@@ -470,12 +470,13 @@ export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEven
 // ツールを使い終えたフック（tool の execute.after）が受け取る物のうち、使う所
 export type ToolAfterEvent = { sessionID: string; tool: string; status?: string; input?: unknown }
 
-// editedPaths は、ファイルを編集するツール tool の入力 input が編集したファイル（edit・write は filePath、patch は patchText の足す・直す・消す・移す行）
+// editedPaths は、ファイルを編集するツール tool の入力 input が編集したファイル（edit・write は path（古い opencode は filePath）、apply_patch・patch は patchText の足す・直す・消す・移す行）
 export const editedPaths = (tool: string, input: unknown): string[] => {
   if (typeof input !== "object" || input === null) return []
-  const fields = input as { filePath?: unknown; patchText?: unknown }
-  if ((tool === "edit" || tool === "write") && typeof fields.filePath === "string") return [fields.filePath]
-  if (tool !== "patch" || typeof fields.patchText !== "string") return []
+  const fields = input as { path?: unknown; filePath?: unknown; patchText?: unknown }
+  const file = typeof fields.path === "string" ? fields.path : fields.filePath
+  if ((tool === "edit" || tool === "write") && typeof file === "string") return [file]
+  if ((tool !== "apply_patch" && tool !== "patch") || typeof fields.patchText !== "string") return []
   return [...fields.patchText.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): ([^\r\n]+)/gm)]
     .map(h => h[1]?.trim() ?? "")
     .filter(path => path !== "")
