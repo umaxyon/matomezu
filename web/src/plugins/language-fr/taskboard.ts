@@ -5,6 +5,7 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:complete ticket": "Terminer un ticket",
   "@matomezu/taskboard:Ticket completed mail": "Ticket terminé",
   "@matomezu/taskboard:Ticket completed: {ticket}": "Terminé : {ticket}",
+  "@matomezu/taskboard:Workflow": "Flux de travail",
   "@matomezu/taskboard:project": "Projet",
   "@matomezu/taskboard:add project": "Ajouter un projet",
   "@matomezu/taskboard:update project": "Changer un projet",

@@ -5,7 +5,7 @@ import { READ } from "./instructions"
 import { kit } from "./kit"
 import { MODELS, REMEMBER } from "./models"
 import { CLOSE_AFTER_OK } from "./permission"
-import { GIT_DIALOG, SCREEN } from "./screen"
+import { EDITS, GIT_DIALOG } from "./screen"
 import { SAVE, WORKFLOW } from "./settings"
 export const WORKFLOW_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -15,7 +15,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
     actions: [SAVE, READ],
     followSteps: [REMEMBER, SNAPSHOT],
     permissions: [CLOSE_AFTER_OK],
-    screens: [SCREEN],
+    pluginStates: [EDITS],
     dialogs: [GIT_DIALOG],
   }),
 )
@@ -29,8 +29,8 @@ declare module "../../core/catalog" {
     "@matomezu/workflow:read": typeof READ
     "@matomezu/workflow:save": typeof SAVE
   }
-  interface ScreenTable {
-    "@matomezu/workflow:workflow": typeof SCREEN
+  interface PluginStateTable {
+    "@matomezu/workflow:edits": typeof EDITS
   }
   interface PermissionTable {
     "@matomezu/workflow:close-after-ok": typeof CLOSE_AFTER_OK

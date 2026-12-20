@@ -1,4 +1,4 @@
-// 題の帯の中ほどの、見せる物の切り替えのバッジ: 左からプロジェクトボード・（ストーリーのボードを見ている間だけ）そのストーリーの名前・ストーリーの地図。
+// 題の帯の中ほどの、見せる物の切り替えのバッジ: 左からプロジェクトボード・見ているストーリーの名前かワークフロー・ストーリーの地図。
 // 今見ている物を色で目立たせ、ほかは押すとそれに移る
 import type { Ref } from "react"
 import { useMessages } from "../../../plugin-api/ui"
@@ -24,6 +24,7 @@ export function BoardSwitch({
   return (
     <span ref={ref} className={styles.switch} data-board-switch>
       <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
+      {shown.kind === "workflow" && <Current text={t("Workflow")} />}
       {shown.kind === "story" ? <Current text={storyName} /> : null}
       <Part
         ref={mapRef}
@@ -35,7 +36,7 @@ export function BoardSwitch({
   )
 }
 
-// 今見ている物: ストーリーの名前（データから来る文字）
+// 今見ている物: ストーリーの名前かワークフロー
 const Current = ({ text }: { text: string }) => (
   <OneLineText className={styles.badge} aria-current="true" data-board-name text={text} />
 )
