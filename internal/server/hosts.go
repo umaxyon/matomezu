@@ -29,6 +29,7 @@ type HostConfig struct {
 	SavePort   func(int) error // 初めて取ったポートを覚える
 	OSHostName string          // OS のホスト名（ホスト名の設定が無いときの名前）
 	WSL        bool            // WSL で動いているか（画面が案内を出す）
+	Machine    string          // 機の印（同機ホストを見分ける短い値。分からなければ空で、どのホストとも同機ホストと見ない）
 	Discover   bool            // 入口を開いているあいだ mDNS で知らせ、見つける（テストは同じ網に出さないよう切る）
 	Loopback   bool            // 127.0.0.1 だけで待つ（テストは同じ網に出さないよう付ける）
 	// WSLProxy は、ほかのホストとつなぐあいだ WSLプロキシを立てる物（NAT の WSL のときだけ。ほかは nil）。

@@ -4,9 +4,12 @@ package server
 // 編集した AI にはフックへの答えで、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
 // 居る所は、ターンの終わりと編集のフックが、AI のプログラムが動くディレクトリから読んだ worktree の値。
 // 同じ環境（プロセス id の範囲の印が同じ）の参加者どうしは Local を、違う環境どうしは Cross を比べる。
-// 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）
+// 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）。同機ホストの参加者との組は worktree_far.go
 
 import (
+	"fmt"
+	"os"
+
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"net/http"
@@ -79,7 +82,9 @@ func (h *Hub) HeardWorktreeAt(sessionID string, p aiProgram, w aiwire.Worktree) 
 func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktree, edit aiwire.Worktree, now time.Time) (string, error) {
 	var notice string
 	var err error
+	bound := false
 	herr := h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
+		bound = len(ids) > 0
 		occupant := h.occupants(records)
 		h.pruneWorktreesLocked(occupant)
 		for _, id := range ids {
@@ -102,7 +107,21 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 	if herr != nil {
 		return "", herr
 	}
-	return notice, err
+	if err != nil || !bound {
+		return notice, err
+	}
+	// 同機ホストに問えなくても、同じホストの組の文は渡す（その組はもう知らせ済みにした）
+	far, ferr := h.heardFarWorktreeEdit(sessionID, p, edit)
+	if ferr != nil {
+		fmt.Fprintln(os.Stderr, "worktree: could not tell about the same-machine hosts:", ferr)
+	}
+	if far != "" {
+		if notice != "" {
+			notice += "\n"
+		}
+		notice += far
+	}
+	return notice, nil
 }
 
 // worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（ワークルームの占め手 occupant の中）との組に、
@@ -180,6 +199,11 @@ func (h *Hub) pruneWorktreesLocked(occupant map[string]string) {
 	for pair := range h.worktreeTold {
 		if !in[pair.a] || !in[pair.b] {
 			delete(h.worktreeTold, pair)
+		}
+	}
+	for far := range h.worktreeFarTold {
+		if !in[far.participant] {
+			delete(h.worktreeFarTold, far)
 		}
 	}
 }
