@@ -19,6 +19,8 @@ export const TOUR_RUN_MESSAGES = defineMessages({
   "Stay here": { en: "Stay here", ja: "ここに留まる" },
   "Continue the tour": { en: "Continue", ja: "続ける" },
   "End tour": { en: "End tour", ja: "ツアーを終える" },
+  "Fold the tour bubble": { en: "Fold", ja: "畳む" },
+  "Unfold the tour bubble": { en: "Unfold", ja: "開く" },
   "Move through the tour": { en: "Move through the tour", ja: "ツアーのスポットを移る" },
   "Previous tour spot": { en: "Previous tour spot", ja: "ツアーの前のスポットへ" },
   "Next tour spot": { en: "Next tour spot", ja: "ツアーの次のスポットへ" },
