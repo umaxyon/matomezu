@@ -36,7 +36,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | 本体を入れ替えたあと、MCP の本体が古いと窓に出す | —（MCP は添えない。プラグインの印の比べが本体の印も見て、読み直せば MCP も新しい本体で立て直す。読み直せないときは起動し直しの印。M-0285） | 作った。Linux で MCP を手で立てて確かめた（M-0300、2026-12-13）。中の起こす知らせの watch は子のプロセスで、それだけが新しい本体に入れ替わる。matomezu run の中では、run の本体の入れ替わりも Hello で訊く。Windows と本物の Codex は未確認 | 作った。未確認（M-0300）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添え、参加者リストに起動し直しの印を出す | 作った。未確認（M-0756）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添える |
 | AI のプログラムが部品の更新で止めたフックを直す・伝える | —（フックの中身で承認し直す仕組みが無い） | 作った。開いている会話に会話を持つ app-server から書くと、その会話のフックも動いた（M-0643）。update の [Y/n] と配布の包みの印の一致は未確認。Codex はプラグインのフォルダ全体の中身でフックの承認を覚え、変わると止める。matomezu update と plugin install は、承認したあとで変わった matomezu のフックを、Codex の読む中身が入れた包みと同じ（BundleHash。Codex の数え方を写した）ときだけ、端末で [Y/n] と訊いてから承認する（config/batchWrite。会話を持つ app-server の制御ソケットがあればそこへ。開発はテスターが codex trust-hooks --yes で）。承認しなければ /hooks で t の文を出す。join の答えに、その会話がフックを止めていれば stopped を添える（制御ソケットの hooks/list の threadId とフォルダ。会話から見た一覧は宣言の変わりだけを数える）。家は ~/.codex か matomezu の環境の CODEX_HOME（MCP は CODEX_HOME を受けない） | — | —（フックの承認の仕組みが無い） |
 
-- Antigravity: 部品は clients/antigravity（Antigravity CLI のコマンド agy のプラグイン。matomezu plugin install antigravity で入れる）。起こす知らせ（matomezu run で包む）の部品は無い。プラグインを matomezu のリポジトリから入れても、開発の常駐へつなぎ替えない（入れた元が分からない）
+- Antigravity: 部品は clients/antigravity（Antigravity CLI のコマンド agy のプラグイン。matomezu plugin install antigravity で入れる）。起こす知らせは、matomezu run で包んだ agy に、antigravity watch と antigravity deliver が渡す。run の外の agy とデスクトップ版には渡さない。開発の常駐へは、フックと MCP の作業のフォルダが matomezu のリポジトリの中のときにつなぎ替える（デスクトップ版のフックの作業のフォルダは会話の作業用のフォルダなので、フックはつなぎ替えない）
 - clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
 
 確かめ方の要点:
