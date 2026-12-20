@@ -265,6 +265,33 @@ test("未配達のメッセージがあるホストの行には封筒と数を�
     "main_manager → mac_workSG-0003 の取り込みの結果",
     "main_manager → mac_workもう 1 つ",
   ])
+  // まだ送っていなければ、届かなかった理由は出さない。理由が届けば上に出し、相手に画面が無ければ確かめる画面の URL も
+  expect(within(dialog).queryByRole("status")).toBeNull()
+  peers([
+    {
+      hostId: B,
+      label: "taro@mac BBBB",
+      userLabel: "taro",
+      state: "connected",
+      heldMessages: held,
+      heldWhy: { reason: "no-window", screen: "http://127.0.0.1:5300/" },
+    },
+  ])
+  expect(within(dialog).getByRole("status").textContent).toBe(
+    "相手のホストで matomezu の画面が開いていなかったので、届いていません" +
+      "送信先にて http://127.0.0.1:5300/ がブラウザで開いているか確認してください。それでも届かない場合は AI に相談してください",
+  )
+  peers([
+    {
+      hostId: B,
+      label: "taro@mac BBBB",
+      userLabel: "taro",
+      state: "unreachable",
+      heldMessages: held,
+      heldWhy: { reason: "x" },
+    },
+  ])
+  expect(within(dialog).getByRole("status").textContent).toBe("相手のホストにつながらなかったので、届いていません")
   fireEvent.click(within(items[0] as HTMLElement).getByRole("button", { name: "捨てる" }))
   expect(asked).toContainEqual({ kind: "drop-held", host: B, id: "e1" })
   peers([{ hostId: B, label: "taro@mac BBBB", userLabel: "taro", state: "unreachable" }])

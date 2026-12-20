@@ -205,9 +205,15 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	if later && drop == nil {
 		hq.sending = false
 		h.scheduleResendLocked(hostID, hq)
+		was := heldWhyOf(hq.reason, hq.screen)
 		line := heldReasonLineLocked(hostID, hq, sent)
+		now := heldWhyOf(hq.reason, hq.screen)
+		changed := (was == nil) != (now == nil) || (was != nil && *was != *now)
 		q.mu.Unlock()
 		h.heldLog(line)
+		if changed {
+			h.tellPeers()
+		}
 		return false
 	}
 	if sent.OK {
@@ -399,19 +405,42 @@ type HeldRow struct {
 }
 
 // heldRows は、ホスト id → そのホストへの未配達のメッセージ（送った順。キャンセルの知らせと、捨てる頼みの付いた先頭は入れない）
-func (h *Hub) heldRows() map[string][]HeldRow {
+func (h *Hub) heldRows() (map[string][]HeldRow, map[string]*HeldWhy) {
 	q := &h.hostQueues
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	out := map[string][]HeldRow{}
+	out, whys := map[string][]HeldRow{}, map[string]*HeldWhy{}
 	for id, hq := range q.held {
+		if w := heldWhyOf(hq.reason, hq.screen); w != nil {
+			whys[id] = w
+		}
 		for i, m := range hq.items {
 			if env := m.d.envelope; env.Cancel == "" && (i > 0 || hq.drop == nil) {
 				out[id] = append(out[id], HeldRow{ID: env.ID, From: env.From.Workroom, To: env.To.Workroom, Gist: gistOf(env.Text), SentAt: env.SentAt})
 			}
 		}
 	}
-	return out
+	return out, whys
+}
+
+// HeldWhy は、画面に出す、未配達のメッセージが最後に届かなかった理由: reason は no-window・unreachable・no-answer のどれか、
+// screen は no-window のときの、そのホストの画面の URL（相手が答えなかったら無い）
+type HeldWhy struct {
+	Reason string `json:"reason"`
+	Screen string `json:"screen,omitempty"`
+}
+
+// heldWhyOf は、届かなかった理由 reason（screen）の、画面に出す形（まだ運んでいなければ nil。つながらない理由は unreachable にまとめる）
+func heldWhyOf(reason, screen string) *HeldWhy {
+	switch reason {
+	case "":
+		return nil
+	case reasonNoWindow:
+		return &HeldWhy{Reason: reasonNoWindow, Screen: screen}
+	case reasonNoAnswer:
+		return &HeldWhy{Reason: reasonNoAnswer}
+	}
+	return &HeldWhy{Reason: reasonUnreachable}
 }
 
 // DropHeldMessage は、利用者が画面で、ホスト hostID への未配達のメッセージ id を捨てたとき: 捨てて、送り手の AI に知らせる。

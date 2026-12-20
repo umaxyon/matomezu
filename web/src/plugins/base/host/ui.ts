@@ -3,6 +3,7 @@ export {
   type BrowserCode,
   type BrowserInUse,
   type FoundHost,
+  type HeldWhy,
   type HostEntrance,
   type HostPairing,
   type HostPeers,

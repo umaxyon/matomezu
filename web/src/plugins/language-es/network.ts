@@ -54,6 +54,16 @@ export const ES_NETWORK = {
   "@matomezu/network:Close": "Cerrar",
   "@matomezu/network:Undelivered messages": "Mensajes sin entregar",
   "@matomezu/network:{count} undelivered messages": "{count} mensajes sin entregar",
+  "@matomezu/network:No matomezu screen was open on that host, so they have not arrived":
+    "No había ninguna pantalla de matomezu abierta en ese host, así que no han llegado",
+  "@matomezu/network:On that host, check that {screen} is open in a browser. If they still do not arrive, ask an AI":
+    "En ese host, comprueba que {screen} está abierto en un navegador. Si aun así no llegan, consulta a una IA",
+  "@matomezu/network:On that host, check that the matomezu screen is open in a browser. If they still do not arrive, ask an AI":
+    "En ese host, comprueba que la pantalla de matomezu está abierta en un navegador. Si aun así no llegan, consulta a una IA",
+  "@matomezu/network:That host could not be reached, so they have not arrived":
+    "No se pudo conectar con ese host, así que no han llegado",
+  "@matomezu/network:That host did not answer, so they have not arrived":
+    "Ese host no respondió, así que no han llegado",
   "@matomezu/network:They are sent again when this host connects with that host (dropped after 24 hours)":
     "Se vuelven a enviar cuando este host se conecte con ese host (se descartan después de 24 horas)",
   "@matomezu/network:No undelivered messages": "No hay mensajes sin entregar",

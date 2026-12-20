@@ -102,6 +102,16 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	if got := wakes(b, b.OpenWakesWith("200", "", "", WakeLimits{})); len(got) != 0 {
 		t.Fatalf("it arrived without a window: %q", got)
 	}
+	// 画面には、届かなかった理由と、受けるホストの画面の URL を出す
+	var why *HeldWhy
+	for _, l := range a.HostPeers().Paired {
+		if l.HostID == b.selfHostID() {
+			why = l.HeldWhy
+		}
+	}
+	if why == nil || *why != (HeldWhy{Reason: reasonNoWindow, Screen: screen}) {
+		t.Fatalf("held why = %+v", why)
+	}
 	c := b.Join("")
 	defer b.Leave(c.conn)
 	waitFor(t, "both arrive", func() bool { return len(pendingNow(b)) == 2 && heldCount(a) == 0 })
