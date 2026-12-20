@@ -18,8 +18,9 @@ export const ES_WORKFLOW = {
   "@matomezu/workflow:Until PR": "Hasta crear la PR",
   "@matomezu/workflow:Until merge": "Hasta confirmar la fusión en la rama principal",
   "@matomezu/workflow:Immediate": "Los cambios se aplican de inmediato.",
-  "@matomezu/workflow:Save timing":
-    "También se aplica a tickets activos. La IA recibirá las instrucciones en la próxima lectura. Las solicitudes de revisión enviadas no cambian.",
+  "@matomezu/workflow:Save timing": "También se aplica a tickets activos.",
+  "@matomezu/workflow:Next read": "La IA recibirá las instrucciones en la próxima lectura.",
+  "@matomezu/workflow:Sent requests": "Las solicitudes de revisión enviadas no cambian.",
   "@matomezu/workflow:PR help":
     "La IA crea la PR con GitHub CLI (gh) u otra integración. Si no puede, la creas tú. Tú la fusionas salvo que se lo pidas expresamente a la IA para esa PR.",
   "@matomezu/workflow:git commit": "git commit",

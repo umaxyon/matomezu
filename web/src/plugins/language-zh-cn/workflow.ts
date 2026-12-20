@@ -18,7 +18,9 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:Until PR": "直到创建 PR",
   "@matomezu/workflow:Until merge": "直到确认已合并到主分支",
   "@matomezu/workflow:Immediate": "更改立即生效。",
-  "@matomezu/workflow:Save timing": "也适用于进行中的工单。AI 下次读取时获取新指令。已发出的确认请求不变。",
+  "@matomezu/workflow:Save timing": "也适用于进行中的工单。",
+  "@matomezu/workflow:Next read": "AI 下次读取时获取新指令。",
+  "@matomezu/workflow:Sent requests": "已发出的确认请求不变。",
   "@matomezu/workflow:PR help":
     "AI 无法通过 GitHub CLI (gh) 或集成功能创建 PR 时，由您创建。除非您明确要求 AI 合并该 PR，否则由您合并。",
   "@matomezu/workflow:git commit": "git commit",

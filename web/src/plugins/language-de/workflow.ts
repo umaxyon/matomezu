@@ -18,8 +18,9 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:Until PR": "Bis der PR erstellt ist",
   "@matomezu/workflow:Until merge": "Bis der Merge in den Hauptbranch bestätigt ist",
   "@matomezu/workflow:Immediate": "Änderungen gelten sofort.",
-  "@matomezu/workflow:Save timing":
-    "Gilt auch für laufende Tickets. Die KI erhält die Anweisungen beim nächsten Lesen. Gesendete Prüfanfragen bleiben unverändert.",
+  "@matomezu/workflow:Save timing": "Gilt auch für laufende Tickets.",
+  "@matomezu/workflow:Next read": "Die KI erhält die Anweisungen beim nächsten Lesen.",
+  "@matomezu/workflow:Sent requests": "Gesendete Prüfanfragen bleiben unverändert.",
   "@matomezu/workflow:PR help":
     "Die KI erstellt den PR über GitHub CLI (gh) oder eine Integration. Falls das nicht geht, erstellen Sie ihn. Sie mergen, außer Sie beauftragen die KI ausdrücklich für diesen PR.",
   "@matomezu/workflow:git commit": "git commit",

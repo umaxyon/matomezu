@@ -4,6 +4,7 @@ import { NO_RECORD } from "../../plugin-api"
 import {
   type DialogProps,
   useActions,
+  useAllowedOn,
   useCommand,
   useCoreCatalog,
   useMessages,
@@ -41,6 +42,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
   const name = useId()
   const current = useRecord(WORKFLOW.id, project)
   const [git, setGit] = useState<Git>((current === NO_RECORD ? undefined : current.git) ?? "merge")
+  const allowed = useAllowedOn(SAVE.id, { project, change: { kind: "git", git } }).ok
   const [problem, setProblem] = useState("")
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -54,6 +56,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
     ),
   )
   async function save() {
+    if (!allowed) return
     setSaving(true)
     const result = await actions.performConfirmed(SAVE.id, { project, change: { kind: "git", git } })
     setSaving(false)
@@ -70,7 +73,14 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
       {GIT.map(g => (
         <div key={g}>
           <label>
-            <input type="radio" name={name} checked={git === g} disabled={saving} onChange={() => setGit(g)} /> {t(g)}
+            <input
+              type="radio"
+              name={name}
+              checked={git === g}
+              disabled={!allowed || saving}
+              onChange={() => setGit(g)}
+            />{" "}
+            {t(g)}
           </label>
           {g === "pr" && <HelpButton text={t("PR help")} label={t("About PRs")} />}
         </div>
@@ -107,7 +117,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         <ActionButton disabled={saving} onClick={() => finish()}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton disabled={saving} primary onClick={() => setConfirming(true)}>
+        <ActionButton disabled={!allowed || saving} primary onClick={() => setConfirming(true)}>
           {t("Apply")}
         </ActionButton>
       </div>
