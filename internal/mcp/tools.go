@@ -430,6 +430,15 @@ func ReadOnly(name string) bool {
 	return false
 }
 
+// ToolNames は、MCP 公開ツールの名前（並びは listTools と同じ。AI のプログラムの設定に、呼ぶ許可を書くときに使う）
+func ToolNames() []string {
+	names := make([]string, 0, len(tools))
+	for _, t := range tools {
+		names = append(names, t.name)
+	}
+	return names
+}
+
 // listTools は MCP 公開ツールの一覧。追加プラグインを足しても変わらない
 func listTools() []map[string]any {
 	list := []map[string]any{}

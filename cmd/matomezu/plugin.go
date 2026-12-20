@@ -106,7 +106,7 @@ type aiPlugin struct {
 	setEnabled      func(string, bool) error
 	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	afterUpdate func(executable, bundle string) string
-	// installNote は、置き場所を使わない AI のプログラムに入れたあと（入っていたときも）、利用者に伝える文を返す（無ければ空。nil なら何もしない）
+	// installNote は、置き場所を使わない AI のプログラムに入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	installNote func() string
 }
 
