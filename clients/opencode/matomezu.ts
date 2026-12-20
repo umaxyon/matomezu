@@ -466,3 +466,52 @@ export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEven
   models().set(e.sessionID, model)
   await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model }))
 }
+
+// ツールを使い終えたフック（tool の execute.after）が受け取る物のうち、使う所
+export type ToolAfterEvent = { sessionID: string; tool: string; status?: string; input?: unknown }
+
+// editedPaths は、ファイルを編集するツール tool の入力 input が編集したファイル（edit・write は filePath、patch は patchText の足す・直す・消す・移す行）
+export const editedPaths = (tool: string, input: unknown): string[] => {
+  if (typeof input !== "object" || input === null) return []
+  const fields = input as { filePath?: unknown; patchText?: unknown }
+  if ((tool === "edit" || tool === "write") && typeof fields.filePath === "string") return [fields.filePath]
+  if (tool !== "patch" || typeof fields.patchText !== "string") return []
+  return [...fields.patchText.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): ([^\r\n]+)/gm)]
+    .map(h => h[1]?.trim() ?? "")
+    .filter(path => path !== "")
+}
+
+// 会話ごとの、次のモデルの呼び出しで AI に渡す worktree 重複通知の文
+const worktreeNotices = shared<string>("worktreeNotices")
+
+// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた親の会話で）、
+// 答えの文を、その会話の次のモデルの呼び出しで渡すよう覚える（opencode には、編集の前に AI へ文を渡す口が無い）。directory は会話を開いたフォルダ
+export const toolEdited = async (
+  session: SessionApi,
+  m: Matomezu,
+  e: ToolAfterEvent,
+  directory: string,
+  p: Processes = processes,
+) => {
+  const paths = editedPaths(e.tool, e.input)
+  if (paths.length === 0 || (e.status !== undefined && e.status !== "completed")) return
+  const parent = (await session.get({ sessionID: e.sessionID }).catch(() => undefined))?.parentID
+  const ran = await p.run(
+    m,
+    ["opencode", "hook", "edit"],
+    JSON.stringify({ session_id: parent ?? e.sessionID, cwd: directory, paths }),
+  )
+  if (ran.failed !== undefined) return
+  const notice = (readAnswer(ran.out) as { notice?: string }).notice
+  if (!notice) return
+  const kept = worktreeNotices().get(e.sessionID)
+  worktreeNotices().set(e.sessionID, kept ? `${kept}\n${notice}` : notice)
+}
+
+// worktreeTurn は、会話の、覚えた worktree 重複通知の文を、このモデルの呼び出し（context のフック e）の system に足し、忘れる
+export const worktreeTurn = (e: ContextEvent) => {
+  const notice = worktreeNotices().get(e.sessionID)
+  if (notice === undefined) return
+  worktreeNotices().delete(e.sessionID)
+  e.system?.push({ type: "text", text: notice })
+}

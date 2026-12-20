@@ -75,6 +75,7 @@ function useModels() {
 const GUARD_HELP = {
   reportChecks: "reportChecks help",
   stopUnaskedClose: "stopUnaskedClose help",
+  worktreeNudge: "worktreeNudge help",
   mergeNudge: "mergeNudge help",
   goOnNudge: "goOnNudge help",
   showByMail: "showByMail help",

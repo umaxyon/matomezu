@@ -61,6 +61,10 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:stopUnaskedClose": "Verhindern, dass die KI ohne dein OK abschließt",
   "@matomezu/workflow:stopUnaskedClose help":
     "Eine KI kann ein Ticket erst abschließen, nachdem du bei ihrer Prüfanfrage OK gedrückt hast. Du kannst es weiterhin selbst abschließen. Ohne Prüfungen wirkungslos.",
+  "@matomezu/workflow:worktreeNudge":
+    "Beide KIs benachrichtigen, wenn eine KI einen Worktree bearbeitet, in dem eine andere KI ist",
+  "@matomezu/workflow:worktreeNudge help":
+    "Wenn eine KI einen Worktree bearbeitet, in dem eine andere KI arbeitet, sagt matomezu der bearbeitenden und der anderen KI, sich abzustimmen. Die Bearbeitung wird nicht angehalten.",
   "@matomezu/workflow:mergeNudge": "KI benachrichtigen, wenn Commits noch nicht übergeben sind",
   "@matomezu/workflow:mergeNudge help":
     "Wenn die KI ihren Zug mit Commits beendet, die kein anderer Branch und kein Remote hat, fordert matomezu sie auf, sie zu übergeben oder aufzuschreiben, worauf sie wartet.",

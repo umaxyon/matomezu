@@ -32,9 +32,12 @@ import {
   sendModel,
   startOffscreen,
   startWatch,
+  type ToolAfterEvent,
   talked,
   tellMissing,
+  toolEdited,
   wokenTurn,
+  worktreeTurn,
 } from "./matomezu"
 import {
   ARRIVED_METHOD,
@@ -68,6 +71,7 @@ const notices = Rpc.define({
 type Context = {
   location?: { directory?: string }
   session: SessionApi
+  tool: { hook(name: "execute.after", fn: (e: ToolAfterEvent) => Promise<void>): Promise<unknown> }
   mcp: { transform(fn: (draft: { set(name: string, server: McpServer): void }) => void): Promise<unknown> }
   rpc: {
     register(
@@ -120,7 +124,10 @@ export default {
       void quietly(() => sendModel(ctx.session, m, e))
       await quietly(() => compactedTurn(ctx.session, m, e))
       await quietly(() => wokenTurn(ctx.session, m, say, e))
+      worktreeTurn(e)
     })
+    const directory = ctx.location?.directory ?? process.cwd()
+    await ctx.tool.hook("execute.after", e => quietly(() => toolEdited(ctx.session, m, e, directory)))
     await ctx.session.hook("compaction", async e => onCompaction(e.sessionID))
     return () => {
       stopWatch()

@@ -85,6 +85,14 @@ export const WORKFLOW_MESSAGES = defineMessages({
     en: "An AI can complete a ticket only after you pressed OK on its review request. You can still complete it yourself. Has no effect when reviews are not received.",
     ja: "AI は、確認に利用者が OK を押したあとでだけ、チケットを完了にできます。利用者は自分で完了にできます。確認を受けないときは効きません。",
   },
+  worktreeNudge: {
+    en: "Tell both AIs when an AI edits a worktree where another AI is",
+    ja: "ほかの AI が居る worktree を編集したら、両方の AI に知らせる",
+  },
+  "worktreeNudge help": {
+    en: "When an AI edits a worktree where another AI is working, matomezu tells the AI that edited and the other AI to check with each other. It does not stop the edits.",
+    ja: "ほかの AI が作業している worktree を AI が編集すると、編集した AI と相手の AI に、互いに確かめるよう matomezu が知らせます。編集は止めません。",
+  },
   mergeNudge: {
     en: "Tell the AI when commits are not delivered yet",
     ja: "取り込まれていないコミットが残っていたら、AI に知らせる",
