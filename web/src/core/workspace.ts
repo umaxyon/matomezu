@@ -8,6 +8,7 @@ import { type Actor, USER } from "./actor"
 import type { ItemId, ToolId } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import { fail } from "./errors"
+import type { Library } from "./folders"
 import { unheldIn } from "./folders-books"
 import { inTrash, NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
@@ -217,15 +218,16 @@ export function showBinder(
   return mapStage(ws, stage, s => openBinder(catalog, s, book, binder))
 }
 
-// ステージ stage で、開いているブック book の参照エントリ reference を開く（core/stage-open.ts の openReference）
+// ステージ stage で、開いているブック book の参照エントリ reference を開く（core/stage-open.ts の openReference。指す先は書庫 library で引く）
 export function showReference(
+  library: Library,
   ws: Workspace,
   stage: string,
   book: BookMeta,
   reference: string,
   chosen?: string,
 ): Workspace {
-  return mapStage(ws, stage, s => openReference(s, book, reference, chosen))
+  return mapStage(ws, stage, s => openReference(library, s, book, reference, chosen))
 }
 
 // ステージ stage を、変わったブック book に合わせる（core/stage-open.ts の followBook。before は変わる前のブック）。
