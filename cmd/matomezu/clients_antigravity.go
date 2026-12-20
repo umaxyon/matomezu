@@ -7,11 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/mcp"
 	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
@@ -294,4 +298,46 @@ func writeAgyPartFailed(out io.Writer, in agyprogram.Input, text string) {
 		return
 	}
 	_, _ = out.Write(agyprogram.Empty)
+}
+
+// antigravityAfterInstall は、プラグインを入れたあと: matomezu の MCP 公開ツールを呼ぶ許可が足りなければ、端末の利用者に訊いてから Antigravity の設定に書き、
+// 手書きの matomezu の MCP があれば消すよう伝える。利用者に伝える文を返す
+func antigravityAfterInstall() string {
+	return strings.TrimSpace(agyAllowTools(agyprogram.SettingsPath(), askYes) + " " + agyprogram.HandWrittenNote())
+}
+
+// agyAllowTools は、Antigravity の設定 path の permissions.allow に matomezu の MCP 公開ツールが足りなければ、ask で訊いてから足し、利用者に伝える文を返す（足りていれば空）
+func agyAllowTools(path string, ask func(question string) bool) string {
+	if path == "" {
+		return agyprogram.AllowFixText
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Antigravity settings:", err)
+		return agyprogram.AllowFixText
+	}
+	allows := agyprogram.Allows(mcp.ToolNames())
+	missing, err := agyprogram.MissingAllows(data, allows)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Antigravity settings:", err)
+		return agyprogram.AllowFixText
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	if !ask(fmt.Sprintf(agyprogram.AllowAsk, path)) {
+		return agyprogram.AllowFixText
+	}
+	out, err := agyprogram.AddAllows(data, missing)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(path), 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(path, out, 0o600)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not write the Antigravity settings:", err)
+		return agyprogram.AllowFixText
+	}
+	return agyprogram.AllowedText
 }

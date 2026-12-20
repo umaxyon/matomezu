@@ -287,3 +287,21 @@ func TestAntigravityHooksTellRun(t *testing.T) {
 		}
 	}
 }
+
+// 許可が足りなければ訊いてから書き、断られたら書かずに直し方を返す。足りていれば訊かない
+func TestAgyAllowTools(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if got := agyAllowTools(path, func(string) bool { return false }); got != agyprogram.AllowFixText {
+		t.Fatalf("refused: %q", got)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("wrote the settings though refused")
+	}
+	if got := agyAllowTools(path, func(string) bool { return true }); got != agyprogram.AllowedText {
+		t.Fatalf("allowed: %q", got)
+	}
+	asked := false
+	if got := agyAllowTools(path, func(string) bool { asked = true; return true }); got != "" || asked {
+		t.Fatalf("again: %q asked=%v", got, asked)
+	}
+}
