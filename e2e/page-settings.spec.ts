@@ -147,11 +147,13 @@ test("上下左右へ増やす可変ページを開くと、左上の空きの�
   await footerMenu(page)
   await page.getByRole("button", { name: "初めの位置に戻す" }).click()
   await page.keyboard.press("Escape")
+  // 前の回に測った位置と比べ、動かなくなるまで待つ（回の間は expect.poll が空ける）
+  let last = { x: Number.NaN, y: Number.NaN }
   const settledBox = async () => {
-    const a = (await box.boundingBox())!
-    await page.waitForTimeout(100)
     const b = (await box.boundingBox())!
-    return Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+    const moved = Math.abs(last.x - b.x) + Math.abs(last.y - b.y)
+    last = b
+    return moved
   }
   await expect.poll(settledBox).toBe(0)
   const before = (await box.boundingBox())!

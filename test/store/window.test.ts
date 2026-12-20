@@ -138,7 +138,8 @@ test("ブックを開くと、ブックスクリーンをカレントスクリ�
 
 test("コントロールセンターがカレントスクリーンの間は、ステージの範囲のキーが効かず、後ろのステージは変わらない", () => {
   const { actions, state } = newStore()
-  actions.resizeStage("s1", { w: 800, h: 600 })
+  // 紙の幅が余白ごと入る広さ（入らないと Home は幅に合わせた倍率に戻す）
+  actions.resizeStage("s1", { w: 2000, h: 600 })
   actions.zoomStage("s1", 2)
   // Home はステージの範囲のキー（倍率を開いたときに戻す）
   showCenter({ state, actions })
