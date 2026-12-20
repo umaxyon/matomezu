@@ -359,7 +359,9 @@ export function screenActionsOf(deps: {
       if (book && inWindow(stage))
         withWindow(win =>
           makeCurrent(
-            mapScreenOfStage(win, stage, ws => showReference(focus(ws, stage), stage, book, reference, chosen)),
+            mapScreenOfStage(win, stage, ws =>
+              showReference(getState(), focus(ws, stage), stage, book, reference, chosen),
+            ),
             screenOfStage(win, stage)?.id ?? "",
           ),
         )

@@ -150,3 +150,27 @@ test("スライドのタブの右クリックの「設定…」で紙のサイ�
   await confirm.getByRole("button", { name: "削除" }).click()
   await expect(page.getByRole("tab")).toHaveCount(0)
 })
+
+test.describe("ほかのページから戻ったとき", () => {
+  test.use({
+    books: [
+      testBook("b1", "スライド", [
+        testPage("@matomezu/drawing:drawing", "d1", { title: "図" }),
+        testBinder("b1-slides", "スライド", SLIDE, page3("p1", "一枚目"), page3("p2", "二枚目"), page3("p3", "三枚目")),
+      ]),
+    ],
+  })
+
+  test("スライドのタブへ戻ると、最後に開いていたスライドが開く", async ({ page }) => {
+    await openFirstBook(page)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    const pages = page.locator("[data-page-list] [data-page]")
+    await pages.nth(2).locator("button").click()
+    await expect(page.locator('[data-item="p3-t"]').first()).toBeVisible()
+    await page.getByRole("tab", { name: "図" }).click()
+    await expect(page.locator("[data-page-list]")).toHaveCount(0)
+    await page.getByRole("tab", { name: "スライド" }).click()
+    await expect(pages.nth(2).locator("button")).toHaveAttribute("aria-current", "page")
+    await expect(page.locator('[data-item="p3-t"]').first()).toBeVisible()
+  })
+})
