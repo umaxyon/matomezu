@@ -12,4 +12,5 @@ const (
 	DroppedPath   = "/peer/v1/message-dropped" // 送られた AI 間メッセージを、受け取られる前に捨てた知らせ
 	WorkroomsPath = "/peer/v1/workrooms"       // ワークルームの写しを問う（GET）・変わったと知らせる（POST）
 	PluginsPath   = "/peer/v1/plugins"         // 有効のプラグインを問う（GET）・変わったと知らせる（POST）
+	WorktreePath  = "/peer/v1/worktree"        // 同機ホストに、worktree（環境をまたぐ値）に居る参加者のワークルームを問う（POST）
 )

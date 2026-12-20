@@ -252,6 +252,12 @@ func (codexContextUseCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hook.ChecksReplies = true
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
+	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
+		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI("api/ai/worktree-edit")); notice != "" {
+			_, _ = os.Stdout.Write(hookContextOutput("PostToolUse", notice))
+		}
+	}
 	if hook.HookEventName == codexprogram.PostCompactName {
 		compacted(hook.SessionID, 0, runningAPI("api/ai/compacted"))
 	}
