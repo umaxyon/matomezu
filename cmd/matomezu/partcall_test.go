@@ -113,6 +113,34 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 	commands("claude-code/.mcp.json", mcpArgs)
 	commands("codex/hooks/hooks.json", hookCommands)
 	commands("codex/.mcp.json", mcpArgs)
+	// Antigravity の hooks.json は、プラグインの名前の下にイベントごとの行を並べる（ツールのフックだけは matcher の組の下）
+	commands("antigravity/hooks.json", func(data []byte) []string {
+		type handler struct {
+			Command string `json:"command"`
+			Hooks   []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		}
+		var f map[string]map[string][]handler
+		if err := json.Unmarshal(data, &f); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, events := range f {
+			for _, handlers := range events {
+				for _, h := range handlers {
+					if h.Command != "" {
+						out = append(out, h.Command)
+					}
+					for _, g := range h.Hooks {
+						out = append(out, g.Command)
+					}
+				}
+			}
+		}
+		return out
+	})
+	commands("antigravity/mcp_config.json", mcpArgs)
 	commands("claude-code/monitors/monitors.json", func(data []byte) []string {
 		var f []struct {
 			Command string `json:"command"`

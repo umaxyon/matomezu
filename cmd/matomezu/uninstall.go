@@ -92,6 +92,9 @@ func leftPlugins() []string {
 		}
 		p := c.plugin()
 		v, _, err := p.installed(executable)
+		if err == nil && v == "" && p.listMarketplaces == nil {
+			continue
+		}
 		if err == nil && v == "" {
 			var out []byte
 			var found bool

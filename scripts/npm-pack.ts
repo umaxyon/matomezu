@@ -4,7 +4,7 @@
 // 同じ版がもうあるパッケージは出さずに進むので、途中で落ちた回は同じ版で流し直せる。
 // ただし --target で一部の OS だけを出すときは、dist-tag partial で出して latest を動かさない（入れるときは版を書く: npm install -g matomezu@<版>）。
 // 実行ファイルは、画面（web/dist）を埋め込む（ビルドタグ embed）。
-// 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
+// 作る物: <out>/matomezu（本体。bin/matomezu.js と、Claude Code のプラグイン plugin/ と Codex のプラグイン codex-plugin/ と Antigravity のプラグイン antigravity-plugin/）と <out>/cli-<os>-<cpu>（OS ごとの実行ファイル）と <out>/opencode（opencode のプラグイン matomezu-opencode）と
 // <out>/plugin-sdk（開発者プロジェクトに配る @matomezu/plugin-sdk。scripts/plugin-sdk.ts）。
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -102,9 +102,11 @@ if (!process.argv.includes("--built")) {
   // 会話が読み込んだプラグインの古さを見る印（本体の印は版）
   stampPlugin(join(main, "plugin"), version)
   cpSync("clients/codex", join(main, "codex-plugin"), { recursive: true, filter: notGoPackage })
+  cpSync("clients/antigravity", join(main, "antigravity-plugin"), { recursive: true, filter: notGoPackage })
   for (const pluginJson of [
     join(main, "plugin", ".claude-plugin", "plugin.json"),
     join(main, "codex-plugin", ".codex-plugin", "plugin.json"),
+    join(main, "antigravity-plugin", "plugin.json"),
   ])
     writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
   writeLicenses(main)

@@ -16,7 +16,7 @@ import (
 const packageDirEnv = "MATOMEZU_PACKAGE_DIR"
 
 type pluginPathCmd struct {
-	AI string `arg:"" enum:"claude-code,claude,codex" help:"The AI program to add the plugin to: claude-code (or claude) or codex."`
+	AI string `arg:"" enum:"claude-code,claude,codex,antigravity,agy" help:"The AI program to add the plugin to: claude-code (or claude), codex or antigravity (or agy)."`
 }
 
 // Run は、プラグインのフォルダを 1 行で出す
