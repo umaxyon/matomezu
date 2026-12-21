@@ -13,7 +13,7 @@ import { bookIdOf, outsideBinderIn, outsidePageIn } from "../../../core/folders-
 import { idInText } from "../../../core/id-in-text"
 import { inspect } from "../../../core/inspect"
 import { referableTarget } from "../../../core/references"
-import type { LineupEntry } from "../../../core/schema/book"
+import type { Book, LineupEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { BINDER_DUPLICATE, duplicatedBinder } from "../pages/binders"
 import { duplicatedBook, UNSEEN_REFERENCE } from "../pages/book-duplicate"
@@ -143,6 +143,16 @@ function copiedBook(
   return isMoveRefusal(next) ? placeDeclined(next, copy.id, into) : { next, result: { entry: copy.id } }
 }
 
+// ブック book の中のページ・バインダ entry のタイプ（無ければ undefined）
+const pageTypeIn = (book: Book, entry: string): string | undefined => {
+  const at = findPage(book, entry)
+  return at === NO_PAGE ? undefined : at.page.type
+}
+const binderTypeIn = (book: Book, entry: string): string | undefined => {
+  const at = findBinder(book, entry)
+  return at === NO_BINDER ? undefined : at.pageType
+}
+
 // エントリ entry を、元のすぐ後ろに写した書庫。ブックの中の物は、how が "delegated" なら本体のアクションをアクションデリゲートで行い
 // （そのブックの認可ステップに問う）、"pure" なら問わずに写す（ほかの所へ写す途中の、元のブックが最後には変わらない写し）
 function copiedBeside(
@@ -154,6 +164,10 @@ function copiedBeside(
   const book = bookHolding(library, entry)
   if (book && how === "pure") {
     const binder = library.folders[entry]?.folderRole === "binder"
+    // ページのタイプが本体のアクションを外していれば（without）、デリゲートを通すときと同じく断る
+    const action = binder ? BINDER_DUPLICATE.id : PAGE_DUPLICATE.id
+    const type = binder ? binderTypeIn(book, entry) : pageTypeIn(book, entry)
+    if (type !== undefined && !typeAllows(ctx, action, type)) return typeLeavesOut(action)
     const done = binder
       ? duplicatedBinder(ctx.catalog, book, entry, undefined, ctx.newId)
       : duplicatedPage(ctx.catalog, book, entry, undefined, ctx.newId)

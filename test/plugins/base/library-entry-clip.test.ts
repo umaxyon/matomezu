@@ -124,12 +124,19 @@ test("ほかの常駐でコピーした物はトーストで断る", () => {
   expect(to.store.state.getState().toasts).toHaveLength(1)
 })
 
-test("写せない所への貼り付けは、トーストで断る（ブックの中にブックは写せない）", () => {
-  const { store, run, ids } = setup()
+test("中へ入れられない物を入れ物の行に貼ると、その行のすぐ後ろに写す（ブックの行にブック・バインダの行にそのバインダ）", () => {
+  const { run, ids } = setup()
   run("library-entry-copy", { entry: "b1" })
   expect(run("library-entry-paste", { entry: "b2" })).toBe(true)
   expect(ids("b2")).toEqual(["q1"])
-  expect(store.state.getState().toasts).toHaveLength(1)
+  const home = ids(HOME_ID)
+  expect(home.indexOf("b2") + 1).toBe(home.length - 1) // b2 のすぐ後ろ（並びの最後）
+  expect(home).toHaveLength(3)
+  // ブックを写した行にもう一度貼っても、その中でなく後ろへ
+  run("library-entry-copy", { entry: "b2" })
+  expect(run("library-entry-paste", { entry: "b2" })).toBe(true)
+  expect(ids("b2")).toEqual(["q1"])
+  expect(ids(HOME_ID)).toHaveLength(4)
 })
 
 test("キーの貼り付けをクリップボードのイベントの外で呼べば、matomezuクリップ置き場の物を貼る", () => {

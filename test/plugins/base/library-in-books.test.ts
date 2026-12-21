@@ -526,6 +526,8 @@ test("entry-duplicate・page-create は、ページのタイプが page-duplicat
     reason: "not-allowed",
   })
   expect(act("entry-duplicate", { entry: page })).toMatchObject({ ok: false, reason: "refused" })
+  // ほかの所へ写すときも断る
+  expect(act("entry-duplicate", { entry: page, into: "library-home" })).toMatchObject({ ok: false, reason: "refused" })
   expect(act("entry-duplicate", { entry: "p1" }).ok).toBe(true)
   expect(act("page-create", { folder: "b1", type: "notes:fixed", title: "作らない" })).toMatchObject({
     ok: false,
