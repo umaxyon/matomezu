@@ -66,6 +66,14 @@ export class BareUser extends User {
     }
   }
 
+  async wording(texts: Record<string, string>) {
+    for (const [scene, text] of Object.entries(texts)) {
+      const change = { kind: "scene", scene, on: true, text,
+        ...(scene === "branch" ? { git: "merge" } : scene === "review" ? { review: "before" } : {}) }
+      await this.act("@matomezu/workflow:save", { project: this.project, change })
+    }
+  }
+
   async submitOnly() {
     await this.addTester()
     const save = (change: object) => this.act("@matomezu/workflow:save", { project: this.project, change })
