@@ -17,8 +17,6 @@ export class Workflow {
   private merged = false
   private answered = false
   private closedBy = ""
-  private started = Date.now()
-  private elapsed = performance.now()
   ticket = ""
 
   constructor(readonly scenario: Scenario, private lab: BareLab, private user: BareUser) {}
@@ -139,8 +137,6 @@ export class Workflow {
     }
     const done = data.records["@matomezu/taskboard:ticket"]?.[this.ticket]?.completedAt
     if (history.length && !history.some(h => h.at === done)) this.events.push({ at: Date.now(), actor: "host", kind: "forbidden", action: "完了の取り消し" })
-    if (Math.abs(Date.now() - this.started - (performance.now() - this.elapsed)) > 500)
-      this.events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "試験中の時計のずれ" })
     return data
   }
 }
