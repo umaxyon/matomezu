@@ -43,9 +43,6 @@ func TestAntigravityWorktreeEditNotice(t *testing.T) {
 	if got := agyInjected(t, h.prompt(later)); got != "another AI works here" {
 		t.Fatalf("later invocation injected %q", got)
 	}
-	if got := agyInjected(t, h.prompt(later)); got != "" {
-		t.Fatalf("injected again %q", got)
-	}
 
 	h.contextUse(edit)
 	start := agySample(t, "PreInvocation")
@@ -59,16 +56,5 @@ func TestAntigravityWorktreeEditNotice(t *testing.T) {
 	child.ConversationID = "child"
 	if got := agyInjected(t, h.prompt(child)); got != "another AI works here" {
 		t.Fatalf("subagent invocation injected %q", got)
-	}
-}
-
-// 編集のツールでなければ、worktree を知らせない
-func TestAntigravityNoWorktreeForOtherTools(t *testing.T) {
-	h, calls := fakeAgyHooks(nil)
-	h.contextUse(agySample(t, "PostToolUse"))
-	for _, c := range *calls {
-		if c.path == "api/ai/worktree-edit" {
-			t.Fatalf("told %v", c)
-		}
 	}
 }

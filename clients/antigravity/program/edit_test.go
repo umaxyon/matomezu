@@ -25,19 +25,19 @@ func TestEditPaths(t *testing.T) {
 }
 
 // 書き留めた文は、足した順につなげて 1 度だけ読め、読んだら消える
-func TestHoldAndTakeNotice(t *testing.T) {
+func TestHoldAndTakeWorktreeNotice(t *testing.T) {
 	dir := t.TempDir()
-	HoldNotice(dir, "A")
-	HoldNotice(dir, " ")
-	HoldNotice(dir, "B")
-	HoldNotice("", "C")
-	if got := TakeNotice(dir); got != "A\nB" {
+	HoldWorktreeNotice(dir, "A")
+	HoldWorktreeNotice(dir, " ")
+	HoldWorktreeNotice(dir, "B")
+	HoldWorktreeNotice("", "C")
+	if got := TakeWorktreeNotice(dir); got != "A\nB" {
 		t.Fatalf("took %q", got)
 	}
-	if got := TakeNotice(dir); got != "" {
+	if got := TakeWorktreeNotice(dir); got != "" {
 		t.Fatalf("took again %q", got)
 	}
-	if got := TakeNotice(""); got != "" {
+	if got := TakeWorktreeNotice(""); got != "" {
 		t.Fatalf("took from no folder %q", got)
 	}
 }
