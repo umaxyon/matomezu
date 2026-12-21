@@ -91,6 +91,7 @@ export const PLAIN_STORE_FIELDS = {
     accepts: true,
     active: true,
     alwaysShown: true,
+    clipboard: true,
     enabled: true,
     from: true,
     id: true,

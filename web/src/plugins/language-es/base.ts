@@ -143,6 +143,10 @@ export const ES_BASE = {
   "@matomezu/base:Nothing goes in this system folder": "No se coloca nada en esta carpeta del sistema",
   "@matomezu/base:Add system folders": "Agregar carpetas del sistema",
   "@matomezu/base:Move": "Mover",
+  "@matomezu/base:Paste": "Pegar",
+  "@matomezu/base:It was copied in another matomezu": "Se copió en otro matomezu",
+  "@matomezu/base:The plugins were updated, so this copy cannot be pasted":
+    "Los plugins se actualizaron, así que esta copia no se puede pegar",
   "@matomezu/base:Move and replace": "Mover y reemplazar",
   "@matomezu/base:New page and replace": "Nueva página y reemplazar",
   "@matomezu/base:Rename": "Cambiar nombre",

@@ -195,7 +195,7 @@ const duplicates: Handles = (folders, entry) => {
 
 // 写すコマンドを出す物か: 写すエントリ（duplicates）で、ページ・バインダなら、そのタイプが複製を名乗る（duplicatesPages）とき。
 // ブックは中のページを見ない（写せないページを持てば、押した時に断る）
-const typeDuplicates = (ctx: ScreenCommandContext, entry: string): boolean => {
+export const typeDuplicates = (ctx: ScreenCommandContext, entry: string): boolean => {
   const binder = ctx.folders[entry]
   if (binder?.folderRole === "binder") return duplicatesPages(ctx.catalog, binder.pageType)
   const page = ctx.pageMeta(entry)
