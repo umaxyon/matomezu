@@ -168,6 +168,7 @@ export function screenCommandContext(
     recordAnnotations: (subject, id) =>
       reads.includes(subject) ? (state.recordAnnotations[subject]?.[id] ?? NONE) : NONE,
     bookAnnotations: id => state.bookAnnotations[id] ?? NONE,
+    windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind, clipVersionsOf(catalog)),
   }
   return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
 }
@@ -213,7 +214,6 @@ export function commandContext(
           editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
           history: (entry && state.history[entry.id]) || NO_HISTORY,
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
-          windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind, clipVersionsOf(catalog)),
         },
         workspace,
         stageId,

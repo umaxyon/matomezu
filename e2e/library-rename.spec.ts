@@ -66,7 +66,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await stopFollowing(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const menu = page.getByRole("menu")
-  // フォルダの行: 開く・中に作る・名前の変更・お気に入り・ゴミ箱
+  // フォルダの行: 開く・中に作る・名前の変更・貼り付け・お気に入り・ゴミ箱
   await home.getByRole("button", { name: "メニューの試しの所" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
@@ -75,6 +75,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "新しいフォルダ…",
     "新しいページ…",
     "名前の変更…F2",
+    `貼り付け${keyLabel("Mod+V")}`,
     "お気に入りに入れる",
     "ゴミ箱に入れるDelete",
   ])
@@ -89,7 +90,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await home.getByRole("button", { name: "メニューの試しの所" }).dblclick()
   const inside = page.getByRole("list", { name: "メニューの試しの所 の中身" })
   await expect(inside.getByRole("button", { name: "メニューで作った所" })).toBeVisible()
-  // ブックの行: 開く・中にページを作る・名前の変更・複製・お気に入り・ゴミ箱。名前を変える
+  // ブックの行: 開く・中にページを作る・名前の変更・コピー・貼り付け・複製・お気に入り・ゴミ箱。名前を変える
   await inside.getByRole("button", { name: "メニューの試しのブック" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
@@ -97,6 +98,8 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "新しいページ…",
     "名前の変更…F2",
     "ロックする",
+    `コピー${keyLabel("Mod+C")}`,
+    `貼り付け${keyLabel("Mod+V")}`,
     "複製",
     "お気に入りに入れる",
     "ゴミ箱に入れるDelete",
@@ -114,13 +117,14 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await expect(menu.getByRole("menuitem", { name: "ロックする" })).toHaveCount(0)
   await menu.getByRole("menuitem", { name: "ロックを外す" }).click()
   await expect.poll(async () => (await storedBook(page.request, book))?.locked).toBeUndefined()
-  // 何も無い所: 作るだけ
+  // 何も無い所: 作る・貼り付け
   await inside.click({ button: "right", position: { x: 400, y: 300 } })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "右プレスメニューSpace",
     "新しいブック…",
     "新しいフォルダ…",
     "新しいページ…",
+    `貼り付け${keyLabel("Mod+V")}`,
   ])
   await page.keyboard.press("Escape")
   // ツリーの行からも同じメニュー。ゴミ箱に入れる
@@ -129,7 +133,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await tree.getByRole("button", { name: "メニューで作った所", exact: true }).click({ button: "right" })
   await menu.getByRole("menuitem", { name: "ゴミ箱に入れる" }).click()
   await expect(tree.getByRole("button", { name: "メニューで作った所", exact: true })).toHaveCount(0)
-  // ブックの中のページは、開く・名前の変更・複製・参照を置く…・お気に入り（ページの在るブックで確かめる）
+  // ブックの中のページは、開く・名前の変更・コピー・貼り付け・複製・参照を置く…・お気に入り（ページの在るブックで確かめる）
   const books = (await storedBooks(page.request)) as { id: string; title: string }[]
   const first = books[0]!
   await tree.getByRole("button", { name: `${first.title} の中を出す` }).click()
@@ -141,6 +145,8 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     `分割で開く${keyLabel("Mod+Enter")}`,
     "名前の変更…F2",
     "ロックする",
+    `コピー${keyLabel("Mod+C")}`,
+    `貼り付け${keyLabel("Mod+V")}`,
     "複製",
     "参照を置く…",
     "お気に入りに入れる",
@@ -222,4 +228,54 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
   await page.mouse.up()
   await expect.poll(() => titlesIn(b)).toEqual(["乙"])
   await expect(row("丙")).toBeVisible()
+})
+
+test("書庫の Ctrl+C・Ctrl+V はツリーで今いる行のすぐ後ろに写し、右クリックの「コピー」のあとのブックの行の「貼り付け」はその末尾に写す", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.bringToFront()
+  const made = async (action: string, args: object) => {
+    const done = await aiPerform(page, { action: action, args: args })
+    expect(done).toMatchObject({ ok: true })
+    return (await fullIds(page, done.result)) as { folder: string; book: string }
+  }
+  const drawing = { type: "@matomezu/drawing:drawing" }
+  const folder = (await made("@matomezu/base:folder-create", { title: "写す所", into: "library-home" })).folder
+  const a = (
+    await made("@matomezu/base:book-create", { title: "写す元", into: folder, page: { ...drawing, title: "子" } })
+  ).book
+  const b = (
+    await made("@matomezu/base:book-create", { title: "写す先", into: folder, page: { ...drawing, title: "丑" } })
+  ).book
+  await made("@matomezu/base:page-create", { folder: b, ...drawing, title: "寅" })
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const row = (name: string) => tree.getByRole("button", { name, exact: true })
+  const menu = page.getByRole("menu")
+  const titlesIn = async (book: string) =>
+    ((await storedBook(page.request, book)) as { lineup: { title: string }[] }).lineup.map(e => e.title)
+  await tree.getByRole("button", { name: "写す所 の中を出す" }).click()
+  await tree.getByRole("button", { name: "写す元 の中を出す" }).click()
+  await tree.getByRole("button", { name: "写す先 の中を出す" }).click()
+
+  // まだ何もコピーしていなければ、貼り付けは押せない
+  await row("写す先").click({ button: "right" })
+  await expect(menu.getByRole("menuitem", { name: /^貼り付け/ })).toBeDisabled()
+  await page.keyboard.press("Escape")
+  // Ctrl+C・Ctrl+V: ツリーで今いる行（ページ）のすぐ後ろへ（クリックで出る「開く／分割で開く」は閉じる）
+  await row("丑").click()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("ControlOrMeta+c")
+  await row("子").click()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("ControlOrMeta+v")
+  await expect.poll(() => titlesIn(a)).toEqual(["子", "丑"])
+  // 右クリックのコピーと、ブックの行の貼り付け: その末尾へ
+  await row("子").click({ button: "right" })
+  await menu.getByRole("menuitem", { name: /^コピー/ }).click()
+  await row("写す先").click({ button: "right" })
+  await menu.getByRole("menuitem", { name: /^貼り付け/ }).click()
+  await expect.poll(() => titlesIn(b)).toEqual(["丑", "寅", "子"])
+  expect(await titlesIn(a)).toEqual(["子", "丑"])
 })

@@ -4,6 +4,7 @@
 
 import { kit } from "../kit"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
+import { LIBRARY_ENTRY_COPY, LIBRARY_ENTRY_PASTE_CLIPBOARD } from "./entry-clip"
 import { LIBRARY_ENTRY_RENAME, LIBRARY_ENTRY_TRASH } from "./entry-commands"
 import { LIBRARY_ENTRY_OPEN, LIBRARY_ENTRY_OPEN_SPLIT } from "./open-commands"
 import {
@@ -256,6 +257,46 @@ export const LIBRARY_KEYS = [
     title: "Move to trash",
     key: "Delete",
     command: LIBRARY_ENTRY_TRASH.id,
+    args: undefined,
+    scope: LIBRARY_CONTENTS_SCOPE,
+  }),
+  kit.defineKey({
+    id: "library-tree-copy-mod-c",
+    title: "Copy",
+    key: "Mod+C",
+    command: LIBRARY_ENTRY_COPY.id,
+    args: { at: "tree" },
+    scope: LIBRARY_TREE_SCOPE,
+  }),
+  kit.defineKey({
+    id: "library-tree-paste-mod-v",
+    title: "Paste",
+    key: "Mod+V",
+    command: LIBRARY_ENTRY_PASTE_CLIPBOARD.id,
+    args: { at: "tree" },
+    scope: LIBRARY_TREE_SCOPE,
+  }),
+  kit.defineKey({
+    id: "library-found-copy-mod-c",
+    title: "Copy",
+    key: "Mod+C",
+    command: LIBRARY_ENTRY_COPY.id,
+    args: { at: "found" },
+    scope: LIBRARY_FOUND_SCOPE,
+  }),
+  kit.defineKey({
+    id: "library-entry-copy-mod-c",
+    title: "Copy",
+    key: "Mod+C",
+    command: LIBRARY_ENTRY_COPY.id,
+    args: undefined,
+    scope: LIBRARY_CONTENTS_SCOPE,
+  }),
+  kit.defineKey({
+    id: "library-entry-paste-mod-v",
+    title: "Paste",
+    key: "Mod+V",
+    command: LIBRARY_ENTRY_PASTE_CLIPBOARD.id,
     args: undefined,
     scope: LIBRARY_CONTENTS_SCOPE,
   }),
