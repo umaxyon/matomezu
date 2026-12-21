@@ -262,3 +262,12 @@ func TestHandWrittenServers(t *testing.T) {
 		}
 	}
 }
+
+// CLI の本体（agy）だけが、セッションと同じだけ生きるプロセスを名乗る（デスクトップ版のハブ・分からない名前は名乗らない）
+func TestSessionEndsWith(t *testing.T) {
+	for name, want := range map[string]string{"agy": "program", "language_server": "", "language_server_linux_x64": "", "": ""} {
+		if got := SessionEndsWith(name); got != want {
+			t.Errorf("%q: got %q, want %q", name, got, want)
+		}
+	}
+}

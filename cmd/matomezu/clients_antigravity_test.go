@@ -305,3 +305,14 @@ func TestAgyAllowTools(t *testing.T) {
 		t.Fatalf("again: %q asked=%v", got, asked)
 	}
 }
+
+// Antigravity の MCP は、選んだセッションの終わりを名乗り、呼び出しの _meta で会話を運ぶ
+func TestAntigravityMCP(t *testing.T) {
+	c := antigravityMCP("program", "/work")
+	if c.SessionEndsWith != "program" || !c.sessions || c.DevDir != "/work" || !slices.Equal(c.MetaSession, agyprogram.MetaSession) {
+		t.Fatalf("%+v", c)
+	}
+	if antigravityMCP("", "/work").SessionEndsWith != "" {
+		t.Fatal("named the end of the session")
+	}
+}
