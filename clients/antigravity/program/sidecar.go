@@ -1,12 +1,7 @@
 package program
 
-import (
-	"encoding/json"
-	"strings"
-)
-
 // デスクトップ版の Antigravity の事情: ハブ（language_server）がいくつもの会話を持ち、プラグインのサイドカーを子として立てる。
-// 起こす知らせは、サイドカーが立てる watch が、ハブの実行ファイルの agentapi で会話にシステムメッセージとして送る
+// 起こす知らせは、サイドカーが立てる watch が、ハブの実行ファイルの agentapi で会話にシステムメッセージとして送る（clients/antigravity/deliver）
 
 // SidecarArgs は、プラグインのサイドカー（sidecars/notices/sidecar.json）が立てる、matomezu の実行ファイルに続く引数
 var SidecarArgs = []string{"antigravity", "sidecar"}
@@ -30,25 +25,6 @@ func AgentAPIExe(getenv func(string) string) string {
 		return ""
 	}
 	return getenv(agentAPIExeEnv)
-}
-
-// MetadataArgs は、会話 session の様子を読む agentapi の引数（実行ファイルに続く物）。無い会話なら ConversationMissing で答える
-func MetadataArgs(session string) []string {
-	return []string{"agentapi", "get-conversation-metadata", session}
-}
-
-// SendArgs は、会話 session に本文 text をシステムメッセージとして送る agentapi の引数（実行ファイルに続く物）。
-// 止まっている会話はターンを始め、ターンの途中なら同じターンに入る。無い会話にも送れたと答える（届かずに溜まる）ので、先に MetadataArgs で確かめる
-func SendArgs(session, text string) []string {
-	return []string{"agentapi", "send-message", "--", session, text}
-}
-
-// ConversationMissing は、MetadataArgs の答え out が、その会話が無いと言っているか
-func ConversationMissing(out []byte) bool {
-	var r struct {
-		Error string `json:"error"`
-	}
-	return json.Unmarshal(out, &r) == nil && strings.Contains(r.Error, "code = NotFound")
 }
 
 // MaxNotice は、agentapi に一度に送る知らせの字数の上限（本文を引数で渡すので、Windows のコマンド行の 32,767 字と、Linux の引数 1 つの 128KiB より小さく）

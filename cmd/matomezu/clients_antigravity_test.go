@@ -2,9 +2,7 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -316,53 +314,5 @@ func TestAntigravityMCP(t *testing.T) {
 	}
 	if antigravityMCP("", "/work").SessionEndsWith != "" {
 		t.Fatal("named the end of the session")
-	}
-}
-
-// agentAPIFake は、Antigravity のハブの agentapi の代わり（TestMain が MATOMEZU_TEST_DELIVER=agentapi で呼ぶ）: 会話 gone は無く、broken は読めず、本文 refuse は断る。
-// 送った本文は MATOMEZU_TEST_AGENTAPI_LOG に書く
-func agentAPIFake(args []string) {
-	switch {
-	case len(args) == 3 && args[1] == "get-conversation-metadata":
-		switch args[2] {
-		case "gone":
-			fmt.Println(`{"response": {}, "error": "rpc error: code = NotFound desc = not_found: trajectory not found"}`)
-			os.Exit(1)
-		case "broken":
-			fmt.Println(`{"response": {}, "error": "rpc error: code = Unavailable desc = connection refused"}`)
-			os.Exit(1)
-		}
-		fmt.Println(`{"response": {"conversationMetadata": {}}}`)
-		os.Exit(0)
-	case len(args) == 5 && args[1] == "send-message" && args[2] == "--":
-		if args[4] == "refuse" {
-			os.Exit(1)
-		}
-		_ = os.WriteFile(os.Getenv("MATOMEZU_TEST_AGENTAPI_LOG"), []byte(args[3]+"\n"+args[4]), 0o644)
-		os.Exit(0)
-	}
-	os.Exit(2)
-}
-
-// デスクトップ版のハブの agentapi で、在る会話には送り、無い会話は absent、読めない・断られたら失敗と答える
-func TestAgentAPISend(t *testing.T) {
-	self, _ := os.Executable()
-	log := filepath.Join(t.TempDir(), "sent")
-	t.Setenv("MATOMEZU_TEST_DELIVER", "agentapi")
-	t.Setenv("MATOMEZU_TEST_AGENTAPI_LOG", log)
-	ctx := context.Background()
-	if delivered, absent, err := agentAPISend(ctx, self, "c1", "hello\nworld"); !delivered || absent || err != nil {
-		t.Fatalf("c1: %v %v %v", delivered, absent, err)
-	}
-	if b, _ := os.ReadFile(log); string(b) != "c1\nhello\nworld" {
-		t.Errorf("sent %q", b)
-	}
-	if delivered, absent, err := agentAPISend(ctx, self, "gone", "hello"); delivered || !absent || err != nil {
-		t.Errorf("gone: %v %v %v", delivered, absent, err)
-	}
-	for _, c := range [][2]string{{"broken", "hello"}, {"c1", "refuse"}} {
-		if delivered, absent, err := agentAPISend(ctx, self, c[0], c[1]); delivered || absent || err == nil {
-			t.Errorf("%v: %v %v %v", c, delivered, absent, err)
-		}
 	}
 }
