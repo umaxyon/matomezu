@@ -50,7 +50,9 @@ export function transcript(files: string[], ticket: string) {
         const {action} = call
         pending.delete(id)
         const output = JSON.stringify(part.content ?? part.output ?? "").replaceAll("\\", "")
-        const failed = part.is_error || /"(?:ok":\s*false|isError":\s*true|declined":|reason":\s*"not-allowed")|Script failed|Error calling tool/.test(output)
+        const refused = [part.content, part.output].some(value =>
+          (Array.isArray(value) ? value : [value]).some(block => /(?:^|"text":\s*")(?:bad-args|refused|full-id-needed|ambiguous-id):/.test(typeof block === "string" ? block : block?.text ?? "")))
+        const failed = refused || part.is_error || /"(?:ok":\s*false|isError":\s*true|declined":|reason":\s*"not-allowed")|Script failed|Error calling tool/.test(output)
         events.push({ at, actor: "host", kind: failed ? "reject" : "success", id, action })
         if (failed) continue
         if (call.reads && output.includes('"record"') && output.includes(short) && output.includes("@matomezu/taskboard:ticket")) events.push({ at, actor: "ai", kind: "read", id })

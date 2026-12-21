@@ -4,7 +4,7 @@ import { homedir } from "node:os"
 // biome-ignore lint/suspicious/noExplicitAny: 会話の記録の行は、プログラムごとの形で読む
 type Any = any
 
-const lines = (jsonl: string): Any[] =>
+export const lines = (jsonl: string): Any[] =>
   jsonl.split("\n").flatMap(l => {
     try {
       return l.trim() === "" ? [] : [JSON.parse(l)]
