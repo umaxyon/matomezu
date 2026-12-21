@@ -1,12 +1,13 @@
 // 書庫のコピーと貼り付け: library-entry-copy は、ページ・バインダ・ブックを matomezuクリップ置き場（と OS のクリップボード）に写す（中身でなく、どの物かだけ）。
 // 貼り付けは、そのとき在る物を entry-duplicate で写す先へ写す。右クリックした行か今いる行が、物を入れられる行（書庫ホーム・フォルダ・ブック・バインダ）ならその末尾へ、
-// ページの行ならその行のすぐ後ろへ。右クリックのメニューの貼り付けは matomezuクリップ置き場の物を、キーは OS のクリップボードの物を貼る。
+// ページの行と、写す物を中へ入れられない行（ブックの行にブックなど）ならその行のすぐ後ろへ。右クリックのメニューの貼り付けは matomezuクリップ置き場の物を、キーは OS のクリップボードの物を貼る。
 // バックヤードの中の物（ワーカーブックとその中の物）もコピーでき、ワーカーブックの中へも貼れる。断られたらトーストで知らせる
 
 import { z } from "zod"
 import { NO_CLIP_EVENT, OTHER_HOST, OTHER_VERSION } from "../../../core/clipboard"
-import { placeOf } from "../../../core/entries"
+import { canHold, isWithin, placeOf } from "../../../core/entries"
 import { NO_NAME } from "../../../core/entry-titles"
+import type { Folder } from "../../../core/folders"
 import { inTrash, systemFolderOf } from "../../../core/folders-tree"
 import type { CommandActions, ScreenCommandContext } from "../../../store/commands/def"
 import { kit } from "../kit"
@@ -47,22 +48,36 @@ function takesPaste(ctx: ScreenCommandContext, id: string): boolean {
   return (f.folderRole === "home" || f.folderRole === "folder") && !holdsNothing(ctx.catalog, systemFolderOf(f))
 }
 
-// 貼り付ける先: 何も無い所のメニューならそのフォルダの末尾、物を入れられる行ならその末尾、ほかの行ならその行のすぐ後ろ。
+// 貼り付ける先: 何も無い所のメニューならそのフォルダの末尾。物を入れられる行なら、その末尾。
+// ほかの行と、写す物 clip を中へ入れられない行（ブックの行にブック、バインダの行にバインダ、写す物そのものかその中の行）なら、その行のすぐ後ろ。
 // 行を受け取らず、今いる行も無ければ、開いているフォルダの末尾。写しを入れられない所なら undefined
-function pastedInto(ctx: ScreenCommandContext, named?: Named): { into: string; index?: number } | undefined {
+function pastedInto(
+  ctx: ScreenCommandContext,
+  named: Named | undefined,
+  clip?: EntryClip,
+): { into: string; index?: number } | undefined {
   const into = (id: string) => (takesPaste(ctx, id) ? { into: id } : undefined)
   if (named && "folder" in named) return into(realOf(shownIn(ctx).desks, ctx.folders, named.folder))
   const real = realRowOf(ctx, named)
   if (real === undefined) return into(openedIn(ctx))
-  if (ctx.folders[real]) return into(real)
+  const row = ctx.folders[real]
+  if (row && holdsClip(ctx, row, real, clip)) return into(real)
   const place = placeOf(ctx.folders, real)
   if (!place || !takesPaste(ctx, place.holder.id)) return undefined
   return { into: place.holder.id, index: place.holder.lineup.findIndex(r => r.id === real) + 1 }
 }
 
+// フォルダの行 row（id は id）の中へ、写す物 clip を入れられるか（写す物が分からなければ、入れる）
+function holdsClip(ctx: ScreenCommandContext, row: Folder, id: string, clip: EntryClip | undefined): boolean {
+  if (clip === undefined) return true
+  const kind = placeOf(ctx.folders, clip.entry)?.ref.kind
+  if (kind === undefined) return true
+  return canHold(row, kind) && !isWithin(ctx.folders, id, clip.entry)
+}
+
 // 写し clip を、受け取った行か今いる行に貼り付ける
 function paste(ctx: ScreenCommandContext, a: CommandActions, clip: EntryClip, named?: Named): void {
-  const to = pastedInto(ctx, named)
+  const to = pastedInto(ctx, named, clip)
   if (to === undefined) return
   const done = a.perform(ENTRY_DUPLICATE.id, { entry: clip.entry, ...to })
   if (!done.ok) a.showToast({ kind: "warn", message: duplicateRefusal(ctx.catalog, done) })
@@ -104,7 +119,7 @@ export const LIBRARY_ENTRY_PASTE = kit.defineScreenCommand({
   },
   performsWith: (ctx, named) => {
     const clip = windowClipOf(ctx)
-    const to = pastedInto(ctx, named)
+    const to = pastedInto(ctx, named, clip)
     return clip && to ? [{ action: ENTRY_DUPLICATE.id, args: { entry: clip.entry, ...to } }] : []
   },
   when: () => true,
