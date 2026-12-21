@@ -186,6 +186,7 @@ export interface HostCalls {
   pluginFileUrl(plugin: string, path: string): string
   // プラグイン plugin が配る JSON のファイル path の中身（形は読む側が確かめる）。base のフックを通して使う。配れないか読めなければ投げる
   readPluginFile(plugin: string, path: string): Promise<unknown>
+  readPluginImage(plugin: string, file: string): Promise<Blob | undefined>
   // アセット id の種類（MIME の type。ホストが無いか分からなければ undefined）。base のフック useAssetType を通して使う
   assetType(id: string): Promise<string | undefined>
   // アセット asset を指すページの id（ホストが在れば、書庫の全部からホストに引いてもらう。ホストが無いか答えなければ、窓の表の中身を持つページから）。

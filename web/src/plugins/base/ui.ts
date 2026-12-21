@@ -175,6 +175,7 @@ export {
   useLoadedPluginFile,
   usePluginFileUrl,
   useReadPluginFile,
+  useReadPluginImage,
 } from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
 export {

@@ -69,7 +69,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 ## Files
 
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
-- Read them with `usePluginFileUrl`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
+- Read them with `usePluginFileUrl`, `useReadPluginImage`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
 - A bird you add to `@matomezu/base:bird-kind` is one set of pictures: its walking sheet and its face, each with its mask (`sheet.png`, `sheet-mask.png`, `face.png`, `face-mask.png`, in the sizes and frame order base draws), in one folder of `files/`, which the value names in `dir`. Do not split the sheet and the face into two values or two folders. matomezu reads them itself: do not bind them with `enumValueIcons` (example ex11)
 
 ## Installing
@@ -85,6 +85,10 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 ## Manuals
 
 Register one enum value per book in `@matomezu/manual:manual`. Give it an ID owned by your plugin, a title key and an AI description. Bundle the translations of the book title, page titles and content with the article in the enum value’s `data`. The host selects its user’s language and falls back to English. Language packs translate the interface separately.
+
+To include a still image on a slide, put it directly in your plugin’s `files/` directory. Register a value in `@matomezu/bundled-image:image` with data such as `{"file":"overview.png"}`. Use a lowercase filename with letters, digits, underscores or hyphens and a `.png`, `.jpg`, `.jpeg` or `.webp` extension. The viewer checks the image content before drawing it. The image is slide content, separate from the enum value icon.
+
+Use `@matomezu/bundled-image:shape-bundled-image` with props such as `{"image":"my-plugin:overview","area":{"x":0,"y":0,"w":800,"h":450},"scale":0.5,"line":"none"}`. The crop uses source pixels. In a manual the image and article must come from the same plugin. Do not supply URLs, paths or host asset IDs. Copies follow updates to the same image ID. If the image becomes unavailable, the shape keeps its position and crop until the image returns.
 
 A new edition keeps annotations on the text or objects they still refer to. If all targets disappear, their annotations disappear too.
 

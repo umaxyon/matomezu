@@ -6,6 +6,7 @@ import { withChanges } from "../../../web/src/core/folders-changes"
 import { brokenIn } from "../../../web/src/core/perform-library"
 import { runAction } from "../../../web/src/core/perform-run"
 import { performIn } from "../../../web/src/core/perform-world"
+import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN } from "../../../web/src/plugins"
 import { CODEX, DISTRIBUTE, MANUAL } from "../../../web/src/plugins/manual"
 import { assemble, definePlugin } from "../../../web/src/store/plugin"
@@ -84,4 +85,64 @@ test("別のブックの操作から配布を代行させられない", () => {
   expect(
     runAction(delegate as never, testBook("b", "book", [drawingPage("p")]), {}, { ...actionCtx(), naming: NAMING }),
   ).toMatchObject({ result: { ok: false } })
+})
+
+test("原本のスライドは同じ配布元が登録した画像だけを指せる", () => {
+  const type = "@matomezu/slide-page:slide"
+  const images = ["guide:photo", "other:photo"].map(id => ({
+    id,
+    enum: "@matomezu/bundled-image:image",
+    title: CODEX.title,
+    aiDescription: "Photo",
+    data: { file: "photo.png" },
+  }))
+  function distribute(image: string) {
+    const values = new Map(CORE_CATALOG.enumValues)
+    for (const v of images) values.set(v.id, v)
+    const slide = [
+      {
+        id: "picture",
+        x: 5,
+        y: 10,
+        item: "@matomezu/bundled-image:shape-bundled-image",
+        props: { image, area: { x: 20, y: 30, w: 200, h: 100 }, scale: 0.5 },
+      },
+    ]
+    const page = { id: "one", title: "Intro", type, fields: { slide } }
+    const pages = [{ id: "slides", title: "Slides", pageType: type, pages: [page] }]
+    const article = { ...CODEX, id: "guide:manual", data: { version: 1, editions: { en: { title: "Guide", pages } } } }
+    values.set(article.id, article)
+    return deliver({ ...CORE_CATALOG, enumValues: values }, {}, article.id)
+  }
+  expect(distribute("guide:photo").ok).toBe(true)
+  for (const id of ["other:photo", "guide:missing", "https://example.org/image.png", "../other", "a".repeat(64)]) {
+    expect(distribute(id).ok).toBe(false)
+  }
+})
+
+test("スライドの再配布で自動のバインダ背景を取り替えず、本文を更新する", () => {
+  const type = "@matomezu/slide-page:slide"
+  const catalogFor = (title: string) => {
+    const values = new Map(CORE_CATALOG.enumValues)
+    const pages = [{ id: "slides", title: "Slides", pageType: type, pages: [{ id: "one", title, type, fields: {} }] }]
+    values.set(CODEX.id, { ...CODEX, data: { version: 1, editions: { en: { title: "Guide", pages } } } })
+    return { ...CORE_CATALOG, enumValues: values }
+  }
+  const first = deliver(catalogFor("First"))
+  if (!first.ok || !first.changes || !first.records) throw Error("manual missing")
+  const w = yardWorld()
+  const world = {
+    ...w,
+    ...withChanges(withBackyards(w, CORE_CATALOG), first.changes),
+    records: withRecords(w.records, first.records),
+  }
+  const again = performIn(
+    world,
+    DISTRIBUTE.id,
+    {},
+    undefined,
+    actionCtx({ catalog: catalogFor("Updated"), catalogValue: CODEX.id, lang: "ja" }),
+  )
+  expect(again.ok).toBe(true)
+  expect(JSON.stringify(again)).toContain("Updated")
 })

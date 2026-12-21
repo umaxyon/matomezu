@@ -7,4 +7,5 @@ export {
   useLoadedPluginFile,
   usePluginFileUrl,
   useReadPluginFile,
+  useReadPluginImage,
 } from "./hooks"

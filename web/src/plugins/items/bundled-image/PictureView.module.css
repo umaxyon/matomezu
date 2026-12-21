@@ -1,0 +1,24 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  outline-color: var(--image-line);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.frame img {
+  position: absolute;
+  transform-origin: top left;
+  max-width: none;
+}
+
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  outline: 1px solid;
+  outline-color: inherit;
+  outline-offset: -1px;
+}
