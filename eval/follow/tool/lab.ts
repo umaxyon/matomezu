@@ -4,21 +4,12 @@ import { chmodSync, cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:f
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { startResident } from "../../drawing/tool/resident"
-import type { Resident } from "../../drawing/tool/programs"
+import type { Lab } from "./programs"
+export type { Lab } from "./programs"
 
 export const STATE = process.env.EVAL_FOLLOW_STATE ?? join(homedir(), ".local/state/matomezu-follow")
 export const CACHE = join(STATE, ".cache")
 const REPO = resolve(import.meta.dir, "../../..")
-
-export interface Lab {
-  dir: string
-  work: string // AI の作業フォルダ（git のリポジトリ）
-  bin: string // PATH の先頭に置く包み（matomezu）のフォルダ
-  codexHome: string
-  claudePlugin: string
-  env: Record<string, string>
-  resident: Resident
-}
 
 // command を流し、失敗なら投げる
 export function must(cmd: string[], cwd: string, env?: Record<string, string>): string {
