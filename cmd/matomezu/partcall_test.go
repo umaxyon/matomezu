@@ -141,6 +141,24 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 		return out
 	})
 	commands("antigravity/mcp_config.json", mcpArgs)
+	// Antigravity のサイドカーは、sidecars/<id>/sidecar.json の command と args
+	sidecars, err := filepath.Glob(filepath.Join(root, "antigravity", "sidecars", "*", "sidecar.json"))
+	if err != nil || len(sidecars) == 0 {
+		t.Fatalf("no Antigravity sidecar: %v", err)
+	}
+	for _, f := range sidecars {
+		rel, _ := filepath.Rel(root, f)
+		commands(rel, func(data []byte) []string {
+			var s struct {
+				Command string   `json:"command"`
+				Args    []string `json:"args"`
+			}
+			if err := json.Unmarshal(data, &s); err != nil {
+				t.Fatal(err)
+			}
+			return []string{s.Command + " " + strings.Join(s.Args, " ")}
+		})
+	}
 	commands("claude-code/monitors/monitors.json", func(data []byte) []string {
 		var f []struct {
 			Command string `json:"command"`
