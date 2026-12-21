@@ -59,7 +59,7 @@ export function createClipboardWait(deps: {
   const receiverKey = (stage: string, command: string) => `${stage}\n${command}`
   const clipboardUseOf = (id: string): ClipboardUse | undefined => {
     const def = storeCatalog().commands.get(id)
-    return def && def.from !== "screen" ? def.clipboard : undefined
+    return def?.clipboard
   }
   // 受け口の表 receivers の、ステージ stage のコマンド id の受け口に value を渡す（無ければ false）
   const passTo = <T>(receivers: Map<string, (value: T) => void>, stage: string, id: string, value: T): boolean => {

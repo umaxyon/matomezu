@@ -3,7 +3,6 @@
 // entry-rename は、その名前を変える。folder-create は、フォルダを作る。どれも、エントリの中身は変えない。
 // 同じフォルダの中に同じ名前は置けない（土台が title-taken で断る）。entry-move の onConflict が number なら、番号を付けた名前にして入れる
 import { z } from "zod"
-import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { placeOf } from "../../../core/entries"
 import { retitled, titleOf } from "../../../core/entry-titles"
@@ -20,7 +19,7 @@ import {
   MOVES,
   moveDeclined,
   moveIntoCheck,
-  type NotMovedInto,
+  notMovedIntoDeclined,
   notPlacedDeclined,
   numbered,
   overwriteDeclined,
@@ -30,32 +29,6 @@ import {
   withNewFolder,
 } from "./entries"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
-
-// エントリ entry を into へ動かすのを、書庫が対象のアクションが扱わない訳 why（moveIntoCheck の答え）の断り
-function notMovedIntoDeclined(why: NotMovedInto, entry: string, into: string): Declined {
-  const e = idInText(entry)
-  const to = idInText(into)
-  switch (why) {
-    case "not-placed":
-      return notPlacedDeclined(entry)
-    case "no-folder":
-      return { declined: `into: there is no folder ${to}` }
-    case "into-trash":
-      return { declined: `into: ${to} is the trash or in it` }
-    case "loose-page-into-binder":
-      return { declined: `into: ${to} is a binder, and ${e} is a page of a type not kept in binders` }
-    case "grouped-page-outside-binder":
-      return { declined: `entry: ${e} is a page of a type kept in binders, but it is not in a binder` }
-    case "binder-of-another-type":
-      return { declined: `into: binder ${to} is of another page type than ${e}` }
-    case "paper-differs":
-      return { declined: `into: the pages of binder ${to} differ from ${e} in paper or orientation` }
-    case "empty-binder-leaves-book":
-      return { declined: `entry: binder ${e} is empty, and an empty binder stays in its book` }
-    case "into-book-or-binder":
-      return { declined: `into: ${to} is a book or a binder, and ${e} goes only into the library home or a folder` }
-  }
-}
 
 export const FOLDER_CREATE = kit.defineAction({
   id: "folder-create",

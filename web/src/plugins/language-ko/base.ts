@@ -140,6 +140,10 @@ export const KO_BASE = {
   "@matomezu/base:Nothing goes in this system folder": "이 시스템 폴더에는 넣을 수 없음",
   "@matomezu/base:Add system folders": "시스템 폴더 추가",
   "@matomezu/base:Move": "이동",
+  "@matomezu/base:Paste": "붙여넣기",
+  "@matomezu/base:It was copied in another matomezu": "다른 matomezu에서 복사했습니다",
+  "@matomezu/base:The plugins were updated, so this copy cannot be pasted":
+    "플러그인이 업데이트되어 이 복사본은 붙여넣을 수 없습니다",
   "@matomezu/base:Move and replace": "이동 및 바꾸기",
   "@matomezu/base:New page and replace": "새 페이지로 바꾸기",
   "@matomezu/base:Rename": "이름 변경",

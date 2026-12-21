@@ -342,7 +342,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/paper:paper-delete",
     ],
-    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切って複製・参照を置く、区切ってお気に入り、区切って削除、区切ってプラグインが足した行（画像）
+    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切ってコピー・貼り付け・複製・参照を置く、区切ってお気に入り、区切って削除、区切ってプラグインが足した行（画像）
     "@matomezu/base:library-entry-context": [
       "@matomezu/base:library-entry-open",
       "@matomezu/base:library-entry-open-split",
@@ -356,6 +356,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-entry-lock",
       "@matomezu/base:library-entry-unlock",
       "-",
+      "@matomezu/base:library-entry-copy",
+      "@matomezu/base:library-entry-paste",
       "@matomezu/base:library-entry-duplicate",
       "@matomezu/base:library-reference-place",
       "-",
@@ -376,6 +378,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-book-new",
       "@matomezu/base:library-folder-new",
       "@matomezu/base:library-page-new",
+      "-",
+      "@matomezu/base:library-entry-paste",
       "-",
       "@matomezu/image:import-images",
     ],

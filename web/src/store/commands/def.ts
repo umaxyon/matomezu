@@ -136,6 +136,8 @@ export interface ScreenCommandContext {
   recordAnnotations: RecordAnnotationsOf
   // ブックかブックの外のバインダ id のアノテーション
   bookAnnotations: BookAnnotationsOf
+  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
+  windowClip(kind: string): unknown
 }
 
 // CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値（core/book.ts）
@@ -157,8 +159,6 @@ export interface CommandContext extends ScreenCommandContext {
   history: History // そのステージで開いているステージエントリ（ブックか、ブックの外のページ・バインダ）の、画面の履歴（何も開いていなければ空）
   annotations: readonly Annotation[] // 開いているページのアノテーション（読むだけ。ページを開いていなければ空）
   toPaper(p: Point): Point | typeof NO_PAPER // 表示領域の中の点（左上から）を、そのステージの今の紙の上の点に直す（紙が無ければ NO_PAPER）
-  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
-  windowClip(kind: string): unknown
 }
 
 // 開いているスクリーン 1 枚（id 付き。base のコマンドが screensOf で読む）
@@ -401,6 +401,7 @@ export type OnScreen<A> = Pick<ScreenCommandDef<A>, "when" | "enabled" | "active
 // スクリーンから呼ぶコマンド（defineScreenCommand）。ステージを持たないスクリーンからも呼べる（ステージ・ブックは受け取らない。ブック・ページ・アノテーションが対象のアクションは行わない）
 export interface ScreenCommandDef<A = undefined, Tt extends string = MessageKey> extends CommandDefBase<A, Tt> {
   from: "screen"
+  clipboard?: ClipboardUse // クリップボードの使い方（StageCommandDef の clipboard と同じ）
   when(ctx: ScreenCommandContext): boolean
   enabled?(ctx: ScreenCommandContext): boolean
   active?(ctx: ScreenCommandContext): boolean
