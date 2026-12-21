@@ -6,7 +6,7 @@ import { PLAYS } from "../../eval/follow/bare/plays"
 import { report } from "../../eval/follow/bare/report"
 import { correctReport, score } from "../../eval/follow/bare/score"
 import { transcript } from "../../eval/follow/bare/transcript"
-import type { Lab } from "../../eval/follow/tool/lab"
+import type { Lab } from "../../eval/follow/tool/programs"
 
 test("旧名と実名が同じ起動設定を選び、新規モデルは要求にも反映される", () => {
   expect(select(["claude-weak", "claude-haiku-5-5", "gpt-6-luna", "codex-weak"])).toEqual(["claude-weak", "gpt-6-luna"])

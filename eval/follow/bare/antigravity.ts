@@ -2,9 +2,8 @@
 import { cpSync, mkdirSync, symlinkSync, readdirSync, existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
-import type { Lab } from "../tool/lab"
 
-import type { FollowProgram } from "../tool/programs"
+import type { FollowProgram, Lab } from "../tool/programs"
 import { lines } from "./records"
 
 export function isolateAgy(lab: Lab) {
