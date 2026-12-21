@@ -57,9 +57,6 @@ export const KO_TREE = {
   "@matomezu/tree:Cut": "잘라내기",
   "@matomezu/tree:Copy": "복사",
   "@matomezu/tree:Paste": "붙여넣기",
-  "@matomezu/tree:It was copied in another matomezu": "다른 matomezu에서 복사했습니다",
-  "@matomezu/tree:The plugins were updated, so this copy cannot be pasted":
-    "플러그인이 업데이트되어 이 복사본은 붙여넣을 수 없습니다",
   "@matomezu/tree:Does not fit on the paper": "용지에 들어가지 않습니다",
   "@matomezu/tree:Node size": "노드 크기",
   "@matomezu/tree:Node size help": "크기를 따로 지정하지 않은 노드의 크기",

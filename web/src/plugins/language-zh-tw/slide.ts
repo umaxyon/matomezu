@@ -50,8 +50,6 @@ export const ZH_TW_SLIDE = {
   "@matomezu/slide:Copy": "複製",
   "@matomezu/slide:Paste": "貼上",
   "@matomezu/slide:Duplicate": "建立副本",
-  "@matomezu/slide:It was copied in another matomezu": "這是在另一個 matomezu 中複製的",
-  "@matomezu/slide:The plugins were updated, so this copy cannot be pasted": "外掛已更新，因此無法貼上此複製內容",
   "@matomezu/slide:Cancel": "取消",
   "@matomezu/slide:Slide text editing in place": "就地編輯投影片文字",
   "@matomezu/slide:Cannot place here": "無法放在這裡",

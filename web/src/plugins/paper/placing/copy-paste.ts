@@ -7,11 +7,8 @@ import {
   type CommandContext,
   findShape,
   NO_CLIP_DATA,
-  NO_CLIP_EVENT,
   NO_ITEM,
   NO_PAPER,
-  OTHER_HOST,
-  OTHER_VERSION,
   PAGE_ITSELF,
   type Point,
   type ShapeParent,
@@ -21,11 +18,13 @@ import {
   hasOpenedPage,
   NO_SHAPE_DEF,
   NO_SIZE,
+  pasteFromClipboard,
   placedSize,
   refusalMessage,
   shapeDefOf,
   shapesText,
   whenPerformed,
+  windowClipIn,
 } from "../../base"
 import { kit } from "../kit"
 import { ITEM_PASTE, ITEM_REMOVE } from "./actions"
@@ -35,11 +34,8 @@ import { itemsSelected } from "./commands"
 // クリップボードに書く写しの種類
 const CLIP_KIND = "clip"
 
-// matomezuクリップ置き場の物（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
-function clipIn(ctx: CommandContext): Clip | null {
-  const clip = ctx.windowClip(CLIP_KIND)
-  return clip === NO_CLIP_DATA ? null : (clip as Clip)
-}
+// matomezuクリップ置き場の物（無いか、プラグインの版が違えば NO_CLIP_DATA）
+const clipIn = (ctx: CommandContext): Clip | typeof NO_CLIP_DATA => windowClipIn<Clip>(ctx, CLIP_KIND)
 
 // 貼る先: ページの形を 1 つだけ選んでいれば、子を持てる形ならその中、持てない形（と、写した形そのもの）ならその形の隣（同じ親の中の、すぐ右）。それ以外はページ（最初の空き）
 function targetOf(ctx: CommandContext, clip: Clip): { parent: ShapeParent; at?: Point } {
@@ -146,7 +142,7 @@ const pasteWindowClip = (
   a: Parameters<(typeof PAPER_PASTE)["run"]>[1],
 ) => {
   const clip = clipIn(ctx)
-  if (clip) pasteNearSelection(ctx, a, clip)
+  if (clip !== NO_CLIP_DATA) pasteNearSelection(ctx, a, clip)
 }
 
 // matomezuクリップ置き場の物を貼る（アイテムの右クリックのメニュー）。入れる先は選んでいる物で決める
@@ -160,7 +156,7 @@ export const PAPER_PASTE = kit.defineCommand({
     pasteWindowClip(ctx, a)
   },
   when: hasOpenedPage,
-  enabled: ctx => clipIn(ctx) !== null,
+  enabled: ctx => clipIn(ctx) !== NO_CLIP_DATA,
 })
 
 // キーで貼る: 選んでいる物で貼る先が決まればそこに貼る。決まらなければ（何も選んでいない・2 つ以上選んでいる）紙のビューに渡し、ビューが最後にポインタが在った所に
@@ -180,29 +176,17 @@ export const PAPER_PASTE_CLIPBOARD = kit.defineCommand({
   permissionScope: "opened-page",
   title: "Paste",
   clipboard: "paste",
-  run: (ctx, a) => {
-    const data = a.clipboard.read(CLIP_KIND)
-    if (data === NO_CLIP_EVENT) {
-      const clip = clipIn(ctx)
-      if (clip) pasteByKey(ctx, a, clip)
-      return
-    }
-    if (data === OTHER_HOST) {
-      a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
-      return
-    }
-    if (data === OTHER_VERSION) {
-      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
-      return
-    }
-    const clip = data === NO_CLIP_DATA ? null : clipOfData(ctx.catalog, data)
-    if (clip) {
-      a.clipboard.keep(CLIP_KIND, clip)
-      pasteByKey(ctx, a, clip)
-      return
-    }
-    a.clipboard.passFiles()
-  },
+  run: (ctx, a) =>
+    pasteFromClipboard(
+      ctx,
+      a,
+      CLIP_KIND,
+      data => clipOfData(ctx.catalog, data) ?? NO_CLIP_DATA,
+      clip => pasteByKey(ctx, a, clip),
+      {
+        files: true,
+      },
+    ),
   when: hasOpenedPage,
 })
 
@@ -217,10 +201,11 @@ export const PAPER_PASTE_AT = kit.defineCommand({
   run: (ctx, a, args: { pointer?: Point }) => {
     const clip = clipIn(ctx)
     const at = args.pointer && ctx.toPaper(args.pointer)
-    if (clip) pasteAt(ctx, a, clip, at && at !== NO_PAPER ? { parent: PAGE_ITSELF, at } : { parent: PAGE_ITSELF })
+    if (clip !== NO_CLIP_DATA)
+      pasteAt(ctx, a, clip, at && at !== NO_PAPER ? { parent: PAGE_ITSELF, at } : { parent: PAGE_ITSELF })
   },
   when: hasOpenedPage,
-  enabled: ctx => clipIn(ctx) !== null,
+  enabled: ctx => clipIn(ctx) !== NO_CLIP_DATA,
 })
 
 // 選んでいるアイテムの複製: 写して、同じ親の中の少し右下に貼る（親が違う物を選んでいればページに貼る）

@@ -136,7 +136,7 @@ export interface ScreenCommandContext {
   recordAnnotations: RecordAnnotationsOf
   // ブックかブックの外のバインダ id のアノテーション
   bookAnnotations: BookAnnotationsOf
-  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。右クリックのメニューの貼り付けが読む）
+  // matomezuクリップ置き場（core/clipboard.ts）のうち、コマンドを持つプラグインの種類 kind の物の中身（無ければ NO_CLIP_DATA。置いた時と今で定義の版が違えば OTHER_VERSION。右クリックのメニューの貼り付けが読む）
   windowClip(kind: string): unknown
 }
 

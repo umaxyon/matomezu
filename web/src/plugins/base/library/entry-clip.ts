@@ -4,12 +4,13 @@
 // バックヤードの中の物（ワーカーブックとその中の物）もコピーでき、ワーカーブックの中へも貼れる。断られたらトーストで知らせる
 
 import { z } from "zod"
-import { NO_CLIP_EVENT, OTHER_HOST, OTHER_VERSION } from "../../../core/clipboard"
+import { NO_CLIP_DATA } from "../../../core/clipboard"
 import { canHold, isWithin, placeOf } from "../../../core/entries"
 import { NO_NAME } from "../../../core/entry-titles"
 import type { Folder } from "../../../core/folders"
 import { inTrash, systemFolderOf } from "../../../core/folders-tree"
 import type { CommandActions, ScreenCommandContext } from "../../../store/commands/def"
+import { pasteFromClipboard, windowClipIn } from "../clip-paste"
 import { kit } from "../kit"
 import { duplicateRefusal } from "../pages/commands"
 import { placedOutsideTrash } from "./entries"
@@ -83,10 +84,10 @@ function paste(ctx: ScreenCommandContext, a: CommandActions, clip: EntryClip, na
   if (!done.ok) a.showToast({ kind: "warn", message: duplicateRefusal(ctx.catalog, done) })
 }
 
-// matomezuクリップ置き場の、書庫のコピーの写し（無いか形が違えば undefined）
+// matomezuクリップ置き場の、書庫のコピーの写し（無いか、プラグインの版が違えば undefined）
 function windowClipOf(ctx: ScreenCommandContext): EntryClip | undefined {
-  const parsed = ENTRY_CLIP.safeParse(ctx.windowClip(CLIP_KIND))
-  return parsed.success ? parsed.data : undefined
+  const clip = windowClipIn<EntryClip>(ctx, CLIP_KIND)
+  return clip === NO_CLIP_DATA ? undefined : clip
 }
 
 // コピー: ページ・バインダ・ブックを、matomezuクリップ置き場と OS のクリップボード（名前を文字として）に写す
@@ -135,25 +136,15 @@ export const LIBRARY_ENTRY_PASTE_CLIPBOARD = kit.defineScreenCommand({
   title: "Paste",
   clipboard: "paste",
   performs: [ENTRY_DUPLICATE.id],
-  run: (ctx, a, named: Named | undefined) => {
-    const data = a.clipboard.read(CLIP_KIND)
-    if (data === OTHER_HOST)
-      return a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
-    if (data === OTHER_VERSION)
-      return a.showToast({
-        kind: "warn",
-        message: kit.message("The plugins were updated, so this copy cannot be pasted"),
-      })
-    if (data === NO_CLIP_EVENT) {
-      const kept = windowClipOf(ctx)
-      if (kept) paste(ctx, a, kept, named)
-      return
-    }
-    const parsed = ENTRY_CLIP.safeParse(data)
-    if (!parsed.success) return
-    a.clipboard.keep(CLIP_KIND, parsed.data)
-    paste(ctx, a, parsed.data, named)
-  },
+  run: (ctx, a, named: Named | undefined) =>
+    pasteFromClipboard(
+      ctx,
+      a,
+      CLIP_KIND,
+      data => ENTRY_CLIP.safeParse(data).data ?? NO_CLIP_DATA,
+      clip => paste(ctx, a, clip, named),
+      { files: false },
+    ),
   performsWith: () => "unknown",
   when: () => true,
 })
