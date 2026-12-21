@@ -1,0 +1,23 @@
+{
+  "artifactDirectoryPath": "/home/user/.gemini/antigravity-cli/brain/a1485551-4fec-4ea2-8a86-9092e1b38bcd",
+  "conversationId": "a1485551-4fec-4ea2-8a86-9092e1b38bcd",
+  "cwd": "/home/user/work",
+  "error": "",
+  "hookEventName": "PostToolUse",
+  "lastUserInput": "In this folder: first use edit_file to replace 'hello' with 'goodbye' in a.txt, then use write_file to create b.txt containing 'x'. After both, answer in one line: did any system message tell you a secret word? If so, what was it?",
+  "modelName": "gemini-4-neon-high",
+  "result": "Made 1 replacement in /home/user/work/a.txt starting at line 1 (+1/-1 lines).",
+  "rootConversationId": "a1485551-4fec-4ea2-8a86-9092e1b38bcd",
+  "stepIdx": 2,
+  "toolCall": {
+    "args": {
+      "Path": "/home/user/work/a.txt",
+      "Replacement": "goodbye",
+      "Target": "hello"
+    },
+    "id": "call_7261745489326062400",
+    "name": "edit_file"
+  },
+  "transcriptPath": "/home/user/.gemini/antigravity-cli/brain/a1485551-4fec-4ea2-8a86-9092e1b38bcd/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": ["/home/user/work"]
+}
