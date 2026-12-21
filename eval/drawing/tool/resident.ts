@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { join, resolve } from "node:path"
 import type { Resident } from "./programs"
 import { goBuild } from "../../../scripts/go-build"
-import { copyBaseFiles, webBuild } from "../../../scripts/web-build"
+import { copyPluginFiles, webBuild } from "../../../scripts/web-build"
 
 
 // 実行ファイルを作る（rebuild で作り直す）
@@ -29,7 +29,7 @@ export async function ensureScreen(cache: string, rebuild: boolean): Promise<str
       if (code !== 0) throw new Error(`画面を作れなかった（${cmd.join(" ")}: ${code}）`)
     }
     await run(webBuild(out, "production"))
-    copyBaseFiles(out)
+    copyPluginFiles(out)
     await run(["bun", "scripts/fonts.ts", "copy", join(out, "fonts")])
     await run(["bun", "scripts/emoji.ts", "copy", out])
   }

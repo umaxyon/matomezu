@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { ZH_CN_ART } from "./art"
 import { ZH_CN_BASE } from "./base"
 import { ZH_CN_BOX } from "./box"
+import { ZH_CN_BUNDLED_IMAGE } from "./bundled-image"
 import { ZH_CN_CLASS_ER } from "./class-er"
 import { ZH_CN_CONTROL_CENTER } from "./control-center"
 import { ZH_CN_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_HTML,
   ...ZH_CN_QUESTION,
   ...ZH_CN_SLIDE_PAGE,
+  ...ZH_CN_BUNDLED_IMAGE,
   ...ZH_CN_IMAGE,
   ...ZH_CN_DATA,
   ...ZH_CN_RELEASE_NOTES,

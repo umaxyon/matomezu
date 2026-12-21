@@ -337,6 +337,7 @@ export {
   usePreviewArchive,
   usePrintHold,
   useReadPluginFile,
+  useReadPluginImage,
   useRefusalText,
   useRefusedLabel,
   useRevealable,

@@ -98,7 +98,11 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
     type?(id: string): Promise<string | undefined>
   }
   // プラグインが配るファイルの URL を作る口（プラグインの id と、そのプラグインのファイルの中の道から）。無ければ NO_PLUGIN_FILE_URL
-  pluginFilesHost?: { url(plugin: string, path: string): string; read?(plugin: string, path: string): Promise<unknown> }
+  pluginFilesHost?: {
+    image?(plugin: string, file: string): Promise<Blob | undefined>
+    url(plugin: string, path: string): string
+    read?(plugin: string, path: string): Promise<unknown>
+  }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
   // 新しい版を確かめる・版を上げる・上げたときの出力を聞くのをホストに頼む口。無ければ、頼むと投げる（E409）
   updateHost?: { check(): Promise<void>; run(): Promise<boolean>; log(): Promise<string> }

@@ -26,6 +26,7 @@ export function hostCallsOf(
     putAsset: async bytes => await need(options.assetsHost, "E416").put(bytes),
     assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
     pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
+    readPluginImage: async (plugin, file) => options.pluginFilesHost?.image?.(plugin, file),
     readPluginFile: (plugin, path) =>
       options.pluginFilesHost?.read?.(plugin, path) ?? Promise.reject(matomezuError(problem("E423", { plugin, path }))),
     assetType: async id => await options.assetsHost?.type?.(id).catch(() => undefined),
