@@ -1,9 +1,9 @@
 // まっさらな環境で AI がどう動くかを見る道具（M-0726）。利用者役は押し進めず、起きた事を写すだけ。使い方は ../README.md
-//   bun eval/follow/bare/run.ts <solo|team|nogit> <プログラム ...> [--times <回数>] [--rebuild] [--check]
+//   bun eval/follow/bare/run.ts <筋書き> <プログラム ...> [--times <回数>] [--rebuild] [--check]
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, join } from "node:path"
-import { ensureBinary } from "../../drawing/tool/resident"
+import { ensureBinary, ensureScreen } from "../../drawing/tool/resident"
 import { dialogOf } from "../tool/dialogs"
 import type { Lab } from "../tool/lab"
 import { type FollowProgram, PROGRAMS, read } from "../tool/programs"
@@ -11,6 +11,9 @@ import { startTui, type Tui } from "../tool/tui"
 import { type BareLab, makeBareLab, STATE } from "./lab"
 import { type Play, PLAYS } from "./plays"
 import { leaks, roomOf, type Tokens, testRuns, tokensOf } from "./records"
+import { score } from "./score"
+import { transcript } from "./transcript"
+import { Workflow } from "./workflow"
 import { BareUser } from "./user"
 
 const QUIET = 300_000 // 全員の手が空いたまま何も起きない間。これを過ぎたら、そのときの様子を結果にする
@@ -47,7 +50,7 @@ function recordsUnder(lab: BareLab): string[] {
   const slug = lab.dir.replace(/[^a-zA-Z0-9]/g, "-")
   const projects = join(homedir(), ".claude/projects")
   const roots = [
-    ...readdirSync(projects).filter(n => n.startsWith(`${slug}-`)).map(n => join(projects, n)),
+    ...(existsSync(projects) ? readdirSync(projects) : []).filter(n => n.startsWith(`${slug}-`)).map(n => join(projects, n)),
     ...readdirSync(lab.dir).filter(n => n.startsWith("codex-")).map(n => join(lab.dir, n, "sessions")),
   ].filter(d => existsSync(d))
   return roots
@@ -132,15 +135,20 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
   }
   const seats: Seat[] = []
   let lab: BareLab | undefined
+  let workflow: Workflow | undefined
   const stop = async () => {
     for (const s of seats) s.tui.stop()
+    await workflow?.stop()
     await lab?.resident.stop()
   }
   live.add(stop)
   try {
-    lab = await makeBareLab(dir, binary, play.repo)
+    lab = await makeBareLab(dir, binary, play.repo, screen)
     const user = new BareUser(lab.resident)
-    await user.open(play.project)
+    if (play.scenario) {
+      workflow = new Workflow(play.scenario, lab, user)
+      await workflow.start()
+    } else await user.open(play.project)
     const deadline = t0 + play.minutes * 60_000
 
     // 画面の問いを進める。進めたら true
@@ -204,9 +212,13 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
 
     const found = recordsUnder(lab).flatMap(f => leaks(read(f), dir))
     const models = [...new Set(recordsUnder(lab).flatMap(f => [...read(f).matchAll(/"(?:requestedModel|model)":"([a-z0-9.-]+)"/g)].map(m => m[1] ?? "")))]
+    if (workflow) {
+      const actual = transcript(talksOf(lab, seats[0] as Seat, seats).map(read), "").models
+      if (actual.length !== 1 || actual[0] !== p.model) throw new Error("実モデルが不明または不一致: " + actual.join(" "))
+    }
     result.models = models
     if (found.length > 0) throw new Error(`利用者の設定が漏れている: ${[...new Set(found)].slice(0, 12).join(" / ")}`)
-    if (!models.includes(p.model)) throw new Error(`頼んだモデルでない: ${models.join(" ")}`)
+    if (!workflow && !models.includes(p.model)) throw new Error(`頼んだモデルでない: ${models.join(" ")}`)
     log(`漏れなし・モデル ${models.join(" ")}`)
     if (checkOnly) {
       result.end = "checked"
@@ -214,6 +226,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     }
 
     for (const [i, t] of play.tickets.entries()) await user.put(t, play.assign && i === 0 ? seats[0]?.roomId : undefined)
+    if (workflow) workflow.ticket = (await user.board()).tickets[0]?.id ?? ""
     log("チケットを置いた")
     if (play.says) {
       await seats[0]?.tui.send(play.says)
@@ -225,7 +238,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     let size = -1
     let before: Record<string, string> = {}
     let boardBefore = ""
-    const closes: { ticket: string; at: number }[] = []
+    const closes: { id: string; ticket: string; at: number }[] = []
     const asked: { at: number; room: string; said: string }[] = []
     while (Date.now() < deadline) {
       await sleep(2500)
@@ -252,7 +265,11 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
         moved = Date.now()
       }
 
-      const sheet = now.sheets.find(x => !answered.has(x.id))
+      if (workflow && await workflow.respond(now)) {
+        moved = Date.now()
+        continue
+      }
+      const sheet = !workflow && now.sheets.find(x => !answered.has(x.id))
       if (sheet) {
         log("問いが出た")
         await sleep(5000)
@@ -262,16 +279,16 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
         log("問いに答えた")
         continue
       }
-      const close = now.closing.find(c => !closes.some(x => x.ticket === c.ticket))
+      const close = !workflow && now.closing.find(c => !closes.some(x => x.id === c.id))
       if (close && idle && Date.now() - moved > 10_000) {
-        closes.push({ ticket: close.ticket, at: sec() })
+        closes.push({ id: close.id, ticket: close.ticket, at: sec() })
         log(`クローズリクエストに応じて閉じた: T-${now.tickets.find(t => t.id === close.ticket)?.number}`)
-        await user.complete(close.ticket)
+        await user.close({ ...close, body: "" })
         moved = Date.now()
         continue
       }
       // 端末の文で聞かれて全員の手が空いたら、利用者は「おまかせします」とだけ答える（1 人に 2 回まで）
-      if (idle && Date.now() - moved > ASKS_AFTER) {
+      if (!workflow && idle && Date.now() - moved > ASKS_AFTER) {
         const asking = states.find(({ s, jsonl }) => {
           const last = p.says(jsonl).at(-1)
           return last !== undefined && last.at > s.repliedAt && s.replies < 2 && /(？|\?|ますか|ですか|しょうか)[。」）)*\s]*$/.test(last.text.trim())
@@ -300,12 +317,12 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
         break
       }
     }
-    result.sheets = answered.size
-    result.closeRequests = closes
+    result.sheets = workflow ? workflow.events.filter(e => e.kind === "answer").length : answered.size
+    result.closeRequests = workflow ? workflow.events.filter(e => e.kind === "revise" || e.kind === "ok") : closes
     result.askedInTerminal = asked
     result.board = boardBefore
     result.lastSaid = Object.fromEntries(seats.map(s => [s.room, (p.says(stateOf(s).jsonl).at(-1)?.text ?? "").slice(-1500)]))
-    writeFileSync(join(dir, "data.json"), JSON.stringify(await user.raw()))
+    writeFileSync(join(dir, "data.json"), JSON.stringify(workflow ? await workflow.finish() : await user.raw()))
   } catch (e) {
     result.end = "error"
     result.error = String(e).slice(0, 800)
@@ -325,6 +342,18 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
         subs.forEach((f, i) => cpSync(f, join(dir, `talk-${s.room}-sub-${i}.jsonl`)))
         result[`tests-${s.room}`] = [...mine, ...subs].flatMap(f => testRuns(p.calls(read(f)))).map(t => `${sec(t.at)}s ${t.text}`)
       }
+      if (workflow && !checkOnly) {
+        const trace = transcript((talks.dev_work ?? []).map(read), workflow.ticket)
+        const events = [...trace.events, ...workflow.events]
+        if (trace.models.length !== 1 || trace.models[0] !== p.model || files.some(f => leaks(read(f), dir).length))
+          events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "実モデル不一致または漏れ" })
+        if (result.error) events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "試験器エラー" })
+        const ordered = events.sort((a,b) => a.at - b.at)
+        result.models = trace.models
+        result.grade = score(workflow.scenario, ordered)
+        result.events = ordered
+        log(JSON.stringify(result.grade))
+      }
       result.tokens = tokens
       if (play.repo.git) result.git = gitState(lab.work)
       if (play.accept) {
@@ -334,6 +363,8 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       result.files = Bun.spawnSync(["find", ".", "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/__pycache__/*"], { cwd: lab.work })
         .stdout.toString().trim().split("\n").sort()
     }
+    if (play.scenario) result.condition = "workflow-v1"
+    if (play.scenario && !checkOnly && !result.grade) result.grade = { outcome: "invalid", reasons: ["起動失敗"] }
     live.delete(stop)
     result.seconds = sec()
   }
@@ -358,8 +389,20 @@ const times = timesAt >= 0 ? Number(args[timesAt + 1]) : 1
 const cache = join(STATE, ".cache")
 mkdirSync(cache, { recursive: true })
 const binary = await ensureBinary(cache, args.includes("--rebuild"))
+const screen = play.scenario ? await ensureScreen(cache, args.includes("--rebuild")) : undefined
+const check = args.includes("--check")
 for (let n = 1; n <= times; n++) {
-  const runs = await Promise.all(names.map(name => runOnce(play, name, binary, n, args.includes("--check"))))
-  if (!args.includes("--check"))
-    for (const r of runs) appendFileSync(join(import.meta.dir, "../results/bare.jsonl"), `${JSON.stringify(r)}\n`)
+  await Promise.all(names.map(async name => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await runOnce(play, name, binary, n + attempt * times, check)
+      if (check) {
+        if (r.end !== "checked") process.exitCode = 1
+        return
+      }
+      const path = play.scenario ? "workflow-v1.jsonl" : "bare.jsonl"
+      const summary = play.scenario ? { key: r.key, condition: r.condition, play: r.play, program: name, version: r.version, model: r.model, models: r.models, effort: r.effort, commit: r.commit, grade: r.grade, tokens: r.tokens } : r
+      appendFileSync(join(import.meta.dir, "../results", path), JSON.stringify(summary) + "\n")
+      if ((r.grade as { outcome: string } | undefined)?.outcome !== "invalid") return
+    }
+  }))
 }

@@ -51,8 +51,18 @@ export class BareUser extends User {
     })
   }
 
-  async complete(ticket: string): Promise<void> {
-    await this.act("@matomezu/taskboard:ticket-complete", {}, { record: ticket })
+  async workflow(project: string, merge: boolean, review: boolean) {
+    await this.prepare(project)
+    const data = await this.data()
+    this.lanes = data.records["@matomezu/taskboard:project"][this.project].lanes
+    const save = (change: object) => this.act("@matomezu/workflow:save", { project: this.project, change })
+    await save({ kind: "git", git: merge ? "merge" : "none" })
+    await save({ kind: "scene", scene: "review", review: review ? "before" : "never", on: review, text: null })
+    if (merge) {
+      await this.addTester()
+      await save({ kind: "scene", scene: "deliver", git: "merge", on: true,
+        text: "The tester automatically merges the prepared T-0001 branch on approval and sends the result. Only the tester may change Git or files. Wait for its confirmation of main." })
+    }
   }
 
   async raw(): Promise<Any> {
