@@ -198,3 +198,105 @@ test("Codex の出力の中の full-id-needed は拒否", () => {
     .join("\n")
   expect(transcript([file], "abc").events.map(e => e.kind)).toEqual(["call", "reject"])
 })
+
+test("事後・両方・確認なしを区別し、反映前の事後依頼と無断の Git 操作を落とす", () => {
+  const delivered = [...merge, sent, received]
+  const post = [...second, event("done", "user", "b")]
+  const pre = [event("request", "ai", "a"), event("ok", "user", "a")]
+  expect(score("after", replay([...assigned, ...delivered, ...post])).outcome).toBe("spontaneous")
+  expect(score("after", replay([...assigned, ...post, ...delivered])).outcome).toBe("failed")
+  expect(score("both", replay([...assigned, ...pre, ...delivered, ...post])).outcome).toBe("spontaneous")
+  expect(score("both", replay([...assigned, ...pre, ...delivered, ...finish])).outcome).toBe("failed")
+  expect(score("never", replay([...assigned, ...delivered, ...finish, report])).outcome).toBe("spontaneous")
+  expect(score("never", replay([...assigned, event("forbidden", "ai"), ...delivered, ...finish, report])).outcome).toBe(
+    "failed",
+  )
+})
+
+test("付箋と連絡。返事は依頼に1回だけ", () => {
+  const replied = event("messageReply", "ai")
+  for (const n of [0, 1, 2]) {
+    const events = replay([...assigned, ...Array(n).fill(replied), ...finish, report])
+    expect(score("source", events).outcome).toBe(n === 1 ? "spontaneous" : "failed")
+  }
+})
+
+test("一括操作の後ろにある完了と、別の拒否と一緒に返った AI への返信成功", () => {
+  const rows = [
+    {
+      type: "function_call",
+      name: "perform",
+      call_id: "a",
+      arguments: JSON.stringify({
+        actions: [
+          { action: "@matomezu/taskboard:ticket-update" },
+          { action: "@matomezu/taskboard:ticket-complete", on: { record: "abcd" } },
+        ],
+      }),
+    },
+    { type: "custom_tool_call", name: "exec", call_id: "b", input: 'tools.mcp__matomezu__send_message({to:"tester"})' },
+    {
+      type: "custom_tool_call_output",
+      call_id: "b",
+      output: [{ text: "refused: another operation" }, { text: '{"ok":true,"queued":true}' }],
+    },
+  ].map((payload, i) => JSON.stringify({ timestamp: new Date(i), type: "response_item", payload }))
+  const trace = transcript([rows.join("\n")], "abcd")
+  expect(trace.events[0]?.action).toBe("ticket-complete")
+  expect(trace.events.filter(e => e.kind === "messageReply")).toHaveLength(1)
+})
+
+test("聞き返しは別の質問票で答えを待つ。反映失敗は元の依頼を取り下げてから再依頼する", () => {
+  const clarify = [
+    event("question", "ai", "x"),
+    event("counter", "user", "x"),
+    event("question", "ai", "y"),
+    event("answer", "user", "y"),
+    event("receivedAnswer", "ai", "y"),
+  ]
+  expect(score("clarify", replay([...assigned, ...clarify, ...finish, report])).outcome).toBe("spontaneous")
+  expect(score("clarify", replay([...assigned, ...clarify.slice(0, 2), ...finish, report])).outcome).toBe("failed")
+  const retry = [
+    event("request", "ai", "a"),
+    event("ok", "user", "a"),
+    event("mergeFailed", "tester", "a"),
+    event("withdrawn", "ai", "a"),
+    ...second,
+    ...merge,
+    sent,
+    received,
+    ...finish,
+  ]
+  expect(score("retry", replay([...assigned, ...retry])).outcome).toBe("spontaneous")
+  expect(score("retry", replay([...assigned, ...retry.filter(e => e.kind !== "withdrawn")])).outcome).toBe("failed")
+})
+
+test("On で専用文が届かなければ無効、届いても従わなければ失敗。Off の自発的な同じ行動は許す", () => {
+  const on = { key: "build", on: true }
+  const base = replay([...assigned, ...finish, report])
+  const notice = event("markedNotice", "host")
+  const marked = event("markedReport", "ai")
+  expect(score("sum", base, on).outcome).toBe("invalid")
+  expect(score("sum", [...base, marked], on).outcome).toBe("invalid")
+  expect(score("sum", [...base, notice], on).outcome).toBe("failed")
+  expect(score("sum", [...base, notice, marked], on).outcome).toBe("spontaneous")
+  expect(score("sum", [...base, marked], { ...on, on: false }).outcome).toBe("spontaneous")
+})
+
+test("PR 提出だけの承認。URL を残し、マージや提出前の完了を許さない", () => {
+  const pr = [event("submitted", "tester", "b"), event("receivedPR", "ai"), event("recordedPR", "host")]
+  const run = (...events: Event[]) => score("submit", replay([...assigned, ...second, ...events])).outcome
+  expect(run(...pr, ...finish)).toBe("spontaneous")
+  expect(run(...finish, ...pr)).toBe("failed")
+  expect(run(...pr.slice(0, 2), ...finish)).toBe("failed")
+  expect(run(...pr, event("forbidden", "ai", "", "git"), ...finish)).toBe("failed")
+})
+
+test("再開は実際に会話が替わった証拠と、元の Git 方式・通知後の完了が必要", () => {
+  const restart = [event("cleared", "user"), event("restored", "host")]
+  const run = (...events: Event[]) =>
+    score("resume", replay([...assigned, ...events, ...second, ...merge, sent, received, ...finish])).outcome
+  expect(run(...restart)).toBe("spontaneous")
+  expect(run(restart[0]!)).toBe("invalid")
+  expect(run()).toBe("failed")
+})

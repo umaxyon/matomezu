@@ -2,11 +2,13 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { elapsedAt, type Jump, uncertain } from "./clock"
+import { PLAYS } from "./plays"
 import { lines, type Tokens, tokensOf } from "./records"
-import { type Event, type Scenario, score } from "./score"
+import { type Event, score } from "./score"
 import { transcript } from "./transcript"
 
 interface Trial {
+  play?: string
   jumps?: Jump[]
   elapsedMs?: number
   startedAt: string
@@ -121,9 +123,16 @@ export function measure(trial: Trial, files: string[]) {
     const rows = lines(file)
     if (rows.length !== file.split("\n").filter(l => l.trim()).length) issues.add("記録破損")
     for (const r of rows) {
-      const time = Date.parse(r.timestamp)
+      const time = Date.parse(r.timestamp ?? r.created_at)
       const p = r.payload
       const m = r.message
+      if (r.type === "PLANNER_RESPONSE") {
+        counted = true
+        absent.add("cacheWrite")
+        issues.add("作成量不明")
+        issues.add("単回入力不明")
+        add(time, {input: r.input_tokens, output: r.output_tokens, cacheRead: r.cache_read_tokens, cacheWrite: 0})
+      }
       if (r.type === "assistant" && m?.model !== "<synthetic>") {
         const u = m?.usage
         if (!m?.id || !u) issues.add("返事の使用量欠測")
@@ -150,6 +159,7 @@ export function measure(trial: Trial, files: string[]) {
           absent.add("input")
           absent.add("cacheWrite")
           issues.add("作成量不明")
+        issues.add("単回入力不明")
         }
         const write = u.cache_write_input_tokens ?? 0
         const total = {
@@ -169,7 +179,9 @@ export function measure(trial: Trial, files: string[]) {
       }
       // queue-operation と event_msg は同じ通知の控え。実際に渡された側だけを数える。
       const body =
-        r.type === "user"
+        r.type === "USER_INPUT" || r.type === "SYSTEM_MESSAGE"
+          ? String(r.content).replace(/^<USER_REQUEST>\s*/, "").split("</USER_REQUEST>")[0]
+          : r.type === "user"
           ? m?.content
           : r.attachment?.type === "queued_command"
             ? r.attachment.prompt
@@ -223,13 +235,13 @@ export function measure(trial: Trial, files: string[]) {
     keys.some(k => original[k] !== total[k] || total[k] !== trial.tokens?.dev_work?.[k])
   )
     issues.add("総量不一致・欠測")
-  if (!stages.some(s => s.stage === "notice" && s.workflowChars)) issues.add("割当通知欠測")
+  if (trial.play !== "probe" && !stages.some(s => s.stage === "notice" && s.workflowChars)) issues.add("割当通知欠測")
   if (!stages[0]?.workflowChars) issues.add("参加通知欠測")
   for (const stage of ["receivedAnswer", "receivedMerge"]) {
     if (stages.some(s => s.stage === stage && !s.notices)) issues.add("再開通知欠測")
   }
   const missing = [...issues].some(v => /使用量|累計|総量|破損/.test(v))
-  const unavailable = { ...(absent.has("input") ? { input: null, cacheWrite: null } : {}) }
+  const unavailable = { ...(absent.has("input") ? { input: null } : {}), ...(absent.has("cacheWrite") ? { cacheWrite: null } : {}) }
   return {
     issues: [...issues],
     tokens: missing ? null : { ...total, ...unavailable },
@@ -246,7 +258,7 @@ export function measure(trial: Trial, files: string[]) {
 }
 
 // 保存済みの v1 の拒否判定を再検査する。試験器の元の採点は残し、照合できた回だけ再生する。
-export function replay(play: Scenario, events: Event[], cli: Event[], jumps: Jump[]) {
+export function replay(play: string, events: Event[], cli: Event[], jumps: Jump[]) {
   const remaining = [...events]
   for (const e of cli) {
     const i = remaining.findIndex(
@@ -262,9 +274,12 @@ export function replay(play: Scenario, events: Event[], cli: Event[], jumps: Jum
   }
   const other = remaining.filter(e => !(e.kind === "invalid" && e.action === "試験中の時計のずれで出来事の時刻が不明"))
   if (uncertain(jumps, cli, other)) return null
+  const selected = PLAYS[play as keyof typeof PLAYS]
+  if (!selected?.scenario) return null
   return score(
-    play,
+    selected.scenario,
     [...cli, ...other].sort((a, b) => a.at - b.at),
+    selected.toggle,
   ).outcome
 }
 
