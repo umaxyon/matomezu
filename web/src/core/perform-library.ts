@@ -88,12 +88,15 @@ function placeKindOf(library: Library, id: string): PlaceEntryKind | undefined {
   return kind === undefined || kind === "page" ? undefined : { kind }
 }
 
-// 名指したエントリ entry の、置き場所の問い: 動かす（place）なら動かす先 into（今の直の入れ物と同じなら問わない）、写す（copy）なら今の直の入れ物
+// 名指したエントリ entry の、置き場所の問い: 動かす（place）なら動かす先 into（今の直の入れ物と同じなら問わない）、写す（copy）なら写す先 into（無ければ今の直の入れ物）
 function entryPlaceAsks(library: Library, entry: string, how: EntryWhere, into?: string): EntryAsk[] {
   const kind = placeKindOf(library, entry)
   if (kind === undefined) return []
   const holder = holderOf(library.folders, entry)
-  if (how === "copy") return holder === undefined ? [] : placeAsk(library, holder, { ...kind, made: "new" })
+  if (how === "copy") {
+    const at = into ?? holder
+    return at === undefined ? [] : placeAsk(library, at, { ...kind, made: "new" })
+  }
   if (how !== "place" || into === undefined || into === holder) return []
   return placeAsk(library, into, { ...kind, id: entry })
 }
@@ -109,7 +112,8 @@ function outsidePageAsk(library: Library, id: string, how: EntryWhere): EntryAsk
 // ブックならそのブック、フォルダなら中のブックの全部と、中のブックの外のページの全部（名前だけ・複製だけ・ロックだけなら、どれにも問わない）、ブックの中のページ・バインダなら、そのブックのそのエントリ
 // （動かす・名前を変える・ロックを掛け外しする・隠しページにする・戻すなら、その印 entriesChange を添える）、ブックの外のページならそのページ、ブックの外のバインダなら中のページの全部（名前だけ・複製だけ・設定の項目の値だけ・ロックだけなら問わない）。
 // フォルダは、設定の項目の値だけなら、どれにも問わない（フォルダは設定の項目の値を持たない）。
-// ブックの外のページには、エントリの変え方をそのまま where の entry に添える。into（動かす先のフォルダ）がほかのブックかその中なら、そのブックにも、入るエントリとして問う
+// ブックの外のページには、エントリの変え方をそのまま where の entry に添える。into（動かす先か写す先のフォルダ）がほかのブックかその中なら、そのブックにも、入るエントリとして問う
+// 写す（copy）で、into がほかの所なら、元のブックには問わない（元は変わらない）
 function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: string): EntryAsk[] {
   const where: Where = how === "all-pages" ? { allPages: true } : how === "place" ? { place: true } : {}
   const row = library.folders[entry]
@@ -145,7 +149,9 @@ function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: st
     )
     return [...books, ...pages]
   }
-  if (from !== undefined) return [asked(from), ...enters]
+  // ほかの所へ写すなら、元のブックは変わらない
+  const copiedOut = how === "copy" && into !== undefined && to !== from
+  if (from !== undefined) return copiedOut ? enters : [asked(from), ...enters]
   if (row?.folderRole === "binder")
     return how === "title" || how === "copy" || how === "settings" || how === "lock"
       ? enters

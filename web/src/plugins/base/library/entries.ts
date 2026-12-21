@@ -166,6 +166,32 @@ export function moveIntoCheck(
   return to.folderRole !== "book" && to.folderRole !== "binder" ? MOVES : "into-book-or-binder"
 }
 
+// エントリ entry を into へ動かすのを、書庫が対象のアクションが扱わない訳 why（moveIntoCheck の答え）の断り
+export function notMovedIntoDeclined(why: NotMovedInto, entry: string, into: string): Declined {
+  const e = idInText(entry)
+  const to = idInText(into)
+  switch (why) {
+    case "not-placed":
+      return notPlacedDeclined(entry)
+    case "no-folder":
+      return { declined: `into: there is no folder ${to}` }
+    case "into-trash":
+      return { declined: `into: ${to} is the trash or in it` }
+    case "loose-page-into-binder":
+      return { declined: `into: ${to} is a binder, and ${e} is a page of a type not kept in binders` }
+    case "grouped-page-outside-binder":
+      return { declined: `entry: ${e} is a page of a type kept in binders, but it is not in a binder` }
+    case "binder-of-another-type":
+      return { declined: `into: binder ${to} is of another page type than ${e}` }
+    case "paper-differs":
+      return { declined: `into: the pages of binder ${to} differ from ${e} in paper or orientation` }
+    case "empty-binder-leaves-book":
+      return { declined: `entry: binder ${e} is empty, and an empty binder stays in its book` }
+    case "into-book-or-binder":
+      return { declined: `into: ${to} is a book or a binder, and ${e} goes only into the library home or a folder` }
+  }
+}
+
 // 新しいブック・フォルダを作る先: フォルダ opened がエントリを入れられれば、そこ。入れられなければ（ブック・バインダ）、それを入れている一番近い書庫ホームかフォルダ。
 // ゴミ箱とその中なら undefined
 export const holderForNew = (folders: Folders, opened: string): string | undefined =>
