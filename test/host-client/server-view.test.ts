@@ -144,8 +144,20 @@ test("show が届いたら、言われたステージでブックを開き、カ
 test("show の mode が print-preview なら、印刷プレビューで開く", async () => {
   const s = await connected()
   s.emit("show", { to: "book", book: "b1", mode: "print-preview" })
-  expect(screenOf(s.store.state.getState().window).stages[0]?.mode.kind).toBe("print-preview")
+  const mode = screenOf(s.store.state.getState().window).stages[0]?.mode
+  expect(mode).toMatchObject({ kind: "print-preview", range: "whole" })
   expect(s.sent.at(-1)?.view).toMatchObject({ mode: "print-preview" })
+})
+
+test("show の印刷プレビューの印刷範囲は、バインダを言えばそのバインダ、ページを言えばそのページ", async () => {
+  for (const [shown, range] of [
+    [{ binder: "f1", page: "p1" }, ["f1"]],
+    [{ page: "p1" }, ["p1"]],
+  ] as const) {
+    const s = await connected()
+    s.emit("show", { to: "book", book: "b1", mode: "print-preview", ...shown })
+    expect(screenOf(s.store.state.getState().window).stages[0]?.mode).toMatchObject({ kind: "print-preview", range })
+  }
 })
 
 test("show の split は、そのステージを分けて右にできたステージに開く", async () => {

@@ -390,6 +390,7 @@ import {
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
+  PRINT_PREVIEW_OF,
   PRINT_PREVIEW_OPEN,
   PRINT_PREVIEW_ORDER,
   PRINT_PREVIEW_PAGE_NAME,
@@ -1392,6 +1393,7 @@ export const BASE = defineBuiltin(
       LEFT_SIDE_PANEL_CLOSE,
       WIDE_SEARCH_TOGGLE,
       PRINT_PREVIEW_OPEN,
+      PRINT_PREVIEW_OF,
       PRINT_PREVIEW_FIT,
       PRINT,
       ...SEARCH_COMMANDS,
@@ -1883,6 +1885,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-book-settings": typeof PAGE_BOOK_SETTINGS
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS
     "@matomezu/base:print-preview-open": typeof PRINT_PREVIEW_OPEN
+    "@matomezu/base:print-preview-of": typeof PRINT_PREVIEW_OF
     "@matomezu/base:print-preview-fit": typeof PRINT_PREVIEW_FIT
     "@matomezu/base:print": typeof PRINT
     "@matomezu/base:settings-set": typeof SETTINGS_SET_COMMAND
