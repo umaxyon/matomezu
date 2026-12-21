@@ -222,12 +222,4 @@ export const LIBRARY_MESSAGES = defineMessages({
   "It cannot be done": { en: "It cannot be done", ja: "行えません" },
   "It holds what is moved": { en: "It holds what is moved", ja: "中に、動かす物があります" },
   Paste: { en: "Paste", ja: "貼り付け" },
-  "It was copied in another matomezu": {
-    en: "It was copied in another matomezu",
-    ja: "ほかの matomezu でコピーした物は貼れません",
-  },
-  "The plugins were updated, so this copy cannot be pasted": {
-    en: "The plugins were updated, so this copy cannot be pasted",
-    ja: "プラグインが新しくなったので、この写しは貼れません",
-  },
 })
