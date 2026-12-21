@@ -84,7 +84,7 @@ func antigravityMCP(endsWith, wd string) mcpCmd {
 type antigravityHookCmd struct {
 	Prompt     antigravityPromptCmd     `cmd:"" help:"PreInvocation: at the first model call of a turn, tell matomezu the user talked, and add the notes that wait for AI; at every call, tell matomezu when the conversation's model changed."`
 	Model      antigravityModelCmd      `cmd:"" help:"SessionStart: tell matomezu the conversation's model and how much context it uses."`
-	ContextUse antigravityContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse: tell matomezu that a tool was used (prints {})."`
+	ContextUse antigravityContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse: tell matomezu that a tool was used, and after a file edit the Git worktree it edited, holding matomezu's answer for the next model call (prints {})."`
 	Stop       antigravityStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this conversation runs in, if any, tell matomezu the turn ended, and keep the turn going once when the conversation's AI must be told to go on with the work it holds."`
 }
 
@@ -182,17 +182,19 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 }
 
 // prompt は、モデルの呼び出しの前のフック: 会話のモデルが変わっていれば知らせ、ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
-// 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）
+// 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
+// 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
+	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
 	if in.Subagent() {
-		return agyprogram.Empty
+		return agyprogram.Inject(held)
 	}
 	hook := h.input(in)
 	if agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
 		h.sendModel(hook, in)
 	}
 	if !in.TurnStart() {
-		return agyprogram.Empty
+		return agyprogram.Inject(held)
 	}
 	hook.Rename = h.ren
 	hook.PartMismatch = h.part
@@ -200,9 +202,9 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 	talked(&out, hook, h.notes(hook.SessionID), formatSplit, h.api("api/ai/talked"))
 	var split talkedSplit
 	if json.Unmarshal(out.Bytes(), &split) != nil {
-		return agyprogram.Empty
+		return agyprogram.Inject(held)
 	}
-	return agyprogram.Inject(split.ForAI)
+	return agyprogram.Inject(strings.TrimSpace(split.ForAI + "\n" + held))
 }
 
 // model は、会話の始まりのフック: 会話のモデルとコンテキストの量を知らせる（サブエージェントの会話のモデルは知らせない）
@@ -226,9 +228,14 @@ func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 	agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
 }
 
-// contextUse は、ツールを使い終えたフック: ツールを使い終えた事を知らせる
+// contextUse は、ツールを使い終えたフック: ツールを使い終えた事を知らせる。ファイルを編集したツールなら、編集先の worktree を知らせ、
+// 常駐が答えた文を次のモデルの呼び出しで会話に足すよう書き留める（PostToolUse の答えは会話に文を足せない）
 func (h agyHooks) contextUse(in agyprogram.Input) []byte {
-	sendContextUse(h.input(in), agyContextUse, h.api("api/ai/context-use"))
+	hook := h.input(in)
+	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
+	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
+		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+	}
 	return agyprogram.Empty
 }
 
