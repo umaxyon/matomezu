@@ -162,7 +162,7 @@ function copiedBeside(library: Library, entry: string, ctx: RunContext): Copied 
   return { next: withBook(library, done.next), result: { entry: "binder" in made ? made.binder : made.page } }
 }
 
-// エントリ entry が、開けないバックヤードのブック（配布元の値が無いマニュアルなど）か、その中に在るか
+// エントリ entry（写す物か写す先）が、開けないバックヤードのブック（配布元の値が無いマニュアルなど）か、その中に在るか
 function inHiddenBook(ctx: ActionContext, library: Library, entry: string): boolean {
   const book = library.folders[entry]?.folderRole === "book" ? entry : bookIdOf(library.folders, entry)
   return book !== undefined && catalogBooksOf(ctx.catalog, Object.values(library.folders)).hidden[book] === true
@@ -172,6 +172,7 @@ function inHiddenBook(ctx: ActionContext, library: Library, entry: string): bool
 // （バインダのタイプと紙・まとまるタイプのページのバインダの出来方は、動かすときと同じ）。名前は元の名前で、into の直下のほかの物と重なれば番号を付ける
 function copiedInto(library: Library, entry: string, into: string, index: number | undefined, ctx: RunContext): Copied {
   if (inHiddenBook(ctx, library, entry)) return notPlacedDeclined(entry)
+  if (inHiddenBook(ctx, library, into)) return { declined: `into: there is no folder ${idInText(into)}` }
   if (library.folders[into]?.folderRole === "backyard")
     return { declined: `into: ${idInText(into)} is a backyard, which nothing is copied into` }
   const place = placeOf(library.folders, entry)
@@ -196,7 +197,7 @@ function copiedInto(library: Library, entry: string, into: string, index: number
 export const ENTRY_DUPLICATE = kit.defineAction({
   id: "entry-duplicate",
   aiDescription:
-    "Duplicate a page or a binder (with its pages), in a book or not, or a book (with everything in it; its references point where the original's do): entry is its id. Without into, the copy goes right after it, in the same place (the same book, binder or folder), named after the original with a number (such as \"Plan 2\"). With into (the id of the library home, a folder, a book or a binder) and index (its position there; without it, at the end), the copy goes there, where entry-move would take the original (a page of a type kept in binders gets a binder of its own outside one, returned as binder), with the original's title (numbered only if the same title is there). into may be in a backyard (such as a worker book), and entry too, to copy it out (a backyard itself is not into). Everything in the copy gets new ids; the lock and notes or marks are not copied (a book's settings are). Returns the copy's id as entry. Refused for a folder, a book holding something that cannot be read or a reference that could not be placed now (such as to something in the trash), an entry in the trash, a page type whose pages cannot be duplicated or that leaves page-duplicate (binder-duplicate for a binder) out, a binder holding a page that cannot be duplicated or read, or an into that entry-move would refuse for the original (such as the trash, or a binder of another page type); refused (with a reason) for a page holding an item that cannot be copied.",
+    "Duplicate a page or a binder (with its pages), in a book or not, or a book (with everything in it; its references point where the original's do): entry is its id. Without into, the copy goes right after it, in the same place (the same book, binder or folder), named after the original with a number (such as \"Plan 2\"). With into (the id of the library home, a folder, a book or a binder) and index (its position there; without it, at the end), the copy goes there, where entry-move would take the original (a page of a type kept in binders gets a binder of its own outside one, returned as binder), with the original's title (numbered only if the same title is there). into may be in a backyard (such as a worker book), and entry too, to copy it out (but not into a backyard itself). Everything in the copy gets new ids; the lock and notes or marks are not copied (a book's settings are). Returns the copy's id as entry. Refused for a folder, a book holding something that cannot be read or a reference that could not be placed now (such as to something in the trash), an entry in the trash, a page type whose pages cannot be duplicated or that leaves page-duplicate (binder-duplicate for a binder) out, a binder holding a page that cannot be duplicated or read, or an into that entry-move would refuse for the original (such as the trash, or a binder of another page type); refused (with a reason) for a page holding an item that cannot be copied.",
   title: "Duplicate",
   target: "library",
   permissionScope: { entry: "entry", where: "copy", into: "into" },
