@@ -8,6 +8,8 @@ import {
   type Library,
   NO_BOOK,
   REMOVED,
+  slideOf,
+  walkShapes,
 } from "../../plugin-api"
 import { defineBuiltin, drawnOn, pageAssets } from "../../plugin-api/builtin"
 import { orderedBackyard, renamedRefs, replacementBook, withBackyardBook } from "../base"
@@ -108,7 +110,12 @@ function selfContainedPage(
   catalog: CoreCatalog,
   page: NonNullable<Parameters<typeof drawnOn>[1]>,
   within: ReadonlySet<string>,
+  images: ReadonlySet<string>,
 ): boolean {
+  // コピー先のスライドでは配布元をまたげるが、原本の中では記事と同じ配布元の画像だけを許す。
+  for (const { shape } of [...walkShapes(page), ...walkShapes({ ...page, items: slideOf(page) })]) {
+    if (shape.item === "@matomezu/bundled-image:shape-bundled-image" && !images.has(shape.props.image)) return false
+  }
   const drawn = drawnOn(catalog, page)
   const assets = pageAssets(catalog, page)
   return !drawn.threw && drawn.ids.every(id => within.has(id)) && assets.sure && assets.ids.length === 0
@@ -120,46 +127,68 @@ function original(
   library: Library,
   book: Book,
   translation: z.output<typeof edition>,
+  provider: string,
   previous: Record<string, string>,
   entries: Record<string, string>,
   newId: () => string,
 ): Book | undefined {
   const ids = new Set<string>()
   let valid = true
-  function row(part: string) {
+  function row(part: string, fixed?: string) {
     if (Object.hasOwn(entries, part)) valid = false
-    const id = Object.hasOwn(previous, part) ? (previous[part] ?? newId()) : newId()
+    const id = fixed ?? (Object.hasOwn(previous, part) ? previous[part] : undefined) ?? newId()
     entries[part] = id
     if (ids.has(id)) valid = false
     ids.add(id)
     return id
   }
-  function page(p: z.output<typeof leaf>) {
+  function page(p: z.output<typeof leaf>, fixed?: string) {
     return {
       ...p.fields,
       kind: "page",
       type: p.type,
-      id: row(p.id),
+      id: row(p.id, fixed),
       title: p.title,
       paper: p.fields.paper ?? "@matomezu/base:a4",
       orientation: p.fields.orientation ?? "portrait",
     }
   }
-  const lineup = translation.pages.map(part =>
-    "pages" in part
-      ? {
-          kind: "binder",
-          id: row(part.id),
-          title: part.title,
-          pageType: part.pageType,
-          lineup: part.pages.map(page),
-          ...(part.background ? { background: page(part.background) } : {}),
-        }
-      : page(part),
-  )
+  const lineup = translation.pages.map(part => {
+    if (!("pages" in part)) return page(part)
+    const id = row(part.id)
+    // core が補った空の背景もバインダから外せない。再配布では同じ背景の id で中身だけを替える。
+    const old = book.lineup.find(e => e.id === id)
+    const backgroundId = old?.kind === "binder" ? old.background?.id : undefined
+    const lineup = part.pages.map(p => page(p))
+    const background = part.background
+      ? page(part.background, backgroundId)
+      : backgroundId && lineup[0]
+        ? {
+            kind: "page",
+            id: backgroundId,
+            type: part.pageType,
+            title: "",
+            paper: lineup[0].paper,
+            orientation: lineup[0].orientation,
+          }
+        : undefined
+    return {
+      kind: "binder",
+      id,
+      title: part.title,
+      pageType: part.pageType,
+      lineup,
+      ...(background ? { background } : {}),
+    }
+  })
   if (!valid) return
   const renamed = renamedRefs(catalog, lineup, new Map(Object.entries(entries)))
-  const result = replacementBook(catalog, library, book, renamed, p => selfContainedPage(catalog, p, ids))
+  const images = new Set(
+    enumValuesOf(catalog, "@matomezu/bundled-image:image")
+      .filter(v => owner(v.id) === provider)
+      .map(v => v.id),
+  )
+  const result = replacementBook(catalog, library, book, renamed, p => selfContainedPage(catalog, p, ids, images))
   return result === NO_BOOK ? undefined : result
 }
 
@@ -186,7 +215,16 @@ export const DISTRIBUTE = kit.defineAction({
     const entries: Record<string, string> = {}
     const made = withBackyardBook(library, ORIGINALS.id, key(id), v.title, ctx, book => {
       const old = mapping.record.safeParse(ctx.record?.(mapping.id, book.id))
-      const updated = original(ctx.catalog, library, book, v, old.success ? old.data.entries : {}, entries, ctx.newId)
+      const updated = original(
+        ctx.catalog,
+        library,
+        book,
+        v,
+        owner(id),
+        old.success ? old.data.entries : {},
+        entries,
+        ctx.newId,
+      )
       return updated ? { book: updated, result: {} } : { declined: "invalid manual contents" }
     })
     if ("declined" in made) return made

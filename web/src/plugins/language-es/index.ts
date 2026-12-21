@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { ES_ART } from "./art"
 import { ES_BASE } from "./base"
 import { ES_BOX } from "./box"
+import { ES_BUNDLED_IMAGE } from "./bundled-image"
 import { ES_CLASS_ER } from "./class-er"
 import { ES_CONTROL_CENTER } from "./control-center"
 import { ES_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_HTML,
   ...ES_QUESTION,
   ...ES_SLIDE_PAGE,
+  ...ES_BUNDLED_IMAGE,
   ...ES_IMAGE,
   ...ES_DATA,
   ...ES_RELEASE_NOTES,

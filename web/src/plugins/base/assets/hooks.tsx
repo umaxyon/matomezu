@@ -95,3 +95,8 @@ export function useLoadedPluginFile<T>(
 export function useAssetType(): (id: string) => Promise<string | undefined> {
   return useInstance().assetType
 }
+
+// 配布元の files/ にある静止画を検査して読む。読めないときは画像なし。
+export function useReadPluginImage() {
+  return useInstance().readPluginImage
+}

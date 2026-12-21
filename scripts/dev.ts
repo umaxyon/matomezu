@@ -13,7 +13,7 @@ import { renameSync, rmSync, writeFileSync } from "node:fs"
 import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
-import { copyBaseFiles, webBuild } from "./web-build"
+import { copyPluginFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
 const build = webBuild("web/dist", "development")
@@ -26,7 +26,7 @@ const say = (line: string) => console.log(`[dev] ${line}`)
 const goBuild = (out: string) => goBuildWith({ out, vcs: false })
 // 画面の隣に置くファイル（base が配るファイル・フォント・絵文字）を web/dist に写す
 const copyShippedFiles = async () => {
-  copyBaseFiles("web/dist")
+  copyPluginFiles("web/dist")
   const fonts = await Bun.spawn(["bun", "scripts/fonts.ts", "copy", "web/dist/fonts"], inherit).exited
   return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
 }

@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { PT_BR_ART } from "./art"
 import { PT_BR_BASE } from "./base"
 import { PT_BR_BOX } from "./box"
+import { PT_BR_BUNDLED_IMAGE } from "./bundled-image"
 import { PT_BR_CLASS_ER } from "./class-er"
 import { PT_BR_CONTROL_CENTER } from "./control-center"
 import { PT_BR_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_HTML,
   ...PT_BR_QUESTION,
   ...PT_BR_SLIDE_PAGE,
+  ...PT_BR_BUNDLED_IMAGE,
   ...PT_BR_IMAGE,
   ...PT_BR_DATA,
   ...PT_BR_RELEASE_NOTES,

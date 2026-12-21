@@ -6,6 +6,7 @@ import { EMOJI_UI } from "./emoji/ui"
 import { FAVORITES_UI } from "./favorites/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
+import { BUNDLED_IMAGE_UI } from "./items/bundled-image/ui"
 import { CLASS_ER_UI } from "./items/class-er/ui"
 import { LINE_UI } from "./items/line/ui"
 import { LIST_UI } from "./items/list/ui"
@@ -51,6 +52,7 @@ export const BUILTIN_UI = [
   SHAPE_UI,
   ART_UI,
   RATING_UI,
+  BUNDLED_IMAGE_UI,
   SCRAP_BOX_UI,
   SLIDE_UI,
   DRAWING_UI,
