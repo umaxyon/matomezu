@@ -7,7 +7,7 @@ import { catalogBooksOf } from "../../../core/book-read"
 import type { ActionContext, Declined, RunContext } from "../../../core/def/action"
 import { placeOf } from "../../../core/entries"
 import { freeTitle, retitled, titleOf, titlesIn } from "../../../core/entry-titles"
-import type { Library } from "../../../core/folders"
+import type { Folder, Library } from "../../../core/folders"
 import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { bookIdOf, outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
@@ -143,9 +143,23 @@ function copiedBook(
   return isMoveRefusal(next) ? placeDeclined(next, copy.id, into) : { next, result: { entry: copy.id } }
 }
 
-// エントリ entry を、元のすぐ後ろに写した書庫
-function copiedBeside(library: Library, entry: string, ctx: RunContext): Copied {
+// エントリ entry を、元のすぐ後ろに写した書庫。ブックの中の物は、how が "delegated" なら本体のアクションをアクションデリゲートで行い
+// （そのブックの認可ステップに問う）、"pure" なら問わずに写す（ほかの所へ写す途中の、元のブックが最後には変わらない写し）
+function copiedBeside(
+  library: Library,
+  entry: string,
+  ctx: RunContext,
+  how: "delegated" | "pure" = "delegated",
+): Copied {
   const book = bookHolding(library, entry)
+  if (book && how === "pure") {
+    const binder = library.folders[entry]?.folderRole === "binder"
+    const done = binder
+      ? duplicatedBinder(ctx.catalog, book, entry, undefined, ctx.newId)
+      : duplicatedPage(ctx.catalog, book, entry, undefined, ctx.newId)
+    if ("declined" in done) return done
+    return { next: withBook(library, done.book), result: { entry: "binder" in done ? done.binder : done.page } }
+  }
   if (!book) {
     const holder = placedOutsideTrash(library.folders, entry)?.holder
     return holder?.folderRole === "binder"
@@ -181,17 +195,50 @@ function copiedInto(library: Library, entry: string, into: string, index: number
   if (why !== MOVES) return notMovedIntoDeclined(why, entry, into)
   const kind = place?.ref.kind === "binder" ? "binder" : "page"
   const title = titleOf(library, kind, entry, ctx.naming)
-  const beside = copiedBeside(library, entry, ctx)
+  // 写す先がほかのブックか、ブックの外なら、元のブックは最後には変わらないので、元のブックの認可ステップに問わずに写す
+  const from = bookIdOf(library.folders, entry)
+  const to = library.folders[into]?.folderRole === "book" ? into : bookIdOf(library.folders, into)
+  const beside = copiedBeside(library, entry, ctx, from !== to ? "pure" : "delegated")
   if ("declined" in beside) return beside
   const copy = beside.result.entry
-  const moved = movedWithBinders(ctx.catalog, beside.next, copy, into, index, ctx.naming, () => ctx.newId(), true)
+  const moved = movedWithBinders(ctx.catalog, beside.next, copy, into, index, ctx.naming, () => ctx.newId(), "copy")
   // 写す先が元の入れ物で、置く所が元のすぐ後ろなら、写したままでよい
   if (moved === "same-place") return beside
   if (isMoveRefusal(moved)) return moveDeclined(moved, entry, into)
-  const named = title === undefined ? moved.next : (retitled(moved.next, kind, copy, title, ctx.naming) ?? moved.next)
+  const renamed = title === undefined ? moved.next : (retitled(moved.next, kind, copy, title, ctx.naming) ?? moved.next)
+  const named = withUnchangedKept(library, renamed)
   if (moved.made) return { next: named, result: { entry: copy, binder: moved.made.id } }
   const next = numbered(named, kind, copy, into, ctx.naming)
   return "declined" in next ? next : { next, result: { entry: copy } }
+}
+
+// 書庫 next の、元の書庫 library と同じ中身のフォルダを、元の物に戻した書庫（写してから出した元の入れ物は、作り直されても中身が同じ。
+// 変わった物として認可ステップの守らせることに見せない）
+function withUnchangedKept(library: Library, next: Library): Library {
+  const kept = Object.entries(next.folders).flatMap(([id, f]) => {
+    const was = library.folders[id]
+    return was && was !== f && sameFolder(was, f) ? [[id, was] as const] : []
+  })
+  return kept.length === 0 ? next : { ...next, folders: { ...next.folders, ...Object.fromEntries(kept) } }
+}
+
+// フォルダ a と b が同じ中身か（並びは同じ中身のエントリが同じ順。ほかの項目は同じ値）
+function sameFolder(a: Folder, b: Folder): boolean {
+  const keys = Object.keys(a) as (keyof Folder)[]
+  if (keys.length !== Object.keys(b).length) return false
+  return keys.every(k =>
+    k === "lineup"
+      ? a.lineup.length === b.lineup.length && a.lineup.every((e, i) => sameFields(e, b.lineup[i]))
+      : a[k] === b[k],
+  )
+}
+
+// 値 a と b が、同じ項目に同じ値を持つか（1 段だけ見る）
+function sameFields(a: object, b: object | undefined): boolean {
+  if (a === b) return true
+  if (b === undefined) return false
+  const keys = Object.keys(a) as (keyof typeof a)[]
+  return keys.length === Object.keys(b).length && keys.every(k => a[k] === b[k])
 }
 
 export const ENTRY_DUPLICATE = kit.defineAction({

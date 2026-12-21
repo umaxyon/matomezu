@@ -1,6 +1,7 @@
 // entry-duplicate の写す先（into・index）: バックヤードの中のブック（ワーカーブック）から書庫へ写し出す・書庫からワーカーブックへ写し入れる・ブックごと写す・断る場合
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
+import { enumValuesOf } from "../../../web/src/core/enum"
 import { backyardIdOf, HOME_ID } from "../../../web/src/core/folders"
 import type { World } from "../../../web/src/core/perform-world"
 import { performIn } from "../../../web/src/core/perform-world"
@@ -8,7 +9,7 @@ import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards
 import { MANUAL, ORIGINALS } from "../../../web/src/plugins/manual"
 import { roomKey, YARD, yardCtx } from "../../backyard"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { libraryWith } from "../../support"
+import { CORE_CATALOG, libraryWith } from "../../support"
 
 // 書庫ホーム > ブック b2（q1・p1 と同じ名前のページ「一枚」）・フォルダ docs。バックヤードにワーカーブック b1（p1「一枚」・バインダ bd〈s1〉）
 function world(): World {
@@ -172,5 +173,31 @@ test("開けないバックヤードのブック（配布元の値が無いマ�
     performIn(hidden, "@matomezu/base:entry-duplicate", args, undefined, yardCtx(USER))
   expect(run({ entry: "mp", into: "docs" }).ok).toBe(false)
   expect(run({ entry: "m1", into: "docs" }).ok).toBe(false)
+  expect(run({ entry: "q1", into: "m1" }).ok).toBe(false)
+})
+
+test("開けるマニュアル（配布元の値が在る）からは書庫へ写し出せる。マニュアルの中へは、読むだけの認可ステップが写し入れを断る", () => {
+  const w = world()
+  const yard = backyardIdOf(ORIGINALS.id)
+  const value = [...enumValuesOf(CORE_CATALOG, MANUAL.id)][0]?.id as string
+  const m = libraryWith([testBook("m1", "手引き", [drawingPage("mp")])])
+  const shown = {
+    ...w,
+    pages: { ...w.pages, ...m.pages },
+    folders: {
+      ...w.folders,
+      m1: m.folders.m1,
+      [yard]: {
+        folderRole: "backyard",
+        id: yard,
+        backyard: ORIGINALS.id,
+        lineup: [{ kind: "book", id: "m1", workKey: { subject: MANUAL.id, id: value } }],
+      },
+    },
+  } as World
+  const run = (args: Record<string, unknown>) =>
+    performIn(shown, "@matomezu/base:entry-duplicate", args, undefined, yardCtx(USER))
+  expect(run({ entry: "mp", into: "b2" })).toMatchObject({ ok: true })
+  expect(run({ entry: "m1", into: "docs" })).toMatchObject({ ok: true })
   expect(run({ entry: "q1", into: "m1" }).ok).toBe(false)
 })
