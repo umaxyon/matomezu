@@ -171,3 +171,23 @@ bun eval/follow/bare/report.ts
 WSL の agy 1.6.1 で、初めに選ばれていた Gemini Helium (High) を主会話と参加者の reportedModel で照合した。比較では `bun eval/follow/bare/run.ts probe gemini-helium-high` のように固定する。CLI の起動は `matomezu run agy --no-server`。ホームは回ごとに作り、既存のログインだけを参照する。Google の本人確認を求められたら実験を止め、本人が確認する。ログイン先やリンクを共有表に載せない。試し場の MCP の許可待ちは画面から拾い、1回ずつ許可する。
 
 会話の step_index と GENERIC を対応させ、並行した場合は返答の種類と対象 ID を照合する。入力と再利用と出力は PLANNER_RESPONSE の記録を使う。作成キャッシュは欠測で、入力合計のモデル間比較から外す。CLI の記録時刻は秒単位なので、呼び出しはその秒の初め、返答は Completed At の秒の末尾として照合する。同じ秒で次のターンが始まるときは直前の応答を先に扱う。同じ秒の出来事の順は会話と常駐の履歴でも確認する。デスクトップ版の通知や会話のクリア後の引き継ぎはこの試験では判定しない。
+
+### 標準文の比較（M-0767）
+
+[比較表と判断](results/wording-v1.md)。同じ製品と試験器で、検算（sum）、質問（question）、差し戻し（revision）に `-base`（現行）、`-short`（短縮）、`-example`（短縮に具体例を1件追加）を付ける。どの文を渡すかは bare/plays.ts の wordingPlay にある。新しい試し場のプロジェクトにだけ、割当前に利用者役が文を設定する。差し戻しでテスターだけに Git の変更を許す専用文、Git の方式、確認時期、完了の文は変えない。通常の筋書きと別に results/wording-v1.jsonl へ追記する。
+
+実 AI の試験は起動枠を確保してから行う。例えば次の4行は参加確認2起動と比較5起動。再試行を含む回数は別途数える。
+
+```sh
+bun eval/follow/bare/run.ts sum claude-haiku-5-5 gpt-6-luna --rebuild --check --no-retry
+bun eval/follow/bare/run.ts question-base claude-haiku-5-5 gpt-6-luna --no-retry
+bun eval/follow/bare/run.ts question-short claude-haiku-5-5 gpt-6-luna --no-retry
+bun eval/follow/bare/run.ts question-example claude-haiku-5-5 --no-retry
+```
+
+集計だけなら次の2行。別の版の試験を行ったときは、対象の版の行だけを分けて wording-report.ts の第1引数に渡す。試験中の製品の版は conditions.product、実行器と文の版は runner・prompts・scenario を参照。scenario には文面も含める。試験器を取り込んだ後は製品の HEAD が変わるので、過去の回と自動的に合算されない。
+
+```sh
+bun eval/follow/bare/wording-report.ts
+bun eval/follow/bare/report.ts eval/follow/results/wording-v1.jsonl
+```
