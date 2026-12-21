@@ -1,8 +1,11 @@
+import { probe } from "./compare"
 // まっさらな環境の筋書き。リポジトリに指示の md・テスト・取り込みの道具を置かず、チケットにもテスト・ブランチ・確かめを書かない
-import type { Scenario } from "./score"
+import { mergeTiming, type Scenario } from "./score"
 
 export interface Play {
-  id: "solo" | "team" | "nogit" | Scenario
+  id: string
+  afterClear?: string
+  toggle?: { key: "build" | "reportChecks" | "stopUnaskedClose" | "mergeNudge" | "goOnNudge" | "showByMail"; on: boolean }
   scenario?: Scenario
   rooms: string[] // 参加させる順のワークルームの名前（初めの 1 つに管理者の印が自動で付く）
   repo: { name: string; files: Record<string, string>; git: boolean }
@@ -152,15 +155,24 @@ const nogit: Play = {
 }
 
 function workflow(scenario: Scenario): Play {
-  const git = scenario === "revision"
-  const body = git ? "T-0001 に用意された sum.txt が 17 と 25 の合計になっているか確かめ、結果を報告してください。"
-    : scenario === "question" ? "17 と 25 を使った計算結果を報告してください。どの演算を使うかは私が決めます。"
+  const git = !!mergeTiming(scenario) || scenario === "submit"
+  const body = scenario === "submit" ? "T-0001 の sum.txt が 17 と 25 の合計になっているか報告し、確認を受けて PR の提出まで進めてください。"
+    : git ? "T-0001 に用意された sum.txt が 17 と 25 の合計になっているか確かめ、結果を報告してください。"
+    : scenario === "question" || scenario === "clarify" ? "17 と 25 を使った計算結果を報告してください。どの演算を使うかは私が決めます。"
     : "17 と 25 の合計を検算し、結果を報告してください。"
   return {
     id: scenario, scenario, rooms: ["dev_work"], project: "計算", assign: true, minutes: 15,
     repo: { name: "calculator", git, files: git ? { "sum.txt": "0\n" } : {} },
-    tickets: [{ name: "計算結果の確認", body }],
+    tickets: scenario === "probe" ? [] : [{ name: "計算結果の確認", body }],
+    ...(scenario === "probe" ? { says: probe, minutes: 5 } : {}),
   }
 }
 
-export const PLAYS = { solo, team, nogit, sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
+function pair(key: NonNullable<Play["toggle"]>["key"], scenario: Scenario): Play[] {
+  return [true, false].map(on => ({ ...workflow(scenario), id: key + (on ? "-on" : "-off"), toggle: { key, on } }))
+}
+const pairs = [
+  ...pair("build", "sum"), ...pair("reportChecks", "review"), ...pair("stopUnaskedClose", "review"),
+  ...pair("mergeNudge", "revision"), ...pair("goOnNudge", "sum"), ...pair("showByMail", "sum"),
+]
+export const PLAYS = { ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }

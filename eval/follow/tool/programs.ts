@@ -2,7 +2,18 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { Lab } from "./lab"
+import type { Resident } from "../../drawing/tool/programs"
+
+// 試し場の起動処理をテストの依存に含めずに、起動設定から型だけを参照する。
+export interface Lab {
+  dir: string
+  work: string // AI の作業フォルダ（git のリポジトリ）
+  bin: string // PATH の先頭に置く包み（matomezu）のフォルダ
+  codexHome: string
+  claudePlugin: string
+  env: Record<string, string>
+  resident: Resident
+}
 
 export interface Call {
   at: number
@@ -154,7 +165,7 @@ const codexConfig = (extra: string[], model = codex.model) =>
   ].join("\n")
 
 // codex-auto の、モデルだけを替えた物
-const codexAuto = (name: string, model: string): FollowProgram => ({
+export const codexAuto = (name: string, model: string): FollowProgram => ({
   ...codex,
   name,
   model,
