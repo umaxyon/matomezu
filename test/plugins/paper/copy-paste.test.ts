@@ -313,7 +313,7 @@ test("定義の版が今と違う窓で写した物は、トーストで断り�
   expect(to.clipboardEvent("paste", carried, HOST)).toBe(true)
   expect(shapesOf(page(to as never))).toHaveLength(0)
   expect(to.state.getState().toasts.map(t => t.message)).toEqual([
-    "@matomezu/paper:The plugins were updated, so this copy cannot be pasted",
+    "@matomezu/base:The plugins were updated, so this copy cannot be pasted",
   ])
 })
 
@@ -374,6 +374,25 @@ test("クリップボードのイベントの外で呼んだキーの貼り付�
   expect(command(store, "paper-copy")).toBe(true)
   expect(command(store, "paper-paste-clipboard")).toBe(true)
   expect(shapesOf(page(store as never))).toHaveLength(2)
+})
+
+test("プラグインを更新する前に matomezuクリップ置き場に置いた物は、メニューからは貼れず、イベントの外のキーの貼り付けはトーストで断る", () => {
+  const store = readyClip()
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
+  expect(command(store, "paper-copy")).toBe(true)
+  const kept = store.state.getState().windowClip
+  if (kept === NO_WINDOW_CLIP) throw new Error("no window clip")
+  const older = Object.fromEntries(Object.entries(kept.defVersions).map(([id, v]) => [id, v + 1]))
+  ;(store.state as unknown as { setState(part: { windowClip: typeof kept }): void }).setState({
+    windowClip: { ...kept, defVersions: older },
+  })
+
+  expect(command(store, "paper-paste")).toBe(false)
+  expect(command(store, "paper-paste-clipboard")).toBe(true)
+  expect(shapesOf(page(store as never))).toHaveLength(1)
+  expect(store.state.getState().toasts.map(t => t.message)).toEqual([
+    "@matomezu/base:The plugins were updated, so this copy cannot be pasted",
+  ])
 })
 
 test("イベントを起こさないキーに替えたコピーは、待たずにその場で行う。キーのイベントの種類が違っても（Mod+V に copy）待たない", () => {

@@ -15,8 +15,6 @@ export const ZH_CN_PAPER = {
   "@matomezu/paper:Paste": "粘贴",
   "@matomezu/paper:Duplicate": "创建副本",
   "@matomezu/paper:Cannot be copied": "无法复制",
-  "@matomezu/paper:It was copied in another matomezu": "已在另一个 matomezu 中复制",
-  "@matomezu/paper:The plugins were updated, so this copy cannot be pasted": "插件已更新，无法粘贴此副本",
   "@matomezu/paper:Delete": "删除",
   "@matomezu/paper:Select all": "全选",
   "@matomezu/paper:Does not fit on the paper": "纸张放不下",

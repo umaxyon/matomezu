@@ -62,9 +62,6 @@ export const PT_BR_TREE = {
   "@matomezu/tree:Cut": "Recortar",
   "@matomezu/tree:Copy": "Copiar",
   "@matomezu/tree:Paste": "Colar",
-  "@matomezu/tree:It was copied in another matomezu": "Foi copiado em outro matomezu",
-  "@matomezu/tree:The plugins were updated, so this copy cannot be pasted":
-    "Os plugins foram atualizados, então esta cópia não pode ser colada",
   "@matomezu/tree:Does not fit on the paper": "Não cabe no papel",
   "@matomezu/tree:Node size": "Tamanho dos nós",
   "@matomezu/tree:Node size help": "O tamanho dos nós que você não deu um tamanho próprio",
