@@ -984,6 +984,7 @@ test("matomezu/ui が出す名前", () => {
     "usePreviewArchive",
     "usePrintHold",
     "useReadPluginFile",
+    "useReadPluginImage",
     "useReadPluginState",
     "useReadStageView",
     "useRecord",
