@@ -62,16 +62,23 @@ func (antigravityDeliverCmd) Run() error {
 
 type antigravityMCPCmd struct{}
 
-// Run は、Antigravity の MCP を出す。Antigravity のプロセスは会話をいくつも持つ（/clear のあとも同じプロセス）ので、セッションの終わりを名乗らない
+// Run は、Antigravity の MCP を出す。CLI の本体（agy）は会話を 1 つずつ持つので、本体をセッションと同じだけ生きるプロセスとして名乗る
+// （/clear のあとの会話のフックで参加が移る）。デスクトップ版はハブがいくつもの会話を持つので名乗らない（agyprogram.SessionEndsWith）。
 // Antigravity は MCP を、起動したフォルダ（開いているプロジェクト）で立てるので、そこが matomezu のリポジトリなら開発の常駐を使う
 func (antigravityMCPCmd) Run() error {
 	wd, _ := os.Getwd()
-	c := mcpCmd{MetaSession: agyprogram.MetaSession, DevDir: wd, AdeWorkspace: adeWorkspaceName, sessions: true}
+	c := antigravityMCP(sessionEndsWith(agyprogram.SessionEndsWith), wd)
 	if root := devRoot(wd); root != "" {
 		useDev(root)
 		c.serverFlags = devServerFlags(root)
 	}
 	return c.Run()
+}
+
+// antigravityMCP は、Antigravity の MCP のコマンド: セッションと同じだけ生きるプロセス endsWith（mcp --session-ends-with の値）、起動したフォルダ wd。
+// 呼び出しは _meta で会話を運ぶ（sessions）
+func antigravityMCP(endsWith, wd string) mcpCmd {
+	return mcpCmd{SessionEndsWith: endsWith, MetaSession: agyprogram.MetaSession, DevDir: wd, AdeWorkspace: adeWorkspaceName, sessions: true}
 }
 
 type antigravityHookCmd struct {
