@@ -146,6 +146,7 @@ test("スライドと背景の slide.allowed と slide.scaled は、どのタイ
       STAR,
       NUMBER_CIRCLE,
       ...ART_IDS,
+      "@matomezu/bundled-image:shape-bundled-image",
       "@matomezu/scrap:shape-scrap-box",
       ...SLIDE_SHAPES,
     ])
