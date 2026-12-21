@@ -50,9 +50,6 @@ export const KO_SLIDE = {
   "@matomezu/slide:Copy": "복사",
   "@matomezu/slide:Paste": "붙여넣기",
   "@matomezu/slide:Duplicate": "복제",
-  "@matomezu/slide:It was copied in another matomezu": "다른 matomezu에서 복사했습니다",
-  "@matomezu/slide:The plugins were updated, so this copy cannot be pasted":
-    "플러그인이 업데이트되어 이 복사본은 붙여넣을 수 없습니다",
   "@matomezu/slide:Cancel": "취소",
   "@matomezu/slide:Slide text editing in place": "슬라이드 텍스트를 제자리에서 편집",
   "@matomezu/slide:Cannot place here": "여기에는 배치할 수 없습니다",

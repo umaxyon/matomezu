@@ -50,9 +50,6 @@ export const FR_SLIDE = {
   "@matomezu/slide:Copy": "Copier",
   "@matomezu/slide:Paste": "Coller",
   "@matomezu/slide:Duplicate": "Dupliquer",
-  "@matomezu/slide:It was copied in another matomezu": "Il a été copié dans un autre matomezu",
-  "@matomezu/slide:The plugins were updated, so this copy cannot be pasted":
-    "Les plugins ont été mis à jour : cette copie ne peut pas être collée",
   "@matomezu/slide:Cancel": "Annuler",
   "@matomezu/slide:Slide text editing in place": "Modification du texte de la diapositive sur place",
   "@matomezu/slide:Cannot place here": "Impossible de placer ici",

@@ -611,6 +611,8 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// 貼り付けのコマンドが写しを読む所（ほかのプラグインの貼り付けのコマンドも使う）
+export { pasteFromClipboard, windowClipIn } from "./clip-paste"
 // 作例の形（ページのタイプのプラグインが、定義の examples に書く）
 export { type ExampleDef, examplePage, examplesOf, renamedRefs } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
