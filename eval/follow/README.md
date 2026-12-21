@@ -102,3 +102,24 @@ bun eval/follow/bare/run.ts revision claude-weak
 ### M-0149 への引き継ぎ
 
 段 0 は呼び出しの拒否と再試行、段 1 は参加・割当通知と読み取りを各回で見る。段 1.5 は revision で利用者の直しとテスターからの事実の連絡を区別し、既存の format-duration の付箋と合わせて見る。段 2 は question で未決の判断と回答後の変更、段 2.5 は各筋書きの承認・完了の主体と順序を見る。会話を消しての再開は既存の compact を参照。参加時には外部操作のない短いお題を選び、開発用の Git 試験やこの実行器を製品から呼ばない。
+
+## ワークフローの入力を測る（M-0765）
+
+試し場は回ごとに作り直す。同じ版、モデル、CLI、effort、権限、初期状態を使う。比較したい文または渡し方だけを一つ変え、版を変えたら再ビルドする。1 回ではモデルの合否を決めない。
+
+```sh
+bun test test/eval/{bare,follow,workflow,context}.test.ts
+bun eval/follow/bare/run.ts sum claude-weak codex-weak --rebuild
+bun eval/follow/bare/run.ts question claude-weak codex-weak
+bun eval/follow/bare/run.ts revision claude-weak codex-weak
+# 上のログの回名を指定。EVAL_BARE_STATE を変えたときはその下を指定
+bun eval/follow/bare/context.ts /var/tmp/trial/<回名1> /var/tmp/trial/<回名2> > /tmp/context.jsonl
+```
+
+- `result.json` と同じフォルダの `talk-dev_work-*.jsonl` を使う。採点結果と数値だけを 1 回 1 行で出す。原本は共有しない。issues があると終了値 1。無効・欠測を外し、自力の成功（spontaneous、recovered、prompted）1件ごとの量と失敗した回の量を別に比較する。rescued も別に扱う。
+- `stages` は参加準備から始まり、割当通知、質問、回答送信、回答受信、差し戻し、OK、取り込み通知送信、受信、完了で分ける。各区間はその出来事から次の直前まで。完了後の再参加や待機も done に残す。ms は試験器の起動・応答待ちを含み、旧記録では末尾に終了秒の丸めを含む。時計の差を約 50 ms ごとに見て、50 ms を超える変化を記録。巻き戻しで時刻が重なる範囲に採点イベントがあれば無効。ただし同じ区間で完了以外の道具と読み取りだけがあり、各呼び出し内の順序が保たれたときは前後の判定に影響しない。区間長は単調時計に合わせて補正する。
+- 使用量は CLI の返事の記録時刻に計上する。Claude は返事 ID の最終値、Codex は会話ごとの累計差分。新規 input、作成 cacheWrite、再利用 cacheRead の和が累計入力、output は出力。既存の tokensOf と保存済みの合計に照合する。peakInput は単回入力の最大で、Codex は last_token_usage とも照合する。コンテキスト占有量の最大 peakContext は取得できず null。文字数からトークンへの換算はしない。relay-log は別途中継を設定した API の記録で、今回は使用しない。
+- calls は CLI のツール呼び出し数（exec の中はまとめて 1 回）。rereadTicket と rereadDesk は対象チケット、作業机のそれぞれ 2 回目以降の読み取り成功数。動的な呼び出しなどで transcript が認識できない物は含まれない。
+- noticeChars は CLI に残った通知の文字数（コードポイント。参加の説明や通知用の前置きも含む）。workflowChars はその中の workflow プラグインの指示を JSON から戻した文字数。Claude のモニターの折り返しを除く。duplicateChars は同じ回で指示全文が一致した 2 回目以降の文字数。ツールの返答の末尾に付く通知も含める。返答本体や一部分だけの一致は含めない。CLI 全体の使用量にはシステムの指示、道具の定義、応答なども入る。
+
+- clockVersion 2 の回は保存済みの採点 originalOutcome と同じ score を使った再生結果 outcome を並べる。CLI 記録の ID、時刻、主体、操作を照合し、perform の bad-args、refused、full-id-needed、ambiguous-id は拒否として扱う。時計の判定だけ上記の範囲で再検査する。ほかの無効理由は維持する。時計の変化が記録されていない旧版の無効判定は復元できない。

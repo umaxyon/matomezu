@@ -8,6 +8,7 @@ import { dialogOf } from "../tool/dialogs"
 import type { Lab } from "../tool/lab"
 import { type FollowProgram, PROGRAMS, read } from "../tool/programs"
 import { startTui, type Tui } from "../tool/tui"
+import { uncertain, watchClock } from "./clock"
 import { type BareLab, makeBareLab, STATE } from "./lab"
 import { type Play, PLAYS } from "./plays"
 import { leaks, roomOf, type Tokens, testRuns, tokensOf } from "./records"
@@ -112,6 +113,8 @@ function background(lab: BareLab): string[] {
 
 async function runOnce(play: Play, name: string, binary: string, n: number, checkOnly: boolean) {
   const p = USED[name] as FollowProgram
+  const clock = play.scenario ? watchClock() : undefined
+  const tick = performance.now()
   const t0 = Date.now()
   const key = `${new Date(t0).toISOString().replace(/[-:]/g, "").slice(0, 15)}-${play.id}-${name}-${n}`
   const dir = join(STATE, key)
@@ -333,6 +336,8 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       for (const s of seats) talks[s.room] = talksOf(lab, s, seats)
       const files = recordsUnder(lab)
       await stop()
+      const jumps = clock?.() ?? []
+      if (clock) result.elapsedMs = Math.round(performance.now() - tick)
       const tokens: Record<string, Tokens> = {}
       for (const s of seats) {
         const mine = talks[s.room] ?? []
@@ -348,6 +353,10 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
         if (trace.models.length !== 1 || trace.models[0] !== p.model || files.some(f => leaks(read(f), dir).length))
           events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "実モデル不一致または漏れ" })
         if (result.error) events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "試験器エラー" })
+        result.jumps = jumps
+        result.clockVersion = 2
+        if (uncertain(jumps, trace.events, workflow.events))
+          events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "試験中の時計のずれで出来事の時刻が不明" })
         const ordered = events.sort((a,b) => a.at - b.at)
         result.models = trace.models
         result.grade = score(workflow.scenario, ordered)
@@ -363,6 +372,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       result.files = Bun.spawnSync(["find", ".", "-type", "f", "-not", "-path", "*/.git/*", "-not", "-path", "*/__pycache__/*"], { cwd: lab.work })
         .stdout.toString().trim().split("\n").sort()
     }
+    if (!lab) clock?.()
     if (play.scenario) result.condition = "workflow-v1"
     if (play.scenario && !checkOnly && !result.grade) result.grade = { outcome: "invalid", reasons: ["起動失敗"] }
     live.delete(stop)
