@@ -57,8 +57,6 @@ export const ZH_CN_TREE = {
   "@matomezu/tree:Cut": "剪切",
   "@matomezu/tree:Copy": "复制",
   "@matomezu/tree:Paste": "粘贴",
-  "@matomezu/tree:It was copied in another matomezu": "已在另一个 matomezu 中复制",
-  "@matomezu/tree:The plugins were updated, so this copy cannot be pasted": "插件已更新，无法粘贴此副本",
   "@matomezu/tree:Does not fit on the paper": "纸张放不下",
   "@matomezu/tree:Node size": "节点大小",
   "@matomezu/tree:Node size help": "未单独指定大小的节点的大小",
