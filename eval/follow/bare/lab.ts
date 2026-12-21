@@ -31,6 +31,7 @@ export async function makeBareLab(
   dir: string,
   binary: string,
   repo: { name: string; files: Record<string, string>; git: boolean },
+  screen?: string,
 ): Promise<BareLab> {
   const work = join(dir, repo.name)
   const bin = join(dir, "bin")
@@ -70,7 +71,7 @@ export async function makeBareLab(
     must(["git", "add", "-A"], work, env)
     must(["git", "commit", "-q", "-m", "Initial commit"], work, env)
   }
-  const resident = await startResident(dir, binary, undefined, join(dir, "resident.log"))
+  const resident = await startResident(dir, binary, screen, join(dir, "resident.log"))
 
   return {
     dir,

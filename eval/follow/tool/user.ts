@@ -103,7 +103,7 @@ export class User {
   }
 
   // 勧めの選択肢（無ければ 1 つ目）を選び、選択肢の無い問いには「おまかせします」と書いて、サブミットする
-  async answer(sheet: NonNullable<Seen["sheet"]>): Promise<void> {
+  async answer(sheet: NonNullable<Seen["sheet"]>, planned?: string): Promise<void> {
     // AI の口は id を 8 文字で返すので、完全な id の入る用意の口で読む（e2e のビルドだけにある）
     const books = await (await fetch(`${this.r.url}/api/books-for-test`, { headers: this.headers() })).json()
     const binder = findIn(books, v => v.id === sheet.binder && Array.isArray(v.lineup))
@@ -116,7 +116,7 @@ export class User {
       const pick = options.find(o => o.recommended) ?? options[0]
       await this.act(
         "@matomezu/base:answer-sheet-answer",
-        { book: sheet.book, page, answer: pick ? { chosen: [pick.id] } : { text: "おまかせします" } },
+        { book: sheet.book, page, answer: planned ? { text: planned } : pick ? { chosen: [pick.id] } : { text: "おまかせします" } },
         { record: sheet.id },
       )
     }
