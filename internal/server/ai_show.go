@@ -12,7 +12,7 @@ func (o Options) aiShow(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if refusal := o.Hub.fullStrings(&req.Book, &req.Page); refusal != "" {
+	if refusal := o.Hub.fullStrings(&req.Book, &req.Page, &req.Binder); refusal != "" {
 		writeJSON(w, map[string]any{"ok": false, "reason": "ambiguous-id", "detail": refusal})
 		return
 	}

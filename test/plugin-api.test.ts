@@ -225,6 +225,7 @@ test("matomezu が出す名前", () => {
     "TourEndArgsSchema",
     "TourSpotsSchema",
     "UNDELIVERED_ARGS",
+    "WHOLE_RANGE",
     "WORKER_BOOK_OWNER",
     "WORKROOM",
     "WRITTEN",

@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { lineupOf, referencesOf } from "../../../core/book"
 import { outsidePageIn } from "../../../core/folders-tree"
-import { openedEntry, type PrintRange, WHOLE_RANGE } from "../../../core/stage"
+import { openedEntry, type PrintRange, printRangeOf, WHOLE_RANGE } from "../../../core/stage"
 import { NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import { useStageHere } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
@@ -15,14 +15,15 @@ import { type BackgroundPrint, PRINT_PREVIEW_BACKGROUND } from "./settings"
 
 // 描いている場所のステージの、印刷プレビューで開いているステージエントリ（何も開いていなければ null）。並べるエントリは、ステージの印刷範囲で絞る
 export function usePreviewed(): PreviewedEntry | null {
-  const range = useStageHere(st => (st?.mode.kind === "print-preview" ? st.mode.range : WHOLE_RANGE))
+  const range = useStageHere(printRangeOf)
   return usePreviewedIn(range)
 }
 
 // 同じく、印刷範囲で絞らない物（右サイドパネルの印刷範囲のチェックが、選べる物を並べる）
 export const useWholePreviewed = (): PreviewedEntry | null => usePreviewedIn(WHOLE_RANGE)
 
-function usePreviewedIn(range: PrintRange): PreviewedEntry | null {
+// 同じく、印刷範囲 range で絞った物（印刷の前のチェックが、開こうとした範囲で確かめる）
+export function usePreviewedIn(range: PrintRange): PreviewedEntry | null {
   const shownBook = useBook()
   const shownBinder = useOutsideBinder()
   const book = shownBook === NO_BOOK ? null : shownBook

@@ -131,6 +131,10 @@ export type StageMode =
 export type PrintRange = typeof WHOLE_RANGE | readonly string[]
 export const WHOLE_RANGE = "whole"
 
+// ステージ stage の印刷範囲（印刷プレビューの間でないか、ステージが無ければ WHOLE_RANGE）
+export const printRangeOf = (stage: Pick<Stage, "mode"> | null | undefined): PrintRange =>
+  stage?.mode.kind === "print-preview" ? stage.mode.range : WHOLE_RANGE
+
 // 置こうとしている物: アイテムと、置くときに渡す項目の値（NO_PROPS なら、アイテムの既定の項目で置く）
 export interface Placing {
   item: ItemId

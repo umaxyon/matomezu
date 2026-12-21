@@ -63,3 +63,32 @@ test("バインダのタブの右クリックの「印刷プレビュー」で�
   await pickFromMenu(page, "印刷プレビュー")
   await expect(sheets(page)).toHaveCount(3)
 })
+
+test.describe("印刷区画の境目をまたいだ箱", () => {
+  test.use({
+    books: [
+      testBook("b1", "設計", [
+        drawingPage("d1", {
+          title: "概要",
+          grows: "right-down",
+          // 1 つ目の印刷区画の右の端（A4 横は幅 1123）をまたぐ箱
+          items: [{ id: "n1", item: NEST_BOX, x: 1090, y: 200, w: 100, h: 64, props: {} }],
+        }),
+        testBinder("f1", "スライド", SLIDE, slide("s1", "一枚目"), slide("s2", "二枚目")),
+      ]),
+    ],
+  })
+
+  test("範囲の外にあれば印刷プレビューを開き、印刷プレビューの間に範囲へ入れると、直してほしいと知らせる右サイドパネルへ移る", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await page.getByRole("tab", { name: "スライド" }).click({ button: "right" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "印刷プレビュー" }).click()
+    await expect(sheets(page)).toHaveCount(2)
+    const panel = rightSidePanel(page)
+    await panel.getByRole("group", { name: "印刷範囲" }).getByRole("checkbox", { name: "概要" }).click()
+    await expect(panel).toContainText("印刷区画をまたいだボックスを直してください")
+    await expect(page.locator("[data-print-preview]")).toHaveCount(0)
+  })
+})
