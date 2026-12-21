@@ -57,8 +57,6 @@ export const ZH_TW_TREE = {
   "@matomezu/tree:Cut": "剪下",
   "@matomezu/tree:Copy": "複製",
   "@matomezu/tree:Paste": "貼上",
-  "@matomezu/tree:It was copied in another matomezu": "這是在另一個 matomezu 中複製的",
-  "@matomezu/tree:The plugins were updated, so this copy cannot be pasted": "外掛已更新，因此無法貼上此複製內容",
   "@matomezu/tree:Does not fit on the paper": "超出紙張範圍",
   "@matomezu/tree:Node size": "節點大小",
   "@matomezu/tree:Node size help": "未個別指定大小的節點所用的大小",

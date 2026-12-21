@@ -15,8 +15,6 @@ export const ZH_TW_PAPER = {
   "@matomezu/paper:Paste": "貼上",
   "@matomezu/paper:Duplicate": "建立副本",
   "@matomezu/paper:Cannot be copied": "無法複製",
-  "@matomezu/paper:It was copied in another matomezu": "這是在另一個 matomezu 中複製的",
-  "@matomezu/paper:The plugins were updated, so this copy cannot be pasted": "外掛已更新，因此無法貼上此複製內容",
   "@matomezu/paper:Delete": "刪除",
   "@matomezu/paper:Select all": "全選",
   "@matomezu/paper:Does not fit on the paper": "超出紙張範圍",

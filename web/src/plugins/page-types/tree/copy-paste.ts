@@ -2,14 +2,8 @@
 // OS のクリップボードに置く（ほかのツリーのページにも貼れる）。貼るのは、選んでいる節の最後の子（Tab で子を足すのと同じ所。中央の木の根なら子の少ない側）で、貼った節を選ぶ。
 // 右クリックのメニューの貼り付けは matomezuクリップ置き場の物を、キーの貼り付けは OS のクリップボードの物を貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
 // ほかの常駐の写しはトーストで断る。編集の道具の間で、その場の編集中でないときだけ（その場の編集中は、入力Form のコピーと貼り付けを塞がない）
-import {
-  type CommandContext,
-  NO_CLIP_DATA,
-  NO_CLIP_EVENT,
-  NOT_EDITING,
-  OTHER_HOST,
-  OTHER_VERSION,
-} from "../../../plugin-api"
+import { type CommandContext, NO_CLIP_DATA, NOT_EDITING } from "../../../plugin-api"
+import { pasteFromClipboard, windowClipIn } from "../../base"
 import { NODE_ADD, NODE_REMOVE } from "./actions"
 import { clipOfData, clipText, nodeClipOf } from "./clip"
 import { addNodesTo, childSelected, editingTree, removeSelected, treeAt } from "./commands"
@@ -32,11 +26,8 @@ function selectedClip(ctx: CommandContext): NewNode | null {
   return tree ? nodeClipOf(tree.root, selectedIn(tree.root, ctx.stage.selection)) : null
 }
 
-// matomezuクリップ置き場の物（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
-function clipIn(ctx: CommandContext): NewNode | null {
-  const clip = ctx.windowClip(CLIP_KIND)
-  return clip === NO_CLIP_DATA ? null : (clip as NewNode)
-}
+// matomezuクリップ置き場の物（無いか、プラグインの版が違えば NO_CLIP_DATA）
+const clipIn = (ctx: CommandContext): NewNode | typeof NO_CLIP_DATA => windowClipIn<NewNode>(ctx, CLIP_KIND)
 
 // 写し clip を、選んでいる節の最後の子として貼り、貼った節を選ぶ
 function pasteClip(ctx: CommandContext, a: Ops, clip: NewNode): void {
@@ -85,10 +76,10 @@ export const NODE_PASTE = kit.defineCommand({
   keyLabelFrom: kit.name("node-paste-clipboard"),
   run: (ctx, a) => {
     const clip = clipIn(ctx)
-    if (clip) pasteClip(ctx, a, clip)
+    if (clip !== NO_CLIP_DATA) pasteClip(ctx, a, clip)
   },
   when: treeReady,
-  enabled: ctx => clipIn(ctx) !== null,
+  enabled: ctx => clipIn(ctx) !== NO_CLIP_DATA,
 })
 
 // OS のクリップボードから貼る（キー）。ツリーの写しなら、確かめて matomezuクリップ置き場にも置いて貼る。ほかの常駐の写しはトーストで断る。
@@ -99,26 +90,15 @@ export const NODE_PASTE_CLIPBOARD = kit.defineCommand({
   permissionScope: "opened-page",
   title: "Paste",
   clipboard: "paste",
-  run: (ctx, a) => {
-    const data = a.clipboard.read(CLIP_KIND)
-    if (data === OTHER_HOST) {
-      a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
-      return
-    }
-    if (data === OTHER_VERSION) {
-      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
-      return
-    }
-    if (data === NO_CLIP_EVENT) {
-      const clip = clipIn(ctx)
-      if (clip) pasteClip(ctx, a, clip)
-      return
-    }
-    const clip = data === NO_CLIP_DATA ? null : clipOfData(data)
-    if (!clip) return
-    a.clipboard.keep(CLIP_KIND, clip)
-    pasteClip(ctx, a, clip)
-  },
+  run: (ctx, a) =>
+    pasteFromClipboard(
+      ctx,
+      a,
+      CLIP_KIND,
+      data => clipOfData(data) ?? NO_CLIP_DATA,
+      clip => pasteClip(ctx, a, clip),
+      { files: false },
+    ),
   when: treeReady,
 })
 

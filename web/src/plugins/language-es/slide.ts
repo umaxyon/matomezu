@@ -50,9 +50,6 @@ export const ES_SLIDE = {
   "@matomezu/slide:Copy": "Copiar",
   "@matomezu/slide:Paste": "Pegar",
   "@matomezu/slide:Duplicate": "Duplicar",
-  "@matomezu/slide:It was copied in another matomezu": "Se copió en otro matomezu",
-  "@matomezu/slide:The plugins were updated, so this copy cannot be pasted":
-    "Los plugins se actualizaron, así que esta copia no se puede pegar",
   "@matomezu/slide:Cancel": "Cancelar",
   "@matomezu/slide:Slide text editing in place": "Edición del texto de la diapositiva en su lugar",
   "@matomezu/slide:Cannot place here": "No se puede colocar aquí",
