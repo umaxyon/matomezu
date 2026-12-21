@@ -144,3 +144,57 @@ test("Codex でまとめて読んだ作業机とチケット、報告に書い�
     "call",
   ])
 })
+
+test("perform の引数の拒否を成功した完了操作に数えない", () => {
+  for (const text of [
+    "bad-args: on must be an object",
+    "refused: on.subject is only for an annotation action on a record",
+  ]) {
+    const timestamp = new Date(0).toISOString()
+    const file = [
+      {
+        timestamp,
+        type: "assistant",
+        message: {
+          content: [
+            {
+              type: "tool_use",
+              name: "perform",
+              id: "c",
+              input: { action: "@matomezu/taskboard:ticket-complete", on: { record: "abc" } },
+            },
+          ],
+        },
+      },
+      {
+        timestamp,
+        type: "user",
+        message: { content: [{ type: "tool_result", tool_use_id: "c", content: [{ type: "text", text }] }] },
+      },
+    ]
+      .map(row => JSON.stringify(row))
+      .join("\n")
+    expect(transcript([file], "abc").events.map(e => e.kind)).toEqual(["call", "reject"])
+  }
+})
+
+test("Codex の出力の中の full-id-needed は拒否", () => {
+  const file = [
+    {
+      type: "custom_tool_call",
+      name: "exec",
+      call_id: "a",
+      input: 'perform({action:"@matomezu/taskboard:ticket-complete"})',
+    },
+    {
+      type: "custom_tool_call_output",
+      call_id: "a",
+      output: [
+        { type: "input_text", text: JSON.stringify({ content: [{ type: "text", text: "full-id-needed: args.id" }] }) },
+      ],
+    },
+  ]
+    .map(payload => JSON.stringify({ timestamp: new Date(0).toISOString(), type: "response_item", payload }))
+    .join("\n")
+  expect(transcript([file], "abc").events.map(e => e.kind)).toEqual(["call", "reject"])
+})
