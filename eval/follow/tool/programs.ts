@@ -154,7 +154,7 @@ const codexConfig = (extra: string[], model = codex.model) =>
   ].join("\n")
 
 // codex-auto の、モデルだけを替えた物
-const codexAuto = (name: string, model: string): FollowProgram => ({
+export const codexAuto = (name: string, model: string): FollowProgram => ({
   ...codex,
   name,
   model,
