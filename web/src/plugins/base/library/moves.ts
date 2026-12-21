@@ -25,15 +25,22 @@ import type { LineupEntry } from "../../../core/schema/book"
 import { isMoveRefusal, placedEntry, withFolders } from "../utils/placed-entry"
 
 // エントリ entry を、フォルダ into の index 番目（動かす物を除いて数える。言わなければ末尾）へ動かした書庫。
-// 同じフォルダの中の並べ替えも。動かせなければ、その訳
-export function movedEntry(library: Library, entry: string, into: string, index?: number): Library | MoveRefusal {
+// 同じフォルダの中の並べ替えも。動かせなければ、その訳。copied（写したばかりの物を写す先へ置く）なら、バックヤードの中のブックからも出し、
+// バックヤードの中のブック・バインダへも入れる（バックヤードそのものへは入れない）
+export function movedEntry(
+  library: Library,
+  entry: string,
+  into: string,
+  index?: number,
+  copied = false,
+): Library | MoveRefusal {
   const { folders } = library
   const place = placeOf(folders, entry)
   if (!place) return "no-entry"
   const to = folders[into]
   if (!to) return "no-folder"
   if (to.folderRole === "trash" || inTrash(folders, entry) || inTrash(folders, into)) return "in-trash"
-  if (inBackyard(folders, entry) || inBackyard(folders, into)) return "in-backyard"
+  if (backyardKept(folders, entry, into, copied)) return "in-backyard"
   if (isWithin(folders, into, entry)) return "into-itself"
   if (!canHold(to, place.ref.kind)) return "kind"
   const { holder } = place
@@ -49,6 +56,10 @@ export function movedEntry(library: Library, entry: string, into: string, index?
     [to.id]: placed,
   })
 }
+
+// エントリ entry を into へ動かすと、バックヤードに出し入れする事になるか（copied は movedEntry と同じ）
+const backyardKept = (folders: Folders, entry: string, into: string, copied: boolean): boolean =>
+  copied ? folders[into]?.folderRole === "backyard" : inBackyard(folders, entry) || inBackyard(folders, into)
 
 // 書庫にまだ無いページかバインダ made（バインダは中のページごと）の行を足して、フォルダ into の index 番目（言わなければ末尾）に置いた書庫。
 // 同じ id の行がもう在れば no-entry。置けない訳は placedEntry と同じ
@@ -177,7 +188,7 @@ export interface EntryMoved {
 // run の文脈の newId は core が重なる値を飛ばし、落とせるかを読むとき〈drop.ts〉は、run の外で、書庫に残さない id を自分で飛ばして振る）、
 // 名前は「元のバインダの名前 - ページの名前」（片方が無題なら、もう片方の名前だけ）で、into の直下の名前と重なれば番号を付け（freeTitle）、
 // into の index 番目に置いてページを入れる。
-// ページが出て空になったブックの外のバインダは、行ごと消す（ブックの中のバインダは、空になっても残る）。動かせなければ、その訳
+// ページが出て空になったブックの外のバインダは、行ごと消す（ブックの中のバインダは、空になっても残る）。動かせなければ、その訳。copied は movedEntry と同じ
 export function movedWithBinders(
   catalog: CoreCatalog,
   library: Library,
@@ -186,19 +197,20 @@ export function movedWithBinders(
   index: number | undefined,
   naming: Naming,
   newId: () => string,
+  copied = false,
 ): EntryMoved | MoveRefusal {
   const carried = carriedEntry(catalog, library, entry, into)
   const from = placeOf(library.folders, entry)?.holder
   if (!carried || !from) return "no-entry"
   if (carried !== NEW_BINDER) {
-    const moved = movedEntry(library, carried.id, into, index)
+    const moved = movedEntry(library, carried.id, into, index, copied)
     return isMoveRefusal(moved) ? moved : { next: withoutEmptied(moved, from), carried }
   }
   const to = library.folders[into]
   if (!to) return "no-folder"
   if (from.folderRole !== "binder") return "kind"
   if (to.folderRole === "trash" || inTrash(library.folders, entry) || inTrash(library.folders, into)) return "in-trash"
-  if (inBackyard(library.folders, entry) || inBackyard(library.folders, into)) return "in-backyard"
+  if (backyardKept(library.folders, entry, into, copied)) return "in-backyard"
   const id = newId()
   const named = [titleOf(library, "binder", from.id, naming), titleOf(library, "page", entry, naming)]
   const title = freeTitle(named.filter(t => t !== undefined).join(" - "), titlesIn(library, to, naming))
