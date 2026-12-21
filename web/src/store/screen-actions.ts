@@ -16,6 +16,7 @@ import {
   select,
   setEditing,
   setPreviewArea,
+  setPrintRange,
   startBackground,
   stopPlacing,
 } from "../core/stage-mode"
@@ -113,6 +114,7 @@ export type ScreenActions = Pick<
   | "resetStageView"
   | "openPrintPreview"
   | "closePrintPreview"
+  | "setPrintRange"
   | "startBackground"
   | "endBackground"
   | "requestPrint"
@@ -398,8 +400,9 @@ export function screenActionsOf(deps: {
     panStageBy: (id, dx, dy) => withStage(id, s => panBy(s, dx, dy)),
     zoomStage: (id, zoom, at) => withStage(id, s => zoomTo(s, zoom, at)),
     resetStageView: id => withStage(id, resetView),
-    openPrintPreview: id => withStage(id, openPrintPreview),
+    openPrintPreview: (id, range) => withStage(id, s => openPrintPreview(s, range)),
     closePrintPreview: id => withStage(id, closePrintPreview),
+    setPrintRange: (id, range) => withStage(id, s => setPrintRange(s, range)),
     startBackground: id => withStage(id, s => startBackground(catalog(), s)),
     endBackground: id => withStage(id, endBackground),
     requestPrint: () => setState({ printRequests: getState().printRequests + 1 }),

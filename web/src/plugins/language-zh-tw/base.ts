@@ -358,6 +358,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Fit all": "全部符合",
   "@matomezu/base:Pages": "頁面",
   "@matomezu/base:Fit to width": "符合寬度",
+  "@matomezu/base:Print range": "列印範圍",
+  "@matomezu/base:Select all": "全選",
   "@matomezu/base:Nothing to print": "沒有可列印的內容",
   "@matomezu/base:Fix the boxes that cross print areas": "修正跨越列印範圍的框",
   "@matomezu/base:Boxes that cross print areas": "跨越列印範圍的框",

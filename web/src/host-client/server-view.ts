@@ -5,7 +5,7 @@ import type { z } from "zod"
 import { findReference, NO_PAGE } from "../core/book"
 import type { CoreCatalog } from "../core/core-catalog"
 import { referencePage } from "../core/references"
-import { NOTHING_OPENED, type Stage } from "../core/stage"
+import { NOTHING_OPENED, type Stage, WHOLE_RANGE } from "../core/stage"
 import {
   type BookScreen,
   currentKindOf,
@@ -150,6 +150,7 @@ function groupLocks(
 
 // 常駐が頼んだ物（ブックか、ブックの外のページ・バインダ）を出す。ステージも split も言わなければ、窓に出す（もう開いていればカレントスクリーンにし、無ければ新しいブックスクリーン）。
 // ステージを言えばそのステージに、split なら分けて右にできたステージに出す。ブックで mode が print-preview なら、印刷プレビューで出す
+// （印刷範囲は、バインダを言えばそのバインダ、ページを言えばそのページ、どちらも言わなければブックの全部）
 export function showIn(instance: MatomezuInstance, show: z.infer<typeof ShowSchema>) {
   const { actions, state } = instance
   const page = show.page === undefined ? {} : { page: show.page }
@@ -164,7 +165,8 @@ export function showIn(instance: MatomezuInstance, show: z.infer<typeof ShowSche
   if (stage === NO_STAGE || show.to !== "book" || show.mode !== "print-preview") return
   // 印刷プレビューは、ページの中身で紙を並べるので、中身が届いてから
   actions.whenContentsHeld(stage, () => {
-    if (state.getState().books[show.book]) actions.openPrintPreview(stage)
+    const range = show.binder ? [show.binder] : show.page ? [show.page] : WHOLE_RANGE
+    if (state.getState().books[show.book]) actions.openPrintPreview(stage, range)
   })
 }
 
