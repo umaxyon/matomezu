@@ -11,7 +11,7 @@ import type { Refused } from "../core/perform-refusals"
 import type { ItemPage } from "../core/placed"
 import type { RecordOn } from "../core/record-annotation"
 import type { ShownDraft } from "../core/shown-draft"
-import type { Editing, NO_EDITING_DRAFT } from "../core/stage"
+import type { Editing, NO_EDITING_DRAFT, PrintRange } from "../core/stage"
 import type { CommandArgs, CommandId } from "./commands"
 import type { MenuOpens } from "./context-menus"
 import type { DialogArgs, DialogPreview, NO_DIALOG_PREVIEW } from "./dialogs"
@@ -211,9 +211,10 @@ export interface PlaceActions {
   // そのステージの倍率を zoom にする（表示領域の中の点 at、無ければ真ん中の下の紙の点は動かさない）
   zoomStage(id: string, zoom: number, at?: Point): void
   resetStageView(id: string): void // そのステージを、開いたときの見え方（倍率 1・初めの位置）に戻す
-  // そのステージで印刷プレビューを開く・閉じる（閉じたら開く前の倍率とずらす量に戻す）
-  openPrintPreview(id: string): void
+  // そのステージで印刷プレビューを、印刷範囲 range（言わなければステージエントリの全部）で開く・閉じる（閉じたら開く前の倍率とずらす量に戻す）
+  openPrintPreview(id: string, range?: PrintRange): void
   closePrintPreview(id: string): void
+  setPrintRange(id: string, range: PrintRange): void // そのステージの印刷プレビューの印刷範囲を range にする（印刷プレビューの間だけ）
   startBackground(id: string): void // そのステージを背景編集モードにする（背景を持つタイプのブックのページを開いている編集の間だけ）
   endBackground(id: string): void // そのステージの背景編集モードを終える
   setPreviewArea(id: string, area: Size): void // 印刷プレビューで並べた広さ（プレゼンテーションが知らせる）
@@ -269,6 +270,7 @@ const PLACE_ACTIONS: { readonly [K in keyof PlaceActions]: true } = {
   resetStageView: true,
   openPrintPreview: true,
   closePrintPreview: true,
+  setPrintRange: true,
   startBackground: true,
   endBackground: true,
   setPreviewArea: true,

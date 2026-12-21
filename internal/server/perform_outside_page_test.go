@@ -321,7 +321,9 @@ func TestAICannotTrashAPageOutsideBooksOnAScreen(t *testing.T) {
 
 // show は、ページだけの頼みを読み分ける: ブックの中のページなら、そのページを持っているブックをそのページで、ブックの外のページならそのページを、
 // ブックの外のバインダの中のページなら、そのバインダをそのページで出す。
-// 言ったブックのページでない・無いページ・ゴミ箱の中のページは no-page、ブックの外のページ・バインダの印刷プレビューは no-print-preview、何も言わなければ no-book
+// 言ったブックのページでない・無いページ・ゴミ箱の中のページは no-page、ブックの外のページ・バインダの印刷プレビューは no-print-preview、何も言わなければ no-book。
+// ブックの中のバインダを言った印刷プレビューは、そのバインダを持つブックで出す（バインダは印刷範囲）。印刷プレビューでなければ binder-edit、
+// そのブックの中のバインダでなければ no-binder、そのブックのページでなければ no-page
 func TestShowReadsAPageAlone(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, entriesStore(t))
@@ -339,6 +341,8 @@ func TestShowReadsAPageAlone(t *testing.T) {
 		{`{"page":"s1","mode":"print-preview"}`, `show {"to":"book","book":"b2","page":"s1","mode":"print-preview"}`},
 		{`{"book":"b1","page":"p1"}`, `show {"to":"book","book":"b1","page":"p1"}`},
 		{`{"book":"b1"}`, `show {"to":"book","book":"b1"}`},
+		{`{"binder":"f1","mode":"print-preview"}`, `show {"to":"book","binder":"f1","book":"b2","mode":"print-preview"}`},
+		{`{"book":"b2","binder":"f1","page":"s1","mode":"print-preview"}`, `show {"to":"book","binder":"f1","book":"b2","page":"s1","mode":"print-preview"}`},
 	} {
 		if _, got := send(t, "POST", s.URL+"/api/ai/show", c.body, auth); got != `{"ok":true,"opened":false}` {
 			t.Fatalf("show %s = %s", c.body, got)
@@ -357,6 +361,11 @@ func TestShowReadsAPageAlone(t *testing.T) {
 		`{"page":"t1"}`:                         "no-page",
 		`{"page":"h1","mode":"print-preview"}`:  "no-print-preview",
 		`{"page":"h1","stage":"s9"}`:            "no-stage",
+		`{"binder":"f1"}`:                       "binder-edit",
+		`{"book":"b1","binder":"f1","mode":"print-preview"}`: "no-binder",
+		`{"binder":"n1","mode":"print-preview"}`:             "no-binder",
+		`{"binder":"none","mode":"print-preview"}`:           "no-binder",
+		`{"binder":"f1","page":"p1","mode":"print-preview"}`: "no-page",
 	} {
 		if _, got := send(t, "POST", s.URL+"/api/ai/show", body, auth); !strings.Contains(got, `"reason":"`+reason+`"`) {
 			t.Errorf("show %s = %s; want %s", body, got, reason)

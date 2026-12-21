@@ -1,7 +1,13 @@
 // ステージの印刷プレビュー（開く・閉じる・広さは core/stage-mode.ts、ずらすのは core/stage-viewport.ts）
 import { describe, expect, test } from "bun:test"
-import { extentOf, NOTHING_OPENED, newStage, shownPageId, stageBlocks } from "../../web/src/core/stage"
-import { closePrintPreview, openPrintPreview, select, setPreviewArea } from "../../web/src/core/stage-mode"
+import { extentOf, NOTHING_OPENED, newStage, shownPageId, stageBlocks, WHOLE_RANGE } from "../../web/src/core/stage"
+import {
+  closePrintPreview,
+  openPrintPreview,
+  select,
+  setPreviewArea,
+  setPrintRange,
+} from "../../web/src/core/stage-mode"
 import { openBook, openPage } from "../../web/src/core/stage-open"
 import { panBy, resize, zoomTo } from "../../web/src/core/stage-viewport"
 import { MARGIN } from "../../web/src/core/viewport"
@@ -25,6 +31,16 @@ describe("ステージの印刷プレビュー", () => {
     expect(picked.selection).toEqual([])
     expect(extentOf(opened)).toBeNull()
     expect(panBy(opened, -10, -10)).toBe(opened)
+  })
+
+  test("印刷範囲は、言わなければ全部、言えばその物。印刷プレビューの間だけ替えられ、閉じれば消える", () => {
+    const range = (s: typeof opened) => (s.mode.kind === "print-preview" ? s.mode.range : "edit")
+    expect(range(opened)).toBe(WHOLE_RANGE)
+    const some = openPrintPreview(editing, ["p2"])
+    expect(range(some)).toEqual(["p2"])
+    expect(range(setPrintRange(some, WHOLE_RANGE))).toBe(WHOLE_RANGE)
+    expect(setPrintRange(editing, ["p2"])).toBe(editing)
+    expect(range(openPrintPreview(closePrintPreview(some)))).toBe(WHOLE_RANGE)
   })
 
   test("広さを知らせると、ずらす量をその範囲に収める。広さが変わっても、範囲の中ならずらす量はそのまま", () => {

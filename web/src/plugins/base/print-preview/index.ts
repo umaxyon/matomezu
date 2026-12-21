@@ -1,5 +1,5 @@
-// 印刷プレビュー: ステージで開いたステージエントリ（ブック・ブックの外のバインダ・ブックの外のページ 1 枚。previewed.ts）の全ページの印刷区画を並べて、見るだけで見せる（ステージの見え方は core/stage.ts の StageMode）。
-// 開くのはフッタメニューのボタン（コマンド print-preview-open）。開くと右サイドパネルに印刷プレビューの設定を出し、右サイドパネルを閉じれば印刷プレビューも閉じる
+// 印刷プレビュー: ステージで開いたステージエントリ（ブック・ブックの外のバインダ・ブックの外のページ 1 枚。previewed.ts）の、印刷範囲のページの印刷区画を並べて、見るだけで見せる（ステージの見え方は core/stage.ts の StageMode）。
+// 開くのはフッタメニューのボタン（コマンド print-preview-open。範囲は全部）と、ページ一覧の右クリック（コマンド print-preview-of。範囲は名指した物だけ）。開くと右サイドパネルに印刷プレビューの設定を出し、右サイドパネルを閉じれば印刷プレビューも閉じる
 // （閉じたときに戻す見え方は、ステージの印刷プレビューが持つ。右サイドパネルの戻しは使わない）。
 // 設定（settings.ts）を変えるのはアクション print-preview-update だけで、印刷プレビューの間も行え、画面の履歴（Undo）には入れない
 
@@ -10,7 +10,7 @@ import type { Folder, Library, PageRow } from "../../../core/folders"
 import { inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
-import { openedEntry } from "../../../core/stage"
+import { openedEntry, type PrintRange, WHOLE_RANGE } from "../../../core/stage"
 import type { CommandActions, CommandContext } from "../../../store/commands/def"
 import { calledStageOf } from "../../../store/commands/def"
 import type { SettingReader } from "../book-settings"
@@ -129,15 +129,15 @@ export function fitSide(catalog: CoreCatalog, previewed: PreviewedEntry | null):
 }
 const sideOf = (ctx: CommandContext) => fitSide(ctx.catalog, previewedIn(ctx))
 
-// 開いているステージエントリを、ステージ ctx.stage で印刷プレビューで見せる。右サイドパネルは印刷プレビューのビューが開く。
-// 印刷区画の境目をまたいだ形を直してもらうタイプで、またいだ形があれば、印刷プレビューは開かず、それを知らせる右サイドパネルを開く
-function openPreview(ctx: CommandContext, a: CommandActions) {
-  const previewed = previewedIn(ctx)
+// 開いているステージエントリを、ステージ ctx.stage で、印刷範囲 range（言わなければ全部）の印刷プレビューで見せる。右サイドパネルは印刷プレビューのビューが開く。
+// 印刷区画の境目をまたいだ形を直してもらうタイプで、範囲の中にまたいだ形があれば、印刷プレビューは開かず、それを知らせる右サイドパネルを開く
+function openPreview(ctx: CommandContext, a: CommandActions, range: PrintRange = WHOLE_RANGE) {
+  const previewed = previewedIn(ctx, range)
   if (previewed && openedEntry(calledStageOf(ctx)?.opened) && hasCrossing(ctx.catalog, previewed)) {
     a.command(RIGHT_SIDE_PANEL_OPEN.id, printCheckOpen(previewed.id))
     return
   }
-  a.openPrintPreview()
+  a.openPrintPreview(range)
 }
 
 // 開いているステージエントリを印刷プレビューで見せる（ステージエントリを開いて編集している間）
@@ -148,6 +148,26 @@ export const PRINT_PREVIEW_OPEN = kit.defineCommand({
   title: "Print preview",
   run: (ctx, a) => openPreview(ctx, a),
   when: ctx => previewedIn(ctx) !== null && ctx.stage.mode === "edit",
+})
+
+// ページ一覧の右クリックで名指したバインダ・ページ・参照エントリ（呼ぶ引数）の id
+type Named = { page: string } | { binder: string } | { reference: string }
+const namedId = (named: Named): string =>
+  "page" in named ? named.page : "binder" in named ? named.binder : named.reference
+
+// 名指した物 named だけを印刷範囲にして、印刷プレビューを開く（ページ一覧の右クリック）。印刷プレビューの間なら、印刷範囲だけを替える。
+// 出すのは、開いているステージエントリの並びにある物（バインダの中のページも）を名指したときだけ
+export const PRINT_PREVIEW_OF = kit.defineCommand({
+  id: "print-preview-of",
+  shownToVisitors: true,
+  title: "Print preview",
+  run: (ctx, a, named: Named) => {
+    const range = [namedId(named)]
+    if (ctx.stage.mode === "edit") openPreview(ctx, a, range)
+    else a.setPrintRange(range)
+  },
+  when: ctx => previewedIn(ctx) !== null,
+  accepts: (ctx, named: Named) => (previewedIn(ctx, [namedId(named)])?.lineup.length ?? 0) > 0,
 })
 
 // 印刷: 印刷プレビューの間は、並べた印刷区画を刷る（印刷ダイアログ。測っている途中と、並べる物が無い間は押せない）。

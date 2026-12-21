@@ -34,6 +34,7 @@ export const ShowSchema = z.discriminatedUnion("to", [
     book: z.string(),
     page: z.string().optional(),
     mode: z.enum(["edit", "print-preview"]).optional(),
+    binder: z.string().optional(), // 印刷プレビューの印刷範囲にする、ブックの中のバインダ
     ...SHOW_AT,
   }),
   z.object({ to: z.literal("page"), page: z.string(), ...SHOW_AT }),

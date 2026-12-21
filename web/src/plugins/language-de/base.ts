@@ -367,6 +367,8 @@ export const DE_BASE = {
   "@matomezu/base:Fit all": "Alles anzeigen",
   "@matomezu/base:Pages": "Seiten",
   "@matomezu/base:Fit to width": "An Breite anpassen",
+  "@matomezu/base:Print range": "Druckbereich",
+  "@matomezu/base:Select all": "Alle auswählen",
   "@matomezu/base:Nothing to print": "Nichts zu drucken",
   "@matomezu/base:Fix the boxes that cross print areas": "Kästen korrigieren, die Druckbereiche überschreiten",
   "@matomezu/base:Boxes that cross print areas": "Kästen, die Druckbereiche überschreiten",

@@ -89,8 +89,9 @@ var showSchema = map[string]any{
 		"mode": map[string]any{
 			"type":        "string",
 			"enum":        []string{"edit", "print-preview"},
-			"description": "print-preview shows all its pages as the sheets they print on (a book with pages; the user only looks, nothing can be changed there; books only). Without it, edit.",
+			"description": "print-preview shows its pages as the sheets they print on (a book with pages; the user only looks, nothing can be changed there; books only): only the page given in page, or only the pages of the binder given in binder, or else all of them. Without it, edit.",
 		},
+		"binder": map[string]any{"type": "string", "description": "With mode print-preview: a binder of the book (see read_book), to show only its pages. Without book, the book that has it."},
 	},
 	"additionalProperties": false,
 }
@@ -173,6 +174,10 @@ func show(api caller, args map[string]any) (string, bool) {
 		return "no-page: no such page, or not a page of that book", false
 	case done.Reason == "no-print-preview":
 		return "no-print-preview: only a book has a print preview", false
+	case done.Reason == "no-binder":
+		return "no-binder: no such binder in a book, or not a binder of that book", false
+	case done.Reason == "binder-edit":
+		return "binder-edit: binder is given only with mode print-preview", false
 	case done.Reason == "no-window":
 		return "no-window: no matomezu window connected; ask the user to open " + done.URL + " and call show again", false
 	case done.Reason == "no-stage":
