@@ -10,11 +10,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/umaxyon/matomezu/clients/agentio"
+	agydeliver "github.com/umaxyon/matomezu/clients/antigravity/deliver"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -76,25 +77,11 @@ func (antigravityDeliverCmd) Run() error {
 			return got == ptyrun.Delivered, got == ptyrun.Absent, err
 		}
 		if exe := agyprogram.AgentAPIExe(os.Getenv); exe != "" {
-			return agentAPISend(ctx, exe, session, text)
+			got, err := agydeliver.Deliver(ctx, exe, session, text)
+			return got == agentio.Delivered, got == agentio.Absent, err
 		}
 		return false, false, errors.New("Antigravity does not run in matomezu run, nor in the desktop app's sidecar")
 	})
-}
-
-// agentAPISend は、ハブの実行ファイル exe の agentapi で、会話 session に本文 text を送る（無い会話なら absent）
-func agentAPISend(ctx context.Context, exe, session, text string) (delivered, absent bool, err error) {
-	out, err := exec.CommandContext(ctx, exe, agyprogram.MetadataArgs(session)...).Output()
-	if err != nil {
-		if agyprogram.ConversationMissing(out) {
-			return false, true, nil
-		}
-		return false, false, fmt.Errorf("agentapi get-conversation-metadata: %w: %s", err, bytes.TrimSpace(out))
-	}
-	if out, err := exec.CommandContext(ctx, exe, agyprogram.SendArgs(session, text)...).Output(); err != nil {
-		return false, false, fmt.Errorf("agentapi send-message: %w: %s", err, bytes.TrimSpace(out))
-	}
-	return true, false, nil
 }
 
 type antigravityMCPCmd struct{}

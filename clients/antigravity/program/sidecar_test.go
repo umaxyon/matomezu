@@ -27,29 +27,6 @@ func TestAgentAPIExe(t *testing.T) {
 	}
 }
 
-// 無い会話は、ハブが答えた NotFound で見分ける（ほかの失敗は無い会話にしない）
-func TestConversationMissing(t *testing.T) {
-	notFound, err := os.ReadFile(filepath.Join("testdata", "agentapi-metadata-notfound.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !ConversationMissing(notFound) {
-		t.Error("NotFound is not read as missing")
-	}
-	for _, out := range []string{`{"error": "ANTIGRAVITY_LS_ADDRESS is not set"}`, `{"response": {}}`, "", "not json"} {
-		if ConversationMissing([]byte(out)) {
-			t.Errorf("%q is read as missing", out)
-		}
-	}
-}
-
-// 本文は、- で始まっても引数と読まれないよう -- のあとに置く
-func TestSendArgs(t *testing.T) {
-	if got := SendArgs("c1", "--title=x"); !slices.Equal(got, []string{"agentapi", "send-message", "--", "c1", "--title=x"}) {
-		t.Errorf("got %q", got)
-	}
-}
-
 // サイドカーは、SidecarArgs を立て、引数や権限を宣言しない（宣言すると、プラグインが無効で始まる）
 func TestSidecarDefinition(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "sidecars", "*", "sidecar.json"))

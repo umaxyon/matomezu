@@ -97,7 +97,7 @@ func TestWatchQueryCarriesTheLimits(t *testing.T) {
 	}
 }
 
-// TestMain は、渡すコマンドの代わりに、このテストの実行ファイル自身を呼ぶ（MATOMEZU_TEST_DELIVER が付いたとき。agentapi なら、Antigravity のハブの agentapi の代わり）
+// TestMain は、渡すコマンドの代わりに、このテストの実行ファイル自身を呼ぶ（MATOMEZU_TEST_DELIVER が付いたとき）
 func TestMain(m *testing.M) {
 	switch os.Getenv("MATOMEZU_TEST_DELIVER") {
 	case "each":
@@ -127,8 +127,6 @@ func TestMain(m *testing.M) {
 			fmt.Println(string(out))
 		}
 		os.Exit(0)
-	case "agentapi":
-		agentAPIFake(os.Args[1:])
 	}
 	os.Exit(m.Run())
 }
