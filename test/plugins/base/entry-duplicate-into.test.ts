@@ -1,10 +1,11 @@
 // entry-duplicate の写す先（into・index）: バックヤードの中のブック（ワーカーブック）から書庫へ写し出す・書庫からワーカーブックへ写し入れる・ブックごと写す・断る場合
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
-import { HOME_ID } from "../../../web/src/core/folders"
+import { backyardIdOf, HOME_ID } from "../../../web/src/core/folders"
 import type { World } from "../../../web/src/core/perform-world"
 import { performIn } from "../../../web/src/core/perform-world"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { MANUAL, ORIGINALS } from "../../../web/src/plugins/manual"
 import { roomKey, YARD, yardCtx } from "../../backyard"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { libraryWith } from "../../support"
@@ -121,7 +122,7 @@ test("バックヤードそのもの・ブックをブックへ・ゴミ箱・�
   expect(detail({ entry: "p1", index: 0 })).toContain("give into too")
 })
 
-test("into を言わなければ、ワーカーブックの中で元のすぐ後ろに写す（今までどおり）", () => {
+test("into を言わなければ、ワーカーブックの中で元のすぐ後ろに写す", () => {
   const done = copy({ entry: "p1" })
   expect(lineupOf(done, "b1")).toEqual(["p1", entryOf(done), "bd"])
 })
@@ -147,4 +148,29 @@ test("写す先のブックがロックされていれば、写し入れるの�
     yardCtx(USER),
   )
   expect(from).toMatchObject({ ok: true })
+})
+
+test("開けないバックヤードのブック（配布元の値が無いマニュアル）からは写し出さず、そこへも写し入れない", () => {
+  const w = world()
+  const yard = backyardIdOf(ORIGINALS.id)
+  const m = libraryWith([testBook("m1", "手引き", [drawingPage("mp")])])
+  const hidden = {
+    ...w,
+    pages: { ...w.pages, ...m.pages },
+    folders: {
+      ...w.folders,
+      m1: m.folders.m1,
+      [yard]: {
+        folderRole: "backyard",
+        id: yard,
+        backyard: ORIGINALS.id,
+        lineup: [{ kind: "book", id: "m1", workKey: { subject: MANUAL.id, id: "@nobody/none:gone" } }],
+      },
+    },
+  } as World
+  const run = (args: Record<string, unknown>) =>
+    performIn(hidden, "@matomezu/base:entry-duplicate", args, undefined, yardCtx(USER))
+  expect(run({ entry: "mp", into: "docs" }).ok).toBe(false)
+  expect(run({ entry: "m1", into: "docs" }).ok).toBe(false)
+  expect(run({ entry: "q1", into: "m1" }).ok).toBe(false)
 })
