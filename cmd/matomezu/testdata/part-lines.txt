@@ -44,3 +44,4 @@ antigravity hook model
 antigravity hook prompt
 antigravity hook context-use
 antigravity hook stop
+antigravity sidecar
