@@ -5,6 +5,7 @@ package program
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,31 +28,34 @@ func EditPaths(name string, args json.RawMessage) []string {
 	return []string{in.Path}
 }
 
-// heldNoticeFile は、会話の成果物のフォルダの中の、まだ会話に足していない worktree 重複通知を書き留めるファイル
-const heldNoticeFile = ".matomezu-worktree-notice"
+// worktreeNoticeFile は、会話の成果物のフォルダの中の、まだ会話に足していない worktree 重複通知を書き留めるファイル
+const worktreeNoticeFile = ".matomezu-worktree-notice"
 
-// HoldNotice は、文 text を、会話の成果物のフォルダ dir に書き留めた物の後ろに足す（dir か text が空なら何もしない）
-func HoldNotice(dir, text string) {
+// HoldWorktreeNotice は、文 text を、会話の成果物のフォルダ dir に書き留めた物の後ろに足す（dir か text が空なら何もしない）。
+// 編集のツールが並んで動くとフックも重なるので、1 回の書き込みで足す（常駐は組ごとに 1 度しか知らせず、消えた文は届かない）
+func HoldWorktreeNotice(dir, text string) {
 	if dir == "" || strings.TrimSpace(text) == "" {
 		return
 	}
-	path := filepath.Join(dir, heldNoticeFile)
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		text = string(b) + "\n" + text
+	f, err := os.OpenFile(filepath.Join(dir, worktreeNoticeFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
 	}
-	_ = os.WriteFile(path, []byte(text), 0o600)
+	_, _ = f.WriteString(text + "\n")
+	_ = f.Close()
 }
 
-// TakeNotice は、会話の成果物のフォルダ dir に書き留めた文を読んで消す（無ければ空）
-func TakeNotice(dir string) string {
+// TakeWorktreeNotice は、会話の成果物のフォルダ dir に書き留めた文を読んで消す（無ければ空）。
+// 読む間に足された文を消さないよう、先にファイルを別の名前に移してから読む
+func TakeWorktreeNotice(dir string) string {
 	if dir == "" {
 		return ""
 	}
-	path := filepath.Join(dir, heldNoticeFile)
-	b, err := os.ReadFile(path)
-	if err != nil {
+	taken := filepath.Join(dir, worktreeNoticeFile+fmt.Sprintf(".%d", os.Getpid()))
+	if os.Rename(filepath.Join(dir, worktreeNoticeFile), taken) != nil {
 		return ""
 	}
-	_ = os.Remove(path)
-	return string(b)
+	b, _ := os.ReadFile(taken)
+	_ = os.Remove(taken)
+	return strings.TrimSpace(string(b))
 }

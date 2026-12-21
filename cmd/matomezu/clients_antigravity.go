@@ -178,7 +178,7 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
 // 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
-	held := agyprogram.TakeNotice(in.ArtifactDirectoryPath)
+	held := agyprogram.TakeWorktreeNotice(in.ArtifactDirectoryPath)
 	if in.Subagent() {
 		return agyprogram.Inject(held)
 	}
@@ -227,7 +227,7 @@ func (h agyHooks) contextUse(in agyprogram.Input) []byte {
 	hook := h.input(in)
 	sendContextUse(hook, agyContextUse, h.api("api/ai/context-use"))
 	if paths := agyprogram.EditPaths(in.ToolCall.Name, in.ToolCall.Args); len(paths) > 0 {
-		agyprogram.HoldNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
+		agyprogram.HoldWorktreeNotice(in.ArtifactDirectoryPath, worktreeEditNotice(hook, paths, h.api("api/ai/worktree-edit")))
 	}
 	return agyprogram.Empty
 }
