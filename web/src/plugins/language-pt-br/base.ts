@@ -364,6 +364,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:Fit all": "Ajustar tudo",
   "@matomezu/base:Pages": "Páginas",
   "@matomezu/base:Fit to width": "Ajustar à largura",
+  "@matomezu/base:Print range": "Intervalo de impressão",
+  "@matomezu/base:Select all": "Selecionar tudo",
   "@matomezu/base:Nothing to print": "Nada para imprimir",
   "@matomezu/base:Fix the boxes that cross print areas": "Corrigir as caixas que cruzam áreas de impressão",
   "@matomezu/base:Boxes that cross print areas": "Caixas que cruzam áreas de impressão",

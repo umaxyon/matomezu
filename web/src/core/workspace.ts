@@ -26,10 +26,12 @@ import {
   newStage,
   openedEntry,
   type Placing,
+  type PrintRange,
   type Stage,
   type StageEditing,
   type StageMode,
   shownPageId,
+  WHOLE_RANGE,
 } from "./stage"
 import { setEditing, stopPlacing, togglePlacing as togglePlacingOn } from "./stage-mode"
 import {
@@ -351,6 +353,7 @@ export function emptied(ws: Workspace): Workspace {
 export type StageView = Pick<Stage, "opened" | "zoom" | "selection" | "placing" | "edits"> & {
   editing: Editing // その場の編集の名前（下書きは見せない）
   mode: StageMode["kind"] // 編集の間か、印刷プレビューの間か
+  printRange: PrintRange // 印刷プレビューの印刷範囲（編集の間は WHOLE_RANGE）
   tool: ToolId | typeof NO_TOOL // 今の道具（ページのタイプが道具を使わない・使える道具が無ければ NO_TOOL）
   pans: boolean // 紙をずらす道具か（印刷プレビューの間は、いつもずらす）
 }
@@ -368,6 +371,7 @@ export function stageView(
   return {
     opened,
     mode,
+    printRange: stage.mode.kind === "print-preview" ? stage.mode.range : WHOLE_RANGE,
     zoom,
     selection,
     editing,

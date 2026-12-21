@@ -9,6 +9,8 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/storage"
 )
 
 // 窓へ知らせを貯めておける数。超えた窓は切る（つなぎ直して読み直す）
@@ -264,18 +266,19 @@ func (h *Hub) latestPending() bool {
 // Show の頼み。Book は出すブック、Page は出すページ（Book が有り Page が空ならブックを開いたときのページ。Page だけなら、そのページを持っているブックをそのページで、
 // どのブックにも入っていないページならブックの外のページを出す）。Stage は出すステージの id（空ならカレント）、Split なら、そのステージを分けて右にできたステージに出す
 type Show struct {
-	Book  string `json:"book,omitempty"`
-	Page  string `json:"page,omitempty"`
-	Stage string `json:"stage,omitempty"`
-	Split bool   `json:"split,omitempty"`
-	Mode  string `json:"mode,omitempty"` // print-preview なら印刷プレビューで出す（ブックだけ。画面がそのまま受ける）
+	// Binder は、印刷プレビューの印刷範囲にする、ブックの中のバインダ（print-preview のときだけ。言わなければ、Page を言えばそのページ、言わなければブックの全部）
+	Binder string `json:"binder,omitempty"`
+	Book   string `json:"book,omitempty"`
+	Page   string `json:"page,omitempty"`
+	Stage  string `json:"stage,omitempty"`
+	Split  bool   `json:"split,omitempty"`
+	Mode   string `json:"mode,omitempty"` // print-preview なら印刷プレビューで出す（ブックだけ。画面がそのまま受ける）
 }
 
 // shownTo は、窓に知らせる、出す物: 確かめた頼みに、出す物の種類 To（book か、ブックの外のページの page か、ブックの外のバインダの binder）を添えた形。
-// Binder は、To が binder のときの、そのバインダの id（Page はその中の、出すページ）
+// To が binder のときの Binder は、そのバインダの id（Page はその中の、出すページ）。To が book のときの Binder は、印刷範囲にするブックの中のバインダ
 type shownTo struct {
-	To     string `json:"to"`
-	Binder string `json:"binder,omitempty"`
+	To string `json:"to"`
 	Show
 }
 
@@ -284,6 +287,8 @@ var (
 	ErrNoBook         = errors.New("no-book")          // そのブックが無い（ブックもページも言わなかった）
 	ErrNoPage         = errors.New("no-page")          // そのページが無い（言ったブックのページでない）
 	ErrNoPrintPreview = errors.New("no-print-preview") // ブックの外のページ・バインダは印刷プレビューで出せない
+	ErrNoBinder       = errors.New("no-binder")        // そのバインダが言ったブックに無い
+	ErrBinderEdit     = errors.New("binder-edit")      // バインダを言ったが、印刷プレビューでない
 	ErrNoWindow       = errors.New("no-window")        // 窓がつながっていない
 	ErrNoStage        = errors.New("no-stage")         // 窓にそのステージが無い
 	ErrNoSplit        = errors.New("no-split")         // 窓がもう分けられない
@@ -292,6 +297,9 @@ var (
 // shownOf は、頼み s の出す物を確かめて、窓に知らせる形にする（Page だけの頼みは、そのページを持っているブックか、ブックの外のバインダを添える。h.mu を持って呼ぶ）
 func (h *Hub) shownOf(s Show) (shownTo, error) {
 	to := shownTo{To: "book", Show: s}
+	if s.Binder != "" {
+		return h.binderShown(s)
+	}
 	if s.Book != "" {
 		if _, ok := h.books[s.Book]; !ok || h.outOfSight(s.Book) {
 			return to, ErrNoBook
@@ -320,6 +328,23 @@ func (h *Hub) shownOf(s Show) (shownTo, error) {
 		to.To, to.Binder = "binder", entry
 	}
 	return to, nil
+}
+
+// binderShown は、ブックの中のバインダ s.Binder を印刷範囲にする頼み s を、窓に知らせる形にする（ブックを言わなければ、バインダを持つブック。h.mu を持って呼ぶ）
+func (h *Hub) binderShown(s Show) (shownTo, error) {
+	if s.Mode != "print-preview" {
+		return shownTo{}, ErrBinderEdit
+	}
+	f, ok := h.folders[s.Binder]
+	book := h.bookOfEntry(s.Binder)
+	if !ok || f.role != storage.RoleBinder || book == "" || h.outOfSight(s.Binder) || (s.Book != "" && s.Book != book) {
+		return shownTo{}, ErrNoBinder
+	}
+	if s.Page != "" && h.bookShowingPage(s.Page) != book {
+		return shownTo{}, ErrNoPage
+	}
+	s.Book = book
+	return shownTo{To: "book", Show: s}, nil
 }
 
 // Show は、最後にフォーカスされた窓に、ブックかブックの外のページを出すように知らせる。

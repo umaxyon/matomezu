@@ -355,6 +355,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Fit all": "全部适应",
   "@matomezu/base:Pages": "页面",
   "@matomezu/base:Fit to width": "适应宽度",
+  "@matomezu/base:Print range": "打印范围",
+  "@matomezu/base:Select all": "全选",
   "@matomezu/base:Nothing to print": "没有可打印的内容",
   "@matomezu/base:Fix the boxes that cross print areas": "修正跨越打印区域的框",
   "@matomezu/base:Boxes that cross print areas": "跨越打印区域的框",
