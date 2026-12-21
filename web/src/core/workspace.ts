@@ -27,11 +27,11 @@ import {
   openedEntry,
   type Placing,
   type PrintRange,
+  printRangeOf,
   type Stage,
   type StageEditing,
   type StageMode,
   shownPageId,
-  WHOLE_RANGE,
 } from "./stage"
 import { setEditing, stopPlacing, togglePlacing as togglePlacingOn } from "./stage-mode"
 import {
@@ -371,7 +371,7 @@ export function stageView(
   return {
     opened,
     mode,
-    printRange: stage.mode.kind === "print-preview" ? stage.mode.range : WHOLE_RANGE,
+    printRange: printRangeOf(stage),
     zoom,
     selection,
     editing,

@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -481,5 +482,28 @@ func TestTheAIReachesABinderBackgroundOutsideBooksOnlyByItsOwnWays(t *testing.T)
 	rename := `{"action":"@matomezu/base:page-update","args":{"title":"背景"},"on":{"page":"` + read.Page.ID + `"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", rename, writer); strings.HasPrefix(got, `{"ok":true`) || !strings.Contains(got, "read_background") {
 		t.Fatalf("page-update on the binder background = %s; want refused, telling read_background", got)
+	}
+}
+
+// AI の show は、バインダの id の先頭 8 文字も受け、完全な id に戻して窓に知らせる
+func TestShowTakesTheHeadOfABinderID(t *testing.T) {
+	t.Parallel()
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	const binder = "f1234567binder"
+	putBook(t, store, strings.NewReplacer(`"id":"b2"`, `"id":"b2345678book"`, `"id":"f1"`, `"id":"`+binder+`"`).Replace(slides))
+	s, _ := newServerOn(t, Options{}, store)
+	auth := showingAI(t, s.URL)
+	a := listen(t, s.URL)
+	next(t, a)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"stage":"s1","stages":[{"id":"s1"}],"canSplit":true},"focused":true}`, nil)
+	if _, got := send(t, "POST", s.URL+"/api/ai/show", `{"binder":"`+binder[:8]+`","mode":"print-preview"}`, auth); got != `{"ok":true,"opened":false}` {
+		t.Fatalf("show by the head of the binder = %s", got)
+	}
+	if got, want := next(t, a), `show {"to":"book","binder":"`+binder+`","book":"b2345678book","mode":"print-preview"}`; got != want {
+		t.Fatalf("show sent %s; want %s", got, want)
 	}
 }

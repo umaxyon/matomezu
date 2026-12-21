@@ -3,11 +3,13 @@
 import { describe, expect, test } from "bun:test"
 import type { AnyPage } from "../../../web/src/core/schema/book"
 import { WHOLE_RANGE } from "../../../web/src/core/stage"
-import { entrySheets } from "../../../web/src/plugins/base/print-preview/entry-sheets"
+import { entrySheets, hasCrossing } from "../../../web/src/plugins/base/print-preview/entry-sheets"
 import { exportTabsOf } from "../../../web/src/plugins/base/print-preview/export-tabs"
+import { checkedRangeOf, printCheckOpen } from "../../../web/src/plugins/base/print-preview/panel-id"
 import { inRange, previewedOf } from "../../../web/src/plugins/base/print-preview/previewed"
-import { checkOf, toggled } from "../../../web/src/plugins/base/print-preview/print-range"
+import { checkOf, hasRangeChoice, toggled } from "../../../web/src/plugins/base/print-preview/print-range"
 import { PRINT_PREVIEW_BACKGROUND } from "../../../web/src/plugins/base/print-preview/settings"
+import { NEST_BOX } from "../../boxes"
 import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
@@ -78,5 +80,38 @@ describe("右サイドパネルのチェックで印刷範囲を替える", () =
     expect(checkOf(book.lineup, ["f1"], "s2")).toBe("on")
     expect(checkOf(book.lineup, ["s1"], "s2")).toBe("off")
     expect(checkOf(book.lineup, ["p1"], "p1")).toBe("on")
+  })
+})
+
+describe("印刷の前のチェックと、範囲を選べるか", () => {
+  // 1 枚目の紙の右の端をまたいだ箱を持つ可変ページ
+  const crossing = drawingPage("c1", {
+    title: "またぐ",
+    grows: "right-down",
+    items: [{ id: "x", item: NEST_BOX, x: 1080, y: 40, w: 100, h: 64, props: {} }],
+  })
+  const mixed = testBook("b2", "混ざる", [crossing, testBinder("f1", "スライド", SLIDE, slide("s1"))])
+
+  test("またいだ形を確かめるのは印刷範囲の中だけ", () => {
+    const check = (range: readonly string[] | typeof WHOLE_RANGE) => {
+      const previewed = previewedOf(mixed, null, null, range)
+      return previewed !== null && hasCrossing(CORE_CATALOG, previewed)
+    }
+    expect(check(WHOLE_RANGE)).toBe(true)
+    expect(check(["c1"])).toBe(true)
+    expect(check(["f1"])).toBe(false)
+  })
+
+  test("印刷の前のチェックの右サイドパネルは、開こうとした印刷範囲を持つ", () => {
+    for (const range of [WHOLE_RANGE, ["f1"], ["s1", "c1"]] as const) {
+      expect(checkedRangeOf(printCheckOpen("b2", range).subject, "b2")).toEqual(range)
+    }
+  })
+
+  test("選べる物が 2 つ以上のときだけ、範囲を選べる", () => {
+    expect(hasRangeChoice(book.lineup)).toBe(true)
+    expect(hasRangeChoice([drawingPage("p1")])).toBe(false)
+    expect(hasRangeChoice([testBinder("f1", "スライド", SLIDE, slide("s1"))])).toBe(false)
+    expect(hasRangeChoice([testBinder("f1", "スライド", SLIDE, slide("s1"), slide("s2"))])).toBe(true)
   })
 })

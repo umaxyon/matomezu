@@ -1,9 +1,9 @@
 // 印刷プレビューの右サイドパネルの、印刷範囲のチェック: ステージエントリの並び（バインダ・ページ・参照エントリ）をチェックで選ぶ。
 // バインダはまとめて選び、開けばその中のページを 1 枚ずつ選べる（一部だけ選んだバインダは、初めから開いておく）。「全部を選ぶ」でステージエントリの全部に戻す。
-// 並べるエントリが 1 つだけ（ブックの外のページ 1 枚など）で、中のページも選べない物には出さない。印刷範囲は残さない（ステージの印刷プレビューが持つ）
+// 選べる物が 1 つしか無い物（ブックの外のページ 1 枚・ページ 1 枚だけのバインダなど）には出さない。印刷範囲は残さない（ステージの印刷プレビューが持つ）
 import { useState } from "react"
 import type { LineupEntry } from "../../../core/schema/book"
-import { WHOLE_RANGE } from "../../../core/stage"
+import { printRangeOf, WHOLE_RANGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { useStageHere } from "../../../ui/scope"
 import { useActions } from "../../../ui/view-hooks"
@@ -12,14 +12,14 @@ import { useEntryLook } from "../page-tabs/lineup-entry"
 import { OneLineText } from "../text/OneLineText"
 import styles from "./PrintRangeField.module.css"
 import type { PreviewedEntry } from "./previewed"
-import { checkOf, type RangeCheck, toggled } from "./print-range"
+import { checkOf, hasRangeChoice, type RangeCheck, toggled } from "./print-range"
 
 export function PrintRangeField({ whole }: { whole: PreviewedEntry }) {
   const t = useMessages(kit)
   const { setPrintRange } = useActions()
-  const range = useStageHere(st => (st?.mode.kind === "print-preview" ? st.mode.range : WHOLE_RANGE))
+  const range = useStageHere(printRangeOf)
   const lineup = whole.lineup
-  if (lineup.length === 1 && lineup[0]?.kind !== "binder") return null
+  if (!hasRangeChoice(lineup)) return null
   const change = (entry: string, on: boolean) => setPrintRange(toggled(lineup, range, entry, on))
   return (
     <fieldset className={styles.field}>
@@ -53,6 +53,7 @@ function EntryRow({
   const now = check(entry.id)
   const [open, setOpen] = useState(now === "some")
   const pages = entry.kind === "binder" ? entry.lineup : []
+  const look = useEntryLook()(entry)
   return (
     <li>
       <div className={styles.row}>
@@ -61,7 +62,7 @@ function EntryRow({
             type="button"
             className={styles.fold}
             aria-expanded={open}
-            aria-label={entry.kind === "binder" ? entry.title : undefined}
+            aria-label={look.title}
             onClick={() => setOpen(!open)}
           >
             {open ? "▾" : "▸"}

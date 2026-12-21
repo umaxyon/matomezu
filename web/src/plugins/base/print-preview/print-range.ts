@@ -3,6 +3,12 @@
 import type { LineupEntry } from "../../../core/schema/book"
 import { type PrintRange, WHOLE_RANGE } from "../../../core/stage"
 
+// 並び lineup から印刷範囲を選べるか（選べる物が 2 つ以上: 並びのエントリが 2 つ以上か、ただ 1 つのバインダにページが 2 枚以上）
+export function hasRangeChoice(lineup: readonly LineupEntry[]): boolean {
+  const only = lineup.length === 1 ? lineup[0] : undefined
+  return only === undefined ? lineup.length > 1 : only.kind === "binder" && only.lineup.length > 1
+}
+
 // エントリが範囲に入っているか: on は全部、some はバインダの中の一部のページだけ、off は入っていない
 export type RangeCheck = "on" | "some" | "off"
 
