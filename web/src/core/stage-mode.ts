@@ -21,8 +21,10 @@ import {
   NOTHING_OPENED,
   openedPage,
   type Placing,
+  type PrintRange,
   previewing,
   type Stage,
+  WHOLE_RANGE,
 } from "./stage"
 import { settle, stopStart } from "./stage-viewport"
 
@@ -47,14 +49,21 @@ export function endBackground(stage: Stage): Stage {
   return editingBackground(stage) ? leave({ ...stage, edits: "items" }) : stage
 }
 
-// 印刷プレビューを開く（ステージエントリを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる。
-// 並べた広さをプレゼンテーションが知らせるまで、ずらす量は収めない
-export function openPrintPreview(stage: Stage): Stage {
+// 印刷プレビューを、印刷範囲 range（言わなければステージエントリの全部）で開く（ステージエントリを開いていて、編集の間だけ）。
+// 置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる。並べた広さをプレゼンテーションが知らせるまで、ずらす量は収めない
+export function openPrintPreview(stage: Stage, range: PrintRange = WHOLE_RANGE): Stage {
   if (stage.opened === NOTHING_OPENED || previewing(stage)) return stage
   return {
     ...leave(stopStart(stage)),
-    mode: { kind: "print-preview", area: NO_AREA, back: { zoom: stage.zoom, pan: stage.pan } },
+    mode: { kind: "print-preview", area: NO_AREA, back: { zoom: stage.zoom, pan: stage.pan }, range },
   }
+}
+
+// 印刷プレビューの印刷範囲を range にする（印刷プレビューの間でなければ、同じ値を返す）。並べた広さは、プレゼンテーションが知らせ直す
+export function setPrintRange(stage: Stage, range: PrintRange): Stage {
+  const mode = stage.mode
+  if (mode.kind !== "print-preview" || sameData(mode.range, range)) return stage
+  return { ...stage, mode: { ...mode, range } }
 }
 
 // 印刷プレビューを閉じ、開く前の倍率とずらす量に戻す（印刷プレビューの間でなければ、同じ値を返す）

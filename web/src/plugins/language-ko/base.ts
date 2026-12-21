@@ -363,6 +363,8 @@ export const KO_BASE = {
   "@matomezu/base:Fit all": "모두 맞춤",
   "@matomezu/base:Pages": "페이지",
   "@matomezu/base:Fit to width": "너비에 맞춤",
+  "@matomezu/base:Print range": "인쇄 범위",
+  "@matomezu/base:Select all": "모두 선택",
   "@matomezu/base:Nothing to print": "인쇄할 내용 없음",
   "@matomezu/base:Fix the boxes that cross print areas": "인쇄 영역에 걸친 박스 고치기",
   "@matomezu/base:Boxes that cross print areas": "인쇄 영역에 걸친 박스",
