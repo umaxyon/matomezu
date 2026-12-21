@@ -217,7 +217,7 @@ test("再採点は元の key と判定を照合して別に集計する", () => 
   expect(() => report([row], [{ ...fix, original: fix.grade }])).toThrow()
 })
 
-test("長い返答の種類が消えても、既定の本棚と作業机と付箋付きチケットを ID で照合する", () => {
+test("長い返答の種類が消えても、書庫ホームと作業机と付箋付きチケットを ID で照合する", () => {
   const tool = (ToolName: string, Arguments: object) => ({
     name: "call_mcp_tool",
     args: { ServerName: "matomezu_matomezu", ToolName, Arguments },

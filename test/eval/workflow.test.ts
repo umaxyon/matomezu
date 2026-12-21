@@ -246,7 +246,7 @@ test("一括操作の後ろにある完了と、別の拒否と一緒に返っ�
   expect(trace.events.filter(e => e.kind === "messageReply")).toHaveLength(1)
 })
 
-test("聞き返しは別の質問票で答えを待つ。反映失敗は元の依頼を取り下げてから再依頼する", () => {
+test("聞き返しは別のアンサーシートで答えを待つ。反映失敗は元の依頼を取り下げてから再依頼する", () => {
   const clarify = [
     event("question", "ai", "x"),
     event("counter", "user", "x"),
