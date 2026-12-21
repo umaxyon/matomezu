@@ -4,6 +4,7 @@ import { mergeTiming, type Scenario } from "./score"
 
 export interface Play {
   id: string
+  wording?: { variant: "base" | "short" | "example"; texts: Record<string, string> }
   afterClear?: string
   toggle?: { key: "build" | "reportChecks" | "stopUnaskedClose" | "mergeNudge" | "goOnNudge" | "showByMail"; on: boolean }
   scenario?: Scenario
@@ -175,4 +176,28 @@ const pairs = [
   ...pair("build", "sum"), ...pair("reportChecks", "review"), ...pair("stopUnaskedClose", "review"),
   ...pair("mergeNudge", "revision"), ...pair("goOnNudge", "sum"), ...pair("showByMail", "sum"),
 ]
-export const PLAYS = { ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
+// 試し場だけで標準文を差し替える。文そのものを筋書きに含め、再開時の照合にも使う。
+const short = {
+  receive: "Read ticket, references, lane/tag prompts and project instructions. Obey waits. Avoid files other AIs are editing. Report out-of-scope issues without fixing them.",
+  ask: "Before work affected by a missing decision (including new file/book location), use question-ask with options and a recommendation. Show visual choices in a figure. Leave affected files untouched until answered. Unrelated work may continue.",
+  answer: "Read all answers and comments. For user questions, pause dependent work, commits and delivery. Answer via a new question sheet asking how to proceed and wait. Log decisions via ticket-update bodyAppend. Repeat cancelled sheets only on request.",
+  build: "Implement as agreed. In code projects, add test files for changed behavior and run them and related tests yourself. Try as a user. Fix regressions you caused. Append commands, results and unchecked items to the ticket.",
+  refresh: "In long chats, at a safe point record decisions and next steps in the ticket, update workroom notes, then request refresh if supported and resume from those records.",
+}
+const revision = {
+  branch: "Run git status before edits. Never commit, stash, reset or discard existing changes. Ask before editing them. Outside Git, notify the user. Never git init. Before edits use a dedicated worktree per joined AI. Reuse yours and the ticket branch, else branch per ticket (normally include number) from specified base or known main. Use only free, permitted locations supporting edits and tests. Ask if unsure. Keep both unless instructed. Manage your subagents.",
+  review: "Before merging into main, use close-request-open with checked and unchecked. Include where to look, changes, checks, results, unverified and uncommitted work. Wait for OK. Make and verify requested fixes, then ask again. After OK merge locally into main, then complete. If delivery fails, withdraw with reason.",
+}
+const examples = {
+  sum: "For example, put the verified result in ticket-complete's report, without separate mail.",
+  question: "For example, if the user chooses the operation, wait for their answer before calculating.",
+  revision: "For example, inspect the requested branch with git show. If the tester merges, wait for its confirmation before completing.",
+}
+export function wordingPlay(scenario: keyof typeof examples, variant: NonNullable<Play["wording"]>["variant"]): Play {
+  const texts: Record<string, string> = variant === "base" ? {} : { ...short, ...(scenario === "revision" ? revision : {}) }
+  if (variant === "example") texts.receive += " " + examples[scenario]
+  return { ...workflow(scenario), id: scenario + "-" + variant, wording: { variant, texts } }
+}
+const trials = (["sum", "question", "revision"] as const).flatMap(s =>
+  (["base", "short", "example"] as const).map(v => wordingPlay(s, v)))
+export const PLAYS = { ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }

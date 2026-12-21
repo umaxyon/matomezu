@@ -145,6 +145,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     if (play.scenario) {
       workflow = new Workflow(play.scenario, lab, user)
       await workflow.start()
+      if (play.wording) await user.wording(play.wording.texts)
       if (play.toggle) await user.switchForTrial(play.toggle, p.client === "agy" ? "agy" : p.client === "codex" ? "Codex" : "Claude", p.model)
     } else await user.open(play.project)
     const deadline = t0 + play.minutes * 60_000
@@ -444,7 +445,7 @@ const setup = new Map(names.map(name => {
   const p = registry.get(name)!
   return [name, conditions(p, play, product, p.version())]
 }))
-const path = join(import.meta.dir, "../results", play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
+const path = join(import.meta.dir, "../results", play.wording ? "wording-v1.jsonl" : play.scenario ? "workflow-v1.jsonl" : "bare.jsonl")
 const rows: Row[] = resume && existsSync(path) ? read(path).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)) : []
 const cache = join(STATE, ".cache", product)
 mkdirSync(cache, { recursive: true })
