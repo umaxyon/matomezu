@@ -10,6 +10,7 @@ import type { BackupList, BrowserCode, BrowserListed, HostRequest, Staged, Updat
 import type { ServerRequests } from "./client"
 import { browserNet, type Net } from "./net"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"
+import { readPluginImage } from "./plugin-image"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import {
   ARCHIVE_PREVIEW_ANSWER,
@@ -252,6 +253,7 @@ export function serverRequests(
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
     pluginFileUrl,
+    readPluginImage: (plugin, file) => readPluginImage(plugin, file, url => net.fetch(url, { redirect: "error" })),
     readPluginFile: pluginFileReader(pluginFileUrl, url => net.fetch(url)),
     assetType: async id => {
       const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)

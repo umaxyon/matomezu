@@ -74,6 +74,7 @@ export interface ServerRequests {
   pluginFileUrl(plugin: string, path: string): string
   // プラグイン plugin が配る JSON のファイル path を読む（同じファイルは 1 度だけ読み、覚える）。配れなければ E423、読めなければ E424 を投げる（失敗は覚えない）
   readPluginFile(plugin: string, path: string): Promise<unknown>
+  readPluginImage(plugin: string, file: string): Promise<Blob | undefined>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
   // 窓が組み込めなかった追加プラグイン plugins（name が id、reason が組めなかった理由の文）を、並びの順にホストで無効に戻す（アンインストールはしない。

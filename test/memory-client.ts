@@ -132,6 +132,7 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
     assetUrl: id => `memory:${id}`,
     pluginFileUrl,
     // ファイルを配らない（読むと E424）
+    readPluginImage: async () => undefined,
     readPluginFile: pluginFileReader(pluginFileUrl, async () => new Response(null, { status: 404 })),
     assetType: async id => assets[Number.parseInt(id, 16) - 1]?.type || undefined,
     reload: () => {},

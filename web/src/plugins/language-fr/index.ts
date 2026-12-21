@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { FR_ART } from "./art"
 import { FR_BASE } from "./base"
 import { FR_BOX } from "./box"
+import { FR_BUNDLED_IMAGE } from "./bundled-image"
 import { FR_CLASS_ER } from "./class-er"
 import { FR_CONTROL_CENTER } from "./control-center"
 import { FR_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_HTML,
   ...FR_QUESTION,
   ...FR_SLIDE_PAGE,
+  ...FR_BUNDLED_IMAGE,
   ...FR_IMAGE,
   ...FR_DATA,
   ...FR_RELEASE_NOTES,

@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { KO_ART } from "./art"
 import { KO_BASE } from "./base"
 import { KO_BOX } from "./box"
+import { KO_BUNDLED_IMAGE } from "./bundled-image"
 import { KO_CLASS_ER } from "./class-er"
 import { KO_CONTROL_CENTER } from "./control-center"
 import { KO_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_HTML,
   ...KO_QUESTION,
   ...KO_SLIDE_PAGE,
+  ...KO_BUNDLED_IMAGE,
   ...KO_IMAGE,
   ...KO_DATA,
   ...KO_RELEASE_NOTES,

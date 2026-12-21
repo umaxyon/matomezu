@@ -13,7 +13,7 @@ import {
 } from "../e2e/text-widths"
 import { textWidth } from "../web/src/plugins/base"
 import { goBuild } from "./go-build"
-import { copyBaseFiles, webBuild } from "./web-build"
+import { copyPluginFiles, webBuild } from "./web-build"
 
 const run = async (cmd: string[]) => {
   const code = await Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" }).exited
@@ -22,7 +22,7 @@ const run = async (cmd: string[]) => {
 
 rmSync("e2e/.dist", { recursive: true, force: true })
 await run(webBuild("e2e/.dist", "production"))
-copyBaseFiles("e2e/.dist")
+copyPluginFiles("e2e/.dist")
 await run(["bun", "scripts/fonts.ts", "copy", "e2e/.dist/fonts"])
 await run(["bun", "scripts/emoji.ts", "copy", "e2e/.dist"])
 const built = await goBuild({ out: "e2e/.matomezu", tags: ["e2e"] })

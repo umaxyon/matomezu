@@ -183,6 +183,7 @@ function addPlugins(to: MatomezuInstance, loaded: Loaded): StartupCause[] {
 function filesHostsOf(client: HostClient): Pick<StoreOptions, "pluginFilesHost" | "assetsHost"> {
   return {
     pluginFilesHost: {
+      image: (plugin, file) => client.readPluginImage(plugin, file),
       url: (plugin, path) => client.pluginFileUrl(plugin, path),
       read: (plugin, path) => client.readPluginFile(plugin, path),
     },

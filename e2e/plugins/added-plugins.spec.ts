@@ -625,3 +625,95 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   })
   await expect.poll(async () => (await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2"])
 })
+
+test("追加プラグインのマニュアルを開き、同梱した静止画だけを描く", async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), "matomezu-guide-"))
+  temps.push(dir)
+  cpSync(resolve("test/added-plugins/ex1"), dir, { recursive: true })
+  cpSync(resolve("web/src/plugins/base/files/birds/inko/face.png"), join(dir, "files/bird.png"))
+  writeFileSync(join(dir, "files/broken.png"), "<svg/>")
+  const images = ["bird", "broken"].map(name => ({
+    id: `ex1:${name}`,
+    enum: "@matomezu/bundled-image:image",
+    title: "ex1:sayHello",
+    aiDescription: "Example",
+    data: { file: `${name}.png` },
+  }))
+  const slide = images.map((v, i) => ({
+    id: `picture-${i}`,
+    x: 60 + 300 * i,
+    y: 60,
+    item: "@matomezu/bundled-image:shape-bundled-image",
+    props: { image: v.id, area: { x: 0, y: 0, w: 100, h: 100 }, scale: 2 },
+  }))
+  const type = "@matomezu/slide-page:slide"
+  const leaf = {
+    id: "intro",
+    title: "Intro",
+    type,
+    fields: { paper: "@matomezu/base:ratio-16x9", orientation: "landscape", slide },
+  }
+  const manual = {
+    id: "ex1:guide",
+    enum: "@matomezu/manual:manual",
+    title: "ex1:sayHello",
+    aiDescription: "Example",
+    data: {
+      version: 1,
+      editions: {
+        en: { title: "Bird guide", pages: [{ id: "slides", title: "Slides", pageType: type, pages: [leaf] }] },
+      },
+    },
+  }
+  const engine = join(dir, "index.ts")
+  writeFileSync(
+    engine,
+    readFileSync(engine, "utf8").replace(
+      "kit.plugin({",
+      `kit.plugin({ enumValues: ${JSON.stringify([...images, manual])},`,
+    ),
+  )
+  await installAll(page, dir)
+  await page.goto("/")
+  await openLibraryScreen(page)
+  await page
+    .getByRole("list", { name: "書庫 の中身" })
+    .getByRole("button", { name: "マニュアル", exact: true })
+    .dblclick()
+  await page
+    .getByRole("list", { name: "マニュアル の中身" })
+    .getByRole("button", { name: /Bird guide/ })
+    .dblclick()
+  const picture = page.locator('img[src^="blob:"]:visible').first()
+  await expect(picture).toBeVisible()
+  await expect.poll(() => picture.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
+
+  // 手元のスライドには同じ画像の id を残す。提供元を外してもページを開け、再び有効にすれば絵が戻る。
+  const copy = { kind: "page", id: "copy", title: "Copy", type, ...leaf.fields, slide: slide.slice(0, 1) }
+  const book = {
+    id: "copy-book",
+    title: "Copy",
+    lineup: [{ kind: "binder", id: "copy-slides", title: "Slides", pageType: type, lineup: [copy] }],
+  }
+  expect((await page.request.put(`/api/books-for-test/${book.id}`, { data: { book, base: 0 } })).ok()).toBe(true)
+  for (const enabled of [false, true]) {
+    await page.goto("about:blank")
+    const result = await page.request.post("/api/enable-plugins-for-test", {
+      data: { ids: enabled ? ["ex2", "ex1"] : ["ex2"] },
+    })
+    expect(result.ok()).toBe(true)
+    await page.goto(bookScreenUrl(book.id, copy.id))
+    if (enabled) {
+      await expect(picture).toBeVisible()
+      await page.locator('[data-item="picture-0"]').click()
+      await page.keyboard.press("ControlOrMeta+c")
+      await page.keyboard.press("ControlOrMeta+v")
+      await expect(page.locator('[data-item] img[src^="blob:"]')).toHaveCount(2)
+      await pickFromMenu(page, "印刷プレビュー")
+      await expect(page.locator('[data-sheet] img[src^="blob:"]').first()).toBeVisible()
+    } else {
+      await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
+    }
+  }
+})

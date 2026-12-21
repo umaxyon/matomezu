@@ -5,6 +5,7 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { DE_ART } from "./art"
 import { DE_BASE } from "./base"
 import { DE_BOX } from "./box"
+import { DE_BUNDLED_IMAGE } from "./bundled-image"
 import { DE_CLASS_ER } from "./class-er"
 import { DE_CONTROL_CENTER } from "./control-center"
 import { DE_CORE } from "./core"
@@ -60,6 +61,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_HTML,
   ...DE_QUESTION,
   ...DE_SLIDE_PAGE,
+  ...DE_BUNDLED_IMAGE,
   ...DE_IMAGE,
   ...DE_DATA,
   ...DE_RELEASE_NOTES,
