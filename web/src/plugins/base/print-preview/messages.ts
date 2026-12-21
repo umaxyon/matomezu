@@ -9,6 +9,8 @@ export const PRINT_PREVIEW_MESSAGES = defineMessages({
   "Fit all": { en: "Fit all", ja: "全体" },
   Pages: { en: "Pages", ja: "ページ" },
   "Fit to width": { en: "Fit to width", ja: "幅に合わせる" },
+  "Print range": { en: "Print range", ja: "印刷範囲" },
+  "Select all": { en: "Select all", ja: "全部を選ぶ" },
   "Nothing to print": { en: "Nothing to print", ja: "印刷できるものはありません" },
   "Fix the boxes that cross print areas": {
     en: "Fix the boxes that cross print areas",

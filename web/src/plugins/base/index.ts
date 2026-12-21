@@ -86,11 +86,14 @@ import {
   LIBRARY_COLUMNS,
   LIBRARY_CONTENTS_AROUND_KEY_SCOPE,
   LIBRARY_CONTENTS_KEY_SCOPE,
+  LIBRARY_ENTRY_COPY,
   LIBRARY_ENTRY_DUPLICATE,
   LIBRARY_ENTRY_LOCK,
   LIBRARY_ENTRY_MOVE,
   LIBRARY_ENTRY_OPEN,
   LIBRARY_ENTRY_OPEN_SPLIT,
+  LIBRARY_ENTRY_PASTE,
+  LIBRARY_ENTRY_PASTE_CLIPBOARD,
   LIBRARY_ENTRY_REMOVE,
   LIBRARY_ENTRY_RENAME,
   LIBRARY_ENTRY_TRASH,
@@ -387,6 +390,7 @@ import {
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
+  PRINT_PREVIEW_OF,
   PRINT_PREVIEW_OPEN,
   PRINT_PREVIEW_ORDER,
   PRINT_PREVIEW_PAGE_NAME,
@@ -1370,6 +1374,9 @@ export const BASE = defineBuiltin(
       LIBRARY_ENTRY_UNLOCK,
       LIBRARY_ENTRY_TRASH,
       LIBRARY_ENTRY_REMOVE,
+      LIBRARY_ENTRY_COPY,
+      LIBRARY_ENTRY_PASTE,
+      LIBRARY_ENTRY_PASTE_CLIPBOARD,
       LIBRARY_ENTRY_DUPLICATE,
       LIBRARY_ENTRY_MOVE,
       LIBRARY_TREE_MOVE,
@@ -1384,6 +1391,7 @@ export const BASE = defineBuiltin(
       LEFT_SIDE_PANEL_CLOSE,
       WIDE_SEARCH_TOGGLE,
       PRINT_PREVIEW_OPEN,
+      PRINT_PREVIEW_OF,
       PRINT_PREVIEW_FIT,
       PRINT,
       ...SEARCH_COMMANDS,
@@ -1826,6 +1834,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-entry-trash": typeof LIBRARY_ENTRY_TRASH
     "@matomezu/base:library-entry-remove": typeof LIBRARY_ENTRY_REMOVE
     "@matomezu/base:library-entry-duplicate": typeof LIBRARY_ENTRY_DUPLICATE
+    "@matomezu/base:library-entry-copy": typeof LIBRARY_ENTRY_COPY
+    "@matomezu/base:library-entry-paste": typeof LIBRARY_ENTRY_PASTE
+    "@matomezu/base:library-entry-paste-clipboard": typeof LIBRARY_ENTRY_PASTE_CLIPBOARD
     "@matomezu/base:screen-toggle": typeof SCREEN_TOGGLE
     "@matomezu/base:book-screen-close": typeof BOOK_SCREEN_CLOSE
     "@matomezu/base:split-back": typeof SPLIT_BACK
@@ -1872,6 +1883,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-book-settings": typeof PAGE_BOOK_SETTINGS
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS
     "@matomezu/base:print-preview-open": typeof PRINT_PREVIEW_OPEN
+    "@matomezu/base:print-preview-of": typeof PRINT_PREVIEW_OF
     "@matomezu/base:print-preview-fit": typeof PRINT_PREVIEW_FIT
     "@matomezu/base:print": typeof PRINT
     "@matomezu/base:settings-set": typeof SETTINGS_SET_COMMAND

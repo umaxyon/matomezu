@@ -5,7 +5,7 @@
 // 初めから出ていなければ（AI が印刷プレビューで開いたときなど）、出す
 
 import { useEffect, useMemo, useRef } from "react"
-import { NO_STAGE, NOTHING_OPENED, extentOf as previewArea } from "../../../core/stage"
+import { NO_STAGE, NOTHING_OPENED, extentOf as previewArea, WHOLE_RANGE } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
 import type { StageView } from "../../../core/workspace"
 import type { MatomezuState } from "../../../store/state"
@@ -64,14 +64,15 @@ export function usePreviewFit(id: string, stage: StageView | typeof NO_STAGE, sh
   const openPanel = useOpenRightSidePanelAt()
   const seen = useRef(false) // 右サイドパネルに中身を出したか
   const opened = stage === NO_STAGE || stage.opened === NOTHING_OPENED ? null : stage.opened
-  // 印刷区画の境目をまたいだ形を直してもらうタイプで、またいだ形があれば（AI が印刷プレビューで開いた・開いている間に AI が動かした）、
-  // 印刷プレビューを閉じて、それを知らせる右サイドパネルを開く（フッタメニューのボタンと同じ）
+  // 印刷区画の境目をまたいだ形を直してもらうタイプで、印刷範囲の中にまたいだ形があれば（AI が印刷プレビューで開いた・開いている間に AI が動かした・
+  // 印刷範囲にまたいだ形のある物を入れた）、印刷プレビューを閉じて、それを知らせる右サイドパネルをその印刷範囲で開く（フッタメニューのボタンと同じ）
   const crossing = useMemo(() => !!shownEntry && hasCrossing(catalog, shownEntry), [catalog, shownEntry])
+  const range = stage === NO_STAGE ? WHOLE_RANGE : stage.printRange
   useEffect(() => {
-    if (!crossing || !opened) return
+    if (!crossing || !opened || !shownEntry) return
     closePrintPreview(id)
-    openPanel(id, printCheckOpen(opened.outermost.id))
-  }, [crossing, id, opened, closePrintPreview, openPanel])
+    openPanel(id, printCheckOpen(shownEntry.id, range))
+  }, [crossing, id, opened, shownEntry, range, closePrintPreview, openPanel])
   useEffect(() => {
     if (crossing) return
     if (shown) seen.current = true
