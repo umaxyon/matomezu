@@ -2,7 +2,7 @@ import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { expect, test } from "@playwright/test"
 
-const site = pathToFileURL(resolve("site/index.html")).href
+const site = pathToFileURL(resolve("site/original.html")).href
 
 test("公式サイトをオフラインで開き、日英の本文と画面例を切り替える", async ({ page }) => {
   await page.context().setOffline(true)
