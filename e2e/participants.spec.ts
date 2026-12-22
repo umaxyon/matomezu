@@ -179,6 +179,8 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await openFirstBook(page)
   const welcome = await accept(page, "e2e-link-first-project", "sub4_work")
   await expect(welcome).toContainText("matomezu へようこそ")
+  const width = () => welcome.evaluate(el => el.getBoundingClientRect().width)
+  const firstWidth = await width()
   const make = welcome.getByRole("button", { name: "作る" })
   await expect(make).toBeDisabled()
   // 主ボタンは［作る］で、［閉じる］はふつうのボタン
@@ -189,16 +191,37 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await make.click()
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
   await expect(welcome.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
+  expect(await width()).toBe(firstWidth)
+  // 段名・作成の知らせ・選択肢の文はそれぞれ 1 行で、操作ボタンも同じ高さに並ぶ
+  const lines = welcome.getByText(/^(Git の使い方|プロジェクト「はじめての」|チケット毎に)/)
+  await expect(lines).toHaveCount(4)
+  for (const line of await lines.all()) {
+    expect(await line.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(2)
+  }
+  const buttons = welcome.getByRole("button", { name: /^(ワークフローを見る|キャンセル|確定)$/ })
+  await expect(buttons).toHaveCount(3)
+  const bounds = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect()))
+  expect(Math.max(...bounds.map(b => b.top))).toBeLessThan(Math.min(...bounds.map(b => b.bottom)))
+  const viewport = page.viewportSize()
+  if (viewport) {
+    await page.setViewportSize({ width: 320, height: viewport.height })
+    expect(await width()).toBeLessThanOrEqual(320)
+    expect(await welcome.evaluate(el => el.scrollWidth)).toBe(await welcome.evaluate(el => el.clientWidth))
+    await page.setViewportSize(viewport)
+  }
   await welcome.getByRole("button", { name: "確定", exact: true }).click()
   // 用語集の段: ［使う］で用語集を On にして、管理者の段へ
   const use = welcome.getByRole("button", { name: "使う", exact: true })
   await expect(use).toHaveClass(/submit/)
+  expect(await width()).toBe(firstWidth)
   await use.click()
   await expect(welcome).toContainText("プロジェクト用語集を使います。")
   // 管理者の段: 参加で管理者になった事を知らせ、［次へ］で完了の段へ
   await expect(welcome).toContainText("sub4_work が管理者になりました。")
+  expect(await width()).toBe(firstWidth)
   await welcome.getByRole("button", { name: "次へ" }).click()
   await expect(welcome).toContainText("準備ができました！")
+  expect(await width()).toBe(firstWidth)
   await expect(welcome.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
   await expect
     .poll(async () =>
@@ -215,6 +238,7 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   const next = await accept(page, "e2e-link-first-project-2", "sub5_work")
   await expect(next).toContainText("が参加しました")
   await expect(next).not.toContainText("matomezu へようこそ")
+  expect(await next.evaluate(el => el.getBoundingClientRect().width)).toBeLessThan(firstWidth)
   await expect(next.getByRole("button", { name: "閉じる" })).toHaveClass(/submit/)
 })
 
