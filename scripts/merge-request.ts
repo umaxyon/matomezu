@@ -10,7 +10,8 @@
 // 進め方
 //   1. 頼める状態か（refusal）と宛先（addresseeRefusal）を確かめる。integration が無ければ main から作る
 //   2. 頼みを並べ（request-store.ts の place。同じ sha は 1 つにまとめ、まだ入れ始めていない同じブランチの古い頼みは置き換える）、
-//      片付け役（merge-runner.ts）が動いていなければ起こして終わる。片付け役が古い順に下の integrate で入れ、結果を書く。
+//      片付け役（merge-runner.ts）が動いていなければ起こして終わる。片付け役が下の integrate で入れ、結果を書く
+//      （落ちたテストの直しを先に、ほかは古い順）。
 //      結果はテスターが見張り（merge-results.ts）で読み、頼んだワークルームへ matomezu のメッセージで送る
 // integrate（片付け役が流す）
 //   1. 確かめのロック（precheckLock）を持ち、確かめの worktree（main の worktree の隣の matomezu-precheck）で、integration の先頭に
@@ -69,7 +70,7 @@ import {
 } from "./request-store"
 import { transcriptOf, workroomOf } from "./sessions"
 import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
-import { knownFailures, knownKey, testerStopped } from "./tester"
+import { fixOfRed, knownFailures, knownKey, testerStopped } from "./tester"
 import { selectUnitTests, TEST_ROOTS } from "./unit-select"
 
 export type Situation = {
@@ -436,7 +437,7 @@ async function request(argv: string[]): Promise<number> {
   }
   const now = new Date()
   const r: Queued = { id: requestId(now, sha), branch, sha, worktree: dir, at: now.toISOString(), addressee }
-  const placed = place(common, r, (x, y) => isAncestor(dir, x, y))
+  const placed = place(common, r, (x, y) => isAncestor(dir, x, y), fixOfRed(dir))
   if (!runnerRunning(common)) await startRunner(main, dir)
   console.log(placedText(placed, short(sha)))
   const stopped = watchStopped(common, now)

@@ -11,7 +11,8 @@
 //      integration にそのマージを戻すコミットを積み、reverted を書き出す。戻せなければ red に stuck の印を付けて残し、stuck を書き出す
 //      （戻し直さない。main_manager が直すか戻して、先頭で通れば消える）
 //   3. プロジェクト用語集が変わっていれば、integration に書き出しを積む（glossary-export.ts）。書き出しだけではテストを流さず、bisect の地点にもしない。
-//      integration の先頭が前に流した先頭と同じなら、動くか期限が来るまで待つ
+//      integration の先頭が前に流した先頭と同じなら、動くか期限が来るまで待つ。
+//      red の直し（同じチケットの頼み）が列にある間も待つ
 //   4. 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出して終わる（チケットをテスト中へ）。テストは次の回
 //   5. テストのロック（queueLock）を持って、先頭で全部のテストを流す（merge-queue.ts の testAll。落ちたテストは 1 回流し直す）
 //   6. 流し直しても落ちた物（本物）が無ければ、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
@@ -75,6 +76,7 @@ import {
   testAll,
   UNREAD,
 } from "./merge-queue"
+import { type Queued, queued, writeAtomic } from "./request-store"
 import { describe, type Failure, type StepResult } from "./step-failures"
 
 // 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
@@ -345,14 +347,22 @@ export function loadState(common: string): TesterState {
 }
 
 function saveState(common: string, s: TesterState): void {
-  mkdirSync(testerDir(common), { recursive: true })
-  writeFileSync(stateFile(common), JSON.stringify(s, null, 2))
+  writeAtomic(stateFile(common), s)
 }
 
 // 今わかっている落ちたテスト（red と main の側の落ち）。merge-request.ts の確かめが数えない
 export const knownFailures = (common: string): Failure[] => {
   const s = loadState(common)
   return [...s.red.flatMap(r => r.failures), ...s.mainSide]
+}
+
+// 落としたと決めた頼み（red）の直しか（同じチケットの頼み）を見分ける物。片付け役が先に入れ、テスターが待つ。
+// dir は main と integration の見える worktree
+export function fixOfRed(dir: string, state = loadState(commonDir(dir))): (r: Queued) => boolean {
+  if (state.red.length === 0) return () => false
+  const reds = new Set(state.red.map(r => r.merge))
+  const broken = entriesBetween(dir, "refs/heads/main", INTEGRATION_REF).filter(e => reds.has(e.sha))
+  return r => broken.some(e => sameTicket(e.addressee, r.addressee))
 }
 
 // ---- 流す ----
@@ -537,7 +547,7 @@ type Waited =
   | { kind: "overdue"; overdue: Overdue }
   | { kind: "moved"; tip: string }
 
-// 期限を過ぎた red か、期限を過ぎた持ち主の居ない落ちが出るか、先頭が前に流した先頭から動くまで待つ。
+// 期限を過ぎた red か、期限を過ぎた持ち主の居ない落ちが出るか、先頭が前に流した先頭から動く（red の直しが並んでいれば、それが列から無くなる）まで待つ。
 // 流しきれなかった先頭は、流し直す時刻が来るまで待つ
 async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Promise<Waited> {
   for (;;) {
@@ -584,7 +594,9 @@ async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Pro
       }
     }
     const waiting = state.retry?.tip === tip && now.getTime() < Date.parse(state.retry.at)
-    if (tip !== state.tested && !waiting) return { kind: "moved", tip }
+    // red の直しが並んでいれば、入るか断られるまで待つ（入る前の先頭は落ちると分かっている。待つ間も上で期限を見る）
+    const fixQueued = queued(commonDir(o.main)).some(fixOfRed(o.main, state))
+    if (tip !== state.tested && !waiting && !fixQueued) return { kind: "moved", tip }
     await d.sleep(o.pollMs)
   }
 }

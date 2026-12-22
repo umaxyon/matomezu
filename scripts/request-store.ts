@@ -1,4 +1,4 @@
-// 取り込みの頼みと、その結果の置き場。merge-request.ts が頼みを並べ、merge-runner.ts が古い順に入れて結果を書き、
+// 取り込みの頼みと、その結果の置き場。merge-request.ts が頼みを並べ、merge-runner.ts が queued の順に入れて結果を書き、
 // merge-results.ts が結果を書き出してテスターが頼んだワークルームへ送る（テスターの手順）。
 //   <共通 dir>/merge-queue/requests/q-<id>.json  並んでいる頼み（入れ始めたら started）
 //   <共通 dir>/merge-queue/results/<id>.json     入れた・断った結果（送り終えたと知らされたら消す）
@@ -48,15 +48,17 @@ const QUEUED = /^q-.+\.json$/
 
 const fileOf = (common: string, id: string) => join(requestsDir(common), `q-${id}.json`)
 
-function writeAtomic(path: string, value: unknown): void {
+// 書きかけを読まれないように、別の名前で書いてから置き換える
+export function writeAtomic(path: string, value: unknown): void {
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.tmp`
   writeFileSync(tmp, JSON.stringify(value))
   renameSync(tmp, path)
 }
 
-// 並んでいる頼み（古い順）。読めない物は消す
-export function queued(common: string): Queued[] {
+// 並んでいる頼み。入れ始めた物、先に入れる物（isFix。落ちたテストの直し）、ほかの順で、それぞれ古い順。読めない物は消す
+export function queued(common: string, isFix: (r: Queued) => boolean = () => false): Queued[] {
+  const rank = (r: Queued) => (r.started ? 0 : isFix(r) ? 1 : 2)
   const dir = requestsDir(common)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
@@ -70,7 +72,7 @@ export function queued(common: string): Queued[] {
         return []
       }
     })
-    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+    .sort((a, b) => rank(a) - rank(b) || a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
 }
 
 // 頼みを並べた答え。ahead は前に並んでいる数（入れている物も数える）
@@ -79,9 +81,14 @@ export type Placed =
   | { kind: "same"; ahead: number }
   | { kind: "replaced"; ahead: number; old: string }
 
-// isAncestor(a, b) は a が b の祖先か
-export function place(common: string, r: Queued, isAncestor: (a: string, b: string) => boolean): Placed {
-  const all = queued(common)
+// isAncestor(a, b) は a が b の祖先か。isFix は queued の物
+export function place(
+  common: string,
+  r: Queued,
+  isAncestor: (a: string, b: string) => boolean,
+  isFix?: (r: Queued) => boolean,
+): Placed {
+  const all = queued(common, isFix)
   const ahead = (id: string) => all.findIndex(q => q.id === id)
   const same = all.find(q => q.sha === r.sha)
   if (same) return { kind: "same", ahead: ahead(same.id) }
@@ -101,7 +108,7 @@ export function place(common: string, r: Queued, isAncestor: (a: string, b: stri
     return { kind: "replaced", ahead: ahead(old.id), old: old.sha }
   }
   writeAtomic(fileOf(common, r.id), r)
-  return { kind: "queued", ahead: all.length }
+  return { kind: "queued", ahead: queued(common, isFix).findIndex(q => q.id === r.id) }
 }
 
 export function markStarted(common: string, r: Queued, now = new Date()): Queued {
