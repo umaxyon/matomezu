@@ -22,6 +22,8 @@ type aiClient struct {
 	aliases []string   // コマンドの引数で、name の代わりに受ける名前（AI のプログラムのコマンドの名前など）
 	title   string     // 利用者に見せる AI のプログラムの名前
 	remove  [][]string // プラグインを外すコマンド（並びは打つ順。最初の語が AI のプログラムのコマンド）
+	// afterRemove は、プラグインを外したあとに、入れたときに利用者の設定へ書いた物を消し、利用者に伝える文を返す（nil なら何もしない）
+	afterRemove func() []string
 	// packageFolder は、npm の matomezu のパッケージの中のプラグインのフォルダ（matomezu plugin-path が答える。AI のプログラムが npm から入れるなら空）
 	packageFolder string
 	// pluginRootEnvs・partManifest は、部品の行に渡る部品の場所の環境変数（AI のプログラムか部品が入れる）と、その下の、部品の版を書いたファイル（部品の版を読む。読めなければ空）
@@ -96,7 +98,7 @@ var aiClients = []aiClient{
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 	{
-		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, hookFailed: antigravityPartFailed, run: antigravityRun,
+		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
