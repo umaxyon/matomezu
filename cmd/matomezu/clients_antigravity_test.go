@@ -147,7 +147,7 @@ func TestAntigravityHookBodies(t *testing.T) {
 		path, key string
 		value     any
 	}{
-		{"api/ai/model", "model", "gemini-4-neon-high"},
+		{"api/ai/model", "model", "gemini-4-neon"},
 		{"api/ai/context-use", "contextUse", "unknown"},
 		{"api/ai/context-use", "event", "tool-used"},
 		{"api/ai/context-use", "event", "turn-ended"},
@@ -215,10 +215,10 @@ func TestAntigravityModelOnlyWhenChanged(t *testing.T) {
 	var models []any
 	for _, c := range *calls {
 		if c.path == "api/ai/model" {
-			models = append(models, c.body["model"])
+			models = append(models, c.body["model"], c.body["effort"])
 		}
 	}
-	if !slices.Equal(models, []any{"gemini-4-neon-high", "gemini-4-neon-low", "gemini-4-neon-low"}) {
+	if !slices.Equal(models, []any{"gemini-4-neon", "high", "gemini-4-neon", "low", "gemini-4-neon", "low"}) {
 		t.Errorf("models %v", models)
 	}
 }

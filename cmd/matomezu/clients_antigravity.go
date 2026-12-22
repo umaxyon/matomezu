@@ -242,12 +242,14 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	return agyprogram.Empty
 }
 
-// sendModel は、会話のモデルを常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
+// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
 func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 	api := h.api("api/ai/model")
 	if api == nil || hook.SessionID == "" || in.ModelName == "" {
 		return
 	}
+	model, effort := agyprogram.SplitModel(in.ModelName)
+	hook.Model, hook.Effort = model, &effort
 	sendModel(hook, api)
 	agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
 }

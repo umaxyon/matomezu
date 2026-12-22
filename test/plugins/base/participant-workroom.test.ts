@@ -46,8 +46,9 @@ test("画面に出すモデルは、フックが知らせたモデルを先に�
 
 test("参加要求の中身のモデルも、フックが知らせたモデルを先に、無ければ AI が名乗ったモデル", () => {
   const p = { id: "a", ai: "antigravity-client", model: "Gemini", env: "wsl", sessionName: "" } as never
-  const values = (live?: { model?: string }) => requestRows(p, live, key => key).map(r => r.value)
+  const values = (live?: { model?: string; effort?: string }) => requestRows(p, live, key => key).map(r => r.value)
   expect(values({ model: "gemini-4-neon" })).toEqual(["antigravity-client", "gemini-4-neon", "wsl"])
+  expect(values({ model: "gemini-4-neon", effort: "high" })[1]).toBe("gemini-4-neon · high")
   expect(values()).toEqual(["antigravity-client", "Gemini", "wsl"])
 })
 
