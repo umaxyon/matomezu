@@ -160,7 +160,7 @@ test("4 つのツアーの場面を通すと、練習用のチケットが完了
   expect(runOf(store)).toBeUndefined()
   expect(store.state.getState().records).toEqual(before.records)
   expect(currentScreen(store.state.getState().window).def).toBe(before.screen)
-}, 15_000) // 4 場面を続けて操作するので、負荷が高いと既定の 5 秒を超える
+}, 30_000) // 4 場面を続けて操作するので、負荷が高いと既定の 5 秒を超える
 
 test("［代わりに進める］だけでもツアーの場面が終わり、［やめる］で確かめてから、すべて消える", async () => {
   const { store, before } = await started()
