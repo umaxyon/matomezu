@@ -13,6 +13,7 @@
 import { Database } from "bun:sqlite"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { envPerFolder } from "./bun-env"
 import { DEV_HEAD } from "./dev-follow"
 import { commonDir, git } from "./git-main"
 import { inSlice } from "./mem-cap"
@@ -134,8 +135,12 @@ if (import.meta.main) {
   }
   if (!existsSync(join(worktree, "node_modules"))) {
     if (
-      (await Bun.spawn(["bun", "install", "--frozen-lockfile"], { cwd: worktree, stdout: "inherit", stderr: "inherit" })
-        .exited) !== 0
+      (await Bun.spawn(["bun", "install", "--frozen-lockfile"], {
+        cwd: worktree,
+        env: envPerFolder(),
+        stdout: "inherit",
+        stderr: "inherit",
+      }).exited) !== 0
     )
       process.exit(1)
   }
@@ -156,7 +161,7 @@ if (import.meta.main) {
 
   const dev = Bun.spawn(inSlice(["bun", "scripts/dev.ts", "--port", String(PORT)], "tests"), {
     cwd: worktree,
-    env: { ...process.env, MATOMEZU_LOOPBACK_ONLY: "1" },
+    env: { ...envPerFolder(), MATOMEZU_LOOPBACK_ONLY: "1" },
     stdout: "inherit",
     stderr: "inherit",
   })
