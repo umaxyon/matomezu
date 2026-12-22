@@ -4,14 +4,24 @@
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 import { NO_ROW_TITLE, NOT_TITLED, type TitledShownRow } from "../library/shown-row-defs"
-import { examplesOf } from "./examples"
+import { type Example, examplesOf } from "./examples"
 
 const EXAMPLES_ID = kit.name("examples")
 
 // タイプ type の行の id と、行の id からタイプ（タイプの行でなければ undefined）
-const typeRowId = (type: string): string => `${EXAMPLES_ID}/${type}`
+export const typeRowId = (type: string): string => `${EXAMPLES_ID}/${type}`
 export const typeOfRow = (id: string): string | undefined =>
   id.startsWith(`${EXAMPLES_ID}/`) ? id.slice(EXAMPLES_ID.length + 1) : undefined
+
+// 選んだ行 picked が見せる物: 作例の行ならその作例、作例のあるタイプの行ならそのタイプ、ほか（選んでいない・外したプラグインの行）は全部
+export const ALL_EXAMPLES = "all"
+export type PickedExamples = { example: Example } | { type: string } | typeof ALL_EXAMPLES
+export function pickedExamplesOf(examples: readonly Example[], picked: string): PickedExamples {
+  const example = examples.find(e => e.def.id === picked)
+  if (example) return { example }
+  const type = typeOfRow(picked)
+  return type !== undefined && examples.some(e => e.type === type) ? { type } : ALL_EXAMPLES
+}
 
 export const EXAMPLES_FOLDER = kit.defineSystemFolder({
   id: "examples",
