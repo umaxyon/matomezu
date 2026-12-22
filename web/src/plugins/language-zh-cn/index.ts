@@ -95,6 +95,8 @@ const SIMPLIFIED_CHINESE = kit.defineLanguagePack({
   lang: "zh-CN",
   name: "简体中文",
   messages: MESSAGES,
+  // 日本語の字体（スキンの字体）より前に置き、漢字を簡体字の字形で出す（Windows・macOS・Linux の順）
+  screenFonts: ["Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC"],
   alsoFor: ["zh", "zh-Hans", "zh-SG"],
 })
 

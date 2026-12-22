@@ -281,6 +281,9 @@ test("ワークルームの枠を鳥ツールで囲むと、枠の後ろへス�
   const to = { x: from.x + 520, y: from.y + 100 }
   // 列の中をスクロールすると見えるカードが、囲む四角の中の、ワークルームの枠の後ろにある
   const hidden = page.locator("[data-card]", { hasText: "並ぶカード4" })
+  await hidden.evaluate((el, y) => {
+    el.parentElement!.scrollTop += el.getBoundingClientRect().y - y
+  }, from.y + 12)
   const behind = (await hidden.boundingBox())!
   expect(behind.y).toBeGreaterThan(from.y)
   expect(behind.y + behind.height).toBeLessThan(to.y)

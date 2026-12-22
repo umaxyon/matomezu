@@ -7,14 +7,18 @@ import (
 	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/process"
 )
 
@@ -168,5 +172,33 @@ func TestDeliverCommandFromTheCommandLine(t *testing.T) {
 	}
 	if got := deliverCommand(c.MCP.Deliver); strings.Join(got, " ") != "/bin/m codex deliver" {
 		t.Fatalf("mcp = %q", got)
+	}
+}
+
+// 通り道がつながるたびに、そのとき開いている会話を調べて伝え、確かめられなければ何も伝えない
+func TestTellOpened(t *testing.T) {
+	var got []aiwire.Opened
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var o aiwire.Opened
+		_ = json.NewDecoder(r.Body).Decode(&o)
+		got = append(got, o)
+	}))
+	defer srv.Close()
+	s := &home.Server{URL: srv.URL + "/"}
+	open := []string{"S1"}
+	c := &watchCmd{Host: "42", Opened: &openedLook{sessions: func() []string { return open }, waits: []time.Duration{0}, endWithHost: true}}
+	c.tellOpened(t.Context(), s)
+	if len(got) != 1 || got[0].Host != "42" || !slices.Equal(got[0].Sessions, []string{"S1"}) || !got[0].EndWithHost {
+		t.Fatalf("open: %+v", got)
+	}
+	open = nil
+	c.tellOpened(t.Context(), s)
+	if len(got) != 1 {
+		t.Fatalf("not open: %+v", got)
+	}
+	open = []string{"S1"}
+	c.tellOpened(t.Context(), s)
+	if len(got) != 2 {
+		t.Fatalf("connected again: %+v", got)
 	}
 }

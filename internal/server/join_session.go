@@ -195,7 +195,7 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 
 // followHost は、セッション sessionID に結ばれた参加者 id の送り先エッジを、そのセッションを動かす AI のプログラム p に移す
 // （Claude Desktop は、会話の途中で CLI を --resume で起動し直し、/clear でも CLI ごと替える。どちらもプロセス id が変わる）。
-// 移すのは、p のプロセス id が分かって今の送り先エッジと違うプログラムで、今その参加者に届く起こす知らせの通り道が無く、送り先エッジのセッションが sessionID か空か、前の会話から移したところ（moved）のときだけ
+// 移すのは、p のプロセス id が分かって今の送り先エッジと違うプログラムで、今その参加者に届く起こす知らせの通り道が無く、送り先エッジのセッションが sessionID か空か、前の会話から移したところか、AI のプログラムが今そのセッションを開いていると伝えたところ（moved）のときだけ
 // （端末の /clear は同じプロセスのまま、起こす知らせの通り道は AI のプログラムを立てたときのセッション id で開いているので、移すと届かなくなる）。
 // p が今の送り先エッジと同じプログラムで、送り先エッジに範囲の印が無ければ、印だけ書き足す。
 // 移すときは、古いプロセスで退室の見張りをしないよう、セッションと同じだけ生きるプロセスの印を消す（次の MCP の呼び出しが名乗り直す）。h.mu を持って呼ぶ
@@ -218,7 +218,7 @@ func (h *Hub) followHost(id, sessionID string, p aiProgram, moved bool) {
 	n.WakeHost, n.WakeHostSpace, n.WakeSession = p.Host, p.Space, sessionID
 	n.SessionPid, n.SessionPidSpace, n.Ended = "", "", false
 	h.participantNotes[id] = n
-	logWake("participant %s is reached at host %q, space %q, session %q (hook)", id, p.Host, p.Space, sessionID)
+	logWake("participant %s is reached at host %q, space %q, session %q", id, p.Host, p.Space, sessionID)
 	h.noteWakesLocked()
 	h.signalWakes(id)
 }

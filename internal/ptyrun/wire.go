@@ -23,6 +23,9 @@ import (
 type Options struct {
 	// Noted は、中のフックが出来事を知らせるたびに呼ぶ（出来事 event・セッション id session・AI のプログラムのプロセス id host。分からない物は空）
 	Noted func(event Event, session, host string)
+	// Reopened は、AI のプログラム（プロセス id host）が開き直した前の会話のセッション id を調べる（無い・決まらないなら空）。
+	// 中の MCP が起動を知らせ（セッション id の無い出来事）、フックの知らせがまだ無いときに、Noted より先に呼ぶ。nil なら調べない
+	Reopened func(host string) string
 	// Clears は、中の AI のプログラムの会話を空にするコマンド（利用者がこれを送ったあとは、起こす知らせを新しい会話に打つ）
 	Clears []string
 	// Keeps は、中の AI のプログラムの会話を替えないコマンド（利用者がこれを送っても、どの会話かを忘れない。開いた画面は PromptShown で閉じたのを見る）。
