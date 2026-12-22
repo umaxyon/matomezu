@@ -31,7 +31,7 @@ type antigravityCmd struct {
 }
 
 // agyDevRoot は、Antigravity から呼ばれた matomezu が使う開発の常駐のリポジトリの根（無ければ空）: 開いているフォルダ dir が matomezu のリポジトリの中ならその根、
-// そうでなければ、この実行ファイル exe が開発の常駐の物ならその根。デスクトップ版は、サイドカーをプラグインのフォルダで、フックを会話の作業用のフォルダで立てるので、
+// そうでなければ、この実行ファイル exe が開発の常駐の物ならその根。デスクトップ版は、MCP とサイドカーをプラグインのフォルダで立て、フックの入力の cwd も会話の作業用のフォルダになるので、
 // フォルダだけでは MCP・フック・サイドカーが同じ常駐にそろわない
 func agyDevRoot(dir, exe string) string {
 	if root := devRoot(dir); root != "" {
@@ -101,12 +101,13 @@ type antigravityMCPCmd struct{}
 
 // Run は、Antigravity の MCP を出す。CLI の本体（agy）は会話を 1 つずつ持つので、本体をセッションと同じだけ生きるプロセスとして名乗る
 // （/clear のあとの会話のフックで参加が移る）。デスクトップ版はハブがいくつもの会話を持つので名乗らない（agyprogram.SessionEndsWith）。
-// Antigravity は MCP を、起動したフォルダ（開いているプロジェクト）で立てるので、開発の常駐を使うかは、そこと実行ファイルで見分ける（agyDevRoot）
+// CLI は MCP を、起動したフォルダ（開いているプロジェクト）で、デスクトップ版はプラグインのフォルダで立てるので、開発の常駐を使うかは、そこと実行ファイルで見分ける（agyDevRoot）
 func (antigravityMCPCmd) Run() error {
 	wd, _ := os.Getwd()
 	c := antigravityMCP(sessionEndsWith(agyprogram.SessionEndsWith), wd)
 	if root := agyDevRoot(wd, selfExecutable()); root != "" {
 		useDev(root)
+		c.DevDir = root
 		c.serverFlags = devServerFlags(root)
 	}
 	return c.Run()
