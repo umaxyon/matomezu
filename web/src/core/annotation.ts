@@ -18,13 +18,16 @@ import { type Warning, warning } from "./warnings"
 export const NO_CONTENT = "none"
 
 // 鳥レンジ表示対象の種類のうち、レコードでない物の言葉（レコードは、その対象の定義の id）。データに残り AI にも見えるので変えない。
-// folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ。message は承認待ちの AI 間メッセージ（レコードでない）
+// folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ。message は承認待ちの AI 間メッセージ（レコードでない）。
+// pageType と example は、サンプルで見ているページのタイプと作例（id はどちらも定義の id）
 export const SHOWN_KINDS = {
   book: "book",
   page: "page",
   binder: "binder",
   folder: "folder",
   item: "item",
+  pageType: "page-type",
+  example: "example",
   message: "message", // 承認待ちの AI 間メッセージ。残っている鳥レンジを読むためで、答える画面は無い（AI に届いた事を知らせない）
 } as const
 

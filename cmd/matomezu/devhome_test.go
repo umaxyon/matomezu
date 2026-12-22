@@ -155,3 +155,46 @@ func TestDevStaleNote(t *testing.T) {
 		}
 	}
 }
+
+// 開いているフォルダがリポジトリの外でも、開発の常駐の実行ファイル（リンク越しでも）から呼ばれたら開発の常駐を使う。
+// 配る版・ほかの場所の実行ファイル・MATOMEZU_HOME があるときは使わない
+func TestAgyDevRootFromExecutable(t *testing.T) {
+	t.Setenv(home.EnvHome, "")
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	exe, other := devBinary(repo), filepath.Join(outside, "matomezu")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{exe, other} {
+		if err := os.WriteFile(path, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := agyDevRoot(outside, exe); got != repo {
+		t.Errorf("the development binary: %q, want %q", got, repo)
+	}
+	link := filepath.Join(t.TempDir(), "matomezu")
+	if err := os.Symlink(exe, link); err != nil {
+		t.Logf("no symlinks here: %v", err)
+	} else if got := agyDevRoot(outside, link); got != repo {
+		t.Errorf("a link to the development binary: %q, want %q", got, repo)
+	}
+	if got := agyDevRoot(outside, other); got != "" {
+		t.Errorf("another binary: %q, want none", got)
+	}
+	t.Setenv(home.EnvHome, outside)
+	if got := agyDevRoot(outside, exe); got != "" {
+		t.Errorf("with %s: %q, want none", home.EnvHome, got)
+	}
+	t.Setenv(home.EnvHome, "")
+	saved := version
+	t.Cleanup(func() { version = saved })
+	version = "1.2.3"
+	if got := agyDevRoot(outside, exe); got != "" {
+		t.Errorf("released build: %q, want none", got)
+	}
+}

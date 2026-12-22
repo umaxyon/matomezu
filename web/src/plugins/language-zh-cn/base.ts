@@ -590,6 +590,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Mail close request": "结束请求邮件",
   "@matomezu/base:Ask to close the current work": "请求结束当前工作",
   "@matomezu/base:Withdraw a close request": "撤回结束请求",
+  "@matomezu/base:No changes to deliver": "无待合入的更改",
+  "@matomezu/base:Already delivered": "已合入",
   "@matomezu/base:Close OK": "同意结束",
   "@matomezu/base:Could not close": "无法结束",
   "@matomezu/base:Close request asking": "询问中",

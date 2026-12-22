@@ -63,6 +63,7 @@ import {
   LibraryRenameDialog,
   PAGE_PLACE,
   SYSTEM_FOLDER_VIEW_CHECK,
+  type SystemFolderContent,
   UNREADABLE_NOTICE,
 } from "./library/ui"
 import type { MailActionsProps, MailMarkProps } from "./mail/ui"
@@ -762,6 +763,8 @@ declare module "../../core/catalog" {
     recordOpener?: RecordOpener
     // サブミットした問いの開き方のスロットに置く物の、問いを開く関数を返すフック（question-open/ui.ts）。開く作業の種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
     questionOpener?: QuestionOpener
+    // システムフォルダの中身の代わりに出すビューの、今見せている鳥レンジ表示対象（library/folder-view.tsx。defineSystemFolderView の content）
+    systemFolderContent?: SystemFolderContent
     // 入力補助パネルのスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
     textAssist?: TextAssist
     // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）

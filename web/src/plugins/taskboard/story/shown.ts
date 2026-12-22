@@ -2,7 +2,7 @@
 // タスクボードが見せている物（ストーリーの地図・プロジェクトボード・ストーリーのボード・ワークフロー）とそのチケット・ストーリーの矢印とその線・ストーリーの進捗・ストーリーの様子。
 // ほかのプロジェクトのストーリーを指しているチケットは、ここで「ストーリー無し」とする（消したストーリーは、消えた先の片付けでチケットから外れる。チケットの番号の見せ方は ticket/story-label）
 import { sectorPath } from "../../base"
-import { inDoneLane, inWorkingLane, UNSORTED } from "../project"
+import { inDoneLane, inOngoingLane, inWorkingLane, UNSORTED } from "../project"
 import { arrowRoute, nearRoute, type Point } from "./map-geometry"
 import { type Story, storyLabel } from "./story"
 import { arrowShape } from "./story-map"
@@ -206,13 +206,13 @@ export function pieSlicesOf(counts: readonly LaneCount[], r: number): (LaneCount
   })
 }
 
-type LanesOf = { doneLane?: string | undefined; workingLane?: string | undefined }
+type LanesOf = Parameters<typeof inOngoingLane>[0]
 
-// ストーリーの様子: 閉じた・進行中（チケットが 1 枚でも作業中のレーンか完了のレーンにある）・開始前（ほか。チケットが無いときも）
+// ストーリーの様子: 閉じた・進行中（チケットが 1 枚でも、始めた作業の続いているレーン（inOngoingLane）か完了のレーンにある）・開始前（ほか。チケットが無いときも）
 export type StoryState = "not-started" | "in-progress" | "closed"
 export function storyStateOf(story: Story, tickets: readonly { lane: string }[], project: LanesOf): StoryState {
   if (story.closed) return "closed"
-  return tickets.some(t => inWorkingLane(project, t.lane) || inDoneLane(project, t.lane))
+  return tickets.some(t => inOngoingLane(project, t.lane) || inDoneLane(project, t.lane))
     ? "in-progress"
     : "not-started"
 }

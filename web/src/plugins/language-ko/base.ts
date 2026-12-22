@@ -646,6 +646,8 @@ export const KO_BASE = {
   "@matomezu/base:Mail close request": "종료 요청 우편",
   "@matomezu/base:Ask to close the current work": "현재 작업의 종료 요청",
   "@matomezu/base:Withdraw a close request": "종료 요청 철회",
+  "@matomezu/base:No changes to deliver": "반영할 변경 사항 없음",
+  "@matomezu/base:Already delivered": "이미 반영됨",
   "@matomezu/base:Close OK": "종료 승인",
   "@matomezu/base:Could not close": "종료하지 못했습니다",
   "@matomezu/base:Close request asking": "요청 중",

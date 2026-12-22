@@ -38,7 +38,7 @@ export const ASSIGNMENT = kit.defineSubject({
   // チケットを閉じてよいか尋ねるとき: 確認を受ける時と、受けたときの Git から、OK のあと。申告は守りのとおり
   aiCloseRequestRules: {
     reads: [TICKET, WORKFLOW.id, kit.name("assignment")],
-    rulesFor: (workroom, work, read) => {
+    rulesFor: (workroom, work, read, status) => {
       const settings = settingsOfWork(work, read)
       const review = settings.review ?? "before"
       const assigned = ASSIGNED.safeParse(read.record(kit.name("assignment"), workroom)).data
@@ -48,11 +48,11 @@ export const ASSIGNMENT = kit.defineSubject({
       return {
         afterOk: "close",
         asksChecks: review !== "never" && guarded(settings, "reportChecks"),
-        ...(before && (!approved || review === "before")
+        ...(before && (approved ? review === "before" : !status)
           ? {
               deliveryRequired: approved
                 ? "After delivery use ticket-complete with report. No close request is needed."
-                : "Before delivery use @matomezu/question:question-ask with review and wait for explicit approval.",
+                : "Before delivery use @matomezu/question:question-ask with review and wait for explicit approval. Only if nothing remains to deliver, give delivery (no-changes or delivered) and the result in body.",
             }
           : {}),
       }

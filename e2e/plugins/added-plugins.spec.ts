@@ -330,8 +330,8 @@ test("AI は actions で追加プラグインのアクションを読み、perfo
   await openFirstBook(page)
   // 目次に追加プラグインのアクションとアイテムが出て、ids で全文を引ける
   const { index } = await (await page.request.get("/api/ai/catalog", { headers: aiAuth() })).json()
-  expect(index.actions.map((a: { id: string }) => a.id)).toContain("ex2:diamond-answer")
-  expect(index.items.map((i: { id: string }) => i.id)).toContain("ex3:star")
+  expect(Object.keys(index.actions.page)).toContain("ex2:diamond-answer")
+  expect(Object.keys(index.items.shape)).toContain("ex3:star")
   const whole = await (
     await page.request.get("/api/ai/catalog?ids=ex2:diamond-answer&ids=ex3:star", { headers: aiAuth() })
   ).json()

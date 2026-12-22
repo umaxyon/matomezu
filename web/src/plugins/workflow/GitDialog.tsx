@@ -14,24 +14,25 @@ import {
 import { NO_BRANCH, refusalMessage } from "../base"
 import { ActionButton, Confirm, Dialog, HelpButton, Problem, useWorkroomRows } from "../base/ui"
 import { kit } from "./kit"
+import type { GitArgs } from "./screen"
 import { GIT, type Git, SAVE, WORKFLOW } from "./settings"
 import styles from "./Workflow.module.css"
 
-export function GitDialog({ args, onClose }: DialogProps<{ project: string }>) {
+export function GitDialog({ args, onClose }: DialogProps<GitArgs>) {
   const t = useMessages(kit)
   return (
     <Dialog title={t("Git")} width={620} onClose={onClose}>
-      <GitChoices project={args.project} finish={onClose} />
+      <GitChoices {...args} finish={onClose} />
     </Dialog>
   )
 }
 
 export function GitStep({ project, next }: { project: string; next: (done: string) => void }) {
   const t = useMessages(kit)
-  return <GitChoices project={project} finish={git => next(`${t("Git")} · ${t(git ?? "Not set")}`)} />
+  return <GitChoices project={project} creating finish={git => next(`${t("Git")} · ${t(git ?? "Not set")}`)} />
 }
 
-function GitChoices({ project, finish }: { project: string; finish: (git?: Git) => void }) {
+function GitChoices({ project, creating, finish }: GitArgs & { finish: (git?: Git) => void }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const actions = useActions()
@@ -70,7 +71,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         </small>
       )}
       {GIT.map(g => (
-        <div key={g}>
+        <div key={g} className={styles.gitChoice}>
           <label>
             <input
               type="radio"
@@ -78,7 +79,7 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
               checked={git === g}
               disabled={!allowed || saving}
               onChange={() => setGit(g)}
-            />{" "}
+            />
             {t(g)}
           </label>
           {g === "pr" && <HelpButton text={t("PR help")} label={t("About PRs")} />}
@@ -114,7 +115,11 @@ function GitChoices({ project, finish }: { project: string; finish: (git?: Git) 
         <ActionButton disabled={saving} onClick={() => finish()}>
           {t("Cancel")}
         </ActionButton>
-        <ActionButton disabled={!allowed || saving} primary onClick={() => setConfirming(true)}>
+        <ActionButton
+          disabled={!allowed || saving}
+          primary
+          onClick={() => (creating ? void save() : setConfirming(true))}
+        >
           {t("Apply")}
         </ActionButton>
       </div>
