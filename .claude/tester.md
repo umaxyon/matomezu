@@ -27,8 +27,8 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 | kind | する事 |
 |---|---|
-| integrated | `integrated` のうち `addressee.done` が true の物のチケットが「作業中」のレーンにあれば、「テスト中」のレーンへ移す（ほかのレーンにあれば動かさない。担当がもう完了にしていることがある） |
-| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。先に main に入った md の頼みは載らず、送り直さなくてよい（入れたときの結果で知らせている）。チケットは完了にしない（完了にするのは担当。workflow.md の「コミット」） |
+| integrated | `integrated` のうち `addressee.done` が true の物のチケットが「作業中」のレーンにあれば、「テスト中」のレーンへ移す（ほかのレーンにあれば動かさない。担当がもう完了にしていることがある。担当から直しを始めたと聞いていれば、作業中にあっても動かさない） |
+| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。先に main に入った md の頼みは載らず、送り直さなくてよい（入れたときの結果で知らせている）。チケットは完了にしない（閉じ方は workflow.md の「コミット」） |
 | failed | `culprits` の各物を「落ちたとき」のとおりにする（レーンは動かさない）。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。チケット（`none` のほか）が「テスト中」のレーンにあれば、`done` が無くても「作業中」のレーンへ戻す（一緒に戻した頼みに `--done` の物があることがある） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
