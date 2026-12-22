@@ -2,6 +2,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react"
 import { NO_RECORD } from "../../plugin-api"
 import {
+  PROBE_ARG,
   useActions,
   useAllowedOn,
   useCommand,
@@ -21,9 +22,11 @@ import {
   controlClass,
   HelpButton,
   IconButton,
+  LineIcon,
   Problem,
   Switch,
   TextArea,
+  Tip,
   useAnchorsScroll,
   useWorkroomRows,
 } from "../base/ui"
@@ -31,7 +34,7 @@ import { kit } from "./kit"
 import { MODELS } from "./models"
 import { programOf } from "./program"
 import { initial, promptText } from "./prompts"
-import { EDITS, type Edit, GIT_DIALOG } from "./screen"
+import { EDITS, type Edit, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
 import {
   applies,
   COMMON,
@@ -57,6 +60,7 @@ import {
   TIMES,
   WORKFLOW,
 } from "./settings"
+import { exported, IMPORT } from "./transfer"
 import styles from "./Workflow.module.css"
 
 export function WorkflowButton({ project }: { project: string }) {
@@ -64,7 +68,7 @@ export function WorkflowButton({ project }: { project: string }) {
   const t = useMessages(kit)
   return <BarButton onClick={() => open.run({ project })}>{t("Workflow")}</BarButton>
 }
-function useWorkflow(id: string) {
+export function useWorkflow(id: string) {
   const record = useRecord(WORKFLOW.id, id)
   return record === NO_RECORD ? empty(id) : record
 }
@@ -104,6 +108,13 @@ export function Workflow({
   const actions = useActions()
   const catalog = useCoreCatalog()
   const local = useWorkflow(project)
+  const canImport = useAllowedOn(IMPORT.id, {
+    project,
+    expected: PROBE_ARG,
+    source: "file",
+    file: exported(empty(project)),
+    keepGit: false,
+  }).ok
   const shared = useWorkflow(COMMON)
   const models = useModels()
   const edit = usePluginState(kit, EDITS)[project]
@@ -362,7 +373,39 @@ export function Workflow({
           <header className={styles.row}>
             <b>{t("Workflow")}</b>
             <HelpButton text={t("Help")} label={t("About workflows")} />
+            <span className={styles.space} />
+            {(["export", "import"] as const).map(mode => {
+              const title = t(mode === "export" ? "Export workflow" : "Import workflow")
+              return (
+                <Tip key={mode} text={title}>
+                  <IconButton
+                    label={title}
+                    disabled={mode === "import" && !canImport}
+                    title={undefined}
+                    onClick={() => leave(() => actions.openDialog(TRANSFER_DIALOG.id, { project, mode }))}
+                  >
+                    <LineIcon size={18}>
+                      <path
+                        d={
+                          mode === "export" ? "M12 15V4M7 9l5-5 5 5M4 14v6h16v-6" : "M12 4v11M7 10l5 5 5-5M4 14v6h16v-6"
+                        }
+                      />
+                    </LineIcon>
+                  </IconButton>
+                </Tip>
+              )
+            })}
           </header>
+          {local.source && (
+            <small>
+              {t("Last import")} ·{" "}
+              {typeof local.source === "object"
+                ? t("Mail") + " · " + local.source.sender
+                : local.source === "file"
+                  ? t("File")
+                  : local.source}
+            </small>
+          )}
           <div className={styles.flow} data-columns={columns}>
             {steps.slice(0, columns).map((s, i) => card(s, i, i === columns - 1 ? "↓" : "→"))}
           </div>
@@ -387,6 +430,16 @@ export function Workflow({
             <div className={styles.row}>
               <b>{t("Common")}</b>
               <small>{t("All projects")}</small>
+              {shared.source && (
+                <small>
+                  {t("Last import")} ·{" "}
+                  {typeof shared.source === "object"
+                    ? t("Mail") + " · " + shared.source.sender
+                    : shared.source === "file"
+                      ? t("File")
+                      : shared.source}
+                </small>
+              )}
             </div>
             <div className={styles.flow}>{COMMON_SCENES.map(s => card(s))}</div>
           </section>

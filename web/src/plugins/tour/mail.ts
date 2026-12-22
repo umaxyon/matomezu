@@ -20,7 +20,7 @@ export const TOUR_MAIL = kit.defineMail({
   id: "tour",
   title: "Tour mail",
   aiDescription:
-    "A tour mail: a tour you sent with tour-offer. The user opens it from the mailbox and walks through its spots; you hear once how the user ended it.",
+    "A tour you sent with tour-offer. The user walks through its spots; you hear once how the user ended it.",
   props: TourMailSchema,
   aiBrief: (p: TourMailProps) => p.title,
   shown: { title: (p: TourMailProps) => p.title },

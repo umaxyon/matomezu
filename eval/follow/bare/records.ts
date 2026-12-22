@@ -51,6 +51,11 @@ export function tokensOf(jsonls: string[]): Tokens {
   for (const jsonl of jsonls) {
     let codex: Any
     for (const e of lines(jsonl)) {
+      if (e.type === "PLANNER_RESPONSE") {
+        sum.input += e.input_tokens
+        sum.cacheRead += e.cache_read_tokens
+        sum.output += e.output_tokens
+      }
       if (e.type === "assistant" && e.message?.usage) claude.set(e.message.id, e.message.usage)
       if (e.type === "event_msg" && e.payload?.type === "token_count" && e.payload.info) codex = e.payload.info.total_token_usage
     }

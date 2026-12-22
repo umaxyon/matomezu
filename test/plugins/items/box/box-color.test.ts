@@ -46,6 +46,6 @@ test("色は箱の塗りと文字のテーマキーを上書きする。代表�
     "--box-fill": "var(--theme-palette-warn)",
     "--box-text": "var(--theme-palette-warn-ink)",
   })
-  expect(paintVars("#fde68a")).toEqual({ "--box-fill": "#fde68a" })
+  expect(paintVars("#fde68a")).toEqual({ "--box-fill": "#fde68a", "--box-text": "var(--theme-light-fill-ink)" })
   expect(paintVars("#1e3a8a")).toEqual({ "--box-fill": "#1e3a8a", "--box-text": "#ffffff" })
 })

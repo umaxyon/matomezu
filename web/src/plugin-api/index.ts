@@ -201,11 +201,13 @@ export {
   NOT_EDITING,
   NOTHING_OPENED,
   openedPage,
+  type PrintRange,
   paperOf,
   placement,
   shownPageId,
   shownType,
   toPaper,
+  WHOLE_RANGE,
 } from "../core/stage"
 export { NO_TOOL } from "../core/tools"
 export type { UnfinishedOn } from "../core/unfinished"

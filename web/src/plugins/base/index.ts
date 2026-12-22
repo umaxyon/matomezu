@@ -154,7 +154,10 @@ import {
 import { BOOK_LOCK, BOOK_UNLOCK, ENTRY_LOCK, ENTRY_UNLOCK, LOCK, LOCKABLE_CHECK, PAGE_LOCK, PAGE_UNLOCK } from "./lock"
 import type { A3, A4, A5, LETTER, TABLOID, WIDE } from "./looks"
 import {
+  CALM,
   DARK,
+  FRUIT,
+  LETTERPRESS,
   LIGHT,
   MATOMEZU_DARK_SKIN,
   MATOMEZU_LIGHT_SKIN,
@@ -390,6 +393,7 @@ import {
   PRINT_PREVIEW_BOOK_NAME,
   PRINT_PREVIEW_FIT,
   PRINT_PREVIEW_FLOW,
+  PRINT_PREVIEW_OF,
   PRINT_PREVIEW_OPEN,
   PRINT_PREVIEW_ORDER,
   PRINT_PREVIEW_PAGE_NAME,
@@ -611,6 +615,8 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// 貼り付けのコマンドが写しを読む所（ほかのプラグインの貼り付けのコマンドも使う）
+export { pasteFromClipboard, windowClipIn } from "./clip-paste"
 // 作例の形（ページのタイプのプラグインが、定義の examples に書く）
 export { type ExampleDef, examplePage, examplesOf, renamedRefs } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
@@ -1178,7 +1184,7 @@ export const BASE = defineBuiltin(
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
     ],
-    themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME, CALM, LETTERPRESS, FRUIT],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
     enums: [BIRD_KIND, BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
@@ -1390,6 +1396,7 @@ export const BASE = defineBuiltin(
       LEFT_SIDE_PANEL_CLOSE,
       WIDE_SEARCH_TOGGLE,
       PRINT_PREVIEW_OPEN,
+      PRINT_PREVIEW_OF,
       PRINT_PREVIEW_FIT,
       PRINT,
       ...SEARCH_COMMANDS,
@@ -1691,6 +1698,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:admin-set": typeof ADMIN_SET
   }
   interface ThemeTable {
+    "@matomezu/base:calm": typeof CALM
+    "@matomezu/base:letterpress": typeof LETTERPRESS
+    "@matomezu/base:fruit": typeof FRUIT
     "@matomezu/base:standard": typeof STANDARD
     "@matomezu/base:sticky": typeof STICKY
     "@matomezu/base:simple": typeof SIMPLE
@@ -1881,6 +1891,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-book-settings": typeof PAGE_BOOK_SETTINGS
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS
     "@matomezu/base:print-preview-open": typeof PRINT_PREVIEW_OPEN
+    "@matomezu/base:print-preview-of": typeof PRINT_PREVIEW_OF
     "@matomezu/base:print-preview-fit": typeof PRINT_PREVIEW_FIT
     "@matomezu/base:print": typeof PRINT
     "@matomezu/base:settings-set": typeof SETTINGS_SET_COMMAND

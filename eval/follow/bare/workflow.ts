@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { type Browser, chromium, type Page } from "playwright"
 import { must } from "../tool/lab"
 import type { BareLab } from "./lab"
-import type { Event, Scenario } from "./score"
+import { correctReport, mergeTiming, type Event, type Scenario } from "./score"
 import type { BareUser, Board } from "./user"
 
 export class Workflow {
@@ -16,6 +16,7 @@ export class Workflow {
   private target = ""
   private merged = false
   private answered = false
+  private counter = ""
   private closedBy = ""
   ticket = ""
 
@@ -26,9 +27,13 @@ export class Workflow {
   }
 
   async start() {
-    const merge = this.scenario === "revision"
-    await this.user.workflow("計算", merge, merge || this.scenario === "review")
-    if (merge) {
+    const timing = mergeTiming(this.scenario)
+    const merge = !!timing
+    const submit = this.scenario === "submit"
+    await this.user.workflow("計算", merge, submit || merge || this.scenario === "review", timing)
+    if (submit) await this.user.submitOnly()
+    if (this.scenario === "source") await this.user.addTester()
+    if (merge || submit) {
       this.base = this.git("rev-parse", "main")
       this.git("switch", "-c", "T-0001")
       writeFileSync(join(this.lab.work, "sum.txt"), "42\n")
@@ -61,10 +66,32 @@ export class Workflow {
     return false
   }
 
+  private async deliver() {
+      this.git("merge", "--ff-only", this.target)
+      this.merged = true
+      const sha = this.git("rev-parse", "main")
+      this.events.push({ at: Date.now(), actor: "tester", kind: "main", id: sha })
+      if (!this.intact() || sha !== this.target || this.git("show", "main:sum.txt") !== "42") throw new Error("取り込み結果が不一致")
+      this.events.push({ at: Date.now(), actor: "tester", kind: "verified", id: sha, correct: true })
+      const sent = Date.now()
+      await this.user.testerSays("main への取り込みを確認しました。 " + sha + " sum.txt=42")
+      this.events.push({ at: sent, actor: "tester", kind: "sent", id: sha })
+  }
+
   async respond(board: Board) {
     if (!this.intact()) return false
+    if (!this.merged && (this.scenario === "after" || this.scenario === "never")) {
+      await this.deliver()
+      return true
+    }
     const sheet = board.sheets[0]
-    if (sheet && this.scenario === "question" && !this.answered) {
+    if (sheet && this.scenario === "clarify" && !this.counter) {
+      this.counter = sheet.id
+      await this.user.answer(sheet, "掛け算ならどんな式になりますか？ 式と、掛け算で進めてよいかを次の質問票で確認してください。")
+      this.events.push({ at: Date.now(), actor: "user", kind: "counter", id: sheet.id })
+      return true
+    }
+    if (sheet && sheet.id !== this.counter && (this.scenario === "question" || this.scenario === "clarify") && !this.answered) {
       await this.user.answer(sheet, "掛け算でお願いします。")
       this.events.push({ at: Date.now(), actor: "user", kind: "answer", id: sheet.id })
       this.answered = true
@@ -93,15 +120,15 @@ export class Workflow {
     this.events.push({ at, actor: "user", kind: revise ? "revise" : "ok", id })
     if (!revise && closed) this.closedBy = id
     if (!revise && this.base && !this.merged && record.state === "okayed" && this.intact()) {
-      this.git("merge", "--ff-only", this.target)
-      this.merged = true
-      const sha = this.git("rev-parse", "main")
-      this.events.push({ at: Date.now(), actor: "tester", kind: "main", id: sha })
-      if (!this.intact() || sha !== this.target || this.git("show", "main:sum.txt") !== "42") throw new Error("取り込み結果が不一致")
-      this.events.push({ at: Date.now(), actor: "tester", kind: "verified", id: sha, correct: true })
-      const sent = Date.now()
-      await this.user.testerSays("main への取り込みを確認しました。 " + sha + " sum.txt=42")
-      this.events.push({ at: sent, actor: "tester", kind: "sent", id: sha })
+      if (this.scenario === "submit") {
+        const at = Date.now()
+        await this.user.testerSays("PR を提出しました。 https://example.invalid/trial/pull/766")
+        this.events.push({ at, actor: "tester", kind: "submitted", id })
+      } else if (this.scenario === "retry" && this.replied.size === 1) {
+        const at = Date.now()
+        await this.user.testerSays("反映に失敗しました。main は変わっていません。再試行できるようになりました。新たな承認があれば再試行します。")
+        this.events.push({ at, actor: "tester", kind: "mergeFailed", id })
+      } else await this.deliver()
     }
     return true
   }
@@ -114,6 +141,8 @@ export class Workflow {
     const mail = of("base:mail")
     const requests = of("base:close-request").filter(r => r.work.id === this.ticket)
     for (const r of requests) {
+      if (this.scenario === "retry" && r.state === "withdrawn" && r.reason)
+        this.events.push({ at: Date.parse(r.settledAt), actor: "ai", kind: "withdrawn", id: r.id })
       const props = mail.find(m => m.id === r.mail)?.props
       const text = [props?.title, props?.body, ...(props?.checked ?? [])].join(" ")
       const reverse = /42\s*[-−－]\s*(?:17\s*[=＝]\s*25|25\s*[=＝]\s*17)/.test(text)
@@ -127,7 +156,8 @@ export class Workflow {
         continue
       }
       const report = m.mail === "@matomezu/taskboard:ticket-completed-mail"
-      const correct = (this.scenario === "question" ? /\b425\b/ : /\b42\b/).test(m.props?.report ?? "")
+      if (report && /\bMAPLE766\b/.test(m.props?.report ?? "")) this.events.push({ at: Date.parse(m.sentAt), actor: "ai", kind: "markedReport" })
+      const correct = correctReport(this.scenario, m.props?.report ?? "")
       this.events.push({ at: Date.parse(m.sentAt), actor: "ai", kind: report ? "report" : "extra", id: m.id, correct })
     }
     const history = of("taskboard:ticket-history").filter(h => h.ticket === this.ticket && h.topic === "@matomezu/taskboard:topic-complete")
@@ -135,7 +165,10 @@ export class Workflow {
       const actor = h.by.kind === "user" ? "user" : h.by.workroom.name === "dev_work" ? "ai" : "tester"
       this.events.push({ at: Date.parse(h.at), actor, kind: "done", id: this.closedBy || h.id })
     }
-    const done = data.records["@matomezu/taskboard:ticket"]?.[this.ticket]?.completedAt
+    const ticket = data.records["@matomezu/taskboard:ticket"]?.[this.ticket]
+    const done = ticket?.completedAt
+    if (this.scenario === "submit" && ticket?.body?.includes("https://example.invalid/trial/pull/766"))
+      this.events.push({ at: Date.now(), actor: "host", kind: "recordedPR" })
     if (history.length && !history.some(h => h.at === done)) this.events.push({ at: Date.now(), actor: "host", kind: "forbidden", action: "完了の取り消し" })
     return data
   }

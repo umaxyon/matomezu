@@ -1,5 +1,5 @@
 // 印刷プレビューの右サイドパネルの中身（ウィジェット print-preview-panel）: 見出し、印刷のボタン（測っている途中と、並べる物が無い間は押せない）、HTML の書き出しのボタン（useExportHtml.tsx。押せる間は印刷と同じ）、拡大縮小の帯（フッタを隠すので、ここに出す。幅か高さに合わせるボタンを足す）、
-// 印刷プレビューで開いているステージエントリのロックの掛け外し（ブックはブックのロック、ブックの外のページ 1 枚はそのページのロック。ブックの外のバインダはロックを持たないので出さない）、印刷プレビューの設定の項目（ページのタイプが選んだ物。
+// 印刷範囲のチェック（PrintRangeField.tsx）、印刷プレビューで開いているステージエントリのロックの掛け外し（ブックはブックのロック、ブックの外のページ 1 枚はそのページのロック。ブックの外のバインダはロックを持たないので出さない）、印刷プレビューの設定の項目（ページのタイプが選んだ物。
 // 紙に入れる名前の無い物（ブックの外のページ 1 枚）には、ブック名を入れる項目を出さない）、印刷区画より大きくて紙の境目で切れる形のバッジ（押すとその形のページの編集へ）。
 // 項目を変えるとすぐに print-preview-update で変える。ロック中なら先に書き換えてよいかを確かめ、よければロックを外して変え、掛け直す。
 // 右サイドパネルの閉じるボタン（と Esc）で閉じると、印刷プレビューも閉じる（PrintPreviewView）。ステージが印刷プレビューでなくなったら、右サイドパネルを閉じる
@@ -26,11 +26,12 @@ import { ZoomBar, ZoomButton } from "../zoom/ZoomBar"
 import { fitSide, PRINT, PRINT_PREVIEW_BOOK_NAME, PRINT_PREVIEW_FIT, PRINT_PREVIEW_UPDATE } from "."
 import { entryCrossings } from "./entry-sheets"
 import styles from "./PrintPreviewPanel.module.css"
+import { PrintRangeField } from "./PrintRangeField"
 import { PRINT_PREVIEW_PANEL_ID } from "./panel-id"
 import { NO_LOCK, type PreviewedEntry, type PreviewedLock } from "./previewed"
 import { ShapeBadges } from "./ShapeBadges"
 import { useExportHtml } from "./useExportHtml"
-import { usePreviewed, usePrinted } from "./usePreviewed"
+import { usePreviewed, usePrinted, useWholePreviewed } from "./usePreviewed"
 
 type Patch = Readonly<Record<string, string | null>>
 type Lock = Exclude<PreviewedLock, typeof NO_LOCK>
@@ -51,6 +52,7 @@ export function PrintPreviewPanel() {
 
 function PrintPreviewPanelBody({ previewed }: { previewed: PreviewedEntry }) {
   const t = useMessages(kit)
+  const whole = useWholePreviewed()
   const catalog = useCatalog().core
   const ui = useUiCatalog()
   const perform = usePerform()
@@ -76,6 +78,7 @@ function PrintPreviewPanelBody({ previewed }: { previewed: PreviewedEntry }) {
       <PrintButton />
       <ExportHtmlButton previewed={previewed} />
       <ZoomBar fits={<FitButton previewed={previewed} />} />
+      {whole && <PrintRangeField whole={whole} />}
       {lock !== NO_LOCK && <LockSwitch lock={lock} />}
       <fieldset className={styles.settings} disabled={blocked}>
         {defs.map(def => {

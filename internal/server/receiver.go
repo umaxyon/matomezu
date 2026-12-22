@@ -58,6 +58,7 @@ func (c chain) next(byWindow bool) sendChain {
 
 // pendingReceive は、あとで行うレシーバー宛ての 1 通
 type pendingReceive struct {
+	toHost      string // ほかのホストへの配達に失敗したとき、送り手に知らせる宛先
 	envelope    string
 	to          engine.ReceiverDestination
 	args        json.RawMessage
@@ -111,6 +112,9 @@ func (h *Hub) receiveOne(r pendingReceive) (Performed, []pendingReceive) {
 		return done, more
 	}
 	result := map[string]string{"envelope": r.envelope, "reason": done.Reason}
+	if r.toHost != "" {
+		result["hostId"] = r.toHost
+	}
 	if done.Detail != "" {
 		result["detail"] = done.Detail
 	}

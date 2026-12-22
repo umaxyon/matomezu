@@ -1,0 +1,76 @@
+/* 右サイドパネルの印刷範囲のチェック（縦に長い並びは、並びの中で送る）。見出しを左に、「全部を選ぶ」を右に浮かせ、並びはその下 */
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.title {
+  float: left;
+  padding: 0;
+  font-weight: bold;
+  line-height: 22px;
+}
+.all {
+  float: right;
+  padding: 1px 8px;
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 4px;
+  background: var(--skin-surface-muted);
+  color: var(--skin-text);
+  font: inherit;
+  cursor: pointer;
+}
+.all:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* エントリの並び */
+.rows {
+  clear: both;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 4px;
+}
+/* バインダの中のページの並び（バインダの名前の下に、字下げして） */
+.pages {
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* バインダを開け閉めする印（ページには同じ幅の空きを置き、チェックの縦をそろえる） */
+.fold {
+  flex: none;
+  width: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 1px 0;
+  cursor: pointer;
+}
+.icon {
+  flex: none;
+  display: inline-flex;
+}
+.icon svg {
+  width: 14px;
+  height: 14px;
+}

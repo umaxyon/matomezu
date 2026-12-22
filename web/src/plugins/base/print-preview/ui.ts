@@ -1,16 +1,18 @@
-// 印刷プレビューの見た目: 設定の項目のビュー、フッタメニューの開くボタン、右サイドパネルの中身、ステージに浮かべるスクロールバー
+// 印刷プレビューの見た目: 設定の項目のビュー、フッタメニューの開くボタン、右サイドパネルの中身、ステージに浮かべるスクロールバー、右クリックのメニューの行のアイコン
 
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { RIGHT_SIDE_PANEL } from "../right-side-panel/slots"
 import { STAGE_BODY } from "../workspace/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
+import { PRINT_PREVIEW_OF } from "."
 import { BackgroundPrintSetting, FlowSetting, OrderSetting } from "./ChoiceSettings"
 import { PreviewScrollbars } from "./PreviewScrollbars"
 import { PrintCheckPanel } from "./PrintCheckPanel"
 import { PrintPreviewButton } from "./PrintPreviewButton"
 import { PrintPreviewPanel } from "./PrintPreviewPanel"
 import { PRINT_CHECK_PANEL_ID, PRINT_PREVIEW_PANEL_ID } from "./panel-id"
+import { PRINTER_ICON } from "./printer-icon"
 import { SheetContent } from "./SheetLayers"
 import { ShownSetting } from "./ShownSetting"
 import {
@@ -31,6 +33,9 @@ export const PRINT_PREVIEW_SETTING_VIEWS = {
   [PRINT_PREVIEW_PAGE_NAME.id]: { control: ShownSetting },
   [PRINT_PREVIEW_BACKGROUND.id]: { control: BackgroundPrintSetting },
 }
+
+// ページのタブ・ページ一覧の右クリックの「印刷プレビュー」の行のアイコン
+export const PRINT_PREVIEW_ICONS = { [PRINT_PREVIEW_OF.id]: PRINTER_ICON }
 
 export const PRINT_PREVIEW_BUTTON = defineWidget({
   id: kit.name("print-preview-button"),

@@ -50,8 +50,6 @@ export const ZH_CN_SLIDE = {
   "@matomezu/slide:Copy": "复制",
   "@matomezu/slide:Paste": "粘贴",
   "@matomezu/slide:Duplicate": "创建副本",
-  "@matomezu/slide:It was copied in another matomezu": "已在另一个 matomezu 中复制",
-  "@matomezu/slide:The plugins were updated, so this copy cannot be pasted": "插件已更新，无法粘贴此副本",
   "@matomezu/slide:Cancel": "取消",
   "@matomezu/slide:Slide text editing in place": "幻灯片文本就地编辑",
   "@matomezu/slide:Cannot place here": "无法放置在此处",

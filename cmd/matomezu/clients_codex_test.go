@@ -60,3 +60,17 @@ func TestEndCodexTurn(t *testing.T) {
 		}
 	}
 }
+
+// Codex の MCP は、matomezu run の中でも外でも呼び出しの会話の id を添え（開き直した会話の参加者を引く）、セッションの終わりを知るプロセスと watch だけが違う
+func TestCodexMCP(t *testing.T) {
+	for _, c := range []struct {
+		inRun bool
+		ends  string
+		watch []string
+	}{{false, "mcp", codexprogram.WatchArgs}, {true, "program", nil}} {
+		got := codexMCP(c.inRun, "/work")
+		if !got.CallSession || got.SessionEndsWith != c.ends || !slices.Equal(got.WatchArgs, c.watch) || got.DevDir != "/work" {
+			t.Fatalf("in run %v: %+v", c.inRun, got)
+		}
+	}
+}

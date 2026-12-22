@@ -39,7 +39,7 @@ export const MAIL_PROPOSAL = kit.defineMail({
   id: PROPOSAL_KIND,
   title: "Mail proposal",
   aiDescription:
-    "A change proposal: actions you could not do because the user was editing what they change (being-edited), sent for the user to apply with one press. Send it with proposal-send.",
+    "Actions you could not do because the user was editing what they change (being-edited), sent for the user to apply with one press. Send it with proposal-send.",
   props: ProposalSchema,
   aiBrief: (p: ProposalProps) => p.title,
   shown: {

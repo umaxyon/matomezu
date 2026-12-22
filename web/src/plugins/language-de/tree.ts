@@ -60,9 +60,6 @@ export const DE_TREE = {
   "@matomezu/tree:Cut": "Ausschneiden",
   "@matomezu/tree:Copy": "Kopieren",
   "@matomezu/tree:Paste": "Einfügen",
-  "@matomezu/tree:It was copied in another matomezu": "Es wurde in einem anderen matomezu kopiert",
-  "@matomezu/tree:The plugins were updated, so this copy cannot be pasted":
-    "Die Plugins wurden aktualisiert, daher kann diese Kopie nicht eingefügt werden",
   "@matomezu/tree:Does not fit on the paper": "Passt nicht auf das Papier",
   "@matomezu/tree:Node size": "Knotengröße",
   "@matomezu/tree:Node size help": "Die Größe von Knoten, denen keine eigene Größe zugewiesen wurde",
