@@ -154,7 +154,10 @@ import {
 import { BOOK_LOCK, BOOK_UNLOCK, ENTRY_LOCK, ENTRY_UNLOCK, LOCK, LOCKABLE_CHECK, PAGE_LOCK, PAGE_UNLOCK } from "./lock"
 import type { A3, A4, A5, LETTER, TABLOID, WIDE } from "./looks"
 import {
+  CALM,
   DARK,
+  FRUIT,
+  LETTERPRESS,
   LIGHT,
   MATOMEZU_DARK_SKIN,
   MATOMEZU_LIGHT_SKIN,
@@ -1181,7 +1184,7 @@ export const BASE = defineBuiltin(
       SHOW_UNREADABLE_FOLDER,
       UPDATE_CHECK,
     ],
-    themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME, CALM, LETTERPRESS, FRUIT],
     // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
     tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
     enums: [BIRD_KIND, BIRD_PALETTE, EMOJI_SET, INBOX_SECTION, LANDMARK, TOUR_PICTURE, USAGE_TOUR],
@@ -1695,6 +1698,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:admin-set": typeof ADMIN_SET
   }
   interface ThemeTable {
+    "@matomezu/base:calm": typeof CALM
+    "@matomezu/base:letterpress": typeof LETTERPRESS
+    "@matomezu/base:fruit": typeof FRUIT
     "@matomezu/base:standard": typeof STANDARD
     "@matomezu/base:sticky": typeof STICKY
     "@matomezu/base:simple": typeof SIMPLE

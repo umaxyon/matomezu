@@ -2,6 +2,9 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const LOOKS_MESSAGES = defineMessages({
+  Calm: { en: "Calm", ja: "凪" },
+  Letterpress: { en: "Letterpress", ja: "活版" },
+  Fruit: { en: "Fruit", ja: "果実" },
   Standard: { en: "Standard", ja: "標準" },
   "Sticky notes": { en: "Sticky notes", ja: "付箋紙" },
   Simple: { en: "Simple", ja: "シンプル" },

@@ -26,6 +26,8 @@ test.use({
         items: [
           box("plain", 40),
           box("red", 240, { color: "#ff0000" }),
+          box("primary", 40, { color: "primary" }, { y: 180 }),
+          box("pale", 240, { color: "#fde68a" }, { y: 180 }),
           box("themed", 440, { theme: "@matomezu/base:sticky" }, { w: 300, h: 240, shapes: [box("inner", 20)] }),
         ],
       }),
@@ -131,7 +133,16 @@ test("箱の色は、既定の色・色を当てた箱・テーマを持つ箱�
       line: lightOf(paint.line),
     })
   }
-  expect(Object.keys(colors.overrides).sort()).toEqual(["red", "themed"])
+  expect(Object.keys(colors.overrides).sort()).toEqual(["pale", "primary", "red", "themed"])
+  // 暗い紙で代表色が淡い色に切り替わった箱も、じかに淡い色を塗った箱も濃い文字になる。
+  await page.emulateMedia({ colorScheme: "dark" })
+  for (const [id, fill] of [
+    ["primary", "#9cdcec"],
+    ["pale", "#fde68a"],
+  ] as const) {
+    await expect.poll(() => drawnBox(page, id)).toMatchObject({ fill, text: "#163246" })
+    expect(colors.overrides[id]?.text).toEqual(id === "primary" ? { light: "#ffffff", dark: "#163246" } : "#163246")
+  }
 })
 
 test("形のキャプションが切れていると答え、添えた直すアクションを行うと画面でも … で切れない", async ({ page }) => {

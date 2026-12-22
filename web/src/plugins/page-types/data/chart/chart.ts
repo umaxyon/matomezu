@@ -251,6 +251,9 @@ export const CHART_TOKENS = [
     id: kit.name("data-line"),
     value: "#cdcdd6",
     themeValues: {
+      "@matomezu/base:calm": { light: "#94b9c2", dark: "#447687" },
+      "@matomezu/base:letterpress": { light: "#493e34", dark: "#d9c7aa" },
+      "@matomezu/base:fruit": { light: "#c3aed4", dark: "#847593" },
       "@matomezu/base:sticky": "#d9c873",
       "@matomezu/base:simple": "#262626",
       "@matomezu/base:matomezu": "#e3dbd2",
@@ -265,7 +268,13 @@ export const CHART_TOKENS = [
     id: kit.name("data-radius"),
     value: "8px",
     shades: "one",
-    themeValues: { "@matomezu/base:sticky": "3px", "@matomezu/base:simple": "4px" },
+    themeValues: {
+      "@matomezu/base:calm": "7px",
+      "@matomezu/base:letterpress": "1px",
+      "@matomezu/base:fruit": "14px",
+      "@matomezu/base:sticky": "3px",
+      "@matomezu/base:simple": "4px",
+    },
   }, // 角の丸み
   { id: kit.name("data-empty"), value: "#a0a0ab" }, // 表の無い間の点線の枠と「No Data」の文字
   { id: kit.name("data-badge"), value: "#6b7280" }, // 色なしのバッジの塗り（文字の色を決めていない値）
@@ -303,6 +312,9 @@ export const CHART_TOKENS = [
     value: "none",
     shades: "one",
     themeValues: {
+      "@matomezu/base:calm": "drop-shadow(0 1px 2px rgba(16, 35, 55, 0.15))",
+      "@matomezu/base:letterpress": "none",
+      "@matomezu/base:fruit": "none",
       "@matomezu/base:sticky": "drop-shadow(0 3px 5px rgba(70, 55, 20, 0.28))",
       "@matomezu/base:matomezu": "drop-shadow(0 1px 3px rgba(90, 60, 30, 0.14))",
     },
