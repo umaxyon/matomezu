@@ -114,3 +114,35 @@ func TestCallFromTheOldSessionIsTheParticipantOfItsHost(t *testing.T) {
 		t.Fatalf("old session, other host: %+v", sent)
 	}
 }
+
+// 1 つの AI のプログラムがいくつもの会話を持ち、会話ごとの MCP のプロセスを名乗るとき（Codex の app-server）、参加の id の無い呼び出しは、会話の id でだけ参加者になる:
+// 開き直した会話は前の参加者のまま続き、参加していない会話は、プロセス id が同じでもその参加者にならず、join すれば新しい参加者になる
+func TestConversationsOfOneProgramDoNotShareAParticipant(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	as := func(session, pid string) map[string]string {
+		return map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: session, aiwire.SessionPidHeader: pid}
+	}
+	join := func(session, pid, link string) string {
+		got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"codex","model":"gpt","env":"wsl-linux","link":"`+link+`","sessionId":"`+session+`"}`, as(session, pid))
+		var joined Joined
+		if json.Unmarshal([]byte(got), &joined) != nil || joined.Participant == "" {
+			t.Fatalf("join = %s", got)
+		}
+		return joined.Participant
+	}
+	a := join("SA", "101", "LA")
+	if out := acceptIn(t, s.URL, a, makeRoom(t, s.URL, "ひよこ")); !strings.Contains(out, `"ok":true`) {
+		t.Fatalf("accept = %s", out)
+	}
+	if sent := sendWith(t, s.URL, as("SA", "102"), "すずめ"); !sent.OK {
+		t.Fatalf("the reopened conversation: %+v", sent)
+	}
+	if sent := sendWith(t, s.URL, as("SX", "103"), "すずめ"); sent.Reason != "not-joined" {
+		t.Fatalf("another conversation of the same program: %+v", sent)
+	}
+	if other := join("SX", "103", "LX"); other == a {
+		t.Fatal("another conversation joined as the same participant")
+	}
+}
