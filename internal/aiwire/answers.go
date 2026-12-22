@@ -34,6 +34,18 @@ type WakeAck struct {
 	Result string `json:"result"`
 }
 
+// OpenedPath は、AI のプログラムが今開いている会話を受ける常駐の口（本文は Opened）
+const OpenedPath = "api/ai/opened"
+
+// Opened は、AI のプログラム（プロセス id Host。HostSpace はそれが通じる範囲の印）が今開いている会話のセッション id を常駐に伝える本文
+type Opened struct {
+	Host      string   `json:"host"`
+	HostSpace string   `json:"hostSpace"`
+	Sessions  []string `json:"sessions"`
+	// EndWithHost は、会話が Host のプロセスと一緒に終わるか
+	EndWithHost bool `json:"endWithHost"`
+}
+
 // 貸した知らせの結果（WakeAck の Result）
 const (
 	WakeDelivered = "delivered" // 渡せた
