@@ -6,6 +6,7 @@ import type { Book } from "../../../../web/src/core/schema/book"
 import { placedSize, SERVICE_ICON, serviceIconOf } from "../../../../web/src/plugins/base"
 import { foundServiceIcons, serviceIconsOf } from "../../../../web/src/plugins/base/service-icon/service-icon"
 import { captionOnPick, sideFrom } from "../../../../web/src/plugins/items/service-icon/service-icon"
+import { placingShape } from "../../../../web/src/plugins/paper/placing/place-target"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 const SHAPE = "@matomezu/service-icon:shape-service-icon"
@@ -31,6 +32,11 @@ test("ピクトの幅か高さだけを変えても正方形のままで、大�
   expect(resize({ figureH: 40 }).ok).toBe(true)
   expect(at(store).props).toMatchObject({ side: 40 })
   expect(sideFrom(64, { w: 1, h: 60 })).toBe(16)
+})
+
+test("絵を選ぶ前でも、置く道具は置き先を試す形を持つ（追加のダイアログを開ける）", () => {
+  const size = placedSize(CORE_CATALOG, placingShape(CORE_CATALOG, SHAPE)!)
+  expect(size).toEqual({ w: 72, h: 72 })
 })
 
 test("機能台帳に無い絵の id は置けない", () => {

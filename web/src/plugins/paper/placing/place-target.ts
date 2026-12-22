@@ -99,14 +99,16 @@ export function parsePlaced(
   return isDeclined(shape) ? null : shape
 }
 
-// 置こうとしている物 item を、項目を既定（渡す値 given が NO_PROPS でなければその値）にして置いた形（置けるかを試すための形。ページには書かないので、id は置いた物と重なってもよい）。置けない物なら null
+// 置こうとしている物 item を、項目を既定（渡す値 given が NO_PROPS でなければその値。NO_PROPS で、定義が placingProps を書いていればその値）にして置いた形（置けるかを試すための形。ページには書かないので、id は置いた物と重なってもよい）。置けない物なら null
 export function placingShape(
   catalog: CoreCatalog,
   item: string,
   given: object | typeof NO_PROPS = NO_PROPS,
 ): PlacedShape | null {
-  const props = catalog.items.get(item)?.props.safeParse(given === NO_PROPS ? {} : given)
-  return props?.success ? parsePlaced(catalog, { id: "placing", item, x: 0, y: 0, props: props.data }) : null
+  const def = shapeDefOf(catalog, item)
+  if (def === NO_SHAPE_DEF) return null
+  const props = def.props.safeParse(given === NO_PROPS ? (def.placingProps ?? {}) : given)
+  return props.success ? parsePlaced(catalog, { id: "placing", item, x: 0, y: 0, props: props.data }) : null
 }
 
 // 置く道具の置き先: 入れる親 parent（null はページ）と、左上 at（item-place と同じく、親があれば親の左上から）。

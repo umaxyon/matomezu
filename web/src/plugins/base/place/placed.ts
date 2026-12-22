@@ -99,6 +99,8 @@ declare module "../../../core/catalog" {
     // 置くときの項目: 置く並び lineup（同じページの紙の形か、スライドの並び）を見て、書いた項目 props を整えた項目
     // （番号の丸の次の番号など）。置くアクション（紙の item-place・スライドの slide-place）が、項目を読んだあとに通す。写しを貼るときは通さない
     startProps?(props: D["props"], lineup: readonly ShapeData[]): D["props"]
+    // 置く道具で置き先を試し、点線の影を描くのに使う項目（追加のダイアログで決める前の物）。項目の既定だけでは置けない形が書く。ページには書かない
+    placingProps?: Readonly<Record<string, unknown>>
   }
   interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
     gaps?(lines: readonly D[], base: Gap): Gap // つないだ組の間隔の下限（base に重ねる）
