@@ -1,7 +1,7 @@
 // お気に入りに入れる・外す（利用者だけ。AI はお気に入りを read_records で読むだけ）
 import { z } from "zod"
-import { type ActionContext, idInText, idRef, type Library, REMOVED } from "../../plugin-api"
-import { entryStandingOf, NOT_IN_LIBRARY } from "../base"
+import { type ActionContext, type CoreCatalog, idInText, idRef, type Library, REMOVED } from "../../plugin-api"
+import { entryStandingOf, inShownUnderBackyard, NOT_IN_LIBRARY } from "../base"
 import { FAVORITE, type Favorite, favoritesIn } from "./favorite"
 import { kit } from "./kit"
 
@@ -10,12 +10,13 @@ const favoritesOf = (ctx: ActionContext): Favorite[] =>
   favoritesIn({ find: (subject, where) => ctx.find?.(subject, where) ?? [] })
 
 // エントリ entry をお気に入りに入れられない理由（入れられれば undefined）: 書庫のフォルダ（システムフォルダでない）・ブック・バインダ・ページで、
-// バックヤードとゴミ箱の外に在る物だけ
-export function unfavorableOf(folders: Library["folders"], entry: string): string | undefined {
+// ゴミ箱の外に在る物だけ。バックヤードの中の物は、書庫のシステムフォルダの下に映している物（マニュアル・プロジェクト情報）だけ
+export function unfavorableOf(catalog: CoreCatalog, folders: Library["folders"], entry: string): string | undefined {
   const standing = entryStandingOf(folders, entry)
   if (standing === NOT_IN_LIBRARY) return `no entry ${idInText(entry)}`
   if (standing.systemFolder) return `the system folder ${idInText(entry)} cannot be a favorite`
-  if (standing.inBackyard) return `${idInText(entry)} is in a backyard`
+  if (standing.inBackyard && !inShownUnderBackyard(catalog, folders, entry))
+    return `${idInText(entry)} is in a backyard`
   if (standing.inTrash) return `${idInText(entry)} is in the trash`
   return undefined
 }
@@ -31,7 +32,7 @@ export const FAVORITE_ADD = kit.defineAction({
   writes: [FAVORITE.id],
   args: z.strictObject({ entry: idRef(z.string().min(1)) }),
   run: (library, args, ctx) => {
-    const reason = unfavorableOf(library.folders, args.entry)
+    const reason = unfavorableOf(ctx.catalog, library.folders, args.entry)
     if (reason !== undefined) return { declined: reason }
     if (favoritesOf(ctx).some(f => f.entry === args.entry))
       return { declined: `${idInText(args.entry)} is a favorite already` }

@@ -1,7 +1,7 @@
 // お気に入りのプラグイン: 利用者が選んだ書庫のフォルダ・ブック・バインダ・ページ（お気に入り）を、お気に入りのフォルダに入れた順に並べる。
 // 行は実のエントリを指す映す行（base の shownRows の entry）で、名前・絵・開き方・薄くするかは base がその物から出す。AI はお気に入りを read_records で読むだけ
 import { z } from "zod"
-import type { Library } from "../../plugin-api"
+import type { CoreCatalog, Library } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { NO_ROW_TITLE } from "../base"
 import { FAVORITE_ADD, FAVORITE_REMOVE, unfavorableOf } from "./actions"
@@ -49,10 +49,11 @@ const namedOf = (named: unknown): string | undefined => {
 }
 const isFavorite = (read: Parameters<typeof favoritesIn>[0], entry: string): boolean =>
   favoritesIn(read).some(f => f.entry === entry)
-const favorable = (folders: Library["folders"], entry: string): boolean => unfavorableOf(folders, entry) === undefined
+const favorable = (catalog: CoreCatalog, folders: Library["folders"], entry: string): boolean =>
+  unfavorableOf(catalog, folders, entry) === undefined
 
 // お気に入りに入れる: 右クリックのメニューで名指した物を、お気に入りに入れる（入れられて、まだ入っていない物だけ）
-const FAVORITE_ADD_OF = kit.defineScreenCommand({
+export const FAVORITE_ADD_OF = kit.defineScreenCommand({
   id: "favorite-add-of",
   title: "Add to favorites",
   readsSubjects: () => [FAVORITE.id],
@@ -64,12 +65,12 @@ const FAVORITE_ADD_OF = kit.defineScreenCommand({
   when: () => true,
   accepts: (ctx, named) => {
     const entry = namedOf(named)
-    return entry !== undefined && favorable(ctx.folders, entry) && !isFavorite(ctx.read, entry)
+    return entry !== undefined && favorable(ctx.catalog, ctx.folders, entry) && !isFavorite(ctx.read, entry)
   },
 })
 
 // お気に入りから外す: 右クリックのメニューで名指した物を、お気に入りから外す（入っている物だけ）
-const FAVORITE_REMOVE_OF = kit.defineScreenCommand({
+export const FAVORITE_REMOVE_OF = kit.defineScreenCommand({
   id: "favorite-remove-of",
   title: "Remove from favorites",
   readsSubjects: () => [FAVORITE.id],
