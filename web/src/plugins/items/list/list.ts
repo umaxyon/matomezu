@@ -150,7 +150,7 @@ export const LIST = kit.defineShape({
       themeValues: {
         "@matomezu/base:calm": { light: "#94b9c2", dark: "#447687" },
         "@matomezu/base:letterpress": { light: "#493e34", dark: "#d9c7aa" },
-        "@matomezu/base:fruit": { light: "#c3aed4", dark: "#847593" },
+        "@matomezu/base:fruit": "transparent",
         "@matomezu/base:sticky": "#d9c873",
         "@matomezu/base:simple": "#262626",
         "@matomezu/base:matomezu": "#e3dbd2",
