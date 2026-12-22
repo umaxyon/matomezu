@@ -20,21 +20,38 @@
 //      テスターが落としたと決めたテスト（tester.ts の knownFailures）の落ちと、integration の先頭にもある lint と typecheck の誤り
 //      （ファイルと誤りの文で見分け、先頭の sha ごとに覚える）は数えず、「数えなかった物」に出す
 //   3. 通れば integration を進め（その間に動いていれば 1 からやり直す）、origin へ push し、HISTORY に 1 行を足す
+//   4. 差分がテストの読まない md だけなら、続けて差分だけを main にも置く（enterDirect）。置けなければ、ほかの頼みと同じに全部のテストのあとで main に入る
 // 並べれば 0、頼めなければ 2 で終わる
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { commonDir, git, mainWorktree, short, withLock } from "./git-main"
+import {
+  commonDir,
+  fastForward,
+  git,
+  isDirty,
+  mainWorktree,
+  type Pushed,
+  pushMain,
+  short,
+  withLock,
+  withMainLock,
+} from "./git-main"
 import {
   type Addressee,
   addresseeRefusal,
   advance,
+  commitTree,
+  directCommit,
   ensureIntegration,
+  entriesBetween,
   GLOSSARY,
   INTEGRATION,
   INTEGRATION_REF,
+  inMain,
   integrateMessage,
   isAncestor,
+  isRequest,
   pushIntegration,
   refOf,
   revertsToRestore,
@@ -70,7 +87,7 @@ import {
 } from "./request-store"
 import { transcriptOf, workroomOf } from "./sessions"
 import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
-import { fixOfRed, knownFailures, knownKey, testerStopped } from "./tester"
+import { fixOfRed, knownFailures, knownKey, sameTicket, testerStopped } from "./tester"
 import { selectUnitTests, TEST_ROOTS } from "./unit-select"
 
 export type Situation = {
@@ -293,6 +310,47 @@ const GLOSSARY_REFUSAL = `${GLOSSARY} はプロジェクト用語集から書き
 // 入れた結果。lines は頼んだワークルームへ送る文の行
 type Integrated = { kind: ResultKind; lines: string[] }
 
+type Direct =
+  | { kind: "merged"; merge: string; placed?: { main: string; pushed: Pushed } }
+  | { kind: "later"; why: string }
+  | { kind: "moving" }
+
+// 頼みの差分（integration の先頭 base と、それに頼みを重ねた merged の違い）を、integration に入れるのと一緒に main にも置く。
+// 先に integration を進めてから main を進める（いつ見ても main が integration の祖先であるように）。main に置けなければ何も動かさず、理由を返す
+export function enterDirect(
+  dir: string,
+  main: string,
+  base: string,
+  merged: string,
+  branch: string,
+  sha: string,
+  a: Addressee,
+): Promise<Direct> {
+  const later = (why: string): Direct => ({ kind: "later", why })
+  return withMainLock(commonDir(dir), () => {
+    const at = git(main, "rev-parse", "refs/heads/main")
+    if (!isAncestor(dir, at, base)) return later("main が integration の祖先でない")
+    if (isDirty(main)) return later("main の worktree に未コミットの変更がある")
+    const ahead = entriesBetween(dir, at, base)
+    const undone = new Set(ahead.map(e => e.reverts))
+    if (ahead.some(e => isRequest(e) && !undone.has(e.sha) && !inMain(dir, at, e) && sameTicket(e.addressee, a)))
+      return later(`${a.ticket} の前の頼みが、まだ main に無い`)
+    const direct = directCommit(dir, at, base, merged, `Put ${branch} (${short(sha)}) on main`)
+    if (!direct || !unreadByTests(git(dir, "diff", "--name-status", at, direct)))
+      return later("今の main に重ねられない")
+    const merge = commitTree(
+      dir,
+      git(dir, "rev-parse", `${merged}^{tree}`),
+      [base, sha, direct],
+      integrateMessage(a, sha),
+    )
+    if (!advance(dir, merge, base)) return { kind: "moving" }
+    // ここで進められなくても、direct は integration に入っているので、全部のテストのあとに main に入る
+    if (fastForward(main, at, direct) !== "done") return { kind: "merged", merge }
+    return { kind: "merged", merge, placed: { main: direct, pushed: pushMain(main) } }
+  })
+}
+
 // 頼み（branch の sha）を integration に入れる。dir は git を流す worktree（頼んだ worktree でなく、main の worktree）
 export async function integrate(
   dir: string,
@@ -328,7 +386,8 @@ export async function integrate(
         say(`頼めない: ${GLOSSARY_REFUSAL}`)
         return done("refused")
       }
-      if (!unreadByTests(git(tree, "diff", "--name-status", base, m.head))) {
+      const unread = unreadByTests(git(tree, "diff", "--name-status", base, m.head))
+      if (!unread) {
         const results = await checks(tree, changed, logs, knownFailures(common), () =>
           tipErrors(common, tree, base, m.head),
         )
@@ -348,10 +407,22 @@ export async function integrate(
           return done("failed")
         }
       }
-      if (!advance(dir, m.head, base)) continue
+      const direct = unread ? await enterDirect(dir, main, base, m.head, branch, sha, a) : undefined
+      if (direct?.kind === "moving") continue
+      const merge = direct?.kind === "merged" ? direct.merge : m.head
+      if (direct?.kind !== "merged" && !advance(dir, merge, base)) continue
       const pushed = pushIntegration(dir)
-      appendHistory(common, new Date(), branch, sha, "integrated", short(m.head))
-      say(`integration に入った: ${branch} ${short(sha)}（${short(m.head)}）`)
+      appendHistory(common, new Date(), branch, sha, "integrated", short(merge))
+      say(`integration に入った: ${branch} ${short(sha)}（${short(merge)}）`)
+      if (direct?.kind === "merged" && direct.placed) {
+        const { main: at, pushed } = direct.placed
+        appendHistory(common, new Date(), branch, sha, "direct", short(at))
+        say(`main に入った（${short(at)}）。テストの読まない md だけなので、全部のテストを待たずに入れた`)
+        if (!pushed.ok) say(`main の push に失敗（${pushed.why}）。次に main が進むときの push で追いつく`)
+      } else if (direct)
+        say(
+          `main へは、全部のテストのあとに入る（${direct.kind === "later" ? direct.why : "main を進められなかった"}）`,
+        )
       if (!pushed.ok) say(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
       return done("integrated")
     }

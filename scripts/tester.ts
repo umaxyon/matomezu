@@ -36,6 +36,7 @@ import {
   commonDir,
   fastForward,
   git,
+  isDirty,
   mainWorktree,
   type Pushed,
   pushMain,
@@ -51,9 +52,12 @@ import {
   type Entry,
   entriesBetween,
   INTEGRATION_REF,
+  inMain,
   isAncestor,
   isRequest,
+  joinMain,
   NO_TICKET,
+  passedPoint,
   pushIntegration,
   refOf,
   revertOnto,
@@ -290,7 +294,7 @@ export async function bisect(base: string, points: string[], keys: string[], pro
 // ---- 期限 ----
 
 // 同じチケットの頼みか（チケットの無い頼みは、どれとも同じでない）
-const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
+export const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
   a !== undefined && b !== undefined && a.ticket !== NO_TICKET && a.ticket === b.ticket
 
 // red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
@@ -623,9 +627,9 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
     const bisected =
       fresh.size > 0
         ? await bisect(
-            base,
+            passedPoint(o.main, base, tip),
             entriesBetween(o.main, base, tip)
-              .filter(e => !e.exported)
+              .filter(e => !e.exported && !e.link)
               .map(e => e.sha),
             [...fresh.keys()],
             d.probeOf(o.queue, logs, fresh),
@@ -711,26 +715,44 @@ export function knownKey(f: Failure): string {
   return keyOf(f, stepOf(f.step)?.rerunnable ?? false)
 }
 
-// main を先頭まで ff し、push と作り直しをする。ff できなければ tested を進めず、次の回にまた流す
+// main を先頭まで ff し、push と作り直しをする。テストの間に main が先に進んでいれば、通した地点と合わせた物まで進める。ff できなければ tested を進めず、次の回にまた流す
 async function pass(o: TesterOptions, state: TesterState, base: string, tip: string, at: Date): Promise<Decided> {
   const common = commonDir(o.main)
-  const entered = entriesBetween(o.main, base, tip).filter(isRequest).map(sentOf)
+  const since = passedPoint(o.main, base, tip)
   const done = await withMainLock(common, async () => {
-    const ff = fastForward(o.main, base, tip)
+    // テストの間に、先に main に置いた頼み（merge-request.ts）で main が進んでいれば、今の main から進める
+    const now = git(o.main, "rev-parse", "refs/heads/main")
+    const direct = isAncestor(o.main, base, now) && isAncestor(o.main, now, refOf(o.main, INTEGRATION_REF) ?? "")
+    const from = direct ? now : base
+    // もう main にある頼みは、入れたときに知らせている
+    const entered = entriesBetween(o.main, base, tip)
+      .filter(e => isRequest(e) && !inMain(o.main, from, e))
+      .map(sentOf)
+    let to = tip
+    if (!isAncestor(o.main, from, tip)) {
+      if (isDirty(o.main)) return { ff: "dirty" as const }
+      const joined = joinMain(o.main, from, tip)
+      if ("why" in joined) return { ff: "failed" as const, why: joined.why }
+      if (o.push) pushIntegration(o.main)
+      to = joined.sha
+    }
+    const ff = fastForward(o.main, from, to)
     if (ff !== "done") return { ff }
     const pushed = o.push ? pushMain(o.main) : undefined
-    const rebuilt = o.rebuild ? await rebuild(o, base, tip) : []
-    return { ff, pushed, rebuilt }
+    const rebuilt = o.rebuild ? await rebuild(o, from, to) : []
+    return { ff, entered, pushed, rebuilt }
   })
   if (done.ff !== "done")
     return {
       kind: "main-side",
       rest: {
-        why: {
-          moved: "main がテストの間に動いた",
-          dirty: "main の worktree の追跡するファイルに未コミットがある",
-          failed: "main を fast-forward できなかった",
-        }[done.ff],
+        why:
+          done.why ??
+          {
+            moved: "main がテストの間に動いた",
+            dirty: "main の worktree の追跡するファイルに未コミットがある",
+            failed: "main を fast-forward できなかった",
+          }[done.ff],
       },
     }
   state.tested = tip
@@ -740,8 +762,10 @@ async function pass(o: TesterOptions, state: TesterState, base: string, tip: str
   delete state.retry
   if (state.redSince) appendHistory(common, at, "-", tip, "green", `${state.redSince} から`)
   delete state.redSince
+  const entered = done.entered ?? []
   appendHistory(common, at, "-", tip, "main", `${entered.length} 件`)
-  const cases = git(o.main, "diff", "--name-only", base, tip).split("\n").includes(CASES)
+  // 先に main に置いた頼みの分も、全部のテストを通したこの回で数える
+  const cases = git(o.main, "diff", "--name-only", since, tip).split("\n").includes(CASES)
   return {
     kind: "passed",
     rest: {

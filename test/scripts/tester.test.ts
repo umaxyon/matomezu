@@ -12,11 +12,14 @@ import {
   glossaryMessage,
   INTEGRATION_REF,
   integrateMessage,
+  isAncestor,
   mergeTree,
   refOf,
 } from "../../scripts/integration"
 import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
+import { enterDirect } from "../../scripts/merge-request"
 import { drain } from "../../scripts/merge-runner"
+import { isFullyTested } from "../../scripts/release/version"
 import { place, queued, removeQueued } from "../../scripts/request-store"
 import { type Failure, type StepResult, typecheckFailures } from "../../scripts/step-failures"
 import {
@@ -172,7 +175,11 @@ function testerRepo() {
   git(main, "config", "user.email", "t@example.com")
   git(main, "remote", "add", "origin", origin)
   writeFileSync(join(main, "a.txt"), "a\n")
-  git(main, "add", "a.txt")
+  mkdirSync(join(main, "docs"))
+  mkdirSync(join(main, ".claude"))
+  writeFileSync(join(main, "docs/a.md"), "a\n")
+  writeFileSync(join(main, ".claude/shiteki-kaizen.md"), "a\n")
+  git(main, "add", "-A")
   git(main, "commit", "-q", "-m", "a")
   ensureIntegration(main)
   let n = 0
@@ -192,6 +199,20 @@ function testerRepo() {
     advance(main, merge, tip)
     return merge
   }
+  // テストの読まない md だけの頼みを、integration と一緒に main にも置く
+  const direct = async (name: string, file: string, text: string, ticket = `M-${String(n + 1).padStart(4, "0")}`) => {
+    n++
+    const tip = refOf(main, INTEGRATION_REF) ?? ""
+    git(main, "checkout", "-q", "-b", name, tip)
+    writeFileSync(join(main, file), text)
+    git(main, "commit", "-q", "-am", name)
+    const sha = git(main, "rev-parse", "HEAD")
+    git(main, "checkout", "-q", "main")
+    const m = mergeTree(main, tip, sha)
+    if (m.kind !== "clean") throw new Error("conflict")
+    const merged = commitTree(main, m.tree, [tip, sha], "merged")
+    return enterDirect(main, main, tip, merged, name, sha, { ticket, workroom: `${name}_work`, branch: name })
+  }
   const o: TesterOptions = {
     main,
     queue: join(root, "queue"),
@@ -201,7 +222,12 @@ function testerRepo() {
     push: true,
     pollMs: 10,
   }
-  const failing = (queue: string) => ["x", "y"].filter(name => existsSync(join(queue, `bad-${name}`)))
+  const failing = (queue: string) =>
+    ["x", "y"].filter(
+      name =>
+        existsSync(join(queue, `bad-${name}`)) ||
+        readFileSync(join(queue, "docs/a.md"), "utf8").includes(`bad-${name}`),
+    )
   // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）。
   // stopped があれば、typecheck が止められて流しきれない（stopped の中身が流しきれない回の数。回ごとに 1 つ減らす）
   const fakeTest = async (queue: string): Promise<StepResult[]> => {
@@ -251,7 +277,7 @@ function testerRepo() {
   }
   // 次の n 回の全部のテストを、流しきれなかった回にする
   const stopNext = (n: number) => writeFileSync(join(root, "stopped"), String(n))
-  return { main, origin, o, request, deps, integrated, history, stopNext }
+  return { main, origin, o, request, direct, deps, integrated, history, stopNext }
 }
 
 test.skipIf(noFlock)("通れば main を integration の先頭まで進めて push し、入った頼みを返す", async () => {
@@ -712,4 +738,100 @@ test("main の worktree は、--main が無ければ、どの worktree からで
     const r = unplacedReport(side, placed.why, new Date("2026-12-06T00:00:00Z"))
     expect(r).toMatchObject({ kind: "main-side", integration: "", integrated: [], why: placed.why })
   }
+})
+
+const mainAt = (r: { main: string }) => git(r.main, "rev-parse", "main")
+const tipOf = (r: { main: string }) => refOf(r.main, INTEGRATION_REF) ?? ""
+const onMain = (r: { main: string }, file: string) => git(r.main, "show", `main:${file}`)
+
+test.skipIf(noFlock)(
+  "先に main に置いた頼みは、差分だけが main に入り、main は integration の祖先のまま。通れば 1 度だけ知らせて追いつく",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "b1.txt")
+    const d = await r.direct("d1", ".claude/shiteki-kaizen.md", "case\n")
+    expect(d.kind).toBe("merged")
+    expect(onMain(r, ".claude/shiteki-kaizen.md")).toBe("case")
+    // まだ通していない b1 は main に入らない
+    expect(git(r.main, "ls-tree", "--name-only", "main", "b1.txt")).toBe("")
+    expect(isAncestor(r.main, mainAt(r), tipOf(r))).toBe(true)
+    expect(git(r.origin, "rev-parse", "main")).toBe(mainAt(r))
+    // 通すまではリリースできない
+    expect(isFullyTested(r.main, mainAt(r), INTEGRATION_REF)).toBe(false)
+
+    const merge = tipOf(r)
+    expect(await r.integrated()).toEqual([m1, merge])
+    const passed = await once(r.o, r.deps())
+    expect(passed.kind).toBe("passed")
+    expect(passed.entered?.map(s => s.merge)).toEqual([m1])
+    expect(passed.cases).toBe(true)
+    expect(mainAt(r)).toBe(merge)
+    expect(isFullyTested(r.main, merge, INTEGRATION_REF)).toBe(true)
+  },
+)
+
+test.skipIf(noFlock)("先に main に置いた頼みが落とせば、落としたマージに決まり、戻すと main からも消える", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt")
+  const t0 = new Date("2026-12-06T00:00:00Z")
+  await r.direct("d1", "docs/a.md", "bad-x\n")
+  const merge = tipOf(r)
+  r.request("b2", "b2.txt")
+  await r.integrated(t0)
+  const failed = await once(r.o, r.deps(t0))
+  expect(failed.kind).toBe("failed")
+  expect(failed.culprits?.map(c => [c.merge, c.to])).toEqual([[merge, "d1_work"]])
+  const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+  expect((await once(r.o, r.deps(later))).kind).toBe("reverted")
+  expect(onMain(r, "docs/a.md")).toBe("bad-x")
+  expect((await once(r.o, r.deps(later))).kind).toBe("passed")
+  expect(onMain(r, "docs/a.md")).toBe("a")
+})
+
+test.skipIf(noFlock)("テストの間に main が先に進んでも、通した分を合わせて main に入れ、次の回で追いつく", async () => {
+  const r = testerRepo()
+  const m1 = r.request("b1", "b1.txt")
+  await r.integrated()
+  const deps = r.deps()
+  const passed = await once(r.o, {
+    ...deps,
+    test: async (queue: string) => {
+      const steps = await deps.test(queue)
+      await r.direct("d1", "docs/a.md", "new\n")
+      return steps
+    },
+  })
+  expect(passed.kind).toBe("passed")
+  expect(passed.entered?.map(s => s.merge)).toEqual([m1])
+  expect(onMain(r, "b1.txt")).toBe("0")
+  expect(onMain(r, "docs/a.md")).toBe("new")
+  expect(isAncestor(r.main, mainAt(r), tipOf(r))).toBe(true)
+  expect(isFullyTested(r.main, mainAt(r), INTEGRATION_REF)).toBe(false)
+
+  // 間に入った頼みは、この回の書き出しに載る
+  expect(passed.integrated.map(s => s.to)).toEqual(["d1_work"])
+
+  // 次の回は、先に置いた頼みも含めて流し、main に入ったとは知らせ直さない
+  const next = await once(r.o, r.deps())
+  expect(next.kind).toBe("passed")
+  expect(next.entered ?? []).toEqual([])
+  expect(mainAt(r)).toBe(tipOf(r))
+})
+
+test.skipIf(noFlock)("main に先に置けない頼みは、何も動かさず理由を返す", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt", "M-0100")
+  const before = [mainAt(r), tipOf(r)]
+  // 同じチケットの前の頼みが、まだ main に無い
+  expect(await r.direct("d1", "docs/a.md", "x\n", "M-0100")).toEqual({
+    kind: "later",
+    why: "M-0100 の前の頼みが、まだ main に無い",
+  })
+  // テストの読むファイル
+  expect((await r.direct("d2", "a.txt", "x\n")).kind).toBe("later")
+  expect([mainAt(r), tipOf(r)]).toEqual(before)
+  // 同じチケットの頼みでも、もう main に置いた物なら待たない
+  expect((await r.direct("d3", "docs/a.md", "1\n", "M-0200")).kind).toBe("merged")
+  expect((await r.direct("d4", "docs/a.md", "2\n", "M-0200")).kind).toBe("merged")
+  expect(onMain(r, "docs/a.md")).toBe("2")
 })
