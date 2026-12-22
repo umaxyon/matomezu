@@ -16,6 +16,8 @@ import {
   refOf,
 } from "../../scripts/integration"
 import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
+import { drain } from "../../scripts/merge-runner"
+import { place, queued, removeQueued } from "../../scripts/request-store"
 import { type Failure, type StepResult, typecheckFailures } from "../../scripts/step-failures"
 import {
   ALIVE_MINUTES,
@@ -303,6 +305,59 @@ test.skipIf(noFlock)(
     expect(git(r.main, "rev-parse", "main")).toBe(revert)
     const kinds = r.history().map(l => l.split("\t")[3])
     expect(kinds).toEqual(["red", "reverted", "green", "main"])
+  },
+)
+
+test.skipIf(noFlock)(
+  "落ちたままの間は、同じチケットの直しが列から無くなるまでテストを始めず、片付け役はその直しを先に入れる",
+  async () => {
+    const r = testerRepo()
+    const common = join(r.main, ".git")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    r.request("b1", "bad-x", "M-0009")
+    await r.integrated(t0)
+    expect((await once(r.o, r.deps(t0))).kind).toBe("failed")
+    const queue = (ticket: string, at: number) => {
+      const q = {
+        id: `${at}-${ticket}`,
+        branch: ticket,
+        sha: String(at).repeat(40),
+        worktree: "/w",
+        at: new Date(at).toISOString(),
+        addressee: { ticket, workroom: "w", branch: ticket },
+      }
+      place(common, q, () => false)
+      return q
+    }
+    const other = queue("M-0002", 1)
+    const fix = queue("M-0009", 2)
+
+    // 直しの前に別の頼みが入っても、直しが並んでいる間は待つ
+    r.request("b2", "b2.txt")
+    let waits = 0
+    const sleep = async () => {
+      if (++waits === 3) removeQueued(common, fix.id)
+    }
+    expect((await once(r.o, { ...r.deps(t0), sleep })).kind).toBe("integrated")
+    expect(waits).toBe(3)
+    // 直しでない頼みは待たない
+    expect(queued(common).map(q => q.id)).toEqual([other.id])
+    expect((await once(r.o, { ...r.deps(t0), sleep })).kind).toBe("failed")
+    expect(waits).toBe(3)
+
+    // 片付け役は、先に並んだ頼みより直しを先に入れる
+    place(common, fix, () => false)
+    const order: string[] = []
+    await drain(r.main, r.main, async (_dir, _main, branch) => {
+      order.push(branch)
+      return { kind: "failed", lines: [] }
+    })
+    expect(order).toEqual(["M-0009", "M-0002"])
+
+    // 直しが並んだままでも、期限が来れば戻す
+    place(common, fix, () => false)
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    expect((await once(r.o, r.deps(later))).kind).toBe("reverted")
   },
 )
 

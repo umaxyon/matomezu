@@ -31,7 +31,7 @@ export const QUESTION_MAIL = kit.defineMail({
   id: "question-mail",
   title: "Mail question",
   aiDescription:
-    "A question mail: it comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question (when the user submits the answers, the question goes and the mail points nowhere). You do not send it.",
+    "It comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question (once the answers are submitted, it points nowhere). You do not send it.",
   props: QuestionMailSchema,
   inboxSection: INBOX_QUESTION.id,
   aiBrief: (p: QuestionMailProps) => p.title,
