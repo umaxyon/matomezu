@@ -30,6 +30,16 @@ type antigravityCmd struct {
 	Deliver antigravityDeliverCmd `cmd:"" help:"Hand a wake notice to an Antigravity conversation: typed into its input by matomezu run when Antigravity runs in it, else sent as a system message by the Antigravity desktop app's agentapi when its sidecar started this. The text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when that conversation is not there, 1 when it failed."`
 }
 
+// agyDevRoot は、Antigravity から呼ばれた matomezu が使う開発の常駐のリポジトリの根（無ければ空）: 開いているフォルダ dir が matomezu のリポジトリの中ならその根、
+// そうでなければ、この実行ファイル exe が開発の常駐の物ならその根。デスクトップ版は、MCP とサイドカーをプラグインのフォルダで立て、フックの入力の cwd も会話の作業用のフォルダになるので、
+// フォルダだけでは MCP・フック・サイドカーが同じ常駐にそろわない
+func agyDevRoot(dir, exe string) string {
+	if root := devRoot(dir); root != "" {
+		return root
+	}
+	return exeDevRoot(exe)
+}
+
 // antigravityRun は、matomezu run antigravity の事情（割り込まれたターンの終わりにはフックが来ないので、画面で見る）
 var antigravityRun = &ptyProgram{
 	command:        agyprogram.RunCommand,
@@ -61,6 +71,10 @@ func (antigravitySidecarCmd) Run() error {
 		}
 		return nil
 	}
+	wd, _ := os.Getwd()
+	if root := agyDevRoot(wd, selfExecutable()); root != "" {
+		useDev(root)
+	}
 	return (&watchCmd{Host: host, MaxNotice: agyprogram.MaxNotice, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
 }
 
@@ -87,12 +101,13 @@ type antigravityMCPCmd struct{}
 
 // Run は、Antigravity の MCP を出す。CLI の本体（agy）は会話を 1 つずつ持つので、本体をセッションと同じだけ生きるプロセスとして名乗る
 // （/clear のあとの会話のフックで参加が移る）。デスクトップ版はハブがいくつもの会話を持つので名乗らない（agyprogram.SessionEndsWith）。
-// Antigravity は MCP を、起動したフォルダ（開いているプロジェクト）で立てるので、そこが matomezu のリポジトリなら開発の常駐を使う
+// CLI は MCP を、起動したフォルダ（開いているプロジェクト）で、デスクトップ版はプラグインのフォルダで立てるので、開発の常駐を使うかは、そこと実行ファイルで見分ける（agyDevRoot）
 func (antigravityMCPCmd) Run() error {
 	wd, _ := os.Getwd()
 	c := antigravityMCP(sessionEndsWith(agyprogram.SessionEndsWith), wd)
-	if root := devRoot(wd); root != "" {
+	if root := agyDevRoot(wd, selfExecutable()); root != "" {
 		useDev(root)
+		c.DevDir = root
 		c.serverFlags = devServerFlags(root)
 	}
 	return c.Run()
@@ -159,7 +174,7 @@ const agyHookInputEnv = "MATOMEZU_AGY_HOOK_INPUT"
 const agyHookInputEnvMax = 16 << 10
 
 // stdinAgyInput は、Antigravity のフックの入力: 起動し直した子なら親が読んだ物、そうでなければ標準入力に来た JSON（端末なら読まない）。
-// フックは Antigravity のプラグインのフォルダで立つので、開発の常駐を使うかは、入力の cwd（開いているプロジェクト）で見分ける（起動し直すことがある）
+// フックは Antigravity のプラグインのフォルダで立つので、開発の常駐を使うかは、入力の cwd（開いているプロジェクト）と実行ファイルで見分ける（agyDevRoot。起動し直すことがある）
 func stdinAgyInput() agyprogram.Input {
 	if s := os.Getenv(agyHookInputEnv); s != "" {
 		return agyprogram.ReadInput([]byte(s))
@@ -169,7 +184,7 @@ func stdinAgyInput() agyprogram.Input {
 		b, _ := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
 		in = agyprogram.ReadInput(b)
 	}
-	if root := devRoot(in.Cwd); root != "" {
+	if root := agyDevRoot(in.Cwd, selfExecutable()); root != "" {
 		b, err := json.Marshal(in)
 		if err == nil && len(b) > agyHookInputEnvMax {
 			short := in
