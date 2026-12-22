@@ -28,6 +28,8 @@ export default defineConfig<TestOptions, HostOptions>({
     { name: "screen", testIgnore: ["plugins/**", "perf/**", HOMES] },
     {
       name: "plugins",
+      // このプロジェクトは screen のあとに流れ、長い 1 つのファイルが 1 つのワーカーに残る。テストごとにワーカーへ分ける
+      fullyParallel: true,
       testMatch: "plugins/**",
       testIgnore: HOMES,
       // 言語を選んだ状態で始める
