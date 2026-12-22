@@ -52,6 +52,7 @@ input.prefixInput {
 
 /* チケットプレフィクスの入力と、その右に添える文 */
 .prefixRow {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -12,6 +12,7 @@
   font-size: 0.9em;
 }
 .buttons {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
   justify-content: flex-end;

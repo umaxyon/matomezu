@@ -8,13 +8,12 @@
 // ストーリーなら、枠にアンカーを付ける（鳥ツールの伝言はストーリーに付く。カードとは別の id: storySideIdOf）
 import { type Ref, useEffect, useMemo, useRef, useState } from "react"
 import { useActions, useAllowedOn, useAllowedOnRecords, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, IconButton, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
+import { ActionButton, IconButton, joinRefs, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
 import type { useStoryMapTour } from "../tour/map-refs"
-import { all } from "../tour/tour-refs"
 import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
 import { StoryBody, StoryPromptButton } from "./StoryBody"
 import styles from "./StoryMap.module.css"
@@ -122,7 +121,7 @@ export function StorySide({
   const frame = useMemo(() => {
     if (id === undefined) return undefined
     const anchor = anchorRef(storySideIdOf(id), { subject: STORY.id, id })
-    return sideRef ? all<HTMLElement>(anchor, sideRef) : anchor
+    return sideRef ? joinRefs<HTMLElement>(anchor, sideRef) : anchor
   }, [anchorRef, id, sideRef])
 
   return (

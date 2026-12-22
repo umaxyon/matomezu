@@ -5,11 +5,10 @@
 // チケットカードには data-card（チケットの id）と、そのチケットのアンカー（チケットの id）を付ける
 import { type MouseEvent, memo, useMemo } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { EmojiText, OneLineText, type useAnchorRef } from "../../base/ui"
+import { EmojiText, joinRefs, OneLineText, type useAnchorRef } from "../../base/ui"
 import { kit } from "../kit"
 import type { CardShows, CardSize } from "../project"
 import type { Ticket } from "../ticket"
-import { all } from "../tour/tour-refs"
 import { AssigneeStack } from "./AssigneeStack"
 import { CardTags } from "./CardTags"
 import styles from "./LaneView.module.css"
@@ -61,7 +60,7 @@ export const TicketCardView = memo(function TicketCardView({
   tour?: ((el: HTMLDivElement | null) => void) | undefined // 使い方のツアーのランドマーク（最初のレーンの、最初のカードの物だけ。練習用のプロジェクトでは、どのレーンでも最初のカード）
 }) {
   const anchor = actions.anchor(ticket.id)
-  const attach = useMemo(() => (tour ? all(anchor, tour) : anchor), [anchor, tour])
+  const attach = useMemo(() => (tour ? joinRefs(anchor, tour) : anchor), [anchor, tour])
   const show = () => actions.open(ticket.id)
   const volumeShown = shows.volume && ticket.volume !== "none"
   return (

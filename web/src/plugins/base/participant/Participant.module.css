@@ -147,6 +147,10 @@
 }
 
 /* ようこそのダイアログ: 印と「〇〇が参加しました」を真ん中に、モデルを名前と値の 2 列で */
+/* 狭い窓でも、ブラウザー既定の dialog の上限で中身が切れないようにする */
+dialog:has(.welcome) {
+  max-width: calc(100vw - 24px);
+}
 .welcome {
   display: flex;
   flex-direction: column;

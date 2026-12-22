@@ -12,6 +12,7 @@ export {
   defineSystemFolderView,
   NO_PICKED,
   SYSTEM_FOLDER_VIEW_CHECK,
+  type SystemFolderContent,
   useSystemFolderPicked,
 } from "./folder-view"
 export { type FolderEntry, NO_FOLDER, useFolderEntries } from "./hooks"

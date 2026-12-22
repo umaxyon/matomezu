@@ -6,7 +6,7 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { useCallback, useState } from "react"
+import { useMemo, useState } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
 import { useMessages, useT } from "../../../ui/i18n"
@@ -16,6 +16,7 @@ import { kit } from "../kit"
 import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { useScreenRootRegionRef } from "../stand/anchor-context"
 import { IconButton } from "../utils/IconButton"
+import { joinRefs } from "../utils/join-refs"
 import { MAIL_REMOVE, MAIL_SEEN } from "./actions"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
@@ -94,13 +95,7 @@ export function MailboxView({ className }: { className?: string }) {
     setChecked(only)
     return () => setChecked(now => (now === only ? checked : now))
   })
-  const rootRef = useCallback(
-    (el: HTMLElement | null) => {
-      screenRef(el)
-      tour.whole(el)
-    },
-    [screenRef, tour.whole],
-  )
+  const rootRef = useMemo(() => joinRefs<HTMLElement>(screenRef, tour.whole), [screenRef, tour.whole])
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)
