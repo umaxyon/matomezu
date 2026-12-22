@@ -1,8 +1,7 @@
 // 押せる所: 並べたシーケンス図（layout.ts）の、名前の箱・矢印・補足・囲みの札・分岐の区切りの見出しの四角と、その字を書く所の四角（紙の座標）
 import type { Rect } from "../../../../plugin-api"
-import { SELF_H, type SequenceLayout, TAG_H } from "../layout"
+import { SELF_H, type SequenceLayout, TAG_H, TAG_W } from "../layout"
 
-export const TAG_W = 88 // 囲みの種類の札の、押せる幅
 const LINE_ROOM = 10 // 矢印の両端で、縦の線を押せるように空ける長さ
 const EDIT_MIN_W = 120
 
@@ -21,12 +20,10 @@ export function hitsOf(laid: SequenceLayout): Hit[] {
   return [
     ...laid.blocks.flatMap((b): Hit[] => {
       const heads = b.sections.map((s, i): Hit => {
-        const skip = i === 0 ? TAG_W : 8
         const row = { x: s.x, y: s.y, w: s.w, h: s.headH }
-        const text = { x: s.x + skip, y: s.y + 2, w: s.w - skip - 8, h: row.h - 4 }
         const alt = b.kind === "alt"
         const rect = alt && i === 0 ? { ...row, x: s.x + TAG_W, w: s.w - TAG_W } : row
-        return { id: s.id, kind: alt ? "section" : "step", rect, text, align: "left" }
+        return { id: s.id, kind: alt ? "section" : "step", rect, text: s.text, align: "left" }
       })
       const tag: Hit = {
         id: b.id,

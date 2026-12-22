@@ -3,6 +3,7 @@
 // どの区切りで返しても、いちばん下の返事までにする。対の返事が無い呼び出しは、次に同じ相手から呼ばれる手前までの、自分が送る最後の矢印まで
 // （送らなければ短い棒）。自分への呼び出しで対の返事が無ければ、いつも短い棒。
 // 棒の出ているライフラインで次の棒が始まれば、右へずらして重ねる（level）
+import type { Rect } from "../../../plugin-api"
 import { holdersOf, isArrow, type Step } from "./steps"
 
 export const BAR_W = 10
@@ -16,6 +17,14 @@ export interface Bar {
   bottom: number
   level: number // 重なりの何段目か（0 が一番下）
 }
+
+// 棒 b の四角（cx はそのライフラインの縦の線の位置）
+export const barRect = (b: Bar, cx: number): Rect => ({
+  x: cx - BAR_W / 2 + b.level * BAR_SHIFT,
+  y: b.top,
+  w: BAR_W,
+  h: b.bottom - b.top,
+})
 
 interface Open {
   step: string

@@ -48,8 +48,24 @@ const selecting = (fits: (s: Selected | undefined, data: Sequence) => boolean) =
   return open !== null && fits(selectedIn(open.data, ctx.stage.selection), open.data)
 }
 
-const cannot = (ctx: CommandContext, a: Pick<Ops, "showToast">, why: { reason: string; permission?: string }) =>
-  a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, why, kit.message("Does not fit on the paper")) })
+// 断られたわけを知らせるトースト（認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
+export const fitRefusal = (catalog: CommandContext["catalog"], done: Parameters<typeof refusalMessage>[1]) =>
+  ({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) }) as const
+
+const cannot = (ctx: CommandContext, a: Pick<Ops, "showToast">, why: Parameters<typeof refusalMessage>[1]) =>
+  a.showToast(fitRefusal(ctx.catalog, why))
+
+// シーケンスステップを 1 つ足して選び、続けて字を書き始める
+function addStep(ctx: CommandContext, a: Ops, page: string, args: NonNullable<ReturnType<typeof newArrow>>) {
+  const done = a.perform(STEP_ADD.id, args, { page })
+  if (!done.ok) return cannot(ctx, a, done)
+  whenPerformed(done, made => {
+    const id = made.steps[0]?.id
+    if (!id) return
+    a.select([id])
+    a.setEditing(ADDED_EDIT)
+  })
+}
 
 export const SELECT_MOVE = kit.defineCommand({
   id: "select-move",
@@ -91,15 +107,7 @@ export const ARROW_ADD = kit.defineCommand({
   run: (ctx, a) => {
     const open = sequenceAt(ctx)
     const args = open && newArrow(open.data, selectedIn(open.data, ctx.stage.selection))
-    if (!open || !args) return
-    const done = a.perform(STEP_ADD.id, args, { page: open.page.id })
-    if (!done.ok) return cannot(ctx, a, done)
-    whenPerformed(done, made => {
-      const id = made.steps[0]?.id
-      if (!id) return
-      a.select([id])
-      a.setEditing(ADDED_EDIT)
-    })
+    if (open && args) addStep(ctx, a, open.page.id, args)
   },
   when: selecting(() => true),
 })
@@ -117,18 +125,7 @@ export const REMARK_ADD = kit.defineCommand({
     if (!open || !args || like?.kind !== "call") return
     const selected = selectedIn(open.data, ctx.stage.selection)
     const ends = selected?.kind === "step" && like.from !== like.to ? { to: like.to } : {}
-    const done = a.perform(
-      STEP_ADD.id,
-      { ...args, steps: [{ kind: "remark", from: like.from, ...ends, caption: "" }] },
-      { page: open.page.id },
-    )
-    if (!done.ok) return cannot(ctx, a, done)
-    whenPerformed(done, made => {
-      const id = made.steps[0]?.id
-      if (!id) return
-      a.select([id])
-      a.setEditing(ADDED_EDIT)
-    })
+    addStep(ctx, a, open.page.id, { ...args, steps: [{ kind: "remark", from: like.from, ...ends, caption: "" }] })
   },
   when: selecting(() => true),
 })

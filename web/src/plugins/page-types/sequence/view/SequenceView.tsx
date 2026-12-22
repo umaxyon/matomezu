@@ -21,6 +21,7 @@ import {
 import {
   useActions,
   useAllowed,
+  useCommand,
   useContextMenu,
   useCoreCatalog,
   useMessages,
@@ -29,7 +30,7 @@ import {
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import { growOf, NO_DRAFT, NO_GROW, pageContext, refusalMessage, whenPerformed } from "../../../base"
+import { growOf, NO_DRAFT, NO_GROW, pageContext, whenPerformed } from "../../../base"
 import {
   NO_SWATCHES,
   NO_WRITING,
@@ -50,6 +51,7 @@ import {
   useSwatches,
 } from "../../../base/ui"
 import { LIFELINE_ADD, LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
+import { ARROW_ADD, fitRefusal, LIFELINE_NEW } from "../commands"
 import { SEQUENCE_DRAFT, SEQUENCE_EDIT_COMMIT, SEQUENCE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
 import { laidArea, laidPage, SELF_H, type Slot } from "../layout"
@@ -127,6 +129,8 @@ const Body = memo(function Body({
   const anchor = useAnchorRef() // 物にアンカーを付ける（そばにスタンドを立てられる）
   const openLifelineMenu = useContextMenu(LIFELINE_CONTEXT)
   const openStepMenu = useContextMenu(STEP_CONTEXT)
+  const addBelow = useCommand(ARROW_ADD.id)
+  const addLifeline = useCommand(LIFELINE_NEW.id)
   // 変更を始めてよいか（認可ステップが止めていれば始めない）
   const where = page ? { page: page.id } : undefined
   const addable = useAllowed(STEP_ADD.id, where).ok
@@ -135,8 +139,7 @@ const Body = memo(function Body({
   const lifelineEditable = useAllowed(LIFELINE_UPDATE.id, where).ok
   const lifelineMovable = useAllowed(LIFELINE_MOVE.id, where).ok
   const lifelineAddable = useAllowed(LIFELINE_ADD.id, where).ok
-  const refused = (done: Parameters<typeof refusalMessage>[1]) =>
-    showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) })
+  const refused = (done: Parameters<typeof fitRefusal>[1]) => showToast(fitRefusal(catalog, done))
 
   const data = sequenceOf(page)
   const usingEdit = stage.tool === EDIT_TOOL.id
@@ -193,7 +196,7 @@ const Body = memo(function Body({
     drag.start({ id: next.id, ...at }, e.clientX, e.clientY)
   }
   // 断られたら知らせる
-  const told = (done: { ok: true } | ({ ok: false } & Parameters<typeof refusalMessage>[1])) => {
+  const told = (done: { ok: true } | ({ ok: false } & Parameters<typeof fitRefusal>[1])) => {
     if (!done.ok) refused(done)
   }
   // 矢印を足して選び、続けて字を書き始める
@@ -214,14 +217,6 @@ const Body = memo(function Body({
       index: slot.index,
       steps: [{ kind: "call", from, to }],
     })
-  const addLifeline = () => {
-    const done = perform(LIFELINE_ADD.id, { caption: "" }, { page: pageId })
-    if (!done.ok) return refused(done)
-    whenPerformed(done, made => {
-      select([made.lifeline])
-      setEditing(ADDED_EDIT)
-    })
-  }
 
   const dragging = drag.state !== NOT_PRESSED && drag.state.moved && press ? { ...press, at: drag.state.at } : null
   const slot = dragging?.kind === "step" ? slotAt(data, laid.slots, dragging.at.y, dragging.id) : undefined
@@ -350,19 +345,16 @@ const Body = memo(function Body({
               if (args) add(args)
             }}
           />
-          <Plus
-            name={t("Add arrow below")}
-            x={middle}
-            y={row.bottom + 14}
-            onClick={() => {
-              const args = newArrow(data, selected)
-              if (args) add(args)
-            }}
-          />
+          <Plus name={t("Add arrow below")} x={middle} y={row.bottom + 14} onClick={() => addBelow.run()} />
         </>
       )}
       {idle && lifelineAddable && last && (
-        <Plus name={t("Add lifeline")} x={last.x + last.w + 14} y={last.y + last.h / 2} onClick={addLifeline} />
+        <Plus
+          name={t("Add lifeline")}
+          x={last.x + last.w + 14}
+          y={last.y + last.h / 2}
+          onClick={() => addLifeline.run()}
+        />
       )}
       {idle &&
         editable &&

@@ -3,21 +3,15 @@
 // 好きな色は選んでいる間はビューに持ち、閉じるときに塗る。外を押すと閉じ、Esc は好きな色を塗らずに閉じる
 import { useEffect, useRef, useState } from "react"
 import { enumValuesOf } from "../../../../plugin-api"
-import {
-  useActions,
-  useAllowed,
-  useCoreCatalog,
-  useMessages,
-  usePerform,
-  useUiCatalog,
-} from "../../../../plugin-api/ui"
-import { refusalMessage } from "../../../base"
+import { useActions, useAllowed, useCoreCatalog, useMessages, usePerform, useT } from "../../../../plugin-api/ui"
 import { ColorPicker, NO_COLOR, onPressAnywhere, Stand, type Swatch } from "../../../base/ui"
 import { LIFELINE_UPDATE } from "../actions"
+import { fitRefusal } from "../commands"
 import { kit } from "../kit"
 import { LIFELINE_ICON_ID } from "../lifeline-icon"
 import type { Lifeline } from "../steps"
 import styles from "./LookStand.module.css"
+import { useLifelinePicture } from "./useLifelinePicture"
 
 export function LookStand({
   page,
@@ -30,7 +24,8 @@ export function LookStand({
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
-  const icons = useUiCatalog().enumValueIcons
+  const tr = useT() // ほかのプラグインが足した絵の名前も引く
+  const pictureOf = useLifelinePicture()
   const perform = usePerform()
   const { setEditing, showToast } = useActions()
   const allowed = useAllowed(LIFELINE_UPDATE.id, { page }).ok
@@ -39,8 +34,7 @@ export function LookStand({
 
   const write = (patch: { icon?: string | null; color?: string | null }) => {
     const done = perform(LIFELINE_UPDATE.id, { lifeline: lifeline.id, ...patch }, { page })
-    if (!done.ok)
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) })
+    if (!done.ok) showToast(fitRefusal(catalog, done))
   }
   const choose = (color: string | undefined) => {
     write({ color: color ?? null })
@@ -72,21 +66,18 @@ export function LookStand({
       <div ref={ref} className={styles.panel}>
         <div className={styles.row}>
           {enumValuesOf(catalog, LIFELINE_ICON_ID).map(v => {
-            const icon = icons.get(v.id)
-            const picture =
-              typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon ? icon.closed : icon
             return (
               <button
                 key={v.id}
                 type="button"
                 className={styles.icon}
-                aria-label={t(v.title as never)}
-                title={t(v.title as never)}
+                aria-label={tr(v.title)}
+                title={tr(v.title)}
                 aria-pressed={lifeline.icon === v.id}
                 disabled={!allowed}
                 onClick={() => write({ icon: v.id })}
               >
-                {picture}
+                {pictureOf(v.id)}
               </button>
             )
           })}

@@ -1,6 +1,12 @@
 // シーケンス図の選びと足す所（plugins/page-types/sequence/select.ts）
 import { expect, test } from "bun:test"
-import { moveFrom, newArrow, rangeTo, selectedIn } from "../../../../web/src/plugins/page-types/sequence/select"
+import {
+  moveArgs,
+  moveFrom,
+  newArrow,
+  rangeTo,
+  selectedIn,
+} from "../../../../web/src/plugins/page-types/sequence/select"
 import type { Sequence, Step } from "../../../../web/src/plugins/page-types/sequence/steps"
 
 const call = (id: string, from: string, to: string): Step => ({ kind: "call", id, from, to, caption: id })
@@ -42,4 +48,12 @@ test("足す矢印は、選んでいる矢印と同じ両端で、そのすぐ�
 test("続けて選ぶ範囲は、同じ並びの中だけ。別の並びなら、押した物だけ", () => {
   expect(rangeTo(data, ["s1"], "s3")).toEqual(["s1", "alt", "s3"])
   expect(rangeTo(data, ["s1"], "s2")).toEqual(["s2"])
+})
+
+test("動かす先の番目は、自分を除いて数える。元の所のすぐ上と下なら、動かさない", () => {
+  const to = (index: number) => moveArgs(data, "s1", { index, y: 0 })
+  expect([to(0), to(1)]).toEqual([undefined, undefined])
+  expect(to(3)).toEqual({ index: 2 })
+  expect(moveArgs(data, "s3", { index: 0, y: 0 })).toEqual({ index: 0 })
+  expect(moveArgs(data, "s1", { into: "ng", index: 0, y: 0 })).toEqual({ into: "ng", index: 0 })
 })

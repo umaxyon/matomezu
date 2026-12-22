@@ -19,9 +19,18 @@ import {
   wrapRich,
 } from "../../base"
 import { BAR_SHIFT, BAR_W, type Bar, barEdges, barsOf } from "./activation"
-import { arrowNumbers } from "./edit"
 import { NUMBERS } from "./settings"
-import { type Arrow, isArrow, type Lifeline, type Sequence, type Step, sequenceOf } from "./steps"
+import {
+  type Arrow,
+  flatSteps,
+  holdersOf,
+  isArrow,
+  isBlock,
+  type Lifeline,
+  type Sequence,
+  type Step,
+  sequenceOf,
+} from "./steps"
 
 export const MARGIN = 24 // 図と紙の辺の間
 const NAME_FONT = TEXT_LOOK.caption
@@ -50,7 +59,8 @@ const REMARK_OVER = 24 // 2 本にまたがる補足が、両端のライフラ�
 const BLOCK_SIDE = 6 // 囲みが、名前の箱より外へ出る長さ
 const BLOCK_INSET = 10 // 中の囲みを内へ寄せる長さ
 export const TAG_H = 22 // 囲みの種類の札の高さ
-const TAG_ROOM = 96 // 囲みの見出しの頭に、種類の札のために空ける幅
+export const TAG_W = 88 // 囲みの種類の札のために、見出しの頭に空ける幅
+const SECTION_PAD = 8 // 区切りの見出しの字と、囲みの左右の辺の間
 const BLOCK_PAD = 8 // 囲みの見出しと中の行の間、中の行と囲みの下の辺の間
 const TAIL = 16 // 最後の行から、縦の線の下の端まで
 
@@ -78,6 +88,7 @@ interface LaidRemark extends Rect {
 interface LaidSection extends Rect {
   id: string // 区切りの id（くり返し・条件は、囲みの id）
   headH: number // 見出しの高さ
+  text: Rect // 見出しの字を書く所
   lines: RichLine[]
 }
 interface LaidBlock extends Rect {
@@ -126,20 +137,20 @@ function headSize(l: Lifeline): { w: number; h: number; lines: RichLine[] } {
   return { w: Math.max(NAME_MIN_W, t.w + icon + NAME_PAD_X * 2), h: t.h + NAME_PAD_Y * 2, lines: t.lines }
 }
 
+// 番号を振る設定のときの、矢印の番号（上から順。1 から）
+const arrowNumbers = (steps: readonly Step[]): Map<string, number> =>
+  new Map(
+    flatSteps(steps)
+      .filter(isArrow)
+      .map((s, i) => [s.id, i + 1]),
+  )
+
 // 番号 n の付いた矢印の字
 const numbered = (caption: string, n: number | undefined) => (n === undefined ? caption : `${n}. ${caption}`)
 
+// 囲みの入れ子の深さ
 const deepest = (steps: readonly Step[]): number =>
-  Math.max(
-    0,
-    ...steps.map(s =>
-      s.kind === "alt"
-        ? 1 + Math.max(...s.sections.map(x => deepest(x.steps)))
-        : s.kind === "loop" || s.kind === "opt"
-          ? 1 + deepest(s.steps)
-          : 0,
-    ),
-  )
+  Math.max(0, ...steps.flatMap(s => holdersOf(s).map(h => 1 + deepest(h.steps))))
 
 export interface LayoutOptions {
   paper: Size
@@ -156,26 +167,20 @@ function columns(data: Sequence, heads: readonly { w: number }[], chars: number,
   const gaps = heads.slice(1).map((h, i) => Math.max(COLUMN_MIN, ((heads[i]?.w ?? 0) + h.w) / 2 + COLUMN_GAP))
   let tail = 0 // いちばん右の線から、右へはみ出す字の長さ
   const spans: { a: number; b: number; need: number }[] = []
-  const visit = (steps: readonly Step[]) => {
-    for (const s of steps) {
-      if (s.kind === "alt") for (const x of s.sections) visit(x.steps)
-      else if (s.kind === "loop" || s.kind === "opt") visit(s.steps)
-      else {
-        const from = at.get(s.from) ?? 0
-        const to = at.get(s.to ?? s.from) ?? from
-        const w = wrapped(texts.get(s.id) ?? s.caption, max).w
-        if (from !== to) {
-          const need = s.kind === "remark" ? w + REMARK_PAD_X * 2 - REMARK_OVER * 2 : w + TEXT_SIDE * 2 + BAR_W
-          spans.push({ a: Math.min(from, to), b: Math.max(from, to), need })
-        } else if (isArrow(s)) {
-          const need = BAR_W / 2 + BAR_SHIFT * 2 + SELF_W + SELF_TEXT + w
-          if (from < gaps.length) spans.push({ a: from, b: from + 1, need: need + BAR_W })
-          else tail = Math.max(tail, need)
-        }
-      }
+  for (const s of flatSteps(data.steps)) {
+    if (isBlock(s) || s.kind === "alt") continue
+    const from = at.get(s.from) ?? 0
+    const to = at.get(s.to ?? s.from) ?? from
+    const w = wrapped(texts.get(s.id) ?? s.caption, max).w
+    if (from !== to) {
+      const need = s.kind === "remark" ? w + REMARK_PAD_X * 2 - REMARK_OVER * 2 : w + TEXT_SIDE * 2 + BAR_W
+      spans.push({ a: Math.min(from, to), b: Math.max(from, to), need })
+    } else if (isArrow(s)) {
+      const need = BAR_W / 2 + BAR_SHIFT * 2 + SELF_W + SELF_TEXT + w
+      if (from < gaps.length) spans.push({ a: from, b: from + 1, need: need + BAR_W })
+      else tail = Math.max(tail, need)
     }
   }
-  visit(data.steps)
   for (const s of spans.sort((x, y) => x.b - x.a - (y.b - y.a))) {
     const lack = s.need - gaps.slice(s.a, s.b).reduce((sum, g) => sum + g, 0)
     if (lack > 0) for (let i = s.a; i < s.b; i++) gaps[i] = (gaps[i] ?? 0) + lack / (s.b - s.a)
@@ -191,16 +196,11 @@ function columns(data: Sequence, heads: readonly { w: number }[], chars: number,
 export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }: LayoutOptions): SequenceLayout {
   const sizes = data.lifelines.map(headSize)
   const order = numbers ? arrowNumbers(data.steps) : new Map<string, number>()
-  const captions = new Map<string, string>()
-  const fill = (steps: readonly Step[]) => {
-    for (const s of steps) {
-      if (s.kind === "alt") for (const x of s.sections) fill(x.steps)
-      else if (s.kind === "loop" || s.kind === "opt") fill(s.steps)
-      else captions.set(s.id, numbered(s.caption, order.get(s.id)))
-    }
-  }
-  fill(data.steps)
-
+  const captions = new Map(
+    flatSteps(data.steps).flatMap(s =>
+      isArrow(s) || s.kind === "remark" ? [[s.id, numbered(s.caption, order.get(s.id))] as const] : [],
+    ),
+  )
   const growing = grow !== NO_GROW
   const room = paper.w - MARGIN * 2
   const narrower = growing ? [] : TEXT_CHARS.slice(1)
@@ -228,15 +228,23 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
 
   const repeats: number[] = []
   let y = MARGIN + headH + HEAD_GAP
+  const top = breaks?.repeat ? MARGIN + headH + HEAD_GAP : MARGIN // 2 つ目からの印刷区画の、最初の行の高さ
+  // 次の印刷区画の頭の余白に入っていれば、最初の行の高さまで進めて、名前の箱を描かせる（囲みを閉じる余白だけで境目を越えたときも）
+  const enter = () => {
+    const start = Math.floor(y / paper.h) * paper.h
+    if (!breaks || start === 0 || y >= start + top) return
+    y = start + top
+    if (breaks.repeat) repeats.push(start + MARGIN)
+  }
   // 高さ h の行を置く所を空ける: 印刷区画の境目をまたぐなら、次の印刷区画の頭まで送る（印刷区画より高い行は送らない）
   const make = (h: number) => {
     if (!breaks) return
-    const top = breaks.repeat ? MARGIN + headH + HEAD_GAP : MARGIN
+    enter()
     if (h > paper.h - top - MARGIN) return
     const sheet = Math.floor(y / paper.h)
     if (y + h <= (sheet + 1) * paper.h - MARGIN) return
-    y = (sheet + 1) * paper.h + top
-    if (breaks.repeat) repeats.push((sheet + 1) * paper.h + MARGIN)
+    y = (sheet + 1) * paper.h
+    enter()
   }
 
   // 矢印の左右の端は、処理バーが決まってから書く
@@ -247,7 +255,8 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
   const slots: Slot[] = []
   const ys = new Map<string, number>()
 
-  const placeArrow = (s: Arrow) => {
+  // 置いて、その上の端を返す
+  const placeArrow = (s: Arrow): number => {
     const a = cxOf.get(s.from) ?? left
     const b = cxOf.get(s.to) ?? left
     const caption = captions.get(s.id) ?? s.caption
@@ -265,7 +274,7 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
       arrows.push({ ...base, self: true, x1: a, x2: a, y, text, lines: t.lines })
       ys.set(s.id, y + SELF_H)
       y += h
-      return
+      return text.y
     }
     // 離れた 2 本の間の字は、間いっぱいまで使って折り返す
     const t = wrapped(caption, Math.max(cols.max, Math.abs(b - a) - TEXT_SIDE * 2 - BAR_W))
@@ -282,9 +291,10 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
     })
     y += h
     ys.set(s.id, y)
+    return y - h
   }
 
-  const placeRemark = (s: Extract<Step, { kind: "remark" }>) => {
+  const placeRemark = (s: Extract<Step, { kind: "remark" }>): number => {
     const a = cxOf.get(s.from) ?? left
     const b = cxOf.get(s.to ?? s.from) ?? a
     const over = a !== b
@@ -297,45 +307,44 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
     const x = over ? Math.min(a, b) - REMARK_OVER : Math.max(MARGIN, Math.min(a - w / 2, Math.max(right, a) - w))
     remarks.push({ id: s.id, x: over ? x : Math.min(x, a - 12), y, w, h, lines: t.lines })
     y += h
+    return y - h
   }
 
-  const placeBlock = (s: Exclude<Step, Arrow | { kind: "remark" }>, depth: number) => {
+  const placeBlock = (s: Exclude<Step, Arrow | { kind: "remark" }>, depth: number): number => {
     const x = left - cols.side + depth * BLOCK_INSET
     const w = right + cols.side - depth * BLOCK_INSET - x
     const parts = s.kind === "alt" ? s.sections : [{ id: s.id, caption: s.caption, steps: s.steps }]
     const sections: LaidSection[] = []
-    let top = 0
+    let head = 0
     parts.forEach((p, i) => {
-      const t = wrapped(p.caption, Math.max(charsWidth(7), w - TAG_ROOM - BLOCK_PAD))
+      const t = wrapped(p.caption, Math.max(charsWidth(7), w - TAG_W - SECTION_PAD * 2))
       const h = Math.max(TAG_H, t.h + 4)
       make(h + LINE + ROW_GAP) // 見出しだけを前の印刷区画に残さない
-      if (i === 0) top = y
+      if (i === 0) head = y
       const start = y
       y += h + BLOCK_PAD
       placeAll(p.steps, p.id, depth + 1)
       y += BLOCK_PAD
-      sections.push({ id: p.id, x, y: start, w, h: y - start, headH: h, lines: t.lines })
+      enter()
+      const skip = i === 0 ? TAG_W : SECTION_PAD
+      const text = { x: x + skip, y: start + 2, w: w - skip - SECTION_PAD, h: h - 4 }
+      sections.push({ id: p.id, x, y: start, w, h: y - start, headH: h, text, lines: t.lines })
     })
     // 改ページで送ったときも、区切りは次の区切りの頭まで続ける
     for (const [i, one] of sections.entries()) {
       const next = sections[i + 1]
       if (next) one.h = next.y - one.y
     }
-    blocks.push({ id: s.id, kind: s.kind, x, y: top, w, h: y - top, sections })
+    blocks.push({ id: s.id, kind: s.kind, x, y: head, w, h: y - head, sections })
+    return head
   }
 
   function placeAll(steps: readonly Step[], into: string | undefined, depth: number) {
     const slot = (index: number, at: number) => slots.push({ ...(into === undefined ? {} : { into }), index, y: at })
     slot(0, y - (steps.length === 0 ? 0 : ROW_GAP / 2))
     steps.forEach((s, i) => {
-      const own = blocks.length
-      const before = y
-      if (isArrow(s)) placeArrow(s)
-      else if (s.kind === "remark") placeRemark(s)
-      else placeBlock(s, depth)
-      const laid = blocks.length > own ? blocks.at(-1) : undefined
-      const top = laid ? laid.y : (arrows.find(a => a.id === s.id)?.text.y ?? remarks.find(r => r.id === s.id)?.y)
-      rows.push({ id: s.id, top: top ?? before, bottom: y })
+      const at = isArrow(s) ? placeArrow(s) : s.kind === "remark" ? placeRemark(s) : placeBlock(s, depth)
+      rows.push({ id: s.id, top: at, bottom: y })
       slot(i + 1, y + ROW_GAP / 2)
       y += ROW_GAP
     })

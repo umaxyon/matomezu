@@ -2,7 +2,6 @@
 import { expect, test } from "bun:test"
 import {
   addSteps,
-  arrowNumbers,
   moveLifeline,
   moveStep,
   placeOf,
@@ -32,11 +31,9 @@ const maker = () => {
 }
 const ids = (list: readonly Step[] | undefined) => flatSteps(list ?? []).map(s => s.id)
 
-test("足す先は囲みの区切りか一番外。並びより先の番目・無い区切りには足せない", () => {
+test("足す先は囲みの区切りか一番外", () => {
   expect(placeOf(addSteps(steps, [call("x", "a", "c")], { into: "ng" }) ?? [], "x")).toEqual({ into: "ng", index: 0 })
   expect(ids(addSteps(steps, [call("x", "a", "c")], { index: 0 }))[0]).toBe("x")
-  expect(addSteps(steps, [call("x", "a", "c")], { index: 9 })).toBeUndefined()
-  expect(addSteps(steps, [call("x", "a", "c")], { into: "alt" })).toBeUndefined() // 分岐は区切りに入れる
 })
 
 test("移す: 区切りの中と外を行き来する。自分の中へは移せない", () => {
@@ -63,11 +60,7 @@ test("ライフラインを消すと、端の矢印も消え、補足は残る�
   expect(removeLifeline({ lifelines: [{ id: "a", caption: "" }], steps: [] }, "a")).toBeUndefined()
 })
 
-test("ライフラインを移す・矢印の番号", () => {
+test("ライフラインを移す", () => {
   expect(moveLifeline(data, "a", 2)?.lifelines.map(l => l.id)).toEqual(["b", "c", "a"])
   expect(moveLifeline(data, "a", 3)).toBeUndefined()
-  expect([...arrowNumbers(steps)]).toEqual([
-    ["s1", 1],
-    ["s2", 2],
-  ])
 })

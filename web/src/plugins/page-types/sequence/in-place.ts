@@ -2,9 +2,9 @@
 // 入力Formが名乗るキーの範囲 SEQUENCE_EDIT_KEY_SCOPE の Enter で確定し、Escape で取り消す（焦点が外れたときは base の useInPlaceInput の onBlur が確定のコマンドを行う）。
 // 字の無い矢印も消さない。書き換えが紙に入らず断られたら、トーストで知らせる
 import type { CommandContext } from "../../../plugin-api"
-import { endInPlace, type InPlaceDraft, inPlaceText, NO_DRAFT, refusalMessage } from "../../base"
+import { endInPlace, type InPlaceDraft, inPlaceText, NO_DRAFT } from "../../base"
 import { LIFELINE_UPDATE, STEP_UPDATE } from "./actions"
-import { sequenceAt } from "./commands"
+import { fitRefusal, sequenceAt } from "./commands"
 import { kit } from "./kit"
 import { ADDED_EDIT, CAPTION_EDIT, selectedIn } from "./select"
 import { captionOf, captionWrite } from "./texts"
@@ -33,11 +33,7 @@ function endEdit(ctx: CommandContext, a: Actions, commit: boolean): void {
     if (draft === NO_DRAFT || draft === captionOf(open.data, selected.id)) return
     const w = captionWrite(open.data, selected.id, draft)
     const done = a.perform(w.action, w.args, { page: open.page.id })
-    if (!done.ok)
-      a.showToast({
-        kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper")),
-      })
+    if (!done.ok) a.showToast(fitRefusal(ctx.catalog, done))
   })
 }
 

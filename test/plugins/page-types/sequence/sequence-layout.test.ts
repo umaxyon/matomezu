@@ -161,6 +161,23 @@ test("改ページ: 境目をまたぐ行は次の印刷区画へ送る。名前
   }
 })
 
+test("改ページ: 入れ子の囲みが境目で閉じても、次の印刷区画に名前の箱が出て、行も囲みの下の辺もその下に来る", () => {
+  const grow = { left: false, right: true, up: false, down: true }
+  const some = (name: string, n: number) => Array.from({ length: n }, (_, i) => call(`${name}${i}`, "a", "b"))
+  const nest = (depth: number): Step =>
+    depth === 0 ? call("in", "a", "b") : { kind: "loop", id: `l${depth}`, caption: "", steps: [nest(depth - 1)] }
+  for (const depth of [1, 2, 3])
+    for (let before = 15; before <= 27; before++) {
+      const steps = [...some("p", before), nest(depth), ...some("q", 14)]
+      const l = lay(of(["a", "b"], steps), { grow, breaks: { repeat: true } })
+      const under = PAPER.h + MARGIN + (l.heads[0]?.h ?? 0)
+      const clear = (y: number) => y <= PAPER.h || y > under
+      expect(l.repeats).toEqual([PAPER.h + MARGIN])
+      for (const a of l.arrows) expect(clear(a.text.y)).toBe(true)
+      for (const b of l.blocks) expect(clear(b.y + b.h)).toBe(true)
+    }
+})
+
 test("番号を振ると字の頭に付く", () => {
   const l = lay(of(["a", "b"], [call("1", "a", "b", "送る")]), { numbers: true })
   expect(l.arrows[0]?.lines[0]?.runs.map(r => r.text).join("")).toBe("1. 送る")

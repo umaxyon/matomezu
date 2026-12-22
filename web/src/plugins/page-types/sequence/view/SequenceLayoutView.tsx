@@ -2,15 +2,15 @@
 // writing は、入力Formで書いている物の id（字を描かない）
 import { type CSSProperties, Fragment } from "react"
 import type { Size } from "../../../../plugin-api"
-import { useMessages, useUiCatalog } from "../../../../plugin-api/ui"
+import { useMessages } from "../../../../plugin-api/ui"
 import type { RichLine } from "../../../base"
 import { RichText } from "../../../base/ui"
-import { BAR_SHIFT, BAR_W } from "../activation"
+import { barRect } from "../activation"
 import { kit } from "../kit"
-import { ICON_W, type LaidArrow, type LaidHead, MARGIN, SELF_H, SELF_W, type SequenceLayout } from "../layout"
+import { ICON_W, type LaidArrow, type LaidHead, MARGIN, SELF_H, SELF_W, type SequenceLayout, TAG_W } from "../layout"
 import { headPaint } from "../paint"
-import { TAG_W } from "./hits"
 import styles from "./SequenceView.module.css"
+import { useLifelinePicture } from "./useLifelinePicture"
 
 const TIP_L = 9 // 矢じりの長さ
 const TIP_H = 4 // 矢じりの、線からの高さ
@@ -39,9 +39,8 @@ function ArrowLine({ arrow: a }: { arrow: LaidArrow }) {
 }
 
 function Head({ head: h, y, hidden }: { head: LaidHead; y: number; hidden: boolean }) {
-  const icons = useUiCatalog().enumValueIcons
-  const icon = h.icon === undefined ? undefined : icons.get(h.icon)
-  const picture = typeof icon === "object" && icon !== null && "closed" in icon && "open" in icon ? icon.closed : icon
+  const pictureOf = useLifelinePicture()
+  const picture = h.icon === undefined ? undefined : pictureOf(h.icon)
   return (
     <div className={styles.head} style={{ left: h.x, top: y, width: h.w, height: h.h, ...headPaint(h.color) }}>
       {picture && (
@@ -78,17 +77,10 @@ export function SequenceLayoutView({ laid, paper, writing }: { laid: SequenceLay
             ))}
           </g>
         ))}
-        {laid.bars.map(b => (
-          <rect
-            key={b.step}
-            className={styles.bar}
-            x={(cx.get(b.lifeline) ?? 0) - BAR_W / 2 + b.level * BAR_SHIFT}
-            y={b.top}
-            width={BAR_W}
-            height={b.bottom - b.top}
-            rx="1.5"
-          />
-        ))}
+        {laid.bars.map(b => {
+          const r = barRect(b, cx.get(b.lifeline) ?? 0)
+          return <rect key={b.step} className={styles.bar} x={r.x} y={r.y} width={r.w} height={r.h} rx="1.5" />
+        })}
         {laid.arrows.map(a => (
           <ArrowLine key={a.id} arrow={a} />
         ))}
@@ -98,18 +90,11 @@ export function SequenceLayoutView({ laid, paper, writing }: { laid: SequenceLay
           <div className={styles.tag} style={{ left: b.x, top: b.y, width: TAG_W - 8 }}>
             {t(b.kind)}
           </div>
-          {b.sections.map((s, i) => {
-            const skip = i === 0 ? TAG_W : 8
-            return (
-              <div
-                key={s.id}
-                className={styles.caption}
-                style={{ left: s.x + skip, top: s.y + 2, maxWidth: s.w - skip - 8 }}
-              >
-                {writing !== s.id && <Lines lines={s.lines} />}
-              </div>
-            )
-          })}
+          {b.sections.map(s => (
+            <div key={s.id} className={styles.caption} style={{ left: s.text.x, top: s.text.y, maxWidth: s.text.w }}>
+              {writing !== s.id && <Lines lines={s.lines} />}
+            </div>
+          ))}
         </Fragment>
       ))}
       {laid.arrows.map(
