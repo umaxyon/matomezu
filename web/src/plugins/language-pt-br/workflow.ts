@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const PT_BR_WORKFLOW = {
+  "@matomezu/workflow:Both help":
+    "Revise as alterações em uma pergunta antes da entrega e confirme a conclusão em uma solicitação de encerramento depois.",
   "@matomezu/workflow:Mail": "Correio",
   "@matomezu/workflow:Send": "Enviar",
   "@matomezu/workflow:Workflow mail": "Configurações do fluxo de trabalho",
@@ -113,7 +115,7 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:receive": "Ticket atribuído",
   "@matomezu/workflow:ask": "Perguntar ao usuário",
   "@matomezu/workflow:answer": "Resposta recebida",
-  "@matomezu/workflow:build": "Criar e verificar",
+  "@matomezu/workflow:build": "Implementação e testes",
   "@matomezu/workflow:review": "Solicitar revisão",
   "@matomezu/workflow:deliver": "Entregar",
   "@matomezu/workflow:stall": "Trabalho parado",
@@ -124,7 +126,7 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:message": "Pedido de outra IA",
   "@matomezu/workflow:before": "Antes da entrega",
   "@matomezu/workflow:after": "Depois da entrega",
-  "@matomezu/workflow:both": "Ambos",
+  "@matomezu/workflow:both": "Antes e depois da entrega",
   "@matomezu/workflow:never": "Sem revisão",
   "@matomezu/workflow:Common": "Todos os projetos",
   "@matomezu/workflow:Default": "Padrão",
@@ -145,10 +147,10 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:reportChecks":
     "Fazer a IA reescrever um pedido de revisão que não diga o que verificou e o que não verificou",
   "@matomezu/workflow:reportChecks help":
-    "Quando a IA pede seu OK, ela lista o que verificou e o que não verificou. Sem as listas, o matomezu recusa o pedido e a IA o reescreve.",
+    "As solicitações de encerramento devem indicar o que foi ou não verificado. Perguntas antes da entrega sempre exigem uma captura de tela ou um relatório.",
   "@matomezu/workflow:stopUnaskedClose": "Impedir que a IA conclua sem o seu OK",
   "@matomezu/workflow:stopUnaskedClose help":
-    "Uma IA só pode concluir um ticket depois que você apertar OK no pedido de revisão dela. Você ainda pode concluí-lo. Sem efeito quando não há revisão.",
+    "Se a revisão ocorrer apenas antes da entrega, a IA pode concluir o ticket após sua aprovação. Se houver revisão final, você o conclui. Sem revisão, não há efeito.",
   "@matomezu/workflow:worktreeNudge": "Avisar as duas IAs quando uma IA editar um worktree onde está outra IA",
   "@matomezu/workflow:worktreeNudge help":
     "Quando uma IA edita um worktree onde outra IA está trabalhando, o matomezu avisa a IA que editou e a outra IA para combinarem entre si. As edições não são bloqueadas.",

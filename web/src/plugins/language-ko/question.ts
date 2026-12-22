@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_QUESTION = {
+  "@matomezu/question:Request changes": "수정해 주세요",
+  "@matomezu/question:Approve delivery": "반영해도 됩니다",
   "@matomezu/question:Question": "질문",
   "@matomezu/question:Make the question of a tour": "투어의 질문 만들기",
   "@matomezu/question:Tour question": "모이는 방식",

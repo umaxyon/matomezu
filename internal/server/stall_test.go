@@ -585,6 +585,9 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	var project string
 	project = projectOf(t, s.URL)
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/workflow:save","args":{"project":"`+project+`","change":{"kind":"git","git":"none"}}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workflow save = %d %s", code, got)
+	}
 	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}

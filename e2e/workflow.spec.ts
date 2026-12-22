@@ -99,7 +99,9 @@ test("利用者がプロジェクトを作ると Git の選択が開き、キャ
   await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
   await dialog.getByRole("button", { name: "キャンセル", exact: true }).click()
   await expect(dialog).toHaveCount(0)
-  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toHaveLength(0)
+  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
+    { review: "both", prompts: [], off: [] },
+  ])
 })
 
 for (const width of [1600, 940]) {
@@ -152,15 +154,19 @@ test("作成時の Git の候補は保存せずそのプロジェクトの枠で
   await dialog.getByRole("button", { name: "作る", exact: true }).click()
   await dialog.getByRole("button", { name: "ワークフローを見る" }).click()
   await expect(page.locator("[data-board]").getByText("未設定", { exact: true })).toBeVisible()
-  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toHaveLength(0)
+  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
+    { review: "both", prompts: [], off: [] },
+  ])
 })
 
 test("取り込み前後で確認する場合も、押した側のカードを選んだまま文を編集できる", async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 640 })
   const { button, board } = await openWorkflow(page)
   const cards = button("確認を受ける")
-  await cards.click()
-  await board.getByRole("radio", { name: "両方" }).check()
+  await cards.first().click()
+  await expect(board.getByRole("radio", { name: "取り込む前とあと" })).toBeChecked()
+  await expect(board.getByText(/取り込む前にクエスチョン/)).toBeVisible()
+  await expect(button("実装、テスト")).toBeVisible()
   await expect(cards).toHaveCount(2)
   await cards.last().click()
   await expect(cards.last()).toHaveAttribute("aria-pressed", "true")
@@ -236,12 +242,9 @@ test("PR の担当範囲でカードと確認時期が切り替わり、保存�
   await expect(button("ブランチを作る")).toBeVisible()
   await expect(button("PR を出す")).toBeVisible()
   await expect(button("マージを確認する")).toBeVisible()
-  await button("確認を受ける").click()
-  await expect(board.getByRole("radio", { name: "マージ後" })).toBeVisible()
-  await board.getByRole("radio", { name: "両方" }).check()
-  await expect(button("確認を受ける")).toHaveCount(2)
-  await button("保存").click()
-  await confirm.getByRole("button", { name: "保存" }).click()
+  await button("確認を受ける").first().click()
+  await expect(board.getByRole("radio", { name: "マージ後", exact: true })).toBeVisible()
+  await expect(board.getByRole("radio", { name: /push 前.*マージ後/ })).toBeChecked()
   await button("完了する").click()
   await board.getByRole("radio", { name: "PR を提出するまで" }).check()
   await expect(button("マージを確認する")).toHaveCount(0)
@@ -252,7 +255,7 @@ test("PR の担当範囲でカードと確認時期が切り替わり、保存�
   await button("保存").click()
   await confirm.getByRole("button", { name: "保存" }).click()
   await button("確認を受ける").last().click()
-  await expect(board.getByRole("radio", { name: "PR 提出後" })).toBeVisible()
+  await expect(board.getByRole("radio", { name: "PR 提出後", exact: true })).toBeVisible()
   await expect(board.getByRole("textbox")).toHaveValue(/PR submission/)
 })
 
@@ -262,9 +265,8 @@ test("Git なしは結果報告と確認が一つ。郵便送信の表示は確�
     await button(name).click()
     await page.getByRole("alertdialog").getByRole("button", { name }).click()
   }
-  await button("確認を受ける").click()
-  await board.getByRole("radio", { name: "両方" }).check()
-  await save("保存")
+  await button("確認を受ける").first().click()
+  await expect(button("確認を受ける")).toHaveCount(2)
   const choose = async (name: RegExp) => {
     await button("変更").click()
     await page.getByRole("radio", { name }).check()
@@ -319,7 +321,9 @@ test("窓を読み直して場面を選び直すと指示の書きかけが戻�
   }
   await button(name).click()
   await expect(text).toHaveValue("この場面の下書き")
-  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toHaveLength(0)
+  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
+    { review: "both", prompts: [], off: [] },
+  ])
   const sheet = board.getByRole("region", { name })
   await sheet.getByRole("button", { name: "閉じる" }).click()
   await sheet.getByRole("button", { name: "確定" }).click()
@@ -362,7 +366,7 @@ test("設定の書き出しと取り込み。版と Git の違いを確認し、
   await expect(dialog).not.toContainText("受けない")
   await dialog.getByRole("button", { name: "キャンセル" }).click()
   const stored = () => storedRecords(page.request, "@matomezu/workflow:workflow")
-  expect(await stored()).toHaveLength(0)
+  expect(await stored()).toMatchObject([{ review: "both", prompts: [], off: [] }])
   await pick()
   await dialog.getByRole("radio", { name: /配布元の Git/ }).check()
   await button("比較する").click()

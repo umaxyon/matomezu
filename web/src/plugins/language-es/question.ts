@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ES_QUESTION = {
+  "@matomezu/question:Request changes": "Pedir cambios",
+  "@matomezu/question:Approve delivery": "Aprobar la entrega",
   "@matomezu/question:Question": "Pregunta",
   "@matomezu/question:Make the question of a tour": "Crear la pregunta de un recorrido",
   "@matomezu/question:Tour question": "Forma de reunirse",
