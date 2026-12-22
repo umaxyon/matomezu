@@ -2,7 +2,7 @@
 import { useMemo } from "react"
 import { NO_RECORD } from "../../../plugin-api"
 import { useRecord, useRecords } from "../../../plugin-api/ui"
-import { CURRENT_WORK, currentTicketOf, isCurrentFor } from "../current-work"
+import { CURRENT_WORK, currentTicketOf, staysCurrent } from "../current-work"
 import { inDoneLane, PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
 import { TICKET } from "../ticket"
@@ -36,7 +36,7 @@ export function useWorkingOn(ticket: Ticket): ReadonlySet<string> {
   const works = useRecords(CURRENT_WORK.id, { where: [{ key: "ticket", eq: ticket.id }] })
   const project = useRecord(PROJECT.id, ticket.project)
   return useMemo(
-    () => new Set(works.filter(w => isCurrentFor(ticket, w.id, project)).map(w => w.id)),
+    () => new Set(works.filter(w => staysCurrent(w, ticket, project)).map(w => w.id)),
     [works, ticket, project],
   )
 }
@@ -58,7 +58,7 @@ export function useWorkingOf(project: Project): (ticket: Ticket) => ReadonlySet<
     return ticket => {
       const kept = known.get(ticket)
       if (kept) return kept
-      const ids = (byTicket.get(ticket.id) ?? []).filter(w => isCurrentFor(ticket, w.id, project)).map(w => w.id)
+      const ids = (byTicket.get(ticket.id) ?? []).filter(w => staysCurrent(w, ticket, project)).map(w => w.id)
       const set = ids.length > 0 ? new Set(ids) : NOT_WORKING
       known.set(ticket, set)
       return set

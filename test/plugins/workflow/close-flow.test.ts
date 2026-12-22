@@ -91,6 +91,26 @@ test("取り込み前だけなら専用の質問で承認された作業だけ�
   expect(x.complete(ai(x.b), next).ok).toBe(false)
 })
 
+test("作業中と完了の間のレーンへ進めても、取り込む前の承認と、尋ねているクローズリクエストは残る", () => {
+  const x = setup()
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  type Lane = { kind: string; id?: string }
+  const project = () => x.records<{ workingLane: string; lanes: Lane[] }>(T("project"))[0]!
+  const at = project().lanes.findIndex(l => l.id === project().workingLane) + 1
+  const row = { kind: "lane", name: "テスト中", prompt: "", cardSize: "inherit" }
+  const lanes = project().lanes.toSpliced(at, 0, row)
+  expect(x.act(USER, T("project-update"), { lanes }, { record: x.project }).ok).toBe(true)
+  const t = x.ticket()
+  const move = (lane: string) => x.act(USER, T("ticket-update"), { lane }, { record: t })
+  answer(x, 0)
+  expect(move(project().lanes[at]!.id!).ok).toBe(true)
+  const opened = x.open() // 承認が残っているので開ける
+  expect(opened.ok).toBe(true)
+  expect(move(project().workingLane).ok).toBe(true)
+  expect(move(project().lanes[at]!.id!).ok).toBe(true)
+  expect(x.request(idOf(opened)).state).toBe("asking")
+})
+
 test("画面、処理、文書の証拠の欠落を断り、抜粋は実際に表示する", () => {
   const x = setup()
   x.ticket()

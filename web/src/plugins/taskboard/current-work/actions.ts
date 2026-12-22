@@ -21,6 +21,7 @@ import {
   READS_ASSIGNED_TICKETS,
   READS_CURRENT_WORK,
   READS_PROJECTS,
+  staysCurrent,
   workingTicketsOf,
 } from "./work"
 
@@ -48,7 +49,7 @@ export const TICKET_START = kit.defineAction({
   id: "ticket-start",
   title: "start ticket",
   aiDescription:
-    "Make the ticket named by on.record your workroom's current ticket (the user names the workroom with workroom; an AI leaves it out). The ticket is moved to the working lane of its project when it is not in it, and your workroom is added to its assignees when it is not one of them. The ticket your workroom was working on before stays assigned to it, but is not its current ticket any more (it can become current again when this one ends, as current work tells). You do not need this when your workroom gets its first current ticket: a workroom with no current ticket gets one by itself when it is assigned to a ticket in the working lane of its project, or a ticket it is assigned to comes into one. Refused when the project has no working lane or the ticket is completed. Returns the workroom's id, the ticket it was working on before (or none) and the ticket's lane.",
+    "Make the ticket named by on.record your workroom's current ticket (the user names the workroom with workroom; an AI leaves it out). The ticket is moved to the working lane of its project when it is not in it (not when it is your current ticket already: then its lane stays), and your workroom is added to its assignees when it is not one of them. The ticket your workroom was working on before stays assigned to it, but is not its current ticket any more (it can become current again when this one ends, as current work tells, only while it is in the working lane). You do not need this when your workroom gets its first current ticket: a workroom with no current ticket gets one by itself when it is assigned to a ticket in the working lane of its project, or a ticket it is assigned to comes into one. Refused when the project has no working lane or the ticket is completed. Returns the workroom's id, the ticket it was working on before (or none) and the ticket's lane.",
   target: TICKET.id,
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (_args, actor) => readsFor(actor),
@@ -59,24 +60,17 @@ export const TICKET_START = kit.defineAction({
     if (project === NO_RECORD) return { declined: "the project of the ticket is not there" }
     const room = workroomFor(ctx.actor, args.workroom, ctx)
     if ("declined" in room) return room
-    const lane = laneToWorkOn(project, now.lane)
-    if (typeof lane !== "string") return lane
     const works = currentWorksOf(ctx)
-    const before = works.find(w => w.id === room.id)?.ticket ?? NO_TICKET
+    const work = works.find(w => w.id === room.id)
+    // もうカレントチケットなら、作業中のレーンより右へ進めてあっても戻さない
+    const lane = work && staysCurrent(work, now, project) ? now.lane : laneToWorkOn(project, now.lane)
+    if (typeof lane !== "string") return lane
+    const before = work?.ticket ?? NO_TICKET
     const assignees = now.assignees.includes(room.id) ? now.assignees : [...now.assignees, room.id]
     const changed = lane !== now.lane || assignees !== now.assignees
     const next: Ticket = changed ? { ...now, lane, assignees, updatedAt: ctx.now } : now
     // このワークルームの取り替え（ほかの担当のカレントワークは、チケットの変わりに応じるフォローステップが直す）
-    const others =
-      before === now.id
-        ? []
-        : [
-            currentWorkSet(
-              room.id,
-              now.id,
-              works.find(w => w.id === room.id),
-            ),
-          ]
+    const others = before === now.id ? [] : [currentWorkSet(room.id, now.id, work)]
     const by = byOf(ctx.actor, ctx)
     if (!by) return { declined: "the workroom of the AI is not there" }
     const row = startRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by }, room.id, before !== now.id, now, next)

@@ -5,5 +5,5 @@ export { NOTICE_ASSIGNEES } from "./notices"
 export {
   CURRENT_WORK,
   currentTicketOf,
-  isCurrentFor,
+  staysCurrent,
 } from "./work"
