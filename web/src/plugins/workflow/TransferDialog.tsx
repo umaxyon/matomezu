@@ -382,7 +382,7 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
   const [selected, setSelected] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState(false)
-  const hosts = peers.filter(p => !p.unsendable && selected.includes(p.hostId)).map(p => p.hostId)
+  const hosts = peers.filter(p => p.sendable && selected.includes(p.hostId)).map(p => p.hostId)
   const args = { id: current.id, expected: snapshot(current), hosts }
   const allowed = useAllowedOn(SEND.id, args).ok
   async function send() {
@@ -403,11 +403,11 @@ function SendSettings({ current, close }: { current: Settings; close: () => void
           <label key={p.hostId}>
             <input
               type="checkbox"
-              disabled={sending || !!p.unsendable}
+              disabled={sending || !p.sendable}
               checked={hosts.includes(p.hostId)}
               onChange={e => setSelected(e.target.checked ? [...hosts, p.hostId] : hosts.filter(h => h !== p.hostId))}
             />
-            <bdi>{p.label}</bdi> {p.unsendable && text(p.unsendable)}
+            <bdi>{p.label}</bdi> {!p.sendable && text(p.unsendable)}
           </label>
         ))}
       </div>

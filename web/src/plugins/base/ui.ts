@@ -861,4 +861,4 @@ declare module "../../core/catalog" {
   }
 }
 
-export { addresseeOf, useAddressees, usePersonSender } from "./mail/ui"
+export { type Addressee, addresseeOf, useAddressees } from "./mail/ui"

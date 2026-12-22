@@ -2,7 +2,7 @@
 import { useState } from "react"
 import { NO_RECORD } from "../../plugin-api"
 import { useActions, useMessages, useRecord, useRecords } from "../../plugin-api/ui"
-import { ActionButton, addresseeOf, type MailActionsProps, useAddressees, usePersonSender } from "../base/ui"
+import { ActionButton, addresseeOf, type MailActionsProps, useAddressees } from "../base/ui"
 import { kit } from "./kit"
 import { FAILURE } from "./mail"
 import { TRANSFER_DIALOG } from "./screen"
@@ -15,11 +15,12 @@ export function WorkflowMailActions(props: MailActionsProps) {
 function ChooseProject({ mail }: MailActionsProps) {
   const t = useMessages(kit)
   const actions = useActions()
-  const sender = usePersonSender(mail)
+  const peers = useAddressees()
   const attachment = useRecord(ATTACHMENT.id, mail.id)
   const projects = useRecords(PROJECT, { where: [] })
   const [target, setTarget] = useState("")
-  if (!sender || attachment === NO_RECORD) return null
+  if (!mail.fromHost || attachment === NO_RECORD) return null
+  const sender = addresseeOf(peers, mail.fromHost)
   const common = attachment.file.scope === "common"
   const project = common ? COMMON : target
   return (
