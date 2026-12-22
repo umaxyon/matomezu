@@ -357,7 +357,7 @@ test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋�
       fill: getComputedStyle(el).backgroundColor,
       fold: getComputedStyle(el, "::after").width,
     }))
-  expect(await look()).toEqual({ fill: "rgb(255, 255, 255)", fold: "0px" })
+  expect(await look()).toEqual({ fill: "rgb(231, 243, 244)", fold: "0px" })
   const choose = async (label: string) => {
     await page.getByRole("button", { name: "ボックスの設定" }).click()
     const dialog = page.getByRole("dialog", { name: "ボックスの編集" })
@@ -368,7 +368,7 @@ test("ダイアログで箱のテーマを付箋紙にすると黄色の付箋�
   await choose("付箋紙")
   expect(await look()).toEqual({ fill: "rgb(255, 243, 166)", fold: "12px" })
   await choose("ページのテーマ")
-  expect(await look()).toEqual({ fill: "rgb(255, 255, 255)", fold: "0px" })
+  expect(await look()).toEqual({ fill: "rgb(231, 243, 244)", fold: "0px" })
 })
 
 test("箱のバーの歯車で編集のダイアログを開き、テーマを選ぶと確定の前から箱に出る。キャンセルで元に戻り、確定でそのままになる", async ({
@@ -386,7 +386,7 @@ test("箱のバーの歯車で編集のダイアログを開き、テーマを�
   }
   await choose()
   await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect.poll(fill).toBe("rgb(255, 255, 255)")
+  await expect.poll(fill).toBe("rgb(231, 243, 244)")
   await choose()
   await dialog.getByRole("button", { name: "確定" }).click()
   await expect(dialog).toBeHidden()
@@ -406,12 +406,12 @@ test("編集のダイアログの色のボタンでポップアップを開き�
   await page.getByRole("button", { name: "ボックスの設定" }).click()
   await dialog.getByRole("button", { name: "色", exact: true }).click()
   await picker.getByRole("button", { name: "テーマの色 1" }).click()
-  await expect.poll(look).toEqual({ fill: "rgb(59, 130, 246)", text: "rgb(255, 255, 255)" })
+  await expect.poll(look).toEqual({ fill: "rgb(22, 60, 86)", text: "rgb(255, 255, 255)" })
   await page.keyboard.press("Escape")
   await expect(picker).toBeHidden()
   await expect(dialog).toBeVisible()
   await dialog.getByRole("button", { name: "キャンセル" }).click()
-  await expect.poll(look).toEqual({ fill: "rgb(255, 255, 255)", text: "rgb(27, 27, 31)" })
+  await expect.poll(look).toEqual({ fill: "rgb(231, 243, 244)", text: "rgb(22, 50, 70)" })
 })
 
 test("テーマの色はテーマを変えるとそのテーマの色になり、値のテキストFormに書いた色はどのテーマでもその色。なしで元の塗りに戻る", async ({
@@ -433,7 +433,7 @@ test("テーマの色はテーマを変えるとそのテーマの色になり�
     await dialog.getByRole("button", { name: "色", exact: true }).click()
     await picker.getByRole("button", { name: "テーマの色 1" }).click()
   })
-  expect(await fill()).toBe("rgb(59, 130, 246)")
+  expect(await fill()).toBe("rgb(22, 60, 86)")
   await edit(() =>
     dialog
       .getByLabel("テーマ")
@@ -459,7 +459,7 @@ test("テーマの色はテーマを変えるとそのテーマの色になり�
     await dialog.getByRole("button", { name: "色", exact: true }).click()
     await picker.getByRole("button", { name: "なし" }).click()
   })
-  expect(await fill()).toBe("rgb(255, 255, 255)")
+  expect(await fill()).toBe("rgb(231, 243, 244)")
 })
 
 test("箱の右の辺を右の箱へ向けて広げると、手を離したときに右の箱が押されて右へずれる", async ({ page }) => {

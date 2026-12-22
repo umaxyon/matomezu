@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"
+import { isLight, PALETTE } from "../../../web/src/core/color"
 import type { Book } from "../../../web/src/core/schema/book"
 import { pageTheme, pageTokens } from "../../../web/src/plugins/base/book-look/look"
 import { ownSettings } from "../../../web/src/plugins/base/book-settings"
@@ -33,8 +34,10 @@ test("ページのテーマと紙の色は base のページの設定の項目�
 test("ページのテーマは、テーマの項目（無いか、表に無いか、タイプが選べなければページのタイプの既定のテーマ）。紙の色は紙のテーマキーを上書きする。箱のテーマキーもページのテーマで決まる", () => {
   const store = newStore()
   const catalog = store.catalog.core
+  expect(pageTheme(catalog, page(store))).toBe("@matomezu/base:calm")
+  expect(pageTokens(catalog, page(store))["@matomezu/box:box-fill"]).toEqual({ light: "#e7f3f4", dark: "#1b3646" })
+  updatePage(store, { [THEME]: "@matomezu/base:standard" })
   expect(pageTheme(catalog, page(store))).toBe("@matomezu/base:standard")
-  expect(pageTokens(catalog, page(store))["@matomezu/box:box-fill"]).toEqual({ light: "#ffffff", dark: "#ffffff" })
   updatePage(store, { [THEME]: "@matomezu/base:sticky" })
   expect(pageTheme(catalog, page(store))).toBe("@matomezu/base:sticky")
   expect(pageTokens(catalog, page(store))["@matomezu/box:box-fill"]).toEqual({ light: "#fff3a6", dark: "#fff3a6" })
@@ -42,10 +45,25 @@ test("ページのテーマは、テーマの項目（無いか、表に無い�
   updatePage(store, { [PAPER]: "#0f172a" })
   expect(pageTokens(catalog, page(store)).paper).toEqual({ light: "#0f172a", dark: "#0f172a" })
   const nope = { ...page(store), settings: { [THEME]: "nope" } }
-  expect(pageTheme(catalog, nope)).toBe("@matomezu/base:standard")
+  expect(pageTheme(catalog, nope)).toBe("@matomezu/base:calm")
   // データに残った、タイプが使えないテーマも使わない（データは消さない）
   const doc = { ...page(store), settings: { [THEME]: "@matomezu/markdown:github-like" } }
-  expect(pageTheme(catalog, doc)).toBe("@matomezu/base:standard")
+  expect(pageTheme(catalog, doc)).toBe("@matomezu/base:calm")
+})
+
+test("凪・活版・果実の紙と塗りには明暗どちらでも逆の明るさの文字を置く", () => {
+  const store = newStore()
+  for (const theme of ["calm", "letterpress", "fruit"]) {
+    expect(updatePage(store, { [THEME]: `@matomezu/base:${theme}` }).ok).toBe(true)
+    const tokens = pageTokens(store.catalog.core, page(store))
+    for (const shade of ["light", "dark"] as const) {
+      const light = (key: string) => isLight(tokens[key]![shade])
+      expect(light("paper")).toBe(shade === "light")
+      expect(light("text")).not.toBe(light("paper"))
+      expect(light("text")).not.toBe(light("fill"))
+      for (const role of PALETTE) expect(light(`palette.${role}.ink`)).not.toBe(light(`palette.${role}`))
+    }
+  }
 })
 
 test("ダイアログの下書きは、アイテムを指さなければブックそのものの下書き", () => {
