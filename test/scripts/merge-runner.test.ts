@@ -19,6 +19,9 @@ import {
   writeResult,
 } from "../../scripts/request-store"
 
+// 片付け役のロックは flock で取る（macOS と Windows には無い）
+const noFlock = !Bun.which("flock")
+
 const dirs: string[] = []
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
@@ -111,31 +114,36 @@ test("置き換えないのは、入れ始めた・子孫でない・チケッ�
   }
 })
 
-test("片付け役は古い順に 1 件ずつ入れ、結果に宛先と送る文を書き、頼みを消す。git は渡した worktree の物で、頼んだ worktree は使わない", async () => {
-  const main = tmp()
-  execFileSync("git", ["init", "-q", "-b", "main", main])
-  const common = commonDir(main)
-  const a = req({ worktree: "/gone/a", addressee: { ...addressee, host: "mac", done: true } })
-  const b = req({ branch: "feat/b", addressee: { ...addressee, branch: "feat/b", ticket: "none" } })
-  place(common, a, ancestors())
-  place(common, b, ancestors())
-  const seen: [string, string][] = []
-  await drain(main, main, async (dir, _main, _branch, sha) => {
-    seen.push([dir, sha])
-    return sha === a.sha ? { kind: "integrated", lines: ["入った"] } : { kind: "failed", lines: ["落ちた", "次: 直す"] }
-  })
-  expect(seen).toEqual([
-    [main, a.sha],
-    [main, b.sha],
-  ])
-  expect(queued(common)).toEqual([])
-  const got = results(common)
-  expect(got.map(r => [r.id, r.kind, r.to, r.host, r.done])).toEqual([
-    [a.id, "integrated", "sub1_work", "mac", true],
-    [b.id, "failed", "sub1_work", undefined, undefined],
-  ])
-  expect(got[0]?.text).toBe(`取り込みの頼み（M-0001 done、feat/x ${a.sha.slice(0, 8)}）の結果:\n入った`)
-})
+test.skipIf(noFlock)(
+  "片付け役は古い順に 1 件ずつ入れ、結果に宛先と送る文を書き、頼みを消す。git は渡した worktree の物で、頼んだ worktree は使わない",
+  async () => {
+    const main = tmp()
+    execFileSync("git", ["init", "-q", "-b", "main", main])
+    const common = commonDir(main)
+    const a = req({ worktree: "/gone/a", addressee: { ...addressee, host: "mac", done: true } })
+    const b = req({ branch: "feat/b", addressee: { ...addressee, branch: "feat/b", ticket: "none" } })
+    place(common, a, ancestors())
+    place(common, b, ancestors())
+    const seen: [string, string][] = []
+    await drain(main, main, async (dir, _main, _branch, sha) => {
+      seen.push([dir, sha])
+      return sha === a.sha
+        ? { kind: "integrated", lines: ["入った"] }
+        : { kind: "failed", lines: ["落ちた", "次: 直す"] }
+    })
+    expect(seen).toEqual([
+      [main, a.sha],
+      [main, b.sha],
+    ])
+    expect(queued(common)).toEqual([])
+    const got = results(common)
+    expect(got.map(r => [r.id, r.kind, r.to, r.host, r.done])).toEqual([
+      [a.id, "integrated", "sub1_work", "mac", true],
+      [b.id, "failed", "sub1_work", undefined, undefined],
+    ])
+    expect(got[0]?.text).toBe(`取り込みの頼み（M-0001 done、feat/x ${a.sha.slice(0, 8)}）の結果:\n入った`)
+  },
+)
 
 test("入れる途中で止まった頼みは入れ直さず、integration に入っていれば integrated、無ければ interrupted。例外は error の結果にして頼みを消す", async () => {
   const main = tmp()
