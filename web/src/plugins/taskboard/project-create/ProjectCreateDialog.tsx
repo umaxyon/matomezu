@@ -12,7 +12,7 @@ export function ProjectCreateDialog({ onClose }: DialogProps) {
   const create = useProjectCreate(({ project }) => {
     onClose()
     const git = "@matomezu/workflow:git"
-    if (dialogViews.has(git)) openDialog(git, { project })
+    if (dialogViews.has(git)) openDialog(git, { project, creating: true })
   })
   return (
     <Dialog
