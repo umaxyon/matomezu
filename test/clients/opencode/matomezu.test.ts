@@ -273,7 +273,7 @@ describe("会話のコンパクト", () => {
 })
 
 describe("モデル", () => {
-  test("会話のモデルが変わったときだけ、プロバイダとモデルの名前を --host なしで知らせる", async () => {
+  test("会話のモデルか effort が変わったときだけ、プロバイダとモデルの名前と effort（選んでいなければ空）を --host なしで知らせる", async () => {
     const { session } = fakeSession()
     const { p, runs } = fakeProcesses()
     const id = sessionID()
@@ -281,9 +281,13 @@ describe("モデル", () => {
     await sendModel(session, m, { sessionID: id, model }, p)
     await sendModel(session, m, { sessionID: id, model }, p)
     await sendModel(session, m, { sessionID: id, model: { providerID: "opencode", id: "other" } }, p)
+    const other = { providerID: "opencode", id: "other" }
+    await sendModel(session, m, { sessionID: id, model: { ...other, variant: "default" } }, p)
+    await sendModel(session, m, { sessionID: id, model: { ...other, variant: "high" } }, p)
     expect(runs.map(r => [r.args, JSON.parse(r.input ?? "")])).toEqual([
-      [["opencode", "hook", "model"], { session_id: id, model: "opencode/deepseek" }],
-      [["opencode", "hook", "model"], { session_id: id, model: "opencode/other" }],
+      [["opencode", "hook", "model"], { session_id: id, model: "opencode/deepseek", effort: { level: "" } }],
+      [["opencode", "hook", "model"], { session_id: id, model: "opencode/other", effort: { level: "" } }],
+      [["opencode", "hook", "model"], { session_id: id, model: "opencode/other", effort: { level: "high" } }],
     ])
   })
 })

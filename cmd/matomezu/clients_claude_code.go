@@ -107,6 +107,7 @@ func (claudeStopCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
+	hook.Effort = &hook.EffortSetting.Level
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
@@ -119,6 +120,7 @@ func (claudeContextUseCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
+	hook.Effort = &hook.EffortSetting.Level
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	return nil
 }

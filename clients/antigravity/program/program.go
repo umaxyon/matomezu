@@ -225,7 +225,18 @@ func KeepTurnGoing(reason string) []byte {
 	return append(b, '\n')
 }
 
-// modelFile は、会話の成果物のフォルダの中の、matomezu に知らせた会話のモデルを書き留めるファイル
+// efforts は、Antigravity のモデルの名前の末尾に付く effort（gemini-4-neon-high の high）
+var efforts = []string{"low", "medium", "high", "xhigh"}
+
+// SplitModel は、フックが知らせたモデルの名前 name を、モデルと effort に分ける（末尾が知っている effort でなければ、名前をそのまま残し effort は空）
+func SplitModel(name string) (model, effort string) {
+	if i := strings.LastIndex(name, "-"); i > 0 && slices.Contains(efforts, name[i+1:]) {
+		return name[:i], name[i+1:]
+	}
+	return name, ""
+}
+
+// modelFile は、会話の成果物のフォルダの中の、matomezu に知らせた会話のモデル（effort を分ける前の名前）を書き留めるファイル
 const modelFile = ".matomezu-model"
 
 // ModelChanged は、会話の成果物のフォルダ dir に書き留めたモデルが model と違うか（書き留めた物が無ければ違うとする。dir か model が空なら偽）

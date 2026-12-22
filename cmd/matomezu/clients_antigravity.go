@@ -204,7 +204,8 @@ func antigravityHookInput(in agyprogram.Input) hookInput {
 	return hook
 }
 
-// prompt は、モデルの呼び出しの前のフック: 会話のモデルが変わっていれば知らせ、ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
+// prompt は、モデルの呼び出しの前のフック: ターンの頭の呼び出しか、会話のモデルが変わっていれば、モデルを知らせる（常駐は、参加していない会話のモデルを
+// メモリにだけ持ち、起動し直すと忘れるので、ターンの頭では変わっていなくても知らせる）。ターンの頭の呼び出しなら、待つアノテーションの文を添えてターンの始まりを知らせ、
 // 常駐が AI に渡す文を会話に足す答えを返す（サブエージェントの会話のターンは、利用者が話しかけたのでないので知らせない）。
 // 編集の直後に書き留めた worktree 重複通知があれば、どの呼び出しでも（サブエージェントの会話でも）会話に足す
 func (h agyHooks) prompt(in agyprogram.Input) []byte {
@@ -213,7 +214,7 @@ func (h agyHooks) prompt(in agyprogram.Input) []byte {
 		return agyprogram.Inject(held)
 	}
 	hook := h.input(in)
-	if agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
+	if in.TurnStart() || agyprogram.ModelChanged(in.ArtifactDirectoryPath, in.ModelName) {
 		h.sendModel(hook, in)
 	}
 	if !in.TurnStart() {
@@ -241,12 +242,14 @@ func (h agyHooks) model(in agyprogram.Input) []byte {
 	return agyprogram.Empty
 }
 
-// sendModel は、会話のモデルを常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
+// sendModel は、会話のモデルと effort を常駐に知らせ、知らせたモデルを会話の成果物のフォルダに書き留める（常駐が立っていなければ書き留めない。立ったあとの呼び出しで知らせる）
 func (h agyHooks) sendModel(hook hookInput, in agyprogram.Input) {
 	api := h.api("api/ai/model")
 	if api == nil || hook.SessionID == "" || in.ModelName == "" {
 		return
 	}
+	model, effort := agyprogram.SplitModel(in.ModelName)
+	hook.Model, hook.Effort = model, &effort
 	sendModel(hook, api)
 	agyprogram.RememberModel(in.ArtifactDirectoryPath, in.ModelName)
 }

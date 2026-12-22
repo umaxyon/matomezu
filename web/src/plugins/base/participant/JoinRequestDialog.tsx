@@ -10,7 +10,7 @@ import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_DECLINE } from "."
 import { PARTICIPANT_JOIN_DIALOG } from "./dialogs"
-import { useParticipants } from "./hooks"
+import { useParticipantLive, useParticipants } from "./hooks"
 import styles from "./Participant.module.css"
 import { requestRows } from "./request"
 
@@ -21,6 +21,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
   const { perform, showToast, openDialog } = useActions()
   const id = args.participant
   const requested = useParticipants().find(p => p.id === id && p.state === "requested")
+  const live = useParticipantLive()
   const canDecline = useAllowedOn(PARTICIPANT_DECLINE.id, {}, { record: id }).ok
   // 受け入れるダイアログを開く前に、受け入れが行えるかを聞く（ワークルームは試しの値）
   const canAccept = useAllowedOn(PARTICIPANT_ACCEPT.id, { workroom: PROBE_ARG }, { record: id }).ok
@@ -39,7 +40,7 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
       {requested ? (
         <>
           <dl className={styles.request}>
-            {requestRows(requested, tt).map(row => (
+            {requestRows(requested, live[id], tt).map(row => (
               <div key={row.label} className={row.long ? styles.requestLong : styles.requestRow}>
                 <dt>{tt(row.label)}</dt>
                 <dd>
