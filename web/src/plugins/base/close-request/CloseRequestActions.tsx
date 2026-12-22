@@ -1,6 +1,6 @@
 // クローズリクエスト郵便の、郵便箱の画面の選んだ郵便の下の行（参加者リストの行の封筒の吹き出しにも同じ物を出す）:
 // AI が添えた確かめた事・確かめていない事と、尋ねている間は OK のボタン（OK のあとが閉じるなら、作業の種類が名乗る閉じるアクションを作業のレコードに行う。
-// ほかは close-request-ok。確かめは挟まない）と［直しを頼む］。終わった物は、OK した・閉じた・取り下げたと時刻と、取り下げた理由を出す
+// ほかは close-request-ok。確かめは挟まない）と［直しを頼む］。OK 済みの物と終わった物は、OK・閉じた・取り下げと時刻と、取り下げた理由を出す
 
 import { useState } from "react"
 import type { ActionId, MessageKey } from "../../../core/catalog"
@@ -26,6 +26,7 @@ import {
   closeWorkActionOf,
 } from "."
 import styles from "./CloseRequest.module.css"
+import { CLOSE_REQUEST_SHOWN } from "./CloseRequestMark"
 
 export function CloseRequestActions({ mail }: MailActionsProps) {
   const props = closeRequestMailOf(mail.props)
@@ -80,12 +81,6 @@ function Settled({ request }: { request: CloseRequest }) {
   const t = useMessages(kit)
   const okayed = request.state === "okayed"
   const at = okayed ? request.okayedAt : request.settledAt
-  const label =
-    request.state === "okayed"
-      ? "Close request okayed"
-      : request.state === "closed"
-        ? "Close request closed"
-        : "Close request withdrawn"
   const note = okayed
     ? t(request.afterOk === "ask-again" ? "Okayed ask-again" : "Okayed ai-closes")
     : request.revise
@@ -96,7 +91,7 @@ function Settled({ request }: { request: CloseRequest }) {
   return (
     <p className={`${own.meta} ${styles.state}`}>
       <span className={styles.badge}>
-        {t(label)}
+        {t(CLOSE_REQUEST_SHOWN[request.state].text)}
         {at ? (
           <>
             {" "}
