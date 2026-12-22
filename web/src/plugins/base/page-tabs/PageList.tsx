@@ -1,51 +1,50 @@
 // ステージの左に縦に並べるページ一覧（ウィジェット page-list。スロット stage-side）: バインダ（スライド）を開いている間だけ出し、開いているバインダのページを並べる
 // （ブックの中のバインダも、ブックの外のバインダも）。
 // ページごとに、ページの番号とサムネイルを並べる。サムネイルは、ページのタイプのプレゼンテーションの印刷区画 1 つのビュー（printSheet）で描き、一覧の幅に合わせて縮める
-// （ステージの拡大縮小には従わない）。押したページをそのステージで開く（コマンド page-open）。開いているページは枠と太字の番号で示す。
+// （ステージの拡大縮小には従わない）。押したページをそのステージで開く（コマンド page-open）。開いているページは枠と太字の番号で示し、はみ出ていれば見える位置まで一覧を縦に送る。
 // ドラッグで並べ替える（useTabDrag の縦。アクション page-move）。ページの右クリックでメニュー（page-list-context。ここに追加・複製・削除）。
 // 一覧の下の＋は、最後にページを足す（コマンド page-add-after。空のバインダなら、そのバインダに足して開く）。ロック中のページには鍵の印を付ける。
 // ブックの外のバインダのページも並べる（並べ替え・メニューの行・＋は、行えるかの問いとコマンドの when が決める）。
 // バインダを指す参照エントリを開いている間は、指すバインダのページを見るだけで並べる（押すとそのページを見せる。コマンド reference-open。並べ替え・メニュー・＋は無い）
 
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { findBinder, findReference, NO_BINDER, pagesIn } from "../../../core/book"
-import { outermostOf } from "../../../core/folders-tree"
 import type { Size } from "../../../core/geom"
-import { referencePage, targetInSight, UNSEEN } from "../../../core/references"
 import type { Page } from "../../../core/schema/book"
-import {
-  binderOf,
-  NO_REFERENCE,
-  NOTHING_OPENED,
-  type OpenedReference,
-  openedBook,
-  openedReference,
-  shownPageId,
-} from "../../../core/stage"
-import { NO_OUTSIDE_BINDER } from "../../../store/commands/def"
+import { NO_PAGE, NO_REFERENCE, NOTHING_OPENED, type OpenedReference, openedReference } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useContextMenu } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import { PageScope, useStageHere } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
-import { useAllowed, useOutsideBinder } from "../../../ui/view-hooks"
+import { useAllowed } from "../../../ui/view-hooks"
 import { isQuestionType } from "../answer-sheet"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
 import { PAGE_ADD_AFTER, PAGE_OPEN, REFERENCE_OPEN } from "../pages"
+import { openedBinderIn } from "../pages/opened-binder"
 import { PAGE_ADD } from "../pages/page-add"
 import { useAddPage } from "../pages/useAddPage"
 import { pageArea } from "../place/grow"
 import { NOT_MEASURED } from "../print-preview/measures-state"
 import { Printing } from "../print-preview/printing"
 import { SheetLayers } from "../print-preview/SheetLayers"
-import { entriesIn } from "../utils/entries-in"
 import { useResize } from "../utils/useResize"
 import { PAGE_LIST_CONTEXT } from "."
 import styles from "./PageList.module.css"
 import { useTabDrag } from "./useTabDrag"
+
+// 並びの中の選ばれたページがはみ出していたら、はみ出した分だけ並びを縦に送る。
+// scrollIntoView は上の要素のスクロールまで動かすので使わない
+function revealPage(el: HTMLElement | null): void {
+  const item = el?.querySelector<HTMLElement>('[data-page][data-selected="true"]')
+  if (!el || !item) return
+  const box = el.getBoundingClientRect()
+  const row = item.getBoundingClientRect()
+  if (row.top < box.top) el.scrollTop -= box.top - row.top
+  else if (row.bottom > box.bottom) el.scrollTop += Math.min(row.bottom - box.bottom, row.top - box.top)
+}
 
 // ページ 1 枚のサムネイル
 // ステージの外で描くので、中の物には窓に無い id を渡す（ステージの選択などが中に写らない）
@@ -100,27 +99,24 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
   const openReference = useCommand(REFERENCE_OPEN.id)
   const catalog = useCatalog().core
   const t = useMessages(kit)
+  const list = useRef<HTMLElement | null>(null)
   const found = useMatomezuState(
     useShallow(s => {
-      const book = s.books[opened.outermost.id]
-      const ref = book ? findReference(book, opened.reference) : undefined
-      const to = ref ? targetInSight(s, ref) : UNSEEN
-      if (!ref || to === UNSEEN || to.kind !== "binder" || isQuestionType(catalog, to.binder.pageType))
+      const bound = openedBinderIn(s, opened)
+      if (!bound || bound.kind !== "reference" || isQuestionType(catalog, bound.pageType))
         return { outermost: null, lineup: null, shown: null }
-      const at = outermostOf(s, to.binder.id)
-      return {
-        outermost: typeof at === "string" ? null : at.id,
-        lineup: entriesIn(s.folders, to.binder.id),
-        shown: referencePage(s, ref, opened.chosen),
-      }
+      return { outermost: bound.outermost, lineup: bound.lineup, shown: bound.current }
     }),
   )
   const rows = useMatomezuState(s => s.pages)
   const { outermost, lineup, shown } = found
   const pages = lineup ? lineup.flatMap(p => rows[p.id] ?? []) : []
+  useLayoutEffect(() => {
+    if (shown) revealPage(list.current)
+  }, [shown])
   if (outermost === null || !openReference.enabled) return null
   return (
-    <nav className={styles.list} aria-label={t("Page list")} data-page-list>
+    <nav className={styles.list} aria-label={t("Page list")} ref={list} data-page-list>
       {pages.map((p, i) => (
         <div key={p.id} className={styles.item} data-selected={p.id === shown} data-page={p.id}>
           <span className={styles.number}>{i + 1}</span>
@@ -143,7 +139,6 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
 function LineupPageList() {
   const catalog = useCatalog().core
   const opened = useStageHere(st => st?.opened ?? NOTHING_OPENED)
-  const book = useMatomezuState(s => openedBook(s.books, opened))
   const openPage = useCommand(PAGE_OPEN.id)
   const addAfter = useCommand(PAGE_ADD_AFTER.id)
   const addInto = useAddPage()
@@ -151,21 +146,32 @@ function LineupPageList() {
   const openMenu = useContextMenu(PAGE_LIST_CONTEXT)
   const t = useMessages(kit)
   const list = useRef<HTMLDivElement | null>(null)
-  const shownBinder = useOutsideBinder()
-  const outside = shownBinder === NO_OUTSIDE_BINDER ? undefined : shownBinder
-  const binderId = book ? binderOf(book, opened) : NO_BINDER
-  const binder = outside ?? (book && binderId !== NO_BINDER ? findBinder(book, binderId) : NO_BINDER)
-  const pages = outside ? outside.lineup : book && binder !== NO_BINDER ? pagesIn(book, binder.id) : []
+  const bound = useMatomezuState(
+    useShallow(s => {
+      const found = openedBinderIn(s, opened)
+      if (!found || found.kind !== "binder") return { outermost: null, binder: null, pages: null, shown: NO_PAGE }
+      return { outermost: found.outermost, binder: found.binder, pages: found.pages, shown: found.current }
+    }),
+  )
+  const pages = bound.pages ?? []
+  const shown = bound.shown
   const drag = useTabDrag(
     list,
     pages.map(p => p.id),
     "y",
   )
-  const outermost = (outside ?? book)?.id
+  useLayoutEffect(() => {
+    if (shown !== NO_PAGE) revealPage(list.current)
+  }, [shown])
   // クエスチョンは、そのビューが何問目かと戻る・次へを持つので、ページ一覧を出さない
-  if (outermost === undefined || binder === NO_BINDER || !openPage.enabled || isQuestionType(catalog, binder.pageType))
+  if (
+    bound.outermost === null ||
+    bound.binder === null ||
+    !openPage.enabled ||
+    isQuestionType(catalog, bound.binder.pageType)
+  )
     return null
-  const shown = shownPageId(opened)
+  const { outermost, binder } = bound
   const last = pages.at(-1)
   return (
     <nav className={styles.list} aria-label={t("Page list")} ref={list} data-page-list>

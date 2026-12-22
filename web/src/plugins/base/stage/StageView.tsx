@@ -2,8 +2,9 @@
 // 紙の面のレイヤー・そのタイプのビューを描くレイヤーなど）を並べた順に下から重ねて描く。開いているページはそのページのテーマの値と文字の色の値（CSS 変数。ダイアログの下書きを重ねる）で描く（book-look/use-page-look-style.tsx）。何も開いていなければ、ステージがそれ 1 つのときだけ「書庫を開く」と「スクリーンを閉じる」のボタンを真ん中に出す。
 // 紙をずらす道具（pans）の間は、ステージの中のどこでもポインタを手にする（中のアイテムのカーソルより強い。ドラッグ中は握った手）。
 // 測った大きさと、ドラッグ（ハンドの道具のとき）・ホイール（紙をずらさない道具のときは除く）で動いた量を、そのまま store の操作に渡す（ずらす量の計算はステージの側）。
-// ホイールは、ポインタの下にその向きへまだスクロールできる物（リストの行の並び・データの表など）があればその物が受け、紙はずらさない。一続きの回しは始めに決めた物が受け、
-// 中の物が端に着いたら、手を止めて次に回したときから紙をずらす（wheel-chain.tsx）。
+// ホイールは、ポインタの下にその向きへまだスクロールできる物（リストの行の並び・データの表など）があればその物が受け、ステージ側は動かない。
+// プレゼンテーションが wheel: "turn-pages" を宣言しているバインダでは、縦の回しで紙を端までずらした次の回し（紙が収まっていればそのまま）から前後のページへ移る（一続きの回しで 1 枚）。
+// 一続きの回しは始めに決めた物が受け、中の物や紙が端に着いたら、手を止めて次に回したときから次の受け手へ渡る（wheel-chain.tsx・wheel-pages.ts）。
 // Ctrl+ホイール（Mac は Cmd も。ピンチも）は、回した量とポインタの位置をそのままコマンド zoom-wheel に渡す（倍率はコマンドが決める。
 // コマンドが出ているステージならブラウザの拡大は止める）
 // 知らせた iframe の文書でも、選んだ字の上の押しは外の文書と同じに扱う（字の HTML のドラッグを始めない）
@@ -21,13 +22,13 @@ import {
 } from "react"
 import { NO_PAPER, NO_STAGE, NOTHING_OPENED, paperOf } from "../../../core/stage"
 import { NO_TOOL } from "../../../core/tools"
-import { workspaceOf } from "../../../core/window"
+import { stageIn, workspaceOf } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { Slot } from "../../../ui/Slot"
 import { useStageId } from "../../../ui/scope"
 import { NO_SCREEN, useScreenIdHere } from "../../../ui/screen-context"
-import { useCatalog, useMatomezuState, useStoreActions } from "../../../ui/store-context"
+import { useCatalog, useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { stopTextDrag } from "../../../ui/text-drag"
 import { useHoldsContents, useStage } from "../../../ui/view-hooks"
 import { usePageLookStyle } from "../book-look/use-page-look-style"
@@ -35,6 +36,7 @@ import { CornersProvider } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useLandmarkPrepare, useLandmarkRef } from "../landmark/landmarks"
 import { LIBRARY_OPEN } from "../library/screen"
+import { PAGE_OPEN, REFERENCE_OPEN } from "../pages"
 import { PrintPreviewView } from "../print-preview/PrintPreviewView"
 import { AnchorsProvider } from "../stand/anchor-context"
 import { useHoldPicker } from "../tool-picker/hold-picker"
@@ -49,7 +51,16 @@ import { isZoomWheel } from "../zoom/wheel"
 import styles from "./StageView.module.css"
 import { BOOK_LAYERS } from "./slots"
 import { useHeldResize } from "./useHeldResize"
-import { scrollsInside, type WheelLatch, wheelTaker } from "./wheel-chain"
+import { scrollsInside, WHEEL_GAP, type WheelLatch, wheelTaker } from "./wheel-chain"
+import {
+  INITIAL_WHEEL_TURN,
+  stageWheelFallback,
+  stageWheelPan,
+  stageWheelTurnsPages,
+  stepWheelTurn,
+  wheelPixels,
+  wheelTurnTarget,
+} from "./wheel-pages"
 
 // ドラッグ中のポインタと、前に知らせた位置
 interface Drag {
@@ -74,7 +85,10 @@ function StageBody({ id }: { id: string }) {
   const keeps = !inPreview && keepsPan(catalog, tool) // 紙をずらさない道具か
   const held = useHoldsContents(id) // 開いている物の中身が届くまでは、中身を描かない
   const { openPicker, closePicker, focusStage, resizeStage, panStageBy } = useStoreActions()
+  const readState = useReadState()
   const wheelZoom = useCommand(ZOOM_WHEEL.id)
+  const openPage = useCommand(PAGE_OPEN.id)
+  const openReference = useCommand(REFERENCE_OPEN.id)
   const t = useMessages(kit)
   const ref = useRef<HTMLElement>(null)
   const landmark = useLandmarkRef<HTMLElement>(STAGE_PAGE_LANDMARK.id)
@@ -107,9 +121,10 @@ function StageBody({ id }: { id: string }) {
     if (opened === NO_STAGE || !held || !el || (el.clientWidth === 0 && el.clientHeight === 0)) return
     resizeStage(id, { w: el.clientWidth, h: el.clientHeight })
   }, [id, opened, held, resizeStage])
-  const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps })
-  wheel.current = { zoom: wheelZoom, keepsPan: keeps }
+  const wheel = useRef({ zoom: wheelZoom, keepsPan: keeps, catalog, id, readState, drag })
+  wheel.current = { zoom: wheelZoom, keepsPan: keeps, catalog, id, readState, drag }
   const latch = useRef<WheelLatch | null>(null) // 一続きの回しで決めた、ホイールを受ける物
+  const turn = useRef(INITIAL_WHEEL_TURN) // 一続きの回しでのページめくりの状態
   // 知らせた iframe の文書で、選んだ字の上を押したら選びを外す
   useEffect(() => {
     const el = ref.current
@@ -119,8 +134,8 @@ function StageBody({ id }: { id: string }) {
       return () => doc.removeEventListener("pointerdown", stopTextDrag, true)
     })
   }, [])
-  // ホイールを受ける物を決める（ブラウザの拡大と、紙をずらす回しで中の物がスクロールするのを止めるため、受け身でない受け取りで付ける）。
-  // 紙をずらすのは React の onWheel（中のビューやスタンドが止めたホイールでは紙をずらさない）
+  // ホイールを受ける物を決める（ブラウザの拡大と、ステージ側の回しで中の物がスクロールするのを止めるため、受け身でない受け取りで付ける）。
+  // 紙をずらす・ページをめくるのは React の onWheel（中のビューやスタンドが止めたホイールでは動かさない）
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -138,9 +153,16 @@ function StageBody({ id }: { id: string }) {
       const dx = e.shiftKey ? e.deltaY : e.deltaX
       const dy = e.shiftKey ? e.deltaX : e.deltaY
       const at = performance.now()
-      const taker = wheelTaker(latch.current, at, scrollsInside(e.target, el, dx, dy))
+      const fresh = !latch.current || at - latch.current.at >= WHEEL_GAP
+      const state = fresh ? w.readState() : null
+      const live = state ? stageIn(state.window, w.id) : undefined
+      const turnsPages =
+        state !== null && live !== undefined && stageWheelTurnsPages(w.catalog, state, live, w.drag.current !== null)
+      const fallback = live ? stageWheelFallback(live, dx, dy, turnsPages) : "stage"
+      const taker = wheelTaker(latch.current, at, scrollsInside(e.target, el, dx, dy), fallback)
       latch.current = { taker, at }
-      if (taker === "stage") e.preventDefault()
+      if (fresh) turn.current = INITIAL_WHEEL_TURN
+      if (taker !== "inner") e.preventDefault()
     }
     el.addEventListener("wheel", onWheel, { passive: false })
     return () => el.removeEventListener("wheel", onWheel)
@@ -168,10 +190,31 @@ function StageBody({ id }: { id: string }) {
     setDragging(false)
   }
   const onWheel = (e: WheelEvent<HTMLElement>) => {
-    if (isZoomWheel(e) || keeps || latch.current?.taker !== "stage") return
+    if (isZoomWheel(e) || keeps) return
+    const taker = latch.current?.taker
+    if (!taker || taker === "inner") return
     const dx = e.shiftKey ? e.deltaY : e.deltaX
     const dy = e.shiftKey ? e.deltaX : e.deltaY
-    panStageBy(id, -dx, -dy)
+    const state = readState()
+    const live = stageIn(state.window, id)
+    if (!live) return
+    const turnsPages = stageWheelTurnsPages(catalog, state, live, drag.current !== null)
+    if (taker === "turn") {
+      if (!turnsPages) return
+      const step = stepWheelTurn(turn.current, wheelPixels(dy, e.deltaMode))
+      turn.current = step.state
+      if (step.dir === 0) return
+      const target = wheelTurnTarget(state, live.opened, step.dir)
+      if (!target) return
+      if (target.kind === "page") {
+        if (openPage.enabled) openPage.run(target.page)
+      } else if (openReference.enabled) {
+        openReference.run({ reference: target.reference, chosen: target.chosen })
+      }
+      return
+    }
+    const pan = stageWheelPan(live, dx, dy, turnsPages)
+    if (pan.x !== 0 || pan.y !== 0) panStageBy(id, pan.x, pan.y)
   }
 
   return (
