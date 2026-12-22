@@ -14,6 +14,9 @@ test("図のタイプは all と図のテーマを、マークダウンは all �
     "@matomezu/base:sticky",
     "@matomezu/base:simple",
     "@matomezu/base:matomezu",
+    "@matomezu/base:calm",
+    "@matomezu/base:letterpress",
+    "@matomezu/base:fruit",
   ])
   expect(ids("@matomezu/markdown:markdown")).toEqual(["@matomezu/base:standard", "@matomezu/markdown:github-like"])
   expect(themeFits(CORE_CATALOG, "@matomezu/drawing:drawing", "@matomezu/markdown:github-like")).toBe(false)
