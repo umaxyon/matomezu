@@ -4,7 +4,7 @@
 // runnerLock を持つ間だけ動き、頼みが無くなれば終わる。
 // 入れる途中で止まった頼み（started の付いた物）は入れ直さず、integration に入っていれば integrated、無ければ interrupted の結果にする
 import { commonDir, git, mainWorktree, short, withLock } from "./git-main"
-import { INTEGRATION_REF, isAncestor, refOf } from "./integration"
+import { INTEGRATION_REF, isAncestor, refOf, requestInMain } from "./integration"
 import { integrate } from "./merge-request"
 import {
   markStarted,
@@ -42,7 +42,10 @@ export async function runOne(dir: string, main: string, r: Queued, put: Integrat
   const result = await (async (): Promise<Result> => {
     if (r.started) {
       if (isAncestor(dir, r.sha, refOf(dir, INTEGRATION_REF) ?? ""))
-        return resultOf(r, "integrated", [`integration に入った: ${r.branch} ${short(r.sha)}`])
+        return resultOf(r, "integrated", [
+          `integration に入った: ${r.branch} ${short(r.sha)}`,
+          ...(requestInMain(dir, "refs/heads/main", r.sha) ? ["main に入った"] : []),
+        ])
       return resultOf(r, "interrupted", ["入れる途中で片付け役が止まり、integration に入っていない", "次: 流し直す"])
     }
     markStarted(common, r)
