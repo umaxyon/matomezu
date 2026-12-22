@@ -133,6 +133,23 @@ export const takesAssignees = (project: { doneLane?: string | undefined }, lane:
 // レーン lane が、プロジェクト project の作業中のレーンか
 export const inWorkingLane = (project: { workingLane?: string | undefined }, lane: string): boolean =>
   project.workingLane !== undefined && project.workingLane === lane
+// レーン lane が、始めた作業の続いているレーンか: 作業中のレーンか、並びでそこから右へ完了のレーンの手前まで
+// （完了のレーンが作業中のレーンより左か無ければ、右の全部）。未分類・無いレーンは違い、作業中のレーンが無ければどのレーンも違う
+export function inOngoingLane(
+  project: {
+    doneLane?: string | undefined
+    workingLane?: string | undefined
+    lanes: readonly ({ kind: "lane"; id: string } | { kind: "unsorted" })[]
+  },
+  lane: string,
+): boolean {
+  const ids = project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : []))
+  const from = ids.findIndex(id => inWorkingLane(project, id))
+  if (from < 0) return false
+  const right = ids.slice(from)
+  const done = right.findIndex(id => inDoneLane(project, id))
+  return (done < 0 ? right : right.slice(0, done)).includes(lane)
+}
 
 // レーン lane のチケットを、ワークルームのカレントチケットにするときのレーン: 作業中のレーンならそのまま、ほかは作業中のレーン。
 // 完了のレーンにある・作業中のレーンが無いときは断る（ticket-start と、担当に入れて今の作業にする指定が使う）
@@ -202,7 +219,7 @@ const PROJECT_RECORD = z
     lanes: LANES,
     tags: TAGS,
     doneLane: z.string().min(1).optional(), // 完了のレーンの id（無ければ完了のレーンは無い。レーンを消したら外す）
-    // 作業中のレーンの id（このレーンにあるチケットだけが、担当のワークルームのカレントチケットになれる。無ければ作業中のレーンは無い。レーンを消したら外す）
+    // 作業中のレーンの id（このレーンにあるチケットだけが、担当のワークルームのカレントチケットになれる。なった物は inOngoingLane のレーンにある間そのまま。無ければ作業中のレーンは無い。レーンを消したら外す）
     workingLane: z.string().min(1).optional(),
     cardSize: z.enum(CARD_SIZES), // チケットカードの大きさ（レーンが inherit のとき）
     cardShows: CARD_SHOWS, // チケットカードに出す物
@@ -234,7 +251,7 @@ export const PROJECT = kit.defineSubject({
   id: "project",
   shownToVisitors: true,
   title: "project",
-  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane; unsorted is a row of the lanes too), workingLane (the id of the working lane, one at most; absent when there is none; only a ticket in it can be the current ticket of its assignees' workrooms (see current-work)), doneLane (the id of the lane where completed tickets are; absent when there is none; never the working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.`,
+  aiDescription: `A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane; unsorted is a row of the lanes too), workingLane (the id of the working lane, one at most; absent when there is none; only a ticket in it can become the current ticket of its assignees' workrooms, and it stays current in the lanes after it, before the done lane, too (see current-work)), doneLane (the id of the lane where completed tickets are; absent when there is none; never the working lane; a ticket gets there only through ${kit.name("ticket-complete")}: the prompt of the done lane tells when a ticket is done, and then you complete it with ${kit.name("ticket-complete")}), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.`,
   record: PROJECT_RECORD,
   version: 2, // 作業中のレーンを、レーンごとの印から workingLane の 1 つにした
   migrate: { 1: oneWorkingLane },

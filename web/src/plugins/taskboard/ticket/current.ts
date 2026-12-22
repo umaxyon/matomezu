@@ -1,4 +1,4 @@
-// カレントチケットの判定（current-work の isCurrentFor・currentTicketOf）が使う、チケットの項目と、主担当
+// カレントチケットの判定（current-work の canBecomeCurrent・staysCurrent・currentTicketOf）が使う、チケットの項目と、主担当
 import type { Project } from "../project"
 
 // 判定に使うチケットの項目（チケットのレコードの型は ticket の定義が、この判定を使うので、ここでは項目だけを書く）
