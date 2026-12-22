@@ -20,6 +20,10 @@
 
 /* 参加を受け入れたときのダイアログに足す所 */
 .welcome {
+  box-sizing: border-box;
+  width: 688px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -38,15 +42,20 @@
   margin: 0;
 }
 .welcomeButtons {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
   justify-content: flex-end;
 }
 .welcomeDoneLine {
+  position: relative;
+  padding-left: 1.2em;
   margin: 0;
   color: var(--skin-success);
 }
 .welcomeDoneLine::before {
+  position: absolute;
+  left: 0;
   content: "✓ ";
 }
 .welcomeDone {
@@ -73,6 +82,8 @@
   list-style: none;
 }
 .step {
+  min-width: 0;
+  text-align: center;
   position: relative;
   display: flex;
   flex: 1;
@@ -112,6 +123,9 @@
   border-color: var(--skin-accent);
   background: var(--skin-accent);
   color: var(--skin-on-accent);
+}
+.stepTitle {
+  padding: 0 2px;
 }
 .step[data-state="current"] .stepTitle {
   color: var(--skin-accent);

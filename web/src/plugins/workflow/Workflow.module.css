@@ -235,6 +235,12 @@
   display: grid;
   gap: 14px;
 }
+.gitChoice,
+.gitChoice label {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
 .choices label,
 .panel label {
   cursor: pointer;
