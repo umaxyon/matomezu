@@ -323,3 +323,27 @@ func TestGateInterruptIdles(t *testing.T) {
 		}
 	}
 }
+
+// 開き直した会話は、フックの知らせがまだ無いときだけ、入力を待っていると覚える
+func TestGateReopened(t *testing.T) {
+	var g Gate
+	g.Reopened("")
+	if !g.Unheard() {
+		t.Fatal("an empty session was noted")
+	}
+	g.Reopened("S1")
+	if g.Session != "S1" || g.Phase != PhaseIdle {
+		t.Fatalf("%+v", g)
+	}
+	g.Reopened("S2")
+	if g.Session != "S1" {
+		t.Fatalf("noted twice: %+v", g)
+	}
+	var heard Gate
+	heard.Note(EventTurn, "S3")
+	was := heard.Phase
+	heard.Reopened("S1")
+	if heard.Session != "S3" || heard.Phase != was {
+		t.Fatalf("a hook came first: %+v", heard)
+	}
+}

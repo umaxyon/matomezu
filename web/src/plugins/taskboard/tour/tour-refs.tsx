@@ -6,7 +6,7 @@
 import { useMemo } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useReadPluginState, useReplaceHistory, useResetPluginState, useSetPluginState } from "../../../plugin-api/ui"
-import { NO_TOUR_DATA, putForLandmark, useLandmarkPrepare, useLandmarkRef } from "../../base/ui"
+import { joinRefs, NO_TOUR_DATA, putForLandmark, useLandmarkPrepare, useLandmarkRef } from "../../base/ui"
 import { SHOWN_BOARD } from "../board"
 import { kit } from "../kit"
 import { LIST_OPEN } from "../project-list"
@@ -42,19 +42,6 @@ import {
 } from "./map-landmarks"
 import { useTourProject, useTourProjectMade } from "./useTourProject"
 
-// biome-ignore lint/suspicious/noConfusingVoidType: 何も返さない ref と、片付けの関数を返す ref の両方を受ける
-type Ref<E> = (el: E | null) => (() => void) | undefined | void
-
-// 同じ要素に付ける ref をまとめた物。片付けの関数を返す ref はそれで、返さない ref は null を渡して外す
-export function all<E>(...refs: readonly Ref<E>[]): (el: E) => () => void {
-  return el => {
-    const ends = refs.map(ref => ref(el) ?? (() => ref(null)))
-    return () => {
-      for (const end of ends) end()
-    }
-  }
-}
-
 // プロジェクトの一覧の ref: whole は一覧の根（一覧のランドマークと、一覧を開く準備）、check・grip はツアー用のプロジェクトの行のチェックとつまみ（無ければ undefined）
 export function useProjectListTourRefs() {
   const readOpen = useReadPluginState(kit, LIST_OPEN)
@@ -69,7 +56,7 @@ export function useProjectListTourRefs() {
   const check = useLandmarkRef<HTMLInputElement>(PROJECT_CHECK_LANDMARK.id)
   const grip = useLandmarkRef<HTMLSpanElement>(PROJECT_GRIP_LANDMARK.id)
   return {
-    whole: useMemo(() => all(landmark, open, openCheck, openGrip), [landmark, open, openCheck, openGrip]),
+    whole: useMemo(() => joinRefs(landmark, open, openCheck, openGrip), [landmark, open, openCheck, openGrip]),
     check: touring ? check : undefined,
     grip: touring ? grip : undefined,
   }
@@ -137,7 +124,7 @@ export function useTaskboardTourRefs(first: string | undefined, stories: readonl
     whole: useLandmarkRef<HTMLDivElement>(TASKBOARD_WHOLE_LANDMARK.id),
     slot: useMemo(
       () =>
-        all(
+        joinRefs(
           lanesPrepare,
           titlePrepare,
           sortPrepare,

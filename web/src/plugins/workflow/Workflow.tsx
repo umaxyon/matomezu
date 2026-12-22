@@ -99,9 +99,11 @@ const label = (target: Target) => (target.model ? `${target.model} · ${target.p
 export function Workflow({
   project,
   registerLeave,
+  onSaving,
 }: {
   project: string
   registerLeave: (leave: (go: () => void) => void) => () => void
+  onSaving: (saving: boolean) => void
 }) {
   const t = useMessages(kit)
   const { lang } = useSettings()
@@ -242,9 +244,12 @@ export function Workflow({
   async function save() {
     if (!allowed) return
     if (stale) return
+    // 答えが届くとシートを閉じるので、待つ間はほかへ移るボタンを押せない見た目にする（ボードの切り替えは onSaving で頼む）
     setSaving(true)
+    onSaving(true)
     const result = await actions.performConfirmed(SAVE.id, { project, change })
     setSaving(false)
+    onSaving(false)
     if (!result.ok) {
       setProblem(t(refusalMessage(catalog, result, kit.message("Failed"))))
       return
@@ -295,7 +300,6 @@ export function Workflow({
     const active = selectedScene === key
     const operation = s === "deliver" && local.git && local.git !== "none" ? local.git : undefined
     const select = (toggle: boolean) => {
-      if (saving) return
       const next: Edit["draft"] = toggle
         ? s === "review"
           ? { review: on ? "never" : "before" }
@@ -317,6 +321,7 @@ export function Workflow({
         <button
           type="button"
           className={styles.node}
+          disabled={saving}
           aria-label={title(s)}
           aria-pressed={active}
           onClick={() => select(false)}
@@ -336,7 +341,7 @@ export function Workflow({
         <button
           type="button"
           role="switch"
-          disabled={!allowed}
+          disabled={!allowed || saving}
           aria-label={title(s)}
           aria-checked={on}
           className={styles.toggle}
@@ -363,7 +368,7 @@ export function Workflow({
   const columns = Math.max(4, Math.ceil(steps.length / 2))
   const dismiss = () => leave()
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} aria-busy={saving}>
       <div
         className={styles.scroll}
         ref={el => {
@@ -382,7 +387,7 @@ export function Workflow({
                 <Tip key={mode} text={title}>
                   <IconButton
                     label={title}
-                    disabled={mode === "import" && !canImport}
+                    disabled={saving || (mode === "import" && !canImport)}
                     title={undefined}
                     onClick={() => leave(() => actions.openDialog(TRANSFER_DIALOG.id, { project, mode }))}
                   >
@@ -419,7 +424,7 @@ export function Workflow({
             <small>
               {t(local.git === "merge" ? "Short merge" : local.git === "pr" ? "Short PR" : (local.git ?? "Not set"))}
             </small>
-            <ActionButton onClick={() => leave(() => actions.openDialog(GIT_DIALOG.id, { project }))}>
+            <ActionButton disabled={saving} onClick={() => leave(() => actions.openDialog(GIT_DIALOG.id, { project }))}>
               {t("Change")}
             </ActionButton>
           </div>
@@ -490,7 +495,7 @@ export function Workflow({
               !isCommon(scene) && scene !== "stall" && <small>{t("On assignment")}</small>
             )}
             <span className={styles.space} />
-            <IconButton label={t("Close")} onClick={dismiss}>
+            <IconButton label={t("Close")} disabled={saving} onClick={dismiss}>
               ×
             </IconButton>
           </div>
@@ -516,6 +521,7 @@ export function Workflow({
               <button
                 key={targetKey(tab)}
                 type="button"
+                disabled={saving}
                 aria-pressed={sameTarget(tab, target)}
                 onClick={() => {
                   if (!sameTarget(tab, target)) leave(() => setTarget(tab))
@@ -524,7 +530,13 @@ export function Workflow({
                 {tab ? label(tab) : t("Default")}
               </button>
             ))}
-            <button type="button" aria-label={t("Add")} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            <button
+              type="button"
+              disabled={saving}
+              aria-label={t("Add")}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
               ＋
             </button>
             {target && editing && <small>{t("Editing {name}", { name: label(target) })}</small>}
@@ -534,7 +546,7 @@ export function Workflow({
               {available.length === 0
                 ? t("Empty")
                 : available.map(m => (
-                    <ActionButton key={targetKey(m)} onClick={() => leave(() => setTarget(m))}>
+                    <ActionButton key={targetKey(m)} disabled={saving} onClick={() => leave(() => setTarget(m))}>
                       {label(m)}
                     </ActionButton>
                   ))}

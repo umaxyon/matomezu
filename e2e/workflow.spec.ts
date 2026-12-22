@@ -40,6 +40,10 @@ test("ワークフローで Git を選び、専用の文を保存してから標
   await expect(page.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
   await page.getByRole("radio", { name: "Git を使わない" }).check()
   await button("確定").click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "キャンセル" }).click()
+  await expect(page.getByRole("radio", { name: "Git を使わない" })).toBeChecked()
+  expect((await storedRecords(page.request, "@matomezu/workflow:workflow"))[0]).not.toHaveProperty("git")
+  await button("確定").click()
   await page.getByRole("alertdialog").getByRole("button", { name: "確定" }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText("Git を使わない", { exact: true })).toBeVisible()
@@ -90,13 +94,26 @@ test("ワークフローで Git を選び、専用の文を保存してから標
     .toMatchObject([{ id: project, git: "none", prompts: [{ scene: "receive", text: "共通の手順" }] }])
 })
 
-test("利用者がプロジェクトを作ると Git の選択が開き、キャンセルなら未設定", async ({ page }) => {
+async function createProjectWithGitDialog(page: Page) {
   await page.goto(CONTROL_CENTER_URL)
   await page.getByRole("button", { name: "プロジェクトを作る", exact: true }).first().click()
   const dialog = page.getByRole("dialog")
   await dialog.getByRole("textbox", { name: "プロジェクト名" }).fill("Test")
   await dialog.getByRole("button", { name: "作る", exact: true }).click()
   await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
+  return dialog
+}
+
+test("プロジェクト作成時は Git の選択を一度の確定で保存する", async ({ page }) => {
+  const dialog = await createProjectWithGitDialog(page)
+  await dialog.getByRole("radio", { name: "Git を使わない" }).check()
+  await dialog.getByRole("button", { name: "確定", exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([{ git: "none" }])
+})
+
+test("利用者がプロジェクトを作ると Git の選択が開き、キャンセルなら未設定", async ({ page }) => {
+  const dialog = await createProjectWithGitDialog(page)
   await dialog.getByRole("button", { name: "キャンセル", exact: true }).click()
   await expect(dialog).toHaveCount(0)
   expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
@@ -147,11 +164,7 @@ for (const width of [1600, 940]) {
 }
 
 test("作成時の Git の候補は保存せずそのプロジェクトの枠で開く", async ({ page }) => {
-  await page.goto(CONTROL_CENTER_URL)
-  await page.getByRole("button", { name: "プロジェクトを作る", exact: true }).first().click()
-  const dialog = page.getByRole("dialog")
-  await dialog.getByRole("textbox", { name: "プロジェクト名" }).fill("Test")
-  await dialog.getByRole("button", { name: "作る", exact: true }).click()
+  const dialog = await createProjectWithGitDialog(page)
   await dialog.getByRole("button", { name: "ワークフローを見る" }).click()
   await expect(page.locator("[data-board]").getByText("未設定", { exact: true })).toBeVisible()
   expect(await storedRecords(page.request, "@matomezu/workflow:workflow")).toMatchObject([
@@ -257,6 +270,41 @@ test("PR の担当範囲でカードと確認時期が切り替わり、保存�
   await button("確認を受ける").last().click()
   await expect(board.getByRole("radio", { name: "PR 提出後", exact: true })).toBeVisible()
   await expect(board.getByRole("textbox")).toHaveValue(/PR submission/)
+})
+
+test("保存の答えを待つ間は、ほかへ移るボタンを押せない見た目にし、済んだら押せる", async ({ page }) => {
+  const { button, board } = await openWorkflow(page)
+  await button("完了する").click()
+  await board.getByRole("textbox").fill("済んだら報告する")
+  await button("保存").click()
+  let release = () => {}
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  await page.route("**/api/perform", async route => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole("alertdialog").getByRole("button", { name: "保存" }).click()
+  const build = board.getByRole("button", { name: "実装、テスト", exact: true })
+  const sheet = board.getByRole("region", { name: "完了する" })
+  const others = [
+    build,
+    board.getByRole("switch", { name: "実装、テスト", exact: true }),
+    button("変更"),
+    button("設定を書き出す"),
+    board.getByRole("button", { name: "プロジェクトボード", exact: true }),
+    sheet.getByRole("button", { name: "閉じる" }),
+    sheet.getByRole("button", { name: "Codex", exact: true }),
+  ]
+  for (const other of others) await expect(other).toBeDisabled()
+  await expect(build).toHaveCSS("opacity", "0.4")
+  release()
+  await expect(sheet).toHaveCount(0)
+  await build.click()
+  await expect(board.getByRole("region", { name: "実装、テスト" })).toBeVisible()
+  await button("変更").click()
+  await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
 })
 
 test("Git なしは結果報告と確認が一つ。郵便送信の表示は確認の有無で移動する", async ({ page }) => {

@@ -1,0 +1,48 @@
+package program
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestOpenedConversation(t *testing.T) {
+	const (
+		a = "/h/sessions/2026/12/22/rollout-2026-12-22T13-48-41-01a29c14-a0b2-7aa3-814f-4702574982ec.jsonl"
+		b = "/h/sessions/2026/12/22/rollout-2026-12-22T13-52-41-01a29c17-28de-7a61-9264-126ef06da4bd.jsonl"
+	)
+	for _, c := range []struct {
+		files []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"/dev/null", "/h/history.jsonl", "socket:[1]"}, ""},
+		{[]string{"/dev/null", a}, "01a29c14-a0b2-7aa3-814f-4702574982ec"},
+		{[]string{a, a}, "01a29c14-a0b2-7aa3-814f-4702574982ec"},
+		{[]string{a, b}, ""},
+		{[]string{a, b, a}, ""},
+	} {
+		if got := OpenedConversation(c.files); got != c.want {
+			t.Errorf("%v: %q, want %q", c.files, got, c.want)
+		}
+	}
+}
+
+func TestDaemonPID(t *testing.T) {
+	home := t.TempDir()
+	if got := DaemonPID(home); got != "" {
+		t.Fatalf("no file: %q", got)
+	}
+	dir := filepath.Join(home, "app-server-daemon")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]string{`{"pid":67121,"processStartTime":"x"}`: "67121", `{}`: "", `broken`: ""} {
+		if err := os.WriteFile(filepath.Join(dir, "daemon.pid"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := DaemonPID(home); got != want {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+}

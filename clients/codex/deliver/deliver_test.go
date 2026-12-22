@@ -123,3 +123,15 @@ func TestDeliverWaitsForTheConversationToLoad(t *testing.T) {
 		t.Fatal("the turn started more than once")
 	}
 }
+
+func TestLoaded(t *testing.T) {
+	socket := filepath.Join(socketDir(t), "s")
+	fakeAppServer(t, socket, func() []string { return []string{"A", "B"} }, nil)
+	got, err := Loaded(context.Background(), socket, "1")
+	if err != nil || len(got) != 2 || got[0] != "A" || got[1] != "B" {
+		t.Fatalf("%v %v", got, err)
+	}
+	if _, err := Loaded(context.Background(), socket+"-none", "1"); err == nil {
+		t.Fatal("no socket: no error")
+	}
+}

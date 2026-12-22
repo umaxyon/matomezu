@@ -125,7 +125,8 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
 async function askedWithReport(
   page: Parameters<typeof aiPerform>[0],
   name: string,
-  review: "after" | "both" = "after",
+  review: "after" | "both" | "before" = "after",
+  delivery?: { kind: "no-changes" } | { kind: "delivered"; target: string; evidence: string },
 ) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
@@ -159,7 +160,7 @@ async function askedWithReport(
   )
   expect(added.ok).toBe(true)
   const ticket = (await fullIds(page, added.result)).ticket as string
-  if (review === "both") {
+  if (review === "both" && !delivery) {
     const approval = await aiPerform(
       page,
       {
@@ -188,7 +189,18 @@ async function askedWithReport(
     page,
     {
       action: "@matomezu/base:close-request-open",
-      args: { title: `${name}の確かめ 済み`, body: "変更内容です", checked: ["単体テスト"], unchecked: ["実機の画面"] },
+      args: {
+        delivery,
+        title: `${name}の確かめ 済み`,
+        body:
+          delivery?.kind === "no-changes"
+            ? "Chrome と Edge の「PDF に保存」で横向きに保存できました。手順をチケットに記録しました。"
+            : delivery
+              ? "型チェックのエラーがなくなりました。"
+              : "変更内容です",
+        checked: [delivery?.kind === "no-changes" ? "保存した PDF の向き" : "単体テスト"],
+        unchecked: ["実機の画面"],
+      },
     },
     headers,
   )
@@ -303,3 +315,26 @@ test("Git なしで確認を受けないときは、完了郵便が結果を1通
   await expect(letters.getByRole("button", { name: "閉じてOK" })).toHaveCount(0)
   expect(await storedRecords(page.request, "@matomezu/base:close-request")).toHaveLength(0)
 })
+
+for (const [name, timing, delivery] of [
+  ["変更なし", "before", { kind: "no-changes" }],
+  ["取り込み済み", "both", { kind: "delivered", target: "main", evidence: "履歴に abc123" }],
+] as const) {
+  test(`${name}の結果を郵便で確認し、取り込みの質問なしに閉じる`, async ({ page }) => {
+    const room = delivery.kind === "no-changes" ? "印刷" : "型チェック"
+    const { bubble, request } = await askedWithReport(page, room, timing, delivery)
+    await bubble.getByRole("button", { name: `${name} · ${room}の確かめ 済み` }).click()
+    const letter = page.getByRole("article").filter({ hasText: name })
+    await expect(letter).toContainText(delivery.kind === "no-changes" ? "横向きに保存" : "エラーがなくなりました")
+    if (delivery.kind === "delivered") await expect(letter).toContainText("main — 履歴に abc123")
+    const revise = letter.getByRole("button", { name: "直しを頼む" })
+    await expect(revise).toBeVisible()
+    await expect(revise).toHaveCSS("font-family", /^"?Noto Sans JP"?, system-ui/)
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
+    expect(await revise.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await letter.getByRole("button", { name: "閉じてOK" }).click()
+    await expect.poll(async () => (await stateOf(page, request))?.state).toBe("closed")
+  })
+}
