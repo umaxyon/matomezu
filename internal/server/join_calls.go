@@ -132,7 +132,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			n.Branch = says.Branch
 		}
 		if says.Model != "" && n.Model != says.Model {
-			n.Model = says.Model
+			n.takeModel(says.Model, nil)
 			report = n.Model
 			moved = true
 		}

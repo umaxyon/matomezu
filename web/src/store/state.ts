@@ -111,6 +111,7 @@ type StaleReason = "version" | "form" | "restored" | "screen"
 // AI のプログラムがツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。求めていなければ持たない）
 export interface ParticipantLive {
   readonly model?: string
+  readonly effort?: string // AI のフックが知らせた、モデルの effort（high など。分からないか、effort の無いモデルなら持たない）
   readonly branch?: string
   readonly wake?: LiveWake
   readonly contextUse?: ContextUse

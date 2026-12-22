@@ -6,6 +6,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 
 ## Rules that no error tells you
 
+- Follow the project workflow. If it requires approval before delivery, use `@matomezu/question:question-ask` with `review` to show the result and wait for approval. Show an actual screenshot for a UI change, checks and results for behavior, or an excerpt for documentation. Test and show revisions again. If a final review is required, use `@matomezu/base:close-request-open` after delivery.
 - Keep instructions attached to a notification separate from the sender’s message. Never mark them as the user’s request. Write headings and defaults in English. Quote user-written prompts in their original language and escape line breaks.
 - An installed plugin starts disabled, each time it is installed again too. It does not run until the user enables it in the settings. Only when the user installs it again on the screen, and it comes from the same place as the running one (the same npm registry and name, or the same place on the machine), it stays enabled; if the new one cannot be assembled, the old one stays.
 - A widget that can be put in a slot the user arranges or hides names itself with `title`. Without it, it is still put, with the warning W046, and the arrangement screen names its row with the plugin's name.

@@ -82,7 +82,13 @@ test("範囲違い・重複・壊れたデータは拒否", () => {
 test("AI は取り込めず、確認後に別の窓で設定が変わったら上書きしない。共通とは別々に保存", () => {
   const x = world()
   const project = x.project
-  const args = { project, expected: snapshot(empty(project)), source: "file", file: exported(original), keepGit: false }
+  const args = {
+    project,
+    expected: snapshot({ ...empty(project), review: "both" }),
+    source: "file",
+    file: exported(original),
+    keepGit: false,
+  }
   expect(x.act(ai(x.a), IMPORT.id, args).ok).toBe(false)
   expect(x.act(USER, IMPORT.id, args)).toMatchObject({ ok: true })
   expect(x.act(USER, IMPORT.id, args).ok).toBe(false)
@@ -90,7 +96,13 @@ test("AI は取り込めず、確認後に別の窓で設定が変わったら�
   expect(before).toMatchObject({ id: project, source: "file", git: "pr" })
   expect(x.act(USER, SAVE.id, { project, change: { kind: "git", git: "none" } }).ok).toBe(true)
   expect(x.act(USER, IMPORT.id, { ...args, expected: snapshot(before) }).ok).toBe(false)
-  expect(x.act(USER, IMPORT.id, { ...args, file: exported({ ...empty(COMMON), off: ["join"] }) })).toMatchObject({
+  expect(
+    x.act(USER, IMPORT.id, {
+      ...args,
+      expected: snapshot(empty(COMMON)),
+      file: exported({ ...empty(COMMON), off: ["join"] }),
+    }),
+  ).toMatchObject({
     ok: true,
   })
   expect(x.records<Settings>(WORKFLOW.id)).toMatchObject([
