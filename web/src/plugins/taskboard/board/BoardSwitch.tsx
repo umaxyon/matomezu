@@ -10,12 +10,14 @@ import styles from "./BoardSwitch.module.css"
 export function BoardSwitch({
   shown,
   storyName,
+  disabled,
   onShow,
   ref,
   mapRef,
 }: {
   shown: ShownBoard
   storyName: string // ストーリーのボードを見ている間の、真ん中のバッジの名前
+  disabled: boolean // 今は移れない（ワークフローの保存の答えを待つ間）
   onShow: (board: ShownBoard) => void
   ref?: Ref<HTMLSpanElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
   mapRef?: ((el: HTMLElement | null) => void) | undefined // ストーリーの地図の区画の、使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
@@ -23,13 +25,19 @@ export function BoardSwitch({
   const t = useMessages(kit)
   return (
     <span ref={ref} className={styles.switch} data-board-switch>
-      <Part text={t("Project board")} current={shown.kind === "project"} onShow={() => onShow(PROJECT_BOARD_SHOWN)} />
+      <Part
+        text={t("Project board")}
+        current={shown.kind === "project"}
+        disabled={disabled}
+        onShow={() => onShow(PROJECT_BOARD_SHOWN)}
+      />
       {shown.kind === "workflow" && <Current text={t("Workflow")} />}
       {shown.kind === "story" ? <Current text={storyName} /> : null}
       <Part
         ref={mapRef}
         text={t("Story map (switch)")}
         current={shown.kind === "map"}
+        disabled={disabled}
         onShow={() => onShow(STORY_MAP_SHOWN)}
       />
     </span>
@@ -45,11 +53,13 @@ const Current = ({ text }: { text: string }) => (
 function Part({
   text,
   current,
+  disabled,
   onShow,
   ref,
 }: {
   text: string
   current: boolean
+  disabled: boolean
   onShow: () => void
   ref?: ((el: HTMLElement | null) => void) | undefined
 }) {
@@ -60,7 +70,7 @@ function Part({
       </span>
     )
   return (
-    <button ref={ref} type="button" className={styles.badge} onClick={onShow}>
+    <button ref={ref} type="button" className={styles.badge} disabled={disabled} onClick={onShow}>
       {text}
     </button>
   )

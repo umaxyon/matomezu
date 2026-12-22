@@ -259,6 +259,41 @@ test("PR の担当範囲でカードと確認時期が切り替わり、保存�
   await expect(board.getByRole("textbox")).toHaveValue(/PR submission/)
 })
 
+test("保存の答えを待つ間は、ほかへ移るボタンを押せない見た目にし、済んだら押せる", async ({ page }) => {
+  const { button, board } = await openWorkflow(page)
+  await button("完了する").click()
+  await board.getByRole("textbox").fill("済んだら報告する")
+  await button("保存").click()
+  let release = () => {}
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  await page.route("**/api/perform", async route => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole("alertdialog").getByRole("button", { name: "保存" }).click()
+  const build = board.getByRole("button", { name: "実装、テスト", exact: true })
+  const sheet = board.getByRole("region", { name: "完了する" })
+  const others = [
+    build,
+    board.getByRole("switch", { name: "実装、テスト", exact: true }),
+    button("変更"),
+    button("設定を書き出す"),
+    board.getByRole("button", { name: "プロジェクトボード", exact: true }),
+    sheet.getByRole("button", { name: "閉じる" }),
+    sheet.getByRole("button", { name: "Codex", exact: true }),
+  ]
+  for (const other of others) await expect(other).toBeDisabled()
+  await expect(build).toHaveCSS("opacity", "0.4")
+  release()
+  await expect(sheet).toHaveCount(0)
+  await build.click()
+  await expect(board.getByRole("region", { name: "実装、テスト" })).toBeVisible()
+  await button("変更").click()
+  await expect(page.getByRole("dialog", { name: "Git の使い方" })).toBeVisible()
+})
+
 test("Git なしは結果報告と確認が一つ。郵便送信の表示は確認の有無で移動する", async ({ page }) => {
   const { button, board } = await openWorkflow(page)
   const save = async (name: string) => {
