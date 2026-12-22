@@ -47,6 +47,7 @@ type ServiceIconData = z.output<typeof SERVICE_ICON.value>
 export interface ServiceIcon extends ServiceIconData {
   id: string
   plugin: string // 絵を配るプラグイン
+  darkFile: string // 暗い紙で描く絵（値が書いていなければ file と同じ）
 }
 
 type Catalog = Pick<CoreCatalog, "enumValues" | "enums">
@@ -55,7 +56,9 @@ type Catalog = Pick<CoreCatalog, "enumValues" | "enums">
 export const serviceIconsOf = (catalog: Catalog): ServiceIcon[] =>
   enumValuesOf(catalog, SERVICE_ICON.id).flatMap(v => {
     const data = SERVICE_ICON.value.safeParse(v.data)
-    return data.success ? [{ ...data.data, id: v.id, plugin: splitId(v.id).owner ?? "" }] : []
+    return data.success
+      ? [{ ...data.data, darkFile: data.data.darkFile ?? data.data.file, id: v.id, plugin: splitId(v.id).owner ?? "" }]
+      : []
   })
 
 // サービスアイコンが無い（機能台帳に無い id と、まだ選んでいないとき）
