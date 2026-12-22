@@ -37,18 +37,20 @@ func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 	return yardBooksHeld(h)
 }
 
-// yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物。ブックの中のバインダも含む
+// yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物
 func yardBooksHeld(h *Hub) map[string]bool {
 	out := map[string]bool{}
-	for id := range yardEntriesHeld(h) {
-		if _, ok := h.folders[id]; ok {
-			out[id] = true
+	for _, y := range []string{adminBookYard, projectInfoYard, manualYard} {
+		if f, ok := h.folders[y]; ok {
+			for _, e := range f.entries {
+				out[e] = true
+			}
 		}
 	}
 	return out
 }
 
-// yardEntriesHeld は、yardBooksHeld のブックとバインダと、その中のページとバインダ背景のページの id（h.mu を持って呼ぶ）
+// yardEntriesHeld は、yardBooksHeld のブックと、その中のバインダ・ページ・バインダ背景の id（h.mu を持って呼ぶ）
 func yardEntriesHeld(h *Hub) map[string]bool {
 	out := map[string]bool{}
 	var add func(id string)
@@ -65,17 +67,13 @@ func yardEntriesHeld(h *Hub) map[string]bool {
 			add(e)
 		}
 	}
-	for _, y := range []string{adminBookYard, projectInfoYard, manualYard} {
-		if f, ok := h.folders[y]; ok {
-			for _, e := range f.entries {
-				add(e)
-			}
-		}
+	for b := range yardBooksHeld(h) {
+		add(b)
 	}
 	return out
 }
 
-// withoutYardBooks は、並び got から、バックヤードに直に在るブック yard を除いた物
+// withoutYardBooks は、並び got から、バックヤードの物 yard を除いた物
 func withoutYardBooks(yard map[string]bool, got []string) []string {
 	return slices.DeleteFunc(slices.Clone(got), func(id string) bool { return yard[id] })
 }
