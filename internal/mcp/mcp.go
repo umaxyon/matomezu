@@ -199,7 +199,7 @@ type Options struct {
 	SessionPid, PidSpace string
 	Meta                 Meta // 呼び出しの _meta のどこにセッション id とモデルがあるか
 	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
-	// 無ければ Host の参加者を引く。AI のプログラムのプロセスが会話を 1 つずつしか持たないときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
+	// 無ければ Host の参加者を引く。AI のプログラムのプロセスがいくつもの会話を持つなら、SessionPid で会話ごとのプロセスを名乗るときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
 	CallSession bool
 	// Sessions は、呼び出しが会話の id を運ぶか（AI のプログラムのプロセスがいくつもの会話を持つことがある。呼び出しの _meta のセッション id を、常駐に CallSessionHeader で添える）
 	Sessions  bool
