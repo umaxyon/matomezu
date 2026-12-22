@@ -595,3 +595,28 @@ func TestModAnswersWithTheEventNameTheHookReads(t *testing.T) {
 		t.Fatal("hookEvent does not read the mod's event")
 	}
 }
+
+// Claude Code のツールを使い終えた・ターンが終わったフックは、入力にある今のモデルを effort と一緒に知らせる。
+// ほかのフックと、サブエージェントの中のフックと、モデルの無い入力（古い Claude Code）は知らせない
+func TestClaudeModelNow(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`{"session_id":"S1","hook_event_name":"PostToolUse","model":"claude-sonnet-5-6","effort":{"level":"high"}}`, "claude-sonnet-5-6 high"},
+		{`{"session_id":"S1","hook_event_name":"Stop","model":"claude-haiku-5-5"}`, "claude-haiku-5-5 "},
+		{`{"session_id":"S1","hook_event_name":"PostToolUse","model":"claude-haiku-5-5","agent_id":"a1"}`, ""},
+		{`{"session_id":"S1","hook_event_name":"PermissionRequest","model":"claude-sonnet-5-6"}`, ""},
+		{`{"session_id":"S1","hook_event_name":"PostToolUse"}`, ""},
+	} {
+		hook := readHookInput(strings.NewReader(c.in))
+		hook.Effort = &hook.EffortSetting.Level
+		got := ""
+		claudeModelNow(hook, func(b []byte) ([]byte, error) {
+			var body struct{ Model, Effort string }
+			err := json.Unmarshal(b, &body)
+			got = body.Model + " " + body.Effort
+			return []byte("{}"), err
+		})
+		if got != c.want {
+			t.Errorf("%s: sent %q, want %q", c.in, got, c.want)
+		}
+	}
+}
