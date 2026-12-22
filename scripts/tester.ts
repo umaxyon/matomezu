@@ -185,7 +185,7 @@ export type TesterReport = {
   culprits?: Culprit[]
   // 前から落ちていて、まだ直っていないマージ
   red?: Culprit[]
-  // 期限を過ぎて戻したマージ（チケットを担当に戻す）
+  // 期限を過ぎて戻したマージ（チケットを作業中へ戻す）
   reverted?: Reverted[]
   // 期限を過ぎたが戻せなかったマージ（main_manager に回す。戻せないと決めた回に 1 度だけ出す）
   stuck?: Stuck[]
