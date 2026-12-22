@@ -1,8 +1,11 @@
 // 確認のあとに取り込んで完了にする形: ワークフローの確認を受ける時と Git から決まる OK のあと、確かめた事・確かめていない事、OK のない完了を止める守り
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
+import { withRecords } from "../../../web/src/core/records"
 import { SAVE, type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
+import { IMAGE, testPage } from "../../lineup"
 import { ai, world } from "../../project-world"
+import { libraryWith } from "../../support"
 
 const B = (id: string) => `@matomezu/base:${id}`
 const T = (id: string) => `@matomezu/taskboard:${id}`
@@ -24,103 +27,103 @@ function setup() {
 }
 const idOf = (done: { result?: Record<string, unknown> }) => done.result?.request as string
 
-test("初めは、確認を受けるのが取り込む前で、OK のあとは AI が閉じる。確かめた事・確かめていない事を省くと断る。Git を使わないなら OK で閉じる", () => {
+function review(
+  x: ReturnType<typeof setup>,
+  evidence: object = { kind: "process", checked: "2通を送った", result: "1通届いた" },
+) {
+  return x.act(ai(x.b), "@matomezu/question:question-ask", {
+    title: "実装の確認",
+    review: evidence,
+    questions: [{ title: "重複", question: "取り込みますか？" }],
+  })
+}
+
+function answer(x: ReturnType<typeof setup>, choice: number | string) {
+  const asked = review(x)
+  expect(asked.ok).toBe(true)
+  const { sheet, book, pages } = asked.result as { sheet: string; book: string; pages: string[] }
+  const page = pages[0]!
+  const question = x.now().pages[page] as unknown as {
+    question: string
+    choices: { options: { id: string; label: string }[] }
+  }
+  expect(question.question).toContain("2通を送った")
+  expect(question.question).toContain("1通届いた")
+  expect(question.choices.options.map(o => o.label)).toEqual(["取り込んでよい", "直してほしい"])
+  const value = typeof choice === "string" ? { text: choice } : { chosen: [question.choices.options[choice]!.id] }
+  expect(x.act(USER, B("answer-sheet-answer"), { book, page, answer: value }, { record: sheet }).ok).toBe(true)
+  expect(x.act(USER, B("answer-sheet-settle"), { sheet, book, outcome: "submitted" }).ok).toBe(true)
+}
+
+test("新規は前とあと。質問への明示承認後のクローズリクエストで閉じる。再確認で前の OK は使えない", () => {
   const x = setup()
-  x.ticket()
+  expect(x.records<Settings>(WORKFLOW.id)[0]?.review).toBe("both")
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  const t = x.ticket()
+  expect(JSON.stringify(x.open())).toContain("question-ask")
+  answer(x, 1)
+  expect(x.open().ok).toBe(false)
+  answer(x, "OK")
+  expect(x.open().ok).toBe(false)
+  answer(x, 0)
+  expect(x.complete(ai(x.b), t).ok).toBe(false)
+  answer(x, 1)
+  expect(x.open().ok).toBe(false)
+  answer(x, 0)
   expect(JSON.stringify(x.open(x.b, {}))).toContain("checked and unchecked")
   const opened = x.open()
   expect(opened.ok).toBe(true)
-  expect(x.request(idOf(opened)).afterOk).toBe("ai-closes")
-  expect(x.act(USER, B("close-request-ok"), {}, { record: idOf(opened) }).ok).toBe(true)
+  expect(x.request(idOf(opened)).afterOk).toBeUndefined()
+  expect(x.act(USER, B("close-request-ok"), {}, { record: idOf(opened) }).ok).toBe(false)
+})
 
+test("取り込み前だけなら専用の質問で承認された作業だけを完了でき、完了郵便が1通届く", () => {
+  const x = setup()
+  x.save({ kind: "scene", scene: "review", review: "before", text: null, on: true })
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  const t = x.ticket()
+  expect(x.complete(ai(x.b), t).ok).toBe(false)
+  answer(x, 0)
+  expect(JSON.stringify(x.open())).toContain("ticket-complete")
+  expect(x.complete(ai(x.a), t).ok).toBe(true)
+  expect(x.records<{ mail: string }>(B("mail")).filter(m => m.mail === T("ticket-completed-mail"))).toHaveLength(1)
+  const next = x.ticket()
+  expect(x.complete(ai(x.b), next).ok).toBe(false)
+})
+
+test("画面、処理、文書の証拠の欠落を断り、抜粋は実際に表示する", () => {
+  const x = setup()
+  x.ticket()
+  for (const evidence of [
+    { kind: "screen" },
+    { kind: "process", checked: "試した", result: " " },
+    { kind: "document", excerpt: "" },
+  ])
+    expect(review(x, evidence).ok).toBe(false)
+  expect(review(x, { kind: "document", excerpt: "抜粋です" }).ok).toBe(true)
+  expect(JSON.stringify(x.now().pages)).toContain("抜粋です")
+})
+
+test("Git なしは結果をクローズリクエストで確認し、申告の守りを切れば省略できる", () => {
   const y = setup()
-  expect(y.save({ kind: "guard", guard: "reportChecks", on: false }).ok).toBe(true)
-  expect(y.save({ kind: "git", git: "none" }).ok).toBe(true)
+  y.save({ kind: "guard", guard: "reportChecks", on: false })
+  y.save({ kind: "git", git: "none" })
   y.ticket()
   const plain = y.open(y.b, {})
   expect(plain.ok).toBe(true)
   expect(y.request(idOf(plain)).afterOk).toBeUndefined()
-  expect(y.act(USER, B("close-request-ok"), {}, { record: idOf(plain) }).ok).toBe(false)
-})
-
-test("利用者の OK で OK 済みになり、AI に取り込むよう伝わる。AI が完了にすると閉じた。守りが On なら、OK の前の AI の完了は止まる", () => {
-  const x = setup()
-  expect(x.save({ kind: "guard", guard: "stopUnaskedClose", on: true }).ok).toBe(true)
-  expect(x.records<Settings>(WORKFLOW.id)[0]?.guards).toEqual({ stopUnaskedClose: true })
-  const t = x.ticket()
-  const id = idOf(x.open())
-  expect(x.complete(ai(x.b), t).ok).toBe(false)
-  expect(x.act(ai(x.b), B("close-request-ok"), {}, { record: id }).ok).toBe(false)
-  const okayed = x.act(USER, B("close-request-ok"), {}, { record: id })
-  expect(okayed.ok).toBe(true)
-  expect(JSON.stringify(okayed)).toContain("deliver your current work")
-  expect(x.request(id).state).toBe("okayed")
-  expect(JSON.stringify(x.open())).toContain("already pressed OK")
-  expect(x.complete(ai(x.a), t).ok).toBe(true)
-  expect(x.request(id).state).toBe("closed")
-})
-
-test("利用者は、守りが On でも OK なしで完了にできる。OK 済みを取り下げるには理由が要り、作業が替わると取り下げになる", () => {
-  const x = setup()
-  expect(x.save({ kind: "guard", guard: "stopUnaskedClose", on: true }).ok).toBe(true)
-  const first = x.ticket()
-  expect(x.complete(USER, first).ok).toBe(true)
-  const t = x.ticket()
-  const id = idOf(x.open())
-  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
-  expect(x.act(ai(x.b), B("close-request-withdraw"), {}, { record: id }).ok).toBe(false)
-  const withdrawn = x.act(ai(x.b), B("close-request-withdraw"), { reason: "本線とぶつかった" }, { record: id })
-  expect(withdrawn.ok).toBe(true)
-  expect(x.request(id)).toMatchObject({ state: "withdrawn", reason: "本線とぶつかった" })
-  const again = idOf(x.open())
-  expect(x.act(USER, B("close-request-ok"), {}, { record: again }).ok).toBe(true)
-  expect(x.act(USER, T("ticket-update"), { lane: "unsorted" }, { record: t }).ok).toBe(true)
-  expect(x.request(again).state).toBe("withdrawn")
-})
-
-test("確認を両方で受けると、1 回目の OK のあとに尋ね直し、2 回目の OK で閉じる。2 回目を取り下げると 1 回目の OK も取り下げる", () => {
-  const x = setup()
-  expect(x.save({ kind: "scene", scene: "review", review: "both", text: null, on: true }).ok).toBe(true)
-  x.ticket()
-  const first = idOf(x.open())
-  expect(x.request(first).afterOk).toBe("ask-again")
-  expect(x.act(USER, B("close-request-ok"), {}, { record: first }).ok).toBe(true)
-  const second = idOf(x.open())
-  expect(x.request(second).afterOk).toBeUndefined()
-  expect(x.act(ai(x.b), B("close-request-withdraw"), {}, { record: second }).ok).toBe(true)
-  expect(x.request(first).state).toBe("withdrawn")
 })
 
 test("直しを頼むと取り下げになり、頼みの文が AI に届く。利用者だけが頼める", () => {
   const x = setup()
   x.ticket()
+  answer(x, 0)
   const id = idOf(x.open())
   expect(x.act(ai(x.b), B("close-request-revise"), { text: "名前の順に" }, { record: id }).ok).toBe(false)
   const revised = x.act(USER, B("close-request-revise"), { text: "名前の順に" }, { record: id })
   expect(revised.ok).toBe(true)
   expect(JSON.stringify(revised)).toContain("名前の順に")
   expect(x.request(id)).toMatchObject({ state: "withdrawn", revise: "名前の順に" })
-})
-
-test("AI が OK のないまま完了にすると、完了の郵便が 1 通届く。OK のあとと、利用者が完了にしたときは届かない", () => {
-  const x = setup()
-  const completedMails = () =>
-    x
-      .records<{ mail: string; from: string; props: { report?: string } }>(B("mail"))
-      .filter(m => m.mail === T("ticket-completed-mail"))
-  const first = x.ticket()
-  expect(x.act(ai(x.b), T("ticket-complete"), { report: "鳥を足した" }, { record: first }).ok).toBe(true)
-  expect(completedMails().map(m => m.props.report)).toEqual(["鳥を足した"])
-
-  const second = x.ticket()
-  const id = idOf(x.open())
-  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
-  expect(x.complete(ai(x.b), second).ok).toBe(true)
-  expect(completedMails()).toHaveLength(1)
-
-  const third = x.ticket()
-  expect(x.complete(USER, third).ok).toBe(true)
-  expect(completedMails()).toHaveLength(1)
 })
 
 test("確認を受けないプロジェクトでは、守りが On でも AI は完了にできる", () => {
@@ -138,27 +141,77 @@ test("完了のレーンの無いプロジェクトでは、閉じてよいか�
   expect(JSON.stringify(x.open())).toContain("no done lane")
 })
 
-test("尋ねたあとに確認を受ける時や Git を変えても、控えた OK のあとは変わらない", () => {
+test("確認の図に実画像が映るときだけ画面の確認を開く", () => {
   const x = setup()
   x.ticket()
-  const id = idOf(x.open())
-  expect(x.save({ kind: "git", git: "none" }).ok).toBe(true)
-  expect(x.save({ kind: "scene", scene: "review", review: "both", text: null, on: true }).ok).toBe(true)
-  expect(x.request(id).afterOk).toBe("ai-closes")
-  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
-  expect(x.request(id).state).toBe("okayed")
+  const actor = ai(x.b)
+  const drawing = x.act(actor, B("worker-page-add"), { type: "@matomezu/drawing:drawing", title: "実物" }).result
+    ?.page as string
+  const image = testPage(IMAGE, "screen", { asset: "a".repeat(64), width: 160, height: 90 })
+  const w = x.now()
+  w.pages = { ...w.pages, screen: image }
+  w.folders = { ...w.folders, ...libraryWith([], [image]).folders }
+  const ask = (x0: number) =>
+    x.act(actor, "@matomezu/question:question-ask", {
+      title: "実物の確認",
+      review: { kind: "screen" },
+      questions: [
+        {
+          title: "変更",
+          question: "取り込んでよいですか？",
+          scrap: { page: drawing, area: { x: x0, y: 0, w: 200, h: 110 } },
+        },
+      ],
+    })
+  expect(ask(0).ok).toBe(false)
+  expect(
+    x.act(
+      actor,
+      "@matomezu/paper:item-place",
+      {
+        item: "@matomezu/scrap:shape-scrap-box",
+        at: { x: 10, y: 10 },
+        props: { page: "screen", area: { x: 0, y: 0, w: 160, h: 90 }, scale: 1 },
+      },
+      { page: drawing },
+    ).ok,
+  ).toBe(true)
+  expect(ask(250).ok).toBe(false)
+  expect(ask(0)).toMatchObject({ ok: true })
 })
 
-test("郵便を消しても OK 済みは残り、同じチケットを受けたほかのワークルームの AI も、その OK で完了にできる", () => {
-  const x = setup()
-  expect(x.save({ kind: "guard", guard: "stopUnaskedClose", on: true }).ok).toBe(true)
-  const t = x.ticket()
-  expect(x.act(USER, T("ticket-update"), { assignees: [x.b, x.a] }, { record: t }).ok).toBe(true)
-  const id = idOf(x.open())
-  expect(x.act(USER, B("close-request-ok"), {}, { record: id }).ok).toBe(true)
-  const mail = x.records<{ id: string; mail: string }>(B("mail")).find(m => m.mail === B("close-request-mail"))!
-  expect(x.act(USER, B("mail-remove"), {}, { record: mail.id }).ok).toBe(true)
-  expect(x.request(id).state).toBe("okayed")
-  expect(x.complete(ai(x.a), t).ok).toBe(true)
-  expect(x.request(id).state).toBe("closed")
+test("送付済みのクローズリクエストでは、OK のあとに予定していた動きを保つ", () => {
+  for (const afterOk of ["ask-again", "ai-closes"]) {
+    const x = setup()
+    x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+    const t = x.ticket()
+    const w = x.now()
+    w.records = withRecords(w.records, [
+      {
+        subject: B("close-request"),
+        id: "sent",
+        record: {
+          id: "sent",
+          workroom: x.b,
+          work: { subject: T("ticket"), id: t },
+          state: "okayed",
+          afterOk,
+          mail: "removed",
+          openedAt: "2026-12-01",
+          okayedAt: "2026-12-02",
+        },
+      },
+    ])
+    if (afterOk === "ai-closes") {
+      expect(x.open().ok).toBe(false)
+      expect(x.complete(ai(x.b), t).ok).toBe(true)
+      expect(x.records<{ mail: string }>(B("mail")).filter(m => m.mail === T("ticket-completed-mail"))).toHaveLength(0)
+    } else {
+      expect(x.complete(ai(x.b), t).ok).toBe(false)
+      const again = idOf(x.open())
+      expect(x.request(again).afterOk).toBeUndefined()
+      expect(x.act(ai(x.b), B("close-request-withdraw"), {}, { record: again }).ok).toBe(true)
+      expect(x.request("sent").state).toBe("withdrawn")
+    }
+  }
 })

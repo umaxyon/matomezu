@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { addProject } from "./helpers/taskboard"
-import { CONTROL_CENTER_URL } from "./helpers/url"
+import { CONTROL_CENTER_URL, stagesUrl } from "./helpers/url"
 
 type Project = { id: string; workingLane?: string; doneLane: string; lanes: { kind: string; id: string }[] }
 type Ticket = { id: string; lane: string }
@@ -82,6 +82,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.id === project.workingLane)!.id
+  await userPerform(page, "@matomezu/workflow:save", { project: project.id, change: { kind: "git", git: "none" } })
   const { room, headers } = await joinParticipant(page, "ゆき", {
     bird: "@matomezu/base:bird-kind-inko",
     ids: ["room-ゆき"],
@@ -121,12 +122,10 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   await expect.poll(async () => (await mailOf())?.visitedAt).toBeTruthy()
 })
 
-// 取り込む前に確認を受けるプロジェクト（初めの値）では、郵便に AI の確かめた事・確かめていない事が並び、ボタンは［取り込んで完了にして OK］。
-// 押すと OK 済みになり（チケットは動かない）、AI が取り込んで完了にすると閉じたになる。［直しを頼む］で頼む文を送ると、取り下げになる
 async function askedWithReport(
   page: Parameters<typeof aiPerform>[0],
   name: string,
-  review: "before" | "both" = "before",
+  review: "after" | "both" = "after",
 ) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
@@ -137,7 +136,7 @@ async function askedWithReport(
     change: { kind: "git", git: "merge" },
   })
   expect(saved.ok, JSON.stringify(saved)).toBe(true)
-  if (review === "both") {
+  {
     const changed = await userPerform(page, "@matomezu/workflow:save", {
       project: project.id,
       change: { kind: "scene", scene: "review", review, on: true, text: null },
@@ -160,6 +159,31 @@ async function askedWithReport(
   )
   expect(added.ok).toBe(true)
   const ticket = (await fullIds(page, added.result)).ticket as string
+  if (review === "both") {
+    const approval = await aiPerform(
+      page,
+      {
+        action: "@matomezu/question:question-ask",
+        args: {
+          title: "変更の確認",
+          review: { kind: "process", checked: "同じ郵便を2回送信", result: "受信箱には1通" },
+          questions: [{ title: "重複の確認", question: "取り込んでよいですか？" }],
+        },
+      },
+      headers,
+    )
+    expect(approval.ok, JSON.stringify(approval)).toBe(true)
+    const { book, pages } = await fullIds(page, approval.result)
+    await page.goto(stagesUrl([{ book: book as string, page: (pages as string[])[0] }]))
+    await expect(page.getByText("受信箱には1通", { exact: false }).first()).toBeVisible()
+    await page.getByText("取り込んでよい", { exact: true }).first().click()
+    await page.getByRole("button", { name: "次へ" }).click()
+    await page.getByRole("button", { name: "サブミット" }).click()
+    await expect
+      .poll(async () => (await storedRecords(page.request, "@matomezu/base:answer-receipt")).length)
+      .toBeGreaterThan(0)
+    await page.goto(CONTROL_CENTER_URL)
+  }
   const asked = await aiPerform(
     page,
     {
@@ -181,7 +205,7 @@ const stateOf = async (page: Parameters<typeof aiPerform>[0], id: string) =>
 
 test("吹き出しと郵便箱で確認項目・チケット表示・返事の順に行を分ける", async ({ page }) => {
   const { bubble } = await askedWithReport(page, "ならび", "both")
-  const label = "取り込んでからもう一度確認して OK"
+  const label = "閉じてOK"
   const letter = page.getByRole("article").filter({ hasText: "変更内容です" })
   const checkRows = async (view: typeof bubble) => {
     const ticket = view.getByRole("button", { name: "チケット表示" })
@@ -206,33 +230,20 @@ test("吹き出しと郵便箱で確認項目・チケット表示・返事の�
   await bubble.getByRole("button", { name: "ならびの確かめ 済み" }).click()
   await checkRows(letter)
   await letter.getByRole("button", { name: label }).click()
-  const badge = letter.getByText(/^OK した/)
-  await expect(badge).toBeVisible()
-  const ticket = await letter.getByRole("button", { name: "チケット表示" }).boundingBox()
-  expect((await badge.boundingBox())!.y).toBeGreaterThan(ticket!.y + ticket!.height)
+  await expect(letter.getByRole("button", { name: label })).toHaveCount(0)
 })
 
-test("確認を取り込む前に受けると、郵便に確かめた事が並び、［取り込んで完了にして OK］で OK 済みになり、AI が完了にすると閉じる", async ({
-  page,
-}) => {
-  const { project, ticket, request, headers, bubble } = await askedWithReport(page, "おけ")
-  await expect(bubble).toContainText("確かめた事")
+test("取り込み後の報告を読んで閉じるとチケットが完了する", async ({ page }) => {
+  const { project, ticket, request, bubble } = await askedWithReport(page, "おけ")
   await expect(bubble).toContainText("単体テスト")
-  await expect(bubble).toContainText("確かめていない事")
   await expect(bubble).toContainText("実機の画面")
-  await expect(bubble.getByRole("button", { name: "閉じてOK" })).toHaveCount(0)
-  await bubble.getByRole("button", { name: "取り込んで完了にして OK" }).click()
-  await expect.poll(async () => (await stateOf(page, request))?.state).toBe("okayed")
-  const lane = async () =>
-    (await storedRecords<Ticket>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)?.lane
-  expect(await lane()).not.toBe(project.doneLane)
-  const completed = await aiPerform(
-    page,
-    { action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: ticket } },
-    headers,
-  )
-  expect(completed.ok, JSON.stringify(completed)).toBe(true)
-  await expect.poll(lane).toBe(project.doneLane)
+  await bubble.getByRole("button", { name: "閉じてOK" }).click()
+  await expect
+    .poll(
+      async () =>
+        (await storedRecords<Ticket>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)?.lane,
+    )
+    .toBe(project.doneLane)
   await expect.poll(async () => (await stateOf(page, request))?.state).toBe("closed")
 })
 

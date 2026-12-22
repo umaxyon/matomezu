@@ -271,3 +271,19 @@ func TestSessionEndsWith(t *testing.T) {
 		}
 	}
 }
+
+// 名前の末尾の effort だけを分ける。知らない末尾と、effort だけの名前は残す
+func TestSplitModel(t *testing.T) {
+	for _, c := range [][3]string{
+		{"gemini-4-neon-high", "gemini-4-neon", "high"},
+		{"gemini-4-hydrogen-tiered-xhigh", "gemini-4-hydrogen-tiered", "xhigh"},
+		{"gemini-4-carbon", "gemini-4-carbon", ""},
+		{"gemini-4-neon-max", "gemini-4-neon-max", ""},
+		{"high", "high", ""},
+		{"-high", "-high", ""},
+	} {
+		if model, effort := SplitModel(c[0]); model != c[1] || effort != c[2] {
+			t.Errorf("%s: %q, %q", c[0], model, effort)
+		}
+	}
+}

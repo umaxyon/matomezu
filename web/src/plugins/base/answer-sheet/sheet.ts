@@ -33,6 +33,8 @@ const AnswerSheetSchema = z.strictObject({
   pageType: z.string().min(1),
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
+  // 取り込みの確認を開いた時点の、承認を表す選択肢。自由記入や後から足した選択肢は承認にならない
+  delivery: z.strictObject({ page: z.string().min(1), choice: z.string().min(1) }).optional(),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
   // 利用者が問うた AI にした相談（古い順。consult.ts）。答えを待つ相談かコンソールで話している相談がある間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる（consultStage）
   consults: z.array(ConsultSchema).min(1).optional(),

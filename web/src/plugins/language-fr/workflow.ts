@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const FR_WORKFLOW = {
+  "@matomezu/workflow:Both help":
+    "Vérifiez les modifications dans une question avant la livraison, puis confirmez la fin du travail dans une demande de clôture.",
   "@matomezu/workflow:Mail": "Courrier",
   "@matomezu/workflow:Send": "Envoyer",
   "@matomezu/workflow:Workflow mail": "Paramètres du flux de travail",
@@ -114,7 +116,7 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:receive": "Ticket attribué",
   "@matomezu/workflow:ask": "Interroger l’utilisateur",
   "@matomezu/workflow:answer": "Réponse reçue",
-  "@matomezu/workflow:build": "Réaliser et vérifier",
+  "@matomezu/workflow:build": "Implémentation et tests",
   "@matomezu/workflow:review": "Demander une validation",
   "@matomezu/workflow:deliver": "Livrer",
   "@matomezu/workflow:stall": "Travail interrompu",
@@ -125,7 +127,7 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:message": "Demande d’une autre IA",
   "@matomezu/workflow:before": "Avant livraison",
   "@matomezu/workflow:after": "Après livraison",
-  "@matomezu/workflow:both": "Les deux",
+  "@matomezu/workflow:both": "Avant et après la livraison",
   "@matomezu/workflow:never": "Sans validation",
   "@matomezu/workflow:Common": "Tous les projets",
   "@matomezu/workflow:Default": "Par défaut",
@@ -146,10 +148,10 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:reportChecks":
     "Faire réécrire par l’IA une demande de vérification qui ne dit pas ce qui a été vérifié ou non",
   "@matomezu/workflow:reportChecks help":
-    "Quand l’IA demande votre OK, elle liste ce qu’elle a vérifié et ce qu’elle n’a pas vérifié. Sans ces listes, matomezu refuse la demande et l’IA la réécrit.",
+    "Les demandes de clôture doivent préciser les points vérifiés et non vérifiés. Les questions avant livraison exigent toujours une capture ou un rapport.",
   "@matomezu/workflow:stopUnaskedClose": "Empêcher l’IA de terminer sans votre OK",
   "@matomezu/workflow:stopUnaskedClose help":
-    "Une IA ne peut terminer un ticket qu’après votre OK sur sa demande de vérification. Vous pouvez toujours le terminer vous-même. Sans effet quand aucune vérification n’est demandée.",
+    "Si la vérification précède uniquement la livraison, l’IA peut clôturer le ticket après votre accord. En cas de vérification finale, vous le clôturez. Sans vérification, aucun effet.",
   "@matomezu/workflow:worktreeNudge": "Prévenir les deux IA quand une IA modifie un worktree où se trouve une autre IA",
   "@matomezu/workflow:worktreeNudge help":
     "Quand une IA modifie un worktree où travaille une autre IA, matomezu prévient l’IA qui a modifié et l’autre IA de se mettre d'accord. Les modifications ne sont pas bloquées.",
