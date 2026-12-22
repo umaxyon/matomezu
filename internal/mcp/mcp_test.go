@@ -278,6 +278,21 @@ func TestReadTools(t *testing.T) {
 	}
 }
 
+// 読むだけの MCP 公開ツールだけに、読むだけの印（readOnlyHint）が付く
+func TestReadOnlyHint(t *testing.T) {
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	hints := map[string]any{}
+	for _, one := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		m := one.(map[string]any)
+		hints[m["name"].(string)] = m["annotations"].(map[string]any)["readOnlyHint"]
+	}
+	for name, want := range map[string]bool{"read_book": true, "read_image": true, "list_workrooms": true, "perform": false, "send_message": false, "show": false, "join": false, "import_image": false} {
+		if hints[name] != want {
+			t.Errorf("%s: %v, want %v", name, hints[name], want)
+		}
+	}
+}
+
 func TestShowTool(t *testing.T) {
 	text := func(api *fakeAPI) (string, bool) {
 		got := talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"show","arguments":{"book":"b1","split":true}}}`)
@@ -901,5 +916,22 @@ func TestExeReplacedGoesWithTheCallsAfterTheReplace(t *testing.T) {
 	}
 	if len(api.headers) != 2 || api.headers[0].Get("X-Matomezu-Exe-Replaced") != "" || api.headers[1].Get("X-Matomezu-Exe-Replaced") != "1" {
 		t.Fatalf("headers = %v", api.headers)
+	}
+}
+
+// capabilities.experimental は、名乗る物があるときだけ載せる
+func TestInitializeDeclaresExperimentalOnlyWhenGiven(t *testing.T) {
+	const ask = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n"
+	for _, c := range []struct {
+		given map[string]any
+		want  bool
+	}{{nil, false}, {map[string]any{"x/y": map[string]any{"z": false}}, true}} {
+		var out strings.Builder
+		if err := Serve(strings.NewReader(ask), &out, nil, Options{Experimental: c.given}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), `"experimental":{"x/y":{"z":false}}`); got != c.want || strings.Contains(out.String(), "experimental") != c.want {
+			t.Fatalf("given %v: %s", c.given, out.String())
+		}
 	}
 }

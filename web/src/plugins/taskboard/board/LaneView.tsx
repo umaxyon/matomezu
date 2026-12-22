@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { Slot, useContextMenu, useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import type { GripProps, useGripDrag } from "../../base/ui"
-import { OneLineText, useAnchorRef } from "../../base/ui"
+import { joinRefs, OneLineText, useAnchorRef } from "../../base/ui"
 import { useWorkingOf } from "../current-ticket/useCurrentTickets"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
@@ -17,7 +17,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
-import { all, useLaneTourRefs } from "../tour/tour-refs"
+import { useLaneTourRefs } from "../tour/tour-refs"
 import { usePracticeProject } from "../tour/useTourProject"
 import { CARD_VISIT, LANE_SORTS, TICKET_CONTEXT } from "."
 import styles from "./LaneView.module.css"
@@ -89,9 +89,9 @@ export function LaneView({
   const { title: titleLandmark, sort: sortLandmark } = tourRefs
   const titleRef = useMemo(() => {
     if (!tour) return laneAnchor
-    return laneAnchor ? all<HTMLDivElement>(laneAnchor, titleLandmark) : titleLandmark
+    return laneAnchor ? joinRefs<HTMLDivElement>(laneAnchor, titleLandmark) : titleLandmark
   }, [tour, laneAnchor, titleLandmark])
-  const sortRef = useMemo(() => (tour ? all(setOpener, sortLandmark) : setOpener), [tour, sortLandmark])
+  const sortRef = useMemo(() => (tour ? joinRefs(setOpener, sortLandmark) : setOpener), [tour, sortLandmark])
   const ticketOpener = useOpenTicket()
   const openMenu = useContextMenu(TICKET_CONTEXT)
   const workingOf = useWorkingOf(project)
