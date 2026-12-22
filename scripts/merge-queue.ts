@@ -233,6 +233,8 @@ const LIGHT_STEPS: Step[] = [
     step: "unit",
     cmd: unitCmd(TEST_ROOTS, UNIT_WORKERS),
     memGB: UNIT_MEM_GB,
+    // CLAUDECODE があると bun は通ったテストの行を出さない。空にして、テストごとの時間を unit.log に残す（重くなったテストを、あとから調べられる）
+    env: () => ({ CLAUDECODE: "" }),
     failures: bunFailures,
     complete: (out, _logs, failures) => bunComplete(out, failures),
     rerun: fs => (fs.every(f => f.where !== "") ? [[...BUN_TEST, ...new Set(fs.map(f => `./${f.where}`))]] : undefined),
