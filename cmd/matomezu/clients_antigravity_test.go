@@ -290,19 +290,49 @@ func TestAntigravityHooksTellRun(t *testing.T) {
 
 // 許可が足りなければ訊いてから書き、断られたら書かずに直し方を返す。足りていれば訊かない
 func TestAgyAllowTools(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "settings.json")
-	if got := agyAllowTools(path, func(string) bool { return false }); got != agyprogram.AllowFixText {
+	f := agyprogram.SharedAllows(t.TempDir())
+	if got := agyAllowTools(f, func(string) bool { return false }); got != agyprogram.AllowFixText {
 		t.Fatalf("refused: %q", got)
 	}
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Stat(f.Path); err == nil {
 		t.Fatal("wrote the settings though refused")
 	}
-	if got := agyAllowTools(path, func(string) bool { return true }); got != agyprogram.AllowedText {
+	// 訊いている間にアプリが書いた物は残る
+	app := func(question string) bool {
+		if !strings.Contains(question, f.Path) {
+			t.Errorf("the question does not name the file: %q", question)
+		}
+		_ = os.MkdirAll(filepath.Dir(f.Path), 0o755)
+		return os.WriteFile(f.Path, []byte(`{"plugins":{"by-app":{}}}`), 0o600) == nil
+	}
+	if got := agyAllowTools(f, app); got != agyprogram.AllowedText {
 		t.Fatalf("allowed: %q", got)
 	}
+	if data, _ := os.ReadFile(f.Path); !strings.Contains(string(data), "by-app") {
+		t.Fatalf("lost what the app wrote: %s", data)
+	}
 	asked := false
-	if got := agyAllowTools(path, func(string) bool { asked = true; return true }); got != "" || asked {
+	if got := agyAllowTools(f, func(string) bool { asked = true; return true }); got != "" || asked {
 		t.Fatalf("again: %q asked=%v", got, asked)
+	}
+}
+
+// プラグインを外すと、書いた許可を消したファイルだけを伝え、読めない設定は触らずに直し方を伝える
+func TestAgyForgetTools(t *testing.T) {
+	dir := t.TempDir()
+	shared, cli := agyprogram.SharedAllows(dir), agyprogram.CLIAllows(dir)
+	if got := agyForgetTools(shared, cli); len(got) != 0 {
+		t.Fatalf("nothing written: %q", got)
+	}
+	agyAllowTools(shared, func(string) bool { return true })
+	_ = os.MkdirAll(filepath.Dir(cli.Path), 0o755)
+	_ = os.WriteFile(cli.Path, []byte(`{broken`), 0o600)
+	got := agyForgetTools(shared, cli)
+	if len(got) != 2 || !strings.HasPrefix(got[0], "removed") || !strings.Contains(got[1], cli.Path) || !strings.HasPrefix(got[1], "could not") {
+		t.Fatalf("told %q", got)
+	}
+	if data, _ := os.ReadFile(cli.Path); string(data) != "{broken" {
+		t.Fatalf("changed the settings it could not read: %s", data)
 	}
 }
 
