@@ -34,3 +34,18 @@ func TestAutoReviewed(t *testing.T) {
 		t.Error("a missing rollout is read as auto review")
 	}
 }
+
+// effort は最後のターンの設定から読む。effort の無いターンなら空、設定が無い・記録が無いなら読めない
+func TestEffort(t *testing.T) {
+	const low = `{"timestamp":"t","type":"turn_context","payload":{"model":"gpt-6.3-astra","effort":"low"}}`
+	const medium = `{"timestamp":"t","type":"turn_context","payload":{"model":"gpt-6.3-astra","effort":"medium"}}`
+	if got := Effort(writeRollout(t, lines(low, medium, countLine))); got == nil || *got != "medium" {
+		t.Errorf("the last turn: %v", got)
+	}
+	if got := Effort(writeRollout(t, lines(userTurnLine))); got == nil || *got != "" {
+		t.Errorf("a turn with no effort: %v", got)
+	}
+	if Effort(writeRollout(t, lines(messageLine))) != nil || Effort("") != nil {
+		t.Error("read an effort without the settings of a turn")
+	}
+}

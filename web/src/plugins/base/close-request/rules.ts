@@ -14,6 +14,8 @@ export interface CloseRequestRules {
   readonly asksChecks: boolean
   // 今は尋ねられないわけ（作業を閉じるアクションが断る時。尋ねるのを断り、AI に渡す）
   readonly refusal?: string
+  // 取り込みの OK を受けて再度尋ねる場合には適用しない
+  readonly deliveryRequired?: string
 }
 
 declare module "../../../core/catalog" {
@@ -41,6 +43,7 @@ export function closeRequestRulesIn(
 ): CloseRequestRules {
   let afterOk: AfterOk = "close"
   let asksChecks = false
+  let deliveryRequired: string | undefined
   let refusal: string | undefined
   for (const subject of catalog.subjects.values()) {
     const port = subject.aiCloseRequestRules
@@ -48,7 +51,13 @@ export function closeRequestRulesIn(
     const got = port.rulesFor(workroom, work, narrowed(read, port.reads))
     if (AFTER_OK.indexOf(got.afterOk) > AFTER_OK.indexOf(afterOk)) afterOk = got.afterOk
     asksChecks ||= got.asksChecks
+    deliveryRequired ??= got.deliveryRequired
     refusal ??= got.refusal
   }
-  return { afterOk, asksChecks, ...(refusal === undefined ? {} : { refusal }) }
+  return {
+    afterOk,
+    asksChecks,
+    ...(deliveryRequired ? { deliveryRequired } : {}),
+    ...(refusal === undefined ? {} : { refusal }),
+  }
 }

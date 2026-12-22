@@ -193,7 +193,7 @@ function keepsOpenedSheet(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.subject === ANSWER_SHEET.id) {
     if (c.before !== NO_RECORD || c.after === REMOVED || !isAI(c.actor)) return false
     const sheet = ANSWER_SHEET.record.safeParse(c.after).data
-    if (!sheet) return false
+    if (!sheet || (sheet.delivery && splitId(c.action.id).owner !== "@matomezu/question")) return false
     const answering = input.readAfter.find(ANSWER_SHEET.id, [
       { key: "binder", eq: sheet.binder },
       { key: "state", eq: "answering" },

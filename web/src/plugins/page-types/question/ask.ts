@@ -13,6 +13,7 @@ import {
   type Point,
   putPage,
   type Rect,
+  translate,
   workroomOfActor,
 } from "../../../plugin-api"
 import {
@@ -45,7 +46,7 @@ import {
   TOUR_DESCRIPTION,
 } from "./fields"
 import { kit } from "./kit"
-import { QUESTION, SCRAP_BOX } from "./question"
+import { choicesOf, QUESTION, SCRAP_BOX } from "./question"
 
 export const MAX_QUESTIONS = 5
 // 問いの画面の図の枠の、広い窓での幅（px）。図はこれに縮めて描く（view/FittedScrap）
@@ -82,6 +83,20 @@ const ASK_ARGS = z.strictObject({
   title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
   questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
   owner: WORKER_BOOK_OWNER,
+  review: z
+    .discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("screen") }),
+      z.strictObject({ kind: z.literal("document"), excerpt: z.string().trim().min(1) }),
+      z.strictObject({
+        kind: z.literal("process"),
+        checked: z.string().trim().min(1),
+        result: z.string().trim().min(1),
+      }),
+    ])
+    .optional()
+    .describe(
+      "For approval before delivery only. Use one question without choices (Approve delivery / Request changes are added). For screen use scrap showing a screenshot in the worker book. Document excerpt or process check and result are appended to the question (300 characters total).",
+    ),
 })
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
@@ -101,6 +116,9 @@ export const QUESTION_ASK = kit.defineAction({
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }
+    const review = args.review
+    if (review && (args.owner === "workroom" || args.questions.length !== 1 || args.questions[0]?.choices))
+      return { declined: "delivery review takes one question for the current work, without choices" }
     const withBook = args.owner === "workroom" ? withWorkroomBook : withWorkerBook
     const done = withBook<{ binder: string; pages: string[]; opened: OpenedSheet }>(library, room, ctx, book => {
       const sheets = (ctx.find?.(ANSWER_SHEET.id, [{ key: "book", eq: book.id }]) ?? []) as readonly AnswerSheet[]
@@ -114,9 +132,47 @@ export const QUESTION_ASK = kit.defineAction({
           return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
         const tourRefused = q.tour ? tourSpotsRefused(q.tour) : SPOTS_FIT
         if (tourRefused !== SPOTS_FIT) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
+        if (review?.kind === "screen") {
+          const source = q.scrap ? findPage(next, q.scrap.page) : NO_PAGE
+          const area = q.scrap?.area
+          const shown =
+            source !== NO_PAGE &&
+            area &&
+            source.page.items?.some(item => {
+              if (item.item !== SCRAP_BOX) return false
+              const image = item.props as Scrap
+              return (
+                library.pages[image.page]?.type === "@matomezu/image:image" &&
+                item.x < area.x + area.w &&
+                item.y < area.y + area.h &&
+                item.x + image.area.w * image.scale > area.x &&
+                item.y + image.area.h * image.scale > area.y
+              )
+            })
+          if (!shown)
+            return {
+              declined:
+                "show a screenshot: import_image, page-create an image, place a scrap of it on a worker drawing and show that part with scrap",
+            }
+        }
+        const evidence =
+          review?.kind === "document"
+            ? [review.excerpt]
+            : review?.kind === "process"
+              ? [review.checked, review.result]
+              : []
+        const choices = review
+          ? {
+              pick: "one",
+              options: [
+                { label: translate(ctx.catalog.messages, ctx.lang, kit.message("Approve delivery")) },
+                { label: translate(ctx.catalog.messages, ctx.lang, kit.message("Request changes")) },
+              ],
+            }
+          : q.choices
         const fields = {
-          question: q.question,
-          ...(q.choices ? { choices: q.choices } : {}),
+          question: [q.question, ...evidence].join("\n\n"),
+          ...(choices ? { choices } : {}),
           ...(q.snippets ? { snippets: q.snippets } : {}),
           ...(q.callouts ? { callouts: q.callouts } : {}),
           ...(q.detail ? { detail: q.detail } : {}),
@@ -150,6 +206,12 @@ export const QUESTION_ASK = kit.defineAction({
         }
       const opened = answerSheetOpened(ctx, next, binder)
       if ("declined" in opened) return opened
+      if (review) {
+        const page = pages[0] ? findPage(next, pages[0]) : NO_PAGE
+        const choice = page === NO_PAGE ? undefined : choicesOf(page.page)?.options[0]
+        if (page === NO_PAGE || !choice) return { declined: "delivery approval choice missing" }
+        opened.sheet.delivery = { page: page.page.id, choice: choice.id }
+      }
       return { book: next, result: { binder, pages, opened } }
     })
     if ("declined" in done) return done

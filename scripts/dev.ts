@@ -10,6 +10,7 @@
 // AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
 // 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
 import { renameSync, rmSync, writeFileSync } from "node:fs"
+import { envPerFolder } from "./bun-env"
 import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
 import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
@@ -19,7 +20,7 @@ const args = process.argv.slice(2)
 const build = webBuild("web/dist", "development")
 // Windows は拡張子 .exe の無い実行ファイルを起動できない
 const exe = process.platform === "win32" ? ".dev-home/matomezu.exe" : ".dev-home/matomezu"
-const inherit = { stdout: "inherit", stderr: "inherit" } as const
+const inherit = { env: envPerFolder(), stdout: "inherit", stderr: "inherit" } as const
 const say = (line: string) => console.log(`[dev] ${line}`)
 
 // コミット番号を埋め込まない（埋め込むと HEAD が動くたびに中身が変わり、毎回常駐を立て直す）
@@ -70,8 +71,8 @@ const startServe = () =>
         ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
         : [exe, "serve", "--web", "web/dist", ...args],
       {
-        env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
         ...inherit,
+        env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
       },
     ),
   )

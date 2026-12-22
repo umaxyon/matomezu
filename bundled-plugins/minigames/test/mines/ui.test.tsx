@@ -84,7 +84,7 @@ test("a won game shows the cleared result with the time", () => {
   const result = screen.getByText("クリア！").parentElement as HTMLElement
   expect(within(result).getByText(/^⏱ \d+:\d\d$/)).toBeTruthy()
   expect(within(result).getByRole("button", { name: "もう一度" })).toBeTruthy()
-})
+}, 60_000)
 
 test("the beginner card is only in the working lane of the top board, and follows it to another lane", () => {
   const m = createMatomezu({

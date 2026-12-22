@@ -166,7 +166,7 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
 
 test("ホストとブラウザ（通信・保存・URL・クリップボード・印刷）に触るのはホストクライアントだけ", () => {
   const host =
-    /\bfetch\(|\blocalStorage\b|\bsessionStorage\b|\blocation\.|\bhistory\.|navigator\.clipboard|\bEventSource\b|\bWebSocket\b|\bwindow\.print\b/
+    /\bfetch\(|\blocalStorage\b|\bsessionStorage\b|\blocation\.|\bhistory\.(?=\w)|navigator\.clipboard|\bEventSource\b|\bWebSocket\b|\bwindow\.print\b/
   const offenders = sources.filter(f => crateOf(f.rel) !== "host-client" && host.test(f.text)).map(f => f.rel)
   expect(offenders).toEqual([])
 })
@@ -318,6 +318,10 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
     "コマンドに渡した文脈の中の、窓の機能台帳（base の書庫でページを選ぶコマンドが accepts で読む）",
   "store/commands/def:inVisitorWindow":
     "コマンドに渡した文脈の中の、行う人がビジターか（base の書庫が、ビジターの窓に出さないシステムフォルダを決めるのに読む）",
+  "store/commands/def:unreadableItemsIn":
+    "コマンドに渡した文脈の中の、読めない物のフォルダの直下の物（base の書庫のコマンドが読む）",
+  "store/commands/def:catalogHiddenIn":
+    "コマンドに渡した文脈の中の、配布元の登録が無いので書庫の表に入れなかった物の id（base の書庫のコマンドが読む）",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }

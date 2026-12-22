@@ -214,6 +214,39 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	}
 }
 
+// 部品が読んだ effort は、モデルの知らせと、ツールを使い終えた・ターンが終わった知らせに添える。読めなければ添えず、effort の無いモデルなら空で送る。
+// 会話の始まり・許可を求めた・サブエージェントの中のフックには添えない
+func TestHooksSendTheEffort(t *testing.T) {
+	high, none := "high", ""
+	noUse := func(hookInput) (aiwire.ContextUse, bool) { return aiwire.ContextUse{}, false }
+	context := func(hook hookInput, api hookAPI) { sendContextUse(hook, noUse, api) }
+	for _, c := range []struct {
+		name string
+		send func(hookInput, hookAPI)
+		hook hookInput
+		want any // 送った effort（添えなければ nil）
+	}{
+		{"model", sendModel, hookInput{Model: "m", Effort: &high}, "high"},
+		{"model without effort", sendModel, hookInput{Model: "m"}, nil},
+		{"tool used", context, hookInput{HookEventName: "PostToolUse", Effort: &high}, "high"},
+		{"turn end, a model with no effort", context, hookInput{HookEventName: "Stop", Effort: &none}, ""},
+		{"unreadable", context, hookInput{HookEventName: "Stop"}, nil},
+		{"session start", context, hookInput{HookEventName: "SessionStart", Effort: &none}, nil},
+		{"permission", context, hookInput{HookEventName: "PermissionRequest", Effort: &high}, nil},
+		{"subagent", context, hookInput{HookEventName: "PostToolUse", AgentID: "a1", Effort: &high}, nil},
+	} {
+		var body map[string]any
+		c.hook.SessionID = "S1"
+		c.send(c.hook, func(b []byte) ([]byte, error) { return []byte("{}"), json.Unmarshal(b, &body) })
+		if body == nil || body["effort"] != c.want {
+			t.Errorf("%s: sent %v, want effort %v", c.name, body, c.want)
+		}
+	}
+	if in := readHookInput(strings.NewReader(`{"effort":{"level":"xhigh"}}`)); in.EffortSetting.Level != "xhigh" {
+		t.Errorf("read effort %q", in.EffortSetting.Level)
+	}
+}
+
 // 裏の知らせで始まったターン（--woken を渡したフックか、AI の事情で入力から見分けた物。hookPrompt）は woken を付けて知らせる。利用者トリガートークには付けない
 func TestTalkedTellsWhetherTheTurnWasWoken(t *testing.T) {
 	for _, c := range []struct {
@@ -560,5 +593,30 @@ func TestModAnswersWithTheEventNameTheHookReads(t *testing.T) {
 	}
 	if hookEvent(PermissionAnsweredName) != aiwire.EventPermissionAnswered {
 		t.Fatal("hookEvent does not read the mod's event")
+	}
+}
+
+// Claude Code のツールを使い終えた・ターンが終わったフックは、入力にある今のモデルを effort と一緒に知らせる。
+// ほかのフックと、サブエージェントの中のフックと、モデルの無い入力（古い Claude Code）は知らせない
+func TestClaudeModelNow(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`{"session_id":"S1","hook_event_name":"PostToolUse","model":"claude-sonnet-5-6","effort":{"level":"high"}}`, "claude-sonnet-5-6 high"},
+		{`{"session_id":"S1","hook_event_name":"Stop","model":"claude-haiku-5-5"}`, "claude-haiku-5-5 "},
+		{`{"session_id":"S1","hook_event_name":"PostToolUse","model":"claude-haiku-5-5","agent_id":"a1"}`, ""},
+		{`{"session_id":"S1","hook_event_name":"PermissionRequest","model":"claude-sonnet-5-6"}`, ""},
+		{`{"session_id":"S1","hook_event_name":"PostToolUse"}`, ""},
+	} {
+		hook := readHookInput(strings.NewReader(c.in))
+		hook.Effort = &hook.EffortSetting.Level
+		got := ""
+		claudeModelNow(hook, func(b []byte) ([]byte, error) {
+			var body struct{ Model, Effort string }
+			err := json.Unmarshal(b, &body)
+			got = body.Model + " " + body.Effort
+			return []byte("{}"), err
+		})
+		if got != c.want {
+			t.Errorf("%s: sent %q, want %q", c.in, got, c.want)
+		}
 	}
 }

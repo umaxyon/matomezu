@@ -148,6 +148,9 @@ function completing() {
       lanes: { kind: string; id?: string; name?: string; prompt?: string }[]
     }
   const project = projectRecord().id
+  w.records = withRecords(w.records, [
+    { subject: "@matomezu/workflow:workflow", id: project, record: { id: project, git: "none", off: [], prompts: [] } },
+  ])
   const ticket = (user("ticket-add", { project, name: "t", lane: "unsorted" }) as Done & { result: { ticket: string } })
     .result.ticket
   const laneNamed = (name: string) => projectRecord().lanes.find(l => l.name === name)?.id as string
