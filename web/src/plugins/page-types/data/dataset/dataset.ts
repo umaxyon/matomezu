@@ -141,5 +141,5 @@ export const DATASETS = kit.defineSystemFolder({
   id: "datasets",
   title: "Datasets",
   holdsPageType: DATASET.id,
-  aiDescription: `The datasets folder: dataset pages (tables of data that charts show) are only in it and in its folders, and nothing else goes in. Make a dataset here with @matomezu/base:page-create (type ${DATASET.id}, fields {columns, rows}); change its table with @matomezu/base:page-update (fields: the whole table, or setRows, addRows and removeRows).`,
+  aiDescription: `Only dataset pages (tables of data that charts show), which are only here and in subfolders. Make a dataset here with @matomezu/base:page-create (type ${DATASET.id}, fields {columns, rows}); change its table with @matomezu/base:page-update (fields: the whole table, or setRows, addRows and removeRows).`,
 })
