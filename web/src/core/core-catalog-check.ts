@@ -33,13 +33,17 @@ export const allLanguages = (parts: CoreCatalogParts) => [...LANGUAGES, ...parts
 
 // 文言の鍵 → 言語ごとの訳。プラグインの文言の訳に、言語パックの訳を重ねる（パックが勝つ）。インスタンスに無い鍵のパックの訳は使わない
 export function mergeMessages(parts: CoreCatalogParts): Messages {
-  const messages = new Map<string, Readonly<Record<Lang, string>>>()
+  const messages = new Map<string, Record<Lang, string>>()
   for (const set of allMessages(parts))
-    for (const [key, t] of Object.entries(set.messages)) messages.set(key, { ...messages.get(key), ...t })
+    for (const [key, t] of Object.entries(set.messages)) {
+      const known = messages.get(key)
+      if (known) Object.assign(known, t)
+      else messages.set(key, { ...t })
+    }
   for (const pack of allLanguages(parts))
     for (const [key, text] of Object.entries(pack.messages)) {
       const known = messages.get(key)
-      if (known && text !== undefined) messages.set(key, { ...known, [pack.lang]: text })
+      if (known && text !== undefined) known[pack.lang] = text
     }
   return messages
 }
@@ -394,7 +398,9 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   }
   const names = new Map<Lang, string>()
   const fonts = new Map<Lang, string>()
-  const packed = new Map<string, string>()
+  const packed = new Map<Lang, Map<string, string>>()
+  const packsOf = new Map<Lang, number>()
+  for (const pack of allLanguages(parts)) packsOf.set(pack.lang, (packsOf.get(pack.lang) ?? 0) + 1)
   for (const pack of allLanguages(parts)) {
     const name = names.get(pack.lang)
     if (name !== undefined && name !== pack.name) problems.push(problem("E020", { lang: pack.lang }))
@@ -408,10 +414,14 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     }
     for (const tag of [pack.lang, ...(pack.alsoFor ?? [])])
       if (!LANG_TAG.test(tag)) problems.push(problem("E345", { id: pack.id, tag }))
+    // 同じ言語のパックが 1 つだけなら、比べる相手が無い
+    if (packsOf.get(pack.lang) === 1) continue
+    const texts = packed.get(pack.lang) ?? new Map<string, string>()
+    packed.set(pack.lang, texts)
     for (const [key, text] of Object.entries(pack.messages)) {
-      const seen = packed.get(`${pack.lang}\n${key}`)
+      const seen = texts.get(key)
       if (seen !== undefined && seen !== text) problems.push(problem("E021", { key, lang: pack.lang }))
-      packed.set(`${pack.lang}\n${key}`, text as string)
+      texts.set(key, text as string)
     }
   }
   // 題名を持つ定義の種類は、PARTS の一覧から決める

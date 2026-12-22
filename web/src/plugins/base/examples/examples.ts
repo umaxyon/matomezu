@@ -7,6 +7,7 @@ import type { ActionId, EnumValueTable, MessageKey, PageTypeId } from "../../../
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { problem } from "../../../core/errors"
 import { type Lang, translate } from "../../../core/i18n/i18n"
+import { LANGUAGES } from "../../../core/i18n/messages"
 import { idRefPaths } from "../../../core/id-ref"
 import { inspect } from "../../../core/inspect"
 import { splitId } from "../../../core/names"
@@ -14,6 +15,7 @@ import { type ItemPage, pagesDrawnOn } from "../../../core/placed"
 import { PAGE_ADD } from "../pages/page-add"
 import { duplicateProblem } from "../pages/page-duplicate"
 import { pageProblem } from "../pages/page-problems"
+import { ofAddedPlugin } from "../utils/added-plugin"
 
 // 作例のページの中身: 紙と向きと、そのタイプのページのフィールド（アイテム・設定・タイプのフィールド・slide など）。id・タイプ・名前は作例から決まる
 interface ExampleContent {
@@ -133,13 +135,23 @@ const langsOf = (catalog: CoreCatalog): Lang[] => [
   ...new Set<Lang>(["en", ...[...catalog.languagePacks.values()].map(p => p.lang)]),
 ]
 
+// 追加プラグインの言語パックが訳を変えうる言語。英語を変えるパックがあれば、訳の無い文に英語を出すほかの言語も変わるので、全部の言語
+function addedLangsOf(catalog: CoreCatalog): Lang[] {
+  const added = [...catalog.languagePacks.values()].filter(p => !LANGUAGES.includes(p) && ofAddedPlugin(catalog, p.id))
+  const langs = [...new Set(added.map(p => p.lang))]
+  return langs.includes("en") ? langsOf(catalog) : langs
+}
+
 // 作例の決まり: id が同じでない（E001）・名乗ったタイプのプラグインの id で始まる（E147）・タイプが page-add を使わせる（E151）・タイプがページを写せる（E148）・
 // どの言語でも、そのタイプのページとして読め（形・holds）、ページの問題が無い（E149）。アクションが名指す作例が在る（E150）。
-// 形が描くのに使うページ（drawsFrom）は、ほかの作例を指す（E439。写すと、指す先の作例も写す）
+// 形が描くのに使うページ（drawsFrom）は、ほかの作例を指す（E439。写すと、指す先の作例も写す）。
+// 言語ごとに組んで確かめる物（E148・E149）は重いので、ビルトインの作例は、追加プラグインが訳を変えうる言語だけを確かめる（ビルトインだけで決まる組はテストが確かめる）
 export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
   const examples = examplesOf(catalog)
   const seen = new Set<string>()
   const named = new Set(examples.map(e => e.def.id))
+  const all = langsOf(catalog)
+  const changed = addedLangsOf(catalog)
   const problems = examples.flatMap(example => {
     const { type, def } = example
     if (seen.has(def.id)) return [problem("E001", { kind: "example", id: def.id })]
@@ -148,12 +160,13 @@ export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
     // page-add を外したタイプのページは、持ち主のアクションだけが作る（作例を写して迂回させない）
     if (inspect(catalog, { kind: "type", action: PAGE_ADD.id, type }).value !== true)
       return [problem("E151", { id: def.id, type })]
-    const lang = langsOf(catalog).find(l => {
+    const langs = ofAddedPlugin(catalog, def.id) ? all : changed
+    const lang = langs.find(l => {
       const page = examplePage(catalog, example, l)
       return readablePage(catalog, page, false) === undefined || pageProblem(catalog, page) !== null
     })
     if (lang !== undefined) return [problem("E149", { id: def.id, type, lang })]
-    const undup = langsOf(catalog).some(l => duplicateProblem(catalog, examplePage(catalog, example, l)) !== null)
+    const undup = langs.some(l => duplicateProblem(catalog, examplePage(catalog, example, l)) !== null)
     if (undup) return [problem("E148", { id: def.id, type })]
     const drawn = pagesDrawnOn(catalog, examplePage(catalog, example, "en")).find(id => !named.has(id))
     return drawn === undefined ? [] : [problem("E439", { id: def.id, page: drawn })]
