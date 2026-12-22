@@ -13,6 +13,7 @@ import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
 import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
 import { PAGE_PAPER_COLOR } from "../../../../web/src/plugins/base/book-look"
 import { STANDARD } from "../../../../web/src/plugins/base/looks/standard"
+import { CALM } from "../../../../web/src/plugins/base/looks/themes"
 import { BUILTIN_PARTS, CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
@@ -56,8 +57,13 @@ test("描いた色はページの明暗の値: 紙の色が明暗で同じペー
       base: { ...STANDARD.base, paper: paper as never },
       tokens: { "@matomezu/box:box-fill": { light: "#fafafa", dark: "#202020" } },
     })
-    const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [theme] })
-    const page = { id: "p", type: "@matomezu/drawing:drawing", settings, items: [placed(box)] }
+    const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [theme, CALM] })
+    const page = {
+      id: "p",
+      type: "@matomezu/drawing:drawing",
+      settings: { [PAGE_THEME.id]: theme.id, ...settings },
+      items: [placed(box)],
+    }
     const colors = aiColorsOfPage(catalog, page as never, () => undefined, NO_PAGE_LOOK)
     if (colors === NO_AI_COLORS) throw new Error("no colors")
     return colors.defaults[box]?.fill
