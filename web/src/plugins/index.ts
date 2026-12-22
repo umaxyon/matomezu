@@ -31,6 +31,7 @@ import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
 import { QUESTION_PLUGIN } from "./page-types/question"
 import { RELEASE_NOTES_PLUGIN } from "./page-types/release-notes"
+import { SEQUENCE_PLUGIN } from "./page-types/sequence"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
 import { TREE_PLUGIN } from "./page-types/tree"
 import { WORKROOM_NOTE_PLUGIN } from "./page-types/workroom-note"
@@ -57,6 +58,7 @@ export const BUILTIN = [
   DRAWING_PLUGIN,
   FLOWCHART_PLUGIN,
   TREE_PLUGIN,
+  SEQUENCE_PLUGIN,
   DIR_PLUGIN,
   MARKDOWN_PLUGIN,
   HTML_PLUGIN,

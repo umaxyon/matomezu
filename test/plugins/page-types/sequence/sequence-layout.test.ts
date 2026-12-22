@@ -1,0 +1,167 @@
+// シーケンス図の並べ方（plugins/page-types/sequence/layout.ts）と処理バー（activation.ts）
+import { expect, test } from "bun:test"
+import { NO_GROW } from "../../../../web/src/plugins/base/place/grow"
+import { BAR_SHIFT, barsOf, SHORT_BAR } from "../../../../web/src/plugins/page-types/sequence/activation"
+import {
+  type LayoutOptions,
+  layoutSequence,
+  MARGIN,
+  type SequenceLayout,
+} from "../../../../web/src/plugins/page-types/sequence/layout"
+import { flatSteps, isArrow, type Sequence, type Step } from "../../../../web/src/plugins/page-types/sequence/steps"
+
+const PAPER = { w: 794, h: 1123 }
+const arrow = (kind: "call" | "reply", id: string, from: string, to: string, caption = id): Step => ({
+  kind,
+  id,
+  from,
+  to,
+  caption,
+})
+const call = (id: string, from: string, to: string, caption?: string) => arrow("call", id, from, to, caption)
+const reply = (id: string, from: string, to: string, caption?: string) => arrow("reply", id, from, to, caption)
+const of = (names: string[], steps: Step[]): Sequence => ({
+  lifelines: names.map(id => ({ id, caption: id })),
+  steps,
+})
+const lay = (data: Sequence, more: Partial<LayoutOptions> = {}) =>
+  layoutSequence(data, { paper: PAPER, grow: NO_GROW, numbers: false, ...more })
+// 矢印を上から 100・200… に置いたときの処理バー
+const bars = (steps: Step[]) =>
+  barsOf(
+    steps,
+    new Map(
+      flatSteps(steps)
+        .filter(isArrow)
+        .map((s, i) => [s.id, (i + 1) * 100]),
+    ),
+  )
+const gap = (l: SequenceLayout, i: number) => (l.heads[i + 1]?.cx ?? 0) - (l.heads[i]?.cx ?? 0)
+
+test("処理バーは呼び出しから対の返事まで。返事が無ければ、自分が送る最後の矢印まで（送らなければ短い棒）", () => {
+  expect(bars([call("1", "a", "b"), call("2", "b", "c"), reply("3", "c", "b"), reply("4", "b", "a")])).toEqual([
+    { step: "1", lifeline: "b", top: 100, bottom: 400, level: 0 },
+    { step: "2", lifeline: "c", top: 200, bottom: 300, level: 0 },
+  ])
+  expect(bars([call("1", "a", "b"), call("2", "b", "c"), call("3", "a", "b")]).map(b => b.bottom)).toEqual([
+    200,
+    200 + SHORT_BAR,
+    300 + SHORT_BAR,
+  ])
+})
+
+test("処理中に自分を呼ぶと、短い棒が右へずれて重なる。自分への返事があればそこまで", () => {
+  const short = bars([call("1", "a", "b"), call("2", "b", "b"), reply("3", "b", "a")])
+  expect(short[1]).toEqual({ step: "2", lifeline: "b", top: 200, bottom: 200 + SHORT_BAR, level: 1 })
+  const long = bars([call("1", "a", "b"), call("2", "b", "b"), reply("3", "b", "b"), reply("4", "b", "a")])
+  expect(long[1]).toMatchObject({ top: 200, bottom: 300, level: 1 })
+  expect(long[0]).toMatchObject({ bottom: 400, level: 0 })
+})
+
+test("処理中にほかから呼ばれても重なる。同じ相手からの重なる呼び出しは、後の物から返事と対にする", () => {
+  const other = bars([call("1", "a", "b"), call("2", "c", "b"), reply("3", "b", "c"), reply("4", "b", "a")])
+  expect(other.map(b => [b.bottom, b.level])).toEqual([
+    [400, 0],
+    [300, 1],
+  ])
+  const same = bars([call("1", "a", "b"), call("2", "a", "b"), reply("3", "b", "a"), reply("4", "b", "a")])
+  expect(same.map(b => b.bottom)).toEqual([400, 300])
+})
+
+test("分岐のどちらでも返すなら、下の返事まで。片方だけで返しても、呼び出しは閉じる", () => {
+  const alt = (a: Step[], b: Step[]): Step => ({
+    kind: "alt",
+    id: "x",
+    sections: [
+      { id: "x1", caption: "", steps: a },
+      { id: "x2", caption: "", steps: b },
+    ],
+  })
+  expect(bars([call("1", "a", "b"), alt([reply("2", "b", "a")], [reply("3", "b", "a")])])[0]?.bottom).toBe(300)
+  const one = bars([call("1", "a", "b"), alt([reply("2", "b", "a")], []), call("3", "a", "b"), reply("4", "b", "a")])
+  expect(one.map(b => [b.top, b.bottom, b.level])).toEqual([
+    [100, 200, 0],
+    [300, 400, 0],
+  ])
+})
+
+test("列の間隔は字の幅で広がり、字は 2 本の線の間に入る。離れた 2 本の長い字は、間の列に配る", () => {
+  const long = "とても長い呼び出しの名前をここに書く"
+  const near = lay(of(["a", "b", "c"], [call("1", "a", "b", long)]))
+  expect(gap(near, 0)).toBeGreaterThan(gap(near, 1))
+  const text = near.arrows[0]?.text
+  expect(text?.x).toBeGreaterThan(near.heads[0]?.cx ?? 0)
+  expect((text?.x ?? 0) + (text?.w ?? 0)).toBeLessThan(near.heads[1]?.cx ?? 0)
+  const far = lay(of(["a", "b", "c"], [call("1", "a", "c", long)]))
+  expect(gap(far, 0)).toBeCloseTo(gap(far, 1))
+})
+
+test("紙の幅に入らなければ字を折り返して詰め、それでも入らなければ横にあふれる。下へも同じ", () => {
+  const names = ["a", "b", "c", "d", "e"]
+  const text = "とても長い呼び出しの名前をここに書く"
+  const steps = names.slice(1).map((n, i) => call(n, names[i] ?? "", n, text))
+  const packed = lay(of(names, steps))
+  expect(packed.overflow).toBe("none")
+  expect(packed.arrows[0]?.lines.length).toBeGreaterThan(1)
+  const many = Array.from({ length: 12 }, (_, i) => `n${i}`)
+  expect(lay(of(many, [])).overflow).toBe("width")
+  const down = Array.from({ length: 60 }, (_, i) => call(`s${i}`, "a", "b"))
+  expect(lay(of(["a", "b"], down)).overflow).toBe("height")
+  const grow = { left: false, right: true, up: false, down: true }
+  expect(lay(of(["a", "b"], down), { grow }).overflow).toBe("none")
+})
+
+test("図は紙の横の真ん中。矢印の端は処理バーの縁に付く", () => {
+  const l = lay(of(["a", "b"], [call("1", "a", "b"), call("2", "b", "b"), reply("3", "b", "a")]))
+  expect(l.extent.x + l.extent.w / 2).toBeCloseTo(PAPER.w / 2, 0)
+  expect(l.arrows[0]?.x2).toBeLessThan(l.heads[1]?.cx ?? 0)
+  // 自分への矢印は、重ねた短い棒の右の縁に戻る
+  expect((l.arrows[1]?.x2 ?? 0) - (l.arrows[1]?.x1 ?? 0)).toBe(BAR_SHIFT)
+})
+
+test("囲みは中の行を全部含み、中の囲みは内へ寄る。空の区切りにも置く所がある", () => {
+  const inner: Step = { kind: "loop", id: "in", caption: "3 回", steps: [call("1", "a", "b")] }
+  const l = lay(
+    of(
+      ["a", "b"],
+      [
+        {
+          kind: "alt",
+          id: "x",
+          sections: [
+            { id: "x1", caption: "合う", steps: [inner] },
+            { id: "x2", caption: "", steps: [] },
+          ],
+        },
+      ],
+    ),
+  )
+  const [a, b] = [l.blocks.find(x => x.id === "in"), l.blocks.find(x => x.id === "x")]
+  if (!a || !b) throw new Error("no block")
+  expect(a.x).toBeGreaterThan(b.x)
+  expect(a.x + a.w).toBeLessThan(b.x + b.w)
+  expect(a.y + a.h).toBeLessThan((b.sections[1]?.y ?? 0) + 1)
+  expect(l.arrows[0]?.y).toBeLessThan(a.y + a.h)
+  expect(l.slots.some(s => s.into === "x2" && s.index === 0)).toBe(true)
+})
+
+test("改ページ: 境目をまたぐ行は次の印刷区画へ送る。名前の箱を出すなら、その場所を空ける", () => {
+  const data = of(
+    ["a", "b"],
+    Array.from({ length: 60 }, (_, i) => call(`s${i}`, "a", "b")),
+  )
+  const grow = { left: false, right: true, up: false, down: true }
+  for (const repeat of [true, false]) {
+    const l = lay(data, { grow, breaks: { repeat } })
+    for (const a of l.arrows) expect(Math.floor(a.text.y / PAPER.h)).toBe(Math.floor((a.y + 5) / PAPER.h))
+    expect(l.repeats).toEqual(repeat ? [PAPER.h + MARGIN, PAPER.h * 2 + MARGIN] : [])
+    const first = l.arrows.find(a => a.text.y > PAPER.h)?.text.y ?? 0
+    if (repeat) expect(first).toBeGreaterThan(PAPER.h + MARGIN + (l.heads[0]?.h ?? 0))
+    else expect(first).toBe(PAPER.h + MARGIN)
+  }
+})
+
+test("番号を振ると字の頭に付く", () => {
+  const l = lay(of(["a", "b"], [call("1", "a", "b", "送る")]), { numbers: true })
+  expect(l.arrows[0]?.lines[0]?.runs.map(r => r.text).join("")).toBe("1. 送る")
+})
