@@ -50,6 +50,8 @@ import {
   runFull,
   stoppedOf,
   TYPECHECK,
+  UNIT_CHECK_WORKERS,
+  unitCmd,
   unreadByTests,
   unreadFailure,
 } from "./merge-queue"
@@ -238,11 +240,7 @@ async function checks(
   if (!(await step("typecheck", inTests(TYPECHECK), typecheckFailures))) return out
   const unit = selectUnitTests(tree, changed)
   if (unit.kind === "all" || unit.tests.length > 0)
-    await step(
-      "unit",
-      inTests(["bun", "test", ...(unit.kind === "all" ? TEST_ROOTS : unit.tests).map(t => `./${t}`)]),
-      bunFailures,
-    )
+    await step("unit", inTests(unitCmd(unit.kind === "all" ? TEST_ROOTS : unit.tests, UNIT_CHECK_WORKERS)), bunFailures)
   const pkgs = goPackages(tree, changed)
   if (pkgs.length > 0) await step("go", capped(["go", "test", "-json", ...pkgs], GO_MEM_GB), goFailures)
   return out

@@ -205,12 +205,28 @@ const goPostgresStep: Step = {
   rerun: goRerun,
 }
 
+// 単体のテストを、workers 個のプロセスにファイルを配って流すコマンド（paths はリポジトリからの相対）。
+// --no-isolate: 準備（preload と import）をプロセスごとに 1 度で済ませる。付けないとファイルごとにやり直し、1 つのプロセスで順に流すより遅い
+export const unitCmd = (paths: string[], workers: number): string[] => [
+  "bun",
+  "test",
+  `--parallel=${workers}`,
+  "--no-isolate",
+  ...paths.map(p => `./${p}`),
+]
+// プロセスの数は、コアの数でなくメモリで決める（1 つが 1.5GB ほど使う）。
+// 確かめ（merge-request.ts）は、テスターの go と e2e に重なっても、テストの枠の残りに収まる数にする
+const UNIT_WORKERS = 6
+export const UNIT_CHECK_WORKERS = 3
+const UNIT_MEM_GB = 12
+
 const LIGHT_STEPS: Step[] = [
   { step: "lint", cmd: LINT, failures: (out, _logs, root) => lintFailures(out, root) },
   { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
   {
     step: "unit",
-    cmd: ["bun", "test", ...TEST_ROOTS.map(r => `./${r}`)],
+    cmd: unitCmd(TEST_ROOTS, UNIT_WORKERS),
+    memGB: UNIT_MEM_GB,
     failures: bunFailures,
     complete: (out, _logs, failures) => bunComplete(out, failures),
     rerun: fs =>
