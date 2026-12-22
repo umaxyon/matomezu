@@ -1,0 +1,1 @@
+The Claude, Codex and Antigravity SVGs are from [Lobe Icons](https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg/icons), distributed under the [MIT license](LICENSE). Product names and marks belong to their respective owners.
