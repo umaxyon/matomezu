@@ -31,6 +31,7 @@ export interface MatomezuState {
   books: Readonly<Record<string, Book>> // ブックの id ごと（ゴミ箱のブックは除く。表から組んだ値）
   unreadable: readonly Warning[] // 残したブックのうち、ブックごと読めないもの（warning W005・W006・読めないページを持つ W027〜W029。データには手を付けず、開けない）
   partial: readonly Warning[] // 読めるブックの、機能台帳に無いアイテムや設定の項目（W007）。無い物はそのまま残す
+  catalogHidden: readonly string[] // 配布元の登録が無いので書庫の表に入れなかったブックと、その中の物の id（core/book-read.ts の readLibrary）
   unreadableFolder: readonly UnreadableItem[] // 読めない物のフォルダの直下の物（並びの順。ホストから受け取った行から。書庫には入らない）
   window: WindowState // 窓の、開いているスクリーンとカレントにした順・スクリーンアレンジメント（core/window.ts）
   settings: Settings
@@ -209,11 +210,12 @@ export interface LibraryRows {
   unreadableBooks?: readonly Warning[]
 }
 
-// 行を今の機能台帳で読んだ物: 書庫の表 library と、読めないブックの warning・読めるブックの中の問題（core/book-read.ts の readLibrary）と、読めない物のフォルダの直下の物
+// 行を今の機能台帳で読んだ物: 書庫の表 library と、読めないブックの warning・読めるブックの中の問題（core/book-read.ts の readLibrary）と、配布元の登録が無いので表に入れなかった物の id と、読めない物のフォルダの直下の物
 export interface LibraryLoaded {
   library: Library
   warnings: readonly Warning[]
   partial: readonly Warning[]
+  catalogHidden: readonly string[]
   unreadableFolder: readonly UnreadableItem[]
 }
 
@@ -232,6 +234,7 @@ export function initialState(
     books: open,
     unreadable: loaded.warnings,
     partial: loaded.partial,
+    catalogHidden: loaded.catalogHidden,
     unreadableFolder: loaded.unreadableFolder,
     window: newWindow(catalog),
     settings,

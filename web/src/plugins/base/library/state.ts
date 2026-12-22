@@ -62,7 +62,8 @@ export const LIBRARY_APPEARANCE = kit.defineLibraryAppearance({
   id: "library",
   readsSubjects: libraryShownReadsOf,
   shownFolders: (folders, read, records, catalog) => {
-    const shown = libraryShownFrom(catalog, workdesksOf(catalog, records, folders), shownRowsOf(catalog, records))
+    // 見せているフォルダは、作業机と映すバックヤードだけで決まり、映す行の中身は見ない。書庫に出さない物を指す行が混ざっても同じなので、除かない
+    const shown = libraryShownFrom(catalog, workdesksOf(catalog, records, folders), shownRowsOf(catalog, records, []))
     const listed = read(LIBRARY_LIST_KEPT)
     const contents = shownFolderOf(folders, read(LIBRARY_FOLDER), listed === NO_STATE ? undefined : listed, shown)
     return shownFoldersOf(folders, contents, read(LIBRARY_UNFOLDED), shown)
