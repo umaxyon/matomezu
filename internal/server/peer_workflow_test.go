@@ -11,6 +11,7 @@ import (
 
 // 同じ書き出しを受け取れるホストと届かないホストへ送る。設定そのものは確定するまで変わらない。
 func TestWorkflowMail(t *testing.T) {
+	t.Parallel()
 	_, _, a, b := pairedWorlds(t)
 	b.mu.Lock()
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
