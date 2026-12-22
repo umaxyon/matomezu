@@ -101,9 +101,27 @@ export const TREE = kit.definePageType({
   presentation: TREE_PRESENTATION.id,
   tokens: [
     NODE_FILL,
-    { id: "tree-node-line", value: "#cdcdd6", themeValues: { "@matomezu/base:matomezu": "#e3dbd2" } }, // 節の枠線（標準は淡い灰色。テーマごとの値は themeValues）
+    {
+      id: "tree-node-line",
+      value: "#cdcdd6",
+      themeValues: {
+        "@matomezu/base:calm": { light: "#94b9c2", dark: "#447687" },
+        "@matomezu/base:letterpress": { light: "#493e34", dark: "#d9c7aa" },
+        "@matomezu/base:fruit": { light: "#c3aed4", dark: "#847593" },
+        "@matomezu/base:matomezu": "#e3dbd2",
+      },
+    }, // 節の枠線（標準は淡い灰色。テーマごとの値は themeValues）
     { id: "tree-node-text", fallback: "text" },
-    { id: "tree-node-radius", value: "6px", shades: "one" }, // 節の角の丸み
+    {
+      id: "tree-node-radius",
+      value: "6px",
+      shades: "one",
+      themeValues: {
+        "@matomezu/base:calm": "7px",
+        "@matomezu/base:letterpress": "1px",
+        "@matomezu/base:fruit": "14px",
+      },
+    }, // 節の角の丸み
     { id: "tree-line", fallback: "line" }, // 親から子への線
   ],
   tools: TREE_TOOLS.id,
