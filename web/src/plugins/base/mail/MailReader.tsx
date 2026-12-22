@@ -74,7 +74,7 @@ export function MailReader({ mail, bird }: { mail: Mail; bird: MailSenderBird | 
         {person && (
           <span className={own.reply}>
             <ActionButton
-              disabled={!writable || !!person.unsendable}
+              disabled={!writable || !person.sendable}
               onClick={() => openDialog(OUTBOX_LETTER_WRITE_DIALOG.id, { addressee: person.hostId })}
             >
               {t("Reply")}
