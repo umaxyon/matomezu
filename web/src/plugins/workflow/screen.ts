@@ -24,3 +24,8 @@ export const GIT_DIALOG = kit.defineDialogWith<{ project: string }>()({
   title: "Git",
   content: a => ({ kind: PROJECT, id: a.project }),
 })
+export const TRANSFER_DIALOG = kit.defineDialogWith<{ project: string; mode: "export" | "import" }>()({
+  id: "transfer",
+  title: "Workflow",
+  content: a => ({ kind: PROJECT, id: a.project }),
+})
