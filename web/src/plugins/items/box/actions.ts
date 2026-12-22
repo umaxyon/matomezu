@@ -13,9 +13,10 @@ import {
   replaceAnywhere,
   settleChildren,
 } from "../../base"
-import { BOX, type BoxShape, linesSettled, NEST_BOX } from "./box"
+import { BOX, type BoxShape, linesSettled, NEST_BOX, NestBlockSchema, shiftChildren } from "./box"
 import { fitBlocks } from "./grow"
 import { kit } from "./kit"
+import { VALIGNS } from "./size"
 
 // ブロックのアクションは、箱か内包ボックスを置けるタイプについて来る
 const ON_BOXES = { items: [BOX.id, NEST_BOX.id] }
@@ -38,16 +39,25 @@ function withBlocks(
   page: ItemPage,
   box: PlacedBox,
   blocks: readonly Block[],
+  reposition = false,
 ): ItemPage | Declined {
-  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks), false)
+  const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks, reposition), false)
   return next === CANNOT_PLACE
     ? { declined: `box ${box.id} cannot grow to fit its blocks: the shapes below it cannot move` }
     : next
 }
 
 // 箱 box のブロックを blocks にして、大きさと子を合わせた形
-const refitted = (catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): PlacedShape =>
-  settleChildren(catalog, fitBlocks(catalog, page, box, [...blocks]))
+function refitted(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  box: PlacedBox,
+  blocks: readonly Block[],
+  reposition = false,
+): PlacedShape {
+  const fitted = fitBlocks(catalog, page, box, blocks) as PlacedBox
+  return settleChildren(catalog, reposition ? shiftChildren(fitted, box) : fitted)
+}
 
 // ページ page の箱 box のブロックを blocks にしたときの、その場の編集の下書き（ブロックのアクションと同じ大きさにした箱の、ブロック・幅・高さ・子）。
 // 下の形が押せず置けない・箱が無ければ null。その場で書いている間に使う（書いている字で箱を描き、収まらない字を受け付けない）
@@ -66,20 +76,43 @@ export function writingDraft(
 }
 
 // 足すときと変えるときに渡すブロックの項目（id は振る）
-const { id: _id, ...BLOCK_FIELDS } = BlockSchema.shape
+const { id: _id, ...BLOCK_FIELDS } = NestBlockSchema.shape
 const BlockNewSchema = z.strictObject(BLOCK_FIELDS)
 
 const BlockPatchSchema = z.strictObject({
+  vAlign: BLOCK_FIELDS.vAlign.unwrap().nullable().optional(),
   text: BLOCK_FIELDS.text.optional(),
   align: BLOCK_FIELDS.align.unwrap().nullable().optional(),
   width: BLOCK_FIELDS.width.unwrap().nullable().optional(),
   lines: BLOCK_FIELDS.lines.unwrap().nullable().optional(),
 })
 
+// 箱のバーで同じ位置を選び直したときも、個別の指定をまとめて解除する。
+export const ALIGN_BLOCKS = kit.defineAction({
+  id: "align-blocks",
+  attach: { items: [NEST_BOX.id] },
+  aiDescription:
+    "Set the vertical position of all blocks in a nest box, clearing individual positions. Use null for automatic.",
+  title: "Vertical position",
+  target: "page",
+  args: z.strictObject({ box: z.string().min(1), vAlign: z.enum(VALIGNS).nullable() }),
+  permissionScope: { item: "box" },
+  run: (page, args, ctx) => {
+    const box = findBox(page, args.box)
+    if (!box || box.item !== NEST_BOX.id) return { declined: "expected a nest box" }
+    const { vAlign: _old, ...rest } = box.props
+    const props = args.vAlign ? { ...rest, vAlign: args.vAlign } : rest
+    const blocks = (box.blocks ?? []).map(({ vAlign: _position, ...block }) => block)
+    const fitted = fitBlocks(ctx.catalog, page, box, blocks) as typeof box
+    const next = replaceAnywhere(ctx.catalog, page, shiftChildren({ ...fitted, props }, box), false)
+    return next === CANNOT_PLACE ? { declined: "the box would not fit on the paper" } : { next, result: {} }
+  },
+})
+
 export const BLOCK_ADD = kit.defineAction({
   id: "block-add",
   attach: ON_BOXES,
-  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); a divider is drawn between blocks. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there, or is cut with … when lines is "single"; a single-line block shows its newlines as spaces and keeps them), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, give them as blocks in content of ${"@matomezu/paper:item-place"}.`,
+  aiDescription: `Add a block (a text) to a box (an item ${BOX.id} or ${NEST_BOX.id}) before the block before (or at the end without it); dividers separate blocks on the same side. The box widens to show the first line of its first block up to 20 characters, but not into the shapes on its right (the text wraps there, or is cut with … when lines is "single"; a single-line block shows its newlines as spaces and keeps them), and grows down to show all its blocks, pushing the shapes below; it is refused when they cannot move. Returns the new block's id. To place a box with its texts, give them as blocks in content of ${"@matomezu/paper:item-place"}.`,
   title: "Add block",
   target: "page",
   args: z.strictObject({
@@ -92,6 +125,7 @@ export const BLOCK_ADD = kit.defineAction({
     const box = findBox(page, args.box)
     if (!box) return { declined: `there is no box ${args.box} on the page` }
     const blocks = blocksOf(box)
+    if (args.props.vAlign && box.item !== NEST_BOX.id) return { declined: "only nest boxes support block vAlign" }
     const at = args.before === undefined ? blocks.length : blocks.findIndex(b => b.id === args.before)
     if (at < 0) return { declined: `box ${args.box} has no block ${args.before}` }
     const block = { id: nextItemId(page, ctx.newId), ...linesSettled(args.props) }
@@ -104,7 +138,7 @@ export const BLOCK_UPDATE = kit.defineAction({
   id: "block-update",
   attach: ON_BOXES,
   aiDescription:
-    "Change some props of a block of a box. Props not given stay; align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add.",
+    "Change some props of a block of a box. Props not given stay; vAlign (nest box only, back to the box position), align, width or lines given as null is removed (back to left, to the whole inside of the box, and to wrap). Making a block single-line does not change its text. The box grows as with block-add.",
   title: "Update block",
   target: "page",
   args: z.strictObject({
@@ -123,13 +157,14 @@ export const BLOCK_UPDATE = kit.defineAction({
         declined: !box ? `there is no box ${args.box} on the page` : `box ${args.box} has no block ${args.block}`,
       }
     const merged = mergedProps(now, args.props)
-    const block = BlockSchema.safeParse(linesSettled(merged as Block))
+    const block = (box.item === NEST_BOX.id ? NestBlockSchema : BlockSchema).safeParse(linesSettled(merged as Block))
     if (!block.success) return { declined: "the props would not fit a block of a box" }
     const next = withBlocks(
       ctx.catalog,
       page,
       box,
       blocksOf(box).map(b => (b.id === args.block ? block.data : b)),
+      args.props.vAlign !== undefined,
     )
     return "declined" in next ? next : { next, result: {} }
   },
