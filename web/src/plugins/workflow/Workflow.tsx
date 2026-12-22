@@ -398,7 +398,12 @@ export function Workflow({
           </header>
           {local.source && (
             <small>
-              {t("Last import")} · {local.source === "file" ? t("File") : local.source}
+              {t("Last import")} ·{" "}
+              {typeof local.source === "object"
+                ? t("Mail") + " · " + local.source.sender
+                : local.source === "file"
+                  ? t("File")
+                  : local.source}
             </small>
           )}
           <div className={styles.flow} data-columns={columns}>
@@ -427,7 +432,12 @@ export function Workflow({
               <small>{t("All projects")}</small>
               {shared.source && (
                 <small>
-                  {t("Last import")} · {shared.source === "file" ? t("File") : shared.source}
+                  {t("Last import")} ·{" "}
+                  {typeof shared.source === "object"
+                    ? t("Mail") + " · " + shared.source.sender
+                    : shared.source === "file"
+                      ? t("File")
+                      : shared.source}
                 </small>
               )}
             </div>

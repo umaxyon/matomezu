@@ -1,6 +1,19 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const KO_WORKFLOW = {
+  "@matomezu/workflow:Mail": "우편",
+  "@matomezu/workflow:Send": "보내기",
+  "@matomezu/workflow:Workflow mail": "워크플로 설정",
+  "@matomezu/workflow:Common mail": "모든 프로젝트의 워크플로 설정",
+  "@matomezu/workflow:Project mail": "프로젝트 워크플로 설정",
+  "@matomezu/workflow:Destination": "프로젝트 선택",
+  "@matomezu/workflow:Recipients": "받는 사람",
+  "@matomezu/workflow:No peers": "페어링된 호스트 없음",
+  "@matomezu/workflow:Delivery failed": "워크플로 설정을 전달하지 못했습니다",
+  "@matomezu/workflow:Unconfirmed": "워크플로 설정 전달 여부를 확인할 수 없습니다",
+  "@matomezu/workflow:Unreachable": "상대방에게 연결하지 못했습니다.",
+  "@matomezu/workflow:Refused": "상대방 호스트가 수신을 거부했습니다.",
+  "@matomezu/workflow:Retry": "다시 보내려면 설정 내보내기를 여세요.",
   "@matomezu/workflow:Inactive": "적용 안 됨",
   "@matomezu/workflow:Stored": "저장된 값",
   "@matomezu/workflow:Recheck": "설정이 변경되었습니다. 내용을 다시 확인하세요.",

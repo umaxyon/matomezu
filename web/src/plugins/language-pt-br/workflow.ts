@@ -1,6 +1,19 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const PT_BR_WORKFLOW = {
+  "@matomezu/workflow:Mail": "Correio",
+  "@matomezu/workflow:Send": "Enviar",
+  "@matomezu/workflow:Workflow mail": "Configurações do fluxo de trabalho",
+  "@matomezu/workflow:Common mail": "Configurações do fluxo de trabalho para todos os projetos",
+  "@matomezu/workflow:Project mail": "Configurações do fluxo de trabalho do projeto",
+  "@matomezu/workflow:Destination": "Escolher projeto",
+  "@matomezu/workflow:Recipients": "Destinatários",
+  "@matomezu/workflow:No peers": "Nenhum host pareado",
+  "@matomezu/workflow:Delivery failed": "Não foi possível entregar as configurações do fluxo de trabalho",
+  "@matomezu/workflow:Unconfirmed": "Não foi possível confirmar a entrega das configurações do fluxo de trabalho",
+  "@matomezu/workflow:Unreachable": "Não foi possível conectar ao destinatário.",
+  "@matomezu/workflow:Refused": "O host de destino recusou a entrega.",
+  "@matomezu/workflow:Retry": "Para reenviar, abra Exportar configurações.",
   "@matomezu/workflow:Inactive": "Inativo",
   "@matomezu/workflow:Stored": "Valor salvo",
   "@matomezu/workflow:Recheck": "As configurações mudaram. Confira novamente.",

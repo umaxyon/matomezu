@@ -57,7 +57,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
     draft ? { record: draft.id } : undefined,
   ).ok
   const written = title.trim() !== "" || body.trim() !== "" || images.length > 0
-  const ready = !!picked && !picked.unsendable && written && putting === 0 && sendable
+  const ready = !!picked && picked.sendable && written && putting === 0 && sendable
 
   const send = () => {
     if (!picked) return
@@ -129,8 +129,8 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
                 value: a.hostId,
                 label: a.label,
                 icon: <AvatarView asset={a.avatar} size={AVATAR} />,
-                disabled: !!a.unsendable,
-                ...(a.unsendable ? { aside: <span className={styles.why}>{text(a.unsendable)}</span> } : {}),
+                disabled: !a.sendable,
+                ...(!a.sendable ? { aside: <span className={styles.why}>{text(a.unsendable)}</span> } : {}),
               }))}
             />
           )}

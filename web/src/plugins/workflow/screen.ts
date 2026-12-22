@@ -24,8 +24,9 @@ export const GIT_DIALOG = kit.defineDialogWith<{ project: string }>()({
   title: "Git",
   content: a => ({ kind: PROJECT, id: a.project }),
 })
-export const TRANSFER_DIALOG = kit.defineDialogWith<{ project: string; mode: "export" | "import" }>()({
+export type TransferArgs = { project: string; mode: "export" | "import"; mail?: string; sender?: string }
+export const TRANSFER_DIALOG = kit.defineDialogWith<TransferArgs>()({
   id: "transfer",
   title: "Workflow",
-  content: a => ({ kind: PROJECT, id: a.project }),
+  content: a => (a.mail ? { kind: "@matomezu/base:mail", id: a.mail } : { kind: PROJECT, id: a.project }),
 })
