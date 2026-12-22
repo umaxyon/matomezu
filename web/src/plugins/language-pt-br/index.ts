@@ -3,6 +3,7 @@
 import type { MessageKey } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { PT_BR_ART } from "./art"
+import { PT_BR_AWS_ICONS } from "./aws-icons"
 import { PT_BR_BASE } from "./base"
 import { PT_BR_BOX } from "./box"
 import { PT_BR_BUNDLED_IMAGE } from "./bundled-image"
@@ -29,6 +30,7 @@ import { PT_BR_QUESTION } from "./question"
 import { PT_BR_RATING } from "./rating"
 import { PT_BR_RELEASE_NOTES } from "./release-notes"
 import { PT_BR_SCRAP } from "./scrap"
+import { PT_BR_SERVICE_ICON } from "./service-icon"
 import { PT_BR_SHAPE } from "./shape"
 import { PT_BR_SLIDE } from "./slide"
 import { PT_BR_SLIDE_PAGE } from "./slide-page"
@@ -50,6 +52,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_CLASS_ER,
   ...PT_BR_SHAPE,
   ...PT_BR_ART,
+  ...PT_BR_SERVICE_ICON,
+  ...PT_BR_AWS_ICONS,
   ...PT_BR_RATING,
   ...PT_BR_SCRAP,
   ...PT_BR_SLIDE,

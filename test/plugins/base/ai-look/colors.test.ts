@@ -18,6 +18,7 @@ import { BUILTIN_PARTS, CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
 const NEEDS: Record<string, object> = {
+  "@matomezu/service-icon:shape-service-icon": { icon: "@matomezu/aws-icons:lambda" },
   "@matomezu/scrap:shape-scrap-box": { page: "q", area: { x: 0, y: 0, w: 100, h: 100 }, scale: 1 },
 }
 
@@ -86,9 +87,8 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     if (!paint) continue
     const owner = def.id.slice(0, def.id.indexOf(":"))
     // シェイプ（base の部品 defineArt で作った形）のビューは base の art
-    const dir = def.capabilities.includes("@matomezu/base:art")
-      ? join(import.meta.dir, "../../../../web/src/plugins/base/art")
-      : folderOf(owner)
+    const dir =
+      owner === "@matomezu/art" ? join(import.meta.dir, "../../../../web/src/plugins/base/art") : folderOf(owner)
     expect(dir, owner).toBeDefined()
     const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
       .map(f => readFileSync(join(dir as string, f), "utf8"))

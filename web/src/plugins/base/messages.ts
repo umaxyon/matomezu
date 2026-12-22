@@ -40,6 +40,7 @@ import { RIGHT_SIDE_PANEL_MESSAGES } from "./right-side-panel/messages"
 import { SCRAP_MESSAGES } from "./scrap/messages"
 import { SCREEN_RECORD_MESSAGES } from "./screen-record/messages"
 import { SEARCH_MESSAGES } from "./search/messages"
+import { SERVICE_ICON_MESSAGES } from "./service-icon/messages"
 import { SETTINGS_MESSAGES } from "./settings/messages"
 import { STAGE_MESSAGES } from "./stage/messages"
 import { ASK_MESSAGES } from "./stand/messages"
@@ -108,6 +109,7 @@ export const BASE_MESSAGES = joinMessages(
   LOOKS_MESSAGES,
   ITEM_PARTS_MESSAGES,
   ART_MESSAGES,
+  SERVICE_ICON_MESSAGES,
   TEXT_MESSAGES,
   UTILS_MESSAGES,
   CORNER_MESSAGES,
