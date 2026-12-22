@@ -1,6 +1,7 @@
 // ファイルとプラグインで同じ形を使う。候補を選んだだけではレコードに書かず、確認した範囲だけを一度で保存する。
 import { z } from "zod"
-import { idRef, NO_RECORD } from "../../plugin-api"
+import { idRef, NO_RECORD, REMOVED } from "../../plugin-api"
+import { MAIL } from "../base"
 import { kit } from "./kit"
 import {
   applies,
@@ -26,6 +27,15 @@ const envelope = z.strictObject({
   scope: z.enum(["project", "common"]),
   scenes: z.array(z.string().min(1)).min(1),
   settings: z.record(z.string(), z.unknown()),
+})
+// 郵便の props は AI にも見えるため、指示文は郵便と同じ id の別レコードにだけ置く。
+export const ATTACHMENT = kit.defineSubject({
+  id: "attachment",
+  title: "Workflow mail",
+  aiDescription: "Workflow settings attached to a received mail for user review.",
+  record: z.strictObject({ id: z.string(), file: envelope }),
+  refers: a => [{ subject: MAIL.id, id: a.id }],
+  boundRecords: [{ subject: MAIL.id, reads: gone => ({ id: gone }), without: () => REMOVED }],
 })
 export const DISTRIBUTED = kit.defineEnum({
   id: "settings",
@@ -150,20 +160,26 @@ export const IMPORT = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
-  readsSubjects: () => [PROJECT, WORKFLOW.id],
+  readsSubjects: () => [PROJECT, WORKFLOW.id, ATTACHMENT.id],
   writes: [WORKFLOW.id],
   args: z.strictObject({
     project: idRef(name),
     expected: z.string(),
     source: SOURCE,
-    file: envelope,
+    file: envelope.optional(),
+    mail: idRef(name).optional(),
     keepGit: z.boolean(),
   }),
-  run: (library, { project, expected, source, file, keepGit }, ctx) => {
-    const found = ctx.record?.(PROJECT, project)
-    if (project === COMMON || !found || found === NO_RECORD) return { declined: "the project is gone" }
-    const candidate = inspect(file)
+  run: (library, { project, expected, source, file, mail, keepGit }, ctx) => {
+    if ((typeof source === "object") !== !!mail || !!mail === !!file) return { declined: "invalid workflow source" }
+    const attachment = mail ? ATTACHMENT.record.safeParse(ctx.record?.(ATTACHMENT.id, mail)).data : undefined
+    const candidate = inspect(attachment?.file ?? file)
     if (!candidate) return { declined: "invalid workflow" }
+    const found = ctx.record?.(PROJECT, project)
+    if (project === COMMON ? !mail || !candidate.common : !found || found === NO_RECORD)
+      return { declined: "the project is gone" }
+    if (mail && !candidate.common && z.object({ closed: z.literal(true) }).safeParse(found).success)
+      return { declined: "project closed" }
     const id = candidate.common ? COMMON : project
     const stored = ctx.record?.(WORKFLOW.id, id)
     const current = stored === NO_RECORD ? empty(id) : WORKFLOW.record.safeParse(stored).data

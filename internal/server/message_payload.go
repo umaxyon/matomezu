@@ -88,7 +88,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		if sc.inReceiver {
 			hops = sc.hops + 1
 		}
-		r := pendingReceive{envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
+		r := pendingReceive{toHost: m.To.HostID, envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
 			undelivered: m.Undelivered, plugin: m.Plugin}
 		// 届けられないとき（why の Detail はバルクを断る言い添えの無い物）: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。
 		// skip は送らない。report は送らずに知らせの行を返す。ほかはバルクを断る（Detail に言い添える）
