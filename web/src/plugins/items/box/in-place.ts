@@ -19,13 +19,14 @@ import { BLOCK_ADD, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { ADDED_WRITE, BLOCK_WRITE, BOX, BOX_BLOCKS_SCOPE, type BoxShape, NEST_BOX, PLACED_WRITE } from "./box"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
+import type { BoxBlock } from "./size"
 import { cycled, NEW_BLOCK, type WriteTarget, writeEnd } from "./write"
 
 // 書いている字（どのブロックか、足すブロックならどの箱か）
 export const BOX_DRAFT = kit.definePluginStateOf<InPlaceDraft>()({ id: "in-place-draft", scope: "stage" })
 
 // ブロックのバーで替える、ブロックの見え方（横の寄せと、折り返すか 1 行か）
-export type BlockBarLook = Pick<Block, "align" | "lines">
+export type BlockBarLook = Pick<BoxBlock, "align" | "lines" | "vAlign">
 
 // 一番下に足すブロックを書いている間に、ブロックのバーで選んだ見え方（どの箱のか）。書き終えたら消す
 export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockBarLook>()({
@@ -36,7 +37,11 @@ export const BOX_ADD_LOOK = kit.definePluginStateOf<{ box: string } & BlockBarLo
 // 箱 box の一番下に足すブロックの見え方（BOX_ADD_LOOK の値 state から。選んでいなければ左寄せ。折り返すなら lines は持たない）
 export function addLookOf(state: ({ box: string } & BlockBarLook) | typeof NO_STATE, box: string): BlockBarLook {
   if (state === NO_STATE || state.box !== box) return { align: "left" }
-  return state.lines === "single" ? { align: state.align, lines: "single" } : { align: state.align }
+  return {
+    align: state.align,
+    ...(state.lines === "single" && { lines: "single" }),
+    ...(state.vAlign && { vAlign: state.vAlign }),
+  }
 }
 
 // ブロックを書く入力Formが名乗るキーの範囲
@@ -166,6 +171,7 @@ export const BOX_SET_ADD_LOOK = kit.defineCommand({
     a.updatePluginState(BOX_ADD_LOOK, () => ({
       box,
       align: next.align,
+      ...(next.vAlign && { vAlign: next.vAlign }),
       ...(next.lines === "single" ? { lines: "single" as const } : {}),
     }))
   },

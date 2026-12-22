@@ -42,7 +42,7 @@ import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
-import { boxTextArea, vAlignOf } from "./size"
+import { type BoxBlock, boxLayout, boxTextArea, textInsets, vAlignOf } from "./size"
 
 type BoxProps = ItemProps<typeof NEST_BOX.id>
 
@@ -58,7 +58,11 @@ interface Press {
 const NOT_OWN: unique symbol = Symbol("not own")
 
 // 箱のビュー: 向け先のステージから、自分の箱の分だけを選んで読み、本体に渡す
-export function BoxView(view: ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }>) {
+type ViewProps = ItemViewProps<BoxProps, { readonly blocks?: readonly BoxBlock[] }>
+export function NestBoxView(view: ViewProps) {
+  return <BoxView {...view} nest />
+}
+export function BoxView(view: ViewProps & { nest?: boolean }) {
   const { id, content } = view
   const blocks = [...(content.blocks ?? []).map(b => b.id), NEW_BLOCK_ID]
   const own = new Set([id, ...blocks])
@@ -90,7 +94,8 @@ type BoxCommands = {
   setAddLook(look: Partial<BlockBarLook>): void // 足すブロックの見え方を替える（BOX_SET_ADD_LOOK）
 }
 
-interface BodyProps extends ItemViewProps<BoxProps, { readonly blocks?: readonly Block[] }> {
+interface BodyProps extends ViewProps {
+  nest?: boolean
   picked: string // 選んでいる物のうち、この箱とそのブロック（改行でつないだ物）
   onlyOwn: boolean // 選んでいる物が、この箱とそのブロックだけか（何かを選んでいるとき。Mod を押さずに押せばブロックを選ぶ。select.ts の selectsBlock）
   only: string | typeof NOT_OWN // 1 つだけ選んでいる物が、この箱かそのブロックなら、その id（でなければ NOT_OWN）
@@ -105,6 +110,7 @@ const BoxBody = memo(function BoxBody({
   content,
   size,
   hasChildren,
+  nest,
   picked,
   onlyOwn,
   only: onlyId,
@@ -128,7 +134,7 @@ const BoxBody = memo(function BoxBody({
   // 足すブロックの見え方（書いていない間に残っていれば消す）
   const addLook = usePluginState(kit, BOX_ADD_LOOK)
   const resetAddLook = useResetPluginState(kit, BOX_ADD_LOOK)
-  const { align, lines } = addLookOf(addLook, id)
+  const { align, lines, vAlign: position } = addLookOf(addLook, id)
   const staleLook = !adding && addLook !== NO_STATE && addLook.box === id
   useEffect(() => {
     if (staleLook) resetAddLook()
@@ -138,7 +144,9 @@ const BoxBody = memo(function BoxBody({
   const drafted = stored.some(b => b.id === NEW_BLOCK_ID)
   // 下書きが届くまでも、一番下に描く
   const blocks =
-    adding && !stored.some(b => b.id === NEW_BLOCK_ID) ? [...stored, newBlockOf("", { align, lines })] : stored
+    adding && !stored.some(b => b.id === NEW_BLOCK_ID)
+      ? [...stored, newBlockOf("", { align, lines, vAlign: position })]
+      : stored
   const editor = useRef<RichInputHandle>(null)
   const list = useRef<HTMLDivElement>(null)
   // 書き終えたら、焦点が外へ行っていなければ並びに戻す
@@ -179,16 +187,19 @@ const BoxBody = memo(function BoxBody({
       commands.startWrite()
     },
   })
+  const inset = textInsets(props)
+  const edge = outline ? 0 : 1
   const vAlign = vAlignOf(props.vAlign, blocks, hasChildren)
   // バーを出すブロック（選んでいるブロックか、足すブロック）
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   return (
     <div className={styles.frame} style={vars} data-theme={theme} data-outline={outline || undefined}>
-      {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} />}
+      {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} position={position} />}
       <div
         className={styles.box}
         style={
           {
+            padding: `${inset.y - edge}px ${inset.x - edge}px`,
             ...paintVars(props.color, props.fillMode),
             ...(outline && { "--outline-width": `${props.outlineWidth ?? 1}px` }),
           } as CSSProperties
@@ -198,7 +209,8 @@ const BoxBody = memo(function BoxBody({
       >
         <BlocksView
           blocks={blocks}
-          {...boxTextArea(size)}
+          {...boxTextArea(size, props)}
+          layout={(shown, inner, least, maxH) => boxLayout(shown, inner, least, maxH, props.vAlign)}
           lineColor="var(--box-line)"
           blockAttrs={blockAttrs}
           attrs={{ "data-key-scope": BOX_BLOCKS_SCOPE, tabIndex: -1, ref: list }}
@@ -216,11 +228,12 @@ const BoxBody = memo(function BoxBody({
           }
         />
       </div>
-      {only === id && !adding && <BoxBar box={id} vAlign={vAlign} />}
+      {only === id && !adding && <BoxBar box={id} vAlign={vAlign} individual={blocks.some(b => b.vAlign)} />}
       {chosen && (
         <BlockBar
           box={id}
           block={chosen}
+          {...(nest && { position: chosen.vAlign ?? (vAlign === "bottom" ? ("bottom" as const) : ("top" as const)) })}
           {...(writing === chosen.id ? { editor } : {})}
           {...(adding
             ? {
@@ -234,16 +247,26 @@ const BoxBody = memo(function BoxBody({
 })
 
 // 足すブロックの下書きを、書き始めに 1 度だけ作る（足すブロックを書き始めた箱だけが、ページを読む）
-function AddingDraft({ box, align, lines }: { box: string; align: Block["align"]; lines: Block["lines"] }) {
+function AddingDraft({
+  box,
+  align,
+  lines,
+  position,
+}: {
+  box: string
+  align: Block["align"]
+  lines: Block["lines"]
+  position: BoxBlock["vAlign"]
+}) {
   const catalog = useCoreCatalog()
   const page = usePage()
   const { previewEditing } = useActions()
   useEffect(() => {
     if (page === NO_PAGE) return
     const now = findShape(page, box)
-    const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly Block[] }).blocks ?? [])
-    const draft = writingDraft(catalog, page, box, [...committed, newBlockOf("", { align, lines })])
+    const committed = now === NO_ITEM ? [] : ((now.shape as { blocks?: readonly BoxBlock[] }).blocks ?? [])
+    const draft = writingDraft(catalog, page, box, [...committed, newBlockOf("", { align, lines, vAlign: position })])
     if (draft) previewEditing(draft)
-  }, [page, catalog, box, align, lines, previewEditing])
+  }, [page, catalog, box, align, lines, position, previewEditing])
   return null
 }

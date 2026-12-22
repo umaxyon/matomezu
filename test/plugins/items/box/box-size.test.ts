@@ -10,9 +10,14 @@ import { BOX_TOKENS } from "../../../../web/src/plugins/items/box/box"
 import {
   BOX_LOOK,
   BOX_MIN,
+  boxLayout,
+  boxPartRects,
+  boxShownLines,
   boxTextArea,
+  boxTruncated,
   placedHeight,
   placedWidth,
+  textInsets,
   vAlignOf,
 } from "../../../../web/src/plugins/items/box/size"
 import { blocksOf, placeBox } from "../../../boxes"
@@ -154,4 +159,28 @@ test("ページのタイプが使えないテーマが残った箱も、テー�
   expect(items(store)[0]!.props).toMatchObject({ color: "#336699", theme: "@matomezu/markdown:github-like" })
   expect(update({ theme: "@matomezu/markdown:github-like" }).ok).toBe(false)
   expect(update({ theme: null }).ok).toBe(true)
+})
+
+test("上下の並びごとに区切り線を置き、文字の位置・切れ・表示行が一致する", () => {
+  const [a, b, c, d] = blocksOf("b", "a", "b", "c", "d")
+  const blocks = [a!, { ...b!, vAlign: "bottom" as const }, c!, { ...d!, vAlign: "bottom" as const }]
+  const props = { textPadding: "compact" as const, vAlign: "middle" as const }
+  expect(vAlignOf("middle", blocks, false)).toBe("top")
+  const size = { w: 120, h: 160 }
+  const { inner, least, maxH } = boxTextArea(size, props)
+  const layout = boxLayout(blocks, inner, least, maxH, props.vAlign)
+  expect(layout.rules).toHaveLength(2)
+  expect(boxShownLines(blocks, size, props).map(line => line.part)).toEqual(layout.blocks.map(b => b.id))
+  expect(layout.blocks.map(b => b.id)).toEqual([a!.id, c!.id, b!.id, d!.id])
+  const rects = boxPartRects(blocks, size, "top", props)
+  expect(rects[0]!.rect).toMatchObject({ x: 5, y: 3 })
+  expect(rects.at(-1)!.rect.y).toBe(size.h - 3 - BOX_LOOK.line)
+  const pair = blocks.slice(0, 2)
+  const exact = { w: 120, h: 6 + 2 * BOX_LOOK.line }
+  expect(boxShownLines(pair, exact, props)).toHaveLength(2)
+  expect(boxTruncated(pair, exact, props).parts).toEqual([])
+  const small = { w: 120, h: 28 }
+  expect(boxTruncated(blocks, small, props).parts).toEqual([c!.id, b!.id, d!.id])
+  expect(boxShownLines(blocks, small, props).map(l => l.part)).toEqual([a!.id])
+  expect(textInsets({ ...props, fillMode: "outline", outlineWidth: 4 })).toEqual({ x: 5, y: 5 })
 })
