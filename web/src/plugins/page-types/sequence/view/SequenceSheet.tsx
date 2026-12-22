@@ -3,10 +3,10 @@ import { useCoreCatalog } from "../../../../plugin-api/ui"
 import { growOf, pageContext } from "../../../base"
 import type { PrintSheetProps } from "../../../base/ui"
 import { printLaid } from "../print"
-import { Drawing } from "./Drawing"
+import { SequenceLayoutView } from "./SequenceLayoutView"
 
 export function SequenceSheet({ page, paper }: PrintSheetProps) {
   const catalog = useCoreCatalog()
   const laid = printLaid(catalog, page, { setting: pageContext(catalog, page).setting, grow: growOf(catalog, page) })
-  return laid && <Drawing laid={laid} paper={paper} />
+  return laid && <SequenceLayoutView laid={laid} paper={paper} />
 }

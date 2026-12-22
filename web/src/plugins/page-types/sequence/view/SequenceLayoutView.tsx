@@ -7,7 +7,7 @@ import type { RichLine } from "../../../base"
 import { RichText } from "../../../base/ui"
 import { BAR_SHIFT, BAR_W } from "../activation"
 import { kit } from "../kit"
-import { ICON_W, type LaidArrow, type LaidHead, SELF_H, SELF_W, type SequenceLayout } from "../layout"
+import { ICON_W, type LaidArrow, type LaidHead, MARGIN, SELF_H, SELF_W, type SequenceLayout } from "../layout"
 import { headPaint } from "../paint"
 import { TAG_W } from "./hits"
 import styles from "./SequenceView.module.css"
@@ -49,12 +49,12 @@ function Head({ head: h, y, hidden }: { head: LaidHead; y: number; hidden: boole
           {picture}
         </span>
       )}
-      <span className={styles.name}>{!hidden && <Lines lines={h.lines} />}</span>
+      <span>{!hidden && <Lines lines={h.lines} />}</span>
     </div>
   )
 }
 
-export function Drawing({ laid, paper, writing }: { laid: SequenceLayout; paper: Size; writing?: string }) {
+export function SequenceLayoutView({ laid, paper, writing }: { laid: SequenceLayout; paper: Size; writing?: string }) {
   const t = useMessages(kit)
   const cx = new Map(laid.heads.map(h => [h.id, h.cx]))
   const top = laid.heads[0] ? laid.heads[0].y + laid.heads[0].h : 0
@@ -126,6 +126,11 @@ export function Drawing({ laid, paper, writing }: { laid: SequenceLayout; paper:
           {writing !== r.id && <Lines lines={r.lines} />}
         </div>
       ))}
+      {laid.repeats.map(y =>
+        laid.heads.map(h => (
+          <div key={`${y}-${h.id}`} className={styles.above} style={at({ x: h.x, y: y - MARGIN, w: h.w, h: MARGIN })} />
+        )),
+      )}
       {[laid.heads[0]?.y ?? 0, ...laid.repeats].map(y =>
         laid.heads.map(h => <Head key={`${y}-${h.id}`} head={h} y={y} hidden={writing === h.id} />),
       )}

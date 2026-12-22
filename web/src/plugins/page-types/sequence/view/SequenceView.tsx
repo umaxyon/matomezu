@@ -1,4 +1,4 @@
-// シーケンス図のビュー（プレゼンテーション sequence）: 紙の枠の中に、並べたとおりの絵（Drawing.tsx）を描き、その上に押せる所（hits.ts）を重ねる。
+// シーケンス図のビュー（プレゼンテーション sequence）: 紙の枠の中に、並べたとおりの絵（SequenceLayoutView.tsx）を描き、その上に押せる所（hits.ts）を重ねる。
 // 編集の道具の間は、
 // - 押した物を選ぶ（Shift を押しながらなら、同じ並びの続いた範囲）。ダブルクリックで字をその場で書き始める
 // - 選んだシーケンスステップの上下に、矢印を足す＋を出す。一番右の名前の箱の横に、ライフラインを足す＋を出す
@@ -49,7 +49,7 @@ import {
   useSearchOpen,
   useSwatches,
 } from "../../../base/ui"
-import { LIFELINE_ADD, LIFELINE_MOVE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
+import { LIFELINE_ADD, LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
 import { SEQUENCE_DRAFT, SEQUENCE_EDIT_COMMIT, SEQUENCE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
 import { laidArea, laidPage, SELF_H, type Slot } from "../layout"
@@ -58,6 +58,7 @@ import {
   CAPTION_EDIT,
   LOOK_PICK,
   lifelineAt,
+  lifelineDropX,
   lifelineIndexAt,
   moveArgs,
   newArrow,
@@ -69,9 +70,9 @@ import { LIFELINE_CONTEXT, NAME_FILL, SEQUENCE_CONTEXT, STEP_CONTEXT } from "../
 import { isArrow, sequenceOf } from "../steps"
 import { captionOf, withCaption } from "../texts"
 import { EDIT_TOOL } from "../tools"
-import { Drawing } from "./Drawing"
 import { frameOf, type Hit, hitsOf } from "./hits"
 import { LookStand } from "./LookStand"
+import { SequenceLayoutView } from "./SequenceLayoutView"
 import styles from "./SequenceView.module.css"
 import { useKeptInView } from "./useKeptInView"
 
@@ -131,6 +132,8 @@ const Body = memo(function Body({
   const addable = useAllowed(STEP_ADD.id, where).ok
   const editable = useAllowed(STEP_UPDATE.id, where).ok
   const movable = useAllowed(STEP_MOVE.id, where).ok
+  const lifelineEditable = useAllowed(LIFELINE_UPDATE.id, where).ok
+  const lifelineMovable = useAllowed(LIFELINE_MOVE.id, where).ok
   const lifelineAddable = useAllowed(LIFELINE_ADD.id, where).ok
   const refused = (done: Parameters<typeof refusalMessage>[1]) =>
     showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) })
@@ -250,7 +253,8 @@ const Body = memo(function Body({
       if (e.button !== 0 || !usingEdit) return
       caption.settle() // 入力Formが外れるより先に選びが替わるので、ここで確定する
       select(e.shiftKey && hit.kind === "step" ? rangeTo(data, stage.selection, hit.id) : [hit.id])
-      if (movable && hit.kind !== "section") begin(e, { kind: hit.kind, id: hit.id }, hit.rect)
+      if (hit.kind !== "section" && (hit.kind === "lifeline" ? lifelineMovable : movable))
+        begin(e, { kind: hit.kind, id: hit.id }, hit.rect)
     },
     onContextMenu: (e: React.MouseEvent) => {
       if (!usingEdit) return
@@ -260,7 +264,7 @@ const Body = memo(function Body({
       else openStepMenu(e, {})
     },
     onDoubleClick: () => {
-      if (!usingEdit || !editable) return
+      if (!usingEdit || !(hit.kind === "lifeline" ? lifelineEditable : editable)) return
       const alt = selected?.kind === "step" && selected.step.kind === "alt" ? selected.step.sections[0] : undefined
       select([alt?.id ?? hit.id])
       setEditing(CAPTION_EDIT)
@@ -284,12 +288,10 @@ const Body = memo(function Body({
       : dragging?.kind === "end" && arrow
         ? { x: dragging.end === "from" ? arrow.x2 : arrow.x1, y: arrow.y }
         : null
-  const sorted = dragging?.kind === "lifeline" ? heads.filter(h => h.id !== dragging.id) : []
-  const place = dragging?.kind === "lifeline" ? lifelineIndexAt(heads, dragging.id, dragging.at.x) : 0
-  const [before, after] = [sorted[place - 1], sorted[place]]
+  const dropX = dragging?.kind === "lifeline" ? lifelineDropX(heads, dragging.id, dragging.at.x) : undefined
   return (
     <>
-      <Drawing laid={laid} paper={paper} writing={writing ? selected?.id : undefined} />
+      <SequenceLayoutView laid={laid} paper={paper} writing={writing ? selected?.id : undefined} />
       {usingEdit &&
         addable &&
         heads.map(h => (
@@ -399,17 +401,12 @@ const Body = memo(function Body({
           style={{ left: laid.extent.x, top: slot.y - 1, width: laid.extent.w, height: 3 }}
         />
       )}
-      {dragging?.kind === "lifeline" && (before || after) && (
+      {dropX !== undefined && (
         <div
           data-drop-line
           className={styles.dropLine}
           style={{
-            left:
-              (before && after
-                ? (before.cx + after.cx) / 2
-                : before
-                  ? before.x + before.w + 12
-                  : (after?.x ?? 0) - 12) - 1,
+            left: dropX - 1,
             top: heads[0]?.y,
             width: 3,
             height: laid.bottom - (heads[0]?.y ?? 0),

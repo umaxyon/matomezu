@@ -82,6 +82,8 @@ export const PT_BR_SEQUENCE = {
   "@matomezu/sequence:Does not fit the paper's height": "Não cabe na altura do papel",
   "@matomezu/sequence:Number the arrows": "Numerar as setas",
   "@matomezu/sequence:Names on every sheet": "Nomes em cada folha",
+  "@matomezu/sequence:Names on every sheet help":
+    "Quando o diagrama é impresso em duas ou mais folhas, os nomes são desenhados no topo de cada folha. A tela não muda",
   "@matomezu/sequence:Arrows row": "Setas",
   "@matomezu/sequence:Lifelines row": "Linhas de vida",
   "@matomezu/sequence:Lifeline {n}": "Linha de vida {n}",
