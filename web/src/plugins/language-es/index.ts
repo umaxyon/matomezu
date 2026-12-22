@@ -3,6 +3,7 @@
 import type { MessageKey } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { ES_ART } from "./art"
+import { ES_AWS_ICONS } from "./aws-icons"
 import { ES_BASE } from "./base"
 import { ES_BOX } from "./box"
 import { ES_BUNDLED_IMAGE } from "./bundled-image"
@@ -29,6 +30,7 @@ import { ES_QUESTION } from "./question"
 import { ES_RATING } from "./rating"
 import { ES_RELEASE_NOTES } from "./release-notes"
 import { ES_SCRAP } from "./scrap"
+import { ES_SERVICE_ICON } from "./service-icon"
 import { ES_SHAPE } from "./shape"
 import { ES_SLIDE } from "./slide"
 import { ES_SLIDE_PAGE } from "./slide-page"
@@ -50,6 +52,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_CLASS_ER,
   ...ES_SHAPE,
   ...ES_ART,
+  ...ES_SERVICE_ICON,
+  ...ES_AWS_ICONS,
   ...ES_RATING,
   ...ES_SCRAP,
   ...ES_SLIDE,

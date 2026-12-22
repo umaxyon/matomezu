@@ -3,6 +3,7 @@
 import type { MessageKey } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { ZH_TW_ART } from "./art"
+import { ZH_TW_AWS_ICONS } from "./aws-icons"
 import { ZH_TW_BASE } from "./base"
 import { ZH_TW_BOX } from "./box"
 import { ZH_TW_BUNDLED_IMAGE } from "./bundled-image"
@@ -29,6 +30,7 @@ import { ZH_TW_QUESTION } from "./question"
 import { ZH_TW_RATING } from "./rating"
 import { ZH_TW_RELEASE_NOTES } from "./release-notes"
 import { ZH_TW_SCRAP } from "./scrap"
+import { ZH_TW_SERVICE_ICON } from "./service-icon"
 import { ZH_TW_SHAPE } from "./shape"
 import { ZH_TW_SLIDE } from "./slide"
 import { ZH_TW_SLIDE_PAGE } from "./slide-page"
@@ -50,6 +52,8 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_TW_CLASS_ER,
   ...ZH_TW_SHAPE,
   ...ZH_TW_ART,
+  ...ZH_TW_SERVICE_ICON,
+  ...ZH_TW_AWS_ICONS,
   ...ZH_TW_RATING,
   ...ZH_TW_SCRAP,
   ...ZH_TW_SLIDE,
