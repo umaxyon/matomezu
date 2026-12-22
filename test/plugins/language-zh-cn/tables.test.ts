@@ -6,7 +6,7 @@ import { LANGUAGE_ZH_CN_PLUGIN } from "../../../web/src/plugins/language-zh-cn"
 import { ZH_CN_CORE } from "../../../web/src/plugins/language-zh-cn/core"
 
 const DIR = join(import.meta.dir, "../../../web/src/plugins/language-zh-cn")
-const NOT_TABLES = new Set(["index.ts", "kit.ts", "messages.ts", "ui.ts"])
+const NOT_TABLES = new Set(["index.ts", "kit.ts", "messages.ts", "plugin.ts", "texts.ts", "ui.ts"])
 
 test("訳す先ごとの表は、同じ鍵を持たない", async () => {
   const seen = new Map<string, string>()

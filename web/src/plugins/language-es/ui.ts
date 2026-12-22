@@ -1,5 +1,10 @@
-// スペイン語のプラグインの見た目（言語パックだけで、結ぶ見た目は無い）
+// スペイン語のプラグインの見た目（言語パックだけで、結ぶ見た目は無い）。画面の並びには訳の無い物を置き、訳はスペイン語で開くときだけ読み込む
 import { definePluginUi } from "../../plugin-api/ui"
-import { LANGUAGE_ES_PLUGIN } from "."
+import { spanishPlugin } from "./plugin"
 
-export const LANGUAGE_ES_UI = definePluginUi(LANGUAGE_ES_PLUGIN, {})
+export const LANGUAGE_ES_UI = definePluginUi(spanishPlugin({}), {})
+
+export const LANGUAGE_ES_LOADED = {
+  lang: "es",
+  load: async () => definePluginUi(spanishPlugin((await import("./texts")).ES_TEXTS), {}),
+}

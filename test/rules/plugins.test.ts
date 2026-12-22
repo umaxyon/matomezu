@@ -377,3 +377,21 @@ test("プラグインは、外を開く物と場所を読む物のブラウザ�
     .map(f => f.rel)
   expect(offenders).toEqual([])
 })
+
+// 1 か所でも訳のファイルを静的に読むと、全部の言語が画面の JS に戻る
+test("画面の入口から静的に辿れるファイルに、言語ごとの訳は無い", () => {
+  const fileOf = (from: string, to: string) =>
+    ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]
+      .map(x => resolve(dirname(from), to) + x)
+      .find(f => /\.tsx?$/.test(f) && existsSync(f))
+  const seen = new Set([join(SRC, "main.tsx")])
+  for (const file of seen)
+    for (const i of importsIn(readFileSync(file, "utf8"))) {
+      if (i.kind === "dynamic" || i.typeOnly || !i.to.startsWith(".")) continue
+      const to = fileOf(file, i.to)
+      if (to) seen.add(to)
+    }
+  const language = [...seen].map(f => relative(SRC, f)).filter(f => /^plugins\/language-/.test(f))
+  expect(language.length).toBeGreaterThan(0)
+  expect(language.filter(f => !/\/(ui|plugin|kit|messages)\.ts$/.test(f))).toEqual([])
+})
