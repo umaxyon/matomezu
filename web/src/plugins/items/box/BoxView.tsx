@@ -1,7 +1,7 @@
 // 箱のアイテムのビュー（箱と内包ボックス）: ブロックの並びを、縦の位置（size.ts の vAlignOf）に置く。
 // 並びは base の BlocksView で、枠と余白の内側に描く（ブロックごとの列の幅で折り返して高さに収めた行と、間の区切り線）。
 // 箱にテーマ（theme）を当てていれば、そのテーマの箱のテーマキー（塗り・線・文字・角の丸み・影・角の折り返し）で描く。ページのタイプが使えないテーマならページのテーマのまま。
-// 色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
+// 色（color）があれば、塗りと文字か、枠線だけなら線のテーマキーを上書きする（paint.ts）。
 // ブロックは 2 段で選ぶ（select.ts）: 箱かそのブロックを選んでいる間に、ブロックを押して動かさずに離すと、そのブロックを選ぶ（押すことは紙へも渡し、箱を運べる）。
 // 箱だけを選んでいる間は箱のバーを、箱のブロックを 1 つだけ選んでいる間はブロックのバー（BoxBars.tsx）と、ブロックの列の幅を変えるつまみを出す。
 // 一番下に足すブロックを書いている間は、箱のバーの代わりに、そのブロックのバーを出す。
@@ -36,7 +36,7 @@ import { writingDraft } from "./actions"
 import { BlockWriter, NEW_BLOCK_ID, newBlockOf } from "./BlockWriter"
 import { BlockBar, BoxBar } from "./BoxBars"
 import styles from "./BoxView.module.css"
-import { ADDED_WRITE, BLOCK_WRITE, type BOX, BOX_BLOCKS_SCOPE, BOX_TOKENS, PLACED_WRITE } from "./box"
+import { ADDED_WRITE, BLOCK_WRITE, BOX_BLOCKS_SCOPE, BOX_TOKENS, type NEST_BOX, PLACED_WRITE } from "./box"
 import { BOX_SET_BLOCK } from "./commands"
 import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE_START } from "./in-place"
 import { kit } from "./kit"
@@ -44,7 +44,7 @@ import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
 import { boxTextArea, vAlignOf } from "./size"
 
-type BoxProps = ItemProps<typeof BOX.id>
+type BoxProps = ItemProps<typeof NEST_BOX.id>
 
 // ブロックを押したときに覚えておく物: ポインタ・押した所・離したらブロックを選ぶか
 interface Press {
@@ -114,6 +114,7 @@ const BoxBody = memo(function BoxBody({
 }: BodyProps) {
   const stored = content.blocks ?? []
   const theme = props.theme
+  const outline = props.fillMode === "outline"
   const vars = useThemeVars(theme ?? NO_THEME, BOX_TOKENS)
   const anchor = useAnchorRef()
   const { select } = useActions()
@@ -182,11 +183,16 @@ const BoxBody = memo(function BoxBody({
   // バーを出すブロック（選んでいるブロックか、足すブロック）
   const chosen = adding ? blocks.find(b => b.id === NEW_BLOCK_ID) : stored.find(b => b.id === only)
   return (
-    <div className={styles.frame} style={vars} data-theme={theme}>
+    <div className={styles.frame} style={vars} data-theme={theme} data-outline={outline || undefined}>
       {adding && !drafted && <AddingDraft box={id} align={align} lines={lines} />}
       <div
         className={styles.box}
-        style={paintVars(props.color) as CSSProperties}
+        style={
+          {
+            ...paintVars(props.color, props.fillMode),
+            ...(outline && { "--outline-width": `${props.outlineWidth ?? 1}px` }),
+          } as CSSProperties
+        }
         data-valign={vAlign}
         data-color={props.color}
       >

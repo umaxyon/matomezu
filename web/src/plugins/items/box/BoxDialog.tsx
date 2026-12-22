@@ -1,4 +1,4 @@
-// 箱の編集のダイアログ（歯車）: テーマと色を選ぶ。文字はブロックをその場で書き、寄せと縦の位置はバーで変える。
+// 箱の編集のダイアログ（歯車）: テーマと色、内包ボックスは塗りと枠線の太さも選ぶ。文字はブロックをその場で書き、寄せと縦の位置はバーで変える。
 // テーマは「ページのテーマ」（箱に当てない）か、ページのタイプが使えるテーマから選ぶ。色は色を選ぶポップアップで、箱の（無ければページの）テーマの代表色か、好きな色を選ぶ。
 // 選んだテーマと色は、決める前から箱に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // 書き換えは、開いた側が渡した書き方（ShapeEditArgs の update）。断られたら閉じずに理由を出す
@@ -15,11 +15,14 @@ import {
 import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
+  Choices,
+  ChoiceText,
   ColorRow,
   Dialog,
   Field,
   Form,
   Problem,
+  pairClass,
   ThemeSelect,
   useDialogPreview,
   useOutermostOf,
@@ -27,38 +30,50 @@ import {
   useStartTheme,
   useSwatches,
 } from "../../base/ui"
-import { BOX, BOX_FILL, NEST_BOX } from "./box"
+import { BOX, BOX_FILL, BOX_TEXT, NEST_BOX, OUTLINE_WIDTHS } from "./box"
 import { kit } from "./kit"
 
-type BoxProps = ItemProps<typeof BOX.id>
+type BoxProps = ItemProps<typeof NEST_BOX.id>
 
 // 選んだそばから箱に見せる項目（テーマの undefined はページのテーマ、色の undefined はテーマの塗り）
-type Look = Pick<BoxProps, "theme" | "color">
+type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth">
 
 export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const t = useMessages(kit)
   const form = useId()
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
-  // 編集するのは箱か内包ボックス（項目は同じ）
+  // 編集するのは箱か内包ボックス
   const box = useItem(args.page, args.item, BOX.id)
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
+  const nest = nestBox === NO_ITEM ? undefined : nestBox.props
+  const startMode = nest?.fillMode ?? "filled"
+  const startWidth = nest?.outlineWidth ?? 1
+  const [fillMode, setFillMode] = useState(startMode)
+  const [outlineWidth, setOutlineWidth] = useState(startWidth)
   const startTheme = useStartTheme(start?.theme)
   const [theme, setTheme] = useState(startTheme)
   const [color, setColor] = useState(start?.color)
   const [refused, setRefused] = useState<MessageKey | null>(null) // 断られたわけの文言
   // 色の見本: 箱の（無ければページの）テーマの代表色と塗り
-  const swatches = useSwatches(theme || pageTheme, BOX_FILL)
-  const changed = theme !== startTheme || color !== start?.color
+  const outline = fillMode === "outline"
+  const swatches = useSwatches(theme || pageTheme, outline ? BOX_TEXT : BOX_FILL)
+  const changed =
+    theme !== startTheme || color !== start?.color || fillMode !== startMode || outlineWidth !== startWidth
   const preview = useDialogPreview<Look>(args.item)
   useEffect(() => {
-    preview(changed ? { theme: theme || undefined, color } : null)
-  }, [changed, theme, color, preview])
+    preview(changed ? { theme: theme || undefined, color, ...(nest && { fillMode, outlineWidth }) } : null)
+  }, [changed, theme, color, nest, fillMode, outlineWidth, preview])
   if (outermost === NO_OUTERMOST || !start) return null
   const update = () => {
     // 「ページのテーマ」・色の「なし」に戻したら、箱のテーマ・色の項目を消す。テーマは変えたときだけ送る（使えないテーマが残っていても、色は直せる）
-    const refused = args.update({ ...(theme === startTheme ? {} : { theme: theme || null }), color: color ?? null })
+    const refused = args.update({
+      ...(theme === startTheme ? {} : { theme: theme || null }),
+      color: color ?? null,
+      ...(nest && fillMode !== startMode && { fillMode: outline ? fillMode : null }),
+      ...(nest && outlineWidth !== startWidth && { outlineWidth: outlineWidth === 1 ? null : outlineWidth }),
+    })
     if (refused === WRITTEN) onClose()
     else setRefused(refused)
   }
@@ -77,6 +92,34 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
     >
       <Form id={form} ready onSubmit={update}>
         <Field label={t("Theme")}>{id => <ThemeSelect id={id} value={theme} onChange={setTheme} />}</Field>
+        {nest && (
+          <div className={pairClass}>
+            <span>{t("Fill")}</span>
+            <Choices
+              label={t("Fill")}
+              value={fillMode}
+              options={[
+                { value: "filled", label: t("Filled"), icon: <ChoiceText>{t("Filled")}</ChoiceText> },
+                { value: "outline", label: t("Outline only"), icon: <ChoiceText>{t("Outline only")}</ChoiceText> },
+              ]}
+              onChange={setFillMode}
+            />
+          </div>
+        )}
+        {nest && outline && (
+          <div className={pairClass}>
+            <span>{t("Thickness")}</span>
+            <Choices
+              label={t("Thickness")}
+              value={String(outlineWidth)}
+              options={OUTLINE_WIDTHS.map(width => {
+                const label = t("{n} px", { n: width })
+                return { value: String(width), label, icon: <ChoiceText>{label}</ChoiceText> }
+              })}
+              onChange={value => setOutlineWidth(OUTLINE_WIDTHS.find(width => String(width) === value) ?? 1)}
+            />
+          </div>
+        )}
         <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>

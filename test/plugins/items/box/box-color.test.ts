@@ -2,8 +2,10 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
+import { NO_PAGE_LOOK } from "../../../../web/src/core/used-pages"
+import { aiColorsOfPage, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
 import { resolveTokens } from "../../../../web/src/plugins/base/book-look/tokens"
-import { BOX } from "../../../../web/src/plugins/items/box/box"
+import { BOX, NEST_BOX } from "../../../../web/src/plugins/items/box/box"
 import { paintVars } from "../../../../web/src/plugins/items/box/paint"
 import { type newStore, sizedStore } from "../../../support"
 
@@ -48,4 +50,37 @@ test("色は箱の塗りと文字のテーマキーを上書きする。代表�
   })
   expect(paintVars("#fde68a")).toEqual({ "--box-fill": "#fde68a", "--box-text": "var(--theme-light-fill-ink)" })
   expect(paintVars("#1e3a8a")).toEqual({ "--box-fill": "#1e3a8a", "--box-text": "#ffffff" })
+})
+
+test("枠線だけと太さは内包ボックス専用。既存の箱は塗りのままで、指定を消すと元に戻る", () => {
+  const store = ready()
+  expect(BOX.props.safeParse({ fillMode: "outline" }).success).toBe(false)
+  expect(BOX.props.safeParse({ outlineWidth: 1 }).success).toBe(false)
+  expect(place(store, { color: "primary" }).ok).toBe(true)
+  expect(items(store)[0]!.props).toEqual({ color: "primary" })
+  for (const width of [0, 1.5, 5]) expect(update(store, { outlineWidth: width }).ok).toBe(false)
+  expect(update(store, { fillMode: true }).ok).toBe(false)
+  for (const width of [1, 2, 3, 4]) {
+    expect(update(store, { fillMode: "outline", outlineWidth: width }).ok).toBe(true)
+    expect(items(store)[0]!.props).toMatchObject({ fillMode: "outline", outlineWidth: width })
+  }
+  expect(update(store, { fillMode: null, outlineWidth: null }).ok).toBe(true)
+  expect(items(store)[0]!.props).toEqual({ color: "primary" })
+  expect(paintVars("primary", "filled")).toEqual(paintVars("primary"))
+})
+
+test("枠線だけの AI の色は紙の色とテーマの文字色、線は選んだ色か文字色", () => {
+  const store = ready()
+  expect(place(store, { fillMode: "outline", color: "#19835b" }).ok).toBe(true)
+  expect(place(store, { fillMode: "outline" }, 300).ok).toBe(true)
+  const page = pagesOf(store.state.getState().books.b1 as Book)[0]!
+  const colors = aiColorsOfPage(store.catalog.core, page, () => undefined, NO_PAGE_LOOK)
+  if (colors === NO_AI_COLORS) throw new Error("no colors")
+  const text = colors.defaults[NEST_BOX.id]!.text
+  expect(colors.overrides.n1).toEqual({ fill: colors.paper, text, line: "#19835b" })
+  expect(colors.overrides.n2).toEqual({ fill: colors.paper, text, line: text })
+  expect(paintVars("primary", "outline")).toEqual({
+    "--box-fill": "transparent",
+    "--box-line": "var(--theme-palette-primary)",
+  })
 })
