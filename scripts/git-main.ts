@@ -49,11 +49,14 @@ export async function withLock<T>(lock: string, fn: () => T | Promise<T>): Promi
   }
 }
 
+// main の worktree の、追跡するファイルに未コミットがあるか
+export const isDirty = (main: string) => git(main, "status", "--porcelain", "--untracked-files=no") !== ""
+
 // main を checkout している worktree で main を tip まで進める。main が base から動いていれば moved、
 // 追跡するファイルに未コミットがあれば dirty、ほかの理由で進められなければ failed
 export function fastForward(main: string, base: string, tip: string): "done" | "moved" | "dirty" | "failed" {
   if (git(main, "rev-parse", "refs/heads/main") !== base) return "moved"
-  if (git(main, "status", "--porcelain", "--untracked-files=no") !== "") return "dirty"
+  if (isDirty(main)) return "dirty"
   if (gitOk(main, "merge", "-q", "--ff-only", tip)) return "done"
   return git(main, "rev-parse", "refs/heads/main") === base ? "failed" : "moved"
 }

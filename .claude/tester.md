@@ -1,6 +1,6 @@
 # テスターと直し役の手順
 
-integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して並べた物（workflow.md の「コミット」）。テスターが見るのは integration に入った頼み。
+integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める（テストの読まない md だけの頼みは、merge-request.ts が先に main にも入れる）。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して並べた物（workflow.md の「コミット」）。テスターが見るのは integration に入った頼み。
 
 - テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ、落ちたら直す
 - 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
@@ -28,7 +28,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 | kind | する事 |
 |---|---|
 | integrated | 何もしない（チケットは閉じるまで作業中のレーンに置く。出ると担当の今の作業でなくなり、閉じてよいかを聞けない） |
-| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。チケットは完了にしない（閉じるのは、担当のクローズリクエストで利用者） |
+| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。先に main に入った md の頼みは載らず、送り直さなくてよい（入れたときの結果で知らせている）。チケットは完了にしない（閉じるのは、担当のクローズリクエストで利用者） |
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
