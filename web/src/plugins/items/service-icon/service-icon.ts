@@ -86,6 +86,7 @@ export const SERVICE_ICON_SHAPE = kit.defineShape({
   },
   // AI に見せる語の途中の折り返しが見る、キャプションの描いた行
   shownLinesOf: s => [{ part: "caption", lines: serviceIconLayout(s.props, s.w).lines }],
+  placingProps: { icon: NO_SERVICE_ICON }, // 絵はダイアログで選ぶ
   dialogs: { add: ADD_DIALOG.id, edit: EDIT_DIALOG.id },
   aiPaint: { roles: { text: "var(--art-text)" } },
   tokens: [],

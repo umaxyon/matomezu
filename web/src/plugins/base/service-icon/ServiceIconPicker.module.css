@@ -3,6 +3,14 @@
   flex-direction: column;
   gap: 10px;
 }
+.search {
+  padding: 6px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font: inherit;
+}
 .list {
   height: min(290px, 40vh);
   overflow-y: auto;
