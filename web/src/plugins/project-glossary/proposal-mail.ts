@@ -51,7 +51,7 @@ const TERM_PROPOSAL_MAIL_ID = kit.name("term-proposal-mail")
 export const TERM_PROPOSAL_MAIL = kit.defineMail({
   id: "term-proposal-mail",
   title: "Term proposals",
-  aiDescription: `A term proposal mail: it comes to the user by itself each time ${kit.name("term-propose")} proposes terms. You do not send it.`,
+  aiDescription: `It comes to the user by itself each time ${kit.name("term-propose")} proposes terms. You do not send it.`,
   props: PROPS,
   inboxSection: INBOX_QUESTION,
   aiBrief: (p: TermProposalMailProps) => `${p.count} terms proposed`,

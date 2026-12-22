@@ -346,7 +346,7 @@ func TestAICatalogDescribesPageTypesAndItemKinds(t *testing.T) {
 		themes[b.ID] = strings.Join(b.Themes, ",")
 	}
 	// タイプごとに使えるテーマ（テーマタイプの重なりは engine が計算して出す）
-	if themes["@matomezu/drawing:drawing"] != "@matomezu/base:standard,@matomezu/base:sticky,@matomezu/base:simple,@matomezu/base:matomezu" ||
+	if themes["@matomezu/drawing:drawing"] != "@matomezu/base:standard,@matomezu/base:sticky,@matomezu/base:simple,@matomezu/base:matomezu,@matomezu/base:calm,@matomezu/base:letterpress,@matomezu/base:fruit" ||
 		themes["@matomezu/markdown:markdown"] != "@matomezu/base:standard,@matomezu/markdown:github-like" {
 		t.Fatalf("themes = %v", themes)
 	}
