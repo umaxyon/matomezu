@@ -45,7 +45,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	warnings := h.Warnings()
 	for _, w := range []struct{ id, reason string }{{"@foo/stamps", "semver"}} {
 		if !slices.ContainsFunc(warnings, func(l string) bool {
-			return strings.HasPrefix(l, "W035 "+w.id+": added plugin in /") && strings.Contains(l, "could not be read when the host started") && strings.Contains(l, w.reason)
+			return strings.HasPrefix(l, "W035 "+w.id+": added plugin in "+dir+":") && strings.Contains(l, "could not be read when the host started") && strings.Contains(l, w.reason)
 		}) {
 			t.Fatalf("warnings = %v, want W035 for %s with %q", warnings, w.id, w.reason)
 		}

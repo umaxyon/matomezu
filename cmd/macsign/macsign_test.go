@@ -113,7 +113,8 @@ func TestResignFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o755 {
+	// Windows のファイルは実行の許可を持たない
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
 		t.Fatalf("mode %v", info.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(filepath.Dir(exe))
