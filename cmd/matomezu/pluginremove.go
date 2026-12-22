@@ -25,6 +25,8 @@ type remover struct {
 	// findProgram は、AI のプログラムの実行ファイルを探す（claude は Desktop の置き場も見る）
 	findProgram func(string) (string, error)
 	run         func(name string, args ...string) error
+	// afterRemove は、AI のプログラムの afterRemove（利用者の設定から、matomezu が書いた物を消す）
+	afterRemove func(aiClient) []string
 }
 
 // Run は、常駐を止めてから、AI ごとにプラグインを外し、残りの手順を出す
@@ -41,6 +43,11 @@ func removePlugins(names []string) error {
 		cmd := exec.Command(name, args...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
+	}, afterRemove: func(c aiClient) []string {
+		if c.afterRemove == nil {
+			return nil
+		}
+		return c.afterRemove()
 	}}
 	return r.remove(names)
 }
@@ -85,7 +92,7 @@ func stopHere() error {
 	return (&stopCmd{}).Run()
 }
 
-// remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI は飛ばし、外すのに失敗しても残りを続ける。
+// remove は、名前 names の AI（空なら全部）のプラグインを外す。AI のプログラムが見つからない AI はコマンドを飛ばし、外すのに失敗しても残りを続ける。
 // 入れていないプラグインを外すと、AI の CLI によっては失敗で返る（入れたかは CLI ごとに見分け方が違うので、確かめずに打つ）
 func (r remover) remove(names []string) error {
 	want := map[string]bool{}
@@ -105,14 +112,18 @@ func (r remover) remove(names []string) error {
 		executable, err := r.findProgram(prog)
 		if err != nil {
 			fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)
-			continue
-		}
-		for _, c := range rm.remove {
-			fmt.Fprintf(r.out, "%s: %s\n", rm.name, strings.Join(c, " "))
-			if err := r.run(executable, c[1:]...); err != nil {
-				fmt.Fprintf(r.out, "%s: failed: %v\n", rm.name, err)
-				failed = append(failed, strings.Join(c, " "))
+		} else {
+			for _, c := range rm.remove {
+				fmt.Fprintf(r.out, "%s: %s\n", rm.name, strings.Join(c, " "))
+				if err := r.run(executable, c[1:]...); err != nil {
+					fmt.Fprintf(r.out, "%s: failed: %v\n", rm.name, err)
+					failed = append(failed, strings.Join(c, " "))
+				}
 			}
+		}
+		// 利用者の設定に書いた物は、AI のプログラムが見つからなくても消せる
+		for _, text := range r.afterRemove(rm) {
+			fmt.Fprintf(r.out, "%s: %s\n", rm.name, text)
 		}
 	}
 	if len(failed) > 0 {

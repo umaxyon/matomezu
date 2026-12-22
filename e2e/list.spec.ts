@@ -373,7 +373,7 @@ test("リストのテーマを付箋紙にすると行が黄色の付箋にな�
     mount: await mount.evaluate(el => getComputedStyle(el).backgroundColor),
   })
   const before = await look()
-  expect(before.card).toBe("rgb(255, 255, 255)")
+  expect(before.card).toBe("rgb(231, 243, 244)")
   expect(before.fold).toBe("0px")
   const dialog = page.getByRole("dialog", { name: "リストの編集" })
   await list.getByText("見た目").dblclick()

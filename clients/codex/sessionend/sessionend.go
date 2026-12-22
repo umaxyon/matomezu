@@ -5,7 +5,7 @@
 //   - 会話はすべてマシンで 1 つの app-server の中にあるが、MCP のプロセスは会話ごとに別に立つ（親は app-server。--no-daemon なら codex の本体）
 //   - /quit・端末を閉じる・/new・本体を kill -9 のどれでも、60〜70 秒後に、app-server が会話を外す（thread/closed）のと同じ時に、その会話の MCP に SIGTERM が届いて終わる
 //   - 開いたままの会話の MCP は、何時間でも生きている
-//   - resume で戻ると、会話は続くが MCP は入れ替わる。AI が同じ link で参加を頼み直せば、同じ参加者に戻る
+//   - resume で戻ると、会話の id は同じまま、MCP は入れ替わる（閉じて 1 分以内なら前の MCP のまま）
 //   - app-server が落ちると、MCP は 1 秒以内に終わる
 //   - SessionEnd のフックは resume でも呼ばれるので、会話の終わりの印にはならない
 //   - --no-daemon で起動した codex の本体（matomezu run の中の Codex）は、会話を 1 つずつしか持たず、/clear のあとも同じプロセスで次の会話を持つ
@@ -20,7 +20,8 @@ const (
 	Program    Process = "program"     // 会話を持つ Codex の本体のプロセス（/clear で会話が替わっても終わらない）
 )
 
-// Watch は、Codex の会話 1 つのセッションの終わりを、どのプロセスの終わりで知るか
+// Watch は、Codex の会話 1 つのセッションの終わりを、どのプロセスの終わりで知るか。
+// MCP は resume で入れ替わるが、呼び出しの会話の id を添えるので、入れ替わったあとも同じ参加者に戻る
 func Watch() Process {
 	return MCPProcess
 }

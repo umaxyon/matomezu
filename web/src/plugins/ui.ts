@@ -226,6 +226,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:wait-nudge-actions",
       "@matomezu/project-glossary:term-proposal-mail-actions",
       "@matomezu/tour:tour-mail-actions",
+      "@matomezu/workflow:received-actions",
+      "@matomezu/workflow:failure-actions",
     ],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",

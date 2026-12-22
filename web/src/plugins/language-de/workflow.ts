@@ -1,6 +1,19 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const DE_WORKFLOW = {
+  "@matomezu/workflow:Mail": "Post",
+  "@matomezu/workflow:Send": "Senden",
+  "@matomezu/workflow:Workflow mail": "Workflow-Einstellungen",
+  "@matomezu/workflow:Common mail": "Workflow-Einstellungen für alle Projekte",
+  "@matomezu/workflow:Project mail": "Workflow-Einstellungen für ein Projekt",
+  "@matomezu/workflow:Destination": "Projekt auswählen",
+  "@matomezu/workflow:Recipients": "Empfänger",
+  "@matomezu/workflow:No peers": "Keine gekoppelten Hosts",
+  "@matomezu/workflow:Delivery failed": "Workflow-Einstellungen konnten nicht zugestellt werden",
+  "@matomezu/workflow:Unconfirmed": "Zustellung der Workflow-Einstellungen unbestätigt",
+  "@matomezu/workflow:Unreachable": "Empfänger nicht erreichbar.",
+  "@matomezu/workflow:Refused": "Der Zielhost hat die Zustellung abgelehnt.",
+  "@matomezu/workflow:Retry": "Zum erneuten Senden die Exporteinstellungen öffnen.",
   "@matomezu/workflow:Inactive": "Nicht aktiv",
   "@matomezu/workflow:Stored": "Gespeicherter Wert",
   "@matomezu/workflow:Recheck": "Einstellungen geändert. Erneut prüfen.",

@@ -92,8 +92,13 @@ export interface Received {
 // 行ったバルクが送る matomezu ペイロード 1 通: run が返した物に、それを返したアクションのプラグインの id を core が添える（常駐が封筒に載せ、受けるレシーバーの Received.plugin になる）
 export type SentPayload = Payload & { readonly plugin: string }
 
-// 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・理由・AI への説明
-export const UNDELIVERED_ARGS = z.object({ envelope: z.string(), reason: z.string(), detail: z.string().optional() })
+// 届かなかった結果（receives が "undelivered" のレシーバーの引数）: 届かなかった封筒の id・宛先のホスト id（別ホストのみ）・理由・AI への説明
+export const UNDELIVERED_ARGS = z.object({
+  envelope: z.string(),
+  hostId: z.string().optional(),
+  reason: z.string(),
+  detail: z.string().optional(),
+})
 export type Undelivered = z.infer<typeof UNDELIVERED_ARGS>
 
 // レシーバーの印: messages は matomezu ペイロードと AI の返事を受け、undelivered は届かなかった結果を受ける
