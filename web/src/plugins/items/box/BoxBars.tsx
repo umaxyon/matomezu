@@ -16,7 +16,7 @@ import {
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
 import { kit } from "./kit"
-import { VALIGNS, type VAlign } from "./size"
+import { BLOCK_POSITIONS, type BlockPosition, VALIGNS, type VAlign } from "./size"
 import { VALIGN_LOOK } from "./valign"
 
 // バーの印（ブロックを書いている間にバーを押しても、書き終えない）
@@ -54,7 +54,7 @@ const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
 const keepFocus = { onPointerDown: keep, onMouseDown: keep }
 
 // 箱 box のバー（vAlign は今の縦の位置）
-export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
+export function BoxBar({ box, vAlign, individual }: { box: string; vAlign: VAlign; individual: boolean }) {
   const t = useMessages(kit)
   const setVAlign = useCommand(BOX_SET_VALIGN.id)
   const settings = useCommand(BOX_OPEN_SETTINGS.id)
@@ -67,6 +67,7 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
         <StandBarChoice
           label={t("Vertical position")}
           value={vAlign}
+          allowReselect={individual}
           options={VALIGNS}
           look={lookIn(t, VALIGN_LOOK)}
           disabled={!setVAlign.enabled}
@@ -109,10 +110,12 @@ export function BlockBar({
   box,
   block,
   editor,
+  position,
   onLook,
 }: {
   box: string
   block: Block
+  position?: BlockPosition
   editor?: RefObject<RichInputHandle | null>
   onLook?: (look: Partial<BlockBarLook>) => void
 }) {
@@ -146,6 +149,17 @@ export function BlockBar({
         disabled={!onLook && !set.enabled}
         onChoose={v => change({ align: v })}
       />
+      {position && (
+        <StandBarChoice
+          label={t("Vertical position")}
+          value={position}
+          allowReselect
+          options={BLOCK_POSITIONS}
+          look={lookIn(t, VALIGN_LOOK)}
+          disabled={!onLook && !set.enabled}
+          onChoose={v => change({ vAlign: v })}
+        />
+      )}
       <StandBarButton
         title={t("One line")}
         aria-label={t("One line")}

@@ -6,7 +6,7 @@
 import { type Ref, useEffect, useRef } from "react"
 import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, usePage, usePluginState } from "../../../plugin-api/ui"
-import { type Block, NO_DRAFT } from "../../base"
+import { NO_DRAFT } from "../../base"
 import {
   inTextAssist,
   onPressAnywhere,
@@ -21,14 +21,15 @@ import styles from "./BoxView.module.css"
 import type { BoxShape } from "./box"
 import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_DRAFT, BOX_WRITE_END, BOX_WRITE_KEY_SCOPE } from "./in-place"
 import { kit } from "./kit"
+import type { BoxBlock } from "./size"
 
 // まだ無いブロックを書いている間、下書きの並びの一番下に置くブロックの id（ブロックの id には使わない形）
 export const NEW_BLOCK_ID = kit.name("new-block")
 
-const NO_BLOCKS: readonly Block[] = []
+const NO_BLOCKS: readonly BoxBlock[] = []
 
 // 下書きの並びの一番下に置く、まだ無いブロック（字 text・見え方 look）
-export const newBlockOf = (text: string, look: BlockBarLook): Block => ({ id: NEW_BLOCK_ID, text, ...look })
+export const newBlockOf = (text: string, look: BlockBarLook): BoxBlock => ({ id: NEW_BLOCK_ID, text, ...look })
 
 export function BlockWriter({
   box,
@@ -46,10 +47,10 @@ export function BlockWriter({
   const page = usePage()
   const { previewEditing } = useActions()
   const found = page === NO_PAGE ? NO_ITEM : findShape(page, box)
-  const blocks: readonly Block[] = found === NO_ITEM ? NO_BLOCKS : ((found.shape as BoxShape).blocks ?? NO_BLOCKS)
+  const blocks: readonly BoxBlock[] = found === NO_ITEM ? NO_BLOCKS : ((found.shape as BoxShape).blocks ?? NO_BLOCKS)
   const adding = block === NEW_BLOCK_ID
   const look = addLookOf(usePluginState(kit, BOX_ADD_LOOK), box)
-  const { align, lines } = adding ? look : (blocks.find(b => b.id === block) ?? look)
+  const { align, lines, vAlign } = adding ? look : (blocks.find(b => b.id === block) ?? look)
   const input = useInPlaceInput(kit, BOX_DRAFT, {
     target: draftKey,
     active: true,
@@ -65,7 +66,7 @@ export function BlockWriter({
   const draftWith = (next: string) => {
     if (page === NO_PAGE) return null
     const written = adding
-      ? [...blocks, newBlockOf(next, { align, lines })]
+      ? [...blocks, newBlockOf(next, look)]
       : blocks.map(b => (b.id === block ? { ...b, text: next } : b))
     return writingDraft(catalog, page, box, written)
   }
@@ -87,7 +88,7 @@ export function BlockWriter({
     if (!adding && !typed) return
     const draft = redraft.current(textNow.current)
     if (draft) previewEditing(draft)
-  }, [adding, align, lines, blocks, previewEditing])
+  }, [adding, align, lines, vAlign, blocks, previewEditing])
 
   // 入力Formとバーと入力Form の補助の外を押したら、選びが替わるより先に書き終える
   const field = useRef<HTMLDivElement | null>(null)

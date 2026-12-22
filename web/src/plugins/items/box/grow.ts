@@ -26,7 +26,7 @@ export function fitBlocks(
     if (id === box.id || r.x < x + size.w || r.y >= y + size.h || r.y + r.h <= y) continue
     limit = Math.min(limit, r.x - gap(box.id, id) - x)
   }
-  const w = Math.max(size.w, Math.min(placedWidth(blocks), limit))
-  const h = Math.max(size.h, headHeight(blocks, w))
+  const w = Math.max(size.w, Math.min(placedWidth(blocks, box.props), limit))
+  const h = Math.max(size.h, headHeight(blocks, w, box.props))
   return { ...next, w, h }
 }
