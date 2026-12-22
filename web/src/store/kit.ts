@@ -62,7 +62,9 @@ interface DefinePluginStateOf<P extends string, S> {
   ): PluginStateDef<S> & { id: Owned<P, Id>; scope: Sc; address: "none" }
 }
 
-export interface PluginKit<P extends string, M extends MessageMap> {
+// プラグインの kit。in out・out は、型の確かめに測らせず書いておく（測ると全部のアクションの型を引き、kit から作った定義の型がそこから自分を参照する）。
+// in out なので、P を string にした kit では受けられない。どのプラグインの kit も受ける所は、要るメンバーだけの型で受ける（ui/at-hooks.ts の Owner）
+export interface PluginKit<in out P extends string, out M extends MessageMap> {
   id: P // プラグインの id
   messages: OwnedMessages<P, M> // 頭を付けた文言（core/catalog.ts の MessageTable に書き足す）
   name<const N extends string>(name: N): Owned<P, N> // 自分の名前の本当の id
