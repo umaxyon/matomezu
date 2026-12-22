@@ -206,6 +206,20 @@ export const unreadableItemsIn = (ctx: ScreenCommandContext): readonly Unreadabl
   unreadableItems.get(ctx) ?? NO_UNREADABLE_ITEMS
 const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 
+// コマンドの文脈ごとの、配布元の登録が無いので書庫の表に入れなかった物の id（状態の catalogHidden。プラグイン API に出さない。base の書庫のコマンドが catalogHiddenIn で読む）
+const catalogHidden = new WeakMap<ScreenCommandContext, readonly string[]>()
+
+// ctx に、書庫の表に入れなかった物の id ids を結ぶ（ctx を返す）
+export function withCatalogHidden<C extends ScreenCommandContext>(ctx: C, ids: readonly string[]): C {
+  catalogHidden.set(ctx, ids)
+  return ctx
+}
+
+// コマンドの文脈 ctx の、書庫の表に入れなかった物の id（withCatalogHidden を通した文脈だけが持つ）
+export const catalogHiddenIn = (ctx: ScreenCommandContext): readonly string[] =>
+  catalogHidden.get(ctx) ?? NOTHING_CATALOG_HIDDEN
+const NOTHING_CATALOG_HIDDEN: readonly string[] = []
+
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・右プレスメニューなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）

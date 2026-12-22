@@ -8,7 +8,12 @@ import { inBackyard, placeOf } from "../../../core/entries"
 import { type Folders, UNREADABLE_ID } from "../../../core/folders"
 import { inTrash, isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
-import { type CommandActions, inVisitorWindow, type ScreenCommandContext } from "../../../store/commands/def"
+import {
+  type CommandActions,
+  catalogHiddenIn,
+  inVisitorWindow,
+  type ScreenCommandContext,
+} from "../../../store/commands/def"
 import { workdesksOf } from "../participant/workdesks"
 import { type Choosing, chooseLookOf } from "./choosing"
 import {
@@ -40,7 +45,7 @@ export const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
   libraryShownFrom(
     ctx.catalog,
     workdesksOf(ctx.catalog, ctx.read, ctx.folders),
-    shownRowsOf(ctx.catalog, ctx.read),
+    shownRowsOf(ctx.catalog, ctx.read, catalogHiddenIn(ctx)),
     inVisitorWindow(ctx),
   )
 
