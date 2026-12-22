@@ -36,7 +36,7 @@ export const CLOSE_REQUEST_MESSAGES = defineMessages({
   "Report checked": { en: "Checked", ja: "確かめた事" },
   "Report unchecked": { en: "Not checked", ja: "確かめていない事" },
   "Report none": { en: "None", ja: "なし" },
-  "Close request okayed": { en: "OK", ja: "OK した" },
+  "Close request okayed": { en: "OK", ja: "OK" },
   "Okayed ai-closes": {
     en: "The AI delivers it and completes it when done",
     ja: "AI が取り込み、終わったら完了にします",
