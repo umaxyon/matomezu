@@ -99,6 +99,18 @@ func (g *Gate) Note(event Event, session string) {
 	}
 }
 
+// Unheard は、中のフックの知らせがまだ無く、会話を空にもしていないか（どの会話が開いているか分からない）
+func (g *Gate) Unheard() bool {
+	return g.Session == "" && g.Phase == PhaseUnknown && !g.Fresh
+}
+
+// Reopened は、AI のプログラムが前の会話 session を開き直して起動したと覚える（まだ Unheard のときだけ。ターンは動いていないので、入力を待っている）
+func (g *Gate) Reopened(session string) {
+	if session != "" && g.Unheard() {
+		g.Session, g.Phase = session, PhaseIdle
+	}
+}
+
 // Noticed は、AI のプログラムが書いた端末の知らせの出来事 event を覚え、その知らせを利用者の端末へ書くか（フォーカスが外れているときだけ書く）を返す
 func (g *Gate) Noticed(event Event) bool {
 	g.Note(event, "")

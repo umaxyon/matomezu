@@ -140,20 +140,39 @@ func (s *session) checkThread(ctx context.Context, thread, version string) error
 	if err := s.write(ctx, map[string]any{"method": "initialized"}); err != nil {
 		return err
 	}
-	loaded, err := s.call(ctx, "thread/loaded/list", map[string]any{})
+	got, err := s.call(ctx, loadedMethod, map[string]any{})
 	if err != nil {
 		return err
 	}
-	var list struct {
-		Data []string `json:"data"`
-	}
-	if err := json.Unmarshal(loaded, &list); err != nil {
+	loaded, err := loadedThreads(got)
+	if err != nil {
 		return err
 	}
-	if !slices.Contains(list.Data, thread) {
+	if !slices.Contains(loaded, thread) {
 		return fmt.Errorf("the app-server does not have conversation %s", thread)
 	}
 	return nil
+}
+
+// loadedMethod は、app-server が今持っている会話の一覧の頼み
+const loadedMethod = "thread/loaded/list"
+
+// loadedThreads は、loadedMethod の答え result の会話の id
+func loadedThreads(result json.RawMessage) ([]string, error) {
+	var list struct {
+		Data []string `json:"data"`
+	}
+	err := json.Unmarshal(result, &list)
+	return list.Data, err
+}
+
+// Loaded は、ソケット socket の app-server が今持っている会話の id
+func Loaded(ctx context.Context, socket, version string) ([]string, error) {
+	got, err := Request(ctx, socket, version, loadedMethod, map[string]any{})
+	if err != nil {
+		return nil, err
+	}
+	return loadedThreads(got)
 }
 
 // session は、app-server との JSON-RPC のやり取り 1 つ

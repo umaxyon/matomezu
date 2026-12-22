@@ -313,7 +313,14 @@ func (h *runner) handle(conn net.Conn) {
 	case req.Event != "":
 		h.mu.Lock()
 		h.gate.Note(req.Event, req.Session)
+		unheard := h.gate.Unheard()
 		h.mu.Unlock()
+		if unheard && req.Host != "" && h.opts.Reopened != nil {
+			session := h.opts.Reopened(req.Host)
+			h.mu.Lock()
+			h.gate.Reopened(session)
+			h.mu.Unlock()
+		}
 		if h.opts.Noted != nil {
 			h.opts.Noted(req.Event, req.Session, req.Host)
 		}
