@@ -83,4 +83,4 @@ export { WriteMailIcon } from "./WriteMailIcon"
 export const MAIL_DIALOG_VIEWS = {
   [OUTBOX_LETTER_WRITE_DIALOG.id]: OutboxLetterWriteDialog,
 }
-export { addresseeOf, useAddressees, usePersonSender } from "./addressees"
+export { type Addressee, addresseeOf, useAddressees } from "./addressees"
