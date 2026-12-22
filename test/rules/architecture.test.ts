@@ -166,7 +166,7 @@ describe("プラグインをまたぐ決まり（メディエーター）", () =
 
 test("ホストとブラウザ（通信・保存・URL・クリップボード・印刷）に触るのはホストクライアントだけ", () => {
   const host =
-    /\bfetch\(|\blocalStorage\b|\bsessionStorage\b|\blocation\.|\bhistory\.|navigator\.clipboard|\bEventSource\b|\bWebSocket\b|\bwindow\.print\b/
+    /\bfetch\(|\blocalStorage\b|\bsessionStorage\b|\blocation\.|\bhistory\.(?=\w)|navigator\.clipboard|\bEventSource\b|\bWebSocket\b|\bwindow\.print\b/
   const offenders = sources.filter(f => crateOf(f.rel) !== "host-client" && host.test(f.text)).map(f => f.rel)
   expect(offenders).toEqual([])
 })

@@ -79,6 +79,9 @@ test("完了で未記入になると、管理者のワークルームに 1 通�
   const b = completed()
   const texts = (b.done.hostMessages ?? []).map(m => [m.workroom, m.text])
   expect(texts).toEqual([[b.admin, expect.stringContaining("its line of the release notes is not written yet")]])
+  // 管理者が決めることと、使うアクション・記入不要の道も書く
+  for (const part of ["As the administrator", A("release-note-write"), "written", "skipped"])
+    expect(texts[0]?.[1]).toContain(part)
   // 未記入のままの直しでは、知らせない
   const edited = b.user("ticket-update", { name: "z" }, { record: b.t })
   expect(edited.hostMessages ?? []).toEqual([])
