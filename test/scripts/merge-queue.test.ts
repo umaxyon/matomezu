@@ -200,6 +200,9 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       // 試し場の AI のプログラムの設定と会話の記録（md でない）
       "eval/follow/tool/programs.ts folder",
       "eval/follow/bare/run.ts folder",
+      // 一時のリポジトリに書く、md だけの頼みのファイルの名前
+      "test/scripts/tester.test.ts folder",
+      "test/scripts/tester.test.ts shiteki-kaizen.md",
       // 規約の md の名前を、コメントで指すだけ
       "test/rules/architecture.test.ts architecture.md",
       "test/rules/definitions.test.ts definitions.md",
