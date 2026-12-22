@@ -126,6 +126,22 @@ test("中身を持つ形の全文は、中身のフィールドの形（content�
   expect(content("@matomezu/shape:shape-star")).toBeUndefined()
 })
 
+test("目次は、アクションを対象ごと、アイテムを種類ごとに、設定・対象の定義・テーマはそのまま、id → 題名で全部並べる。代表色は id → 意味", () => {
+  const { index } = CATALOG
+  const rows = (groups: Record<string, Record<string, string>>) =>
+    Object.entries(groups).flatMap(([by, titles]) => Object.entries(titles).map(([id, title]) => [by, id, title]))
+  expect(rows(index.actions).sort()).toEqual(CATALOG.actions.map(a => [a.target, a.id, a.title]).sort())
+  expect(rows(index.items).sort()).toEqual(CATALOG.items.map(i => [i.kind, i.id, i.title]).sort())
+  for (const name of ["settings", "subjects", "themes"] as const)
+    expect(Object.entries(index[name])).toEqual(CATALOG[name].map(r => [r.id, r.title]))
+  expect(Object.entries(index.colors)).toEqual(CATALOG.colors.map(c => [c.id, c.meaning]))
+})
+
+test("郵便とアノテーションの種類の目次の行は、説明を持ち、props の形を持たない", () => {
+  for (const row of [...CATALOG.index.mails, ...CATALOG.index.annotations])
+    expect(Object.keys(row).sort()).toEqual(["description", "id", "title"])
+})
+
 // 目次はどの AI もセッションの初めに 1 回読む。組み込みのプラグインの分で 25,000 バイト（約 7 千トークン）を超えない。
 // 機能が増えて超えるときは、上限を上げずに目次を削る: 目次の行に全文の物（説明の長い文・形）が入っていないか、説明を縮められないか。
 // 利用者が入れるプラグインの分と、本当の答えに足される warnings は測らない（目次の行の形で抑える）。
