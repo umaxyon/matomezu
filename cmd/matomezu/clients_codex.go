@@ -38,6 +38,16 @@ func codexDev() string {
 
 type codexMCPCmd struct{}
 
+// codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
+// どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
+func codexMCP(inRun bool, devDir string) mcpCmd {
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, MetaModel: codexprogram.MetaModel, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	if inRun {
+		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
+	}
+	return c
+}
+
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
 func codexSessionEndsWith(watch codexsessionend.Process) string {
 	switch watch {
@@ -126,10 +136,8 @@ func codexHooksStoppedFix(thread string) string {
 // Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch（codex watch）も子のプロセスで動かす。
 // matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
-	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
-		c.SessionEndsWith, c.WatchArgs, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
-	}
+	run := findRun().asked()
+	c := codexMCP(run.host != "" && slices.Contains(run.can, ptyrun.CanWatch), codexprogram.InstalledFrom(codexprogram.Home()))
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
