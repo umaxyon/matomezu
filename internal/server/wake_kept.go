@@ -50,14 +50,14 @@ type keptWake struct {
 	Unheard        bool           `json:"unheard,omitempty"`
 }
 
-// keptAwaited は、残す知らせの、知らせた時のアノテーション 1 つ（awaitedRef）
+// keptAwaited は、残す知らせの、応えを待つアノテーション 1 つの、付いている所と id（awaitedRef）
 type keptAwaited struct {
 	Page    string          `json:"page,omitempty"`
 	Subject string          `json:"subject,omitempty"`
 	Record  string          `json:"record,omitempty"`
 	Book    string          `json:"book,omitempty"`
 	ID      string          `json:"id,omitempty"`
-	Body    json.RawMessage `json:"body,omitempty"` // 前の版が id の代わりに残した、アノテーションの全部（読むだけ）
+	Body    json.RawMessage `json:"body,omitempty"` // id を持たない行が持つ、アノテーションの全部（id はここから読む。書かない）
 }
 
 func keepWake(it wakeItem) keptWake {

@@ -229,8 +229,8 @@ func TestAWakeForTwoNotesOutlivesOneOfThem(t *testing.T) {
 	}
 }
 
-// 前の版が残した知らせ（id の代わりにアノテーションの全部を持つ）も、id で見る
-func TestAWakeKeptByAnOlderVersionIsReadByID(t *testing.T) {
+// id を持たず、アノテーションの全部を持つ行も、その中の id で見る
+func TestAKeptWakeWithoutAnIDIsReadByItsAnnotation(t *testing.T) {
 	t.Parallel()
 	it := keptWake{Participant: "p", Kind: wakeAwaiting, Line: "x", Awaited: []keptAwaited{{Page: "p1", Body: json.RawMessage(`{"id":"n1","props":{"text":"x"}}`)}}}.item()
 	if len(it.awaited) != 1 || it.awaited[0].id != "n1" {
