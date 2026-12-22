@@ -3,6 +3,8 @@ package server
 import (
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 同じホストの管理者の頼みに印が付くのは、利用者が王冠で選んだ管理者だけ（受け入れで自動に付いた管理者には付かない）。
@@ -61,4 +63,43 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 2 || !strings.Contains(got[0], "no longer the administrator") || strings.Contains(got[0], "起票はレーンを決めて") || got[1] != `matomezu from AI "すずめ" (as your user's request): "頼み"`+messageWorkflow {
 		t.Fatalf("after the choice, wakes = %q", got)
 	}
+}
+
+// 管理者向けの案内（各ワークルームの一覧と、管理者の場面の指示）は、受け入れで自動に付いた管理者にも、利用者が選んだ管理者にも渡り、管理者でないワークルームには渡らない
+func TestAdminGuideGoesToTheAutomaticAndTheChosenAdmin(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	const list, instruction = "The workrooms, for you as the administrator", "As administrator: "
+	check := func(who, text string, want bool) {
+		t.Helper()
+		for _, part := range []string{list, instruction} {
+			if strings.Contains(text, part) != want {
+				t.Errorf("%s: has %q = %v, want %v in %q", who, part, !want, want, text)
+			}
+		}
+	}
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ") // 最初の受け入れで自動的に管理者
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	check("automatic", noticeOf(t, s.URL, a), true)
+	check("not the administrator", noticeOf(t, s.URL, b), false)
+
+	rooms := map[string]string{}
+	for id, r := range recordsOf(t, s.URL, "@matomezu/base:workroom") {
+		rooms[r["name"].(string)] = id
+	}
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:admin-set","args":{"workroom":"`+rooms["すずめ"]+`"},"on":{"record":"admin"},"lang":"ja","now":"2026-11-08T01:01:00.000Z"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("admin-set = %s", got)
+	}
+	// 参加を伝える文に続く物を、付け替えたあとのワークルームで組み直す
+	guide := func(room string) string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		text := hub.joinedBriefingHeld(rooms[room], 20000, engine.BriefingAll)
+		for _, p := range hub.instructionsHeld("all", participantRecord{Workroom: rooms[room], AI: "codex", Model: "gpt"}) {
+			text += "\n" + p.Text
+		}
+		return text
+	}
+	check("chosen", guide("すずめ"), true)
+	check("no longer the administrator", guide("ひよこ"), false)
 }
