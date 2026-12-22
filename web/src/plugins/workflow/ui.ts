@@ -3,7 +3,8 @@ import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { WORKFLOW_PLUGIN } from "."
 import { GitDialog, GitStep } from "./GitDialog"
 import { kit } from "./kit"
-import { GIT_DIALOG } from "./screen"
+import { GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
+import { TransferDialog } from "./TransferDialog"
 import { Workflow, WorkflowButton } from "./Workflow"
 
 const BUTTON = defineWidget({
@@ -20,7 +21,7 @@ const STEP = defineWidget({
 const VIEW = defineWidget({ id: kit.name("workflow"), slots: ["@matomezu/taskboard:workflow-view"], view: Workflow })
 export const WORKFLOW_UI = definePluginUi(WORKFLOW_PLUGIN, {
   widgets: [BUTTON, STEP, VIEW],
-  dialogViews: { [GIT_DIALOG.id]: GitDialog },
+  dialogViews: { [GIT_DIALOG.id]: GitDialog, [TRANSFER_DIALOG.id]: TransferDialog },
 })
 declare module "../../core/catalog" {
   interface WidgetTable {
