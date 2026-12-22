@@ -6,6 +6,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { envPerFolder } from "./bun-env"
 import { commonDir } from "./git-main"
 import type { Addressee } from "./integration"
 import { inSlice } from "./mem-cap"
@@ -172,7 +173,7 @@ export async function startRunner(main: string, from = main): Promise<void> {
   const sh = spawn("sh", ["-c", '"$@" >>"$LOG" 2>&1 </dev/null & echo $!', "sh", cmd, ...args], {
     cwd,
     detached: true,
-    env: { ...process.env, LOG: runnerLog(common) },
+    env: { ...envPerFolder(), LOG: runnerLog(common) },
     stdio: ["ignore", "pipe", "inherit"],
   })
   let out = ""
