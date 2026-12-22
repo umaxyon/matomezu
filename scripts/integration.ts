@@ -1,6 +1,7 @@
 // マージ用ブランチ integration を、worktree を checkout せずに読み書きする所と、そのマージのコミットに書く宛先（trailer）。
 // integration は main から生やし、頼み（merge-request.ts）ごとに、第 1 の親が integration・第 2 の親が頼んだブランチのマージのコミットを積む。
-// integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する
+// integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する。
+// テストの読まない md だけの頼みは、全部のテストの前に main にも置く（下の「全部のテストの前に main に置く」）
 import { spawnSync } from "node:child_process"
 import { git, type Pushed, short } from "./git-main"
 
@@ -194,13 +195,18 @@ export const isRequest = (e: Entry) => e.parents.length >= 2 && e.addressee !== 
 // どの順で見ても main は integration の祖先のままで、頼みのマージは main と先頭の間に残る（あとで全部のテストで落ちれば、落としたマージに決まり、戻せる）
 
 // 頼みのマージ e が先に main に置いたコミット（無ければ、置いていない頼み）
-export const directOf = (e: Entry): string | undefined => (isRequest(e) ? e.parents[2] : undefined)
+const directOf = (e: Entry): string | undefined => (isRequest(e) ? e.parents[2] : undefined)
 
 // 頼みのマージ e の差分が、もう main にあるか
 export function inMain(repo: string, main: string, e: Entry): boolean {
   const direct = directOf(e)
   return direct !== undefined && isAncestor(repo, direct, main)
 }
+
+// integration に入った頼み sha（頼んだブランチの先頭）が、もう main にあるか
+export const requestInMain = (repo: string, main: string, sha: string): boolean =>
+  isAncestor(repo, sha, main) ||
+  entriesBetween(repo, main, INTEGRATION_REF).some(e => e.parents[1] === sha && inMain(repo, main, e))
 
 // 全部のテストを最後に通した地点。main と tip の間の、いちばん古い物の第 1 の親（間に何も無ければ main）
 export const passedPoint = (repo: string, main: string, tip: string): string =>

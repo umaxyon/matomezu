@@ -16,6 +16,7 @@
 //   4. 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出して終わる（チケットをテスト中へ）。テストは次の回
 //   5. テストのロック（queueLock）を持って、先頭で全部のテストを流す（merge-queue.ts の testAll。落ちたテストは 1 回流し直す）
 //   6. 流し直しても落ちた物（本物）が無ければ、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
+//      テストの間に md だけの頼みで main が進んでいれば、先頭と合わせたコミットを integration につなぎ、そこまで進める（joinMain）。
 //      ff できなければ main-side を書き出し、次の回に同じ先頭をまた流す。
 //      流し直して通った物（揺れ）は数え、同じテストが FLAKY_AGAIN 回揺れたら flakyAgain に出す（main_manager に回す）
 //   7. 本物の落ちのうち、前から知っている物（red と main の側の落ち）でない物は、main から先頭までの first-parent の並びを半分ずつで探し、
@@ -178,7 +179,7 @@ export type TesterReport = {
   main: string
   // 前の書き出しのあとに integration に入った頼み（チケットをテスト中へ）
   integrated: Sent[]
-  // main に入った頼み（チケットを完了へ）
+  // この回で main に入った頼み（先に main に置いた頼みは、入れたときの結果で知らせているので載らない）
   entered?: Sent[]
   // 新しく落としたと決めたマージ（担当に直しを頼む）
   culprits?: Culprit[]
@@ -561,9 +562,10 @@ async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Pro
     } catch (e) {
       state.unexported ??= { why: e instanceof Error ? e.message : String(e) }
     }
+    // main を先に読む（あとに読むと、間に md だけの頼みで両方が進んだとき、main が古い integration の外に見える）
+    const main = git(o.main, "rev-parse", "refs/heads/main")
     const head = refOf(o.main, INTEGRATION_REF)
     if (!head) return { kind: "stop", why: "integration が無い（merge-request.ts が初めの頼みで作る）" }
-    const main = git(o.main, "rev-parse", "refs/heads/main")
     if (!isAncestor(o.main, main, head))
       return { kind: "stop", why: "main が integration の祖先でない（main が integration の外で動いた）" }
     const tip = tipToTest(o.main, main, head)

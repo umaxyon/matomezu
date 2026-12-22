@@ -1,4 +1,4 @@
-// 平行作業の worktree のブランチの取り込みの頼みを並べる（main へ進めるのはテスター、scripts/tester.ts）。並べたらすぐ終わる
+// 平行作業の worktree のブランチの取り込みの頼みを並べる（main へ進めるのはテスター、scripts/tester.ts。テストの読まない md だけの頼みは、片付け役が main にも置く）。並べたらすぐ終わる
 //   bun scripts/merge-request.ts --ticket <M-xxxx|none> [--done] [--workroom <ワークルーム>] [--host <ホスト>]
 //   bun scripts/merge-request.ts --sync
 //   --ticket: このブランチのチケット。チケットの無い頼みは none（落ちたら main_manager に宛てる）
@@ -311,7 +311,7 @@ const GLOSSARY_REFUSAL = `${GLOSSARY} はプロジェクト用語集から書き
 type Integrated = { kind: ResultKind; lines: string[] }
 
 type Direct =
-  | { kind: "merged"; merge: string; placed?: { main: string; pushed: Pushed } }
+  | { kind: "merged"; merge: string; pushed: Pushed; placed?: { main: string; pushed: Pushed } }
   | { kind: "later"; why: string }
   | { kind: "moving" }
 
@@ -333,6 +333,8 @@ export function enterDirect(
     if (isDirty(main)) return later("main の worktree に未コミットの変更がある")
     const ahead = entriesBetween(dir, at, base)
     const undone = new Set(ahead.map(e => e.reverts))
+    // 戻した物が main に残っている間に、その戻し直しを差分で置くと、あとで main に合わせたときに戻し直しの分が消える
+    if (ahead.some(e => undone.has(e.sha) && inMain(dir, at, e))) return later("戻した頼みが、まだ main に残っている")
     if (ahead.some(e => isRequest(e) && !undone.has(e.sha) && !inMain(dir, at, e) && sameTicket(e.addressee, a)))
       return later(`${a.ticket} の前の頼みが、まだ main に無い`)
     const direct = directCommit(dir, at, base, merged, `Put ${branch} (${short(sha)}) on main`)
@@ -346,8 +348,14 @@ export function enterDirect(
     )
     if (!advance(dir, merge, base)) return { kind: "moving" }
     // ここで進められなくても、direct は integration に入っているので、全部のテストのあとに main に入る
-    if (fastForward(main, at, direct) !== "done") return { kind: "merged", merge }
-    return { kind: "merged", merge, placed: { main: direct, pushed: pushMain(main) } }
+    // （integration を先に push し、origin でも main が integration の祖先であるように）
+    const pushed = pushIntegration(dir)
+    try {
+      if (fastForward(main, at, direct) !== "done") return { kind: "merged", merge, pushed }
+    } catch {
+      return { kind: "merged", merge, pushed }
+    }
+    return { kind: "merged", merge, pushed, placed: { main: direct, pushed: pushMain(main) } }
   })
 }
 
@@ -411,7 +419,7 @@ export async function integrate(
       if (direct?.kind === "moving") continue
       const merge = direct?.kind === "merged" ? direct.merge : m.head
       if (direct?.kind !== "merged" && !advance(dir, merge, base)) continue
-      const pushed = pushIntegration(dir)
+      const pushed = direct?.kind === "merged" ? direct.pushed : pushIntegration(dir)
       appendHistory(common, new Date(), branch, sha, "integrated", short(merge))
       say(`integration に入った: ${branch} ${short(sha)}（${short(merge)}）`)
       if (direct?.kind === "merged" && direct.placed) {
@@ -485,6 +493,8 @@ async function request(argv: string[]): Promise<number> {
   }
   ensureIntegration(dir)
   const sha = git(dir, "rev-parse", "HEAD")
+  // main を先に読む（あとに読むと、間に md だけの頼みで両方が進んだとき、main が古い integration の外に見える）
+  const mainSha = git(dir, "rev-parse", "refs/heads/main")
   const tip = refOf(dir, INTEGRATION_REF) ?? ""
   const why = refusal({
     branch,
@@ -494,7 +504,7 @@ async function request(argv: string[]): Promise<number> {
       encoding: "utf8",
     }).trimEnd(),
     inIntegration: isAncestor(dir, sha, tip),
-    mainOnIntegration: isAncestor(dir, git(dir, "rev-parse", "refs/heads/main"), tip),
+    mainOnIntegration: isAncestor(dir, mainSha, tip),
     sha,
   })
   if (why || !branch) {

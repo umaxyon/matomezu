@@ -15,6 +15,7 @@ import {
   isAncestor,
   mergeTree,
   refOf,
+  requestInMain,
 } from "../../scripts/integration"
 import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
 import { enterDirect } from "../../scripts/merge-request"
@@ -784,6 +785,11 @@ test.skipIf(noFlock)("先に main に置いた頼みが落とせば、落とし�
   const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
   expect((await once(r.o, r.deps(later))).kind).toBe("reverted")
   expect(onMain(r, "docs/a.md")).toBe("bad-x")
+  // 戻した物が main に残る間は、戻し直しを先に置かない
+  expect(await r.direct("d2", "docs/a.md", "fixed\n")).toEqual({
+    kind: "later",
+    why: "戻した頼みが、まだ main に残っている",
+  })
   expect((await once(r.o, r.deps(later))).kind).toBe("passed")
   expect(onMain(r, "docs/a.md")).toBe("a")
 })
@@ -834,4 +840,9 @@ test.skipIf(noFlock)("main に先に置けない頼みは、何も動かさず�
   expect((await r.direct("d3", "docs/a.md", "1\n", "M-0200")).kind).toBe("merged")
   expect((await r.direct("d4", "docs/a.md", "2\n", "M-0200")).kind).toBe("merged")
   expect(onMain(r, "docs/a.md")).toBe("2")
+  expect(git(r.origin, "rev-parse", "main")).toBe(mainAt(r))
+  expect(git(r.origin, "rev-parse", "integration")).toBe(tipOf(r))
+  // 片付け役が結果を書く前に止まっても、main に入った事が分かる
+  expect(requestInMain(r.main, "main", git(r.main, "rev-parse", "d4"))).toBe(true)
+  expect(requestInMain(r.main, "main", git(r.main, "rev-parse", "b1"))).toBe(false)
 })
