@@ -112,7 +112,7 @@ export function lintFailures(out: string, root: string): Failure[] {
   return [...found.values()]
 }
 
-// tsc の誤り（file(行,列): error TSxxxx: 文 か file:行:列 - error TSxxxx: 文）。見分けはファイルと誤りの文（行は持たない）
+// 型の確かめ（bun check と tsc）の誤り（file(行,列): error TSxxxx: 文 か file:行:列 - error TSxxxx: 文）。見分けはファイルと誤りの文（行は持たない）
 export function typecheckFailures(out: string): Failure[] {
   const found = new Map<string, Failure>()
   for (const l of out.split("\n")) {
