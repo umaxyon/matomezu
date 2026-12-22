@@ -30,7 +30,7 @@ export function ServiceIconPicture({ icon, side, dark }: ServiceIconViewProps & 
     <span className={styles.icon} style={box}>
       <PluginImage
         plugin={icon.plugin}
-        file={(dark && icon.darkFile) || icon.file}
+        file={dark ? icon.darkFile : icon.file}
         missing={missing}
         className={styles.image}
       />

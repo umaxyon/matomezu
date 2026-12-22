@@ -1,5 +1,4 @@
 // ビルトインプラグインの一覧（画面のあるインスタンス用。どのプラグインにも見た目を結んだもの）と、それを渡したインスタンスの既定の UI マッピング
-
 import { defineLayout, type LayoutDef } from "../plugin-api/ui"
 import { AWS_ICONS_UI } from "./aws-icons/ui"
 import { BASE_UI } from "./base/ui"
