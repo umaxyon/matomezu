@@ -18,7 +18,7 @@ func TestPluginRemove(t *testing.T) {
 		out     string // 出力に含む物
 		wantErr bool
 	}{
-		{name: "all in order", ran: []string{
+		{name: "all in order", out: "antigravity: cleaned up", ran: []string{
 			"claude plugin uninstall matomezu@matomezu", "claude plugin marketplace remove matomezu",
 			"codex plugin remove matomezu@matomezu", "codex plugin marketplace remove matomezu",
 			"opencode plugin remove matomezu-opencode",
@@ -36,11 +36,13 @@ func TestPluginRemove(t *testing.T) {
 			"claude plugin uninstall matomezu@matomezu", "claude plugin marketplace remove matomezu",
 			"opencode plugin remove matomezu-opencode",
 		}},
+		{name: "cleans up the settings of a program not on PATH", ai: []string{"agy"}, missing: "agy", out: "antigravity: cleaned up"},
 		{name: "unknown name", ai: []string{"gemini"}, wantErr: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			var out bytes.Buffer
+			missing := c.missing
 			var ran []string
 			r := remover{
 				out: &out,
@@ -57,6 +59,15 @@ func TestPluginRemove(t *testing.T) {
 						return errors.New("exit status 1")
 					}
 					return nil
+				},
+				afterRemove: func(c aiClient) []string {
+					if c.name != "antigravity" {
+						return nil
+					}
+					if c.command() != missing && (len(ran) == 0 || ran[len(ran)-1] != "agy plugin uninstall matomezu") {
+						t.Errorf("cleaned up before the plugin was removed: %q", ran)
+					}
+					return []string{"cleaned up"}
 				},
 			}
 			err := r.remove(c.ai)

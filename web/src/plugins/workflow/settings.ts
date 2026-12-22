@@ -1,6 +1,7 @@
 // ワークフローの場面の設定。標準の初めの文と同じ物は保存せず、専用の文は同じ内容でも独立に保つ。
 import { z } from "zod"
 import { NO_RECORD, REMOVED } from "../../plugin-api"
+import { enumRef } from "../base"
 import { kit } from "./kit"
 
 export const PROJECT = "@matomezu/taskboard:project"
@@ -23,7 +24,7 @@ export const PROJECT_SCENES = [
   "refresh",
 ] as const
 export const COMMON_SCENES = ["join", "admin", "note", "message"] as const
-const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
+export const SCENE = z.enum([...PROJECT_SCENES, ...COMMON_SCENES])
 export type Scene = z.infer<typeof SCENE>
 export const LIMIT = 600
 // ワークフローの守り（matomezu が仕組みで守る事）と、置く場面・初めの値。画面に出すのは、効く物だけ
@@ -40,7 +41,7 @@ const GUARD = z.enum(Object.keys(GUARDS) as [Guard, ...Guard[]])
 export const isCommon = (scene: Scene) => COMMON_SCENES.some(s => s === scene)
 const TARGET = z.strictObject({ program: z.string().min(1), model: z.string().min(1).optional() })
 export type Target = z.infer<typeof TARGET>
-const PROMPT = z.strictObject({
+export const PROMPT = z.strictObject({
   scene: SCENE,
   git: z.enum(GIT).optional(),
   target: TARGET.optional(),
@@ -50,8 +51,7 @@ const PROMPT = z.strictObject({
     .refine(s => s.trim().length > 0),
 })
 export type Prompt = z.infer<typeof PROMPT>
-const SETTINGS = z.strictObject({
-  id: z.string().min(1),
+export const PORTABLE = z.strictObject({
   git: z.enum(GIT).optional(),
   review: z.enum(TIMES).optional(),
   prOnly: z.boolean().optional(),
@@ -60,6 +60,12 @@ const SETTINGS = z.strictObject({
   // 初めの値と違う守りだけ
   guards: z.partialRecord(GUARD, z.boolean()).optional(),
 })
+export const SOURCE = z.union([
+  z.strictObject({ sender: z.string().min(1) }),
+  z.literal("file"),
+  enumRef(kit.name("settings"), z.string().min(1)),
+])
+const SETTINGS = PORTABLE.extend({ id: z.string().min(1), source: SOURCE.optional() })
 export type Settings = z.infer<typeof SETTINGS>
 export const empty = (id: string): Settings => ({ id, off: [], prompts: [] })
 export const guarded = (s: Settings, guard: Guard): boolean => s.guards?.[guard] ?? GUARDS[guard].initial

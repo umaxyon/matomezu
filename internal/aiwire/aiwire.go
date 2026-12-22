@@ -12,7 +12,7 @@ const (
 	HostHeader = "X-Matomezu-Host"
 	// HostSpaceHeader は、MCP が HostHeader のプロセス id の通じる範囲の印を添えるヘッダ（HostHeader を添えるときいつも。WSL と Windows で同じプロセス id を分ける）
 	HostSpaceHeader = "X-Matomezu-Host-Space"
-	// HostSessionHeader は、MCP が、AI のプログラムが MCP を立てたときのセッション id を添えるヘッダ（分かるときだけ。/clear では変わらず、/clear のあとに MCP を立て直すと新しいセッション id になる。送り先エッジに書く物で、参加の id が無い呼び出しでは、常駐がこれに結ばれた参加者を呼び出しの参加者にする）
+	// HostSessionHeader は、MCP が、AI のプログラムが MCP を立てたときのセッション id（分かるときだけ。/clear では変わらず、/clear のあとに MCP を立て直すと新しいセッション id になる）か、それが無く mcp.Options.CallSession なら、呼び出しが運んだ会話のセッション id を添えるヘッダ（送り先エッジに書く物で、参加の id が無い呼び出しでは、常駐がこれに結ばれた参加者を呼び出しの参加者にする）
 	HostSessionHeader = "X-Matomezu-Host-Session"
 	// CallSessionHeader は、呼び出しが会話の id を運ぶ（プロセスがいくつもの会話を持つことがある）AI のプログラムの MCP が、呼び出しを運んだ会話のセッション id を添えるヘッダ（_meta にあるときだけ。
 	// 常駐は、呼び出しの参加者をその会話に結ばれた参加者に限る: 参加の id がほかの会話に結ばれていれば外し、無ければその会話に結ばれた参加者を引く。opencode の /new で参加者が移ったあとのため）
