@@ -4,7 +4,7 @@ import { koreanPlugin } from "./plugin"
 
 export const LANGUAGE_KO_UI = definePluginUi(koreanPlugin({}), {})
 
-export const LANGUAGE_KO_LOADED = {
+export const LANGUAGE_KO_LOADER = {
   lang: "ko",
   load: async () => definePluginUi(koreanPlugin((await import("./texts")).KO_TEXTS), {}),
 }

@@ -4,7 +4,7 @@ import { brazilianPortuguesePlugin } from "./plugin"
 
 export const LANGUAGE_PT_BR_UI = definePluginUi(brazilianPortuguesePlugin({}), {})
 
-export const LANGUAGE_PT_BR_LOADED = {
+export const LANGUAGE_PT_BR_LOADER = {
   lang: "pt-BR",
   load: async () => definePluginUi(brazilianPortuguesePlugin((await import("./texts")).PT_BR_TEXTS), {}),
 }

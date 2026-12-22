@@ -4,7 +4,7 @@ import { traditionalChinesePlugin } from "./plugin"
 
 export const LANGUAGE_ZH_TW_UI = definePluginUi(traditionalChinesePlugin({}), {})
 
-export const LANGUAGE_ZH_TW_LOADED = {
+export const LANGUAGE_ZH_TW_LOADER = {
   lang: "zh-TW",
   load: async () => definePluginUi(traditionalChinesePlugin((await import("./texts")).ZH_TW_TEXTS), {}),
 }

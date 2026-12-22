@@ -4,7 +4,7 @@ import { frenchPlugin } from "./plugin"
 
 export const LANGUAGE_FR_UI = definePluginUi(frenchPlugin({}), {})
 
-export const LANGUAGE_FR_LOADED = {
+export const LANGUAGE_FR_LOADER = {
   lang: "fr",
   load: async () => definePluginUi(frenchPlugin((await import("./texts")).FR_TEXTS), {}),
 }

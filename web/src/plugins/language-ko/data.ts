@@ -4,7 +4,6 @@ import type { MessageKey } from "../../plugin-api"
 export const KO_DATA = {
   "@matomezu/data:Chart": "차트",
   "@matomezu/data:Dataset": "데이터셋",
-  "@matomezu/data:Datasets": "데이터셋",
   "@matomezu/data:No Data": "데이터 없음",
   "@matomezu/data:Open": "열기",
   "@matomezu/data:Open dataset": "데이터셋 열기",
