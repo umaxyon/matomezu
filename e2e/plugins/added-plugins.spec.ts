@@ -684,6 +684,9 @@ test("追加プラグインのマニュアルを開き、同梱した静止画�
     .getByRole("list", { name: "マニュアル の中身" })
     .getByRole("button", { name: /Bird guide/ })
     .dblclick()
+  // 開いたマニュアルのバインダをお気に入りに入れる
+  await page.locator("[data-page-tabs]").getByRole("tab", { name: "Slides" }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "お気に入りに追加" }).click()
   const picture = page.locator('img[src^="blob:"]:visible').first()
   await expect(picture).toBeVisible()
   await expect.poll(() => picture.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
@@ -703,6 +706,18 @@ test("追加プラグインのマニュアルを開き、同梱した静止画�
       data: { ids: enabled ? ["ex2", "ex1"] : ["ex2"] },
     })
     expect(result.ok()).toBe(true)
+    // 提供元が無効の間は、お気に入りの行も隠れ、有効に戻すとまた出る
+    await page.goto("/")
+    await openLibraryScreen(page)
+    await page
+      .getByRole("navigation", { name: "フォルダ" })
+      .first()
+      .getByRole("button", { name: "お気に入り", exact: true })
+      .click()
+    const favorites = page.getByRole("list", { name: "お気に入り", exact: true })
+    await expect(favorites).toBeAttached()
+    await expect(favorites.getByRole("listitem")).toHaveCount(enabled ? 1 : 0)
+    if (enabled) await expect(favorites.getByRole("listitem")).toContainText("Slides")
     await page.goto(bookScreenUrl(book.id, copy.id))
     if (enabled) {
       await expect(picture).toBeVisible()
