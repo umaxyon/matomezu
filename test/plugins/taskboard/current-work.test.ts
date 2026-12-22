@@ -71,7 +71,7 @@ function board() {
   const work = (room: string) =>
     (w.records[CURRENT_WORK.id]?.[room] as { ticket: string } | undefined)?.ticket ?? "none"
   const ticketRecord = (id: string) => w.records[TICKET.id]?.[id] as Ticket
-  return { act, user, room, project, doing, todo, add, work, ticketRecord, world: () => w }
+  return { act, user, room, project, projectRecord, doing, todo, add, work, ticketRecord, world: () => w }
 }
 
 test("カレントワークが none のワークルームは、作業中のレーンのチケットの担当に入ると、そのチケットがカレントワークになる。レーンから出ると none", () => {
@@ -269,6 +269,67 @@ test("今カレントにしているチケットに ticket-start をしても、
   const again = act(ai(a), "ticket-start", {}, { record: t1 }) as Done & { records?: readonly unknown[] }
   expect(again.ok).toBe(true)
   expect(again.records ?? []).toEqual([])
+})
+
+// 作業中のレーンのすぐ右に「テスト中」のレーンを足し、その id を返す
+function addTestLane(b: ReturnType<typeof board>): string {
+  const lanes = () => b.projectRecord().lanes
+  const at = lanes().findIndex(l => l.kind === "lane" && l.id === b.doing) + 1
+  const row = { kind: "lane", name: "テスト中", prompt: "", cardSize: "inherit" }
+  expect(b.user("project-update", { lanes: lanes().toSpliced(at, 0, row as never) }, { record: b.project }).ok).toBe(
+    true,
+  )
+  return (lanes()[at] as { id: string }).id
+}
+
+test("作業中のレーンより右へ進めても、カレントチケットのまま。ticket-start をしてもレーンは戻らず、左へ戻すと none", () => {
+  const b = board()
+  const testing = addTestLane(b)
+  const a = b.room("あ")
+  const t1 = b.add({ lane: b.doing, assignees: [a] })
+  b.user("ticket-update", { lane: testing }, { record: t1 })
+  expect(b.work(a)).toBe(t1)
+  const again = b.act(ai(a), "ticket-start", {}, { record: t1 }) as Done & { records?: readonly unknown[] }
+  expect([again.ok, again.records ?? [], b.ticketRecord(t1).lane]).toEqual([true, [], testing])
+  b.user("ticket-update", { lane: b.todo }, { record: t1 })
+  expect(b.work(a)).toBe("none")
+  // 左から右のレーンへ直に入れても、カレントチケットにはならない。ticket-start で作業中のレーンへ移ってなる
+  b.user("ticket-update", { lane: testing }, { record: t1 })
+  expect(b.work(a)).toBe("none")
+  b.act(ai(a), "ticket-start", {}, { record: t1 })
+  expect([b.work(a), b.ticketRecord(t1).lane]).toEqual([t1, b.doing])
+})
+
+test("レーンの設定を変えて、カレントチケットが作業中から完了の手前までの外になると none。作業中のレーンを左へ替えたときは残る", () => {
+  const start = () => {
+    const b = board()
+    const testing = addTestLane(b)
+    const a = b.room("あ")
+    const t1 = b.add({ lane: b.doing, assignees: [a] })
+    b.user("ticket-update", { lane: testing }, { record: t1 })
+    expect(b.work(a)).toBe(t1)
+    const lanes = b.projectRecord().lanes
+    const change = (args: unknown) => expect(b.user("project-update", args, { record: b.project }).ok).toBe(true)
+    return { ...b, a, t1, testing, lanes, change }
+  }
+  // 並べ替えて、作業中のレーンより左にする
+  const moved = start()
+  const isTesting = (l: Project["lanes"][number]) => l.kind === "lane" && l.id === moved.testing
+  moved.change({ lanes: [...moved.lanes.filter(isTesting), ...moved.lanes.filter(l => !isTesting(l))] })
+  expect(moved.work(moved.a)).toBe("none")
+  // 作業中のレーンを左のレーンに替える
+  const left = start()
+  left.change({ workingLane: left.todo })
+  expect(left.work(left.a)).toBe(left.t1)
+  // 完了のレーンを、間のレーンに替える
+  const done = start()
+  const at = done.lanes.findIndex(l => l.kind === "lane" && l.id === done.doing) + 1
+  done.change({
+    lanes: done.lanes.toSpliced(at, 0, { kind: "lane", name: "間", prompt: "", cardSize: "inherit" } as never),
+  })
+  expect(done.work(done.a)).toBe(done.t1)
+  done.change({ doneLane: "間" })
+  expect(done.work(done.a)).toBe("none")
 })
 
 test("ロックしたチケットでは ticket-start も ticket-leave も断る（チケットのアクションとして同じ扱い）", () => {
@@ -548,7 +609,7 @@ test("次に選ぶ物: 担当で作業中のレーンにあるチケット（除
     workingLane: "doing",
     lanes: [
       { kind: "lane", id: "doing" },
-      { kind: "lane", id: "todo" },
+      { kind: "lane", id: "todo" }, // 作業中のレーンの右
     ],
   } as never
   const projectOf = (id: string): typeof p | typeof NO_RECORD => (id === "p" ? p : NO_RECORD)
@@ -622,17 +683,19 @@ test("ticket-leave は、抜けた物を除いて残る 1 枚をカレントに�
   expect(work(a)).toBe("none")
 })
 
-test("作業中のレーンを替えると、前のレーンのチケットはカレントチケットでなくなり、新しいレーンの担当のチケットがカレントチケットになる", () => {
-  const { user, room, project, doing, todo, add, work, world } = board()
+test("作業中のレーンを右のレーンへ替えると、前のレーンのチケットはカレントチケットでなくなり、新しいレーンの担当のチケットがカレントチケットになる", () => {
+  const b0 = board()
+  const testing = addTestLane(b0)
+  const { user, room, project, doing, add, work, world } = b0
   const a = room("あ")
   const b = room("い")
   const t1 = add({ lane: doing, assignees: [a] })
-  const t2 = add({ lane: todo, assignees: [a] })
-  const t3 = add({ lane: todo, assignees: [b] })
+  const t2 = add({ lane: testing, assignees: [a] })
+  const t3 = add({ lane: testing, assignees: [b] })
   expect([work(a), work(b)]).toEqual([t1, "none"])
   const lanes = () => (world().records[A("project")]?.[project] as Project | undefined)?.lanes
   const before = lanes()
-  expect(user("project-update", { workingLane: todo }, { record: project }).ok).toBe(true)
+  expect(user("project-update", { workingLane: testing }, { record: project }).ok).toBe(true)
   expect(lanes()).toEqual(before) // レーンの並びは変わらず、作業中のレーンだけが替わる
   expect([work(a), work(b)]).toEqual([t2, t3])
 })

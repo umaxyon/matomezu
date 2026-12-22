@@ -9,6 +9,7 @@ export {
   DONE_LANE_CARD_SIZE,
   INHERIT_CARD_SIZE,
   inDoneLane,
+  inOngoingLane,
   inWorkingLane,
   LANE,
   LANE_NAME_MAX,

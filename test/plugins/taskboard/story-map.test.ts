@@ -298,12 +298,14 @@ test("進捗のレーンごとの枚数: レーンの並びの順に、チケッ
   expect(laneCountsOf([], project)).toEqual([])
 })
 
-test("ストーリーの様子と［終了させる］: 作業中か完了のレーンに 1 枚でも進行中、全部が完了のレーンで閉じられる（完了のレーンが無ければいつも）", () => {
+test("ストーリーの様子と［終了させる］: 作業中から完了までのレーンに 1 枚でも進行中、全部が完了のレーンで閉じられる（完了のレーンが無ければいつも）", () => {
   const lanes = [
     { kind: "lane", id: "todo" },
     { kind: "lane", id: "doing" },
+    { kind: "lane", id: "test" },
     { kind: "lane", id: "done" },
-  ]
+    { kind: "lane", id: "after" },
+  ] as const
   const withDone = { doneLane: "done", workingLane: "doing", lanes }
   const noDone = { workingLane: "doing", lanes }
   const open = story("s", 0, 0)
@@ -313,6 +315,8 @@ test("ストーリーの様子と［終了させる］: 作業中か完了のレ
     [open, at(), withDone, "not-started", false],
     [open, at("todo"), withDone, "not-started", false],
     [open, at("todo", "doing"), withDone, "in-progress", false],
+    [open, at("todo", "test"), withDone, "in-progress", false],
+    [open, at("after"), withDone, "not-started", false],
     [open, at("todo", "done"), withDone, "in-progress", false],
     [open, at("done", "done"), withDone, "in-progress", true],
     [open, at(), noDone, "not-started", true],
