@@ -20,6 +20,7 @@ import (
 type aiClient struct {
 	name    string     // 部品の組の名前（clients/<AI の名前>・matomezu <AI の名前>）
 	aliases []string   // コマンドの引数で、name の代わりに受ける名前（AI のプログラムのコマンドの名前など）
+	typed   string     // 利用者に見せる、matomezu plugin install に打つ名前（npm から入れるなら空）
 	title   string     // 利用者に見せる AI のプログラムの名前
 	remove  [][]string // プラグインを外すコマンド（並びは打つ順。最初の語が AI のプログラムのコマンド）
 	// afterRemove は、プラグインを外したあとに、入れたときに利用者の設定へ書いた物を消し、利用者に伝える文を返す（nil なら何もしない）
@@ -48,7 +49,7 @@ type aiClient struct {
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
 func (c aiClient) command() string { return c.remove[0][0] }
 
-// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version の部品を入れ直すコマンド（add。最初の語が AI のプログラムのコマンド）
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version（空なら最新）の部品を入れるコマンド（add。最初の語が AI のプログラムのコマンド）
 type configParts struct {
 	installed func() bool
 	add       func(version string) []string
@@ -64,7 +65,7 @@ type desktopCLI struct {
 // aiClients は、部品を配る AI のプログラム（並びはプラグインを外す順と、全部を扱うときの順）
 var aiClients = []aiClient{
 	{
-		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudeprogram.Remove, desktop: claudeDesktop, reloadsItself: true,
+		name: "claude-code", aliases: []string{"claude"}, typed: "claude", title: "Claude Code", remove: claudeprogram.Remove, desktop: claudeDesktop, reloadsItself: true,
 		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, partManifest: filepath.Join(claudeprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -79,7 +80,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun,
+		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -98,7 +99,7 @@ var aiClients = []aiClient{
 		pluginRootEnvs: []string{opencodeprogram.PluginRootEnv}, partManifest: "package.json",
 		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 	{
-		name: "antigravity", aliases: []string{"agy"}, title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
+		name: "antigravity", aliases: []string{"agy"}, typed: "antigravity", title: "Antigravity", remove: agyprogram.Remove, afterRemove: antigravityAfterRemove, hookFailed: antigravityPartFailed, run: antigravityRun,
 		packageFolder: agyprogram.PackageFolder, pluginRootEnvs: agyprogram.PluginRootEnvs, partManifest: filepath.Join(agyprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -159,7 +160,7 @@ func withPlugin(c aiClient) bool { return c.plugin != nil }
 func aiPluginFor(name string) (aiPlugin, error) {
 	c, ok := aiClientNamed(name)
 	if !ok {
-		return aiPlugin{}, fmt.Errorf("unknown AI client %q (%s)", name, aiClientNames(withPlugin))
+		return aiPlugin{}, fmt.Errorf("unknown AI program %q (%s)", name, aiClientNames(withPlugin))
 	}
 	if c.plugin == nil {
 		return aiPlugin{}, fmt.Errorf("%s has no bundled plugin (%s have one)", c.name, aiClientNames(withPlugin))
