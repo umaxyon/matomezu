@@ -64,6 +64,11 @@ function openSequence(page: ItemPage, catalog: CoreCatalog) {
 }
 
 const noStep = (id: string) => `there is no step ${id} on the page`
+// シーケンスステップでない id の断り（分岐の区切りなら、そう伝える）
+const notStep = (steps: readonly Step[], id: string) =>
+  sectionOf(steps, id)
+    ? `${id} is a section of an alt, which cannot be moved or unwrapped by itself: move the steps in it with @matomezu/sequence:step-move`
+    : noStep(id)
 const noLifeline = (id: string) => `there is no lifeline ${id} on the page`
 
 // 入れる先 into の並びの index の所へ入れられないわけ
@@ -202,7 +207,7 @@ export const STEP_MOVE = kit.defineAction({
     if ("declined" in open) return open
     const { data } = open
     const step = stepOf(data.steps, id)
-    if (!step) return { declined: noStep(id) }
+    if (!step) return { declined: notStep(data.steps, id) }
     const steps = moveStep(data.steps, id, at)
     if (!steps) {
       const inside = flatSteps([step]).some(s => s.id === at.into || holdersOf(s).some(h => h.id === at.into))
@@ -258,7 +263,8 @@ export const STEP_UNWRAP = kit.defineAction({
     if ("declined" in open) return open
     const { data } = open
     const steps = unwrapStep(data.steps, id)
-    if (!steps) return { declined: stepOf(data.steps, id) ? `${id} is not a loop, an opt or an alt` : noStep(id) }
+    if (!steps)
+      return { declined: stepOf(data.steps, id) ? `${id} is not a loop, an opt or an alt` : notStep(data.steps, id) }
     const next = open.put({ ...data, steps })
     return "declined" in next ? next : { next, result: {} }
   },
@@ -287,7 +293,9 @@ export const SECTION_ADD = kit.defineAction({
       { id, caption: args.caption ?? "", steps: [] },
       ...alt.sections.slice(index),
     ]
-    const next = open.put({ ...data, steps: putStep(data.steps, { ...alt, sections }) ?? [] })
+    const steps = putStep(data.steps, { ...alt, sections })
+    if (!steps) return { declined: noStep(args.alt) }
+    const next = open.put({ ...data, steps })
     return "declined" in next ? next : { next, result: { section: id } }
   },
 })

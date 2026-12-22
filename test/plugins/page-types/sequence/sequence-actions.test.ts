@@ -99,9 +99,29 @@ test("区切りは 2 つより減らせない。ライフラインを消すと�
   const { data, act } = made()
   const section = (data().steps[1] as { sections: { id: string }[] }).sections[0]!.id
   expect(refusal(act("step-remove", { steps: [section] }))).toContain("at least 2 sections")
-  expect(act("lifeline-remove", { lifeline: data().lifelines[1]!.id })).toMatchObject({ ok: true })
+  const arrows = flatSteps(data().steps)
+    .filter(isArrow)
+    .map(s => s.id)
+  const done = act("lifeline-remove", { lifeline: data().lifelines[1]!.id })
+  expect(done).toMatchObject({ ok: true, result: { removed: arrows } })
   expect(data().lifelines).toHaveLength(1)
   expect(flatSteps(data().steps).filter(isArrow)).toEqual([])
+})
+
+test("区切りを番目へ足す。絵と色は null で消える。区切りを動かす・外すのは、わけを伝えて断る", () => {
+  const { data, act } = made()
+  const alt = () => data().steps[1] as { id: string; sections: { id: string; caption: string }[] }
+  expect(act("section-add", { alt: alt().id, index: 1, caption: "間" })).toMatchObject({ ok: true })
+  expect(alt().sections.map(s => s.caption)).toEqual(["合う", "間", "合わない"])
+  expect(refusal(act("section-add", { alt: alt().id, index: 9 }))).toContain("past the end")
+  const section = alt().sections[0]!.id
+  expect(refusal(act("step-move", { step: section }))).toContain("is a section of an alt")
+  expect(refusal(act("step-unwrap", { step: section }))).toContain("is a section of an alt")
+  const lifeline = data().lifelines[0]!.id
+  act("lifeline-update", { lifeline, icon: "@matomezu/sequence:lifeline-icon-person", color: "primary" })
+  expect(data().lifelines[0]).toMatchObject({ icon: "@matomezu/sequence:lifeline-icon-person", color: "primary" })
+  act("lifeline-update", { lifeline, icon: null, color: null })
+  expect(data().lifelines[0]).toEqual({ id: lifeline, caption: "利用者" })
 })
 
 test("固定の紙に入らなくなる変更は断る。可変ページなら、改ページして入る", () => {

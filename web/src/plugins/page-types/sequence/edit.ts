@@ -1,15 +1,6 @@
 // シーケンス図の中身の直し方（データを受けて新しいデータを返す純粋な関数。アクションとビューが使う）。
 // シーケンスステップの入る先 into は、くり返し・条件・分岐の区切りの id（無ければ一番外の並び）。できないときは undefined を返す
-import {
-  type Alt,
-  type BlockKind,
-  flatSteps,
-  holdersOf,
-  isArrow,
-  type Section,
-  type Sequence,
-  type Step,
-} from "./steps"
+import { type Alt, type BlockKind, flatSteps, holdersOf, type Section, type Sequence, type Step } from "./steps"
 
 // 並び steps の中の、入る先 into の並びを change で替えた写し（into が無ければ undefined）
 function withList(
@@ -182,11 +173,3 @@ export function moveLifeline(data: Sequence, id: string, index: number): Sequenc
   if (!moving || index > rest.length) return undefined
   return { ...data, lifelines: [...rest.slice(0, index), moving, ...rest.slice(index)] }
 }
-
-// 番号を振る設定のときの、矢印の番号（上から順。1 から）
-export const arrowNumbers = (steps: readonly Step[]): Map<string, number> =>
-  new Map(
-    flatSteps(steps)
-      .filter(isArrow)
-      .map((s, i) => [s.id, i + 1]),
-  )

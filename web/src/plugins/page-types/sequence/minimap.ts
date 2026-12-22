@@ -1,7 +1,7 @@
 // シーケンス図のミニマップの絵: 名前の箱・縦の線・矢印・囲み・処理バー・補足を、並べたとおりに線と四角で描く（紙の座標）
 import type { CoreCatalog, ItemPage, Rect } from "../../../plugin-api"
 import type { GrowSides, MinimapMark, NO_GROW, SettingReader } from "../../base"
-import { BAR_SHIFT, BAR_W } from "./activation"
+import { barRect } from "./activation"
 import { laidPage } from "./layout"
 
 export function sequenceMinimap(
@@ -31,14 +31,7 @@ export function sequenceMinimap(
         line(b.x, bottom, b.x, b.y),
       ]
     }),
-    ...laid.bars.map(b =>
-      box({
-        x: (cx.get(b.lifeline) ?? 0) - BAR_W / 2 + b.level * BAR_SHIFT,
-        y: b.top,
-        w: BAR_W,
-        h: b.bottom - b.top,
-      }),
-    ),
+    ...laid.bars.map(b => box(barRect(b, cx.get(b.lifeline) ?? 0))),
     ...laid.arrows.map(a => line(a.x1, a.y, a.x2, a.y)),
     ...laid.remarks.map(box),
     ...laid.heads.map(box),
