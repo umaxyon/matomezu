@@ -41,7 +41,7 @@ export const INITIAL_WHEEL_TURN: WheelTurnState = { accum: 0, turned: false }
 // ページのタイプ type が、ステージのホイールでバインダのページをめくるか
 export function wheelTurnsPages(catalog: CoreCatalog, type: string): boolean {
   const def = catalog.pageTypes.get(type)
-  if (!def || def.grouping !== "binder") return false
+  if (def?.grouping !== "binder") return false
   const presentation = catalog.presentations.get(def.presentation)
   return presentation !== undefined && presentation.paper !== false && presentation.wheel === "turn-pages"
 }

@@ -103,7 +103,7 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
   const found = useMatomezuState(
     useShallow(s => {
       const bound = openedBinderIn(s, opened)
-      if (!bound || bound.kind !== "reference" || isQuestionType(catalog, bound.pageType))
+      if (bound?.kind !== "reference" || isQuestionType(catalog, bound.pageType))
         return { outermost: null, lineup: null, shown: null }
       return { outermost: bound.outermost, lineup: bound.lineup, shown: bound.current }
     }),
@@ -149,7 +149,7 @@ function LineupPageList() {
   const bound = useMatomezuState(
     useShallow(s => {
       const found = openedBinderIn(s, opened)
-      if (!found || found.kind !== "binder") return { outermost: null, binder: null, pages: null, shown: NO_PAGE }
+      if (found?.kind !== "binder") return { outermost: null, binder: null, pages: null, shown: NO_PAGE }
       return { outermost: found.outermost, binder: found.binder, pages: found.pages, shown: found.current }
     }),
   )
