@@ -2,7 +2,7 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { BOX_PLUGIN } from "."
 import { EditBoxDialog } from "./BoxDialog"
-import { BoxView } from "./BoxView"
+import { BoxView, NestBoxView } from "./BoxView"
 import { BOX, BOX_EDIT_DIALOG, NEST_BOX } from "./box"
 import { HeadingView } from "./HeadingView"
 import { HEADING } from "./heading"
@@ -20,7 +20,7 @@ const BOX_DIALOG_VIEWS = {
 export const BOX_UI = definePluginUi(BOX_PLUGIN, {
   items: {
     [BOX.id]: BOX_ITEM_UI,
-    [NEST_BOX.id]: BOX_ITEM_UI,
+    [NEST_BOX.id]: { ...BOX_ITEM_UI, view: NestBoxView },
     [NOTICE.id]: { view: NoticeView, icon: NOTICE_ICON },
     [HEADING.id]: { view: HeadingView, icon: HEADING_ICON },
   },
