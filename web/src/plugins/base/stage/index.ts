@@ -129,6 +129,9 @@ export const PAGE_OPEN_SPLIT = kit.defineCommand({
   },
 })
 
+// 拡張ポイント PresentationExtras.wheel の型（wheel-pages.ts の declare module）
+import type {} from "./wheel-pages"
+
 export {
   BACKGROUND_EDIT,
   BACKGROUND_END,
