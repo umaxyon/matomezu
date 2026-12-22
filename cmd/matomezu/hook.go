@@ -90,7 +90,7 @@ type hookInput struct {
 	SessionID      string          `json:"session_id"`
 	TranscriptPath string          `json:"transcript_path"`
 	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
-	Model          string          `json:"model"`            // SessionStart のモデル
+	Model          string          `json:"model"`            // SessionStart と、ツールを使い終えた・ターンが終わったフックのモデル
 	Source         string          `json:"source"`           // SessionStart の、会話が始まった訳（compact は会話のコンパクトのあと。sourceCompact）
 	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
