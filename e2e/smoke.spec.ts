@@ -317,19 +317,21 @@ test.describe("ブラウザの言語がポルトガルのポルトガル語の�
 
 test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
   test.use({ locale: "zh-SG" })
-  test("簡体字の画面になり、共通画面の字体は OS 標準を優先する", async ({ page }) => {
+  test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
-    await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
+    // WebKit は字体の名前を引用符なしで返す
+    await expect(page.locator("body")).toHaveCSS("font-family", /^"?Microsoft YaHei UI"?, "?PingFang SC"?/)
   })
 })
 
 test.describe("ブラウザの言語が香港の中国語のとき", () => {
   test.use({ locale: "zh-HK" })
-  test("繁体字の画面になり、共通画面の字体は OS 標準を優先する", async ({ page }) => {
+  test("繁体字の画面になり、matomezu 外観枠の字体の頭に繁体字の字体が来る", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW")
-    await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
+    // WebKit は字体の名前を引用符なしで返す
+    await expect(page.locator("body")).toHaveCSS("font-family", /^"?Microsoft JhengHei UI"?, "?PingFang TC"?/)
   })
 })
 
