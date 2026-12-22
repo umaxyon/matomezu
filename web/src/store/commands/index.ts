@@ -60,6 +60,7 @@ import {
   type ScreenFrame,
   type StageCommandDef,
   UNKNOWN_PERFORMED,
+  withCatalogHidden,
   withPickerOpenable,
   withScreenFrame,
   withUnreadableItems,
@@ -170,7 +171,10 @@ export function screenCommandContext(
     bookAnnotations: id => state.bookAnnotations[id] ?? NONE,
     windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind, clipVersionsOf(catalog)),
   }
-  return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
+  return withCatalogHidden(
+    withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder),
+    state.catalogHidden,
+  )
 }
 
 // 窓 win の、コマンドの文脈に結ぶほかのスクリーンを名指す物（here は呼ばれた場所のスクリーンの id）
@@ -202,26 +206,29 @@ export function commandContext(
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
   const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command, reads)
   const edited = editedPageId(stage, called.folders)
-  return withUnreadableItems(
-    withScreenFrame(
-      withWorkspace(
-        {
-          ...called,
-          stage: stageView(catalog, stage, called.tool === NO_TOOL ? null : called.tool),
-          book,
-          outsideBinder: (entry?.kind === "binder" && shownOutsideBinder(state, entry.id)) || NO_OUTSIDE_BINDER,
-          page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
-          editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
-          history: (entry && state.history[entry.id]) || NO_HISTORY,
-          annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
-        },
-        workspace,
-        stageId,
-        booksWithoutHiddenOf(state.books),
+  return withCatalogHidden(
+    withUnreadableItems(
+      withScreenFrame(
+        withWorkspace(
+          {
+            ...called,
+            stage: stageView(catalog, stage, called.tool === NO_TOOL ? null : called.tool),
+            book,
+            outsideBinder: (entry?.kind === "binder" && shownOutsideBinder(state, entry.id)) || NO_OUTSIDE_BINDER,
+            page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
+            editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
+            history: (entry && state.history[entry.id]) || NO_HISTORY,
+            annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
+          },
+          workspace,
+          stageId,
+          booksWithoutHiddenOf(state.books),
+        ),
+        frameOf(state.window, screen.id),
       ),
-      frameOf(state.window, screen.id),
+      state.unreadableFolder,
     ),
-    state.unreadableFolder,
+    state.catalogHidden,
   )
 }
 

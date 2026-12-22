@@ -4,6 +4,7 @@ import { type ShownListRow, ShownRowsList } from "../base/ui"
 import { FAVORITES_FOLDER } from "."
 import styles from "./FavoritesView.module.css"
 import { kit } from "./kit"
+import { FilledStar } from "./star"
 
 export function FavoritesView() {
   const t = useMessages(kit)
@@ -23,9 +24,7 @@ export function FavoritesView() {
               title={t("Remove from favorites")}
               onClick={() => remove.run({ record: row.shownRow })}
             >
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path d="M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.1l-3.9 2.2.9-4.3-3.3-3 4.4-.5z" fill="currentColor" />
-              </svg>
+              <FilledStar />
             </button>
           )
         }

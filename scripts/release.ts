@@ -10,6 +10,7 @@
 //     release.yml の初めの段が流す（形・前の版より大きいか・main に入っているか / 形だけ）
 import { join } from "node:path"
 import { git, gitOk, mainWorktree } from "./git-main"
+import { INTEGRATION_REF } from "./integration"
 import { PLUGIN_SDK_NAME } from "./npm-pack/manifest"
 import { npmAt, publishedSdk, publishedSdkVersions } from "./npm-pack/registry"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
@@ -18,6 +19,7 @@ import { latestVersion, sdkVersionProblem } from "./release/sdk-version"
 import { tagRelease } from "./release/tag"
 import { doneTicketsOf } from "./release/tickets"
 import {
+  isFullyTested,
   isOnMain,
   latestReleaseTag,
   nextPatchTag,
@@ -57,9 +59,13 @@ if (checked !== undefined) {
 git(repo, "fetch", "--quiet", "--tags", "origin", "main")
 const tip = git(repo, "rev-parse", MAIN)
 const previous = latestReleaseTag(releaseTags(repo))
+const untested = isFullyTested(repo, tip, INTEGRATION_REF)
+  ? undefined
+  : `${MAIN} の先頭 ${tip.slice(0, 8)} は、まだ全部のテストを通していない（テストの読まない md だけの頼みが先に入っている）。テスターが main を進めてから流し直す`
 
 if (process.argv.includes("--draft")) {
   console.log(`${MAIN}: ${tip.slice(0, 8)}`)
+  if (untested) console.log(`注意: ${untested}`)
   console.log(`前の版: ${previous ?? "無し（初めての版）"}`)
   console.log(`次の版（言われなければ）: ${nextPatchTag(previous)}`)
   if (previous === undefined) {
@@ -86,6 +92,7 @@ if (tag === undefined || tag.startsWith("--") || page === undefined)
   fail("usage: bun scripts/release.ts --draft | vX.Y.Z --notes-page <page id> [--raise-reason <why>]")
 const problem = versionProblem(tag as string, previous)
 if (problem) fail(problem)
+if (untested) fail(untested)
 if (git(repo, "ls-remote", "--tags", "origin", `refs/tags/${tag}`) !== "") fail(`${tag} is already on origin`)
 
 const main = mainWorktree(repo) ?? fail("main の worktree が無い（リリースの本文のページは main の開発の常駐から読む）")

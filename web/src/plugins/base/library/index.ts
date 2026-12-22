@@ -82,6 +82,7 @@ export {
   type ShownRow,
   type ShownRowsDef,
 } from "./shown-row-defs"
+export { inShownUnderBackyard } from "./shown-rows"
 export { SHOWN_UNDER_CHECK, shownBackyardsOf } from "./shown-under"
 export {
   LIBRARY_APPEARANCE,

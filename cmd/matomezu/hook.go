@@ -7,7 +7,7 @@ package main
 // AI の側の部品（opencode のプラグインなど）が、その AI のプログラムでの見せ方・渡し方を決める。
 //
 // モデルのフック（model）: AI の SessionStart と PostModelSwitch のフックが標準入力に渡す JSON（session_id と、model か to_model）から、
-// セッションのモデルを常駐に知らせる（参加者の様子に出す）。
+// セッションのモデルを常駐に知らせる（参加者の様子に出す）。Claude Code では、ツールを使い終えた・ターンが終わったフックも知らせる（claudeModelNow）。
 //
 // どちらも、フックが --host で渡す AI のプログラム（Claude Code など）のプロセス id を添える。常駐は、セッション id が変わったとき（/clear など）、
 // 同じプロセス id の参加者に新しいセッション id を結び直す
