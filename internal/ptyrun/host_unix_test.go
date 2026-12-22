@@ -615,3 +615,30 @@ func TestHelloTellsTheRunWasReplaced(t *testing.T) {
 		t.Fatalf("hello after the replace: %+v %v", got, err)
 	}
 }
+
+// 中の MCP の起動の知らせで、開き直した会話を調べてから Noted を呼び、最初のターンの前でも打ち込める。フックの知らせのあとは調べない
+func TestReopenedConversationIsTypedInto(t *testing.T) {
+	ctx := context.Background()
+	asked, noted := make(chan string, 4), make(chan string, 4)
+	_, out, socket := serveHostWith(t, 300*time.Millisecond, Options{
+		Reopened: func(host string) string { asked <- host; return "S1" },
+		Noted:    func(_ Event, _, host string) { noted <- host },
+	})
+	if err := Notify(ctx, socket, EventOther, "", "42"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-noted; got != "42" || len(asked) != 1 {
+		t.Fatalf("noted %q after %d looks", got, len(asked))
+	}
+	go turnAfterEnter(t, out, socket, "S1")
+	if got, err := Type(ctx, socket, "S1", "hello"); err != nil || got != Delivered {
+		t.Fatalf("%s %v, want delivered", got, err)
+	}
+	if err := Notify(ctx, socket, EventOther, "", "42"); err != nil {
+		t.Fatal(err)
+	}
+	<-noted
+	if len(asked) != 1 {
+		t.Fatal("looked again")
+	}
+}

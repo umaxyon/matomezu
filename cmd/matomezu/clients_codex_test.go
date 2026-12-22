@@ -1,7 +1,11 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"testing"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
@@ -69,8 +73,49 @@ func TestCodexMCP(t *testing.T) {
 		watch []string
 	}{{false, "mcp", codexprogram.WatchArgs}, {true, "program", nil}} {
 		got := codexMCP(c.inRun, "/work")
-		if !got.CallSession || got.SessionEndsWith != c.ends || !slices.Equal(got.WatchArgs, c.watch) || got.DevDir != "/work" {
+		if !got.CallSession || got.SessionEndsWith != c.ends || !slices.Equal(got.WatchArgs, c.watch) || got.DevDir != "/work" || len(got.Experimental) == 0 {
 			t.Fatalf("in run %v: %+v", c.inRun, got)
 		}
+	}
+}
+
+// matomezu run が会話を渡した watch は、その会話を今も開いているときだけ、Codex の本体と一緒に終わる物として伝える（同じ引数で起動し直しても、替わった会話は伝えない）
+func TestCodexWatchReopened(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("openFiles reads nothing on Windows")
+	}
+	const first, next = "01a29e03-9ab0-7273-ae5d-8ebc4fb675d3", "01a29e03-9ab0-7273-ae5d-8ebc4fb675d4"
+	dir := t.TempDir()
+	open := func(session string) *os.File {
+		f, err := os.Create(filepath.Join(dir, "rollout-2026-12-22T12-00-00-"+session+".jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { f.Close() })
+		return f
+	}
+	look := func() *openedLook {
+		return codexWatchCmd{Host: strconv.Itoa(os.Getpid()), Opened: first}.watch().Opened
+	}
+	was := open(first)
+	if got := look(); !slices.Equal(got.sessions(), []string{first}) || !got.endWithHost {
+		t.Fatalf("open: %v %v", got.sessions(), got.endWithHost)
+	}
+	open(next)
+	if got := look().sessions(); got != nil {
+		t.Fatalf("both open: %v", got)
+	}
+	was.Close()
+	if got := look().sessions(); got != nil {
+		t.Fatalf("another conversation: %v", got)
+	}
+}
+
+// 共有の常駐でない Codex の会話は伝えない
+func TestCodexWatchNotDaemon(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	bare := codexWatchCmd{Host: "12"}.watch()
+	if got := bare.Opened.sessions(); got != nil || bare.Opened.endWithHost {
+		t.Fatalf("not the daemon: %v %v", got, bare.Opened.endWithHost)
 	}
 }
