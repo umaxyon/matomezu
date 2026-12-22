@@ -1,7 +1,7 @@
 # リリース: git のタグ vX.Y.Z（scripts/release.ts が付けて push する）で、全部の OS の実行ファイルを作り、Windows・macOS・Linux で起動を確かめ、
 # npm に出し（environment release の承認を待つ）、タグの文を本文にして GitHub Releases を作る。
 # 手で起こす回（workflow_dispatch）は試し: 作って起動を確かめるだけで、npm にも Releases にも出さない。
-# pull_request では起こさない（フォークの PR に秘密と id-token を渡さない）。全部のテストは流し直さない（main にはテスターが通した物しか入らない）
+# pull_request では起こさない（フォークの PR に秘密と id-token を渡さない）。全部のテストは流し直さない（タグは scripts/release.ts が、テスターが全部のテストを通した main の先頭にだけ付ける）
 name: release
 
 on:

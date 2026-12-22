@@ -50,6 +50,13 @@ export const releaseTags = (dir: string, except?: string) =>
     .split("\n")
     .filter(t => t !== "" && t !== except && parseReleaseTag(t) !== undefined)
 
+/**
+ * main の先頭 tip が、テスターが全部のテストを通した地点か。integration の first-parent の並びに無ければ、
+ * 全部のテストの前に main に置いた物（merge-request.ts の enterDirect）が乗っている
+ */
+export const isFullyTested = (dir: string, tip: string, integration: string) =>
+  git(dir, "rev-list", "--first-parent", integration).split("\n").includes(tip)
+
 /** コミット commit が、main の ref（origin/main など）に入っているか */
 export const isOnMain = (dir: string, commit: string, mainRef: string) =>
   gitOk(dir, "merge-base", "--is-ancestor", commit, mainRef)
