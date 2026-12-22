@@ -19,12 +19,14 @@ import { useSystemFolderPicked } from "../library/folder-view"
 import { LIBRARY_ENTRY_OPEN } from "../library/open-commands"
 import { ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
+import { useScreenRegionRef } from "../stand/anchor-context"
 import { HelpButton } from "../utils/HelpButton"
+import { joinRefs } from "../utils/join-refs"
 import { useCameNear } from "../utils/useCameNear"
 import { EXAMPLE_COPY_OPEN } from "./commands"
 import styles from "./ExamplesView.module.css"
 import { type Example, examplePage, examplesOf } from "./examples"
-import { typeOfRow } from "./examples-folder"
+import { ALL_EXAMPLES, pickedExamplesOf } from "./examples-folder"
 import { SAMPLE_LOOK_LANDMARK } from "./landmark"
 
 // サムネイルの大きさ（px）
@@ -39,16 +41,24 @@ export function ExamplesView() {
   const picked = useSystemFolderPicked()
   const open = useCommand(LIBRARY_ENTRY_OPEN.id)
   const list = useRef<HTMLDivElement>(null)
+  // 並びはスクロールするので、画面区画を名乗る（鳥ツールで囲んだ所が作例と一緒に動く）
+  const region = useScreenRegionRef(kit.name("examples-list"))
+  const listRef = useMemo(
+    () =>
+      joinRefs<HTMLDivElement>(el => {
+        list.current = el
+      }, region),
+    [region],
+  )
   const typeTitle = (key: MessageKey | undefined) => (key === undefined ? "" : t(key))
   const examples = examplesOf(catalog)
-  const opened = examples.find(e => e.def.id === picked)
-  if (opened) return <ExampleLook example={opened} lang={lang} />
+  const at = pickedExamplesOf(examples, picked)
+  if (at !== ALL_EXAMPLES && "example" in at) return <ExampleLook example={at.example} lang={lang} />
   // タイプの行を選んでいれば、そのタイプだけ
-  const type = typeOfRow(picked)
-  const shown = examples.some(e => e.type === type) ? examples.filter(e => e.type === type) : examples
+  const shown = at === ALL_EXAMPLES ? examples : examples.filter(e => e.type === at.type)
   const types = [...new Set(shown.map(e => e.type))]
   return (
-    <div ref={list} className={styles.list}>
+    <div ref={listRef} className={styles.list}>
       {types.map(type => (
         <section key={type}>
           <h3 className={styles.heading}>{typeTitle(catalog.pageTypes.get(type)?.title)}</h3>
