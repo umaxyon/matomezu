@@ -299,7 +299,7 @@ test("共通のワークフローは直接比較し、郵便が消えたら取�
 async function receiveWorkflow(page: Page, file: object, title: string) {
   const got = await page.request.post("/api/received-for-test", {
     data: {
-      id: "e1",
+      id: crypto.randomUUID(),
       from: { host: HOST, workroom: "" },
       to: { host: "", workroom: "" },
       text: "",
