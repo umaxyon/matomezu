@@ -130,3 +130,48 @@ test("箱の文字は、全部のブロックの装飾を外した文字を改�
   }
   expect(shapesText(TEXT_CATALOG, [box])).toBe("見出し\n一行目\n二行目")
 })
+
+test("内包ボックスのブロックの上下指定は編集で残り、一括指定で消える", () => {
+  const store = sizedStore()
+  const box = "n1"
+  expect(
+    placeBox(store, { at: { x: 100, y: 100 }, props: { textPadding: "compact", vAlign: "top" } }, "名前", ON).ok,
+  ).toBe(true)
+  const added = store.actions.perform(
+    "@matomezu/box:block-add",
+    { box, props: { text: "IP", vAlign: "bottom", align: "right" } },
+    ON,
+  )
+  expect(added.ok).toBe(true)
+  if (!added.ok || typeof added.result === "symbol") throw new Error("missing block")
+  const block = added.result.block
+  const update = (props: object) => store.actions.perform("@matomezu/box:block-update", { box, block, props }, ON)
+  const last = () => (shape(store, box) as { blocks: object[] }).blocks.at(-1)
+  expect(update({ text: "172.16.0.0/24" }).ok).toBe(true)
+  expect(last()).toMatchObject({ align: "right", vAlign: "bottom" })
+  expect(update({ vAlign: "middle" }).ok).toBe(false)
+  expect(update({ vAlign: null }).ok).toBe(true)
+  expect(last()).not.toHaveProperty("vAlign")
+  expect(update({ vAlign: "bottom" }).ok).toBe(true)
+  expect(store.actions.perform("@matomezu/box:align-blocks", { box, vAlign: "top" }, ON).ok).toBe(true)
+  expect(last()).not.toHaveProperty("vAlign")
+  expect(last()).toMatchObject({ text: "172.16.0.0/24", align: "right" })
+})
+
+test("上下1行ずつが入る高さで一括指定すると区切り線の分まで伸びる", () => {
+  const store = sizedStore()
+  const blocks = [
+    { id: "a", text: "A", align: "left" as const },
+    { id: "b", text: "B", align: "left" as const, vAlign: "bottom" },
+  ]
+  const h = 2 * (BOX_LOOK.border + BOX_LOOK.padY + BOX_LOOK.line)
+  expect(placeBox(store, { at: { x: 100, y: 100 }, w: 120, h, content: { blocks } }, "", ON).ok).toBe(true)
+  expect(shape(store, "n1").h).toBe(h)
+  expect(store.actions.perform("@matomezu/box:align-blocks", { box: "n1", vAlign: "top" }, ON).ok).toBe(true)
+  expect(shape(store, "n1").h).toBe(
+    headHeight(
+      blocks.map(({ vAlign: _side, ...b }) => b),
+      120,
+    ),
+  )
+})
