@@ -7,14 +7,18 @@ import (
 	"fmt"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alecthomas/kong"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/process"
 )
 
@@ -168,5 +172,32 @@ func TestDeliverCommandFromTheCommandLine(t *testing.T) {
 	}
 	if got := deliverCommand(c.MCP.Deliver); strings.Join(got, " ") != "/bin/m codex deliver" {
 		t.Fatalf("mcp = %q", got)
+	}
+}
+
+// 起動したときの会話は、受け取られるまで伝え、一度受け取られたら、つなぎ直しても伝えない。今の会話はつなぐたびに伝える
+func TestTellOpened(t *testing.T) {
+	var got []aiwire.Opened
+	status := http.StatusInternalServerError
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var o aiwire.Opened
+		_ = json.NewDecoder(r.Body).Decode(&o)
+		got = append(got, o)
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	s := &home.Server{URL: srv.URL + "/"}
+	c := &watchCmd{Host: "42", Opened: &openedLook{sessions: func() []string { return []string{"S1"} }, waits: []time.Duration{0}, atStart: true, endWithHost: true}}
+	c.tellOpened(t.Context(), s)
+	status = http.StatusOK
+	c.tellOpened(t.Context(), s)
+	c.tellOpened(t.Context(), s)
+	if len(got) != 2 || got[1].Host != "42" || !slices.Equal(got[1].Sessions, []string{"S1"}) || !got[1].EndWithHost {
+		t.Fatalf("at start: %+v", got)
+	}
+	c.Opened.atStart = false
+	c.tellOpened(t.Context(), s)
+	if len(got) != 3 {
+		t.Fatalf("now: %+v", got)
 	}
 }

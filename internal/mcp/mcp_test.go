@@ -903,3 +903,20 @@ func TestExeReplacedGoesWithTheCallsAfterTheReplace(t *testing.T) {
 		t.Fatalf("headers = %v", api.headers)
 	}
 }
+
+// capabilities.experimental は、名乗る物があるときだけ載せる
+func TestInitializeDeclaresExperimentalOnlyWhenGiven(t *testing.T) {
+	const ask = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n"
+	for _, c := range []struct {
+		given map[string]any
+		want  bool
+	}{{nil, false}, {map[string]any{"x/y": map[string]any{"z": false}}, true}} {
+		var out strings.Builder
+		if err := Serve(strings.NewReader(ask), &out, nil, Options{Experimental: c.given}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), `"experimental":{"x/y":{"z":false}}`); got != c.want || strings.Contains(out.String(), "experimental") != c.want {
+			t.Fatalf("given %v: %s", c.given, out.String())
+		}
+	}
+}

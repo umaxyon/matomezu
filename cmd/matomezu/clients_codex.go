@@ -41,7 +41,7 @@ type codexMCPCmd struct{}
 // codexMCP は、Codex の MCP のコマンド: matomezu run の中で、matomezu run が watch を持つか（inRun）、プラグインを入れた元のフォルダ devDir。
 // どちらでも呼び出しの会話の id を添える（CallSession）: 会話を resume で開き直すと MCP が立て直され、join で受けた参加の id を失うため
 func codexMCP(inRun bool, devDir string) mcpCmd {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, MetaModel: codexprogram.MetaModel, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), CallSession: true, Experimental: codexprogram.Experimental, MetaModel: codexprogram.MetaModel, DevDir: devDir, WatchArgs: codexprogram.WatchArgs, AdeWorkspace: adeWorkspaceName, JoinedMax: codexprogram.JoinedMax, StoppedFix: codexHooksStoppedFix}
 	if inRun {
 		c.SessionEndsWith, c.WatchArgs = codexSessionEndsWith(codexsessionend.WatchInRun()), nil
 	}
@@ -141,6 +141,10 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
+	if run.host != "" {
+		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
+		go run.notify(string(ptyrun.EventOther), "")
+	}
 	return c.Run()
 }
 
@@ -150,13 +154,37 @@ func codexDeliver() []string {
 }
 
 type codexWatchCmd struct {
-	Host string `required:"" help:"Process id of the Codex whose conversations get the notices."`
+	Host   string `required:"" help:"Process id of the Codex whose conversations get the notices."`
+	Opened string `help:"Session id of the conversation that Codex reopened (matomezu run gives it). Without it, the conversations are read from the app-server when --host is one."`
 }
 
 // Run は、Codex のプロセス Host の起こす知らせを、その会話に渡す
 func (c codexWatchCmd) Run() error {
 	codexDev()
-	return (&watchCmd{Host: c.Host, Deliver: codexDeliver()}).Run()
+	return c.watch().Run()
+}
+
+// watch は、Codex のプロセス Host の起こす知らせの watch
+func (c codexWatchCmd) watch() *watchCmd {
+	look := &openedLook{sessions: func() []string { return codexLoaded(c.Host) }, waits: codexprogram.OpenedWaits}
+	if c.Opened != "" {
+		look.sessions, look.atStart = func() []string { return []string{c.Opened} }, true
+		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
+	}
+	return &watchCmd{Host: c.Host, Deliver: codexDeliver(), Opened: look}
+}
+
+// codexLoaded は、Codex のプロセス host が共有の常駐（制御ソケットの app-server）なら、今持っている会話の id（違うか、確かめられなければ空:
+// ほかの常駐の会話を host の物と取り違えないように）
+func codexLoaded(host string) []string {
+	home := codexprogram.Home()
+	if codexprogram.DaemonPID(home) != host {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	loaded, _ := codexdeliver.Loaded(ctx, codexdeliver.SocketPath(home), version)
+	return loaded
 }
 
 type codexHookCmd struct {
@@ -321,6 +349,7 @@ func (codexModelCmd) Run() error {
 var codexRun = &ptyProgram{
 	command:     codexprogram.RunCommand,
 	watch:       codexprogram.WatchArgs,
+	reopened:    func(host string) string { return codexprogram.OpenedConversation(openFiles(host)) },
 	clears:      codexprogram.ClearCommands,
 	keeps:       codexprogram.KeepCommands,
 	promptShown: codexprogram.PromptShown,

@@ -69,8 +69,21 @@ func TestCodexMCP(t *testing.T) {
 		watch []string
 	}{{false, "mcp", codexprogram.WatchArgs}, {true, "program", nil}} {
 		got := codexMCP(c.inRun, "/work")
-		if !got.CallSession || got.SessionEndsWith != c.ends || !slices.Equal(got.WatchArgs, c.watch) || got.DevDir != "/work" {
+		if !got.CallSession || got.SessionEndsWith != c.ends || !slices.Equal(got.WatchArgs, c.watch) || got.DevDir != "/work" || len(got.Experimental) == 0 {
 			t.Fatalf("in run %v: %+v", c.inRun, got)
 		}
+	}
+}
+
+// matomezu run が会話を渡した watch は、その会話だけを、Codex の本体と一緒に終わる物として伝える。共有の常駐でない Codex の会話は伝えない
+func TestCodexWatchOpened(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	given := codexWatchCmd{Host: "12", Opened: "S1"}.watch()
+	if got := given.Opened.sessions(); !slices.Equal(got, []string{"S1"}) || !given.Opened.endWithHost || !given.Opened.atStart {
+		t.Fatalf("given: %v %v", got, given.Opened.endWithHost)
+	}
+	bare := codexWatchCmd{Host: "12"}.watch()
+	if got := bare.Opened.sessions(); got != nil || bare.Opened.endWithHost || bare.Opened.atStart {
+		t.Fatalf("not the daemon: %v %v", got, bare.Opened.endWithHost)
 	}
 }
