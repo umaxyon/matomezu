@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
@@ -299,4 +299,23 @@ test("単体のテストは、まとめて流すときも落ちたテストを�
   expect(limits).toHaveLength(1)
   expect(again.map(limit)).toEqual([limits])
   expect(limit(unit?.cmd ?? [])).toEqual(limits)
+})
+
+test("全部のテストの単体の段は、Claude Code の中で流しても、通ったテストの時間を unit.log に残す", async () => {
+  const unit = STEPS.light.find(s => s.step === "unit")
+  if (!unit) throw new Error("unit の段が無い")
+  const d = tmp()
+  writeFileSync(join(d, "a.test.ts"), 'import { test } from "bun:test"\ntest("small", () => Bun.sleep(5))\n')
+  // PATH の bun は、版の指定が無い一時フォルダでは起動しないことがある（asdf など）ので、今の bun を使う
+  const cmd = [process.execPath, ...unitCmd(["a.test.ts"], 2).slice(1)]
+  const before = process.env.CLAUDECODE
+  process.env.CLAUDECODE = "1"
+  try {
+    const r = await runStep({ ...unit, cmd, memGB: undefined }, d, d)
+    expect(r.ok).toBe(true)
+  } finally {
+    if (before === undefined) delete process.env.CLAUDECODE
+    else process.env.CLAUDECODE = before
+  }
+  expect(readFileSync(join(d, "unit.log"), "utf8")).toMatch(/^\(pass\) small \[[\d.]+ms\]$/m)
 })

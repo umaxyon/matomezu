@@ -1,4 +1,4 @@
-// タスクボードの見せ方の決め事（taskboard/board の shown.ts・sort.ts・maximize.ts）・カレントチケットの判定（current-work の isCurrentFor と、作業の様子の workroomActivity）・チケットの番号と担当（ticket/label.ts・assignees.ts）と、利用者の設定 2 つ（board/user-settings.ts）
+// タスクボードの見せ方の決め事（taskboard/board の shown.ts・sort.ts・maximize.ts）・カレントチケットの判定（current-work の canBecomeCurrent・staysCurrent と、作業の様子の workroomActivity）・チケットの番号と担当（ticket/label.ts・assignees.ts）と、利用者の設定 2 つ（board/user-settings.ts）
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
@@ -26,7 +26,8 @@ import {
 } from "../../../web/src/plugins/taskboard/board/shown"
 import { DEFAULT_SORT, type SortRules, sortTickets } from "../../../web/src/plugins/taskboard/board/sort"
 import { PROJECT_ORDER, SHOWN_PROJECTS } from "../../../web/src/plugins/taskboard/board/user-settings"
-import { CURRENT_WORK, isCurrentFor } from "../../../web/src/plugins/taskboard/current-work"
+import { CURRENT_WORK } from "../../../web/src/plugins/taskboard/current-work"
+import { canBecomeCurrent, staysCurrent } from "../../../web/src/plugins/taskboard/current-work/work"
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET, type Ticket } from "../../../web/src/plugins/taskboard/ticket"
 import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees"
@@ -233,12 +234,35 @@ test("カレントチケットになれるのは、担当に入っていて作�
     ],
   })
   const closed = project("p2", { ...working, id: "p2", closed: true })
-  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r2", "r1"] }), "r1", working)).toBe(true)
-  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r2"] }), "r1", working)).toBe(false)
-  expect(isCurrentFor(ticket("T1", { lane: "todo", assignees: ["r1"] }), "r1", working)).toBe(false)
-  expect(isCurrentFor(ticket("T1", { lane: "unsorted", assignees: ["r1"] }), "r1", working)).toBe(false)
-  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"] }), "r1", NO_RECORD)).toBe(false)
-  expect(isCurrentFor(ticket("T1", { lane: "doing", assignees: ["r1"], project: "p2" }), "r1", closed)).toBe(true)
+  expect(canBecomeCurrent(ticket("T1", { lane: "doing", assignees: ["r2", "r1"] }), "r1", working)).toBe(true)
+  expect(canBecomeCurrent(ticket("T1", { lane: "doing", assignees: ["r2"] }), "r1", working)).toBe(false)
+  expect(canBecomeCurrent(ticket("T1", { lane: "todo", assignees: ["r1"] }), "r1", working)).toBe(false)
+  expect(canBecomeCurrent(ticket("T1", { lane: "unsorted", assignees: ["r1"] }), "r1", working)).toBe(false)
+  expect(canBecomeCurrent(ticket("T1", { lane: "doing", assignees: ["r1"] }), "r1", NO_RECORD)).toBe(false)
+  expect(canBecomeCurrent(ticket("T1", { lane: "doing", assignees: ["r1"], project: "p2" }), "r1", closed)).toBe(true)
+})
+
+test("カレントチケットのままなのは、作業中のレーンから右へ完了のレーンの手前まで（完了が左か無ければ右の全部。未分類と無いレーンは違う）で、カレントワークが指していて担当に入っている間", () => {
+  const row = (id: string) => ({ kind: "lane" as const, id, name: id, prompt: "", cardSize: "inherit" as const })
+  const unsorted = { kind: "unsorted" as const, shown: true }
+  const order = [row("todo"), row("doing"), unsorted, row("test"), row("done"), row("after")]
+  const p = project("p1", { workingLane: "doing", doneLane: "done", lanes: order })
+  const { doneLane: _done, ...noDone } = p
+  const { workingLane: _working, ...noWorking } = p
+  const doneLeft = project("p1", { ...p, lanes: [row("done"), row("todo"), row("doing"), unsorted, row("after")] })
+  const lanesOf = (q: typeof p) =>
+    ["todo", "doing", "unsorted", "test", "done", "after", "gone"].filter(lane =>
+      staysCurrent({ id: "r1", ticket: "T1" }, ticket("T1", { lane, assignees: ["r1"] }), q),
+    )
+  expect(lanesOf(p)).toEqual(["doing", "test"])
+  expect(lanesOf(noDone)).toEqual(["doing", "test", "done", "after"])
+  expect(lanesOf(doneLeft)).toEqual(["doing", "after"])
+  expect(lanesOf(noWorking)).toEqual([])
+  const testing = ticket("T1", { lane: "test", assignees: ["r1"] })
+  expect(staysCurrent({ id: "r1", ticket: "T2" }, testing, p)).toBe(false)
+  expect(staysCurrent({ id: "r2", ticket: "T1" }, testing, p)).toBe(false)
+  expect(staysCurrent({ id: "r1", ticket: "T1" }, testing, NO_RECORD)).toBe(false)
+  expect(canBecomeCurrent(testing, "r1", p)).toBe(false)
 })
 
 test("1 つのレーンが完了と作業中を兼ねない（プロジェクトの形が断る）", () => {

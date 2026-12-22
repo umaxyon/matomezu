@@ -43,7 +43,7 @@ export const FOLLOW_TICKETS: FollowStepDef<typeof TICKET.id> = {
   },
 }
 
-// プロジェクトのレーンが変わったら（作業中のレーンを替えた、レーンを消した）: 同じ決まりで、そのプロジェクトのチケットを指すカレントワークと、
+// プロジェクトのレーンが変わったら（作業中のレーンか完了のレーンを替えた、レーンを並べ替えた・消した）: 同じ決まりで、そのプロジェクトのチケットを指すカレントワークと、
 // そのプロジェクトのチケットが新しくカレントチケットになれたワークルームのカレントワークを選び直す
 export const FOLLOW_PROJECT_LANES: FollowStepDef<typeof PROJECT.id> = {
   watches: PROJECT.id,
@@ -71,7 +71,9 @@ export const FOLLOW_PROJECT_LANES: FollowStepDef<typeof PROJECT.id> = {
 const lanesChanged = (before: Project | typeof NO_RECORD, after: Project | typeof REMOVED): boolean =>
   before !== NO_RECORD &&
   after !== REMOVED &&
-  (before.workingLane !== after.workingLane || JSON.stringify(before.lanes) !== JSON.stringify(after.lanes))
+  (before.workingLane !== after.workingLane ||
+    before.doneLane !== after.doneLane ||
+    JSON.stringify(before.lanes) !== JSON.stringify(after.lanes))
 
 // チケットの変わりが、ロックの掛け外しだけか
 function lockOnly(before: Ticket | typeof NO_RECORD, after: Ticket | typeof REMOVED): boolean {
