@@ -268,7 +268,7 @@ test("ワークフローの郵便から取り込み先を選び、比較後に�
   await expect(dialog).toContainText("郵便 · taro")
   await expect(dialog).toContainText("作業後に報告してください")
   const stored = () => storedRecords(page.request, "@matomezu/workflow:workflow")
-  expect(await stored()).toHaveLength(0)
+  expect(await stored()).toMatchObject([{ review: "both", prompts: [] }])
   await dialog.getByRole("button", { name: "取り込む", exact: true }).click()
   await expect.poll(stored).toMatchObject([{ source: { sender: "taro" }, prompts: file.settings.prompts }])
 })

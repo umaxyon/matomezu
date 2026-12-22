@@ -7,7 +7,7 @@ import type { ContextUse, ParticipantLive } from "../../../store/state"
 import type { Participant, Workroom } from "."
 import type { WorkroomActivity } from "./activity"
 import { NO_CONTEXT_USE } from "./context-gauge"
-import { shownModel } from "./live"
+import { NO_EFFORT, shownModel } from "./live"
 import { NOT_CALLED, occupantOf } from "./workroom"
 
 export { NOT_CALLED }
@@ -32,6 +32,7 @@ export interface WorkroomRow {
   state: WorkroomState
   admin: boolean
   model: string | typeof NO_MODEL // 画面に出すモデル（AI のフックが知らせた今のモデルを、参加を頼んだときのモデルより先に。空室なら NO_MODEL）
+  effort: string | typeof NO_EFFORT // モデルの effort（AI のフックが知らせた物。空室か、分からなければ NO_EFFORT）
   branch: string | typeof NO_BRANCH // git のブランチ（知らされた参加者だけ。ほかは NO_BRANCH）
   aiUi: string | typeof NO_AI_UI // AI の UI（参加を頼んだ AI が添えた物。頼み直しで書き換わる。空室か、添えなければ NO_AI_UI）
   calledAt: string | typeof NOT_CALLED // 参加者が最後に呼ばれた時刻（呼ばれていなければ NOT_CALLED）
@@ -98,6 +99,7 @@ export function workroomRows(input: {
             : "preparing",
       admin: room.id === input.admin,
       model: participant ? shownModel(participant, live) : NO_MODEL,
+      effort: live?.effort ? live.effort : NO_EFFORT,
       branch: live?.branch ? live.branch : NO_BRANCH,
       aiUi: participant?.aiUi ?? NO_AI_UI,
       calledAt: calledAt ? calledAt : NOT_CALLED,

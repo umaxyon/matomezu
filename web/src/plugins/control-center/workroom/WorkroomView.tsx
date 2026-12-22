@@ -3,7 +3,16 @@
 // 情報の列の右下に、ノートを直して会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
 // 空室なら、名前と（空室）と、管理者の部屋なら王冠と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
-import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../../base"
+import {
+  aiUiText,
+  modelText,
+  NO_AI_UI,
+  NO_BRANCH,
+  NO_MODEL,
+  NO_OCCUPANT,
+  NOT_CALLED,
+  type WorkroomRow,
+} from "../../base"
 import {
   CrownIcon,
   Elapsed,
@@ -160,7 +169,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
             </>
           ) : null}
           <dt>{t("Model:")}</dt>
-          <dd>{row.model !== NO_MODEL ? row.model : ""}</dd>
+          <dd>{row.model !== NO_MODEL ? modelText(row.model, row.effort) : ""}</dd>
           <dt>{t("Environment:")}</dt>
           <dd>{participant !== NO_OCCUPANT ? participant.env : ""}</dd>
           <AiUiFact aiUi={row.aiUi} />

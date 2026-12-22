@@ -11,7 +11,7 @@ import { actionCtx, newStore } from "../../support"
 
 test("利用者が確認した設定だけを重複なく送り、宛先や取り込み元を相手に渡さない", () => {
   const x = world()
-  const args = { id: x.project, expected: snapshot(empty(x.project)), hosts: ["a", "b", "a"] }
+  const args = { id: x.project, expected: snapshot({ ...empty(x.project), review: "both" }), hosts: ["a", "b", "a"] }
   expect(x.act(ai(x.a), SEND.id, args).ok).toBe(false)
   expect(x.act(USER, SEND.id, { ...args, expected: "stale" }).ok).toBe(false)
   expect(x.act(USER, SEND.id, { ...args, hosts: [] }).ok).toBe(false)
@@ -20,7 +20,7 @@ test("利用者が確認した設定だけを重複なく送り、宛先や取�
     ok: true,
     payloads: ["a", "b"].map(hostId => ({
       to: { hostId, receiver: RECEIVE.id },
-      args: { file: exported(empty(x.project)) },
+      args: { file: exported({ ...empty(x.project), review: "both" }) },
       undelivered: { receiver: UNDELIVERED.id },
     })),
   })

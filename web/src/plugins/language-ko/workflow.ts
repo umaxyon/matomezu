@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const KO_WORKFLOW = {
+  "@matomezu/workflow:Both help":
+    "반영 전에 질문에서 변경 내용을 확인하고, 반영한 뒤에 종료 요청에서 완료를 확인합니다.",
   "@matomezu/workflow:Mail": "우편",
   "@matomezu/workflow:Send": "보내기",
   "@matomezu/workflow:Workflow mail": "워크플로 설정",
@@ -113,7 +115,7 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:receive": "티켓을 받았을 때",
   "@matomezu/workflow:ask": "사용자에게 질문",
   "@matomezu/workflow:answer": "답변을 받았을 때",
-  "@matomezu/workflow:build": "구현 및 검증",
+  "@matomezu/workflow:build": "구현 및 테스트",
   "@matomezu/workflow:review": "검토 요청",
   "@matomezu/workflow:deliver": "반영",
   "@matomezu/workflow:stall": "작업이 멈췄을 때",
@@ -124,7 +126,7 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:message": "다른 AI의 요청",
   "@matomezu/workflow:before": "반영 전",
   "@matomezu/workflow:after": "반영 후",
-  "@matomezu/workflow:both": "둘 다",
+  "@matomezu/workflow:both": "반영 전과 후",
   "@matomezu/workflow:never": "검토 안 함",
   "@matomezu/workflow:Common": "모든 프로젝트 공통",
   "@matomezu/workflow:Default": "기본",
@@ -143,10 +145,10 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Guards": "matomezu가 지키는 것",
   "@matomezu/workflow:reportChecks": "확인한 것·확인하지 않은 것을 쓰지 않은 확인은 AI에게 다시 쓰게 함",
   "@matomezu/workflow:reportChecks help":
-    "AI가 OK를 요청할 때는 확인한 것과 확인하지 않은 것을 나열합니다. 나열하지 않으면 matomezu가 거절하고 AI가 다시 씁니다.",
+    "종료 요청에는 확인한 내용과 확인하지 못한 내용을 적어야 합니다. 반영 전 질문에는 항상 스크린샷이나 보고가 필요합니다.",
   "@matomezu/workflow:stopUnaskedClose": "사용자의 OK 없이 AI가 완료하는 것을 막음",
   "@matomezu/workflow:stopUnaskedClose help":
-    "AI는 확인에 사용자가 OK를 누른 뒤에만 티켓을 완료할 수 있습니다. 사용자는 직접 완료할 수 있습니다. 확인을 받지 않을 때는 효과가 없습니다.",
+    "반영 전에만 확인하면 승인 후 AI가 티켓을 완료할 수 있습니다. 최종 확인이 있으면 사용자가 완료합니다. 확인을 받지 않으면 적용되지 않습니다.",
   "@matomezu/workflow:worktreeNudge": "다른 AI가 있는 worktree를 편집하면 두 AI 모두에게 알림",
   "@matomezu/workflow:worktreeNudge help":
     "다른 AI가 작업 중인 worktree를 AI가 편집하면, 편집한 AI와 상대 AI에게 서로 확인하라고 matomezu가 알립니다. 편집은 막지 않습니다.",

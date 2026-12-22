@@ -1,6 +1,8 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const DE_WORKFLOW = {
+  "@matomezu/workflow:Both help":
+    "Prüfe vor der Übergabe die Änderungen in einer Frage und bestätige danach den Abschluss in einer Abschlussanfrage.",
   "@matomezu/workflow:Mail": "Post",
   "@matomezu/workflow:Send": "Senden",
   "@matomezu/workflow:Workflow mail": "Workflow-Einstellungen",
@@ -113,7 +115,7 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:receive": "Ticket zugewiesen",
   "@matomezu/workflow:ask": "Benutzer fragen",
   "@matomezu/workflow:answer": "Antwort erhalten",
-  "@matomezu/workflow:build": "Umsetzen und prüfen",
+  "@matomezu/workflow:build": "Implementieren und testen",
   "@matomezu/workflow:review": "Prüfung anfordern",
   "@matomezu/workflow:deliver": "Übernehmen",
   "@matomezu/workflow:stall": "Arbeit stockt",
@@ -124,7 +126,7 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:message": "Anfrage einer anderen KI",
   "@matomezu/workflow:before": "Vor der Übergabe",
   "@matomezu/workflow:after": "Nach der Übergabe",
-  "@matomezu/workflow:both": "Beides",
+  "@matomezu/workflow:both": "Vor und nach der Übergabe",
   "@matomezu/workflow:never": "Keine Prüfung",
   "@matomezu/workflow:Common": "Für alle Projekte",
   "@matomezu/workflow:Default": "Standard",
@@ -143,10 +145,10 @@ export const DE_WORKFLOW = {
   "@matomezu/workflow:Guards": "Was matomezu sicherstellt",
   "@matomezu/workflow:reportChecks": "Unvollständige Prüfanfragen von der KI neu schreiben lassen",
   "@matomezu/workflow:reportChecks help":
-    "Wenn die KI dein OK erbittet, muss sie auflisten, was sie geprüft hat und was nicht. Ohne die Listen lehnt matomezu die Anfrage ab, und die KI schreibt sie neu.",
+    "Abschlussanfragen müssen geprüfte und ungeprüfte Punkte nennen. Fragen vor der Übergabe erfordern immer ein Bildschirmfoto oder einen Bericht.",
   "@matomezu/workflow:stopUnaskedClose": "Verhindern, dass die KI ohne dein OK abschließt",
   "@matomezu/workflow:stopUnaskedClose help":
-    "Eine KI kann ein Ticket erst abschließen, nachdem du bei ihrer Prüfanfrage OK gedrückt hast. Du kannst es weiterhin selbst abschließen. Ohne Prüfungen wirkungslos.",
+    "Bei alleiniger Prüfung vor der Übergabe darf die KI das Ticket nach der Freigabe abschließen. Bei einer abschließenden Prüfung schließt du es ab. Ohne Prüfung wirkungslos.",
   "@matomezu/workflow:worktreeNudge":
     "Beide KIs benachrichtigen, wenn eine KI einen Worktree bearbeitet, in dem eine andere KI ist",
   "@matomezu/workflow:worktreeNudge help":

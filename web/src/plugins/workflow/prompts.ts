@@ -55,8 +55,11 @@ export function initial(s: Settings, scene: Scene): string {
     if (git === "none")
       return `After verifying the work, ${REQUEST} Include the result in this request. The user's OK completes the ticket. Do not send a separate report.`
     if (review === "after") return `After ${delivery(s)}, ${REQUEST}`
-    const then = `After the OK, proceed to ${delivery(s)}, then ${review === "both" ? "ask again with close-request-open" : "complete the ticket"}. If unable to deliver, withdraw the request with a reason.`
-    return `${BEFORE[git]}, ${REQUEST} ${then}`
+    const then =
+      review === "both"
+        ? "ask with close-request-open (checked, unchecked, result, where to look) and wait for OK to close."
+        : "use ticket-complete with report. One completion mail is automatic."
+    return `${BEFORE[git]}, use question-ask with review and one question, no choices. Show actual UI via screenshot scrap (review.kind=screen), document excerpt (kind=document, excerpt), or checks and results (kind=process, checked, result). Wait for explicit delivery approval. For changes, fix, test and show again. After the OK, proceed to ${delivery(s)}, verify success, then ${then}`
   }
   if (scene === "deliver") {
     const wait = review === "before" || review === "both"

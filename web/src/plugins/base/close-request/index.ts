@@ -203,12 +203,12 @@ function okayedText(id: string, afterOk: AfterOk, closeAction?: string): string 
 }
 
 // 参加した AI に、参加を伝える文で先に伝える（aiJoinedHint）: 作業を閉じてよいかは、郵便や問いでなくクローズリクエストで聞く
-const JOINED_HINT = `When you have finished your current work (or before delivering it, when your project's workflow tells so), ask the user whether it may be closed with ${kit.name("close-request-open")}, not with a mail (${kit.name("mail-send")}) or @matomezu/question:question-ask.`
+const JOINED_HINT = `Follow the workflow for delivery approval. When it calls for asking whether your work may be closed, use ${kit.name("close-request-open")}, not a mail (${kit.name("mail-send")}) or @matomezu/question:question-ask.`
 
 export const CLOSE_REQUEST_OPEN = kit.defineAction({
   id: "close-request-open",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, in Markdown, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. The work's plugins (such as the project's workflow) may ask for more: then the user's button is OK instead of closing, and you are told to deliver the work and then close it (or ask again); give checked and unchecked (what you checked and what you did not, each a list of short lines) when they ask for them. The user may ask for changes instead: the close request is withdrawn and you are told what to change. Returns the close request's id. Refused when your workroom has no current work, when its kind of work cannot be closed this way, while your workroom has a close request asking, and while the user's OK for the work waits for you to close it.`,
+  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, in Markdown, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. The work's plugins (such as the project's workflow) may ask for more: then the user's button is OK instead of closing, and you are told to deliver the work and then close it (or ask again); give checked and unchecked (what you checked and what you did not, each a list of short lines) when they ask for them. The user may ask for changes instead: the close request is withdrawn and you are told what to change. Returns the close request's id. For pre-delivery review use @matomezu/question:question-ask with review and wait for approval. Refused if that approval is missing or the workflow only asks before delivery, when your workroom has no current work, when its kind of work cannot be closed this way, while your workroom has a close request asking, and while the user's OK for the work waits for you to close it.`,
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
   // 自分のワークルーム（今の作業の写し work）と、そのワークルームのクローズリクエスト（索引キーだけ）と、郵便を足すのに読む物（郵便箱の索引キーも）
@@ -274,8 +274,10 @@ function closeRequestOpened(
       declined: `the user already pressed OK on close request ${idInText(toClose.id)}: deliver your current work and close it, or withdraw that close request (close-request-withdraw) with its reason`,
     }
   const rules = rulesOf?.(room.work) ?? { afterOk: "close" as const, asksChecks: false }
-  const afterOk: AfterOk = okayed.some(r => r.afterOk === "ask-again") ? "close" : rules.afterOk
+  const again = okayed.some(r => r.afterOk === "ask-again")
+  const afterOk: AfterOk = again ? "close" : rules.afterOk
   if (rules.refusal !== undefined) return { declined: rules.refusal }
+  if (rules.deliveryRequired && !again) return { declined: rules.deliveryRequired }
   if (rules.asksChecks && (args.checked === undefined || args.unchecked === undefined))
     return {
       declined:
