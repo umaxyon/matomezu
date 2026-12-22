@@ -168,10 +168,24 @@ func (c codexWatchCmd) Run() error {
 func (c codexWatchCmd) watch() *watchCmd {
 	look := &openedLook{sessions: func() []string { return codexLoaded(c.Host) }, waits: codexprogram.OpenedWaits}
 	if c.Opened != "" {
-		look.sessions, look.atStart = func() []string { return []string{c.Opened} }, true
+		look.sessions = func() []string { return codexStillOpen(c.Host, c.Opened) }
 		look.endWithHost = codexsessionend.WatchInRun() == codexsessionend.Program
 	}
 	return &watchCmd{Host: c.Host, Deliver: codexDeliver(), Opened: look}
+}
+
+// codexStillOpen は、会話を 1 つずつしか持たない Codex のプロセス host が、起動のときに開き直した会話 session を今も開いていれば、その id
+// （ほかの会話に替わったか、確かめられなければ空: 本体の入れ替えで起動し直した watch も、起動のときの引数を持ち続ける）
+func codexStillOpen(host, session string) []string {
+	if codexReopened(host) != session {
+		return nil
+	}
+	return []string{session}
+}
+
+// codexReopened は、会話を 1 つずつしか持たない Codex のプロセス host が今開いている、前のターンのある会話の id（無ければ空）
+func codexReopened(host string) string {
+	return codexprogram.OpenedConversation(openFiles(host))
 }
 
 // codexLoaded は、Codex のプロセス host が共有の常駐（制御ソケットの app-server）なら、今持っている会話の id（違うか、確かめられなければ空:
@@ -351,7 +365,7 @@ func (codexModelCmd) Run() error {
 var codexRun = &ptyProgram{
 	command:     codexprogram.RunCommand,
 	watch:       codexprogram.WatchArgs,
-	reopened:    func(host string) string { return codexprogram.OpenedConversation(openFiles(host)) },
+	reopened:    codexReopened,
 	clears:      codexprogram.ClearCommands,
 	keeps:       codexprogram.KeepCommands,
 	promptShown: codexprogram.PromptShown,
