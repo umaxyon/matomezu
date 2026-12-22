@@ -2,7 +2,7 @@
 // 1 回押すと選び（ツリーのフォルダ・ブック・バインダは、中身の一覧にその中身を出す）、2 回押すと開く（フォルダは中へ入り、ブックとその中のページ・バインダは窓に出す）。
 // ブックスクリーンに開く行（ページの在るブック・ワーカーブックと、ブックの中のページ）は、1 回押すと選んで「開く／分割で開く」を出し、2 回押すと全画面で開く（「画面を分割」で出した書庫のスクリーンでは出さない）。
 // ゴミ箱は、ツリーでは中を出さず、中身の一覧に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
-import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react"
+import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { namingOf } from "../../../core/entry-titles"
@@ -29,6 +29,7 @@ import { EmojiText } from "../text/EmojiText"
 import { TextField } from "../text/TextField"
 import { LIBRARY_NEW_LANDMARK } from "../usage-tour/page-tour-landmarks"
 import { IconButton } from "../utils/IconButton"
+import { joinRefs } from "../utils/join-refs"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
 import { ChooseBand } from "./ChooseBand"
@@ -145,13 +146,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   // ツアーがサンプルのフォルダの作例を指すときの準備（書庫の画面の根に結ぶ）
   const sampleLook = useSampleLookPrepare<HTMLDivElement>()
-  const screenRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      screenRegion(el)
-      sampleLook(el)
-    },
-    [screenRegion, sampleLook],
-  )
+  const screenRef = useMemo(() => joinRefs<HTMLDivElement>(screenRegion, sampleLook), [screenRegion, sampleLook])
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
@@ -172,19 +167,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     setPicked,
   ) // 中身の並びは、行を選ぶ枠が測り、画面区画も名乗る
   const listRef = pick.list.ref
-  const contentsRef = useCallback(
-    (el: HTMLUListElement | null) => {
-      listRef(el)
-      if (!el) return undefined
-      // 外す関数を返すと、外すときに null で呼ばれないので、ここで外す
-      const leave = contentsRegion(el)
-      return () => {
-        leave?.()
-        listRef(null)
-      }
-    },
-    [listRef, contentsRegion],
-  )
+  const contentsRef = useMemo(() => joinRefs<HTMLUListElement>(listRef, contentsRegion), [listRef, contentsRegion])
 
   // 新しいブック・フォルダを作る先（開いているのがブック・バインダなら、それを入れているフォルダ。ゴミ箱なら無い）
   // 作業机とその下では、ワークルームのフォルダが作る先（作れないので、ボタンは押せない）

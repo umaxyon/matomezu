@@ -41,7 +41,7 @@ const isBookOwner = (owner: AnchorOwner): owner is BookOn => "book" in owner
 const ownerKey = (owner: AnchorOwner | undefined): string =>
   owner === undefined ? "" : isBookOwner(owner) ? `book\n${owner.book}` : `${owner.subject}\n${owner.id}`
 
-// 画面区画を名乗る ref（外すときは返した関数で）
+// 画面区画を名乗る ref: 付けた要素ごとに、外す関数を返す（null で呼べば、この ref を付けた要素を全部外す）
 export type RegionRef = (el: Element | null) => (() => void) | undefined
 
 // 描いている画面区画: 名前と要素と、画面を名乗る区画なら、その画面と今見せている鳥レンジ表示対象
@@ -156,17 +156,25 @@ export function newAnchors(): Anchors {
       const key = `${name}\n${about ? aboutKey(about) : ""}`
       let r = regionRefs.get(key)
       if (!r) {
-        // 同じ ref を 2 つの要素に付けても（スクリーンとダイアログの中に同じビューを描くなど）、要素ごとに名乗り、要素ごとに外す
+        // 同じ ref を 2 つの要素に付けても（スクリーンとダイアログの中に同じビューを描くなど）、要素ごとに名乗り、要素ごとに外す。
+        // null で呼ばれれば（返した外す関数を使わずに束ねた ref）、この ref を付けた要素を全部外す
+        const held = new Set<Element>()
+        const leave = (el: Element) => {
+          held.delete(el)
+          el.removeAttribute(REGION_ATTR)
+          regions.delete(el)
+          changed()
+        }
         r = el => {
-          if (!el) return undefined
+          if (!el) {
+            for (const e of [...held]) leave(e)
+            return undefined
+          }
+          held.add(el)
           el.setAttribute(REGION_ATTR, name)
           regions.set(el, { name, el, key, ...(about ? { about } : {}) })
           changed()
-          return () => {
-            el.removeAttribute(REGION_ATTR)
-            regions.delete(el)
-            changed()
-          }
+          return () => leave(el)
         }
         regionRefs.set(key, r)
       }

@@ -216,3 +216,33 @@ test("高さを決めないダイアログが窓より高く、ダイアログ�
   })
   await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 20))
 })
+
+test("郵便箱を出してから書庫のサンプルを囲むと、伝言は後ろに隠れた郵便箱でなく書庫に付き、郵便箱に替えると吹き出しは消える", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  const heading = page.getByRole("heading", { name: "フローチャート" })
+  await heading.scrollIntoViewIfNeeded()
+  const h = (await heading.boundingBox())!
+  const empty = { x: h.x + h.width - 40, y: h.y + 4 }
+  await pickBird(page, empty)
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 })
+  await noteText(tellStand(page)).fill("サンプルのここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("サンプルのここ")
+  const records = await storedRecords<{ about: { kind: string; id: string } }>(
+    page.request,
+    "@matomezu/base:screen-record",
+  )
+  expect(records.map(r => r.about)).toEqual([{ kind: "screen", id: "@matomezu/base:library-screen" }])
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await expect(bubble).toHaveCount(0)
+})
