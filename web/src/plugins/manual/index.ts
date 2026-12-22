@@ -14,7 +14,7 @@ import {
 import { defineBuiltin, drawnOn, pageAssets } from "../../plugin-api/builtin"
 import { orderedBackyard, renamedRefs, replacementBook, withBackyardBook } from "../base"
 import { CODEX_EDITIONS } from "./codex"
-import { INTRO_EDITIONS, INTRO_IMAGES } from "./intro"
+import { INTRO_EDITIONS, INTRO_IMAGES, type IntroImage } from "./intro"
 import { kit } from "./kit"
 
 const name = z.string().trim().min(1).max(200)
@@ -71,12 +71,12 @@ export const INTRO = kit.defineEnumValue({
   aiDescription: "Slides that introduce matomezu, in Japanese and in English.",
   data: { version: 1, editions: INTRO_EDITIONS },
 })
-const introImages = INTRO_IMAGES.map(id =>
+const introImages = (Object.keys(INTRO_IMAGES) as IntroImage[]).map(id =>
   kit.defineEnumValue({
     id,
     enum: "@matomezu/bundled-image:image",
     title: "matomezu intro image",
-    aiDescription: "A picture of the matomezu intro slides.",
+    aiDescription: INTRO_IMAGES[id],
     data: { file: `${id}.webp` },
   }),
 )

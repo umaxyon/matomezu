@@ -16,14 +16,14 @@ import { yardWorld } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
 import { actionCtx, CORE_CATALOG, NAMING } from "../../support"
 
-function deliver(catalog = CORE_CATALOG, args = {}, catalogValue: string | undefined = CODEX.id) {
+function deliver(catalog = CORE_CATALOG, args = {}, catalogValue: string | undefined = CODEX.id, lang = "ja") {
   const w = yardWorld()
   return performIn(
     { ...w, ...withBackyards(w, catalog) },
     DISTRIBUTE.id,
     args,
     undefined,
-    actionCtx({ catalog, catalogValue, lang: "ja" }),
+    actionCtx({ catalog, catalogValue, lang }),
   )
 }
 
@@ -89,18 +89,24 @@ test("別のブックの操作から配布を代行させられない", () => {
   ).toMatchObject({ result: { ok: false } })
 })
 
-test("紹介スライドは、日本語版と英語版を 1 冊に収め、画像のファイルが揃っている", () => {
-  const made = deliver(CORE_CATALOG, {}, INTRO.id)
+test.each([
+  ["ja", "matomezu紹介スライド", ["紹介スライド（日本語）", "Intro slides (English)"]],
+  ["en", "matomezu intro slides", ["Intro slides (English)", "紹介スライド（日本語）"]],
+])("紹介スライドは両方の言語版を 1 冊に収め、ホストの言語の版を先に置く: %s", (lang, title, binders) => {
+  const made = deliver(CORE_CATALOG, {}, INTRO.id, lang)
   if (!made.ok || !made.changes) throw Error("manual missing")
   const { folders } = withChanges(withBackyards(yardWorld(), CORE_CATALOG), made.changes)
-  const book = Object.values(folders).find(f => f?.folderRole === "book" && f.title === "matomezu紹介スライド")
+  const book = Object.values(folders).find(f => f?.folderRole === "book" && f.title === title)
   if (book?.folderRole !== "book") throw Error("book missing")
-  const sizes = book.lineup.map(e => {
+  const found = book.lineup.map(e => {
     const binder = folders[e.id]
-    return binder?.folderRole === "binder" ? binder.lineup.length : 0
+    return binder?.folderRole === "binder" ? [binder.title, binder.lineup.length] : []
   })
-  expect(sizes).toEqual([16, 16])
-  for (const file of INTRO_IMAGES)
+  expect(found).toEqual(binders.map(b => [b, 16]))
+})
+
+test("紹介スライドの画像のファイルが揃っている", () => {
+  for (const file of Object.keys(INTRO_IMAGES))
     expect(existsSync(`${import.meta.dir}/../../../web/src/plugins/manual/files/${file}.webp`)).toBe(true)
 })
 

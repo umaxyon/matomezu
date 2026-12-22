@@ -47,38 +47,40 @@ const binder = (id: string, title: string, pages: ReturnType<typeof slide>[]) =>
   pages,
 })
 
-// files/ に置いた画像の名前（拡張子なし）。列挙の値の id も同じ名前
-export const INTRO_IMAGES = [
-  "intro-about",
-  "intro-ask-en",
-  "intro-ask-ja",
-  "intro-assign-en",
-  "intro-assign-ja",
-  "intro-cover",
-  "intro-diagrams",
-  "intro-fix-en",
-  "intro-fix-ja",
-  "intro-library-en",
-  "intro-library-ja",
-  "intro-links",
-  "intro-loop-en",
-  "intro-loop-ja",
-  "intro-page-types-en",
-  "intro-page-types-ja",
-  "intro-plugins-en",
-  "intro-plugins-ja",
-  "intro-stories-en",
-  "intro-stories-ja",
-  "intro-ticket-en",
-  "intro-ticket-ja",
-  "intro-workflow-en",
-  "intro-workflow-ja",
-  "intro-workroom-en",
-  "intro-workroom-ja",
-  "intro-workspace-en",
-  "intro-workspace-ja",
-] as const
-type IntroImage = (typeof INTRO_IMAGES)[number]
+// files/ に置いた画像の名前（拡張子なし。列挙の値の id も同じ名前）と、AI に見せる説明
+export const INTRO_IMAGES = {
+  "intro-about":
+    "matomezu intro slides, for both languages: matomezu on two machines in a LAN, linked with each other and with AI services.",
+  "intro-ask-en": "matomezu intro slides, in English: an AI asks with a diagram, and adds the answer to it.",
+  "intro-ask-ja": "matomezu intro slides, in Japanese: an AI asks with a diagram, and adds the answer to it.",
+  "intro-assign-en": "matomezu intro slides, in English: the administrator assigns tickets to agents.",
+  "intro-assign-ja": "matomezu intro slides, in Japanese: the administrator assigns tickets to agents.",
+  "intro-cover": "matomezu intro slides, for both languages: birds joining diagrams, with the matomezu logo.",
+  "intro-diagrams": "matomezu intro slides, for both languages: a person and AIs around matomezu, exchanging diagrams.",
+  "intro-fix-en": "matomezu intro slides, in English: a person edits a diagram and tells the AI with a note.",
+  "intro-fix-ja": "matomezu intro slides, in Japanese: a person edits a diagram and tells the AI with a note.",
+  "intro-library-en": "matomezu intro slides, in English: pages kept in the library.",
+  "intro-library-ja": "matomezu intro slides, in Japanese: pages kept in the library.",
+  "intro-links":
+    "matomezu intro slides, for both languages: birds joining diagrams in a night sky, with the matomezu logo.",
+  "intro-loop-en": "matomezu intro slides, in English: AI sums up, a person leaves a note, AI fixes it.",
+  "intro-loop-ja": "matomezu intro slides, in Japanese: AI sums up, a person leaves a note, AI fixes it.",
+  "intro-page-types-en": "matomezu intro slides, in English: six types of pages.",
+  "intro-page-types-ja": "matomezu intro slides, in Japanese: six types of pages.",
+  "intro-plugins-en": "matomezu intro slides, in English: the core and the plugins on it.",
+  "intro-plugins-ja": "matomezu intro slides, in Japanese: the core and the plugins on it.",
+  "intro-stories-en": "matomezu intro slides, in English: tickets sorted into stories on the story map.",
+  "intro-stories-ja": "matomezu intro slides, in Japanese: tickets sorted into stories on the story map.",
+  "intro-ticket-en": "matomezu intro slides, in English: a request becomes a ticket.",
+  "intro-ticket-ja": "matomezu intro slides, in Japanese: a request becomes a ticket.",
+  "intro-workflow-en": "matomezu intro slides, in English: the steps of a project's workflow and what can be set.",
+  "intro-workflow-ja": "matomezu intro slides, in Japanese: the steps of a project's workflow and what can be set.",
+  "intro-workroom-en": "matomezu intro slides, in English: an AI takes over a workroom from another.",
+  "intro-workroom-ja": "matomezu intro slides, in Japanese: an AI takes over a workroom from another.",
+  "intro-workspace-en": "matomezu intro slides, in English: a ticket and its own book.",
+  "intro-workspace-ja": "matomezu intro slides, in Japanese: a ticket and its own book.",
+} as const
+export type IntroImage = keyof typeof INTRO_IMAGES
 
 const JA = binder("ja", "紹介スライド（日本語）", [
   slide("ja-cover", "表紙", [

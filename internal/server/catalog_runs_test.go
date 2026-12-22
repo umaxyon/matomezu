@@ -101,6 +101,7 @@ func TestManualProvider(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	h.mu.Lock()
 	room := h.actorOfParticipantHeld(a).Workroom
+	bundled := len(h.shownBackyardBooksHeld(manualYard))
 	h.mu.Unlock()
 	h.SetPluginsDir(filepath.Join(t.TempDir(), "plugins"))
 	dir := pluginDir(t, "docs", map[string]string{
@@ -113,14 +114,14 @@ func TestManualProvider(t *testing.T) {
 	enablePlugins(t, h, `["docs"]`)
 	h.mu.Lock()
 	rows := h.shownBackyardBooksHeld(manualYard)
-	if len(rows) != 4 || len(h.folders[rows[2].ID].entries) != 2 || rows[2].Title != "second" || rows[3].Title != "first" || rows[2].Provider != "docs" {
+	if len(rows) != bundled+2 || len(h.folders[rows[bundled].ID].entries) != 2 || rows[bundled].Title != "second" || rows[bundled+1].Title != "first" || rows[bundled].Provider != "docs" {
 		h.mu.Unlock()
 		t.Fatalf("books %+v failed=%v disabled=%v providers=%v", rows, h.failed, h.disabled, h.catalogProviders)
 	}
 	if len(h.catalogWarned) != 1 || h.catalogWarned[0] != "docs" {
 		t.Errorf("invalid article: warnings %v", h.catalogWarned)
 	}
-	id := rows[2].ID
+	id := rows[bundled].ID
 	page := h.folders[id].entries[0]
 	old := h.folders[id].entries[1]
 	h.mu.Unlock()
@@ -159,13 +160,13 @@ func TestManualProvider(t *testing.T) {
 	h.mu.Unlock()
 	enablePlugins(t, h, `[]`)
 	h.mu.Lock()
-	if !h.outOfSight(id) || !h.outOfSight(page) || h.visitorSees(page) || len(h.shownBackyardBooksHeld(manualYard)) != 2 {
+	if !h.outOfSight(id) || !h.outOfSight(page) || h.visitorSees(page) || len(h.shownBackyardBooksHeld(manualYard)) != bundled {
 		t.Error("disabled book still visible")
 	}
 	h.mu.Unlock()
 	enablePlugins(t, h, `["docs"]`)
 	h.mu.Lock()
-	if h.outOfSight(page) || !h.visitorSees(page) || len(h.folders[manualYard].entries) != 4 || h.folders[manualYard].entries[2] != id {
+	if h.outOfSight(page) || !h.visitorSees(page) || len(h.folders[manualYard].entries) != bundled+2 || h.folders[manualYard].entries[bundled] != id {
 		t.Error("original not restored")
 	}
 	h.mu.Unlock()
@@ -174,7 +175,7 @@ func TestManualProvider(t *testing.T) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.folders[manualYard].entries) != 2 || h.folders[id].body != nil || h.pages[page].body != nil || h.annotations[page] != nil {
+	if len(h.folders[manualYard].entries) != bundled || h.folders[id].body != nil || h.pages[page].body != nil || h.annotations[page] != nil {
 		t.Error("original not removed")
 	}
 }
