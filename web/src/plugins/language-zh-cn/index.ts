@@ -29,6 +29,7 @@ import { ZH_CN_QUESTION } from "./question"
 import { ZH_CN_RATING } from "./rating"
 import { ZH_CN_RELEASE_NOTES } from "./release-notes"
 import { ZH_CN_SCRAP } from "./scrap"
+import { ZH_CN_SEQUENCE } from "./sequence"
 import { ZH_CN_SHAPE } from "./shape"
 import { ZH_CN_SLIDE } from "./slide"
 import { ZH_CN_SLIDE_PAGE } from "./slide-page"
@@ -55,6 +56,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_SLIDE,
   ...ZH_CN_DRAWING,
   ...ZH_CN_FLOWCHART,
+  ...ZH_CN_SEQUENCE,
   ...ZH_CN_TREE,
   ...ZH_CN_DIR,
   ...ZH_CN_MARKDOWN,

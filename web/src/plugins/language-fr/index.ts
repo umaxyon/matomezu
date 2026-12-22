@@ -29,6 +29,7 @@ import { FR_QUESTION } from "./question"
 import { FR_RATING } from "./rating"
 import { FR_RELEASE_NOTES } from "./release-notes"
 import { FR_SCRAP } from "./scrap"
+import { FR_SEQUENCE } from "./sequence"
 import { FR_SHAPE } from "./shape"
 import { FR_SLIDE } from "./slide"
 import { FR_SLIDE_PAGE } from "./slide-page"
@@ -55,6 +56,7 @@ const MESSAGES: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_SLIDE,
   ...FR_DRAWING,
   ...FR_FLOWCHART,
+  ...FR_SEQUENCE,
   ...FR_TREE,
   ...FR_DIR,
   ...FR_MARKDOWN,

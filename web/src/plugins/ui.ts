@@ -32,6 +32,7 @@ import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
 import { QUESTION_UI } from "./page-types/question/ui"
 import { RELEASE_NOTES_UI } from "./page-types/release-notes/ui"
+import { SEQUENCE_UI } from "./page-types/sequence/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
 import { TREE_UI } from "./page-types/tree/ui"
 import { WORKROOM_NOTE_UI } from "./page-types/workroom-note/ui"
@@ -58,6 +59,7 @@ export const BUILTIN_UI = [
   DRAWING_UI,
   FLOWCHART_UI,
   TREE_UI,
+  SEQUENCE_UI,
   DIR_UI,
   MARKDOWN_UI,
   HTML_UI,
@@ -290,6 +292,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/drawing:drawing-settings",
       "@matomezu/flowchart:flowchart-settings",
       "@matomezu/tree:tree-settings",
+      "@matomezu/sequence:sequence-settings",
       "@matomezu/dir:dir-settings",
       "-",
       "@matomezu/base:library-open",
@@ -321,6 +324,36 @@ export const DEFAULT_LAYOUT = defineLayout({
       ...SPLIT_ROWS,
       "-",
       "@matomezu/base:library-open",
+    ],
+    "@matomezu/sequence:sequence-context": [
+      "@matomezu/sequence:lifeline-new",
+      "@matomezu/sequence:arrow-add",
+      "@matomezu/sequence:remark-add",
+    ],
+    "@matomezu/sequence:lifeline-context": [
+      "@matomezu/sequence:caption-write",
+      "@matomezu/sequence:lifeline-look",
+      "@matomezu/sequence:remark-add",
+      "-",
+      "@matomezu/sequence:delete",
+    ],
+    "@matomezu/sequence:step-context": [
+      "@matomezu/sequence:caption-write",
+      "@matomezu/sequence:to-reply",
+      "@matomezu/sequence:to-call",
+      "@matomezu/sequence:to-loop",
+      "@matomezu/sequence:to-opt",
+      "@matomezu/sequence:branch-add",
+      "-",
+      "@matomezu/sequence:arrow-add",
+      "@matomezu/sequence:remark-add",
+      "-",
+      "@matomezu/sequence:wrap-loop",
+      "@matomezu/sequence:wrap-opt",
+      "@matomezu/sequence:wrap-alt",
+      "@matomezu/sequence:unwrap",
+      "-",
+      "@matomezu/sequence:delete",
     ],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
