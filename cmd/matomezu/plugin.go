@@ -15,14 +15,14 @@ import (
 )
 
 type pluginCmd struct {
-	Install pluginInstallCmd `cmd:"" help:"Install or update the bundled matomezu plugin for one AI client."`
+	Install pluginInstallCmd `cmd:"" help:"Install or update the bundled matomezu plugin for one AI program."`
 	Enable  pluginEnableCmd  `cmd:"" help:"Enable the installed matomezu plugin."`
 	Disable pluginDisableCmd `cmd:"" help:"Disable the installed matomezu plugin."`
 	Remove  pluginRemoveCmd  `cmd:"" help:"Remove the plugins and stop the server before uninstalling matomezu."`
 }
 
 type pluginInstallCmd struct {
-	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy" help:"The AI client: claude (or claude-code), codex or antigravity (or agy)."`
+	AI string `arg:"" enum:"claude,claude-code,codex,antigravity,agy" help:"The AI program: claude (or claude-code), codex or antigravity (or agy)."`
 }
 
 func (c *pluginInstallCmd) Run() error {
@@ -38,7 +38,7 @@ func (c *pluginInstallCmd) Run() error {
 }
 
 type pluginTarget struct {
-	AI string `arg:"" optional:"" help:"The AI client (all installed plugins when omitted)."`
+	AI string `arg:"" optional:"" help:"The AI program (all installed plugins when omitted)."`
 }
 
 type pluginEnableCmd struct{ pluginTarget }

@@ -8,6 +8,8 @@ import { narrowed } from "../utils/record-readers"
 export const AFTER_OK = ["close", "ai-closes", "ask-again"] as const
 export type AfterOk = (typeof AFTER_OK)[number]
 
+type DeliveryStatus = "no-changes" | "delivered"
+
 export interface CloseRequestRules {
   readonly afterOk: AfterOk
   // 確かめた事・確かめていない事（checked・unchecked）を添えないと断る
@@ -24,7 +26,7 @@ declare module "../../../core/catalog" {
     // 答える種類が無ければ、閉じる・申告は要らない。いくつも答えれば、OK のあとは強い方（もう一度尋ねる・AI が閉じる・閉じるの順）、申告はどれかが要るとすれば要る、断りは最初の物
     aiCloseRequestRules?: {
       reads: readonly SubjectId[]
-      rulesFor(workroom: string, work: WorkKey, read: RecordReader): CloseRequestRules
+      rulesFor(workroom: string, work: WorkKey, read: RecordReader, status?: DeliveryStatus): CloseRequestRules
     }
   }
 }
@@ -40,6 +42,7 @@ export function closeRequestRulesIn(
   read: RecordReader,
   workroom: string,
   work: WorkKey,
+  status?: DeliveryStatus,
 ): CloseRequestRules {
   let afterOk: AfterOk = "close"
   let asksChecks = false
@@ -48,7 +51,7 @@ export function closeRequestRulesIn(
   for (const subject of catalog.subjects.values()) {
     const port = subject.aiCloseRequestRules
     if (!port) continue
-    const got = port.rulesFor(workroom, work, narrowed(read, port.reads))
+    const got = port.rulesFor(workroom, work, narrowed(read, port.reads), status)
     if (AFTER_OK.indexOf(got.afterOk) > AFTER_OK.indexOf(afterOk)) afterOk = got.afterOk
     asksChecks ||= got.asksChecks
     deliveryRequired ??= got.deliveryRequired

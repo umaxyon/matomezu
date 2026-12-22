@@ -51,6 +51,7 @@ export function TaskboardView() {
   const allTickets = useRecords(TICKET.id, { where: [] })
   const stories = useRecords(STORY.id, { where: [] })
   const guards = useRef(new Map<string, (go: () => void) => void>())
+  const [savingIds, setSavingIds] = useState<readonly string[]>([]) // ワークフローの保存の答えを待っているプロジェクト
   const shownBoards = usePluginState(kit, SHOWN_BOARD)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const filter = useTicketFilter()
@@ -156,6 +157,7 @@ export function TaskboardView() {
                   mapRef={first ? tour.mapSwitch : undefined}
                   shown={shown}
                   storyName={shownStory ? storyChoiceLabel(project.storyPrefix, shownStory) : ""}
+                  disabled={shown.kind === "workflow" && savingIds.includes(project.id)}
                   onShow={next => {
                     const leave = shown.kind === "workflow" && guards.current.get(project.id)
                     if (leave) leave(() => show(next))
@@ -182,6 +184,11 @@ export function TaskboardView() {
                             if (map.get(project.id) === leave) map.delete(project.id)
                           }
                         },
+                        onSaving: saving =>
+                          setSavingIds(now => {
+                            const others = now.filter(id => id !== project.id)
+                            return saving ? [...others, project.id] : others
+                          }),
                       }}
                     />
                   ) : board.kind === "map" ? (

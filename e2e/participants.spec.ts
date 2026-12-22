@@ -190,7 +190,6 @@ test("プロジェクトが 1 つも無い間は、ようこそのダイアロ�
   await expect(welcome).toContainText("プロジェクト「はじめての」を作りました。")
   await expect(welcome.getByRole("radio", { name: /完成したら本線/ })).toBeChecked()
   await welcome.getByRole("button", { name: "確定", exact: true }).click()
-  await page.getByRole("alertdialog").getByRole("button", { name: "確定", exact: true }).click()
   // 用語集の段: ［使う］で用語集を On にして、管理者の段へ
   const use = welcome.getByRole("button", { name: "使う", exact: true })
   await expect(use).toHaveClass(/submit/)

@@ -18,6 +18,7 @@ func TestTheAIWritesWithTheVersionsItRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanup(t, func() { store.Close() })
 	s, hub := newServerOn(t, Options{}, store)
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	writer := writerAI(t, s.URL)

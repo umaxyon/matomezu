@@ -91,6 +91,26 @@ test("取り込み前だけなら専用の質問で承認された作業だけ�
   expect(x.complete(ai(x.b), next).ok).toBe(false)
 })
 
+test("作業中と完了の間のレーンへ進めても、取り込む前の承認と、尋ねているクローズリクエストは残る", () => {
+  const x = setup()
+  x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+  type Lane = { kind: string; id?: string }
+  const project = () => x.records<{ workingLane: string; lanes: Lane[] }>(T("project"))[0]!
+  const at = project().lanes.findIndex(l => l.id === project().workingLane) + 1
+  const row = { kind: "lane", name: "テスト中", prompt: "", cardSize: "inherit" }
+  const lanes = [...project().lanes.slice(0, at), row, ...project().lanes.slice(at)]
+  expect(x.act(USER, T("project-update"), { lanes }, { record: x.project }).ok).toBe(true)
+  const t = x.ticket()
+  const move = (lane: string) => x.act(USER, T("ticket-update"), { lane }, { record: t })
+  answer(x, 0)
+  expect(move(project().lanes[at]!.id!).ok).toBe(true)
+  const opened = x.open() // 承認が残っているので開ける
+  expect(opened.ok).toBe(true)
+  expect(move(project().workingLane).ok).toBe(true)
+  expect(move(project().lanes[at]!.id!).ok).toBe(true)
+  expect(x.request(idOf(opened)).state).toBe("asking")
+})
+
 test("画面、処理、文書の証拠の欠落を断り、抜粋は実際に表示する", () => {
   const x = setup()
   x.ticket()
@@ -215,3 +235,35 @@ test("送付済みのクローズリクエストでは、OK のあとに予定�
     }
   }
 })
+
+for (const timing of ["before", "both"]) {
+  for (const delivery of [{ kind: "no-changes" }, { kind: "delivered", target: "main", evidence: "履歴に abc123" }]) {
+    test(`${timing}・${delivery.kind} は結果を示して完了だけを確認し、取り込みの承認にはならない`, () => {
+      const x = setup()
+      x.save({ kind: "scene", scene: "review", review: timing, text: null, on: true })
+      x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+      const ticket = x.ticket()
+      const args = { body: "調べた結果", checked: ["確認済み"], unchecked: [] }
+      expect(x.open(x.b, args).ok).toBe(false)
+      expect(x.open(x.b, { delivery, body: args.body }).ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery, body: " " }).ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery: { kind: "delivered", target: "main" } }).ok).toBe(false)
+      const opened = x.open(x.b, { ...args, delivery })
+      expect(opened.ok).toBe(true)
+      const request = idOf(opened)
+      expect(x.request(request).afterOk).toBeUndefined()
+      const mails = x
+        .records<{ mail: string; props: { title: string; body: string } }>(B("mail"))
+        .filter(m => m.mail === B("close-request-mail"))
+      expect(mails).toHaveLength(1)
+      expect(mails[0]?.props.title).toContain(delivery.kind === "delivered" ? "取り込み済み" : "変更なし")
+      expect(mails[0]?.props.body).toContain(args.body)
+      if (delivery.kind === "delivered") expect(mails[0]?.props.body).toContain("main — 履歴に abc123")
+      expect(x.complete(ai(x.b), ticket).ok).toBe(false)
+      expect(x.act(USER, B("close-request-revise"), { text: "再調査" }, { record: request }).ok).toBe(true)
+      expect(x.open().ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery }).ok).toBe(true)
+      expect(x.complete(USER, ticket).ok).toBe(true)
+    })
+  }
+}

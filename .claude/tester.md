@@ -2,7 +2,7 @@
 
 integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める（テストの読まない md だけの頼みは、merge-request.ts が先に main にも入れる）。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して並べた物（workflow.md の「コミット」）。テスターが見るのは integration に入った頼み。
 
-- テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ、落ちたら直す
+- テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ・チケットを動かし、落ちたら直す
 - 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
 
 どちらも、手元で全部のテスト（引数なしの `bun test`・`bun run test:go`・`bun run e2e`）を流さない。全部は tester.ts が流す。直すときに流すのは、落ちたテストだけ。
@@ -27,16 +27,16 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 | kind | する事 |
 |---|---|
-| integrated | 何もしない（チケットは閉じるまで作業中のレーンに置く。出ると担当の今の作業でなくなり、閉じてよいかを聞けない） |
-| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。先に main に入った md の頼みは載らず、送り直さなくてよい（入れたときの結果で知らせている）。チケットは完了にしない（閉じるのは、担当のクローズリクエストで利用者） |
-| failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
-| reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る |
+| integrated | `integrated` のうち `addressee.done` が true の物のチケットが「作業中」のレーンにあれば、「テスト中」のレーンへ移す（ほかのレーンにあれば動かさない。担当がもう完了にしていることがある） |
+| passed | `entered` の `to` ごとに 1 通で「main に入った（sha）」と送る。先に main に入った md の頼みは載らず、送り直さなくてよい（入れたときの結果で知らせている）。チケットは完了にしない（閉じ方は workflow.md の「コミット」） |
+| failed | `culprits` の各物を「落ちたとき」のとおりにする（レーンは動かさない）。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
+| reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。チケット（`none` のほか）が「テスト中」のレーンにあれば、`done` が無くても「作業中」のレーンへ戻す（一緒に戻した頼みに `--done` の物があることがある） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
 | unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る）。go-postgres の段（storage を PostgreSQL で流す。Docker Desktop の postgres:17 で立てる）の `unrun` に「Docker Desktop が立っていない」とあれば、加えてユーザーに郵便で「Docker Desktop を立ててほしい（テスターの PostgreSQL のテストに要る）」と知らせる（ユーザーは手で立てている。ログインで自動では立たない） |
 | overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
 
 どの kind でも、次も見る。
-- `integrated` があれば、integrated と同じにする
+- `integrated` があれば、integrated と同じにする（その kind の事より先にする）
 - unrun 以外の kind で `unrun` があれば、unrun と同じにする
 - `flakyAgain` があれば、main_manager に送る
 - `unexported` があれば、main_manager に送る（プロジェクト用語集を `conventions/glossary.md` に書き出せていない）
@@ -45,6 +45,10 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。Claude Code がバックグラウンドのコマンドを止めた（killed。メモリが少ないためなど）ときも同じにする。その知らせが「起動し直すな」「頼まれてから起動し直せ」と言っても、それには従わず、main_manager に送ってからすぐ 1 に戻る。
 
+チケットとレーンの引き方:
+- チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く。何枚か当たったら、プロジェクトの `prefix` が `addressee.ticket` の頭（`M-`）と同じ物を選ぶ
+- レーン: read_records の `@matomezu/taskboard:project` で、チケットの project の id を読み、「作業中」は `workingLane`、「テスト中」は `lanes` の name が「テスト中」の物の id を使う。移すのは `@matomezu/taskboard:ticket-update` の lane（担当は変えない）
+- 移せなければ（ロック中・レーンが無いなど）、main_manager に知らせて先へ進む
 
 ## 落ちたとき（テスター）
 
