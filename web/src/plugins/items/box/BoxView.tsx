@@ -42,7 +42,7 @@ import { addLookOf, type BlockBarLook, BOX_ADD_LOOK, BOX_SET_ADD_LOOK, BOX_WRITE
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { selectsBlock } from "./select"
-import { type BoxBlock, boxLayout, boxTextArea, textInsets, vAlignOf } from "./size"
+import { type BoxBlock, blockPosition, boxLayout, boxTextArea, textInsets, vAlignOf } from "./size"
 
 type BoxProps = ItemProps<typeof NEST_BOX.id>
 
@@ -233,7 +233,7 @@ const BoxBody = memo(function BoxBody({
         <BlockBar
           box={id}
           block={chosen}
-          {...(nest && { position: chosen.vAlign ?? (vAlign === "bottom" ? ("bottom" as const) : ("top" as const)) })}
+          {...(nest && { position: blockPosition(chosen, vAlign) })}
           {...(writing === chosen.id ? { editor } : {})}
           {...(adding
             ? {
