@@ -29,7 +29,7 @@ export const MARK = kit.defineAnnotation({
   shownToVisitors: true,
   onBooks: true,
   aiDescription:
-    "A mark the user put on things of a page (anchors, the ids of things on that page), with no text: the user points at them; its actions take on.page, the page it is on. A mark on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. It is drawn with its workroom's bird, and only the AI of that workroom is told of it: mark it read with mark-read, and once the talk about it is done, remove it with mark-remove.",
+    "A mark with no text that the user put on things of a page (anchors: their ids) to point at them; its actions take on.page. One on a book, or on a binder not in a book (anchors: that id; shown as bookAnnotations by read_book and read_folder), takes on.book. Only its workroom's AI is told (the mark shows its bird): mark-read it, and mark-remove it once the talk is done.",
   props: MarkSchema,
   // 読まれていないもの
   awaits: p => p.readAt === undefined,
