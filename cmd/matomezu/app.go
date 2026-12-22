@@ -112,7 +112,7 @@ func (c *installAppCmd) place(dir string) error {
 		return fmt.Errorf("matomezu is in %s, but the folder could not be added to your PATH: %w", dir, err)
 	}
 	if !had {
-		fmt.Printf("matomezu %s is installed in %s.\nNext, add it to your AI program: matomezu plugin install claude (or codex)\nIf Claude Desktop is open, quit it completely and start it again.\n", version, dir)
+		fmt.Printf("matomezu %s is installed in %s.\n\n%s\nIf Claude Desktop is open, quit it completely and start it again.\n", version, dir, firstSteps(typedName))
 	}
 	return nil
 }
