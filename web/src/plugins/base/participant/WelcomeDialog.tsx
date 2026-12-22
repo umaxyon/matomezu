@@ -18,7 +18,7 @@ import { AdminCrown } from "./AdminCrown"
 import { BirdFaceView } from "./BirdFaceView"
 import { PARTICIPANT_WELCOME_EXTRAS } from "./dialogs"
 import { useAdminRoom, useParticipantLive, useParticipants, useWorkrooms } from "./hooks"
-import { shownModel } from "./live"
+import { shownModelText } from "./live"
 import styles from "./Participant.module.css"
 import { isAdminParticipant } from "./rows"
 
@@ -56,7 +56,7 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
           </p>
           <dl className={styles.welcomeFacts}>
             <dt>{t("Model")}</dt>
-            <dd>{shownModel(who, live[who.id])}</dd>
+            <dd>{shownModelText(who, live[who.id])}</dd>
           </dl>
           <Slot name={PARTICIPANT_WELCOME_EXTRAS} props={{ participant: who.id, takePrimary }} />
         </div>
