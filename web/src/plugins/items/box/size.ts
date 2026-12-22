@@ -62,15 +62,18 @@ export function placedWidth(blocks: readonly Block[], props?: TextProps): number
 }
 
 type Positioned = BlockLook & Pick<BoxBlock, "vAlign">
+export function blockPosition(block: Pick<BoxBlock, "vAlign">, vAlign?: VAlign): BlockPosition {
+  return (block.vAlign ?? vAlign) === "bottom" ? "bottom" : "top"
+}
 export function blockGroups<T extends Positioned>(blocks: readonly T[], vAlign?: VAlign) {
   const top: T[] = []
   const bottom: T[] = []
-  for (const b of blocks) ((b.vAlign ?? vAlign) === "bottom" ? bottom : top).push(b)
+  for (const b of blocks) (blockPosition(b, vAlign) === "bottom" ? bottom : top).push(b)
   return { top, bottom }
 }
 
 // 同じ側だけに区切り線を引く。上から収め、残った高さの下端に下の並びを置く。
-// 高さを測るときは空きを入れない。個別指定がないときは従来どおり並び全体を寄せる。
+// 高さを測るときは空きを入れない。個別指定がないときは並び全体を寄せる。
 export function boxLayout(blocks: readonly Positioned[], inner: number, least: number, maxH: number, vAlign?: VAlign) {
   if (!blocks.some(b => b.vAlign)) return blocksLayout(blocks, inner, least, maxH)
   const { top, bottom } = blockGroups(blocks, vAlign)
