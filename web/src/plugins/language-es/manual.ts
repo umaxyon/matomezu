@@ -8,5 +8,7 @@ export const ES_MANUAL = {
   "@matomezu/manual:Manuals": "Manuales",
   "@matomezu/manual:Read-only": "Solo lectura",
   "@matomezu/manual:Codex settings": "Configuración de Codex",
+  "@matomezu/manual:matomezu intro slides": "Diapositivas de presentación de matomezu",
+  "@matomezu/manual:matomezu intro image": "Imagen de la presentación de matomezu",
   "@matomezu/manual:Read about Codex settings": "Leer sobre la configuración de Codex",
 } as const satisfies Partial<Record<MessageKey, string>>

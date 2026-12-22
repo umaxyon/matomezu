@@ -14,6 +14,7 @@ import {
 import { defineBuiltin, drawnOn, pageAssets } from "../../plugin-api/builtin"
 import { orderedBackyard, renamedRefs, replacementBook, withBackyardBook } from "../base"
 import { CODEX_EDITIONS } from "./codex"
+import { INTRO_EDITIONS, INTRO_IMAGES, type IntroImage } from "./intro"
 import { kit } from "./kit"
 
 const name = z.string().trim().min(1).max(200)
@@ -63,6 +64,23 @@ export const CODEX = kit.defineEnumValue({
     ),
   },
 })
+export const INTRO = kit.defineEnumValue({
+  id: "intro",
+  enum: MANUAL.id,
+  title: "matomezu intro slides",
+  aiDescription: "Slides that introduce matomezu, in Japanese and in English.",
+  data: { version: 1, editions: INTRO_EDITIONS },
+})
+const introImages = (Object.keys(INTRO_IMAGES) as IntroImage[]).map(id =>
+  kit.defineEnumValue({
+    id,
+    enum: "@matomezu/bundled-image:image",
+    title: "matomezu intro image",
+    aiDescription: INTRO_IMAGES[id],
+    data: { file: `${id}.webp` },
+  }),
+)
+type IntroImageTable = { [K in (typeof introImages)[number]["id"]]: (typeof introImages)[number] }
 const FOLDER = kit.defineSystemFolder({
   id: "manuals",
   title: "Manuals",
@@ -294,7 +312,7 @@ export const MANUAL_PLUGIN = defineBuiltin(
     systemFolders: [FOLDER],
     backyards: [ORIGINALS],
     enums: [MANUAL],
-    enumValues: [CODEX],
+    enumValues: [CODEX, INTRO, ...introImages],
     actions: [DISTRIBUTE],
     permissions: [protect],
     subjects: [mapping],
@@ -305,8 +323,9 @@ declare module "../../core/catalog" {
   interface EnumTable {
     "@matomezu/manual:manual": typeof MANUAL
   }
-  interface EnumValueTable {
+  interface EnumValueTable extends IntroImageTable {
     "@matomezu/manual:codex": typeof CODEX
+    "@matomezu/manual:intro": typeof INTRO
   }
   interface SystemFolderTable {
     "@matomezu/manual:manuals": typeof FOLDER
