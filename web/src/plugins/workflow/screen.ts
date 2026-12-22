@@ -19,7 +19,8 @@ export const EDITS = kit.definePluginStateOf<Readonly<Record<string, Edit>>>()({
   scope: "window",
   default: {},
 })
-export const GIT_DIALOG = kit.defineDialogWith<{ project: string }>()({
+export type GitArgs = { project: string; creating?: boolean }
+export const GIT_DIALOG = kit.defineDialogWith<GitArgs>()({
   id: "git",
   title: "Git",
   content: a => ({ kind: PROJECT, id: a.project }),
