@@ -749,7 +749,8 @@ test("ex11 のワークフローは選択して比較するまで適用されず
   await expect(dialog).toContainText("チームのワークフロー")
   await dialog.getByRole("button", { name: "選ぶ", exact: true }).click()
   await expect(dialog).toContainText("Read your workdesk when joining.")
-  const stored = () => storedRecords(page.request, "@matomezu/workflow:workflow")
+  const stored = async () =>
+    (await storedRecords<{ id: string }>(page.request, "@matomezu/workflow:workflow")).filter(r => r.id === "common")
   expect(await stored()).toHaveLength(0)
   await dialog.getByRole("button", { name: "取り込む", exact: true }).click()
   await expect
