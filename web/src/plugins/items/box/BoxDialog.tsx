@@ -12,7 +12,7 @@ import {
   type ShapeEditArgs,
   WRITTEN,
 } from "../../../plugin-api"
-import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
+import { type DialogProps, useItem, useMessages, useSettings } from "../../../plugin-api/ui"
 import {
   ActionButton,
   Choices,
@@ -40,6 +40,8 @@ type Look = Pick<BoxProps, "theme" | "color" | "fillMode" | "outlineWidth">
 
 export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const t = useMessages(kit)
+  const { lang } = useSettings()
+  const number = new Intl.NumberFormat(lang)
   const form = useId()
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
@@ -113,7 +115,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
               label={t("Thickness")}
               value={String(outlineWidth)}
               options={OUTLINE_WIDTHS.map(width => {
-                const label = t("{n} px", { n: width })
+                const label = t("{n} px", { n: number.format(width) })
                 return { value: String(width), label, icon: <ChoiceText>{label}</ChoiceText> }
               })}
               onChange={value => setOutlineWidth(OUTLINE_WIDTHS.find(width => String(width) === value) ?? 1)}

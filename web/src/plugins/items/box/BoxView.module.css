@@ -44,7 +44,7 @@
   height: var(--box-fold);
   background: linear-gradient(to bottom left, transparent 50%, color-mix(in srgb, var(--box-fill), #000 14%) 50%);
 }
-/* 枠線だけのときは従来の枠 1px を余白に含め、太さによらず同じ位置に字を置く */
+/* 枠線だけのときは中まで塗るときの枠 1px を余白に含め、太さによらず同じ位置に字を置く */
 .frame[data-outline] {
   filter: none;
 }
