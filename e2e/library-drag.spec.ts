@@ -30,6 +30,7 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   // 行 from を掴んで、行 to の、幅（高さ）の at の所へ落とす
   const dragTo = async (from: Locator, to: Locator, at: { x: number; y: number }) => {
     await from.hover() // 開く動きが止まるまで待つ
+    await to.scrollIntoViewIfNeeded()
     const a = (await from.boundingBox())!
     const b = (await to.boundingBox())!
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
