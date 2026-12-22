@@ -1,6 +1,6 @@
 // ワークフローの設定とモデルの履歴、プロジェクトから開く画面
 import { defineBuiltin } from "../../plugin-api/builtin"
-import { ASSIGNMENT, SNAPSHOT } from "./assignment"
+import { ASSIGNMENT, INITIAL_REVIEW, REVIEW_ANSWERED, REVIEW_OPENED, SNAPSHOT } from "./assignment"
 import { READ } from "./instructions"
 import { kit } from "./kit"
 import { FAILURE, RECEIVE, SEND, UNDELIVERED, WORKFLOW_MAIL } from "./mail"
@@ -17,7 +17,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
     enums: [DISTRIBUTED],
     mails: [WORKFLOW_MAIL, FAILURE],
     actions: [SAVE, READ, IMPORT, SEND, RECEIVE, UNDELIVERED],
-    followSteps: [REMEMBER, SNAPSHOT],
+    followSteps: [REMEMBER, SNAPSHOT, INITIAL_REVIEW, REVIEW_OPENED, REVIEW_ANSWERED],
     permissions: [CLOSE_AFTER_OK],
     pluginStates: [EDITS],
     dialogs: [GIT_DIALOG, TRANSFER_DIALOG],

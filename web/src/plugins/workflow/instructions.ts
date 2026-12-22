@@ -29,7 +29,7 @@ const labels: Record<Scene, string> = {
   branch: "Prepare branch",
   mergePR: "Check PR merge",
   complete: "Completion",
-  build: "Implementation and verification",
+  build: "Implementation and testing",
   review: "Review",
   deliver: "Delivery",
   refresh: "Long conversations",
