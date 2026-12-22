@@ -7,4 +7,5 @@ export const EX11_MESSAGES = defineMessages({
   review: { en: "Review", ja: "レビュー" },
   "Cherry Soda": { en: "Cherry Soda", ja: "チェリーソーダ" },
   Hina: { en: "Hina", ja: "ひな" },
+  Team: { en: "Team workflow", ja: "チームのワークフロー" },
 })

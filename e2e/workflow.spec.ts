@@ -326,3 +326,51 @@ test("窓を読み直して場面を選び直すと指示の書きかけが戻�
   await button(name).click()
   await expect(text).not.toHaveValue("この場面の下書き")
 })
+
+test("設定の書き出しと取り込み。版と Git の違いを確認し、確定まで保存しない", async ({ page }) => {
+  const { button, project } = await openWorkflow(page)
+  const dialog = page.getByRole("dialog")
+  await button("設定を書き出す").click()
+  const downloaded = page.waitForEvent("download")
+  await dialog.getByRole("button", { name: "書き出す", exact: true }).click()
+  const download = await downloaded
+  expect(download.suggestedFilename()).toBe("workflow.json")
+  const text = await (await import("node:fs/promises")).readFile(await download.path(), "utf8")
+  expect(text).not.toContain(project)
+  const file = JSON.parse(text)
+  expect(file.scope).toBe("project")
+  file.version++
+  file.scenes.push("extra")
+  file.settings.git = "pr"
+  file.settings.review = "never"
+  file.settings.prompts = [
+    { scene: "build", text: "<b>取り込む前に報告</b>" },
+    { scene: "extra", text: "対象外" },
+  ]
+  const pick = async () => {
+    await button("設定を取り込む").click()
+    await dialog
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "team.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) })
+    await expect(dialog.getByText("extra", { exact: true })).toBeVisible()
+    await button("一致する部分を比較する").click()
+  }
+  await pick()
+  await button("比較する").click()
+  await expect(dialog).toContainText("<b>取り込む前に報告</b>")
+  await expect(dialog).not.toContainText("対象外")
+  await expect(dialog).not.toContainText("受けない")
+  await dialog.getByRole("button", { name: "キャンセル" }).click()
+  const stored = () => storedRecords(page.request, "@matomezu/workflow:workflow")
+  expect(await stored()).toHaveLength(0)
+  await pick()
+  await dialog.getByRole("radio", { name: /配布元の Git/ }).check()
+  await button("比較する").click()
+  await expect(dialog).toContainText("受けない")
+  await button("一致する部分だけ取り込む").click()
+  await expect(dialog).toHaveCount(0)
+  await expect
+    .poll(stored)
+    .toMatchObject([{ id: project, git: "pr", review: "never", source: "file", prompts: [file.settings.prompts[0]] }])
+  await expect(page.getByText(/最後の取り込み/)).toBeVisible()
+})
