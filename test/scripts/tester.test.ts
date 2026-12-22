@@ -836,6 +836,14 @@ test.skipIf(noFlock)("main に先に置けない頼みは、何も動かさず�
   // テストの読むファイル
   expect((await r.direct("d2", "a.txt", "x\n")).kind).toBe("later")
   expect([mainAt(r), tipOf(r)]).toEqual(before)
+  // main の worktree に未コミットがある
+  writeFileSync(join(r.main, "a.txt"), "dirty\n")
+  const tip = tipOf(r)
+  const a: Addressee = { ticket: "M-0300", workroom: "w", branch: "b1" }
+  const blocked = await enterDirect(r.main, r.main, tip, tip, "b1", git(r.main, "rev-parse", "b1"), a)
+  expect(blocked).toEqual({ kind: "later", why: "main の worktree に未コミットの変更がある" })
+  git(r.main, "checkout", "-q", "--", "a.txt")
+  expect([mainAt(r), tipOf(r)]).toEqual(before)
   // 同じチケットの頼みでも、もう main に置いた物なら待たない
   expect((await r.direct("d3", "docs/a.md", "1\n", "M-0200")).kind).toBe("merged")
   expect((await r.direct("d4", "docs/a.md", "2\n", "M-0200")).kind).toBe("merged")
@@ -845,4 +853,26 @@ test.skipIf(noFlock)("main に先に置けない頼みは、何も動かさず�
   // 片付け役が結果を書く前に止まっても、main に入った事が分かる
   expect(requestInMain(r.main, "main", git(r.main, "rev-parse", "d4"))).toBe(true)
   expect(requestInMain(r.main, "main", git(r.main, "rev-parse", "b1"))).toBe(false)
+})
+
+test.skipIf(noFlock)("main とつないだあとの回で落ちれば、つないだコミットでなく、落とした頼みに決まる", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt")
+  await r.integrated()
+  const deps = r.deps()
+  const passed = await once(r.o, {
+    ...deps,
+    test: async (queue: string) => {
+      const steps = await deps.test(queue)
+      await r.direct("d1", "docs/a.md", "new\n")
+      return steps
+    },
+  })
+  expect(passed.kind).toBe("passed")
+  const bad = r.request("b2", "bad-x")
+  r.request("b3", "b3.txt")
+  await r.integrated()
+  const failed = await once(r.o, r.deps())
+  expect(failed.kind).toBe("failed")
+  expect(failed.culprits?.map(c => c.merge)).toEqual([bad])
 })
