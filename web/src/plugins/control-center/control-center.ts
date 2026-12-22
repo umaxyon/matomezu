@@ -45,6 +45,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/project-glossary:term-adopt-all",
     "@matomezu/project-glossary:term-proposals-opened",
     "@matomezu/workflow:save",
+    "@matomezu/workflow:import",
     "@matomezu/workflow:read",
     "@matomezu/base:refresh-request",
     "@matomezu/base:wait-allow",
