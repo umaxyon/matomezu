@@ -128,7 +128,7 @@ export const CLOSE_REQUEST_MAIL = kit.defineMail({
   id: "close-request-mail",
   title: "Mail close request",
   aiDescription:
-    "A close request mail: it comes to the user by itself when you open a close request (close-request-open). You do not send it.",
+    "It comes to the user by itself when you open a close request (close-request-open). You do not send it.",
   props: CloseRequestMailSchema,
   aiBrief: (p: CloseRequestMailProps) => p.title,
   shown: {
