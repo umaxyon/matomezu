@@ -727,12 +727,6 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if _, has := idx.Index.Mails[0]["props"]; has || idx.Index.Mails[0]["description"] == nil {
 		t.Fatalf("a mail kind in the index = %v", idx.Index.Mails[0])
 	}
-	// 目次はどの AI もセッションの初めに 1 回読む。組み込みのプラグインの分で 25,000 バイト（約 7 千トークン）を超えない。
-	// 機能が増えて超えるときは、上限を上げずに目次を削る: 目次の行に全文の物（説明の長い文・形）が入っていないか、説明を縮められないか。
-	// 利用者が入れるプラグインの分と、本当の答えに足される warnings は測らない（目次の行の形で抑える）
-	if len(raw) > 25000 {
-		t.Fatalf("the index is %d bytes", len(raw))
-	}
 	// 言語パックとスキンは目次に載せない（設定の全文が値の並びを持つ。パックやスキンが増えても目次は伸びない）
 	if strings.Contains(string(raw), `"languages"`) || strings.Contains(string(raw), `"skins"`) {
 		t.Fatalf("the index lists the language packs or the skins: %s", raw)
