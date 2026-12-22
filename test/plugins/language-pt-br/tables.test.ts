@@ -1,4 +1,4 @@
-// ポルトガル語（ブラジル）の言語パックの訳す先ごとの表は、鍵が重ならない（index.ts が重ねて 1 つにするので、重なると黙ってあとの表が勝つ）
+// ポルトガル語（ブラジル）の言語パックの訳す先ごとの表は、鍵が重ならない（texts.ts と plugin.ts が重ねて 1 つにするので、重なると黙ってあとの表が勝つ）
 import { expect, test } from "bun:test"
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
