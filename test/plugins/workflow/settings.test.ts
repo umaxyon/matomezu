@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { sourceOf } from "../../../web/src/core/record-source"
-import type { Records } from "../../../web/src/core/records"
+import { matchRecordVersions, type Records } from "../../../web/src/core/records"
 import { showRefusalIn } from "../../../web/src/plugins/base"
 import {
   workroomGoOnNudgeFrom,
@@ -76,13 +76,20 @@ test("取り込む文は Git の選択ごと。古い選択で保存しない", 
   expect(set("pr").ok).toBe(true)
   expect(promptsFor(x.settings(), "deliver").map(p => p.text)).toEqual(["pr"])
 })
-test("参加を許可したモデルだけをプログラム別に覚える", () => {
+test("参加した AI が知らせたモデルだけをプログラム別に覚え、名乗っただけのモデルは残さない", () => {
   const x = setup()
-  const asks = { ai: "codex-mcp-client 1.0", model: "test", env: "wsl", sessionName: x.b, link: "model-link" }
+  const asks = { ai: "codex-mcp-client 1.0", model: "GPT", env: "wsl", sessionName: x.b, link: "model-link" }
   const who = x.act(USER, "@matomezu/base:participant-request", asks).result?.participant as string
   expect(x.records(MODELS.id)).toHaveLength(0)
   expect(x.act(USER, "@matomezu/base:participant-accept", { workroom: x.b }, { record: who }).ok).toBe(true)
+  expect(x.records(MODELS.id)).toHaveLength(0)
+  expect(x.act(USER, "@matomezu/base:participant-model", { model: "test" }, { record: who }).ok).toBe(true)
   expect(x.records(MODELS.id)).toEqual([{ id: "models", models: [{ program: "Codex", model: "test" }] }])
+})
+test("名乗ったモデルも残していた版 1 の候補は、空にする", () => {
+  const old = { id: "models", models: [{ program: "antigravity-client", model: "Gemini" }] }
+  const done = matchRecordVersions(CORE_CATALOG, [{ subject: MODELS.id, id: "models", record: old, defVersion: 1 }])
+  expect(done.migrated).toEqual([{ subject: MODELS.id, id: "models", record: { id: "models", models: [] } }])
 })
 
 test("Git の選択を変えても受けたチケットの選択は変わらず、次のチケットから切り替わる", () => {
