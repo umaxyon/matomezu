@@ -9,7 +9,7 @@ export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
 
 // 頼みの宛先。ticket は M-xxxx の形か、チケットの無い頼みの none。host は、ほかのホストのブランチを入れたときだけ。
-// done はそのチケットの最後の頼み（テスターは done の頼みだけチケットをテスト中・完了へ移す）
+// done はそのチケットの最後の頼み（テスターは done の頼みだけチケットをテスト中へ移す）
 export type Addressee = { ticket: string; workroom: string; host?: string; branch: string; done?: true }
 
 export const NO_TICKET = "none"
