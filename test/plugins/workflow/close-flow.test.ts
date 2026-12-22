@@ -98,7 +98,7 @@ test("作業中と完了の間のレーンへ進めても、取り込む前の�
   const project = () => x.records<{ workingLane: string; lanes: Lane[] }>(T("project"))[0]!
   const at = project().lanes.findIndex(l => l.id === project().workingLane) + 1
   const row = { kind: "lane", name: "テスト中", prompt: "", cardSize: "inherit" }
-  const lanes = project().lanes.toSpliced(at, 0, row)
+  const lanes = [...project().lanes.slice(0, at), row, ...project().lanes.slice(at)]
   expect(x.act(USER, T("project-update"), { lanes }, { record: x.project }).ok).toBe(true)
   const t = x.ticket()
   const move = (lane: string) => x.act(USER, T("ticket-update"), { lane }, { record: t })

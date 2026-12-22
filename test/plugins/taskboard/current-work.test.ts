@@ -276,9 +276,13 @@ function addTestLane(b: ReturnType<typeof board>): string {
   const lanes = () => b.projectRecord().lanes
   const at = lanes().findIndex(l => l.kind === "lane" && l.id === b.doing) + 1
   const row = { kind: "lane", name: "テスト中", prompt: "", cardSize: "inherit" }
-  expect(b.user("project-update", { lanes: lanes().toSpliced(at, 0, row as never) }, { record: b.project }).ok).toBe(
-    true,
-  )
+  expect(
+    b.user(
+      "project-update",
+      { lanes: [...lanes().slice(0, at), row as never, ...lanes().slice(at)] },
+      { record: b.project },
+    ).ok,
+  ).toBe(true)
   return (lanes()[at] as { id: string }).id
 }
 
@@ -325,7 +329,11 @@ test("レーンの設定を変えて、カレントチケットが作業中か�
   const done = start()
   const at = done.lanes.findIndex(l => l.kind === "lane" && l.id === done.doing) + 1
   done.change({
-    lanes: done.lanes.toSpliced(at, 0, { kind: "lane", name: "間", prompt: "", cardSize: "inherit" } as never),
+    lanes: [
+      ...done.lanes.slice(0, at),
+      { kind: "lane", name: "間", prompt: "", cardSize: "inherit" } as never,
+      ...done.lanes.slice(at),
+    ],
   })
   expect(done.work(done.a)).toBe(done.t1)
   done.change({ doneLane: "間" })
