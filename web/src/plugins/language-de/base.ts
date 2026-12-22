@@ -658,6 +658,8 @@ export const DE_BASE = {
   "@matomezu/base:Mail close request": "Abschlussanfrage-Brief",
   "@matomezu/base:Ask to close the current work": "Um Abschluss der aktuellen Arbeit bitten",
   "@matomezu/base:Withdraw a close request": "Abschlussanfrage zurückziehen",
+  "@matomezu/base:No changes to deliver": "Keine Änderungen zu übernehmen",
+  "@matomezu/base:Already delivered": "Bereits übernommen",
   "@matomezu/base:Close OK": "Abschluss OK",
   "@matomezu/base:Could not close": "Abschluss nicht möglich",
   "@matomezu/base:Close request asking": "Angefragt",
