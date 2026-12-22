@@ -44,6 +44,9 @@ const REVERTS = "Reverts"
 // 用語集の書き出しのコミットが、どの md を書き出したか
 const EXPORTS = "Exports"
 
+// main をつないだだけのコミット（木は第 1 の親と同じ）が、どの main をつないだか
+const LINKS = "Links"
+
 const DONE = "Done"
 
 const trailers = (a: Addressee) => [
@@ -144,8 +147,15 @@ export function ensureIntegration(repo: string): boolean {
 }
 
 // integration の first-parent の 1 つ。addressee は頼みのマージの宛先、reverts は戻したマージ（revert のコミットのとき）、
-// exported は用語集の書き出し
-export type Entry = { sha: string; parents: string[]; addressee?: Addressee; reverts?: string; exported?: true }
+// exported は用語集の書き出し、link は main をつないだだけのコミット（joinMain）
+export type Entry = {
+  sha: string
+  parents: string[]
+  addressee?: Addressee
+  reverts?: string
+  exported?: true
+  link?: true
+}
 
 // from（含まない）から to までの first-parent の並び（古い順）
 export function entriesBetween(repo: string, from: string, to: string): Entry[] {
@@ -164,6 +174,7 @@ export function entriesBetween(repo: string, from: string, to: string): Entry[] 
         ...(addressee ? { addressee } : {}),
         ...(reverts ? { reverts } : {}),
         ...(trailerOf(message).has(EXPORTS) ? { exported: true as const } : {}),
+        ...(trailerOf(message).has(LINKS) ? { link: true as const } : {}),
       }
     })
 }
@@ -175,8 +186,54 @@ export const tipToTest = (repo: string, from: string, tip: string): string =>
     .filter(e => !e.exported)
     .at(-1)?.sha ?? from
 
-// 頼みのマージか（第 2 の親が頼んだブランチ）
-export const isRequest = (e: Entry) => e.parents.length === 2 && e.addressee !== undefined && !e.reverts
+// 頼みのマージか（第 2 の親が頼んだブランチ、第 3 の親があれば先に main に置いたコミット）
+export const isRequest = (e: Entry) => e.parents.length >= 2 && e.addressee !== undefined && !e.reverts
+
+// ---- 全部のテストの前に main に置く（merge-request.ts の、テストの読まない md だけの頼み） ----
+// 頼みの差分だけを main に重ねたコミット D を作り、頼みのマージの第 3 の親にしてから main を D に進める。
+// どの順で見ても main は integration の祖先のままで、頼みのマージは main と先頭の間に残る（あとで全部のテストで落ちれば、落としたマージに決まり、戻せる）
+
+// 頼みのマージ e が先に main に置いたコミット（無ければ、置いていない頼み）
+export const directOf = (e: Entry): string | undefined => (isRequest(e) ? e.parents[2] : undefined)
+
+// 頼みのマージ e の差分が、もう main にあるか
+export function inMain(repo: string, main: string, e: Entry): boolean {
+  const direct = directOf(e)
+  return direct !== undefined && isAncestor(repo, direct, main)
+}
+
+// 全部のテストを最後に通した地点。main と tip の間の、いちばん古い物の第 1 の親（間に何も無ければ main）
+export const passedPoint = (repo: string, main: string, tip: string): string =>
+  entriesBetween(repo, main, tip)[0]?.parents[0] ?? main
+
+// integration の先頭 tip に頼み merge を重ねた差分を、main に重ねたコミット。衝突するか、変わる物が無ければ undefined。
+// 宛先は書かない（頼みのマージと二重に数えないため）
+export function directCommit(
+  repo: string,
+  main: string,
+  tip: string,
+  merge: string,
+  message: string,
+): string | undefined {
+  const m = mergeTree(repo, main, merge, tip)
+  if (m.kind === "conflict" || m.tree === git(repo, "rev-parse", `${main}^{tree}`)) return undefined
+  return commitTree(repo, m.tree, [main], message)
+}
+
+// 通した地点 tested と、テストの間に進んだ main を合わせたコミットを作り、integration につなぐ（木は変えない）。
+// 合わせると衝突するか、integration が動き続ければその理由
+export function joinMain(repo: string, main: string, tested: string): { sha: string } | { why: string } {
+  const m = mergeTree(repo, main, tested)
+  if (m.kind === "conflict") return { why: `テストの間に進んだ main と衝突した: ${m.files.join("、")}` }
+  const sha = commitTree(repo, m.tree, [main, tested], `Join main and ${short(tested)}`)
+  for (let tries = 0; tries < 4; tries++) {
+    const head = refOf(repo, INTEGRATION_REF) ?? ""
+    const tree = git(repo, "rev-parse", `${head}^{tree}`)
+    const link = commitTree(repo, tree, [head, sha], [`Link main ${short(sha)}`, "", `${LINKS}: ${sha}`].join("\n"))
+    if (advance(repo, link, head)) return { sha }
+  }
+  return { why: "integration が動き続けて main をつなげなかった" }
+}
 
 // tip の上に、merge（first-parent の頼みのマージ）を戻すコミットを作る。戻せなければ衝突したファイル
 export function revertOnto(
