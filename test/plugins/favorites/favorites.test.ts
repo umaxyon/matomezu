@@ -2,19 +2,26 @@
 // お気に入りのフォルダに映す行（入れた順・実のエントリを指す・ゴミ箱の中は薄い）
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
-import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
-import { performIn } from "../../../web/src/core/perform-world"
+import { backyardIdOf, type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
+import { performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
-import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
+import { shownListRowsOf } from "../../../web/src/plugins/base/library/shown-list-rows"
+import { NO_ROW_TITLE, NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { shownBackyardsOf } from "../../../web/src/plugins/base/library/shown-under"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
+import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+import { ADMIN_BOOK } from "../../../web/src/plugins/base/participant/admin-book"
 import { FAVORITES_FOLDER } from "../../../web/src/plugins/favorites"
 import { FAVORITE } from "../../../web/src/plugins/favorites/favorite"
+import { ORIGINALS } from "../../../web/src/plugins/manual"
+import { PROJECT_INFO, PROJECT_INFO_FOLDER } from "../../../web/src/plugins/taskboard/release-notes/project-info"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
-import { yardCtx, yardWorld } from "../../backyard"
-import { NAMING, newStore, settleIn } from "../../support"
+import { roomKey, YARD, yardCtx, yardWorld } from "../../backyard"
+import { DRAWING, drawingPage, testBinder, testBook } from "../../lineup"
+import { CORE_CATALOG, libraryWith, NAMING, newStore, settleIn } from "../../support"
 
 const ADD = "@matomezu/favorites:favorite-add"
 const REMOVE = "@matomezu/favorites:favorite-remove"
@@ -129,11 +136,52 @@ test("ゴミ箱の中の物を指す行を開くと、ツリーでその物へ�
   expect(favoritesOf(store)).toEqual([])
 })
 
-test("バックヤードの中の物は入れられない", () => {
+test("書庫に映していないバックヤードの中の物は入れられない", () => {
   const world = yardWorld()
   const add = (entry: string) => performIn(world, ADD, { entry }, undefined, yardCtx(USER))
   expect(add("b1").ok).toBe(false)
   expect(add("p1").ok).toBe(false)
+})
+
+test("書庫のシステムフォルダの下に映すバックヤードの中の物は、ブック・ページ・バインダとも入れられ、一覧ではそのフォルダに在る。管理者のブックは入れられない", () => {
+  // バックヤード backyard に b1 を置き、それを映すシステムフォルダ shown（印は mark）を書庫ホームに置いた状態
+  const yardOf = (backyard: string, mark: string): World => {
+    const w = yardWorld()
+    const id = backyardIdOf(backyard)
+    const { [YARD]: _, ...rest } = w.folders
+    const book = testBook("b1", "r1", [drawingPage("p1"), testBinder("bi", "bi", DRAWING, drawingPage("p2"))])
+    const library = libraryWith([book])
+    const folders: Folders = {
+      ...rest,
+      ...library.folders,
+      [HOME_ID]: { folderRole: "home", id: HOME_ID, lineup: [{ kind: "folder", id: "shown" }] },
+      shown: { folderRole: "folder", id: "shown", systemFolder: mark, lineup: [] },
+      [id]: { folderRole: "backyard", id, backyard, lineup: [{ kind: "book", id: "b1", workKey: roomKey("r1") }] },
+    }
+    return { ...w, pages: library.pages, folders }
+  }
+  const add = (backyard: string, mark: string, entry: string) =>
+    performIn(yardOf(backyard, mark), ADD, { entry }, undefined, yardCtx(USER)).ok
+  for (const [backyard, mark] of [
+    [ORIGINALS.id, "@matomezu/manual:manuals"],
+    [PROJECT_INFO.id, PROJECT_INFO_FOLDER.id],
+  ] as const)
+    for (const entry of ["b1", "p1", "bi", "p2"]) expect(add(backyard, mark, entry)).toBe(true)
+  for (const entry of ["b1", "p1"]) expect(add(ADMIN_BOOK.id, WORKROOMS.id, entry)).toBe(false)
+
+  const shown = {
+    ...NOTHING_SHOWN,
+    backyards: shownBackyardsOf(CORE_CATALOG),
+    rows: new Map([[FAVORITES_FOLDER.id, [{ id: "f1", title: NO_ROW_TITLE, entry: "p1" }]]]),
+  }
+  const w = yardOf(ORIGINALS.id, "@matomezu/manual:manuals")
+  const folders: Folders = {
+    ...w.folders,
+    fav: { folderRole: "folder", id: "fav", systemFolder: FAVORITES_FOLDER.id, lineup: [] },
+  }
+  const [row] = shownListRowsOf({ pages: w.pages, folders }, FAVORITES_FOLDER.id, NAMING, shown)
+  expect(row?.holder).toBe("b1")
+  expect(row?.path.map(p => p.id)).toEqual(["shown", "b1"])
 })
 
 test("書庫に無い物（読めない物のフォルダへ移った物）を指す行を開くと、読めない物のフォルダへ移る", () => {

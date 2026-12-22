@@ -229,6 +229,7 @@ export {
   headWidth,
   innerOfPiece,
   inPaper,
+  inShownUnderBackyard,
   isAdminActor,
   isAdminActorIn,
   isAnswerReceipt,

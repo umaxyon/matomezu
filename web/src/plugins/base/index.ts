@@ -633,6 +633,7 @@ export {
   type EntryStanding,
   entryStandingOf,
   freePageTitleIn,
+  inShownUnderBackyard,
   MY_WORKDESK,
   NO_ROW_TITLE,
   NO_SYSTEM_FOLDER,
