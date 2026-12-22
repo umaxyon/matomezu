@@ -10,5 +10,7 @@ export const MANUAL_MESSAGES = defineMessages({
   Manuals: { en: "Manuals", ja: "マニュアル" },
   "Read-only": { en: "Read-only", ja: "読み取り専用" },
   "Codex settings": { en: "Codex settings", ja: "Codex の設定" },
+  "matomezu intro slides": { en: "matomezu intro slides", ja: "matomezu紹介スライド" },
+  "matomezu intro image": { en: "matomezu intro image", ja: "matomezu紹介スライドの画像" },
   "Read about Codex settings": { en: "Read about Codex settings", ja: "Codex の設定を読む" },
 })

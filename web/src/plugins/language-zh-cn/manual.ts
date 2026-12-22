@@ -7,5 +7,7 @@ export const ZH_CN_MANUAL = {
   "@matomezu/manual:Manuals": "手册",
   "@matomezu/manual:Read-only": "只读",
   "@matomezu/manual:Codex settings": "Codex 设置",
+  "@matomezu/manual:matomezu intro slides": "matomezu 介绍幻灯片",
+  "@matomezu/manual:matomezu intro image": "matomezu 介绍幻灯片图片",
   "@matomezu/manual:Read about Codex settings": "阅读 Codex 设置说明",
 } as const satisfies Partial<Record<MessageKey, string>>
