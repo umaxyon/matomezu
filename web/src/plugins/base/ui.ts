@@ -860,3 +860,5 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-menu": true
   }
 }
+
+export { addresseeOf, useAddressees, usePersonSender } from "./mail/ui"

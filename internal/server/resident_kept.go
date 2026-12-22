@@ -92,6 +92,7 @@ func (h *Hub) saveRepliesLocked() {
 // keptReceive は、置き場所に残す、届かなかった結果の先 pendingReceive（ほかのホストへ運んだ 1 通の覚えならその鍵も。キューの 1 通と承認待ちが持つ物は鍵が無い）。
 // 1 つの頼みから広がる数（spent）は覚えた時点の数で残し、行う前に決まった断り（failed）は残さない（行うときに理由を書く）
 type keptReceive struct {
+	ToHost      string                      `json:"toHost,omitempty"`
 	Key         string                      `json:"key,omitempty"`
 	Envelope    string                      `json:"envelope,omitempty"`
 	To          engine.ReceiverDestination  `json:"to"`
@@ -108,7 +109,7 @@ type keptReceive struct {
 }
 
 func keepReceive(key string, r pendingReceive) keptReceive {
-	k := keptReceive{Key: key, Envelope: r.envelope, To: r.to, Args: r.args, Participant: r.participant, PairedHost: r.pairedHost, From: r.from,
+	k := keptReceive{Key: key, ToHost: r.toHost, Envelope: r.envelope, To: r.to, Args: r.args, Participant: r.participant, PairedHost: r.pairedHost, From: r.from,
 		InReplyTo: r.inReplyTo, Hops: r.hops, FromWindow: r.fromWindow, Undelivered: r.undelivered, Plugin: r.plugin}
 	if r.spent != nil {
 		k.Spent = *r.spent
@@ -118,7 +119,7 @@ func keepReceive(key string, r pendingReceive) keptReceive {
 
 func (k keptReceive) receive() pendingReceive {
 	spent := k.Spent
-	return pendingReceive{envelope: k.Envelope, to: k.To, args: k.Args, participant: k.Participant, pairedHost: k.PairedHost, from: k.From,
+	return pendingReceive{toHost: k.ToHost, envelope: k.Envelope, to: k.To, args: k.Args, participant: k.Participant, pairedHost: k.PairedHost, from: k.From,
 		inReplyTo: k.InReplyTo, hops: k.Hops, fromWindow: k.FromWindow, spent: &spent, undelivered: k.Undelivered, plugin: k.Plugin}
 }
 

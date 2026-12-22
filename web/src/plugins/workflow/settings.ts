@@ -60,7 +60,11 @@ export const PORTABLE = z.strictObject({
   // 初めの値と違う守りだけ
   guards: z.partialRecord(GUARD, z.boolean()).optional(),
 })
-export const SOURCE = z.union([z.literal("file"), enumRef(kit.name("settings"), z.string().min(1))])
+export const SOURCE = z.union([
+  z.strictObject({ sender: z.string().min(1) }),
+  z.literal("file"),
+  enumRef(kit.name("settings"), z.string().min(1)),
+])
 const SETTINGS = PORTABLE.extend({ id: z.string().min(1), source: SOURCE.optional() })
 export type Settings = z.infer<typeof SETTINGS>
 export const empty = (id: string): Settings => ({ id, off: [], prompts: [] })

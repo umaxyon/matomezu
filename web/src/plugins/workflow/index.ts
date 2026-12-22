@@ -3,18 +3,20 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import { ASSIGNMENT, SNAPSHOT } from "./assignment"
 import { READ } from "./instructions"
 import { kit } from "./kit"
+import { FAILURE, RECEIVE, SEND, UNDELIVERED, WORKFLOW_MAIL } from "./mail"
 import { MODELS, REMEMBER } from "./models"
 import { CLOSE_AFTER_OK } from "./permission"
 import { EDITS, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
 import { SAVE, WORKFLOW } from "./settings"
-import { DISTRIBUTED, IMPORT } from "./transfer"
+import { ATTACHMENT, DISTRIBUTED, IMPORT } from "./transfer"
 export const WORKFLOW_PLUGIN = defineBuiltin(
   kit.plugin({
     title: "Workflow",
     description: "Workflow description",
-    subjects: [WORKFLOW, MODELS, ASSIGNMENT],
+    subjects: [WORKFLOW, MODELS, ASSIGNMENT, ATTACHMENT],
     enums: [DISTRIBUTED],
-    actions: [SAVE, READ, IMPORT],
+    mails: [WORKFLOW_MAIL, FAILURE],
+    actions: [SAVE, READ, IMPORT, SEND, RECEIVE, UNDELIVERED],
     followSteps: [REMEMBER, SNAPSHOT],
     permissions: [CLOSE_AFTER_OK],
     pluginStates: [EDITS],
@@ -23,6 +25,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
 )
 declare module "../../core/catalog" {
   interface SubjectTable {
+    "@matomezu/workflow:attachment": typeof ATTACHMENT
     "@matomezu/workflow:assignment": typeof ASSIGNMENT
     "@matomezu/workflow:workflow": typeof WORKFLOW
     "@matomezu/workflow:models": typeof MODELS
@@ -30,7 +33,14 @@ declare module "../../core/catalog" {
   interface EnumTable {
     "@matomezu/workflow:settings": typeof DISTRIBUTED
   }
+  interface MailTable {
+    "@matomezu/workflow:workflow-mail": typeof WORKFLOW_MAIL
+    "@matomezu/workflow:failure": typeof FAILURE
+  }
   interface ActionTable {
+    "@matomezu/workflow:send": typeof SEND
+    "@matomezu/workflow:receive": typeof RECEIVE
+    "@matomezu/workflow:undelivered": typeof UNDELIVERED
     "@matomezu/workflow:import": typeof IMPORT
     "@matomezu/workflow:read": typeof READ
     "@matomezu/workflow:save": typeof SAVE
