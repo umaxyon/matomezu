@@ -234,11 +234,13 @@ test("下に出た書庫のスクリーンの「ブック新規作成」で作�
 test("設定画面の「全体」で言語とスキンを変えると、画面がすぐに変わる", async ({ page }) => {
   await openFirstBook(page)
   const general = await openGeneral(page)
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"?Noto Sans JP"?, system-ui/)
   await general.getByLabel("スキン").selectOption("@matomezu/base:light")
   await expect(page.locator("html")).toHaveAttribute("data-skin", "@matomezu/base:light")
   await general.getByLabel("言語").selectOption("matomezu:en")
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible()
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
+  await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
 })
 
 test("ブックの名前のボタンにマウスを乗せるとメニューがせり上がり、離れると下がる。押しても出る", async ({ page }) => {
@@ -315,23 +317,19 @@ test.describe("ブラウザの言語がポルトガルのポルトガル語の�
 
 test.describe("ブラウザの言語がシンガポールの中国語のとき", () => {
   test.use({ locale: "zh-SG" })
-  test("簡体字の画面になり、matomezu 外観枠の字体の頭に簡体字の字体が来る", async ({ page }) => {
+  test("簡体字の画面になり、共通画面の字体は OS 標準を優先する", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
-    // WebKit は字体の名前を引用符なしで返す
-    const font = (await page.evaluate(() => getComputedStyle(document.body).fontFamily)).replaceAll('"', "")
-    expect(font.startsWith("Microsoft YaHei UI, PingFang SC")).toBe(true)
+    await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
   })
 })
 
 test.describe("ブラウザの言語が香港の中国語のとき", () => {
   test.use({ locale: "zh-HK" })
-  test("繁体字の画面になり、matomezu 外観枠の字体の頭に繁体字の字体が来る", async ({ page }) => {
+  test("繁体字の画面になり、共通画面の字体は OS 標準を優先する", async ({ page }) => {
     await openFirstBook(page)
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW")
-    // WebKit は字体の名前を引用符なしで返す
-    const font = (await page.evaluate(() => getComputedStyle(document.body).fontFamily)).replaceAll('"', "")
-    expect(font.startsWith("Microsoft JhengHei UI, PingFang TC")).toBe(true)
+    await expect(page.locator("body")).toHaveCSS("font-family", /^system-ui/)
   })
 })
 

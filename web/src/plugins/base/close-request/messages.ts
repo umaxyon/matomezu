@@ -12,6 +12,8 @@ export const CLOSE_REQUEST_MESSAGES = defineMessages({
   "Mail close request": { en: "Close request mail", ja: "クローズリクエスト郵便" },
   "Ask to close the current work": { en: "Ask to close the current work", ja: "今の作業を閉じてよいか尋ねる" },
   "Withdraw a close request": { en: "Withdraw a close request", ja: "クローズリクエストを取り下げる" },
+  "No changes to deliver": { en: "No changes to deliver", ja: "変更なし" },
+  "Already delivered": { en: "Already delivered", ja: "取り込み済み" },
   "Close OK": { en: "Close OK", ja: "閉じてOK" },
   "Could not close": { en: "Could not close it", ja: "閉じられませんでした" },
   "Close request asking": { en: "Asking", ja: "確認待ち" },

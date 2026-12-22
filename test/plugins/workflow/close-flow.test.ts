@@ -235,3 +235,35 @@ test("送付済みのクローズリクエストでは、OK のあとに予定�
     }
   }
 })
+
+for (const timing of ["before", "both"]) {
+  for (const delivery of [{ kind: "no-changes" }, { kind: "delivered", target: "main", evidence: "履歴に abc123" }]) {
+    test(`${timing}・${delivery.kind} は結果を示して完了だけを確認し、取り込みの承認にはならない`, () => {
+      const x = setup()
+      x.save({ kind: "scene", scene: "review", review: timing, text: null, on: true })
+      x.save({ kind: "guard", guard: "stopUnaskedClose", on: true })
+      const ticket = x.ticket()
+      const args = { body: "調べた結果", checked: ["確認済み"], unchecked: [] }
+      expect(x.open(x.b, args).ok).toBe(false)
+      expect(x.open(x.b, { delivery, body: args.body }).ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery, body: " " }).ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery: { kind: "delivered", target: "main" } }).ok).toBe(false)
+      const opened = x.open(x.b, { ...args, delivery })
+      expect(opened.ok).toBe(true)
+      const request = idOf(opened)
+      expect(x.request(request).afterOk).toBeUndefined()
+      const mails = x
+        .records<{ mail: string; props: { title: string; body: string } }>(B("mail"))
+        .filter(m => m.mail === B("close-request-mail"))
+      expect(mails).toHaveLength(1)
+      expect(mails[0]?.props.title).toContain(delivery.kind === "delivered" ? "取り込み済み" : "変更なし")
+      expect(mails[0]?.props.body).toContain(args.body)
+      if (delivery.kind === "delivered") expect(mails[0]?.props.body).toContain("main — 履歴に abc123")
+      expect(x.complete(ai(x.b), ticket).ok).toBe(false)
+      expect(x.act(USER, B("close-request-revise"), { text: "再調査" }, { record: request }).ok).toBe(true)
+      expect(x.open().ok).toBe(false)
+      expect(x.open(x.b, { ...args, delivery }).ok).toBe(true)
+      expect(x.complete(USER, ticket).ok).toBe(true)
+    })
+  }
+}

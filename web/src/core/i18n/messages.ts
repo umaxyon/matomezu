@@ -39,7 +39,7 @@ export const LANG_TAG = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$/
 // 土台が持つ言語（英語は鍵そのもの。日本語の訳は、どの文言も自分の表に持つ）
 export const LANGUAGES: readonly LanguagePackDef[] = [
   { id: "matomezu:en", lang: "en", name: "English", messages: {} },
-  { id: "matomezu:ja", lang: "ja", name: "日本語", messages: {} },
+  { id: "matomezu:ja", lang: "ja", name: "日本語", messages: {}, screenFonts: ["Noto Sans JP"] },
 ]
 
 // 土台（core・store・ui）が使う文言
