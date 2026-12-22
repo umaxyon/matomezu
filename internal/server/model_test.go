@@ -178,17 +178,17 @@ func TestHeardModelsAreDroppedWhenOldOrTooMany(t *testing.T) {
 	t.Parallel()
 	_, hub := joinWorld(t, joinStore(t))
 	t0 := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
-	if err := hub.HeardModel("old", "m", aiProgram{}, t0); err != nil {
+	if err := hub.HeardModel("old", "m", nil, aiProgram{}, t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := hub.HeardModel("S0", "m", aiProgram{}, t0.Add(heardModelKeep+time.Minute)); err != nil {
+	if err := hub.HeardModel("S0", "m", nil, aiProgram{}, t0.Add(heardModelKeep+time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := hub.heardModels.get("old"); ok {
 		t.Fatal("an old one was kept")
 	}
 	for i := 1; i <= heardModelsMax; i++ {
-		_ = hub.HeardModel("S"+strconv.Itoa(i), "m", aiProgram{}, t0.Add(heardModelKeep+time.Duration(i+1)*time.Minute))
+		_ = hub.HeardModel("S"+strconv.Itoa(i), "m", nil, aiProgram{}, t0.Add(heardModelKeep+time.Duration(i+1)*time.Minute))
 	}
 	if _, ok := hub.heardModels.get("S0"); ok || len(hub.heardModels.byKey) != heardModelsMax {
 		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardModels.byKey), ok)
@@ -252,5 +252,51 @@ func TestHostRebindsANewSession(t *testing.T) {
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"R2","host":"300"}`, nil)
 	if n := noteOf(hub, one); n.SessionID != "R2" || n.BoundBy != boundByJoin || n.SessionPid != "300" {
 		t.Fatalf("the participant whose program holds one conversation: %+v", n)
+	}
+}
+
+// effort はモデルと別に持つ。知らせに無ければ変えず、空なら消す。モデルが変わって effort が一緒に来なければ消し、セッションが替わっても消す。
+// 参加の前にモデルと一緒に知らされた effort は、結んだときに移る。参加者のレコードのモデルには入れない
+func TestEffortStaysWithItsModel(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	post := func(path, body string) {
+		t.Helper()
+		if got, _ := call(t, "POST", s.URL+path, body, nil); strings.TrimSpace(got) != "{}" {
+			t.Fatalf("%s %s = %q", path, body, got)
+		}
+	}
+	post("/api/ai/model", `{"sessionId":"S1","model":"neon","effort":"high"}`)
+	id := joinedID(t, s.URL, joinBody("L1", ""))
+	acceptRoom(t, s.URL, id, "ひよこ")
+	if n := noteOf(hub, id); n.Model != "neon" || n.Effort != "high" {
+		t.Fatalf("after join: %+v", n)
+	}
+	for _, c := range []struct{ name, path, body, model, effort string }{
+		{"not told", "/api/ai/context-use", `{"sessionId":"S1","event":"tool-used"}`, "neon", "high"},
+		{"told by a tool", "/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","effort":"low"}`, "neon", "low"},
+		{"same model", "/api/ai/model", `{"sessionId":"S1","model":"neon"}`, "neon", "low"},
+		{"same model, other effort", "/api/ai/model", `{"sessionId":"S1","model":"neon","effort":"xhigh"}`, "neon", "xhigh"},
+		{"other model", "/api/ai/model", `{"sessionId":"S1","model":"carbon"}`, "carbon", ""},
+		{"other model with effort", "/api/ai/model", `{"sessionId":"S1","model":"neon","effort":"high"}`, "neon", "high"},
+		{"no effort", "/api/ai/context-use", `{"sessionId":"S1","event":"turn-ended","effort":""}`, "neon", ""},
+	} {
+		live := watchEvents(hub, "participant-live")
+		before := noteOf(hub, id)
+		post(c.path, c.body)
+		n := noteOf(hub, id)
+		if n.Model != c.model || n.Effort != c.effort {
+			t.Errorf("%s: model %q, effort %q", c.name, n.Model, n.Effort)
+		}
+		if told := len(live()) > 0; told != (n.Model != before.Model || n.Effort != before.Effort) {
+			t.Errorf("%s: told the screens %v", c.name, told)
+		}
+	}
+	post("/api/ai/context-use", `{"sessionId":"S1","event":"tool-used","effort":"high"}`)
+	hub.mu.Lock()
+	hub.bindSession(id, "S2", boundByJoin, aiProgram{})
+	hub.mu.Unlock()
+	if n := noteOf(hub, id); n.Effort != "" {
+		t.Errorf("after another session: %+v", n)
 	}
 }

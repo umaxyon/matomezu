@@ -227,7 +227,7 @@ type ContextMessage = {
 }
 export type ContextEvent = {
   sessionID: string
-  model?: { id?: string; providerID?: string }
+  model?: { id?: string; providerID?: string; variant?: string } // variant は effort（high など。選んでいなければ NO_VARIANT）
   messages?: ContextMessage[]
   system?: unknown[]
 }
@@ -459,12 +459,18 @@ export const compactedTurn = async (session: SessionApi, m: Matomezu, e: Context
   for (const text of texts) e.system?.push({ type: "text", text })
 }
 
-// sendModel は、会話 e のモデルが前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
+// variant を選んでいないときに opencode が入れる名前（opencode v2.3.0 の context のフックで確かめた）
+const NO_VARIANT = "default"
+
+// sendModel は、会話 e のモデルか effort が前に知らせた物と違えば、matomezu m に知らせる（--host は opencode hook prompt と同じ理由で渡さない）
 export const sendModel = async (session: SessionApi, m: Matomezu, e: ContextEvent, p: Processes = processes) => {
   const model = e.model?.id ? [e.model.providerID, e.model.id].filter(Boolean).join("/") : ""
-  if (model === "" || models().get(e.sessionID) === model || (await isChild(session, e.sessionID))) return
-  models().set(e.sessionID, model)
-  await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model }))
+  const variant = e.model?.variant ?? ""
+  const level = variant === NO_VARIANT ? "" : variant
+  const told = JSON.stringify([model, level])
+  if (model === "" || models().get(e.sessionID) === told || (await isChild(session, e.sessionID))) return
+  models().set(e.sessionID, told)
+  await p.run(m, ["opencode", "hook", "model"], JSON.stringify({ session_id: e.sessionID, model, effort: { level } }))
 }
 
 // ツールを使い終えたフック（tool の execute.after）が受け取る物のうち、使う所

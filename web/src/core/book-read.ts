@@ -11,11 +11,13 @@ import {
   pagesOf,
 } from "./book"
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
+import { rowsWithin } from "./entries"
 import { enumValuesOf } from "./enum"
 import {
   type AnyEntryRef,
   binderFolderOf,
   type Folder,
+  type Folders,
   homeAndFoldersOf,
   isBookRole,
   type Library,
@@ -412,12 +414,14 @@ export function checkOutsidePages(catalog: CoreCatalog, saved: readonly unknown[
 export const restoreBooks = (catalog: CoreCatalog, saved: readonly unknown[]): Book[] =>
   checkBooks(catalog, saved).books
 
-// 置き場所から読んだままの行を、今の機能台帳で読んだ書庫。library は書庫の表、books・warnings・partial は checkBooks と同じ（読めるブック・読めないブック・読めるブックの中の問題）
+// 置き場所から読んだままの行を、今の機能台帳で読んだ書庫。library は書庫の表、books・warnings・partial は checkBooks と同じ（読めるブック・読めないブック・読めるブックの中の問題）、
+// catalogHidden は、窓（window）が、配布元の登録が無いので表に入れなかったブックと、その中の物（ページ・バインダ・背景）の id（窓でなければ空）
 export interface LibraryRead {
   library: Library
   books: readonly Book[]
   warnings: readonly Warning[]
   partial: readonly Warning[]
+  catalogHidden: readonly string[]
 }
 
 // 置き場所から読んだままのページの行 pageRows とフォルダの行 folderRows を、今の機能台帳で読んだ書庫の表と問題。
@@ -441,12 +445,14 @@ export function readLibrary(
   const open = homeAndFoldersOf(folderRows)
   // 登録が無い間も原本は保管する。窓は中身を持たず、再び組んだときに常駐から読み直す。
   const skipped = new Set(unreadable)
-  if (given.window) for (const id of Object.keys(catalogBooksOf(catalog, open).hidden)) skipped.add(id)
+  const hiddenBooks = given.window ? Object.keys(catalogBooksOf(catalog, open).hidden) : []
+  for (const id of hiddenBooks) skipped.add(id)
+  const catalogHidden = hiddenBooks.length === 0 ? [] : idsWithin(folderRows, hiddenBooks)
   const all = rawBooksOf(pageRows, folderRows).filter(b => !skipped.has(String((b as { id?: unknown } | null)?.id)))
   const unheld = metaRows ? all.filter(hasMetaRow) : []
   const checked = checkBooks(catalog, unheld.length > 0 ? all.filter(b => !unheld.includes(b)) : all)
   const tables = tablesOf(checked.books)
-  if (open.length === 0 && unheld.length === 0) return { library: tables, ...checked }
+  if (open.length === 0 && unheld.length === 0) return { library: tables, ...checked, catalogHidden }
   const pages: Record<string, PageRow> = { ...tables.pages }
   const folders: Record<string, Folder> = { ...tables.folders }
   const pageRow = rowsById(pageRows)
@@ -496,7 +502,17 @@ export function readLibrary(
       for (const p of binder.binder.lineup) pages[p.id] = p as PageRow
       if (binder.binder.background) pages[binder.binder.background.id] = binder.binder.background as PageRow
     }
-  return { library: { pages, folders }, ...checked }
+  return { library: { pages, folders }, ...checked, catalogHidden }
+}
+
+// 形を確かめる前のフォルダの行 rows での、ブック books と、その中の物の id（並びの形でない行の中は見ない）
+function idsWithin(rows: readonly unknown[], books: readonly string[]): string[] {
+  const sound = [...rowsById(rows)].filter(([, f]) => Array.isArray(f.lineup) && f.lineup.every(isRecord))
+  const folders = Object.fromEntries(sound) as unknown as Folders
+  return books.flatMap(id => {
+    const { pages, folders: holders } = rowsWithin(folders, id)
+    return [...holders, ...pages]
+  })
 }
 
 // 中身を持っていない行を含む物を、行のまま表に入れるときの行（フォルダの行とページの行）

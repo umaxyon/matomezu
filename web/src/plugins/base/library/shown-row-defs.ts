@@ -86,31 +86,45 @@ export const shownRowsReadsOf = (catalog: Pick<CoreCatalog, "systemFolders">): r
   ...new Set([...shownRowsDefsOf(catalog).values()].flatMap(d => (d.reads === undefined ? [] : [d.reads]))),
 ]
 
-// 読み口 read から、映す行（titled を渡せば名前も引く）
+// 読み口 read から、映す行（titled を渡せば名前も引く）。配布元の登録が無くて書庫に出さない物 catalogHidden を指す行は、出さない（レコードは残るので、登録が戻ればまた出る）
 export function shownRowsOf(
   catalog: CoreCatalog,
   read: RecordReader,
+  catalogHidden: readonly string[],
   titled: Titled | typeof NOT_TITLED = NOT_TITLED,
 ): ShownRows {
   const defs = shownRowsDefsOf(catalog)
   if (defs.size === 0) return NO_SHOWN_ROWS
+  const hidden = new Set(catalogHidden)
   const made = new Map<string, readonly ShownRow[]>()
-  for (const [mark, def] of defs) made.set(mark, def.rowsOf({ catalog, read, titled }))
+  for (const [mark, def] of defs) {
+    const rows = def.rowsOf({ catalog, read, titled })
+    made.set(mark, hidden.size === 0 ? rows : rows.filter(r => r.entry === undefined || !hidden.has(r.entry)))
+  }
   return made
 }
 
-// 出した映す行の覚え: レコードごとに、出した元の機能台帳と書庫の表と言語（元が同じなら出し直さない）
+// 出した映す行の覚え: レコードごとに、出した元の機能台帳と書庫の表と書庫に出さない物と言語（元が同じなら出し直さない）
 const rowsKept = new WeakMap<Records, Kept<ShownRows>>()
 
 // 持っているレコード s.records から、名前も引いた映す行（書庫の画面と書庫の検索が描く物）
-export function shownRowsIn(catalog: CoreCatalog, s: Library & { records: Records }, naming: Naming): ShownRows {
-  const parts = [catalog, s.folders, s.pages, naming.lang]
+export function shownRowsIn(
+  catalog: CoreCatalog,
+  s: Library & { records: Records; catalogHidden: readonly string[] },
+  naming: Naming,
+): ShownRows {
+  const parts = [catalog, s.folders, s.pages, s.catalogHidden, naming.lang]
   const kept = rowsKept.get(s.records)
   if (kept && sameParts(kept.parts, parts)) return kept.made
-  const made = shownRowsOf(catalog, readerOf(catalog, sourceOf(s.records), shownRowsReadsOf(catalog)), {
-    library: s,
-    naming,
-  })
+  const made = shownRowsOf(
+    catalog,
+    readerOf(catalog, sourceOf(s.records), shownRowsReadsOf(catalog)),
+    s.catalogHidden,
+    {
+      library: s,
+      naming,
+    },
+  )
   rowsKept.set(s.records, { parts, made })
   return made
 }

@@ -116,7 +116,7 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 		t.Fatalf("pages in two books = %v", got)
 	}
 	// 一覧が対象なら、全部のブックと、書庫ホーム・ゴミ箱を先にした、書庫ホーム・ゴミ箱・フォルダの全部（起動したときに足したシステムフォルダも）と、最後にバックヤード
-	if got := withoutYardBooks(yard, folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil))); len(got) < 5+len(builtinYards) || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
+	if got := withoutYardBooks(yardEntriesHeld(hub), folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil))); len(got) < 5+len(builtinYards) || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
 		!slices.Equal(slices.Sorted(slices.Values(got[5:len(got)-len(builtinYards)])), slices.Sorted(slices.Values(append([]string{"d1", "d2"}, documentsOf(t, hub)...)))) ||
 		!endsWithYards(got) {
 		t.Fatalf("a list action = %v", got)

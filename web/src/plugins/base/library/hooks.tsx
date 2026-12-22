@@ -31,13 +31,13 @@ import { type LibraryShown, libraryShownFrom, NOTHING_SHOWN } from "./shown-rows
 import { LIBRARY_CHOOSING } from "./state"
 import { realOf, workdesksIn } from "./workdesk-rows"
 
-// 書庫の表から rowsOf で出した行（名前は、利用者の設定の言語で引く naming で引く。読めない物のフォルダの直下の物 unreadableFolder と、レコード records と、フォルダの下に映す物 shown も読める）。
-// 表と設定と読めない物のフォルダとレコードと映す物が変わっても、行の中身が同じなら同じ値のまま（ページの中身が変わるたびに描き直さない）。
+// 書庫の表から rowsOf で出した行（名前は、利用者の設定の言語で引く naming で引く。読めない物のフォルダの直下の物 unreadableFolder と、配布元の登録が無くて書庫に出さない物 catalogHidden と、レコード records と、フォルダの下に映す物 shown も読める）。
+// 表と設定と読めない物のフォルダと書庫に出さない物とレコードと映す物が変わっても、行の中身が同じなら同じ値のまま（ページの中身が変わるたびに描き直さない）。
 // key は、rowsOf が何の行を出すかを分ける値（フォルダの id など。変わったら出し直す）
 export function useLibraryRows<R>(
   key: string,
   rowsOf: (
-    library: Library & Pick<MatomezuState, "unreadableFolder" | "records">,
+    library: Library & Pick<MatomezuState, "unreadableFolder" | "catalogHidden" | "records">,
     naming: Naming,
     shown: LibraryShown,
   ) => readonly R[],
@@ -50,6 +50,7 @@ export function useLibraryRows<R>(
     folders: unknown
     settings: unknown
     unreadableFolder: unknown
+    catalogHidden: unknown
     records: unknown
     shown: unknown
     rows: readonly R[]
@@ -62,6 +63,7 @@ export function useLibraryRows<R>(
       was.folders === s.folders &&
       was.settings === s.settings &&
       was.unreadableFolder === s.unreadableFolder &&
+      was.catalogHidden === s.catalogHidden &&
       was.records === s.records &&
       was.shown === shown
     )
@@ -74,6 +76,7 @@ export function useLibraryRows<R>(
       folders: s.folders,
       settings: s.settings,
       unreadableFolder: s.unreadableFolder,
+      catalogHidden: s.catalogHidden,
       records: s.records,
       shown,
       rows,

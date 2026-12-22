@@ -2,6 +2,8 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const QUESTION_MESSAGES = defineMessages({
+  "Approve delivery": { en: "Approve delivery", ja: "取り込んでよい" },
+  "Request changes": { en: "Request changes", ja: "直してほしい" },
   Question: { en: "Question", ja: "クエスチョン" },
   "Make the question of a tour": { en: "Make the question of a tour", ja: "ツアーのクエスチョンを作る" },
   "Tour question": { en: "How to meet", ja: "集まり方" },

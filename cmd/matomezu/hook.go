@@ -7,7 +7,7 @@ package main
 // AI の側の部品（opencode のプラグインなど）が、その AI のプログラムでの見せ方・渡し方を決める。
 //
 // モデルのフック（model）: AI の SessionStart と PostModelSwitch のフックが標準入力に渡す JSON（session_id と、model か to_model）から、
-// セッションのモデルを常駐に知らせる（参加者の様子に出す）。
+// セッションのモデルを常駐に知らせる（参加者の様子に出す）。Claude Code では、ツールを使い終えた・ターンが終わったフックも知らせる（claudeModelNow）。
 //
 // どちらも、フックが --host で渡す AI のプログラム（Claude Code など）のプロセス id を添える。常駐は、セッション id が変わったとき（/clear など）、
 // 同じプロセス id の参加者に新しいセッション id を結び直す
@@ -80,17 +80,23 @@ func runningAPI(path string) hookAPI {
 	}
 }
 
+// effortSetting は、フックの標準入力の effort
+type effortSetting struct {
+	Level string `json:"level"`
+}
+
 // hookInput はフックの標準入力の JSON のうち、使う所
 type hookInput struct {
 	SessionID      string          `json:"session_id"`
 	TranscriptPath string          `json:"transcript_path"`
 	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（答えに同じ名前を書く。無ければ UserPromptSubmit）
-	Model          string          `json:"model"`            // SessionStart のモデル
+	Model          string          `json:"model"`            // SessionStart と、ツールを使い終えた・ターンが終わったフックのモデル
 	Source         string          `json:"source"`           // SessionStart の、会話が始まった訳（compact は会話のコンパクトのあと。sourceCompact）
 	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
 	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
 	ToolInput      json.RawMessage `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
+	EffortSetting  effortSetting   `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
 	Host           string          `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
 	Woken          bool            `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
 	Titled         bool            `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
@@ -113,6 +119,8 @@ type hookInput struct {
 	JoinedMax int `json:"-"`
 	// ChecksReplies は、AI ごとの部品が、呼び出しの返事に載せた知らせが AI に渡ったかをターンの終わりに確かめる（コンテキストの量に添えて名乗る。checkReplies）
 	ChecksReplies bool `json:"-"`
+	// Effort は、AI ごとの部品が読んだ、モデルの effort（nil は分からない。空は effort の無いモデル）
+	Effort *string `json:"-"`
 	// JoinedApart は、参加を伝える文をターンごとの文と分けて答える（--format split の joined。参加を伝える文を別に持ち続ける部品が --joined=split で名乗る）
 	JoinedApart bool `json:"-"`
 }
