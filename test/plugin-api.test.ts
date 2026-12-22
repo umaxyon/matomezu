@@ -345,6 +345,7 @@ test("matomezu が出す名前", () => {
     "idsFilled",
     "inPaper",
     "inPlaceText",
+    "inShownUnderBackyard",
     "innerOfPiece",
     "isAI",
     "isAdminActor",
