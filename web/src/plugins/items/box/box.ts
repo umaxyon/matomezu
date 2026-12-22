@@ -1,16 +1,19 @@
-// 箱: ブロック（base の text/blocks.ts）を上から並べる四角。ブロックの間にはいつも区切り線を引く。
+// 箱: ブロック（base の text/blocks.ts）を上から並べる四角。同じ側のブロックの間には区切り線を引く。
 // 幅と高さは置いたアイテムの w・h で、利用者が変える（size.ts）。ブロックは高さに収まらない分を … で切る（1 つのブロックの字数は BODY_MAX まで）。
 // 色（color）はテーマの上の塗りの上書き: 代表色の名前ならそのテーマの色、#rrggbb ならどのテーマでもその色、無ければテーマの塗り（paint.ts）。
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { type Block, type BlockLines, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
+import { type BlockLines, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import {
+  BLOCK_POSITIONS,
   BOX_MIN,
   BOX_SIZE,
+  type BoxBlock,
+  blockGroups,
   boxPartRects,
   boxShownLines,
   boxTruncated,
@@ -59,12 +62,16 @@ const BoxPropsSchema = z
       ),
   })
   .describe(
-    `A box's texts are its blocks (read_page shows them in its blocks, from the top, with a divider between each): give them in content of @matomezu/paper:item-place as blocks when placing it, or add them with ${kit.name("block-add")}. Placed without w, it is as wide as the first line of its first block up to 20 characters (64 at the least); without h, tall enough to show all its blocks. Text that does not fit in the height is cut with …`,
+    `A box's texts are its blocks (read_page shows them in its blocks, with dividers between neighbors on the same side): give them in content of @matomezu/paper:item-place as blocks when placing it, or add them with ${kit.name("block-add")}. Placed without w, it is as wide as the first line of its first block up to 20 characters (64 at the least); without h, tall enough to show all its blocks. Text that does not fit in the height is cut with …`,
   )
 
 // 内包ボックスだけ、塗る代わりに色を枠線に使える。太さは枠線だけのときに効く
 export const OUTLINE_WIDTHS = [1, 2, 3, 4] as const
 const NestBoxPropsSchema = BoxPropsSchema.extend({
+  textPadding: z
+    .enum(["standard", "compact"])
+    .optional()
+    .describe("Text padding inside the nest box. Default standard."),
   fillMode: z
     .enum(["filled", "outline"])
     .optional()
@@ -77,10 +84,22 @@ const NestBoxPropsSchema = BoxPropsSchema.extend({
     .describe("Outer border width in pixels for outline only. Default 1."),
 }).describe(BoxPropsSchema.description ?? "")
 
-// 箱の中身の、ブロックの並び（上から。間にはいつも区切り線）
+export const NestBlockSchema = BlockSchema.extend({
+  vAlign: z
+    .enum(BLOCK_POSITIONS)
+    .optional()
+    .describe(
+      "Nest box only. Place this block at the top or bottom. Other blocks follow the box (middle becomes top while any block has its own position).",
+    ),
+})
 const BOX_CONTENT = { blocks: z.array(BlockSchema) }
 // 箱の形のデータ（項目とブロックの並び）
-export type BoxShape = { w?: number; h?: number; props: z.output<typeof NestBoxPropsSchema>; blocks?: readonly Block[] }
+export type BoxShape = {
+  w?: number
+  h?: number
+  props: z.output<typeof NestBoxPropsSchema>
+  blocks?: readonly BoxBlock[]
+}
 
 // ブロックの項目 b の lines を 1 つの形にする: 折り返すなら lines を持たない
 export function linesSettled<T extends { lines?: BlockLines | undefined }>(b: T): Omit<T, "lines"> {
@@ -157,18 +176,18 @@ const BOX_BASE = {
   settle: blocksSettled,
   sizeOf: (box: BoxShape) => {
     const blocks = box.blocks ?? []
-    const w = box.w ?? placedWidth(blocks)
-    return { w, h: box.h ?? placedHeight(blocks, w) }
+    const w = box.w ?? placedWidth(blocks, box.props)
+    return { w, h: box.h ?? placedHeight(blocks, w, box.props) }
   },
-  captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
+  captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? [], box.props),
   // 文字が全部は出ないブロックと、全部を出すのに要る大きさ（size.ts）
-  truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
+  truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size, box.props),
   // AI に見せる語の途中の折り返しが見る、ブロックごとの描いた行
-  shownLinesOf: (box: BoxShape, size: Size) => boxShownLines(box.blocks ?? [], size),
+  shownLinesOf: (box: BoxShape, size: Size) => boxShownLines(box.blocks ?? [], size, box.props),
   // AI に見せる重なりが見る、ブロックごとの字の在る所（子があれば並びは上）
   partRectsOf: (box: BoxShape & { shapes?: readonly unknown[] }, size: Size) => {
     const blocks = box.blocks ?? []
-    return boxPartRects(blocks, size, vAlignOf(box.props.vAlign, blocks, (box.shapes ?? []).length > 0))
+    return boxPartRects(blocks, size, vAlignOf(box.props.vAlign, blocks, (box.shapes ?? []).length > 0), box.props)
   },
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
@@ -199,25 +218,38 @@ export const BOX = kit.defineShape({
 })
 
 // 内包ボックス: 既定は箱と同じ見た目で、子の形を持てる（ケイパビリティ nests）。子があれば、w・h は大きさの下限になる（子まで入る大きさは base が決める）。
-// 子の領域は、ブロックを全部出した下から（左は NEST_PADDING）。ブロックが無ければ、上も NEST_PADDING から。縦の位置が下なら、上から NEST_PADDING で、下にブロックの高さを空ける。
-// 縦の位置を下へ・下から変えたら、子を子の領域が動いた分だけ動かす（並びは崩さない）
+// 子を置く場所の上下に、それぞれの側の文字が収まる高さを取る。
 type BoxData = BoxShape & { shapes?: readonly { y: number }[] }
-const below = (box: BoxData) => box.props.vAlign === "bottom"
-const head = (box: BoxData) =>
-  (box.blocks ?? []).length === 0 ? NEST_PADDING : headHeight(box.blocks ?? [], box.w ?? placedWidth(box.blocks ?? []))
-const originY = (box: BoxData) => (below(box) ? NEST_PADDING : head(box))
+function reserved(box: BoxData, side: "top" | "bottom") {
+  const blocks = box.blocks ?? []
+  const group = blockGroups(blocks, box.props.vAlign)[side]
+  return group.length ? headHeight(group, box.w ?? placedWidth(blocks, box.props), box.props) : NEST_PADDING
+}
+
+// 上下の切り替え・余白の変更で子の並びを崩さず移す。通常の文字編集は settleChildren に任せる。
+export function shiftChildren<T extends BoxData>(box: T, before: BoxData): T {
+  if (!box.shapes?.length) return box
+  const dy = reserved(box, "top") - reserved(before, "top")
+  return dy ? { ...box, shapes: box.shapes.map(c => ({ ...c, y: c.y + dy })) } : box
+}
+
 export const NEST_BOX = kit.defineShape({
   ...BOX_BASE,
   id: "shape-nest-box",
   props: NestBoxPropsSchema,
+  content: { blocks: z.array(NestBlockSchema) },
   capabilities: ["connectable", "resizable", "nests"],
   dialogs: { edit: BOX_EDIT_DIALOG.id },
-  childOrigin: box => ({ x: NEST_PADDING, y: originY(box) }),
-  childBottom: box => (below(box) ? head(box) : NEST_PADDING),
+  childOrigin: box => ({ x: NEST_PADDING, y: reserved(box, "top") }),
+  childBottom: box => reserved(box, "bottom"),
   settle: (settling, before) => {
     const box = blocksSettled(settling)
-    if (!before || !box.shapes || below(box) === below(before)) return box
-    const dy = originY(box) - originY(before)
-    return { ...box, shapes: box.shapes.map(c => ({ ...c, y: c.y + dy })) }
+    return before &&
+      (box.props.vAlign !== before.props.vAlign ||
+        box.props.textPadding !== before.props.textPadding ||
+        box.props.fillMode !== before.props.fillMode ||
+        box.props.outlineWidth !== before.props.outlineWidth)
+      ? shiftChildren(box, before)
+      : box
   },
 })
