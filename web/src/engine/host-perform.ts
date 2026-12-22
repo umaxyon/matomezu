@@ -9,7 +9,7 @@ import { readablePage, readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
-import type { OwnedHostMessage } from "../core/def/follow-step"
+import type { AnnotatedOn, OwnedHostMessage } from "../core/def/follow-step"
 import { slideIsBackground } from "../core/def/page-type"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
@@ -20,7 +20,8 @@ import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } f
 import { detectLang } from "../core/i18n/i18n"
 import { idInText } from "../core/id-in-text"
 import { changedIn } from "../core/ids"
-import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "../core/mediator"
+import { type Awaited, type AwaitedAt, awaitingEnded, newlyAwaiting, refusalOf } from "../core/mediator"
+import { changedPlaces } from "../core/perform-follow"
 import type { PerformedIn, World } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
 import type { RecordAnnotationsChange } from "../core/record-annotation"
@@ -132,6 +133,7 @@ type Output =
       refreshRequest?: RefreshRequest // リフレッシュリクエスト（常駐が、書き込みが通ったら行った参加者に覚える）
       hostMessages?: readonly OwnedHostMessage[] // 送る常駐メッセージ（常駐が、送り先に参加の確定した参加者がいて、行った参加者のワークルームでなければ送る）
       awaited?: readonly Awaited[] // 送り先の AI の応えを新しく待つようになったアノテーション（常駐が、窓のアクションなら送り先の AI を起こす）
+      awaitingEnded?: readonly (AwaitedAt & { id: string })[] // 送り先の AI の応えを待たなくなったアノテーションの、付いている所と id（常駐が、待つ間の知らせから外す）
     }
   | {
       ok: false
@@ -335,19 +337,18 @@ export function perform(of: Assembled, input: Input): Output {
     .filter(n => n !== null)
     .join(" ")
   const changes = done.changes ?? NO_CHANGES
-  const awaited = [
-    ...(done.annotations ? newlyAwaiting(catalog, annotations, done.annotations) : []),
-    ...(done.recordAnnotations
-      ? newlyAwaitingOnRecords(catalog, recordAnnotations ?? (() => []), done.recordAnnotations)
-      : []),
-    ...(done.bookAnnotations
-      ? newlyAwaiting(
-          catalog,
-          Object.fromEntries(Object.keys(done.bookAnnotations).map(id => [id, bookAnnotations?.(id) ?? []])),
-          done.bookAnnotations,
-        ).map(({ page, ...a }) => ({ ...a, page: "", book: page }))
-      : []),
-  ]
+  // バルク全体の前後で、待つようになった物と待たなくなった物を分ける
+  const places = changedPlaces(world, done).map(({ on, was, now }) => ({
+    at: awaitedAt(on),
+    was: { at: was },
+    now: { at: now },
+  }))
+  const awaited: Awaited[] = places.flatMap(({ at, was, now }) =>
+    newlyAwaiting(catalog, was, now).map(({ workroom, annotation }) => ({ workroom, annotation, ...at })),
+  )
+  const ended = places.flatMap(({ at, was, now }) =>
+    awaitingEnded(catalog, was, now).map(e => ({ ...at, id: e.before.id })),
+  )
   return {
     ok: true,
     result: done.results.at(-1),
@@ -365,6 +366,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.recordAnnotations ? { recordAnnotations: done.recordAnnotations } : {}),
     ...(done.bookAnnotations ? { bookAnnotations: done.bookAnnotations } : {}),
     ...(awaited.length > 0 ? { awaited } : {}),
+    ...(ended.length > 0 ? { awaitingEnded: ended } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
     ...(done.counters ? { counters: done.counters } : {}),
     ...(notice ? { notice } : {}),
@@ -379,6 +381,13 @@ export function perform(of: Assembled, input: Input): Output {
 
 // 読んだ版の断り（Input の versions）
 type VersionRefusal = { ok: false; reason: "page-changed" | "version-needed"; detail: string }
+
+// 付いている所 on の、常駐に返す形
+function awaitedAt(on: AnnotatedOn): AwaitedAt {
+  if ("page" in on) return { page: on.page }
+  if ("book" in on) return { page: "", book: on.book }
+  return { page: "", record: { subject: on.subject, id: on.record } }
+}
 
 const isVersionRefusal = (r: { reason: string }): r is VersionRefusal =>
   r.reason === "page-changed" || r.reason === "version-needed"
