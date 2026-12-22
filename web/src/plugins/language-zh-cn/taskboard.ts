@@ -266,7 +266,6 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Changed elsewhere: open the settings again": "已在别处更改。请重新打开设置",
   "@matomezu/taskboard:Cancel": "取消",
   "@matomezu/taskboard:Save": "保存",
-  "@matomezu/taskboard:Project info": "项目信息",
   "@matomezu/taskboard:Release notes": "发行说明",
   "@matomezu/taskboard:write release note": "写入一行发行说明",
   "@matomezu/taskboard:kept release note line": "已移除工单的发行说明行",

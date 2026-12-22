@@ -36,7 +36,7 @@ import { ZH_CN_TREE } from "./tree"
 import { ZH_CN_WORKFLOW } from "./workflow"
 import { ZH_CN_WORKROOM_NOTE } from "./workroom-note"
 
-// 文言の鍵 → 訳（このプラグインの名前と説明の訳は plugin.ts）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
+// 文言の鍵 → 訳（このプラグインの名前と説明の訳は plugin.ts、システムフォルダの名前は folder-names.ts）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
 export const ZH_CN_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_CORE,
   ...ZH_CN_BASE,

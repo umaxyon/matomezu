@@ -1,5 +1,4 @@
 // ドイツ語のプラグイン: 言語パック 1 つ。土台とビルトインプラグインの文言を、訳す先ごとのファイル（土台は core.ts）で訳す。
-// 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
 import type { kit } from "./kit"
 import { germanPlugin } from "./plugin"
 import { DE_TEXTS } from "./texts"

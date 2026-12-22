@@ -36,7 +36,7 @@ import { PT_BR_TREE } from "./tree"
 import { PT_BR_WORKFLOW } from "./workflow"
 import { PT_BR_WORKROOM_NOTE } from "./workroom-note"
 
-// 文言の鍵 → 訳（このプラグインの名前と説明の訳は plugin.ts）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
+// 文言の鍵 → 訳（このプラグインの名前と説明の訳は plugin.ts、システムフォルダの名前は folder-names.ts）。型は鍵と訳の字を持たない（ビルトインの一覧の型が、型を書き出せる長さを超えないように）
 export const PT_BR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_CORE,
   ...PT_BR_BASE,

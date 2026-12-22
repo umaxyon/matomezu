@@ -4,7 +4,6 @@ import type { MessageKey } from "../../plugin-api"
 export const ZH_TW_DATA = {
   "@matomezu/data:Chart": "圖表",
   "@matomezu/data:Dataset": "資料集",
-  "@matomezu/data:Datasets": "資料集",
   "@matomezu/data:No Data": "無資料",
   "@matomezu/data:Open": "開啟",
   "@matomezu/data:Open dataset": "開啟資料集",
