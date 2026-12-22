@@ -271,7 +271,9 @@ export function Workflow({
         return t("deliver")
     }
   }
-  function timing(time: (typeof TIMES)[number]) {
+  function timing(time: (typeof TIMES)[number]): string {
+    if (time === "both" && (view.git === "direct" || view.git === "pr"))
+      return [timing("before"), timing("after")].join(" / ")
     if (time === "both" || time === "never") return t(time)
     const before = time === "before"
     switch (view.git) {
@@ -492,6 +494,7 @@ export function Workflow({
               ×
             </IconButton>
           </div>
+          {scene === "review" && review === "both" && <small>{t("Both help")}</small>}
           {scene === "complete" && git === "pr" && (
             <div className={styles.row}>
               {[false, true].map(only => (

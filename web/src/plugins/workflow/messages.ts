@@ -136,7 +136,7 @@ export const WORKFLOW_MESSAGES = defineMessages({
   receive: { en: "Ticket assigned", ja: "チケットを受けた" },
   ask: { en: "Ask the user", ja: "利用者に尋ねる" },
   answer: { en: "Answer received", ja: "答えが届いた" },
-  build: { en: "Build and verify", ja: "作って確かめる" },
+  build: { en: "Implementation and testing", ja: "実装、テスト" },
   review: { en: "Request review", ja: "確認を受ける" },
   deliver: { en: "Deliver", ja: "取り込む" },
   stall: { en: "Work stalled", ja: "途中で止まった" },
@@ -147,7 +147,11 @@ export const WORKFLOW_MESSAGES = defineMessages({
   message: { en: "Request from another AI", ja: "ほかの AI に頼まれた" },
   before: { en: "Before delivery", ja: "取り込む前" },
   after: { en: "After delivery", ja: "取り込んだあと" },
-  both: { en: "Both", ja: "両方" },
+  both: { en: "Before and after delivery", ja: "取り込む前とあと" },
+  "Both help": {
+    en: "Review changes in a question before delivery and confirm completion in a close request afterwards.",
+    ja: "取り込む前にクエスチョンで変更内容を確認し、取り込んだあとにクローズリクエストで完了を確認します。",
+  },
   never: { en: "No review", ja: "受けない" },
   Common: { en: "Shared across all projects", ja: "全プロジェクト共通" },
   Default: { en: "Default", ja: "標準" },
@@ -175,16 +179,16 @@ export const WORKFLOW_MESSAGES = defineMessages({
     ja: "確かめた事・確かめていない事を書かない確認は、AI に書き直させる",
   },
   "reportChecks help": {
-    en: "When the AI asks for your OK, it must list what it checked and what it did not. Without the lists, matomezu refuses the request and the AI writes it again.",
-    ja: "AI が OK を求めるときは、確かめた事と確かめていない事を並べます。並べていなければ matomezu が断り、AI が書き直します。",
+    en: "Close requests must list what was and was not checked. Questions before delivery always require a screenshot or report.",
+    ja: "クローズリクエストには、確かめた事と確かめていない事が必要です。取り込み前のクエスチョンでは、この設定にかかわらず画像や報告が必要です。",
   },
   stopUnaskedClose: {
     en: "Stop the AI from completing without your OK",
     ja: "利用者の OK が無いまま、AI が完了にするのを止める",
   },
   "stopUnaskedClose help": {
-    en: "An AI can complete a ticket only after you pressed OK on its review request. You can still complete it yourself. Has no effect when reviews are not received.",
-    ja: "AI は、確認に利用者が OK を押したあとでだけ、チケットを完了にできます。利用者は自分で完了にできます。確認を受けないときは効きません。",
+    en: "With only a pre-delivery review, the AI can complete the ticket after approval. With a final review, you complete it. This has no effect without reviews.",
+    ja: "取り込み前だけ確認する場合、AI は取り込みの承認後に完了にできます。取り込み後も確認する場合は利用者が完了にします。確認を受けないときは効きません。",
   },
   worktreeNudge: {
     en: "Tell both AIs when an AI edits a worktree where another AI is",

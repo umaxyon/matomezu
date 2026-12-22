@@ -50,6 +50,9 @@ function board() {
     ).result.workroom
   user("project-add", { name: "P", prefix: "T-" })
   const project = (Object.values(w.records[A("project")] ?? {})[0] as Project).id
+  w.records = withRecords(w.records, [
+    { subject: "@matomezu/workflow:workflow", id: project, record: { id: project, git: "none", off: [], prompts: [] } },
+  ])
   const projectRecord = () => w.records[A("project")]?.[project] as Project
   const lane = (working: boolean) =>
     projectRecord().lanes.flatMap(l =>
