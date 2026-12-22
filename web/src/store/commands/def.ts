@@ -192,7 +192,7 @@ export const arrangementValueIn = (ctx: ScreenCommandContext): unknown => frames
 // コマンドの文脈 ctx の、呼ばれた場所のスクリーンの id（store が、スクリーンごとのプラグイン状態の置き場に使う）
 export const calledScreenIdOf = (ctx: ScreenCommandContext): string => frames.get(ctx)?.here ?? fail("E116")
 
-// コマンドの文脈ごとの、読めない物のフォルダの直下の物（書庫の表 folders に入らず、プラグイン API にも出さない。base の書庫のコマンドが unreadableItemsIn で読む）
+// コマンドの文脈ごとの、読めない物のフォルダの直下の物（書庫の表 folders に入らず、プラグイン API にも出さない。base の書庫のコマンドが読む）
 const unreadableItems = new WeakMap<ScreenCommandContext, readonly UnreadableItem[]>()
 
 // ctx に、読めない物のフォルダの直下の物 items を結ぶ（ctx を返す）
@@ -206,7 +206,7 @@ export const unreadableItemsIn = (ctx: ScreenCommandContext): readonly Unreadabl
   unreadableItems.get(ctx) ?? NO_UNREADABLE_ITEMS
 const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 
-// コマンドの文脈ごとの、配布元の登録が無いので書庫の表に入れなかった物の id（状態の catalogHidden。プラグイン API に出さない。base の書庫のコマンドが catalogHiddenIn で読む）
+// コマンドの文脈ごとの、配布元の登録が無いので書庫の表に入れなかった物の id（状態の catalogHidden。プラグイン API に出さない。base の書庫のコマンドが読む）
 const catalogHidden = new WeakMap<ScreenCommandContext, readonly string[]>()
 
 // ctx に、書庫の表に入れなかった物の id ids を結ぶ（ctx を返す）
