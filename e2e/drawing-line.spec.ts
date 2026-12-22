@@ -351,7 +351,7 @@ test("線のキャプションを押すと線が選ばれ、ドラッグする�
   await expect.poll(first).not.toBe(was)
 })
 
-test("線の色は、灰色を紙の色に 4 割混ぜた色。利用者の OS が暗い明暗でも同じ色で、白い紙の上で見える", async ({
+test("図面の線の色は既定の凪では端末の明暗で切り替わり、標準では白い紙に灰色を4割混ぜた色に固定される", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -372,10 +372,19 @@ test("線の色は、灰色を紙の色に 4 割混ぜた色。利用者の OS �
       const n = c.match(/[\d.]+/g)!.map(Number)
       return c.startsWith("color(") ? n.slice(0, 3).map(v => Math.round(v * 255)) : n.slice(0, 3)
     })
-  const light = await rgb()
-  expect(light).toEqual([189, 189, 197]) // rgb(90, 90, 110) を 4 割、白を 6 割
+  expect(await rgb()).toEqual([82, 120, 133])
   await page.emulateMedia({ colorScheme: "dark" })
-  expect(await rgb()).toEqual(light)
+  await expect.poll(rgb).toEqual([130, 172, 188])
+
+  await page.mouse.click(empty.x, empty.y, { button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
+  await dialog.getByLabel("テーマ").selectOption({ label: "標準" })
+  await dialog.getByRole("button", { name: "閉じる" }).click()
+  const standard = [189, 189, 197] // rgb(90, 90, 110) を 4 割、白を 6 割
+  await expect.poll(rgb).toEqual(standard)
+  await page.emulateMedia({ colorScheme: "light" })
+  expect(await rgb()).toEqual(standard)
 })
 
 // 線の手直し（途中の区間を動かした折れ目）は、つなぐ両端の形をまとめてドラッグしている最中も、形と一緒に平行に動く
