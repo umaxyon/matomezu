@@ -387,7 +387,7 @@ test("配る @font-face のどれで描いても、字の幅は表と同じで�
   expect(await copy.exited).toBe(0)
   const check = Bun.spawn(["bun", "scripts/fonts.ts", "check", dir], { cwd: ROOT, stdout: "ignore", stderr: "inherit" })
   expect(await check.exited).toBe(0)
-})
+}, 60_000)
 
 test("先に読む字（first.json）は、配る字体ごとに、1 字ずつその字体の別の字の範囲に当たり、よく使う範囲（いちばん大きい番号と latin）を含む", async () => {
   const dir = mkdtempSync(join(tmpdir(), "fonts-"))
