@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,7 +45,11 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 		t.Fatalf("backups = %v, %v", list, err)
 	}
 	for _, name := range []string{"../data.db", filepath.Join(dir, list[0].Name), "daily-20200101-000000-v1.db"} {
-		if _, got := send(t, "POST", s.URL+"/api/backup/restore", `{"name":"`+name+`"}`, nil); got != `{"ok":false,"reason":"unknown"}` {
+		body, err := json.Marshal(map[string]string{"name": name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, got := send(t, "POST", s.URL+"/api/backup/restore", string(body), nil); got != `{"ok":false,"reason":"unknown"}` {
 			t.Fatalf("restore %q = %s", name, got)
 		}
 	}
