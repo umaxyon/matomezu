@@ -112,7 +112,7 @@ export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined)
 }
 
 // バックヤードの印 backyard を映しているシステムフォルダの行（映していない・行が無ければ undefined）
-function folderShowing(folders: Folders, shown: LibraryShown, backyard: string): Folder | undefined {
+function folderShowing(folders: Folders, shown: Pick<LibraryShown, "backyards">, backyard: string): Folder | undefined {
   for (const [mark, yard] of shown.backyards)
     if (yard === backyard) {
       const id = systemFolderIdOf(folders, mark)
@@ -134,8 +134,15 @@ export function shownOver(folders: Folders, entry: string, shown: LibraryShown):
 }
 
 // エントリ entry が、画面の上で映しているバックヤードの中の物か（映していないバックヤードの中の物は false）
-export const inShownBackyard = (folders: Folders, entry: string, shown: LibraryShown): boolean => {
+export const inShownBackyard = (folders: Folders, entry: string, shown: Pick<LibraryShown, "backyards">): boolean => {
   if (shown.backyards.size === 0) return false
   const yard = foldersOver(folders, entry).find(f => f.folderRole === "backyard")
   return yard?.folderRole === "backyard" && folderShowing(folders, shown, yard.backyard) !== undefined
 }
+
+// エントリ entry が、定義の shownUnder で書庫のシステムフォルダの下に映すバックヤードの中の物か（どの窓でも同じ答え。ワークルームのフォルダに映すことのある管理者のブックは数えない）
+export const inShownUnderBackyard = (
+  catalog: Pick<CoreCatalog, "backyards">,
+  folders: Folders,
+  entry: string,
+): boolean => inShownBackyard(folders, entry, { backyards: shownBackyardsOf(catalog) })

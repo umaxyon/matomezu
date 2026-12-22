@@ -95,8 +95,8 @@ type claudeHookCmd struct {
 	Model      claudeModelCmd      `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
 	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
 	Edit       claudeEditCmd       `cmd:"" help:"PreToolUse of the tools that edit files: tell matomezu the Git worktree of the file, and, when another AI is in that worktree, tell this AI to check with it (the edit is not stopped)."`
-	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
-	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
+	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu the session's model, how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
+	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, the session's model (PostToolUse), and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
 }
 
 type claudeStopCmd struct{}
@@ -108,6 +108,7 @@ func (claudeStopCmd) Run() error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
+	claudeModelNow(hook, runningAPI("api/ai/model"))
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
@@ -121,8 +122,19 @@ func (claudeContextUseCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hook.Effort = &hook.EffortSetting.Level
+	claudeModelNow(hook, runningAPI("api/ai/model"))
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	return nil
+}
+
+// claudeModelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
+// SessionStart の入力のモデルは、会話のクリアのあとなどに無い（Claude Code 2.1.355 で確かめた）ので、そのままだと前のモデルか、参加を頼んだ AI が名乗ったモデルが残る。
+// サブエージェントの中のフックは、親の会話のモデルではないので知らせない
+func claudeModelNow(hook hookInput, api hookAPI) {
+	if hook.AgentID != "" || (hook.HookEventName != "PostToolUse" && hook.HookEventName != "Stop") {
+		return
+	}
+	sendModel(hook, api)
 }
 
 // claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）

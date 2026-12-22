@@ -15,6 +15,7 @@ import {
   type CommandContext,
   calledScreenIdOf,
   calledStageOf,
+  catalogHiddenIn,
   contextDefsOf,
   inVisitorWindow,
   NO_BOOK,
@@ -100,7 +101,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
         libraryShownFrom(
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
-          shownRowsOf(ctx.catalog, ctx.read),
+          shownRowsOf(ctx.catalog, ctx.read, catalogHiddenIn(ctx)),
           inVisitorWindow(ctx),
         ),
       )
