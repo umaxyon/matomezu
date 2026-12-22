@@ -52,7 +52,7 @@ test("色は箱の塗りと文字のテーマキーを上書きする。代表�
   expect(paintVars("#1e3a8a")).toEqual({ "--box-fill": "#1e3a8a", "--box-text": "#ffffff" })
 })
 
-test("枠線だけと太さは内包ボックス専用。既存の箱は塗りのままで、指定を消すと元に戻る", () => {
+test("枠線だけと太さは内包ボックス専用。指定を省くと中まで塗り、指定を消すと元に戻る", () => {
   const store = ready()
   expect(BOX.props.safeParse({ fillMode: "outline" }).success).toBe(false)
   expect(BOX.props.safeParse({ outlineWidth: 1 }).success).toBe(false)
