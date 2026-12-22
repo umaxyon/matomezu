@@ -2,8 +2,8 @@
 //   bun scripts/merge-request.ts --ticket <M-xxxx|none> [--done] [--workroom <ワークルーム>] [--host <ホスト>]
 //   bun scripts/merge-request.ts --sync
 //   --ticket: このブランチのチケット。チケットの無い頼みは none（落ちたら main_manager に宛てる）
-//   --done: そのチケットの最後の頼み。テスターは、done の頼みが integration に入ればチケットをテスト中へ、main に入れば完了へ移す
-//           （done でない頼みはチケットを作業中のままにする）。--ticket none とは一緒に使えない
+//   --done: そのチケットの最後の頼み。テスターは、done の頼みが integration に入ればチケットをテスト中へ移す（完了にはしない）
+//           （done でない頼みが入ってもチケットを動かさない）。--ticket none とは一緒に使えない
 //   --workroom: 頼んだワークルーム。この worktree の Claude Code から流すなら割り出す（渡した値と食い違えば断る）
 //   --host: ほかのホストのブランチを入れるとき、そのホストの名前（--workroom も渡す）
 //   --sync: integration をこのブランチに取り込む。取り込む中に、このブランチ（同じ名前）の頼みを戻した revert があれば、続けて戻し直す
