@@ -8,6 +8,7 @@ import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
 import { restoreSettings, userSetting } from "../core/settings"
 import {
+  adminWorkroomIn,
   type BranchFacts,
   type BriefingPart,
   handoffDueIn,
@@ -37,6 +38,11 @@ import { parseOr } from "./wire"
 // engine.ts の matomezuIsChosenAdminWorkroom の中身: ワークルーム（id）が、利用者が選んだ管理者のワークルームか（isChosenAdminWorkroomIn）
 export function isChosenAdminWorkroom(of: Assembled, workroom: string): boolean {
   return isChosenAdminWorkroomIn(readerOf(of.catalog.core, hostSourceOrEmpty(), [READS_ADMIN.subject]), workroom)
+}
+
+// ワークルーム（id）が管理者のワークルームか。管理者向けの案内を渡すかを決めるので、受け入れで自動に付いた印も数える
+function isAdminWorkroom(of: Assembled, workroom: string): boolean {
+  return adminWorkroomIn(readerOf(of.catalog.core, hostSourceOrEmpty(), [READS_ADMIN.subject])) === workroom
 }
 
 // engine.ts の matomezuWorkTitle の中身: ワークルーム（id と名前）に参加しているセッションの作業名（WorkTitle の JSON。設定が止めていれば off のまま。
@@ -167,7 +173,7 @@ export function joinedBriefing(
   // 設定がまだ無い（空の文字）ときは、どの項目も既定
   const restored = restoreSettings((parseOr(settings) ?? {}) as Parameters<typeof restoreSettings>[0])
   const book = hostBookOf.matomezuHostBook
-  const admin = isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), workroom)
+  const admin = isAdminWorkroom(of, workroom)
   return joinedBriefingIn(
     catalog,
     {
@@ -191,7 +197,7 @@ export function joinedBriefing(
 export function noticeInstructions(of: Assembled, event: string, room: string, ai: string, model: string) {
   const catalog = of.catalog.core
   const source = hostSourceOrEmpty()
-  const admin = event === "all" && isChosenAdminWorkroomIn(readerOf(catalog, source, [READS_ADMIN.subject]), room)
+  const admin = event === "all" && isAdminWorkroom(of, room)
   return JSON.stringify(instructionsIn(catalog, source, { event, room, ai, model, admin }))
 }
 
