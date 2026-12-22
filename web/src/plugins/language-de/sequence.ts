@@ -82,6 +82,8 @@ export const DE_SEQUENCE = {
   "@matomezu/sequence:Does not fit the paper's height": "Passt nicht in die Papierhöhe",
   "@matomezu/sequence:Number the arrows": "Pfeile nummerieren",
   "@matomezu/sequence:Names on every sheet": "Namen auf jedem Blatt",
+  "@matomezu/sequence:Names on every sheet help":
+    "Wird das Diagramm auf zwei oder mehr Blätter gedruckt, stehen die Namen oben auf jedem Blatt. Die Bildschirmansicht ändert sich nicht",
   "@matomezu/sequence:Arrows row": "Pfeile",
   "@matomezu/sequence:Lifelines row": "Lebenslinien",
   "@matomezu/sequence:Lifeline {n}": "Lebenslinie {n}",

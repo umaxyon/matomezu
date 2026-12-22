@@ -66,6 +66,11 @@
   white-space: pre;
   user-select: none;
 }
+/* 2 枚目からの名前の箱の上: 前の紙から続く縦の線と処理バーを隠す */
+.above {
+  position: absolute;
+  background: var(--theme-paper);
+}
 /* 名前の箱: 絵と名前 */
 .head {
   display: flex;

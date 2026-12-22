@@ -82,6 +82,7 @@ export const ZH_TW_SEQUENCE = {
   "@matomezu/sequence:Does not fit the paper's height": "超出紙張高度",
   "@matomezu/sequence:Number the arrows": "為箭頭編號",
   "@matomezu/sequence:Names on every sheet": "每張紙顯示名稱",
+  "@matomezu/sequence:Names on every sheet help": "圖列印在兩張或更多紙上時，在每張紙的頂端畫出名稱。螢幕顯示不變",
   "@matomezu/sequence:Arrows row": "箭頭",
   "@matomezu/sequence:Lifelines row": "生命線",
   "@matomezu/sequence:Lifeline {n}": "生命線{n}",

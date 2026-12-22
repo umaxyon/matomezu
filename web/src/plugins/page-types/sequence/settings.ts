@@ -17,4 +17,5 @@ export const REPEAT_NAMES = kit.defineSetting({
   schema: z.boolean(),
   default: true,
   print: true, // 印刷の項目（基本設定のダイアログの「印刷」の行に出る）
+  help: kit.message("Names on every sheet help"),
 })

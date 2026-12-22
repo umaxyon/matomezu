@@ -22,7 +22,7 @@ export function hitsOf(laid: SequenceLayout): Hit[] {
     ...laid.blocks.flatMap((b): Hit[] => {
       const heads = b.sections.map((s, i): Hit => {
         const skip = i === 0 ? TAG_W : 8
-        const row = { x: s.x, y: s.y, w: s.w, h: Math.max(TAG_H, s.lines.length * 18 + 4) }
+        const row = { x: s.x, y: s.y, w: s.w, h: s.headH }
         const text = { x: s.x + skip, y: s.y + 2, w: s.w - skip - 8, h: row.h - 4 }
         const alt = b.kind === "alt"
         const rect = alt && i === 0 ? { ...row, x: s.x + TAG_W, w: s.w - TAG_W } : row

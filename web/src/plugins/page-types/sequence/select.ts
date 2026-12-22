@@ -10,6 +10,8 @@ export const CAPTION_EDIT = kit.name("caption-edit")
 export const ADDED_EDIT = kit.name("added-edit")
 export const LOOK_PICK = kit.name("look-pick")
 
+const DROP_OUT = 12 // 端に落とすときの線と箱の間
+
 export type Selected =
   | { kind: "lifeline"; id: string; lifeline: Lifeline; index: number }
   | { kind: "step"; id: string; step: Step }
@@ -134,6 +136,15 @@ export const lifelineAt = (heads: SequenceLayout["heads"], x: number): string | 
 // ライフライン id を横の位置 x へ動かしたときの、自分を除いた番目
 export const lifelineIndexAt = (heads: SequenceLayout["heads"], id: string, x: number): number =>
   heads.filter(h => h.id !== id && h.cx < x).length
+
+// ライフライン id を横の位置 x へ動かすとき、落とす所を示す線の横の位置（前後の箱の真ん中。端なら箱の外。ほかの箱が無ければ undefined）
+export function lifelineDropX(heads: SequenceLayout["heads"], id: string, x: number): number | undefined {
+  const others = heads.filter(h => h.id !== id)
+  const index = lifelineIndexAt(heads, id, x)
+  const [before, after] = [others[index - 1], others[index]]
+  if (before && after) return (before.cx + after.cx) / 2
+  return before ? before.x + before.w + DROP_OUT : after && after.x - DROP_OUT
+}
 
 // 続いて並ぶ物 ids を消したあとに選ぶ物: 前の物、無ければ後ろの物、それも無ければ入っている囲み
 export function afterRemove(data: Sequence, ids: readonly string[]): string | undefined {

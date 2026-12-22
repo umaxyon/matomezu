@@ -82,6 +82,8 @@ export const KO_SEQUENCE = {
   "@matomezu/sequence:Does not fit the paper's height": "용지 높이에 들어가지 않음",
   "@matomezu/sequence:Number the arrows": "화살표에 번호 매기기",
   "@matomezu/sequence:Names on every sheet": "모든 용지에 이름 표시",
+  "@matomezu/sequence:Names on every sheet help":
+    "다이어그램을 두 장 이상에 인쇄할 때 각 용지의 위쪽에 이름을 그립니다. 화면은 바뀌지 않습니다",
   "@matomezu/sequence:Arrows row": "화살표",
   "@matomezu/sequence:Lifelines row": "생명선",
   "@matomezu/sequence:Lifeline {n}": "생명선 {n}",

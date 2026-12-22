@@ -77,6 +77,7 @@ interface LaidRemark extends Rect {
 }
 interface LaidSection extends Rect {
   id: string // 区切りの id（くり返し・条件は、囲みの id）
+  headH: number // 見出しの高さ
   lines: RichLine[]
 }
 interface LaidBlock extends Rect {
@@ -313,7 +314,7 @@ export function layoutSequence(data: Sequence, { paper, grow, numbers, breaks }:
       y += h + BLOCK_PAD
       placeAll(p.steps, p.id, depth + 1)
       y += BLOCK_PAD
-      sections.push({ id: p.id, x, y: start, w, h: y - start, lines: t.lines })
+      sections.push({ id: p.id, x, y: start, w, h: y - start, headH: h, lines: t.lines })
     })
     // 改ページで送ったときも、区切りは次の区切りの頭まで続ける
     for (const [i, one] of sections.entries()) {
