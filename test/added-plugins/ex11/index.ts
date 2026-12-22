@@ -50,8 +50,22 @@ export const BIRD_HINA = kit.defineEnumValue({
   },
 })
 
+// Paste the contents of a workflow JSON export into data. Users choose and review it before it becomes active.
+export const TEAM = kit.defineEnumValue({
+  id: "team",
+  enum: "@matomezu/workflow:settings",
+  title: "Team",
+  aiDescription: "Team instructions shared across projects.",
+  data: {
+    version: 1,
+    scope: "common",
+    scenes: ["join", "admin", "note", "message"],
+    settings: { off: [], prompts: [{ scene: "join", text: "Read your workdesk when joining." }] },
+  },
+})
+
 export const EX11 = definePlugin(
-  kit.plugin({ enums: [LEVEL], enumValues: [LEVEL_LOW, ICON_REVIEW, PALETTE_CHERRY_SODA, BIRD_HINA] }),
+  kit.plugin({ enums: [LEVEL], enumValues: [LEVEL_LOW, ICON_REVIEW, PALETTE_CHERRY_SODA, BIRD_HINA, TEAM] }),
 )
 
 export default EX11
@@ -61,6 +75,7 @@ declare module "matomezu/catalog" {
     "ex11:level": typeof LEVEL
   }
   interface EnumValueTable {
+    "ex11:team": typeof TEAM
     "ex11:level-low": typeof LEVEL_LOW
     "ex11:icon-review": typeof ICON_REVIEW
     "ex11:bird-palette-cherry-soda": typeof PALETTE_CHERRY_SODA
