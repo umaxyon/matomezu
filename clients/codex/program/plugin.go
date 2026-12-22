@@ -43,11 +43,13 @@ func PluginStatus(data []byte) (version string, enabled bool, err error) {
 }
 
 // MarketplacePath は、名前 matomezu が登録済みかと、登録先のフォルダを CLI の一覧から読む。
+// 一覧に登録元（marketplaceSource）が無いときは、Codex が読んでいるフォルダ（root）を答える。手元のフォルダでない登録元なら空
 func MarketplacePath(data []byte) (path string, found bool, err error) {
 	var list struct {
 		Marketplaces []struct {
 			Name   string `json:"name"`
-			Source struct {
+			Root   string `json:"root"`
+			Source *struct {
 				Type string `json:"sourceType"`
 				Path string `json:"source"`
 			} `json:"marketplaceSource"`
@@ -58,6 +60,9 @@ func MarketplacePath(data []byte) (path string, found bool, err error) {
 	}
 	for _, marketplace := range list.Marketplaces {
 		if marketplace.Name == "matomezu" {
+			if marketplace.Source == nil {
+				return marketplace.Root, true, nil
+			}
 			if marketplace.Source.Type == "local" {
 				return marketplace.Source.Path, true, nil
 			}
