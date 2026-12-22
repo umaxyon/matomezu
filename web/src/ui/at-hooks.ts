@@ -21,8 +21,7 @@ import type { MatomezuState } from "../store/state"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState, useStateWithHidden } from "./store-context"
 
 // プラグイン状態の持ち主（プラグインの kit。kit の id が頭の宣言だけを読み書きする。id だけの物は受けない）
-// biome-ignore lint/suspicious/noExplicitAny: どのプラグインの kit も受ける（文言の表の型は見ない）
-export type Owner = PluginKit<string, any>
+export type Owner = Pick<PluginKit<string, Record<never, never>>, "id" | "definePluginState">
 
 // 状態 s のステージ stage の StageView（無ければ NO_STAGE）。同じ状態の同じステージは 1 回だけ作る（たくさんのビューが同じ状態から選んで読むため）
 const viewsOf = new WeakMap<MatomezuState, Map<string, StageView | typeof NO_STAGE>>()
