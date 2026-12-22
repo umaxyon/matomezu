@@ -30,6 +30,7 @@ export type BlockAttrs = HTMLAttributes<HTMLDivElement> & {
 
 export function BlocksView({
   blocks,
+  layout = blocksLayout,
   inner,
   least,
   maxH,
@@ -41,6 +42,7 @@ export function BlocksView({
   editor,
 }: {
   blocks: readonly BlockLook[]
+  layout?: (blocks: readonly BlockLook[], inner: number, least: number, maxH: number) => ReturnType<typeof blocksLayout>
   inner: number // 形の中の幅（枠と左右の余白の内側）
   least: number // 列の一番狭い幅
   maxH: number // 並びに使える高さ
@@ -61,7 +63,7 @@ export function BlocksView({
         b.id === dragged.block ? { ...b, width: dragged.width === FULL_WIDTH ? undefined : dragged.width } : b,
       )
     : blocks
-  const laid = blocksLayout(shown, inner, least, maxH)
+  const laid = layout(shown, inner, least, maxH)
   const widthAt = (b: BlockLook, side: "left" | "right", clientX: number, start: number) => {
     const at = readStage()
     return at === NO_STAGE
