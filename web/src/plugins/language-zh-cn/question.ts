@@ -2,6 +2,8 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_QUESTION = {
+  "@matomezu/question:Request changes": "请修改",
+  "@matomezu/question:Approve delivery": "同意合入",
   "@matomezu/question:Question": "问题",
   "@matomezu/question:Make the question of a tour": "创建导览的提问",
   "@matomezu/question:Tour question": "聚会方式",
