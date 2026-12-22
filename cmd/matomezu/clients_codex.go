@@ -184,6 +184,7 @@ func (codexStopCmd) Run() error {
 	hookStop(hook)
 	hook.ChecksReplies = true
 	checkReplies(hook, codexprogram.Heard, runningAPI("api/ai/replied-notices"), runningAPI("api/ai/replied-notices/heard"))
+	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID) },
@@ -259,6 +260,7 @@ func (codexContextUseCmd) Run() error {
 	}
 	hook.Host = codexHookHost(run)
 	hook.ChecksReplies = true
+	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
 	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {

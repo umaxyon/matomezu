@@ -11,6 +11,7 @@ package server
 //	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
 //	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
 //	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
+//	"tool-used" と "turn-ended" には、分かれば、モデルの effort（high など。空は effort の無いモデル）を添える（添えなければ変えない）。
 //	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる。
 //	"turn-ended" には、フックがAI のプログラムが動くディレクトリの git から読んだ branch {"branch", "head", "only"} を添える（読めなければ添えない。マージ催促に使う。stall.go の mergeNudgeLocked）。
 //	同じディレクトリの worktree の値 worktree {"local", "cross"} も添える（読めなければ添えない。worktree 重複通知の居る所。worktree.go）
@@ -91,6 +92,24 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use aiwire.ContextU
 		}
 		if len(ids) == 0 {
 			h.rememberContext(sessionID, use, now)
+		}
+		return changed
+	})
+}
+
+// HeardEffort は、セッション sessionID の今の effort が effort（空は effort の無いモデル）だと、フックが知らせたことを受ける。
+// 誰にも結ばれていなければ何もしない（次のツールの使用で届く）
+func (h *Hub) HeardEffort(sessionID string, p aiProgram, effort string) error {
+	return h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
+		changed := false
+		for _, id := range ids {
+			n := h.participantNotes[id]
+			if n.Effort != effort {
+				n.Effort = effort
+				h.participantNotes[id] = n
+				h.announceLive(id)
+				changed = true
+			}
 		}
 		return changed
 	})
@@ -203,6 +222,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string             `json:"host"`
 		HostSpace  string             `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage    `json:"contextUse"`
+		Effort     *string            `json:"effort"`        // ツールを使い終えた・ターンが終わったフックが読んだ、モデルの effort（無ければ変えない。空は effort の無いモデル）
 		Tool       string             `json:"tool"`          // ツールを使い終えた・許可を求めた・許可の問いに答えた知らせの、ツールの鍵（許可を求めたツールと、使い終えた・答えたツールを突き合わせる。どの問いか分からない答えは空）
 		Event      string             `json:"event"`         // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・利用者が許可の問いに答えた知らせ（aiwire.EventToolUsed など）
 		Checks     bool               `json:"checksReplies"` // このセッションのフックは、呼び出しの返事に載せた知らせが AI に渡ったかを、ターンの終わりに確かめる（replied.go）
@@ -231,6 +251,12 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	if len(req.ContextUse) > 0 {
 		if err := o.Hub.HeardContextUse(req.SessionID, p, use, now); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if req.Effort != nil {
+		if err := o.Hub.HeardEffort(req.SessionID, p, *req.Effort); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

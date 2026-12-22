@@ -24,7 +24,7 @@ import { BirdFaceView } from "./BirdFaceView"
 import { BirdPalettePicks } from "./BirdPalettePicks"
 import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
 import { useIsAlive, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
-import { shownModel } from "./live"
+import { shownModelText } from "./live"
 import { OwnBookContentsView } from "./OwnBookContentsView"
 import styles from "./Participant.module.css"
 import { Pick } from "./Pick"
@@ -170,7 +170,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
                       <EmojiText text={r.name} />
                     </span>
                     <span className={styles.detail}>
-                      {who ? [who.ai, shownModel(who, live[who.id]), who.env].join(" / ") : t("Empty room")}
+                      {who ? [who.ai, shownModelText(who, live[who.id]), who.env].join(" / ") : t("Empty room")}
                     </span>
                     <span className={styles.detail}>
                       {who?.joinedAt ? t("Joined {time}", { time: dateTimeText(who.joinedAt, lang) }) : ""}
