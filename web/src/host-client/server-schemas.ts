@@ -289,6 +289,7 @@ const CONTEXT_USE = z.object({ used: z.number(), aiScale: z.number().positive() 
 // 参加者 1 人の様子（store の ParticipantLive。/api/data の participantLive の値と、participant-live の知らせの中身）。どれも、無い・偽なら持たない
 export const ParticipantLiveFieldsSchema = z.object({
   model: z.string().optional(),
+  effort: z.string().optional(),
   branch: z.string().optional(),
   wake: LIVE_WAKE.optional(),
   contextUse: CONTEXT_USE.optional(),

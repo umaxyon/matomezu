@@ -10,14 +10,18 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// sendModel は、フックが知らせるモデルを常駐に送る。モデルもセッション id も無いか、常駐が立っていなければ何もしない（答えは読まない）
+// sendModel は、フックが知らせるモデルを常駐に送る（部品が effort を読んでいれば添える）。モデルもセッション id も無いか、常駐が立っていなければ何もしない（答えは読まない）
 func sendModel(hook hookInput, api hookAPI) {
 	model := hook.model()
 	if api == nil || model == "" || hook.SessionID == "" {
 		return
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)})
-	_, _ = api(body)
+	body := map[string]any{"sessionId": hook.SessionID, "model": model, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
+	if hook.Effort != nil {
+		body["effort"] = *hook.Effort
+	}
+	b, _ := json.Marshal(body)
+	_, _ = api(b)
 }
 
 // contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の上限を読む物（その AI の事情。読めなければ ok が偽）
@@ -25,6 +29,7 @@ type contextReader func(hook hookInput) (use aiwire.ContextUse, ok bool)
 
 // sendContextUse は、セッションの今のコンテキストの量と上限を常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた・
 // 利用者が許可の問いに答えたフックなら、その印（event）と、ツールを使い終えた・許可を求めた・許可の問いに答えたフックならツールの鍵（tool。toolKey。どの問いか分からなければ添えない）も添える。
+// ツールを使い終えた・ターンが終わったフックは、部品がモデルの effort を読んでいれば添える（サブエージェントの物は親の会話の物ではないので添えない）。
 // サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた・許可の問いに答えた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
 // 許可を求めた・許可の問いに答えたフックも量を読まない。ターンが終わったフックは、AI のプログラムが動くディレクトリの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（マージ催促）。
 // 同じディレクトリの worktree の値（gitWorktree。読めなければ添えない）も添える（worktree 重複通知の居る所）。
@@ -54,6 +59,9 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 			value = use
 		}
 		body["contextUse"] = value
+	}
+	if hook.AgentID == "" && hook.Effort != nil && (event == aiwire.EventToolUsed || event == aiwire.EventTurnEnded) {
+		body["effort"] = *hook.Effort
 	}
 	if hook.AgentID == "" && event == aiwire.EventTurnEnded {
 		if branch, ok := gitBranchOnly(hook.Cwd); ok {
