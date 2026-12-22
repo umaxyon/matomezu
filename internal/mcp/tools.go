@@ -443,7 +443,8 @@ func ToolNames() []string {
 func listTools() []map[string]any {
 	list := []map[string]any{}
 	for _, t := range tools {
-		list = append(list, map[string]any{"name": t.name, "description": t.description, "inputSchema": t.schema})
+		// 印が無いと、AI のプログラムは何かを壊しうる物と見る（Codex は、読むだけの物でも使うたびに利用者に聞く）
+		list = append(list, map[string]any{"name": t.name, "description": t.description, "inputSchema": t.schema, "annotations": map[string]any{"readOnlyHint": t.readOnly}})
 	}
 	return list
 }

@@ -278,6 +278,21 @@ func TestReadTools(t *testing.T) {
 	}
 }
 
+// 読むだけの MCP 公開ツールだけに、読むだけの印（readOnlyHint）が付く
+func TestReadOnlyHint(t *testing.T) {
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	hints := map[string]any{}
+	for _, one := range got[0]["result"].(map[string]any)["tools"].([]any) {
+		m := one.(map[string]any)
+		hints[m["name"].(string)] = m["annotations"].(map[string]any)["readOnlyHint"]
+	}
+	for name, want := range map[string]bool{"read_book": true, "read_image": true, "list_workrooms": true, "perform": false, "send_message": false, "show": false, "join": false, "import_image": false} {
+		if hints[name] != want {
+			t.Errorf("%s: %v, want %v", name, hints[name], want)
+		}
+	}
+}
+
 func TestShowTool(t *testing.T) {
 	text := func(api *fakeAPI) (string, bool) {
 		got := talk(t, api, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"show","arguments":{"book":"b1","split":true}}}`)
