@@ -17,6 +17,7 @@ import {
   renameSync,
 } from "node:fs"
 import { dirname, join } from "node:path"
+import { envPerFolder } from "./bun-env"
 import { git, short } from "./git-main"
 import { capped, capResult, inSlice } from "./mem-cap"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
@@ -51,11 +52,11 @@ export function regenerateWith(logs: string): Regenerate {
     const log = join(logs, "regenerate.log")
     const fd = openSync(log, "w")
     try {
-      const out = { cwd: queue, stdio: ["ignore", fd, fd] as ("ignore" | number)[] }
+      const env = envPerFolder()
+      const out = { cwd: queue, env, stdio: ["ignore", fd, fd] as ("ignore" | number)[] }
       const ok =
         spawnSync("bun", ["install", "--frozen-lockfile"], out).status === 0 &&
-        spawnSync("bun", ["run", GENERATED.script], { ...out, env: { ...process.env, NODE_ENV: "production" } })
-          .status === 0
+        spawnSync("bun", ["run", GENERATED.script], { ...out, env: { ...env, NODE_ENV: "production" } }).status === 0
       return { ok, log }
     } finally {
       closeSync(fd)
@@ -112,7 +113,7 @@ export async function runFull(
     const [bin = "", ...args] = cmd
     const child = spawn(bin, args, {
       cwd,
-      env: { ...process.env, ...env },
+      env: { ...envPerFolder(), ...env },
       stdio: ["ignore", fd, fd],
       detached: stop !== undefined,
     })
