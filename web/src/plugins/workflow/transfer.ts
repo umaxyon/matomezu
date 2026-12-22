@@ -35,7 +35,7 @@ export const DISTRIBUTED = kit.defineEnum({
   value: envelope,
 })
 const scenesOf = (common: boolean) => (common ? COMMON_SCENES : PROJECT_SCENES)
-export function exported(s: Settings) {
+export function exported(s: Settings): z.infer<typeof envelope> {
   const common = s.id === COMMON
   return {
     version: VERSION,
