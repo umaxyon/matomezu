@@ -138,6 +138,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       library: read.library,
       warnings: [...host, ...read.warnings],
       partial: read.partial,
+      catalogHidden: read.catalogHidden,
       unreadableFolder: outsideUnreadable(rows.pages, rows.folders).unreadable,
     }
   }
@@ -804,6 +805,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     also: {
       warnings?: MatomezuState["unreadable"]
       partial?: MatomezuState["partial"]
+      catalogHidden?: MatomezuState["catalogHidden"]
       unreadableFolder?: MatomezuState["unreadableFolder"]
       touched?: MatomezuState["touched"] | undefined
       participantCalls?: MatomezuState["participantCalls"] | undefined
@@ -824,6 +826,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const counters = kept(data.counters, now.counters)
     const unreadable = kept(also.warnings, now.unreadable)
     const partial = kept(also.partial, now.partial)
+    const catalogHidden = kept(also.catalogHidden, now.catalogHidden)
     const unreadableFolder = kept(also.unreadableFolder, now.unreadableFolder)
     const touched = kept(also.touched, now.touched)
     const participantCalls = kept(also.participantCalls, now.participantCalls)
@@ -849,6 +852,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       ...(counters === now.counters ? {} : { counters }),
       ...(unreadable === now.unreadable ? {} : { unreadable }),
       ...(partial === now.partial ? {} : { partial }),
+      ...(catalogHidden === now.catalogHidden ? {} : { catalogHidden }),
       ...(unreadableFolder === now.unreadableFolder ? {} : { unreadableFolder }),
     })
     checkSeen()
@@ -902,6 +906,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       commitData(data, {
         warnings: found.warnings,
         partial: found.partial,
+        catalogHidden: found.catalogHidden,
         unreadableFolder: found.unreadableFolder,
         touched: world.touched,
         participantCalls: world.participantCalls,
