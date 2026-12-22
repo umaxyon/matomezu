@@ -15,13 +15,14 @@ import {
   stoppedOf,
   testAll,
   UNREAD_BY_TESTS,
+  unitCmd,
   unreadByTests,
   unreadFailure,
 } from "../../scripts/merge-queue"
 import type { StepResult } from "../../scripts/step-failures"
 
 // 一時リポジトリで git を繰り返し起動するテストに、このファイルの制限時間を合わせる
-setDefaultTimeout(20_000)
+setDefaultTimeout(30_000)
 
 const dirs: string[] = []
 afterEach(() => {
@@ -288,4 +289,14 @@ test("テスターは storage を PostgreSQL のデータベースでも流し�
   expect(pg?.rerun?.(fs)?.[0]).toContain("^(TestX)$")
   expect(pg?.missing?.("Docker is not running: start Docker Desktop")).toContain("Docker Desktop")
   expect(pg?.missing?.(out)).toBeUndefined()
+})
+
+test("単体のテストは、まとめて流すときも落ちたテストを流し直すときも、同じ 1 件の上限を付ける", () => {
+  const limit = (cmd: string[]) => cmd.filter(a => a.startsWith("--timeout="))
+  const unit = STEPS.light.find(s => s.step === "unit")
+  const again = unit?.rerun?.([{ step: "unit", where: "test/a.test.ts", title: "t" }]) ?? []
+  const limits = limit(unitCmd(["test"], 2))
+  expect(limits).toHaveLength(1)
+  expect(again.map(limit)).toEqual([limits])
+  expect(limit(unit?.cmd ?? [])).toEqual(limits)
 })
