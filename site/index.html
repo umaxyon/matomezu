@@ -1,110 +1,90 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>matomezu — AI と、図を指さして話そう。</title>
+<title>matomezu — マルチエージェント開発のタスク管理基盤</title>
 <link rel="icon" href="images/bird.svg">
-<link rel="stylesheet" href="site.css">
-<script defer src="site.js"></script>
+<link rel="stylesheet" href="agents/agents.css">
+<script defer src="agents/agents.js"></script>
 </head>
 <body id="top">
 <header class="wrap">
-<a class="brand" href="#top"><img width="52" src="images/bird.svg" alt="">matomezu</a>
+<a class="brand" href="#top"><img src="images/bird.svg" alt="" width="44">matomezu</a>
 <nav>
-<a href="#about"><span lang="ja">matomezu とは</span><span lang="en">About</span></a>
-<a href="#how"><span lang="ja">使い方</span><span lang="en">How it works</span></a>
-<a href="#team"><span lang="ja">チーム開発</span><span lang="en">Teams</span></a>
-<a href="#plugins"><span lang="ja">プラグイン</span><span lang="en">Plugins</span></a>
+<div class="themes">
+<button type="button" data-mode="light" aria-pressed="true" aria-label="ライト" title="ライト"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button>
+<button type="button" data-mode="dark" aria-pressed="false" aria-label="ダーク" title="ダーク"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z"/></svg></button>
+</div>
+<button id="language" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg><span lang="ja">English</span><span lang="en">日本語</span></button>
+<a class="github" href="https://github.com/umaxyon/matomezu">GitHub <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
 </nav>
-<button id="language" type="button"><svg width="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="4" ry="8.5"/><path d="M1 10H19"/></svg><span lang="ja">English</span><span lang="en">日本語</span></button>
 </header>
 <main>
 <section class="hero">
-<div class="wrap split">
-<div>
-<h1><span lang="ja">AI と、図を<br><em>指さして</em>話そう。</span><span lang="en">Point at a diagram<br>and talk with <em>AI.</em></span></h1>
-<p><span lang="ja">あなたと AI が同じ図を見て、<br>いっしょに直せるエディタ。</span><span lang="en">An editor where you and AI look at the same diagram and fix it together.</span></p>
-<a class="cta" href="https://github.com/umaxyon/matomezu"><svg viewBox="0 0 24 24" width="22" fill="currentColor" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.5 21.44c.55.1.75-.24.75-.53v-2.1c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.68 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.2.42-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.4 10.4 0 0 1 5.5 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.51.22 2.63.11 2.91.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.01.75 2.04v3.07c0 .29.2.64.76.53A11 11 0 0 0 12 1"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+<div class="intro wrap">
+<p class="eyebrow"><span lang="ja">マルチエージェント開発のタスク管理基盤</span><span lang="en">Task management for multi-agent development</span></p>
+<h1><span lang="ja">複数のAIを、<wbr><em>ひとつのチームに。</em></span><span lang="en">Multiple AI agents.<wbr> <em>One team.</em></span></h1>
+<p class="lead"><span lang="ja">Claude Code、Codex、Antigravity&nbsp;CLI<br class="compact"> の複数セッションを接続。<br>LAN内の別PCのAIとも連携し、<br class="compact">設計・実装・テストを分担。</span><span lang="en">Connect multiple sessions of Claude Code, Codex and Antigravity&nbsp;CLI.<br>Split design, coding and testing with agents on other computers on your LAN.</span></p>
 </div>
-<img class="cover" src="images/white.png" width="1672" height="941" alt="matomezu">
-</div>
-<a class="scroll" href="#about">SCROLL ↓</a>
-<div class="sky" aria-hidden="true">
-<svg viewBox="0 0 1440 170" preserveAspectRatio="none">
-<path fill="#f5eadb" d="M0 80Q220 170 610 115T1440 93V170H0Z"/>
-<path id="trail" fill="none" stroke="#b78364" stroke-width="2" stroke-dasharray="6 8" d="M-10 42C220 172 284 36 419 59S705 190 860 103C964 45 840 7 857 72S1150 175 1460 16"/>
+<figure class="network wrap">
+<div class="flight" aria-hidden="true">
+<svg viewBox="0 0 1200 130" preserveAspectRatio="none">
+<path d="M-60 33Q20 100 125 66M186 87C310 160 385 80 515 102S700 131 843 101Q920 90 1040 100M1090 87Q1150 95 1260 25"/>
+<g fill="#ffce82" stroke="none">
+<circle cx="52" cy="76" r="3"/><circle cx="328" cy="114" r="3"/><circle cx="770" cy="115" r="4"/><circle cx="1146" cy="78" r="3"/>
+</g>
 </svg>
-<img src="images/bird.svg" alt="">
+<span class="courier"></span><span class="owl"></span>
 </div>
-</section>
-<section id="about">
-<div class="wrap split">
-<img src="images/connect.png" width="1920" height="1080" alt="Web ↔ matomezu ↔ Claude Code / Codex / Antigravity">
-<div><small>01 / ABOUT</small>
-<h2><span lang="ja">人と AI が、図を見ながらやり取りする</span><span lang="en">People and AI talk over a diagram</span></h2>
-<ul><li><span lang="ja">人は <strong>Web 画面</strong>、AI は <strong>MCP</strong> から、同じ情報を編集しながら会話する</span><span lang="en">People on the <strong>web screen</strong>, AI through <strong>MCP</strong>: both edit the same information as they talk</span></li>
-<li><span lang="ja"><strong>AI どうし</strong>もメッセージで連携できる</span><span lang="en"><strong>AIs</strong> work together through messages</span></li>
-<li><span lang="ja">LAN の中の<strong>別のマシンの matomezu</strong> とも連携できる</span><span lang="en">Works with <strong>matomezu on other machines</strong> in your LAN</span></li></ul></div>
+<div class="host local">
+<h2><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="13" rx="2"/><path d="M1 20h22"/></svg><span lang="ja">このPC</span><span lang="en">This PC</span></h2>
+<ul>
+<li><img src="agents/icons/claude-color.svg" alt=""><div>Claude Code<small><span lang="ja">設計</span><span lang="en">Design</span></small></div></li>
+<li><img src="agents/icons/codex-color.svg" alt=""><div>Codex<small><span lang="ja">画面の実装</span><span lang="en">Frontend</span></small></div></li>
+<li><img src="agents/icons/codex-color.svg" alt=""><div>Codex<small><span lang="ja">APIの実装</span><span lang="en">Backend</span></small></div></li>
+</ul>
 </div>
+<svg class="wires left" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 50C58 50 42 102 100 102M0 150H100M0 250C58 250 42 198 100 198"/>
+</svg>
+<button class="board" type="button" aria-label="プロジェクトボードを拡大">
+<img src="agents/ja-board.png" width="3040" height="1704" alt="Web アプリ開発のボード、ほかのホスト、サーバー担当の現在のタスクと履歴">
+<svg viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>
+</button>
+<svg class="wires right" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+<path d="M0 150H100M45 150C74 150 42 50 100 50M45 150C74 150 42 250 100 250"/>
+</svg>
+<div class="host remote">
+<h2><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M6 21h12"/></svg><span lang="ja">別のPC</span><span lang="en">Other PC</span><b>LAN</b></h2>
+<ul>
+<li><img src="agents/icons/antigravity-color.svg" alt=""><div>Antigravity CLI<small><span lang="ja">テスト</span><span lang="en">Testing</span></small></div></li>
+<li><img src="agents/icons/claude-color.svg" alt=""><div>Claude Code<small><span lang="ja">レビュー</span><span lang="en">Code review</span></small></div></li>
+<li><img src="agents/icons/antigravity-color.svg" alt=""><div>Antigravity CLI<small><span lang="ja">ドキュメント</span><span lang="en">Docs</span></small></div></li>
+</ul>
+</div>
+<figcaption><span lang="ja">接続例</span><span lang="en">Example</span><i></i><span lang="ja">セッション接続</span><span lang="en">Sessions</span><i></i><span lang="ja">LAN経由のメッセージ</span><span lang="en">LAN messages</span></figcaption>
+</figure>
 </section>
-<section class="wrap" id="how">
-<small>02 / HOW IT WORKS</small>
-<h2><span lang="ja">見るのはいつも、同じ 1 枚。</span><span lang="en">You always look at the same single sheet.</span></h2>
-<div class="steps">
+<section class="features wrap">
 <article>
-<div>
-<b>01</b>
-<span lang="ja"><strong>色んなタイプのページで図にまとめる。</strong>ひとつのテーマ、一回の会話は「1 枚の紙」に収まる程度で。図で簡単に認識を合わせる。</span>
-<span lang="en"><strong>Sum things up in many types of pages.</strong> Keep one topic, one talk to about “one sheet of paper”. A diagram lines up what you both mean.</span>
-<div class="examples">
-<button type="button" data-example="draw" aria-pressed="true"><span lang="ja">図面</span><span lang="en">Drawing</span></button>
-<button type="button" data-example="mind" aria-pressed="false"><span lang="ja">ツリー</span><span lang="en">Tree</span></button>
-<button type="button" data-example="flow" aria-pressed="false"><span lang="ja">フローチャート</span><span lang="en">Flowchart</span></button>
-<button type="button" data-example="dir" aria-pressed="false"><span lang="ja">ディレクトリ構成図</span><span lang="en">Directory</span></button>
-<button type="button" data-example="chart" aria-pressed="false"><span lang="ja">図面（グラフ）</span><span lang="en">Drawing (chart)</span></button>
-<button type="button" data-example="slide" aria-pressed="false"><span lang="ja">スライド</span><span lang="en">Slide</span></button>
-</div>
-</div>
-<button class="shot" type="button"><img src="images/ja-draw.png" data-shot="-draw" alt="図面" loading="lazy"><span aria-hidden="true">⤢</span></button>
+<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M7 8v8m5-8v4m5-4v6"/></svg>
+<h2><span lang="ja">AIごとにタスクを割り当て</span><span lang="en">Assign tasks to agents</span></h2>
+<p><span lang="ja">セッションごとにワークルームを用意。チケットの担当と進み具合をボードで一覧できます。</span><span lang="en">Give each session a workroom. Track who owns each ticket and how far it has progressed on the board.</span></p>
 </article>
 <article>
-<div><b>02</b><span lang="ja"><strong>人が図を直し、AI に伝える。</strong> 画面でじかに直しても、AI に直すよう頼んでも、AI に伝わる。</span><span lang="en"><strong>You fix the diagram, and the AI hears of it.</strong> Edit it on the screen yourself, or ask the AI to: either way, the AI knows.</span></div>
-<button class="shot" type="button"><img src="images/ja6-note.png" data-shot="6-note" data-ja="図に添えた伝言" data-en="Note on the diagram" alt="図に添えた伝言" loading="lazy"><span aria-hidden="true">⤢</span></button>
+<svg viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5m-2.5-4v4m10-9h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-5v-2m1-4 3 3m0-3-3 3"/></svg>
+<h2><span lang="ja">PCをまたいで作業を分担</span><span lang="en">Share work across PCs</span></h2>
+<p><span lang="ja">LAN内のmatomezu同士をペアリング。別のPCで動くAIに作業を頼み、メッセージで結果を受け取れます。</span><span lang="en">Pair matomezu across your LAN. Ask an agent on another PC to take on a task and get the result by message.</span></p>
 </article>
 <article>
-<div><b>03</b><span lang="ja"><strong>AI からも、図を添えて聞き返せる。</strong> 図と選択肢を見比べて、選んで返すだけ。</span><span lang="en"><strong>The AI can ask back, with a diagram too.</strong> Compare the diagram with the choices, then just pick one.</span></div>
-<button class="shot" type="button"><img src="images/ja7-ask.png" data-shot="7-ask" data-ja="図と選択肢のある問い" data-en="Question with a diagram and choices" alt="図と選択肢のある問い" loading="lazy"><span aria-hidden="true">⤢</span></button>
+<svg viewBox="0 0 24 24"><path d="M6 17 2 21V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z"/><path d="m8 10 3 3 5-6"/></svg>
+<h2><span lang="ja">図を見ながら判断</span><span lang="en">Make decisions visually</span></h2>
+<p><span lang="ja">図面に伝言を添えて修正を依頼。AIからの問いには、画面案を見比べて返答できます。</span><span lang="en">Leave notes on a diagram to request changes. When an agent asks a question, compare the designs and pick an option.</span></p>
 </article>
-</div>
-</section>
-<section id="team">
-<div class="wrap">
-<small>03 / TEAMS</small>
-<h2><span lang="ja">チームで開発する</span><span lang="en">Build with a team</span></h2>
-<p><span lang="ja">タスクを管理し、複数のエージェントに割り当てる。</span><span lang="en">Manage tasks and assign them to several agents.</span></p>
-<div class="split"><button class="shot" type="button"><img src="images/ja9-board.png" data-shot="9-board" data-ja="エージェントに割り当てるボード" data-en="Project board with assignments" alt="エージェントに割り当てるボード" loading="lazy"><span aria-hidden="true">⤢</span></button>
-<ul><li><span lang="ja"><strong>やりたい事を言えば、チケットになる。</strong> 管理者に言うと、プロジェクトボードにチケットが出来る。</span><span lang="en"><strong>Say what you want, and it becomes a ticket.</strong> Tell the administrator, and a ticket appears on the project board.</span></li>
-<li><span lang="ja"><strong>チケットごとに専用の作業場。</strong> AI は作ったページをチケットのブックに保存し、履歴を残していく。</span><span lang="en"><strong>Each ticket has its own place.</strong> The AI keeps the pages it makes in the ticket’s book, building up a history.</span></li>
-<li><span lang="ja"><strong>ストーリーで整頓。</strong> ストーリーマップの各ストーリーに、それを形にするチケットをつなぐ。</span><span lang="en"><strong>Sort tickets into stories.</strong> Link each story on the story map to the tickets that build it.</span></li>
-<li><span lang="ja"><strong>ワークルームで引継ぎ。</strong> ルールや状況を部屋に残して退室できる。別のエージェントがそのまま引き継ぐ。</span><span lang="en"><strong>Hand over through workrooms.</strong> Leave rules and status in the room, then leave. Another agent takes it over as is.</span></li>
-<li><span lang="ja"><strong>作ったページは書庫で管理。</strong> ページはブックに出し入れして整理できる。</span><span lang="en"><strong>The pages you make are kept in the library.</strong> Sort pages by putting them into books and taking them out.</span></li></ul></div>
-</div>
-</section>
-<section id="plugins" class="wrap split">
-<div><small>04 / PLUGINS</small>
-<h2><span lang="ja">プラグインでアプリの土台になる</span><span lang="en">Plugins make it a base for apps</span></h2>
-<p><span lang="ja">機能を持たない core とプラグインの集まり。差し替え・足して、独自のアプリを作れる。</span><span lang="en">A core with no features, plus plugins. Swap or add them to build your own app.</span></p></div>
-<div class="diagram"><div><b>＋ <span lang="ja">図</span><span lang="en">Diagrams</span></b><b>＋ <span lang="ja">ゲーム</span><span lang="en">Games</span></b><b>＋ …</b></div><strong>matomezu core</strong><img src="images/bird.svg" alt=""></div>
 </section>
 </main>
-<footer>
-<div class="wrap split">
-<img src="images/stars.png" loading="lazy" width="1672" height="941" alt="matomezu">
-<div><h2><span lang="ja">始める</span><span lang="en">Get started</span></h2>
-<a class="cta" href="https://github.com/umaxyon/matomezu"><svg viewBox="0 0 24 24" width="22" fill="currentColor" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.5 21.44c.55.1.75-.24.75-.53v-2.1c-3.06.66-3.7-1.3-3.7-1.3-.5-1.27-1.22-1.6-1.22-1.6-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.68 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.2.42-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.03 1.13a10.4 10.4 0 0 1 5.5 0c2.1-1.43 3.03-1.13 3.03-1.13.6 1.51.22 2.63.11 2.91.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.01.75 2.04v3.07c0 .29.2.64.76.53A11 11 0 0 0 12 1"/></svg>GitHub <span aria-hidden="true">↗</span></a><p>Apache License 2.0</p></div>
-</div>
-</footer>
-<dialog><button autofocus aria-label="閉じる">×</button><img alt=""></dialog>
+<footer class="wrap"><a href="original.html"><span lang="ja">← 元の案と比較</span><span lang="en">← Compare with the original</span></a><a href="https://github.com/lobehub/lobe-icons">AI icons by LobeHub</a></footer>
+<dialog><button type="button" aria-label="閉じる">×</button><img alt=""></dialog>
 </body>
 </html>
