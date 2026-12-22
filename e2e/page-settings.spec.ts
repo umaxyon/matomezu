@@ -18,6 +18,22 @@ test("基本設定のダイアログでテーマと紙の色を選ぶと、す�
   const at = (await paper.boundingBox())!
   await page.mouse.click(at.x + 600, at.y + 400, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const theme = dialog.getByLabel("テーマ")
+  await expect(theme).toHaveValue("@matomezu/base:calm")
+  for (const [label, light, dark] of [
+    ["凪", ["248, 251, 252", "231, 243, 244"], ["16, 30, 43", "27, 54, 70"]],
+    ["活版", ["255, 250, 240", "255, 250, 240"], ["33, 31, 27", "33, 31, 27"]],
+    ["果実", ["255, 253, 251", "236, 229, 252"], ["36, 29, 49", "71, 54, 98"]],
+  ] as const) {
+    await theme.selectOption({ label })
+    for (const [colorScheme, [paper, box]] of [
+      ["dark", dark],
+      ["light", light],
+    ] as const) {
+      await page.emulateMedia({ colorScheme })
+      await expect.poll(look).toEqual({ paper: `rgb(${paper})`, box: `rgb(${box})` })
+    }
+  }
   await dialog.getByLabel("テーマ").selectOption({ label: "付箋紙" })
   await expect.poll(look).toEqual({ paper: "rgb(244, 239, 228)", box: "rgb(255, 243, 166)" })
   await dialog.getByRole("button", { name: "紙の色" }).click()

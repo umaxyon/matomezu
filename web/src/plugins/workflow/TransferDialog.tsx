@@ -1,31 +1,56 @@
 // 設定の受け渡し。ファイル名は確認中だけ表示し、保存するのはファイルから取り込んだ事だけ。
 import { useRef, useState } from "react"
-import { enumValuesOf } from "../../plugin-api"
-import { type DialogProps, useActions, useAllowedOn, useCoreCatalog, useMessages } from "../../plugin-api/ui"
-import { ActionButton, Dialog, Problem, useDownloadText } from "../base/ui"
+import { enumValuesOf, NO_RECORD } from "../../plugin-api"
+import {
+  type DialogProps,
+  useActions,
+  useAllowedOn,
+  useCoreCatalog,
+  useMessages,
+  useRecord,
+  useT,
+} from "../../plugin-api/ui"
+import { ActionButton, Dialog, Problem, useAddressees, useDownloadText } from "../base/ui"
 import { comparisonRows } from "./comparison"
 import { kit } from "./kit"
-import { COMMON, type Settings } from "./settings"
+import { SEND } from "./mail"
+import type { TransferArgs } from "./screen"
+import { COMMON, PROJECT, type Settings } from "./settings"
 import styles from "./TransferDialog.module.css"
-import { type Candidate, combined, DISTRIBUTED, exported, IMPORT, inspect, snapshot } from "./transfer"
+import { ATTACHMENT, type Candidate, combined, DISTRIBUTED, exported, IMPORT, inspect, snapshot } from "./transfer"
 import { useWorkflow } from "./Workflow"
 
-type Args = { project: string; mode: "export" | "import" }
 type Selection = {
   file: ReturnType<typeof DISTRIBUTED.value.parse>
   data: Candidate
   name: string
-  source: string
+  source: NonNullable<Settings["source"]>
+  mail?: string
   before: Settings
 }
 
-export function TransferDialog({ args: { project, mode }, onClose }: DialogProps<Args>) {
+export function TransferDialog({ args: { project, mode, mail, sender }, onClose }: DialogProps<TransferArgs>) {
   const t = useMessages(kit)
   const local = useWorkflow(project)
   const shared = useWorkflow(COMMON)
   const [current, setCurrent] = useState(local)
   const common = current.id === COMMON
-  const [choice, setChoice] = useState<Selection>()
+  const attachment = useRecord(ATTACHMENT.id, mail ?? "")
+  const destination = useRecord(PROJECT, project)
+  const [postal, setPostal] = useState(false)
+  const [choice, setChoice] = useState<Selection | undefined>(() => {
+    if (!mail || !sender || attachment === NO_RECORD) return
+    const data = inspect(attachment.file)
+    if (data)
+      return {
+        file: attachment.file,
+        data,
+        name: t("Mail") + " · " + sender,
+        source: { sender },
+        mail,
+        before: data.common ? shared : local,
+      }
+  })
   const [matching, setMatching] = useState(false)
   const [keep, setKeep] = useState(true)
   const [compared, setCompared] = useState(false)
@@ -35,7 +60,7 @@ export function TransferDialog({ args: { project, mode }, onClose }: DialogProps
   const download = useDownloadText()
   const values = enumValuesOf(useCoreCatalog(), DISTRIBUTED.id)
   const scope = (all: boolean) => t(all ? "Common" : "Local")
-  function choose(raw: unknown, name: string, source: string) {
+  function choose(raw: unknown, name: string, source: Selection["source"]) {
     const file = DISTRIBUTED.value.safeParse(raw).data
     const data = inspect(file)
     if (!file || !data) {
@@ -43,7 +68,7 @@ export function TransferDialog({ args: { project, mode }, onClose }: DialogProps
       return
     }
     setProblem("")
-    setChoice({ file, data, name, source, before: data.common ? shared : local })
+    setChoice({ file, data, name, source, ...(mail ? { mail } : {}), before: data.common ? shared : local })
     setMatching(false)
     setCompared(false)
     setKeep(true)
@@ -99,18 +124,37 @@ export function TransferDialog({ args: { project, mode }, onClose }: DialogProps
           <div className={styles.scroll}>
             <Rows after={current} />
           </div>
-          <footer>
-            {cancel}
-            <ActionButton
-              primary
-              onClick={() => {
-                download("workflow.json", JSON.stringify(exported(current), null, 2))
-                onClose()
-              }}
-            >
-              {t("Export")}
-            </ActionButton>
-          </footer>
+          <div className={styles.line}>
+            {[false, true].map(byMail => (
+              <label key={String(byMail)}>
+                <input name="method" type="radio" checked={postal === byMail} onChange={() => setPostal(byMail)} />
+                {t(byMail ? "Mail" : "File")}
+              </label>
+            ))}
+          </div>
+          {postal ? (
+            <SendSettings current={current} close={onClose} />
+          ) : (
+            <footer>
+              {cancel}
+              <ActionButton
+                primary
+                onClick={() => {
+                  download("workflow.json", JSON.stringify(exported(current), null, 2))
+                  onClose()
+                }}
+              >
+                {t("Export")}
+              </ActionButton>
+            </footer>
+          )}
+        </>
+      )
+    if (mail && (!choice || attachment === NO_RECORD))
+      return (
+        <>
+          <Problem>{t("Invalid")}</Problem>
+          <footer>{cancel}</footer>
         </>
       )
     if (!choice)
@@ -234,7 +278,12 @@ export function TransferDialog({ args: { project, mode }, onClose }: DialogProps
       <div className={styles.body}>
         {choice && (
           <div>
-            <bdi>{choice.name}</bdi> · {scope(choice.data.common)}
+            <bdi>{choice.name}</bdi> ·{" "}
+            {mail && !choice.data.common && destination !== NO_RECORD ? (
+              <bdi>{destination.name}</bdi>
+            ) : (
+              scope(choice.data.common)
+            )}
           </div>
         )}
         {content()}
@@ -259,7 +308,13 @@ function Comparison({
   const actions = useActions()
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  const args = { project, file, source, expected: snapshot(before), keepGit }
+  const args = {
+    project,
+    ...(choice.mail ? { mail: choice.mail } : { file }),
+    source,
+    expected: snapshot(before),
+    keepGit,
+  }
   const allowed = useAllowedOn(IMPORT.id, args).ok
   const after = combined(before, data, keepGit)
   async function apply() {
@@ -316,5 +371,55 @@ function Rows({ before, after, changes }: { before?: Settings; after: Settings; 
         )),
       )}
     </div>
+  )
+}
+
+function SendSettings({ current, close }: { current: Settings; close: () => void }) {
+  const t = useMessages(kit)
+  const text = useT()
+  const peers = useAddressees()
+  const actions = useActions()
+  const [selected, setSelected] = useState<string[]>([])
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const hosts = peers.filter(p => p.sendable && selected.includes(p.hostId)).map(p => p.hostId)
+  const args = { id: current.id, expected: snapshot(current), hosts }
+  const allowed = useAllowedOn(SEND.id, args).ok
+  async function send() {
+    setSending(true)
+    const result = await actions.performConfirmed(SEND.id, args)
+    if (result.ok) close()
+    else {
+      setFailed(true)
+      setSending(false)
+    }
+  }
+  return (
+    <>
+      <b>{t("Recipients")}</b>
+      <div className={styles.recipients}>
+        {!peers.length && t("No peers")}
+        {peers.map(p => (
+          <label key={p.hostId}>
+            <input
+              type="checkbox"
+              disabled={sending || !p.sendable}
+              checked={hosts.includes(p.hostId)}
+              onChange={e => setSelected(e.target.checked ? [...hosts, p.hostId] : hosts.filter(h => h !== p.hostId))}
+            />
+            <bdi>{p.label}</bdi> {!p.sendable && text(p.unsendable)}
+          </label>
+        ))}
+      </div>
+      {failed && <Problem>{t("Delivery failed")}</Problem>}
+      <footer>
+        <ActionButton disabled={sending} onClick={close}>
+          {t("Cancel")}
+        </ActionButton>
+        <ActionButton primary disabled={!allowed || !hosts.length || sending} onClick={send}>
+          {t("Send")}
+        </ActionButton>
+      </footer>
+    </>
   )
 }

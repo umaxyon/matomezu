@@ -1,6 +1,19 @@
 // ワークフローの画面と設定の文言
 import { defineMessages } from "../../plugin-api"
 export const WORKFLOW_MESSAGES = defineMessages({
+  Mail: { en: "Mail", ja: "郵便" },
+  Send: { en: "Send", ja: "送る" },
+  "Workflow mail": { en: "Workflow settings", ja: "ワークフローの設定" },
+  "Common mail": { en: "Workflow settings for all projects", ja: "全プロジェクト共通のワークフロー設定" },
+  "Project mail": { en: "Project workflow settings", ja: "プロジェクトのワークフロー設定" },
+  Destination: { en: "Choose a project", ja: "取り込み先のプロジェクトを選ぶ" },
+  Recipients: { en: "Recipients", ja: "送り先" },
+  "No peers": { en: "No paired hosts", ja: "ペアリング済みの相手がいません" },
+  "Delivery failed": { en: "Workflow settings could not be delivered", ja: "ワークフローの設定が届きませんでした" },
+  Unconfirmed: { en: "Delivery of workflow settings is unconfirmed", ja: "ワークフローの設定が届いたか確認できません" },
+  Unreachable: { en: "Could not reach the recipient.", ja: "相手に接続できませんでした。" },
+  Refused: { en: "The recipient’s host refused delivery.", ja: "相手のホストが受け取りを断りました。" },
+  Retry: { en: "To resend, open Export settings.", ja: "送り直すには［設定を書き出す］を開いてください。" },
   Inactive: { en: "Not active", ja: "適用外" },
   Stored: { en: "Saved value", ja: "保存値" },
   Recheck: { en: "Settings changed. Review them again.", ja: "設定が変わりました。もう一度内容を確認してください。" },
