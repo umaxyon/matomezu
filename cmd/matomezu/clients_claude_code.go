@@ -108,6 +108,7 @@ func (claudeStopCmd) Run() error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
+	claudeModelNow(hook, runningAPI("api/ai/model"))
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
@@ -121,8 +122,19 @@ func (claudeContextUseCmd) Run() error {
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hook.Effort = &hook.EffortSetting.Level
+	claudeModelNow(hook, runningAPI("api/ai/model"))
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	return nil
+}
+
+// claudeModelNow は、ツールを使い終えた・ターンが終わったフックの入力にある今のモデルを、effort と一緒に知らせる。
+// SessionStart の入力のモデルは、会話のクリアのあとなどに無い（Claude Code 2.1.355 で確かめた）ので、そのままだと前のモデルか、参加を頼んだ AI が名乗ったモデルが残る。
+// サブエージェントの中のフックは、親の会話のモデルではないので知らせない
+func claudeModelNow(hook hookInput, api hookAPI) {
+	if hook.AgentID != "" || (hook.HookEventName != "PostToolUse" && hook.HookEventName != "Stop") {
+		return
+	}
+	sendModel(hook, api)
 }
 
 // claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
