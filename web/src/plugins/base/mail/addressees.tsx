@@ -7,12 +7,11 @@ import { kit } from "../kit"
 import { NO_AVATAR } from "../settings"
 import type { Mail } from "./mail"
 
-export interface Addressee {
+export type Addressee = {
   hostId: string
   label: string // 参加者リストの行と同じ名前（利用者名。重なればホスト id の頭を添える）
   avatar: string | typeof NO_AVATAR
-  unsendable?: MessageKey // 送れない訳（送れるなら無い）
-}
+} & ({ sendable: true } | { sendable: false; unsendable: MessageKey })
 
 const UNSENDABLE: Partial<Record<PeerState, MessageKey>> = {
   "key-mismatch": kit.message("The key of that host does not match"),
@@ -27,9 +26,14 @@ export function useAddressees(): readonly Addressee[] {
     () =>
       peers === NO_HOST_PEERS
         ? []
-        : peers.paired.map(p => {
+        : peers.paired.map((p): Addressee => {
             const unsendable = UNSENDABLE[p.state]
-            return { hostId: p.hostId, label: p.userLabel, avatar: p.avatar, ...(unsendable ? { unsendable } : {}) }
+            return {
+              hostId: p.hostId,
+              label: p.userLabel,
+              avatar: p.avatar,
+              ...(unsendable ? { sendable: false, unsendable } : { sendable: true }),
+            }
           }),
     [peers],
   )
@@ -41,6 +45,7 @@ export const addresseeOf = (addressees: readonly Addressee[], hostId: string): A
     hostId,
     label: hostId.slice(0, 8),
     avatar: NO_AVATAR,
+    sendable: false,
     unsendable: kit.message("That host is not paired any more"),
   }
 

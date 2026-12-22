@@ -3,6 +3,7 @@ import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { defineTheme, ownTokenVarsOf, tokenVarName } from "../../web/src/core/def/theme"
 import { resolveTokens, shades } from "../../web/src/plugins/base/book-look/tokens"
 import { STANDARD } from "../../web/src/plugins/base/looks/standard"
+import { CALM } from "../../web/src/plugins/base/looks/themes"
 import { LIST_FILL } from "../../web/src/plugins/items/list/list"
 import { NODE_FILL } from "../../web/src/plugins/page-types/tree/tree"
 import { themeVars } from "../../web/src/ui/theme-vars"
@@ -17,7 +18,7 @@ test("テーマキーの値は、色 1 つか片方だけなら明暗どちら�
 
 test("明暗で違う色は light-dark() の CSS 変数になる（どちらで描くかはページを描く所が置く color-scheme で決まり、themeVars は置かない）", () => {
   const night = defineTheme({ ...STANDARD, base: { ...STANDARD.base, paper: { light: "#ffffff", dark: "#26262b" } } })
-  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [night] })
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [night, CALM] })
   const vars = themeVars(
     resolveTokens(catalog, "@matomezu/base:standard", [{ id: "@matomezu/box:box-fill", fallback: "paper" }]),
   ) as Record<string, string>
@@ -50,7 +51,7 @@ test("テーマキーの値は、テーマの上書き、宣言のテーマご�
   const own = defineTheme({ ...STANDARD, id: "@matomezu/base:sticky", tokens: { "@matomezu/box:box-fill": "#333333" } })
   const bare = defineTheme({ ...STANDARD, id: "@matomezu/base:simple" })
   const none = defineTheme({ ...STANDARD, id: "@matomezu/base:standard" })
-  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [own, bare, none] })
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, themes: [own, bare, none, CALM] })
   const at = (theme: string) => resolveTokens(catalog, theme, [def])["@matomezu/box:box-fill"]?.light
   expect(at("@matomezu/base:sticky")).toBe("#333333")
   expect(at("@matomezu/base:simple")).toBe("#222222")
