@@ -16,7 +16,7 @@ func TestCatalogManual(t *testing.T) {
 	_, h := newServerOn(t, Options{}, libraryStore(t, false))
 	h.mu.Lock()
 	books := h.shownBackyardBooksHeld(manualYard)
-	if len(books) != 1 || books[0].Provider != "@matomezu/manual" || len(h.folders[books[0].ID].entries) == 0 {
+	if len(books) != 2 || books[0].Provider != "@matomezu/manual" || len(h.folders[books[0].ID].entries) == 0 {
 		h.mu.Unlock()
 		t.Fatalf("books: %+v", books)
 	}
@@ -48,7 +48,7 @@ func TestManualOriginal(t *testing.T) {
 	noticeOf(t, s.URL, a)
 	h.mu.Lock()
 	room := h.actorOfParticipantHeld(a).Workroom
-	if len(h.folders[manualYard].entries) != 1 {
+	if len(h.folders[manualYard].entries) != 2 {
 		h.mu.Unlock()
 		t.Fatal("expected the bundled manual")
 	}
@@ -113,14 +113,14 @@ func TestManualProvider(t *testing.T) {
 	enablePlugins(t, h, `["docs"]`)
 	h.mu.Lock()
 	rows := h.shownBackyardBooksHeld(manualYard)
-	if len(rows) != 3 || len(h.folders[rows[1].ID].entries) != 2 || rows[1].Title != "second" || rows[2].Title != "first" || rows[1].Provider != "docs" {
+	if len(rows) != 4 || len(h.folders[rows[2].ID].entries) != 2 || rows[2].Title != "second" || rows[3].Title != "first" || rows[2].Provider != "docs" {
 		h.mu.Unlock()
 		t.Fatalf("books %+v failed=%v disabled=%v providers=%v", rows, h.failed, h.disabled, h.catalogProviders)
 	}
 	if len(h.catalogWarned) != 1 || h.catalogWarned[0] != "docs" {
 		t.Errorf("invalid article: warnings %v", h.catalogWarned)
 	}
-	id := rows[1].ID
+	id := rows[2].ID
 	page := h.folders[id].entries[0]
 	old := h.folders[id].entries[1]
 	h.mu.Unlock()
@@ -159,13 +159,13 @@ func TestManualProvider(t *testing.T) {
 	h.mu.Unlock()
 	enablePlugins(t, h, `[]`)
 	h.mu.Lock()
-	if !h.outOfSight(id) || !h.outOfSight(page) || h.visitorSees(page) || len(h.shownBackyardBooksHeld(manualYard)) != 1 {
+	if !h.outOfSight(id) || !h.outOfSight(page) || h.visitorSees(page) || len(h.shownBackyardBooksHeld(manualYard)) != 2 {
 		t.Error("disabled book still visible")
 	}
 	h.mu.Unlock()
 	enablePlugins(t, h, `["docs"]`)
 	h.mu.Lock()
-	if h.outOfSight(page) || !h.visitorSees(page) || len(h.folders[manualYard].entries) != 3 || h.folders[manualYard].entries[1] != id {
+	if h.outOfSight(page) || !h.visitorSees(page) || len(h.folders[manualYard].entries) != 4 || h.folders[manualYard].entries[2] != id {
 		t.Error("original not restored")
 	}
 	h.mu.Unlock()
@@ -174,7 +174,7 @@ func TestManualProvider(t *testing.T) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.folders[manualYard].entries) != 1 || h.folders[id].body != nil || h.pages[page].body != nil || h.annotations[page] != nil {
+	if len(h.folders[manualYard].entries) != 2 || h.folders[id].body != nil || h.pages[page].body != nil || h.annotations[page] != nil {
 		t.Error("original not removed")
 	}
 }

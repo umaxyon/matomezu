@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { existsSync } from "node:fs"
 import { z } from "zod"
 import { defineAction } from "../../../web/src/core/def/action"
 import { withBackyards } from "../../../web/src/core/entries"
@@ -8,7 +9,8 @@ import { runAction } from "../../../web/src/core/perform-run"
 import { performIn } from "../../../web/src/core/perform-world"
 import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN } from "../../../web/src/plugins"
-import { CODEX, DISTRIBUTE, MANUAL } from "../../../web/src/plugins/manual"
+import { CODEX, DISTRIBUTE, INTRO, MANUAL } from "../../../web/src/plugins/manual"
+import { INTRO_IMAGES } from "../../../web/src/plugins/manual/intro"
 import { assemble, definePlugin } from "../../../web/src/store/plugin"
 import { yardWorld } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
@@ -85,6 +87,21 @@ test("別のブックの操作から配布を代行させられない", () => {
   expect(
     runAction(delegate as never, testBook("b", "book", [drawingPage("p")]), {}, { ...actionCtx(), naming: NAMING }),
   ).toMatchObject({ result: { ok: false } })
+})
+
+test("紹介スライドは、日本語版と英語版を 1 冊に収め、画像のファイルが揃っている", () => {
+  const made = deliver(CORE_CATALOG, {}, INTRO.id)
+  if (!made.ok || !made.changes) throw Error("manual missing")
+  const { folders } = withChanges(withBackyards(yardWorld(), CORE_CATALOG), made.changes)
+  const book = Object.values(folders).find(f => f?.folderRole === "book" && f.title === "matomezu紹介スライド")
+  if (book?.folderRole !== "book") throw Error("book missing")
+  const sizes = book.lineup.map(e => {
+    const binder = folders[e.id]
+    return binder?.folderRole === "binder" ? binder.lineup.length : 0
+  })
+  expect(sizes).toEqual([16, 16])
+  for (const file of INTRO_IMAGES)
+    expect(existsSync(`${import.meta.dir}/../../../web/src/plugins/manual/files/${file}.webp`)).toBe(true)
 })
 
 test("原本のスライドは同じ配布元が登録した画像だけを指せる", () => {
