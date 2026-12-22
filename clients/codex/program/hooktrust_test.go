@@ -44,7 +44,8 @@ func TestHookStates(t *testing.T) {
 	}
 }
 
-// BundleHash の値は、Codex 0.177.3 の数え方を写した物で、本物のプラグインのキャッシュでは Codex の答えた中身の印と一致した
+// BundleHash の値は、Codex 0.177.3 の数え方を写した物で、本物のプラグインのキャッシュでは Codex の答えた中身の印と一致した（Windows では 0.169.0 と 0.179.0 で確かめた）。
+// Codex は名前を OS の区切りのまま数えるので、値は区切りごとに違う
 func TestBundleHash(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{
@@ -62,7 +63,11 @@ func TestBundleHash(t *testing.T) {
 		}
 	}
 	got, err := BundleHash(root)
-	if want := "sha256:d99ccc66fa1aa393333126b3a9244012a43a6d60b9929e71790c872b5339cc77"; err != nil || got != want {
+	want := map[rune]string{
+		'/':  "sha256:d99ccc66fa1aa393333126b3a9244012a43a6d60b9929e71790c872b5339cc77",
+		'\\': "sha256:42f1071d73c808ce4596b74b879ebcc0ffdcd13366c56dc44b3121a999a2a739",
+	}[filepath.Separator]
+	if err != nil || got != want {
 		t.Fatalf("BundleHash = %q, %v, want %q", got, err, want)
 	}
 }
