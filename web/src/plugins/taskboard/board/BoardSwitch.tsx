@@ -17,7 +17,7 @@ export function BoardSwitch({
 }: {
   shown: ShownBoard
   storyName: string // ストーリーのボードを見ている間の、真ん中のバッジの名前
-  disabled: boolean // 今は移れない（ワークフローの保存の答えを待つ間）
+  disabled: boolean // ほかのボードへ移れない間（ワークフローの保存の答えを待つ間）
   onShow: (board: ShownBoard) => void
   ref?: Ref<HTMLSpanElement> | undefined // 使い方のツアーのランドマーク（最初に出ているタスクボードの物だけ）
   mapRef?: ((el: HTMLElement | null) => void) | undefined // ストーリーの地図の区画の、使い方のツアーのランドマーク（ツアー用のプロジェクトの物だけ）
