@@ -175,29 +175,30 @@ func TestDeliverCommandFromTheCommandLine(t *testing.T) {
 	}
 }
 
-// 起動したときの会話は、受け取られるまで伝え、一度受け取られたら、つなぎ直しても伝えない。今の会話はつなぐたびに伝える
+// 通り道がつながるたびに、そのとき開いている会話を調べて伝え、確かめられなければ何も伝えない
 func TestTellOpened(t *testing.T) {
 	var got []aiwire.Opened
-	status := http.StatusInternalServerError
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		var o aiwire.Opened
 		_ = json.NewDecoder(r.Body).Decode(&o)
 		got = append(got, o)
-		w.WriteHeader(status)
 	}))
 	defer srv.Close()
 	s := &home.Server{URL: srv.URL + "/"}
-	c := &watchCmd{Host: "42", Opened: &openedLook{sessions: func() []string { return []string{"S1"} }, waits: []time.Duration{0}, atStart: true, endWithHost: true}}
+	open := []string{"S1"}
+	c := &watchCmd{Host: "42", Opened: &openedLook{sessions: func() []string { return open }, waits: []time.Duration{0}, endWithHost: true}}
 	c.tellOpened(t.Context(), s)
-	status = http.StatusOK
-	c.tellOpened(t.Context(), s)
-	c.tellOpened(t.Context(), s)
-	if len(got) != 2 || got[1].Host != "42" || !slices.Equal(got[1].Sessions, []string{"S1"}) || !got[1].EndWithHost {
-		t.Fatalf("at start: %+v", got)
+	if len(got) != 1 || got[0].Host != "42" || !slices.Equal(got[0].Sessions, []string{"S1"}) || !got[0].EndWithHost {
+		t.Fatalf("open: %+v", got)
 	}
-	c.Opened.atStart = false
+	open = nil
 	c.tellOpened(t.Context(), s)
-	if len(got) != 3 {
-		t.Fatalf("now: %+v", got)
+	if len(got) != 1 {
+		t.Fatalf("not open: %+v", got)
+	}
+	open = []string{"S1"}
+	c.tellOpened(t.Context(), s)
+	if len(got) != 2 {
+		t.Fatalf("connected again: %+v", got)
 	}
 }

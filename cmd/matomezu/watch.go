@@ -28,7 +28,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/home"
@@ -235,22 +234,19 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, con
 
 // openedLook は、AI のプログラムが今開いている会話の調べ方
 type openedLook struct {
-	// sessions は、今開いている会話のセッション id
+	// sessions は、今開いている会話のセッション id（伝えるたびに調べる。確かめられなければ空）
 	sessions func() []string
 	// waits は、通り道がつながってから調べるまでの間（続けて待つ）
 	waits []time.Duration
-	// atStart は、sessions が AI のプログラムが起動したときの会話か（あとでほかの会話に替わりうるので、一度伝えたら、つなぎ直しても伝えない）
-	atStart bool
 	// endWithHost は、会話が AI のプログラムのプロセスと一緒に終わるか
 	endWithHost bool
-	told        atomic.Bool
 }
 
 // tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝える（aiwire.OpenedPath）。ctx が終わったら終える。
 // 同じ会話も伝え直す: 閉じたばかりの前のプロセスの通り道がまだつながっている間は、常駐は参加者を移さない
 func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 	look := c.Opened
-	if look == nil || c.Host == "" || (look.atStart && look.told.Load()) {
+	if look == nil || c.Host == "" {
 		return
 	}
 	for _, wait := range look.waits {
@@ -266,9 +262,6 @@ func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
 		body, _ := json.Marshal(aiwire.Opened{Host: c.Host, HostSpace: process.Space(), Sessions: sessions, EndWithHost: look.endWithHost})
 		if r, err := request(s, http.MethodPost, aiwire.OpenedPath, body, 10*time.Second, nil); err == nil {
 			r.Body.Close()
-			if r.StatusCode == http.StatusOK {
-				look.told.Store(true)
-			}
 		}
 	}
 }
