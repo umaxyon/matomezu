@@ -76,6 +76,20 @@ test("同じ sha は 1 つにまとめ、まだ入れ始めていない同じ頼
   ])
 })
 
+test("落ちたテストの直しは、入れ始めた頼みの次に並び、前に並ぶ数もその並びで数える", () => {
+  const common = tmp()
+  const of = (ticket: string) => req({ branch: ticket, addressee: { ...addressee, ticket, branch: ticket } })
+  const isFix = (r: Queued) => r.addressee.ticket === "M-0009"
+  const [started, b, c, fix1, fix2] = [of("M-0001"), of("M-0002"), of("M-0003"), of("M-0009"), of("M-0009")]
+  place(common, started, ancestors(), isFix)
+  markStarted(common, started)
+  place(common, b, ancestors(), isFix)
+  place(common, c, ancestors(), isFix)
+  expect(place(common, fix1, ancestors(), isFix)).toEqual({ kind: "queued", ahead: 1 })
+  expect(place(common, fix2, ancestors(), isFix)).toEqual({ kind: "queued", ahead: 2 })
+  expect(queued(common, isFix).map(r => r.id)).toEqual([started, fix1, fix2, b, c].map(r => r.id))
+})
+
 test("置き換えないのは、入れ始めた・子孫でない・チケットか done か宛先が違う頼み", () => {
   const cases: [string, (old: Queued) => Queued, boolean][] = [
     ["入れ始めた", old => old, true],

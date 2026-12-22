@@ -28,7 +28,7 @@ export const WAIT_NUDGE_MAIL = kit.defineMail({
   id: "wait-nudge",
   title: "Wait nudge",
   aiDescription:
-    "A wait nudge: matomezu sends it to the user by itself when an AI has waited for the user's answer for long without moving. AIs do not send it.",
+    "matomezu sends it to the user by itself when an AI has waited for the user's answer for long without moving. AIs do not send it.",
   props: WaitNudgeMailSchema,
   aiBrief: (p: WaitNudgeMailProps) => `${p.room}: ${p.workTitle}`,
   inboxSection: INBOX_AI.id,

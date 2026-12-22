@@ -25,7 +25,7 @@ export const MAIL_LETTER = kit.defineMail({
   id: "letter",
   title: "Mail letter",
   aiDescription:
-    "A letter to the user, which may point at a place (a book, a page in it, things on the page, or a record). The user opens it from their mailbox and moves to the place from it. A letter from a person of a paired host has no place.",
+    "A letter to the user, which may point at a place (a book, a page in it, things on the page, or a record). The user moves to the place from it. A letter from a person of a paired host has no place.",
   props: LetterSchema,
   aiBrief: (p: LetterProps) => p.title,
   // 一覧・しおり・郵便箱の画面に出す題と本文と、郵便箱の画面に出す添えた画像
