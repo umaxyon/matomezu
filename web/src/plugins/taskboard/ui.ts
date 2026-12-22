@@ -65,6 +65,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:workflow-view": {
       project: string
       registerLeave: (leave: (go: () => void) => void) => () => void
+      onSaving: (saving: boolean) => void // 保存の答えを待つ間は true。ボードの切り替えを押せなくする
     }
     "@matomezu/taskboard:story-map-footer": { project: string } // ストーリーの地図の帯の、［＋ ストーリー］の右に並べるボタン（そのストーリーの地図のプロジェクトの id を受け取る）
     "@matomezu/taskboard:project-settings-general": { project: string } // プロジェクトの設定の全般のタブの末尾の行（直すプロジェクトの id を受け取る）

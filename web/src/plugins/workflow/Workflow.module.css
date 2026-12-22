@@ -8,6 +8,10 @@
   font-size: 12px;
   color: var(--skin-text);
 }
+.screen[aria-busy="true"] button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .scroll {
   overflow: auto;
   flex: 1;
