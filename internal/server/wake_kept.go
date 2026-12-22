@@ -55,7 +55,9 @@ type keptAwaited struct {
 	Page    string          `json:"page,omitempty"`
 	Subject string          `json:"subject,omitempty"`
 	Record  string          `json:"record,omitempty"`
-	Body    json.RawMessage `json:"body"`
+	Book    string          `json:"book,omitempty"`
+	ID      string          `json:"id,omitempty"`
+	Body    json.RawMessage `json:"body,omitempty"` // 前の版が id の代わりに残した、アノテーションの全部（読むだけ）
 }
 
 func keepWake(it wakeItem) keptWake {
@@ -68,7 +70,7 @@ func keepWake(it wakeItem) keptWake {
 		k.Unapproved = &p
 	}
 	for _, a := range it.awaited {
-		ka := keptAwaited{Page: a.page, Body: a.body}
+		ka := keptAwaited{Page: a.page, Book: a.book, ID: a.id}
 		if a.record != nil {
 			ka.Subject, ka.Record = a.record.Subject, a.record.Record
 		}
@@ -87,7 +89,7 @@ func (k keptWake) item() wakeItem {
 		it.unapproved = &p
 	}
 	for _, a := range k.Awaited {
-		ref := awaitedRef{page: a.Page, body: a.Body}
+		ref := awaitedRef{page: a.Page, book: a.Book, id: cmp.Or(a.ID, annotationID(a.Body))}
 		if a.Record != "" {
 			ref.record = &storage.RecordKey{Subject: a.Subject, Record: a.Record}
 		}

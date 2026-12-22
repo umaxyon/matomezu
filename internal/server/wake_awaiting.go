@@ -2,10 +2,10 @@ package server
 
 // 送り先の AI を起こす知らせ: 窓のアクションで、送り先を持つアノテーション（伝言・マーク）が新しく AI の応えを待つようになったら（付けた・再送した）、
 // 送り先のワークルームに入っている AI に、利用者の頼みとして知らせる（1 回の書き込みで、送り先ごとに 1 つ。どの AI にもの物では、誰も起こさない）。
-// 届ける前に、どれも知らせた時の値のままでなくなったら（読まれた・変わった・消えた）、役目を終えた物として捨てる
+// 届ける前に、どれも待たなくなったら（読まれた・送り先が変わった・消えた）、役目を終えた物として捨てる。待ったまま文や吹き出しが変わっただけなら捨てない。
+// 待たなくなったかは種類の定義が決めるので、書き込みのたびにエンジンが答える（dropAwaitingEnded）
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strconv"
@@ -15,12 +15,20 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ほかに付いた物は無い）か、付いているブックかブックの外のバインダ（book。ほかに付いた物は空）と、知らせた時の値
+// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ほかに付いた物は無い）か、付いているブックかブックの外のバインダ（book。ほかに付いた物は空）と、アノテーションの id
 type awaitedRef struct {
 	page   string
 	record *storage.RecordKey
 	book   string
-	body   json.RawMessage
+	id     string
+}
+
+// at は、知らせたアノテーション ref が、付いている所 page・record・book の id か
+func (ref awaitedRef) at(page string, record *storage.RecordKey, book, id string) bool {
+	if ref.page != page || ref.book != book || ref.id != id || (ref.record == nil) != (record == nil) {
+		return false
+	}
+	return record == nil || *ref.record == *record
 }
 
 // wakeOnAwaited は、送り先の AI の応えを新しく待つようになった物 awaited を、送り先のワークルームごとに 1 つの知らせにして、そこに入っている AI のキューに入れる（h.mu を持って呼ぶ）
@@ -34,10 +42,7 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		if _, ok := rooms[a.Workroom]; !ok {
 			order = append(order, a.Workroom)
 		}
-		ref := awaitedRef{page: a.Page, book: a.Book, body: a.Annotation}
-		if a.Record != nil {
-			ref.record = &storage.RecordKey{Subject: a.Record.Subject, Record: a.Record.ID}
-		}
+		ref := awaitedRef{page: a.Page, record: recordKeyOf(a.Record), book: a.Book, id: annotationID(a.Annotation)}
 		rooms[a.Workroom] = append(rooms[a.Workroom], ref)
 	}
 	occupants := map[string]string{}
@@ -62,6 +67,48 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		line = strings.Join(strings.Fields(line), " ")
 		h.enqueueWake(wakeItem{participant: id, kind: wakeAwaiting, line: line + h.noticeSuffixHeld("note", "", id), asUser: true, awaited: refs})
 	}
+}
+
+// dropAwaitingEnded は、待たなくなったアノテーション ended を、どのキューの知らせからも外す（残りの無くなった知らせは stale が捨てる。h.mu を持って呼ぶ）。
+// 同じ書き込みで新しく待つようになった物を入れる wakeOnAwaited より先に呼ぶ（送り先を変えた物は両方に入る）
+func (h *Hub) dropAwaitingEnded(ended []engine.AwaitingEnded) {
+	if len(ended) == 0 {
+		return
+	}
+	isEnded := func(ref awaitedRef) bool {
+		return slices.ContainsFunc(ended, func(e engine.AwaitingEnded) bool {
+			return ref.at(e.Page, recordKeyOf(e.Record), e.Book, e.ID)
+		})
+	}
+	for participant, q := range h.wakeQueue {
+		dropped := false
+		for i := range q {
+			if slices.ContainsFunc(q[i].awaited, isEnded) {
+				q[i].awaited = slices.DeleteFunc(slices.Clone(q[i].awaited), isEnded)
+				dropped = true
+			}
+		}
+		if dropped {
+			h.putWakesLocked(participant, q)
+		}
+	}
+}
+
+// recordKeyOf は、エンジンが答えたレコード r の、置き場所の鍵（無ければ nil）
+func recordKeyOf(r *engine.RecordRef) *storage.RecordKey {
+	if r == nil {
+		return nil
+	}
+	return &storage.RecordKey{Subject: r.Subject, Record: r.ID}
+}
+
+// annotationID は、アノテーション a の id（読めなければ空）
+func annotationID(a json.RawMessage) string {
+	var head struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(a, &head)
+	return head.ID
 }
 
 // awaitedWhere は、知らせる物 refs をどこで読むか（ページの物は view の awaiting、レコードの物は read_records でそのレコードを読み、
@@ -96,7 +143,7 @@ func awaitedWhere(refs []awaitedRef) string {
 	return strings.Join(parts, "; ")
 }
 
-// awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
+// awaitedGone は、知らせたアノテーション refs のどれも、付いている所にもう無いか（待たなくなった物は dropAwaitingEnded が refs から外してある。h.mu を持って呼ぶ）
 func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 	for _, ref := range refs {
 		held := h.annotations[ref.page]
@@ -110,19 +157,10 @@ func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 			continue
 		}
 		for _, a := range list {
-			if sameJSON(a, ref.body) {
+			if annotationID(a) == ref.id {
 				return false
 			}
 		}
 	}
 	return true
-}
-
-// sameJSON は、JSON の値 a と b が、空白を除いて同じ書き方か
-func sameJSON(a, b json.RawMessage) bool {
-	var ca, cb bytes.Buffer
-	if json.Compact(&ca, a) != nil || json.Compact(&cb, b) != nil {
-		return false
-	}
-	return bytes.Equal(ca.Bytes(), cb.Bytes())
 }
