@@ -32,7 +32,9 @@ function previousCommit(name: string): string | undefined {
 
 // コミット commit の同梱プラグイン name を写したフォルダ（プラグイン API は今の作業ツリーの物を読む）
 function checkout(name: string, commit: string): string {
-  execFileSync("sh", ["-c", `git archive ${commit} ${BUNDLED}/${name} | tar -x -C "${work}"`], { cwd: ROOT })
+  const archive = execFileSync("git", ["archive", commit, `${BUNDLED}/${name}`], { cwd: ROOT, maxBuffer: Infinity })
+  // 写す先は -C でなく cwd で渡す（Git for Windows の tar は、-C の Windows の道を読めない）
+  execFileSync("tar", ["-x"], { cwd: work, input: archive })
   const dir = join(work, BUNDLED, name)
   const entry = (path: string) => [join(ROOT, "web/src", path)]
   const paths = {

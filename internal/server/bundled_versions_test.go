@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -146,20 +147,16 @@ func TestBundledPluginsPreviousVersionsBuild(t *testing.T) {
 			// commit:<道> の道は、リポジトリの根から呼んだときだけ根からの道になる
 			archive := exec.Command("git", "archive", commit+":bundled-plugins/"+e.Name())
 			archive.Dir = filepath.Join(bundledRoot, "..")
-			tar := exec.Command("tar", "-x", "-C", dir)
-			pipe, err := archive.StdoutPipe()
+			// 全部受けてから tar に渡す（管でつなぐと、tar が落ちたときに git が書き終わらず、止まったままになる）
+			files, err := archive.Output()
 			if err != nil {
 				t.Fatal(err)
 			}
-			tar.Stdin = pipe
-			if err := tar.Start(); err != nil {
-				t.Fatal(err)
-			}
-			if err := archive.Run(); err != nil {
-				t.Fatal(err)
-			}
-			if err := tar.Wait(); err != nil {
-				t.Fatal(err)
+			// 写す先は -C でなく Dir で渡す（Git for Windows の tar は、-C の Windows の道を読めない）
+			tar := exec.Command("tar", "-x")
+			tar.Dir, tar.Stdin = dir, bytes.NewReader(files)
+			if out, err := tar.CombinedOutput(); err != nil {
+				t.Fatalf("tar: %v %s", err, out)
 			}
 			if _, err := plugin.Build(dir, modules); err != nil {
 				t.Fatalf("bundled-plugins/%s at %s (the previous version) cannot be built by this matomezu: %v", e.Name(), commit, err)
