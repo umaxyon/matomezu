@@ -58,6 +58,6 @@ test("content が item に page を付けない・ほかに page を付けると
 
 test("鳥レンジ表示対象の種類の言葉は、ホストが名前を添えるときの写し（ai_record_annotations.go）とそろう", () => {
   const go = readFileSync(new URL("../../../internal/server/ai_record_annotations.go", import.meta.url), "utf8")
-  const copied = [...go.matchAll(/^\tshown\w+\s*=\s*"(\w+)"$/gm)].map(m => m[1]).sort()
+  const copied = [...go.matchAll(/^\tshown\w+\s*=\s*"([\w-]+)"/gm)].map(m => m[1]).sort()
   expect(copied).toEqual(Object.values(SHOWN_KINDS).sort())
 })
