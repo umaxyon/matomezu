@@ -16,6 +16,7 @@
 //   4. 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出して終わる（チケットをテスト中へ）。テストは次の回
 //   5. テストのロック（queueLock）を持って、先頭で全部のテストを流す（merge-queue.ts の testAll。落ちたテストは 1 回流し直す）
 //   6. 流し直しても落ちた物（本物）が無ければ、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
+//      テストの間に md だけの頼みで main が進んでいれば、先頭と合わせたコミットを integration につなぎ、そこまで進める（joinMain）。
 //      ff できなければ main-side を書き出し、次の回に同じ先頭をまた流す。
 //      流し直して通った物（揺れ）は数え、同じテストが FLAKY_AGAIN 回揺れたら flakyAgain に出す（main_manager に回す）
 //   7. 本物の落ちのうち、前から知っている物（red と main の側の落ち）でない物は、main から先頭までの first-parent の並びを半分ずつで探し、
@@ -36,6 +37,7 @@ import {
   commonDir,
   fastForward,
   git,
+  isDirty,
   mainWorktree,
   type Pushed,
   pushMain,
@@ -51,9 +53,12 @@ import {
   type Entry,
   entriesBetween,
   INTEGRATION_REF,
+  inMain,
   isAncestor,
   isRequest,
+  joinMain,
   NO_TICKET,
+  passedPoint,
   pushIntegration,
   refOf,
   revertOnto,
@@ -174,7 +179,7 @@ export type TesterReport = {
   main: string
   // 前の書き出しのあとに integration に入った頼み（チケットをテスト中へ）
   integrated: Sent[]
-  // main に入った頼み（チケットを完了へ）
+  // この回で main に入った頼み（先に main に置いた頼みは、入れたときの結果で知らせているので載らない）
   entered?: Sent[]
   // 新しく落としたと決めたマージ（担当に直しを頼む）
   culprits?: Culprit[]
@@ -290,7 +295,7 @@ export async function bisect(base: string, points: string[], keys: string[], pro
 // ---- 期限 ----
 
 // 同じチケットの頼みか（チケットの無い頼みは、どれとも同じでない）
-const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
+export const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
   a !== undefined && b !== undefined && a.ticket !== NO_TICKET && a.ticket === b.ticket
 
 // red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
@@ -557,9 +562,10 @@ async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Pro
     } catch (e) {
       state.unexported ??= { why: e instanceof Error ? e.message : String(e) }
     }
+    // main を先に読む（あとに読むと、間に md だけの頼みで両方が進んだとき、main が古い integration の外に見える）
+    const main = git(o.main, "rev-parse", "refs/heads/main")
     const head = refOf(o.main, INTEGRATION_REF)
     if (!head) return { kind: "stop", why: "integration が無い（merge-request.ts が初めの頼みで作る）" }
-    const main = git(o.main, "rev-parse", "refs/heads/main")
     if (!isAncestor(o.main, main, head))
       return { kind: "stop", why: "main が integration の祖先でない（main が integration の外で動いた）" }
     const tip = tipToTest(o.main, main, head)
@@ -623,9 +629,9 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
     const bisected =
       fresh.size > 0
         ? await bisect(
-            base,
+            passedPoint(o.main, base, tip),
             entriesBetween(o.main, base, tip)
-              .filter(e => !e.exported)
+              .filter(e => !e.exported && !e.link)
               .map(e => e.sha),
             [...fresh.keys()],
             d.probeOf(o.queue, logs, fresh),
@@ -711,26 +717,44 @@ export function knownKey(f: Failure): string {
   return keyOf(f, stepOf(f.step)?.rerunnable ?? false)
 }
 
-// main を先頭まで ff し、push と作り直しをする。ff できなければ tested を進めず、次の回にまた流す
+// main を先頭まで ff し、push と作り直しをする。テストの間に main が先に進んでいれば、通した地点と合わせた物まで進める。ff できなければ tested を進めず、次の回にまた流す
 async function pass(o: TesterOptions, state: TesterState, base: string, tip: string, at: Date): Promise<Decided> {
   const common = commonDir(o.main)
-  const entered = entriesBetween(o.main, base, tip).filter(isRequest).map(sentOf)
+  const since = passedPoint(o.main, base, tip)
   const done = await withMainLock(common, async () => {
-    const ff = fastForward(o.main, base, tip)
+    // テストの間に、先に main に置いた頼み（merge-request.ts）で main が進んでいれば、今の main から進める
+    const now = git(o.main, "rev-parse", "refs/heads/main")
+    const direct = isAncestor(o.main, base, now) && isAncestor(o.main, now, refOf(o.main, INTEGRATION_REF) ?? "")
+    const from = direct ? now : base
+    // もう main にある頼みは、入れたときに知らせている
+    const entered = entriesBetween(o.main, base, tip)
+      .filter(e => isRequest(e) && !inMain(o.main, from, e))
+      .map(sentOf)
+    let to = tip
+    if (!isAncestor(o.main, from, tip)) {
+      if (isDirty(o.main)) return { ff: "dirty" as const }
+      const joined = joinMain(o.main, from, tip)
+      if ("why" in joined) return { ff: "failed" as const, why: joined.why }
+      if (o.push) pushIntegration(o.main)
+      to = joined.sha
+    }
+    const ff = fastForward(o.main, from, to)
     if (ff !== "done") return { ff }
     const pushed = o.push ? pushMain(o.main) : undefined
-    const rebuilt = o.rebuild ? await rebuild(o, base, tip) : []
-    return { ff, pushed, rebuilt }
+    const rebuilt = o.rebuild ? await rebuild(o, from, to) : []
+    return { ff, entered, pushed, rebuilt }
   })
   if (done.ff !== "done")
     return {
       kind: "main-side",
       rest: {
-        why: {
-          moved: "main がテストの間に動いた",
-          dirty: "main の worktree の追跡するファイルに未コミットがある",
-          failed: "main を fast-forward できなかった",
-        }[done.ff],
+        why:
+          done.why ??
+          {
+            moved: "main がテストの間に動いた",
+            dirty: "main の worktree の追跡するファイルに未コミットがある",
+            failed: "main を fast-forward できなかった",
+          }[done.ff],
       },
     }
   state.tested = tip
@@ -740,8 +764,10 @@ async function pass(o: TesterOptions, state: TesterState, base: string, tip: str
   delete state.retry
   if (state.redSince) appendHistory(common, at, "-", tip, "green", `${state.redSince} から`)
   delete state.redSince
+  const entered = done.entered ?? []
   appendHistory(common, at, "-", tip, "main", `${entered.length} 件`)
-  const cases = git(o.main, "diff", "--name-only", base, tip).split("\n").includes(CASES)
+  // 先に main に置いた頼みの分も、全部のテストを通したこの回で数える
+  const cases = git(o.main, "diff", "--name-only", since, tip).split("\n").includes(CASES)
   return {
     kind: "passed",
     rest: {
