@@ -1,6 +1,19 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ZH_CN_WORKFLOW = {
+  "@matomezu/workflow:Mail": "邮件",
+  "@matomezu/workflow:Send": "发送",
+  "@matomezu/workflow:Workflow mail": "工作流设置",
+  "@matomezu/workflow:Common mail": "所有项目的工作流设置",
+  "@matomezu/workflow:Project mail": "项目工作流设置",
+  "@matomezu/workflow:Destination": "选择项目",
+  "@matomezu/workflow:Recipients": "收件人",
+  "@matomezu/workflow:No peers": "没有已配对的主机",
+  "@matomezu/workflow:Delivery failed": "工作流设置未送达",
+  "@matomezu/workflow:Unconfirmed": "无法确认工作流设置是否送达",
+  "@matomezu/workflow:Unreachable": "无法连接到收件人。",
+  "@matomezu/workflow:Refused": "收件人的主机拒绝接收。",
+  "@matomezu/workflow:Retry": "如需重发，请打开导出设置。",
   "@matomezu/workflow:Inactive": "未生效",
   "@matomezu/workflow:Stored": "保存值",
   "@matomezu/workflow:Recheck": "设置已改变，请重新确认。",

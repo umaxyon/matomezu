@@ -106,11 +106,16 @@ export const LINE = kit.defineConnector({
   aiPaint: { roles: { line: "var(--line-color)", text: "var(--line-text)" } },
   tokens: [
     // 線と端の形の色: 灰色を紙の色に 4 割混ぜた色（紙の色に合わせて変わる。半透明にしないのは、線が重なった区間だけ濃く見えないように）
-    // （明暗で分けない。紙の色はテーマが決め、利用者の明暗では変わらないため）
+    // 紙の明暗に合わせて線の色を持つテーマはその色を使う。
     {
       id: "line-color",
       value: "color-mix(in srgb, rgb(90, 90, 110) 40%, var(--theme-paper))",
-      themeValues: { "@matomezu/base:matomezu": "color-mix(in srgb, #45474b 55%, var(--theme-paper))" },
+      themeValues: {
+        "@matomezu/base:calm": "var(--theme-line)",
+        "@matomezu/base:letterpress": "var(--theme-line)",
+        "@matomezu/base:fruit": "var(--theme-line)",
+        "@matomezu/base:matomezu": "color-mix(in srgb, #45474b 55%, var(--theme-paper))",
+      },
     },
     { id: "line-text", fallback: "text" }, // キャプションの文字の色
   ],

@@ -62,7 +62,7 @@ export const DRAWING = kit.definePageType({
   },
   actions: { add: [kit.name("page-align")] }, // ほかに使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る
 
-  theme: "@matomezu/base:standard",
+  theme: "@matomezu/base:calm",
   themeTypes: [DIAGRAM_THEME_TYPE], // 使えるテーマのテーマタイプ
   presentation: "@matomezu/paper:paper",
   tokens: [],
