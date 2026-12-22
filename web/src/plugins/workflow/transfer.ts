@@ -1,6 +1,6 @@
 // ファイルとプラグインで同じ形を使う。候補を選んだだけではレコードに書かず、確認した範囲だけを一度で保存する。
 import { z } from "zod"
-import { NO_RECORD } from "../../plugin-api"
+import { idRef, NO_RECORD } from "../../plugin-api"
 import { kit } from "./kit"
 import {
   applies,
@@ -152,7 +152,13 @@ export const IMPORT = kit.defineAction({
   permissionScope: "unknown",
   readsSubjects: () => [PROJECT, WORKFLOW.id],
   writes: [WORKFLOW.id],
-  args: z.strictObject({ project: name, expected: z.string(), source: SOURCE, file: envelope, keepGit: z.boolean() }),
+  args: z.strictObject({
+    project: idRef(name),
+    expected: z.string(),
+    source: SOURCE,
+    file: envelope,
+    keepGit: z.boolean(),
+  }),
   run: (library, { project, expected, source, file, keepGit }, ctx) => {
     const found = ctx.record?.(PROJECT, project)
     if (project === COMMON || !found || found === NO_RECORD) return { declined: "the project is gone" }
