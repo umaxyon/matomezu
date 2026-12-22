@@ -37,6 +37,14 @@ func (c runCmd) Run() error {
 		return err
 	}
 	w := &runWatch{args: run.watch}
+	var reopened func(host string) string
+	if run.reopened != nil {
+		reopened = func(host string) string {
+			session := run.reopened(host)
+			w.reopen(session)
+			return session
+		}
+	}
 	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
 		Clears:         run.clears,
 		Keeps:          run.keeps,
@@ -44,6 +52,7 @@ func (c runCmd) Run() error {
 		InterruptIdles: run.interruptIdles,
 		Watches:        true,
 		Noted:          func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Reopened:       reopened,
 		Notice:         run.notice,
 		Answered: func(session string) {
 			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
@@ -66,7 +75,9 @@ type ptyProgram struct {
 	clears      []string
 	keeps       []string
 	promptShown func(rows []string) bool
-	notice      func(body string) ptyrun.Event
+	// reopened は、AI のプログラムのプロセス id host が開き直した前の会話のセッション id を調べる（ptyrun.Options.Reopened。nil なら調べない）。watch には --opened で渡す
+	reopened func(host string) string
+	notice   func(body string) ptyrun.Event
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
 }
@@ -78,7 +89,9 @@ type runWatch struct {
 	once sync.Once
 	cmd  *exec.Cmd
 	host string // AI のプログラムのプロセス id（分かるまで空）
-	mu   sync.Mutex
+	// reopened は、AI のプログラムが開き直した前の会話のセッション id（無ければ空）
+	reopened string
+	mu       sync.Mutex
 }
 
 // hostID は、中のフックが知らせた AI のプログラムのプロセス id（まだ分からなければ空）
@@ -86,6 +99,24 @@ func (w *runWatch) hostID() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.host
+}
+
+// reopen は、AI のプログラムが前の会話 session を開き直したと覚える（start より先に呼ぶ）
+func (w *runWatch) reopen(session string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.reopened = session
+}
+
+// arguments は、AI のプログラムのプロセス id host の watch の、matomezu の実行ファイルに続く引数
+func (w *runWatch) arguments(host string) []string {
+	args := append(slices.Clone(w.args), "--host", host)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.reopened != "" {
+		args = append(args, "--opened", w.reopened)
+	}
+	return args
 }
 
 // start は、AI のプログラムのプロセス id host が分かった最初の 1 度だけ、watch を立てる（出力は捨てる: 利用者の端末は AI のプログラムが使う）
@@ -97,7 +128,7 @@ func (w *runWatch) start(host string) {
 	w.host = host
 	w.mu.Unlock()
 	w.once.Do(func() {
-		cmd := exec.Command(selfExecutable(), append(slices.Clone(w.args), "--host", host)...)
+		cmd := exec.Command(selfExecutable(), w.arguments(host)...)
 		if cmd.Start() != nil {
 			return
 		}
