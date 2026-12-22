@@ -71,7 +71,7 @@ function GitChoices({ project, creating, finish }: GitArgs & { finish: (git?: Gi
         </small>
       )}
       {GIT.map(g => (
-        <div key={g}>
+        <div key={g} className={styles.gitChoice}>
           <label>
             <input
               type="radio"
@@ -79,7 +79,7 @@ function GitChoices({ project, creating, finish }: GitArgs & { finish: (git?: Gi
               checked={git === g}
               disabled={!allowed || saving}
               onChange={() => setGit(g)}
-            />{" "}
+            />
             {t(g)}
           </label>
           {g === "pr" && <HelpButton text={t("PR help")} label={t("About PRs")} />}
