@@ -44,7 +44,7 @@ import { holderForNewPage } from "./entries"
 import { LIBRARY_BOOK_NEW, LIBRARY_FOLDER_NEW, LIBRARY_PAGE_NEW } from "./entry-commands"
 import { FoundView } from "./FoundView"
 import { useLibraryFileDrop } from "./file-drop"
-import { SYSTEM_FOLDER_VIEW } from "./folder-view"
+import { SYSTEM_FOLDER_VIEW, useSystemFolderShown } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
 import { useChoosing, useKeepFocusIn, useLibraryShown, useNameOf, useRowsIn } from "./hooks"
 import { RevealIcon, RowIcon } from "./icons"
@@ -136,19 +136,24 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const listed = listedState === NO_STATE ? undefined : listedState
   const shownFolder = useMatomezuState(s => shownFolderOf(s.folders, value, listed, libraryShown))
   const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, shownFolder, libraryShown.desks)))
-  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダ
+  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))
+  const viewShown = useSystemFolderShown(openedMark ?? NO_KIND, openedShown)
+  // 「検索」を押して探している言葉
+  const queryState = usePluginState(kit, LIBRARY_QUERY)
+  const query = queryState === NO_STATE ? undefined : queryState
+  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダか、
+  // その中身の代わりに出すビューが答える物（検索の間はビューを出さないので、開いているフォルダ）
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥ツールで囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
   const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
   const screenRegion = useScreenRootRegionRef(
     { kind: "screen", id: LIBRARY_SCREEN.id },
-    { name: kit.name("library-view"), content: openedShown },
+    { name: kit.name("library-view"), content: query === undefined ? viewShown : openedShown },
   )
   // ツアーがサンプルのフォルダの作例を指すときの準備（書庫の画面の根に結ぶ）
   const sampleLook = useSampleLookPrepare<HTMLDivElement>()
   const screenRef = useMemo(() => joinRefs<HTMLDivElement>(screenRegion, sampleLook), [screenRegion, sampleLook])
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
-  const openedMark = useMatomezuState(s => systemFolderOf(s.folders[shownFolder]))
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
   const path = useMatomezuState(useShallow(s => pathTo(s.folders, shownFolder, libraryShown)))
   const catalog = useCatalog().core
@@ -194,9 +199,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     setPicked(next.picked)
     if (next.unfolded !== unfolded) setUnfolded([...next.unfolded])
   }
-  // 検索: 入力Formに打っている途中の言葉 typed と、「検索」を押して探している言葉 query
-  const queryState = usePluginState(kit, LIBRARY_QUERY)
-  const query = queryState === NO_STATE ? undefined : queryState
+  // 検索: 入力Formに打っている途中の言葉 typed（探している言葉は query）
   const treeWidth = usePluginState(kit, LIBRARY_TREE_WIDTH)
   const setTreeWidth = useSetPluginState(kit, LIBRARY_TREE_WIDTH)
   const resetTreeWidth = useResetPluginState(kit, LIBRARY_TREE_WIDTH)
