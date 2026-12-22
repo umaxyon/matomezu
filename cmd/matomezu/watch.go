@@ -42,9 +42,11 @@ type watchCmd struct {
 	Gap       time.Duration `help:"How long to wait after each notice before the next (so the host program does not join them into one notice)."`
 	Escaped   bool          `help:"Print each notice as one line, a JSON string (its line breaks escaped), so a reader that takes one line per notice gets notices with line breaks whole; then a message from another AI comes with its sender and its text on separate lines."`
 	// ReaderAcks は、行を読む側が、渡せたかを自分で常駐に返す（AI ごとのコマンドが立てる。常駐は結果を待たずに次の知らせを流す）
-	ReaderAcks bool     `kong:"-"`
-	Resident   bool     `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
-	Deliver    []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
+	ReaderAcks bool `kong:"-"`
+	// Opened は、AI のプログラムが今開いている会話の調べ方（AI ごとのコマンドが入れる。無ければ伝えない。tellOpened）
+	Opened   *openedLook `kong:"-"`
+	Resident bool        `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
+	Deliver  []string    `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
 }
 
 // deliverLater は、結果をまだ返さない（行を読んだ側が、渡せたかが分かったときに返す。常駐には送らない）
@@ -77,7 +79,7 @@ func (c *watchCmd) Run() error {
 	exe := startedExecutable()
 	for alive() {
 		if s := runningServer(); s != nil {
-			_ = watchOnce(s, c.query(), alive, d)
+			_ = watchOnce(s, c.query(), alive, d, c.tellOpened)
 		}
 		time.Sleep(watchRetry)
 		if target, ok := exe.replacedBy(installedExecutable(exe.path)); ok {
@@ -205,8 +207,9 @@ func (c *watchCmd) alive() func() bool {
 	}
 }
 
-// watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったら終える
-func watchOnce(s *home.Server, query string, alive func() bool, d deliverer) error {
+// watchOnce は、常駐 s の起こす知らせ（問い合わせ query）につなぎ、切れるまで、届いた知らせを d で渡して、結果を常駐に返す。alive が false になったら終える。
+// つながったら、切れるまでの ctx で connected を呼ぶ（別の goroutine）
+func watchOnce(s *home.Server, query string, alive func() bool, d deliverer, connected func(ctx context.Context, s *home.Server)) error {
 	res, err := request(s, http.MethodGet, "api/ai/watch?"+query, nil, 0, nil)
 	if err != nil {
 		return err
@@ -215,6 +218,9 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer) err
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("watch: %s", res.Status)
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go connected(ctx, s)
 	return readWakes(res.Body, alive, func(w aiwire.WakeOut) {
 		result := d.deliver(w)
 		if result == deliverLater {
@@ -224,6 +230,40 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer) err
 			r.Body.Close()
 		}
 	})
+}
+
+// openedLook は、AI のプログラムが今開いている会話の調べ方
+type openedLook struct {
+	// sessions は、今開いている会話のセッション id（伝えるたびに調べる。確かめられなければ空）
+	sessions func() []string
+	// waits は、通り道がつながってから調べるまでの間（続けて待つ）
+	waits []time.Duration
+	// endWithHost は、会話が AI のプログラムのプロセスと一緒に終わるか
+	endWithHost bool
+}
+
+// tellOpened は、通り道がつながった常駐 s に、AI のプログラムが今開いている会話を Opened の waits の間をおいて伝える（aiwire.OpenedPath）。ctx が終わったら終える。
+// 同じ会話も伝え直す: 閉じたばかりの前のプロセスの通り道がまだつながっている間は、常駐は参加者を移さない
+func (c *watchCmd) tellOpened(ctx context.Context, s *home.Server) {
+	look := c.Opened
+	if look == nil || c.Host == "" {
+		return
+	}
+	for _, wait := range look.waits {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		sessions := look.sessions()
+		if len(sessions) == 0 {
+			continue
+		}
+		body, _ := json.Marshal(aiwire.Opened{Host: c.Host, HostSpace: process.Space(), Sessions: sessions, EndWithHost: look.endWithHost})
+		if r, err := request(s, http.MethodPost, aiwire.OpenedPath, body, 10*time.Second, nil); err == nil {
+			r.Body.Close()
+		}
+	}
 }
 
 // ackBody は、通り道 line の知らせ id の結果 result を常駐に返す本文

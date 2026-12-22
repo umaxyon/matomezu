@@ -51,6 +51,7 @@ type caller interface {
 type conn struct {
 	api          API
 	version      string
+	experimental map[string]any    // capabilities.experimental に載せる物（Options.Experimental）
 	ai           string            // initialize で届いた clientInfo の名前と版
 	joining      Joining           // join で常駐に添える事柄（環境名・ADE のワークスペース・AI の UI）
 	branch       func() string     // 呼び出しのたびに git のブランチを読む（読めなければ空）
@@ -189,9 +190,11 @@ type Joining struct {
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄
 type Options struct {
-	Version string        // matomezu の版
-	Joining Joining       // join で常駐に添える事柄
-	Branch  func() string // git のブランチを読む関数（参加の id と一緒に常駐に添える）
+	// Experimental は、initialize の答えの capabilities.experimental に載せる物（AI のプログラムごとの口の名前 → 値。空なら載せない）
+	Experimental map[string]any
+	Version      string        // matomezu の版
+	Joining      Joining       // join で常駐に添える事柄
+	Branch       func() string // git のブランチを読む関数（参加の id と一緒に常駐に添える）
 	// Host は AI のプログラムのプロセス id、HostSession は AI のプログラムが MCP を立てたときのセッション id（どちらもいつも添える。送り先エッジに書く物）。
 	// HostSpace は Host が通じる範囲の印（分からなければ空）
 	Host, HostSpace, HostSession string
@@ -211,7 +214,7 @@ type Options struct {
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, experimental: o.Experimental, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessions: o.Sessions, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, replaced: o.Replaced, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {
@@ -256,9 +259,13 @@ func handle(req request, c *conn) (any, *rpcError) {
 		if v == "" {
 			v = protocolVersion
 		}
+		capabilities := map[string]any{"tools": map[string]any{}}
+		if len(c.experimental) > 0 {
+			capabilities["experimental"] = c.experimental
+		}
 		return map[string]any{
 			"protocolVersion": v,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"capabilities":    capabilities,
 			"serverInfo":      map[string]any{"name": "matomezu", "version": c.version},
 			"instructions":    strings.TrimSpace(instructions + " " + c.note),
 		}, nil

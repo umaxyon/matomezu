@@ -106,6 +106,7 @@
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
 //	POST /api/ai/offscreen     {"host", "hostSpace", "sessions"} AI の側の部品が、利用者と話している所に出ていないセッションの集まりを伝える（offscreen.go）。{} を返す
+//	POST /api/ai/opened        {"host", "hostSpace", "sessions", "endWithHost"} AI の側の部品が、AI のプログラムが今開いている会話を伝える（opened.go）。{} を返す
 //	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
 //	POST /api/ai/worktree-edit {"sessionId", "host", "hostSpace", "at", "edit"} AI の側の部品が、編集の前か編集のすぐあとに、編集先の worktree の値（edit）と、
@@ -371,6 +372,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/replied-notices/heard", o.ai(o.aiHeardReplies))
 	mux.Handle("POST /api/ai/model", o.ai(o.aiModel))
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
+	mux.Handle("POST /"+aiwire.OpenedPath, o.ai(o.aiOpened))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
 	mux.Handle("POST /api/ai/worktree-edit", o.ai(o.aiWorktreeEdit))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
