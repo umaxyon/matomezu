@@ -24,6 +24,8 @@ import { aiSchema } from "./ai-schema"
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
 // 目次は、AI が最初に受け取る物: どの表も id と題名と、選ぶ・置き方を決めるのに要る物だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。
+// 同じフィールドの名前を行ごとに繰り返さないように、id のほかに値が 1 つだけの表（題名だけの表と、意味だけの代表色）は、行の並びにせず id → 値にする。
+// アクションは対象（target）ごと、アイテムは種類（kind）ごとにまとめてから id → 題名にする。値を 2 つ以上持つ表は行の並びのまま。
 // アノテーションと郵便の種類は、説明（何の物かと、AI がする事）までを載せ、props の形は全文にだけ置く。
 // 作例は目次に出さず、ページのタイプが並べる id から全文を取る。
 // 言語パックは目次に出さず全文にだけ置き、スキンはどちらにも出さない（設定の言語・スキンの全文が値の並びを持つ。目次がパックやスキンの数だけ伸びないように）
@@ -35,20 +37,21 @@ export function aiCatalog(of: Assembled) {
     settings,
     subjects,
     pageTypes,
-    examples,
     annotations,
     mails,
-    languages: _languages,
-    ...whole
+    systemFolders,
+    themes,
+    colors,
+    textColors,
   } = tables
   return {
     ...tables,
     pageTypes: pageTypes.map(({ indexDrawingGuide: _, ...t }) => t),
     index: {
-      actions: actions.map(a => ({ id: a.id, target: a.target, title: a.title })),
-      items: items.map(i => ({ id: i.id, kind: i.kind, title: i.title })),
-      settings: settings.map(s => ({ id: s.id, title: s.title })),
-      subjects: subjects.map(s => ({ id: s.id, title: s.title })),
+      actions: titlesBy(actions, a => a.target),
+      items: titlesBy(items, i => i.kind),
+      settings: titles(settings),
+      subjects: titles(subjects),
       pageTypes: pageTypes.map(t => ({
         id: t.id,
         title: t.title,
@@ -59,9 +62,30 @@ export function aiCatalog(of: Assembled) {
       })),
       annotations: annotations.map(a => ({ id: a.id, title: a.title, description: a.description })),
       mails: mails.map(m => ({ id: m.id, title: m.title, description: m.description })),
-      ...whole,
+      systemFolders,
+      themes: titles(themes),
+      colors: Object.fromEntries(colors.map(c => [c.id, c.meaning])),
+      textColors,
     },
   }
+}
+
+type Titled = { id: string; title: string }
+
+// id → 題名
+const titles = (rows: readonly Titled[]): Record<string, string> => Object.fromEntries(rows.map(r => [r.id, r.title]))
+
+// まとめる値（対象・種類） → id → 題名
+function titlesBy<T extends Titled>(
+  rows: readonly T[],
+  by: (row: T) => string,
+): Record<string, Record<string, string>> {
+  const groups: Record<string, Record<string, string>> = {}
+  for (const r of rows) {
+    const group = by(r)
+    groups[group] = { ...groups[group], [r.id]: r.title }
+  }
+  return groups
 }
 
 function aiTables(of: Assembled) {

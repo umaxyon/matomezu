@@ -439,6 +439,9 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("link = %s", got)
 	}
 	twoPlugins("linking")
+	if c := catalog(); !strings.Contains(c, `"ex2:`) {
+		t.Fatalf("catalog after linking = %s", c)
+	}
 	made := perform(`{"action":"@matomezu/base:book-create","args":{"title":"F"}}`)
 	if !strings.Contains(made, `"ok":true`) {
 		t.Fatalf("@matomezu/base:book-create = %s", made)
@@ -517,7 +520,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("event = %s", got)
 	}
 	// 定義から消える（読めなくなったページは読めない物のフォルダへ移り、warning は件数と理由の番号の W032 だけ）
-	if c := catalog(); strings.Contains(c, `"id":"ex2:`) || !strings.Contains(c, "W032 : the library: 1 thing(s)") || !strings.Contains(c, "(W027 x 1)") || strings.Contains(c, "W027 ex2") {
+	if c := catalog(); strings.Contains(c, `"ex2:`) || !strings.Contains(c, "W032 : the library: 1 thing(s)") || !strings.Contains(c, "(W027 x 1)") || strings.Contains(c, "W027 ex2") {
 		t.Fatalf("catalog after removing = %s", c)
 	}
 	// 設定画面の追加プラグインの行に出す物: 外したプラグインのせいで読めない物の数
