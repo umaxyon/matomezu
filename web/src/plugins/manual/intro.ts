@@ -104,11 +104,11 @@ const JA = binder("ja", "紹介スライド（日本語）", [
     }),
     picture("dc2be81fc8", [174, 180], "intro-cover", [0, 0, 1672, 941], 0.5579, { line: "none" }),
   ]),
-  slide("ja-diagrams", "図でやり取りする（アイコンの円）", [
+  slide("ja-diagrams", "図でやり取りする", [
     text("8b3438b58a", [60, 28, 1160, 50], "**人とAIが、図を見ながらやり取りする**", { fontSize: 38, align: "center" }),
     picture("a17196c654", [112, 100], "intro-diagrams", [0, 0, 1920, 1080], 0.55),
   ]),
-  slide("ja-about", "matomezu とは（アイキャッチ）", [
+  slide("ja-about", "matomezu とは", [
     text("13f4077746", [60, 28, 1160, 50], "**ローカルで自由に情報連携する**", { fontSize: 38, align: "center" }),
     picture("3bb6c1ecaf", [40, 173], "intro-about", [0, 0, 1920, 1080], 0.42),
     text("f8402016bb", [880, 200, 360, 120], "人は **Web 画面**、AI は **MCP** から、同じ情報を編集しながら会話する", {
@@ -117,7 +117,7 @@ const JA = binder("ja", "紹介スライド（日本語）", [
     text("5fe546e197", [880, 350, 360, 100], "**AI どうし**がメッセージで連携できる", { fontSize: 26 }),
     text("784ac5ae08", [880, 480, 360, 120], "LAN の中の**別のマシンの matomezu** とも連携できる", { fontSize: 26 }),
   ]),
-  slide("ja-loop", "答え", [
+  slide("ja-loop", "まとめて、直して、返す", [
     text("1d41ecd695", [60, 44, 1160, 60], "**まとめる → 見て直す → 直して返す**", { fontSize: 46 }),
     text("ad0363abb6", [60, 116, 1160, 34], "見るのはいつも、同じ 1 枚。", { fontSize: 26, color: "muted" }),
     picture("1f6c7344aa", [58, 232], "intro-loop-ja", [0, 0, 2240, 780], 0.52),
