@@ -30,9 +30,26 @@ export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as co
 // 形で共通のテーマキー（プラグインが持つ）。番号の丸は、塗りと字を自分のテーマキーの組で描く（NUMBER_CIRCLE_TOKENS。paint.ts の shapeVars）
 export const SHAPE_TOKENS = [
   SHAPE_FILL,
-  { id: kit.name("shape-line"), value: "#cdcdd6" }, // 輪郭の線
+  {
+    id: kit.name("shape-line"),
+    value: "#cdcdd6",
+    themeValues: {
+      "@matomezu/base:calm": { light: "#94b9c2", dark: "#447687" },
+      "@matomezu/base:letterpress": { light: "#493e34", dark: "#d9c7aa" },
+      "@matomezu/base:fruit": "transparent",
+    },
+  }, // 輪郭の線
   { id: kit.name("shape-text"), fallback: "text" },
-  { id: kit.name("shape-shadow"), value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))", shades: "one" }, // 影（CSS の filter の値）
+  {
+    id: kit.name("shape-shadow"),
+    value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))",
+    shades: "one",
+    themeValues: {
+      "@matomezu/base:calm": "drop-shadow(0 1px 2px rgba(16, 35, 55, 0.15))",
+      "@matomezu/base:letterpress": "none",
+      "@matomezu/base:fruit": "none",
+    },
+  }, // 影（CSS の filter の値）
 ] as const
 
 // 番号の丸のテーマキー（番号の丸のアイテムが持つ）

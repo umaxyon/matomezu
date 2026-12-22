@@ -83,6 +83,9 @@ export const BOX_TOKENS = [
     id: kit.name("box-line"),
     value: "#cdcdd6",
     themeValues: {
+      "@matomezu/base:calm": { light: "#94b9c2", dark: "#447687" },
+      "@matomezu/base:letterpress": { light: "#493e34", dark: "#d9c7aa" },
+      "@matomezu/base:fruit": "transparent",
       "@matomezu/base:sticky": "#d9c873",
       "@matomezu/base:simple": "#262626",
       "@matomezu/base:matomezu": "#e3dbd2",
@@ -97,13 +100,22 @@ export const BOX_TOKENS = [
     id: kit.name("box-radius"),
     value: "8px",
     shades: "one",
-    themeValues: { "@matomezu/base:sticky": "3px", "@matomezu/base:simple": "4px" },
+    themeValues: {
+      "@matomezu/base:calm": "7px",
+      "@matomezu/base:letterpress": "1px",
+      "@matomezu/base:fruit": "14px",
+      "@matomezu/base:sticky": "3px",
+      "@matomezu/base:simple": "4px",
+    },
   }, // 角の丸み
   {
     id: kit.name("box-shadow"),
     value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))",
     shades: "one",
     themeValues: {
+      "@matomezu/base:calm": "drop-shadow(0 1px 2px rgba(16, 35, 55, 0.15))",
+      "@matomezu/base:letterpress": "none",
+      "@matomezu/base:fruit": "none",
       "@matomezu/base:sticky": "drop-shadow(0 3px 5px rgba(70, 55, 20, 0.28))",
       "@matomezu/base:simple": "none",
       "@matomezu/base:matomezu": "drop-shadow(0 1px 3px rgba(90, 60, 30, 0.14))",
