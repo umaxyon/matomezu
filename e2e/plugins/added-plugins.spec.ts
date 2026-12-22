@@ -12,7 +12,8 @@ import { untilReloaded } from "../helpers/reload"
 import { enablePlugins, openSettings, settingsDialog } from "../helpers/settings"
 import { pickFromMenu } from "../helpers/stage-menu"
 import { storedBook, storedBooks, storedPageVersion, storedRecords } from "../helpers/stored"
-import { bookScreenUrl, openFirstBook, urlPlace } from "../helpers/url"
+import { addProject, boardEntered, showStoryMap } from "../helpers/taskboard"
+import { bookScreenUrl, CONTROL_CENTER_URL, openFirstBook, urlPlace } from "../helpers/url"
 
 // 追加プラグインの見本 ex2 のフォルダを結んで立てた常駐（playwright.config.ts の plugins）を使う。ex1・ex3 などは、使うテストが自分で足し、テストが終われば外す
 
@@ -731,4 +732,30 @@ test("追加プラグインのマニュアルを開き、同梱した静止画�
       await expect(page.locator("[data-image-missing]:visible").first()).toHaveText("画像がありません")
     }
   }
+})
+
+test("ex11 のワークフローは選択して比較するまで適用されず、取り込み後に配布元が残る", async ({ page }) => {
+  await installAll(page, "test/added-plugins/ex11")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await addProject(page)
+  const board = page.locator("[data-board]")
+  await showStoryMap(board)
+  await boardEntered(board)
+  const button = (name: string) => page.getByRole("button", { name, exact: true })
+  await button("ワークフロー").click()
+  await button("設定を取り込む").click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("チームのワークフロー")
+  await dialog.getByRole("button", { name: "選ぶ", exact: true }).click()
+  await expect(dialog).toContainText("Read your workdesk when joining.")
+  const stored = () => storedRecords(page.request, "@matomezu/workflow:workflow")
+  expect(await stored()).toHaveLength(0)
+  await dialog.getByRole("button", { name: "取り込む", exact: true }).click()
+  await expect
+    .poll(stored)
+    .toMatchObject([
+      { id: "common", source: "ex11:team", prompts: [{ scene: "join", text: "Read your workdesk when joining." }] },
+    ])
+  await expect(page.getByText(/最後の取り込み.*ex11:team/)).toBeVisible()
 })
