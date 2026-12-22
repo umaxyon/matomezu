@@ -129,7 +129,9 @@ test("全場面の初めの文が上限に収まり、確認を取り込む前�
       if (git && git !== "none") expect(initial(s, "deliver").includes("After the OK")).toBe(wait)
       if (enabled(s, "review")) {
         expect(initial(s, "review").includes("question-ask")).toBe(wait && git !== "none")
-        expect(initial(s, "review").includes("close-request-open")).toBe(review !== "before" || git === "none")
+        expect(initial(s, "review")).toContain("close-request-open")
+        for (const kind of ["no-changes", "delivered"])
+          expect(initial(s, "review").includes(`kind:"${kind}"`)).toBe(wait && git !== "none")
       }
       if (enabled(s, "review")) expect(initial(s, "review").includes("After the OK")).toBe(wait && git !== "none")
     }

@@ -208,7 +208,7 @@ const JOINED_HINT = `Follow the workflow for delivery approval. When it calls fo
 export const CLOSE_REQUEST_OPEN = kit.defineAction({
   id: "close-request-open",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, in Markdown, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. The work's plugins (such as the project's workflow) may ask for more: then the user's button is OK instead of closing, and you are told to deliver the work and then close it (or ask again); give checked and unchecked (what you checked and what you did not, each a list of short lines) when they ask for them. The user may ask for changes instead: the close request is withdrawn and you are told what to change. Returns the close request's id. For pre-delivery review use @matomezu/question:question-ask with review and wait for approval. Refused if that approval is missing or the workflow only asks before delivery, when your workroom has no current work, when its kind of work cannot be closed this way, while your workroom has a close request asking, and while the user's OK for the work waits for you to close it.`,
+  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, in Markdown, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. The work's plugins (such as the project's workflow) may ask for more: then the user's button is OK instead of closing, and you are told to deliver the work and then close it (or ask again); give checked and unchecked (what you checked and what you did not, each a list of short lines) when they ask for them. The user may ask for changes instead: the close request is withdrawn and you are told what to change. Returns the close request's id. For pre-delivery review use @matomezu/question:question-ask with review and wait for approval. If no changes are needed, give delivery {kind:"no-changes"}. If delivery already happened without a recorded review, verify it and give delivery {kind:"delivered", target, evidence}. Both require the result in body and ask only to close. Never use delivery for pending changes. Refused if required approval is missing for pending changes or only pre-delivery approval was needed and already given, when your workroom has no current work, when its kind of work cannot be closed this way, while your workroom has a close request asking, and while the user's OK for the work waits for you to close it.`,
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
   // 自分のワークルーム（今の作業の写し work）と、そのワークルームのクローズリクエスト（索引キーだけ）と、郵便を足すのに読む物（郵便箱の索引キーも）
@@ -217,6 +217,12 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
   args: z.strictObject({
     title: CloseRequestMailSchema.shape.title,
     body: z.string().max(SENT_BODY_MAX).optional(),
+    delivery: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("no-changes") }),
+        z.strictObject({ kind: z.literal("delivered"), target: REPORT_LINE, evidence: REPORT_LINE }),
+      ])
+      .optional(),
     checked: REPORT_LINES.optional(),
     unchecked: REPORT_LINES.optional(),
   }),
@@ -225,12 +231,23 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     const roomId = workroomOfActor(ctx.actor)
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
+    const { delivery, ...report } = args
+    if (delivery) {
+      if (!report.body?.trim()) return { declined: "give the result in body" }
+      // 参加者リストの吹き出しには本文が出ないので、何を確認するかは題にも残す
+      const reason =
+        delivery.kind === "no-changes" ? kit.message("No changes to deliver") : kit.message("Already delivered")
+      report.title = `${translate(ctx.catalog.messages, ctx.lang, reason)} · ${report.title}`
+      if (!CloseRequestMailSchema.shape.title.safeParse(report.title).success)
+        return { declined: "shorten the title to fit the delivery status" }
+      if (delivery.kind === "delivered") report.body += `\n\n${delivery.target} — ${delivery.evidence}`
+    }
     return closeRequestOpened(
       ctx,
       roomId,
-      args,
+      report,
       mail => mailAdded(mailNumbered(ctx), mail),
-      work => closeRequestRulesIn(ctx.catalog, readerIn(ctx), roomId, work),
+      work => closeRequestRulesIn(ctx.catalog, readerIn(ctx), roomId, work, delivery?.kind),
     )
   },
 })

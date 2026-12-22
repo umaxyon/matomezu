@@ -590,6 +590,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Mail close request": "結案請求郵件",
   "@matomezu/base:Ask to close the current work": "請求結束目前的工作",
   "@matomezu/base:Withdraw a close request": "撤回結案請求",
+  "@matomezu/base:No changes to deliver": "沒有要合併的變更",
+  "@matomezu/base:Already delivered": "已合併",
   "@matomezu/base:Close OK": "同意結案",
   "@matomezu/base:Could not close": "無法結案",
   "@matomezu/base:Close request asking": "詢問中",
