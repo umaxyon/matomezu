@@ -206,11 +206,16 @@ const goPostgresStep: Step = {
   rerun: goRerun,
 }
 
+// 単体のテスト 1 件の上限。機械の負荷が高いと、ふだん 2 秒ほどのテストも bun test の既定の 5 秒を超える。
+// 延ばすのは取り込みの確かめと全部のテストだけで、手で流す bun test は既定のまま（重くなったテストに、直している人が気づける）。
+// テストが自分で書いた上限は、これより短くてもそちらが効く
+const UNIT_TEST_TIMEOUT_MS = 30_000
+const BUN_TEST = ["bun", "test", `--timeout=${UNIT_TEST_TIMEOUT_MS}`]
+
 // 単体のテストを、workers 個のプロセスにファイルを配って流すコマンド（paths はリポジトリからの相対）。
 // --no-isolate: 準備（preload と import）をプロセスごとに 1 度で済ませる。付けないとファイルごとにやり直し、1 つのプロセスで順に流すより遅い
 export const unitCmd = (paths: string[], workers: number): string[] => [
-  "bun",
-  "test",
+  ...BUN_TEST,
   `--parallel=${workers}`,
   "--no-isolate",
   ...paths.map(p => `./${p}`),
@@ -228,10 +233,11 @@ const LIGHT_STEPS: Step[] = [
     step: "unit",
     cmd: unitCmd(TEST_ROOTS, UNIT_WORKERS),
     memGB: UNIT_MEM_GB,
+    // CLAUDECODE があると bun は通ったテストの行を出さない。空にして、テストごとの時間を unit.log に残す（重くなったテストを、あとから調べられる）
+    env: () => ({ CLAUDECODE: "" }),
     failures: bunFailures,
     complete: (out, _logs, failures) => bunComplete(out, failures),
-    rerun: fs =>
-      fs.every(f => f.where !== "") ? [["bun", "test", ...new Set(fs.map(f => `./${f.where}`))]] : undefined,
+    rerun: fs => (fs.every(f => f.where !== "") ? [[...BUN_TEST, ...new Set(fs.map(f => `./${f.where}`))]] : undefined),
   },
   goPostgresStep,
 ]

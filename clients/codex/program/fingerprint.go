@@ -14,7 +14,7 @@ import (
 )
 
 // BundleHash は、フォルダ root の中身の印（"sha256:" に続く 16 進）。
-// 名前の長さ（8 バイトの little endian）と名前（root からの相対。root は空）を足し、フォルダは "directory"、ファイルは "file" と長さと中身を足す。
+// 名前の長さ（8 バイトの little endian）と名前（root からの相対で、区切りは OS のまま。root は空）を足し、フォルダは "directory"、ファイルは "file" と長さと中身を足す。
 // 並びは、名前の順に深さ優先。Python の __pycache__・.venv・*.pyc・*.egg-info は数えない
 func BundleHash(root string) (string, error) {
 	h := sha256.New()

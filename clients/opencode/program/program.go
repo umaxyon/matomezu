@@ -25,9 +25,13 @@ var Remove = [][]string{
 	{"opencode", "plugin", "remove", Package},
 }
 
-// Add は、opencode に matomezu のプラグインの版 version を入れるコマンド（入っている物は、その版に替わる）
+// Add は、opencode に matomezu のプラグインの版 version（空なら最新）を入れるコマンド（入っている物は、その版に替わる）
 func Add(version string) []string {
-	return []string{"opencode", "plugin", "add", Package + "@" + version}
+	name := Package
+	if version != "" {
+		name += "@" + version
+	}
+	return []string{"opencode", "plugin", "add", name}
 }
 
 // Installed は、opencode の利用者の設定（XDG_CONFIG_HOME か ~/.config の opencode/opencode.json か .jsonc）に matomezu のプラグインがあるか

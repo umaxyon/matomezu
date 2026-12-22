@@ -43,6 +43,7 @@ test("参照のタブを押すと指す先のページが見るだけで描か�
   await expect(tab).toHaveAttribute("aria-selected", "true")
   const shown = page.locator('[data-reference="shown"]')
   await expect(shown).toContainText("元の箱")
+  await page.mouse.move(0, 0) // 撮る前にマウスを外し、タブの状態を揃える
   await expect(page.locator("[data-page-tabs]").first()).toHaveScreenshot("reference-tab.png", { maxDiffPixels: 50 })
 
   // 参照元へ移動: 元のブックのページが開く
