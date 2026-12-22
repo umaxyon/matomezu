@@ -68,3 +68,12 @@
   background: var(--skin-surface-raised);
   color: var(--skin-accent);
 }
+.recipients {
+  overflow: auto;
+  flex: none;
+  max-height: min(16vh, 132px);
+}
+.recipients label {
+  display: block;
+  padding: 4px;
+}

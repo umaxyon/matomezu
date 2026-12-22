@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { unitCmd } from "../../scripts/merge-queue"
 import {
   bunComplete,
   bunFailures,
@@ -26,6 +30,29 @@ test("bun test の出力から、落ちたテストとそのファイルを読�
     { step: "unit", where: "test/a.test.ts", title: "bad one" },
     { step: "unit", where: "test/scripts/b.test.ts", title: "grp > bad two" },
   ])
+})
+
+test("いくつものプロセスで流した単体のテストの出力から、落ちたテストを、そのファイルと一緒に全部読む", () => {
+  const dir = mkdtempSync(join(tmpdir(), "unit-parallel-"))
+  try {
+    const names = ["a", "b", "c", "d"].map(n => `${n}.test.ts`)
+    for (const n of names)
+      writeFileSync(
+        join(dir, n),
+        `import { expect, test } from "bun:test"
+test("ok ${n}", () => {})
+test("bad ${n}", async () => { await Bun.sleep(50); expect(1).toBe(2) })
+`,
+      )
+    const [bin = "", ...args] = unitCmd(names, 2)
+    const ran = Bun.spawnSync([bin, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" })
+    const out = ran.stdout.toString() + ran.stderr.toString()
+    const failures = bunFailures(out)
+    expect(failures.map(f => [f.where, f.title]).sort()).toEqual(names.map(n => [n, `bad ${n}`]))
+    expect(bunComplete(out, failures)).toBe(true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("go test -json の出力から、落ちたテストを親のテストでまとめ、ビルドの失敗はテストの名前なしで読む", () => {
