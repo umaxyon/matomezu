@@ -9,8 +9,14 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { kit } from "../../web/src/plugins/base/kit"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
+import type { Owner } from "../../web/src/ui/at-hooks"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { useHoldUnfinished, useUnfinishedText } from "../../web/src/ui/unfinished-hooks"
+
+// 書きかけとプラグイン状態の持ち主は、どのプラグインの kit も受け、id だけの物は受けない
+export const kitOwns: Owner = kit
+// @ts-expect-error kit でない、id だけの物
+export const idOnlyOwns: Owner = { id: kit.id }
 
 function setup(unfinished?: readonly Unfinished[]) {
   const store = createMatomezu({
