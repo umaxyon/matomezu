@@ -147,7 +147,7 @@ func TestAntigravityHookBodies(t *testing.T) {
 		path, key string
 		value     any
 	}{
-		{"api/ai/model", "model", "gemini-4-neon-high"},
+		{"api/ai/model", "model", "gemini-4-neon"},
 		{"api/ai/context-use", "contextUse", "unknown"},
 		{"api/ai/context-use", "event", "tool-used"},
 		{"api/ai/context-use", "event", "turn-ended"},
@@ -199,7 +199,7 @@ func TestAntigravityModelAfterServerStarts(t *testing.T) {
 	}
 }
 
-// 同じモデルの続きの呼び出しでは、モデルを知らせ直さない
+// 同じモデルなら、ターンの途中の呼び出しでは知らせ直さず、次のターンの頭では知らせ直す（常駐が起動し直して忘れていることがある）
 func TestAntigravityModelOnlyWhenChanged(t *testing.T) {
 	h, calls := fakeAgyHooks(nil)
 	in := agySample(t, "SessionStart")
@@ -209,13 +209,16 @@ func TestAntigravityModelOnlyWhenChanged(t *testing.T) {
 	h.prompt(later)
 	later.ModelName = "gemini-4-neon-low"
 	h.prompt(later)
+	next := agySample(t, "PreInvocation")
+	next.ArtifactDirectoryPath, next.ModelName = in.ArtifactDirectoryPath, later.ModelName
+	h.prompt(next)
 	var models []any
 	for _, c := range *calls {
 		if c.path == "api/ai/model" {
-			models = append(models, c.body["model"])
+			models = append(models, c.body["model"], c.body["effort"])
 		}
 	}
-	if !slices.Equal(models, []any{"gemini-4-neon-high", "gemini-4-neon-low"}) {
+	if !slices.Equal(models, []any{"gemini-4-neon", "high", "gemini-4-neon", "low", "gemini-4-neon", "low"}) {
 		t.Errorf("models %v", models)
 	}
 }

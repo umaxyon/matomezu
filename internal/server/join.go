@@ -59,6 +59,7 @@ type participantNote struct {
 	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
 	Called          string            `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
 	Model           string            `json:"model,omitempty"`           // AI のフックが知らせたか、MCP が添えたモデル（あとに届いた方）
+	Effort          string            `json:"effort,omitempty"`          // AI のフックが知らせた、モデルの effort（high など。分からないか、effort の無いモデルなら空）
 	ContextUse      aiwire.ContextUse `json:"contextUse,omitzero"`       // 結んだセッションの今のコンテキストの量（AI のフックが知らせた。分からなければ noContextUse で省く。context_use.go）
 	Branch          string            `json:"branch,omitempty"`          // MCP が添えた git のブランチ
 	Host            string            `json:"host,omitempty"`            // AI のプログラムのプロセス id（MCP とフックが添える）
@@ -82,7 +83,7 @@ type participantNote struct {
 
 // live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、名乗ったリフレッシュリクエストのやり方と、起動し直さないと部品か MCP の本体の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
-	l := participantLive{Model: n.Model, Branch: n.Branch, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
+	l := participantLive{Model: n.Model, Effort: n.Effort, Branch: n.Branch, ContextUse: n.ContextUse, RefreshModes: n.RefreshModes}
 	if n.ClientUpdate.pendingRestart() || n.MCPExeReplaced {
 		l.PendingUpdate = updateByRestart
 	}
@@ -95,6 +96,7 @@ func (n participantNote) live() participantLive {
 // PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品か MCP の本体の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
 type participantLive struct {
 	Model         string            `json:"model,omitempty"`
+	Effort        string            `json:"effort,omitempty"`
 	Branch        string            `json:"branch,omitempty"`
 	Wake          string            `json:"wake,omitempty"`
 	ContextUse    aiwire.ContextUse `json:"contextUse,omitzero"`
@@ -108,7 +110,7 @@ type participantLive struct {
 
 // equal は、様子 l と o が同じか（RefreshModes は並びで比べる。項目を足したら、ここにも足す）
 func (l participantLive) equal(o participantLive) bool {
-	return l.Model == o.Model && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
+	return l.Model == o.Model && l.Effort == o.Effort && l.Branch == o.Branch && l.Wake == o.Wake && l.ContextUse == o.ContextUse &&
 		slices.Equal(l.RefreshModes, o.RefreshModes) && l.PendingUpdate == o.PendingUpdate && l.Stalled == o.Stalled &&
 		l.WaitingWakes == o.WaitingWakes && l.AskingPermission == o.AskingPermission
 }

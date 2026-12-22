@@ -900,14 +900,18 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 		for _, d := range documentsOf(t, h) {
 			delete(got, d)
 		}
+		var drop func(id string)
+		drop = func(id string) {
+			delete(got, id)
+			for in, parent := range got {
+				if parent == id {
+					drop(in)
+				}
+			}
+		}
 		for id, parent := range got {
 			if strings.HasPrefix(parent, "library-backyard-") {
-				delete(got, id)
-				for page, book := range got {
-					if book == id {
-						delete(got, page)
-					}
-				}
+				drop(id)
 			}
 		}
 		return fmt.Sprint(got)

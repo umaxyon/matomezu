@@ -1,6 +1,7 @@
 // ワークフローの文言の訳
 import type { MessageKey } from "../../plugin-api"
 export const ZH_TW_WORKFLOW = {
+  "@matomezu/workflow:Both help": "合併前透過問題查看變更，合併後透過關閉請求確認完成。",
   "@matomezu/workflow:Mail": "郵件",
   "@matomezu/workflow:Send": "傳送",
   "@matomezu/workflow:Workflow mail": "工作流程設定",
@@ -113,7 +114,7 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:receive": "收到工作單",
   "@matomezu/workflow:ask": "詢問使用者",
   "@matomezu/workflow:answer": "收到答覆",
-  "@matomezu/workflow:build": "實作並驗證",
+  "@matomezu/workflow:build": "實作與測試",
   "@matomezu/workflow:review": "請求確認",
   "@matomezu/workflow:deliver": "交付",
   "@matomezu/workflow:stall": "工作中斷",
@@ -124,7 +125,7 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:message": "其他 AI 的請求",
   "@matomezu/workflow:before": "交付前",
   "@matomezu/workflow:after": "交付後",
-  "@matomezu/workflow:both": "前後都要",
+  "@matomezu/workflow:both": "合併前後",
   "@matomezu/workflow:never": "不需確認",
   "@matomezu/workflow:Common": "所有專案共用",
   "@matomezu/workflow:Default": "預設",
@@ -141,11 +142,10 @@ export const ZH_TW_WORKFLOW = {
   "@matomezu/workflow:Help": "為加入 matomezu 的 AI 定義工作流程指示。執行效果取決於 AI 的能力，有時需要直接提醒。",
   "@matomezu/workflow:Guards": "matomezu 保證的事項",
   "@matomezu/workflow:reportChecks": "未寫明已確認和未確認事項的確認，讓 AI 重寫",
-  "@matomezu/workflow:reportChecks help":
-    "AI 請求 OK 時，要列出已確認和未確認的事項。沒有列出時，matomezu 會拒絕，AI 會重寫。",
+  "@matomezu/workflow:reportChecks help": "關閉請求必須列出已檢查和未檢查的內容。合併前的問題一律需要螢幕截圖或報告。",
   "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在沒有使用者 OK 的情況下完成",
   "@matomezu/workflow:stopUnaskedClose help":
-    "只有在使用者對確認按下 OK 之後，AI 才能完成工單。使用者可以自己完成。不接受確認時無效。",
+    "若只在合併前確認，AI 可在獲准後完成工單。若需最終確認，則由你完成。不需要確認時無效。",
   "@matomezu/workflow:worktreeNudge": "AI 編輯有其他 AI 所在的 worktree 時，通知雙方 AI",
   "@matomezu/workflow:worktreeNudge help":
     "當 AI 編輯其他 AI 正在工作的 worktree 時，matomezu 會通知編輯的 AI 和對方 AI 互相確認。不會阻止編輯。",

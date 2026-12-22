@@ -100,9 +100,11 @@ func (opencodeCompactedCmd) Run() error {
 
 type opencodeModelCmd struct{}
 
-// Run は、会話のモデルを知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
+// Run は、会話のモデルと effort を知らせる（AI のプログラムのプロセス id は、opencodePromptCmd と同じ理由で添えない）
 func (opencodeModelCmd) Run() error {
-	hookModel(stdinHook())
+	hook := stdinHook()
+	hook.Effort = &hook.EffortSetting.Level
+	hookModel(hook)
 	return nil
 }
 

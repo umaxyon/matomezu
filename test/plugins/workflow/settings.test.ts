@@ -120,7 +120,10 @@ test("全場面の初めの文が上限に収まり、確認を取り込む前�
       }
       const wait = review === "before" || review === "both"
       if (git && git !== "none") expect(initial(s, "deliver").includes("After the OK")).toBe(wait)
-      if (enabled(s, "review")) expect(initial(s, "review")).toContain("close-request-open")
+      if (enabled(s, "review")) {
+        expect(initial(s, "review").includes("question-ask")).toBe(wait && git !== "none")
+        expect(initial(s, "review").includes("close-request-open")).toBe(review !== "before" || git === "none")
+      }
       if (enabled(s, "review")) expect(initial(s, "review").includes("After the OK")).toBe(wait && git !== "none")
     }
 })
@@ -217,7 +220,7 @@ test("AI に画面を開かせない守りは全プロジェクト共通で初�
   })
   expect(x.save({ kind: "guard", guard: "showByMail", on: false }).ok).toBe(true)
   expect(x.settings(COMMON).guards).toEqual({ showByMail: false })
-  expect(x.settings()).toBeUndefined()
+  expect(x.settings()).toEqual({ ...empty(x.project), review: "both" })
   expect(refusal()).toBeUndefined()
 })
 
