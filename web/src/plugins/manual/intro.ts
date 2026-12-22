@@ -227,11 +227,6 @@ const JA = binder("ja", "紹介スライド（日本語）", [
       align: "center",
       color: "#f3ead8",
     }),
-    text("97d4f9c7e4", [60, 652, 1160, 34], "公式サイト（準備中）", {
-      fontSize: 26,
-      align: "center",
-      color: "#b9a9d0",
-    }),
   ]),
 ])
 
@@ -398,11 +393,6 @@ const EN = binder("en", "Intro slides (English)", [
       fontSize: 34,
       align: "center",
       color: "#f3ead8",
-    }),
-    text("fa7a94cfba", [60, 652, 1160, 34], "Official site (coming soon)", {
-      fontSize: 26,
-      align: "center",
-      color: "#b9a9d0",
     }),
   ]),
 ])
