@@ -1,17 +1,27 @@
 // アノテーションの計算: 残したアノテーションの確かめ・AI に見せる並びと 1 行・プラグインを外したときと期限で除く物。
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
-import { annotationBriefs, annotationsForAi, checkAnnotations, restoreAnnotations, unexpired } from "../core/annotation"
+import {
+  type Annotation,
+  annotationBriefs,
+  annotationsForAi,
+  checkAnnotations,
+  restoreAnnotations,
+  SHOWN_KINDS,
+  unexpired,
+} from "../core/annotation"
 import { lineupWithoutHiddenOf, pagesOf } from "../core/book"
 import { bookAnnotationsForAi } from "../core/book-annotation"
 import { readablePage, restoreBooks } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
+import { translate } from "../core/i18n/i18n"
 import { workroomRemovals } from "../core/mediator"
 import { splitId } from "../core/names"
 import type { ItemPage } from "../core/placed"
 import { recordAnnotationsForAi } from "../core/record-annotation"
 import { restoreSettings } from "../core/settings"
 import { warningText } from "../core/warnings"
+import { examplesOf } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 
 // ステージエントリ（ブックか、ブックの外のページ・バインダ）と、そのページごとのアノテーション（ページの id → 並び）の組（常駐が渡す）
@@ -112,11 +122,39 @@ export function aiBookAnnotationsOf(of: Assembled, items: string): string {
   return JSON.stringify(out)
 }
 
-// engine.ts の matomezuAiRecordAnnotations の中身: レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行（recordAnnotationsForAi）
+// engine.ts の matomezuAiRecordAnnotations の中身: レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行（recordAnnotationsForAi）。
+// 鳥レンジ表示対象がページのタイプか作例なら、名前（英語）を添える（ホストの機能台帳にしか名前の無い物。書庫の物とレコードの名前は、常駐が添える）
 export function aiRecordAnnotationsOf(of: Assembled, items: string): string {
   const catalog = of.catalog.core
-  const out = (JSON.parse(items) as { subject: string; id: string; record: unknown; annotations: unknown }[]).map(i =>
-    recordAnnotationsForAi(catalog, { subject: i.subject, id: i.id }, i.record, restoreAnnotations(i.annotations)),
-  )
+  const out = (JSON.parse(items) as { subject: string; id: string; record: unknown; annotations: unknown }[]).map(i => {
+    const held = recordAnnotationsForAi(
+      catalog,
+      { subject: i.subject, id: i.id },
+      i.record,
+      restoreAnnotations(i.annotations),
+    )
+    return { ...held, annotations: held.annotations.map(a => definedNamed(catalog, a as Annotation)) }
+  })
   return JSON.stringify(out)
+}
+
+// アノテーション a の鳥レンジ表示対象のうち、機能台帳の定義の物（ページのタイプ・作例）に名前を添えた物（引けない id は id だけのまま）
+function definedNamed(catalog: CoreCatalog, a: Annotation): unknown {
+  const nameOf = (kind: string, id: string) => {
+    const title =
+      kind === SHOWN_KINDS.pageType
+        ? catalog.pageTypes.get(id)?.title
+        : kind === SHOWN_KINDS.example
+          ? examplesOf(catalog).find(e => e.def.id === id)?.def.title
+          : undefined
+    return title === undefined ? undefined : translate(catalog.messages, "en", title)
+  }
+  return {
+    ...a,
+    anchors: a.anchors.map(at => {
+      if (typeof at !== "object" || !("content" in at) || typeof at.content !== "object") return at
+      const name = nameOf(at.content.kind, at.content.id)
+      return name === undefined ? at : { ...at, content: { ...at.content, name } }
+    }),
+  }
 }
