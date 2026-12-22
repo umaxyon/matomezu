@@ -43,7 +43,7 @@ export function ParticipantWelcomeDialog({ args, onClose }: DialogProps<{ partic
       </IconButton>
     ) : undefined
   return (
-    <Dialog title={t("Welcome")} width={360} onClose={onClose} actions={help}>
+    <Dialog title={t("Welcome")} width={360} maxWidth={720} onClose={onClose} actions={help}>
       {who && who.state === "joined" ? (
         <div className={styles.welcome}>
           {bird ? (

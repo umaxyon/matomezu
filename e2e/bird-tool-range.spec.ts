@@ -5,6 +5,7 @@ import { openLibraryScreen } from "./helpers/library"
 import { addList } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
+import { libraryTree } from "./helpers/scrap"
 import { storedRecords } from "./helpers/stored"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
@@ -215,4 +216,82 @@ test("高さを決めないダイアログが窓より高く、ダイアログ�
     el!.scrollTop = 20
   })
   await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 20))
+})
+
+test("郵便箱を出してから書庫のサンプルを囲むと、伝言は後ろに隠れた郵便箱でなく書庫に付き、郵便箱に替えると吹き出しは消える", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  const heading = page.getByRole("heading", { name: "フローチャート" })
+  await heading.scrollIntoViewIfNeeded()
+  const h = (await heading.boundingBox())!
+  const empty = { x: h.x + h.width - 40, y: h.y + 4 }
+  await pickBird(page, empty)
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 })
+  await noteText(tellStand(page)).fill("サンプルのここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("サンプルのここ")
+  const records = await storedRecords<{ about: { kind: string; id: string } }>(
+    page.request,
+    "@matomezu/base:screen-record",
+  )
+  expect(records.map(r => r.about)).toEqual([{ kind: "screen", id: "@matomezu/base:library-screen" }])
+  await page.getByRole("button", { name: "郵便箱", exact: true }).click()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await expect(bubble).toHaveCount(0)
+})
+
+test("サンプルに付けた伝言の吹き出しは、付けたときのタイプを見ている間だけ出て、並びをスクロールすると囲んだ所と一緒に動く", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 1000, height: 440 })
+  await page.goto("/")
+  await joinedAiAuth()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  const types = libraryTree(page).locator("[data-shown-row]")
+  const flowchart = types.filter({ hasText: /^フローチャート$/ })
+  await flowchart.click()
+  const heading = page.getByRole("heading", { name: "フローチャート" })
+  await expect(page.locator("section:has(> ul [data-example]) > h3")).toHaveCount(1)
+  const h = (await heading.boundingBox())!
+  const empty = { x: h.x + h.width - 40, y: h.y + 4 }
+  await pickBird(page, empty)
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 8 })
+  await noteText(tellStand(page)).fill("このタイプのここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("このタイプのここ")
+  await page.screenshot({ path: "test-results/sample-note-type.png" })
+
+  // スクロールすると、見出しと同じだけ動く（囲んだ所が見える範囲を出ない分だけ送る）
+  const list = await heading.evaluateHandle(el => el.closest("[data-screen-region]")!)
+  const before = (await bubble.boundingBox())!.y
+  await list.evaluate(el => el.scrollTo(0, 16))
+  expect(await list.evaluate(el => el.scrollTop)).toBe(16)
+  await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 16))
+  await list.evaluate(el => el.scrollTo(0, 0))
+
+  // ほかのタイプ・作例では出ず、戻ると出る
+  await types
+    .filter({ hasNotText: /^フローチャート$/ })
+    .first()
+    .click()
+  await expect(heading).toHaveCount(0)
+  await expect(bubble).toHaveCount(0)
+  await page.screenshot({ path: "test-results/sample-note-other-type.png" })
+  await flowchart.click()
+  await expect(bubble).toContainText("このタイプのここ")
+  await page.locator("[data-example]").first().click()
+  await expect(page.locator("[data-example-look]")).toBeVisible()
+  await expect(bubble).toHaveCount(0)
 })

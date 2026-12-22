@@ -42,6 +42,23 @@ func devRoot(dir string) string {
 	return repoDevRoot(dir)
 }
 
+// exeDevRoot は、実行ファイル exe（リンクならたどった先）が開発の常駐の実行ファイルなら、そのリポジトリの根（無ければ空）。開いているフォルダから開発の常駐が分からないときに使う。
+// 開発の版のときだけ見る（devRoot）。MATOMEZU_HOME があれば、つなぐ保管庫はそれで決まるので空
+func exeDevRoot(exe string) string {
+	if version != devVersion || os.Getenv(home.EnvHome) != "" {
+		return ""
+	}
+	real, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		return ""
+	}
+	root := filepath.Dir(filepath.Dir(real))
+	if real != devBinary(root) {
+		return ""
+	}
+	return root
+}
+
 // repoDevRoot は、フォルダ dir が、開発の常駐のある matomezu のリポジトリの中なら、その根（無ければ空。版を問わない）
 func repoDevRoot(dir string) string {
 	if dir == "" {
