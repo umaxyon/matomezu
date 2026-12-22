@@ -125,3 +125,21 @@ test("中身を持つ形の全文は、中身のフィールドの形（content�
   expect(content("@matomezu/box:shape-box")).toHaveProperty("properties.blocks")
   expect(content("@matomezu/shape:shape-star")).toBeUndefined()
 })
+
+// 目次はどの AI もセッションの初めに 1 回読む。組み込みのプラグインの分で 25,000 バイト（約 7 千トークン）を超えない。
+// 機能が増えて超えるときは、上限を上げずに目次を削る: 目次の行に全文の物（説明の長い文・形）が入っていないか、説明を縮められないか。
+// 利用者が入れるプラグインの分と、本当の答えに足される warnings は測らない（目次の行の形で抑える）。
+// Go のテストでなくここで測るのは、プラグインだけを直した取り込みの頼みの確かめでも流れるようにするため
+test("AI の目次は 25,000 バイトを超えない", () => {
+  const LIMIT = 25000
+  const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v))
+  // 答えの形（12 字の版と目次）で測る
+  const total = bytes({ version: "0".repeat(12), index: CATALOG.index })
+  const tables = Object.entries(CATALOG.index)
+    .map(([name, table]) => `${name} ${bytes(table)}`)
+    .join(", ")
+  if (total > LIMIT)
+    throw new Error(
+      `the AI index is ${total} bytes, over ${LIMIT}. Do not raise the limit: shorten the index (${tables})`,
+    )
+})
