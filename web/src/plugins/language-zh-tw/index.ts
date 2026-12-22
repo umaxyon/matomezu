@@ -95,8 +95,6 @@ const TRADITIONAL_CHINESE = kit.defineLanguagePack({
   lang: "zh-TW",
   name: "繁體中文",
   messages: MESSAGES,
-  // 日本語の字体（スキンの字体）より前に置き、漢字を繁体字の字形で出す（Windows・macOS・Linux の順）
-  screenFonts: ["Microsoft JhengHei UI", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC"],
   alsoFor: ["zh-Hant", "zh-HK", "zh-MO"],
 })
 

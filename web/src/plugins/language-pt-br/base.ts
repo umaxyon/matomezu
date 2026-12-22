@@ -606,6 +606,8 @@ export const PT_BR_BASE = {
   "@matomezu/base:Mail close request": "Correio de pedido de encerramento",
   "@matomezu/base:Ask to close the current work": "Pedir o encerramento do trabalho atual",
   "@matomezu/base:Withdraw a close request": "Retirar um pedido de encerramento",
+  "@matomezu/base:No changes to deliver": "Nenhuma alteração a incorporar",
+  "@matomezu/base:Already delivered": "Já incorporado",
   "@matomezu/base:Close OK": "Encerrar OK",
   "@matomezu/base:Could not close": "Não foi possível encerrar",
   "@matomezu/base:Close request asking": "Perguntando",
