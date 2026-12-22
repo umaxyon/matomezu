@@ -4,6 +4,7 @@ export * from "../plugin-api/ui"
 export {
   ActionButton,
   AddArtDialog,
+  type Addressee,
   AdminCrown,
   ALIGN_ICONS,
   type AnchorText,
@@ -16,6 +17,7 @@ export {
   type AskedRef,
   AtCorner,
   AvatarView,
+  addresseeOf,
   artIcon,
   artUiOf,
   artView,
@@ -260,6 +262,7 @@ export {
   tabEntry,
   UserSettings,
   unfixable,
+  useAddressees,
   useAdminBook,
   useAligns,
   useAliveNow,

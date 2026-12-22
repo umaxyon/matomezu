@@ -15,9 +15,6 @@ export const DE_PAPER = {
   "@matomezu/paper:Paste": "Einfügen",
   "@matomezu/paper:Duplicate": "Duplizieren",
   "@matomezu/paper:Cannot be copied": "Kann nicht kopiert werden",
-  "@matomezu/paper:It was copied in another matomezu": "Es wurde in einem anderen matomezu kopiert",
-  "@matomezu/paper:The plugins were updated, so this copy cannot be pasted":
-    "Die Plugins wurden aktualisiert, daher kann diese Kopie nicht eingefügt werden",
   "@matomezu/paper:Delete": "Löschen",
   "@matomezu/paper:Select all": "Alles auswählen",
   "@matomezu/paper:Does not fit on the paper": "Passt nicht auf das Papier",

@@ -120,12 +120,20 @@ export const shownType = (opened: Opened | typeof NOTHING_OPENED): PageTypeId | 
 // ずらした量か初めの位置（無ければ原点）
 export const pointOrOrigin = (p: Point | typeof NO_SHIFT | typeof NO_ORIGIN): Point => (p === NO_SHIFT ? ORIGIN : p)
 
-// ステージの見え方: 開いたページを編集するか、印刷プレビュー（開いたブックの全ページの印刷区画を並べて、見るだけ）か。
+// ステージの見え方: 開いたページを編集するか、印刷プレビュー（開いたブックの、印刷範囲のページの印刷区画を並べて、見るだけ）か。
 // 印刷プレビューの間、ずらす量と倍率は並べた広さ area（プレゼンテーションが知らせるまでは NO_AREA）で決め、開く前の倍率とずらす量 back を閉じたときに戻す。
-// 開いたページはそのまま持つ（閉じたらそのページの編集に戻る）
+// 開いたページはそのまま持つ（閉じたらそのページの編集に戻る）。印刷範囲 range は、印刷プレビューを閉じると消える（残さない）
 export type StageMode =
   | { kind: "edit" }
-  | { kind: "print-preview"; area: Size | typeof NO_AREA; back: { zoom: number; pan: Point } }
+  | { kind: "print-preview"; area: Size | typeof NO_AREA; back: { zoom: number; pan: Point }; range: PrintRange }
+
+// 印刷範囲: ステージエントリの全部（WHOLE_RANGE）か、並べるエントリ（ステージエントリの並びのバインダ・ページ・参照エントリと、バインダの中のページ）の id
+export type PrintRange = typeof WHOLE_RANGE | readonly string[]
+export const WHOLE_RANGE = "whole"
+
+// ステージ stage の印刷範囲（印刷プレビューの間でないか、ステージが無ければ WHOLE_RANGE）
+export const printRangeOf = (stage: Pick<Stage, "mode"> | null | undefined): PrintRange =>
+  stage?.mode.kind === "print-preview" ? stage.mode.range : WHOLE_RANGE
 
 // 置こうとしている物: アイテムと、置くときに渡す項目の値（NO_PROPS なら、アイテムの既定の項目で置く）
 export interface Placing {

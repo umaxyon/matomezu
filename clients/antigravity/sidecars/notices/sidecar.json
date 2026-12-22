@@ -1,0 +1,7 @@
+{
+  "command": "matomezu",
+  "args": ["antigravity", "sidecar"],
+  "restart_policy": "always",
+  "display_name": "matomezu notices",
+  "description": "Hands matomezu's notices (messages from other AIs, what you did on the matomezu screen) to your conversations."
+}

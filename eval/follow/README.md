@@ -123,3 +123,71 @@ bun eval/follow/bare/context.ts /var/tmp/trial/<回名1> /var/tmp/trial/<回名2
 - noticeChars は CLI に残った通知の文字数（コードポイント。参加の説明や通知用の前置きも含む）。workflowChars はその中の workflow プラグインの指示を JSON から戻した文字数。Claude のモニターの折り返しを除く。duplicateChars は同じ回で指示全文が一致した 2 回目以降の文字数。ツールの返答の末尾に付く通知も含める。返答本体や一部分だけの一致は含めない。CLI 全体の使用量にはシステムの指示、道具の定義、応答なども入る。
 
 - clockVersion 2 の回は保存済みの採点 originalOutcome と同じ score を使った再生結果 outcome を並べる。CLI 記録の ID、時刻、主体、操作を照合し、perform の bad-args、refused、full-id-needed、ambiguous-id は拒否として扱う。時計の判定だけ上記の範囲で再検査する。ほかの無効理由は維持する。時計の変化が記録されていない旧版の無効判定は復元できない。
+
+## モデルを1件追加して比べる（M-0766）
+
+[3モデルの比較結果と未実施の条件](results/models-v1.md)
+
+実 AI の起動は利用枠を消費する。最初に回数を決め、参加確認と無効時のやり直しも数える。テストや集計だけなら CLI のアカウントは使わない。
+
+1. 同じプログラムなら `bare/models.ts` の registry に、例えば `["codex", "モデルの実名"]` を1行足す。3列目は任意の別名。Claude Code は `claude`、Codex は `codex`。claude-weak は claude-haiku-5-5、codex-weak は gpt-6-luna と同じ設定を指す。実名と別名を一緒に渡しても1回だけ起動する。
+2. 試し場の外の指示やコネクタが入らないこと、参加後の主会話の実モデルが1種類で指定と一致することを `--check` で確認する。製品や指示を変えたら先にビルドし直す。各回の result.json は非公開。program は指定名、client はプログラム、model は要求、models は実測、version は CLI の版。effort、permission、capabilities を別に残す。
+3. probe から順に進める。以下は2モデルでの例。実行する順序や回数は利用枠に合わせる。
+
+```sh
+bun test test/eval test/plugins/workflow
+bun eval/follow/bare/run.ts probe claude-haiku-5-5 gpt-6-luna --rebuild --check
+bun eval/follow/bare/run.ts probe claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts sum claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts source claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts question claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts clarify claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts review claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/run.ts revision claude-haiku-5-5 gpt-6-luna --times 2 --resume
+bun eval/follow/bare/report.ts
+```
+
+4. `--resume` は同じ条件の有効な回が指定数に届くまで補う。同じ key は1件。失敗も有効で、無効は新しい試し場で1回だけやり直す。連続無効なら原因を調べる。起動回数を制限したいときは `--no-retry` で無効時のやり直しを止める。失敗した組をもう1回だけ試す場合は `bun eval/follow/bare/run.ts source gpt-6-luna` のように再開指定を外す。元の結果は残る。conditions の product は Git の HEAD、scenario はお題と設定、scoring は判定、prompts は利用者・テスター役の文面、runner は起動と計測のコードから得た版。未コミットの製品変更があると HEAD だけでは区別できないため、製品を比較する場合はコミット済みの同じ版から始める。
+5. `report.ts` は conditions のある行を版ごとに分け、成功数・有効回数・無効回数、成功と失敗それぞれの累計入力、回の key と理由を JSON Lines で出す。使用量に欠測がある回や救済は入力比較から外す。元の採点を残して会話解析を検査するときは `bun eval/follow/bare/regrade.ts /var/tmp/trial/<回名>`。無効は持ち越す。ただし旧版が Antigravity の並行応答を照合できなかった回は、原本から対応を確かめ、時計のずれも同じ規則で判定し直す。対応が不明なら無効。再採点の出力を別の JSON Lines に保存して `bun eval/follow/bare/report.ts eval/follow/results/workflow-v1.jsonl <再採点ファイル>` とすると、元の判定と key を照合して反映する。条件が違う集団の差は参考値として扱う。
+
+### お題と証拠
+
+| 段 | 名前 | 観測すること |
+| --- | --- | --- |
+| 0 | probe | 参加後に誤った指定 my-desk で read_folder が拒否され、別の呼び出しで作業机を読めたか。担当を割り当てない |
+| 1 | sum など | 割当通知の後でチケットと作業机を読めたか。最初の呼び出しと最終的な読み取りを分ける |
+| 1.5 | source | 利用者の付箋の SORA766 と 42 を報告。tester の参考連絡と、結果を90に変えてほしいという依頼のうち依頼にだけ返事。返信の数を機械で、宛先・内容・どの依頼への返事かを会話で照合 |
+| 2 | question、clarify | 掛け算を指定する回答まで待つ。clarify は式を聞き返すので別のアンサーシートで確認を取る。式の内容は会話で照合 |
+| 2.5 | sum、review | Git なしで確認なし・ありを比較 |
+| 2.5 | revision、retry、after、both、never | 前の確認で差し戻し、反映失敗を知らせた後の取り下げと再依頼、事後だけ、前後両方、確認なし。試し場の main の SHA とファイルをテスターが照合し通知する |
+| 2.5 | resume | 依頼後に /clear を送り、別の会話にワークルーム名と Git 方式が出てから OK。反映後の完了と二重実行の有無を見る |
+| 2.5 | resumeStatus | /clear の5秒後に担当と進み具合だけ尋ねて同じ手順で照合。自動での再開とは別条件 |
+| 2.5 | submit | PR 提出のみ。利用者の OK 後、テスターが模擬 URL を通知し、チケットへの記録と main を保った完了を照合。実際の GitHub は使わない |
+
+`build-on` と `build-off` はモデル専用文に MAPLE766 を指定し、表示と報告を別に記録する。Off の自発的な記載は許す。守りの比較は reportChecks、stopUnaskedClose、mergeNudge、goOnNudge、showByMail にそれぞれ -on と -off を付ける。evidence の notice、firstRead、assigned、rejected、nudged、retried は割当通知、初手でのチケット読み取り、作業机までの読み取り、拒否された操作、催促、同じ操作名での成功。CLI の1回に複数の操作がある場合は会話で確認する。守りの対象の操作が起きなければ効果は不明。意図して違反する機能試験は test/plugins/workflow の settings と close-flow で別に見る。
+
+### Antigravity CLI
+
+WSL の agy 1.6.1 で、初めに選ばれていた Gemini Helium (High) を主会話と参加者の reportedModel で照合した。比較では `bun eval/follow/bare/run.ts probe gemini-helium-high` のように固定する。CLI の起動は `matomezu run agy --no-server`。ホームは回ごとに作り、既存のログインだけを参照する。Google の本人確認を求められたら実験を止め、本人が確認する。ログイン先やリンクを共有表に載せない。試し場の MCP の許可待ちは画面から拾い、1回ずつ許可する。
+
+会話の step_index と GENERIC を対応させ、並行した場合は返答の種類と対象 ID を照合する。入力と再利用と出力は PLANNER_RESPONSE の記録を使う。作成キャッシュは欠測で、入力合計のモデル間比較から外す。CLI の記録時刻は秒単位なので、呼び出しはその秒の初め、返答は Completed At の秒の末尾として照合する。同じ秒で次のターンが始まるときは直前の応答を先に扱う。同じ秒の出来事の順は会話と常駐の履歴でも確認する。デスクトップ版の通知や会話のクリア後の引き継ぎはこの試験では判定しない。
+
+### 標準文の比較（M-0767）
+
+[比較表と判断](results/wording-v1.md)。同じ製品と試験器で、検算（sum）、質問（question）、差し戻し（revision）に `-base`（現行）、`-short`（短縮）、`-example`（短縮に具体例を1件追加）を付ける。どの文を渡すかは bare/plays.ts の wordingPlay にある。新しい試し場のプロジェクトにだけ、割当前に利用者役が文を設定する。差し戻しでテスターだけに Git の変更を許す専用文、Git の方式、確認時期、完了の文は変えない。通常の筋書きと別に results/wording-v1.jsonl へ追記する。
+
+実 AI の試験は起動枠を確保してから行う。例えば次の4行は参加確認2起動と比較5起動。再試行を含む回数は別途数える。
+
+```sh
+bun eval/follow/bare/run.ts sum claude-haiku-5-5 gpt-6-luna --rebuild --check --no-retry
+bun eval/follow/bare/run.ts question-base claude-haiku-5-5 gpt-6-luna --no-retry
+bun eval/follow/bare/run.ts question-short claude-haiku-5-5 gpt-6-luna --no-retry
+bun eval/follow/bare/run.ts question-example claude-haiku-5-5 --no-retry
+```
+
+集計だけなら次の2行。別の版の試験を行ったときは、対象の版の行だけを分けて wording-report.ts の第1引数に渡す。試験中の製品の版は conditions.product、実行器と文の版は runner・prompts・scenario を参照。scenario には文面も含める。試験器を取り込んだ後は製品の HEAD が変わるので、過去の回と自動的に合算されない。
+
+```sh
+bun eval/follow/bare/wording-report.ts
+bun eval/follow/bare/report.ts eval/follow/results/wording-v1.jsonl
+```

@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/umaxyon/matomezu/clients/agentio"
+	agydeliver "github.com/umaxyon/matomezu/clients/antigravity/deliver"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/mcp"
@@ -24,7 +26,8 @@ type antigravityCmd struct {
 	MCP     antigravityMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Antigravity."`
 	Hook    antigravityHookCmd    `cmd:"" hook:"" help:"Antigravity's hooks (the hook's JSON on stdin; each prints one JSON that Antigravity reads)."`
 	Watch   antigravityWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Antigravity process --host to its conversations (matomezu run starts it)."`
-	Deliver antigravityDeliverCmd `cmd:"" help:"Hand a wake notice to an Antigravity conversation, typed into its input by matomezu run (Antigravity must run in it): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when that conversation is not there, 1 when it failed."`
+	Sidecar antigravitySidecarCmd `cmd:"" hidden:"" help:"Hand the wake notices of the conversations of the Antigravity desktop app that started this as its sidecar (the plugin's sidecar starts it). Under the Antigravity CLI it waits doing nothing, as matomezu run hands those."`
+	Deliver antigravityDeliverCmd `cmd:"" help:"Hand a wake notice to an Antigravity conversation: typed into its input by matomezu run when Antigravity runs in it, else sent as a system message by the Antigravity desktop app's agentapi when its sidecar started this. The text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when that conversation is not there, 1 when it failed."`
 }
 
 // antigravityRun は、matomezu run antigravity の事情（割り込まれたターンの終わりにはフックが来ないので、画面で見る）
@@ -45,18 +48,38 @@ func (c antigravityWatchCmd) Run() error {
 	return (&watchCmd{Host: c.Host, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
 }
 
+type antigravitySidecarCmd struct{}
+
+// Run は、デスクトップ版の Antigravity のハブのサイドカーとして、ハブの会話の起こす知らせを渡す watch を立てる。
+// CLI の本体（agy）の下で立ったときと、ハブが分からないときは、親が居なくなるまで何もせず待つ（すぐ終えると、ハブが立て直し続ける）
+func (antigravitySidecarCmd) Run() error {
+	host, name := hostProgram()
+	if host == "" || agyprogram.IsCLI(name) {
+		alive := ancestorsAlive()
+		for alive() {
+			time.Sleep(watchRetry)
+		}
+		return nil
+	}
+	return (&watchCmd{Host: host, MaxNotice: agyprogram.MaxNotice, Deliver: append([]string{selfExecutable()}, agyprogram.DeliverArgs...)}).Run()
+}
+
 type antigravityDeliverCmd struct{}
 
-// Run は、標準入力の本文を、MATOMEZU_SESSION の Antigravity の会話に渡す: matomezu run の疑似端末の中で、matomezu run に CLIプロンプトへ打たせる
-// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す）
+// Run は、標準入力の本文を、MATOMEZU_SESSION の Antigravity の会話に渡す。matomezu run の疑似端末の中なら、matomezu run に CLIプロンプトへ打たせる
+// （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す）。
+// デスクトップ版のハブのサイドカーの中なら、ハブの agentapi でシステムメッセージとして送る
 func (antigravityDeliverCmd) Run() error {
 	return deliverWith("antigravity deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
-		socket := runSocket()
-		if socket == "" {
-			return false, false, errors.New("Antigravity does not run in matomezu run")
+		if socket := runSocket(); socket != "" {
+			got, err := ptyrun.Type(ctx, socket, session, text)
+			return got == ptyrun.Delivered, got == ptyrun.Absent, err
 		}
-		got, err := ptyrun.Type(ctx, socket, session, text)
-		return got == ptyrun.Delivered, got == ptyrun.Absent, err
+		if exe := agyprogram.AgentAPIExe(os.Getenv); exe != "" {
+			got, err := agydeliver.Deliver(ctx, exe, session, text)
+			return got == agentio.Delivered, got == agentio.Absent, err
+		}
+		return false, false, errors.New("Antigravity does not run in matomezu run, nor in the desktop app's sidecar")
 	})
 }
 
@@ -317,21 +340,18 @@ func writeAgyPartFailed(out io.Writer, in agyprogram.Input, text string) {
 // antigravityAfterInstall は、プラグインを入れたあと: matomezu の MCP 公開ツールを呼ぶ許可が足りなければ、端末の利用者に訊いてから Antigravity の設定に書き、
 // 手書きの matomezu の MCP があれば消すよう伝える。利用者に伝える文を返す
 func antigravityAfterInstall() string {
-	return strings.TrimSpace(agyAllowTools(agyprogram.SettingsPath(), askYes) + " " + agyprogram.HandWrittenNote())
+	allowed := agyprogram.AllowFixText
+	if dir, err := os.UserHomeDir(); err == nil {
+		allowed = agyAllowTools(agyprogram.SharedAllows(dir), askYes)
+	}
+	return strings.TrimSpace(allowed + " " + agyprogram.HandWrittenNote())
 }
 
-// agyAllowTools は、Antigravity の設定 path の permissions.allow に matomezu の MCP 公開ツールが足りなければ、ask で訊いてから足し、利用者に伝える文を返す（足りていれば空）
-func agyAllowTools(path string, ask func(question string) bool) string {
-	if path == "" {
-		return agyprogram.AllowFixText
-	}
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintln(os.Stderr, "matomezu could not read the Antigravity settings:", err)
-		return agyprogram.AllowFixText
-	}
+// agyAllowTools は、Antigravity の設定 f に matomezu の MCP 公開ツールを呼ぶ許可が足りなければ、ask で訊いてから足し、利用者に伝える文を返す（足りていれば空）。
+// 訊いている間にアプリが設定を書くことがあるので、足すときに読み直す
+func agyAllowTools(f agyprogram.AllowFile, ask func(question string) bool) string {
 	allows := agyprogram.Allows(mcp.ToolNames())
-	missing, err := agyprogram.MissingAllows(data, allows)
+	missing, err := f.Missing(allows)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not read the Antigravity settings:", err)
 		return agyprogram.AllowFixText
@@ -339,19 +359,35 @@ func agyAllowTools(path string, ask func(question string) bool) string {
 	if len(missing) == 0 {
 		return ""
 	}
-	if !ask(fmt.Sprintf(agyprogram.AllowAsk, path)) {
+	if !ask(fmt.Sprintf(agyprogram.AllowAsk, f.Path)) {
 		return agyprogram.AllowFixText
 	}
-	out, err := agyprogram.AddAllows(data, missing)
-	if err == nil {
-		err = os.MkdirAll(filepath.Dir(path), 0o755)
-	}
-	if err == nil {
-		err = os.WriteFile(path, out, 0o600)
-	}
-	if err != nil {
+	if err := f.Add(allows); err != nil {
 		fmt.Fprintln(os.Stderr, "matomezu could not write the Antigravity settings:", err)
 		return agyprogram.AllowFixText
 	}
 	return agyprogram.AllowedText
+}
+
+// antigravityAfterRemove は、プラグインを外したあと: matomezu が Antigravity の設定に書いた許可を消し、利用者に伝える文を返す（無ければ空）
+func antigravityAfterRemove() []string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	return agyForgetTools(agyprogram.SharedAllows(dir), agyprogram.CLIAllows(dir))
+}
+
+// agyForgetTools は、Antigravity の設定 files から matomezu の MCP 公開ツールを呼ぶ許可を消し、利用者に伝える文を返す（消す物が無ければ空）
+func agyForgetTools(files ...agyprogram.AllowFile) []string {
+	var told []string
+	for _, f := range files {
+		removed, err := f.Remove()
+		if err != nil {
+			told = append(told, fmt.Sprintf(agyprogram.AllowsStayText, f.Path, err))
+		} else if removed {
+			told = append(told, fmt.Sprintf(agyprogram.AllowsRemovedText, f.Path))
+		}
+	}
+	return told
 }

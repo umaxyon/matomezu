@@ -1,4 +1,4 @@
-// 並んだ取り込みの頼み（request-store.ts）を古い順に 1 件ずつ integration へ入れ、結果を書く片付け役。
+// 並んだ取り込みの頼み（request-store.ts）を 1 件ずつ（落ちたテストの直しを先に、ほかは古い順）integration へ入れ、結果を書く片付け役。
 // merge-request.ts が、動いていなければ起こす（request-store.ts の startRunner）。頼んだ会話を止めても残るよう、sh を挟んだ孫にし、テストの枠の自分のスコープで動かす。
 //   bun scripts/merge-runner.ts   （main の worktree で。main のコードで動き、頼んだ worktree は使わない）
 // runnerLock を持つ間だけ動き、頼みが無くなれば終わる。
@@ -16,6 +16,7 @@ import {
   runnerLock,
   writeResult,
 } from "./request-store"
+import { fixOfRed } from "./tester"
 
 function resultOf(r: Queued, kind: ResultKind, lines: string[], now = new Date()): Result {
   const head = `取り込みの頼み（${r.addressee.ticket}${r.addressee.done ? " done" : ""}、${r.branch} ${short(r.sha)}）の結果:`
@@ -60,11 +61,12 @@ export async function runOne(dir: string, main: string, r: Queued, put: Integrat
   return result
 }
 
-// 頼みが無くなるまで古い順に入れる
+// 頼みが無くなるまで入れる。落ちたテストの直しを先に、ほかは古い順（1 件ごとに見直す）
 export async function drain(dir: string, main: string, put: Integrate = integrate): Promise<void> {
   const common = commonDir(dir)
   await withLock(runnerLock(common), async () => {
-    for (let r = queued(common)[0]; r; r = queued(common)[0]) {
+    const next = () => queued(common, fixOfRed(dir))[0]
+    for (let r = next(); r; r = next()) {
       const result = await runOne(dir, main, r, put)
       console.log(`${new Date().toISOString()} ${result.kind} ${r.branch} ${short(r.sha)}`)
     }

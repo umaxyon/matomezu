@@ -5,14 +5,11 @@ import {
   type CommandContext,
   type ItemId,
   NO_CLIP_DATA,
-  NO_CLIP_EVENT,
   NO_DIALOG,
   NO_PAPER,
   NO_PLACING,
   NO_PROPS,
   NOTHING_OPENED,
-  OTHER_HOST,
-  OTHER_VERSION,
   type Point,
   type Rect,
   SENT_TO_HOST,
@@ -26,9 +23,11 @@ import {
   amongSelected,
   hasEditedPage,
   paperSize,
+  pasteFromClipboard,
   shapeDialogsOf,
   shapesText,
   slideOffsetOf,
+  windowClipIn,
   writesSize,
 } from "../../base"
 
@@ -151,11 +150,8 @@ export const SLIDE_DROP = kit.defineCommand({
 // クリップボードに書く写しの種類
 const CLIP_KIND = "clip"
 
-// matomezuクリップ置き場の物（無ければ null。自分のコマンドが書いた物か、確かめてから置いた物）
-function windowClipOf(ctx: Ctx): SlideClip | null {
-  const clip = ctx.windowClip(CLIP_KIND)
-  return clip === NO_CLIP_DATA ? null : (clip as SlideClip)
-}
+// matomezuクリップ置き場の物（無いか、プラグインの版が違えば NO_CLIP_DATA）
+const windowClipOf = (ctx: Ctx): SlideClip | typeof NO_CLIP_DATA => windowClipIn<SlideClip>(ctx, CLIP_KIND)
 
 // 写し clip を、開いているページの slide に貼り、貼った物を選ぶ。全部の形を置けるか先に確かめ、置けなければ何も置かずにトーストで知らせる
 function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
@@ -232,13 +228,13 @@ export const SLIDE_PASTE_AT = kit.defineCommand({
   keyLabelFrom: kit.name("slide-paste-clipboard"),
   run: (ctx, a, args: { pointer?: Point } = {}) => {
     const clip = windowClipOf(ctx)
-    if (!clip || !hasEditedPage(ctx)) return
+    if (clip === NO_CLIP_DATA || !hasEditedPage(ctx)) return
     const onPaper = args.pointer ? ctx.toPaper(args.pointer) : NO_PAPER
     const offset = slideOffsetOf(ctx.catalog, ctx.editedPage)
     pasteAt(ctx, a, clip, onPaper === NO_PAPER ? NO_PAPER : { x: onPaper.x - offset.x, y: onPaper.y - offset.y })
   },
   when: hasEditedPage,
-  enabled: ctx => windowClipOf(ctx) !== null,
+  enabled: ctx => windowClipOf(ctx) !== NO_CLIP_DATA,
 })
 
 // OS のクリップボードから貼る（キー）。slide の写しなら、確かめて matomezuクリップ置き場に置き、slide のレイヤーに渡す（レイヤーがポインタの所に slide-paste-at で貼る。
@@ -250,24 +246,17 @@ export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
   permissionScope: "edited-page",
   title: "Paste",
   clipboard: "paste",
-  run: (ctx, a) => {
-    const data = a.clipboard.read(CLIP_KIND)
-    if (data === OTHER_HOST) {
-      a.showToast({ kind: "warn", message: kit.message("It was copied in another matomezu") })
-      return
-    }
-    if (data === OTHER_VERSION) {
-      a.showToast({ kind: "warn", message: kit.message("The plugins were updated, so this copy cannot be pasted") })
-      return
-    }
-    const clip = data === NO_CLIP_EVENT ? windowClipOf(ctx) : slideClipOfData(ctx.catalog, data)
-    if (clip) {
-      if (data !== NO_CLIP_EVENT) a.clipboard.keep(CLIP_KIND, clip)
-      if (!a.clipboard.passClip(clip)) pasteAt(ctx, a, clip, NO_PAPER)
-      return
-    }
-    a.clipboard.passFiles()
-  },
+  run: (ctx, a) =>
+    pasteFromClipboard(
+      ctx,
+      a,
+      CLIP_KIND,
+      data => slideClipOfData(ctx.catalog, data) ?? NO_CLIP_DATA,
+      clip => {
+        if (!a.clipboard.passClip(clip)) pasteAt(ctx, a, clip, NO_PAPER)
+      },
+      { files: true },
+    ),
   when: hasEditedPage,
 })
 

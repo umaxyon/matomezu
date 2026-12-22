@@ -67,6 +67,12 @@ func (n participantNote) rebindsTo(p aiProgram) bool {
 	return p.is(n.program())
 }
 
+// heldApartFrom は、参加者の記録 n が、join でセッション id を運び、AI のプログラム p とは別のプロセスを、セッションと同じだけ生きるプロセスとして名乗ったか
+// （Codex の app-server のように、p がいくつもの会話を持ち、会話ごとに MCP を立てる）
+func (n participantNote) heldApartFrom(p aiProgram) bool {
+	return n.BoundBy == boundByJoin && n.SessionPid != "" && !p.is(n.sessionProgram())
+}
+
 // wakeTarget は、参加者の記録 n の送り先エッジの AI のプログラム（WakeHost と範囲の印）
 func (n participantNote) wakeTarget() aiProgram {
 	return aiProgram{n.WakeHost, n.WakeHostSpace}
@@ -377,14 +383,15 @@ func (h *Hub) SessionParticipant(session string, p aiProgram) string {
 
 // hostParticipantHeld は、参加者 records のうち、AI のプログラム p（aiProgram.is）の、受け入れ済みで準備中でない参加者の id（p のプロセス id が空か、無いか、2 人以上なら空。h.mu を持って呼ぶ）。
 // MCP を立てたあとに会話のセッションが変わり（再開した AI のプログラムで /clear したなど）、フックが参加者をプロセス id で新しいセッションに移したとき、
-// MCP を立て直していなければ、MCP が添えるセッション id は古いままなので、プロセス id で引く
+// MCP を立て直していなければ、MCP が添えるセッション id は古いままなので、プロセス id で引く。
+// 1 つの会話だけの別のプロセスを名乗った参加者（heldApartFrom）は引かない: p はほかの会話も持つので、参加していない会話の呼び出しがその参加者になる
 func (h *Hub) hostParticipantHeld(records []participantRecord, p aiProgram) string {
 	if p.Host == "" {
 		return ""
 	}
 	found := ""
 	for _, s := range records {
-		if n := h.participantNotes[s.ID]; !p.is(n.program()) || !s.accepted() || !n.ready() {
+		if n := h.participantNotes[s.ID]; !p.is(n.program()) || n.heldApartFrom(p) || !s.accepted() || !n.ready() {
 			continue
 		}
 		if found != "" {

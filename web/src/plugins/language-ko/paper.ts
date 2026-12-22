@@ -15,9 +15,6 @@ export const KO_PAPER = {
   "@matomezu/paper:Paste": "붙여넣기",
   "@matomezu/paper:Duplicate": "복제",
   "@matomezu/paper:Cannot be copied": "복사할 수 없음",
-  "@matomezu/paper:It was copied in another matomezu": "다른 matomezu에서 복사한 것입니다",
-  "@matomezu/paper:The plugins were updated, so this copy cannot be pasted":
-    "플러그인이 업데이트되어 이 복사본은 붙여넣을 수 없습니다",
   "@matomezu/paper:Delete": "삭제",
   "@matomezu/paper:Select all": "모두 선택",
   "@matomezu/paper:Does not fit on the paper": "용지에 들어가지 않음",
