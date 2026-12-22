@@ -37,25 +37,39 @@ func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
 	return yardBooksHeld(h)
 }
 
-// yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物
+// yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物。ブックの中のバインダも含む
 func yardBooksHeld(h *Hub) map[string]bool {
 	out := map[string]bool{}
-	for _, y := range []string{adminBookYard, projectInfoYard, manualYard} {
-		if f, ok := h.folders[y]; ok {
-			for _, e := range f.entries {
-				out[e] = true
-			}
+	for id := range yardEntriesHeld(h) {
+		if _, ok := h.folders[id]; ok {
+			out[id] = true
 		}
 	}
 	return out
 }
 
-// yardEntriesHeld は、yardBooksHeld のブックと、その中のページの id（h.mu を持って呼ぶ）
+// yardEntriesHeld は、yardBooksHeld のブックとバインダと、その中のページとバインダ背景のページの id（h.mu を持って呼ぶ）
 func yardEntriesHeld(h *Hub) map[string]bool {
-	out := yardBooksHeld(h)
-	for b := range yardBooksHeld(h) {
-		for _, p := range h.folders[b].entries {
-			out[p] = true
+	out := map[string]bool{}
+	var add func(id string)
+	add = func(id string) {
+		out[id] = true
+		f, ok := h.folders[id]
+		if !ok {
+			return
+		}
+		if f.background != "" {
+			out[f.background] = true
+		}
+		for _, e := range f.entries {
+			add(e)
+		}
+	}
+	for _, y := range []string{adminBookYard, projectInfoYard, manualYard} {
+		if f, ok := h.folders[y]; ok {
+			for _, e := range f.entries {
+				add(e)
+			}
 		}
 	}
 	return out
@@ -107,27 +121,49 @@ var backyardRow = regexp.MustCompile(`\{"id":"[^"]+","folder":\{"folderRole":"ba
 // yardBookRef は、/api/data の folders の、バックヤードの並びのブックのエントリ 1 つ（id を取る）
 var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\{[^{}]*\}\},?`)
 
-// withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
-// その中のページ（中に物を持たないページ）の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
+// withoutYardBooksJSON は、/api/data の答え body から、バックヤードに直に在るブック（プロジェクト情報のブックなど）の行と、
+// その中のバインダ・ページ・バインダ背景の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
 func withoutYardBooksJSON(body string) string {
-	// 配布済みの原本に結び付いたページ id の対応表も除く。
-	var data struct{ Records map[string]json.RawMessage }
+	type row struct {
+		ID     string
+		Folder struct {
+			Lineup     []struct{ ID string }
+			Background struct{ ID string }
+		}
+	}
+	var data struct {
+		Records        map[string]json.RawMessage
+		Folders, Pages []json.RawMessage
+	}
+	texts, rows := map[string]string{}, map[string]row{}
 	if json.Unmarshal([]byte(body), &data) == nil {
+		// 配布済みの原本に結び付いたページ id の対応表も除く。
 		const subject = "@matomezu/manual:manual-entries"
 		if raw, ok := data.Records[subject]; ok {
 			body = strings.Replace(body, `"`+subject+`":`+string(raw), "", 1)
 		}
+		for _, raw := range slices.Concat(data.Folders, data.Pages) {
+			var r row
+			if json.Unmarshal(raw, &r) == nil {
+				texts[r.ID], rows[r.ID] = string(raw), r
+			}
+		}
+	}
+	var drop func(id string)
+	drop = func(id string) {
+		if text, ok := texts[id]; ok {
+			body = strings.Replace(strings.Replace(body, text+",", "", 1), text, "", 1)
+		}
+		body = regexp.MustCompile(`"`+regexp.QuoteMeta(id)+`":"[^"]*",?`).ReplaceAllString(body, "")
+		for _, e := range rows[id].Folder.Lineup {
+			drop(e.ID)
+		}
+		if b := rows[id].Folder.Background.ID; b != "" {
+			drop(b)
+		}
 	}
 	for _, m := range yardBookRef.FindAllStringSubmatch(body, -1) {
-		id := regexp.QuoteMeta(m[1])
-		book := regexp.MustCompile(`\{"id":"` + id + `","folder":\{[^{}]*"lineup":\[((?:\{[^{}]*\},?)*)\]\},"version":\d+\},?`)
-		if b := book.FindStringSubmatch(body); b != nil {
-			for _, p := range regexp.MustCompile(`"id":"([^"]+)"`).FindAllStringSubmatch(b[1], -1) {
-				body = regexp.MustCompile(`\{"id":"`+regexp.QuoteMeta(p[1])+`","page":\{[^{}]*\},"version":\d+\},?`).ReplaceAllString(body, "")
-			}
-			body = strings.Replace(body, b[0], "", 1)
-		}
-		body = regexp.MustCompile(`"`+id+`":"[^"]*",?`).ReplaceAllString(body, "")
+		drop(m[1])
 		body = strings.Replace(body, m[0], "", 1)
 	}
 	return strings.NewReplacer(",]", "]", ",}", "}").Replace(body)
@@ -256,9 +292,9 @@ func TestChoosingTheLanguageFirstNumbersTheTitlesInTheSameBulk(t *testing.T) {
 	if b := hub.Book("b9"); b == nil || !strings.Contains(string(b.Body), `"title":"ドキュメント 2"`) || !strings.Contains(string(b.Body), `"text":"中身"`) {
 		t.Fatalf("the book with the same title after choosing Japanese = %+v", b)
 	}
-	// 設定と重なった名前の変更が 1 回、その後にマニュアルの訳の更新が 1 回。
-	if hub.acts != acts+2 {
-		t.Fatalf("acts after choosing the language = %d; want %d", hub.acts, acts+2)
+	// 設定と重なった名前の変更が 1 回、その後にマニュアルの訳の更新が 1 冊につき 1 回。
+	if want := acts + 1 + int64(len(hub.folders[manualYard].entries)); hub.acts != want {
+		t.Fatalf("acts after choosing the language = %d; want %d", hub.acts, want)
 	}
 }
 
