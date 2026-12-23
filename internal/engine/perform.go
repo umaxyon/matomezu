@@ -415,7 +415,7 @@ func rowKeys(rows []json.RawMessage) []string {
 }
 
 // ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
-// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
+// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけの物（ブック・ブックの外のバインダ・ページ）の id と、書庫からは名前だけを読むかを返す
 func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.needs(action, string(args))), &needs)

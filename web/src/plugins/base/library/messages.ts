@@ -221,6 +221,14 @@ export const LIBRARY_MESSAGES = defineMessages({
     en: "Records tied to it, such as favorites, are deleted",
     ja: "消える物に結び付いた記録（お気に入りなど）も消えます",
   },
+  "The binder {name} it leaves empty is deleted too": {
+    en: "The binder {name} it leaves empty is deleted too",
+    ja: "空になる元のバインダ「{name}」も消えます",
+  },
+  "References in other books to what is moved are removed": {
+    en: "References in other books to what is moved are removed",
+    ja: "ほかのブックにある、動かす物への参照が外れます",
+  },
   "Its print settings go back to the defaults": {
     en: "Its print settings go back to the defaults",
     ja: "印刷の設定が初期値に戻ります",

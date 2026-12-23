@@ -9,7 +9,8 @@ import { withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ENTRY_MOVE_OVER } from "../../../web/src/plugins/base/library/entry-move"
 import type { AskProps } from "../../../web/src/plugins/base/mail/proposal-props"
-import { drawingPage, testBook } from "../../lineup"
+import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview/settings"
+import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { ai, world } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -164,4 +165,98 @@ test("消す物を言わない・違う・同じ名前の物が無い頼みは�
     ok: false,
     detail: expect.stringContaining("entry-move"),
   })
+})
+
+// ブックの外のページ・バインダを、ブック・バインダの中の同じ名前の物へ上書きする書庫
+const HELD = { [PRINT_PREVIEW_FLOW.id]: "row" }
+const outside = (settings: object = {}) =>
+  setup(w => {
+    const rows = libraryWith(
+      [testBook("into", "先", [drawingPage("old1", { title: "表" })]), testBook("refs", "参照", [drawingPage("r0")])],
+      [
+        drawingPage("x1", { title: "表", settings } as never),
+        testBinder("from", "元の束", SLIDE, testPage(SLIDE, "s1", { title: "扉" })),
+        testBinder(
+          "to",
+          "先の束",
+          SLIDE,
+          testPage(SLIDE, "t1", { title: "扉" }),
+          testPage(SLIDE, "t2", { title: "二" }),
+        ),
+      ],
+    )
+    return { ...w, pages: rows.pages, folders: rows.folders }
+  })
+const refTo = (of: { kind: "page" | "binder"; id: string }) => (w: World) => ({
+  ...w,
+  folders: {
+    ...w.folders,
+    refs: {
+      ...w.folders.refs,
+      lineup: [...(w.folders.refs as unknown as { lineup: object[] }).lineup, { kind: "reference", id: "ref1", of }],
+    },
+  } as unknown as World["folders"],
+})
+const RESET = B("Its print settings go back to the defaults")
+const REFS_MOVED = B("References in other books to what is moved are removed")
+const EMPTIED = B("The binder {name} it leaves empty is deleted too")
+
+test("印刷の設定を持つブックの外のページを、ブックの中の同じ名前のページへ上書きすると、設定が既定に戻る事も添える", () => {
+  const over = { entry: "x1", into: "into", replaces: "old1" }
+  const held = outside(HELD)
+  expect(held.ask(over)).toMatchObject({ ok: true })
+  expect(followsOf(held.mail().props)).toContain(RESET)
+  expect(held.mail().props.proposed[1]).toMatchObject({
+    where: [{ message: B("Deleted page") }],
+    before: { text: "表" },
+  })
+  expect(held.allow()).toMatchObject({ ok: true })
+  const plainPage = outside()
+  plainPage.ask(over)
+  expect(followsOf(plainPage.mail().props)).not.toContain(RESET)
+})
+
+test("最後の 1 枚を動かすと空になる元のバインダと、動かす物を指す参照が外れる事も添え、許すとそのとおりになる", () => {
+  const x = outside()
+  x.change(refTo({ kind: "binder", id: "from" }))
+  expect(x.ask({ entry: "s1", into: "to", replaces: "t1" })).toMatchObject({ ok: true })
+  const { proposed } = x.mail().props
+  expect(proposed).toContainEqual({ follows: { message: EMPTIED, params: { name: "元の束" } } })
+  // 元のバインダも消えるので、それを指す参照は、消える物への参照
+  expect(followsOf(x.mail().props)).toContain(B("References to it in other books are removed"))
+  const done = x.allow() as { ok: boolean; changes?: { folders?: Record<string, unknown> } }
+  expect(done).toMatchObject({ ok: true })
+  expect(done.changes?.folders).toMatchObject({ from: "removed" })
+})
+
+test("ブックの外のページをバインダへ入れて、ほかのブックの参照が外れるなら、その事も添える", () => {
+  const x = setup(w => {
+    const rows = libraryWith(
+      [testBook("refs", "参照", [drawingPage("r0")]), testBook("into", "先", [drawingPage("old1", { title: "表" })])],
+      [drawingPage("x1", { title: "表" })],
+    )
+    return refTo({ kind: "page", id: "x1" })({ ...w, pages: rows.pages, folders: rows.folders })
+  })
+  // 参照を持つブックそのものへ入れると、参照は残れない
+  x.change(w => ({
+    ...w,
+    pages: { ...w.pages, r1: { ...w.pages.old1, id: "r1" } } as World["pages"],
+    folders: {
+      ...w.folders,
+      refs: {
+        ...w.folders.refs,
+        lineup: [...(w.folders.refs as unknown as { lineup: object[] }).lineup, { kind: "page", id: "r1" }],
+      },
+    } as unknown as World["folders"],
+  }))
+  expect(x.ask({ entry: "x1", into: "refs", replaces: "r1" })).toMatchObject({ ok: true })
+  expect(followsOf(x.mail().props)).toContain(REFS_MOVED)
+  expect(x.ask({ entry: "x1", into: "into", replaces: "old1" })).toMatchObject({ ok: true })
+  expect(followsOf(x.mail().props)).not.toContain(REFS_MOVED)
+})
+
+test("並びの末尾を超える位置と、新しいバインダを作る移動は、頼むときに断る", () => {
+  const x = outside()
+  expect(x.ask({ entry: "x1", into: "into", index: 9, replaces: "old1" })).toMatchObject({ ok: false })
+  expect(x.ask({ entry: "t1", into: HOME_ID, replaces: "x1" })).toMatchObject({ ok: false })
 })

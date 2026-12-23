@@ -378,6 +378,9 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	in.Annotations = map[string]json.RawMessage{}
 	if names == len(in.Actions) {
 		h.namesInputs(in)
+		// 名前のほかに中身も読むと名乗った物は、ページメタだけの行を本物の行に替える
+		h.addBookInputs(in, books)
+		h.addEntryInputs(in, entries)
 		return nil
 	}
 	all = all || names > 0
@@ -539,10 +542,18 @@ func (h *Hub) addNeededInputs(in *engine.Input, ids []string) bool {
 		return false
 	}
 	h.addBookInputs(in, books)
+	h.addEntryInputs(in, entries)
+	return true
+}
+
+// addEntryInputs は、エンジンに渡す in に、ブックに入っていないエントリ entries の行（バインダなら中のページも）を足す（h.mu を持って呼ぶ）
+func (h *Hub) addEntryInputs(in *engine.Input, entries []string) {
 	pages, folders := h.rowsOf(entries)
 	in.Pages = append(in.Pages, pages...)
 	in.Folders = append(in.Folders, folders...)
-	return true
+	for _, id := range entries {
+		dropMetaRows(in, append(h.rowsUnder(id), id))
+	}
 }
 
 // dropMetaRows は、in の名前を見るためだけの行から、id が ids の物を外す（その物の本物の行を渡すとき）

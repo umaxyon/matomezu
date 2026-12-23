@@ -277,6 +277,8 @@ export const ZH_CN_BASE = {
     "所删内容上的便签和标记无法通过撤销恢复",
   "@matomezu/base:References to it in other books are removed": "其他册中对它的引用将被移除",
   "@matomezu/base:Records tied to it, such as favorites, are deleted": "与其关联的记录（如收藏）也会删除",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too": "因此变空的原活页夹“{name}”也会删除",
+  "@matomezu/base:References in other books to what is moved are removed": "其他册中对所移动内容的引用将被移除",
   "@matomezu/base:Its print settings go back to the defaults": "其打印设置将恢复为默认值",
   '@matomezu/base:It will go to "{folder}"': "将移到“{folder}”",
   '@matomezu/base:"{folder}" has "{name}"': "“{folder}”中已有“{name}”",

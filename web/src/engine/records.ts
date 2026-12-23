@@ -11,7 +11,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
-import { libraryReadOf } from "../core/library-read"
+import { contentsRead, libraryReadOf } from "../core/library-read"
 import { readsOnlyNames } from "../core/perform-world"
 import {
   type RecordAnnotationsChange,
@@ -329,8 +329,8 @@ export function actionNeedsOf(of: Assembled, action: string, args: string): stri
   )
   return JSON.stringify({
     subject,
-    entries: read === undefined || read === "meta" ? [] : read,
-    names: read === "meta" || readsOnlyNames(def?.target),
+    entries: read === undefined ? [] : contentsRead(read),
+    names: read === "meta" || (read !== undefined && "withContents" in read) || readsOnlyNames(def?.target),
     counted,
   })
 }

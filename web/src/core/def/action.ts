@@ -185,7 +185,7 @@ export type Delegated<N> =
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
 // core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・アクター）と、id の振り方を見る。
 // ノーマライズステップ・認可ステップ・編集ロック・フォローステップはかけない（外のアクションの perform が 1 回かける）。
-// 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけのブック・レコード・番号・届いた 1 通など）を渡さない
+// 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけの書庫・レコード・番号・届いた 1 通など）を渡さない
 export interface ActionDelegate {
   // 手元の値 subject に、アクション id を引数 args で行った答え
   perform<S extends DelegatedSubject>(subject: S, id: string, args: unknown): Delegated<DelegatedNext<S>>
@@ -313,7 +313,7 @@ type WindowStart = { lang: Lang }
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
 // 引数と機能台帳から、書庫の読む物を答える関数（同じく、メソッドの形で書く）
-export type LibraryRead = "meta" | readonly string[]
+export type LibraryRead = "meta" | { withContents: readonly string[] } | readonly string[]
 type LibraryOfArgs<A> = { libraryOf(args: A, catalog: CoreCatalog): LibraryRead }["libraryOf"]
 // 引数・アクター・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
 type ReadsOfArgs<A> = {
@@ -397,7 +397,7 @@ export interface ActionDef<
   // 機能台帳から答える関数を書く
   readsSettings?: readonly UserSettingId[] | ((catalog: CoreCatalog) => readonly string[])
   // レコードが対象のアクションが書庫から読むだけの物を、引数と機能台帳から答える（それだけが ctx.library に入る。無ければ書庫を読まない）。
-  // "meta" なら書庫の全部のページメタと並び、id の並びなら、その物のステージエントリの中身
+  // "meta" なら書庫の全部のページメタと並び（withContents なら、それと、その id の物のステージエントリの中身）、id の並びなら、その物のステージエントリの中身だけ
   readsLibrary?: T extends SubjectId ? LibraryOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
   // AI に見せる引数の形を、機能台帳から組み立てる（設定の項目ごとの値の形・アイコンの一覧など。無ければ args）。受け付けるかは run が確かめる

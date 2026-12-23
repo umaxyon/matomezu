@@ -21,11 +21,22 @@ export function entryToRead(library: Library, id: string): string {
   return outermost === NO_OUTERMOST ? id : outermost.id
 }
 
+// read が中身を読む物の id（ページメタだけを読むなら空）
+export const contentsRead = (read: LibraryRead): readonly string[] =>
+  read === "meta" ? [] : "withContents" in read ? read.withContents : read
+
 // 書庫 library のうち、read が答えた物だけの書庫。"meta" なら、窓と常駐で同じ物が見えるように、持っている中身も落とす
 export function libraryRead(library: Library, read: LibraryRead): Library {
   if (read === "meta") {
     const { pages, folders } = libraryWithoutHiddenOf(library)
     return { pages: Object.fromEntries(Object.entries(pages).map(([id, row]) => [id, pageMetaRowOf(row)])), folders }
+  }
+  if ("withContents" in read) {
+    const names = libraryRead(library, "meta")
+    const held = libraryRead(library, read.withContents)
+    // 隠しページは、中身を読む物の中に在っても渡さない
+    const shown = Object.entries(held.pages).filter(([id]) => id in names.pages)
+    return { pages: { ...names.pages, ...Object.fromEntries(shown) }, folders: names.folders }
   }
   const pages: Record<string, PageRow> = {}
   const folders: Record<string, Folder> = {}
