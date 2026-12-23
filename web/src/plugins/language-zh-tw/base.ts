@@ -669,8 +669,8 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Decline a participant": "拒絕參與者",
   "@matomezu/base:Participation lasts": "參與持續時間",
   "@matomezu/base:Context bar limit": "上下文列上限",
-  "@matomezu/base:The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows":
-    "上下文列顯示已滿的量。自動：Claude Code 為自行開始壓縮的位置（未設定時為模型的上限）；Codex 為 Codex 顯示的上限",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
+    "自動模式優先使用已設定的自動壓縮門檻，其次使用 AI 的上下文上限。兩者都不明時，以 20 萬為參考。此設定只影響長條的顯示。",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",
