@@ -27,12 +27,12 @@ import { FLOATING_WINDOW } from "../utils/floating"
 import { layerOf, useLayerOrigin } from "../utils/layer"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { useCloseWhenScrolledOut } from "../utils/scroll-clip"
+import { bindAssistArea, staysWithTarget } from "../utils/text-assist-area"
 import { usePlacedBubble } from "../utils/use-placed-bubble"
 import styles from "./assist.module.css"
 import { TEXT_ASSISTS, TEXT_SUGGESTERS } from "./assist-slots"
 import { TEXT_ASSIST_STATE } from "./assist-state"
 import type { TextTarget } from "./focus"
-import { bindAssistArea, staysWithTarget } from "./text-target"
 
 // 補助のパネルが受け取る物: 字を挿す入力Form と、閉じる関数
 export interface TextAssistPanelProps {

@@ -14,7 +14,7 @@ import { envPerFolder } from "./bun-env"
 import { followFor, printsOf, sameBytes } from "./dev-follow"
 import { placeDev, runningExe, startDev, writeHead } from "./dev-resident"
 import { goBuild as goBuildWith } from "./go-build"
-import { adoptEvery, inSlice, selfInMatomezu } from "./mem-cap"
+import { adoptEvery, residentInSlice, selfInMatomezu } from "./mem-cap"
 import { copyPluginFiles, webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
@@ -72,7 +72,7 @@ const startServe = async (replacing: boolean) => {
     () => {
       serve = Bun.spawn(
         outside
-          ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
+          ? residentInSlice([exe, "serve", "--web", "web/dist", ...args])
           : [exe, "serve", "--web", "web/dist", ...args],
         {
           ...inherit,
