@@ -181,6 +181,7 @@ export {
   useReadPluginImage,
 } from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
+export { usePageDark } from "./book-look/ui"
 export {
   BOOKMARKS,
   type Bookmark,

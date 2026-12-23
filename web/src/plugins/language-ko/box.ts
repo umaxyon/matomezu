@@ -6,6 +6,7 @@ export const KO_BOX = {
   "@matomezu/box:Cancel": "취소",
   "@matomezu/box:Edit box": "박스 편집",
   "@matomezu/box:Service icon": "서비스 아이콘",
+  "@matomezu/box:Match icon color": "아이콘 색상에 맞추기",
   "@matomezu/box:Choose": "선택",
   "@matomezu/box:Change": "변경",
   "@matomezu/box:Remove": "제거",

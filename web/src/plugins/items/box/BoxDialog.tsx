@@ -24,11 +24,13 @@ import {
   Form,
   Problem,
   pairClass,
+  rowClass,
   ServiceIconPicker,
   ServiceIconView,
   ThemeSelect,
   useDialogPreview,
   useOutermostOf,
+  usePageDark,
   usePageTheme,
   useStartTheme,
   useSwatches,
@@ -57,6 +59,10 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const catalog = useCoreCatalog()
   const [icon, setIcon] = useState(nest?.icon)
   const [picking, setPicking] = useState(false)
+  const dark = usePageDark()
+  const picture = icon ? serviceIconOf(catalog, icon) : NO_SERVICE_ICON
+  const background =
+    picture === NO_SERVICE_ICON ? undefined : dark ? (picture.darkBackground ?? picture.background) : picture.background
   const startPadding = nest?.textPadding ?? "standard"
   const [textPadding, setTextPadding] = useState(startPadding)
   const startMode = nest?.fillMode ?? "filled"
@@ -176,12 +182,17 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
         {nest && (
           <div className={pairClass}>
             <span>{t("Service icon")}</span>
-            {icon && <ServiceIconView icon={serviceIconOf(catalog, icon)} side={BOX_ICON_SIDE} />}
+            {icon && <ServiceIconView icon={picture} side={BOX_ICON_SIDE} />}
             <ActionButton onClick={() => setPicking(true)}>{icon ? t("Change") : t("Choose")}</ActionButton>
             {icon && <ActionButton onClick={() => setIcon(undefined)}>{t("Remove")}</ActionButton>}
           </div>
         )}
-        <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
+        <div className={rowClass}>
+          <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
+          {outline && background && (
+            <ActionButton onClick={() => setColor(background)}>{t("Match icon color")}</ActionButton>
+          )}
+        </div>
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>

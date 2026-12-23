@@ -6,6 +6,7 @@ export const BOX_MESSAGES = defineMessages({
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Edit box": { en: "Edit box", ja: "ボックスの編集" },
   "Service icon": { en: "Service icon", ja: "サービスアイコン" },
+  "Match icon color": { en: "Match icon color", ja: "アイコンの色に合わせる" },
   Choose: { en: "Choose", ja: "選ぶ" },
   Change: { en: "Change", ja: "変更" },
   Remove: { en: "Remove", ja: "外す" },

@@ -6,6 +6,7 @@ export const ZH_TW_BOX = {
   "@matomezu/box:Cancel": "取消",
   "@matomezu/box:Edit box": "編輯框",
   "@matomezu/box:Service icon": "服務圖示",
+  "@matomezu/box:Match icon color": "套用圖示顏色",
   "@matomezu/box:Choose": "選擇",
   "@matomezu/box:Change": "變更",
   "@matomezu/box:Remove": "移除",
