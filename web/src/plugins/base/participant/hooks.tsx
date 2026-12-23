@@ -7,7 +7,13 @@ import type { WorkKey } from "../../../core/folders"
 import { parsedRecord, readerOf, sourceOf } from "../../../core/record-source"
 import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
-import type { PendingMessage, PermissionAnswer, PermissionAsk, PermissionCall } from "../../../store/host-state"
+import type {
+  DeniedCall,
+  PendingMessage,
+  PermissionAnswer,
+  PermissionAsk,
+  PermissionCall,
+} from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
@@ -87,6 +93,12 @@ export const useReadPermissionCall = (): ((id: string) => Promise<PermissionCall
 export const useAnswerPermission = (): ((id: string, answer: PermissionAnswer) => Promise<void>) =>
   useInstance().answerPermission
 
+// 自動判定の断りの中身を読む（もう止まっていなければ undefined）。読めなければ投げる
+export const useReadDeniedCall = (): ((id: string) => Promise<DeniedCall | undefined>) => useInstance().deniedCall
+
+// 自動判定の断りの印を消す（並びから消えるのは知らせで入る）。頼めなければ投げる
+export const useDismissDenial = (): ((id: string) => Promise<void>) => useInstance().dismissDenial
+
 // 参加者が生きているかを決める関数（最後に呼ばれた時刻と、起こす知らせを渡せる matomezu watch がつながっているかと、今の時刻から。参加の有効時間の設定で決まる）
 export function useIsAlive(): (presence: Presence, nowMs: number) => boolean {
   const catalog = useCoreCatalog()
@@ -142,6 +154,7 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
   const admin = useAdminRoom()
   const ready = useParticipantReady()
   const live = useParticipantLive()
+  const denials = useMatomezuState(s => s.toolDenials)
   const calls = useParticipantCalls()
   // ビジターの窓には、shownToVisitors を書かない参加者のレコードを常駐が渡さない（いないのでなく、分からない）
   const unreached = isVisitor(useActor()) && catalog.subjects.get(PARTICIPANT.id)?.shownToVisitors !== true
@@ -149,8 +162,19 @@ export function useWorkroomRows(): readonly WorkroomRow[] {
     useShallow(s => Object.fromEntries(rooms.map(r => [r.id, workroomActivityOf(catalog, s.records, r.id)]))),
   )
   return useMemo(
-    () => workroomRows({ rooms, participants, admin, ready, live, calls, activities, ...(unreached && { unreached }) }),
-    [rooms, participants, admin, ready, live, calls, activities, unreached],
+    () =>
+      workroomRows({
+        rooms,
+        participants,
+        admin,
+        ready,
+        live,
+        denials,
+        calls,
+        activities,
+        ...(unreached && { unreached }),
+      }),
+    [rooms, participants, admin, ready, live, denials, calls, activities, unreached],
   )
 }
 
