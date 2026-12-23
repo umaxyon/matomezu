@@ -229,7 +229,7 @@ test("最後の 1 枚を動かすと空になる元のバインダと、動か�
   expect(done.changes?.folders).toMatchObject({ from: "removed" })
 })
 
-test("ブックの外のページをバインダへ入れて、ほかのブックの参照が外れるなら、その事も添える", () => {
+test("ブックの外のページを、それへの参照を持つブックへ入れて、参照が外れるなら、その事も添える", () => {
   const x = setup(w => {
     const rows = libraryWith(
       [testBook("refs", "参照", [drawingPage("r0")]), testBook("into", "先", [drawingPage("old1", { title: "表" })])],
