@@ -59,7 +59,6 @@ const arrow = (from: string, to: string, props: object = {}) => ({
 
 export const AWS_API_EXAMPLE: ExampleDef = {
   id: kit.name("aws-api"),
-  usageTour: "@matomezu/base:page-tour",
   title: kit.message("AWS serverless API"),
   whenToUse: kit.message("To trace an API request from the client to storage"),
   aiDescription:
@@ -84,7 +83,6 @@ export const AWS_API_EXAMPLE: ExampleDef = {
 // 公開・非公開のサブネットをゾーンごとに縦に並べる。両方の EC2 が主系に接続し、待機系への複製だけを破線にする。
 export const AWS_WEB_EXAMPLE: ExampleDef = {
   id: kit.name("aws-web"),
-  usageTour: "@matomezu/base:page-tour",
   title: kit.message("AWS web app with a VPN"),
   whenToUse: kit.message("To show a web app across two zones and its connection to a data center"),
   aiDescription:
