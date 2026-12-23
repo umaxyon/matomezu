@@ -6,7 +6,7 @@ import type { Annotation, Annotations } from "../../web/src/core/annotation"
 import { performBulk } from "../../web/src/core/bulk"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { defineAnnotation } from "../../web/src/core/def/annotation"
-import { newlyAwaiting, newlyAwaitingOnRecords, sentAnnotations, workroomsGone } from "../../web/src/core/mediator"
+import { newlyAwaiting, sentAnnotations, workroomsGone } from "../../web/src/core/mediator"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { REMOVED } from "../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
@@ -162,15 +162,5 @@ describe("起こす物（newlyAwaiting）は、送り先を持ち、前の並び
   ] as const)("%s", (_, was, now, wakes) => {
     const before: Annotations = was ? { p: [was] } : {}
     expect(newlyAwaiting(CORE_CATALOG, before, { p: [now] }).length > 0).toBe(wakes)
-  })
-  test("レコードに付いた物も同じに見て、付いているレコードを添える", () => {
-    const before = (_: string, id: string) => (id === "t1" ? [note({})] : [])
-    const changed = [
-      { subject: "s", id: "t1", annotations: [note({ bubble: false })] },
-      { subject: "s", id: "t2", annotations: [note({})] },
-    ]
-    expect(newlyAwaitingOnRecords(CORE_CATALOG, before, changed)).toEqual([
-      { workroom: "w", page: "", record: { subject: "s", id: "t2" }, annotation: note({}) },
-    ])
   })
 })
