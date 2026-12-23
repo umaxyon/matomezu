@@ -80,10 +80,12 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 		return aiwire.WakeOut{}, false
 	}
 	var pick *wakeItem
-	for id, q := range h.wakeQueue {
+	for id := range h.wakeQueue {
 		if !h.lendsTo(l, h.participantNotes[id]) {
 			continue
 		}
+		h.dropSpentNudgesLocked(id)
+		q := h.wakeQueue[id]
 		kept := q[:0]
 		for _, it := range q {
 			if !h.stale(it, joined) {
@@ -274,9 +276,10 @@ func wakeText(it wakeItem, lim WakeLimits) string {
 
 // takeCallLines は、参加者 id のキューから、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
 // 送った 1 通のキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残し（結果を待つ）、その後ろの物も残す（送った順に渡す）。
-// もう要らない会話を空にする頼みは捨てる。返事に載せた物を渡ったと確かめる参加者なら、載せた物もキューに残す（replied.go）。
+// もう要らない会話を空にする頼みと、どれも応えを待たなくなった伝言・マークの知らせと、役目を終えた催促（stall_spent.go）は捨てる。返事に載せた物を渡ったと確かめる参加者なら、載せた物もキューに残す（replied.go）。
 // 参加の知らせは、呼び出しの返事の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
 func (h *Hub) takeCallLines(id string) []string {
+	h.dropSpentNudgesLocked(id)
 	var lines []string
 	var kept []wakeItem
 	now := time.Now()
@@ -290,6 +293,7 @@ func (h *Hub) takeCallLines(id string) []string {
 		case !it.replied.IsZero() || h.passesReplyHeld(id, it):
 			kept = append(kept, it)
 		case it.kind == wakeHandoff && h.handoffGone(it):
+		case it.kind == wakeAwaiting && h.awaitedGone(it.awaited):
 		case !answer:
 			lines = append(lines, it.line)
 			if h.holdRepliedHeld(id, &it, now) {
