@@ -4,6 +4,8 @@ package program
 // 入れ直してどちらかが変わると、利用者が承認し直すまでそのプラグインのフックを動かさない（「plugin contents changed; hook approval required」）。
 // 止まると、話しかけのフックが知らせ・付箋を添えられず、matomezu run もターンの始まりを知れない。
 // 承認の値は Codex の家（CODEX_HOME）ごとに設定に書かれ、会話は、それを持つ app-server が読んだ値で決める（書いた app-server だけが読み直す）。
+// matomezu run の Codex（--no-daemon）は自分の中に app-server を持ち、外から頼みを受けないので、開いている会話は承認し直しても止まったままで、/hooks の画面にも承認する物が出ない。
+// 閉じて開き直すと、承認の前でも後でも動く（Codex 0.180.0 で確かめた）
 // matomezu が代わりに承認するのは、利用者が打った matomezu update と plugin install（と開発のテスター）が、入れた包みと Codex の読む中身が同じときに、利用者に訊いてからだけ
 
 import (
@@ -129,17 +131,37 @@ func HooksStopped(lists ...[]byte) bool {
 // matomezu update と plugin install が、変わったフックについて利用者に出す文
 const (
 	// AskText は、代わりに承認してよいかを訊く文（端末のときだけ）
-	AskText = "Codex stops matomezu's hooks after an update until you trust them again. Trust them now for Codex (the same as /hooks and t in Codex)? [Y/n] "
-	// TrustedText は、代わりに承認したこと
-	TrustedText = "Codex trusts matomezu's hooks again."
-	// ReapproveText は、承認しなかった・できなかったときの直し方
-	ReapproveText = "Codex runs matomezu's hooks only after you trust them again: in each open Codex conversation, type /hooks and press t (a new Codex conversation asks when it starts)."
+	AskText = "Codex stops matomezu's hooks after an update until you trust them again. Trust them now for Codex? [Y/n] "
 	// ForeignText は、Codex が読むプラグインの中身が、入れた包みと違うので承認しなかったこと（%s は包みのフォルダ）
 	ForeignText = "matomezu did not trust its hooks for Codex, because the plugin Codex reads is not the same as the one installed from %s."
 )
 
-// StoppedFix は、会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
+// resumeCommand は、matomezu run で Codex の前の会話を開き直すコマンド（会話の id を足さなければ、会話を選ぶ画面が出る）
+const resumeCommand = "matomezu run codex resume"
+
+// trustWhenAsked は、開き直した Codex がフックの承認を訊いたときの答え方（起動の画面の選択肢の名前）
+const trustWhenAsked = "choose \"Trust all and continue\" if Codex asks about the hooks"
+
+// TrustedText は、代わりに承認したことと、開いている会話の直し方
+func TrustedText() string {
+	return "Codex trusts matomezu's hooks again. If a Codex conversation that is open now shows \"Hook failed\", " + reopenConversation + "."
+}
+
+// ReapproveText は、承認しなかった・できなかったときの直し方
+func ReapproveText() string {
+	return "Codex runs matomezu's hooks only after you trust them again. In each Codex conversation that is open now, " + reopenConversation + ", and " + trustWhenAsked + ". In the Codex desktop app, trust them in Plugins → matomezu → Hooks."
+}
+
+// reopenConversation は、開いている会話を開き直す操作
+const reopenConversation = "close it and open it again (in the terminal: " + resumeCommand + ")"
+
+// StoppedFix は、共有の常駐か、matomezu run の外の端末の Codex が持つ会話の matomezu のフックが止まっているときに、利用者がそれを直す操作（join の答えに添える文の終わり）
 const StoppedFix = "type /hooks in this Codex conversation and press t to trust them all (or restart Codex and choose Trust all and continue)."
+
+// StoppedFixInRun は、matomezu run の中の会話 session の StoppedFix
+func StoppedFixInRun(session string) string {
+	return "close this Codex, run `" + resumeCommand + " " + session + "` in the terminal, and " + trustWhenAsked + "."
+}
 
 // StoppedFixOwnServer は、共有の常駐でない app-server が持つ会話（デスクトップ版など）での StoppedFix（デスクトップ版では /hooks と打てない）
 const StoppedFixOwnServer = "in the Codex desktop app, open Plugins → matomezu → Hooks and trust them. Where there is no such screen (such as the VS Code extension), type /hooks in Codex in the terminal and press t."

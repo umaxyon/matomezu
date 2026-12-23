@@ -26,6 +26,9 @@ func RunCommand(args []string) []string {
 	return append(cmd, args...)
 }
 
+// RunNewline は、CLIプロンプトで改行になるキー（internal/ptyrun の Newline の値）
+const RunNewline = "shift-enter"
+
 // noticeSettings は、端末の知らせをフォーカスによらず OSC 9 で書かせる Codex の設定（-c の値）
 var noticeSettings = []string{`tui.notification_condition="always"`, `tui.notification_method="osc9"`}
 

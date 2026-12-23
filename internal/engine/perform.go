@@ -145,11 +145,11 @@ func rowBodies(rows map[string]json.RawMessage, keys string) string {
 	return b.String()
 }
 
-// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけのブックの id（アクションが引数から答える）と、
-// 書庫からは名前だけを読むか（そうなら、ページはページメタだけの行で渡せる）
+// ActionNeeds は、アクションが対象にする種類（レコードが対象でなければ空）と、読むだけの物の id（ブック・バインダ・ページ。アクションが引数から答える）と、
+// 書庫からはページメタだけを読むか（そうなら、ページはページメタだけの行で渡せる）
 type ActionNeeds struct {
 	Subject string   `json:"subject"`
-	Books   []string `json:"books"`
+	Entries []string `json:"entries"`
 	Names   bool     `json:"names"`
 	Counted []string `json:"counted"` // 番号の表を渡す種類（対象の種類と writes の種類のうち、番号を振る物）
 }
@@ -210,6 +210,14 @@ type HostMessage struct {
 	Briefing BriefingPart `json:"briefing,omitempty"`
 	// Request が RequestOfActor なら、アクターの頼みを伝える 1 通（常駐は、アクターの頼みを利用者の頼みと見てよいときだけ、利用者の頼みの印を付ける）
 	Request string `json:"request,omitempty"`
+	// IfReplaced が空でなければ、まだ渡していないうちに、同じプラグインの同じ事（About）の 1 通がまた送られたとき、前の 1 通の代わりに後の 1 通の本文の前に Text を置く
+	IfReplaced IfReplaced `json:"ifReplaced,omitzero"`
+}
+
+// IfReplaced は、常駐メッセージの後の 1 通が代わったときに残す文 Text と、何についての 1 通か About（Text が空なら、代わらない 1 通）
+type IfReplaced struct {
+	About string `json:"about"`
+	Text  string `json:"text"`
 }
 
 // RequestOfActor は、常駐メッセージの Request の、アクターの頼みを伝える 1 通の値
@@ -415,7 +423,7 @@ func rowKeys(rows []json.RawMessage) []string {
 }
 
 // ActionNeeds は、アクション action が対象にする種類（レコードが対象でなければ Subject が空）と、
-// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけのブックの id と、書庫からは名前だけを読むかを返す
+// 引数 args（perform の args の JSON。無ければ空）から答えた読むだけの物（ブック・ブックの外のバインダ・ページ）の id と、書庫からは名前だけを読むかを返す
 func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionNeeds, err error) {
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.needs(action, string(args))), &needs)

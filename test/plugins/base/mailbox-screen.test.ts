@@ -7,7 +7,7 @@ import { INBOX_USER, MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import { mailboxFromOf } from "../../../web/src/plugins/base/mail/hooks"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "../../../web/src/plugins/base/mail/states"
-import { showBookInUpperRow, stageAboveLower } from "../../../web/src/plugins/base/window/lower-row"
+import { openInUpperRow, stageAboveLower } from "../../../web/src/plugins/base/window/lower-row"
 import { NO_STAGE } from "../../../web/src/store/dialogs"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../../sample-books"
@@ -127,7 +127,7 @@ test("下の段の「開く」: 上の段を行き先のブックのブックス
   run("s1", "mailbox-open")
   const mailbox = of(MAILBOX)
   const other = SAMPLE_BOOKS[1]?.id ?? ""
-  const stage = showBookInUpperRow(store.actions, () => store.state.getState().window, mailbox, other)
+  const stage = openInUpperRow(store.actions, () => store.state.getState().window, mailbox, { to: "book", book: other })
   expect(stage).not.toBe(NO_STAGE)
   const added = win().screens.find(s => s.stages?.stages.some(st => st.id === stage))?.id
   expect(added).not.toBe(book)
@@ -142,11 +142,11 @@ test("下の段の「開く」を続けても、窓のスクリーンは上の�
   const mailbox = of(MAILBOX)
   const read = () => store.state.getState().window
   const other = SAMPLE_BOOKS[1]?.id ?? ""
-  showBookInUpperRow(store.actions, read, mailbox, other)
+  openInUpperRow(store.actions, read, mailbox, { to: "book", book: other })
   const added = win().screens.find(s => s.stages !== undefined && s.id !== book)?.id
   const count = win().screens.length
   // 見ていた最初のブックへ戻る
-  showBookInUpperRow(store.actions, read, mailbox, SAMPLE_BOOKS[0]?.id ?? "")
+  openInUpperRow(store.actions, read, mailbox, { to: "book", book: SAMPLE_BOOKS[0]?.id ?? "" })
   const value = win().arrangementValue as { screens: string[] }
   expect(value.screens[1]).toBe(mailbox)
   expect([book, added]).not.toContain(value.screens[0])
@@ -161,7 +161,7 @@ test("郵便箱のスクリーンが窓いっぱいなら、「開く」は行�
   const read = () => store.state.getState().window
   expect(run(mailbox, "mailbox-screen-expand")).toBe(true)
   expect(win().arrangement).toBe("@matomezu/base:one-screen")
-  const stage = showBookInUpperRow(store.actions, read, mailbox, SAMPLE_BOOKS[1]?.id ?? "")
+  const stage = openInUpperRow(store.actions, read, mailbox, { to: "book", book: SAMPLE_BOOKS[1]?.id ?? "" })
   expect(stage).not.toBe(NO_STAGE)
   expect(win().arrangement).toBe("@matomezu/base:one-screen")
   expect(win().order.at(-1)).toBe(win().screens.find(s => s.stages?.stages.some(st => st.id === stage))?.id)
@@ -196,7 +196,7 @@ test("チケットを窓いっぱいに見ているときに開くと、チケ�
   // 上の行がブックスクリーンでないので、起点のステージは無い（「開く」1 つ）
   expect(startStage(win(), mailbox)).toBe(NO_STAGE)
   const read = () => store.state.getState().window
-  const stage = showBookInUpperRow(store.actions, read, mailbox, SAMPLE_BOOKS[1]?.id ?? "")
+  const stage = openInUpperRow(store.actions, read, mailbox, { to: "book", book: SAMPLE_BOOKS[1]?.id ?? "" })
   const book = win().screens.find(s => s.stages?.stages.some(st => st.id === stage))?.id ?? ""
   expect(win().arrangementValue).toEqual({ screens: [book, mailbox] })
   expect(win().screens.some(s => s.id === ticket)).toBe(false)

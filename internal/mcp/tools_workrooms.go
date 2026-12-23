@@ -126,6 +126,7 @@ func join(c *conn, args map[string]any) (string, bool) {
 	// AI のプログラムがこの会話の部品を止めていれば、ほかの知らせと同じく答えの次の行に添える
 	if c.joining.StoppedFix != nil {
 		if fix := c.joining.StoppedFix(c.sessionID); fix != "" {
+			c.toldStopped[c.sessionID] = true
 			return string(reply) + "\n" + aiwire.PartsStopped(fix), false
 		}
 	}

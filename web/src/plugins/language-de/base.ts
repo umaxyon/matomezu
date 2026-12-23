@@ -274,6 +274,22 @@ export const DE_BASE = {
   "@matomezu/base:Everything in the trash will be deleted for good": "Alles im Papierkorb wird endgültig gelöscht",
   "@matomezu/base:The folder it was in is gone": "Der ursprüngliche Ordner existiert nicht mehr",
   "@matomezu/base:The folder it was in is in the trash": "Der ursprüngliche Ordner liegt im Papierkorb",
+  "@matomezu/base:Location": "Ort",
+  "@matomezu/base:Deleted book": "Gelöschtes Buch",
+  "@matomezu/base:Deleted folder": "Gelöschter Ordner",
+  "@matomezu/base:Deleted binder": "Gelöschte Mappe",
+  "@matomezu/base:Deleted page": "Gelöschte Seite",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "Es kommt nicht in den Papierkorb (Rückgängig in der Bibliothek holt es zurück)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Notizen und Markierungen am Gelöschten kommen mit Rückgängig nicht zurück",
+  "@matomezu/base:References to it in other books are removed": "Verweise darauf in anderen Büchern werden entfernt",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Damit verknüpfte Einträge wie Favoriten werden gelöscht",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "Die dadurch leere Mappe {name} wird ebenfalls gelöscht",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Verweise in anderen Büchern auf das Verschobene werden entfernt",
   "@matomezu/base:Its print settings go back to the defaults":
     "Die Druckeinstellungen werden auf die Standardwerte zurückgesetzt",
   '@matomezu/base:It will go to "{folder}"': "Es wird nach „{folder}“ verschoben",
@@ -783,7 +799,6 @@ export const DE_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Öffnen Sie {name} in einem Terminal in Ihrem Arbeitsordner mit diesem Befehl",
   "@matomezu/base:Ask the {name} you opened this": "Bitten Sie das geöffnete {name} darum",
-  "@matomezu/base:Open {name} in WSL with {command}": "{name} in WSL öffnen Sie mit {command}",
   "@matomezu/base:Join matomezu": "Tritt matomezu bei",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Nehmen Sie die Beitrittsanfrage an, die auf diesem Bildschirm eintrifft",
@@ -1377,4 +1392,19 @@ export const DE_BASE = {
   "@matomezu/base:Last mail of the tour": "Letzte Post der Tour",
   "@matomezu/base:Open what the mail of the tour points at": "Öffnen, worauf die Post der Tour zeigt",
   "@matomezu/base:Close the work of the tour": "Die Arbeit der Tour abschließen",
+  "@matomezu/base:Ask to allow a change": "Um Erlaubnis für eine Änderung bitten",
+  "@matomezu/base:Check a change to allow": "Eine zu erlaubende Änderung prüfen",
+  "@matomezu/base:Why the AI asks": "Begründung der KI",
+  "@matomezu/base:What happens along with it": "Was dabei noch passiert",
+  "@matomezu/base:What changes": "Was sich ändert (von matomezu mit dem aktuellen Stand verglichen)",
+  "@matomezu/base:Empty value": "(leer)",
+  "@matomezu/base:Switched on": "Ein",
+  "@matomezu/base:Switched off": "Aus",
+  "@matomezu/base:Reason to decline a change": "Grund der Ablehnung (optional, geht an die KI)",
+  "@matomezu/base:Decline the change": "Ablehnen",
+  "@matomezu/base:Allow this change once": "Dieses eine Mal erlauben",
+  "@matomezu/base:Change allowed": "Erlaubt",
+  "@matomezu/base:Change declined": "Abgelehnt",
+  "@matomezu/base:Allow after finishing the edit": "Nach Abschluss der Bearbeitung erlauben",
+  "@matomezu/base:The change was refused": "Die Änderung wurde abgelehnt",
 } as const satisfies Partial<Record<MessageKey, string>>

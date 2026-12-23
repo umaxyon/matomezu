@@ -157,7 +157,7 @@ const DEF_FIELDS = {
     lockedForUser: p,
     permissionScope: p,
     reads: p,
-    readsBooks: p,
+    readsLibrary: p,
     readsPages: p,
     readsSettings: p,
     readsSubjects: p,

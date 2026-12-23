@@ -181,7 +181,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		if !n.Told {
 			report = n.Model
 			joined := h.shortMarkedHeld(h.joinedTextHeld(s, rooms, says.JoinedMax))
-			n.Told, n.JoinedReply = true, h.joinedReplyHeld(id, joined, now)
+			n.Told, n.JoinedReply = true, h.heldReplyHeld(h.checksReplies[id], joined, now)
 			h.participantNotes[id] = n
 			if err := h.putParticipantNotes(); err != nil {
 				n.Told, n.JoinedReply = false, nil
@@ -194,7 +194,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		return strings.Join(notices, "\n")
 	}
 	// 表に無い参加者: 外れた・断られた・キャンセルされた記録があれば、1 度だけ伝える（departure.go）
-	return h.tellDepartureHeld(h.departureOfParticipantHeld(id), says.Subagent)
+	return h.replyDepartureHeld(h.departureOfParticipantHeld(id), says.Subagent, now)
 }
 
 // declinedText は、利用者が参加の要求を断ったと、AI の次の呼び出しの返事で伝える文

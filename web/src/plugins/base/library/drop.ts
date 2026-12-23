@@ -74,14 +74,16 @@ export function clearsOutermostSettings(library: Library, entry: string, drop: D
   if (drop.to !== "folder") return false
   const { catalog } = naming
   const moved = movedWithBinders(catalog, library, entry, drop.into, drop.index, naming, dropCheckIds(library))
-  if (isMoveRefusal(moved)) return false
-  const lost = rowsLosingOutermostSettings(catalog, library, moved.next)
+  return !isMoveRefusal(moved) && losesOutermostSettings(catalog, library, moved.next)
+}
+
+// 書庫が library から next に変わる間に、ステージエントリが持つ設定の項目の値が消えるか（clearsOutermostSettings と、上書きの移動の変わる所が使う）
+export function losesOutermostSettings(catalog: CoreCatalog, library: Library, next: Library): boolean {
+  const lost = rowsLosingOutermostSettings(catalog, library, next)
   if (Object.keys(lost.pages).length > 0 || Object.keys(lost.folders).length > 0) return true
   const holds = (row: { settings?: object }) =>
     Object.keys(row.settings ?? {}).some(id => catalog.settings.get(id)?.holder === "outermost")
-  return Object.values(library.folders).some(
-    row => row.folderRole === "binder" && !moved.next.folders[row.id] && holds(row),
-  )
+  return Object.values(library.folders).some(row => row.folderRole === "binder" && !next.folders[row.id] && holds(row))
 }
 
 // 落とす先に同じ名前の物が在るときに、利用者に確かめる事: 落とす先へ入る物 carried（carriedEntry。名前が重なっている物）、番号を付けた名前 numbered、

@@ -46,14 +46,23 @@ type Options struct {
 	// Answered は、利用者が、許可を求めている AI のプログラムの問いに答えるキーを押すたびに呼ぶ（許した・断ったは分からない。session は今の会話のセッション id、
 	// 分からなければ空）。キーを読むのを止めないよう、別の goroutine で呼ぶ。nil なら呼ばない
 	Answered func(session string)
+	// Newline は、文の改行を、中の AI のプログラムにどのキーで打つか（貼り付けの括弧が届かない OS だけで使う。空なら改行のまま書く）
+	Newline Newline
 	// Replaced は、matomezu run を動かす本体が、起動したあとに入れ替わったか（Hello で答える。中の MCP が、自分の本体と合わせて常駐に添える。nil なら答えない）
 	Replaced func() bool
 }
+
+// Newline は、AI のプログラムのCLIプロンプトで改行になるキー
+type Newline string
+
+// NewlineShiftEnter は、Shift+Enter で改行する
+const NewlineShiftEnter Newline = "shift-enter"
 
 // request は、matomezu run に送る 1 行。Event・Text・Hello のどれか
 type request struct {
 	Event   Event  `json:"event,omitempty"`
 	Host    string `json:"host,omitempty"` // Event を知らせたフックがたどった AI のプログラムのプロセス id（分からなければ空）
+	Turn    string `json:"turn,omitempty"` // Event のターンの id（分からなければ空）。Hello では、フックを聞いたかを訊くターンの id
 	Text    string `json:"text,omitempty"`
 	Session string `json:"session,omitempty"`
 	Clear   string `json:"clear,omitempty"`   // Text の前に打つ、会話を空にするコマンド（空なら空にしない）
@@ -74,6 +83,7 @@ type reply struct {
 	Pending  bool   `json:"clearing,omitempty"` // Hello への答え: 会話のクリアかコンパクトの頼みを待っている
 	Away     bool   `json:"away,omitempty"`     // Hello への答え: 利用者の端末からフォーカスが外れている
 	Replaced bool   `json:"replaced,omitempty"` // Hello への答え: matomezu run の本体が、起動したあとに入れ替わった
+	Missed   bool   `json:"missed,omitempty"`   // Turn のある Hello への答え: そのターンのフックを 1 つも聞いていない
 }
 
 // HelloReply は、Hello の答え
@@ -119,10 +129,17 @@ const BusyWait = 2 * time.Second
 // StartWait は、文を打ってから、ターンが始まったと話しかけのフックが知らせるのを待つ上限
 const StartWait = 5 * time.Second
 
-// Notify は、ソケット socket の matomezu run に、フックの出来事 event（セッション id session、AI のプログラムのプロセス id host）を知らせる
-func Notify(ctx context.Context, socket string, event Event, session, host string) error {
-	_, err := roundTrip(ctx, socket, request{Event: event, Session: session, Host: host})
+// Notify は、ソケット socket の matomezu run に、フックの出来事 event（セッション id session、ターンの id turn、AI のプログラムのプロセス id host）を知らせる
+func Notify(ctx context.Context, socket string, event Event, session, turn, host string) error {
+	_, err := roundTrip(ctx, socket, request{Event: event, Session: session, Turn: turn, Host: host})
 	return err
+}
+
+// TurnMissed は、ソケット socket の matomezu run が、ターン turn のフックを 1 つも聞いていないか（AI のプログラムがフックを動かしていない）。
+// 答えない・分からない（この問いを知らない古い run も）なら偽
+func TurnMissed(ctx context.Context, socket, turn string) bool {
+	got, err := roundTrip(ctx, socket, request{Hello: true, Turn: turn})
+	return err == nil && got.Missed
 }
 
 // Hello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか
@@ -285,7 +302,7 @@ func ownDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	if !st.IsDir() || st.Mode().Perm()&0o077 != 0 || !ownedBySelf(st) {
+	if !st.IsDir() || !onlyMine(dir, st) {
 		return fmt.Errorf("%s is not a folder only this user can use", dir)
 	}
 	return nil

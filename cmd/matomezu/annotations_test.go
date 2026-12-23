@@ -97,8 +97,8 @@ func TestWriteRemovedSeparatesTheCauses(t *testing.T) {
 		"Send them again if they are still needed.",
 		"1 change(s) you sent for the user to apply were removed by the user without applying them",
 		"Do not send them again unless the user asks.",
-		`- book "Plan" (b1), m1`,
-		`- book "Plan" (b1), m2`,
+		`- "Plan" (b1), m1`,
+		`- "Plan" (b1), m2`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in:\n%s", want, text)

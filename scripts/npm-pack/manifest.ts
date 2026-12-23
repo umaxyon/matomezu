@@ -66,7 +66,15 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
 })
 
 /** opencode のプラグインのパッケージに入れるファイル（clients/opencode の中。サーバーの入口 index.ts と TUI の入口 tui.ts、それらが読む物） */
-export const OPENCODE_FILES = ["index.ts", "matomezu.ts", "names.ts", "offscreen.ts", "replaced.ts", "tui.ts"]
+export const OPENCODE_FILES = [
+  "clear.ts",
+  "index.ts",
+  "matomezu.ts",
+  "names.ts",
+  "offscreen.ts",
+  "replaced.ts",
+  "tui.ts",
+]
 
 export const opencodePackageJson = (version: string) => ({
   name: "matomezu-opencode",
@@ -126,7 +134,7 @@ export const pluginSdkPackageJson = (version: string, installed: Record<string, 
   }
 }
 
-/** プラグインの plugin.json の版を、本体の版に合わせる（版が同じままだと、入れ済みのプラグインに更新が届かないため） */
+/** プラグインの plugin.json の版を、本体の版に合わせる（版が同じままだと、入れ済みのプラグインに更新が届かないため。Codex の物は中身から決める: plugin-stamp.ts の withContentVersion） */
 export const withPluginVersion = (pluginJson: string, version: string) => {
   const j = JSON.parse(pluginJson) as { version?: string }
   j.version = version

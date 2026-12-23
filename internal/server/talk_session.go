@@ -197,7 +197,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 	var departed, leftTitle string
 	if !bound && len(candidates) == 0 {
 		leftTitle = h.departedTitleHeld(sessionID)
-		departed = h.tellDepartureHeld(h.departureOfSessionHeld(sessionID), "")
+		departed = h.tellDepartureHeld(h.departureOfSessionHeld(sessionID))
 	}
 	unbound := false
 	if !bound {

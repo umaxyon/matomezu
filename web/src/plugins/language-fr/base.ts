@@ -277,6 +277,22 @@ export const FR_BASE = {
     "Tout le contenu de la corbeille sera supprimé définitivement",
   "@matomezu/base:The folder it was in is gone": "Le dossier où il se trouvait n'existe plus",
   "@matomezu/base:The folder it was in is in the trash": "Le dossier où il se trouvait est dans la corbeille",
+  "@matomezu/base:Location": "Emplacement",
+  "@matomezu/base:Deleted book": "Livre supprimé",
+  "@matomezu/base:Deleted folder": "Dossier supprimé",
+  "@matomezu/base:Deleted binder": "Classeur supprimé",
+  "@matomezu/base:Deleted page": "Page supprimée",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "Il ne va pas dans la corbeille (Annuler dans la bibliothèque le rétablit)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Les notes et marques sur ce qui est supprimé ne reviennent pas avec Annuler",
+  "@matomezu/base:References to it in other books are removed": "Les références dans d'autres livres sont retirées",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Les enregistrements liés, comme les favoris, sont supprimés",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "Le classeur {name}, qui se retrouve vide, est aussi supprimé",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Les références dans d'autres livres à ce qui est déplacé sont retirées",
   "@matomezu/base:Its print settings go back to the defaults":
     "Ses paramètres d'impression reviennent aux valeurs par défaut",
   '@matomezu/base:It will go to "{folder}"': "Il ira dans « {folder} »",
@@ -737,7 +753,6 @@ export const FR_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Dans un terminal ouvert dans votre dossier de travail, ouvrez {name} avec cette commande",
   "@matomezu/base:Ask the {name} you opened this": "Demandez ceci au {name} que vous avez ouvert",
-  "@matomezu/base:Open {name} in WSL with {command}": "Dans WSL, ouvrez {name} avec {command}",
   "@matomezu/base:Join matomezu": "Rejoins matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Acceptez la demande de participation qui arrive sur cet écran",
@@ -1374,4 +1389,19 @@ export const FR_BASE = {
   "@matomezu/base:Last mail of the tour": "Dernier courrier de la visite",
   "@matomezu/base:Open what the mail of the tour points at": "Ouvrir ce que désigne le courrier de la visite",
   "@matomezu/base:Close the work of the tour": "Clôturer le travail de la visite",
+  "@matomezu/base:Ask to allow a change": "Demander l'autorisation d'une modification",
+  "@matomezu/base:Check a change to allow": "Vérifier une modification à autoriser",
+  "@matomezu/base:Why the AI asks": "Raison donnée par l'IA",
+  "@matomezu/base:What happens along with it": "Ce qui se passe en même temps",
+  "@matomezu/base:What changes": "Ce qui change (comparé par matomezu à la valeur actuelle)",
+  "@matomezu/base:Empty value": "(vide)",
+  "@matomezu/base:Switched on": "Activé",
+  "@matomezu/base:Switched off": "Désactivé",
+  "@matomezu/base:Reason to decline a change": "Raison du refus (facultatif, transmise à l'IA)",
+  "@matomezu/base:Decline the change": "Refuser",
+  "@matomezu/base:Allow this change once": "Autoriser cette fois",
+  "@matomezu/base:Change allowed": "Autorisée",
+  "@matomezu/base:Change declined": "Refusée",
+  "@matomezu/base:Allow after finishing the edit": "Autoriser après la fin de la modification",
+  "@matomezu/base:The change was refused": "La modification a été refusée",
 } as const satisfies Partial<Record<MessageKey, string>>

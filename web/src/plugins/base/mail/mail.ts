@@ -12,22 +12,28 @@ import { type Warning, warning } from "../../../core/warnings"
 // 郵便の送り手の種類: アクターの種類（core/actor.ts）の AI と利用者と、matomezu（base が常駐の行う役で足す待ち催促。wait-nudge）
 const SENDER_KINDS = ["ai", "user", "matomezu"] as const satisfies readonly (Actor["kind"] | "matomezu")[]
 
-// 行き先の 2 つの形: ブック・ページ・ページの中の物（見せる物）か、レコード（対象の定義の種類 kind と id）
+// 行き先の 3 つの形: ブックかブックの外のバインダ book（とその中のページ・ページの中の物 ids）、どこに在るかを言わないページ page（とその中の物）、
+// レコード（対象の定義の種類 kind と id）
 const BOOK_PLACE = {
   book: idRef(z.string().min(1)),
   page: idRef(z.string().min(1)).optional(),
   ids: z.array(z.string().min(1)).min(1).optional(),
 }
+const PAGE_PLACE = { page: idRef(z.string().min(1)), ids: BOOK_PLACE.ids }
 const RECORD_PLACE = { kind: z.string().min(1), id: idRef(z.string().min(1)) }
 // 送るアクションの引数の行き先（知らない項目は断る）
-export const PlaceArgSchema = z.union([z.strictObject(BOOK_PLACE), z.strictObject(RECORD_PLACE)])
+export const PlaceArgSchema = z.union([
+  z.strictObject(BOOK_PLACE),
+  z.strictObject(PAGE_PLACE),
+  z.strictObject(RECORD_PLACE),
+])
 
 export const MailSchema = z.object({
   id: z.string().min(1),
   mail: z.string().min(1), // 種類の id
   from: z.string(), // 送り手の名前（AI が付けた、セッションを見分ける名前など）
   sentAt: z.string(), // 届いた時点
-  to: z.union([z.object(BOOK_PLACE), z.object(RECORD_PLACE)]).optional(),
+  to: z.union([z.object(BOOK_PLACE), z.object(PAGE_PLACE), z.object(RECORD_PLACE)]).optional(),
   seenAt: z.string().optional(), // 利用者が郵便を見た時点（無ければ未読）
   visitedAt: z.string().optional(), // 利用者が行き先を見た時点（無ければまだ）
   props: z.unknown(), // 種類ごとの形（種類の props で確かめる）
@@ -44,11 +50,14 @@ export const MailSchema = z.object({
 })
 export type Mail = z.output<typeof MailSchema>
 export type MailSenderKind = Mail["senderKind"]
-// 行き先（どちらかの形）と、その 2 つの形
+// 行き先（どれかの形）と、レコードでない形・レコードの形
 export type MailTo = NonNullable<Mail["to"]>
-export type BookPlace = Extract<MailTo, { book: string }>
+// 行き先がページ・ブック・バインダの物（レコードでない行き先）
+export type StagePlace = Exclude<MailTo, { kind: string }>
 export type RecordPlace = Extract<MailTo, { kind: string }>
 
+// 行き先 to が名指す物の id: レコードか、ブックかバインダか、（それを言わなければ）ページ
+export const placeId = (to: MailTo): string => ("kind" in to ? to.id : "book" in to ? to.book : to.page)
 // 行き先 to がレコードか
 export const isRecordPlace = (to: MailTo): to is RecordPlace => "kind" in to
 

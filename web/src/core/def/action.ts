@@ -18,7 +18,6 @@ import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
 import type { HostRole } from "../hosts"
 import type { Lang, MessageKey } from "../i18n/i18n"
-import type { Books } from "../library"
 import type { WaitLongRole } from "../participant"
 import type { ItemPage } from "../placed"
 import type { Condition, ConditionOf, KeyValuesOf } from "../record-keys"
@@ -123,8 +122,9 @@ export interface ActionContext {
   // base が始めた窓の中だけの書き込みの間に、その窓で行っているか（store だけが入れ、run に届くのは windowOnly のアクションだけ）
   inWindowOnly?: true
   actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
-  // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
-  books?: Readonly<Books>
+  // レコードが対象のアクションが読むだけの書庫（アクションの readsLibrary が答えた物だけ。ほかのアクションには無い）。
+  // "meta" と答えたら、ページメタだけのページと並びの全部（隠しページは除く）。id の並びなら、その物のステージエントリの中身と、それが入っているフォルダ
+  library?: Library
   // レコードが対象のアクションが読むだけの、アクションの reads が答えたレコード（種類の id → id → レコード。ほかの対象のアクションには無い）
   records?: Readonly<Records>
   // レコードが対象のアクションが、索引キーだけ読むと宣言した物（reads の keysOnly。種類の id → id → 索引キーの値。中身は読まない）
@@ -185,7 +185,7 @@ export type Delegated<N> =
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
 // core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・アクター）と、id の振り方を見る。
 // ノーマライズステップ・認可ステップ・編集ロック・フォローステップはかけない（外のアクションの perform が 1 回かける）。
-// 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけのブック・レコード・番号・届いた 1 通など）を渡さない
+// 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけの書庫・レコード・番号・届いた 1 通など）を渡さない
 export interface ActionDelegate {
   // 手元の値 subject に、アクション id を引数 args で行った答え
   perform<S extends DelegatedSubject>(subject: S, id: string, args: unknown): Delegated<DelegatedNext<S>>
@@ -193,7 +193,7 @@ export interface ActionDelegate {
   allows(subject: DelegatedSubject, id: string, args: unknown): boolean
 }
 
-// AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブック book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
+// AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブックかページ book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
 // 変わった・無くなった物の id）・郵便が消えたと記す（removed。cause は消えたわけ: 上限で消えた limit か、利用者が消した user）。
 // 常駐は中を読まずに、そのとおりに残し、失敗と消えたことは次の利用者トリガートークのときに AI に渡す
 export type AIEditTicketChange =
@@ -312,6 +312,9 @@ type WindowStart = { lang: Lang }
 
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
+// 引数と機能台帳から、書庫の読む物を答える関数（同じく、メソッドの形で書く）
+export type LibraryRead = "meta" | { withContents: readonly string[] } | readonly string[]
+type LibraryOfArgs<A> = { libraryOf(args: A, catalog: CoreCatalog): LibraryRead }["libraryOf"]
 // 引数・アクター・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
 type ReadsOfArgs<A> = {
   readsOf(args: A, actor: Actor, on: string | undefined, catalog: CoreCatalog): readonly RecordRead[]
@@ -390,10 +393,12 @@ export interface ActionDef<
   // 無ければ、書庫の全部のページの中身が要る
   // 決まったブックの中身だけを読むか変えるなら、引数からそのブックの id の並びを答える関数を書く。そのブックの中身が在れば窓で行い、ほかのページは中身が無いことがある
   readsPages?: T extends "library" ? "meta" | BooksOfArgs<A> : never
-  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
-  readsSettings?: readonly UserSettingId[]
-  // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
-  readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
+  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）。どの項目を読むかが、ほかのプラグインの定義で決まるなら、
+  // 機能台帳から答える関数を書く
+  readsSettings?: readonly UserSettingId[] | ((catalog: CoreCatalog) => readonly string[])
+  // レコードが対象のアクションが書庫から読むだけの物を、引数と機能台帳から答える（それだけが ctx.library に入る。無ければ書庫を読まない）。
+  // "meta" なら書庫の全部のページメタと並び（withContents なら、それと、その id の物のステージエントリの中身）、id の並びなら、その物のステージエントリの中身だけ
+  readsLibrary?: T extends SubjectId ? LibraryOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
   // AI に見せる引数の形を、機能台帳から組み立てる（設定の項目ごとの値の形・アイコンの一覧など。無ければ args）。受け付けるかは run が確かめる
   describeArgs?(catalog: CoreCatalog): z.ZodType

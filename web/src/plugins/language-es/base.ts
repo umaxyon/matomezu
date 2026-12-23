@@ -275,6 +275,22 @@ export const ES_BASE = {
     "Todo lo de la papelera se eliminará definitivamente",
   "@matomezu/base:The folder it was in is gone": "La carpeta donde estaba ya no existe",
   "@matomezu/base:The folder it was in is in the trash": "La carpeta donde estaba está en la papelera",
+  "@matomezu/base:Location": "Ubicación",
+  "@matomezu/base:Deleted book": "Libro que se elimina",
+  "@matomezu/base:Deleted folder": "Carpeta que se elimina",
+  "@matomezu/base:Deleted binder": "Carpeta de anillas que se elimina",
+  "@matomezu/base:Deleted page": "Página que se elimina",
+  "@matomezu/base:It does not go to the trash (undo in the library brings it back)":
+    "No va a la papelera (Deshacer en la biblioteca lo recupera)",
+  "@matomezu/base:Notes and marks on what is deleted do not come back with undo":
+    "Las notas y marcas de lo eliminado no vuelven al deshacer",
+  "@matomezu/base:References to it in other books are removed": "Se quitan las referencias en otros libros",
+  "@matomezu/base:Records tied to it, such as favorites, are deleted":
+    "Se eliminan los registros vinculados, como los favoritos",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "También se elimina la carpeta de anillas {name}, que queda vacía",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Se quitan las referencias en otros libros a lo que se mueve",
   "@matomezu/base:Its print settings go back to the defaults":
     "Su configuración de impresión vuelve a los valores predeterminados",
   '@matomezu/base:It will go to "{folder}"': 'Irá a "{folder}"',
@@ -732,7 +748,6 @@ export const ES_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "En una terminal en la carpeta donde trabaja, abra {name} con este comando",
   "@matomezu/base:Ask the {name} you opened this": "Pida esto al {name} que ha abierto",
-  "@matomezu/base:Open {name} in WSL with {command}": "En WSL, abra {name} con {command}",
   "@matomezu/base:Join matomezu": "Únete a matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Acepte la solicitud de participación que llega a esta pantalla",
@@ -1364,4 +1379,19 @@ export const ES_BASE = {
   "@matomezu/base:Last mail of the tour": "Último correo del recorrido",
   "@matomezu/base:Open what the mail of the tour points at": "Abrir lo que señala el correo del recorrido",
   "@matomezu/base:Close the work of the tour": "Cerrar el trabajo del recorrido",
+  "@matomezu/base:Ask to allow a change": "Pedir permiso para un cambio",
+  "@matomezu/base:Check a change to allow": "Comprobar un cambio por permitir",
+  "@matomezu/base:Why the AI asks": "Motivo que da la IA",
+  "@matomezu/base:What happens along with it": "Qué ocurre además",
+  "@matomezu/base:What changes": "Qué cambia (matomezu lo compara con el valor actual)",
+  "@matomezu/base:Empty value": "(vacío)",
+  "@matomezu/base:Switched on": "Activado",
+  "@matomezu/base:Switched off": "Desactivado",
+  "@matomezu/base:Reason to decline a change": "Motivo del rechazo (opcional, se envía a la IA)",
+  "@matomezu/base:Decline the change": "Rechazar",
+  "@matomezu/base:Allow this change once": "Permitir esta vez",
+  "@matomezu/base:Change allowed": "Permitido",
+  "@matomezu/base:Change declined": "Rechazado",
+  "@matomezu/base:Allow after finishing the edit": "Permitir al terminar la edición",
+  "@matomezu/base:The change was refused": "Se rechazó el cambio",
 } as const satisfies Partial<Record<MessageKey, string>>

@@ -7,6 +7,7 @@
 
 import { talkActions } from "../core/annotation"
 import { assetsInUse, pagesUsingAsset } from "../core/assets"
+import type { CoreCatalog } from "../core/core-catalog"
 import { enumValuesOf } from "../core/enum"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
@@ -27,10 +28,12 @@ import {
   listedWorkroomsOf,
   participantLapsesAt,
   restoreSettings,
+  type Settings,
   settingsWithMappingChangesCleared,
   settingsWithPluginsOff,
   updateCheckOn,
   userNameOf,
+  userSetting,
   visitorSettings,
   WAKE_REACH,
 } from "../core/settings"
@@ -38,6 +41,7 @@ import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
 import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
+import { proposableSettings } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import {
@@ -237,9 +241,20 @@ const UI_EXPORTS = uiExports()
 
 ;(globalThis as { matomezuAiCatalog?: () => string }).matomezuAiCatalog = () => JSON.stringify(aiCatalog(assembled))
 
-// AI が読む設定（MCP 公開ツールの read_settings）: 残した設定から、利用者だけが変える項目と機能台帳に無い項目を除き、値が無いか形に合わない項目は既定にする
+// AI に見せる設定に、AI が利用者に頼める項目（base の proposable）の今の値を足した物
+const settingsForAI = (catalog: CoreCatalog, settings: Settings): Settings => ({
+  ...aiSettings(catalog, settings),
+  ...Object.fromEntries(
+    proposableSettings(catalog).flatMap(d => {
+      const value = userSetting(catalog, settings, d.id)
+      return value === undefined ? [] : [[d.id, value]]
+    }),
+  ),
+})
+
+// AI が読む設定（MCP 公開ツールの read_settings。頼める項目の今の値も）: 残した設定から、利用者だけが変える項目と機能台帳に無い項目を除き、値が無いか形に合わない項目は既定にする
 ;(globalThis as { matomezuReadSettings?: (settings: string) => string }).matomezuReadSettings = settings =>
-  JSON.stringify(aiSettings(assembled.catalog.core, restoreSettings(JSON.parse(settings))))
+  JSON.stringify(settingsForAI(assembled.catalog.core, restoreSettings(JSON.parse(settings))))
 
 // ビジターの窓に渡す設定: 残した設定 settings のうち、ビジターの窓に値を渡す項目の値だけ
 ;(globalThis as { matomezuVisitorSettings?: (settings: string) => string }).matomezuVisitorSettings = settings =>
@@ -614,8 +629,8 @@ const UI_EXPORTS = uiExports()
   args,
 ) => actionIdPathsOf(assembled, action, args)
 
-// アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
-// 引数が形に合わなければ空）と、書庫からは名前だけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く
+// アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、中身を読む物の id（entries。アクションの readsLibrary が引数 args〈JSON〉から答えた並び。
+// 引数が形に合わなければ空）と、書庫からはページメタだけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとページを渡すかを決めるのに引く
 ;(globalThis as { matomezuActionNeeds?: (action: string, args: string) => string }).matomezuActionNeeds = (
   action,
   args,
