@@ -68,8 +68,8 @@ export const ZH_TW_MODEL_TRIAL = {
   "@matomezu/model-trial:Add up the numbers (model trial)": "對數字求和（模型測試）",
   "@matomezu/model-trial:The trial could not start": "無法開始測試",
   "@matomezu/model-trial:Start the trial?": "要開始測試嗎？",
-  "@matomezu/model-trial:It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
-    "大約需要 5 到 10 分鐘，並會消耗此 AI 的使用額度。提問的回答和確認由畫面代你完成。結束後會清空此 AI 的對話。請保持此視窗開啟。",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+    "大約需要 1 到 3 分鐘（AI 卡住時會更久），並會消耗此 AI 的使用額度。提問的回答和確認由畫面代你完成。結束後會清空此 AI 的對話。請保持此視窗開啟。",
   "@matomezu/model-trial:Cancel": "取消",
   "@matomezu/model-trial:Start": "開始",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "測試中（{at} / {all}）：{item}",

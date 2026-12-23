@@ -71,8 +71,8 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:Add up the numbers (model trial)": "수를 합산하기(모델 시험)",
   "@matomezu/model-trial:The trial could not start": "시험을 시작하지 못했습니다",
   "@matomezu/model-trial:Start the trial?": "시험을 시작할까요?",
-  "@matomezu/model-trial:It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
-    "5~10분 정도 걸리며 이 AI의 사용 한도를 씁니다. 질문에 대한 답과 OK는 화면이 대신합니다. 끝나면 이 AI의 대화를 비웁니다. 이 창은 열어 두세요.",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+    "1~3분 정도(AI가 막히면 더 오래) 걸리며 이 AI의 사용 한도를 씁니다. 질문에 대한 답과 OK는 화면이 대신합니다. 끝나면 이 AI의 대화를 비웁니다. 이 창은 열어 두세요.",
   "@matomezu/model-trial:Cancel": "취소",
   "@matomezu/model-trial:Start": "시작",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "시험 중({at} / {all}): {item}",

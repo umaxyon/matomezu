@@ -182,7 +182,7 @@ function StartFooter({ chosen, onClose }: { chosen: Candidate; onClose: () => vo
       <Footer
         title={t("Start the trial?")}
         text={t(
-          "It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
+          "It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
         )}
         close={t("Cancel")}
         onClose={onClose}

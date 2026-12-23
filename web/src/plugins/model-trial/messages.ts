@@ -104,10 +104,10 @@ export const MODEL_TRIAL_MESSAGES = defineMessages({
   "Add up the numbers (model trial)": { en: "Add up the numbers (model trial)", ja: "数を合計する（モデル試験）" },
   "The trial could not start": { en: "The trial could not start", ja: "試験を始められませんでした" },
   "Start the trial?": { en: "Start the trial?", ja: "試験を開始してよいですか？" },
-  "It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+  "It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
     {
-      en: "It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
-      ja: "5〜10 分ほどかかり、この AI の利用枠を使います。質問への答えと OK は、画面があなたの代わりに行います。終わったら、この AI の会話をクリアします。この窓は開いたままにしてください。",
+      en: "It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.",
+      ja: "1〜3 分ほど（AI がつまずくと、もっと長く）かかり、この AI の利用枠を使います。質問への答えと OK は、画面があなたの代わりに行います。終わったら、この AI の会話をクリアします。この窓は開いたままにしてください。",
     },
   Cancel: { en: "Cancel", ja: "やめる" },
   Start: { en: "Start", ja: "開始する" },

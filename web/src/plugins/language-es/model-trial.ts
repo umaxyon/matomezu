@@ -72,8 +72,8 @@ export const ES_MODEL_TRIAL = {
   "@matomezu/model-trial:Add up the numbers (model trial)": "Sumar los números (prueba de modelo)",
   "@matomezu/model-trial:The trial could not start": "No se pudo iniciar la prueba",
   "@matomezu/model-trial:Start the trial?": "¿Iniciar la prueba?",
-  "@matomezu/model-trial:It takes about 5 to 10 minutes and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
-    "Tarda de 5 a 10 minutos y consume el límite de uso de esta IA. La pantalla responde a las preguntas y da el visto bueno por usted. Al terminar, se pide a la IA que borre su conversación. Mantenga abierta esta ventana.",
+  "@matomezu/model-trial:It takes about 1 to 3 minutes, longer if the AI gets stuck, and uses the usage limit of this AI. The screen answers questions and gives the OK in your place. When it ends, this AI is asked to clear its conversation. Keep this window open.":
+    "Tarda de 1 a 3 minutos, o más si la IA se atasca, y consume el límite de uso de esta IA. La pantalla responde a las preguntas y da el visto bueno por usted. Al terminar, se pide a la IA que borre su conversación. Mantenga abierta esta ventana.",
   "@matomezu/model-trial:Cancel": "Cancelar",
   "@matomezu/model-trial:Start": "Iniciar",
   "@matomezu/model-trial:On trial ({at} / {all}): {item}": "En prueba ({at} / {all}): {item}",
