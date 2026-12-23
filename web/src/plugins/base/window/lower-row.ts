@@ -5,7 +5,7 @@
 import type { ScreenId } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { screenOfStage, type WindowState } from "../../../core/window"
-import type { Actions } from "../../../store/actions"
+import type { Actions, OpenTo } from "../../../store/actions"
 import { SCREEN_REFUSED } from "../../../store/actions"
 import {
   arrangementValueIn,
@@ -98,19 +98,19 @@ export function stageAboveLower(
   return NO_STAGE
 }
 
-// 下の行のスクリーン below から、ブック book を窓に出す（下の行の「開く」）: 上の行の物（ブックスクリーンでも、ほかのスクリーンでも）を、
-// そのブックのブックスクリーン（開いていなければ新しく開く）に替え、替えた物は開いたまま見えなくなる。下の行はそのまま。
+// 下の行のスクリーン below から、開く物 to を窓に出す（下の行の「開く」）: 上の行の物（ブックスクリーンでも、ほかのスクリーンでも）を、
+// 開く物のブックスクリーン（開いていなければ新しく開く）に替え、替えた物は開いたまま見えなくなる。下の行はそのまま。
 // 上下に並んでいなければ、窓に出すだけ。出したステージの id を返す（出せなければ NO_STAGE）
-export function showBookInUpperRow(
-  store: Pick<Actions, "showBookStage" | "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">,
+export function openInUpperRow(
+  store: Pick<Actions, "openToStage" | "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">,
   readWindow: () => WindowState,
   below: string,
-  book: string,
+  to: OpenTo,
 ): string {
   const was = readWindow()
   const rows = splitOf(was.screens, was.arrangementValue)
   const upper = rows.find(id => id !== below)
-  const stage = store.showBookStage(book)
+  const stage = store.openToStage(to, NO_STAGE)
   if (stage === NO_STAGE || upper === undefined || !rows.includes(below)) return stage
   const added = screenOfStage(readWindow(), stage)?.id
   if (added === undefined || added === upper) return stage

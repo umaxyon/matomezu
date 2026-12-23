@@ -76,7 +76,7 @@ export function useShowMailPlaceInWindow(): (mail: Mail) => void {
     mail => {
       const to = placeNow(mail, read())
       if (!to || isRecordPlace(to)) return
-      const target = actions.showBookStage(to.book)
+      const target = actions.openToStage({ to: "book", book: to.book }, NO_STAGE)
       if (target === NO_STAGE) return
       showPlaceAt(target, mail)
       if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })
