@@ -1,6 +1,7 @@
 // フッタメニューから囲む: 囲みの種類のボタンを押すと、紙の上を縦に引いて範囲を決める間に入り（ステージごとのプラグイン状態 FRAME_DRAW）、
 // 離すと、範囲の触れたシーケンスステップを囲む（何も触れなければ、空の囲みを置く）。引くのはビュー、囲む所はここで決める。
-// もう一度押すか Escape でやめる。ほかのページ・ほかの道具・背景編集モードでは効かない（状態は消さずに、読む側で見分ける）
+// もう一度押すか Escape でやめる。別の事（ほかのページ・背景編集モード・字を書く・鳥ツール）を始めると終わり（view/useFrameDraw）、
+// ハンドで紙をずらす間は効かずに残る
 import type { CommandContext, StageView } from "../../../plugin-api"
 import { NO_STATE, NOT_EDITING } from "../../../plugin-api"
 import { STEP_ADD, STEP_WRAP } from "./actions"
@@ -32,6 +33,15 @@ export const frameDrawn = (
   stage.editing === NOT_EDITING
     ? drawn.kind
     : undefined
+
+// 別の事を始めたので、引く間を終えるか（ハンドの間は残す）
+export const drawEnds = (
+  drawn: FrameDraw,
+  stage: Pick<StageView, "tool" | "edits" | "editing">,
+  page: string,
+): boolean =>
+  drawn !== NO_STATE &&
+  frameDrawn(drawn, stage.tool === "@matomezu/base:hand" ? { ...stage, tool: EDIT_TOOL.id } : stage, page) === undefined
 
 const drawnAt = (ctx: CommandContext): FrameKind | undefined => {
   const open = sequenceAt(ctx)
