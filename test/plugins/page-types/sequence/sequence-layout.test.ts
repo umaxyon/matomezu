@@ -25,7 +25,7 @@ const of = (names: string[], steps: Step[]): Sequence => ({
   steps,
 })
 const lay = (data: Sequence, more: Partial<LayoutOptions> = {}) =>
-  layoutSequence(data, { paper: PAPER, grow: NO_GROW, numbers: false, ...more })
+  layoutSequence(data, { paper: PAPER, grow: NO_GROW, numbers: false, figureSize: () => ({ w: 60, h: 56 }), ...more })
 // 矢印を上から 100・200… に置いたときの処理バー
 const bars = (steps: Step[]) =>
   barsOf(
@@ -238,4 +238,21 @@ test("名前の箱は 1 行 10 字で折り返し、改行も行にする。3 �
     h: head("字".repeat(30)).h,
     w: head("字".repeat(30)).w,
   })
+})
+
+test("絵の形は、絵の下に名前を置いて自分の高さのまま。箱どうしは高さがそろい、下の端はどれも同じで、縦の線はそこから始まる", () => {
+  const data = of(["a", "b", "c"], [call("1", "a", "b")])
+  const [a, b, c] = data.lifelines as [Sequence["lifelines"][0], Sequence["lifelines"][0], Sequence["lifelines"][0]]
+  const l = lay({
+    ...data,
+    lifelines: [{ ...a, figure: { shape: "x" } }, b, { ...c, caption: "とても長い名前なので折り返す箱" }],
+  })
+  const [pic, box, tall] = l.heads
+  expect(new Set(l.heads.map(h => h.y + h.h)).size).toBe(1)
+  expect(box?.h).toBe(tall?.h)
+  expect(pic?.y).toBe(MARGIN)
+  expect(pic?.figure?.rect).toMatchObject({ y: MARGIN, w: 60, h: 56 })
+  expect(pic?.text.y).toBe(MARGIN + 56)
+  expect(box?.figure).toBeUndefined()
+  expect(l.rows[0]!.top).toBeGreaterThan(pic!.y + pic!.h)
 })

@@ -19,6 +19,7 @@ import {
   unwrapStep,
   wrapSteps,
 } from "./edit"
+import { FigureSchema, figureProblem } from "./figure"
 import { overflowOf } from "./fit"
 import { kit } from "./kit"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
@@ -222,7 +223,7 @@ export const STEP_WRAP = kit.defineAction({
   id: "step-wrap",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Put steps that follow one another in the same place of a sequence diagram into a new loop, opt or alt, where they are (their ids stay). caption is how often or on what condition; an alt takes them into its first section, with that caption, and gets an empty second one. Returns the id of the new step in step. Refused if the steps do not follow one another in the same place, or the diagram would not fit on the paper.",
+    "Put steps that follow one another in the same place of a sequence diagram into a new loop, opt or alt, where they are (their ids stay). caption is how often or on what condition; an alt takes them into its first section, with that caption, and gets an empty second one. Returns the id of the new step in step, and those of the sections of an alt in sections. Refused if the steps do not follow one another in the same place, or the diagram would not fit on the paper.",
   title: "Wrap steps",
   target: "page",
   args: z.strictObject({
@@ -245,7 +246,7 @@ export const STEP_WRAP = kit.defineAction({
     )
     if (!wrapped) return { declined: "steps: they do not follow one another in the same place" }
     const next = open.put({ ...data, steps: wrapped.steps })
-    return "declined" in next ? next : { next, result: { step: wrapped.id } }
+    return "declined" in next ? next : { next, result: { step: wrapped.id, sections: wrapped.sections } }
   },
 })
 
@@ -304,7 +305,7 @@ export const LIFELINE_ADD = kit.defineAction({
   id: "lifeline-add",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Add a lifeline (one who takes part) to a sequence diagram, at index from the left (the right end without it). Returns its id in lifeline. Refused if index is past the end or the diagram would not fit on the paper.",
+    "Add a lifeline (one who takes part) to a sequence diagram, at index from the left (the right end without it). figure draws a picture with the name under it instead of a box. Returns its id in lifeline. Refused if index is past the end or the diagram would not fit on the paper.",
   title: "Add lifeline",
   target: "page",
   args: z.strictObject({
@@ -312,11 +313,14 @@ export const LIFELINE_ADD = kit.defineAction({
     caption: nameText(),
     icon: enumRef(LIFELINE_ICON_ID).optional(),
     color: ColorSchema.optional(),
+    figure: FigureSchema.optional(),
   }),
   permissionScope: "page",
   run: (page, { index, ...rest }, ctx) => {
     const open = openSequence(page, ctx.catalog)
     if ("declined" in open) return open
+    const problem = rest.figure ? figureProblem(ctx.catalog, rest.figure) : null
+    if (problem !== null) return { declined: problem }
     const { data } = open
     const at = index ?? data.lifelines.length
     if (at > data.lifelines.length) return { declined: `index ${at} is past the end` }
@@ -331,7 +335,7 @@ export const LIFELINE_UPDATE = kit.defineAction({
   id: "lifeline-update",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Change a lifeline of a sequence diagram: its name (caption), its icon and the color of its box (null removes them). Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
+    "Change a lifeline of a sequence diagram: its name (caption), its figure (a picture with the name under it instead of a box; null for the box), the icon in the box, and the color of the box or of the shape (a service icon keeps its own colors). null removes them. Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
   title: "Update lifeline",
   target: "page",
   args: z.strictObject({
@@ -339,6 +343,7 @@ export const LIFELINE_UPDATE = kit.defineAction({
     caption: nameText().optional(),
     icon: enumRef(LIFELINE_ICON_ID).nullable().optional(),
     color: ColorSchema.nullable().optional(),
+    figure: FigureSchema.nullable().optional(),
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {
@@ -346,15 +351,19 @@ export const LIFELINE_UPDATE = kit.defineAction({
     if ("declined" in open) return open
     const { data } = open
     if (!data.lifelines.some(l => l.id === args.lifeline)) return { declined: noLifeline(args.lifeline) }
+    const problem = args.figure ? figureProblem(ctx.catalog, args.figure) : null
+    if (problem !== null) return { declined: problem }
     const lifelines = data.lifelines.map(l => {
       if (l.id !== args.lifeline) return l
       const icon = args.icon === null ? undefined : (args.icon ?? l.icon)
       const color = args.color === null ? undefined : (args.color ?? l.color)
+      const figure = args.figure === null ? undefined : (args.figure ?? l.figure)
       return {
         id: l.id,
         caption: args.caption ?? l.caption,
         ...(icon === undefined ? {} : { icon }),
         ...(color === undefined ? {} : { color }),
+        ...(figure === undefined ? {} : { figure }),
       }
     })
     const next = open.put({ ...data, lifelines })

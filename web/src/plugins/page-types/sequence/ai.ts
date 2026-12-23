@@ -35,6 +35,7 @@ export function sequenceAiBrokenWords(catalog: CoreCatalog, page: ItemPage): AiB
 // 物の種類ごとの描く色（SequenceView.module.css と同じ）
 const KINDS = {
   lifeline: { fill: "var(--sequence-name-fill)", text: "var(--sequence-name-text)", line: "var(--sequence-line)" },
+  figure: { text: "var(--sequence-text)" }, // 箱の代わりに絵を描くライフライン（名前は紙の上）
   arrow: { text: "var(--sequence-text)", line: "var(--sequence-arrow)" },
   block: { text: "var(--sequence-text)", line: "var(--sequence-line)" },
   remark: { fill: "var(--sequence-remark-fill)", text: "var(--sequence-remark-text)" },
@@ -44,7 +45,11 @@ export function sequenceAiColors(catalog: CoreCatalog, page: ItemPage, setting: 
   const laid = laidOf(catalog, page)
   const painted = laid
     ? [
-        ...laid.heads.map(h => ({ id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} })),
+        ...laid.heads.map(h =>
+          h.figure
+            ? { id: h.id, kind: "figure", own: {} }
+            : { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} },
+        ),
         ...laid.arrows.map(a => ({ id: a.id, kind: "arrow", own: {} })),
         ...laid.blocks.map(b => ({ id: b.id, kind: "block", own: {} })),
         ...laid.remarks.map(r => ({ id: r.id, kind: "remark", own: {} })),

@@ -1,5 +1,6 @@
 // シーケンス図のアイコン: ページのタイプ（matomezu のアイコンと同じ、24 の四角の固定色）・編集の道具（鉛筆）・ライフラインの絵（24 の四角の中に、字の色の線で描く）
 import type { ReactNode } from "react"
+import { DRAW_ALT, DRAW_LOOP, DRAW_OPT } from "./frame-draw"
 import { ICON_CLOUD, ICON_DATABASE, ICON_PERSON, ICON_SCREEN, ICON_SERVER } from "./lifeline-icon"
 import { EDIT_TOOL } from "./tools"
 
@@ -67,4 +68,27 @@ export const LIFELINE_PICTURES = {
     </>,
   ),
   [ICON_CLOUD.id]: drawn(<path d="M7 19a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.26A3.9 3.9 0 0 1 17.5 19z" />),
+}
+
+// フッタメニューの、囲みの種類のボタンの絵（ツールボックスの絵と同じ大きさと線の太さ）
+const framed = (children: ReactNode) => (
+  <svg
+    viewBox="0 0 24 24"
+    width="20"
+    height="20"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    {children}
+  </svg>
+)
+export const FRAME_ICONS = {
+  [DRAW_LOOP.id]: framed(<path d="M8.8 10.2a3.8 3.8 0 1 1-.4 3.2M8.5 7.6v2.8h2.8" />),
+  [DRAW_OPT.id]: framed(<path d="M9.8 9.8a2.2 2.2 0 1 1 3.3 1.9c-.7.4-1.1.8-1.1 1.6M12 16.2h.01" />),
+  [DRAW_ALT.id]: framed(<path d="M3 12h18" strokeDasharray="2.6 2.6" />),
 }

@@ -26,11 +26,13 @@ import {
   useCoreCatalog,
   useMessages,
   usePerform,
+  usePluginState,
+  useResetPluginState,
   useShownPage,
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import { growOf, NO_DRAFT, NO_GROW, pageContext, whenPerformed } from "../../../base"
+import { ART_TOKENS, growOf, NO_DRAFT, NO_GROW, pageContext, whenPerformed } from "../../../base"
 import {
   NO_SWATCHES,
   NO_WRITING,
@@ -50,8 +52,9 @@ import {
   useSearchOpen,
   useSwatches,
 } from "../../../base/ui"
-import { LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE } from "../actions"
+import { LIFELINE_MOVE, LIFELINE_UPDATE, STEP_ADD, STEP_MOVE, STEP_UPDATE, STEP_WRAP } from "../actions"
 import { ARROW_ADD, fitRefusal, LIFELINE_NEW } from "../commands"
+import { emptyFrame, enclosed, FRAME_DRAW, type FrameKind, frameDrawn } from "../frame-draw"
 import { SEQUENCE_DRAFT, SEQUENCE_EDIT_COMMIT, SEQUENCE_EDIT_KEY_SCOPE, writingCaption } from "../in-place"
 import { kit } from "../kit"
 import { laidArea, laidPage, SELF_H, type Slot } from "../layout"
@@ -103,11 +106,12 @@ export function SequenceView() {
   )
 }
 
-// 動かしている物: 名前の箱・シーケンスステップ・選んだ矢印の端・縦の線の＋から引く矢印
+// 動かしている物: 名前の箱・シーケンスステップ・選んだ矢印の端・縦の線の＋から引く矢印・囲む範囲（id は囲みの種類、at は引き始めた所）
 type Press =
   | { kind: "lifeline" | "step"; id: string }
   | { kind: "end"; id: string; end: "from" | "to" }
   | { kind: "pull"; id: string; slot: Slot }
+  | { kind: "frame"; id: FrameKind; from: Point }
 
 const Body = memo(function Body({
   stage,
@@ -143,7 +147,10 @@ const Body = memo(function Body({
   const data = sequenceOf(page)
   const usingEdit = stage.tool === EDIT_TOOL.id
   const selected = data && selectedIn(data, stage.selection)
-  const swatches = useSwatches(usePageTheme(), NAME_FILL) // 色のスタンドに並べる色
+  const drawn = frameDrawn(usePluginState(kit, FRAME_DRAW), stage, page?.id ?? NO_PAGE) // 引いて置く囲みの種類
+  const endDraw = useResetPluginState(kit, FRAME_DRAW)
+  const figured = selected?.kind === "lifeline" && selected.lifeline.figure !== undefined
+  const swatches = useSwatches(usePageTheme(), figured ? ART_TOKENS[0] : NAME_FILL) // 色のスタンドに並べる色
   const writing = writingCaption({ stage }) && selected !== undefined
   const caption = useInPlaceInput(kit, SEQUENCE_DRAFT, {
     target: selected?.id ?? NO_WRITING,
@@ -211,6 +218,27 @@ const Body = memo(function Body({
       setEditing(ADDED_EDIT)
     })
   }
+  // 引いた範囲を囲む（何にも触れていなければ、空の囲みを置く）。続けて字を書き始める
+  const enclose = (kind: FrameKind, y1: number, y2: number) => {
+    const to = enclosed(data, laid, y1, y2)
+    if (!to) return
+    endDraw()
+    const write = (id: string | undefined) => {
+      if (!id) return
+      select([id])
+      setEditing(ADDED_EDIT)
+    }
+    if ("steps" in to) {
+      const done = perform(STEP_WRAP.id, { steps: to.steps, kind }, { page: pageId })
+      if (!done.ok) return refused(done)
+      return whenPerformed(done, made => write(made.sections[0] ?? made.step))
+    }
+    const { into, index } = to.slot
+    const args = { ...(into === undefined ? {} : { into }), index, steps: [emptyFrame(kind)] }
+    const done = perform(STEP_ADD.id, args, { page: pageId })
+    if (!done.ok) return refused(done)
+    whenPerformed(done, made => write(made.steps[0]?.sections?.[0]?.id ?? made.steps[0]?.id))
+  }
   const pull = (from: string, to: string, slot: Slot) =>
     add({
       ...(slot.into === undefined ? {} : { into: slot.into }),
@@ -224,7 +252,9 @@ const Body = memo(function Body({
     dragging?.kind === "end" || dragging?.kind === "pull" ? lifelineAt(laid.heads, dragging.at.x) : undefined
   drag.onDrop.current = (id, at) => {
     dropped.current = true
-    if (press?.kind === "lifeline") {
+    if (press?.kind === "frame") {
+      if (drawn) enclose(drawn, press.from.y, at.y) // 引く間に Escape でやめたら、何もしない
+    } else if (press?.kind === "lifeline") {
       const index = lifelineIndexAt(laid.heads, id, at.x)
       if (index !== data.lifelines.findIndex(l => l.id === id))
         told(perform(LIFELINE_MOVE.id, { lifeline: id, index }, { page: pageId }))
@@ -269,7 +299,7 @@ const Body = memo(function Body({
   const heads = laid.heads
   const top = heads[0] ? heads[0].y + heads[0].h : 0
   const last = heads.at(-1)
-  const idle = usingEdit && !dragging && !writing && !searching && stage.editing === NOT_EDITING
+  const idle = usingEdit && !drawn && !dragging && !writing && !searching && stage.editing === NOT_EDITING
   const at = hits.find(h => h.id === selected?.id)
   const arrow =
     selected?.kind === "step" && isArrow(selected.step) ? laid.arrows.find(a => a.id === selected.id) : undefined
@@ -283,6 +313,9 @@ const Body = memo(function Body({
       : dragging?.kind === "end" && arrow
         ? { x: dragging.end === "from" ? arrow.x2 : arrow.x1, y: arrow.y }
         : null
+  const range = dragging?.kind === "frame" && drawn ? { y1: dragging.from.y, y2: dragging.at.y } : undefined
+  const caught = range && enclosed(data, laid, range.y1, range.y2)
+  const line = slot ?? (caught && "slot" in caught ? caught.slot : undefined)
   const dropX = dragging?.kind === "lifeline" ? lifelineDropX(heads, dragging.id, dragging.at.x) : undefined
   return (
     <>
@@ -388,13 +421,44 @@ const Body = memo(function Body({
       )}
       {target &&
         heads.flatMap(h => (h.id === target ? [<div key={h.id} className={styles.target} style={box(h)} />] : []))}
-      {slot && (
+      {line && (
         <div
           data-drop-line
           className={styles.dropLine}
-          style={{ left: laid.extent.x, top: slot.y - 1, width: laid.extent.w, height: 3 }}
+          style={{ left: laid.extent.x, top: line.y - 1, width: laid.extent.w, height: 3 }}
         />
       )}
+      {drawn && (
+        <div
+          className={styles.drawArea}
+          data-draw-area
+          onPointerDown={e => {
+            if (e.button !== 0) return
+            const el = e.currentTarget
+            const r = el.getBoundingClientRect()
+            const k = el.offsetWidth / Math.max(1, r.width)
+            const from = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k }
+            begin(e, { kind: "frame", id: drawn, from }, from)
+          }}
+        />
+      )}
+      {range && dragging?.kind === "frame" && (
+        <div
+          className={styles.range}
+          style={box({
+            x: Math.min(dragging.from.x, dragging.at.x),
+            y: Math.min(range.y1, range.y2),
+            w: Math.abs(dragging.at.x - dragging.from.x),
+            h: Math.abs(range.y2 - range.y1),
+          })}
+        />
+      )}
+      {caught &&
+        "steps" in caught &&
+        caught.steps.flatMap(id => {
+          const r = frameOf(laid, hits, id)
+          return r ? [<div key={id} data-caught={id} className={styles.selected} style={box(r)} />] : []
+        })}
       {dropX !== undefined && (
         <div
           data-drop-line

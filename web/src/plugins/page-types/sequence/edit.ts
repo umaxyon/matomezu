@@ -106,7 +106,7 @@ export function wrapSteps(
   ids: readonly string[],
   as: { kind: BlockKind | "alt"; caption: string },
   makeId: () => string,
-): { steps: Step[]; id: string } | undefined {
+): { steps: Step[]; id: string; sections: string[] } | undefined {
   const places = ids.map(id => placeOf(steps, id))
   const first = places[0]
   if (!first || places.some(p => !p || p.into !== first.into)) return undefined
@@ -114,6 +114,7 @@ export function wrapSteps(
   const start = order[0]
   if (start === undefined || order.some((x, i) => x !== start + i)) return undefined
   const id = makeId()
+  const sections = as.kind === "alt" ? [makeId(), makeId()] : []
   const next = withList(steps, first.into, list => {
     const inside = list.slice(start, start + ids.length)
     const outer: Step =
@@ -121,15 +122,14 @@ export function wrapSteps(
         ? {
             kind: "alt",
             id,
-            sections: [
-              { id: makeId(), caption: as.caption, steps: inside },
-              { id: makeId(), caption: "", steps: [] },
-            ],
+            sections: sections.map((x, i) =>
+              i === 0 ? { id: x, caption: as.caption, steps: inside } : { id: x, caption: "", steps: [] },
+            ),
           }
         : { kind: as.kind, id, caption: as.caption, steps: inside }
     return [...list.slice(0, start), outer, ...list.slice(start + ids.length)]
   })
-  return next && { steps: next, id }
+  return next && { steps: next, id, sections }
 }
 
 // 囲み id を外し、中のシーケンスステップをその場に残す（囲みでなければ undefined）

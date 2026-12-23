@@ -46,10 +46,25 @@
 }
 /* 字の組み（行は並べ方が決める。幅の計算と合わせる） */
 .head,
+.figure,
+.under,
 .text,
 .caption,
 .remark,
 .tag,
+/* 囲む範囲を引く間に、紙の上のどこからでも引けるように、全部の上で受ける */
+.drawArea {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+/* 引いている範囲 */
+.range {
+  position: absolute;
+  border: 1px dashed var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 12%, transparent);
+  pointer-events: none;
+}
 .editor {
   position: absolute;
   box-sizing: border-box;
@@ -66,7 +81,7 @@
   white-space: pre;
   user-select: none;
 }
-/* 2 枚目からの名前の箱の上: 前の紙から続く縦の線と処理バーを隠す */
+/* 2 枚目からの名前の箱の上と後ろ: 前の紙から続く縦の線と処理バーを隠す */
 .above {
   position: absolute;
   background: var(--theme-paper);
@@ -81,6 +96,12 @@
   border-radius: 6px;
   background: var(--sequence-name-fill);
   color: var(--sequence-name-text);
+  font-weight: 700;
+  text-align: center;
+}
+/* 箱の代わりの絵と、その下の名前（紙の上に直に描く） */
+.under {
+  color: var(--sequence-text);
   font-weight: 700;
   text-align: center;
 }

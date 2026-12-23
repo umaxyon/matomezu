@@ -230,7 +230,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:background-button",
       "@matomezu/base:print-preview-button",
     ],
-    "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
+    "@matomezu/base:footer-menu-book-tools": [
+      "@matomezu/base:toolbox",
+      "@matomezu/sequence:frame-tools",
+      "@matomezu/base:scrap-tray-button",
+    ],
     "@matomezu/base:footer-menu-end": ["@matomezu/base:control-center-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
@@ -361,7 +365,9 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/sequence:lifeline-context": [
       "@matomezu/sequence:caption-write",
+      "@matomezu/sequence:lifeline-figure",
       "@matomezu/sequence:lifeline-look",
+      "@matomezu/sequence:lifeline-color",
       "@matomezu/sequence:remark-add",
       "-",
       "@matomezu/sequence:delete",

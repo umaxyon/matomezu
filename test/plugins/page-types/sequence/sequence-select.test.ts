@@ -1,5 +1,8 @@
 // シーケンス図の選びと足す所（plugins/page-types/sequence/select.ts）
 import { expect, test } from "bun:test"
+import { NO_GROW } from "../../../../web/src/plugins/base/place/grow"
+import { enclosed } from "../../../../web/src/plugins/page-types/sequence/frame-draw"
+import { layoutSequence } from "../../../../web/src/plugins/page-types/sequence/layout"
 import {
   moveArgs,
   moveFrom,
@@ -56,4 +59,33 @@ test("動かす先の番目は、自分を除いて数える。元の所のす�
   expect(to(3)).toEqual({ index: 2 })
   expect(moveArgs(data, "s3", { index: 0, y: 0 })).toEqual({ index: 0 })
   expect(moveArgs(data, "s1", { into: "ng", index: 0, y: 0 })).toEqual({ into: "ng", index: 0 })
+})
+
+const laid = layoutSequence(data, {
+  paper: { w: 794, h: 1123 },
+  grow: NO_GROW,
+  numbers: false,
+  figureSize: () => ({ w: 60, h: 56 }),
+})
+const row = (id: string) => laid.rows.find(r => r.id === id)!
+const middle = (id: string) => (row(id).top + row(id).bottom) / 2
+const section = (id: string) => laid.blocks.flatMap(b => b.sections).find(s => s.id === id)!
+
+test("引いて囲む物は、触れた物。囲みの途中まで引けば囲みを丸ごと、中だけを引けば中だけ。下から上へ引いても同じ", () => {
+  expect(enclosed(data, laid, middle("s1") - 1, middle("s1") + 1)).toEqual({ steps: ["s1"] })
+  expect(enclosed(data, laid, middle("s1"), middle("s2"))).toEqual({ steps: ["s1", "alt"] })
+  expect(enclosed(data, laid, middle("s2"), middle("s1"))).toEqual({ steps: ["s1", "alt"] })
+  expect(enclosed(data, laid, middle("s2") - 1, middle("s2") + 1)).toEqual({ steps: ["s2"] })
+})
+
+test("分岐の区切りをまたいで引けば、分岐を丸ごと囲む", () => {
+  const ng = section("ng")
+  expect(enclosed(data, laid, middle("s2"), ng.y + ng.h - 1)).toEqual({ steps: ["alt"] })
+})
+
+test("何にも触れなければ、引いた所に一番近い、入れられる所。空の区切りの中なら、その中", () => {
+  const ng = section("ng")
+  expect(enclosed(data, laid, ng.y + ng.headH + 1, ng.y + ng.h - 1)).toMatchObject({ slot: { into: "ng", index: 0 } })
+  const under = row("s3").bottom + 40
+  expect(enclosed(data, laid, under, under + 60)).toMatchObject({ slot: { index: 3 } })
 })
