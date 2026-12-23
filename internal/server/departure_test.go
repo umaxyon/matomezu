@@ -331,3 +331,132 @@ func TestTheConversationHeldByItsProgramAfterAClearIsToldOfTheDeparture(t *testi
 		t.Fatalf("talked = %+v", out)
 	}
 }
+
+// 結果に載せた知らせを確かめると名乗った会話には、外れた事の知らせも、会話に渡ったと確かめるまで渡し直す。答えが来るまでは、次の結果にもターンの始まりにも載せない
+func TestUnheardDepartureOnAReplyIsToldAgain(t *testing.T) {
+	t.Parallel()
+	for name, remembered := range map[string]bool{"the MCP remembers the participant": true, "the MCP restarted": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, _ := joinWorld(t, joinStore(t))
+			id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+			noticeOf(t, s.URL, id)
+			checksRepliesOf(t, s.URL, "100", "SA")
+			windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+			reply := func() string {
+				if remembered {
+					return noticeOf(t, s.URL, id)
+				}
+				return sessionNotice(t, s.URL, "SA")
+			}
+			for i, heard := range []bool{false, true} {
+				told := reply()
+				if !strings.Contains(told, "the user removed you") {
+					t.Fatalf("round %d: notice = %q", i, told)
+				}
+				if n := reply(); n != "" {
+					t.Fatalf("round %d: told again before the answer: %q", i, n)
+				}
+				if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); out.ForAI != "" {
+					t.Fatalf("round %d: a turn told it before the answer: %+v", i, out)
+				}
+				got := repliedOf(t, s.URL, "SA")
+				if len(got.Notices) != 1 || got.Notices[0].Text != told {
+					t.Fatalf("round %d: replied = %+v", i, got)
+				}
+				if heard {
+					answerReplies(t, s.URL, "SA", []string{got.Notices[0].ID}, nil)
+				} else {
+					answerReplies(t, s.URL, "SA", nil, []string{got.Notices[0].ID})
+				}
+			}
+			if n := reply(); n != "" {
+				t.Fatalf("told after it was heard: %q", n)
+			}
+			if got := repliedOf(t, s.URL, "SA"); len(got.Notices) != 0 {
+				t.Fatalf("kept after the answer: %+v", got)
+			}
+		})
+	}
+}
+
+// サブエージェントに伝えたあと、親への結果が会話に渡らなければ、次のターンの始まりが親に 1 度だけ伝える
+func TestTheTurnAfterAnUnheardDepartureTellsTheConversationOnce(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, id)
+	checksRepliesOf(t, s.URL, "100", "SA")
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	_, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.CallSessionHeader: "SA", aiwire.CallSubagentHeader: "C1"})
+	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); !strings.Contains(text, "the user removed you") {
+		t.Fatalf("the subagent was not told: %q", text)
+	}
+	if got := repliedOf(t, s.URL, "SA"); len(got.Notices) != 0 {
+		t.Fatalf("the reply to the subagent waits for an answer: %+v", got)
+	}
+	if n := noticeOf(t, s.URL, id); !strings.Contains(n, "the user removed you") {
+		t.Fatalf("the conversation was not told: %q", n)
+	}
+	answerReplies(t, s.URL, "SA", nil, []string{repliedOf(t, s.URL, "SA").Notices[0].ID})
+	if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") {
+		t.Fatalf("the turn after was not told: %+v", out)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); out.ForAI != "" {
+		t.Fatalf("told twice: %+v", out)
+	}
+	if got := repliedOf(t, s.URL, "SA"); len(got.Notices) != 0 || len(hub.departures) != 0 {
+		t.Fatalf("kept after the turn told it: %+v, %+v", got, hub.departures)
+	}
+}
+
+// 外れたあとにフックが確かめると名乗っても、結果に載せた文の控えを持ち、常駐を起動し直しても残る
+func TestTheHeldDepartureOutlivesTheResident(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	s, _ := joinWorld(t, store)
+	id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, id)
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	checksRepliesOf(t, s.URL, "100", "SA")
+	told := noticeOf(t, s.URL, id)
+	s, _ = joinWorld(t, store)
+	got := repliedOf(t, s.URL, "SA")
+	if len(got.Notices) != 1 || got.Notices[0].Text != told {
+		t.Fatalf("replied = %+v, want %q", got, told)
+	}
+	answerReplies(t, s.URL, "SA", nil, []string{got.Notices[0].ID})
+	if n := sessionNotice(t, s.URL, "SA"); n != told {
+		t.Fatalf("again = %q", n)
+	}
+}
+
+// 参加の要求を断られた会話には、結果に載せた文が渡っていなければ、もう一度だけ起こす。答えを待つ間は起こさない
+func TestUnheardDeclineOnAReplyWakesAgain(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"codex","model":"gpt","env":"wsl-linux","link":"LA","sessionId":"SA","host":"100"}`, map[string]string{aiwire.HostHeader: "100"})
+	var joined Joined
+	if json.Unmarshal([]byte(got), &joined) != nil || !joined.OK {
+		t.Fatalf("join = %s", got)
+	}
+	checksRepliesOf(t, s.URL, "100", "SA")
+	windowPerform(t, s.URL, "@matomezu/base:participant-decline", `{}`, joined.Participant)
+	if n := noticeOf(t, s.URL, joined.Participant); n != declinedText {
+		t.Fatalf("notice = %q", n)
+	}
+	line := hub.OpenWakesWith("100", "", "", WakeLimits{})
+	if w := wakes(hub, line); len(w) != 0 {
+		t.Fatalf("woken before the answer: %q", w)
+	}
+	answerReplies(t, s.URL, "SA", nil, []string{repliedOf(t, s.URL, "SA").Notices[0].ID})
+	if w := wakes(hub, line); len(w) != 1 || !strings.Contains(w[0], "join declined") {
+		t.Fatalf("wakes = %q", w)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); out.ForAI != declinedText {
+		t.Fatalf("the turn was not told: %+v", out)
+	}
+	if w := wakes(hub, line); len(w) != 0 {
+		t.Fatalf("woken after it was told: %q", w)
+	}
+}
