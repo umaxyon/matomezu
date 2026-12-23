@@ -54,7 +54,7 @@ type wakeItem struct {
 	lentTo      int64        // 貸している通り道の番号（0 は貸していない）
 	lentPointer bool         // 貸したのが「届いた」だけの知らせか
 	notBefore   time.Time    // 失敗のあと、次に流せる時点
-	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、知らせた時のアノテーション（wake_awaiting.go）
+	awaited     []awaitedRef // 送り先の AI の応えを待つ物の知らせの、応えを待つアノテーション（wake_awaiting.go）
 	// ここから下は、AI 間メッセージの、送り手と送り先を引く値（leavers.go）
 	envelope string // 封筒の id
 	from     string // 同じホストの AI が送り手なら、その参加者の id
