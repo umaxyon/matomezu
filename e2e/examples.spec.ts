@@ -124,3 +124,33 @@ test("表の作例を描くグラフの作例は、サンプルでその表を�
   await expect(look.locator("[data-example-drawn]").getByText("No Data")).toHaveCount(0)
   await page.screenshot({ path: "test-results/examples-chart.png" })
 })
+
+test("データセットの作例は、サムネイルでは表の全体が枠に収まり、大きく見る所では等倍で、どちらも白紙でなく表が見える", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  await libraryTree(page).getByRole("button", { name: "データセット", exact: true }).first().click()
+  const thumbs = page.locator("[data-example]")
+  await expect(thumbs).toHaveCount(3)
+  await expect(page.getByText("図面に置くチャートの元になる表です")).toBeVisible()
+  const table = thumbs.first().locator("table")
+  await expect(table.getByText("案 A 自社で作る")).toBeVisible()
+  const small = (await table.boundingBox())!
+  expect(small.width).toBeGreaterThan(200)
+  expect(small.width).toBeLessThanOrEqual(240)
+  expect(small.height).toBeLessThanOrEqual(170)
+  await page.screenshot({ path: "test-results/examples-dataset-list.png" })
+
+  await thumbs.first().click()
+  const look = page.locator("[data-example-look]")
+  await expect(look.getByText("図面に置くチャートの元になる表です")).toBeVisible()
+  // 等倍: 行の高さは、データセットのページと同じ 28px
+  await expect(look.getByText("守りやすさ")).toBeVisible()
+  expect((await look.locator("tbody tr").first().boundingBox())!.height).toBeCloseTo(28, 0)
+  await page.screenshot({ path: "test-results/examples-dataset-look.png" })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.screenshot({ path: "test-results/examples-dataset-look-dark.png" })
+})
