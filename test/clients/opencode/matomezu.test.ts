@@ -18,6 +18,7 @@ import {
   talked,
   toolEdited,
   type WatchChild,
+  watchUsage,
   wokenTurn,
   worktreeTurn,
 } from "../../../clients/opencode/matomezu"
@@ -385,4 +386,60 @@ describe("worktree 重複通知", () => {
     worktreeTurn({ sessionID: "child", system })
     expect(system).toEqual([{ type: "text", text: "CHECK" }])
   })
+})
+
+test("opencode は同じ呼び出しの開始と完了を組にし、直近の量とそのモデルの上限を送る", async () => {
+  const { session } = fakeSession()
+  const { p, runs } = fakeProcesses()
+  const model = { id: "test", providerID: "local" }
+  const start = { assistantMessageID: "a", model }
+  const end = {
+    assistantMessageID: "a",
+    tokens: { input: 100, output: 10, reasoning: 3, cache: { read: 500, write: 2 } },
+  }
+  const events = (sessionID: string) => ({
+    async subscribe() {
+      return (async function* () {
+        const location = { directory: "/one" }
+        yield { location, type: "session.step.started", data: { ...start, sessionID } }
+        yield { location, type: "session.step.ended", data: { ...end, sessionID, assistantMessageID: "old" } }
+        yield { location, type: "session.step.ended", data: { ...end, sessionID } }
+        yield {
+          location,
+          type: "session.step.started",
+          data: { ...start, sessionID, model: { ...model, providerID: "other" } },
+        }
+        yield { location, type: "session.step.ended", data: { ...end, sessionID, tokens: { ...end.tokens, input: 1 } } }
+      })()
+    },
+  })
+  const api = {
+    location: { directory: "/one" },
+    session,
+    event: events("usage-root"),
+    model: { list: async () => ({ data: [{ ...model, limit: { context: 49152 } }] }) },
+  }
+  const signal = new AbortController().signal
+  await watchUsage(api, m, signal, p)
+  await watchUsage({ ...api, location: { directory: "/two" } }, m, signal, p)
+  await watchUsage({ ...api, event: events("usage-child"), session: fakeSession("parent").session }, m, signal, p)
+  const args = ["opencode", "hook", "context-use"]
+  expect(runs).toEqual([
+    { args, input: JSON.stringify({ session_id: "usage-root", used: 615, limit: 49152 }) },
+    { args, input: JSON.stringify({ session_id: "usage-root", used: 516 }) },
+  ])
+  await watchUsage(
+    {
+      ...api,
+      model: {
+        list: async () => {
+          throw new Error("unavailable")
+        },
+      },
+    },
+    m,
+    signal,
+    p,
+  )
+  expect(runs[2]?.input).toBe(JSON.stringify({ session_id: "usage-root", used: 615 }))
 })

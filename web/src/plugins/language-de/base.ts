@@ -738,8 +738,8 @@ export const DE_BASE = {
   "@matomezu/base:Decline a participant": "Teilnehmer ablehnen",
   "@matomezu/base:Participation lasts": "Teilnahmedauer",
   "@matomezu/base:Context bar limit": "Grenze der Kontextleiste",
-  "@matomezu/base:The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows":
-    "Die Menge, bei der die Kontextleiste voll ist. Auto: bei Claude Code der Punkt, an dem es selbst zu komprimieren beginnt (die Grenze des Modells, falls nicht gesetzt); bei Codex die von Codex angezeigte Grenze",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "Automatisch verwendet zuerst den eingestellten Schwellenwert für die automatische Komprimierung, dann das Kontextlimit der KI. Ist beides unbekannt, gelten 250K als Richtwert. Die Einstellung ändert nur die Anzeige.",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",
