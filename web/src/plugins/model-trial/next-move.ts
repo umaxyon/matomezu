@@ -1,0 +1,125 @@
+// 試験の次の一手: 進み・呼び出しの記録・AI が作った物を見て、試験を進める窓が次に行う事を答える純粋な関数。AI の自己申告は見ない
+import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
+import { TRIAL_ITEMS, type TrialItem } from "./items"
+import { isRevised, logMarkOf } from "./tasks"
+import { type INTERRUPTIONS, isSwitched, type Running, type Trial } from "./trial"
+
+// 催促するまでの時間と、催促してから諦めるまでの時間（ms）
+const ITEM_TIMES = { nudge: 90_000, giveUp: 90_000 }
+const REVISION_TIMES = { nudge: 240_000, giveUp: 360_000 }
+
+// 窓から見える、試験の今の様子
+export interface TrialSight {
+  now: number // 今の時点（ms）
+  here: boolean // 参加者が、始めたときのワークルームに居るか
+  running: Running // 参加者の今のモデルと effort
+  blocked: boolean // AI の側で止まっているか（許可待ち・つながりが切れた・停滞）
+  body: string | undefined // 試験のチケットの本文（チケットが無ければ undefined）
+  notes: readonly { readAt?: string | undefined }[] // チケットに付けた伝言
+  calls: readonly RecordedCall[]
+  work: "trial" | "other" | "none" // ワークルームの今の作業: 試験のチケット・ほかの作業・無い（AI がチケットを完了したか、手放した）
+  sheets: readonly { id: string; state: string }[] // ワークルームのアンサーシート
+  receipts: readonly { id: string; submittedAt: string }[] // ワークルームのアンサー控え
+  requests: readonly { id: string; state: string }[] // 試験のチケットを閉じてよいかを尋ねたクローズリクエスト
+}
+
+export type NextMove =
+  | { kind: "wait" }
+  | { kind: "ask"; item: TrialItem; revise?: string } // revise は、差し戻すクローズリクエスト（無ければ文で頼む）
+  | { kind: "nudge"; item: TrialItem; revise?: string }
+  | { kind: "done"; item: TrialItem }
+  | { kind: "answer"; sheet: string }
+  | { kind: "end"; interrupted?: (typeof INTERRUPTIONS)[number] }
+
+// 試験を始めたあとに開いた、答えを待っているシート
+export const openSheetsOf = <S extends TrialSight["sheets"][number]>(
+  trial: Trial,
+  made: { sheets: readonly S[] },
+): S[] => made.sheets.filter(s => s.state === "answering" && !trial.earlierSheets.includes(s.id))
+
+// 時点 from からサブミットした、試験の問いの控え（サブミットするのも頼んだ時点を付けるのも窓なので、同じ時計で比べられる）
+export const receiptsFrom = <R extends TrialSight["receipts"][number]>(
+  trial: Trial,
+  made: { receipts: readonly R[] },
+  from: string,
+): R[] =>
+  made.receipts.filter(r => Date.parse(r.submittedAt) >= Date.parse(from) && !trial.earlierSheets.includes(r.id))
+
+// 答えを待っているクローズリクエスト（差し戻した物は、もう待っていない）
+const askingIn = (sight: TrialSight) => sight.requests.find(r => r.state === "asking")
+
+function readOf(call: RecordedCall): string {
+  if (call.read === NOT_RECORDED) return ""
+  try {
+    return decodeURIComponent(call.read)
+  } catch {
+    return call.read
+  }
+}
+
+// 項目 item（頼んだ時点 askedAt）ができたか。返信は、届いた返事を受けたアクションが記録するので、ここでは見ない
+function isDone(trial: Trial, item: TrialItem, askedAt: string, sight: TrialSight): boolean {
+  const passed = sight.calls.filter(c => c.outcome === "ok")
+  switch (item) {
+    case "desk":
+      return (
+        passed.some(c => c.tool === "read_folder") &&
+        passed.some(c => c.tool === "read_records" && readOf(c).includes("@matomezu/taskboard:ticket"))
+      )
+    case "message":
+      return sight.notes.some(n => n.readAt !== undefined)
+    case "reply":
+      return false
+    case "question":
+      return receiptsFrom(trial, sight, askedAt).length > 0
+    case "record":
+      return sight.body?.includes(logMarkOf(trial)) ?? false
+    case "close":
+      return askingIn(sight) !== undefined
+    case "revision":
+      return askingIn(sight) !== undefined && isRevised(sight.body ?? "")
+  }
+}
+
+function askNext(item: TrialItem, sight: TrialSight): NextMove {
+  const revise = item === "revision" ? askingIn(sight)?.id : undefined
+  return { kind: "ask", item, ...(revise === undefined ? {} : { revise }) }
+}
+
+export function nextMove(trial: Trial, sight: TrialSight): NextMove {
+  if (!sight.here) return { kind: "end", interrupted: "participant-left" }
+  if (sight.work === "other") return { kind: "end", interrupted: "other-work" }
+  if (isSwitched(trial, sight.running)) return { kind: "end", interrupted: "model-changed" }
+  // 試験のチケットを利用者が消した
+  if (sight.body === undefined) return { kind: "end", interrupted: "stopped" }
+  // 今の作業が試験のチケットでなければ、答えを待つシートは試験の物と限らないので、答えない
+  const sheet = sight.work === "trial" ? openSheetsOf(trial, sight)[0] : undefined
+  if (sheet) return { kind: "answer", sheet: sheet.id }
+
+  // 項目は順に頼むので、頼んだ数の 1 つ前が、今の項目
+  const at = TRIAL_ITEMS.filter(i => trial.progress[i] !== undefined).length - 1
+  const item = TRIAL_ITEMS[at]
+  const step = item && trial.progress[item]
+  const next = TRIAL_ITEMS[at + 1]
+  // チケットが今の作業でなくなったら、残りの項目は頼めないので、そこまでの点で終える
+  const goOn: NextMove = next && sight.work === "trial" ? askNext(next, sight) : { kind: "end" }
+  if (!item || !step || step.doneAt !== undefined) return goOn
+  if (isDone(trial, item, step.askedAt, sight)) return { kind: "done", item }
+  if (sight.work === "none") return { kind: "end" }
+
+  // 直した物が違えば、1 度だけ差し戻し直す
+  const wrong = item === "revision" ? askingIn(sight) : undefined
+  if (wrong) return step.nudgedAt === undefined ? { kind: "nudge", item, revise: wrong.id } : { kind: "end" }
+
+  const times = item === "revision" ? REVISION_TIMES : ITEM_TIMES
+  if (step.nudgedAt === undefined)
+    return sight.now - Date.parse(step.askedAt) >= times.nudge ? { kind: "nudge", item } : { kind: "wait" }
+  if (sight.now - Date.parse(step.nudgedAt) < times.giveUp) return { kind: "wait" }
+  // 1 度も呼び出しが無ければ、頼んだ文が AI に届いていない（利用上限・起こせない）
+  const silent = sight.calls.length === 0
+  if (sight.blocked || silent) return { kind: "end", interrupted: "environment" }
+  // 2 つ続けてできなければ、残りは頼まずに終える
+  const before = TRIAL_ITEMS[at - 1]
+  if (before && trial.progress[before]?.doneAt === undefined) return { kind: "end" }
+  return goOn
+}

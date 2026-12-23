@@ -10,6 +10,7 @@ const registry: [Client, string, string?][] = [
   ["agy", "gemini-4-hydrogen-high"],
   ["agy", "gemini-helium-high"],
   ["claude", "claude-opus-5-5", "claude-strong"],
+  ["claude", "claude-opus-5-6"],
   ["claude", "claude-haiku-5-5", "claude-weak"],
   ["codex", "gpt-6.3-astra", "codex-strong"],
   ["codex", "gpt-6-luna", "codex-weak"],
