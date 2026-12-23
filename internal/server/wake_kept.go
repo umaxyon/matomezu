@@ -50,12 +50,14 @@ type keptWake struct {
 	Unheard        bool           `json:"unheard,omitempty"`
 }
 
-// keptAwaited は、残す知らせの、知らせた時のアノテーション 1 つ（awaitedRef）
+// keptAwaited は、残す知らせの、応えを待つアノテーション 1 つの、付いている所と id（awaitedRef）
 type keptAwaited struct {
 	Page    string          `json:"page,omitempty"`
 	Subject string          `json:"subject,omitempty"`
 	Record  string          `json:"record,omitempty"`
-	Body    json.RawMessage `json:"body"`
+	Book    string          `json:"book,omitempty"`
+	ID      string          `json:"id,omitempty"`
+	Body    json.RawMessage `json:"body,omitempty"` // id を持たない行が持つ、アノテーションの全部（id はここから読む。書かない）
 }
 
 func keepWake(it wakeItem) keptWake {
@@ -68,7 +70,7 @@ func keepWake(it wakeItem) keptWake {
 		k.Unapproved = &p
 	}
 	for _, a := range it.awaited {
-		ka := keptAwaited{Page: a.page, Body: a.body}
+		ka := keptAwaited{Page: a.page, Book: a.book, ID: a.id}
 		if a.record != nil {
 			ka.Subject, ka.Record = a.record.Subject, a.record.Record
 		}
@@ -87,7 +89,7 @@ func (k keptWake) item() wakeItem {
 		it.unapproved = &p
 	}
 	for _, a := range k.Awaited {
-		ref := awaitedRef{page: a.Page, body: a.Body}
+		ref := awaitedRef{page: a.Page, book: a.Book, id: cmp.Or(a.ID, annotationID(a.Body))}
 		if a.Record != "" {
 			ref.record = &storage.RecordKey{Subject: a.Subject, Record: a.Record}
 		}
