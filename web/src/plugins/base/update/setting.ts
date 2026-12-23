@@ -9,4 +9,5 @@ export const UPDATE_CHECK = kit.defineSetting({
   role: "update-check",
   default: true,
   userOnly: true,
+  proposable: true,
 })

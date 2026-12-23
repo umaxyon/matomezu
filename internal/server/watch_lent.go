@@ -4,6 +4,8 @@ package server
 
 import (
 	"strings"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // lentWakesMax は、通り道に貸した知らせの文を覚えておく数
@@ -23,11 +25,14 @@ func (h *Hub) rememberLent(text string) {
 
 // WokenBy は、ターンの入力 prompt が、通り道に貸した知らせの文そのものか、その幾つかを改行でつないだだけの物か（知らせをそのまま利用者の入力の道で受ける AI のプログラムのターンは、それで知らせで始まったと分かる。
 // AI が動いている間に届いた知らせは、AI のプログラムが 1 つの入力にまとめることがある）。利用者の文が混じっていれば当たらない。
-// 当たった文は忘れる（同じ文で始まる次のターンは、利用者の入力と見る）
+// 会話を起こす決まり文（aiwire.WakeCallText）だけの入力にも当たる（いつでも）。当たった貸した文は忘れる（同じ文で始まる次のターンは、利用者の入力と見る）
 func (h *Hub) WokenBy(prompt string) bool {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
 		return false
+	}
+	if prompt == aiwire.WakeCallText {
+		return true
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

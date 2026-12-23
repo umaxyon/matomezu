@@ -276,6 +276,8 @@ export const ERRORS = {
   E459: "this window has no server for permission questions and refused tool uses",
   E460: "the server could not {request} the permission question {id}: {status}",
   E461: "the server could not {request} the refused tool use {id}: {status}",
+  E462: "action {id}: proposable is only for a userOnly action whose target is a record or the library, and that is neither windowOnly nor bulk 'alone'",
+  E463: "setting {id}: proposable is only for a user setting with userOnly",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

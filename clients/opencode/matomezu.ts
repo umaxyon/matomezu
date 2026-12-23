@@ -532,7 +532,7 @@ const rootOf = async (session: SessionApi, sessionID: string) => {
   return sessionID
 }
 
-// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で）、
+// toolEdited は、ファイルを編集したツール（e）のあとに、編集先の worktree を matomezu m に知らせ（matomezu opencode hook edit。サブエージェントの会話なら、参加者の結ばれた一番上の会話で、サブエージェントの id を添える）、
 // 答えの文を、その会話の次のモデルの呼び出しで渡すよう覚える（opencode には、編集の前に AI へ文を渡す口が無い）。directory は会話を開いたフォルダ
 export const toolEdited = async (
   session: SessionApi,
@@ -543,10 +543,12 @@ export const toolEdited = async (
 ) => {
   const paths = editedPaths(e.tool, e.input)
   if (paths.length === 0 || (e.status !== undefined && e.status !== "completed")) return
+  const root = await rootOf(session, e.sessionID)
+  const subagent = root === e.sessionID ? {} : { agent_id: e.sessionID }
   const ran = await p.run(
     m,
     ["opencode", "hook", "edit"],
-    JSON.stringify({ session_id: await rootOf(session, e.sessionID), cwd: directory, paths }),
+    JSON.stringify({ session_id: root, ...subagent, cwd: directory, paths }),
   )
   if (ran.failed !== undefined) return
   const notice = (readAnswer(ran.out) as { notice?: string }).notice

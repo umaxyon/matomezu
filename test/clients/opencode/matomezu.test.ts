@@ -383,7 +383,7 @@ describe("worktree 重複通知", () => {
     expect(runs).toEqual([
       {
         args: ["opencode", "hook", "edit"],
-        input: JSON.stringify({ session_id: "parent", cwd: "/w", paths: ["/w/a"] }),
+        input: JSON.stringify({ session_id: "parent", agent_id: "child", cwd: "/w", paths: ["/w/a"] }),
       },
     ])
     const system: unknown[] = []

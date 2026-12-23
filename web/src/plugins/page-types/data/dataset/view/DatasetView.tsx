@@ -9,7 +9,6 @@ import {
   type ClipboardEvent,
   type CSSProperties,
   type MouseEvent,
-  memo,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -28,7 +27,7 @@ import {
   useSetPluginState,
   useShownPage,
 } from "../../../../../plugin-api/ui"
-import { ActionButton, EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
+import { ActionButton, EmojiText, TextField, useEditLock } from "../../../../base/ui"
 import { kit } from "../../kit"
 import { ColumnsModal } from "../ColumnsModal"
 import {
@@ -49,6 +48,7 @@ import { ImportModal } from "../ImportModal"
 import { DATASET_SHEET, NO_ADDED, type SheetState, type ShownRow, shownRows, startSheet } from "../sheet"
 import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
+import { SheetTable } from "./SheetTable"
 
 const NO_LOCK: readonly string[] = []
 const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
@@ -183,35 +183,12 @@ function SheetView({
   }
   return (
     <div className={styles.grid} onPointerDown={press}>
-      <table>
-        <thead>
-          <tr>
-            <th className={styles.corner} />
-            {columns.map((c, i) => (
-              <th key={c.id ?? i} className={styles.colHead}>
-                <span className={styles.type}>{c.type === "number" ? t("Number") : t("Text")}</span>
-                <OneLineText text={c.name} className={styles.name} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody
-          onDoubleClick={e => {
-            if (writable && (e.target as Element).closest("td[data-row]")) enter.run()
-          }}
-        >
-          {rows.map((r, i) => (
-            <SheetRow
-              key={r.added ? "added" : r.id}
-              row={i}
-              cells={r.cells}
-              columns={columns}
-              added={r.added}
-              onMenu={writable ? openRowMenu : undefined}
-            />
-          ))}
-        </tbody>
-      </table>
+      <SheetTable
+        columns={columns}
+        rows={rows}
+        onRowMenu={writable ? openRowMenu : undefined}
+        onCellDoubleClick={writable ? () => enter.run() : undefined}
+      />
       <TextField
         ref={input}
         className={styles.cell}
@@ -232,41 +209,3 @@ function SheetView({
     </div>
   )
 }
-
-// 1 行: 行番号のラベルと、セルの字。表の行の物が変わらなければ描き直さない
-const SheetRow = memo(function SheetRow({
-  row,
-  cells,
-  columns,
-  added,
-  onMenu,
-}: {
-  row: number
-  cells: readonly string[]
-  columns: readonly DraftColumn[]
-  added: boolean
-  onMenu: ((e: MouseEvent, row: number) => void) | undefined
-}) {
-  return (
-    <tr data-added={added}>
-      <th scope="row" className={styles.rowHead} data-row={row} onContextMenu={onMenu && (e => onMenu(e, row))}>
-        {added ? "＋" : row + 1}
-      </th>
-      {cells.map((text, col) => {
-        const column = columns[col]
-        return (
-          <td
-            // biome-ignore lint/suspicious/noArrayIndexKey: セルは列の順の並び
-            key={col}
-            data-row={row}
-            data-col={col}
-            data-type={column?.type}
-            aria-invalid={!cellOk(column, text)}
-          >
-            <OneLineText text={text} />
-          </td>
-        )
-      })}
-    </tr>
-  )
-})
