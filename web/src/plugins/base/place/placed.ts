@@ -170,6 +170,7 @@ export function childrenSize(catalog: CoreCatalog, item: PlacedShape): Size | nu
   const bottom = def.childBottom?.(item as ShapeData) ?? NEST_PADDING
   return item.shapes.reduce<Size>(
     (size, child) => {
+      if (child.edgeAttachment) return size
       const c = placedSize(catalog, child as PlacedShape)
       if (c === NO_SIZE) return size
       return { w: Math.max(size.w, child.x + c.w + NEST_PADDING), h: Math.max(size.h, child.y + c.h + bottom) }

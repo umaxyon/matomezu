@@ -7,6 +7,8 @@ export const DE_PAPER = {
   "@matomezu/paper:Update item": "Element aktualisieren",
   "@matomezu/paper:Resize item": "Elementgröße ändern",
   "@matomezu/paper:Remove items": "Elemente entfernen",
+  "@matomezu/paper:Attach to edge": "Am Rand befestigen",
+  "@matomezu/paper:Detach from edge": "Vom Rand lösen",
   "@matomezu/paper:Reparent item": "Element neu zuordnen",
   "@matomezu/paper:Paste items": "Elemente einfügen",
   "@matomezu/paper:Cut": "Ausschneiden",
