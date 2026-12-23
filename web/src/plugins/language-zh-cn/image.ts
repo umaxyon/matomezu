@@ -3,7 +3,6 @@ import type { MessageKey } from "../../plugin-api"
 
 export const ZH_CN_IMAGE = {
   "@matomezu/image:Image": "图片",
-  "@matomezu/image:Images": "图片",
   "@matomezu/image:Import images…": "导入图片…",
   "@matomezu/image:Import images": "导入图片",
   "@matomezu/image:Make a scrap": "制作剪贴",
