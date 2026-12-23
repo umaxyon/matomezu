@@ -62,6 +62,15 @@ func refreshDue(session string, api hookAPI) refreshAsked {
 	return reply
 }
 
+// refreshReady は、セッション session のターンが正常終了し、watch 側でリフレッシュを実行してよいと常駐に伝える
+func refreshReady(session string, api hookAPI) {
+	if api == nil || session == "" {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": session})
+	_, _ = api(body)
+}
+
 // refreshAsked は、常駐が答えたリフレッシュリクエスト: やり方 Mode（aiwire.RefreshClear か RefreshCompact。無ければ空）と、会話のクリアのあとに打つ文 Text
 type refreshAsked struct {
 	Mode string `json:"mode"`
