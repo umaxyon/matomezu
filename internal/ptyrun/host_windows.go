@@ -177,6 +177,9 @@ func (c *conChild) close() {
 // winConsole は、利用者の端末。文字は UTF-16 で読み書きする（Go の標準の入力は、頭の Ctrl+Z を入力の終わりと読む）
 type winConsole struct {
 	in, out windows.Handle
+	start   sync.Once
+	chunks  chan []byte
+	failed  error    // chunks を閉じた訳
 	units   []uint16 // 読んだうち、2 つで 1 字になる字の前半
 	rest    []byte   // 読んで、まだ渡していないバイト
 	tail    []byte   // 書くよう頼まれたうち、途中で切れた字の頭
@@ -192,22 +195,40 @@ func openConsole() (console, error) {
 }
 
 func (c *winConsole) Read(b []byte) (int, error) {
+	c.start.Do(func() {
+		c.chunks = make(chan []byte)
+		go c.read()
+	})
 	for len(c.rest) == 0 {
-		buf := make([]uint16, 2048)
+		var ok bool
+		if c.rest, ok = wholeKeys(c.chunks); !ok {
+			return 0, c.failed
+		}
+	}
+	n := copy(b, c.rest)
+	c.rest = c.rest[n:]
+	return n, nil
+}
+
+// read は、端末から読んだ物を chunks に渡し続ける
+func (c *winConsole) read() {
+	defer close(c.chunks)
+	buf := make([]uint16, 2048)
+	for {
 		var n uint32
 		if err := windows.ReadConsole(c.in, &buf[0], uint32(len(buf)), &n, nil); err != nil {
-			return 0, err
+			c.failed = err
+			return
 		}
 		units := append(c.units, buf[:n]...)
 		c.units = nil
 		if last := len(units) - 1; last >= 0 && units[last] >= 0xd800 && units[last] < 0xdc00 {
 			c.units, units = []uint16{units[last]}, units[:last]
 		}
-		c.rest = []byte(string(utf16.Decode(units)))
+		if len(units) > 0 {
+			c.chunks <- []byte(string(utf16.Decode(units)))
+		}
 	}
-	n := copy(b, c.rest)
-	c.rest = c.rest[n:]
-	return n, nil
 }
 
 func (c *winConsole) Write(b []byte) (int, error) {
