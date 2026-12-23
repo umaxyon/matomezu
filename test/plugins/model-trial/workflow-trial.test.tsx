@@ -1,10 +1,11 @@
 // ワークフローの試験のダイアログ: 合格の条件を足して始めるまで、始められない時、これまでの結果の並びと中身、入り口のボタン
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import type { Unfinished } from "../../../web/src/core/unfinished"
 import { TRIAL, type Trial, WORKFLOW_RESULT, type WorkflowResult } from "../../../web/src/plugins/model-trial/trial"
 import type { Candidate } from "../../../web/src/plugins/model-trial/venue"
 import { WORKFLOW_TRIAL_DIALOG } from "../../../web/src/plugins/model-trial/workflow-dialog"
-import { TRIED_SCENES, triedIn } from "../../../web/src/plugins/model-trial/workflow-part"
+import { draftOf, TRIED_SCENES, triedIn } from "../../../web/src/plugins/model-trial/workflow-part"
 import { lastConditionsOf, workflowRowsOf } from "../../../web/src/plugins/model-trial/workflow-rows"
 import { renderScreen } from "../../screen"
 
@@ -85,6 +86,8 @@ function opened() {
   return {
     perform,
     project,
+    carried: () => store.unfinishedToCarry(),
+    hold: (u: Unfinished) => store.holdUnfinished(u),
     trials: () => Object.values(rows<Trial>(TRIAL.id)),
     text: () => triedIn(rows(WORKFLOW)[project]).text,
     write: (records: WorkflowResult[]) =>
@@ -131,6 +134,35 @@ test("条件を足して始めると、その条件と場面で試験が進み�
   expect(dialog().getByText(/あなたが試験をやめました/)).toBeTruthy()
   // やめたあとも、試した条件が残る
   expect((dialog().getByRole("textbox", { name: "報告に … を含まない" }) as HTMLInputElement).value).toBe("たぶん")
+})
+
+test("書きかけの条件は、窓を読み直しても戻る。言葉が空の条件も戻り、読めない書きかけは使わない", () => {
+  const before = opened()
+  before.open()
+  const add = (kind: string) =>
+    fireEvent.change(dialog().getByRole("combobox", { name: "合格の条件を足す" }), { target: { value: kind } })
+  add("includes")
+  fireEvent.change(dialog().getByRole("textbox", { name: "報告に … を含む" }), { target: { value: "変えた所" } })
+  add("excludes")
+  const carried = before.carried()
+  expect(carried).toHaveLength(1)
+  cleanup()
+  // 読み直した窓のプロジェクトは作り直した物なので、向け先だけを合わせる
+  const reload = (text?: string) => {
+    const after = opened()
+    const on = { record: { kind: "@matomezu/taskboard:project", id: after.project } }
+    act(() => {
+      for (const u of carried) after.hold({ ...u, on, ...(text === undefined ? {} : { text }) })
+    })
+    after.open()
+  }
+  reload()
+  expect((dialog().getByRole("textbox", { name: "報告に … を含む" }) as HTMLInputElement).value).toBe("変えた所")
+  expect((dialog().getByRole("textbox", { name: "報告に … を含まない" }) as HTMLInputElement).value).toBe("")
+  cleanup()
+  reload("{")
+  expect(dialog().queryByRole("textbox")).toBeNull()
+  expect(draftOf('[{"kind":"within"}]')).toBeUndefined()
 })
 
 test("場面が全部 Off で条件も無ければ始められず、条件を足すと始められる", () => {

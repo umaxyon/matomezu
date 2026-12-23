@@ -1,7 +1,14 @@
 // ワークフローの試験: ワークフローの画面の見出しの行のボタン［この文を試す］と、そのダイアログ。
 // ダイアログは、上に試す AI、真ん中に試す場面と合格の条件、その下にこのプロジェクトのこれまでの結果、一番下に開始の確認を並べる
 import { useEffect, useId, useRef, useState } from "react"
-import { type DialogProps, useActions, useMessages, useRecord, useRecords } from "../../plugin-api/ui"
+import {
+  type DialogProps,
+  useActions,
+  useMessages,
+  useRecord,
+  useRecords,
+  useUnfinishedText,
+} from "../../plugin-api/ui"
 import {
   ActionButton,
   controlClass,
@@ -17,13 +24,22 @@ import {
 import { kit } from "./kit"
 import { ChosenAi, Footer, RunningFooter, StartFooter } from "./TrialParts"
 import venueStyles from "./TrialVenue.module.css"
-import { TRIAL, WORKFLOW_RESULT } from "./trial"
+import { PROJECT, TRIAL, WORKFLOW_RESULT } from "./trial"
 import { candidatesOf, chosenOf, NOBODY } from "./venue"
 import { NONE_OPEN, WorkflowResults } from "./WorkflowResults"
 import styles from "./WorkflowTrial.module.css"
 import { CONDITION_WORDS, SCENE_WORDS } from "./words"
 import { WORKFLOW_TRIAL_DIALOG, type WorkflowTrialArgs } from "./workflow-dialog"
-import { CONDITIONS_MAX, COUNT_MAX, type Condition, TRIED_SCENES, triedIn, WORDS_MAX } from "./workflow-part"
+import {
+  CONDITIONS_MAX,
+  COUNT_MAX,
+  type Condition,
+  draftOf,
+  draftText,
+  TRIED_SCENES,
+  triedIn,
+  WORDS_MAX,
+} from "./workflow-part"
 import { isResultOfWorkflowTrial, lastConditionsOf, workflowRowsOf } from "./workflow-rows"
 
 export function WorkflowTrialButton({
@@ -53,13 +69,18 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
   const tried = triedIn(useRecord("@matomezu/workflow:workflow", project))
   const [picked, setPicked] = useState<string>()
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
-  // 触るまでは、このプロジェクトで最後に試したときの条件
-  const [edited, setConditions] = useState<readonly Condition[]>()
+  // 触るまでは、このプロジェクトで最後に試したときの条件。書きかけは置き場にも預ける（窓を読み直しても戻る）
+  const last = lastConditionsOf(results)
+  const [draft, setDraft] = useUnfinishedText(
+    kit,
+    { on: { record: { kind: PROJECT, id: project } }, form: "conditions" },
+    draftText(last),
+  )
   const chosen = chosenOf(candidates, trials, picked)
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
   // 選んでいる AI が、ほかのプロジェクトの文を試していることもある
   const here = trial?.workflow?.project === project ? trial.workflow : undefined
-  const conditions = here?.conditions ?? edited ?? lastConditionsOf(results)
+  const conditions = here?.conditions ?? draftOf(draft) ?? last
   // 見ている間に試験が終わったら、その結果の行を開く
   const seen = useRef(trial)
   useEffect(() => {
@@ -111,7 +132,11 @@ export function WorkflowTrialDialog({ args: { project }, onClose }: DialogProps<
         </section>
         <section>
           <b>{t("What the text you wrote must achieve")}</b>
-          <Conditions conditions={conditions} fixed={trial !== undefined} onChange={setConditions} />
+          <Conditions
+            conditions={conditions}
+            fixed={trial !== undefined}
+            onChange={next => setDraft(draftText(next))}
+          />
           <small>{t("Without conditions, only the steps are scored")}</small>
         </section>
       </div>

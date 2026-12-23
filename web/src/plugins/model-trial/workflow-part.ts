@@ -21,6 +21,23 @@ const ConditionSchema = z.discriminatedUnion("kind", [
 ])
 export type Condition = z.output<typeof ConditionSchema>
 
+// 書きかけの条件（言葉はまだ空のことがある）と、書きかけ置き場に預ける文との行き来。読めない文は undefined
+const DraftSchema = z.array(
+  z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("within"), count: z.number() }),
+    z.strictObject({ kind: z.literal("includes"), words: z.string() }),
+    z.strictObject({ kind: z.literal("excludes"), words: z.string() }),
+  ]),
+)
+export const draftText = (conditions: readonly Condition[]): string => JSON.stringify(conditions)
+export function draftOf(text: string): readonly Condition[] | undefined {
+  try {
+    return DraftSchema.safeParse(JSON.parse(text)).data
+  } catch {
+    return undefined
+  }
+}
+
 // 試す物: 文を写した元のプロジェクトと、その文を見分ける値、試す場面（Off の場面は入れない）、条件
 export const TriedWorkflowSchema = z.strictObject({
   project: idRef(z.string().min(1)),
