@@ -1,4 +1,4 @@
-// AI を参加させる手順: 参加者リストの下のボタンから開き、常駐が渡した AI のプログラムをタブに並べ、選んだ物のコマンドを見せる。注意は Codex にだけ出す。
+// AI を参加させる手順: 参加者リストの下のボタンから開き、常駐が渡した AI のプログラムをタブに並べ、選んだ物のコマンドを見せる。注意は承認を聞く物にだけ出す。
 // 新しい参加要求が届くと閉じる（開く前から在った要求では閉じない）。ビジターの窓にはボタンを出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
