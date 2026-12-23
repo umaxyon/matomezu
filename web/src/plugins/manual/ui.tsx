@@ -34,7 +34,21 @@ const MANUALS_ROW = defineWidget({
   slots: ["@matomezu/base:usage-tour-rows"],
   view: ManualsRow,
 })
-export const MANUAL_UI = definePluginUi(MANUAL_PLUGIN, { widgets: [NOTICE, MANUALS_ROW] })
+
+export const MANUAL_UI = definePluginUi(MANUAL_PLUGIN, {
+  widgets: [NOTICE, MANUALS_ROW],
+  systemFolderIcons: {
+    [FOLDER.id]: (
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+        <rect x="4" y="2" width="17" height="20" rx="2" fill="#C3624B" />
+        <path stroke="#8D4034" strokeWidth="2" d="M7 2V22" />
+        <path stroke="#EEBDA2" strokeWidth="2" strokeLinecap="round" d="M2 6H7M2 12H7M2 18H7" />
+        <path stroke="white" strokeLinecap="round" strokeWidth="2" d="M11 9C11 5 18 5 17 9C17 11 14 11 14 13" />
+        <circle cx="14" cy="16.7" r="1.25" fill="white" />
+      </svg>
+    ),
+  },
+})
 
 declare module "../../core/catalog" {
   interface WidgetTable {
