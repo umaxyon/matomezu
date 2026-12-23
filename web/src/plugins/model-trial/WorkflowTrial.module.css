@@ -26,7 +26,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: 36px;
 }
 .list > li[data-off="true"] {
   color: var(--skin-text-muted);
