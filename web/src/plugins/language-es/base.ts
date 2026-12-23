@@ -426,6 +426,7 @@ export const ES_BASE = {
   "@matomezu/base:Remove note": "Quitar la nota",
   "@matomezu/base:Open note": "Abrir la nota",
   "@matomezu/base:Note…": "Nota…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "Nota…\nTambién se pueden pegar capturas de pantalla",
   "@matomezu/base:Up to AI": "A criterio de la IA",
   "@matomezu/base:Hide": "Ocultar",
   "@matomezu/base:Remove when read": "Quitar al leerla",
