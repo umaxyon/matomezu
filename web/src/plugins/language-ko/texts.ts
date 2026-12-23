@@ -2,6 +2,7 @@
 // 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
 import type { MessageKey } from "../../plugin-api"
 import { KO_ART } from "./art"
+import { KO_AWS_ICONS } from "./aws-icons"
 import { KO_BASE } from "./base"
 import { KO_BOX } from "./box"
 import { KO_BUNDLED_IMAGE } from "./bundled-image"
@@ -27,6 +28,7 @@ import { KO_QUESTION } from "./question"
 import { KO_RATING } from "./rating"
 import { KO_RELEASE_NOTES } from "./release-notes"
 import { KO_SCRAP } from "./scrap"
+import { KO_SERVICE_ICON } from "./service-icon"
 import { KO_SHAPE } from "./shape"
 import { KO_SLIDE } from "./slide"
 import { KO_SLIDE_PAGE } from "./slide-page"
@@ -48,6 +50,8 @@ export const KO_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_CLASS_ER,
   ...KO_SHAPE,
   ...KO_ART,
+  ...KO_SERVICE_ICON,
+  ...KO_AWS_ICONS,
   ...KO_RATING,
   ...KO_SCRAP,
   ...KO_SLIDE,

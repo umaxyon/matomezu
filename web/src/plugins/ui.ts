@@ -1,5 +1,6 @@
 // ビルトインプラグインの一覧（画面のあるインスタンス用。どのプラグインにも見た目を結んだもの）と、それを渡したインスタンスの既定の UI マッピング
 import { defineLayout, type LayoutDef } from "../plugin-api/ui"
+import { AWS_ICONS_UI } from "./aws-icons/ui"
 import { BASE_UI } from "./base/ui"
 import { CONTROL_CENTER } from "./control-center"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
@@ -13,6 +14,7 @@ import { LINE_UI } from "./items/line/ui"
 import { LIST_UI } from "./items/list/ui"
 import { RATING_UI } from "./items/rating/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
+import { SERVICE_ICON_UI } from "./items/service-icon/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
 import { LANGUAGE_DE_LOADER, LANGUAGE_DE_UI } from "./language-de/ui"
@@ -53,6 +55,8 @@ export const BUILTIN_UI = [
   CLASS_ER_UI,
   SHAPE_UI,
   ART_UI,
+  SERVICE_ICON_UI,
+  AWS_ICONS_UI,
   RATING_UI,
   BUNDLED_IMAGE_UI,
   SCRAP_BOX_UI,

@@ -2,6 +2,7 @@
 // 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
 import type { MessageKey } from "../../plugin-api"
 import { ZH_CN_ART } from "./art"
+import { ZH_CN_AWS_ICONS } from "./aws-icons"
 import { ZH_CN_BASE } from "./base"
 import { ZH_CN_BOX } from "./box"
 import { ZH_CN_BUNDLED_IMAGE } from "./bundled-image"
@@ -27,6 +28,7 @@ import { ZH_CN_QUESTION } from "./question"
 import { ZH_CN_RATING } from "./rating"
 import { ZH_CN_RELEASE_NOTES } from "./release-notes"
 import { ZH_CN_SCRAP } from "./scrap"
+import { ZH_CN_SERVICE_ICON } from "./service-icon"
 import { ZH_CN_SHAPE } from "./shape"
 import { ZH_CN_SLIDE } from "./slide"
 import { ZH_CN_SLIDE_PAGE } from "./slide-page"
@@ -48,6 +50,8 @@ export const ZH_CN_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_CN_CLASS_ER,
   ...ZH_CN_SHAPE,
   ...ZH_CN_ART,
+  ...ZH_CN_SERVICE_ICON,
+  ...ZH_CN_AWS_ICONS,
   ...ZH_CN_RATING,
   ...ZH_CN_SCRAP,
   ...ZH_CN_SLIDE,

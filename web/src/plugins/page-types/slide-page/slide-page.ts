@@ -23,6 +23,7 @@ import { SLIDE_TOOLS } from "./tools"
 
 export const SLIDE_PRESENTATION = kit.definePresentation({
   id: "slide",
+  wheel: "turn-pages", // ステージのホイールでスライドをめくる
   minimap: itemMinimapMarks, // ミニマップには、描画シェイプの絵を描く
   aiPlaced: slideAiPlaced, // AI には、slide の形の描いた位置と大きさ（拡大率をかけた外の大きさ）を見せる
   aiTruncated: slideAiTruncated, // slide の形の、文字が全部は出ない所も

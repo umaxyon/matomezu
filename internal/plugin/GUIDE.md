@@ -73,6 +73,7 @@ Most mistakes are reported by an error: `tsc`, the test (`createMatomezu` checks
 - Put the files your plugin hands to the screen (images, fonts, data) in `files/` in the folder. The host serves nothing else. Files starting with `.`, `node_modules` and symbolic links are not served.
 - Read them with `usePluginFileUrl`, `useReadPluginImage`, `useReadPluginFile` or `useLoadedPluginFile` from `matomezu/ui`.
 - A bird you add to `@matomezu/base:bird-kind` is one set of pictures: its walking sheet and its face, each with its mask (`sheet.png`, `sheet-mask.png`, `face.png`, `face-mask.png`, in the sizes and frame order base draws), in one folder of `files/`, which the value names in `dir`. Do not split the sheet and the face into two values or two folders. matomezu reads them itself: do not bind them with `enumValueIcons` (example ex11)
+- To add icons of services for architecture diagrams, put PNG, JPEG or WebP pictures directly in `files/` and add values to `@matomezu/base:service-icon`, with data such as `{"name":"Queue","fullName":"Example Queue","group":"integration","file":"queue.png"}` (and `darkFile` for dark paper). Do not bind them with `enumValueIcons`. To draw one in your own item, use `ServiceIconView`: it keeps the colors and proportions.
 
 ## Installing
 

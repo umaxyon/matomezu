@@ -9,3 +9,4 @@ export {
   useReadPluginFile,
   useReadPluginImage,
 } from "./hooks"
+export { PluginImage } from "./PluginImage"
