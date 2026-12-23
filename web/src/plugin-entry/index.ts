@@ -346,6 +346,7 @@ export {
   PLAIN_HEAD,
   type PresentationPaint,
   type ProposedChange,
+  type ProposedFollow,
   type ProposedText,
   pageAddedTo,
   pageArea,

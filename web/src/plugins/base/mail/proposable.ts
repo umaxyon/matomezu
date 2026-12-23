@@ -2,6 +2,7 @@
 // 定義に、base が拡張ポイントで書き足すフィールド proposable を書いた物だけが当たる。アクションは、引数で変わる所を全部答える（利用者はそれを見て許すので、
 // 答えていない所が変わってはいけない）。設定の項目は、項目の名前と値から base が変わる所を作る
 import type { z } from "zod"
+import type { PaletteName } from "../../../core/color"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { type ActionContext, BASE_TARGETS, type Declined, type RecordRead } from "../../../core/def/action"
 import type { SettingDef } from "../../../core/def/setting"
@@ -16,13 +17,22 @@ type ProposedWord =
   | { text: string }
   | { message: string }
   | { message: string; params: Readonly<Record<string, string | number>> }
-export type ProposedText = ProposedWord | { list: readonly ProposedWord[] }
+// 色の値は、代表色 color の色見本と、その名前 label で出す
+export type ProposedText =
+  | ProposedWord
+  | { list: readonly ProposedWord[] }
+  | { color: PaletteName; label: ProposedWord }
 
 // 変わる所 1 つ: どこか where（外から中への道。例: プロジェクト matomezu > レーン「作業中」> プロンプト）と、今の値 before と、変えたあとの値 after（値が無ければ空の text）
 export interface ProposedChange {
   where: readonly ProposedText[]
   before: ProposedText
   after: ProposedText
+}
+
+// 変わる所と一緒に起きる事 1 つ（宛先の物のほかに変わる物。例: 消すレーンのチケットは未分類になる）
+export interface ProposedFollow {
+  follows: ProposedText
 }
 
 // 変わる所を答えるときの読み口（reads が答えた物だけが読める）: レコード 1 件（無ければ none）と、keysOnly で読んだ種類の索引キー（id → キー）
@@ -34,8 +44,12 @@ export interface ProposableRead {
 export interface ProposableAction {
   // changes が読むレコード（on は宛先のレコードの id、宛先が無ければ none。宛先のレコードも書く）
   reads(args: unknown, on: string | typeof NO_RECORD): readonly RecordRead[]
-  // 引数 args で行うと変わる所の全部。今の値から決め、行う事を試さない。頼めない引数なら断る（文は AI に見せる英語）
-  changes(args: unknown, on: string | typeof NO_RECORD, read: ProposableRead): readonly ProposedChange[] | Declined
+  // 引数 args で行うと変わる所と、一緒に起きる事の全部。今の値から決め、行う事を試さない。頼めない引数なら断る（文は AI に見せる英語）
+  changes(
+    args: unknown,
+    on: string | typeof NO_RECORD,
+    read: ProposableRead,
+  ): readonly (ProposedChange | ProposedFollow)[] | Declined
 }
 
 declare module "../../../core/catalog" {
@@ -54,7 +68,11 @@ export function proposable<A>(
   args: z.ZodType<A>,
   def: {
     reads(args: A, on: string | typeof NO_RECORD): readonly RecordRead[]
-    changes(args: A, on: string | typeof NO_RECORD, read: ProposableRead): readonly ProposedChange[] | Declined
+    changes(
+      args: A,
+      on: string | typeof NO_RECORD,
+      read: ProposableRead,
+    ): readonly (ProposedChange | ProposedFollow)[] | Declined
   },
 ): ProposableAction {
   return {

@@ -22,6 +22,9 @@ import { MAIL } from "./subject"
 
 export function AskActions({ mail, props }: MailActionsProps & { props: AskProps }) {
   const t = useMessages(kit)
+  const textOf = useProposedText()
+  const changes = props.proposed.flatMap(p => ("follows" in p ? [] : [p]))
+  const follows = props.proposed.flatMap(p => ("follows" in p ? [p] : []))
   return (
     <div className={styles.ask}>
       <section>
@@ -32,11 +35,22 @@ export function AskActions({ mail, props }: MailActionsProps & { props: AskProps
       </section>
       <section>
         <h4 className={styles.label}>{t("What changes")}</h4>
-        {props.proposed.map((p, i) => (
+        {changes.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 送った時に決まり、並べ替わらない
           <Change key={i} change={p} />
         ))}
       </section>
+      {follows.length > 0 && (
+        <section>
+          <h4 className={styles.label}>{t("What happens along with it")}</h4>
+          <ul className={styles.follows}>
+            {follows.map((f, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: 送った時に決まり、並べ替わらない
+              <li key={i}>{textOf(f.follows)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <Decide mail={mail} props={props} />
     </div>
   )
@@ -45,10 +59,13 @@ export function AskActions({ mail, props }: MailActionsProps & { props: AskProps
 // 変わる所の字を、利用者の言語で組む関数
 function useProposedText(): (text: ProposedText) => string {
   const translate = useT()
-  const word = (w: Exclude<ProposedText, { list: unknown }>) =>
+  const word = (w: Exclude<ProposedText, { list: unknown } | { color: unknown }>) =>
     "text" in w ? w.text : translate(w.message as never, "params" in w ? w.params : {})
-  return text => ("list" in text ? text.list.map(word).join(" / ") : word(text))
+  return text => ("list" in text ? text.list.map(word).join(" / ") : "color" in text ? word(text.label) : word(text))
 }
+
+// 色の値なら、色見本の塗り
+const swatch = (text: ProposedText) => ("color" in text ? `var(--skin-palette-${text.color})` : undefined)
 
 // 変わる所 1 つ: どこかの道と、行の違い（変わらない行も出して、文の全部を見せる）
 function Change({ change }: { change: ProposedChange }) {
@@ -60,6 +77,7 @@ function Change({ change }: { change: ProposedChange }) {
   }
   const before = linesOf(change.before)
   const after = linesOf(change.after)
+  const swatchOf = { same: undefined, removed: swatch(change.before), added: swatch(change.after) }
   const rows: { kind: "same" | "removed" | "added"; text: string }[] = []
   let at = 0
   for (const h of hunksOf(before, after)) {
@@ -80,6 +98,7 @@ function Change({ change }: { change: ProposedChange }) {
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: 同じ字の行が並ぶことがあり、並べ替わらない
             <Tag key={i} className={styles.line} data-kind={r.kind}>
+              {swatchOf[r.kind] && <span className={styles.swatch} style={{ background: swatchOf[r.kind] }} />}
               {r.text}
             </Tag>
           )

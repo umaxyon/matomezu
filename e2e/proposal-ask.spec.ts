@@ -9,7 +9,8 @@ import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const T = (id: string) => `@matomezu/taskboard:${id}`
 type Lane = { kind: string; id: string; name: string; prompt: string }
-type Project = { id: string; workingLane: string; lanes: Lane[] }
+type Tag = { id: string; color: string }
+type Project = { id: string; workingLane: string; lanes: Lane[]; tags: Tag[] }
 
 const projectOf = async (page: Page, id: string) =>
   (await storedRecords<Project>(page.request, T("project"))).find(p => p.id === id)!
@@ -31,12 +32,8 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
   }
   await write("一行目\n古い行")
   const ai = (await joinParticipant(page, "しらべ", {})).headers
-  const ask = async (title: string, prompt: string) => {
-    const change = {
-      action: T("project-update"),
-      args: withPrompt(await projectOf(page, id), prompt),
-      on: { record: id },
-    }
+  const askFor = async (title: string, args: object) => {
+    const change = { action: T("project-update"), args, on: { record: id } }
     const direct = await aiPerform(page, change, ai)
     expect(direct.ok).toBe(false)
     const sent = await aiPerform(
@@ -48,6 +45,7 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
     await page.getByRole("button", { name: title, exact: true }).first().click()
     await expect(letter(page)).toContainText(title)
   }
+  const ask = async (title: string, prompt: string) => askFor(title, withPrompt(await projectOf(page, id), prompt))
   const mail = letter(page)
 
   await ask("レーンの文を直したい", "一行目\n新しい行")
@@ -77,4 +75,27 @@ test("AI が頼んだ変更を郵便で見て、許すと 1 度だけ変わり�
   await expect(mail).toContainText("今の文でよい")
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/declined.png` })
   expect(promptOf(await projectOf(page, id))).toBe("利用者の行")
+
+  // レーンを消すと一緒に起きる事と、タグの色の色見本
+  const now = await projectOf(page, id)
+  const color = now.tags[0]?.color === "danger" ? "warn" : "danger"
+  await askFor("レーンとタグを直したい", {
+    lanes: now.lanes.filter(l => l.id !== now.workingLane),
+    workingLane: "none",
+    tags: now.tags.map((t, i) => (i === 0 ? { ...t, color } : t)),
+  })
+  await expect(mail.getByRole("listitem")).toHaveText([
+    "レーン「作業中」のチケットは、未分類になる",
+    "ワークルームのカレントワークが、選び直されることがある",
+  ])
+  const swatch = mail
+    .locator("ins")
+    .filter({ hasText: /^色 \d$/ })
+    .locator("span")
+  await expect(swatch).toHaveCSS("width", "14px")
+  await expect(swatch).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+  if (process.env.SHOT) {
+    await swatch.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${process.env.SHOT}/follows.png` })
+  }
 })

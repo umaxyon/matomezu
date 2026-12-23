@@ -579,6 +579,10 @@ export const PT_BR_TASKBOARD = {
   "@matomezu/taskboard:Lane “{name}”": "Raia “{name}”",
   "@matomezu/taskboard:Tag “{name}”": "Etiqueta “{name}”",
   "@matomezu/taskboard:Story “{name}”": "História “{name}”",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted":
+    "Os tickets da raia “{name}” ficam não classificados",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again":
+    "O trabalho atual das salas de trabalho pode ser escolhido de novo",
   "@matomezu/taskboard:Tag color": "Cor",
   "@matomezu/taskboard:Tag in use": "Em uso",
   "@matomezu/taskboard:Done lane": "Raia de concluídos",

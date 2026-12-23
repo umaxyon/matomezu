@@ -584,6 +584,10 @@ export const FR_TASKBOARD = {
   "@matomezu/taskboard:Lane “{name}”": "Couloir « {name} »",
   "@matomezu/taskboard:Tag “{name}”": "Étiquette « {name} »",
   "@matomezu/taskboard:Story “{name}”": "Story « {name} »",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted":
+    "Les tickets du couloir « {name} » deviennent non triés",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again":
+    "Le travail en cours des salles de travail peut être choisi à nouveau",
   "@matomezu/taskboard:Tag color": "Couleur",
   "@matomezu/taskboard:Tag in use": "Utilisée",
   "@matomezu/taskboard:Done lane": "Couloir terminé",

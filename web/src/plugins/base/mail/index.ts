@@ -21,6 +21,7 @@ export {
   onOffText,
   PROPOSABLE_CHECK,
   type ProposedChange,
+  type ProposedFollow,
   type ProposedText,
   proposable,
   proposableSettings,

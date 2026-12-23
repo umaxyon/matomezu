@@ -580,6 +580,10 @@ export const ES_TASKBOARD = {
   "@matomezu/taskboard:Lane “{name}”": "Carril «{name}»",
   "@matomezu/taskboard:Tag “{name}”": "Etiqueta «{name}»",
   "@matomezu/taskboard:Story “{name}”": "Historia «{name}»",
+  "@matomezu/taskboard:Tickets in the lane “{name}” become unsorted":
+    "Los tickets del carril «{name}» quedan sin clasificar",
+  "@matomezu/taskboard:The current work of workrooms may be chosen again":
+    "Es posible que se vuelva a elegir el trabajo actual de las salas de trabajo",
   "@matomezu/taskboard:Tag color": "Color",
   "@matomezu/taskboard:Tag in use": "En uso",
   "@matomezu/taskboard:Done lane": "Carril de terminados",
