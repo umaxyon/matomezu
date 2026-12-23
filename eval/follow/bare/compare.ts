@@ -13,8 +13,8 @@ export function conditions(p: ReturnType<typeof configure>, play: Play, product:
   return {
     client: p.client, model: p.model, version, effort: p.effort, permission: p.permission,
     product, scenario: digest(play), scoring: sources("score", "transcript", "clock", "compare"),
-    prompts: sources("user", "workflow"),
-    runner: sources("lab", "run", "records", "antigravity", "agy-trace", "../tool/programs", "../tool/dialogs", "../tool/tui", "models", "context"),
+    prompts: sources("user", "workflow", "handoff"),
+    runner: sources("lab", "run", "records", "opencode", "antigravity", "agy-trace", "../tool/programs", "../tool/dialogs", "../tool/tui", "models", "context"),
   }
 }
 

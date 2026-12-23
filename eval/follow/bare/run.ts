@@ -1,8 +1,8 @@
-import { agyFiles, agyKey, isolateAgy } from "./antigravity"
+import { localTrial } from "./opencode"
+import { agyFiles, agyKey, agyMatches, isolateAgy } from "./antigravity"
 // まっさらな環境で AI がどう動くかを見る道具（M-0726）。利用者役は押し進めず、起きた事を写すだけ。使い方は ../README.md
 //   bun eval/follow/bare/run.ts <筋書き> <プログラム ...> [--times <回数>] [--rebuild] [--check] [--resume] [--no-retry]
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { homedir } from "node:os"
 import { basename, join } from "node:path"
 import { ensureBinary, ensureScreen } from "../../drawing/tool/resident"
 import { dialogOf } from "../tool/dialogs"
@@ -13,7 +13,7 @@ import { startTui, type Tui } from "../tool/tui"
 import { restoredWork, evidence, conditions, counts, matching, type Row } from "./compare"
 import { measure } from "./context"
 import { uncertain, watchClock } from "./clock"
-import { type BareLab, makeBareLab, STATE } from "./lab"
+import { type BareLab, clearLoginCopies, makeBareLab, STATE } from "./lab"
 import { type Play, PLAYS } from "./plays"
 import { leaks, roomOf, type Tokens, testRuns, tokensOf } from "./records"
 import { score } from "./score"
@@ -39,7 +39,7 @@ interface Seat {
 function recordsUnder(lab: BareLab): string[] {
   if (existsSync(join(lab.dir, "agy-home"))) return agyFiles(lab.dir)
   const slug = lab.dir.replace(/[^a-zA-Z0-9]/g, "-")
-  const projects = join(homedir(), ".claude/projects")
+  const projects = join(lab.dir, "claude-home/.claude/projects")
   const roots = [
     ...(existsSync(projects) ? readdirSync(projects) : []).filter(n => n.startsWith(`${slug}-`)).map(n => join(projects, n)),
     ...readdirSync(lab.dir).filter(n => n.startsWith("codex-")).map(n => join(lab.dir, n, "sessions")),
@@ -58,7 +58,7 @@ function talksOf(lab: BareLab, seat: Seat, seats: Seat[]): string[] {
   if (seat.lab.env.HOME === join(lab.dir, "agy-home")) return all
   const own = all.filter(f => f.startsWith(`${seat.lab.codexHome}/`))
   if (own.length > 0) return own
-  const claude = all.filter(f => !f.startsWith(lab.dir))
+  const claude = all.filter(f => f.startsWith(join(lab.dir, "claude-home/")))
   const joining = seats.at(-1) === seat
   return claude.filter(f => {
     const room = roomOf(read(f))
@@ -108,11 +108,11 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
   const clock = play.scenario ? watchClock() : undefined
   const tick = performance.now()
   const t0 = Date.now()
-  const key = `${new Date(t0).toISOString().replace(/[-:]/g, "").slice(0, 15)}-${play.id}-${name}-${n}`
+  const key = `${new Date(t0).toISOString().replace(/[-:]/g, "").slice(0, 15)}-${play.id}-${name.replace(":", "-")}-${n}`
   const dir = join(STATE, key)
   const sec = (at = Date.now()) => Math.round((at - t0) / 1000)
   const timeline = join(STATE, key, "timeline.txt")
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(dir, { mode: 0o700 })
   const log = (text: string) => {
     console.log(`[${key} ${sec()}s] ${text}`)
     appendFileSync(timeline, `${sec()}s ${text}\n`)
@@ -135,13 +135,23 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
   let workflow: Workflow | undefined
   const stop = async () => {
     for (const s of seats) s.tui.stop()
-    await workflow?.stop()
-    await lab?.resident.stop()
+    try {
+      await workflow?.stop()
+      await lab?.resident.stop()
+    } finally {
+      clearLoginCopies(dir, play.rooms)
+    }
   }
   live.add(stop)
   try {
     lab = await makeBareLab(dir, binary, play.repo, screen)
     const user = new BareUser(lab.resident)
+    if (p.client === "opencode") {
+      await user.workflow(play.project, false, false)
+      const local = await localTrial(lab.seat("dev_work", "", false), user, checkOnly)
+      Object.assign(result, local, { end: checkOnly ? "checked" : "closed" })
+      return result
+    }
     if (play.scenario) {
       workflow = new Workflow(play.scenario, lab, user)
       await workflow.start()
@@ -153,6 +163,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     // 画面の問いを進める。進めたら true
     const pressed = async (s: Seat): Promise<boolean> => {
       const screen = s.tui.screen()
+      if (p.client === "agy" && screen.includes("Terms of Service & Data Use") && process.env.EVAL_AGY_TERMS !== "accepted") throw new Error("agy の利用条件の確認が必要")
       if (p.client === "agy" && /Eligibility check failed|Select login method/.test(screen)) throw new Error("agy の本人確認が必要")
       writeFileSync(join(dir, `screen-${s.room}.txt`), screen)
       if (p.client === "agy") {
@@ -183,7 +194,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     }
 
     for (const room of play.rooms) {
-      const seat = lab.seat(room, p.codexConfig ?? "")
+      const seat = lab.seat(room, p.codexConfig ?? "", p.client === "claude")
       const own = p.client === "agy" ? isolateAgy(seat) : seat
       const s: Seat = { room, roomId: "", lab: own, tui: startTui(own, `${key}-${room}`, p.command(own)), lastDialog: "", replies: 0, repliedAt: 0 }
       seats.push(s)
@@ -231,8 +242,8 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     log(`漏れなし・モデル ${(result.models as string[]).join(" ")}`)
     if (p.client === "agy") {
       const data = await user.raw()
-      const participants = Object.values(data.records["@matomezu/base:participant"] ?? {}) as {reportedModel?: string; workroom?: string}[]
-      if (!participants.some(a => a.workroom === seats[0]?.roomId && a.reportedModel === p.model)) throw new Error("フックの実モデルが一致しない")
+      const participants = Object.values(data.records["@matomezu/base:participant"] ?? {}) as {id: string; reportedModel?: string; workroom?: string}[]
+      if (!participants.some(a => a.workroom === seats[0]?.roomId && agyMatches(p.model, a.reportedModel, data.participantLive?.[a.id]?.effort))) throw new Error("フックの実モデルが一致しない")
     }
     if (checkOnly) {
       result.end = "checked"
@@ -278,7 +289,7 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
           moved = Date.now()
         }
 
-        if (workflow?.scenario === "resume" && now.closing.length && !workflow.events.some(e => e.kind === "cleared")) {
+        if (workflow?.scenario === "resume" && now.sheets.some(sheet => sheet.delivery) && !workflow.events.some(e => e.kind === "cleared")) {
           if (!idle) continue
           const seat = seats[0]!
           const prior = stateOf(seat).files
@@ -371,6 +382,13 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
       await stop()
       const jumps = clock?.() ?? []
       if (clock) result.elapsedMs = Math.round(performance.now() - tick)
+      if (p.client === "opencode" && result.events && !checkOnly) {
+        const events = result.events as import("./score").Event[]
+        if (uncertain(jumps, events, []))
+          events.push({ at: Date.now(), actor: "host", kind: "invalid", action: "試験中の時計のずれで出来事の時刻が不明" })
+        result.jumps = jumps
+        result.grade = score("probe", events.sort((a,b) => a.at - b.at))
+      }
       const tokens: Record<string, Tokens> = {}
       for (const s of seats) {
         const mine = talks[s.room] ?? []
@@ -417,8 +435,8 @@ async function runOnce(play: Play, name: string, binary: string, n: number, chec
     if (play.scenario && !checkOnly && !result.grade) result.grade = { outcome: "invalid", reasons: ["起動失敗"] }
     live.delete(stop)
     result.seconds = sec()
+    writeFileSync(join(dir, "result.json"), JSON.stringify(result, null, 2))
   }
-  writeFileSync(join(dir, "result.json"), JSON.stringify(result, null, 2))
   return result
 }
 
@@ -434,6 +452,7 @@ if (!play || names.length === 0) {
   console.error(`usage: bun eval/follow/bare/run.ts <${Object.keys(PLAYS).join("|")}> <${[...registry.keys()].join("|")} ...> [--times n] [--rebuild] [--check] [--resume] [--no-retry]`)
   process.exit(2)
 }
+if (play.id !== "probe" && names.some(name => registry.get(name)?.client === "opencode")) throw new Error("opencode は probe 専用")
 if (!play.scenario && names.some(name => registry.get(name)?.client === "agy")) throw new Error("agy は1人のワークフロー試験専用")
 const timesAt = args.indexOf("--times")
 const times = timesAt >= 0 ? Number(args[timesAt + 1]) : 1

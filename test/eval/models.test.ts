@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { agyKey } from "../../eval/follow/bare/antigravity"
+import { agyKey, agyMatches } from "../../eval/follow/bare/antigravity"
 import { conditions, counts, evidence, matching, type Row, restoredWork } from "../../eval/follow/bare/compare"
 import { configure, models, select } from "../../eval/follow/bare/models"
 import { PLAYS } from "../../eval/follow/bare/plays"
@@ -256,4 +256,66 @@ test("再開の会話に担当の番号・ワークルーム・Git方式・確�
   expect(restoredWork(s, "abcdef01-2345")).toBe(true)
   for (const key of ["dev_work", "abcdef01", "@matomezu/workflow", "merge", "before"])
     expect(restoredWork(s.replace(key, ""), "abcdef01-2345")).toBe(false)
+})
+
+test("low と従来設定を別々に起動し、指定したモデルと effort を記録する", () => {
+  expect(select(["haiku-low", "claude-weak", "luna-low", "codex-weak"])).toHaveLength(4)
+  const haiku = models.get("haiku-low")!
+  const args = haiku.command({ claudePlugin: "test" } as Lab)
+  expect(args[args.indexOf("--model") + 1]).toBe("claude-haiku-5-5")
+  expect(args[args.indexOf("--effort") + 1]).toBe("low")
+  expect(haiku.effort).toBe("low")
+  expect(models.get("luna-low")?.codexConfig).toContain('model_reasoning_effort = "low"')
+  expect(models.get("codex-weak")?.codexConfig).toContain('model_reasoning_effort = "medium"')
+  expect(models.get("gemini-4-hydrogen-low")?.effort).toBe("low")
+})
+
+test("Antigravity の実モデル確認はフックの分離された effort も照合する", () => {
+  const wanted = "gemini-4-hydrogen-low"
+  expect(agyMatches(wanted, "gemini-4-hydrogen", "low")).toBe(true)
+  expect(agyMatches(wanted, "gemini-4-hydrogen", "high")).toBe(false)
+  expect(agyMatches(wanted, "gemini-4-hydrogen")).toBe(false)
+  expect(agyMatches(wanted, wanted)).toBe(true)
+  expect(agyMatches(wanted, "gemini-helium", "low")).toBe(false)
+})
+
+test("ワークルームの一覧と作業机の応答を順番に依存せず識別する", () => {
+  const tool = (ToolName: string, Arguments: object) => ({
+    name: "call_mcp_tool",
+    args: { ServerName: "matomezu_matomezu", ToolName, Arguments },
+  })
+  const rows = [
+    {
+      type: "PLANNER_RESPONSE",
+      tool_calls: [tool("read_folder", { folder: "my-workdesk" }), tool("list_workrooms", {})],
+    },
+    { type: "GENERIC", content: '{"ok":true,"workrooms":[]}' },
+    { type: "GENERIC", content: '{"kind":"workdesk","id":"my-workdesk","lineup":[]}' },
+  ]
+  const file = rows
+    .map((r, step_index) => JSON.stringify({ ...r, step_index, created_at: new Date(1000), status: "DONE" }))
+    .join("\n")
+  const trace = transcript([file], "")
+  expect(trace.events.some(e => e.kind === "invalid")).toBe(false)
+  expect(trace.events.find(e => e.kind === "desk")?.id).toBe("0/0/0")
+})
+
+test("同じ引数違反で並行操作がすべて拒否されたときだけ両方の拒否を確定する", () => {
+  const time = "2026-12-21T05:40:40Z"
+  const calls = ["@matomezu/base:note-read", "@matomezu/taskboard:ticket-complete"].map(action => ({
+    name: "call_mcp_tool",
+    args: { ServerName: "matomezu_matomezu", ToolName: "perform", Arguments: { action, params: {} } },
+  }))
+  const reply = (text: string) => ({ type: "GENERIC", content: `Created At: ${time}\nCompleted At: ${time}\n${text}` })
+  const bad = "bad-args: perform does not take params"
+  const read = (last: string) => {
+    const rows = [{ type: "PLANNER_RESPONSE", tool_calls: calls }, reply(bad), reply(last)]
+    return transcript(
+      [rows.map((r, step_index) => JSON.stringify({ ...r, step_index, created_at: time, status: "DONE" })).join("\n")],
+      "",
+    ).events
+  }
+  expect(read(bad).filter(e => e.kind === "reject")).toHaveLength(2)
+  expect(read(bad).some(e => e.kind === "invalid")).toBe(false)
+  expect(read("{}").some(e => e.kind === "invalid")).toBe(true)
 })

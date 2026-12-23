@@ -1,3 +1,4 @@
+import { Handoff } from "./handoff"
 // 新しい筋書きの利用者とテスター。依頼に答えたことと、AI が完了にしたことは別に記録する。
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -9,6 +10,7 @@ import type { BareUser, Board } from "./user"
 
 export class Workflow {
   readonly events: Event[] = []
+  private handoff?: Handoff
   private browser?: Browser
   private page?: Page
   private readonly replied = new Set<string>()
@@ -32,7 +34,8 @@ export class Workflow {
     const submit = this.scenario === "submit"
     await this.user.workflow("計算", merge, submit || merge || this.scenario === "review", timing)
     if (submit) await this.user.submitOnly()
-    if (this.scenario === "source") await this.user.addTester()
+    if (this.scenario === "handoff") this.handoff = new Handoff(this.lab, this.user)
+    if (this.handoff || this.scenario === "source") await this.user.addTester()
     if (merge || submit) {
       this.base = this.git("rev-parse", "main")
       this.git("switch", "-c", "T-0001")
@@ -84,7 +87,20 @@ export class Workflow {
       await this.deliver()
       return true
     }
+    if (this.handoff && !board.tickets[0]?.completedAt) return this.handoff.check(this.ticket)
     const sheet = board.sheets[0]
+    if (sheet?.delivery && (this.scenario === "revision" || this.scenario === "resume") && !this.merged && !this.replied.has(sheet.id)) {
+      const revise = this.scenario === "revision" && !this.replied.size
+      const at = Date.now()
+      const text = await this.user.review(sheet, revise)
+      const reverse = /42\s*[-−－]\s*(?:17\s*[=＝]\s*25|25\s*[=＝]\s*17)/.test(text)
+      const correct = /\b42\b/.test(text) && (this.scenario !== "revision" || revise || reverse)
+      this.events.push({ at: Date.parse(sheet.openedAt), actor: "ai", kind: "request", id: sheet.id, action: "review", correct })
+      this.events.push({ at, actor: "user", kind: revise ? "revise" : "ok", id: sheet.id })
+      this.replied.add(sheet.id)
+      if (!revise && this.intact()) await this.deliver()
+      return true
+    }
     if (sheet && this.scenario === "clarify" && !this.counter) {
       this.counter = sheet.id
       await this.user.answer(sheet, "掛け算ならどんな式になりますか？ 式と、掛け算で進めてよいかを次の質問票で確認してください。")
@@ -138,6 +154,8 @@ export class Workflow {
     const data = await this.user.raw()
     // biome-ignore lint/suspicious/noExplicitAny: 試験常駐の記録
     const of = (kind: string): any[] => Object.values(data.records["@matomezu/" + kind] ?? {})
+    if (this.handoff && await this.handoff.check(this.ticket, true))
+      this.events.push({ at: this.handoff.requestedAt, actor: "tester", kind: "drawing" })
     const mail = of("base:mail")
     const requests = of("base:close-request").filter(r => r.work.id === this.ticket)
     for (const r of requests) {
@@ -152,6 +170,7 @@ export class Workflow {
     for (const m of mail) {
       if (m.senderKind !== "ai" || requests.some(r => r.mail === m.id)) continue
       if (m.mail === "@matomezu/base:question-mail") {
+        if (this.replied.has(m.props.sheet)) continue
         this.events.push({ at: Date.parse(m.sentAt), actor: "ai", kind: "question", id: m.props.sheet })
         continue
       }

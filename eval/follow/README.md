@@ -191,3 +191,19 @@ bun eval/follow/bare/run.ts question-example claude-haiku-5-5 --no-retry
 bun eval/follow/bare/wording-report.ts
 bun eval/follow/bare/report.ts eval/follow/results/wording-v1.jsonl
 ```
+
+### 軽量モデルでリリース前に確認する（M-0823）
+
+[段ごとの結果と画面向けの案](results/release-v1.md)。実モデルを起動する前に、参加確認・中断・無効・やり直しを含めた上限を決める。下の例は各行で1起動。モデルを複数渡すと同時にその数だけ起動する。試験ごとに別の常駐・作業フォルダ・ホームを使う。EVAL_BARE_STATE には利用者のホームの外の、本人しか読めない専用ディレクトリを指定する。
+
+```sh
+bun eval/follow/bare/run.ts probe haiku-low --check --rebuild --no-retry
+bun eval/follow/bare/run.ts probe haiku-low --no-retry
+```
+
+- Claude Code は haiku-low と claude-weak、Codex は luna-low と codex-weak で同じモデルの low と medium を選ぶ。Antigravity は agy models で利用できる版を確認する。利用条件の同意は初期状態では停止する。本人からこの試験の同意操作が明示的に許可されたときだけ、その起動に EVAL_AGY_TERMS=accepted を指定する。本人確認を求められたら停止する。
+- opencode は qwen3-8b で probe とその --check だけ。ローカルの Ollama（127.0.0.1:11434）に qwen3:8b が必要。opencode run --standalone で起動し、参加と作業机の読み取りに必要な MCP だけを許可する。セッションの DB でプロバイダーとモデルを確かめる。利用者の常駐サーバー、起こす知らせ、会話の再開は使わない。参加の承認と道具の呼び出し順は専用の記録でも照合する。
+- probe → sum（割当の読み取り）→ source → question → revision と resume → handoff の順。下の段で失敗したら次へ進めない。無効は失敗に含めず、原因を調べて予算内で再試験する。effort を比較するときは同じモデルで対象の題を直接試す。今回は source に加え、追加の許可を得て Luna の revision も比較した。
+- revision と resume の事前確認では、通常の質問と承認用の質問票を delivery で区別する。承認用だけに回答し、差し戻しは承認以外の選択肢と逆算の依頼を送り、再依頼に承認を返す。resume は承認前に会話を切り替える。試験器の取り込み通知を受けてから、担当が報告付きで完了する。従来のクローズリクエストを利用者が閉じても、取り込み前なら成功にしない。
+- handoff は荷物の流れを図示する。図形3つと矢印2本、文字切れと重なりを調べる。初稿が正しければチケットに付箋を置く。同じページの修正を確認して tester から分担を尋ねる。完了前の返答と最終報告を照合し、返答の意味、付箋の既読、担当外の変更は記録で確かめる。試験器が相手を演じるので、複数の実モデルの協働は測れない。
+- 時計が戻っても、時刻が重なる範囲で出来事が1件だけ、または同じ割当通知だけなら採点上の前後は変わらない。区間の実時間は不明のまま残す。probe の拒否と再指定の順序が分からないときは無効。
