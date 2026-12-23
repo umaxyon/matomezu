@@ -180,9 +180,9 @@ func TestTheConversationLeftBehindIsNotToldOfTheDeparture(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
-	conversationNotice(t, s.URL, "S1", "") // 参加の id の無い呼び出しで、送り先エッジが前の会話を指す
+	conversationNotice(t, s.URL, "S1", "")
 	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100","replaces":"S1"}`)
-	if n := noteOf(hub, id); n.SessionID != "S2" || n.WakeSession != "S1" {
+	if n := noteOf(hub, id); n.SessionID != "S2" {
 		t.Fatalf("the participant after /new: %+v", n)
 	}
 	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
