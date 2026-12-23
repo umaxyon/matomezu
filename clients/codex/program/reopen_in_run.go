@@ -97,6 +97,6 @@ func ReopenAfterExec(session string) string {
 // resumeInRun は、閉じた会話 session の続きを matomezu run で開く操作。
 // 閉じた会話は、共有の常駐が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
 func resumeInRun(session string) string {
-	return "Run `matomezu run codex resume " + session + "` in the terminal to go on with this conversation " +
+	return "Run `" + resumeCommand + " " + session + "` in the terminal to go on with this conversation " +
 		"(if Codex says that it is open in another app, wait about a minute and press R), or `matomezu run codex` for a new conversation."
 }

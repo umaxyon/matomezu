@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -48,6 +49,8 @@ type mcpCmd struct {
 	AiUi string `kong:"-"`
 	// StoppedFix は、join のときに、AI のプログラムがその会話の matomezu の部品を止めているかを見る（clients の部品の事情を、AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	StoppedFix func(session string) string `kong:"-"`
+	// StoppedInTurn は、呼び出しのたびに、AI のプログラムがそのターンで matomezu の部品を止めているかを見る（mcp.Options.StoppedInTurn。nil なら見ない）
+	StoppedInTurn func(session string, meta json.RawMessage) string `kong:"-"`
 	// RefuseJoin は、join のときに、AI のプログラムの開き方のために断るかを見る（mcp.Joining.Refuse。AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	RefuseJoin func(session string) *mcp.JoinRefusal `kong:"-"`
 	// Experimental は、AI のプログラムごとの口の名乗り（mcp.Options.Experimental。AI のプログラムごとのコマンドが入れる）
@@ -81,22 +84,23 @@ func (c *mcpCmd) Run() error {
 		}
 	}
 	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
-		Version:      version,
-		Experimental: c.Experimental,
-		Joining:      mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
-		Branch:       gitBranch,
-		Host:         host,
-		HostSpace:    hostSpace(host),
-		HostSession:  session,
-		CallSession:  c.CallSession,
-		Sessions:     c.sessions,
-		RootSession:  c.rootSession,
-		SessionPid:   sessionPid(c.SessionEndsWith, host),
-		PidSpace:     sessionPidSpace(c.SessionEndsWith),
-		Meta:         mcp.Meta{Session: c.MetaSession, Own: c.metaOwn, Model: c.MetaModel},
-		JoinedMax:    c.JoinedMax,
-		Replaced:     c.replaced(runSocket()),
-		Note:         joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
+		Version:       version,
+		Experimental:  c.Experimental,
+		Joining:       mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, Refuse: c.RefuseJoin},
+		StoppedInTurn: c.StoppedInTurn,
+		Branch:        gitBranch,
+		Host:          host,
+		HostSpace:     hostSpace(host),
+		HostSession:   session,
+		CallSession:   c.CallSession,
+		Sessions:      c.sessions,
+		RootSession:   c.rootSession,
+		SessionPid:    sessionPid(c.SessionEndsWith, host),
+		PidSpace:      sessionPidSpace(c.SessionEndsWith),
+		Meta:          mcp.Meta{Session: c.MetaSession, Own: c.metaOwn, Model: c.MetaModel},
+		JoinedMax:     c.JoinedMax,
+		Replaced:      c.replaced(runSocket()),
+		Note:          joinNotes(devNotUsedNote(c.devDir()), devStaleNote(devRoot(c.devDir()), s), usedNote(h, s)),
 	})
 }
 
