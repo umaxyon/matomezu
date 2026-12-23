@@ -43,7 +43,7 @@ export function SortTray({
   const change = (key: SortRule["key"], patch: Partial<SortRule>) =>
     onChange(rules.map(r => (r.key === key ? { ...r, ...patch } : r)))
 
-  useCloseOnPressOutsideOrEscape(true, [ref, opener], onClose)
+  useCloseOnPressOutsideOrEscape(true, opener ? [ref, opener] : [ref], onClose)
 
   return (
     <div ref={ref} className={styles.tray} {...FLOATING_WINDOW} role="dialog" aria-label={t("Sort cards")}>

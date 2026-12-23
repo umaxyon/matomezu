@@ -2,10 +2,10 @@
 import { type Dispatch, type RefObject, type SetStateAction, useEffect, useRef, useState } from "react"
 import { onPressAnywhere } from "./iframes"
 
-type Inside = RefObject<Element | null> | Element | null
+type Inside = RefObject<Element | null> | Element
 
 const pressedIn = (inside: readonly Inside[], target: EventTarget | null): boolean =>
-  target instanceof Node && inside.some(i => (i !== null && "current" in i ? i.current : i)?.contains(target) === true)
+  target instanceof Node && inside.some(i => (i instanceof Element ? i : i.current)?.contains(target) === true)
 
 // 押して開き、外（ref の外）を押したら閉じる物の、開いているかの状態
 export function useOpenUntilPressOutside(
@@ -22,7 +22,8 @@ export function useOpenUntilPressOutside(
 }
 
 // open の間、外（inside のどれの中でもない所）を押すか Esc で onClose を呼ぶ。開いたボタンが自分の onClick で閉じるなら、ボタンも inside に入れる（入れないと、押しで閉じたあとの onClick がまた開く）。
-// Esc は閉じるだけにする（窓のキーの操作へ渡さず、ブラウザの動きも止める）。文字の変換中の Esc では閉じない
+// Esc は閉じるだけにする（窓のキーの操作へ渡さず、ブラウザの動きも止める）。文字の変換中の Esc では閉じない。
+// 入力補助パネルの押しも外と見るので、中に文字を打つ入力Form を持つ物には使わない
 export function useCloseOnPressOutsideOrEscape(open: boolean, inside: readonly Inside[], onClose: () => void): void {
   const now = useRef({ inside, onClose })
   now.current = { inside, onClose }
