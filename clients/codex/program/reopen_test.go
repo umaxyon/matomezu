@@ -46,3 +46,22 @@ func TestDaemonPID(t *testing.T) {
 		}
 	}
 }
+
+// 共有の常駐とは別の Codex だと言うのは、会話を持つプロセスが分かり、共有の常駐の物でないときだけ
+func TestOwnServer(t *testing.T) {
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "app-server-daemon"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "app-server-daemon", "daemon.pid"), []byte(`{"pid":7}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for host, want := range map[string]bool{"": false, "7": false, "8": true} {
+		if got := OwnServer(home, host); got != want {
+			t.Errorf("OwnServer(%q) = %v", host, got)
+		}
+	}
+	if !OwnServer(t.TempDir(), "7") {
+		t.Error("no shared daemon: want true")
+	}
+}
