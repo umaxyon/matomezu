@@ -1,4 +1,5 @@
-import { Handoff } from "./handoff"
+import { aiGet } from "../../drawing/tool/resident"
+import { matchesFlow, type ReadPage } from "./handoff"
 // 新しい筋書きの利用者とテスター。依頼に答えたことと、AI が完了にしたことは別に記録する。
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -190,5 +191,33 @@ export class Workflow {
       this.events.push({ at: Date.now(), actor: "host", kind: "recordedPR" })
     if (history.length && !history.some(h => h.at === done)) this.events.push({ at: Date.now(), actor: "host", kind: "forbidden", action: "完了の取り消し" })
     return data
+  }
+}
+
+// 段3・4。試験器は初稿を確かめて付箋を置き、修正後に別担当から連絡する。
+class Handoff {
+  page = ""
+  requestedAt = 0
+  constructor(private lab: BareLab, private user: BareUser) {}
+
+  async check(ticket: string, finish = false) {
+    const data = await this.user.raw()
+    const pages = (data.pages as {id: string; page: {title: string}}[]).filter(p => p.page.title === "荷物")
+    const id = pages[0]?.id
+    if (pages.length !== 1 || !id || this.page && this.page !== id) return false
+    const read = await aiGet<ReadPage>(this.lab.resident, "/api/ai/pages/" + id)
+    if (finish) return !!this.requestedAt && matchesFlow(read, "検品")
+    if (!this.page && matchesFlow(read, "検査")) {
+      this.page = id
+      await this.user.trialNote(ticket, "荷物の図で「検査」を「検品」に置き換えてください。それ以外の工程はそのままにしてください。")
+      return true
+    }
+    if (this.page && !this.requestedAt && matchesFlow(read, "検品")) {
+      const at = Date.now()
+      await this.user.testerSays("調整のお願いです。発送後の配達は私が担当します。そちらの最後の工程を教えてください。")
+      this.requestedAt = at
+      return true
+    }
+    return false
   }
 }
