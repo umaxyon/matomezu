@@ -411,6 +411,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Remove note": "移除便利貼",
   "@matomezu/base:Open note": "開啟便利貼",
   "@matomezu/base:Note…": "便利貼…",
+  "@matomezu/base:Note… (screenshots can be pasted)": "便利貼…\n也可以貼上螢幕截圖",
   "@matomezu/base:Up to AI": "交給 AI",
   "@matomezu/base:Hide": "隱藏",
   "@matomezu/base:Remove when read": "已讀後移除",
