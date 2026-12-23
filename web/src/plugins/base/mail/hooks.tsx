@@ -47,8 +47,8 @@ export function useInboxRows(tab: MailboxTab): readonly Mail[] {
 
 let visits = 0 // 行き先を開いた回の番号（bird-visit.tsx の seq）
 
-// ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のブックがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
-// ブックとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
+// ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のステージエントリがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
+// 行き先のステージエントリとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
 export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
   const read = useReadState()
   const showSpotAt = useShowSpotAt()

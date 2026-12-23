@@ -140,7 +140,7 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
     const openTo = openToOf(to, read())
     if (start !== NO_STAGE && choice === "split") actions.split(start)
     const ws = start === NO_STAGE ? undefined : screenOfStage(read().window, start)?.stages
-    // 「開く」は、行き先のブックを窓に出す（下の行に並べていれば、上の行の物をそのブックのブックスクリーンに替えて、替えた物は開いたまま見えなくなる）。ほかは起点のステージの並びに開く
+    // 「開く」は、行き先のステージエントリを窓に出す（下の行に並べていれば、上の行の物をそのブックスクリーンに替えて、替えた物は開いたまま見えなくなる）。ほかは起点のステージの並びに開く
     const target =
       choice === "here" || !ws
         ? here === undefined
