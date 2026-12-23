@@ -144,7 +144,6 @@ export const ES_WORKFLOW = {
   "@matomezu/workflow:About PRs": "Acerca de las PR",
   "@matomezu/workflow:Help":
     "Define instrucciones para las IA que se unan a matomezu. Según su capacidad, puede ser necesario indicárselas directamente.",
-  "@matomezu/workflow:Guards": "Lo que matomezu garantiza",
   "@matomezu/workflow:reportChecks":
     "Hacer que la IA reescriba una solicitud de revisión que no diga qué comprobó y qué no",
   "@matomezu/workflow:reportChecks help":

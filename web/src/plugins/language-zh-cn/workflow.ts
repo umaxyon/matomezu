@@ -142,7 +142,6 @@ export const ZH_CN_WORKFLOW = {
   "@matomezu/workflow:About workflows": "工作流说明",
   "@matomezu/workflow:About PRs": "PR 说明",
   "@matomezu/workflow:Help": "为加入 matomezu 的 AI 定义工作流指令。执行效果取决于 AI 的能力，有时需要直接提醒。",
-  "@matomezu/workflow:Guards": "matomezu 保证的事项",
   "@matomezu/workflow:reportChecks": "未写明已确认和未确认事项的确认，让 AI 重写",
   "@matomezu/workflow:reportChecks help": "关闭请求必须列出已检查和未检查的内容。合入前的问题始终需要截图或报告。",
   "@matomezu/workflow:stopUnaskedClose": "阻止 AI 在没有用户 OK 的情况下完成",

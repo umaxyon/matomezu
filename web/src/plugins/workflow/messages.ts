@@ -181,7 +181,6 @@ export const WORKFLOW_MESSAGES = defineMessages({
     ja: "matomezuにjoinしたAIに渡す指示をワークフローとして定義できます。従うかどうかはAIの賢さによるため、伝わらない場合は直接声掛けが必要な場合もあります",
   },
   "Complete after OK": { en: "Complete after OK", ja: "OK のあとに完了" },
-  Guards: { en: "What matomezu enforces", ja: "matomezu が守る事" },
   reportChecks: {
     en: "Have the AI rewrite a review request that does not tell what it checked and did not check",
     ja: "確かめた事・確かめていない事を書かない確認は、AI に書き直させる",

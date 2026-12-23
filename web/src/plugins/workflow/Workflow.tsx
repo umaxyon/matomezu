@@ -592,8 +592,6 @@ export function Workflow({
           </div>
           {guardsOf(scene).length > 0 && (
             <section className={styles.guards}>
-              <b>{t("Guards")}</b>
-              <small>{t("Immediate")}</small>
               {guardsOf(scene).map(guard => (
                 <div key={guard} className={styles.row}>
                   <Switch
@@ -608,6 +606,7 @@ export function Workflow({
                   <HelpButton label={t(guard)} text={t(GUARD_HELP[guard])} />
                 </div>
               ))}
+              <small>{t("Immediate")}</small>
             </section>
           )}
           <div className={styles.row}>
