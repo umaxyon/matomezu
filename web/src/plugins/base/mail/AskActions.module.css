@@ -1,0 +1,73 @@
+/* 許しを求める提案: 理由・変わる所・決める所を縦に並べる */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 640px;
+  max-width: 100%;
+}
+.label {
+  margin: 0 0 6px;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+.why {
+  padding-left: 12px;
+  border-left: 3px solid var(--skin-border);
+}
+.change {
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  font-size: 14px;
+}
+.change + .change {
+  margin-top: 12px;
+}
+.where {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--skin-surface);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.line {
+  display: block;
+  min-height: 1.6em;
+  padding: 4px 12px 4px 26px;
+  line-height: 1.6;
+  text-decoration: none;
+  text-indent: -14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.line::before {
+  display: inline-block;
+  width: 14px;
+  content: "";
+  text-indent: 0;
+}
+.line[data-kind="removed"] {
+  background: color-mix(in srgb, var(--skin-danger) 14%, transparent);
+}
+.line[data-kind="removed"]::before {
+  content: "−";
+}
+.line[data-kind="added"] {
+  background: color-mix(in srgb, var(--skin-success) 14%, transparent);
+}
+.line[data-kind="added"]::before {
+  content: "+";
+}
+.decide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choices {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 14px;
+}

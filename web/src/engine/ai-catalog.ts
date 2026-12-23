@@ -4,7 +4,9 @@ import type { z } from "zod"
 import { type AIListOrder, aiListsOf } from "../core/ai-list"
 import { PALETTE, PALETTE_MEANINGS } from "../core/color"
 import type { CoreCatalog } from "../core/core-catalog"
+import type { ActionDef } from "../core/def/action"
 import { slideIsBackground } from "../core/def/page-type"
+import type { SettingDef } from "../core/def/setting"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
 import { contentSchema } from "../core/placed"
@@ -15,6 +17,7 @@ import {
   growKindOf,
   pageShownToAi,
   pageTypeShapes,
+  proposableSettings,
   textColorRef,
   themesFor,
 } from "../plugins/base"
@@ -22,7 +25,7 @@ import type { Assembled } from "../store/plugin"
 import { aiSchema } from "./ai-schema"
 
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
-// 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
+// 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く。AI が利用者に頼める物だけは、行える物と分けた表 proposable に入れる）を書き出したもの。名前は英語。
 // 目次は、AI が最初に受け取る物: どの表も id と題名と、選ぶ・置き方を決めるのに要る物だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。
 // 同じフィールドの名前を行ごとに繰り返さないように、id のほかに値が 1 つだけの表（題名だけの表と、意味だけの代表色）は、行の並びにせず id → 値にする。
 // アクションは対象（target）ごと、アイテムは種類（kind）ごとにまとめてから id → 題名にする。値を 2 つ以上持つ表は行の並びのまま。
@@ -35,6 +38,7 @@ export function aiCatalog(of: Assembled) {
     actions,
     items,
     settings,
+    proposable,
     subjects,
     pageTypes,
     annotations,
@@ -51,6 +55,7 @@ export function aiCatalog(of: Assembled) {
       actions: titlesBy(actions, a => a.target),
       items: titlesBy(items, i => i.kind),
       settings: titles(settings),
+      proposable: titlesBy(proposable, p => p.kind),
       subjects: titles(subjects),
       pageTypes: pageTypes.map(t => ({
         id: t.id,
@@ -91,19 +96,33 @@ function titlesBy<T extends Titled>(
 function aiTables(of: Assembled) {
   const catalog = of.catalog.core
   const en = (key: string) => translate(catalog.messages, "en", key as never)
+  // アクション 1 つの全文
+  const actionRow = (a: ActionDef) => ({
+    id: a.id,
+    target: a.target,
+    title: en(a.title),
+    description: a.aiDescription,
+    ...(a.receives ? { receives: a.receives } : {}),
+    ...(a.examples?.length ? { examples: a.examples } : {}), // 使い方の例として名指す作例（examples の表の id）
+    args: aiSchema(a.describeArgs?.(catalog) ?? a.args, catalog),
+  })
+  const settingRow = (d: SettingDef) => ({
+    id: d.id,
+    title: en(d.title),
+    schema: aiSchema(settingSchema(catalog, d, "user"), catalog),
+  })
   return {
     actions: [...catalog.actions.values()]
       // 届かなかった結果を受けるレシーバーは、AI からは使えない（返事を受けるレシーバーは、send_message の replyTo の args の形を見せるために出す）
       .filter(a => !a.userOnly && !a.windowOnly && a.receives !== "undelivered")
-      .map(a => ({
-        id: a.id,
-        target: a.target,
-        title: en(a.title),
-        description: a.aiDescription,
-        ...(a.receives ? { receives: a.receives } : {}),
-        ...(a.examples?.length ? { examples: a.examples } : {}), // 使い方の例として名指す作例（examples の表の id）
-        args: aiSchema(a.describeArgs?.(catalog) ?? a.args, catalog),
-      })),
+      .map(actionRow),
+    // 利用者限定の提案対象: AI は行えず、proposal-ask で利用者に頼める、利用者だけのアクションと設定の項目（base の proposable）
+    proposable: [
+      ...[...catalog.actions.values()]
+        .filter(a => a.proposable)
+        .map(a => ({ kind: "action" as const, ...actionRow(a) })),
+      ...proposableSettings(catalog).map(d => ({ kind: "setting" as const, ...settingRow(d) })),
+    ],
     pageTypes: [...catalog.pageTypes.values()].map(t => ({
       id: t.id,
       title: en(t.title),
@@ -140,13 +159,7 @@ function aiTables(of: Assembled) {
       ...(i.kind === "shape" && i.content ? { content: idsLeftOut(aiSchema(contentSchema(i), catalog)) } : {}),
     })),
     // 利用者の設定の項目（settings-set で変え、read_settings で読む）
-    settings: [...catalog.userSettings.values()]
-      .filter(d => !d.userOnly)
-      .map(d => ({
-        id: d.id,
-        title: en(d.title),
-        schema: aiSchema(settingSchema(catalog, d, "user"), catalog),
-      })),
+    settings: [...catalog.userSettings.values()].filter(d => !d.userOnly).map(settingRow),
     // アノテーションの種類（read_book・read_page の annotations と view の awaiting の annotation は、この id）
     annotations: [...catalog.annotations.values()].map(a => ({
       id: a.id,

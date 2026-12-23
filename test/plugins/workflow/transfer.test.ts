@@ -2,7 +2,8 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { comparisonRows } from "../../../web/src/plugins/workflow/comparison"
-import { COMMON, empty, SAVE, type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
+import { SAVE } from "../../../web/src/plugins/workflow/save"
+import { COMMON, empty, type Settings, WORKFLOW } from "../../../web/src/plugins/workflow/settings"
 import { combined, DISTRIBUTED, exported, IMPORT, inspect, snapshot } from "../../../web/src/plugins/workflow/transfer"
 import { ai, world } from "../../project-world"
 

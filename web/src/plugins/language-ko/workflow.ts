@@ -164,4 +164,6 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:showByMail help":
     "AI에게 북이나 페이지를 보여 달라고 해도 화면은 바뀌지 않습니다. AI가 우편을 보내고, 원할 때 우편에서 엽니다.",
   "@matomezu/workflow:Changed": "다른 창에서 Git 사용 방식이 변경되었습니다. 편집을 취소하고 다시 여세요.",
+  "@matomezu/workflow:Workflow of {name}": "워크플로 {name}",
+  "@matomezu/workflow:Prompt": "프롬프트",
 } as const satisfies Partial<Record<MessageKey, string>>
