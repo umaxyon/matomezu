@@ -53,7 +53,7 @@ func nextChanged(t *testing.T, lines <-chan string) string {
 // 行が書かれ、版が進み、AI 編集チケットがそのページで開き、窓に changed が届く。利用者がそのページを直している間は being-edited で断られ、何も変わらない
 // 書庫ホームの直下のページ h1 に箱 a を置いた物と、a に付けた読まれていない伝言 c-h1、ブックの外のバインダ n1 の中のページ n1b に四角 s を描いた物と、s に付けた読まれていない伝言 c-n1b（伝言の送り先は writerAI の AI のワークルーム aiRoom）
 const (
-	outsideH1 = `{"kind":"page","id":"h1","type":"@matomezu/drawing:drawing","title":"H1","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
+	outsideH1 = `{"kind":"page","id":"h1","type":"@matomezu/drawing:drawing","title":"H1","paper":"@matomezu/base:a4","orientation":"landscape","defVersions":{"@matomezu/drawing:drawing":2},"items":[` +
 		`{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}`
 	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}`
 	outsideN1b     = `{"kind":"page","id":"n1b","type":"@matomezu/slide-page:slide","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","slide":[{"id":"s","item":"@matomezu/slide:slide-rectangle","x":30,"y":40,"w":60,"h":20,"props":{}}]}`

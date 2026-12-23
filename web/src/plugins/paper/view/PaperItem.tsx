@@ -215,6 +215,7 @@ const ItemBody = memo(
         data-look={look}
         data-holds-dragged={state.holdsDragged}
         style={{
+          zIndex: item.edgeAttachment ? 1 : undefined,
           left: item.x,
           top: item.y,
           width: size !== NO_SIZE ? size.w : undefined,

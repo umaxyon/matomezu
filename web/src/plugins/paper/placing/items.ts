@@ -10,7 +10,9 @@ import {
   type PlacedShape,
   type Point,
   type Rect,
+  replaceShape,
   type Size,
+  walkShapes,
 } from "../../../plugin-api"
 import {
   CANNOT_PLACE,
@@ -18,11 +20,16 @@ import {
   commitChildren,
   declined,
   type Edges,
+  edgePoint,
+  edgesFit,
   followConnectors,
   frameAround,
   gapOf,
   NO_FRAME,
+  NO_SIZE,
+  nearestEdge,
   placedAt,
+  placedSize,
   resizedBy,
   stretchOf,
   tidyPage,
@@ -62,7 +69,24 @@ export function dragging(
 ): Map<string, Rect> | null {
   const frame = frameAround(catalog, page, id)
   if (frame === NO_FRAME) return null
-  return toData(frame, dragRects(frame.rects, id, by, came, frame.paper, gapOf(catalog, page)))
+  const found = findShape(page, id)
+  if (found !== NO_ITEM && found.shape.edgeAttachment) {
+    const near = nearestMove(catalog, page, [id], by, came)
+    const next = near && moveItems(catalog, page, [id], near, came)
+    const moved = next && next !== CANNOT_PLACE ? findShape(next, id) : found
+    const size = placedSize(catalog, found.shape)
+    return moved !== NO_ITEM && size !== NO_SIZE
+      ? new Map([[id, { x: moved.shape.x, y: moved.shape.y, ...size }]])
+      : null
+  }
+  // 囲みごと動かすときも、縁の形が重なる所には進めない。
+  const limited =
+    found !== NO_ITEM &&
+    found.shape.shapes &&
+    walkShapes({ ...page, items: [found.shape] }).some(c => c.shape.edgeAttachment)
+      ? (nearestMove(catalog, page, [id], by, came) ?? { x: 0, y: 0 })
+      : by
+  return toData(frame, dragRects(frame.rects, id, limited, came, frame.paper, gapOf(catalog, page)))
 }
 
 // 一緒に動かせる
@@ -81,6 +105,7 @@ export function movableOrDeclined(
   if (missing !== undefined) return declined(`there is no shape ${missing} on the page`)
   const frame = frameAround(catalog, page, first)
   if (frame === NO_FRAME) return declined(`there is no shape ${first} on the page`)
+  if (ids.length === 1) return MOVABLE_TOGETHER
   const apart = ids.find(id => !frame.rects.has(id))
   return apart === undefined
     ? MOVABLE_TOGETHER
@@ -102,6 +127,28 @@ export function moveItems(
   by: Point,
   came?: Came,
 ): ItemPage | typeof CANNOT_PLACE {
+  const next = movedPage(catalog, page, ids, by, came)
+  return next !== CANNOT_PLACE && edgesFit(catalog, next) ? next : CANNOT_PLACE
+}
+
+// 縁の上の移動だけは、親の四辺のうち移動先に一番近い辺に合わせる。
+function movedPage(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  ids: readonly string[],
+  by: Point,
+  came?: Came,
+): ItemPage | typeof CANNOT_PLACE {
+  const found = ids.length === 1 && ids[0] ? findShape(page, ids[0]) : NO_ITEM
+  if (found !== NO_ITEM && found.parent !== PAGE_ITSELF && found.shape.edgeAttachment) {
+    const parent = findShape(page, found.parent)
+    const size = parent === NO_ITEM ? NO_SIZE : placedSize(catalog, parent.shape)
+    if (size === NO_SIZE) return CANNOT_PLACE
+    const from = edgePoint(size, found.shape.edgeAttachment)
+    const { edgeAttachment } = nearestEdge(size, { x: from.x + by.x, y: from.y + by.y })
+    const next = replaceShape(page, found.shape.id, s => ({ ...s, edgeAttachment }))
+    return next === NO_ITEM ? CANNOT_PLACE : tidyPage(catalog, next)
+  }
   const frame = ids[0] !== undefined ? frameAround(catalog, page, ids[0]) : NO_FRAME
   if (frame === NO_FRAME) return CANNOT_PLACE
   // どれも同じ Frame の形（ページの形と子の形、親の違う子は一緒に動かさない）
