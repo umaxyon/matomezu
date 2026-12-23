@@ -49,6 +49,7 @@ test("図面のツールボックスは箱とリストとデータと注意書�
     "@matomezu/class-er:shape-class",
     "@matomezu/class-er:shape-table",
     ...ARTS.map(a => a.item.id),
+    "@matomezu/service-icon:shape-service-icon",
     "@matomezu/rating:shape-rating",
   ])
   expect(ARTS.map((a): string => a.name).sort()).toEqual(Object.keys(PICTURES).sort())

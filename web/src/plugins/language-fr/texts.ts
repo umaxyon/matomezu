@@ -2,6 +2,7 @@
 // 訳語は terms.md の対訳表にそろえる。訳す先ごとの表は鍵が重ならない（1 つの鍵は 1 つの表にだけある）
 import type { MessageKey } from "../../plugin-api"
 import { FR_ART } from "./art"
+import { FR_AWS_ICONS } from "./aws-icons"
 import { FR_BASE } from "./base"
 import { FR_BOX } from "./box"
 import { FR_BUNDLED_IMAGE } from "./bundled-image"
@@ -27,6 +28,7 @@ import { FR_QUESTION } from "./question"
 import { FR_RATING } from "./rating"
 import { FR_RELEASE_NOTES } from "./release-notes"
 import { FR_SCRAP } from "./scrap"
+import { FR_SERVICE_ICON } from "./service-icon"
 import { FR_SHAPE } from "./shape"
 import { FR_SLIDE } from "./slide"
 import { FR_SLIDE_PAGE } from "./slide-page"
@@ -48,6 +50,8 @@ export const FR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...FR_CLASS_ER,
   ...FR_SHAPE,
   ...FR_ART,
+  ...FR_SERVICE_ICON,
+  ...FR_AWS_ICONS,
   ...FR_RATING,
   ...FR_SCRAP,
   ...FR_SLIDE,
