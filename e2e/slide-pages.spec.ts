@@ -239,3 +239,75 @@ test.describe("書庫から開いたときの見え方", () => {
     await expect.poll(centered).toBe(true)
   })
 })
+
+test.describe("ホイールでページをめくる", () => {
+  test.use({
+    books: [
+      testBook("b4", "ホイールスライド", [
+        testBinder("b4-slides", "スライド", SLIDE, page3("w1", "一枚目"), page3("w2", "二枚目"), page3("w3", "三枚目")),
+      ]),
+    ],
+  })
+
+  test("縦のホイールで前後のスライドへ移り、一続きの回しでは 1 枚だけ。横の回しでは移らない", async ({ page }) => {
+    await page.clock.install()
+    await openFirstBook(page)
+    const pages = page.locator("[data-page-list] [data-page]")
+    await expect(pages).toHaveCount(3)
+    const stage = page.locator("section[data-tool]").first()
+    const box = (await stage.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+
+    // 横の回しでは移らない
+    await page.mouse.wheel(120, 0)
+    await expect(pages.nth(0).locator("button")).toHaveAttribute("aria-current", "page")
+
+    // 間を置いてから下へ回すと二枚目へ（直後の続きの回しでは三枚目へ飛ばない）
+    await page.clock.fastForward(400)
+    await page.mouse.wheel(0, 120)
+    await expect(pages.nth(1).locator("button")).toHaveAttribute("aria-current", "page")
+    await page.mouse.wheel(0, 120)
+    await expect(pages.nth(1).locator("button")).toHaveAttribute("aria-current", "page")
+
+    // 間を置いて下へ回すと三枚目へ、さらに回しても末尾で止まる
+    await page.clock.fastForward(400)
+    await page.mouse.wheel(0, 120)
+    await expect(pages.nth(2).locator("button")).toHaveAttribute("aria-current", "page")
+    await page.clock.fastForward(400)
+    await page.mouse.wheel(0, 120)
+    await expect(pages.nth(2).locator("button")).toHaveAttribute("aria-current", "page")
+
+    // 上へ回すと二枚目へ戻る
+    await page.clock.fastForward(400)
+    await page.mouse.wheel(0, -120)
+    await expect(pages.nth(1).locator("button")).toHaveAttribute("aria-current", "page")
+  })
+
+  test("拡大して紙が縦にはみ出ているときは、端まで紙をずらした次の回しでめくる", async ({ page }) => {
+    await page.clock.install()
+    await openFirstBook(page)
+    const pages = page.locator("[data-page-list] [data-page]")
+    const stage = page.locator("section[data-tool]").first()
+    const sheet = stage.getByRole("img", { name: "紙" })
+    const box = (await stage.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+
+    // 紙の高さがステージより大きくなるまで Ctrl+ホイールで拡大する
+    await page.keyboard.down("Control")
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120)
+    await page.keyboard.up("Control")
+    await expect.poll(async () => ((await sheet.boundingBox())?.height ?? 0) > box.height).toBe(true)
+
+    const topBefore = (await sheet.boundingBox())!.y
+    await page.clock.fastForward(400)
+    // 1 回目の大きな下回しは紙を下端までずらすだけでめくらない
+    await page.mouse.wheel(0, 2000)
+    await expect(pages.nth(0).locator("button")).toHaveAttribute("aria-current", "page")
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(topBefore)
+
+    // 手を止めてからもう一度下へ回すと二枚目へ移る
+    await page.clock.fastForward(400)
+    await page.mouse.wheel(0, 120)
+    await expect(pages.nth(1).locator("button")).toHaveAttribute("aria-current", "page")
+  })
+})
