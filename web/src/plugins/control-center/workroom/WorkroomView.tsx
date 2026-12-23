@@ -20,6 +20,7 @@ import {
   IconButton,
   OneLineText,
   Panel,
+  PermissionBalloon,
   Tip,
   TrashIcon,
   useLandmarkRef,
@@ -145,7 +146,9 @@ function Occupied({ row }: { row: WorkroomRow }) {
     <div className={styles.body}>
       <div className={styles.info}>
         <div className={styles.head}>
-          <Bird row={row} />
+          <PermissionBalloon row={row}>
+            <Bird row={row} />
+          </PermissionBalloon>
           <OneLineText className={styles.name} text={row.room.name} />
           <PendingUpdate pending={row.pendingUpdate} />
           <CrownButton row={row} />
