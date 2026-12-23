@@ -5,7 +5,14 @@ import { z } from "zod"
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { ART_TOKENS, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { sequenceAiBrokenWords, sequenceAiColors, sequenceAiTruncated } from "./ai"
-import { LOGIN_EXAMPLE, ORDER_EXAMPLE } from "./examples"
+import {
+  ASK_AI_EXAMPLE,
+  EXPENSE_EXAMPLE,
+  EXTERNAL_LOGIN_EXAMPLE,
+  LOGIN_EXAMPLE,
+  ORDER_EXAMPLE,
+  UPLOAD_EXAMPLE,
+} from "./examples"
 import { overflowOf } from "./fit"
 import { kit } from "./kit"
 import { sequenceMinimap } from "./minimap"
@@ -62,7 +69,7 @@ export const SEQUENCE = kit.definePageType({
   id: "sequence",
   version: 1,
   title: "Sequence diagram",
-  examples: [LOGIN_EXAMPLE, ORDER_EXAMPLE],
+  examples: [LOGIN_EXAMPLE, ORDER_EXAMPLE, EXPENSE_EXAMPLE, UPLOAD_EXAMPLE, ASK_AI_EXAMPLE, EXTERNAL_LOGIN_EXAMPLE],
   duplicatesPages: true, // ページの中の id を指すのは矢印と補足の from・to だけなので、ページを複製できる
   grouping: "none",
   pageFieldsInput, // 作るときに全部を受けて id を振り、直すのはアクションだけ
