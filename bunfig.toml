@@ -1,7 +1,8 @@
 [test]
 # 実際のブラウザのテスト（e2e/、Playwright）は bun test では動かさない
 root = "./test"
-preload = ["./web/src/testing/preload.ts"]
+# test-cap.ts は Windows でメモリの上限を付ける。ほかの物を読む前に付くよう、頭に置く
+preload = ["./scripts/test-cap.ts", "./web/src/testing/preload.ts"]
 
 # engine.ts がマクロとして読む画面の表（plugin-modules/exports.ts）が、絵の import を読めるようにする
 [loader]
