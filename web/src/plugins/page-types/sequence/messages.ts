@@ -73,7 +73,10 @@ export const SEQUENCE_MESSAGES = defineMessages({
   "Make it a loop": { en: "Make it a loop", ja: "くり返しにする" },
   "Make it a condition": { en: "Make it a condition", ja: "条件にする" },
   "Frame buttons": { en: "Loop, If and Branch buttons", ja: "くり返し・条件・分岐のボタン" },
-  "Stop drawing the frame": { en: "Stop drawing the frame", ja: "くり返し・条件・分岐を置くのをやめる" },
+  "Stop placing the loop, condition or branch": {
+    en: "Stop placing the loop, condition or branch",
+    ja: "くり返し・条件・分岐を置くのをやめる",
+  },
   "Wrap in a loop": { en: "Wrap in a loop", ja: "くり返しで囲む" },
   "Wrap in a condition": { en: "Wrap in a condition", ja: "条件で囲む" },
   "Wrap in branches": { en: "Wrap in branches", ja: "分岐で囲む" },

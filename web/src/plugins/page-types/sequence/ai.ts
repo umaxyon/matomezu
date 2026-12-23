@@ -13,7 +13,7 @@ import {
 } from "../../base"
 import { kit } from "./kit"
 import { laidPage } from "./layout"
-import { figurePaint, headPaint } from "./paint"
+import { headPaint, picturePaint } from "./paint"
 
 const laidOf = (catalog: CoreCatalog, page: ItemPage) =>
   laidPage(catalog, page, { setting: pageContext(catalog, page).setting, grow: growOf(catalog, page) })
@@ -48,9 +48,9 @@ export function sequenceAiColors(catalog: CoreCatalog, page: ItemPage, setting: 
   const painted = laid
     ? [
         ...laid.heads.map(h => {
-          if (!h.figure) return { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} }
-          return "shape" in h.figure.of
-            ? { id: h.id, kind: "shape", own: figurePaint(h.color) }
+          if (!h.picture) return { id: h.id, kind: "lifeline", own: headPaint(h.color) ?? {} }
+          return "shape" in h.picture.of
+            ? { id: h.id, kind: "shape", own: picturePaint(h.color) }
             : { id: h.id, kind: "service-icon", own: {} }
         }),
         ...laid.arrows.map(a => ({ id: a.id, kind: "arrow", own: {} })),

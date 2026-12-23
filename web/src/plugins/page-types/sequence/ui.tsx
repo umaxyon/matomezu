@@ -4,12 +4,12 @@ import { definePluginUi, defineWidget } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { SEQUENCE_PLUGIN } from "."
 import { SEQUENCE_DIR_ICON } from "./dir-icon"
-import { FigureDialog } from "./FigureDialog"
-import { LIFELINE_PICTURES, SEQUENCE_TOOL_ICONS, SequenceIcon } from "./icons"
+import { LIFELINE_ICON_VIEWS, SEQUENCE_TOOL_ICONS, SequenceIcon } from "./icons"
 import { kit } from "./kit"
 import { NewSequencePane } from "./NewSequencePane"
+import { PictureDialog } from "./PictureDialog"
 import { SwitchSetting } from "./SwitchSetting"
-import { LIFELINE_FIGURE_DIALOG, SEQUENCE, SEQUENCE_PRESENTATION } from "./sequence"
+import { LIFELINE_PICTURE_DIALOG, SEQUENCE, SEQUENCE_PRESENTATION } from "./sequence"
 import { NUMBERS, REPEAT_NAMES } from "./settings"
 import { FrameTools, SEQUENCE_VIEW } from "./view/ui"
 
@@ -27,11 +27,11 @@ export const SEQUENCE_UI = definePluginUi(SEQUENCE_PLUGIN, {
     { id: kit.name("lifeline-context"), title: kit.message("Right-click: lifeline") },
     { id: kit.name("step-context"), title: kit.message("Right-click: sequence step") },
   ],
-  dialogViews: { [LIFELINE_FIGURE_DIALOG.id]: FigureDialog },
+  dialogViews: { [LIFELINE_PICTURE_DIALOG.id]: PictureDialog },
   widgets: [FRAME_TOOLS],
   pageTypeIcons: { [SEQUENCE.id]: <SequenceIcon /> },
   newPagePanes: { [SEQUENCE.id]: NewSequencePane },
-  enumValueIcons: { ...LIFELINE_PICTURES, [SEQUENCE_DIR_ICON.id]: <SequenceIcon /> },
+  enumValueIcons: { ...LIFELINE_ICON_VIEWS, [SEQUENCE_DIR_ICON.id]: <SequenceIcon /> },
   presentationViews: { [SEQUENCE_PRESENTATION.id]: SEQUENCE_VIEW },
   settingViews: {
     [NUMBERS.id]: { control: SwitchSetting },

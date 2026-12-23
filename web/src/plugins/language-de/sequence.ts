@@ -69,7 +69,8 @@ export const DE_SEQUENCE = {
   "@matomezu/sequence:Make it a loop": "In Schleife ändern",
   "@matomezu/sequence:Make it a condition": "In Bedingung ändern",
   "@matomezu/sequence:Frame buttons": "Schaltflächen für Schleife, Bedingung und Verzweigung",
-  "@matomezu/sequence:Stop drawing the frame": "Rahmenzeichnen beenden",
+  "@matomezu/sequence:Stop placing the loop, condition or branch":
+    "Einfügen von Schleife, Bedingung oder Verzweigung beenden",
   "@matomezu/sequence:Box or picture": "Kasten oder Bild",
   "@matomezu/sequence:Box": "Kasten",
   "@matomezu/sequence:Color": "Farbe",

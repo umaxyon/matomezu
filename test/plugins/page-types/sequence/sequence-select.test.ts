@@ -66,7 +66,7 @@ const laid = layoutSequence(data, {
   paper: { w: 794, h: 1123 },
   grow: NO_GROW,
   numbers: false,
-  figureSize: () => ({ w: 60, h: 56 }),
+  pictureSize: () => ({ w: 60, h: 56 }),
 })
 const row = (id: string) => laid.rows.find(r => r.id === id)!
 const middle = (id: string) => (row(id).top + row(id).bottom) / 2

@@ -69,7 +69,7 @@ export const ZH_CN_SEQUENCE = {
   "@matomezu/sequence:Make it a loop": "改为循环",
   "@matomezu/sequence:Make it a condition": "改为条件",
   "@matomezu/sequence:Frame buttons": "循环、条件和分支按钮",
-  "@matomezu/sequence:Stop drawing the frame": "停止绘制外框",
+  "@matomezu/sequence:Stop placing the loop, condition or branch": "停止放置循环、条件或分支",
   "@matomezu/sequence:Box or picture": "选择框或图片",
   "@matomezu/sequence:Box": "框",
   "@matomezu/sequence:Color": "颜色",

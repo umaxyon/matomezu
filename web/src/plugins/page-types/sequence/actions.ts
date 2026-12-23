@@ -19,11 +19,11 @@ import {
   unwrapStep,
   wrapSteps,
 } from "./edit"
-import { type Figure, FigureSchema, figureProblem, figureSchemaIn } from "./figure"
 import { overflowOf } from "./fit"
 import { kit } from "./kit"
 import { LIFELINE_ICON_ID } from "./lifeline-icon"
 import { giveStepIds, NewStepSchema } from "./new-step"
+import { type Picture, PictureSchema, pictureProblem, pictureSchemaIn } from "./picture"
 import {
   ARROW_KINDS,
   BLOCK_KINDS,
@@ -301,37 +301,37 @@ export const SECTION_ADD = kit.defineAction({
   },
 })
 
-const lifelineAddArgs = (figure: z.ZodType<Figure>) =>
+const lifelineAddArgs = (picture: z.ZodType<Picture>) =>
   z.strictObject({
     index: INDEX.optional(),
     caption: nameText(),
     icon: enumRef(LIFELINE_ICON_ID).optional(),
     color: ColorSchema.optional(),
-    figure: figure.optional(),
+    picture: picture.optional(),
   })
-const lifelineUpdateArgs = (figure: z.ZodType<Figure>) =>
+const lifelineUpdateArgs = (picture: z.ZodType<Picture>) =>
   z.strictObject({
     lifeline: ID,
     caption: nameText().optional(),
     icon: enumRef(LIFELINE_ICON_ID).nullable().optional(),
     color: ColorSchema.nullable().optional(),
-    figure: figure.nullable().optional(),
+    picture: picture.nullable().optional(),
   })
 
 export const LIFELINE_ADD = kit.defineAction({
   id: "lifeline-add",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Add a lifeline (one who takes part) to a sequence diagram, at index from the left (the right end without it). figure draws a picture with the name under it instead of a box. Returns its id in lifeline. Refused if index is past the end or the diagram would not fit on the paper.",
+    "Add a lifeline (one who takes part) to a sequence diagram, at index from the left (the right end without it). picture draws a picture with the name under it instead of a box. Returns its id in lifeline. Refused if index is past the end or the diagram would not fit on the paper.",
   title: "Add lifeline",
   target: "page",
-  args: lifelineAddArgs(FigureSchema),
-  describeArgs: catalog => lifelineAddArgs(figureSchemaIn(catalog)),
+  args: lifelineAddArgs(PictureSchema),
+  describeArgs: catalog => lifelineAddArgs(pictureSchemaIn(catalog)),
   permissionScope: "page",
   run: (page, { index, ...rest }, ctx) => {
     const open = openSequence(page, ctx.catalog)
     if ("declined" in open) return open
-    const problem = rest.figure ? figureProblem(ctx.catalog, rest.figure) : null
+    const problem = rest.picture ? pictureProblem(ctx.catalog, rest.picture) : null
     if (problem !== null) return { declined: problem }
     const { data } = open
     const at = index ?? data.lifelines.length
@@ -347,30 +347,30 @@ export const LIFELINE_UPDATE = kit.defineAction({
   id: "lifeline-update",
   attach: ON_SEQUENCES,
   aiDescription:
-    "Change a lifeline of a sequence diagram: its name (caption), its figure (a picture with the name under it instead of a box; null for the box), the icon in the box, and the color of the box or of the shape (a service icon keeps its own colors). null removes them. Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
+    "Change a lifeline of a sequence diagram: its name (caption), its picture (a picture with the name under it instead of a box; null for the box), the icon in the box, and the color of the box or of the shape (a service icon keeps its own colors). null removes them. Only what is given changes. Returns nothing. Refused when the diagram would not fit on the paper.",
   title: "Update lifeline",
   target: "page",
-  args: lifelineUpdateArgs(FigureSchema),
-  describeArgs: catalog => lifelineUpdateArgs(figureSchemaIn(catalog)),
+  args: lifelineUpdateArgs(PictureSchema),
+  describeArgs: catalog => lifelineUpdateArgs(pictureSchemaIn(catalog)),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const open = openSequence(page, ctx.catalog)
     if ("declined" in open) return open
     const { data } = open
     if (!data.lifelines.some(l => l.id === args.lifeline)) return { declined: noLifeline(args.lifeline) }
-    const problem = args.figure ? figureProblem(ctx.catalog, args.figure) : null
+    const problem = args.picture ? pictureProblem(ctx.catalog, args.picture) : null
     if (problem !== null) return { declined: problem }
     const lifelines = data.lifelines.map(l => {
       if (l.id !== args.lifeline) return l
       const icon = args.icon === null ? undefined : (args.icon ?? l.icon)
       const color = args.color === null ? undefined : (args.color ?? l.color)
-      const figure = args.figure === null ? undefined : (args.figure ?? l.figure)
+      const picture = args.picture === null ? undefined : (args.picture ?? l.picture)
       return {
         id: l.id,
         caption: args.caption ?? l.caption,
         ...(icon === undefined ? {} : { icon }),
         ...(color === undefined ? {} : { color }),
-        ...(figure === undefined ? {} : { figure }),
+        ...(picture === undefined ? {} : { picture }),
       }
     })
     const next = open.put({ ...data, lifelines })

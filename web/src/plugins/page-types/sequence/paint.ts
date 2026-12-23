@@ -7,6 +7,6 @@ export function headPaint(color: string | undefined): Record<string, string> | u
   return { "--sequence-name-fill": fill, ...(ink ? { "--sequence-name-text": ink } : {}) }
 }
 
-// 箱の代わりに描くシェイプの絵の色を塗る CSS 変数（AI に見せる色に使う。描くときは、シェイプのビューが同じように塗る）
-export const figurePaint = (color: string | undefined): Record<string, string> =>
+// 箱の代わりに描くシェイプの絵の色を塗る CSS 変数（AI に見せる色に使い、base の defineArt の塗り方に合わせる。描くときは、シェイプのビューが同じように塗る）
+export const picturePaint = (color: string | undefined): Record<string, string> =>
   color === undefined ? {} : { "--art-fill": colorPaint(color).fill }

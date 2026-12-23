@@ -45,15 +45,15 @@ export const LIFELINE_CONTEXT = kit.name("lifeline-context")
 export const STEP_CONTEXT = kit.name("step-context")
 
 // ライフラインの名前を、箱で描くか、上に絵・下に名前の形で描くか
-export const LIFELINE_FIGURE_DIALOG = kit.defineDialogWith<{ page: string; lifeline: string }>()({
-  id: "lifeline-figure",
+export const LIFELINE_PICTURE_DIALOG = kit.defineDialogWith<{ page: string; lifeline: string }>()({
+  id: "lifeline-picture",
   title: "Box or picture",
   content: a => ({ kind: SHOWN_KINDS.item, id: a.lifeline, page: a.page }),
   edits: a => [a.lifeline],
 })
 
 // シェイプの絵の塗りのテーマキー（箱の代わりの絵の色を選ぶときの「なし」の色）
-export const FIGURE_FILL = ART_TOKENS.find(t => t.id === "@matomezu/base:art-fill") ?? ART_TOKENS[0]
+export const PICTURE_FILL = { id: "@matomezu/base:art-fill", fallback: "fill" } as const
 
 // 名前の箱の塗りのテーマキー（色を選ぶときの「なし」の色）
 export const NAME_FILL = { id: kit.name("sequence-name-fill"), fallback: "fill" } as const

@@ -9,9 +9,9 @@ import { barRect } from "../activation"
 import { kit } from "../kit"
 import { ICON_W, type LaidArrow, type LaidHead, MARGIN, SELF_H, SELF_W, type SequenceLayout, TAG_W } from "../layout"
 import { headPaint } from "../paint"
-import { HeadFigure } from "./HeadFigure"
+import { HeadPicture } from "./HeadPicture"
 import styles from "./SequenceView.module.css"
-import { useLifelinePicture } from "./useLifelinePicture"
+import { useLifelineIcon } from "./useLifelineIcon"
 
 const TIP_L = 9 // 矢じりの長さ
 const TIP_H = 4 // 矢じりの、線からの高さ
@@ -41,15 +41,15 @@ function ArrowLine({ arrow: a }: { arrow: LaidArrow }) {
 
 // down は、紙の頭からの場所をずらす量（2 枚目から描く名前の箱）
 function Head({ head: h, down, hidden }: { head: LaidHead; down: number; hidden: boolean }) {
-  const pictureOf = useLifelinePicture()
-  const picture = h.icon === undefined ? undefined : pictureOf(h.icon)
-  if (h.figure) {
-    const { of, rect } = h.figure
+  const iconOf = useLifelineIcon()
+  const icon = h.icon === undefined ? undefined : iconOf(h.icon)
+  if (h.picture) {
+    const { of, rect } = h.picture
     const { text } = h
     return (
       <>
-        <div className={styles.figure} style={{ left: rect.x, top: rect.y + down, width: rect.w, height: rect.h }}>
-          <HeadFigure id={h.id} figure={of} color={h.color} size={{ w: rect.w, h: rect.h }} />
+        <div className={styles.picture} style={{ left: rect.x, top: rect.y + down, width: rect.w, height: rect.h }}>
+          <HeadPicture id={h.id} picture={of} color={h.color} size={{ w: rect.w, h: rect.h }} />
         </div>
         <div className={styles.under} style={{ left: text.x, top: text.y + down, width: text.w, height: text.h }}>
           {!hidden && <Lines lines={h.lines} />}
@@ -59,9 +59,9 @@ function Head({ head: h, down, hidden }: { head: LaidHead; down: number; hidden:
   }
   return (
     <div className={styles.head} style={{ left: h.x, top: h.y + down, width: h.w, height: h.h, ...headPaint(h.color) }}>
-      {picture && (
+      {icon && (
         <span className={styles.icon} style={{ width: ICON_W, height: ICON_W }}>
-          {picture}
+          {icon}
         </span>
       )}
       <span>{!hidden && <Lines lines={h.lines} />}</span>

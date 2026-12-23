@@ -63,7 +63,7 @@ export const DRAW_FRAMES = [DRAW_LOOP, DRAW_OPT, DRAW_ALT] as const
 
 export const DRAW_CANCEL = kit.defineCommand({
   id: "draw-cancel",
-  title: "Stop drawing the frame",
+  title: "Stop placing the loop, condition or branch",
   run: (_ctx, a) => a.resetPluginState(FRAME_DRAW),
   when: ctx => drawnAt(ctx) !== undefined,
 })
