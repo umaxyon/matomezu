@@ -15,14 +15,14 @@ type ContextUse struct {
 // NoContextUse は、コンテキストの量が読めないときの値
 var NoContextUse = ContextUse{}
 
-// WithScale は、使用量が読めても AI の上限が分からないときだけ、棒の共通の目安 200K を使う。
+// WithScale は、使用量が読めても AI の上限が分からないときだけ、棒の共通の目安 250K を使う。
 // 自動圧縮の設定は変えない。利用者が棒の上限を指定していれば、画面でそちらが優先される。
 func WithScale(used, scale int64) ContextUse {
 	if used <= 0 {
 		return NoContextUse
 	}
 	if scale <= 0 {
-		scale = 200_000
+		scale = 250_000
 	}
 	return ContextUse{Used: used, AIScale: scale}
 }

@@ -725,8 +725,8 @@ export const KO_BASE = {
   "@matomezu/base:Decline a participant": "참가자 거절",
   "@matomezu/base:Participation lasts": "참가 유지 시간",
   "@matomezu/base:Context bar limit": "컨텍스트 막대 한도",
-  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
-    "자동 모드에서는 자동 압축 설정값을 먼저 사용하고, 알 수 없으면 AI의 컨텍스트 한도를 사용합니다. 둘 다 알 수 없으면 20만을 기준으로 합니다. 이 설정은 막대 표시에만 영향을 줍니다.",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "자동 모드에서는 자동 압축 설정값을 먼저 사용하고, 알 수 없으면 AI의 컨텍스트 한도를 사용합니다. 둘 다 알 수 없으면 25만을 기준으로 합니다. 이 설정은 막대 표시에만 영향을 줍니다.",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

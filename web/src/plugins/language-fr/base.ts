@@ -694,8 +694,8 @@ export const FR_BASE = {
   "@matomezu/base:Decline a participant": "Refuser un participant",
   "@matomezu/base:Participation lasts": "La participation dure",
   "@matomezu/base:Context bar limit": "Limite de la barre de contexte",
-  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
-    "Le mode automatique utilise le seuil de compactage automatique configuré, puis la limite de contexte de l’IA. Si les deux sont inconnus, il prend 200K comme repère. Ce réglage ne modifie que la barre.",
+  "@matomezu/base:Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
+    "Le mode automatique utilise le seuil de compactage automatique configuré, puis la limite de contexte de l’IA. Si les deux sont inconnus, il prend 250K comme repère. Ce réglage ne modifie que la barre.",
   "@matomezu/base:200K": "200K",
   "@matomezu/base:300K": "300K",
   "@matomezu/base:500K": "500K",

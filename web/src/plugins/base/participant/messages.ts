@@ -31,10 +31,10 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "Decline a participant": { en: "Decline a participant", ja: "参加者を断る" },
   "Participation lasts": { en: "Participation lasts", ja: "参加の有効時間" },
   "Context bar limit": { en: "Context bar limit", ja: "コンテキストバー上限" },
-  "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.":
+  "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.":
     {
-      en: "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 200K if neither is known. This setting only changes the bar.",
-      ja: "自動では、読み取れた自動圧縮の設定値、AI の上限の順に使い、どちらも分からなければ 20 万を目安にします。この設定で変わるのは棒の表示だけです。",
+      en: "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.",
+      ja: "自動では、読み取れた自動圧縮の設定値、AI の上限の順に使い、どちらも分からなければ 25 万を目安にします。この設定で変わるのは棒の表示だけです。",
     },
   "200K": { en: "200K", ja: "20 万" },
   "300K": { en: "300K", ja: "30 万" },
