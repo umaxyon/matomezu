@@ -1,3 +1,5 @@
+// プラグインの写しに、中身から決まる印を書く: Claude Code のプラグインの行の印（stampPlugin）と、Codex のプラグインの版（withContentVersion）。
+//
 // Claude Code のプラグインの写しに、中身の印を書く（開発のテスター（main-rebuild.ts の rebuild） と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
 // 動いている会話は、起動したときの hooks.json の行と .mcp.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
 // 会話が読み込んだプラグインの古さを知る（clients/claude-code/program/stamp.go）。
