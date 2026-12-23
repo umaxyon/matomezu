@@ -153,6 +153,8 @@ export const WORKFLOW_MESSAGES = defineMessages({
     ja: "取り込む前にクエスチョンで変更内容を確認し、取り込んだあとにクローズリクエストで完了を確認します。",
   },
   never: { en: "No review", ja: "受けない" },
+  "Workflow of {name}": { en: "Workflow of {name}", ja: "ワークフロー {name}" },
+  Prompt: { en: "Prompt", ja: "プロンプト" },
   Common: { en: "Shared across all projects", ja: "全プロジェクト共通" },
   Default: { en: "Default", ja: "標準" },
   Reset: { en: "Restore initial text", ja: "初めの文に戻す" },

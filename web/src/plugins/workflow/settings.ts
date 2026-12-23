@@ -1,6 +1,6 @@
 // ワークフローの場面の設定。標準の初めの文と同じ物は保存せず、専用の文は同じ内容でも独立に保つ。
 import { z } from "zod"
-import { NO_RECORD, REMOVED } from "../../plugin-api"
+import { REMOVED } from "../../plugin-api"
 import { enumRef } from "../base"
 import { kit } from "./kit"
 
@@ -33,7 +33,7 @@ export function promptLength(text: string) {
   return { count, limit: LIMIT, over: Math.max(0, count - LIMIT) }
 }
 // ワークフローの守り（matomezu が仕組みで守る事）と、置く場面・初めの値。画面に出すのは、効く物だけ
-const GUARDS = {
+export const GUARDS = {
   reportChecks: { scene: "review", initial: true },
   stopUnaskedClose: { scene: "review", initial: false },
   worktreeNudge: { scene: "build", initial: true },
@@ -70,7 +70,7 @@ export const SOURCE = z.union([
   z.literal("file"),
   enumRef(kit.name("settings"), z.string().min(1)),
 ])
-const SETTINGS = PORTABLE.extend({ id: z.string().min(1), source: SOURCE.optional() })
+export const SETTINGS = PORTABLE.extend({ id: z.string().min(1), source: SOURCE.optional() })
 export type Settings = z.infer<typeof SETTINGS>
 export const empty = (id: string): Settings => ({ id, off: [], prompts: [] })
 export const guarded = (s: Settings, guard: Guard): boolean => s.guards?.[guard] ?? GUARDS[guard].initial
@@ -122,7 +122,7 @@ export const WORKFLOW = kit.defineSubject({
     },
   },
 })
-const CHANGE = z.discriminatedUnion("kind", [
+export const CHANGE = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("git"), git: z.enum(GIT) }),
   z.strictObject({ kind: z.literal("guard"), guard: GUARD, on: z.boolean() }),
   z.strictObject({
@@ -159,27 +159,3 @@ export function changed(s: Settings, c: z.infer<typeof CHANGE>): Settings | unde
     ...(c.scene === "review" ? { review: c.review ?? "before" } : {}),
   }
 }
-export const SAVE = kit.defineAction({
-  id: "save",
-  title: "Save workflow",
-  aiDescription: "Save a workflow setting (user only).",
-  target: "library",
-  userOnly: true,
-  history: false,
-  permissionScope: "unknown",
-  readsPages: "meta",
-  readsSubjects: () => [PROJECT, WORKFLOW.id],
-  writes: [WORKFLOW.id],
-  args: z.strictObject({ project: z.string().min(1), change: CHANGE }),
-  run: (library, { project, change }, ctx) => {
-    const found = ctx.record?.(PROJECT, project)
-    if (project === COMMON || found === NO_RECORD || !found) return { declined: "the project is gone" }
-    const scene =
-      change.kind === "scene" ? change.scene : change.kind === "guard" ? GUARDS[change.guard].scene : undefined
-    const id = scene && isCommon(scene) ? COMMON : project
-    const old = SETTINGS.safeParse(ctx.record?.(WORKFLOW.id, id))
-    const record = changed(old.success ? old.data : empty(id), change)
-    if (!record) return { declined: "the Git choice changed" }
-    return { next: library, others: [{ subject: WORKFLOW.id, id, record }], result: {} }
-  },
-})

@@ -4,6 +4,7 @@
 
 import { z as zod } from "zod"
 import { type ActionContext, idInText, idRef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
+import { changedAt, proposable } from "../../base"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -171,14 +172,28 @@ export const STORY_UPDATE = kit.defineAction({
   },
 })
 
-// プロンプト（AI への指示）を書くのは利用者だけなので、ほかの直しと分けた、利用者だけのアクションにする（AI には見せない）
+const PROMPT_ARGS = zod.strictObject({ prompt: zod.string() })
+
+// プロンプト（AI への指示）を書くのは利用者だけなので、ほかの直しと分けた、利用者だけのアクションにする（AI は利用者に頼める）
 export const STORY_PROMPT = kit.defineAction({
   id: "story-prompt",
   title: "write story prompt",
   aiDescription: "Write the prompt of the story named by on.record (only the user).",
   target: STORY.id,
   userOnly: true,
-  args: zod.strictObject({ prompt: zod.string() }),
+  args: PROMPT_ARGS,
+  proposable: proposable(PROMPT_ARGS, {
+    reads: (_, on) => (on === NO_RECORD ? [] : [{ subject: STORY.id, id: on }]),
+    changes: (args, on, read) => {
+      const now = on === NO_RECORD ? NO_RECORD : parsedRecord(STORY, read(STORY.id, on))
+      if (now === NO_RECORD) return { declined: "name the story with on.record" }
+      return changedAt(
+        [{ message: kit.message("Story “{name}”"), params: { name: now.name } }, { message: kit.message("Prompt") }],
+        { text: now.prompt },
+        { text: args.prompt },
+      )
+    },
+  }),
   run: (now, args, ctx) => {
     if (now === NO_RECORD) return { declined: "name the story with on.record" }
     if (args.prompt === now.prompt) return { next: now, result: {} }

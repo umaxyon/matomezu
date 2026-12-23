@@ -275,6 +275,8 @@ export const ERRORS = {
   E458: "usage tour {id}: it makes its data with {action} more than once (what an action made is kept by its id)",
   E459: "this window has no server to answer permission questions",
   E460: "the server could not {request} the permission question {id}: {status}",
+  E461: "action {id}: proposable is only for a userOnly action whose target is a record or the library, and that is not windowOnly",
+  E462: "setting {id}: proposable is only for a user setting with userOnly",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

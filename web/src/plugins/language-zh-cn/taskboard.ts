@@ -540,4 +540,12 @@ export const ZH_CN_TASKBOARD = {
   "@matomezu/taskboard:Start the tutorial": "开始教程",
   "@matomezu/taskboard:Start the practice ticket": "开始练习用工单",
   "@matomezu/taskboard:Practice request": "想准备下周的学习会",
+  "@matomezu/taskboard:Project {name}": "项目 {name}",
+  "@matomezu/taskboard:Lane “{name}”": "泳道“{name}”",
+  "@matomezu/taskboard:Tag “{name}”": "标签“{name}”",
+  "@matomezu/taskboard:Story “{name}”": "故事“{name}”",
+  "@matomezu/taskboard:Tag color": "颜色",
+  "@matomezu/taskboard:Tag in use": "使用",
+  "@matomezu/taskboard:Done lane": "完成泳道",
+  "@matomezu/taskboard:Working lane": "工作泳道",
 } as const satisfies Partial<Record<MessageKey, string>>
