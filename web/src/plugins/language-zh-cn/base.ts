@@ -669,8 +669,8 @@ export const ZH_CN_BASE = {
   "@matomezu/base:Add an AI": "让 AI 加入",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "在安装了 matomezu 的终端中运行此命令",
-  "@matomezu/base:If Codex asks you to trust hooks in the first conversation, allow it":
-    "如果 Codex 在首次对话中询问是否信任钩子，请允许",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "如果 {name} 在首次对话中询问是否信任钩子，请允许",
   "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程序中打开新会话，并这样请求",
   "@matomezu/base:Join matomezu": "加入 matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen": "在此画面上接受收到的加入请求",

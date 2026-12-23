@@ -7,13 +7,11 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { ScreenRegion } from "../stand/ScreenRegion"
 import { SideTabs } from "../utils/SideTabs"
 import { CopyButton } from "../window-io/CopyButton"
 import styles from "./AiJoinGuideDialog.module.css"
 import { useParticipants } from "./hooks"
-
-// 初めの会話でフックの承認を聞く AI のプログラム（常駐が渡す id）
-const ASKS_HOOKS = "codex"
 
 export function AiJoinGuideDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -35,22 +33,25 @@ export function AiJoinGuideDialog({ onClose }: DialogProps) {
     >
       {shown ? (
         <SideTabs tabs={programs} selected={shown.id} onSelect={setSelected} place="top">
-          <ol className={styles.steps}>
-            <li>
-              {t("In the terminal where you installed matomezu, run this command")}
-              <CopyLine text={shown.command} />
-              {shown.id === ASKS_HOOKS ? (
-                <p className={styles.note}>
-                  {t("If Codex asks you to trust hooks in the first conversation, allow it")}
-                </p>
-              ) : null}
-            </li>
-            <li>
-              {t("Open a new session in the AI program and ask it this")}
-              <CopyLine text={t("Join matomezu")} />
-            </li>
-            <li>{t("Accept the join request that arrives on this screen")}</li>
-          </ol>
+          {/* 画面区画の名前は AI のプログラムの id から（データに残るので変えない） */}
+          <ScreenRegion name={kit.name(`ai-join-guide-tab-${shown.id}`)}>
+            <ol className={styles.steps}>
+              <li>
+                {t("In the terminal where you installed matomezu, run this command")}
+                <CopyLine text={shown.command} />
+                {shown.asksHookTrust ? (
+                  <p className={styles.note}>
+                    {t("If {name} asks you to trust hooks in the first conversation, allow it", { name: shown.title })}
+                  </p>
+                ) : null}
+              </li>
+              <li>
+                {t("Open a new session in the AI program and ask it this")}
+                <CopyLine text={t("Join matomezu")} />
+              </li>
+              <li>{t("Accept the join request that arrives on this screen")}</li>
+            </ol>
+          </ScreenRegion>
         </SideTabs>
       ) : null}
     </Dialog>

@@ -28,9 +28,9 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "In the terminal where you installed matomezu, run this command",
     ja: "matomezu を入れた端末で、このコマンドを打ちます",
   },
-  "If Codex asks you to trust hooks in the first conversation, allow it": {
-    en: "If Codex asks you to trust hooks in the first conversation, allow it",
-    ja: "初めの会話で Codex がフックの承認を聞いたら、許可します",
+  "If {name} asks you to trust hooks in the first conversation, allow it": {
+    en: "If {name} asks you to trust hooks in the first conversation, allow it",
+    ja: "初めの会話で {name} がフックの承認を聞いたら、許可します",
   },
   "Open a new session in the AI program and ask it this": {
     en: "Open a new session in the AI program and ask it this",

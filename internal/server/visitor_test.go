@@ -156,7 +156,7 @@ func TestAVisitorReadsOnlyWhatVisitorsSee(t *testing.T) {
 			t.Errorf("a visitor reads %s", k)
 		}
 	}
-	if got := string(user["aiPrograms"]); got != `[{"id":"x","title":"X","command":"x add"}]` {
+	if got := string(user["aiPrograms"]); got != `[{"id":"x","title":"X","command":"x add","asksHookTrust":false}]` {
 		t.Errorf("the user's aiPrograms = %s", got)
 	}
 	if _, ok := user["participantCalls"]; !ok {

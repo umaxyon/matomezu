@@ -725,8 +725,8 @@ export const KO_BASE = {
   "@matomezu/base:Add an AI": "AI 참가시키기",
   "@matomezu/base:In the terminal where you installed matomezu, run this command":
     "matomezu를 설치한 터미널에서 이 명령을 실행합니다",
-  "@matomezu/base:If Codex asks you to trust hooks in the first conversation, allow it":
-    "첫 대화에서 Codex가 훅 승인을 물으면 허용합니다",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "첫 대화에서 {name}가 훅 승인을 물으면 허용합니다",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "AI 프로그램에서 새 세션을 열고 이렇게 부탁합니다",
   "@matomezu/base:Join matomezu": "matomezu에 참가해 줘",

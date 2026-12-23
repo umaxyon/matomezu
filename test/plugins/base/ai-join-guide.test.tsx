@@ -12,8 +12,8 @@ import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 afterEach(cleanup)
 
 const PROGRAMS = [
-  { id: "claude-code", title: "Claude Code", command: "matomezu.cmd plugin install claude" },
-  { id: "codex", title: "Codex", command: "matomezu.cmd plugin install codex" },
+  { id: "claude-code", title: "Claude Code", command: "matomezu.cmd plugin install claude", asksHookTrust: false },
+  { id: "codex", title: "Codex", command: "matomezu.cmd plugin install codex", asksHookTrust: true },
 ]
 const NAME = "AI を参加させる"
 const HOOKS = "初めの会話で Codex がフックの承認を聞いたら、許可します"
@@ -35,7 +35,7 @@ function open() {
   return { store, request, press, guide }
 }
 
-test("タブで選んだ AI のコマンドを見せ、フックの注意は Codex にだけ出す", () => {
+test("タブで選んだ AI のコマンドを見せ、フックの注意は承認を聞く物にだけ出す", () => {
   const { press, guide } = open()
   press()
   const d = within(guide()!)
