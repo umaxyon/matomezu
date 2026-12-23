@@ -23,6 +23,9 @@ var OpenedWaits = []time.Duration{0, 500 * time.Millisecond, 500 * time.Millisec
 // rolloutName は、会話の記録のファイル名（rollout-<時刻>-<会話の id>.jsonl）
 var rolloutName = regexp.MustCompile(`^rollout-.+-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$`)
 
+// conversationID は、会話の id の形
+var conversationID = regexp.MustCompile(`^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
 // OpenedConversation は、会話を 1 つずつしか持たない Codex のプロセスが開いているファイル files から、前のターンのある会話の id を読む。
 // 新しい会話の記録は、最初のターンまで無い。違う会話の記録が 2 つ以上開いていれば、どれか決まらないので空
 func OpenedConversation(files []string) string {
