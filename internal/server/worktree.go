@@ -7,6 +7,7 @@ package server
 // 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）。同機ホストの参加者との組は worktree_far.go
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 
@@ -47,8 +48,11 @@ func (o Options) aiWorktreeEdit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
-// worktreeValue は、フックが読んだ worktree の値（hub.go の覚えの型）
-type worktreeValue = aiwire.Worktree
+// worktreeValue は、フックが読んだ worktree の値と、読んだフックの環境（プロセス id の範囲の印。hub.go の覚えの型）
+type worktreeValue struct {
+	aiwire.Worktree
+	space string
+}
 
 // worktreePair は、worktree 重複通知を送った参加者の組（どちらが編集したかを問わず、id の小さいほうを a にする）
 type worktreePair struct{ a, b string }
@@ -60,9 +64,9 @@ func pairOf(x, y string) worktreePair {
 	return worktreePair{x, y}
 }
 
-// sameWorktree は、環境 spaceA の値 a と、環境 spaceB の値 b が同じ worktree か（範囲の印が同じなら Local を、違えば Cross を比べる。分からなければ違う）
-func sameWorktree(a aiwire.Worktree, spaceA string, b aiwire.Worktree, spaceB string) bool {
-	if spaceA == spaceB {
+// sameWorktree は、a と b が同じ worktree か（範囲の印が同じなら Local を、違えば Cross を比べる。分からなければ違う）
+func sameWorktree(a, b worktreeValue) bool {
+	if a.space == b.space {
 		return a.Local != "" && a.Local == b.Local
 	}
 	return a.Cross != "" && a.Cross == b.Cross
@@ -72,7 +76,7 @@ func sameWorktree(a aiwire.Worktree, spaceA string, b aiwire.Worktree, spaceB st
 func (h *Hub) HeardWorktreeAt(sessionID string, p aiProgram, w aiwire.Worktree) error {
 	return h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
 		for _, id := range ids {
-			h.setWorktreeAtLocked(id, w)
+			h.setWorktreeAtLocked(id, w, p)
 		}
 		return false
 	})
@@ -91,9 +95,9 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 		for _, id := range ids {
 			// サブエージェントは、親の会話と別の worktree で動くことがある
 			if at != nil && !subagent {
-				h.setWorktreeAtLocked(id, *at)
+				h.setWorktreeAtLocked(id, *at, p)
 			}
-			line, e := h.worktreeNudgeLocked(id, edit, subagent, occupant, now)
+			line, e := h.worktreeNudgeLocked(id, h.worktreeValueLocked(id, edit, p), subagent, occupant, now)
 			if e != nil {
 				err = e
 			}
@@ -128,19 +132,18 @@ func (h *Hub) HeardWorktreeEdit(sessionID string, p aiProgram, at *aiwire.Worktr
 
 // worktreeNudgeLocked は、参加者 editor が worktree edit を編集したとき、そこに居るほかの生きている参加者（ワークルームの占め手 occupant の中）との組に、
 // まだ知らせていなければ知らせる。editor に渡す行を答える（h.mu を持って呼ぶ）
-func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, subagent bool, occupant map[string]string, now time.Time) (string, error) {
+func (h *Hub) worktreeNudgeLocked(editor string, edit worktreeValue, subagent bool, occupant map[string]string, now time.Time) (string, error) {
 	editorRoom := h.actorOfParticipantHeld(editor).Workroom
 	if editorRoom == "" {
 		return "", nil
 	}
-	space := h.participantNotes[editor].SessionPidSpace
 	var lines string
 	for room, other := range occupant {
 		if other == editor || h.worktreeTold[pairOf(editor, other)] {
 			continue
 		}
 		at, ok := h.worktreeAt[other]
-		if !ok || !sameWorktree(edit, space, at, h.participantNotes[other].SessionPidSpace) {
+		if !ok || !sameWorktree(edit, at) {
 			continue
 		}
 		alive, err := h.aliveLocked(other, now)
@@ -188,12 +191,18 @@ func (h *Hub) editorLineLocked(editor string, notices engine.WorktreeNotices, su
 	return pluginHostLine(notices.Plugin, notices.Editor)
 }
 
-// setWorktreeAtLocked は、参加者 id の居る所を w にする（h.mu を持って呼ぶ）
-func (h *Hub) setWorktreeAtLocked(id string, w aiwire.Worktree) {
+// worktreeValueLocked は、参加者 id のセッションのフックが、AI のプログラム p から読んだ値 w を、読んだ環境と組にする（h.mu を持って呼ぶ）。
+// 環境は、フックが伝えた p の印。フックが伝えなければ、MCP がセッションのプロセスと一緒に名乗った印
+func (h *Hub) worktreeValueLocked(id string, w aiwire.Worktree, p aiProgram) worktreeValue {
+	return worktreeValue{w, cmp.Or(p.Space, h.participantNotes[id].SessionPidSpace)}
+}
+
+// setWorktreeAtLocked は、参加者 id の居る所を、AI のプログラム p のフックが読んだ w にする（h.mu を持って呼ぶ）
+func (h *Hub) setWorktreeAtLocked(id string, w aiwire.Worktree, p aiProgram) {
 	if h.worktreeAt == nil {
 		h.worktreeAt = map[string]worktreeValue{}
 	}
-	h.worktreeAt[id] = w
+	h.worktreeAt[id] = h.worktreeValueLocked(id, w, p)
 }
 
 // pruneWorktreesLocked は、ワークルームに居なくなった参加者（占め手 occupant に無い）の居る所と、その参加者を含む組の覚えを捨てる（h.mu を持って呼ぶ）

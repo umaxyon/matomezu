@@ -97,7 +97,7 @@ func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	if out := answerPending(t, s.URL, "/api/message/approve", "m1"); !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("approve = %s", out)
 	}
-	want := `matomezu from AI "ひよこ" on host "h2" ` + asUserMark + `: "` + long + `"` + messageWorkflow
+	want := `matomezu from AI "ひよこ" on host "h2" ` + aiwire.AsUserMark + `: "` + long + `"` + messageWorkflow
 	if lines := wakesWith(hub, "200", ""); len(lines) != 1 || lines[0] != want {
 		t.Fatalf("approval wakes = %q", lines)
 	}
@@ -217,7 +217,7 @@ func TestAnApprovedMessageComesWithACallReply(t *testing.T) {
 	fromHost(hub, b, "two", "に")
 	answerPending(t, s.URL, "/api/message/approve", "one")
 	answerPending(t, s.URL, "/api/message/cancel", "two")
-	if notice := noticeOf(t, s.URL, b); !strings.Contains(notice, asUserMark+`: "いち"`) || strings.Contains(notice, `"に"`) {
+	if notice := noticeOf(t, s.URL, b); !strings.Contains(notice, aiwire.AsUserMark+`: "いち"`) || strings.Contains(notice, `"に"`) {
 		t.Fatalf("receiver notice = %q", notice)
 	}
 }
@@ -235,7 +235,7 @@ func TestAnApprovedMessageKeepsItsMark(t *testing.T) {
 		h.mu.Lock()
 		h.followPeerLines(map[string]bool{"H2": true}, map[string]bool{})
 		h.mu.Unlock()
-		if lines := wakesWith(h, "200", asUserMark+`: "hi"`); len(lines) != 1 {
+		if lines := wakesWith(h, "200", aiwire.AsUserMark+`: "hi"`); len(lines) != 1 {
 			t.Fatalf("wakes = %q", lines)
 		}
 	}
@@ -396,7 +396,7 @@ func TestAnUntakenMessageWaitsWhenTheHostIsNoLongerAsUser(t *testing.T) {
 		if waits {
 			t.Fatal("it takes a reply before the approval")
 		}
-		if got := approvedWakes(t, hub, "200"); len(got) != 1 || !strings.HasSuffix(got[0], asUserMark+`: "hi" (replyTo "m1")`+messageWorkflow) {
+		if got := approvedWakes(t, hub, "200"); len(got) != 1 || !strings.HasSuffix(got[0], aiwire.AsUserMark+`: "hi" (replyTo "m1")`+messageWorkflow) {
 			t.Fatalf("lent %v: wakes = %q", lent, got)
 		}
 	}

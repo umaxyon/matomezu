@@ -19,7 +19,7 @@ import (
 )
 
 type runCmd struct {
-	Program string   `arg:"" enum:"codex,antigravity,agy" help:"The AI program to start: codex or antigravity (agy)."`
+	Program string   `arg:"" enum:"codex,antigravity,agy,grok" help:"The AI program to start: codex, antigravity (agy) or grok."`
 	Args    []string `arg:"" optional:"" passthrough:"" help:"The AI program's own options and arguments, passed to it as they are."`
 }
 
@@ -46,14 +46,15 @@ func (c runCmd) Run() error {
 		}
 	}
 	code, err := ptyrun.Run(run.command(c.Args), dir, ptyrun.Options{
-		Clears:         run.clears,
-		Keeps:          run.keeps,
-		PromptShown:    run.promptShown,
-		InterruptIdles: run.interruptIdles,
-		Watches:        true,
-		Noted:          func(_ ptyrun.Event, _, host string) { w.start(host) },
-		Reopened:       reopened,
-		Notice:         run.notice,
+		Clears:            run.clears,
+		Keeps:             run.keeps,
+		PromptShown:       run.promptShown,
+		InterruptIdles:    run.interruptIdles,
+		ManyConversations: run.many,
+		Watches:           true,
+		Noted:             func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Reopened:          reopened,
+		Notice:            run.notice,
 		Answered: func(session string) {
 			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
 		},
@@ -83,6 +84,8 @@ type ptyProgram struct {
 	newline ptyrun.Newline
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
+	// many は、いくつもの会話を同時に動かす（ptyrun.Options.ManyConversations）
+	many bool
 }
 
 // runWatch は、matomezu run が立てる、中の AI のプログラムの起こす知らせの watch。

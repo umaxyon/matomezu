@@ -591,7 +591,7 @@ func TestWatchRefreshFlowAndRebind(t *testing.T) {
 	if err := json.Unmarshal([]byte(talkOut), &talked); err != nil {
 		t.Fatalf("talked unmarshal: %v (%s)", err, talkOut)
 	}
-	if !strings.Contains(talked.ForAI, carriedText) || !strings.Contains(talked.ForAI, "Workroom name: ひよこ") || !strings.Contains(talked.ForAI, wokenText) {
+	if !strings.Contains(talked.ForAI, carriedText) || !strings.Contains(talked.ForAI, "Workroom name: ひよこ") || !strings.Contains(talked.ForAI, aiwire.WokenText) {
 		t.Fatalf("talked.ForAI = %q", talked.ForAI)
 	}
 

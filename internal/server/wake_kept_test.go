@@ -102,7 +102,7 @@ func TestPendingOutlivesARestart(t *testing.T) {
 	if len(pendingNow(third)) != 0 {
 		t.Fatalf("pending came back after the approval: %+v", pendingNow(third))
 	}
-	if got := wakesWith(third, "200", asUserMark+`: "hi"`); len(got) != 1 {
+	if got := wakesWith(third, "200", aiwire.AsUserMark+`: "hi"`); len(got) != 1 {
 		t.Fatalf("messages = %q", got)
 	}
 }

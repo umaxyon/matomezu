@@ -94,17 +94,49 @@ func TestWorktreeNudgeOfASubagentIsAlsoToldToItsConversation(t *testing.T) {
 func TestSameWorktreeComparesCrossValuesAcrossSpaces(t *testing.T) {
 	t.Parallel()
 	a := aiwire.Worktree{Local: "L1", Cross: "C"}
-	if !sameWorktree(a, "s", aiwire.Worktree{Local: "L1"}, "s") {
+	if !sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L1"}, "s"}) {
 		t.Fatal("same space, same local: not the same")
 	}
-	if sameWorktree(a, "s", aiwire.Worktree{Local: "L1"}, "t") {
+	if sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L1"}, "t"}) {
 		t.Fatal("other space, same local only: the same")
 	}
-	if !sameWorktree(a, "s", aiwire.Worktree{Local: "L2", Cross: "C"}, "t") {
+	if !sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L2", Cross: "C"}, "t"}) {
 		t.Fatal("other space, same cross: not the same")
 	}
-	if sameWorktree(aiwire.Worktree{Local: "L"}, "s", aiwire.Worktree{Local: "M"}, "t") {
+	if sameWorktree(worktreeValue{aiwire.Worktree{Local: "L"}, "s"}, worktreeValue{aiwire.Worktree{Local: "M"}, "t"}) {
 		t.Fatal("no cross values: the same")
+	}
+}
+
+// セッションのプロセスを名乗らない AI（1 つのプロセスがいくつもの会話を持つ Grok Build など）とも、フックが伝えた環境で比べる
+func TestWorktreeNudgeComparesTheSpaceTheHookTells(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	hub.mu.Lock()
+	n := hub.participantNotes[b]
+	n.SessionPid, n.SessionPidSpace = "", "s"
+	hub.participantNotes[b] = n
+	hub.mu.Unlock()
+	edit := func(space string) string {
+		t.Helper()
+		got, err := hub.HeardWorktreeEdit("SA", aiProgram{"100", space}, nil, aiwire.Worktree{Local: "W"}, false, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if err := hub.HeardWorktreeAt("SB", aiProgram{"200", "s"}, aiwire.Worktree{Local: "W"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := edit("t"); got != "" {
+		t.Fatalf("told across spaces by the local value: %q", got)
+	}
+	if got := edit("s"); !strings.Contains(got, "workroom すずめ is working too") {
+		t.Fatalf("not told in the space the hook told: %q", got)
 	}
 }
 

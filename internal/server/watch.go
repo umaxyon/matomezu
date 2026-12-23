@@ -120,9 +120,6 @@ const (
 	wakeRefreshFailed    = "refresh-failed"    // watch 側でのリフレッシュに失敗した事を、元の会話へ 1 度知らせる（refresh.go）
 )
 
-// asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行・利用者が承認した行・利用者の選んだ管理者のワークルームからの行・利用者が画面で押した頼みの行）
-const asUserMark = "(as your user's request)"
-
 // logWake は、起こす知らせが通り道に届いたかを調べるための 1 行を常駐のログに書く
 func logWake(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "%s wake: %s\n", stamp(), fmt.Sprintf(format, args...))

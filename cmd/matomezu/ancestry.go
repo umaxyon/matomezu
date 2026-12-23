@@ -66,11 +66,43 @@ func lineage(self int, table procTable, entry int) ([]ancestor, int, string) {
 		}
 		line = append(line, ancestor{pid: pid, started: p.started})
 		if pid != entry && !relayNames[procName(p.name)] {
+			if up, owner, name := serviceOwner(pid, p, table); owner != 0 {
+				return append(line, up...), owner, name
+			}
 			return line, pid, p.name
 		}
 		child = p
 	}
 	return line, 0, ""
+}
+
+// serviceOwner は、当たったプロセス pid（p）が、AI のプログラムが立てた裏方の node（フックと MCP はその下で動く。nodeHosts）なら、その AI のプログラム（でなければ 0）。
+// node で動くほかの AI のプログラムと取り違えないよう、中継だけを挟んだ親がその AI のプログラムのときだけ
+func serviceOwner(pid int, p procInfo, table procTable) (line []ancestor, owner int, name string) {
+	if procName(p.name) != "node" {
+		return nil, 0, ""
+	}
+	for range maxAncestry {
+		up := p.parent
+		if up <= 1 || up == pid {
+			return nil, 0, ""
+		}
+		q, ok := table(up)
+		if !ok || q.started > p.started {
+			return nil, 0, ""
+		}
+		line = append(line, ancestor{pid: up, started: q.started})
+		for _, is := range nodeHosts {
+			if is(strconv.Itoa(up), q.name) {
+				return line, up, q.name
+			}
+		}
+		if !relayNames[procName(q.name)] {
+			return nil, 0, ""
+		}
+		p = q
+	}
+	return nil, 0, ""
 }
 
 // findHost は、プロセス self から親をたどった AI のプログラムの id と名前（分からなければ 0）
