@@ -114,6 +114,7 @@ export const DE_BASE = {
   "@matomezu/base:Confirm dialog": "Dialog bestätigen",
   "@matomezu/base:Close dialog": "Dialog schließen",
   "@matomezu/base:Choose a color": "Farbe wählen",
+  "@matomezu/base:Any color": "Beliebige Farbe",
   "@matomezu/base:None": "Keine",
   "@matomezu/base:Saturation and brightness": "Sättigung und Helligkeit",
   "@matomezu/base:Hue": "Farbton",
