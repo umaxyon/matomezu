@@ -108,6 +108,38 @@ func TestSameWorktreeComparesCrossValuesAcrossSpaces(t *testing.T) {
 	}
 }
 
+// セッションのプロセスを名乗らない AI（1 つのプロセスがいくつもの会話を持つ Grok Build など）とも、フックが伝えた環境で比べる
+func TestWorktreeNudgeComparesTheSpaceTheHookTells(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	hub.mu.Lock()
+	n := hub.participantNotes[b]
+	n.SessionPid, n.SessionPidSpace = "", "s"
+	hub.participantNotes[b] = n
+	hub.mu.Unlock()
+	edit := func(space string) string {
+		t.Helper()
+		got, err := hub.HeardWorktreeEdit("SA", aiProgram{"100", space}, nil, aiwire.Worktree{Local: "W"}, false, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if err := hub.HeardWorktreeAt("SB", aiProgram{"200", "s"}, aiwire.Worktree{Local: "W"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := edit("t"); got != "" {
+		t.Fatalf("told across spaces by the local value: %q", got)
+	}
+	if got := edit("s"); !strings.Contains(got, "workroom すずめ is working too") {
+		t.Fatalf("not told in the space the hook told: %q", got)
+	}
+}
+
 // 常駐の入口を通しても同じ: ターンが終わった知らせの worktree が居る所になり、編集の知らせ（edit の無い物は断る）に文で答える。
 // 守りで止めた組は知らせ済みにせず、生きていない相手には知らせず、抜けた参加者の居る所と組は片付ける
 func TestWorktreeEditOverTheAPI(t *testing.T) {
