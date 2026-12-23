@@ -6,6 +6,7 @@ import { PARTICIPANT_REQUEST } from "../../../web/src/plugins/base/participant"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
+import type { AiProgram } from "../../../web/src/store/host-state"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../web/src/ui/WindowRoot"
 
@@ -18,9 +19,9 @@ const PROGRAMS = [
 const NAME = "AI を参加させる"
 const HOOKS = "初めの会話で Codex がフックの承認を聞いたら、許可します"
 
-function open() {
+function open(programs: AiProgram[] = PROGRAMS) {
   const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
-  store.setAiPrograms(PROGRAMS)
+  store.setAiPrograms(programs)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <WindowRoot />
@@ -44,6 +45,22 @@ test("タブで選んだ AI のコマンドを見せ、フックの注意は承�
   fireEvent.click(d.getByRole("tab", { name: "Codex" }))
   expect(d.getByText("matomezu.cmd plugin install codex")).toBeTruthy()
   expect(d.getByText(HOOKS)).toBeTruthy()
+})
+
+test("決まった開き方のある AI は、常駐の OS で動くなら開くコマンドの手順を、動かないなら WSL の開き方の一言を出す", () => {
+  const codex = (here: boolean) => ({ ...PROGRAMS[1]!, open: { command: "matomezu run codex", here } })
+  const first = open([codex(true)])
+  first.press()
+  const here = within(first.guide()!)
+  expect(here.getAllByRole("listitem")).toHaveLength(4)
+  expect(here.getByText("matomezu run codex")).toBeTruthy()
+  expect(here.getByText("開いた Codex に、こう頼みます")).toBeTruthy()
+  cleanup()
+  const second = open([codex(false)])
+  second.press()
+  const wsl = within(second.guide()!)
+  expect(wsl.getAllByRole("listitem")).toHaveLength(3)
+  expect(wsl.getByText("WSL の Codex は matomezu run codex で開きます")).toBeTruthy()
 })
 
 test("開く前から在った参加要求では閉じず、新しく届くと閉じる", () => {

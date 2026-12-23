@@ -37,6 +37,8 @@ type mcpCmd struct {
 	Session string `kong:"-"`
 	// DevDir は、配る版が開発のリポジトリの中で呼ばれたかを見るフォルダ（AI が開いているプロジェクト）。空なら今いるフォルダ
 	DevDir string `kong:"-"`
+	// rootSession は、呼び出しの会話の id を一番上の会話の id に替える（mcp.Options.RootSession。AI のプログラムごとのコマンドが入れる）
+	rootSession func(session string) string
 	// AdeWorkspace は、join のときに、AI が動いている ADE のワークスペースの名前を読む（clients/ade の部品を、AI のプログラムごとのコマンドが入れる。nil なら読まない）
 	AdeWorkspace func() string `kong:"-"`
 	// AiUi は、join のときに添える AI の UI（端末・Desktop など。clients の部品で決めた値を、AI のプログラムごとのコマンドが入れる。空なら添えない）。
@@ -44,6 +46,8 @@ type mcpCmd struct {
 	AiUi string `kong:"-"`
 	// StoppedFix は、join のときに、AI のプログラムがその会話の matomezu の部品を止めているかを見る（clients の部品の事情を、AI のプログラムごとのコマンドが入れる。nil なら見ない）
 	StoppedFix func(session string) string `kong:"-"`
+	// ReopenInRun は、join のときに、その会話の AI のプログラムを matomezu run で開き直してもらうかを見る（mcp.Joining.ReopenInRun。AI のプログラムごとのコマンドが入れる。nil なら見ない）
+	ReopenInRun func(session string) string `kong:"-"`
 	// Experimental は、AI のプログラムごとの口の名乗り（mcp.Options.Experimental。AI のプログラムごとのコマンドが入れる）
 	Experimental map[string]any `kong:"-"`
 }
@@ -77,13 +81,14 @@ func (c *mcpCmd) Run() error {
 	return mcp.Serve(os.Stdin, os.Stdout, &httpAPI{s: s, reconnect: func() (*home.Server, error) { return ensure(h, c.serverFlags) }, titled: newTitleWriter(renameAdeHere)}, mcp.Options{
 		Version:      version,
 		Experimental: c.Experimental,
-		Joining:      mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix},
+		Joining:      mcp.Joining{Env: envName(), AdeWorkspace: c.AdeWorkspace, AiUi: c.AiUi, StoppedFix: c.StoppedFix, ReopenInRun: c.ReopenInRun},
 		Branch:       gitBranch,
 		Host:         host,
 		HostSpace:    hostSpace(host),
 		HostSession:  session,
 		CallSession:  c.CallSession,
 		Sessions:     c.sessions,
+		RootSession:  c.rootSession,
 		SessionPid:   sessionPid(c.SessionEndsWith, host),
 		PidSpace:     sessionPidSpace(c.SessionEndsWith),
 		Meta:         mcp.Meta{Session: c.MetaSession, Model: c.MetaModel},

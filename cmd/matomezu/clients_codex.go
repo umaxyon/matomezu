@@ -48,6 +48,15 @@ func codexMCP(inRun bool, devDir string) mcpCmd {
 	return c
 }
 
+// codexReopenInRun は、端末の Codex の会話 session を、利用者が matomezu run で開き直す操作（端末の Codex だと確かめられなければ空）。
+// matomezu run の外だと言い切れるときだけ使う
+func codexReopenInRun(session string) string {
+	if !codexprogram.InTerminal(codexprogram.Home(), session) {
+		return ""
+	}
+	return codexprogram.ReopenInRun(session)
+}
+
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
 func codexSessionEndsWith(watch codexsessionend.Process) string {
 	switch watch {
@@ -165,6 +174,9 @@ func (codexMCPCmd) Run() error {
 	c := codexMCP(run.host != "" && slices.Contains(run.can, ptyrun.CanWatch), codexprogram.InstalledFrom(codexprogram.Home()))
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
+	}
+	if outsideRun() {
+		c.ReopenInRun = codexReopenInRun
 	}
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）

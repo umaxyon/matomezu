@@ -1,3 +1,4 @@
+// ヘルプセンターにマニュアルの入口を置く。
 // 原本を開いたとき、書名の横に読み取り専用と示す。
 import {
   definePluginUi,
@@ -7,7 +8,8 @@ import {
   useBook,
   useMessages,
 } from "../../plugin-api/ui"
-import { MANUAL_PLUGIN, ORIGINALS } from "."
+import { UsageTourRow } from "../base/ui"
+import { FOLDER, MANUAL_PLUGIN, ORIGINALS } from "."
 import { kit } from "./kit"
 
 function ManualNotice() {
@@ -21,10 +23,22 @@ const NOTICE = defineWidget({
   slots: ["@matomezu/base:book-name-tail"],
   view: ManualNotice,
 })
-export const MANUAL_UI = definePluginUi(MANUAL_PLUGIN, { widgets: [NOTICE] })
+
+function ManualsRow() {
+  const t = useMessages(kit)
+  return <UsageTourRow title={t("Manuals")} systemFolder={FOLDER.id} />
+}
+
+const MANUALS_ROW = defineWidget({
+  id: kit.name("manuals-row"),
+  slots: ["@matomezu/base:usage-tour-rows"],
+  view: ManualsRow,
+})
+export const MANUAL_UI = definePluginUi(MANUAL_PLUGIN, { widgets: [NOTICE, MANUALS_ROW] })
 
 declare module "../../core/catalog" {
   interface WidgetTable {
+    "@matomezu/manual:manuals-row": typeof MANUALS_ROW
     "@matomezu/manual:manual-notice": typeof NOTICE
   }
 }

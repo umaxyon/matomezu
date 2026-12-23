@@ -46,6 +46,8 @@ type aiClient struct {
 	reloadsItself bool
 	// asksHookTrust は、部品を入れたあとの初めの会話で、フックの承認を利用者に聞くか（画面の「AI を参加させる」が書き添える）
 	asksHookTrust bool
+	// opensInRun は、参加する会話を利用者に matomezu run で開いてもらうか（画面の「AI を参加させる」と短い使い方が、開くコマンドを書く）
+	opensInRun bool
 }
 
 // command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
@@ -82,7 +84,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true,
+		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, opensInRun: true,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"),
 		plugin: func() aiPlugin {
 			return aiPlugin{

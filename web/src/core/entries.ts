@@ -152,6 +152,8 @@ export function removedEntry(library: Library, entry: string): Library | MoveRef
 // 書庫が was から now に変わる間に、ゴミ箱に入った物（trashed）と、ゴミ箱から出た物（restored）の id。ゴミ箱の中の物ごと出入りした、中の物も入る。
 // now に在る物だけを見る（消えた物は入らない）
 export function binnedBetween(was: Library, now: Library): { trashed: string[]; restored: string[] } {
+  // 置き場所を決めるのはフォルダの表だけなので、表が同じなら出入りは無い
+  if (was.folders === now.folders) return { trashed: [], restored: [] }
   const ids = [...Object.keys(now.pages), ...Object.keys(now.folders)]
   const here = (l: Library, id: string) => id in l.pages || id in l.folders
   return {

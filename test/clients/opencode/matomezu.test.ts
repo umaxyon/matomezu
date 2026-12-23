@@ -51,11 +51,14 @@ const fakeProcesses = (answer: string | Ran = "") => {
 }
 
 // 偽の会話の口: 親（parentID）を答え、文脈の項目・題名の変更を残す
-const fakeSession = (parentID?: string) => {
+const fakeSession = (parentID?: string, parents: Record<string, string> = {}) => {
   const calls: string[] = []
   const session = {
     hook: async () => {},
-    get: async () => (parentID ? { parentID } : {}),
+    get: async (input: { sessionID: string }) => {
+      const parent = parents[input.sessionID] ?? (input.sessionID === parentID ? undefined : parentID)
+      return parent ? { parentID: parent } : {}
+    },
     update: async (input: { title: string }) => calls.push(`update ${input.title}`),
     instructions: {
       entry: {
@@ -360,7 +363,7 @@ describe("worktree 重複通知", () => {
     expect(editedPaths("edit", undefined)).toEqual([])
   })
 
-  test("編集のあと、親の会話で matomezu に知らせ、答えの文をその会話の次のモデルの呼び出しの system に 1 度だけ足す", async () => {
+  test("編集のあと、一番上の会話で matomezu に知らせ、答えの文をその会話の次のモデルの呼び出しの system に 1 度だけ足す", async () => {
     const runs: { args: string[]; input?: string }[] = []
     const p: Processes = {
       run: async (_m, args, input) => {
@@ -371,7 +374,7 @@ describe("worktree 重複通知", () => {
         throw new Error("no spawn")
       },
     }
-    const { session } = fakeSession("parent")
+    const { session } = fakeSession(undefined, { child: "middle", middle: "parent" })
     await toolEdited(session, m, { sessionID: "child", tool: "read", input: { filePath: "/w/a" } }, "/w", p)
     expect(runs).toEqual([])
     await toolEdited(session, m, { sessionID: "child", tool: "edit", input: { filePath: "/w/a" } }, "/w", p)

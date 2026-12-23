@@ -10,6 +10,8 @@ import {
   inSlice,
   MEM_CAP_MARK,
   type Proc,
+  RESIDENT_WEIGHT,
+  residentInSlice,
   SLICES,
   sliceLimits,
 } from "../../scripts/mem-cap"
@@ -39,6 +41,13 @@ test("枠の中で動かす形は、段ごとの上限を付けずに枠だけ�
     "claude",
   ])
   expect(inSlice(["claude"], "sessions", false)).toEqual(["claude"])
+})
+
+test("開発の常駐は、セッションの枠の中で CPU の重みを付けて起こす", () => {
+  const c = residentInSlice(["serve"], true)
+  expect(c).toContain(`--slice=${SLICES.sessions.slice}`)
+  expect(c.slice(-3)).toEqual(["-p", `CPUWeight=${RESIDENT_WEIGHT}`, "serve"])
+  expect(residentInSlice(["serve"], false)).toEqual(["serve"])
 })
 
 test("枠どうしの上限の和は、上の matomezu.slice に収まり、テストの枠は go と e2e の段の上限の和を収める", async () => {

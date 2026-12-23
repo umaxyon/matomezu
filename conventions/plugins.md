@@ -81,7 +81,7 @@
 - 入力補助パネルは、スロット `@matomezu/base:text-assists` に置くウィジェット（`defineTextAssist`）にする。開くコマンドは、パネルを足すプラグインが自分のコマンドとして `textAssistCommand(パネルの id)` で作り、キーは範囲 `text` に置く
 - 入力サジェストは、スロット `@matomezu/base:text-suggesters` に置くウィジェット（`defineTextSuggester`）にする
 - 文字の装飾を付ける入力Form（`RichInput`）の装飾のボタン（太字・文字の色など）は、スロット `@matomezu/base:rich-bar` に置くウィジェットにする
-- 使い方のツアーの一覧に足す行は、スロット `@matomezu/base:usage-tour-rows` に置くウィジェットにする（行は `UsageTourRow` で描く）
+- ヘルプセンターの一覧に足す行は、スロット `@matomezu/base:usage-tour-rows` に置くウィジェットにする（行は `UsageTourRow` で描く）
 - プロジェクトの設定のダイアログの全般のタブに足す行は、スロット `@matomezu/taskboard:project-settings-general` に置くウィジェットにする（プロジェクトの id を受ける）。置いた行は変えたらすぐ書き、ダイアログの保存・キャンセルに入らない。パーツポジションで並べ替え・隠せない
 - 種類（対象の定義・郵便・アノテーションなど、定義が足す種類）ごとに何かを名乗るウィジェットは、ウィジェット定義の `forKind` にその種類を書く。名乗れるのは種類の持ち主のプラグインだけ（違えば台帳アセンブルの error）
 - ブックの見た目の重なりは、スロット `@matomezu/base:book-layers` に置くウィジェット（レイヤー）で描く。並べた順に下から重ねる。紙の座標で描くレイヤーは `PaperFrame` の中に描く。ページの `slide` のレイヤーは、ページの `items` のレイヤーの下に置く

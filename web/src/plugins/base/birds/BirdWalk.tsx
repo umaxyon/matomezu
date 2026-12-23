@@ -218,7 +218,7 @@ function Walker({
 }
 
 // 鳥の絵の 1 コマ（シート sheet の index 番目。足元より下の空きは含めない）を、足元を原点に描く形（size は鳥の大きさ。flip なら足元で左右を返す）
-function frameStyle(sheet: string, index: number, size: number, flip = false): CSSProperties {
+export function frameStyle(sheet: string, index: number, size: number, flip = false): CSSProperties {
   const s = size / CELL
   const at = index >= 0 && index < COLUMNS * COLUMNS ? index : FRONT
   return {

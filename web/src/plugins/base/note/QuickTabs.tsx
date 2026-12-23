@@ -13,7 +13,7 @@ import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
 import { EmojiText } from "../text/EmojiText"
 import { NOTE_DIRECT_TAB_LANDMARK, NOTE_HAND_BY_ADMIN_LANDMARK } from "../usage-tour/press-landmarks"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab, type quickNoteOf } from "."
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
@@ -138,12 +138,12 @@ export function QuickPerformButtons({
     setChoosing(null)
     const done = performById(action, args, on)
     if (!done.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
+      showToast(refusalToast(catalog, done, refused))
       return
     }
     if ("confirmed" in done)
       void done.confirmed.then(d => {
-        if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
+        if (!d.ok) showToast(refusalToast(catalog, d, refused))
       })
     // 同じアクションバルクに伝言も入れるため、操作の確定を待たずに呼ぶ
     onDone(note)

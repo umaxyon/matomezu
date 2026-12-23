@@ -8,7 +8,7 @@ import {
   freePageTitleIn,
   hasOpenedPage,
   NO_SYSTEM_FOLDER,
-  refusalMessage,
+  refusalToast,
   systemFolderIn,
   whenAnswered,
 } from "../../../base"
@@ -56,7 +56,7 @@ export const CHART_DATASET_NEW = kit.defineCommand({
     const made = a.perform(PAGE_CREATE, { type: DATASET.id, folder, title })
     whenAnswered(made, done => {
       if (!done.ok) {
-        a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("New dataset")) })
+        a.showToast(refusalToast(ctx.catalog, done, kit.message("New dataset")))
         return
       }
       const page = done.result.page
@@ -64,7 +64,7 @@ export const CHART_DATASET_NEW = kit.defineCommand({
       if (!set.ok) {
         // チャートに書けなければ、どこからも指されない空のデータセットを残さない（ゴミ箱へ入れる）
         a.perform(ENTRY_TRASH, { entry: page })
-        a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, set, kit.message("New dataset")) })
+        a.showToast(refusalToast(ctx.catalog, set, kit.message("New dataset")))
         return
       }
       a.openPageById(page)
@@ -97,11 +97,7 @@ export const CHART_DATASET_SET = kit.defineCommand({
   run: (ctx, a, on: SetOn) => {
     if (chartOf(ctx, on) === null || !isDataset(ctx, on.chosen)) return
     const done = a.perform(ITEM_UPDATE, { item: on.item, props: { dataset: on.chosen } }, { page: on.page })
-    if (!done.ok)
-      a.showToast({
-        kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Point to dataset")),
-      })
+    if (!done.ok) a.showToast(refusalToast(ctx.catalog, done, kit.message("Point to dataset")))
   },
   when: () => true,
   accepts: (ctx, on: SetOn) => chartOf(ctx, on) !== null && isDataset(ctx, on.chosen),

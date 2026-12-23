@@ -1,5 +1,39 @@
-/* 使い方のツアーのダイアログ: 1 行に題とスポットの数、右に［始める］ */
+/* ヘルプセンター。見出しの左右に、題の方を見る鳥を置く */
+/* ブラウザ既定の dialog の上限が狭い窓で中身の幅を下回らないようにする */
+dialog:has(.heading) {
+  max-width: calc(100vw - 24px);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 0 0 2px;
+  padding: 8px;
+  min-height: 76px;
+  background: color-mix(in srgb, var(--skin-accent) 8%, var(--skin-surface-raised));
+  border-radius: 10px;
+  text-align: center;
+  word-break: keep-all;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.bird {
+  position: relative;
+  flex: 0 0 84px;
+  height: 56px;
+}
+.bird > span {
+  position: absolute;
+  margin: 56px 0 0 50%;
+}
 .list {
+  max-height: max(90px, calc(100dvh - 190px));
+  overflow-y: auto;
+  grid-auto-rows: max-content;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -8,13 +42,49 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--skin-border);
+  gap: 10px;
+  padding: 9px 14px;
+  min-height: 69px;
+  border: 1px solid var(--skin-border);
+  border-radius: 9px;
+  background: var(--skin-surface-muted);
+  overflow-wrap: anywhere;
+}
+.row > button {
+  max-width: 50%;
+  white-space: normal;
+  font-size: 15px;
+  color: var(--skin-accent);
+  background: var(--skin-surface-raised);
+}
+.row[data-tour] {
+  background: var(--skin-surface-raised);
+}
+.row[data-tour] > button {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--skin-accent) 12%, var(--skin-surface-raised));
+}
+.row > button:hover {
+  border-color: currentColor;
 }
 .count {
+  display: block;
+  margin-top: 2px;
   color: var(--skin-text-muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .heading {
+    gap: 0;
+    font-size: 18px;
+  }
+  .bird {
+    flex-basis: 54px;
+    transform: scale(0.75);
+  }
+  .row {
+    padding-inline: 9px;
+  }
 }
 /* ツアーの絵 */
 .picture {
