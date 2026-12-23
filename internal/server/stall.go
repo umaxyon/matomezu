@@ -51,7 +51,7 @@ type mergeNudge struct {
 	head string
 }
 
-// mergeOf は、マージ催促の知らせが言う作業とブランチ（役目を終えたかを見直すのに使う。stall_spent.go）
+// mergeOf は、マージ催促の知らせが言う作業とブランチ（役目を終えたかを見直すのに使う。spent_notices.go）
 type mergeOf struct {
 	work   engine.WorkKey
 	branch engine.BranchFacts
@@ -233,7 +233,7 @@ func (h *Hub) setStallLocked(p string, st stallNote) {
 	was := h.stalls[p].stalled
 	h.stalls[p] = st
 	if was && !st.stalled {
-		h.dropSpentNudgesLocked(p)
+		h.dropSpentNoticesLocked(p)
 	}
 }
 
