@@ -21,6 +21,7 @@ export const KO_WORKFLOW = {
   "@matomezu/workflow:Recheck": "설정이 변경되었습니다. 내용을 다시 확인하세요.",
   "@matomezu/workflow:Reload": "다시 불러오기",
   "@matomezu/workflow:Export workflow": "설정 내보내기",
+  "@matomezu/workflow:Copy workflow": "워크플로 복사",
   "@matomezu/workflow:Import workflow": "설정 가져오기",
   "@matomezu/workflow:Export": "내보내기",
   "@matomezu/workflow:Import": "가져오기",

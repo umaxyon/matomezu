@@ -19,6 +19,7 @@ export const WORKFLOW_MESSAGES = defineMessages({
   Recheck: { en: "Settings changed. Review them again.", ja: "設定が変わりました。もう一度内容を確認してください。" },
   Reload: { en: "Reload", ja: "読み直す" },
   "Export workflow": { en: "Export settings", ja: "設定を書き出す" },
+  "Copy workflow": { en: "Copy workflow", ja: "ワークフローを写す" },
   "Import workflow": { en: "Import settings", ja: "設定を取り込む" },
   Export: { en: "Export", ja: "書き出す" },
   Import: { en: "Import", ja: "取り込む" },
