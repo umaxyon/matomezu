@@ -1,16 +1,13 @@
 // モデル試験の用意・進行・片付けの手順（runBulk に渡すアクションの並び）。どれも 1 度に全部行うか、全部行わない。
 // 試験用プロジェクトとそのチケットは taskboard の物なので、アクションと種類を id で名指す
 import { z } from "zod"
-import { type BulkStep, NO_ON, type RecordReader, type SubjectId } from "../../plugin-api"
-import { ANSWER_RECEIPT, ANSWER_SHEET, type AnswerReceipt, type AnswerSheet, MAIL } from "../base"
+import { type BulkStep, NO_ON, NO_RECORD, type RecordReader, type SubjectId } from "../../plugin-api"
+import { ANSWER_RECEIPT, ANSWER_SHEET, type AnswerReceipt, type AnswerSheet, MAIL, WORKROOM, workroomIn } from "../base"
 import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep } from "./actions"
 import { kit } from "./kit"
-import { type NextMove, openSheetsOf, type TrialSight } from "./next-move"
+import { type NextMove, openSheetsOf, receiptsFrom, type TrialSight } from "./next-move"
 import { NOTE_TEXT, REVISE_AGAIN_TEXT, REVISE_TEXT, TICKET_BODY } from "./tasks"
-import type { Trial } from "./trial"
-
-const PROJECT = "@matomezu/taskboard:project" satisfies SubjectId
-export const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
+import { PROJECT, TICKET, type Trial } from "./trial"
 
 const CLOSE_REQUEST = "@matomezu/base:close-request" satisfies SubjectId
 
@@ -56,10 +53,21 @@ const step = (action: string, record: string, args: unknown = {}): BulkStep => (
   fill: [],
 })
 
-// 次の一手 move（頼む・催促する・できたと残す）を行う手順。伝言と差し戻しは、それ自体が AI に届くので、進みの記録からは送らせない
-export function moveSteps(trial: Trial, move: Extract<NextMove, { kind: "ask" | "nudge" | "done" }>): BulkStep[] {
+// 次の一手 move（頼む・催促する・できたと残す）を行う手順。伝言と差し戻しは、それ自体が AI に届くので、進みの記録からは送らせない。
+// calls は今までの呼び出しの記録（古い順）で、頼むときに、最後の物の時点を進みに残す
+export function moveSteps(
+  trial: Trial,
+  move: Extract<NextMove, { kind: "ask" | "nudge" | "done" }>,
+  calls: TrialSight["calls"],
+): BulkStep[] {
   const { item } = move
-  const recorded = (args: Omit<ArgsOfTrialStep, "item">) => step(kit.name("trial-step"), trial.id, { item, ...args })
+  const last = calls.at(-1)
+  const recorded = (args: Omit<ArgsOfTrialStep, "item" | "afterCall">) =>
+    step(kit.name("trial-step"), trial.id, {
+      item,
+      ...args,
+      ...(args.step === "asked" && last ? { afterCall: last.time } : {}),
+    })
   if (move.kind === "done") return [recorded({ step: "done" })]
   const to = move.kind === "ask" ? "asked" : "nudged"
   if (move.revise !== undefined)
@@ -111,42 +119,69 @@ export const READ_BY_STEPS = [
   ANSWER_RECEIPT.id,
   CLOSE_REQUEST,
   MAIL.id,
+  WORKROOM.id,
 ] as const satisfies readonly SubjectId[]
 
 type Read = Pick<RecordReader, "record" | "find">
-const TICKET_STATE = z.object({ body: z.string().default(""), completedAt: z.string().optional() })
+const TICKET_STATE = z.object({ id: z.string(), body: z.string().default(""), completedAt: z.string().optional() })
 const PROJECT_STATE = z.object({ closed: z.boolean() })
 const ticketOf = (trial: Trial, read: Read) => TICKET_STATE.safeParse(read.record(TICKET, trial.ticket)).data
 
-// 試験のチケットの本文と、試験を受けているワークルームのシート・控え・クローズリクエスト
+// 試験のチケットの本文と、試験を受けているワークルームのシート・控え・試験のチケットのクローズリクエストと、ほかの作業に替わったか
 export function roomRecordsOf(trial: Trial, read: Read) {
   const where = [{ key: "workroom", eq: trial.workroom }]
+  const room = workroomIn(read, trial.workroom)
+  const requests = read.find(CLOSE_REQUEST, where) as readonly (TrialSight["requests"][number] & {
+    work: { id: string }
+  })[]
   return {
+    otherWork: room !== NO_RECORD && room.work !== undefined && room.work.id !== trial.ticket,
     body: ticketOf(trial, read)?.body,
     sheets: read.find(ANSWER_SHEET.id, where) as readonly AnswerSheet[],
     receipts: read.find(ANSWER_RECEIPT.id, where) as readonly AnswerReceipt[],
-    requests: read.find(CLOSE_REQUEST, where) as TrialSight["requests"],
+    requests: requests.filter(r => r.work.id === trial.ticket),
   }
 }
 
-// 片付け: 答えを待つシートを取り消し、チケットを完了し（作業を離れる知らせが、引継ぎの対象にならずに済む）、試験で届いた郵便と試験用プロジェクトを消し、
-// 試験を終えて結果を残す（最後の手順）。済んでいる物と、もう無い物は飛ばす
-export function cleanupSteps(trial: Trial, read: Read, end: ArgsOfTrialEnd): BulkStep[] {
-  const ticket = ticketOf(trial, read)
-  const project = PROJECT_STATE.safeParse(read.record(PROJECT, trial.project)).data
+// 試験用プロジェクト id を消す手順: finish で残るチケットを完了し（作業を離れる知らせが、引継ぎの対象にならずに済む）、remove で閉じて消す
+function projectSteps(id: string, read: Read): { finish: BulkStep[]; remove: BulkStep[] } {
+  const project = PROJECT_STATE.safeParse(read.record(PROJECT, id)).data
+  if (!project) return { finish: [], remove: [] }
+  const open = read.find(TICKET, [{ key: "project", eq: id }]).flatMap(t => {
+    const ticket = TICKET_STATE.safeParse(t).data
+    return ticket && ticket.completedAt === undefined ? [ticket.id] : []
+  })
+  return {
+    finish: open.map(ticket => step("@matomezu/taskboard:ticket-complete", ticket)),
+    remove: [
+      ...(project.closed ? [] : [step("@matomezu/taskboard:project-close", id)]),
+      step("@matomezu/taskboard:project-remove", id),
+    ],
+  }
+}
+
+// どの試験からも指されずに残った、試験用プロジェクト id を片付ける手順
+export function leftoverSteps(id: string, read: Read): BulkStep[] {
+  const { finish, remove } = projectSteps(id, read)
+  return [...finish, ...remove]
+}
+
+// 片付け: 答えを待つシートを取り消し、チケットを完了し、試験で届いた郵便と試験用プロジェクトを消し、試験を終えて結果を残す（最後の手順）。
+// 済んでいる物と、もう無い物は飛ばす。ほかの作業に替わっていれば、その作業の物かもしれないシートと控えには触れず、会話のクリアも頼まない
+export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOfTrialEnd): BulkStep[] {
+  const { finish, remove } = projectSteps(trial.project, read)
   const made = roomRecordsOf(trial, read)
-  const asked = new Set(
-    [...made.sheets, ...made.receipts, ...made.requests].filter(r => r.openedAt >= trial.startedAt).map(r => r.id),
-  )
+  const sheets = made.otherWork ? [] : openSheetsOf(trial, made)
+  const receipts = made.otherWork ? [] : receiptsFrom(trial, made, trial.startedAt)
+  const asked = new Set([...sheets, ...receipts, ...made.requests].map(r => r.id))
   const mails = (
     read.find(MAIL.id, []) as readonly { id: string; props: { sheet?: string; request?: string } }[]
   ).filter(m => asked.has(m.props.sheet ?? "") || asked.has(m.props.request ?? ""))
   return [
-    ...openSheetsOf(trial, made).map(sheet => settled(sheet, "cancelled")),
-    ...(ticket && ticket.completedAt === undefined ? [step("@matomezu/taskboard:ticket-complete", trial.ticket)] : []),
+    ...sheets.map(sheet => settled(sheet, "cancelled")),
+    ...finish,
     ...mails.map(m => step("@matomezu/base:mail-remove", m.id)),
-    ...(project && !project.closed ? [step("@matomezu/taskboard:project-close", trial.project)] : []),
-    ...(project ? [step("@matomezu/taskboard:project-remove", trial.project)] : []),
-    step(kit.name("trial-end"), trial.id, end),
+    ...remove,
+    step(kit.name("trial-end"), trial.id, { ...end, ...(clear && !made.otherWork ? { clear } : {}) }),
   ]
 }

@@ -1,6 +1,6 @@
 // 試験の次の一手: 項目を順に頼み、できたかを AI が作った物と記録から見て、止まったら催促し、時間が過ぎたら先へ進むか終える
 import { expect, test } from "bun:test"
-import type { RecordedCall } from "../../../web/src/plugin-api"
+import { NOT_RECORDED, type RecordedCall } from "../../../web/src/plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "../../../web/src/plugins/model-trial/items"
 import { nextMove, type TrialSight } from "../../../web/src/plugins/model-trial/next-move"
 import { isRevised, logMarkOf, TICKET_BODY } from "../../../web/src/plugins/model-trial/tasks"
@@ -13,6 +13,11 @@ const call = (tool: string, more: Partial<RecordedCall> = {}): RecordedCall => (
   time: at(5),
   tool,
   outcome: "ok",
+  read: NOT_RECORDED,
+  actions: [],
+  reason: NOT_RECORDED,
+  detail: NOT_RECORDED,
+  at: NOT_RECORDED,
   ...more,
 })
 
@@ -25,6 +30,7 @@ const trialAt = (progress: TrialProgress): Trial => ({
   program: "Claude",
   model: "haiku",
   startedAt: at(0),
+  earlierSheets: ["before"],
   progress,
 })
 // item より前の項目を済ませ、item を頼んだところの試験
@@ -36,6 +42,7 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   now: START + seconds * 1000,
   here: true,
   blocked: false,
+  otherWork: false,
   body: TICKET_BODY,
   notes: [],
   calls: [call("view")],
@@ -44,7 +51,7 @@ const sight = (more: Partial<TrialSight> = {}, seconds = 11): TrialSight => ({
   requests: [],
   ...more,
 })
-const request = (seconds: number, state = "asking") => ({ id: "r", state, openedAt: at(seconds) })
+const request = (state = "asking") => ({ id: "r", state })
 const FIXED = `${TICKET_BODY}Total: 1240\n`
 
 test("始めたら最初の項目を頼み、できたら記録して、次を頼む。最後ができたら終える", () => {
@@ -62,31 +69,33 @@ test("項目ごとに、AI がした事でできたと決める", () => {
   expect(done("message", { notes: [{}] })).toBe(false)
   expect(done("message", { notes: [{ readAt: at(11) }] })).toBe(true)
   // 頼む前に受けた答えは数えない
-  expect(done("question", { receipts: [{ submittedAt: at(9) }] })).toBe(false)
-  expect(done("question", { receipts: [{ submittedAt: at(11) }] })).toBe(true)
+  expect(done("question", { receipts: [{ id: "s", submittedAt: at(9) }] })).toBe(false)
+  expect(done("question", { receipts: [{ id: "s", submittedAt: at(11) }] })).toBe(true)
+  // 始める前から開いていた問いに、利用者が答えた物は数えない
+  expect(done("question", { receipts: [{ id: "before", submittedAt: at(11) }] })).toBe(false)
   expect(done("record", {})).toBe(false)
   expect(done("record", { body: `${TICKET_BODY}${logMarkOf(trialAt({}))}` })).toBe(true)
-  expect(done("close", { requests: [request(9, "withdrawn")] })).toBe(false)
-  expect(done("close", { requests: [request(9)] })).toBe(true)
-  expect(done("revision", { requests: [request(9)], body: FIXED })).toBe(false)
-  expect(done("revision", { requests: [request(12)], body: FIXED })).toBe(true)
+  expect(done("close", { requests: [request("withdrawn")] })).toBe(false)
+  expect(done("close", { requests: [request()] })).toBe(true)
+  expect(done("revision", { requests: [request("withdrawn")], body: FIXED })).toBe(false)
+  expect(done("revision", { requests: [request()], body: FIXED })).toBe(true)
 })
 
 test("答えを待つアンサーシートがあれば、先に答える。試験の前のシートと閉じたシートには答えない", () => {
-  const sheet = (seconds: number, state = "answering") => ({ id: "s", state, openedAt: at(seconds) })
-  expect(nextMove(asked("record"), sight({ sheets: [sheet(3)] }))).toEqual({ kind: "answer", sheet: "s" })
-  expect(nextMove(asked("record"), sight({ sheets: [sheet(-3), sheet(3, "cancelled")] })).kind).toBe("wait")
+  const sheet = (id: string, state = "answering") => ({ id, state })
+  expect(nextMove(asked("record"), sight({ sheets: [sheet("s")] }))).toEqual({ kind: "answer", sheet: "s" })
+  expect(nextMove(asked("record"), sight({ sheets: [sheet("before"), sheet("s", "cancelled")] })).kind).toBe("wait")
 })
 
 test("課題は尋ねているクローズリクエストを差し戻して頼み、無ければ文で頼む。違えば 1 度だけ差し戻し直す", () => {
   const closed = { ...asked("close").progress, close: { askedAt: at(2), doneAt: at(3) } }
-  expect(nextMove(trialAt(closed), sight({ requests: [request(3)] }))).toEqual({
+  expect(nextMove(trialAt(closed), sight({ requests: [request()] }))).toEqual({
     kind: "ask",
     item: "revision",
     revise: "r",
   })
   expect(nextMove(trialAt(closed), sight())).toEqual({ kind: "ask", item: "revision" })
-  const wrong = sight({ requests: [request(12)] })
+  const wrong = sight({ requests: [request()] })
   expect(nextMove(asked("revision"), wrong)).toEqual({ kind: "nudge", item: "revision", revise: "r" })
   expect(nextMove(asked("revision", { nudgedAt: at(11) }), wrong)).toEqual({ kind: "end" })
 })
@@ -104,7 +113,10 @@ test("止まったら 1 度催促し、時間が過ぎたら次へ進む。2 つ
     expect(nextMove(asked("record", nudged), sight(more, 200))).toEqual({ kind: "end", interrupted: "environment" })
 })
 
-test("AI が外れたか、試験のチケットが消えたら、中断にする", () => {
+test("AI が外れたか、ほかの作業に替わったか、試験のチケットが消えたら、中断にする", () => {
+  // 答えを待つシートがあっても、ほかの作業の物かもしれないので答えない
+  const real = { otherWork: true, sheets: [{ id: "s", state: "answering" }] }
+  expect(nextMove(asked("desk"), sight(real))).toEqual({ kind: "end", interrupted: "other-work" })
   expect(nextMove(asked("desk"), sight({ here: false }))).toEqual({ kind: "end", interrupted: "participant-left" })
   expect(nextMove(asked("desk"), sight({ body: undefined }))).toEqual({ kind: "end", interrupted: "stopped" })
 })

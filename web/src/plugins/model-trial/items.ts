@@ -1,5 +1,5 @@
 // 試験項目: 並びと点と、その項目の操作（断りを数える呼び出し）。項目はこの順に 1 つずつ頼む
-import type { RecordedCall } from "../../plugin-api"
+import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
 
 export const TRIAL_ITEMS = ["desk", "message", "reply", "question", "record", "close", "revision"] as const
 export type TrialItem = (typeof TRIAL_ITEMS)[number]
@@ -38,8 +38,7 @@ export function refusedIn(item: TrialItem, call: RecordedCall): boolean {
   const { tools = [], actions = [] } = ITEM_RULES[item]
   if (call.tool !== "perform") return tools.includes(call.tool)
   if (actions.length === 0) return false
-  const asked = call.actions ?? []
-  if (asked.length === 0) return true
-  const refused = call.at === undefined ? asked : asked.slice(call.at, call.at + 1)
-  return refused.some(a => actions.includes(a.action))
+  if (call.actions.length === 0) return true
+  const refused = call.at === NOT_RECORDED ? call.actions : call.actions.slice(call.at, call.at + 1)
+  return refused.some(a => actions.includes(a))
 }

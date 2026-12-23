@@ -1,7 +1,7 @@
 // モデル試験を始める・進みを記録する・終えるアクション（利用者だけ。行うのは、試験を進める窓）。画面の履歴には入れない
 import { z } from "zod"
-import { idRef, NO_RECORD, REMOVED, workroomOfActor } from "../../plugin-api"
-import { aiProgramOf, PARTICIPANT, WORKROOM, workroomIn, workroomNameIn } from "../base"
+import { idRef, isAI, NO_RECORD, REMOVED, workroomOfActor } from "../../plugin-api"
+import { ANSWER_SHEET, type AnswerSheet, aiProgramOf, PARTICIPANT, WORKROOM, workroomIn, workroomNameIn } from "../base"
 import { TRIAL_ITEMS } from "./items"
 import { kit } from "./kit"
 import { askText, CLEAR_TEXT, nudgeText } from "./tasks"
@@ -38,6 +38,7 @@ export const TRIAL_START = kit.defineAction({
     // ワークルームは参加者のレコードで決まるので、種類で読む
     { subject: WORKROOM.id, where: [], keysOnly: true },
     { subject: TRIAL.id, where: [{ key: "participant", eq: args.participant }] },
+    { subject: ANSWER_SHEET.id, where: [] },
   ],
   run: (now, args, ctx) => {
     if (now !== NO_RECORD) return { declined: "this makes a new trial: leave on out" }
@@ -61,6 +62,9 @@ export const TRIAL_START = kit.defineAction({
       model: args.model,
       ...(args.effort === undefined ? {} : { effort: args.effort }),
       startedAt: ctx.now,
+      earlierSheets: (Object.values(ctx.records?.[ANSWER_SHEET.id] ?? {}) as AnswerSheet[])
+        .filter(s => s.workroom === workroom && s.state === "answering")
+        .map(s => s.id),
       progress: {},
     }
     return { next: trial, result: { trial: trial.id } }
@@ -80,7 +84,7 @@ export const TRIAL_REPLY = kit.defineAction({
   args: z.object({ answer: z.string().trim().min(1).max(200).describe("Your answer") }),
   run: (now, _args, ctx) => {
     if (now === NO_RECORD) return { declined: "the trial is over" }
-    if (ctx.actor.kind !== "ai" || workroomOfActor(ctx.actor) !== now.workroom)
+    if (!isAI(ctx.actor) || workroomOfActor(ctx.actor) !== now.workroom)
       return { declined: "only the AI on trial replies" }
     const at = now.progress.reply
     if (at === undefined || at.doneAt !== undefined) return { declined: "the trial is not waiting for a reply" }
@@ -92,7 +96,7 @@ export const TRIAL_STEP = kit.defineAction({
   id: "trial-step",
   title: "Record the progress of a model trial",
   aiDescription:
-    "Record that an item of the model trial named by on.record was asked, nudged or done, and tell the AI on trial what to do when it is asked or nudged (only the user). Items are asked in order, one after another. told: the AI is told in the same write in another way (a note, a close request).",
+    "Record that an item of the model trial named by on.record was asked, nudged or done, and tell the AI on trial what to do when it is asked or nudged (only the user). Items are asked in order, one after another. told: the AI is told in the same write in another way (a note, a close request). afterCall: the time of the last recorded call when it is asked.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
@@ -100,6 +104,7 @@ export const TRIAL_STEP = kit.defineAction({
     item: z.enum(TRIAL_ITEMS),
     step: z.enum(["asked", "nudged", "done"]),
     told: z.literal(true).optional(),
+    afterCall: z.string().optional(),
   }),
   reads: () => [{ subject: WORKROOM.id, where: [] }],
   run: (now, args, ctx) => {
@@ -121,8 +126,9 @@ export const TRIAL_STEP = kit.defineAction({
           }
     if (args.step === "asked") {
       if (!isNextItem(now.progress, args.item)) return { declined: "it is not the next item" }
+      const asked = { askedAt: ctx.now, ...(args.afterCall === undefined ? {} : { afterCall: args.afterCall }) }
       return {
-        next: { ...now, progress: { ...now.progress, [args.item]: { askedAt: ctx.now } } },
+        next: { ...now, progress: { ...now.progress, [args.item]: asked } },
         result: {},
         ...tell(askText(now, args.item)),
       }

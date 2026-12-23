@@ -33,6 +33,10 @@ export const KO_MODEL_TRIAL = {
   "@matomezu/model-trial:It got through, but stumbled in places": "통과했지만 막힌 곳이 있습니다",
   "@matomezu/model-trial:This model is not advised": "이 모델은 권하지 않습니다",
   "@matomezu/model-trial:The trial was cut short, so there is no score": "도중에 끝나 점수가 없습니다",
+  "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
+    "AI에 다른 작업이 들어와 대신 답하지 않고 시험을 끝냈습니다",
+  "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
+    "시험을 중지하지 못했습니다. 잠시 후 다시 시도하세요.",
   "@matomezu/model-trial:You stopped the trial": "사용자가 시험을 멈췄습니다",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "시험을 진행하던 창이 닫혔거나 새로 고쳐졌습니다",

@@ -1,14 +1,11 @@
 // AI の呼び出しの記録を、知らせと読み直しで窓が持つ分に合わせる
 import { expect, test } from "bun:test"
 import { withCall, withoutCalls, withReadCalls } from "../../web/src/host-client/recorded-calls"
+import { RecordedCallFieldsSchema } from "../../web/src/host-client/server-schemas"
 import type { RecordedCall } from "../../web/src/store/state"
 
-const call = (seq: number, time = `t${String(seq).padStart(3, "0")}`): RecordedCall => ({
-  seq,
-  time,
-  tool: "view",
-  outcome: "ok",
-})
+const call = (seq: number, time = `t${String(seq).padStart(3, "0")}`): RecordedCall =>
+  RecordedCallFieldsSchema.parse({ seq, time, tool: "view", outcome: "ok" })
 
 test("知らせの呼び出しを足し、もう持つ物は足さず、上限を超えたら古い物から落とす", () => {
   const one = withCall({}, "r", call(1))

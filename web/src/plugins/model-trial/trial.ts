@@ -9,11 +9,13 @@ export const REFUSALS_MAX = 5 // 1 つの項目に残す断りの数
 export const REFUSAL_TEXT_MAX = 600 // 断りの文の字数
 export const RUNS_MAX = 5 // 1 つの組に残す回の数（新しい順）
 
-// 項目 1 つの進み: 頼んだ時点・催促した時点（催促したときだけ）・できた時点（できたときだけ）
+// 項目 1 つの進み: 頼んだ時点・催促した時点（催促したときだけ）・できた時点（できたときだけ）と、
+// 頼んだときまでの最後の呼び出しの時点（常駐の時計。窓の時計とずれていても、断りを項目に分けられる。まだ呼び出しが無ければ無い）
 const StepSchema = z.strictObject({
   askedAt: z.string(),
   nudgedAt: z.string().optional(),
   doneAt: z.string().optional(),
+  afterCall: z.string().optional(),
 })
 const ProgressSchema = z.partialRecord(z.enum(TRIAL_ITEMS), StepSchema)
 export type TrialProgress = z.output<typeof ProgressSchema>
@@ -28,13 +30,14 @@ export type TrialRefusal = z.output<typeof RefusalSchema>
 export const RefusalsSchema = z.partialRecord(z.enum(TRIAL_ITEMS), z.array(RefusalSchema).min(1).max(REFUSALS_MAX))
 export type Refusals = z.output<typeof RefusalsSchema>
 
-// 点を付けずに終えた訳: 利用者が止めた・窓が閉じた・AI が外れた・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
-export const INTERRUPTIONS = ["stopped", "window-closed", "participant-left", "environment"] as const
+// 点を付けずに終えた訳: 利用者が止めた・窓が閉じた・AI が外れた・AI にほかの作業が入った・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
+export const INTERRUPTIONS = ["stopped", "window-closed", "participant-left", "other-work", "environment"] as const
 
 const MODEL = z.string().min(1).max(80)
 export const EFFORT = z.string().min(1).max(40)
 
-const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
+export const PROJECT = "@matomezu/taskboard:project" satisfies SubjectId
+export const TICKET = "@matomezu/taskboard:ticket" satisfies SubjectId
 
 export const TRIAL = kit.defineSubject({
   id: "trial",
@@ -51,8 +54,13 @@ export const TRIAL = kit.defineSubject({
     model: MODEL,
     effort: EFFORT.optional(), // 分からないか、effort の無いモデルなら無い
     startedAt: z.string(),
+    earlierSheets: z.array(z.string().min(1)), // 始めたとき、もう答えを待っていたワークルームのシート（試験の物でないので、画面は答えない）
     progress: ProgressSchema,
   }),
+  refers: t => [
+    { subject: PROJECT, id: t.project },
+    { subject: TICKET, id: t.ticket },
+  ],
   keys: { participant: { type: "text", of: t => t.participant }, ticket: { type: "text", of: t => t.ticket } },
   // 試験のチケットの作業には、催促を送らない（手を止めた AI への催促は、試験を進める窓が行い、進みに残す）
   aiNudgeRules: {

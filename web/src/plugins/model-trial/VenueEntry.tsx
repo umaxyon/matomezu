@@ -6,7 +6,7 @@ import { ActionButton, UsageTourRow, useWindowOnlyWrites, useWorkroomRows } from
 import { NO_SCORE, scoreOf } from "./grade"
 import { kit } from "./kit"
 import styles from "./TrialVenue.module.css"
-import { RESULT, shownRunOf, TRIAL } from "./trial"
+import { PROJECT, RESULT, shownRunOf, TRIAL } from "./trial"
 import { candidatesOf, chosenOf, isResultOf, NOBODY } from "./venue"
 import { TRIAL_VENUE_DIALOG } from "./venue-dialog"
 
@@ -22,9 +22,9 @@ function useCheckedText(participant?: string): string {
   return score === NO_SCORE ? "" : t("Checked ✅ {score} points", { score })
 }
 
-// 最初のプロジェクトを作るステッパーの途中で試験会場へ移ると、残りの段に戻れない。開いてからプロジェクトが増えたら出さない
+// 最初のプロジェクトを作るステッパーの途中で試験会場へ移ると、残りの段に戻れない。開いてからプロジェクト（試験用の物は除く）が増えたら出さない
 function useProjectMade(): boolean {
-  const count = useRecords("@matomezu/taskboard:project", { where: [] }).length
+  const count = useRecords(PROJECT, { where: [] }).filter(p => !p.trial).length
   const first = useRef(count)
   return count > first.current
 }

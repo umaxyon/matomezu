@@ -1,5 +1,5 @@
 // 試験会場のダイアログ: 上に選んでいる AI の鳥・名前・モデルと試験の趣旨、真ん中にこれまでの結果の表、一番下に開始の確認（試験中は、進みと［試験をやめる］）。
-// 試験は、このダイアログを閉じても、始めた窓の進行係が続ける。終わったら、その AI の行を開く
+// 試験は、このダイアログを閉じても、始めた窓が続ける。終わったら、その AI の行を開く
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { type DialogProps, useActions, useMessages, useRecords } from "../../plugin-api/ui"
 import { modelText, NO_EFFORT } from "../base"
@@ -19,7 +19,7 @@ import { NONE_OPEN, ResultTable } from "./ResultTable"
 import { useEndTrial, useStartTrial } from "./TrialRunner"
 import styles from "./TrialVenue.module.css"
 import { RESULT, TRIAL, type Trial } from "./trial"
-import { type Candidate, candidatesOf, chosenOf, isResultOf, NOBODY, readinessOf, resultRowsOf } from "./venue"
+import { type Candidate, candidatesOf, chosenOf, isResultOfTrial, NOBODY, readinessOf, resultRowsOf } from "./venue"
 import type { TrialVenueArgs } from "./venue-dialog"
 import { ITEM_WORDS } from "./words"
 
@@ -33,13 +33,21 @@ export function TrialVenueDialog({ args, onClose }: DialogProps<TrialVenueArgs>)
   const [open, setOpen] = useState<string | typeof NONE_OPEN>(NONE_OPEN)
   const chosen = chosenOf(candidates, trials, picked)
   const trial = chosen === NOBODY ? undefined : trials.find(x => x.participant === chosen.participant)
-  const mine = chosen === NOBODY ? undefined : results.find(r => isResultOf(r, chosen))?.id
-  // 見ている間に試験が終わったら、その AI の行を開く
-  const tried = useRef(trial?.id)
+  // 見ている間に試験が終わったら、その AI を選んだまま（ほかの AI の試験中でも）、その結果の行を開く
+  const seen = useRef(trial)
   useEffect(() => {
-    if (tried.current !== undefined && trial === undefined && mine !== undefined) setOpen(mine)
-    tried.current = trial?.id
-  }, [trial, mine])
+    if (trial) {
+      seen.current = trial
+      setPicked(trial.participant)
+      return
+    }
+    const ended = seen.current
+    if (ended === undefined || trials.some(x => x.id === ended.id)) return
+    const result = results.find(r => isResultOfTrial(r, ended))
+    if (result === undefined) return
+    seen.current = undefined
+    setOpen(result.id)
+  }, [trial, trials, results])
   const close = () => {
     if (args.welcome && args.participant !== undefined)
       openDialog("@matomezu/base:participant-welcome", { participant: args.participant })
@@ -197,23 +205,27 @@ function StartFooter({ chosen, onClose }: { chosen: Candidate; onClose: () => vo
 
 function RunningFooter({ trial, onClose }: { trial: Trial; onClose: () => void }) {
   const t = useMessages(kit)
-  const end = useEndTrial(trial)
+  const { finish } = useEndTrial(trial)
+  const [failed, setFailed] = useState(false)
   const asked = TRIAL_ITEMS.filter(item => trial.progress[item] !== undefined)
   const now = asked.at(-1) ?? TRIAL_ITEMS[0]
   return (
-    <Footer
-      title={t("On trial ({at} / {all}): {item}", {
-        at: Math.max(asked.length, 1),
-        all: TRIAL_ITEMS.length,
-        item: t(ITEM_WORDS[now].long),
-      })}
-      text={t("You can close this dialog and the trial goes on. Keep the window open.")}
-      close={t("Close")}
-      onClose={onClose}
-    >
-      <ActionButton danger onClick={() => end("stopped")}>
-        {t("Stop the trial")}
-      </ActionButton>
-    </Footer>
+    <>
+      {failed && <Problem>{t("The trial could not stop. Try again in a moment.")}</Problem>}
+      <Footer
+        title={t("On trial ({at} / {all}): {item}", {
+          at: Math.max(asked.length, 1),
+          all: TRIAL_ITEMS.length,
+          item: t(ITEM_WORDS[now].long),
+        })}
+        text={t("You can close this dialog and the trial goes on. Keep the window open.")}
+        close={t("Close")}
+        onClose={onClose}
+      >
+        <ActionButton danger onClick={() => setFailed(!finish("stopped"))}>
+          {t("Stop the trial")}
+        </ActionButton>
+      </Footer>
+    </>
   )
 }

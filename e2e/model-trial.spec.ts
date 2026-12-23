@@ -166,6 +166,8 @@ test("AI が全部の項目を行うと、画面が問いに答え、クロー�
   await expect(venue.getByRole("row").nth(1)).toContainText("100")
   expect(await storedRecords(page.request, TRIAL)).toEqual([])
   expect(await storedRecords(page.request, PROJECT)).toEqual([])
+  // 試験で届いた郵便も残さない
+  expect(await storedRecords(page.request, "@matomezu/base:mail")).toEqual([])
   const asking = await storedRecords<{ state: string }>(page.request, "@matomezu/base:answer-sheet")
   expect(asking.filter(s => s.state === "answering")).toEqual([])
 })

@@ -292,7 +292,7 @@ export const PROJECT = kit.defineSubject({
     if (was === NO_RECORD || now === NO_RECORD || was.prefix === now.prefix) return []
     return [{ subject: kit.name("ticket"), where: [{ key: "project", eq: now.id }] }]
   },
-  // 参加した AI に、プロジェクトが 1 つも無い（閉じた物も数える）ことを添える（利用者は参加を受け入れたときのダイアログやプロジェクトの一覧で作る）
+  // 参加した AI に、プロジェクトが 1 つも無い（閉じた物は数え、試験用プロジェクトは数えない）ことを添える（利用者は参加を受け入れたときのダイアログやプロジェクトの一覧で作る）
   aiJoinedWorkroomReads: [kit.name("project")],
   aiJoinedWorkroom: (_workroom, read) =>
     read.find(kit.name("project"), []).every(isTrialProject)
