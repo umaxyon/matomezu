@@ -23,6 +23,7 @@ import { LANGUAGE_PT_BR_PLUGIN } from "./language-pt-br"
 import { LANGUAGE_ZH_CN_PLUGIN } from "./language-zh-cn"
 import { LANGUAGE_ZH_TW_PLUGIN } from "./language-zh-tw"
 import { MANUAL_PLUGIN } from "./manual"
+import { MODEL_TRIAL_PLUGIN } from "./model-trial"
 import { NETWORK_PLUGIN } from "./network"
 import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
@@ -78,6 +79,7 @@ export const BUILTIN = [
   TOUR_PLUGIN,
   MANUAL_PLUGIN,
   FAVORITES_PLUGIN,
+  MODEL_TRIAL_PLUGIN,
   LANGUAGE_DE_PLUGIN,
   LANGUAGE_KO_PLUGIN,
   LANGUAGE_ZH_CN_PLUGIN,

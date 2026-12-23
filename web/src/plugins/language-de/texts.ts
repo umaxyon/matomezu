@@ -21,6 +21,7 @@ import { DE_LINE } from "./line"
 import { DE_LIST } from "./list"
 import { DE_MANUAL } from "./manual"
 import { DE_MARKDOWN } from "./markdown"
+import { DE_MODEL_TRIAL } from "./model-trial"
 import { DE_NETWORK } from "./network"
 import { DE_PAPER } from "./paper"
 import { DE_PROJECT_GLOSSARY } from "./project-glossary"
@@ -76,6 +77,7 @@ export const DE_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...DE_EMOJI,
   ...DE_TOUR,
   ...DE_FAVORITES,
+  ...DE_MODEL_TRIAL,
   "@matomezu/language-ko:Korean": "Koreanisch",
   "@matomezu/language-ko:Shows the screen in Korean": "Zeigt den Bildschirm auf Koreanisch",
   "@matomezu/language-zh-cn:Chinese (Simplified)": "Chinesisch (vereinfacht)",
