@@ -57,6 +57,7 @@ const ITEMS = [
   "@matomezu/art:shape-dynamite",
   "@matomezu/art:shape-trumpet",
   "@matomezu/art:shape-footprints",
+  "@matomezu/service-icon:shape-service-icon",
   "@matomezu/scrap:shape-scrap-box",
   "@matomezu/line:connector-line",
 ] as const
