@@ -151,6 +151,7 @@ func (h *Hub) heardJoinedHeld(id string, heard, unheard []string) error {
 		h.participantNotes[id] = was
 		return err
 	}
+	h.signalWatchSessionsLocked()
 	if !lost {
 		return nil
 	}
