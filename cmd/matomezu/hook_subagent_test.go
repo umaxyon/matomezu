@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -18,6 +20,28 @@ func TestClaudeTellsASubagentsCall(t *testing.T) {
 		})
 		if got != c.want {
 			t.Errorf("%s: told %q", c.in, got)
+		}
+	}
+}
+
+// 話しかけのフックは、サブエージェントの中では何もしない（親の会話に宛てた文を、サブエージェントに渡して渡し終えた事にしない）
+func TestTheTurnOfASubagentIsNotTheConversations(t *testing.T) {
+	t.Setenv("MATOMEZU_HOME", t.TempDir())
+	stdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = stdin })
+	for in, want := range map[string]bool{`{"session_id":"S"}`: true, `{"session_id":"S","agent_id":"C"}`: false} {
+		f, err := os.Create(filepath.Join(t.TempDir(), "in"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		_, _ = f.WriteString(in)
+		_, _ = f.Seek(0, 0)
+		os.Stdin = f
+		seen := false
+		hookPrompt(promptClient{seen: func(hookInput) { seen = true }})
+		if seen != want {
+			t.Errorf("%s: seen = %v", in, seen)
 		}
 	}
 }
