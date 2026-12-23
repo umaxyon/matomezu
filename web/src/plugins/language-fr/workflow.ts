@@ -21,6 +21,7 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:Recheck": "Paramètres modifiés. Vérifiez à nouveau.",
   "@matomezu/workflow:Reload": "Recharger",
   "@matomezu/workflow:Export workflow": "Exporter les paramètres",
+  "@matomezu/workflow:Copy workflow": "Copier le flux de travail",
   "@matomezu/workflow:Import workflow": "Importer les paramètres",
   "@matomezu/workflow:Export": "Exporter",
   "@matomezu/workflow:Import": "Importer",
