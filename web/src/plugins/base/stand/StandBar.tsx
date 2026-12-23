@@ -51,12 +51,13 @@ export interface StandBarChoiceLook {
   icon: ReactNode
 }
 
-// 今の値 value の絵を出し、押すと選べる物 options（絵と名前の行）を下に開く。選んだ物が今の値と違えば onChoose
+// 今の値 value の絵を出し、押すと選べる物 options（絵と名前の行）を下に開く。選んだ物が今の値と違えば onChoose（allowReselect なら同じ値でも呼ぶ）
 export function StandBarChoice<V extends string>({
   label,
   value,
   options,
   look,
+  allowReselect = false,
   disabled,
   onChoose,
 }: {
@@ -65,6 +66,7 @@ export function StandBarChoice<V extends string>({
   options: readonly V[]
   look: Readonly<Record<V, StandBarChoiceLook>>
   disabled: boolean
+  allowReselect?: boolean
   onChoose(v: V): void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -103,7 +105,7 @@ export function StandBarChoice<V extends string>({
               className={styles.menuItem}
               onClick={() => {
                 setOpen(false)
-                if (v !== value) onChoose(v)
+                if (v !== value || allowReselect) onChoose(v)
               }}
             >
               {look[v].icon}

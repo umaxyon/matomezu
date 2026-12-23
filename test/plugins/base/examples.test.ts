@@ -3,7 +3,10 @@
 import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { EXAMPLES_CHECK, type ExampleDef, examplePage, examplesOf } from "../../../web/src/plugins/base/examples"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG as BUILT } from "../../support"
+
+// どのプラグインもビルトインと数えない機能台帳（確かめは、ビルトインだけで決まる組を台帳アセンブルでは飛ばすので、ここで全部の組を確かめる）
+const CORE_CATALOG: CoreCatalog = { ...BUILT, builtinPlugins: new Set() }
 
 const FLOWCHART = "@matomezu/flowchart:flowchart"
 const DRAWING = "@matomezu/drawing:drawing"
@@ -49,6 +52,31 @@ test("作例の id が同じ（E001）・タイプのプラグインの id で�
     },
   }
   expect(codes(withExamples(FLOWCHART, [broken]))).toEqual([["E149", { id: def.id, type: FLOWCHART, lang: "ja" }]])
+})
+
+test("ある言語でだけ、id を振り直すと壊れるアイテムを置く作例も error（E148）", () => {
+  const def = branch()
+  const item = "@matomezu/flowchart:unrenewable"
+  const process = (def.content(t => t as string) as unknown as { items: { item: string }[] }).items[0]!
+  const items = new Map(CORE_CATALOG.items)
+  items.set(item as never, { ...items.get(process.item as never)!, id: item, survivesRenewedIds: false } as never)
+  const type = CORE_CATALOG.pageTypes.get(FLOWCHART as never)!
+  const broken: ExampleDef = {
+    ...def,
+    content: t => {
+      const made = def.content(t) as unknown as { items: { item: string }[] }
+      const placed = made.items.map((i, at) => (at === 0 && t(def.title) === "分岐" ? { ...i, item } : i))
+      return { ...made, items: placed } as never
+    },
+  }
+  const pageTypes = new Map(CORE_CATALOG.pageTypes)
+  pageTypes.set(
+    FLOWCHART as never,
+    { ...type, items: { ...type.items, allowed: [...type.items.allowed, item] }, examples: [broken] } as never,
+  )
+  expect(codes({ ...CORE_CATALOG, items, pageTypes } as CoreCatalog)).toEqual([
+    ["E148", { id: def.id, type: FLOWCHART }],
+  ])
 })
 
 test("page-add を外したタイプの作例は error（E151。そのタイプのページは持ち主のアクションだけが作る）", () => {
@@ -123,4 +151,59 @@ test("図面の作例のグラフは、どの言語でも、指す表の作例�
       }
     }
   }
+})
+
+// 土台の言語（en）か在る言語（ko）に、追加プラグインの言語パック @test/pack が 1 つ足された機能台帳。パックの訳は、作例の題名を変える
+const withPack = (lang: string, title: string): CoreCatalog => {
+  const key = branch().title
+  const languagePacks = new Map(BUILT.languagePacks)
+  languagePacks.set(
+    `@test/pack:${lang}` as never,
+    { id: `@test/pack:${lang}`, lang, name: lang, messages: {} } as never,
+  )
+  const messages = new Map(BUILT.messages)
+  messages.set(key, { ...messages.get(key)!, [lang]: title })
+  return { ...BUILT, languagePacks, messages } as CoreCatalog
+}
+
+// 題名が bad の言語でだけ、置けないアイテムを置く作例
+const brokenWhen = (def: ExampleDef, bad: (title: string) => boolean): ExampleDef => ({
+  ...def,
+  content: t => {
+    const made = def.content(t)
+    return bad(t(def.title))
+      ? { ...made, items: [{ id: "x", item: "@matomezu/list:shape-list", x: 0, y: 0, props: {} }] }
+      : made
+  },
+})
+
+const withExample = (catalog: CoreCatalog, example: ExampleDef): CoreCatalog => {
+  const pageTypes = new Map(catalog.pageTypes)
+  pageTypes.set(FLOWCHART as never, { ...pageTypes.get(FLOWCHART as never)!, examples: [example] } as never)
+  return { ...catalog, pageTypes } as CoreCatalog
+}
+
+test("台帳アセンブルでは、ビルトインの作例は、追加プラグインの言語パックがある言語だけを読んで確かめる（E149）。英語のパックなら全部の言語", () => {
+  const def = brokenWhen(branch(), title => title === "壊す")
+  expect(codes(withExample(BUILT, def))).toEqual([])
+  expect(codes(withExample(withPack("ko", "壊す"), def))).toEqual([
+    ["E149", { id: def.id, type: FLOWCHART, lang: "ko" }],
+  ])
+  // 英語のパックが足されると、英語を出す言語もあるので、日本語だけで壊れる作例も見つける
+  const ja = brokenWhen(branch(), title => title === "分岐")
+  expect(codes(withExample(BUILT, ja))).toEqual([])
+  expect(codes(withExample(withPack("ko", "가"), ja))).toEqual([])
+  expect(codes(withExample(withPack("en", "Fork"), ja))).toEqual([["E149", { id: ja.id, type: FLOWCHART, lang: "ja" }]])
+})
+
+test("台帳アセンブルでは、追加プラグインの作例は、ビルトインの言語も全部読んで確かめる（E149）", () => {
+  const TYPE = "@test/chart:chart"
+  const def = { ...brokenWhen(branch(), title => title === "分岐"), id: "@test/chart:branch" }
+  const pageTypes = new Map(BUILT.pageTypes)
+  pageTypes.set(TYPE as never, { ...pageTypes.get(FLOWCHART as never)!, id: TYPE, examples: [def] } as never)
+  const pageSchemas = new Map(BUILT.pageSchemas)
+  pageSchemas.set(TYPE as never, pageSchemas.get(FLOWCHART as never)!)
+  expect(codes({ ...BUILT, pageTypes, pageSchemas } as CoreCatalog)).toEqual([
+    ["E149", { id: def.id, type: TYPE, lang: expect.any(String) }],
+  ])
 })

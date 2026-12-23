@@ -273,7 +273,6 @@ export const KO_TASKBOARD = {
   "@matomezu/taskboard:Changed elsewhere: open the settings again": "다른 곳에서 변경됨. 설정을 다시 여십시오",
   "@matomezu/taskboard:Cancel": "취소",
   "@matomezu/taskboard:Save": "저장",
-  "@matomezu/taskboard:Project info": "프로젝트 정보",
   "@matomezu/taskboard:Release notes": "릴리스 노트",
   "@matomezu/taskboard:write release note": "릴리스 노트 한 줄 작성",
   "@matomezu/taskboard:kept release note line": "제거된 티켓의 릴리스 노트 줄",

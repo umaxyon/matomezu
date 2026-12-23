@@ -30,6 +30,7 @@ import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { searchableOf } from "../search/search"
 import { parseRich, textColorRef } from "../text/rich"
 import { type TextColorValues, textColorsOf, USER_TEXT_COLORS } from "../text/text-colors"
+import { ofAddedPlugin } from "../utils/added-plugin"
 import { COLOR_UNKNOWN, type CssVars, hexOf, over, parseCssColor, type Rgba } from "./css-color"
 
 // 色の役: 塗り・文字・線
@@ -357,7 +358,8 @@ function tokenWriter(catalog: CoreCatalog, type: PageTypeDef, theme: string, id:
 }
 
 // AI に見せる色が計算できない（unknown）アイテムとテーマの組（W038）: ページのタイプに置けるアイテムの aiPaint を、そのタイプに合うテーマの値で既定の色にして確かめる。
-// warning は、計算できない値を書いた者（テーマの持ち主か、テーマキーを宣言したプラグイン）のもの。aiPaint が無い CSS 変数を名指すなら、アイテムの持ち主のもの
+// warning は、計算できない値を書いた者（テーマの持ち主か、テーマキーを宣言したプラグイン）のもの。aiPaint が無い CSS 変数を名指すなら、アイテムの持ち主のもの。
+// タイプ・テーマ・アイテムのどれかが追加プラグインの物の組だけを確かめる（ビルトインだけの組はテストが確かめる）
 export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
   const found = new Map<string, Warning>()
   // 短い名前のテーマキーはアイテムの持ち主だけで決まるので、持ち主ごとに 1 度だけ引く（エンジンを作るたびに流れる）
@@ -365,10 +367,15 @@ export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
   for (const type of catalog.pageTypes.values())
     for (const theme of catalog.themes.keys()) {
       if (!themeFits(catalog, type.id, theme)) continue
+      const whole = ofAddedPlugin(catalog, type.id) || ofAddedPlugin(catalog, theme)
+      const items = placeableOf(type).filter(
+        item => catalog.items.get(item)?.aiPaint && (whole || ofAddedPlugin(catalog, item)),
+      )
+      if (items.length === 0) continue
       const tokens = pageTokens(catalog, { type: type.id, settings: { [PAGE_THEME.id]: theme } } as unknown as Page)
       const themeVars = themeVarsOf(tokens)
       const varsByOwner = new Map<string, TokenVars>()
-      for (const item of placeableOf(type)) {
+      for (const item of items) {
         const def = catalog.items.get(item)
         if (!def?.aiPaint) continue
         const owner = splitId(item).owner ?? ""
