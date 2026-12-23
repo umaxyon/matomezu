@@ -57,6 +57,7 @@ func (c runCmd) Run() error {
 		Answered: func(session string) {
 			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
 		},
+		Newline:  run.newline,
 		Replaced: exeReplaced(),
 	})
 	w.stop()
@@ -78,6 +79,8 @@ type ptyProgram struct {
 	// reopened は、AI のプログラムのプロセス id host が開き直した前の会話のセッション id を調べる（ptyrun.Options.Reopened。nil なら調べない）。watch には --opened で渡す
 	reopened func(host string) string
 	notice   func(body string) ptyrun.Event
+	// newline は、文の改行を打つキー（ptyrun.Options.Newline）
+	newline ptyrun.Newline
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
 }
@@ -158,44 +161,63 @@ func runSocket() string {
 	return ptyrun.FindSocket(dir, func() []int { return ancestorPIDs(os.Getpid(), osProcTable) })
 }
 
-// ancestorPIDs は、プロセス self の親たち（近い順）。親が子より後に起動した（プロセス id が使い回された）所で止める
+// typedMost は、このプロセスの渡す起こす知らせの字数の上限（matomezu run の疑似端末に打つときだけの物。0 は上限なし）
+func typedMost() int {
+	if runSocket() == "" {
+		return 0
+	}
+	return ptyrun.MaxNotice
+}
+
+// ancestorPIDs は、プロセス self の親たち（近い順）。親がもう居ない（プロセス id が使い回されたときも）所で止める
 func ancestorPIDs(self int, table procTable) []int {
-	pids, _ := ancestry(self, table)
+	pids, _, _ := ancestry(self, table)
 	return pids
 }
 
-// ancestry は、ancestorPIDs の列と、根まで全部たどれたか
-func ancestry(self int, table procTable) (pids []int, whole bool) {
+// ancestry は、ancestorPIDs の列と、根まで全部たどれたか（topProcess に着いたら、根に着いたのと同じ）。親がもう居なくて止まったなら、その親の id が gone（でなければ 0）
+func ancestry(self int, table procTable) (pids []int, whole bool, gone int) {
 	child, ok := table(self)
 	if !ok {
-		return nil, false
+		return nil, false, 0
 	}
 	for range maxAncestry {
 		parent := child.parent
 		if parent <= 1 {
-			return pids, true
+			return pids, true, 0
 		}
 		p, ok := table(parent)
 		if !ok || p.started > child.started {
-			return pids, false
+			return pids, false, parent
 		}
 		pids = append(pids, parent)
+		if topProcess(p.name) {
+			return pids, true, 0
+		}
 		child = p
 	}
-	return pids, false
+	return pids, false, 0
 }
 
-// outsideRun は、matomezu run が動く OS で、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）
+// outsideRun は、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）
 func outsideRun() bool {
-	if !ptyrun.Runs {
-		return false
-	}
 	dir, err := home.RunDir()
 	if err != nil {
 		return false
 	}
-	pids, whole := ancestry(os.Getpid(), osProcTable)
+	pids, whole := rootLine(os.Getpid(), procTableNow(), goneParentIsRoot)
 	return whole && ptyrun.Outside(dir, pids)
+}
+
+// rootLine は、プロセス self の親たちと、根までたどれたか。
+// goneIsRoot なら、もう居ない親を根とみなし、その id も列に入れる（matomezu run が片付けずに終わっていれば、その id のソケットが残っている）。
+// その id は、ほかのプロセスが使っていることがあるので、つなぐ相手を探す ancestorPIDs の列には入れない
+func rootLine(self int, table procTable, goneIsRoot bool) ([]int, bool) {
+	pids, whole, gone := ancestry(self, table)
+	if goneIsRoot && gone != 0 {
+		return append(pids, gone), true
+	}
+	return pids, whole
 }
 
 // runHost は、このプロセスが matomezu run の疑似端末の中なら、そのソケットのパスと、たどった AI のプログラムのプロセス id host（matomezu run より下に
