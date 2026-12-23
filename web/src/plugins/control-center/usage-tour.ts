@@ -36,7 +36,7 @@ export const PARTICIPANTS_LANDMARK = kit.defineEnumValue({
   data: {},
 })
 
-// 利用者パネルの、使い方のツアーの一覧を開く ?
+// 利用者パネルの、ヘルプセンターを開く ?
 export const USAGE_TOURS_LANDMARK = kit.defineEnumValue({
   id: "usage-tours-button",
   enum: "@matomezu/base:landmark",

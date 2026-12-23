@@ -1,4 +1,4 @@
-// モデル試験: 使い方のツアーの一覧から試験会場を開いて開始すると、AI の呼び出しを常駐の記録から見て次の項目へ進む。やめると、試験用プロジェクトを片付けて結果の行を開く。
+// モデル試験: ヘルプセンターの一覧から試験会場を開いて開始すると、AI の呼び出しを常駐の記録から見て次の項目へ進む。やめると、試験用プロジェクトを片付けて結果の行を開く。
 // 最後まで進む試験では、画面が利用者の代わりに答え、差し戻し、片付ける。結果の表は、長くなったら表の中だけをスクロールする
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
@@ -11,8 +11,8 @@ const PROJECT = "@matomezu/taskboard:project"
 
 const venueOf = (page: Page) => page.getByRole("dialog", { name: "試験会場" })
 async function openVenue(page: Page) {
-  await page.getByRole("button", { name: "使い方のツアー" }).click()
-  await page.getByRole("dialog", { name: "使い方のツアー" }).getByRole("button", { name: "試験会場" }).click()
+  await page.getByRole("button", { name: "matomezu ヘルプセンター" }).click()
+  await page.getByRole("dialog", { name: "matomezu ヘルプセンター" }).getByRole("button", { name: "試験会場" }).click()
   await expect(venueOf(page)).toBeVisible()
 }
 
