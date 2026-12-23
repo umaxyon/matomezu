@@ -137,13 +137,13 @@ export const PT_BR_WORKFLOW = {
   "@matomezu/workflow:Add": "Adicionar modelo",
   "@matomezu/workflow:Empty": "Nenhum outro modelo entrou",
   "@matomezu/workflow:Discard": "Descartar alterações?",
-  "@matomezu/workflow:{left} characters left · {total} on assignment":
-    "Restam {left} caracteres · {total} na atribuição",
+  "@matomezu/workflow:{count} / {limit} characters": "{count} / {limit} caracteres",
+  "@matomezu/workflow:{count} / {limit} characters · {over} over": "{count} / {limit} caracteres · {over} a mais",
+  "@matomezu/workflow:{length} · {total} on assignment": "{length} · {total} na atribuição",
   "@matomezu/workflow:About workflows": "Sobre fluxos de trabalho",
   "@matomezu/workflow:About PRs": "Sobre PRs",
   "@matomezu/workflow:Help":
     "Defina instruções para as IAs que entrarem no matomezu. Dependendo da capacidade da IA, talvez seja preciso orientá-la diretamente.",
-  "@matomezu/workflow:Guards": "O que o matomezu garante",
   "@matomezu/workflow:reportChecks":
     "Fazer a IA reescrever um pedido de revisão que não diga o que verificou e o que não verificou",
   "@matomezu/workflow:reportChecks help":

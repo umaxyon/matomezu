@@ -17,7 +17,7 @@ import {
 import type { Page } from "../../../core/schema/book"
 import { type SettingReader, settingsAt } from "../book-settings"
 import { setField } from "../utils/fields"
-import { portAreasOf, rectsOf } from "./placed"
+import { allRectsOf, portAreasOf } from "./placed"
 
 // 可変ページの増やす向き: 上・下・左・右のうち、どれへ印刷区画を増やすか
 export interface GrowSides {
@@ -197,7 +197,7 @@ export function roomOf(catalog: CoreCatalog, page: ItemPage): Size {
   const paper = paperSize(catalog, page)
   const grow = growOf(catalog, page)
   if (grow === NO_GROW) return paper
-  const rects = [...rectsOf(catalog, page).values()]
+  const rects = [...allRectsOf(catalog, page).values()]
   const extent: Rect | typeof NO_EXTENT = rects.length
     ? {
         x: 0,
@@ -212,7 +212,7 @@ export function roomOf(catalog: CoreCatalog, page: ItemPage): Size {
 // ページの形とつなぐものを、今の位置で描いたときの外枠（つなぐものは定義の bounds で測る）。何も描かなければ NO_EXTENT。
 // setting はそのページで効いている設定の値
 export function extentOf(catalog: CoreCatalog, page: ItemPage, setting: SettingReader): Rect | typeof NO_EXTENT {
-  const rects = rectsOf(catalog, page)
+  const rects = allRectsOf(catalog, page)
   const boxes: Rect[] = [...rects.values()]
   const areas = portAreasOf(catalog, page, rects)
   for (const [def, list] of byConnector(catalog, page)) {
@@ -231,7 +231,7 @@ export function extentOf(catalog: CoreCatalog, page: ItemPage, setting: SettingR
 // 形の無いページ・ずらさなくてよいページはそのまま
 export function alignPadding<P extends ItemPage>(catalog: CoreCatalog, page: P, into: { x?: 0 | 1; y?: 0 | 1 }): P {
   const paper = paperSize(catalog, page)
-  const rects = [...rectsOf(catalog, page).values()]
+  const rects = [...allRectsOf(catalog, page).values()]
   if (rects.length === 0) return page
   const kx = into.x === undefined ? 0 : into.x - Math.floor(Math.min(...rects.map(r => r.x)) / paper.w)
   const ky = into.y === undefined ? 0 : into.y - Math.floor(Math.min(...rects.map(r => r.y)) / paper.h)

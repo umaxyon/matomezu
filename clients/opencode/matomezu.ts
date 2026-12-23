@@ -522,3 +522,53 @@ export const worktreeTurn = (e: ContextEvent) => {
   worktreeNotices().delete(e.sessionID)
   e.system?.push({ type: "text", text: notice })
 }
+
+// opencode v2.3.0 の session.usage.updated は会話の累計（題名の生成分も含む）。
+// 本体の表示に合わせ、モデルを呼んだ 1 回の開始と終わりを組にして、最後の応答の量を知らせる。
+const STEP_STARTED = "session.step.started"
+const STEP_ENDED = "session.step.ended"
+type StepModel = { id: string; providerID: string }
+type Step = {
+  type: string
+  location?: { directory?: string }
+  data: {
+    sessionID: string
+    assistantMessageID: string
+    model?: StepModel
+    tokens?: { input: number; output: number; reasoning: number; cache: { read: number; write: number } }
+  }
+}
+export type UsageApi = {
+  session: SessionApi
+  location?: { directory?: string }
+  event: { subscribe(input: { types: string[]; signal: AbortSignal }): Promise<AsyncIterable<Step>> }
+  model: { list(): Promise<{ data: (StepModel & { limit?: { context?: number } })[] }> }
+}
+
+export const watchUsage = async (ctx: UsageApi, m: Matomezu, signal: AbortSignal, p: Processes = processes) => {
+  const active = new Map<string, Step["data"]>()
+  const events = await ctx.event.subscribe({ types: [STEP_STARTED, STEP_ENDED], signal })
+  for await (const e of events) {
+    if (signal.aborted) break
+    if (ctx.location?.directory && e.location?.directory !== ctx.location.directory) continue
+    const { sessionID, assistantMessageID, tokens } = e.data
+    if (e.type === STEP_STARTED) {
+      active.set(sessionID, e.data)
+      continue
+    }
+    const start = active.get(sessionID)
+    if (!start || start.assistantMessageID !== assistantMessageID || e.type !== STEP_ENDED) continue
+    active.delete(sessionID)
+    await quietly(async () => {
+      if (await isChild(ctx.session, sessionID)) return
+      const used = tokens ? tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write : 0
+      const models = await ctx.model.list().catch(() => undefined)
+      const model = models?.data.find(x => x.providerID === start.model?.providerID && x.id === start.model.id)
+      await p.run(
+        m,
+        ["opencode", "hook", "context-use"],
+        JSON.stringify({ session_id: sessionID, used, limit: model?.limit?.context }),
+      )
+    })
+  }
+}

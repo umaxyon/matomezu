@@ -7,6 +7,8 @@ export const ZH_TW_PAPER = {
   "@matomezu/paper:Update item": "更新項目",
   "@matomezu/paper:Resize item": "調整項目大小",
   "@matomezu/paper:Remove items": "移除項目",
+  "@matomezu/paper:Attach to edge": "附著到邊緣",
+  "@matomezu/paper:Detach from edge": "從邊緣分離",
   "@matomezu/paper:Reparent item": "變更項目的上層",
   "@matomezu/paper:Paste items": "貼上項目",
   "@matomezu/paper:Cut": "剪下",

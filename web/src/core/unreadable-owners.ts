@@ -97,7 +97,7 @@ function parsedPage(catalog: CoreCatalog, row: Row): ItemPage | undefined {
 function misfitOwners(catalog: CoreCatalog, row: Row, type: PageTypeDef): string[] {
   const owners: string[] = []
   const typeOwner = ownerOf(row.type)
-  const walk = (items: readonly unknown[], choice: readonly string[], onSlide: boolean) => {
+  const walk = (items: readonly unknown[], choice: readonly string[], onSlide: boolean, edge = false) => {
     for (const r of items) {
       if (!isRow(r) || typeof r.item !== "string") continue
       const def = catalog.items.get(r.item)
@@ -107,9 +107,13 @@ function misfitOwners(catalog: CoreCatalog, row: Row, type: PageTypeDef): string
         continue
       }
       const schema =
-        def.kind === "connector" ? connectorSchema(def) : onSlide ? slideShapeSchema(type, def) : shapeSchema(def)
+        def.kind === "connector"
+          ? connectorSchema(def)
+          : onSlide
+            ? slideShapeSchema(type, def)
+            : shapeSchema(def, undefined, false, edge)
       if (!schema.safeParse(r).success) owners.push(...ownerOf(def.id))
-      walk(listOf(r.shapes), choice, false)
+      walk(listOf(r.shapes), choice, false, type.items.edgeAttachment)
     }
   }
   walk(listOf(row.items), type.items.allowed, false)

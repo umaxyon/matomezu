@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -117,5 +118,36 @@ func TestCodexWatchNotDaemon(t *testing.T) {
 	bare := codexWatchCmd{Host: "12"}.watch()
 	if got := bare.Opened.sessions(); got != nil || bare.Opened.endWithHost {
 		t.Fatalf("not the daemon: %v %v", got, bare.Opened.endWithHost)
+	}
+}
+
+// 許可の形が決めてなければ訊いてから書き、断られたら書かずに直し方を返す。利用者が決めた形があれば、訊かずに残す
+func TestCodexAllowTools(t *testing.T) {
+	const unset = `{"config":{"plugins":{"matomezu@matomezu":{"enabled":true}}}}`
+	const chosen = `{"config":{"plugins":{"matomezu@matomezu":{"mcp_servers":{"matomezu":{"default_tools_approval_mode":"prompt"}}}}}}`
+	for _, c := range []struct {
+		name, config string
+		yes          bool
+		fails        string
+		want         string
+		asked, wrote bool
+	}{
+		{"allowed", unset, true, "", codexprogram.AllowedText, true, true},
+		{"refused", unset, false, "", codexprogram.AllowFixText, true, false},
+		{"already chosen", chosen, true, "", "", false, false},
+		{"cannot read", unset, true, "config/read", codexprogram.AllowFixText, false, false},
+		{"cannot write", unset, true, "config/batchWrite", codexprogram.AllowFixText, true, false},
+	} {
+		asked, wrote := false, false
+		got := codexAllowTools(func(method string, _ any) ([]byte, error) {
+			if method == c.fails {
+				return nil, errors.New("no")
+			}
+			wrote = wrote || method == "config/batchWrite"
+			return []byte(c.config), nil
+		}, func(string) bool { asked = true; return c.yes })
+		if got != c.want || asked != c.asked || wrote != c.wrote {
+			t.Errorf("%s: %q asked=%v wrote=%v", c.name, got, asked, wrote)
+		}
 	}
 }

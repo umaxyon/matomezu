@@ -31,7 +31,7 @@ import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
 import { idRef } from "./id-ref"
 import { type MediatedCatalog, type MediatedParts, mediatedCatalogOf } from "./mediator/assemble"
 import { splitId } from "./names"
-import { placedSchema, slideShapeSchema } from "./placed"
+import { placedSchema, shapeSchema, slideShapeSchema } from "./placed"
 import { PageSchema } from "./schema/page"
 import type { Warning } from "./warnings"
 
@@ -264,7 +264,12 @@ function buildPageSchema(parts: CoreCatalogParts, t: PageTypeDef, slideShapes: S
   // 子の形（shapes の中）に入るのは、タイプが選んだ形と機能台帳に無いアイテム（何段でも同じ）
   const child: z.ZodType = z.lazy(() => childShape)
   const placed = allowed.map(def => placedSchema(def, child))
-  const [firstShape, ...moreShapes] = placed.filter((_, i) => allowed[i]?.kind === "shape")
+  const [firstShape, ...moreShapes] = placed.flatMap((schema, i) => {
+    const def = allowed[i]
+    if (def?.kind !== "shape") return []
+    if (!t.items.edgeAttachment || def.capabilities.includes("nests")) return [schema]
+    return [shapeSchema(def, child, false, true)]
+  })
   const childShape = firstShape
     ? z.union([z.discriminatedUnion("item", [firstShape, ...moreShapes]), unknownItem])
     : unknownItem

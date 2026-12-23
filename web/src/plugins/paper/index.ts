@@ -13,11 +13,14 @@ import {
   ITEM_REPARENT,
   ITEM_RESIZE,
   ITEM_UPDATE,
+  PAPER_ATTACH,
   PAPER_COPY,
   PAPER_CUT,
   PAPER_DELETE,
+  PAPER_DETACH,
   PAPER_DROP,
   PAPER_DUPLICATE,
+  PAPER_EDGE_PLACE,
   PAPER_EDIT,
   PAPER_MOVE,
   PAPER_PASTE,
@@ -36,6 +39,9 @@ export const PAPER_PLUGIN = defineBuiltin(
     toolSets: [PAPER_TOOLS],
     actions: [ITEM_PLACE, ITEM_PASTE, ITEM_MOVE, ITEM_UPDATE, ITEM_RESIZE, ITEM_REMOVE, ITEM_REPARENT],
     commands: [
+      PAPER_ATTACH,
+      PAPER_DETACH,
+      PAPER_EDGE_PLACE,
       PAPER_DROP,
       PAPER_PLACE,
       PAPER_COPY,
@@ -73,6 +79,9 @@ declare module "../../core/catalog" {
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface CommandTable {
+    "@matomezu/paper:paper-attach": typeof PAPER_ATTACH
+    "@matomezu/paper:paper-detach": typeof PAPER_DETACH
+    "@matomezu/paper:paper-edge-place": typeof PAPER_EDGE_PLACE
     "@matomezu/paper:paper-drop": typeof PAPER_DROP
     "@matomezu/paper:paper-place": typeof PAPER_PLACE
     "@matomezu/paper:paper-copy": typeof PAPER_COPY

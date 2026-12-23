@@ -18,7 +18,7 @@ import { outsideUnreadable, rawBooksOf } from "../../web/src/core/folders-unread
 import { purgedRows, type Settled, settleLibrary } from "../../web/src/core/library-settle"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { IMAGES } from "../../web/src/plugins/page-types/image/image"
-import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
+import { currentDrawingPage as drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, NAMING, worldRows } from "../support"
 
 const NOW = "2026-11-20T00:00:00.000Z"
@@ -467,7 +467,7 @@ test("在ったフォルダが無くなっていれば、その上のまだ在�
 })
 
 test("ゴミ箱に居た物は、ゴミ箱に居た事（入れた時刻と元の列）を覚えて移り、ゴミ箱へ元どおりに戻る", () => {
-  const base = worldRows([testBook("b1", "B")], [md("x1")])
+  const base = worldRows([testBook("b1", "B", [drawingPage()])], [md("x1")])
   const home = folderOf(base, HOME_ID)
   const rows = withTrash(
     { ...base, folders: base.folders.map(f => (f === home ? { ...home, lineup: [home.lineup[0]] } : f)) },
@@ -551,10 +551,7 @@ test("読めない物のフォルダの行が形に合わなければ、何も�
 })
 
 test("読める物だけなら、何も書かない", () => {
-  const rows = worldRows(
-    [testBook("b1", "B", [drawingPage("p1"), md("m1")])],
-    [testPage(DRAWING, "x1", { title: "外" })],
-  )
+  const rows = worldRows([testBook("b1", "B", [drawingPage("p1"), md("m1")])], [drawingPage("x1", { title: "外" })])
   expect((settle(CORE_CATALOG, rows) as Settled).writes).toEqual({
     pages: {},
     folders: {},
