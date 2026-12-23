@@ -326,6 +326,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:permission-bookmarks",
+      "@matomezu/base:tool-denied-bookmarks",
       "@matomezu/base:join-request-bookmarks",
       "@matomezu/network:pairing-request-bookmarks",
       "@matomezu/base:mail-bookmarks",

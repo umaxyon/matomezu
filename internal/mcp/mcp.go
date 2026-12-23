@@ -207,9 +207,8 @@ type Joining struct {
 	AiUi         string        // 利用者がその会話と話している AI の UI（空なら添えない）
 	// StoppedFix は、join のときに、AI のプログラムがセッション session の会話の matomezu の部品を止めているかを見て、利用者がそれを直す操作を返す（止めていないか分からなければ空。nil なら見ない）
 	StoppedFix func(session string) string
-	// ReopenInRun は、join の頼みを常駐に送る前に、セッション session の会話が matomezu run の外で動いているかを見て、利用者が matomezu run で開き直す操作を返す
-	// （外だと言い切れなければ空。nil なら見ない）。返したら join を断る
-	ReopenInRun func(session string) string
+	// Refuse は、join の頼みを常駐に送る前に、AI のプログラムの開き方のために、セッション session の会話の join を断るかを見る（断らないか分からなければ nil を返す。nil なら見ない）
+	Refuse func(session string) *JoinRefusal
 }
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄

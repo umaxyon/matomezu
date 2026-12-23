@@ -199,7 +199,11 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
         : { model: occupant.model, ...(occupant.effort === NO_EFFORT ? {} : { effort: occupant.effort }) },
     blocked:
       occupant !== undefined &&
-      (occupant.askingPermission || occupant.stalled || occupant.wake === "lost" || occupant.wake === "ended"),
+      (occupant.askingPermission ||
+        occupant.toolDenied ||
+        occupant.stalled ||
+        occupant.wake === "lost" ||
+        occupant.wake === "ended"),
     notes: notes.map(n => n.props as { readAt?: string }),
     calls,
   })

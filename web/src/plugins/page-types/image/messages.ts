@@ -7,6 +7,7 @@ export const IMAGE_MESSAGES = defineMessages({
   "Import images…": { en: "Import images…", ja: "画像を取り込む…" },
   "Import images": { en: "Import images", ja: "画像を取り込む" },
   "Make a scrap": { en: "Make a scrap", ja: "スクラップを作る" },
+  "Could not make the scrap": { en: "Could not make the scrap", ja: "スクラップを作れませんでした" },
   "Put in the scrap tray": { en: "Put in the scrap tray", ja: "スクラップトレイに入れました" },
   "No image": { en: "No image", ja: "画像がありません" },
   "Could not import {name}": { en: "Could not import {name}", ja: "{name} を取り込めませんでした" },

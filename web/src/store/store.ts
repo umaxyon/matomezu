@@ -1017,6 +1017,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
     setPermissionAsks: permissionAsks => setState({ permissionAsks }),
+    setToolDenials: toolDenials => setState({ toolDenials }),
     unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
     holdUnfinished: u => {
       unfinished.set(unfinishedKey(u), u)

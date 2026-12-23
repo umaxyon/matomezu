@@ -6,6 +6,7 @@ import { NO_PAGE } from "../../../../web/src/core/book"
 import { recentBookScreen } from "../../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../../web/src/plugins/base/library"
 import { CHART } from "../../../../web/src/plugins/page-types/data/chart/chart"
+import { CHART_DATASET_NEW } from "../../../../web/src/plugins/page-types/data/chart/dataset-commands"
 import { DATASET, DATASETS } from "../../../../web/src/plugins/page-types/data/dataset"
 import { settleIn, sizedStore } from "../../../support"
 
@@ -88,4 +89,26 @@ test("新しく作るデータセットの名前は、渡した名前で、フ�
   expect(page).toBeDefined()
   const meta = state.getState().pages[page] as unknown as { title: string } | undefined
   expect(meta === undefined ? NO_PAGE : meta.title).toBe("データセット 2")
+})
+
+test("新しく作ったデータセットをチャートに書けなければ、作ったページをゴミ箱へ入れ、作れなかったとトーストで知らせる", () => {
+  const { store, chart, state } = setup()
+  const sent: { id: string; args: unknown }[] = []
+  const toasts: unknown[] = []
+  // ページは作れて、チャートに書くところだけ、理由を添えずに断られる
+  const ops = {
+    perform: (id: string, args: unknown) => {
+      sent.push({ id, args })
+      if (id === "@matomezu/base:page-create") return { ok: true, result: { page: "made" } }
+      return id === "@matomezu/base:entry-trash" ? { ok: true, result: {} } : { ok: false, reason: "refused" }
+    },
+    showToast: (toast: unknown) => toasts.push(toast),
+    openPageById: () => {
+      throw new Error("作れなかったページは開かない")
+    },
+  }
+  const ctx = { ...state.getState(), catalog: store.catalog.core, page: state.getState().pages.p1 }
+  CHART_DATASET_NEW.run(ctx as never, ops as never, { page: "p1", item: chart, name: "売上" } as never)
+  expect(sent.at(-1)).toEqual({ id: "@matomezu/base:entry-trash", args: { entry: "made" } })
+  expect(toasts).toEqual([{ kind: "warn", message: "@matomezu/data:Could not make the dataset" }])
 })
