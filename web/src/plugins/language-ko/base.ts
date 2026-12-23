@@ -110,6 +110,7 @@ export const KO_BASE = {
   "@matomezu/base:Confirm dialog": "대화 상자 확인",
   "@matomezu/base:Close dialog": "대화 상자 닫기",
   "@matomezu/base:Choose a color": "색 선택",
+  "@matomezu/base:Any color": "임의의 색",
   "@matomezu/base:None": "없음",
   "@matomezu/base:Saturation and brightness": "채도와 명도",
   "@matomezu/base:Hue": "색상",
