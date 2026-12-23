@@ -176,7 +176,5 @@ export const SEQUENCE_MESSAGES = defineMessages({
   "Draw an arrow from here": { en: "Draw an arrow from here", ja: "ここから矢印を引く" },
   "Change where it starts": { en: "Change where it starts", ja: "出る所を替える" },
   "Change where it ends": { en: "Change where it ends", ja: "届く所を替える" },
-  None: { en: "None", ja: "なし" },
   "No icon": { en: "No icon", ja: "絵なし" },
-  "Any color": { en: "Any color", ja: "好きな色" },
 })

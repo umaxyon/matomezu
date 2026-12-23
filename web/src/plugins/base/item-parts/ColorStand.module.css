@@ -1,13 +1,18 @@
-/* 節の色のスタンド: 色の丸を横に並べた浮かぶ面 */
+/* 色のスタンド: 使う側の行と色の行を縦に並べた浮かぶ面 */
 .panel {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
   padding: 6px 8px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
   background: var(--skin-surface-raised);
   box-shadow: var(--skin-shadow-3);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .swatch,
 .none {
