@@ -11,6 +11,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { aiBackyardBooksOf } from "../core/entries"
 import { rowsLibraryOf } from "../core/folders-tree"
+import { contentsRead, libraryReadOf } from "../core/library-read"
 import { readsOnlyNames } from "../core/perform-world"
 import {
   type RecordAnnotationsChange,
@@ -317,23 +318,19 @@ export function subjectRolesOf(of: Assembled): string {
   )
 }
 
-// engine.ts の matomezuActionNeeds の中身: 対象の種類（レコードが対象でなければ null）・読むブック・名前だけを読むか・番号の表を渡す種類
+// engine.ts の matomezuActionNeeds の中身: 対象の種類（レコードが対象でなければ null）・中身を読む物・ページメタだけを読むか・番号の表を渡す種類
 export function actionNeedsOf(of: Assembled, action: string, args: string): string {
   const def = of.catalog.core.actions.get(action)
   const subject = def && of.catalog.core.subjects.has(def.target) ? def.target : null
-  const books = (() => {
-    if (subject === null || !def?.readsBooks) return []
-    const parsed = def.args.safeParse(parseOr(args))
-    return parsed.success ? [...(def.readsBooks as (args: unknown) => readonly string[])(parsed.data)] : []
-  })()
+  const read = subject === null ? undefined : libraryReadOf(of.catalog.core, action, parseOr(args))
   // 番号の表を渡す種類: 対象の種類と writes の種類のうち、番号を振る物（書庫が対象のアクションは writes の種類だけ）
   const counted = [...(subject === null ? [] : [subject]), ...(def?.writes ?? [])].filter(
     s => of.catalog.core.subjects.get(s)?.numbered,
   )
   return JSON.stringify({
     subject,
-    books,
-    names: readsOnlyNames(def?.target),
+    entries: read === undefined ? [] : contentsRead(read),
+    names: read === "meta" || (read !== undefined && "withContents" in read) || readsOnlyNames(def?.target),
     counted,
   })
 }

@@ -25,7 +25,7 @@ export const MAIL_LETTER = kit.defineMail({
   id: "letter",
   title: "Mail letter",
   aiDescription:
-    "A letter to the user, which may point at a place (a book, a page in it, things on the page, or a record). The user moves to the place from it. A letter from a person of a paired host has no place.",
+    "A letter to the user, which may point at a place (a book, a page, things on the page, or a record). The user moves to the place from it. A letter from a person of a paired host has no place.",
   props: LetterSchema,
   aiBrief: (p: LetterProps) => p.title,
   // 一覧・しおり・郵便箱の画面に出す題と本文と、郵便箱の画面に出す添えた画像
@@ -44,7 +44,7 @@ export const MAIL_SEND = kit.defineAction({
   aiDescription:
     "Send a letter to the user's mailbox (it shows at once on the user's screen, wherever the user is). from is a short name telling who sends it (use the same name all through your session, such as your task or work name). title (80 characters at most) and body (optional, 300 characters at most) are the letter; body is Markdown. images (up to " +
     LETTER_IMAGES_MAX +
-    ") are images made with import_image (their asset ids), shown under the body. Keep the letter short: write what is longer on a page of a book and point the letter at it with to. to points at a place the user can move to from the letter: either a book, and optionally a page of it and things (ids) on that page, or a record ({kind, id}, as read_records names it, such as a ticket; only a kind of record a screen of the user's shows, otherwise refused). When the letter is about a page, give that page in to.page: with only a book, the user lands on whatever page of it was open last. Whether the place is there is not checked now (if it is gone when the user opens the letter, the user is told). The mailbox keeps the newest 200 letters (seen ones go first). Returns the letter's id; read_records (kind @matomezu/base:mail) tells later whether the user saw it and the place. To ask whether your current work may be closed, use " +
+    ") are images made with import_image (their asset ids), shown under the body. Keep the letter short: write what is longer on a page of a book and point the letter at it with to. to points at a place the user can move to from the letter: either a book (or a binder that is not in a book) and optionally a page of it and things (ids) on that page, or a page alone ({page}, with or without ids: a page wherever it is, such as one that is not in a book), or a record ({kind, id}, as read_records names it, such as a ticket; only a kind of record a screen of the user's shows, otherwise refused). When the letter is about a page, give that page in to.page: with only a book, the user lands on whatever page of it was open last. Whether the place is there is not checked now (if it is gone when the user opens the letter, the user is told). The mailbox keeps the newest 200 letters (seen ones go first). Returns the letter's id; read_records (kind @matomezu/base:mail) tells later whether the user saw it and the place. To ask whether your current work may be closed, use " +
     kit.name("close-request-open") +
     " instead.",
   title: "Send mail",

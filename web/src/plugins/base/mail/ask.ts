@@ -7,7 +7,13 @@ import { z } from "zod"
 import type { Actor } from "../../../core/actor"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { type ActionContext, actionIdShape, type Declined, type RecordRead } from "../../../core/def/action"
+import {
+  type ActionContext,
+  actionIdShape,
+  type Declined,
+  type LibraryRead,
+  type RecordRead,
+} from "../../../core/def/action"
 import type { FollowStepDef } from "../../../core/def/follow-step"
 import { idInText } from "../../../core/id-in-text"
 import { NO_RECORD, REMOVED } from "../../../core/records"
@@ -31,8 +37,14 @@ import { MAIL, mailAdded, readsMailSender } from "./subject"
 
 // 乗せる change の変わる所を作るのに読むレコード（設定・頼めないアクションなら無い）
 function readsAsked(change: Asked, catalog: CoreCatalog): readonly RecordRead[] {
-  return catalog.actions.get(change.action)?.proposable?.reads(change.args, change.on?.record ?? NO_RECORD) ?? []
+  return (
+    catalog.actions.get(change.action)?.proposable?.reads(change.args, change.on?.record ?? NO_RECORD, catalog) ?? []
+  )
 }
+
+// 乗せる change の変わる所を作るのに書庫から読む物（設定・頼めないアクション・書庫を読まない物なら空）
+const readsLibraryAsked = (change: Asked, catalog: CoreCatalog): LibraryRead =>
+  catalog.actions.get(change.action)?.proposable?.readsLibrary(change.args) ?? []
 
 const SettingArgs = z.strictObject({ values: z.record(z.string(), z.unknown()) })
 
@@ -81,6 +93,7 @@ export const PROPOSAL_ASK = kit.defineAction({
   target: MAIL.id,
   reads: (args, actor: Actor, _on, catalog) => [...readsMailSender(actor), ...readsAsked(args.change, catalog)],
   readsSettings,
+  readsLibrary: (args, catalog) => readsLibraryAsked(args.change, catalog),
   args: z.strictObject({
     from: z.string().trim().min(1).max(40),
     title: AskSchema.shape.title,
@@ -125,6 +138,7 @@ export const PROPOSAL_CHECK = kit.defineAction({
   userOnly: true,
   reads: (args, _actor, _on, catalog) => readsAsked(args.change, catalog),
   readsSettings,
+  readsLibrary: (args, catalog) => readsLibraryAsked(args.change, catalog),
   args: z.strictObject({ change: AskedSchema }),
   argsShapeFor: changeIdShape,
   run: (now, args, ctx) => {

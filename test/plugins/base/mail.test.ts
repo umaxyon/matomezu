@@ -175,6 +175,9 @@ test("行き先が出ているか: そのブックのそのページを開いて
   expect(placeShown(m({ book: "b1", page: "p2" }), stages, none, [])).toBe(false)
   expect(placeShown(m({ book: "b1", page: "p1", ids: ["y"] }), stages, shows, [])).toBe(false)
   expect(placeShown(m({ book: "b1", page: "p1", ids: ["y", "x"] }), stages, shows, [])).toBe(true)
+  // ページだけの行き先は、そのページを開いていれば出ている
+  expect(placeShown(m({ page: "p1" }), stages, none, [])).toBe(true)
+  expect(placeShown(m({ page: "p2" }), stages, none, [])).toBe(false)
   expect(placeShown(m(undefined), stages, none, [])).toBe(false)
   // レコードの行き先は、見えているスクリーンが見せるレコードのどれかがそれなら出ている
   const records = [{ kind: "@x/a:ticket", id: "t1" }]

@@ -200,6 +200,35 @@ export const LIBRARY_MESSAGES = defineMessages({
     en: "The folder it was in is in the trash",
     ja: "元いたフォルダはゴミ箱の中です",
   },
+  Location: { en: "Location", ja: "場所" },
+  "Deleted book": { en: "Deleted book", ja: "消えるブック" },
+  "Deleted folder": { en: "Deleted folder", ja: "消えるフォルダ" },
+  "Deleted binder": { en: "Deleted binder", ja: "消えるバインダ" },
+  "Deleted page": { en: "Deleted page", ja: "消えるページ" },
+  "It does not go to the trash (undo in the library brings it back)": {
+    en: "It does not go to the trash (undo in the library brings it back)",
+    ja: "ゴミ箱には入りません（書庫の「元に戻す」で戻せます）",
+  },
+  "Notes and marks on what is deleted do not come back with undo": {
+    en: "Notes and marks on what is deleted do not come back with undo",
+    ja: "消える物に付いた付箋や印は、元に戻しても戻りません",
+  },
+  "References to it in other books are removed": {
+    en: "References to it in other books are removed",
+    ja: "ほかのブックにある、消える物への参照が外れます",
+  },
+  "Records tied to it, such as favorites, are deleted": {
+    en: "Records tied to it, such as favorites, are deleted",
+    ja: "消える物に結び付いた記録（お気に入りなど）も消えます",
+  },
+  "The binder {name} it leaves empty is deleted too": {
+    en: "The binder {name} it leaves empty is deleted too",
+    ja: "空になる元のバインダ「{name}」も消えます",
+  },
+  "References in other books to what is moved are removed": {
+    en: "References in other books to what is moved are removed",
+    ja: "ほかのブックにある、動かす物への参照が外れます",
+  },
   "Its print settings go back to the defaults": {
     en: "Its print settings go back to the defaults",
     ja: "印刷の設定が初期値に戻ります",
