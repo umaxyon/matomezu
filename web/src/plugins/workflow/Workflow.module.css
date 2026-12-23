@@ -207,6 +207,13 @@
 .panel > * {
   flex-shrink: 0;
 }
+.field {
+  flex: 1 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .panel textarea {
   flex: 1 0 96px;
   width: 100%;
