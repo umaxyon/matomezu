@@ -26,7 +26,7 @@ const (
 // ReadConfigParams は、今の設定を読む config/read の引数
 func ReadConfigParams() map[string]any { return map[string]any{"includeLayers": false} }
 
-// ToolsApprovalSet は、config/read の答え config に、matomezu の MCP のツールの許可の形が決めてあるか（利用者が別の形を選んでいても、決めてあると数える）
+// ToolsApprovalSet は、config/read の答え config に、matomezu の MCP 公開ツールの許可の形が決めてあるか（利用者が別の形を選んでいても、決めてあると数える）
 func ToolsApprovalSet(config []byte) (bool, error) {
 	var got struct {
 		Config *struct {
@@ -45,7 +45,7 @@ func ToolsApprovalSet(config []byte) (bool, error) {
 	return len(mode) > 0 && string(mode) != "null", nil
 }
 
-// AllowToolsParams は、matomezu の MCP のツールを聞かずに呼ぶと設定に書く config/batchWrite の引数
+// AllowToolsParams は、matomezu の MCP 公開ツールを聞かずに呼ぶと設定に書く config/batchWrite の引数
 func AllowToolsParams() map[string]any {
 	return map[string]any{
 		"edits": []map[string]any{{

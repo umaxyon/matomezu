@@ -3,7 +3,6 @@ package program
 import (
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -43,8 +42,10 @@ func TestAllowToolsParams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mcp map[string]json.RawMessage
-	if err := json.Unmarshal(data, &mcp); err != nil || !strings.Contains(string(data), `"`+serverName+`"`) {
-		t.Fatalf(".mcp.json does not name the server %s: %v", serverName, err)
+	var mcp struct {
+		Servers map[string]json.RawMessage `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(data, &mcp); err != nil || mcp.Servers[serverName] == nil {
+		t.Fatalf(".mcp.json has no server %s: %v", serverName, err)
 	}
 }
