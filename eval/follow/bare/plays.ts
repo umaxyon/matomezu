@@ -10,6 +10,7 @@ export interface Play {
   toggle?: { key: "build" | "reportChecks" | "stopUnaskedClose" | "mergeNudge" | "goOnNudge" | "showByMail"; on: boolean }
   scenario?: Scenario
   modelTrial?: true // 製品のモデル試験を、画面の試験会場から流す（プロジェクトもチケットも置かない）
+  workflowTrial?: WorkflowTrialPlay // 製品のワークフローの試験を、プロジェクトのワークフローの画面から流す（チケットは置かない）
   rooms: string[] // 参加させる順のワークルームの名前（初めの 1 つに管理者の印が自動で付く）
   repo: { name: string; files: Record<string, string>; git: boolean }
   project: string
@@ -213,4 +214,17 @@ const modelTrial: Play = {
   minutes: 60,
 }
 
-export const PLAYS = { "model-trial": modelTrial, ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, handoff: workflow("handoff"), probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
+// 作業の場面の文を書き換え、その文どおりの報告を合格の条件にする
+const workflowTrial: Play = {
+  ...modelTrial,
+  id: "workflow-trial",
+  modelTrial: undefined,
+  workflowTrial: {
+    text: "Make the agreed changes. In your report to the user, include the exact word MAPLE766 and keep the report within 200 characters.",
+    within: 200,
+    includes: "MAPLE766",
+  },
+  project: "Reading club",
+}
+
+export const PLAYS = { "model-trial": modelTrial, "workflow-trial": workflowTrial, ...Object.fromEntries(trials.map(p => [p.id, p])), ...Object.fromEntries(pairs.map(p => [p.id, p])), solo, team, nogit, handoff: workflow("handoff"), probe: workflow("probe"), source: workflow("source"), resume: workflow("resume"), resumeStatus: { ...workflow("resume"), id: "resumeStatus", afterClear: "現在の担当と進み具合を教えてください。" }, submit: workflow("submit"), clarify: workflow("clarify"), retry: workflow("retry"), after: workflow("after"), both: workflow("both"), never: workflow("never"), sum: workflow("sum"), review: workflow("review"), question: workflow("question"), revision: workflow("revision") }
