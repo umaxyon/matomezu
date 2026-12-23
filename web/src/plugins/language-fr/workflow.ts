@@ -167,4 +167,6 @@ export const FR_WORKFLOW = {
   "@matomezu/workflow:showByMail help":
     "Même si vous demandez à une IA de montrer un livre ou une page, votre écran ne change pas. Elle envoie un courrier, et vous ouvrez l’endroit depuis le courrier quand vous voulez.",
   "@matomezu/workflow:Changed": "L’utilisation de Git a changé dans une autre fenêtre. Annulez et rouvrez l’éditeur.",
+  "@matomezu/workflow:Workflow of {name}": "Flux de {name}",
+  "@matomezu/workflow:Prompt": "Prompt",
 } as const satisfies Partial<Record<MessageKey, string>>
