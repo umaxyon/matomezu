@@ -101,7 +101,6 @@ export {
   InheritChoices,
   inlineClass,
   inStandLayer,
-  inTextAssist,
   KEEP_DRAWN,
   type LanEntrance,
   LEFT_SIDE_PANEL,

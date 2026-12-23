@@ -20,10 +20,11 @@ import {
 import { createPortal } from "react-dom"
 import { layerOf } from "../utils/layer"
 import { type Clip, clipOf } from "../utils/scroll-clip"
+import { bindAssistArea } from "../utils/text-assist-area"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./TextField.module.css"
-import { bindAssistArea, type FieldRange, fieldCaretRect, insertIntoField, widenedBy } from "./text-target"
+import { type FieldRange, fieldCaretRect, insertIntoField, widenedBy } from "./text-target"
 
 type FieldElement = HTMLInputElement | HTMLTextAreaElement
 
