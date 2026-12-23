@@ -1,5 +1,12 @@
+.icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
 /* 箱の外枠: テーマの影（filter。右上の角を切り欠いても、切り欠きに沿って影を落とす） */
 .frame {
+  position: relative;
   width: 100%;
   height: 100%;
   filter: var(--box-shadow);

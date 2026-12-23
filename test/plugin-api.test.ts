@@ -990,6 +990,7 @@ test("matomezu/ui が出す名前", () => {
     "useOutsideBinder",
     "usePage",
     "usePageById",
+    "usePageDark",
     "usePageFont",
     "usePageTheme",
     "usePageThemes",
