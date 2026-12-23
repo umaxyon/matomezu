@@ -232,7 +232,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/base:footer-menu-book-tools": [
       "@matomezu/base:toolbox",
-      "@matomezu/sequence:frame-tools",
+      "@matomezu/sequence:wrap-tools",
       "@matomezu/base:scrap-tray-button",
     ],
     "@matomezu/base:footer-menu-end": ["@matomezu/base:control-center-button"],
