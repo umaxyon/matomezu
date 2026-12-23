@@ -2,7 +2,8 @@ package server
 
 // 外れた参加者の記録: 参加者のレコードがアクションで消えたとき（受け入れで別の会話に替えた・利用者が外した・セッションが終わったと見た・要求を断った・キャンセルした）、
 // その会話に伝えるまで、参加者の id とセッション id で引ける記録を持つ。置き場所に残すので、常駐や MCP が起動し直しても（--resume など）伝わる。
-// 伝えるのは、その参加者の id を名乗る呼び出しの返事か、そのセッションのターンの始まりのフック（talked）か、そのセッション id を運ぶ呼び出しの返事の、先に来た方の 1 度だけ。
+// 伝えるのは、その参加者の id を名乗る呼び出しの結果か、そのセッションのターンの始まりのフック（talked）か、そのセッション id を運ぶ呼び出しの結果の、先に来た方の 1 度だけ。
+// サブエージェントの呼び出しだと分かるときは、会話に伝えるまでは、サブエージェントごとに別に 1 度ずつ伝え、会話には数えない。参加者が移る前にいた会話には伝えない。
 // ワークルームから外れた会話には、次のターンの始まりのフックで、外れたと分かるセッション名も 1 度だけ書かせる
 
 import (
@@ -18,13 +19,14 @@ import (
 
 // departure は、外れた参加者 1 人の記録
 type departure struct {
-	Participant string   `json:"participant"`
-	Sessions    []string `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空は省く）
-	Workroom    string   `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中は空）
-	Why         string   `json:"why"`                // departTaken など
-	At          string   `json:"at"`
-	Told        bool     `json:"told,omitempty"`   // AI に伝えた
-	Titled      bool     `json:"titled,omitempty"` // 外れたと分かるセッション名をフックに渡した（ワークルームに入っていなかった物は渡さない）
+	Participant   string   `json:"participant"`
+	Sessions      []string `json:"sessions,omitempty"` // 結ばれていたセッション id と、送り先エッジのセッション id（空と、参加者が移る前にいた会話は省く）
+	Workroom      string   `json:"workroom,omitempty"` // 入っていたワークルームの名前（要求中は空）
+	Why           string   `json:"why"`                // departTaken など
+	At            string   `json:"at"`
+	Told          bool     `json:"told,omitempty"`          // AI に伝えた
+	ToldSubagents []string `json:"toldSubagents,omitempty"` // 伝えたサブエージェントのセッション id（会話に伝えたとは数えない）
+	Titled        bool     `json:"titled,omitempty"`        // 外れたと分かるセッション名をフックに渡した（ワークルームに入っていなかった物は渡さない）
 }
 
 // 外れた訳（データから決める）
@@ -103,37 +105,38 @@ func (h *Hub) noteDepartures(leaving map[string]participantRecord, rooms map[str
 			why = departRemoved
 		}
 		n := h.participantNotes[id]
-		var sessions []string
-		for _, session := range []string{n.SessionID, n.WakeSession} {
-			if session != "" && !slices.Contains(sessions, session) {
-				sessions = append(sessions, session)
-			}
-		}
-		held := len(sessions) > 0
-		for _, session := range sessions {
-			held = held && h.sessionSittingHeld(session)
-		}
-		if held {
-			continue
-		}
-		d := departure{Participant: id, Sessions: sessions, Why: why, At: now}
+		d := departure{Participant: id, Why: why, At: now}
 		if s.State == stateJoined {
 			d.Workroom = rooms[s.Workroom]
 		}
-		// 同じ会話の前の記録は、新しい記録に置き換える
-		h.departures = slices.DeleteFunc(h.departures, func(o departure) bool {
-			return o.Participant == id || slices.ContainsFunc(o.Sessions, func(x string) bool { return slices.Contains(sessions, x) })
-		})
-		h.departures = append(h.departures, d)
-		changed = true
+		changed = h.addDepartureHeld(d, n) || changed
 	}
 	if !changed {
 		return
 	}
+	h.saveDeparturesHeld()
+}
+
+// addDepartureHeld は、外れた参加者の記録 d に、常駐だけが持っていた記録 n のセッション id を入れて足し、足したかを返す（置き場所には書かない。h.mu を持って呼ぶ）。
+// 参加者が移る前にいた会話は入れない: 移ったあとも送り先エッジは前の会話を指すことがあり、開き直した前の会話が 1 度だけの知らせを使ってしまう。
+// その会話がどれも参加（要求）中なら足さない。同じ参加者と同じ会話の前の記録は、新しい記録に置き換える
+func (h *Hub) addDepartureHeld(d departure, n participantNote) bool {
+	for _, session := range []string{n.SessionID, n.WakeSession} {
+		if session != "" && !slices.Contains(d.Sessions, session) && !slices.Contains(n.LeftSessions, session) {
+			d.Sessions = append(d.Sessions, session)
+		}
+	}
+	if len(d.Sessions) > 0 && !slices.ContainsFunc(d.Sessions, func(session string) bool { return !h.sessionSittingHeld(session) }) {
+		return false
+	}
+	h.departures = slices.DeleteFunc(h.departures, func(o departure) bool {
+		return o.Participant == d.Participant || slices.ContainsFunc(o.Sessions, func(session string) bool { return slices.Contains(d.Sessions, session) })
+	})
+	h.departures = append(h.departures, d)
 	if over := len(h.departures) - departuresMax; over > 0 {
 		h.departures = slices.Delete(h.departures, 0, over)
 	}
-	h.saveDeparturesHeld()
+	return true
 }
 
 // roomTakenHeld は、名前 name のワークルームに、参加者 except のほかの受け入れ済みの参加者が今いるか（ワークルームを作り直したときも、名前で見る。h.mu を持って呼ぶ）
@@ -208,10 +211,19 @@ func (h *Hub) departureOfSessionHeld(session string) int {
 	return i
 }
 
-// tellDepartureHeld は、記録 i をまだ AI に伝えていなければ、伝えたと印を付けて、伝える英語の文を返す（伝え済みなら空。h.mu を持って呼ぶ）
-func (h *Hub) tellDepartureHeld(i int) string {
+// tellDepartureHeld は、記録 i をまだ AI に伝えていなければ、伝えたと印を付けて、伝える英語の文を返す（伝え済みなら空。h.mu を持って呼ぶ）。
+// 呼び出したのが会話のサブエージェント subagent（違えば空）なら、そのサブエージェントに 1 度だけ伝え、会話に伝えたとは数えない（会話にも、あとで伝える）
+func (h *Hub) tellDepartureHeld(i int, subagent string) string {
 	if i < 0 || h.departures[i].Told {
 		return ""
+	}
+	if subagent != "" {
+		if slices.Contains(h.departures[i].ToldSubagents, subagent) {
+			return ""
+		}
+		h.departures[i].ToldSubagents = append(h.departures[i].ToldSubagents, subagent)
+		h.saveDeparturesHeld()
+		return departureText(h.departures[i])
 	}
 	h.departures[i].Told = true
 	text := departureText(h.departures[i])
@@ -228,11 +240,12 @@ func (h *Hub) dropSettledDepartureHeld(i int) {
 	}
 }
 
-// DepartedSession は、参加者に結ばれていない呼び出しが運んだセッション id session の記録を、まだ伝えていなければ伝える文（無ければ空。ai の包みが返事のヘッダに付ける）
-func (h *Hub) DepartedSession(session string) string {
+// DepartedSession は、参加者に結ばれていない呼び出しが運んだセッション id session の記録を、まだ伝えていなければ伝える文（無ければ空。ai の包みが結果のヘッダに付ける）。
+// subagent は、呼び出したのがその会話のサブエージェントなら、サブエージェント自身のセッション id（違うか分からなければ空）
+func (h *Hub) DepartedSession(session, subagent string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.tellDepartureHeld(h.departureOfSessionHeld(session))
+	return h.tellDepartureHeld(h.departureOfSessionHeld(session), subagent)
 }
 
 // departedTitleHeld は、セッション session の記録が、外れたと分かるセッション名をまだ渡していないワークルームの物なら、その名前を返し、渡したと印を付ける

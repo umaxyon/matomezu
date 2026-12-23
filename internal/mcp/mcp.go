@@ -69,6 +69,7 @@ type conn struct {
 	replaced     func() bool         // 呼び出しのたびに、この MCP を動かす本体が起動したあとに入れ替わったかを見る（nil なら見ない）
 	participants map[string]string   // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
 	sessionID    string              // いま処理している呼び出しの _meta にあったセッション id
+	subagent     string              // いま処理している呼び出しがサブエージェントの物なら、サブエージェント自身のセッション id（違うか分からなければ空）
 	model        string              // いま処理している呼び出しの _meta にあったモデル（無ければ空）
 	tool         string              // いま処理している MCP 公開ツールの名前（呼び出しの外では空）
 	reached      bool                // いま処理している呼び出しが、常駐に届いたか
@@ -94,6 +95,9 @@ func (c *conn) header() http.Header {
 	}
 	if c.sessions && c.sessionID != "" {
 		h.Set(aiwire.CallSessionHeader, c.sessionID)
+		if c.subagent != "" {
+			h.Set(aiwire.CallSubagentHeader, c.subagent)
+		}
 	}
 	if c.tool != "" {
 		h.Set(aiwire.ToolHeader, c.tool)
@@ -301,9 +305,14 @@ func handle(req request, c *conn) (any, *rpcError) {
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return nil, &rpcError{-32602, "invalid params"}
 		}
-		c.sessionID, c.model = fromMeta(p.Meta, c.meta)
+		var own string
+		c.sessionID, own, c.model = fromMeta(p.Meta, c.meta)
 		if c.rootSession != nil {
 			c.sessionID = c.rootSession(c.sessionID)
+		}
+		c.subagent = ""
+		if own != c.sessionID {
+			c.subagent = own
 		}
 		text, image, fault := callTool(c, p.Name, p.Arguments)
 		content := []map[string]any{{"type": "text", "text": text}}
@@ -319,27 +328,32 @@ func handle(req request, c *conn) (any, *rpcError) {
 // Meta は、tools/call の _meta のどこに、AI が添えたセッション id とモデルがあるか（JSON Pointer。AI のプログラムごとの置き場所は、そのプログラムの部品が渡す）
 type Meta struct {
 	Session []string // セッション id の置き場所。前の物から順に見て、空でない最初の物
+	Own     string   // 呼び出した会話自身のセッション id の置き場所（Session がサブエージェントの呼び出しで一番上の会話の id を指すとき。空なら Session と同じ）
 	Model   string   // モデルの置き場所（空なら読まない）
 }
 
 // commonMetaSession は、AI のプログラムを問わず見るセッション id の置き場所（AI の名前の付かない鍵。Meta.Session の前に見る）
 var commonMetaSession = []string{"/sessionId", "/threadId"}
 
-// fromMeta は、tools/call の _meta から、AI が添えたセッション id とモデルを keys の置き場所で読む（無ければ空）
-func fromMeta(meta json.RawMessage, keys Meta) (sessionID, model string) {
+// fromMeta は、tools/call の _meta から、AI が添えたセッション id と、呼び出した会話自身のセッション id と、モデルを keys の置き場所で読む（無ければ空）
+func fromMeta(meta json.RawMessage, keys Meta) (sessionID, own, model string) {
 	var m any
 	if len(meta) == 0 || json.Unmarshal(meta, &m) != nil {
-		return "", ""
+		return "", "", ""
 	}
 	for _, at := range append(append([]string{}, commonMetaSession...), keys.Session...) {
 		if sessionID = stringAt(m, at); sessionID != "" {
 			break
 		}
 	}
+	own = sessionID
+	if keys.Own != "" {
+		own = stringAt(m, keys.Own)
+	}
 	if keys.Model != "" {
 		model = stringAt(m, keys.Model)
 	}
-	return sessionID, model
+	return sessionID, own, model
 }
 
 // stringAt は、v の中の JSON Pointer pointer の所にある文字（無いか文字でなければ空）

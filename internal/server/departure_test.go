@@ -142,3 +142,192 @@ func TestDepartureReasons(t *testing.T) {
 		t.Fatalf("departures = %v", got)
 	}
 }
+
+// conversationNotice は、会話 session が運んだ呼び出し（1 つのプロセスがいくつもの会話を持つ AI のプログラム。参加の id は participant、無ければ空）の結果に載る知らせ
+func conversationNotice(t *testing.T, srv, session, participant string) string {
+	t.Helper()
+	headers := map[string]string{aiwire.HostHeader: "100", aiwire.CallSessionHeader: session}
+	if participant != "" {
+		headers[aiwire.ParticipantHeader] = participant
+	}
+	_, h := call(t, "GET", srv+"/api/ai/books", "", headers)
+	text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
+	return text
+}
+
+// 呼び出しごとに会話を名乗る AI のプログラムの MCP が起動し直して参加の id を失っても、外れた会話の呼び出しの結果で 1 度だけ伝わる。
+// 同じプログラムのほかの会話の呼び出しには伝えず、1 度きりの知らせも使わない
+func TestDepartedConversationIsToldOnceOnItsCall(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	conversationNotice(t, s.URL, "SA", "")
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if text := conversationNotice(t, s.URL, "SX", ""); text != "" {
+		t.Fatalf("another conversation was told: %q", text)
+	}
+	if text := conversationNotice(t, s.URL, "SA", ""); !strings.Contains(text, "the user removed you") {
+		t.Fatalf("the departed conversation was not told: %q", text)
+	}
+	if text := conversationNotice(t, s.URL, "SA", ""); text != "" {
+		t.Fatalf("told twice: %q", text)
+	}
+}
+
+// 参加者が新しい会話に移ったあと（opencode の /new）に外れたら、伝えるのは新しい会話だけ: 開いたままの前の会話の呼び出しにも
+// （MCP がまだ参加の id を覚えていても）、ターンの始まりのフックにも伝えず、1 度きりの知らせを使わない
+func TestTheConversationLeftBehindIsNotToldOfTheDeparture(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	conversationNotice(t, s.URL, "S1", "")
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100","replaces":"S1"}`)
+	if n := noteOf(hub, id); n.SessionID != "S2" {
+		t.Fatalf("the participant after /new: %+v", n)
+	}
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if text := conversationNotice(t, s.URL, "S1", id); text != "" {
+		t.Errorf("the call of the conversation left behind, before another join, with the participant id, was told: %q", text)
+	}
+	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ") // 別の会話の join で、外れた参加者の、常駐だけが持つ記録が消える
+	if text := conversationNotice(t, s.URL, "S1", id); text != "" {
+		t.Errorf("the call of the conversation left behind, after another join, was told: %q", text)
+	}
+	if text := conversationNotice(t, s.URL, "S1", ""); text != "" {
+		t.Errorf("the call of the conversation left behind was told: %q", text)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"S1","host":"100"}`); out.ForAI != "" || out.LeftTitle != "" {
+		t.Errorf("the turn of the conversation left behind was told: %+v", out)
+	}
+	if text := conversationNotice(t, s.URL, "S2", ""); !strings.Contains(text, "the user removed you") {
+		t.Errorf("the departed conversation was not told: %q", text)
+	}
+}
+
+// 前の会話がまた参加してから外れても、移った先の会話あての、まだ伝えていない記録は残る
+func TestRejoinOfTheConversationLeftBehindKeepsTheDepartureOfTheOther(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	conversationNotice(t, s.URL, "S1", "")
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100","replaces":"S1"}`)
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	again := joinedIn(t, s.URL, "LB", "100", "S1", "すずめ")
+	talkedAs(t, s.URL, `{"sessionId":"S1","host":"100"}`)
+	conversationNotice(t, s.URL, "S1", again)
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, again)
+	for _, session := range []string{"S1", "S2"} {
+		if text := conversationNotice(t, s.URL, session, ""); !strings.Contains(text, "the user removed you") {
+			t.Errorf("%s was not told: %q", session, text)
+		}
+	}
+}
+
+// 会話を 1 つずつ持つと名乗らない AI のプログラムで、参加者が前の会話に結ばれたまま、新しい会話の呼び出しがプロセス id で参加者になっていたら、
+// 外れたことはその新しい会話のターンの始まりにも伝わる
+func TestTheConversationHeldByItsProgramIsToldOfTheDeparture(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	for _, session := range []string{"S1", "S2"} {
+		call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: session})
+	}
+	if n := noteOf(hub, id); n.SessionID != "S1" || n.WakeSession != "S2" {
+		t.Fatalf("the participant held by its program: %+v", n)
+	}
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") {
+		t.Fatalf("talked = %+v", out)
+	}
+}
+
+// サブエージェントが親の会話より先に呼んでも、サブエージェントごとに 1 度だけ伝え、親の会話にもあとで 1 度だけ伝わる。
+// MCP が参加の id を覚えていても、起動し直して失っていても同じ
+func TestASubagentToldOfTheDepartureLeavesItToItsConversation(t *testing.T) {
+	t.Parallel()
+	for name, remembered := range map[string]bool{"the MCP remembers the participant": true, "the MCP restarted": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, _ := joinWorld(t, joinStore(t))
+			id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+			windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+			for _, c := range []struct {
+				subagent string
+				told     bool
+			}{{"C1", true}, {"C1", false}, {"C2", true}, {"", true}, {"", false}, {"C3", false}} {
+				headers := map[string]string{aiwire.HostHeader: "100", aiwire.CallSessionHeader: "SA"}
+				if remembered {
+					headers[aiwire.ParticipantHeader] = id
+				}
+				if c.subagent != "" {
+					headers[aiwire.CallSubagentHeader] = c.subagent
+				}
+				_, h := call(t, "GET", s.URL+"/api/ai/books", "", headers)
+				text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader))
+				if strings.Contains(text, "the user removed you") != c.told {
+					t.Fatalf("subagent %q: told %q, want %v", c.subagent, text, c.told)
+				}
+			}
+		})
+	}
+}
+
+// サブエージェントに伝えたあと、親の会話が matomezu を呼ばずに次のターンを始めたら、ターンの始まりのフックが親に 1 度だけ伝える
+func TestTheTurnAfterASubagentWasToldTellsTheConversation(t *testing.T) {
+	t.Parallel()
+	s, _ := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	_, h := call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.CallSessionHeader: "SA", aiwire.CallSubagentHeader: "C1"})
+	if text, _ := url.QueryUnescape(h.Get(aiwire.NoticeHeader)); !strings.Contains(text, "the user removed you") {
+		t.Fatalf("the subagent was not told: %q", text)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") {
+		t.Fatalf("the turn after the subagent was not told: %+v", out)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"SA","host":"100"}`); out.ForAI != "" {
+		t.Fatalf("told twice: %+v", out)
+	}
+}
+
+// 同じプロセスの会話のクリア（端末の /clear）で移ったあとに外れたときも、クリアの前の会話を開き直したターンには伝えず、移った先の会話に伝える
+func TestTheConversationReopenedAfterAClearIsNotToldOfTheDeparture(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: "S1", aiwire.SessionPidHeader: "100"})
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`)
+	if n := noteOf(hub, id); n.SessionID != "S2" || n.WakeSession != "S1" {
+		t.Fatalf("the participant after /clear: %+v", n)
+	}
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if out := talkedAs(t, s.URL, `{"sessionId":"S1","host":"200"}`); out.ForAI != "" || out.LeftTitle != "" {
+		t.Errorf("the reopened conversation was told: %+v", out)
+	}
+	if text := sessionNotice(t, s.URL, "S1"); text != "" {
+		t.Errorf("the call of the reopened conversation was told: %q", text)
+	}
+	if out := talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") || out.LeftTitle != "ひよこ (left)" {
+		t.Errorf("the conversation it moved to was not told: %+v", out)
+	}
+}
+
+// 会話のクリアで移ったあと、フックより先に、また新しい会話の呼び出しがプロセス id で参加者になっていても、外れたことはその会話のターンの始まりに伝わる
+func TestTheConversationHeldByItsProgramAfterAClearIsToldOfTheDeparture(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	id := joinedIn(t, s.URL, "LA", "100", "S1", "ひよこ")
+	held := func(session string) {
+		call(t, "GET", s.URL+"/api/ai/books", "", map[string]string{aiwire.HostHeader: "100", aiwire.HostSessionHeader: session, aiwire.SessionPidHeader: "100"})
+	}
+	held("S1")
+	talkedAs(t, s.URL, `{"sessionId":"S2","host":"100"}`)
+	held("S3")
+	if n := noteOf(hub, id); n.SessionID != "S2" || n.WakeSession != "S3" {
+		t.Fatalf("the participant held by its program: %+v", n)
+	}
+	windowPerform(t, s.URL, "@matomezu/base:participant-remove", `{}`, id)
+	if out := talkedAs(t, s.URL, `{"sessionId":"S3","host":"100"}`); !strings.Contains(out.ForAI, "the user removed you") {
+		t.Fatalf("talked = %+v", out)
+	}
+}
