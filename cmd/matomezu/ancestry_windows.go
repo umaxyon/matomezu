@@ -42,3 +42,12 @@ func processStarted(pid int) (int64, bool) {
 	}
 	return int64(created.HighDateTime)<<32 | int64(created.LowDateTime), true
 }
+
+// topProcess は、matomezu run より下に来ない、OS のプロセスか（Windows では、エクスプローラーなどの親が先に終わっているので、根まではたどれない）
+func topProcess(name string) bool {
+	switch procName(name) {
+	case "explorer", "services", "wininit", "winlogon":
+		return true
+	}
+	return false
+}

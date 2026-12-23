@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"testing"
@@ -82,9 +81,6 @@ func TestCodexMCP(t *testing.T) {
 
 // matomezu run が会話を渡した watch は、その会話を今も開いているときだけ、Codex の本体と一緒に終わる物として伝える（同じ引数で起動し直しても、替わった会話は伝えない）
 func TestCodexWatchReopened(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("openFiles reads nothing on Windows")
-	}
 	const first, next = "01a29e03-9ab0-7273-ae5d-8ebc4fb675d3", "01a29e03-9ab0-7273-ae5d-8ebc4fb675d4"
 	dir := t.TempDir()
 	open := func(session string) *os.File {

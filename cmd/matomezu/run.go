@@ -57,6 +57,7 @@ func (c runCmd) Run() error {
 		Answered: func(session string) {
 			sendContextUse(hookInput{SessionID: session, Host: w.hostID(), HookEventName: PermissionAnsweredName}, nil, runningAPI("api/ai/context-use"))
 		},
+		Newline:  run.newline,
 		Replaced: exeReplaced(),
 	})
 	w.stop()
@@ -78,6 +79,8 @@ type ptyProgram struct {
 	// reopened は、AI のプログラムのプロセス id host が開き直した前の会話のセッション id を調べる（ptyrun.Options.Reopened。nil なら調べない）。watch には --opened で渡す
 	reopened func(host string) string
 	notice   func(body string) ptyrun.Event
+	// newline は、文の改行を打つキー（ptyrun.Options.Newline）
+	newline ptyrun.Newline
 	// interruptIdles は、割り込まれたターンの終わりにフックが来ない（ptyrun.Options.InterruptIdles）
 	interruptIdles bool
 }
@@ -164,7 +167,7 @@ func ancestorPIDs(self int, table procTable) []int {
 	return pids
 }
 
-// ancestry は、ancestorPIDs の列と、根まで全部たどれたか
+// ancestry は、ancestorPIDs の列と、根まで全部たどれたか（topProcess に着いたら、根に着いたのと同じ）
 func ancestry(self int, table procTable) (pids []int, whole bool) {
 	child, ok := table(self)
 	if !ok {
@@ -180,6 +183,9 @@ func ancestry(self int, table procTable) (pids []int, whole bool) {
 			return pids, false
 		}
 		pids = append(pids, parent)
+		if topProcess(p.name) {
+			return pids, true
+		}
 		child = p
 	}
 	return pids, false
