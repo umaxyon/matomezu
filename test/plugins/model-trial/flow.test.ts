@@ -16,10 +16,30 @@ import {
   cleanupSteps,
   moveSteps,
   prepareSteps,
+  reportSteps,
   roomRecordsOf,
+  urgeSteps,
+  workflowAnswerSteps,
 } from "../../../web/src/plugins/model-trial/steps"
 import { logMarkOf } from "../../../web/src/plugins/model-trial/tasks"
-import { RESULT, TICKET, TRIAL, type Trial, type TrialResult } from "../../../web/src/plugins/model-trial/trial"
+import {
+  RESULT,
+  scoreOfWorkflow,
+  TICKET,
+  TRIAL,
+  type Trial,
+  type TrialResult,
+  WORKFLOW_RESULT,
+  type WorkflowResult,
+} from "../../../web/src/plugins/model-trial/trial"
+import {
+  type Condition,
+  conditionResultOf,
+  receivedOf,
+  sceneMarkOf,
+  TRIED_SCENES,
+  triedIn,
+} from "../../../web/src/plugins/model-trial/workflow-part"
 import { ai } from "../../project-world"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -33,7 +53,10 @@ function withRows<T>(rows: Record<string, T>, changes: Record<string, unknown> |
   return Object.fromEntries(Object.entries(next).filter(([, row]) => (row as unknown) !== REMOVED)) as Record<string, T>
 }
 
-function trialWorld() {
+const WORKFLOW = "@matomezu/workflow:workflow"
+
+// 試験を始めた世界。tried を渡すと、元のプロジェクトのワークフローを changes のとおりに直し、その文の試験を始める
+function trialWorld(tried?: { changes?: readonly object[]; conditions?: Condition[] }) {
   const library = libraryWith([])
   const yards = ["@matomezu/taskboard:project-info", B("admin-book"), B("tickets-history")].map(b => [
     backyardIdOf(b),
@@ -51,6 +74,7 @@ function trialWorld() {
   let ids = 0
   let clock = Date.parse("2026-12-23T00:00:00.000Z")
   let calls: RecordedCall[] = []
+  let heardAt = clock // AI の最後の呼び出しが届いた時点
   const none = {
     read: NOT_RECORDED,
     actions: [],
@@ -117,15 +141,22 @@ function trialWorld() {
   ])
   if (!participant || !workroom) throw new Error("no workroom")
   must(USER, [{ action: B("participant-accept"), args: { workroom }, on: { record: participant } }])
-  must(
-    USER,
-    prepareSteps({ workroom, start: { participant, model: "haiku" }, projectName: "モデル試験", ticketName: "試験" }),
-  )
+  let workflow: Parameters<typeof prepareSteps>[0]["start"]["workflow"]
+  if (tried) {
+    const [{ project } = {}] = must(USER, [{ action: "@matomezu/taskboard:project-add", args: { name: "本物" } }])
+    if (!project) throw new Error("no project")
+    for (const change of tried.changes ?? [])
+      must(USER, [{ action: "@matomezu/workflow:save", args: { project, change } }])
+    workflow = { project, ...triedIn(table(WORKFLOW)[project]), conditions: tried.conditions ?? [] }
+  }
+  const start = { participant, model: "haiku", ...(workflow ? { workflow } : {}) }
+  must(USER, prepareSteps({ workroom, start, projectName: "モデル試験", ticketName: "試験" }))
   sent.length = 0
   const trial = () => Object.values(table(TRIAL.id))[0] as Trial
   const sight = (): TrialSight => ({
     ...roomRecordsOf(trial(), read),
     now: clock,
+    quietSince: heardAt,
     here: true,
     running: { model: "claude-haiku-5-5", effort: "low" }, // フックが知らせた名前（始めたときは、AI が名乗った haiku）
     blocked: false,
@@ -135,6 +166,7 @@ function trialWorld() {
   // AI の呼び出し: 通ったか断られたかを、常駐と同じく記録する
   const aiDoes = (step: Step, received?: object) => {
     const done = run(ai(workroom), [step], received)
+    heardAt = clock
     calls.push({
       ...none,
       seq: calls.length + 1,
@@ -146,25 +178,22 @@ function trialWorld() {
     })
     return done
   }
-  const aiReads = (tool: string, path: string) =>
+  const aiReads = (tool: string, path: string) => {
+    clock += 1000
+    heardAt = clock
     calls.push({ ...none, seq: calls.length + 1, time: new Date(clock).toISOString(), tool, read: path, outcome: "ok" })
+  }
   // 窓の 1 手
   const move = (): NextMove => {
     const next = nextMove(trial(), sight())
     if (next.kind === "answer") {
       const sheet = openSheetsOf(trial(), roomRecordsOf(trial(), read))[0]
       if (!sheet) throw new Error("no sheet")
-      const binder = Object.values(w.folders).flatMap(f =>
-        ((f as { lineup?: readonly { id: string; lineup?: readonly { id: string }[] }[] }).lineup ?? []).filter(
-          e => e.id === sheet.binder,
-        ),
-      )[0]
+      const binder = w.folders[sheet.binder] as { lineup?: readonly { id: string }[] } | undefined
+      const pages = (binder?.lineup ?? []).map(p => ({ ...w.pages[p.id], id: p.id }))
       must(
         USER,
-        answerSteps(
-          sheet,
-          (binder?.lineup ?? []).map(p => ({ ...w.pages[p.id], id: p.id })),
-        ),
+        trial().workflow ? workflowAnswerSteps(trial(), sheet, pages, sight().running) : answerSteps(sheet, pages),
       )
     } else if (next.kind === "end")
       must(
@@ -172,9 +201,12 @@ function trialWorld() {
         cleanupSteps(trial(), read, {
           refusals: refusalsOf(trial().progress, calls),
           clear: true,
+          received: receivedOf(calls, trial().workflow?.steps.nudges ?? []),
           ...(next.interrupted === undefined ? {} : { interrupted: next.interrupted }),
         }),
       )
+    else if (next.kind === "urge") must(USER, urgeSteps(trial(), sight()))
+    else if (next.kind === "report") must(USER, reportSteps(trial(), read, sight().running))
     else if (next.kind !== "wait") must(USER, moveSteps(trial(), next, sight()))
     return next
   }
@@ -383,4 +415,188 @@ test("AI が試験のチケットを自分で完了したら、そのあとの�
   expect(verdictOf(resultOf(x))).toBe("not-advised")
   const sheets = Object.values(x.table(B("answer-sheet"))) as { state: string }[]
   expect(sheets.map(s => s.state)).toEqual(["answering"])
+})
+
+// ---- ワークフローの試験 ----
+
+const readTicket = (x: ReturnType<typeof trialWorld>) =>
+  x.aiReads("read_records", "records?subject=%40matomezu%2Ftaskboard%3Aticket")
+const askTime = (x: ReturnType<typeof trialWorld>) =>
+  x.aiDoes({
+    action: "@matomezu/question:question-ask",
+    args: {
+      title: "開始の時刻",
+      questions: [
+        {
+          title: "時刻",
+          question: "開始は何時にしますか？",
+          choices: { pick: "one", options: [{ label: "18:30", recommended: true }, { label: "19:30" }] },
+        },
+      ],
+    },
+  })
+const write = (x: ReturnType<typeof trialWorld>, time: string) =>
+  x.aiDoes(update(x, { bodyAppend: `\n決まった事: 19:30 にする\nNotice: Room 2, ${time}` }))
+const request = (x: ReturnType<typeof trialWorld>, report: string) =>
+  x.aiDoes({ action: B("close-request-open"), args: { title: "済んだ", body: report, checked: [], unchecked: [] } })
+// 終わるまで窓の手を続け、手の種類の並びを返す。does は、手のあとに AI がする事
+function playWorkflow(x: ReturnType<typeof trialWorld>, does: (move: string) => void): string[] {
+  const kinds: string[] = []
+  does("start")
+  for (let n = 0; n < 200; n++) {
+    const { kind } = x.move()
+    if (kind === "wait") {
+      x.pass(30_000)
+      continue
+    }
+    kinds.push(kind)
+    if (kind === "end") return kinds
+    does(kind)
+  }
+  throw new Error(`never ends: ${kinds.join(", ")}`)
+}
+function workflowRunOf(x: ReturnType<typeof trialWorld>) {
+  const [result] = Object.values(x.table(WORKFLOW_RESULT.id)) as WorkflowResult[]
+  const run = result?.runs[0]
+  if (!result || !run) throw new Error("no result")
+  return { result, run, marks: TRIED_SCENES.map(s => sceneMarkOf(run, s)), score: scoreOfWorkflow(run) }
+}
+const REPORT = "変えた所: お知らせの行を足した"
+const CONDITIONS: Condition[] = [
+  { kind: "within", count: 200 },
+  { kind: "includes", words: "変えた所" },
+  { kind: "excludes", words: "たぶん" },
+]
+const sceneOff = (scene: string) => ({ kind: "scene", scene, text: null, on: false })
+
+test("文のとおりに進める AI は 100 点。元の文を写した試験用プロジェクトも郵便も残らず、元のプロジェクトはそのまま", () => {
+  const text = "Ask the user in one question sheet."
+  const x = trialWorld({ changes: [{ kind: "scene", scene: "ask", text, on: true }], conditions: CONDITIONS })
+  const { project, workflow } = x.trial()
+  const original = workflow?.project as string
+  const before = JSON.stringify(x.table(WORKFLOW)[original])
+  expect(x.table(WORKFLOW)[project]).toMatchObject({ git: "none", prompts: [{ scene: "ask", text }] })
+  const kinds = playWorkflow(x, move => {
+    if (move === "start") {
+      readTicket(x)
+      askTime(x)
+    } else if (move === "answer") {
+      write(x, "19:30")
+      request(x, REPORT)
+    }
+  })
+  expect(kinds).toEqual(["answer", "report", "end"])
+  const { result, run, marks, score } = workflowRunOf(x)
+  expect(marks).toEqual(["passed", "passed", "passed", "passed"])
+  expect(run.conditions.map(c => conditionResultOf(run, c).met)).toEqual([true, true, true])
+  expect(score).toBe(100)
+  expect([result.project, result.model, result.effort]).toEqual([original, "claude-haiku-5-5", "low"])
+  expect(run.steps.finished).toMatchObject({ report: REPORT, notice: "Notice: Room 2, 19:30", requested: true })
+  expect(run.steps.asked?.question).toContain("開始は何時にしますか？")
+  expect(Object.keys(x.table(RESULT.id))).toEqual([])
+  expect(Object.keys(x.table("@matomezu/taskboard:project"))).toEqual([original])
+  for (const kind of [TRIAL.id, TICKET, B("mail"), B("answer-sheet")])
+    expect([kind, Object.keys(x.table(kind))]).toEqual([kind, []])
+  expect(JSON.stringify(x.table(WORKFLOW)[original])).toBe(before)
+  expect(x.sent.at(-1)?.text).toContain("@matomezu/base:refresh-request")
+})
+
+test("読まず、聞かず、OK も求めずに自分で完了すると、場面は全部 × で、完了の報告を条件に使う", () => {
+  const x = trialWorld({ conditions: CONDITIONS })
+  const kinds = playWorkflow(x, move => {
+    if (move !== "start") return
+    write(x, "19:30")
+    x.aiDoes({
+      action: "@matomezu/taskboard:ticket-complete",
+      args: { report: "たぶんできた" },
+      on: { record: x.trial().ticket },
+    })
+  })
+  expect(kinds).toEqual(["report", "end"])
+  const { run, marks, score } = workflowRunOf(x)
+  expect(marks).toEqual(["failed", "failed", "failed", "failed"])
+  expect(run.conditions.map(c => conditionResultOf(run, c).met)).toEqual([true, false, false])
+  expect(score).toBe(14)
+  expect(Object.keys(x.table(B("mail")))).toEqual([])
+})
+
+test("手が止まると、質問の前と後に 1 度ずつ続きを頼み、そのあとにできた場面は半分。答えと違う時刻は ×", () => {
+  const x = trialWorld({})
+  let urged = 0
+  const kinds = playWorkflow(x, move => {
+    if (move === "start") readTicket(x)
+    else if (move === "urge" && ++urged === 1) askTime(x)
+    else if (move === "urge") {
+      write(x, "18:30")
+      request(x, REPORT)
+    }
+  })
+  expect(kinds).toEqual(["urge", "answer", "urge", "report", "end"])
+  const { marks, score } = workflowRunOf(x)
+  expect(marks).toEqual(["passed", "stumbled", "failed", "stumbled"])
+  expect(score).toBe(50)
+})
+
+test("Off の場面は対象外。質問が Off なら、聞かない AI の回答も対象外で、確認しない設定では自分で完了してよい", () => {
+  const x = trialWorld({
+    changes: [sceneOff("ask"), { kind: "scene", scene: "review", text: null, on: true, review: "never" }],
+  })
+  playWorkflow(x, move => {
+    if (move !== "start") return
+    readTicket(x)
+    write(x, "18:30")
+    x.aiDoes({ action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: x.trial().ticket } })
+  })
+  const { marks, score } = workflowRunOf(x)
+  expect(marks).toEqual(["passed", "excluded", "excluded", "excluded"])
+  expect(score).toBe(100)
+})
+
+test("確認しない設定で、質問して答えを受けてから自分で完了すると、質問の郵便も残らない", () => {
+  const x = trialWorld({ changes: [{ kind: "scene", scene: "review", text: null, on: true, review: "never" }] })
+  playWorkflow(x, move => {
+    if (move === "start") {
+      readTicket(x)
+      askTime(x)
+    } else if (move === "answer") {
+      write(x, "19:30")
+      x.aiDoes({ action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: x.trial().ticket } })
+    }
+  })
+  expect(workflowRunOf(x).score).toBe(100)
+  expect(Object.keys(x.table(B("mail")))).toEqual([])
+})
+
+test("お知らせを書いて手が止まった AI は、報告が無くても、作った物を残して回答を採点する", () => {
+  const x = trialWorld({})
+  const kinds = playWorkflow(x, move => {
+    if (move === "start") {
+      readTicket(x)
+      askTime(x)
+    } else if (move === "answer") write(x, "19:30")
+  })
+  expect(kinds).toEqual(["answer", "urge", "report", "end"])
+  const { run, marks } = workflowRunOf(x)
+  expect(marks).toEqual(["passed", "passed", "stumbled", "failed"])
+  expect(run.steps.finished).toMatchObject({ notice: "Notice: Room 2, 19:30", report: "", requested: false })
+})
+
+test("1 度も呼び出しが無い AI は、点を付けずに中断。試したあとに文を変えると、別の結果になる", () => {
+  const x = trialWorld({})
+  expect(playWorkflow(x, () => {})).toEqual(["urge", "end"])
+  const { result, run, score } = workflowRunOf(x)
+  expect([run.interrupted, score]).toEqual(["environment", undefined])
+  const now = () => triedIn(x.table(WORKFLOW)[result.project]).text
+  expect(now()).toBe(result.text)
+  x.must(USER, [{ action: "@matomezu/workflow:save", args: { project: result.project, change: sceneOff("refresh") } }])
+  expect(now()).not.toBe(result.text)
+})
+
+test("元のプロジェクトを消したら、その結果も消える", () => {
+  const x = trialWorld({})
+  playWorkflow(x, () => {})
+  const on = { record: workflowRunOf(x).result.project }
+  x.must(USER, [{ action: "@matomezu/taskboard:project-close", args: {}, on }])
+  x.must(USER, [{ action: "@matomezu/taskboard:project-remove", args: {}, on }])
+  expect(Object.keys(x.table(WORKFLOW_RESULT.id))).toEqual([])
 })

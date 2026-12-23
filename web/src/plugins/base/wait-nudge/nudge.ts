@@ -14,7 +14,7 @@ const WAIT_NUDGE_AFTER_MS = 60 * 60_000
 
 // 読み口 source から、時点 nowMs のワークルーム workroom に送る待ち催促の郵便の中身（送らなければ undefined。facts は常駐だけが知る様子）。
 // 送るのは、ワークルームの参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない AI待機対象があるとき。
-// 参加者が生きているかは問わない（郵便・バインダ・AI 間メッセージの AI待機対象は、AI が生きていなくても利用者を待つ）。ツールの許可は常駐の覚えだけにあるので、生きているときだけ数える。
+// 参加者が生きているかは問わない（郵便・バインダ・AI 間メッセージの AI待機対象は、AI が生きていなくても利用者を待つ）。ツールの許可と自動判定の断りは常駐の覚えだけにあるので、生きているときだけ数える。
 // 催促した AI待機対象の鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）
 export function workroomWaitNudgeFrom(
   catalog: CoreCatalog,
@@ -26,9 +26,11 @@ export function workroomWaitNudgeFrom(
   const called = msOf(facts.calledAt)
   if (Number.isNaN(called) || nowMs - called < WAIT_NUDGE_AFTER_MS) return undefined
   const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const { toolDenialId, ...rest } = facts
   const state = waitStateIn(catalog, read, workroom, {
-    ...facts,
+    ...rest,
     askingPermission: facts.alive && facts.askingPermission,
+    ...(facts.alive && toolDenialId ? { toolDenialId } : {}),
   })
   if (state.kind !== "waiting-user") return undefined
   const record = workroomIn(read, workroom)
@@ -46,7 +48,7 @@ export function workroomWaitNudgeFrom(
 }
 
 // 読み口 source から、AI待機対象に全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。
-// 答えたかは、AI待機対象の鍵が今の AI待機対象に無くなったかで決める。ツールの許可の AI待機対象は常駐の覚えだけにあり、起動し直すと消えるので数えない（許可の AI待機対象だけの郵便は答えたにならない）
+// 答えたかは、AI待機対象の鍵が今の AI待機対象に無くなったかで決める。ツールの許可と自動判定の断りの AI待機対象は常駐の覚えだけにあり、起動し直すと消えるので数えない（それだけの郵便は答えたにならない）
 export function waitNudgesAnsweredFrom(catalog: CoreCatalog, source: RecordSource | undefined): string[] {
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const keysOf = new Map<string, ReadonlySet<string>>()
@@ -61,7 +63,7 @@ export function waitNudgesAnsweredFrom(catalog: CoreCatalog, source: RecordSourc
     if (m.mail !== WAIT_NUDGE_MAIL.id) return []
     const p = waitNudgeMailOf(m.props)
     if (!p || p.answeredAt) return []
-    const counted = p.waits.filter(w => w.kind !== "permission")
+    const counted = p.waits.filter(w => w.kind !== "permission" && w.kind !== "tool-denied")
     const keys = keysIn(p.workroom)
     return counted.length > 0 && counted.every(w => !keys.has(w.key)) ? [m.id] : []
   })

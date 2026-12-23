@@ -321,6 +321,19 @@ export interface PermissionAsk {
   at: string
 }
 
+// AI のプログラムの自動の判定にツールの使用を断られて、AI が止まっている 1 件（常駐だけが持つ）。participant は止まった参加者の id。中身は開いたときに読む（DeniedCall）
+export interface ToolDenial {
+  id: string
+  participant: string
+  at: string
+}
+
+// 断りの中身: 断られた操作 call と、断ったわけ why（AI のプログラムの言葉のまま。無ければ省く）
+export interface DeniedCall {
+  call: PermissionCall
+  why?: string | undefined
+}
+
 // 許可の問いの中身: AI がしようとしている、ツールの 1 回の使用。command はコマンドの実行（text はコマンド）、edit はファイルの編集（name はファイル、
 // text は変わる所。頭が - の行は消え、+ の行は足す）、tool はほかのツールの使用（name はツールの名前、text は渡す入力）。
 // reason は AI が書いた、何のための使用か。extra はほかの所に出していない入力。subagent はサブエージェントの使用か

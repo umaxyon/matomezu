@@ -2,6 +2,7 @@ package program
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,7 +75,7 @@ func MarketplacePath(data []byte) (path string, found bool, err error) {
 
 // SetPluginEnabled は、Codex にプラグインの有効・無効を利用者の設定へ書かせる。
 func SetPluginEnabled(executable string, enabled bool, diagnostics io.Writer) error {
-	return withAppServer(executable, diagnostics, func(call appServerCall) error {
+	return withAppServer(appServer{executable: executable, diagnostics: diagnostics}, func(call appServerCall) error {
 		_, err := call("config/value/write", map[string]any{
 			"keyPath":       "plugins." + PluginID + ".enabled",
 			"value":         enabled,
@@ -87,12 +88,23 @@ func SetPluginEnabled(executable string, enabled bool, diagnostics io.Writer) er
 // appServerCall は、Codex の app-server に 1 つ頼み、答えの result を返す
 type appServerCall func(method string, params any) (json.RawMessage, error)
 
-// withAppServer は、Codex の app-server を標準入出力で立て、名乗ってから use に頼ませ、終われば止める（15 秒で打ち切る）
-func withAppServer(executable string, diagnostics io.Writer, use func(appServerCall) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+// appServer は、withAppServer が立てる app-server
+type appServer struct {
+	executable   string
+	diagnostics  io.Writer
+	limit        time.Duration // 打ち切るまで（0 は appServerLimit）
+	experimental bool          // 試験中の頼み（キューなど）も使うと名乗る
+}
+
+// appServerLimit は、立てた app-server を打ち切るまでの、決めないときの長さ
+const appServerLimit = 15 * time.Second
+
+// withAppServer は、Codex の app-server を標準入出力で立て、名乗ってから use に頼ませ、終われば止める
+func withAppServer(s appServer, use func(appServerCall) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), cmp.Or(s.limit, appServerLimit))
 	defer cancel()
-	cmd := exec.CommandContext(ctx, executable, "app-server", "--listen", "stdio://")
-	cmd.Stderr = diagnostics
+	cmd := exec.CommandContext(ctx, s.executable, "app-server", "--listen", "stdio://")
+	cmd.Stderr = s.diagnostics
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -142,7 +154,11 @@ func withAppServer(executable string, diagnostics io.Writer, use func(appServerC
 			return response.Result, nil
 		}
 	}
-	if _, err := call("initialize", map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": "1"}}); err != nil {
+	hello := map[string]any{"clientInfo": map[string]string{"name": "matomezu", "version": "1"}}
+	if s.experimental {
+		hello["capabilities"] = map[string]any{"experimentalApi": true}
+	}
+	if _, err := call("initialize", hello); err != nil {
 		return err
 	}
 	if err := write.Encode(map[string]string{"method": "initialized"}); err != nil {

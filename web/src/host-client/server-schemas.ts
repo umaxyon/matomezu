@@ -14,6 +14,7 @@ import type {
   BackupRestoring,
   BrowserCode,
   BrowserListed,
+  DeniedCall,
   EnabledPlugin,
   HostPeers,
   HostStatus,
@@ -22,6 +23,7 @@ import type {
   PermissionAsk,
   PermissionCall,
   PluginProblems,
+  ToolDenial,
   UpdateStatus,
 } from "../store/host-state"
 import { type Build, NOT_RECORDED, type RecordedCall } from "../store/state"
@@ -548,18 +550,22 @@ export const PENDING_MESSAGES = z.array(
 export const PERMISSION_ASKS = z.array(
   z.object({ id: z.string(), participant: z.string(), at: z.string() }),
 ) satisfies z.ZodType<readonly PermissionAsk[]>
-export const PERMISSION_CALL_ANSWER = z.object({
-  ok: z.boolean(),
-  call: (
-    z.object({
-      kind: z.enum(["command", "edit", "tool"]),
-      name: z.string().optional(),
-      reason: z.string().optional(),
-      text: z.string(),
-      extra: z.string().optional(),
-      subagent: z.boolean().optional(),
-    }) satisfies z.ZodType<PermissionCall>
-  ).optional(),
-})
+const PERMISSION_CALL = z.object({
+  kind: z.enum(["command", "edit", "tool"]),
+  name: z.string().optional(),
+  reason: z.string().optional(),
+  text: z.string(),
+  extra: z.string().optional(),
+  subagent: z.boolean().optional(),
+}) satisfies z.ZodType<PermissionCall>
+export const PERMISSION_CALL_ANSWER = z.object({ ok: z.boolean(), call: PERMISSION_CALL.optional() })
+// 自動の判定に断られて止まっている AI の断り（知らせ tool-denials の中身は、その並び）と、その中身の答え（もう止まっていなければ ok が false で、call が無い）
+export const TOOL_DENIALS = z.array(
+  z.object({ id: z.string(), participant: z.string(), at: z.string() }),
+) satisfies z.ZodType<readonly ToolDenial[]>
+export const DENIED_CALL_ANSWER = z.union([
+  z.object({ ok: z.literal(true), call: PERMISSION_CALL, why: z.string().optional() }) satisfies z.ZodType<DeniedCall>,
+  z.object({ ok: z.literal(false) }),
+])
 // 承認・キャンセルの答え（not-pending なら ok が false。画面はどちらでも閉じる）
 export const MESSAGE_ANSWER = z.object({ ok: z.boolean(), reason: z.string().optional() })

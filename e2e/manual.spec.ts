@@ -42,6 +42,9 @@ test("ヘルプセンターは狭い窓で1列になり、マニュアルを開�
   const rows = dialog.getByRole("listitem")
   await expect(rows.nth(0)).toContainText("モデル試験")
   await expect(rows.nth(1)).toContainText("マニュアル")
+  const icon = rows.nth(1).locator("svg")
+  await expect(icon).toBeVisible()
+  const drawing = await icon.innerHTML()
   const sameLine = () =>
     rows.evaluateAll(items => items[0]?.getBoundingClientRect().top === items[1]?.getBoundingClientRect().top)
   await expect.poll(sameLine).toBe(true)
@@ -55,4 +58,8 @@ test("ヘルプセンターは狭い窓で1列になり、マニュアルを開�
   await rows.nth(1).getByRole("button", { name: "開く" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole("list", { name: "マニュアル の中身" })).toBeVisible()
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const manuals = tree.getByRole("button", { name: "マニュアル", exact: true })
+  await expect(manuals).toBeVisible()
+  expect(await manuals.locator("svg").evaluateAll(icons => icons.map(icon => icon.innerHTML))).toContain(drawing)
 })

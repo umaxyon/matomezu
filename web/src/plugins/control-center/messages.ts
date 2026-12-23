@@ -138,6 +138,10 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Answer in the AI's terminal": { en: "Answer in the AI's terminal", ja: "AI のターミナルで答えてください" },
   "Answer in the AI's app": { en: "Answer in the AI's app", ja: "AI のアプリで答えてください" },
   "Answer the AI": { en: "Answer the AI", ja: "AI に答えてください" },
+  "Stopped: auto mode refused it": { en: "Stopped: auto mode refused it", ja: "自動モードに断られて停止" },
+  "Check the AI's terminal": { en: "Check the AI's terminal", ja: "AI端末を確認下さい" },
+  "Check the AI's app": { en: "Check the AI's app", ja: "AIのアプリを確認下さい" },
+  "Check the AI": { en: "Check the AI", ja: "AIを確認下さい" },
   "matomezu update, AI session restart needed": {
     en: "matomezu update\nAI session restart needed",
     ja: "matomezu更新\n要AIセッション再起動",

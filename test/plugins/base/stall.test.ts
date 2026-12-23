@@ -242,6 +242,9 @@ test("worktree 重複通知は、空き・作業中のどちらにも、相手�
   expect(nudge()).toEqual({
     plugin: "@matomezu/base",
     editor: expect.stringContaining("AI of workroom い on host hostB is working too"),
+    conversation: expect.stringMatching(
+      /^Your subagent is editing files .*AI of workroom い on host hostB is working too/,
+    ),
   })
   act(ai(room), "ticket-start", {}, { record: ticket() })
   expect(nudge().editor).toBeDefined()
@@ -283,6 +286,10 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
   expect(ask({}, 90)).toBeUndefined() // 待っていない（停滞の側）
   expect(ask(asking, 59)).toBeUndefined()
   expect(ask({ ...asking, alive: false }, 90)).toBeUndefined()
+  expect(ask({ toolDenialId: "t1", alive: false }, 90)).toBeUndefined()
+  expect(ask({ toolDenialId: "t1" }, 60)?.waits).toEqual([
+    { kind: "tool-denied", key: "tool-denied:t1", denial: "t1" }, // ターンが変わっても同じ鍵
+  ])
   const sent = ask(asking, 60)
   expect(sent).toMatchObject({
     workroom: room,

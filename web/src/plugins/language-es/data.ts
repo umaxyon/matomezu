@@ -8,9 +8,11 @@ export const ES_DATA = {
   "@matomezu/data:Open": "Abrir",
   "@matomezu/data:Open dataset": "Abrir el conjunto de datos",
   "@matomezu/data:New dataset": "Nuevo conjunto de datos",
+  "@matomezu/data:Could not make the dataset": "No se pudo crear el conjunto de datos",
   "@matomezu/data:Choose one…": "Elegir uno…",
   "@matomezu/data:Choose another dataset…": "Elegir otro conjunto de datos…",
   "@matomezu/data:Point to dataset": "Apuntar al conjunto de datos",
+  "@matomezu/data:Could not point to the dataset": "No se pudo apuntar al conjunto de datos",
   "@matomezu/data:Edit chart": "Editar gráfico",
   "@matomezu/data:Border": "Borde",
   "@matomezu/data:Add column": "Agregar columna",
@@ -137,6 +139,8 @@ export const ES_DATA = {
   "@matomezu/data:{n} rows at the bottom": "{n} filas al final",
   "@matomezu/data:{n} columns on the right": "{n} columnas a la derecha",
   "@matomezu/data:text after {max} characters in {n} cells": "texto a partir de {max} caracteres en {n} celdas",
+  "@matomezu/data:The table a chart placed on a drawing is made from":
+    "La tabla de la que sale un gráfico colocado en un dibujo",
   "@matomezu/data:Scores of the options": "Puntuaciones de las opciones",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses":
     'La tabla que usa el gráfico de radar de "Comparar opciones y elegir"',

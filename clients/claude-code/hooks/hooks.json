@@ -15,6 +15,7 @@
     "PermissionRequest": [
       { "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use", "timeout": 43200 }] }
     ],
+    "PermissionDenied": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook denied" }] }],
     "Interrupt": [{ "hooks": [{ "type": "command", "command": "matomezu claude-code hook context-use" }] }],
     "UserPromptSubmit": [
       {

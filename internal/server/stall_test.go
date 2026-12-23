@@ -49,7 +49,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("told twice: %s", got)
 	}
 	// ツールを使い終えた知らせで動いたとし、停滞が解ける。また 12 分止まれば、また知らせる
-	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventToolUsed, "", t0.Add(15*time.Minute)); err != nil {
+	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventToolUsed, hookTool{}, t0.Add(15*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if stalled() {
@@ -64,7 +64,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("not told again after it moved: %s", got)
 	}
 	// ツールを使った知らせでないコンテキストの量の知らせ（ターンの終わりなど）では、動いたとしない
-	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventTurnEnded, "", t0.Add(29*time.Minute)); err != nil {
+	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventTurnEnded, hookTool{}, t0.Add(29*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if !stalled() {
@@ -216,7 +216,7 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	}
 	heard := func(event, tool string, at time.Time) {
 		t.Helper()
-		if err := hub.HeardHookEvent("SA", aiProgram{}, event, tool, at); err != nil {
+		if err := hub.HeardHookEvent("SA", aiProgram{}, event, hookTool{key: tool}, at); err != nil {
 			t.Fatal(err)
 		}
 	}

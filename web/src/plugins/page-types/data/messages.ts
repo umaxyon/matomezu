@@ -9,9 +9,11 @@ export const DATA_MESSAGES = defineMessages({
   Open: { en: "Open", ja: "開く" },
   "Open dataset": { en: "Open dataset", ja: "データセットを開く" },
   "New dataset": { en: "New dataset", ja: "新しいデータセットを作る" },
+  "Could not make the dataset": { en: "Could not make the dataset", ja: "データセットを作れませんでした" },
   "Choose one…": { en: "Choose one…", ja: "在る…を選ぶ" },
   "Choose another dataset…": { en: "Choose another dataset…", ja: "別のデータセットを選ぶ…" },
   "Point to dataset": { en: "Point to dataset", ja: "データセットを指す" },
+  "Could not point to the dataset": { en: "Could not point to the dataset", ja: "データセットを指せませんでした" },
   "Edit chart": { en: "Edit chart", ja: "チャートの編集" },
   Border: { en: "Border", ja: "枠線" },
   "Add column": { en: "Add column", ja: "列を足す" },
@@ -151,6 +153,10 @@ export const DATA_MESSAGES = defineMessages({
     ja: "{n} セルの {max} 字より後",
   },
   // 作例（dataset/examples.ts）
+  "The table a chart placed on a drawing is made from": {
+    en: "The table a chart placed on a drawing is made from",
+    ja: "図面に置くチャートの元になる表です",
+  },
   "Scores of the options": { en: "Scores of the options", ja: "案の評価" },
   "The table the radar chart of “Compare options and choose” uses": {
     en: "The table the radar chart of “Compare options and choose” uses",

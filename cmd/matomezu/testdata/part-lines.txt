@@ -45,3 +45,4 @@ antigravity hook prompt
 antigravity hook context-use
 antigravity hook stop
 antigravity sidecar
+claude-code hook denied

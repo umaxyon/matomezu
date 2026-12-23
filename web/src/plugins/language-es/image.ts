@@ -6,6 +6,7 @@ export const ES_IMAGE = {
   "@matomezu/image:Import images…": "Importar imágenes…",
   "@matomezu/image:Import images": "Importar imágenes",
   "@matomezu/image:Make a scrap": "Crear un recorte",
+  "@matomezu/image:Could not make the scrap": "No se pudo crear el recorte",
   "@matomezu/image:Put in the scrap tray": "Poner en la bandeja de recortes",
   "@matomezu/image:No image": "Sin imagen",
   "@matomezu/image:Could not import {name}": "No se pudo importar {name}",

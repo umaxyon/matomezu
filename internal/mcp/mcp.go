@@ -69,7 +69,9 @@ type conn struct {
 	replaced     func() bool         // 呼び出しのたびに、この MCP を動かす本体が起動したあとに入れ替わったかを見る（nil なら見ない）
 	participants map[string]string   // join の返事で受けた参加の id。join の呼び出しのセッション id（無ければ空）ごと
 	sessionID    string              // いま処理している呼び出しの _meta にあったセッション id
+	subagent     string              // いま処理している呼び出しがサブエージェントの物なら、サブエージェント自身のセッション id（違うか分からなければ空）
 	model        string              // いま処理している呼び出しの _meta にあったモデル（無ければ空）
+	toolUse      string              // いま処理している呼び出しの _meta にあった、ツールの呼び出しの id（無ければ空）
 	tool         string              // いま処理している MCP 公開ツールの名前（呼び出しの外では空）
 	reached      bool                // いま処理している呼び出しが、常駐に届いたか
 	notice       string              // いま処理している呼び出しの返事で届いた知らせ
@@ -94,6 +96,12 @@ func (c *conn) header() http.Header {
 	}
 	if c.sessions && c.sessionID != "" {
 		h.Set(aiwire.CallSessionHeader, c.sessionID)
+	}
+	if c.subagent != "" {
+		h.Set(aiwire.CallSubagentHeader, c.subagent)
+	}
+	if c.toolUse != "" {
+		h.Set(aiwire.CallToolUseHeader, c.toolUse)
 	}
 	if c.tool != "" {
 		h.Set(aiwire.ToolHeader, c.tool)
@@ -199,9 +207,8 @@ type Joining struct {
 	AiUi         string        // 利用者がその会話と話している AI の UI（空なら添えない）
 	// StoppedFix は、join のときに、AI のプログラムがセッション session の会話の matomezu の部品を止めているかを見て、利用者がそれを直す操作を返す（止めていないか分からなければ空。nil なら見ない）
 	StoppedFix func(session string) string
-	// ReopenInRun は、join の頼みを常駐に送る前に、セッション session の会話が matomezu run の外で動いているかを見て、利用者が matomezu run で開き直す操作を返す
-	// （外だと言い切れなければ空。nil なら見ない）。返したら join を断る
-	ReopenInRun func(session string) string
+	// Refuse は、join の頼みを常駐に送る前に、AI のプログラムの開き方のために、セッション session の会話の join を断るかを見る（断らないか分からなければ nil を返す。nil なら見ない）
+	Refuse func(session string) *JoinRefusal
 }
 
 // Options は、Serve が MCP のサーバーとして名乗る事柄と、常駐に添える事柄
@@ -301,9 +308,14 @@ func handle(req request, c *conn) (any, *rpcError) {
 		if err := json.Unmarshal(req.Params, &p); err != nil {
 			return nil, &rpcError{-32602, "invalid params"}
 		}
-		c.sessionID, c.model = fromMeta(p.Meta, c.meta)
+		var own string
+		c.sessionID, own, c.model, c.toolUse = fromMeta(p.Meta, c.meta)
 		if c.rootSession != nil {
 			c.sessionID = c.rootSession(c.sessionID)
+		}
+		c.subagent = ""
+		if own != "" && own != c.sessionID {
+			c.subagent = own
 		}
 		text, image, fault := callTool(c, p.Name, p.Arguments)
 		content := []map[string]any{{"type": "text", "text": text}}
@@ -319,27 +331,36 @@ func handle(req request, c *conn) (any, *rpcError) {
 // Meta は、tools/call の _meta のどこに、AI が添えたセッション id とモデルがあるか（JSON Pointer。AI のプログラムごとの置き場所は、そのプログラムの部品が渡す）
 type Meta struct {
 	Session []string // セッション id の置き場所。前の物から順に見て、空でない最初の物
+	Own     string   // 呼び出した会話自身のセッション id の置き場所（Session がサブエージェントの呼び出しで一番上の会話の id を指すとき。空なら Session と同じ）
 	Model   string   // モデルの置き場所（空なら読まない）
+	ToolUse string   // ツールの呼び出しの id の置き場所（空なら読まない。aiwire.CallToolUseHeader）
 }
 
 // commonMetaSession は、AI のプログラムを問わず見るセッション id の置き場所（AI の名前の付かない鍵。Meta.Session の前に見る）
 var commonMetaSession = []string{"/sessionId", "/threadId"}
 
-// fromMeta は、tools/call の _meta から、AI が添えたセッション id とモデルを keys の置き場所で読む（無ければ空）
-func fromMeta(meta json.RawMessage, keys Meta) (sessionID, model string) {
+// fromMeta は、tools/call の _meta から、AI が添えたセッション id と、呼び出した会話自身のセッション id と、モデルと、ツールの呼び出しの id を keys の置き場所で読む（無ければ空）
+func fromMeta(meta json.RawMessage, keys Meta) (sessionID, own, model, toolUse string) {
 	var m any
 	if len(meta) == 0 || json.Unmarshal(meta, &m) != nil {
-		return "", ""
+		return "", "", "", ""
 	}
 	for _, at := range append(append([]string{}, commonMetaSession...), keys.Session...) {
 		if sessionID = stringAt(m, at); sessionID != "" {
 			break
 		}
 	}
+	own = sessionID
+	if keys.Own != "" {
+		own = stringAt(m, keys.Own)
+	}
 	if keys.Model != "" {
 		model = stringAt(m, keys.Model)
 	}
-	return sessionID, model
+	if keys.ToolUse != "" {
+		toolUse = stringAt(m, keys.ToolUse)
+	}
+	return sessionID, own, model, toolUse
 }
 
 // stringAt は、v の中の JSON Pointer pointer の所にある文字（無いか文字でなければ空）
