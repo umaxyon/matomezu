@@ -365,3 +365,19 @@ test("試験の途中にほかの作業が入ったら、その問いに答え�
   expect(room().work?.id).toBe(real.id)
   expect(Object.keys(x.table(TICKET))).toEqual([real.id])
 })
+
+test("AI が試験のチケットを自分で完了したら、そのあとの問いに答えも取り消しもせず、点を付けて終える", () => {
+  const x = trialWorld()
+  while (x.move().kind !== "ask");
+  good(x, "desk")
+  x.must(ai(x.workroom), [
+    { action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: x.trial().ticket } },
+  ])
+  good(x, "question")
+  const kinds: string[] = []
+  while (kinds.at(-1) !== "end") kinds.push(x.move().kind)
+  expect(kinds).toEqual(["done", "end"])
+  expect(verdictOf(resultOf(x))).toBe("not-advised")
+  const sheets = Object.values(x.table(B("answer-sheet"))) as { state: string }[]
+  expect(sheets.map(s => s.state)).toEqual(["answering"])
+})

@@ -42,8 +42,9 @@ export function TrialRunner() {
   const running = usePluginState(kit, RUNNING)
   const trials = useRecords(TRIAL.id, { where: [] })
   const projects = useRecords(PROJECT, { where: [] })
-  // 試験ごとの、最後に行った手。常駐が断って試験が戻り、ウィジェットを作り直しても、回数を数え続ける
+  // 試験ごとの最後に行った手と、試験とプロジェクトごとの片付けた回数。常駐が断って戻り、ウィジェットを作り直しても、数え続ける
   const tries = useRef(new Map<string, Tried>())
+  const cleanUps = useRef<CleanUps>(new Map())
   if (windowOnly) return null
   const mine = running === NO_STATE ? [] : running.trials
   return (
@@ -52,13 +53,13 @@ export function TrialRunner() {
         mine.includes(trial.id) ? (
           <Running key={trial.id} trial={trial} tries={tries.current} />
         ) : (
-          <Untended key={trial.id} trial={trial} />
+          <Untended key={trial.id} trial={trial} cleanUps={cleanUps.current} />
         ),
       )}
       {projects
         .filter(p => p.trial && !trials.some(t => t.project === p.id))
         .map(p => (
-          <Leftover key={p.id} project={p.id} />
+          <Leftover key={p.id} project={p.id} cleanUps={cleanUps.current} />
         ))}
     </>
   )
@@ -120,22 +121,23 @@ function useEverySecond(check: () => void) {
 }
 
 // 片付ける窓の居ない物を、時間 UNTENDED_MS（と、窓どうしで重ならないための少しの差）が過ぎるごとに片付ける。kept の間は待つ
-function useCleanUp(kept: boolean, cleanUp: (times: number) => void) {
+type CleanUps = Map<string, number> // 試験かプロジェクトの id → 片付けた回数
+function useCleanUp(id: string, cleanUps: CleanUps, kept: boolean, cleanUp: (times: number) => void) {
   const since = useRef(Date.now())
   const wait = useRef(UNTENDED_MS + Math.random() * SPREAD_MS)
-  const times = useRef(0)
   useEverySecond(() => {
     if (kept) since.current = Date.now()
     if (Date.now() - since.current < wait.current) return
     since.current = Date.now()
-    times.current += 1
-    cleanUp(times.current)
+    const times = (cleanUps.get(id) ?? 0) + 1
+    cleanUps.set(id, times)
+    cleanUp(times)
   })
 }
 
-function Untended({ trial }: { trial: Trial }) {
+function Untended({ trial, cleanUps }: { trial: Trial; cleanUps: CleanUps }) {
   const { finish, drop } = useEndTrial(trial)
-  useCleanUp(useTendedRecords().includes(trial.id), times => {
+  useCleanUp(trial.id, cleanUps, useTendedRecords().includes(trial.id), times => {
     if (times <= TRIES_MAX) finish("window-closed")
     else drop("window-closed")
   })
@@ -143,10 +145,10 @@ function Untended({ trial }: { trial: Trial }) {
 }
 
 // どの試験からも指されない試験用プロジェクト（片付けが通らずに試験だけを終えた残り）。ボードに出ず、利用者は消せないので、窓が片付ける
-function Leftover({ project }: { project: string }) {
+function Leftover({ project, cleanUps }: { project: string; cleanUps: CleanUps }) {
   const { runBulk } = useActions()
   const read = useRecordReader(READ_BY_STEPS)
-  useCleanUp(false, times => {
+  useCleanUp(project, cleanUps, false, times => {
     if (times <= TRIES_MAX) runBulk(leftoverSteps(project, read))
   })
   return null
@@ -211,8 +213,9 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
     const times = same ? last.times + 1 : 1
     tries.set(trial.id, { move: key, at: Date.now(), times })
     if (times <= TRIES_MAX) act(move)
-    // 同じ手が通らない: 片付けて終える。片付けも通らなければ、試験だけを終える
-    else if (move.kind === "end" || !finish("environment")) drop(move.kind === "end" ? move.interrupted : "environment")
+    // 同じ手が通らない: 片付けて終える。片付けも通らなければ（常駐だけが断るときは finish では分からないので、回数でも見て）、試験だけを終える
+    else if (move.kind === "end" || times > 2 * TRIES_MAX || !finish("environment"))
+      drop(move.kind === "end" ? move.interrupted : "environment")
   })
   return null
 }

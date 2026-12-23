@@ -16,7 +16,7 @@ export interface TrialSight {
   body: string | undefined // 試験のチケットの本文（チケットが無ければ undefined）
   notes: readonly { readAt?: string | undefined }[] // チケットに付けた伝言
   calls: readonly RecordedCall[]
-  otherWork: boolean // ワークルームの今の作業が、試験のチケットでない物に替わったか
+  work: "trial" | "other" | "none" // ワークルームの今の作業: 試験のチケット・ほかの作業・無い（AI がチケットを完了したか、手放した）
   sheets: readonly { id: string; state: string }[] // ワークルームのアンサーシート
   receipts: readonly { id: string; submittedAt: string }[] // ワークルームのアンサー控え
   requests: readonly { id: string; state: string }[] // 試験のチケットを閉じてよいかを尋ねたクローズリクエスト
@@ -87,11 +87,11 @@ function askNext(item: TrialItem, sight: TrialSight): NextMove {
 
 export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (!sight.here) return { kind: "end", interrupted: "participant-left" }
-  // 答えを待つシートは、ほかの作業の物かもしれないので、答えずに終える
-  if (sight.otherWork) return { kind: "end", interrupted: "other-work" }
+  if (sight.work === "other") return { kind: "end", interrupted: "other-work" }
   // 試験のチケットを利用者が消した
   if (sight.body === undefined) return { kind: "end", interrupted: "stopped" }
-  const sheet = openSheetsOf(trial, sight)[0]
+  // 今の作業が試験のチケットでなければ、答えを待つシートは試験の物と限らないので、答えない
+  const sheet = sight.work === "trial" ? openSheetsOf(trial, sight)[0] : undefined
   if (sheet) return { kind: "answer", sheet: sheet.id }
 
   // 項目は順に頼むので、頼んだ数の 1 つ前が、今の項目
@@ -99,9 +99,11 @@ export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   const item = TRIAL_ITEMS[at]
   const step = item && trial.progress[item]
   const next = TRIAL_ITEMS[at + 1]
-  const goOn: NextMove = next ? askNext(next, sight) : { kind: "end" }
+  // チケットが今の作業でなくなったら、残りの項目は頼めないので、そこまでの点で終える
+  const goOn: NextMove = next && sight.work === "trial" ? askNext(next, sight) : { kind: "end" }
   if (!item || !step || step.doneAt !== undefined) return goOn
   if (isDone(trial, item, step.askedAt, sight)) return { kind: "done", item }
+  if (sight.work === "none") return { kind: "end" }
 
   // 直した物が違えば、1 度だけ差し戻し直す
   const wrong = item === "revision" ? askingIn(sight) : undefined
