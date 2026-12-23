@@ -191,11 +191,8 @@ func ancestry(self int, table procTable) (pids []int, whole bool) {
 	return pids, false
 }
 
-// outsideRun は、matomezu run が動く OS で、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）
+// outsideRun は、このプロセスが matomezu run の外で動いていると言い切れるか（確かめられなければ偽）
 func outsideRun() bool {
-	if !ptyrun.Runs {
-		return false
-	}
 	dir, err := home.RunDir()
 	if err != nil {
 		return false

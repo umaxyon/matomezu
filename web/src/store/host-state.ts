@@ -290,8 +290,8 @@ export interface AiProgram {
   title: string
   command: string
   asksHookTrust: boolean
-  // 参加する会話を開く、端末で打つコマンドと、それが常駐の OS で動くか（動かなければ WSL で打つ）。決まった開き方が無ければ無い
-  open?: { command: string; here: boolean }
+  // 参加する会話を開く、端末で打つコマンド。決まった開き方が無ければ無い
+  open?: string
 }
 
 // ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング

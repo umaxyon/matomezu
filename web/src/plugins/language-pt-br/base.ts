@@ -714,7 +714,6 @@ export const PT_BR_BASE = {
   "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
     "Em um terminal na pasta em que você trabalha, abra o {name} com este comando",
   "@matomezu/base:Ask the {name} you opened this": "Peça isto ao {name} que você abriu",
-  "@matomezu/base:Open {name} in WSL with {command}": "No WSL, abra o {name} com {command}",
   "@matomezu/base:Join matomezu": "Entre no matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Aceite o pedido de entrada que chega nesta tela",

@@ -56,10 +56,6 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     ja: "作業するフォルダの端末で、{name} をこのコマンドで開きます",
   },
   "Ask the {name} you opened this": { en: "Ask the {name} you opened this", ja: "開いた {name} に、こう頼みます" },
-  "Open {name} in WSL with {command}": {
-    en: "Open {name} in WSL with {command}",
-    ja: "WSL の {name} は {command} で開きます",
-  },
   "Join matomezu": { en: "Join matomezu", ja: "matomezu に参加して" },
   "Accept the join request that arrives on this screen": {
     en: "Accept the join request that arrives on this screen",
