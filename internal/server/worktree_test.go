@@ -59,7 +59,7 @@ func TestWorktreeNudgeIsToldOncePerPairWhenEditingWhereAnotherIs(t *testing.T) {
 	}
 }
 
-// サブエージェントが編集したら、答え（サブエージェントに渡る）のほかに、親の会話にも次の呼び出しの返事で別の文を 1 度だけ渡す。サブエージェントの居る所は、親の会話の居る所にしない
+// サブエージェントが編集したら、答え（サブエージェントに渡る）のほかに、親の会話にも次の呼び出しの結果で別の文を 1 度だけ渡す。サブエージェントの居る所は、親の会話の居る所にしない
 func TestWorktreeNudgeOfASubagentIsAlsoToldToItsConversation(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
