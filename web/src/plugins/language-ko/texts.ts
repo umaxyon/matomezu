@@ -28,6 +28,7 @@ import { KO_QUESTION } from "./question"
 import { KO_RATING } from "./rating"
 import { KO_RELEASE_NOTES } from "./release-notes"
 import { KO_SCRAP } from "./scrap"
+import { KO_SEQUENCE } from "./sequence"
 import { KO_SERVICE_ICON } from "./service-icon"
 import { KO_SHAPE } from "./shape"
 import { KO_SLIDE } from "./slide"
@@ -58,6 +59,7 @@ export const KO_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_DRAWING,
   ...KO_FLOWCHART,
   ...KO_TREE,
+  ...KO_SEQUENCE,
   ...KO_DIR,
   ...KO_MARKDOWN,
   ...KO_HTML,
