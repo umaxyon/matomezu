@@ -882,7 +882,7 @@ func TestThePageCopiesOfAnAnswerReceiptAreMigratedWhenAnItemDefinitionIsUpdated(
 	got := string(hub.recordTables[receipt]["r1"].body)
 	version := hub.recordTables[receipt]["r1"].version
 	hub.mu.Unlock()
-	if !strings.Contains(got, `"caption":"moved"`) || !strings.Contains(got, `"defVersions":{"ex2:diamond":2}`) || !strings.Contains(got, `"workroom":"w1"`) {
+	if !strings.Contains(got, `"caption":"moved"`) || !strings.Contains(got, `"defVersions":{"@matomezu/drawing:drawing":2,"ex2:diamond":2}`) || !strings.Contains(got, `"workroom":"w1"`) {
 		t.Fatalf("the receipt after the update = %s", got)
 	}
 	turnOn(t, hub, "ex2")

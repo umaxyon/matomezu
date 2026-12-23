@@ -637,7 +637,7 @@ func TestScreenAPIOnlyFromItsOwnPage(t *testing.T) {
 	}
 }
 
-const drawing = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape"}]}`
+const drawing = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","defVersions":{"@matomezu/drawing:drawing":2}}]}`
 
 // listen は /api/events につなぎ、届いたイベントを「名前 data」の行で返す通り道
 func listen(t *testing.T, url string) <-chan string {
@@ -817,7 +817,7 @@ func TestPerformOnAPage(t *testing.T) {
 	if got := perform("page-lock", `{}`, `{"page":"p1"}`); got != `{"ok":true,"result":{}}` {
 		t.Fatalf("lock = %s", got)
 	}
-	if got := next(t, a); !strings.HasPrefix(got, "changed ") || !strings.Contains(got, `"books":["b1"]`) || !strings.Contains(got, `"folders":[],"pages":[{"id":"p1","page":{`) || !strings.Contains(got, `"locked":true},"version":2}]`) {
+	if got := next(t, a); !strings.HasPrefix(got, "changed ") || !strings.Contains(got, `"books":["b1"]`) || !strings.Contains(got, `"folders":[],"pages":[{"id":"p1","page":{`) || !strings.Contains(got, `"locked":true,"defVersions":{"@matomezu/drawing:drawing":2}},"version":2}]`) {
 		t.Fatalf("changed after lock = %s", got)
 	}
 	perform("page-unlock", `{}`, `{"page":"p1"}`)

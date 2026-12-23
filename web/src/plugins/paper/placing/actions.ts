@@ -21,6 +21,7 @@ import {
   CANNOT_PLACE,
   CANNOT_RESIZE,
   declined,
+  edgesFit,
   figureResizable,
   figureResized,
   idsFilled,
@@ -45,6 +46,7 @@ import {
   sizedTo,
   startPropsOf,
   stretchOf,
+  tidyPage,
   widenForCaption,
 } from "../../base"
 import { kit } from "../kit"
@@ -212,7 +214,7 @@ export const ITEM_MOVE = kit.defineAction({
   id: "item-move",
   attach: ON_PAPER,
   aiDescription:
-    "Move items of a page by (x, y) paper pixels. It is refused if any would leave the paper. Children (shapes inside a parent) move inside their parent's child area (below its texts; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
+    "Move items of a page by (x, y) paper pixels. It is refused if any would leave the paper. An edge-attached shape moves alone along its parent's perimeter. Other children move inside their parent's child area (below its texts; it has no right or bottom edge, the parent grows to hold them and pushes the page's shapes). Items of the page and children, or children of different parents, are not moved together. Without crowd, it is refused unless the items end exactly where asked and no other shape moves (the refusal names the shapes in the way). With crowd \"push\" it moves as the screen's drag does: moving one shape at least half into the shape ahead of it swaps them; coming within 8 pixels of a shape otherwise stops it just before that shape.",
   title: "Move items",
   target: "page",
   args: z.strictObject({
@@ -252,13 +254,16 @@ export const ITEM_REPARENT = kit.defineAction({
   id: "item-reparent",
   attach: ON_PAPER,
   aiDescription:
-    "Move a shape into a shape that can hold children (nests in its capabilities; parent: its id) or out to the page (parent: null), keeping where it is on the paper (or putting its top-left at at, in paper pixels); its children and the lines joined to them come along. Inside, it goes in the parent's child area (moved there if it is left of or above it), and the parent grows to hold it. Coming within 8 pixels of another shape would move it: " +
+    "Move a shape into a shape that can hold children (nests in its capabilities; parent: its id) or out to the page (parent: null). On drawings, give parent and edgeAttachment {side: top/right/bottom/left, ratio: 0..1 from left or top} without at to attach a non-container. Attachments cannot overlap each other. Omit edgeAttachment to detach. A normal move keeps its position (or putting its top-left at at, in paper pixels). Its children and the lines joined to them come along. Inside, it goes in the parent's child area (moved there if it is left of or above it), and the parent grows to hold it. Coming within 8 pixels of another shape would move it: " +
     CROWD_AI +
-    " Pushed shapes move as in @matomezu/paper:item-place. It is refused into itself or its children, into a shape that cannot hold children, into the parent it is already in, or when it does not fit on the paper.",
+    " Pushed shapes move as in @matomezu/paper:item-place. It is refused into itself or its children, into a shape that cannot hold children, into its current parent unless attaching or detaching, or when it does not fit on the paper.",
   title: "Reparent item",
   target: "page",
   args: z.strictObject({
     item: z.string().min(1),
+    edgeAttachment: z
+      .strictObject({ side: z.enum(["top", "right", "bottom", "left"]), ratio: z.number().min(0).max(1) })
+      .optional(),
     parent: z.string().min(1).nullable(), // 入れる先の形の id（null はページ）
     at: PointSchema.optional(), // 移したあとの左上（紙の上。無ければ今の所）
     crowd: CrowdSchema,
@@ -267,7 +272,7 @@ export const ITEM_REPARENT = kit.defineAction({
   run: (page, args, ctx) => {
     const parent: ShapeParent = args.parent ?? PAGE_ITSELF // 引数の null は、ページそのもの
     const found = findShape(page, args.item)
-    if (found === NO_ITEM || found.parent === parent)
+    if (found === NO_ITEM || (found.parent === parent && !args.edgeAttachment && !found.shape.edgeAttachment))
       return {
         declined:
           found === NO_ITEM
@@ -277,7 +282,7 @@ export const ITEM_REPARENT = kit.defineAction({
     // 抜いたページ（線の整えはまだかけない。抜いた形につながる線を残すため）
     const out = replaceShape(page, args.item, () => NO_ITEM)
     if (out === NO_ITEM) return { declined: `there is no item ${args.item} on the page` }
-    const shape = found.shape
+    const { edgeAttachment: _previous, ...shape } = found.shape
     // 入れる先は抜いたあとのページで探す（自分か自分の子孫の中へは、見つからないので断る）
     const into = parent === PAGE_ITSELF ? null : findShape(out, parent)
     if (into === NO_ITEM)
@@ -287,6 +292,26 @@ export const ITEM_REPARENT = kit.defineAction({
           : `there is no shape ${args.parent} on the page`,
       )
     if (into && !nests(ctx.catalog, into.shape.item)) return declined(`${into.shape.id} takes no children`)
+    if (args.edgeAttachment) {
+      if (
+        !into ||
+        args.at ||
+        nests(ctx.catalog, shape.item) ||
+        !ctx.catalog.pageTypes.get(page.type)?.items.edgeAttachment
+      )
+        return declined("attach a non-container to a parent edge without at")
+      const attached = replaceShape(
+        out,
+        into.shape.id,
+        p =>
+          ({ ...p, shapes: [...(p.shapes ?? []), { ...shape, edgeAttachment: args.edgeAttachment }] }) as PlacedShape,
+      )
+      if (attached === NO_ITEM) return declined("missing parent")
+      const next = tidyPage(ctx.catalog, attached)
+      if (!edgesFit(ctx.catalog, next))
+        return declined("edge attachments must fit on paper without overlapping one another")
+      return { next, result: {} }
+    }
     const origin = into?.at ?? { x: 0, y: 0 }
     const free = subtreeOf(page, args.item)
     const grows = new Set([
@@ -369,7 +394,7 @@ export const ITEM_RESIZE = kit.defineAction({
   id: "item-resize",
   attach: ON_PAPER,
   aiDescription:
-    "Change the size of an item that can be resized (resizable in its capabilities): only w and h given change; x and y move its top-left too. An item whose height comes from its contents changes only its width: its height follows the width, and h and y are ignored. For a picture with its caption under it, w is the widest its caption may be (it wraps only past it): the item narrows to its caption and picture; figureW and figureH change the size of its picture (width and height apart), which stays in the middle: the item keeps its middle and its top (x and y move it). An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. A child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption or first line, no lower than one line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
+    "Change the size of an item that can be resized (resizable in its capabilities): only w and h given change; x and y move its top-left too. An item whose height comes from its contents changes only its width: its height follows the width, and h and y are ignored. For a picture with its caption under it, w is the widest its caption may be (it wraps only past it): the item narrows to its caption and picture; figureW and figureH change the size of its picture (width and height apart), which stays in the middle: the item keeps its middle and its top (x and y move it). An item that keeps its proportions (such as a scrap, whose size is its area × scale) changes by w alone: h is ignored, its height follows, and a w its own limits cannot give is refused. An edge attachment keeps its point on the edge through resizing. Any other child stays in its parent's child area (x and y are from the parent's top-left) and pushes the other children, which do not shrink; its parent grows to hold it and pushes the page's shapes. Shapes it would come within 8 pixels of are pushed the way it grew; when they reach the paper's edge, the pushed shapes shrink (no narrower than their caption or first line, no lower than one line). It is refused below the item's smallest size, off the paper, or when they cannot shrink enough.",
   title: "Resize item",
   target: "page",
   args: z.strictObject({

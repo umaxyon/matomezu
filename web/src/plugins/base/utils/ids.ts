@@ -36,7 +36,7 @@ export function contentIdMaker(page: ItemPage, newId: () => string): () => strin
 }
 
 // 値 value の中の id（どの深さのオブジェクトの id）を、ページ page の中身のどの id とも重ならない新しい id に振り直した写し。
-// つなぐ相手（from・to）と、つなぐものの定義の idProps の項目も、写した中の id なら付け替える（写しの外の id はそのまま）。同じ newId の並びなら同じ id になる
+// 指す相手（つなぐものと、タイプが足したフィールドの中の from・to）と、つなぐものの定義の idProps の項目も、写した中の id なら付け替える（写しの外の id はそのまま）。同じ newId の並びなら同じ id になる
 export function renewedIds<T>(catalog: CoreCatalog, page: ItemPage, value: T, newId: () => string): T {
   const { id: _page, ...content } = page
   const make = idMaker(newId, idsIn(content))
@@ -85,7 +85,7 @@ export function freshId(newId: () => string, taken: Iterable<string>): string {
   return idMaker(newId, taken)()
 }
 
-// 値 value の中の id（どの深さのオブジェクトの id・from・to の文字列）を、表 renamed で新しい id に置き換えた写し（作りは変わらない。つなぐものの端も同じ表で付け替える）。
+// 値 value の中の id（どの深さのオブジェクトの id・from・to の文字列）を、表 renamed で新しい id に置き換えた写し（作りは変わらない。from・to はつなぐものの端のほか、タイプが足したフィールドの中の物も同じ表で付け替える）。
 // idProps はアイテムの id から、その項目（props）のうち中身の id を指す物の名前（つなぐものの idProps）
 function renamedIn<T>(
   value: T,

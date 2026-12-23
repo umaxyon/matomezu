@@ -14,7 +14,7 @@ import { definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { WindowRoot } from "../../web/src/ui/WindowRoot"
 import { blocksOf } from "../boxes"
-import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
+import { currentDrawingPage as drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { renderScreen } from "../screen"
 import { savedRows, settleIn, showFirstBook } from "../support"
@@ -247,6 +247,7 @@ test("新しいブックのダイアログでブックを作ると、そのス�
     "図面",
     "フローチャート",
     "ツリー",
+    "シーケンス図",
     "ディレクトリ構成図",
     "マークダウン",
     "スライド",

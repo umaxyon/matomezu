@@ -1,6 +1,7 @@
 # 手で確かめる項目
 
 自動テストで確かめられず、本物の AI のプログラム・OS・LAN か、人の目で見比べるのが要る物の確認項目と、今できている事の表。
+matomezu だけでは解けず、利用者の対応や設定が要る事と、その推奨設定も載せる。
 AI のプログラムや OS・LAN での動きを変える課題は、同じコミットでこの表を直す。
 
 ## AI のプログラム
@@ -20,6 +21,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | matomezu run の中で、コマンド・画面・Vim mode のあとも起こす知らせを打つ | — | 作った。未確認（M-0639）。会話を替えないコマンド（clients/codex/program の KeepCommands: /pwd /ps /mcp /stop /raw /plan /theme /status /hooks /warnings /tui /memories /export /model）を送っても会話を忘れず、画面の写しの空でない一番下の行に「? for shortcuts」が出ているときだけ打つ（Codex 0.177.3 の出力を写しに通して確かめた。--no-alt-screen・tui.show_tooltips=false でも出た）。ほかのコマンドと、打つ・消す・カーソルを動かすのほかのキーのあとは、話しかけのフックまで待つ。Codex が案内の文を変えると打てなくなる（待つ側。呼び出しの返事で渡る） | — | 一部（M-0756）。空の CLIプロンプトは、一番下の行の「? for shortcuts」で見る（ターンの間・許可の画面・コマンドの一覧は esc to cancel）。/clear・/new のあとは新しい会話へ打つ。会話を替えないコマンドは数えていない（送ったあとは次のフックまで打たない）。Esc で割り込んだターンにはフックが来ないので、ターンの間の Esc・Ctrl+C のあとに空の CLIプロンプトに戻ったら、ターンが終わったと見る（確かめた） |
 | 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | できる（M-0756 で確かめた）。打たれた知らせの文でターンが始まり、AI が答えた |
 | ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 作った。未確認（M-0756）。PostToolUse（hook context-use）。コンテキストの量は、会話の記録にモデルの上限が無いので読めないと送る |
+| 直近のコンテキストの量と棒の上限を伝える（上限が読めなければ 25 万を目安にする） | できる。自動圧縮が有効なら autoCompactWindow、無ければモデルの上限 | できる。config.toml の総量に対する model_auto_compact_token_limit、無ければ記録の model_context_window | できる。2026-12-23 に v2.3.0 と模擬モデルで、応答ごとの量とモデルの上限がフックに届くことを確認 | 作った。CLI 1.6.2 の記録の形と模擬入力で確認。AGY_CLI_AUTO_COMPACT_OVERRIDE の量の指定を使う。割合指定はモデル容量が分からないため換算できない |
 | 今のモデルを伝える | できる（2026-12-22 に 2.1.355 で確かめた。M-0786）。SessionStart と PostModelSwitch（hook model）のほかに、PostToolUse（hook context-use）と Stop（hook stop）の入力の model でも伝える。会話のクリアのあとと -p の SessionStart には model が無い。サブエージェントの中のフックは伝えない | できる。SessionStart（hook model）と、MCP の呼び出しの _meta | できる。モデルの呼び出しの前の context のフックで、前に伝えた物と違えば（hook model）。サブエージェントの会話は伝えない | できる。会話の始まりとターンの頭と、モデルが変わったときの PreInvocation。サブエージェントの会話は伝えない |
 | 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use）。Codex の自動の判定（turn_context の approvals_reviewer が auto_review）が答えるときも来るので、伝えない（利用者の画面に問いが出ない。Codex 0.177.4 で見た） | できない。フックが無い | できない。許可の画面にフックが来ない（M-0756 で確かめた） |
 | 許可の問いに答えたを伝える（鳥の許可待ちの印を下ろす） | 作った。未確認（M-0701）。許したときのフックが無いので、mod が tool.check で問いになった呼び出しを覚え、tool.run（許されて動き出す前）で hook context-use に PermissionAnswered を渡す（Web の取得・検索は tool.run を聞かないので、終わるまで印が残る）。断ったときは Interrupt（reason permission_denied。hook context-use）。mod の無い古い版は、ツールが終わる（PostToolUse）まで残る | 作った。未確認（M-0701。matomezu run の中だけ）。run が、許可を求めている間に問いに答えるキー（文字・Enter・Esc・Ctrl+C）を読んだら伝える（許した・断ったは見分けない）。matomezu run の外は、許したらツールが終わる（PostToolUse）まで、断ったら Interrupt（ターンの終わり）まで残る | できない。フックが無い | できない。許可の問いに答えたときのフックを使っていない |
@@ -34,7 +36,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 | 利用者が始めた新しい会話へ参加を継ぐ | できる。/clear は同じプロセスの新しいセッション id として、フックの host で移す（rebindByHost）。Desktop の /clear は同じチャットスレッドで移す（rebindByThread） | 未確認（M-0087 では見ていない） | できる（M-0087。WSL の opencode v2.3.0 で、A で参加→/new→B で送れて起こす知らせも B に届き、A からは参加者でないと断られるのを確かめた。Windows の matomezu.cmd だけのときは未確認）。/new・/clear は前の会話を残して次の発言で新しい会話を作る（v2.3.0）。TUI のプラグインが離れた会話と開いた会話を RPC で渡し、最初のターンの hook prompt --replaces で移す（rebindReplaced）。MCP は呼び出しを運んだ会話を X-Matomezu-Call-Session で添え、移したあとは新しい会話だけが参加者として通る。TUI を開き直したときは継がない。前の会話の参加者は、TUI に出ていない間は生きていない（次の行。M-0645） | できる（M-0759。WSL の agy 1.6.1 で、join→受け入れ→/clear のあとの新しい会話で read_folder my-workdesk が参加者として通り、参加を伝える文も届き、ほかの部屋からの send_message も新しい会話に打たれて返事をしたのを確かめた）。CLI の本体（agy）は会話を 1 つずつ持つので、MCP が本体をセッションと同じだけ生きるプロセスとして名乗り（--session-ends-with program）、/clear・/new のあとのフックの host で移す（rebindByHost）。agy を終えると参加者は受け入れたまま、生きていない（lapsed）になる。デスクトップ版はハブがいくつもの会話を持つので名乗らず、移さない。デスクトップ版には、新しい会話が前の会話を継いだと見分ける手がかりが無い（M-0774。WSL のハブの language_server 2.42.0 で、利用者が画面から開いた会話の、ハブの会話の一覧（~/.gemini/antigravity/conversation_summaries.db）の parent_conversation_id と、agentapi get-conversation-metadata の parentConversationId が空なのを確かめた。parentConversationId はサブエージェントの親を指す。フックの入力は conversationId と rootConversationId だけで、フックと MCP の環境には agentapi を呼ぶハブの口とトークンが来ない）。本体には会話を分岐する RPC（ForkConversation）と分岐元の id（fork_parent_conversation_id）があるが、画面に分岐の操作があるかは未確認。分岐しても元の会話はハブで開いたまま使えるので、移すと動いている参加者を外すことになる |
 | 閉じた会話を開き直しても（resume）、参加が続く | できる。MCP が立てたときのセッション id を添え、常駐がそれに結ばれた参加者を引く（M-0160） | できる（M-0775。2026-12-22、WSL の Codex 0.179.0 で確かめた: matomezu run の中と外で、閉じて 100 秒おいて resume すると、join し直さずにアクションが通った。外では、参加していない別の会話のアクションは not-joined で断られ、join すると別の参加者になった）。MCP が呼び出しの会話の id を添え、常駐がそれに結ばれた参加者を引く。閉じて 1 分以内なら前の MCP のまま続く | 作った。未確認。MCP が呼び出しの会話の id を添え、常駐がそれに結ばれた参加者を引く | 作った。未確認。同左 |
 | 閉じた会話を開き直しただけで（resume。まだ何も打たない）、閉じている間の起こす知らせが届く | 未確認 | できる（M-0782。2026-12-22、WSL の Codex 0.179.0 で確かめた: matomezu run の中は、閉じて 5・40・100 秒おいて resume したとき・resume --last・resume <id> "文"。外は、閉じて 100 秒おいたときと、app-server ごと入れ替わったとき。Windows の Codex 0.179.0 は、外で、閉じて 8 分余り（通り道が切れたあと）おいたとき）。フックは最初のターンまで来ないので、開いている会話を部品が調べて常駐に伝える（/api/ai/opened）: 外は app-server の thread/loaded/list、matomezu run の中は Codex のプロセスが開いている会話の記録（rollout）のファイル名。MCP は、ツールの一覧を覚えさせない（codex/tool-catalog-cache）と名乗る。覚えさせると、開き直しても MCP が起動しない。macOS は未確認 | 未確認 | 未確認 |
-| 読むだけの MCP 公開ツールを、利用者に許可を聞かずに使う | 作った（プラグインのフックが、読むだけの物を許す） | できる（M-0782。2026-12-22、WSL の Codex 0.179.0 の codex exec を、利用者に聞く設定にして確かめた: list_books・read_book は聞かれず、perform は聞かれる）。tools/list の印 readOnlyHint を見る。印の無い物は聞く | 未確認 | 未確認 |
+| 読むだけの MCP 公開ツールを、利用者に許可を聞かずに使う | 作った（プラグインのフックが、読むだけの物を許す） | できる（M-0782。2026-12-22、WSL の Codex 0.179.0 の codex exec を、利用者に聞く設定にして確かめた: list_books・read_book は聞かれず、perform は聞かれる。`matomezu plugin install codex` の問いに y と答えると、書き込む物も聞かれない設定になる（M-0826。下の「設定で避けられる許可」））。tools/list の印 readOnlyHint を見る。印の無い物は聞く | 未確認 | 未確認 |
 | 利用者が AI と話している所に出ていない会話の参加者を生きていないとする | —（使わない） | —（使わない） | 作った（M-0645）。2026-12-13 に WSL の opencode v2.3.0 で、部品の側だけ確かめた: TUI で会話を出して閉じると 32 秒後に hook offscreen がその会話を送り、開き直すと 2 秒で空を送る。実行の始まりと終わりは、TUI に session.execution.started・succeeded・failed・interrupted で来る（PATH に呼び出しを記録するだけの matomezu を置いた別のサーバー）。同じ日に、別の保管庫フォルダの常駐と別のサーバーで、本物の流れも確かめた: TUI を開いている間は同じ名前の join が workroom-in-use で断られ、閉じて 31 秒で生きていない（lapsed）になって join が通り、開き直すと 6 秒で生きているに戻る。待たせた知らせが実機で届くのは未確認（Go のテストで確かめている）。TUI のプラグインが、出している会話と実行中の会話を 5 秒ごとにサーバーのプラグインへ渡す。一度 TUI に出て、TUI にもターン（始まり・モデルの呼び出し）にも 30 秒見なかった会話の集まりを、hook offscreen で常駐に送り直す。常駐はその参加者に起こす知らせを貸さず lost（鳥は zzz）にし、名前で join すると画面で引き継ぐかを選べる。また出たら待たせた知らせを渡す。一度も TUI に出ていない会話（opencode run・web）は今のまま | —（使わない） |
 | 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 作った。未確認（M-0756）。会話の始まり（SessionStart）とターンの頭の PreInvocation で injectSteps に足す。部品の版は、フックに渡る PLUGIN_ROOT の plugin.json から読む |
 | 本体を入れ替えたあと、MCP の本体が古いと窓に出す | —（MCP は添えない。プラグインの印の比べが本体の印も見て、読み直せば MCP も新しい本体で立て直す。読み直せないときは起動し直しの印。M-0285） | 作った。Linux で MCP を手で立てて確かめた（M-0300、2026-12-13）。中の起こす知らせの watch は子のプロセスで、それだけが新しい本体に入れ替わる。matomezu run の中では、run の本体の入れ替わりも Hello で訊く。Windows と本物の Codex は未確認 | 作った。未確認（M-0300）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添え、参加者リストに起動し直しの印を出す | 作った。未確認（M-0756）。MCP が呼び出しのたびに自分の本体の入れ替わりを見て常駐に添える |
@@ -51,6 +53,7 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
 - 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
 - コマンドのあと（Codex の matomezu run）: /model で選んで閉じたあと・/theme を Esc で閉じたあと・/vim のノーマルモードで、知らせが打たれるか。/model を開いたままだと打たないか。/resume・Ctrl+X・空の CLIプロンプトの ← のあとは話しかけまで待つか。Codex を上げたら、空の CLIプロンプトの一番下の行に「? for shortcuts」が出るか
+- MCP 公開ツールの許可（Codex）: `matomezu plugin install codex` の問いに y のあと、新しい会話で perform が聞かれずに通るか。`matomezu plugin remove codex` のあと、config.toml に default_tools_approval_mode が残らないか
 - フックの承認（Codex）: matomezu update で版が変わったとき [Y/n] と訊かれ、承認すると開いている会話のフックも動くか（「Hook failed」が出ないか）・新しい会話は訊かれずに動くか・n と答えると /hooks の文が出て、/hooks で t を押すと戻るか・配布の包み（npm の codex-plugin）と Codex のキャッシュの中身の印が一致するか（一致しないと承認しない文が出る）・承認しないで起動した会話の join の答えに stopped が付くか
 - リフレッシュ: 会話のクリアは、会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
 - 会話のコンパクト: コンテキストを減らす指示で「要約して続ける」を送り、AI がリフレッシュリクエストを行ったターンの終わりに要約が始まり、済んだあと参加を伝える文が会話に届くか（自動のコンパクトのあとも届くか）。要約できなかったときは、次のターンの終わりに知らせが 1 度来るか
@@ -59,6 +62,80 @@ AI のプログラムや OS・LAN での動きを変える課題は、同じコ�
 - 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
 - worktree 重複通知: 2 つの会話を参加させ、片方がターンを終えた worktree（その下のフォルダでも）で、もう片方に編集のツールでファイルを足させる。編集した AI に文が届き、居る AI には次の呼び出しで届くか。同じ組に 2 度出ないか。同じリポジトリの別の worktree・git の無いフォルダでは出ないか。守りを切ると出ないか。Windows のドライブの上の worktree（WSL の /mnt/c）でも出るか。Windows の常駐と WSL の常駐をペアリングし、Windows の AI と WSL の AI が同じ /mnt/c の worktree に居るとき、編集した AI にだけ、相手のホストエイリアスつきで届くか（居るだけの AI には届かない）
 - MCP の本体: 会話を開いたまま matomezu update（開発は取り込み）で本体を替え、ツールを 1 度使うと参加者リストに起動し直しの印が出るか・起動し直した会話のツールで消えるか・その間も起こす知らせが届くか。Windows では、入れ替えのあとも MCP が答え続けるか
+
+## AI のプログラムや OS の側で決まっている事（M-0826）
+
+matomezu だけでは解けず、利用者の対応が要る事。利用者向けマニュアルにそのまま載せる表ではない。
+「起きる」「効く」は、その事が起きるか・対応が効くかの記録: ○ 本物で確かめた、△ 一部の環境や版だけ、未確認 記録が無いか推測。
+「余地」は、matomezu の側でまだ出来そうな事（2026-12-23 の見立て。作ると決めた物ではない）。
+
+| No | 起きる事 | 利用者がする対応 | 起きる | 効く | 余地 |
+|---|---|---|---|---|---|
+| 1 | Codex が、git などのコマンドの許可を求めて止まる | 自動の判定にするか、コマンドを許すルールを足す（ルールが当たらない形は下） | ○ | ○ | 許可の問いに画面から答える（M-0032） |
+| 2 | デスクトップ版の Antigravity が、git などのコマンドの許可を求めて止まる | 許可にコマンドを足す | ○ | △ CLI だけ | 許可待ちを鳥に出す（No 7） |
+| 3 | Claude Code のAuto モードが、コマンドを断る | 自分で実行するか、設定に許可を足す | ○ | △ | 無し（問わずに断るので、答える問いが無い） |
+| 4 | Antigravity が、MCP 公開ツールのたびに許可を求める | matomezu plugin install の問いに y | ○ | △ WSL だけ | ほかの OS で確かめる |
+| 5 | Codex が、書き込む MCP 公開ツールで許可を求める | 部品を入れる・更新するときの問いに y。または、許可の画面で次から聞かない方を選ぶ | ○ | △ WSL だけ | 無し（M-0826 で、入れるときに訊いて設定に書くようにした） |
+| 6 | 更新で Codex のフックが変わると、承認し直すまで知らせが届かない | 更新のときの [Y/n] に y。開いている会話は /hooks で t | ○ | ○ | 無し（作ってある） |
+| 7 | Antigravity と、許可を求める設定にした opencode は、許可を待っていても鳥に「?」が出ない | AI のプログラムの画面を見る | △ | 未確認 | Antigravity はハブの会話の状態 WAITING が読める（M-0779）。サイドカーから読めるかは未確認 |
+| 8 | 端末で直に起動した Antigravity は、知らせで動き出さない | matomezu run antigravity で起動する | ○ | ○ | 無し |
+| 9 | --no-daemon の付いた Codex は、知らせで動き出さない（Orca の端末は自動で付ける） | command codex で起動する | ○ | 未確認 | matomezu run codex 以外の join を断って案内する（M-0832） |
+| 10 | Windows で管理者として起動した Codex は、知らせで動き出さない | 管理者でなく起動する | 未確認 | 未確認 | 先に、起きるかを確かめる |
+| 11 | Claude Desktop は、メモリが少ないと手の空いた会話を止める | その会話を画面で開く | ○ | ○ | 無し |
+| 12 | 中断した Claude Code の会話は、知らせを受けない | 話しかける | ○ | ○ | 無し |
+| 13 | matomezu run の中で、書きかけの文や別の画面があると、知らせが入らない | 送るか消す。画面を閉じる | △ | △ | 無し（打つと書きかけを壊す） |
+| 14 | Codex の使用量が多いとき、モデルの切り替えを勧める画面が知らせを吸い、モデルが変わることがある | モデルを確かめて、話しかける | ○ | 未確認 | 無し（届け直しは作ってある） |
+| 15 | Windows では matomezu run が使えない | AI のプログラムを直に起動する | ○ | △ | M-0831 |
+| 16 | デスクトップ版の Antigravity は、新しい会話に参加が引き継がれない | 新しい会話で参加し直す | ○ | 未確認 | 未調査 |
+| 17 | opencode を閉じた直後は、同じ名前で参加できない | 30 秒ほど待つ | ○ | ○ | 無し |
+| 18 | matomezu の更新のあと、開いている会話の MCP が古いまま動く（Codex・opencode・Antigravity） | 会話を終えて起動し直す | △ | 未確認 | 無し（印は作ってある） |
+| 19 | opencode で手元のモデルを使うと、説明が入りきらないことがある | Context Length を上げて読み込む | △ 1 つのモデル | △ | 無し |
+| 20 | Antigravity の自動圧縮の基準が既定値か割合指定のとき、棒の上限は共通の目安になる | CLI の /context で実際の基準を確かめる | △ CLI 1.6.2 の記録 | 未確認 | M-0828 で量の取得に対応 |
+| 21 | Windows のファイアウォールで許可するまで、LAN でつながらない | 画面で許可を押す | 未確認 | 未確認 | 無し（作ってある） |
+| 22 | Mac のファイアウォールでブロックすると、更新のあともつながらない | システム設定で許可する | ○ | 未確認 | 無し（直し方は出る） |
+| 23 | Mac で、起動したアプリによって LAN へ出られない | 別のアプリから起動する | △ 1 台 | △ 1 台 | 無し |
+| 24 | WSL の AI から Windows の matomezu を使うには、WSL の設定が要る | networkingMode=mirrored を書き、WSL を止めて起動し直す | 未確認 | 未確認 | 無し（直し方は出る） |
+| 25 | Claude Desktop の Windows の会話から、WSL の matomezu に参加できない | Code タブで WSL の環境を選ぶ | 未確認 | △ | 無し |
+| 26 | PowerShell が matomezu や npm のコマンドを断る | 実行ポリシーを変えるか、matomezu.cmd と打つ | ○ | ○ | 無し（案内は .cmd の名前で出る） |
+| 27 | Node.js を入れた直後の Claude Desktop（Windows）が、matomezu につながらない | トレイからも終えて、起動し直す | ○ | ○ | 無し（案内は出る） |
+| 28 | Windows の Codex は、終えてもプロセスが残る | codex app-server daemon stop | ○ | ○ | 無し |
+
+表に無い限界: シェルでの編集は、worktree 重複通知が見ない（M-0747 でユーザーが受け入れると決めた）。
+
+### 設定で避けられる許可（No 1〜5）
+
+2026-12-23 に、WSL の一時リポジトリの git worktree で、1 回だけ動かす形（codex exec・agy -p・claude -p）で試した。会話を開いた画面と、デスクトップ版では試していない。
+
+| AI のプログラム | git のコマンド | MCP 公開ツール |
+|---|---|---|
+| Claude Code 2.1.356 | Auto モードで git commit が通る。手動では断られ、permissions.allow の `Bash(git commit *)` で通る | Auto モードで、書き込む偽の MCP のツールが通る。手動では断られ、`mcp__<サーバー>__*` で通る |
+| Codex 0.179.0 | サンドボックスは .git を読み取り専用にするので、許可が無いと落ちる。`approvals_reviewer = "auto_review"` か、rules の `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` で通る。switch・fetch も同じ書き方で通る | 偽の MCP の書き込むツールは、利用者に聞く設定では止まり、`default_tools_approval_mode = "approve"` か自動の判定で通る。プラグインの MCP では config.toml の `[plugins."matomezu@matomezu".mcp_servers.matomezu]` のキーで、`matomezu plugin install codex`・`matomezu update` が訊いてから書く（WSL の一時の CODEX_HOME で、断る・許す・2 度目は訊かない・外すと消える、を確かめた） |
+| Antigravity CLI 1.6.2 | 既定の Auto では git tag と git commit が通る。accept-edits では git tag が断られ、`command(git tag)` で通る。add・commit・switch・fetch も `command(git …)` の許可がある設定で通った | 公式の説明では Auto でも聞く。`mcp(matomezu_matomezu/<ツール>)` を許す（M-0779） |
+| opencode v2 | 公式の説明では、初めから全部許す。試していない | 同左 |
+
+#### 推奨設定
+
+Auto の形を基本にし、全部を許す形（Claude Code の bypassPermissions、Codex の danger-full-access、Antigravity の Turbo）は勧めない。git で許してよいと勧めるのは add と commit だけ。
+
+| AI のプログラム | 基本 | MCP 公開ツール | git（Auto を使わない人だけ） |
+|---|---|---|---|
+| Claude Code | ~/.claude/settings.json の `permissions.defaultMode` を `"auto"`（会話の中なら Shift+Tab） | Auto なら足す物は無い。使わないなら `permissions.allow` に `mcp__plugin_matomezu_matomezu__*` | `permissions.allow` に `Bash(git add *)`・`Bash(git commit *)` |
+| Codex | ~/.codex/config.toml の最上段に `approvals_reviewer = "auto_review"` | `matomezu plugin install codex` の問いに y | ~/.codex/rules/default.rules に `prefix_rule(pattern=["git", ["add", "commit"]], decision="allow")` |
+| Antigravity | デスクトップ版は Settings > Permissions の Auto、CLI は既定の auto | `matomezu plugin install antigravity` の問いに y | 許可に `command(git add)`・`command(git commit)`。CLI は ~/.gemini/antigravity-cli/settings.json の `permissions.allow` |
+| opencode | 初めの設定のまま（全部許す） | 同左 | 同左 |
+
+push・switch・fetch は、次の事を伝えたうえで利用者の判断にゆだねる:
+
+- push: 外に出る。強制の push も同じ頭の並びなので通る
+- switch: `--discard-changes` を付けると、コミットしていない変更が消える
+- fetch: 手元のファイルは変えないが、サンドボックスの外でネットワークに出る
+
+#### 分かっている限り
+
+- つなげたコマンドは、全部が許されていないと止まる（`git add … && git commit …` は通り、`touch … && git add … && git commit …` は Codex・Antigravity とも止まった）
+- Codex のルールは頭からの一致なので、`git -C <フォルダ> commit` には当たらない。ルールで許したコマンドはサンドボックスの外で動く
+- Claude Code の Auto モードは、強制の push や git reset --hard などを断る。`autoMode.allow` は利用者の設定（~/.claude/settings.json）だけから読まれ、`"$defaults"` を入れないと既定の許しが消える（公式の説明）
+- Antigravity の優先は Deny > Ask > Allow。Windows ではコマンドの許可が全文の一致か正規表現でしか効かない（公式の説明）
 
 ## ファイアウォールと LAN
 

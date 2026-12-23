@@ -1,0 +1,38 @@
+/* 「箱か絵を選ぶ」のダイアログ: 箱とシェイプの格子（下に続くサービスアイコンの格子と同じ形） */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 4px;
+  max-height: min(230px, 30vh);
+  overflow-y: auto;
+  margin-bottom: 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  padding: 6px 2px;
+}
+.cell {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  padding: 5px 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.cell:hover {
+  background: var(--skin-btn-hover);
+}
+.cell[aria-pressed="true"] {
+  border-color: var(--skin-accent);
+  background: var(--skin-btn-hover);
+}
+.cell:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: -2px;
+}

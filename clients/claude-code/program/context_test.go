@@ -135,7 +135,7 @@ func TestAutoCompactWindow(t *testing.T) {
 	}
 }
 
-// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルと読めない記録は agentio.NoContextUse
+// 上限は自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルは指定か共通の目安。読めない記録は agentio.NoContextUse
 func TestReadContextUse(t *testing.T) {
 	config, project := t.TempDir(), t.TempDir()
 	path := writeTranscript(t, lines(userLine, plainLine))
@@ -157,7 +157,10 @@ func TestReadContextUse(t *testing.T) {
 		t.Errorf("off: %+v", got)
 	}
 	other := writeTranscript(t, lines(strings.Replace(plainLine, "claude-opus-5-5", "gpt-6-sol", 1)))
-	if got := ReadContextUse(other, project, config, noEnv); got != agentio.NoContextUse {
+	if got := ReadContextUse(other, project, config, noEnv); got.AIScale != 300000 {
+		t.Errorf("unknown model with override: %+v", got)
+	}
+	if got := ReadContextUse(other, project, config, off); got != (agentio.ContextUse{Used: 112000, AIScale: 250000}) {
 		t.Errorf("unknown model: %+v", got)
 	}
 	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agentio.NoContextUse {

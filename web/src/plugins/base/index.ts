@@ -590,6 +590,7 @@ export {
 } from "./answer-sheet"
 export {
   ART_LOOK,
+  ART_TOKENS,
   type ArtProps,
   defineArt,
   type FigureLayout,
@@ -823,6 +824,8 @@ export {
   CHILD_AREA,
   childOrigin,
   commitChildren,
+  edgePoint,
+  edgesFit,
   endOwners,
   evenGap,
   extentOf,
@@ -856,6 +859,7 @@ export {
   NO_SHAPE_DEF,
   NO_SIZE,
   NO_SPOT,
+  nearestEdge,
   newClash,
   nextItemId,
   PLACE_OFFSET,
@@ -886,6 +890,7 @@ export {
   segmentThroughRect,
   settleChildren,
   settledShape,
+  settleEdges,
   shapeContentOf,
   shapeDefOf,
   shapeDialogsOf,
