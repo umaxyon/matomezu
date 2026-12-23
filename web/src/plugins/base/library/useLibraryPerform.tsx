@@ -3,9 +3,8 @@
 import { useCatalog } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { refusalMessage } from "../utils"
 import { whenAnswered } from "../utils/performed"
-import { titleTaken } from "../utils/refusal"
+import { libraryRefusalToast } from "./refused-toast"
 
 export function useLibraryPerform(): (
   action: string,
@@ -20,14 +19,7 @@ export function useLibraryPerform(): (
     // 常駐へ送ったなら、答えを待たずに then を呼ぶ（断られたら、断りのトーストで知らせる）
     if (done.ok) then?.()
     whenAnswered(done, settled => {
-      if (settled.ok) return
-      if (titleTaken(settled))
-        showToast({
-          kind: "warn",
-          message: kit.message(refused),
-          detail: { message: kit.message("The name is taken") },
-        })
-      else showToast({ kind: "warn", message: refusalMessage(catalog, settled, kit.message(refused)) })
+      if (!settled.ok) showToast(libraryRefusalToast(catalog, settled, kit.message(refused)))
     })
   }
 }
