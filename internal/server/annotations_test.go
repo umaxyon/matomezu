@@ -14,7 +14,7 @@ import (
 )
 
 // boxed は、箱 a を 1 つ置いたブック b1
-const boxed = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}]}`
+const boxed = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","defVersions":{"@matomezu/drawing:drawing":2},"items":[{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}]}`
 
 // aiRoom は、joinedAIForTest（writerAI）の AI が入るワークルームの id。伝言とマークの送り先に使う
 const aiRoom = "e2e-room"
