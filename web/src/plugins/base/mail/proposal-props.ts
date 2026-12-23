@@ -25,8 +25,9 @@ export type Snapshot = z.output<typeof SnapshotSchema>
 export const ProposalSchema = z.strictObject({
   title: z.string().trim().min(1).max(80), // 題（一覧・しおり・郵便箱の画面の見出し）
   body: z.string().max(4000), // 本文（AI が書いた変更の説明。空でもよい）
-  book: z.string().min(1), // 変えるブック
-  page: z.string().min(1).optional(), // 変えるページ（許可スコープ。ページを持たないブックや、いくつものページを変えるなら無い）
+  // 変えるブック。無ければ、ページ page 1 枚への変更（そのページがどこに在るかによらない。book か page のどちらかは在る）
+  book: z.string().min(1).optional(),
+  page: z.string().min(1).optional(), // 変えるページ（許可スコープ。book が在って、ページを持たないか、いくつものページを変えるなら無い）
   changes: ChangesSchema, // 乗せたアクション（順に行う）
   snapshot: SnapshotSchema, // 当たる物の、送った時の自分の値（物のある所〈ページの id か、ブックの id〉→ 物の id → 値）
   defVersions: z.record(z.string(), z.number().int().min(1)).optional(), // 変えるページの物の定義の、送った時の版（定義の id → 版。今の版と違えば、この提案は使えない）
@@ -35,6 +36,9 @@ export const ProposalSchema = z.strictObject({
   changed: z.array(z.string()).optional(), // 失敗したときの、変わった・無くなった物の id
 })
 export type ProposalProps = z.output<typeof ProposalSchema>
+
+// 提案 p が変える物の id: ブックか、（ブックを言わなければ）ページ
+export const proposedEntry = (p: { book?: string; page?: string }): string => p.book ?? p.page ?? ""
 
 // 利用者に許しを求める提案（利用者限定の提案対象。proposable.ts）が乗せる、利用者だけのアクション 1 つ: アクションと引数と、レコードが対象なら宛先のレコード
 export const AskedSchema = z.strictObject({
@@ -101,7 +105,10 @@ export const outdated = (catalog: CoreCatalog, defVersions: ProposalProps["defVe
 // 提案 p が、反映も失敗もせず、断られてもいないか
 export const unsettled = (p: AnyProposal): boolean => !p.appliedAt && !p.failedAt && !(isAsk(p) && p.declinedAt)
 
-export const AnyProposalSchema = z.union([ProposalSchema, AskSchema])
+export const AnyProposalSchema = z.union([
+  ProposalSchema.refine(p => p.book !== undefined || p.page !== undefined),
+  AskSchema,
+])
 
 // 郵便 mail の変更提案の中身（変更提案郵便でない・形が合わない郵便なら undefined。郵便箱には形の合わない郵便も残る）
 export const proposalOf = (mail: Mail | undefined): AnyProposal | undefined =>

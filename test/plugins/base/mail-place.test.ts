@@ -7,8 +7,9 @@ import { HOME_ID, type Library, pageMetaRowOf } from "../../../web/src/core/fold
 import type { Records } from "../../../web/src/core/records"
 import { addPageIn, createBookIn } from "../../../web/src/plugins/base"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
-import { GONE, mailPlace } from "../../../web/src/plugins/base/mail/place"
-import { drawingPage, testBook } from "../../lineup"
+import { MailSchema, type StagePlace } from "../../../web/src/plugins/base/mail/mail"
+import { GONE, mailPlace, openToOf } from "../../../web/src/plugins/base/mail/place"
+import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { libraryWith, newStore } from "../../support"
 
 // レコードの表を足した書庫 l（records が無ければ、レコードを持たない）
@@ -90,4 +91,40 @@ test("レコードを指す郵便は、その種類のそのレコードがレ�
   expect(mailPlace(mail({ kind: "@x/a:ticket", id: "t1" }), library)).toEqual({ kind: "@x/a:ticket", id: "t1" })
   expect(mailPlace(mail({ kind: "@x/a:ticket", id: "t2" }), library)).toBe(GONE)
   expect(mailPlace(mail({ kind: "@x/a:other", id: "t1" }), library)).toBe(GONE)
+})
+
+test("ブックの外のページとバインダも行き先になる。ページを指す郵便は、ページが今在る所（ブック・外のバインダ・外の 1 枚）を行き先にする", () => {
+  const binder = testBinder("n1", "束", SLIDE, testPage(SLIDE, "s1", { title: "1" }))
+  const l = withRecords(
+    libraryWith(
+      [testBook("b1", "本", [drawingPage("p1", { title: "1" })])],
+      [drawingPage("o1", { title: "外" }), binder],
+    ),
+  )
+  const at = (to: Mail["to"]) => mailPlace(mail(to), l)
+  expect(at({ page: "o1" })).toEqual({ page: "o1" })
+  expect(at({ book: "b1", page: "o1" })).toEqual({ page: "o1" })
+  expect(at({ page: "p1" })).toEqual({ book: "b1", page: "p1" })
+  expect(at({ page: "s1" })).toEqual({ book: "n1", page: "s1" })
+  expect(at({ book: "n1" })).toEqual({ book: "n1" })
+  expect(at({ page: "o1", ids: ["gone"] })).toBe(GONE)
+  expect(at({ book: "n1", ids: ["gone"] })).toBe(GONE)
+  expect(at({ page: "nope" })).toBe(GONE)
+  expect(at({ book: "o1" })).toBe(GONE)
+  // 開く物: 外のページ・外のバインダ・ブック
+  const opens = (to: Mail["to"]) => openToOf(at(to) as StagePlace, l)
+  expect(opens({ page: "o1" })).toEqual({ to: "page", page: "o1" })
+  expect(opens({ page: "s1" })).toEqual({ to: "binder", binder: "n1" })
+  expect(opens({ page: "p1" })).toEqual({ to: "book", book: "b1" })
+})
+
+test("残した郵便の行き先は、書いた形のまま読める", () => {
+  const read = (to: unknown) => MailSchema.shape.to.parse(to)
+  for (const to of [
+    { book: "b1", page: "p1", ids: ["x"] },
+    { page: "p1", ids: ["x"] },
+    { page: "p1" },
+    { kind: "@x/a:ticket", id: "t1" },
+  ])
+    expect(read(to)).toEqual(to as never)
 })

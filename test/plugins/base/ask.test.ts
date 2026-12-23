@@ -150,9 +150,14 @@ test("頼めるのはワークルームの AI だけで、頼めない物・AI �
   expect(x.records(B("mail"))).toHaveLength(0)
 })
 
-test("頼める物は、決めたアクション 3 つと設定の項目 3 つだけ（増やすときは、利用者の確認や AI への制限を外す物でないことを確かめる）", () => {
+test("頼める物は、決めたアクション 4 つと設定の項目 3 つだけ（増やすときは、利用者の確認や AI への制限を外す物でないことを確かめる）", () => {
   const actions = [...CORE_CATALOG.actions.values()].filter(a => a.proposable)
-  expect(actions.map(a => a.id).sort()).toEqual([T("project-update"), T("story-prompt"), "@matomezu/workflow:save"])
+  expect(actions.map(a => a.id).sort()).toEqual([
+    B("entry-move-over"),
+    T("project-update"),
+    T("story-prompt"),
+    "@matomezu/workflow:save",
+  ])
   expect(actions.every(a => a.userOnly)).toBe(true)
   expect(
     proposableSettings(CORE_CATALOG)
@@ -325,6 +330,7 @@ test("AI に見せる一覧は、頼める物を行える物と分け、頼め�
   const ids = catalog.proposable.map(p => p.id).sort()
   expect(ids).toEqual(
     [
+      B("entry-move-over"),
       T("project-update"),
       T("story-prompt"),
       "@matomezu/workflow:save",

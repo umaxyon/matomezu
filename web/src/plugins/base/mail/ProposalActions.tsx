@@ -2,6 +2,7 @@
 // トーストで知らせて郵便は残す（直し終えてから押せる）。送ったあとに当たる物が変わっていた・変更が断られたなら、失敗したと残してトーストで知らせ、反映は押せなくなる。
 // 反映した・失敗した郵便は、ボタンを出さずに、その時刻を出す
 
+import { NO_OUTERMOST, outermostOf } from "../../../core/folders-tree"
 import { useMessages } from "../../../ui/i18n"
 import { useReadState } from "../../../ui/store-context"
 import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../ui/view-hooks"
@@ -10,8 +11,8 @@ import { kit } from "../kit"
 import { dateTimeText } from "../utils/shown-time"
 import { AskActions } from "./AskActions"
 import own from "./Mail.module.css"
-import { PROPOSAL_APPLY, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
-import { isAsk, outdated, type ProposalProps, proposalOf } from "./proposal-props"
+import { PROPOSAL_APPLY, PROPOSAL_APPLY_PAGE, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
+import { isAsk, outdated, type ProposalProps, proposalOf, proposedEntry } from "./proposal-props"
 import type { MailActionsProps } from "./slots"
 
 // 許しを求める提案は AskActions が描く。形の合わない郵便（郵便箱には残る）には、ボタンを出さない
@@ -27,14 +28,17 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
   const actions = useActions()
   const read = useReadState()
   const catalog = useCoreCatalog()
-  const applyArgs = {
-    ...(props.page ? { page: props.page } : {}),
+  const args = {
     changes: props.changes,
     snapshot: props.snapshot,
     ...(props.defVersions ? { defVersions: props.defVersions } : {}),
   }
-  // 反映を行えなければ（ブックのロック中など）、反映を押せなくする
-  const applicable = useAllowedOn(PROPOSAL_APPLY.id, applyArgs, { book: props.book }).ok
+  // 反映のアクションは、ブックへの提案と、ページだけを名指す提案で違う。行えなければ（ロック中など）、反映を押せなくする
+  const { book, page } = props
+  const onPage = useAllowedOn(PROPOSAL_APPLY_PAGE.id, args, { page: page ?? "" }).ok
+  const bookArgs = { ...(page ? { page } : {}), ...args }
+  const onBook = useAllowedOn(PROPOSAL_APPLY.id, bookArgs, { book: book ?? "" }).ok
+  const applicable = book ? onBook : onPage
   if (props.appliedAt)
     return (
       <p className={own.meta}>
@@ -53,7 +57,9 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
   // 反映と「反映した」は、待たずに続けて行う（同じアクションバルクなので、常駐は両方を 1 回で書くか、両方を断る。反映への常駐の答えは「反映した」の performConfirmed で待つ）。
   // ここはまだ反映も失敗もしていない郵便のときだけ描くので、反映が画面で通れば「反映した」も画面で通る
   const apply = async () => {
-    const applied = actions.perform(PROPOSAL_APPLY.id, applyArgs, { book: props.book })
+    const applied = book
+      ? actions.perform(PROPOSAL_APPLY.id, bookArgs, { book })
+      : actions.perform(PROPOSAL_APPLY_PAGE.id, args, { page: page ?? "" })
     const done = applied.ok
       ? await actions.performConfirmed(PROPOSAL_SETTLE.id, { outcome: "applied" }, { record: mail.id })
       : applied
@@ -66,10 +72,11 @@ function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) 
       })
       return
     }
-    // 郵便箱はステージの外なので、宛先のブックの中身は一時に取ってから比べる
-    actions.withContentsOf([props.book], () => {
-      const book = read().books[props.book]
-      const changed = book ? proposalChanged(book, props.snapshot) : snapshotIds(props.snapshot)
+    // 郵便箱はステージの外なので、宛先のブックかページの中身は一時に取ってから比べる
+    const outermost = outermostOf(read(), proposedEntry(props))
+    actions.withContentsOf(outermost === NO_OUTERMOST ? [] : [outermost.id], pageOf => {
+      const now = book ? read().books[book] : pageOf(page ?? "")
+      const changed = now ? proposalChanged(now, props.snapshot) : snapshotIds(props.snapshot)
       actions.perform(PROPOSAL_SETTLE.id, { outcome: "failed", changed }, { record: mail.id })
       actions.showToast({
         kind: "warn",

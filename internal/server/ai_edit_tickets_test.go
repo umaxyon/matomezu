@@ -446,3 +446,36 @@ func TestUnseenStaysAfterItsLostWasTold(t *testing.T) {
 		t.Fatalf("tickets after the second talked = %+v", list)
 	}
 }
+
+// ページだけを名指す変更提案郵便の AI 編集チケットは、失敗するとページの名前で AI に渡り、そのページを完全に消すと消える（ブックの外のページも、外のバインダの中のページも）
+func TestFailedProposalOfAPageIsToldByThePage(t *testing.T) {
+	t.Parallel()
+	s, hub := newServerOn(t, Options{Token: "secret"}, entriesStore(t))
+	ai := map[string]string{"Authorization": "Bearer secret"}
+	hub.mu.Lock()
+	err := hub.putTickets([]AIEditTicket{
+		{Key: "m1", Subject: mailKind, Book: "h1", At: "t", Failed: true, Changed: []string{"x"}},
+		{Key: "m2", Subject: mailKind, Book: "n1a", At: "t", Removed: "user"},
+	})
+	hub.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, got := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai)
+	for _, want := range []string{
+		`"failed":[{"book":"h1","title":"H1","key":"m1","changed":["x"]}]`,
+		`"removed":[{"book":"n1a","title":"A","key":"m2","cause":"user"}]`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("awaiting = %s; want %s", got, want)
+		}
+	}
+	for _, do := range []string{`{"action":"@matomezu/base:entry-trash","args":{"entry":"h1"},"lang":"ja"}`, `{"action":"@matomezu/base:entry-purge","args":{"entries":["h1"]},"lang":"ja"}`} {
+		if _, got := postPerform(t, s.URL, do); !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("%s = %s", do, got)
+		}
+	}
+	if list := tickets(hub); len(list) != 1 || list[0].Key != "m2" {
+		t.Fatalf("tickets after purging h1 = %+v; want only m2", list)
+	}
+}

@@ -27,7 +27,7 @@ export {
   proposableSettings,
   proposedChange,
 } from "./proposable"
-export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
+export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_APPLY_PAGE, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export {
   MAIL,
   MAIL_SENDER_SUBJECTS,

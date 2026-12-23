@@ -38,7 +38,7 @@ type AIEditTicket struct {
 	Lost    []LostIn `json:"lost,omitempty"`    // Act の物の、見られる前に消えた分（ステージエントリごと。窓が知らせた順）
 	Key     string   `json:"key,omitempty"`     // アクションが返した変え方で作った物の見分け（郵便の id など）
 	Subject string   `json:"subject,omitempty"` // アクションが返した変え方で作った物の、アクションの対象の種類（Key はこの種類の中で見分ける。空なら種類を問わない）
-	Book    string   `json:"book,omitempty"`    // アクションが返した変え方で作った物の、アクションが名指したブック
+	Book    string   `json:"book,omitempty"`    // アクションが返した変え方で作った物の、アクションが名指したブックかページ
 	At      string   `json:"at"`                // 変えた時点
 	Told    bool     `json:"told,omitempty"`    // 消えた・失敗したことを AI に渡した
 	Failed  bool     `json:"failed,omitempty"`  // アクションが返した変え方で失敗にした
@@ -117,14 +117,15 @@ func (h *Hub) workroomsGone(records []engine.RecordChange) map[string]bool {
 	return gone
 }
 
-// prunedTickets は、消すブック books（その中のページとフォルダの id と、消すブックの外のページ・バインダの id は gone）の分を AI 編集チケットの並び list から外す:
-// Key で見分ける物はそのブックの物を消し、Act の物は、まだ見られていない物の id と、見られる前に消えた分から、消す物の分を外す（何も残らない物は消す）。変えなければ false
-func prunedTickets(list []AIEditTicket, books, gone map[string]bool) ([]AIEditTicket, bool) {
+// prunedTickets は、AI 編集チケットの並びから、消す物の分を外す。Key で見分ける物は、名指したブックかページが消えたら（targets か gone に在れば）消し、
+// Act の物は、まだ見られていない物の id と、見られる前に消えた分から、消す物の分を外す（何も残らなければ消す）。変えなければ false。
+// targets は消すブックと消すページ、gone は消すブックの中のページとフォルダと、消すブックの外のページ・バインダの id
+func prunedTickets(list []AIEditTicket, targets, gone map[string]bool) ([]AIEditTicket, bool) {
 	out := make([]AIEditTicket, 0, len(list))
 	changed := false
 	for _, t := range list {
 		if t.Key != "" {
-			if books[t.Book] {
+			if targets[t.Book] || gone[t.Book] {
 				changed = true
 				continue
 			}
@@ -132,7 +133,7 @@ func prunedTickets(list []AIEditTicket, books, gone map[string]bool) ([]AIEditTi
 			continue
 		}
 		unseen := slices.DeleteFunc(slices.Clone(t.Unseen), func(id string) bool { return gone[id] })
-		lost := slices.DeleteFunc(slices.Clone(t.Lost), func(l LostIn) bool { return books[l.Entry] || gone[l.Entry] })
+		lost := slices.DeleteFunc(slices.Clone(t.Lost), func(l LostIn) bool { return targets[l.Entry] || gone[l.Entry] })
 		if len(unseen) == len(t.Unseen) && len(lost) == len(t.Lost) {
 			out = append(out, t)
 			continue
@@ -269,20 +270,20 @@ func (h *Hub) TellUndone(workroom string) ([]aiwire.UndoneTicket, error) {
 	return out, nil
 }
 
-// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中の物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
 func (h *Hub) TellFailed(workroom string) ([]aiwire.FailedTicket, error) {
 	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Failed }, func(t AIEditTicket, title string) aiwire.FailedTicket {
 		return aiwire.FailedTicket{Book: t.Book, Title: title, Key: t.Key, Changed: append([]string{}, t.Changed...)}
 	})
 }
 
-// tellTickets は、AI 編集チケットのうち、want に当たり、ゴミ箱の中に無いブックの物を、ワークルーム workroom の AI に渡す形 as（title はブックの名前）にして返し、渡した印を付ける（TellFailed・TellRemoved の中身）
+// tellTickets は、AI 編集チケットのうち、want に当たり、ゴミ箱の中に無い物を、ワークルーム workroom の AI に渡す形 as（title はブックかページの名前）にして返し、渡した印を付ける（TellFailed・TellRemoved の中身）
 func tellTickets[T any](h *Hub, workroom string, want func(AIEditTicket) bool, as func(t AIEditTicket, title string) T) ([]T, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := []T{}
 	err := h.tell(workroom, func(t AIEditTicket) bool {
-		title, ok := h.titleOfToldBook(t.Book)
+		title, ok := h.titleOfStageEntry(t.Book)
 		if !want(t) || !ok {
 			return false
 		}
@@ -295,7 +296,7 @@ func tellTickets[T any](h *Hub, workroom string, want func(AIEditTicket) bool, a
 	return out, nil
 }
 
-// TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+// TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中の物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
 func (h *Hub) TellRemoved(workroom string) ([]aiwire.RemovedTicket, error) {
 	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Removed != "" }, func(t AIEditTicket, title string) aiwire.RemovedTicket {
 		return aiwire.RemovedTicket{Book: t.Book, Title: title, Key: t.Key, Cause: t.Removed}
