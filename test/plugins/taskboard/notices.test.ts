@@ -175,3 +175,36 @@ test("今の作業がこのチケットだったワークルームを担当か�
   expect(texts).toHaveLength(1)
   expect(texts[0]).not.toContain("taken off the assignees")
 })
+
+test("試験用プロジェクトのチケットの事は、担当の AI にだけ知らせ、管理者には知らせない。引継ぎ対象チケットにもしない", () => {
+  const b = board()
+  const r = b.room("r")
+  const admin = b.room("admin")
+  b.user("@matomezu/base:admin-set", { workroom: admin })
+  const made = b.user("project-add", { name: "試験", trial: true }).result as {
+    project: string
+    lanes: { id: string }[]
+  }
+  const lane = made.lanes[1]?.id
+  const added = b.user("ticket-add", { project: made.project, name: "t", lane, assignees: [r] })
+  expect(to(added, r)).toEqual([expect.stringContaining("Your current work is now")])
+  expect(to(added, admin)).toEqual([])
+  // 完了: 担当には作業が無くなった事だけ（引継ぎの文は無い）、管理者にはリリースノートの知らせも無い
+  const ended = b.user("ticket-complete", {}, { record: added.result.ticket as string })
+  expect(to(ended, r)).toEqual([expect.stringContaining("no current work now")])
+  expect(to(ended, r)[0]).not.toContain("Do not start other work")
+  expect(to(ended, admin)).toEqual([])
+  // 試験の作業から、ふつうの作業に替わったときは、管理者には空きから替わったと知らせる
+  const again = b.user("ticket-add", { project: made.project, name: "t2", lane, assignees: [r] }).result
+    .ticket as string
+  const real = b.ticket({ lane: "Doing", assignees: [r] })
+  const switched = b.act(ai(r), "ticket-start", {}, { record: real })
+  expect(to(switched, admin)).toEqual([expect.stringContaining("r: its current work is now T-0001 t.")])
+  expect(again).not.toBe(real)
+})
+
+test("試験用プロジェクトは、利用者の画面だけが作れる", () => {
+  const b = board()
+  const r = b.room("r")
+  expect(() => b.act(ai(r), "project-add", { name: "x", trial: true })).toThrow("only for the user's screen")
+})

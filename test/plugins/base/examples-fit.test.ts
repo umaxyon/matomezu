@@ -1,4 +1,4 @@
-// 作例の文字は、選べるどの言語でも全部見える: … で切れる所が無く、リストは行が全部入る高さを持ち、レーダーチャートの軸の名前が入り、物どうしが重ならない
+// 作例の文字は、選べるどの言語でも全部見える: … で切れる所が無く、リストは行が全部入る高さを持ち、レーダーチャートの軸の名前が入り、置いたアイテムどうしが重ならない
 // （訳の長さは言語で違うので、言語を足したときや作例を変えたときに、はみ出した物をここで見つける）
 import { expect, test } from "bun:test"
 import "../../../web/src/engine/engine"
@@ -18,9 +18,10 @@ for (const lang of CORE_CATALOG.languages.keys())
     const cut: unknown[] = []
     for (const example of examplesOf(CORE_CATALOG)) {
       const page = examplePage(CORE_CATALOG, example, lang) as unknown as ItemPage
-      if (!page.items) continue
+      // 切れは、置いたアイテムの無いページ（スライドなど）でも確かめる
       const truncated = aiTruncatedOfPage(CORE_CATALOG, page)
       if (truncated !== NO_AI_TRUNCATED) cut.push(...truncated.map(t => [example.def.id, t.id, t.parts]))
+      if (!page.items) continue
       cut.push(...itemAiOverlaps(CORE_CATALOG, page).map(o => [example.def.id, "overlap", o]))
       for (const item of page.items as unknown as { id: string; item: string; w: number; h: number }[]) {
         if (item.item !== LIST) continue

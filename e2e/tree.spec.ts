@@ -275,6 +275,42 @@ test("節のメニューの「節の色」で、節のすぐ下に色のスタ�
   await expect.poll(() => rootEl.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(before)
 })
 
+test("節の色の「好きな色」のテキストForm に打って、そのままスタンドの外を押すと、打った色で塗って閉じる。打たなければ、テキストForm に焦点があっても塗らない", async ({
+  page,
+}) => {
+  await treeBook(page)
+  const rootEl = paper(page).locator('[data-root="true"]')
+  const fill = () => rootEl.evaluate(el => getComputedStyle(el).backgroundColor)
+  const stand = page.getByRole("group", { name: "節の色" })
+  const openMenu = async () => {
+    await rootEl.click({ button: "right" })
+    await page
+      .getByRole("menu")
+      .getByRole("menuitem", { name: /^節の色/ })
+      .click()
+  }
+  const openText = async () => {
+    await openMenu()
+    await stand.getByRole("button", { name: "好きな色" }).click()
+    await stand.getByRole("textbox").click()
+  }
+  const pressOutside = async () => {
+    const p = await paperAt(page)
+    await page.mouse.click(p.x + 10, p.y + 10)
+    await expect(stand).toHaveCount(0)
+  }
+  await openText()
+  await stand.getByRole("textbox").fill("#ff0000")
+  await pressOutside()
+  await expect.poll(fill).toBe("rgb(255, 0, 0)")
+  await openMenu()
+  await stand.getByRole("button", { name: "テーマの色 2" }).click()
+  await openText()
+  await pressOutside()
+  await openMenu()
+  await expect(stand.getByRole("button", { name: "テーマの色 2" })).toHaveAttribute("aria-pressed", "true")
+})
+
 test("節をその場で書いている間は、AI がその節を変えると断られ（being-edited）、確定すると変えられる", async ({
   page,
 }) => {

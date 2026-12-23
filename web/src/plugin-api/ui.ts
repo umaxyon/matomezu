@@ -70,6 +70,7 @@ export {
 } from "../ui/screen-hooks"
 export type { EnabledPlugin, HostRequest } from "../ui/store-context"
 export { useLayoutWarnings } from "../ui/store-context"
+export { useRecordedCalls, useTendedRecords, useTendRecords } from "../ui/tending-hooks"
 export { TokenScope, themeVars, useTokenScope } from "../ui/theme-vars"
 export { useHoldUnfinished, useUnfinishedText } from "../ui/unfinished-hooks"
 export type { AnnotationActionId, PageActionId, PerformInStage } from "../ui/view-hooks"

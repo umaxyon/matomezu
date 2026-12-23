@@ -290,12 +290,12 @@ const UI_EXPORTS = uiExports()
       ),
     )
 
-// 残したフォルダの行の全部（書庫ホーム・フォルダ・ブック・バインダ）とページの行の id の全部が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていれば空の文字列を返す
+// 残したフォルダの行の全部（書庫ホーム・フォルダ・ブック・バインダ。行の鍵で受ける）とページの行の id の全部が木の決まりを守るかを確かめ、破れていれば warning（W030）の 1 行を、守っていれば空の文字列を返す
 // （常駐が一覧に持つ。データには手を付けない）
-;(globalThis as { matomezuCheckLibrary?: (folders: string, pages: string) => string }).matomezuCheckLibrary = (
-  folders,
+;(globalThis as { matomezuCheckLibrary?: (folderKeys: string, pages: string) => string }).matomezuCheckLibrary = (
+  folderKeys,
   pages,
-) => checkLibraryLine(folders, pages)
+) => checkLibraryLine(folderKeys, pages)
 
 // 残したアノテーションを今の機能台帳で確かめ、効かないもの（種類が無い W018・形が合わない W019）の warning の 1 行ずつを返す（常駐がログに書く）。
 // 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのページのアノテーションは確かめない

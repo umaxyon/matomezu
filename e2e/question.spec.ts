@@ -131,3 +131,60 @@ test("ステージが狭く列が左に寄っても、［答えずに閉じる�
   expect(c.y < s.y + s.height && s.y < c.y + c.height).toBe(true)
   expect(c.x).toBeGreaterThanOrEqual(s.x + s.width)
 })
+
+test("サブミットは、常駐が答えるまで「送っています」を出し、断られたら「送れませんでした」に替わる。もう一度サブミットすると回答済みになる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: {
+      title: "配置の相談",
+      questions: [
+        {
+          title: "配置の問い",
+          question: "どちらに置きますか",
+          choices: { pick: "one", options: [{ label: "左" }, { label: "右" }] },
+        },
+      ],
+    },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  await page.getByText("左", { exact: true }).first().click()
+  await page.getByRole("button", { name: "次へ", exact: true }).click()
+
+  // 1 度目だけ、無いシートに替えて常駐に断らせる。どちらも、放すまで常駐へ送らない
+  let refuse = true
+  const held: (() => void)[] = []
+  const release = async (nth: number) => {
+    await expect.poll(() => held.length).toBe(nth) // 送った物が届いて止まるのを待ってから放す
+    held[nth - 1]?.()
+  }
+  await page.route("**/api/perform", async route => {
+    const body = route.request().postData() ?? ""
+    if (!body.includes("answer-sheet-settle")) return route.continue()
+    await new Promise<void>(go => {
+      held.push(go)
+    })
+    const sent = refuse ? body.replace('"outcome":"submitted"', '"outcome":"submitted","sheet":"nope"') : body
+    refuse = false
+    await route.continue({ postData: sent })
+  })
+  const sending = page.getByText("送っています", { exact: true })
+  const answered = page.getByText("回答済み", { exact: true })
+  await page.getByRole("button", { name: "サブミット", exact: true }).click()
+  await expect(sending).toBeVisible()
+  await expect(answered).toHaveCount(0)
+  await release(1)
+  await expect(page.getByText("送れませんでした", { exact: true })).toBeVisible()
+  await expect(page.getByText("選んだ答えは残っています")).toBeVisible()
+  await expect(answered).toHaveCount(0)
+
+  await page.getByRole("button", { name: "もう一度サブミット" }).click()
+  await expect(sending).toBeVisible()
+  await release(2)
+  await expect(answered).toBeVisible()
+  await expect(page.getByRole("button", { name: "閉じる", exact: true })).toBeVisible()
+})

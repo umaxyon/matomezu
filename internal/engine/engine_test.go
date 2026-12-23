@@ -840,8 +840,13 @@ module.exports.default = {
 	if err != nil || out.OK || out.Reason != "refused" || !strings.Contains(out.Detail, "timed out after 1 seconds") {
 		t.Fatalf("Perform = %+v, %v", out, err)
 	}
-	if out, err := e.Perform(place("p9")); err != nil || !out.OK {
+	// 打ち切ったあとの答えは、新しいエンジンと同じ（行の本文は鍵で引くので、途中で止まっても覚えが食い違わない）
+	out, err = e.Perform(place("p9"))
+	if err != nil || !out.OK {
 		t.Fatalf("Perform after a timeout = %+v, %v", out, err)
+	}
+	if fresh, err := newEngine(t).Perform(place("p9")); err != nil || !reflect.DeepEqual(out, fresh) {
+		t.Fatalf("Perform after a timeout = %+v, a new engine = %+v, %v", out, fresh, err)
 	}
 	for _, sec := range []int{-1, 61} {
 		spin.TimeoutSec = sec

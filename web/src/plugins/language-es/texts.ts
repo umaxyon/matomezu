@@ -21,6 +21,7 @@ import { ES_LINE } from "./line"
 import { ES_LIST } from "./list"
 import { ES_MANUAL } from "./manual"
 import { ES_MARKDOWN } from "./markdown"
+import { ES_MODEL_TRIAL } from "./model-trial"
 import { ES_NETWORK } from "./network"
 import { ES_PAPER } from "./paper"
 import { ES_PROJECT_GLOSSARY } from "./project-glossary"
@@ -78,6 +79,7 @@ export const ES_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ES_EMOJI,
   ...ES_TOUR,
   ...ES_FAVORITES,
+  ...ES_MODEL_TRIAL,
   "@matomezu/language-de:German": "Alemán",
   "@matomezu/language-de:Shows the screen in German": "Muestra la pantalla en alemán",
   "@matomezu/language-ko:Korean": "Coreano",

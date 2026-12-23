@@ -133,6 +133,9 @@ export function recordNoteLocksOf(state: MatomezuState): Record<string, Record<s
 export const bookNoteLocksOf = (state: MatomezuState): Record<string, string[]> =>
   groupLocks(state, l => ("book" in l ? l.book : undefined))
 
+// この窓が進めているレコード（useTendRecords）の id の並び（重なりを除く）
+export const tendingOf = (state: MatomezuState): string[] => [...new Set(Object.values(state.tending).flat())]
+
 // 利用者が直している物を、keyOf が答えた id ごとに、直している物の id の並び（重なりを除く）にまとめる（答えない物は入れない）
 function groupLocks(
   state: MatomezuState,

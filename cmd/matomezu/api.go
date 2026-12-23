@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,7 +94,7 @@ func (a *httpAPI) do(method, path string, body []byte, header http.Header) (json
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	out, reply, stale, err := send(a.s, method, path, body, header)
-	if stale {
+	if stale && path != aiwire.RefusedPath { // MCP の中で断った知らせのためには、常駐を立て直さない
 		s, rerr := a.reconnect()
 		if rerr != nil {
 			return nil, nil, errors.Join(err, rerr)
@@ -183,4 +184,24 @@ func request(s *home.Server, method, path string, body []byte, timeout time.Dura
 		req.Header.Set("Content-Type", "application/json")
 	}
 	return (&http.Client{Timeout: timeout}).Do(req)
+}
+
+// waitFor は合言葉を付けて常駐の API を 1 度呼び、ctx が終わるまで答えを待つ（長く待つ口に使う。終わったら接続を切るので、常駐も待つのをやめる）
+func waitFor(ctx context.Context, s *home.Server, method, path string, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, s.URL+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.Token)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	out, err := io.ReadAll(res.Body)
+	if err == nil && res.StatusCode != http.StatusOK {
+		err = errors.New(res.Status)
+	}
+	return out, err
 }

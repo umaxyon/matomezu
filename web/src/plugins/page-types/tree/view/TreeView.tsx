@@ -23,16 +23,7 @@ import {
   useStage,
   useStageArea,
 } from "../../../../plugin-api/ui"
-import {
-  growOf,
-  NO_DRAFT,
-  NO_GROW,
-  NO_HOLDER,
-  pageContext,
-  refusalMessage,
-  settingValue,
-  whenPerformed,
-} from "../../../base"
+import { growOf, NO_DRAFT, NO_GROW, NO_HOLDER, pageContext, settingValue, whenPerformed } from "../../../base"
 import {
   NO_SWATCHES,
   NO_WRITING,
@@ -54,6 +45,7 @@ import {
   useSwatches,
 } from "../../../base/ui"
 import { NODE_ADD, NODE_MOVE, NODE_UPDATE } from "../actions"
+import { fitRefusal } from "../commands"
 import { dropAt, subtreeIds } from "../drag"
 import {
   ADDED_EDIT,
@@ -160,8 +152,7 @@ const TreeBody = memo(function TreeBody({
   const editable = useAllowed(NODE_UPDATE.id, where).ok
   const addable = useAllowed(NODE_ADD.id, where).ok
   // 画面からの足す・書き換えが断られた（画面が渡すページと節はあるので、認可ステップが止めたのでなければ、断られるのは紙に入らないとき）
-  const refused = (done: Parameters<typeof refusalMessage>[1]) =>
-    showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Does not fit on the paper")) })
+  const refused = (done: Parameters<typeof fitRefusal>[1]) => showToast(fitRefusal(catalog, done))
   const openNodeMenu = useContextMenu(NODE_CONTEXT)
   const root = treeRootOf(page)
   const grow = settingValue(catalog, page ?? NO_HOLDER, GROW)

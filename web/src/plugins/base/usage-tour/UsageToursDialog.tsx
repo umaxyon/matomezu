@@ -1,14 +1,16 @@
-// 使い方のツアーのダイアログ: 並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
+// 使い方のツアーのダイアログ: 先頭にほかのプラグインがスロット usage-tour-rows に置いた行、その下に、並びの番号の順に、使い方のツアーの題とスポットの数と［始める］を並べる。
 // ［始める］はダイアログを閉じて、その場でツアーを始める（案内する画面は、スポットが窓に出す）
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
+import { Slot } from "../../../ui/Slot"
 import { useCatalog } from "../../../ui/store-context"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMakesTourData, useStartTourValue } from "./start"
+import { UsageTourRow } from "./UsageTourRow"
 import styles from "./UsageTours.module.css"
-import { isSceneTour, usageToursOf, WITHOUT_TOUR_DATA } from "./usage-tour"
+import { isSceneTour, USAGE_TOUR_ROWS, usageToursOf, WITHOUT_TOUR_DATA } from "./usage-tour"
 
 export function UsageToursDialog({ onClose }: DialogProps) {
   const t = useMessages(kit)
@@ -28,25 +30,23 @@ export function UsageToursDialog({ onClose }: DialogProps) {
   }
   return (
     <Dialog title={t("Usage tours")} width={420} onClose={onClose}>
-      {tours.length === 0 ? (
-        <p>{t("No usage tours")}</p>
-      ) : (
-        <ul className={styles.list}>
-          {tours.map(tour => (
-            <li key={tour.id} className={styles.row}>
-              <span>
-                {t(tour.title)}{" "}
-                <span className={styles.count}>
-                  {isSceneTour(tour.data)
-                    ? t("{count} scenes", { count: tour.data.scenes.length })
-                    : t("{count} spots", { count: tour.data.spots.length })}
-                </span>
-              </span>
-              <ActionButton onClick={() => start(tour.id)}>{t("Start the tour")}</ActionButton>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className={styles.list}>
+        <Slot name={USAGE_TOUR_ROWS} props={{}} />
+        {tours.map(tour => (
+          <UsageTourRow
+            key={tour.id}
+            title={t(tour.title)}
+            note={
+              isSceneTour(tour.data)
+                ? t("{count} scenes", { count: tour.data.scenes.length })
+                : t("{count} spots", { count: tour.data.spots.length })
+            }
+          >
+            <ActionButton onClick={() => start(tour.id)}>{t("Start the tour")}</ActionButton>
+          </UsageTourRow>
+        ))}
+      </ul>
+      {tours.length === 0 && <p>{t("No usage tours")}</p>}
     </Dialog>
   )
 }

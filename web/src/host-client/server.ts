@@ -31,11 +31,13 @@ import { restoreCounters, restoreRecords, withCounters, withRecords } from "../c
 import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
+  AiProgram,
   HostPeers,
   HostPlugins,
   HostStatus,
   InstallOrigin,
   PendingMessage,
+  PermissionAsk,
   UpdateStatus,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
@@ -45,6 +47,7 @@ import type { HostClient, Loaded } from "./client"
 import { createHolding, type HoldAnswer } from "./hold"
 import { createLinkWatch } from "./link-watch"
 import { browserNet, type Events, type Net } from "./net"
+import { type RecordedCalls, withCall, withoutCalls, withReadCalls } from "./recorded-calls"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import { serverRequests } from "./server-requests"
 import {
@@ -61,9 +64,12 @@ import {
   ParticipantLiveSchema,
   ParticipantReadySchema,
   PENDING_MESSAGES,
+  PERMISSION_ASKS,
   PluginsSchema,
   RecordAnnotationsSchema,
+  RecordedCallSchema,
   ShowSchema,
+  TendedRecordsSchema,
   TouchedSchema,
   UpdateStatusSchema,
 } from "./server-schemas"
@@ -74,6 +80,7 @@ import {
   recordLocksOf,
   recordNoteLocksOf,
   showIn,
+  tendingOf,
   viewOf,
 } from "./server-view"
 
@@ -118,13 +125,17 @@ export function serverClient(net: Net = browserNet): HostClient {
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
   let participantCalls: Record<string, string> = {} // 参加者の id → 最後に呼ばれた時刻
+  let permissionAsks: readonly PermissionAsk[] | undefined // 画面で答えられる許可の問い（知らされた物。つなぐときに入れる）
   let pendingMessages: readonly PendingMessage[] | undefined // 承認待ちの AI 間メッセージ（知らされた物。つなぐときに入れる）
   let updateStatus: UpdateStatus | undefined // 新しい版の確かめの結果（読んだか知らされた物）
   let hostStatus: HostStatus | undefined // ホストどうしの入口の様子（読んだか知らされた物）
+  let aiPrograms: readonly AiProgram[] | undefined // 部品を配る AI のプログラム（読んだ物）
   let hostPeers: HostPeers | undefined // ほかのホストの様子（読んだか知らされた物）
   let hostPlugins: HostPlugins | undefined // このホストのプラグインの版（読んだ物。常駐が組まなければ無い）
   let participantReady: string[] = [] // 準備中でない参加者の id（増えるだけ）
   let participantLive: Record<string, ParticipantLive> = {} // 参加者の id → 様子（モデル・ブランチ・起こす知らせの通り道・コンテキストの量・会話を空にできるという名乗り。どれも無い参加者は持たない）
+  let tendedRecords: readonly string[] = [] // どこかの窓が進めているレコードの id
+  let recordedCalls: RecordedCalls = {} // 役 recorded-calls のレコードの id → 呼び出しの記録
   // 無効の物には ui が無い（コードを読まない）
   let plugins: {
     id: string
@@ -193,6 +204,8 @@ export function serverClient(net: Net = browserNet): HostClient {
         participantCalls,
         participantReady,
         participantLive,
+        recordedCalls,
+        tendedRecords,
       },
       queue.bulks(),
       change,
@@ -305,6 +318,10 @@ export function serverClient(net: Net = browserNet): HostClient {
       hostStatus = data.host
       instance?.setHostStatus(data.host)
     }
+    if (data.aiPrograms) {
+      aiPrograms = data.aiPrograms
+      instance?.setAiPrograms(data.aiPrograms)
+    }
     if (data.hostPeers) {
       hostPeers = data.hostPeers
       instance?.setHostPeers(data.hostPeers)
@@ -342,6 +359,8 @@ export function serverClient(net: Net = browserNet): HostClient {
       const l = liveOf(live)
       if (l) participantLive[id] = l
     }
+    recordedCalls = withReadCalls(recordedCalls, data.recordedCalls ?? {})
+    tendedRecords = data.tendedRecords ?? []
   }
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
@@ -459,6 +478,11 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (pendingMessages?.length) {
         pendingMessages = []
         instance?.setPendingMessages(pendingMessages)
+      }
+      // 許可の問いも同じ
+      if (permissionAsks?.length) {
+        permissionAsks = []
+        instance?.setPermissionAsks(permissionAsks)
       }
       if (first) {
         build = hello.build
@@ -591,6 +615,10 @@ export function serverClient(net: Net = browserNet): HostClient {
       pendingMessages = PENDING_MESSAGES.parse(JSON.parse(data))
       instance?.setPendingMessages(pendingMessages)
     })
+    on("permission-asks", data => {
+      permissionAsks = PERMISSION_ASKS.parse(JSON.parse(data))
+      instance?.setPermissionAsks(permissionAsks)
+    })
     on("host-peers", data => {
       const peers = HostPeersSchema.parse(JSON.parse(data))
       noticed(() => {
@@ -640,6 +668,15 @@ export function serverClient(net: Net = browserNet): HostClient {
       const { [e.participant]: _, ...rest } = participantLive
       const l = liveOf(e)
       participantLive = l ? { ...rest, [e.participant]: l } : rest
+      show()
+    })
+    on("recorded-call", data => {
+      const e = RecordedCallSchema.parse(JSON.parse(data))
+      recordedCalls = e.call ? withCall(recordedCalls, e.record, e.call) : withoutCalls(recordedCalls, e.record)
+      show()
+    })
+    on("tended-records", data => {
+      tendedRecords = TendedRecordsSchema.parse(JSON.parse(data)).records
       show()
     })
     on("touched", data => {
@@ -815,12 +852,14 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
+      if (aiPrograms) next.setAiPrograms(aiPrograms)
       if (hostPeers) next.setHostPeers(hostPeers)
       if (hostPlugins) next.setHostPlugins(hostPlugins)
       if (pendingMessages) next.setPendingMessages(pendingMessages)
+      if (permissionAsks) next.setPermissionAsks(permissionAsks)
       let told = ""
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）
-      // 見ているものと、利用者が直している物（どちらかが変わったときと、フォーカスされたときに知らせる）。
+      // 見ているものと、利用者が直している物と、窓が進めているレコード（どちらかが変わったときと、フォーカスされたときに知らせる）。
       // 窓の中だけの書き込みの間は知らせない（窓の中だけで作った物の id を常駐に渡さない。捨てて戻ったら、変わっていれば知らせる）
       const tell = (focused: boolean) => {
         if (role === "visitor" || next.windowOnly()) return
@@ -831,6 +870,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           recordLocks: recordLocksOf(state),
           recordNoteLocks: recordNoteLocksOf(state),
           bookNoteLocks: bookNoteLocksOf(state),
+          tending: tendingOf(state),
           opened: openedEntriesOf(state),
           // 今の言語（常駐が裏窓と AI のアクションの言語にする。view の外なので AI の view には出ない）
           lang: state.lang,

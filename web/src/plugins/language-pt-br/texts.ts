@@ -21,6 +21,7 @@ import { PT_BR_LINE } from "./line"
 import { PT_BR_LIST } from "./list"
 import { PT_BR_MANUAL } from "./manual"
 import { PT_BR_MARKDOWN } from "./markdown"
+import { PT_BR_MODEL_TRIAL } from "./model-trial"
 import { PT_BR_NETWORK } from "./network"
 import { PT_BR_PAPER } from "./paper"
 import { PT_BR_PROJECT_GLOSSARY } from "./project-glossary"
@@ -78,6 +79,7 @@ export const PT_BR_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...PT_BR_EMOJI,
   ...PT_BR_TOUR,
   ...PT_BR_FAVORITES,
+  ...PT_BR_MODEL_TRIAL,
   "@matomezu/language-de:German": "Alemão",
   "@matomezu/language-de:Shows the screen in German": "Mostra a tela em alemão",
   "@matomezu/language-ko:Korean": "Coreano",

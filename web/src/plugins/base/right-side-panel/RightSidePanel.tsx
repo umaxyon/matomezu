@@ -14,9 +14,9 @@ import { StageScope } from "../../../ui/scope"
 import { useActor, useLayout, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { inTextAssist } from "../text/text-target"
 import { elementOf, onPressAnywhere } from "../utils/iframes"
 import { POPUP_KEEPS } from "../utils/popup-keeps"
+import { inTextAssist } from "../utils/text-assist-area"
 import {
   PressClosedContext,
   useCloseRightSidePanelAt,

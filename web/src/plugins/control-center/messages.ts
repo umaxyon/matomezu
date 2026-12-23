@@ -91,6 +91,11 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "コントロールセンターのプロジェクトを開く",
   },
   Workrooms: { en: "Workrooms / participants", ja: "ワークルーム/参加者" },
+  "When an AI joins, it is listed here.": {
+    en: "When an AI joins, it is listed here.",
+    ja: "AI が参加すると、ここに並びます。",
+  },
+  "Add an AI": { en: "Add an AI", ja: "AI を参加させる" },
   "No workrooms": { en: "No workrooms", ja: "ワークルームはありません" },
   "(empty)": { en: "(empty)", ja: "（空室）" },
   "(preparing)": { en: "(preparing)", ja: "（準備中）" },
