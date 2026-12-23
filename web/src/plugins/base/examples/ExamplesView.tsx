@@ -2,27 +2,32 @@
 // 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶかサムネイルを押せば、その作例を大きく、見るだけに出し、
 // 「書庫に写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
 // 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope。形が描くのに使うほかの作例も、作例のページとして読む）。サムネイルの絵は、一覧の見える所の NEAR_PX の内に入ってから描く
-import { memo, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { type ComponentType, memo, type ReactNode, type RefObject, useMemo, useRef, useState } from "react"
 import { NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
+import { pageType } from "../../../core/core-catalog"
+import type { Size } from "../../../core/geom"
 import type { Lang } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/page"
 import type { PageLook } from "../../../core/used-pages"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
+import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { GivenPageScope } from "../../../ui/scope"
-import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { useLandmarkRef } from "../landmark/landmarks"
 import { useSystemFolderPicked } from "../library/folder-view"
 import { LIBRARY_ENTRY_OPEN } from "../library/open-commands"
+import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
 import { useAnchorsScroll } from "../stand/anchor-context"
 import { HelpButton } from "../utils/HelpButton"
 import { joinRefs } from "../utils/join-refs"
 import { useCameNear } from "../utils/useCameNear"
+import { useResize } from "../utils/useResize"
 import { EXAMPLE_COPY_OPEN } from "./commands"
 import styles from "./ExamplesView.module.css"
 import { type Example, examplePage, examplesOf } from "./examples"
@@ -33,6 +38,14 @@ import { SAMPLE_LOOK_LANDMARK } from "./landmark"
 const THUMB_W = 240
 const THUMB_H = 170
 const NEAR_PX = 2 * THUMB_H
+
+declare module "../../../core/catalog" {
+  interface PresentationViewExtras {
+    // 作例を見るだけに描くビュー: ページを絵に描かないプレゼンテーション（drawn: false）が、作例を名乗るときに書く。
+    // 渡されたページだけから、中身の大きさで描く（サンプルの画面が測って、広さに収まるよう縮める）。書かなければ、タイプのアイコンと名前だけが出る
+    exampleView?: ComponentType<{ page: ItemPage }>
+  }
+}
 
 export function ExamplesView() {
   const t = useMessages(kit)
@@ -62,6 +75,7 @@ export function ExamplesView() {
       {types.map(type => (
         <section key={type}>
           <h3 className={styles.heading}>{typeTitle(catalog.pageTypes.get(type)?.title)}</h3>
+          <TypeNote type={type} />
           <ul className={styles.grid}>
             {shown
               .filter(e => e.type === type)
@@ -119,7 +133,8 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const copy = useCommand(EXAMPLE_COPY_OPEN.id, { example: example.def.id })
   const page = examplePage(catalog, example, lang)
   const area = useRef<HTMLDivElement>(null)
-  const room = useRoom(area)
+  const [room, setRoom] = useState<Size>({ w: 0, h: 0 })
+  useResize(area, setRoom)
   const landmark = useLandmarkRef<HTMLDivElement>(SAMPLE_LOOK_LANDMARK.id)
   const type = catalog.pageTypes.get(example.type)
   return (
@@ -138,12 +153,20 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
           </button>
         )}
       </div>
+      <TypeNote type={example.type} />
       <div ref={area} className={styles.lookPage}>
         {room.w > 0 && room.h > 0 && <Drawn page={page} lang={lang} width={room.w} height={room.h} />}
       </div>
       <WhenToUse text={t(example.def.whenToUse)} name={page.title} />
     </div>
   )
+}
+
+// ページのタイプ type が作例に添える注釈（examplesNote。無ければ出さない）
+function TypeNote({ type }: { type: string }) {
+  const t = useMessages(kit)
+  const note = useCatalog().core.pageTypes.get(type)?.examplesNote
+  return note === undefined ? null : <p className={styles.note}>{t(note)}</p>
 }
 
 // いつ使うかと、その横の「？」のボタン（押すと、作例が AI の参考の図だと出す）。name は作例の名前（ボタンの読み上げの名前）
@@ -157,7 +180,8 @@ function WhenToUse({ text, name }: { text: string; name: string }) {
   )
 }
 
-// ページ page を、見るだけに描く。from が whole なら幅 width・高さ height に収まる倍率で全体を、top なら幅に合わせた倍率で上から高さ height までを
+// ページ page を、見るだけに描く。from が whole なら幅 width・高さ height に収まる倍率で全体を、top なら幅に合わせた倍率で上から高さ height までを。
+// 絵に描かないタイプ（プレゼンテーションの drawn: false）は、そのビューの exampleView でいつも全体を（拡大はしない）、無ければタイプのアイコンと名前だけを
 function Drawn({
   page,
   lang,
@@ -172,7 +196,7 @@ function Drawn({
   from?: "whole" | "top"
 }) {
   const catalog = useCatalog().core
-  const { size } = scrapSpaceOf(catalog, page)
+  const ui = useUiCatalog()
   // 形が描くのに使うほかの作例（チャートのデータセットなど）は、その言語で組んだ作例のページとして読む。
   // 組んだページは id ごとに取っておき、読むたびに同じ物を返す（ストアの読みと同じに、変わらなければ同じ物でないと描き直しが止まらない）
   const look = useMemo<PageLook>(() => {
@@ -186,10 +210,29 @@ function Drawn({
       return page
     }
   }, [catalog, lang])
+  const { presentation } = pageType(catalog, page.type)
+  if (catalog.presentations.get(presentation)?.drawn === false) {
+    const View = ui.presentationViews.get(presentation)?.exampleView
+    if (!View) return <TypeMark type={page.type} />
+    return (
+      <FittedView page={page} look={look} width={width} height={height}>
+        <PluginViewBoundary
+          origin={{
+            plugin: ui.presentationOwners.get(presentation) ?? presentation,
+            kind: kit.name("example-view"),
+            id: presentation,
+          }}
+        >
+          <View page={page} />
+        </PluginViewBoundary>
+      </FittedView>
+    )
+  }
+  const { size } = scrapSpaceOf(catalog, page)
   const fit = from === "top" ? width / size.w : Math.min(width / size.w, height / size.h)
   return (
     <span
-      className={styles.fitted}
+      className={`${styles.fitted} ${styles.sheet}`}
       data-example-drawn
       style={{ width: size.w * fit, height: Math.min(size.h * fit, height) }}
     >
@@ -202,20 +245,44 @@ function Drawn({
   )
 }
 
-// 要素 ref の中の広さ（測れるまで 0, 0）
-function useRoom(ref: RefObject<HTMLElement | null>): { w: number; h: number } {
-  const [room, setRoom] = useState({ w: 0, h: 0 })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () =>
-      setRoom(was =>
-        was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight },
-      )
-    const seen = new ResizeObserver(measure)
-    seen.observe(el)
-    measure()
-    return () => seen.disconnect()
-  }, [ref])
-  return room
+// 中身の大きさで描く children を測り、幅 width・高さ height に収まらなければ縮める
+function FittedView({
+  page,
+  look,
+  width,
+  height,
+  children,
+}: {
+  page: ItemPage
+  look: PageLook
+  width: number
+  height: number
+  children: ReactNode
+}) {
+  const natural = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<Size>({ w: 0, h: 0 })
+  useResize(natural, setSize)
+  const fit = size.w > 0 && size.h > 0 ? Math.min(1, width / size.w, height / size.h) : 1
+  return (
+    <div className={styles.fitted} data-example-drawn style={{ width: size.w * fit, height: size.h * fit }}>
+      <div ref={natural} className={`${styles.scaled} ${styles.natural}`} style={{ transform: `scale(${fit})` }}>
+        <GivenPageScope page={page} zoom={fit} look={look}>
+          {children}
+        </GivenPageScope>
+      </div>
+    </div>
+  )
+}
+
+// 描く物の無いタイプ type の、アイコンと名前
+function TypeMark({ type }: { type: string }) {
+  const t = useMessages(kit)
+  const title = useCatalog().core.pageTypes.get(type)?.title
+  const ui = useUiCatalog()
+  return (
+    <span className={styles.typeMark} data-example-type-mark>
+      {pageTypeIconOf(ui, type)}
+      <span>{title === undefined ? "" : t(title)}</span>
+    </span>
+  )
 }
