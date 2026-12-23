@@ -7,7 +7,7 @@ import { kit } from "../kit"
 // 会話の今のコンテキストの量が分からない（知らされていない・読めない）ときと、棒を出さないときの値
 export const NO_CONTEXT_USE = "none"
 
-// 上限の選び方: auto は AI の側の上限（自動で縮める所、無ければモデルの上限。ContextUse の aiScale）、数はその量（トークン）
+// 上限の選び方: auto は AI の側の上限（自動で縮める所、モデルの上限、共通の目安の順。ContextUse の aiScale）、数はその量（トークン）
 export type ContextScale = "auto" | number
 
 // 選べる上限の量（トークン）
@@ -18,7 +18,7 @@ export const CONTEXT_SCALE = kit.defineSetting({
   id: "context-scale",
   title: "Context bar limit",
   help: kit.message(
-    "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows",
+    "Auto uses the configured auto-compaction threshold when available, then the AI’s context limit, or 250K if neither is known. This setting only changes the bar.",
   ),
   schema: z.union([z.literal("auto"), ...CONTEXT_SCALE_CHOICES.map(n => z.literal(n))]),
   default: "auto",
