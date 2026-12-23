@@ -61,7 +61,7 @@ export function placedOrDeclined(
     return declined(
       catalog.items.has(value.item) ? `${value.item} is not a shape` : `there is no item type ${value.item}`,
     )
-  const parsed = shapeSchema(def).safeParse(value)
+  const parsed = shapeSchema(def, undefined, false, true).safeParse(value)
   if (parsed.success) return parsed.data as PlacedShape
   const issue = parsed.error.issues[0]
   const field = issue?.path[0]

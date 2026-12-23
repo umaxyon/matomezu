@@ -5,6 +5,7 @@
 // 変える base のアクション（page-update・pages-update・book-update・print-preview-update）は、名前などの共通の項目に加えて、項目を settings（項目の id → 値）として受け付ける。書いた項目だけを変え、null は項目を消す（既定に戻す）。
 // 変えたあとはページを整える（settleBook）。値は、値があればその値、無ければ定義の既定（settingValue）。ページの項目がステージエントリの値を引き継ぐことは無い。
 // AI には、タイプごとの項目をページのタイプの全文で見せる（settingsPatchOf。engine/ai-catalog.ts）。アクションの引数の id の入る所は、全部のタイプの形で辿る（settingsIdShape）
+
 import { z } from "zod"
 import { pagesOf, putPage, RESET_SETTING, withSettings } from "../../../core/book"
 import { type CatalogCheckDef, type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -23,6 +24,7 @@ import type { ItemPage } from "../../../core/placed"
 import type { Book, Page, StageLineup } from "../../../core/schema/book"
 import { settingSchema } from "../../../core/settings"
 import { kit } from "../kit"
+import { settleEdges } from "../place/edge"
 import { tidyConnectors } from "../place/placed"
 import { BASE_ID } from "../utils/plugin-id"
 
@@ -243,7 +245,7 @@ export const pageContext = (catalog: CoreCatalog, page: Pick<Page, "type">): Pag
 
 // 形か設定が変わったあとのページ: つなぐものの定義の整えを全部かける（place/placed.ts の tidyConnectors。そのページで効いている設定の値で）
 export const tidyPage = <P extends ItemPage>(catalog: CoreCatalog, page: P): P =>
-  tidyConnectors(catalog, page, settingsAt(catalog, page))
+  tidyConnectors(catalog, settleEdges(catalog, page), settingsAt(catalog, page))
 
 // 設定を変えたあとのブック: どのページも整える（tidyPage）。変わったページは putPage で替える
 export function settleBook<B extends StageLineup>(catalog: CoreCatalog, book: B): B {
