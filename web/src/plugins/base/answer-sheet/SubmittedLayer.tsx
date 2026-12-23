@@ -20,6 +20,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useAllowedOn, useStage } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { PAGE_OPEN } from "../pages"
 import { WORKROOM } from "../participant"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
 import { STAGE_CLOSE } from "../stage"
@@ -109,6 +110,8 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
   const t = useMessages(kit)
   const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
   const submit = useSubmitAnswers()
+  const openPage = useCommand(PAGE_OPEN.id)
+  const stageNow = useStage()
   const sheet = useRecord(ANSWER_SHEET.id, value.receipt)
   const asker = useRecord(WORKROOM.id, sheet === NO_RECORD ? "" : sheet.workroom)
   const receipt = useRecord(ANSWER_RECEIPT.id, value.receipt)
@@ -116,12 +119,19 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
   const allowed = useAllowedOn(ANSWER_SHEET_SETTLE.id, { sheet: value.receipt, book, outcome: "submitted" }).ok
   const resend = resendOf(stage, { receipt: receipt !== NO_RECORD, sheet, workroom: asker !== NO_RECORD })
   if (resend === "received") return <Answered receipt={value.receipt} />
+  // ステージがクエスチョンから隣のページへ移っていれば、クエスチョンの最初のページを開き直す
+  const back = () => {
+    const [first] = value.gone
+    const shown = stageNow === NO_STAGE ? NOT_SEEN : shownPageId(stageNow.opened)
+    reset()
+    if (sheet !== NO_RECORD && first !== undefined && !value.gone.includes(shown)) openPage.run(first)
+  }
   return (
     <>
       <Mark mark="!" text={t("The answers were not sent")} />
       <p className={styles.note}>{t(REFUSED_NOTE[resend])}</p>
       <div className={styles.buttons}>
-        <ActionButton onClick={() => reset()}>{t("Back to the answers")}</ActionButton>
+        <ActionButton onClick={back}>{t("Back to the answers")}</ActionButton>
         {resend === "again" ? (
           <ActionButton primary disabled={!allowed} onClick={() => submit(value.receipt, book, value.gone)}>
             {t("Submit again")}

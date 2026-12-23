@@ -9,6 +9,7 @@ import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
+import type { StoreOptions } from "../../../../web/src/store/options"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
 import { testBinder, testBook, testPage } from "../../../lineup"
@@ -46,6 +47,7 @@ function setup(
   unfinished?: readonly Unfinished[],
   receipts: Record<string, object> = {},
   rooms: Record<string, object> = {},
+  observe?: StoreOptions["observe"],
 ) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
@@ -53,6 +55,7 @@ function setup(
     plugins: BUILTIN_UI,
     ...(copyText ? { copyText } : {}),
     ...(unfinished ? { unfinished } : {}),
+    ...(observe ? { observe } : {}),
   })
   act(() =>
     store.receive(
@@ -261,6 +264,30 @@ test("サブミットすると、クエスチョンが消えて隣のページ�
   expect(screen.getByText("回答済み")).toBeTruthy()
   act(() => store.actions.openPage("s1", "p4"))
   expect(screen.queryByText("回答済み")).toBeNull()
+})
+
+test("サブミットを常駐が断ると「送れませんでした」に替わり、隣のページへ移っていても［答えに戻る］でクエスチョンに戻る", async () => {
+  const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
+  const book = testBook("b1", "相談", [
+    testBinder("q1", "クエスチョン", QUESTION, first, second),
+    testBinder("q2", "ほか", QUESTION, other),
+  ])
+  const refuse: StoreOptions["observe"] = async done =>
+    done.some(d => d.action.endsWith("answer-sheet-settle")) ? { ok: false, reason: "refused" } : { ok: true }
+  const { store } = setup(answering, book, undefined, undefined, {}, ROOMS, refuse)
+  fireEvent.click(screen.getByRole("button", { name: /右/ }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  const { records } = store.state.getState()
+  fireEvent.click(screen.getByRole("button", { name: "サブミット" }))
+  // 常駐の行に戻す（画面では、断られた変更をホストとのやり取りが取り消す）
+  await act(async () => store.receive({ ...worldRows([book]), settings: {}, records }, []))
+  expect(screen.getByText("送れませんでした")).toBeTruthy()
+  expect(screen.queryByText("回答済み")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "答えに戻る" }))
+  expect(screen.queryByText("送れませんでした")).toBeNull()
+  expect(screen.queryByText("次の問い")).toBeNull()
+  expect(screen.getByRole("button", { name: /右/ })).toBeTruthy()
 })
 
 test("サブミットした直後の ✓ の［閉じる］は、ステージを分けていなければブックスクリーンを閉じる", async () => {
