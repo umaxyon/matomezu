@@ -1,11 +1,15 @@
 package server
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -471,4 +475,293 @@ func TestCompactRefreshRequest(t *testing.T) {
 	if _, text := due("/api/ai/compacted", `{"sessionId":"SX"}`); text != "" {
 		t.Fatalf("compacted of another session = %q", text)
 	}
+}
+
+// watch（起こす知らせの通り道）が refresh=clear を名乗ると、リフレッシュリクエストが通り、
+// refresh-ready で event: refresh が 1 度だけ流れ、新会話の talked（prompt 一致・同一ホスト）で
+// 参加と WakeSession が競合なく移る（旧会話は未参加になり departure.go とも衝突しない）
+func TestWatchRefreshFlowAndRebind(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	// join 時にセッション id を運ぶ AI（デスクトップ版 Antigravity と同じ boundByJoin）
+	a := joinedWithSession(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	refresh := `{"action":"@matomezu/base:refresh-request","args":{}}`
+
+	// watch がつながる前は refresh-request が断られる
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.Contains(got, "has not told matomezu") {
+		t.Fatalf("before watch = %s", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/ai/watch?host=100&refresh=clear", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	type sseEvent struct{ name, data string }
+	events := make(chan sseEvent, 16)
+	go func() {
+		scan := bufio.NewScanner(resp.Body)
+		name := ""
+		for scan.Scan() {
+			line := scan.Text()
+			switch {
+			case strings.HasPrefix(line, "event: "):
+				name = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: "):
+				events <- sseEvent{name: name, data: strings.TrimPrefix(line, "data: ")}
+			case line == "":
+				name = ""
+			}
+		}
+		close(events)
+	}()
+
+	// watch がつながれば liveLocked に clear が出る
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hub.mu.Lock()
+		modes := hub.liveLocked(a).RefreshModes
+		hub.mu.Unlock()
+		if slices.Equal(modes, []string{aiwire.RefreshClear}) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	hub.mu.Lock()
+	if modes := hub.liveLocked(a).RefreshModes; !slices.Equal(modes, []string{aiwire.RefreshClear}) {
+		hub.mu.Unlock()
+		t.Fatalf("RefreshModes = %v, want [clear]", modes)
+	}
+	hub.mu.Unlock()
+
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	// クリア準備中に通常 wake を積んでも旧会話へ先走りしない
+	if got, _ := call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil); got != "{}" {
+		t.Fatalf("refresh-ready = %s", got)
+	}
+	var gotRefresh aiwire.WatchRefresh
+	select {
+	case ev := <-events:
+		if ev.name != "refresh" {
+			t.Fatalf("first event = %+v, want refresh", ev)
+		}
+		if err := json.Unmarshal([]byte(ev.data), &gotRefresh); err != nil {
+			t.Fatalf("unmarshal refresh: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for event: refresh")
+	}
+	if gotRefresh.Session != "SA" || gotRefresh.Mode != aiwire.RefreshClear || !strings.Contains(gotRefresh.Text, "(workroom ひよこ)") {
+		t.Fatalf("refresh = %+v", gotRefresh)
+	}
+
+	// 新会話立ち上げ待ち中に通常 wake を積む（旧会話へは流れず、移動後に新会話へ流れる）
+	hub.mu.Lock()
+	hub.enqueueWake(wakeItem{participant: a, kind: wakeHost, line: "matomezu: after clear"})
+	hub.mu.Unlock()
+	select {
+	case ev := <-events:
+		t.Fatalf("ordinary wake should be held while clear is in flight, got %+v", ev)
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	// 新会話 SB の 1 ターン目 PreInvocation（prompt が貸した文と一致・同一ホスト）で競合なく引き継ぐ
+	talkBody, _ := json.Marshal(map[string]any{"sessionId": "SB", "host": "100", "prompt": gotRefresh.Text})
+	talkOut, _ := call(t, "POST", s.URL+"/api/ai/talked", string(talkBody), nil)
+	var talked aiwire.SessionTalk
+	if err := json.Unmarshal([]byte(talkOut), &talked); err != nil {
+		t.Fatalf("talked unmarshal: %v (%s)", err, talkOut)
+	}
+	if !strings.Contains(talked.ForAI, carriedText) || !strings.Contains(talked.ForAI, "Workroom name: ひよこ") || !strings.Contains(talked.ForAI, wokenText) {
+		t.Fatalf("talked.ForAI = %q", talked.ForAI)
+	}
+
+	// SessionID・WakeSession とも SB に移り、旧会話 SA は sessionSittingHeld にも残らず CallParticipant でも弾かれる
+	hub.mu.Lock()
+	n := hub.participantNotes[a]
+	stillHoldingOld := hub.sessionSittingHeld("SA")
+	hub.mu.Unlock()
+	if n.SessionID != "SB" || n.WakeSession != "SB" || n.RefreshLent.lent() {
+		t.Fatalf("participantNote after move = %+v", n)
+	}
+	if stillHoldingOld {
+		t.Fatal("old session SA is still held in sessionSittingHeld (departure.go collision)")
+	}
+	if got := hub.CallParticipant(a, "SA"); got != "" {
+		t.Fatalf("old session SA still resolved participant %q", got)
+	}
+
+	// 保留していた通常 wake が新会話 SB 宛てで届く
+	select {
+	case ev := <-events:
+		if ev.name != "wake" {
+			t.Fatalf("event after move = %+v, want wake", ev)
+		}
+		var w aiwire.WakeOut
+		_ = json.Unmarshal([]byte(ev.data), &w)
+		if w.Session != "SB" || !strings.Contains(w.Text, "after clear") {
+			t.Fatalf("wake after move = %+v", w)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for wake on new session SB")
+	}
+}
+
+// watch 側のリフレッシュ失敗を refresh-ack で受けると、RefreshLent を消して元の会話へ失敗 wake を 1 度送り、
+// 次のターン終了で二重通知や HandoffDue ループを起こさない。また watch 切断中でも RefreshLent 失敗は TurnEndDue で握り潰さない
+func TestWatchRefreshAckFailureAndDisconnectSafety(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedWithSession(t, s.URL, "LA", "200", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	project := projectOf(t, s.URL)
+	for _, name := range []string{"x", "y"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add %s = %d %s", name, code, got)
+		}
+	}
+	ids := map[string]string{}
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		ids[r["name"].(string)] = id
+	}
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+ids["x"]+`"}}`, as)
+	call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+ids["y"]+`"}}`, as)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/ai/watch?host=200&refresh=clear", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	type sseEvent struct{ name, data string }
+	events := make(chan sseEvent, 16)
+	go func() {
+		scan := bufio.NewScanner(resp.Body)
+		name := ""
+		for scan.Scan() {
+			line := scan.Text()
+			switch {
+			case strings.HasPrefix(line, "event: "):
+				name = strings.TrimPrefix(line, "event: ")
+			case strings.HasPrefix(line, "data: "):
+				events <- sseEvent{name: name, data: strings.TrimPrefix(line, "data: ")}
+			case line == "":
+				name = ""
+			}
+		}
+		close(events)
+	}()
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hub.mu.Lock()
+		ok := slices.Contains(hub.liveLocked(a).RefreshModes, aiwire.RefreshClear)
+		hub.mu.Unlock()
+		if ok {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+
+	// event: refresh を待つ（先に手元の handoff wake が来ていれば飛ばす）
+	gotRefresh := false
+	for !gotRefresh {
+		select {
+		case ev := <-events:
+			if ev.name == "refresh" {
+				gotRefresh = true
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for event: refresh")
+		}
+	}
+
+	// refresh-ack (failed) を送る → 旧会話へ失敗 wake が 1 度届く
+	if got, _ := call(t, "POST", s.URL+"/"+aiwire.RefreshAckPath, `{"session":"SA","mode":"clear","result":"failed"}`, nil); got != "{}" {
+		t.Fatalf("refresh-ack = %s", got)
+	}
+	select {
+	case ev := <-events:
+		if ev.name != "wake" || !strings.Contains(ev.data, "could not be cleared") {
+			t.Fatalf("failure wake = %+v", ev)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for failure wake")
+	}
+
+	// RefreshLent は消えており、handoffTarget も refresh-request で外れているため、handoff-due は空（ループしない）
+	var due struct{ Text string }
+	out, _ := call(t, "POST", s.URL+"/api/ai/handoff-due", `{"sessionId":"SA"}`, nil)
+	_ = json.Unmarshal([]byte(out), &due)
+	if strings.Contains(due.Text, "could not be cleared") || strings.Contains(due.Text, "refresh-request") {
+		t.Fatalf("handoff-due after failure ack should not loop, got %q", due.Text)
+	}
+
+	// watch が切断されても RefreshLent の失敗通知は TurnEndDue で握り潰さない
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request 2 = %s", got)
+	}
+	call(t, "POST", s.URL+"/"+aiwire.RefreshReadyPath, `{"sessionId":"SA"}`, nil)
+	gotRefresh = false
+	for !gotRefresh {
+		select {
+		case ev := <-events:
+			if ev.name == "refresh" {
+				gotRefresh = true
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for second event: refresh")
+		}
+	}
+	cancel()
+	resp.Body.Close()
+	deadline = time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hub.mu.Lock()
+		empty := len(hub.liveLocked(a).RefreshModes) == 0
+		hub.mu.Unlock()
+		if empty {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	out2, _ := call(t, "POST", s.URL+"/api/ai/handoff-due", `{"sessionId":"SA"}`, nil)
+	due.Text = ""
+	_ = json.Unmarshal([]byte(out2), &due)
+	if !strings.Contains(due.Text, "could not be cleared") {
+		t.Fatalf("TurnEndDue swallowed failure after watch disconnect: %q", due.Text)
+	}
+}
+
+func joinedWithSession(t *testing.T, base, link, host, session, workroom string) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"ai": "antigravity", "model": "gemini-4-neon", "env": "linux", "link": link, "sessionId": session, "workroom": workroom})
+	out, _ := call(t, "POST", base+"/api/ai/join", string(body), map[string]string{aiwire.HostHeader: host, aiwire.HostSessionHeader: session})
+	var got struct{ Participant string }
+	if json.Unmarshal([]byte(out), &got) != nil || got.Participant == "" {
+		t.Fatalf("join %s = %s", link, out)
+	}
+	if res := acceptIn(t, base, got.Participant, makeRoom(t, base, workroom)); !strings.Contains(res, `"ok":true`) {
+		t.Fatalf("accept %s = %s", link, res)
+	}
+	return got.Participant
 }
