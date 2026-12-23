@@ -1,7 +1,7 @@
 package server
 
 // worktree 重複通知: 参加者が、ほかの参加者の居る Git の worktree を編集したとき（編集の前のフックか、編集のすぐあとのフックが知らせる）、
-// 編集した AI にはフックへの答えで（サブエージェントが編集したら、答えはサブエージェントに渡るので、親の会話にも次の呼び出しの返事で）、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
+// 編集した AI にはフックへの答えで（サブエージェントが編集したら、答えはサブエージェントに渡るので、親の会話にも次の呼び出しの結果で）、居る AI には起こさずに次の呼び出しの返事で、相手と確かめるよう知らせる（文と、止めるかは base が決める）。
 // 居る所は、ターンの終わりと編集のフックが、AI のプログラムが動くディレクトリから読んだ worktree の値。
 // 同じ環境（プロセス id の範囲の印が同じ）の参加者どうしは Local を、違う環境どうしは Cross を比べる。
 // 組ごとに 1 度だけ知らせる覚えは、常駐だけが持つ記録（起動し直すと消える）。同機ホストの参加者との組は worktree_far.go
@@ -180,7 +180,7 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit aiwire.Worktree, subagent 
 }
 
 // editorLineLocked は、編集した側 editor に渡す行を答える。編集したのがサブエージェントなら、答える行はサブエージェントに渡るので、
-// 親の会話には、次の呼び出しの返事で別の文を渡すよう積む（h.mu を持って呼ぶ）
+// 親の会話には、次の呼び出しの結果で別の文を渡すよう積む（h.mu を持って呼ぶ）
 func (h *Hub) editorLineLocked(editor string, notices engine.WorktreeNotices, subagent bool) string {
 	if subagent {
 		h.enqueueWake(wakeItem{participant: editor, kind: wakeHost, line: pluginHostLine(notices.Plugin, notices.Conversation), replyOnly: true})
