@@ -57,7 +57,7 @@ export const SCRAP_MAKE = kit.defineScreenCommand({
       a.showToast(
         done.ok
           ? { kind: "success", message: kit.message("Put in the scrap tray") }
-          : refusalToast(ctx.catalog, done, kit.message("Make a scrap")),
+          : refusalToast(ctx.catalog, done, kit.message("Could not make the scrap")),
       )
     })
   },

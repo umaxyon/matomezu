@@ -696,8 +696,12 @@ export const DE_BASE = {
   "@matomezu/base:{n} more": "{n} weitere",
   "@matomezu/base:Scrap": "Ausschnitt",
   "@matomezu/base:Cut out a scrap": "Ausschnitt ausschneiden",
+  "@matomezu/base:Could not cut out the scrap": "Ausschnitt konnte nicht ausgeschnitten werden",
   "@matomezu/base:Cut out a scrap…": "Ausschnitt ausschneiden…",
   "@matomezu/base:Remove a scrap": "Ausschnitt entfernen",
+  "@matomezu/base:Could not change the variable page setting":
+    "Die Einstellung für die variable Seite konnte nicht geändert werden",
+  "@matomezu/base:Could not remove the scrap": "Ausschnitt konnte nicht entfernt werden",
   "@matomezu/base:Look at the scrap": "Ausschnitt ansehen",
   "@matomezu/base:It is not a kind of file that can be placed": "Diese Dateiart kann nicht platziert werden",
   "@matomezu/base:It could not be made": "Konnte nicht erstellt werden",
