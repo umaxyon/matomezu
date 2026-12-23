@@ -38,6 +38,24 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "Joined matomezu. Workroom name: {name}",
     ja: "matomezu に参加しました。ワークルーム名: {name}",
   },
+  "Add an AI": { en: "Add an AI", ja: "AI を参加させる" },
+  "In the terminal where you installed matomezu, run this command": {
+    en: "In the terminal where you installed matomezu, run this command",
+    ja: "matomezu を入れた端末で、このコマンドを打ちます",
+  },
+  "If {name} asks you to trust hooks in the first conversation, allow it": {
+    en: "If {name} asks you to trust hooks in the first conversation, allow it",
+    ja: "初めの会話で {name} がフックの承認を聞いたら、許可します",
+  },
+  "Open a new session in the AI program and ask it this": {
+    en: "Open a new session in the AI program and ask it this",
+    ja: "AI のプログラムで新しいセッションを開き、こう頼みます",
+  },
+  "Join matomezu": { en: "Join matomezu", ja: "matomezu に参加して" },
+  "Accept the join request that arrives on this screen": {
+    en: "Accept the join request that arrives on this screen",
+    ja: "届いた参加要求を、この画面で受け入れます",
+  },
   Welcome: { en: "Welcome", ja: "ようこそ" },
   "{name} joined": { en: "{name} joined", ja: "{name} が参加しました" },
   "The participant is not here any more": { en: "The participant is not here any more", ja: "参加者はもういません" },

@@ -364,6 +364,10 @@ export const DataSchema = z.object({
   participantReady: z.array(z.string()).optional(),
   update: UpdateStatusSchema.optional(),
   host: HostStatusSchema.optional(),
+  // 部品を配る AI のプログラム（常駐の ai_programs.go）。古い常駐は送らない
+  aiPrograms: z
+    .array(z.object({ id: z.string(), title: z.string(), command: z.string(), asksHookTrust: z.boolean() }))
+    .optional(),
   hostPeers: HostPeersSchema.optional(),
   participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
 })
