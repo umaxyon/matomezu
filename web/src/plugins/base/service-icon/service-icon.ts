@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { HEX } from "../../../core/color"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import { NOT_SET } from "../../../core/def/setting"
 import { enumValuesOf } from "../../../core/enum"
 import { splitId } from "../../../core/names"
 import { kit } from "../kit"
@@ -48,7 +49,9 @@ export const SERVICE_ICON = kit.defineEnum({
 })
 
 type ServiceIconData = z.output<typeof SERVICE_ICON.value>
-export interface ServiceIcon extends ServiceIconData {
+export interface ServiceIcon extends Omit<ServiceIconData, "background" | "darkBackground"> {
+  background: string | typeof NOT_SET
+  darkBackground: string | typeof NOT_SET
   id: string
   plugin: string // 絵を配るプラグイン
   darkFile: string // 暗い紙で描く絵（値が書いていなければ file と同じ）
@@ -60,9 +63,18 @@ type Catalog = Pick<CoreCatalog, "enumValues" | "enums">
 export const serviceIconsOf = (catalog: Catalog): ServiceIcon[] =>
   enumValuesOf(catalog, SERVICE_ICON.id).flatMap(v => {
     const data = SERVICE_ICON.value.safeParse(v.data)
-    return data.success
-      ? [{ ...data.data, darkFile: data.data.darkFile ?? data.data.file, id: v.id, plugin: splitId(v.id).owner ?? "" }]
-      : []
+    if (!data.success) return []
+    const { file, darkFile, background, darkBackground } = data.data
+    return [
+      {
+        ...data.data,
+        id: v.id,
+        plugin: splitId(v.id).owner ?? "",
+        darkFile: darkFile ?? file,
+        background: background ?? NOT_SET,
+        darkBackground: darkBackground ?? background ?? NOT_SET,
+      },
+    ]
   })
 
 // サービスアイコンが無い（機能台帳に無い id と、まだ選んでいないとき）

@@ -9,6 +9,7 @@ import {
   type MessageKey,
   NO_ITEM,
   NO_OUTERMOST,
+  NOT_SET,
   type ShapeEditArgs,
   WRITTEN,
 } from "../../../plugin-api"
@@ -61,8 +62,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const [picking, setPicking] = useState(false)
   const dark = usePageDark()
   const picture = icon ? serviceIconOf(catalog, icon) : NO_SERVICE_ICON
-  const background =
-    picture === NO_SERVICE_ICON ? undefined : dark ? (picture.darkBackground ?? picture.background) : picture.background
+  const background = picture === NO_SERVICE_ICON ? NOT_SET : dark ? picture.darkBackground : picture.background
   const startPadding = nest?.textPadding ?? "standard"
   const [textPadding, setTextPadding] = useState(startPadding)
   const startMode = nest?.fillMode ?? "filled"
@@ -189,7 +189,7 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
         )}
         <div className={rowClass}>
           <ColorRow swatches={swatches} value={color} onPick={setColor} onClear={() => setColor(undefined)} />
-          {outline && background && (
+          {outline && background !== NOT_SET && (
             <ActionButton onClick={() => setColor(background)}>{t("Match icon color")}</ActionButton>
           )}
         </div>
