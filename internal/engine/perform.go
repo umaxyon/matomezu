@@ -48,6 +48,7 @@ type Input struct {
 	Pages   []json.RawMessage `json:"pages"`
 	Folders []json.RawMessage `json:"folders"`
 	// PageKeys と FolderKeys は、Pages と Folders と同じ順の、行の鍵（本文のバイト列のハッシュ。Perform が付ける。
+	// 本文は渡さず、鍵だけを渡す。エンジンは覚えに無い行の本文だけを matomezuHostRows で引く。
 	// エンジンは同じ鍵の行を前に読んだ物で使い回し、変わらない行から組んだブックを確かめ直さない）
 	PageKeys   []string `json:"pageKeys,omitempty"`
 	FolderKeys []string `json:"folderKeys,omitempty"`

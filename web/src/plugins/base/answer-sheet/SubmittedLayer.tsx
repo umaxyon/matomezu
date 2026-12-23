@@ -17,7 +17,7 @@ import {
 } from "../../../ui/plugin-state-hooks"
 import { useRecord } from "../../../ui/record-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useStage } from "../../../ui/view-hooks"
+import { useActions, useAllowedOn, useStage } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
@@ -112,6 +112,8 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
   const sheet = useRecord(ANSWER_SHEET.id, value.receipt)
   const asker = useRecord(WORKROOM.id, sheet === NO_RECORD ? "" : sheet.workroom)
   const receipt = useRecord(ANSWER_RECEIPT.id, value.receipt)
+  const book = sheet === NO_RECORD ? "" : sheet.book
+  const allowed = useAllowedOn(ANSWER_SHEET_SETTLE.id, { sheet: value.receipt, book, outcome: "submitted" }).ok
   const resend = resendOf(stage, { receipt: receipt !== NO_RECORD, sheet, workroom: asker !== NO_RECORD })
   if (resend === "received") return <Answered receipt={value.receipt} />
   return (
@@ -120,8 +122,8 @@ function Refused({ value, stage }: { value: SubmittedShown; stage: "refused" | "
       <p className={styles.note}>{t(REFUSED_NOTE[resend])}</p>
       <div className={styles.buttons}>
         <ActionButton onClick={() => reset()}>{t("Back to the answers")}</ActionButton>
-        {resend === "again" && sheet !== NO_RECORD ? (
-          <ActionButton primary onClick={() => submit(value.receipt, sheet.book, value.gone)}>
+        {resend === "again" ? (
+          <ActionButton primary disabled={!allowed} onClick={() => submit(value.receipt, book, value.gone)}>
             {t("Submit again")}
           </ActionButton>
         ) : null}

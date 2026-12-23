@@ -35,7 +35,7 @@ export function submittedShownNext(value: SubmittedShown, shown: string): Submit
 }
 
 // 断られたあとに、送り直せるか（送り直せないなら、その理由）。シートが消えていて控えがあれば、受け取られていた（答えだけが届かなかった）
-export type Resend = "received" | "again" | "not-asked" | "no-workroom" | "recheck"
+type Resend = "received" | "again" | "not-asked" | "no-workroom" | "recheck"
 export function resendOf(
   stage: "refused" | "recheck",
   now: { receipt: boolean; sheet: Pick<AnswerSheet, "state" | "consults"> | typeof NO_RECORD; workroom: boolean },
