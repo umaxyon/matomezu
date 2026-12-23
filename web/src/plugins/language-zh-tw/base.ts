@@ -109,6 +109,7 @@ export const ZH_TW_BASE = {
   "@matomezu/base:Confirm dialog": "確認對話方塊",
   "@matomezu/base:Close dialog": "關閉對話方塊",
   "@matomezu/base:Choose a color": "選擇顏色",
+  "@matomezu/base:Any color": "任意顏色",
   "@matomezu/base:None": "無",
   "@matomezu/base:Saturation and brightness": "飽和度與亮度",
   "@matomezu/base:Hue": "色相",
@@ -678,6 +679,14 @@ export const ZH_TW_BASE = {
   "@matomezu/base:The participant is not here any more": "該參與者已不在",
   "@matomezu/base:Accept by taking over": "以接手方式接受",
   "@matomezu/base:Accept a participant": "接受參與者",
+  "@matomezu/base:Add an AI": "讓 AI 加入",
+  "@matomezu/base:In the terminal where you installed matomezu, run this command":
+    "在安裝了 matomezu 的終端機中執行此命令",
+  "@matomezu/base:If {name} asks you to trust hooks in the first conversation, allow it":
+    "如果 {name} 在首次對話中詢問是否信任掛鉤，請允許",
+  "@matomezu/base:Open a new session in the AI program and ask it this": "在 AI 程式中開啟新的工作階段，並這樣請求",
+  "@matomezu/base:Join matomezu": "加入 matomezu",
+  "@matomezu/base:Accept the join request that arrives on this screen": "在此畫面上接受收到的加入請求",
   "@matomezu/base:Decline a participant": "拒絕參與者",
   "@matomezu/base:Participation lasts": "參與持續時間",
   "@matomezu/base:Context bar limit": "上下文列上限",

@@ -341,6 +341,8 @@ import {
   ADMIN_BOOK_PERMISSION,
   ADMIN_MARK,
   ADMIN_SET,
+  AI_JOIN_GUIDE_DIALOG,
+  AI_JOIN_GUIDE_OPEN,
   CONTEXT_SCALE,
   FOLLOW_ADMIN_BOOK,
   FOLLOW_HANDOFF_GONE,
@@ -1382,6 +1384,7 @@ export const BASE = defineBuiltin(
       TOUR_MOVE,
       TOUR_END_ASK,
       USAGE_TOURS_OPEN,
+      AI_JOIN_GUIDE_OPEN,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1434,6 +1437,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REMOVE_DIALOG,
       SETTINGS_DIALOG,
       USAGE_TOURS_DIALOG,
+      AI_JOIN_GUIDE_DIALOG,
       JOIN_REQUEST_DIALOG,
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
@@ -1834,6 +1838,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tour-move": typeof TOUR_MOVE
     "@matomezu/base:tour-end-ask": typeof TOUR_END_ASK
     "@matomezu/base:usage-tours-open": typeof USAGE_TOURS_OPEN
+    "@matomezu/base:ai-join-guide-open": typeof AI_JOIN_GUIDE_OPEN
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
@@ -1993,6 +1998,7 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/base:art-edit": typeof ART_EDIT_DIALOG
+    "@matomezu/base:ai-join-guide": typeof AI_JOIN_GUIDE_DIALOG
     "@matomezu/base:join-request": typeof JOIN_REQUEST_DIALOG
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG

@@ -12,11 +12,11 @@ import {
   type InPlaceDraft,
   inPlaceText,
   NO_DRAFT,
-  refusalMessage,
   whenPerformed,
 } from "../../base"
 import { BLOCK_ADD, BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { ADDED_WRITE, BLOCK_WRITE, BOX, BOX_BLOCKS_SCOPE, type BoxShape, NEST_BOX, PLACED_WRITE } from "./box"
+import { fitRefusal } from "./commands"
 import { kit } from "./kit"
 import { selectedBlocks } from "./select"
 import type { BoxBlock } from "./size"
@@ -121,10 +121,7 @@ function endWrite(ctx: CommandContext, a: Actions, step?: 1 | -1): void {
   const answer = done as ReturnType<Actions["perform"]> | null
   if (!answer) return
   if (!answer.ok) {
-    a.showToast({
-      kind: "warn",
-      message: refusalMessage(ctx.catalog, answer, kit.message("Does not fit on the paper")),
-    })
+    a.showToast(fitRefusal(ctx.catalog, answer))
     return
   }
   whenPerformed(answer, r => {
