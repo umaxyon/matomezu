@@ -26,3 +26,6 @@ func osProcTable(pid int) (procInfo, bool) {
 	started, _ := strconv.ParseInt(f[19], 10, 64)
 	return procInfo{parent: parent, name: s[l+1 : r], started: started}, true
 }
+
+// topProcess は、matomezu run より下に来ない、OS のプロセスか（根までたどれるので、名前では決めない）
+func topProcess(string) bool { return false }
