@@ -188,7 +188,7 @@ func (h *Hub) carrySession(id, sessionID string, p aiProgram) {
 	n := h.participantNotes[id]
 	h.bindSession(id, sessionID, n.BoundBy, p)
 	n = h.participantNotes[id]
-	n.Carried = true
+	n.Carried, n.Moved = true, true
 	h.participantNotes[id] = n
 	logWake("participant %s moved to session %q (host %q, space %q)", id, sessionID, p.Host, p.Space)
 	h.followHost(id, sessionID, p, true)
@@ -341,7 +341,11 @@ func (h *Hub) CallParticipant(id, session string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if id != "" {
-		if bound := h.participantNotes[id].SessionID; bound == "" || bound == session {
+		bound := h.participantNotes[id].SessionID
+		if i := h.departureOfParticipantHeld(id); bound == "" && i >= 0 {
+			bound = h.departures[i].BoundSession // 外れて、常駐だけが持つ記録が消えたあと（settleNotes）
+		}
+		if bound == "" || bound == session {
 			return id
 		}
 	}

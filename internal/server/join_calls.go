@@ -50,6 +50,7 @@ func (h *Hub) ParticipantLive() map[string]participantLive {
 
 // CallerSays は、参加者が決まった /api/ai の呼び出しに、MCP が添えたもの
 type CallerSays struct {
+	Subagent        string // 呼び出したのがサブエージェントなら、サブエージェント自身のセッション id（違うか分からなければ空）
 	Branch          string // git のブランチ（空はブランチが無い）
 	BranchSent      bool   // ブランチのヘッダが付いていた（付いていなければブランチを変えない）
 	Host            string // AI のプログラムのプロセス id（空なら変えない）
@@ -63,7 +64,7 @@ type CallerSays struct {
 
 // callerSays は、呼び出しのヘッダから MCP が添えたものを読む
 func callerSays(header http.Header) CallerSays {
-	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader), ExeReplaced: header.Get(aiwire.ExeReplacedHeader) != ""}
+	says := CallerSays{Host: header.Get(aiwire.HostHeader), HostSpace: header.Get(aiwire.HostSpaceHeader), Subagent: header.Get(aiwire.CallSubagentHeader), SessionPid: header.Get(aiwire.SessionPidHeader), SessionPidSpace: header.Get(aiwire.SessionPidSpaceHeader), ExeReplaced: header.Get(aiwire.ExeReplacedHeader) != ""}
 	if n, err := strconv.Atoi(header.Get(aiwire.JoinedMaxHeader)); err == nil && n > 0 {
 		says.JoinedMax = n
 	}
@@ -183,7 +184,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		return strings.Join(notices, "\n")
 	}
 	// 表に無い参加者: 外れた・断られた・キャンセルされた記録があれば、1 度だけ伝える（departure.go）
-	return h.tellDepartureHeld(h.departureOfParticipantHeld(id))
+	return h.tellDepartureHeld(h.departureOfParticipantHeld(id), says.Subagent)
 }
 
 // declinedText は、利用者が参加の要求を断ったと、AI の次の呼び出しの返事で伝える文
@@ -212,7 +213,11 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 		notice := o.Hub.Called(id, callerSays(r.Header), time.Now())
 		if id == "" {
 			// 誰にも結ばれていない会話: そのセッションの参加者が外れていれば、1 度だけ伝える（MCP が起動し直して参加の id を失った会話。departure.go）
-			notice = o.Hub.DepartedSession(r.Header.Get(aiwire.HostSessionHeader))
+			if call != "" {
+				notice = o.Hub.DepartedConversation(call, r.Header.Get(aiwire.CallSubagentHeader))
+			} else {
+				notice = o.Hub.DepartedSession(r.Header.Get(aiwire.HostSessionHeader))
+			}
 		}
 		if notice != "" {
 			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(o.Hub.shortMarked(notice)))

@@ -205,7 +205,7 @@ func (antigravityMCPCmd) Run() error {
 // antigravityMCP は、Antigravity の MCP のコマンド: セッションと同じだけ生きるプロセス endsWith（mcp --session-ends-with の値）、起動したフォルダ wd。
 // 呼び出しは _meta で会話を運ぶ（sessions）
 func antigravityMCP(endsWith, wd string) mcpCmd {
-	return mcpCmd{SessionEndsWith: endsWith, MetaSession: agyprogram.MetaSession, DevDir: wd, AdeWorkspace: adeWorkspaceName, sessions: true}
+	return mcpCmd{SessionEndsWith: endsWith, MetaSession: agyprogram.MetaSession, metaOwn: agyprogram.MetaOwnSession, DevDir: wd, AdeWorkspace: adeWorkspaceName, sessions: true}
 }
 
 type antigravityHookCmd struct {
