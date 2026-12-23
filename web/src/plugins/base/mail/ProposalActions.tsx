@@ -8,15 +8,17 @@ import { useActions, useAllowedOn, useCoreCatalog, useSettings } from "../../../
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { dateTimeText } from "../utils/shown-time"
+import { AskActions } from "./AskActions"
 import own from "./Mail.module.css"
 import { PROPOSAL_APPLY, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
-import { outdated, type ProposalProps, proposalOf } from "./proposal-props"
+import { isAsk, outdated, type ProposalProps, proposalOf } from "./proposal-props"
 import type { MailActionsProps } from "./slots"
 
-// 形の合わない郵便（郵便箱には残る）には、ボタンを出さない
+// 許しを求める提案は AskActions が描く。形の合わない郵便（郵便箱には残る）には、ボタンを出さない
 export function ProposalActions(at: MailActionsProps) {
   const props = proposalOf(at.mail)
-  return props ? <Proposal {...at} props={props} /> : null
+  if (!props) return null
+  return isAsk(props) ? <AskActions {...at} props={props} /> : <Proposal {...at} props={props} />
 }
 
 function Proposal({ mail, props }: MailActionsProps & { props: ProposalProps }) {

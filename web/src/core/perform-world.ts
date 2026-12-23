@@ -571,11 +571,11 @@ const inputsOf = (world: World): WithSource & WithFolders => ({
 
 // アクション id が readsSettings に書いた利用者の設定の項目を、状態の利用者の設定 settings から読む口（書いていなければ無し）
 function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<ActionContext, "setting"> {
-  const reads = catalog.actions.get(id)?.readsSettings
-  if (!reads) return {}
+  const named = catalog.actions.get(id)?.readsSettings
+  if (!named) return {}
+  const reads: readonly string[] = typeof named === "function" ? named(catalog) : named
   return {
-    setting: (setting: string) =>
-      (reads as readonly string[]).includes(setting) ? userSetting(catalog, settings, setting) : undefined,
+    setting: (setting: string) => (reads.includes(setting) ? userSetting(catalog, settings, setting) : undefined),
   }
 }
 
