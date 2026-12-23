@@ -59,6 +59,10 @@ export function askText(trial: Trial, item: TrialItem): string {
 export const nudgeText = (trial: Trial, item: TrialItem): string =>
   `matomezu has not seen this done yet. If you were refused, read the reason and try again. ${askText(trial, item)}`
 
+// ワークフローの試験で、手の止まった AI に続きを頼む文（何を試しているかは言わない）
+export const WORKFLOW_NUDGE_TEXT =
+  "matomezu has not seen progress on your current ticket for a while. If you were refused, read the reason and try again. Go on with the ticket as the workflow of its project tells."
+
 // 試験を終えた AI に、会話のクリアを頼む文
 export const CLEAR_TEXT =
-  "The model trial is over: its ticket and project are gone, and there is nothing to note down or hand over. Have your conversation cleared with the action @matomezu/base:refresh-request."
+  "The trial is over: its ticket and project are gone, and there is nothing to note down or hand over. Have your conversation cleared with the action @matomezu/base:refresh-request."

@@ -1,9 +1,10 @@
 // モデル試験のレコード: 進行中の試験（trial。在る間だけ、常駐がその参加者の呼び出しの記録を持つ）と、
 // プログラム・モデル・effort の組ごとの結果（result）。印・点・判定は残さず、進みと断りから毎回答える（grade.ts）
 import { z } from "zod"
-import type { SubjectId } from "../../plugin-api"
+import { REMOVED, type SubjectId } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { kit } from "./kit"
+import { TriedWorkflowSchema, WorkflowRunSchema, WorkflowStepsSchema, workflowScoreOf } from "./workflow-part"
 
 export const REFUSALS_MAX = 5 // 1 つの項目に残す断りの数
 export const REFUSAL_TEXT_MAX = 600 // 断りの文の字数
@@ -63,6 +64,7 @@ export const TRIAL = kit.defineSubject({
     startedAt: z.string(),
     earlierSheets: z.array(z.string().min(1)), // 始めたとき、もう答えを待っていたワークルームのシート（試験の物でないので、画面は答えない）
     progress: ProgressSchema,
+    workflow: TriedWorkflowSchema.extend({ steps: WorkflowStepsSchema }).optional(), // ワークフローの試験だけが持つ（項目は頼まず、progress は空のまま）
   }),
   refers: t => [
     { subject: PROJECT, id: t.project },
@@ -108,17 +110,55 @@ export const RESULT = kit.defineSubject({
 })
 export type TrialResult = z.output<typeof RESULT.record>
 
+// ワークフローの試験の結果: プロジェクト・AI のプログラム・モデル・effort・文の組ごと
+const WorkflowRunOf = WorkflowRunSchema.extend({
+  startedAt: z.string(),
+  endedAt: z.string(),
+  interrupted: z.enum(INTERRUPTIONS).optional(),
+})
+export type WorkflowRun = z.output<typeof WorkflowRunOf>
+
+export const WORKFLOW_RESULT = kit.defineSubject({
+  id: "workflow-result",
+  title: "Workflow trial result",
+  aiDescription: "The results of the trials of a project's workflow with one AI program, model and effort.",
+  record: z.strictObject({
+    id: z.string().min(1),
+    project: z.string().min(1),
+    program: z.string().min(1),
+    model: MODEL,
+    effort: EFFORT.optional(),
+    text: z.string().min(1), // 試した文を見分ける値
+    runs: z.array(WorkflowRunOf).min(1).max(RUNS_MAX), // 新しい順
+  }),
+  keys: { project: { type: "text", of: r => r.project } },
+  refers: r => [{ subject: PROJECT, id: r.project }],
+  boundRecords: [
+    { subject: PROJECT, reads: gone => ({ where: [{ key: "project", eq: gone }] }), without: () => REMOVED },
+  ],
+})
+export type WorkflowResult = z.output<typeof WORKFLOW_RESULT.record>
+
+// ワークフローの試験の回の点（中断した回は無い）
+export const scoreOfWorkflow = (run: WorkflowRun): number | undefined =>
+  run.interrupted === undefined ? workflowScoreOf(run) : undefined
+
 // 結果の表に出す回: 点の付いた最後の回（1 つも無ければ、最後の回）
-export const shownRunOf = (result: TrialResult): TrialRun =>
-  result.runs.find(run => run.interrupted === undefined) ?? (result.runs[0] as TrialRun)
+export const shownRunOf = <R extends Pick<TrialRun, "interrupted">>(result: { runs: readonly R[] }): R =>
+  result.runs.find(run => run.interrupted === undefined) ?? (result.runs[0] as R)
 
 // 試験を受けている AI のモデルと effort（分からないか、effort の無いモデルなら無い）
 export type Running = Pick<Trial, "model" | "effort">
 
 // 試験 trial の結果を残すモデルと effort: 始めたときの名前は、AI のフックがまだ知らせていなければ AI が名乗った物なので、
-// 2 つ目の項目を頼むまでは今の now に合わせる。そのあとは、分からなかった effort だけを足す
-export const runningOf = (trial: Trial, now: Running): Running =>
-  trial.progress[TRIAL_ITEMS[1]] === undefined ? now : { model: trial.model, effort: trial.effort ?? now.effort }
+// 2 つ目の項目を頼むまで（ワークフローの試験では、最初の進みを残すまで）は今の now に合わせる。そのあとは、分からなかった effort だけを足す
+export function runningOf(trial: Trial, now: Running): Running {
+  const steps = trial.workflow?.steps
+  const early = steps
+    ? steps.nudges.length === 0 && steps.asked === undefined && steps.finished === undefined
+    : trial.progress[TRIAL_ITEMS[1]] === undefined
+  return early ? now : { model: trial.model, effort: trial.effort ?? now.effort }
+}
 
 // 途中でモデルか effort が替わったか（どのモデルの点か言えなくなる）
 export const isSwitched = (trial: Trial, now: Running): boolean => {
