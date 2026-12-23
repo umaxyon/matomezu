@@ -222,6 +222,7 @@ import {
   type OUTBOX_WRITE_LANDMARK,
   PROPOSABLE_CHECK,
   PROPOSAL_APPLY,
+  PROPOSAL_APPLY_PAGE,
   PROPOSAL_ASK,
   PROPOSAL_CHECK,
   PROPOSAL_SEND,
@@ -1147,6 +1148,7 @@ export const BASE = defineBuiltin(
       PROPOSAL_ASK,
       PROPOSAL_CHECK,
       PROPOSAL_APPLY,
+      PROPOSAL_APPLY_PAGE,
       PROPOSAL_SETTLE,
       ANSWER_SHEET_OPEN,
       TOUR_ANSWER_SHEET_OPEN,
@@ -1701,6 +1703,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-ask": typeof PROPOSAL_ASK
     "@matomezu/base:proposal-check": typeof PROPOSAL_CHECK
     "@matomezu/base:proposal-apply": typeof PROPOSAL_APPLY
+    "@matomezu/base:proposal-apply-page": typeof PROPOSAL_APPLY_PAGE
     "@matomezu/base:proposal-settle": typeof PROPOSAL_SETTLE
     "@matomezu/base:answer-sheet-open": typeof ANSWER_SHEET_OPEN
     "@matomezu/base:tour-answer-sheet-open": typeof TOUR_ANSWER_SHEET_OPEN

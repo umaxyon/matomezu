@@ -29,7 +29,7 @@ import styles from "./MailboxView.module.css"
 import { MatomezuMark } from "./MatomezuMark"
 import { isRecordPlace, type Mail } from "./mail"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
-import { GONE, mailPlace, placeNow } from "./place"
+import { GONE, mailPlace, openToOf, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
 import { shownOf } from "./shown"
@@ -137,14 +137,15 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
   const run = (choice: OpenChoice) => {
     const to = placeNow(mail, read())
     if (!to || isRecordPlace(to)) return
+    const openTo = openToOf(to, read())
     if (start !== NO_STAGE && choice === "split") actions.split(start)
     const ws = start === NO_STAGE ? undefined : screenOfStage(read().window, start)?.stages
     // 「開く」は、行き先のブックを窓に出す（下の行に並べていれば、上の行の物をそのブックのブックスクリーンに替えて、替えた物は開いたまま見えなくなる）。ほかは起点のステージの並びに開く
     const target =
       choice === "here" || !ws
         ? here === undefined
-          ? actions.openToStage({ to: "book", book: to.book }, NO_STAGE)
-          : openInUpperRow(actions, () => read().window, here, { to: "book", book: to.book })
+          ? actions.openToStage(openTo, NO_STAGE)
+          : openInUpperRow(actions, () => read().window, here, openTo)
         : openStageOf(ws, start, choice)
     if (!target || target === NO_STAGE) return
     showPlace(target, mail)

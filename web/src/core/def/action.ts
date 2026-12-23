@@ -123,7 +123,7 @@ export interface ActionContext {
   inWindowOnly?: true
   actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけの書庫（アクションの readsLibrary が答えた物だけ。ほかのアクションには無い）。
-  // "meta" と答えたら、ページメタだけのページと並びの全部（隠しページは除く）。id の並びなら、その物の中身と、その物が入っているフォルダ
+  // "meta" と答えたら、ページメタだけのページと並びの全部（隠しページは除く）。id の並びなら、その物のステージエントリの中身と、それが入っているフォルダ
   library?: Library
   // レコードが対象のアクションが読むだけの、アクションの reads が答えたレコード（種類の id → id → レコード。ほかの対象のアクションには無い）
   records?: Readonly<Records>
@@ -193,7 +193,7 @@ export interface ActionDelegate {
   allows(subject: DelegatedSubject, id: string, args: unknown): boolean
 }
 
-// AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブック book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
+// AI 編集チケットの変え方。key で 1 つを見分け（郵便の id など）、ブックかページ book の AI 編集チケットとして、作る（open）・閉じる（closed）・失敗にする（failed。changed は
 // 変わった・無くなった物の id）・郵便が消えたと記す（removed。cause は消えたわけ: 上限で消えた limit か、利用者が消した user）。
 // 常駐は中を読まずに、そのとおりに残し、失敗と消えたことは次の利用者トリガートークのときに AI に渡す
 export type AIEditTicketChange =
@@ -397,7 +397,7 @@ export interface ActionDef<
   // 機能台帳から答える関数を書く
   readsSettings?: readonly UserSettingId[] | ((catalog: CoreCatalog) => readonly string[])
   // レコードが対象のアクションが書庫から読むだけの物を、引数と機能台帳から答える（それだけが ctx.library に入る。無ければ書庫を読まない）。
-  // "meta" なら書庫の全部のページメタと並び、id の並びならそのブック・バインダ・ページの中身
+  // "meta" なら書庫の全部のページメタと並び、id の並びなら、その物のステージエントリの中身
   readsLibrary?: T extends SubjectId ? LibraryOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
   // AI に見せる引数の形を、機能台帳から組み立てる（設定の項目ごとの値の形・アイコンの一覧など。無ければ args）。受け付けるかは run が確かめる

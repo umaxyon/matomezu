@@ -103,9 +103,9 @@ func writeAnnotations(out io.Writer, session string) {
 	writeUndone(out, got.Undone)
 	if len(got.Failed) > 0 {
 		fmt.Fprintf(out, "matomezu: %d change(s) you sent for the user to apply could not be applied (what they change was changed or removed after you sent them, "+
-			"or one of the changes was refused), so nothing was changed. Read the book again and think again (change it yourself, or send a new proposal). changed is what was changed or removed.\n", len(got.Failed))
+			"or one of the changes was refused), so nothing was changed. Read the book or the page again and think again (change it yourself, or send a new proposal). changed is what was changed or removed.\n", len(got.Failed))
 		for _, f := range got.Failed {
-			fmt.Fprintf(out, "- book %q (%s), %s: changed %v\n", f.Title, f.Book, f.Key, f.Changed)
+			fmt.Fprintf(out, "- %q (%s), %s: changed %v\n", f.Title, f.Book, f.Key, f.Changed)
 		}
 	}
 	writeRemoved(out, got.Removed)
@@ -141,7 +141,7 @@ func writeRemoved(w io.Writer, removed []aiwire.RemovedTicket) {
 		}
 		fmt.Fprintf(w, "matomezu: %d change(s) you sent for the user to apply %s\n", len(list), c.text)
 		for _, r := range list {
-			fmt.Fprintf(w, "- book %q (%s), %s\n", r.Title, r.Book, r.Key)
+			fmt.Fprintf(w, "- %q (%s), %s\n", r.Title, r.Book, r.Key)
 		}
 	}
 }

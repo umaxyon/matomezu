@@ -15,7 +15,8 @@ import { proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
 import type { ProposalProps } from "../../../web/src/plugins/base/mail/proposal-props"
 import { worldOf } from "../../../web/src/store/world"
 import { boxLabel, placeBox, renameArgs } from "../../boxes"
-import { CORE_CATALOG, newStore, unmarked } from "../../support"
+import { DRAWING, drawingPage, testBinder } from "../../lineup"
+import { CORE_CATALOG, libraryWith, newStore, unmarked } from "../../support"
 
 const SEND = "@matomezu/base:proposal-send"
 const APPLY = "@matomezu/base:proposal-apply"
@@ -349,4 +350,93 @@ test("参加した AI に、そのワークルームが送り、反映も失敗�
   expect(joined("w1")).not.toContain("m3")
   expect(joined("w1")).not.toContain("m4")
   expect(joined("w3")).toBeUndefined()
+})
+
+// ページ 1 枚だけを名指す提案（book を書かない）
+const OUTSIDE_BOX = (id: string, caption: string) => ({
+  id,
+  item: "@matomezu/box:shape-nest-box",
+  x: 100,
+  y: 100,
+  w: 200,
+  h: 100,
+  props: {},
+  blocks: [{ id: `${id}-b0`, text: caption }],
+})
+const outsideWorld = (caption: string) => {
+  const s = newStore().state.getState()
+  const library = libraryWith([], [
+    drawingPage("o1", { items: [OUTSIDE_BOX("x1", caption), OUTSIDE_BOX("x2", "隣")] }),
+    testBinder("n1", "束", DRAWING, drawingPage("n1a", { items: [OUTSIDE_BOX("y1", caption)] })),
+  ] as never)
+  return { settings: s.settings, annotations: s.annotations, records: s.records, counters: s.counters, ...library }
+}
+const ctxOf = (actor: typeof AI | typeof USER) => {
+  let n = 0
+  return {
+    catalog: CORE_CATALOG,
+    controlCenter: BUILTIN_CONTROL_CENTER as never,
+    lang: "ja" as const,
+    newId: () => `fresh-${++n}`,
+    now: "t",
+    today: "2026-01-01",
+    actor,
+  }
+}
+const renameOn = (page: string, item: string, label: string) => ({
+  ...renameArgs({ blocks: [{ id: `${item}-b0` }] } as never, item, label),
+  on: { page },
+})
+const sendOn = (page: string, changes: object[], extra: object = {}) =>
+  performIn(
+    outsideWorld("一") as never,
+    SEND,
+    { from: "E51", title: "名前", page, changes, ...extra },
+    undefined,
+    ctxOf(AI),
+  )
+const APPLY_PAGE = "@matomezu/base:proposal-apply-page"
+
+for (const [page, item, where] of [
+  ["o1", "x1", "ブックの外のページ"],
+  ["n1a", "y1", "ブックの外のバインダの中のページ"],
+] as const)
+  test(`ページだけを名指す提案は、${where}に送れて反映でき、変わっていれば断る`, () => {
+    const sent = sendOn(page, [renameOn(page, item, "AI")])
+    expect(sent).toMatchObject({ ok: true, aiEditTickets: [{ book: page, outcome: "open" }] })
+    const mail = (sent as unknown as { records: { record: Mail }[] }).records[0]!.record
+    const props = mail.props as ProposalProps
+    expect(mail.to).toEqual({ page, ids: [`${item}-b0`] })
+    expect(props.book).toBeUndefined()
+    const args = {
+      changes: props.changes,
+      snapshot: props.snapshot,
+      ...(props.defVersions ? { defVersions: props.defVersions } : {}),
+    }
+    const apply = (caption: string, actor: typeof AI | typeof USER) =>
+      performIn(outsideWorld(caption) as never, APPLY_PAGE, args, { page }, ctxOf(actor))
+    const done = apply("一", USER)
+    expect(done).toMatchObject({ ok: true })
+    expect(JSON.stringify(done)).toContain("AI")
+    expect(apply("人", USER)).toMatchObject({ ok: false, reason: "refused", kind: "@matomezu/base:proposal-changed" })
+    expect(apply("一", AI)).toMatchObject({ ok: false })
+  })
+
+test("ページだけを名指す提案は、ブックの中のページにも送れて反映できる", () => {
+  const { perform, one, rename, mail, props, caption } = ready()
+  expect(perform(SEND, { from: "E51", title: "名前", page: "p1", changes: [rename(one, "AI")] })).toMatchObject({
+    ok: true,
+  })
+  expect(mail().to).toMatchObject({ page: "p1" })
+  const { changes, snapshot, defVersions } = props()
+  const args = { changes, snapshot, ...(defVersions ? { defVersions } : {}) }
+  expect(perform(APPLY_PAGE, args, { page: "p1" })).toMatchObject({ ok: true })
+  expect(caption(one)).toBe("AI")
+})
+
+test("ページだけを名指す提案は、ほかのページの変更・ブックが対象の変更・無いページ・名指しの無い物を送らない", () => {
+  expect(sendOn("o1", [renameOn("n1a", "y1", "AI")])).toMatchObject({ ok: false, reason: "refused" })
+  expect(sendOn("o1", [{ action: "@matomezu/base:page-remove", args: { page: "o1" } }])).toMatchObject({ ok: false })
+  expect(sendOn("none", [renameOn("none", "y1", "AI")])).toMatchObject({ ok: false })
+  expect(sendOn(undefined as never, [renameOn("o1", "x1", "AI")])).toMatchObject({ ok: false })
 })
