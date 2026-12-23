@@ -33,6 +33,9 @@ var PluginRootEnvs = []string{"PLUGIN_ROOT"}
 // サブエージェントからの呼び出しも親の会話の参加者として数えるので、一番上の会話の id を読む
 var MetaSession = []string{"/antigravity.google~1root_conversation_id"}
 
+// MetaOwnSession は、呼び出した会話自身の id の置き場所（サブエージェントの呼び出しなら、MetaSession の id と違う）
+const MetaOwnSession = "/antigravity.google~1conversation_id"
+
 // SessionEndsWith は、mcp --session-ends-with の値: セッションと同じだけ生きるプロセス。matomezu が親をたどって当たったプロセス（名前 name は小文字、.exe を除いた物）が
 // CLI の本体（agy）なら、CLIプロンプトの会話を 1 つずつ持つ（/clear・/new で替わる）ので program。デスクトップ版はハブがいくつもの会話を持つので、ほかの名前は名乗らない（空）
 func SessionEndsWith(name string) string {
