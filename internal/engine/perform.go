@@ -210,6 +210,14 @@ type HostMessage struct {
 	Briefing BriefingPart `json:"briefing,omitempty"`
 	// Request が RequestOfActor なら、アクターの頼みを伝える 1 通（常駐は、アクターの頼みを利用者の頼みと見てよいときだけ、利用者の頼みの印を付ける）
 	Request string `json:"request,omitempty"`
+	// IfReplaced が空でなければ、まだ渡していないうちに、同じプラグインの同じ事（About）の 1 通がまた送られたとき、前の 1 通の代わりに後の 1 通の本文の前に Text を置く
+	IfReplaced IfReplaced `json:"ifReplaced,omitzero"`
+}
+
+// IfReplaced は、常駐メッセージの後の 1 通が代わったときに残す文 Text と、何についての 1 通か About（Text が空なら、代わらない 1 通）
+type IfReplaced struct {
+	About string `json:"about"`
+	Text  string `json:"text"`
 }
 
 // RequestOfActor は、常駐メッセージの Request の、アクターの頼みを伝える 1 通の値

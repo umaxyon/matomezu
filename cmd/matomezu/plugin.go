@@ -100,7 +100,7 @@ type aiPlugin struct {
 	name, program, manifest                 string
 	list, listMarketplaces, install, update []string
 	// installFolder は、置き場所（marketplace）を登録せず、プラグインのフォルダを渡して入れる（入っている物も同じ引数で替わる。替わらなければ replaceFirst）AI のプログラムの、入れる引数（置き場所を使うなら nil）
-	installFolder   func(dir string) []string
+	installFolder func(dir string) []string
 	// replaceFirst は、同じ引数で入れ直しても入っている物が替わらない AI のプログラムで、先にそれを外す引数（無ければ外さない）
 	replaceFirst    []string
 	status          func([]byte) (string, bool, error)

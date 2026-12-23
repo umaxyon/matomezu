@@ -1077,6 +1077,42 @@ func TestASubagentCallNamesItsOwnConversation(t *testing.T) {
 	}
 }
 
+// AI のプログラムがそのターンで部品を止めていれば、どの呼び出しの答えにも添えるが、1 つのセッションでは 1 度だけ（join の答えで伝えたら、もう添えない）
+func TestStoppedInTurnIsToldOnce(t *testing.T) {
+	call := func(session, turn string) string {
+		return fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join_rules","arguments":{},"_meta":{"sessionId":%q,"turn":%q}}}`, session, turn)
+	}
+	joinCall := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"join","arguments":{"model":"unknown","link":"L1"},"_meta":{"sessionId":"S3","turn":"stopped"}}}`
+	in := strings.Join([]string{call("S1", "runs"), call("S1", "stopped"), call("S1", "stopped"), call("S2", "stopped"), joinCall, call("S3", "stopped")}, "\n") + "\n"
+	joining := Joining{StoppedFix: func(string) string { return "join fix." }}
+	api := &fakeAPI{}
+	var out bytes.Buffer
+	if err := Serve(strings.NewReader(in), &out, api, Options{Version: "v1", Joining: joining, Branch: func() string { return "" }, StoppedInTurn: func(session string, meta json.RawMessage) string {
+		if strings.Contains(string(meta), `"stopped"`) {
+			return "reopen " + session + "."
+		}
+		return ""
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	var told []int
+	dec := json.NewDecoder(&out)
+	for i := 0; dec.More(); i++ {
+		var a map[string]any
+		if err := dec.Decode(&a); err != nil {
+			t.Fatal(err)
+		}
+		n := strings.Count(textOf(a), "is not running matomezu's hooks")
+		told = append(told, n)
+		if i == 1 && !strings.HasSuffix(textOf(a), "\n"+aiwire.PartsStopped("reopen S1.")) {
+			t.Errorf("answer = %q", textOf(a))
+		}
+	}
+	if !slices.Equal(told, []int{0, 1, 0, 1, 1, 0}) {
+		t.Errorf("told = %v", told)
+	}
+}
+
 // 会話の id を呼び出しごとに名乗らない AI のプログラムでも、サブエージェントの呼び出しには自身の会話の id か、フックの知らせと照らすツールの呼び出しの id を添える
 func TestASubagentCallIsToldWithoutACallSession(t *testing.T) {
 	codex := Options{CallSession: true, Meta: Meta{Own: "/threadId"}}

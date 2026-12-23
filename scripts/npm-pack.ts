@@ -29,7 +29,7 @@ import {
 import { isPublished, npmAt, publishedSdk } from "./npm-pack/registry"
 import { notGoPackage } from "./plugin-copy"
 import { buildPluginSdk, pluginApiVersion, sdkDifferences } from "./plugin-sdk"
-import { stampPlugin } from "./plugin-stamp"
+import { stampPlugin, withContentVersion } from "./plugin-stamp"
 
 const arg = (name: string) => {
   const at = process.argv.indexOf(name)
@@ -106,11 +106,13 @@ if (!process.argv.includes("--built")) {
   cpSync("clients/grok", join(main, "grok-plugin"), { recursive: true, filter: notGoPackage })
   for (const pluginJson of [
     join(main, "plugin", ".claude-plugin", "plugin.json"),
-    join(main, "codex-plugin", ".codex-plugin", "plugin.json"),
     join(main, "antigravity-plugin", "plugin.json"),
     join(main, "grok-plugin", "plugin.json"),
   ])
     writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
+  const codexPlugin = join(main, "codex-plugin")
+  const codexManifest = ".codex-plugin/plugin.json"
+  writeFileSync(join(codexPlugin, codexManifest), withContentVersion(codexPlugin, codexManifest))
   writeLicenses(main)
   writeJson(join(main, "package.json"), mainPackageJson(version, targets))
   for (const t of targets.filter(t => t.os === "win32"))

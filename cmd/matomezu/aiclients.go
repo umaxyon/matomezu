@@ -31,6 +31,8 @@ type aiClient struct {
 	// pluginRootEnvs・partManifest は、部品の行に渡る部品の場所の環境変数（AI のプログラムか部品が入れる）と、その下の、部品の版を書いたファイル（部品の版を読む。読めなければ空）
 	pluginRootEnvs []string
 	partManifest   string
+	// partVersionByContents は、部品の版が中身から決まり、matomezu の版と比べられないか（部品のほうが新しいかを、版では見ない）
+	partVersionByContents bool
 	// splitAnswer は、部品のフックが答えを talked --format split の形で読むか（偽なら Claude Code のフックの形）
 	splitAnswer bool
 	// hookFailed は、部品の行を読めなかったフックの答えを、その AI のプログラムの形で書く物（原因の部品と直し方 text を渡す。nil なら splitAnswer の形）
@@ -86,7 +88,7 @@ var aiClients = []aiClient{
 	},
 	{
 		name: "codex", typed: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun, asksHookTrust: true, opensInRun: true,
-		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"),
+		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, partManifest: filepath.Join(codexprogram.ManifestDir, "plugin.json"), partVersionByContents: true,
 		plugin: func() aiPlugin {
 			return aiPlugin{
 				name: "codex", program: "codex", manifest: codexprogram.ManifestDir,
