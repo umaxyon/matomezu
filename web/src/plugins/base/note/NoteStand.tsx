@@ -66,7 +66,7 @@ import {
 } from "../utils/annotation-hooks"
 import { onPressAnywhere } from "../utils/iframes"
 import { CUTOUT_MARK } from "../utils/layer"
-import { refusalMessage } from "../utils/refusal"
+import { refusalToast } from "../utils/refusal"
 import { TextAround } from "../utils/TextAround"
 import { inTextAssist } from "../utils/text-assist-area"
 import { useAnnotationEditLock } from "../utils/useEditLock"
@@ -323,7 +323,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     const done = await performConfirmed(note.action, note.args, note.on)
     setSending(false)
     if (!done.ok) {
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("The note was refused")) })
+      showToast(refusalToast(catalog, done, kit.message("The note was refused")))
       return
     }
     // 返事を待つ間に書き足した文や別のスタンドは閉じない
