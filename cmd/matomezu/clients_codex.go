@@ -181,7 +181,9 @@ func (codexMCPCmd) Run() error {
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
-	c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
+	if ptyrun.Runs { // matomezu run で開き直せない OS では断らない
+		c.RefuseJoin = codexRefuseJoin(codexprogram.Home(), outsideRun())
+	}
 	if run.host != "" {
 		// 開き直した会話には、最初のターンまでフックが来ない。matomezu run に Codex のプロセス id を知らせ、どの会話かを調べさせる（ptyrun.Options.Reopened）
 		go run.notify(string(ptyrun.EventOther), "")
