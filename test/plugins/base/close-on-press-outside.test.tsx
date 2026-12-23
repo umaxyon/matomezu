@@ -6,7 +6,7 @@ import { useCloseOnPressOutsideOrEscape } from "../../../web/src/plugins/base/ut
 
 afterEach(cleanup)
 
-function Box({ open, opener, onClose }: { open: boolean; opener: HTMLElement | null; onClose: () => void }) {
+function Box({ open, opener, onClose }: { open: boolean; opener: HTMLElement; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useCloseOnPressOutsideOrEscape(open, [ref, opener], onClose)
   return <div ref={ref}>box</div>
