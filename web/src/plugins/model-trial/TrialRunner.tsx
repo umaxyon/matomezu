@@ -13,7 +13,7 @@ import {
   useTendRecords,
   useUpdatePluginState,
 } from "../../plugin-api/ui"
-import { NO_OCCUPANT } from "../base"
+import { NO_EFFORT, NO_MODEL, NO_OCCUPANT } from "../base"
 import { useRecordAnnotationsOf, useWindowOnlyWrites, useWorkroomRows } from "../base/ui"
 import type { ArgsOfTrialEnd } from "./actions"
 import { refusalsOf } from "./grade"
@@ -179,6 +179,10 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
     ...made,
     now: Date.now(),
     here: occupant !== undefined,
+    running:
+      occupant === undefined || occupant.model === NO_MODEL || occupant.model === ""
+        ? trial
+        : { model: occupant.model, ...(occupant.effort === NO_EFFORT ? {} : { effort: occupant.effort }) },
     blocked:
       occupant !== undefined &&
       (occupant.askingPermission || occupant.stalled || occupant.wake === "lost" || occupant.wake === "ended"),
@@ -190,7 +194,7 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   }
   const act = (move: Exclude<NextMove, { kind: "wait" }>) => {
     if (move.kind === "end") finish(move.interrupted)
-    else if (move.kind !== "answer") run(moveSteps(trial, move, calls))
+    else if (move.kind !== "answer") run(moveSteps(trial, move, sight()))
     else if (sheet && book !== NO_BOOK)
       withContentsOf([book.id], pageOf =>
         run(

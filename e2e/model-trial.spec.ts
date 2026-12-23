@@ -16,6 +16,12 @@ async function openVenue(page: Page) {
   await expect(venueOf(page)).toBeVisible()
 }
 
+// AI のフックが、参加者 sub_a の会話の今のモデルと effort を知らせる
+const tellModel = async (page: Page, headers: Record<string, string>, model: string, effort: string) => {
+  const res = await page.request.post("/api/ai/model", { headers, data: { sessionId: "s-sub_a", model, effort } })
+  expect(res.ok(), await res.text()).toBe(true)
+}
+
 // 参加者 who の、項目を done 個目までできた試験の結果を 1 回分残す（試験の最初から最後までを、利用者の口で続けて行う）
 async function leaveResult(page: Page, who: { participant: string; room: string }, model: string, done: number) {
   const project = (into: string) => ({ into, result: 0, path: "project" })
@@ -117,6 +123,9 @@ test("AI が全部の項目を行うと、画面が問いに答え、クロー�
     expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
   }
   const { id, ticket } = await asked("desk")
+  // 始めたあとに正しい版の名前が届いたら、結果はその名前で残す
+  await tellModel(page, who.headers, "claude-opus-5-6", "high")
+  await expect(venue).toContainText("claude-opus-5-6 · high")
   const onTicket = { subject: "@matomezu/taskboard:ticket", record: ticket }
   await read("read_folder", "/api/ai/folder?folder=my-workdesk")
   await read("read_records", "/api/ai/records?kind=%40matomezu%2Ftaskboard%3Aticket")
@@ -164,6 +173,7 @@ test("AI が全部の項目を行うと、画面が問いに答え、クロー�
 
   await expect(venue).toContainText("基本の流れを通せました")
   await expect(venue.getByRole("row").nth(1)).toContainText("100")
+  await expect(venue.getByRole("row").nth(1)).toContainText("claude-opus-5-6")
   expect(await storedRecords(page.request, TRIAL)).toEqual([])
   expect(await storedRecords(page.request, PROJECT)).toEqual([])
   // 試験で届いた郵便も残さない

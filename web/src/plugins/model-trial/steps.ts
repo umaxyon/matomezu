@@ -7,7 +7,7 @@ import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep } from "./action
 import { kit } from "./kit"
 import { type NextMove, openSheetsOf, receiptsFrom, type TrialSight } from "./next-move"
 import { NOTE_TEXT, REVISE_AGAIN_TEXT, REVISE_TEXT, TICKET_BODY } from "./tasks"
-import { PROJECT, TICKET, type Trial } from "./trial"
+import { PROJECT, runningOf, TICKET, type Trial } from "./trial"
 
 const CLOSE_REQUEST = "@matomezu/base:close-request" satisfies SubjectId
 
@@ -54,18 +54,19 @@ const step = (action: string, record: string, args: unknown = {}): BulkStep => (
 })
 
 // 次の一手 move（頼む・催促する・できたと残す）を行う手順。伝言と差し戻しは、それ自体が AI に届くので、進みの記録からは送らせない。
-// calls は今までの呼び出しの記録（古い順）で、頼むときに、最後の物の時点を進みに残す
+// calls は今までの呼び出しの記録（古い順）で、頼むときに、最後の物の時点を進みに残す。running は、結果を残すモデルと effort を合わせるのに使う
 export function moveSteps(
   trial: Trial,
   move: Extract<NextMove, { kind: "ask" | "nudge" | "done" }>,
-  calls: TrialSight["calls"],
+  { calls, running }: Pick<TrialSight, "calls" | "running">,
 ): BulkStep[] {
   const { item } = move
   const last = calls.at(-1)
-  const recorded = (args: Omit<ArgsOfTrialStep, "item" | "afterCall">) =>
+  const recorded = (args: Omit<ArgsOfTrialStep, "item" | "afterCall" | "running">) =>
     step(kit.name("trial-step"), trial.id, {
       item,
       ...args,
+      running: runningOf(trial, running),
       ...(args.step === "asked" && last ? { afterCall: last.time } : {}),
     })
   if (move.kind === "done") return [recorded({ step: "done" })]

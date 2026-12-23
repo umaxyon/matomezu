@@ -9,6 +9,7 @@ import {
   EFFORT,
   INTERRUPTIONS,
   isNextItem,
+  MODEL,
   RESULT,
   RefusalsSchema,
   RUNS_MAX,
@@ -96,7 +97,7 @@ export const TRIAL_STEP = kit.defineAction({
   id: "trial-step",
   title: "Record the progress of a model trial",
   aiDescription:
-    "Record that an item of the model trial named by on.record was asked, nudged or done, and tell the AI on trial what to do when it is asked or nudged (only the user). Items are asked in order, one after another. told: the AI is told in the same write in another way (a note, a close request). afterCall: the time of the last recorded call when it is asked.",
+    "Record that an item of the model trial named by on.record was asked, nudged or done, and tell the AI on trial what to do when it is asked or nudged (only the user). Items are asked in order, one after another. told: the AI is told in the same write in another way (a note, a close request). afterCall: the time of the last recorded call when it is asked. running: the model and effort the result is kept for.",
   target: TRIAL.id,
   userOnly: true,
   history: false,
@@ -105,6 +106,7 @@ export const TRIAL_STEP = kit.defineAction({
     step: z.enum(["asked", "nudged", "done"]),
     told: z.literal(true).optional(),
     afterCall: z.string().optional(),
+    running: z.strictObject({ model: MODEL, effort: EFFORT.optional() }).optional(),
   }),
   reads: () => [{ subject: WORKROOM.id, where: [] }],
   run: (now, args, ctx) => {
@@ -124,11 +126,12 @@ export const TRIAL_STEP = kit.defineAction({
               },
             ],
           }
+    const kept: Trial = { ...now, ...args.running }
     if (args.step === "asked") {
       if (!isNextItem(now.progress, args.item)) return { declined: "it is not the next item" }
       const asked = { askedAt: ctx.now, ...(args.afterCall === undefined ? {} : { afterCall: args.afterCall }) }
       return {
-        next: { ...now, progress: { ...now.progress, [args.item]: asked } },
+        next: { ...kept, progress: { ...now.progress, [args.item]: asked } },
         result: {},
         ...tell(askText(now, args.item)),
       }
@@ -138,7 +141,7 @@ export const TRIAL_STEP = kit.defineAction({
     if (args.step === "nudged" && at.nudgedAt !== undefined) return { declined: "the item was nudged already" }
     const step = args.step === "nudged" ? { ...at, nudgedAt: ctx.now } : { ...at, doneAt: ctx.now }
     return {
-      next: { ...now, progress: { ...now.progress, [args.item]: step } },
+      next: { ...kept, progress: { ...now.progress, [args.item]: step } },
       result: {},
       ...(args.step === "nudged" ? tell(nudgeText(now, args.item)) : {}),
     }

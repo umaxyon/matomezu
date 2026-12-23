@@ -37,6 +37,8 @@ export const KO_MODEL_TRIAL = {
     "AI에 다른 작업이 들어와 대신 답하지 않고 시험을 끝냈습니다",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "시험을 중지하지 못했습니다. 잠시 후 다시 시도하세요.",
+  "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
+    "시험 중에 모델이나 effort가 바뀌어 어느 쪽 점수인지 정할 수 없습니다",
   "@matomezu/model-trial:You stopped the trial": "사용자가 시험을 멈췄습니다",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "시험을 진행하던 창이 닫혔거나 새로 고쳐졌습니다",

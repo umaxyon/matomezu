@@ -30,10 +30,17 @@ export type TrialRefusal = z.output<typeof RefusalSchema>
 export const RefusalsSchema = z.partialRecord(z.enum(TRIAL_ITEMS), z.array(RefusalSchema).min(1).max(REFUSALS_MAX))
 export type Refusals = z.output<typeof RefusalsSchema>
 
-// 点を付けずに終えた訳: 利用者が止めた・窓が閉じた・AI が外れた・AI にほかの作業が入った・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
-export const INTERRUPTIONS = ["stopped", "window-closed", "participant-left", "other-work", "environment"] as const
+// 点を付けずに終えた訳: 利用者が止めた・窓が閉じた・AI が外れた・AI にほかの作業が入った・途中でモデルか effort が替わった・環境のせいで止まった（許可待ち・利用上限・つながりが切れた）
+export const INTERRUPTIONS = [
+  "stopped",
+  "window-closed",
+  "participant-left",
+  "other-work",
+  "model-changed",
+  "environment",
+] as const
 
-const MODEL = z.string().min(1).max(80)
+export const MODEL = z.string().min(1).max(80)
 export const EFFORT = z.string().min(1).max(40)
 
 export const PROJECT = "@matomezu/taskboard:project" satisfies SubjectId
@@ -104,6 +111,20 @@ export type TrialResult = z.output<typeof RESULT.record>
 // 結果の表に出す回: 点の付いた最後の回（1 つも無ければ、最後の回）
 export const shownRunOf = (result: TrialResult): TrialRun =>
   result.runs.find(run => run.interrupted === undefined) ?? (result.runs[0] as TrialRun)
+
+// 試験を受けている AI のモデルと effort（分からないか、effort の無いモデルなら無い）
+export type Running = Pick<Trial, "model" | "effort">
+
+// 試験 trial の結果を残すモデルと effort: 始めたときの名前は、AI のフックがまだ知らせていなければ AI が名乗った物なので、
+// 2 つ目の項目を頼むまでは今の now に合わせる。そのあとは、分からなかった effort だけを足す
+export const runningOf = (trial: Trial, now: Running): Running =>
+  trial.progress[TRIAL_ITEMS[1]] === undefined ? now : { model: trial.model, effort: trial.effort ?? now.effort }
+
+// 途中でモデルか effort が替わったか（どのモデルの点か言えなくなる）
+export const isSwitched = (trial: Trial, now: Running): boolean => {
+  const kept = runningOf(trial, now)
+  return now.model !== kept.model || (now.effort !== undefined && now.effort !== kept.effort)
+}
 
 // 項目 item を今頼めるか: まだ頼んでいず、前の項目を全部頼み終えている
 export const isNextItem = (progress: TrialProgress, item: TrialItem): boolean =>

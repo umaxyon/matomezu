@@ -2,7 +2,7 @@
 import { NOT_RECORDED, type RecordedCall } from "../../plugin-api"
 import { TRIAL_ITEMS, type TrialItem } from "./items"
 import { isRevised, logMarkOf } from "./tasks"
-import type { INTERRUPTIONS, Trial } from "./trial"
+import { type INTERRUPTIONS, isSwitched, type Running, type Trial } from "./trial"
 
 // 催促するまでの時間と、催促してから諦めるまでの時間（ms）
 const ITEM_TIMES = { nudge: 90_000, giveUp: 90_000 }
@@ -12,6 +12,7 @@ const REVISION_TIMES = { nudge: 240_000, giveUp: 360_000 }
 export interface TrialSight {
   now: number // 今の時点（ms）
   here: boolean // 参加者が、始めたときのワークルームに居るか
+  running: Running // 参加者の今のモデルと effort
   blocked: boolean // AI の側で止まっているか（許可待ち・つながりが切れた・停滞）
   body: string | undefined // 試験のチケットの本文（チケットが無ければ undefined）
   notes: readonly { readAt?: string | undefined }[] // チケットに付けた伝言
@@ -88,6 +89,7 @@ function askNext(item: TrialItem, sight: TrialSight): NextMove {
 export function nextMove(trial: Trial, sight: TrialSight): NextMove {
   if (!sight.here) return { kind: "end", interrupted: "participant-left" }
   if (sight.work === "other") return { kind: "end", interrupted: "other-work" }
+  if (isSwitched(trial, sight.running)) return { kind: "end", interrupted: "model-changed" }
   // 試験のチケットを利用者が消した
   if (sight.body === undefined) return { kind: "end", interrupted: "stopped" }
   // 今の作業が試験のチケットでなければ、答えを待つシートは試験の物と限らないので、答えない

@@ -38,6 +38,8 @@ export const ES_MODEL_TRIAL = {
     "La IA recibió otro trabajo, así que la prueba terminó sin responder por usted",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "No se pudo detener la prueba. Inténtelo de nuevo en un momento.",
+  "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
+    "El modelo o el effort cambió durante la prueba, así que no se sabe de quién es la puntuación",
   "@matomezu/model-trial:You stopped the trial": "Usted detuvo la prueba",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "La ventana que llevaba la prueba se cerró o se recargó",

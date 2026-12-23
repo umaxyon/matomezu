@@ -34,6 +34,7 @@ export const INTERRUPTION_WORDS: Readonly<Record<NonNullable<TrialRun["interrupt
   "window-closed": kit.message("The window that ran the trial was closed or reloaded"),
   "participant-left": kit.message("The AI left the workroom"),
   "other-work": kit.message("The AI got other work, so the trial ended without answering for you"),
+  "model-changed": kit.message("The model or effort changed during the trial, so it cannot tell whose score it is"),
   environment: kit.message(
     "The AI stopped or did not answer (it may wait for a permission, have reached its usage limit, or need a restart)",
   ),

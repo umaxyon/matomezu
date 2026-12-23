@@ -39,6 +39,8 @@ export const DE_MODEL_TRIAL = {
     "Die KI hat andere Arbeit bekommen, daher endete der Test, ohne für Sie zu antworten",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.":
     "Der Test konnte nicht beendet werden. Versuchen Sie es gleich noch einmal.",
+  "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
+    "Modell oder Effort hat sich während des Tests geändert, daher ist unklar, wem die Punkte gehören",
   "@matomezu/model-trial:You stopped the trial": "Sie haben den Test beendet",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded":
     "Das Fenster, in dem der Test lief, wurde geschlossen oder neu geladen",

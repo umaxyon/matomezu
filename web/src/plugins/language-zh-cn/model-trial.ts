@@ -35,6 +35,8 @@ export const ZH_CN_MODEL_TRIAL = {
   "@matomezu/model-trial:The AI got other work, so the trial ended without answering for you":
     "AI 接到了其他工作，因此测试在未代您回答的情况下结束",
   "@matomezu/model-trial:The trial could not stop. Try again in a moment.": "无法停止测试。请稍后重试。",
+  "@matomezu/model-trial:The model or effort changed during the trial, so it cannot tell whose score it is":
+    "测试期间模型或 effort 发生了变化，无法确定分数属于哪一个",
   "@matomezu/model-trial:You stopped the trial": "你停止了测试",
   "@matomezu/model-trial:The window that ran the trial was closed or reloaded": "运行测试的窗口已关闭或重新加载",
   "@matomezu/model-trial:The AI left the workroom": "AI 离开了工作室",
