@@ -28,3 +28,19 @@ test("値が名指す絵は、どれも配るファイルに在り、使わな�
   })
   expect(named.sort()).toEqual(readdirSync(FILES).sort())
 })
+
+test("枠線を合わせられるのは囲み用の6種類で、AWS Cloud は紙の明暗で色が違う", () => {
+  const icons = AWS_ICONS.map(v => SERVICE_ICON.value.parse(v.data))
+  expect(
+    icons
+      .filter(i => i.background || i.darkBackground)
+      .map(i => [i.name, i.background, i.darkBackground ?? i.background]),
+  ).toEqual([
+    ["AWS Cloud", "#242f3e", "#ffffff"],
+    ["VPC", "#8c4fff", "#8c4fff"],
+    ["Public Subnet", "#7aa116", "#7aa116"],
+    ["Private Subnet", "#00a4a6", "#00a4a6"],
+    ["Region", "#00a4a6", "#00a4a6"],
+    ["AWS Account", "#e7157b", "#e7157b"],
+  ])
+})

@@ -15,7 +15,7 @@ import {
   pageItemsOf,
 } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
-import { type SettingReader, settingsAt } from "../book-settings"
+import { type SettingReader, settingsAt } from "../book-settings/read"
 import { setField } from "../utils/fields"
 import { allRectsOf, portAreasOf } from "./placed"
 
