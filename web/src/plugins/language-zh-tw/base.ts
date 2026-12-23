@@ -277,6 +277,8 @@ export const ZH_TW_BASE = {
     "所刪內容上的便利貼和標記無法透過復原找回",
   "@matomezu/base:References to it in other books are removed": "其他冊中對它的參照將被移除",
   "@matomezu/base:Records tied to it, such as favorites, are deleted": "與其關聯的紀錄（如我的最愛）也會刪除",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too": "因此變空的原活頁夾「{name}」也會刪除",
+  "@matomezu/base:References in other books to what is moved are removed": "其他冊中對所移動內容的參照將被移除",
   "@matomezu/base:Its print settings go back to the defaults": "列印設定將恢復預設值",
   '@matomezu/base:It will go to "{folder}"': "將放進「{folder}」",
   '@matomezu/base:"{folder}" has "{name}"': "「{folder}」中已有「{name}」",

@@ -280,6 +280,9 @@ export const KO_BASE = {
     "삭제되는 항목의 메모와 표시는 실행 취소해도 돌아오지 않습니다",
   "@matomezu/base:References to it in other books are removed": "다른 북에 있는 참조가 제거됩니다",
   "@matomezu/base:Records tied to it, such as favorites, are deleted": "연결된 기록(즐겨찾기 등)도 삭제됩니다",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too": "비게 되는 원래 바인더 {name}도 삭제됩니다",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "다른 북에 있는, 이동하는 항목의 참조가 제거됩니다",
   "@matomezu/base:Its print settings go back to the defaults": "인쇄 설정이 기본값으로 돌아갑니다",
   '@matomezu/base:It will go to "{folder}"': '"{folder}"(으)로 이동합니다',
   '@matomezu/base:"{folder}" has "{name}"': '"{folder}"에 "{name}"이(가) 있습니다',

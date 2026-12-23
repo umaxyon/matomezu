@@ -30,7 +30,7 @@ import {
   permissionFoldersOf,
 } from "./folders-tree"
 import { idInText } from "./id-in-text"
-import { entryToRead, libraryRead, libraryReadOf } from "./library-read"
+import { contentsRead, entryToRead, libraryRead, libraryReadOf } from "./library-read"
 import { ARGS_BYTES_MAX, jsonOver, pageGrewPastLimits, recordGrewPastLimit } from "./limits"
 import { brokenRecipient } from "./mediator"
 import { stampVersions } from "./page-versions"
@@ -135,7 +135,7 @@ export function targetPageIn(
 
 // アクション id（対象 target）が読む物のうち、状態 world が中身を持っていないページの id（持っていれば空）。
 // 書庫が対象なら書庫の全部（readsPages でページメタだけを読むと名乗ったアクションなら無し、読むブックを答えるアクションならそのブック）、ブックが対象なら宛先のブックかバインダ、ページとアノテーションが対象なら宛先のページを持っているブック（ブックの外なら、そのページ）、
-// レコードが対象なら引数から答えた読むだけのブック
+// レコードが対象なら readsLibrary が答えた読むだけの物
 function unheldFor(
   catalog: CoreCatalog,
   world: World,
@@ -162,7 +162,7 @@ function unheldFor(
   }
   if (target === undefined || !isRecordTarget(catalog, target)) return []
   const read = libraryReadOf(catalog, id, args)
-  return read === undefined || read === "meta" ? [] : read.flatMap(b => unheldIn(world, entryToRead(world, b)))
+  return read === undefined ? [] : contentsRead(read).flatMap(b => unheldIn(world, entryToRead(world, b)))
 }
 
 // on.record に指した id のレコードが無いときの断り: どの種類のどの id が無いか。AI に見える種類なら、直し方（一覧の引き方）と種類の説明（id が何の id か）も

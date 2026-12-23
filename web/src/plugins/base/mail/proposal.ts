@@ -20,6 +20,7 @@ import {
   type RunContext,
 } from "../../../core/def/action"
 import { bookOf } from "../../../core/folders-books"
+import { bookIdOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { versionsUsed } from "../../../core/page-versions"
@@ -209,6 +210,9 @@ function carryOnOf(ctx: ActionContext, args: { book?: string; page?: string }): 
       }
     )
   if (args.page === undefined) return { declined: "give book, or page alone" }
+  // ページだけの反映は、そのページ単独で行う（ブックを見て決まる変更は、送るときと答えが変わりうる）ので、ブックの外のページだけ
+  const inBook = library && bookIdOf(library.folders, args.page)
+  if (inBook) return { declined: `that page is in a book: give book (${idInText(inBook)}) too` }
   const at = library && targetPageIn(library, { page: args.page })
   if (!library || !at || "ok" in at) return { declined: "there is no page with that id" }
   // バインダ背景のページは、ブックへの提案でも乗せない（並びのページだけを比べる）
@@ -220,7 +224,7 @@ function carryOnOf(ctx: ActionContext, args: { book?: string; page?: string }): 
 export const PROPOSAL_SEND = kit.defineAction({
   id: "proposal-send",
   aiDescription:
-    "Send a change proposal mail: when an action of yours on a book or a page was refused with being-edited (the user is editing what it changes), put the actions here and the user applies them with one press when done. from your short name (as in mail-send), title (80 characters at most) tells the user what it changes, and body (optional, 300 characters at most, Markdown) tells briefly what it changes and why. book is the book, page the page they change (leave it out if they change several pages); or give page alone, without book, for changes to one page wherever it is (the only way for a page that is not in a book; every action then has target page and that page in on). changes are the actions in order, each {action, args, on} as you would perform it: for an action whose target is page, on is {page} (for a mail that names a book, a page of that book); for an action whose target is book, leave on out (it is done on that book). Only actions that change things there now can be carried: no actions that add things, and only one book or page per mail. They are tried now without changing anything: if one cannot be done, nothing is sent and why is returned. When the user applies it, it fails if what it changes was changed or removed after you sent it; then nothing is changed and you are told the next time the user talks to you (think again from what is there then). If the mail is removed before it is applied (the mailbox keeps the newest 200 mails, or the user removes it), you are told that too, the next time the user talks to you. Returns the mail's id.",
+    "Send a change proposal mail: when an action of yours on a book or a page was refused with being-edited (the user is editing what it changes), put the actions here and the user applies them with one press when done. from your short name (as in mail-send), title (80 characters at most) tells the user what it changes, and body (optional, 300 characters at most, Markdown) tells briefly what it changes and why. book is the book, page the page they change (leave it out if they change several pages); or, for a page that is not in a book, give page alone, without book (every action then has target page and that page in on). changes are the actions in order, each {action, args, on} as you would perform it: for an action whose target is page, on is {page} (for a mail that names a book, a page of that book); for an action whose target is book, leave on out (it is done on that book). Only actions that change things there now can be carried: no actions that add things, and only one book or page per mail. They are tried now without changing anything: if one cannot be done, nothing is sent and why is returned. When the user applies it, it fails if what it changes was changed or removed after you sent it; then nothing is changed and you are told the next time the user talks to you (think again from what is there then). If the mail is removed before it is applied (the mailbox keeps the newest 200 mails, or the user removes it), you are told that too, the next time the user talks to you. Returns the mail's id.",
   title: "Send a change proposal",
   target: MAIL.id,
   reads: (_, actor) => readsMailSender(actor),

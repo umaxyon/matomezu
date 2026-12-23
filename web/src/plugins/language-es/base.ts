@@ -287,6 +287,10 @@ export const ES_BASE = {
   "@matomezu/base:References to it in other books are removed": "Se quitan las referencias en otros libros",
   "@matomezu/base:Records tied to it, such as favorites, are deleted":
     "Se eliminan los registros vinculados, como los favoritos",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "También se elimina la carpeta de anillas {name}, que queda vacía",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "Se quitan las referencias en otros libros a lo que se mueve",
   "@matomezu/base:Its print settings go back to the defaults":
     "Su configuración de impresión vuelve a los valores predeterminados",
   '@matomezu/base:It will go to "{folder}"': 'Irá a "{folder}"',

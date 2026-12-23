@@ -65,6 +65,13 @@ test("ActionNeeds は対象の種類（ほかに読むレコードは、行う�
   const mail = { subject: MAIL, names: false, counted: [MAIL] }
   expect(needs("@matomezu/base:proposal-send", proposal)).toEqual({ ...mail, entries: ["b1"] })
   expect(needs("@matomezu/base:proposal-send", { book: "b1" })).toEqual({ ...mail, entries: [] })
+  // 上書きの移動を頼むときは、書庫の名前の全部と、動かす物の中身
+  const change = { action: "@matomezu/base:entry-move-over", args: { entry: "p1", into: "f1", replaces: "p2" } }
+  expect(needs("@matomezu/base:proposal-ask", { from: "a", title: "t", body: "b", change })).toEqual({
+    ...mail,
+    names: true,
+    entries: ["p1"],
+  })
   expect(needs("@matomezu/base:mail-seen", {})).toEqual({ ...mail, entries: [] })
   // アンサーシートを開くアクションは、writes に書いた郵便の番号の表も受ける
   expect(needs("@matomezu/base:answer-sheet-open", { book: "b1", binder: "q" })).toEqual({

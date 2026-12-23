@@ -9,28 +9,25 @@ import { retitled, titleOf } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
-import { proposableInLibrary } from "../mail/proposable"
+import { proposable } from "../mail/proposable"
 import { titleDeclined } from "../pages/page-title"
 import { isMoveRefusal } from "../utils/placed-entry"
 import { declined } from "../utils/refusal"
 import { withDateFolder } from "./date-folder"
 import {
   holdsEntries,
-  isNotOverwritten,
   MOVES,
   moveDeclined,
   moveIntoCheck,
   notMovedIntoDeclined,
   notPlacedDeclined,
   numbered,
-  overwriteDeclined,
-  overwritten,
   placedOutsideTrash,
-  REPLACES_NOTHING,
   withNewFolder,
 } from "./entries"
+import { movedOver } from "./move-over"
 import { boundReads, moveOverProposed } from "./move-over-proposed"
-import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
+import { movedWithBinders } from "./moves"
 
 export const FOLDER_CREATE = kit.defineAction({
   id: "folder-create",
@@ -122,36 +119,15 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
     creates: CREATES_NOTHING,
   }),
   args: MoveOverArgs,
-  proposable: proposableInLibrary(MoveOverArgs, { reads: boundReads, changes: moveOverProposed }),
+  proposable: proposable(MoveOverArgs, {
+    reads: (_args, _on, catalog) => boundReads(catalog),
+    readsLibrary: args => ({ withContents: [args.entry] }), // 動かす物の印刷の設定は中身に在る
+    changes: (args, _on, read) => moveOverProposed(args, read),
+  }),
   run: (library, args, ctx) => {
-    const { catalog, naming } = ctx
-    const newId = () => ctx.newId()
-    const replaces = args.replaces ?? REPLACES_NOTHING
-    const why = moveIntoCheck(catalog, library, args.entry, args.into)
-    if (why !== MOVES) return notMovedIntoDeclined(why, args.entry, args.into)
-    const carried = carriedEntry(catalog, library, args.entry, args.into)
-    if (!carried) return { declined: `entry: ${idInText(args.entry)} is not in any folder` }
-    // 作るバインダの名前は重なりに番号を付けるので、消す物は無い（entry-move と同じ結果）
-    if (carried === NEW_BINDER) {
-      const done =
-        replaces === REPLACES_NOTHING &&
-        movedWithBinders(catalog, library, args.entry, args.into, args.index, naming, newId)
-      if (!done)
-        return {
-          declined: `replaces: moving ${idInText(args.entry)} into ${idInText(args.into)} makes a new binder with a free title, which replaces nothing, so replaces is not taken`,
-        }
-      if (isMoveRefusal(done)) return moveDeclined(done, args.entry, args.into)
-      if (!done.made) return { declined: `moving ${idInText(args.entry)} into ${idInText(args.into)} made no binder` }
-      return { next: done.next, result: madeResult(done.made) }
-    }
-    if (placeOf(library.folders, carried.id)?.holder.id === args.into)
-      return {
-        declined: `into: ${idInText(carried.id)} is in ${idInText(args.into)} already, so nothing is replaced (to change its position, use entry-move)`,
-      }
-    const cleared = overwritten(library, carried.kind, carried.id, args.into, replaces, naming)
-    if (isNotOverwritten(cleared)) return overwriteDeclined(cleared, carried.id, args.into, replaces)
-    const done = movedWithBinders(catalog, cleared, args.entry, args.into, args.index, naming, newId)
-    return isMoveRefusal(done) ? moveDeclined(done, args.entry, args.into) : { next: done.next, result: NO_RESULT }
+    const done = movedOver(library, args, ctx.naming, () => ctx.newId())
+    if ("declined" in done) return done
+    return { next: done.next, result: done.made ? madeResult(done.made) : NO_RESULT }
   },
 })
 

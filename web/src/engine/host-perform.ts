@@ -59,7 +59,7 @@ import {
 import { userLangIn } from "./texts"
 import { type RowChange, rowChanges } from "./wire"
 
-// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsLibrary が答えた物の分。matomezuActionNeeds の books）、
+// 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsLibrary が答えた物の分。matomezuActionNeeds の entries）、
 // ids は振る id のもと（画面で先に行ったときの値。尽きたら randomUUID）
 // アクションバルクの中のアクション 1 つ
 interface WireBulkAction {

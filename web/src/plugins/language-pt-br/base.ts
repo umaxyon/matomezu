@@ -285,6 +285,10 @@ export const PT_BR_BASE = {
   "@matomezu/base:References to it in other books are removed": "As referências em outros livros são removidas",
   "@matomezu/base:Records tied to it, such as favorites, are deleted":
     "Os registros vinculados, como favoritos, são excluídos",
+  "@matomezu/base:The binder {name} it leaves empty is deleted too":
+    "O fichário {name}, que fica vazio, também é excluído",
+  "@matomezu/base:References in other books to what is moved are removed":
+    "As referências em outros livros ao que é movido são removidas",
   "@matomezu/base:Its print settings go back to the defaults": "As configurações de impressão voltam ao padrão",
   '@matomezu/base:It will go to "{folder}"': 'Irá para "{folder}"',
   '@matomezu/base:"{folder}" has "{name}"': '"{folder}" tem "{name}"',

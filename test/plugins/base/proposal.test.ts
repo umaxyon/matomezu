@@ -422,16 +422,12 @@ for (const [page, item, where] of [
     expect(apply("一", AI)).toMatchObject({ ok: false })
   })
 
-test("ページだけを名指す提案は、ブックの中のページにも送れて反映できる", () => {
-  const { perform, one, rename, mail, props, caption } = ready()
+test("ページだけを名指す提案は、ブックの中のページには送れず、ブックも書くよう案内する", () => {
+  const { perform, one, rename } = ready()
   expect(perform(SEND, { from: "E51", title: "名前", page: "p1", changes: [rename(one, "AI")] })).toMatchObject({
-    ok: true,
+    ok: false,
+    detail: expect.stringContaining("that page is in a book: give book"),
   })
-  expect(mail().to).toMatchObject({ page: "p1" })
-  const { changes, snapshot, defVersions } = props()
-  const args = { changes, snapshot, ...(defVersions ? { defVersions } : {}) }
-  expect(perform(APPLY_PAGE, args, { page: "p1" })).toMatchObject({ ok: true })
-  expect(caption(one)).toBe("AI")
 })
 
 test("ページだけを名指す提案は、ほかのページの変更・ブックが対象の変更・無いページ・名指しの無い物を送らない", () => {

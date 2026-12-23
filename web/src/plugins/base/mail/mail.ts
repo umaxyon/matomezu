@@ -50,15 +50,15 @@ export const MailSchema = z.object({
 })
 export type Mail = z.output<typeof MailSchema>
 export type MailSenderKind = Mail["senderKind"]
-// 行き先（どちらかの形）と、その 2 つの形
+// 行き先（どれかの形）と、レコードでない形・レコードの形
 export type MailTo = NonNullable<Mail["to"]>
 // 行き先がページ・ブック・バインダの物（レコードでない行き先）
 export type StagePlace = Exclude<MailTo, { kind: string }>
 export type RecordPlace = Extract<MailTo, { kind: string }>
 
-// 行き先 to がレコードか
 // 行き先 to が名指す物の id: レコードか、ブックかバインダか、（それを言わなければ）ページ
 export const placeId = (to: MailTo): string => ("kind" in to ? to.id : "book" in to ? to.book : to.page)
+// 行き先 to がレコードか
 export const isRecordPlace = (to: MailTo): to is RecordPlace => "kind" in to
 
 // 行き先にできるレコードの種類: どれかのスクリーンの定義が、スクリーンが見せるレコードとして名乗る種類（ほかの種類は、利用者が開けない）

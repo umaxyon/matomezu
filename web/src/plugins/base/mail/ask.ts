@@ -42,11 +42,9 @@ function readsAsked(change: Asked, catalog: CoreCatalog): readonly RecordRead[] 
   )
 }
 
-// 変わる所を作るのに書庫を読むと名乗ったアクションを乗せたときだけ、ページメタと並びを読む
-function readsLibraryAsked(change: Asked, catalog: CoreCatalog): LibraryRead {
-  const asked = catalog.actions.get(change.action)?.proposable
-  return asked && "readsLibrary" in asked ? "meta" : []
-}
+// 乗せる change の変わる所を作るのに書庫から読む物（設定・頼めないアクション・書庫を読まない物なら空）
+const readsLibraryAsked = (change: Asked, catalog: CoreCatalog): LibraryRead =>
+  catalog.actions.get(change.action)?.proposable?.readsLibrary(change.args) ?? []
 
 const SettingArgs = z.strictObject({ values: z.record(z.string(), z.unknown()) })
 
