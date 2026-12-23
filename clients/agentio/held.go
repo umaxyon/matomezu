@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // 会話に文を足せないフックで受けた文を、足せるフックが走るまでファイルに書き留める所
@@ -36,6 +37,19 @@ func TakeText(dir, name string) string {
 	b, _ := os.ReadFile(taken)
 	_ = os.Remove(taken)
 	return strings.TrimSpace(string(b))
+}
+
+// DropHeldTexts は、フォルダ dir に書き留めた文のうち、書いてから most を超えた物を消す
+func DropHeldTexts(dir string, most time.Duration) {
+	if dir == "" {
+		return
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > most {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // CutText は、文 text を、長くとも most 字の頭と、残りに分ける（できれば行の切れ目で。収まれば残りは空）

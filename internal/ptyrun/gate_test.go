@@ -371,7 +371,7 @@ func TestGateManyConversations(t *testing.T) {
 		{"other programs follow every hook", false, []note{{EventSession, "A"}, {EventSession, "B"}, {EventIdle, "A"}}, "", nil, map[string]Verdict{"A": VerdictType, "B": VerdictAbsent}},
 	}
 	for _, c := range cases {
-		g := &Gate{Many: c.many}
+		g := &Gate{ManyConversations: c.many}
 		for _, n := range c.notes {
 			g.Note(n.event, n.session)
 		}

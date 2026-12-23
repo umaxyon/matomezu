@@ -64,9 +64,9 @@ func pairOf(x, y string) worktreePair {
 	return worktreePair{x, y}
 }
 
-// sameWorktree は、環境 spaceA の値 a と、環境 spaceB の値 b が同じ worktree か（範囲の印が同じなら Local を、違えば Cross を比べる。分からなければ違う）
-func sameWorktree(a aiwire.Worktree, spaceA string, b aiwire.Worktree, spaceB string) bool {
-	if spaceA == spaceB {
+// sameWorktree は、a と b が同じ worktree か（範囲の印が同じなら Local を、違えば Cross を比べる。分からなければ違う）
+func sameWorktree(a, b worktreeValue) bool {
+	if a.space == b.space {
 		return a.Local != "" && a.Local == b.Local
 	}
 	return a.Cross != "" && a.Cross == b.Cross
@@ -143,7 +143,7 @@ func (h *Hub) worktreeNudgeLocked(editor string, edit worktreeValue, subagent bo
 			continue
 		}
 		at, ok := h.worktreeAt[other]
-		if !ok || !sameWorktree(edit.Worktree, edit.space, at.Worktree, at.space) {
+		if !ok || !sameWorktree(edit, at) {
 			continue
 		}
 		alive, err := h.aliveLocked(other, now)

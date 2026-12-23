@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -40,13 +41,13 @@ func fakeGrok(t *testing.T, replies map[string]string) (grokHooks, *[]string) {
 
 func grokIn(s string) grokprogram.Input { return grokprogram.ReadInput([]byte(s)) }
 
-// 話しかけのフックで受けた文は、次に使った道具のあとか、使わなければターンの終わりに 1 度だけ渡す。ほかの会話には渡さない
+// 話しかけのフックで受けた文は、次に使ったツールのあとか、使わなければターンの終わりに 1 度だけ渡す。ほかの会話には渡さない
 func TestGrokHandsTheHeldText(t *testing.T) {
 	const talk = `{"forAi":"from matomezu"}`
 	tool := func(session string) grokprogram.Input {
 		return grokIn(`{"hook_event_name":"PostToolUse","sessionId":"` + session + `","toolName":"read_file"}`)
 	}
-	stop := grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`)
+	stop := grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`)
 	talked := func(h grokHooks) {
 		h.prompt(grokIn(`{"hook_event_name":"UserPromptSubmit","sessionId":"A","prompt":"hi"}`))
 	}
@@ -72,12 +73,12 @@ func TestGrokHandsTheHeldText(t *testing.T) {
 		t.Errorf("told idle while the turn goes on: %q", *did)
 	}
 
-	// 利用者が中断した・失敗した終わりでは続けさせず、次に渡せるまで持つ
+	// 利用者が中断した・失敗した・会話を閉じる終わりでは続けさせず、次に渡せるまで持つ
 	h, _ = fakeGrok(t, map[string]string{"api/ai/talked": talk})
 	talked(h)
-	for _, event := range []string{"StopCancelled", "StopFailure"} {
-		if got := h.stop(grokIn(`{"hook_event_name":"` + event + `","sessionId":"A"}`)); got != nil {
-			t.Errorf("%s: %s", event, got)
+	for _, end := range []string{`"StopCancelled"`, `"StopFailure"`, `"Stop","reason":"shutdown"`, `"Stop","reason":"channel_closed"`} {
+		if got := h.stop(grokIn(`{"hook_event_name":` + end + `,"sessionId":"A"}`)); got != nil {
+			t.Errorf("%s: %s", end, got)
 		}
 	}
 	if got := string(h.contextUse(tool("A"))); !strings.Contains(got, "from matomezu") {
@@ -85,7 +86,7 @@ func TestGrokHandsTheHeldText(t *testing.T) {
 	}
 }
 
-// 知らせで始まったターンだという文は、そのターンに使った道具のあとにだけ渡す（ターンを続けさせず、次のターンへ残さない）
+// 知らせで始まったターンだという文は、そのターンに使ったツールのあとにだけ渡す（ターンを続けさせず、次のターンへ残さない）
 func TestGrokTellsAWokenTurnOnlyInTheTurn(t *testing.T) {
 	woken, _ := json.Marshal(map[string]string{"forAi": aiwire.WokenText})
 	prompt := grokIn(`{"hook_event_name":"UserPromptSubmit","sessionId":"A","prompt":"hi"}`)
@@ -97,7 +98,7 @@ func TestGrokTellsAWokenTurnOnlyInTheTurn(t *testing.T) {
 		t.Errorf("after a tool: %q", got)
 	}
 	h.prompt(prompt)
-	if got := h.stop(grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`)); got != nil {
+	if got := h.stop(grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`)); got != nil {
 		t.Errorf("at the end of the turn: %s", got)
 	}
 	replies["api/ai/talked"] = `{}`
@@ -129,7 +130,8 @@ func TestGrokHooksTellMatomezuAndRun(t *testing.T) {
 	}{
 		{"a tool", `{"hook_event_name":"PostToolUse","sessionId":"A","toolName":"read_file"}`, []string{"run tool A", "context-use tool-used"}},
 		{"a permission", `{"hook_event_name":"Notification","notificationType":"permission_prompt","sessionId":"A"}`, []string{"run ask A", "context-use permission-asked"}},
-		{"another notification", `{"hook_event_name":"Notification","notificationType":"idle_prompt","sessionId":"A"}`, nil},
+		{"settled", `{"hook_event_name":"Notification","notificationType":"idle_prompt","sessionId":"A"}`, []string{"run idle A", "context-use turn-ended"}},
+		{"another notification", `{"hook_event_name":"Notification","notificationType":"task_complete","sessionId":"A"}`, nil},
 		{"compacted", `{"hook_event_name":"PostCompact","sessionId":"A"}`, []string{"run compacted A", "compacted"}},
 		{"a tool of a subagent", `{"hook_event_name":"PostToolUse","sessionId":"C","subagentType":"explore"}`, nil},
 	}
@@ -149,10 +151,11 @@ func TestGrokStopRefreshes(t *testing.T) {
 		pending  bool
 		clears   bool
 	}{
-		{"the end of a turn", `{"hook_event_name":"Stop","sessionId":"A"}`, false, true},
+		{"the end of a turn", `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`, false, true},
+		{"closing", `{"hook_event_name":"Stop","reason":"shutdown","sessionId":"A"}`, false, false},
 		{"interrupted", `{"hook_event_name":"StopCancelled","sessionId":"A"}`, false, false},
-		{"already asked", `{"hook_event_name":"Stop","sessionId":"A"}`, true, false},
-		{"a subagent", `{"hook_event_name":"Stop","sessionId":"C","subagentType":"explore"}`, false, false},
+		{"already asked", `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`, true, false},
+		{"a subagent", `{"hook_event_name":"Stop","reason":"end_turn","sessionId":"C","subagentType":"explore"}`, false, false},
 	} {
 		h, did := fakeGrok(t, due)
 		h.pending = c.pending
@@ -162,7 +165,7 @@ func TestGrokStopRefreshes(t *testing.T) {
 		}
 	}
 	h, did := fakeGrok(t, map[string]string{"api/ai/handoff-due": `{"text":"write the notes"}`, "api/ai/refresh-due": due["api/ai/refresh-due"]})
-	if got := string(h.stop(grokIn(`{"hook_event_name":"Stop","sessionId":"A"}`))); !strings.Contains(got, "write the notes") || slices.Contains(*did, "clear A go on") {
+	if got := string(h.stop(grokIn(`{"hook_event_name":"Stop","reason":"end_turn","sessionId":"A"}`))); !strings.Contains(got, "write the notes") || slices.Contains(*did, "clear A go on") {
 		t.Errorf("handoff: %s, %q", got, *did)
 	}
 }
@@ -198,5 +201,33 @@ func TestGrokPluginStatus(t *testing.T) {
 	}
 	if v, _, err := grokPluginStatus([]byte(`{"plugins":[]}`)); v != "" || err != nil {
 		t.Errorf("none: %q %v", v, err)
+	}
+}
+
+// 編集の知らせは、編集の前のフックで渡す。サブエージェントの編集は、一番上の親の会話の物として、サブエージェントの物だと添えて知らせる
+func TestGrokTellsAboutTheWorktreeBeforeAnEdit(t *testing.T) {
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v", out, err)
+	}
+	h, _ := fakeGrok(t, nil)
+	var told []string
+	h.api = func(string) hookAPI {
+		return func(body []byte) ([]byte, error) {
+			var b struct{ SessionID, Subagent string }
+			_ = json.Unmarshal(body, &b)
+			told = append(told, b.SessionID+"/"+b.Subagent)
+			return []byte(`{"notice":"another AI is here"}`), nil
+		}
+	}
+	h.subagent(grokIn(`{"hook_event_name":"SubagentStart","sessionId":"A","subagentId":"C","subagentType":"explore"}`))
+	h.subagent(grokIn(`{"hook_event_name":"SubagentStart","sessionId":"C","subagentId":"D","subagentType":"explore"}`))
+	path, _ := json.Marshal(filepath.Join(repo, "a.go"))
+	for _, c := range []struct{ session, kind, want string }{{"A", "", "A/"}, {"C", "explore", "A/C"}, {"D", "explore", "A/D"}, {"X", "explore", ""}} {
+		told = nil
+		got := string(h.edit(grokIn(`{"hook_event_name":"PreToolUse","sessionId":"` + c.session + `","subagentType":"` + c.kind + `","toolName":"search_replace","toolInput":{"file_path":` + string(path) + `}}`)))
+		if strings.Join(told, "|") != c.want || strings.Contains(got, "another AI is here") != (c.want != "") {
+			t.Errorf("%s: told %q, answered %q", c.session, told, got)
+		}
 	}
 }

@@ -25,10 +25,22 @@ var Remove = [][]string{{"grok", "plugin", "uninstall", PluginName}}
 // WorkspaceEnv は、Grok がフックに渡す、開いているプロジェクトのフォルダの環境変数
 const WorkspaceEnv = "GROK_WORKSPACE_ROOT"
 
-// IsProgram は、プロセスの名前 name（小文字、.exe を除いた物）が Grok か（インストーラは、同じ物を agent の名前でも置く）
-func IsProgram(name string) bool { return name == "grok" || name == "agent" }
+// hostName は、Grok の実行ファイルの名前の頭（grok・agent は、これを指すリンク。後ろに版と OS が付く）
+const hostName = "agent-host"
 
-// ClaudePartText は、Claude Code に入れた matomezu のプラグインが Grok の中で動いたとき、書き込む道具を断る文
+// IsProgram は、プロセスの名前 name（小文字、.exe を除いた物）が Grok か。agent はほかの製品も使う名前なので、実行ファイルのパス exe も見る
+func IsProgram(name string, exe func() string) bool {
+	if name == "grok" || strings.HasPrefix(name, hostName) {
+		return true
+	}
+	if name != "agent" {
+		return false
+	}
+	path := strings.ReplaceAll(strings.ToLower(exe()), `\`, "/")
+	return strings.HasPrefix(path[strings.LastIndex(path, "/")+1:], hostName) || strings.Contains(path, "/.grok/")
+}
+
+// ClaudePartText は、Claude Code に入れた matomezu のプラグインが Grok の中で動いたとき、読むだけでない MCP 公開ツールを断る文
 const ClaudePartText = "This matomezu plugin was installed for Claude Code, but it runs in Grok Build, where matomezu cannot tell its conversations apart, so it only reads here: joining and changing things are refused. Tell the user, in the user's language, to do this: 1. Run `matomezu plugin install grok` in a terminal. 2. Close this Grok Build and open it with `matomezu run grok`."
 
 // ListPlugins は、読み込むプラグインを JSON で出させる grok の引数（plugin list には、切ってあるかが出ない）
@@ -71,13 +83,13 @@ func PluginPath(data []byte) (path string, enabled bool, err error) {
 	return "", false, nil
 }
 
-// CallArg は、道具を使う前のフックが、matomezu の MCP の呼び出しに会話を書き足す引数の名前（Grok は、MCP の呼び出しに会話の id を添えない）
+// CallArg は、ツールを使う前のフックが、matomezu の MCP の呼び出しに会話を書き足す引数の名前（Grok は、MCP の呼び出しに会話の id を添えない）
 const CallArg = "matomezu_call"
 
 // CallArgMissing は、CallArg の無い呼び出しに返す文
 const CallArgMissing = "matomezu cannot tell which conversation this call comes from, because its hook did not run in Grok Build. Ask the user to do this: 1. Run /hooks-trust in this Grok Build, if this folder is not trusted. 2. Close it and open it again with `matomezu run grok`."
 
-// toolPrefix は、Grok が matomezu の MCP の道具に付ける名前の頭
+// toolPrefix は、Grok が MCP 公開ツールに付ける名前の頭
 const toolPrefix = PluginName + "__"
 
 // Input は、Grok のフックの入力
@@ -86,10 +98,12 @@ type Input struct {
 	SessionID        string          `json:"sessionId"`
 	Cwd              string          `json:"cwd"`
 	SubagentType     string          `json:"subagentType"`
+	SubagentID       string          `json:"subagentId"` // 始まるサブエージェントの会話（SubagentStart だけ。SessionID は、始めた側の会話）
 	ToolName         string          `json:"toolName"`
 	ToolInput        json.RawMessage `json:"toolInput"`
 	ModelID          string          `json:"modelId"`
 	Source           string          `json:"source"`
+	Reason           string          `json:"reason"`
 	StopHookActive   bool            `json:"stopHookActive"`
 	NotificationType string          `json:"notificationType"`
 	Prompt           string          `json:"prompt"`
@@ -105,28 +119,36 @@ func ReadInput(data []byte) Input {
 // Subagent は、サブエージェントの会話のフックか（会話の id も、親の会話とは別）
 func (in Input) Subagent() bool { return in.SubagentType != "" }
 
-// MatomezuCall は、matomezu の MCP の道具を使う前のフックか
+// MatomezuCall は、MCP 公開ツールを使う前のフックか
 func (in Input) MatomezuCall() bool {
 	return in.HookEventName == "PreToolUse" && strings.HasPrefix(in.ToolName, toolPrefix)
 }
 
-// KeepableTurnEnd は、続けさせてよいターンの終わりか（利用者が中断したのでも、失敗したのでも、サブエージェントの終わりでもない）
-func (in Input) KeepableTurnEnd() bool { return in.HookEventName == "Stop" && !in.Subagent() }
+// KeepableTurnEnd は、続けさせてよいターンの終わりか（利用者が中断したのでも、失敗したのでも、サブエージェントの終わりでもない）。
+// Stop は会話を閉じるときにも来て、その答えは捨てられるので、終わったわけ（reason）も見る
+func (in Input) KeepableTurnEnd() bool {
+	return in.HookEventName == "Stop" && in.Reason == "end_turn" && !in.Subagent()
+}
+
+// Settled は、入力待ちになってしばらくたったことを知らせるフックか（終わりのフックが来ないターンもあるので、ターンの終わりとして扱う）
+func (in Input) Settled() bool {
+	return in.HookEventName == "Notification" && in.NotificationType == "idle_prompt"
+}
 
 // TurnEnd は、ターンの終わりのフックか（失敗した・利用者が中断したときも）
 func (in Input) TurnEnd() bool {
-	return in.HookEventName == "Stop" || in.HookEventName == "StopFailure" || in.HookEventName == "StopCancelled"
+	return in.HookEventName == "Stop" || in.HookEventName == "StopFailure" || in.HookEventName == "StopCancelled" || in.Settled()
 }
 
-// AsksPermission は、道具を使う許可を利用者に求めたことを知らせるフックか（何の許可かは来ない）
+// AsksPermission は、ツールを使う許可を利用者に求めたことを知らせるフックか（何の許可かは来ない）
 func (in Input) AsksPermission() bool {
 	return in.HookEventName == "Notification" && in.NotificationType == "permission_prompt"
 }
 
-// editTools は、ファイルを編集する Grok の道具の名前
+// editTools は、ファイルを編集する Grok のツールの名前
 var editTools = map[string]bool{"search_replace": true, "hashline_edit": true, "StrReplace": true, "Write": true}
 
-// EditPaths は、使い終えた道具が編集したファイルのパス（in.Cwd からの相対のこともある。編集の道具でない・読めなければ無い）
+// EditPaths は、ツールが編集するファイルのパス（in.Cwd からの相対のこともある。編集のツールでない・読めなければ無い）
 func (in Input) EditPaths() []string {
 	if !editTools[in.ToolName] {
 		return nil
@@ -154,9 +176,11 @@ const JoinedMax = 9000
 
 // hookOutput は、フックの答えの、出来事ごとの部分
 type hookOutput struct {
-	HookEventName     string         `json:"hookEventName"`
-	AdditionalContext string         `json:"additionalContext,omitempty"`
-	UpdatedInput      map[string]any `json:"updatedInput,omitempty"`
+	HookEventName            string `json:"hookEventName"`
+	AdditionalContext        string `json:"additionalContext,omitempty"`
+	UpdatedInput             any    `json:"updatedInput,omitempty"`
+	PermissionDecision       string `json:"permissionDecision,omitempty"`
+	PermissionDecisionReason string `json:"permissionDecisionReason,omitempty"`
 }
 
 func answer(out hookOutput) []byte {
@@ -164,7 +188,7 @@ func answer(out hookOutput) []byte {
 	return append(b, '\n')
 }
 
-// TakesText は、出来事 event のフックの答えで、AI に文を渡せるか（道具を使う前とあとだけ）
+// TakesText は、出来事 event のフックの答えで、AI に文を渡せるか（ツールを使う前とあとだけ）
 func TakesText(event string) bool {
 	return event == "PreToolUse" || event == "PostToolUse" || event == "PostToolUseFailure"
 }
@@ -177,7 +201,7 @@ func HeldFile(session string) string {
 	return session
 }
 
-// Inject は、出来事 event のフックの答えで AI に文 text を渡す。渡せるのは道具を使う前とあとだけ（ほかの出来事と、空の text では nil）
+// Inject は、出来事 event のフックの答えで AI に文 text を渡す。渡せるのはツールを使う前とあとだけ（ほかの出来事と、空の text では nil）
 func Inject(event, text string) []byte {
 	if strings.TrimSpace(text) == "" || !TakesText(event) {
 		return nil
@@ -188,17 +212,27 @@ func Inject(event, text string) []byte {
 // AddCall は、matomezu の MCP の呼び出し in の引数に、会話を書き足すフックの答え（AI が同じ名前の引数を書いていれば置き換える。読めない引数なら nil）。
 // サブエージェントの会話の id は親と別で、親の id は来ないので、サブエージェントの id のまま添える（参加者の呼び出しにならない）
 func AddCall(in Input) []byte {
-	var input map[string]any
+	var input map[string]json.RawMessage
 	if in.SessionID == "" || json.Unmarshal(in.ToolInput, &input) != nil || input == nil {
 		return nil
 	}
-	args, _ := input["tool_input"].(map[string]any)
-	if args == nil {
-		args = map[string]any{}
+	args := map[string]json.RawMessage{}
+	if raw, ok := input["tool_input"]; ok && (json.Unmarshal(raw, &args) != nil || args == nil) {
+		return nil
 	}
-	args[CallArg] = map[string]any{"sessionId": in.SessionID}
-	input["tool_input"] = args
+	args[CallArg], _ = json.Marshal(map[string]string{"sessionId": in.SessionID})
+	input["tool_input"], _ = json.Marshal(args)
 	return answer(hookOutput{HookEventName: "PreToolUse", UpdatedInput: input})
+}
+
+// JoinsFromSubagent は、サブエージェントが参加を頼む呼び出しか（会話の id が親と別なので、通すと別の参加者になる）
+func (in Input) JoinsFromSubagent() bool {
+	return in.Subagent() && in.MatomezuCall() && in.ToolName == toolPrefix+"join"
+}
+
+// DenyCall は、ツールの呼び出しをわけ reason を AI に伝えて断る、ツールを使う前のフックの答え
+func DenyCall(reason string) []byte {
+	return answer(hookOutput{HookEventName: "PreToolUse", PermissionDecision: "deny", PermissionDecisionReason: reason})
 }
 
 // KeepTurnGoing は、ターンの終わりのフックの、ターンを終えずに続けさせる答え（reason は AI に渡す、続けてする事。利用者の画面にも出る）

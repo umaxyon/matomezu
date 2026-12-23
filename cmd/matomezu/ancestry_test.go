@@ -123,7 +123,7 @@ func TestFindHostSkipsTheRelays(t *testing.T) {
 			want: 0,
 		},
 		{
-			name: "Grok のフック（窓の裏方の node の下）",
+			name: "Grok のフック（裏方の node の下）",
 			tree: tree{
 				9:  {parent: 0, name: "matomezu", started: 1},
 				10: {parent: 9, name: "grok", started: 2},

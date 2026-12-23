@@ -94,16 +94,16 @@ func TestWorktreeNudgeOfASubagentIsAlsoToldToItsConversation(t *testing.T) {
 func TestSameWorktreeComparesCrossValuesAcrossSpaces(t *testing.T) {
 	t.Parallel()
 	a := aiwire.Worktree{Local: "L1", Cross: "C"}
-	if !sameWorktree(a, "s", aiwire.Worktree{Local: "L1"}, "s") {
+	if !sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L1"}, "s"}) {
 		t.Fatal("same space, same local: not the same")
 	}
-	if sameWorktree(a, "s", aiwire.Worktree{Local: "L1"}, "t") {
+	if sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L1"}, "t"}) {
 		t.Fatal("other space, same local only: the same")
 	}
-	if !sameWorktree(a, "s", aiwire.Worktree{Local: "L2", Cross: "C"}, "t") {
+	if !sameWorktree(worktreeValue{a, "s"}, worktreeValue{aiwire.Worktree{Local: "L2", Cross: "C"}, "t"}) {
 		t.Fatal("other space, same cross: not the same")
 	}
-	if sameWorktree(aiwire.Worktree{Local: "L"}, "s", aiwire.Worktree{Local: "M"}, "t") {
+	if sameWorktree(worktreeValue{aiwire.Worktree{Local: "L"}, "s"}, worktreeValue{aiwire.Worktree{Local: "M"}, "t"}) {
 		t.Fatal("no cross values: the same")
 	}
 }

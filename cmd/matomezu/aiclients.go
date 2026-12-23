@@ -17,6 +17,9 @@ import (
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 )
 
+// nodeHosts は、フックと MCP を、自分の立てた裏方の node の下で動かす AI のプログラムかを、プロセスの id と名前から見る物
+var nodeHosts = []func(pid, name string) bool{grokProcess}
+
 // aiClient は、部品を配る AI のプログラム 1 つ
 type aiClient struct {
 	name    string     // 部品の組の名前（clients/<AI の名前>・matomezu <AI の名前>）

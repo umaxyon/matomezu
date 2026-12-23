@@ -48,6 +48,8 @@ antigravity sidecar
 claude-code hook denied
 grok mcp
 grok hook call
+grok hook edit
+grok hook subagent
 grok hook prompt
 grok hook model
 grok hook context-use
