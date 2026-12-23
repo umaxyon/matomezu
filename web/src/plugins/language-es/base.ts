@@ -706,6 +706,10 @@ export const ES_BASE = {
     "Si {name} le pide confiar en los hooks en la primera conversación, permítalo",
   "@matomezu/base:Open a new session in the AI program and ask it this":
     "Abra una sesión nueva en el programa de IA y pídale esto",
+  "@matomezu/base:In a terminal in the folder you work in, open {name} with this command":
+    "En una terminal en la carpeta donde trabaja, abra {name} con este comando",
+  "@matomezu/base:Ask the {name} you opened this": "Pida esto al {name} que ha abierto",
+  "@matomezu/base:Open {name} in WSL with {command}": "En WSL, abra {name} con {command}",
   "@matomezu/base:Join matomezu": "Únete a matomezu",
   "@matomezu/base:Accept the join request that arrives on this screen":
     "Acepte la solicitud de participación que llega a esta pantalla",

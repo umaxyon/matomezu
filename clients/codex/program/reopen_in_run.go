@@ -1,0 +1,76 @@
+package program
+
+import (
+	"bufio"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
+)
+
+// matomezu run の外で開いた Codex に、matomezu run で開き直してもらうときの、Codex の事情
+
+// terminalOriginator は、端末の Codex が作った会話の記録の originator
+// （デスクトップ版は Codex Desktop、VS Code の拡張は codex_vscode、codex exec は codex_exec。Codex の文書には無い、Codex 0.180.0 までの記録で見た値）
+const terminalOriginator = "codex-tui"
+
+// sessionMetaMost は、会話の記録の 1 行目（指示の全文が入る）を読む上限
+const sessionMetaMost = 4 << 20
+
+// InTerminal は、Codex の家 home の会話 session を端末の Codex が作り、今のターンが codex exec の物でないか（記録が読めなければ偽）。
+// 会話の記録の originator は、ほかで開き直しても作った物のまま。端末で作った会話をデスクトップ版か VS Code で開いているのは、記録から見分けられない
+func InTerminal(home, session string) bool {
+	if home == "" || !conversationID.MatchString(session) {
+		return false
+	}
+	files, _ := filepath.Glob(filepath.Join(home, "sessions", "*", "*", "*", "rollout-*-"+session+".jsonl"))
+	if len(files) != 1 {
+		return false
+	}
+	f, err := os.Open(files[0])
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	line, err := bufio.NewReader(io.LimitReader(f, sessionMetaMost)).ReadBytes('\n')
+	if err != nil {
+		return false
+	}
+	var meta struct {
+		Type    string `json:"type"`
+		Payload struct {
+			Originator string `json:"originator"`
+		} `json:"payload"`
+	}
+	return json.Unmarshal(line, &meta) == nil && meta.Type == "session_meta" && meta.Payload.Originator == terminalOriginator && !startedByExec(files[0])
+}
+
+// startedByExec は、会話の記録 rollout の一番新しいターンを codex exec が始めたか
+func startedByExec(rollout string) bool {
+	exec := false
+	agentio.ScanBackward(rollout, func(line []byte) bool {
+		var l struct {
+			Payload struct {
+				Type        string `json:"type"`
+				Attribution struct {
+					Trigger string `json:"turn_trigger"`
+				} `json:"turn_attribution"`
+			} `json:"payload"`
+		}
+		if json.Unmarshal(line, &l) != nil || l.Payload.Type != "task_started" {
+			return false
+		}
+		exec = l.Payload.Attribution.Trigger == "exec"
+		return true
+	})
+	return exec
+}
+
+// ReopenInRun は、会話 session を matomezu run で開き直す操作（join を断る文に入れる）。
+// 閉じた会話は、共有の常駐が 1 分ほど持ち続け、その間は開けない（Codex 0.180.0 で 63 秒）
+func ReopenInRun(session string) string {
+	return "1. Close this Codex. 2. Run `matomezu run codex resume " + session + "` in the terminal to go on with this conversation " +
+		"(if Codex says that it is open in another app, wait about a minute and press R), or `matomezu run codex` for a new conversation."
+}

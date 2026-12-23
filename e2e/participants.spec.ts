@@ -320,6 +320,8 @@ test("一覧が空のうちは案内とボタンを出し、手順のダイア�
   await page.getByRole("button", { name: "AI を参加させる" }).click()
   const guide = page.getByRole("dialog", { name: "AI を参加させる" })
   await expect(guide.getByText("matomezu plugin install claude")).toBeVisible()
+  await guide.getByRole("tab", { name: "Codex" }).click()
+  await expect(guide.getByText("matomezu run codex", { exact: true })).toBeVisible()
   await guide.getByRole("tab", { name: "opencode" }).click()
   await expect(guide.getByText("opencode plugin add matomezu-opencode")).toBeVisible()
   await join(page, "e2e-link-2")
