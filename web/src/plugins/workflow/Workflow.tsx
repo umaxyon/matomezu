@@ -573,16 +573,23 @@ export function Workflow({
               </ActionButton>
             </div>
           )}
-          <TextArea
-            className={unused ? `${controlClass} ${styles.unused}` : controlClass}
-            aria-label={title(scene)}
-            aria-invalid={over}
-            aria-describedby={countId}
-            rows={6}
-            readOnly={!allowed || !editing || saving}
-            value={text}
-            onChange={e => setDraft({ ...draft, git, text: e.target.value })}
-          />
+          <div className={styles.field}>
+            <TextArea
+              className={unused ? `${controlClass} ${styles.unused}` : controlClass}
+              aria-label={title(scene)}
+              aria-invalid={over}
+              aria-describedby={countId}
+              rows={6}
+              readOnly={!allowed || !editing || saving}
+              value={text}
+              onChange={e => setDraft({ ...draft, git, text: e.target.value })}
+            />
+            <small id={countId} className={styles.count} role={over ? "status" : undefined}>
+              <TextAround text={t("{length} · {total} on assignment", { total: number.format(total) })} part="length">
+                <span className={over ? styles.over : undefined}>{lengthText}</span>
+              </TextAround>
+            </small>
+          </div>
           {guardsOf(scene).length > 0 && (
             <section className={styles.guards}>
               <b>{t("Guards")}</b>
@@ -604,11 +611,6 @@ export function Workflow({
             </section>
           )}
           <div className={styles.row}>
-            <small id={countId} className={styles.count} role={over ? "status" : undefined}>
-              <TextAround text={t("{length} · {total} on assignment", { total: number.format(total) })} part="length">
-                <span className={over ? styles.over : undefined}>{lengthText}</span>
-              </TextAround>
-            </small>
             <span className={styles.space} />
             {stale && <Problem>{t("Changed")}</Problem>}
             {problem && <Problem>{problem}</Problem>}
