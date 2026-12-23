@@ -87,7 +87,7 @@ type wakeItem struct {
 	ifReplaced ifReplaced
 	superseded bool
 
-	// mergeOf は、マージ催促（wakeMerge）をした作業とブランチ（残さない。起動し直したあとは無く、役目を終えた物とする。spent_notices.go）
+	// mergeOf は、マージ催促（wakeMerge）をした作業とブランチ（役目を終えたかを見直すのに使う。spent_notices.go）
 	mergeOf *mergeOf
 
 	// act は、この知らせを出したアクションバルクの番号（アクションバルクから出た物でなければ空。残さない。起動し直したあとは一緒に貸さない）

@@ -1,19 +1,19 @@
 package server
 
 // 役目を終えた知らせを捨てる: 停滞の知らせとマージ催促は、AI の今の様子に向けた文なので、渡せないうちに様子が変わったら渡さずに捨てる。
-// 捨てるのは、停滞が解けたときと、渡す直前（通り道に流すとき・呼び出しの返事に載せるとき）。渡せずに戻った物と、起動し直したあとに残っていた物も、渡す直前に見る。
+// 捨てるのは、停滞が解けたときと、渡す直前（通り道に流すとき・呼び出しの結果に載せるとき）。渡せずに戻った物と、起動し直したあとに残っていた物も、渡す直前に見る。
 // 渡さずに捨てたら、催促した覚えも消す（AI はまだ聞いていないので、また同じ様子になれば催促する）。
 // 後の 1 通が代わった常駐メッセージ（message_host.go の replaceHostHeld）の、渡せずに戻った物もここで捨てる
 
 import "slices"
 
 // untouched は、知らせ it を、まだ AI に何も渡していないか。通り道に貸している物・「届いた」だけを渡した物・決まり文で会話を起こした物は、
-// AI が中身を取りに来るので違う。返事に載せて、渡ったかを確かめている物も違う
+// AI が中身を取りに来るので違う。呼び出しの結果に載せて、渡ったかを確かめている物も違う
 func (it wakeItem) untouched() bool {
 	return !it.passing() && !it.pointed && it.wokenAt.IsZero()
 }
 
-// passing は、知らせ it を渡している途中か（通り道に貸しているか、返事に載せて渡ったかを確かめている）
+// passing は、知らせ it を渡している途中か（通り道に貸しているか、呼び出しの結果に載せて渡ったかを確かめている）
 func (it wakeItem) passing() bool {
 	return it.lentTo != 0 || it.heldBy != 0 || !it.replied.IsZero()
 }
@@ -73,11 +73,11 @@ func (h *Hub) mergeNudgeSpentLocked(it wakeItem) bool {
 	if it.mergeOf == nil || room == "" {
 		return true
 	}
-	nudge, _, _, work, err := h.engine.WorkroomMergeNudge(room, h.stallFactsLocked(it.participant, true), it.mergeOf.branch, hubSource{h})
+	nudge, _, _, work, err := h.engine.WorkroomMergeNudge(room, h.stallFactsLocked(it.participant, true), it.mergeOf.Branch, hubSource{h})
 	if err != nil {
 		return false
 	}
-	return !nudge || work == nil || *work != it.mergeOf.work
+	return !nudge || work == nil || *work != it.mergeOf.Work
 }
 
 // replaceNudgeLocked は、催促 it をキューに入れる。同じ種類の、まだ渡していない古い催促は、代わりに外す（h.mu を持って呼ぶ）

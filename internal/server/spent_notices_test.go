@@ -102,7 +102,7 @@ func (w *workingAI) want(why string, got, want int) {
 	}
 }
 
-// 届く通り道の無い間に停滞をくり返しても、停滞の知らせは溜まらない。動きだしたら起こす知らせにならず、返事にも載らない
+// 届く通り道の無い間に停滞をくり返しても、停滞の知らせは溜まらない。動きだしたら起こす知らせにならず、呼び出しの結果にも載らない
 func TestStallNoticeIsDroppedWhenTheAIMoves(t *testing.T) {
 	t.Parallel()
 	w := newWorkingAI(t)
@@ -135,7 +135,7 @@ func TestDroppedStallNoticeIsToldAtTheNextStall(t *testing.T) {
 	w.want("woken at the next stall", w.woken(stallText), 1)
 }
 
-// 通り道に貸している間に AI が動いても捨てない: 会話を起こしていれば中身は次の返事に載り、渡せずに戻れば渡さない
+// 通り道に貸している間に AI が動いても捨てない: 会話を起こしていれば中身は次の呼び出しの結果に載り、渡せずに戻れば渡さない
 func TestLentStallNoticeWaitsForTheLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -181,6 +181,15 @@ func TestKeptStallNoticeIsNotToldTwiceAfterARestart(t *testing.T) {
 	w.want("woken after the restart", w.woken(stallText), 1)
 }
 
+// まだ合っているマージ催促は、起動し直しても残る
+func TestKeptMergeNudgeOutlivesARestart(t *testing.T) {
+	t.Parallel()
+	w := newWorkingAI(t)
+	w.endTurn("h1", 2)
+	_, w.hub = joinWorld(t, w.store)
+	w.want("woken after the restart", w.woken(mergeText), 1)
+}
+
 // まだ渡していないマージ催促は、取り込まれたか、先頭が進んだか、作業が替わったら捨てる。捨てた物は、また合うようになれば催促する
 func TestMergeNudgeIsDroppedWhenItNoLongerHolds(t *testing.T) {
 	t.Parallel()
@@ -202,7 +211,7 @@ func TestMergeNudgeIsDroppedWhenItNoLongerHolds(t *testing.T) {
 	w.want("queued again for the same head", w.queued(mergeText), 0)
 }
 
-// 応えを待たなくなった伝言・マークの知らせは、呼び出しの返事にも載せない
+// 応えを待たなくなった伝言・マークの知らせは、呼び出しの結果にも載せない
 func TestEndedNoteIsNotOnAReply(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

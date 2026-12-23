@@ -132,7 +132,7 @@ function adminLine(name: string, from: string, to: string, former: string): stri
     : `${name}: its current work is now ${to}.`
 }
 
-// 作業が替わった知らせを渡さないうちにまた替わったとき、後の知らせの前に置く文（引数は workChangeText と同じ）。渡さなかった知らせの作業を始めないよう添える
+// 作業が替わった知らせを渡さないうちにまた替わったとき、後の知らせの前に置く文（from・to・former は workChangeText と同じ）。渡さなかった知らせの作業を始めないよう添える
 function replacedChangeText(from: string, to: string, former: string): string {
   const change = to
     ? from

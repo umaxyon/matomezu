@@ -52,6 +52,7 @@ type keptWake struct {
 	Unheard        bool           `json:"unheard,omitempty"`
 	IfReplaced     ifReplaced     `json:"ifReplaced,omitzero"`
 	Superseded     bool           `json:"superseded,omitempty"`
+	MergeOf        *mergeOf       `json:"mergeOf,omitempty"`
 }
 
 // keptAwaited は、残す知らせの、応えを待つアノテーション 1 つの、付いている所と id（awaitedRef）
@@ -67,7 +68,7 @@ type keptAwaited struct {
 func keepWake(it wakeItem) keptWake {
 	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, WokenAt: it.wokenAt, Unread: it.unread, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
-		Pinned: it.pinned, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard, IfReplaced: it.ifReplaced, Superseded: it.superseded,
+		Pinned: it.pinned, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff, Replied: it.replied, Unheard: it.unheard, IfReplaced: it.ifReplaced, Superseded: it.superseded, MergeOf: it.mergeOf,
 		Undelivered: it.undelivered, Failed: keepFailed(it.failed)}
 	if it.unapproved != nil {
 		p := keepPending(*it.unapproved)
@@ -86,7 +87,7 @@ func keepWake(it wakeItem) keptWake {
 func (k keptWake) item() wakeItem {
 	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, wokenAt: k.WokenAt, unread: k.Unread, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
-		pinned: k.Pinned, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard, ifReplaced: k.IfReplaced, superseded: k.Superseded,
+		pinned: k.Pinned, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff, replied: k.Replied, unheard: k.Unheard, ifReplaced: k.IfReplaced, superseded: k.Superseded, mergeOf: k.MergeOf,
 		undelivered: k.Undelivered, failed: k.Failed.failed()}
 	if k.Unapproved != nil {
 		p := k.Unapproved.pending()
