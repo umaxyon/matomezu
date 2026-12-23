@@ -38,13 +38,13 @@ async function frames() {
   for (let i = 0; i < 3; i++) await act(() => new Promise<void>(done => requestAnimationFrame(() => done())))
 }
 
-// 使い方のツアーの一覧から「チケット」を始める
+// ヘルプセンターの一覧から「チケット」を始める
 async function start() {
   const store = renderScreen()
   act(() => store.receive({ ...worldRows(SAMPLE_BOOKS), settings: {} }, []))
   const from = currentScreen(win(store)).id
   act(() => store.actions.openDialog(from, USAGE_TOURS_DIALOG.id))
-  const row = within(screen.getByRole("dialog", { name: "使い方のツアー" }))
+  const row = within(screen.getByRole("dialog", { name: "matomezu ヘルプセンター" }))
     .getAllByRole("listitem")
     .find(li => li.textContent?.startsWith("チケット"))
   fireEvent.click(within(row!).getByRole("button", { name: "始める" }))

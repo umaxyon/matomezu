@@ -5,7 +5,7 @@ import { USAGE_TOUR_ROWS, USAGE_TOURS_DIALOG, USAGE_TOURS_OPEN } from "./usage-t
 
 export const USAGE_TOUR_DIALOG_VIEWS = { [USAGE_TOURS_DIALOG.id]: UsageToursDialog }
 
-// 使い方のツアーのダイアログのビューが描くスロット
+// ヘルプセンターのビューが描くスロット
 export const USAGE_TOUR_DIALOG_SLOTS = { [USAGE_TOURS_DIALOG.id]: [USAGE_TOUR_ROWS] }
 
 export const USAGE_TOUR_ICONS = { [USAGE_TOURS_OPEN.id]: HELP_ICON }
