@@ -342,10 +342,12 @@ func (h *Hub) CallParticipant(id, session string) string {
 	defer h.mu.Unlock()
 	if id != "" {
 		bound := h.participantNotes[id].SessionID
-		if i := h.departureOfParticipantHeld(id); bound == "" && i >= 0 {
-			bound = h.departures[i].BoundSession // 外れて、常駐だけが持つ記録が消えたあと（settleNotes）
+		if bound == session {
+			return id
 		}
-		if bound == "" || bound == session {
+		// 外れて、常駐だけが持つ記録が消えたあと（settleNotes）は、外れた記録の会話を見る
+		i := h.departureOfParticipantHeld(id)
+		if bound == "" && (i < 0 || len(h.departures[i].Sessions) == 0 || slices.Contains(h.departures[i].Sessions, session)) {
 			return id
 		}
 	}

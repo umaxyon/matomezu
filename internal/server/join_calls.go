@@ -210,14 +210,15 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 			}
 		}
 		r = r.WithContext(context.WithValue(r.Context(), participantKey{}, id))
-		notice := o.Hub.Called(id, callerSays(r.Header), time.Now())
+		says := callerSays(r.Header)
+		notice := o.Hub.Called(id, says, time.Now())
 		if id == "" {
 			// 誰にも結ばれていない会話: そのセッションの参加者が外れていれば、1 度だけ伝える（MCP が起動し直して参加の id を失った会話。departure.go）
-			if call != "" {
-				notice = o.Hub.DepartedConversation(call, r.Header.Get(aiwire.CallSubagentHeader))
-			} else {
-				notice = o.Hub.DepartedSession(r.Header.Get(aiwire.HostSessionHeader))
+			session := call
+			if session == "" {
+				session = r.Header.Get(aiwire.HostSessionHeader)
 			}
+			notice = o.Hub.DepartedSession(session, says.Subagent)
 		}
 		if notice != "" {
 			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(o.Hub.shortMarked(notice)))
