@@ -99,13 +99,24 @@ test("作成量がなくても Codex の出力と再利用は残す", () => {
   expect(run([row]).tokens).toEqual({ input: null, cacheWrite: null, cacheRead: 2, output: 1 })
 })
 
-test("同じ区間の独立した道具だけなら採点順に影響しない。完了・常駐・同一 ID の逆順は無効", () => {
+test("逆行区間に1件だけ、または割当通知だけなら順序は確定し、実時間は不明のまま", () => {
+  const jumps = [{ from: 100, to: 300, correction: 190 }]
+  const notice = { kind: "notice", at: 100 }
+  expect(uncertain(jumps, [], [{ at: 99 }, { at: 300 }, { at: 301 }])).toBe(false)
+  expect(uncertain(jumps, [notice, { ...notice, at: 300 }], [])).toBe(false)
+  expect(uncertain(jumps, [notice, { kind: "read", at: 300 }], [])).toBe(true)
+  expect(uncertain(jumps, [], [{ at: 100 }, { at: 300 }])).toBe(true)
+  expect(elapsedAt(300, jumps)).toBeNull()
+})
+
+test("同じ区間の独立した道具だけなら採点順に影響しない。完了との混在・常駐との混在・同一 ID の逆順は無効", () => {
   const jumps = [{ from: 100, to: 300, correction: 190 }]
   const a = { at: 230, kind: "call", id: "a" }
   const b = { at: 120, kind: "success", id: "b" }
   expect(uncertain(jumps, [a, b], [])).toBe(false)
   expect(uncertain(jumps, [a, { ...b, id: "a" }], [])).toBe(true)
-  expect(uncertain(jumps, [{ ...a, action: "ticket-complete" }], [])).toBe(true)
+  expect(uncertain(jumps, [{ ...a, action: "ticket-complete" }], [])).toBe(false)
+  expect(uncertain(jumps, [{ ...a, action: "ticket-complete" }, b], [])).toBe(true)
   expect(uncertain(jumps, [a], [b])).toBe(true)
   const host: Event = { kind: "invalid", at: 600, actor: "host", action: "実モデル不一致または漏れ" }
   expect(replay("sum", [host], [], jumps)).toBe("invalid")

@@ -3,7 +3,7 @@ import { lines } from "./records"
 
 export function agyTrace(file: string, index: number) {
   const result: object[] = []
-  const pending: { id: string; tool: string; target?: string }[] = []
+  const pending: { id: string; tool: string; target?: string; action?: string; params?: boolean }[] = []
   let lastEnd = 0
   const checkPending = () => {
     if (pending.some(p => ["perform", "send_message", "read_records", "read_folder"].includes(p.tool)))
@@ -19,7 +19,7 @@ export function agyTrace(file: string, index: number) {
     const group = rows.slice(start, i).sort((a, b) => Number(saved(a.content)) - Number(saved(b.content)))
     rows.splice(start, group.length, ...group)
   }
-  for (const row of rows) {
+  for (const [position, row] of rows.entries()) {
     const timestamp = row.created_at
     if (row.type === "PLANNER_RESPONSE") {
       checkPending()
@@ -29,7 +29,7 @@ export function agyTrace(file: string, index: number) {
         const id: string = index + "/" + row.step_index + "/" + content.length
         const mcp = call.name === "call_mcp_tool" && call.args?.ServerName === "matomezu_matomezu"
         const args = call.args?.Arguments
-        pending.push({ id, tool: mcp ? call.args.ToolName : call.name, target: args?.folder ?? args?.id ?? args?.book ?? args?.page })
+        pending.push({ id, tool: mcp ? call.args.ToolName : call.name, action: args?.action, params: args?.params !== undefined, target: args?.folder ?? args?.id ?? args?.book ?? args?.page })
         content.push({ type: "tool_use", id, name: mcp ? call.args.ToolName : call.name === "run_command" ? "shell" : call.name,
           input: mcp ? call.args.Arguments : call.args })
       }
@@ -55,12 +55,25 @@ export function agyTrace(file: string, index: number) {
             case "read_book": return text.includes('"book":{') && !!p.target && text.includes(p.target)
             case "read_page": return text.includes('"page":{') && !!p.target && text.includes(p.target)
             case "actions": return /^\{"(?:actions|plugins|items|subjects|corrected)"/.test(text)
+            case "list_workrooms": return body?.ok === true && Array.isArray(body.workrooms)
             case "list_books": return text.startsWith('{"books":')
-            case "send_message": return text.includes('"queued":')
+            case "send_message": return text.includes('"queued":') || text.startsWith("bad-args: send_message ")
+            case "perform":
+              if (text.startsWith("bad-args: perform does not take params")) return p.params
+              if (text.startsWith("bad-args: note:") || text.trim() === "{}")
+                return p.action === "@matomezu/base:note-read" && pending.every(q =>
+                  q.tool === "perform" && (q.action === p.action || q.action === "@matomezu/taskboard:ticket-complete"))
+              return false
             default: return false
           }
         })
-        if (matches.length === 1 || matches.length && matches.every(p => p.tool === "read_file")) which = pending.indexOf(matches[0]!)
+        // 残り全件が同じ引数で同じ拒否を受けた場合だけ、どの呼び出しも拒否と確定できる。
+        const refusedAll = matches.length === pending.length && text.startsWith("bad-args: perform does not take params")
+          && pending.every((_, i) => {
+            const reply = rows[position + i]
+            return reply?.type === "GENERIC" && reply.content?.split("\n").slice(2).join("\n") === text
+          })
+        if (refusedAll || matches.length === 1 || matches.length && matches.every(p => p.tool === "read_file")) which = pending.indexOf(matches[0]!)
         else if (pending.some(p => ["read_folder","read_records","perform","send_message"].includes(p.tool))) result.push({ timestamp, type: "ambiguous" })
       }
       const entry = pending.splice(which, 1)[0]!
