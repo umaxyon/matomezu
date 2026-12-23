@@ -10,7 +10,7 @@ import type { Rect, Size } from "../../../core/geom"
 import { byConnector, type ItemPage, type PlacedShape, shapesOf, slideOf } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
 import { type GrowSides, grownArea, type NO_EXTENT, NO_GROW, paperSize, sheetAt } from "../place/grow"
-import { NO_SIZE, placedSize, portAreasOf, rectsOf } from "../place/placed"
+import { allRectsOf, NO_SIZE, portAreasOf } from "../place/placed"
 import { slideScaleOf } from "../place/slide-scale"
 import { placeableIn } from "../toolbox/toolbox"
 import type { PrintSheets } from "."
@@ -32,6 +32,17 @@ export function sheetsOfShape(r: Rect, paper: Size): { column: number; row: numb
   return cellsAlong(r.x, r.w, paper.w).flatMap(column => cellsAlong(r.y, r.h, paper.h).map(row => ({ column, row })))
 }
 
+// 親の外に出る縁の形も含めて、親ごとに印刷する区画を求める。
+function printRects(catalog: CoreCatalog, page: ItemPage) {
+  const rects = allRectsOf(catalog, page)
+  const group = (item: PlacedShape): Rect[] => {
+    const own = rects.get(item.id)
+    const attached = (item.shapes ?? []).flatMap(c => group(c as PlacedShape))
+    return own ? [own, ...attached] : attached
+  }
+  return new Map(shapesOf(page).map(s => [s.id, group(s)]))
+}
+
 // ページ page の直下の形のうち、印刷区画の境目をまたぐ形の id（crossing。動かせば 1 つの印刷区画に入る）と、
 // 印刷区画より大きくて、どこへ動かしてもまたぐ形の id（oversized）
 export function crossingShapes(
@@ -42,11 +53,12 @@ export function crossingShapes(
   const crossing: string[] = []
   const oversized: string[] = []
   if (!paper) return { crossing, oversized }
-  for (const item of shapesOf(page)) {
-    const size = placedSize(catalog, item)
-    if (size === NO_SIZE || sheetsOfShape({ x: item.x, y: item.y, ...size }, paper).length < 2) continue
-    if (size.w > paper.w || size.h > paper.h) oversized.push(item.id)
-    else crossing.push(item.id)
+  for (const [id, rects] of printRects(catalog, page)) {
+    if (new Set(rects.flatMap(r => sheetsOfShape(r, paper).map(c => sheetKey(c.column, c.row)))).size < 2) continue
+    const w = Math.max(...rects.map(r => r.x + r.w)) - Math.min(...rects.map(r => r.x))
+    const h = Math.max(...rects.map(r => r.y + r.h)) - Math.min(...rects.map(r => r.y))
+    if (w > paper.w || h > paper.h) oversized.push(id)
+    else crossing.push(id)
   }
   return { crossing, oversized }
 }
@@ -75,13 +87,9 @@ export function sheetShapes(
   row: number,
 ): { shapes: readonly PlacedShape[]; here: readonly PlacedShape[] } {
   const shapes = shapesOf(page)
-  const on = (item: PlacedShape) => {
-    const size = placedSize(catalog, item)
-    return (
-      size !== NO_SIZE &&
-      sheetsOfShape({ x: item.x, y: item.y, ...size }, paper).some(c => c.column === column && c.row === row)
-    )
-  }
+  const groups = printRects(catalog, page)
+  const on = (item: PlacedShape) =>
+    groups.get(item.id)?.some(r => sheetsOfShape(r, paper).some(c => c.column === column && c.row === row))
   return { shapes, here: shapes.filter(on) }
 }
 
@@ -91,7 +99,7 @@ export function filledSheets(catalog: CoreCatalog, page: ItemPage): ReadonlySet<
   const type = pageType(catalog, page.type)
   if (placeableIn(type, "items").length === 0) return null
   const filled = new Set<string>()
-  const rects = rectsOf(catalog, page)
+  const rects = allRectsOf(catalog, page)
   for (const r of rects.values()) for (const c of sheetsOfShape(r, paper)) filled.add(sheetKey(c.column, c.row))
   // ページの slide の形は、ページの本体のタイプでだけ、掛かっている印刷区画に載る（背景は、中身の載った印刷区画に敷くだけ。背景だけの印刷区画は載らない）
   for (const s of slideIsBackground(type) ? [] : slideOf(page)) {

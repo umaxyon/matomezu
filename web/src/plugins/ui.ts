@@ -402,6 +402,8 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/tree:node-delete",
     ],
     "@matomezu/paper:item-context": [
+      "@matomezu/paper:paper-attach",
+      "@matomezu/paper:paper-detach",
       "@matomezu/paper:paper-edit",
       "@matomezu/base:scrap-open-original",
       "-",

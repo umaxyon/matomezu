@@ -97,6 +97,7 @@ import {
 } from "../placing"
 import { inPlaceOf } from "../placing/actions"
 import { settledDraft } from "../placing/draft"
+import { EDGE_PICK, edgeTarget, PAPER_EDGE_PLACE } from "../placing/edge"
 import { shownShape, slidShapes } from "../placing/shown"
 import {
   Item,
@@ -131,11 +132,13 @@ const local = (e: { clientX: number; clientY: number }, el: Element): Point => {
 export function PaperView() {
   const stage = useStage()
   const openMenu = useContextMenu(PAPER_CONTEXT)
+  const edgePlace = useCommand(PAPER_EDGE_PLACE.id)
   const place = useCommand(PAPER_PLACE.id)
   const { select } = useActions()
   const ref = useRef<HTMLDivElement>(null)
   const [pointer, setPointer] = useState<Point | null>(null)
   const placing = stage !== NO_STAGE && stage.placing !== NO_PLACING
+  const picking = stage !== NO_STAGE && stage.editing === EDGE_PICK
   const pans = stage !== NO_STAGE && stage.pans
   const localOf = useCallback((e: PointerEvent<Element>) => (ref.current ? local(e, ref.current) : NO_POINT), [])
   const catalog = useCoreCatalog()
@@ -161,7 +164,7 @@ export function PaperView() {
   )
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (placing && ref.current) setPointer(local(e, ref.current))
+    if ((placing || picking) && ref.current) setPointer(local(e, ref.current))
     const sw = sweep.current
     if (sw?.pointer !== e.pointerId || !ref.current || !page) return
     // つかむ前に外で離していたら終える
@@ -218,6 +221,13 @@ export function PaperView() {
       ref={ref}
       className={styles.drawing}
       data-placing={placing}
+      data-edge-pick={picking}
+      onPointerDownCapture={e => {
+        if (!picking || pans || e.button !== 0) return
+        e.stopPropagation()
+        const point = toPaperAt(local(e, e.currentTarget))
+        if (point !== NO_PAPER) edgePlace.run(point)
+      }}
       onContextMenu={e => {
         const r = ref.current?.getBoundingClientRect()
         openMenu(e, r ? { pointer: { x: e.clientX - r.left, y: e.clientY - r.top } } : {})
@@ -230,7 +240,13 @@ export function PaperView() {
       onDragOver={files.onDragOver}
       onDrop={files.onDrop}
     >
-      <Content stage={stage} pointer={placing ? pointer : null} placed={placed} box={box} localOf={localOf} />
+      <Content
+        stage={stage}
+        pointer={placing || picking ? pointer : null}
+        placed={placed}
+        box={box}
+        localOf={localOf}
+      />
     </div>
   )
 }
@@ -249,9 +265,24 @@ function Content({
   localOf: LocalOf
 }) {
   const t = useMessages(kit)
+  const page = usePage()
+  const catalog = useCoreCatalog()
+  const toPaper = useToPaper()
+  const id = stage.selection[0]
+  const found = stage.editing === EDGE_PICK && page !== NO_PAGE && id ? findShape(page, id) : NO_ITEM
+  const point = pointer && found !== NO_ITEM && !found.shape.edgeAttachment ? toPaper(pointer) : NO_PAPER
+  const hit = point !== NO_PAPER && page !== NO_PAGE ? edgeTarget(catalog, page, point) : undefined
   return (
     <PaperFrame stage={stage} role="img" aria-label={t("Paper")}>
       <Items stage={stage} into={placed?.target?.parent ?? PAGE_ITSELF} localOf={localOf} />
+      {hit && (
+        <div
+          className={styles.edgeTarget}
+          style={{ left: hit.at.x, top: hit.at.y, width: hit.size.w, height: hit.size.h }}
+        >
+          <span style={{ left: hit.point.x, top: hit.point.y }} />
+        </div>
+      )}
       {pointer && placed && <Ghost placed={placed} />}
       {box && (
         <div

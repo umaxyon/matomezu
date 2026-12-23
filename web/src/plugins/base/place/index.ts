@@ -3,6 +3,8 @@
 export { aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED, slideAiPlaced } from "./ai-placed"
 export { pathTangle, pathTextSizes } from "./clashes"
 export { shapeDialogsOf } from "./dialogs"
+export { edgePoint, nearestEdge, settleEdges } from "./edge"
+export { edgesFit } from "./edges-fit"
 export type { Frame } from "./frame"
 export {
   CHILD_AREA,

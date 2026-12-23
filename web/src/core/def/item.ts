@@ -30,6 +30,7 @@ export interface ShapeData<P = unknown> {
   item: string
   w?: number
   h?: number
+  edgeAttachment?: { side: "top" | "right" | "bottom" | "left"; ratio: number } // 親の縁に付ける辺と、その左端か上端からの割合
   scale?: number // slide に置いた、中身ごと拡大して描く形の拡大率（ページのタイプの slide.scaled の形だけが持つ。w・h は拡大した外の大きさ）
   props: P
   shapes?: readonly ShapeData[] // 子の形の並び（重ねの順）。持てるのはケイパビリティ nests のある形だけ

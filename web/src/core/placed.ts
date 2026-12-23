@@ -16,7 +16,12 @@ const LOOSE_SHAPE = z.looseObject({ id: z.string().min(1), item: z.string().min(
 // 置いた形のデータの形。フィールドの並びは id・x・y・item・w・h・scale・props・中身・子の形（shapes）。
 // 子の形の並びを持てるのはケイパビリティ nests のある形だけで、空の並びは持たない。child は子の形 1 つの形（ブックの形を組み立てるときに、タイプが選んだ形を渡す）。
 // 拡大率（scale）を持つのは、scaled の形（slide に置いた、中身ごと拡大して描く形。slideShapeSchema が渡す）だけ
-export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE, scaled = false): z.ZodObject {
+export function shapeSchema(
+  def: ShapeItemDef,
+  child: z.ZodType = LOOSE_SHAPE,
+  scaled = false,
+  edge = false,
+): z.ZodObject {
   const len = (min: number | undefined) => (min === undefined ? z.number() : z.number().min(min)).optional()
   return z.strictObject({
     id: z.string().min(1),
@@ -25,6 +30,13 @@ export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE, s
     item: z.literal(def.id),
     w: len(def.min?.w),
     h: len(def.min?.h),
+    ...(edge && !def.capabilities.includes("nests")
+      ? {
+          edgeAttachment: z
+            .strictObject({ side: z.enum(["top", "right", "bottom", "left"]), ratio: z.number().min(0).max(1) })
+            .optional(),
+        }
+      : {}),
     ...(scaled ? { scale: z.number().positive() } : {}),
     props: def.props,
     ...contentFieldsOf(def),

@@ -89,7 +89,10 @@ export function clipOf(catalog: CoreCatalog, page: ItemPage, selection: readonly
     return "uncopyable"
   const inside = new Set(roots.flatMap(r => [...subtreeOf(page, r.shape.id)]))
   return {
-    shapes: roots.map(r => ({ ...r.shape, x: r.at.x, y: r.at.y })),
+    shapes: roots.map(r => {
+      const { edgeAttachment: _, ...shape } = r.shape
+      return { ...shape, x: r.at.x, y: r.at.y }
+    }),
     connectors: connectorsOf(page).filter(c => inside.has(c.from) && inside.has(c.to)),
   }
 }

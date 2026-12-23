@@ -45,6 +45,8 @@ const RUN_MIN = 8
 
 // 置いた形 1 つ: 描いた四角（紙の座標）と、文字の在る所（紙の座標）と、中に持つ形の id
 interface Body {
+  attached?: boolean
+  nests?: boolean
   id: string
   rect: Rect
   parts: readonly PartRect[]
@@ -194,7 +196,16 @@ function bodiesOf(catalog: CoreCatalog, page: ItemPage, areas: ReadonlyMap<strin
     const rect: Rect = { x: area.x, y: area.y, w: area.w, h: area.h }
     const local = def !== NO_SHAPE_DEF && def.partRectsOf ? def.partRectsOf(shape as ShapeData, rect) : []
     const parts = local.map(p => ({ part: p.part, rect: { ...p.rect, x: rect.x + p.rect.x, y: rect.y + p.rect.y } }))
-    return [{ id: shape.id, rect, parts, ancestors: area.ancestors ?? [] }]
+    return [
+      {
+        attached: !!shape.edgeAttachment,
+        nests: def !== NO_SHAPE_DEF && def.capabilities.includes("nests"),
+        id: shape.id,
+        rect,
+        parts,
+        ancestors: area.ancestors ?? [],
+      },
+    ]
   })
 }
 
@@ -251,8 +262,11 @@ export function clashesIn({ bodies, paths }: Drawn): Clash[] {
   // 形どうし（中に持つ形と、その中の形は数えない）
   bodies.forEach((a, i) => {
     for (const b of bodies.slice(i + 1)) {
-      if (a.ancestors.includes(b.id) || b.ancestors.includes(a.id)) continue
+      // 縁をまたぐ部分は意図した重なり。囲みの文字を隠したときだけ知らせる。
+      const holder = a.attached && b.nests ? b : b.attached && a.nests ? a : null
+      if (!holder && (a.ancestors.includes(b.id) || b.ancestors.includes(a.id))) continue
       const at = intersect(a.rect, b.rect)
+      if (at && holder && !partOver(holder.parts, at)) continue
       if (at) found.push(clash("shapes", a.id, partOver(a.parts, at), b.id, partOver(b.parts, at), at))
     }
   })
