@@ -272,16 +272,15 @@ type antigravityDeliverCmd struct{}
 // （打てないあいだと、打ってもターンが始まらなかったときは失敗と答え、常駐が間を置いて渡し直す）。
 // デスクトップ版のハブのサイドカーの中なら、ハブの agentapi でシステムメッセージとして送る
 func (antigravityDeliverCmd) Run() error {
-	return deliverWith("antigravity deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+	return deliverWith("antigravity deliver", func(ctx context.Context, session, text string) (agentio.Result, error) {
 		if socket := runSocket(); socket != "" {
 			got, err := ptyrun.Type(ctx, socket, session, text)
-			return got == ptyrun.Delivered, got == ptyrun.Absent, err
+			return agentio.Result(got), err
 		}
 		if exe := agyprogram.AgentAPIExe(os.Getenv); exe != "" {
-			got, err := agydeliver.Deliver(ctx, exe, session, text)
-			return got == agentio.Delivered, got == agentio.Absent, err
+			return agydeliver.Deliver(ctx, exe, session, text)
 		}
-		return false, false, errors.New("Antigravity does not run in matomezu run, nor in the desktop app's sidecar")
+		return agentio.Failed, errors.New("Antigravity does not run in matomezu run, nor in the desktop app's sidecar")
 	})
 }
 
