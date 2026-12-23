@@ -34,6 +34,7 @@ export type ItemPick = string | CapabilityPick
 // 使えるアイテム（allowed。データに置け、画面からも AI からも置ける物）と、アイテムへの指定（渡せるのは allowed のアイテムだけ）
 interface ItemChoice<Picked extends ItemPick> {
   allowed: readonly Picked[]
+  edgeAttachment?: true // 入れ物の縁に子を付けられる
   options?: ItemOptions
 }
 

@@ -24,6 +24,6 @@ export function placedItemsShapes(catalog: CoreCatalog): { shape: z.ZodType; con
   const defs = [...catalog.items.values()]
   const union = (all: z.ZodType[]) => (all.length > 0 ? z.union(all) : z.unknown())
   const shape: z.ZodType = z.lazy(() => shapes)
-  const shapes = union(defs.flatMap(d => (d.kind === "shape" ? [shapeSchema(d, shape)] : [])))
+  const shapes = union(defs.flatMap(d => (d.kind === "shape" ? [shapeSchema(d, shape, false, true)] : [])))
   return { shape, connector: union(defs.flatMap(d => (d.kind === "connector" ? [connectorSchema(d)] : []))) }
 }

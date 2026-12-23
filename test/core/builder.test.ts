@@ -73,6 +73,7 @@ describe("組み立てたブックの形", () => {
       "title",
       "paper",
       "orientation",
+      "defVersions",
       "items",
       "settings",
     ])

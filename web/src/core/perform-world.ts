@@ -240,7 +240,15 @@ function grownPastLimits(world: World, done: PerformedIn): string | undefined {
 // 行った結果 done の変わったページに、今の定義の版を記す（アクションが書いたページは、今の定義が書いたデータ。書き込みの入口で版を記すのはここ 1 か所）
 function withVersionsStamped(catalog: CoreCatalog, done: PerformedIn): PerformedIn {
   if (!done.ok || !done.changes) return done
-  const pages = done.changes.pages
+  const changes = stampChanges(catalog, done.changes)
+  const actionChanges = done.actionChanges && stampChanges(catalog, done.actionChanges)
+  if (changes === done.changes && actionChanges === done.actionChanges) return done
+  return { ...done, changes, ...(actionChanges ? { actionChanges } : {}) }
+}
+
+// 履歴に残す、フォローステップが応じる前のページにも保存時と同じ版を記す。
+function stampChanges(catalog: CoreCatalog, changes: TableChanges): TableChanges {
+  const pages = changes.pages
   let stamped: Record<string, PageRow | typeof REMOVED> | undefined
   for (const [id, row] of Object.entries(pages)) {
     // 中身を持たない行（ページメタだけ）は、中の物が分からないので記さない（中身は変わっていない）
@@ -250,7 +258,7 @@ function withVersionsStamped(catalog: CoreCatalog, done: PerformedIn): Performed
     stamped ??= { ...pages }
     stamped[id] = next
   }
-  return stamped ? { ...done, changes: { ...done.changes, pages: stamped } } : done
+  return stamped ? { ...changes, pages: stamped } : changes
 }
 
 // 行った結果 done のうち、送り先を持つアノテーション（ページの物もレコードの物も）を足した・送り直した・送り先を変えた物ごとに、keepsRecipient の確かめをかける。

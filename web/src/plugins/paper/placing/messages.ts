@@ -3,6 +3,8 @@ import { defineMessages } from "../../../plugin-api"
 
 export const PLACING_MESSAGES = defineMessages({
   "Place item": { en: "Place item", ja: "アイテムを置く" },
+  "Attach to edge": { en: "Attach to edge", ja: "縁に付ける" },
+  "Detach from edge": { en: "Detach from edge", ja: "縁から外す" },
   "Move items": { en: "Move items", ja: "アイテムを動かす" },
   "Update item": { en: "Update item", ja: "アイテムを変える" },
   "Resize item": { en: "Resize item", ja: "アイテムの幅を変える" },
