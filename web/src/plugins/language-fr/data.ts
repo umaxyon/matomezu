@@ -139,6 +139,8 @@ export const FR_DATA = {
   "@matomezu/data:{n} rows at the bottom": "{n} lignes en bas",
   "@matomezu/data:{n} columns on the right": "{n} colonnes à droite",
   "@matomezu/data:text after {max} characters in {n} cells": "texte coupé après {max} caractères dans {n} cellules",
+  "@matomezu/data:The table a chart placed on a drawing is made from":
+    "Le tableau à partir duquel est tracé un graphique placé sur un dessin",
   "@matomezu/data:Scores of the options": "Notes des options",
   "@matomezu/data:The table the radar chart of “Compare options and choose” uses":
     "Le tableau utilisé par le graphique radar de « Comparer les options et choisir »",

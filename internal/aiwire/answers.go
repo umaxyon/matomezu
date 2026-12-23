@@ -88,7 +88,11 @@ const (
 	WakeAbsent    = "absent"    // その AI のプログラムに送り先エッジのセッションが無い
 	WakeFailed    = "failed"    // 渡せなかった（間を置いて流し直す）
 	WakeHeld      = "held"      // 会話が動くまで渡せない（利用者が中断した会話など。その通り道が failed を返すまで、後ろの物も流さない）
+	WakeWoken     = "woken"     // 決まり文 WakeCallText で会話を起こせたが、中身は渡していない（中身は、呼び出しの結果だけで渡す）
 )
+
+// WakeCallText は、知らせの中身を渡せない会話を起こすときに、利用者の入力として入れる決まり文（AI が MCP 公開ツールを呼ぶと、その結果で中身が渡る）
+const WakeCallText = "matomezu: You have a notice. Call any matomezu tool to read it."
 
 // Welcome は、フックが利用者に伝える「参加しました」の 1 人分
 type Welcome struct {
