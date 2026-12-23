@@ -14,7 +14,7 @@ import { NUMBERS, REPEAT_NAMES } from "./settings"
 import { FrameTools, SEQUENCE_VIEW } from "./view/ui"
 
 const FRAME_TOOLS = defineWidget({
-  id: kit.name("frame-tools"),
+  id: kit.name("wrap-tools"),
   title: kit.message("Frame buttons"),
   slots: ["@matomezu/base:footer-menu-book-tools"],
   view: FrameTools,
@@ -50,7 +50,7 @@ export const SEQUENCE_UI = definePluginUi(SEQUENCE_PLUGIN, {
 
 declare module "../../../core/catalog" {
   interface WidgetTable {
-    "@matomezu/sequence:frame-tools": typeof FRAME_TOOLS
+    "@matomezu/sequence:wrap-tools": typeof FRAME_TOOLS
   }
   interface ContextMenuTable {
     "@matomezu/sequence:sequence-context": Record<string, never> // 紙の画面（何も受け取らない）
