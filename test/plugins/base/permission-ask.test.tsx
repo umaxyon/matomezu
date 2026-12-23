@@ -47,6 +47,8 @@ function setup(asks: readonly PermissionAsk[], fails = false) {
     plugins: BUILTIN_UI,
     permissionHost: {
       call: async id => CALLS[id],
+      denied: async () => undefined,
+      dismiss: async () => {},
       answer: async (id, answer) => {
         if (fails) throw new Error("no answer")
         answers.push([id, answer])

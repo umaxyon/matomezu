@@ -21,6 +21,7 @@ import {
   BackupListSchema,
   BrowserCodeSchema,
   BrowsersInUseSchema,
+  DENIED_CALL_ANSWER,
   IF_UNINSTALLED_ANSWER,
   IMPORT_ARCHIVE_ANSWER,
   MESSAGE_ANSWER,
@@ -193,6 +194,17 @@ export function serverRequests(
     answerPermission: async (id, answer) => {
       const res = await sendWrite("api/permission-asks/answer", { id, ...answer })
       if (!res?.ok) fail("E460", { id, request: "answer", status: res ? `${res.status}` : "no answer" })
+      MESSAGE_ANSWER.parse(await res.json())
+    },
+    deniedCall: async id => {
+      const res = await net.fetch(`api/tool-denials/${encodeURIComponent(id)}`).catch(() => null)
+      if (!res?.ok) fail("E461", { id, request: "read", status: res ? `${res.status}` : "no answer" })
+      const answer = DENIED_CALL_ANSWER.parse(await res.json())
+      return answer.ok ? { call: answer.call, why: answer.why } : undefined
+    },
+    dismissDenial: async id => {
+      const res = await sendWrite("api/tool-denials/dismiss", { id })
+      if (!res?.ok) fail("E461", { id, request: "dismiss", status: res ? `${res.status}` : "no answer" })
       MESSAGE_ANSWER.parse(await res.json())
     },
     uninstallPlugin: async id => {

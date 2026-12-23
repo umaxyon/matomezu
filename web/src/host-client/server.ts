@@ -38,6 +38,7 @@ import type {
   InstallOrigin,
   PendingMessage,
   PermissionAsk,
+  ToolDenial,
   UpdateStatus,
 } from "../store/host-state"
 import type { MatomezuInstance } from "../store/instance"
@@ -70,6 +71,7 @@ import {
   RecordedCallSchema,
   ShowSchema,
   TendedRecordsSchema,
+  TOOL_DENIALS,
   TouchedSchema,
   UpdateStatusSchema,
 } from "./server-schemas"
@@ -126,6 +128,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
   let participantCalls: Record<string, string> = {} // 参加者の id → 最後に呼ばれた時刻
   let permissionAsks: readonly PermissionAsk[] | undefined // 画面で答えられる許可の問い（知らされた物。つなぐときに入れる）
+  let toolDenials: readonly ToolDenial[] | undefined // 自動の判定に断られて止まっている AI の断り（知らされた物。つなぐときに入れる）
   let pendingMessages: readonly PendingMessage[] | undefined // 承認待ちの AI 間メッセージ（知らされた物。つなぐときに入れる）
   let updateStatus: UpdateStatus | undefined // 新しい版の確かめの結果（読んだか知らされた物）
   let hostStatus: HostStatus | undefined // ホストどうしの入口の様子（読んだか知らされた物）
@@ -479,10 +482,14 @@ export function serverClient(net: Net = browserNet): HostClient {
         pendingMessages = []
         instance?.setPendingMessages(pendingMessages)
       }
-      // 許可の問いも同じ
+      // 許可の問いと、自動の判定の断りも同じ
       if (permissionAsks?.length) {
         permissionAsks = []
         instance?.setPermissionAsks(permissionAsks)
+      }
+      if (toolDenials?.length) {
+        toolDenials = []
+        instance?.setToolDenials(toolDenials)
       }
       if (first) {
         build = hello.build
@@ -618,6 +625,10 @@ export function serverClient(net: Net = browserNet): HostClient {
     on("permission-asks", data => {
       permissionAsks = PERMISSION_ASKS.parse(JSON.parse(data))
       instance?.setPermissionAsks(permissionAsks)
+    })
+    on("tool-denials", data => {
+      toolDenials = TOOL_DENIALS.parse(JSON.parse(data))
+      instance?.setToolDenials(toolDenials)
     })
     on("host-peers", data => {
       const peers = HostPeersSchema.parse(JSON.parse(data))
@@ -857,6 +868,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (hostPlugins) next.setHostPlugins(hostPlugins)
       if (pendingMessages) next.setPendingMessages(pendingMessages)
       if (permissionAsks) next.setPermissionAsks(permissionAsks)
+      if (toolDenials) next.setToolDenials(toolDenials)
       let told = ""
       let viewSeq = 0 // 知らせの番号（届く順が入れ替わっても、常駐が古い方を捨てられるように増やす）
       // 見ているものと、利用者が直している物と、窓が進めているレコード（どちらかが変わったときと、フォーカスされたときに知らせる）。

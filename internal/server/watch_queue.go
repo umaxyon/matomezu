@@ -101,6 +101,9 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (aiwire.WakeOut, bool) {
 			if it.replyOnly || !it.replied.IsZero() || (it.pointed && !l.limits.fits(it.line)) {
 				continue
 			}
+			if it.kind == wakeHandoff && h.deniedLocked(id) != nil {
+				continue // 断られて止まった会話は、利用者が見るまで空にさせない（tool_denial.go）
+			}
 			if l.limits.Ahead && it.lentTo == l.id {
 				continue
 			}

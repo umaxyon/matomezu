@@ -211,7 +211,7 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 			if err := h.putParticipantNotes(); err != nil {
 				return "", err
 			}
-		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(n.RefreshModes, aiwire.RefreshClear) {
+		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" && slices.Contains(n.RefreshModes, aiwire.RefreshClear) && h.deniedLocked(id) == nil {
 			due, _, err := h.engine.HandoffDue(room, hubSource{h})
 			if err != nil || due.Text != "" {
 				return due.Text, err
@@ -258,7 +258,7 @@ func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.Ho
 	ask := func(id string) (string, bool) {
 		due, ok := h.handoffAheadHeld(id)
 		n := h.participantNotes[id]
-		if !ok || (n.HandoffAsked != nil && *n.HandoffAsked == due.Target) {
+		if !ok || h.deniedLocked(id) != nil || (n.HandoffAsked != nil && *n.HandoffAsked == due.Target) {
 			return "", false
 		}
 		was := n

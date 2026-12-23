@@ -44,6 +44,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   stalled: false,
   waitingWakes: 0,
   askingPermission: false,
+  toolDenied: false,
   ...over,
 })
 
@@ -231,4 +232,21 @@ test("許可を待っている鳥に乗せると、許可を待っているこ�
   expect(tip(row(asking))).toContain("AI に答えてください")
   expect(tip(row({ ...asking, askingPermission: false }))).not.toContain("ツールの許可を待っています")
   expect(tip(row({ ...asking, waitingWakes: 2 }))).toContain("2")
+})
+
+test("断られて止まった起きた鳥は、右上に「!」の吹き出しを添え、乗せるとその事と許せる場所を出す。眠っている鳥は zz、許可を待っている鳥は「?」が先", () => {
+  setSystemTime(new Date(NOW))
+  const denied = { calledAt: "2026-11-25T11:50:00.000Z", toolDenied: true, aiUi: "terminal" as const }
+  expect(balloon(row({ ...denied, activity: "idle" })).text).toBe("!")
+  expect(balloon(row({ ...denied, askingPermission: true })).text).toBe("?")
+  expect(balloon(row({ toolDenied: true })).text).toBe("zz")
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <Bird row={row(denied)} />
+    </MatomezuProvider>,
+  )
+  const bird = container.querySelector("[data-asleep]")
+  if (bird) fireEvent.pointerEnter(bird)
+  expect(document.body.textContent).toContain("自動モードに断られて停止AI の端末で許せます")
 })

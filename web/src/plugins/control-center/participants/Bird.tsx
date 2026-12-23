@@ -3,8 +3,9 @@
 // 停滞している（作業中のまま動かない。base の stall.ts）参加者の鳥も、眠っている鳥と同じに描き、乗せると動いていない分を出す。
 // 起きている参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていなければ（常駐が決める）、右上に黄色い「?」の吹き出しを添え、
 // 鳥に乗せると、許可を待っていることと、答える場所（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。管理者の鳥にも添える（利用者が答えないと進まない）。
+// 起きている参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっていれば（常駐が決める）、同じ所に同じ色の「!」を添え、鳥に乗せるとその事と、許せる場所を出す。
 // 起きている空き（今の作業が無い。activity が idle）の参加者の鳥は、右上に「…」の吹き出しを添える（すぐ仕事を振れる印）。管理者の鳥は、仕事を配る側なので添えない。
-// 右上の吹き出しは 1 つだけで、先に当たる物を出す: 会話が終わった ×、眠っている zz、許可を待っている ?、空きの …
+// 右上の吹き出しは 1 つだけで、先に当たる物を出す: 会話が終わった ×、眠っている zz、許可を待っている ?、自動の判定に断られて止まった !、空きの …
 // （停滞は作業中のときだけなので、空きと重ならない。許可を待っている間は、常駐が停滞にしない）。
 // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物。常駐が数える）があれば、右下に数の丸を添える（10 以上は 9+）。
 // 丸に乗せると、数と、渡すには AI に声をかければよいこと（AI の UI が端末かデスクトップのアプリかで言い分ける）を出す。
@@ -30,6 +31,11 @@ const ANSWER_AT = {
   desktop: "Answer in the AI's app",
   other: "Answer the AI",
 } as const
+const ALLOW_AT = {
+  terminal: "You can allow it in the AI's terminal",
+  desktop: "You can allow it in the AI's app",
+  other: "You can allow it where the AI runs",
+} as const
 const byUi = <T,>(aiUi: WorkroomRow["aiUi"], texts: { terminal: T; desktop: T; other: T }): T =>
   aiUi === "terminal" ? texts.terminal : aiUi === "desktop" ? texts.desktop : texts.other
 
@@ -44,6 +50,7 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
   const asleep = row.state === "ready" && (!alive || stalled)
   const ended = asleep && !stalled && row.wake === "ended"
   const asking = row.state === "ready" && !asleep && row.askingPermission
+  const denied = row.state === "ready" && !asleep && !asking && row.toolDenied
   const idle = row.state === "ready" && !asleep && row.activity === "idle" && !row.admin
   const waiting = row.state === "ready" ? row.waitingWakes : 0
   const bird = (
@@ -67,6 +74,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
       ) : asking ? (
         <span className={styles.asking} aria-hidden="true">
           ?
+        </span>
+      ) : denied ? (
+        <span className={styles.asking} aria-hidden="true">
+          !
         </span>
       ) : idle ? (
         <span className={styles.idle} aria-hidden="true">
@@ -93,6 +104,10 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
     </Tip>
   ) : asking ? (
     <Tip text={`${t("Waiting for permission to use a tool")}\n${t(byUi(row.aiUi, ANSWER_AT))}`} align="start">
+      {bird}
+    </Tip>
+  ) : denied ? (
+    <Tip text={`${t("Stopped: auto mode refused it")}\n${t(byUi(row.aiUi, ALLOW_AT))}`} align="start">
       {bird}
     </Tip>
   ) : (

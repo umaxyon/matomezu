@@ -275,6 +275,7 @@ export const ERRORS = {
   E458: "usage tour {id}: it makes its data with {action} more than once (what an action made is kept by its id)",
   E459: "this window has no server to answer permission questions",
   E460: "the server could not {request} the permission question {id}: {status}",
+  E461: "the server could not {request} the refused tool use {id}: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -56,6 +56,10 @@ export const KO_CONTROL_CENTER = {
   "@matomezu/control-center:Answer in the AI's terminal": "AI의 터미널에서 답하기",
   "@matomezu/control-center:Answer in the AI's app": "AI의 앱에서 답하기",
   "@matomezu/control-center:Answer the AI": "AI에게 답하기",
+  "@matomezu/control-center:Stopped: auto mode refused it": "자동 모드가 거부하여 멈춤",
+  "@matomezu/control-center:You can allow it in the AI's terminal": "AI의 터미널에서 허용할 수 있습니다",
+  "@matomezu/control-center:You can allow it in the AI's app": "AI의 앱에서 허용할 수 있습니다",
+  "@matomezu/control-center:You can allow it where the AI runs": "AI가 실행되는 곳에서 허용할 수 있습니다",
   "@matomezu/control-center:matomezu update, AI session restart needed": "matomezu 업데이트\nAI 세션 재시작 필요",
   "@matomezu/control-center:How to restart the AI session": "AI 세션을 종료한 뒤 다시 시작",
   "@matomezu/control-center:The update is not in the session":

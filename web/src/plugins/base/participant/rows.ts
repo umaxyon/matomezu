@@ -45,6 +45,7 @@ export interface WorkroomRow {
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
   askingPermission: boolean // 参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。空室なら偽）
+  toolDenied: boolean // 参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっているか（常駐が決める。空室なら偽）
 }
 
 // 停滞していない参加者の、動いていない分の値（useStalledMinutes）
@@ -112,6 +113,7 @@ export function workroomRows(input: {
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,
       askingPermission: live?.askingPermission === true,
+      toolDenied: live?.toolDenied === true,
     }
   })
   return [...rows.filter(r => r.admin), ...rows.filter(r => !r.admin)]
