@@ -95,6 +95,7 @@ import {
   JOIN_REQUEST_WATCH,
   PARTICIPANT_DIALOG_SLOTS,
   PARTICIPANT_DIALOG_VIEWS,
+  PERMISSION_BOOKMARKS,
   WORKER_BIRDS,
 } from "./participant/ui"
 import {
@@ -181,6 +182,7 @@ export {
   useReadPluginImage,
 } from "./assets/ui"
 export { BirdWalk } from "./birds/ui"
+export { usePageDark } from "./book-look/ui"
 export {
   BOOKMARKS,
   type Bookmark,
@@ -337,6 +339,7 @@ export {
   CrownIcon,
   OwnBookContentsView,
   PendingBalloon,
+  PermissionBalloon,
   useAdminBook,
   useAliveNow,
   useAskRefresh,
@@ -638,6 +641,7 @@ export const BASE_UI = definePluginUi(BASE, {
     MAIL_BOOKMARKS,
     MAIL_WATCH,
     JOIN_REQUEST_BOOKMARKS,
+    PERMISSION_BOOKMARKS,
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
     PAGE_FONT,
@@ -811,6 +815,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-bookmarks": typeof MAIL_BOOKMARKS
     "@matomezu/base:mail-watch": typeof MAIL_WATCH
     "@matomezu/base:join-request-bookmarks": typeof JOIN_REQUEST_BOOKMARKS
+    "@matomezu/base:permission-bookmarks": typeof PERMISSION_BOOKMARKS
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
     "@matomezu/base:page-font": typeof PAGE_FONT

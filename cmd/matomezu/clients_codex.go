@@ -67,7 +67,7 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 		fmt.Fprintln(os.Stderr, "matomezu could not read its plugin for Codex:", err)
 		return codexprogram.ReapproveText
 	}
-	request := codexHooksRequest(executable)
+	request := codexSettingsRequest(executable)
 	params, err := codexprogram.HooksListParams()
 	if err != nil {
 		return codexprogram.ReapproveText
@@ -97,8 +97,8 @@ func codexTrustUpdatedHooks(executable, bundle string, yes bool) string {
 	return codexprogram.TrustedText
 }
 
-// codexHooksRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
-func codexHooksRequest(executable string) func(method string, params any) ([]byte, error) {
+// codexSettingsRequest は、Codex の app-server に頼みを 1 つ送る物: 会話を持つ app-server（CODEX_HOME の制御ソケット）があればそこへ、無ければ立てた app-server へ
+func codexSettingsRequest(executable string) func(method string, params any) ([]byte, error) {
 	socket := codexdeliver.SocketPath(codexprogram.Home())
 	return func(method string, params any) ([]byte, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -108,6 +108,31 @@ func codexHooksRequest(executable string) func(method string, params any) ([]byt
 		}
 		return codexprogram.Request(executable, os.Stderr, method, params)
 	}
+}
+
+// codexAllowTools は、Codex の設定に matomezu の MCP 公開ツールの許可の形が決めてなければ、ask で訊いてから聞かずに呼ぶ形を書き、利用者に伝える文を返す（決めてあれば空）。
+// request は Codex の app-server に頼みを 1 つ送る物
+func codexAllowTools(request func(method string, params any) ([]byte, error), ask func(question string) bool) string {
+	config, err := request("config/read", codexprogram.ReadConfigParams())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Codex settings:", err)
+		return codexprogram.AllowFixText
+	}
+	set, err := codexprogram.ToolsApprovalSet(config)
+	switch {
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "matomezu could not read the Codex settings:", err)
+		return codexprogram.AllowFixText
+	case set:
+		return ""
+	case !ask(codexprogram.AllowAsk):
+		return codexprogram.AllowFixText
+	}
+	if _, err := request("config/batchWrite", codexprogram.AllowToolsParams()); err != nil {
+		fmt.Fprintln(os.Stderr, "matomezu could not write the Codex settings:", err)
+		return codexprogram.AllowFixText
+	}
+	return codexprogram.AllowedText
 }
 
 // codexHooksStoppedFix は、Codex の会話 thread（会話を持つ app-server の制御ソケットで読む）が matomezu のフックを、利用者が承認し直すまで止めているときの、利用者が直す操作（止めていないか、読めなければ空）。
@@ -304,6 +329,9 @@ func (codexContextUseCmd) Run() error {
 	hook.ChecksReplies = true
 	hook.Effort = codexprogram.Effort(hook.TranscriptPath)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	if hook.HookEventName == codexprogram.PermissionRequestName {
+		codexPermission(hook, run)
+	}
 	// ファイルを編集したあと: 編集先の worktree を知らせ、答えの文を AI に渡す（Codex には編集の前に文を渡すフックが無い）
 	if hook.HookEventName == "PostToolUse" && hook.ToolName == codexprogram.ApplyPatchName {
 		if notice := worktreeEditNotice(hook, codexprogram.PatchPaths(hook.ToolInput), runningAPI("api/ai/worktree-edit")); notice != "" {
@@ -316,9 +344,37 @@ func (codexContextUseCmd) Run() error {
 	return nil
 }
 
+// codexPermissionWait は、許可を求めたフックが、利用者が画面で答えるのを待つ上限（Codex がフックを待つ、初めの 600 秒より短く。延ばすとフックの定義が変わり、利用者が承認し直すことになる）
+const codexPermissionWait = 570 * time.Second
+
+// codexPermission は、許可を求めたフックで、利用者が画面で答えるのを待ち、その答えを Codex に返す。
+// Codex は、フックが終わるまで端末に問いを出さないので、待つのは、利用者が端末の前にいないと matomezu run が分かる間だけ
+func codexPermission(hook hookInput, run runPlace) {
+	call, ok := codexprogram.PermissionCall(hook.ToolName, hook.ToolInput)
+	if !ok || !run.away() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), codexPermissionWait)
+	defer cancel()
+	go func() {
+		// 利用者が端末に戻ったら、待つのをやめる（Codex が端末に問いを出す）
+		for run.away() {
+			time.Sleep(codexAwayEvery)
+		}
+		cancel()
+	}()
+	if waitPermission(ctx, os.Stdout, hook, call, permissionAPI()) {
+		// 端末に問いは出ない。matomezu run に、キーを問いへの答えと見るのをやめさせる
+		run.notify(codexprogram.RunEventTool, hook.SessionID)
+	}
+}
+
+// codexAwayEvery は、利用者が端末に戻ったかを matomezu run に訊く間
+const codexAwayEvery = 300 * time.Millisecond
+
 // codexContextUse は、Codex の会話の記録（rollout）から、今のコンテキストの量と上限を読む（codexprogram の context.go）
 func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
-	u := codexprogram.ReadContextUse(hook.TranscriptPath)
+	u := codexprogram.ReadContextUse(hook.TranscriptPath, codexprogram.Home())
 	if u == agentio.NoContextUse {
 		return aiwire.ContextUse{}, false
 	}

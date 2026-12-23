@@ -106,16 +106,16 @@ type aiPlugin struct {
 	setEnabled      func(string, bool) error
 	// afterUpdate は、包みのフォルダ bundle から入れ直したあとに、AI のプログラムが更新した部品を止めていれば直し、利用者に伝える文を返す（無ければ空。nil なら何もしない）
 	afterUpdate func(executable, bundle string) string
-	// installNote は、置き場所を使わない AI のプログラムに入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
-	installNote func() string
+	// installNote は、AI のプログラム executable にプラグインを入れたあと（入っていたときも）、要る設定を利用者に訊いて書き、利用者に伝える文を返す（無ければ空。nil なら何もしない）
+	installNote func(executable string) string
 }
 
 // note は、入れたあとに利用者に伝える文があれば書く
-func (p aiPlugin) note() {
+func (p aiPlugin) note(executable string) {
 	if p.installNote == nil {
 		return
 	}
-	if text := p.installNote(); text != "" {
+	if text := p.installNote(executable); text != "" {
 		fmt.Printf("%s: %s\n", p.program, text)
 	}
 }
@@ -200,6 +200,7 @@ func (p aiPlugin) installBundled(executable string) error {
 	}
 	if found && installed == bundled {
 		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
+		p.note(executable)
 		return nil
 	}
 
@@ -231,6 +232,7 @@ func (p aiPlugin) installBundled(executable string) error {
 			fmt.Println(text)
 		}
 	}
+	p.note(executable)
 	if c, ok := aiClientOfProgram(p.program); ok && fromDesktop(p.program, executable) {
 		fmt.Println(c.desktop.restart)
 	}
@@ -241,7 +243,7 @@ func (p aiPlugin) installBundled(executable string) error {
 func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) error {
 	if installed == bundled {
 		fmt.Printf("%s: matomezu plugin %s is already installed.\n", p.program, bundled)
-		p.note()
+		p.note(executable)
 		return nil
 	}
 	if installed == "" {
@@ -260,7 +262,7 @@ func (p aiPlugin) installFromFolder(executable, dir, installed, bundled string) 
 		return fmt.Errorf("%s did not report the bundled plugin version %s as installed and enabled", p.program, bundled)
 	}
 	fmt.Printf("%s: matomezu plugin %s is installed. Open a new session to load it.\n", p.program, bundled)
-	p.note()
+	p.note(executable)
 	return nil
 }
 

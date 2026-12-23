@@ -95,7 +95,7 @@ const (
 	JoinedNone = "none" // 結ばれていない（参加を伝える文を持ち続けていれば捨てる）
 )
 
-// ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と AI の側の上限（AIScale）。どちらもトークン（POST /api/ai/context-use の contextUse）
+// ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と 棒の自動設定で使う上限（AIScale。自動圧縮の設定、AI の上限、共通の目安 250K の順）。どちらもトークン（POST /api/ai/context-use の contextUse）
 type ContextUse struct {
 	Used    int64 `json:"used"`
 	AIScale int64 `json:"aiScale"`

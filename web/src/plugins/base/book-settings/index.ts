@@ -5,26 +5,23 @@
 // 変える base のアクション（page-update・pages-update・book-update・print-preview-update）は、名前などの共通の項目に加えて、項目を settings（項目の id → 値）として受け付ける。書いた項目だけを変え、null は項目を消す（既定に戻す）。
 // 変えたあとはページを整える（settleBook）。値は、値があればその値、無ければ定義の既定（settingValue）。ページの項目がステージエントリの値を引き継ぐことは無い。
 // AI には、タイプごとの項目をページのタイプの全文で見せる（settingsPatchOf。engine/ai-catalog.ts）。アクションの引数の id の入る所は、全部のタイプの形で辿る（settingsIdShape）
+
 import { z } from "zod"
 import { pagesOf, putPage, RESET_SETTING, withSettings } from "../../../core/book"
 import { type CatalogCheckDef, type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
-import {
-  type DefaultedSettingDef,
-  type HeldSettingDef,
-  NOT_SET,
-  type OutermostSettingDef,
-  type PageSettingDef,
-  type SettingDef,
-  type SettingHolder,
-} from "../../../core/def/setting"
+import type { OutermostSettingDef, PageSettingDef, SettingDef } from "../../../core/def/setting"
 import { fail, problem } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
 import type { Book, Page, StageLineup } from "../../../core/schema/book"
 import { settingSchema } from "../../../core/settings"
 import { kit } from "../kit"
+import { settleEdges } from "../place/edge"
 import { tidyConnectors } from "../place/placed"
 import { BASE_ID } from "../utils/plugin-id"
+import { type SettingReader, settingsAt } from "./read"
+
+export { NO_HOLDER, ownSettings, type SettingReader, settingsAt, settingValue } from "./read"
 
 // アクションの引数の settings（AI や常駐とのやり取りは JSON なので、消す項目を null で書く）を、withSettings の patch にする（null を RESET_SETTING に）
 export const settingsFromArgs = (settings: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
@@ -147,10 +144,6 @@ function settingsPatch(
   )
 }
 
-// ページかステージエントリの settings のフィールド（無ければ空）
-export const ownSettings = (target: object | null): Readonly<Record<string, unknown>> =>
-  (target as { settings?: Record<string, unknown> } | null)?.settings ?? {}
-
 // タイプ type のページの設定の項目を変えるときに渡す形（項目を選んでいなければ null）
 export function settingsPatchOf(catalog: CoreCatalog, type: string): z.ZodObject | null {
   const defs = settingDefs(catalog, type)
@@ -192,43 +185,6 @@ export function settingsIdShape(catalog: CoreCatalog): z.ZodType {
   return first ? (rest.length ? z.union([first, ...rest]) : first) : z.strictObject({})
 }
 
-// ページの設定の項目 def の値を、項目の値の形で読む関数（既定を持つ項目は必ず値があり、持たない項目は値が無ければ NOT_SET）
-export interface SettingReader {
-  <S extends z.ZodType>(def: DefaultedSettingDef<S> & { holder: "page" }): z.output<S>
-  <S extends z.ZodType>(def: PageSettingDef<S>): z.output<S> | typeof NOT_SET
-}
-
-// 設定の項目を持つ所が無いときの値（settingValue の holder。定義の既定を読む）
-export const NO_HOLDER = "none"
-
-// 設定の項目 def の値: 持つ所 holder（ページかステージエントリ。def の holder に合う物）の値、無ければ定義の既定（holder が NO_HOLDER なら既定。既定も無ければ NOT_SET）。
-// 持つ所の値は、読み込むときとアクションのあとに機能台帳のブックの形（項目の schema）で確かめてあるので、ここでは確かめ直さない
-// （利用者の設定は確かめずに残すので、読むときに確かめる。core/settings.ts の userSetting）
-export function settingValue<S extends z.ZodType>(
-  catalog: CoreCatalog,
-  holder: object | typeof NO_HOLDER,
-  def: DefaultedSettingDef<S> & { holder: SettingHolder },
-): z.output<S>
-export function settingValue<S extends z.ZodType>(
-  catalog: CoreCatalog,
-  holder: object | typeof NO_HOLDER,
-  def: PageSettingDef<S> | OutermostSettingDef<S>,
-): z.output<S> | typeof NOT_SET
-export function settingValue(catalog: CoreCatalog, holder: object | typeof NO_HOLDER, def: HeldSettingDef): unknown {
-  const known = catalog.settings.get(def.id) ?? fail("E113", { id: def.id })
-  return (holder === NO_HOLDER ? undefined : ownSettings(holder)[known.id]) ?? known.default ?? NOT_SET
-}
-
-// ページ page で効いている設定の値を読む関数
-export function settingsAt(catalog: CoreCatalog, page: object | null): SettingReader {
-  function read<S extends z.ZodType>(def: DefaultedSettingDef<S> & { holder: "page" }): z.output<S>
-  function read<S extends z.ZodType>(def: PageSettingDef<S>): z.output<S> | typeof NOT_SET
-  function read(def: PageSettingDef): unknown {
-    return settingValue(catalog, page ?? NO_HOLDER, def)
-  }
-  return read
-}
-
 // 形の置かれたページの事情: ページのタイプと、そのページで効いている設定の値
 export interface PageContext {
   type: string
@@ -243,7 +199,7 @@ export const pageContext = (catalog: CoreCatalog, page: Pick<Page, "type">): Pag
 
 // 形か設定が変わったあとのページ: つなぐものの定義の整えを全部かける（place/placed.ts の tidyConnectors。そのページで効いている設定の値で）
 export const tidyPage = <P extends ItemPage>(catalog: CoreCatalog, page: P): P =>
-  tidyConnectors(catalog, page, settingsAt(catalog, page))
+  tidyConnectors(catalog, settleEdges(catalog, page), settingsAt(catalog, page))
 
 // 設定を変えたあとのブック: どのページも整える（tidyPage）。変わったページは putPage で替える
 export function settleBook<B extends StageLineup>(catalog: CoreCatalog, book: B): B {

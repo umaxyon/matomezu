@@ -29,6 +29,7 @@ import { ZH_TW_QUESTION } from "./question"
 import { ZH_TW_RATING } from "./rating"
 import { ZH_TW_RELEASE_NOTES } from "./release-notes"
 import { ZH_TW_SCRAP } from "./scrap"
+import { ZH_TW_SEQUENCE } from "./sequence"
 import { ZH_TW_SERVICE_ICON } from "./service-icon"
 import { ZH_TW_SHAPE } from "./shape"
 import { ZH_TW_SLIDE } from "./slide"
@@ -59,6 +60,7 @@ export const ZH_TW_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...ZH_TW_DRAWING,
   ...ZH_TW_FLOWCHART,
   ...ZH_TW_TREE,
+  ...ZH_TW_SEQUENCE,
   ...ZH_TW_DIR,
   ...ZH_TW_MARKDOWN,
   ...ZH_TW_HTML,

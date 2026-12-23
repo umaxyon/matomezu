@@ -38,6 +38,7 @@ export function childOrigin(catalog: CoreCatalog, shape: PlacedShape): Point {
 function childRects(catalog: CoreCatalog, parent: PlacedShape, origin: Point): Map<string, Rect> {
   const rects = new Map<string, Rect>()
   for (const c of (parent.shapes ?? []) as PlacedShape[]) {
+    if (c.edgeAttachment) continue
     const size = placedSize(catalog, c)
     if (size !== NO_SIZE) rects.set(c.id, { x: c.x - origin.x, y: c.y - origin.y, ...size })
   }
@@ -96,10 +97,14 @@ export function settleChildren(catalog: CoreCatalog, shape: PlacedShape): Placed
   if (!shape.shapes?.length) return shape
   const origin = childOrigin(catalog, shape)
   const children = shape.shapes as PlacedShape[]
-  const dx = Math.max(0, origin.x - Math.min(...children.map(c => c.x)))
-  const dy = Math.max(0, origin.y - Math.min(...children.map(c => c.y)))
+  const inside = children.filter(c => !c.edgeAttachment)
+  const dx = Math.max(0, origin.x - Math.min(...inside.map(c => c.x)))
+  const dy = Math.max(0, origin.y - Math.min(...inside.map(c => c.y)))
   if (dx === 0 && dy === 0) return shape
-  return { ...shape, shapes: children.map(c => ({ ...c, x: c.x + dx, y: c.y + dy })) } as PlacedShape
+  return {
+    ...shape,
+    shapes: children.map(c => (c.edgeAttachment ? c : { ...c, x: c.x + dx, y: c.y + dy })),
+  } as PlacedShape
 }
 
 // 形 shape を、形 parent の子の領域に置いたページ（at は親の左上から。子の領域より左や上なら、子の領域の左上へ寄せる）。
@@ -128,6 +133,7 @@ export function replaceChild(catalog: CoreCatalog, page: ItemPage, next: PlacedS
   const frame = frameAround(catalog, page, next.id)
   const size = placedSize(catalog, next)
   if (frame === NO_FRAME || frame.parent === PAGE_ITSELF || size === NO_SIZE) return CANNOT_PLACE
+  if (next.edgeAttachment) return commitChildren(catalog, page, { ...frame, parent: frame.parent }, frame.rects, [next])
   const rect = { x: next.x - frame.origin.x, y: next.y - frame.origin.y, ...size }
   if (!inPaper(rect, frame.paper)) return CANNOT_PLACE
   const gap = gapOf(catalog, page)

@@ -31,3 +31,10 @@ export const PENDING_MESSAGE_DIALOG = kit.defineDialogWith<{ message: string }>(
   id: "pending-message",
   title: "Message waiting for approval",
 })
+
+// 許可の問いのダイアログ（許す・断る。鳥の「?」としおりから開く。ask は許可の問いの id）。
+// 鳥レンジ表示対象は書かない: 問いと答えは利用者と AI のプログラムの間の物で、ほかの AI に見せない
+export const PERMISSION_ASK_DIALOG = kit.defineDialogWith<{ ask: string }>()({
+  id: "permission-ask",
+  title: "An AI asks for permission",
+})

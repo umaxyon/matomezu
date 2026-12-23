@@ -6,8 +6,9 @@ import type { World } from "../../web/src/core/perform-world"
 import { sourceOf } from "../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { MAIL } from "../../web/src/plugins/base/mail"
+import { IMAGE, IMAGES } from "../../web/src/plugins/page-types/image/image"
 import { worldOf } from "../../web/src/store/world"
-import { CORE_CATALOG, newStore, sequence } from "../support"
+import { CORE_CATALOG, newStore, sequence, settleIn } from "../support"
 
 const CTX = {
   catalog: CORE_CATALOG,
@@ -96,6 +97,73 @@ test("前のアクションが作ったレコード・消したレコードは�
   const removed = again([step("@matomezu/base:mail-remove", {}, { record: mail })])
   expect(removed.ok).toBe(true)
   expect(removed.ok && removed.records).toBeUndefined()
+})
+
+// 常駐の world は、アクションが要るブックの分のページだけを持ち、書庫に在るかとアセットが在るかは読み口で答える
+const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+const placeScrap = (page: string) =>
+  step(
+    "@matomezu/paper:item-place",
+    { item: SCRAP_BOX, props: { page, area: { x: 0, y: 0, w: 100, h: 100 }, scale: 1 } },
+    { page: "p1" },
+  )
+
+test("別のブックのページを指す書き込みを続けて並べても、書庫に在るかの読み口で確かめる", () => {
+  const host: World = { ...world(), hasPage: id => id === "far1" || id === "far2" }
+  // 前から指していたページは確かめないので、違うページを指す
+  expect(performBulk(host, [placeScrap("far1"), placeScrap("far2")], CTX)).toMatchObject({ ok: true })
+  expect(performBulk(host, [placeScrap("far1"), placeScrap("nowhere")], CTX)).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("which is not in the library"),
+    at: 1,
+  })
+})
+
+test("バルクの中で先に消したページは、読み口がバルクの前の様子で在ると答えても、あとのアクションから指せない。先に作ったページは指せる", () => {
+  const host: World = { ...world(), hasPage: id => id in world().pages }
+  const add = {
+    ...step("@matomezu/base:page-add", { type: "@matomezu/drawing:drawing" }, { book: "b1" }),
+    newId: () => "np",
+  }
+  const made = performBulk(host, [add], CTX)
+  if (!made.ok) throw new Error(made.reason)
+  const page = (made.results[0] as { page: string }).page
+  expect(performBulk(host, [add, placeScrap(page)], CTX).ok).toBe(true)
+  // 前から在ったページ page を消す
+  const had: World = {
+    ...host,
+    pages: { ...host.pages, ...(made.changes?.pages as World["pages"]) },
+    folders: { ...host.folders, ...(made.changes?.folders as World["folders"]) },
+    hasPage: () => true,
+  }
+  const remove = step("@matomezu/base:page-remove", { page }, { book: "b1" })
+  expect(performBulk(had, [placeScrap(page), remove], CTX).ok).toBe(true)
+  expect(performBulk(had, [remove, placeScrap(page)], CTX)).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("which is not in the library"),
+    at: 1,
+  })
+})
+
+test("前のアクションがページを変えたあとも、在らない画像を指す書き込みは断る", () => {
+  const HERE = "a".repeat(64)
+  const GONE = "b".repeat(64)
+  const store = newStore()
+  settleIn(store)
+  const settled = worldOf(store.state.getState())
+  const folder = Object.values(settled.folders).find(f => "systemFolder" in f && f.systemFolder === IMAGES.id)?.id
+  const host: World = { ...settled, hasAsset: id => id === HERE }
+  const image = (asset: string) =>
+    step("@matomezu/base:page-create", { folder, type: IMAGE.id, fields: { asset, width: 40, height: 20 } })
+  expect(performBulk(host, [place("一"), image(HERE)], CTX)).toMatchObject({ ok: true })
+  expect(performBulk(host, [place("一"), image(GONE)], CTX)).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("which is not on this host"),
+    at: 1,
+  })
 })
 
 test("断る所 check は、アクションごとにその前と後の状態を受け、断れば何も変えない", () => {
