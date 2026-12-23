@@ -9,7 +9,7 @@ import { CLOSE_AFTER_OK } from "./permission"
 import { SAVE } from "./save"
 import { EDITS, GIT_DIALOG, TRANSFER_DIALOG } from "./screen"
 import { WORKFLOW } from "./settings"
-import { ATTACHMENT, DISTRIBUTED, IMPORT } from "./transfer"
+import { ATTACHMENT, COPY, DISTRIBUTED, IMPORT } from "./transfer"
 export const WORKFLOW_PLUGIN = defineBuiltin(
   kit.plugin({
     title: "Workflow",
@@ -17,7 +17,7 @@ export const WORKFLOW_PLUGIN = defineBuiltin(
     subjects: [WORKFLOW, MODELS, ASSIGNMENT, ATTACHMENT],
     enums: [DISTRIBUTED],
     mails: [WORKFLOW_MAIL, FAILURE],
-    actions: [SAVE, READ, IMPORT, SEND, RECEIVE, UNDELIVERED],
+    actions: [SAVE, READ, IMPORT, COPY, SEND, RECEIVE, UNDELIVERED],
     followSteps: [REMEMBER, SNAPSHOT, INITIAL_REVIEW, REVIEW_OPENED, REVIEW_ANSWERED],
     permissions: [CLOSE_AFTER_OK],
     pluginStates: [EDITS],
@@ -43,6 +43,7 @@ declare module "../../core/catalog" {
     "@matomezu/workflow:receive": typeof RECEIVE
     "@matomezu/workflow:undelivered": typeof UNDELIVERED
     "@matomezu/workflow:import": typeof IMPORT
+    "@matomezu/workflow:copy": typeof COPY
     "@matomezu/workflow:read": typeof READ
     "@matomezu/workflow:save": typeof SAVE
   }

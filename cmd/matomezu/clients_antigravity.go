@@ -299,7 +299,7 @@ func (antigravityMCPCmd) Run() error {
 		c.serverFlags = devServerFlags(root)
 	}
 	if _, name := hostProgram(); agyprogram.IsCLI(procName(name)) && outsideRun() {
-		c.ReopenInRun = agyprogram.ReopenInRun
+		c.RefuseJoin = func(session string) *mcp.JoinRefusal { return mcp.NotInRun(agyprogram.ReopenInRun(session)) }
 	}
 	return c.Run()
 }

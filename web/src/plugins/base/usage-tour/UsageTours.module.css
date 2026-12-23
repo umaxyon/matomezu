@@ -67,6 +67,14 @@ dialog:has(.heading) {
 .row > button:hover {
   border-color: currentColor;
 }
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.label > svg {
+  flex: none;
+}
 .count {
   display: block;
   margin-top: 2px;

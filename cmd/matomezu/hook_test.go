@@ -194,6 +194,9 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	} {
 		hook := readHookInput(strings.NewReader(in))
 		hook.Host = "100"
+		if hook.HookEventName == "Stop" {
+			hook.LastTools = []string{"t1"}
+		}
 		sendContextUse(hook, read, api)
 	}
 	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
@@ -202,8 +205,8 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	sub := toolKey(hookInput{ToolName: "Bash", AgentID: "a1"})
 	want := []string{
 		`{"contextUse":{"used":120000,"aiScale":300000},"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
-		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
-		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"lastTools":["t1"],"sessionId":"S1"}`,
+		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","subagent":true}`,
 		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
 		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
 		`{"event":"permission-answered","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,

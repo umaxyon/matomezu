@@ -3,6 +3,7 @@
 // 様子は 3 つ: 空室（いる参加者が無い）・準備中（受け入れたあと、AI のフックが参加を伝えるまで）・参加済み（準備中でない）。生きているかは行の様子でなく、最後に呼ばれた時刻（calledAt）と、起こす知らせを渡せる matomezu watch がつながっているか（wake）で見る
 import { REFRESH_MODES, type RefreshMode } from "../../../core/def/action"
 import type { WakeReach } from "../../../core/settings"
+import type { ToolDenial } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import type { Participant, Workroom } from "."
 import type { WorkroomActivity } from "./activity"
@@ -45,6 +46,7 @@ export interface WorkroomRow {
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
   waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせのキューに溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
   askingPermission: boolean // 参加者の AI のプログラムが、ツールの使用の許可を利用者に求めていて、利用者がまだ答えていないか（常駐が決める。空室なら偽）
+  toolDenied: boolean // 参加者が、AI のプログラムの自動の判定にツールの使用を断られて止まっているか（常駐が決める。空室なら偽）
 }
 
 // 停滞していない参加者の、動いていない分の値（useStalledMinutes）
@@ -74,6 +76,7 @@ export function workroomRows(input: {
   admin: string | undefined // 管理者のワークルームの id（adminRoomOf）
   ready: readonly string[] // 準備中でない参加者の id
   live: Readonly<Record<string, ParticipantLive>>
+  denials: readonly ToolDenial[] // 自動判定の断りで止まっている参加者の、その断り
   calls: Readonly<Record<string, string>> // 参加者の id → 最後に呼ばれた時刻
   activities: Readonly<Record<string, WorkroomActivity | "unknown">> // ワークルームの id → 作業の様子（無ければ unknown）
   unreached?: true // 参加者のレコードがこの窓に届かない（どの行も、様子を unknown にする）
@@ -112,6 +115,7 @@ export function workroomRows(input: {
       stalled: live?.stalled === true,
       waitingWakes: live?.waitingWakes ?? 0,
       askingPermission: live?.askingPermission === true,
+      toolDenied: participant !== undefined && input.denials.some(d => d.participant === participant.id),
     }
   })
   return [...rows.filter(r => r.admin), ...rows.filter(r => !r.admin)]

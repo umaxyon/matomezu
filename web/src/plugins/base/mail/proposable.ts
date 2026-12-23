@@ -154,8 +154,8 @@ export const PROPOSABLE_CHECK: CatalogCheckDef = catalog => [
           a.bulk === "alone" ||
           (a.target !== "library" && BASE_TARGETS.includes(a.target as string))),
     )
-    .map(a => problem("E461", { id: a.id })),
+    .map(a => problem("E462", { id: a.id })),
   ...[...catalog.userSettings.values(), ...catalog.settings.values()]
     .filter(d => d.proposable && !("userOnly" in d && d.userOnly))
-    .map(d => problem("E462", { id: d.id })),
+    .map(d => problem("E463", { id: d.id })),
 ]
