@@ -293,14 +293,14 @@ func (h *Hub) deliver(d delivery) bool {
 func messageHead(from string, asUser bool) string {
 	head := "matomezu from AI " + quote(from)
 	if asUser {
-		head += " " + asUserMark
+		head += " " + aiwire.AsUserMark
 	}
 	return head + ":"
 }
 
 // userPayloadHead は、画面の利用者が行ったアクションが送った matomezu ペイロードの知らせの頭（送り手は利用者で、利用者の頼みの印を付ける）
 func userPayloadHead() string {
-	return "matomezu from the user " + asUserMark + ":"
+	return "matomezu from the user " + aiwire.AsUserMark + ":"
 }
 
 // chosenAdminWorkroomHeld は、ワークルーム id が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに使う）。h.mu を持って呼ぶ

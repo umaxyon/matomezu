@@ -55,6 +55,10 @@ type Gate struct {
 	Compactions int
 	// InterruptIdles は、中の AI のプログラムが、割り込まれたターンの終わりにフックを出さない（Options.InterruptIdles）
 	InterruptIdles bool
+	// ManyConversations は、中の AI のプログラムが、いくつもの会話を同時に動かす（Options.ManyConversations）
+	ManyConversations bool
+	// sessions は、ManyConversations のとき、フックが知らせた会話のセッション id（2 つ以上なら、前に出ていない会話のフックも来る）
+	sessions map[string]bool
 	// interrupted は、InterruptIdles のとき、ターンが動いている間に割り込むキー（Esc・Ctrl+C）を押した（そのときの会話のセッション id。押していなければ nil）
 	interrupted *string
 }
@@ -80,6 +84,12 @@ const (
 
 // Note は、フックの知らせ（出来事 event・セッション id session）を覚える
 func (g *Gate) Note(event Event, session string) {
+	if g.behind(event, session) {
+		return
+	}
+	if g.ManyConversations && event == EventSession && session != "" && session != g.Session {
+		g.Phase = PhaseIdle // 前の会話のターンが裏で続いていても、前に出た会話は入力を待っている
+	}
 	if session != "" {
 		g.Session, g.Fresh = session, false
 	}
@@ -101,6 +111,19 @@ func (g *Gate) Note(event Event, session string) {
 	case EventIdle:
 		g.Phase = PhaseIdle
 	}
+}
+
+// behind は、ManyConversations のとき、出来事 event のフックを出した会話 session が、前に出ていると言えないか。
+// 前に出たと分かるのは、セッションの始まりと、利用者の入力（打った文も）で始まったターンだけ。知らせた会話がまだ 1 つなら、それが前に出ている
+func (g *Gate) behind(event Event, session string) bool {
+	if !g.ManyConversations || session == "" {
+		return false
+	}
+	if g.sessions == nil {
+		g.sessions = map[string]bool{}
+	}
+	g.sessions[session] = true
+	return event != EventSession && event != EventTurn && session != g.Session && len(g.sessions) > 1
 }
 
 // heardMost は、覚えておくターンの id の数
@@ -223,6 +246,9 @@ func (g *Gate) Keys(b []byte, now time.Time) (answered bool) {
 // Check は、時刻 now に、セッション session の会話へ文を打ってよいか
 func (g *Gate) Check(session string, now time.Time) Verdict {
 	if g.Session != "" && session != "" && g.Session != session {
+		if g.ManyConversations && g.sessions[session] {
+			return VerdictGiveUp // 裏で動いている会話。前に戻れば打てるので、無いとは答えない
+		}
 		return VerdictAbsent
 	}
 	if (g.Session == "" && !g.Fresh) || !g.free(now) {

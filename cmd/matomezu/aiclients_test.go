@@ -43,7 +43,7 @@ func TestAIClientsMatchThePartGroups(t *testing.T) {
 	if _, err := aiPluginFor("opencode"); err == nil {
 		t.Error("opencode has no bundled plugin")
 	}
-	if got := aiClientNames(withPlugin); got != "claude-code, codex or antigravity" {
+	if got := aiClientNames(withPlugin); got != "claude-code, codex, antigravity or grok" {
 		t.Errorf("names: %q", got)
 	}
 }
