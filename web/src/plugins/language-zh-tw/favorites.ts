@@ -2,7 +2,6 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const ZH_TW_FAVORITES = {
-  "@matomezu/favorites:Favorites": "我的最愛",
   "@matomezu/favorites:Favorites of the library": "書庫的我的最愛",
   "@matomezu/favorites:Favorite": "我的最愛",
   "@matomezu/favorites:Add to favorites": "加入我的最愛",
