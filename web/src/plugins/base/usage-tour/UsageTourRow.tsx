@@ -4,7 +4,7 @@ import type { SystemFolderId } from "../../../core/catalog"
 import { currentScreen } from "../../../core/window"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { DIALOG_CLOSE } from "../dialog-host"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -19,13 +19,16 @@ export function UsageTourRow(props: Row | Folder) {
   return "systemFolder" in props ? <FolderRow {...props} /> : <Entry {...props} />
 }
 
-function Entry(props: Row) {
+function Entry(props: Row & { icon?: ReactNode }) {
   return (
     <li className={styles.row} data-tour={props.tour}>
-      <span>
-        {props.title}
-        {props.note && <span className={styles.count}>{props.note}</span>}
-      </span>
+      <div className={styles.label}>
+        {props.icon}
+        <span>
+          {props.title}
+          {props.note && <span className={styles.count}>{props.note}</span>}
+        </span>
+      </div>
       {props.children}
     </li>
   )
@@ -33,6 +36,7 @@ function Entry(props: Row) {
 
 function FolderRow({ title, systemFolder }: Folder) {
   const t = useMessages(kit)
+  const icon = useUiCatalog().systemFolderIcons.get(systemFolder)
   const close = useCommand(DIALOG_CLOSE.id)
   const open = useCommand(LIBRARY_SYSTEM_FOLDER_OPEN.id, { systemFolder })
   const current = useMatomezuState(s => currentScreen(s.window).def)
@@ -45,7 +49,7 @@ function FolderRow({ title, systemFolder }: Folder) {
     open.run({ systemFolder })
   }
   return (
-    <Entry title={title} note={t("Library")}>
+    <Entry icon={icon} title={title} note={t("Library")}>
       <ActionButton onClick={show}>{t("Open")}</ActionButton>
     </Entry>
   )
