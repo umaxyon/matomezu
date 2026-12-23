@@ -24,6 +24,11 @@ type WakeOut struct {
 	With []string `json:"with,omitempty"`
 }
 
+// WatchSessions は、常駐が起こす知らせの通り道（GET /api/ai/watch?sessions=1）に流す、その通り道に届く参加中の会話のセッション id 一覧（event: sessions）
+type WatchSessions struct {
+	Sessions []string `json:"sessions"`
+}
+
 // WatchAckPath は、知らせを渡せたかを受ける常駐の口（本文は WakeAck）
 const WatchAckPath = "api/ai/watch/ack"
 
@@ -32,6 +37,15 @@ type WakeAck struct {
 	Line   int64  `json:"line"`
 	ID     string `json:"id"`
 	Result string `json:"result"`
+}
+
+// RefusedPath は、MCP の中で断られて常駐に届かなかった呼び出しを受ける常駐の口（本文は Refused）
+const RefusedPath = "api/ai/refused"
+
+// Refused は、MCP が断った呼び出しの MCP 公開ツールの名前 Tool と、AI に返した断りの文 Text
+type Refused struct {
+	Tool string `json:"tool"`
+	Text string `json:"text"`
 }
 
 // OpenedPath は、AI のプログラムが今開いている会話を受ける常駐の口（本文は Opened）

@@ -58,3 +58,20 @@ func TestIsCLI(t *testing.T) {
 		t.Error("IsCLI")
 	}
 }
+
+// ReadHubEnv は、ハブのつなぐ所と鍵がそろっているときだけ接続情報と真を返す
+func TestReadHubEnv(t *testing.T) {
+	env := map[string]string{agentAPIAddrEnv: "localhost:37339", agentAPITokEnv: "secret", agentAPIVerEnv: "hub-2.43.0"}
+	got, ok := ReadHubEnv(func(k string) string { return env[k] })
+	if !ok || got.Address != "localhost:37339" || got.Token != "secret" || got.Version != "hub-2.43.0" {
+		t.Fatalf("got = %+v, ok = %v", got, ok)
+	}
+	if _, ok := ReadHubEnv(func(k string) string {
+		if k == agentAPITokEnv {
+			return ""
+		}
+		return env[k]
+	}); ok {
+		t.Fatal("expected ok=false without token")
+	}
+}

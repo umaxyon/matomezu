@@ -21,6 +21,8 @@ export const FR_CONTROL_CENTER = {
   "@matomezu/control-center:Open library in control center": "Ouvrir la bibliothèque dans le centre de contrôle",
   "@matomezu/control-center:Open projects in control center": "Ouvrir les projets dans le centre de contrôle",
   "@matomezu/control-center:Workrooms": "Salles de travail / participants",
+  "@matomezu/control-center:When an AI joins, it is listed here.": "Quand une IA rejoint, elle apparaît ici.",
+  "@matomezu/control-center:Add an AI": "Ajouter une IA",
   "@matomezu/control-center:No workrooms": "Aucune salle de travail",
   "@matomezu/control-center:(empty)": "(vide)",
   "@matomezu/control-center:(preparing)": "(en préparation)",

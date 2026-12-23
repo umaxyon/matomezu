@@ -284,6 +284,14 @@ export interface HostPairing {
   reason?: string
 }
 
+// 部品を配る AI のプログラム 1 つ（常駐の AIProgram）: 名前・利用者に見せる名前・部品を入れる、端末で打つコマンド・初めの会話でフックの承認を利用者に聞くか
+export interface AiProgram {
+  id: string
+  title: string
+  command: string
+  asksHookTrust: boolean
+}
+
 // ほかのホストの様子（常駐だけが持つ）: ペアリングしたホストの様子・mDNS で見つけたホスト・受け付け中のペアリングの頼みに出す名前・頼んでいるペアリング
 export interface HostPeers {
   paired: readonly PeerLive[]

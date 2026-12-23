@@ -13,9 +13,9 @@ export { PRIORITIES, PRIORITY_DEFAULT, VOLUMES }
 export type WorkroomRecord = RecordOf<typeof WORKROOM_SUBJECT>
 export type TagRecord = Project["tags"][number]
 
-// 一覧の並び: 利用者の並び order にあるプロジェクトをその順に、並びに無い物（新しい物）は後ろに名前の順。閉じた物は出さない
+// 一覧の並び: 利用者の並び order にあるプロジェクトをその順に、並びに無い物（新しい物）は後ろに名前の順。閉じた物と試験用プロジェクトは出さない
 export function orderedProjects(projects: readonly Project[], order: readonly string[]): Project[] {
-  const open = projects.filter(p => !p.closed)
+  const open = projects.filter(p => !p.closed && !p.trial)
   const listed = order.flatMap(id => open.filter(p => p.id === id))
   const rest = open.filter(p => !order.includes(p.id)).sort((a, b) => a.name.localeCompare(b.name))
   return [...listed, ...rest]

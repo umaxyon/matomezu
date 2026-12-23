@@ -2,6 +2,20 @@
 import type { MessageKey } from "../../plugin-api"
 
 export const KO_DRAWING = {
+  "@matomezu/drawing:AWS serverless API": "AWS 서버리스 API",
+  "@matomezu/drawing:To trace an API request from the client to storage":
+    "클라이언트의 API 요청부터 데이터 저장까지 추적할 때",
+  "@matomezu/drawing:AWS web app with a VPN": "VPN으로 연결된 AWS 웹 앱",
+  "@matomezu/drawing:To show a web app across two zones and its connection to a data center":
+    "두 영역에서 실행되는 웹 앱과 데이터 센터 간의 연결을 보여 줄 때",
+  "@matomezu/drawing:Client": "클라이언트",
+  "@matomezu/drawing:Users": "사용자",
+  "@matomezu/drawing:Tokyo Region": "도쿄 리전",
+  "@matomezu/drawing:Public subnet": "퍼블릭 서브넷",
+  "@matomezu/drawing:Private subnet": "프라이빗 서브넷",
+  "@matomezu/drawing:Primary": "기본",
+  "@matomezu/drawing:Standby": "대기",
+  "@matomezu/drawing:Data center": "데이터 센터",
   "@matomezu/drawing:How a system is built": "시스템의 구성",
   "@matomezu/drawing:To show what a system is made of and what passes between its parts":
     "시스템의 구성 요소와 요소 사이에 오가는 것을 표시",

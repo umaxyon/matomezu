@@ -21,6 +21,7 @@ import { KO_LINE } from "./line"
 import { KO_LIST } from "./list"
 import { KO_MANUAL } from "./manual"
 import { KO_MARKDOWN } from "./markdown"
+import { KO_MODEL_TRIAL } from "./model-trial"
 import { KO_NETWORK } from "./network"
 import { KO_PAPER } from "./paper"
 import { KO_PROJECT_GLOSSARY } from "./project-glossary"
@@ -78,6 +79,7 @@ export const KO_TEXTS: Readonly<Partial<Record<MessageKey, string>>> = {
   ...KO_EMOJI,
   ...KO_TOUR,
   ...KO_FAVORITES,
+  ...KO_MODEL_TRIAL,
   "@matomezu/language-de:German": "독일어",
   "@matomezu/language-de:Shows the screen in German": "화면을 독일어로 표시",
   "@matomezu/language-zh-cn:Chinese (Simplified)": "중국어(간체)",

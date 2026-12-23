@@ -39,6 +39,7 @@ export { type AiJoinedPage, type AiWorkLibrary, type BriefingPart, joinedBriefin
 export { LISTED_WORKROOMS_SETTING } from "./listed-workrooms"
 export { myWorkdeskIn } from "./my-workdesk"
 export { JOINED_MESSAGE, PARTICIPANT, readsParticipantsIn } from "./participant-subject"
+export { aiProgramOf } from "./program"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
 export { showRefusalIn } from "./show-rule"
@@ -79,6 +80,8 @@ export {
   NO_CONTEXT_USE,
 } from "./context-gauge"
 export {
+  AI_JOIN_GUIDE_DIALOG,
+  AI_JOIN_GUIDE_OPEN,
   JOIN_REQUEST_DIALOG,
   PARTICIPANT_JOIN_DIALOG,
   PARTICIPANT_WELCOME_DIALOG,
