@@ -261,8 +261,51 @@ func TestWorkChangesWaitAsOneNotice(t *testing.T) {
 		}
 		got := noticeOf(t, w.url, w.id)
 		w.want("notices that tell what to read", strings.Count(got, reading), 1)
-		for _, part := range []string{"had changed from T-0001 鳥 to T-0002 二. T-0001 鳥 is", "had changed from T-0002 二 to T-0003 三.", "Your current work changed from T-0003 三 to T-0004 四."} {
+		for _, part := range []string{"had changed from T-0001 鳥 to T-0002 二. T-0001 鳥 is", "what belongs to T-0001 鳥 in its record, write it before", "had changed from T-0002 二 to T-0003 三.", "Your current work changed from T-0003 三 to T-0004 四."} {
 			w.want("lent "+strconv.FormatBool(lent)+": "+part, strings.Count(got, part), 1)
 		}
+	}
+}
+
+// AI が自分で作業を替えたとき、渡している途中だった前の 1 通が渡せずに戻っても届かず、まとめた 1 通が届く。前の 1 通が残っていなければ、結果の知らせだけで伝える
+func TestOwnWorkChangeReplacesTheNoticeLeftBehind(t *testing.T) {
+	t.Parallel()
+	const old, now = "Your current work changed from T-0001 鳥 to T-0002 二.", "Your current work changed from T-0002 二 to T-0003 三."
+	for _, left := range []bool{false, true} {
+		w := newWorkingAI(t)
+		for _, add := range []string{`"name":"二","makeCurrent":true`, `"name":"三"`} {
+			if _, got := postPerform(t, w.url, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+projectOf(t, w.url)+`","lane":"Doing","assignees":["ひよこ"],`+add+`}}`); !strings.Contains(got, `"ok":true`) {
+				t.Fatalf("ticket-add = %s", got)
+			}
+		}
+		third := ""
+		for id, r := range recordsOf(t, w.url, "@matomezu/taskboard:ticket") {
+			if r["name"] == "三" {
+				third = id
+			}
+		}
+		line := w.hub.OpenWakesWith("100", "", "", WakeLimits{})
+		var lent aiwire.WakeOut
+		for !strings.Contains(lent.Text, old) {
+			var ok bool
+			if lent, ok = w.hub.nextWake(line, time.Now()); !ok {
+				t.Fatal("the work change did not go out")
+			}
+			if !left || !strings.Contains(lent.Text, old) {
+				w.hub.AckWake(line.id, lent.ID, aiwire.WakeDelivered, time.Now())
+			}
+		}
+		got, _ := call(t, "POST", w.url+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+third+`"}}`, map[string]string{aiwire.ParticipantHeader: w.id})
+		w.want("on the result", strings.Count(got, now), 1)
+		if left {
+			w.hub.AckWake(line.id, lent.ID, aiwire.WakeFailed, time.Now())
+		}
+		rest := strings.Join(wakes(w.hub, line), "\n") + noticeOf(t, w.url, w.id)
+		w.want("the old notice", strings.Count(rest, old), 0)
+		want := 0
+		if left {
+			want = 1
+		}
+		w.want("the merged notice", strings.Count(rest, now), want)
 	}
 }
