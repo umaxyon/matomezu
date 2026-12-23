@@ -27,9 +27,13 @@ import {
   moveSteps,
   prepareSteps,
   READ_BY_STEPS,
+  reportSteps,
   roomRecordsOf,
+  urgeSteps,
+  workflowAnswerSteps,
 } from "./steps"
 import { PROJECT, TICKET, TRIAL, type Trial } from "./trial"
+import { receivedOf } from "./workflow-part"
 
 const CHECK_MS = 1000 // 様子を見直す間隔
 const RETRY_MS = 10_000 // 同じ手をもう 1 度行うまでの間
@@ -94,6 +98,7 @@ export function useEndTrial(trial: Trial): {
     cleanupSteps(trial, read, {
       refusals: refusalsOf(trial.progress, calls),
       ...(interrupted === undefined ? {} : { interrupted }),
+      ...(trial.workflow ? { received: receivedOf(calls, trial.workflow.steps.nudges) } : {}),
       ...(clears ? { clear: true as const } : {}),
     })
   return {
@@ -175,8 +180,17 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   // 問いのブックは開いていないので、答えるまで中身を持つ
   useEffect(() => (asked === undefined ? undefined : holdContents([asked])), [asked, holdContents])
 
+  // 最後の呼び出しが窓に届いた時点（呼び出しの時点は常駐の時計なので、窓の時計で数え直す）
+  const quietSince = useRef(Date.now())
+  const lastCall = calls.at(-1)?.seq
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 呼び出しが届くたびに、時点を付け直す
+  useEffect(() => {
+    quietSince.current = Date.now()
+  }, [lastCall])
+
   const sight = (): TrialSight => ({
     ...made,
+    quietSince: quietSince.current,
     now: Date.now(),
     here: occupant !== undefined,
     running:
@@ -194,18 +208,16 @@ function Running({ trial, tries }: { trial: Trial; tries: Map<string, Tried> }) 
   }
   const act = (move: Exclude<NextMove, { kind: "wait" }>) => {
     if (move.kind === "end") finish(move.interrupted)
+    else if (move.kind === "urge") run(urgeSteps(trial, sight()))
+    else if (move.kind === "report") run(reportSteps(trial, read, sight().running))
     else if (move.kind !== "answer") run(moveSteps(trial, move, sight()))
     else if (sheet && book !== NO_BOOK)
-      withContentsOf([book.id], pageOf =>
-        run(
-          answerSteps(
-            sheet,
-            pagesIn(book, sheet.binder)
-              .map(p => pageOf(p.id))
-              .filter(p => p !== NO_PAGE),
-          ),
-        ),
-      )
+      withContentsOf([book.id], pageOf => {
+        const pages = pagesIn(book, sheet.binder)
+          .map(p => pageOf(p.id))
+          .filter(p => p !== NO_PAGE)
+        run(trial.workflow ? workflowAnswerSteps(trial, sheet, pages, sight().running) : answerSteps(sheet, pages))
+      })
   }
   useEverySecond(() => {
     const move = nextMove(trial, sight())

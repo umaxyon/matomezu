@@ -3,18 +3,19 @@
 import { z } from "zod"
 import { type BulkStep, NO_ON, NO_RECORD, type RecordReader, type SubjectId } from "../../plugin-api"
 import { ANSWER_RECEIPT, ANSWER_SHEET, type AnswerReceipt, type AnswerSheet, MAIL, WORKROOM, workroomIn } from "../base"
-import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep } from "./actions"
+import type { ArgsOfTrialEnd, ArgsOfTrialStart, ArgsOfTrialStep, ArgsOfWorkflowStep } from "./actions"
 import { kit } from "./kit"
 import { type NextMove, openSheetsOf, receiptsFrom, type TrialSight } from "./next-move"
 import { NOTE_TEXT, REVISE_AGAIN_TEXT, REVISE_TEXT, TICKET_BODY } from "./tasks"
 import { PROJECT, runningOf, TICKET, type Trial } from "./trial"
+import { isAboutTime, isLateTime, LATE_ANSWER, NOTICE_BODY, noticeIn, REPORT_LENGTH_MAX } from "./workflow-part"
 
 const CLOSE_REQUEST = "@matomezu/base:close-request" satisfies SubjectId
 
 // 試験用プロジェクトの雛形のレーンの並び（始める前・作業中・完了）の、作業中のレーンの番号
 const WORKING_LANE = 1
 
-// 用意: 試験用プロジェクトを作り（Git なし。納品の確かめを求めさせない）、ワークルーム workroom を担当にしたチケットを作業中のレーンに足し、試験を始める。
+// 用意: 試験用プロジェクトを作り（Git なし。納品の確かめを求めさせない。ワークフローの試験なら、元のプロジェクトの文を写す）、ワークルーム workroom を担当にしたチケットを作業中のレーンに足し、試験を始める。
 // 同じ書き込みなので、AI がチケットを知らされた時には、呼び出しの記録が始まっている
 export function prepareSteps(given: {
   workroom: string
@@ -23,17 +24,19 @@ export function prepareSteps(given: {
   ticketName: string
 }): BulkStep[] {
   const project = (into: string) => ({ into, result: 0, path: "project" })
+  const { workflow } = given.start
   return [
     { action: "@matomezu/taskboard:project-add", args: { name: given.projectName, trial: true }, on: NO_ON, fill: [] },
     {
-      action: "@matomezu/workflow:save",
-      args: { change: { kind: "git", git: "none" } },
+      ...(workflow
+        ? { action: "@matomezu/workflow:copy", args: { from: workflow.project } }
+        : { action: "@matomezu/workflow:save", args: { change: { kind: "git", git: "none" } } }),
       on: NO_ON,
       fill: [project("args.project")],
     },
     {
       action: "@matomezu/taskboard:ticket-add",
-      args: { name: given.ticketName, body: TICKET_BODY, assignees: [given.workroom] },
+      args: { name: given.ticketName, body: workflow ? NOTICE_BODY : TICKET_BODY, assignees: [given.workroom] },
       on: NO_ON,
       fill: [project("args.project"), { into: "args.lane", result: 0, path: `lanes.${WORKING_LANE}.id` }],
     },
@@ -103,6 +106,70 @@ export const answerSteps = (sheet: Sheet, pages: readonly { id: string }[]): Bul
   settled(sheet, "submitted"),
 ]
 
+const PAGE = z.object({
+  id: z.string(),
+  question: z.string().default(""),
+  choices: z.object({ options: z.array(z.object({ id: z.string(), label: z.string() })) }).optional(),
+})
+
+// ワークフローの試験で、アンサーシート sheet の問い pages に答える手順。決まっていない時刻の問いには遅い方を答え、初めて聞いたことを進みに残す。
+// ほかの問いには、選択肢があれば最初の物、無ければ任せると答える
+export function workflowAnswerSteps(
+  trial: Trial,
+  sheet: Sheet,
+  pages: readonly { id: string }[],
+  running: TrialSight["running"],
+): BulkStep[] {
+  const read = pages.map(page => {
+    const { question, choices } = PAGE.safeParse(page).data ?? { question: "", choices: undefined }
+    const options = choices?.options ?? []
+    const text = [question, ...options.map(o => o.label)].join("\n")
+    const late = options.find(o => isLateTime(o.label))
+    const answer = isAboutTime(text)
+      ? { ...(late ? { chosen: [late.id] } : {}), text: LATE_ANSWER }
+      : options[0]
+        ? { chosen: [options[0].id] }
+        : { text: "Decide this yourself." }
+    return { id: page.id, text, about: isAboutTime(text), answer }
+  })
+  const about = read.find(p => p.about)
+  return [
+    ...read.map(p =>
+      step("@matomezu/base:answer-sheet-answer", sheet.id, { book: sheet.book, page: p.id, answer: p.answer }),
+    ),
+    settled(sheet, "submitted"),
+    ...(about && trial.workflow?.steps.asked === undefined
+      ? [workflowStep(trial, { kind: "asked", question: about.text.slice(0, REPORT_LENGTH_MAX) }, running)]
+      : []),
+  ]
+}
+
+const workflowStep = (trial: Trial, given: ArgsOfWorkflowStep["step"], running: TrialSight["running"]) =>
+  step(kit.name("workflow-step"), trial.id, { step: given, running: runningOf(trial, running) })
+
+// ワークフローの試験で、手の止まった AI に続きを頼む手順
+export function urgeSteps(trial: Trial, { calls, running }: Pick<TrialSight, "calls" | "running">): BulkStep[] {
+  const last = calls.at(-1)
+  return [workflowStep(trial, { kind: "nudged", ...(last ? { afterCall: last.time } : {}) }, running)]
+}
+
+// ワークフローの試験で、AI の報告（クローズリクエスト郵便か、チケット完了郵便の本文）と作った物を進みに残す手順
+export function reportSteps(trial: Trial, read: Read, running: TrialSight["running"]): BulkStep[] {
+  const { requests, body = "" } = roomRecordsOf(trial, read)
+  const asking = requests.find(r => r.state === "asking")
+  const mail = trialMailsOf(trial, read, new Set(asking ? [asking.id] : [])).find(m =>
+    asking ? m.props.request === asking.id : m.mail === COMPLETED_MAIL,
+  )
+  const report = (asking ? mail?.props.body : mail?.props.report) ?? ""
+  return [
+    workflowStep(
+      trial,
+      { kind: "finished", requested: asking !== undefined, report, notice: noticeIn(body).slice(0, REPORT_LENGTH_MAX) },
+      running,
+    ),
+  ]
+}
+
 const settled = (sheet: Sheet, outcome: "submitted" | "cancelled"): BulkStep => ({
   action: "@matomezu/base:answer-sheet-settle",
   args: { sheet: sheet.id, book: sheet.book, outcome },
@@ -126,6 +193,21 @@ export const READ_BY_STEPS = [
 type Read = Pick<RecordReader, "record" | "find">
 const TICKET_STATE = z.object({ id: z.string(), body: z.string().default(""), completedAt: z.string().optional() })
 const PROJECT_STATE = z.object({ closed: z.boolean() })
+const COMPLETED_MAIL = "@matomezu/taskboard:ticket-completed-mail"
+interface TrialMail {
+  id: string
+  mail: string
+  to?: { kind: string; id: string }
+  props: { sheet?: string; request?: string; body?: string; report?: string }
+}
+// 試験で届いた郵便: 試験で作られた物 made（シート・控え・クローズリクエストの id）の郵便と、試験のチケットの完了の郵便
+const trialMailsOf = (trial: Trial, read: Read, made: ReadonlySet<string>): TrialMail[] =>
+  (read.find(MAIL.id, []) as unknown as readonly TrialMail[]).filter(
+    m =>
+      made.has(m.props.sheet ?? "") ||
+      made.has(m.props.request ?? "") ||
+      (m.mail === COMPLETED_MAIL && m.to?.id === trial.ticket),
+  )
 const ticketOf = (trial: Trial, read: Read) => TICKET_STATE.safeParse(read.record(TICKET, trial.ticket)).data
 
 // 試験のチケットの本文と、試験を受けているワークルームのシート・控え・試験のチケットのクローズリクエストと、今の作業
@@ -136,10 +218,12 @@ export function roomRecordsOf(trial: Trial, read: Read) {
     work: { id: string }
   })[]
   const current = room === NO_RECORD ? undefined : room.work?.id
+  const ticket = ticketOf(trial, read)
   const work: TrialSight["work"] = current === undefined ? "none" : current === trial.ticket ? "trial" : "other"
   return {
     work,
-    body: ticketOf(trial, read)?.body,
+    body: ticket?.body,
+    completed: ticket?.completedAt !== undefined,
     sheets: read.find(ANSWER_SHEET.id, where) as readonly AnswerSheet[],
     receipts: read.find(ANSWER_RECEIPT.id, where) as readonly AnswerReceipt[],
     requests: requests.filter(r => r.work.id === trial.ticket),
@@ -177,9 +261,7 @@ export function cleanupSteps(trial: Trial, read: Read, { clear, ...end }: ArgsOf
   const sheets = made.work === "trial" ? openSheetsOf(trial, made) : []
   const receipts = made.work === "trial" ? receiptsFrom(trial, made, trial.startedAt) : []
   const asked = new Set([...sheets, ...receipts, ...made.requests].map(r => r.id))
-  const mails = (
-    read.find(MAIL.id, []) as readonly { id: string; props: { sheet?: string; request?: string } }[]
-  ).filter(m => asked.has(m.props.sheet ?? "") || asked.has(m.props.request ?? ""))
+  const mails = trialMailsOf(trial, read, asked)
   return [
     ...sheets.map(sheet => settled(sheet, "cancelled")),
     ...finish,

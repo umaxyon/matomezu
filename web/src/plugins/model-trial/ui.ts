@@ -6,6 +6,8 @@ import { TrialRunner } from "./TrialRunner"
 import { TrialVenueDialog } from "./TrialVenue"
 import { VenueTourRow, VenueWelcome } from "./VenueEntry"
 import { TRIAL_VENUE_DIALOG } from "./venue-dialog"
+import { WorkflowTrialButton, WorkflowTrialDialog } from "./WorkflowTrial"
+import { WORKFLOW_TRIAL_DIALOG } from "./workflow-dialog"
 
 const TRIAL_RUNNER = defineWidget({ id: kit.name("trial-runner"), slots: ["root"], view: TrialRunner })
 
@@ -21,9 +23,15 @@ const VENUE_TOUR_ROW = defineWidget({
   view: VenueTourRow,
 })
 
+const WORKFLOW_BUTTON = defineWidget({
+  id: kit.name("workflow-trial-button"),
+  slots: ["@matomezu/workflow:workflow-tools"],
+  view: WorkflowTrialButton,
+})
+
 export const MODEL_TRIAL_UI = definePluginUi(MODEL_TRIAL_PLUGIN, {
-  dialogViews: { [TRIAL_VENUE_DIALOG.id]: TrialVenueDialog },
-  widgets: [TRIAL_RUNNER, VENUE_WELCOME, VENUE_TOUR_ROW],
+  dialogViews: { [TRIAL_VENUE_DIALOG.id]: TrialVenueDialog, [WORKFLOW_TRIAL_DIALOG.id]: WorkflowTrialDialog },
+  widgets: [TRIAL_RUNNER, VENUE_WELCOME, VENUE_TOUR_ROW, WORKFLOW_BUTTON],
 })
 
 declare module "../../core/catalog" {
@@ -31,5 +39,6 @@ declare module "../../core/catalog" {
     "@matomezu/model-trial:trial-runner": typeof TRIAL_RUNNER
     "@matomezu/model-trial:venue-welcome": typeof VENUE_WELCOME
     "@matomezu/model-trial:venue-tour-row": typeof VENUE_TOUR_ROW
+    "@matomezu/model-trial:workflow-trial-button": typeof WORKFLOW_BUTTON
   }
 }

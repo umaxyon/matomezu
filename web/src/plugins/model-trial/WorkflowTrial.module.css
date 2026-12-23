@@ -1,0 +1,71 @@
+/* ワークフローの試験のダイアログの、試す場面と合格の条件 */
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 12px;
+  border-block: 1px solid var(--skin-border);
+}
+.columns > section {
+  min-width: 0;
+  padding: 10px 14px;
+}
+.columns > section + section {
+  border-left: 1px solid var(--skin-border);
+}
+.columns small,
+.texts dt {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.list {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.list > li[data-off="true"] {
+  color: var(--skin-text-muted);
+}
+.list input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  min-height: 0;
+}
+.list input[type="number"] {
+  flex: 0 1 90px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 8px;
+  color: var(--skin-text);
+  font: inherit;
+  background: var(--skin-surface-muted);
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 6px;
+}
+.list > li > button {
+  margin-left: auto;
+}
+/* 結果の行を開いた所の、AI が書いた文 */
+.texts {
+  margin: 6px 0 0;
+}
+.texts dd {
+  margin: 2px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .columns > section + section {
+    border-top: 1px solid var(--skin-border);
+    border-left: 0;
+  }
+}

@@ -188,3 +188,26 @@ export const IMPORT = kit.defineAction({
     return { next: library, others: [{ subject: WORKFLOW.id, id, record }], result: {} }
   },
 })
+
+// 文を試す: プロジェクト from の設定を、試験用のプロジェクト project に写す。Git は使わない設定にする
+export const COPY = kit.defineAction({
+  id: "copy",
+  title: "Copy workflow",
+  aiDescription:
+    "Copy the workflow settings of the project from into another project, set not to use Git (user only). It replaces the settings of that project.",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: "unknown",
+  readsPages: "meta", // 本を開いていない窓からも、ほかのアクションと一括で行えるように
+  readsSubjects: () => [PROJECT, WORKFLOW.id],
+  writes: [WORKFLOW.id],
+  args: z.strictObject({ from: idRef(name), project: idRef(name) }),
+  run: (library, { from, project }, ctx) => {
+    if ([from, project].some(id => (ctx.record?.(PROJECT, id) ?? NO_RECORD) === NO_RECORD))
+      return { declined: "the project is gone" }
+    const { source: _, ...settings } = WORKFLOW.record.safeParse(ctx.record?.(WORKFLOW.id, from)).data ?? empty(from)
+    const record: Settings = { ...settings, id: project, git: "none" }
+    return { next: library, others: [{ subject: WORKFLOW.id, id: project, record }], result: {} }
+  },
+})
