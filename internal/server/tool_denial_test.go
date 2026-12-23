@@ -28,7 +28,13 @@ func TestAnAIStoppedByARefusalIsTold(t *testing.T) {
 		},
 		"woken":          func() { post("/api/ai/talked", `{"sessionId":"S1","woken":true}`) },
 		"the user talks": func() { post("/api/ai/talked", `{"sessionId":"S1"}`) },
-		"cleared mark":   func() { post("/api/tool-denials/dismiss", `{"id":"t1"}`) },
+		"another conversation": func() {
+			hub.mu.Lock()
+			defer hub.mu.Unlock()
+			hub.bindSession(p, "S2", boundByJoin, aiProgram{})
+			hub.bindSession(p, "S1", boundByJoin, aiProgram{})
+		},
+		"cleared mark": func() { post("/api/tool-denials/dismiss", `{"id":"t1"}`) },
 	}
 	for _, c := range []struct {
 		steps []string
@@ -46,6 +52,7 @@ func TestAnAIStoppedByARefusalIsTold(t *testing.T) {
 		{[]string{"refused", "ends on it", "the user talks"}, false},
 		{[]string{"refused", "ends on it", "the user talks", "ends on it"}, false},
 		{[]string{"refused", "ends on it", "cleared mark"}, false},
+		{[]string{"refused", "ends on it", "another conversation"}, false},
 	} {
 		hub.mu.Lock()
 		hub.forgetDenialsLocked(p)
