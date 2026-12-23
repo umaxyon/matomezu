@@ -43,7 +43,52 @@ import { TASKBOARD_PLUGIN } from "./taskboard"
 import { TOUR_PLUGIN } from "./tour"
 import { WORKFLOW_PLUGIN } from "./workflow"
 
-export const BUILTIN = [
+// 型も 1 つずつ名前で書く（書かないと、全部のプラグインの型が 1 つに展開され、プラグイン SDK の型の書き出しが長さの上限を超える）
+export const BUILTIN: readonly [
+  typeof BASE,
+  typeof CONTROL_CENTER_PLUGIN,
+  typeof PAPER_PLUGIN,
+  typeof BOX_PLUGIN,
+  typeof LIST_PLUGIN,
+  typeof LINE_PLUGIN,
+  typeof CLASS_ER_PLUGIN,
+  typeof SHAPE_PLUGIN,
+  typeof ART_PLUGIN,
+  typeof SERVICE_ICON_PLUGIN,
+  typeof AWS_ICONS_PLUGIN,
+  typeof RATING_PLUGIN,
+  typeof BUNDLED_IMAGE_PLUGIN,
+  typeof SCRAP_BOX_PLUGIN,
+  typeof SLIDE_PLUGIN,
+  typeof DRAWING_PLUGIN,
+  typeof FLOWCHART_PLUGIN,
+  typeof TREE_PLUGIN,
+  typeof SEQUENCE_PLUGIN,
+  typeof DIR_PLUGIN,
+  typeof MARKDOWN_PLUGIN,
+  typeof HTML_PLUGIN,
+  typeof QUESTION_PLUGIN,
+  typeof SLIDE_PAGE_PLUGIN,
+  typeof IMAGE_PLUGIN,
+  typeof DATA_PLUGIN,
+  typeof RELEASE_NOTES_PLUGIN,
+  typeof WORKROOM_NOTE_PLUGIN,
+  typeof PROJECT_GLOSSARY_PLUGIN,
+  typeof WORKFLOW_PLUGIN,
+  typeof TASKBOARD_PLUGIN,
+  typeof NETWORK_PLUGIN,
+  typeof EMOJI_PLUGIN,
+  typeof TOUR_PLUGIN,
+  typeof MANUAL_PLUGIN,
+  typeof FAVORITES_PLUGIN,
+  typeof LANGUAGE_DE_PLUGIN,
+  typeof LANGUAGE_KO_PLUGIN,
+  typeof LANGUAGE_ZH_CN_PLUGIN,
+  typeof LANGUAGE_ZH_TW_PLUGIN,
+  typeof LANGUAGE_FR_PLUGIN,
+  typeof LANGUAGE_ES_PLUGIN,
+  typeof LANGUAGE_PT_BR_PLUGIN,
+] = [
   BASE,
   CONTROL_CENTER_PLUGIN,
   PAPER_PLUGIN,
@@ -87,7 +132,7 @@ export const BUILTIN = [
   LANGUAGE_FR_PLUGIN,
   LANGUAGE_ES_PLUGIN,
   LANGUAGE_PT_BR_PLUGIN,
-] as const
+]
 
 // ビルトインのインスタンスの、コントロールセンター（エンジンとテストが読む。画面は plugins/ui.ts の同じ値を読む）
 export const BUILTIN_CONTROL_CENTER = CONTROL_CENTER.id
