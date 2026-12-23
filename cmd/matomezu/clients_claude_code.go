@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
@@ -98,7 +99,42 @@ type claudeHookCmd struct {
 	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking, and tell matomezu when a subagent is the one calling."`
 	Edit       claudeEditCmd       `cmd:"" help:"PreToolUse of the tools that edit files: tell matomezu the Git worktree of the file, and, when another AI is in that worktree, tell this AI to check with it (the edit is not stopped)."`
 	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu the session's model, how much context the session uses and how many commits only its git branch has, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared, or, once for each work, be told to go on with the work it holds while not waiting for the user."`
+	Denied     claudeDeniedCmd     `cmd:"" help:"PermissionDenied: tell matomezu that auto mode refused a tool, so that the screen can show it when this AI stops there."`
 	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PermissionRequest and Interrupt, and the matomezu mod when the user lets a tool run: tell matomezu how much context the session uses, read from its transcript, the session's model (PostToolUse), and that a tool was used, the user is asked for leave to use one, or the user answered that (prints nothing: the user is asked as usual)."`
+}
+
+type claudeDeniedCmd struct{}
+
+// Run は、自動モードがツールの使用を断った事を知らせる（何も書き出さない。サブエージェントの中の断りは、親の会話が続くので知らせない）
+func (claudeDeniedCmd) Run() error {
+	claudeDev()
+	sendDenied(stdinHook(), runningAPI(aiwire.ToolDeniedPath))
+	return nil
+}
+
+// sendDenied は、自動モードがツールの使用を断ったフック hook の中身を常駐に送る
+func sendDenied(hook hookInput, api hookAPI) {
+	if api == nil || hook.HookEventName != claudeprogram.PermissionDeniedName || hook.SessionID == "" || hook.ToolUseID == "" || hook.AgentID != "" {
+		return
+	}
+	call, ok := claudeprogram.PermissionCall(hook.ToolName, hook.ToolInput)
+	if !ok {
+		call = agentio.ToolCall(hook.ToolName, hook.ToolInput)
+	}
+	call.Text, call.Extra = cutText(call.Text), cutText(call.Extra)
+	b, err := json.Marshal(aiwire.ToolDenied{SessionID: hook.SessionID, ID: hook.ToolUseID, Call: aiwire.PermissionCall(call), Reason: cutText(hook.Reason)})
+	if err != nil {
+		return
+	}
+	_, _ = api(b)
+}
+
+// cutText は、見せるだけの文 s を permissionTextMax で切る（切ったら末尾に … を付ける）
+func cutText(s string) string {
+	if len(s) <= permissionTextMax {
+		return s
+	}
+	return strings.ToValidUTF8(s[:permissionTextMax], "") + "…"
 }
 
 type claudeStopCmd struct{}
@@ -111,6 +147,7 @@ func (claudeStopCmd) Run() error {
 	hookStop(hook)
 	hook.Effort = &hook.EffortSetting.Level
 	claudeModelNow(hook, runningAPI("api/ai/model"))
+	hook.LastTools = claudeprogram.LastTools(hook.TranscriptPath)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
 	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil

@@ -20,7 +20,6 @@ import {
   IconButton,
   OneLineText,
   Panel,
-  PermissionBalloon,
   Tip,
   TrashIcon,
   useLandmarkRef,
@@ -28,7 +27,7 @@ import {
 import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
 import { ClearIcon, LeaveIcon } from "../icons"
 import { kit } from "../kit"
-import { Bird } from "../participants/Bird"
+import { Bird, BirdBalloon } from "../participants/Bird"
 import { lastAccessOf } from "../participants/rows"
 import { PICKED_DETAIL, WORKROOM_COLUMNS } from "../slots"
 import text from "../text.module.css"
@@ -146,9 +145,9 @@ function Occupied({ row }: { row: WorkroomRow }) {
     <div className={styles.body}>
       <div className={styles.info}>
         <div className={styles.head}>
-          <PermissionBalloon row={row}>
+          <BirdBalloon row={row}>
             <Bird row={row} />
-          </PermissionBalloon>
+          </BirdBalloon>
           <OneLineText className={styles.name} text={row.room.name} />
           <PendingUpdate pending={row.pendingUpdate} />
           <CrownButton row={row} />

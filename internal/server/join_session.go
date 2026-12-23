@@ -90,6 +90,7 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 	if n.SessionID != sessionID {
 		n.ContextUse = h.contextOfLocked(sessionID)
 		n.Effort = ""
+		h.forgetDenialsLocked(id)
 		delete(h.wakeAbsent, id)
 	}
 	h.heardContexts.forget(sessionID)

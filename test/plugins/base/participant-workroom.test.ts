@@ -54,7 +54,16 @@ test("参加要求の中身のモデルも、フックが知らせたモデル�
 
 test("ワークルームの行は、ワークルームごとにいる参加者を並べ、管理者の印が指すワークルームが管理者。要求中の参加者は並べない", () => {
   const all = [...people, { id: "q", state: "requested" } as never]
-  const rooms3 = workroomRows({ rooms, participants: all, admin: "r1", ready: [], live: {}, calls: {}, activities: {} })
+  const rooms3 = workroomRows({
+    rooms,
+    participants: all,
+    admin: "r1",
+    ready: [],
+    live: {},
+    denials: [],
+    calls: {},
+    activities: {},
+  })
   expect(rooms3.map(r => (r.participant !== NO_OCCUPANT ? r.participant.id : NO_OCCUPANT))).toEqual([
     "a",
     "b",

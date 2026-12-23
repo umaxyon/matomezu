@@ -96,8 +96,10 @@ type hookInput struct {
 	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
 	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
 	ToolInput      json.RawMessage `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
-	ToolUseID      string          `json:"tool_use_id"`      // ツールを使う前のフックの、ツールの呼び出しの id（Claude Code と Codex）
+	ToolUseID      string          `json:"tool_use_id"`      // ツールを使う前のフックと、自動モードがツールの使用を断ったフックの、ツールの呼び出しの id
 	ToolCallID     string          `json:"-"`                // ツールの呼び出しの id（Antigravity など、許可待ちと PostToolUse で同じ呼び出し id を持つ AI の突き合わせ用）
+	Reason         string          `json:"reason"`           // 自動モードがツールの使用を断ったフックの、断ったわけ
+	LastTools      []string        `json:"-"`                // ターンが終わったフックが会話の記録から読んだ、最後に使ったツールの呼び出しの id の並び（読めない部品は空）
 	EffortSetting  effortSetting   `json:"effort"`           // ツールを使い終えた・ターンが終わったフックの、モデルの effort（Claude Code と、opencode の部品のモデルの知らせ。effort の無いモデルなら無い）
 	Host           string          `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
 	Woken          bool            `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）

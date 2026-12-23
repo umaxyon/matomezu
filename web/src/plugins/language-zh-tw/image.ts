@@ -6,6 +6,7 @@ export const ZH_TW_IMAGE = {
   "@matomezu/image:Import images…": "匯入圖片…",
   "@matomezu/image:Import images": "匯入圖片",
   "@matomezu/image:Make a scrap": "建立剪貼",
+  "@matomezu/image:Could not make the scrap": "無法建立剪貼",
   "@matomezu/image:Put in the scrap tray": "放入剪貼盤",
   "@matomezu/image:No image": "沒有圖片",
   "@matomezu/image:Could not import {name}": "無法匯入 {name}",

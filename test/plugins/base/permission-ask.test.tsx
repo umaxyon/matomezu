@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import type { Participant } from "../../../web/src/plugins/base/participant"
-import { PERMISSION_ASK_DIALOG } from "../../../web/src/plugins/base/participant/dialogs"
+import { PERMISSION_ASK_DIALOG, TOOL_DENIED_DIALOG } from "../../../web/src/plugins/base/participant/dialogs"
 import { PermissionAskDialog } from "../../../web/src/plugins/base/participant/PermissionAskDialog"
 import { PermissionBalloon } from "../../../web/src/plugins/base/participant/PermissionBalloon"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
@@ -47,6 +47,8 @@ function setup(asks: readonly PermissionAsk[], fails = false) {
     plugins: BUILTIN_UI,
     permissionHost: {
       call: async id => CALLS[id],
+      denied: async () => undefined,
+      dismiss: async () => {},
       answer: async (id, answer) => {
         if (fails) throw new Error("no answer")
         answers.push([id, answer])
@@ -94,6 +96,31 @@ test("画面で答えられる問いのある参加者の鳥だけ、「?」を�
   act(() => store.setPermissionAsks([ask("a"), ask("b")]))
   fireEvent.click(button("許可の問いに答える"))
   expect(store.state.getState().dialog).toMatchObject({ id: PERMISSION_ASK_DIALOG.id, args: { ask: "a" } })
+})
+
+test("自動判定の断りの説明を渡すと、断りで止まっている間「!」を押せて、断りのダイアログを開く。許可の問いがあれば「?」が先", () => {
+  const { store } = setup([])
+  act(() => store.receive({ ...worldRows([]), settings: {}, records: {} }, []))
+  showFirstBook(store)
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <StageScope stage="s1">
+        <PermissionBalloon row={{ participant: P1 }} denied={"停止\n確認"}>
+          <i>bird</i>
+        </PermissionBalloon>
+      </StageScope>
+    </MatomezuProvider>,
+  )
+  expect(screen.queryByRole("button", { hidden: true })).toBeNull()
+  act(() => store.setToolDenials([{ id: "t1", participant: P1.id, at: "2026-12-23T00:00:00Z" }]))
+  const mark = button("停止 確認")
+  fireEvent.pointerEnter(mark.parentElement!)
+  expect(document.body.textContent).toContain("停止確認")
+  fireEvent.click(mark)
+  expect(store.state.getState().dialog).toMatchObject({ id: TOOL_DENIED_DIALOG.id, args: { denial: "t1" } })
+  act(() => store.setPermissionAsks([ask("a")]))
+  expect(screen.queryByRole("button", { name: "停止 確認", hidden: true })).toBeNull()
+  expect(button("許可の問いに答える")).toBeTruthy()
 })
 
 test("中身を全部見せ、出てすぐは押せない。断る理由を添えて答えると次の問いを出し、最後に許すと閉じる", async () => {

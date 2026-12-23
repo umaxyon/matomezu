@@ -208,7 +208,8 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
   const toggleGrows = () => {
     if (page === NO_PAGE) return
     const done = perform(PAGE_UPDATE.id, { grows: !growing }, { page: page.id })
-    if (!done.ok) actions.showToast(refusalToast(catalog, done, kit.message("Variable page")))
+    if (!done.ok)
+      actions.showToast(refusalToast(catalog, done, kit.message("Could not change the variable page setting")))
   }
   return (
     <Dialog
