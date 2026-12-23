@@ -69,8 +69,6 @@ export const ZH_TW_TREE = {
   "@matomezu/tree:Elbow": "折線",
   "@matomezu/tree:Curve": "曲線",
   "@matomezu/tree:Node color": "節點顏色",
-  "@matomezu/tree:None": "無",
-  "@matomezu/tree:Any color": "任意顏色",
   "@matomezu/tree:Cancel": "取消",
   "@matomezu/tree:OK": "確定",
   "@matomezu/tree:Grows": "線寬",

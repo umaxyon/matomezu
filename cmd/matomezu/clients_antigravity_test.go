@@ -3,13 +3,18 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	agyperm "github.com/umaxyon/matomezu/clients/antigravity/permission"
 	agyprogram "github.com/umaxyon/matomezu/clients/antigravity/program"
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/home"
 )
 
 // agySample は、clients/antigravity/program/testdata の、Antigravity が渡したフックの入力の見本（成果物のフォルダと作業のフォルダは t の一時フォルダ）
@@ -164,8 +169,8 @@ func TestAntigravityHookBodies(t *testing.T) {
 		}
 	}
 	for _, c := range *calls {
-		if tool, _ := c.body["tool"].(string); c.body["event"] == "tool-used" && tool == "" {
-			t.Errorf("tool key %v", c.body["tool"])
+		if tool, _ := c.body["tool"].(string); c.body["event"] == "tool-used" && tool != "call_2239625466172557115" {
+			t.Errorf("tool key = %q, want call_2239625466172557115", tool)
 		}
 	}
 }
@@ -347,5 +352,65 @@ func TestAntigravityMCP(t *testing.T) {
 	}
 	if antigravityMCP("", "/work").SessionEndsWith != "" {
 		t.Fatal("named the end of the session")
+	}
+}
+
+// サイドカーが検出した許可待ちの始まり・終わりを POST /api/ai/context-use に送る
+func TestPostAgyPermission(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/ai/context-use" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	s := &home.Server{URL: srv.URL + "/"}
+	postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAsked, "call_1")
+	postAgyPermission(s, "42", "conv-1", aiwire.EventPermissionAnswered, "")
+	if len(bodies) != 2 {
+		t.Fatalf("bodies = %v", bodies)
+	}
+	if bodies[0]["sessionId"] != "conv-1" || bodies[0]["event"] != aiwire.EventPermissionAsked || bodies[0]["tool"] != "call_1" || bodies[0]["host"] != "42" {
+		t.Fatalf("asked = %v", bodies[0])
+	}
+	if _, hasTool := bodies[1]["tool"]; hasTool || bodies[1]["event"] != aiwire.EventPermissionAnswered {
+		t.Fatalf("answered = %v", bodies[1])
+	}
+}
+
+// 開発ビルドでは、非公開の口の壊れを 1 度だけターンの頭で AI に伝え、回復または別の壊れで再び伝えられるようにする
+func TestAgyPermBrokenNoticeAndLog(t *testing.T) {
+	dir := t.TempDir()
+	err1 := agyperm.HubError{HubVersion: "hub-2.43.0", Endpoint: "GetSteps", Kind: "status-501"}
+	logAgyPerm(dir, "broken: "+err1.String())
+	rawLog, err := os.ReadFile(filepath.Join(dir, agyPermLogFile))
+	if err != nil || !strings.Contains(string(rawLog), "status-501") {
+		t.Fatalf("log = %q, err = %v", rawLog, err)
+	}
+
+	noteAgyPermBroken(dir, err1)
+	h, _ := fakeAgyHooks(map[string]string{"api/ai/talked": `{}`})
+	h.notes = func(string) string { return "" }
+	h.permNotice = func() string { return takeAgyPermBrokenNotice(dir) }
+
+	// 1 回目のターン開始で 1 度だけ会話に足す
+	out1 := agyInjected(t, h.prompt(agySample(t, "PreInvocation")))
+	if !strings.Contains(out1, "status-501") {
+		t.Fatalf("first turn notice = %q", out1)
+	}
+	// 2 回目（同じ壊れの再記録後も含む）は繰り返さない
+	noteAgyPermBroken(dir, err1)
+	if out2 := agyInjected(t, h.prompt(agySample(t, "PreInvocation"))); out2 != "" {
+		t.Fatalf("second turn notice should be empty, got %q", out2)
+	}
+	// 回復後に再び壊れたらもう一度伝える
+	clearAgyPermBroken(dir)
+	noteAgyPermBroken(dir, err1)
+	if out3 := agyInjected(t, h.prompt(agySample(t, "PreInvocation"))); !strings.Contains(out3, "status-501") {
+		t.Fatalf("after recovery notice = %q", out3)
 	}
 }

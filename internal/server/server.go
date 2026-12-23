@@ -4,7 +4,7 @@
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
-//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）, "migrated": [{"plugin", "pages"}]（起動したときに版を移し替えたページの数。client を添えて最初に読んだ窓にだけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
+//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "aiPrograms": [{"id", "title", "command", "asksHookTrust"}]（部品を配る AI のプログラムと、入れるコマンド。ai_programs.go。SetAIPrograms の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）, "migrated": [{"plugin", "pages"}]（起動したときに版を移し替えたページの数。client を添えて最初に読んだ窓にだけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
@@ -92,7 +92,7 @@
 //	                         AI の応えを待つアノテーションの全部と、見られる前に利用者が戻した AI の変更の全部と、失敗にした AI 編集チケット（変更提案郵便など）の全部と、
 //	                         郵便が消えたと記した AI 編集チケット（cause は上限で消えた limit か、利用者が消した user）の全部
 //	                         （undone と failed と removed は、渡したら、次の利用者トリガートークのときに消える）
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。watch.go）
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead&sessions]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。sessions=1 なら参加中の会話のセッション id 一覧も event: sessions で流す。watch.go）
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエスト {"mode", "text"}（mode は clear か compact。text は会話のクリアのあとの新しい会話に打つ文。無ければどちらも空。済むまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/compacted   {"sessionId", "joinedMax"} そのセッションの会話がコンパクトされた（AI のプログラムの部品が知らせる）。頼んだ会話のコンパクトを済んだと見て、会話に渡し直す参加を伝える文 {"text"} を返す（compacted.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
@@ -346,6 +346,8 @@ func Handler(o Options) http.Handler {
 	}))
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))
 	mux.Handle("POST /api/message/cancel", o.screen(o.cancelMessage))
+	mux.Handle("GET /api/permission-asks/{id}", o.screen(o.permissionAsk))
+	mux.Handle("POST /api/permission-asks/answer", o.screen(o.answerPermission))
 	mux.Handle("POST /api/unreadable/if-off", o.screen(o.movedIfOff))
 	mux.Handle("POST /api/page-users", o.screen(o.pageUsers))
 	mux.Handle("GET /api/ai/view", o.ai(o.aiView))
@@ -374,6 +376,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/ai/offscreen", o.ai(o.aiOffscreen))
 	mux.Handle("POST /"+aiwire.OpenedPath, o.ai(o.aiOpened))
 	mux.Handle("POST /api/ai/context-use", o.ai(o.aiContextUse))
+	mux.Handle("POST /"+aiwire.PermissionWaitPath, o.ai(o.aiPermissionWait))
 	mux.Handle("POST /api/ai/worktree-edit", o.ai(o.aiWorktreeEdit))
 	mux.Handle("POST /api/ai/assets", o.ai(o.importAIAsset))
 	routesForTest(mux.mux, o)
@@ -490,6 +493,9 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	data["bookAnnotations"] = o.Hub.BookAnnotations()
 	if u := o.Hub.UpdateStatus(); u.State != "" {
 		data["update"] = u
+	}
+	if programs := o.Hub.AIPrograms(); len(programs) > 0 {
+		data["aiPrograms"] = programs
 	}
 	if enabled, ok := o.Hub.EnabledPlugins(); ok {
 		data["enabledPlugins"] = enabled

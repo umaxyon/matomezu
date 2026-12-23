@@ -8,4 +8,5 @@ export const ITEM_PARTS_MESSAGES = defineMessages({
   "Theme color {n}": { en: "Theme color {n}", ja: "テーマの色 {n}" },
   "Page's theme": { en: "Page's theme", ja: "ページのテーマ" },
   Color: { en: "Color", ja: "色" },
+  "Any color": { en: "Any color", ja: "好きな色" },
 })

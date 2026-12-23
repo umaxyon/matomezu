@@ -33,6 +33,7 @@ package server
 //	host-status {"hostId", "name", "osHostName", "open", "port"?, "addrs"?, "wsl"?, "failed"?, "wslProxy"?, "wslProxyAddrs"?, "screen", "firewall"?, "connect"?} ホストどうしの入口と LAN の画面の入口の様子が変わった（hosts.go の HostStatus）
 //	host-peers {"paired", "found", "requests", "pairing"?} ほかのホストの様子（ペアリングしたホスト・見つけたホスト・届いたペアリングの頼み・頼んでいるペアリング）が変わった（peer_state.go の HostPeers）
 //	pending-messages [PendingMessage...] 承認待ちの並びが変わった（届いた・承認・キャンセル・消えた。pending_message.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
+//	permission-asks [PermissionAsk...] 窓で答えられる許可の問いの並びが変わった（中身は載せない。permission_ask.go）。窓がつながったときに、あれば 1 度送る（窓は hello で空にする）
 //	keep      {} keepAlive ごとに送る。窓は、これも含めて知らせが QUIET_MS（host-client/server.ts）届かなければ、黙って切れたとみてつなぎ直す
 
 import (
@@ -120,6 +121,7 @@ type Hub struct {
 	updateRun              *UpdateRun                   // 版を上げる口（無ければ画面から上げられない）
 	backups                atomic.Pointer[Backups]      // バックアップの口（backup.go。無ければ画面から扱えない）
 	restoreFailed          atomic.Bool                  // 画面から頼んだリストアが入れ替えられずに終わった（backup.go）
+	aiPrograms             atomic.Pointer[[]AIProgram]  // 部品を配る AI のプログラム（ai_programs.go。SetAIPrograms の前は nil）
 	entrance               atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
 	screenURL              atomic.Pointer[string]       // このマシンの上の画面の URL（Handler が Options.URL を置く。窓が無いので封筒を断るとき、送ったホストに添える）
 	build                  *Build                       // 常駐の版とデータの形と配る画面の印（hello で窓に知らせる。SetBuild）

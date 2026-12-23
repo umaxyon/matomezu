@@ -79,10 +79,13 @@ export {
   NO_CONTEXT_USE,
 } from "./context-gauge"
 export {
+  AI_JOIN_GUIDE_DIALOG,
+  AI_JOIN_GUIDE_OPEN,
   JOIN_REQUEST_DIALOG,
   PARTICIPANT_JOIN_DIALOG,
   PARTICIPANT_WELCOME_DIALOG,
   PENDING_MESSAGE_DIALOG,
+  PERMISSION_ASK_DIALOG,
 } from "./dialogs"
 export { modelText, NO_EFFORT } from "./live"
 export {

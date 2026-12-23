@@ -1,0 +1,27 @@
+/* AI を参加させる手順: 番号の付いた手順と、写す 1 行 */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.code {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+.note {
+  margin: 6px 0 0;
+  color: var(--skin-text-muted);
+}
