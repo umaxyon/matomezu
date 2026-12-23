@@ -6,9 +6,6 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { INSTALL_FILES, WEB_ASSET_DIRS, WEB_SCRIPT_FILES } from "./rebuild-files"
 
-// DEV_HEAD は、開発の常駐が、常駐を作れた HEAD を書くファイル（.dev-home の中）
-export const DEV_HEAD = "dev-head"
-
 // Prints は、作り直しに効くファイルの組ごとの中身の印
 export type Prints = { install: string; web: string }
 
